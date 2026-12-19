@@ -1,5 +1,5 @@
 /**
- * The bag as a grid (DECISIONS.md, 2026-12-09): footprints, first fit, refusing when there is no room, `arrange`
+ * The bag as a grid (DECISIONS.md, 2026-12-09, small cells 2026-12-19): footprints, first fit, refusing when there is no room, `arrange`
  * and `sort`, and an old save that gets its layout from the counts.
  */
 import { beforeAll, describe, expect, test } from 'vitest';
@@ -12,6 +12,7 @@ import {
   bagGrid,
   bagLayout,
   bagUsed,
+  itemSize,
   newState,
   placeRoom,
   serialize,
@@ -30,8 +31,9 @@ beforeAll(() => {
     b.items[id] = { ...structuredClone(b.items['core/branch']!), id, name: id, weight: 0 };
     b.values[id] = b.values['core/branch']!;
   }
-  b.items['x/plank']!.size = [1, 3];
-  b.items['x/slab']!.size = [2, 2];
+  // the test things in small cells (DECISIONS.md, 2026-12-19): the pebble is the default 2 x 2 and stacks, the others are twice the old size
+  b.items['x/plank']!.size = [2, 6];
+  b.items['x/slab']!.size = [4, 4];
 });
 
 function started(race = 'core/elf'): State {
@@ -58,29 +60,33 @@ const settle = (s: State): State => {
 const at = (s: State, item: string) => bagLayout(b, s).layout.filter((e) => e.item === item).map((e) => e.at);
 
 describe('footprints and the grid', () => {
-  test('the content names them: a garment 2 x 2, a long tool 1 x 3, a small tool 1 x 2, a food 1 x 1', () => {
-    expect(b.items['core/work-clothes']!.size).toEqual([2, 2]);
-    expect(b.items['core/walking-staff']!.size).toEqual([1, 3]);
-    expect(b.items['core/axe']!.size).toEqual([1, 2]);
-    expect(b.items['core/log']!.size).toEqual([1, 2]);
+  test('the content names them: a garment 4 x 4, a long tool 2 x 6, a small tool 2 x 4, a food the default 2 x 2 with no size written', () => {
+    expect(b.items['core/work-clothes']!.size).toEqual([4, 4]);
+    expect(b.items['core/walking-staff']!.size).toEqual([2, 6]);
+    expect(b.items['core/axe']!.size).toEqual([2, 4]);
+    expect(b.items['core/log']!.size).toEqual([2, 4]);
     expect(b.items['core/berry']!.size).toBeUndefined();
+    expect(itemSize(b, 'core/berry')).toEqual([2, 2]);
+    // a coin takes one small cell, a shard two
+    expect(itemSize(b, 'core/old-coin')).toEqual([1, 1]);
+    expect(itemSize(b, 'core/pottery-shard')).toEqual([2, 1]);
   });
 
-  test('no bag 4 x 3, a satchel 6 x 4, a frame pack 6 x 6; a human a column wider in any bag, a chest a row', () => {
+  test('no bag 8 x 6, a satchel 12 x 8, a frame pack 12 x 12; a human two columns wider in any bag, a chest two rows', () => {
     const s = started();
-    expect(bagGrid(b, s)).toEqual([4, 3]);
+    expect(bagGrid(b, s)).toEqual([8, 6]);
     s.player.bag = { 'core/satchel': 1, 'core/frame-pack': 1 };
     s.player.worn.back = 'core/satchel';
-    expect(bagGrid(b, s)).toEqual([6, 4]);
+    expect(bagGrid(b, s)).toEqual([12, 8]);
     s.player.worn.back = 'core/frame-pack';
-    expect(bagGrid(b, s)).toEqual([6, 6]);
+    expect(bagGrid(b, s)).toEqual([12, 12]);
     const h = started('core/human');
-    expect(bagGrid(b, h)).toEqual([4, 3]);
+    expect(bagGrid(b, h)).toEqual([8, 6]);
     h.player.bag = { 'core/satchel': 1 };
     h.player.worn.back = 'core/satchel';
-    expect(bagGrid(b, h)).toEqual([7, 4]);
+    expect(bagGrid(b, h)).toEqual([14, 8]);
     h.player.camp = ['core/storage-chest'];
-    expect(bagGrid(b, h)).toEqual([7, 5]);
+    expect(bagGrid(b, h)).toEqual([14, 10]);
   });
 });
 
@@ -105,23 +111,23 @@ describe('first fit', () => {
     expect(at(s, 'x/slab')).toEqual([[0, 0]]);
     s.player.bag['x/pebble'] = 1;
     s = settle(s);
-    expect(at(s, 'x/pebble')).toEqual([[2, 0]]);
+    expect(at(s, 'x/pebble')).toEqual([[4, 0]]);
     s.player.bag['x/plank'] = 1;
     s = settle(s);
-    expect(at(s, 'x/plank')).toEqual([[3, 0]]);
+    expect(at(s, 'x/plank')).toEqual([[6, 0]]);
     s.player.bag['x/slab'] = 2;
     s = settle(s);
-    // the third column is taken in its first row by the pebble, so the second slab waits below the first
+    // the pebble and the plank take the rest of the top rows, so a second slab has no room
     expect(at(s, 'x/slab')).toEqual([[0, 0]]);
     expect(unplacedWith(b, s, {})).toBe(1);
   });
 
-  test('only one-cell things stack, ten to a cell; a loss comes off the last stack of its kind', () => {
+  test('only things that fit in 2 x 2 stack, ten to a footprint; a loss comes off the last stack of its kind', () => {
     let s = started();
     s.player.bag = { 'x/pebble': 25 };
     s = settle(s);
     expect(bagLayout(b, s).layout.map((e) => e.n)).toEqual([10, 10, 5]);
-    expect(bagUsed(b, s)).toBe(3);
+    expect(bagUsed(b, s)).toBe(12);
     s.player.bag['x/pebble'] = 12;
     s = settle(s);
     expect(bagLayout(b, s).layout.map((e) => e.n)).toEqual([10, 2]);
@@ -134,19 +140,19 @@ describe('first fit', () => {
     const s = started();
     s.player.bag = { 'x/slab': 2, 'x/plank': 1 };
     const full = settle(s);
-    // 4 x 3: two slabs side by side use the first two rows; a plank needs a column of three
+    // 8 x 6: two slabs side by side use the first four rows; a plank needs six
     expect(placeRoom(b, full, 'x/slab')).toBe(0);
     expect(unplacedWith(b, full, {})).toBe(1);
   });
 
   test('where earlier things lie never refuses a gain that a repack would place: the bag settles itself', () => {
     let s = started();
-    // 4 x 3: a plank takes column 0, a slab columns 1-2, a pebble the top of column 3; a second plank has no free column
+    // 8 x 6: a plank takes columns 0-1, a slab columns 2-5, a pebble the top of columns 6-7; a second plank has no free columns
     for (const bag of [{ 'x/plank': 1 }, { 'x/plank': 1, 'x/slab': 1 }, { 'x/plank': 1, 'x/slab': 1, 'x/pebble': 1 }] as Record<string, number>[]) {
       s.player.bag = bag;
       s = settle(s);
     }
-    expect(at(s, 'x/pebble')).toEqual([[3, 0]]);
+    expect(at(s, 'x/pebble')).toEqual([[6, 0]]);
     // a repack (planks side by side, the slab beside them, the pebble under it) places the second plank
     expect(placeRoom(b, s, 'x/plank')).toBe(1);
     s.player.bag = { 'x/plank': 2, 'x/slab': 1, 'x/pebble': 1 };
@@ -174,25 +180,25 @@ describe('arrange and sort', () => {
     let s = started();
     s.player.bag = { 'x/slab': 1, 'x/pebble': 1 };
     s = settle(s);
-    s = ok(s, { t: 'arrange', from: [0, 0], to: [1, 1] });
-    expect(at(s, 'x/slab')).toEqual([[1, 1]]);
-    expect(act(s, { t: 'arrange', from: [1, 1], to: [3, 0] })).toEqual({ ok: false, error: 'That spot is off the bag.' });
-    expect(act(s, { t: 'arrange', from: [3, 2], to: [0, 0] })).toEqual({ ok: false, error: 'There is nothing there to move.' });
+    s = ok(s, { t: 'arrange', from: [0, 0], to: [2, 2] });
+    expect(at(s, 'x/slab')).toEqual([[2, 2]]);
+    expect(act(s, { t: 'arrange', from: [2, 2], to: [6, 0] })).toEqual({ ok: false, error: 'That spot is off the bag.' });
+    expect(act(s, { t: 'arrange', from: [6, 4], to: [0, 0] })).toEqual({ ok: false, error: 'There is nothing there to move.' });
     const pebble = at(s, 'x/pebble')[0]!;
-    expect(act(s, { t: 'arrange', from: [pebble[0], pebble[1]], to: [2, 1] })).toEqual({ ok: false, error: 'Something is already there.' });
-    expect(act(s, { t: 'arrange', from: [1, 1], to: [0.5, 0] as unknown as [number, number] }).ok).toBe(false);
+    expect(act(s, { t: 'arrange', from: [pebble[0], pebble[1]], to: [4, 2] })).toEqual({ ok: false, error: 'Something is already there.' });
+    expect(act(s, { t: 'arrange', from: [2, 2], to: [0.5, 0] as unknown as [number, number] }).ok).toBe(false);
   });
 
-  test('a one-cell thing dropped on a stack of its own kind merges up to the stack size', () => {
+  test('a thing that stacks dropped on a stack of its own kind merges up to the stack size', () => {
     let s = started();
     s.player.bag = { 'x/pebble': 12 };
     s.player.layout = [
       { item: 'x/pebble', at: [0, 0], n: 6 },
-      { item: 'x/pebble', at: [1, 0], n: 6 },
+      { item: 'x/pebble', at: [2, 0], n: 6 },
     ];
-    s = ok(s, { t: 'arrange', from: [1, 0], to: [0, 0] });
-    expect(bagLayout(b, s).layout.map((e) => [e.at, e.n])).toEqual([[[0, 0], 10], [[1, 0], 2]]);
-    expect(act(s, { t: 'arrange', from: [1, 0], to: [0, 0] })).toEqual({ ok: false, error: 'That stack is full.' });
+    s = ok(s, { t: 'arrange', from: [2, 0], to: [0, 0] });
+    expect(bagLayout(b, s).layout.map((e) => [e.at, e.n])).toEqual([[[0, 0], 10], [[2, 0], 2]]);
+    expect(act(s, { t: 'arrange', from: [2, 0], to: [0, 0] })).toEqual({ ok: false, error: 'That stack is full.' });
   });
 
   test('sort packs the largest first and gives the same layout for the same counts', () => {
@@ -232,7 +238,7 @@ describe('an old save and the layout', () => {
     let s = started();
     s.player.bag = { 'x/slab': 1, 'x/pebble': 2 };
     s = settle(s);
-    s = ok(s, { t: 'arrange', from: [0, 0], to: [2, 1] });
+    s = ok(s, { t: 'arrange', from: [0, 0], to: [2, 2] });
     const loaded = JSON.parse(serialize(s)) as State;
     expect(loaded.player.layout).toEqual(s.player.layout);
     expect(bagLayout(b, loaded).layout).toEqual(s.player.layout);
@@ -242,10 +248,10 @@ describe('an old save and the layout', () => {
     let s = started();
     s.player.bag = { 'x/slab': 1 };
     s = settle(s);
-    s = ok(s, { t: 'arrange', from: [0, 0], to: [2, 1] });
+    s = ok(s, { t: 'arrange', from: [0, 0], to: [2, 2] });
     s.player.bag['x/pebble'] = 1;
     s = settle(s);
-    expect(at(s, 'x/slab')).toEqual([[2, 1]]);
+    expect(at(s, 'x/slab')).toEqual([[2, 2]]);
     expect(at(s, 'x/pebble')).toEqual([[0, 0]]);
   });
 });
