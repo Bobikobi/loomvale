@@ -17,7 +17,7 @@
  */
 import type { Page } from '../../game/e2e/cdp';
 
-export const SCENE_NAMES = ['town-noon', 'town-night', 'woods-torch-night', 'meadow-wind', 'cross-valley'] as const;
+export const SCENE_NAMES = ['town-noon', 'town-night', 'woods-torch-night', 'camp-night', 'meadow-wind', 'cross-valley'] as const;
 export type SceneName = (typeof SCENE_NAMES)[number];
 export const DEFAULT_SCENE: SceneName = 'town-noon';
 
@@ -131,6 +131,19 @@ export const SCENES: Record<SceneName, Scene> = {
     max_blocked: 0.35,
     lantern: true,
     expects: [...NIGHT, ...HER_LIGHT, ...TORCH],
+  },
+  'camp-night': {
+    name: 'camp-night',
+    about: 'the camp\'s ground at night: the slot where a player\'s fire is built, her at its edge in the dark (the fire itself is not seeded yet: it is the player\'s own state, a night with the fire burning is the next step of this scene)',
+    minute: 1350,
+    query: SKY_QUERY,
+    place: { kind: 'art', ax: 800, ay: 860 },
+    route: 'band',
+    leg_ms: 20_000,
+    starts: startsAround(),
+    max_blocked: 0.35,
+    lantern: false,
+    expects: NIGHT,
   },
   'meadow-wind': {
     name: 'meadow-wind',

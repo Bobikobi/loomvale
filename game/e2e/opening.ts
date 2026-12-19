@@ -537,17 +537,32 @@ class Player {
     const step: [number, number] = [door[0], door[1] + 1];
     // already inside (a dusk warning read on the way ran this step again): only the counter is left
     if (!(await this.state()).inside) {
-      // the step in front of the door is the one tile from which the door is the tile ahead
-      await this.walkTo({ x: door[0], y: door[1], w: 1, h: 1 }, 'the shop door');
-      // a door whose sides are open ground (the painted town) can be reached from beside it: a player then steps
-      // onto the step in front and faces the door
-      if ((await this.state()).pos.join(',') !== step.join(',')) await this.walk.turnTo('up', step, 'the shop door');
-      const at = (await this.state()).pos;
-      if (at.join(',') !== step.join(',')) throw new Error(`the shop step is ${step.join(',')}, but the walk ended at ${at.join(',')}`);
       if (how === 'a') {
-        await this.expectPrompt(/^Enter /, 'the shop door');
+        // the A button's way: onto the step, then a tap toward the door, so that she stands facing it with no input held. The step in a town
+        // wall can be reached only from the side, and a turn held until the facing arrives walks her in (world.ts, "pushing up into a shop's
+        // door"): the old route held it, on the painted town, where the phone's walk comes to the step from the side
+        await this.walkTo({ x: step[0], y: step[1], w: 1, h: 1 }, 'the step in front of the shop door');
+        if ((await this.state()).pos.join(',') !== step.join(',')) await this.walk.holdTo(step, 'the shop step');
+        await this.walk.tapTurn('up', 'the shop door');
+        const at = (await this.state()).pos;
+        if (at.join(',') !== step.join(',')) throw new Error(`the shop step is ${step.join(',')}, but the walk ended at ${at.join(',')}`);
+        try {
+          await this.expectPrompt(/^Enter /, 'the shop door');
+        } catch (err) {
+          const now = await this.page
+            .eval<unknown>(`(() => { const s = __e2e.state(); return { pos: s.pos, facing: s.facing, inside: s.inside, entering: !!__game.world.entering, room: !!__game.world.room, moving: s.moving }; })()`)
+            .catch(() => 'nothing (the page could not be read)');
+          throw new Error(`${(err as Error).message}; the page held ${JSON.stringify(now)}`, { cause: err });
+        }
         await this.a();
       } else {
+        // the step in front of the door is the one tile from which the door is the tile ahead
+        await this.walkTo({ x: door[0], y: door[1], w: 1, h: 1 }, 'the shop door');
+        // a door whose sides are open ground (the painted town) can be reached from beside it: a player then steps
+        // onto the step in front and faces the door
+        if ((await this.state()).pos.join(',') !== step.join(',')) await this.walk.turnTo('up', step, 'the shop door');
+        const at = (await this.state()).pos;
+        if (at.join(',') !== step.join(',')) throw new Error(`the shop step is ${step.join(',')}, but the walk ended at ${at.join(',')}`);
         await this.walk.pushUntil('up', '!!(__game.world.entering || __game.world.room)', 'the door to open');
       }
       await this.page.waitFor('__e2e.state().inside && !__e2e.state().moving', 'the room to open', 5000);
