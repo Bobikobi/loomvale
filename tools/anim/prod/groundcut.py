@@ -89,9 +89,10 @@ def fill_enclosed(cell, src, plate):
     return out, int(h.sum())
 
 
-def fill_head(cell):
+def fill_head(cell, src=None, plate=None):
     """Close the head's pockets and notches (gates.head_pockets): the key eats grey or white hair that is the plate's own colour. A pocket pixel becomes body and takes
-    the median colour of its opaque neighbours, layer by layer from the edge, so the hair's own tones go on across it. Returns (cell, pixels set)."""
+    the median colour of its opaque neighbours, layer by layer from the edge, so the hair's own tones go on across it; with the source cell and its plate a pixel whose
+    source is paint (an eye white the key took, skin) takes the source's colour instead. Returns (cell, pixels set)."""
     import gates
     out = cell.copy()
     n = 0
@@ -100,6 +101,9 @@ def fill_head(cell):
         if not pk.any():
             break
         todo = pk.copy()
+        paint = pk & ~gates.plate_like(src, plate, np.zeros(pk.shape[0], bool)) if src is not None else np.zeros_like(pk)
+        if src is not None:
+            out[paint, :3] = src[paint, :3]; out[paint, 3] = 255; todo &= ~paint
         before = int((out[..., 3] >= 128).sum())
         for _ in range(8):
             if not todo.any():
@@ -115,5 +119,5 @@ def fill_head(cell):
                     nxt[y, x] = False
             # a layer fills from the pixels opaque BEFORE it: the new ones count only on the next round
             todo = nxt
-        n += int((out[..., 3] >= 128).sum()) - before
+        n += int((out[..., 3] >= 128).sum()) - before + int(paint.sum())
     return out, n
