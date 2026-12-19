@@ -25,7 +25,7 @@ import { type GradeRow, type GradeTop, gradeTopOf } from './grade-shader';
 import { type HerLight, type HerSun, herSuns } from './her-shadow';
 
 import { CASTER_LIGHT, FLAME_LEVELS, type Hand, PAINTED_LIGHTS, PAINTED_POOL, type PaintedLightKind, flameLevel, lampOf, lightNow, paintedPoolTexel, poolGain, poolRadiusArt, poolTexelValue } from './light';
-import { type ContactFoot, contactFoot, keepKeyOf, type BodyLight, type ReadyLight, bodyTexels, type CasterCover, type CasterLight, type CasterRaster, type CasterView, type SheetMaps, casterKey, casterLut, casterShadeHeight, casterSlots, contactFeet, contactGrid, coverCaster, type HerShade, herShade, rimOf, bodyKeep, standsIn, lightBody, liftTable, rasterCaster, readyLights, shadeGroups, shadeLut, shadePatch, steadyKeyFor, steadyLights } from './pool-casters';
+import { type ContactFoot, contactFoot, keepKeyOf, type BodyLight, type ReadyLight, bodyTexels, type CasterCover, type CasterLight, type CasterRaster, type CasterView, type SheetMaps, keyHead, casterKey, casterLut, casterShadeHeight, casterSlots, contactFeet, contactGrid, coverCaster, type HerShade, herShade, rimOf, bodyKeep, standsIn, lightBody, liftTable, rasterCaster, readyLights, shadeGroups, shadeLut, shadePatch, steadyKeyFor, steadyLights } from './pool-casters';
 import { type Standing, FACE_SHARE, bayerAt, facingShare, facingStep } from './standing';
 
 /** Art pixels a world unit: the pool's grid, which the scene reads too (which bodies a light reaches, pool-casters.ts `bodiesInReach`). */
@@ -294,7 +294,7 @@ export class PaintedPool {
   /** each steady piece's shade key (the shades' own keys) as the last frame saw it */
   private readonly shadeSeen = new Map<number, string>();
   private readonly steadyWas = new Map<number, { place: string; light: string; shade: string }>();
-  readonly counters = { redraw: 0, crop: 0, tint: 0, resize: 0, frames: 0, fill: 0, casters: 0, casterKept: 0, casterMs: 0, covered: 0, steadyFill: 0, steadyWait: 0, whyNew: 0, whyPlace: 0, whyLight: 0, whyShade: 0, whyOther: 0, placeFrame: 0, placeBounds: 0, placeCovers: 0, placeCoversHer: 0, placeCoversBlade: 0, keepMs: 0, keepCalls: 0, keepSaved: 0, keepChecked: 0, keepWrong: 0, contactFill: 0, contactMs: 0, herFill: 0, herCast: 0, herCastHer: 0, herReuse: 0, shapeChecked: 0, shapeWrong: 0, coverSkip: 0, liveCoverSkip: 0, liveCoverChecked: 0, liveCoverWrong: 0, liveCoverTried: 0, liveCoverMs: 0, coverChecked: 0, coverWrong: 0, rdCasters: 0, rdHer: 0, rdOrigin: 0, rdLightAt: 0, rdLightGain: 0, rdGrade: 0, rdSuns: 0, rdRest: 0, rdNone: 0, contactSaved: 0, lutMade: 0, lutKept: 0, lutChecked: 0, lutWrong: 0, reachSaved: 0, reachChecked: 0, reachWrong: 0, contactChecked: 0, contactWrong: 0, shadeMs: 0, boxMs: 0, fillSteadyMs: 0, fillBodyMs: 0, layMs: 0, renderMs: 0, gpuFill: 0, gpuMs: 0 };
+  readonly counters = { redraw: 0, crop: 0, tint: 0, resize: 0, frames: 0, fill: 0, casters: 0, casterKept: 0, casterMs: 0, covered: 0, steadyFill: 0, steadyWait: 0, whyNew: 0, whyPlace: 0, whyLight: 0, whyShade: 0, whyOther: 0, placeFrame: 0, placeBounds: 0, placeCovers: 0, placeCoversHer: 0, placeCoversBlade: 0, keepMs: 0, keepCalls: 0, keepSaved: 0, keepChecked: 0, keepWrong: 0, contactFill: 0, contactMs: 0, herFill: 0, herCast: 0, herCastHer: 0, herReuse: 0, shapeChecked: 0, shapeWrong: 0, coverSkip: 0, liveCoverSkip: 0, liveCoverChecked: 0, liveCoverWrong: 0, liveCoverTried: 0, liveCoverMs: 0, coverChecked: 0, coverWrong: 0, rdCasters: 0, rdHer: 0, rdOrigin: 0, rdLightAt: 0, rdLightGain: 0, rdGrade: 0, rdSuns: 0, rdRest: 0, rdNone: 0, contactSaved: 0, lutMade: 0, lutKept: 0, lutChecked: 0, lutWrong: 0, reachSaved: 0, reachChecked: 0, reachWrong: 0, contactChecked: 0, contactWrong: 0, rasterSaved: 0, rasterChecked: 0, rasterWrong: 0, shadeMs: 0, boxMs: 0, fillSteadyMs: 0, fillBodyMs: 0, layMs: 0, renderMs: 0, gpuFill: 0, gpuMs: 0 };
   /** the last frame's lights as they were drawn: kind, radius, strength, flame level (for the flicker bar) */
   readonly lastLights: { kind: PaintedLightKind; radius: number; strength: number; level: number; x: number; y: number; held?: boolean; hand?: Hand }[] = [];
   /** a measure's lever: no facing (a pixel of a piece takes the step's level as the ground does) */
@@ -838,6 +838,21 @@ export class PaintedPool {
   private rasterFor(c: number, cs: PoolCaster, place: string, landOx: number, landOy: number): CasterTex | undefined {
     const had = this.casterTex[c];
     if (had?.raster && had.place === place && had.full) return had.raster.count ? had : undefined;
+    // only its covers moved: the raster is the body's own (its frame, bounds and feet), so its whole mask is taken back and nothing is laid again
+    if (had?.raster?.count && had.place !== undefined && had.full && keyHead(had.place) === keyHead(place)) {
+      const n = had.raster.w * had.raster.h;
+      had.raster.mask.set(had.full.subarray(0, n));
+      this.counters.rasterSaved++;
+      // a proof rig's check: laid again from this place, it is the raster held
+      if (this.verifyKeep) {
+        const a = rasterCaster(cs.view, cs.maps, ART, landOx, landOy);
+        const h = had.raster;
+        this.counters.rasterChecked++;
+        if (a.x !== h.x || a.y !== h.y || a.w !== h.w || a.h !== h.h || a.foot !== h.foot || a.count !== h.count || !sameMask(a.mask, h.mask, n)) this.counters.rasterWrong++;
+      }
+      Object.assign(had, { place, shown: undefined, coveredAt: undefined });
+      return had;
+    }
     const r = rasterCaster(cs.view, cs.maps, ART, landOx, landOy, had?.raster);
     if (!r.count) {
       if (had) Object.assign(had, { raster: r, shown: undefined, place: undefined, full: undefined, coveredAt: undefined, coveredBase: undefined });
@@ -874,8 +889,9 @@ export class PaintedPool {
     for (const sun of suns) {
       if (!this.boxes[sun.light]) continue;
       // the body's place holds its frame and its place (casterKey); no cover is taken out of the shadow: a body in front keeps its own light by being laid after it (or standing
-      // in front of it, bodyKeep), and a window of the painting is the ground's own picture (its cut is opaque over its whole rectangle, so it would cut a square out of the shadow)
-      const key = `${ct.place};${sunKey(sun)}:${sun.alpha};${blur}`;
+      // in front of it, bodyKeep), and a window of the painting is the ground's own picture (its cut is opaque over its whole rectangle, so it would cut a square out of the shadow).
+      // So the key leaves the covers out too: a cover that moves neither fills the light's box again nor lays the shadow's group again
+      const key = `${head ?? ct.place};${sunKey(sun)}:${sun.alpha};${blur}`;
       let sh = this.herShades.get(key);
       if (!this.herShades.has(key)) {
         // the same mask under the same sun and blur gives the same shadow wherever the body stands: only its place moves (herShade lays x, y from the raster's)
@@ -1082,8 +1098,8 @@ export class PaintedPool {
       this.counters.casterKept++;
       return had.raster.count ? had : undefined;
     }
-    // laid again only when the body's frame, place or covers changed; else its uncovered pixels are taken back
-    const same = had?.raster !== undefined && had.place === place && had.full !== undefined;
+    // laid again only when the body's frame or place changed (its covers come after it, below); else its uncovered pixels are taken back
+    const same = had?.raster !== undefined && had.place !== undefined && had.full !== undefined && keyHead(had.place) === keyHead(place);
     const r = same ? had.raster! : rasterCaster(cs.view, cs.maps, ART, landOx, landOy, had?.raster);
     if (same) r.mask.set(had.full!.subarray(0, r.w * r.h));
     if (!r.count) {
@@ -1097,8 +1113,8 @@ export class PaintedPool {
       const n = r.w * r.h;
       if (!ct.full || ct.full.length < n) ct.full = new Uint8Array(Math.max(n, r.mask.length));
       ct.full.set(r.mask.subarray(0, n));
-      ct.place = place;
     }
+    ct.place = place;
     // the whole body lit first, then what stands in front of it taken out (it keeps the ground's light), so the body's shading is its whole body's
     const ready = readyLights(r, lights, cs.post === true, cs.piece);
     // the body's texels lit on the GPU (gpu-body-light.ts), else on the CPU below: the GPU's are taken as they come once its first fills have matched the CPU's

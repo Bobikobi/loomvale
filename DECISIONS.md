@@ -7130,3 +7130,9 @@ Measured, town, order A B B A: fill ms a frame 4.64, 2.61, 3.08, 7.05 (the last 
 - **Result:** R1's shade is 46 / 54 / 64 levels darker at 9:00 / 13:00 / 17:00; 18951 relief px changed, 0 outside the flights.
 - **Why:** the first bar (tread minus riser 12 to 45) was already exceeded 2-3 times by the paint; the suns stand south and west, so no cast shade exists.
 - **Retry when:** a flight is redrawn. Model: Sonnet 5.5. Link: #1511.
+
+## 2026-12-19 ✅ A body's outline, its shadow's key and its texture stay while only what stands in front of it moves (speed sweep)
+- **Tried:** the night pool keyed a body's raster and shadows by its place with its covers in it, so whoever passed in front of a tree had its outline laid again and, through the shadow's key, the light's box filled again. Now the key without the covers (`keyHead`) holds for the raster, the shadow's key and the slot (`casterSlots`); the covers are taken out after, as before.
+- **Result:** counted on the camp walk before the change: 2.0 of 4.1 rasters a frame came out as they were (0.78 ms), 0.3 light boxes (0.31 ms), so up to 1.1 ms a frame, with the counter on and by day. `pool-outline-kept.test.ts`: 39 frames of a walk stamp what a pool that kept nothing stamps.
+- **Why:** proven for the cause (the count and the code); the saving is an estimate until a timed night run. The contact is made again with the same shade 0.14 times a frame (0.11 ms): left, too small for a key of its own.
+- **Retry when:** a body's raster comes to read its covers. Model: Opus 5.5.
