@@ -141,7 +141,7 @@
   {
    "name": "grilled_fish2",
    "ref": "items/satchel",
-   "what": "a grilled whole fish on a short stick",
+   "what": "a single grilled whole fish on a short stick, filling the frame",
    "width": 64,
    "height": 64,
    "style": "rich",
@@ -150,7 +150,7 @@
     "rust",
     "fire"
    ],
-   "detail": "just a grilled fish on a short stick, no fire, no stand, no flames: a whole fish with a head and tail, browned skin with dark grill marks, a pale cooked belly, the stick poking out of the mouth and the tail end, NOT a mushroom, light from the upper left",
+   "detail": "only the grilled fish on its stick, filling the frame like a skewer: a whole fish with a head and tail laid diagonally corner to corner, browned skin with dark grill marks, a pale cooked belly, the short stick through it; NO fire, NO flames, NO rack, NO stand, NO embers, NOT a mushroom, light from the upper left",
    "style_refs": [
     "content/kit/core/items/frame-pack.png",
     "content/kit/core/items/reed-sandals.png"
