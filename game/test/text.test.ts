@@ -30,7 +30,7 @@ describe('the opening recut B', () => {
   /** A fresh state past the town: the bridge, the fire and the walk to town are done. */
   const inTown = () => {
     const s = newState(bundle, 1);
-    for (const id of ['core/fix-the-bridge', 'core/first-fire', 'core/into-town']) s.player.quests[id] = 'done';
+    for (const id of ['core/first-fire', 'core/into-town']) s.player.quests[id] = 'done';
     return s;
   };
 
@@ -67,7 +67,7 @@ describe('the opening recut B', () => {
       'It does not open by hand. The broken arch at the north edge of the ruins is choked with rubble. The stone beside it says when to come back.',
     );
     expect(describeEvent(bundle, s, { e: 'restore', restore: 'core/arch-way' }).text).toBe('Broken arch: the way is open');
-    expect(describeEvent(bundle, s, { e: 'restore', restore: 'core/old-bridge' }).text).toMatch(/ restored$/);
+    expect(describeEvent(bundle, s, { e: 'restore', restore: 'core/old-bridge' })).toBeUndefined();
   });
 
   test('a tool with no uses lasts', () => {

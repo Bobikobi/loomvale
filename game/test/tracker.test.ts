@@ -10,7 +10,7 @@ beforeAll(() => {
   bundle = loadBundle();
 });
 
-const OPENING = ['core/fix-the-bridge', 'core/first-fire', 'core/into-town', 'core/three-fruits', 'core/a-coin-for-maru', 'core/herbs-for-pell', 'core/a-whole-one', 'core/something-warm'];
+const OPENING = ['core/first-fire', 'core/into-town', 'core/three-fruits', 'core/a-coin-for-maru', 'core/herbs-for-pell', 'core/a-whole-one', 'core/something-warm'];
 const ARCH = 'core/the-night-arch';
 const LONG_NIGHT = 'core/the-long-night';
 

@@ -7079,6 +7079,12 @@ On the 1200-leg sweep (face shove as base) the mend that picks the way round a t
 The first oak ([19,13]) was never felled on the painted ground: the walker stops on [19,12], inside the solid rubble `core/knight`. `moveTo` accepts it by the kit-feet rule (0.46.0, #1013), but `checkAt` judged the same tile by the whole-tile rule and refused 'You cannot stand there.' (a toast, no work); the e2e dump showed only layers, so v0.1.19 to v0.1.21 held on it.
 `checkAt` now takes `walkableFor(b, true)` for all its callers (gather, dig, craft, feed, kindle, board, shops, quests, camps, visit, packs, dress, hunt checks): none stands on the tile it acts on, and the fire's own tile, landing, throws and `standBy` keep the whole-tile rule. Evidence: `kernel/test/gather-standing.test.ts` red before (the oak, and the sweep beside every resource), green after. **Retry when:** a building or placing action needs the whole tile. Model: Sonnet 5.5.
 
+## 2026-12-19 ✅ The valley's opening bridge is whole from the start; the first fire's reward opens the stone, the purse and the mist (public #1491, the owner, 07.12)
+- **Chosen:** the plate's bridge is patched whole (the 07.12 pixels moved onto today's plate, the right foot and ring mirrored from the left), `core/old-bridge` tiles are open from the wake, `fix-the-bridge` and the keystone are gone, and the first work is the first tree (level 1 and a skill point in the first minute).
+- **Trigger:** `core/first-fire` has `opens: ["core/old-bridge"]` and the purse; the restore has no inputs, so nothing mends by hand. Saves holding the old quest, the keystone or the restore load (`kernel/test/adapt.test.ts`).
+- **Found:** the bridge's right-end seam was a stub piece in the objects sheet and in `alpha-0-0.bin`, not the ground.
+- **Look:** the owner picked the painted bridge's look on 19.12 (the plate files went to the public store the same day).
+- **Retry when:** the stone should return to a mended bridge. Model: Sonnet 5.5.
 ## 2026-12-19 ✅ A standing caster keeps its draw while its numbers stand; the cast planes' key is no longer built every frame (speed sweep)
 - **Was:** `CastLayer.update` built a text key for every caster in reach each frame, to learn that nothing had moved.
 - **Now:** each caster keeps its last draw with the numbers it came from (`Laid`), and only a changed number makes a new one. In node, 834 casters, median: by day 0.26 ms before, 0.13 after; by night no gain (0.13-0.15 both), where the light lookup is the cost.
@@ -7096,3 +7102,25 @@ The first oak ([19,13]) was never felled on the painted ground: the walker stops
 - **Tried:** a CI job that counts draws and texture binds a frame under a stepped clock in software GL and fails a rise over 10-12% (PR #1463). **Result:** red, 30 min a run, no baseline that holds (CI spread 4-9%, one page load in about 6 in a +3% draws mode); in about 80 loads on the GPU the draws stayed within 1%.
 - **Why parked (measured):** the GPU is bound by pixels (half canvas: about 97% of GPU work scales with pixels), so a draw count guards only the main thread's submit cost.
 - **Retry when:** the one-batch step has brought the draws to 200-300 a frame, where a 10% band means something. Code kept in #1463 (draft). Model: Sonnet 5.5.
+## 2026-12-19 ❌ One composite pass for the grade, dark frame, cloud shade, night gain and fog is not built (speed sweep, by reading)
+- **Why not, 1:** little is left to join. The dark frame is not drawn on the painted land; the cloud shade lies under walls and people, and lamp light and flames are added over the night gain, so neither can move to the end with the same picture.
+- **Why not, 2:** the fog inside the grade saves only the fog's own blend over the view, 1.2-1.5 Mcycles at most (estimate; the bar is 1.5), and the card's 8-bit rounding between the two would have to be copied, so an equal picture cannot be promised.
+- **Retry when:** `hold=nofog` less `hold=fogflat` (the fog without its noise) reads 1.5 Mcycles or more at camp-night. Model: Opus 5.5.
+## 2026-12-19 ✅ The lit fog works out its noise only where it can show (speed sweep)
+- **Was:** 12 of the fog shader's 15 texture reads a pixel, over the whole view, also where the result is multiplied by 0: from 10:30 to 13:00 the valley's fog density is 0, and at every other foggy hour the clearing round her is 22% of the view (computed on the recorded walks).
+- **Now:** the noise stands under `if (grad * open > 0.0)`; `hold=fullnoise` is the old way in the same build.
+- **Same picture:** by the shader's own sums (`fog-skip.test.ts`) and by `pixel:compare` against `fullnoise`: 0 px on five stills and a 75-frame walk at 18:30; camp at night 63 px on one frame, which three controls show by themselves. **Open:** the saving, timed at night; the camp gains little.
+- **Retry when:** the fog gets a density at noon: then only the clearing is saved. Model: Opus 5.5.
+## 2026-12-19 ✅ A quad that draws nothing still darkens under ADD: Phaser 4.2.1 blends ADD as (ONE, DST_ALPHA) (still water, #1484)
+- **Found:** town night, the still water cut to its wet rectangles against the whole-unit quads: 43 px (at most 5 levels) at the frame's last columns. The old whole quad of a dry cell, `vec4(0)`, gives `0 + dst * dstAlpha`; where the framebuffer alpha is under 1 it darkens. With `hold=nowater` in both, 0 px; hiding only that unit's lights quad, 0 px.
+- **Chosen:** nothing here: a note for the composite work; the pull request that cuts the water to its wet rectangles (#1484) is the one that stops drawing over the dry ground. **Retry when:** a composite pass (a target, a bake) draws an ADD quad over alpha under 1: write alpha 1 first, or take a blend of (ONE, ONE). Model: Sonnet 5.5.
+## 2026-12-19 ✅ The camp's storage and workshop spots leave the two top corners: the painted valley has an oak's trunk on each (kernel, fix desk)
+- **Found:** the unbuilt shelf's ghost drew over an oak's trunk. Of the four camp spots only storage [12,12] and workshop [16,12] lie on a solid of the plate (a trunk disc each, oaks 232 and 239); fire and shelf are clear.
+- **Chosen:** `CAMP_SPOTS` storage [0,1], workshop [2,0]: free tiles (workshop [4,1] stood two tiles from the shelf, and `tools.test.ts` needs the two apart), each with a free tile beside it, the fire still the centre. A save holds only the ids of what is built, so a saved camp follows its spot (`kernel/test/camp-spots.test.ts`); `game/test/camp-spots-painted.test.ts` fails when a spot lies on a wall cell or a trunk of the plate.
+- **Left:** a small rock (19x15 art px) lies at the shelf's tile corner, on a walkable cell: no clash by the walk's rule. How the camp reads is the owner's to judge on the still. Model: Sonnet 5.5.
+
+## 2026-12-19 ✅ A body's fill reads only the lights whose pool reaches a pixel of it (track #1204, the fill's own cost)
+
+Every fill was given all the scene's lights; in town 9 of a body's 10 are out of its reach and gave level 0 everywhere, yet each cost ~0.36 ms on the tree (a mean shade, then a level per texel).
+`readyLights` flags a light `out` when `outOfReach` holds (the nearest-texel test of `steadyKeyFor`, no lamp margin; the body's own lamp or window never): no mean, level 0. Equal texels: 400 scenes in `pool-casters.test.ts`; 754 town and 617 camp live fills compared in the browser, 0 differing.
+Measured, town, order A B B A: fill ms a frame 4.64, 2.61, 3.08, 7.05 (the last in a load spike); a tree fill 3.14/4.19 -> 1.46/1.60 ms. A first version skipped no lamp and saved nothing. **Retry when:** n/a. Model: Sonnet 5.5. #1503.

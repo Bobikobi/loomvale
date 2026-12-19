@@ -15,11 +15,16 @@ export interface Rect {
 export type Slot = MapDef['slots'][number];
 export type CampSpot = 'fire' | 'storage' | 'workshop' | 'shelf';
 
-/** Where each camp upgrade stands inside the camp slot. */
+/**
+ * Where each camp upgrade stands inside the camp slot. The painted valley has an oak's trunk on each top corner tile
+ * (12,12 and 16,12): storage stands one tile south of its corner, the workshop at the top middle (the tile south of the corner stands
+ * two tiles from the shelf, and a part worked from beside the shelf would reach both). A spot is a
+ * place in the slot, not a saved tile: a save holds only the ids of what is built, so a saved camp follows the spot to its new tile.
+ */
 export const CAMP_SPOTS: Record<CampSpot, [number, number]> = {
   fire: [2, 2],
-  storage: [0, 0],
-  workshop: [4, 0],
+  storage: [0, 1],
+  workshop: [2, 0],
   shelf: [4, 3],
 };
 

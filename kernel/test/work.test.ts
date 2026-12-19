@@ -21,7 +21,7 @@ describe('what a node or a spot plays', () => {
     expect(resourceKind(b.resources['core/river-fish']!)).toBe('fish');
     expect(resourceKind(b.resources['core/berry-bushes']!)).toBe('pick');
     expect(resourceKind(b.resources['core/reed-bank']!)).toBe('pick');
-    expect(resourceKind(b.resources['core/keystone']!)).toBe('pick');
+    expect(resourceKind(b.resources['core/bank-herbs']!)).toBe('pick');
     expect(treasureKind(b.treasures['core/ruins-hall']!)).toBe('dig');
     expect(treasureKind(b.treasures['core/bridge-glint']!)).toBe('pick');
   });
