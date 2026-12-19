@@ -84,7 +84,7 @@ class Holes(unittest.TestCase):
         self.assertEqual(gates.holes([out], [on128(rgb)], PLATE), [0])
 
     def head_frame(self, notch=True):
-        """A figure on a 128 frame: torso, a round head, a staff 16 px off the head; a 6 px band cut into the hair and joined to the outside by a thin channel."""
+        """A figure on a 128 frame: torso, a round head, a staff 16 px off the head. notch: a band 6 px wide cut into the hair and joined to the outside by a thin channel."""
         a = np.zeros((128, 128, 4), np.uint8)
         a[60:110, 52:76] = (120, 80, 50, 255)                        # torso
         yy, xx = np.mgrid[0:128, 0:128]
@@ -95,21 +95,32 @@ class Holes(unittest.TestCase):
             a[40:42, 50:58, 3] = 0                                   # joined to the outside through the hair's edge
         return a
 
-    def test_head_pocket_is_counted_and_filled_but_the_staff_gap_is_not(self):
+    CROWN = (   # Maru's crown, idle front f0, as cut (rows 55-72, columns 54-80 of his 128 frame): round, bald top, hair at the sides
+        ".........####.............", "........#######...........", ".......########...........", "......##########..........", "......##########..........",
+        "......###########.........", "......###########.........", "......###########.........", "......##########..........", "......##########..........",
+        ".....#############........", "....###############.......", "....###############.......", "...#################......", "..###################.....",
+        ".####################.....", ".#####################....", ".#####################....")
+
+    def crown_frame(self):
+        a = np.zeros((128, 128, 4), np.uint8)
+        for y, row in enumerate(self.CROWN):
+            for x, ch in enumerate(row):
+                if ch == "#":
+                    a[40 + y, 50 + x] = (200, 150, 120, 255)
+        a[58:100, 51:71] = (120, 80, 50, 255)                        # the robe below
+        return a
+
+    def test_open_ground_stays_open_a_round_crown_is_not_squared(self):
+        """19.12, the manager: the first head fill squared Maru's crown. Ground open to the outside, however thin the gap, is never counted or filled."""
+        for a in (self.crown_frame(), self.head_frame(notch=True)):
+            src = np.zeros((128, 128, 4), np.uint8); src[..., :3] = PLATE; src[..., 3] = 255
+            self.assertEqual(int(gates.head_pockets(a).sum()), 0)
+            out, k = groundcut.fill_head(a, src, PLATE)
+            self.assertEqual(k, 0)
+            self.assertTrue((out[..., 3] == a[..., 3]).all(), "no pixel became body")
+            self.assertEqual(gates.holes([a], [src], PLATE, head=True), [0])
         a = self.head_frame()
-        src = np.zeros((128, 128, 4), np.uint8); src[..., :3] = PLATE; src[..., 3] = 255   # a source that is all plate-like: gate h by colour alone reads 0
-        self.assertEqual(int(gates.enclosed_clear(a).sum()), 0, "the band is joined to the outside: not enclosed")
-        self.assertEqual(gates.holes([a], [src], PLATE), [0], "without --head-check the pocket is invisible to the colour test: that is the fault")
-        n = gates.holes([a], [src], PLATE, head=True)[0]
-        self.assertGreater(n, 0, "gate h with the head check must see the pocket")
-        out, k = groundcut.fill_head(a)
-        self.assertGreaterEqual(k, n - 2)   # pixels set; the fill looks again after it moves the hair's edge
-        self.assertEqual(gates.holes([out], [src], PLATE, head=True), [0])
-        self.assertTrue((out[38:44, 58:70, 3] == 255).all())
-        self.assertTrue((out[36:46, 76:92, 3] == 0).all(), "the 16 px gap between head and staff stays open")
-        clean = self.head_frame(notch=False)
-        self.assertEqual(gates.holes([clean], [src], PLATE, head=True), [0])
-        self.assertEqual(groundcut.fill_head(clean)[1], 0)
+        self.assertTrue((a[36:46, 76:92, 3] == 0).all(), "the 16 px gap between head and staff is open")
 
     def test_head_dot_enclosed_in_plate_coloured_hair_is_counted_and_filled(self):
         """The 1-3 px dots of Maru from behind: enclosed, source plate-like, so gate h by colour called them explained."""

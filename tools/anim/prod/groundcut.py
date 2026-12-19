@@ -90,7 +90,7 @@ def fill_enclosed(cell, src, plate):
 
 
 def fill_head(cell, src=None, plate=None, paint=True):
-    """Close the head's pockets and notches (gates.head_pockets): the key eats grey or white hair that is the plate's own colour. A pocket pixel becomes body and takes
+    """Fill the dots of ground the head's hair encloses (gates.head_pockets; open ground is never touched): the key eats grey or white hair that is the plate's own colour. A pixel becomes body and takes
     the median colour of its opaque neighbours, layer by layer from the edge, so the hair's own tones go on across it; with the source cell and its plate a pixel whose
     source is paint (an eye white the key took, skin) takes the source's colour instead (`paint=False`: not from behind, where a pocket is hair and has no eyes). The key's matte
     leaves pixels round a taken-out hole, and lone ones in the hair, far brighter than the source (255 against 182): in the head window an opaque pixel more than 30
