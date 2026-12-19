@@ -103,6 +103,7 @@ describe('the command line', () => {
   });
   test('the lake scene is taken by its id and is not a default', () => {
     expect(parseArgs(['--a', 'x', '--b', 'y', '--scenes', 'w'])).toMatchObject({ scenes: ['w'] });
+    expect(parseArgs(['--a', 'x', '--b', 'y', '--scenes', 'w,n'])).toMatchObject({ scenes: ['w', 'n'] });
     expect(parseArgs(['--a', 'x', '--b', 'y']) as { scenes: string[] }).toMatchObject({ scenes: ['a', 'b', 'c'] });
   });
   test('a hold= lever the page does not know is refused, a known one is taken', () => {
