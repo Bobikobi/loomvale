@@ -7043,6 +7043,11 @@ On the 1200-leg sweep (face shove as base) the mend that picks the way round a t
 - **Hypothesis, not proven:** at about 0.75 plate px per screen px the old path blended neighbours of different shifts; the new one takes one shifted coordinate per pixel.
 - **Retry when:** a lantern or torch light reaches the ground's shader (the shift must then move in front of the lighting; it holds with one far light, the sun) or the bar is exceeded. Model: Sonnet 5.5. PR #1455.
 
+## 2026-12-18 ❌ The painted page's hideAir and stepStrips walk a set kept by add and remove events: -0.15 ms, dropped (speed-sweep item 4)
+- **Tried:** a set of the scene's loose objects (not the painting's pieces) kept by `addedtoscene` and `removedfromscene`; both loops walk it, not the 2,170 children. Levers `hold=noregistry`, `hold=registrycheck`.
+- **Result:** the set still holds about 1,550 (pieces are added under a placeholder key). In-page A/B, scene a: hideAir 0.25 to 0.19 ms, strips 0.55 to 0.46, about -0.15 ms of 12; the plan said -0.6 to -0.9. pixel:compare a,b equal. A prune of the set broke: 58,560 mismatches, `painted:lip` objects turn from a piece key to another.
+- **Retry when:** pieces get their own type or a flag at creation, so the set is exact and small. Sonnet 5.5. Tag `attempt/2026-12-actor-registry`.
+
 ## 2026-12-18 ⏸ The GPU body light lands off: it matches the CPU night fill to 1 level, but read back it is slower (track #1204)
 - **Tried:** every body's night texels lit in a WebGL2 shader of its own (all of the CPU fill's parts, the grade included), read back with `readPixels`. Lever `hold=gpubody`, off by default.
 - **Result:** parity holds: town 22:30, 749 fills, 1.97 M texels, max diff 1, 0 over 2; camp 22:30 max diff 0; GPU-only texels equal the covers less their rim (174,375). Speed fails: caster time per frame, town 18.3 ms CPU against 40.0 GPU, camp 5.3 against 36.7.
