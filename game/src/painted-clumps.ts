@@ -248,6 +248,8 @@ export function cutClumps(rgba: Uint8ClampedArray, w: number, h: number, n: numb
       }
     // the seam is cut in the piece's own columns
     const sw = x1 - x0;
+    // a piece under 3 columns wide has no seam to cut
+    if (sw < 3) break;
     const sub = new Uint8Array(sw * h);
     const subL = new Float32Array(sw * h);
     for (let r = 0; r < h; r++)

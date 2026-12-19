@@ -3396,8 +3396,12 @@ export class PaintedMount {
     if (textures.exists(key)) textures.remove(key);
     const tex = textures.addCanvas(key, canvasOf(outC));
     if (!tex) return;
+    // a unit dropped from here on has already had its clump sheet looked for (dropUnitWind), so the one just added is removed here
     yield;
-    if (!this.windDone.has(wk)) return;
+    if (!this.windDone.has(wk)) {
+      textures.remove(key);
+      return;
+    }
     tex.setDataSource(canvasOf(outN));
     for (const f of frames) tex.add(f.name, 0, f.x, f.y, f.w, f.h);
     const cast = this.world.cast;
