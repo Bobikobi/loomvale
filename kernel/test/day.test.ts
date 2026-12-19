@@ -17,6 +17,7 @@ import {
   idiv,
   idivUp,
   lastDawn,
+  campTile,
   newState,
   openDoor,
   pickRemark,
@@ -54,9 +55,8 @@ function started(seed = 11): State {
   return ok(step(b, newState(b, seed), { t: 'start', starter: 'core/forager', name: 'Tester' }, 0)).state;
 }
 
-/** The keystone lies free once the pocket's first task is done (its `opens_after`). */
+/** The state as it is; the herbs on the bank lie free from the wake. */
 function withKeystoneOpen(s: State): State {
-  for (const q of ['core/first-pickings', 'core/glint-by-the-bridge']) s.player.quests[q] = 'done';
   return s;
 }
 
@@ -68,7 +68,6 @@ function beside(s: State, slot: Rect): [number, number] {
   return path.at(-1) as [number, number];
 }
 const nodeRect = (id: string): Rect => ({ x: b.instances[id]!.x, y: b.instances[id]!.y, w: 1, h: 1 });
-const slot = (id: string): Rect => b.map.slots.find((x) => x.id === id)!;
 const instanceOf = (source: string, n = 0): string => Object.keys(b.instances).filter((k) => b.instances[k]!.source === source).sort()[n]!;
 
 /** The state with the player standing at `at`, idle since `tick`. */
@@ -105,14 +104,16 @@ describe('D1: the tally of a day', () => {
       s = r.s;
       events.push(...r.events);
     };
-    const stone = instanceOf('core/keystone');
+    const stone = instanceOf('core/bank-herbs');
     const at = beside(s, nodeRect(stone));
     s = stand(s, at, 1000);
     run({ t: 'gather', node: stone, at }, 1000);
-    // the bridge, from the tile beside its slot
-    const bridge = beside(s, slot('core/old-bridge'));
-    s = stand(s, bridge, 20_000);
-    run({ t: 'restore', restore: 'core/old-bridge', at: bridge }, 20_000);
+    // the fire, built on its spot from the log the felled tree gave
+    s = { ...s, player: { ...s.player, bag: { ...s.player.bag, 'core/log': 4 }, busyUntil: 0 } };
+    const spot = campTile(b, 'fire')!;
+    const fire = beside(s, { x: spot[0], y: spot[1], w: 1, h: 1 });
+    s = stand(s, fire, 20_000);
+    run({ t: 'build', camp: 'core/campfire', at: fire }, 20_000);
     // a scrap of a recipe found in the ruins: read once
     s = { ...s, player: { ...s.player, bag: { ...s.player.bag, 'core/stew-scrap': 1 }, busyUntil: 0 } };
     run({ t: 'learn', item: 'core/stew-scrap' }, 40_000);
@@ -123,12 +124,12 @@ describe('D1: the tally of a day', () => {
     const { s } = scriptedDay();
     expect(s.player.day).toEqual({
       n: 1,
-      found: ['core/keystone'],
-      built: ['core/old-bridge'],
+      found: ['core/herb'],
+      built: ['core/old-bridge', 'core/campfire'],
       learned: ['core/herb-stew'],
     });
     const { found, built, learned } = s.player.day!;
-    expect([found.length, built.length, learned.length]).toEqual([1, 1, 1]);
+    expect([found.length, built.length, learned.length]).toEqual([1, 2, 1]);
   });
 
   test('counts nothing the wake gave, and nothing twice: the same ids on a later step add no more', () => {
@@ -187,7 +188,7 @@ describe('D1: the tally of a day', () => {
       found: [],
       built: [],
       learned: [],
-      prev: { n: 1, found: ['core/keystone'], built: ['core/old-bridge'], learned: ['core/herb-stew'] },
+      prev: { n: 1, found: ['core/herb'], built: ['core/old-bridge', 'core/campfire'], learned: ['core/herb-stew'] },
     });
   });
 });
@@ -227,7 +228,7 @@ describe('D2: the day changes once for each valley day, by the valley\'s clock',
   test('three valley days skipped in one step tell all three, with the day that was played closed once', () => {
     const { s, events } = (() => {
       let st = withKeystoneOpen(started());
-      const stone = instanceOf('core/keystone');
+      const stone = instanceOf('core/bank-herbs');
       const at = beside(st, nodeRect(stone));
       st = stand(st, at, 1000);
       const r = act(st, { t: 'gather', node: stone, at }, 1000);
@@ -236,7 +237,7 @@ describe('D2: the day changes once for each valley day, by the valley\'s clock',
     expect(events.some((e) => e.e === 'discover')).toBe(true);
     const away = ok(step(b, s, { t: 'move', at: s.player.at }, 3 * b.params.day_length_ms + 2000));
     expect(dawns(away.events).map((e) => e.day)).toEqual([2, 3, 4]);
-    expect(away.state.player.day).toEqual({ n: 4, found: [], built: [], learned: [], prev: { n: 1, found: ['core/keystone'], built: [], learned: [] } });
+    expect(away.state.player.day).toEqual({ n: 4, found: [], built: [], learned: [], prev: { n: 1, found: ['core/herb'], built: [], learned: [] } });
   });
 
   test('a step that crosses more dawns than the cap tells the last ones, with the true day numbers', () => {
@@ -316,7 +317,7 @@ describe('the open door', () => {
   };
 
   test('is a task a character has for the player, once its requirements are done', () => {
-    const s = quests(['core/fix-the-bridge', 'core/first-fire', 'core/into-town']);
+    const s = quests(['core/first-fire', 'core/into-town']);
     const door = openDoor(b, s);
     expect(door).toBeDefined();
     expect(door!.kind).toBe('quest');
@@ -328,7 +329,7 @@ describe('the open door', () => {
   });
 
   test('is the same for the same state, and moves on when its task is taken', () => {
-    const done = ['core/fix-the-bridge', 'core/first-fire', 'core/into-town'];
+    const done = ['core/first-fire', 'core/into-town'];
     const first = openDoor(b, quests(done));
     expect(openDoor(b, quests(done))).toEqual(first);
     const taken = quests(done, [first!.kind === 'quest' ? first!.quest : '']);
@@ -349,7 +350,7 @@ describe('the open door', () => {
   });
 
   test('names a task by its title and its giver: the text is the content\'s own', () => {
-    const s = quests(['core/fix-the-bridge', 'core/first-fire', 'core/into-town']);
+    const s = quests(['core/first-fire', 'core/into-town']);
     const door = openDoor(b, s)!;
     if (door.kind !== 'quest') throw new Error('not a task');
     expect(b.quests[door.quest]!.title.length).toBeGreaterThan(0);

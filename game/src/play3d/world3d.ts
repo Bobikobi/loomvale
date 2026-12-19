@@ -640,7 +640,8 @@ export class World3D implements WorldView {
     if (!s) return;
     const p = s.state.player;
     for (const [id, art] of this.restoreArt) {
-      const done = p.restored.includes(id);
+      // the old bridge is whole from the wake: the first fire's reward only opens the story the stone tells
+      const done = p.restored.includes(id) || id === 'core/old-bridge';
       if (this.restoreShown.get(id) === done) continue;
       this.restoreShown.set(id, done);
       clearGroup(art);
@@ -1380,8 +1381,9 @@ export class World3D implements WorldView {
     for (const [id, r] of Object.entries(b.restores)) {
       const slot = findSlot(b.map, r.place.slot);
       if (!slot || !inRect(x, y, slot) || p.restored.includes(id)) continue;
-      // a restore with no inputs opens only as a quest's reward: nothing to mend by hand
-      return { label: r.inputs.length === 0 ? `Look at the ${r.title}` : `Mend the ${r.title}`, run: () => app.ui.restore(id), tile, top: 0.6 };
+      // a restore with no inputs opens only as a quest's reward: nothing to mend by hand, and the bridge is whole from the wake
+      if (r.inputs.length === 0) continue;
+      return { label: `Mend the ${r.title}`, run: () => app.ui.restore(id), tile, top: 0.6 };
     }
     const sign = this.signs.get(k);
     if (sign) return { label: 'Read the sign', run: () => app.ui.sign(sign), tile, top };

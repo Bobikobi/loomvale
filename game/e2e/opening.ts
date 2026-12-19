@@ -805,13 +805,13 @@ async function stretches(page: Page, log: (msg: string) => void, who: string, un
   return gaps;
 }
 
-/** One opening run: its device, the race it picks on the title, the pocket its seed wakes it in, and whether it ends at the bridge. */
+/** One opening run: its device, the race it picks on the title, the pocket its seed wakes it in, and whether it ends at its first task (the axe in hand). */
 interface Run {
   name: string;
   viewport: Viewport;
   race: string;
   pocket: WakePocket;
-  toBridge?: boolean;
+  toAxe?: boolean;
   /** The lucky digger: a seed whose first hall dig gives the whole bowl; the run ends at Maru's stew. Played only by name. */
   lucky?: boolean;
 }
@@ -918,7 +918,7 @@ async function play(browser: Browser, url: string, run: Run): Promise<void> {
     await me.snap('choose');
     await page.tap('.title-screen button', 'Wake up');
 
-    // 2. wake up by the broken bridge
+    // 2. wake up by the bridge, whole from the first frame
     const clicks0 = (await me.sound()).asked.click ?? 0;
     await page.eval('__e2e.paysOn()');
     const intro = await me.talkThrough();
@@ -927,8 +927,8 @@ async function play(browser: Browser, url: string, run: Run): Promise<void> {
     if (intro.length !== 1 || waking.length > 2 || waking.some((l) => l.length > 80)) throw new Error(`the waking box is not one box of two short lines: ${JSON.stringify(intro)}`);
     if (!waking[0]?.includes('mist')) throw new Error(`the waking box does not open on the mist: ${JSON.stringify(intro)}`);
     if (me.talkPresses > 1) throw new Error(`${me.talkPresses} taps before the first move, not at most one`);
-    // the bridge and its keystone come from the task tracker, not from the waking lines
-    if ((await me.quest('core/fix-the-bridge')) !== 'active') throw new Error('the bridge task is not in the tracker at the wake');
+    // the bridge is whole: no bridge task and no keystone are in the tracker at the wake
+    if ((await me.quest('core/fix-the-bridge')) !== undefined) throw new Error('the bridge task is in the tracker at the wake: the bridge is whole');
     // 4b criterion: the click plays exactly once per advance of the dialogue
     const clicks = ((await me.sound()).asked.click ?? 0) - clicks0;
     if (clicks !== me.talkPresses) throw new Error(`${me.talkPresses} presses of A on the intro made ${clicks} clicks, not one each`);
@@ -993,7 +993,7 @@ async function play(browser: Browser, url: string, run: Run): Promise<void> {
       log('picked 2 herbs on the west bank');
     }
 
-    // 2c. the north meadow's glint leads to an axe in the grass by the bridge, picked up by hand, before the keystone opens
+    // 2c. the north meadow's glint leads to an axe in the grass by the bridge, picked up by hand, before the first tree
     if (run.pocket === 'core/north-meadow') {
       const [glint] = await page.eval<{ id: string; x: number; y: number }[]>('__e2e.nodes("core/bridge-glint")');
       if (!glint) throw new Error('no glint by the bridge');
@@ -1022,71 +1022,14 @@ async function play(browser: Browser, url: string, run: Run): Promise<void> {
       log('dug the axe out of the slid bank');
     }
 
-    // 3. the keystone, the first work: click it, watch, and the stone is yours (no timing, no strike)
-    // verify: after the node is gathered, the player can step onto its tile
-    const keyNodes = await page.eval<{ id: string; x: number; y: number; ready: boolean }[]>('__e2e.nodes("core/keystone")');
-    const keystone = keyNodes.find((n) => n.ready);
-    if (!keystone) throw new Error('no ready keystone node found');
-    await me.walkTo({ x: keystone.x, y: keystone.y, w: 1, h: 1 }, keystone.id);
-    await me.expectPrompt(/^Gather/, keystone.id);
-    await me.a();
-    await me.watchWork(keystone.id);
-    await me.idle(`gathering ${keystone.id}`);
-    await me.settle();
-    // the rule itself: a gathered node no longer blocks its tile
-    await page.waitFor(`__game.world.canWalk(__game.session, ${keystone.x}, ${keystone.y})`, 'the gathered keystone to open its tile', 5000);
-    // then walk onto it, from wherever the player stands now
-    const here = (await me.state()).pos;
-    const toward = (Object.keys(VEC) as Dir[]).find((d) => here[0] + VEC[d][0] === keystone.x && here[1] + VEC[d][1] === keystone.y);
-    if (!toward) throw new Error(`the player at [${here.join(', ')}] is not next to the keystone at [${keystone.x}, ${keystone.y}]`);
-    await me.step(toward);
-    const onNode = await me.state();
-    if (onNode.pos[0] !== keystone.x || onNode.pos[1] !== keystone.y) {
-      throw new Error(`expected the player to step onto the gathered keystone at [${keystone.x}, ${keystone.y}], got [${onNode.pos.join(', ')}] facing ${onNode.facing}`);
-    }
-    log(`stepped onto the gathered keystone at [${keystone.x}, ${keystone.y}]`);
-    await me.step(OPPOSITE[toward]);
-
-    // a miss leaves the keystone where it lies: a second try once it shows again
-    await me.gather('core/keystone', 'core/keystone', 1);
-    log('struck the keystone free');
-
-    // 4. mend the bridge: the first restoration, level, journal entry and the stone with my name
-    const known = (await page.eval<{ recipes: string[] }>('__e2e.player()')).recipes.length;
-    const bridge = await page.eval<Rect>(`__e2e.slot('core/old-bridge')`);
-    await me.walkTo(bridge, 'the broken bridge');
-    await me.expectPrompt(/^Mend/, 'the bridge');
-    await me.a();
-    await me.talkThrough('Mend it');
-    await me.done('mending the bridge');
-    // the purse lines, then the stone's box with its empty line: the name is cut here, for every start
-    const purseLines = await me.talkThrough();
-    await page.waitFor(`!!document.querySelector('.dialog input.name')`, 'the stone asks for a name', 10_000);
-    const stoneAsk = await page.eval<string>(`document.querySelector('.dialog .dialog-text').textContent`);
-    if (!stoneAsk.includes('Cut your name there')) throw new Error(`the stone's box does not say the name is the player's: "${stoneAsk}"`);
-    await page.tap('.dialog input.name');
-    await page.type('Tess');
-    await page.tap('.dialog-options button', 'Cut it');
-    const cut = await me.talkThrough();
-    const mended = [...purseLines, ...cut];
-    await me.idle('the bridge story');
-    if (!mended.some((l) => l.includes('You cut Tess into the last line'))) throw new Error(`no cut name "Tess" after the bridge: ${mended.join(' / ')}`);
-    if ((await me.quest('core/fix-the-bridge')) !== 'done') throw new Error('fix-the-bridge is not done');
-    const journal = await page.eval<number>('__e2e.player().journal.length');
-    if (journal < 1) throw new Error('no journal entry after the bridge');
-    const purse = await page.eval<{ gold: number; recipes: string[] }>('__e2e.player()');
-    if (purse.gold !== 30_000) throw new Error(`the bridge paid ${purse.gold} mg, not the price of one tool`);
-    if (purse.recipes.length !== known) throw new Error('the purse under the stone taught a recipe: it holds gold only');
-    await me.snap('bridge');
-    log('mended the bridge: 30000 mg in the purse');
-    // the slid bank's run ends here: the walk, the fire and the town are the same for every pocket and run twice above
-    if (run.toBridge) {
+    // the slid bank's run ends here: the axe is in hand, and the walk, the first tree and the fire are the same for every pocket and run twice above
+    if (run.toAxe) {
       if (page.errors.length > 0) throw new Error(`page errors:\n${page.errors.join('\n')}`);
-      log('the slid bank run ends at the mended bridge');
+      log('the slid bank run ends with the axe in hand');
       return;
     }
 
-    // 4b. game feel: the four walks, one press fells a tree on its own, and a step away stops the work
+    // 3. game feel: the four walks, one press fells a tree on its own, and a step away stops the work
     const walks: string[] = [];
     const room = await me.state();
     // a tile whose four neighbours are all open and none a resource's home, so each direction can be walked and walked back (open-ground.ts)
@@ -1157,6 +1100,9 @@ async function play(browser: Browser, url: string, run: Run): Promise<void> {
     log('one press felled the tree by itself: 3 logs, no pop-up');
 
     // 5. a fire before dark, from a felled tree
+    // the first tree paid level 1 and its skill point; idle() spends the point in the level-up window
+    await me.idle('the first tree');
+    const known = (await page.eval<{ recipes: string[] }>('__e2e.player()')).recipes.length;
     await me.gather('core/oak-trees', 'core/log', 2);
     const fire = await page.eval<[number, number]>(`(() => { const c = __e2e.slot('core/camp'); return [c.x + 2, c.y + 2]; })()`);
     await me.walkTo({ x: fire[0], y: fire[1], w: 1, h: 1 }, 'the fire spot');
@@ -1166,6 +1112,24 @@ async function play(browser: Browser, url: string, run: Run): Promise<void> {
     await me.done('building the fire');
     await me.idle('the fire');
     if ((await me.quest('core/first-fire')) !== 'done') throw new Error('first-fire is not done');
+    // the fire opens the old bridge's story: the purse lines, then the stone's box with its empty line (the name is cut here, for every start)
+    const purseLines = await me.talkThrough();
+    await page.waitFor(`!!document.querySelector('.dialog input.name')`, 'the stone asks for a name', 10_000);
+    const stoneAsk = await page.eval<string>(`document.querySelector('.dialog .dialog-text').textContent`);
+    if (!stoneAsk.includes('Cut your name there')) throw new Error(`the stone's box does not say the name is the player's: "${stoneAsk}"`);
+    await page.tap('.dialog input.name');
+    await page.type('Tess');
+    await page.tap('.dialog-options button', 'Cut it');
+    const cut = await me.talkThrough();
+    const mended = [...purseLines, ...cut];
+    await me.idle('the bridge story');
+    if (!mended.some((l) => l.includes('You cut Tess into the last line'))) throw new Error(`no cut name "Tess" after the fire: ${mended.join(' / ')}`);
+    if (!(await page.eval<boolean>(`__e2e.player().restored.includes('core/old-bridge')`))) throw new Error('the first fire did not open the old bridge');
+    const journal = await page.eval<number>('__e2e.player().journal.length');
+    if (journal < 1) throw new Error('no journal entry after the fire');
+    const purse = await page.eval<{ gold: number; recipes: string[] }>('__e2e.player()');
+    if (purse.gold !== 30_000) throw new Error(`the fire paid ${purse.gold} mg, not the price of one tool`);
+    if (purse.recipes.length !== known) throw new Error('the purse under the stone taught a recipe: it holds gold only');
     await me.snap('camp');
     log('felled a tree and built a fire');
 
@@ -1589,7 +1553,7 @@ async function play(browser: Browser, url: string, run: Run): Promise<void> {
 const RUNS: Run[] = [
   { name: 'phone', viewport: PHONE, race: 'Elf', pocket: 'core/west-bank' },
   { name: 'desktop', viewport: DESKTOP, race: 'Human', pocket: 'core/north-meadow' },
-  { name: 'slid-bank', viewport: DESKTOP, race: 'Skeleton', pocket: 'core/slid-bank', toBridge: true },
+  { name: 'slid-bank', viewport: DESKTOP, race: 'Skeleton', pocket: 'core/slid-bank', toAxe: true },
   // E2E_ONLY=phone-lucky: the phone run on the lucky-bowl seed, to the stew
   { name: 'phone-lucky', viewport: PHONE, race: 'Elf', pocket: LUCKY_BOWL.pocket, lucky: true },
 ];

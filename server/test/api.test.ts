@@ -277,7 +277,7 @@ describe('Stage 2a server protocol', () => {
     const state = started();
     state.player.attrs.might = 100;
     state.player.restored = ['core/old-bridge'];
-    state.player.quests['core/fix-the-bridge'] = 'done';
+    state.player.quests['core/first-fire'] = 'done';
     const item = Object.keys(bundle.items).sort().find((id) => {
       const probe = structuredClone(state);
       probe.player.bag[id] = 1;

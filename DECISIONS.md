@@ -7074,3 +7074,9 @@ On the 1200-leg sweep (face shove as base) the mend that picks the way round a t
 
 The first oak ([19,13]) was never felled on the painted ground: the walker stops on [19,12], inside the solid rubble `core/knight`. `moveTo` accepts it by the kit-feet rule (0.46.0, #1013), but `checkAt` judged the same tile by the whole-tile rule and refused 'You cannot stand there.' (a toast, no work); the e2e dump showed only layers, so v0.1.19 to v0.1.21 held on it.
 `checkAt` now takes `walkableFor(b, true)` for all its callers (gather, dig, craft, feed, kindle, board, shops, quests, camps, visit, packs, dress, hunt checks): none stands on the tile it acts on, and the fire's own tile, landing, throws and `standBy` keep the whole-tile rule. Evidence: `kernel/test/gather-standing.test.ts` red before (the oak, and the sweep beside every resource), green after. **Retry when:** a building or placing action needs the whole tile. Model: Sonnet 5.5.
+
+## 2026-12-19 ✅ The valley's opening bridge is whole from the start; the first fire's reward opens the stone, the purse and the mist (public #1491, the owner, 07.12)
+- **Chosen:** the plate's bridge is patched whole (the 07.12 pixels moved onto today's plate, the right foot and ring mirrored from the left), `core/old-bridge` tiles are open from the wake, `fix-the-bridge` and the keystone are gone, and the first work is the first tree (level 1 and a skill point in the first minute).
+- **Trigger:** `core/first-fire` has `opens: ["core/old-bridge"]` and the purse; the restore has no inputs, so nothing mends by hand. Saves holding the old quest, the keystone or the restore load (`kernel/test/adapt.test.ts`).
+- **Found:** the bridge's right-end seam was a stub piece in the objects sheet and in `alpha-0-0.bin`, not the ground.
+- **Retry when:** the stone should return to a mended bridge. Model: Sonnet 5.5.

@@ -6394,8 +6394,9 @@ export class WorldScene extends Phaser.Scene {
     for (const [id, r] of Object.entries(b.restores)) {
       const slot = findSlot(b.map, r.place.slot);
       if (!slot || !inRect(x, y, slot) || p.restored.includes(id)) continue;
-      // a restore with no inputs opens only as a quest's reward: nothing to mend by hand
-      return { label: r.inputs.length === 0 ? `Look at the ${r.title}` : `Mend the ${r.title}`, run: () => app.ui.restore(id), tile };
+      // a restore with no inputs opens only as a quest's reward: nothing to mend by hand, and the bridge is whole from the wake
+      if (r.inputs.length === 0) continue;
+      return { label: `Mend the ${r.title}`, run: () => app.ui.restore(id), tile };
     }
     // a fire takes wood from beside it, where Build and Mend are offered
     const fire = this.fireAt.get(k);

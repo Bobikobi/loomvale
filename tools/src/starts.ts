@@ -98,11 +98,11 @@ function pairWorth(b: Bundle, race: string, pocket: string): number {
   return outfit + ownSpots(b, pocket).reduce((n, t) => n + worth(b, t.finds[0]?.item ?? ''), 0);
 }
 
-/** The first restoration of the shared opening (the bridge): where every start meets the shared road. */
+/** The first place the shared opening mends or a quest of it opens (the bridge, which the first fire opens): where every start meets the shared road. */
 function firstMend(b: Bundle): string | undefined {
   return Object.values(b.quests)
     .filter((q) => (q.requires ?? []).length === 0 && q.pocket === undefined && openingQuests(b).has(q.id))
-    .flatMap((q) => q.steps.flatMap((st) => (st.kind === 'restore' ? [st.restore] : [])))[0];
+    .flatMap((q) => [...q.steps.flatMap((st) => (st.kind === 'restore' ? [st.restore] : [])), ...(q.reward.opens ?? [])])[0];
 }
 
 /**

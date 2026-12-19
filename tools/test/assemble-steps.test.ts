@@ -141,7 +141,7 @@ describe('a node that opens after a quest', () => {
 
   cpSync(join(CONTENT_DIR, 'core'), join(root, 'core'), { recursive: true });
   cpSync(join(CONTENT_DIR, 'kit'), join(root, 'kit'), { recursive: true });
-  const path = join(root, 'core', 'resources', 'keystone.json');
+  const path = join(root, 'core', 'resources', 'bank-herbs.json');
   const read = () => runCheck(root).issues.filter((i) => i.level === 'error').map((i) => `${i.where}: ${i.message}`);
   const gate = (id: string) => {
     const f = JSON.parse(readFileSync(path, 'utf8')) as { node: { opens_after?: { quest: string }[] } };
@@ -150,7 +150,7 @@ describe('a node that opens after a quest', () => {
   };
 
   it('accepts a quest that exists and refuses an id that is not a quest', () => {
-    gate('core/fix-the-bridge');
+    gate('core/first-fire');
     expect(read()).toEqual([]);
     gate('core/nowhere');
     expect(read()).toContainEqual('node.opens_after.0.quest: no quest "core/nowhere"');
