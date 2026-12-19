@@ -1524,7 +1524,10 @@ export class PaintedMount {
     });
     if (this.hold.has(ROWS_LEVER)) {
       const rows = new FootRows(STRIP_DEPTH_MIN, STRIP_DEPTH_MAX);
-      w.events.on(Phaser.Scenes.Events.PRE_RENDER, () => rows.step(w.children.list as unknown as Parameters<FootRows['step']>[0], w.cameras.main.id));
+      const step = (): void => rows.step(w.children.list as unknown as Parameters<FootRows['step']>[0], w.cameras.main.id);
+      w.events.on(Phaser.Scenes.Events.PRE_RENDER, step);
+      // one walk of the list a frame, however often the scene is started again: the lever is there to be measured
+      w.events.once(Phaser.Scenes.Events.SHUTDOWN, () => w.events.off(Phaser.Scenes.Events.PRE_RENDER, step));
     }
     // what follows the figure (her rim, her contact shadow, the see-through window, the halo) reads her place and depth after the world has moved her
     // this frame: in update() it read the last frame's, and walking up (her depth falling) the rim copies sat at her depth + 1.5 - in front of her, a flat
