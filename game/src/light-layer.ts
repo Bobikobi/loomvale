@@ -152,6 +152,9 @@ export class LightLayer {
     return this.lit.length;
   }
 
+  /** a measure's lever (`hold=nohourshade`, hold-levers.ts): the hour's shade is not drawn over the view */
+  noShade = false;
+
   /** The shade's alpha inside the ring around the player now: the hour's, or the floor's if that is less. */
   ringAlpha(alpha: number, ink: number): number {
     return Math.min(alpha, readableAlpha(this.read.floor, lumaOf(READ.ground), lumaOf(ink)));
@@ -205,7 +208,7 @@ export class LightLayer {
     lit.length = n;
     // the shade: the hour's colour over the view, the pools cut out of it
     const shading = this.wash.alpha > 0;
-    this.shade.setVisible(shading).setPosition(ox, oy);
+    this.shade.setVisible(shading && !this.noShade).setPosition(ox, oy);
     this.pools.setVisible(n > 0).setPosition(ox, oy);
     // the smooth heads' layer shows only where a painted lamp's head glows: the classic door and a land with no such lamp draw no empty full-view layer
     const headsOn = lit.some(({ l }) => l.head !== undefined && l.ground === false);

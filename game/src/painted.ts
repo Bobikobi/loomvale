@@ -10,12 +10,14 @@
  *
  * `hold=groundblend` draws the painted ground with the blending on again (painted-meadow.ts solidRun), for a measure of both in one build.
  * `hold=fullwalls` draws a streamed land's walls and their shade a whole unit at a time again, as before wall-rects.ts, for a measure of both in one build.
+ * `hold=noground`, `nowalls`, `noframe`, `nopoolpasses` and `nohourshade` take one layer that covers the view away, for a measure (hold-levers.ts says what each removes).
  * `hold=` freezes single moving things for a measurement: wind, water, air (motes, birds, mist, everything that is not the scene),
  * clock, shadow (off), fog (the fog's own clock), grade (the colour pass of grade-shader.ts is taken off: the engine's own colour, for the stills the fit reads); `nofog` hides the fog and `fogmap` draws its density as grey, for the measures. Nothing here runs without the query.
  * Round 11 to 15 water switches, DEFAULT ON since the owner's yes (16.11): the lit fog (`oldfog` brings the first fog program back), the still water's depth ramp (`flatwater` turns it off) and the dark-water marks and ripples (`plainmarks` turns them off); `snow` brings the old water specks back (a switch for a snow or light-mote atmosphere later). Proof switch `noburn` turns the high sun's burning-off of the thin fog off (fogform.ts FOG_BURN). Proof switches, off by default: `fogland` (a land whose
  * hours say no fog gets the bone moor's noon numbers, for a measure), `nobands` (a streamed land's textures go up whole, as before B3, for the stills that compare the two), `copyrelief` (bands on, the relief copied into its colour's normal map instead of shared), and for the lit fog's inputs drawn as grey with `fogmap`: `fogwall`, `fogground`, `foglow` (the low ground), `fogy` (the row), `fogrow` (the land's own density by row).
  */
 import { untorched } from './held-torch';
+import { drawn } from './hold-levers';
 import { boxReaches, pointBox } from './see-box';
 import { bucketCamera } from './filter-bucket';
 import { PREVIEW_QUERY, baseOf, presenceOf, zoomOf } from './painted-presence';
@@ -52,6 +54,7 @@ import { chimneyTops, drawsLight, isLight, lampHeads, parseEmitters, type Emitte
 import { parseOpenings, shinePanes, type Openings } from './painted-openings';
 import { parsePieces, pieceOf, type Pieces } from './painted-pieces';
 import { LIFT, edgeBlur, weatherStrength } from './painted-sun';
+import { FootShade, Kept } from './painted-foot-shade';
 import { dawnOf, litAt, lightRowsOf, shadeTint, shearOf, worldOf } from './painted-table';
 export { litAt, lightRowsOf };
 import { GLASS, HOUSE_NIGHT, houseHash, nightAt, paintedFogDepth, paintedLamps, poolAt, type Lamp } from './light';
@@ -994,6 +997,9 @@ export class PaintedMount {
   private litMinute = -1;
   /** the light of the land's world, row by row over the day */
   private rows: LightRow[] = [];
+  /** which pieces' feet lie in another piece's shadow (shadeObjects), and the cast sun of the minute asked for last (castSun) */
+  private footShade?: FootShade;
+  private readonly sunKept = new Kept<Sun>();
   private tintOfWater: [number, number, number] = [1, 1, 1];
   private reflTint: [number, number, number] = [1, 1, 1];
   private sunOfWater: [number, number, number] = [1, 1, 1];
@@ -1595,9 +1601,9 @@ export class PaintedMount {
       w.noCast.add(img);
       return img;
     };
-    lay('painted:ground', 0.5).setLighting(true);
+    lay('painted:ground', 0.5).setLighting(true).setVisible(drawn(true, this.hold, 'ground'));
     this.wallShade = lay(this.makeWallShade(), 0.53).setBlendMode(Phaser.BlendModes.MULTIPLY);
-    lay('painted:walls', 0.55).setLighting(true);
+    lay('painted:walls', 0.55).setLighting(true).setVisible(drawn(true, this.hold, 'walls'));
 
     const sheet = textures.get('painted:objects');
     // two sheets of sheared copies: what leaned before low growth did (its shadow is read at the density of a sheet nobody registered, as it always was),
@@ -1916,6 +1922,7 @@ export class PaintedMount {
       const ground = layer.name === 'ground';
       const image = (): Phaser.GameObjects.Image => {
         const im = w.add.image(x + unit.x / ART, y + unit.y / ART, key).setOrigin(0).setScale(1 / ART).setDepth(ground ? 0.5 : 0.55).setLighting(true);
+        im.setVisible(drawn(true, this.hold, ground ? 'ground' : 'walls'));
         w.noCast.add(im);
         return im;
       };
@@ -4094,7 +4101,9 @@ export class PaintedMount {
 
   /** The sun everything casts from at a minute: the table's, longer by day. */
   private castSun(minute: number): Sun {
-    return daySun(sunAt(sunTableOf(this.bundle.params.light?.sun as never), minute), this.dayAt(minute));
+    const table = this.bundle.params.light?.sun;
+    // every low piece and every moving caster asks for it: the table is read and sorted once a minute, and again when a lever or the land's rows change
+    return this.sunKept.get([minute, table, this.rows, this.hold.has('noday'), this.hold.has('twohours')], () => daySun(sunAt(sunTableOf(table as never), minute), this.dayAt(minute)));
   }
 
   /**
@@ -4454,30 +4463,11 @@ export class PaintedMount {
   private shadeObjects(l: Lit): void {
     const objs = this.scene.objects;
     if (!this.hasAlpha()) return;
-    const off = this.hold.has('shadow');
     // the painting's whole wood neither shades another piece's foot nor is shaded by one (see afterCasters)
     const mass = objs.map((o) => this.massOf(o));
-    const boxes = objs.map((o) => {
-      const sh = Math.max(1, Math.trunc(o.h * l.sq));
-      const run = Math.trunc(sh * l.sl * 1.9);
-      return { sh, run, px: o.x0, py: o.fy - sh + 1 + Math.trunc(o.h * 0.03) };
-    });
+    const shaded = this.hold.has('shadow') ? undefined : (this.footShade ??= new FootShade(objs)).at(l, mass, (j, r, c) => this.alphaAt(objs[j]!, r, c) >= 128);
     objs.forEach((o, i) => {
-      let s = 0;
-      if (!off) {
-        for (let j = 0; j < objs.length && s < 1; j++) {
-          if (j === i || mass[j] || mass[i]) continue;
-          const b = boxes[j]!;
-          const q = objs[j]!;
-          const yy = o.fy - b.py;
-          const xx = o.fx - b.px;
-          if (yy < 0 || yy >= b.sh || xx < 0 || xx >= q.w + b.run + 2) continue;
-          const sx = Math.floor(xx + (b.run * yy) / b.sh - b.run);
-          const sy = Math.floor((yy * q.h) / b.sh);
-          if (sx < 0 || sx >= q.w || sy < 0 || sy >= q.h) continue;
-          if (this.alphaAt(q, sy, sx) >= 128) s = 1;
-        }
-      }
+      const s = shaded?.[i] ?? 0;
       let v = 1 - s * l.al * this.sunWeather * 0.85;
       // low growth and low pieces stand in the floor's light: where the cover shades the floor they take the same share the floor does
       if (!mass[i] && (GROUND_COVER.has(o.kind) || o.h < 48)) {
