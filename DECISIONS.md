@@ -7099,6 +7099,6 @@ The first oak ([19,13]) was never felled on the painted ground: the walker stops
 
 ## 2026-12-19 ✅ A body's fill reads only the lights whose pool reaches a pixel of it (track #1204, the fill's own cost)
 
-Every fill of a lit body was given all the scene's lights, though since #1499 the key leaves out those that cannot reach it. In town each body has 10 lights and 9 are out of its reach; each cost ~0.36 ms on the tree (mean shade over half its texels, then a level per texel) and gave level 0 everywhere.
-`readyLights` flags a light `out` when `outOfReach` holds (the nearest-texel test of `steadyKeyFor`, without its lamp margin; the body's own lamp or window never): no mean is made, `lightCaster` writes level 0. Equal texels: 400 random scenes in `pool-casters.test.ts`, and 754 town and 617 camp live fills compared texel by texel in the browser, 0 differing.
-Measured (town 22:30, held lantern, order A B B A): fill ms a frame 4.64, 2.61, 3.08, 7.05 (the last ran into a load spike); a tree fill 3.14/4.19 -> 1.46/1.60 ms. A first version skipped no lamp (the town's lights are mostly lamps) and saved nothing; that was the bug, not the idea. **Retry when:** n/a. Model: Sonnet 5.5.
+Every fill was given all the scene's lights; in town 9 of a body's 10 are out of its reach and gave level 0 everywhere, yet each cost ~0.36 ms on the tree (a mean shade, then a level per texel).
+`readyLights` flags a light `out` when `outOfReach` holds (the nearest-texel test of `steadyKeyFor`, no lamp margin; the body's own lamp or window never): no mean, level 0. Equal texels: 400 scenes in `pool-casters.test.ts`; 754 town and 617 camp live fills compared in the browser, 0 differing.
+Measured, town, order A B B A: fill ms a frame 4.64, 2.61, 3.08, 7.05 (the last in a load spike); a tree fill 3.14/4.19 -> 1.46/1.60 ms. A first version skipped no lamp and saved nothing. **Retry when:** n/a. Model: Sonnet 5.5. #1503.
