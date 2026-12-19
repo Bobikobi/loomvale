@@ -3,15 +3,10 @@
  * the group that used to carry the door keeps its name, so its job still reports. Turning the door back on
  * is `DOOR_3D_IN_CI` in game/e2e/run.ts, and this test changes with it.
  */
-import { execFileSync } from 'node:child_process';
 import { describe, expect, it } from 'vitest';
-import { REPO_ROOT } from '../src/load';
+import { listGroups } from '../../game/e2e/run';
 
-const groups = JSON.parse(execFileSync('pnpm', ['exec', 'tsx', 'game/e2e/run.ts', '--list'], { cwd: REPO_ROOT, encoding: 'utf8' }).trim().split('\n').pop()!) as {
-  group: string;
-  minutes: number;
-  build3d: boolean;
-}[];
+const groups = listGroups();
 
 describe('the CI browser groups with the 3D door out', () => {
   it('builds the 3D door for no group', () => {

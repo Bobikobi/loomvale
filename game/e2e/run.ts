@@ -6,7 +6,7 @@
  *   pnpm e2e:group --list                          (the groups as JSON: CI's matrix is read from here)
  *
  * CI plays each group in its own job, side by side (.github/workflows/ci.yml), so the run takes as long as
- * its longest group, the phone opening, and not the sum. A group that serves the 3D door says so (build3d), and
+ * its longest group. A group that serves the 3D door says so (build3d), and
  * only its job builds game/dist-3d. With --retry a script that fails is played once
  * more on its own, and the screenshots of its first attempt move to <out-dir>-attempt1/<entry>, so a flake
  * costs one script and stays countable; a script that fails twice fails the group, after the rest of it ran.
@@ -58,9 +58,10 @@ const GROUPS: Record<string, Group> = {
   // every other opening run, so a run added to opening.ts is played here without a change to this file
   // green 4.6-5.2 min on three runs of 19.12 (job time, setup included): 16 is about three times, room for one retry
   'opening-desktop': { entries: [{ name: 'opening-desktop', script: 'opening', env: { E2E_SKIP: 'phone' } }], minutes: 16 },
-  // landscape plays the 2D game on a phone turned sideways, so it rides with the HUD's scripts, not the 3D door's
-  // green 12.2-16.9 min on three runs of 19.12 (job time, setup included): 19 left no room for a slow evening, let alone a retry; 40 is about 2.4 times the slowest
-  'night-and-hud': { entries: ['stealth', 'tending', 'hud', 'tree', 'landscape', 'controls', 'sea', 'clips'].map(plain), minutes: 40 },
+  // Runs 50419124146 and 50443571635 put these groups at about 6–8 min each, including setup and one
+  // HUD retry in the latter run. Allow three times a slower green job of about 9 min.
+  'night-and-hud': { entries: ['stealth', 'hud', 'tree', 'landscape'].map(plain), minutes: 27 },
+  'tending-sea-and-clips': { entries: ['tending', 'controls', 'sea', 'clips'].map(plain), minutes: 27 },
   // the only scripts that serve game/dist-3d: play3d, and load for its bag button. While the door is out (DOOR_3D_IN_CI) this plays load (its classic checks) and camera
   '3d-and-load': { entries: [...(DOOR_3D_IN_CI ? ['play3d'] : []), 'load', 'camera'].map(plain), minutes: 14, build3d: DOOR_3D_IN_CI },
   // the jump and the fall on a phone on its side, the valley's animals that move away from the figure (#916), and the pack a fall leaves (#922): three short scripts
@@ -81,14 +82,23 @@ const GROUPS: Record<string, Group> = {
  */
 const WARP: Record<string, number> = { opening: 4, sea: 4, jump: 4, pack: 4 };
 
-/** Throws when a script is in no group or a plain script is in two: CI would skip it or play it twice. */
+/** Checks the CI partition, including the two complementary opening runs. */
 function checkGroups(): void {
-  const plays = Object.values(GROUPS).flatMap((g) => g.entries.filter((e) => e.script !== 'opening').map((e) => e.script));
+  const entries = Object.values(GROUPS).flatMap((g) => g.entries);
+  const opening = entries.filter((e) => e.script === 'opening');
+  if (opening.length !== 2
+    || !opening.some((e) => e.env?.E2E_ONLY === 'phone' && !e.env.E2E_SKIP)
+    || !opening.some((e) => e.env?.E2E_SKIP === 'phone' && !e.env.E2E_ONLY)) {
+    throw new Error('e2e groups: opening needs one phone run and one run that skips phone');
+  }
+
+  const plays = entries.filter((e) => e.script !== 'opening').map((e) => e.script);
+  const expected = ALL.filter((s) => s !== 'opening' && (DOOR_3D_IN_CI || s !== 'play3d'));
   const twice = plays.filter((s, i) => plays.indexOf(s) !== i);
-  const missing = ALL.filter((s) => s !== 'opening' && !plays.includes(s) && (DOOR_3D_IN_CI || s !== 'play3d'));
-  const unknown = plays.filter((s) => !ALL.includes(s));
+  const missing = expected.filter((s) => !plays.includes(s));
+  const unknown = plays.filter((s) => !expected.includes(s));
   if (twice.length + missing.length + unknown.length > 0) {
-    throw new Error(`e2e groups: in two groups [${twice.join(', ')}], in none [${missing.join(', ')}], not in ALL [${unknown.join(', ')}]`);
+    throw new Error(`e2e groups: in two groups [${twice.join(', ')}], in none [${missing.join(', ')}], unexpected [${unknown.join(', ')}]`);
   }
 }
 
@@ -190,13 +200,18 @@ function playGroup(name: string, entries: Entry[], out: string | undefined, retr
   return failed.length === 0;
 }
 
-function main(): void {
+export function listGroups(): { group: string; minutes: number; build3d: boolean }[] {
   checkGroups();
+  return Object.entries(GROUPS).map(([group, g]) => ({ group, minutes: g.minutes, build3d: g.build3d === true }));
+}
+
+function main(): void {
   const args = process.argv.slice(2);
   if (args.includes('--list')) {
-    console.log(JSON.stringify(Object.entries(GROUPS).map(([group, g]) => ({ group, minutes: g.minutes, build3d: g.build3d === true }))));
+    console.log(JSON.stringify(listGroups()));
     return;
   }
+  checkGroups();
   const retry = args.includes('--retry');
   const [name, outArg] = args.filter((a) => !a.startsWith('--'));
   // a retry needs a folder of its own per script, to move aside when it fails
