@@ -15,8 +15,8 @@ describe('the CI browser groups with the 3D door out', () => {
 
   it('names each group for the scripts it holds', () => {
     expect(groups.map((g) => g.group).sort()).toEqual([
-      'effects-phone', 'jump-phone', 'load-camera-tending-controls', 'map-and-shop', 'opening-desktop', 'opening-phone',
-      'sea-and-clips', 'shop-rooms-and-signin', 'stealth-hud-tree-landscape', 'stones-phone',
+      'effects-phone-gpu-parity-tree', 'jump-phone', 'load-camera-tending-controls', 'map-and-shop', 'opening-desktop', 'opening-phone-and-shop-rooms',
+      'sea-and-clips', 'signin', 'stealth-hud-landscape', 'stones-phone',
     ]);
   });
 });
