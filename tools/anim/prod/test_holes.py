@@ -68,6 +68,16 @@ class Holes(unittest.TestCase):
         a = on128(rgb); a[24 + 45:24 + 55, 34 + 30:34 + 34, 3] = 0
         self.assertEqual(gates.holes([a], [on128(rgb)], PLATE), [40])
 
+    def test_fill_enclosed_paint_only(self):
+        rgb = sheet(); cell = on128(rgb); cell[24:104, 34:94, 3] = 255
+        cell[24 + 25, 34 + 30, 3] = 0                 # a 1 px sliver of the beard lost in the reduction
+        cell[24 + 45:24 + 55, 34 + 30:34 + 34, 3] = 0  # a plate-flat enclosed gap: stays open
+        out, n = groundcut.fill_enclosed(cell, on128(rgb), PLATE)
+        self.assertEqual(n, 1)
+        self.assertEqual(out[24 + 25, 34 + 30, 3], 255)
+        self.assertTrue((out[24 + 45:24 + 55, 34 + 30:34 + 34, 3] == 0).all())
+        self.assertEqual(gates.holes([out], [on128(rgb)], PLATE), [0])
+
     def test_no_holes_when_gap_reaches_the_border(self):
         rgb = sheet(); a = on128(rgb); a[24:104, 34:94, 3] = 255; a[24 + 40:24 + 60, 34 + 15:34 + 19, 3] = 0
         self.assertEqual(gates.holes([a], [on128(rgb)], PLATE), [0])

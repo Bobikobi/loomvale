@@ -77,3 +77,17 @@ def body_mask(rgb, blobs=None, report=None):
     if report is not None:
         report.update(dict(bg=bg.tolist(), tone=tone, ground_px=int(ground.sum()), gaps_opened_px=opened, enclosed_plate_kept_px=kept_small, shadow_px=int(sh.sum()), body_px=int(body.sum())))
     return body
+
+
+def fill_enclosed(cell, src, plate):
+    """After the reduction: a transparent pixel the body encloses, whose source pixel is paint (not the plate's ground or flat shadow), is body:
+    it takes the source pixel's colour. A box-filtered sliver between hair and hood is one such pixel. Returns (cell, how many)."""
+    import gates
+    pl = np.asarray(plate, float)
+    dv = src[..., :3].astype(float) - pl
+    lum = dv.mean(2)
+    plate_like = (np.abs(dv - lum[..., None]).max(2) <= gates.HOLE_CHROMA_MAX) & (lum >= -gates.HOLE_SHADOW_MAX) & (lum <= gates.HOLE_LIGHT_MAX)
+    h = gates.enclosed_clear(cell) & ~plate_like
+    out = cell.copy()
+    out[h, :3] = src[h, :3]; out[h, 3] = 255
+    return out, int(h.sum())
