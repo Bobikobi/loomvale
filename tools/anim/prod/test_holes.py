@@ -83,6 +83,34 @@ class Holes(unittest.TestCase):
         self.assertTrue((out[24 + 45:24 + 55, 34 + 30:34 + 34, 3] == 0).all())
         self.assertEqual(gates.holes([out], [on128(rgb)], PLATE), [0])
 
+    def head_frame(self, notch=True):
+        """A figure on a 128 frame: torso, a round head, a staff 16 px off the head; a 6 px band cut into the hair and joined to the outside by a thin channel."""
+        a = np.zeros((128, 128, 4), np.uint8)
+        a[60:110, 52:76] = (120, 80, 50, 255)                        # torso
+        yy, xx = np.mgrid[0:128, 0:128]
+        a[((yy - 46) ** 2 / 13 ** 2 + (xx - 64) ** 2 / 11 ** 2) <= 1] = (190, 188, 184, 255)   # head and hair, the plate's own colour
+        a[20:110, 92:95] = (110, 70, 40, 255)                        # the staff
+        if notch:
+            a[38:44, 58:70, 3] = 0                                   # the band the flood key ate
+            a[40:42, 50:58, 3] = 0                                   # joined to the outside through the hair's edge
+        return a
+
+    def test_head_pocket_is_counted_and_filled_but_the_staff_gap_is_not(self):
+        a = self.head_frame()
+        src = np.zeros((128, 128, 4), np.uint8); src[..., :3] = PLATE   # a source that is all plate-like: gate h by colour alone reads 0; src[..., 3] = 255
+        self.assertEqual(int(gates.enclosed_clear(a).sum()), 0, "the band is joined to the outside: not enclosed")
+        self.assertEqual(gates.holes([a], [src], PLATE), [0], "without --head-check the pocket is invisible to the colour test: that is the fault")
+        n = gates.holes([a], [src], PLATE, head=True)[0]
+        self.assertGreater(n, 0, "gate h with the head check must see the pocket")
+        out, k = groundcut.fill_head(a)
+        self.assertGreaterEqual(k, n - 2)   # pixels set; the fill looks again after it moves the hair's edge
+        self.assertEqual(gates.holes([out], [src], PLATE, head=True), [0])
+        self.assertTrue((out[38:44, 58:70, 3] == 255).all())
+        self.assertTrue((out[36:46, 76:92, 3] == 0).all(), "the 16 px gap between head and staff stays open")
+        clean = self.head_frame(notch=False)
+        self.assertEqual(gates.holes([clean], [src], PLATE, head=True), [0])
+        self.assertEqual(groundcut.fill_head(clean)[1], 0)
+
     def test_no_holes_when_gap_reaches_the_border(self):
         rgb = sheet(); a = on128(rgb); a[24:104, 34:94, 3] = 255; a[24 + 40:24 + 60, 34 + 15:34 + 19, 3] = 0
         self.assertEqual(gates.holes([a], [on128(rgb)], PLATE), [0])
