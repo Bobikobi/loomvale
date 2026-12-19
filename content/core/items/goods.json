@@ -74,7 +74,8 @@
       "class": "core/bone",
       "tier": 1,
       "sprite": "core/base-kit:items/stone",
-      "weight": 1
+      "weight": 1,
+      "size": [1, 2]
     },
     {
       "id": "core/roe-meat",
@@ -122,7 +123,8 @@
       "class": "core/sinew",
       "tier": 1,
       "sprite": "core/base-kit:items/branch",
-      "weight": 1
+      "weight": 1,
+      "size": [1, 2]
     },
     {
       "id": "core/wolf-hide",
@@ -145,7 +147,8 @@
       "class": "core/bone",
       "tier": 3,
       "sprite": "core/base-kit:items/stone",
-      "weight": 1
+      "weight": 1,
+      "size": [1, 1]
     },
     {
       "id": "core/wolf-meat",

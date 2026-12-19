@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { cellOf, clipProblems, dropSpot, fitSprite, heldCell, labelProblems, tapSpot, placementTransform, ghostItemFor, overlapProblems, overlaps, type ContentBox } from '../src/ui/bagwin-fit';
+import { cellOf, clipProblems, dropSpot, fitSprite, heldCell, labelProblems, tapSpot, placementTransform, ghostItemFor, overlapProblems, overlaps, distToRect, nearestSpot, nearestThing, REACH_PX, type ContentBox } from '../src/ui/bagwin-fit';
 
 /** The content's centre after the placement, against the inner box's centre, in screen pixels (the frame sits on the box's centre). */
 function centreError(box: ContentBox, p: ReturnType<typeof fitSprite>): [number, number] {
@@ -151,5 +151,48 @@ describe('moving a thing in the grid', () => {
     expect(tapSpot([3, 2], [2, 2], [4, 3])).toEqual([2, 1]);
     expect(tapSpot([0, 0], [1, 2], [4, 3])).toEqual([0, 0]);
     expect(tapSpot([3, 2], [1, 1], [4, 3])).toEqual([3, 2]);
+  });
+});
+
+describe('a tap in the air beside a thing (the phone)', () => {
+  const things = [{ x: 100, y: 100, w: 62, h: 62 }, { x: 200, y: 100, w: 31, h: 31 }];
+  it('reaches 24 px: the nearest thing whose edge is within it, and none beyond', () => {
+    const one = [things[0]!];
+    expect(REACH_PX).toBe(24);
+    expect(distToRect(131, 131, things[0]!)).toBe(0);
+    expect(nearestThing(180, 130, one)).toBe(0); // 18 px right of its edge
+    expect(nearestThing(186, 130, one)).toBe(0); // 24 px: still taken
+    expect(nearestThing(187, 130, one)).toBeUndefined(); // 25 px
+    expect(nearestThing(100 - 16, 100 - 16, one)).toBe(0); // a corner, 22.6 px away along the diagonal
+    expect(nearestThing(100 - 17, 100 - 17, one)).toBeUndefined(); // 24.04 px
+  });
+  it('takes the nearer of two, the first of two alike, and nothing when the air is empty', () => {
+    expect(nearestThing(190, 115, things)).toBe(1); // 10 px from the second, 28 from the first
+    expect(nearestThing(181, 115, things)).toBe(0);
+    expect(nearestThing(400, 400, things)).toBeUndefined();
+    expect(nearestThing(0, 0, [])).toBeUndefined();
+  });
+});
+
+describe('the spot shown for a lifted thing', () => {
+  const at = { x: 0, y: 0 };
+  const open = () => true;
+  it('is the legal spot whose footprint centre is nearest the finger', () => {
+    // a 2 x 2 thing on an 8 x 6 grid of 30 px cells: a finger at (100, 40) is over column 3, row 1
+    expect(nearestSpot(100, 40, [2, 2], [8, 6], at, 30, open)).toEqual([2, 0]);
+    expect(nearestSpot(100, 60, [2, 2], [8, 6], at, 30, open)).toEqual([2, 1]);
+    // outside the grid it is the nearest edge spot
+    expect(nearestSpot(1000, 1000, [2, 2], [8, 6], at, 30, open)).toEqual([6, 4]);
+    expect(nearestSpot(-50, -50, [2, 2], [8, 6], at, 30, open)).toEqual([0, 0]);
+  });
+  it('skips spots the kernel refuses and shows the nearest that is left, or none', () => {
+    const noTop = (to: [number, number]) => to[1] > 0;
+    expect(nearestSpot(100, 20, [2, 2], [8, 6], at, 30, noTop)).toEqual([2, 1]);
+    expect(nearestSpot(100, 20, [2, 2], [8, 6], at, 30, () => false)).toBeUndefined();
+    // a thing larger than the grid has no spot
+    expect(nearestSpot(0, 0, [9, 2], [8, 6], at, 30, open)).toBeUndefined();
+  });
+  it('breaks a tie toward the first row and column', () => {
+    expect(nearestSpot(30, 30, [2, 2], [8, 6], at, 30, open)).toEqual([0, 0]);
   });
 });

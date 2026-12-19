@@ -1,6 +1,6 @@
 /**
- * The bag as a grid (DECISIONS.md, 2026-12-09): each thing takes cells by its footprint, and only things of one
- * cell stack. Pure and integer-only; the kernel's replay and the client's drawing both read it.
+ * The bag as a grid (DECISIONS.md, 2026-12-09, small cells 2026-12-19): each thing takes cells by its footprint, and only things that
+ * fit in 2 x 2 small cells stack (`stacks`). Pure and integer-only; the kernel's replay and the client's drawing both read it.
  *
  * `player.bag` stays the counts. The layout (`player.layout`) says where each unit sits, and it is always
  * DERIVED from the counts: `reconcile` keeps every entry that is still true, takes a loss from the last entry of
@@ -15,7 +15,7 @@ export type Spot = readonly [number, number];
 /** A footprint in cells, `[columns, rows]`. */
 export type Size = readonly [number, number];
 
-/** `n` units of one kind at a spot (the top left cell of the footprint). A thing larger than one cell is always one unit. */
+/** `n` units of one kind at a spot (the top left cell of the footprint). A thing that does not stack is always one unit. */
 export interface LayoutEntry {
   item: string;
   at: [number, number];
@@ -25,9 +25,9 @@ export interface LayoutEntry {
 export interface GridInput {
   /** the grid: columns and rows */
   grid: Size;
-  /** how many of one cell's kind share it */
+  /** how many of one stacking kind share a footprint */
   stack: number;
-  /** the footprint of an item id (1 x 1 for an id with none) */
+  /** the footprint of an item id (`DEFAULT_ITEM_SIZE` for an id with none) */
   sizeOf: (item: string) => Size;
   /** the units that need a cell: what is in the bag less what is on the body */
   loose: Readonly<Record<string, number>>;
@@ -41,7 +41,24 @@ export interface GridResult {
   unplaced: Record<string, number>;
 }
 
-const isOne = (s: Size): boolean => s[0] === 1 && s[1] === 1;
+/**
+ * The footprint of a thing whose content names none: 2 x 2 small cells, the room one cell had before the grid was halved (DECISIONS.md,
+ * 2026-12-19). The one place the default lives; `itemSize` reads it.
+ */
+export const DEFAULT_ITEM_SIZE: Size = [2, 2];
+
+/** The largest footprint that still stacks: what fits in 2 x 2 small cells, the same set of things that were one cell before the halving. */
+export const STACK_FOOTPRINT: Size = [2, 2];
+
+/** Whether things with this footprint stack, `stack` of them to one footprint. The one test every rule of the bag asks (DECISIONS.md, 2026-12-19). */
+export function stacks(size: Size): boolean {
+  return size[0] <= STACK_FOOTPRINT[0] && size[1] <= STACK_FOOTPRINT[1];
+}
+
+/** A layout with every spot multiplied by `k`: the old bag's things at their old top left corners on the finer grid (kernel 0.53.0). */
+export function scaleLayout(layout: readonly LayoutEntry[], k: number): LayoutEntry[] {
+  return layout.map((e) => ({ item: e.item, at: [e.at[0] * k, e.at[1] * k], n: e.n }));
+}
 
 /** The cells a footprint at a spot covers sit inside the grid. */
 export function inside(grid: Size, at: Spot, size: Size): boolean {
@@ -75,7 +92,7 @@ function bySize(sizeOf: (item: string) => Size, a: string, b: string): number {
   return sb[0] * sb[1] - sa[0] * sa[1] || sb[1] - sa[1] || (a < b ? -1 : a > b ? 1 : 0);
 }
 
-/** The cells the entries cover: one for a stack of a cell, the footprint's area for a larger thing. */
+/** The cells the entries cover: a stack covers its footprint once, whatever its count. */
 export function cellsUsed(layout: readonly LayoutEntry[], sizeOf: (item: string) => Size): number {
   return layout.reduce((n, e) => n + sizeOf(e.item)[0] * sizeOf(e.item)[1], 0);
 }
@@ -105,7 +122,7 @@ function place(input: GridInput): GridResult {
     if (want <= 0 || !Number.isSafeInteger(e.n) || e.n < 1 || !Array.isArray(e.at)) continue;
     const size = sizeOf(e.item);
     // a loss comes off the last entry of its kind: an entry stops at what is still wanted
-    const n = Math.min(isOne(size) ? Math.min(e.n, cap) : 1, want - (have[e.item] ?? 0));
+    const n = Math.min(stacks(size) ? Math.min(e.n, cap) : 1, want - (have[e.item] ?? 0));
     if (n < 1 || !occ.free(e.at, size)) continue;
     occ.take(e.at, size);
     kept.push({ item: e.item, at: [e.at[0], e.at[1]], n });
@@ -116,7 +133,7 @@ function place(input: GridInput): GridResult {
     let need = (loose[item] ?? 0) - (have[item] ?? 0);
     if (need <= 0) continue;
     const size = sizeOf(item);
-    if (isOne(size)) {
+    if (stacks(size)) {
       // first the stacks of its own that have room, in layout order
       for (const e of kept) {
         if (need <= 0) break;
@@ -132,7 +149,7 @@ function place(input: GridInput): GridResult {
         unplaced[item] = need;
         break;
       }
-      const n = isOne(size) ? Math.min(need, cap) : 1;
+      const n = stacks(size) ? Math.min(need, cap) : 1;
       occ.take(at, size);
       kept.push({ item, at, n });
       need -= n;
@@ -167,7 +184,7 @@ export function sortGrid(input: Omit<GridInput, 'layout'>): GridResult {
         unplaced[item] = need;
         break;
       }
-      const n = isOne(size) ? Math.min(need, cap) : 1;
+      const n = stacks(size) ? Math.min(need, cap) : 1;
       occ.take(at, size);
       layout.push({ item, at, n });
       need -= n;
@@ -186,7 +203,7 @@ export function entryAt(layout: readonly LayoutEntry[], sizeOf: (item: string) =
 
 /**
  * Move one entry so its top left cell lands on `to`. Refuses (a string) a cell off the grid, a spot another entry
- * covers, and nothing at `from`. Dropped on a stack of its own kind at its first cell, a one-cell thing merges
+ * covers, and nothing at `from`. Dropped on a stack of its own kind at its first cell, a thing that stacks merges
  * into it up to the stack size and the rest stays where it was.
  */
 export function arrangeEntry(
@@ -208,7 +225,7 @@ export function arrangeEntry(
     moving.at = [to[0], to[1]];
     return { layout };
   }
-  const target = isOne(size) ? rest.find((e) => e.item === moving.item && e.at[0] === to[0] && e.at[1] === to[1]) : undefined;
+  const target = stacks(size) ? rest.find((e) => e.item === moving.item && e.at[0] === to[0] && e.at[1] === to[1]) : undefined;
   if (target) {
     const move = Math.min(moving.n, cap - target.n);
     if (move < 1) return { refused: 'That stack is full.' };
