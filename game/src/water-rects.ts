@@ -303,6 +303,30 @@ export function unionView(views: readonly PxView[]): PxView {
 }
 
 /**
+ * The window cut to the picture (`w` x `h` scene px: no water lies outside it) and to what a target can hold: at most `max` cells each way, less the slack a target is asked with. Past
+ * that the window keeps its middle (a zoom-out far beyond the land, or a land wider than a texture, loses the water at its far edges rather than the frame).
+ */
+export function fitView(v: PxView, w: number, h: number, max: number): PxView {
+  const cap = Math.max(2, max - TARGET_SLACK - 4);
+  const side = (a: number, b: number, whole: number): [number, number] => {
+    let lo = Math.max(0, Math.floor(a));
+    let hi = Math.min(whole, Math.ceil(b));
+    if (hi - lo > cap) {
+      const mid = (lo + hi) / 2;
+      lo = Math.floor(mid - cap / 2);
+      hi = lo + cap;
+    }
+    return hi > lo ? [lo, hi] : [0, 0];
+  };
+  const [x0, x1] = side(v.x0, v.x1, w);
+  const [y0, y1] = side(v.y0, v.y1, h);
+  return { x0, y0, x1, y1 };
+}
+
+/** The cells a target is made larger than the view it was asked for, so a view that grows or shrinks by a few cells does not make a target a frame. */
+export const TARGET_SLACK = 64;
+
+/**
  * The part of a rectangle the view can show, rounded outward to whole scene px (an effect cell is one scene px, so the cells at the view's edge are worked out whole): the part the cell
  * route works out and draws this frame. Undefined when none of it is in view.
  */

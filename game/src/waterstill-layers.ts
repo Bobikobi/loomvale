@@ -5,7 +5,7 @@
 import * as Phaser from 'phaser';
 import { SWEEP, sweepAxisOf } from './painted-shine-core';
 import { type WaterField } from './waterfield';
-import { type PxRect, type PxView, cameraView, partOf, targetSizeOf, unionView, visiblePart } from './water-rects';
+import { type PxRect, type PxView, TARGET_SLACK, cameraView, fitView, partOf, targetSizeOf, unionView, visiblePart } from './water-rects';
 import { DEFAULT_WIND } from './wind';
 import { STILL_CELL, STILL_FS, sheetAlphaOf, smoothBoxOf, stillBake, stillLightOf, type StillScene } from './waterstill';
 
@@ -295,7 +295,7 @@ export class StillWater {
       cam.off(Phaser.Cameras.Scene2D.Events.FOLLOW_UPDATE, this.drawFollowed, this);
       this.world.events.off(Phaser.Scenes.Events.PRE_RENDER, this.drawFixed, this);
       this.listening = false;
-      for (const t of this.target?.tex ?? []) t.destroy();
+      for (const t of this.target?.tex ?? []) this.world.textures.remove(t);
       this.target = undefined;
     });
   }
@@ -307,14 +307,14 @@ export class StillWater {
    */
   private targetFor(size: { w: number; h: number }): NonNullable<StillWater['target']> {
     const t = this.target;
-    if (t && t.w >= size.w && t.h >= size.h && t.w * t.h <= 4 * (size.w + 64) * (size.h + 64)) return t;
-    const w = size.w + 64;
-    const h = size.h + 64;
+    if (t && t.w >= size.w && t.h >= size.h && t.w * t.h <= 4 * (size.w + TARGET_SLACK) * (size.h + TARGET_SLACK)) return t;
+    const w = size.w + TARGET_SLACK;
+    const h = size.h + TARGET_SLACK;
     const n = (t?.n ?? 0) + 1;
     const tex = [0, 1].map((p) => this.world.textures.addDynamicTexture(`painted:water-cells-${p}-${n}`, w, h, true)!);
     this.target = { tex, w: tex[0]!.width, h: tex[0]!.height, n };
     for (const parts of this.cells.values()) for (const c of parts) c.blit.forEach((b, p) => b.setTextures([tex[p]!.key]));
-    for (const old of t?.tex ?? []) old.destroy();
+    for (const old of t?.tex ?? []) this.world.textures.remove(old);
     return this.target;
   }
 
@@ -323,27 +323,33 @@ export class StillWater {
    * and as many more as a running camera shake can move the picture by (its offset is in world px). A union too wide for a texture falls back to the main camera's view alone.
    */
   private viewNow(): PxView {
+    const { scene } = this;
+    const max = (this.world.renderer as Phaser.Renderer.WebGL.WebGLRenderer).getMaxTextureSize();
     const k = this.scenePxPerWorld;
     const look = (cam: Phaser.Cameras.Scene2D.Camera): PxView => {
       const sh = cam.shakeEffect;
       const shake = sh.isRunning ? Math.max(sh.intensity.x * cam.width, sh.intensity.y * cam.height) * cam.zoom * k : 0;
       return cameraView(cam, this.at, k, 1 + Math.ceil(shake));
     };
-    const main = look(this.world.cameras.main);
-    const all = this.world.cameras.cameras.filter((c) => c !== this.world.cameras.main && c.visible && c.alpha > 0).map(look);
-    if (!all.length) return main;
-    const u = unionView([main, ...all]);
-    const max = (this.world.renderer as Phaser.Renderer.WebGL.WebGLRenderer).getMaxTextureSize();
+    // only the main camera is listened to: another camera is read from its scroll as it stands (a peek camera is set in the scene's update and does not follow; one that did would lag a frame)
+    const land = (v: PxView): PxView => fitView(v, scene.width, scene.height, Infinity);
+    const main = fitView(look(this.world.cameras.main), scene.width, scene.height, max);
+    const others = this.world.cameras.cameras.filter((c) => c !== this.world.cameras.main && c.visible && c.alpha > 0).map((c) => land(look(c)));
+    // the cameras' windows, cut to the picture, share one target (a window with no land in it adds nothing); a union too wide for a texture falls back to the main camera's window alone
+    const shown = [main, ...others].filter((v) => v.x1 > v.x0 && v.y1 > v.y0);
+    const u = shown.length ? unionView(shown) : main;
     const size = targetSizeOf(u);
-    return size.w + 64 <= max && size.h + 64 <= max ? u : main;
+    return size.w + TARGET_SLACK <= max && size.h + TARGET_SLACK <= max ? u : main;
   }
 
   private drawFollowed(): void {
     this.drawCells();
   }
 
+  /** The scene's pre-render: the camera that follows draws from its own follow event, except while a pan runs (Phaser's pre-render follows only when no pan does), which needs this draw as well. */
   private drawFixed(): void {
-    if (!(this.world.cameras.main as unknown as { _follow?: unknown })._follow) this.drawCells();
+    const cam = this.world.cameras.main;
+    if (!(cam as unknown as { _follow?: unknown })._follow || cam.panEffect.isRunning) this.drawCells();
   }
 
   /** Before the camera draws: the visible part of every rectangle is worked out into the targets, one texel a cell, and the quads that show it are set to it. */

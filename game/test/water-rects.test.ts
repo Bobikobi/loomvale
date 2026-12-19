@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { readFileSync } from 'node:fs';
-import { type PxRect, cameraView, canWrite, partOf, reachOf, targetSizeOf, unionView, unitRects, visiblePart } from '../src/water-rects';
+import { type PxRect, cameraView, canWrite, fitView, partOf, reachOf, targetSizeOf, unionView, unitRects, visiblePart } from '../src/water-rects';
 import { STILL, STILL_CELL, STILL_FS } from '../src/waterstill';
 
 /** The valley's baked still-water field (tiles/still-field.png of painted-store-1, sha256 in the fixture), as run lengths of dry then wet texels a row: 620 x 448 texels of 4 scene px. */
@@ -189,5 +189,13 @@ describe('the cell route\'s part of a rectangle in view', () => {
     const r = { x: 0, y: 150, w: 100, h: 50 };
     expect(visiblePart(r, a)).toBeUndefined();
     expect(visiblePart(r, unionView([a, b]))).toEqual(r);
+  });
+  it('cuts the view to the picture and to what a texture holds, keeping its middle', () => {
+    expect(fitView({ x0: -50.5, y0: 10, x1: 3000.2, y1: 900 }, 2560, 1792, 8192)).toEqual({ x0: 0, y0: 10, x1: 2560, y1: 900 });
+    const wide = fitView({ x0: -1000, y0: 0, x1: 20000, y1: 100 }, 20000, 1792, 4096);
+    expect(wide.x1 - wide.x0).toBeLessThanOrEqual(4096 - 64);
+    expect(wide.x0).toBeGreaterThanOrEqual(0);
+    expect(targetSizeOf(wide).w + 64).toBeLessThanOrEqual(4096);
+    expect(fitView({ x0: 3000, y0: 0, x1: 4000, y1: 100 }, 2560, 1792, 4096)).toEqual({ x0: 0, y0: 0, x1: 0, y1: 100 });
   });
 });
