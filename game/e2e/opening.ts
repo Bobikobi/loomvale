@@ -777,7 +777,6 @@ class Player {
     await this.page.waitFor('(() => { const s = __e2e.state(); return !s.busy && !s.blocking && !s.moving && !__e2e.working(); })()', what, timeoutMs);
   }
 
-  /** Gathers from a resource's nodes until the bag holds `want` of its item. */
   /**
    * The game's own answer to the press about to be made: the check the HUD makes before it sends a gather (ui.ts `gather`) is asked
    * first, and a refusal is the failure, in the game's words with the bag beside it, not a work that "never started" three seconds later.
@@ -789,6 +788,7 @@ class Player {
     throw new Error(`${node} refused the press: "${why}" (bag ${(await this.bagRoom()).text}, ${JSON.stringify(bag)})`);
   }
 
+  /** Gathers from a resource's nodes until the bag holds `want` of its item. */
   async gather(source: string, item: string, want: number): Promise<void> {
     // a node another unit emptied needs its respawn: wait it out (up to 90 s of game time) on a slow machine
     const deadline = Date.now() + 150_000;
