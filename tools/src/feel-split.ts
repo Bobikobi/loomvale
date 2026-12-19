@@ -5,7 +5,7 @@
  *   E2E_GPU=1 pnpm feel:split --plan split|auto|layers|checks [--dist DIR] [--out DIR] [--runs 3] [--scenes a,b] [--variants x,y] [--until EPOCH_S] [--clock MHZ]
  *   pnpm feel:split --report DIR
  *
- * `--plan layers`: the layers that cover the view (town-noon, camp-night): the base and each of `noground`, `nowalls`, `nopoolpasses`, `nofootrow`, `nopools`, `nowater`, `nofog` taken off alone (a build with game/src/hold-levers.ts and the speed sweep's `nofootrow` and `nopools`).
+ * `--plan layers`: the layers that cover the view (town-noon, camp-night): the base and each of `noground`, `nowalls`, `nopoolpasses`, `nofootrow`, `nopools`, `nowater`, `nofog` taken off alone, and `fogflat` (the fog with its noise a fixed number) beside them (a build with game/src/hold-levers.ts and the speed sweep's `nofootrow`, `nopools`, `fogflat`).
  * `--plan checks`: camp-night, the base with `noframe` and `nohourshade`: both are off on the painted land already, so each must read as the base (run it with `--runs 1`).
  * `--plan split`: the GPU split. Each scene is recorded as it is (`base`), with the canvas at half size (`half-canvas`: the whole canvas, same world area, the fill falls to a quarter and
  * what does not shrink is not bound by fill), and with one layer held off by a `hold=` lever that REMOVES it (`LEVERS`: the levers that only freeze a layer, wind or a clock, are not
@@ -56,8 +56,9 @@ export const LEVERS: readonly { id: string; removes: string }[] = [
   { id: 'nopoolpasses', removes: 'the night pool\'s full-view passes (by night)' },
   { id: 'nohourshade', removes: 'the hour\'s shade (never drawn on the painted land: reads zero there)' },
   // from the speed sweep's pull request (not in #1486): the band of pieces, trees, people and her; the night's pools whole
-  { id: 'nofootrow', removes: 'the foot-row band: painted pieces, trees, kit props, people, creatures, her' },
-  { id: 'nopools', removes: 'the night pools whole (map and passes)' },
+  { id: 'nofootrow', removes: 'the foot-row band: painted pieces, trees, kit props, people, creatures, her, with the rows 18 to 25 of the layer map that lie in it (see-through windows, strips and cuts, contact, rim, circle...)' },
+  { id: 'nopools', removes: 'the night pools whole (map and passes), and the night shadows the pools lay' },
+  { id: 'fogflat', removes: 'not a layer: the fog drawn with its noise as one fixed number (what the noise itself costs, against `nofog`)' },
 ];
 // `nothreads` is left out on purpose: on a walk it blocks the route in camp and meadow and at noon it changes the drawing mode (+1,471 draws), so it removes nothing cleanly.
 
@@ -73,7 +74,7 @@ export const SPLIT: Readonly<Record<string, readonly Variant[]>> = {
 };
 
 /** The levers of the layers plan: those that cover the view or a band of it (`noframe` and `nohourshade` read zero on the painted land: the `checks` plan shows that on one run each) and, to stand the whole table on one build and one clock, the water and the fog again. */
-const COVERING = ['noground', 'nowalls', 'nopoolpasses', 'nofootrow', 'nopools', 'nowater', 'nofog'] as const;
+const COVERING = ['noground', 'nowalls', 'nopoolpasses', 'nofootrow', 'nopools', 'nowater', 'nofog', 'fogflat'] as const;
 
 /** The plan of the layers that cover the view: noon and the camp's night, each layer taken off alone (needs a build with game/src/hold-levers.ts). */
 export const LAYERS: Readonly<Record<string, readonly Variant[]>> = {
