@@ -6389,7 +6389,15 @@ export class WorldScene extends Phaser.Scene {
     // a prop lit by a fire reads only while that fire burns (lit_by)
     const lit = () => readable(s.state, this.litBy.get(k), s.tick);
     const sign = this.signs.get(k);
-    if (sign) return { label: 'Read the sign', run: () => (lit() ? app.ui.sign(sign) : app.ui.note(TOO_DARK)), tile };
+    if (sign) {
+      // the town's one sign: a card of its own words (the slot's description) and its maker's line, never the creator's signature panel
+      const board = findSlot(b.map, sign);
+      if (board?.description !== undefined) {
+        const card = { name: board.label ?? 'The town', text: board.description, maker: b.creators.core?.name };
+        return { label: 'Read the sign', run: () => (lit() ? app.ui.building(card) : app.ui.note(TOO_DARK)), tile };
+      }
+      return { label: 'Read the sign', run: () => (lit() ? app.ui.sign(sign) : app.ui.note(TOO_DARK)), tile };
+    }
     const note = this.notes.get(k);
     if (note) return { label: `Look at the ${note.name}`, run: () => app.ui.note(lit() ? note.text : TOO_DARK), tile };
     const searchable = this.searches.get(k);

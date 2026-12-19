@@ -2761,7 +2761,8 @@
         "x": 17,
         "y": 1,
         "w": 2,
-        "h": 2
+        "h": 2,
+        "description": "The town. Elder Maru lives in the house at its west end, and Pell's shop buys what you find."
       },
       {
         "id": "core/elder-house",

@@ -19,6 +19,8 @@ export const BUILDING_REACH = 4;
 export function buildingsOf(b: Bundle): Building[] {
   const out: Building[] = [];
   for (const slot of b.map.slots) {
+    // an area is ground, not a building: the town's sign uses the town square's description, the square itself shows no name
+    if (slot.kind === 'area') continue;
     const filled = slotContent(b, slot.id);
     // a building is a slot the map gives words to; a person, house or mended place a maker outside the core filled names itself too, from its own title
     // (the bundle carries a file's title and no description, so such a card holds the name and the maker line)
