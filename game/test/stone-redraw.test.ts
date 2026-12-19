@@ -4,7 +4,7 @@
  * and a stone set down appeared up to 250 ms after the hands let go (no stone at all). The real kernel answers the act and the
  * real StoneLayer draws; only Phaser's images are stand-ins. No renderer.
  */
-import { beforeAll, describe, expect, test, vi } from 'vitest';
+import { afterEach, beforeAll, describe, expect, test, vi } from 'vitest';
 import { type Action, type Bundle, type PublicState, type State, type Tile, newState, step, stoneSpots } from '@game/kernel';
 import { loadBundle } from '../../tools/test/helpers/world';
 import { ARMS_STONE_KIND, HAND_STONE_KIND } from '../src/stone-art';
@@ -35,6 +35,10 @@ vi.mock('../src/kitart', async (original) => {
 });
 
 let base: Bundle;
+const ui = app.ui;
+afterEach(() => {
+  (app as { ui: unknown }).ui = ui;
+});
 beforeAll(() => {
   base = loadBundle();
 });
