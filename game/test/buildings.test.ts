@@ -47,12 +47,13 @@ describe('buildings name themselves (#1517)', () => {
     expect(distanceToSlot(house, house.x - BUILDING_REACH - 1, house.y)).toBeGreaterThan(BUILDING_REACH);
   });
 
-  test('the town sign stands on the open grass south of the wall, right of the stairs, whole and in no one\'s way', () => {
+  test('the town sign stands on the grass at the top of the stairs, right of the stairs, on row 4 above the wall, whole and in no one\'s way', () => {
     const signs = bundle.map.props.filter((p) => p.sign !== undefined);
-    expect(signs.map((p) => [p.sprite, p.x, p.y, p.solid])).toEqual([['core/base-kit:props/sign_town', 19, 7, true]]);
+    expect(signs.map((p) => [p.sprite, p.x, p.y, p.solid])).toEqual([['core/base-kit:props/sign_town', 20, 4, true]]);
     const sign = signs[0]!;
-    // the wall's row is 5; the sign's foot is two rows south of it, where the plate draws grass and no crown of the oak at (18,7) reaches
-    expect(sign.y).toBeGreaterThan(5);
+    // the wall's top edge is row 5; the sign's foot is on row 4, so the whole sign stands above it, in the town, right of the stairs (x 17)
+    expect(sign.y).toBeLessThan(5);
+    expect(sign.x).toBeGreaterThan(17);
     // it stands on no slot, no way and no other prop, and the stairs' foot (17,6) and the statue (19,6) keep their own tiles
     for (const slot of bundle.map.slots) expect(sign.x >= slot.x && sign.x < slot.x + slot.w && sign.y >= slot.y && sign.y < slot.y + slot.h && slot.kind !== 'area').toBe(false);
     expect(bundle.map.props.filter((p) => p !== sign && p.x === sign.x && p.y === sign.y)).toEqual([]);

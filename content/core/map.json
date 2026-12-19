@@ -1200,8 +1200,8 @@
         "solid": true,
         "sign": "core/town-square",
         "id": "core/town-sign",
-        "x": 19,
-        "y": 7
+        "x": 20,
+        "y": 4
       },
       {
         "sprite": "core/base-kit:props/broken_statue",

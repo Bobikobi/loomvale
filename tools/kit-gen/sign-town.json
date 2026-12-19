@@ -1,5 +1,5 @@
 {
-  "note": "The town's one sign (public #1517): drawn new at about four fifths of the lamps at the stairs (58 art px), from the valley's own painted sign (piece 89, 54 x 81) as the reference of build and wood.",
+  "note": "The town's one sign (public #1517): drawn new at about four fifths of the lamps at the stairs (58 art px), from the valley's own painted sign (piece 89, 54 x 81) as the reference of build and wood. Take 1's raw, imported, then its warm pixels re-mapped onto the bark ramp by lightness (each to the nearest step, no stretching), the manager's call of 19.12.2026; the outline and the irons stay as imported.",
   "entries": [
     {
       "name": "sign_town",
