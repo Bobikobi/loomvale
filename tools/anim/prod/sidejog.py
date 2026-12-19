@@ -83,11 +83,15 @@ def shift(a, s):
 PARTS = {'clear': 0, 'top': 1, 'shorts': 2, 'hair': 3, 'skin': 4, 'ink': 5, 'other': 6}
 
 
-def split_cloth(cl):
+def split_cloth(cl, cl_body=None):
     """The top among the cloth pixels: the upper of two blobs; when the top and the shorts touch in one blob, the cloth cut at the row two-means of its rows finds (the mask's own fallback, the colouring still asks for two blobs)."""
+    if not cl.any(): return np.zeros_like(cl)                                  # no cloth in view (hidden by arms or hair): no top
     bl, lab = blobs(cl); bl = [b for b in bl if b[2] >= 0.12 * cl.sum()]
     if len(bl) >= 2: return lab == bl[0][1]
-    ys = np.nonzero(cl)[0].astype(float); c = np.array([ys.min(), ys.max()])
+    ys = np.nonzero(cl)[0].astype(float)
+    if cl_body is not None and (ys.max() - ys.min() + 1) < 0.25 * (cl_body[1] - cl_body[0] + 1):   # one garment shows, the other is hidden: by place, as split_cloth_gap does
+        return cl if (ys.mean() - cl_body[0]) / (cl_body[1] - cl_body[0] + 1) < 0.40 else np.zeros_like(cl)
+    c = np.array([ys.min(), ys.max()])
     for _ in range(20): c = np.array([ys[abs(ys - c[0]) <= abs(ys - c[1])].mean(), ys[abs(ys - c[0]) > abs(ys - c[1])].mean()])
     cut = c.mean(); top = np.zeros_like(cl); top[:int(cut) + 1] = cl[:int(cut) + 1]; return top
 
@@ -97,7 +101,7 @@ def split_cloth_gap(cl, cl_body=None):
     larger peak on each side and both peaks at least 6 px; the top is what lies above. With no valley one garment shows (the other hidden by the hair or the arms) and it is the top when its
     centre sits above 40% of the body's height (`cl_body` = first and last row of the figure), else the shorts; with neither, the cloth is cut as `split_cloth` does."""
     cnt = cl.sum(1).astype(float); rows = np.nonzero(cnt)[0]
-    if len(rows) < 2: return split_cloth(cl)
+    if len(rows) < 2: return split_cloth(cl, cl_body)
     best = None
     for v in range(rows[0] + 1, rows[-1]):
         a, b = cnt[:v].max(), cnt[v + 1:].max()
@@ -106,7 +110,7 @@ def split_cloth_gap(cl, cl_body=None):
         up = np.zeros_like(cl); up[:best[1] + 1] = cl[:best[1] + 1]; return up
     if cl_body is not None:
         return cl if (rows.mean() - cl_body[0]) / (cl_body[1] - cl_body[0] + 1) < 0.40 else np.zeros_like(cl)
-    return split_cloth(cl)
+    return split_cloth(cl, cl_body)
 
 
 def part_mask(raw, hair_refs, skin_refs, top_refs='', shorts_refs='', ink_l=22.0, other_d=40.0):
@@ -120,7 +124,7 @@ def part_mask(raw, hair_refs, skin_refs, top_refs='', shorts_refs='', ink_l=22.0
     by_ref = bool(top_refs and shorts_refs)
     groups = [('top', ref(top_refs)), ('shorts', ref(shorts_refs)), ('hair', ref(hair_refs)), ('skin', ref(skin_refs))]
     if not by_ref:
-        cl = cloth_mask(raw) & m; top = split_cloth(cl); out[cl & ~top] = PARTS['shorts']; out[top] = PARTS['top']; free = m & ~cl; groups = groups[2:]
+        cl = cloth_mask(raw) & m; ys_b = np.nonzero(m.any(1))[0]; top = split_cloth(cl, (ys_b.min(), ys_b.max())); out[cl & ~top] = PARTS['shorts']; out[top] = PARTS['top']; free = m & ~cl; groups = groups[2:]
     else: free = m
     refs = [(n, c) for n, g in groups for c in g]
     if refs and free.any():

@@ -69,6 +69,15 @@ class PartMaskByColour(unittest.TestCase):
         self.assertTrue((m[67:75, 52:68] == P['shorts']).all())
 
 
+    def test_no_cloth_in_view_does_not_crash_and_one_garment_is_not_cut(self):
+        a = np.zeros((128, 128, 4), np.uint8); a[30:100, 52:68] = (223, 176, 149, 255)           # a body with no cloth at all
+        m = sidejog.part_mask(a, '184,102,31', '223,176,149')
+        self.assertFalse(((m == sidejog.PARTS['top']) | (m == sidejog.PARTS['shorts'])).any())
+        a[84:98, 52:68] = (84, 74, 65, 255)                                                      # only the shorts show (the top is hidden): one blob, low on the body
+        m = sidejog.part_mask(a, '184,102,31', '223,176,149')
+        self.assertTrue((m[84:98, 53:67] == sidejog.PARTS['shorts']).all())
+        self.assertFalse((m == sidejog.PARTS['top']).any())
+
     def test_woman_route_still_tells_two_cloth_blobs(self):
         m = sidejog.part_mask(cell(), '184,102,31', '223,176,149')
         self.assertEqual(m[65, 60], sidejog.PARTS['top']); self.assertEqual(m[85, 60], sidejog.PARTS['shorts'])
