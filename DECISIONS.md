@@ -7201,6 +7201,6 @@ Measured, town, order A B B A: fill ms a frame 4.64, 2.61, 3.08, 7.05 (the last 
 - **Retry when:** the room reads wrong at 1:1. Villagers do not use doors yet. Model: Sonnet 5.5 · Tree: none.
 ## 2026-12-20 ✅ Item pictures wave 4: twelve items that showed another thing's picture get their own (public #1532)
 - **Tried:** twelve Codex draws on the second account, one a call, the wave 1 canvas wording: work hammer, rust pick, knapped pick, remnant amulet, wolf fang, hammerstone, herb pouch, whole bowl, snare, woven mat, stone blade, reed cord.
-- **Result:** all read as what they are at 70 and 31 px (player-eye) and have no enclosed pocket of 24 px or less (the check of 2026-12-19). The stone blade read as "a chunk of rock" at 70 px and was drawn once more.
+- **Result:** all read as what they are at 70 and 31 px (player-eye) and have no enclosed pocket of 24 px or less (the check of 2026-12-19). The stone blade read as "a chunk of rock" at 70 px; take 2 (a long thin flaked blade) is named a blade at both sizes and take 1 stays a draft.
 - **Not changed:** the flint and stone trowels (wave 5) and the garments (on hold) keep their pictures.
 - **Retry when:** a picture reads wrong in the live bag. Model: Sonnet 5.5 · Tree: none.
