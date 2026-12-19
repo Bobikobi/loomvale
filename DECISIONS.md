@@ -7169,6 +7169,16 @@ Measured, town, order A B B A: fill ms a frame 4.64, 2.61, 3.08, 7.05 (the last 
 - **Done:** `--ends-low`: the last frame must be the lowest within 2 px, lower than the stance by more than the bar, on the sole line; no frame taller than the stance plus the bar. Five selftest cases, a standing clip fails.
 - **Result:** die back, left and front pass c; the front only kneels (53), which the rule cannot tell from lying: redraw owed. Down stays on `--bend`. Model: Claude Sonnet 5.5 · Tree: none.
 
+## 2026-12-19 ✅ The bag's cells are halved: a coin no longer takes a whole cell (track #1255)
+- **Chosen:** the owner, 19.12 in chat, from three stills: (b) halved cells. Frame: `docs/design/frames/bag-small-cells-2026-12-19/grid-desk-sheet.png`. Bare bag 8 x 6, satchel 12 x 8, frame pack 12 x 12, human +2 columns, chest +2 rows.
+- **Stack rule:** a footprint that fits in 2 x 2 stacks, ten to a footprint: the same things as before (`stacks` in `grid.ts`). No size written means 2 x 2 (`DEFAULT_ITEM_SIZE`); a new footprint fits inside the old one doubled (branch and roe-bone are 2 x 2, not 1 x 3).
+- **Save rule:** `adaptState` doubles `player.layout` once for `kernel < 0.53.0`; nothing moves or is lost (property test, every bag kind).
+- **Retry when:** the owner asks for another cell count. Model: Claude Sonnet 5.5. Tree: bag nodes only in their text.
+
+## 2026-12-19 ✅ The bag's cells are a recessed leather lining, tinted by the thing's rarity (owner)
+- **Tried:** three looks on the halved cells at 1920x1080 and 844x390: A a brown leather lining with a faint stitch; B = A plus a tint by kind; C = A plus a shadow under each thing.
+- **Chosen:** B, then the owner set the tint by rarity (19.12, in chat): plain lining for common and empty cells, green, blue and amber for uncommon, rare and legendary, the frame's hue at strength 0.42, read from the existing `r-*` class; a test says every rarity has a tint. Pictures keep 0.81 or more of today's contrast, frames 4.6:1 or more. The content has no legendary item yet. Frames: drafts store Bobikobi/GAME-art-drafts, run-undated-unknown-11, desk b7e48f64aa557463. Model: Sonnet 5.5.
+
 ## 2026-12-19 ✅ The butterfly is 9 art px and the leaf 7; day motes are specks; fireflies begin at darkness 0.77 (track #1307)
 - **Tried:** the owner: "a giant butterfly" (24 x 17, 48% of her height) and "fireflies by day" (`MOTE`, a gold glow added as light). 1:1 composites: butterfly 11, 9, 7, leaf 7, 5.
 - **Result:** the manager's pick: butterfly 9 (18% of her 50), leaf 7; `BODY_MAX_SHARE` 0.2 holds every body to her height. Motes are specks, no light by day. `FIREFLY_DARKNESS` 0.77 (20:33; 0.65 at 20:18 still read as day). A butterfly is born no more from darkness 0.3.
@@ -7178,3 +7188,14 @@ Measured, town, order A B B A: fill ms a frame 4.64, 2.61, 3.08, 7.05 (the last 
 - **Chosen:** a post-base line per fence with its `height`, turned into overlapping round feet read where the trunks are read; three fences (scarecrow ring, well L, hut rail), a save inside steps to the nearest clear tile. Test: `game/test/painted-blocks.test.ts`.
 - **Not changed:** the kernel and server read tiles only and ignore every disc, trunks too; the 3D door has no plate to attach lines to.
 - **Retry when:** a plate is re-exported (retrace). Model: Claude Sonnet 5.5 · Tree: none.
+## 2026-12-19 ✅ Item pictures wave 2: leather, grilled fish, mushroom skewer, key, long bone, river fish (public #1532)
+- **Tried:** six Codex draws with the wave 1 canvas wording. The grilled fish twice: take 1 (a fish on a spit over a fire) read as "something orange over a fire" at 31 px, the fire taking half the frame; take 2 (only the fish on its stick) is named at both sizes.
+- **Result:** all pass the name test at 70 and 31 px; the manager accepted them at full size. They replace a mushroom (skewer, grilled fish), a coin (Maru's key), a stone (bones, river fish) and a paper scrap (the tanned leathers). Garments and paper fragments keep `stew-scrap`; the rest wait for wave 4 (`tools/kit-gen/item-pictures-w4.json`).
+- **Retry when:** a picture reads wrong in the live bag. Take 1 stays in `tools/kit-gen/drafts.jsonl`. Model: Sonnet 5.5 · Tree: none.
+
+## 2026-12-19 ✅ The room behind an open house door is one drawn picture per floor kind, lit by the house's own window (public #1521)
+- **Tried (❌):** the inside cut from kit tiles and the shop wall: at 1:1 it read as two wedges; a 21 px joint cannot show in a 15 px opening.
+- **Chosen:** one picture per floor kind, drawn with `kit:gen --drawer codex` and brought to 15 x 29 (`game/src/door-room.ts`, tiles take 4 `490dc92af350e9b7`, boards take 3 `0d7a7a291becfc24`), one plaster tone, no lamp. Night: the unlit glow shows only while the door is open and the house's window is lit.
+- **Floor pick (owner, 19.12):** tiles for Pell's house (frame: sheets13, tiles left); boards kept as an option for other houses, in the drafts store.
+- **Why:** a drawn room reads at 1:1; the wall lands at 0.7 of the house's plaster after the day light.
+- **Retry when:** the room reads wrong at 1:1. Villagers do not use doors yet. Model: Sonnet 5.5 · Tree: none.

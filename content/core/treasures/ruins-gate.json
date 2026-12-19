@@ -16,7 +16,8 @@
       "family": "pottery",
       "tier": 1,
       "sprite": "core/base-kit:items/pottery-shard",
-      "weight": 1
+      "weight": 1,
+      "size": [2, 1]
     },
     {
       "id": "core/old-coin",
@@ -28,7 +29,8 @@
       "family": "coin",
       "tier": 1,
       "sprite": "core/base-kit:items/old-coin",
-      "weight": 0
+      "weight": 0,
+      "size": [1, 1]
     },
     {
       "id": "core/stew-scrap",

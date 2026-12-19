@@ -184,38 +184,38 @@ describe('the edge of the load', () => {
 });
 
 describe('bags', () => {
-  test('no bag is 4 x 3 cells, a satchel 6 x 4, a frame pack 6 x 6', () => {
+  test('no bag is 8 x 6 small cells, a satchel 12 x 8, a frame pack 12 x 12', () => {
     const s = started('core/elf');
-    expect(bagCapacity(b, s)).toBe(12);
+    expect(bagCapacity(b, s)).toBe(48);
     s.player.bag = { 'core/satchel': 1, 'core/frame-pack': 1 };
     s.player.worn.back = 'core/satchel';
-    expect(bagCapacity(b, s)).toBe(24);
+    expect(bagCapacity(b, s)).toBe(96);
     s.player.worn.back = 'core/frame-pack';
-    expect(bagCapacity(b, s)).toBe(36);
+    expect(bagCapacity(b, s)).toBe(144);
   });
 
   test('the bag on the back takes no cell of its own', () => {
     const s = started('core/elf');
     s.player.bag = { 'core/satchel': 1, 'x/pebble': 3 };
-    // a satchel is 2 x 2 cells in the bag, and a stack of pebbles one
-    expect(bagUsed(b, s)).toBe(5);
+    // a satchel is 4 x 4 small cells in the bag, and a stack of pebbles 2 x 2
+    expect(bagUsed(b, s)).toBe(20);
     s.player.worn.back = 'core/satchel';
-    expect(bagUsed(b, s)).toBe(1);
+    expect(bagUsed(b, s)).toBe(4);
   });
 
   test('things of one kind share a place, ten to a stack, and every unit still weighs', () => {
     const s = started('core/elf');
     s.player.bag = { 'x/pebble': 10 };
-    expect(bagUsed(b, s)).toBe(1);
+    expect(bagUsed(b, s)).toBe(4);
     expect(placeRoom(b, s, 'x/pebble')).toBe(110);
     s.player.bag['x/pebble'] = 11;
-    expect(bagUsed(b, s)).toBe(2);
+    expect(bagUsed(b, s)).toBe(8);
     expect(placeRoom(b, s, 'x/pebble')).toBe(109);
     expect(placeRoom(b, s, 'core/herb')).toBe(100);
     expect(loadWeight(b, s)).toBe(11);
     // a full bag still takes more of a kind whose last stack has room
     for (let i = 0; i < 10; i++) s.player.bag[`x/kind-${i}`] = 1;
-    expect(bagUsed(b, s)).toBe(12);
+    expect(bagUsed(b, s)).toBe(48);
     expect(placeRoom(b, s, 'x/pebble')).toBe(9);
     expect(placeRoom(b, s, 'core/herb')).toBe(0);
   });
@@ -224,13 +224,13 @@ describe('bags', () => {
     const s = started('core/elf');
     s.player.worn = {};
     s.player.bag = { 'core/axe': 1, 'core/trowel': 1, 'x/pebble': 2 };
-    expect(bagUsed(b, s)).toBe(1);
-    // a third tool is 1 x 2 cells; the two that hang on the body are the lowest ids (the axe and the basket)
+    expect(bagUsed(b, s)).toBe(4);
+    // a third tool is 2 x 4 small cells; the two that hang on the body are the lowest ids (the axe and the basket)
     s.player.bag['core/basket'] = 1;
-    expect(bagUsed(b, s)).toBe(3);
+    expect(bagUsed(b, s)).toBe(12);
     // a tool worn in the hand is that hand's tool: the belt still holds just one more
     s.player.worn.hand = 'core/trowel';
-    expect(bagUsed(b, s)).toBe(3);
+    expect(bagUsed(b, s)).toBe(12);
     expect(placeRoom(b, s, 'core/axe')).toBe(3);
     expect(loadWeight(b, s)).toBe(itemWeight(b, 'core/axe') + itemWeight(b, 'core/trowel') + itemWeight(b, 'core/basket') + 2);
   });
@@ -310,12 +310,12 @@ describe("Pell's shelf", () => {
 describe('the body facts', () => {
   test('a human packs any bag a column wider, never bare hands', () => {
     const s = started('core/human');
-    expect(bagCapacity(b, s)).toBe(12);
+    expect(bagCapacity(b, s)).toBe(48);
     s.player.bag = { 'core/satchel': 1, 'core/frame-pack': 1 };
     s.player.worn.back = 'core/satchel';
-    expect(bagCapacity(b, s)).toBe(28);
+    expect(bagCapacity(b, s)).toBe(112);
     s.player.worn.back = 'core/frame-pack';
-    expect(bagCapacity(b, s)).toBe(42);
+    expect(bagCapacity(b, s)).toBe(168);
   });
 
   test('a skeleton has stamina 4 and might 1, mends double at a fire and gets half from food', () => {
