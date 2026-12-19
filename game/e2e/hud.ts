@@ -296,7 +296,7 @@ async function headerlessWindowsClose(page: Page): Promise<void> {
   for (const window of ['Gear', 'Skills']) {
     if (window === 'Skills') await page.tap('.window-menu .window-entry', 'Skills');
     await page.waitFor(`!!document.querySelector('.panel-layer .window-menu:not([hidden]) .btn.close')`, `the ${window} window's Close`, 10_000);
-    const strip = await page.eval<{ bad: string[]; lastIsClose: boolean; size: number[] }>(`(() => {
+    const strip = await page.eval<{ bad: string[]; lastIsClose: boolean; size: [number, number] }>(`(() => {
       const nav = document.querySelector('.panel-layer .window-menu');
       const items = [...nav.querySelectorAll('button')];
       const bad = [];
@@ -311,7 +311,8 @@ async function headerlessWindowsClose(page: Page): Promise<void> {
     })()`);
     if (strip.bad.length > 0) throw new Error(`${window}: the window strip is not whole at 844 px: ${strip.bad.join('; ')}`);
     if (!strip.lastIsClose) throw new Error(`${window}: the Close is not the strip's last control in focus order`);
-    if (strip.size[0] < 48 || strip.size[1] < 48) throw new Error(`${window}: the Close is ${strip.size.join(' x ')} px, under the 48 px touch size`);
+    const [width, height] = strip.size;
+    if (width < 48 || height < 48) throw new Error(`${window}: the Close is ${strip.size.join(' x ')} px, under the 48 px touch size`);
     await page.tap('.window-menu .btn.close', 'Close');
     await page.waitFor(`document.querySelectorAll('.panel-layer').length === 0`, `the ${window} window to close on a tap of its Close`, 10_000);
     if (window === 'Gear') await page.eval(`__game.ui.handle('bag')`);
