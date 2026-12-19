@@ -92,6 +92,23 @@ def split_cloth(cl):
     cut = c.mean(); top = np.zeros_like(cl); top[:int(cut) + 1] = cl[:int(cut) + 1]; return top
 
 
+def split_cloth_gap(cl, cl_body=None):
+    """The top among the cloth pixels of one cell, by the rows' profile: the cut is the deepest valley of the cloth's pixel count a row (the midriff), a row whose count is under 40% of the
+    larger peak on each side and both peaks at least 6 px; the top is what lies above. With no valley one garment shows (the other hidden by the hair or the arms) and it is the top when its
+    centre sits above 40% of the body's height (`cl_body` = first and last row of the figure), else the shorts; with neither, the cloth is cut as `split_cloth` does."""
+    cnt = cl.sum(1).astype(float); rows = np.nonzero(cnt)[0]
+    if len(rows) < 2: return split_cloth(cl)
+    best = None
+    for v in range(rows[0] + 1, rows[-1]):
+        a, b = cnt[:v].max(), cnt[v + 1:].max()
+        if min(a, b) >= 6 and cnt[v] <= 0.4 * min(a, b) and (best is None or cnt[v] / min(a, b) < best[0]): best = (cnt[v] / min(a, b), v)
+    if best is not None:
+        up = np.zeros_like(cl); up[:best[1] + 1] = cl[:best[1] + 1]; return up
+    if cl_body is not None:
+        return cl if (rows.mean() - cl_body[0]) / (cl_body[1] - cl_body[0] + 1) < 0.40 else np.zeros_like(cl)
+    return split_cloth(cl)
+
+
 def part_mask(raw, hair_refs, skin_refs, top_refs='', shorts_refs='', ink_l=22.0, other_d=40.0):
     """The part mask of one raw cell (the owner 19.12: the top's colour is free and a player may choose it later, so every finished sheet keeps its mask): a uint8 image, one index a pixel,
     0 clear, 1 top, 2 shorts, 3 hair, 4 skin, 5 ink (the dark outline), 6 other (eyes, a ribbon).
@@ -119,6 +136,30 @@ def part_mask(raw, hair_refs, skin_refs, top_refs='', shorts_refs='', ink_l=22.0
                     keep = max(bl, key=lambda b: b[2])[1]; pad = np.pad(out, 1)
                     for y, x in zip(*np.nonzero((out == PARTS[part]) & (lab != keep))):
                         nb = [v for v in pad[y:y + 3, x:x + 3].ravel() if v not in (0, PARTS[part], PARTS['ink'])]; out[y, x] = max(set(nb), key=nb.count) if nb else PARTS['other']
+        if by_ref:
+            cl = (out == PARTS['top']) | (out == PARTS['shorts'])                  # the two garments' colours are close and differ from sheet to sheet: the colour says cloth, the place says which (the top is the upper blob)
+            if cl.any(): ys_ = np.nonzero(m.any(1))[0]; up = split_cloth_gap(cl, cl_body=(ys_.min(), ys_.max())); out[cl & up] = PARTS['top']; out[cl & ~up] = PARTS['shorts']
+            out = _tidy_mask(out, m, head)
+    return out
+
+
+def _tidy_mask(out, m, head):
+    """What the colour reference alone gets wrong, by the neighbours: a dark pixel with all 8 neighbours opaque and 3 or more of them garment or hair is shading, not outline, so it takes the part its neighbours mostly have; an `other`
+    pixel below the head rows (eyes only live there) the same; a top or shorts pixel with 4 or more hair neighbours is hair (a strand over the garment). Four passes."""
+    P = PARTS
+    for _ in range(4):
+        pad = np.pad(out, 1); mp = np.pad(m, 1)
+        nbs = np.stack([pad[1 + dy:pad.shape[0] - 1 + dy, 1 + dx:pad.shape[1] - 1 + dx] for dy in (-1, 0, 1) for dx in (-1, 0, 1) if (dy, dx) != (0, 0)])
+        full = np.stack([mp[1 + dy:mp.shape[0] - 1 + dy, 1 + dx:mp.shape[1] - 1 + dx] for dy in (-1, 0, 1) for dx in (-1, 0, 1) if (dy, dx) != (0, 0)]).all(0)
+        new = out.copy()
+        for y, x in zip(*np.nonzero(m)):
+            v = out[y, x]; nb = nbs[:, y, x]; good = [q for q in nb if q in (P['top'], P['shorts'], P['hair'], P['skin'])]
+            if v == P['ink'] and full[y, x]:                       # inside a garment or the hair, a dark shade is shading; between limbs and on the edge it stays outline
+                cloth = [q for q in nb if q in (P['top'], P['shorts'], P['hair'])]
+                if len(cloth) >= 3: new[y, x] = max(set(cloth), key=cloth.count)
+            elif v == P['other'] and not head[y, x] and good: new[y, x] = max(set(good), key=good.count)
+            elif v in (P['top'], P['shorts']) and (nb == P['hair']).sum() >= 4: new[y, x] = P['hair']
+        out = new
     return out
 
 
@@ -201,6 +242,41 @@ def ramp_steps(palette_src, rid):
     raise SystemExit(f'no ramp {rid} in {palette_src}')
 
 
+def lab_l(rgb):
+    """CIE lightness L* (0-100) of sRGB pixels, shape (..., 3) uint8."""
+    c = rgb.astype(float) / 255; c = np.where(c <= 0.04045, c / 12.92, ((c + 0.055) / 1.055) ** 2.4)
+    y = c @ [0.2126, 0.7152, 0.0722]; f = np.where(y > 216 / 24389, np.cbrt(y), (24389 / 27 * y + 16) / 116); return 116 * f - 16
+
+
+def recolor_lum(A, O, sel, ramp, part, spec):
+    """One part by LIGHTNESS, no stretching: every pixel takes the ramp step (0-5) whose L* is nearest its own (the ramp's lightest and darkest steps cap it); a pixel whose step no neighbour of
+    the part shares (8-neighbourhood) takes the median step of its neighbours, so no lone pixel of a shade the drawing does not have. The steps are coarser than the drawing's shading, so nearest
+    alone can widen the spread: the part's lightness is pulled toward its median by the smallest k (0, .05, .1 ...) that brings the spread of L*/100 (p90 - p10) down to the drawing's, the median
+    kept within 0.04. Prints median and spread raw and mapped."""
+    rl = lab_l(ramp); Ls = [lab_l(x[..., :3]) if s_.any() else None for x, s_ in zip(A, sel)]
+    allL = np.concatenate([L[s_] for L, s_ in zip(Ls, sel) if L is not None] or [np.zeros(1)]) / 100; M = float(np.median(allL) * 100)
+    sp = lambda v: float(np.percentile(v, 90) - np.percentile(v, 10))
+
+    def run(k):
+        out_steps, new = [], []
+        for L, s_ in zip(Ls, sel):
+            if L is None: out_steps.append(None); continue
+            step = np.abs((L + (M - L) * k)[..., None] - rl).argmin(-1); step = np.where(s_, step, -1)
+            pad = np.pad(step, 1, constant_values=-1); nb = np.stack([pad[1 + dy:pad.shape[0] - 1 + dy, 1 + dx:pad.shape[1] - 1 + dx] for dy in (-1, 0, 1) for dx in (-1, 0, 1) if (dy, dx) != (0, 0)])
+            same = (nb == step).sum(0); out = step.copy()
+            for y_, x_ in zip(*np.nonzero(s_ & (same == 0) & ((nb >= 0).sum(0) >= 2))):
+                out[y_, x_] = int(np.median(nb[:, y_, x_][nb[:, y_, x_] >= 0]))
+            out_steps.append(out); new.append(rl[out[s_]])
+        return out_steps, np.concatenate(new or [np.zeros(1)]) / 100
+    for k in np.arange(0, 0.61, 0.05):
+        out_steps, n = run(k)
+        if sp(n) <= sp(allL) + 1e-9 or k > 0.59: break
+    for o, out, s_ in zip(O, out_steps, sel):
+        if out is not None: o[s_, :3] = ramp[out[s_]]
+    ok = abs(np.median(allL) - np.median(n)) <= 0.04 and sp(n) <= sp(allL) + 1e-9
+    print(f'{part:7s} {spec:6s} k {k:.2f} median L raw {np.median(allL):.3f} kit {np.median(n):.3f} (diff {abs(np.median(allL) - np.median(n)):.3f}) spread raw {sp(allL):.3f} kit {sp(n):.3f}  {"OK" if ok else "OUT OF BAND"}')
+
+
 def recolor(a):
     """recolor CELLS OUT --masks DIR --map top=moss,shorts=wood,hair=linen,skin=skin [--palette palette.ts]: the colours of every part by its mask, never by nearest colour. A part takes a core ramp (its
     pixels, over all cells, ranked by luminance and spread evenly over steps 1-5, so the shading keeps its order) or one colour (`top=93,97,119`, also how a player's choice of the top will land).
@@ -214,7 +290,10 @@ def recolor(a):
             col = np.array([int(v) for v in spec.split(',')], np.uint8)
             for o, s_ in zip(O, sel): o[s_, :3] = col
             continue
-        ramp = ramp_steps(a.palette, spec); L = np.concatenate([lum(x)[s_] for x, s_ in zip(A, sel)])
+        ramp = ramp_steps(a.palette, spec)
+        if a.by == 'lum':
+            recolor_lum(A, O, sel, ramp, part, spec); continue
+        L = np.concatenate([lum(x)[s_] for x, s_ in zip(A, sel)])
         if not len(L): continue
         srt = np.sort(L)
         for o, x, s_ in zip(O, A, sel):
@@ -276,7 +355,7 @@ def main():
     p = sub.choices['audit']; p.add_argument('chars'); p.add_argument('glob', nargs='?', default='*.png'); p.add_argument('--idle', required=True)
     p.add_argument('--hair-max', type=int, default=1100, help="a sheet with more hair-colour px than this is another body (the man's skin is the hair's orange): the second yes of 'valley-ready'")
     p.add_argument('--dark', default='42,24,16;61,38,24;90,53,40', help="the shorts' dark ramp, r,g,b;r,g,b;...")
-    p = sub.add_parser('recolor'); p.add_argument('cells'); p.add_argument('out'); p.add_argument('--masks', required=True); p.add_argument('--map', required=True); p.add_argument('--palette', required=True)
+    p = sub.add_parser('recolor'); p.add_argument('cells'); p.add_argument('out'); p.add_argument('--masks', required=True); p.add_argument('--map', required=True); p.add_argument('--palette', required=True); p.add_argument('--by', choices=['lum', 'rank'], default='lum')
     p = sub.add_parser('gate-g'); p.add_argument('frames'); p.add_argument('out', nargs='?')
     a = ap.parse_args()
     sys.exit(gate_g(a) if a.cmd == 'gate-g' else (recolor(a) if a.cmd == 'recolor' else finish(a) if a.cmd == 'finish' else audit(a)) or 0)

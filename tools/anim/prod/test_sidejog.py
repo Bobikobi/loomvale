@@ -74,11 +74,23 @@ class Recolor(unittest.TestCase):
             Path(d, 'c').mkdir(); Path(d, 'm').mkdir()
             a = elf_cell(); Image.fromarray(a).save(f'{d}/c/f00.png')
             Image.fromarray(sidejog.part_mask(a, **PartMaskByColour.refs), 'L').save(f'{d}/m/f00.png')
-            class A: cells = f'{d}/c'; out = f'{d}/o'; masks = f'{d}/m'; map = 'top=93,97,119'; palette = ''
+            class A: cells = f'{d}/c'; out = f'{d}/o'; masks = f'{d}/m'; map = 'top=93,97,119'; palette = ''; by = 'lum'
             sidejog.recolor(A)
             o = np.array(Image.open(f'{d}/o/f00.png'))
             self.assertTrue((o[55:60, 55:65, :3] == (93, 97, 119)).all())
             self.assertTrue((o[66:74, 55:65, :3] == (75, 60, 48)).all())       # the shorts are untouched
+
+    def test_by_lightness_keeps_the_part_lightness_and_drops_lone_pixels(self):
+        pal = Path(__file__).resolve().parents[2] / 'src/kit/palette.ts'
+        ramp = sidejog.ramp_steps(str(pal), 'moss'); L = sidejog.lab_l(ramp)
+        with tempfile.TemporaryDirectory() as d:
+            Path(d, 'c').mkdir(); Path(d, 'm').mkdir()
+            a = np.zeros((16, 16, 4), np.uint8); a[2:14, 2:14] = (105, 99, 64, 255); a[7, 7] = (200, 200, 120, 255)   # a dark olive top with one bright speck
+            Image.fromarray(a).save(f'{d}/c/f00.png'); m = np.zeros((16, 16), np.uint8); m[2:14, 2:14] = sidejog.PARTS['top']; Image.fromarray(m, 'L').save(f'{d}/m/f00.png')
+            class A: cells = f'{d}/c'; out = f'{d}/o'; masks = f'{d}/m'; map = 'top=moss'; palette = str(pal); by = 'lum'
+            sidejog.recolor(A); o = np.array(Image.open(f'{d}/o/f00.png'))
+            want = ramp[np.abs(sidejog.lab_l(np.array([[105, 99, 64]], np.uint8)) - L[:, None]).argmin(0)[0]]
+            self.assertTrue((o[2:14, 2:14, :3] == want).all())                  # the whole top is the one nearest step, the lone bright pixel included
 
 
 class GateG(unittest.TestCase):
