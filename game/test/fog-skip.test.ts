@@ -59,10 +59,21 @@ describe('the lit fog without its noise where it cannot show', () => {
       }
     }
   });
+  it('reads the noise in one line only, and the condition is the one round the noise', () => {
+    const rest = main.replace(whereItShows(FOG_LIT_NOISE), '').split('\n').map((l) => l.replace(/\/\/.*$/, '').trim());
+    expect(rest.filter((l) => /\bf\b/.test(l)).map((l) => l.split(' = ')[0])).toEqual(['float f', 'float banks']);
+    expect(main.split(/if \(.+\) \{/)[1]!.trimStart().startsWith(FOG_LIT_NOISE)).toBe(true);
+  });
   it('works it out where it does change the density', () => {
     expect(a(at).shows).toBe(true);
     expect(a({ ...at, f: 0 }).a).not.toBe(a({ ...at, f: 1 }).a);
     expect(a({ ...at, far: 3 * 64 + 1 }).shows).toBe(true);
+  });
+  it('no land has a negative density', () => {
+    const lands = Object.values(lightTables.worlds as unknown as Record<string, { rows: LightRow[] }>);
+    const all = lands.flatMap((w) => w.rows.flatMap((r) => (r.fog ? [r.fog.bottom, r.fog.top] : [])));
+    expect(all.length).toBeGreaterThan(20);
+    expect(Math.min(...all)).toBeGreaterThanOrEqual(0);
   });
   it('the valley has no density from 10:30 to 13:00, and some a game minute before and after', () => {
     const rows = (lightTables.worlds as unknown as Record<string, { rows: LightRow[] }>)['river']!.rows;
