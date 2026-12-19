@@ -7155,6 +7155,10 @@ Measured, town, order A B B A: fill ms a frame 4.64, 2.61, 3.08, 7.05 (the last 
 - **Result:** lit share inside the shadow's outline (flicker +-5 points), below a fire: off 0 / b 38 / c 51 %; at its left: 0 / 13 / 6 %. Neither reads as holes.
 - **Why:** the night shadow is a small patch taken out of the pool, about 1/3 tile even beside a ground fire, not a long cast shadow.
 - **Retry when:** a long cast shadow from a near flame exists. Tag `attempt/2026-12-skeleton-shadow-holes`. Model: Sonnet 5.5.
+## 2026-12-19 ✅ Item pictures wave 1: eight new pictures, one picture serves several items only where it shows each (public #1532)
+- **Chosen:** herb stew, old coin, pottery shard, trowel redrawn on the Codex route; log and mushroom mended (grey slab and orphan ink removed, drawing pixels untouched); new raw meat (hare, roe, wolf meat) and hare hide (hide, fur of the three animals).
+- **Kept:** `stew-scrap` stays for the two paper fragments and the garments waiting for wave 3; `mushroom-skewer` stays for the skewer and the grilled fish until wave 2. The key, amulet, picks and whole bowl keep sharing a coin, trowel and shard until wave 4 draws their own.
+- **Found:** "64 pixels wide" was taken literally once (a 64 x 64 file, object 9 x 11 px); `canvas` in a kit-gen entry names a 1024 square instead. Model: Sonnet 5.5.
 ## 2026-12-19 ✅ The grey ground circle is off by default and her contact shade is aimed 17 L* under the ground (supersedes 2026-12-17 "The ground circle is built"; track #1446)
 - **Owner, 19.12, rain clip:** she lacks the dark round shade the others have; the grey ring was only an option. `circleOf` is now off unless the query asks (`circle=1` or a width); code and tests stay.
 - **Measured** (ground under the feet over its ring, figures hidden, noon / rain / 22:00): her patch was drawn (alpha 0.36) and the disc did not hide it; it was too weak: hers 0.61 / 0.60 / 0.60, the elder's 0.54 / 0.53 / 0.50. `CONTACT_AIM_L` 10.5 to 17: 0.53 / 0.52 / 0.54.
@@ -7164,3 +7168,9 @@ Measured, town, order A B B A: fill ms a frame 4.64, 2.61, 3.08, 7.05 (the last 
 - **Found:** the woman's die back, left and front pass a and b and fail c by construction: c holds the first and last frame to the stance (68), and a death ends lying (35, 37 high) or kneeling (53). `--bend` never frees the last frame.
 - **Done:** `--ends-low`: the last frame must be the lowest within 2 px, lower than the stance by more than the bar, on the sole line; no frame taller than the stance plus the bar. Five selftest cases, a standing clip fails.
 - **Result:** die back, left and front pass c; the front only kneels (53), which the rule cannot tell from lying: redraw owed. Down stays on `--bend`. Model: Claude Sonnet 5.5 · Tree: none.
+
+## 2026-12-19 ✅ The fences the plate draws block along their drawn foot line: a hand-written sidecar `painted/valley-v1.blocks.json` (fix desk, PR 1 of 2)
+- **Found:** a plate-drawn fence has no piece, disc or shut cell, so she walked through it: 25 of 61 held-key walks round the scarecrow ring ended inside it (the game's own Walker).
+- **Chosen:** a post-base line per fence with its `height`, turned into overlapping round feet read where the trunks are read; three fences (scarecrow ring, well L, hut rail), a save inside steps to the nearest clear tile. Test: `game/test/painted-blocks.test.ts`.
+- **Not changed:** the kernel and server read tiles only and ignore every disc, trunks too; the 3D door has no plate to attach lines to.
+- **Retry when:** a plate is re-exported (retrace). Model: Claude Sonnet 5.5 · Tree: none.

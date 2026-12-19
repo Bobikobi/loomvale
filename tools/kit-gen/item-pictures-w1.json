@@ -1,0 +1,137 @@
+{
+ "note": "Item pictures wave 1 (public #1532): the six an owner holds in the first hour, redrawn so each shows the item it names. Codex route, one item a call. Only hare_hide carries \"canvas\": the other five entries were drawn before that wording existed and came back at full size with the plain \"64 pixels wide\" text; add \"canvas\": 1024 before redrawing any of them.",
+ "entries": [
+  {
+   "name": "hare_hide",
+   "ref": "items/woven-reed-coat",
+   "what": "raw hare hide, one flat skinned pelt of an animal lying on the ground",
+   "width": 64,
+   "height": 64,
+   "style": "rich",
+   "ramps": [
+    "bark",
+    "wood",
+    "linen"
+   ],
+   "detail": "an irregular oval pelt, wider than tall, fur side up in brown and tan with a lighter belly, ragged cut edges, four short stubby leg flaps at the corners and a small head flap, NOT a coat, NOT a garment, no sleeves, no collar, light from the upper left, seen flat from above, like a rug",
+   "style_refs": [
+    "content/kit/core/items/reed-sandals.png",
+    "content/kit/core/items/frame-pack.png"
+   ],
+   "notes": [
+    "the attached first reference gives only the size, the light and the amount of detail: do not draw its object, draw the one named here"
+   ],
+   "subject": "hare-hide",
+   "canvas": 1024
+  },
+  {
+   "name": "raw_meat",
+   "ref": "items/berry",
+   "what": "raw cut of deer meat on the bone",
+   "width": 64,
+   "height": 64,
+   "style": "rich",
+   "ramps": [
+    "red",
+    "skin",
+    "linen"
+   ],
+   "detail": "a rounded red-pink haunch with a pale bone end, a strip of white fat, a wet highlight, light from the upper left",
+   "style_refs": [
+    "content/kit/core/items/frame-pack.png",
+    "content/kit/core/items/stone-idol.png"
+   ],
+   "notes": [
+    "the attached first reference gives only the size, the light and the amount of detail: do not draw its object, draw the one named here"
+   ],
+   "subject": "raw-meat"
+  },
+  {
+   "name": "old_coin",
+   "ref": "items/stone-idol",
+   "what": "one old metal coin, a thin disc",
+   "width": 64,
+   "height": 64,
+   "style": "rich",
+   "ramps": [
+    "fire",
+    "wood"
+   ],
+   "detail": "a thin round metal disc seen slightly from above, a clear raised rim, two or three bright metal glints on the rim, dull yellow-gold metal, the middle worn smooth with only the faint ghost of a relief nobody can read: no letters, no sun, no symbol, NOT brown, NOT thick like a lid or a biscuit or wood; a bold clear round silhouette with a strong bright rim that still reads as a coin when shown only 31 pixels wide",
+   "style_refs": [
+    "content/kit/core/items/stone-idol.png",
+    "content/kit/core/items/satchel.png"
+   ],
+   "notes": [
+    "the attached first reference gives only the size, the light and the amount of detail: do not draw its object, draw the one named here"
+   ],
+   "subject": "old-coin"
+  },
+  {
+   "name": "pottery_shard",
+   "ref": "items/stone",
+   "what": "one flat broken piece of a clay pot",
+   "width": 64,
+   "height": 64,
+   "style": "rich",
+   "ramps": [
+    "rust",
+    "bark",
+    "wood"
+   ],
+   "detail": "one flat angular broken piece of dry fired clay, the broken edge showing the clay's thickness in a lighter raw sandy colour, one painted dark band across the face, a quiet muted terracotta red, NOT a bowl, NOT a scarf, NOT curved like a cup",
+   "style_refs": [
+    "content/kit/core/items/stone-idol.png",
+    "content/kit/core/items/reed-hat.png"
+   ],
+   "notes": [
+    "the attached first reference gives only the size, the light and the amount of detail: do not draw its object, draw the one named here"
+   ],
+   "subject": "pottery-shard"
+  },
+  {
+   "name": "trowel",
+   "ref": "items/walking-staff",
+   "what": "small hand digging trowel",
+   "width": 64,
+   "height": 64,
+   "style": "rich",
+   "ramps": [
+    "grey",
+    "wood",
+    "rust"
+   ],
+   "detail": "a broad flat leaf-shaped iron blade, a thin cranked bent iron neck clearly visible between the blade and the handle, a short wooden handle bound with cord, dark iron with a little rust, lying diagonally, NOT a spear, NOT a dagger",
+   "style_refs": [
+    "content/kit/core/items/frame-pack.png",
+    "content/kit/core/items/stone-idol.png"
+   ],
+   "notes": [
+    "the attached first reference gives only the size, the light and the amount of detail: do not draw its object, draw the one named here"
+   ],
+   "subject": "trowel"
+  },
+  {
+   "name": "herb_stew",
+   "ref": "items/reed-hat",
+   "what": "clay bowl full of green stew",
+   "width": 64,
+   "height": 64,
+   "style": "rich",
+   "ramps": [
+    "rust",
+    "bark",
+    "green"
+   ],
+   "detail": "a round hand-made clay bowl, thick green stew with leaf bits filling it, a little steam, a wooden spoon resting on the rim",
+   "style_refs": [
+    "content/kit/core/items/satchel.png",
+    "content/kit/core/items/reed-sandals.png"
+   ],
+   "notes": [
+    "the attached first reference gives only the size, the light and the amount of detail: do not draw its object, draw the one named here"
+   ],
+   "subject": "herb-stew"
+  }
+ ]
+}
