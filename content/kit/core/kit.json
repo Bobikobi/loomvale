@@ -539,8 +539,8 @@
       },
       "props/campfire_lit": {
         "file": "props/campfire_lit.png",
-        "w": 64,
-        "h": 64,
+        "w": 32,
+        "h": 32,
         "density": 4,
         "ramps": [
           "grey",
@@ -548,23 +548,23 @@
           "wood"
         ],
         "source": {
-          "spec": "tools/kit-gen/pools/props.json",
-          "manifest": "tools/kit-gen/rich-wave.manifest.jsonl:144"
+          "spec": "tools/kit-gen/small-props-r3.json",
+          "manifest": "tools/kit-gen/small-props.manifest.jsonl:19"
         },
         "scale": 0.87
       },
       "props/campfire_unlit": {
         "file": "props/campfire_unlit.png",
-        "w": 64,
-        "h": 64,
+        "w": 32,
+        "h": 32,
         "density": 4,
         "ramps": [
           "stone",
           "bark"
         ],
         "source": {
-          "spec": "tools/kit-gen/rich-props-small.json",
-          "manifest": "tools/kit-gen/rich-wave.manifest.jsonl:7"
+          "spec": "tools/kit-gen/small-props-r3.json",
+          "manifest": "tools/kit-gen/small-props.manifest.jsonl:20"
         },
         "scale": 0.76
       },
@@ -588,16 +588,16 @@
       },
       "props/chest": {
         "file": "props/chest.png",
-        "w": 64,
-        "h": 64,
+        "w": 32,
+        "h": 32,
         "density": 4,
         "ramps": [
           "wood",
           "grey"
         ],
         "source": {
-          "spec": "tools/kit-gen/rich-props-small.json",
-          "manifest": "tools/kit-gen/rich-wave.manifest.jsonl:8"
+          "spec": "tools/kit-gen/small-props.json",
+          "manifest": "tools/kit-gen/small-props.manifest.jsonl:13"
         },
         "scale": 0.48
       },
@@ -650,31 +650,31 @@
       },
       "props/dig_spot": {
         "file": "props/dig_spot.png",
-        "w": 64,
-        "h": 64,
+        "w": 32,
+        "h": 32,
         "density": 4,
         "ramps": [
           "bark",
           "wood"
         ],
         "source": {
-          "spec": "tools/kit-gen/rich-props-small.json",
-          "manifest": "tools/kit-gen/rich-wave.manifest.jsonl:9"
+          "spec": "tools/kit-gen/small-props.json",
+          "manifest": "tools/kit-gen/small-props.manifest.jsonl:11"
         },
         "scale": 0.51
       },
       "props/fallen_branches": {
         "file": "props/fallen_branches.png",
-        "w": 64,
-        "h": 64,
+        "w": 32,
+        "h": 32,
         "density": 4,
         "ramps": [
           "bark",
           "wood"
         ],
         "source": {
-          "spec": "tools/kit-gen/rich-props-small.json",
-          "manifest": "tools/kit-gen/rich-wave.manifest.jsonl:10"
+          "spec": "tools/kit-gen/small-props.json",
+          "manifest": "tools/kit-gen/small-props.manifest.jsonl:8"
         },
         "scale": 0.96
       },
@@ -719,15 +719,15 @@
           "plum"
         ],
         "source": {
-          "spec": "tools/kit-gen/pools/props.json",
-          "manifest": "tools/kit-gen/rich-wave.manifest.jsonl:129"
+          "spec": "tools/kit-gen/small-props-r3.json",
+          "manifest": "tools/kit-gen/small-props.manifest.jsonl:21"
         },
         "scale": 0.33
       },
       "props/flowers_blue": {
         "file": "props/flowers_blue.png",
-        "w": 64,
-        "h": 64,
+        "w": 32,
+        "h": 32,
         "density": 4,
         "ramps": [
           "water",
@@ -735,8 +735,8 @@
           "moss"
         ],
         "source": {
-          "spec": "tools/kit-gen/pools/props.json",
-          "manifest": "tools/kit-gen/rich-wave.manifest.jsonl:184"
+          "spec": "tools/kit-gen/small-props.json",
+          "manifest": "tools/kit-gen/small-props.manifest.jsonl:7"
         },
         "scale": 0.79
       },
@@ -764,8 +764,8 @@
       },
       "props/glow_mushrooms": {
         "file": "props/glow_mushrooms.png",
-        "w": 64,
-        "h": 64,
+        "w": 16,
+        "h": 16,
         "density": 4,
         "ramps": [
           "water",
@@ -773,8 +773,8 @@
           "skin"
         ],
         "source": {
-          "spec": "tools/kit-gen/pools/props.json",
-          "manifest": "tools/kit-gen/rich-wave.manifest.jsonl:137"
+          "spec": "tools/kit-gen/small-props-r2.json",
+          "manifest": "tools/kit-gen/small-props.manifest.jsonl:15"
         },
         "scale": 0.96
       },
@@ -833,8 +833,8 @@
       },
       "props/herb_plant": {
         "file": "props/herb_plant.png",
-        "w": 64,
-        "h": 64,
+        "w": 32,
+        "h": 32,
         "density": 4,
         "ramps": [
           "green",
@@ -842,8 +842,8 @@
           "grey"
         ],
         "source": {
-          "spec": "tools/kit-gen/pools/props.json",
-          "manifest": "tools/kit-gen/rich-wave.manifest.jsonl:141"
+          "spec": "tools/kit-gen/small-props-r2.json",
+          "manifest": "tools/kit-gen/small-props.manifest.jsonl:16"
         },
         "scale": 0.96
       },
@@ -928,31 +928,31 @@
       },
       "props/mushroom_patch": {
         "file": "props/mushroom_patch.png",
-        "w": 64,
-        "h": 64,
+        "w": 16,
+        "h": 16,
         "density": 4,
         "ramps": [
           "wood",
           "moss"
         ],
         "source": {
-          "spec": "tools/kit-gen/rich-props-small.json",
-          "manifest": "tools/kit-gen/rich-wave.manifest.jsonl:21"
+          "spec": "tools/kit-gen/small-props.json",
+          "manifest": "tools/kit-gen/small-props.manifest.jsonl:1"
         },
         "scale": 0.64
       },
       "props/mushrooms_small": {
         "file": "props/mushrooms_small.png",
-        "w": 64,
-        "h": 64,
+        "w": 16,
+        "h": 16,
         "density": 4,
         "ramps": [
           "wood",
           "moss"
         ],
         "source": {
-          "spec": "tools/kit-gen/rich-props-small.json",
-          "manifest": "tools/kit-gen/rich-wave.manifest.jsonl:23"
+          "spec": "tools/kit-gen/small-props-r2.json",
+          "manifest": "tools/kit-gen/small-props.manifest.jsonl:14"
         },
         "scale": 0.96
       },
@@ -967,16 +967,16 @@
       },
       "props/pebbles": {
         "file": "props/pebbles.png",
-        "w": 64,
-        "h": 64,
+        "w": 16,
+        "h": 16,
         "density": 4,
         "ramps": [
           "grey",
           "stone"
         ],
         "source": {
-          "spec": "tools/kit-gen/rich-props-small.json",
-          "manifest": "tools/kit-gen/rich-wave.manifest.jsonl:37"
+          "spec": "tools/kit-gen/small-props.json",
+          "manifest": "tools/kit-gen/small-props.manifest.jsonl:18"
         },
         "scale": 0.79
       },
@@ -1170,8 +1170,8 @@
           "moss"
         ],
         "source": {
-          "spec": "tools/kit-gen/pools/props.json",
-          "manifest": "tools/kit-gen/rich-wave.manifest.jsonl:132"
+          "spec": "tools/kit-gen/small-props-r2.json",
+          "manifest": "tools/kit-gen/small-props.manifest.jsonl:17"
         },
         "scale": 1.48
       },
@@ -1193,16 +1193,16 @@
       },
       "props/stump": {
         "file": "props/stump.png",
-        "w": 64,
-        "h": 64,
+        "w": 32,
+        "h": 32,
         "density": 4,
         "ramps": [
           "bark",
           "wood"
         ],
         "source": {
-          "spec": "tools/kit-gen/rich-props-small.json",
-          "manifest": "tools/kit-gen/rich-wave.manifest.jsonl:34"
+          "spec": "tools/kit-gen/small-props.json",
+          "manifest": "tools/kit-gen/small-props.manifest.jsonl:12"
         },
         "scale": 0.66
       },
