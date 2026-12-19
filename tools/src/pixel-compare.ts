@@ -28,6 +28,7 @@
  * (x 135-174, y 516-545 of the frame) between two runs of one build.
  *
  * Scenes (the speed sweep's, #1397): a = town square at noon; b = the same at night with the lantern lit; c = the camp at night with a built fire.
+ * By name only: w and n (the lake at noon and at night), mx and my (a walk to the right and a walk down below the town's walls: a moving view).
  * Exit codes: 0 equal, 1 differs, 2 bad use, 3 the browser, the load or a scene failed.
  */
 import { mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
@@ -38,6 +39,7 @@ import { PNG } from 'pngjs';
 import { Browser, sleep, type Page } from '../../game/e2e/cdp';
 import { closeBoxes, serve, wake } from '../../game/e2e/frame-probe';
 import { DESKTOP_1080 } from '../../game/e2e/viewports';
+import { ART_PX } from '../../game/src/walking';
 
 export interface SceneDef {
   id: string;
@@ -48,6 +50,8 @@ export interface SceneDef {
   /** a fire built on this tile first (she stands on `tile` after) */
   fireAt?: readonly [number, number];
   lantern: boolean;
+  /** this arrow key is held from the first picture on, and a picture is taken every `every` steps: the view moves with her, by the game's own walk and camera */
+  walk?: { key: 'ArrowRight' | 'ArrowLeft' | 'ArrowUp' | 'ArrowDown'; every: number };
 }
 
 /** the speed sweep's three scenes (REPORT.md of #1397: a, b, c), standing where its anchors were */
@@ -57,11 +61,15 @@ export const SCENES: readonly SceneDef[] = [
   { id: 'c', what: 'camp, night, fire built', minute: 1350, tile: [13, 11], fireAt: [13, 14], lantern: true },
 ];
 
-/** Scenes a change names by id (`--scenes w,n`) that the defaults leave out: w = the valley's lake from its east shore at noon, n = the same at night without the lantern, the open water about two fifths of the frame (the still water's proof, #1484). */
+/** Scenes a change names by id (`--scenes w,n`) that the defaults leave out: w = the valley's lake from its east shore at noon, n = the same at night without the lantern, the open water about two fifths of the frame (the still water's proof, #1484); mx and my = a walk below the town's walls at noon, to the right and then down (a cut or a seam that only a moving view shows). */
 export const EXTRA_SCENES: readonly SceneDef[] = [
   { id: 'w', what: 'the lake, east shore, noon', minute: 780, tile: [12, 17], lantern: false },
   { id: 'n', what: 'the lake, east shore, night, no lantern', minute: 1350, tile: [12, 17], lantern: false },
+  { id: 'mx', what: 'a walk to the right below the walls, noon', minute: 780, tile: [22, 7], lantern: false, walk: { key: 'ArrowRight', every: 2 } },
+  { id: 'my', what: 'a walk down, the walls leaving the view, noon', minute: 780, tile: [33, 8], lantern: false, walk: { key: 'ArrowDown', every: 2 } },
 ];
+/** In a walk scene she must have gone at least this far by the last picture, else the run is refused: a walk against a post proves nothing about a moving view. */
+export const WALK_MIN_TILES = 3;
 const ALL_SCENES: readonly SceneDef[] = [...SCENES, ...EXTRA_SCENES];
 
 export const FPS = 60;
@@ -365,10 +373,19 @@ export async function captureScene(dist: string, scene: SceneDef, frames: number
     if (freeze?.clock) await page.eval(`(() => { const w = window.__game.world; if (w.restLoop) w.restLoop.from = w.time.now; return 1; })()`);
     const raw = page as unknown as { send<T>(m: string, p?: object): Promise<T> };
     const out: Buffer[] = [];
+    const body = (): Promise<[number, number]> => page.eval<[number, number]>(`[window.__game.world.body.x / ${ART_PX}, window.__game.world.body.y / ${ART_PX}]`);
+    const from = scene.walk ? await body() : undefined;
+    if (scene.walk) await page.key(scene.walk.key, 'keyDown');
     for (let i = 0; i < frames; i++) {
-      await page.eval(`window.__step(${dt})`);
+      for (let k = 0; k < (scene.walk?.every ?? 1); k++) await page.eval(`window.__step(${dt})`);
       const r = await raw.send<{ data: string }>('Page.captureScreenshot', { format: 'png' });
       out.push(Buffer.from(r.data, 'base64'));
+    }
+    if (from) {
+      const to = await body();
+      const gone = Math.hypot(to[0] - from[0], to[1] - from[1]);
+      console.log(`[${label}] scene ${scene.id}: she walked ${gone.toFixed(2)} tiles, ${from.map((v) => v.toFixed(2)).join(',')} to ${to.map((v) => v.toFixed(2)).join(',')}`);
+      if (gone < WALK_MIN_TILES) throw new PixelRunError(`scene ${scene.id}: she walked ${gone.toFixed(2)} tiles in ${frames} pictures, at least ${WALK_MIN_TILES} are needed (more --frames, or something stands in the way)`);
     }
     console.log(`[${label}] scene ${scene.id} (${scene.what}): ${out.length} frames, renderer ${renderer}`);
     return out;

@@ -1,8 +1,10 @@
 import { createRequire } from 'node:module';
 import { readFileSync } from 'node:fs';
+import { newState, step, walkableFor } from '@game/kernel';
 import { PNG } from 'pngjs';
 import { afterEach, describe, expect, test, vi } from 'vitest';
-import { BISECT_LEVELS, clockHoldScript, compareRuns, DEFAULT_CONTROLS, diffPixels, FREEZE_HOLDS, FROZEN_CLOCK, gridOf, judge, parseArgs, PixelRunError, rgba, SCENES, STEPPED_CLOCK, type SceneResult, TWEEN_PIN, unexplainedPixels } from '../src/pixel-compare';
+import { BISECT_LEVELS, clockHoldScript, compareRuns, DEFAULT_CONTROLS, diffPixels, EXTRA_SCENES, FREEZE_HOLDS, FROZEN_CLOCK, gridOf, judge, parseArgs, PixelRunError, rgba, SCENES, STEPPED_CLOCK, type SceneResult, TWEEN_PIN, unexplainedPixels, WALK_MIN_TILES } from '../src/pixel-compare';
+import { loadBundle } from './helpers/world';
 
 /** a w x h picture of one colour, as a PNG */
 function png(w: number, h: number, fill: [number, number, number, number], dots: [number, number][] = []): Buffer {
@@ -258,6 +260,22 @@ describe('freeze flags and the bisect', () => {
     expect(g[0]).toBe(2);
     expect(g[15]).toBe(1);
     expect(g.reduce((x, y) => x + y, 0)).toBe(3);
+  });
+});
+
+describe('the walk scenes', () => {
+  test('each starts on a tile she may stand on and has a free lane in the way of its key, longer than the distance asked for', () => {
+    const b = loadBundle();
+    const r = step(b, newState(b, 930), { t: 'start', race: 'core/human', name: 'Eye' }, 0);
+    if (!r.ok) throw new Error(r.error);
+    const free = walkableFor(b);
+    const way = { ArrowRight: [1, 0], ArrowLeft: [-1, 0], ArrowDown: [0, 1], ArrowUp: [0, -1] } as const;
+    const walks = EXTRA_SCENES.filter((s) => s.walk);
+    expect(walks.map((s) => s.id)).toEqual(['mx', 'my']);
+    for (const s of walks) {
+      const [dx, dy] = way[s.walk!.key];
+      for (let k = 0; k <= WALK_MIN_TILES + 2; k++) expect(free(s.tile[0] + k * dx, s.tile[1] + k * dy, r.state.player)).toBe(true);
+    }
   });
 });
 
