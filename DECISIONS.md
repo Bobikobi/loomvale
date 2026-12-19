@@ -7115,3 +7115,9 @@ The first oak ([19,13]) was never felled on the painted ground: the walker stops
 Every fill was given all the scene's lights; in town 9 of a body's 10 are out of its reach and gave level 0 everywhere, yet each cost ~0.36 ms on the tree (a mean shade, then a level per texel).
 `readyLights` flags a light `out` when `outOfReach` holds (the nearest-texel test of `steadyKeyFor`, no lamp margin; the body's own lamp or window never): no mean, level 0. Equal texels: 400 scenes in `pool-casters.test.ts`; 754 town and 617 camp live fills compared in the browser, 0 differing.
 Measured, town, order A B B A: fill ms a frame 4.64, 2.61, 3.08, 7.05 (the last in a load spike); a tree fill 3.14/4.19 -> 1.46/1.60 ms. A first version skipped no lamp and saved nothing. **Retry when:** n/a. Model: Sonnet 5.5. #1503.
+## 2026-12-19 ✅ At night the empty part of the light pictures is neither filled nor drawn (speed sweep)
+- **Was:** on the painted land three whole-view pictures were drawn each night frame: the light layer's `pools` (always empty there), its `heads` (the glows) and the pool's black first fill.
+- **Now:** `pools` is skipped while no light uses it, `heads` is cropped to one box round all glows, and the black fill covers one box round the lit places. `hold=wholelights` is the old way in the same build.
+- **Limit:** it is one box, so lamps spread over the view save little.
+- **Open:** the picture against `wholelights` (the ADD note of #1484: a few pixels may read lighter), and the saving, timed at night.
+- **Retry when:** a light off the painted ground shares the view: then `pools` is drawn again. Model: Opus 5.5.
