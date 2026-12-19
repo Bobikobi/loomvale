@@ -7199,3 +7199,8 @@ Measured, town, order A B B A: fill ms a frame 4.64, 2.61, 3.08, 7.05 (the last 
 - **Floor pick (owner, 19.12):** tiles for Pell's house (frame: sheets13, tiles left); boards kept as an option for other houses, in the drafts store.
 - **Why:** a drawn room reads at 1:1; the wall lands at 0.7 of the house's plaster after the day light.
 - **Retry when:** the room reads wrong at 1:1. Villagers do not use doors yet. Model: Sonnet 5.5 · Tree: none.
+
+## 2026-12-20 ✅ Work clips can carry their action's tool on the existing hand track (tool-in-hand-overlay)
+- `hand_tool` pairs a lean and layer with each `hand` point. The gather reply names the item the kernel selected, including the pick or hammer that helped quarrying. Bare hands stay empty.
+- The picture turns around its declared grip at its lying size, the long side measured by `art:held`. Digging keeps its drawn shovel. The current sheets have no tool tracks.
+- **Retry when:** the first replacement figure has a work track. Size beside her, lean and finger overlap are open for the owner to see on the moving clip. **Model:** Codex gpt-6.2-sol, effort high.
