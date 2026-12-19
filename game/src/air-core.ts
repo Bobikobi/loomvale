@@ -107,14 +107,15 @@ export const DUST: AirSpec = {
 };
 
 /**
- * The firefly: a small light, the whole glow `FLY_ACROSS` art px (the owner, 19.12: at 12 it was as wide as a person's head, a quarter of her height), its white heart two screen px.
+ * The firefly: a small light, the whole glow `FLY_ACROSS` art px (the owner, 19.12: at 12 it was as wide as a person's head, a quarter of her height), its white heart two screen px (`FLY_HEART` art px: three screen px to an art px, `PAINTED_SCREEN_PX_PER_ART_PX`; a test holds the product).
  * The widest glow of a firefly is held to `FLY_MAX_SHARE` of the figure's height by a test (air-core.test.ts), so it cannot grow back.
  */
 export const FLY_ACROSS = 4.5;
 export const FLY_MAX_SHARE = 0.1;
+export const FLY_HEART = 2 / 3;
 export const FLY: AirSpec = {
   key: 'fx-air-fly',
-  glow: { across: FLY_ACROSS, core: 0.3, ink: [YELLOW, LEAF_LIGHT], add: true, heart: { across: 2 / 3, ink: PAPER } },
+  glow: { across: FLY_ACROSS, core: 0.3, ink: [YELLOW, LEAF_LIGHT], add: true, heart: { across: FLY_HEART, ink: PAPER } },
   life: [3000, 5000],
   vx: [-5, 5],
   vy: [-5, 5],

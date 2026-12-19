@@ -7,7 +7,7 @@ import { join } from 'node:path';
 import { describe, expect, test } from 'vitest';
 import { REPO_ROOT } from '../../tools/src/load';
 
-import { FIGURE_ART_H } from '../src/contact';
+import { FIGURE_ART_H, PAINTED_SCREEN_PX_PER_ART_PX } from '../src/contact';
 import { AirFlight, FLY_MAX_SHARE, birth, BUTTERFLY, bodyAt, LEAF, CAMP_EMBER, CAMP_SMOKE, campAir, CHIMNEY_SMOKE, chimneyAir, DUST, duskShade, EMBER, fireAir, FLY, GLINT, glintAir, MOTE, pieceAt, pieceColumn, POP, rise, shaftSpot, SMOKE, type FireNow } from '../src/air-core';
 import { ambientOf } from '../src/ambient';
 import { seeded } from '../src/flicker';
@@ -28,7 +28,10 @@ describe('the kinds', () => {
 
   test('keep the dust apart from the firefly: a speck laid over, many, and only inside the shaft', () => {
     expect(DUST.glow.add).toBe(false);
-    expect(DUST.glow.across).toBeLessThan(FLY.glow.across);
+    // a firefly is 4.5 art px, dust 8 screen px (2.7): dust keeps a real margin under it, beside the other things that tell them apart
+    expect(DUST.glow.across).toBeLessThanOrEqual(FLY.glow.across * 0.65);
+    expect(DUST.glow.heart).toBeUndefined();
+    expect(DUST.lit).toBe(false);
     expect(DUST.crowd).toBeGreaterThan(1);
     const rng = seeded(4);
     for (let i = 0; i < 200; i++) {
@@ -42,8 +45,7 @@ describe('the kinds', () => {
     const widest = FLY.glow.across * (FLY.size ?? 1) * Math.max(1, FLY.grow ?? 1);
     expect(widest).toBeLessThanOrEqual(FIGURE_ART_H * FLY_MAX_SHARE);
     // a small light still reads as one: a white heart of two screen px in its own middle
-    expect(FLY.glow.heart?.across).toBeGreaterThan(0.5);
-    expect(FLY.glow.heart!.across).toBeLessThan(1);
+    expect(FLY.glow.heart!.across * PAINTED_SCREEN_PX_PER_ART_PX).toBeCloseTo(2, 5);
     expect(FLY.glow.add).toBe(true);
   });
 
