@@ -17,6 +17,8 @@ export interface Device {
   tier: Tier;
   /** automated or software-drawn (webdriver, SwiftShader): not a phone, so Auto changes nothing there */
   headless: boolean;
+  /** a phone or tablet (the primary pointer is coarse); a computer or laptop is false: Auto gives it full quality and no cap */
+  phone: boolean;
   /** the screen's measured refresh in Hz, or 0 while it is not measured yet */
   refreshHz: number;
   /** frame time in ms of the world, 0 while not measured */
@@ -147,5 +149,6 @@ export function readDevice(): Device {
     gpu: typeof document === 'undefined' ? '' : gpuName(),
   };
   const headless = nav.webdriver === true || SOFTWARE_GPU.test(hw.gpu);
-  return { tier: tierOf(hw), headless, refreshHz: 0, p50: 0, p95: 0 };
+  const phone = typeof window !== 'undefined' && typeof window.matchMedia === 'function' && window.matchMedia('(pointer: coarse)').matches;
+  return { tier: tierOf(hw), headless, phone, refreshHz: 0, p50: 0, p95: 0 };
 }
