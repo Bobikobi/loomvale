@@ -12,6 +12,11 @@ import { slotContent } from './places';
 /** The slot kinds that stand as a building: a house, a stall, the bridge and the arch (houses and stalls are `npc` and `building`, the bridge and the arch `restore`). */
 export const BUILDING_KINDS: readonly Slot['kind'][] = ['npc', 'building', 'restore'];
 
+/** Slots that show nothing for now, with the reason: their houses get a use in the owner's talk (the manager, 20.12). Take a slot off this list when its use is decided. */
+export const NAME_HELD: Readonly<Record<string, string>> = {
+  'core/town-edge': 'its two houses have no decided use yet; nothing is shown, its label "Ruined house" included',
+};
+
 /** Her name shows from this many tiles off a building's footprint (a tile inside it is 0). */
 export const NEAR_TILES = 3;
 /** And it stays until she is farther than this, so it does not flicker on the edge. */
@@ -40,7 +45,7 @@ export function nameOf(b: Bundle, slot: Slot): string | undefined {
 }
 
 /** A slot nobody has put a name on, or a corner reserved for later, is not named. */
-export const isNamedBuilding = (b: Bundle, slot: Slot): boolean => BUILDING_KINDS.includes(slot.kind) && slot.reserved === undefined && nameOf(b, slot) !== undefined;
+export const isNamedBuilding = (b: Bundle, slot: Slot): boolean => BUILDING_KINDS.includes(slot.kind) && slot.reserved === undefined && NAME_HELD[slot.id] === undefined && nameOf(b, slot) !== undefined;
 
 /** Every building that shows a name, in the map's order. */
 export function namedBuildings(b: Bundle): NamedBuilding[] {
@@ -51,7 +56,7 @@ export function namedBuildings(b: Bundle): NamedBuilding[] {
 export function unnamedBuildings(b: Bundle): { slot: string; kind: Slot['kind']; why: string }[] {
   return b.map.slots
     .filter((s) => BUILDING_KINDS.includes(s.kind) && !isNamedBuilding(b, s))
-    .map((s) => ({ slot: s.id, kind: s.kind, why: s.reserved !== undefined ? `reserved: ${s.reserved}` : 'no label and nothing fills it' }));
+    .map((s) => ({ slot: s.id, kind: s.kind, why: s.reserved !== undefined ? `reserved: ${s.reserved}` : (NAME_HELD[s.id] !== undefined ? `held: ${NAME_HELD[s.id]}` : 'no label and nothing fills it') }));
 }
 
 /** Tiles between a tile and a building's footprint, the longer of the two axes; 0 inside it. */

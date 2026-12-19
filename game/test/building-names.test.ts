@@ -40,7 +40,17 @@ describe('the buildings of the core map', () => {
   const named = namedBuildings(b);
   test('houses, stalls and the bridge show a name', () => {
     const names = named.map((n) => n.name);
-    for (const name of ["Elder Maru's house", "Pell's shop", 'Old bridge', 'Workshop stall', "Trainers' stall", 'Ruined house']) expect(names, name).toContain(name);
+    for (const name of ["Elder Maru's house", "Pell's shop", 'Old bridge', 'Workshop stall', "Trainers' stall"]) expect(names, name).toContain(name);
+  });
+  test('no name, nothing shown: the town edge (its houses have no use yet) and the reserved corners show no name and have no card', () => {
+    const slots = named.map((n) => n.slot);
+    expect(named.map((n) => n.name)).not.toContain('Ruined house');
+    for (const id of ['core/town-edge', 'core/town-corner', 'core/grove-clearing']) {
+      expect(slots, id).not.toContain(id);
+      expect(buildingCard(b, id), id).toBeUndefined();
+      expect(nameShownAt([b.map.slots.find((s) => s.id === id)!.x, b.map.slots.find((s) => s.id === id)!.y], named), id).not.toBe(id);
+    }
+    expect(unnamedBuildings(b).find((u) => u.slot === 'core/town-edge')?.why).toMatch(/^held/);
   });
   test('a reserved corner shows no name, and is listed as unnamed with its reason', () => {
     expect(named.map((n) => n.slot)).not.toContain('core/town-corner');
