@@ -5,7 +5,7 @@
 import * as Phaser from 'phaser';
 import { SWEEP, sweepAxisOf } from './painted-shine-core';
 import { type WaterField } from './waterfield';
-import { type PxRect, type PxView, partOf, targetSizeOf, visiblePart } from './water-rects';
+import { type PxRect, type PxView, cameraView, partOf, targetSizeOf, unionView, visiblePart } from './water-rects';
 import { DEFAULT_WIND } from './wind';
 import { STILL_CELL, STILL_FS, sheetAlphaOf, smoothBoxOf, stillBake, stillLightOf, type StillScene } from './waterstill';
 
@@ -300,18 +300,42 @@ export class StillWater {
     });
   }
 
-  /** The targets, at least `size`: made at the first need and again, larger, when the view grows (the blit quads are pointed at the new ones). */
+  /**
+   * The targets, at least `size`: made at the first need and again when the view grows (the blit quads are pointed at the new ones, then the old ones are freed, GL texture and
+   * framebuffer with them) or when they hold more than 4 times what the view needs (a second camera's wider view that has gone). A size is asked with 64 cells of slack, so a view
+   * that grows or shrinks by a few cells does not make a target a frame.
+   */
   private targetFor(size: { w: number; h: number }): NonNullable<StillWater['target']> {
     const t = this.target;
-    if (t && t.w >= size.w && t.h >= size.h) return t;
-    const w = Math.max(t?.w ?? 0, size.w + 64);
-    const h = Math.max(t?.h ?? 0, size.h + 64);
+    if (t && t.w >= size.w && t.h >= size.h && t.w * t.h <= 4 * (size.w + 64) * (size.h + 64)) return t;
+    const w = size.w + 64;
+    const h = size.h + 64;
     const n = (t?.n ?? 0) + 1;
     const tex = [0, 1].map((p) => this.world.textures.addDynamicTexture(`painted:water-cells-${p}-${n}`, w, h, true)!);
-    for (const old of t?.tex ?? []) old.destroy();
     this.target = { tex, w: tex[0]!.width, h: tex[0]!.height, n };
     for (const parts of this.cells.values()) for (const c of parts) c.blit.forEach((b, p) => b.setTextures([tex[p]!.key]));
+    for (const old of t?.tex ?? []) old.destroy();
     return this.target;
+  }
+
+  /**
+   * The scene px every camera that draws this frame shows (a second camera, as the maze peek's, draws the same quads), a scene px of margin each side for the pixel rounding of the scroll
+   * and as many more as a running camera shake can move the picture by (its offset is in world px). A union too wide for a texture falls back to the main camera's view alone.
+   */
+  private viewNow(): PxView {
+    const k = this.scenePxPerWorld;
+    const look = (cam: Phaser.Cameras.Scene2D.Camera): PxView => {
+      const sh = cam.shakeEffect;
+      const shake = sh.isRunning ? Math.max(sh.intensity.x * cam.width, sh.intensity.y * cam.height) * cam.zoom * k : 0;
+      return cameraView(cam, this.at, k, 1 + Math.ceil(shake));
+    };
+    const main = look(this.world.cameras.main);
+    const all = this.world.cameras.cameras.filter((c) => c !== this.world.cameras.main && c.visible && c.alpha > 0).map(look);
+    if (!all.length) return main;
+    const u = unionView([main, ...all]);
+    const max = (this.world.renderer as Phaser.Renderer.WebGL.WebGLRenderer).getMaxTextureSize();
+    const size = targetSizeOf(u);
+    return size.w + 64 <= max && size.h + 64 <= max ? u : main;
   }
 
   private drawFollowed(): void {
@@ -324,16 +348,11 @@ export class StillWater {
 
   /** Before the camera draws: the visible part of every rectangle is worked out into the targets, one texel a cell, and the quads that show it are set to it. */
   private drawCells(): void {
-    if (!this.cell || !this.cells.size) return;
-    const cam = this.world.cameras.main;
+    // hidden water draws nothing (setVisible hid the quads); a lost GL context draws nothing until it is restored, and the targets, redrawn whole every frame, come back with it
+    if (!this.cell || !this.visible || !this.cells.size || (this.world.renderer as Phaser.Renderer.WebGL.WebGLRenderer).contextLost) return;
     const k = this.scenePxPerWorld;
     const [ax, ay] = this.at;
-    // the camera's view as it will be drawn, from its scroll, size and zoom (worldView is the last frame's until the camera's own pre-render), a scene px of margin each side for the pixel rounding of the scroll
-    const vw = cam.width / cam.zoom;
-    const vh = cam.height / cam.zoom;
-    const wx = cam.scrollX + cam.width * 0.5 - vw * 0.5;
-    const wy = cam.scrollY + cam.height * 0.5 - vh * 0.5;
-    const view: PxView = { x0: (wx - ax) * k - 1, y0: (wy - ay) * k - 1, x1: (wx + vw - ax) * k + 1, y1: (wy + vh - ay) * k + 1 };
+    const view = this.viewNow();
     const x0 = Math.floor(view.x0);
     const y0 = Math.floor(view.y0);
     const t = this.targetFor(targetSizeOf(view));
@@ -341,7 +360,7 @@ export class StillWater {
     for (const parts of this.cells.values()) {
       for (const c of parts) {
         const s = visiblePart(c.r, view);
-        c.blit.forEach((b) => b.setVisible(this.visible && !!s));
+        c.blit.forEach((b) => b.setVisible(!!s));
         if (!s) continue;
         c.part = partOf(c.u, s);
         c.crop = [(s.x - x0) / t.w, (s.y - y0) / t.h, s.w / t.w, s.h / t.h];
@@ -374,7 +393,7 @@ export class StillWater {
   setVisible(on: boolean): void {
     this.visible = on;
     for (const s of this.layers) s.setVisible(on);
-    // a unit on the cell route is shown or not by the frame's own draw (drawCells), by what the camera sees
-    if (!this.cell) for (const q of this.units.values()) for (const s of q) s.setVisible(on);
+    // a unit on the cell route is shown, when the water is on, by the frame's own draw (drawCells), by what the cameras see
+    for (const q of this.units.values()) for (const s of q) if (!on || !this.cell) s.setVisible(on);
   }
 }

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { readFileSync } from 'node:fs';
-import { type PxRect, canWrite, partOf, reachOf, targetSizeOf, unitRects, visiblePart } from '../src/water-rects';
+import { type PxRect, cameraView, canWrite, partOf, reachOf, targetSizeOf, unionView, unitRects, visiblePart } from '../src/water-rects';
 import { STILL, STILL_CELL, STILL_FS } from '../src/waterstill';
 
 /** The valley's baked still-water field (tiles/still-field.png of painted-store-1, sha256 in the fixture), as run lengths of dry then wet texels a row: 620 x 448 texels of 4 scene px. */
@@ -172,5 +172,22 @@ describe('the cell route\'s part of a rectangle in view', () => {
     expect(t.h % 2).toBe(0);
     expect(t.w).toBeGreaterThanOrEqual(Math.ceil(852.5) - Math.floor(10.5) + 2);
     expect(t.h).toBeGreaterThanOrEqual(479 - 5 + 2);
+  });
+  it('takes a camera\'s view from its scroll, size and zoom, not from the last frame\'s worldView', () => {
+    // 1920 x 1080 at zoom 3 sees 640 x 360 world px about the middle of its scroll box; the picture's corner is at world (100, 50), 2 scene px a world px
+    const v = cameraView({ scrollX: 1000, scrollY: 500, width: 1920, height: 1080, zoom: 3 }, [100, 50], 2, 1);
+    expect(v.x0).toBeCloseTo((1000 + 960 - 320 - 100) * 2 - 1, 9);
+    expect(v.x1 - v.x0).toBeCloseTo(640 * 2 + 2, 9);
+    expect(v.y1 - v.y0).toBeCloseTo(360 * 2 + 2, 9);
+    expect(v.y0).toBeCloseTo((500 + 540 - 180 - 50) * 2 - 1, 9);
+  });
+  it('lets every camera that draws share one target: the union holds each view, one view is its own union', () => {
+    const a = { x0: 0, y0: 10, x1: 100, y1: 90 };
+    const b = { x0: -20, y0: 40, x1: 60, y1: 200 };
+    expect(unionView([a])).toEqual(a);
+    expect(unionView([a, b])).toEqual({ x0: -20, y0: 10, x1: 100, y1: 200 });
+    const r = { x: 0, y: 150, w: 100, h: 50 };
+    expect(visiblePart(r, a)).toBeUndefined();
+    expect(visiblePart(r, unionView([a, b]))).toEqual(r);
   });
 });

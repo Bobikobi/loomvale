@@ -276,6 +276,32 @@ export interface PxView {
   y1: number;
 }
 
+/** What a camera needs to say where it looks (Phaser's own fields): scroll in world px, size in screen px, zoom. */
+export interface CamLook {
+  scrollX: number;
+  scrollY: number;
+  width: number;
+  height: number;
+  zoom: number;
+}
+
+/**
+ * The scene px a camera will draw this frame, from its scroll, size and zoom (its `worldView` is the last frame's until its own pre-render), `margin` scene px added on each side
+ * (the pixel rounding of the scroll, and a camera shake, which moves the picture by up to that much). `at` is the picture's corner in the world, `k` the scene px per world px.
+ */
+export function cameraView(c: CamLook, at: readonly [number, number], k: number, margin: number): PxView {
+  const vw = c.width / c.zoom;
+  const vh = c.height / c.zoom;
+  const wx = c.scrollX + c.width * 0.5 - vw * 0.5;
+  const wy = c.scrollY + c.height * 0.5 - vh * 0.5;
+  return { x0: (wx - at[0]) * k - margin, y0: (wy - at[1]) * k - margin, x1: (wx + vw - at[0]) * k + margin, y1: (wy + vh - at[1]) * k + margin };
+}
+
+/** The window that holds all the given windows (the cameras that draw this frame share one target). */
+export function unionView(views: readonly PxView[]): PxView {
+  return views.reduce((a, v) => ({ x0: Math.min(a.x0, v.x0), y0: Math.min(a.y0, v.y0), x1: Math.max(a.x1, v.x1), y1: Math.max(a.y1, v.y1) }));
+}
+
 /**
  * The part of a rectangle the view can show, rounded outward to whole scene px (an effect cell is one scene px, so the cells at the view's edge are worked out whole): the part the cell
  * route works out and draws this frame. Undefined when none of it is in view.
