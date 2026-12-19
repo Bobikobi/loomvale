@@ -843,13 +843,7 @@ export class PaintedPool {
       const n = had.raster.w * had.raster.h;
       had.raster.mask.set(had.full.subarray(0, n));
       this.counters.rasterSaved++;
-      // a proof rig's check: laid again from this place, it is the raster held
-      if (this.verifyKeep) {
-        const a = rasterCaster(cs.view, cs.maps, ART, landOx, landOy);
-        const h = had.raster;
-        this.counters.rasterChecked++;
-        if (a.x !== h.x || a.y !== h.y || a.w !== h.w || a.h !== h.h || a.foot !== h.foot || a.count !== h.count || !sameMask(a.mask, h.mask, n)) this.counters.rasterWrong++;
-      }
+      if (this.verifyKeep) this.checkRaster(had.raster, cs, landOx, landOy);
       Object.assign(had, { place, shown: undefined, coveredAt: undefined });
       return had;
     }
@@ -864,6 +858,13 @@ export class PaintedPool {
     ct.full.set(r.mask.subarray(0, n));
     Object.assign(ct, { raster: r, place, shown: undefined, coveredAt: undefined });
     return ct;
+  }
+
+  /** A proof rig's check (`verifyKeep`): a kept raster, its covers not yet taken out, laid again from where its body stands now must be the one held. */
+  private checkRaster(held: CasterRaster, cs: PoolCaster, landOx: number, landOy: number): void {
+    const a = rasterCaster(cs.view, cs.maps, ART, landOx, landOy);
+    this.counters.rasterChecked++;
+    if (a.x !== held.x || a.y !== held.y || a.w !== held.w || a.h !== held.h || a.foot !== held.foot || a.count !== held.count || !sameMask(a.mask, held.mask, a.w * a.h)) this.counters.rasterWrong++;
   }
 
   /** The lights as a piece's shadows read them: each at its steady reach and strength (no flicker) and its height (PoolLight.high, world px), in the order of `lights`. */
@@ -1101,7 +1102,10 @@ export class PaintedPool {
     // laid again only when the body's frame or place changed (its covers come after it, below); else its uncovered pixels are taken back
     const same = had?.raster !== undefined && had.place !== undefined && had.full !== undefined && keyHead(had.place) === keyHead(place);
     const r = same ? had.raster! : rasterCaster(cs.view, cs.maps, ART, landOx, landOy, had?.raster);
-    if (same) r.mask.set(had.full!.subarray(0, r.w * r.h));
+    if (same) {
+      r.mask.set(had.full!.subarray(0, r.w * r.h));
+      if (this.verifyKeep) this.checkRaster(r, cs, landOx, landOy);
+    }
     if (!r.count) {
       if (had) Object.assign(had, { raster: r, shown, place: undefined, full: undefined });
       return undefined;
