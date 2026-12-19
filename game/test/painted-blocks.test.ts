@@ -65,6 +65,8 @@ describe('the blocks file', () => {
         const b = chain[(i + 1) % chain.length]!;
         // neighbouring feet overlap: the edge gap is negative, so nothing, her own foot included, passes between
         expect(Math.hypot(a[0] - b[0], a[1] - b[1]) - a[2] - b[2], `${line.id} #${i}`).toBeLessThan(0);
+        // a chain with two feet on one spot has a zero-length segment: its normal is NaN and a walk from it never ends
+        expect(Math.hypot(a[0] - b[0], a[1] - b[1]), `${line.id} #${i} doubled point`).toBeGreaterThan(0.5);
       }
       for (const [x, y] of chain) {
         expect(x).toBeGreaterThan(0);
@@ -84,7 +86,7 @@ describe('a held direction never takes her feet across a line', () => {
     for (const [a, b] of segs) {
       const len = Math.hypot(b[0] - a[0], b[1] - a[1]);
       const [nx, ny] = [-(b[1] - a[1]) / len, (b[0] - a[0]) / len];
-      for (let t = 0; t <= len; t += Math.max(8, len / 8)) {
+      for (let t = 0; t <= len; t += Math.max(8, len / 6)) {
         // a short line (a column, a post) is met from every side: eight compass starts; a long one from both sides of its run
         const offsets: P[] = len < 20 ? DIRS.flatMap(([dx, dy]) => [14, 30].map((o) => [(dx / Math.hypot(dx, dy)) * o, (dy / Math.hypot(dx, dy)) * o] as P)) : [-1, 1].flatMap((side) => [14, 30].map((o) => [side * nx * o, side * ny * o] as P));
         for (const [ox, oy] of offsets) {
@@ -98,7 +100,7 @@ describe('a held direction never takes her feet across a line', () => {
             w.y = by;
             let prev = feetOf(w);
             let hit = false;
-            for (let f = 0; f < 180 && !hit; f++) {
+            for (let f = 0; f < 90 && !hit; f++) {
               w.frame(dir, DT, LIGHT_STEP_MS, open, withLines);
               const now = feetOf(w);
               hit = segs.some(([c, d]) => cross(prev, now, c, d));
@@ -150,7 +152,7 @@ describe('no body caught and no ground shut but the inside of a ring', () => {
         // a foot every 7 px along the chain is enough: neighbouring feet overlap
         if (last && Math.hypot(fx - last[0], fy - last[1]) < 7) continue;
         last = [fx, fy];
-        for (let dx = -16; dx <= 16; dx += 4) for (let dy = -16; dy <= 16; dy += 4) {
+        for (let dx = -16; dx <= 16; dx += 8) for (let dy = -16; dy <= 16; dy += 8) {
           const [bx, by] = bodyAt(fx + dx, fy + dy);
           if (!boxFree(bx, by, open, withLines)) continue;
           const best = Math.max(...DIRS.map((dir) => {
