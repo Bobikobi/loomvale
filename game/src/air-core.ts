@@ -80,9 +80,13 @@ const GREY_PALE = RAMPS[0]![4]!;
 const GOLD = RAMPS[5]![1]!;
 const GOLD_DEEP = RAMPS[5]![0]!;
 
+/**
+ * The day's pollen: a speck laid over the ground, as the dust is, no halo and no light of its own (the owner, 19.12: "fireflies by day". It was a gold glow 8 art px across,
+ * added as light at 0.9, and next to the firefly cut to 4.5 it read as one). Eight screen px across and under; a test holds every kind drawn by day to it.
+ */
 export const MOTE: AirSpec = {
   key: 'fx-air-mote',
-  glow: { across: 8, core: 0.35, ink: [PAPER, YELLOW], add: true },
+  glow: { across: 8 / 3, core: 0.67, ink: [PAPER, CREAM], add: false },
   life: [4000, 7000],
   vx: [-3, 3],
   vy: [-6, -2],
@@ -113,6 +117,8 @@ export const DUST: AirSpec = {
 export const FLY_ACROSS = 4.5;
 export const FLY_MAX_SHARE = 0.1;
 export const FLY_HEART = 2 / 3;
+/** The darkness from which the air gives the night's fireflies (and takes the day's motes): half dark, 20:00 in the evening and 05:00 at dawn (light.ts `nightAt`). Never below it. */
+export const FIREFLY_DARKNESS = 0.5;
 export const FLY: AirSpec = {
   key: 'fx-air-fly',
   glow: { across: FLY_ACROSS, core: 0.3, ink: [YELLOW, LEAF_LIGHT], add: true, heart: { across: FLY_HEART, ink: PAPER } },

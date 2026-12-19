@@ -8,7 +8,10 @@ import { describe, expect, test } from 'vitest';
 import { REPO_ROOT } from '../../tools/src/load';
 
 import { FIGURE_ART_H, PAINTED_SCREEN_PX_PER_ART_PX } from '../src/contact';
-import { AirFlight, FLY_MAX_SHARE, birth, BUTTERFLY, bodyAt, LEAF, CAMP_EMBER, CAMP_SMOKE, campAir, CHIMNEY_SMOKE, chimneyAir, DUST, duskShade, EMBER, fireAir, FLY, GLINT, glintAir, MOTE, pieceAt, pieceColumn, POP, rise, shaftSpot, SMOKE, type FireNow } from '../src/air-core';
+import * as air from '../src/air-core';
+import type { AirSpec } from '../src/air-core';
+import { nightAt } from '../src/light';
+import { AirFlight, FIREFLY_DARKNESS, FLY_MAX_SHARE, birth, BUTTERFLY, bodyAt, LEAF, CAMP_EMBER, CAMP_SMOKE, campAir, CHIMNEY_SMOKE, chimneyAir, DUST, duskShade, EMBER, fireAir, FLY, GLINT, glintAir, MOTE, pieceAt, pieceColumn, POP, rise, shaftSpot, SMOKE, type FireNow } from '../src/air-core';
 import { ambientOf } from '../src/ambient';
 import { seeded } from '../src/flicker';
 import { AIR_PREFIX } from '../src/idle-air';
@@ -47,6 +50,42 @@ describe('the kinds', () => {
     // a small light still reads as one: a white heart of two screen px in its own middle
     expect(FLY.glow.heart!.across * PAINTED_SCREEN_PX_PER_ART_PX).toBeCloseTo(2, 5);
     expect(FLY.glow.add).toBe(true);
+  });
+
+  test('nothing drawn by day gives off light or has a halo: the day\'s motes and dust are specks laid over the ground, 8 screen px and under (the owner, 19.12: "fireflies by day")', () => {
+    // the kinds that may give light: the night's firefly, a fire's own sparks, and the quest marker's glints (a sign the player has to find, not a creature)
+    const LIGHT = new Set<unknown>([FLY, EMBER, CAMP_EMBER, POP, GLINT]);
+    const specs = Object.values(air).filter((v): v is AirSpec => typeof v === 'object' && v !== null && 'glow' in v && 'life' in v);
+    expect(specs.length).toBeGreaterThanOrEqual(10);
+    for (const spec of specs) {
+      if (LIGHT.has(spec)) continue;
+      expect(spec.glow.add, spec.key).toBe(false);
+      expect(spec.lit, spec.key).toBe(false);
+      expect(spec.glow.heart, spec.key).toBeUndefined();
+      expect(spec.glow.rays, spec.key).toBeUndefined();
+    }
+    for (const spec of [MOTE, DUST]) {
+      // a solid speck: the soft edge is under a third of its radius, about a screen px
+      expect(spec.glow.core, spec.key).toBeGreaterThanOrEqual(0.6);
+      expect(spec.glow.across * PAINTED_SCREEN_PX_PER_ART_PX, spec.key).toBeLessThanOrEqual(8.0001);
+    }
+    // and the night's glows are the only ones the engine takes for light: the firefly alone of the ambient kinds
+    expect([MOTE, DUST, FLY].filter((k) => k.lit)).toEqual([FLY]);
+  });
+
+  test('no firefly is born while the hour is light: they begin at the darkness of one half, which is 20:00 in the evening and 05:00 at dawn, never in daylight', () => {
+    // the air gives fireflies (and takes the motes) from FIREFLY_DARKNESS on; walk the whole day by the game\'s own darkness
+    const out: number[] = [];
+    for (let minute = 0; minute < 1440; minute++) if (nightAt(minute) >= FIREFLY_DARKNESS) out.push(minute);
+    const evening = out.find((m) => m > 12 * 60)!;
+    const dawn = Math.max(...out.filter((m) => m < 12 * 60));
+    expect([evening / 60, dawn / 60]).toEqual([20, 5]);
+    // the first one is born at a darkness of one half (the minute before it is under), and a daylight minute has none
+    expect(nightAt(evening)).toBeCloseTo(FIREFLY_DARKNESS, 5);
+    expect(nightAt(evening - 1)).toBeLessThan(FIREFLY_DARKNESS);
+    for (let minute = dawn + 1; minute < evening; minute++) expect(nightAt(minute)).toBeLessThan(FIREFLY_DARKNESS);
+    // the wired rule is the same constant (painted.ts hands the air `night: darkness >= FIREFLY_DARKNESS`)
+    expect(readFileSync(join(REPO_ROOT, 'game/src/painted.ts'), 'utf8')).toContain('night: w.darkness >= FIREFLY_DARKNESS');
   });
 
   test('only the firefly gives light of its own', () => {
