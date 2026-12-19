@@ -374,15 +374,16 @@ class Player {
    * free (a dig for a whole bowl can leave seven of them, and the grove's mushrooms then have no place: the phone run on a GPU, 19.12).
    * No state is edited; with nothing to put down the run says so.
    */
-  async makeRoom(need: number, what: string): Promise<void> {
-    const junk = 'core/pottery-shard';
+  async makeRoom(need: number, what: string, junkList: string[] = ['core/pottery-shard']): Promise<void> {
     if ((await this.bagRoom()).free >= need) return;
     if (this.touch) await this.page.tap('.tbtn.bag');
     else await this.page.press('KeyI');
     try {
       for (let drops = 0; (await this.bagRoom()).free < need; drops++) {
+        let junk = junkList[0]!;
+        for (const j of junkList) if ((await this.bag(j)) > 0) { junk = j; break; }
         const have = await this.bag(junk);
-        if (have < 1 || drops > 40) throw new Error(`no room for ${what} (bag ${(await this.bagRoom()).text}) and no pottery shard to put down: ${JSON.stringify(await this.page.eval('__e2e.player().bag'))}`);
+        if (have < 1 || drops > 40) throw new Error(`no room for ${what} (bag ${(await this.bagRoom()).text}) and nothing of ${junkList.join(', ')} to put down: ${JSON.stringify(await this.page.eval('__e2e.player().bag'))}`);
         await this.page.tap(`.kit-cell[data-item="${junk}"]`);
         await this.page.tapWhere(`document.querySelector('[data-drop="${junk}"]')`, 'Put down');
         await this.page.waitFor(`(__e2e.player().bag[${JSON.stringify(junk)}] ?? 0) < ${have}`, 'a shard put down', 5000);
@@ -800,7 +801,16 @@ class Player {
       }
       for (const n of ready) {
         if ((await this.bag(item)) >= want) return;
-        await this.walkTo({ x: n.x, y: n.y, w: 1, h: 1 }, n.id);
+        try {
+          await this.walkTo({ x: n.x, y: n.y, w: 1, h: 1 }, n.id);
+        } catch (err) {
+          // a walk to the exact tile can fail where she already stands at a place the kernel lets her act from (the phone run, 19.12: the feet on 16,23
+          // facing the mushrooms, "no route" to 17,22): the offer counts when the prompt reads "Gather" and the game's own check passes
+          const prompt = await this.page.eval<string>('(__e2e.state().prompt ?? "")');
+          if (source === 'core/oak-trees' || !/^Gather /.test(prompt)) throw err;
+          await this.expectAccepted(n.id);
+          console.log(`[${this.name}] ${n.id}: the walk failed, the prompt "${prompt}" stands where she is and the game accepts it`);
+        }
         // a tree is felled, anything else gathered: the prompt must say which
         await this.expectPrompt(source === 'core/oak-trees' ? /^Fell tree/ : /^Gather /, n.id);
         await this.expectAccepted(n.id);
@@ -1448,6 +1458,8 @@ async function play(browser: Browser, url: string, run: Run): Promise<void> {
       await page.waitFor(`__e2e.glint(${spot.x}, ${spot.y})`, 'the lantern to light the spot at dusk', 5000);
       for (let tries = 0; tries < 3 && (await me.bag('core/maru-coin')) < 1; tries++) {
         await page.waitFor('__e2e.nodes("core/lantern-foot")[0].ready', 'the spot under the lantern to be ready', 90_000);
+        // the kernel refuses a dig with "Your bag is full." when no find fits (step.ts dig): by dusk the stew's branches and the day's finds have filled the bag again
+        await me.makeRoom(1, 'the coin under the lantern', ['core/pottery-shard', 'core/branch']);
         await me.pastDusk('the spot under the hill lantern', async () => {
           await me.walkTo({ x: spot.x, y: spot.y, w: 1, h: 1 }, 'the spot under the hill lantern');
           await me.expectPrompt(/^Dig here/, 'the spot under the hill lantern');
