@@ -126,15 +126,19 @@ def part_mask(raw, hair_refs, skin_refs, top_refs='', shorts_refs='', ink_l=22.0
     if refs and free.any():
         px = PC.lab(raw[..., :3][free]); R = PC.lab(np.array([c for _, c in refs]))
         d = ((px[:, None] - R[None]) ** 2).sum(-1) ** 0.5; j = d.argmin(1)
-        cls = np.array([PARTS[refs[k][0]] for k in j], np.uint8); cls[d.min(1) > other_d] = PARTS['other']; cls[px[:, 0] < ink_l] = PARTS['ink']; out[free] = cls
+        cls = np.array([PARTS[refs[k][0]] for k in j], np.uint8); cls[d.min(1) > other_d] = PARTS['other']
+        edge = ~(m & np.pad(m, 1)[:-2, 1:-1] & np.pad(m, 1)[2:, 1:-1] & np.pad(m, 1)[1:-1, :-2] & np.pad(m, 1)[1:-1, 2:])[free]   # on the silhouette's edge (a 4-neighbour is clear)
+        dark = px[:, 0] < ink_l
+        # outline is ink; a dark shade inside the figure is a dark shade of its part (very dark shorts), kept as ink only where it borders skin or hair and is not itself near a garment reference
+        cls[dark & (edge | (d.min(1) > 12))] = PARTS['ink']; out[free] = cls
         if by_ref:                                    # cloth is never in the head's rows: a dark hair shade there is hair
             ys = np.nonzero(m.any(1))[0]; head = np.zeros_like(m); head[ys.min():ys.min() + int(0.17 * (ys.max() - ys.min() + 1))] = True
             out[head & ((out == PARTS['top']) | (out == PARTS['shorts']))] = PARTS['hair']
             for part in ('top', 'shorts'):             # a garment is one piece: its stray pixels (a dark strand of hair over it) take their neighbours' part
                 bl, lab = blobs(out == PARTS[part], min_px=1)
                 if len(bl) > 1:
-                    keep = max(bl, key=lambda b: b[2])[1]; pad = np.pad(out, 1)
-                    for y, x in zip(*np.nonzero((out == PARTS[part]) & (lab != keep))):
+                    keep = {b[1] for b in bl if b[2] >= 8} or {max(bl, key=lambda b: b[2])[1]}; pad = np.pad(out, 1)   # a blob of 8 px or more is a piece of the garment (top and shorts colours overlap: the olive top can read as shorts)
+                    for y, x in zip(*np.nonzero((out == PARTS[part]) & ~np.isin(lab, list(keep)))):
                         nb = [v for v in pad[y:y + 3, x:x + 3].ravel() if v not in (0, PARTS[part], PARTS['ink'])]; out[y, x] = max(set(nb), key=nb.count) if nb else PARTS['other']
         if by_ref:
             cl = (out == PARTS['top']) | (out == PARTS['shorts'])                  # the two garments' colours are close and differ from sheet to sheet: the colour says cloth, the place says which (the top is the upper blob)

@@ -59,6 +59,16 @@ class PartMaskByColour(unittest.TestCase):
         m = sidejog.part_mask(elf_cell(), **self.refs)
         self.assertEqual(m[52, 50], sidejog.PARTS['hair'])
 
+    def test_olive_top_that_reads_as_shorts_and_very_dark_shorts_keep_both_garments(self):
+        """The elf's idle/walk cells: the olive top is nearer a shorts reference than the top's own, and the shorts are almost black (under the ink lightness). Both garments must survive."""
+        a = elf_cell(); a[50:62, 50:70] = (90, 82, 62, 255); a[64:76, 50:70] = (41, 34, 31, 255)
+        a[66, 60] = (60, 44, 42, 255)
+        refs = dict(self.refs, shorts_refs='75,60,48;88,80,63;55,47,40')
+        m = sidejog.part_mask(a, **refs); P = sidejog.PARTS
+        self.assertTrue((m[53:60, 52:68] == P['top']).all())
+        self.assertTrue((m[67:75, 52:68] == P['shorts']).all())
+
+
     def test_woman_route_still_tells_two_cloth_blobs(self):
         m = sidejog.part_mask(cell(), '184,102,31', '223,176,149')
         self.assertEqual(m[65, 60], sidejog.PARTS['top']); self.assertEqual(m[85, 60], sidejog.PARTS['shorts'])
