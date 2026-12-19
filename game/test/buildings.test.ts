@@ -16,6 +16,7 @@ describe('buildings name themselves (#1517)', () => {
   });
 
   test('every house, stall and the bridge has a name and a card', () => {
+    // the shipped map's own words (the frozen pixel map has none)
     const list = buildingsOf(bundle);
     const names = Object.fromEntries(list.map((p) => [p.slot.id, p.name]));
     expect(names['core/elder-house']).toBe("Elder Maru's house");
