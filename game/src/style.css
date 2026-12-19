@@ -2368,8 +2368,21 @@ body {
   overflow: hidden;
 }
 
-/* placePinned() writes transform every frame, so centring uses translate, which adds to it */
+/* the labels pinned to the world (signatures, whispers) sit in one layer that world.ts moves with the camera, one transform a frame (label-layer.ts); each label's own transform is its place in
+   the layer, so centring uses translate, which adds to it. The layer itself is a point at the page's corner. */
 .world-labels > * {
+  position: absolute;
+  left: 0;
+  top: 0;
+  translate: -50% -100%;
+  white-space: nowrap;
+}
+
+.world-labels > .label-layer {
+  translate: none;
+}
+
+.label-layer > * {
   position: absolute;
   left: 0;
   top: 0;
@@ -2400,7 +2413,7 @@ body {
   opacity: 0;
 }
 
-/* scale and opacity only: transform belongs to placePinned() */
+/* scale and opacity only: transform belongs to the label layer (label-layer.ts) */
 @keyframes sig-in {
   from {
     opacity: 0;
