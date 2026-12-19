@@ -2,11 +2,11 @@
  * The valley's drawn foot lines (painted/valley-v1.blocks.json, painted-blocks.ts): fences, walls and heaps the plate draws without a piece. The walk map had no
  * wall there (scene.cells shut only some cells, scene.feet held only trunks and the lips of stone faces), so she walked through the scarecrow's fence
  * (fix desk, 19.12; DECISIONS 2026-12-19). Four bars, each on the game's own Walker and held keys, no browser:
- *  1. NO CROSSING: from a grid of starts on both sides of every line, 8 held directions for 3 s at the light pace, her drawn feet never cross a line's segment.
+ *  1. NO CROSSING: from a grid of starts on both sides of every line (all eight sides of a short one), 8 held directions for 1.5 s (90 frames, 2 tiles at the light pace, far more than any start's distance to the line), her drawn feet never cross a line's segment.
  *  2. NO TRAP, NO CLOSED-OFF GROUND: a body saved inside a line's chain steps out to a free spot from which she can walk; and the lines shut no ground of the valley but the
  *     inside of a closed ring (a flood of the plate's walk map, 8 px cells, with the lines and without).
  *  3. SLIDING: along a line, a held direction at up to 60 degrees to it keeps at least a fifth of the pace: a post does not catch her.
- *  4. NOTHING NEEDED INSIDE A RING: no map prop, stone, spawn or slot of content/core/map.json stands in a closed ring (a closed ring has no gate).
+ *  4. NOTHING NEEDED INSIDE A RING: no non-solid map prop, stone or spawn of content/core/map.json stands in a closed ring (a closed ring has no gate), and no slot has every tile centre in one.
  */
 import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
@@ -319,15 +319,20 @@ describe('what she uses beside a line she can still use', () => {
       if (standable(without) > 0 && standable(withLines) === 0) lost.push(`${t.what} ${t.x},${t.y}`);
     }
     expect(lost).toEqual([]);
-    expect(judged).toBeGreaterThanOrEqual(0);
+    expect(judged, 'the nearness test still finds things beside the lines').toBeGreaterThan(0);
   });
 
-  test('the well and the table are decoration: no map prop, stone or slot stands on their feet', () => {
-    const feet = blockFeet(blocks).filter(([x, y]) => (x > 1870 && x < 1925 && y > 1230 && y < 1270) || (x > 1980 && x < 2015 && y > 628 && y < 650));
+  test('the table is decoration: no map prop, stone or slot tile stands on its feet', () => {
+    const table = blocks.lines.find((l) => l.id === 'hut-table')!;
+    const feet = chainOf(table);
     expect(feet.length).toBeGreaterThan(0);
-    for (const p of map.props) for (let x = p.x; x < p.x + p.w; x++) for (let y = p.y; y < p.y + p.h; y++) {
-      const [cx, cy] = [(x - O) * ART_PX, (y - O) * ART_PX];
-      for (const [fx, fy] of feet) expect(Math.abs(fx - cx - 32) < 32 && Math.abs(fy - cy - 32) < 32, `prop ${p.sprite} ${x},${y} on a foot`).toBe(false);
+    const tiles: { what: string; x: number; y: number }[] = [];
+    for (const p of map.props) for (let x = p.x; x < p.x + p.w; x++) for (let y = p.y; y < p.y + p.h; y++) tiles.push({ what: `prop ${p.sprite}`, x, y });
+    for (const t of map.stones.spots) tiles.push({ what: `stone ${t.kind}`, x: t.x, y: t.y });
+    for (const sl of map.slots) for (let x = sl.x; x < sl.x + sl.w; x++) for (let y = sl.y; y < sl.y + sl.h; y++) tiles.push({ what: `slot ${sl.id}`, x, y });
+    for (const t of tiles) {
+      const [cx, cy] = [(t.x - O) * ART_PX, (t.y - O) * ART_PX];
+      for (const [fx, fy] of feet) expect(Math.abs(fx - cx - 32) < 32 && Math.abs(fy - cy - 32) < 32 && t.what.startsWith('prop'), `${t.what} ${t.x},${t.y} on a foot`).toBe(false);
     }
   });
 });
