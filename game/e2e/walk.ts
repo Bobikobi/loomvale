@@ -176,12 +176,6 @@ interface Sample {
   turning: boolean;
 }
 
-/** The one refusal a finger already ended by another tap earns (CDP: "Must send a TouchStart first to start a new touch."): logged once a line, anything else is thrown on. */
-function fingerGone(error: unknown): void {
-  if (!/Must send a TouchStart first/.test(error instanceof Error ? error.message : String(error))) throw error;
-  console.log('walk: the stick finger was already up (another tap ended every finger)');
-}
-
 /** The walk a test holds: one direction at a time, or two for a diagonal, until the feet stand where wanted. */
 /** The one refusal a finger already ended by another tap earns (CDP: "Must send a TouchStart first to start a new touch."): logged once a line, anything else is thrown on. */
 function fingerGone(error: unknown): void {

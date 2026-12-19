@@ -777,17 +777,6 @@ class Player {
     await this.page.waitFor('(() => { const s = __e2e.state(); return !s.busy && !s.blocking && !s.moving && !__e2e.working(); })()', what, timeoutMs);
   }
 
-  /**
-   * The game's own answer to the press about to be made: the check the HUD makes before it sends a gather (ui.ts `gather`) is asked
-   * first, and a refusal is the failure, in the game's words with the bag beside it, not a work that "never started" three seconds later.
-   */
-  async expectAccepted(node: string): Promise<void> {
-    const why = await this.page.eval<string | null>(`(() => { const s = __game.session; return s.check({ t: 'gather', node: ${JSON.stringify(node)}, at: s.pos }) ?? null; })()`);
-    if (!why) return;
-    const bag = await this.page.eval<unknown>('__e2e.player().bag');
-    throw new Error(`${node} refused the press: "${why}" (bag ${(await this.bagRoom()).text}, ${JSON.stringify(bag)})`);
-  }
-
   /** Gathers from a resource's nodes until the bag holds `want` of its item. */
   /**
    * The game's own answer to the press about to be made: the check the HUD makes before it sends a gather (ui.ts `gather`) is asked
