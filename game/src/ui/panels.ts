@@ -6,6 +6,7 @@
 import {
   KERNEL_VERSION,
   SNARE_ITEM,
+  DEFAULT_ITEM_SIZE,
   bagCapacity,
   bagUsed,
   placeRoom,
@@ -260,8 +261,10 @@ function bagFor(s: GameSession, render: () => void, options: {
     const labels = ['All', ...groups.map((g) => g.label)];
     if (!labels.includes(filter) || matchMedia('(max-width: 899px)').matches) filter = 'All';
     const shown = filter === 'All' ? ids : (groups.find((g) => g.label === filter)?.ids ?? []);
+    // one box a kind, padded to the things of the default footprint the bag would hold (the squared paper of the Gear window shows the real cells)
     const cap = bagCapacity(b, s.state);
-    const count = filter === 'All' ? Math.max(cap, shown.length) : shown.length;
+    const boxes = Math.ceil(cap / (DEFAULT_ITEM_SIZE[0] * DEFAULT_ITEM_SIZE[1]));
+    const count = filter === 'All' ? Math.max(boxes, shown.length) : shown.length;
     const cells = Array.from({ length: count }, (_, i) => {
       const id = shown[i];
       if (!id) return h('div', { class: 'kit-cell empty' });
