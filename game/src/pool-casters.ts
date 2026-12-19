@@ -431,6 +431,8 @@ const PIECE_RIM = 2;
 const NORMAL = new Float64Array(3);
 /** A quarter tile in art px: a lamp's pool centre this close to a lamp post's foot is that post's own lamp. */
 const OWN_POST = 16;
+/** The art px past a light's radius the reach test of `steadyKeyFor` still counts it in (the table runs `ceil(4R) + 2` quarter steps, its last ones 0): a rounding margin, no more. */
+const REACH_EDGE = 1;
 
 /**
  * The lights as one caster reads them: the held one an arm's length in front of her feet at the hip, one on the ground a flame's height up (CASTER_LIGHT); and under each,
@@ -852,8 +854,10 @@ export interface SteadyBounds {
 /**
  * The key a steady piece is lit under: the parts of the lights whose pool can reach it, in the order of `s.all`, and the tail. A light whose pool does not reach the piece gives none of its
  * texels a level (lightCaster: `lev` is 0 past the table, `R` art px out from the light, its ground distance counting 1 / SQUASH), so where it stands, comes or goes cannot change the piece's
- * lit texture: the key leaves it out, and a torch walking through a wood no longer lights every piece of it again each step, only those in its reach (#1204, F). Stays conservative: a window's own
- * light (`of`) is always in, and the reach is the pool's radius plus OWN_POST (a held light's pool lies `ahead` in front of it, counted twice down the ground), so a lamp's own light on its post is in whenever the post is within a quarter tile of the lamp.
+ * lit texture: the key leaves it out, and a torch walking through a wood no longer lights every piece of it again each step, only those in its reach (#1204, F). The reach is the pool's own: the
+ * fill reads a light's level from its place (`lightCaster`: the distance to `x`, `y`, nothing ahead of it; `ahead` only turns the shade), which is 0 from `R` out. A window's own light (`of`) is always in,
+ * and a light with a head (`high`: a lamp) keeps OWN_POST more, so its own light on its post is in whenever the post is within a quarter tile of the lamp. Tested against the fill itself
+ * (pool-casters.test.ts): a light the key leaves out changes no texel.
  */
 export function steadyKeyFor(s: { all: readonly CasterLight[]; parts: readonly string[]; tail: string }, b: SteadyBounds, lying = false): string {
   const out: string[] = [];
@@ -864,7 +868,7 @@ export function steadyKeyFor(s: { all: readonly CasterLight[]; parts: readonly s
     const g0 = lying ? (b.y0 - L.y) / SQUASH : (b.foot - L.y) / SQUASH + (b.y0 - b.foot);
     const g1 = lying ? (b.y1 + 1 - L.y) / SQUASH : (b.foot - L.y) / SQUASH + (b.y1 + 1 - b.foot);
     const dy = g0 <= 0 && g1 >= 0 ? 0 : Math.min(Math.abs(g0), Math.abs(g1)) - 1;
-    if (L.of !== undefined || Math.hypot(dx, Math.max(0, dy)) < L.R + OWN_POST + (L.held ? 2 * (L.hand?.ahead ?? CASTER_LIGHT.heldAhead) : 0)) out.push(s.parts[i]!);
+    if (L.of !== undefined || Math.hypot(dx, Math.max(0, dy)) < L.R + REACH_EDGE + (L.high !== undefined ? OWN_POST : 0)) out.push(s.parts[i]!);
   }
   return `${out.join(';')}|${s.tail}`;
 }
