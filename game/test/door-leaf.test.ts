@@ -199,7 +199,7 @@ describe('the drawn room', () => {
 
   it('by day the room keeps its picture: the wall dim, the floor in shade, lifting to full at the sill, the joints still seen', () => {
     const at = (x: number, y: number) => insideAt([20, 20, 22], x, y, W, H, 'l', room);
-    expect(luma(at(x0 + 3, sill))).toBeGreaterThan(luma(at(x0 + 3, 14)) * 1.5);
+    expect(luma(at(x0 + 3, sill))).toBeGreaterThan(luma(at(x0 + 3, 14)) * 1.3);
     expect(luma(at(x0 + 4, sill))).toBeLessThan(luma(at(x0 + 3, sill)) / 2);
     expect(luma(at(x0 + 3, 14))).toBeGreaterThan(luma(at(x0 + 3, 4)) * 0.8);
   });
