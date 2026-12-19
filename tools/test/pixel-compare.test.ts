@@ -14,6 +14,11 @@ function png(w: number, h: number, fill: [number, number, number, number], dots:
   return PNG.sync.write(p);
 }
 
+test('a walk scene is refused at once when it has too few pictures to walk far enough', () => {
+  expect(parseArgs(['--a', 'x', '--b', 'y', '--scenes', 'mx'])).toContain('needs --frames');
+  expect(parseArgs(['--a', 'x', '--b', 'y', '--scenes', 'mx', '--frames', '75'])).toMatchObject({ frames: 75, scenes: ['mx'] });
+});
+
 describe('a control of another picture', () => {
   test('is set aside when it differs over a whole frame, and kept when it is the scene\'s own noise', () => {
     expect(usableControls([[9, 0], [2_073_516, 2_073_516], [35_000, 171]], 1920 * 1080)).toEqual([true, false, true]);

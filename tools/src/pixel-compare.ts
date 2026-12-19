@@ -80,6 +80,8 @@ export const EXTRA_SCENES: readonly SceneDef[] = [
 ];
 /** In a walk scene she must have gone at least this far by the last picture, else the run is refused: a walk against a post proves nothing about a moving view. */
 export const WALK_MIN_TILES = 3;
+/** the fewest pictures a walk scene is asked for with: 75 cover 6.5 tiles, so the default 30 fall short of WALK_MIN_TILES after the whole recording */
+export const WALK_MIN_FRAMES = 40;
 const ALL_SCENES: readonly SceneDef[] = [...SCENES, ...EXTRA_SCENES];
 
 export const FPS = 60;
@@ -389,6 +391,8 @@ export function parseArgs(argv: readonly string[], known?: ReadonlySet<string>):
   if (!Number.isInteger(a.frames) || a.frames! < 1) return `bad use: --frames is a whole number from 1\n${USAGE}`;
   const unknown = a.scenes!.filter((s) => !ALL_SCENES.some((d) => d.id === s));
   if (unknown.length || !a.scenes!.length) return `bad use: scenes are ${ALL_SCENES.map((s) => s.id).join(', ')}\n${USAGE}`;
+  const walks = a.scenes!.filter((s) => ALL_SCENES.some((d) => d.id === s && d.walk));
+  if (walks.length && a.frames! < WALK_MIN_FRAMES) return `bad use: the walk ${walks.join(', ')} needs --frames ${WALK_MIN_FRAMES} or more (75 is the measured length)\n${USAGE}`;
   if (a.maxLoad !== undefined && !(a.maxLoad > 0)) return `bad use: --max-load is a number above 0\n${USAGE}`;
   return a as Args;
 }
