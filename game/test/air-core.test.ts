@@ -11,7 +11,7 @@ import { FIGURE_ART_H, PAINTED_SCREEN_PX_PER_ART_PX } from '../src/contact';
 import * as air from '../src/air-core';
 import type { AirSpec } from '../src/air-core';
 import { nightAt } from '../src/light';
-import { AirFlight, FIREFLY_DARKNESS, FLY_MAX_SHARE, birth, BUTTERFLY, bodyAt, LEAF, CAMP_EMBER, CAMP_SMOKE, campAir, CHIMNEY_SMOKE, chimneyAir, DUST, duskShade, EMBER, fireAir, FLY, GLINT, glintAir, MOTE, pieceAt, pieceColumn, POP, rise, shaftSpot, SMOKE, type FireNow } from '../src/air-core';
+import { AirFlight, BODY_MAX_SHARE, FIREFLY_DARKNESS, FLY_MAX_SHARE, birth, BUTTERFLY, bodyAt, LEAF, CAMP_EMBER, CAMP_SMOKE, campAir, CHIMNEY_SMOKE, chimneyAir, DUST, duskShade, EMBER, fireAir, FLY, GLINT, glintAir, MOTE, pieceAt, pieceColumn, POP, rise, shaftSpot, SMOKE, type FireNow } from '../src/air-core';
 import { ambientOf } from '../src/ambient';
 import { seeded } from '../src/flicker';
 import { AIR_PREFIX } from '../src/idle-air';
@@ -52,6 +52,18 @@ describe('the kinds', () => {
     expect(FLY.glow.add).toBe(true);
   });
 
+  test('every flying body of the air is held to a share of the player\'s drawn height, read from contact.ts (the owner, 19.12: "a giant butterfly"; fireflies, motes, dust, glints and birds are not bodies of the air and are outside it)', () => {
+    // every export that is a kit sprite flown over the world (a `ref` and a `cell`), so a body added later is caught here
+    const bodies = Object.entries(air).filter(([, v]) => typeof v === 'object' && v !== null && 'ref' in v && 'cell' in v) as [string, air.BodySpec][];
+    expect(bodies.map(([name]) => name).sort()).toEqual(['BUTTERFLY', 'LEAF']);
+    for (const [name, spec] of bodies) {
+      const wide = Math.max(...spec.cell);
+      expect(wide / FIGURE_ART_H, `${name} is ${wide} art px against her ${FIGURE_ART_H}`).toBeLessThanOrEqual(BODY_MAX_SHARE);
+    }
+    // the owner's pick: the butterfly 9 art px wide (it was 24), the leaf 7 (it was 16); the kit schema's cell is at least 8 x 8, so the sheets carry a clear margin round the drawing
+    expect([BUTTERFLY.cell[0], LEAF.cell[0]]).toEqual([9, 8]);
+  });
+
   test('nothing drawn by day gives off light or has a halo: the day\'s motes and dust are specks laid over the ground, 8 screen px and under (the owner, 19.12: "fireflies by day")', () => {
     // the kinds that may give light: the night's firefly, a fire's own sparks, and the quest marker's glints (a sign the player has to find, not a creature)
     const LIGHT = new Set<unknown>([FLY, EMBER, CAMP_EMBER, POP, GLINT]);
@@ -73,15 +85,16 @@ describe('the kinds', () => {
     expect([MOTE, DUST, FLY].filter((k) => k.lit)).toEqual([FLY]);
   });
 
-  test('no firefly is born while the hour is light: they begin at the darkness of one half, which is 20:00 in the evening and 05:00 at dawn, never in daylight', () => {
+  test('no firefly is born while the hour is light: they begin at the darkness of 0.65, which is 20:18 in the evening and end at 04:41 at dawn, never in daylight', () => {
     // the air gives fireflies (and takes the motes) from FIREFLY_DARKNESS on; walk the whole day by the game\'s own darkness
     const out: number[] = [];
     for (let minute = 0; minute < 1440; minute++) if (nightAt(minute) >= FIREFLY_DARKNESS) out.push(minute);
     const evening = out.find((m) => m > 12 * 60)!;
     const dawn = Math.max(...out.filter((m) => m < 12 * 60));
-    expect([evening / 60, dawn / 60]).toEqual([20, 5]);
-    // the first one is born at a darkness of one half (the minute before it is under), and a daylight minute has none
-    expect(nightAt(evening)).toBeCloseTo(FIREFLY_DARKNESS, 5);
+    expect([evening, dawn]).toEqual([20 * 60 + 18, 4 * 60 + 41]);
+    // the first one is born at a darkness of 0.65 (the minute before it is under), and a daylight minute has none
+    expect(nightAt(evening)).toBeCloseTo(FIREFLY_DARKNESS, 1);
+    expect(nightAt(evening)).toBeGreaterThanOrEqual(FIREFLY_DARKNESS);
     expect(nightAt(evening - 1)).toBeLessThan(FIREFLY_DARKNESS);
     for (let minute = dawn + 1; minute < evening; minute++) expect(nightAt(minute)).toBeLessThan(FIREFLY_DARKNESS);
     // the wired rule is the same constant (painted.ts hands the air `night: darkness >= FIREFLY_DARKNESS`)

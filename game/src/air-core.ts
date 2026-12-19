@@ -117,8 +117,13 @@ export const DUST: AirSpec = {
 export const FLY_ACROSS = 4.5;
 export const FLY_MAX_SHARE = 0.1;
 export const FLY_HEART = 2 / 3;
-/** The darkness from which the air gives the night's fireflies (and takes the day's motes): half dark, 20:00 in the evening and 05:00 at dawn (light.ts `nightAt`). Never below it. */
-export const FIREFLY_DARKNESS = 0.5;
+/**
+ * The widest a flying body of the air (a leaf, a butterfly: a kit sprite flown over the world) may be, as a share of the player's drawn height (`FIGURE_ART_H`, contact.ts). The owner, 19.12: "a giant butterfly". It was 24 art px,
+ * about her shoulders (48% of her height); the owner's pick on the sheet is 9 (18%), and at 11 (22%) it was still as wide as a forearm. The glows (fireflies, motes, dust, glints) are not bodies and are outside this.
+ */
+export const BODY_MAX_SHARE = 0.2;
+/** The darkness from which the air gives the night's fireflies (and takes the day's motes): 20:18 in the evening and until 04:41 at dawn (light.ts `nightAt`), when the gold evening has gone (the owner, 19.12, saw "fireflies by day" at 20:00, darkness one half). Never below it. */
+export const FIREFLY_DARKNESS = 0.65;
 export const FLY: AirSpec = {
   key: 'fx-air-fly',
   glow: { across: FLY_ACROSS, core: 0.3, ink: [YELLOW, LEAF_LIGHT], add: true, heart: { across: FLY_HEART, ink: PAPER } },
@@ -226,7 +231,7 @@ export const LEAF: BodySpec = {
   key: 'fx-air-leaf',
   ref: 'core/base-kit:props/air_leaf',
   frames: 3,
-  cell: [16, 12],
+  cell: [8, 8],
   zone: 'grove',
   day: false,
   life: [3000, 5000],
@@ -238,22 +243,25 @@ export const LEAF: BodySpec = {
   tumble: { hz: 4 },
 };
 
-/** A butterfly over the meadow by day, as the classic door's: 4 to 7 s, wandering about 12 px a second, no more than 6 of them. */
+/**
+ * A butterfly over the meadow by day: 4 to 7 s, no more than 6 of them. Nine art px wide (the owner's pick, 19.12; it was 24 and "giant"), so its numbers went down with it: it wanders about 8 px a second (it was 12,
+ * five of its own widths a second at the new size), bobs 0.6 px (it was 1.5, a third of its old height) and its wings close to 0.3 (3 of 9 art px).
+ */
 export const BUTTERFLY: BodySpec = {
   key: 'fx-air-butterfly',
   ref: 'core/base-kit:props/air_butterfly',
   frames: 1,
-  cell: [24, 17],
+  cell: [9, 8],
   zone: 'meadow',
   day: true,
   life: [4000, 7000],
-  vx: [-12, 12],
-  vy: [-8, 8],
-  ax: [-6, 6],
+  vx: [-8, 8],
+  vy: [-5, 5],
+  ax: [-4, 4],
   lift: [6, 20],
   alpha: [0, 1, 1, 1, 0],
-  flap: { hz: 4, min: 0.25 },
-  bob: { amp: 1.5, hz: 1.1 },
+  flap: { hz: 4, min: 0.3 },
+  bob: { amp: 0.6, hz: 1.1 },
 };
 
 /** One thing something rises from: where, over which ground row, which kind and how often. */
