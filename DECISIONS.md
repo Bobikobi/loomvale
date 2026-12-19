@@ -7136,3 +7136,14 @@ Measured, town, order A B B A: fill ms a frame 4.64, 2.61, 3.08, 7.05 (the last 
 - **Result:** counted on the camp walk before the change: 2.0 of 4.1 rasters a frame came out as they were (0.78 ms), 0.3 light boxes (0.31 ms), so up to 1.1 ms a frame, with the counter on and by day. `pool-outline-kept.test.ts`: 39 frames of a walk stamp what a pool that kept nothing stamps.
 - **Why:** proven for the cause (the count and the code); the saving is an estimate until a timed night run. The contact is made again with the same shade 0.14 times a frame (0.11 ms): left, too small for a key of its own.
 - **Retry when:** a body's raster comes to read its covers. Model: Opus 5.5.
+## 2026-12-19 ✅ At night the empty part of the light pictures is neither filled nor drawn (speed sweep)
+- **Was:** on the painted land three whole-view pictures were drawn each night frame: the light layer's `pools` (always empty there), its `heads` (the glows) and the pool's black first fill.
+- **Now:** `pools` is skipped while no light uses it, `heads` is cropped to one box round all glows, and the black fill covers one box round the lit places. `hold=wholelights` is the old way in the same build.
+- **Limit:** it is one box, so lamps spread over the view save little.
+- **Same picture:** 0 px against `wholelights` at town night, town 18:30 and the camp with its fire. **Open:** the saving, timed at night.
+- **Retry when:** a light off the painted ground shares the view: then `pools` is drawn again. Model: Opus 5.5.
+## 2026-12-19 ❌ A skeleton's cast shadow with holes between the bones is not built: at 1:1 no holes read (track #1204)
+- **Tried:** the torch and pool shadow keeps the skeleton's gaps (`hold=skelb`, `hold=skelc`: the figure's shade plus a bone mask); stills at 1:1 beside a ground fire and a lamp.
+- **Result:** lit share inside the shadow's outline (flicker +-5 points), below a fire: off 0 / b 38 / c 51 %; at its left: 0 / 13 / 6 %. Neither reads as holes.
+- **Why:** the night shadow is a small patch taken out of the pool, about 1/3 tile even beside a ground fire, not a long cast shadow.
+- **Retry when:** a long cast shadow from a near flame exists. Tag `attempt/2026-12-skeleton-shadow-holes`. Model: Sonnet 5.5.
