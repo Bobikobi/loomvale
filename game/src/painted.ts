@@ -22,7 +22,8 @@ import { boxReaches, pointBox } from './see-box';
 import { bucketCamera } from './filter-bucket';
 import { PREVIEW_QUERY, baseOf, presenceOf, zoomOf } from './painted-presence';
 import { type GroundCircleLook, circleDepth, circleKey, circleOf, insideCircle } from './ground-circle';
-import { type Disc, trunkDiscsOf } from './walking';
+import { type BlocksFile, blockFeet, closedRings, insidePolygon } from './painted-blocks';
+import { ART_PX, type Disc, FOOT_DRAWN, FOOT_RADIUS, trunkDiscsOf } from './walking';
 import { PaintedBark, barkSetOf } from './painted-bark';
 import { whereItShows } from './fog-skip';
 import { FOG_FLAT_LEVER, FootRows, ROWS_LEVER, flatFog } from './hold-rows';
@@ -1221,12 +1222,37 @@ export class PaintedMount {
   /** The trunk discs in the world's art pixels, where the body's point stands when the drawn feet meet a trunk (walking.ts trunkDiscsOf), or none: the walker passes between trunks and round them (pushOutOfDiscs). */
   get trunkDiscs(): readonly Disc[] {
     if (!this.discs) {
-      this.discs = trunkDiscsOf([...(this.scene.feet ?? []), ...(this.woodsLoad ? woodsFeet(this.woodsLoad.data) : [])], this.x0, this.y0);
+      this.discs = trunkDiscsOf([...(this.scene.feet ?? []), ...(this.woodsLoad ? woodsFeet(this.woodsLoad.data) : []), ...blockFeet(this.blocksFile)], this.x0, this.y0);
     }
     return this.discs;
   }
 
   private discs?: Disc[];
+
+  /** the hand-drawn foot lines of fences and walls the plate draws without a piece (painted-blocks.ts); read beside the scene, absent for a land with none */
+  private blocksFile?: BlocksFile;
+
+  setBlocks(file: BlocksFile | undefined): void {
+    this.blocksFile = file;
+    this.discs = undefined;
+    this.blockRings = closedRings(file);
+    this.blockDiscs = trunkDiscsOf(blockFeet(file), this.x0, this.y0);
+  }
+  private blockRings: [number, number][][] = [];
+  private blockDiscs: Disc[] = [];
+
+  /**
+   * Whether a body point (world art px) stands where a drawn foot line forbids it: inside a closed ring, or with her foot over one of a chain's feet. A save made before the
+   * lines existed can lie there; the world steps it out to the nearest clear tile (walking.ts nearestClearTile).
+   */
+  inBlock(bx: number, by: number): boolean {
+    const file = this.blocksFile;
+    if (!file) return false;
+    const sx = bx - this.x0 * ART_PX;
+    const sy = by + FOOT_DRAWN - this.y0 * ART_PX;
+    if (this.blockRings.some((ring) => insidePolygon(sx, sy, ring))) return true;
+    return this.blockDiscs.some((d) => Math.hypot(bx - d.x, by - d.y) < d.r + FOOT_RADIUS);
+  }
 
   /** the land's blades (painted-blades.ts: the plate's own leaf sprouts as tall clumps and short tufts over the meadow), read beside the scene; absent for a land that has none or with `?noblades` */
   private bladesLoad?: BladesLoad;
@@ -6189,6 +6215,10 @@ export async function mountPainted(raw: Bundle, search: string): Promise<Painted
   const occ = q.has('noocc') ? Promise.resolve(undefined) : read<Occluders>('occluders.json').catch(() => undefined);
   const footings = q.has('noocc') ? Promise.resolve(undefined) : read<Footings>('footings.json').catch(() => undefined);
   const rests = read<unknown>('rests.json').catch(() => undefined);
+  const blocks = read<BlocksFile>('blocks.json').catch((e: unknown) => {
+      if (!String(e).includes('404')) console.warn('painted blocks.json not read; fences will not stop her', e);
+      return undefined;
+    });
   // a land with no such file answers 404; any other failure says what it costs, or the lamps would go out with no word
   const sideFile = (name: string, lost: string): Promise<unknown> => read<unknown>(name).catch((e: unknown) => void (String(e).endsWith('answered 404') || console.warn(`painted: ${name} did not load, ${lost} (${String(e)})`)));
   const stand = sideFile('stand.json', 'houses cover by their one foot row');
@@ -6207,6 +6237,7 @@ export async function mountPainted(raw: Bundle, search: string): Promise<Painted
   mount.setOccluders(await occ);
   mount.setFootings(await footings);
   mount.setRests(await rests);
+  mount.setBlocks(await blocks);
   mount.setEmitters(await pieces, await emitters, await openings);
   mount.setStand(await stand);
   mount.setBlades(await blades);
