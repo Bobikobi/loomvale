@@ -213,7 +213,7 @@ def plate_like(src, plate, shadow_rows=None):
     return neutral & (lum <= HOLE_LIGHT_MAX) & ((lum >= -HOLE_LIGHT_MAX) | ((lum >= -HOLE_SHADOW_MAX) & shadow[:, None]))
 
 
-HEAD_BAND, HEAD_STRIP, HEAD_CLOSE, HEAD_MIN = 0.16, 0.12, 3, 4
+HEAD_BAND, HEAD_STRIP, HEAD_CLOSE, HEAD_MIN = 0.16, 0.12, 3, 6
 
 
 def _grow(m, r):
@@ -230,16 +230,12 @@ def _grow(m, r):
     return y
 
 
-def head_pockets(frame, r=HEAD_CLOSE):
-    """Transparent pixels in the HEAD that a closing by r px fills: a pocket or a notch up to 2r px wide cut into the hair, joined or not joined to the outside
-    by a thin gap (the flood key eats grey or white hair that is the plate's own colour, from the outer edge in, and leaves no enclosed hole for gate h to see).
-    The head window: from the first opaque row of the strip round the body's centre (a staff or a raised hand beside it does not set the top) down HEAD_BAND (the hair and the upper head, above the neck) of the
-    figure's height, and HEAD_STRIP of the height either side of that centre. A gap wider than 2r (between head and staff) is not touched."""
+def head_window(frame):
+    """The head window (y0, y1, x0, x1) of head_pockets, or None for a frame with no figure."""
     op = frame[..., 3] >= 128
     rows = np.flatnonzero(op.any(1))
-    out = np.zeros(op.shape, bool)
     if len(rows) < 8:
-        return out
+        return None
     top, bot = rows[0], rows[-1]
     mid = (top + bot) // 2
     ys, xs = np.nonzero(op[mid:])
@@ -248,7 +244,7 @@ def head_pockets(frame, r=HEAD_CLOSE):
     w = max(2, int(0.12 * hh))
     srows = np.flatnonzero(op[:, max(0, cx - w):cx + w + 1].any(1))
     if not len(srows):
-        return out
+        return None
     sy = srows[0]
     bh = bot - sy + 1
     y0, y1 = sy, sy + int(HEAD_BAND * bh)
@@ -262,16 +258,33 @@ def head_pockets(frame, r=HEAD_CLOSE):
             ls.append(x0 + xs_[0]); rs.append(x0 + xs_[-1])
     if ls:
         x0, x1 = max(x0, int(np.median(ls)) - 1), min(x1, int(np.median(rs)) + 2)
+    return y0, y1, x0, x1
+
+
+def head_pockets(frame, r=HEAD_CLOSE):
+    """Transparent pixels in the HEAD that a closing by r px fills: a pocket or a notch up to 2r px wide cut into the hair, joined or not joined to the outside
+    by a thin gap (the flood key eats grey or white hair that is the plate's own colour, from the outer edge in, and leaves no enclosed hole for gate h to see).
+    The head window: from the first opaque row of the strip round the body's centre (a staff or a raised hand beside it does not set the top) down HEAD_BAND (the hair and the upper head, above the neck) of the
+    figure's height, and HEAD_STRIP of the height either side of that centre. A gap wider than 2r (between head and staff) is not touched."""
+    op = frame[..., 3] >= 128
+    out = np.zeros(op.shape, bool)
+    w_ = head_window(frame)
+    if w_ is None:
+        return out
+    y0, y1, x0, x1 = w_
     # closing: dilate then erode (an erosion is a dilation of the complement); the frame's edge counts as opaque for the erosion so it does not eat the border
     g = _grow(op, r)
     closed = ~_grow(~np.pad(g, r, constant_values=True), r)[r:-r, r:-r]
     out[y0:y1, x0:x1] = (closed & ~op)[y0:y1, x0:x1]
-    if out.any():   # the head's own silhouette has 2-3 px notches (ear, jaw, hood edge): only a pocket of HEAD_MIN (4) px or more is a pocket
+    if out.any():   # the head's own silhouette has 2-3 px notches (ear, jaw, hood edge): only a pocket of HEAD_MIN (6) px or more is a pocket
         import groundcut
         lab, found = groundcut.label(out)
         keep = [f["ids"][0] for f in found if f["area"] >= HEAD_MIN]
         out = np.isin(lab, keep)
-    return out
+    win = np.zeros(op.shape, bool)
+    win[y0:y1, x0:x1] = True
+    # a transparent pixel the head's hair encloses is never ground, whatever the source's colour says (a 1-3 px dot of grey hair taken for ground in the middle of the hair)
+    return out | (enclosed_clear(frame) & win)
 
 
 def unexplained_holes(frame, src, plate, head=False):

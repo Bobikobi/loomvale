@@ -637,6 +637,7 @@ export interface GhResult { status: number | null; stdout: string; stderr: strin
 export type Gh = (args: readonly string[]) => GhResult;
 
 export const realGh: Gh = (args) => {
+  if (process.env['VITEST']) throw new Error('GitHub CLI is disabled under Vitest. Inject a fake gh runner.');
   const run = spawnSync('gh', [...args], { encoding: 'utf8', maxBuffer: 256 * 1024 * 1024 });
   return { status: run.status, stdout: run.stdout ?? '', stderr: run.stderr ?? '' };
 };
