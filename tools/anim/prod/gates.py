@@ -26,6 +26,7 @@ SIZE = 128
 # their column and stand 64 rows lower (embed_stance).
 SIZES = (128, 192)
 FEET_SPREAD_MAX, BOB_MAX, IDENTITY_MAX, HEIGHT_DEV_MAX = 2, 3, 18.0, 3
+ENDS_LOW_SLACK = 2   # `ends_low`: how far above the clip's lowest height the last frame may stand, px
 
 
 def lab(rgb):
@@ -228,8 +229,12 @@ def holes(frames, srcs, plate):
     return [int(unexplained_holes(f, s, plate).sum()) for f, s in zip(frames, srcs)]
 
 
-def run(frames, ref, *, air=(), bend=(), loop=False, loop_from=0, no_resnap=False, key_range=None, effect=(), anchor_x=False, gait=None, fit=None, src=None):
-    """frames: list of RGBA arrays. Returns (delivered frames, measures dict)."""
+def run(frames, ref, *, air=(), bend=(), loop=False, loop_from=0, no_resnap=False, key_range=None, effect=(), anchor_x=False, gait=None, fit=None, ends_low=False, src=None):
+    """frames: list of RGBA arrays. Returns (delivered frames, measures dict).
+
+    `ends_low` is for a clip that ends on the ground or low (a death): gate (c) then does not hold the first and last frame to the stance. It asks instead that the last frame is the
+    lowest of the clip within `ENDS_LOW_SLACK` px and lower than the stance by more than the bar (a clip that stays up is no fall), that its lowest row is on the sole line, and that no frame
+    stands taller than the stance plus the bar."""
     air, effect = set(air), set(effect)
     bend = set(bend) - {0, len(frames) - 1}   # the first and last frame are always held to the stance
     sn = [snap(f, ref.race_palette) for f in frames]
@@ -284,6 +289,19 @@ def run(frames, ref, *, air=(), bend=(), loop=False, loop_from=0, no_resnap=Fals
     m["gate_a"] = "PASS" if spread_after <= FEET_SPREAD_MAX and bob <= BOB_MAX else "FAIL"
     m["gate_b"] = "PASS" if m["b_identity_max"] <= IDENTITY_MAX else "FAIL"
     m["gate_c"] = "PASS" if m["c_upright_dev_max"] <= HEIGHT_DEV_MAX else "FAIL"
+    if ends_low:   # a fall: the last frame is the lowest and low, on the sole line, and nothing stands above the stance plus the bar (the first and last frame are not held to the stance)
+        last = len(fr) - 1
+        why = []
+        if heights[last] > min(heights) + ENDS_LOW_SLACK:
+            why.append("last-not-lowest")
+        if ref.stand_h - heights[last] <= HEIGHT_DEV_MAX:
+            why.append("no-fall")
+        if ext[last][1] != ref.ground:
+            why.append("last-off-sole-line")
+        if max(heights) > ref.stand_h + HEIGHT_DEV_MAX:
+            why.append("too-tall")
+        m["c_ends_low"] = {"last_height": heights[last], "lowest_height": min(heights), "tallest": max(heights), "stance": ref.stand_h, "last_row": ext[last][1], "ground": ref.ground, "why": why}
+        m["gate_c"] = "FAIL" if why else "PASS"
     lp = fr[loop_from:]   # a clip whose hold loops (guard) closes its loop on the hold, not on the raise
     steps = [mad(lp[i], lp[i + 1]) for i in range(len(lp) - 1)]
     m["e_loop_from"] = loop_from
