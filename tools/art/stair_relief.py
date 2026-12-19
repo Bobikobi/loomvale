@@ -80,7 +80,7 @@ def presence(plate_luma, flight, run, thr):
     line = np.median(plate_luma[a0 + first:a0 + last + 1, c0:c1], axis=0) if ax == 'y' else np.median(plate_luma[c0:c1, a0 + first:a0 + last + 1], axis=1)
     # a riser line is painted where it is both dark and darker than the rows on either side of it (earth or shadow that is merely dark has no such step)
     def around(lo, hi):
-        lo, hi = max(lo, 0), hi
+        # the window may reach past the flight's box into the plate, so a riser at the box's edge still has rows beside it
         return np.median(plate_luma[a0 + lo:a0 + hi, c0:c1], axis=0) if ax == 'y' else np.median(plate_luma[c0:c1, a0 + lo:a0 + hi], axis=1)
     beside = np.minimum(around(first - 3, first), around(last + 1, last + 4))
     on = ((line < thr) & (line < beside - CONTRAST)).astype(float)
@@ -176,7 +176,7 @@ def apply(relief, plate_luma, tilt=TILT, depth=DEPTH, only=None, step=STEP, rgb=
 
 
 def check_base(tiles, manifest):
-    """Refuse a base that is not the land the manifest names: every ground and ground-n tile's sha256 must equal its manifest entry (a relief written over an older plate would take later work out of the land)."""
+    """Refuse a base that is not the land the manifest names (once the manifest holds the relief's own output, give the tool the manifest from before it: `git show origin/develop:game/painted/valley-v1.json`, so a result is never stacked on itself): every ground and ground-n tile's sha256 must equal its manifest entry (a relief written over an older plate would take later work out of the land)."""
     want = {f['path']: f['sha256'] for f in json.load(open(manifest))['files']}
     bad = []
     for name in ('ground', 'ground-n'):
