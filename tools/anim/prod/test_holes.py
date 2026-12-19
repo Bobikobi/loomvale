@@ -134,6 +134,15 @@ class Holes(unittest.TestCase):
         self.assertEqual(tuple(out[44, 60]), (250, 250, 250, 255))
         self.assertEqual(tuple(out[44, 68]), (190, 188, 184, 255))   # grey hair: the neighbours' colour
 
+    def test_head_fill_pulls_the_keys_bright_edge_back_to_the_source(self):
+        a = self.head_frame(notch=False)
+        a[40, 64, 3] = 0
+        a[40, 65, :3] = (255, 255, 255)                              # the matte's bright pixel beside the taken-out dot
+        src = np.zeros((128, 128, 4), np.uint8); src[..., :3] = PLATE; src[..., 3] = 255
+        out, k = groundcut.fill_head(a, src, PLATE, paint=False)
+        self.assertEqual(tuple(out[40, 65, :3]), PLATE)
+        self.assertEqual(out[40, 64, 3], 255)
+
     def test_no_holes_when_gap_reaches_the_border(self):
         rgb = sheet(); a = on128(rgb); a[24:104, 34:94, 3] = 255; a[24 + 40:24 + 60, 34 + 15:34 + 19, 3] = 0
         self.assertEqual(gates.holes([a], [on128(rgb)], PLATE), [0])
