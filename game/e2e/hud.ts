@@ -125,7 +125,7 @@ window.__hud = (() => {
     },
     /** A tile the player can stand on with a tile of the slot in front, and the way to face it. */
     besideSlot(id) {
-      const s = g().session, w = g().world, r = g().bundle.map.slots.find((x) => x.id === id);
+      const s = g().session, w = g().world, r = typeof id === 'string' ? g().bundle.map.slots.find((x) => x.id === id) : id;
       for (let x = r.x; x < r.x + r.w; x++) for (let y = r.y; y < r.y + r.h; y++) {
         for (const [face, [dx, dy]] of Object.entries(DIRS)) {
           const at = [x - dx, y - dy];
@@ -227,9 +227,13 @@ async function run(page: Page, url: string, phone: boolean): Promise<void> {
 
   // the first fire built: one action, the story box the bridge's stone opens, and the toasts it brings (the bridge itself was whole from the wake)
   await page.eval(`__game.session.state.player.bag['core/log'] = 2`);
-  const fire = await page.eval<{ x: number; y: number }>(`(() => { const c = __e2e.slot('core/camp'); return { x: c.x + 2, y: c.y + 2 }; })()`);
-  await page.eval(`__hud.moveTo(${fire.x}, ${fire.y}, 'down')`);
-  await page.waitFor(`__hud.prompt().includes('Build')`, 'the Build button by the camp', 5000);
+  // the fire spot is the tile two off the camp's corner; she stands beside it and faces it, as the opening's walk does
+  const spot = await page.eval<{ at: [number, number]; face: string } | null>(
+    `(() => { const c = __game.bundle.map.slots.find((s) => s.id === 'core/camp'); return __hud.besideSlot({ x: c.x + 2, y: c.y + 2, w: 1, h: 1 }); })()`,
+  );
+  if (!spot) throw new Error('no tile beside the fire spot');
+  await page.eval(`__hud.moveTo(${spot.at[0]}, ${spot.at[1]}, ${JSON.stringify(spot.face)})`);
+  await page.waitFor(`__hud.prompt().includes('Build: ')`, 'the Build button by the camp', 5000);
   await page.waitFor('__hud.toasts() === 0', 'the toasts of the opening to leave', 20_000);
   await page.eval('__hud.reset()');
   await page.press('Enter');
