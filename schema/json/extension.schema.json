@@ -29180,6 +29180,12 @@
                     "maxLength": 40,
                     "type": "string"
                   },
+                  "description": {
+                    "minLength": 1,
+                    "maxLength": 160,
+                    "description": "A building's card words: one line a player reads when they press it, what is there now (never the past). The card shows the label as its name and no maker's name beyond the creator's own.",
+                    "type": "string"
+                  },
                   "danger": {
                     "minimum": 0,
                     "maximum": 9,

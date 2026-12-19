@@ -1,0 +1,77 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "additionalProperties": false,
+  "description": "Body of POST /api/s1/frames: one session, once, as counts only.",
+  "type": "object",
+  "required": [
+    "gpu",
+    "size",
+    "hist"
+  ],
+  "properties": {
+    "gpu": {
+      "anyOf": [
+        {
+          "const": "software",
+          "type": "string"
+        },
+        {
+          "const": "mobile",
+          "type": "string"
+        },
+        {
+          "const": "integrated",
+          "type": "string"
+        },
+        {
+          "const": "discrete",
+          "type": "string"
+        },
+        {
+          "const": "unknown",
+          "type": "string"
+        }
+      ]
+    },
+    "size": {
+      "anyOf": [
+        {
+          "const": "under-0.3mp",
+          "type": "string"
+        },
+        {
+          "const": "to-0.9mp",
+          "type": "string"
+        },
+        {
+          "const": "to-2.1mp",
+          "type": "string"
+        },
+        {
+          "const": "to-3.7mp",
+          "type": "string"
+        },
+        {
+          "const": "to-8.3mp",
+          "type": "string"
+        },
+        {
+          "const": "over-8.3mp",
+          "type": "string"
+        }
+      ]
+    },
+    "hist": {
+      "minItems": 12,
+      "maxItems": 12,
+      "description": "Frames of play seen in each frame-time range.",
+      "type": "array",
+      "items": {
+        "minimum": 0,
+        "maximum": 100000,
+        "type": "integer"
+      }
+    }
+  },
+  "$id": "https://github.com/Bobikobi/GAME/schema/json/s1-frames.schema.json"
+}
