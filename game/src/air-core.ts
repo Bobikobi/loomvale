@@ -282,6 +282,10 @@ export interface AirSource {
   emitting: boolean;
   /** a burst of `n` at once, told apart from the last by `seq` */
   burst?: { seq: number; n: number };
+  /** Fire weather changes the existing flight's drift, opacity and shape at the same birth rate. */
+  drift?: number;
+  gain?: number;
+  steam?: number;
 }
 
 /** A tended fire as the air reads it: where its sprite stands, what its wood still does, and the last spark that popped. */
@@ -302,7 +306,7 @@ export interface FireNow {
 }
 
 /** A fire's smoke, embers and pops, at the classic door's points over its sprite. */
-export function fireAir(f: FireNow, amb: { fireSmoke: number; fireEmbers: number }): AirSource[] {
+export function fireAir(f: FireNow, amb: { fireSmoke: number; fireEmbers: number }): [AirSource, AirSource, AirSource & { burst: { seq: number; n: number } }] {
   const at = { ground: f.y };
   return [
     { ...at, key: `smoke:${f.id}`, spec: SMOKE, rate: { every: 550, cap: amb.fireSmoke }, x: f.x + f.lean * 1.5, y: f.y - 12, emitting: f.smokes },
@@ -312,7 +316,7 @@ export function fireAir(f: FireNow, amb: { fireSmoke: number; fireEmbers: number
 }
 
 /** The built camp fire's smoke, thinner than a tended fire's, and its embers. */
-export function campAir(id: string, x: number, y: number, amb: { fireSmoke: number; campEmbers: number }): AirSource[] {
+export function campAir(id: string, x: number, y: number, amb: { fireSmoke: number; campEmbers: number }): [AirSource, AirSource] {
   const at = { x, ground: y, emitting: true };
   return [
     { ...at, key: `smoke:${id}`, spec: CAMP_SMOKE, rate: { every: 750, cap: Math.ceil((amb.fireSmoke * 2) / 3) }, y: y - 12 },
@@ -349,7 +353,7 @@ export function birth(rng: () => number, spec: FlightSpec, x: number, y: number,
 }
 
 /** A piece that rises from a source at (x, y) over the source's ground row, born at `now`. */
-export function rise(rng: () => number, spec: FlightSpec, x: number, y: number, ground: number, now: number): AirPiece {
+export function rise(rng: () => number, spec: FlightSpec, x: number, y: number, ground: number, now: number, drift = 0, riseScale = 1): AirPiece {
   const [wide, high] = spec.spread ?? [0, 0];
   const tints = spec.tints;
   return {
@@ -357,8 +361,8 @@ export function rise(rng: () => number, spec: FlightSpec, x: number, y: number, 
     life: between(rng, spec.life),
     x: x + between(rng, [-wide, wide]),
     y: y + between(rng, [-high, high]),
-    vx: between(rng, spec.vx),
-    vy: between(rng, spec.vy),
+    vx: between(rng, spec.vx) + drift,
+    vy: between(rng, spec.vy) * riseScale,
     ground,
     ...(spec.ax ? { ax: between(rng, spec.ax) } : {}),
     ...(tints ? { tint: tints[Math.floor(rng() * tints.length)]! } : {}),
@@ -468,11 +472,11 @@ export class AirFlight {
   ) {}
 
   /** `spot` says where the next piece shows first, and with a third number the ground row of the source it rises from. A kind that stops emitting lets its pieces live out. */
-  step(now: number, emitting: boolean, spot: () => readonly [number, number, number?]): void {
+  step(now: number, emitting: boolean, spot: () => readonly [number, number, number?], drift = 0, riseScale = 1): void {
     this.sweep(now);
     if (!emitting || now < this.next || this.alive_ >= this.rate.cap) return;
     this.next = now + this.rate.every;
-    this.put(this.free_, now, spot());
+    this.put(this.free_, now, spot(), drift, riseScale);
   }
 
   /** `n` pieces at once, past the rate and the cap. */
@@ -507,7 +511,7 @@ export class AirFlight {
     this.alive_ = alive;
   }
 
-  private put(free: number, now: number, [x, y, ground]: readonly [number, number, number?]): void {
-    this.slots[free < 0 ? this.slots.length : free] = ground === undefined ? birth(this.rng, this.spec, x, y, now) : rise(this.rng, this.spec, x, y, ground, now);
+  private put(free: number, now: number, [x, y, ground]: readonly [number, number, number?], drift?: number, riseScale?: number): void {
+    this.slots[free < 0 ? this.slots.length : free] = ground === undefined ? birth(this.rng, this.spec, x, y, now) : rise(this.rng, this.spec, x, y, ground, now, drift, riseScale);
   }
 }

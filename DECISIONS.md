@@ -7199,3 +7199,8 @@ Measured, town, order A B B A: fill ms a frame 4.64, 2.61, 3.08, 7.05 (the last 
 - **Floor pick (owner, 19.12):** tiles for Pell's house (frame: sheets13, tiles left); boards kept as an option for other houses, in the drafts store.
 - **Why:** a drawn room reads at 1:1; the wall lands at 0.7 of the house's plaster after the day light.
 - **Retry when:** the room reads wrong at 1:1. Villagers do not use doors yet. Model: Sonnet 5.5 · Tree: none.
+
+## 2026-12-20 ⏸ A burning fire answers wind, rain and a fed log (campfire-alive b/c)
+- Trial. Wind leans the exposed flame and carries the smoke. Rain lowers the exposed flame and turns its smooth puffs to steam. A fed log briefly lifts the flame, smoke and embers. The painted night keeps the flame copy's fixed bounds and the pool's existing inputs.
+- **Retry when:** the owner judges the paired `hold=nofireanswer` clip. Height, lean, flare and rain suppression are proposals. Model: GPT-6.2-Sol (high).
+- Tree: none: feedback for existing fires and feeding, with no progression change.
