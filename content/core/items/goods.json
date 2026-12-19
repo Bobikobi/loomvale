@@ -122,7 +122,7 @@
       "rarity": "common",
       "class": "core/sinew",
       "tier": 1,
-      "sprite": "core/base-kit:items/branch",
+      "sprite": "core/base-kit:items/roe-sinew",
       "weight": 1,
       "size": [1, 2]
     },

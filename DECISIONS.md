@@ -7199,3 +7199,8 @@ Measured, town, order A B B A: fill ms a frame 4.64, 2.61, 3.08, 7.05 (the last 
 - **Floor pick (owner, 19.12):** tiles for Pell's house (frame: sheets13, tiles left); boards kept as an option for other houses, in the drafts store.
 - **Why:** a drawn room reads at 1:1; the wall lands at 0.7 of the house's plaster after the day light.
 - **Retry when:** the room reads wrong at 1:1. Villagers do not use doors yet. Model: Sonnet 5.5 · Tree: none.
+## 2026-12-20 ✅ Item pictures wave 5: twelve more items that showed another thing's picture, the ones met early in the valley (public #1532)
+- **Tried:** twelve Codex draws on the second account with the canvas wording: reed, moonreed, sunleaf, bellberry, fishing rod, stone flakes, flint and stone trowel, roe sinew, dyed cord, fine basket, bellberry broth. Reed and moonreed read as "a staff" on take 1; take 2 (a small bunch of plants) is named a plant, take 1 stays a draft.
+- **Result:** all name at 70 and 31 px (roe sinew is the weakest: a stringy strand). Specks of 24 px or less in six pictures were filled; no ring was touched.
+- **Not changed:** garments (wave 3, on hold), the reed basket, scraps and thread on the old scrap picture, the coins and meats sharing a picture.
+- **Retry when:** a picture reads wrong in the live bag. Model: Sonnet 5.5 · Tree: none.

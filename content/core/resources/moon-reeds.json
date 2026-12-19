@@ -14,7 +14,7 @@
       "rarity": "uncommon",
       "class": "fibre",
       "tier": 1,
-      "sprite": "core/base-kit:items/herb",
+      "sprite": "core/base-kit:items/moonreed",
       "weight": 1
     }
   ],

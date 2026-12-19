@@ -10592,6 +10592,174 @@
           "manifest": "tools/kit-gen/item-pictures.manifest.jsonl:6"
         }
       },
+      "items/bellberry-broth": {
+        "file": "items/bellberry-broth.png",
+        "w": 64,
+        "h": 64,
+        "density": 4,
+        "ramps": [
+          "plum",
+          "rust"
+        ],
+        "source": {
+          "spec": "tools/kit-gen/item-pictures-w5.json",
+          "manifest": "tools/kit-gen/item-pictures.manifest.jsonl:24"
+        }
+      },
+      "items/fine-basket": {
+        "file": "items/fine-basket.png",
+        "w": 64,
+        "h": 64,
+        "density": 4,
+        "ramps": [
+          "linen",
+          "wood"
+        ],
+        "source": {
+          "spec": "tools/kit-gen/item-pictures-w5.json",
+          "manifest": "tools/kit-gen/item-pictures.manifest.jsonl:23"
+        }
+      },
+      "items/dyed-cord": {
+        "file": "items/dyed-cord.png",
+        "w": 64,
+        "h": 64,
+        "density": 4,
+        "ramps": [
+          "plum",
+          "linen"
+        ],
+        "source": {
+          "spec": "tools/kit-gen/item-pictures-w5.json",
+          "manifest": "tools/kit-gen/item-pictures.manifest.jsonl:22"
+        }
+      },
+      "items/roe-sinew": {
+        "file": "items/roe-sinew.png",
+        "w": 64,
+        "h": 64,
+        "density": 4,
+        "ramps": [
+          "linen",
+          "bone"
+        ],
+        "source": {
+          "spec": "tools/kit-gen/item-pictures-w5.json",
+          "manifest": "tools/kit-gen/item-pictures.manifest.jsonl:21"
+        }
+      },
+      "items/stone-trowel": {
+        "file": "items/stone-trowel.png",
+        "w": 64,
+        "h": 64,
+        "density": 4,
+        "ramps": [
+          "wood",
+          "stone"
+        ],
+        "source": {
+          "spec": "tools/kit-gen/item-pictures-w5.json",
+          "manifest": "tools/kit-gen/item-pictures.manifest.jsonl:20"
+        }
+      },
+      "items/flint-trowel": {
+        "file": "items/flint-trowel.png",
+        "w": 64,
+        "h": 64,
+        "density": 4,
+        "ramps": [
+          "wood",
+          "grey"
+        ],
+        "source": {
+          "spec": "tools/kit-gen/item-pictures-w5.json",
+          "manifest": "tools/kit-gen/item-pictures.manifest.jsonl:19"
+        }
+      },
+      "items/stone-flakes": {
+        "file": "items/stone-flakes.png",
+        "w": 64,
+        "h": 64,
+        "density": 4,
+        "ramps": [
+          "grey",
+          "stone"
+        ],
+        "source": {
+          "spec": "tools/kit-gen/item-pictures-w5.json",
+          "manifest": "tools/kit-gen/item-pictures.manifest.jsonl:18"
+        }
+      },
+      "items/fishing-rod": {
+        "file": "items/fishing-rod.png",
+        "w": 64,
+        "h": 64,
+        "density": 4,
+        "ramps": [
+          "wood",
+          "grey"
+        ],
+        "source": {
+          "spec": "tools/kit-gen/item-pictures-w5.json",
+          "manifest": "tools/kit-gen/item-pictures.manifest.jsonl:17"
+        }
+      },
+      "items/bellberry": {
+        "file": "items/bellberry.png",
+        "w": 64,
+        "h": 64,
+        "density": 4,
+        "ramps": [
+          "plum",
+          "green"
+        ],
+        "source": {
+          "spec": "tools/kit-gen/item-pictures-w5.json",
+          "manifest": "tools/kit-gen/item-pictures.manifest.jsonl:16"
+        }
+      },
+      "items/sunleaf": {
+        "file": "items/sunleaf.png",
+        "w": 64,
+        "h": 64,
+        "density": 4,
+        "ramps": [
+          "green",
+          "moss"
+        ],
+        "source": {
+          "spec": "tools/kit-gen/item-pictures-w5.json",
+          "manifest": "tools/kit-gen/item-pictures.manifest.jsonl:15"
+        }
+      },
+      "items/moonreed": {
+        "file": "items/moonreed.png",
+        "w": 64,
+        "h": 64,
+        "density": 4,
+        "ramps": [
+          "linen",
+          "teal"
+        ],
+        "source": {
+          "spec": "tools/kit-gen/item-pictures-w5.json",
+          "manifest": "tools/kit-gen/item-pictures.manifest.jsonl:14"
+        }
+      },
+      "items/reed": {
+        "file": "items/reed.png",
+        "w": 64,
+        "h": 64,
+        "density": 4,
+        "ramps": [
+          "green",
+          "wood"
+        ],
+        "source": {
+          "spec": "tools/kit-gen/item-pictures-w5.json",
+          "manifest": "tools/kit-gen/item-pictures.manifest.jsonl:13"
+        }
+      },
       "items/grilled-fish": {
         "file": "items/grilled-fish.png",
         "w": 64,
