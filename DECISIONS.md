@@ -7054,6 +7054,10 @@ On the 1200-leg sweep (face shove as base) the mend that picks the way round a t
 - **Why (proven):** `readPixels` waits for the GPU, about 4-5 ms a body. The spike's earlier "13.1 / 17.7 ms" was timed before the readback.
 - **Retry when:** the light is drawn in the game's own WebGL2 context with no readback (the manager's ruling: B1 the context, B2 the draw). A light read a frame late is a look change, not taken. Opus 5.5.
 
+## 2026-12-18 ✅ Auto gives a computer full quality and no frame cap; the automatic 30 is gone (owner, 18.12)
+- **Owner 18.12:** "מאשר המלצה": on any computer or laptop Auto gives full quality and no cap; automatic lowering stays only on phones. **Owner 16.12:** "I do not approve a move to a steady 30. 60 is the minimum; weak devices are not considered for now."
+- **Built:** `Device.phone` (primary pointer coarse, as the title and touch UI already read it). A computer resolves to high and cap 0; a phone keeps its tier preset and 60 (120 on a fast high tier). Auto never resolves to 30; `LOW_P95_MS` is removed. A chosen 30 stays 30.
+- **Retry when:** a weak computer is measured to fall under 60 and the owner asks for a floor. Model: Sonnet 5.5 (fix desk).
 ## 2026-12-18 ❌ The unit budgets cut from 25/8 ms to 4/2 ms (speed-sweep item 3): no p99 gain, a fresh unit's wind a second later
 - **Tried:** FRAME_BUDGET_MS 4 and WALK_BUDGET_MS 2 (what is left of 16.7 ms after the draw), one cross-valley feel run a side, same code, load 2.
 - **Result:** p99 49.9 old, 50.0 new; frames over 50 ms 7 and 10; budget-cut frames 44 and 230; a unit's wind from start to end 355-6224 ms old, 519-7263 ms new (+0.2 to +1.0 s).
