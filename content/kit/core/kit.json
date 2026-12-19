@@ -862,7 +862,16 @@
       },
       "props/lantern_post": {
         "file": "props/lantern_post.png",
-        "emitters": [{ "row": "lamp", "at": [32, 39], "foot": 192 }],
+        "emitters": [
+          {
+            "row": "lamp",
+            "at": [
+              32,
+              39
+            ],
+            "foot": 192
+          }
+        ],
         "w": 64,
         "h": 192,
         "density": 4,
@@ -1134,27 +1143,20 @@
         },
         "scale": 0.72
       },
-      "props/sign_hanging": {
-        "file": "props/sign_hanging.png",
-        "w": 64,
-        "h": 128,
+      "props/sign_town": {
+        "file": "props/sign_town.png",
+        "w": 48,
+        "h": 48,
         "density": 4,
         "ramps": [
           "bark",
-          "skin"
+          "grey"
         ],
-        "scale": 1.09
-      },
-      "props/sign_hanging_r": {
-        "file": "props/sign_hanging_r.png",
-        "w": 64,
-        "h": 128,
-        "density": 4,
-        "ramps": [
-          "bark",
-          "skin"
-        ],
-        "scale": 1.09
+        "source": {
+          "spec": "tools/kit-gen/sign-town.json",
+          "manifest": "tools/kit-gen/sign-town.manifest.jsonl:1"
+        },
+        "scale": 0.72
       },
       "props/standing_stone": {
         "file": "props/standing_stone.png",

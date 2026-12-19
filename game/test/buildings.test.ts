@@ -46,4 +46,18 @@ describe('buildings name themselves (#1517)', () => {
     expect(distanceToSlot(house, house.x - BUILDING_REACH, house.y)).toBe(BUILDING_REACH);
     expect(distanceToSlot(house, house.x - BUILDING_REACH - 1, house.y)).toBeGreaterThan(BUILDING_REACH);
   });
+
+  test('the town sign stands on the open grass south of the wall, right of the stairs, whole and in no one\'s way', () => {
+    const signs = bundle.map.props.filter((p) => p.sign !== undefined);
+    expect(signs.map((p) => [p.sprite, p.x, p.y, p.solid])).toEqual([['core/base-kit:props/sign_town', 19, 7, true]]);
+    const sign = signs[0]!;
+    // the wall's row is 5; the sign's foot is two rows south of it, where the plate draws grass and no crown of the oak at (18,7) reaches
+    expect(sign.y).toBeGreaterThan(5);
+    // it stands on no slot, no way and no other prop, and the stairs' foot (17,6) and the statue (19,6) keep their own tiles
+    for (const slot of bundle.map.slots) expect(sign.x >= slot.x && sign.x < slot.x + slot.w && sign.y >= slot.y && sign.y < slot.y + slot.h && slot.kind !== 'area').toBe(false);
+    expect(bundle.map.props.filter((p) => p !== sign && p.x === sign.x && p.y === sign.y)).toEqual([]);
+    // its card is the town's: the words of the town square slot, no creator's words
+    const square = bundle.map.slots.find((sl) => sl.id === sign.sign);
+    expect(square?.description).toMatch(/^The town\./);
+  });
 });

@@ -1194,6 +1194,16 @@
         "y": 6
       },
       {
+        "sprite": "core/base-kit:props/sign_town",
+        "w": 1,
+        "h": 1,
+        "solid": true,
+        "sign": "core/town-square",
+        "id": "core/town-sign",
+        "x": 19,
+        "y": 7
+      },
+      {
         "sprite": "core/base-kit:props/broken_statue",
         "w": 1,
         "h": 1,

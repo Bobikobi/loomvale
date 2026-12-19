@@ -110,7 +110,7 @@ describe('the hand-cut objects keep the size they had (the owner\'s sizes of 30.
     expect(cutHeightOf('ceosisrael/base-kit:props/fig_bush')).toBe(50);
     expect(cutHeightOf('core/base-kit:props/herb_plant')).toBeUndefined();
   });
-  test.each([['tree_oak', 104], ['broken_statue', 114.75], ['lantern_post', 78], ['sign_hanging', 73]])('%s stands %i art px: its tallest drawing times its factor', (name, height) => {
+  test.each([['tree_oak', 104], ['broken_statue', 114.75], ['lantern_post', 78], ['sign_town', 48]])('%s stands %i art px: its tallest drawing times its factor', (name, height) => {
     const url = `kit/core/props/${name}.png`;
     const png = readPng(fileURLToPath(new URL(`../../content/${url}`, import.meta.url)));
     const o = castOne(`core/base-kit:props/${name}`, url, { w: png.width, h: png.height, frames: 1, density: 4 });

@@ -155,7 +155,7 @@ const LOG_MIN = 14;
 const GRASS_H = { tall: 16, short: 9 } as const;
 /** What stands in the grass (a bush, a tree, a rock, a post): the grass hides its foot by its own height, up to PROP_SHARE of the thing's drawn height (a small bush is not buried). Kinds that are a building or a made place are left as they were. */
 const STANDS_KIND = new Set(['bush', 'oak', 'pine', 'rock', 'snag']);
-const STANDS_KIT = /^core\/base-kit:props\/(sign|sign_hanging|standing_stone|broken_statue|lantern_post|dead_tree)$/;
+const STANDS_KIT = /^core\/base-kit:props\/(sign|sign_town|standing_stone|broken_statue|lantern_post|dead_tree)$/;
 export const PROP_SHARE = 0.4;
 
 /** The grass's own height at a scene px: the tall clump's where the field is tall, the tuft's elsewhere. */
