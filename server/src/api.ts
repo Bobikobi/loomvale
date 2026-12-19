@@ -1,6 +1,6 @@
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from 'node:http';
 import type { AddressInfo } from 'node:net';
-import { ATTRIBUTES, KERNEL_VERSION, STEP_MILLI, WEAR_SLOTS, adaptState, appearSlots, appears, dayOf, gaitStepMs, skyAt, step, walkCharge, type Action, type Bundle, type Gait, type GameEvent, type State, type Tile } from '@game/kernel';
+import { ATTRIBUTES, KERNEL_VERSION, SMALL_CELLS_KERNEL, STEP_MILLI, WEAR_SLOTS, adaptState, appearSlots, appears, dayOf, gaitStepMs, kernelBefore, skyAt, step, walkCharge, type Action, type Bundle, type Gait, type GameEvent, type State, type Tile } from '@game/kernel';
 
 import { goldRowsOf, isGait, moveOf, type BookedStep, type LedgerRow } from './ledger';
 import { publicState, statePatch, type MergePatch, type PublicState } from './patch';
@@ -423,8 +423,9 @@ export function newerKernel(stored: string | undefined, running: string): boolea
  * A state stored under content this server no longer runs, brought to today's content as the phone brings a
  * save (`adaptState`), and written back before anything reads it: `step` refuses a state whose content is not
  * the bundle's, so without this every new version of the world would lock every account out. The write is a
- * version of its own and one `action_log` row, `{ kind: 'adapt', from, to }`, so the log has no gap and the
- * replay plays it as it happened (`replayAccount`); it moves no gold. A request that named the version before
+ * version of its own and one `action_log` row, `{ kind: 'adapt', from, to }` (the crossing of kernel 0.53.0 adds
+ * `fromKernel`, `toKernel` and the `layout` it made), so the log has no gap and the replay plays it as it happened
+ * (`replayAccount`); it moves no gold. A request that named the version before
  * it is stale and reads the state again, as after any other write.
  */
 async function adaptRecord(options: ApiOptions, playerId: string, record: PlayerRecord): Promise<PlayerRecord> {
@@ -436,7 +437,13 @@ async function adaptRecord(options: ApiOptions, playerId: string, record: Player
   const state = adaptState(options.bundle, record.state);
   if (!state) refused('The race of this character is no longer in the game.');
   const next: PlayerRecord = { ...record, state, version: record.version + 1 };
-  const books: Books = { action: { kind: 'adapt', from: record.state.content, to: state.content }, tick: state.tick, gold: [] };
+  // the crossing of kernel 0.53.0 (the bag's cells were halved, DECISIONS 2026-12-19): the layout the adapt made is part of the row, because a replay
+  // starts at today's kernel and cannot arrive at a layout that was laid out in the old cells; every other adapt keeps its two-field row
+  const crossed = kernelBefore(record.state.kernel, SMALL_CELLS_KERNEL);
+  const action = crossed
+    ? { kind: 'adapt', from: record.state.content, to: state.content, fromKernel: record.state.kernel ?? '', toKernel: state.kernel, ...(state.player.layout ? { layout: state.player.layout } : {}) }
+    : { kind: 'adapt', from: record.state.content, to: state.content };
+  const books: Books = { action, tick: state.tick, gold: [] };
   if (await options.store.compareAndSet(playerId, record.version, next, books)) return next;
   // another request adapted it first: what it wrote is the state now
   return requirePlayer(await options.store.load(playerId));

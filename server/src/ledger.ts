@@ -22,8 +22,14 @@
  * the replay adapts the state at that row as the server did. The replay runs under one bundle, today's, so an
  * account that crossed a change of content proves its log only when the steps before the change still play
  * the same under today's content.
+ *
+ * The crossing of kernel 0.53.0 (the bag's cells were halved, DECISIONS 2026-12-19) is such a row with `fromKernel`,
+ * `toKernel` and the `layout` the adapt made: every step stores the bag's layout, first fit around what lay there,
+ * so a layout laid out in the old cells is a history a replay under today's cells cannot walk. The replay takes the
+ * layout from the row (the server wrote it; where a thing lies has no worth, the bag repacks before it refuses one),
+ * and compares every other byte of the state as before.
  */
-import { GAITS, adaptState, isSeed, newState, serialize, step, type Action, type Bundle, type Gait, type GameEvent, type Seed, type State, type Tile } from '@game/kernel';
+import { GAITS, SMALL_CELLS_KERNEL, adaptState, isSeed, kernelBefore, newState, serialize, step, type Action, type Bundle, type Gait, type GameEvent, type LayoutEntry, type Seed, type State, type Tile } from '@game/kernel';
 
 /**
  * The step a movement report stands for: its tile, and its gait when the report named one. The server
@@ -177,6 +183,19 @@ function openingOf(action: unknown): { seed: Seed | number; steps: { action: Act
   return { seed: seed as Seed | number, steps };
 }
 
+/** The layout an adapt row names, or what is wrong with it: a list of entries, each an item id, a spot of two whole numbers and a count. */
+function layoutOf(value: unknown): LayoutEntry[] | string {
+  if (!Array.isArray(value)) return 'not a list';
+  const layout: LayoutEntry[] = [];
+  for (const entry of value) {
+    if (!isRecord(entry) || Object.keys(entry).sort().join() !== 'at,item,n') return 'an entry holds more or less than an item, a spot and a count';
+    const { item, at, n } = entry;
+    if (typeof item !== 'string' || !Array.isArray(at) || at.length !== 2 || !at.every(Number.isSafeInteger) || !Number.isSafeInteger(n)) return 'an entry names no item, no whole spot or no whole count';
+    layout.push({ item, at: [at[0] as number, at[1] as number], n: n as number });
+  }
+  return layout;
+}
+
 /**
  * Play an account's whole log from its start state, under its own seed, and return the state and the
  * ledger the log implies. The first refusal is the answer: an action the server accepted must play
@@ -205,6 +224,12 @@ export function replayAccount(bundle: Bundle, seed: Seed, log: readonly LoggedAc
       const adapted = adaptState(bundle, state);
       if (!adapted) return { ok: false, problem: `seq ${row.seq}: the adapt row's state cannot be brought to this content` };
       state = adapted;
+      // the crossing of kernel 0.53.0 names the layout it made; a row that names none leaves the replay's own, which then has to land
+      if (isRecord(row.action) && typeof row.action.fromKernel === 'string' && kernelBefore(row.action.fromKernel, SMALL_CELLS_KERNEL) && 'layout' in row.action) {
+        const layout = layoutOf(row.action.layout);
+        if (typeof layout === 'string') return { ok: false, problem: `seq ${row.seq}: the adapt row's layout is not a layout (${layout})` };
+        state = { ...state, player: { ...state.player, layout } };
+      }
       continue;
     }
     const steps = stepsOf(row.action, row.tick);
