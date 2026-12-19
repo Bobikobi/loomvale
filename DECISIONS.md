@@ -7146,3 +7146,8 @@ Measured, town, order A B B A: fill ms a frame 4.64, 2.61, 3.08, 7.05 (the last 
 - **Result:** lit share inside the shadow's outline (flicker +-5 points), below a fire: off 0 / b 38 / c 51 %; at its left: 0 / 13 / 6 %. Neither reads as holes.
 - **Why:** the night shadow is a small patch taken out of the pool, about 1/3 tile even beside a ground fire, not a long cast shadow.
 - **Retry when:** a long cast shadow from a near flame exists. Tag `attempt/2026-12-skeleton-shadow-holes`. Model: Sonnet 5.5.
+
+## 2026-12-19 ✅ The ruins lamp posts refill when their lighting mode changes (#1531)
+- A post could take its first pool texture before the fire refresh sent it through the hour's light. That texture was kept after the switch, even though its brightness was calculated for a different base.
+- The switch now invalidates fills for the sprite's sheet and the pool's draw key. The ground's lamp schedule still lights both ruins pools fully at 22:30, with no new work on steady frames.
+- The regression exercises both ruins posts at 22:30 with the maps arriving before or after the first refresh.
