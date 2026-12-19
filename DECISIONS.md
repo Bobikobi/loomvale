@@ -7078,3 +7078,21 @@ On the 1200-leg sweep (face shove as base) the mend that picks the way round a t
 
 The first oak ([19,13]) was never felled on the painted ground: the walker stops on [19,12], inside the solid rubble `core/knight`. `moveTo` accepts it by the kit-feet rule (0.46.0, #1013), but `checkAt` judged the same tile by the whole-tile rule and refused 'You cannot stand there.' (a toast, no work); the e2e dump showed only layers, so v0.1.19 to v0.1.21 held on it.
 `checkAt` now takes `walkableFor(b, true)` for all its callers (gather, dig, craft, feed, kindle, board, shops, quests, camps, visit, packs, dress, hunt checks): none stands on the tile it acts on, and the fire's own tile, landing, throws and `standBy` keep the whole-tile rule. Evidence: `kernel/test/gather-standing.test.ts` red before (the oak, and the sweep beside every resource), green after. **Retry when:** a building or placing action needs the whole tile. Model: Sonnet 5.5.
+
+## 2026-12-19 ✅ A standing caster keeps its draw while its numbers stand; the cast planes' key is no longer built every frame (speed sweep)
+- **Was:** `CastLayer.update` built a text key for every caster in reach each frame, to learn that nothing had moved.
+- **Now:** each caster keeps its last draw with the numbers it came from (`Laid`), and only a changed number makes a new one. In node, 834 casters, median: by day 0.26 ms before, 0.13 after; by night no gain (0.13-0.15 both), where the light lookup is the cost.
+- **Same picture:** over 900 steps by day and night the planes are painted on the same frames with the same draws as by the old key (`cast-layer-kept.test.ts`); leaving out any of ten compared numbers fails the test.
+- **Open:** the browser's B6.3 row, not measured yet. **Retry when:** the night's light lookup is to be kept too. Model: Opus 5.5.
+## 2026-12-19 ✅ The foot shade of the painted pieces asks only the feet in a shadow's own columns, and the cast sun is kept for its minute (speed sweep)
+- **Was:** once a game minute `shadeObjects` tested all 653 x 653 pieces and the sun table was read and sorted again for every low piece: 5.5-13 ms on one frame, median (CPU profiles, 16-17.12).
+- **Now:** the feet are sorted by column once (`painted-foot-shade.ts`). Valley: 408,036 pairs a minute before, 13,314 after.
+- **Same picture:** equal feet and tints at all 1,440 minutes, on the valley and a made land (`painted-foot-shade.test.ts`).
+- **Open:** frame time in the browser, not measured yet. **Retry when:** pieces start to move (the sort is made once). Model: Opus 5.5.
+## 2026-12-18 ✅ The frame target: every scene, night included, at p90 8.3 ms or less and p99 16.7 ms or less on the laptop's GPU
+- **The owner, 18.12 00:3x:** speed is the most urgent thing; the target is every scene, night included, on the laptop's GPU, at a p90 of 8.3 ms or less (room for 120 fps) and a p99 of 16.7 ms or less.
+- **Measured by:** `pnpm frame:gate` (the five scenes and camp-night), a quiet machine (load under 3), the GPU (`E2E_GPU=1`), 3 runs, the median read; the morning table also prints the share of frames over 8.3, 16.7 and 33.3 ms. Where the GPU's time goes: `pnpm feel:split`. Model: Sonnet 5.5. PR #1463, then #1485.
+## 2026-12-19 ⏸ The CI counter gate (draw calls and binds a frame, job `counter-gate`) is parked, the counters stay in the recorder
+- **Tried:** a CI job that counts draws and texture binds a frame under a stepped clock in software GL and fails a rise over 10-12% (PR #1463). **Result:** red, 30 min a run, no baseline that holds (CI spread 4-9%, one page load in about 6 in a +3% draws mode); in about 80 loads on the GPU the draws stayed within 1%.
+- **Why parked (measured):** the GPU is bound by pixels (half canvas: about 97% of GPU work scales with pixels), so a draw count guards only the main thread's submit cost.
+- **Retry when:** the one-batch step has brought the draws to 200-300 a frame, where a 10% band means something. Code kept in #1463 (draft). Model: Sonnet 5.5.

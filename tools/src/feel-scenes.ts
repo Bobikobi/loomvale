@@ -17,12 +17,25 @@
  */
 import type { Page } from '../../game/e2e/cdp';
 
-export const SCENE_NAMES = ['town-noon', 'town-night', 'woods-torch-night', 'meadow-wind', 'cross-valley'] as const;
+export const SCENE_NAMES = ['town-noon', 'town-night', 'woods-torch-night', 'camp-night', 'meadow-wind', 'cross-valley'] as const;
 export type SceneName = (typeof SCENE_NAMES)[number];
 export const DEFAULT_SCENE: SceneName = 'town-noon';
 
 /** The seed's sky and cloud every scene is held at: two builds are measured in the same weather. */
 export const SKY_QUERY = '&sky=clear&cloud=0';
+/** The same clear sky with the middling day's clouds drifting over it (bucket 2 of sky.ts `CLOUD_BUCKETS`): what `--clouds` asks for, since under clouds the cast shadows' planes are cut again as they drift. */
+export const CLOUDY_QUERY = '&sky=clear&cloud=2';
+
+/** A scene under drifting clouds: its own place, hour and route. Its log is named apart (`logName`), so it is not taken for a recording under the bare sky. */
+export function underClouds(scene: Scene): Scene {
+  if (!scene.query.includes(SKY_QUERY)) throw new SceneFault(`the ${scene.name} scene does not hold the bare sky (${SKY_QUERY}), so it cannot be put under clouds`);
+  return { ...scene, query: scene.query.replace(SKY_QUERY, CLOUDY_QUERY) };
+}
+
+/** The scene's name in its log: `town-noon+clouds` under clouds, its plain name otherwise. */
+export function logName(scene: Scene): string {
+  return scene.query.includes(CLOUDY_QUERY) ? `${scene.name}+clouds` : scene.name;
+}
 /** Art pixels a tile holds (walking.ts ART_PX): the painted land's pictures are in them. */
 const ART_PER_TILE = 64;
 
@@ -118,6 +131,19 @@ export const SCENES: Record<SceneName, Scene> = {
     max_blocked: 0.35,
     lantern: true,
     expects: [...NIGHT, ...HER_LIGHT, ...TORCH],
+  },
+  'camp-night': {
+    name: 'camp-night',
+    about: 'the camp\'s ground at night: the slot where a player\'s fire is built, her at its edge in the dark (the fire itself is not seeded yet: it is the player\'s own state, a night with the fire burning is the next step of this scene)',
+    minute: 1350,
+    query: SKY_QUERY,
+    place: { kind: 'art', ax: 800, ay: 860 },
+    route: 'band',
+    leg_ms: 20_000,
+    starts: startsAround(),
+    max_blocked: 0.35,
+    lantern: false,
+    expects: NIGHT,
   },
   'meadow-wind': {
     name: 'meadow-wind',
