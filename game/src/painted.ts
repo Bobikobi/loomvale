@@ -78,6 +78,7 @@ import { StillWater, type StillBaked } from './waterstill-layers';
 import { inflateBlob } from './baked';
 import { BROWSER_EARLY, EarlyImages } from './early-fetch';
 import { PaintedStream, STREAM, layerKey, type StreamLayerMeta, type StreamUnitMeta, type WindSheets } from './painted-stream';
+import { CLUMP_BLEED, CLUMP_SHEET_MAX, clumpCountOf, clumpLeanNow, clumpMasks, comboIndex, cutClumps, isLeafy, layoutClumps, paintClumps, type ClumpBush } from './painted-clumps';
 import { GROUND_COVER, castPad, flatNormals, inReach, leanBoxOf, leanCopy, leanOf, fogUp, pieceLean, risesOutOfFog, windLayout, type LeanBox } from './painted-wind';
 
 export { GROUND_COVER, leanOf };
@@ -810,6 +811,8 @@ interface Leaner {
   spr: Phaser.GameObjects.Sprite;
   lean: number;
   shown: number;
+  /** a leafy bush sold in clumps (painted-clumps.ts): its frames are `${i}:c${index}`, one per combination of its clumps' leans, and `shown` is the index on show */
+  clump?: { n: number; shown: number };
   /** where it stands in world px: the wind is worked out only for a piece near the view (stepWind) */
   box: LeanBox;
   /** ground cover only: 0 where the foot stands on a wall or in water, how much of the sun is on it (1 to 1 - SHADE_SWAY), and its bend from the walker now (frames, signed) */
@@ -941,7 +944,7 @@ export class PaintedMount {
   private sprites: Phaser.GameObjects.Sprite[] = [];
   private leaners: Leaner[] = [];
   /** what the wind step did (a counter for the rigs, `__painted.windWork`): frames stepped, leaners listed, those near the view, those whose frame was asked of the gust */
-  readonly windWork = { frames: 0, listed: 0, near: 0 };
+  readonly windWork = { frames: 0, listed: 0, near: 0, clumps: 0 };
   private covers: Leaner[] = [];
   private coverShadeAt = 0;
   private coverShadeVersion = -1;
@@ -1173,6 +1176,8 @@ export class PaintedMount {
   private fogNoiseJob?: { gen: Generator<void, void, void>; done: () => void };
   /** a streamed land's units whose wind is baked (stepUnitWind), by `ux,uy` */
   private windDone = new Set<string>();
+  /** the leans of the bush being stepped (kept so the step makes none a frame) */
+  private clumpLeans: number[] = [];
   /** the unit whose wind is being baked (UNIT_LOG) */
   private windKey = '';
   /** the wall shade's offset (scene px) and tint at the hour laid last (applyLight) */
@@ -3333,6 +3338,81 @@ export class PaintedMount {
       }
       this.leaners.push(l);
     }
+    if (!this.hold.has('noclumps')) yield* this.bakeUnitClumps(u, ui, ck, nk);
+  }
+
+  /**
+   * A unit's leafy bushes in clumps (track #1310): each wide enough bush is cut from its own painted pixels into 2 or 3 leaf clumps, and a sheet of its frames (every combination of
+   * the clumps' leans, the rest frame equal to the drawn bush) goes beside the wind sheet. The sprite stays one sprite: it takes that sheet's frames in place of the wind sheet's.
+   */
+  private *bakeUnitClumps(u: StreamUnitMeta, ui: number, ck: string, nk: string): Generator<void, void, void> {
+    const wk = `${u.ux},${u.uy}`;
+    const tiles = this.tiles!;
+    const textures = this.world.textures;
+    const want = this.leaners.filter((l) => !l.cover && l.o.kind === 'bush' && !l.clump && tiles.pieces[this.scene.objects.indexOf(l.o)]?.[0] === ui && clumpCountOf(l.o.w) > 1);
+    if (!want.length || !textures.exists(ck) || !textures.exists(nk)) return;
+    const read = (key: string, sx: number, sy: number, w: number, h: number): Uint8ClampedArray => {
+      const c = document.createElement('canvas');
+      c.width = w;
+      c.height = h;
+      const ctx = c.getContext('2d', { willReadFrequently: true });
+      if (!ctx) throw new Error('no 2d context');
+      ctx.drawImage(textures.get(key).getSourceImage() as CanvasImageSource, sx, sy, w, h, 0, 0, w, h);
+      return ctx.getImageData(0, 0, w, h).data;
+    };
+    const bushes: ClumpBush[] = [];
+    const owner: Leaner[] = [];
+    for (const l of want) {
+      yield;
+      if (!this.windDone.has(wk) || !textures.exists(ck) || !textures.exists(nk)) return;
+      const at = tiles.pieces[this.scene.objects.indexOf(l.o)]!;
+      const colour = read(ck, at[1]!, at[2]!, l.o.w, l.o.h);
+      if (!isLeafy(colour, l.o.w, l.o.h)) continue;
+      const cut = cutClumps(colour, l.o.w, l.o.h, clumpCountOf(l.o.w));
+      if (cut.n < 2) continue;
+      bushes.push({ i: l.o.i, w: l.o.w, h: l.o.h, pad: castPad(l.o.kind, l.o.h), colour, normal: read(nk, at[1]!, at[2]!, l.o.w, l.o.h), masks: clumpMasks(cut, l.o.w, l.o.h, CLUMP_BLEED) });
+      owner.push(l);
+    }
+    if (!bushes.length) return;
+    const WIDE = 2048;
+    const { frames, high, at } = layoutClumps(bushes, WIDE);
+    if (high > CLUMP_SHEET_MAX) return;
+    const outC = new Uint8ClampedArray(WIDE * high * 4);
+    const outN = flatNormals(WIDE * high);
+    for (const [b, bush] of bushes.entries()) {
+      paintClumps(bush, at[b]!, outC, outN, WIDE);
+      if (b % 6 === 5) yield;
+    }
+    yield;
+    if (!this.windDone.has(wk)) return;
+    const canvasOf = (data: Uint8ClampedArray): HTMLCanvasElement => {
+      const c = document.createElement('canvas');
+      c.width = WIDE;
+      c.height = high;
+      c.getContext('2d')?.putImageData(new ImageData(data as Uint8ClampedArray<ArrayBuffer>, WIDE, high), 0, 0);
+      return c;
+    };
+    const key = `painted:clump@${wk}`;
+    if (textures.exists(key)) textures.remove(key);
+    const tex = textures.addCanvas(key, canvasOf(outC));
+    if (!tex) return;
+    // a unit dropped from here on has already had its clump sheet looked for (dropUnitWind), so the one just added is removed here
+    yield;
+    if (!this.windDone.has(wk)) {
+      textures.remove(key);
+      return;
+    }
+    tex.setDataSource(canvasOf(outN));
+    for (const f of frames) tex.add(f.name, 0, f.x, f.y, f.w, f.h);
+    const cast = this.world.cast;
+    for (const [b, bush] of bushes.entries()) {
+      const l = owner[b]!;
+      l.spr.setTexture(key, `${bush.i}:0`).setData('rest', `${bush.i}:r`);
+      const c = cast?.of(l.spr);
+      if (c) c.mode = 'rest';
+      l.clump = { n: bush.masks.length, shown: comboIndex(new Array<number>(bush.masks.length).fill(0)) };
+      l.shown = 0;
+    }
   }
 
   /** the frames of a wind sheet, from its places: each piece at each lean, and the rest frame its shadow is read from */
@@ -3484,7 +3564,7 @@ export class PaintedMount {
     this.leaners = this.leaners.filter((l) => !gone(l));
     this.covers = this.covers.filter((l) => !gone(l));
     const textures = this.world.textures;
-    for (const key of [`painted:wind@${k}`, `painted:wind-low@${k}`]) if (textures.exists(key)) textures.remove(key);
+    for (const key of [`painted:wind@${k}`, `painted:wind-low@${k}`, `painted:clump@${k}`]) if (textures.exists(key)) textures.remove(key);
   }
 
   /** For a rig: the camera stops following and centres on (x, y) in scene px; the stream brings in what it shows. */
@@ -4053,7 +4133,7 @@ export class PaintedMount {
    */
   castDensity(key: string): number | undefined {
     if (key.startsWith('painted:objects@') || key.startsWith('painted:wind-low@') || key.startsWith('painted:lip@') || key === WOODS_KEY) return 4;
-    return (key === 'painted:wind' || key.startsWith('painted:wind@')) && !this.hold.has('nocover') ? 4 : undefined;
+    return (key === 'painted:wind' || key.startsWith('painted:wind@') || key.startsWith('painted:clump@')) && !this.hold.has('nocover') ? 4 : undefined;
   }
 
   /** The shadow's keys for the cast pass: one per row whose sun is up (the table's own rows, no second list); `twohours` keeps the standard's four keys (a measure's lever). */
@@ -4889,11 +4969,28 @@ export class PaintedMount {
       // nothing is worked out for a piece out of view: it is set again the frame it comes within the margin of it
       if (!inReach(l.box, view)) continue;
       work.near++;
+      if (l.clump) {
+        work.clumps++;
+        this.stepClumps(l, t);
+        continue;
+      }
       const k = leanNow(l.o, l.lean, t, this.wind);
       if (k === l.shown) continue;
       l.shown = k;
       l.spr.setFrame(`${l.o.i}:${k}`);
     }
+  }
+
+  /** a bush in clumps: each clump's lean now (the one gust with a lag of its own), the frame of that combination, set only when it changes */
+  private stepClumps(l: Leaner, t: number): void {
+    const c = l.clump!;
+    const ks = this.clumpLeans;
+    ks.length = c.n;
+    for (let j = 0; j < c.n; j++) ks[j] = clumpLeanNow(l.o.i, j, l.o.fx, l.o.fy, t, this.wind);
+    const at = comboIndex(ks);
+    if (at === c.shown) return;
+    c.shown = at;
+    l.spr.setFrame(`${l.o.i}:c${at}`);
   }
 
   /**
@@ -6016,6 +6113,7 @@ export class PaintedMount {
     for (const l of this.leaners) {
       if (l.cover ? !this.hold.has('grass') : !this.hold.has('wind')) continue;
       l.shown = 0;
+      if (l.clump) l.clump.shown = comboIndex(new Array<number>(l.clump.n).fill(0));
       if (l.cover) l.cover.push = 0;
       l.spr.setFrame(`${l.o.i}:0`);
     }
@@ -6070,6 +6168,11 @@ export class PaintedMount {
     const obj = who === 'player' ? this.world.player : this.animal;
     if (!obj) return undefined;
     return { key: obj.texture.key, frame: String(obj.frame.name), flip: obj.flipX, sx: obj.scaleX, sy: obj.scaleY, moving: who === 'player' ? this.world.body.moving : this.roeBusy };
+  }
+
+  /** For a rig: every bush in clumps, its foot in world px, how many clumps it has and the combination on show. */
+  clumpList(): { i: number; x: number; y: number; w: number; h: number; n: number; shown: number }[] {
+    return this.leaners.flatMap((l) => (l.clump ? [{ i: l.o.i, x: l.spr.x, y: l.spr.y, w: l.o.w, h: l.o.h, n: l.clump.n, shown: l.clump.shown }] : []));
   }
 
   /** Shows or hides every piece. */

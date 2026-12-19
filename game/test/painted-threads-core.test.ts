@@ -162,7 +162,7 @@ describe('the atlas', () => {
 
 describe('the layers', () => {
   it('gives a piece cut from the painting no row of slack, everything else one world px', () => {
-    expect(['painted:wind@0,0', 'painted:wind-low@1,2', 'painted:objects@0,0'].map(rowSlack)).toEqual([0, 0, 0]);
+    expect(['painted:wind@0,0', 'painted:wind-low@1,2', 'painted:objects@0,0', 'painted:clump@0,1'].map(rowSlack)).toEqual([0, 0, 0, 0]);
     expect(['painted:walls@0,0', 'painted:lip@0,0', 'painted:woods', 'core/base-kit:props/rock'].map(rowSlack)).toEqual([1, 1, 1, 1]);
   });
 
@@ -306,7 +306,7 @@ describe('the spring back', () => {
 
 describe('what lies under the grass, and how wide a thread is', () => {
   it('a dropped thing, a dig spot and a loose prop lie; grass, fog, walls and figures do not', () => {
-    for (const k of ['core/base-kit:items/basket', 'core/base-kit:props/dig_spot', 'bark2:core/base-kit:props/stump', 'painted:objects@0,0']) expect(LIES.test(k), k).toBe(true);
+    for (const k of ['core/base-kit:items/basket', 'core/base-kit:props/dig_spot', 'bark2:core/base-kit:props/stump', 'painted:objects@0,0', 'painted:clump@0,1']) expect(LIES.test(k), k).toBe(true);
     for (const k of ['core/base-kit:props/grass_tall', 'core/base-kit:props/fog', 'painted:walls@0,0', 'painted:ground@0,0', 'core/base-kit:chars/human_hit_front', 'cast:core/base-kit:props/stump']) expect(LIES.test(k), k).toBe(false);
   });
 
