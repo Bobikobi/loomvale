@@ -384,7 +384,7 @@ class Player {
         for (const j of junkList) if ((await this.bag(j)) > 0) { junk = j; break; }
         const have = await this.bag(junk);
         if (have < 1 || drops > 40) throw new Error(`no room for ${what} (bag ${(await this.bagRoom()).text}) and nothing of ${junkList.join(', ')} to put down: ${JSON.stringify(await this.page.eval('__e2e.player().bag'))}`);
-        await this.page.tap(`.kit-cell[data-item="${junk}"]`);
+        await this.page.tap(`.bw-item[data-item="${junk}"]`);
         await this.page.tapWhere(`document.querySelector('[data-drop="${junk}"]')`, 'Put down');
         await this.page.waitFor(`(__e2e.player().bag[${JSON.stringify(junk)}] ?? 0) < ${have}`, 'a shard put down', 5000);
       }

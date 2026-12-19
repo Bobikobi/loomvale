@@ -80,6 +80,19 @@ def main():
         clean = [figure(), figure(arm=8), figure(arm=14), figure()]
         fr, m = gates.run(clean, ref)
         check("clean clip: a, b, c pass", (m["gate_a"], m["gate_b"], m["gate_c"]) == ("PASS", "PASS", "PASS"))
+        # (h) holes: a see-through pixel inside the body where the source cell has paint fails; where the source is the plate's own ground it passes; no source cut reads n/a
+        PL = (182, 181, 177)
+        hole = [f.copy() for f in clean]; ys, xs = np.nonzero(hole[0][..., 3]); cy, cx = int(np.median(ys)), int(np.median(xs))
+        for f in hole: f[cy, cx, 3] = 0
+        painted = [f.copy() for f in clean]
+        flat = [f.copy() for f in clean]
+        for f in flat: f[cy, cx, :3] = PL
+        _, m = gates.run(hole, ref, src=(painted, PL))
+        check("h: a 1 px hole where the source has paint fails", (m["gate_h"], m["h_holes_max"]) == ("FAIL", 1))
+        _, m = gates.run(hole, ref, src=(flat, PL))
+        check("h: the same hole where the source is the plate's colour passes", (m["gate_h"], m["h_holes_max"]) == ("PASS", 0))
+        _, m = gates.run(clean, ref)
+        check("h: without a source cut the gate reads n/a", m["gate_h"] == "n/a")
         _, m = gates.run([figure(), figure(feet=GROUND - 2, top=GROUND - STAND - 1), figure()], ref)
         check("a: a 2 px lift is re-snapped (spread 0, bob 2)", m["a_raw_spread"] == 2 and m["a_spread_after"] == 0 and m["a_bob_px"] == 2 and m["gate_a"] == "PASS")
         _, m = gates.run([figure(), figure(feet=GROUND - 5, top=GROUND - STAND - 4), figure()], ref)
@@ -95,6 +108,17 @@ def main():
         check("c: a declared crouch is the motion, lowest height written", m["gate_c"] == "PASS" and m["c_lowest_height"] == STAND - 14)
         _, m = gates.run([crouch, figure(), figure()], ref, bend=[0])
         check("c: the first frame is held to the stance even when declared", m["gate_c"] == "FAIL")
+        fall = [figure(), figure(top=GROUND - STAND + 12), figure(top=GROUND - STAND + 30), figure(top=GROUND - STAND + 40)]
+        _, m = gates.run(fall, ref)
+        check("c: a fall without the flag fails (the ends are held to the stance)", m["gate_c"] == "FAIL")
+        _, m = gates.run(fall, ref, ends_low=True)
+        check("c: a fall ending lowest, low and on the sole line passes with ends_low", m["gate_c"] == "PASS" and m["c_ends_low"]["why"] == [] and m["c_ends_low"]["last_height"] == STAND - 39)
+        _, m = gates.run([figure(), figure(arm=4), figure(arm=8), figure()], ref, ends_low=True)
+        check("c: a standing clip fails ends_low (no fall: the last frame is not lower than the stance by more than the bar)", m["gate_c"] == "FAIL" and "no-fall" in m["c_ends_low"]["why"])
+        _, m = gates.run([figure(), figure(top=GROUND - STAND + 40), figure(top=GROUND - STAND + 12)], ref, ends_low=True)
+        check("c: ends_low fails a clip whose last frame rises again", m["gate_c"] == "FAIL" and "last-not-lowest" in m["c_ends_low"]["why"])
+        _, m = gates.run([figure(), figure(top=GROUND - STAND - 8), figure(top=GROUND - STAND + 40)], ref, ends_low=True)
+        check("c: ends_low fails a frame standing taller than the stance plus the bar", m["gate_c"] == "FAIL" and "too-tall" in m["c_ends_low"]["why"])
         _, m = gates.run([figure(), figure(arm=8), figure(arm=14), figure(arm=8), figure()], ref, loop=True)
         check("e: a loop that returns passes", m["gate_e"] == "PASS" and m["e_close"] <= m["e_step_max"])
         _, m = gates.run([figure(), figure(arm=3), figure(arm=6), figure(arm=9), figure(arm=30)], ref, loop=True)
