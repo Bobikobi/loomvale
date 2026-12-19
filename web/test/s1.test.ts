@@ -152,6 +152,7 @@ describe('the stage-1 endpoints', () => {
         { ...body, hist: hist.map(() => 1.5) },
         { ...body, who: 'me' },
         { ...body, hist: [1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0] },
+        { ...body, hist: [100000, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0] },
       ];
       for (const b of bad) expect((await handleS1(store, call('frames', b))).status, JSON.stringify(b)).toBe(400);
       expect(store.counts.size).toBe(0);

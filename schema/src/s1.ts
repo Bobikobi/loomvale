@@ -29,6 +29,8 @@ export const S1_SIZE_CLASSES = ['under-0.3mp', 'to-0.9mp', 'to-2.1mp', 'to-3.7mp
 export const S1_FRAME_BUCKETS = 12;
 /** A body is refused unless its counts add up to at least this many frames (the game sends once, after 1800 of them: game/src/perf.ts FRAMES_SENT_AT). */
 export const S1_FRAMES_MIN = 600;
+/** ...and at most this many: the game sends exactly 1800, so a body far over it is not a session. */
+export const S1_FRAMES_MAX = 2000;
 
 const GpuClass = Type.Union(S1_GPU_CLASSES.map((v) => Type.Literal(v)));
 const SizeClass = Type.Union(S1_SIZE_CLASSES.map((v) => Type.Literal(v)));
@@ -57,7 +59,10 @@ export const S1_SCHEMAS = { 's1-record': S1Record, 's1-stop': S1Stop, 's1-report
 export function s1Valid(endpoint: S1Endpoint, body: unknown): boolean {
   if (!Value.Check(S1_ENDPOINTS[endpoint], body)) return false;
   // a report of fewer frames than the minimum says nothing and is only a fingerprint of a short visit
-  if (endpoint === 'frames') return (body as S1Frames).hist.reduce((a, b) => a + b, 0) >= S1_FRAMES_MIN;
+  if (endpoint === 'frames') {
+    const sum = (body as S1Frames).hist.reduce((a, b) => a + b, 0);
+    return sum >= S1_FRAMES_MIN && sum <= S1_FRAMES_MAX;
+  }
   return true;
 }
 

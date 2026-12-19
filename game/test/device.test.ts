@@ -60,6 +60,7 @@ describe('gpuClassOf', () => {
     expect(gpuClassOf('Mali-G78')).toBe('mobile');
     expect(gpuClassOf('ANGLE (NVIDIA, NVIDIA GeForce RTX 3060 Direct3D11 vs_5_0 ps_5_0, D3D11)')).toBe('discrete');
     expect(gpuClassOf('ANGLE (Intel, Mesa Intel(R) UHD Graphics 730 (ADL-S GT1), OpenGL 4.6)')).toBe('integrated');
+    expect(gpuClassOf('ANGLE (Intel, Intel(R) Arc(TM) A770 Graphics (0x000056A0) Direct3D11 vs_5_1 ps_5_1, D3D11)')).toBe('discrete');
     expect(gpuClassOf('Apple M2')).toBe('integrated');
     expect(gpuClassOf('Some New Chip 9000')).toBe('unknown');
   });

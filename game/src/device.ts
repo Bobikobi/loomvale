@@ -122,7 +122,7 @@ const HIGH_MEMORY = 6;
 const DENSE_DPR = 3;
 
 const MOBILE_GPU = /adreno|mali|powervr|videocore|apple a\d/i;
-const DISCRETE_GPU = /nvidia|geforce|rtx|gtx|quadro|radeon rx|radeon pro|arc a\d|arc b\d/i;
+const DISCRETE_GPU = /nvidia|geforce|rtx|gtx|quadro|radeon rx|radeon pro|arc\W*(?:tm\W*)?[ab]\d/i;
 const INTEGRATED_GPU = /intel|uhd|iris|radeon\(tm\) graphics|radeon graphics|vega|apple m\d/i;
 
 /** A coarse class of the graphics chip from its renderer string: five values, never the string. Software first, then a phone part, a desktop card, an integrated chip. */
