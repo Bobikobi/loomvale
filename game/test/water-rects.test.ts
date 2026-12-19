@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { readFileSync } from 'node:fs';
-import { type PxRect, canWrite, partOf, reachOf, unitRects } from '../src/water-rects';
+import { type PxRect, canWrite, partOf, reachOf, targetSizeOf, unitRects, visiblePart } from '../src/water-rects';
 import { STILL, STILL_CELL, STILL_FS } from '../src/waterstill';
 
 /** The valley's baked still-water field (tiles/still-field.png of painted-store-1, sha256 in the fixture), as run lengths of dry then wet texels a row: 620 x 448 texels of 4 scene px. */
@@ -144,5 +144,33 @@ describe('the still water draws only where the shader can write', () => {
     for (const a of args) expect(a === 'uvCell' || a.startsWith('utc')).toBe(true);
     expect(code).toContain('vec2 utc = uRect.xy + outTexCoord * uRect.zw;');
     expect(code.match(/outTexCoord/g)).toHaveLength(2);
+  });
+});
+
+describe('the cell route\'s part of a rectangle in view', () => {
+  const r: PxRect = { x: 100, y: 200, w: 300, h: 150 };
+  it('is the rectangle cut to the view and rounded outward to whole cells', () => {
+    expect(visiblePart(r, { x0: 150.4, y0: 100, x1: 260.2, y1: 230.7 })).toEqual({ x: 150, y: 200, w: 111, h: 31 });
+  });
+  it('is the rectangle itself when the view holds it, and nothing when it does not touch it', () => {
+    expect(visiblePart(r, { x0: 0, y0: 0, x1: 1000, y1: 1000 })).toEqual(r);
+    expect(visiblePart(r, { x0: 400, y0: 0, x1: 900, y1: 1000 })).toBeUndefined();
+    expect(visiblePart(r, { x0: 0, y0: 350, x1: 900, y1: 900 })).toBeUndefined();
+  });
+  it('maps onto the unit\'s own pictures like the whole rectangle does, and the parts of a rectangle tile it', () => {
+    const u = { x: 0, y: 0, w: 1280, h: 896 };
+    const whole = partOf(u, r);
+    const a = visiblePart(r, { x0: 0, y0: 0, x1: 250, y1: 1000 })!;
+    const b = visiblePart(r, { x0: 250, y0: 0, x1: 1000, y1: 1000 })!;
+    expect(a.w + b.w).toBe(r.w);
+    expect(partOf(u, a)[0]).toBeCloseTo(whole[0]!, 12);
+    expect(partOf(u, b)[0]! + partOf(u, b)[2]!).toBeCloseTo(whole[0]! + whole[2]!, 12);
+  });
+  it('sizes a target to the view with a cell each side, and even', () => {
+    const t = targetSizeOf({ x0: 10.5, y0: 5, x1: 852.5, y1: 479 });
+    expect(t.w % 2).toBe(0);
+    expect(t.h % 2).toBe(0);
+    expect(t.w).toBeGreaterThanOrEqual(Math.ceil(852.5) - Math.floor(10.5) + 2);
+    expect(t.h).toBeGreaterThanOrEqual(479 - 5 + 2);
   });
 });

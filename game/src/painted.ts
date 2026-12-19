@@ -3166,6 +3166,7 @@ export class PaintedMount {
           const baked: StillBaked = { grid: still.grid, seam: still.seam, ...keys };
           const [x, y] = this.origin;
           this.still = new StillWater(this.world, x, y, this.scene, ART, () => this.waterTime, '', 2.6, () => !this.hold.has('flatwater'), () => this.hold.has('sunlane'), () => !this.hold.has('plainmarks'), () => this.hold.has('snow'), baked);
+          this.still.cell = !this.hold.has('nocellwater');
           if (this.lit) this.still.setHour(this.lit, this.hold.has('shadow') ? 0 : this.fadeOfWater);
           this.stillState = 'on';
         }, () => { this.stillState = 'none'; }))

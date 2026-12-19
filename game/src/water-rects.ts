@@ -267,3 +267,29 @@ export function unitRects(r: WaterReach, unit: PxRect, maxRects = 6, drawCost = 
   }
   return boxes;
 }
+
+/** A window of the scene in scene px (y down): the camera's view. */
+export interface PxView {
+  x0: number;
+  y0: number;
+  x1: number;
+  y1: number;
+}
+
+/**
+ * The part of a rectangle the view can show, rounded outward to whole scene px (an effect cell is one scene px, so the cells at the view's edge are worked out whole): the part the cell
+ * route works out and draws this frame. Undefined when none of it is in view.
+ */
+export function visiblePart(r: PxRect, v: PxView): PxRect | undefined {
+  const x0 = Math.max(r.x, Math.floor(v.x0));
+  const y0 = Math.max(r.y, Math.floor(v.y0));
+  const x1 = Math.min(r.x + r.w, Math.ceil(v.x1));
+  const y1 = Math.min(r.y + r.h, Math.ceil(v.y1));
+  return x1 > x0 && y1 > y0 ? { x: x0, y: y0, w: x1 - x0, h: y1 - y0 } : undefined;
+}
+
+/** The size the cell target needs for a view: whole scene px of the view and a cell of margin each side, even (a dynamic texture is made even). */
+export function targetSizeOf(v: PxView): { w: number; h: number } {
+  const even = (n: number): number => n + (n % 2);
+  return { w: even(Math.ceil(v.x1) - Math.floor(v.x0) + 2), h: even(Math.ceil(v.y1) - Math.floor(v.y0) + 2) };
+}
