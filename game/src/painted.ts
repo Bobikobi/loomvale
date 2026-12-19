@@ -275,6 +275,8 @@ interface WorldShape extends Phaser.Scene {
   /** the rain's strength now, 0 on a dry day, in a room or with motion off, and the mark a drop leaves at a world point (world.ts) */
   rainAir(): number;
   rainKindAt(x: number, y: number): import('./rain').Landing | undefined;
+  /** the night pool's lights as laid last frame (world.ts) */
+  rainLights(): readonly import('./painted-rain').RainLight[];
   /** the room a door opened on, while one is open */
   readonly room: unknown;
   lights: Phaser.GameObjects.LightsManager;
@@ -4704,6 +4706,7 @@ export class PaintedMount {
       shaft: w.airShaft,
       sources: [...w.airSources(), ...this.chimneyRising],
       zones: RICH.motion ? w.airZones() : undefined,
+      wet: this.rain?.wet ?? 0,
     });
   }
 
@@ -4725,7 +4728,7 @@ export class PaintedMount {
       this.rain = new PaintedRain(w, (x, y) => w.rainKindAt(x, y), (x, y) => this.standsOver(x, y, 0));
     }
     if (level <= 0 && !this.rain.busy) return;
-    this.rain.step({ time, view: w.cameras.main.worldView, rain: level, windX: this.wind.x, darkness: w.darkness });
+    this.rain.step({ time, view: w.cameras.main.worldView, rain: level, windX: this.wind.x, darkness: w.darkness, lights: w.rainLights() });
   }
 
   /** Whether anything standing on a nearer row than `ground` has a pixel over the world point: she, anyone else, a wall, a painted piece or a woods tree. */

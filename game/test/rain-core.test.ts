@@ -2,21 +2,24 @@
  * The painted page's rain, pure half (track #1307): how many drops, how they lean and ease, where they land, and the mark each leaves on the ground kind under it.
  */
 import { describe, expect, test } from 'vitest';
-import { LANDINGS, RAIN_LIFE, RAIN_MAX, landingsPerSecond, dropsAlive, type Landing } from '../src/rain';
+import { LANDINGS, MARK_LIFE, RAIN_LIFE, landingsPerSecond, dropsAlive, type Landing } from '../src/rain';
 import { seeded } from '../src/flicker';
 import { WIND_NONE } from '../src/wind';
 import {
   BANDS,
   BASE_LEAN,
+  DROPS_MAX,
   EASE_MS,
   LEAN_RATE,
   MARK_CHANCE,
   RainField,
+  WET_BOOST,
   SCREEN_DROPS,
   bandOf,
   dropInto,
   dropsFor,
   leanOf,
+  markLife,
   newDropNow,
   toward,
   type Drop,
@@ -116,8 +119,8 @@ describe('how many drops, and how they are told apart by depth', () => {
     expect(dropsFor(full, 1)).toBe(SCREEN_DROPS);
     expect(dropsFor(full, 0)).toBe(0);
     expect(dropsFor(full, 0.5)).toBe(SCREEN_DROPS / 2);
-    expect(dropsFor(full * 2, 1)).toBe(SCREEN_DROPS * 2);
-    expect(dropsFor(full * 100, 1)).toBe(RAIN_MAX);
+    expect(dropsFor(full * 1.5, 1)).toBe(Math.min(DROPS_MAX, SCREEN_DROPS * 1.5));
+    expect(dropsFor(full * 100, 1)).toBe(DROPS_MAX);
   });
 
   test('farther is denser, shorter, slower and fainter; the shares make one', () => {
@@ -203,25 +206,32 @@ describe('the marks', () => {
     expect(live.some((m) => roof(m.x, m.y))).toBe(false);
   });
 
-  test('the marks a second keep the classic\'s count on an all-ground view', () => {
-    let made = 0;
-    const f = new RainField(
-      seeded(7),
-      () => {
-        made++;
-        return 'drop';
-      },
-      () => false,
-    );
-    run(f, 0, 3000);
-    made = 0;
-    const secs = 30;
-    run(f, 3000, secs * 1000);
+  test('the marks a second keep the classic\'s count on grass and water, and stone and earth take twice as many, each gone in under a third of a second', () => {
+    const perSecond = (kind: 'drop' | 'ring' | 'dimple' | 'ripple'): number => {
+      const f = new RainField(seeded(7), () => kind, () => false);
+      run(f, 0, 3000);
+      const before = f.marksMade;
+      const secs = 30;
+      run(f, 3000, secs * 1000);
+      return (f.marksMade - before) / secs;
+    };
     const classic = landingsPerSecond(dropsAlive(VIEW.width * VIEW.height, 1), 99, 99);
-    expect(made / secs).toBeGreaterThan(classic * 0.8);
-    expect(made / secs).toBeLessThan(classic * 1.2);
+    const grass = perSecond('drop');
+    expect(grass).toBeGreaterThan(classic * 0.8);
+    expect(grass).toBeLessThan(classic * 1.2);
+    expect(perSecond('ripple') / grass).toBeGreaterThan(0.8);
+    expect(perSecond('ripple') / grass).toBeLessThan(1.2);
+    for (const hard of ['ring', 'dimple'] as const) {
+      const r = perSecond(hard) / grass;
+      expect(r).toBeGreaterThan(1.7);
+      expect(r).toBeLessThan(2.3);
+    }
+    expect(markLife(LANDINGS.indexOf('ring'))).toBeLessThan(333);
+    expect(markLife(LANDINGS.indexOf('dimple'))).toBeLessThan(333);
+    expect(markLife(LANDINGS.indexOf('drop'))).toBe(MARK_LIFE);
+    expect(markLife(LANDINGS.indexOf('ripple'))).toBe(MARK_LIFE);
     expect(MARK_CHANCE).toBeGreaterThan(0);
-    expect(MARK_CHANCE).toBeLessThan(0.5);
+    expect(MARK_CHANCE * WET_BOOST).toBeLessThan(0.6);
   });
 
   test('a mark lives its span and then goes', () => {
@@ -239,7 +249,7 @@ describe('no allocation while it rains', () => {
     const drops = [...f.drops];
     const marks = [...f.marks];
     run(f, 0, 20000);
-    expect(f.drops.length).toBe(RAIN_MAX);
+    expect(f.drops.length).toBe(DROPS_MAX);
     expect(f.drops.every((d, i) => d === drops[i])).toBe(true);
     expect(f.marks.every((m, i) => m === marks[i])).toBe(true);
     expect(RAIN_LIFE).toBeGreaterThan(0);

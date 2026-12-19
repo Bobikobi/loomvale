@@ -7,8 +7,9 @@ import * as Phaser from 'phaser';
 import { ambientOf } from './ambient';
 import { RICH } from './config';
 import { NIGHT_LAYERS, RAMPS } from './light';
-import { BANDS, dropInto, newDropNow, RainField, STREAK_PX, type KindAt } from './rain-core';
-import { LANDINGS, MARK_LIFE, markPixels, RAIN_HEAD, RAIN_TAIL } from './rain';
+import { BANDS, dropInto, markLife, newDropNow, RainField, STREAK_PX, type KindAt } from './rain-core';
+import { LANDINGS, paintedMarkPixels, RAIN_HEAD, RAIN_TAIL } from './rain';
+import { poolGroundLevel } from './light';
 import { seeded } from './flicker';
 import { AIR_PREFIX } from './idle-air';
 
@@ -26,8 +27,8 @@ const STREAK_W = 4;
 /** the rain's own steps of the shared ramps: the cool blue's lighter two, the head paler */
 const TAIL_RGB = RAMPS[3]![3]!;
 const HEAD_RGB = RAMPS[3]![4]!;
-/** at night the streak reads paler and a little weaker: the dark frame shows it without the rain lighting itself */
-const NIGHT_ALPHA = 0.85;
+/** away from every light the night's streak keeps this share of its opacity (the manager, 19.12: about a third down); a light lights the streaks that fall near it back to the day's */
+const NIGHT_ALPHA = 0.67;
 
 const channel = (c: number, shift: number): number => (c >> shift) & 255;
 const mix = (a: number, b: number, k: number): number => Math.round(a + (b - a) * k);
@@ -55,7 +56,7 @@ function bakeStreak(scene: Phaser.Scene): void {
 /** The four marks side by side in one sheet, a frame each in the order of LANDINGS, one art px a texel. */
 function bakeMarks(scene: Phaser.Scene): void {
   if (scene.textures.exists(MARKS_KEY)) return;
-  const cells = LANDINGS.map((k) => markPixels(k));
+  const cells = LANDINGS.map((k) => paintedMarkPixels(k));
   const cw = Math.max(...cells.map((c) => c.w));
   const ch = Math.max(...cells.map((c) => c.h));
   const tex = scene.textures.createCanvas(MARKS_KEY, cw * cells.length, ch);
@@ -72,6 +73,14 @@ function bakeMarks(scene: Phaser.Scene): void {
   tex.setFilter(Phaser.Textures.FilterMode.NEAREST);
 }
 
+/** A light of the night's pool as the pool laid it last frame: where (world px), how far (art px) and how hard (a share of the night's depth). */
+export interface RainLight {
+  x: number;
+  y: number;
+  radius: number;
+  strength: number;
+}
+
 export interface RainNow {
   time: number;
   view: { x: number; y: number; width: number; height: number };
@@ -81,6 +90,13 @@ export interface RainNow {
   windX: number;
   /** the hour's shade, 0 by day */
   darkness: number;
+  /** the pool's lights now: a streak that falls near one is lit by it (no pass of its own: the pool's own curve at the streak's place) */
+  lights: readonly RainLight[];
+}
+
+/** How much of a light's pool lies at a world point, 0 to 1: the pool's own ground curve at the distance in art px. */
+export function litBy(l: RainLight, x: number, y: number): number {
+  return Math.min(1, l.strength * poolGroundLevel(Math.hypot(x - l.x, y - l.y) * ART, l.radius));
 }
 
 export class PaintedRain {
@@ -110,7 +126,12 @@ export class PaintedRain {
     for (const img of this.marks) img.setVisible(false);
   }
 
-  step({ time, view, rain, windX, darkness }: RainNow): void {
+  /** How wet the air is, 0 on a dry day to 1 at the day's full rain, easing with the rain: what pollen and fireflies rest by. */
+  get wet(): number {
+    return Math.min(1, this.field.level / Math.max(this.share, 1e-6));
+  }
+
+  step({ time, view, rain, windX, darkness, lights }: RainNow): void {
     const zoom = this.scene.cameras.main.zoom;
     if (rain > 0) {
       bakeStreak(this.scene);
@@ -138,18 +159,20 @@ export class PaintedRain {
         img.vertexRoundMode = 'off';
       }
       const band = BANDS[this.now.band]!;
+      let lit = 0;
+      if (night > 0) for (let k = 0; k < lights.length; k++) lit = Math.max(lit, litBy(lights[k]!, this.now.x, this.now.y));
       img
         .setPosition(this.now.x, this.now.y)
         .setRotation(angle)
         .setScale(band.width / zoom, band.length / zoom)
-        .setAlpha(this.now.alpha * dim)
+        .setAlpha(this.now.alpha * (dim + (1 - dim) * lit))
         .setVisible(true);
     }
     const marks = f.marks;
     for (let i = 0; i < marks.length; i++) {
       const m = marks[i]!;
       let img = this.marks[i];
-      const u = (time - m.born) / MARK_LIFE;
+      const u = (time - m.born) / markLife(m.kind);
       if (!m.live || u < 0 || u >= 1) {
         img?.setVisible(false);
         continue;

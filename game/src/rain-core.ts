@@ -8,7 +8,7 @@
  * higher up is farther): the far band is denser, shorter, slower and fainter. Distances in world px, times in ms; `zoom` is screen px a world px, so lengths and speeds are
  * written in screen px and read the same at any camera.
  */
-import { LANDINGS, LANDING_PER_DROP, RAIN_DENSITY, RAIN_LIFE, RAIN_MAX, RAIN_SLANT, MARK_LIFE, type Landing } from './rain';
+import { LANDINGS, LANDING_PER_DROP, RAIN_DENSITY, RAIN_LIFE, RAIN_SLANT, MARK_LIFE, type Landing } from './rain';
 import { WIND_NONE } from './wind';
 
 /** the lean at the valley's own wind: screen px it moves sideways for each one it falls (the classic's slant) */
@@ -17,14 +17,18 @@ export const BASE_LEAN = 1 / RAIN_SLANT;
 export const LEAN_RATE = 0.00035;
 /** how fast the strength follows the day's (per ms): a rain comes in and goes out over about four seconds */
 export const EASE_MS = 4000;
-/** the rain's drops over a full 1920 x 1080 screen at full strength and the high preset (the classic's view of about 100, made finer and more of them: a streak is a quarter of the classic's size on this camera) */
-export const SCREEN_DROPS = 240;
+/** the rain's drops landing inside a full 1920 x 1080 screen at full strength and the high preset (the classic's view of about 100, made finer and more of them: a streak is a quarter of the classic's size on this camera; the manager, 19.12: 450 to 500, the extra in the far band) */
+export const SCREEN_DROPS = 480;
 /** the screen the count is told for, in screen px */
 export const SCREEN_AREA = 1920 * 1080;
 /** the share of a landing that leaves a mark, so the marks a second keep the classic's count however many streaks are drawn (the classic's drops over its own view, against this screen's) */
 export const MARK_CHANCE = (LANDING_PER_DROP * RAIN_DENSITY * 160 * 90) / SCREEN_DROPS;
-/** the marks alive at most, and a drop's life spread: no two drops fall in step */
-export const MARKS_MAX = 220;
+/** the drops alive at most (the landings spread past the view hold more than the view's own count), the marks alive at most, and a drop's life spread: no two drops fall in step */
+export const DROPS_MAX = 900;
+export const MARKS_MAX = 260;
+/** stone and earth take this many times the classic's marks (the manager, 19.12: hard to see at noon), and their mark is gone in under a third of a second; water and grass keep the classic's count and life */
+export const WET_BOOST = 2;
+export const WET_LIFE = 300;
 export const LIFE_SPREAD = 0.15;
 /** how far past the sides and the foot of the view a drop may land, as a share of the view's height */
 const PAD = 0.15;
@@ -43,9 +47,9 @@ export interface Band {
 }
 
 export const BANDS: readonly [Band, Band, Band] = [
-  { share: 0.42, alpha: 0.42, length: 0.45, width: 0.7, speed: 1000 },
-  { share: 0.34, alpha: 0.68, length: 0.65, width: 0.85, speed: 1350 },
-  { share: 0.24, alpha: 0.92, length: 0.95, width: 1, speed: 1800 },
+  { share: 0.56, alpha: 0.34, length: 0.32, width: 0.6, speed: 900 },
+  { share: 0.28, alpha: 0.64, length: 0.62, width: 0.85, speed: 1300 },
+  { share: 0.16, alpha: 0.92, length: 0.95, width: 1, speed: 1800 },
 ];
 
 /** the texture's streak length in screen px (a drop of the near band is `length` of it) */
@@ -59,8 +63,8 @@ export interface Drop {
   x: number;
   y: number;
   band: number;
-  /** it leaves a mark where it lands, if the ground takes one: chosen at birth */
-  mark: boolean;
+  /** the draw at birth that says whether it leaves a mark where it lands, once the ground is known: a mark if it is under the kind's chance (0 to 1) */
+  roll: number;
   /** 0 to 1, its own share of the band's opacity */
   gain: number;
 }
@@ -98,7 +102,7 @@ export function toward(now: number, goal: number, step: number): number {
 
 /** Drops alive over a view of `area` screen px at strength `level`. */
 export function dropsFor(area: number, level: number): number {
-  return Math.min(RAIN_MAX, Math.round((area / SCREEN_AREA) * SCREEN_DROPS * Math.max(0, level)));
+  return Math.min(DROPS_MAX, Math.round((area / SCREEN_AREA) * SCREEN_DROPS * Math.max(0, level)));
 }
 
 /** The band a share (0 to 1) of the drops falls in. */
@@ -135,6 +139,19 @@ export function dropInto(out: DropNow, d: Drop, now: number, zoom: number, lean:
   return true;
 }
 
+/** Whether a kind is hard ground, which takes the wet mark (stone and earth). */
+const wet = (kind: Landing): boolean => kind === 'ring' || kind === 'dimple';
+
+/** The share of landings on this kind that leave a mark. */
+export function markChance(kind: Landing): number {
+  return MARK_CHANCE * (wet(kind) ? WET_BOOST : 1);
+}
+
+/** How long the mark of kind index `kind` (of LANDINGS) lasts, ms. */
+export function markLife(kind: number): number {
+  return wet(LANDINGS[kind]!) ? WET_LIFE : MARK_LIFE;
+}
+
 /** The ground kind at a world point, if a drop leaves a mark there. */
 export type KindAt = (x: number, y: number) => Landing | undefined;
 
@@ -143,7 +160,7 @@ export type KindAt = (x: number, y: number) => Landing | undefined;
  * nothing stands over (a roof, a wall face, a crown: `covered`), the strength and the lean easing toward the day's.
  */
 export class RainField {
-  readonly drops: Drop[] = Array.from({ length: RAIN_MAX }, () => ({ live: false, born: 0, life: 0, x: 0, y: 0, band: 0, mark: false, gain: 1 }));
+  readonly drops: Drop[] = Array.from({ length: DROPS_MAX }, () => ({ live: false, born: 0, life: 0, x: 0, y: 0, band: 0, roll: 1, gain: 1 }));
   readonly marks: Mark[] = Array.from({ length: MARKS_MAX }, () => ({ live: false, born: 0, x: 0, y: 0, kind: 0 }));
   /** the strength and the lean now */
   level = 0;
@@ -151,6 +168,8 @@ export class RainField {
   private last = -1;
   private owed = 0;
   private markCursor = 0;
+  /** the marks made since it began (the proof rigs count by it) */
+  marksMade = 0;
   private leanSet = false;
   private seen: RainFrame['view'] = { x: 0, y: 0, width: 0, height: 0 };
 
@@ -181,7 +200,7 @@ export class RainField {
     } else this.lean = toward(this.lean, goal, LEAN_RATE * dt);
     this.level = toward(this.level, Math.max(0, Math.min(1.5, f.target)), dt / EASE_MS);
     for (const d of this.drops) if (d.live && f.now - d.born >= d.life) this.land(d);
-    for (const m of this.marks) if (m.live && f.now - m.born >= MARK_LIFE) m.live = false;
+    for (const m of this.marks) if (m.live && f.now - m.born >= markLife(m.kind)) m.live = false;
     // a camera with no view yet (the first frame of a scene) holds nothing
     if (!(f.view.width > 0 && f.view.height > 0 && f.zoom > 0)) return;
     // the landings are spread past the sides and the foot (see `born`), so more are born than the view holds: the count is told for the landings inside it
@@ -221,7 +240,7 @@ export class RainField {
     slot.y = top + rng() * (view.height / 3 + (band === 2 ? pad : 0));
     slot.band = band;
     slot.gain = 0.75 + rng() * 0.25;
-    slot.mark = rng() < MARK_CHANCE;
+    slot.roll = rng();
     return true;
   }
 
@@ -233,9 +252,9 @@ export class RainField {
   /** The drop's end: a mark where the ground takes one and nothing stands over it, inside the view. */
   private land(d: Drop): void {
     d.live = false;
-    if (!d.mark || !this.inView(d.x, d.y)) return;
+    if (d.roll >= MARK_CHANCE * WET_BOOST || !this.inView(d.x, d.y)) return;
     const kind = this.kindAt(d.x, d.y);
-    if (!kind || this.covered(d.x, d.y)) return;
+    if (!kind || d.roll >= markChance(kind) || this.covered(d.x, d.y)) return;
     // the first free slot, or the oldest's when all are taken
     let at = this.markCursor;
     for (let i = 0; i < this.marks.length; i++) {
@@ -246,6 +265,7 @@ export class RainField {
     }
     const m = this.marks[at]!;
     this.markCursor = (at + 1) % this.marks.length;
+    this.marksMade++;
     m.live = true;
     m.born = d.born + d.life;
     m.x = d.x;

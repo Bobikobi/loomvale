@@ -11,7 +11,8 @@ vi.mock('phaser', () => {
 
 const { PaintedRain, STREAK_KEY, MARKS_KEY, STREAK_DEPTH, MARK_DEPTH } = await import('../src/painted-rain');
 const { NIGHT_LAYERS } = await import('../src/light');
-const { RAIN_MAX } = await import('../src/rain');
+const { DROPS_MAX, BANDS } = await import('../src/rain-core');
+type RainLight = import('../src/painted-rain').RainLight;
 
 interface Fake {
   key: string;
@@ -22,6 +23,7 @@ interface Fake {
   x: number;
   y: number;
   rotation: number;
+  sy: number;
   vertexRoundMode?: string;
 }
 
@@ -35,9 +37,10 @@ function image(key: string, frame = 0): Fake & Record<string, unknown> {
     x: 0,
     y: 0,
     rotation: 0,
+    sy: 0,
     setOrigin: () => img,
     setDepth: (d: number) => ((img.depth = d), img),
-    setScale: () => img,
+    setScale: (_x: number, y?: number) => ((img.sy = y ?? 0), img),
     setPosition: (x: number, y: number) => ((img.x = x), (img.y = y), img),
     setRotation: (r: number) => ((img.rotation = r), img),
     setAlpha: (a: number) => ((img.alpha = a), img),
@@ -76,9 +79,9 @@ function scene() {
 const VIEW = { x: 0, y: 0, width: 160, height: 90 };
 const kindAt = (x: number) => (x < 80 ? ('ring' as const) : ('drop' as const));
 
-function play(rain: InstanceType<typeof PaintedRain>, from: number, ms: number, level: number, darkness = 0) {
+function play(rain: InstanceType<typeof PaintedRain>, from: number, ms: number, level: number, darkness = 0, lights: readonly RainLight[] = []) {
   let t = from;
-  for (; t < from + ms; t += 16) rain.step({ time: t, view: VIEW, rain: level, windX: 0.97, darkness });
+  for (; t < from + ms; t += 16) rain.step({ time: t, view: VIEW, rain: level, windX: 0.97, darkness, lights });
   return t;
 }
 
@@ -118,9 +121,9 @@ describe('a rain day', () => {
     const made = images.length;
     play(rain, t, 54000, 1);
     expect(images.length).toBeLessThanOrEqual(made + 60);
-    // a screen holds about 300 drops, landings spread past its sides: the pool is that many and never the whole of RAIN_MAX
-    expect(images.filter((i) => i.key === STREAK_KEY).length).toBeLessThan(RAIN_MAX * 0.7);
-    expect(images.filter((i) => i.key === MARKS_KEY).length).toBeLessThan(150);
+    // a screen holds about 480 drops, landings spread past its sides: the pool is that many and never the whole of DROPS_MAX
+    expect(images.filter((i) => i.key === STREAK_KEY).length).toBeLessThan(DROPS_MAX * 0.75);
+    expect(images.filter((i) => i.key === MARKS_KEY).length).toBeLessThan(200);
   });
 
   test('the drops are fainter at night and none of them hides at an hour the day does not', () => {
@@ -133,6 +136,46 @@ describe('a rain day', () => {
     const top = (imgs: Fake[]) => Math.max(...imgs.filter((i) => i.key === STREAK_KEY && i.visible).map((i) => i.alpha));
     expect(top(night.images)).toBeLessThan(top(day.images));
     expect(top(night.images)).toBeGreaterThan(0.5);
+    // about a third down away from a light (the manager, 19.12)
+    expect(top(night.images) / top(day.images)).toBeGreaterThan(0.62);
+    expect(top(night.images) / top(day.images)).toBeLessThan(0.72);
+  });
+
+  test('a streak that falls near a light is lit by it: back to the day\'s strength at its core, the night\'s a long way off', () => {
+    const { s, images } = scene();
+    const rain = new PaintedRain(s as never, kindAt, () => false);
+    const lamp: RainLight = { x: 80, y: 45, radius: 125, strength: 1 };
+    play(rain, 0, 4000, 1, 1, [lamp]);
+    const live = images.filter((i) => i.key === STREAK_KEY && i.visible);
+    const near = live.filter((i) => Math.hypot(i.x - lamp.x, i.y - lamp.y) < 3);
+    const far = live.filter((i) => Math.hypot(i.x - lamp.x, i.y - lamp.y) > 40);
+    expect(near.length).toBeGreaterThan(0);
+    expect(far.length).toBeGreaterThan(0);
+    // the same band (its length is its scale) lit and dark: the lit one is the band's own alpha, the dark one a third under
+    const band = (i: Fake) => BANDS.findIndex((b) => Math.abs(b.length / 12 - i.sy) < 1e-6);
+    const alphaOf = (xs: Fake[], b: number) => Math.max(0, ...xs.filter((i) => band(i) === b).map((i) => i.alpha));
+    let compared = 0;
+    for (let b = 0; b < BANDS.length; b++) {
+      const lit = alphaOf(near, b);
+      const dark = alphaOf(far, b);
+      if (lit === 0 || dark === 0) continue;
+      compared++;
+      expect(lit).toBeGreaterThan(dark * 1.2);
+    }
+    expect(compared).toBeGreaterThan(0);
+  });
+
+  test('the wet share follows the rain and is 0 on a dry day', () => {
+    const { s } = scene();
+    const rain = new PaintedRain(s as never, kindAt, () => false);
+    expect(rain.wet).toBe(0);
+    let t = play(rain, 0, 8000, 1);
+    expect(rain.wet).toBeGreaterThan(0.99);
+    t = play(rain, t, 1500, 0);
+    expect(rain.wet).toBeLessThan(0.95);
+    expect(rain.wet).toBeGreaterThan(0);
+    play(rain, t, 8000, 0);
+    expect(rain.wet).toBe(0);
   });
 
   test('the strokes lean with the wind and its turn is seen as a turn of the angle', () => {
@@ -141,7 +184,7 @@ describe('a rain day', () => {
     let t = play(rain, 0, 2000, 1);
     const right = images.find((i) => i.key === STREAK_KEY && i.visible)!.rotation;
     expect(right).toBeLessThan(0);
-    for (; t < 8000; t += 16) rain.step({ time: t, view: VIEW, rain: 1, windX: -0.97, darkness: 0 });
+    for (; t < 8000; t += 16) rain.step({ time: t, view: VIEW, rain: 1, windX: -0.97, darkness: 0, lights: [] });
     expect(images.find((i) => i.key === STREAK_KEY && i.visible)!.rotation).toBeGreaterThan(0);
   });
 

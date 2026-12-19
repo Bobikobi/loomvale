@@ -26,7 +26,8 @@ function fakeImage() {
     y: 0,
     setPosition: (x: number, y: number) => ((img.x = x), (img.y = y), img),
     setScale: (sx: number) => ((img.scaleX = sx), img),
-    setAlpha: () => img,
+    alpha: 1,
+    setAlpha: (a: number) => ((img.alpha = a), img),
     setDepth: () => img,
     setBlendMode: () => img,
     destroy: () => undefined,
@@ -222,5 +223,32 @@ describe('the bodies: leaves over the grove, butterflies over the meadow by day'
     const a = air(vi.fn(() => false));
     for (let t = 0; t < 3000; t += 100) a.air.step({ time: t, view: a.scene.cameras.main.worldView, night: false, darkness: 0, sources: [] });
     expect(shown(a as never).length).toBe(0);
+  });
+});
+
+describe('pollen and fireflies in the rain', () => {
+  function drift(night: boolean, wet: number, ms: number) {
+    const a = air(() => false);
+    for (let t = 0; t < ms; t += 100) a.air.step({ time: t, view: a.scene.cameras.main.worldView, night, darkness: night ? 1 : 0, sources: [], wet });
+    return a.images;
+  }
+
+  test('they are born by day (motes) and at night (fireflies) on a dry day, and none is born once it rains past half', () => {
+    for (const night of [false, true]) {
+      expect(drift(night, 0, 20_000).length).toBeGreaterThan(0);
+      expect(drift(night, 0.6, 20_000).length).toBe(0);
+    }
+  });
+
+  test('what is in the air fades with the rain: a speck is as faint as the air is dry', () => {
+    const dry = drift(false, 0, 20_000).filter((i) => i.visible);
+    expect(dry.length).toBeGreaterThan(0);
+    const top = (xs: ReturnType<typeof fakeImage>[]) => Math.max(0, ...xs.map((i) => i.alpha));
+    const a = air(() => false);
+    for (let t = 0; t < 20_000; t += 100) a.air.step({ time: t, view: a.scene.cameras.main.worldView, night: false, darkness: 0, sources: [], wet: 0 });
+    for (let t = 20_000; t < 20_200; t += 100) a.air.step({ time: t, view: a.scene.cameras.main.worldView, night: false, darkness: 0, sources: [], wet: 0.5 });
+    const half = top(a.images.filter((i) => i.visible));
+    expect(half).toBeGreaterThan(0);
+    expect(half).toBeLessThan(top(dry) * 0.6);
   });
 });

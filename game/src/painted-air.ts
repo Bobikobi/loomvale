@@ -64,6 +64,8 @@ export interface AirNow {
   shaft?: Phaser.Geom.Line;
   /** what rises from the world's fires, camp fire, quest targets and chimneys now */
   sources: readonly AirSource[];
+  /** how wet the air is, 0 dry to 1 in the day's full rain (painted-rain.ts `wet`): pollen and fireflies rest while it rains, fading with it and born no more past half */
+  wet?: number;
   /** where leaves and butterflies are born, refreshed to the view; none where the land has no tiles of that kind */
   zones?: { meadow: AirZone; grove: AirZone };
 }
@@ -336,11 +338,13 @@ export class PaintedAir {
     for (const k of [this.mote, this.dust, this.fly, ...this.bodies, ...this.sourced.values()]) for (const img of k.imgs) img?.setVisible(false);
   }
 
-  step({ time, view, night, darkness, shaft, sources, zones }: AirNow): void {
+  step({ time, view, night, darkness, shaft, sources, zones, wet = 0 }: AirNow): void {
     this.cover.step();
     const inView = (): [number, number] => [view.x + this.rng() * view.width, view.y + this.rng() * view.height];
-    this.draw(this.mote, time, !night, inView);
-    this.draw(this.fly, time, night, inView);
+    // pollen and fireflies rest while it rains: what is in the air fades with the rain, and none is born once it is past half
+    const dry = wet < 0.5;
+    this.draw(this.mote, time, !night && dry, inView, undefined, 1 - wet);
+    this.draw(this.fly, time, night && dry, inView, undefined, 1 - wet);
     this.draw(this.dust, time, !!shaft, () => shaftSpot(this.rng, [shaft!.x1, shaft!.y1, shaft!.x2, shaft!.y2], SHAFT.width * T));
     this.stepSources(time, view, darkness, sources);
     for (const b of this.bodies) this.drawBody(b, time, night, zones);
@@ -409,7 +413,7 @@ export class PaintedAir {
     }
   }
 
-  private draw({ spec, flight, imgs }: Kind, time: number, emitting: boolean, spot: () => readonly [number, number, number?], darkness?: number): void {
+  private draw({ spec, flight, imgs }: Kind, time: number, emitting: boolean, spot: () => readonly [number, number, number?], darkness?: number, fade = 1): void {
     flight.step(time, emitting, spot);
     // an ambient light is over the night's pool at every hour; a source's own only once the pool would dim it, and by day it sorts by its row
     // past 0.15 the shade is deep enough that a fire's pieces stand over it (world.ts lifts the classic ones there)
@@ -434,7 +438,7 @@ export class PaintedAir {
       img
         .setPosition(now.x, now.y)
         .setScale(now.scale / TEXELS)
-        .setAlpha(now.alpha * (dusk?.alpha ?? 1))
+        .setAlpha(now.alpha * (dusk?.alpha ?? 1) * fade)
         .setDepth(lit ? (darkness === undefined ? LIT_DEPTH : LIT_SOURCE_DEPTH) : spec.byRow ? rowDepth(piece.ground) : piece.ground + (spec.lit ? 0.02 : 0.005))
         .setVisible(!lit || !this.cover.covered(now.x, now.y, piece.ground));
     }

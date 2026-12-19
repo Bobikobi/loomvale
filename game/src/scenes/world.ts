@@ -374,6 +374,8 @@ interface Local {
 }
 
 /** Random points over the tiles of one kind that the camera sees now. */
+const NO_LIGHTS: readonly { x: number; y: number; radius: number; strength: number }[] = [];
+
 class TileZone {
   private inView: number[] = [];
 
@@ -3373,6 +3375,11 @@ export class WorldScene extends Phaser.Scene {
    */
   rainAir(): number {
     return RICH.motion && !this.room ? Math.max(0, this.rainNow) : 0;
+  }
+
+  /** The night pool's lights as it laid them last frame, none by day: a streak of rain that falls near one is lit by it (painted-rain.ts). */
+  rainLights(): readonly { x: number; y: number; radius: number; strength: number }[] {
+    return this.pool?.lastLights ?? NO_LIGHTS;
   }
 
   /** What a drop leaves where it lands at a world point: the mark of the ground's tag (`LANDING`), none where the ground takes none or off the map. */

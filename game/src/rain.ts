@@ -113,6 +113,10 @@ const INKS: Readonly<Record<string, { rgb: number; a: number }>> = {
   t: { rgb: RAIN_RGB, a: 0.55 },
   r: { rgb: RAIN_RGB, a: 0.6 },
   d: { rgb: INK, a: 0.45 },
+  /** the pale crown of a splash on hard ground */
+  p: { rgb: 0xc4ecf8, a: 0.9 },
+  /** a dark ring a little firmer than a dent's, so it reads on the pale cobbles */
+  k: { rgb: INK, a: 0.55 },
 };
 
 const MARKS: Readonly<Record<Landing, readonly string[]>> = {
@@ -124,6 +128,15 @@ const MARKS: Readonly<Record<Landing, readonly string[]>> = {
   drop: ['h...h', '.t.t.', '..r..'],
   // sand and earth: a dimple and no shine
   dimple: ['.ddd.', 'ddddd', '.ddd.'],
+};
+
+/**
+ * What a drop leaves on hard ground on the painted page, where the classic marks were hard to see at noon (the manager, 19.12): a short pale crown of two or three pixels above a small
+ * dark ring. Stone has the wider ring, earth the smaller one; water and grass keep the classic marks. Rows as MARKS.
+ */
+export const WET_MARKS: Readonly<Partial<Record<Landing, readonly string[]>>> = {
+  ring: ['.p.p.', '..p..', '.kkk.', 'k...k', '.kkk.'],
+  dimple: ['.p.p.', '.kkk.', '.k.k.', '.kkk.'],
 };
 
 function pixels(rows: readonly string[]): MarkPixel[] {
@@ -149,5 +162,11 @@ export function streakPixels(): { w: number; h: number; px: MarkPixel[] } {
 /** A landing's texture: its size and pixels. */
 export function markPixels(kind: Landing): { w: number; h: number; px: MarkPixel[] } {
   const rows = MARKS[kind];
+  return { w: Math.max(...rows.map((r) => r.length)), h: rows.length, px: pixels(rows) };
+}
+
+/** A landing's texture on the painted page: the classic's, except stone and earth, which wear the wet marks. */
+export function paintedMarkPixels(kind: Landing): { w: number; h: number; px: MarkPixel[] } {
+  const rows = WET_MARKS[kind] ?? MARKS[kind];
   return { w: Math.max(...rows.map((r) => r.length)), h: rows.length, px: pixels(rows) };
 }
