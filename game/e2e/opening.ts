@@ -361,7 +361,12 @@ class Player {
     return this.page.eval<number>(`__e2e.player().bag[${JSON.stringify(item)}] ?? 0`);
   }
 
-  /** The bag's free places as the HUD's chip shows them ("used / places"). */
+  /** The small cells one footprint of an item takes (its size, 2 x 2 when the content names none): the room a new kind of thing needs. */
+  cellsOf(item: string): Promise<number> {
+    return this.page.eval<number>(`(() => { const [w, h] = __game.bundle.items[${JSON.stringify(item)}]?.size ?? [2, 2]; return w * h; })()`);
+  }
+
+  /** The bag's free places as the HUD's chip shows them ("used / places", counted in small cells). */
   async bagRoom(): Promise<{ free: number; text: string }> {
     const text = await this.page.eval<string>(`document.querySelector('[data-load] .load-count')?.textContent ?? ''`);
     const [used, places] = text.split('/').map((n) => Number(n.trim()));
@@ -370,8 +375,8 @@ class Player {
   }
 
   /**
-   * Makes room the way a player does, through the bag window: puts pottery shards down, one press each, until `need` places are
-   * free (a dig for a whole bowl can leave seven of them, and the grove's mushrooms then have no place: the phone run on a GPU, 19.12).
+   * Makes room the way a player does, through the bag window: puts pottery shards down, one press each, until `need` small cells are
+   * free (`cellsOf` gives a thing's footprint) (a dig for a whole bowl can leave seven of them, and the grove's mushrooms then have no place: the phone run on a GPU, 19.12).
    * No state is edited; with nothing to put down the run says so.
    */
   async makeRoom(need: number, what: string, junkList: string[] = ['core/pottery-shard']): Promise<void> {
@@ -1410,7 +1415,7 @@ async function play(browser: Browser, url: string, run: Run): Promise<void> {
         await me.gather('core/wild-herbs', 'core/herb', 2);
         if ((await me.bag('core/mushroom')) < 2) {
           // the grove opens its mushrooms at 17:00: the player waits beside it, and the wait counts
-          await me.makeRoom(1, 'the grove\'s mushrooms');
+          await me.makeRoom(await me.cellsOf('core/mushroom'), 'the grove\'s mushrooms');
           await me.walkPastDusk(await page.eval<Rect>(`__e2e.slot('core/forest-mushrooms')`), 'the grove');
           await page.waitFor('__e2e.hour() >= 17 || __e2e.hour() < 5', 'the grove to cool at 17:00', 300_000);
           await me.gather('core/forest-mushrooms', 'core/mushroom', 2);
@@ -1459,7 +1464,7 @@ async function play(browser: Browser, url: string, run: Run): Promise<void> {
       for (let tries = 0; tries < 3 && (await me.bag('core/maru-coin')) < 1; tries++) {
         await page.waitFor('__e2e.nodes("core/lantern-foot")[0].ready', 'the spot under the lantern to be ready', 90_000);
         // the kernel refuses a dig with "Your bag is full." when no find fits (step.ts dig): by dusk the stew's branches and the day's finds have filled the bag again
-        await me.makeRoom(1, 'the coin under the lantern', ['core/pottery-shard', 'core/branch']);
+        await me.makeRoom(await me.cellsOf('core/maru-coin'), 'the coin under the lantern', ['core/pottery-shard', 'core/branch']);
         await me.pastDusk('the spot under the hill lantern', async () => {
           await me.walkTo({ x: spot.x, y: spot.y, w: 1, h: 1 }, 'the spot under the hill lantern');
           await me.expectPrompt(/^Dig here/, 'the spot under the hill lantern');
