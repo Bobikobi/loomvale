@@ -7188,3 +7188,9 @@ Measured, town, order A B B A: fill ms a frame 4.64, 2.61, 3.08, 7.05 (the last 
 - **Chosen:** a post-base line per fence with its `height`, turned into overlapping round feet read where the trunks are read; three fences (scarecrow ring, well L, hut rail), a save inside steps to the nearest clear tile. Test: `game/test/painted-blocks.test.ts`.
 - **Not changed:** the kernel and server read tiles only and ignore every disc, trunks too; the 3D door has no plate to attach lines to.
 - **Retry when:** a plate is re-exported (retrace). Model: Claude Sonnet 5.5 · Tree: none.
+
+## 2026-12-19 ✅ An account that crossed the halving of the cells is proved from its crossing row (public #1255)
+- **Chosen (the manager):** the server writes the crossing of kernel 0.53.0 as one adapt row that holds the state it held (no seed, no name). `proveAccount` restarts there and says from which row. Earlier rows stay and are not played again; their gold must sum to the row's.
+- **Why:** a bag full in the old cells took less than now and every step stores a layout from them, so a replay from the start cannot land. A layout in the row alone was tried first and left the cut-short steps.
+- **Phone:** an upload from before 0.53.0 must replay legally under today's rules; the state kept is the replay's own, never the phone's copy.
+- **Retry when:** another rule change breaks old rows: the same row. Model: Claude Sonnet 5.5 · Tree: none.

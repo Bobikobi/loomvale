@@ -132,13 +132,13 @@ export function replayOpening(bundle: Bundle, upload: OpeningUpload, timeMaxMs =
 
 /**
  * Whether the replay is the state the phone sent. A phone that played on a build from before the halving of the bag's cells (kernel 0.53.0,
- * DECISIONS 2026-12-19) names its kernel in the state it sends: its content tag, its kernel and the bag's layout, laid out in the old cells,
- * are the old world's, and a replay under today's rules cannot reach them, so those three are left out of both sides; every other byte
- * must land, and the state that is kept is the replay's own, never the phone's. A phone of today's kernel, or one that names none, is compared whole.
+ * DECISIONS 2026-12-19) names that kernel in the state it sends, and its copy cannot be compared item for item: it was played under the old
+ * cells, where a full bag took less than it takes now, so the same steps leave more in the bag today. For such an upload the log must still
+ * replay legally under today's rules, and the state that is kept is the replay's own, never the phone's: the phone's copy decides nothing.
+ * A phone of today's kernel, or one whose copy names none, is compared whole, as before.
  */
-function sameState(replayed: State, sent: string): boolean {
-  const whole = serialize(replayed);
-  if (whole === sent) return true;
+function phoneCopyAgrees(replayed: State, sent: string): boolean {
+  if (serialize(replayed) === sent) return true;
   let parsed: unknown;
   try {
     parsed = JSON.parse(sent);
@@ -147,15 +147,7 @@ function sameState(replayed: State, sent: string): boolean {
   }
   if (typeof parsed !== 'object' || parsed === null || Array.isArray(parsed)) return false;
   const kernel = (parsed as { kernel?: unknown }).kernel;
-  if (typeof kernel !== 'string' || !kernelBefore(kernel, SMALL_CELLS_KERNEL)) return false;
-  const bare = (value: unknown): string => {
-    const copy = structuredClone(value) as { kernel?: unknown; content?: unknown; player?: { layout?: unknown } };
-    delete copy.kernel;
-    delete copy.content;
-    if (copy.player) delete copy.player.layout;
-    return serialize(copy as unknown as State);
-  };
-  return bare(JSON.parse(whole)) === bare(parsed);
+  return typeof kernel === 'string' && kernelBefore(kernel, SMALL_CELLS_KERNEL);
 }
 
 /**
@@ -174,7 +166,7 @@ export function takeOpening(bundle: Bundle, sent: unknown, secretSeed: Seed, now
   if (typeof upload === 'string') return fresh(upload);
   const played = replayOpening(bundle, upload, caps.timeMs);
   if (typeof played === 'string') return fresh(played);
-  if (!sameState(played.state, upload.state)) return fresh('the replay does not land on the phone\'s state');
+  if (!phoneCopyAgrees(played.state, upload.state)) return fresh('the replay does not land on the phone\'s state');
   const carved = played.state.player.name;
   if (accountName !== undefined && carved !== '' && carved !== accountName) {
     return fresh(`the opening carved the name ${JSON.stringify(carved)}, the account is ${JSON.stringify(accountName)}`);

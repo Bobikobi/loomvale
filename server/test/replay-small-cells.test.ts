@@ -1,11 +1,12 @@
 /**
  * The proof of an account that crossed the halving of the bag's cells (kernel 0.53.0, DECISIONS 2026-12-19,
- * public #1255). Every step stores the bag's layout, first fit around what lay there, so the layout an account holds
- * is the history of its own cells: a state of kernel 0.52.0 holds its layout in the old, coarser cells, `adaptState`
- * doubles it at the crossing, and a replay (which starts at today's kernel and has no old cells) cannot arrive at that
- * layout by playing the rows. The server writes the crossing on the adapt row, with the kernel versions and the layout it
- * made, and the replay takes the layout from there. The layout carries no worth (the bag settles into a repack before it
- * refuses a thing, so it never changes what an account owns), and every other byte of the state is still compared.
+ * public #1255). A replay starts at today's kernel and has no old cells: a bag full in the old cells took less than it
+ * takes now, so a step cut short then plays longer today, and every step stores a layout laid out in the old cells.
+ * So the server writes the crossing as one adapt row that holds the state it held at that moment (without the secret
+ * seed), and the proof restarts from that row: the rows before it stay in the log and are not played again,
+ * `proveAccount` says from which row it proved, and everything after the row is compared token for token.
+ * The phone is the other half: an opening from a phone of before 0.53.0 must replay legally under today's rules, and the
+ * state that is kept is the replay's own, never the phone's copy.
  *
  * The accounts here are real runs through the API: today's rules play the rows before the crossing, then the
  * stored record is set back to the state a server of kernel 0.52.0 would hold (kernel, content tag, a bag arranged
@@ -21,18 +22,16 @@ import {
   type Bundle,
   type LayoutEntry,
   type State,
-  type Tile,
   bagGrid,
   itemSize,
   newState,
   placeRoom,
   publicState,
-  scaleLayout,
   serialize,
   step,
 } from '@game/kernel';
 
-import { checkAccount, createGameApi, listen, takeOpening, type AccountBooks } from '../src';
+import { checkAccount, createGameApi, listen, proveAccount, takeOpening, type AccountBooks } from '../src';
 import { loadBundle } from '../../tools/test/helpers/world.js';
 import { MemoryStore, PLAYER, SEED, STARTS, Wire, LocalPhone, playOpening } from './support/phone.js';
 
@@ -113,46 +112,55 @@ async function crossAndPlayOn(account: OldAccount): Promise<void> {
   expect(store.actionLog).toHaveLength(account.before + 1);
 }
 
+/** What the server holds in the crossing row: the stored state without its secret seed and without the character's name. */
+function withoutSeed(state: State): Omit<State, 'seed'> {
+  const { seed: _seed, ...rest } = state;
+  return { ...rest, player: { ...rest.player, name: '' } };
+}
+
 describe('an account that crossed the halving of the cells (kernel 0.53.0)', () => {
-  test('the crossing is one adapt row that names the kernels and the layout it made', async () => {
+  test('the crossing is one adapt row that names the kernels and holds the state the server held, without its seed', async () => {
     const account = await oldAccount();
-    const oldLayout = structuredClone(account.store.record.state.player.layout)!;
     await crossAndPlayOn(account);
-    const row = account.store.actionLog[account.before]!.action as Record<string, unknown>;
+    const logged = account.store.actionLog[account.before]!;
+    const row = logged.action as Record<string, unknown>;
     expect(row).toMatchObject({ kind: 'adapt', from: 'an-older-world', to: bundle.tag, fromKernel: '0.52.0', toKernel: KERNEL_VERSION });
-    expect(row.layout).toEqual(scaleLayout(oldLayout, 2));
+    expect(Object.keys(row).sort()).toEqual(['from', 'fromKernel', 'kind', 'state', 'to', 'toKernel']);
+    expect(row.state).not.toHaveProperty('seed');
+    // the name is the log's own, carried by its first action: the row must not copy it (a copy would outlive an erased account)
+    expect(account.store.record.state.player.name, 'the account has a name').not.toBe('');
+    expect((row.state as State).player.name).toBe('');
+    expect(JSON.stringify(row)).not.toContain(account.store.record.state.player.name);
+    expect(row.state).toEqual(JSON.parse(JSON.stringify(withoutSeed(account.store.record.state))));
+    expect((row.state as State).tick).toBe(logged.tick);
   });
 
-  test('its log plays again to the stored state, token for token', async () => {
+  test('its log plays again from the crossing, and says from which row it proved and how many rows before it were not played', async () => {
     const account = await oldAccount();
     await crossAndPlayOn(account);
+    const proof = proveAccount(bundle, booksOf(account.store));
+    expect(proof.problems).toEqual([]);
+    expect(proof.provedFrom).toMatchObject({ seq: account.store.actionLog[account.before]!.seq, skipped: account.before });
+    expect(proof.provedFrom!.note).toContain(`proved from seq ${proof.provedFrom!.seq}`);
     expect(checkAccount(bundle, booksOf(account.store))).toEqual([]);
   });
 
-  test('one forged gold row still fails', async () => {
-    const account = await oldAccount();
-    await crossAndPlayOn(account);
-    const forged = [...account.store.goldLedger, { deltaMg: 5_000, action: { t: 'sell', npc: 'core/trader', item: 'core/log', qty: 1 }, tick: account.store.record.state.tick }];
-    const problems = checkAccount(bundle, booksOf(account.store, { ledger: forged }));
-    expect(problems.some((p) => p.includes('no action behind it') || p.includes('the ledger sums to'))).toBe(true);
+  test('a log that never crossed is proved whole: no row to prove from', async () => {
+    const { store, wire } = await api();
+    await playOpening(wire, STARTS[2]);
+    const proof = proveAccount(bundle, booksOf(store));
+    expect(proof.problems).toEqual([]);
+    expect(proof.provedFrom).toBeUndefined();
   });
 
-  test('one forged item still fails: the replay does not land on the stored state', async () => {
+  test('the rows before the crossing are not played again: a step today\'s rules would refuse there does not matter, and is said to be unproven', async () => {
     const account = await oldAccount();
     await crossAndPlayOn(account);
-    const forged = structuredClone(account.store.record.state);
-    forged.player.bag['core/berry'] = (forged.player.bag['core/berry'] ?? 0) + 1;
-    const problems = checkAccount(bundle, booksOf(account.store, { state: forged }));
-    expect(problems.some((p) => p.includes('does not land on the stored state'))).toBe(true);
-  });
-
-  test('a layout that is not the one the crossing made is a finding too, after the crossing', async () => {
-    const account = await oldAccount();
-    await crossAndPlayOn(account);
-    const moved = structuredClone(account.store.record.state);
-    moved.player.layout = moved.player.layout!.map((e, i) => (i === 0 ? { ...e, at: [e.at[0], e.at[1] + 1] as [number, number] } : e));
-    const problems = checkAccount(bundle, booksOf(account.store, { state: moved }));
-    expect(problems.some((p) => p.includes('does not land on the stored state'))).toBe(true);
+    const log = structuredClone(account.store.actionLog);
+    log[2] = { ...log[2]!, action: { t: 'move', at: [9999, 9999] } };
+    const proof = proveAccount(bundle, booksOf(account.store, { log }));
+    expect(proof.problems).toEqual([]);
+    expect(proof.provedFrom!.skipped).toBe(account.before);
   });
 
   test('a player who walks right after the crossing is not refused, and the walk plays again with the rest', async () => {
@@ -164,7 +172,7 @@ describe('an account that crossed the halving of the cells (kernel 0.53.0)', () 
     // a phone as the client keeps it: the state it was sent, the version, and a clock that moves with the game time it reports
     const wire = new Wire(bundle, base, publicState(store.record.state), clock);
     wire.version = store.record.version;
-    // five tiles away, by the path the client would find (a neighbour found by the tile alone can lie behind a fence the kernel's step rule closes)
+    // some tiles away, by the path the client would find (a neighbour found by the tile alone can lie behind a fence the kernel's step rule closes)
     let walked = false;
     for (const [dx, dy] of [[5, 0], [-5, 0], [0, 5], [0, -5], [3, 3], [-3, -3]] as const) {
       try {
@@ -179,7 +187,36 @@ describe('an account that crossed the halving of the cells (kernel 0.53.0)', () 
     expect(walked, 'a spot some tiles away has a path').toBe(true);
     expect(store.record.state.player.at).not.toEqual([x, y]);
     expect(store.record.state.tick).toBeGreaterThan(before);
-    expect(checkAccount(bundle, booksOf(store))).toEqual([]);
+    expect(proveAccount(bundle, booksOf(store)).problems).toEqual([]);
+  });
+
+  test('one forged gold row fails: after the crossing for want of an action, and before it because those grants must sum to the gold the row holds', async () => {
+    const account = await oldAccount();
+    await crossAndPlayOn(account);
+    const tick = account.store.record.state.tick;
+    const sale = { t: 'sell', npc: 'core/trader', item: 'core/log', qty: 1 };
+    const late = proveAccount(bundle, booksOf(account.store, { ledger: [...account.store.goldLedger, { deltaMg: 5_000, action: sale, tick: tick + 10 }] }));
+    expect(late.problems.some((p) => p.includes('no action behind it'))).toBe(true);
+    const early = proveAccount(bundle, booksOf(account.store, { ledger: [...account.store.goldLedger, { deltaMg: 5_000, action: sale, tick: tick - 10 }] }));
+    expect(early.problems.some((p) => p.includes('sum to') || p.includes('the ledger sums to'))).toBe(true);
+  });
+
+  test('one forged item fails: the replay does not land on the stored state', async () => {
+    const account = await oldAccount();
+    await crossAndPlayOn(account);
+    const forged = structuredClone(account.store.record.state);
+    forged.player.bag['core/berry'] = (forged.player.bag['core/berry'] ?? 0) + 1;
+    const problems = checkAccount(bundle, booksOf(account.store, { state: forged }));
+    expect(problems.some((p) => p.includes('does not land on the stored state'))).toBe(true);
+  });
+
+  test('a layout that is not the one stored after the crossing is a finding too', async () => {
+    const account = await oldAccount();
+    await crossAndPlayOn(account);
+    const moved = structuredClone(account.store.record.state);
+    moved.player.layout = moved.player.layout!.map((e, i) => (i === 0 ? { ...e, at: [e.at[0], e.at[1] + 1] as [number, number] } : e));
+    const problems = checkAccount(bundle, booksOf(account.store, { state: moved }));
+    expect(problems.some((p) => p.includes('does not land on the stored state'))).toBe(true);
   });
 
   test('a log with no crossing row stays strict: a stored layout the replay does not reach is a finding', async () => {
@@ -191,16 +228,44 @@ describe('an account that crossed the halving of the cells (kernel 0.53.0)', () 
     expect(checkAccount(bundle, booksOf(store, { state: moved })).some((p) => p.includes('does not land on the stored state'))).toBe(true);
   });
 
-  test('a crossing row that names no layout, or a layout that is not one, is refused by the replay', async () => {
+  test('a crossing row whose state is tampered with, or is not a state, is refused or does not land', async () => {
     const account = await oldAccount();
     await crossAndPlayOn(account);
-    for (const layout of [undefined, 'a layout', [{ item: 'core/berry', at: [1.5, 0], n: 1 }], [{ item: 5, at: [0, 0], n: 1 }]]) {
+    const mutations: [string, (row: Record<string, unknown>) => void][] = [
+      ['an item added to the row\'s state', (row) => { (row.state as State).player.bag['core/berry'] = 99; }],
+      ['a string for a state', (row) => { row.state = 'a state'; }],
+      ['a state with the secret seed in it', (row) => { (row.state as Record<string, unknown>).seed = { hi: 1, lo: 2 }; }],
+      ['a state of another tick', (row) => { (row.state as State).tick += 1; }],
+      ['a name copied into the row', (row) => { (row.state as State).player.name = 'Copy'; }],
+    ];
+    for (const [name, mutate] of mutations) {
       const log = structuredClone(account.store.actionLog);
-      const row = log[account.before]!.action as Record<string, unknown>;
-      if (layout === undefined) delete row.layout; else row.layout = layout;
-      const problems = checkAccount(bundle, booksOf(account.store, { log }));
-      expect(problems.length, JSON.stringify(layout)).toBeGreaterThan(0);
+      mutate(log[account.before]!.action as Record<string, unknown>);
+      expect(proveAccount(bundle, booksOf(account.store, { log })).problems.length, name).toBeGreaterThan(0);
     }
+  });
+
+  test('no request can write the row: an adapt in an action, a movement batch or an opening is refused', async () => {
+    const account = await oldAccount();
+    await crossAndPlayOn(account);
+    const { store, base } = account;
+    const version = store.record.version;
+    const held = JSON.parse(JSON.stringify(withoutSeed(store.record.state)));
+    const row = { kind: 'adapt', from: 'x', to: 'y', fromKernel: '0.52.0', toKernel: KERNEL_VERSION, state: held };
+    const asAction = await post(base, '/action', { version, tick: store.record.state.tick, action: row });
+    expect(asAction.status).toBe(400);
+    const asMove = await post(base, '/moves', { version, moves: [row] });
+    expect(asMove.status).toBe(400);
+    const asTyped = await post(base, '/action', { version, tick: store.record.state.tick, action: { t: 'adapt', state: held } });
+    expect(asTyped.status).toBe(400);
+    expect(store.record.version).toBe(version);
+    expect(store.actionLog).toHaveLength(account.before + 1);
+    // an opening whose log names an adapt is not played: the steps are the kernel's actions only
+    const phone = new LocalPhone(bundle, SEED);
+    await playOpening(phone, STARTS[2]);
+    const upload = phone.upload();
+    const smuggled = { ...upload, log: [...upload.log, { a: { kind: 'adapt', state: held } as unknown as Action, tick: upload.log[upload.log.length - 1]!.tick + 1 }] };
+    expect(takeOpening(bundle, smuggled, SEED, 0).kept).toBe(false);
   });
 });
 
@@ -246,34 +311,51 @@ describe('a phone opening from before the crossing', () => {
     return { ...upload, seed: SEED, state: serialize(written) };
   }
 
-  test('an opening played on kernel 0.52.0 is kept: its version is in the upload, and its labels and layout are the old world\'s', async () => {
+  test('an opening played on kernel 0.52.0 is kept, and the state kept is the replay\'s own: today\'s kernel and layout, not the phone\'s', async () => {
     const upload = await oldPhoneUpload();
     expect(JSON.parse(upload.state).kernel).toBe('0.52.0');
     expect(SMALL_CELLS_KERNEL).toBe('0.53.0');
     const taken = takeOpening(bundle, upload, SEED, 0);
     expect(taken.problem).toBeUndefined();
     expect(taken.kept).toBe(true);
+    expect(taken.record.state.kernel).toBe(KERNEL_VERSION);
+    expect(taken.record.state.content).toBe(bundle.tag);
+    expect(taken.record.state.player.layout).not.toEqual((JSON.parse(upload.state) as State).player.layout);
   });
 
-  test('the same opening with one forged item is not kept', async () => {
+  test('the phone\'s copy decides nothing: a copy that holds less than the replay (an old full bag cut a step short) or more is kept as the replay\'s own state', async () => {
     const upload = await oldPhoneUpload();
-    const written = JSON.parse(upload.state) as State;
-    written.player.bag['core/berry'] = (written.player.bag['core/berry'] ?? 0) + 1;
-    expect(takeOpening(bundle, { ...upload, state: serialize(written) }, SEED, 0).kept).toBe(false);
+    const honest = takeOpening(bundle, upload, SEED, 0);
+    expect(honest.kept).toBe(true);
+    const honestBag = honest.record.state.player.bag;
+    const [item] = Object.keys(honestBag);
+    expect(item, 'the opening holds a thing in the bag').toBeDefined();
+    // the copy of a phone whose bag was full in the old cells: a unit fewer than today's rules give the same steps
+    const less = JSON.parse(upload.state) as State;
+    less.player.bag[item!] = honestBag[item!]! - 1;
+    if (less.player.bag[item!] === 0) delete less.player.bag[item!];
+    const keptLess = takeOpening(bundle, { ...upload, state: serialize(less) }, SEED, 0);
+    expect(keptLess.kept).toBe(true);
+    expect(keptLess.record.state.player.bag).toEqual(honestBag);
+    // and a copy that holds more: the same, and the kept state has none of it
+    const more = JSON.parse(upload.state) as State;
+    more.player.bag['core/berry'] = (more.player.bag['core/berry'] ?? 0) + 7;
+    more.player.gold = more.player.gold + 100;
+    const keptMore = takeOpening(bundle, { ...upload, state: serialize(more) }, SEED, 0);
+    expect(keptMore.kept).toBe(true);
+    expect(keptMore.record.state.player.bag).toEqual(honestBag);
+    expect(keptMore.record.state.player.gold).toBe(honest.record.state.player.gold);
+    expect((keptMore as { gold?: unknown }).gold).toEqual((honest as { gold?: unknown }).gold);
   });
 
-  test('naming an old version gains nothing: a log the old rules could not have produced is refused by the replay', async () => {
+  test('naming an old version gains nothing: a log the rules could not have produced is refused by the replay', async () => {
     const upload = await oldPhoneUpload();
     // a gold grant the log never earned: one forged sale at the front of a log that is otherwise real
     const forgedLog = [{ a: { t: 'sell', npc: 'core/trader', item: 'core/log', qty: 1 } as Action, tick: 1 }, ...upload.log];
     expect(takeOpening(bundle, { ...upload, log: forgedLog }, SEED, 0).kept).toBe(false);
-    // and a step that the rules of every version refuse, claimed under the old version
+    // a step that the rules refuse, claimed under the old version
     const impossible = [...upload.log, { a: { t: 'move', at: [9999, 9999] } as Action, tick: upload.log[upload.log.length - 1]!.tick + 1 }];
     expect(takeOpening(bundle, { ...upload, log: impossible }, SEED, 0).kept).toBe(false);
-    // and a state that differs from the replay anywhere but the three left out (the gold)
-    const written = JSON.parse(upload.state) as State;
-    written.player.gold = written.player.gold + 100;
-    expect(takeOpening(bundle, { ...upload, state: serialize(written) }, SEED, 0).kept).toBe(false);
   });
 
   test('an opening of today\'s kernel is compared whole: a changed layout is not kept', async () => {
