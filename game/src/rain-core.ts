@@ -48,8 +48,8 @@ export interface Band {
 
 export const BANDS: readonly [Band, Band, Band] = [
   { share: 0.56, alpha: 0.34, length: 0.32, width: 0.6, speed: 900 },
-  { share: 0.28, alpha: 0.64, length: 0.62, width: 0.85, speed: 1300 },
-  { share: 0.16, alpha: 0.92, length: 0.95, width: 1, speed: 1800 },
+  { share: 0.28, alpha: 0.82, length: 0.62, width: 0.85, speed: 1300 },
+  { share: 0.16, alpha: 1, length: 0.95, width: 1, speed: 1800 },
 ];
 
 /** the texture's streak length in screen px (a drop of the near band is `length` of it) */

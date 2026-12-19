@@ -8,7 +8,7 @@ import { ambientOf } from './ambient';
 import { RICH } from './config';
 import { NIGHT_LAYERS, RAMPS } from './light';
 import { BANDS, dropInto, markLife, newDropNow, RainField, STREAK_PX, type KindAt } from './rain-core';
-import { LANDINGS, paintedMarkPixels, RAIN_HEAD, RAIN_TAIL } from './rain';
+import { FIRST_SHARE, firstRingPixels, LANDINGS, paintedMarkPixels, RAIN_HEAD, RAIN_TAIL } from './rain';
 import { poolGroundLevel } from './light';
 import { seeded } from './flicker';
 import { AIR_PREFIX } from './idle-air';
@@ -29,6 +29,18 @@ const TAIL_RGB = RAMPS[3]![3]!;
 const HEAD_RGB = RAMPS[3]![4]!;
 /** away from every light the night's streak keeps this share of its opacity (the manager, 19.12: about a third down); a light lights the streaks that fall near it back to the day's */
 const NIGHT_ALPHA = 0.67;
+
+/**
+ * By day the streak is tinted down to a mid blue, so it keeps its contrast over bright stone, earth and grass (the manager, 19.12: over bright ground the frame nearly read as dry while
+ * over dark water it read well); the pale baked colour shows through over dark ground, and at night the tint is gone. Eight steps from the day's tint to white.
+ */
+const DAY_TINT = [0x73, 0xb8, 0xe6] as const;
+const TINT_STEPS = 8;
+export function tintOf(night: number): number {
+  const k = Math.round(night * TINT_STEPS) / TINT_STEPS;
+  const c = (v: number): number => Math.round(v + (255 - v) * k);
+  return (c(DAY_TINT[0]) << 16) | (c(DAY_TINT[1]) << 8) | c(DAY_TINT[2]);
+}
 
 const channel = (c: number, shift: number): number => (c >> shift) & 255;
 const mix = (a: number, b: number, k: number): number => Math.round(a + (b - a) * k);
@@ -53,10 +65,14 @@ function bakeStreak(scene: Phaser.Scene): void {
   tex.setFilter(Phaser.Textures.FilterMode.LINEAR);
 }
 
-/** The four marks side by side in one sheet, a frame each in the order of LANDINGS, one art px a texel. */
+/** The frame of the stone ring's first moment: the one after the kinds'. */
+export const FIRST_FRAME = LANDINGS.length;
+const RING = LANDINGS.indexOf('ring');
+
+/** The marks side by side in one sheet, a frame each in the order of LANDINGS and then the stone ring's first, one art px a texel. */
 function bakeMarks(scene: Phaser.Scene): void {
   if (scene.textures.exists(MARKS_KEY)) return;
-  const cells = LANDINGS.map((k) => paintedMarkPixels(k));
+  const cells = [...LANDINGS.map((k) => paintedMarkPixels(k)), firstRingPixels()];
   const cw = Math.max(...cells.map((c) => c.w));
   const ch = Math.max(...cells.map((c) => c.h));
   const tex = scene.textures.createCanvas(MARKS_KEY, cw * cells.length, ch);
@@ -145,6 +161,7 @@ export class PaintedRain {
     const angle = Math.atan2(-lean, 1);
     const night = Math.min(1, Math.max(0, (darkness - 0.15) / 0.35));
     const dim = 1 + (NIGHT_ALPHA - 1) * night;
+    const tint = tintOf(night);
     const drops = f.drops;
     for (let i = 0; i < drops.length; i++) {
       const d = drops[i]!;
@@ -161,6 +178,7 @@ export class PaintedRain {
       const band = BANDS[this.now.band]!;
       let lit = 0;
       if (night > 0) for (let k = 0; k < lights.length; k++) lit = Math.max(lit, litBy(lights[k]!, this.now.x, this.now.y));
+      if (img.tintTopLeft !== tint) img.setTint(tint);
       img
         .setPosition(this.now.x, this.now.y)
         .setRotation(angle)
@@ -178,12 +196,16 @@ export class PaintedRain {
         continue;
       }
       img ??= this.marks[i] = this.scene.add.image(0, 0, MARKS_KEY, m.kind).setDepth(MARK_DEPTH).setScale(1 / ART);
+      let lit = 0;
+      if (night > 0) for (let k = 0; k < lights.length; k++) lit = Math.max(lit, litBy(lights[k]!, m.x, m.y));
       img
-        .setFrame(m.kind)
+        // a stone ring shows its small first frame, then opens
+        .setFrame(m.kind === RING && u < FIRST_SHARE ? FIRST_FRAME : m.kind)
         // a mark is a thing drawn in art px, set on the art grid
         .setPosition(Math.round(m.x * ART) / ART, Math.round(m.y * ART) / ART)
         // the classic's fade, from full to a fifth
-        .setAlpha(1 - 0.8 * u)
+        // the streaks' night factor and the pool's light, so a splash is not the brightest thing on a dark square
+        .setAlpha((1 - 0.8 * u) * (dim + (1 - dim) * lit))
         .setVisible(true);
     }
   }

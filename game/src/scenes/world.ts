@@ -3775,7 +3775,8 @@ export class WorldScene extends Phaser.Scene {
     // the zones follow the camera for the painted page's bodies too (airZones), with or without the classic emitters
     if (this.meadowZone && (this.butterflies || RICH.motion)) {
       this.meadowZone.refresh(view);
-      if (this.butterflies) this.setEmitting(this.butterflies, day && this.meadowZone.count > 0);
+      // they rest in the rain, as the painted page's bodies and the fireflies do (the rain's share past half)
+      if (this.butterflies) this.setEmitting(this.butterflies, day && this.meadowZone.count > 0 && !(this.rainNow >= 0.5));
     }
     if (this.groveZone && (this.leaves || RICH.motion)) {
       this.groveZone.refresh(view);

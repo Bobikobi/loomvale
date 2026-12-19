@@ -12,6 +12,8 @@ vi.mock('phaser', () => {
 const { PaintedRain, STREAK_KEY, MARKS_KEY, STREAK_DEPTH, MARK_DEPTH } = await import('../src/painted-rain');
 const { NIGHT_LAYERS } = await import('../src/light');
 const { DROPS_MAX, BANDS } = await import('../src/rain-core');
+const { tintOf, FIRST_FRAME } = await import('../src/painted-rain');
+const { FIRST_RING, FIRST_SHARE, WET_MARKS } = await import('../src/rain');
 type RainLight = import('../src/painted-rain').RainLight;
 
 interface Fake {
@@ -24,6 +26,7 @@ interface Fake {
   y: number;
   rotation: number;
   sy: number;
+  tintTopLeft: number;
   vertexRoundMode?: string;
 }
 
@@ -38,6 +41,8 @@ function image(key: string, frame = 0): Fake & Record<string, unknown> {
     y: 0,
     rotation: 0,
     sy: 0,
+    tintTopLeft: 0xffffff,
+    setTint: (t: number) => ((img.tintTopLeft = t), img),
     setOrigin: () => img,
     setDepth: (d: number) => ((img.depth = d), img),
     setScale: (_x: number, y?: number) => ((img.sy = y ?? 0), img),
@@ -200,3 +205,58 @@ describe('a rain day', () => {
     expect(images.some((i) => i.visible)).toBe(false);
   });
 });
+
+describe('the mends of the 1:1 read (19.12)', () => {
+  test('a splash is dimmed at night as the streaks are, and lit by the pool near a light', () => {
+    const marksTop = (images: Fake[], near?: RainLight) =>
+      Math.max(0, ...images.filter((i) => i.key === MARKS_KEY && i.visible && (!near || Math.hypot(i.x - near.x, i.y - near.y) < 6)).map((i) => i.alpha));
+    const day = scene();
+    const night = scene();
+    play(new PaintedRain(day.s as never, kindAt, () => false), 0, 6000, 1, 0);
+    play(new PaintedRain(night.s as never, kindAt, () => false), 0, 6000, 1, 1);
+    expect(marksTop(night.images)).toBeLessThan(marksTop(day.images) * 0.75);
+    expect(marksTop(night.images)).toBeGreaterThan(0);
+    // under a lamp's core the splash is back at its day's strength
+    const lamp: RainLight = { x: 40, y: 45, radius: 125, strength: 1 };
+    const lit = scene();
+    play(new PaintedRain(lit.s as never, kindAt, () => false), 0, 12_000, 1, 1, [lamp, { ...lamp, x: 120 }]);
+    expect(marksTop(lit.images)).toBeGreaterThan(marksTop(night.images));
+  });
+
+  test('a stone ring is a flat ring that opens: one pale pixel in its first frame, none after', () => {
+    const pale = (rows: readonly string[]) => rows.join('').split('').filter((c) => c === 'p').length;
+    expect(pale(FIRST_RING)).toBeLessThanOrEqual(2);
+    expect(pale(WET_MARKS.ring!)).toBe(0);
+    expect(FIRST_SHARE).toBeLessThan(0.5);
+    const { s, images } = scene();
+    const rain = new PaintedRain(s as never, kindAt, () => false);
+    play(rain, 0, 8000, 1);
+    const stone = images.filter((i) => i.key === MARKS_KEY && i.visible && i.x < 80);
+    expect(stone.length).toBeGreaterThan(0);
+    expect(stone.every((i) => i.frame === FIRST_FRAME || i.frame === 0)).toBe(true);
+    expect(stone.some((i) => i.frame === FIRST_FRAME)).toBe(true);
+    expect(stone.some((i) => i.frame === 0)).toBe(true);
+  });
+
+  test('a damp spot on sand has no outline: every pixel is soft', () => {
+    const rows = WET_MARKS.dimple!;
+    expect(rows.join('')).toMatch(/^[.sm]+$/);
+  });
+
+  test('the day\'s streak is tinted to a mid blue and the tint is gone at night', () => {
+    expect(tintOf(0)).not.toBe(0xffffff);
+    expect(tintOf(1)).toBe(0xffffff);
+    const lum = (c: number) => 0.299 * (c >> 16) + 0.587 * ((c >> 8) & 255) + 0.114 * (c & 255);
+    expect(lum(tintOf(0))).toBeLessThan(lum(tintOf(0.5)));
+    const day = scene();
+    play(new PaintedRain(day.s as never, kindAt, () => false), 0, 4000, 1, 0);
+    expect(day.images.filter((i) => i.key === STREAK_KEY && i.visible).every((i) => i.tintTopLeft === tintOf(0))).toBe(true);
+  });
+
+  test('the mid and near bands are lifted on bright ground: the near one is at full strength', () => {
+    expect(BANDS[2].alpha).toBe(1);
+    expect(BANDS[1].alpha).toBeGreaterThan(0.75);
+    expect(BANDS[0].alpha).toBeLessThan(0.4);
+  });
+});
+
