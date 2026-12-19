@@ -7084,6 +7084,11 @@ The first oak ([19,13]) was never felled on the painted ground: the walker stops
 - **Trigger:** `core/first-fire` has `opens: ["core/old-bridge"]` and the purse; the restore has no inputs, so nothing mends by hand. Saves holding the old quest, the keystone or the restore load (`kernel/test/adapt.test.ts`).
 - **Found:** the bridge's right-end seam was a stub piece in the objects sheet and in `alpha-0-0.bin`, not the ground.
 - **Retry when:** the stone should return to a mended bridge. Model: Sonnet 5.5.
+## 2026-12-19 ✅ A standing caster keeps its draw while its numbers stand; the cast planes' key is no longer built every frame (speed sweep)
+- **Was:** `CastLayer.update` built a text key for every caster in reach each frame, to learn that nothing had moved.
+- **Now:** each caster keeps its last draw with the numbers it came from (`Laid`), and only a changed number makes a new one. In node, 834 casters, median: by day 0.26 ms before, 0.13 after; by night no gain (0.13-0.15 both), where the light lookup is the cost.
+- **Same picture:** over 900 steps by day and night the planes are painted on the same frames with the same draws as by the old key (`cast-layer-kept.test.ts`); leaving out any of ten compared numbers fails the test.
+- **Open:** the browser's B6.3 row, not measured yet. **Retry when:** the night's light lookup is to be kept too. Model: Opus 5.5.
 ## 2026-12-19 ✅ The foot shade of the painted pieces asks only the feet in a shadow's own columns, and the cast sun is kept for its minute (speed sweep)
 - **Was:** once a game minute `shadeObjects` tested all 653 x 653 pieces and the sun table was read and sorted again for every low piece: 5.5-13 ms on one frame, median (CPU profiles, 16-17.12).
 - **Now:** the feet are sorted by column once (`painted-foot-shade.ts`). Valley: 408,036 pairs a minute before, 13,314 after.

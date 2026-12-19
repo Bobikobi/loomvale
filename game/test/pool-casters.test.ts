@@ -666,21 +666,91 @@ describe('a steady piece is keyed by the lights that can reach it (#1204, F: the
     expect(keyOf(110 + Math.floor(r) + 30 + 2 * CASTER_LIGHT.heldAhead)).toBe(keyOf(900));
     expect(keyOf(110 + Math.floor(r) - 40)).not.toBe(keyOf(900));
   });
-  test('a held light is read from where its pool lies, ahead of it: a lying piece just past the plain reach is in its key, and out of a standing lamp\'s', () => {
-    // the pool of a held light lies `ahead` art px down from the flame, so on the ground it comes 2 x ahead nearer a piece below it
+  test('a held light is read from its pool\'s place: `ahead` turns the shade, it does not move the level, so a piece past R is out of its key (parity below)', () => {
     const at = (held: boolean) => {
-      const L = { kind: 'lantern', R: 100, x: 110, y: 0, high: 20, ...(held ? { held: true, hand: { high: 20, ahead: CASTER_LIGHT.heldAhead } } : {}) } as unknown as CasterLight;
-      // a piece lying half way (ahead past R + 16) down the ground is reached by the pool that lies ahead, not by the flame's own place
+      const L = { kind: 'lantern', R: 100, x: 110, y: 0, ...(held ? { held: true, hand: { high: 20, ahead: CASTER_LIGHT.heldAhead } } : { high: 20 }) } as unknown as CasterLight;
+      // a piece lying 117 + ahead art px down the ground: past R + 1 for a held light, within R + 16 + 1 for a lamp (its own light on a post)
       const y0 = (117 + CASTER_LIGHT.heldAhead) * SQUASH;
       return steadyKeyFor({ all: [L], parts: ['P'], tail: 'g' }, { x0: 100, x1: 120, y0, y1: y0 + 10, foot: y0 + 10 }, true);
     };
-    expect(at(true)).toBe('P|g');
+    expect(at(true)).toBe('|g');
     expect(at(false)).toBe('|g');
+    const near = (held: boolean) => {
+      const L = { kind: 'lantern', R: 100, x: 110, y: 0, ...(held ? { held: true, hand: { high: 20, ahead: CASTER_LIGHT.heldAhead } } : { high: 20 }) } as unknown as CasterLight;
+      const y0 = 108 * SQUASH;
+      return steadyKeyFor({ all: [L], parts: ['P'], tail: 'g' }, { x0: 100, x1: 120, y0, y1: y0 + 10, foot: y0 + 10 }, true);
+    };
+    expect(near(true)).toBe('|g');
+    expect(near(false)).toBe('P|g');
   });
   test('a window\'s own light is always in the key of its house, and the tail stays', () => {
     const s = (x: number) => steadyLights([{ kind: 'window', x, y: 900, of: 7 }], base, 1, 'g');
     expect(steadyKeyFor(s(5000), near)).not.toBe(steadyKeyFor(s(5001), near));
     expect(steadyKeyFor(s(5000), near).endsWith('|g')).toBe(true);
+  });
+});
+
+describe('a light the key of a piece leaves out changes no texel of its fill (#1204, the held lantern at the edge)', () => {
+  const W = 96;
+  const H = 48;
+  const dome = (mx: number, my: number): [number, number, number] => {
+    const u = ((mx + 0.5) / (W / 2)) - 1;
+    const v = ((my + 0.5) / (H / 2)) - 1;
+    const z = Math.sqrt(Math.max(0.05, 1 - u * u - v * v));
+    const l = Math.hypot(u, -v, z);
+    return [u / l, -v / l, z / l];
+  };
+  const inside = (x: number, y: number) => ((x + 0.5) / (W / 2) - 1) ** 2 + ((y + 0.5) / (H / 2) - 1) ** 2 <= 1;
+  const R = poolRadiusArt();
+  const light = (x: number, y: number, extra: Partial<CasterLight> = {}): CasterLight => ({ x, y, R, held: false, ...extra });
+  const fill = (r: ReturnType<typeof rasterCaster>, lights: CasterLight[]) => lightBody(r, readyLights(r, lights)).share;
+  const bounds = (r: ReturnType<typeof rasterCaster>) => ({ x0: r.x, x1: r.x + r.w, y0: r.y, y1: r.y + r.h, foot: r.foot });
+  for (const lying of [false, true]) {
+    test(`${lying ? 'a lying' : 'a standing'} body: a held lantern the key leaves out gives the texels of the fill without it, at every place round the edge`, () => {
+      const r = rasterCaster(view(W, H, 200, 200), sheet(W, H, dome, inside), 4, 0, 0);
+      if (lying) (r as { lying: boolean }).lying = true;
+      const fire = light(150, 250);
+      let left = 0;
+      let kept = 0;
+      for (let dist = 0; dist <= R + 40; dist += 3) {
+        for (const ang of [0, 0.7, 1.6, 2.4, 3.1, 4, 5]) {
+          const lantern = light(Math.round(r.cx + Math.cos(ang) * dist), Math.round(r.foot + Math.sin(ang) * dist), { held: true, hand: { high: CASTER_LIGHT.heldHigh, ahead: CASTER_LIGHT.heldAhead } });
+          const key = steadyKeyFor({ all: [fire, lantern], parts: ['F', 'L'], tail: 'g' }, bounds(r), lying);
+          const withIt = fill(r, [fire, lantern]);
+          const without = fill(r, [fire]);
+          if (!key.split('|')[0]!.split(';').includes('L')) {
+            left++;
+            for (let k = 0; k < r.w * r.h; k++) if (r.mask[k]) expect(withIt[k]).toBe(without[k]);
+          } else kept++;
+        }
+      }
+      expect(left).toBeGreaterThan(20);
+      expect(kept).toBeGreaterThan(20);
+    });
+  }
+  test('a lamp with a head on a post (own light, post = true) the key leaves out changes no texel either', () => {
+    const r = rasterCaster(view(W, H, 200, 200), sheet(W, H, dome, inside), 4, 0, 0);
+    const fire = light(150, 250);
+    let left = 0;
+    for (let dist = 0; dist <= R + 60; dist += 4) {
+      for (const ang of [0, 1.1, 2.3, 3.14, 4.2, 5.5]) {
+        const lamp = light(Math.round(r.cx + Math.cos(ang) * dist), Math.round(r.foot + Math.sin(ang) * dist), { high: 20 });
+        const key = steadyKeyFor({ all: [fire, lamp], parts: ['F', 'L'], tail: 'g' }, bounds(r));
+        if (key.split('|')[0]!.split(';').includes('L')) continue;
+        left++;
+        const withIt = lightBody(r, readyLights(r, [fire, lamp], true)).share;
+        const without = lightBody(r, readyLights(r, [fire], true)).share;
+        for (let k = 0; k < r.w * r.h; k++) if (r.mask[k]) expect(withIt[k]).toBe(without[k]);
+      }
+    }
+    expect(left).toBeGreaterThan(10);
+  });
+  test('a lamp with a head keeps its own light on its post: in the key within a quarter tile past its radius', () => {
+    const r = rasterCaster(view(W, H, 200, 200), sheet(W, H, dome, inside), 4, 0, 0);
+    const lamp = light(r.x + r.w + 1 + R + 8, r.foot, { high: 20 });
+    expect(steadyKeyFor({ all: [lamp], parts: ['L'], tail: 'g' }, bounds(r))).toBe('L|g');
+    const held = light(r.x + r.w + 1 + R + 8, r.foot, { held: true });
+    expect(steadyKeyFor({ all: [held], parts: ['L'], tail: 'g' }, bounds(r))).toBe('|g');
   });
 });
 
