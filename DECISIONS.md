@@ -7134,8 +7134,8 @@ Measured, town, order A B B A: fill ms a frame 4.64, 2.61, 3.08, 7.05 (the last 
 - **Was:** on the painted land each night frame drew three whole-view pictures: the light layer's empty `pools`, its `heads` (the glows) and the pool's black fill.
 - **Now:** `pools` is skipped while no light uses it, `heads` is cropped to one box round all glows, and the black fill covers one box round the lit places. `hold=wholelights` is the old way in the same build.
 - **Limit:** one box: spread lamps save little.
-- **Same picture:** 0 px against `wholelights` at town night and town 18:30. **Corrected (#1525):** the camp's 0 px was taken at the bridge; taken again, it differs no more than one build's own runs. **Open:** the saving, timed at night.
-- **Retry when:** a light off the painted ground shares the view: then `pools` is drawn again. Model: Opus 5.5.
+- **Same picture:** 0 px against `wholelights` at town night and town 18:30. **Corrected (#1525):** the camp's 0 px was taken at the bridge; retaken, it differs only as one build's runs do. **Open:** the saving.
+- **Retry when:** a light off the painted ground shares the view (`pools` returns). Model: Opus 5.5.
 ## 2026-12-19 ❌ A skeleton's cast shadow with holes between the bones is not built: at 1:1 no holes read (track #1204)
 - **Tried:** the torch and pool shadow keeps the skeleton's gaps (`hold=skelb`, `hold=skelc`: the figure's shade plus a bone mask); stills at 1:1 beside a ground fire and a lamp.
 - **Result:** lit share inside the shadow's outline (flicker +-5 points), below a fire: off 0 / b 38 / c 51 %; at its left: 0 / 13 / 6 %. Neither reads as holes.
