@@ -7103,10 +7103,10 @@ The first oak ([19,13]) was never felled on the painted ground: the walker stops
 - **Why parked (measured):** the GPU is bound by pixels (half canvas: about 97% of GPU work scales with pixels), so a draw count guards only the main thread's submit cost.
 - **Retry when:** the one-batch step has brought the draws to 200-300 a frame, where a 10% band means something. Code kept in #1463 (draft). Model: Sonnet 5.5.
 ## 2026-12-19 ✅ The painted valley's rain is two pooled image layers at fixed depths, not particles (track #1307, valley-rain)
-- **Chosen:** `rain-core.ts` (pure: drops and marks in reused slots, lean eased through vertical) and `painted-rain.ts` (one streak texture over the night, one mark atlas over the ground, both `fx-air-`), in three depth bands, marks only where the ground kind takes one and nothing stands over the point; none in a room, with motion off or on a dry day.
-- **Result:** marks on the right kind at 20 of 20 points in every still; a rain frame is 2 batches, draw calls within the machine's wander; no allocation per drop (slots are the same objects after 20 s); a dry day differs from develop by 0 px (scenes a and b, 30 frames).
-- **Why:** pooled images keep the cost in counts, not particles; the look was judged by the manager on stills at 1:1 (the day streak takes the night's pale tone, the mid blue was lost on cobbles).
-- **Retry when:** `frame:gate` on `town-rain` shows a dear rain frame: the far band moves into one tiled scrolling quad. Model: Sonnet 5.5. PR #1522.
+- **Chosen:** `rain-core.ts` (pure: drops and marks in reused slots) and `painted-rain.ts` (a streak texture over the night, a mark atlas over the ground, both `fx-air-`); marks only where the ground kind takes one and nothing stands over the point; none in a room, with motion off or on a dry day.
+- **Result:** marks on the right kind at 20 of 20 points in every still; a rain frame is 2 batches; no allocation per drop; a dry day differs from develop by 0 px (scenes a and b, 30 frames).
+- **Why:** pooled images keep the cost countable; the manager judged the look on stills at 1:1 (the mid blue was lost on cobbles, so the day streak takes the night's pale tone).
+- **Retry when:** `frame:gate` on `town-rain` shows a dear rain frame: the far band moves into one tiled scrolling quad. Sonnet 5.5, PR #1522.
 ## 2026-12-19 ❌ One composite pass for the grade, dark frame, cloud shade, night gain and fog is not built (speed sweep, by reading)
 - **Why not, 1:** little is left to join. The dark frame is not drawn on the painted land; the cloud shade lies under walls and people, and lamp light and flames are added over the night gain, so neither can move to the end with the same picture.
 - **Why not, 2:** the fog inside the grade saves only the fog's own blend over the view, 1.2-1.5 Mcycles at most (estimate; the bar is 1.5), and the card's 8-bit rounding between the two would have to be copied, so an equal picture cannot be promised.
