@@ -20,7 +20,7 @@ describe('the core content', () => {
     expect(Object.keys(legs).sort()).toEqual([...Object.keys(b.pockets), ...LADDER_QUESTS].sort());
     for (const leg of Object.values(legs)) expect(leg.steps).toBeGreaterThan(0);
     for (const p of Object.keys(b.pockets)) expect(legs[p]!.to).toBe('core/old-bridge');
-    expect(pays['core/fix-the-bridge']).toEqual({ gold_mg: 30000, rep: 0 });
+    expect(pays['core/first-fire']).toEqual({ gold_mg: 30000, opens: ['core/old-bridge'], rep: 0 });
   });
 
   it('matches the committed lock, which is what "pnpm world:lock" writes', () => {
@@ -66,12 +66,12 @@ describe('a content folder with a lock of its own', () => {
 
   it('refuses a changed pay, read from the quest file, and is read by pnpm check', () => {
     write(() => {});
-    const quest = join(root, 'core', 'quests', 'fix-the-bridge.json');
+    const quest = join(root, 'core', 'quests', 'first-fire.json');
     const json = JSON.parse(readFileSync(quest, 'utf8'));
     json.quest.reward.gold_mg = 45000;
     writeFileSync(quest, JSON.stringify(json, null, 2));
-    const lines = lockLines(runCheck(root).issues).filter((i) => i.message.includes('core/fix-the-bridge'));
+    const lines = lockLines(runCheck(root).issues).filter((i) => i.message.includes('core/first-fire'));
     expect(lines).toHaveLength(1);
-    expect(lines[0]!.message).toContain('the lock says {"gold_mg":30000,"rep":0}');
+    expect(lines[0]!.message).toContain('the lock says {"gold_mg":30000,"opens":["core/old-bridge"],"rep":0}');
   });
 });

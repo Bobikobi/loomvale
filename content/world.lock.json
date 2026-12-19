@@ -65,13 +65,13 @@
       "rep": 0
     },
     "core/first-fire": {
+      "gold_mg": 30000,
+      "opens": [
+        "core/old-bridge"
+      ],
       "rep": 0
     },
     "core/first-pickings": {
-      "rep": 0
-    },
-    "core/fix-the-bridge": {
-      "gold_mg": 30000,
       "rep": 0
     },
     "core/glint-by-the-bridge": {

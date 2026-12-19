@@ -23,7 +23,7 @@ describe('which animation a work plays', () => {
     const b = loadBundle();
     expect(resourceKind(b.resources['core/oak-trees']!)).toBe('fell');
     expect(resourceKind(b.resources['core/fallen-logs']!)).toBe('fell');
-    expect(resourceKind(b.resources['core/keystone']!)).toBe('pick');
+    expect(resourceKind(b.resources['core/bank-herbs']!)).toBe('pick');
     // stone is mined: it works with no tool (DECISIONS.md, 2026-10-25)
     expect(resourceKind(b.resources['core/river-stones']!)).toBe('mine');
     expect(resourceKind({ work: 'mine', tool: undefined })).toBe('mine');

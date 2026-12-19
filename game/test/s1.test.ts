@@ -27,8 +27,8 @@ describe('the stage-1 client', () => {
     s1.visit('core/berry');
     s1.pickup('core/berry');
     s1.pickup('core/berry');
-    s1.stop('core/fix-the-bridge');
-    s1.stop('core/fix-the-bridge');
+    s1.stop('core/first-fire');
+    s1.stop('core/first-fire');
     expect(calls.map(([p]) => p)).toEqual(['visit', 'pickup', 'stop']);
   });
 

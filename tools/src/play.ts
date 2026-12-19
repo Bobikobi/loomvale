@@ -20,7 +20,7 @@ const STEPS: readonly (readonly [number, number])[] = [
 ];
 
 /** The opening chain teaches each verb by repetition; G2 and G4 apply after it. */
-export const OPENING_QUESTS: ReadonlySet<string> = new Set(['core/fix-the-bridge', 'core/first-fire', 'core/into-town']);
+export const OPENING_QUESTS: ReadonlySet<string> = new Set(['core/first-fire', 'core/into-town']);
 
 /**
  * The opening as the content names it: the shared chain, and each wake

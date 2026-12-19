@@ -26,7 +26,7 @@ async function sale() {
   const state = local.state;
   state.player.attrs.might = 100;
   state.player.restored = ['core/old-bridge'];
-  state.player.quests['core/fix-the-bridge'] = 'done';
+  state.player.quests['core/first-fire'] = 'done';
   const trader = Object.keys(bundle.npcs).sort().find(id => {
     const shop = bundle.npcs[id]!.shop;
     return shop && bundle.shops[shop]?.buys;
