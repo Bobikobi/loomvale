@@ -20,7 +20,7 @@ for d in sys.argv[1:]:
             m = inner[ys, xs]
             if not m.any():
                 nb = op[ys, xs].sum() - 1
-                if nb <= 1: out[y, x] = 0; rem += 1     # a lone speck or a tip of one pixel
+                if nb == 0: out[y, x] = 0; rem += 1     # a lone speck (a thin line's tip is kept)
                 continue
             if lum[y, x] - lum[ys, xs][m].mean() > STEP:
                 out[y, x, :3] = np.median(a[ys, xs, :3][m], axis=0).astype(np.uint8); rec += 1

@@ -16,7 +16,7 @@ import { clipNumbersPath, type ClipEntry, type ClipTable } from './adapters';
 import { failedGates, type ClipNumbers } from './clip-score';
 
 interface ClipJson {
-  gate_a?: string; gate_b?: string; gate_c?: string; gate_e?: string; gate_g?: string; gate_h?: string;
+  gate_a?: string; gate_b?: string; gate_c?: string; gate_e?: string; gate_g?: string;
   a_spread_after?: number; a_bob_px?: number; b_identity_max?: number; c_upright_dev_max?: number;
   e_close?: number; e_step_max?: number; e_loop_from?: number;
   g_foot?: { art?: number; needs?: Record<string, number> };

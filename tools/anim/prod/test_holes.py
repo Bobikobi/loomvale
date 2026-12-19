@@ -63,6 +63,11 @@ class Holes(unittest.TestCase):
         a = on128(rgb); a[24:104, 34:94, 3] = 255; a[24 + 45:24 + 55, 34 + 30:34 + 34, 3] = 0
         self.assertEqual(gates.holes([a], [on128(rgb)], PLATE), [0])
 
+    def test_grey_in_the_upper_half_is_paint_not_shadow(self):
+        rgb = sheet(); rgb[14:18, 30:34] = (122, 121, 117)   # a grey beard pixel block 60 under the plate, high on the figure
+        a = on128(rgb); a[24 + 14:24 + 18, 34 + 30:34 + 34, 3] = 0
+        self.assertEqual(gates.holes([a], [on128(rgb)], PLATE), [16], "a cast shadow lies low: grey up there is paint")
+
     def test_dark_neutral_paint_is_paint(self):
         rgb = sheet(); rgb[45:55, 30:34] = (30, 30, 30)     # a pupil or ink lost
         a = on128(rgb); a[24 + 45:24 + 55, 34 + 30:34 + 34, 3] = 0

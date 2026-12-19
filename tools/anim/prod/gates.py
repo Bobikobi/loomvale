@@ -201,19 +201,31 @@ def enclosed_clear(a, thr=128):
 HOLE_LIGHT_MAX, HOLE_SHADOW_MAX, HOLE_CHROMA_MAX = 28, 100, 9
 
 
-def plate_like(src, plate):
-    """True where a source pixel is the sheet's own ground: its flat plate colour (a lightness band, little chroma) or its flat cast shadow
-    (a neutral darker tone, at most HOLE_SHADOW_MAX under the plate). Anything else on a cell is paint."""
+def plate_like(src, plate, shadow_rows=None):
+    """True where a source pixel is the sheet's own ground: its flat plate colour (little chroma, lightness within HOLE_LIGHT_MAX of the plate either way), or,
+    on the rows `shadow_rows` allows (a boolean per row), its flat cast shadow (neutral, up to HOLE_SHADOW_MAX darker). A cast shadow lies on the ground, so the
+    lower half of the figure only: a grey beard, grey hair or a dark pupil higher up is paint. Anything else on a cell is paint."""
     dv = src[..., :3].astype(float) - np.asarray(plate, float)
     lum = dv.mean(2)
-    return (np.abs(dv - lum[..., None]).max(2) <= HOLE_CHROMA_MAX) & (lum >= -HOLE_SHADOW_MAX) & (lum <= HOLE_LIGHT_MAX)
+    neutral = np.abs(dv - lum[..., None]).max(2) <= HOLE_CHROMA_MAX
+    shadow = np.ones(lum.shape[0], bool) if shadow_rows is None else np.asarray(shadow_rows, bool)
+    return neutral & (lum <= HOLE_LIGHT_MAX) & ((lum >= -HOLE_LIGHT_MAX) | ((lum >= -HOLE_SHADOW_MAX) & shadow[:, None]))
+
+
+def unexplained_holes(frame, src, plate):
+    """The transparent pixels the body of `frame` encloses whose source pixel is paint (a boolean mask); the cast shadow is accepted only in the figure's lower half."""
+    rows = np.flatnonzero((frame[..., 3] >= 128).any(1))
+    shadow = np.zeros(frame.shape[0], bool)
+    if len(rows):
+        shadow[(rows[0] + rows[-1]) // 2:] = True
+    return enclosed_clear(frame) & ~plate_like(src, plate, shadow)
 
 
 def holes(frames, srcs, plate):
     """Gate (h): the keyed cell must not be see-through where the source cell has paint. Per frame: the transparent pixels the body encloses whose
     source pixel is not the plate's own ground or shadow. More than 0 in any frame is a FAIL (a near-white beard or bone lost to a light-ground key)."""
-    per = [int((enclosed_clear(f) & ~plate_like(s, plate)).sum()) for f, s in zip(frames, srcs)]
-    return per
+    assert len(frames) == len(srcs), f"{len(srcs)} source cells for {len(frames)} frames"
+    return [int(unexplained_holes(f, s, plate).sum()) for f, s in zip(frames, srcs)]
 
 
 def run(frames, ref, *, air=(), bend=(), loop=False, loop_from=0, no_resnap=False, key_range=None, effect=(), anchor_x=False, gait=None, fit=None, src=None):

@@ -83,11 +83,7 @@ def fill_enclosed(cell, src, plate):
     """After the reduction: a transparent pixel the body encloses, whose source pixel is paint (not the plate's ground or flat shadow), is body:
     it takes the source pixel's colour. A box-filtered sliver between hair and hood is one such pixel. Returns (cell, how many)."""
     import gates
-    pl = np.asarray(plate, float)
-    dv = src[..., :3].astype(float) - pl
-    lum = dv.mean(2)
-    plate_like = (np.abs(dv - lum[..., None]).max(2) <= gates.HOLE_CHROMA_MAX) & (lum >= -gates.HOLE_SHADOW_MAX) & (lum <= gates.HOLE_LIGHT_MAX)
-    h = gates.enclosed_clear(cell) & ~plate_like
+    h = gates.unexplained_holes(cell, src, plate)
     out = cell.copy()
     out[h, :3] = src[h, :3]; out[h, 3] = 255
     return out, int(h.sum())

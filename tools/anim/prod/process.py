@@ -80,15 +80,19 @@ def main(argv=None):
     files = expand(a.src); drop = set(ints(a.drop))
     files = [f for i, f in enumerate(files) if i not in drop]
     frames = [gates.load(f) for f in files]
+    sfiles = None
+    if a.src_cells:
+        sfiles = [f for i, f in enumerate(expand([a.src_cells])) if i not in drop]
+        assert len(sfiles) == len(frames), f"--src-cells holds {len(sfiles)} cells for {len(frames)} frames"
     if a.pingpong >= 0:
+        if sfiles:
+            sfiles = sfiles + sfiles[-2:a.pingpong:-1]
         frames = frames + frames[-2:a.pingpong:-1]
         a.loop, a.loop_from = True, a.pingpong
     kr = key_range(a.kept, a.race, a.keys) if a.keys else (tuple(ints(a.keyrange)) if a.keyrange else None)
     src = None
-    if a.src_cells:
-        sf = [f for i, f in enumerate(expand([a.src_cells])) if i not in drop]
-        assert len(sf) == len(frames), f"--src-cells holds {len(sf)} cells for {len(frames)} frames"
-        src = ([gates.load(f) for f in sf], json.loads((Path(a.src_cells) / "plate.json").read_text())["plate"])
+    if sfiles:
+        src = ([gates.load(f) for f in sfiles], json.loads((Path(a.src_cells) / "plate.json").read_text())["plate"])
     fr, m = gates.run(frames, ref, air=ints(a.air), bend=ints(a.bend), effect=ints(a.effect), loop=a.loop, loop_from=a.loop_from, no_resnap=a.no_resnap, anchor_x=a.anchor_x, key_range=kr, gait=a.gait, fit=a.fit, src=src)
     name = f"{a.motion}-{a.view}" + (f"-{a.variant}" if a.variant else "")
     d = Path(a.out) / a.race / name
