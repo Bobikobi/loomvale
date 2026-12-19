@@ -2,8 +2,8 @@ import { Script } from 'node:vm';
 import { describe, expect, test } from 'vitest';
 
 import { checkFeel, hitchesOf, type FeelLog } from '../src/clip-gate-feel';
-import { buildLog, LEG_MS, MAX_BLOCKED, MINUTE, RECORDER, routeFault, ROUTE, SEED_QUERY, standFault, START_OFFSETS, type Capture } from '../src/feel-record';
-import { CROSS_STOPS, DEFAULT_SCENE, SCENE_NAMES, SCENES, SceneFault, crossFault, parseScenes, placeTile, sceneOf, settleScene, startsAround, tileOfArt, type Scene } from '../src/feel-scenes';
+import { buildLog, LEG_MS, MAX_BLOCKED, MINUTE, parseArgs as parseFeelArgs, RECORDER, routeFault, ROUTE, SEED_QUERY, standFault, START_OFFSETS, type Capture } from '../src/feel-record';
+import { CROSS_STOPS, DEFAULT_SCENE, SCENE_NAMES, SCENES, SceneFault, crossFault, parseScenes, placeTile, sceneOf, settleScene, startsAround, tileOfArt, underClouds, type Scene } from '../src/feel-scenes';
 import { hitchLine, parseArgs, type Hitch } from '../src/frame-gate';
 import { KNOWN_SCENES, recordOptionsOf } from '../src/measure-queue';
 
@@ -55,6 +55,17 @@ describe('the scene table', () => {
     expect(CROSS_STOPS.length).toBeGreaterThanOrEqual(4);
     // every scene holds the same weather
     for (const n of SCENE_NAMES) expect(SCENES[n].query.startsWith('&sky=clear&cloud=0')).toBe(true);
+  });
+
+  test('the clouds are off unless asked for, and then change the sky alone', () => {
+    expect(parseFeelArgs([])).toMatchObject({ clouds: false, scene: DEFAULT_SCENE });
+    expect(parseFeelArgs(['--clouds', '--scene', 'meadow-wind'])).toMatchObject({ clouds: true, scene: 'meadow-wind' });
+    for (const n of SCENE_NAMES) {
+      const { query, ...rest } = underClouds(SCENES[n]);
+      expect(query).toBe(SCENES[n].query.replace('cloud=0', 'cloud=2'));
+      expect(rest).toEqual((({ query: _q, ...r }) => r)(SCENES[n]));
+      expect(SCENES[n].query).toContain('cloud=0');
+    }
   });
 
   test('every page-side expression of every scene is valid script', () => {

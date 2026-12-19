@@ -2,7 +2,7 @@
  * The recorder of the frame-time gate (queue frame-time-gate, step 2): the built game in headless Chromium on a fixed valley route, written as the
  * real-time game-feel log that `pnpm clip:gate <clip.mp4> --feel <log>` reads (tools/src/clip-gate-feel.ts has the format and the bars).
  *
- *   [E2E_GPU=1] pnpm feel:record [--out FILE] [--dist DIR] [--runs N] [--scene town-noon|town-night|woods-torch-night|meadow-wind|cross-valley]
+ *   [E2E_GPU=1] pnpm feel:record [--out FILE] [--dist DIR] [--runs N] [--scene town-noon|town-night|woods-torch-night|meadow-wind|cross-valley] [--clouds]
  *
  * `--scene` names the place and hour (tools/src/feel-scenes.ts has them, and what each one measures); the default `town-noon` is the route the gate has always walked, unchanged. The log names its
  * scene, and her standing height in it is read off the build's own sprite, not from the repo's constant, so a build at another size reads its own share.
@@ -33,7 +33,7 @@ import { T } from '../../game/src/config';
 import { LIGHT_STEP_MS } from '../../game/src/route-run';
 import { boxFree, type Disc } from '../../game/src/walking';
 import { checkFeel, type FeelFrame, type FeelInput, type FeelLog } from './clip-gate-feel';
-import { CROSS_STOPS, DEFAULT_SCENE, SCENE_NAMES, SCENES, SceneFault, SKY_QUERY, SQUARE_STARTS, crossFault, placeTile, sceneOf, settleScene, type Scene } from './feel-scenes';
+import { CROSS_STOPS, DEFAULT_SCENE, SCENE_NAMES, SCENES, SceneFault, SKY_QUERY, SQUARE_STARTS, crossFault, placeTile, sceneOf, settleScene, underClouds, type Scene } from './feel-scenes';
 
 export type Key = 'ArrowUp' | 'ArrowDown' | 'ArrowLeft' | 'ArrowRight';
 export interface RouteEvent {
@@ -354,6 +354,8 @@ export interface RecordOptions {
   label?: string;
   /** the scene walked (feel-scenes.ts), default `town-noon`: today's route in the town square at noon */
   scene?: string;
+  /** the scene under drifting clouds in place of the bare sky (default off) */
+  clouds?: boolean;
 }
 
 const RENDERER = `(() => { const c = document.createElement('canvas'); const gl = c.getContext('webgl'); if (!gl) return 'no webgl'; const e = gl.getExtension('WEBGL_debug_renderer_info'); return e ? gl.getParameter(e.UNMASKED_RENDERER_WEBGL) : 'unknown'; })()`;
@@ -381,6 +383,7 @@ export async function recordFeel(o: RecordOptions): Promise<FeelLog & { meta: Re
   let scene: Scene;
   try {
     scene = sceneOf(o.scene ?? DEFAULT_SCENE);
+    if (o.clouds) scene = underClouds(scene);
   } catch (err) {
     throw new FeelRunError((err as Error).message);
   }
@@ -546,11 +549,12 @@ interface Args {
   dist: string;
   runs: number;
   scene: string;
+  clouds: boolean;
 }
 
-function parseArgs(argv: readonly string[]): Args | string {
+export function parseArgs(argv: readonly string[]): Args | string {
   const root = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
-  const a: Args = { out: join(root, '.scratch', 'feel', 'feel-log.json'), dist: join(root, 'game', 'dist'), runs: 1, scene: DEFAULT_SCENE };
+  const a: Args = { out: join(root, '.scratch', 'feel', 'feel-log.json'), dist: join(root, 'game', 'dist'), runs: 1, scene: DEFAULT_SCENE, clouds: false };
   for (let i = 0; i < argv.length; i++) {
     const k = argv[i]!;
     const v = argv[i + 1];
@@ -558,7 +562,8 @@ function parseArgs(argv: readonly string[]): Args | string {
     else if (k === '--dist' && v) a.dist = resolve(argv[++i]!);
     else if (k === '--runs' && v && Number.isInteger(Number(v)) && Number(v) >= 1) a.runs = Number(argv[++i]);
     else if (k === '--scene' && v && (SCENE_NAMES as readonly string[]).includes(v)) a.scene = argv[++i]!;
-    else return `bad use: ${k}${v ? ` ${v}` : ''} (usage: pnpm feel:record [--out FILE] [--dist DIR] [--runs N] [--scene ${SCENE_NAMES.join('|')}])`;
+    else if (k === '--clouds') a.clouds = true;
+    else return `bad use: ${k}${v ? ` ${v}` : ''} (usage: pnpm feel:record [--out FILE] [--dist DIR] [--runs N] [--scene ${SCENE_NAMES.join('|')}] [--clouds])`;
   }
   return a;
 }
@@ -572,7 +577,7 @@ export async function main(argv: readonly string[]): Promise<number> {
   mkdirSync(dirname(a.out), { recursive: true });
   for (let n = 1; n <= a.runs; n++) {
     try {
-      const log = await recordFeel({ dist: a.dist, label: `feel #${n}`, scene: a.scene });
+      const log = await recordFeel({ dist: a.dist, label: `feel #${n}`, scene: a.scene, clouds: a.clouds });
       const file = a.runs === 1 ? a.out : a.out.replace(/(\.json)?$/, `-${n}.json`);
       writeFileSync(file, JSON.stringify(log));
       console.log(`[feel #${n}] ${frameLine(log)} -> ${file}`);
