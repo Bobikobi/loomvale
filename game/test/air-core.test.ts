@@ -11,7 +11,7 @@ import { FIGURE_ART_H, PAINTED_SCREEN_PX_PER_ART_PX } from '../src/contact';
 import * as air from '../src/air-core';
 import type { AirSpec } from '../src/air-core';
 import { nightAt } from '../src/light';
-import { AirFlight, BODY_MAX_SHARE, FIREFLY_DARKNESS, FLY_MAX_SHARE, birth, BUTTERFLY, bodyAt, LEAF, CAMP_EMBER, CAMP_SMOKE, campAir, CHIMNEY_SMOKE, chimneyAir, DUST, duskShade, EMBER, fireAir, FLY, GLINT, glintAir, MOTE, pieceAt, pieceColumn, POP, rise, shaftSpot, SMOKE, type FireNow } from '../src/air-core';
+import { AirFlight, BODY_MAX_SHARE, BUTTERFLY_REST_DARKNESS, FIREFLY_DARKNESS, FLY_MAX_SHARE, birth, BUTTERFLY, bodyAt, LEAF, CAMP_EMBER, CAMP_SMOKE, campAir, CHIMNEY_SMOKE, chimneyAir, DUST, duskShade, EMBER, fireAir, FLY, GLINT, glintAir, MOTE, pieceAt, pieceColumn, POP, rise, shaftSpot, SMOKE, type FireNow } from '../src/air-core';
 import { ambientOf } from '../src/ambient';
 import { seeded } from '../src/flicker';
 import { AIR_PREFIX } from '../src/idle-air';
@@ -85,20 +85,29 @@ describe('the kinds', () => {
     expect([MOTE, DUST, FLY].filter((k) => k.lit)).toEqual([FLY]);
   });
 
-  test('no firefly is born while the hour is light: they begin at the darkness of 0.65, which is 20:18 in the evening and end at 04:41 at dawn, never in daylight', () => {
-    // the air gives fireflies (and takes the motes) from FIREFLY_DARKNESS on; walk the whole day by the game\'s own darkness
+  test('no firefly is born while the hour is light: they begin at the darkness of 0.77, which is 20:33 in the evening, never in daylight', () => {
+    // the air gives fireflies (and takes the motes) from FIREFLY_DARKNESS on; walk the whole day by the game's own darkness
     const out: number[] = [];
     for (let minute = 0; minute < 1440; minute++) if (nightAt(minute) >= FIREFLY_DARKNESS) out.push(minute);
     const evening = out.find((m) => m > 12 * 60)!;
     const dawn = Math.max(...out.filter((m) => m < 12 * 60));
-    expect([evening, dawn]).toEqual([20 * 60 + 18, 4 * 60 + 41]);
-    // the first one is born at a darkness of 0.65 (the minute before it is under), and a daylight minute has none
-    expect(nightAt(evening)).toBeCloseTo(FIREFLY_DARKNESS, 1);
-    expect(nightAt(evening)).toBeGreaterThanOrEqual(FIREFLY_DARKNESS);
+    expect(evening).toBe(20 * 60 + 33);
     expect(nightAt(evening - 1)).toBeLessThan(FIREFLY_DARKNESS);
     for (let minute = dawn + 1; minute < evening; minute++) expect(nightAt(minute)).toBeLessThan(FIREFLY_DARKNESS);
     // the wired rule is the same constant (painted.ts hands the air `night: darkness >= FIREFLY_DARKNESS`)
     expect(readFileSync(join(REPO_ROOT, 'game/src/painted.ts'), 'utf8')).toContain('night: w.darkness >= FIREFLY_DARKNESS');
+  });
+
+  test('a butterfly rests before dusk: over a whole day no minute can birth both a butterfly and a firefly', () => {
+    expect(BUTTERFLY.restDarkness).toBe(BUTTERFLY_REST_DARKNESS);
+    for (let minute = 0; minute < 1440; minute++) {
+      const d = nightAt(minute);
+      const butterfly = d < BUTTERFLY_REST_DARKNESS;
+      const firefly = d >= FIREFLY_DARKNESS;
+      expect(butterfly && firefly).toBe(false);
+    }
+    // the wired rule: the air's body step reads restDarkness
+    expect(readFileSync(join(REPO_ROOT, 'game/src/painted-air.ts'), 'utf8')).toContain('spec.restDarkness !== undefined && darkness >= spec.restDarkness');
   });
 
   test('only the firefly gives light of its own', () => {

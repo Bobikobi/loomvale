@@ -347,11 +347,11 @@ export class PaintedAir {
     this.draw(this.fly, time, night && dry, inView, undefined, 1 - wet);
     this.draw(this.dust, time, !!shaft, () => shaftSpot(this.rng, [shaft!.x1, shaft!.y1, shaft!.x2, shaft!.y2], SHAFT.width * T));
     this.stepSources(time, view, darkness, sources);
-    for (const b of this.bodies) this.drawBody(b, time, night, zones, wet);
+    for (const b of this.bodies) this.drawBody(b, time, night, darkness, zones, wet);
   }
 
   /** a body: a kit sprite drawn on the art grid and placed at the screen's pixel, born over its zone's tiles in view, sorted by its ground row like any piece that stands there */
-  private drawBody({ spec, flight, imgs, pick }: BodyKind, time: number, night: boolean, zones: AirNow['zones'], wet = 0): void {
+  private drawBody({ spec, flight, imgs, pick }: BodyKind, time: number, night: boolean, darkness: number, zones: AirNow['zones'], wet = 0): void {
     const zone = zones?.[spec.zone];
     // motion off: the scene gives no zones, and what still flies goes at once, as the classic door's emitters do
     if (!zones) {
@@ -360,7 +360,7 @@ export class PaintedAir {
     }
     this.bodyZones = zones;
     // what flies by day rests in the rain as pollen and fireflies do: none is born once it rains past half, and what is in the air fades with the rain
-    flight.step(time, !!zone && zone.count > 0 && !(spec.day && night) && !(spec.day && wet >= 0.5) && bakeBody(this.scene, spec), pick);
+    flight.step(time, !!zone && zone.count > 0 && !(spec.day && night) && !(spec.restDarkness !== undefined && darkness >= spec.restDarkness) && !(spec.day && wet >= 0.5) && bakeBody(this.scene, spec), pick);
     for (let i = 0; i < flight.slots.length; i++) {
       const piece = flight.slots[i];
       const now = this.bodyNow;
