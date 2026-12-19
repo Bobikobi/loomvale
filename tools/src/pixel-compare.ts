@@ -18,12 +18,16 @@
  * and holds the layers that move on their own (`hold=` wind, water, air, clock, fog, cloud); `--clock` and `--hold a,b` take the parts alone.
  * With the frozen clock the wild animals are set down again at their anchors during the warm-up (WILD_PIN): they stand idle there,
  * the same on every run, so a change to how an animal moves, or to what it does, is not covered by a frozen run: it needs its own clip or test.
+ * Every frame that differs prints where: each clump of pixels the controls do not explain, its box and how many levels it is off, the faint ones (5 levels or fewer) apart; `--out`
+ * keeps the two sides of the worst such frame, of the first and of the last differing one.
+ * The walk scenes mx and my take `hold=nothreads` on every side: the grass's blades are grown and looked over in small time slices, and on a walk they differ between two runs of one
+ * build (19.12: on 2 to 44 of 75 frames, up to 3307 px, nearly all of it single blades in the frames that were kept), so the blades of a moving view are NOT covered by this tool.
  * `--bisect` runs the control alone, level by level, and prints what is still moving at each (and where in the frame): the first level at 0 shows what the one before it left moving.
  *
  * Measured floor of `--freeze` (develop ca37f3005 against itself, real GPU, 6 frames): scene a 1 px (its own control reads 3), scene b 0, scene c about 35k px
  * (209k over 6 frames). With the animals pinned and the hour held before the waits (19.12, one build, 6 frames): w and n 0, c about 24.4k px a frame (at most 6 of 255, but
- * for 36 px on her body in one frame). c's rest was the camp's unbuilt parts, left by stopped tweens where the laptop's time had them (TWEEN_PIN says why); they are pinned since,
- * and c has not been measured again. Scene b's own control once read 43 px.
+ * for 36 px on her body in one frame). c's rest was the camp's unbuilt parts, left by stopped tweens where the laptop's time had them (TWEEN_PIN says why). Pinned since, c
+ * differs from itself on one frame of 6, by 9 to 81 px, and on none of the others (three runs): use `--control` there. Scene b's own control once read 43 px.
  * Known leftover: in scene w, after the camera is thrown a screen aside for one frame (a patched run, not a scene of this tool), a wood's shade edge differs by 66 to 102 px
  * (x 135-174, y 516-545 of the frame) between two runs of one build.
  *
@@ -52,6 +56,8 @@ export interface SceneDef {
   lantern: boolean;
   /** this arrow key is held from the first picture on, and a picture is taken every `every` steps: the view moves with her, by the game's own walk and camera */
   walk?: { key: 'ArrowRight' | 'ArrowLeft' | 'ArrowUp' | 'ArrowDown'; every: number };
+  /** `hold=` levers this scene always takes, on every side (A, B and the controls): a layer its pictures cannot hold still */
+  holds?: readonly string[];
 }
 
 /** the speed sweep's three scenes (REPORT.md of #1397: a, b, c), standing where its anchors were */
@@ -65,8 +71,8 @@ export const SCENES: readonly SceneDef[] = [
 export const EXTRA_SCENES: readonly SceneDef[] = [
   { id: 'w', what: 'the lake, east shore, noon', minute: 780, tile: [12, 17], lantern: false },
   { id: 'n', what: 'the lake, east shore, night, no lantern', minute: 1350, tile: [12, 17], lantern: false },
-  { id: 'mx', what: 'a walk to the right below the walls, noon', minute: 780, tile: [22, 7], lantern: false, walk: { key: 'ArrowRight', every: 2 } },
-  { id: 'my', what: 'a walk down, the walls leaving the view, noon', minute: 780, tile: [33, 8], lantern: false, walk: { key: 'ArrowDown', every: 2 } },
+  { id: 'mx', what: 'a walk to the right below the walls, noon', minute: 780, tile: [22, 7], lantern: false, walk: { key: 'ArrowRight', every: 2 }, holds: ['nothreads'] },
+  { id: 'my', what: 'a walk down, the walls leaving the view, noon', minute: 780, tile: [33, 8], lantern: false, walk: { key: 'ArrowDown', every: 2 }, holds: ['nothreads'] },
 ];
 /** In a walk scene she must have gone at least this far by the last picture, else the run is refused: a walk against a post proves nothing about a moving view. */
 export const WALK_MIN_TILES = 3;
@@ -170,6 +176,8 @@ export interface SceneResult {
   controls?: number;
   /** per frame, the pixels where B differs from A and no control recording differs from A: what the picture's own noise does not explain */
   unexplained?: number[];
+  /** per frame, where those pixels lie (without a control: every differing pixel) */
+  spots?: Spot[][];
 }
 
 /** DEFAULT_CONTROLS recordings of A against A are taken with --control (--controls N for another number). */
@@ -194,6 +202,68 @@ export function unexplainedPixels(a: Uint8Array, b: Uint8Array, controls: readon
     if (!noisy) n++;
   }
   return n;
+}
+
+/** A clump of differing pixels: its count, its box on the frame (x0, y0, x1, y1, both ends in) and the most levels of 255 any of its channels is off. */
+export interface Spot {
+  n: number;
+  box: [number, number, number, number];
+  level: number;
+}
+/** a clump whose pixels are all off by this many levels or fewer is printed as faint, apart from the rest: it has another cause than a thing that stands elsewhere */
+export const FAINT_LEVELS = 5;
+/** differing pixels in the same or in touching squares of this many pixels are one clump */
+const SPOT_CELL = 60;
+
+/** Where B differs from A at pixels no control recording explains (all of them without a control), clump by clump, the largest first. */
+export function spotsOf(a: { width: number; height: number; data: Uint8Array }, b: { data: Uint8Array }, controls: readonly Uint8Array[] = []): Spot[] {
+  const cells = new Map<string, Spot & { cx: number; cy: number }>();
+  const off = (d: Uint8Array, i: number): number => Math.max(Math.abs(a.data[i]! - d[i]!), Math.abs(a.data[i + 1]! - d[i + 1]!), Math.abs(a.data[i + 2]! - d[i + 2]!), Math.abs(a.data[i + 3]! - d[i + 3]!));
+  for (let y = 0; y < a.height; y++) {
+    for (let x = 0; x < a.width; x++) {
+      const i = (y * a.width + x) * 4;
+      const level = off(b.data, i);
+      if (level === 0 || controls.some((c) => off(c, i) > 0)) continue;
+      const cx = Math.floor(x / SPOT_CELL);
+      const cy = Math.floor(y / SPOT_CELL);
+      const c = cells.get(`${cx},${cy}`);
+      if (!c) cells.set(`${cx},${cy}`, { n: 1, box: [x, y, x, y], level, cx, cy });
+      else {
+        c.n++;
+        c.box = [Math.min(c.box[0], x), c.box[1], Math.max(c.box[2], x), y];
+        c.level = Math.max(c.level, level);
+      }
+    }
+  }
+  const out: Spot[] = [];
+  for (const first of cells.values()) {
+    if (!cells.delete(`${first.cx},${first.cy}`)) continue;
+    const spot: Spot = { n: 0, box: [...first.box], level: 0 };
+    const todo = [first];
+    for (let c = todo.pop(); c; c = todo.pop()) {
+      spot.n += c.n;
+      spot.level = Math.max(spot.level, c.level);
+      spot.box = [Math.min(spot.box[0], c.box[0]), Math.min(spot.box[1], c.box[1]), Math.max(spot.box[2], c.box[2]), Math.max(spot.box[3], c.box[3])];
+      for (let dy = -1; dy <= 1; dy++) {
+        for (let dx = -1; dx <= 1; dx++) {
+          const k = `${c.cx + dx},${c.cy + dy}`;
+          const next = cells.get(k);
+          if (next) {
+            cells.delete(k);
+            todo.push(next);
+          }
+        }
+      }
+    }
+    out.push(spot);
+  }
+  return out.sort((p, q) => q.n - p.n);
+}
+
+/** One frame's clumps as a line: the plain ones, then the faint ones apart. */
+export function spotLine(spots: readonly Spot[]): string {
+  const say = (l: readonly Spot[]): string => l.map((s) => `${s.n} px at x ${s.box[0]}-${s.box[2]} y ${s.box[1]}-${s.box[3]}, up to ${s.level} levels`).join('; ') || 'none';
+  return `${say(spots.filter((s) => s.level > FAINT_LEVELS))} | faint (${FAINT_LEVELS} levels or fewer): ${say(spots.filter((s) => s.level <= FAINT_LEVELS))}`;
 }
 
 export interface Verdict {
@@ -322,7 +392,7 @@ export async function captureScene(dist: string, scene: SceneDef, frames: number
     const page: Page = await browser.newPage(DESKTOP_1080);
     await page.send('Page.addScriptToEvaluateOnNewDocument', { source: SEEDED_RANDOM });
     // a scene that builds a fire needs the game's clock to run until the build is done: `clock` is held after it
-    const loadHolds = (freeze?.holds ?? []).filter((h) => !(scene.fireAt && h === 'clock'));
+    const loadHolds = [...new Set([...(freeze?.holds ?? []), ...(scene.holds ?? [])])].filter((h) => !(scene.fireAt && h === 'clock'));
     await wake(page, local.url, 'core/west-bank', SEED_QUERY + (loadHolds.length ? `&hold=${loadHolds.join(',')}` : ''));
     const renderer = await page.eval<string>(RENDERER);
     if (process.env.E2E_GPU === '1' && /swiftshader|llvmpipe|no webgl/i.test(renderer)) throw new PixelRunError(`E2E_GPU=1 asked for a real GPU and the renderer is ${renderer}`);
@@ -480,8 +550,16 @@ export async function main(argv: readonly string[]): Promise<number> {
           }
         : {}),
     };
+    result.spots = ab.map((n, f) => (n === 0 ? [] : spotsOf(rgba(a[f]!), rgba(b[f]!), ctl.map((c) => rgba(c[f]!).data))));
     results.push(result);
     if (out) {
+      // the frame with the most pixels the controls do not explain, for the eye
+      const left = result.unexplained ?? result.ab;
+      const worst = left.indexOf(Math.max(...left));
+      if (left[worst]! > 0) {
+        writeFileSync(join(out, `${id}-worst-${String(worst).padStart(3, '0')}-A.png`), a[worst]!);
+        writeFileSync(join(out, `${id}-worst-${String(worst).padStart(3, '0')}-B.png`), b[worst]!);
+      }
       // the first frame where B differs is kept, with its two sides, for the eye
       const first = result.ab.findIndex((n) => n > 0);
       if (first >= 0) {
@@ -495,6 +573,9 @@ export async function main(argv: readonly string[]): Promise<number> {
       }
     }
     console.log(`[scene ${id}] differing pixels per frame, B against A: ${result.ab.join(' ')}`);
+    result.spots.forEach((l, f) => {
+      if (l.length) console.log(`[scene ${id}] frame ${f}, ${ctl.length ? 'not explained by the controls' : 'differing'}: ${spotLine(l)}`);
+    });
     const f0 = result.ab.findIndex((n) => n > 0);
     if (f0 >= 0) console.log(`[scene ${id}] frame ${f0} by 4 x 4 region (row by row): ${gridOf(rgba(a[f0]!), rgba(b[f0]!)).join(' ')}`);
   }

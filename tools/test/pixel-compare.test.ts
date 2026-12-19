@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs';
 import { newState, step, walkableFor } from '@game/kernel';
 import { PNG } from 'pngjs';
 import { afterEach, describe, expect, test, vi } from 'vitest';
-import { BISECT_LEVELS, clockHoldScript, compareRuns, DEFAULT_CONTROLS, diffPixels, EXTRA_SCENES, FREEZE_HOLDS, FROZEN_CLOCK, gridOf, judge, parseArgs, PixelRunError, rgba, SCENES, STEPPED_CLOCK, type SceneResult, TWEEN_PIN, unexplainedPixels, WALK_MIN_TILES } from '../src/pixel-compare';
+import { BISECT_LEVELS, clockHoldScript, compareRuns, DEFAULT_CONTROLS, diffPixels, EXTRA_SCENES, FREEZE_HOLDS, FROZEN_CLOCK, gridOf, judge, knownHolds, parseArgs, PixelRunError, rgba, SCENES, STEPPED_CLOCK, spotLine, spotsOf, type SceneResult, TWEEN_PIN, unexplainedPixels, WALK_MIN_TILES } from '../src/pixel-compare';
 import { loadBundle } from './helpers/world';
 
 /** a w x h picture of one colour, as a PNG */
@@ -263,7 +263,32 @@ describe('freeze flags and the bisect', () => {
   });
 });
 
+describe('where the pixels differ', () => {
+  const blank = (): { width: number; height: number; data: Uint8Array } => ({ width: 400, height: 200, data: new Uint8Array(400 * 200 * 4) });
+  const put = (p: { width: number; data: Uint8Array }, x: number, y: number, v: number): void => void (p.data[(y * p.width + x) * 4] = v);
+  test('clumps are counted apart, the largest first, and an explained pixel is in none', () => {
+    const a = blank();
+    const b = blank();
+    const c = blank();
+    for (const x of [10, 58, 62]) put(b, x, 10, 40); // across a square's edge: one clump
+    put(b, 390, 190, 3);
+    put(b, 200, 100, 90);
+    put(c, 200, 100, 7);
+    expect(spotsOf(a, b, [c.data])).toEqual([{ n: 3, box: [10, 10, 62, 10], level: 40 }, { n: 1, box: [390, 190, 390, 190], level: 3 }]);
+    expect(spotsOf(a, b).length).toBe(3);
+    expect(spotsOf(a, a)).toEqual([]);
+  });
+  test('the faint ones are said apart', () => {
+    expect(spotLine([{ n: 3, box: [1, 2, 3, 4], level: 6 }, { n: 1, box: [5, 6, 5, 6], level: 5 }])).toBe('3 px at x 1-3 y 2-4, up to 6 levels | faint (5 levels or fewer): 1 px at x 5-5 y 6-6, up to 5 levels');
+  });
+});
+
 describe('the walk scenes', () => {
+  test('take the blades out on every side, by a lever the page knows', () => {
+    for (const s of EXTRA_SCENES.filter((d) => d.walk)) expect(s.holds).toEqual(['nothreads']);
+    expect(knownHolds().has('nothreads')).toBe(true);
+  });
+
   test('each starts on a tile she may stand on and has a free lane in the way of its key, longer than the distance asked for', () => {
     const b = loadBundle();
     const r = step(b, newState(b, 930), { t: 'start', race: 'core/human', name: 'Eye' }, 0);
