@@ -1,24 +1,46 @@
 import { describe, expect, test } from 'vitest';
 import { GATES, PAINTED_POOL, PAINTED_LIGHTS, POOL_RADIUS, lampLights, lightNow, paintedLamps, windowLights } from '../src/light.js';
 import emittersFile from '../painted/valley-v1.emitters.json';
+import manifest from '../painted/valley-v1.json';
 import piecesFile from '../painted/valley-v1.pieces.json';
 import { lampHeads, parseEmitters } from '../src/painted-emitters.js';
 import { parsePieces } from '../src/painted-pieces.js';
+import { LAMP_PICTURES, LAMP_SCENE_SHA, PLACED } from './valley-lamps.js';
 
 /** The valley sits one tile in from the map's corner (painted.ts x0 = y0 = 1), so its scene px start at world 16. */
 const ORIGIN = 16;
-/** The valley's 9 lamp posts as its scene.json places them (scene number, the piece's corner); the heads are the ones derived from the emitters file (painted-emitters.test.ts holds them to the typed triples). */
-const PLACED = [
-  { i: 8, x0: 1293, y0: 6 }, { i: 11, x0: 997, y0: 10 }, { i: 12, x0: 1092, y0: 12 }, { i: 60, x0: 1494, y0: 83 }, { i: 73, x0: 762, y0: 117 },
-  { i: 93, x0: 1332, y0: 167 }, { i: 94, x0: 1523, y0: 168 }, { i: 100, x0: 996, y0: 212 }, { i: 101, x0: 1098, y0: 213 },
-];
-const heads = lampHeads(parseEmitters(emittersFile, 'valley-v1'), parsePieces(piecesFile, 'valley-v1'), PLACED);
+const emitters = parseEmitters(emittersFile, 'valley-v1');
+const pieces = parsePieces(piecesFile, 'valley-v1');
+const heads = lampHeads(emitters, pieces, PLACED);
 const lamps = paintedLamps(heads, ORIGIN, ORIGIN);
 const everywhere = { x: -1e4, y: -1e4, width: 2e4, height: 2e4 };
 
+describe('the valley lamp pictures at 20:33', () => {
+  test('the inventory covers the scene cut in the manifest', () => {
+    expect(manifest.files.find(({ path }) => path === 'scene.json')?.sha256, 'Review the lamp pictures after a scene recut').toBe(LAMP_SCENE_SHA);
+  });
+
+  const inventory = LAMP_PICTURES.map((piece) => {
+    const lamp = paintedLamps(lampHeads(emitters, pieces, [piece]), ORIGIN, ORIGIN);
+    const [light] = lampLights(lamp, 20 * 60 + 33, everywhere);
+    const status = light ? 'lit (lamp emitter)' : `not lit (${piece.darkReason ?? 'missing an active lamp emitter and a written reason'})`;
+    return { ...piece, light, status };
+  });
+
+  test.each(inventory)('piece $i ($id) is $status', ({ i, id, light, darkReason }) => {
+    expect(pieces?.pieces[String(i)]).toBe(id);
+    if (light) {
+      expect(light.share).toBe(1);
+      expect(darkReason).toBeUndefined();
+    } else {
+      expect(darkReason?.trim(), 'A dark lamp needs a written reason').toBeTruthy();
+    }
+  });
+});
+
 describe('the painted lamps light the night pool (#1204)', () => {
   test('every lamp head of the valley emitters is a pool light at 22:30, its pool at the post foot under the glass, its light at the glass', () => {
-    expect(heads).toHaveLength(9);
+    expect(heads).toHaveLength(PLACED.length);
     const lights = lampLights(lamps, 22 * 60 + 30, everywhere);
     expect(lights).toHaveLength(heads.length);
     for (const [x, y, foot] of heads) {
