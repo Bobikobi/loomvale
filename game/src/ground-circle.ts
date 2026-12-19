@@ -46,11 +46,11 @@ export const ryOf = (rx: number): number => Math.max(1, Math.round(rx * SQUASH))
  */
 export function circleOf(search: string): GroundCircleLook {
   const raw = new URLSearchParams(search).get('circle');
-  const look: GroundCircleLook = { on: !!raw && raw !== '0', rx: GROUND_CIRCLE.rx, ry: ryOf(GROUND_CIRCLE.rx), grey: GROUND_CIRCLE.grey, alpha: GROUND_CIRCLE.alpha, lit: new URLSearchParams(search).get('circlelit') !== '0' };
+  const look: GroundCircleLook = { on: raw === '1', rx: GROUND_CIRCLE.rx, ry: ryOf(GROUND_CIRCLE.rx), grey: GROUND_CIRCLE.grey, alpha: GROUND_CIRCLE.alpha, lit: new URLSearchParams(search).get('circlelit') !== '0' };
   if (!raw || raw === '0' || raw === '1') return look;
   const [w, g, a] = raw.split(',').map((s) => (s.trim() === '' ? NaN : Number(s)));
-  if (w === 0) look.on = false; // a leading width of 0 is off too (`circle=0,160,0.5`), never a speck
-  if (w !== undefined && Number.isFinite(w)) look.rx = Math.round(clamp((w - 1) / 2, GROUND_CIRCLE_LIMITS.rx));
+  if (w !== undefined && Number.isFinite(w) && w > 0) look.on = true; // a width asks for it; a leading 0 (`circle=0,160,0.5`) or a non-number leaves it off, never a speck
+  if (w !== undefined && Number.isFinite(w) && w > 0) look.rx = Math.round(clamp((w - 1) / 2, GROUND_CIRCLE_LIMITS.rx));
   look.ry = ryOf(look.rx);
   if (g !== undefined && Number.isFinite(g)) look.grey = Math.round(clamp(g, GROUND_CIRCLE_LIMITS.grey));
   if (a !== undefined && Number.isFinite(a)) look.alpha = clamp(a, GROUND_CIRCLE_LIMITS.alpha);

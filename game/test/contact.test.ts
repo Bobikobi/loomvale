@@ -1,8 +1,10 @@
+import { readFileSync } from 'node:fs';
 import { describe, expect, test } from 'vitest';
 
 import { CONTACT_AIM_L, FIGURE_ART_H, PAINTED_SCREEN_PX_PER_ART_PX, aimAlpha, behindTrunk, easeAlpha, feetBelowAnchor, feetOffset, lstar, paintedCameraZoom, phoneArtPx, phoneCameraZoom } from '../src/contact.js';
 
 const AIM = { aim: 10.5, skip: 8, max: 0.75, cover: 0.7 };
+// painted.ts CONTACT.aim is CONTACT_AIM_L (one name; the source line is checked below)
 const TINT = 0x1b1a2e;
 
 describe('the contact patch strength', () => {
@@ -119,4 +121,9 @@ describe('her contact patch against the elder (DECISIONS 2026-12-19)', () => {
     expect(a).toBeLessThan(0.6);
     expect(a).toBeGreaterThan(aimAlpha(cobble, L, L, 0x1b1a2e, { aim: 10.5, skip: 8, max: 0.75, cover: 0.7 }));
   });
+});
+
+test('painted.ts takes its contact aim from CONTACT_AIM_L, never a literal', () => {
+  const src = readFileSync(new URL('../src/painted.ts', import.meta.url), 'utf8');
+  expect(src).toMatch(/const CONTACT = \{[^}]*aim: CONTACT_AIM_L,/);
 });

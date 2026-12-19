@@ -4,6 +4,10 @@ import { GROUND_CIRCLE, circleDepth, circleKey, circleOf, insideCircle, ryOf } f
 import { presenceOf } from '../src/painted-presence.js';
 
 describe('the ground circle (#1446)', () => {
+  it('only circle=1 or a positive width turns the circle on; a non-number, an empty value or a leading 0 leave it off', () => {
+    for (const q of ['?circle=abc', '?circle=', '?circle=,160', '?circle=0,160,0.5']) expect(circleOf(q).on).toBe(false);
+    expect(circleOf('?circle=21,90,0.5').on).toBe(true);
+  });
   it('is off unless asked (circle=1 or a width), the first trial numbers when it is on and no query sets them', () => {
     expect(circleOf('').on).toBe(false);
     expect(circleOf('?painted=x&circle=0').on).toBe(false);
