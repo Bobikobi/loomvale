@@ -72,6 +72,8 @@ export interface Caster {
   lift?: number;
   /** An airborne body's registered ground point, independent of its current silhouette. */
   ground?: readonly [number, number];
+  /** Frame centre and bottom before a fixed caster's image was re-anchored to a hinge. */
+  restAt?: readonly [number, number];
   /** the draw it gave its plane last, with what that draw was made from (CastLayer.lay): the same numbers give the same draw, with nothing worked out again */
   laid?: Laid;
 }
@@ -386,7 +388,7 @@ export class CastLayer {
         }
       }
       // by night a caster with its own lights (her) casts from each; the rest cast from the one light whose pool holds them, when the scene has a light layer
-      const [sunX, sunY] = caster.ground ?? [img.x, img.y];
+      const [sunX, sunY] = caster.ground ?? caster.restAt ?? [img.x, img.y];
       const mine = !day.up ? caster.suns?.(sunX, sunY) : undefined;
       if (!day.up && !mine && this.night) this.counters.nightSuns++;
       const sun = mine ? mine[0] : day.up ? day : this.night?.(sunX, sunY);
@@ -911,8 +913,8 @@ export class CastLayer {
       const density = this.densityOf(img.texture.key);
       const width = frame.cutWidth / density;
       const height = frame.cutHeight / density;
-      const left = img.x - width / 2;
-      const feet = caster.ground?.[1] ?? ((this.multiply ? img.y + (1 - img.originY) * height : img.y) + (caster.lift ?? 0));
+      const left = (caster.restAt?.[0] ?? img.x) - width / 2;
+      const feet = caster.ground?.[1] ?? caster.restAt?.[1] ?? ((this.multiply ? img.y + (1 - img.originY) * height : img.y) + (caster.lift ?? 0));
       want = this.inView(left, feet - height, width, height, area);
       const f = this.fit;
       if (want && reached) same = f.caster === caster && f.frame === frame && f.density === density && f.width === width && f.height === height && f.left === left && f.feet === feet;
@@ -958,8 +960,8 @@ export class CastLayer {
     const density = this.densityOf(img.texture.key);
     const width = frame.cutWidth / density;
     const height = frame.cutHeight / density;
-    const feet = caster.ground?.[1] ?? ((this.multiply ? img.y + (1 - img.originY) * height : img.y) + (caster.lift ?? 0));
-    const left = img.x - width / 2;
+    const feet = caster.ground?.[1] ?? caster.restAt?.[1] ?? ((this.multiply ? img.y + (1 - img.originY) * height : img.y) + (caster.lift ?? 0));
+    const left = (caster.restAt?.[0] ?? img.x) - width / 2;
     if (!this.inView(left, feet - height, width, height, area)) return false;
     this.keepFit(caster, frame, density, width, height, left, feet);
     return true;

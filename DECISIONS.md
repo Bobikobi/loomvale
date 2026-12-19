@@ -7199,3 +7199,8 @@ Measured, town, order A B B A: fill ms a frame 4.64, 2.61, 3.08, 7.05 (the last 
 - **Floor pick (owner, 19.12):** tiles for Pell's house (frame: sheets13, tiles left); boards kept as an option for other houses, in the drafts store.
 - **Why:** a drawn room reads at 1:1; the wall lands at 0.7 of the house's plaster after the day light.
 - **Retry when:** the room reads wrong at 1:1. Villagers do not use doors yet. Model: Sonnet 5.5 · Tree: none.
+
+## 2026-12-20 🔁 A cut hanging board answers the valley's gust (hanging-sign-swing-creak)
+- **Built:** an opt-in pivot for a separate board, a damped swing on the shared wind front, and a quiet spatial creak on the board's own strong gust peaks. Its cast shadow holds the resting shape.
+- **Open:** the proposed five-degree cap and 2.4/s decay are for the owner to judge. Composite kit signs stay still until the art lane supplies the cut.
+- **Retry when:** an approved board is cut and placed for a clip. Model: gpt-6.2-sol (high). Tree: none: Ambient wind feedback leaves progression unchanged.
