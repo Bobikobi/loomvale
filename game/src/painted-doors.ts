@@ -4,7 +4,8 @@
  * a door moves only while it is off its want, and a frame's image changes only when the swing crosses into another frame.
  */
 import * as Phaser from 'phaser';
-import { FALLBACK_INSIDE, KIT_BASE, LEAF_FRAMES, ROOM_CUTS, calm, flattenWall, floorRows, warm, frameOf, glowFrame, insideOf, leafFrame, swing, type Pix, type RoomDoor, type RoomKit } from './door-leaf';
+import { DOOR_FLOOR, FALLBACK_INSIDE, LEAF_FRAMES, fitRoom, frameOf, glowFrame, insideOf, leafFrame, openingCols, openingRows, swing, type DoorFloor, type RoomDoor, type RoomPicture } from './door-leaf';
+import { roomPicture } from './door-room';
 import { PANE_GLOW } from './window-glow';
 
 const ART = 4;
@@ -26,8 +27,8 @@ interface Entry {
   glowTex: string[];
   shown: number;
   failed?: boolean;
-  /** whether the room's kit pieces were cut (a rig reads it) */
-  kit?: boolean;
+  /** whether the room's drawn picture is in (a rig reads it) */
+  room?: boolean;
   /** the reason a leaf could not be cut, for a rig to read */
   error?: string;
 }
@@ -142,30 +143,14 @@ export class PaintedDoors {
     return this.inside;
   }
 
-  /** a cut of a kit picture (RGBA), or undefined while the kit has not that picture in this scene */
-  private cut(ref: string, x: number, y: number, w: number, h: number): Pix | undefined {
-    const key = KIT_BASE + ref;
-    if (!this.world.textures.exists(key)) return undefined;
-    const frame = this.world.textures.getFrame(key);
-    const src = frame?.source?.image as CanvasImageSource | undefined;
-    if (!frame || !src) return undefined;
-    const c = document.createElement('canvas');
-    c.width = w;
-    c.height = h;
-    const ctx = c.getContext('2d', { willReadFrequently: true })!;
-    ctx.drawImage(src, frame.cutX + x, frame.cutY + y, w, h, 0, 0, w, h);
-    return { w, h, data: ctx.getImageData(0, 0, w, h).data };
-  }
-
-  /** The room seen through a door of a box `w` x `h`, cut from the kit (boards or flagstones by `?doorfloor=`), or undefined when the kit has none of it, then the plain depth stands. */
-  private roomKit(w: number, h: number): RoomKit | undefined {
-    const which = new URLSearchParams(window.location.search).get('doorfloor') === 'stone' ? ROOM_CUTS.stone : ROOM_CUTS.boards;
-    const cutFloor = this.cut(which.ref, which.x, which.y, w, floorRows(h));
-    const warmed = cutFloor && warm(cutFloor, which.warm);
-    const floor = warmed && (which.calm ? calm(warmed) : warmed);
-    const cutWall = this.cut(ROOM_CUTS.wall.ref, ROOM_CUTS.wall.x, ROOM_CUTS.wall.y, w, h);
-    if (!floor || !cutWall) return undefined;
-    return { floor, wall: calm(flattenWall(cutWall)) };
+  /**
+   * The room seen through a door of a box `w` x `h`: the drawn picture of the land's floor kind (`DOOR_FLOOR`, or `?doorfloor=boards|tiles` for the stills that put the two side by side),
+   * taken to the opening's size once per rebuild. One picture per floor kind, not per house.
+   */
+  private room(w: number, h: number): RoomPicture | undefined {
+    const asked = new URLSearchParams(window.location.search).get('doorfloor');
+    const kind: DoorFloor = asked === 'boards' || asked === 'tiles' ? asked : DOOR_FLOOR;
+    return fitRoom(roomPicture(kind), openingCols(w), openingRows(h));
   }
 
   /** a box of a piece's colour (or its normal map) as RGBA, or undefined while the piece has no picture */
@@ -203,10 +188,10 @@ export class PaintedDoors {
       const normal = new Uint8ClampedArray(w * h * 4);
       for (let y = 0; y < h; y++) normal.set(relief.data.subarray(((y0 + y) * relief.w + x0) * 4, ((y0 + y) * relief.w + x1) * 4), y * w * 4);
       const inside = this.insideColour();
-      const kit = this.roomKit(w, h);
-      e.kit = !!kit;
+      const room = this.room(w, h);
+      e.room = !!room;
       for (let f = 1; f <= LEAF_FRAMES; f++) {
-        const frame = leafFrame(colour, normal, w, h, f, inside, 'l', kit);
+        const frame = leafFrame(colour, normal, w, h, f, inside, 'l', room);
         const tex = `painted:door:${e.door.obj}:${f}`;
         const mk = (data: Uint8ClampedArray): HTMLCanvasElement => {
           const c = document.createElement('canvas');
@@ -220,7 +205,7 @@ export class PaintedDoors {
         t.setDataSource(mk(frame.normal));
         e.tex.push(tex);
         const gk = `painted:door:${e.door.obj}:glow:${f}`;
-        const g = this.world.textures.addCanvas(gk, mk(glowFrame(w, h, f, PANE_GLOW.glass[1], 'l', kit)))!;
+        const g = this.world.textures.addCanvas(gk, mk(glowFrame(w, h, f, PANE_GLOW.glass[1], 'l', room)))!;
         g.setFilter(Phaser.Textures.FilterMode.NEAREST);
         e.glowTex.push(gk);
       }
