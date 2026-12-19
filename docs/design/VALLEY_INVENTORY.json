@@ -5255,9 +5255,9 @@
       "where": "carried",
       "state": "rich",
       "frames": null,
-      "note": "made; core/base-kit:items/stew-scrap",
+      "note": "made; core/base-kit:items/hare-hide",
       "source": "content/core/recipes/tan-hare-fur.json",
-      "sheet": "content/kit/core/items/stew-scrap.png"
+      "sheet": "content/kit/core/items/hare-hide.png"
     },
     {
       "id": "core/hare-fur-hood",
@@ -5275,9 +5275,9 @@
       "where": "carried",
       "state": "rich",
       "frames": null,
-      "note": "hunted; core/base-kit:items/stew-scrap",
+      "note": "hunted; core/base-kit:items/hare-hide",
       "source": "content/core/items/goods.json",
-      "sheet": "content/kit/core/items/stew-scrap.png"
+      "sheet": "content/kit/core/items/hare-hide.png"
     },
     {
       "id": "core/hare-leather",
@@ -5305,9 +5305,9 @@
       "where": "carried",
       "state": "rich",
       "frames": null,
-      "note": "hunted; core/base-kit:items/mushroom-skewer",
+      "note": "hunted; core/base-kit:items/raw-meat",
       "source": "content/core/items/goods.json",
-      "sheet": "content/kit/core/items/mushroom-skewer.png"
+      "sheet": "content/kit/core/items/raw-meat.png"
     },
     {
       "id": "core/herb",
@@ -5525,9 +5525,9 @@
       "where": "carried",
       "state": "rich",
       "frames": null,
-      "note": "hunted; core/base-kit:items/stew-scrap",
+      "note": "hunted; core/base-kit:items/hare-hide",
       "source": "content/core/items/goods.json",
-      "sheet": "content/kit/core/items/stew-scrap.png"
+      "sheet": "content/kit/core/items/hare-hide.png"
     },
     {
       "id": "core/roe-leather",
@@ -5565,9 +5565,9 @@
       "where": "carried",
       "state": "rich",
       "frames": null,
-      "note": "hunted; core/base-kit:items/mushroom-skewer",
+      "note": "hunted; core/base-kit:items/raw-meat",
       "source": "content/core/items/goods.json",
-      "sheet": "content/kit/core/items/mushroom-skewer.png"
+      "sheet": "content/kit/core/items/raw-meat.png"
     },
     {
       "id": "core/roe-sinew",
@@ -5725,9 +5725,9 @@
       "where": "carried",
       "state": "rich",
       "frames": null,
-      "note": "hunted; core/base-kit:items/stew-scrap",
+      "note": "hunted; core/base-kit:items/hare-hide",
       "source": "content/core/items/goods.json",
-      "sheet": "content/kit/core/items/stew-scrap.png"
+      "sheet": "content/kit/core/items/hare-hide.png"
     },
     {
       "id": "core/wolf-meat",
@@ -5735,9 +5735,9 @@
       "where": "carried",
       "state": "rich",
       "frames": null,
-      "note": "hunted; core/base-kit:items/mushroom-skewer",
+      "note": "hunted; core/base-kit:items/raw-meat",
       "source": "content/core/items/goods.json",
-      "sheet": "content/kit/core/items/mushroom-skewer.png"
+      "sheet": "content/kit/core/items/raw-meat.png"
     },
     {
       "id": "core/woven-mat",
