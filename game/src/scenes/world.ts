@@ -3144,7 +3144,7 @@ export class WorldScene extends Phaser.Scene {
         this.contacts.set(key, contacts);
       }
       // the fall began a frame ago: what is left of it is the distance to plan the correction over
-      const dist = stopRemaining(this.stopV0, this.ramp.speed, RAMP_DOWN_MS, this.frameMs);
+      const dist = stopRemaining(this.stopV0, this.ramp.speed * this.turnPace.groundShare, RAMP_DOWN_MS, this.frameMs);
       this.stopPlan = { from: this.body.walked, dist, corr: stopCorrection(contacts, found.frames, cellPx, walked + this.poseShift, dist) };
     }
     const plan = this.stopPlan;
@@ -4027,12 +4027,13 @@ export class WorldScene extends Phaser.Scene {
       const v0 = this.ramp.speed;
       this.frameMs = delta;
       const speed = this.ramp.step(ask.dir, ready ? ask.share * ((ART_PX * 1000) / gaitStepMs(this.b, s.state, label)) : 0, delta, unit);
+      const groundSpeed = speed * this.turnPace.groundShare;
       // a stop that began this frame, for the pose to end on a contact (`walkFrame`); a stop that was under way and a hand back on the stick end it
-      this.stopV0 = !held && speed > 0 ? this.stopV0 || v0 : 0;
+      this.stopV0 = !held && speed > 0 ? this.stopV0 || v0 * this.turnPace.groundShare : 0;
       gait = reportedGait(label, speed, unit, slow, sneak);
       this.paceMs = gaitStepMs(this.b, s.state, gait);
       input = [ask.dir[0], ask.dir[1]];
-      stepMs = speed > 0 ? (ART_PX * 1000) / speed : this.paceMs;
+      stepMs = groundSpeed > 0 ? (ART_PX * 1000) / groundSpeed : this.paceMs;
       drive = speed > 0 ? driveFor(paced, want, this.turnPace.pending, this.ramp.dir) : [0, 0];
       walkTime = walkMs(delta, speed > 0 && turningTo(paced, want, this.turnPace.pending));
     }

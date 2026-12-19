@@ -984,6 +984,11 @@ export function lookGap(a: Facing8, b: Facing8): number {
   return Math.min(d, 8 - d) * 45;
 }
 
+/** Ground speed during a turn that began beyond 90 degrees. `gap` is the remaining angle to the held direction. */
+export function turnSpeedShare(gap: number): number {
+  return gap === 0 ? 1 : 0.2 * (45 / gap); // a fifth of the pace at the last 45-degree step
+}
+
 /** One 45-degree step from `look` toward `target` the short way round; a half turn goes clockwise on the screen. */
 export function turnToward(look: Facing8, target: Facing8): Facing8 {
   const from = EIGHT.indexOf(look);
@@ -1006,28 +1011,41 @@ export class TurnPace {
   private target: Facing8 | undefined;
   /** the facing this returned last: a different one coming in was set from outside */
   private last: Facing8 | undefined;
+  /** The turn started more than a quarter turn away while walking. Keep the brake through its last step. */
+  private wide = false;
+  private share = 1;
 
   /** One frame of `ms`: the facing after it. `want` is the way the hands push (undefined when they push nothing), `rest` whether the body stands still. */
   step(look: Facing8, want: Facing8 | undefined, ms: number, rest = false): Facing8 {
     if (this.last !== undefined && look !== this.last) this.reset();
-    if (want !== undefined) this.target = want;
-    if (this.target === undefined || this.target === look) {
-      this.target = undefined;
-      this.waited = 0;
-      return (this.last = look);
+    if (want !== undefined) {
+      if (want !== this.target) this.wide = !rest && want !== look && lookGap(look, want) > 90;
+      this.target = want;
     }
-    this.waited += ms;
-    const step = rest ? TURN_STEP_REST_MS : TURN_STEP_MS;
-    if (this.waited < step) return (this.last = look);
-    this.waited -= step;
-    // a long frame does not bank steps: the next one waits its own time
-    if (this.waited >= step) this.waited = 0;
-    const next = turnToward(look, this.target);
-    if (next === this.target) {
+    let next = look;
+    if (this.target !== undefined && this.target !== look) {
+      this.waited += ms;
+      const step = rest ? TURN_STEP_REST_MS : TURN_STEP_MS;
+      if (this.waited >= step) {
+        this.waited -= step;
+        // a long frame does not bank steps: the next one waits its own time
+        if (this.waited >= step) this.waited = 0;
+        next = turnToward(look, this.target);
+      }
+    }
+    if (want !== undefined) this.share = this.wide ? turnSpeedShare(lookGap(next, want)) : 1;
+    else if (rest) this.share = 1;
+    if (this.target === undefined || next === this.target) {
       this.target = undefined;
       this.waited = 0;
+      this.wide = false;
     }
     return (this.last = next);
+  }
+
+  /** Share of the ramp's speed to walk at. Release holds the last share while the ramp eases to rest. */
+  get groundShare(): number {
+    return this.share;
   }
 
   /** The way a press asked for that the facing has not reached yet. */
@@ -1039,6 +1057,8 @@ export class TurnPace {
     this.waited = 0;
     this.target = undefined;
     this.last = undefined;
+    this.wide = false;
+    this.share = 1;
   }
 }
 
