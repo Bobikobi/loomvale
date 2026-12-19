@@ -7049,6 +7049,11 @@ On the 1200-leg sweep (face shove as base) the mend that picks the way round a t
 - **Why (proven):** `readPixels` waits for the GPU, about 4-5 ms a body. The spike's earlier "13.1 / 17.7 ms" was timed before the readback.
 - **Retry when:** the light is drawn in the game's own WebGL2 context with no readback (the manager's ruling: B1 the context, B2 the draw). A light read a frame late is a look change, not taken. Opus 5.5.
 
+## 2026-12-18 ❌ The unit budgets cut from 25/8 ms to 4/2 ms (speed-sweep item 3): no p99 gain, a fresh unit's wind a second later
+- **Tried:** FRAME_BUDGET_MS 4 and WALK_BUDGET_MS 2 (what is left of 16.7 ms after the draw), one cross-valley feel run a side, same code, load 2.
+- **Result:** p99 49.9 old, 50.0 new; frames over 50 ms 7 and 10; budget-cut frames 44 and 230; a unit's wind from start to end 355-6224 ms old, 519-7263 ms new (+0.2 to +1.0 s).
+- **Why:** the items are slices that must run anyway, so a smaller budget only spreads them over more frames (hypothesis, not proven beyond this run).
+- **Retry when:** the wind and shade work runs in a worker (design note in the manager's lane). Kept: `hold=smallbudget`, `window.__budget`, `__unitlog`, and the light never cut by the budget. **Model:** Claude Sonnet 5.5.
 ## 2026-12-18 ❌ The night listing kept for change (query, covers, body keys) gains under 0.5 ms at camp and is dropped (public #1397)
 - **Tried:** parse the page query once, read each cover sprite once a pass, reuse body key strings; counters camp standing per frame: key strings 61 to 8, cover sprite reads 14,654 to 908, query parses 1 to 0 (getBounds and coversOf calls do not fall).
 - **Result:** camp standing `placeLantern` p50 5.3 to 5.1 ms (median of 3, before-runs 2.9-6.6), under the 0.5 ms bar; walking unchanged. The torch lane's cover memo (#1383) had already taken most of it; the pool's pixel fill (about 3 of 5.6 ms) redraws on about 90% of night frames and is the cost.
