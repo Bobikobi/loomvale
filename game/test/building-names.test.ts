@@ -1,0 +1,75 @@
+/**
+ * Buildings name themselves (public #1517): the name shows near, goes away, and a press opens a card whose last line is "Built by <the maker's chosen name>".
+ */
+import { describe, expect, test } from 'vitest';
+
+import { loadBundle } from '../../tools/test/helpers/world';
+import { buildingCard, FAR_TILES, NEAR_TILES, nameShownAt, namedBuildings, tilesFrom, unnamedBuildings, type NamedBuilding } from '../src/building-names';
+
+const b = loadBundle();
+const house: NamedBuilding = { slot: 'a', name: 'A', x: 10, y: 10, w: 3, h: 3 };
+const stall: NamedBuilding = { slot: 'b', name: 'B', x: 20, y: 10, w: 1, h: 1 };
+
+describe('how far a tile is from a building', () => {
+  test('inside is 0; beside it counts the gap on the longer axis', () => {
+    expect(tilesFrom([11, 11], house)).toBe(0);
+    expect(tilesFrom([14, 11], house)).toBe(2);
+    expect(tilesFrom([9, 8], house)).toBe(2);
+    expect(tilesFrom([16, 16], house)).toBe(4);
+  });
+});
+
+describe('the name shows near and goes when she steps away', () => {
+  test('within 3 tiles of the footprint it shows; at 4 it is gone', () => {
+    expect(nameShownAt([12 + NEAR_TILES + 1, 11], [house])).toBeUndefined();
+    expect(nameShownAt([12 + NEAR_TILES, 11], [house])).toBe('a');
+  });
+  test('a shown name stays out to 4 tiles and goes at 5, so it does not flicker on the edge', () => {
+    expect(nameShownAt([12 + FAR_TILES, 11], [house], 'a')).toBe('a');
+    expect(nameShownAt([12 + FAR_TILES + 1, 11], [house], 'a')).toBeUndefined();
+    expect(nameShownAt([12 + FAR_TILES, 11], [house])).toBeUndefined();
+  });
+  test('the nearest of two shows, and a far one never does', () => {
+    expect(nameShownAt([15, 10], [house, stall])).toBe('a');
+    expect(nameShownAt([18, 10], [house, stall])).toBe('b');
+    expect(nameShownAt([40, 40], [house, stall])).toBeUndefined();
+  });
+});
+
+describe('the buildings of the core map', () => {
+  const named = namedBuildings(b);
+  test('houses, stalls and the bridge show a name', () => {
+    const names = named.map((n) => n.name);
+    for (const name of ["Elder Maru's house", "Pell's shop", 'Old bridge', 'Workshop stall', "Trainers' stall", 'Ruined house']) expect(names, name).toContain(name);
+  });
+  test('a reserved corner shows no name, and is listed as unnamed with its reason', () => {
+    expect(named.map((n) => n.slot)).not.toContain('core/town-corner');
+    const un = unnamedBuildings(b);
+    expect(un.find((u) => u.slot === 'core/town-corner')?.why).toMatch(/^reserved/);
+    expect(un.map((u) => u.slot)).toContain('core/grove-clearing');
+  });
+  test('areas and resources never show a name', () => {
+    const slots = new Map(b.map.slots.map((s) => [s.id, s]));
+    for (const n of named) expect(['npc', 'building', 'restore']).toContain(slots.get(n.slot)!.kind);
+  });
+});
+
+describe('the card a press opens', () => {
+  test('the name, the slot\'s words, and one bottom line naming the maker as the maker set it', () => {
+    const card = buildingCard(b, 'core/old-bridge')!;
+    expect(card.title).toBe('Old bridge');
+    expect(card.description).toBe('The bridge over the river, whole and open.');
+    expect(card.builtBy).toBe(`Built by ${b.creators.core!.name}`);
+  });
+  test('the bottom line never speaks of waiting or mending', () => {
+    for (const n of namedBuildings(b)) {
+      const card = buildingCard(b, n.slot)!;
+      expect(card.builtBy).toMatch(/^Built by \S/);
+      expect(JSON.stringify(card)).not.toMatch(/Awaiting|restoration|Mended/i);
+    }
+  });
+  test('a slot with no name has no card', () => {
+    expect(buildingCard(b, 'core/town-corner')).toBeUndefined();
+    expect(buildingCard(b, 'core/river-fishing')).toBeUndefined();
+  });
+});
