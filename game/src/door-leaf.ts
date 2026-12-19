@@ -21,6 +21,13 @@ export const CLOSE_MS = 280;
 export const FALLBACK_INSIDE: readonly [number, number, number] = [26, 20, 24];
 const LINTEL_ROWS = 2;
 const LINTEL_KEEP = 0.7;
+/** The room's depth seen through the opening (the manager, 19.12: a flat near-black reads as a hole cut in the wall): the dark lifts a little toward the floor, the last rows show the floor at the sill, and the columns by the far jamb stay shaded. */
+const DEPTH_LIFT = 0.8;
+const FLOOR_ROWS = 3;
+const FLOOR_MIX = 0.6;
+const FLOOR: readonly [number, number, number] = [96, 78, 60];
+const EDGE_COLS = 2;
+const EDGE_KEEP = 0.55;
 /** a normal map's flat pixel: facing the eye */
 const FLAT: readonly [number, number, number] = [128, 128, 255];
 
@@ -55,6 +62,56 @@ export interface LeafFrame {
 }
 
 /**
+ * The colour of the inside at column `x`, row `y` of a box `w` x `h` (hinge on `hinge`): the lintel's shade on the top rows, the dark lifting by DEPTH_LIFT toward the floor, the last
+ * FLOOR_ROWS rows mixed toward the floor's colour (the first of them the lightest), and the EDGE_COLS columns by the far jamb kept at EDGE_KEEP. Pure integers out of the box's own colour.
+ */
+export function insideAt(inside: readonly [number, number, number], x: number, y: number, w: number, h: number, hinge: 'l' | 'r'): [number, number, number] {
+  const body = Math.max(1, h - LINTEL_ROWS - FLOOR_ROWS);
+  let k = y < LINTEL_ROWS ? LINTEL_KEEP : 1 + (DEPTH_LIFT * Math.min(body, y - LINTEL_ROWS + 1)) / body;
+  const far = hinge === 'l' ? w - 1 - x : x;
+  if (far < EDGE_COLS) k *= EDGE_KEEP;
+  const floorRow = y - (h - FLOOR_ROWS);
+  const out: [number, number, number] = [0, 0, 0];
+  for (let c = 0; c < 3; c++) {
+    let v = inside[c]! * k;
+    if (floorRow >= 0) {
+      const mix = FLOOR_MIX * (floorRow === 0 ? 1 : floorRow === 1 ? 0.8 : 0.65) * (far < EDGE_COLS ? EDGE_KEEP : 1);
+      v = v * (1 - mix) + FLOOR[c]! * mix;
+    }
+    out[c] = Math.round(Math.max(0, Math.min(255, v)));
+  }
+  return out;
+}
+
+/** The warm light of a lit room, as an unlit image over the freed part of the opening: how strong it is at its strongest (alpha 0-255), at the floor, and at the lintel. */
+export const GLOW_FLOOR = 230;
+export const GLOW_TOP = 70;
+
+/**
+ * One frame of the room's glow (RGBA, w x h, the lamp's colour `lamp`): clear over the leaf, and over the freed columns an alpha that is strongest at the floor and falls toward
+ * the lintel and toward the far jamb, so the light seems to come from deeper inside and lie on the floor at the sill. The image takes the house's own share of the night as its alpha.
+ */
+export function glowFrame(w: number, h: number, frame: number, lamp: readonly [number, number, number], hinge: 'l' | 'r'): Uint8ClampedArray {
+  const out = new Uint8ClampedArray(w * h * 4);
+  const lw = leafWidth(w, frame);
+  for (let y = 0; y < h; y++) {
+    const up = 1 - y / Math.max(1, h - 1);
+    const a = GLOW_FLOOR - (GLOW_FLOOR - GLOW_TOP) * up * up;
+    for (let x = 0; x < w; x++) {
+      const from = hinge === 'l' ? x : w - 1 - x;
+      if (from < lw) continue;
+      const far = hinge === 'l' ? w - 1 - x : x;
+      const o = (y * w + x) * 4;
+      out[o] = lamp[0];
+      out[o + 1] = lamp[1];
+      out[o + 2] = lamp[2];
+      out[o + 3] = Math.round(far < EDGE_COLS ? a * EDGE_KEEP : a);
+    }
+  }
+  return out;
+}
+
+/**
  * One frame of the swing, cut from the box's own pixels (`colour` and `normal`, RGBA, w x h). The leaf is hinged on the `hinge` side and narrowed to `leafWidth`; each of its columns
  * is the source column its place maps to (nearest, so no pixel is blended and the palette stays the picture's). The freed columns show `inside`.
  */
@@ -63,7 +120,6 @@ export function leafFrame(colour: Uint8ClampedArray, normal: Uint8ClampedArray, 
   const outN = new Uint8ClampedArray(w * h * 4);
   const lw = leafWidth(w, frame);
   for (let y = 0; y < h; y++) {
-    const shade = y < LINTEL_ROWS ? LINTEL_KEEP : 1;
     for (let x = 0; x < w; x++) {
       const o = (y * w + x) * 4;
       // the leaf's own column at this place, counted from the hinge
@@ -76,9 +132,10 @@ export function leafFrame(colour: Uint8ClampedArray, normal: Uint8ClampedArray, 
           outN[o + k] = normal[s + k]!;
         }
       } else {
-        outC[o] = Math.round(inside[0] * shade);
-        outC[o + 1] = Math.round(inside[1] * shade);
-        outC[o + 2] = Math.round(inside[2] * shade);
+        const [r, g, b] = insideAt(inside, x, y, w, h, hinge);
+        outC[o] = r;
+        outC[o + 1] = g;
+        outC[o + 2] = b;
         outC[o + 3] = 255;
         outN[o] = FLAT[0];
         outN[o + 1] = FLAT[1];

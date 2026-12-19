@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { CLOSE_MS, LEAF_FRAMES, OPEN_MS, closedDoors, frameOf, insideOf, leafFrame, leafWidth, swing } from '../src/door-leaf';
+import { CLOSE_MS, GLOW_FLOOR, GLOW_TOP, LEAF_FRAMES, OPEN_MS, closedDoors, frameOf, glowFrame, insideAt, insideOf, leafFrame, leafWidth, swing } from '../src/door-leaf';
 
 const W = 20;
 const H = 31;
@@ -53,9 +53,8 @@ describe('the door leaf', () => {
     const f = leafFrame(colour, normal, W, H, LEAF_FRAMES, [30, 20, 10], 'l');
     const lw = leafWidth(W, LEAF_FRAMES);
     const at = (x: number, y: number) => Array.from(f.colour.slice((y * W + x) * 4, (y * W + x) * 4 + 4));
-    expect(at(W - 1, 10)).toEqual([30, 20, 10, 255]);
-    expect(at(lw, 10)).toEqual([30, 20, 10, 255]);
-    expect(at(lw, 0)).toEqual([21, 14, 7, 255]);
+    // what the leaf frees shows the inside, as the room's depth shades it
+    for (const [x, y] of [[W - 1, 10], [lw, 10], [lw, 0], [lw + 1, H - 1]] as const) expect(at(x, y)).toEqual([...insideAt([30, 20, 10], x, y, W, H, 'l'), 255]);
     expect(Array.from(f.normal.slice((10 * W + W - 1) * 4, (10 * W + W - 1) * 4 + 4))).toEqual([128, 128, 255, 255]);
     // the hinge column is the box's own first column
     expect(at(0, 10).slice(0, 3)).toEqual(Array.from(colour.slice((10 * W) * 4, (10 * W) * 4 + 3)));
@@ -81,6 +80,76 @@ describe('the door leaf', () => {
   });
 });
 
+describe('the room seen through the opening', () => {
+  const inside: [number, number, number] = [30, 22, 26];
+  const px = (x: number, y: number, hinge: 'l' | 'r' = 'l') => insideAt(inside, x, y, W, H, hinge);
+  const luma = (c: readonly number[]) => 0.3 * c[0]! + 0.59 * c[1]! + 0.11 * c[2]!;
+
+  it('keeps the lintel shaded and lifts the dark a little toward the floor, never to a lit room', () => {
+    const top = luma(px(8, 0));
+    const mid = luma(px(8, 14));
+    const low = luma(px(8, H - 5));
+    expect(top).toBeLessThan(luma(inside));
+    expect(mid).toBeGreaterThan(luma(inside));
+    expect(low).toBeGreaterThan(mid);
+    expect(low).toBeLessThan(80);
+  });
+
+  it('shows a hint of floor on the last rows: warmer and lighter than the dark above, the first row the lightest', () => {
+    const above = px(8, H - 4);
+    const f0 = px(8, H - 3);
+    const f1 = px(8, H - 2);
+    const f2 = px(8, H - 1);
+    expect(luma(f0)).toBeGreaterThan(luma(f1));
+    expect(luma(f1)).toBeGreaterThan(luma(f2));
+    expect(luma(f2)).toBeGreaterThan(luma(above));
+    expect(f0[0] - f0[2]).toBeGreaterThan(above[0] - above[2]);
+  });
+
+  it('shades the two columns by the far jamb, on the side away from the hinge', () => {
+    expect(luma(px(W - 1, 14))).toBeLessThan(luma(px(W - 4, 14)) * 0.7);
+    expect(luma(px(W - 2, 14))).toBeLessThan(luma(px(W - 4, 14)) * 0.7);
+    expect(luma(px(0, 14, 'r'))).toBeLessThan(luma(px(3, 14, 'r')) * 0.7);
+    // the columns before them are the same dark
+    expect(px(W - 3, 14)).toEqual(px(W - 4, 14));
+  });
+
+  it('is whole numbers in range for every box', () => {
+    for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) for (const v of px(x, y)) expect(Number.isInteger(v) && v >= 0 && v <= 255).toBe(true);
+  });
+});
+
+describe('the room light behind an open door', () => {
+  const lamp: [number, number, number] = [216, 176, 101];
+  const alphaAt = (g: Uint8ClampedArray, x: number, y: number) => g[(y * W + x) * 4 + 3]!;
+
+  it('is clear over the leaf and the lamp`s colour over what the leaf frees', () => {
+    for (let frame = 1; frame <= LEAF_FRAMES; frame++) {
+      const g = glowFrame(W, H, frame, lamp, 'l');
+      const lw = leafWidth(W, frame);
+      for (let y = 0; y < H; y++) {
+        for (let x = 0; x < W; x++) {
+          const o = (y * W + x) * 4;
+          if (x < lw) expect(g[o + 3]).toBe(0);
+          else expect([g[o], g[o + 1], g[o + 2]]).toEqual(lamp);
+        }
+      }
+    }
+  });
+
+  it('lies strongest on the floor and falls toward the lintel and the far jamb', () => {
+    const g = glowFrame(W, H, LEAF_FRAMES, lamp, 'l');
+    const x = leafWidth(W, LEAF_FRAMES) + 2;
+    expect(alphaAt(g, x, H - 1)).toBe(GLOW_FLOOR);
+    expect(alphaAt(g, x, 0)).toBe(GLOW_TOP);
+    for (let y = 1; y < H; y++) expect(alphaAt(g, x, y)).toBeGreaterThanOrEqual(alphaAt(g, x, y - 1));
+    expect(alphaAt(g, W - 1, H - 1)).toBeLessThan(GLOW_FLOOR);
+    // a door hinged on the right mirrors it
+    const r = glowFrame(W, H, LEAF_FRAMES, lamp, 'r');
+    for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) expect(alphaAt(r, W - 1 - x, y)).toBe(alphaAt(g, x, y));
+  });
+});
+
 // the four houses' feet in scene px (scene.json, valley-v1), as the painted land lays them
 const FOOT: Record<string, { fx: number; fy: number }> = {
   '6d8881128304': { fx: 816, fy: 94 },
@@ -103,11 +172,11 @@ describe('the valley doors', () => {
 
   it("only the door nearest a room's door tile (within a tile) is marked room, and its leaf answers to the room's own tile", () => {
     const objects = Object.keys(file.openings).map((id, i) => ({ i, ...(FOOT[id] ?? { fx: 4000, fy: 800 }), id }));
-    // the plate lies one tile in from the map's corner (origin 16, 16 world px); Pell's slot is (17, 1) and her door is drawn at (18, 2)
-    const out = closedDoors(file.openings, (i) => objects[i]?.id, objects, [16, 16], [[17, 1]]);
+    // the plate lies one tile in from the map's corner (origin 16, 16 world px); Pell's slot is (18, 1), the tile above the step her door is drawn at (18, 2)
+    const out = closedDoors(file.openings, (i) => objects[i]?.id, objects, [16, 16], [[18, 1]]);
     const rooms = out.filter((d) => d.room);
     expect(rooms.map((d) => d.house)).toEqual(['c5cffaa0109c']);
-    expect(rooms[0]!.tile).toEqual([17, 1]);
+    expect(rooms[0]!.tile).toEqual([18, 1]);
     // a room with no door drawn within a tile marks none
     expect(closedDoors(file.openings, (i) => objects[i]?.id, objects, [16, 16], [[3, 20]]).some((d) => d.room)).toBe(false);
   });

@@ -4,7 +4,8 @@
  * a door moves only while it is off its want, and a frame's image changes only when the swing crosses into another frame.
  */
 import * as Phaser from 'phaser';
-import { FALLBACK_INSIDE, LEAF_FRAMES, frameOf, insideOf, leafFrame, swing, type RoomDoor } from './door-leaf';
+import { FALLBACK_INSIDE, LEAF_FRAMES, frameOf, glowFrame, insideOf, leafFrame, swing, type RoomDoor } from './door-leaf';
+import { PANE_GLOW } from './window-glow';
 
 const ART = 4;
 
@@ -20,6 +21,9 @@ interface Entry {
   built: string;
   tex: string[];
   img?: Phaser.GameObjects.Image;
+  /** the room's warm light over the freed part of the opening: one unlit image, shown only while the door is open and its house's windows are lit */
+  glow?: Phaser.GameObjects.Image;
+  glowTex: string[];
   shown: number;
   failed?: boolean;
   /** the reason a leaf could not be cut, for a rig to read */
@@ -30,6 +34,11 @@ export class PaintedDoors {
   readonly entries: Entry[] = [];
   /** the depth a leaf lies at on a piece drawn row by row (painted-stand-draw.ts `over`) */
   depthOver?: (obj: number, x0: number, y0: number, x1: number, y1: number) => number | undefined;
+  /**
+   * How lit a house's windows are now (0-1: the night's gate times the house's own share, painted-windows.ts `shareOf`). The room's warm light behind an open door follows it, so a
+   * house whose windows are out has a dark inside too. Asked only on a frame in which a door's picture changes, never at rest.
+   */
+  lit?: (house: string) => number;
   private inside: [number, number, number] | undefined;
   private readonly sprites: readonly (Phaser.GameObjects.Sprite | undefined)[];
   private last = 0;
@@ -46,7 +55,7 @@ export class PaintedDoors {
     this.sprites = sprites;
     for (const door of doors) {
       const spr = sprites[door.obj];
-      if (spr) this.entries.push({ door, spr, t: 0, want: false, held: false, built: '', tex: [], shown: 0 });
+      if (spr) this.entries.push({ door, spr, t: 0, want: false, held: false, built: '', tex: [], glowTex: [], shown: 0 });
     }
   }
 
@@ -69,6 +78,16 @@ export class PaintedDoors {
     }
   }
 
+  /** The opening of the room door on `tile`, in world px: its two edges and its sill; undefined when no leaf is drawn there. */
+  opening(tile: readonly [number, number]): { left: number; right: number; sill: number } | undefined {
+    const e = this.entries.find((q) => q.door.room && q.door.tile[0] === tile[0] && q.door.tile[1] === tile[1]);
+    if (!e) return undefined;
+    const [x0, , x1, y1] = e.door.box;
+    const o = e.spr;
+    const left = o.x - o.displayWidth / 2;
+    return { left: left + x0 / ART, right: left + x1 / ART, sill: o.y - o.displayHeight + y1 / ART };
+  }
+
   release(): void {
     for (const e of this.entries) e.held = false;
   }
@@ -89,13 +108,20 @@ export class PaintedDoors {
       if (!e.img) continue;
       if (frame === 0 || !e.spr.visible) {
         e.img.setVisible(false);
+        e.glow?.setVisible(false);
         e.shown = 0;
         continue;
       }
       if (frame !== e.shown) e.img.setTexture(e.tex[frame - 1]!);
       e.shown = frame;
       const [x0, y0, x1, y1] = e.door.box;
-      e.img.setVisible(true).setDepth((this.depthOver?.(e.door.obj, x0, y0, x1, y1) ?? e.spr.depth) + 0.04);
+      const depth = (this.depthOver?.(e.door.obj, x0, y0, x1, y1) ?? e.spr.depth) + 0.04;
+      e.img.setVisible(true).setDepth(depth);
+      if (e.glow) {
+        const a = this.lit?.(e.door.house) ?? 0;
+        if (a > 0) e.glow.setTexture(e.glowTex[frame - 1]!).setAlpha(a).setVisible(true).setDepth(depth + 0.01);
+        else e.glow.setVisible(false);
+      }
     }
   }
 
@@ -163,6 +189,10 @@ export class PaintedDoors {
         t.setFilter(Phaser.Textures.FilterMode.NEAREST);
         t.setDataSource(mk(frame.normal));
         e.tex.push(tex);
+        const gk = `painted:door:${e.door.obj}:glow:${f}`;
+        const g = this.world.textures.addCanvas(gk, mk(glowFrame(w, h, f, PANE_GLOW.glass[1], 'l')))!;
+        g.setFilter(Phaser.Textures.FilterMode.NEAREST);
+        e.glowTex.push(gk);
       }
       const o = e.spr;
       // the piece's top-left in the world: its sprite stands at (the middle of its frame, the frame's bottom) with the origin there
@@ -170,6 +200,9 @@ export class PaintedDoors {
       const top = o.y - o.displayHeight + y0 / ART;
       e.img = this.world.add.image(left, top, e.tex[0]!).setOrigin(0, 0).setScale(1 / ART).setLighting(true).setDepth(o.depth + 0.04).setVisible(false).setData('laidOn', o);
       this.world.noCast.add(e.img);
+      // the room's light is the lamp's glass over the opening, unlit as the windows' panes are: it is the light
+      e.glow = this.world.add.image(left, top, e.glowTex[0]!).setOrigin(0, 0).setScale(1 / ART).setDepth(o.depth + 0.05).setVisible(false);
+      this.world.noCast.add(e.glow);
       e.shown = 0;
     } catch (err) {
       e.failed = true;
@@ -182,6 +215,11 @@ export class PaintedDoors {
     if (e.img) this.world.noCast.delete(e.img);
     e.img?.destroy();
     e.img = undefined;
+    if (e.glow) this.world.noCast.delete(e.glow);
+    e.glow?.destroy();
+    e.glow = undefined;
+    for (const t of e.glowTex) if (this.world.textures.exists(t)) this.world.textures.remove(t);
+    e.glowTex = [];
     for (const t of e.tex) if (this.world.textures.exists(t)) this.world.textures.remove(t);
     e.tex = [];
     e.shown = 0;
