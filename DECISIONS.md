@@ -7188,3 +7188,14 @@ Measured, town, order A B B A: fill ms a frame 4.64, 2.61, 3.08, 7.05 (the last 
 - **Chosen:** a post-base line per fence with its `height`, turned into overlapping round feet read where the trunks are read; three fences (scarecrow ring, well L, hut rail), a save inside steps to the nearest clear tile. Test: `game/test/painted-blocks.test.ts`.
 - **Not changed:** the kernel and server read tiles only and ignore every disc, trunks too; the 3D door has no plate to attach lines to.
 - **Retry when:** a plate is re-exported (retrace). Model: Claude Sonnet 5.5 · Tree: none.
+## 2026-12-19 ✅ Item pictures wave 2: leather, grilled fish, mushroom skewer, key, long bone, river fish (public #1532)
+- **Tried:** six Codex draws with the wave 1 canvas wording. The grilled fish twice: take 1 (a fish on a spit over a fire) read as "something orange over a fire" at 31 px, the fire taking half the frame; take 2 (only the fish on its stick) is named at both sizes.
+- **Result:** all pass the name test at 70 and 31 px; the manager accepted them at full size. They replace a mushroom (skewer, grilled fish), a coin (Maru's key), a stone (bones, river fish) and a paper scrap (the tanned leathers). Garments and paper fragments keep `stew-scrap`; the rest wait for wave 4 (`tools/kit-gen/item-pictures-w4.json`).
+- **Retry when:** a picture reads wrong in the live bag. Take 1 stays in `tools/kit-gen/drafts.jsonl`. Model: Sonnet 5.5 · Tree: none.
+
+## 2026-12-19 ✅ The room behind an open house door is one drawn picture per floor kind, lit by the house's own window (public #1521)
+- **Tried (❌):** the inside cut from kit tiles and the shop wall: at 1:1 it read as two wedges; a 21 px joint cannot show in a 15 px opening.
+- **Chosen:** one picture per floor kind, drawn with `kit:gen --drawer codex` and brought to 15 x 29 (`game/src/door-room.ts`, tiles take 4 `490dc92af350e9b7`, boards take 3 `0d7a7a291becfc24`), one plaster tone, no lamp. Night: the unlit glow shows only while the door is open and the house's window is lit.
+- **Floor pick (owner, 19.12):** tiles for Pell's house (frame: sheets13, tiles left); boards kept as an option for other houses, in the drafts store.
+- **Why:** a drawn room reads at 1:1; the wall lands at 0.7 of the house's plaster after the day light.
+- **Retry when:** the room reads wrong at 1:1. Villagers do not use doors yet. Model: Sonnet 5.5 · Tree: none.
