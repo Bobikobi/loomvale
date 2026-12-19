@@ -1,0 +1,157 @@
+/**
+ * The painted page's rain on a scene (track #1307): a dry day makes nothing and costs nothing, a rain day draws its streaks from one texture and its marks from one, in the depth the
+ * look asks, and the pool is reused.
+ */
+import { describe, expect, test, vi } from 'vitest';
+
+vi.mock('phaser', () => {
+  const any: unknown = new Proxy(class {}, { get: (t, k) => (k === 'then' ? undefined : k === 'prototype' ? t.prototype : any), apply: () => any });
+  return new Proxy({ default: any } as Record<string | symbol, unknown>, { get: (t, k) => (k === 'then' ? undefined : (t[k] ?? any)), has: () => true });
+});
+
+const { PaintedRain, STREAK_KEY, MARKS_KEY, STREAK_DEPTH, MARK_DEPTH } = await import('../src/painted-rain');
+const { NIGHT_LAYERS } = await import('../src/light');
+const { RAIN_MAX } = await import('../src/rain');
+
+interface Fake {
+  key: string;
+  visible: boolean;
+  depth: number;
+  alpha: number;
+  frame: number;
+  x: number;
+  y: number;
+  rotation: number;
+  vertexRoundMode?: string;
+}
+
+function image(key: string, frame = 0): Fake & Record<string, unknown> {
+  const img: Fake & Record<string, unknown> = {
+    key,
+    visible: true,
+    depth: 0,
+    alpha: 1,
+    frame,
+    x: 0,
+    y: 0,
+    rotation: 0,
+    setOrigin: () => img,
+    setDepth: (d: number) => ((img.depth = d), img),
+    setScale: () => img,
+    setPosition: (x: number, y: number) => ((img.x = x), (img.y = y), img),
+    setRotation: (r: number) => ((img.rotation = r), img),
+    setAlpha: (a: number) => ((img.alpha = a), img),
+    setVisible: (v: boolean) => ((img.visible = v), img),
+    setFrame: (f: number) => ((img.frame = f), img),
+  };
+  return img;
+}
+
+function scene() {
+  const made: string[] = [];
+  const images: ReturnType<typeof image>[] = [];
+  const baked = new Set<string>();
+  const canvas = { getContext: () => ({ set fillStyle(_: string) {}, fillRect: () => undefined }), refresh: () => undefined, setFilter: () => undefined, add: () => undefined };
+  const s = {
+    cameras: { main: { zoom: 12 } },
+    textures: {
+      exists: (k: string) => baked.has(k),
+      createCanvas: (k: string) => {
+        made.push(k);
+        baked.add(k);
+        return canvas;
+      },
+    },
+    add: {
+      image: (_x: number, _y: number, key: string, frame?: number) => {
+        const img = image(key, frame);
+        images.push(img);
+        return img;
+      },
+    },
+  };
+  return { s, made, images };
+}
+
+const VIEW = { x: 0, y: 0, width: 160, height: 90 };
+const kindAt = (x: number) => (x < 80 ? ('ring' as const) : ('drop' as const));
+
+function play(rain: InstanceType<typeof PaintedRain>, from: number, ms: number, level: number, darkness = 0) {
+  let t = from;
+  for (; t < from + ms; t += 16) rain.step({ time: t, view: VIEW, rain: level, windX: 0.97, darkness });
+  return t;
+}
+
+describe('a dry day', () => {
+  test('bakes nothing, makes no image and is not busy', () => {
+    const { s, made, images } = scene();
+    const rain = new PaintedRain(s as never, kindAt, () => false);
+    play(rain, 0, 3000, 0);
+    expect(made).toEqual([]);
+    expect(images).toHaveLength(0);
+    expect(rain.busy).toBe(false);
+  });
+});
+
+describe('a rain day', () => {
+  test('draws from two textures only, so a rain frame is two draws: the streaks over the night, the marks under what stands', () => {
+    const { s, made, images } = scene();
+    const rain = new PaintedRain(s as never, kindAt, () => false);
+    play(rain, 0, 6000, 1);
+    expect(new Set(made)).toEqual(new Set([STREAK_KEY, MARKS_KEY]));
+    expect(made).toHaveLength(2);
+    const keys = new Set(images.map((i) => i.key));
+    expect(keys).toEqual(new Set([STREAK_KEY, MARKS_KEY]));
+    for (const i of images) expect(i.depth).toBe(i.key === STREAK_KEY ? STREAK_DEPTH : MARK_DEPTH);
+    // over the night's own layers, under the first thing that stands on the ground
+    expect(STREAK_DEPTH).toBeGreaterThan(NIGHT_LAYERS.fog);
+    expect(MARK_DEPTH).toBeGreaterThan(2.6);
+    expect(MARK_DEPTH).toBeLessThan(3.6);
+    // the streaks are drawn on a bare fraction of the pool, not a fixed crowd
+    expect(images.filter((i) => i.key === STREAK_KEY && i.visible).length).toBeGreaterThan(50);
+  });
+
+  test('the pool is reused: a minute on, it has made no more images than the most the rain holds', () => {
+    const { s, images } = scene();
+    const rain = new PaintedRain(s as never, kindAt, () => false);
+    const t = play(rain, 0, 6000, 1);
+    const made = images.length;
+    play(rain, t, 54000, 1);
+    expect(images.length).toBeLessThanOrEqual(made + 12);
+    expect(images.filter((i) => i.key === STREAK_KEY).length).toBeLessThanOrEqual(RAIN_MAX);
+  });
+
+  test('the drops are fainter at night and none of them hides at an hour the day does not', () => {
+    const day = scene();
+    const night = scene();
+    const a = new PaintedRain(day.s as never, kindAt, () => false);
+    const b = new PaintedRain(night.s as never, kindAt, () => false);
+    play(a, 0, 4000, 1, 0);
+    play(b, 0, 4000, 1, 1);
+    const top = (imgs: Fake[]) => Math.max(...imgs.filter((i) => i.key === STREAK_KEY && i.visible).map((i) => i.alpha));
+    expect(top(night.images)).toBeLessThan(top(day.images));
+    expect(top(night.images)).toBeGreaterThan(0.5);
+  });
+
+  test('the strokes lean with the wind and its turn is seen as a turn of the angle', () => {
+    const { s, images } = scene();
+    const rain = new PaintedRain(s as never, kindAt, () => false);
+    let t = play(rain, 0, 2000, 1);
+    const right = images.find((i) => i.key === STREAK_KEY && i.visible)!.rotation;
+    expect(right).toBeLessThan(0);
+    for (; t < 8000; t += 16) rain.step({ time: t, view: VIEW, rain: 1, windX: -0.97, darkness: 0 });
+    expect(images.find((i) => i.key === STREAK_KEY && i.visible)!.rotation).toBeGreaterThan(0);
+  });
+
+  test('hide() takes every image off at once, and the rain stops when asked', () => {
+    const { s, images } = scene();
+    const rain = new PaintedRain(s as never, kindAt, () => false);
+    const t = play(rain, 0, 4000, 1);
+    expect(images.some((i) => i.visible)).toBe(true);
+    rain.hide();
+    expect(images.some((i) => i.visible)).toBe(false);
+    play(rain, t, 8000, 0);
+    expect(rain.busy).toBe(false);
+    expect(images.some((i) => i.visible)).toBe(false);
+  });
+});

@@ -32,6 +32,7 @@ import { PaintedWoods, WOODS_KEY, readWoods, woodsFeet, type WoodsLoad } from '.
 import * as Phaser from 'phaser';
 import { cutFromPainted, idleEmitter, keptInPainted } from './idle-air';
 import { PaintedAir, type AirNow } from './painted-air';
+import { PaintedRain } from './painted-rain';
 import { chimneyAir, pieceColumn, type AirSource } from './air-core';
 import { ambientOf } from './ambient';
 import { RICH } from './config';
@@ -271,6 +272,11 @@ interface WorldShape extends Phaser.Scene {
   airSources(): AirSource[];
   /** where leaves and butterflies are born: the grove's and the meadow's tiles in view (world.ts) */
   airZones(): AirNow['zones'];
+  /** the rain's strength now, 0 on a dry day, in a room or with motion off, and the mark a drop leaves at a world point (world.ts) */
+  rainAir(): number;
+  rainKindAt(x: number, y: number): import('./rain').Landing | undefined;
+  /** the room a door opened on, while one is open */
+  readonly room: unknown;
   lights: Phaser.GameObjects.LightsManager;
   cast?: {
     add(image: Phaser.GameObjects.Image | Phaser.GameObjects.Sprite, layer: 'under' | 'standing', mode: 'drawn' | 'rest' | 'moving', body?: boolean, rest?: import('./cast').Rest): unknown;
@@ -4663,6 +4669,7 @@ export class PaintedMount {
     // the air's 16 px particles are squares at this camera, so they stay off here; what the air shows is drawn smooth (painted-air.ts)
     this.hideAir();
     this.stepAir(time);
+    this.stepRain(time);
   }
 
   private air?: PaintedAir;
@@ -4698,6 +4705,27 @@ export class PaintedMount {
       sources: [...w.airSources(), ...this.chimneyRising],
       zones: RICH.motion ? w.airZones() : undefined,
     });
+  }
+
+  private rain?: PaintedRain;
+
+  /**
+   * The rain's streaks and marks (painted-rain.ts). Nothing is made on a dry day: the layer is made when the day first rains and, once it has eased out and its last drop has
+   * landed, does nothing but test one flag. Held like the air (`?hold=air`).
+   */
+  private stepRain(time: number): void {
+    const w = this.world;
+    if (this.hold.has('air')) return this.rain?.hide();
+    // in a room nothing falls: the drops go at once, not by the strength's ease
+    if (w.room) return this.rain?.hide();
+    const level = w.rainAir();
+    if (!this.rain) {
+      if (level <= 0) return;
+      // ground 0: a mark lies under everything that stands, so whatever has a pixel over the point covers it
+      this.rain = new PaintedRain(w, (x, y) => w.rainKindAt(x, y), (x, y) => this.standsOver(x, y, 0));
+    }
+    if (level <= 0 && !this.rain.busy) return;
+    this.rain.step({ time, view: w.cameras.main.worldView, rain: level, windX: this.wind.x, darkness: w.darkness });
   }
 
   /** Whether anything standing on a nearer row than `ground` has a pixel over the world point: she, anyone else, a wall, a painted piece or a woods tree. */

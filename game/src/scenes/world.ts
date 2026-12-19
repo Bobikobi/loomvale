@@ -3368,6 +3368,21 @@ export class WorldScene extends Phaser.Scene {
   }
 
   /**
+   * The rain the painted page draws smooth (painted-rain.ts): the day's share of the decided look, 0 on a dry day, in a room and with motion off (as the classic
+   * door's emitters, `buildRain`, which stay cut on that page).
+   */
+  rainAir(): number {
+    return RICH.motion && !this.room ? Math.max(0, this.rainNow) : 0;
+  }
+
+  /** What a drop leaves where it lands at a world point: the mark of the ground's tag (`LANDING`), none where the ground takes none or off the map. */
+  rainKindAt(x: number, y: number): Landing | undefined {
+    const m = this.b.map;
+    const tag = m.legend[m.ground[Math.floor(y / T)]?.[Math.floor(x / T)] ?? '']?.tag;
+    return tag === undefined ? undefined : LANDING[tag];
+  }
+
+  /**
    * What the painted page's smooth air rises from now (painted-air.ts), at the points the classic door's emitters stand: the tended fires' smoke,
    * embers and pops, the built camp fire's, and the quest targets' glints (the quest marker). Nothing with motion off, as there.
    */
