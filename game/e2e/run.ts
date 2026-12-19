@@ -54,12 +54,16 @@ const plain = (script: string): Entry => ({ name: script, script });
 // balanced by the times of run 41084544483 (30.10): the phone opening alone is 550 s, the desktop and slid-bank
 // openings 150 s, and each of the other groups 120-200 s. A group is a job, and the jobs run side by side.
 const GROUPS: Record<string, Group> = {
-  'opening-phone': { entries: [{ name: 'opening-phone', script: 'opening', env: { E2E_ONLY: 'phone' } }], minutes: 30 },
+  // run 50468333644 (19.12): phone opening job 105 s with setup, plus shop-stock (90 s) and shop-interior (79 s): about 274 s
+  'opening-phone-and-shop-rooms': {
+    entries: [{ name: 'opening-phone', script: 'opening', env: { E2E_ONLY: 'phone' } }, plain('shop-stock'), plain('shop-interior')],
+    minutes: 14,
+  },
   // every other opening run, so a run added to opening.ts is played here without a change to this file
   // green 4.6-5.2 min on three runs of 19.12 (job time, setup included): 16 is about three times, room for one retry
   'opening-desktop': { entries: [{ name: 'opening-desktop', script: 'opening', env: { E2E_SKIP: 'phone' } }], minutes: 16 },
-  // job times on #1506's run 50465682601 (19.12): this group 365 s with setup, so 19 minutes is about three times, room for one retry
-  'stealth-hud-tree-landscape': { entries: ['stealth', 'hud', 'tree', 'landscape'].map(plain), minutes: 19 },
+  // run 50468333644 (19.12): 418 s with setup, less tree (225 s): about 193 s
+  'stealth-hud-landscape': { entries: ['stealth', 'hud', 'landscape'].map(plain), minutes: 10 },
   // 511 s with tending and controls (128 s of it), so about 383 s alone: 19 minutes is about three times
   'sea-and-clips': { entries: ['sea', 'clips'].map(plain), minutes: 19 },
   // the only scripts that serve game/dist-3d: play3d, and load for its bag button. While the door is out (DOOR_3D_IN_CI) this plays load (its classic checks) and camera
@@ -69,12 +73,12 @@ const GROUPS: Record<string, Group> = {
   'jump-phone': { entries: ['jump', 'wildlife', 'pack'].map(plain), minutes: 14 },
   // the loose stones on a phone on its side: lift, throw, bounce, pile, carry
   'stones-phone': { entries: ['stones', 'handskill'].map(plain), minutes: 20 },
-  // the first effects on a phone on its side: a spark, a starburst, dust on a landing, the camp fire's loop; and the GPU body light lit as the CPU fill (gpu-parity, under a minute)
-  'effects-phone': { entries: ['effects', 'gpu-parity'].map(plain), minutes: 9 },
+  // run 50468333644 (19.12): phone effects and GPU parity job 60 s with setup, plus tree (225 s): about 285 s
+  'effects-phone-gpu-parity-tree': { entries: ['effects', 'gpu-parity', 'tree'].map(plain), minutes: 15 },
   // green 3 min 50 s to 6 min 3 s on eight pull requests (19.12), so one retry did not fit in 10 (cut on #1479); 18 is about three times the slowest
   'map-and-shop': { entries: ['map', 'shop', 'fishing'].map(plain), minutes: 18 },
-  // run 50419124146 (19.12): 94 + 76 + 238 s = 6.8 min green, so sign-in's second play (238 s) ends at 10.8 min and the old 10 cut it; 20 is the rule's room for one retry
-  'shop-rooms-and-signin': { entries: ['shop-stock', 'shop-interior', 'signin'].map(plain), minutes: 20 },
+  // run 50468333644 (19.12): sign-in 261 s, plus about 52 s of setup (482 s less 90 s, 79 s and 261 s): about 313 s
+  signin: { entries: [plain('signin')], minutes: 16 },
 };
 
 /**
