@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vitest';
-import { FootRows, poolLightsUnder } from '../src/hold-rows';
+import { FootRows, flatFog, poolLightsUnder } from '../src/hold-rows';
 
 const CAM = 1;
 const PEEK = 2;
@@ -47,5 +47,16 @@ describe('hold=nopools', () => {
   });
   test('on, it is given none', () => {
     expect(poolLightsUnder(new Set(['grade', 'nopools']), lights)).toEqual([]);
+  });
+});
+
+describe('hold=fogflat', () => {
+  test('the noise line gives way to one number and every other line stays', () => {
+    const noise = '{ f += 0.55 * noiseN(a); }\n  { f += 0.30 * noiseN(b); }';
+    expect(flatFog(`float f = 0.0;\n  ${noise}\n  float banks = f;`, noise)).toBe('float f = 0.0;\n  f = 0.36;\n  float banks = f;');
+  });
+  test('a shader without the line, or with it twice, is refused', () => {
+    expect(() => flatFog('float f = 0.0;', 'noise;')).toThrow(/0 times/);
+    expect(() => flatFog('noise; noise;', 'noise;')).toThrow(/2 times/);
   });
 });
