@@ -1,7 +1,8 @@
+import { createRequire } from 'node:module';
 import { readFileSync } from 'node:fs';
 import { PNG } from 'pngjs';
 import { describe, expect, test } from 'vitest';
-import { BISECT_LEVELS, clockHoldScript, compareRuns, DEFAULT_CONTROLS, diffPixels, FREEZE_HOLDS, FROZEN_CLOCK, gridOf, judge, parseArgs, PixelRunError, rgba, SCENES, STEPPED_CLOCK, type SceneResult, unexplainedPixels } from '../src/pixel-compare';
+import { BISECT_LEVELS, clockHoldScript, compareRuns, DEFAULT_CONTROLS, diffPixels, FREEZE_HOLDS, FROZEN_CLOCK, gridOf, judge, parseArgs, PixelRunError, rgba, SCENES, STEPPED_CLOCK, type SceneResult, TWEEN_PIN, unexplainedPixels } from '../src/pixel-compare';
 
 /** a w x h picture of one colour, as a PNG */
 function png(w: number, h: number, fill: [number, number, number, number], dots: [number, number][] = []): Buffer {
@@ -165,6 +166,9 @@ describe('holding the day clock', () => {
     expect(block).not.toContain("hold.add('clock')");
     expect(cap).toContain('clockHoldScript(freeze)');
     expect(cap.indexOf('clockHoldScript(freeze)')).toBeLessThan(open);
+    // and before the hour is set: held later, the tick is the hour plus what the waits took on the laptop
+    expect(cap.indexOf('page.eval(holdClock)')).toBeGreaterThan(cap.indexOf("'the build to finish'"));
+    expect(cap.indexOf('page.eval(holdClock)')).toBeLessThan(cap.indexOf('setMinute('));
   });
 });
 
@@ -254,5 +258,31 @@ describe('freeze flags and the bisect', () => {
     expect(g[0]).toBe(2);
     expect(g[15]).toBe(1);
     expect(g.reduce((x, y) => x + y, 0)).toBe(3);
+  });
+});
+
+describe('the endless tweens of a frozen run', () => {
+  const need = createRequire(import.meta.url);
+  const build = need('../../game/node_modules/phaser/src/tweens/builders/TweenBuilder.js') as (parent: object, config: object) => { initTweenData(): void; setActiveState(): void; update(ms: number): void; isInfinite: boolean };
+
+  /** the strength of a camp's unbuilt part on Phaser's own tween, `waited` ms of real time in and then 40 steps of the stepped clock */
+  function strengths(waited: number, pin: boolean): number[] {
+    const img = { alpha: 0.3 };
+    const tw = build({ timeScale: 1, scene: { sys: {} } }, { targets: img, alpha: 0.6, duration: 800, yoyo: true, repeat: -1 });
+    tw.initTweenData();
+    tw.setActiveState();
+    for (let ms = 0; ms < waited; ms += 10) tw.update(10);
+    const win = { __game: { world: { tweens: { getTweens: () => [tw] } } } };
+    if (pin) expect(new Function('window', `return ${TWEEN_PIN}`)(win)).toBe(1);
+    return Array.from({ length: 120 }, () => (tw.update(1000 / 60), img.alpha));
+  }
+
+  test('without the pin the wait shows, with it the swing is the same and still runs its whole span', () => {
+    expect(strengths(900, false)).not.toEqual(strengths(1330, false));
+    const first = strengths(900, true);
+    // some of them on the way up, some on the way back
+    for (const w of [1_330, 1_900, 2_500]) expect(strengths(w, true)).toEqual(first);
+    expect(Math.min(...first)).toBeLessThan(0.32);
+    expect(Math.max(...first)).toBeGreaterThan(0.58);
   });
 });

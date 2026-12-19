@@ -16,13 +16,15 @@
  *
  * `--freeze` also takes the clock the stepped one leaves running (`performance.now`, `Date.now`: virtual, a step's time plus a tick a call; `Math.random` seeded again each step)
  * and holds the layers that move on their own (`hold=` wind, water, air, clock, fog, cloud); `--clock` and `--hold a,b` take the parts alone.
- * With the frozen clock the wild animals are set down again at their anchors during the warm-up (WILD_PIN): they stand idle there, the same on every run. `--bisect` runs the control alone, level
- * by level, and prints what is still moving at each (and where in the frame): the first level at 0 shows what the one before it left moving.
+ * With the frozen clock the wild animals are set down again at their anchors during the warm-up (WILD_PIN): they stand idle there,
+ * the same on every run, so a change to how an animal moves, or to what it does, is not covered by a frozen run: it needs its own clip or test.
+ * `--bisect` runs the control alone, level by level, and prints what is still moving at each (and where in the frame): the first level at 0 shows what the one before it left moving.
  *
  * Measured floor of `--freeze` (develop ca37f3005 against itself, real GPU, 6 frames): scene a 1 px (its own control reads 3), scene b 0, scene c about 35k px
- * (209k over 6 frames; 4.3k px above 8 of 255, none above 40). Scene c's rest is two or three patches: one is a market stall at the right of the camp that is
- * drawn darker in one run (a standing piece lit or shaded differently by the night pool; not proven which path), the others are small shade patches near her lantern.
- * `PC_TICK=0.0001` (a smaller tick per clock call) did not move it. A pull request that changes only what c shows cannot be proven pixel-equal to that floor.
+ * (209k over 6 frames). Two causes of scene c's floor were found by reading and are pinned since, not yet measured again: the camp's unbuilt parts swing in strength on
+ * an endless tween (TWEEN_PIN), and the day's clock was held only after the waits, so another game minute's light could fall on the whole frame.
+ * Known leftover: in scene w, after the camera is thrown a screen aside for one frame (a patched run, not a scene of this tool), a wood's shade edge differs by 66 to 102 px
+ * (x 135-174, y 516-545 of the frame) between two runs of one build.
  *
  * Scenes (the speed sweep's, #1397): a = town square at noon; b = the same at night with the lantern lit; c = the camp at night with a built fire.
  * Exit codes: 0 equal, 1 differs, 2 bad use, 3 the browser, the load or a scene failed.
@@ -90,8 +92,8 @@ export const FROZEN_CLOCK = `(() => { let q = []; const p0 = 1e7; const d0 = 1.7
   window.requestAnimationFrame = (cb) => { q.push(cb); return q.length; };
   window.__step = (d) => { v += d; calls = 0; if (window.__reseed) window.__reseed(f++); const cbs = q; q = []; for (const cb of cbs) cb(v); return cbs.length; }; return 1; })()`;
 
-/** The step of the frozen warm-up at which the wild animals are set down again (WILD_PIN): past the last frame the page had asked the laptop's own clock for. */
-export const WILD_PIN_STEP = 60;
+/** The step of the frozen warm-up at which the wild animals are set down again (WILD_PIN) and the endless tweens start again (TWEEN_PIN): past the last frame the page had asked the laptop's own clock for. */
+export const PIN_STEP = 60;
 
 /**
  * In the page: the wild animals start again from their anchors, at the held hour, on the frozen clock. They are seeded, but their history is not: the kernel's world has taken as
@@ -104,6 +106,15 @@ export const WILD_PIN = `(() => { const l = window.__game.world.wild; if (!l) re
   l.reset(); const now = window.__game.world.time.now;
   for (const d of l.drawn.values()) { for (const k of Object.keys(d)) if (!['spr', 'caster', 'key'].includes(k)) delete d[k]; d.dir = 'down'; d.verb = 'idle'; d.start = now; }
   return l.drawn.size; })()`;
+
+/**
+ * In the page: every endless tween of the world starts its loop again from its first value. Its phase is the real moment it was made: the faint pictures of a camp's unbuilt parts
+ * swing between 0.3 and 0.6 of full on one, and a bench and a stall by the camp are
+ * where the kept pictures of scene c differ (about 35k px). The tween keeps its own start and end; only the
+ * place in the loop is set. Returns how many were set.
+ */
+export const TWEEN_PIN = `(() => { let n = 0; for (const tw of window.__game.world.tweens.getTweens()) if (tw.isInfinite) { n++;
+  for (const d of tw.data) if (d.isPlayingForward() || d.isPlayingBackward()) { d.setPlayingForwardState(); d.elapsed = 0; d.progress = 0; } } return n; })()`;
 
 /** What `--freeze` holds in the page besides the clock: the `hold=` levers of painted.ts that stop a moving layer (wind, water, the air's specks, the day's clock, the fog's clock, the cloud shade). */
 export const FREEZE_HOLDS: readonly string[] = ['wind', 'water', 'air', 'clock', 'fog', 'cloud'];
@@ -314,6 +325,10 @@ export async function captureScene(dist: string, scene: SceneDef, frames: number
       await page.waitFor('!window.__game.session.busy', 'the build to finish', 30_000);
       await closeBoxes(page);
     }
+    // the day's clock is held before the hour is set, so the held tick is the hour's own: a fire scene loaded without the hold (it needs the clock to build) takes it here.
+    // Held after the waits below, its tick was the hour plus what the waits took on this laptop, up to a game minute or two (833 ms each) of other light over the whole frame.
+    const holdClock = clockHoldScript(freeze);
+    if (holdClock) await page.eval(holdClock);
     await stand(scene.tile);
     await page.eval(`(window.__painted.setMinute(${scene.minute}), 1)`);
     if (scene.lantern) await page.eval(`(window.__game.world.lightLantern(), window.__game.ui && window.__game.ui.closeAll && window.__game.ui.closeAll(), 1)`);
@@ -321,9 +336,6 @@ export async function captureScene(dist: string, scene: SceneDef, frames: number
     await closeBoxes(page);
     // the UI is DOM over the canvas: a clock, a bar, a box would differ for reasons that are not the picture
     await page.eval(`(() => { const u = document.getElementById('ui'); if (u) u.style.visibility = 'hidden'; return 1; })()`);
-    // `--hold clock` alone (no frozen clock) holds the day's clock too; a fire scene loaded without it (it needs the clock to build) takes it here
-    const holdClock = clockHoldScript(freeze);
-    if (holdClock) await page.eval(holdClock);
     if (freeze?.clock) {
       // her idle clip, her blink, the birds, the eyes and the whispers are rolled on the page's own random after seconds of the real wait below: none of them plays in a frozen run, so it is set before the wait; the phases of every light, fire and glow were rolled on the page's random as they were made (how many draws came before them depends on the real time), so they are set to fixed ones
       await page.eval(`(() => { const w = window.__game.world; for (const k of ['nextIdleClip', 'nextBlink', 'nextBird', 'nextEyes', 'nextWhisper']) w[k] = 1e15; let n = 0; for (const l of w.light ? w.light.lights : []) l.phase = 0.37 * ++n; for (const f of w.fires.values()) f.phase = 0.9 + 0.5 * ++n; for (const g of w.glows) g.phase = 0.21 * ++n; return 1; })()`);
@@ -338,7 +350,10 @@ export async function captureScene(dist: string, scene: SceneDef, frames: number
     const dt = 1000 / FPS;
     // a frozen run grows the ahead-ring of the grass in virtual time too, so it warms up longer
     for (let i = 0; i < (freeze?.clock ? FROZEN_WARMUP_STEPS : WARMUP_STEPS); i++) {
-      if (freeze?.clock && i === WILD_PIN_STEP) await page.eval(WILD_PIN);
+      if (freeze?.clock && i === PIN_STEP) {
+        await page.eval(WILD_PIN);
+        await page.eval(TWEEN_PIN);
+      }
       await page.eval(`window.__step(${dt})`);
     }
     // her standing loop counts from the real moment she stopped: it starts again from the (virtual) now, the same on every run
