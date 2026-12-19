@@ -23,7 +23,9 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from plate_soften import GRID, UNIT_H, UNIT_W, load  # noqa: E402
 
 THR = 130          # median luma under which a row (column) across a flight is a riser
+CONTRAST = 25      # levels a segmented flight's riser line must be darker than the rows beside it
 DEEP = 100         # a riser one px wide counts when it is this dark (a narrow flight's seam)
+SEGMENTED = ('R2', 'R4')   # flights whose steps do not run the whole box: shade and tilt exist only along the stretch where the plate itself paints the riser's line, a few px fade at each stretch's ends
 TAPER_OF = {'R4': 6}   # px over which the shade fades in at the two ends of a flight whose ends are not stone-to-grass (a flight that runs on into paving)
 THR_OF = {'R2': 150}   # a flight painted lighter and softer has its own
 DEPTH = 4          # px of tread past a riser that take the shade
@@ -69,7 +71,21 @@ def stoneness(rgb):
     return np.clip(1 - (rgb[..., 1] - rgb[..., 0]) / 20.0, 0, 1)
 
 
-def flight_parts(plate_luma, flight, depth=DEPTH, thr=THR):
+def presence(plate_luma, flight, run, thr):
+    """Per px across the flight, 0..1: how much of the riser run `run` (first, last along the steps) is painted there (its median luma under thr, over 5 px, so a stretch fades over a few px at its ends)."""
+    ax, a0, a1, c0, c1, face, _ = flight
+    first, last = run
+    line = np.median(plate_luma[a0 + first:a0 + last + 1, c0:c1], axis=0) if ax == 'y' else np.median(plate_luma[c0:c1, a0 + first:a0 + last + 1], axis=1)
+    # a riser line is painted where it is both dark and darker than the rows on either side of it (earth or shadow that is merely dark has no such step)
+    def around(lo, hi):
+        lo, hi = max(lo, 0), hi
+        return np.median(plate_luma[a0 + lo:a0 + hi, c0:c1], axis=0) if ax == 'y' else np.median(plate_luma[c0:c1, a0 + lo:a0 + hi], axis=1)
+    beside = np.minimum(around(first - 3, first), around(last + 1, last + 4))
+    on = ((line < thr) & (line < beside - CONTRAST)).astype(float)
+    return np.convolve(np.pad(on, 2, mode='edge'), np.ones(5) / 5, mode='valid')
+
+
+def flight_parts(plate_luma, flight, depth=DEPTH, thr=THR, segmented=False):
     """(strip, treads): strip = (ys, xs, weight 0..1) of the shade past each riser; treads = (ys, xs, step) of every tread pixel, its step counted from the top of the flight (0 = the top tread)."""
     ax, a0, a1, c0, c1, face, _ = flight
     prof = np.median(plate_luma[a0:a1, c0:c1], axis=1) if ax == 'y' else np.median(plate_luma[c0:c1, a0:a1], axis=0)
@@ -85,6 +101,7 @@ def flight_parts(plate_luma, flight, depth=DEPTH, thr=THR):
     rs_all = rs
     if rs and ((face > 0 and rs[0][0] <= 1) or (face < 0 and rs[-1][1] >= n - 2)):
         rs = rs[1:] if face > 0 else rs[:-1]
+    pres = {r: presence(plate_luma, flight, r, thr) if segmented else None for r in rs}
     for first, last in rs:
         start = last + 1 if face > 0 else first - 1
         for k in range(depth):
@@ -92,10 +109,11 @@ def flight_parts(plate_luma, flight, depth=DEPTH, thr=THR):
             if not 0 <= i < n or prof[i] < thr:
                 break
             ys, xs = px(i)
-            sy.append(ys); sx.append(xs); sw.append(np.full(len(ys), (1 - k / depth) ** 1.5))
+            w = (1 - k / depth) ** 1.5
+            sy.append(ys); sx.append(xs); sw.append((np.full(len(ys), w) if not segmented else w * pres[(first, last)]))
     # treads: the runs between risers, plus the run on the high side of the first riser (the top tread); the run past the last riser is the floor
     edges = [(first, last) for first, last in rs]
-    ty, tx, tk = [], [], []
+    ty, tx, tk, tw = [], [], [], []
     if not edges:
         bounds = []
     elif face > 0:
@@ -104,12 +122,17 @@ def flight_parts(plate_luma, flight, depth=DEPTH, thr=THR):
         m = len(edges)
         bounds = [(edges[m - 1][1] + 1, n - 1)] + [(edges[m - 1 - j][1] + 1, edges[m - j][0] - 1) for j in range(1, m)]
     for step, (lo, hi) in enumerate(bounds):
+        # the riser on the tread's high side (its foot is the tread's start): none for the top tread
+        if step == 0 or not segmented:
+            w = None
+        else:
+            w = pres[edges[step - 1] if face > 0 else edges[len(edges) - step]]
         for i in range(lo, hi + 1):
             if 0 <= i < n:
                 ys, xs = px(i)
-                ty.append(ys); tx.append(xs); tk.append(np.full(len(ys), step))
+                ty.append(ys); tx.append(xs); tk.append(np.full(len(ys), step)); tw.append(np.ones(len(ys)) if w is None else w)
     cat = lambda l, dt: np.concatenate(l).astype(dt) if l else np.zeros(0, dt)  # noqa: E731
-    return (cat(sy, int), cat(sx, int), cat(sw, float)), (cat(ty, int), cat(tx, int), cat(tk, int))
+    return (cat(sy, int), cat(sx, int), cat(sw, float)), (cat(ty, int), cat(tx, int), cat(tk, int), cat(tw, float))
 
 
 def apply(relief, plate_luma, tilt=TILT, depth=DEPTH, only=None, step=STEP, rgb=None):
@@ -117,10 +140,10 @@ def apply(relief, plate_luma, tilt=TILT, depth=DEPTH, only=None, step=STEP, rgb=
     for name, flight in FLIGHTS.items():
         if only and name not in only:
             continue
-        (sy, sx, sw), (ty, tx, tk) = flight_parts(plate_luma, flight, depth, THR_OF.get(name, THR))
+        (sy, sx, sw), (ty, tx, tk, tw) = flight_parts(plate_luma, flight, depth, THR_OF.get(name, THR), name in SEGMENTED)
         t = np.zeros(relief.shape[:2])
         m = np.zeros(relief.shape[:2])
-        np.add.at(t, (ty, tx), step * tk)
+        np.add.at(t, (ty, tx), step * tk * tw)
         np.add.at(m, (sy, sx), sw)
         ax, a0, a1, c0, c1, face, d = flight
         stone = stoneness(rgb) if rgb is not None else np.ones(relief.shape[:2])
@@ -176,7 +199,7 @@ def main():
     pl = luma(day.astype(float))
     if a.check:
         for name, fl in FLIGHTS.items():
-            (ys, xs, ws), (ty, tx, tk) = flight_parts(pl, fl, a.depth, THR_OF.get(name, THR))
+            (ys, xs, ws), (ty, tx, tk, tw) = flight_parts(pl, fl, a.depth, THR_OF.get(name, THR), name in SEGMENTED)
             print(f'{name}: {len(ys)} px of shade, {len(ty)} px of tread in {int(tk.max()) + 1 if len(tk) else 0} steps')
         return 0
     if not a.out:

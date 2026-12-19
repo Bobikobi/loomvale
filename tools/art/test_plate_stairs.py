@@ -63,6 +63,19 @@ class Shade(unittest.TestCase):
         self.assertGreater(mids[1], 0)
         self.assertGreater(mids[2], mids[1])
 
+    def test_a_segmented_flight_shades_only_where_the_riser_is_painted(self):
+        pl = self.pl.copy()
+        pl[28:32, 36:44] = 140            # the first riser is not painted across columns 36 to 43: rubble lies there
+        sr.SEGMENTED = ('S',)
+        try:
+            out = sr.apply(self.relief, pl, tilt=0.5, depth=4, step=0)
+        finally:
+            sr.SEGMENTED = ('R2', 'R4')
+        changed = (out != self.relief).any(axis=-1)
+        self.assertTrue(changed[32, 24:33].all())       # the painted stretch (clear of the 5 px fade)
+        self.assertFalse(changed[32, 38:42].any())      # the gap
+        self.assertTrue(changed[44, 36:44].all())       # the next riser is painted all along
+
 
 if __name__ == '__main__':
     unittest.main()
