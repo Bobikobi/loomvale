@@ -330,8 +330,14 @@ export class PaintedPool {
   gpuBodyOn = false;
   /** a measure's lever (`hold=gpucheck`): every GPU fill compared with the CPU's (drawn), the tally in `gpuParity` */
   gpuCheckAll = false;
+  /** B2's probe (`hold=gpuprobe`): each GPU fill is also timed as a run at one texel, 8 runs and 1 run in query of their own (gpu-body-light.ts BodyMore.probe) */
+  gpuProbe = false;
   /** the GPU body light, once asked for; why the pool went back to the CPU for good, once it has */
   private gpuBody?: GpuBodyLight;
+  /** B2's probe rows and the GPU ms of each fill (gpu-body-light.ts), for a rig to read */
+  gpuTimes(): { gpuMs: readonly number[]; probe: GpuBodyLight['probeRows'] } {
+    return { gpuMs: this.gpuBody?.gpuMs ?? [], probe: this.gpuBody?.probeRows ?? [] };
+  }
   gpuBodyOff = '';
   /** the GPU fills compared with the CPU's so far, and the tally of those compares */
   private gpuChecked = 0;
@@ -1176,6 +1182,7 @@ export class PaintedPool {
         glass: ownAt >= 0 ? this.glassLit[ownAt] : undefined,
         poolBase: base,
         keep,
+        probe: this.gpuProbe,
       });
       if (!px) return undefined;
       this.counters.gpuFill++;

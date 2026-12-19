@@ -364,6 +364,8 @@ export interface BodyMore {
   glass?: { tint: readonly number[]; burn: number };
   poolBase: readonly number[];
   keep?: Float32Array;
+  /** a proof rig's switch (B2's probe, `?hold=gpuprobe`): after the fill's own draws, the same draws are timed again on the GPU, as they are and at a one texel viewport (the fixed cost of a fill), and 8 times over in one query (the cost of a draw once the query's own is shared) */
+  probe?: boolean;
 }
 
 /** The GPU's texels against the CPU's: how many both lit, the most any channel differs and how many differ by more than 2 levels; texels only the GPU lit (what stands in front, which the pool's mask takes out) and only the CPU lit (a fault). */
@@ -416,6 +418,9 @@ export class GpuBodyLight {
   ms = 0;
   private readonly timer: { TIME_ELAPSED_EXT: number; GPU_DISJOINT_EXT: number } | null;
   private pending: { q: WebGLQuery; at: number }[] = [];
+  /** B2's probe (BodyMore.probe): the timed repeats of a fill's draws, waiting for their answers, and the answers (ms of the whole run: `fixed` at one texel, `x8` eight runs, `whole` one run) */
+  private probePending: { q: WebGLQuery; kind: string; w: number; h: number; count: number; lights: number }[] = [];
+  readonly probeRows: { kind: string; w: number; h: number; count: number; lights: number; ms: number }[] = [];
   /** the GPU's own ms per fill, the first GPU_MS_KEPT of the run */
   readonly gpuMs: number[] = [];
   /** the largest texture side the context takes: a body that needs more is left to the CPU */
@@ -645,38 +650,57 @@ export class GpuBodyLight {
         gl.uniform3f(this.loc(m, 'uGHue'), g.hue[0]!, g.hue[1]!, g.hue[2]!);
         gl.uniform3f(this.loc(m, 'uGChroma'), g.chroma[0]!, g.chroma[1]!, g.chroma[2]!);
       }
-      gl.viewport(0, 0, w, h);
-      // pass 1: each texel's top and share
-      gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, tPart, 0);
-      if (gl.checkFramebufferStatus(gl.FRAMEBUFFER) !== gl.FRAMEBUFFER_COMPLETE) throw new Error('gpu body light: float target incomplete');
-      i1('uPass', 1);
-      gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
-      // the body's sums: each row's into a column (h texels at once), then the column's
-      gl.useProgram(this.sum.p);
-      gl.uniform1i(this.loc(this.sum, 'uPart'), 7);
-      gl.uniform2i(this.loc(this.sum, 'uSize'), w, h);
-      gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, tRows, 0);
-      gl.activeTexture(gl.TEXTURE7);
-      gl.bindTexture(gl.TEXTURE_2D, tPart);
-      gl.uniform1i(this.loc(this.sum, 'uRows'), 1);
-      gl.viewport(0, 0, 1, h);
-      gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
-      gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, tSum, 0);
-      gl.bindTexture(gl.TEXTURE_2D, tRows);
-      gl.uniform1i(this.loc(this.sum, 'uRows'), 0);
-      gl.viewport(0, 0, 1, 1);
-      gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
-      // pass 2: the texel
-      gl.useProgram(m.p);
-      gl.activeTexture(gl.TEXTURE8);
-      gl.bindTexture(gl.TEXTURE_2D, tSum);
-      gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, tOut, 0);
-      gl.viewport(0, 0, w, h);
-      i1('uPass', 2);
-      gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+      // the fill's draws as one run at a viewport of `vw` x `vh` (the texel passes; the sums stay what they are)
+      const drawAll = (vw: number, vh: number): void => {
+        gl.useProgram(m.p);
+        gl.viewport(0, 0, vw, vh);
+        // pass 1: each texel's top and share
+        gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, tPart, 0);
+        if (gl.checkFramebufferStatus(gl.FRAMEBUFFER) !== gl.FRAMEBUFFER_COMPLETE) throw new Error('gpu body light: float target incomplete');
+        i1('uPass', 1);
+        gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+        // the body's sums: each row's into a column (h texels at once), then the column's
+        gl.useProgram(this.sum.p);
+        gl.uniform1i(this.loc(this.sum, 'uPart'), 7);
+        gl.uniform2i(this.loc(this.sum, 'uSize'), w, h);
+        gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, tRows, 0);
+        gl.activeTexture(gl.TEXTURE7);
+        gl.bindTexture(gl.TEXTURE_2D, tPart);
+        gl.uniform1i(this.loc(this.sum, 'uRows'), 1);
+        gl.viewport(0, 0, 1, h);
+        gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+        gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, tSum, 0);
+        gl.bindTexture(gl.TEXTURE_2D, tRows);
+        gl.uniform1i(this.loc(this.sum, 'uRows'), 0);
+        gl.viewport(0, 0, 1, 1);
+        gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+        // pass 2: the texel
+        gl.useProgram(m.p);
+        gl.activeTexture(gl.TEXTURE8);
+        gl.bindTexture(gl.TEXTURE_2D, tSum);
+        gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, tOut, 0);
+        gl.viewport(0, 0, vw, vh);
+        i1('uPass', 2);
+        gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+      };
+      drawAll(w, h);
       if (q && this.timer) {
         gl.endQuery(this.timer.TIME_ELAPSED_EXT);
         this.pending.push({ q, at: 0 });
+        if (more.probe) {
+          const timed = (kind: string, f: () => void): void => {
+            const pq = gl.createQuery();
+            gl.beginQuery(this.timer!.TIME_ELAPSED_EXT, pq);
+            f();
+            gl.endQuery(this.timer!.TIME_ELAPSED_EXT);
+            this.probePending.push({ q: pq, kind, w, h, count: r.count, lights: ready.length });
+          };
+          timed('fixed', () => drawAll(1, 1));
+          timed('x8', () => {
+            for (let i = 0; i < 8; i++) drawAll(w, h);
+          });
+          timed('whole', () => drawAll(w, h));
+        }
       }
       const px = new Uint8Array(w * h * 4);
       gl.readPixels(0, 0, w, h, gl.RGBA, gl.UNSIGNED_BYTE, px);
@@ -704,6 +728,12 @@ export class GpuBodyLight {
     const gl = this.gl;
     if (!this.timer) return;
     const disjoint = gl.getParameter(this.timer.GPU_DISJOINT_EXT) as boolean;
+    this.probePending = this.probePending.filter((e) => {
+      if (!gl.getQueryParameter(e.q, gl.QUERY_RESULT_AVAILABLE)) return true;
+      if (!disjoint && this.probeRows.length < GPU_MS_KEPT) this.probeRows.push({ kind: e.kind, w: e.w, h: e.h, count: e.count, lights: e.lights, ms: (gl.getQueryParameter(e.q, gl.QUERY_RESULT) as number) / 1e6 });
+      gl.deleteQuery(e.q);
+      return false;
+    });
     this.pending = this.pending.filter(({ q }) => {
       if (!gl.getQueryParameter(q, gl.QUERY_RESULT_AVAILABLE)) return true;
       if (!disjoint && this.gpuMs.length < GPU_MS_KEPT) this.gpuMs.push((gl.getQueryParameter(q, gl.QUERY_RESULT) as number) / 1e6);
