@@ -21,8 +21,9 @@
  * `--bisect` runs the control alone, level by level, and prints what is still moving at each (and where in the frame): the first level at 0 shows what the one before it left moving.
  *
  * Measured floor of `--freeze` (develop ca37f3005 against itself, real GPU, 6 frames): scene a 1 px (its own control reads 3), scene b 0, scene c about 35k px
- * (209k over 6 frames). Two causes of scene c's floor were found by reading and are pinned since, not yet measured again: the camp's unbuilt parts swing in strength on
- * an endless tween (TWEEN_PIN), and the day's clock was held only after the waits, so another game minute's light could fall on the whole frame.
+ * (209k over 6 frames). With the animals pinned and the hour held before the waits (19.12, one build, 6 frames): w and n 0, c about 24.4k px a frame (at most 6 of 255, but
+ * for 36 px on her body in one frame). c's rest was the camp's unbuilt parts, left by stopped tweens where the laptop's time had them (TWEEN_PIN says why); they are pinned since,
+ * and c has not been measured again. Scene b's own control once read 43 px.
  * Known leftover: in scene w, after the camera is thrown a screen aside for one frame (a patched run, not a scene of this tool), a wood's shade edge differs by 66 to 102 px
  * (x 135-174, y 516-545 of the frame) between two runs of one build.
  *
@@ -108,13 +109,17 @@ export const WILD_PIN = `(() => { const l = window.__game.world.wild; if (!l) re
   return l.drawn.size; })()`;
 
 /**
- * In the page: every endless tween of the world starts its loop again from its first value. Its phase is the real moment it was made: the faint pictures of a camp's unbuilt parts
- * swing between 0.3 and 0.6 of full on one, and a bench and a stall by the camp are
- * where the kept pictures of scene c differ (about 35k px). The tween keeps its own start and end; only the
- * place in the loop is set. Returns how many were set.
+ * In the page: the world's tweens run again, on the frozen clock, and every endless one starts its loop from its first value.
+ * Phaser's tween manager reads `Date.now` itself. The frozen clock's date lies before today's, so from the freeze on the manager saw time run backwards and stood still: each tween
+ * stayed where the laptop's time had left it. The camp's unbuilt parts swing between 0.3 and 0.6 of full on one: that is the bench and the stall where scene c differed.
+ * The manager's own clock is set to the frozen now, so a fade left half way ends in the warm-up. A tween keeps its own start and end; only its place in the loop is set. Returns
+ * how many endless tweens were set; a manager without the fields written here throws, so a Phaser update cannot switch the pin off quietly.
  */
-export const TWEEN_PIN = `(() => { let n = 0; for (const tw of window.__game.world.tweens.getTweens()) if (tw.isInfinite) { n++;
-  for (const d of tw.data) if (d.isPlayingForward() || d.isPlayingBackward()) { d.setPlayingForwardState(); d.elapsed = 0; d.progress = 0; } } return n; })()`;
+export const TWEEN_PIN = `(() => { const m = window.__game.world.tweens; let n = 0;
+  for (const k of ['startTime', 'prevTime', 'time', 'nextTime', 'gap']) if (typeof m[k] !== 'number') throw new Error('the tween manager has no ' + k + ': TWEEN_PIN of tools/src/pixel-compare.ts needs the new name');
+  m.startTime = m.prevTime = Date.now(); m.time = 0; m.nextTime = m.gap;
+  for (const tw of m.getTweens()) if (tw.isInfinite) { n++;
+    for (const d of tw.data) if (d.isPlayingForward() || d.isPlayingBackward()) { d.setPlayingForwardState(); d.elapsed = 0; d.progress = 0; } } return n; })()`;
 
 /** What `--freeze` holds in the page besides the clock: the `hold=` levers of painted.ts that stop a moving layer (wind, water, the air's specks, the day's clock, the fog's clock, the cloud shade). */
 export const FREEZE_HOLDS: readonly string[] = ['wind', 'water', 'air', 'clock', 'fog', 'cloud'];

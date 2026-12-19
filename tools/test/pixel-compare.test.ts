@@ -1,7 +1,7 @@
 import { createRequire } from 'node:module';
 import { readFileSync } from 'node:fs';
 import { PNG } from 'pngjs';
-import { describe, expect, test } from 'vitest';
+import { afterEach, describe, expect, test, vi } from 'vitest';
 import { BISECT_LEVELS, clockHoldScript, compareRuns, DEFAULT_CONTROLS, diffPixels, FREEZE_HOLDS, FROZEN_CLOCK, gridOf, judge, parseArgs, PixelRunError, rgba, SCENES, STEPPED_CLOCK, type SceneResult, TWEEN_PIN, unexplainedPixels } from '../src/pixel-compare';
 
 /** a w x h picture of one colour, as a PNG */
@@ -261,28 +261,47 @@ describe('freeze flags and the bisect', () => {
   });
 });
 
-describe('the endless tweens of a frozen run', () => {
-  const need = createRequire(import.meta.url);
-  const build = need('../../game/node_modules/phaser/src/tweens/builders/TweenBuilder.js') as (parent: object, config: object) => { initTweenData(): void; setActiveState(): void; update(ms: number): void; isInfinite: boolean };
+describe('the tweens of a frozen run', () => {
+  type Manager = { add(config: object): unknown; start(): void; update(): void };
+  const Tweens = createRequire(import.meta.url)('../../game/node_modules/phaser/src/tweens/TweenManager.js') as new (scene: object) => Manager;
+  const STEP = 1000 / 60;
+  afterEach(() => vi.restoreAllMocks());
 
-  /** the strength of a camp's unbuilt part on Phaser's own tween, `waited` ms of real time in and then 40 steps of the stepped clock */
-  function strengths(waited: number, pin: boolean): number[] {
-    const img = { alpha: 0.3 };
-    const tw = build({ timeScale: 1, scene: { sys: {} } }, { targets: img, alpha: 0.6, duration: 800, yoyo: true, repeat: -1 });
-    tw.initTweenData();
-    tw.setActiveState();
-    for (let ms = 0; ms < waited; ms += 10) tw.update(10);
-    const win = { __game: { world: { tweens: { getTweens: () => [tw] } } } };
-    if (pin) expect(new Function('window', `return ${TWEEN_PIN}`)(win)).toBe(1);
-    return Array.from({ length: 120 }, () => (tw.update(1000 / 60), img.alpha));
+  /** on Phaser's own manager: the strength of a camp's unbuilt part and of a fade that ends, `waited` ms of the laptop's time in and then 10 s and 60 steps on the frozen date */
+  function run(waited: number, pin: boolean): { swing: number[]; fade: number } {
+    let now = 1_797_000_000_000;
+    vi.spyOn(Date, 'now').mockImplementation(() => Math.floor(now));
+    const events = { on: () => events, once: () => events, off: () => events };
+    const m = new Tweens({ sys: { events } });
+    m.start();
+    const part = { alpha: 0.3 };
+    const fading = { alpha: 1 };
+    m.add({ targets: part, alpha: 0.6, duration: 800, yoyo: true, repeat: -1 });
+    m.add({ targets: fading, alpha: 0, duration: 6_000 });
+    for (let ms = 0; ms < waited; ms += 10) {
+      now += 10;
+      m.update();
+    }
+    now = 1.78e12;
+    const steps = (n: number): number[] => Array.from({ length: n }, () => ((now += STEP), m.update(), part.alpha));
+    steps(60);
+    if (pin) expect(new Function('window', `return ${TWEEN_PIN}`)({ __game: { world: { tweens: m } } })).toBe(1);
+    steps(540);
+    return { swing: steps(120), fade: fading.alpha };
   }
 
-  test('without the pin the wait shows, with it the swing is the same and still runs its whole span', () => {
-    expect(strengths(900, false)).not.toEqual(strengths(1330, false));
-    const first = strengths(900, true);
-    // some of them on the way up, some on the way back
-    for (const w of [1_330, 1_900, 2_500]) expect(strengths(w, true)).toEqual(first);
-    expect(Math.min(...first)).toBeLessThan(0.32);
-    expect(Math.max(...first)).toBeGreaterThan(0.58);
+  test('without the pin every tween stands still where the wait left it', () => {
+    const [a, b] = [run(900, false), run(1_330, false)];
+    expect(new Set(a.swing).size).toBe(1);
+    expect(a.swing).not.toEqual(b.swing);
+    expect(a.fade).toBeGreaterThan(0.5);
+  });
+
+  test('with it the swing is the same after any wait and runs its whole span, and a fade ends', () => {
+    const first = run(900, true);
+    for (const w of [1_330, 1_900, 2_500]) expect(run(w, true)).toEqual(first);
+    expect(Math.min(...first.swing)).toBeLessThan(0.32);
+    expect(Math.max(...first.swing)).toBeGreaterThan(0.58);
+    expect(first.fade).toBe(0);
   });
 });
