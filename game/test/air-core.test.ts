@@ -100,6 +100,7 @@ describe('the kinds', () => {
 
   test('a butterfly rests before dusk: over a whole day no minute can birth both a butterfly and a firefly', () => {
     expect(BUTTERFLY.restDarkness).toBe(BUTTERFLY_REST_DARKNESS);
+    expect(BUTTERFLY_REST_DARKNESS).toBeLessThan(FIREFLY_DARKNESS);
     for (let minute = 0; minute < 1440; minute++) {
       const d = nightAt(minute);
       const butterfly = d < BUTTERFLY_REST_DARKNESS;
