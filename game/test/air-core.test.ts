@@ -184,7 +184,7 @@ describe('what rises from a source', () => {
   test('a fire sends smoke, embers and its pops from the classic door\'s points over its own row', () => {
     const [smoke, embers, pop] = fireAir(fire, amb);
     expect([smoke!.spec, embers!.spec, pop!.spec]).toEqual([SMOKE, EMBER, POP]);
-    expect([smoke!.y, embers!.y, pop!.y]).toEqual([188, 194, 193]);
+    expect([smoke!.y, embers!.y, pop!.y]).toEqual([195.5, 197.75, 197.375]); // 12, 6 and 7 at FIRE_SHARE, the 24 px ring's share of the old 64
     expect(new Set([smoke!.ground, embers!.ground, pop!.ground])).toEqual(new Set([200]));
     expect([smoke!.emitting, embers!.emitting]).toEqual([true, true]);
     expect(pop!.burst).toEqual({ seq: 2, n: 3 });
