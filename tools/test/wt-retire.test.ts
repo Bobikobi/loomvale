@@ -52,6 +52,14 @@ function picture(worktree: string, bytes: string): string {
   return path;
 }
 
+function draftIndex(worktree: string, bytes: string): string {
+  const sha256 = createHash('sha256').update(bytes).digest('hex');
+  const path = join(worktree, 'tools/kit-gen/drafts.jsonl');
+  mkdirSync(join(path, '..'), { recursive: true });
+  writeFileSync(path, JSON.stringify({ id: sha256.slice(0, 16), files: { raw: { sha256 } }, sources: [] }) + '\n');
+  return path;
+}
+
 beforeEach(async () => {
   root = mkdtempSync(join(tmpdir(), 'wt-retire-'));
   repo = join(root, 'repo');
@@ -91,13 +99,7 @@ test('refuses stray art and names its file and the backfill command', async () =
 test('accepts indexed art and removes the symlinked worktree and its link, preserving the branch', async () => {
   picture(plain, 'another worktree has a stray');
   picture(real, 'indexed');
-  const sha256 = createHash('sha256').update('indexed').digest('hex');
-  mkdirSync(join(repo, 'tools/kit-gen'), { recursive: true });
-  writeFileSync(join(repo, 'tools/kit-gen/drafts.jsonl'), JSON.stringify({
-    id: sha256.slice(0, 16),
-    files: { raw: { sha256 } },
-    sources: [],
-  }) + '\n');
+  draftIndex(repo, 'indexed');
   const result = await retire(real);
   expect(result.stderr).toBe('');
   expect(result.status).toBe(0);
@@ -110,10 +112,110 @@ test('accepts indexed art and removes the symlinked worktree and its link, prese
 });
 
 test('removes an ordinary clean worktree and leaves its branch', async () => {
-  expect(await retire(plain)).toMatchObject({ status: 0, stdout: `Removed ${plain}\n` });
+  expect(await retire(plain)).toEqual({ status: 0, stdout: `Removed ${plain}\n`, stderr: '' });
   expect(existsSync(plain)).toBe(false);
   expect(existsSync(archive)).toBe(false);
   expect(await git('branch', '--list', 'plain')).toContain('plain');
+});
+
+test('batch continues after refusal and uses the worst folder exit code', async () => {
+  const dirty = join(root, 'dirty');
+  const stray = join(root, 'stray');
+  await git('worktree', 'add', '-qb', 'dirty', dirty);
+  await git('worktree', 'add', '-qb', 'stray', stray);
+  writeFileSync(join(dirty, 'tracked.txt'), 'still working\n');
+  const file = picture(stray, 'unindexed');
+
+  const result = await retire(plain, dirty, stray, link);
+
+  expect(result.status).toBe(2);
+  expect(result.stderr).toContain(`${dirty}: Worktree has uncommitted tracked changes\n`);
+  expect(result.stderr).toContain(file);
+  expect(result.stdout).toBe(`Removed ${plain}\nRemoved ${link} (link) and ${real} (checkout)\n2 removed, 2 refused\n`);
+  expect(existsSync(plain)).toBe(false);
+  expect(existsSync(real)).toBe(false);
+  expect(readFileSync(join(dirty, 'tracked.txt'), 'utf8')).toBe('still working\n');
+  expect(existsSync(file)).toBe(true);
+});
+
+test('batch reads the draft indexes once and refreshes the worktree list for each path', async () => {
+  const survivor = join(root, 'survivor');
+  await git('worktree', 'add', '-qb', 'survivor', survivor);
+  const source = draftIndex(repo, 'indexed');
+  const duplicate = draftIndex(survivor, 'indexed');
+  picture(plain, 'indexed');
+  picture(real, 'indexed');
+  const preload = join(root, 'index-count.cjs');
+  const reads = join(root, 'index-reads');
+  const gitBin = (await execute('which', ['git'])).stdout.trim();
+  const gitSpy = join(bin, 'git');
+  writeFileSync(gitSpy, `#!/bin/sh
+if [ "$2" = worktree ] && [ "$3" = list ]; then echo worktrees >> "$INDEX_READS"; fi
+exec "${gitBin}" "$@"
+`);
+  chmodSync(gitSpy, 0o755);
+  writeFileSync(preload, `
+const fs = require('node:fs');
+const log = (line) => fs.appendFileSync(process.env.INDEX_READS, line + '\\n');
+const readFileSync = fs.readFileSync;
+fs.readFileSync = (file, ...args) => {
+  if (typeof file === 'string' && file.endsWith('/tools/kit-gen/drafts.jsonl')) log(file);
+  return readFileSync(file, ...args);
+};
+require('node:module').syncBuiltinESMExports();
+const parse = JSON.parse;
+JSON.parse = (text, ...args) => {
+  if (text === ${JSON.stringify(readFileSync(source, 'utf8').trimEnd())}) log('parsed');
+  return parse(text, ...args);
+};
+`);
+  extraEnv = { NODE_OPTIONS: `${process.env.NODE_OPTIONS ?? ''} --require=${preload}`, INDEX_READS: reads };
+
+  const result = await retire(plain, real, '--dry', '--no-tar');
+
+  expect(result).toMatchObject({ status: 0, stderr: '' });
+  expect(result.stdout).toBe([
+    'Would skip the restore tar (--no-tar)',
+    `Would remove ${plain}`,
+    'Would skip the restore tar (--no-tar)',
+    `Would remove ${link} (link) and ${real} (checkout)`,
+    '2 would be removed, 0 refused',
+    '',
+  ].join('\n'));
+  const events = readFileSync(reads, 'utf8').trimEnd().split('\n');
+  expect(events[0]).toBe('worktrees');
+  expect(events.slice(-2)).toEqual(['worktrees', 'worktrees']);
+  expect(events.slice(1, -2).sort()).toEqual([source, duplicate, 'parsed'].sort());
+  expect(existsSync(plain)).toBe(true);
+  expect(existsSync(real)).toBe(true);
+});
+
+test('batch excludes the local index of a target named by the real path of its registered link', async () => {
+  const index = draftIndex(real, 'indexed only in the linked worktree');
+  const file = picture(plain, 'indexed only in the linked worktree');
+  // A non-target's index link also depends on the file inside the batch.
+  mkdirSync(join(repo, 'tools/kit-gen'), { recursive: true });
+  symlinkSync(index, join(repo, 'tools/kit-gen/drafts.jsonl'));
+  expect(await retire(plain, '--dry', '--no-tar')).toEqual({
+    status: 0, stderr: '', stdout: `Would skip the restore tar (--no-tar)\nWould remove ${plain}\n`,
+  });
+
+  const result = await retire(real, plain, '--no-tar');
+
+  expect(result.status).toBe(1);
+  expect(result.stderr).toContain(`${plain}: Worktree has drafts missing from the batch draft index\n`);
+  expect(result.stderr).toContain(file);
+  expect(result.stdout).toContain('1 removed, 1 refused\n');
+  expect(existsSync(real)).toBe(false);
+  expect(existsSync(file)).toBe(true);
+});
+
+test('--owner-ok is refused for a batch before either worktree is retired', async () => {
+  expect(await retire(plain, link, '--owner-ok', 'lane')).toEqual({
+    status: 2, stdout: '', stderr: '--owner-ok <lane> applies to one worktree only\n',
+  });
+  expect(existsSync(plain)).toBe(true);
+  expect(lstatSync(link).isSymbolicLink()).toBe(true);
 });
 
 test('dry run retains the registration, link and checkout', async () => {

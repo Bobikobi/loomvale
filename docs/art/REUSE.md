@@ -94,7 +94,7 @@ store, `Bobikobi/GAME-art-drafts` (private, releases only) with its index
   (`e2e*`, `shots*`, and those taken for a pick or a review: `refs`, `ref-*`,
   `stills*`, `owner-*`, `*-pick`) are regenerable and are not listed.
 
-  Use `pnpm wt:retire <worktree path> [--dry] [--no-tar] [--owner-ok <lane>]` to remove a landed worktree. It checks for
+  Use `pnpm wt:retire <path> [<path>...] [--dry] [--no-tar] [--owner-ok <lane>]` to remove landed worktrees. `--owner-ok` applies to one path only. It checks for
   tracked changes and remote branch reachability (a HEAD inside the head of a merged pull
   request counts when the branch was deleted after the merge: `gh` names the pull request, and
   its head is fetched from `refs/pull/N/head` if this clone lacks it), scans that worktree with

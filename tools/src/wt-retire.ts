@@ -4,8 +4,9 @@ import { homedir, tmpdir } from 'node:os';
 import { basename, join, resolve } from 'node:path';
 import { promisify } from 'node:util';
 
-import { findStrays, indexedHashes } from './art/stray.js';
+import { findStrays } from './art/stray.js';
 import { heldBy } from './wt-held.js';
+import { indexedHashes } from './wt-retire-index.js';
 
 const execute = promisify(execFile);
 
@@ -136,25 +137,18 @@ async function archive(path: string, files: string[], tar: string): Promise<void
   }
 }
 
-async function retire(args: string[]): Promise<number> {
-  const [target, ...rest] = args;
-  const options: string[] = [];
-  let ownerOk: string | undefined;
-  for (let i = 0; i < rest.length; i++) {
-    const option = rest[i] ?? '';
-    if (option === '--owner-ok') {
-      const lane = rest[++i];
-      if (!lane || lane.startsWith('--') || ownerOk !== undefined) ownerOk = '';
-      else ownerOk = lane;
-    } else options.push(option);
-  }
-  if (!target || target.startsWith('--') || ownerOk === '' || options.some((option) => option !== '--dry' && option !== '--no-tar') || new Set(options).size !== options.length) {
-    throw new Error('Usage: pnpm wt:retire <worktree path> [--dry] [--no-tar] [--owner-ok <lane>]');
-  }
-  const dry = options.includes('--dry');
-  const noTar = options.includes('--no-tar');
+interface RetireOptions {
+  dry: boolean;
+  noTar: boolean;
+  ownerOk: string | undefined;
+}
 
-  const repo = process.cwd();
+interface BatchIndex {
+  hashes: ReadonlySet<string>;
+  targetRoot: string | undefined;
+}
+
+async function retireOne(repo: string, target: string, { dry, noTar, ownerOk }: RetireOptions, batch?: BatchIndex): Promise<number> {
   const registered = await worktrees(repo);
   const main = registered[0]?.path;
   if (!main) throw new Error('No worktree list from git');
@@ -169,6 +163,7 @@ async function retire(args: string[]): Promise<number> {
   if (path === main) throw new Error('Cannot retire the main checkout');
 
   const real = realpathSync(path);
+  if (batch && batch.targetRoot !== real) throw new Error('Worktree path changed since the batch draft index was read');
   const checkout = (await git(path, 'rev-parse', '--show-toplevel')).trimEnd();
   const targetCommonDir = (await git(path, 'rev-parse', '--path-format=absolute', '--git-common-dir')).trimEnd();
   const repoCommonDir = (await git(repo, 'rev-parse', '--path-format=absolute', '--git-common-dir')).trimEnd();
@@ -189,8 +184,9 @@ async function retire(args: string[]): Promise<number> {
     landed = `HEAD is inside the head of merged pull request #${pull}\n`;
   }
 
-  const strays = findStrays([path], indexedHashes(available.map((entry) => entry.path)));
+  const strays = findStrays([path], batch?.hashes ?? indexedHashes(available.map((entry) => entry.path)));
   if (strays.length > 0) {
+    if (batch) writeSync(2, `${target}: Worktree has drafts missing from the batch draft index\n`);
     for (const stray of strays) writeSync(2, join(path, stray.file) + '\n');
     writeSync(2, 'Run pnpm art:drafts push <folder> --label <source> --backfill for each folder:\n');
     for (const folder of new Set(strays.map((stray) => stray.folder))) writeSync(2, join(path, folder) + '\n');
@@ -255,10 +251,79 @@ async function retire(args: string[]): Promise<number> {
   return 0;
 }
 
+function errorText(error: unknown): string {
+  const message = error instanceof Error ? error.message : String(error);
+  return message.replace(/\s*\r?\n\s*/g, ' ');
+}
+
+function targetRoot(target: string): string | undefined {
+  try {
+    return realpathSync(resolve(target));
+  } catch {
+    // retireOne reports unavailable paths with the fresh registration list.
+    return undefined;
+  }
+}
+
+async function retireBatch(repo: string, targets: string[], options: RetireOptions): Promise<number> {
+  const roots = targets.map(targetRoot);
+  let hashes: ReadonlySet<string>;
+  try {
+    const available = (await worktrees(repo)).map(({ path }) => path).filter((path) => existsSync(path));
+    hashes = indexedHashes(available, roots.filter((root) => root !== undefined));
+  } catch (error) {
+    for (const target of targets) writeSync(2, `${target}: Could not read the batch draft index: ${errorText(error)}\n`);
+    writeSync(1, `0 removed, ${targets.length} refused\n`);
+    return 2;
+  }
+
+  let worst = 0;
+  let removed = 0;
+  for (const [i, target] of targets.entries()) {
+    try {
+      const code = await retireOne(repo, target, options, { hashes, targetRoot: roots[i] });
+      worst = Math.max(worst, code);
+      if (code === 0) removed++;
+    } catch (error) {
+      writeSync(2, `${target}: ${errorText(error)}\n`);
+      worst = 2;
+    }
+  }
+  writeSync(1, `${removed} ${options.dry ? 'would be removed' : 'removed'}, ${targets.length - removed} refused\n`);
+  return worst;
+}
+
+async function retire(args: string[]): Promise<number> {
+  const usage = 'Usage: pnpm wt:retire <worktree path> [<worktree path>...] [--dry] [--no-tar] [--owner-ok <lane>]';
+  const [first, ...rest] = args;
+  if (!first || first.startsWith('--')) throw new Error(usage);
+  const targets = [first];
+  const flags = new Set<string>();
+  let ownerOk: string | undefined;
+  for (let i = 0; i < rest.length; i++) {
+    const arg = rest[i] ?? '';
+    if (arg === '--owner-ok') {
+      const lane = rest[++i];
+      if (!lane || lane.startsWith('--') || ownerOk !== undefined) throw new Error(usage);
+      ownerOk = lane;
+    } else if (arg === '--dry' || arg === '--no-tar') {
+      if (flags.has(arg)) throw new Error(usage);
+      flags.add(arg);
+    } else if (arg && !arg.startsWith('-')) {
+      targets.push(arg);
+    } else {
+      throw new Error(usage);
+    }
+  }
+  if (targets.length > 1 && ownerOk !== undefined) throw new Error('--owner-ok <lane> applies to one worktree only');
+  const options = { dry: flags.has('--dry'), noTar: flags.has('--no-tar'), ownerOk };
+  const repo = process.cwd();
+  return targets.length === 1 ? retireOne(repo, first, options) : retireBatch(repo, targets, options);
+}
+
 try {
   process.exitCode = await retire(process.argv.slice(2));
 } catch (error) {
-  const message = error instanceof Error ? error.message : String(error);
-  writeSync(2, message.replace(/\s*\r?\n\s*/g, ' ') + '\n');
+  writeSync(2, errorText(error) + '\n');
   process.exitCode = 2;
 }
