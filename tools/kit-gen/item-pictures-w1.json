@@ -48,7 +48,7 @@
   {
    "name": "old_coin",
    "ref": "items/stone-idol",
-   "what": "one old thick coin seen a little from the side",
+   "what": "one old metal coin, a thin disc",
    "width": 64,
    "height": 64,
    "style": "rich",
@@ -56,7 +56,7 @@
     "fire",
     "wood"
    ],
-   "detail": "worn dull gold, a raised rim, the face a rubbed relief nobody can read: no letters, no sun, no symbol, just worn bumps, a bright edge highlight",
+   "detail": "a thin round metal disc seen slightly from above, a clear raised rim, two or three bright metal glints on the rim, dull yellow-gold metal, the middle worn smooth with only the faint ghost of a relief nobody can read: no letters, no sun, no symbol, NOT brown, NOT thick like a lid or a biscuit or wood",
    "style_refs": [
     "content/kit/core/items/stone-idol.png",
     "content/kit/core/items/satchel.png"
@@ -69,7 +69,7 @@
   {
    "name": "pottery_shard",
    "ref": "items/stone",
-   "what": "broken curved piece of a clay pot",
+   "what": "one flat broken piece of a clay pot",
    "width": 64,
    "height": 64,
    "style": "rich",
@@ -78,7 +78,7 @@
     "bark",
     "wood"
    ],
-   "detail": "terracotta clay, a curved wall with its thickness visible at a rough broken edge, a dark painted band along the outside, a chipped corner, light from the upper left",
+   "detail": "one flat angular broken piece of dry fired clay, the broken edge showing the clay's thickness in a lighter raw sandy colour, one painted dark band across the face, a quiet muted terracotta red, NOT a bowl, NOT a scarf, NOT curved like a cup",
    "style_refs": [
     "content/kit/core/items/stone-idol.png",
     "content/kit/core/items/reed-hat.png"
@@ -91,7 +91,7 @@
   {
    "name": "trowel",
    "ref": "items/walking-staff",
-   "what": "small hand digging trowel, handmade",
+   "what": "small hand digging trowel",
    "width": 64,
    "height": 64,
    "style": "rich",
@@ -100,7 +100,7 @@
     "wood",
     "rust"
    ],
-   "detail": "a pointed dark iron blade with a little rust and a worn edge, a short wooden handle bound with cord, lying diagonally, no plastic and no mirror shine",
+   "detail": "a broad flat leaf-shaped iron blade, a thin cranked bent iron neck clearly visible between the blade and the handle, a short wooden handle bound with cord, dark iron with a little rust, lying diagonally, NOT a spear, NOT a dagger",
    "style_refs": [
     "content/kit/core/items/frame-pack.png",
     "content/kit/core/items/stone-idol.png"
