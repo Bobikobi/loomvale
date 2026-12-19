@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { FeelLog } from '../src/clip-gate-feel';
-import { AUTO, jobsOf, layersOf, LEVERS, mcycles, med, parseArgs, pct, SPLIT, sumOf, tableOf, type Sum } from '../src/feel-split';
+import { AUTO, clockFault, jobsOf, layersOf, LEVERS, mcycles, med, parseArgs, pct, SPLIT, sumOf, tableOf, type Sum } from '../src/feel-split';
 
 const sum = (scene: string, variant: string, run: number, gpu: number, mhz: number, main = 10, draws = 900): Sum => ({
   scene, variant, run, note: '', load: 1, frames: 1000, main_p50: main, main_p90: main + 3, gpu_n: 1000, gpu_p50: gpu, gpu_p90: gpu + 3, gpu_mhz_p50: mhz, gpu_mhz_min: mhz, gpu_mhz_max: mhz,
@@ -28,8 +28,8 @@ describe('feel:split plans', () => {
   it('the layers plan takes each covering layer off alone at noon and at the camp, with a base each round', () => {
     const jobs = jobsOf('layers', 1);
     expect(jobs.map((j) => `${j.scene}/${j.variant.id}`)).toEqual([
-      ...['base', 'hold=noground', 'hold=nowalls', 'hold=noframe', 'hold=nopoolpasses', 'hold=nohourshade'].map((v) => `town-noon/${v}`),
-      ...['base', 'hold=noground', 'hold=nowalls', 'hold=noframe', 'hold=nopoolpasses', 'hold=nohourshade'].map((v) => `camp-night/${v}`),
+      ...['base', 'hold=noground', 'hold=nowalls', 'hold=noframe', 'hold=nopoolpasses', 'hold=nohourshade', 'hold=nowater', 'hold=nofog'].map((v) => `town-noon/${v}`),
+      ...['base', 'hold=noground', 'hold=nowalls', 'hold=noframe', 'hold=nopoolpasses', 'hold=nohourshade', 'hold=nowater', 'hold=nofog'].map((v) => `camp-night/${v}`),
     ]);
     expect(jobs.find((j) => j.variant.id === 'hold=noframe')?.variant.query).toBe('&hold=noframe');
   });
@@ -42,11 +42,20 @@ describe('feel:split plans', () => {
     expect(AUTO.filter((v) => v.uncapped).map((v) => v.id)).toEqual(['high-uncapped']);
     expect(AUTO.find((v) => v.id === 'medium-cap60')?.settings).toMatchObject({ quality: 'medium', frameCap: 60 });
   });
+  it('a held clock voids a run whose samples leave it by more than 2%', () => {
+    expect(clockFault({ gpu_mhz_min: 1000, gpu_mhz_max: 1000 }, 0)).toBeUndefined();
+    expect(clockFault({ gpu_mhz_min: 985, gpu_mhz_max: 1015 }, 1000)).toBeUndefined();
+    expect(clockFault({ gpu_mhz_min: 975, gpu_mhz_max: 1000 }, 1000)).toContain('left 1000 MHz');
+    expect(clockFault({ gpu_mhz_min: 1000, gpu_mhz_max: 1050 }, 1000)).toContain('left 1000 MHz');
+    expect(clockFault({ gpu_mhz_min: NaN, gpu_mhz_max: NaN }, 1000)).toContain('no GPU clock');
+  });
   it('parseArgs refuses unknown words and a bad run count', () => {
     expect(typeof parseArgs(['--nope'])).toBe('string');
     expect(typeof parseArgs(['--plan', 'x'])).toBe('string');
     expect(parseArgs(['--plan', 'layers'])).toMatchObject({ plan: 'layers' });
     expect(typeof parseArgs(['--runs', '0'])).toBe('string');
+    expect(typeof parseArgs(['--clock', 'x'])).toBe('string');
+    expect(parseArgs(['--clock', '1000'])).toMatchObject({ clock: 1000 });
     expect(parseArgs(['--plan', 'auto', '--runs', '2', '--scenes', 'a,b'])).toMatchObject({ plan: 'auto', runs: 2, scenes: ['a', 'b'] });
   });
 });

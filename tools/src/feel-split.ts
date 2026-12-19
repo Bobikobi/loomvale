@@ -2,7 +2,7 @@
  * Where the frame's time goes, on this machine's GPU (the speed work's measuring seat, 18-19.12): the recorder (feel-record.ts) run over a plan of variants of the same scene and place,
  * three runs each, and the tables read from the logs.
  *
- *   E2E_GPU=1 pnpm feel:split --plan split|auto|layers [--dist DIR] [--out DIR] [--runs 3] [--scenes a,b] [--variants x,y] [--until EPOCH_S]
+ *   E2E_GPU=1 pnpm feel:split --plan split|auto|layers [--dist DIR] [--out DIR] [--runs 3] [--scenes a,b] [--variants x,y] [--until EPOCH_S] [--clock MHZ]
  *   pnpm feel:split --report DIR
  *
  * `--plan layers`: the layers that cover the view (town-noon, camp-night): the base and each of `noground`, `nowalls`, `noframe`, `nopoolpasses`, `nohourshade` taken off alone (a build with game/src/hold-levers.ts).
@@ -14,7 +14,7 @@
  *
  * Each run is one json in `--out` (`{ sum, log }`); a run that exists is skipped, so a plan can be resumed and a refused run (load) is retaken by running it again. The recorder refuses a
  * run whose 1-minute load is over 3 (its milliseconds are no proof there): that run is void, never reported. The GPU's clock is read from sysfs (no sudo) every 250 ms: the governor lowers
- * it when the load falls, so a GPU's ms alone mislead; the tables give Mcycles (ms x GHz of the p50 clock over the leg, an ESTIMATE good to about +-15%) beside the ms.
+ * it when the load falls, so a GPU's ms alone mislead; the tables give Mcycles (ms x GHz of the p50 clock over the leg, an ESTIMATE good to about +-15%) beside the ms. With `--clock MHZ` (the clock held by the owner: gt_min and gt_max of card1) a run whose clock samples leave it by more than 2% is void and retaken by running again, and the ms compare directly.
  * `--report` prints the plan's table and, for a split, each lever's saving in ms, in Mcycles and in main-thread ms, ranked by cycles, and what no lever covers.
  *
  * Exit codes: 0 done, 2 bad use, 3 a run failed that was not a refusal (the browser).
@@ -68,10 +68,13 @@ export const SPLIT: Readonly<Record<string, readonly Variant[]>> = {
   'town-noon': [BASE, ...['nowater', 'air', 'nofog', 'grade', 'shadow', 'cloud', 'nocover'].map(lever), HALF],
 };
 
+/** The levers of the layers plan: the five that cover the view and, to stand the whole table on one build and one clock, the water and the fog again. */
+const COVERING = ['noground', 'nowalls', 'noframe', 'nopoolpasses', 'nohourshade', 'nowater', 'nofog'] as const;
+
 /** The plan of the layers that cover the view: noon and the camp's night, each layer taken off alone (needs a build with game/src/hold-levers.ts). */
 export const LAYERS: Readonly<Record<string, readonly Variant[]>> = {
-  'town-noon': [BASE, ...['noground', 'nowalls', 'noframe', 'nopoolpasses', 'nohourshade'].map(lever)],
-  'camp-night': [BASE, ...['noground', 'nowalls', 'noframe', 'nopoolpasses', 'nohourshade'].map(lever)],
+  'town-noon': [BASE, ...COVERING.map(lever)],
+  'camp-night': [BASE, ...COVERING.map(lever)],
 };
 
 const STORED = { reducedMotion: false, textSize: 16, stickSide: 'left', buttonSize: 'medium' };
@@ -132,6 +135,13 @@ export function sumOf(job: Job, log: FeelLog & { meta?: Record<string, unknown> 
     gpu_mhz_p50: pct(mhz, 50), gpu_mhz_min: mhz.length ? Math.min(...mhz) : NaN, gpu_mhz_max: mhz.length ? Math.max(...mhz) : NaN,
     draws_p50: pct(log.draw_calls ?? [], 50), int_p50: pct(dt, 50), int_p90: pct(dt, 90), effective: log.meta?.effective,
   };
+}
+
+/** Why a run is void under a held GPU clock (`--clock MHZ`), or undefined: a sample of the leg left the held clock by more than 2%, or none was read. 0 holds nothing. */
+export function clockFault(s: Pick<Sum, 'gpu_mhz_min' | 'gpu_mhz_max'>, held: number): string | undefined {
+  if (!held) return undefined;
+  if (!Number.isFinite(s.gpu_mhz_min) || !Number.isFinite(s.gpu_mhz_max)) return `no GPU clock was read, the held ${held} MHz is not shown`;
+  return s.gpu_mhz_min < held * 0.98 || s.gpu_mhz_max > held * 1.02 ? `the GPU clock left ${held} MHz by more than 2% (${s.gpu_mhz_min}-${s.gpu_mhz_max} MHz)` : undefined;
 }
 
 /** Mcycles a frame: the GPU's p50 ms times its p50 clock in GHz. An estimate, because the clock is sampled every 250 ms and not per frame. */
@@ -196,11 +206,11 @@ export function reportLines(dir: string): string[] {
 
 const GPU_CLOCK = ['/sys/class/drm/card1/gt_cur_freq_mhz', '/sys/class/drm/card0/gt_cur_freq_mhz'];
 
-interface Args { plan: Plan; dist: string; out: string; runs: number; scenes: string[]; variants: string[]; until: number; report?: string }
-const USAGE = 'usage: pnpm feel:split --plan split|auto|layers [--dist DIR] [--out DIR] [--runs 3] [--scenes a,b] [--variants x,y] [--until EPOCH_S] | --report DIR';
+interface Args { clock: number; plan: Plan; dist: string; out: string; runs: number; scenes: string[]; variants: string[]; until: number; report?: string }
+const USAGE = 'usage: pnpm feel:split --plan split|auto|layers [--dist DIR] [--out DIR] [--runs 3] [--scenes a,b] [--variants x,y] [--until EPOCH_S] [--clock MHZ] | --report DIR';
 
 export function parseArgs(argv: readonly string[]): Args | string {
-  const a: Args = { plan: 'split', dist: 'game/dist', out: '.scratch/feel-split', runs: 3, scenes: [], variants: [], until: 0 };
+  const a: Args = { clock: 0, plan: 'split', dist: 'game/dist', out: '.scratch/feel-split', runs: 3, scenes: [], variants: [], until: 0 };
   for (let i = 0; i < argv.length; i++) {
     const k = argv[i]!;
     const v = (): string => argv[++i] ?? '';
@@ -211,10 +221,12 @@ export function parseArgs(argv: readonly string[]): Args | string {
     else if (k === '--scenes') a.scenes = v().split(',').filter(Boolean);
     else if (k === '--variants') a.variants = v().split(',').filter(Boolean);
     else if (k === '--until') a.until = Number(v());
+    else if (k === '--clock') a.clock = Number(v());
     else if (k === '--report') a.report = v();
     else return `bad use: unknown ${k}\n${USAGE}`;
   }
   if (!Number.isInteger(a.runs) || a.runs < 1) return `bad use: --runs is a whole number from 1\n${USAGE}`;
+  if (!Number.isFinite(a.clock) || a.clock < 0) return `bad use: --clock is the held GPU clock in MHz\n${USAGE}`;
   if (!Number.isFinite(a.until)) return `bad use: --until is an epoch in seconds\n${USAGE}`;
   return a;
 }
@@ -247,6 +259,8 @@ async function main(argv: readonly string[]): Promise<number> {
       const log = await recordFeel({ dist: a.dist, scene: j.scene, label: tag, loadWaitMs: 10 * 60_000, b6: true, ...(j.variant.query ? { query: j.variant.query } : {}), ...(j.variant.scale ? { scale: j.variant.scale } : {}), ...(j.variant.settings ? { settings: j.variant.settings } : {}) });
       const mhz = samples.filter((s) => s.t > Date.now() - 22_000).map((s) => s.mhz);
       const sum = sumOf(j, log, mhz);
+      const off = clockFault(sum, a.clock);
+      if (off) { console.log(`VOID ${tag}: ${off}`); continue; }
       writeFileSync(file, JSON.stringify({ sum, log }));
       console.log(`[${tag}] ${JSON.stringify(sum)}`);
     } catch (err) {
