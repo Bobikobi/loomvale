@@ -2141,7 +2141,8 @@ function checkAt(ctx: Ctx, at: Tile, target: Rect): void {
   if (!Array.isArray(at) || at.length !== 2 || !Number.isSafeInteger(at[0]) || !Number.isSafeInteger(at[1])) {
     refuse('Where are you?');
   }
-  const walkable = walkableFor(ctx.b);
+  // the standing rule of a position report (`moveTo`, kernel 0.46.0): a place she may stand is a place she may act from
+  const walkable = walkableFor(ctx.b, true);
   if (!walkable(at[0], at[1], ctx.s.player)) refuse('You cannot stand there.');
   if (!near(at, target)) refuse('That is too far away.');
   ctx.s.player.at = [at[0], at[1]];
