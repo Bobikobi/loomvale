@@ -8,6 +8,7 @@
  *   woods-torch-night  the woods at night, her torch held among the trunks
  *   meadow-wind        the meadow's tall grass at noon, the hour's wind blowing
  *   cross-valley       a minute's walk across several painted units, for the hitch when a unit is first drawn
+ *   town-rain          the town square at noon in the rain: the streaks, the marks on the ground and the wet air
  *
  * The places and hours come from the two measuring rigs of the lanes that own those costs (the depth-light lane's `walkcost2.ts` scenes `woods:1350:..:14.5,10.9` and
  * `town:1350:..:12.6,4.6`; the plants lane's `proto3.ts` spots `meadow` (925, 724 art px of the painted land) and `camp` (800, 860) at minute 720): read there, not changed.
@@ -17,12 +18,14 @@
  */
 import type { Page } from '../../game/e2e/cdp';
 
-export const SCENE_NAMES = ['town-noon', 'town-night', 'woods-torch-night', 'camp-night', 'meadow-wind', 'cross-valley'] as const;
+export const SCENE_NAMES = ['town-noon', 'town-night', 'woods-torch-night', 'camp-night', 'meadow-wind', 'cross-valley', 'town-rain'] as const;
 export type SceneName = (typeof SCENE_NAMES)[number];
 export const DEFAULT_SCENE: SceneName = 'town-noon';
 
 /** The seed's sky and cloud every scene is held at: two builds are measured in the same weather. */
 export const SKY_QUERY = '&sky=clear&cloud=0';
+/** The rain day's sky, its clouds off (the rain scene's: the grey light, the streaks and the marks, nothing drifting). */
+export const RAIN_QUERY = '&sky=rain&cloud=0';
 /** The same clear sky with the middling day's clouds drifting over it (bucket 2 of sky.ts `CLOUD_BUCKETS`): what `--clouds` asks for, since under clouds the cast shadows' planes are cut again as they drift. */
 export const CLOUDY_QUERY = '&sky=clear&cloud=2';
 
@@ -89,6 +92,9 @@ const LAMPS: Expect[] = [{ what: 'the lamps (the land has no lamp posts)', js: `
 const HER_LIGHT: Expect[] = [{ what: 'her light (it is not lit: she stands where no night light burns)', js: `window.__game.world.lanternFor !== undefined` }];
 /** A torch in her hand: the page took held=torch (the pool at her feet is the torch's while her light is lit; her sprite stays the same one). */
 const TORCH: Expect[] = [{ what: 'the torch in her hand (the page did not take held=torch)', js: `new URLSearchParams(location.search).get('held') === 'torch'` }];
+/** It rains: the world's rain has eased in over 0.5 (a build with no painted rain holds the same number: only the streaks are the change's). */
+// the field is private in world.ts and read here at run time like the other expects read the page's own state: a rename makes every town-rain run fail with this refusal
+const RAINING: Expect[] = [{ what: 'the rain (the world is dry: the sky did not take)', js: `window.__game.world.rainNow > 0.5` }];
 /** The hour's wind is blowing: the painted land's wind strength over 0, which the meadow's grass and the leaning pieces read. */
 const WIND: Expect[] = [{ what: 'the wind (the hour\'s wind is calm: the grass would stand still)', js: `!!window.__painted.wind && window.__painted.wind.k > 0` }];
 
@@ -170,6 +176,19 @@ export const SCENES: Record<SceneName, Scene> = {
     max_blocked: 1,
     lantern: false,
     expects: [],
+  },
+  'town-rain': {
+    name: 'town-rain',
+    about: 'the town square at noon in the rain: the fine streaks over the cobbles, the marks the drops leave and the wet air, the dearest rain frame of the valley',
+    minute: 720,
+    query: RAIN_QUERY,
+    place: { kind: 'square' },
+    route: 'band',
+    leg_ms: 20_000,
+    starts: SQUARE_STARTS,
+    max_blocked: 0.2,
+    lantern: false,
+    expects: RAINING,
   },
 };
 
