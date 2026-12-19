@@ -2273,6 +2273,13 @@ const Slot = Type.Object(
     h: Int(1, 64),
     tag: Type.Optional(TileTag),
     label: Type.Optional(Name),
+    description: Type.Optional(
+      Type.String({
+        minLength: 1,
+        maxLength: 160,
+        description: "A building's card words: one line a player reads when they press it, what is there now (never the past). The card shows the label as its name and no maker's name beyond the creator's own.",
+      }),
+    ),
     danger: Type.Optional(
       Int(0, 9, "The area's danger level d (G64, CR-38): 0 in the town and upward with the walk from it. Only an `area` slot carries it; ground in no area stays at 1. The world shows it (tracks, bones, thicker mist), the screen never does."),
     ),
