@@ -124,6 +124,14 @@ describe('the prompt', () => {
     expect(prompt).not.toContain('fills most of the image');
   });
 
+  test('a canvas that is not a whole block of the grid, or sits on a tile, is refused', () => {
+    const spec = (e: object) => JSON.stringify({ entries: [{ name: 'a', ref: 'items/axe', what: 'x', width: 64, height: 64, ...e }] });
+    expect(() => parseSpec(spec({ canvas: 1000 }))).toThrow('multiple');
+    expect(() => parseSpec(spec({ canvas: '1024' }))).toThrow('whole number');
+    expect(() => parseSpec(spec({ canvas: 1024, kind: 'tile' }))).toThrow('tile');
+    expect(parseSpec(spec({ canvas: 1024 }))[0]?.canvas).toBe(1024);
+  });
+
   test('an outside reference asks for our style, not a copy, and carries what was seen', () => {
     const tub: GenEntry = { ...elder, name: 'tub', ref: 'refs/tub.png', what: 'round wooden tub', seen: 'a round plum tub', confirmed_by: 'owner', palette: 'restyle' };
     const prompt = buildPrompt(tub, { width: 75, height: 69, data: Buffer.alloc(0) }, 'tub.png');

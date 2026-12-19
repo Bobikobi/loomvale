@@ -1,5 +1,5 @@
 {
- "note": "Item pictures wave 1 (public #1532): the six an owner holds in the first hour, redrawn so each shows the item it names. Codex route, one item a call.",
+ "note": "Item pictures wave 1 (public #1532): the six an owner holds in the first hour, redrawn so each shows the item it names. Codex route, one item a call. Only hare_hide carries \"canvas\": the other five entries were drawn before that wording existed and came back at full size with the plain \"64 pixels wide\" text; add \"canvas\": 1024 before redrawing any of them.",
  "entries": [
   {
    "name": "hare_hide",

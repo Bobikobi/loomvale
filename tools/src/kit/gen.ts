@@ -193,6 +193,11 @@ export function parseSpec(text: string): GenEntry[] {
     }
     if (entry.anchor !== undefined && entry.anchor !== 'center' && entry.anchor !== 'bottom') throw new Error(`${where}.anchor must be center or bottom`);
     if (entry.detail !== undefined && typeof entry.detail !== 'string') throw new Error(`${where}.detail must be text`);
+    if (entry.canvas !== undefined) {
+      if (typeof entry.canvas !== 'number' || !Number.isInteger(entry.canvas) || entry.canvas <= 0 || entry.canvas > 4096) throw new Error(`${where}.canvas must be a whole number of pixels up to 4096`);
+      if (entry.canvas % (entry.width as number) !== 0 || entry.canvas % (entry.height as number) !== 0) throw new Error(`${where}.canvas must be a multiple of width and height, so each art pixel is a whole block`);
+      if (entry.kind === 'tile') throw new Error(`${where}.canvas is for sprites: a tile fills its square edge to edge`);
+    }
     for (const tag of ['subject', 'verb', 'view'] as const) {
       if (entry[tag] !== undefined && (typeof entry[tag] !== 'string' || entry[tag] === '')) throw new Error(`${where}.${tag} must be a word`);
     }
