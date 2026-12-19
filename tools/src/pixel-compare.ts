@@ -53,8 +53,11 @@ export const SCENES: readonly SceneDef[] = [
   { id: 'c', what: 'camp, night, fire built', minute: 1350, tile: [13, 11], fireAt: [13, 14], lantern: true },
 ];
 
-/** Scenes a change names by id (`--scenes w`) that the defaults leave out: w = the valley's lake from its east shore at noon, the open water about two fifths of the frame (the still water's proof, #1484). */
-export const EXTRA_SCENES: readonly SceneDef[] = [{ id: 'w', what: 'the lake, east shore, noon', minute: 780, tile: [12, 17], lantern: false }];
+/** Scenes a change names by id (`--scenes w,n`) that the defaults leave out: w = the valley's lake from its east shore at noon, n = the same at night without the lantern, the open water about two fifths of the frame (the still water's proof, #1484). */
+export const EXTRA_SCENES: readonly SceneDef[] = [[
+  { id: 'w', what: 'the lake, east shore, noon', minute: 780, tile: [12, 17], lantern: false },
+  { id: 'n', what: 'the lake, east shore, night, no lantern', minute: 1350, tile: [12, 17], lantern: false },
+];
 const ALL_SCENES: readonly SceneDef[] = [...SCENES, ...EXTRA_SCENES];
 
 export const FPS = 60;
