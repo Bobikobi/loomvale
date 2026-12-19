@@ -4,7 +4,7 @@
  * a door moves only while it is off its want, and a frame's image changes only when the swing crosses into another frame.
  */
 import * as Phaser from 'phaser';
-import { FALLBACK_INSIDE, LEAF_FRAMES, frameOf, glowFrame, insideOf, leafFrame, swing, type RoomDoor } from './door-leaf';
+import { FALLBACK_INSIDE, FLOOR_DEPTH, KIT_BASE, LEAF_FRAMES, REVEAL_COLS, ROOM_CUTS, flattenWall, frameOf, glowFrame, insideOf, leafFrame, swing, type Pix, type RoomDoor, type RoomKit } from './door-leaf';
 import { PANE_GLOW } from './window-glow';
 
 const ART = 4;
@@ -26,6 +26,8 @@ interface Entry {
   glowTex: string[];
   shown: number;
   failed?: boolean;
+  /** whether the room's kit pieces were cut (a rig reads it) */
+  kit?: boolean;
   /** the reason a leaf could not be cut, for a rig to read */
   error?: string;
 }
@@ -140,6 +142,34 @@ export class PaintedDoors {
     return this.inside;
   }
 
+  /** a cut of a kit picture (RGBA), or undefined while the kit has not that picture in this scene */
+  private cut(ref: string, x: number, y: number, w: number, h: number): Pix | undefined {
+    const key = KIT_BASE + ref;
+    if (!this.world.textures.exists(key)) return undefined;
+    const frame = this.world.textures.getFrame(key);
+    const src = frame?.source?.image as CanvasImageSource | undefined;
+    if (!frame || !src) return undefined;
+    const c = document.createElement('canvas');
+    c.width = w;
+    c.height = h;
+    const ctx = c.getContext('2d', { willReadFrequently: true })!;
+    ctx.drawImage(src, frame.cutX + x, frame.cutY + y, w, h, 0, 0, w, h);
+    return { w, h, data: ctx.getImageData(0, 0, w, h).data };
+  }
+
+  /** The room seen through a door of a box `w` x `h`, cut from the kit (boards or flagstones by `?doorfloor=`), or undefined when the kit has none of it, then the plain depth stands. */
+  private roomKit(w: number, h: number): RoomKit | undefined {
+    const which = new URLSearchParams(window.location.search).get('doorfloor') === 'stone' ? ROOM_CUTS.stone : ROOM_CUTS.boards;
+    const floor = this.cut(which.ref, which.x, which.y, w, FLOOR_DEPTH);
+    const wall = this.cut(ROOM_CUTS.wall.ref, ROOM_CUTS.wall.x, ROOM_CUTS.wall.y, w, h);
+    if (!floor || !wall) return undefined;
+    const o = ROOM_CUTS.object;
+    const obj = this.cut(o.ref, o.x, o.y, o.w, o.h);
+    // the thing stands by the back wall at the far side, its foot on the floor's back edge
+    const object = obj && { ...obj, x: w - REVEAL_COLS - o.w, y: h - 2 - FLOOR_DEPTH - o.h + 2 };
+    return { floor, wall: flattenWall(wall), object };
+  }
+
   /** a box of a piece's colour (or its normal map) as RGBA, or undefined while the piece has no picture */
   private read(spr: Phaser.GameObjects.Sprite, box: readonly [number, number, number, number]): Uint8ClampedArray | undefined {
     const frame = spr.frame;
@@ -175,8 +205,10 @@ export class PaintedDoors {
       const normal = new Uint8ClampedArray(w * h * 4);
       for (let y = 0; y < h; y++) normal.set(relief.data.subarray(((y0 + y) * relief.w + x0) * 4, ((y0 + y) * relief.w + x1) * 4), y * w * 4);
       const inside = this.insideColour();
+      const kit = this.roomKit(w, h);
+      e.kit = !!kit;
       for (let f = 1; f <= LEAF_FRAMES; f++) {
-        const frame = leafFrame(colour, normal, w, h, f, inside, 'l');
+        const frame = leafFrame(colour, normal, w, h, f, inside, 'l', kit);
         const tex = `painted:door:${e.door.obj}:${f}`;
         const mk = (data: Uint8ClampedArray): HTMLCanvasElement => {
           const c = document.createElement('canvas');
@@ -190,7 +222,7 @@ export class PaintedDoors {
         t.setDataSource(mk(frame.normal));
         e.tex.push(tex);
         const gk = `painted:door:${e.door.obj}:glow:${f}`;
-        const g = this.world.textures.addCanvas(gk, mk(glowFrame(w, h, f, PANE_GLOW.glass[1], 'l')))!;
+        const g = this.world.textures.addCanvas(gk, mk(glowFrame(w, h, f, PANE_GLOW.glass[1], 'l', kit)))!;
         g.setFilter(Phaser.Textures.FilterMode.NEAREST);
         e.glowTex.push(gk);
       }

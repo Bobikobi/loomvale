@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { CLOSE_MS, FLOOR_DEPTH, GLOW_FLOOR, GLOW_TOP, GLOW_WALL, LEAF_FRAMES, OPEN_MS, REVEAL_COLS, SILL_ROWS, closedDoors, floorLight, frameOf, glowFrame, insideAt, insideOf, leafFrame, leafWidth, swing } from '../src/door-leaf';
+import { CLOSE_MS, FLOOR_DEPTH, GLOW_FLOOR, GLOW_TOP, GLOW_WALL, LEAF_FRAMES, OPEN_MS, REVEAL_COLS, SILL_ROWS, roomCell, type RoomKit, closedDoors, flattenWall, floorLight, frameOf, glowFrame, insideAt, insideOf, leafFrame, leafWidth, swing } from '../src/door-leaf';
 
 const W = 20;
 const H = 31;
@@ -159,6 +159,51 @@ describe('the room light behind an open door', () => {
     // a door hinged on the right mirrors it
     const r = glowFrame(W, H, LEAF_FRAMES, lamp, 'r');
     for (let y = 0; y < H; y++) for (let x2 = 0; x2 < W; x2++) expect(alphaAt(r, W - 1 - x2, y)).toBe(alphaAt(g, x2, y));
+  });
+});
+
+describe('the room cut from the kit', () => {
+  const pix = (w: number, h: number, f: (x: number, y: number) => [number, number, number, number]) => {
+    const data = new Uint8ClampedArray(w * h * 4);
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) data.set(f(x, y), (y * w + x) * 4);
+    return { w, h, data };
+  };
+  // a floor of boards: a joint (dark) every sixth column running inward; a wall of one grey; a crate by the far wall
+  const kit: RoomKit = {
+    floor: pix(W, FLOOR_DEPTH, (x) => (x % 6 === 0 ? [40, 30, 20, 255] : [170, 120, 70, 255])),
+    wall: flattenWall(pix(W, H, () => [90, 90, 90, 255])),
+    object: { ...pix(6, 10, () => [120, 80, 40, 255]), x: W - REVEAL_COLS - 6, y: H - SILL_ROWS - FLOOR_DEPTH - 8 },
+  };
+  const lamp: [number, number, number] = [216, 176, 101];
+  const luma = (c: readonly number[]) => 0.3 * c[0]! + 0.59 * c[1]! + 0.11 * c[2]!;
+
+  it('lays the floor, the wall, the wall`s thickness and the thing by the wall in their places; the threshold is no part of it', () => {
+    const sill = H - SILL_ROWS - 1;
+    expect(roomCell(kit, 8, sill, W, H, 'l')!.part).toBe('floor');
+    expect(roomCell(kit, 8, sill - FLOOR_DEPTH, W, H, 'l')!.part).toBe('wall');
+    expect(roomCell(kit, 8, 0, W, H, 'l')!.part).toBe('lintel');
+    expect(roomCell(kit, W - 1, 14, W, H, 'l')!.part).toBe('reveal');
+    expect(roomCell(kit, W - REVEAL_COLS - 2, sill - FLOOR_DEPTH - 2, W, H, 'l')!.part).toBe('object');
+    expect(roomCell(kit, 8, H - 1, W, H, 'l')).toBeUndefined();
+    // the joints of the floor run inward: the same column is a joint on every floor row
+    for (let r = 0; r < FLOOR_DEPTH; r++) expect(roomCell(kit, 12, sill - r, W, H, 'l')!.px).toEqual(roomCell(kit, 12, sill, W, H, 'l')!.px);
+    expect(luma(roomCell(kit, 12, sill, W, H, 'l')!.px)).toBeLessThan(luma(roomCell(kit, 13, sill, W, H, 'l')!.px) / 2);
+  });
+
+  it('shows the floor by day lit at the sill and in shade behind, with its joints still seen, and the wall dim', () => {
+    const sill = H - SILL_ROWS - 1;
+    const at = (x: number, y: number) => insideAt([20, 20, 22], x, y, W, H, 'l', kit);
+    expect(luma(at(13, sill))).toBeGreaterThan(luma(at(13, sill - FLOOR_DEPTH + 1)) * 2);
+    expect(luma(at(12, sill))).toBeLessThan(luma(at(13, sill)) / 2);
+    expect(luma(at(13, sill - FLOOR_DEPTH + 1))).toBeGreaterThan(luma(at(6, sill - FLOOR_DEPTH - 3)));
+  });
+
+  it('by night the lamp colours the floor and does not replace it: a joint stays dark, and no pixel passes the lamp`s own colour', () => {
+    const g = glowFrame(W, H, LEAF_FRAMES, lamp, 'l', kit);
+    const sill = H - SILL_ROWS - 1;
+    const px = (x: number, y: number) => [g[(y * W + x) * 4]!, g[(y * W + x) * 4 + 1]!, g[(y * W + x) * 4 + 2]!];
+    expect(luma(px(12, sill))).toBeLessThan(luma(px(13, sill)) * 0.7);
+    for (let i = 0; i < g.length; i += 4) for (let c = 0; c < 3; c++) expect(g[i + c]).toBeLessThanOrEqual(lamp[c]!);
   });
 });
 

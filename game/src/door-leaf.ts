@@ -29,7 +29,7 @@ export const FALLBACK_INSIDE: readonly [number, number, number] = [26, 20, 24];
 export const SILL_ROWS = 2;
 export const REVEAL_COLS = 2;
 export const REVEAL_ROWS = 2;
-export const FLOOR_DEPTH = 9;
+export const FLOOR_DEPTH = 10;
 /** how much of the opening's sides the light strip loses for each row inward */
 const PATCH_NARROW = 0.4;
 /** the back wall's lift toward the floor, the share of the lintel's shade, and the wall's face in the reveal */
@@ -73,6 +73,81 @@ export interface LeafFrame {
   normal: Uint8ClampedArray;
 }
 
+/** A cut of a picture: RGBA, w x h. */
+export interface Pix {
+  w: number;
+  h: number;
+  data: Uint8ClampedArray;
+}
+
+/**
+ * The pieces a room is seen from through an open door (the owner, 19.12: "a square of light instead of having elements of a house, perhaps a tiled floor"): cuts of pictures the kit
+ * already has, cut to the opening, never drawn. `floor` is the opening's width by FLOOR_DEPTH (boards or flagstones, the joints running inward), `wall` the opening's whole box of
+ * the back wall's boards, and `object` one thing standing by the wall at its far side (`x`, `y` in the box, its alpha the cut-out).
+ */
+export interface RoomKit {
+  floor: Pix;
+  wall: Pix;
+  object?: Pix & { x: number; y: number };
+}
+
+/** The back wall's boards are pulled this share toward one flat brown, so the room's dark does not wear the board's grain at full strength (permille). */
+const WALL_FLATTEN = 450;
+const WALL_FLAT: readonly [number, number, number] = [96, 66, 44];
+
+/** `wall` with its pixels pulled toward WALL_FLAT by WALL_FLATTEN permille: whole numbers. */
+export function flattenWall(wall: Pix): Pix {
+  const data = new Uint8ClampedArray(wall.data);
+  for (let i = 0; i < data.length; i += 4) for (let c = 0; c < 3; c++) data[i + c] = Math.round((wall.data[i + c]! * (1000 - WALL_FLATTEN) + WALL_FLAT[c]! * WALL_FLATTEN) / 1000);
+  return { ...wall, data };
+}
+
+/** The kit's pixel at (x, y) of a cut, or undefined outside it or where it is clear (alpha under 128). */
+function pixAt(p: Pix, x: number, y: number): [number, number, number] | undefined {
+  if (x < 0 || y < 0 || x >= p.w || y >= p.h) return undefined;
+  const o = (y * p.w + x) * 4;
+  return p.data[o + 3]! < 128 ? undefined : [p.data[o]!, p.data[o + 1]!, p.data[o + 2]!];
+}
+
+/**
+ * Where the cuts come from: the kit's own pictures (`core/base-kit:` + ref), the corner of each cut in its picture, in its px (one kit px is one px of the painted piece: density 4).
+ * Two floors are shown to the owner to pick (boards, flagstones); the wall and the thing by it are the same for both.
+ */
+export const KIT_BASE = 'core/base-kit:';
+export const ROOM_CUTS = {
+  boards: { ref: 'tiles/planks', x: 12, y: 36 },
+  stone: { ref: 'tiles/ruin_floor', x: 24, y: 38 },
+  wall: { ref: 'props/room_wall_left', x: 20, y: 60 },
+  object: { ref: 'props/mushroom_crate', x: 0, y: 40, w: 13, h: 24 },
+} as const;
+
+export type RoomPart = 'lintel' | 'reveal' | 'floor' | 'object' | 'wall';
+
+/** The part of the room column `x`, row `y` of the box shows, and its own colour from the kit (the unlit picture): undefined for the threshold rows, which are the stone's. */
+export function roomCell(kit: RoomKit, x: number, y: number, w: number, h: number, hinge: 'l' | 'r'): { part: RoomPart; px: [number, number, number]; r: number } | undefined {
+  if (y >= h - SILL_ROWS) return undefined;
+  const r = h - SILL_ROWS - 1 - y;
+  const hx = hinge === 'l' ? x : w - 1 - x;
+  const far = w - 1 - hx;
+  const at = (p: Pix, px: number, py: number): [number, number, number] => pixAt(p, px, py) ?? [WALL_FLAT[0], WALL_FLAT[1], WALL_FLAT[2]];
+  if (y < REVEAL_ROWS) return { part: 'lintel', px: at(kit.wall, hx, y), r };
+  if (far < REVEAL_COLS) return { part: 'reveal', px: at(kit.wall, hx, y), r };
+  if (r < FLOOR_DEPTH) return { part: 'floor', px: at(kit.floor, hx, FLOOR_DEPTH - 1 - r), r };
+  const o = kit.object;
+  if (o) {
+    const p = pixAt(o, hx - o.x, y - o.y);
+    if (p) return { part: 'object', px: p, r };
+  }
+  return { part: 'wall', px: at(kit.wall, hx, y), r };
+}
+
+/** The share of daylight a part keeps off the sun's strip: the back wall and what stands by it, the wall's thickness, the underside of the lintel, and the floor outside the strip. */
+const DAY_KEEP = { lintel: 0.3, reveal: 0.8, object: 0.5, wall: 0.4, shade: 0.35 } as const;
+
+/** a pixel's weight in the room's lamp light: its luma against the middle of the kit's floors, never over 1 (the lit window's glass is the lamp's colour at full strength) and never under LAMP_MIN */
+const LAMP_MIN = 0.35;
+const LAMP_REF = 170;
+
 /**
  * How much of the sill's light lies on the floor row `r` (0 at the sill, up to FLOOR_DEPTH - 1) at column `x` of a box `w` wide: 0 outside the strip, which is widest at the sill and
  * loses PATCH_NARROW of a column per row from each side, and falls from 1 at the sill to 0 at FLOOR_DEPTH. The wall's thickness on the far side (`far` < REVEAL_COLS) takes none.
@@ -91,7 +166,14 @@ export function floorLight(x: number, r: number, w: number, hinge: 'l' | 'r'): n
  * wall lifting a little toward the floor, the REVEAL_COLS columns of the wall's thickness on the far side, and the lit strip of floor over the last rows above the sill. The SILL_ROWS rows
  * at the bottom are not the inside's (the caller keeps the picture's own pixels there); asked for one, it answers the floor at the sill.
  */
-export function insideAt(inside: readonly [number, number, number], x: number, y: number, w: number, h: number, hinge: 'l' | 'r'): [number, number, number] {
+export function insideAt(inside: readonly [number, number, number], x: number, y: number, w: number, h: number, hinge: 'l' | 'r', kit?: RoomKit): [number, number, number] {
+  if (kit) {
+    const cell = roomCell(kit, x, y, w, h, hinge);
+    if (cell) {
+      const keep = cell.part === 'floor' ? DAY_KEEP.shade + (1 - DAY_KEEP.shade) * floorLight(x, cell.r, w, hinge) : DAY_KEEP[cell.part];
+      return [Math.round(cell.px[0] * keep), Math.round(cell.px[1] * keep), Math.round(cell.px[2] * keep)];
+    }
+  }
   const r = h - SILL_ROWS - 1 - y;
   const body = Math.max(1, h - SILL_ROWS - REVEAL_ROWS - FLOOR_DEPTH);
   const hx = hinge === 'l' ? x : w - 1 - x;
@@ -122,7 +204,7 @@ export const GLOW_WALL = 72;
  * what the lit window beside the door shows (its peak is GLOW_FLOOR of the lamp's own glass colour). The wall's thickness on the far side takes half. The image takes the house's own
  * share of the night as its alpha.
  */
-export function glowFrame(w: number, h: number, frame: number, lamp: readonly [number, number, number], hinge: 'l' | 'r'): Uint8ClampedArray {
+export function glowFrame(w: number, h: number, frame: number, lamp: readonly [number, number, number], hinge: 'l' | 'r', kit?: RoomKit): Uint8ClampedArray {
   const out = new Uint8ClampedArray(w * h * 4);
   const lw = leafWidth(w, frame);
   const floorTop = h - SILL_ROWS - FLOOR_DEPTH;
@@ -137,9 +219,12 @@ export function glowFrame(w: number, h: number, frame: number, lamp: readonly [n
       const lit = floorLight(x, r, w, hinge);
       const a = Math.max(wall, wall + (GLOW_FLOOR - wall) * lit);
       const o = (y * w + x) * 4;
-      out[o] = lamp[0];
-      out[o + 1] = lamp[1];
-      out[o + 2] = lamp[2];
+      // lit by the lamp, the room's own picture shows through: the lamp's colour weighted by the pixel's luma (a joint or a grain stays dark), never past the lamp's colour
+      const cell = kit ? roomCell(kit, x, y, w, h, hinge) : undefined;
+      const lu = cell ? Math.min(1, Math.max(LAMP_MIN, (0.3 * cell.px[0] + 0.59 * cell.px[1] + 0.11 * cell.px[2]) / LAMP_REF)) : 1;
+      out[o] = Math.round(lamp[0] * lu);
+      out[o + 1] = Math.round(lamp[1] * lu);
+      out[o + 2] = Math.round(lamp[2] * lu);
       out[o + 3] = Math.round(far < REVEAL_COLS ? a * 0.5 : a);
     }
   }
@@ -150,7 +235,7 @@ export function glowFrame(w: number, h: number, frame: number, lamp: readonly [n
  * One frame of the swing, cut from the box's own pixels (`colour` and `normal`, RGBA, w x h). The leaf is hinged on the `hinge` side and narrowed to `leafWidth`; each of its columns
  * is the source column its place maps to (nearest, so no pixel is blended and the palette stays the picture's). The freed columns show `inside`.
  */
-export function leafFrame(colour: Uint8ClampedArray, normal: Uint8ClampedArray, w: number, h: number, frame: number, inside: readonly [number, number, number], hinge: 'l' | 'r'): LeafFrame {
+export function leafFrame(colour: Uint8ClampedArray, normal: Uint8ClampedArray, w: number, h: number, frame: number, inside: readonly [number, number, number], hinge: 'l' | 'r', kit?: RoomKit): LeafFrame {
   const outC = new Uint8ClampedArray(w * h * 4);
   const outN = new Uint8ClampedArray(w * h * 4);
   const lw = leafWidth(w, frame);
@@ -173,7 +258,7 @@ export function leafFrame(colour: Uint8ClampedArray, normal: Uint8ClampedArray, 
           outN[o + k] = normal[s + k]!;
         }
       } else {
-        const [r, g, b] = insideAt(inside, x, y, w, h, hinge);
+        const [r, g, b] = insideAt(inside, x, y, w, h, hinge, kit);
         outC[o] = r;
         outC[o + 1] = g;
         outC[o + 2] = b;
