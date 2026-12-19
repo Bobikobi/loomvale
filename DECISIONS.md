@@ -7180,6 +7180,10 @@ Measured, town, order A B B A: fill ms a frame 4.64, 2.61, 3.08, 7.05 (the last 
 - **Chosen:** B first, then the owner set the tint by rarity (19.12, in chat): plain lining for common and empty cells, green, blue and amber for uncommon, rare and legendary, the hue of the frame, strength 0.42. The css reads the existing `r-*` class; a test says every rarity has a tint. Pictures keep 0.81 or more of today's contrast; frames over each tint 4.6:1 or more (computed from the css colours).
 - **Frames:** drafts store Bobikobi/GAME-art-drafts, release run-undated-unknown-11: rarity tint desk b7e48f64aa557463.png, sheet de6515a633c86f96.png; tint by kind f51e2f1e0212f429.png. The content has no legendary item today. Model: Sonnet 5.5. Tree: none: the window draws what the kernel already lays out.
 
+## 2026-12-19 ✅ The butterfly is 9 art px and the leaf 7; day motes are specks; fireflies begin at darkness 0.77 (track #1307)
+- **Tried:** the owner: "a giant butterfly" (24 x 17, 48% of her height) and "fireflies by day" (`MOTE`, a gold glow added as light). 1:1 composites: butterfly 11, 9, 7, leaf 7, 5.
+- **Result:** the manager's pick: butterfly 9 (18% of her 50), leaf 7; `BODY_MAX_SHARE` 0.2 holds every body to her height. Motes are specks, no light by day. `FIREFLY_DARKNESS` 0.77 (20:33; 0.65 at 20:18 still read as day). A butterfly is born no more from darkness 0.3.
+- **Retry when:** the owner finds the butterfly large or dull at 9. Model: Sonnet 5.5.
 ## 2026-12-19 ✅ The fences the plate draws block along their drawn foot line: a hand-written sidecar `painted/valley-v1.blocks.json` (fix desk, PR 1 of 2)
 - **Found:** a plate-drawn fence has no piece, disc or shut cell, so she walked through it: 25 of 61 held-key walks round the scarecrow ring ended inside it (the game's own Walker).
 - **Chosen:** a post-base line per fence with its `height`, turned into overlapping round feet read where the trunks are read; three fences (scarecrow ring, well L, hut rail), a save inside steps to the nearest clear tile. Test: `game/test/painted-blocks.test.ts`.

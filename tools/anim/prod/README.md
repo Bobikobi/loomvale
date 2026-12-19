@@ -78,3 +78,7 @@ the dearer lines in the ledger are runs of many jobs side by side.
 ## Known trap
 
 Pillow 12.1.1 on the lane's machine returns NULL from `Image.resize` with NEAREST. `gates.scale` enlarges by `np.repeat`; use it.
+
+## Video take to grid (`video_cycle_grid.py`)
+
+`video_cycle_grid.py TAKE.mp4 OUT.png --frames N --rows R --cols C (--start S --end E | --find [--minspan SEC])` samples N frames at even steps over one cycle of a motion-reference video, removes the lit disc and gold ring under the feet (below the ankle line only skin joined to the legs stays, with its ink rim), turns the dark video ground into the plain light plate (`--plate`, default 182,181,176) and lays the figures out as a grid for the grid cutter (`nb3cells.py`) and then `process.py`. `--find` picks the span whose last pose looks most like its first among spans that move. A front or back view can show one step as a whole cycle when both legs look alike: read the sheet and give `--start/--end` when it does. Test: `python3 -I tools/anim/prod/test_video_cycle_grid.py` (needs ffmpeg).

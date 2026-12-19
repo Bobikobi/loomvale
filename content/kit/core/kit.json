@@ -10538,8 +10538,8 @@
       },
       "props/air_leaf": {
         "file": "props/air_leaf.png",
-        "w": 16,
-        "h": 12,
+        "w": 8,
+        "h": 8,
         "frames": 3,
         "density": 4,
         "ramps": [
@@ -10547,21 +10547,19 @@
           "rust",
           "wood",
           "linen"
-        ],
-        "scale": 0.18
+        ]
       },
       "props/air_butterfly": {
         "file": "props/air_butterfly.png",
-        "w": 24,
-        "h": 17,
+        "w": 9,
+        "h": 8,
         "density": 4,
         "ramps": [
           "fire",
           "rust",
           "wood",
           "bark"
-        ],
-        "scale": 0.25
+        ]
       },
       "items/raw-meat": {
         "file": "items/raw-meat.png",
