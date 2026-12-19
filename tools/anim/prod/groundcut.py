@@ -83,7 +83,36 @@ def fill_enclosed(cell, src, plate):
     """After the reduction: a transparent pixel the body encloses, whose source pixel is paint (not the plate's ground or flat shadow), is body:
     it takes the source pixel's colour. A box-filtered sliver between hair and hood is one such pixel. Returns (cell, how many)."""
     import gates
-    h = gates.unexplained_holes(cell, src, plate)
+    h = gates.unexplained_holes(cell, src, plate)   # the enclosed paint only; the head is fill_head's
     out = cell.copy()
     out[h, :3] = src[h, :3]; out[h, 3] = 255
     return out, int(h.sum())
+
+
+def fill_head(cell):
+    """Close the head's pockets and notches (gates.head_pockets): the key eats grey or white hair that is the plate's own colour. A pocket pixel becomes body and takes
+    the median colour of its opaque neighbours, layer by layer from the edge, so the hair's own tones go on across it. Returns (cell, how many)."""
+    import gates
+    out = cell.copy()
+    n = 0
+    for _ in range(3):   # the window follows the hair's edge, which a fill moves: look again until nothing is left
+        pk = gates.head_pockets(out)
+        if not pk.any():
+            break
+        n += int(pk.sum())
+        todo = pk.copy()
+        for _ in range(8):
+            if not todo.any():
+                break
+            op = out[..., 3] >= 128
+            nxt = todo.copy()
+            for y, x in zip(*np.nonzero(todo)):
+                ys, xs = slice(max(0, y - 1), y + 2), slice(max(0, x - 1), x + 2)
+                m = op[ys, xs]
+                if m.sum() >= 2:
+                    out[y, x, :3] = np.median(out[ys, xs, :3][m], axis=0).astype(np.uint8)
+                    out[y, x, 3] = 255
+                    nxt[y, x] = False
+            # a layer fills from the pixels opaque BEFORE it: the new ones count only on the next round
+            todo = nxt
+    return out, n
