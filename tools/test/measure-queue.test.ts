@@ -49,7 +49,7 @@ function rig(script: (side: string, call: number) => Recorded, o: Partial<Deps> 
       return script(side, calls.length);
     },
     load: () => 1,
-    cores: 12,
+    maxLoad: 3,
     onBattery: () => false,
     now: () => new Date(clock.t),
     log: () => undefined,
@@ -217,7 +217,7 @@ describe('run', () => {
     const r = rig(() => smooth(), { load: () => 20 });
     expect(await runQueue(r.deps, root())).toBe(3);
     expect(r.calls).toEqual([]);
-    expect(listLines(root())[0]).toMatch(/queued .*last try: .*stayed over the 12 cores/);
+    expect(listLines(root())[0]).toMatch(/queued .*last try: .*stayed over 3/);
   });
   test('a load the recorder itself refuses is told by its type, not its words: the job stays queued, whatever the message says', async () => {
     addJob('#refused', 1);

@@ -7084,3 +7084,15 @@ The first oak ([19,13]) was never felled on the painted ground: the walker stops
 - **Trigger:** `core/first-fire` has `opens: ["core/old-bridge"]` and the purse; the restore has no inputs, so nothing mends by hand. Saves holding the old quest, the keystone or the restore load (`kernel/test/adapt.test.ts`).
 - **Found:** the bridge's right-end seam was a stub piece in the objects sheet and in `alpha-0-0.bin`, not the ground.
 - **Retry when:** the stone should return to a mended bridge. Model: Sonnet 5.5.
+## 2026-12-19 ✅ The foot shade of the painted pieces asks only the feet in a shadow's own columns, and the cast sun is kept for its minute (speed sweep)
+- **Was:** once a game minute `shadeObjects` tested all 653 x 653 pieces and the sun table was read and sorted again for every low piece: 5.5-13 ms on one frame, median (CPU profiles, 16-17.12).
+- **Now:** the feet are sorted by column once (`painted-foot-shade.ts`). Valley: 408,036 pairs a minute before, 13,314 after.
+- **Same picture:** equal feet and tints at all 1,440 minutes, on the valley and a made land (`painted-foot-shade.test.ts`).
+- **Open:** frame time in the browser, not measured yet. **Retry when:** pieces start to move (the sort is made once). Model: Opus 5.5.
+## 2026-12-18 ✅ The frame target: every scene, night included, at p90 8.3 ms or less and p99 16.7 ms or less on the laptop's GPU
+- **The owner, 18.12 00:3x:** speed is the most urgent thing; the target is every scene, night included, on the laptop's GPU, at a p90 of 8.3 ms or less (room for 120 fps) and a p99 of 16.7 ms or less.
+- **Measured by:** `pnpm frame:gate` (the five scenes and camp-night), a quiet machine (load under 3), the GPU (`E2E_GPU=1`), 3 runs, the median read; the morning table also prints the share of frames over 8.3, 16.7 and 33.3 ms. Where the GPU's time goes: `pnpm feel:split`. Model: Sonnet 5.5. PR #1463, then #1485.
+## 2026-12-19 ⏸ The CI counter gate (draw calls and binds a frame, job `counter-gate`) is parked, the counters stay in the recorder
+- **Tried:** a CI job that counts draws and texture binds a frame under a stepped clock in software GL and fails a rise over 10-12% (PR #1463). **Result:** red, 30 min a run, no baseline that holds (CI spread 4-9%, one page load in about 6 in a +3% draws mode); in about 80 loads on the GPU the draws stayed within 1%.
+- **Why parked (measured):** the GPU is bound by pixels (half canvas: about 97% of GPU work scales with pixels), so a draw count guards only the main thread's submit cost.
+- **Retry when:** the one-batch step has brought the draws to 200-300 a frame, where a 10% band means something. Code kept in #1463 (draft). Model: Sonnet 5.5.
