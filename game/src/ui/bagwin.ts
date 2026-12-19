@@ -4,13 +4,13 @@
  * cells the foot counts free. On a desktop a thing is dragged to a spot; on a phone it is tapped to lift and a spot tapped to put it down.
  * `Sort` repacks the bag. The pure sizing lives in `bagwin-fit.ts`.
  */
-import { bagCapacity, bagGrid, bagLayout, bagUsed, frameRect, itemSize, type Action, type Bundle, type PublicState } from '@game/kernel';
+import { arrangeEntry, bagCapacity, bagGrid, bagLayout, bagUsed, frameRect, itemSize, type Action, type Bundle, type PublicState } from '@game/kernel';
 import { app } from '../app';
 import { loadChipFor } from './load';
 import { bagGroups } from '../text';
 import { uiOriginals } from '../cast-scale-ui';
 import { h, sprite, spriteStyle } from './dom';
-import { cellOf, dropSpot, fitSprite, ghostItemFor, heldCell, placementTransform, tapSpot, type ContentBox, type Spot } from './bagwin-fit';
+import { cellOf, dropSpot, fitSprite, ghostItemFor, heldCell, nearestSpot, nearestThing, placementTransform, tapSpot, type ContentBox, type Spot } from './bagwin-fit';
 
 /** A dim drawing of the kind for an empty outfit slot: an item that goes in it and has a picture of its own; none, and the slot shows its name only. */
 export function ghostFor(b: Bundle, slot: string, look: boolean): HTMLElement | null {
@@ -96,6 +96,14 @@ interface Options {
   refuse: (why: string) => void;
 }
 
+/**
+ * One empty cell of the squared paper, the only place one is made: its fill is the `.bw-cell` rule's `--cell-fill` (bagwin.css), so a picture
+ * can take the fill's place later without touching the window.
+ */
+function emptyCell(x: number, y: number, tap: (ev: MouseEvent) => void): HTMLElement {
+  return h('div', { class: 'bw-cell empty', style: `grid-column:${x + 1};grid-row:${y + 1}`, 'data-cell': `${x},${y}`, onclick: tap });
+}
+
 /** The bag part of the window: filter strip, the grid, the foot. `fit` sizes the cells once the part is on the page. */
 export function bagwinBag(o: Options): { el: HTMLElement; fit: () => void; hung: HTMLElement; hungInStrip: boolean; foot: HTMLElement; footInStage: boolean; phone: boolean } {
   const b = app.bundle;
@@ -133,16 +141,68 @@ export function bagwinBag(o: Options): { el: HTMLElement; fit: () => void; hung:
     return c && dragging ? dropSpot(c, dragging.held) : undefined;
   }
 
-  /** The spot a drag is over, drawn at the size of the thing: green where the kernel takes it, red where it refuses. */
-  function hint(to: Spot | undefined): void {
-    if (!to || !dragging || to[0] < 0 || to[1] < 0 || to[0] + dragging.size[0] > cols || to[1] + dragging.size[1] > rows) {
+  /** A spot drawn at the size of the thing: green where the kernel takes it, red where it refuses. */
+  function showHint(to: Spot | undefined, size: readonly [number, number], bad: () => boolean): void {
+    if (!to || to[0] < 0 || to[1] < 0 || to[0] + size[0] > cols || to[1] + size[1] > rows) {
       hintEl.hidden = true;
       return;
     }
     hintEl.hidden = false;
-    hintEl.style.gridColumn = `${to[0] + 1} / span ${dragging.size[0]}`;
-    hintEl.style.gridRow = `${to[1] + 1} / span ${dragging.size[1]}`;
-    hintEl.classList.toggle('bad', o.check({ t: 'arrange', from: dragging.at, to }) !== undefined);
+    hintEl.style.gridColumn = `${to[0] + 1} / span ${size[0]}`;
+    hintEl.style.gridRow = `${to[1] + 1} / span ${size[1]}`;
+    hintEl.classList.toggle('bad', bad());
+  }
+
+  /** The spot a drag is over. */
+  function hint(to: Spot | undefined): void {
+    showHint(to, dragging?.size ?? [1, 1], () => dragging !== undefined && to !== undefined && o.check({ t: 'arrange', from: dragging.at, to }) !== undefined);
+  }
+
+  /**
+   * The phone's two rules for a thing lifted by a tap (DECISIONS 2026-12-19; a desktop keeps its own: a drop lands where the pointer is, and the
+   * hint is red where the kernel refuses):
+   * - the spot for a lifted thing is the nearest one the kernel takes, to the finger, drawn from the moment the finger is down and moving until it lets go;
+   * - a tap that meets an empty cell with nothing lifted takes the nearest thing whose edge is within `REACH_PX` of it, if there is one.
+   * The legality is the kernel's own `arrangeEntry`, so the spot shown is never one the action refuses.
+   */
+  const layoutIn = { grid: [cols, rows] as const, stack: b.params.place_stack, sizeOf: (id: string) => itemSize(b, id), layout: result.layout };
+  function nearestLegal(x: number, y: number): Spot | undefined {
+    if (!lifted) return undefined;
+    const r = grid.getBoundingClientRect();
+    const from = lifted.at;
+    return nearestSpot(x, y, itemSize(b, lifted.item), [cols, rows], { x: r.left, y: r.top }, r.width / cols, (to) => !('refused' in arrangeEntry(layoutIn, from, to)));
+  }
+  function fingerHint(ev: PointerEvent): void {
+    if (!phoneView() || !lifted || (ev.target as HTMLElement).closest('.bw-item')) {
+      hintEl.hidden = true;
+      return;
+    }
+    showHint(nearestLegal(ev.clientX, ev.clientY), itemSize(b, lifted.item), () => false);
+  }
+  /** A tap on an empty cell. */
+  function emptyTap(ev: MouseEvent, at: Spot): void {
+    if (!phoneView()) {
+      putDown(at);
+      return;
+    }
+    if (lifted) {
+      const to = nearestLegal(ev.clientX, ev.clientY);
+      if (!to) {
+        o.refuse('There is no room for that.');
+        return;
+      }
+      const from = lifted.at;
+      lifted = undefined;
+      void o.act({ t: 'arrange', from, to });
+      return;
+    }
+    const buttons = [...grid.querySelectorAll<HTMLElement>('.bw-item')];
+    const rects = buttons.map((el) => {
+      const r = el.getBoundingClientRect();
+      return { x: r.left, y: r.top, w: r.width, h: r.height };
+    });
+    const near = nearestThing(ev.clientX, ev.clientY, rects);
+    if (near !== undefined) buttons[near]!.click();
   }
 
   function ondragover(e: DragEvent): void {
@@ -184,15 +244,15 @@ export function bagwinBag(o: Options): { el: HTMLElement; fit: () => void; hung:
     void o.act({ t: 'arrange', from, to });
   }
 
-  const grid = h('div', { class: 'bw-grid', style: `--cols:${cols};--rows:${rows}`, ondragover, ondrop, ondragleave: () => hint(undefined) });
+  const grid = h('div', {
+    class: 'bw-grid', style: `--cols:${cols};--rows:${rows}`, ondragover, ondrop, ondragleave: () => hint(undefined),
+    onpointerdown: fingerHint, onpointermove: fingerHint, onpointercancel: () => { hintEl.hidden = true; }, onpointerleave: () => { if (lifted) hintEl.hidden = true; },
+  });
   const sprites: { el: HTMLElement; ref: string; w: number; h: number; hung?: boolean }[] = [];
   for (let y = 0; y < rows; y++) {
     for (let x = 0; x < cols; x++) {
       if (covered.has(`${x},${y}`)) continue;
-      grid.append(h('div', {
-        class: 'bw-cell empty', style: `grid-column:${x + 1};grid-row:${y + 1}`, 'data-cell': `${x},${y}`,
-        onclick: () => putDown([x, y]),
-      }));
+      grid.append(emptyCell(x, y, (ev) => emptyTap(ev, [x, y])));
     }
   }
   const itemEls = new Map<string, HTMLElement[]>();
