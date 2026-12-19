@@ -15,9 +15,6 @@ export interface PxRect {
   h: number;
 }
 
-/** The lever that brings back the whole-unit draws. */
-export const FULL_WALLS = 'fullwalls';
-
 /**
  * How far from a wall its shade can lay a pixel, art px. The shade is the walls blurred by 2.4 px (painted.ts stepWallShade): a canvas blur ends at three sigma, 7.2, so 8, and one to spare.
  * One set of rectangles serves both draws, so the walls' own hold this margin too.

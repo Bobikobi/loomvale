@@ -78,7 +78,7 @@ import { GROUND_COVER, castPad, flatNormals, leanCopy, leanOf, fogUp, pieceLean,
 export { GROUND_COVER, leanOf };
 import { FOG_BURN, FOG_EVEN, FOG_FORM, FOG_HOLLOW, burnOf, fogSkyOf, lownessOf } from './fogform';
 import { distanceTo } from './waterfield';
-import { FULL_WALLS, SHADE_REACH, type PxRect, type WallRects, parseWalls, wallCuts } from './wall-rects';
+import { SHADE_REACH, type PxRect, type WallRects, parseWalls, wallCuts } from './wall-rects';
 import { linkOf, piecesOf, walkableCell } from './painted-link';
 import { CANOPY, COVER, CoverLink, coverAt, coverBake, coverBakeSteps, coverDeep, coverKey, coverMasks, isMassPiece, type CoverMasks, type CoverPost } from './painted-cover';
 import { FIGURE_ART_H, PAINTED_SCREEN_PX_PER_ART_PX, SOLE_BELOW_BOTTOM, standSole, aimAlpha, paintedCameraZoom, phoneCameraZoom, bottomRow, easeAlpha, feetOffset, lstar, median } from './contact.js';
@@ -1959,7 +1959,7 @@ export class PaintedMount {
 
   /** The parts of a unit its walls and their shade are drawn in. */
   private wallCuts(unit: StreamUnitMeta): PxRect[] {
-    return wallCuts(this.walls, unit, this.hold.has(FULL_WALLS));
+    return wallCuts(this.walls, unit, this.hold.has('fullwalls'));
   }
 
   /** The land's stand readings (a land without the file draws every piece whole). */
