@@ -242,7 +242,8 @@ export class FreeWalk {
     if (!this.touch || !this.fingerDown) return;
     this.fingerDown = false;
     this.pushed = null;
-    await this.page.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+    // a tap by anything else (the page's tapAt) already ended every finger: the browser refuses a second end with "Must send a TouchStart first", and the finger is up as asked
+    await this.page.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] }).catch(() => undefined);
   }
 
   /** Let go of everything: no key down, no finger on the pad. */
@@ -556,7 +557,13 @@ export class FreeWalk {
       // the finger goes back to the middle, also where the page let go on the tile: a finger left out where the push was is read
       // again by the next touch (a press, a tap) and walks the body on the last way (CI on the pixel ground: one step past a herb,
       // a dig and a ruin, and a push up into a shop's door from the step under it)
-      if (this.fingerDown && this.anchor) await this.page.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ ...this.anchor, id: 1 }] });
+      if (this.fingerDown && this.anchor) {
+        try {
+          await this.page.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ ...this.anchor, id: 1 }] });
+        } catch {
+          this.fingerDown = false; // a tap by anything else ended every finger: none to bring back to the middle
+        }
+      }
       return;
     }
     const length = Math.hypot(ax, ay);
