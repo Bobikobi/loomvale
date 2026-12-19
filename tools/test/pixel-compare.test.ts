@@ -93,8 +93,18 @@ describe('the command line', () => {
     expect(parseArgs(['--a', 'x', '--b', 'y', '--frames', '2.5'])).toMatch(/whole number/);
   });
   test('the defaults', () => {
-    expect(parseArgs(['--a', 'x', '--b', 'y'])).toEqual({ a: 'x', b: 'y', frames: 30, scenes: ['a', 'b', 'c'], control: false, controls: DEFAULT_CONTROLS, bisect: false });
+    expect(parseArgs(['--a', 'x', '--b', 'y'])).toEqual({ a: 'x', b: 'y', frames: 30, scenes: ['a', 'b', 'c'], control: false, controls: DEFAULT_CONTROLS, bisect: false, bHold: [] });
     expect(parseArgs(['--a', 'x', '--b', 'y', '--control', '--max-load', '3', '--scenes', 'b'])).toMatchObject({ control: true, maxLoad: 3, scenes: ['b'] });
+  });
+  test('--b-hold names levers for build B alone, and an unknown one is refused', () => {
+    const known = new Set(['fullwater', 'wind']);
+    expect(parseArgs(['--a', 'x', '--b', 'x', '--b-hold', 'fullwater'], known)).toMatchObject({ bHold: ['fullwater'] });
+    expect(parseArgs(['--a', 'x', '--b', 'x', '--b-hold', 'fulwater'], known)).toMatch(/no such hold= lever: fulwater/);
+  });
+  test('the lake scene is taken by its id and is not a default', () => {
+    expect(parseArgs(['--a', 'x', '--b', 'y', '--scenes', 'w'])).toMatchObject({ scenes: ['w'] });
+    expect(parseArgs(['--a', 'x', '--b', 'y', '--scenes', 'w,n'])).toMatchObject({ scenes: ['w', 'n'] });
+    expect(parseArgs(['--a', 'x', '--b', 'y']) as { scenes: string[] }).toMatchObject({ scenes: ['a', 'b', 'c'] });
   });
   test('a hold= lever the page does not know is refused, a known one is taken', () => {
     const known = new Set(['wind', 'clock']);

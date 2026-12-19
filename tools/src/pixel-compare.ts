@@ -53,6 +53,13 @@ export const SCENES: readonly SceneDef[] = [
   { id: 'c', what: 'camp, night, fire built', minute: 1350, tile: [13, 11], fireAt: [13, 14], lantern: true },
 ];
 
+/** Scenes a change names by id (`--scenes w,n`) that the defaults leave out: w = the valley's lake from its east shore at noon, n = the same at night without the lantern, the open water about two fifths of the frame (the still water's proof, #1484). */
+export const EXTRA_SCENES: readonly SceneDef[] = [
+  { id: 'w', what: 'the lake, east shore, noon', minute: 780, tile: [12, 17], lantern: false },
+  { id: 'n', what: 'the lake, east shore, night, no lantern', minute: 1350, tile: [12, 17], lantern: false },
+];
+const ALL_SCENES: readonly SceneDef[] = [...SCENES, ...EXTRA_SCENES];
+
 export const FPS = 60;
 /** steps of the clock before the first picture: the streams and the first light settle */
 export const WARMUP_STEPS = 180;
@@ -191,9 +198,11 @@ export interface Args {
   freeze?: Freeze;
   /** --bisect: the control alone, level by level, to name the layer that moves */
   bisect: boolean;
+  /** --b-hold: levers taken by build B's page only (one build against itself with a lever on: `--a D --b D --b-hold fullwater`) */
+  bHold: string[];
 }
 
-const USAGE = 'usage: pnpm pixel:compare --a <dist> --b <dist> [--frames 30] [--scenes a,b,c] [--control | --controls N] [--freeze] [--clock] [--hold wind,air,...] [--bisect] [--out DIR] [--max-load N]';
+const USAGE = 'usage: pnpm pixel:compare --a <dist> --b <dist> [--frames 30] [--scenes a,b,c] [--control | --controls N] [--freeze] [--clock] [--hold wind,air,...] [--b-hold fullwater] [--bisect] [--out DIR] [--max-load N]';
 
 /** The levers the page's `hold=` knows: every name a `hold.has('...')` of the game's source asks for. */
 export function knownHolds(srcDir = resolve(fileURLToPath(import.meta.url), '../../../game/src')): Set<string> {
@@ -209,7 +218,7 @@ export function knownHolds(srcDir = resolve(fileURLToPath(import.meta.url), '../
 }
 
 export function parseArgs(argv: readonly string[], known?: ReadonlySet<string>): Args | string {
-  const a: Partial<Args> = { frames: DEFAULT_FRAMES, scenes: SCENES.map((s) => s.id), control: false, controls: DEFAULT_CONTROLS, bisect: false };
+  const a: Partial<Args> = { frames: DEFAULT_FRAMES, scenes: SCENES.map((s) => s.id), control: false, controls: DEFAULT_CONTROLS, bisect: false, bHold: [] };
   let clock = false;
   const given = new Set<string>();
   let holds: string[] = [];
@@ -234,6 +243,7 @@ export function parseArgs(argv: readonly string[], known?: ReadonlySet<string>):
     } else if (k === '--clock') clock = true;
     else if (k === '--hold') holds = [...new Set([...holds, ...v().split(',').filter(Boolean)])];
     else if (k === '--bisect') a.bisect = true;
+    else if (k === '--b-hold') a.bHold = v().split(',').filter(Boolean);
     else return `bad use: unknown ${k}\n${USAGE}`;
   }
   if (given.has('--out') && !a.out) return `bad use: --out needs a folder\n${USAGE}`;
@@ -241,9 +251,9 @@ export function parseArgs(argv: readonly string[], known?: ReadonlySet<string>):
     const clash = ['--b', '--freeze', '--clock', '--hold', '--control', '--controls'].filter((f) => given.has(f));
     if (clash.length) return `bad use: --bisect runs A against A level by level and takes none of ${clash.join(', ')}\n${USAGE}`;
   }
-  if (holds.length) {
+  if (holds.length || a.bHold!.length) {
     const levers = known ?? knownHolds();
-    const unknown = holds.filter((h) => !levers.has(h));
+    const unknown = [...holds, ...a.bHold!].filter((h) => !levers.has(h));
     if (unknown.length) return `bad use: no such hold= lever: ${unknown.join(', ')}\n${USAGE}`;
   }
   if (!Number.isInteger(a.controls) || a.controls! < 1) return `bad use: --controls is a whole number from 1\n${USAGE}`;
@@ -251,8 +261,8 @@ export function parseArgs(argv: readonly string[], known?: ReadonlySet<string>):
   if (a.bisect && !a.b) a.b = a.a;
   if (!a.a || !a.b) return `bad use: --a and --b are needed\n${USAGE}`;
   if (!Number.isInteger(a.frames) || a.frames! < 1) return `bad use: --frames is a whole number from 1\n${USAGE}`;
-  const unknown = a.scenes!.filter((s) => !SCENES.some((d) => d.id === s));
-  if (unknown.length || !a.scenes!.length) return `bad use: scenes are ${SCENES.map((s) => s.id).join(', ')}\n${USAGE}`;
+  const unknown = a.scenes!.filter((s) => !ALL_SCENES.some((d) => d.id === s));
+  if (unknown.length || !a.scenes!.length) return `bad use: scenes are ${ALL_SCENES.map((s) => s.id).join(', ')}\n${USAGE}`;
   if (a.maxLoad !== undefined && !(a.maxLoad > 0)) return `bad use: --max-load is a number above 0\n${USAGE}`;
   return a as Args;
 }
@@ -376,7 +386,7 @@ export async function main(argv: readonly string[]): Promise<number> {
   };
   let lastBisect = 0;
   for (const id of args.scenes) {
-    const scene = SCENES.find((s) => s.id === id)!;
+    const scene = ALL_SCENES.find((s) => s.id === id)!;
     console.log(`[scene ${id}] load ${load()} on ${cores} cores`);
     if (args.bisect) {
       // the control alone, level by level: the first level that reads 0 shows what the level before it left moving
@@ -396,7 +406,8 @@ export async function main(argv: readonly string[]): Promise<number> {
       continue;
     }
     const a = await capture(args.a, scene, 'A', args.freeze);
-    const b = await capture(args.b, scene, 'B', args.freeze);
+    const freezeB: Freeze | undefined = args.bHold.length ? { clock: args.freeze?.clock ?? false, holds: [...new Set([...(args.freeze?.holds ?? []), ...args.bHold])] } : args.freeze;
+    const b = await capture(args.b, scene, 'B', freezeB);
     const ctl: Buffer[][] = [];
     if (args.control) for (let k = 0; k < args.controls; k++) ctl.push(await capture(args.a, scene, `A again ${k + 1}`, args.freeze));
     const ab = compareRuns(a, b);
