@@ -182,7 +182,54 @@ def mad(a, b):
     return float(np.abs(a.astype(float) - b.astype(float)).mean())
 
 
-def run(frames, ref, *, air=(), bend=(), loop=False, loop_from=0, no_resnap=False, key_range=None, effect=(), anchor_x=False, gait=None, fit=None, ends_low=False):
+def enclosed_clear(a, thr=128):
+    """Transparent pixels (alpha < thr) the body encloses: not 4-connected to the frame's border through transparent pixels."""
+    t = a[..., 3] < thr
+    h, w = t.shape
+    seen = np.zeros_like(t)
+    st = [(y, x) for y in range(h) for x in (0, w - 1) if t[y, x]] + [(y, x) for x in range(w) for y in (0, h - 1) if t[y, x]]
+    for p in st:
+        seen[p] = True
+    while st:
+        y, x = st.pop()
+        for ny, nx in ((y + 1, x), (y - 1, x), (y, x + 1), (y, x - 1)):
+            if 0 <= ny < h and 0 <= nx < w and t[ny, nx] and not seen[ny, nx]:
+                seen[ny, nx] = True
+                st.append((ny, nx))
+    return t & ~seen
+
+
+HOLE_LIGHT_MAX, HOLE_SHADOW_MAX, HOLE_CHROMA_MAX = 28, 100, 9
+
+
+def plate_like(src, plate, shadow_rows=None):
+    """True where a source pixel is the sheet's own ground: its flat plate colour (little chroma, lightness within HOLE_LIGHT_MAX of the plate either way), or,
+    on the rows `shadow_rows` allows (a boolean per row), its flat cast shadow (neutral, up to HOLE_SHADOW_MAX darker). A cast shadow lies on the ground, so the
+    lower half of the figure only: a grey beard, grey hair or a dark pupil higher up is paint. Anything else on a cell is paint."""
+    dv = src[..., :3].astype(float) - np.asarray(plate, float)
+    lum = dv.mean(2)
+    neutral = np.abs(dv - lum[..., None]).max(2) <= HOLE_CHROMA_MAX
+    shadow = np.ones(lum.shape[0], bool) if shadow_rows is None else np.asarray(shadow_rows, bool)
+    return neutral & (lum <= HOLE_LIGHT_MAX) & ((lum >= -HOLE_LIGHT_MAX) | ((lum >= -HOLE_SHADOW_MAX) & shadow[:, None]))
+
+
+def unexplained_holes(frame, src, plate):
+    """The transparent pixels the body of `frame` encloses whose source pixel is paint (a boolean mask); the cast shadow is accepted only in the figure's lower half."""
+    rows = np.flatnonzero((frame[..., 3] >= 128).any(1))
+    shadow = np.zeros(frame.shape[0], bool)
+    if len(rows):
+        shadow[(rows[0] + rows[-1]) // 2:] = True
+    return enclosed_clear(frame) & ~plate_like(src, plate, shadow)
+
+
+def holes(frames, srcs, plate):
+    """Gate (h): the keyed cell must not be see-through where the source cell has paint. Per frame: the transparent pixels the body encloses whose
+    source pixel is not the plate's own ground or shadow. More than 0 in any frame is a FAIL (a near-white beard or bone lost to a light-ground key)."""
+    assert len(frames) == len(srcs), f"{len(srcs)} source cells for {len(frames)} frames"
+    return [int(unexplained_holes(f, s, plate).sum()) for f, s in zip(frames, srcs)]
+
+
+def run(frames, ref, *, air=(), bend=(), loop=False, loop_from=0, no_resnap=False, key_range=None, effect=(), anchor_x=False, gait=None, fit=None, ends_low=False, src=None):
     """frames: list of RGBA arrays. Returns (delivered frames, measures dict).
 
     `ends_low` is for a clip that ends on the ground or low (a death): gate (c) then does not hold the first and last frame to the stance. It asks instead that the last frame is the
@@ -261,6 +308,12 @@ def run(frames, ref, *, air=(), bend=(), loop=False, loop_from=0, no_resnap=Fals
     m["e_step_max"] = round(max(steps), 3) if steps else 0.0
     m["e_close"] = round(mad(lp[-1], lp[0]), 3)
     m["gate_e"] = ("PASS" if m["e_close"] <= m["e_step_max"] else "FAIL") if loop else "n/a"
+    if src:   # (h) holes: src = (source cells aligned to frames, the plate colour); n/a without a source cut
+        per = holes(frames, src[0], src[1])
+        m["h_holes"], m["h_holes_max"] = per, max(per) if per else 0
+        m["gate_h"] = "PASS" if m["h_holes_max"] == 0 else "FAIL"
+    else:
+        m["h_holes_max"], m["gate_h"] = None, "n/a"
     if gait:   # (g) a walking clip's planted foot must travel pace / 30 art px a pose; side view only (footspeed.py)
         import footspeed
         m["gate_g"], m["g_foot"] = footspeed.gate_g(fr, fit or footspeed.FIT, (footspeed.PACES[gait],))
