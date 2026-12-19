@@ -36,7 +36,7 @@ const boxes = new Map<string, Promise<Box | undefined>>();
 function contentBox(ref: string): Promise<Box | undefined> {
   const info = uiOriginals.get(ref) ?? app.bundle.sprites[ref];
   if (!info) return Promise.resolve(undefined);
-  let p = boxes.get(ref);
+  let p = boxes.get(info.url);
   if (!p) {
     p = new Promise<Box | undefined>((ok) => {
       const img = new Image();
@@ -52,10 +52,13 @@ function contentBox(ref: string): Promise<Box | undefined> {
         const k = info.density;
         ok(x1 < 0 ? undefined : { x: x0 / k, y: y0 / k, w: (x1 - x0 + 1) / k, h: (y1 - y0 + 1) / k, fw: f.w / k, fh: f.h / k });
       };
-      img.onerror = () => ok(undefined);
+      img.onerror = () => {
+        boxes.delete(info.url);
+        ok(undefined);
+      };
       img.src = info.url;
     });
-    boxes.set(ref, p);
+    boxes.set(info.url, p);
   }
   return p;
 }
@@ -77,7 +80,7 @@ interface Options {
 }
 
 /** The bag part of the window: filter strip, the grid, the foot. `fit` sizes the cells once the part is on the page. */
-export function bagwinBag(o: Options): { el: HTMLElement; fit: () => void; hung: HTMLElement; hungInStrip: boolean; foot: HTMLElement; footInStage: boolean } {
+export function bagwinBag(o: Options): { el: HTMLElement; fit: () => void; hung: HTMLElement; hungInStrip: boolean; foot: HTMLElement; footInStage: boolean; phone: boolean } {
   const b = app.bundle;
   const s = o.state;
   const [cols, rows] = bagGrid(b, s);
@@ -210,7 +213,8 @@ export function bagwinBag(o: Options): { el: HTMLElement; fit: () => void; hung:
           if (why) o.refuse(why);
           else {
             keepLift = { item: e.item, at: to };
-            void o.act({ t: 'arrange', from: [e.at[0], e.at[1]], to });
+            // the window drawn after the move takes it; a move that did not happen leaves nothing behind
+            void o.act({ t: 'arrange', from: [e.at[0], e.at[1]], to }).finally(() => { keepLift = undefined; });
           }
         }
       },
@@ -385,5 +389,5 @@ export function bagwinBag(o: Options): { el: HTMLElement; fit: () => void; hung:
     layoutCells();
     paintMore();
   };
-  return { el, fit, hung: hungBox, hungInStrip, foot, footInStage };
+  return { el, fit, hung: hungBox, hungInStrip, foot, footInStage, phone: phoneView() };
 }

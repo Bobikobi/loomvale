@@ -163,36 +163,6 @@
 
 .panel.bagwin .bw-cell,
 .panel.bagwin .bw-item {
-  margin: 0 -1px -1px 0;
-  border: 1px solid var(--ui-gold-2);
-  box-sizing: border-box;
-}
-
-.panel.bagwin .bw-cell.empty {
-  background: url('/ui/window/theme-c/cell-mark.png') center / auto no-repeat;
-  image-rendering: pixelated;
-}
-
-.panel.bagwin .bw-item {
-  margin: 0 -1px -1px 0;
-  border: 1px solid var(--ui-gold-2);
-  box-sizing: border-box;
-}
-
-.panel.bagwin .bw-cell.empty {
-  background: url('/ui/window/theme-c/cell-mark.png') center / auto no-repeat;
-  image-rendering: pixelated;
-}
-
-/* the room the bag does not have yet: dim and locked */
-.panel.bagwin .bw-cell.locked {
-  background: color-mix(in srgb, black 55%, var(--chrome-well));
-  border-color: color-mix(in srgb, var(--ui-gold-2) 45%, transparent);
-  opacity: 0.85;
-  background-image: repeating-linear-gradient(135deg, transparent 0 6px, color-mix(in srgb, var(--ui-gold-4) 55%, transparent) 6px 8px);
-}
-
-.panel.bagwin .bw-item {
   --well-grade: transparent;
   position: relative;
   display: grid;

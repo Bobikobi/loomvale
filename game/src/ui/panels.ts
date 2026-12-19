@@ -58,7 +58,7 @@ import { ownFigure } from '../figure-base';
 import { button, h, sprite } from './dom';
 import { treeScreen, type TreeMemo } from './tree';
 import { mapSvg, placeKind } from './map';
-import { bagwinBag, BAG_ITEM, WORN_SLOT, ghostFor } from './bagwin';
+import { bagwinBag, BAG_ITEM, WORN_SLOT, ghostFor, phoneView } from './bagwin';
 import type { Layer, UI } from './ui';
 
 interface Panel {
@@ -379,6 +379,9 @@ const OUTFIT_COLUMNS: readonly (readonly WearSlot[])[] = [
   ['back', 'hands', 'hand', 'jewelry1', 'jewelry2'],
 ];
 
+/** The resize listener of the Gear window that is open (or was last): the next one takes it off. */
+let gearResize: (() => void) | undefined;
+
 export function openBag(ui: UI): void {
   const s = app.session;
   if (!s || s.waiting) return;
@@ -472,14 +475,24 @@ export function openBag(ui: UI): void {
       h('section', { class: 'window-cell window-bottom bw-bagcell' }, bag.el),
     );
     fitBag = bag.fit;
+    builtPhone = bag.phone;
     bag.fit();
   };
   let fitBag: (() => void) | undefined;
+  let builtPhone = false;
   // the cells are sized from the room the window has: drawn again when the screen turns or resizes, and no more once the window is gone
+  // and built again when the screen crosses the phone's line (900 px), since the tools, Sort and the foot sit elsewhere on a phone
   const onResize = () => {
-    if (!p.body.isConnected) window.removeEventListener('resize', onResize);
+    if (!p.body.isConnected) {
+      window.removeEventListener('resize', onResize);
+      return;
+    }
+    if (phoneView() !== builtPhone) render();
     else fitBag?.();
   };
+  // one listener at a time: the window opened before this one is gone, its listener with it
+  gearResize && window.removeEventListener('resize', gearResize);
+  gearResize = onResize;
   window.addEventListener('resize', onResize);
   render();
 }

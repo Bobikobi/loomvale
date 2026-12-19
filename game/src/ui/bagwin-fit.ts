@@ -1,7 +1,7 @@
 /**
- * SCRATCH (stage 1 of the bag-window lane, 19.12; nothing of this lands): the pure parts of the trial bag window.
- * No DOM here, so a test can hold them: where a picture sits in its space, which picture an empty slot shows,
- * and the check that no box of the window overlaps another or leaves its frame.
+ * The pure parts of the Gear window's bag (bagwin.ts). No DOM here, so a test can hold them: where a picture sits in its space,
+ * which picture an empty slot shows, the check that no box of the window overlaps another or leaves its frame, and the maths of
+ * a drag or a tap that moves a thing to a spot.
  */
 
 /** The opaque part of a picture's first frame and the frame itself, in art pixels. */
