@@ -8,6 +8,7 @@
  * and the water drawn by its own shader. Nothing is lit in advance. Moving things are never painted: wind leans the pieces, the
  * figure and the animal walk on the walk map.
  *
+ * `hold=wholelights` makes and draws the night's light pictures over the whole view again, with light in them or not (light-box.ts), for a measure.
  * `hold=noground`, `nowalls`, `noframe`, `nopoolpasses` and `nohourshade` take one layer that covers the view away, for a measure (hold-levers.ts says what each removes).
  * `hold=` freezes single moving things for a measurement: wind, water, air (motes, birds, mist, everything that is not the scene),
  * clock, shadow (off), fog (the fog's own clock), grade (the colour pass of grade-shader.ts is taken off: the engine's own colour, for the stills the fit reads); `nofog` hides the fog and `fogmap` draws its density as grey, for the measures. Nothing here runs without the query.
