@@ -7096,6 +7096,7 @@ The first oak ([19,13]) was never felled on the painted ground: the walker stops
 - **Tried:** a CI job that counts draws and texture binds a frame under a stepped clock in software GL and fails a rise over 10-12% (PR #1463). **Result:** red, 30 min a run, no baseline that holds (CI spread 4-9%, one page load in about 6 in a +3% draws mode); in about 80 loads on the GPU the draws stayed within 1%.
 - **Why parked (measured):** the GPU is bound by pixels (half canvas: about 97% of GPU work scales with pixels), so a draw count guards only the main thread's submit cost.
 - **Retry when:** the one-batch step has brought the draws to 200-300 a frame, where a 10% band means something. Code kept in #1463 (draft). Model: Sonnet 5.5.
+
 ## 2026-12-19 ✅ A body's fill reads only the lights whose pool reaches a pixel of it (track #1204, the fill's own cost)
 
 Every fill of a lit body was given all the scene's lights, though since #1499 the key leaves out those that cannot reach it. In town each body has 10 lights and 9 are out of its reach; each cost ~0.36 ms on the tree (mean shade over half its texels, then a level per texel) and gave level 0 everywhere.

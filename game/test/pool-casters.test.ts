@@ -810,6 +810,30 @@ describe('a light whose pool reaches no pixel of a body is not read for its fill
     expect(skipped / lights).toBeGreaterThan(0.4);
     expect(own).toBeGreaterThan(20);
   }, 60000);
+  for (const lying of [false, true]) {
+    test(`${lying ? 'a lying' : 'a standing'} body: on a grid round it, every place a light is flagged out gives no pixel a level, up to the pool's edge`, () => {
+      const r = rasterCaster(view(W, H, 200, 200), sheet(W, H, dome, inside), 4, 0, 0);
+      if (lying) (r as { lying: boolean }).lying = true;
+      let out = 0;
+      let read = 0;
+      let wrong = 0;
+      for (let x = r.x - R - 6; x <= r.x + r.w + R + 6; x += 5) {
+        for (let y = r.y - R - 6; y <= r.y + r.h + R + 6; y += 3) {
+          const ready = readyLights(r, [{ x, y, R, held: false }]);
+          if (!ready[0]!.out) {
+            read++;
+            continue;
+          }
+          out++;
+          const b = lightBody(r, [{ ...ready[0]!, out: undefined, mean: 1 }]);
+          for (let k = 0; k < r.w * r.h; k++) if (r.mask[k] && b.levels[k] !== 0) wrong++;
+        }
+      }
+      expect(wrong).toBe(0);
+      expect(out).toBeGreaterThan(100);
+      expect(read).toBeGreaterThan(100);
+    });
+  }
   test('the body\'s own lamp on its post is read even where its pool does not reach the body; a light inside the pool is read', () => {
     const r = rasterCaster(view(W, H, 200, 200), sheet(W, H, dome, inside), 4, 0, 0);
     const lamp: CasterLight = { x: Math.round(r.cx), y: Math.round(r.foot), R: 6, held: false, high: 20 };
