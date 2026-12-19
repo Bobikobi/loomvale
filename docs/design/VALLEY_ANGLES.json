@@ -262,7 +262,7 @@
    "fit": null,
    "warn": [],
    "verdict": "not measured",
-   "drawn_by": "rich-items.json"
+   "drawn_by": "item-pictures-w1.json"
   },
   {
    "sprite": "core/items/walking-staff",

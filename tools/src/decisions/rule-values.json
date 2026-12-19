@@ -78,11 +78,11 @@
   },
   {
     "id": "human-bag-columns",
-    "value": "bag_columns adds 1 column to a worn bag",
-    "decision": "2026-12-12 The bag grid as built",
+    "value": "bag_columns adds 2 columns to a worn bag",
+    "decision": "2026-12-19 The bag's cells are halved",
     "source": {
       "file": "content/core/races/human.json",
-      "format": "{race.body.effects.0.effect} adds {race.body.effects.0.value} column to a worn bag"
+      "format": "{race.body.effects.0.effect} adds {race.body.effects.0.value} columns to a worn bag"
     },
     "stale": [
       "\\bbag_places\\b(?!`? (?:to `?bag_columns\\b|\\+2\\) becomes))",

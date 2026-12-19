@@ -37,7 +37,7 @@ import * as Phaser from 'phaser';
 import { cutFromPainted, idleEmitter, keptInPainted } from './idle-air';
 import { PaintedAir, type AirNow } from './painted-air';
 import { PaintedRain } from './painted-rain';
-import { chimneyAir, pieceColumn, type AirSource } from './air-core';
+import { chimneyAir, FIREFLY_DARKNESS, pieceColumn, type AirSource } from './air-core';
 import { ambientOf } from './ambient';
 import { RICH } from './config';
 import { feetBelow, takesHour } from './kitart';
@@ -4738,7 +4738,7 @@ export class PaintedMount {
     this.air.step({
       time,
       view: w.cameras.main.worldView,
-      night: w.darkness >= 0.5,
+      night: w.darkness >= FIREFLY_DARKNESS,
       darkness: w.darkness,
       shaft: w.airShaft,
       sources: [...w.airSources(), ...this.chimneyRising],

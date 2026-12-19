@@ -139,3 +139,52 @@ export function cellOf(x: number, y: number, rect: Rect, cols: number, rows: num
   if (x < rect.x || y < rect.y || x >= rect.x + rect.w || y >= rect.y + rect.h) return undefined;
   return [Math.floor(((x - rect.x) / rect.w) * cols), Math.floor(((y - rect.y) / rect.h) * rows)];
 }
+
+/**
+ * How far from a thing's edge a tap on an empty cell still takes it, in screen pixels (DECISIONS 2026-12-19). A small cell is about 31 px on a phone
+ * (844 x 390, a satchel), under a fingertip; a tap that lands in the air beside a thing meant the thing. OPEN: the owner judges the number on a recording.
+ */
+export const REACH_PX = 24;
+
+/** The distance in pixels from a point to a rectangle: 0 inside it. */
+export function distToRect(x: number, y: number, r: Rect): number {
+  const dx = Math.max(r.x - x, 0, x - (r.x + r.w));
+  const dy = Math.max(r.y - y, 0, y - (r.y + r.h));
+  return Math.hypot(dx, dy);
+}
+
+/** The thing a tap on an empty cell takes: the nearest of `rects` whose edge lies within `reach` of the point (the first of two alike), or undefined when none does. */
+export function nearestThing(x: number, y: number, rects: readonly Rect[], reach = REACH_PX): number | undefined {
+  let best: number | undefined;
+  let bestD = Infinity;
+  rects.forEach((r, i) => {
+    const d = distToRect(x, y, r);
+    if (d <= reach && d < bestD) {
+      best = i;
+      bestD = d;
+    }
+  });
+  return best;
+}
+
+/**
+ * The spot shown for a lifted thing under a finger: of every top left cell where `legal` says the kernel would take it, the one whose footprint's centre
+ * is nearest the finger (the first of two alike, rows top to bottom). `grid` is `[columns, rows]`; `at` is the grid's top left corner and `cell` a cell's side, in screen pixels.
+ * Undefined when there is no legal spot at all.
+ */
+export function nearestSpot(x: number, y: number, size: Pair, grid: Pair, at: { x: number; y: number }, cell: number, legal: (to: Spot) => boolean): Spot | undefined {
+  let best: Spot | undefined;
+  let bestD = Infinity;
+  for (let row = 0; row + size[1] <= grid[1]; row++) {
+    for (let col = 0; col + size[0] <= grid[0]; col++) {
+      const cx = at.x + (col + size[0] / 2) * cell;
+      const cy = at.y + (row + size[1] / 2) * cell;
+      const d = (cx - x) * (cx - x) + (cy - y) * (cy - y);
+      if (d < bestD && legal([col, row])) {
+        best = [col, row];
+        bestD = d;
+      }
+    }
+  }
+  return best;
+}

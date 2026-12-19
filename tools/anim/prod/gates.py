@@ -213,33 +213,15 @@ def plate_like(src, plate, shadow_rows=None):
     return neutral & (lum <= HOLE_LIGHT_MAX) & ((lum >= -HOLE_LIGHT_MAX) | ((lum >= -HOLE_SHADOW_MAX) & shadow[:, None]))
 
 
-HEAD_BAND, HEAD_STRIP, HEAD_CLOSE, HEAD_MIN = 0.16, 0.12, 3, 4
+HEAD_BAND, HEAD_STRIP = 0.16, 0.12
 
 
-def _grow(m, r):
-    """Square dilation by r (separable)."""
-    h, w = m.shape
-    p = np.pad(m, ((0, 0), (r, r)))
-    x = np.zeros_like(m)
-    for d in range(2 * r + 1):
-        x |= p[:, d:d + w]
-    p = np.pad(x, ((r, r), (0, 0)))
-    y = np.zeros_like(m)
-    for d in range(2 * r + 1):
-        y |= p[d:d + h]
-    return y
-
-
-def head_pockets(frame, r=HEAD_CLOSE):
-    """Transparent pixels in the HEAD that a closing by r px fills: a pocket or a notch up to 2r px wide cut into the hair, joined or not joined to the outside
-    by a thin gap (the flood key eats grey or white hair that is the plate's own colour, from the outer edge in, and leaves no enclosed hole for gate h to see).
-    The head window: from the first opaque row of the strip round the body's centre (a staff or a raised hand beside it does not set the top) down HEAD_BAND (the hair and the upper head, above the neck) of the
-    figure's height, and HEAD_STRIP of the height either side of that centre. A gap wider than 2r (between head and staff) is not touched."""
+def head_window(frame):
+    """The head window (y0, y1, x0, x1) of head_pockets, or None for a frame with no figure."""
     op = frame[..., 3] >= 128
     rows = np.flatnonzero(op.any(1))
-    out = np.zeros(op.shape, bool)
     if len(rows) < 8:
-        return out
+        return None
     top, bot = rows[0], rows[-1]
     mid = (top + bot) // 2
     ys, xs = np.nonzero(op[mid:])
@@ -248,7 +230,7 @@ def head_pockets(frame, r=HEAD_CLOSE):
     w = max(2, int(0.12 * hh))
     srows = np.flatnonzero(op[:, max(0, cx - w):cx + w + 1].any(1))
     if not len(srows):
-        return out
+        return None
     sy = srows[0]
     bh = bot - sy + 1
     y0, y1 = sy, sy + int(HEAD_BAND * bh)
@@ -262,15 +244,22 @@ def head_pockets(frame, r=HEAD_CLOSE):
             ls.append(x0 + xs_[0]); rs.append(x0 + xs_[-1])
     if ls:
         x0, x1 = max(x0, int(np.median(ls)) - 1), min(x1, int(np.median(rs)) + 2)
-    # closing: dilate then erode (an erosion is a dilation of the complement); the frame's edge counts as opaque for the erosion so it does not eat the border
-    g = _grow(op, r)
-    closed = ~_grow(~np.pad(g, r, constant_values=True), r)[r:-r, r:-r]
-    out[y0:y1, x0:x1] = (closed & ~op)[y0:y1, x0:x1]
-    if out.any():   # the head's own silhouette has 2-3 px notches (ear, jaw, hood edge): only a pocket of HEAD_MIN (4) px or more is a pocket
-        import groundcut
-        lab, found = groundcut.label(out)
-        keep = [f["ids"][0] for f in found if f["area"] >= HEAD_MIN]
-        out = np.isin(lab, keep)
+    return y0, y1, x0, x1
+
+
+def head_pockets(frame):
+    """Transparent pixels the head's hair ENCLOSES (not 4-connected to the frame's border), inside the head window: never ground, whatever the source's colour says
+    (the flood key takes grey or white hair, which is the plate's own colour, for ground, and leaves 1-3 px dots and bands in the middle of it; gate (h) called them
+    explained because their source is plate-like). Ground open to the outside stays open, however thin the gap: a crown's round corners, the notch at the ear, the
+    gap to a staff are never counted or filled (19.12, the manager: the first version closed pockets by a morphological closing and squared Maru's crown).
+    The head window: from the first opaque row of the strip round the body's centre (a staff or a raised hand beside it does not set the top) down HEAD_BAND (the hair and
+    the upper head, above the neck) of the figure's height, between the hair's own edges."""
+    out = np.zeros(frame.shape[:2], bool)
+    w_ = head_window(frame)
+    if w_ is None:
+        return out
+    y0, y1, x0, x1 = w_
+    out[y0:y1, x0:x1] = enclosed_clear(frame)[y0:y1, x0:x1]
     return out
 
 

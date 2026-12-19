@@ -161,31 +161,64 @@
   padding: 0 1px 1px 0;
 }
 
+/*
+ * The cell's look (the owner's pick B of 19.12, DECISIONS 2026-12-19): a recessed leather lining, tinted by the thing's rarity. An empty cell and a thing share it. The fill is `--cell-fill`, the one place it is made: a base colour and a glow
+ * (`--cell-base`, `--cell-glow`), which a rarity changes and nothing else touches.
+ */
 .panel.bagwin .bw-cell,
 .panel.bagwin .bw-item {
   --well-grade: transparent;
+  --cell-base: #18120b;
+  --cell-glow: rgba(150, 112, 66, 0.23);
+  --cell-fill: radial-gradient(ellipse 80% 75% at 50% 52%, var(--cell-glow) 0%, rgba(0, 0, 0, 0) 100%), var(--cell-base);
   position: relative;
   display: grid;
   place-items: center;
   padding: 0;
-  background: var(--chrome-well);
+  background: var(--cell-fill);
   /* a picture's frame is larger than the picture: what lies beyond the cell is empty, and must not make the window scroll */
   overflow: hidden;
+  /* dark under the top and left edge, a thin light on the bottom and right, the rarity's grade last */
   box-shadow:
-    inset 3px 3px 0 color-mix(in srgb, black 60%, transparent),
+    inset 6px 6px 7px -1px rgba(8, 4, 0, 0.85),
+    inset 2px 2px 0 rgba(8, 4, 0, 0.7),
+    inset -2px -2px 0 rgba(236, 196, 140, 0.42),
     inset 0 -3px 0 var(--well-grade);
 }
 
+.panel.bagwin .bw-cell.empty {
+  --cell-base: #120c08;
+}
+
+/* the faint stitch */
+.panel.bagwin .bw-cell::after,
+.panel.bagwin .bw-item::after {
+  content: '';
+  position: absolute;
+  inset: 6px;
+  border: 1px dashed rgba(226, 186, 130, 0.2);
+  pointer-events: none;
+  z-index: 0;
+}
+
+/* the tint by rarity, from the `r-*` class the thing already wears: the hue of its frame at 0.42, the grade bar at the foot as before; common and every empty cell keep the plain lining */
+
 .panel.bagwin .bw-item.r-uncommon {
   --well-grade: var(--ui-rarity-uncommon);
+  --cell-base: #121f0c;
+  --cell-glow: rgba(132, 196, 80, 0.23);
 }
 
 .panel.bagwin .bw-item.r-rare {
   --well-grade: var(--ui-rarity-rare);
+  --cell-base: #101d26;
+  --cell-glow: rgba(124, 196, 236, 0.23);
 }
 
 .panel.bagwin .bw-item.r-legendary {
   --well-grade: var(--ui-rarity-legendary);
+  --cell-base: #21180a;
+  --cell-glow: rgba(237, 168, 58, 0.23);
 }
 
 .panel.bagwin .bw-item:is(:hover, :focus-visible, [aria-expanded='true']) {
@@ -220,6 +253,7 @@
 }
 
 .panel.bagwin .bw-item .sprite {
+  z-index: 1;
   position: absolute;
   left: 50%;
   top: 50%;
