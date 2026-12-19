@@ -101,6 +101,11 @@ describe('the command line', () => {
     expect(parseArgs(['--a', 'x', '--b', 'x', '--b-hold', 'fullwater'], known)).toMatchObject({ bHold: ['fullwater'] });
     expect(parseArgs(['--a', 'x', '--b', 'x', '--b-hold', 'fulwater'], known)).toMatch(/no such hold= lever: fulwater/);
   });
+  test('--b-hold clock and --b-hold with --bisect are refused', () => {
+    const known = new Set(['clock', 'fullwater']);
+    expect(parseArgs(['--a', 'x', '--b', 'x', '--b-hold', 'clock'], known)).toMatch(/--b-hold clock/);
+    expect(parseArgs(['--a', 'x', '--bisect', '--b-hold', 'fullwater'], known)).toMatch(/bisect/);
+  });
   test('the lake scene is taken by its id and is not a default', () => {
     expect(parseArgs(['--a', 'x', '--b', 'y', '--scenes', 'w'])).toMatchObject({ scenes: ['w'] });
     expect(parseArgs(['--a', 'x', '--b', 'y', '--scenes', 'w,n'])).toMatchObject({ scenes: ['w', 'n'] });

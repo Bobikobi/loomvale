@@ -248,7 +248,7 @@ export function parseArgs(argv: readonly string[], known?: ReadonlySet<string>):
   }
   if (given.has('--out') && !a.out) return `bad use: --out needs a folder\n${USAGE}`;
   if (a.bisect) {
-    const clash = ['--b', '--freeze', '--clock', '--hold', '--control', '--controls'].filter((f) => given.has(f));
+    const clash = ['--b', '--b-hold', '--freeze', '--clock', '--hold', '--control', '--controls'].filter((f) => given.has(f));
     if (clash.length) return `bad use: --bisect runs A against A level by level and takes none of ${clash.join(', ')}\n${USAGE}`;
   }
   if (holds.length || a.bHold!.length) {
@@ -256,6 +256,7 @@ export function parseArgs(argv: readonly string[], known?: ReadonlySet<string>):
     const unknown = [...holds, ...a.bHold!].filter((h) => !levers.has(h));
     if (unknown.length) return `bad use: no such hold= lever: ${unknown.join(', ')}\n${USAGE}`;
   }
+  if (a.bHold!.includes('clock')) return `bad use: --b-hold clock would give build B a held day's clock on a different frame clock than A: use --clock or --freeze for both\n${USAGE}`;
   if (!Number.isInteger(a.controls) || a.controls! < 1) return `bad use: --controls is a whole number from 1\n${USAGE}`;
   if (clock || holds.length) a.freeze = { clock, holds };
   if (a.bisect && !a.b) a.b = a.a;
