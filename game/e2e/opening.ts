@@ -388,8 +388,8 @@ class Player {
         await this.page.waitFor(`(__e2e.player().bag[${JSON.stringify(junk)}] ?? 0) < ${have}`, 'a shard put down', 5000);
       }
     } finally {
-      // B closes the window (ui.handle): the phone's B button, the keyboard's Escape; the walk must not start under an open window
-      if (this.touch) await this.page.tap('.tbtn.b');
+      // the window closes with its own tab on the phone (the controls lie under it: stones.ts does the same), with Escape on the keyboard; the walk must not start under an open window
+      if (this.touch) await this.page.tap('.window-menu .window-entry', 'Gear');
       else await this.page.press('Escape');
       await this.page.waitFor(`!document.querySelector('#ui > .layer')`, 'the bag window to close', 5000);
     }
