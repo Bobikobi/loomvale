@@ -1,6 +1,9 @@
 """stair_relief.py on a synthetic flight: the contact shade lies on the tread past each riser, `depth` px deep, and nothing else in the relief moves."""
+import hashlib
+import json
 import os
 import sys
+import tempfile
 import unittest
 
 import numpy as np
@@ -75,6 +78,21 @@ class Shade(unittest.TestCase):
         self.assertTrue(changed[32, 24:33].all())       # the painted stretch (clear of the 5 px fade)
         self.assertFalse(changed[32, 38:42].any())      # the gap
         self.assertTrue(changed[44, 36:44].all())       # the next riser is painted all along
+
+    def test_a_base_that_is_not_the_manifests_land_is_refused(self):
+        with tempfile.TemporaryDirectory() as d:
+            files = []
+            for name in ('ground', 'ground-n'):
+                for ux in range(sr.GRID[0]):
+                    for uy in range(sr.GRID[1]):
+                        b = f'{name}-{ux}-{uy}'.encode()
+                        open(f'{d}/{name}-{ux}-{uy}.webp', 'wb').write(b)
+                        files.append({'path': f'tiles/{name}-{ux}-{uy}.webp', 'sha256': hashlib.sha256(b).hexdigest()})
+            man = f'{d}/m.json'
+            json.dump({'files': files}, open(man, 'w'))
+            self.assertEqual(sr.check_base(d, man), [])
+            open(f'{d}/ground-n-0-0.webp', 'wb').write(b'an older plate')
+            self.assertEqual(sr.check_base(d, man), ['tiles/ground-n-0-0.webp'])
 
 
 if __name__ == '__main__':

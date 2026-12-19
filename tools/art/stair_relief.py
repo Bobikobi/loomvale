@@ -13,6 +13,8 @@ The relief channels are (right, up, toward the viewer); the painting is untouche
 Needs numpy and Pillow (tools/requirements-art.txt); the tiles are lossless WebP.
 """
 import argparse
+import hashlib
+import json
 import os
 import sys
 
@@ -173,6 +175,20 @@ def apply(relief, plate_luma, tilt=TILT, depth=DEPTH, only=None, step=STEP, rgb=
     return out
 
 
+def check_base(tiles, manifest):
+    """Refuse a base that is not the land the manifest names: every ground and ground-n tile's sha256 must equal its manifest entry (a relief written over an older plate would take later work out of the land)."""
+    want = {f['path']: f['sha256'] for f in json.load(open(manifest))['files']}
+    bad = []
+    for name in ('ground', 'ground-n'):
+        for ux in range(GRID[0]):
+            for uy in range(GRID[1]):
+                rel = f'tiles/{name}-{ux}-{uy}.webp'
+                have = hashlib.sha256(open(f'{tiles}/{name}-{ux}-{uy}.webp', 'rb').read()).hexdigest()
+                if want.get(rel) != have:
+                    bad.append(rel)
+    return bad
+
+
 def save_changed(before, after, name, out):
     written = []
     for ux in range(GRID[0]):
@@ -189,12 +205,20 @@ def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument('--tiles', required=True)
     ap.add_argument('--out')
+    ap.add_argument('--manifest', help="the land's manifest (game/painted/<scene>.json): the base tiles must match its sha256 values, or nothing is written")
     ap.add_argument('--check', action='store_true')
     ap.add_argument('--tilt', type=float, default=TILT)
     ap.add_argument('--depth', type=int, default=DEPTH)
     ap.add_argument('--step', type=float, default=STEP)
     ap.add_argument('--only', default='')
     a = ap.parse_args()
+    if a.manifest:
+        bad = check_base(a.tiles, a.manifest)
+        if bad:
+            print('the base is not the land the manifest names: ' + ', '.join(bad), file=sys.stderr)
+            return 1
+    elif not a.check:
+        ap.error('--manifest is needed to write (it refuses a base that is not the manifest\'s land)')
     day, rel = load(a.tiles, 'ground'), load(a.tiles, 'ground-n')
     pl = luma(day.astype(float))
     if a.check:
