@@ -68,7 +68,8 @@ const GROUPS: Record<string, Group> = {
   // the first effects on a phone on its side: a spark, a starburst, dust on a landing, the camp fire's loop; and the GPU body light lit as the CPU fill (gpu-parity, under a minute)
   'effects-phone': { entries: ['effects', 'gpu-parity'].map(plain), minutes: 9 },
   'map-and-shop': { entries: ['map', 'shop', 'fishing'].map(plain), minutes: 10 },
-  'shop-rooms-and-signin': { entries: ['shop-stock', 'shop-interior', 'signin'].map(plain), minutes: 10 },
+  // run 50419124146 (19.12): 94 + 76 + 238 s = 6.8 min green, so sign-in's second play (238 s) ends at 10.8 min and the old 10 cut it; 20 is the rule's room for one retry
+  'shop-rooms-and-signin': { entries: ['shop-stock', 'shop-interior', 'signin'].map(plain), minutes: 20 },
 };
 
 /**
