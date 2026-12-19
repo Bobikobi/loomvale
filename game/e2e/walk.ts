@@ -193,6 +193,8 @@ export class FreeWalk {
   private installed = false;
   /** whether the finger that holds the floating stick is down (it stays down between walks) */
   private fingerDown = false;
+  /** when the walk's finger last came off the glass (Date.now()), 0 before the first lift: a failed press reports the gap since */
+  liftedAt = 0;
   /** whether the page plays the pixel ground (`pixelGround`), read once */
   private pixel: boolean | undefined;
   private flip = 0;
@@ -248,6 +250,7 @@ export class FreeWalk {
     if (!this.touch || !this.fingerDown) return;
     this.fingerDown = false;
     this.pushed = null;
+    this.liftedAt = Date.now();
     // a tap by anything else (the page's tapAt) already ended every finger: the browser refuses a second end with "Must send a TouchStart first", and the finger is up as asked
     await this.page.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] }).catch(fingerGone);
   }

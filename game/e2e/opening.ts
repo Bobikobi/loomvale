@@ -418,10 +418,14 @@ class Player {
   }
 
   /** The A button: Enter on a keyboard, the round A on a phone. */
+  /** when the last A press went out (Date.now()), 0 before the first: `expectWorking` reports the gap from the walk's lift to it */
+  private pressedAt = 0;
+
   async a(): Promise<void> {
     await this.settle();
     // the walk's finger comes off first, so the press acts on the tile the walk stopped at and faces (walk.ts `lift`)
     await this.walk.lift();
+    this.pressedAt = Date.now();
     if (this.touch) await this.page.tap('.tbtn.a');
     else await this.page.press('Enter');
   }
@@ -709,7 +713,16 @@ class Player {
 
   /** The work started by one press: no pop-up, no bar, the hands busy, and the node still standing. */
   async expectWorking(what: string): Promise<void> {
-    await this.page.waitFor('__e2e.working()', `${what} to start by itself`, 3000);
+    try {
+      await this.page.waitFor('__e2e.working()', `${what} to start by itself`, 3000);
+    } catch (e) {
+      // the work never started: say why, from the page as it stands (phone-dig-by-itself, 19.12: the cause was a guess between a refusal
+      // and a press that came too soon after the stick came off). Reads only; nothing in the game build changes.
+      const toasts = await this.page.eval<string>(`document.querySelector('.toasts')?.textContent ?? ''`).catch(() => '?');
+      const bag = await this.bagRoom().then((r) => r.text, () => '?');
+      const gap = this.walk.liftedAt > 0 && this.pressedAt > 0 ? `${this.pressedAt - this.walk.liftedAt} ms` : 'no lift before the press';
+      throw new Error(`${(e as Error).message}\n  the game's last words (toasts): "${toasts}"\n  bag ${bag}; the press came ${gap} after the walk's finger came off`);
+    }
     const pop = await this.page.eval<boolean>('!!document.querySelector(".minigame-layer, .minigame")');
     if (pop) throw new Error(`${what} opened a minigame`);
   }
