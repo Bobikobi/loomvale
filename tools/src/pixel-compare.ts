@@ -15,7 +15,8 @@
  * Without `--control` the verdict is the strict one: 0 on every frame.
  *
  * `--freeze` also takes the clock the stepped one leaves running (`performance.now`, `Date.now`: virtual, a step's time plus a tick a call; `Math.random` seeded again each step)
- * and holds the layers that move on their own (`hold=` wind, water, air, clock, fog, cloud); `--clock` and `--hold a,b` take the parts alone. `--bisect` runs the control alone, level
+ * and holds the layers that move on their own (`hold=` wind, water, air, clock, fog, cloud); `--clock` and `--hold a,b` take the parts alone.
+ * With the frozen clock the wild animals are set down again at their anchors during the warm-up (WILD_PIN): they stand idle there, the same on every run. `--bisect` runs the control alone, level
  * by level, and prints what is still moving at each (and where in the frame): the first level at 0 shows what the one before it left moving.
  *
  * Measured floor of `--freeze` (develop ca37f3005 against itself, real GPU, 6 frames): scene a 1 px (its own control reads 3), scene b 0, scene c about 35k px
@@ -88,6 +89,21 @@ export const FROZEN_CLOCK = `(() => { let q = []; const p0 = 1e7; const d0 = 1.7
   Date.now = () => Math.floor(d0 + (v - p0) + (calls++) * (window.__tick ?? 0.0005));
   window.requestAnimationFrame = (cb) => { q.push(cb); return q.length; };
   window.__step = (d) => { v += d; calls = 0; if (window.__reseed) window.__reseed(f++); const cbs = q; q = []; for (const cb of cbs) cb(v); return cbs.length; }; return 1; })()`;
+
+/** The step of the frozen warm-up at which the wild animals are set down again (WILD_PIN): past the last frame the page had asked the laptop's own clock for. */
+export const WILD_PIN_STEP = 60;
+
+/**
+ * In the page: the wild animals start again from their anchors, at the held hour, on the frozen clock. They are seeded, but their history is not: the kernel's world has taken as
+ * many pulses as the wake, the boxes and the waits took on this laptop (other draws, so another place and pose at the same hour), and a drawn animal carries its sheet's start, its
+ * facing and its chasing body from real time. `reset()` is the game's own (a new session), the rest is the drawn half it keeps: what is left is what a first frame of that animal has.
+ * Returns how many drawn animals were cleared, -1 for a build or a map with no wild layer; a layer without the two parts read here throws, so a rename cannot switch the pin off quietly.
+ */
+export const WILD_PIN = `(() => { const l = window.__game.world.wild; if (!l) return -1;
+  if (typeof l.reset !== 'function' || !(l.drawn instanceof Map)) throw new Error('the wild layer has no reset() or drawn: WILD_PIN of tools/src/pixel-compare.ts needs the new names');
+  l.reset(); const now = window.__game.world.time.now;
+  for (const d of l.drawn.values()) { for (const k of Object.keys(d)) if (!['spr', 'caster', 'key'].includes(k)) delete d[k]; d.dir = 'down'; d.verb = 'idle'; d.start = now; }
+  return l.drawn.size; })()`;
 
 /** What `--freeze` holds in the page besides the clock: the `hold=` levers of painted.ts that stop a moving layer (wind, water, the air's specks, the day's clock, the fog's clock, the cloud shade). */
 export const FREEZE_HOLDS: readonly string[] = ['wind', 'water', 'air', 'clock', 'fog', 'cloud'];
@@ -321,7 +337,10 @@ export async function captureScene(dist: string, scene: SceneDef, frames: number
     await page.eval(freeze?.clock ? FROZEN_CLOCK : STEPPED_CLOCK);
     const dt = 1000 / FPS;
     // a frozen run grows the ahead-ring of the grass in virtual time too, so it warms up longer
-    for (let i = 0; i < (freeze?.clock ? FROZEN_WARMUP_STEPS : WARMUP_STEPS); i++) await page.eval(`window.__step(${dt})`);
+    for (let i = 0; i < (freeze?.clock ? FROZEN_WARMUP_STEPS : WARMUP_STEPS); i++) {
+      if (freeze?.clock && i === WILD_PIN_STEP) await page.eval(WILD_PIN);
+      await page.eval(`window.__step(${dt})`);
+    }
     // her standing loop counts from the real moment she stopped: it starts again from the (virtual) now, the same on every run
     if (freeze?.clock) await page.eval(`(() => { const w = window.__game.world; if (w.restLoop) w.restLoop.from = w.time.now; return 1; })()`);
     const raw = page as unknown as { send<T>(m: string, p?: object): Promise<T> };
