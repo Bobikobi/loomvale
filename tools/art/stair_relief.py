@@ -23,6 +23,8 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from plate_soften import GRID, UNIT_H, UNIT_W, load  # noqa: E402
 
 THR = 130          # median luma under which a row (column) across a flight is a riser
+DEEP = 100         # a riser one px wide counts when it is this dark (a narrow flight's seam)
+TAPER_OF = {'R4': 6}   # px over which the shade fades in at the two ends of a flight whose ends are not stone-to-grass (a flight that runs on into paving)
 THR_OF = {'R2': 150}   # a flight painted lighter and softer has its own
 DEPTH = 4          # px of tread past a riser that take the shade
 TILT = 0.55        # tilt of the relief's normal at the riser's foot (0 none, 1 = 45 degrees)
@@ -35,8 +37,8 @@ FLIGHTS = {
     'T1': ('y', 272, 327, 1040, 1090, +1, (0.7, 0.7)),
     'T2': ('y', 275, 322, 1405, 1450, +1, (0.7, 0.7)),
     'R1': ('y', 1446, 1504, 1140, 1260, +1, (0.7, 0.7)),
-    'R2': ('y', 1357, 1400, 1425, 1470, +1, (0.7, 0.7)),
-    'R4': ('x', 720, 818, 1535, 1685, -1, (0.7, 0.7)),
+    'R2': ('y', 1357, 1400, 1412, 1482, +1, (0.7, 0.7)),
+    'R4': ('x', 720, 818, 1522, 1722, -1, (0.7, 0.7)),
 }
 
 
@@ -45,7 +47,7 @@ def luma(rgb):
 
 
 def risers(prof, thr=THR):
-    """[(first, last)] index runs of a profile under `thr`, two long or more."""
+    """[(first, last)] index runs of a profile under `thr`, two long or more, or one px under DEEP."""
     low = prof < thr
     out, i = [], 0
     while i < len(low):
@@ -53,7 +55,7 @@ def risers(prof, thr=THR):
             j = i
             while j + 1 < len(low) and low[j + 1]:
                 j += 1
-            if j - i >= 1:
+            if j - i >= 1 or prof[i] < DEEP:
                 out.append((i, j))
             i = j + 1
         else:
@@ -79,6 +81,10 @@ def flight_parts(plate_luma, flight, depth=DEPTH, thr=THR):
         return (np.full(len(cs), a0 + i), cs) if ax == 'y' else (cs, np.full(len(cs), a0 + i))
 
     sy, sx, sw = [], [], []
+    # a run of dark rows with no tread on its high side is the flight's top lip, not a riser: no shade below it
+    rs_all = rs
+    if rs and ((face > 0 and rs[0][0] <= 1) or (face < 0 and rs[-1][1] >= n - 2)):
+        rs = rs[1:] if face > 0 else rs[:-1]
     for first, last in rs:
         start = last + 1 if face > 0 else first - 1
         for k in range(depth):
@@ -116,13 +122,18 @@ def apply(relief, plate_luma, tilt=TILT, depth=DEPTH, only=None, step=STEP, rgb=
         m = np.zeros(relief.shape[:2])
         np.add.at(t, (ty, tx), step * tk)
         np.add.at(m, (sy, sx), sw)
-        stone = stoneness(rgb) if rgb is not None else 1.0
         ax, a0, a1, c0, c1, face, d = flight
+        stone = stoneness(rgb) if rgb is not None else np.ones(relief.shape[:2])
         box = np.zeros(relief.shape[:2], bool)
         if ax == 'y':
             box[a0:a1 + 8, c0:c1] = True
         else:
             box[c0:c1, a0 - 8:a1] = True
+        taper = TAPER_OF.get(name)
+        if taper:
+            cross = np.arange(relief.shape[1] if ax == 'y' else relief.shape[0])
+            ramp = np.clip(np.minimum(cross - c0 + 1, c1 - cross) / taper, 0, 1)
+            stone = stone * (ramp[None, :] if ax == 'y' else ramp[:, None])
         stripw = tilt * np.minimum(m, 1) * stone
         treadw = t * stone
         touch = box & ((stripw + treadw) > 0)
@@ -130,7 +141,7 @@ def apply(relief, plate_luma, tilt=TILT, depth=DEPTH, only=None, step=STEP, rgb=
         if not len(ys):
             continue
         n = relief[ys, xs].astype(float) / 255 * 2 - 1
-        keep = 1 - np.minimum(1, OVERRIDE * m[ys, xs] * stone[ys, xs] if rgb is not None else OVERRIDE * m[ys, xs])
+        keep = 1 - np.minimum(1, OVERRIDE * m[ys, xs] * stone[ys, xs])
         dv = np.array(d)
         n[:, 0] = n[:, 0] * keep + stripw[ys, xs] * dv[0] + treadw[ys, xs] * TREAD_DIR[0]
         n[:, 1] = n[:, 1] * keep + stripw[ys, xs] * dv[1] + treadw[ys, xs] * TREAD_DIR[1]
