@@ -170,6 +170,8 @@ export interface Params {
     warn_min: number;
     safe_tiles: number;
     burn_pct_per_d: number;
+    /** Continuous flame contact, in game milliseconds, to lose one full health bar. */
+    touch_full_ms?: number;
     /** how a burning fire moves, flickers and crackles (GRUNT CR-110): display only, the kernel never reads it */
     flicker?: Flicker;
   };

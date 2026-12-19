@@ -235,6 +235,12 @@
         "max": 200,
         "step": 10
       },
+      "touch_full_ms": {
+        "value": 20000,
+        "min": 10000,
+        "max": 40000,
+        "step": 1000
+      },
       "flicker": {
         "band_pct": {
           "value": 8,

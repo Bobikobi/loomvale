@@ -10,7 +10,7 @@ import { clamp, idiv, idivUp, mulDiv } from './num';
 import { widenSeed, type Seed } from './rng';
 import { tagAt, worldAt } from './world';
 
-export const KERNEL_VERSION = '0.53.0';
+export const KERNEL_VERSION = '0.54.0';
 
 /** Whether a saved kernel version is older than `than`, both `major.minor.patch`; a version that does not read counts as older (`adaptState` doubles a layout once). */
 export function kernelBefore(saved: string | undefined, than: string): boolean {
@@ -278,6 +278,8 @@ export interface Player {
   bitten: string[];
   /** tended fires by map prop id */
   fires: Record<string, FireState>;
+  /** The remainder after dividing flame damage by fire.touch_full_ms. Absent before contact is reported. */
+  fireTouchRemainder?: number;
   /** what the player dropped, by tile (`groundKey`): it stays there until picked up again (DECISIONS.md, 2026-10-23) */
   ground?: Record<string, Record<string, number>>;
   /** animals taken and not yet dressed, oldest first; absent in a save from before the hunt */

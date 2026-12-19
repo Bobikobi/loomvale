@@ -7199,3 +7199,8 @@ Measured, town, order A B B A: fill ms a frame 4.64, 2.61, 3.08, 7.05 (the last 
 - **Floor pick (owner, 19.12):** tiles for Pell's house (frame: sheets13, tiles left); boards kept as an option for other houses, in the drafts store.
 - **Why:** a drawn room reads at 1:1; the wall lands at 0.7 of the house's plaster after the day light.
 - **Retry when:** the room reads wrong at 1:1. Villagers do not use doors yet. Model: Sonnet 5.5 · Tree: none.
+
+## 2026-12-20 ✅ A flame hurts on its own tile (campfire-alive d, G30 and G32)
+The owner approved exact-tile contact on 07.12 at 14:3x. A report settles time spent in the flame up to departure or embers. Skipped time costs nothing, the camp ring stays safe from hunting hazards, and zero health follows G33.
+**OPEN:** the manager proposes 20 seconds for a full bar and about two percent for a 400 ms crossing. The rule applies where the tile is walkable. Existing `hurt` feedback carries it. Tree: survival/camp_quick.
+**Retry when:** the owner judges the rate in play or asks to open the built campfire's tile. Model: Codex gpt-6.2-sol (requested high effort).

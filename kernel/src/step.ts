@@ -25,6 +25,7 @@ import { arrangeEntry, sortGrid, unplacedCount } from './grid';
 import { bitesAfter, dangerAt, distanceTo, fireArea, harmOf, hazardsOf, isSafe, isTownTile, reappearTile, sees, townAt, watchedAt, windowOpen, windowShuts } from './danger';
 import { bellTicks, inside as insideExpedition, lastBellAt, visitNight, windowOpen as expeditionWindowOpen } from './expedition';
 import { rollDay, tallyStep } from './day';
+import { fireEmbersAt, flameAt } from './fires';
 import { clamp, idiv, idivUp, mulDiv, mulDivUp } from './num';
 import { appearSlot, cuesOnStep, placedAt, reactionHolds, resourceOf, waitPermille } from './reactions';
 import { GAITS, type Gait, foodFillPermille, gaitStepMs, itemWeight, loadMax, loadWeight, weightRoom } from './load';
@@ -258,7 +259,7 @@ export type StepResult = { ok: true; state: State; events: GameEvent[] } | { ok:
 export interface StepOptions {
   /** Enforce server-side four-way reachability for reported and action tiles (G56). */
   validateTravel?: boolean;
-  /** Game milliseconds skipped at this step by the caller, e.g. when sleeping until dawn. */
+  /** Game milliseconds skipped before active play in this step, e.g. when sleeping until dawn. */
   inactiveMs?: number;
 }
 
@@ -451,6 +452,8 @@ interface Ctx {
   hurt: boolean;
   /** the player fell in this step (G33) */
   fell: boolean;
+  /** Start of active time to settle for the tile the player last reported. */
+  fireSince?: number;
   /** the expedition visit whose last bell rang since the step before, and that bell: the world acts on the player as it stood at that bell (G49) */
   walkOut?: { expedition: string; bell: number };
 }
@@ -469,6 +472,7 @@ export function step(bundle: Bundle, state: State, action: Action, tick: number,
   if (!Number.isSafeInteger(inactive) || inactive < 0 || inactive > tick - state.tick) {
     return { ok: false, error: 'Invalid inactive time.' };
   }
+  ctx.fireSince = state.tick + inactive;
   if (inactive > 0) ctx.s.player.huntPausedMs = (ctx.s.player.huntPausedMs ?? 0) + inactive;
   // a save from before kernel 0.17 has searched nothing
   ctx.s.searched ??= {};
@@ -483,6 +487,13 @@ export function step(bundle: Bundle, state: State, action: Action, tick: number,
     apply(ctx, action, options);
     autoQuests(ctx);
     expeditions(ctx);
+    const p = ctx.s.player;
+    if (p.race !== '' && flameAt(bundle, ctx.s, p.at, tick) !== undefined) {
+      if (p.at[0] !== state.player.at[0] || p.at[1] !== state.player.at[1] || ctx.fell) p.fireTouchRemainder = 0;
+      else p.fireTouchRemainder ??= 0;
+    } else if (p.fireTouchRemainder !== undefined) {
+      delete p.fireTouchRemainder;
+    }
     tallyStep(bundle, state, ctx.s);
     if (ctx.s.player.race !== '') ctx.s.player.layout = bagLayout(bundle, ctx.s).layout;
     return { ok: true, state: ctx.s, events: ctx.events };
@@ -496,14 +507,14 @@ export function step(bundle: Bundle, state: State, action: Action, tick: number,
 export function replay(
   bundle: Bundle,
   start: State,
-  log: readonly { a: Action; tick: number }[],
+  log: readonly { a: Action; tick: number; inactiveMs?: number }[],
   options: Pick<StepOptions, 'validateTravel'> = {},
 ): { state: State; events: GameEvent[]; error?: string; at?: number } {
   let state = start;
   const events: GameEvent[] = [];
   for (let i = 0; i < log.length; i++) {
     const entry = log[i]!;
-    const r = step(bundle, state, entry.a, entry.tick, options);
+    const r = step(bundle, state, entry.a, entry.tick, { ...options, inactiveMs: entry.inactiveMs });
     if (!r.ok) return { state, events, error: r.error, at: i };
     state = r.state;
     events.push(...r.events);
@@ -1798,6 +1809,8 @@ function jump(ctx: Ctx, at: Tile): void {
   if (!walkableFor(b)(at[0], at[1], p)) refuse('You cannot land there.');
   const left = breathLeft(b, s, tick);
   if (left < b.params.jump.breath_cost) refuse('You are out of breath.');
+  touchFlame(ctx);
+  if (fallIfDown(ctx)) return;
   const from: Tile = [p.at[0], p.at[1]];
   const levels = Math.max(0, hop.drop);
   const harm = fallHarm(b, s, levels);
@@ -1848,6 +1861,8 @@ function arrive(ctx: Ctx, at: Tile, gait: Gait = 'walk'): boolean {
   const { b, s, tick } = ctx;
   const p = s.player;
   const before = p.at;
+  touchFlame(ctx);
+  if (fallIfDown(ctx)) return true;
   chaseBites(ctx);
   // a bite that took the last of the health lands where the player stood, before they reach any safe tile
   if (fallIfDown(ctx)) return true;
@@ -1987,6 +2002,26 @@ function reachSafety(ctx: Ctx): void {
   const floor = mulDiv(cap, b.params.hazard.predator.refill_bp, 10_000);
   p.hp = Math.max(p.hp, Math.min(floor, p.hp + chase.bites * harmOf(b, cap, 'predator')));
   ctx.events.push({ e: 'safe', id: chase.hazard, bitten: chase.bites > 0 });
+}
+
+/** G32 contact accrues up to departure, flame loss or a forced walk-out, whichever comes first. */
+function touchFlame(ctx: Ctx): void {
+  const { b, s, fireSince } = ctx;
+  const p = s.player;
+  const fullMs = b.params.fire.touch_full_ms;
+  if (fireSince === undefined || p.fireTouchRemainder === undefined || !fullMs) return;
+  ctx.fireSince = undefined; // A jump can also call arrive, but settles its departure only once.
+  const end = Math.min(ctx.tick, ctx.walkOut?.bell ?? ctx.tick);
+  if (end <= fireSince) return;
+  const id = flameAt(b, s, p.at, end, fireSince);
+  if (id === undefined) return;
+  const fire = fireOf(s, id)!;
+  const ms = Math.min(end, fireEmbersAt(b, s, id, fire)) - Math.max(fireSince, fire.lit);
+  if (ms <= 0) return;
+  const scaled = ms * hpCap(b, s) + p.fireTouchRemainder;
+  const damage = idiv(scaled, fullMs);
+  p.fireTouchRemainder = scaled % fullMs;
+  if (damage > 0) hurt(ctx, damage, 'fire', id);
 }
 
 function hurt(ctx: Ctx, amount: number, by: string, id?: string): void {
