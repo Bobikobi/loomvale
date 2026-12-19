@@ -342,6 +342,8 @@ export class PaintedPool {
   private gradeRow?: GradeRow;
   /** the light map at art resolution, as it was drawn before night-pool-smooth (each art px a square block of screen px): a measure's lever only, `hold=poolart`, for the cost of the smooth draw */
   artMap = false;
+  /** a measure's lever (`hold=nopoolpasses`, hold-levers.ts): the full-view passes are not drawn; the light map and the bodies' light are */
+  noPasses = false;
   /** each light's glass colour this frame (its colour over its brightest channel) and how far it burns (its share of the hour), by the lights' order (glassTexel) */
   private glassLit: { tint: readonly number[]; burn: number }[] = [];
   /** the things (PoolCaster.by) whose night shadows the pool laid in its last drawing, each in the light's own box that casts it: the cast layer lays none of their own (contact step 3, #1204) */
@@ -472,7 +474,7 @@ export class PaintedPool {
     const map = this.map;
     if (!map || !this.blends) return;
     const on = lights.length > 0 && world.night > 0;
-    for (const img of this.images) img.setVisible(on);
+    for (const img of this.images) img.setVisible(on && !this.noPasses);
     if (!on) {
       this.drawn = '';
       this.herContact = false;
