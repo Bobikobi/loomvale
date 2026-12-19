@@ -10544,8 +10544,7 @@
           "rust",
           "wood",
           "linen"
-        ],
-        "scale": 0.18
+        ]
       },
       "props/air_butterfly": {
         "file": "props/air_butterfly.png",
@@ -10557,8 +10556,7 @@
           "rust",
           "wood",
           "bark"
-        ],
-        "scale": 0.1
+        ]
       }
     },
     "ramps": [
