@@ -184,7 +184,7 @@ describe('the window theme, measured from the stylesheets', () => {
   /** What each window offers to tap: the selector as the CSS writes it, and the axes it must size (h = height, hw = both, w = width only: its height is the row's). */
   const TAPS: Record<string, [string, 'h' | 'hw' | 'w'][]> = {
     'shared (buttons, tabs, close, plus)': [
-      ['.ui-btn', 'hw'], ['.ui-tab', 'h'], ['.kit-btn', 'h'], ['.btn.tab', 'hw'], ['.panel header .btn.close', 'hw'], ['.btn.plus', 'hw'],
+      ['.ui-btn', 'hw'], ['.ui-tab', 'h'], ['.kit-btn', 'h'], ['.btn.tab', 'hw'], ['.panel header .btn.close', 'hw'], ['.window-menu .btn.close', 'hw'], ['.btn.plus', 'hw'],
       [':is(.panel, .dialog, .title-box) .btn:not(.tab, .option)', 'hw'],
     ],
     'window menu': [['.window-entry', 'hw']],
@@ -287,6 +287,14 @@ describe('the picked window layout', () => {
     expect(ui).toMatch(/layer\.el\.remove\(\);[\s\S]*if \(menu\) menu\.hidden = false/);
     expect(read('style.css')).toMatch(/\[hidden\]\s*\{\s*display:\s*none !important/);
     expect(ui.slice(ui.indexOf('constructor('), ui.indexOf('get blocking'))).not.toContain('window-menu');
+  });
+
+  it('gives a window with no header of its own a Close in the top menu, last, for a phone to close it by (phone-bag-close)', () => {
+    const panelBuilder = panels.slice(panels.indexOf('function panel('), panels.indexOf('export function openSkills'));
+    expect(panelBuilder).toMatch(/if \(!header\) layer\.menu\.append\(button\('Close', \(\) => ui\.pop\(layer\), 'close small'\)\)/);
+    expect(panelBuilder.indexOf('layer.menu.append(button(')).toBeLessThan(panelBuilder.indexOf('el.prepend(layer.menu)'));
+    for (const name of ['Gear', 'Skills', 'Trader']) expect(panels).toMatch(new RegExp(`panel\\(ui, '${name}',[^\\n]*header: false`));
+    expect(panels).toMatch(/panel\(ui, title, 'shop dock-window split-window', \{ header: false \}\)/);
   });
 
   it('docks Gear from the menu to the right and bottom edges', () => {

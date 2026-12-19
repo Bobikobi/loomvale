@@ -281,7 +281,41 @@ async function run(page: Page, url: string, phone: boolean): Promise<void> {
   if (after.most > 2) throw new Error(`${after.most} toasts stood at once: ${after.shown.join(' | ')}`);
   if (after.onPlayer > 0 || after.onPrompt > 0) throw new Error(`a pickup toast went up over the player (${after.onPlayer}) or the prompt (${after.onPrompt})`);
   if (after.overBox > 0) throw new Error(`${after.overBox} pickup toasts stood on a box`);
+
+  if (phone) await headerlessWindowsClose(page);
   if (page.errors.length > 0) throw new Error(`page errors:\n${page.errors.join('\n')}`);
+}
+
+/**
+ * Gear and Skills have no header, so no cross of their own: on the phone on its side the strip's Close is the way out (queue key phone-bag-close). Each window opens, the strip
+ * (five entries and the Close) stays inside the 844 px screen with no two controls overlapping, the Close is the strip's last control in focus order, and one tap on it
+ * leaves no window layer standing.
+ */
+async function headerlessWindowsClose(page: Page): Promise<void> {
+  await page.eval(`__game.ui.closeAll(); __game.ui.handle('bag')`);
+  for (const window of ['Gear', 'Skills']) {
+    if (window === 'Skills') await page.tap('.window-menu .window-entry', 'Skills');
+    await page.waitFor(`!!document.querySelector('.panel-layer .window-menu:not([hidden]) .btn.close')`, `the ${window} window's Close`, 10_000);
+    const strip = await page.eval<{ bad: string[]; lastIsClose: boolean; size: number[] }>(`(() => {
+      const nav = document.querySelector('.panel-layer .window-menu');
+      const items = [...nav.querySelectorAll('button')];
+      const bad = [];
+      const rects = items.map((b) => b.getBoundingClientRect());
+      rects.forEach((r, i) => {
+        if (r.left < 0 || r.right > innerWidth + 0.5) bad.push(items[i].textContent + ' leaves the screen: ' + Math.round(r.left) + '-' + Math.round(r.right));
+        for (let j = 0; j < i; j++) if (r.left < rects[j].right - 0.5) bad.push(items[i].textContent + ' overlaps ' + items[j].textContent);
+      });
+      const close = nav.querySelector('.btn.close').getBoundingClientRect();
+      const tabbable = items.filter((b) => !b.disabled);
+      return { bad, lastIsClose: tabbable[tabbable.length - 1] === nav.querySelector('.btn.close'), size: [Math.round(close.width), Math.round(close.height)] };
+    })()`);
+    if (strip.bad.length > 0) throw new Error(`${window}: the window strip is not whole at 844 px: ${strip.bad.join('; ')}`);
+    if (!strip.lastIsClose) throw new Error(`${window}: the Close is not the strip's last control in focus order`);
+    if (strip.size[0] < 48 || strip.size[1] < 48) throw new Error(`${window}: the Close is ${strip.size.join(' x ')} px, under the 48 px touch size`);
+    await page.tap('.window-menu .btn.close', 'Close');
+    await page.waitFor(`document.querySelectorAll('.panel-layer').length === 0`, `the ${window} window to close on a tap of its Close`, 10_000);
+    if (window === 'Gear') await page.eval(`__game.ui.handle('bag')`);
+  }
 }
 
 async function main(): Promise<void> {
