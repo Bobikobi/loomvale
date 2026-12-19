@@ -7078,5 +7078,6 @@ The first oak ([19,13]) was never felled on the painted ground: the walker stops
 ## 2026-12-19 ❌ A coarser gain key for the body light, and B2 drawn one body at a time: neither is built (track #1204, public #1204)
 - **Tried:** counters behind `?why` (ms per cause of each body fill, 120 frames, real GPU, held lantern) and a timer-query probe of the GPU body light (`hold=gpubody,gpuprobe`), to decide the coarser gain key and B2.
 - **Result:** fills caused by a gain step alone: 0 of 1,244 ms (town 22:30) and 0 of 416 ms (camp night); the rule was a quarter. What refills is `place` (town 484 ms, camp 258 ms: dead_tree 115 fills, campfire_lit 99) and a light's move (town 669 ms with the steady pieces). GPU per fill 0.22-0.36 ms (p50), and 0.8-0.9 ms for the same four draws at 1x1: the cost is the draw sequence, not the texels; at about 6 fills a frame that is ~1.8 ms against B2's 0.3 ms bar.
+- **Also closed:** reusing a fill by its key. 120 frames, no key of the flame loop (campfire_lit 90 fills) or of the people's walk frames (human_idle_left 87 and 78) came back: 0 returning.
 - **Why (proven):** counted and timed on the machine, commits `cef9c975b`, `f7c9a2415`.
 - **Retry when:** the place key churn is mended (fewer fills), and then only as one batched sequence a frame (an atlas), never a body a draw. Opus 5.5.
