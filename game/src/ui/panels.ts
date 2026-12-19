@@ -499,7 +499,7 @@ export function openBag(ui: UI): void {
     else fitBag?.();
   };
   // one listener at a time: the window opened before this one is gone, its listener with it
-  gearResize && window.removeEventListener('resize', gearResize);
+  if (gearResize) window.removeEventListener('resize', gearResize);
   gearResize = onResize;
   window.addEventListener('resize', onResize);
   render();
