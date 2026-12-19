@@ -213,7 +213,7 @@ def plate_like(src, plate, shadow_rows=None):
     return neutral & (lum <= HOLE_LIGHT_MAX) & ((lum >= -HOLE_LIGHT_MAX) | ((lum >= -HOLE_SHADOW_MAX) & shadow[:, None]))
 
 
-HEAD_BAND, HEAD_STRIP, HEAD_CLOSE, HEAD_MIN = 0.16, 0.12, 3, 4
+HEAD_BAND, HEAD_STRIP, HEAD_CLOSE, HEAD_MIN = 0.16, 0.12, 3, 6
 
 
 def _grow(m, r):
@@ -266,7 +266,7 @@ def head_pockets(frame, r=HEAD_CLOSE):
     g = _grow(op, r)
     closed = ~_grow(~np.pad(g, r, constant_values=True), r)[r:-r, r:-r]
     out[y0:y1, x0:x1] = (closed & ~op)[y0:y1, x0:x1]
-    if out.any():   # the head's own silhouette has 2-3 px notches (ear, jaw, hood edge): only a pocket of HEAD_MIN (4) px or more is a pocket
+    if out.any():   # the head's own silhouette has 2-3 px notches (ear, jaw, hood edge): only a pocket of HEAD_MIN (6) px or more is a pocket
         import groundcut
         lab, found = groundcut.label(out)
         keep = [f["ids"][0] for f in found if f["area"] >= HEAD_MIN]
