@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { CLOSE_MS, GLOW_FLOOR, GLOW_TOP, LEAF_FRAMES, OPEN_MS, closedDoors, frameOf, glowFrame, insideAt, insideOf, leafFrame, leafWidth, swing } from '../src/door-leaf';
+import { CLOSE_MS, FLOOR_DEPTH, GLOW_FLOOR, GLOW_TOP, GLOW_WALL, LEAF_FRAMES, OPEN_MS, REVEAL_COLS, SILL_ROWS, closedDoors, floorLight, frameOf, glowFrame, insideAt, insideOf, leafFrame, leafWidth, swing } from '../src/door-leaf';
 
 const W = 20;
 const H = 31;
@@ -54,8 +54,10 @@ describe('the door leaf', () => {
     const lw = leafWidth(W, LEAF_FRAMES);
     const at = (x: number, y: number) => Array.from(f.colour.slice((y * W + x) * 4, (y * W + x) * 4 + 4));
     // what the leaf frees shows the inside, as the room's depth shades it
-    for (const [x, y] of [[W - 1, 10], [lw, 10], [lw, 0], [lw + 1, H - 1]] as const) expect(at(x, y)).toEqual([...insideAt([30, 20, 10], x, y, W, H, 'l'), 255]);
+    for (const [x, y] of [[W - 1, 10], [lw, 10], [lw, 0], [lw + 1, H - SILL_ROWS - 1]] as const) expect(at(x, y)).toEqual([...insideAt([30, 20, 10], x, y, W, H, 'l'), 255]);
     expect(Array.from(f.normal.slice((10 * W + W - 1) * 4, (10 * W + W - 1) * 4 + 4))).toEqual([128, 128, 255, 255]);
+    // the threshold rows are the picture's own, door open or shut: the stone does not move with the leaf
+    for (let y = H - SILL_ROWS; y < H; y++) for (let x = 0; x < W; x++) expect(Array.from(f.colour.slice((y * W + x) * 4, (y * W + x) * 4 + 4))).toEqual(Array.from(colour.slice((y * W + x) * 4, (y * W + x) * 4 + 4)));
     // the hinge column is the box's own first column
     expect(at(0, 10).slice(0, 3)).toEqual(Array.from(colour.slice((10 * W) * 4, (10 * W) * 4 + 3)));
   });
@@ -84,34 +86,37 @@ describe('the room seen through the opening', () => {
   const inside: [number, number, number] = [30, 22, 26];
   const px = (x: number, y: number, hinge: 'l' | 'r' = 'l') => insideAt(inside, x, y, W, H, hinge);
   const luma = (c: readonly number[]) => 0.3 * c[0]! + 0.59 * c[1]! + 0.11 * c[2]!;
+  const sill = H - SILL_ROWS - 1;
 
-  it('keeps the lintel shaded and lifts the dark a little toward the floor, never to a lit room', () => {
-    const top = luma(px(8, 0));
-    const mid = luma(px(8, 14));
-    const low = luma(px(8, H - 5));
-    expect(top).toBeLessThan(luma(inside));
-    expect(mid).toBeGreaterThan(luma(inside));
-    expect(low).toBeGreaterThan(mid);
-    expect(low).toBeLessThan(80);
+  it('keeps the lintel shaded and lifts the back wall a little toward the floor', () => {
+    expect(luma(px(8, 0))).toBeLessThan(luma(inside));
+    expect(luma(px(8, 10))).toBeGreaterThan(luma(inside));
+    expect(luma(px(8, 14))).toBeGreaterThan(luma(px(8, 10)));
   });
 
-  it('shows a hint of floor on the last rows: warmer and lighter than the dark above, the first row the lightest', () => {
-    const above = px(8, H - 4);
-    const f0 = px(8, H - 3);
-    const f1 = px(8, H - 2);
-    const f2 = px(8, H - 1);
-    expect(luma(f0)).toBeGreaterThan(luma(f1));
-    expect(luma(f1)).toBeGreaterThan(luma(f2));
-    expect(luma(f2)).toBeGreaterThan(luma(above));
-    expect(f0[0] - f0[2]).toBeGreaterThan(above[0] - above[2]);
+  it('lights a strip of floor: widest at the sill, narrower and fainter inward, none past FLOOR_DEPTH', () => {
+    const width = (r: number) => Array.from({ length: W }, (_, x) => floorLight(x, r, W, 'l')).filter((v) => v > 0).length;
+    expect(width(0)).toBe(W - REVEAL_COLS);
+    for (let r = 1; r < FLOOR_DEPTH; r++) expect(width(r)).toBeLessThanOrEqual(width(r - 1));
+    expect(width(FLOOR_DEPTH - 1)).toBeLessThan(width(0));
+    expect(width(FLOOR_DEPTH)).toBe(0);
+    for (let r = 1; r < FLOOR_DEPTH; r++) expect(floorLight(8, r, W, 'l')).toBeLessThan(floorLight(8, r - 1, W, 'l'));
+    // the strip is lit and warm where the back wall above it is dark and grey
+    const lit = px(8, sill);
+    const wall = px(8, sill - FLOOR_DEPTH - 2);
+    expect(luma(lit)).toBeGreaterThan(luma(wall) * 3);
+    expect(lit[0] - lit[2]).toBeGreaterThan(wall[0] - wall[2]);
+    // a row of the strip is darker the deeper it lies
+    for (let r = 1; r < FLOOR_DEPTH - 1; r++) expect(luma(px(8, sill - r))).toBeLessThan(luma(px(8, sill - r + 1)));
   });
 
-  it('shades the two columns by the far jamb, on the side away from the hinge', () => {
-    expect(luma(px(W - 1, 14))).toBeLessThan(luma(px(W - 4, 14)) * 0.7);
-    expect(luma(px(W - 2, 14))).toBeLessThan(luma(px(W - 4, 14)) * 0.7);
-    expect(luma(px(0, 14, 'r'))).toBeLessThan(luma(px(3, 14, 'r')) * 0.7);
-    // the columns before them are the same dark
-    expect(px(W - 3, 14)).toEqual(px(W - 4, 14));
+  it("shows the wall's thickness on the far side, away from the hinge: REVEAL_COLS columns of the wall's face, not the dark", () => {
+    for (let k = 0; k < REVEAL_COLS; k++) expect(luma(px(W - 1 - k, 14))).toBeGreaterThan(luma(px(W - 1 - REVEAL_COLS - 1, 14)) * 1.5);
+    expect(px(W - 1 - REVEAL_COLS, 14)).not.toEqual(px(W - 1, 14));
+    // the strip of light stops at it; a door hinged on the right mirrors it
+    expect(floorLight(W - 1, 0, W, 'l')).toBe(0);
+    expect(floorLight(0, 0, W, 'r')).toBe(0);
+    for (let y = 0; y < H - SILL_ROWS; y++) for (let x = 0; x < W; x++) expect(px(W - 1 - x, y, 'r')).toEqual(px(x, y, 'l'));
   });
 
   it('is whole numbers in range for every box', () => {
@@ -123,30 +128,37 @@ describe('the room light behind an open door', () => {
   const lamp: [number, number, number] = [216, 176, 101];
   const alphaAt = (g: Uint8ClampedArray, x: number, y: number) => g[(y * W + x) * 4 + 3]!;
 
-  it('is clear over the leaf and the lamp`s colour over what the leaf frees', () => {
+  it('is clear over the leaf and over the threshold, the lamp`s colour over what the leaf frees', () => {
     for (let frame = 1; frame <= LEAF_FRAMES; frame++) {
       const g = glowFrame(W, H, frame, lamp, 'l');
       const lw = leafWidth(W, frame);
       for (let y = 0; y < H; y++) {
         for (let x = 0; x < W; x++) {
           const o = (y * W + x) * 4;
-          if (x < lw) expect(g[o + 3]).toBe(0);
+          if (x < lw || y >= H - SILL_ROWS) expect(g[o + 3]).toBe(0);
           else expect([g[o], g[o + 1], g[o + 2]]).toEqual(lamp);
         }
       }
     }
   });
 
-  it('lies strongest on the floor and falls toward the lintel and the far jamb', () => {
+  it('lies on the floor strip at the sill, darker toward the lintel and the back, and never past the lit window', () => {
     const g = glowFrame(W, H, LEAF_FRAMES, lamp, 'l');
-    const x = leafWidth(W, LEAF_FRAMES) + 2;
-    expect(alphaAt(g, x, H - 1)).toBe(GLOW_FLOOR);
+    const x = leafWidth(W, LEAF_FRAMES) + 4;
+    const sill = H - SILL_ROWS - 1;
+    expect(alphaAt(g, x, sill)).toBe(GLOW_FLOOR);
     expect(alphaAt(g, x, 0)).toBe(GLOW_TOP);
-    for (let y = 1; y < H; y++) expect(alphaAt(g, x, y)).toBeGreaterThanOrEqual(alphaAt(g, x, y - 1));
-    expect(alphaAt(g, W - 1, H - 1)).toBeLessThan(GLOW_FLOOR);
+    for (let y = 1; y <= sill; y++) expect(alphaAt(g, x, y)).toBeGreaterThanOrEqual(alphaAt(g, x, y - 1));
+    // the back wall stays under the foot of the wall's value, the strip's inner end meets it
+    expect(alphaAt(g, x, sill - FLOOR_DEPTH)).toBeLessThanOrEqual(GLOW_WALL);
+    // the lit window's glass is the lamp colour at full strength: no pixel of the room is that bright
+    for (let i = 3; i < g.length; i += 4) expect(g[i]).toBeLessThanOrEqual(GLOW_FLOOR);
+    expect(GLOW_FLOOR).toBeLessThan(255);
+    // the wall's thickness takes half
+    expect(alphaAt(g, W - 1, sill - 4)).toBeLessThan(alphaAt(g, W - 1 - REVEAL_COLS, sill - 4));
     // a door hinged on the right mirrors it
     const r = glowFrame(W, H, LEAF_FRAMES, lamp, 'r');
-    for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) expect(alphaAt(r, W - 1 - x, y)).toBe(alphaAt(g, x, y));
+    for (let y = 0; y < H; y++) for (let x2 = 0; x2 < W; x2++) expect(alphaAt(r, W - 1 - x2, y)).toBe(alphaAt(g, x2, y));
   });
 });
 

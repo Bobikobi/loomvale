@@ -3,7 +3,7 @@
  *
  * A door drawn closed is the piece's own pixels in its opening's box (painted-openings.ts); the picture is never touched. While the door swings, one image lies over the box: the
  * leaf cut from those same pixels and drawn narrower, hinged on one side (a leaf turned toward the eye shows less of its width), and what the leaf frees shows the dark inside,
- * in the colour the valley's doors drawn open already show. The normal map is cut and narrowed the same way, so the engine lights the leaf as it lights the wall around it.
+ * in the colour the valley's doors drawn open already show, shaped as a room (below). The normal map is cut and narrowed the same way, so the engine lights the leaf as it lights the wall around it.
  * Closed (`t` 0) needs no image at all: nothing is drawn and nothing is worked out for a door at rest.
  */
 
@@ -19,17 +19,27 @@ export const CLOSE_MS = 280;
 /** The beat over OPEN_MS that her walk into a doorway takes at the least: the door is open before her body reaches it. */
 export const DOOR_BEAT_MS = 40;
 
-/** The colour the inside shows when no open door of the land can be read, and the share its top rows keep (the lintel's shade). */
+/** The colour the inside shows when no open door of the land can be read. */
 export const FALLBACK_INSIDE: readonly [number, number, number] = [26, 20, 24];
-const LINTEL_ROWS = 2;
-const LINTEL_KEEP = 0.7;
-/** The room's depth seen through the opening (the manager, 19.12: a flat near-black reads as a hole cut in the wall): the dark lifts a little toward the floor, the last rows show the floor at the sill, and the columns by the far jamb stay shaded. */
-const DEPTH_LIFT = 0.8;
-const FLOOR_ROWS = 3;
-const FLOOR_MIX = 0.6;
-const FLOOR: readonly [number, number, number] = [96, 78, 60];
-const EDGE_COLS = 2;
-const EDGE_KEEP = 0.55;
+/**
+ * The room seen through the opening (the manager, 19.12: a flat dark slab reads as a hole cut in the wall; it must read as a room behind a wall). Three baked parts, no new pass:
+ * the wall's thickness (REVEAL_COLS columns on the frame's side, the far jamb, and REVEAL_ROWS under the lintel), a strip of floor lit by what falls through the door (widest at
+ * the sill, narrowing and fading inward over FLOOR_DEPTH rows), and the last SILL_ROWS rows, which are the threshold stone and stay the picture's own pixels.
+ */
+export const SILL_ROWS = 2;
+export const REVEAL_COLS = 2;
+export const REVEAL_ROWS = 2;
+export const FLOOR_DEPTH = 9;
+/** how much of the opening's sides the light strip loses for each row inward */
+const PATCH_NARROW = 0.4;
+/** the back wall's lift toward the floor, the share of the lintel's shade, and the wall's face in the reveal */
+const DEPTH_LIFT = 0.5;
+const LINTEL_KEEP = 0.6;
+const REVEAL: readonly [number, number, number] = [96, 72, 52];
+/** the floor in shade, and where the light lies on it (day) */
+const FLOOR_SHADE: readonly [number, number, number] = [54, 42, 32];
+const FLOOR_LIT: readonly [number, number, number] = [206, 168, 112];
+const FLOOR_PEAK = 0.9;
 /** a normal map's flat pixel: facing the eye */
 const FLAT: readonly [number, number, number] = [128, 128, 255];
 
@@ -64,50 +74,73 @@ export interface LeafFrame {
 }
 
 /**
- * The colour of the inside at column `x`, row `y` of a box `w` x `h` (hinge on `hinge`): the lintel's shade on the top rows, the dark lifting by DEPTH_LIFT toward the floor, the last
- * FLOOR_ROWS rows mixed toward the floor's colour (the first of them the lightest), and the EDGE_COLS columns by the far jamb kept at EDGE_KEEP. Pure integers out of the box's own colour.
+ * How much of the sill's light lies on the floor row `r` (0 at the sill, up to FLOOR_DEPTH - 1) at column `x` of a box `w` wide: 0 outside the strip, which is widest at the sill and
+ * loses PATCH_NARROW of a column per row from each side, and falls from 1 at the sill to 0 at FLOOR_DEPTH. The wall's thickness on the far side (`far` < REVEAL_COLS) takes none.
+ */
+export function floorLight(x: number, r: number, w: number, hinge: 'l' | 'r'): number {
+  if (r < 0 || r >= FLOOR_DEPTH) return 0;
+  const hx = hinge === 'l' ? x : w - 1 - x;
+  const far = w - 1 - hx;
+  const inset = Math.floor(r * PATCH_NARROW);
+  if (far < REVEAL_COLS + inset || hx < inset) return 0;
+  return Math.pow(1 - r / FLOOR_DEPTH, 1.2);
+}
+
+/**
+ * The colour of the inside at column `x`, row `y` of a box `w` x `h` (hinge on `hinge`), pure integers out of the box's own dark `inside`: the lintel's shade on the top rows, the back
+ * wall lifting a little toward the floor, the REVEAL_COLS columns of the wall's thickness on the far side, and the lit strip of floor over the last rows above the sill. The SILL_ROWS rows
+ * at the bottom are not the inside's (the caller keeps the picture's own pixels there); asked for one, it answers the floor at the sill.
  */
 export function insideAt(inside: readonly [number, number, number], x: number, y: number, w: number, h: number, hinge: 'l' | 'r'): [number, number, number] {
-  const body = Math.max(1, h - LINTEL_ROWS - FLOOR_ROWS);
-  let k = y < LINTEL_ROWS ? LINTEL_KEEP : 1 + (DEPTH_LIFT * Math.min(body, y - LINTEL_ROWS + 1)) / body;
-  const far = hinge === 'l' ? w - 1 - x : x;
-  if (far < EDGE_COLS) k *= EDGE_KEEP;
-  const floorRow = y - (h - FLOOR_ROWS);
+  const r = h - SILL_ROWS - 1 - y;
+  const body = Math.max(1, h - SILL_ROWS - REVEAL_ROWS - FLOOR_DEPTH);
+  const hx = hinge === 'l' ? x : w - 1 - x;
+  const far = w - 1 - hx;
   const out: [number, number, number] = [0, 0, 0];
+  const lit = floorLight(x, Math.max(0, r), w, hinge);
   for (let c = 0; c < 3; c++) {
-    let v = inside[c]! * k;
-    if (floorRow >= 0) {
-      const mix = FLOOR_MIX * (floorRow === 0 ? 1 : floorRow === 1 ? 0.8 : 0.65) * (far < EDGE_COLS ? EDGE_KEEP : 1);
-      v = v * (1 - mix) + FLOOR[c]! * mix;
-    }
+    let v: number;
+    if (y < REVEAL_ROWS) v = (far < REVEAL_COLS ? REVEAL[c]! * 0.6 : inside[c]! * LINTEL_KEEP);
+    else if (far < REVEAL_COLS) v = REVEAL[c]! * (r < FLOOR_DEPTH ? 0.85 + 0.15 * (1 - r / FLOOR_DEPTH) : 0.85);
+    else if (r < FLOOR_DEPTH) {
+      const shade = inside[c]! * (1 + DEPTH_LIFT) * (1 - 0.5) + FLOOR_SHADE[c]! * 0.5;
+      v = shade * (1 - FLOOR_PEAK * lit) + FLOOR_LIT[c]! * FLOOR_PEAK * lit;
+    } else v = inside[c]! * (1 + (DEPTH_LIFT * Math.min(body, y - REVEAL_ROWS + 1)) / body);
     out[c] = Math.round(Math.max(0, Math.min(255, v)));
   }
   return out;
 }
 
-/** The warm light of a lit room, as an unlit image over the freed part of the opening: how strong it is at its strongest (alpha 0-255), at the floor, and at the lintel. */
-export const GLOW_FLOOR = 230;
-export const GLOW_TOP = 70;
+/** The warm light of a lit room, as an unlit image over the freed part of the opening: its alpha (0-255) at the sill on the floor strip, at the lintel, and at the foot of the back wall. */
+export const GLOW_FLOOR = 217;
+export const GLOW_TOP = 14;
+export const GLOW_WALL = 72;
 
 /**
- * One frame of the room's glow (RGBA, w x h, the lamp's colour `lamp`): clear over the leaf, and over the freed columns an alpha that is strongest at the floor and falls toward
- * the lintel and toward the far jamb, so the light seems to come from deeper inside and lie on the floor at the sill. The image takes the house's own share of the night as its alpha.
+ * One frame of the room's glow (RGBA, w x h, the lamp's colour `lamp`): clear over the leaf and over the SILL_ROWS rows of the threshold, and over the freed columns an alpha that is
+ * faintest at the lintel and the back, a little stronger at the foot of the back wall, and strongest on the floor strip at the sill, so it lies on the floor and never rises past
+ * what the lit window beside the door shows (its peak is GLOW_FLOOR of the lamp's own glass colour). The wall's thickness on the far side takes half. The image takes the house's own
+ * share of the night as its alpha.
  */
 export function glowFrame(w: number, h: number, frame: number, lamp: readonly [number, number, number], hinge: 'l' | 'r'): Uint8ClampedArray {
   const out = new Uint8ClampedArray(w * h * 4);
   const lw = leafWidth(w, frame);
-  for (let y = 0; y < h; y++) {
-    const up = 1 - y / Math.max(1, h - 1);
-    const a = GLOW_FLOOR - (GLOW_FLOOR - GLOW_TOP) * up * up;
+  const floorTop = h - SILL_ROWS - FLOOR_DEPTH;
+  for (let y = 0; y < h - SILL_ROWS; y++) {
+    const r = h - SILL_ROWS - 1 - y;
+    const up = Math.min(1, y / Math.max(1, floorTop));
+    const wall = GLOW_TOP + (GLOW_WALL - GLOW_TOP) * up * up;
     for (let x = 0; x < w; x++) {
       const from = hinge === 'l' ? x : w - 1 - x;
       if (from < lw) continue;
       const far = hinge === 'l' ? w - 1 - x : x;
+      const lit = floorLight(x, r, w, hinge);
+      const a = Math.max(wall, wall + (GLOW_FLOOR - wall) * lit);
       const o = (y * w + x) * 4;
       out[o] = lamp[0];
       out[o + 1] = lamp[1];
       out[o + 2] = lamp[2];
-      out[o + 3] = Math.round(far < EDGE_COLS ? a * EDGE_KEEP : a);
+      out[o + 3] = Math.round(far < REVEAL_COLS ? a * 0.5 : a);
     }
   }
   return out;
@@ -126,7 +159,13 @@ export function leafFrame(colour: Uint8ClampedArray, normal: Uint8ClampedArray, 
       const o = (y * w + x) * 4;
       // the leaf's own column at this place, counted from the hinge
       const from = hinge === 'l' ? x : w - 1 - x;
-      if (from < lw) {
+      if (y >= h - SILL_ROWS) {
+        // the threshold stone is the picture's own, door open or shut
+        for (let k = 0; k < 4; k++) {
+          outC[o + k] = colour[o + k]!;
+          outN[o + k] = normal[o + k]!;
+        }
+      } else if (from < lw) {
         const sx = hinge === 'l' ? Math.floor((from * w) / lw) : w - 1 - Math.floor((from * w) / lw);
         const s = (y * w + Math.min(w - 1, Math.max(0, sx))) * 4;
         for (let k = 0; k < 4; k++) {
