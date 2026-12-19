@@ -47,7 +47,7 @@ Not covered: the painted plate and the trees and rocks baked into it, the worn s
 | core/props/hazard_pit | flat-round | prop (1) | 67 ± 6 | outside | rich-props-small.json |
 | core/items/axe | item-icon | dig spot (2) | - | not measured | rich-items.json |
 | core/items/basket | item-icon | dig spot (1) | - | not measured | rich-items.json |
-| core/items/trowel | item-icon | dig spot (1) | - | not measured | rich-items.json |
+| core/items/trowel | item-icon | dig spot (1) | - | not measured | item-pictures-w1.json |
 | core/items/walking-staff | item-icon | dig spot (1) | - | not measured | gear-icons.json |
 | core/items/stone | lump | stone (5) | - | not measured | rich-items.json |
 | core/items/stone_small | lump | stone (15) | - | not measured | - |

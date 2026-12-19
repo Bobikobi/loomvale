@@ -1,7 +1,11 @@
 import { describe, expect, test } from 'vitest';
 import { PNG } from 'pngjs';
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 
-import { HELD_OBJECTS, HELD_TOLERANCE, HELD_WAIVERS, type HeldRow, heldProblems, sizeOf, heldBody } from '../src/kit/held.js';
+import { CONTENT_DIR } from '../src/load';
+
+import { HELD_OBJECTS, HELD_TOLERANCE, HELD_WAIVERS, type HeldRow, heldProblems, sizeOf, heldBody, stoneGrey } from '../src/kit/held.js';
 import { STONE_SCALE } from '../../game/src/stone-art';
 
 /** One frame `w` x `h` with a grey rectangle `bw` x `bh` at (x, y) and a skin-coloured pixel row that is no stone. */
@@ -28,6 +32,38 @@ describe('the stone body in a frame', () => {
     png.data.set([27, 26, 46, 255], (4 * 20 + 4) * 4); // the ink corner leaves the body
     png.data.set([143, 148, 168, 100], (13 * 20 + 13) * 4); // a soft pixel too
     expect(heldBody(view(png), [8, 8])).toMatchObject({ w: 10, h: 10, area: 98 });
+  });
+});
+
+describe('what is stone grey', () => {
+  test('the stone ramp and the core greys are', () => {
+    for (const [r, g, b] of [[143, 148, 168], [93, 97, 119], [198, 202, 214], [111, 125, 140], [74, 86, 104], [62, 61, 64]]) expect(stoneGrey(r!, g!, b!)).toBe(true);
+  });
+  test('a warm desaturated edge (dark skin, brown shorts) is not, so a figure drawn without its ink line is not read as the stone', () => {
+    for (const [r, g, b] of [[125, 94, 84], [74, 61, 57], [87, 75, 68], [60, 49, 45]]) expect(stoneGrey(r!, g!, b!)).toBe(false);
+  });
+  test('ink, a saturated colour and the dark are still not', () => {
+    for (const [r, g, b] of [[27, 26, 46], [237, 168, 58], [20, 20, 22]]) expect(stoneGrey(r!, g!, b!)).toBe(false);
+  });
+  test('the body next to the hand stops at a warm edge: the stone box is the stone only', () => {
+    const png = frame(40, 40, { x: 10, y: 12, bw: 20, bh: 15 });
+    for (let y = 12; y < 27; y++) png.data.set([125, 94, 84, 255], (y * 40 + 30) * 4); // a warm edge line touching the stone's right side
+    expect(heldBody(view(png), [20, 20])).toEqual({ w: 20, h: 15, area: 300 });
+  });
+  test("the kit's two lifted stones lose no grey pixel to the cool test (neither picture has a warm grey)", () => {
+    for (const name of ['stone', 'stone_small']) {
+      const png = PNG.sync.read(readFileSync(join(CONTENT_DIR, 'kit', 'core', 'items', `${name}.png`)));
+      let old = 0;
+      let now = 0;
+      for (let i = 0; i < png.data.length; i += 4) {
+        if (png.data[i + 3]! < 128) continue;
+        const [r, g, b] = [png.data[i]!, png.data[i + 1]!, png.data[i + 2]!];
+        if (Math.floor((r * 30 + g * 59 + b * 11) / 100) >= 45 && Math.max(r, g, b) - Math.min(r, g, b) <= 45) old++;
+        if (stoneGrey(r, g, b)) now++;
+      }
+      expect(old).toBeGreaterThan(100);
+      expect(now).toBe(old);
+    }
   });
 });
 

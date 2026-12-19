@@ -25,8 +25,12 @@ export interface HeldObject {
   body: (r: number, g: number, b: number) => boolean;
 }
 
-/** The grey of a stone: not ink-dark, nearly hueless (the stone ramp of palette v2 and the core greys). */
-const stoneGrey = (r: number, g: number, b: number): boolean => Math.floor((r * 30 + g * 59 + b * 11) / 100) >= 45 && Math.max(r, g, b) - Math.min(r, g, b) <= 45;
+/**
+ * The grey of a stone: not ink-dark, nearly hueless and cool (the stone ramp of palette v2 and the core greys all have blue at least as high as red, within 6).
+ * A warm, desaturated brown (a figure's dark skin or shorts step, drawn without the one-pixel ink line a figure used to carry) is not stone: without this the
+ * largest "grey body" near a hand was the figure's own edge. An object of another colour brings its own `body` test in `HELD_OBJECTS`.
+ */
+export const stoneGrey = (r: number, g: number, b: number): boolean => Math.floor((r * 30 + g * 59 + b * 11) / 100) >= 45 && Math.max(r, g, b) - Math.min(r, g, b) <= 45 && b + 6 >= r;
 
 /**
  * The clip verbs that draw an object into the hands. Lifting is general (the owner, 26.11): a carried object joins the check as one new row here, the world
