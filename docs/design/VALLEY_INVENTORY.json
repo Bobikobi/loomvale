@@ -6422,7 +6422,7 @@
     {
       "id": "core/trader",
       "kind": "npc",
-      "where": "17,1",
+      "where": "18,1",
       "state": "rich",
       "frames": null,
       "note": "core/base-kit:chars/trader",
@@ -6442,7 +6442,7 @@
     {
       "id": "core/trader:blink",
       "kind": "npc clip",
-      "where": "17,1",
+      "where": "18,1",
       "state": "rich",
       "frames": 2,
       "note": "core/base-kit:chars/trader_blink",
@@ -7112,7 +7112,7 @@
     {
       "id": "core/a-whole-one",
       "kind": "quest",
-      "where": "17,1",
+      "where": "18,1",
       "state": "n/a",
       "frames": null,
       "note": "gamble, given by core/trader",
@@ -7162,7 +7162,7 @@
     {
       "id": "core/herbs-for-pell",
       "kind": "quest",
-      "where": "17,1",
+      "where": "18,1",
       "state": "n/a",
       "frames": null,
       "note": "investigation, given by core/trader",
@@ -7212,7 +7212,7 @@
     {
       "id": "core/the-south-bank",
       "kind": "quest",
-      "where": "17,1",
+      "where": "18,1",
       "state": "n/a",
       "frames": null,
       "note": "stealth, given by core/trader",
