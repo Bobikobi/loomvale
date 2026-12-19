@@ -409,6 +409,7 @@ describe('the intake at the two sources (R1), off unless the host turns it on', 
       async incr() {
         return 1;
       }
+      async incrbyMany() {}
       async sadd() {}
       async pushReport() {}
     }

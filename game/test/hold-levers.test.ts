@@ -46,6 +46,7 @@ class Rec {
   setBlendMode() { return this; }
   setScale() { return this; }
   setVisible(v: boolean) { this.visible = v; return this; }
+  setCrop() { return this; }
   setPosition() { return this; }
   resize() { return this; }
   clear() { return this; }
