@@ -55,10 +55,10 @@ cutter first. Then `sidejog.py finish CELLS OUT --kit KITDIR --palette tools/src
 3. **Colour by part, not by nearest colour.** The raw drawing has the top and the shorts in one grey-olive, so the kit step (`packclips.kit_frame`) alone sends both to the same brown. The
    top is the upper of the cell's two cloth blobs (the command stops if there are not two); the kit step runs without the top's colour in the palette, then the top's lighter 65 % take it
    (`--top-rgb`, the kit blue) and its darker 35 % keep the kit shade. The hair's shade colour is held to `--hair-share` of the hair pixels (the idle's), most-surrounded pixels first, so it
-   stays strands and does not become a cap.
+   stays strands and does not become a cap. `--no-kit` places and scales only (a race whose kit colours are not decided: the elf, the skeleton), `--top-rgb none --ramps A,B,C` names the race's own ramps.
 `sidejog.py gate-g DIR [OUT.json]` reads gate (g) on the planted poses only and leaves out each run's wrap step (the last pose back to the first, about three strides; footspeed follows the
 cycle round) by code, so the number in the clip's meta is the real steps. `sidejog.py audit CHARS_DIR [GLOB] --idle NAME` prints, for every sheet, the top colour's pixels a frame, the shorts'
-main ramp and the hair's shade share beside the idle's, with FLAGs (a proxy to read, not to obey). Judge colour from now on per part, not by a whole-figure number: the whole-figure
+main ramp and the hair's shade share beside the idle's, with FLAGs, among them NOT-HERS (hair-colour pixels over `--hair-max`, or no top colour: another body; the second yes of "valley-ready") (a proxy to read, not to obey). Judge colour from now on per part, not by a whole-figure number: the whole-figure
 identity gate reads the raw "kept" drawing, which is not the colour the valley shows after the kit step. Test: `python3 -I tools/anim/prod/test_sidejog.py`.
 
 ## What the first full run showed (14.11, 284 of the 600 generations)

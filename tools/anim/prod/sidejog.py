@@ -117,16 +117,20 @@ def finish(a):
     assert len(B) == 12, "the side jog is 12 poses"
     c, sh, Mn = search_shifts(B)
     print('shifts', sh, 'head travel/H', round(np.ptp([m[2] / m[0] for m in Mn]), 3), 'hip travel/H', round(np.ptp([m[3] / m[0] for m in Mn]), 3))
-    top_rgb = np.array([int(x) for x in a.top_rgb.split(',')], np.uint8); H1 = np.array([int(x) for x in a.hair.split(',')], np.uint8); H2 = np.array([int(x) for x in a.hair_shade.split(',')], np.uint8)
-    pal = PC.palette_of(a.palette, a.kit, ['wood', 'red', 'skin']); has = (pal == top_rgb).all(1)
-    if not has.any(): raise SystemExit("the top colour is not in the kit palette")
+    none = a.top_rgb == 'none'; top_rgb = None if none else np.array([int(x) for x in a.top_rgb.split(',')], np.uint8)
+    H1 = np.array([int(x) for x in a.hair.split(',')], np.uint8); H2 = np.array([int(x) for x in a.hair_shade.split(',')], np.uint8)
+    pal = PC.palette_of(a.palette, a.kit, a.ramps.split(',')); has = np.zeros(len(pal), bool) if none else (pal == top_rgb).all(1)
+    if not none and not has.any(): raise SystemExit("the top colour is not in the kit palette")
     palnb = pal[~has]; os.makedirs(a.out, exist_ok=True)
     for i, img in enumerate(B):
-        img = shift(img, sh[i]); top = top_mask(img); k = PC.kit_frame(img.copy(), palnb)
-        lum = img[..., :3].astype(float) @ [0.3, 0.59, 0.11]
-        inner = top & (k[..., 3] == 255) & ~(k[..., :3] == np.array(PC.INK, np.uint8)).all(-1)
-        if not inner.any(): raise SystemExit(f'cell {i}: the top has no opaque non-ink pixel after the kit step')
-        sel = inner & (lum >= np.quantile(lum[inner], HIDE_SHARE)); k[sel, :3] = top_rgb
+        img = shift(img, sh[i]); k = img.copy() if a.no_kit else PC.kit_frame(img.copy(), palnb)
+        if a.no_kit:                                  # the cells keep the colours they were cut with (the kit step of a race comes at its own pack)
+            Image.fromarray(k).save(f'{a.out}/f{i:02d}.png'); continue
+        if not none:                                  # --top-rgb none: the kit step's own colours stand (a race whose top and shorts are told apart by it)
+            top = top_mask(img); lum = img[..., :3].astype(float) @ [0.3, 0.59, 0.11]
+            inner = top & (k[..., 3] == 255) & ~(k[..., :3] == np.array(PC.INK, np.uint8)).all(-1)
+            if not inner.any(): raise SystemExit(f'cell {i}: the top has no opaque non-ink pixel after the kit step')
+            sel = inner & (lum >= np.quantile(lum[inner], HIDE_SHARE)); k[sel, :3] = top_rgb
         ys_ = np.nonzero((k[..., 3] == 255).any(1))[0]; head = np.zeros(k.shape[:2], bool); head[ys_.min():ys_.min() + int(0.3 * (ys_.max() - ys_.min() + 1))] = True   # hair is counted in the head rows only
         o = (k[..., :3] == H1).all(-1) & (k[..., 3] == 255) & head; r = (k[..., :3] == H2).all(-1) & (k[..., 3] == 255) & head
         while r.sum() > a.hair_share * (r.sum() + o.sum()):
@@ -185,7 +189,7 @@ def main():
     for n in ('finish', 'audit'):
         p = sub.add_parser(n); p.add_argument('--top-rgb', default='93,97,119'); p.add_argument('--hair', default='184,102,31'); p.add_argument('--hair-shade', default='168,48,47')
     p = sub.choices['finish']; p.add_argument('cells'); p.add_argument('out'); p.add_argument('--kit', required=True); p.add_argument('--palette', required=True)
-    p.add_argument('--scale', type=float, required=True); p.add_argument('--hair-share', type=float, default=0.25)
+    p.add_argument('--scale', type=float, required=True); p.add_argument('--hair-share', type=float, default=0.25, help='1.0 leaves the hair alone'); p.add_argument('--no-kit', action='store_true', help='place and scale only, no kit colour step'); p.add_argument('--ramps', default='wood,red,skin', help="the race's kit ramps (elf: wood,moss,skin)")
     p = sub.choices['audit']; p.add_argument('chars'); p.add_argument('glob', nargs='?', default='*.png'); p.add_argument('--idle', required=True)
     p.add_argument('--hair-max', type=int, default=1100, help="a sheet with more hair-colour px than this is another body (the man's skin is the hair's orange): the second yes of 'valley-ready'")
     p.add_argument('--dark', default='42,24,16;61,38,24;90,53,40', help="the shorts' dark ramp, r,g,b;r,g,b;...")
