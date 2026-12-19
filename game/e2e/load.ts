@@ -372,10 +372,10 @@ async function run(page: Page, base: string, viewport: Viewport): Promise<void> 
   await capture(page, viewport, '02-load-steady');
   if (CAPTURE && !viewport.mobile) {
     await page.eval(`document.querySelector('.hud [data-load]').closest('button').click()`);
-    await page.waitFor(`!!document.querySelector('.kit-bag')`, 'the bag panel');
+    await page.waitFor(`!!document.querySelector('.bw-bag')`, 'the bag panel');
     await capture(page, viewport, '03-bag-with-satchel');
     await page.press('Escape');
-    await page.waitFor(`!document.querySelector('.kit-bag')`, 'the bag panel to close');
+    await page.waitFor(`!document.querySelector('.bw-bag')`, 'the bag panel to close');
   }
 
   // 4. over the limit: Heavy, said once, and the walk slows
