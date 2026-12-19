@@ -6050,6 +6050,8 @@ export class WorldScene extends Phaser.Scene {
         return;
       }
       sound.sfx('pickup');
+      // the loose stone leaves the ground on this frame, not on the 250 ms timer (else two stones show: the lying one and the lift clip's own)
+      this.redrawStones();
       // the figure plays the lift clip across the lift's own time (the kernel's `lift_ms`, the one number); the carry clip takes over once it is out
       if (kind === ARMS_STONE_KIND) this.playClip('lift', this.b.params.stones.lift_ms, true);
       else this.playClip('pickup', this.b.params.stones.lift_ms);
@@ -6066,8 +6068,18 @@ export class WorldScene extends Phaser.Scene {
     if (!s || this.room || this.falling || !this.canControl(s)) return;
     void Promise.resolve(s.act({ t: 'setdown', at: s.pos })).then((r) => {
       if (!r.ok) app.ui.toast(r.error, 'bad');
-      else sound.sfx('step');
+      else {
+        sound.sfx('step');
+        // the stone lies on its tile on this frame, as the hands let go (not up to 250 ms later)
+        this.redrawStones();
+      }
     });
+  }
+
+  /** Draws the loose stones as the state has them now: every accepted act on a stone calls it, so the layer never waits for the timer. */
+  private redrawStones(): void {
+    const s = this.session;
+    if (s) (this.stones ??= new StoneLayer(this, this.b, DEPTH.dig)).refresh(s.state, s.tick);
   }
 
   /**
