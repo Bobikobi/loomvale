@@ -7199,3 +7199,9 @@ Measured, town, order A B B A: fill ms a frame 4.64, 2.61, 3.08, 7.05 (the last 
 - **Floor pick (owner, 19.12):** tiles for Pell's house (frame: sheets13, tiles left); boards kept as an option for other houses, in the drafts store.
 - **Why:** a drawn room reads at 1:1; the wall lands at 0.7 of the house's plaster after the day light.
 - **Retry when:** the room reads wrong at 1:1. Villagers do not use doors yet. Model: Sonnet 5.5 · Tree: none.
+
+## 2026-12-20 ✅ Maru and Pell play sheets of their own where they stand; the still stays until the pictures are packed (public #1523, step 1)
+- **Chosen:** `game/src/townsfolk.ts` (pure): idle from the front, a turn to the player who comes within 4 tiles (left sheet, mirrored for the right, back), an action when spoken to and every 14 to 30 s alone, 120 ms a frame. A person whose `idle_front` sheet is not in the kit keeps today's still, breath and blink; one that has it gets neither over its own sheet.
+- **Size:** one factor a person (`townPersonFactor`: the elder's 46 and Pell's 49 at the picked 3/4, over their idle rows 65 and 66), so a raised arm does not shrink them. Cell 128 x 121, soles on the bottom row; own ramps `maru-*`, `pell-*`.
+- **Why:** the townspeople do not walk yet; the walk with a mover by the day's hours is step 2, after this lands.
+- **Retry when:** a sheet's height reads wrong beside the elder's still at 1:1. Model: Sonnet 5.5 · Tree: none.

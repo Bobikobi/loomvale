@@ -65,11 +65,27 @@ export const isBodyPath = (path: string): boolean => /^chars\/(human|elf|skeleto
 /** Whether a kit path is a creature (`creatures/roe_walk`): the animals take `BODY_ART_PX` too, so each keeps its size beside her (the manager's ruling of 16.12: the 06.12 ratio back, x0.746). */
 export const isCreaturePath = (path: string): boolean => /^creatures\//.test(path);
 
+/** Whether a kit path is a sheet of a town person drawn on their own (townsfolk.ts: `chars/maru_idle_front`, `chars/pell_show_front`); its factor is `townPersonFactor`. */
+export const isTownPersonPath = (path: string): boolean => /^chars\/(maru|pell)_/.test(path);
+
 /** Whether a kit path is a figure the owner's pick of 16.12 12:4x ("3", full resolution) draws smooth at the screen's pixels: a person's body, a creature, the elder and the trader (and their blink). */
-export const isFigurePath = (path: string): boolean => isBodyPath(path) || isCreaturePath(path) || /^chars\/(elder|trader)(_blink)?$/.test(path);
+export const isFigurePath = (path: string): boolean => isBodyPath(path) || isCreaturePath(path) || isTownPersonPath(path) || /^chars\/(elder|trader)(_blink)?$/.test(path);
 
 /** A town person's height: picked on 07.12 at a kit factor of 3/4 (hub card people-town-0712b), carried by the kit's factor and the body's (`BODY_ART_PX`, 16.12) so the person keeps their size beside the figure. */
 const townPerson = (pickedAtThreeQuarters: number): number => (pickedAtThreeQuarters * KIT_ART_PX * BODY_ART_PX) / (3 / 4);
+
+/**
+ * The people who play sheets of their own (townsfolk.ts) stand as tall as the still they replace: Maru as the elder (46) and Pell as the trader's neighbour (49: DECISIONS of the
+ * townsfolk lane, the heights the owner's looks were drawn to), through `townPerson`. Every sheet of one person has ONE factor, the height over the rows their idle front draws (soles to crown,
+ * measured on the cut sheets), so an arm raised in an action does not shrink them the way a height cut to the tallest drawing of its sheet would. Each sheet's cell has the soles on its bottom row.
+ */
+const TOWN_PEOPLE = { maru: { height: townPerson(46), rows: 65 }, pell: { height: townPerson(49), rows: 66 } } as const;
+
+/** Art px a sheet px of a town person's own sheet stands at, or undefined for any other path. */
+export function townPersonFactor(path: string): number | undefined {
+  const who = /^chars\/(maru|pell)_/.exec(path)?.[1] as keyof typeof TOWN_PEOPLE | undefined;
+  return who === undefined ? undefined : TOWN_PEOPLE[who].height / TOWN_PEOPLE[who].rows;
+}
 
 /**
  * Placed kit objects that do NOT follow the kit's factor (KIT_ART_PX; before 06.12 the figure's, FIGURE_ART_H over FIGURE_DRAWN_ART_H), by path in the kit: the height in art
