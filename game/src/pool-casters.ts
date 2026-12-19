@@ -899,7 +899,7 @@ export function steadyKeyFor(s: { all: readonly CasterLight[]; parts: readonly s
  * piece again each lean. The cut is the blade's frame at the piece's last fill; a lean moves a blade's edge by an art pixel at most (painted-blades-core.ts).
  */
 export function steadyCoverKey(key: string): string {
-  return key.replace(/^painted:blades:(\d+):-?\d+(?::c[TS]\d+:\d+)?/, 'painted:blades:$1:~').replace(/^(painted:wind@[^#]*#\d+):-?\d+/, '$1:~');
+  return key.replace(/^painted:blades:(\d+):-?\d+(?::c[TS]\d+:\d+)?/, 'painted:blades:$1:~').replace(/^(painted:wind@[^#]*#\d+):-?\d+/, '$1:~').replace(/^(painted:clump@[^#]*#\d+):c\d+/, '$1:~');
 }
 
 /**

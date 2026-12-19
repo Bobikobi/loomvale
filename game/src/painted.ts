@@ -78,7 +78,7 @@ import { StillWater, type StillBaked } from './waterstill-layers';
 import { inflateBlob } from './baked';
 import { BROWSER_EARLY, EarlyImages } from './early-fetch';
 import { PaintedStream, STREAM, layerKey, type StreamLayerMeta, type StreamUnitMeta, type WindSheets } from './painted-stream';
-import { CLUMP_BLEED, clumpCountOf, clumpLeanNow, clumpMasks, comboIndex, cutClumps, isLeafy, layoutClumps, paintClumps, type ClumpBush } from './painted-clumps';
+import { CLUMP_BLEED, CLUMP_SHEET_MAX, clumpCountOf, clumpLeanNow, clumpMasks, comboIndex, cutClumps, isLeafy, layoutClumps, paintClumps, type ClumpBush } from './painted-clumps';
 import { GROUND_COVER, castPad, flatNormals, leanCopy, leanOf, fogUp, pieceLean, risesOutOfFog, windLayout } from './painted-wind';
 
 export { GROUND_COVER, leanOf };
@@ -3372,6 +3372,7 @@ export class PaintedMount {
     if (!bushes.length) return;
     const WIDE = 2048;
     const { frames, high, at } = layoutClumps(bushes, WIDE);
+    if (high > CLUMP_SHEET_MAX) return;
     const outC = new Uint8ClampedArray(WIDE * high * 4);
     const outN = flatNormals(WIDE * high);
     for (const [b, bush] of bushes.entries()) {

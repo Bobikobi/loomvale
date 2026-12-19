@@ -203,3 +203,34 @@ describe('the sheet', () => {
       }
   });
 });
+
+describe('the review', () => {
+  test('a cut never holds an empty clump: the count is the clumps that have pixels', () => {
+    for (let w = 26; w <= 60; w += 2) {
+      const { c } = bush(w, 30);
+      const cut = cutClumps(c, w, 30, 3);
+      const used = new Set<number>();
+      for (const o of cut.own) if (o >= 0) used.add(o);
+      expect(used.size, `w ${w}`).toBe(cut.n);
+    }
+  });
+  test('a shadow frame wider than the lean keeps its own cell: no overlap with another frame, none outside the sheet', () => {
+    const W = 44;
+    const H = 30;
+    const { c, n } = bush(W, H);
+    const b = { i: 3, w: W, h: H, pad: 2, colour: c, normal: n, masks: clumpMasks(cutClumps(c, W, H, 2), W, H) };
+    const wide = 300;
+    const lay = layoutClumps([b, { ...b, i: 4 }], wide);
+    for (const f of lay.frames) {
+      expect(f.x).toBeGreaterThanOrEqual(0);
+      expect(f.x + f.w).toBeLessThanOrEqual(wide);
+    }
+    const cells = lay.frames.filter((f) => /:c\d+$/.test(f.name));
+    const rest = lay.frames.filter((f) => /:r$/.test(f.name));
+    for (const r of rest) for (const q of cells) {
+      const own = q.name.split(':')[0] === r.name.split(':')[0] && q.x <= r.x + 1 && q.x + q.w >= r.x + r.w - 1 && q.y === r.y;
+      if (own) continue;
+      expect(r.x + r.w <= q.x || q.x + q.w <= r.x || r.y + r.h <= q.y || q.y + q.h <= r.y, `${r.name} over ${q.name}`).toBe(true);
+    }
+  });
+});

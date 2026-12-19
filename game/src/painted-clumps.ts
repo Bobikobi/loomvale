@@ -9,7 +9,7 @@
  * leaning apart leave no gap pixel; the pixels are the same colour at rest and alpha is 0 or 255, so no pixel is blended twice.
  */
 import { HOLD_SHARE } from './painted-wind';
-import { frontArrival, leanSignalAt, type Wind, DEFAULT_WIND } from './wind';
+import { leanSignalAt, type Wind, DEFAULT_WIND } from './wind';
 
 /** the clumps' lean in frames, as the whole bush leans today (painted-wind.ts leanOf: 1 px under 80) */
 export const CLUMP_LEAN = 1;
@@ -20,6 +20,8 @@ export const CLUMPS2 = 26;
 export const CLUMPS3 = 44;
 /** the share of a bush's opaque pixels a connected piece needs to be a clump of its own */
 export const CLUMP_MIN_SHARE = 0.15;
+/** a seam must leave at least this many opaque pixels on each side, or the clump is not made */
+export const CLUMP_MIN_PIXELS = 12;
 /** the extra lag of a clump behind the gust front at its place, seconds (neighbour phase correlation 0.30 to 0.85, measured in .scratch of the lane: 0.35 to 0.63 quantised) */
 export const CLUMP_LAG: readonly [number, number] = [0.25, 0.6];
 
@@ -254,6 +256,12 @@ export function cutClumps(rgba: Uint8ClampedArray, w: number, h: number, n: numb
         subL[r * sw + x] = lum[r * w + x0 + x]!;
       }
     const path = seamOf(sub, subL, sw, h);
+    let moved = 0;
+    let left = 0;
+    for (let r = 0; r < h; r++)
+      for (let x = 0; x < sw; x++) if (sub[r * sw + x]) (x >= path[r]! ? moved++ : left++);
+    // a seam that leaves a clump empty or a speck is no cut: the piece keeps the clumps it has
+    if (moved < CLUMP_MIN_PIXELS || left < CLUMP_MIN_PIXELS) break;
     for (let r = 0; r < h; r++)
       for (let x = 0; x < sw; x++) if (sub[r * sw + x] && x >= path[r]!) own[r * w + x0 + x] = count;
     count++;
@@ -340,7 +348,9 @@ export function clumpLeanNow(i: number, j: number, fx: number, fy: number, t: nu
   return Math.max(-CLUMP_LEAN, Math.min(CLUMP_LEAN, Math.round(CLUMP_LEAN * k))) + 0;
 }
 
-export { frontArrival };
+
+/** the tallest a clump sheet may be (a unit with more bushes than this holds keeps its bushes whole): under every GPU's texture limit */
+export const CLUMP_SHEET_MAX = 4096;
 
 /** One bush as the sheet builder takes it: its piece's colour and relief (w x h, rgba) and its cut. */
 export interface ClumpBush {
@@ -375,17 +385,20 @@ export function layoutClumps(bushes: readonly ClumpBush[], wide: number): { fram
   let row = 0;
   for (const b of bushes) {
     const fw = b.w + 2 * CLUMP_LEAN;
+    // the shadow's frame is `pad` px wider than the piece each side: when that is more than the lean, the frame's cell keeps the difference clear
+    const m = Math.max(0, b.pad - CLUMP_LEAN);
     const mine: { x: number; y: number }[] = [];
     const n = b.masks.length;
     for (let c = 0; c < comboCount(n); c++) {
-      if (px + fw + 1 > wide) {
+      if (px + m + fw + m + 1 > wide) {
         px = 0;
         py += row + 1;
         row = 0;
       }
+      px += m;
       mine.push({ x: px, y: py });
       frames.push({ name: `${b.i}:c${c}`, x: px, y: py, w: fw, h: b.h });
-      px += fw + 1;
+      px += fw + m + 1;
       row = Math.max(row, b.h);
     }
     const rest = mine[comboIndex(new Array<number>(n).fill(0))]!;
