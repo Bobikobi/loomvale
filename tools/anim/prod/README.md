@@ -35,6 +35,13 @@ job and the measure of identity, size and ground row. Run `python3 tools/anim/pr
 <= 18. (c) height within 3 px of the kept stance on every upright frame, first and last at least; declared bend frames are the motion, lowest and highest height written.
 (d) the eye, above. (e) a loop (guard, fell, quarry, fish, pickup): mean absolute difference last > first no larger than the largest step between neighbours.
 (f) nothing drawn that the figure does not own: in a work motion such a frame is dropped or made again; in a fight motion a flash is written in the manifest's effects.
+(h) holes: the keyed cell may not be see-through where the source cell has paint. `process.py --src-cells DIR` takes the source cells (the picture's own pixels, aligned to the
+frames, `f*.png`, plus `plate.json` = `{"plate": [r, g, b]}`); per frame it counts the transparent pixels the body encloses whose source pixel is not the plate's own ground or its flat cast
+shadow (chroma <= 9, lightness from 100 under to 28 over the plate). More than 0 in any frame is a FAIL (a near-white beard, bone or the white of an eye lost to a light-ground key).
+Without `--src-cells` the gate reads n/a. The cutter that makes the cells keys by FLOOD (`groundcut.py`): ground is only what is joined to the picture's border through plate-like pixels
+(lightness within the key's tolerance AND little chroma); an enclosed gap opens only when it is plate-flat and over 12 px. A lane's cutter (nb3measure.masks) calls
+`groundcut.body_mask(rgb, blobs)` when `NB3_GROUND=flood`, and writes the source cell beside each keyed cell (the same box, reduced and stood by the same offsets).
+`edgering.py DIR...` replaces the old pale-speck pass: an outermost pixel lighter than its inner neighbours by 40 or more takes their colour. Test: `python3 -I tools/anim/prod/test_holes.py`.
 A clip gets three tries; then it is parked with its reason.
 
 ## What the first full run showed (14.11, 284 of the 600 generations)
