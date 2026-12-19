@@ -352,7 +352,7 @@ export function bagwinBag(o: Options): { el: HTMLElement; fit: () => void; hung:
       const spare = hh - rows * cell - 1;
       if (spare > 1) stage.style.minHeight = `${stage.offsetHeight + spare}px`;
     }
-    const hungInner: [number, number] = phoneView() ? [42, 30] : [42, 42];
+    const hungInner: [number, number] = phoneView() ? [40, 26] : [42, 42];
     for (const sp of sprites) {
       const info = uiOriginals.get(sp.ref) ?? b.sprites[sp.ref];
       if (!info) continue;
@@ -378,28 +378,11 @@ export function bagwinBag(o: Options): { el: HTMLElement; fit: () => void; hung:
   };
   filters.addEventListener('scroll', paintMore);
 
-  /** On a phone a slot's name sits inside its box: every name shrinks together, a half pixel at a time, until each keeps 4 px to both lines. */
-  const fitLabels = () => {
-    const stage = el.closest('.panel-body')?.querySelector<HTMLElement>('.bw-stage');
-    if (!stage || !phoneView()) return;
-    const slots = [...stage.querySelectorAll<HTMLElement>('.worn-stage .kit-slot')];
-    const fits = () => slots.every((sl) => {
-      const lab = sl.querySelector<HTMLElement>('.lab');
-      if (!lab) return true;
-      const a = sl.getBoundingClientRect(), l = lab.getBoundingClientRect();
-      return l.left - a.left >= 4 && a.right - l.right >= 4;
-    });
-    let size = 13;
-    stage.style.setProperty('--bw-lab', `${size}px`);
-    while (!fits() && size > 9) { size -= 0.5; stage.style.setProperty('--bw-lab', `${size}px`); }
-  };
-
   const fit = () => {
     // after a move by the keyboard the moved thing is focused again, once, so the next arrow moves it on
     focusBtn?.focus({ preventScroll: true });
     focusBtn = undefined;
     layoutCells();
-    fitLabels();
     paintMore();
   };
   return { el, fit, hung: hungBox, hungInStrip, foot, footInStage };

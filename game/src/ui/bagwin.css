@@ -76,11 +76,11 @@
   flex-wrap: nowrap;
   gap: 4px 10px;
   justify-content: center;
-  height: 20px;
+  height: 22px;
   margin-top: 4px;
   overflow: hidden;
   white-space: nowrap;
-  font: 400 13px / 20px var(--font);
+  font: 400 16px / 20px var(--font);
   color: var(--ui-gold-6);
   text-shadow: 0 1px 2px black;
 }
@@ -125,7 +125,7 @@
   padding: 0 8px;
   display: grid;
   place-items: center;
-  font: 700 13px / 1 var(--ui-display);
+  font: 700 16px / 1 var(--ui-display);
   color: var(--ui-gold-6);
   background: var(--chrome-well);
   border: 1px solid var(--ui-gold-2);
@@ -282,8 +282,8 @@
   min-width: 56px;
   height: 24px;
   padding: 0 10px;
-  font: 700 13px / 1 var(--ui-display);
-  letter-spacing: 0.04em;
+  font: 700 16px / 1 var(--ui-display);
+  letter-spacing: 0;
   text-transform: uppercase;
   color: var(--ui-gold-6);
   background: var(--chrome-well);
@@ -345,8 +345,8 @@
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-  font: 700 11px / 1 var(--ui-display);
-  letter-spacing: 0.03em;
+  font: 700 16px / 1 var(--ui-display);
+  letter-spacing: 0;
   color: var(--ui-gold-6);
   text-shadow: var(--ui-engrave-dark);
   text-transform: uppercase;
@@ -409,7 +409,7 @@
 
   .panel.bagwin .bw-stage {
     flex: 0 0 auto;
-    width: 284px;
+    width: 308px;
     min-width: 0;
     margin: 0;
     padding: 0;
@@ -425,7 +425,7 @@
   .panel.bagwin .worn-stage {
     flex: 1 1 0;
     min-height: 0;
-    grid-template-columns: 92px minmax(0, 1fr) 92px;
+    grid-template-columns: 104px minmax(0, 1fr) 104px;
     align-content: stretch;
     padding: 0 3px;
   }
@@ -517,13 +517,6 @@
     align-items: flex-start;
   }
 
-  /* a slot's name is inside its box: it keeps 4 px to the lines (the script shrinks all the names together until it does) */
-  .panel.bagwin .worn-stage .kit-slot .lab {
-    font-size: var(--bw-lab, 13px);
-    letter-spacing: 0;
-    white-space: nowrap;
-  }
-
   .panel.bagwin .bw-strip .bw-sort {
     grid-column: 3;
     grid-row: 1;
@@ -532,7 +525,6 @@
     min-width: var(--tap);
     height: var(--tap);
     padding: 0;
-    font-size: 11px;
   }
 
   .panel.bagwin .bw-strip .bw-hung {
@@ -556,12 +548,12 @@
     width: var(--tap);
     height: var(--tap);
     min-width: var(--tap);
-    padding-bottom: 12px;
+    padding-bottom: 17px;
     box-sizing: border-box;
   }
 
   .panel.bagwin .bw-hunged .sprite {
-    top: calc(50% - 6px);
+    top: calc(50% - 8px);
   }
 
   .panel.bagwin .bw-hlab {
@@ -569,7 +561,8 @@
     left: 0;
     right: 0;
     bottom: 2px;
-    font-size: 9px;
+    font-size: 16px;
+    line-height: 1;
     text-align: center;
     overflow: hidden;
     text-overflow: ellipsis;
