@@ -92,6 +92,7 @@ test('refuses stray art and names its file and the backfill command', async () =
   const result = await retire(plain);
   expect(result.stderr).toContain('.scratch/study/draft.png');
   expect(result.stderr).toContain('pnpm art:drafts push <folder> --label <source> --backfill');
+  expect(result.stderr).toContain('--archive-strays');
   expect(result.status).toBe(1);
   expect(existsSync(path)).toBe(true);
 });
@@ -320,6 +321,98 @@ function keep(worktree: string): void {
 
 const tars = (): string[] => (existsSync(archive) ? readdirSync(archive).flatMap((day) => readdirSync(join(archive, day)).map((file) => join(archive, day, file))) : []);
 
+test('archives the strays by relative path and retires with a separate capped restore tar', async () => {
+  picture(plain, 'unindexed screenshot'.repeat(100));
+  const name = `.scratch/study/${'long name '.repeat(12)}\nsecond.png`;
+  writeFileSync(join(plain, name), 'another screenshot');
+  keep(plain);
+  extraEnv = { WT_RETIRE_TAR_CAP_BYTES: '100' };
+
+  const result = await retire(plain, '--archive-strays');
+
+  expect(result).toMatchObject({ status: 0, stderr: '' });
+  const [pictures, restore] = tars().sort();
+  expect(result.stdout).toContain(`Archived 2 pictures (1 MB) to ${pictures}`);
+  expect((await execute('tar', ['-xOf', pictures!, '.scratch/study/draft.png'])).stdout).toBe('unindexed screenshot'.repeat(100));
+  expect((await execute('tar', ['-xOf', pictures!, name])).stdout).toBe('another screenshot');
+  expect((await execute('tar', ['-tf', restore!])).stdout).toBe('.scratch/notes/log.txt\n');
+  expect(existsSync(plain)).toBe(false);
+});
+
+test('an existing picture tar refuses retirement and remains intact', async () => {
+  const photo = picture(plain, 'new screenshot');
+  mkdirSync(archive);
+  const tar = join(archive, 'plain-pictures.tar');
+  writeFileSync(tar, 'existing archive');
+
+  expect(await retire(plain, '--archive-strays', archive)).toMatchObject({ status: 2, stderr: expect.stringContaining(`already exists, move it first: ${tar}`) });
+  expect(readFileSync(tar, 'utf8')).toBe('existing archive');
+  expect(existsSync(photo)).toBe(true);
+});
+
+test('rejects relative, missing, and inside-worktree picture archive folders, including through a symlink', async () => {
+  const photo = picture(plain, 'screenshot');
+  const alias = join(root, 'alias');
+  symlinkSync(real, alias);
+  for (const [folder, warning] of [
+    ['relative', 'must be absolute'],
+    [join(root, 'missing'), 'must be an existing directory'],
+    [repo, 'must be outside every worktree'],
+    [alias, 'must be outside every worktree'],
+  ] as const) {
+    expect(await retire(plain, '--archive-strays', folder)).toMatchObject({ status: 2, stderr: expect.stringContaining(warning) });
+  }
+  expect(existsSync(photo)).toBe(true);
+  expect(tars()).toEqual([]);
+});
+
+test('dry run counts pictures and removals for multiple targets without writing any archive', async () => {
+  picture(plain, 'first screenshot');
+  picture(real, 'second screenshot');
+
+  const result = await retire(plain, real, '--dry', '--archive-strays', '--no-tar');
+
+  expect(result).toMatchObject({ status: 0, stderr: '' });
+  expect(result.stdout.match(/Would archive 1 picture \(1 MB\)/g)).toHaveLength(2);
+  expect(result.stdout).toContain('2 would be removed, 0 refused');
+  expect(existsSync(archive)).toBe(false);
+  expect(existsSync(plain)).toBe(true);
+  expect(existsSync(real)).toBe(true);
+});
+
+test('one run archives and removes several worktrees with --no-tar while refusing a target with a live log', async () => {
+  const active = join(root, 'active');
+  await git('worktree', 'add', '-qb', 'active', active);
+  picture(active, 'active screenshot');
+  const log = liveLog(active, 'STATE.md');
+  picture(plain, 'first screenshot');
+  picture(real, 'second screenshot');
+  mkdirSync(archive);
+
+  const result = await retire(plain, active, real, '--no-tar', '--archive-strays', archive);
+
+  expect(result).toMatchObject({ status: 2, stderr: expect.stringContaining(log) });
+  expect(result.stdout).toContain('2 removed, 1 refused');
+  expect(readdirSync(archive).sort()).toEqual(['linked worktree-pictures.tar', 'plain-pictures.tar']);
+  expect(existsSync(plain)).toBe(false);
+  expect(existsSync(real)).toBe(false);
+  expect(existsSync(log)).toBe(true);
+});
+
+test('refuses a picture tar when free space covers the reserve but falls short of the tar size', async () => {
+  const photo = picture(plain, 'screenshot');
+  const preload = join(root, 'nearly-full.cjs');
+  writeFileSync(preload, `
+require('node:fs').statfsSync = () => ({ bavail: 2n * 1024n ** 3n + 10239n, bsize: 1n });
+require('node:module').syncBuiltinESMExports();
+`);
+  extraEnv = { NODE_OPTIONS: `${process.env.NODE_OPTIONS ?? ''} --require=${preload}` };
+
+  expect(await retire(plain, '--archive-strays')).toMatchObject({ status: 2, stderr: expect.stringContaining('10240 bytes needed for the tar plus 2 GiB') });
+  expect(existsSync(photo)).toBe(true);
+  expect(existsSync(archive)).toBe(false);
+});
+
 test('the ignored files go into a restore tar first, read back, without what a build makes again', async () => {
   keep(plain);
   const result = await retire(plain);
@@ -364,15 +457,30 @@ const spoilers: Record<string, string> = {
   emptied: '',
 };
 
+async function spoilTar(how: string, spoil: string): Promise<void> {
+  const real = (await execute('which', ['tar'])).stdout.trim();
+  const body = how === 'emptied' ? `${real} --null --no-recursion -T /dev/null -cf "$a"` : spoil;
+  writeFileSync(join(bin, 'tar'), `#!/bin/sh\n${real} "$@"\nrc=$?\nprev=\nfor a in "$@"; do if [ "$prev" = "-cf" ]; then ${body}; fi; prev=$a; done\nexit $rc\n`);
+  chmodSync(join(bin, 'tar'), 0o755);
+}
+
 for (const [how, spoil] of Object.entries(spoilers)) {
   test(`a tar that comes back ${how} is deleted and nothing is removed`, async () => {
-    const real = (await execute('which', ['tar'])).stdout.trim();
-    const body = how === 'emptied' ? `${real} --null --no-recursion -T /dev/null -cf "$a"` : spoil;
-    writeFileSync(join(bin, 'tar'), `#!/bin/sh\n${real} "$@"\nrc=$?\nprev=\nfor a in "$@"; do if [ "$prev" = "-cf" ]; then ${body}; fi; prev=$a; done\nexit $rc\n`);
-    chmodSync(join(bin, 'tar'), 0o755);
+    await spoilTar(how, spoil);
     keep(plain);
     expect(await retire(plain)).toMatchObject({ status: 2, stderr: expect.stringContaining('could not be read back') });
     expect(existsSync(join(plain, '.scratch', 'notes', 'log.txt'))).toBe(true);
+    expect(tars()).toEqual([]);
+  });
+
+  test(`a picture tar that comes back ${how} names the picture and leaves the worktree`, async () => {
+    await spoilTar(how, spoil);
+    const photo = picture(plain, 'screenshot bytes'.repeat(100));
+    const result = await retire(plain, '--archive-strays');
+    expect(result).toMatchObject({ status: 2, stderr: expect.stringContaining('.scratch/study/draft.png') });
+    if (how === 'one content byte changed') expect(result.stderr).toContain('Picture contents differ');
+    if (how === 'emptied') expect(result.stderr).toContain('Missing picture in the tar');
+    expect(existsSync(photo)).toBe(true);
     expect(tars()).toEqual([]);
   });
 }
