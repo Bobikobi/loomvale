@@ -9,6 +9,8 @@ import { roomPicture } from './door-room';
 import { PANE_GLOW } from './window-glow';
 
 const ART = 4;
+/** how often a door standing open re-reads its house's window light, ms */
+const LIT_POLL_MS = 500;
 
 interface Entry {
   door: RoomDoor;
@@ -26,6 +28,8 @@ interface Entry {
   glow?: Phaser.GameObjects.Image;
   glowTex: string[];
   shown: number;
+  /** when the room's light was last read, ms */
+  litAt: number;
   failed?: boolean;
   /** whether the room's drawn picture is in (a rig reads it) */
   room?: boolean;
@@ -58,7 +62,7 @@ export class PaintedDoors {
     this.sprites = sprites;
     for (const door of doors) {
       const spr = sprites[door.obj];
-      if (spr) this.entries.push({ door, spr, t: 0, want: false, held: false, built: '', tex: [], glowTex: [], shown: 0 });
+      if (spr) this.entries.push({ door, spr, t: 0, want: false, held: false, built: '', tex: [], glowTex: [], shown: 0, litAt: 0 });
     }
   }
 
@@ -102,7 +106,14 @@ export class PaintedDoors {
     for (const e of this.entries) {
       if (!e.held) {
         if (e.want ? e.t >= 1 : e.t <= 0) {
-          if (!e.img || e.shown === frameOf(e.t)) continue;
+          // at rest nothing runs, except a door standing open: its picture is cut again if the swing found none (a streamed piece not yet in) or the piece's picture changed, and the room's
+          // light follows the house's windows (a few times a second)
+          if (e.want && !e.failed && (!e.img || (e.spr.visible ? e.spr.texture.key : '') !== e.built)) {
+            // fall through to the rebuild below
+          } else {
+            if (e.want && e.img && e.shown > 0 && nowMs - e.litAt >= LIT_POLL_MS) this.light(e, nowMs);
+            if (!e.img || e.shown === frameOf(e.t)) continue;
+          }
         } else e.t = swing(e.t, e.want, dt);
       }
       const frame = frameOf(e.t);
@@ -120,12 +131,17 @@ export class PaintedDoors {
       const [x0, y0, x1, y1] = e.door.box;
       const depth = (this.depthOver?.(e.door.obj, x0, y0, x1, y1) ?? e.spr.depth) + 0.04;
       e.img.setVisible(true).setDepth(depth);
-      if (e.glow) {
-        const a = this.lit?.(e.door.house) ?? 0;
-        if (a > 0) e.glow.setTexture(e.glowTex[frame - 1]!).setAlpha(a).setVisible(true).setDepth(depth + 0.01);
-        else e.glow.setVisible(false);
-      }
+      this.light(e, nowMs);
     }
+  }
+
+  /** The room's warm light of a door whose picture shows: on while its house's windows are lit, at their own share. */
+  private light(e: Entry, nowMs: number): void {
+    e.litAt = nowMs;
+    if (!e.glow || !e.img) return;
+    const a = this.lit?.(e.door.house) ?? 0;
+    if (a > 0) e.glow.setTexture(e.glowTex[e.shown - 1]!).setAlpha(a).setVisible(true).setDepth(e.img.depth + 0.01);
+    else e.glow.setVisible(false);
   }
 
   /** the colour the doors drawn open show inside, read once from their own pixels */
@@ -144,11 +160,12 @@ export class PaintedDoors {
   }
 
   /**
-   * The room seen through a door of a box `w` x `h`: the drawn picture of the land's floor kind (`DOOR_FLOOR`, or `?doorfloor=boards|tiles` for the stills that put the two side by side),
+   * The room seen through a door of a box `w` x `h`: the drawn picture of the land's floor kind (`DOOR_FLOOR`, or `?debug&doorfloor=boards|tiles` for the stills that put the two side by side),
    * taken to the opening's size once per rebuild. One picture per floor kind, not per house.
    */
   private room(w: number, h: number): RoomPicture | undefined {
-    const asked = new URLSearchParams(window.location.search).get('doorfloor');
+    const q = new URLSearchParams(window.location.search);
+    const asked = q.has('debug') ? q.get('doorfloor') : null;
     const kind: DoorFloor = asked === 'boards' || asked === 'tiles' ? asked : DOOR_FLOOR;
     return fitRoom(roomPicture(kind), openingCols(w), openingRows(h));
   }
@@ -220,6 +237,7 @@ export class PaintedDoors {
       this.world.noCast.add(e.glow);
       e.shown = 0;
     } catch (err) {
+      this.drop(e);
       e.failed = true;
       e.error = err instanceof Error ? (err.stack ?? err.message) : String(err);
       console.warn('painted: a door leaf could not be cut', err);
