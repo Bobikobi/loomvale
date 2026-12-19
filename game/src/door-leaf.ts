@@ -131,7 +131,7 @@ export function roomCell(room: RoomPicture, x: number, y: number, w: number, h: 
 }
 
 /** The share of daylight the room keeps off the sun's strip: the back wall and its skirting, and the floor outside the strip. */
-const DAY_WALL = 0.75;
+const DAY_WALL = 0.73;
 const DAY_SHADE = 0.7;
 
 /** a pixel's weight in the room's lamp light: its luma against the middle of the picture's colours, never over 1 (the lit window's glass is the lamp's colour at full strength) and never under LAMP_MIN */

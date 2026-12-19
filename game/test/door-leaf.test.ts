@@ -262,6 +262,28 @@ describe('the baked rooms', () => {
         for (let x = 0; x < p.w; x++) l += 0.3 * p.data[(y * p.w + x) * 4]! + 0.59 * p.data[(y * p.w + x) * 4 + 1]! + 0.11 * p.data[(y * p.w + x) * 4 + 2]!;
         return l / p.w;
       };
+      // the wall is one plaster tone (the ramps rule: a thing placed in a place keeps to its ramps): above the skirting every row has the same plaster colour but a band of at most
+      // 8 rows, the shelf with its jars; the rest of the wall is that one colour
+      const at = (x: number, y: number) => `${p.data[(y * p.w + x) * 4]},${p.data[(y * p.w + x) * 4 + 1]},${p.data[(y * p.w + x) * 4 + 2]}`;
+      const plaster = at(7, p.wall - 5);
+      const rows: number[] = [];
+      for (let y = 0; y < p.wall - 2; y++) {
+        let off = 0;
+        for (let x = 0; x < p.w; x++) if (at(x, y) !== plaster) off++;
+        if (off > 0) rows.push(y);
+      }
+      expect(rows.length).toBeLessThanOrEqual(8);
+      expect(rows[rows.length - 1]! - rows[0]! + 1).toBe(rows.length);
+      // the plaster fills most of the wall's rows above the skirting, and a row in the middle of it is plaster all the way across
+      let same = 0;
+      for (let y = 0; y < p.wall - 2; y++) for (let x = 0; x < p.w; x++) if (at(x, y) === plaster) same++;
+      expect(same / ((p.wall - 2) * p.w)).toBeGreaterThan(0.55);
+      // the shelf is whole inside the opening: no wood or jar touches either edge (the edge columns are plaster, or its one second shade where the shelf's shadow falls: light, never the shelf's dark)
+      const lumaAt = (x: number, y: number) => 0.3 * p.data[(y * p.w + x) * 4]! + 0.59 * p.data[(y * p.w + x) * 4 + 1]! + 0.11 * p.data[(y * p.w + x) * 4 + 2]!;
+      for (let y = 0; y < p.wall - 2; y++) {
+        expect(lumaAt(0, y)).toBeGreaterThan(150);
+        expect(lumaAt(p.w - 1, y)).toBeGreaterThan(150);
+      }
       expect(row(p.wall - 1)).toBeLessThan(row(p.wall - 4));
       // the floor is more than half the opening
       expect((p.h - p.wall) / p.h).toBeGreaterThan(0.55);
