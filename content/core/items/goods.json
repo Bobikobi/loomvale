@@ -73,7 +73,7 @@
       "rarity": "common",
       "class": "core/bone",
       "tier": 1,
-      "sprite": "core/base-kit:items/stone",
+      "sprite": "core/base-kit:items/long-bone",
       "weight": 1
     },
     {
@@ -110,7 +110,7 @@
       "rarity": "common",
       "class": "core/bone",
       "tier": 1,
-      "sprite": "core/base-kit:items/stone",
+      "sprite": "core/base-kit:items/long-bone",
       "weight": 1
     },
     {

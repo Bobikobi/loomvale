@@ -327,11 +327,12 @@
         "density": 4,
         "ramps": [
           "wood",
-          "bark"
+          "bark",
+          "linen"
         ],
         "source": {
-          "spec": "tools/kit-gen/rich-items.json",
-          "manifest": "tools/kit-gen/rich-wave.manifest.jsonl:22"
+          "spec": "tools/kit-gen/item-pictures-w2.json",
+          "manifest": "tools/kit-gen/item-pictures.manifest.jsonl:8"
         }
       },
       "items/old-coin": {
@@ -10589,6 +10590,80 @@
         "source": {
           "spec": "tools/kit-gen/item-pictures-w1.json",
           "manifest": "tools/kit-gen/item-pictures.manifest.jsonl:6"
+        }
+      },
+      "items/grilled-fish": {
+        "file": "items/grilled-fish.png",
+        "w": 64,
+        "h": 64,
+        "density": 4,
+        "ramps": [
+          "wood",
+          "rust",
+          "fire"
+        ],
+        "source": {
+          "spec": "tools/kit-gen/item-pictures-w2.json",
+          "manifest": "tools/kit-gen/item-pictures.manifest.jsonl:12"
+        }
+      },
+      "items/river-fish": {
+        "file": "items/river-fish.png",
+        "w": 64,
+        "h": 64,
+        "density": 4,
+        "ramps": [
+          "teal",
+          "grey",
+          "water"
+        ],
+        "source": {
+          "spec": "tools/kit-gen/item-pictures-w2.json",
+          "manifest": "tools/kit-gen/item-pictures.manifest.jsonl:11"
+        }
+      },
+      "items/long-bone": {
+        "file": "items/long-bone.png",
+        "w": 64,
+        "h": 64,
+        "density": 4,
+        "ramps": [
+          "linen",
+          "bark"
+        ],
+        "source": {
+          "spec": "tools/kit-gen/item-pictures-w2.json",
+          "manifest": "tools/kit-gen/item-pictures.manifest.jsonl:10"
+        }
+      },
+      "items/maru-key": {
+        "file": "items/maru-key.png",
+        "w": 64,
+        "h": 64,
+        "density": 4,
+        "ramps": [
+          "grey",
+          "rust",
+          "linen"
+        ],
+        "source": {
+          "spec": "tools/kit-gen/item-pictures-w2.json",
+          "manifest": "tools/kit-gen/item-pictures.manifest.jsonl:9"
+        }
+      },
+      "items/tanned-leather": {
+        "file": "items/tanned-leather.png",
+        "w": 64,
+        "h": 64,
+        "density": 4,
+        "ramps": [
+          "bark",
+          "wood",
+          "linen"
+        ],
+        "source": {
+          "spec": "tools/kit-gen/item-pictures-w2.json",
+          "manifest": "tools/kit-gen/item-pictures.manifest.jsonl:7"
         }
       }
     },
