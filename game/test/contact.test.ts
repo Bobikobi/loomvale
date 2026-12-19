@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'vitest';
 
-import { FIGURE_ART_H, PAINTED_SCREEN_PX_PER_ART_PX, aimAlpha, behindTrunk, easeAlpha, feetBelowAnchor, feetOffset, lstar, paintedCameraZoom, phoneArtPx, phoneCameraZoom } from '../src/contact.js';
+import { CONTACT_AIM_L, FIGURE_ART_H, PAINTED_SCREEN_PX_PER_ART_PX, aimAlpha, behindTrunk, easeAlpha, feetBelowAnchor, feetOffset, lstar, paintedCameraZoom, phoneArtPx, phoneCameraZoom } from '../src/contact.js';
 
 const AIM = { aim: 10.5, skip: 8, max: 0.75, cover: 0.7 };
 const TINT = 0x1b1a2e;
@@ -107,4 +107,16 @@ test('behindTrunk names the disc a body stands against from the north, and none 
   expect(behindTrunk(70, 183, discs, 14, 32)).toBe(Infinity);
   expect(behindTrunk(100, 217, discs, 14, 32)).toBe(Infinity);
   expect(behindTrunk(100, 160, discs, 14, 32)).toBe(Infinity);
+});
+
+describe('her contact patch against the elder (DECISIONS 2026-12-19)', () => {
+  test('aims 17 L* under the ring: on cobble the patch takes the band to the elder\'s share, 0.45 to 0.6 strength', () => {
+    const cobble: [number, number, number] = [150, 135, 105];
+    const L = lstar(...cobble);
+    const a = aimAlpha(cobble, L, L, 0x1b1a2e, { aim: CONTACT_AIM_L, skip: 8, max: 0.75, cover: 0.7 });
+    expect(CONTACT_AIM_L).toBe(17);
+    expect(a).toBeGreaterThan(0.45);
+    expect(a).toBeLessThan(0.6);
+    expect(a).toBeGreaterThan(aimAlpha(cobble, L, L, 0x1b1a2e, { aim: 10.5, skip: 8, max: 0.75, cover: 0.7 }));
+  });
 });

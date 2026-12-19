@@ -4,13 +4,15 @@ import { GROUND_CIRCLE, circleDepth, circleKey, circleOf, insideCircle, ryOf } f
 import { presenceOf } from '../src/painted-presence.js';
 
 describe('the ground circle (#1446)', () => {
-  it('is on by default and off for circle=0, the first trial numbers when no query asks', () => {
-    expect(circleOf('').on).toBe(true);
+  it('is off unless asked (circle=1 or a width), the first trial numbers when it is on and no query sets them', () => {
+    expect(circleOf('').on).toBe(false);
     expect(circleOf('?painted=x&circle=0').on).toBe(false);
+    expect(circleOf('?circle=1').on).toBe(true);
+    expect(circleOf('?circle=1').rx).toBe(GROUND_CIRCLE.rx);
     const d = circleOf('');
     expect([d.rx, d.ry, d.grey, d.alpha]).toEqual([GROUND_CIRCLE.rx, ryOf(GROUND_CIRCLE.rx), GROUND_CIRCLE.grey, GROUND_CIRCLE.alpha]);
     expect(presenceOf('?circle=0').circle.on).toBe(false);
-    expect(presenceOf('').circle.on).toBe(true);
+    expect(presenceOf('').circle.on).toBe(false);
     expect(presenceOf('?circle=21,90,0.5').circle).toEqual({ on: true, rx: 10, ry: 5, grey: 90, alpha: 0.5, lit: true });
   });
 

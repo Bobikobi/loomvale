@@ -84,7 +84,7 @@ import { FOG_BURN, FOG_EVEN, FOG_FORM, FOG_HOLLOW, burnOf, fogSkyOf, lownessOf }
 import { distanceTo } from './waterfield';
 import { linkOf, piecesOf, walkableCell } from './painted-link';
 import { CANOPY, COVER, CoverLink, coverAt, coverBake, coverBakeSteps, coverDeep, coverKey, coverMasks, isMassPiece, type CoverMasks, type CoverPost } from './painted-cover';
-import { FIGURE_ART_H, PAINTED_SCREEN_PX_PER_ART_PX, SOLE_BELOW_BOTTOM, standSole, aimAlpha, paintedCameraZoom, phoneCameraZoom, bottomRow, easeAlpha, feetOffset, lstar, median } from './contact.js';
+import { CONTACT_AIM_L, FIGURE_ART_H, PAINTED_SCREEN_PX_PER_ART_PX, SOLE_BELOW_BOTTOM, standSole, aimAlpha, paintedCameraZoom, phoneCameraZoom, bottomRow, easeAlpha, feetOffset, lstar, median } from './contact.js';
 import { frameNow } from './view';
 import { opaqueBoxOf, unionRect, type Box } from './opaque-box';
 import { alphaKnown, alphaOfRgba, readsWhole, sheetAlpha } from './sheet-alpha';
@@ -314,7 +314,7 @@ const FIGURE_SOLE = 94.7;
  * the band under the feet is aimed at the ring's median L* minus `aim`, nothing is drawn where the ground is already `skip` under the ring,
  * `alpha` is the clamp (figure presence, step A, 11.11).
  */
-const CONTACT = { rx: 6, ry: 1, alpha: 0.75, tint: 0x1b1a2e, dy: 1.5, adapt: 1, aim: 10.5, skip: 8, cover: 0.7 };
+const CONTACT = { rx: 6, ry: 1, alpha: 0.75, tint: 0x1b1a2e, dy: 1.5, adapt: 1, aim: CONTACT_AIM_L, skip: 8, cover: 0.7 };
 /** the ring round the figure the patch is measured against, in art pixels (one figure height) */
 const CONTACT_RING = FIGURE_ART_H;
 /** An object drawn in front of the figure counts as covering it when this many of her silhouette's sample points (SEE_SAMPLE) lie on its opaque pixels (see-through) */
@@ -1107,7 +1107,7 @@ export class PaintedMount {
   edgeOn: boolean;
   /** The contact patch under the figure's feet, on unless the query says `contact=0` */
   contactOn: boolean;
-  /** The ground circle under the figure (ground-circle.ts, #1446), on unless the query says `circle=0`; its width, grey and alpha come from the query too (`circle=WIDTH,GREY,ALPHA`) */
+  /** The ground circle under the figure (ground-circle.ts, #1446), off unless the query asks (`circle=1`, DECISIONS 2026-12-19); its width, grey and alpha come from the query too (`circle=WIDTH,GREY,ALPHA`) */
   readonly circleLook: GroundCircleLook;
   private circle?: Phaser.GameObjects.Image;
   /** the town people's circles, one image each (stepFolkCircles) */

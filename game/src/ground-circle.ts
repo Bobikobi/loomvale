@@ -3,7 +3,7 @@
  *
  * A marker. It says nothing about the race, the health or a fight, and it replaces neither the cast shadow nor the night pool: it is drawn beside them. Its size, grey and alpha are open (a detail
  * inside the direction): they are tried at the game's own frame (1920 x 1080, the figure about 153 px, 50 art px) beside the shadow, and the owner judges them by eye. The numbers here are the first
- * trial's; a query moves them without a build (`circle=0` takes it off, `circle=WIDTH[,GREY[,ALPHA]]` sets the width in art px across, the grey 0 to 255 and the alpha 0 to 1).
+ * trial's; a query moves them without a build (it is off unless asked: `circle=1` puts it on, `circle=WIDTH[,GREY[,ALPHA]]` sets the width in art px across, the grey 0 to 255 and the alpha 0 to 1).
  *
  * It lies on the ground, so its place in the order of who covers whom is its own north edge (as the target ring's, target-ring.ts `ringDepth`): a thing that stands in front of it (its foot further south
  * than the circle's north edge) is drawn over it, the figure is drawn over it, and nothing behind it is ever covered by a figure standing in front: the circle is never above a tree that stands in front of her
@@ -40,11 +40,14 @@ const clamp = (v: number, [lo, hi]: readonly [number, number] | readonly number[
 /** The half-height of a circle `rx` art px wide on each side: SQUASH of it, at least 1. */
 export const ryOf = (rx: number): number => Math.max(1, Math.round(rx * SQUASH));
 
-/** The circle a query asks for: on unless `circle=0`; `circle=WIDTH[,GREY[,ALPHA]]` with the width in art px across (odd widths are the exact ones: 2 rx + 1); a value that is not a number leaves the default. */
+/**
+ * The circle a query asks for: OFF unless asked (DECISIONS 2026-12-19: the owner meant an option, not the default); `circle=1` turns it on at the trial numbers, `circle=WIDTH[,GREY[,ALPHA]]` with the
+ * width in art px across (odd widths are the exact ones: 2 rx + 1) turns it on at that size; `circle=0` and no `circle` leave it off. A value that is not a number leaves the default.
+ */
 export function circleOf(search: string): GroundCircleLook {
   const raw = new URLSearchParams(search).get('circle');
-  const look: GroundCircleLook = { on: raw !== '0', rx: GROUND_CIRCLE.rx, ry: ryOf(GROUND_CIRCLE.rx), grey: GROUND_CIRCLE.grey, alpha: GROUND_CIRCLE.alpha, lit: new URLSearchParams(search).get('circlelit') !== '0' };
-  if (!raw || raw === '0') return look;
+  const look: GroundCircleLook = { on: !!raw && raw !== '0', rx: GROUND_CIRCLE.rx, ry: ryOf(GROUND_CIRCLE.rx), grey: GROUND_CIRCLE.grey, alpha: GROUND_CIRCLE.alpha, lit: new URLSearchParams(search).get('circlelit') !== '0' };
+  if (!raw || raw === '0' || raw === '1') return look;
   const [w, g, a] = raw.split(',').map((s) => (s.trim() === '' ? NaN : Number(s)));
   if (w === 0) look.on = false; // a leading width of 0 is off too (`circle=0,160,0.5`), never a speck
   if (w !== undefined && Number.isFinite(w)) look.rx = Math.round(clamp((w - 1) / 2, GROUND_CIRCLE_LIMITS.rx));
