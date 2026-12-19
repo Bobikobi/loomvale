@@ -13,6 +13,8 @@ const raw = json('../painted/valley-v1.walls.json') as { plates: Record<string, 
 const manifest = json('../painted/valley-v1.json') as { files: { path: string; sha256: string }[] };
 const data = parseWalls(raw, 'valley-v1')!;
 
+const REDO = 'the land\'s walls or ground pictures changed (game/painted/valley-v1.json): run `pnpm painted:walls` and commit the two files it writes';
+
 const { width: W, height: H } = fix;
 const wall = new Uint8Array(W * H);
 for (const [x, y, n] of fix.runs) wall.fill(1, y * W + x, y * W + x + n);
@@ -47,10 +49,10 @@ describe('the walls are drawn where there is wall, on the real valley', () => {
   it('reads the pictures the land ships now', () => {
     const now = Object.fromEntries(manifest.files.filter((f) => /^tiles\/walls-\d/.test(f.path)).map((f) => [f.path, f.sha256]));
     expect(Object.keys(now)).toHaveLength(fix.units.length);
-    expect(raw.plates).toEqual(now);
-    expect(fix.plates).toEqual(now);
+    expect(raw.plates, REDO).toEqual(now);
+    expect(fix.plates, REDO).toEqual(now);
     // and every ground picture was read as solid, as it is now: those are drawn with the blending off
-    expect(raw.solid).toEqual(Object.fromEntries(manifest.files.filter((f) => /^tiles\/ground-\d/.test(f.path)).map((f) => [f.path, f.sha256])));
+    expect(raw.solid, REDO).toEqual(Object.fromEntries(manifest.files.filter((f) => /^tiles\/ground-\d/.test(f.path)).map((f) => [f.path, f.sha256])));
   });
 
   it('leaves no wall pixel outside, nor a pixel its shade can reach', () => {

@@ -277,6 +277,13 @@ export function reportLine(r: FetchReport): string {
   return `painted ${r.scene}: ${r.files} files, ${(r.bytes / 1e6).toFixed(1)} MB (${r.kept} in place, ${r.cached} from the cache, ${r.fetched} from the store${r.removed ? `, ${r.removed} stale removed` : ''})`;
 }
 
+/** The pictures a land's walls file was made from that are no longer the manifest's, by sha256 (painted-walls.ts writes both lists). */
+export function staleWalls(m: Pick<Manifest, 'files'>, text: string): string[] {
+  const { plates, solid } = JSON.parse(text) as { plates?: Record<string, string>; solid?: Record<string, string> };
+  const now = new Map(m.files.map((f) => [f.path, f.sha256]));
+  return Object.entries({ ...plates, ...solid }).filter(([path, sha]) => now.get(path) !== sha).map(([path]) => path);
+}
+
 /**
  * The run `pnpm bundle` and `pnpm painted:fetch` make: every manifest in `manifestDir`, each from `PAINTED_STORE` or its own `store`. A manifest
  * with no store is reported and skipped, or fails the run with `required` (`PAINTED_REQUIRED=1`). A manifest that names a store always fails the
@@ -307,6 +314,13 @@ export async function fetchAll(opts: { manifestDir: string; cache: string; out: 
     for (const side of ['occluders', 'footings', 'woods', 'grass', 'rests', 'pieces', 'emitters', 'openings', 'heights', 'stand', 'walls']) {
       const file = join(opts.manifestDir, `${m.scene}.${side}.json`);
       if (!existsSync(file)) continue;
+      const old = side === 'walls' ? staleWalls(m, readFileSync(file, 'utf8')) : [];
+      if (old.length) {
+        // the game then draws whole units, the ground blended, as a land without the file: more work, never a wrong picture
+        rmSync(join(opts.out, m.scene, 'walls.json'), { force: true });
+        lines.push(`painted ${m.scene}: walls.json NOT placed, ${old.join(', ')} changed since it was made: run pnpm painted:walls`);
+        continue;
+      }
       copyFileSync(file, join(opts.out, m.scene, `${side}.json`));
       lines.push(`painted ${m.scene}: ${side}.json placed (${statSync(file).size} bytes)`);
     }
