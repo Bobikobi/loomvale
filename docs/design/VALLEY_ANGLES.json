@@ -1,6 +1,6 @@
 {
  "generated_by": "pnpm valley:angles",
- "summary": "valley angles: 55 sprites, 3 measured (4 of 274 placements), 3 outside 24-36 degrees, 0 unclassified",
+ "summary": "valley angles: 54 sprites, 3 measured (4 of 272 placements), 3 outside 24-36 degrees, 0 unclassified",
  "range": {
   "lo": 24,
   "hi": 36,
@@ -11,8 +11,8 @@
   "placed": 4
  },
  "total": {
-  "sprites": 55,
-  "placed": 274
+  "sprites": 54,
+  "placed": 272
  },
  "by_class": {
   "upright-organic": {
@@ -32,8 +32,8 @@
    "placed": 73
   },
   "upright-solid": {
-   "sprites": 6,
-   "placed": 14
+   "sprites": 5,
+   "placed": 12
   },
   "flat-round": {
    "sprites": 3,
@@ -750,23 +750,8 @@
    "drawn_by": "rich-props-small.json"
   },
   {
-   "sprite": "core/props/sign_hanging",
-   "sheet": "content/kit/core/props/sign_hanging.png",
-   "kinds": [
-    "prop"
-   ],
-   "placed": 2,
-   "class": "upright-solid",
-   "pitch": null,
-   "band": null,
-   "fit": null,
-   "warn": [],
-   "verdict": "not measured",
-   "drawn_by": "-"
-  },
-  {
-   "sprite": "core/props/sign_hanging_r",
-   "sheet": "content/kit/core/props/sign_hanging_r.png",
+   "sprite": "core/props/sign_town",
+   "sheet": "content/kit/core/props/sign_town.png",
    "kinds": [
     "prop"
    ],
@@ -777,7 +762,7 @@
    "fit": null,
    "warn": [],
    "verdict": "not measured",
-   "drawn_by": "-"
+   "drawn_by": "sign-town.json"
   },
   {
    "sprite": "core/props/standing_stone",
