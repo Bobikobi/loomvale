@@ -95,6 +95,13 @@ export interface RoomKit {
 const WALL_FLATTEN = 450;
 const WALL_FLAT: readonly [number, number, number] = [96, 66, 44];
 
+/** `p` with each channel multiplied by `by` permille (clamped): the cool grey of the flagstones taken to the warmth of the houses' own light. */
+export function warm(p: Pix, by: readonly [number, number, number]): Pix {
+  const data = new Uint8ClampedArray(p.data);
+  for (let i = 0; i < data.length; i += 4) for (let c = 0; c < 3; c++) data[i + c] = Math.round((p.data[i + c]! * by[c]!) / 1000);
+  return { ...p, data };
+}
+
 /** `wall` with its pixels pulled toward WALL_FLAT by WALL_FLATTEN permille: whole numbers. */
 export function flattenWall(wall: Pix): Pix {
   const data = new Uint8ClampedArray(wall.data);
@@ -115,8 +122,8 @@ function pixAt(p: Pix, x: number, y: number): [number, number, number] | undefin
  */
 export const KIT_BASE = 'core/base-kit:';
 export const ROOM_CUTS = {
-  boards: { ref: 'tiles/planks', x: 12, y: 36 },
-  stone: { ref: 'tiles/ruin_floor', x: 24, y: 38 },
+  boards: { ref: 'tiles/planks', x: 12, y: 36, warm: [1000, 1000, 1000] },
+  stone: { ref: 'tiles/ruin_floor', x: 24, y: 38, warm: [1120, 980, 820] },
   wall: { ref: 'props/room_wall_left', x: 20, y: 60 },
   object: { ref: 'props/mushroom_crate', x: 0, y: 40, w: 13, h: 24 },
 } as const;
@@ -158,7 +165,7 @@ export function floorLight(x: number, r: number, w: number, hinge: 'l' | 'r'): n
   const far = w - 1 - hx;
   const inset = Math.floor(r * PATCH_NARROW);
   if (far < REVEAL_COLS + inset || hx < inset) return 0;
-  return Math.pow(1 - r / FLOOR_DEPTH, 1.2);
+  return Math.pow(1 - r / FLOOR_DEPTH, 0.9);
 }
 
 /**
@@ -196,7 +203,7 @@ export function insideAt(inside: readonly [number, number, number], x: number, y
 /** The warm light of a lit room, as an unlit image over the freed part of the opening: its alpha (0-255) at the sill on the floor strip, at the lintel, and at the foot of the back wall. */
 export const GLOW_FLOOR = 217;
 export const GLOW_TOP = 14;
-export const GLOW_WALL = 72;
+export const GLOW_WALL = 90;
 
 /**
  * One frame of the room's glow (RGBA, w x h, the lamp's colour `lamp`): clear over the leaf and over the SILL_ROWS rows of the threshold, and over the freed columns an alpha that is
