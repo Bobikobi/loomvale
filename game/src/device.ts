@@ -12,6 +12,8 @@ export const REFRESH_STEPS = [60, 90, 120, 144] as const;
 export const TIMER_FRAMES = 180;
 
 export type Tier = 'low' | 'mid' | 'high';
+/** The classes the telemetry may name (schema/src/s1.ts S1_GPU_CLASSES); the type is checked against the schema where the body is made (net/s1.ts). */
+export type GpuClass = 'software' | 'mobile' | 'integrated' | 'discrete' | 'unknown';
 
 export interface Device {
   tier: Tier;
@@ -24,6 +26,8 @@ export interface Device {
   /** frame time in ms of the world, 0 while not measured */
   p50: number;
   p95: number;
+  /** the coarse class of the graphics chip, from the renderer string read once above for the tier; the string itself is kept nowhere */
+  gpuClass: GpuClass;
 }
 
 /** The nearest step to a measured rate; anything under 75 Hz counts as 60. */
@@ -117,6 +121,57 @@ const HIGH_MEMORY = 6;
 /** A screen denser than this costs a phone more pixels to fill. */
 const DENSE_DPR = 3;
 
+const MOBILE_GPU = /adreno|mali|powervr|videocore|apple a\d/i;
+const DISCRETE_GPU = /nvidia|geforce|rtx|gtx|quadro|radeon rx|radeon pro|arc a\d|arc b\d/i;
+const INTEGRATED_GPU = /intel|uhd|iris|radeon\(tm\) graphics|radeon graphics|vega|apple m\d/i;
+
+/** A coarse class of the graphics chip from its renderer string: five values, never the string. Software first, then a phone part, a desktop card, an integrated chip. */
+export function gpuClassOf(gpu: string): GpuClass {
+  if (gpu === '') return 'unknown';
+  if (SOFTWARE_GPU.test(gpu)) return 'software';
+  if (MOBILE_GPU.test(gpu)) return 'mobile';
+  if (DISCRETE_GPU.test(gpu)) return 'discrete';
+  if (INTEGRATED_GPU.test(gpu)) return 'integrated';
+  return 'unknown';
+}
+
+/** The canvas by its pixel count in six steps (megapixels 0.3, 0.9, 2.1, 3.7, 8.3), so no exact size is ever sent. */
+export const SIZE_CLASSES = ['under-0.3mp', 'to-0.9mp', 'to-2.1mp', 'to-3.7mp', 'to-8.3mp', 'over-8.3mp'] as const;
+export function canvasClassOf(width: number, height: number): (typeof SIZE_CLASSES)[number] {
+  const mp = (width * height) / 1e6;
+  const at = [0.3, 0.9, 2.1, 3.7, 8.3].findIndex((edge) => mp < edge);
+  return SIZE_CLASSES[at < 0 ? 5 : at]!;
+}
+
+/** The upper edges in ms of the first 11 frame-time ranges; the twelfth is everything slower. 16.7 and 33.3 sit inside their ranges' edges on purpose: 60 and 30 Hz frames land by the middle of a range. */
+export const FRAME_EDGES_MS = [6, 8.4, 10, 12.5, 14.5, 18.5, 22, 28, 38, 60, 120] as const;
+
+/**
+ * Frames of play counted by time range: 12 counters, one increment a frame (a few compares, no allocation). It counts only what a player saw:
+ * `skip()` drops the next frame (the first one after the tab was hidden carries the hidden time) and `counting` is off outside play.
+ */
+export class FrameHistogram {
+  readonly counts = new Array<number>(FRAME_EDGES_MS.length + 1).fill(0);
+  total = 0;
+  private skipNext = false;
+
+  skip(): void {
+    this.skipNext = true;
+  }
+
+  push(ms: number): void {
+    if (this.skipNext) {
+      this.skipNext = false;
+      return;
+    }
+    if (!Number.isFinite(ms) || ms <= 0) return;
+    let i = 0;
+    while (i < FRAME_EDGES_MS.length && ms >= FRAME_EDGES_MS[i]!) i++;
+    this.counts[i]!++;
+    this.total++;
+  }
+}
+
 /** The tier of a device from its hardware: weak signals pull down, strong ones up, the rest is mid. */
 export function tierOf(hw: Hardware): Tier {
   if (WEAK_GPU.test(hw.gpu)) return 'low';
@@ -150,5 +205,5 @@ export function readDevice(): Device {
   };
   const headless = nav.webdriver === true || SOFTWARE_GPU.test(hw.gpu);
   const phone = typeof window !== 'undefined' && typeof window.matchMedia === 'function' && window.matchMedia('(pointer: coarse)').matches;
-  return { tier: tierOf(hw), headless, phone, refreshHz: 0, p50: 0, p95: 0 };
+  return { tier: tierOf(hw), headless, phone, refreshHz: 0, p50: 0, p95: 0, gpuClass: gpuClassOf(hw.gpu) };
 }

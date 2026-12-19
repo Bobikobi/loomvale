@@ -48,6 +48,13 @@ const once = (kind: string, key: string, path: string, body: unknown): void => {
   }
 };
 
+/** One session's frame counts: a class of machine, a class of canvas, 12 counts. Nothing else goes with it. */
+export interface FramesBody {
+  gpu: 'software' | 'mobile' | 'integrated' | 'discrete' | 'unknown';
+  size: 'under-0.3mp' | 'to-0.9mp' | 'to-2.1mp' | 'to-3.7mp' | 'to-8.3mp' | 'over-8.3mp';
+  hist: number[];
+}
+
 export const REPORTED_PREFIX = 's1.reported.';
 
 const reportedBefore = (id: string): boolean => {
@@ -65,6 +72,8 @@ export const s1 = {
   pickup: (id: string): void => once('pickup', id, 'pickup', { id }),
   /** once per step per session */
   stop: (step: string): void => once('stop', step, 'stop', { step }),
+  /** once per session: how many frames of play fell in each time range (player-frame-telemetry, CT-4) */
+  frames: (body: FramesBody): void => once('frames', 'session', 'frames', body),
   reported: reportedBefore,
   /** Sends one report for a record, ever for this browser. False when it was sent before or the text is empty. */
   report(id: string, text: string): boolean {

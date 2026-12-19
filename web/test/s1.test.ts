@@ -1,6 +1,6 @@
 // The stage-1 endpoints on a fake store (docs/team/GRUNT.md, item 17).
 import { describe, expect, it } from 'vitest';
-import { S1_RATE_LIMIT, s1Keys, s1Window } from '@game/schema/s1';
+import { S1_COUNTER_TTL_S, S1_RATE_LIMIT, s1Keys, s1Window } from '@game/schema/s1';
 import { handleS1, type S1Call, type S1Store } from '../src/s1/handler';
 
 class FakeStore implements S1Store {
@@ -13,6 +13,13 @@ class FakeStore implements S1Store {
     this.counts.set(key, n);
     if (n === 1) this.ttls.set(key, ttl);
     return n;
+  }
+  async incrbyMany(entries: readonly [string, number][], ttl: number) {
+    for (const [key, by] of entries) {
+      const n = (this.counts.get(key) ?? 0) + by;
+      if (!this.counts.has(key)) this.ttls.set(key, ttl);
+      this.counts.set(key, n);
+    }
   }
   async sadd(key: string, member: string, ttl: number) {
     this.sets.set(key, (this.sets.get(key) ?? new Set()).add(member));
@@ -113,5 +120,48 @@ describe('the stage-1 endpoints', () => {
   it('without a store a valid request is 503, an invalid one still 400', async () => {
     expect((await handleS1(null, call('visit', { id: 'core/berry' }))).status).toBe(503);
     expect((await handleS1(null, call('visit', { id: '' }))).status).toBe(400);
+  });
+
+  describe('frames (CT-4): one session\'s frame-time counts', () => {
+    const hist = [0, 0, 40, 900, 600, 200, 40, 10, 5, 3, 1, 1];
+    const body = { gpu: 'integrated', size: 'to-2.1mp', hist };
+
+    it('writes counters only, by one dimension each, every key with the counter lifetime', async () => {
+      const store = new FakeStore();
+      expect((await handleS1(store, call('frames', body))).status).toBe(204);
+      const keys = [...store.counts.keys()];
+      expect(store.counts.get(s1Keys.framesGpu('2026-W41', 'integrated'))).toBe(1);
+      expect(store.counts.get(s1Keys.framesSize('2026-W41', 'to-2.1mp'))).toBe(1);
+      expect(store.counts.get(s1Keys.framesHist('2026-W41', 'integrated', 3))).toBe(900);
+      // no zero bucket is written, and nothing crosses the class with the size
+      expect(store.counts.has(s1Keys.framesHist('2026-W41', 'integrated', 0))).toBe(false);
+      expect(keys.filter((k) => k.includes('integrated') && k.includes('to-2.1mp'))).toEqual([]);
+      for (const k of keys.filter((key) => !key.startsWith('s1:rl:'))) expect(store.ttls.get(k), k).toBe(S1_COUNTER_TTL_S);
+      // no list, set or report of the body is kept
+      expect(store.sets.size + store.reports.size).toBe(0);
+    });
+
+    it('refuses a free-text class, an exact size, a wrong count, an extra field and a nearly empty session', async () => {
+      const store = new FakeStore();
+      const bad = [
+        { ...body, gpu: 'NVIDIA GeForce RTX 4090' },
+        { ...body, size: '1920x1080' },
+        { ...body, hist: hist.slice(0, 11) },
+        { ...body, hist: [...hist, 1] },
+        { ...body, hist: hist.map(() => -1) },
+        { ...body, hist: hist.map(() => 1.5) },
+        { ...body, who: 'me' },
+        { ...body, hist: [1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0] },
+      ];
+      for (const b of bad) expect((await handleS1(store, call('frames', b))).status, JSON.stringify(b)).toBe(400);
+      expect(store.counts.size).toBe(0);
+    });
+
+    it('answers 429 over the rate limit and keeps the one-origin rule', async () => {
+      const store = new FakeStore();
+      expect((await handleS1(store, call('frames', body, { origin: 'https://other.example' }))).status).toBe(403);
+      for (let i = 0; i < S1_RATE_LIMIT; i++) await handleS1(store, call('frames', body));
+      expect((await handleS1(store, call('frames', body))).status).toBe(429);
+    });
   });
 });

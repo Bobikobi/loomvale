@@ -39,6 +39,11 @@ export function upstashStore(env: Record<string, string | undefined> = process.e
       const [n] = await redis.pipeline().incr(key).expire(key, ttlSeconds, 'NX').exec<[number, number]>();
       return n;
     },
+    async incrbyMany(entries, ttlSeconds) {
+      const pipe = redis.pipeline();
+      for (const [key, by] of entries) pipe.incrby(key, by).expire(key, ttlSeconds, 'NX');
+      await pipe.exec();
+    },
     async sadd(key, member, ttlSeconds) {
       await redis.pipeline().sadd(key, member).expire(key, ttlSeconds, 'NX').exec();
     },
