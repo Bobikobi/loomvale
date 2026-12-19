@@ -97,7 +97,7 @@ class Holes(unittest.TestCase):
 
     def test_head_pocket_is_counted_and_filled_but_the_staff_gap_is_not(self):
         a = self.head_frame()
-        src = np.zeros((128, 128, 4), np.uint8); src[..., :3] = PLATE   # a source that is all plate-like: gate h by colour alone reads 0; src[..., 3] = 255
+        src = np.zeros((128, 128, 4), np.uint8); src[..., :3] = PLATE; src[..., 3] = 255   # a source that is all plate-like: gate h by colour alone reads 0
         self.assertEqual(int(gates.enclosed_clear(a).sum()), 0, "the band is joined to the outside: not enclosed")
         self.assertEqual(gates.holes([a], [src], PLATE), [0], "without --head-check the pocket is invisible to the colour test: that is the fault")
         n = gates.holes([a], [src], PLATE, head=True)[0]
@@ -110,6 +110,38 @@ class Holes(unittest.TestCase):
         clean = self.head_frame(notch=False)
         self.assertEqual(gates.holes([clean], [src], PLATE, head=True), [0])
         self.assertEqual(groundcut.fill_head(clean)[1], 0)
+
+    def test_head_dot_enclosed_in_plate_coloured_hair_is_counted_and_filled(self):
+        """The 1-3 px dots of Maru from behind: enclosed, source plate-like, so gate h by colour called them explained."""
+        a = self.head_frame(notch=False)
+        a[40, 64, 3] = 0
+        a[41:43, 60, 3] = 0
+        src = np.zeros((128, 128, 4), np.uint8); src[..., :3] = PLATE; src[..., 3] = 255
+        self.assertEqual(gates.holes([a], [src], PLATE), [0])
+        self.assertEqual(gates.holes([a], [src], PLATE, head=True), [3])
+        out, k = groundcut.fill_head(a)
+        self.assertEqual(k, 3)
+        self.assertEqual(gates.holes([out], [src], PLATE, head=True), [0])
+
+    def test_head_fill_takes_paint_from_the_source(self):
+        """An eye white the key took (the source there is paint, not plate) comes back in its own colour; plate-like hair takes its neighbours'."""
+        a = self.head_frame(notch=False)
+        a[44, 60, 3] = 0; a[44, 68, 3] = 0
+        src = np.zeros((128, 128, 4), np.uint8); src[..., :3] = PLATE; src[..., 3] = 255
+        src[44, 60, :3] = (250, 250, 250)                           # white of an eye: paint
+        out, k = groundcut.fill_head(a, src, PLATE)
+        self.assertEqual(k, 2)
+        self.assertEqual(tuple(out[44, 60]), (250, 250, 250, 255))
+        self.assertEqual(tuple(out[44, 68]), (190, 188, 184, 255))   # grey hair: the neighbours' colour
+
+    def test_head_fill_pulls_the_keys_bright_edge_back_to_the_source(self):
+        a = self.head_frame(notch=False)
+        a[40, 64, 3] = 0
+        a[40, 65, :3] = (255, 255, 255)                              # the matte's bright pixel beside the taken-out dot
+        src = np.zeros((128, 128, 4), np.uint8); src[..., :3] = PLATE; src[..., 3] = 255
+        out, k = groundcut.fill_head(a, src, PLATE, paint=False)
+        self.assertEqual(tuple(out[40, 65, :3]), PLATE)
+        self.assertEqual(out[40, 64, 3], 255)
 
     def test_no_holes_when_gap_reaches_the_border(self):
         rgb = sheet(); a = on128(rgb); a[24:104, 34:94, 3] = 255; a[24 + 40:24 + 60, 34 + 15:34 + 19, 3] = 0

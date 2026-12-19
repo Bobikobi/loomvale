@@ -199,12 +199,6 @@
       "source": "content/core/items/goods.json:57"
     },
     {
-      "id": "raw_meat",
-      "what": "slab of raw red meat with a small bone",
-      "class": "pickup",
-      "source": "content/core/items/goods.json:79"
-    },
-    {
       "id": "small_bones",
       "what": "three small pale bones crossed in a little pile",
       "class": "pickup",

@@ -282,13 +282,13 @@
         "h": 64,
         "density": 4,
         "ramps": [
-          "wood",
-          "green",
-          "moss"
+          "rust",
+          "bark",
+          "green"
         ],
         "source": {
-          "spec": "tools/kit-gen/rich-items.json",
-          "manifest": "tools/kit-gen/rich-wave.manifest.jsonl:15"
+          "spec": "tools/kit-gen/item-pictures-w1.json",
+          "manifest": "tools/kit-gen/item-pictures.manifest.jsonl:1"
         }
       },
       "items/herb-tea": {
@@ -340,11 +340,12 @@
         "h": 64,
         "density": 4,
         "ramps": [
-          "fire"
+          "fire",
+          "wood"
         ],
         "source": {
-          "spec": "tools/kit-gen/rich-items.json",
-          "manifest": "tools/kit-gen/rich-wave.manifest.jsonl:24"
+          "spec": "tools/kit-gen/item-pictures-w1.json",
+          "manifest": "tools/kit-gen/item-pictures.manifest.jsonl:2"
         }
       },
       "items/pottery-shard": {
@@ -353,12 +354,13 @@
         "h": 64,
         "density": 4,
         "ramps": [
-          "grey",
-          "water"
+          "rust",
+          "bark",
+          "wood"
         ],
         "source": {
-          "spec": "tools/kit-gen/rich-items.json",
-          "manifest": "tools/kit-gen/rich-wave.manifest.jsonl:25"
+          "spec": "tools/kit-gen/item-pictures-w1.json",
+          "manifest": "tools/kit-gen/item-pictures.manifest.jsonl:3"
         }
       },
       "items/stew-scrap": {
@@ -419,11 +421,12 @@
         "density": 4,
         "ramps": [
           "grey",
-          "wood"
+          "wood",
+          "rust"
         ],
         "source": {
-          "spec": "tools/kit-gen/rich-items.json",
-          "manifest": "tools/kit-gen/rich-wave.manifest.jsonl:35"
+          "spec": "tools/kit-gen/item-pictures-w1.json",
+          "manifest": "tools/kit-gen/item-pictures.manifest.jsonl:4"
         }
       },
       "items/log": {
@@ -10557,6 +10560,36 @@
           "wood",
           "bark"
         ]
+      },
+      "items/raw-meat": {
+        "file": "items/raw-meat.png",
+        "w": 64,
+        "h": 64,
+        "density": 4,
+        "ramps": [
+          "red",
+          "skin",
+          "linen"
+        ],
+        "source": {
+          "spec": "tools/kit-gen/item-pictures-w1.json",
+          "manifest": "tools/kit-gen/item-pictures.manifest.jsonl:5"
+        }
+      },
+      "items/hare-hide": {
+        "file": "items/hare-hide.png",
+        "w": 64,
+        "h": 64,
+        "density": 4,
+        "ramps": [
+          "bark",
+          "wood",
+          "linen"
+        ],
+        "source": {
+          "spec": "tools/kit-gen/item-pictures-w1.json",
+          "manifest": "tools/kit-gen/item-pictures.manifest.jsonl:6"
+        }
       }
     },
     "ramps": [
