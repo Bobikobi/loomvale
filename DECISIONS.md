@@ -7199,3 +7199,9 @@ Measured, town, order A B B A: fill ms a frame 4.64, 2.61, 3.08, 7.05 (the last 
 - **Floor pick (owner, 19.12):** tiles for Pell's house (frame: sheets13, tiles left); boards kept as an option for other houses, in the drafts store.
 - **Why:** a drawn room reads at 1:1; the wall lands at 0.7 of the house's plaster after the day light.
 - **Retry when:** the room reads wrong at 1:1. Villagers do not use doors yet. Model: Sonnet 5.5 · Tree: none.
+
+## 2026-12-20 ✅ The server accepts `arrange` and `sort`: a strict shape, the kernel as the judge (public #1255)
+- **Found:** `isAction` had no case for either, so a signed-in player's every move in the bag window got a 400 and was undone; production v0.1.21 sends neither, so nobody saw it. Not a regression.
+- **Chosen:** `arrange` is two spots (two whole numbers each) and nothing else, `sort` is `t` alone. Whether a spot lies on the bag, and what stands there, stays the kernel's refusal (409). The same `/action` path, version, clock and body limit as any action. No rate limit of its own: `/action` has none for any action.
+- **Opening:** the phone's log goes through `isAction` too, so an opening with an arrange row no longer starts the account fresh.
+- **Retry when:** a bag action costs time or writes a row a refusal does not. Model: Claude Sonnet 5.5 · Tree: none.
