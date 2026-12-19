@@ -7156,3 +7156,9 @@ Measured, town, order A B B A: fill ms a frame 4.64, 2.61, 3.08, 7.05 (the last 
 - **Found:** the woman's die back, left and front pass a and b and fail c by construction: c holds the first and last frame to the stance (68), and a death ends lying (35, 37 high) or kneeling (53). `--bend` never frees the last frame.
 - **Done:** `--ends-low`: the last frame must be the lowest within 2 px, lower than the stance by more than the bar, on the sole line; no frame taller than the stance plus the bar. Five selftest cases, a standing clip fails.
 - **Result:** die back, left and front pass c; the front only kneels (53), which the rule cannot tell from lying: redraw owed. Down stays on `--bend`. Model: Claude Sonnet 5.5 · Tree: none.
+
+## 2026-12-19 ✅ A leafy bush sways in leaf clumps cut from its own pixels: one sprite, a frame per combination of leans (track #1310, step 1b)
+- **Was:** a bush swayed as one sheared block. **Now:** 25 two-clump and 7 three-clump bushes, each clump on the one gust with a lag of 0.25 to 0.6 s; `hold=noclumps` is today's.
+- **Evidence:** rest frame and all-clumps-at-+1/-1 equal today's wind-sheet frames, 0 px (control 0); neighbour phase correlation 0.46 to 0.59 (bar 0.30 to 0.85); 9.2 MB of sheets for 24 bushes; a unit test finds no gap pixel in any combination.
+- **Limit:** a change is 1 art px = 3 screen px; a bush of lean 2 today leans 1 per clump. Whether it reads as alive is the owner's to judge.
+- **Retry when:** the mesh spike (branch `spike/valley-bush-mesh`) passes its three numbers: lean goes by the screen pixel and the baked frames leave. Model: Claude Sonnet 5.5 · PR #1543.
