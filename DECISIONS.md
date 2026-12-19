@@ -7130,12 +7130,6 @@ Measured, town, order A B B A: fill ms a frame 4.64, 2.61, 3.08, 7.05 (the last 
 - **Result:** R1's shade is 46 / 54 / 64 levels darker at 9:00 / 13:00 / 17:00; 18951 relief px changed, 0 outside the flights.
 - **Why:** the first bar (tread minus riser 12 to 45) was already exceeded 2-3 times by the paint; the suns stand south and west, so no cast shade exists.
 - **Retry when:** a flight is redrawn. Model: Sonnet 5.5. Link: #1511.
-
-## 2026-12-19 ✅ A body's outline, its shadow's key and its texture stay while only what stands in front of it moves (speed sweep)
-- **Tried:** the night pool keyed a body's raster and shadows by its place with its covers in it, so whoever passed in front of a tree had its outline laid again and, through the shadow's key, the light's box filled again. Now the key without the covers (`keyHead`) holds for the raster, the shadow's key and the slot (`casterSlots`); the covers are taken out after, as before.
-- **Result:** counted on the camp walk before the change: 2.0 of 4.1 rasters a frame came out as they were (0.78 ms), 0.3 light boxes (0.31 ms), so up to 1.1 ms a frame, with the counter on and by day. `pool-outline-kept.test.ts`: 39 frames of a walk stamp what a pool that kept nothing stamps.
-- **Why:** proven for the cause (the count and the code); the saving is an estimate until a timed night run. The contact is made again with the same shade 0.14 times a frame (0.11 ms): left, too small for a key of its own.
-- **Retry when:** a body's raster comes to read its covers. Model: Opus 5.5.
 ## 2026-12-19 ✅ At night the empty part of the light pictures is neither filled nor drawn (speed sweep)
 - **Was:** on the painted land three whole-view pictures were drawn each night frame: the light layer's `pools` (always empty there), its `heads` (the glows) and the pool's black first fill.
 - **Now:** `pools` is skipped while no light uses it, `heads` is cropped to one box round all glows, and the black fill covers one box round the lit places. `hold=wholelights` is the old way in the same build.
@@ -7147,3 +7141,9 @@ Measured, town, order A B B A: fill ms a frame 4.64, 2.61, 3.08, 7.05 (the last 
 - **Result:** lit share inside the shadow's outline (flicker +-5 points), below a fire: off 0 / b 38 / c 51 %; at its left: 0 / 13 / 6 %. Neither reads as holes.
 - **Why:** the night shadow is a small patch taken out of the pool, about 1/3 tile even beside a ground fire, not a long cast shadow.
 - **Retry when:** a long cast shadow from a near flame exists. Tag `attempt/2026-12-skeleton-shadow-holes`. Model: Sonnet 5.5.
+
+## 2026-12-19 ✅ A body's outline, its shadow's key and its texture stay while only what stands in front of it moves (speed sweep)
+- **Tried:** the night pool's key for a body's raster and shadows held its covers, so whoever passed in front of a tree had its outline laid again and the light's box filled again. The key without the covers (`keyHead`) now holds for the raster, the shadow and the slot.
+- **Result:** counted before the change, camp walk by day: 2.0 of 4.1 rasters and 0.3 light boxes a frame were made again the same, at most 1.1 ms. `pool-outline-kept.test.ts`: 39 frames equal to a pool that kept nothing.
+- **Why:** the cause is proven; the saving is an estimate until a timed night run.
+- **Retry when:** a body's raster comes to read its covers. Model: Opus 5.5. Link: #1518.
