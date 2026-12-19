@@ -97,7 +97,7 @@ class Holes(unittest.TestCase):
 
     def test_head_pocket_is_counted_and_filled_but_the_staff_gap_is_not(self):
         a = self.head_frame()
-        src = np.zeros((128, 128, 4), np.uint8); src[..., :3] = PLATE   # a source that is all plate-like: gate h by colour alone reads 0; src[..., 3] = 255
+        src = np.zeros((128, 128, 4), np.uint8); src[..., :3] = PLATE; src[..., 3] = 255   # a source that is all plate-like: gate h by colour alone reads 0
         self.assertEqual(int(gates.enclosed_clear(a).sum()), 0, "the band is joined to the outside: not enclosed")
         self.assertEqual(gates.holes([a], [src], PLATE), [0], "without --head-check the pocket is invisible to the colour test: that is the fault")
         n = gates.holes([a], [src], PLATE, head=True)[0]
