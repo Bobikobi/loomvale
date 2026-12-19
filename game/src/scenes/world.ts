@@ -1801,11 +1801,15 @@ export class WorldScene extends Phaser.Scene {
     const maps = app.painted?.baseMode && this.pool && spr.visible && night && !this.noKitNormals ? (this.normals ??= new NormalMaps(this.textures, this.b.sprites)).of(spr.texture.key) : undefined;
     // by day a fire is not shaded by the sun: its flame is a light, and it shows as drawn (218 by day had dropped to 171 under the sun, 4b)
     if (!maps?.glow) {
-      if (this.firesLit.delete(spr)) spr.setLighting(false);
+      if (this.firesLit.delete(spr)) {
+        spr.setLighting(false);
+        this.pool?.invalidateSheetLighting(spr.texture.key);
+      }
       return false;
     }
     if (!spr.lighting) {
       spr.setLighting(true);
+      this.pool?.invalidateSheetLighting(spr.texture.key);
       this.firesLit.add(spr);
       // it stands under the pool from now: listed at once as a caster, not after the kit's list is next made (the pool would lift it as ground till then)
       this.kitInView = undefined;
