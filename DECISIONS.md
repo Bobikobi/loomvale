@@ -7058,3 +7058,9 @@ On the 1200-leg sweep (face shove as base) the mend that picks the way round a t
 
 The first oak ([19,13]) was never felled on the painted ground: the walker stops on [19,12], inside the solid rubble `core/knight`. `moveTo` accepts it by the kit-feet rule (0.46.0, #1013), but `checkAt` judged the same tile by the whole-tile rule and refused 'You cannot stand there.' (a toast, no work); the e2e dump showed only layers, so v0.1.19 to v0.1.21 held on it.
 `checkAt` now takes `walkableFor(b, true)` for all its callers (gather, dig, craft, feed, kindle, board, shops, quests, camps, visit, packs, dress, hunt checks): none stands on the tile it acts on, and the fire's own tile, landing, throws and `standBy` keep the whole-tile rule. Evidence: `kernel/test/gather-standing.test.ts` red before (the oak, and the sweep beside every resource), green after. **Retry when:** a building or placing action needs the whole tile. Model: Sonnet 5.5.
+
+## 2026-12-19 ✅ The foot shade of the painted pieces asks only the feet in a shadow's own columns, and the cast sun is kept for its minute (speed sweep)
+- **Was:** once a game minute `shadeObjects` tested all 653 x 653 pieces and the sun table was read and sorted again for every low piece: 5.5-13 ms on one frame, median (CPU profiles, 16-17.12).
+- **Now:** the feet are sorted by column once (`painted-foot-shade.ts`). Valley: 408,036 pairs a minute before, 13,314 after.
+- **Same picture:** equal feet and tints at all 1,440 minutes, on the valley and a made land (`painted-foot-shade.test.ts`).
+- **Open:** frame time in the browser, not measured yet. **Retry when:** pieces start to move (the sort is made once). Model: Opus 5.5.
