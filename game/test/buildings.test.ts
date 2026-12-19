@@ -49,7 +49,7 @@ describe('buildings name themselves (#1517)', () => {
 
   test('the town sign stands on the grass at the top of the stairs, right of the stairs, on row 4 above the wall, whole and in no one\'s way', () => {
     const signs = bundle.map.props.filter((p) => p.sign !== undefined);
-    expect(signs.map((p) => [p.sprite, p.x, p.y, p.solid])).toEqual([['core/base-kit:props/sign_town', 20, 4, true]]);
+    expect(signs.map((p) => [p.sprite, p.x, p.y, p.solid])).toEqual([['core/base-kit:props/sign_town', 19, 4, true]]);
     const sign = signs[0]!;
     // the wall's top edge is row 5; the sign's foot is on row 4, so the whole sign stands above it, in the town, right of the stairs (x 17)
     expect(sign.y).toBeLessThan(5);

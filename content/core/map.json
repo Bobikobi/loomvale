@@ -1200,7 +1200,7 @@
         "solid": true,
         "sign": "core/town-square",
         "id": "core/town-sign",
-        "x": 20,
+        "x": 19,
         "y": 4
       },
       {
