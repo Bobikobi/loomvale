@@ -35,11 +35,14 @@ class PartMasks(unittest.TestCase):
 
 class GateG(unittest.TestCase):
     def test_wrap_step_is_left_out(self):
-        d = tempfile.mkdtemp()
+        with tempfile.TemporaryDirectory() as d:
+            self._gate(d)
+
+    def _gate(self, d):
         for i in range(12):
             a = np.zeros((128, 128, 4), np.uint8)
             a[40:113, 60:70] = (200, 120, 60, 255)
-            k = (i % 6) if i < 6 else (i % 6)
+            k = i % 6
             x = 20 + (k % 4) * 12 if k < 4 else 20
             a[113:118, x:x + 6] = (90, 60, 40, 255)
             Image.fromarray(a).save(f'{d}/f{i:02d}.png')
@@ -48,6 +51,16 @@ class GateG(unittest.TestCase):
         j = json.loads(Path(A.out).read_text())
         self.assertEqual(len(j['runs']['near 0-3']['steps_art']), 3)
         self.assertIn('wrap_step_left_out_raw', j['runs']['near 0-3'])
+        self.assertNotIn(j['runs']['near 0-3']['wrap_step_left_out_raw'], [x / sidejog.F.GAME_SCALE for x in j['runs']['near 0-3']['steps_art']])
+        self.assertEqual(j['verdict'], 'PASS')
+
+    def test_stalled_step_fails_without_crashing(self):
+        with tempfile.TemporaryDirectory() as d:
+            for i in range(12):
+                a = np.zeros((128, 128, 4), np.uint8); a[40:113, 60:70] = (200, 120, 60, 255); a[113:118, 20:26] = (90, 60, 40, 255)
+                Image.fromarray(a).save(f'{d}/f{i:02d}.png')
+            class A: frames = d; out = None
+            self.assertEqual(sidejog.gate_g(A), 1)
 
 
 if __name__ == '__main__':

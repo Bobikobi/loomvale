@@ -12,7 +12,7 @@
         the lower is the shorts; then the hair's shade colour is held to --hair-share of the hair pixels (strands, not a cap), most-surrounded pixels first.
   audit CHARS_DIR [GLOB] --idle NAME --top-rgb ...  : per sheet, per part, the main ramp share beside the idle's (top: px of the top colour a frame; shorts: the
       commonest of the dark ramp in the rows under the top; hair: the two hair colours), FLAG where the top's px a frame is under 40 % of idle's, or the shorts'
-      or the hair's main ramp differs. A proxy: it is read, not obeyed.
+      or the hair's main ramp differs, and NOT-HERS where the hair colour covers more than --hair-max px a sheet or no top colour shows (another body: the second yes of "valley-ready"). A proxy: it is read, not obeyed.
   gate-g FRAMES_DIR [OUT.json] : gate (g) on the planted poses only (near foot poses 0-3, far foot 6-9 of the 12-pose rig); footspeed follows the cycle round, so
       the last step of each run (last pose back to the first, the WRAP step, about three strides) is left out here by code.
 Python 3, numpy and Pillow only; the rig order and the poses it names planted are the side jog's (docs in this folder's README, "Side jog").
@@ -57,16 +57,27 @@ def top_mask(a):
     return lab == bl[0][1]
 
 
-def scale_cell(im, s, ground=120):
+def scale_cell(im, s, ground=None):
+    """Scaled by s about the cell's own lowest opaque row (or `ground`, a row to stand every cell on), centred on its own x."""
     a = np.array(im); ys, xs = np.nonzero(a[..., 3] > 0); box = (xs.min(), ys.min(), xs.max() + 1, ys.max() + 1); c = im.crop(box)
+    ground = box[3] - 1 if ground is None else ground
     c = c.convert('RGBa').resize((max(1, round(c.width * s)), max(1, round(c.height * s))), Image.LANCZOS).convert('RGBA')
-    cx = (box[0] + box[2]) / 2; o = Image.new('RGBA', im.size, (0, 0, 0, 0)); o.paste(c, (int(round(cx - c.width / 2)), ground + 1 - c.height), c); return o
+    cx = (box[0] + box[2]) / 2; o = Image.new('RGBA', im.size, (0, 0, 0, 0)); o.alpha_composite(c, (max(0, int(round(cx - c.width / 2))), max(0, ground + 1 - c.height))); return o
 
 
 def meas(a):
     m = a[..., 3] >= 128; ys, xs = np.where(m); top, bot = ys.min(), ys.max(); H = bot - top + 1
     lx = np.where(m[bot - 1:bot + 1].any(0))[0]
     return H, float(lx.mean()), float(np.where(m[top:top + max(3, H // 10)].any(0))[0].mean()), float(np.where(m[top + int(.50 * H):top + int(.58 * H)].any(0))[0].mean())
+
+
+def shift(a, s):
+    """The cell moved s px sideways, what leaves the frame is cut, not wrapped."""
+    o = np.zeros_like(a)
+    if s > 0: o[:, s:] = a[:, :-s]
+    elif s < 0: o[:, :s] = a[:, -s:]
+    else: o[:] = a
+    return o
 
 
 def bar_raw(fit=1.0):
@@ -79,11 +90,15 @@ def search_shifts(B, reach=3, spread_max=1.8):
     def group(idx):
         ok = []
         for sh in itertools.product(range(-reach, reach + 1), repeat=4):
-            st = F.steps([np.roll(B[i], s, axis=1) for i, s in zip(idx, sh)])[:-1]
+            st = F.steps([shift(B[i], s) for i, s in zip(idx, sh)])[:-1]
             if len(st) != 3: continue
             ab = [abs(x) for x in st]
             if min(ab) >= bar and max(ab) / min(ab) <= spread_max and (all(x > 0 for x in st) or all(x < 0 for x in st)): ok.append(sh)
         return ok
+    cache = {}
+    def MC(i, d):
+        if (i, d) not in cache: cache[(i, d)] = meas(shift(B[i], d))
+        return cache[(i, d)]
     g1, g2 = group(NEAR), group(FAR)
     if not g1 or not g2: raise SystemExit("no whole-pixel placement keeps gate (g)'s bar at this scale: scale less")
     best = None
@@ -91,7 +106,7 @@ def search_shifts(B, reach=3, spread_max=1.8):
         for b in g2:
             sh = [0] * 12; sh[0:4] = a; sh[6:10] = b
             sh[4] = sh[5] = int(round(0.5 * (sh[3] + sh[6]))); sh[10] = sh[11] = int(round(0.5 * (sh[9] + sh[0])))
-            Mn = [meas(np.roll(B[i], sh[i], axis=1)) for i in range(12)]
+            Mn = [MC(i, sh[i]) for i in range(12)]
             c = np.ptp([m[2] / m[0] for m in Mn]) + np.ptp([m[3] / m[0] for m in Mn])
             if best is None or c < best[0]: best = (c, sh, Mn)
     return best
@@ -107,11 +122,13 @@ def finish(a):
     if not has.any(): raise SystemExit("the top colour is not in the kit palette")
     palnb = pal[~has]; os.makedirs(a.out, exist_ok=True)
     for i, img in enumerate(B):
-        img = np.roll(img, sh[i], axis=1); top = top_mask(img); k = PC.kit_frame(img.copy(), palnb)
+        img = shift(img, sh[i]); top = top_mask(img); k = PC.kit_frame(img.copy(), palnb)
         lum = img[..., :3].astype(float) @ [0.3, 0.59, 0.11]
         inner = top & (k[..., 3] == 255) & ~(k[..., :3] == np.array(PC.INK, np.uint8)).all(-1)
+        if not inner.any(): raise SystemExit(f'cell {i}: the top has no opaque non-ink pixel after the kit step')
         sel = inner & (lum >= np.quantile(lum[inner], HIDE_SHARE)); k[sel, :3] = top_rgb
-        o = (k[..., :3] == H1).all(-1) & (k[..., 3] == 255); r = (k[..., :3] == H2).all(-1) & (k[..., 3] == 255)
+        ys_ = np.nonzero((k[..., 3] == 255).any(1))[0]; head = np.zeros(k.shape[:2], bool); head[ys_.min():ys_.min() + int(0.3 * (ys_.max() - ys_.min() + 1))] = True   # hair is counted in the head rows only
+        o = (k[..., :3] == H1).all(-1) & (k[..., 3] == 255) & head; r = (k[..., :3] == H2).all(-1) & (k[..., 3] == 255) & head
         while r.sum() > a.hair_share * (r.sum() + o.sum()):
             p = np.pad(r, 1); nb = sum(p[1 + dy:p.shape[0] - 1 + dy, 1 + dx:p.shape[1] - 1 + dx].astype(int) for dy in (-1, 0, 1) for dx in (-1, 0, 1) if dy or dx)
             ys, xs = np.nonzero(r); j = max(range(len(ys)), key=lambda q: (nb[ys[q], xs[q]], -ys[q], -xs[q]))
@@ -122,17 +139,18 @@ def finish(a):
 
 def gate_g(a):
     A = [np.array(Image.open(f).convert('RGBA')) for f in sorted(glob.glob(a.frames + '/f*.png'))]
-    bar = F.PACE_WALK / F.POSES_PER_S_MAX; k = F.GAME_SCALE; runs = {}; real = []
+    bar = F.PACE_WALK / F.POSES_PER_S_MAX; k = F.GAME_SCALE; runs = {}; real = []; signed = []
     for name, idx in (('near 0-3', NEAR), ('far 6-9', FAR)):
-        st = [abs(x) for x in F.steps([A[i] for i in idx])]
-        runs[name] = {'steps_art': [round(x * k, 2) for x in st[:-1]], 'wrap_step_left_out_raw': st[-1]}; real += st[:-1]
+        st = F.steps([A[i] for i in idx])
+        runs[name] = {'steps_art': [round(abs(x) * k, 2) for x in st[:-1]], 'wrap_step_left_out_raw': abs(st[-1])}; real += [abs(x) for x in st[:-1]]; signed.append(st[:-1])
     art = [x * k for x in real]; why = []
     if min(art) < bar: why.append('step')
     if float(np.median(art)) < bar: why.append('median')
-    if max(art) / min(art) > F.SPREAD_MAX: why.append('spread')
+    if min(art) <= 0 or max(art) / min(art) > F.SPREAD_MAX: why.append('spread')
     if any(x < F.MIN_STEP for x in real): why.append('stall')
+    if any(not (all(x > 0 for x in r) or all(x < 0 for x in r)) for r in signed): why.append('direction')
     out = {'gate': 'g (planted poses only, wrap step dropped by code)', 'verdict': 'FAIL' if why else 'PASS', 'why': why, 'bar_art_px_per_pose': round(bar, 2),
-           'min_art': round(min(art), 2), 'max_art': round(max(art), 2), 'spread': round(max(art) / min(art), 2), 'runs': runs}
+           'min_art': round(min(art), 2), 'max_art': round(max(art), 2), 'spread': round(max(art) / min(art), 2) if min(art) > 0 else None, 'runs': runs}
     print(json.dumps(out))
     if a.out: json.dump(out, open(a.out, 'w'), indent=1)
     return 0 if not why else 1
@@ -145,10 +163,9 @@ def audit(a):
     rows = {}
     for p in sorted(set(glob.glob(f'{a.chars}/{a.glob}')) | {f'{a.chars}/{a.idle}.png'}):
         s = np.array(Image.open(p).convert('RGBA'))
-        if s.shape[0] != 128: continue
-        n = s.shape[1] // 128; tb = []; sh = np.zeros(len(dark), int); hh = np.zeros(2, int)
+        Wd = s.shape[0]; n = s.shape[1] // Wd; tb = []; sh = np.zeros(len(dark), int); hh = np.zeros(2, int)
         for i in range(n):
-            f = s[:, i * 128:(i + 1) * 128]; b = eq(f, top); tb.append(int(b.sum())); ys = np.nonzero(b.any(1))[0]
+            f = s[:, i * Wd:(i + 1) * Wd]; b = eq(f, top); tb.append(int(b.sum())); ys = np.nonzero(b.any(1))[0]
             if len(ys):
                 for q, c in enumerate(dark): sh[q] += int(eq(f[ys.max() + 3:ys.max() + 14], c).sum())
             hh += [int(eq(f, H1).sum()), int(eq(f, H2).sum())]
@@ -158,6 +175,7 @@ def audit(a):
         fl = []
         if b < 0.4 * ref[0]: fl.append('TOP-LOW')
         if sh.sum() > 50 and int(np.argmax(sh)) != int(np.argmax(ref[1])): fl.append('SHORTS-RAMP')
+        if hh[0] > a.hair_max or b < 10: fl.append('NOT-HERS')
         if hh.sum() and abs(hh[1] / hh.sum() - ref[2][1] / max(1, ref[2].sum())) > 0.15: fl.append('HAIR-SHARE')
         print(f'{k:28s} n{n:3d} top {b:5.0f} shorts {tuple(int(x) for x in sh)} hair {tuple(int(x) for x in hh)} {" ".join(fl)}')
 
@@ -169,6 +187,7 @@ def main():
     p = sub.choices['finish']; p.add_argument('cells'); p.add_argument('out'); p.add_argument('--kit', required=True); p.add_argument('--palette', required=True)
     p.add_argument('--scale', type=float, required=True); p.add_argument('--hair-share', type=float, default=0.25)
     p = sub.choices['audit']; p.add_argument('chars'); p.add_argument('glob', nargs='?', default='*.png'); p.add_argument('--idle', required=True)
+    p.add_argument('--hair-max', type=int, default=1100, help="a sheet with more hair-colour px than this is another body (the man's skin is the hair's orange): the second yes of 'valley-ready'")
     p.add_argument('--dark', default='42,24,16;61,38,24;90,53,40', help="the shorts' dark ramp, r,g,b;r,g,b;...")
     p = sub.add_parser('gate-g'); p.add_argument('frames'); p.add_argument('out', nargs='?')
     a = ap.parse_args()
