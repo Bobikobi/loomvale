@@ -25,7 +25,7 @@ import { type GradeRow, type GradeTop, gradeTopOf } from './grade-shader';
 import { type HerLight, type HerSun, herSuns } from './her-shadow';
 
 import { CASTER_LIGHT, FLAME_LEVELS, type Hand, PAINTED_LIGHTS, PAINTED_POOL, type PaintedLightKind, flameLevel, lampOf, lightNow, paintedPoolTexel, poolGain, poolRadiusArt, poolTexelValue } from './light';
-import { type ContactFoot, contactFoot, keepKeyOf, type BodyLight, type ReadyLight, bodyTexels, type CasterCover, type CasterLight, type CasterRaster, type CasterView, type SheetMaps, casterKey, casterLut, casterShadeHeight, casterSlots, contactFeet, contactGrid, coverCaster, type HerShade, herShade, rimOf, bodyKeep, standsIn, lightBody, liftTable, rasterCaster, readyLights, shadeGroups, shadeLut, shadePatch, steadyKeyFor, steadyLights } from './pool-casters';
+import { type ContactFoot, contactFoot, keepKeyOf, type BodyLight, type ReadyLight, bodyTexels, type CasterCover, type CasterLight, type CasterRaster, type CasterView, type SheetMaps, casterKey, casterLut, casterShadeHeight, casterSlots, contactFeet, contactGrid, coverCaster, type HerShade, herShade, rimOf, bodyKeep, standsIn, lightBody, liftTable, rasterCaster, readyLights, shadeGroups, shadeLut, shadePatch, steadyKeyFor, steadyLights, lightChange } from './pool-casters';
 import { type Standing, FACE_SHARE, bayerAt, facingShare, facingStep } from './standing';
 
 /** Art pixels a world unit: the pool's grid, which the scene reads too (which bodies a light reaches, pool-casters.ts `bodiesInReach`). */
@@ -368,6 +368,12 @@ export class PaintedPool {
   /** a proof rig's switch: on each redraw, count which part of the draw key moved (rd* counters) */
   why = false;
   private drawnParts: string[] = [];
+  /**
+   * A proof rig's tally under `why` (the page's `?why`): each time a body is lit again, the cause (new, place = its frame, pose or covers, a light's reach / move / radius / gain, the grade, the shades it stands in,
+   * other) with how many fills and how many ms the fills took, in all and per body (its sheet, `sheet|cause`). A body that moves reads the lights as they burn now, so a flame's step is a `gain` or a `radius`.
+   */
+  readonly fillWhy: Record<string, [number, number]> = {};
+  private readonly fillWas = new Map<number, { place: string; light: string; shade: string }>();
 
   constructor(scene: Phaser.Scene, depth: number) {
     this.scene = scene;
@@ -734,12 +740,14 @@ export class PaintedPool {
             const tf = performance.now();
             ct = this.fillCaster(slots[c]!, cs, casterKeys[c]!, sKey, steady.all, steadyLuts!, world.bodyTop ?? world.base, top, landOx, landOy, on, baseKey);
             this.counters.fillSteadyMs += performance.now() - tf;
+            if (this.why && !fresh) this.tallyFill(slots[c]!, cs.key, casterKeys[c]!, lightKey, shadePart, performance.now() - tf, 'steady:');
           }
         } else {
           const tf = performance.now();
           const full = `${lightsKey}${shadeKey}`;
           const y0 = Math.floor((v.by - landOy) * ART);
-          const part = live ? `${steadyKeyFor(live, { x0: at.x, x1: at.x + at.w, y0, y1: y0 + Math.ceil(v.bh * ART) + 1, foot: at.foot }, cs.view.lying)}${shadeKey}` : full;
+          const lk = live ? steadyKeyFor(live, { x0: at.x, x1: at.x + at.w, y0, y1: y0 + Math.ceil(v.bh * ART) + 1, foot: at.foot }, cs.view.lying) : '';
+          const part = live ? `${lk}${shadeKey}` : full;
           const had = this.casterTex[slots[c]!];
           const kept = had !== undefined && had.raster !== undefined && had.shown === this.shownOf(cs, casterKeys[c]!, part);
           const saved = kept && had.lastFull !== undefined && had.lastFull !== full;
@@ -755,6 +763,7 @@ export class PaintedPool {
           }
           if (ct) ct.lastFull = full;
           this.counters.fillBodyMs += performance.now() - tf;
+          if (this.why && !kept) this.tallyFill(slots[c]!, cs.key, casterKeys[c]!, lk, shadeKey, performance.now() - tf);
           if (this.why) {
             const bw = (this.bodyWho[cs.key.split('#')[0]!] ??= [0, 0, 0, 0]);
             bw[0]!++;
@@ -1047,6 +1056,19 @@ export class PaintedPool {
    * Fills caster `c`'s texture: each opaque pixel the share of the core's light it takes from all the lights (pool-casters.ts `lightBody`, the body kept at its pool level on the whole), coloured by each light
    * that reaches it at its own level there (`casterTexel`); every other texel clear. undefined when the body shows no pixel.
    */
+  /** The cause of a body's fill (`fillWhy`): compared with what the slot was last lit under. */
+  private tallyFill(slot: number, sheet: string, place: string, light: string, shade: string, ms: number, branch = ''): void {
+    const was = this.fillWas.get(slot);
+    this.fillWas.set(slot, { place, light, shade });
+    const change = was && was.place === place ? lightChange(was.light, light) : 'same';
+    const cause = !was ? 'new' : was.place !== place ? 'place' : change !== 'same' ? change : was.shade !== shade ? 'shade' : 'other';
+    for (const k of [`${branch}${cause}`, `${sheet.split('#')[0]}|${branch}${cause}`]) {
+      const e = (this.fillWhy[k] ??= [0, 0]);
+      e[0]++;
+      e[1] += ms;
+    }
+  }
+
   private fillCaster(c: number, cs: PoolCaster, place: string, lightsKey: string, lights: readonly CasterLight[], luts: readonly Uint8Array[], base: readonly number[], top: GradeTop | undefined, landOx: number, landOy: number, shades: readonly { li: number; sh: HerShade }[] = [], baseKey?: string): CasterTex | undefined {
     // a body whose frame, place, covers and lights are as they were keeps its texture: the pool is drawn again when any one body moves or a flame steps, not each body
     const shown = this.shownOf(cs, place, lightsKey);

@@ -10,7 +10,7 @@ import { join } from 'node:path';
 
 import { CONTENT_DIR } from '../../tools/src/load';
 import { readPng } from '../../tools/src/pngcache';
-import { type CasterLight, type SheetMaps, KNEE, bodiesInReach, casterKey, casterShadeHeight, casterSlots, coloursNear, coloursOf, coloursSteps, casterLut, casterTexel, coverCaster, glassTexel, glowTexel, warmerTexel, kneeTexel, liftTable, lightBody, lightCaster as lightRaw, rasterCaster, readyLights, rimOf, steadyCoverKey, steadyKeyFor, steadyLights, LYING_PIECES } from '../src/pool-casters';
+import { lightChange, type CasterLight, type SheetMaps, KNEE, bodiesInReach, casterKey, casterShadeHeight, casterSlots, coloursNear, coloursOf, coloursSteps, casterLut, casterTexel, coverCaster, glassTexel, glowTexel, warmerTexel, kneeTexel, liftTable, lightBody, lightCaster as lightRaw, rasterCaster, readyLights, rimOf, steadyCoverKey, steadyKeyFor, steadyLights, LYING_PIECES } from '../src/pool-casters';
 import { CONTACT, type CasterRaster, type ContactShade, contactFeet, contactFoot, contactShade } from '../src/pool-casters';
 
 /** how many times laying a body's raster lighting it may take (the timing test below): 14 to 18 measured on 13.12 (lit 1.3 to 2.5 ms); the trial's every-box refill was about four times today's light, near 60 */
@@ -986,5 +986,24 @@ describe('a lit glass takes the light\'s colour only as far as its painting fall
     const warm = 0xff000000 | (10 << 16) | (40 << 8) | 200;
     expect(warmerTexel(cool, warm, c, 0, base, lift)).toBe(warm);
     expect(warmerTexel(warm, cool, c, 0, base, lift)).toBe(warm);
+  });
+});
+
+describe('lightChange: what moved between two light keys of a body', () => {
+  const k = (...parts: string[]) => `${parts.join(';')}|0;1.2.3`;
+  const a = 'lamp,100,50,12,200.180.120';
+  test('names the finest cause', () => {
+    expect(lightChange(k(a), k(a))).toBe('same');
+    expect(lightChange(k(a), `${k(a)}x`)).toBe('tail');
+    expect(lightChange(k(a), k())).toBe('reach');
+    expect(lightChange(k(a), k('lamp,101,50,12,200.180.120'))).toBe('move');
+    expect(lightChange(k(a), k('lamp,100,50,13,200.180.120'))).toBe('radius');
+    expect(lightChange(k(a), k('lamp,100,50,12,201.180.120'))).toBe('gain');
+  });
+  test('a move outranks a radius, a radius outranks a gain, over all the lights', () => {
+    const b = 'torch!h4.6,10,10^7,9,100.100.100';
+    expect(lightChange(k(a, b), k('lamp,100,50,13,200.180.121', 'torch!h4.6,11,10^7,9,100.100.100'))).toBe('move');
+    expect(lightChange(k(a, b), k('lamp,100,50,13,200.180.121', b))).toBe('radius');
+    expect(lightChange(k(a, b), k(a, 'torch!h4.6,10,10^7,9,100.100.101'))).toBe('gain');
   });
 });

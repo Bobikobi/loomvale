@@ -869,6 +869,41 @@ export function steadyKeyFor(s: { all: readonly CasterLight[]; parts: readonly s
   return `${out.join(';')}|${s.tail}`;
 }
 
+/** What moved between two light keys of `steadyKeyFor` (a proof rig's tally of why a body is lit again; the finest cause that changed wins over the coarser ones). */
+export type LightChange = 'same' | 'tail' | 'reach' | 'move' | 'radius' | 'gain';
+
+/**
+ * Which part of the lights a body is lit under changed between two keys of `steadyKeyFor`: `tail` the grade, the hour's face or the body's top; `reach` a light came into or left its reach;
+ * `move` a light's own place, height, kind or glass; `radius` the flame's radius (a whole art px: the texels move); `gain` only the colour's level, a step of 1/255 of the flame. Order of strength:
+ * move, radius, gain.
+ */
+export function lightChange(was: string, now: string): LightChange {
+  if (was === now) return 'same';
+  const cut = (k: string): [string[], string] => {
+    const i = k.lastIndexOf('|');
+    const head = k.slice(0, i);
+    return [head === '' ? [] : head.split(';'), k.slice(i + 1)];
+  };
+  const [a, ta] = cut(was);
+  const [b, tb] = cut(now);
+  if (ta !== tb) return 'tail';
+  if (a.length !== b.length) return 'reach';
+  const split = (e: string): [string, string, string] => {
+    const g = e.lastIndexOf(',');
+    const r = e.lastIndexOf(',', g - 1);
+    return [e.slice(0, r), e.slice(r + 1, g), e.slice(g + 1)];
+  };
+  let out: LightChange = 'same';
+  for (let i = 0; i < a.length; i++) {
+    const [ia, ra, ga] = split(a[i]!);
+    const [ib, rb, gb] = split(b[i]!);
+    if (ia !== ib) return 'move';
+    if (ra !== rb) out = 'radius';
+    else if (ga !== gb && out === 'same') out = 'gain';
+  }
+  return out;
+}
+
 /**
  * A cover's key as a steady piece reads it: a leaning piece's lean frame on the wind sheet (`painted:wind@<unit>#<piece>:<lean>`), a grass blade's lean frame and its own cut copy at that lean (`painted:blades:<kind>:<lean>[:c<T|S><x>:<y>]`, the pixels a placed thing stands in cleared, painted-blades.ts bladeTex) left out, so a blade swaying in front of a plate piece does not light the
  * piece again each lean. The cut is the blade's frame at the piece's last fill; a lean moves a blade's edge by an art pixel at most (painted-blades-core.ts).

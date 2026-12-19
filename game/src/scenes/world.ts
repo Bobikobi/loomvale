@@ -5117,6 +5117,8 @@ export class WorldScene extends Phaser.Scene {
     if (this.torchHeld) torchAhead(this.textures, this.b.sprites, (this.normals ??= new NormalMaps(this.textures, this.b.sprites)), String(s.state.player.race).split('/').pop()!);
     if (app.painted) {
       this.pool ??= new PaintedPool(this, DEPTH.glow);
+      // `?why`: a proof rig's tally of why each body is lit again (painted-pool.ts fillWhy)
+      if (typeof location !== 'undefined' && new URLSearchParams(location.search).has('why')) this.pool.why = true;
       this.pool.noContact = app.painted.hold.has('nocontact');
       this.pool.noHerShade = app.painted.hold.has('noherpool');
       this.pool.noPieceShade = app.painted.hold.has('nopiecepool');
