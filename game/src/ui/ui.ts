@@ -1032,6 +1032,11 @@ export class UI {
     await say(this, info.title, info.lines);
   }
 
+  /** A building's card: its name, a few words and, when somebody made it, a quiet "Built by" line. */
+  building(card: { name: string; text: string; maker?: string }): void {
+    void say(this, card.name, [card.text || ' '], [], card.maker === undefined ? {} : { footer: `Built by ${card.maker}` });
+  }
+
   note(text: string, title?: string): void {
     void say(this, title ?? null, [text]);
   }

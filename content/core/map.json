@@ -1033,33 +1033,6 @@
     },
     "props": [
       {
-        "sprite": "core/base-kit:props/sign_hanging",
-        "w": 1,
-        "h": 1,
-        "solid": true,
-        "sign": "core/old-bridge",
-        "x": 6,
-        "y": 5
-      },
-      {
-        "sprite": "core/base-kit:props/sign_hanging_r",
-        "w": 1,
-        "h": 1,
-        "solid": true,
-        "sign": "core/elder-house",
-        "x": 14,
-        "y": 3
-      },
-      {
-        "sprite": "core/base-kit:props/sign_hanging",
-        "w": 1,
-        "h": 1,
-        "solid": true,
-        "sign": "core/town-edge",
-        "x": 23,
-        "y": 4
-      },
-      {
         "id": "core/marked-stone",
         "sprite": "core/base-kit:props/standing_stone",
         "w": 1,

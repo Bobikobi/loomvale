@@ -96,6 +96,7 @@ import { FoeBarLayer, type FoeBarPoint } from '../foe-bar-layer';
 import { TOO_DARK, type FireStage, feedTooLate, fireName, fireSpot, fireStage, holdsKindling, readable, woodToFeed } from '../fires';
 import { BASE_FRAME, bareSheet, isBaseFigure, restSheet, walkLookSheet } from '../figure-base';
 import { emptySlots, slotContent } from '../places';
+import { BUILDING_REACH, buildingAt, buildingsOf, distanceToSlot, type Building } from '../buildings';
 import { EDGE_PX } from '../pathedge';
 import { groundBlender, isOpenWater, type TileBlend } from '../groundblend';
 import { deepTile } from '../waterbody';
@@ -243,6 +244,8 @@ interface SignSpot {
   size?: { w: number; h: number; key: string };
   /** the fire whose light this sign reads by, if any (`lit_by`) */
   litBy?: string;
+  /** a building's name: it shows by the distance to this slot's edge, not to a point */
+  near?: Slot;
 }
 
 /** A tended fire on the map (NEXT 13): its flame and glow follow the kernel's burn, never a clock of the client's. */
@@ -571,6 +574,8 @@ export class WorldScene extends Phaser.Scene {
   /** the tiles of a prop that can be searched, to the searchable's id (docs/design/SEARCH.md) */
   private searches = new Map<string, string>();
   private signSpots: SignSpot[] = [];
+  /** the buildings that name themselves (buildings.ts) */
+  private buildings: Building[] = [];
   private notes = new Map<string, { text: string; name: string }>();
   /** tended fires by prop id, the fire on each of their tiles, and the fire each fire-lit tile reads by */
   private fires = new Map<string, Fire>();
@@ -809,6 +814,7 @@ export class WorldScene extends Phaser.Scene {
   private *build(): Generator<void> {
     performance.mark('boot:world');
     this.b = app.bundle;
+    this.buildings = buildingsOf(this.b);
     if (countersWanted(window.location.search)) this.counters = this.makeCounters();
     this.lightTable = tableOf(this.b.params.light?.keys ?? []);
     this.walkable = makeWalkable(this.b);
@@ -2277,55 +2283,24 @@ export class WorldScene extends Phaser.Scene {
   }
 
   /**
-   * Every sign on the map, plus one for each place a creator filled where the
-   * map has none. Above each, the creator's signature, shown without a click.
+   * A name over each building (buildings.ts), shown on approach. No sign stands at a building; the one sign
+   * props still carry is a map prop's own `sign`.
    */
   private buildSigns(): void {
-    const covered = new Set(this.signs.values());
     for (const p of this.b.map.props) {
-      if (p.sign) this.signSpots.push({ slot: p.sign, x: p.x + p.w / 2, y: p.y, label: this.signatureEl(p.sign), litBy: p.lit_by });
+      if (p.sign) this.signSpots.push({ slot: p.sign, x: p.x + p.w / 2, y: p.y, label: this.nameEl(p.sign), litBy: p.lit_by });
     }
-    for (const slot of this.b.map.slots) {
-      const content = slotContent(this.b, slot.id);
-      if (!content || content.creator === 'core' || covered.has(slot.id)) continue;
-      const at = this.freeTileBeside(slot);
-      if (!at) continue;
-      const cx = at[0] * T + T / 2;
-      const bottom = (at[1] + 1) * T;
-      kitImage(this, cx, bottom, SIGN_SPRITE).setOrigin(0.5, 1).setDepth(DEPTH.flat);
-      this.signs.set(key(at[0], at[1]), slot.id);
-      this.tops.set(key(at[0], at[1]), T);
-      this.signSpots.push({ slot: slot.id, x: at[0] + 0.5, y: at[1], label: this.signatureEl(slot.id) });
+    for (const bd of this.buildings) {
+      this.signSpots.push({ slot: bd.slot.id, x: bd.slot.x + bd.slot.w / 2, y: bd.slot.y, label: this.nameEl(bd.slot.id), near: bd.slot });
     }
     for (const spot of this.signSpots) this.labelLayer.add(spot.label, spot.x * T, spot.y * T - 2);
   }
 
-  /** A tile next to a slot where a sign can stand without blocking anything. */
-  private freeTileBeside(slot: Slot): [number, number] | undefined {
-    const view = { camp: [], restored: [] };
-    const candidates: [number, number][] = [];
-    for (let y = slot.y; y < slot.y + slot.h; y++) candidates.push([slot.x - 1, y], [slot.x + slot.w, y]);
-    for (let x = slot.x; x < slot.x + slot.w; x++) candidates.push([x, slot.y - 1], [x, slot.y + slot.h]);
-    return candidates.find(([x, y]) => this.walkable(x, y, view) && !this.nodeAt.has(key(x, y)) && !this.signs.has(key(x, y)) && !this.tops.has(key(x, y)));
-  }
-
-  private signatureEl(slotId: string): HTMLElement {
-    const content = slotContent(this.b, slotId);
+  /** The label over a building: its name, in the signature label's own look and fade. */
+  private nameEl(slotId: string): HTMLElement {
     const el = document.createElement('div');
-    if (!content) {
-      el.className = 'signature sig-ink empty';
-      el.textContent = 'Awaiting restoration';
-      return el;
-    }
-    const profile = this.b.creators[content.creator];
-    const sig = profile?.signature;
-    el.className = `signature sig-${sig?.style ?? 'ink'}`;
-    if (sig?.glyph && sig.glyph !== 'none') {
-      const glyph = document.createElement('i');
-      glyph.className = `glyph g-${sig.glyph}`;
-      el.append(glyph);
-    }
-    el.append(sig?.text ?? profile?.name ?? content.creator);
+    el.className = 'signature sig-ink';
+    el.textContent = this.buildings.find((p) => p.slot.id === slotId)?.name ?? slotId;
     return el;
   }
 
@@ -4656,10 +4631,10 @@ export class WorldScene extends Phaser.Scene {
     const blocked = app.ui.blocking;
     let changed = false;
     for (const spot of this.signSpots) {
-      const d = Math.max(Math.abs(spot.x - 0.5 - s.pos[0]), Math.abs(spot.y - s.pos[1]));
+      const d = spot.near ? distanceToSlot(spot.near, s.pos[0], s.pos[1]) : Math.max(Math.abs(spot.x - 0.5 - s.pos[0]), Math.abs(spot.y - s.pos[1]));
       // a sign read by a fire's light shows its signature only while that fire burns
       const dark = spot.litBy !== undefined && !readable(s.state, spot.litBy, s.tick);
-      const on = !blocked && !dark && d <= SIGN_REACH;
+      const on = !blocked && !dark && d <= (spot.near ? BUILDING_REACH : SIGN_REACH);
       if (on === !!spot.on) continue;
       spot.on = on;
       spot.label.classList.toggle('on', on);
@@ -6424,6 +6399,9 @@ export class WorldScene extends Phaser.Scene {
     if (fog && x === faced[0] && y === faced[1]) {
       return { label: `Look at the ${fog.label ?? 'mist'}`, run: () => app.ui.sign(fog.id), tile };
     }
+    // a building's card: its name and a few words; whatever a press already does here (talk, trade, a door, mending) came first
+    const house = buildingAt(this.buildings, x, y);
+    if (house) return { label: `Look at the ${house.name}`, run: () => app.ui.building(house), tile };
     return undefined;
   }
 
@@ -6623,7 +6601,6 @@ export interface SignInfo {
   };
 }
 
-const SIGN_SPRITE = 'core/base-kit:props/sign';
 const DIRS_4: readonly [number, number][] = [[0, -1], [1, 0], [0, 1], [-1, 0]];
 
 

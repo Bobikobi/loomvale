@@ -7130,3 +7130,9 @@ Measured, town, order A B B A: fill ms a frame 4.64, 2.61, 3.08, 7.05 (the last 
 - **Result:** R1's shade is 46 / 54 / 64 levels darker at 9:00 / 13:00 / 17:00; 18951 relief px changed, 0 outside the flights.
 - **Why:** the first bar (tread minus riser 12 to 45) was already exceeded 2-3 times by the paint; the suns stand south and west, so no cast shade exists.
 - **Retry when:** a flight is redrawn. Model: Sonnet 5.5. Link: #1511.
+
+## 2026-12-19 ✅ Buildings name themselves; no sign stands at a building, one sign at the town's entrance (public #1517)
+- **Chosen:** a name over a building on approach, a card on a press (name, a few words, "Built by <profile name>"); the three map signs and the automatic ones go. Supersedes 2026-10-07 "Signs are map props" and the hanging-sign part of 2026-11-30.
+- **Why:** the owner, 19.12.2026: a sign marks only something small, never one at every building; a sign said who made a place and never what it is. Makers stay in Menu > Credits and on the card.
+- **Not built:** "Awaiting restoration", "Mended by" and the maker's signature over a place. The 3D door only keeps loading.
+- **Retry when:** the owner reopens makers' place in the game. Model: Sonnet 5.5. Link: #1517.

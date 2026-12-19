@@ -12,6 +12,8 @@ import type { Layer, UI } from './ui';
 export interface SayOptions {
   /** The lines are one page: all of them at once in one box, one tap to close it (the wake pocket's waking box, NEXT 16 f). */
   page?: boolean;
+  /** One quiet line under the text, shown from the start (a building card's "Built by ..."). */
+  footer?: string;
 }
 
 export interface Option {
@@ -30,7 +32,8 @@ export function say(ui: UI, speaker: string | null, pages: string[], options: Op
     const textEl = h('p', { class: opts.page ? 'dialog-text page' : 'dialog-text' });
     const arrow = h('span', { class: 'dialog-arrow', hidden: true }, '▼');
     const optionsEl = h('div', { class: 'dialog-options', hidden: true });
-    const box = h('div', { class: 'dialog ui-window', role: 'dialog' }, nameEl, textEl, arrow, optionsEl);
+    const footEl = opts.footer ? h('div', { class: 'dialog-maker' }, opts.footer) : null;
+    const box = h('div', { class: 'dialog ui-window', role: 'dialog' }, nameEl, textEl, footEl, arrow, optionsEl);
     const el = h('div', { class: 'layer dialog-layer' }, box);
     let index = 0;
     let shown = 0;
