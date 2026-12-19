@@ -10592,6 +10592,172 @@
           "manifest": "tools/kit-gen/item-pictures.manifest.jsonl:6"
         }
       },
+      "items/reed-cord": {
+        "file": "items/reed-cord.png",
+        "w": 64,
+        "h": 64,
+        "density": 4,
+        "ramps": [
+          "green",
+          "linen"
+        ],
+        "source": {
+          "spec": "tools/kit-gen/item-pictures-w4.json",
+          "manifest": "tools/kit-gen/item-pictures.manifest.jsonl:24"
+        }
+      },
+      "items/stone-blade": {
+        "file": "items/stone-blade.png",
+        "w": 64,
+        "h": 64,
+        "density": 4,
+        "ramps": [
+          "grey"
+        ],
+        "source": {
+          "spec": "tools/kit-gen/item-pictures-w4.json",
+          "manifest": "tools/kit-gen/item-pictures.manifest.jsonl:23"
+        }
+      },
+      "items/woven-mat": {
+        "file": "items/woven-mat.png",
+        "w": 64,
+        "h": 64,
+        "density": 4,
+        "ramps": [
+          "linen",
+          "wood"
+        ],
+        "source": {
+          "spec": "tools/kit-gen/item-pictures-w4.json",
+          "manifest": "tools/kit-gen/item-pictures.manifest.jsonl:22"
+        }
+      },
+      "items/snare": {
+        "file": "items/snare.png",
+        "w": 64,
+        "h": 64,
+        "density": 4,
+        "ramps": [
+          "wood",
+          "linen"
+        ],
+        "source": {
+          "spec": "tools/kit-gen/item-pictures-w4.json",
+          "manifest": "tools/kit-gen/item-pictures.manifest.jsonl:21"
+        }
+      },
+      "items/whole-bowl": {
+        "file": "items/whole-bowl.png",
+        "w": 64,
+        "h": 64,
+        "density": 4,
+        "ramps": [
+          "rust",
+          "teal"
+        ],
+        "source": {
+          "spec": "tools/kit-gen/item-pictures-w4.json",
+          "manifest": "tools/kit-gen/item-pictures.manifest.jsonl:20"
+        }
+      },
+      "items/herb-pouch": {
+        "file": "items/herb-pouch.png",
+        "w": 64,
+        "h": 64,
+        "density": 4,
+        "ramps": [
+          "wood",
+          "green"
+        ],
+        "source": {
+          "spec": "tools/kit-gen/item-pictures-w4.json",
+          "manifest": "tools/kit-gen/item-pictures.manifest.jsonl:19"
+        }
+      },
+      "items/hammerstone": {
+        "file": "items/hammerstone.png",
+        "w": 64,
+        "h": 64,
+        "density": 4,
+        "ramps": [
+          "grey"
+        ],
+        "source": {
+          "spec": "tools/kit-gen/item-pictures-w4.json",
+          "manifest": "tools/kit-gen/item-pictures.manifest.jsonl:18"
+        }
+      },
+      "items/wolf-fang": {
+        "file": "items/wolf-fang.png",
+        "w": 64,
+        "h": 64,
+        "density": 4,
+        "ramps": [
+          "bone",
+          "grey"
+        ],
+        "source": {
+          "spec": "tools/kit-gen/item-pictures-w4.json",
+          "manifest": "tools/kit-gen/item-pictures.manifest.jsonl:17"
+        }
+      },
+      "items/remnant-amulet": {
+        "file": "items/remnant-amulet.png",
+        "w": 64,
+        "h": 64,
+        "density": 4,
+        "ramps": [
+          "rust",
+          "wood"
+        ],
+        "source": {
+          "spec": "tools/kit-gen/item-pictures-w4.json",
+          "manifest": "tools/kit-gen/item-pictures.manifest.jsonl:16"
+        }
+      },
+      "items/knapped-pick": {
+        "file": "items/knapped-pick.png",
+        "w": 64,
+        "h": 64,
+        "density": 4,
+        "ramps": [
+          "wood",
+          "grey"
+        ],
+        "source": {
+          "spec": "tools/kit-gen/item-pictures-w4.json",
+          "manifest": "tools/kit-gen/item-pictures.manifest.jsonl:15"
+        }
+      },
+      "items/rust-pick": {
+        "file": "items/rust-pick.png",
+        "w": 64,
+        "h": 64,
+        "density": 4,
+        "ramps": [
+          "wood",
+          "rust"
+        ],
+        "source": {
+          "spec": "tools/kit-gen/item-pictures-w4.json",
+          "manifest": "tools/kit-gen/item-pictures.manifest.jsonl:14"
+        }
+      },
+      "items/work-hammer": {
+        "file": "items/work-hammer.png",
+        "w": 64,
+        "h": 64,
+        "density": 4,
+        "ramps": [
+          "wood",
+          "grey"
+        ],
+        "source": {
+          "spec": "tools/kit-gen/item-pictures-w4.json",
+          "manifest": "tools/kit-gen/item-pictures.manifest.jsonl:13"
+        }
+      },
       "items/grilled-fish": {
         "file": "items/grilled-fish.png",
         "w": 64,

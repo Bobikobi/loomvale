@@ -14,7 +14,7 @@
       "rarity": "uncommon",
       "class": "fibre",
       "tier": 2,
-      "sprite": "core/base-kit:items/basket",
+      "sprite": "core/base-kit:items/woven-mat",
       "weight": 1
     }
   ],
