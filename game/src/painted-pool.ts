@@ -25,7 +25,7 @@ import { type GradeRow, type GradeTop, gradeTopOf } from './grade-shader';
 import { type HerLight, type HerSun, herSuns } from './her-shadow';
 
 import { CASTER_LIGHT, FLAME_LEVELS, type Hand, PAINTED_LIGHTS, PAINTED_POOL, type PaintedLightKind, flameLevel, lampOf, lightNow, paintedPoolTexel, poolGain, poolRadiusArt, poolTexelValue } from './light';
-import { type ContactFoot, contactFoot, keepKeyOf, type BodyLight, type ReadyLight, bodyTexels, type CasterCover, type CasterLight, type CasterRaster, type CasterView, type SheetMaps, casterKey, casterLut, casterShadeHeight, casterSlots, contactFeet, contactGrid, coverCaster, type HerShade, herShade, rimOf, bodyKeep, standsIn, lightBody, liftTable, rasterCaster, readyLights, shadeGroups, shadeLut, shadePatch, steadyKeyFor, steadyLights } from './pool-casters';
+import { type ContactFoot, contactFoot, keepKeyOf, type BodyLight, type ReadyLight, bodyTexels, type CasterCover, type CasterLight, type CasterRaster, type CasterView, type SheetMaps, casterKey, casterLut, casterShadeHeight, casterSlots, contactFeet, contactGrid, coverCaster, type HerShade, herShade, type ShadeHoles, boneOf, rimOf, bodyKeep, standsIn, lightBody, liftTable, rasterCaster, readyLights, shadeGroups, shadeLut, shadePatch, steadyKeyFor, steadyLights } from './pool-casters';
 import { type Standing, FACE_SHARE, bayerAt, facingShare, facingStep } from './standing';
 
 /** Art pixels a world unit: the pool's grid, which the scene reads too (which bodies a light reaches, pool-casters.ts `bodiesInReach`). */
@@ -141,6 +141,9 @@ interface CasterTex {
   covered?: Uint8Array;
   /** the place whose covers the raster's mask has taken out already (a steady piece reads its shade share from the covered body, as the fill does) */
   coveredAt?: string;
+  /** a skeleton's sheet (`skelHoles`): its shadow keeps the gaps between its bones; its bone mask is read once the raster is laid, when a shadow is first made from it */
+  skel?: boolean;
+  bone?: Uint8Array;
 }
 
 /** One caster's contact shade (pool-casters.ts contactShade) as a texture: grey, the share of the lift each texel keeps; `shown` the body's place and the light's turn it was made for. */
@@ -318,6 +321,8 @@ export class PaintedPool {
   /** the pool laid her night shadows in its last drawing (her body lit by it, the lever off): the cast layer then lays none of its own (world.ts her.suns) */
   herShadow = false;
   /** a measure's lever (`hold=nopiecepool`): every standing thing but her casts by night in the cast layer's one plane, the before of contact step 3 */
+  /** a local trial (`hold=skelb`, `hold=skelc`): a skeleton's torch shadow keeps the gaps between its bones (pool-casters.ts ShadeHoles); off by default */
+  skelHoles: 'b' | 'c' | undefined;
   noPieceShade = false;
   /** a measure's lever (`hold=norim`): a painted piece's rim takes the body's light as before the lamp line (pool-casters.ts rimOf), the before of its pairs */
   noRim = false;
@@ -820,8 +825,13 @@ export class PaintedPool {
     const n = r.w * r.h;
     if (!ct.full || ct.full.length < n) ct.full = new Uint8Array(Math.max(n, r.mask.length));
     ct.full.set(r.mask.subarray(0, n));
-    Object.assign(ct, { raster: r, place, shown: undefined, coveredAt: undefined });
+    Object.assign(ct, { raster: r, place, shown: undefined, coveredAt: undefined, skel: !!this.skelHoles && cs.key.includes('chars/skeleton_'), bone: undefined });
     return ct;
+  }
+
+  private holesOf(ct: CasterTex, r: CasterRaster, mode: 'b' | 'c'): ShadeHoles | undefined {
+    ct.bone ??= boneOf(r);
+    return ct.bone ? { mode, bone: ct.bone } : undefined;
   }
 
   /** The lights as a piece's shadows read them: each at its steady reach and strength (no flicker) and its height (PoolLight.high, world px), in the order of `lights`. */
@@ -848,7 +858,8 @@ export class PaintedPool {
       if (!this.boxes[sun.light]) continue;
       // the body's place holds its frame and its place (casterKey); no cover is taken out of the shadow: a body in front keeps its own light by being laid after it (or standing
       // in front of it, bodyKeep), and a window of the painting is the ground's own picture (its cut is opaque over its whole rectangle, so it would cut a square out of the shadow)
-      const key = `${ct.place};${sunKey(sun)}:${sun.alpha};${blur}`;
+      const sk = this.skelHoles && ct.skel ? this.skelHoles : undefined;
+      const key = `${ct.place};${sunKey(sun)}:${sun.alpha};${blur}${sk ?? ''}`;
       let sh = this.herShades.get(key);
       if (!this.herShades.has(key)) {
         // the same mask under the same sun and blur gives the same shadow wherever the body stands: only its place moves (herShade lays x, y from the raster's)
@@ -860,21 +871,23 @@ export class PaintedPool {
             if (head !== undefined) ct.hashOf = { head, n: r.w * r.h, count: r.count, text: hash };
           }
         }
-        const shape = `${hash};${r.lying ? 1 : 0};g${groundFoot === undefined ? 'u' : groundFoot - r.y};${sun.sx},${sun.sy},${sun.length},${sun.alpha},${sun.thick ?? 0},${sun.soft ? 1 : 0},${sun.up ? 1 : 0};${blur}`;
+        const shape = `${hash};${r.lying ? 1 : 0};g${groundFoot === undefined ? 'u' : groundFoot - r.y};${sun.sx},${sun.sy},${sun.length},${sun.alpha},${sun.thick ?? 0},${sun.soft ? 1 : 0},${sun.up ? 1 : 0};${blur}${sk ?? ''}`;
         const had = this.herShapes.get(shape);
         const n = r.w * r.h;
+        // the bone mask, from the sheet's colours, made when a shadow is made from this raster (not per fill, not for a shadow held)
+        const holes = sk ? this.holesOf(ct, r, sk) : undefined;
         // the same body (its slot) in the same frame and bounds as the shape was made from has the same mask: not read again, but by the proof rig's check below
         if (had && had.lying === !!r.lying && ((head !== undefined && had.by === ct && had.head === head && !this.verifyKeep) || sameMask(had.mask, mask, n))) {
           sh = had.sh && { ...had.sh, x: had.sh.x + r.x, y: had.sh.y + r.y };
           this.counters.herReuse++;
           // a proof rig's check: made again, it must be the shadow held, texel by texel
           if (this.verifyKeep) {
-            const again = herShade(r, sun, mask, blur, groundFoot);
+            const again = herShade(r, sun, mask, blur, groundFoot, holes);
             this.counters.shapeChecked++;
             if (!!again !== !!sh || (again && sh && (again.x !== sh.x || again.y !== sh.y || again.w !== sh.w || again.h !== sh.h || again.s.some((v, i) => v !== sh!.s[i])))) this.counters.shapeWrong++;
           }
         } else {
-          sh = herShade(r, sun, mask, blur, groundFoot);
+          sh = herShade(r, sun, mask, blur, groundFoot, holes);
           this.counters.herCast++;
           if (mine) this.counters.herCastHer++;
           if (this.herShapes.size >= SHADES_KEPT) this.herShapes.delete(this.herShapes.keys().next().value!);

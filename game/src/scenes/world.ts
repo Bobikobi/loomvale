@@ -5121,6 +5121,7 @@ export class WorldScene extends Phaser.Scene {
       this.pool.noHerShade = app.painted.hold.has('noherpool');
       this.pool.noPieceShade = app.painted.hold.has('nopiecepool');
       this.pool.noRim = app.painted.hold.has('norim');
+      this.pool.skelHoles = app.painted.hold.has('skelb') ? 'b' : app.painted.hold.has('skelc') ? 'c' : undefined;
       this.pool.noGlass = app.painted.hold.has('noglass');
       this.pool.gpuBodyOn = app.painted.hold.has('gpubody');
       this.pool.gpuCheckAll = app.painted.hold.has('gpucheck');

@@ -3,7 +3,7 @@ import { describe, expect, test } from 'vitest';
 import { FALLOFF, type Sun } from '../src/cast';
 import { HER_SHADOW, SHARE_STEPS, herSuns } from '../src/her-shadow';
 import { PAINTED_POOL } from '../src/light';
-import { type CasterRaster, type HerShade, bodyKeep, keepKeyOf, casterLut, casterTexel, herShade, standsIn, liftTable, shadeLut, shadePatch, spreadShade } from '../src/pool-casters';
+import { type CasterRaster, type HerShade, bodyKeep, keepKeyOf, casterLut, casterTexel, herShade, boneOf, standsIn, liftTable, shadeLut, shadePatch, spreadShade } from '../src/pool-casters';
 
 // Her night shadow laid in the pool's own light (track #1204, the manager's ruling A of 12.12): her shadow takes the light that casts it away inside that light's box,
 // so the near half reads as dark as the pool is bright, never as a multiply under the pool's lift.
@@ -263,5 +263,44 @@ describe('a piece is keyed by the share her shadow leaves it, not by the shadow 
     b[5] = 0.5;
     expect(keepKeyOf(a)).not.toBe(keepKeyOf(b));
     expect(keepKeyOf(undefined)).toBe('');
+  });
+});
+
+
+describe('a skeleton\'s torch shadow keeps the gaps between its bones (a local trial, off by default)', () => {
+  // a body 12 x 40, opaque everywhere; its bones are the columns 0-2 and 9-11 (legs) and every second row of the middle (ribs): the rest is dark between
+  const w = 12, h = 40;
+  const mask = new Uint8Array(w * h).fill(1);
+  const bone = new Uint8Array(w * h);
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) bone[y * w + x] = x < 3 || x >= 9 || y % 2 === 0 ? 1 : 0;
+  const r: CasterRaster = { x: 100, y: 100, w, h, foot: 140, mask, n: new Float32Array(w * h * 3), cx: 106, cy: 120, count: w * h };
+  const below: Sun = { up: true, sx: 0, sy: 0.7, length: 0.8, alpha: 1, thick: HER_SHADOW.depth, soft: true };
+  const today = herShade(r, below, mask, 1.8)!;
+  test('the lever off is today\'s shadow, texel by texel', () => {
+    const again = herShade(r, below, mask, 1.8, undefined, undefined)!;
+    expect(again.s).toEqual(today.s);
+  });
+  for (const mode of ['b', 'c'] as const) {
+    test(`mode ${mode}: the same box, never darker than today, lighter somewhere inside, the outer ring as today`, () => {
+      const sh = herShade(r, below, mask, 1.8, undefined, { mode, bone })!;
+      expect([sh.x, sh.y, sh.w, sh.h]).toEqual([today.x, today.y, today.w, today.h]);
+      let lighter = 0;
+      for (let i = 0; i < sh.s.length; i++) {
+        expect(sh.s[i]!).toBeLessThanOrEqual(today.s[i]!);
+        if (sh.s[i]! < today.s[i]!) lighter++;
+      }
+      expect(lighter).toBeGreaterThan(10);
+      // the outer rim of the blur (the texels at the box's edge, and the first two columns/rows of the shadow's own extent) is untouched in b; c carves only inside rows' weak texels
+      for (let x = 0; x < sh.w; x++) {
+        expect(sh.s[x]).toBe(today.s[x]);
+        expect(sh.s[(sh.h - 1) * sh.w + x]).toBe(today.s[(sh.h - 1) * sh.w + x]);
+      }
+    });
+  }
+  test('the bone mask is the opaque texels whose palest colour is bright, and none without colours', () => {
+    const c = new Float32Array(w * h * 3).fill(0.05);
+    for (let k = 0; k < w * h; k++) if (bone[k]) c.fill(0.8, k * 3, k * 3 + 3);
+    expect(Array.from(boneOf({ w, h, mask, c })!)).toEqual(Array.from(bone));
+    expect(boneOf({ w, h, mask })).toBeUndefined();
   });
 });

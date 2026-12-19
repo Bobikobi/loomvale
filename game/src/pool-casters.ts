@@ -7,7 +7,7 @@
  * body (CASTER_LIGHT). The pool (painted-pool.ts) turns the share into each light's colour and lays the caster over its map after the ground's pools, so a body never
  * refills a light's box: only its own rectangle is worked.
  */
-import { FALLOFF, type Sun, bandOf, maskOfAlpha, shadowOf } from './cast';
+import { FALLOFF, type Mask, type Sun, bandOf, maskOfAlpha, shadowOf } from './cast';
 import type { GradeTop } from './grade-shader';
 import { SHARE_STEPS, composeShadows } from './her-shadow';
 import { SQUASH } from './ring';
@@ -1001,7 +1001,7 @@ export interface HerShade {
   s: Uint8Array;
 }
 
-export function herShade(r: Pick<CasterRaster, 'x' | 'y' | 'w' | 'h' | 'count' | 'lying'>, sun: Sun, mask: Uint8Array, blur = 0, groundFoot?: number): HerShade | undefined {
+export function herShade(r: Pick<CasterRaster, 'x' | 'y' | 'w' | 'h' | 'count' | 'lying'>, sun: Sun, mask: Uint8Array, blur = 0, groundFoot?: number, holes?: ShadeHoles): HerShade | undefined {
   if (r.lying || !r.count) return undefined;
   const m = maskOfAlpha(mask, r.w, r.h);
   if (m.feet < 0) return undefined;
@@ -1040,10 +1040,116 @@ export function herShade(r: Pick<CasterRaster, 'x' | 'y' | 'w' | 'h' | 'count' |
       band[row + x] = b;
     }
   });
-  const out = blur > 0 ? spreadShade(a, band, w, h, blur) : a;
+  const out = holes ? holesShade(holes, { a, band, w, h, x0, y0, m, sun: hard, bw: r.w, blur }) : blur > 0 ? spreadShade(a, band, w, h, blur) : a;
   const s = new Uint8Array(w * h);
   for (let i = 0; i < s.length; i++) s[i] = Math.round(Math.min(1, out[i]!) * SHARE_STEPS);
   return { x: r.x + x0, y: (groundFoot ?? r.y + m.feet) + y0, w, h, s };
+}
+
+/**
+ * The skeleton's shadow with its bones' gaps kept (a local trial, `hold=skelb` / `hold=skelc`, off by default): `bone` is 1 where the sheet shows a bone, not the dark between and round them (a texel's
+ * palest drawn colour is bright, `boneOf`), on the same grid as the body's mask. The ribs are painted opaque, so the silhouette alone has no gap; the gaps come from this mask.
+ * Each texel of the shadow has a coverage: of the body's rows that land on it (the sun's squash and the footprint's sweep stack several), the share that have a bone there.
+ * `b`: the interior takes today's shade times its coverage as a lightly blurred mean (a third of the blur), weighted by its depth inside the shadow (the union eroded two texels and softened), so the outer
+ * edge keeps today's blur and the bones' bands show inside it. `c`: the texels whose coverage dips under half of their row's strong coverage (its 80th percentile) are holes, widened to two texels
+ * (right and down) and carved to 30% of today's blurred shade. Made once with the shade (herShade's caller keys it by mask and sun), not per fill.
+ */
+export interface ShadeHoles {
+  mode: 'b' | 'c';
+  bone: Uint8Array;
+}
+
+/** A texel is a bone when its palest drawn colour is brighter than this (luminance 0..1): the dark between the bones and their outline fall under it. */
+export const BONE_LUM = 70 / 255;
+
+/** The bone mask of a raster: opaque where the palest colour of the texel is bright. undefined when the sheet's colours are not known. */
+export function boneOf(r: Pick<CasterRaster, 'w' | 'h' | 'mask' | 'c'>, into?: Uint8Array): Uint8Array | undefined {
+  if (!r.c) return undefined;
+  const n = r.w * r.h;
+  const out = into && into.length >= n ? into : new Uint8Array(n);
+  for (let k = 0; k < n; k++) out[k] = r.mask[k] && 0.3 * r.c[k * 3]! + 0.59 * r.c[k * 3 + 1]! + 0.11 * r.c[k * 3 + 2]! >= BONE_LUM ? 1 : 0;
+  return out;
+}
+
+function holesShade(
+  holes: ShadeHoles,
+  g: { a: Float32Array; band: Int8Array; w: number; h: number; x0: number; y0: number; m: Mask; sun: Sun; bw: number; blur: number },
+): Float32Array {
+  const { a, band, w, h, x0, y0, m, sun, bw, blur } = g;
+  const T = blur > 0 ? spreadShade(a, band, w, h, blur) : a;
+  const roundHalf = (v: number) => (v < 0 ? -Math.round(-v) : Math.round(v));
+  const n = new Float32Array(w * h);
+  const cnt = new Float32Array(w * h);
+  const thick = Math.max(0, Math.round(sun.thick ?? 0));
+  const k0 = -(thick >> 1);
+  const k1 = k0 + Math.max(1, thick) - 1;
+  for (let y = 0; y <= m.feet; y++) {
+    const z = m.feet - y;
+    const dy = roundHalf(z * sun.sy);
+    const dx = roundHalf(z * sun.sx);
+    for (let sx = 0; sx < bw; sx++) {
+      for (let k = k0; k <= k1; k++) {
+        const at = (dy + k - y0) * w + (sx + dx - x0);
+        if (at < 0 || at >= n.length) continue;
+        cnt[at]! += 1;
+        if (holes.bone[y * bw + sx]) n[at]! += 1;
+      }
+    }
+  }
+  const out = new Float32Array(T);
+  if (holes.mode === 'c') {
+    const hole = new Uint8Array(w * h);
+    const vals: number[] = [];
+    for (let y = 0; y < h; y++) {
+      vals.length = 0;
+      for (let x = 0; x < w; x++) if (a[y * w + x]! > 0) vals.push(cnt[y * w + x]! > 0 ? n[y * w + x]! / cnt[y * w + x]! : 0);
+      if (vals.length < 3) continue;
+      vals.sort((p, q) => p - q);
+      const ref = vals[Math.floor(vals.length * 0.8)]!;
+      if (ref <= 0) continue;
+      for (let x = 0; x < w; x++) {
+        const q = y * w + x;
+        if (a[q]! > 0 && (cnt[q]! > 0 ? n[q]! / cnt[q]! : 0) < 0.5 * ref) hole[q] = 1;
+      }
+    }
+    for (let y = 0; y < h; y++) {
+      for (let x = 0; x < w; x++) {
+        const q = y * w + x;
+        if (!hole[q]) continue;
+        out[q] = T[q]! * 0.3;
+        if (x + 1 < w) out[q + 1] = T[q + 1]! * 0.3;
+        if (y + 1 < h) out[q + w] = T[q + w]! * 0.3;
+      }
+    }
+    return out;
+  }
+  // b: the coverage as a mean over a third of the blur, against the union over the same, laid at the interior's depth
+  const cov = new Float32Array(w * h);
+  for (let i = 0; i < cov.length; i++) cov[i] = a[i]! > 0 && cnt[i]! > 0 ? a[i]! * (n[i]! / cnt[i]!) : 0;
+  const sA = spreadShade(cov, band, w, h, blur * 0.3);
+  const sU = spreadShade(a, band, w, h, blur * 0.3);
+  let e = new Uint8Array(w * h);
+  for (let i = 0; i < e.length; i++) e[i] = a[i]! > 0 ? 1 : 0;
+  for (let it = 0; it < 2; it++) {
+    const t = new Uint8Array(w * h);
+    for (let y = 1; y < h - 1; y++) for (let x = 1; x < w - 1; x++) {
+      const i = y * w + x;
+      t[i] = e[i]! && e[i - 1]! && e[i + 1]! && e[i - w]! && e[i + w]! ? 1 : 0;
+    }
+    e = t;
+  }
+  for (let y = 1; y < h - 1; y++) {
+    for (let x = 1; x < w - 1; x++) {
+      let wt = 0;
+      for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) wt += e[(y + dy) * w + x + dx]!;
+      wt /= 9;
+      if (wt <= 0) continue;
+      const i = y * w + x;
+      const r = sU[i]! > 0.02 ? Math.min(1, sA[i]! / sU[i]!) : 1;
+      out[i] = Math.min(1, T[i]! * (1 + (r - 1) * wt));
+    }
+  }
+  return out;
 }
 
 /**
