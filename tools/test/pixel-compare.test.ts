@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs';
 import { newState, step, walkableFor } from '@game/kernel';
 import { PNG } from 'pngjs';
 import { afterEach, describe, expect, test, vi } from 'vitest';
-import { BISECT_LEVELS, clockHoldScript, compareRuns, DEFAULT_CONTROLS, diffPixels, EXTRA_SCENES, FREEZE_HOLDS, FROZEN_CLOCK, gridOf, judge, knownHolds, parseArgs, PixelRunError, rgba, SCENES, STEPPED_CLOCK, spotLine, spotsOf, type SceneResult, TWEEN_PIN, unexplainedPixels, WALK_MIN_TILES } from '../src/pixel-compare';
+import { BISECT_LEVELS, clockHoldScript, compareRuns, DEFAULT_CONTROLS, diffPixels, EXTRA_SCENES, FREEZE_HOLDS, FROZEN_CLOCK, gridOf, judge, knownHolds, parseArgs, PixelRunError, rgba, SCENES, STEPPED_CLOCK, spotLine, spotsOf, type SceneResult, TWEEN_PIN, unexplainedPixels, usableControls, WALK_MIN_TILES } from '../src/pixel-compare';
 import { loadBundle } from './helpers/world';
 
 /** a w x h picture of one colour, as a PNG */
@@ -13,6 +13,23 @@ function png(w: number, h: number, fill: [number, number, number, number], dots:
   for (const [x, y] of dots) p.data.set([fill[0] ^ 1, fill[1], fill[2], fill[3]], (y * w + x) * 4);
   return PNG.sync.write(p);
 }
+
+describe('a control of another picture', () => {
+  test('is set aside when it differs over a whole frame, and kept when it is the scene\'s own noise', () => {
+    expect(usableControls([[9, 0], [2_073_516, 2_073_516], [35_000, 171]], 1920 * 1080)).toEqual([true, false, true]);
+  });
+  test('never makes a difference equal when none is left', () => {
+    const lone = judge([{ scene: 'c', ab: [160, 0], aa: [0, 0], controls: 0, voided: 3, unexplained: [160, 0] }]);
+    expect(lone.code).toBe(1);
+    expect(lone.lines[0]).toContain('none left to judge by');
+    expect(judge([{ scene: 'c', ab: [0, 0], aa: [0, 0], controls: 0, voided: 3, unexplained: [0, 0] }]).code).toBe(0);
+  });
+  test('says how many were set aside when the rest judged', () => {
+    const v = judge([{ scene: 'c', ab: [160, 0], aa: [171, 0], controls: 2, voided: 1, unexplained: [0, 0] }]);
+    expect(v.code).toBe(0);
+    expect(v.lines[0]).toContain('1 controls set aside');
+  });
+});
 
 describe('counting the differing pixels', () => {
   test('equal pictures differ in 0 pixels', () => {

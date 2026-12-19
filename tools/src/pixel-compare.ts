@@ -12,6 +12,8 @@
  * `--control` also records build A again, three times (`--controls N` for another number), and compares each to A: what that finds is the picture's own noise (anything the page draws
  * that the stepped clock and the seed do not hold: a worker, a texture that loads late, a box that flips between two states). The verdict then is per pixel: B may differ from A only
  * at pixels where some control recording differs from A too (`unexplained` is 0 on every frame), so one noisy control frame can neither hide a real difference nor fake one.
+ * A control that differs from A over a whole picture (more than VOID_SHARE of a frame) is another hour or another place, not noise: every difference would lie inside it. It is set
+ * aside, named in the output and kept as a picture, and the rest judge; with none left a difference is never called equal (19.12: one of three controls of scene c, 2,073,516 px).
  * Without `--control` the verdict is the strict one: 0 on every frame.
  *
  * `--freeze` also takes the clock the stepped one leaves running (`performance.now`, `Date.now`: virtual, a step's time plus a tick a call; `Math.random` seeded again each step)
@@ -176,6 +178,8 @@ export interface SceneResult {
   aa?: number[];
   /** how many control recordings of A there were */
   controls?: number;
+  /** control recordings set aside because they differ from A over a whole picture (VOID_SHARE); `controls` counts the ones that judged */
+  voided?: number;
   /** per frame, the pixels where B differs from A and no control recording differs from A: what the picture's own noise does not explain */
   unexplained?: number[];
   /** per frame, where those pixels lie (without a control: every differing pixel) */
@@ -184,6 +188,14 @@ export interface SceneResult {
 
 /** DEFAULT_CONTROLS recordings of A against A are taken with --control (--controls N for another number). */
 export const DEFAULT_CONTROLS = 3;
+
+/** A control that differs from A on more than this share of any frame does not judge: the known noise of a scene is at most 2% of one (35k px), a picture of another hour is all of it. */
+export const VOID_SHARE = 0.05;
+
+/** Which of the controls (each its differing pixels per frame, against A) may judge on frames of `pixels` pixels. */
+export function usableControls(perControl: readonly (readonly number[])[], pixels: number): boolean[] {
+  return perControl.map((d) => d.every((n) => n <= pixels * VOID_SHARE));
+}
 
 /**
  * The pixels where B differs from A and none of the control recordings differs from A at that pixel (the noise a build has against itself is a set of pixels, the same ones
@@ -287,10 +299,11 @@ export function judge(results: readonly SceneResult[]): Verdict {
     const frames = r.ab.filter((n) => n > 0).length;
     const floor = r.aa ? Math.max(0, ...r.aa) : 0;
     const over = r.unexplained ? r.unexplained.filter((n) => n > 0).length : r.ab.filter((n, i) => n > (r.aa ? r.aa[i] ?? 0 : 0)).length;
-    if (over > 0) bad = true;
+    const unjudged = (r.voided ?? 0) > 0 && r.controls === 0 && worst > 0;
+    if (over > 0 || unjudged) bad = true;
     const ctl = r.aa ? `; control A vs A (${r.controls ?? 1} runs): worst frame ${floor} px, ${r.aa.filter((n) => n > 0).length} frames with noise` : '';
     const left = r.unexplained ? `; unexplained by the control ${sum(r.unexplained)} px, worst ${Math.max(0, ...r.unexplained)}` : '';
-    lines.push(`scene ${r.scene}: ${r.ab.length} frames, B differs from A on ${frames}, worst ${worst} px, total ${sum(r.ab)} px${ctl}${left}${over > 0 ? ` - ${over} frames over the control` : ''}`);
+    lines.push(`scene ${r.scene}: ${r.ab.length} frames, B differs from A on ${frames}, worst ${worst} px, total ${sum(r.ab)} px${ctl}${left}${over > 0 ? ` - ${over} frames over the control` : ''}${r.voided ? `; ${r.voided} controls set aside (a whole picture off)${unjudged ? ', none left to judge by: run again' : ''}` : ''}`);
   }
   lines.push(bad ? 'DIFFERENT' : results.some((r) => r.ab.some((n) => n > 0)) ? 'EQUAL within the control (the picture has its own noise: see the control lines)' : 'EQUAL: 0 wrong pixels');
   return { code: bad ? 1 : 0, lines };
@@ -541,18 +554,25 @@ export async function main(argv: readonly string[]): Promise<number> {
     if (args.control) for (let k = 0; k < args.controls; k++) ctl.push(await capture(args.a, scene, `A again ${k + 1}`, args.freeze));
     const ab = compareRuns(a, b);
     const perControl = ctl.map((c) => compareRuns(a, c));
+    const usable = usableControls(perControl, a.length ? rgba(a[0]!).width * rgba(a[0]!).height : 0);
+    const judges = ctl.filter((_, k) => usable[k]);
+    perControl.forEach((d, k) => {
+      console.log(`[scene ${id}] control ${k + 1}, differing pixels per frame: ${d.join(' ')}${usable[k] ? '' : ' - SET ASIDE, a whole picture off'}`);
+      if (!usable[k] && out) writeFileSync(join(out, `${id}-control-${k + 1}-set-aside.png`), ctl[k]![d.indexOf(Math.max(...d))]!);
+    });
     const result: SceneResult = {
       scene: id,
       ab,
       ...(ctl.length
         ? {
-            aa: ab.map((_, f) => Math.max(0, ...perControl.map((d) => d[f]!))),
-            controls: ctl.length,
-            unexplained: ab.map((n, f) => (n === 0 ? 0 : unexplainedPixels(rgba(a[f]!).data, rgba(b[f]!).data, ctl.map((c) => rgba(c[f]!).data)))),
+            aa: ab.map((_, f) => Math.max(0, ...perControl.filter((_d, k) => usable[k]).map((d) => d[f]!))),
+            controls: judges.length,
+            voided: ctl.length - judges.length,
+            unexplained: ab.map((n, f) => (n === 0 ? 0 : unexplainedPixels(rgba(a[f]!).data, rgba(b[f]!).data, judges.map((c) => rgba(c[f]!).data)))),
           }
         : {}),
     };
-    result.spots = ab.map((n, f) => (n === 0 ? [] : spotsOf(rgba(a[f]!), rgba(b[f]!), ctl.map((c) => rgba(c[f]!).data))));
+    result.spots = ab.map((n, f) => (n === 0 ? [] : spotsOf(rgba(a[f]!), rgba(b[f]!), judges.map((c) => rgba(c[f]!).data))));
     results.push(result);
     if (out) {
       // the frame with the most pixels the controls do not explain, for the eye
