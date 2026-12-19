@@ -40,7 +40,15 @@ describe('CI coverage', () => {
   });
 
   it('lists browser groups only if the runner covers each CI script', () => {
-    expect(listGroups()).not.toHaveLength(0);
+    const groups = listGroups();
+    expect(groups).not.toHaveLength(0);
+    // the shape the e2e-groups job feeds the browser matrix
+    for (const g of groups) {
+      expect(typeof g.group).toBe('string');
+      expect(g.minutes).toBeGreaterThan(0);
+      expect(typeof g.build3d).toBe('boolean');
+    }
+    expect(new Set(groups.map((g) => g.group)).size).toBe(groups.length);
   });
 
   it('requires every other job from the required gate', () => {

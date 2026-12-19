@@ -58,12 +58,13 @@ const GROUPS: Record<string, Group> = {
   // every other opening run, so a run added to opening.ts is played here without a change to this file
   // green 4.6-5.2 min on three runs of 19.12 (job time, setup included): 16 is about three times, room for one retry
   'opening-desktop': { entries: [{ name: 'opening-desktop', script: 'opening', env: { E2E_SKIP: 'phone' } }], minutes: 16 },
-  // Runs 50419124146 and 50443571635 put these groups at about 6–8 min each, including setup and one
-  // HUD retry in the latter run. Allow three times a slower green job of about 9 min.
-  'night-and-hud': { entries: ['stealth', 'hud', 'tree', 'landscape'].map(plain), minutes: 27 },
-  'tending-sea-and-clips': { entries: ['tending', 'controls', 'sea', 'clips'].map(plain), minutes: 27 },
+  // job times on #1506's run 50465682601 (19.12): this group 365 s with setup, so 19 minutes is about three times, room for one retry
+  'stealth-hud-tree-landscape': { entries: ['stealth', 'hud', 'tree', 'landscape'].map(plain), minutes: 19 },
+  // 511 s with tending and controls (128 s of it), so about 383 s alone: 19 minutes is about three times
+  'sea-and-clips': { entries: ['sea', 'clips'].map(plain), minutes: 19 },
   // the only scripts that serve game/dist-3d: play3d, and load for its bag button. While the door is out (DOOR_3D_IN_CI) this plays load (its classic checks) and camera
-  '3d-and-load': { entries: [...(DOOR_3D_IN_CI ? ['play3d'] : []), 'load', 'camera'].map(plain), minutes: 14, build3d: DOOR_3D_IN_CI },
+  // 132 s with load and camera, plus tending (97 s) and controls (31 s): about 260 s, so 14 minutes is about three times
+  'load-camera-tending-controls': { entries: [...(DOOR_3D_IN_CI ? ['play3d'] : []), 'load', 'camera', 'tending', 'controls'].map(plain), minutes: 14, build3d: DOOR_3D_IN_CI },
   // the jump and the fall on a phone on its side, the valley's animals that move away from the figure (#916), and the pack a fall leaves (#922): three short scripts
   'jump-phone': { entries: ['jump', 'wildlife', 'pack'].map(plain), minutes: 14 },
   // the loose stones on a phone on its side: lift, throw, bounce, pile, carry

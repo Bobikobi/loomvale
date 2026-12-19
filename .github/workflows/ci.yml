@@ -115,6 +115,7 @@ jobs:
           if-no-files-found: error
           compression-level: 0
           overwrite: true
+          retention-days: 1
 
   unit:
     name: Test (shard ${{ matrix.shard }}/4)
@@ -160,9 +161,13 @@ jobs:
     name: Check types and build
     needs: bundle
     runs-on: ubuntu-24.04
+    # measured on this pull request's first run (50465682601): bundle 32 s, checks 61 s, database 59 s, this job 60 s, a test shard 244-279 s
     timeout-minutes: 10
     steps:
+      # the site build reads the history for the hub's first-added dates, as the old single job did
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
       - uses: pnpm/action-setup@ea17c68df8912ef543352723c149a84f56e3d413 # v6.1.0
       - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
         with:
@@ -373,8 +378,7 @@ jobs:
           echo "$NEEDS" | jq -r 'to_entries[] | "\(.key): \(.value.result)"'
           echo "$NEEDS" | jq -e '
             .["e2e-groups"].outputs.docs_only as $docs
-            | length == 7
-              and ($docs == "true" or $docs == "false")
+            | ($docs == "true" or $docs == "false")
               and (del(.e2e) | all(.[]; .result == "success"))
               and .e2e.result == (if $docs == "true" then "skipped" else "success" end)
           ' > /dev/null
