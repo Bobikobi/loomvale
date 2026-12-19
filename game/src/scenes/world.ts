@@ -3509,7 +3509,10 @@ export class WorldScene extends Phaser.Scene {
     if (app.painted) this.drawPaintedRest(s, time);
     if (app.painted?.hold.has('shadow')) this.cast?.hide();
     else this.cast?.update(minuteOfDay(this.b, s.tick), this.cameras.main.worldView);
-    if (this.light) this.light.noShade = removed(app.painted?.hold, 'hourShade');
+    if (this.light) {
+      this.light.noShade = removed(app.painted?.hold, 'hourShade');
+      this.light.whole = app.painted?.hold.has('wholelights') === true;
+    }
     this.light?.update(minuteOfDay(this.b, s.tick), this.cameras.main.worldView, this.player.visible ? { x: this.player.x, y: this.player.y - 8 } : undefined, time, RICH.motion);
     this.placeShaft(minuteOfDay(this.b, s.tick));
     const playerCaster = this.cast?.of(this.player);
@@ -5130,6 +5133,7 @@ export class WorldScene extends Phaser.Scene {
       this.pool.gpuCheckAll = app.painted.hold.has('gpucheck');
       this.pool.artMap = app.painted.hold.has('poolart');
       this.pool.noPasses = removed(app.painted.hold, 'poolPasses');
+      this.pool.wholeMap = app.painted.hold.has('wholelights');
     }
     else this.lantern ??= this.add.image(0, 0, 'fx-glow').setBlendMode(Phaser.BlendModes.ADD).setDepth(DEPTH.glow).setScale(2);
   }
