@@ -271,7 +271,10 @@ def head_pockets(frame, r=HEAD_CLOSE):
         lab, found = groundcut.label(out)
         keep = [f["ids"][0] for f in found if f["area"] >= HEAD_MIN]
         out = np.isin(lab, keep)
-    return out
+    win = np.zeros(op.shape, bool)
+    win[y0:y1, x0:x1] = True
+    # a transparent pixel the head's hair encloses is never ground, whatever the source's colour says (a 1-3 px dot of grey hair taken for ground in the middle of the hair)
+    return out | (enclosed_clear(frame) & win)
 
 
 def unexplained_holes(frame, src, plate, head=False):
