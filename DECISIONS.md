@@ -7178,3 +7178,8 @@ Measured, town, order A B B A: fill ms a frame 4.64, 2.61, 3.08, 7.05 (the last 
 - **Chosen:** a post-base line per fence with its `height`, turned into overlapping round feet read where the trunks are read; three fences (scarecrow ring, well L, hut rail), a save inside steps to the nearest clear tile. Test: `game/test/painted-blocks.test.ts`.
 - **Not changed:** the kernel and server read tiles only and ignore every disc, trunks too; the 3D door has no plate to attach lines to.
 - **Retry when:** a plate is re-exported (retrace). Model: Claude Sonnet 5.5 · Tree: none.
+
+## 2026-12-20 ✅ Placed props stand at a real height beside the figure; a flat thing is measured by its width (public #1553)
+Every prop on a painted land has a row in `tools/src/kit/object-sizes.ts` (real metres, drawn art px) and `pnpm check` refuses a row outside its band: 15% of life over 0.5 m, life to twice life at 0.5 m and under. 15 small props were redrawn at their size. A fire ring lies flat, so its row holds its width: 51 art px, the painted ring's own, and a built fire 24 wide fails the check (the manager, 19.12). Fire offsets follow (`FIRE_SHARE` 51/64).
+Open: the standing stone stays at 60 until the owner judges 75 and 40 on stills; flowers_white keeps its old picture (placed nowhere). Dark caps by an ink run two rows deep: 3 placed before, 0 now (a one-row count gave 26, then 51, because an 8-row sprite's outline counts).
+Retry when: the owner picks another stone height. Model: sonnet. Branch fix/placed-objects-fit.
