@@ -31,8 +31,6 @@ export interface MeadowUnit {
   on: boolean;
   /** 1 when the plate's v = 0 is the unit's bottom row (a plate stored flipped), 0 when it is the top row */
   flip: number;
-  /** the ground is opaque at every pixel: its unit is drawn with the blending off (solidRun) */
-  solid: boolean;
 }
 
 type Manager = Phaser.Renderer.WebGL.RenderNodes.RenderNodeManager;
@@ -43,23 +41,6 @@ const ADDITION = {
   tags: ['MEADOW'],
   disable: false,
 };
-
-/**
- * A draw with the blending off. The painted ground is the lowest picture and opaque at every pixel, so blending it only makes the card read back what it is about to cover.
- * The engine has no blend mode for this: a mode's own `enabled` is never handed to the card (Phaser 4.2.1, DrawingContext.setBlendMode copies `enable`, the wrapper reads `enabled`), and no
- * context ever turns the blending back on, for it is on from the start. So it is turned off for this draw alone and on again after it, whatever the draw did.
- */
-export function solidRun(ctx: { state: { blend: { enabled?: boolean } } }, gl: { updateBlendEnabled(state: { blend: { enabled: boolean } }): void }, draw: () => void): void {
-  const blend = ctx.state.blend;
-  const was = blend.enabled;
-  blend.enabled = false;
-  try {
-    draw();
-  } finally {
-    blend.enabled = was;
-    gl.updateBlendEnabled({ blend: { enabled: was ?? true } });
-  }
-}
 
 /** The units' table of the one handler, by the plate's texture. */
 export const meadowUnits = new Map<unknown, MeadowUnit>();
@@ -91,11 +72,6 @@ export function installMeadow(game: Phaser.Game): boolean {
         super.batch(ctx, glTexture, ...rest);
         const e = this.currentBatchEntry;
         if (u && e.count > 0) e.texture[2] = u.mask.source[0]?.glTexture;
-      }
-      /** An opaque unit is drawn without blending. An empty run draws nothing and is left alone. */
-      run(ctx: unknown): void {
-        if (!this.cur?.solid || this.instanceCount === 0) super.run(ctx);
-        else solidRun(ctx as Parameters<typeof solidRun>[0], this.manager.renderer.glWrapper, () => super.run(ctx));
       }
       setupUniforms(ctx: unknown): void {
         super.setupUniforms(ctx);

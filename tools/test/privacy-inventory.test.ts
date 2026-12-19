@@ -21,6 +21,8 @@ const NOT_WATCHED: Record<string, string> = {
   'game/src/ui/panels.ts': 'shared file, as above',
   'game/src/audio/index.ts': 'shared file, as above',
   'game/src/main.ts': 'shared file, as above',
+  'game/src/perf.ts': 'the speed work\'s file: it counts frames and hands the counts to net/s1.ts (CT-4), which the notice watches; a store or a host here is found by the sweep',
+  'game/src/device.ts': 'the speed work\'s file: the coarse chip and canvas classes of CT-4; the notice watches net/s1.ts, where the body is made',
   'tools/src/board.ts': 'maintainers\' board tool: publishes handles of creators who chose to be credited (CM-2)',
   'tools/src/hub/usage.ts': 'the hub reads counts from the stores of CT-1 to CT-3; it holds no person',
   'tools/src/site/door.ts': 'chooses which door the Play button opens; no personal data',

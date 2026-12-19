@@ -13,6 +13,7 @@ import {
   s1Valid,
   s1Window,
   type S1Endpoint,
+  type S1Frames,
   type S1Record,
   type S1Report,
   type S1Stop,
@@ -24,6 +25,8 @@ export interface S1Store {
   incr(key: string, ttlSeconds: number): Promise<number>;
   /** SADD with an expiry on the set. */
   sadd(key: string, member: string, ttlSeconds: number): Promise<void>;
+  /** INCRBY for each pair; a key's first increment sets its expiry. */
+  incrbyMany(entries: readonly [key: string, by: number][], ttlSeconds: number): Promise<void>;
   /** Store an individually expiring report, keeping the newest reports for this record. */
   pushReport(id: string, text: string, expiresAt: number): Promise<void>;
 }
@@ -46,7 +49,7 @@ export const MAX_BODY = 1024;
 
 const reply = (status: number, headers?: Record<string, string>): Response => new Response(null, { status, ...(headers ? { headers } : {}) });
 
-const isEndpoint = (name: string): name is S1Endpoint => ['visit', 'pickup', 'stop', 'report'].includes(name);
+const isEndpoint = (name: string): name is S1Endpoint => ['visit', 'pickup', 'stop', 'report', 'frames'].includes(name);
 
 /** The feed's intake for a placed-record report (STRIP_RULE R1, CT-3): the words only, given after the report is kept. Absent unless the host turns it on. */
 export type ReportSink = (text: string) => Promise<void>;
@@ -92,6 +95,16 @@ export async function handleS1(store: S1Store | null, call: S1Call, reportSink?:
       const { step } = body as S1Stop;
       await store.sadd(s1Keys.steps(window), step, S1_COUNTER_TTL_S);
       await store.incr(s1Keys.stops(window, step), S1_COUNTER_TTL_S);
+      break;
+    }
+    case 'frames': {
+      // counters only, one dimension at a time: no session record, no cross of class and size, no body kept
+      const { gpu, size, hist } = body as S1Frames;
+      await store.incrbyMany([
+        [s1Keys.framesGpu(window, gpu), 1],
+        [s1Keys.framesSize(window, size), 1],
+        ...hist.map((n, i): [string, number] => [s1Keys.framesHist(window, gpu, i), n]).filter(([, n]) => n > 0),
+      ], S1_COUNTER_TTL_S);
       break;
     }
     case 'report': {

@@ -15,28 +15,28 @@ Handcraft's branch of careful work. The nodes hang off `careful-work` (the major
   {
     "id": "deep-pockets",
     "name": "Deep pockets",
-    "text": "A bag you have made holds one more row.",
+    "text": "A bag you have made holds two more rows.",
     "size": "small",
     "needs": ["careful-work"],
     "effect": "bag_rows_made",
-    "value": 1,
+    "value": 2,
     "icon": "core/satchel"
   },
   {
     "id": "wide-straps",
     "name": "Wide straps",
-    "text": "A bag you have made holds one more column.",
+    "text": "A bag you have made holds two more columns.",
     "size": "small",
     "needs": ["deep-pockets"],
     "effect": "bag_columns_made",
-    "value": 1,
+    "value": 2,
     "icon": "core/frame-pack"
   }
 ]
 ```
 
 - `bag_rows_made` and `bag_columns_made` add to the grid of a bag on the back that the player made (a satchel, a frame pack), never to bare hands and never to the human's own extra column, which stays a body fact.
-- Both are small nodes of one cell line each, so the largest bag a player can reach is 8 x 7 (a human frame pack with both nodes), and the weight bar still sets the pace: more room is not more strength.
+- Both are small nodes of two small cells' line each (one old cell is 2 x 2 small cells since 19.12.2026, DECISIONS 2026-12-19), so the largest bag a player can reach is 16 x 14 (a human frame pack with both nodes), and the weight bar still sets the pace: more room is not more strength.
 - The kernel work (two new effects in `kernel/src/state.ts` `bagGrid`, the schema entries, the `values.lock.json` anchor) is its own pull request; this page only places the growth in the tree so the design is not decided twice.
 
 ## Open for the owner

@@ -5225,9 +5225,9 @@
       "where": "carried",
       "state": "rich",
       "frames": null,
-      "note": "made; core/base-kit:items/mushroom-skewer",
+      "note": "made; core/base-kit:items/grilled-fish",
       "source": "content/core/recipes/grilled-fish.json",
-      "sheet": "content/kit/core/items/mushroom-skewer.png"
+      "sheet": "content/kit/core/items/grilled-fish.png"
     },
     {
       "id": "core/hammerstone",
@@ -5245,9 +5245,9 @@
       "where": "carried",
       "state": "rich",
       "frames": null,
-      "note": "hunted; core/base-kit:items/stone",
+      "note": "hunted; core/base-kit:items/long-bone",
       "source": "content/core/items/goods.json",
-      "sheet": "content/kit/core/items/stone.png"
+      "sheet": "content/kit/core/items/long-bone.png"
     },
     {
       "id": "core/hare-fur",
@@ -5255,9 +5255,9 @@
       "where": "carried",
       "state": "rich",
       "frames": null,
-      "note": "made; core/base-kit:items/stew-scrap",
+      "note": "made; core/base-kit:items/hare-hide",
       "source": "content/core/recipes/tan-hare-fur.json",
-      "sheet": "content/kit/core/items/stew-scrap.png"
+      "sheet": "content/kit/core/items/hare-hide.png"
     },
     {
       "id": "core/hare-fur-hood",
@@ -5275,9 +5275,9 @@
       "where": "carried",
       "state": "rich",
       "frames": null,
-      "note": "hunted; core/base-kit:items/stew-scrap",
+      "note": "hunted; core/base-kit:items/hare-hide",
       "source": "content/core/items/goods.json",
-      "sheet": "content/kit/core/items/stew-scrap.png"
+      "sheet": "content/kit/core/items/hare-hide.png"
     },
     {
       "id": "core/hare-leather",
@@ -5285,9 +5285,9 @@
       "where": "carried",
       "state": "rich",
       "frames": null,
-      "note": "made; core/base-kit:items/stew-scrap",
+      "note": "made; core/base-kit:items/tanned-leather",
       "source": "content/core/recipes/tan-hare-leather.json",
-      "sheet": "content/kit/core/items/stew-scrap.png"
+      "sheet": "content/kit/core/items/tanned-leather.png"
     },
     {
       "id": "core/hare-leather-shoes",
@@ -5305,9 +5305,9 @@
       "where": "carried",
       "state": "rich",
       "frames": null,
-      "note": "hunted; core/base-kit:items/mushroom-skewer",
+      "note": "hunted; core/base-kit:items/raw-meat",
       "source": "content/core/items/goods.json",
-      "sheet": "content/kit/core/items/mushroom-skewer.png"
+      "sheet": "content/kit/core/items/raw-meat.png"
     },
     {
       "id": "core/herb",
@@ -5385,9 +5385,9 @@
       "where": "carried",
       "state": "rich",
       "frames": null,
-      "note": "quest reward; core/base-kit:items/old-coin",
+      "note": "quest reward; core/base-kit:items/maru-key",
       "source": "content/core/items/maru-house-key.json",
-      "sheet": "content/kit/core/items/old-coin.png"
+      "sheet": "content/kit/core/items/maru-key.png"
     },
     {
       "id": "core/moonreed",
@@ -5505,9 +5505,9 @@
       "where": "carried",
       "state": "rich",
       "frames": null,
-      "note": "gathered; core/base-kit:items/stone",
+      "note": "gathered; core/base-kit:items/river-fish",
       "source": "content/core/resources/river-fish.json",
-      "sheet": "content/kit/core/items/stone.png"
+      "sheet": "content/kit/core/items/river-fish.png"
     },
     {
       "id": "core/roe-bone",
@@ -5515,9 +5515,9 @@
       "where": "carried",
       "state": "rich",
       "frames": null,
-      "note": "hunted; core/base-kit:items/stone",
+      "note": "hunted; core/base-kit:items/long-bone",
       "source": "content/core/items/goods.json",
-      "sheet": "content/kit/core/items/stone.png"
+      "sheet": "content/kit/core/items/long-bone.png"
     },
     {
       "id": "core/roe-hide",
@@ -5525,9 +5525,9 @@
       "where": "carried",
       "state": "rich",
       "frames": null,
-      "note": "hunted; core/base-kit:items/stew-scrap",
+      "note": "hunted; core/base-kit:items/hare-hide",
       "source": "content/core/items/goods.json",
-      "sheet": "content/kit/core/items/stew-scrap.png"
+      "sheet": "content/kit/core/items/hare-hide.png"
     },
     {
       "id": "core/roe-leather",
@@ -5535,9 +5535,9 @@
       "where": "carried",
       "state": "rich",
       "frames": null,
-      "note": "made; core/base-kit:items/stew-scrap",
+      "note": "made; core/base-kit:items/tanned-leather",
       "source": "content/core/recipes/tan-roe-leather.json",
-      "sheet": "content/kit/core/items/stew-scrap.png"
+      "sheet": "content/kit/core/items/tanned-leather.png"
     },
     {
       "id": "core/roe-leather-jerkin",
@@ -5565,9 +5565,9 @@
       "where": "carried",
       "state": "rich",
       "frames": null,
-      "note": "hunted; core/base-kit:items/mushroom-skewer",
+      "note": "hunted; core/base-kit:items/raw-meat",
       "source": "content/core/items/goods.json",
-      "sheet": "content/kit/core/items/mushroom-skewer.png"
+      "sheet": "content/kit/core/items/raw-meat.png"
     },
     {
       "id": "core/roe-sinew",
@@ -5725,9 +5725,9 @@
       "where": "carried",
       "state": "rich",
       "frames": null,
-      "note": "hunted; core/base-kit:items/stew-scrap",
+      "note": "hunted; core/base-kit:items/hare-hide",
       "source": "content/core/items/goods.json",
-      "sheet": "content/kit/core/items/stew-scrap.png"
+      "sheet": "content/kit/core/items/hare-hide.png"
     },
     {
       "id": "core/wolf-meat",
@@ -5735,9 +5735,9 @@
       "where": "carried",
       "state": "rich",
       "frames": null,
-      "note": "hunted; core/base-kit:items/mushroom-skewer",
+      "note": "hunted; core/base-kit:items/raw-meat",
       "source": "content/core/items/goods.json",
-      "sheet": "content/kit/core/items/mushroom-skewer.png"
+      "sheet": "content/kit/core/items/raw-meat.png"
     },
     {
       "id": "core/woven-mat",
@@ -6422,7 +6422,7 @@
     {
       "id": "core/trader",
       "kind": "npc",
-      "where": "17,1",
+      "where": "18,1",
       "state": "rich",
       "frames": null,
       "note": "core/base-kit:chars/trader",
@@ -6442,7 +6442,7 @@
     {
       "id": "core/trader:blink",
       "kind": "npc clip",
-      "where": "17,1",
+      "where": "18,1",
       "state": "rich",
       "frames": 2,
       "note": "core/base-kit:chars/trader_blink",
@@ -7112,7 +7112,7 @@
     {
       "id": "core/a-whole-one",
       "kind": "quest",
-      "where": "17,1",
+      "where": "18,1",
       "state": "n/a",
       "frames": null,
       "note": "gamble, given by core/trader",
@@ -7162,7 +7162,7 @@
     {
       "id": "core/herbs-for-pell",
       "kind": "quest",
-      "where": "17,1",
+      "where": "18,1",
       "state": "n/a",
       "frames": null,
       "note": "investigation, given by core/trader",
@@ -7212,7 +7212,7 @@
     {
       "id": "core/the-south-bank",
       "kind": "quest",
-      "where": "17,1",
+      "where": "18,1",
       "state": "n/a",
       "frames": null,
       "note": "stealth, given by core/trader",

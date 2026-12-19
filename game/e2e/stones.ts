@@ -206,7 +206,7 @@ async function main(): Promise<void> {
     await page.eval(place(PILE, 'down'));
     for (let n = 1; n <= 2; n++) {
       await page.tap('.tbtn.bag');
-      await page.tap('.kit-cell[data-item="core/stone"]');
+      await page.tap('.bw-item[data-item="core/stone"]');
       await page.tapWhere(`document.querySelector('[data-drop="core/stone"]')`, 'Put down');
       await page.waitFor(`${ground(PILE)} === ${n}`, `${n} stone(s) on the tile`, 5000);
       await page.waitFor(`${drawn(PILE)} === ${n}`, `${n} picture(s) for the pile`, 5000);

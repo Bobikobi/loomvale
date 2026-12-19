@@ -1,7 +1,10 @@
+import { createRequire } from 'node:module';
 import { readFileSync } from 'node:fs';
+import { newState, step, walkableFor } from '@game/kernel';
 import { PNG } from 'pngjs';
-import { describe, expect, test } from 'vitest';
-import { BISECT_LEVELS, clockHoldScript, compareRuns, DEFAULT_CONTROLS, diffPixels, FREEZE_HOLDS, FROZEN_CLOCK, gridOf, judge, parseArgs, PixelRunError, rgba, SCENES, STEPPED_CLOCK, type SceneResult, unexplainedPixels } from '../src/pixel-compare';
+import { afterEach, describe, expect, test, vi } from 'vitest';
+import { BISECT_LEVELS, clockHoldScript, compareRuns, DEFAULT_CONTROLS, diffPixels, EXTRA_SCENES, FREEZE_HOLDS, FROZEN_CLOCK, gridOf, judge, knownHolds, parseArgs, PixelRunError, rgba, SCENES, STEPPED_CLOCK, spotLine, spotsOf, type SceneResult, TWEEN_PIN, unexplainedPixels, usableControls, WALK_MIN_TILES, VIEW_AWAY } from '../src/pixel-compare';
+import { loadBundle } from './helpers/world';
 
 /** a w x h picture of one colour, as a PNG */
 function png(w: number, h: number, fill: [number, number, number, number], dots: [number, number][] = []): Buffer {
@@ -10,6 +13,28 @@ function png(w: number, h: number, fill: [number, number, number, number], dots:
   for (const [x, y] of dots) p.data.set([fill[0] ^ 1, fill[1], fill[2], fill[3]], (y * w + x) * 4);
   return PNG.sync.write(p);
 }
+
+test('a walk scene is refused at once when it has too few pictures to walk far enough', () => {
+  expect(parseArgs(['--a', 'x', '--b', 'y', '--scenes', 'mx'])).toContain('needs --frames');
+  expect(parseArgs(['--a', 'x', '--b', 'y', '--scenes', 'mx', '--frames', '75'])).toMatchObject({ frames: 75, scenes: ['mx'] });
+});
+
+describe('a control of another picture', () => {
+  test('is set aside when it differs over a whole frame, and kept when it is the scene\'s own noise', () => {
+    expect(usableControls([[9, 0], [2_073_516, 2_073_516], [35_000, 171]], 1920 * 1080)).toEqual([true, false, true]);
+  });
+  test('never makes a difference equal when none is left', () => {
+    const lone = judge([{ scene: 'c', ab: [160, 0], aa: [0, 0], controls: 0, voided: 3, unexplained: [160, 0] }]);
+    expect(lone.code).toBe(1);
+    expect(lone.lines[0]).toContain('none left to judge by');
+    expect(judge([{ scene: 'c', ab: [0, 0], aa: [0, 0], controls: 0, voided: 3, unexplained: [0, 0] }]).code).toBe(0);
+  });
+  test('says how many were set aside when the rest judged', () => {
+    const v = judge([{ scene: 'c', ab: [160, 0], aa: [171, 0], controls: 2, voided: 1, unexplained: [0, 0] }]);
+    expect(v.code).toBe(0);
+    expect(v.lines[0]).toContain('1 controls set aside');
+  });
+});
 
 describe('counting the differing pixels', () => {
   test('equal pictures differ in 0 pixels', () => {
@@ -93,8 +118,23 @@ describe('the command line', () => {
     expect(parseArgs(['--a', 'x', '--b', 'y', '--frames', '2.5'])).toMatch(/whole number/);
   });
   test('the defaults', () => {
-    expect(parseArgs(['--a', 'x', '--b', 'y'])).toEqual({ a: 'x', b: 'y', frames: 30, scenes: ['a', 'b', 'c'], control: false, controls: DEFAULT_CONTROLS, bisect: false });
+    expect(parseArgs(['--a', 'x', '--b', 'y'])).toEqual({ a: 'x', b: 'y', frames: 30, scenes: ['a', 'b', 'c'], control: false, controls: DEFAULT_CONTROLS, bisect: false, bHold: [] });
     expect(parseArgs(['--a', 'x', '--b', 'y', '--control', '--max-load', '3', '--scenes', 'b'])).toMatchObject({ control: true, maxLoad: 3, scenes: ['b'] });
+  });
+  test('--b-hold names levers for build B alone, and an unknown one is refused', () => {
+    const known = new Set(['fullwater', 'wind']);
+    expect(parseArgs(['--a', 'x', '--b', 'x', '--b-hold', 'fullwater'], known)).toMatchObject({ bHold: ['fullwater'] });
+    expect(parseArgs(['--a', 'x', '--b', 'x', '--b-hold', 'fulwater'], known)).toMatch(/no such hold= lever: fulwater/);
+  });
+  test('--b-hold clock and --b-hold with --bisect are refused', () => {
+    const known = new Set(['clock', 'fullwater']);
+    expect(parseArgs(['--a', 'x', '--b', 'x', '--b-hold', 'clock'], known)).toMatch(/--b-hold clock/);
+    expect(parseArgs(['--a', 'x', '--bisect', '--b-hold', 'fullwater'], known)).toMatch(/bisect/);
+  });
+  test('the lake scene is taken by its id and is not a default', () => {
+    expect(parseArgs(['--a', 'x', '--b', 'y', '--scenes', 'w'])).toMatchObject({ scenes: ['w'] });
+    expect(parseArgs(['--a', 'x', '--b', 'y', '--scenes', 'w,n'])).toMatchObject({ scenes: ['w', 'n'] });
+    expect(parseArgs(['--a', 'x', '--b', 'y']) as { scenes: string[] }).toMatchObject({ scenes: ['a', 'b', 'c'] });
   });
   test('a hold= lever the page does not know is refused, a known one is taken', () => {
     const known = new Set(['wind', 'clock']);
@@ -150,6 +190,9 @@ describe('holding the day clock', () => {
     expect(block).not.toContain("hold.add('clock')");
     expect(cap).toContain('clockHoldScript(freeze)');
     expect(cap.indexOf('clockHoldScript(freeze)')).toBeLessThan(open);
+    // and before the hour is set: held later, the tick is the hour plus what the waits took on the laptop
+    expect(cap.indexOf('page.eval(holdClock)')).toBeGreaterThan(cap.indexOf("'the build to finish'"));
+    expect(cap.indexOf('page.eval(holdClock)')).toBeLessThan(cap.indexOf('setMinute('));
   });
 });
 
@@ -239,5 +282,108 @@ describe('freeze flags and the bisect', () => {
     expect(g[0]).toBe(2);
     expect(g[15]).toBe(1);
     expect(g.reduce((x, y) => x + y, 0)).toBe(3);
+  });
+});
+
+describe('where the pixels differ', () => {
+  const blank = (): { width: number; height: number; data: Uint8Array } => ({ width: 400, height: 200, data: new Uint8Array(400 * 200 * 4) });
+  const put = (p: { width: number; data: Uint8Array }, x: number, y: number, v: number): void => void (p.data[(y * p.width + x) * 4] = v);
+  test('clumps are counted apart, the largest first, and an explained pixel is in none', () => {
+    const a = blank();
+    const b = blank();
+    const c = blank();
+    for (const x of [10, 58, 62]) put(b, x, 10, 40); // across a square's edge: one clump
+    put(b, 390, 190, 3);
+    put(b, 200, 100, 90);
+    put(c, 200, 100, 7);
+    expect(spotsOf(a, b, [c.data])).toEqual([{ n: 3, box: [10, 10, 62, 10], level: 40 }, { n: 1, box: [390, 190, 390, 190], level: 3 }]);
+    expect(spotsOf(a, b).length).toBe(3);
+    expect(spotsOf(a, a)).toEqual([]);
+  });
+  test('the faint ones are said apart', () => {
+    expect(spotLine([{ n: 3, box: [1, 2, 3, 4], level: 6 }, { n: 1, box: [5, 6, 5, 6], level: 5 }])).toBe('3 px at x 1-3 y 2-4, up to 6 levels | faint (5 levels or fewer): 1 px at x 5-5 y 6-6, up to 5 levels');
+  });
+});
+
+describe('the walk scenes', () => {
+  test('take the blades out on every side, by a lever the page knows', () => {
+    for (const s of EXTRA_SCENES.filter((d) => d.walk)) expect(s.holds).toEqual(['nothreads']);
+    expect(knownHolds().has('nothreads')).toBe(true);
+  });
+
+  test('each starts on a tile she may stand on and has a free lane in the way of its key, longer than the distance asked for', () => {
+    const b = loadBundle();
+    const r = step(b, newState(b, 930), { t: 'start', race: 'core/human', name: 'Eye' }, 0);
+    if (!r.ok) throw new Error(r.error);
+    const free = walkableFor(b);
+    const way = { ArrowRight: [1, 0], ArrowLeft: [-1, 0], ArrowDown: [0, 1], ArrowUp: [0, -1] } as const;
+    const walks = EXTRA_SCENES.filter((s) => s.walk);
+    expect(walks.map((s) => s.id)).toEqual(['mx', 'my']);
+    for (const s of walks) {
+      const [dx, dy] = way[s.walk!.key];
+      for (let k = 0; k <= WALK_MIN_TILES + 2; k++) expect(free(s.tile[0] + k * dx, s.tile[1] + k * dy, r.state.player)).toBe(true);
+    }
+  });
+});
+
+describe('the tweens of a frozen run', () => {
+  type Manager = { add(config: object): unknown; start(): void; update(): void };
+  const Tweens = createRequire(import.meta.url)('../../game/node_modules/phaser/src/tweens/TweenManager.js') as new (scene: object) => Manager;
+  const STEP = 1000 / 60;
+  afterEach(() => vi.restoreAllMocks());
+
+  /** on Phaser's own manager: the strength of a camp's unbuilt part and of a fade that ends, `waited` ms of the laptop's time in and then 10 s and 60 steps on the frozen date */
+  function run(waited: number, pin: boolean): { swing: number[]; fade: number } {
+    let now = 1_797_000_000_000;
+    vi.spyOn(Date, 'now').mockImplementation(() => Math.floor(now));
+    const events = { on: () => events, once: () => events, off: () => events };
+    const m = new Tweens({ sys: { events } });
+    m.start();
+    const part = { alpha: 0.3 };
+    const fading = { alpha: 1 };
+    m.add({ targets: part, alpha: 0.6, duration: 800, yoyo: true, repeat: -1 });
+    m.add({ targets: fading, alpha: 0, duration: 6_000 });
+    for (let ms = 0; ms < waited; ms += 10) {
+      now += 10;
+      m.update();
+    }
+    now = 1.78e12;
+    const steps = (n: number): number[] => Array.from({ length: n }, () => ((now += STEP), m.update(), part.alpha));
+    steps(60);
+    if (pin) expect(new Function('window', `return ${TWEEN_PIN}`)({ __game: { world: { tweens: m } } })).toBe(1);
+    steps(540);
+    return { swing: steps(120), fade: fading.alpha };
+  }
+
+  test('without the pin every tween stands still where the wait left it', () => {
+    const [a, b] = [run(900, false), run(1_330, false)];
+    expect(new Set(a.swing).size).toBe(1);
+    expect(a.swing).not.toEqual(b.swing);
+    expect(a.fade).toBeGreaterThan(0.5);
+  });
+
+  test('with it the swing is the same after any wait and runs its whole span, and a fade ends', () => {
+    const first = run(900, true);
+    for (const w of [1_330, 1_900, 2_500]) expect(run(w, true)).toEqual(first);
+    expect(Math.min(...first.swing)).toBeLessThan(0.32);
+    expect(Math.max(...first.swing)).toBeGreaterThan(0.58);
+    expect(first.fade).toBe(0);
+  });
+});
+
+describe('the view holds her before the first picture', () => {
+  const away = (player: { x: number; y: number }, stoneHeld = false): string | null => {
+    const world = { stoneHeld, player, cameras: { main: { worldView: { x: 100, y: 50, right: 340, bottom: 185 } } } };
+    return new Function('window', `return ${VIEW_AWAY}`)({ __game: { world } }) as string | null;
+  };
+
+  test('passes when the camera is on her', () => {
+    expect(away({ x: 220, y: 118 })).toBeNull();
+  });
+
+  test('refuses a camera held on a stone, and a view she is not in', () => {
+    expect(away({ x: 220, y: 118 }, true)).toContain('held on a stone');
+    expect(away({ x: 90, y: 118 })).toContain('not in the view');
+    expect(away({ x: 220, y: 200 })).toContain('not in the view');
   });
 });

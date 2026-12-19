@@ -259,13 +259,13 @@ describe('the fetch', () => {
   it('a walls file made from other pictures is not placed, and the line names the command', async () => {
     const { root, m, store, cache, out } = setup();
     const manifests = join(root, 'manifests');
-    const ground = m.files.find((f) => f.path === 'tiles/ground-0-0.webp')!;
+    const picture = m.files.find((f) => f.path === 'tiles/ground-0-0.webp')!;
     put(join(manifests, 'test-vale.json'), JSON.stringify({ ...m, store }));
     const placed = join(out, 'test-vale', 'walls.json');
-    put(join(manifests, 'test-vale.walls.json'), JSON.stringify({ format: 1, plates: {}, solid: { [ground.path]: ground.sha256 } }));
+    put(join(manifests, 'test-vale.walls.json'), JSON.stringify({ format: 1, plates: { [picture.path]: picture.sha256 } }));
     await fetchAll({ manifestDir: manifests, cache, out });
     expect(existsSync(placed)).toBe(true);
-    put(join(manifests, 'test-vale.walls.json'), JSON.stringify({ format: 1, plates: {}, solid: { [ground.path]: 'f'.repeat(64) } }));
+    put(join(manifests, 'test-vale.walls.json'), JSON.stringify({ format: 1, plates: { [picture.path]: 'f'.repeat(64) } }));
     const lines = await fetchAll({ manifestDir: manifests, cache, out });
     expect(existsSync(placed)).toBe(false);
     expect(lines.join('\n')).toContain('walls.json NOT placed, tiles/ground-0-0.webp changed since it was made: run pnpm painted:walls');

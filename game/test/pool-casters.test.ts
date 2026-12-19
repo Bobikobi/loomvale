@@ -10,7 +10,7 @@ import { join } from 'node:path';
 
 import { CONTENT_DIR } from '../../tools/src/load';
 import { readPng } from '../../tools/src/pngcache';
-import { type CasterLight, type SheetMaps, KNEE, bodiesInReach, casterKey, casterShadeHeight, casterSlots, coloursNear, coloursOf, coloursSteps, casterLut, casterTexel, coverCaster, glassTexel, glowTexel, warmerTexel, kneeTexel, liftTable, lightBody, lightCaster as lightRaw, rasterCaster, readyLights, rimOf, steadyCoverKey, steadyKeyFor, steadyLights, LYING_PIECES } from '../src/pool-casters';
+import { type CasterLight, type SheetMaps, KNEE, bodiesInReach, casterKey, casterShadeHeight, casterSlots, coloursNear, coloursOf, coloursSteps, casterLut, casterTexel, coverCaster, glassTexel, glowTexel, warmerTexel, kneeTexel, liftTable, lightBody, lightCaster as lightRaw, rasterCaster, outOfReach, readyLights, rimOf, steadyCoverKey, steadyKeyFor, steadyLights, LYING_PIECES } from '../src/pool-casters';
 import { CONTACT, type CasterRaster, type ContactShade, contactFeet, contactFoot, contactShade } from '../src/pool-casters';
 
 /** how many times laying a body's raster lighting it may take (the timing test below): 14 to 18 measured on 13.12 (lit 1.3 to 2.5 ms); the trial's every-box refill was about four times today's light, near 60 */
@@ -751,6 +751,97 @@ describe('a light the key of a piece leaves out changes no texel of its fill (#1
     expect(steadyKeyFor({ all: [lamp], parts: ['L'], tail: 'g' }, bounds(r))).toBe('L|g');
     const held = light(r.x + r.w + 1 + R + 8, r.foot, { held: true });
     expect(steadyKeyFor({ all: [held], parts: ['L'], tail: 'g' }, bounds(r))).toBe('|g');
+  });
+});
+
+describe('a light whose pool reaches no pixel of a body is not read for its fill (#1204, the lights in reach)', () => {
+  const W = 96;
+  const H = 48;
+  const dome = (mx: number, my: number): [number, number, number] => {
+    const u = ((mx + 0.5) / (W / 2)) - 1;
+    const v = ((my + 0.5) / (H / 2)) - 1;
+    const z = Math.sqrt(Math.max(0.05, 1 - u * u - v * v));
+    const l = Math.hypot(u, -v, z);
+    return [u / l, -v / l, z / l];
+  };
+  const inside = (x: number, y: number) => ((x + 0.5) / (W / 2) - 1) ** 2 + ((y + 0.5) / (H / 2) - 1) ** 2 <= 1;
+  const R = poolRadiusArt();
+  test('400 random scenes (held lights, ground lights, lamps, standing and lying bodies): the shares and every light\'s level are those of the fill that reads every light', () => {
+    let seed = 20261219;
+    const rnd = () => (seed = (seed * 1664525 + 1013904223) >>> 0) / 4294967296;
+    let lights = 0;
+    let skipped = 0;
+    let own = 0;
+    let differing = 0;
+    for (let scene = 0; scene < 400; scene++) {
+      const r = rasterCaster(view(W, H, 200, 200), sheet(W, H, dome, inside), 4, 0, 0);
+      if (rnd() < 0.25) (r as { lying: boolean }).lying = true;
+      const list: CasterLight[] = [];
+      const n = 2 + Math.floor(rnd() * 8);
+      for (let i = 0; i < n; i++) {
+        const held = rnd() < 0.3;
+        list.push({ x: Math.round(rnd() * 600 - 200), y: Math.round(rnd() * 500 - 150), R: R * (0.7 + rnd() * 0.6), held, ...(held ? { hand: { high: CASTER_LIGHT.heldHigh, ahead: CASTER_LIGHT.heldAhead } } : {}), ...(rnd() < 0.4 ? { high: 10 + Math.round(rnd() * 30) } : {}) });
+      }
+      // a lamp on its post: the body's own light, always read
+      if (rnd() < 0.3) list.push({ x: Math.round(r.cx + rnd() * 10 - 5), y: Math.round(r.foot + rnd() * 10 - 5), R, held: false, high: 20 });
+      const post = rnd() < 0.5;
+      const ready = readyLights(r, list, post);
+      // the reference reads every light: the flag is cleared and a mean stands in (a light that reaches nothing gives level 0 whatever its mean)
+      const every = ready.map((L) => (L.out ? { ...L, out: undefined, mean: 1 } : L));
+      const a = lightBody(r, ready);
+      const b = lightBody(r, every);
+      for (let k = 0; k < r.w * r.h; k++) {
+        if (!r.mask[k]) continue;
+        if (a.share[k] !== b.share[k]) differing++;
+        for (let i = 0; i < list.length; i++) if (a.levels[k * list.length + i] !== b.levels[k * list.length + i]) differing++;
+      }
+      for (let i = 0; i < list.length; i++) {
+        lights++;
+        if (ready[i]!.out) {
+          skipped++;
+          expect(outOfReach(r, list[i]!)).toBe(true);
+          // no opaque pixel of the body takes a level from it in the fill that reads it
+          for (let k = 0; k < r.w * r.h; k++) if (r.mask[k] && b.levels[k * list.length + i] !== 0) differing++;
+        } else if (ready[i]!.own) own++;
+      }
+    }
+    expect(differing).toBe(0);
+    // the test means something: most lights are out, and some lamps are read as the body's own
+    expect(skipped / lights).toBeGreaterThan(0.4);
+    expect(own).toBeGreaterThan(20);
+  }, 60000);
+  for (const lying of [false, true]) {
+    test(`${lying ? 'a lying' : 'a standing'} body: on a grid round it, every place a light is flagged out gives no pixel a level, up to the pool's edge`, () => {
+      const r = rasterCaster(view(W, H, 200, 200), sheet(W, H, dome, inside), 4, 0, 0);
+      if (lying) (r as { lying: boolean }).lying = true;
+      let out = 0;
+      let read = 0;
+      let wrong = 0;
+      for (let x = r.x - R - 6; x <= r.x + r.w + R + 6; x += 5) {
+        for (let y = r.y - R - 6; y <= r.y + r.h + R + 6; y += 3) {
+          const ready = readyLights(r, [{ x, y, R, held: false }]);
+          if (!ready[0]!.out) {
+            read++;
+            continue;
+          }
+          out++;
+          const b = lightBody(r, [{ ...ready[0]!, out: undefined, mean: 1 }]);
+          for (let k = 0; k < r.w * r.h; k++) if (r.mask[k] && b.levels[k] !== 0) wrong++;
+        }
+      }
+      expect(wrong).toBe(0);
+      expect(out).toBeGreaterThan(100);
+      expect(read).toBeGreaterThan(100);
+    });
+  }
+  test('the body\'s own lamp on its post is read even where its pool does not reach the body; a light inside the pool is read', () => {
+    const r = rasterCaster(view(W, H, 200, 200), sheet(W, H, dome, inside), 4, 0, 0);
+    const lamp: CasterLight = { x: Math.round(r.cx), y: Math.round(r.foot), R: 6, held: false, high: 20 };
+    expect(outOfReach(r, { ...lamp, x: r.x + r.w + 40 })).toBe(true);
+    expect(readyLights(r, [lamp], true)[0]!.out).toBeUndefined();
+    const far = { ...lamp, x: r.x + r.w + 400 };
+    expect(readyLights(r, [far], true)[0]!.out).toBe(true);
+    expect(readyLights(r, [{ ...lamp, R }], false)[0]!.out).toBeUndefined();
   });
 });
 

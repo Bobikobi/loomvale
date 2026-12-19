@@ -22,6 +22,7 @@ import * as Phaser from 'phaser';
 import { sunKey } from './cast';
 import { GpuBodyLight, compareTexels } from './gpu-body-light';
 import { type GradeRow, type GradeTop, gradeTopOf } from './grade-shader';
+import { boxRound } from './light-box';
 import { type HerLight, type HerSun, herSuns } from './her-shadow';
 
 import { CASTER_LIGHT, FLAME_LEVELS, type Hand, PAINTED_LIGHTS, PAINTED_POOL, type PaintedLightKind, flameLevel, lampOf, lightNow, paintedPoolTexel, poolGain, poolRadiusArt, poolTexelValue } from './light';
@@ -294,7 +295,7 @@ export class PaintedPool {
   /** each steady piece's shade key (the shades' own keys) as the last frame saw it */
   private readonly shadeSeen = new Map<number, string>();
   private readonly steadyWas = new Map<number, { place: string; light: string; shade: string }>();
-  readonly counters = { redraw: 0, crop: 0, tint: 0, resize: 0, frames: 0, fill: 0, casters: 0, casterKept: 0, casterMs: 0, covered: 0, steadyFill: 0, steadyWait: 0, whyNew: 0, whyPlace: 0, whyLight: 0, whyShade: 0, whyOther: 0, placeFrame: 0, placeBounds: 0, placeCovers: 0, placeCoversHer: 0, placeCoversBlade: 0, keepMs: 0, keepCalls: 0, keepSaved: 0, keepChecked: 0, keepWrong: 0, contactFill: 0, contactMs: 0, herFill: 0, herCast: 0, herCastHer: 0, herReuse: 0, shapeChecked: 0, shapeWrong: 0, coverSkip: 0, coverChecked: 0, coverWrong: 0, rdCasters: 0, rdHer: 0, rdOrigin: 0, rdLightAt: 0, rdLightGain: 0, rdGrade: 0, rdSuns: 0, rdRest: 0, rdNone: 0, contactSaved: 0, lutMade: 0, lutKept: 0, lutChecked: 0, lutWrong: 0, reachSaved: 0, reachChecked: 0, reachWrong: 0, contactChecked: 0, contactWrong: 0, shadeMs: 0, boxMs: 0, fillSteadyMs: 0, fillBodyMs: 0, layMs: 0, renderMs: 0, gpuFill: 0, gpuMs: 0 };
+  readonly counters = { redraw: 0, crop: 0, tint: 0, resize: 0, frames: 0, fill: 0, casters: 0, casterKept: 0, casterMs: 0, covered: 0, steadyFill: 0, steadyWait: 0, whyNew: 0, whyPlace: 0, whyLight: 0, whyShade: 0, whyOther: 0, placeFrame: 0, placeBounds: 0, placeCovers: 0, placeCoversHer: 0, placeCoversBlade: 0, keepMs: 0, keepCalls: 0, keepSaved: 0, keepChecked: 0, keepWrong: 0, contactFill: 0, contactMs: 0, herFill: 0, herCast: 0, herCastHer: 0, herReuse: 0, shapeChecked: 0, shapeWrong: 0, coverSkip: 0, liveCoverSkip: 0, liveCoverChecked: 0, liveCoverWrong: 0, liveCoverTried: 0, liveCoverMs: 0, coverChecked: 0, coverWrong: 0, rdCasters: 0, rdHer: 0, rdOrigin: 0, rdLightAt: 0, rdLightGain: 0, rdGrade: 0, rdSuns: 0, rdRest: 0, rdNone: 0, contactSaved: 0, lutMade: 0, lutKept: 0, lutChecked: 0, lutWrong: 0, reachSaved: 0, reachChecked: 0, reachWrong: 0, contactChecked: 0, contactWrong: 0, shadeMs: 0, boxMs: 0, fillSteadyMs: 0, fillBodyMs: 0, layMs: 0, renderMs: 0, gpuFill: 0, gpuMs: 0 };
   /** the last frame's lights as they were drawn: kind, radius, strength, flame level (for the flicker bar) */
   readonly lastLights: { kind: PaintedLightKind; radius: number; strength: number; level: number; x: number; y: number; held?: boolean; hand?: Hand }[] = [];
   /** a measure's lever: no facing (a pixel of a piece takes the step's level as the ground does) */
@@ -344,6 +345,8 @@ export class PaintedPool {
   artMap = false;
   /** a measure's lever (`hold=nopoolpasses`, hold-levers.ts): the full-view passes are not drawn; the light map and the bodies' light are */
   noPasses = false;
+  /** a measure's lever (`hold=wholelights`, light-box.ts): the map is blackened whole at each drawing, not only where the passes read it */
+  wholeMap = false;
   /** each light's glass colour this frame (its colour over its brightest channel) and how far it burns (its share of the hour), by the lights' order (glassTexel) */
   private glassLit: { tint: readonly number[]; burn: number }[] = [];
   /** the things (PoolCaster.by) whose night shadows the pool laid in its last drawing, each in the light's own box that casts it: the cast layer lays none of their own (contact step 3, #1204) */
@@ -619,7 +622,10 @@ export class PaintedPool {
       b.at = at[k]!;
     }
     this.counters.boxMs += performance.now() - tA;
-    map.fill(0x000000, 1);
+    // black only where the passes will read the map (their crop below), an art px round it to spare: outside it an earlier drawing's light may stay, and nothing reads it
+    const b = this.wholeMap ? undefined : boxRound(at, this.size / 2 + 2, w, h);
+    if (b) map.fill(0x000000, 1, b.x * up, b.y * up, b.w * up, b.h * up);
+    else map.fill(0x000000, 1);
     for (let k = 0; k < lights.length; k++) map.stamp(this.boxes[k]!.key, undefined, at[k]![0] * up, at[k]![1] * up, { scale: up, blendMode: this.blends.max });
     if (casters.length) {
       const all: CasterLight[] = lights.map((l, k) => ({ x: Math.round((l.x - landOx) * ART), y: Math.round((l.y - landOy) * ART), R: radii[k]!, held: l.held === true, hand: l.hand, high: l.high === undefined ? undefined : Math.round(l.high * ART), of: l.of, glass: glassOf(l, landOx) }));
@@ -743,15 +749,40 @@ export class PaintedPool {
           const y0 = Math.floor((v.by - landOy) * ART);
           const part = live ? `${steadyKeyFor(live, { x0: at.x, x1: at.x + at.w, y0, y1: y0 + Math.ceil(v.bh * ART) + 1, foot: at.foot }, cs.view.lying)}${shadeKey}` : full;
           const had = this.casterTex[slots[c]!];
-          const kept = had !== undefined && had.raster !== undefined && had.shown === this.shownOf(cs, casterKeys[c]!, part);
-          const saved = kept && had.lastFull !== undefined && had.lastFull !== full;
+          const baseKey = casterKey(cs.key, cs.view, undefined, ART, landOx, landOy);
+          let kept = had !== undefined && had.raster !== undefined && had.shown === this.shownOf(cs, casterKeys[c]!, part);
+          // only its covers moved, and they take the very pixels they took: the texture it has is the one the fill would make (as a steady piece's; the fill reads the frame, the place, the lights, the shades and the pixels left)
+          if (!kept && cs.covers?.length && had?.raster && had.full && had.covered && had.place === casterKeys[c] && had.coveredBase === `${baseKey};${part}`) {
+            const tcs = this.why ? performance.now() : 0;
+            this.counters.liveCoverTried++;
+            if (had.coveredAt !== casterKeys[c]) {
+              had.raster.mask.set(had.full.subarray(0, had.raster.w * had.raster.h));
+              coverCaster(had.raster, cs.covers, ART, landOx, landOy);
+              had.coveredAt = casterKeys[c];
+            }
+            if (sameMask(had.covered, had.raster.mask, had.raster.w * had.raster.h)) {
+              const before = this.verifyKeep ? Uint32Array.from(had.u32) : undefined;
+              had.shown = this.shownOf(cs, casterKeys[c]!, part);
+              this.counters.liveCoverSkip++;
+              if (before) {
+                had.shown = undefined;
+                const again = this.fillCaster(slots[c]!, cs, casterKeys[c]!, part, all, luts, world.bodyTop ?? world.base, top, landOx, landOy, on, baseKey);
+                this.counters.liveCoverChecked++;
+                if (!again || again !== had || before.some((v2, i) => v2 !== had.u32[i])) this.counters.liveCoverWrong++;
+                had.shown = this.shownOf(cs, casterKeys[c]!, part);
+              }
+              kept = true;
+            }
+            if (this.why) this.counters.liveCoverMs += performance.now() - tcs;
+          }
+          const saved = kept && had!.lastFull !== undefined && had!.lastFull !== full;
           if (saved) this.counters.reachSaved++;
-          const before = saved && this.verifyKeep ? Uint32Array.from(had.u32) : undefined;
-          ct = this.fillCaster(slots[c]!, cs, casterKeys[c]!, part, all, luts, world.bodyTop ?? world.base, top, landOx, landOy, on);
+          const before = saved && this.verifyKeep ? Uint32Array.from(had!.u32) : undefined;
+          ct = this.fillCaster(slots[c]!, cs, casterKeys[c]!, part, all, luts, world.bodyTop ?? world.base, top, landOx, landOy, on, baseKey);
           // a proof rig's check: lit again to the side, the body is the texture it kept, texel by texel
           if (before && had) {
             had.shown = undefined;
-            const again = this.fillCaster(slots[c]!, cs, casterKeys[c]!, part, all, luts, world.bodyTop ?? world.base, top, landOx, landOy, on);
+            const again = this.fillCaster(slots[c]!, cs, casterKeys[c]!, part, all, luts, world.bodyTop ?? world.base, top, landOx, landOy, on, baseKey);
             this.counters.reachChecked++;
             if (again !== ct || (again && before.some((v2, i) => v2 !== had.u32[i]))) this.counters.reachWrong++;
           }

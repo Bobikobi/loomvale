@@ -251,6 +251,36 @@ export function boxFree(x: number, y: number, open: Open, discs: readonly Disc[]
   return true;
 }
 
+/**
+ * The nearest tile whose middle a body can stand on, for a saved place that lies where a thing now stands (a fence drawn after the save, a closed ring with no gate): rings of
+ * tiles round `from`, the nearest first, up to `rings`. `shut` says a body point that is no place to stand although the box is free (inside a closed ring).
+ */
+export function nearestClearTile(from: readonly [number, number], open: Open, discs: readonly Disc[], shut: (x: number, y: number) => boolean = () => false, rings = 6): [number, number] | undefined {
+  const free = (tx: number, ty: number): boolean => {
+    const x = tx * ART_PX + ART_PX / 2;
+    const y = ty * ART_PX + ART_PX / 2;
+    return boxFree(x, y, open, discs) && !shut(x, y);
+  };
+  for (let r = 0; r <= rings; r++) {
+    let best: [number, number] | undefined;
+    let bestD = Infinity;
+    for (let dx = -r; dx <= r; dx++) {
+      for (let dy = -r; dy <= r; dy++) {
+        if (Math.max(Math.abs(dx), Math.abs(dy)) !== r) continue;
+        const tx = from[0] + dx;
+        const ty = from[1] + dy;
+        const d = dx * dx + dy * dy;
+        if (d < bestD && free(tx, ty)) {
+          best = [tx, ty];
+          bestD = d;
+        }
+      }
+    }
+    if (best) return best;
+  }
+  return undefined;
+}
+
 /** A round foot's radial push out, for inspecting placement overlap. Walking can leave a save or regrown foot under its own motion. */
 export function pushOutOfDiscs(x: number, y: number, discs: readonly Disc[]): [number, number] {
   for (const disc of discs) {
