@@ -7176,9 +7176,8 @@ Measured, town, order A B B A: fill ms a frame 4.64, 2.61, 3.08, 7.05 (the last 
 - **Retry when:** the owner asks for another cell count. Model: Claude Sonnet 5.5. Tree: bag nodes only in their text.
 
 ## 2026-12-19 ✅ The bag's cells are a recessed leather lining, tinted by the thing's rarity (owner)
-- **Tried:** three looks on the halved cells at 1920x1080 and 844x390: A a brown leather lining (dark under the top and left edge, a thin light on the bottom and right, a lighter middle, a faint stitch); B = A plus a tint by kind; C = A plus a shadow under each thing.
-- **Chosen:** B first, then the owner set the tint by rarity (19.12, in chat): plain lining for common and empty cells, green, blue and amber for uncommon, rare and legendary, the hue of the frame, strength 0.42. The css reads the existing `r-*` class; a test says every rarity has a tint. Pictures keep 0.81 or more of today's contrast; frames over each tint 4.6:1 or more (computed from the css colours).
-- **Frames:** drafts store Bobikobi/GAME-art-drafts, release run-undated-unknown-11: rarity tint desk b7e48f64aa557463.png, sheet de6515a633c86f96.png; tint by kind f51e2f1e0212f429.png. The content has no legendary item today. Model: Sonnet 5.5. Tree: none: the window draws what the kernel already lays out.
+- **Tried:** three looks on the halved cells at 1920x1080 and 844x390: A a brown leather lining with a faint stitch; B = A plus a tint by kind; C = A plus a shadow under each thing.
+- **Chosen:** B, then the owner set the tint by rarity (19.12, in chat): plain lining for common and empty cells, green, blue and amber for uncommon, rare and legendary, the frame's hue at strength 0.42, read from the existing `r-*` class; a test says every rarity has a tint. Pictures keep 0.81 or more of today's contrast, frames 4.6:1 or more. The content has no legendary item yet. Frames: drafts store Bobikobi/GAME-art-drafts, run-undated-unknown-11, desk b7e48f64aa557463. Model: Sonnet 5.5.
 
 ## 2026-12-19 ✅ The butterfly is 9 art px and the leaf 7; day motes are specks; fireflies begin at darkness 0.77 (track #1307)
 - **Tried:** the owner: "a giant butterfly" (24 x 17, 48% of her height) and "fireflies by day" (`MOTE`, a gold glow added as light). 1:1 composites: butterfly 11, 9, 7, leaf 7, 5.
