@@ -81,6 +81,7 @@ import { HOLE, NIGHT_LAYERS, LIGHT_POOL, READ, heldLight, houseWindowLights, lam
 import { LightLayer, litWindow, type Light } from '../light-layer';
 import { Flame, Sway, installMotion } from '../motion';
 import { deviceAt, FOLLOW_PER_FRAME_60, followLerp } from '../free-place';
+import { poolLightsUnder } from '../hold-rows';
 import { STONE_GLIDE_MS, STONE_STEPS, type StoneView, stoneView } from '../stone';
 import { type Clear, mistChanged, mistClears, mistDensity, mistFill, mistRadius, mistStep, moteAt } from '../mist';
 import { FOG_ATLAS, FOG_ATLAS_W, FOG_FEATHER, FOG_OFFSETS, FOG_TILE, fogPixels } from '../fog';
@@ -151,6 +152,7 @@ import { frameBoxShare } from '../painted-scale';
 import { AIR_PREFIX, keptInPainted, offTheGround } from '../idle-air';
 import { FIGURE_ART_H, behindTrunk } from '../contact';
 import { boxesMeet, figureBox, labelBox, type Box } from '../signature';
+import { LabelLayer, pageScale } from '../label-layer';
 import { RING, type RingAt, TargetRings, liftAt } from '../target-ring';
 import { ROOM, doorsOf, queueRoomSheets, type RoomScene } from './room';
 
@@ -234,6 +236,10 @@ interface SignSpot {
   x: number;
   y: number;
   label: HTMLElement;
+  /** its label shows now (showSignatures) */
+  on?: boolean;
+  /** the label's size in page pixels, read once while it shows and again when the page's size or scale changed (a read forces the page's layout) */
+  size?: { w: number; h: number; key: string };
   /** the fire whose light this sign reads by, if any (`lit_by`) */
   litBy?: string;
 }
@@ -310,13 +316,6 @@ const STAGE_LOOK: Record<FireStage, { alpha: number; scale: number; glow: number
   embers: { alpha: 0.8, scale: 0.36, glow: 0.12, tint: EMBER_TINT },
   out: { alpha: 0, scale: 0, glow: 0 },
 };
-
-/** A page element pinned to a point of the world, moved with the camera. */
-interface Pinned {
-  el: HTMLElement;
-  x: number;
-  y: number;
-}
 
 type Standing = Phaser.GameObjects.Image | Phaser.GameObjects.Sprite;
 type Emitter = Phaser.GameObjects.Particles.ParticleEmitter;
@@ -595,7 +594,10 @@ export class WorldScene extends Phaser.Scene {
   private eyeSpots: [number, number][] = [];
   private eyes = new Set<Phaser.GameObjects.Image>();
   private labels!: HTMLElement;
-  private pinned = new Set<Pinned>();
+  /** the page labels at fixed world points (signatures, whispers) ride this one layer, moved by the camera's scroll (label-layer.ts) */
+  private labelLayer!: LabelLayer<HTMLElement>;
+  /** the signs whose label shows now, in the order of signSpots */
+  private signOn: SignSpot[] = [];
   /** the body walking freely between tiles (walking.ts); the session keeps the tile under its feet */
   readonly body = new Walker();
   /** the standard walk's speed ramp (walkfeel.ts) */
@@ -814,9 +816,14 @@ export class WorldScene extends Phaser.Scene {
     this.labels = document.createElement('div');
     this.labels.className = 'world-labels';
     app.ui.root.prepend(this.labels);
+    const layer = document.createElement('div');
+    layer.className = 'label-layer';
+    this.labelLayer = new LabelLayer<HTMLElement>(layer);
     this.fightWords = new FightWordLayer(this.labels, (outcome, point) => this.fightWordHead(outcome, point));
     this.foeBars = new FoeBarLayer(this.labels, (id, point) => this.foeBarFeet(id, point));
     this.peek = new MazePeek(this, DEPTH.mist - 1, this.labels);
+    // last, as the signatures and whispers always were: they draw over the fight words, the foe bars and the peek
+    this.labels.append(layer);
     this.makeFx();
     yield;
     this.effects = new EffectLayer(this, { fx: DEPTH.fx, water: DEPTH.fx - 1 }, T);
@@ -2289,7 +2296,7 @@ export class WorldScene extends Phaser.Scene {
       this.tops.set(key(at[0], at[1]), T);
       this.signSpots.push({ slot: slot.id, x: at[0] + 0.5, y: at[1], label: this.signatureEl(slot.id) });
     }
-    for (const spot of this.signSpots) this.labels.append(spot.label);
+    for (const spot of this.signSpots) this.labelLayer.add(spot.label, spot.x * T, spot.y * T - 2);
   }
 
   /** A tile next to a slot where a sign can stand without blocking anything. */
@@ -3442,7 +3449,7 @@ export class WorldScene extends Phaser.Scene {
     const at = this.stream?.centre;
     this.chunks?.update(this.cameras.main.worldView, at ? `${at.cx},${at.cy}` : '');
     if (this.chunks && !this.warmed) this.warmGround();
-    this.placePinned();
+    this.placeLabels();
     const s = this.session;
     if (!s || !s.started) {
       sound.crackle(0);
@@ -4614,48 +4621,48 @@ export class WorldScene extends Phaser.Scene {
 
   /** Shows a page element over a world point for a while. */
   private pin(el: HTMLElement, x: number, y: number, ms: number): void {
-    const p: Pinned = { el, x, y };
-    this.labels.append(el);
-    this.pinned.add(p);
-    this.placePinned();
-    window.setTimeout(() => {
-      this.pinned.delete(p);
-      el.remove();
-    }, ms);
+    this.labelLayer.add(el, x, y);
+    window.setTimeout(() => this.labelLayer.remove(el), ms);
   }
 
-  private placePinned(): void {
-    for (const p of this.pinned) {
-      const at = this.worldToPage(p.x, p.y);
-      p.el.style.transform = `translate(${Math.round(at.x)}px, ${Math.round(at.y)}px)`;
-    }
+  /** The layer follows the camera (one transform, written when the view moved); the lit signs give way to the figure by their cached sizes. */
+  private placeLabels(): void {
+    const cam = this.cameras.main;
+    const view = cam.worldView;
+    const k = pageScale(cam.zoom, pixelRatio());
+    this.labelLayer.place(view, k);
     // the figure's box on the page, once: her feet and the top of her head (FIGURE_ART_H art pixels above them)
     let figure: Box | undefined;
-    for (const spot of this.signSpots) {
-      if (!spot.label.classList.contains('on')) {
-        spot.label.classList.remove('yield');
-        continue;
-      }
-      const at = this.worldToPage(spot.x * T, spot.y * T - 2);
-      spot.label.style.transform = `translate(${Math.round(at.x)}px, ${Math.round(at.y)}px)`;
+    for (const spot of this.signOn) {
+      const at = this.labelLayer.pageOf(spot.label, view, k);
+      if (!at) continue;
       // the label gives way while she stands under it (signature.ts)
       if (!figure) {
         const feet = this.worldToPage(this.player.x, this.player.y);
         const head = this.worldToPage(this.player.x, this.player.y - FIGURE_ART_H / ART_PX);
         figure = figureBox({ x: feet.x, y: feet.y }, head.y);
       }
-      spot.label.classList.toggle('yield', boxesMeet(labelBox({ x: Math.round(at.x), y: Math.round(at.y) }, spot.label.offsetWidth, spot.label.offsetHeight), figure));
+      const key = `${window.innerWidth}x${k}`;
+      if (spot.size?.key !== key) spot.size = { w: spot.label.offsetWidth, h: spot.label.offsetHeight, key };
+      spot.label.classList.toggle('yield', boxesMeet(labelBox(at, spot.size.w, spot.size.h), figure));
     }
   }
 
   private showSignatures(s: GameSession): void {
     const blocked = app.ui.blocking;
+    let changed = false;
     for (const spot of this.signSpots) {
       const d = Math.max(Math.abs(spot.x - 0.5 - s.pos[0]), Math.abs(spot.y - s.pos[1]));
       // a sign read by a fire's light shows its signature only while that fire burns
       const dark = spot.litBy !== undefined && !readable(s.state, spot.litBy, s.tick);
-      spot.label.classList.toggle('on', !blocked && !dark && d <= SIGN_REACH);
+      const on = !blocked && !dark && d <= SIGN_REACH;
+      if (on === !!spot.on) continue;
+      spot.on = on;
+      spot.label.classList.toggle('on', on);
+      if (!on) spot.label.classList.remove('yield');
+      changed = true;
     }
+    if (changed) this.signOn = this.signSpots.filter((p) => p.on);
   }
 
   // ------------------------------------------------------------ working
@@ -5431,8 +5438,9 @@ export class WorldScene extends Phaser.Scene {
       lights.push(...windowLights(this.windows, minuteOfDay(this.b, s.tick), this.cameras.main.worldView));
       // a painted land's own houses: each window at its house's share of the night (light.ts houseWindowLights)
       lights.push(...houseWindowLights(painted.windowLamps(), minuteOfDay(this.b, s.tick), this.cameras.main.worldView, painted.houseSeed(), painted.houseDawn()));
-      const casters = q.get('normals') === '0' ? [] : this.poolCasters(lights);
-      this.pool.update(this.cameras.main.worldView, lights, { base: painted.groundLight(), night: this.night, clock: (window as unknown as { __clock?: number }).__clock ?? this.time.now, standing: painted.standing(), casters, grade: this.grade?.active ? this.grade.grade : undefined, bodyTop: painted.bodyLight(), shadowBlur: this.cast?.multiply?.blur });
+      const given = poolLightsUnder(painted.hold, lights);
+      const casters = q.get('normals') === '0' ? [] : this.poolCasters(given);
+      this.pool.update(this.cameras.main.worldView, given, { base: painted.groundLight(), night: this.night, clock: (window as unknown as { __clock?: number }).__clock ?? this.time.now, standing: painted.standing(), casters, grade: this.grade?.active ? this.grade.grade : undefined, bodyTop: painted.bodyLight(), shadowBlur: this.cast?.multiply?.blur });
       return;
     }
     if (lit && this.lantern) {
