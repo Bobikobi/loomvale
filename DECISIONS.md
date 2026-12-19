@@ -7132,6 +7132,6 @@ Measured, town, order A B B A: fill ms a frame 4.64, 2.61, 3.08, 7.05 (the last 
 - **Retry when:** a flight is redrawn. Model: Sonnet 5.5. Link: #1511.
 ## 2026-12-19 ✅ The Gear window's bag is squared paper whose cells fill the panel (track #1255)
 - **Chosen:** the owner, 19.12 in chat on card `gear-window-dead-area-1219`: option 2 (V1). Frame: `docs/design/frames/gear-window-2026-12-19/` (1 today, 2 chosen, 3 refused), 1920 x 1080, 1:1. Refused: V4 (locked cells of the largest pack, a lower stage) and a fixed cell size: cells are sized from the room, every row shown, no scroll.
-- **Result:** cells' share of the window, desk bare 11.8% to 29.4%, satchel 17.8% to 25.7%; phone 844 x 390 bare 26.5% to 45.7%, satchel 40.7%. The cell count is unchanged (the owner's later question).
+- **Result:** cells' share of the window, desk bare 11.8% to 29.6%, satchel 17.8% to 25.9%; phone 844 x 390 bare 26.5% to 42.6%, satchel 37.5%. The cell count is unchanged (the owner's later question).
 - **Phone:** filters, Sort and tool boxes are 48 px (DECISIONS 2026-12-16); the worn stage's short slots keep their approved 44: five slots and the figure must fit 346 px.
 - **Retry when:** the owner asks for another cell count. Model: Claude Sonnet 5.5. Tree: none: the window draws what the kernel already lays out.
