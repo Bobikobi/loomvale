@@ -35,7 +35,31 @@ job and the measure of identity, size and ground row. Run `python3 tools/anim/pr
 <= 18. (c) height within 3 px of the kept stance on every upright frame, first and last at least; declared bend frames are the motion, lowest and highest height written.
 (d) the eye, above. (e) a loop (guard, fell, quarry, fish, pickup): mean absolute difference last > first no larger than the largest step between neighbours.
 (f) nothing drawn that the figure does not own: in a work motion such a frame is dropped or made again; in a fight motion a flash is written in the manifest's effects.
+(h) holes: the keyed cell may not be see-through where the source cell has paint. `process.py --src-cells DIR` takes the source cells (the picture's own pixels, aligned to the
+frames, `f*.png`, plus `plate.json` = `{"plate": [r, g, b]}`); per frame it counts the transparent pixels the body encloses whose source pixel is not the plate's own ground or its flat cast
+shadow (chroma <= 9, lightness from 100 under to 28 over the plate). More than 0 in any frame is a FAIL (a near-white beard, bone or the white of an eye lost to a light-ground key).
+Without `--src-cells` the gate reads n/a. The cutter that makes the cells keys by FLOOD (`groundcut.py`): ground is only what is joined to the picture's border through plate-like pixels
+(lightness within the key's tolerance AND little chroma); an enclosed gap opens only when it is plate-flat and over 12 px. A lane's cutter (nb3measure.masks) calls
+`groundcut.body_mask(rgb, blobs)` when `NB3_GROUND=flood`, and writes the source cell beside each keyed cell (the same box, reduced and stood by the same offsets).
+`edgering.py DIR...` replaces the old pale-speck pass: an outermost pixel lighter than its inner neighbours by 40 or more takes their colour. Test: `python3 -I tools/anim/prod/test_holes.py`.
 A clip gets three tries; then it is parked with its reason.
+
+## Side jog: the finishing steps (`sidejog.py`)
+
+A side move drawn as 12 cells on a rig (pose track: the near foot planted on poses 0-3, the far foot on 6-9, flight on 4, 5, 10, 11) goes through `process.py` and the
+cutter first. Then `sidejog.py finish CELLS OUT --kit KITDIR --palette tools/src/kit/palette.ts --scale S` does what the first woman's jog needed by hand, so the next figure does not:
+1. **Head fit.** S = the idle's head outline rows over the cell's, read at 12x with a ruler (idle 13, jog 15.3 gave 0.85; the smallest S whose placement still holds the gate bar was
+   0.915, which is within one art px). The whole body goes with the head; a running body is lower by the crouch.
+2. **Place.** One whole-pixel shift per cell, searched: every planted step at least gate (g)'s bar, one direction, spread at most 1.8, then least head and hip travel in body heights.
+   Placing by the hip alone, or by the sole alone, each lost one of these.
+3. **Colour by part, not by nearest colour.** The raw drawing has the top and the shorts in one grey-olive, so the kit step (`packclips.kit_frame`) alone sends both to the same brown. The
+   top is the upper of the cell's two cloth blobs (the command stops if there are not two); the kit step runs without the top's colour in the palette, then the top's lighter 65 % take it
+   (`--top-rgb`, the kit blue) and its darker 35 % keep the kit shade. The hair's shade colour is held to `--hair-share` of the hair pixels (the idle's), most-surrounded pixels first, so it
+   stays strands and does not become a cap. `--no-kit` places and scales only (a race whose kit colours are not decided: the elf, the skeleton), `--top-rgb none --ramps A,B,C` names the race's own ramps.
+`sidejog.py gate-g DIR [OUT.json]` reads gate (g) on the planted poses only and leaves out each run's wrap step (the last pose back to the first, about three strides; footspeed follows the
+cycle round) by code, so the number in the clip's meta is the real steps. `sidejog.py audit CHARS_DIR [GLOB] --idle NAME` prints, for every sheet, the top colour's pixels a frame, the shorts'
+main ramp and the hair's shade share beside the idle's, with FLAGs, among them NOT-HERS (hair-colour pixels over `--hair-max`, or no top colour: another body; the second yes of "valley-ready") (a proxy to read, not to obey). Judge colour from now on per part, not by a whole-figure number: the whole-figure
+identity gate reads the raw "kept" drawing, which is not the colour the valley shows after the kit step. Test: `python3 -I tools/anim/prod/test_sidejog.py`.
 
 ## What the first full run showed (14.11, 284 of the 600 generations)
 
