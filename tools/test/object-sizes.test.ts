@@ -26,6 +26,12 @@ describe('a prop placed on a painted land is held to the figure', () => {
   test('small mushrooms at 64 (their sheet\'s own rows until 19.12) fail', () => {
     expect(sizeProblem('props/mushrooms_small', with_('props/mushrooms_small', { art: 64 }))).toMatch(/drawn 64 art px tall/);
   });
+  test('a fire ring lies flat: it is held by its width, so a built fire 24 wide fails and 51 stands', () => {
+    expect(sizeProblem('props/campfire_lit', with_('props/campfire_lit', { flat: { m: 1.8, art: 24 } }))).toMatch(/drawn 24 art px wide/);
+    expect(sizeProblem('props/campfire_unlit', with_('props/campfire_unlit', { flat: { m: 1.8, art: 24 } }))).toMatch(/wide/);
+    expect(sizeProblem('props/campfire_lit')).toBeUndefined();
+    expect(OBJECT_SIZES['props/campfire_lit']!.flat!.art).toBe(51);
+  });
   test('a prop with no row fails', () => expect(sizeProblem('props/new_thing')).toMatch(/no row/));
   test('only a dated pick of the owner stands outside the band', () => {
     expect(sizeProblem('props/tree_oak', with_('props/tree_oak', { pick: undefined }))).toMatch(/art px tall/);

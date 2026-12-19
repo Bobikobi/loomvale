@@ -539,7 +539,7 @@
       },
       "props/campfire_lit": {
         "file": "props/campfire_lit.png",
-        "w": 32,
+        "w": 64,
         "h": 32,
         "density": 4,
         "ramps": [
@@ -548,14 +548,14 @@
           "wood"
         ],
         "source": {
-          "spec": "tools/kit-gen/small-props-r3.json",
-          "manifest": "tools/kit-gen/small-props.manifest.jsonl:19"
+          "spec": "tools/kit-gen/small-props-r4.json",
+          "manifest": "tools/kit-gen/small-props.manifest.jsonl:23"
         },
         "scale": 0.87
       },
       "props/campfire_unlit": {
         "file": "props/campfire_unlit.png",
-        "w": 32,
+        "w": 64,
         "h": 32,
         "density": 4,
         "ramps": [
@@ -563,8 +563,8 @@
           "bark"
         ],
         "source": {
-          "spec": "tools/kit-gen/small-props-r3.json",
-          "manifest": "tools/kit-gen/small-props.manifest.jsonl:20"
+          "spec": "tools/kit-gen/small-props-r4.json",
+          "manifest": "tools/kit-gen/small-props.manifest.jsonl:24"
         },
         "scale": 0.76
       },

@@ -294,7 +294,7 @@ interface Fire {
 }
 
 /** The burning look of a fire prop, from the base kit, and the cold look of the fire the player kindles. */
-/** The pack's camp fire is 40 art px wide and the kit's ring 24 (`FIRE_SHARE` of 64): the fit that makes the two stand as wide (effects.ts). */
+/** The pack's camp fire is 40 art px wide and the kit's ring 51 (`FIRE_SHARE` of 64): the fit that makes the two stand as wide (effects.ts). */
 const CAMPFIRE_FIT = (64 * FIRE_SHARE) / 40;
 const FIRE_LIT_SPRITE = 'core/base-kit:props/campfire_lit';
 const FIRE_UNLIT_SPRITE = 'core/base-kit:props/campfire_unlit';

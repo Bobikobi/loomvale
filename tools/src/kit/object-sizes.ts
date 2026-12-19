@@ -31,6 +31,8 @@ export interface ObjectSize {
   art: number;
   /** where the real height comes from, and what else the number answers to */
   source: string;
+  /** A thing that lies flat on the ground (a fire ring, a dig spot, a pit) is measured by its WIDTH, not by its drawn rows (the manager, 19.12 23:05): its real width in metres and the art px it is drawn across. The band then holds the width; `m` and `art` stay the height the cast step reads. */
+  flat?: { m: number; art: number };
   /** the date of the owner's own pick of the drawn height (YYYY-MM-DD): such a row is not held to the band */
   pick?: string;
 }
@@ -70,8 +72,9 @@ export const OBJECT_SIZES: Readonly<Record<string, ObjectSize>> = {
   'props/log_mossy': { m: 0.5, art: 28, source: 'an old hollow trunk, its thickness' },
   'props/fallen_branches': { m: 0.4, art: 17, source: 'a knee-high heap of sticks' },
   // what is dug or burnt
-  'props/campfire_lit': { m: 0.4, art: 15, source: 'a ring of stones 0.8 m across with its wood' },
-  'props/campfire_unlit': { m: 0.35, art: 11, source: 'the same ring with no flame: as wide as the burning one' },
+  // a fire ring lies flat: measured by its width, which is the painting's own ring (51 art px, 1.8 m), so the built fire covers the painted one (the manager, 19.12 23:05)
+  'props/campfire_lit': { m: 0.9, art: 32, flat: { m: 1.8, art: 51 }, source: 'a ring of stones 1.8 m across with its wood and flame, as wide as the painted ring' },
+  'props/campfire_unlit': { m: 0.7, art: 26, flat: { m: 1.8, art: 51 }, source: 'the same ring with no flame: as wide as the burning one' },
   'props/dig_spot': { m: 0.3, art: 11, source: 'a low mound of turned earth' },
   'props/hazard_pit': { m: 1.4, art: 40, source: 'a pit a person falls into, the depth of its mouth as seen from above' },
   // plants
@@ -79,7 +82,7 @@ export const OBJECT_SIZES: Readonly<Record<string, ObjectSize>> = {
   'props/grass_tall': { m: 1, art: 31, source: 'meadow grass at the waist' },
   'props/herb_plant': { m: 0.4, art: 22, source: 'a leafy herb at the knee' },
   'props/flowers': { m: 0.4, art: 19, source: 'meadow flowers' },
-  'props/flowers_white': { m: 0.4, art: 22, source: 'meadow flowers' },
+  'props/flowers_white': { m: 0.4, art: 22, source: 'meadow flowers; placed nowhere, so it keeps its old picture (the manager, 19.12)' },
   'props/flowers_blue': { m: 0.4, art: 22, source: 'meadow flowers' },
   'props/mushroom_patch': { m: 0.16, art: 8, source: 'a patch of forest mushrooms, at most 9 (the manager, 19.12)' },
   'props/mushrooms_small': { m: 0.15, art: 8, source: 'a single forest mushroom and its small one' },
@@ -124,7 +127,9 @@ export function sizeProblem(path: string, table: Readonly<Record<string, ObjectS
     return `is placed on a painted land and has no row in OBJECT_SIZES (tools/src/kit/object-sizes.ts): give it its real height in metres and the art px it is drawn at (${ART_PX_PER_M.toFixed(1)} a metre beside the figure)`;
   }
   if (row.pick !== undefined) return /^20\d\d-\d\d-\d\d$/.test(row.pick) ? undefined : `names an owner's pick with no date: "${row.pick}"`;
-  const [lo, hi] = bandOf(row.m);
-  if (row.art >= lo - HALF_ROW && row.art <= hi + HALF_ROW) return undefined;
-  return `is drawn ${row.art} art px tall (${(row.art / FIGURE_ART_H).toFixed(2)} of the figure); ${row.m} m beside the figure is ${lo.toFixed(0)} to ${hi.toFixed(0)}. Change its row in OBJECT_SIZES (tools/src/kit/object-sizes.ts); only the owner's own pick, with its date, stands outside the band`;
+  const { m, art } = row.flat ?? row;
+  const side = row.flat ? 'wide' : 'tall';
+  const [lo, hi] = bandOf(m);
+  if (art >= lo - HALF_ROW && art <= hi + HALF_ROW) return undefined;
+  return `is drawn ${art} art px ${side} (${(art / FIGURE_ART_H).toFixed(2)} of the figure); ${m} m beside the figure is ${lo.toFixed(0)} to ${hi.toFixed(0)}. Change its row in OBJECT_SIZES (tools/src/kit/object-sizes.ts); only the owner's own pick, with its date, stands outside the band`;
 }

@@ -219,8 +219,8 @@ export function readable(s: PublicState, litBy: string | undefined, tick: number
 /** What looking at an unlit `lit_by` prop says. */
 export const TOO_DARK = 'Too dark to read.';
 
-/** The share of a 64 px wide fire ring the kit's rings are drawn at since 19.12 (24 art px across, tools/src/kit/object-sizes.ts): what stands over the ring in code is drawn at it too. */
-export const FIRE_SHARE = 24 / 64;
+/** The share of a 64 px wide fire ring the kit's rings are drawn at since 19.12 (51 art px across, the painted ring's own width, tools/src/kit/object-sizes.ts): what stands over the ring in code is drawn at it too. */
+export const FIRE_SHARE = 51 / 64;
 
 /** How far over the ring's foot each part of a fire starts, in world units (4 art px). */
 export const FIRE_RISE = { flame: 3 * FIRE_SHARE, light: 4 * FIRE_SHARE, sparks: 6 * FIRE_SHARE, pop: 7 * FIRE_SHARE, smoke: 12 * FIRE_SHARE } as const;
