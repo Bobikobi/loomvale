@@ -7130,3 +7130,9 @@ Measured, town, order A B B A: fill ms a frame 4.64, 2.61, 3.08, 7.05 (the last 
 - **Result:** R1's shade is 46 / 54 / 64 levels darker at 9:00 / 13:00 / 17:00; 18951 relief px changed, 0 outside the flights.
 - **Why:** the first bar (tread minus riser 12 to 45) was already exceeded 2-3 times by the paint; the suns stand south and west, so no cast shade exists.
 - **Retry when:** a flight is redrawn. Model: Sonnet 5.5. Link: #1511.
+## 2026-12-19 ✅ At night the empty part of the light pictures is neither filled nor drawn (speed sweep)
+- **Was:** on the painted land three whole-view pictures were drawn each night frame: the light layer's `pools` (always empty there), its `heads` (the glows) and the pool's black first fill.
+- **Now:** `pools` is skipped while no light uses it, `heads` is cropped to one box round all glows, and the black fill covers one box round the lit places. `hold=wholelights` is the old way in the same build.
+- **Limit:** it is one box, so lamps spread over the view save little.
+- **Same picture:** 0 px against `wholelights` at town night, town 18:30 and the camp with its fire. **Open:** the saving, timed at night.
+- **Retry when:** a light off the painted ground shares the view: then `pools` is drawn again. Model: Opus 5.5.
