@@ -18,6 +18,9 @@ export function ghostFor(b: Bundle, slot: string, look: boolean): HTMLElement | 
   return id ? sprite(b, b.items[id]!.sprite, 2, 0, 'ghost') : null;
 }
 
+/** A thing moved by the keyboard is lifted again, and focused, in the window that is drawn after the move. */
+let keepLift: { item: string; at: Spot } | undefined;
+
 /** The phone's layout: under 900 px wide (the same line as the kit's short-screen rules). */
 export const phoneView = (): boolean => window.innerWidth < 900;
 
@@ -92,6 +95,9 @@ export function bagwinBag(o: Options): { el: HTMLElement; fit: () => void; hung:
 
   /** The thing lifted by a tap (a phone) and the thing being dragged (a desktop): where it lies, its size and which of its cells is held. */
   let lifted: { at: Spot; item: string } | undefined;
+  let focusBtn: HTMLElement | undefined;
+  const keep = keepLift;
+  keepLift = undefined;
   let dragging: { at: Spot; size: Spot; held: Spot } | undefined;
   const hintEl = h('div', { class: 'bw-hint', hidden: true });
 
@@ -184,6 +190,30 @@ export function bagwinBag(o: Options): { el: HTMLElement; fit: () => void; hung:
       'aria-label': `${item.name}, ${e.n}`,
       style: `grid-column:${e.at[0] + 1} / span ${w};grid-row:${e.at[1] + 1} / span ${hh}`,
       draggable: 'true',
+      'aria-keyshortcuts': 'M',
+      onkeydown: (ev: KeyboardEvent) => {
+        const el = ev.currentTarget as HTMLElement;
+        const step = ({ ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] } as Record<string, Spot | undefined>)[ev.key];
+        const mine = lifted !== undefined && lifted.at[0] === e.at[0] && lifted.at[1] === e.at[1];
+        // M lifts the focused thing (or sets it down again); while it is lifted the arrows move it one cell, and the kernel's answer is told
+        if (ev.key === 'm' || ev.key === 'M') {
+          ev.preventDefault();
+          ev.stopPropagation();
+          lifted = mine ? undefined : { at: [e.at[0], e.at[1]], item: e.item };
+          for (const l of grid.querySelectorAll('.bw-item.lifted')) l.classList.remove('lifted');
+          el.classList.toggle('lifted', !mine);
+        } else if (mine && step) {
+          ev.preventDefault();
+          ev.stopPropagation();
+          const to: Spot = [e.at[0] + step[0], e.at[1] + step[1]];
+          const why = o.check({ t: 'arrange', from: e.at as Spot, to });
+          if (why) o.refuse(why);
+          else {
+            keepLift = { item: e.item, at: to };
+            void o.act({ t: 'arrange', from: [e.at[0], e.at[1]], to });
+          }
+        }
+      },
       onclick: (ev: MouseEvent) => {
         const el = ev.currentTarget as HTMLElement;
         if (phoneView()) {
@@ -221,6 +251,11 @@ export function bagwinBag(o: Options): { el: HTMLElement; fit: () => void; hung:
         hint(undefined);
       },
     }, spr, e.n > 1 ? h('span', { class: 'count' }, String(e.n)) : null);
+    if (keep && keep.item === e.item && keep.at[0] === e.at[0] && keep.at[1] === e.at[1]) {
+      lifted = { at: [e.at[0], e.at[1]], item: e.item };
+      btn.classList.add('lifted');
+      focusBtn = btn;
+    }
     itemEls.set(e.item, [...(itemEls.get(e.item) ?? []), btn]);
     grid.append(btn);
   }
@@ -360,6 +395,9 @@ export function bagwinBag(o: Options): { el: HTMLElement; fit: () => void; hung:
   };
 
   const fit = () => {
+    // after a move by the keyboard the moved thing is focused again, once, so the next arrow moves it on
+    focusBtn?.focus({ preventScroll: true });
+    focusBtn = undefined;
     layoutCells();
     fitLabels();
     paintMore();

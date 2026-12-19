@@ -166,8 +166,8 @@ async function openGear(page: Page, phone: boolean): Promise<void> {
 }
 
 async function closeGear(page: Page, phone: boolean): Promise<void> {
-  await page.press('Escape');
-  if (phone && (await page.eval<boolean>(`!!document.querySelector('.panel.bagwin')`))) await page.tap('.panel.bagwin header .close, .btn.tab[aria-selected="true"]').catch(() => undefined);
+  // the window closes with its own tab on the phone (the controls lie under it), with Escape on the keyboard
+  if (phone) await page.tap('.window-menu .window-entry', 'Gear'); else await page.press('Escape');
   await page.waitFor(`!document.querySelector('.panel.bagwin')`, 'the gear window to close', 10_000);
 }
 
@@ -188,6 +188,7 @@ async function main(): Promise<void> {
         const look = async (name: string) => {
           const l = await page.eval<Look & { frame: Rect }>(LOOK);
           await page.screenshot(join(OUT, `bagwin-${view}-${name}.png`));
+          console.log(`     ${view} ${name}: the cells are ${Math.round((1000 * l.grid.w * l.grid.h) / (l.panel.w * l.panel.h)) / 10}% of the window, one cell ${Math.round(l.grid.w / l.cols)} px, ${l.cols} x ${l.rows}`);
           const problems = problemsOf(l);
           expect(problems.length === 0, `${view} ${name}: geometry${problems.length ? ` - ${problems.join(' | ')}` : ''}`);
           return l;
@@ -221,7 +222,8 @@ async function main(): Promise<void> {
 
         // 3. a frame pack put on and taken off while the window stays open
         await closeGear(page, phone);
-        await page.eval(stock(FULL));
+        // (a full 4 x 3 bag could not take the pack off: it would need a 2 x 2 hole of its own, and the kernel refuses)
+        await page.eval(stock({ 'core/axe': 1, 'core/basket': 1, 'core/log': 1, 'core/berry': 2, 'core/trowel': 1 }));
         await page.eval(`__game.session.state.player.bag['core/frame-pack'] = 1`);
         await openGear(page, phone);
         await page.tap('.bw-item[data-item="core/frame-pack"]');
@@ -229,17 +231,17 @@ async function main(): Promise<void> {
         await page.waitFor(`Number(document.querySelector('.panel.bagwin .bw-grid').style.getPropertyValue('--rows')) === 6`, 'the pack to open six rows');
         await sleep(500);
         l = await look('pack-on');
-        expect(l.rows === 6 && l.cols >= 6 && l.items.length === 9, `${view}: the pack gives 6 rows and nothing is lost (${l.cols} x ${l.rows}, ${l.items.length} things)`);
+        expect(l.rows === 6 && l.cols >= 6 && l.items.length === 3, `${view}: the pack gives 6 rows and nothing is lost (${l.cols} x ${l.rows}, ${l.items.length} things)`);
         await page.tap('.kit-slot[data-slot="back"]');
         await page.tap('.item-plaque button', 'Take off');
         await page.waitFor(`Number(document.querySelector('.panel.bagwin .bw-grid').style.getPropertyValue('--rows')) === 3`, 'the pack to come off');
         await sleep(500);
         l = await look('pack-off');
-        expect(l.rows === 3 && l.cols === 4, `${view}: the bag is 4 x 3 again (${l.cols} x ${l.rows})`);
+        expect(l.rows === 3 && l.cols === 4 && l.items.length === 4, `${view}: the bag is 4 x 3 again, with the pack in it as a thing (${l.cols} x ${l.rows}, ${l.items.length} things)`);
 
         // 4. arrange: a thing moved to a free spot lies there; a refused spot changes nothing; Sort repacks and keeps the count
         await closeGear(page, phone);
-        await page.eval(stock({ 'core/log': 1, 'core/trowel': 1, 'core/berry': 2 }, 'core/satchel'));
+        await page.eval(stock({ 'core/log': 1, 'core/herb': 4, 'core/berry': 2 }, 'core/satchel'));
         await openGear(page, phone);
         const before = await page.eval<{ item: string; at: [number, number] }[]>(`[...document.querySelectorAll('.bw-grid .bw-item')].map((e) => ({ item: e.dataset.item, at: e.dataset.at.split(',').map(Number) }))`);
         const logAt = before.find((x) => x.item === 'core/log')!.at;
@@ -262,17 +264,28 @@ async function main(): Promise<void> {
         l = await look('after-arrange');
 
         // a spot another thing covers is refused, and the layout stays
-        const trowelAt = (await page.eval<string>(`document.querySelector('.bw-item[data-item="core/trowel"]').dataset.at`));
+        const herbAt = (await page.eval<string>(`document.querySelector('.bw-grid .bw-item[data-item="core/herb"]').dataset.at`));
         const snapshot = JSON.stringify(await layoutOf(page));
         if (phone) {
           await page.tap(`.bw-item[data-item="core/log"]`);
-          await page.tap(`.bw-item[data-item="core/trowel"]`);
-          expect(JSON.stringify(await layoutOf(page)) === snapshot, `${view}: a thing put on another changes nothing (trowel at ${trowelAt})`);
-          await page.tap(`.bw-item[data-item="core/log"]`);
+          await page.tap(`.bw-item[data-item="core/herb"]`);
+          expect(JSON.stringify(await layoutOf(page)) === snapshot, `${view}: a thing put on another changes nothing (herb at ${herbAt})`);
         } else {
-          const refused = await page.eval<string | undefined>(`__game.session.check({ t: 'arrange', from: [${to}], to: [${trowelAt}] })`);
-          expect(refused !== undefined && JSON.stringify(await layoutOf(page)) === snapshot, `${view}: the kernel refuses a covered spot (${refused})`);
+          const refused = await page.eval<string | undefined>(`__game.session.check({ t: 'arrange', from: [${to}], to: [${herbAt}] })`);
+          expect(refused === 'Something is already there.' && JSON.stringify(await layoutOf(page)) === snapshot, `${view}: the kernel refuses a covered spot (${refused})`);
         }
+
+        // the same move by the keyboard alone: focus the thing, M lifts it, the arrows move it a cell each; a refused cell is told and nothing moves
+        await page.eval(`document.querySelector('.bw-item[data-item="core/log"]').focus()`);
+        const logNow = (await page.eval<string>(`document.querySelector('.bw-item[data-item="core/log"]').dataset.at`)).split(',').map(Number) as [number, number];
+        await page.press('KeyM');
+        await page.press(logNow[0] > 0 ? 'ArrowLeft' : 'ArrowRight');
+        const wantX = logNow[0] > 0 ? logNow[0] - 1 : logNow[0] + 1;
+        await page.waitFor(`!!document.querySelector('.bw-item[data-item="core/log"][data-at="${wantX},${logNow[1]}"]')`, 'the log to move one cell by the keyboard', 10_000);
+        await page.press(logNow[0] > 0 ? 'ArrowRight' : 'ArrowLeft');
+        await page.waitFor(`!!document.querySelector('.bw-item[data-item="core/log"][data-at="${logNow[0]},${logNow[1]}"]')`, 'the log to move back by the keyboard (the focus stayed on it)', 10_000);
+        expect(true, `${view}: arrange by the keyboard alone (M, then the arrows)`);
+        await page.press('KeyM');
 
         // Sort: the same things, the same free count, a layout that is the kernel's own sort
         const freeBefore = l.freeText;
@@ -281,9 +294,23 @@ async function main(): Promise<void> {
         await sleep(400);
         l = await look('after-sort');
         const things = l.items.map((i) => `${i.item}x${i.count}`).sort().join();
-        expect(things === ['core/berryx2', 'core/logx1', 'core/trowelx1'].sort().join(), `${view}: Sort keeps every thing (${things})`);
+        expect(things === ['core/berryx2', 'core/herbx4', 'core/logx1'].sort().join(), `${view}: Sort keeps every thing (${things})`);
         expect(l.freeText === freeBefore, `${view}: Sort leaves the free count (${freeBefore} to ${l.freeText})`);
         expect(l.items.every((i) => i.at[1] <= 1), `${view}: Sort packs to the top rows`);
+
+        // 5. a save that holds more than its grid fits keeps every kind: the extra ones are in the "Over" box, and still there when the window is opened again
+        await closeGear(page, phone);
+        const kinds: string[] = await page.eval(`Object.entries(__game.bundle.items).filter(([id, i]) => !i.wear && !i.size).map(([id]) => id).slice(0, 16)`);
+        await page.eval(stock(Object.fromEntries(kinds.map((id) => [id, 1]))));
+        const accounted = async () => page.eval<string[]>(`(() => { const have = new Set([...document.querySelectorAll('.panel.bagwin .bw-item')].map((e) => e.dataset.item)); return ${JSON.stringify(kinds)}.filter((id) => !have.has(id)); })()`);
+        for (const round of ['first', 'second']) {
+          await openGear(page, phone);
+          const lost = await accounted();
+          const over = await page.eval<number>(`document.querySelectorAll('.panel.bagwin .bw-hunged[data-held="Over"]').length`);
+          expect(lost.length === 0 && over >= 1, `${view}: sixteen kinds in a 4 x 3 bag, ${over} in the Over box, none lost, ${round} opening (${lost.join(',')})`);
+          if (round === 'first') await page.screenshot(join(OUT, `bagwin-${view}-over.png`));
+          await closeGear(page, phone);
+        }
       } finally {
         page.close();
       }

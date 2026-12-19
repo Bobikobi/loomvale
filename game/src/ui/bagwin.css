@@ -327,6 +327,9 @@
   bottom: 4px;
   z-index: 2;
   display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  max-width: 200px;
   gap: 6px;
 }
 
