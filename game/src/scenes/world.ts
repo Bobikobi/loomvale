@@ -2953,7 +2953,7 @@ export class WorldScene extends Phaser.Scene {
     const art = (Math.abs(this.player.scaleY) * ART_PX) / T;
     const shown = this.poseNow;
     const poseTravel = shown?.travel ?? (travel * (c.fit_permille ?? 1000)) / 1e6 * WALK_POSE_STRETCH;
-    return jogBobAt(RICH.motion, true, shown?.walked ?? this.body.walked, poseTravel, read.rows, art, read.height * art);
+    return jogBobAt(RICH.motion, true, shown?.walked ?? this.body.walked, poseTravel, read.rows, art, read.height > 0 ? read.height * art : undefined);
   }
 
   /** The first opaque row of each frame of a sheet, sheet px from the frame's top: one read of the frame's pixels each, once per sheet (not a read per pixel in the frame loop). */

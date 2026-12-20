@@ -4,6 +4,7 @@ import { CONTENT_DIR } from '../../tools/src/load';
 import { readPng } from '../../tools/src/pngcache';
 import { loadBundle } from '../../tools/test/helpers/world';
 import { BODY_ART_PX } from '../src/contact';
+import { WALK_POSE_STRETCH } from '../src/clips';
 import { FEEL, jogBobAt } from '../src/feel';
 
 /**
@@ -37,7 +38,7 @@ test('the head travel of every shipped jog sheet, own plus the bob, stays in 0.0
     }
     const art = BODY_ART_PX * ((c.fit_permille ?? 1000) / 1000) * (info.scale ?? 1);
     const own = (Math.max(...top) - Math.min(...top)) * art;
-    const poseTravel = ((c.travel_mpx * (c.fit_permille ?? 1000)) / 1e6) * 1.08;
+    const poseTravel = ((c.travel_mpx * (c.fit_permille ?? 1000)) / 1e6) * WALK_POSE_STRETCH;
     let lift = 0;
     for (let w = 0; w < 4 * info.frames * poseTravel; w += poseTravel / 20) lift = Math.max(lift, -jogBobAt(true, true, w, poseTravel, top, art, height * art));
     const total = Math.max(own, own + lift);
