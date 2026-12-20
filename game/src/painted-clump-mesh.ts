@@ -206,8 +206,8 @@ export class BushMesh {
 
   private apply(): void {
     this.mesh.setVisible(this.drawn);
-    // the sprite is kept off the camera while the mesh may be the one shown (a bush out of view draws neither); it is drawn again for the see-through
-    const keep = !this.seeing;
+    // the sprite is kept off the camera while the mesh may be the one shown (a bush out of reach keeps its sprite, so a camera that jumps shows a bush at once); it is drawn again for the see-through
+    const keep = this.reach && !this.seeing;
     if (keep && !this.held && !(this.spr.cameraFilter & this.camera)) {
       this.spr.cameraFilter |= this.camera;
       this.held = true;

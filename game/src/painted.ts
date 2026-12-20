@@ -6097,7 +6097,16 @@ export class PaintedMount {
     if (list) list.remove(m.ctrl as Parameters<typeof list.remove>[0]);
     m.img.destroy();
     this.seeMasks.delete(s);
-    this.meshes.get(s as Phaser.GameObjects.Sprite)?.setSee(false);
+    const bm = this.meshes.get(s as Phaser.GameObjects.Sprite);
+    if (bm) {
+      bm.setSee(false);
+      // the hidden sprite goes back to the rest frame its shadow, the night's pool and the grass read (it was drawn on a lean frame while the mask lasted)
+      const l = this.leaners.find((q) => q.spr === s);
+      if (l && l.shown !== 0) {
+        l.shown = 0;
+        l.spr.setFrame(`${l.o.i}:0`);
+      }
+    }
     if (tex) this.seeTexPark(tex);
   }
 

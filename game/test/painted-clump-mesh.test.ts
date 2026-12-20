@@ -182,17 +182,18 @@ function fakes() {
 }
 
 describe('the mesh follows the sprite', () => {
-  test('the sprite stays visible (the shadow, the pool and the grass read it) and is kept off camera 4; the mesh shows only near the view', () => {
+  test('the sprite stays visible (the shadow, the pool and the grass read it); the mesh shows near the view and the sprite is kept off camera 4 only then, so a bush out of reach is never blank', () => {
     const { mesh, spr, make } = fakes();
     const m = make();
     expect(spr.visible).toBe(true);
-    expect(spr.cameraFilter & 4).toBe(4);
     expect(mesh.visible).toBe(false);
+    expect(spr.cameraFilter & 4).toBe(0);
     m.setReach(true);
     expect(mesh.visible).toBe(true);
+    expect(spr.cameraFilter & 4).toBe(4);
     m.setReach(false);
     expect(mesh.visible).toBe(false);
-    expect(spr.cameraFilter & 4).toBe(4);
+    expect(spr.cameraFilter & 4).toBe(0);
   });
   test('a hidden piece (the streaming, a rig) hides the mesh too, and showing it brings the mesh back', () => {
     const { mesh, make } = fakes();
