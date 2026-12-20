@@ -15,7 +15,7 @@
 import { readFileSync, readdirSync } from 'node:fs';
 import { beforeAll, describe, expect, test } from 'vitest';
 
-import { adaptState, newState, serialize, step, widenSeed, type Bundle, type MapProp, type OpeningUpload } from '@game/kernel';
+import { adaptState, newState, serialize, step, widenSeed, type Bundle, type OpeningUpload } from '@game/kernel';
 
 import { proveAccount, replayAccount, replayOpening, takeOpening, type AccountBooks, type LoggedAction } from '../src';
 import { loadBundle } from '../../tools/test/helpers/world.js';
@@ -31,7 +31,7 @@ let old: Bundle;
 beforeAll(() => {
   now = loadBundle();
   old = structuredClone(now);
-  const ring: MapProp = { id: RING, sprite: 'core/base-kit:props/campfire_unlit', w: 1, h: 1, solid: true, fire: true, x: 13, y: 3 };
+  const ring: Bundle['map']['props'][number] = { id: RING, sprite: 'core/base-kit:props/campfire_unlit', w: 1, h: 1, solid: true, fire: true, x: 13, y: 3 };
   old.map.props.push(ring);
   delete old.map.retired_fires;
   old.tag = `${now.tag}+ring`;
