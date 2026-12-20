@@ -9,7 +9,7 @@
 // Google's consent screen needs this page's address. Plain English; no email is kept, so none is named.
 import Dev from '../../layouts/Dev.astro';
 
-const UPDATED = '19 December 2026';
+const UPDATED = '20 December 2026';
 ---
 
 <Dev frame="landing" title="Privacy - Loomvale" description="What Loomvale keeps about you when you play, send feedback or sign in to the developers' area, who sees it, where it is kept, for how long, and how to ask for it to be deleted.">
@@ -69,6 +69,7 @@ const UPDATED = '19 December 2026';
       <li>Your comments are public, with your display name next to them. When you write one you can tick "Show me as a developer" and the name is not shown.</li>
       <li>A like is only counted. Who liked is not shown on the site.</li>
       <li>This site shows a task as taken, never by whom. When the task has a pull request on GitHub, a note naming you (your GitHub username, your Google display name, or "a developer" if you choose that when you confirm) is posted on that pull request. That note is public on GitHub.</li>
+      <li>You can also take a task on GitHub itself, by writing "I take this" on an issue marked as a task. The project's hourly job then posts a public note on that issue with your GitHub username, the day you took it and the day the claim ends. That note lives on GitHub; this site stores nothing for it. A claim lasts seven days from the later of your comment and the newest change on a pull request of yours that closes the issue. The note stays on GitHub after that until a maintainer removes it; to have it removed, open a privacy request (link in the last section) and say which issue.</li>
     </ul>
 
     <h2>Where it is kept</h2>
