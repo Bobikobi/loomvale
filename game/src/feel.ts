@@ -14,13 +14,12 @@ export const FEEL = {
   /** a human step: peak-to-trough art px of the bob */
   bob: 4,
   /**
-   * the bob a clip's jog gets (walk-feel-mends, DECISIONS 2026-12-16): peak-to-trough art px, peaking at the sheet's highest pose, only on a sheet whose own head travel is under
-   * `jogBobBelow` art px (the human's: 0 side, 1.6 front, 2.1 back at the 50 px figure; the elf's 0.6-2.5 and the skeleton's 1.3-1.7: all three races bob at this size, DECISIONS 2026-12-16; the 2026-10-30 exclusion was measured at another size). 2 px was tried
+   * the bob a clip's jog gets (walk-feel-mends, DECISIONS 2026-12-16): peak-to-trough art px, peaking at the sheet's highest pose, topped up to this in all: the code adds only what the sheet's own head travel lacks (20.12; before it, a sheet under
+   * 3 art px of its own got the whole bob on top) (the human's: 0 side, 1.6 front, 2.1 back at the 50 px figure; the elf's 0.6-2.5 and the skeleton's 1.3-1.7: all three races bob at this size, DECISIONS 2026-12-16; the 2026-10-30 exclusion was measured at another size). 2 px was tried
    * first (the order of 16.12) and left the side view at 2 px = 0.04 H, under the study's 0.06 floor, since the side jog's head does not move by itself; 3 px sat exactly on the floor
    * (0.060 H on the real log, no margin); 4 px is 0.08 H of the 50 px figure, the middle of the band (the manager's ruling of 16.12).
    */
   jogBob: 4,
-  jogBobBelow: 3,
   /** the chest lifts this many px, for half of a period of this many ms (by id) */
   breath: { px: 1, minMs: 1000, maxMs: 1500 },
   /** eyes closed for `ms`, once in each slot, `from` ms into it at the earliest: gaps of 3 to 5 s */
@@ -78,17 +77,25 @@ export function walkBob(motion: boolean, moving: boolean, walked: number, tile: 
   return bob(motion, moving, walked + Math.round(tile * (1 - landedAt)), tile);
 }
 
+/** The body height in art px that `FEEL.jogBob` is set for: the 50 px figure. */
+const JOG_BOB_BODY = 50;
+
 /**
  * The bob of a jog clip (walk-feel-mends): `FEEL.jogBob` art px, one rise a step (half the cycle), its peak in the middle of the sheet's highest pose, so the body lifts as its own head does.
+ * `bodyH` the body's height in the clip in art px (the bob scales with it, so a tall elf and a short skeleton keep the same share of their height).
  * `rows` is the first opaque row of each of the clip's poses in sheet px (smaller is higher), `art` the art px of a sheet px, `poseTravel` the art px a pose is laid for (the pose shown is
- * the one at `walked / poseTravel`, rounded down, as `runFrame` does). A sheet whose own head already travels `FEEL.jogBobBelow` art px or more gets none.
+ * the one at `walked / poseTravel`, rounded down, as `runFrame` does). The code tops the sheet's own head travel up to `FEEL.jogBob` art px in all, so the amplitude is `FEEL.jogBob` minus
+ * the own travel: a sheet that already travels that much or more gets none, and there is no cliff where a sheet just under a limit would get the whole bob on top of its own (the 20.12 side jog:
+ * 2.98 own + 4 = 7 art px = 0.14 H against the study's 0.06-0.10 H).
  */
-export function jogBobAt(motion: boolean, moving: boolean, walked: number, poseTravel: number, rows: readonly number[], art: number): number {
+export function jogBobAt(motion: boolean, moving: boolean, walked: number, poseTravel: number, rows: readonly number[], art: number, bodyH: number = JOG_BOB_BODY): number {
   if (!motion || !moving || rows.length < 2 || !(poseTravel > 0) || !(art > 0)) return 0;
   const own = (Math.max(...rows) - Math.min(...rows)) * art;
-  if (own >= FEEL.jogBobBelow) return 0;
+  // the total head travel is `FEEL.jogBob` for the 50 px figure (0.08 H) and the same share of a taller or shorter body (`bodyH`, art px of the body's height in the clip), in whole art px
+  const amp = Math.round((FEEL.jogBob * bodyH) / JOG_BOB_BODY - own);
+  if (!(amp > 0)) return 0;
   const highest = rows.indexOf(Math.min(...rows));
-  return bob(motion, moving, walked - (highest + 0.5) * poseTravel, (rows.length * poseTravel) / 2, FEEL.jogBob);
+  return bob(motion, moving, walked - (highest + 0.5) * poseTravel, (rows.length * poseTravel) / 2, amp);
 }
 
 /** The chest at rest: 0, or `FEEL.breath.px` for the second half of a period of 1.0 to 1.5 s (by id). Zero at time 0. */
