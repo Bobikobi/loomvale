@@ -6051,6 +6051,8 @@ export class WorldScene extends Phaser.Scene {
         sound.sfx('step');
         // the stone lies on its tile on this frame, as the hands let go (not up to 250 ms later)
         this.redrawStones();
+        // and the figure drops the carry pose on this frame, else it holds a stone overhead beside the one on the ground until the idle takes over
+        if (!this.body.moving) this.faceFrame();
       }
     });
   }
