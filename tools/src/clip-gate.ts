@@ -138,6 +138,8 @@ export interface ClipMeta {
   flight?: FlightMeta;
   /** The subject's feet point in clip pixels for the sampled frames, written by the recorder; the `framing` line holds every point to the middle 60% of the frame. */
   subject_feet_px?: { frame: number; x: number; y: number }[];
+  /** subjects that do not walk (a fire, a standing NPC) at fixed feet points in clip pixels: the box check measures them like the walker's points */
+  fixed_subjects?: { name: string; x: number; y: number }[];
 }
 
 /**
@@ -466,8 +468,9 @@ const FRAMING_SOURCE = 'the framing ruling of 2026-12-15 (DECISIONS), fix desk #
 /**
  * Where the subject stands in the frame. Every sampled feet point (`subject_feet_px`, clip pixels) must lie in the middle 60% of the
  * clip's own width and height: a camera clamped at the map's edge lets the walker slide out of the picture, and no other line looks.
- * A clip in which no body walks, and a flight (the foot lines skip it too), has nothing to hold. A meta without the field passes as
- * `unchecked` until a recorder writes it; an empty list or a malformed point fails. Every point is read before any is judged.
+ * A subject that does not walk (a fire, a standing NPC) is named in `fixed_subjects` with its fixed feet point, and is measured the same way. Framing never passes
+ * unmeasured: a clip with no feet point for any subject (no field, or an empty list with nothing walking, a body 'none' or a flight included) fails as
+ * "framing unmeasured". An empty list with a walking body, or a malformed point, fails too. Every point is read before any is judged.
  */
 export function checkFraming(meta: ClipMeta | undefined, { width, height }: ClipInfo, body = meta?.body): Check {
   const edge = (size: number, share: number) => Number((size * share).toFixed(1));
@@ -475,10 +478,13 @@ export function checkFraming(meta: ClipMeta | undefined, { width, height }: Clip
   const [y0, y1] = [edge(height, FRAME_MIDDLE.from), edge(height, FRAME_MIDDLE.to)];
   const bar = `every subject feet point inside the middle 60% of the frame (x ${x0}-${x1}, y ${y0}-${y1})`;
   const done = (pass: boolean, value: unknown, note?: string): Check => ({ id: 'framing', pass, value, bar, source: FRAMING_SOURCE, ...(note ? { note } : {}) });
-  if (body === 'none' || meta?.flight !== undefined) return done(true, 'n/a');
-  const points = meta?.subject_feet_px;
-  if (points === undefined) return done(true, 'unchecked', 'no subject_feet_px in the meta: framing not checked (the recorder does not write it yet)');
-  if (!Array.isArray(points) || points.length === 0) return done(false, "subject_feet_px is empty: the recorder writes the subject's feet point per sampled frame");
+  const fixed = Array.isArray(meta?.fixed_subjects) ? meta.fixed_subjects : [];
+  const walked = meta?.subject_feet_px;
+  const noPoints = (walked === undefined || (Array.isArray(walked) && walked.length === 0 && body === 'none')) && fixed.length === 0;
+  if (noPoints) return done(false, "framing unmeasured: give the subjects' feet points", "a clip with no feet points for its subjects fails: n/a and unchecked are not a pass (subject_feet_px for a walker, fixed_subjects for a fire or a standing NPC)");
+  if (walked !== undefined && !Array.isArray(walked)) return done(false, 'subject_feet_px is not a list');
+  const points = [...(walked ?? []), ...fixed.map((f, i) => ({ frame: -1 - i, x: f.x, y: f.y, name: f.name }))];
+  if (points.length === 0) return done(false, "subject_feet_px is empty: the recorder writes the subject's feet point per sampled frame");
   for (const p of points) {
     if (!num(p?.frame) || !num(p?.x) || !num(p?.y)) return done(false, `a feet point that is not three numbers (frame, x, y): ${JSON.stringify(p)}`);
   }
@@ -488,9 +494,9 @@ export function checkFraming(meta: ClipMeta | undefined, { width, height }: Clip
     const outX = p.x * 5 < width || p.x * 5 > width * 4;
     const outY = p.y * 5 < height || p.y * 5 > height * 4;
     const sides = [...(outX ? [`x ${x0}-${x1}`] : []), ...(outY ? [`y ${y0}-${y1}`] : [])];
-    if (sides.length > 0) return done(false, `frame ${p.frame} at (${Math.round(p.x)},${Math.round(p.y)}) is outside the middle 60% (${sides.join(', ')})`);
+    if (sides.length > 0) return done(false, `${p.frame < 0 ? `subject ${(p as { name?: string }).name ?? -p.frame}` : `frame ${p.frame}`} at (${Math.round(p.x)},${Math.round(p.y)}) is outside the middle 60% (${sides.join(', ')})`);
   }
-  return done(true, { points: points.length, frames: `${ordered[0]!.frame}-${ordered[ordered.length - 1]!.frame}` });
+  return done(true, { points: points.length, ...(fixed.length ? { fixed_subjects: fixed.map((f) => f.name) } : {}), frames: (walked ?? []).length ? `${Math.min(...(walked ?? []).map((q) => q.frame))}-${Math.max(...(walked ?? []).map((q) => q.frame))}` : 'fixed' });
 }
 
 export function probe(clip: string): ClipInfo {
