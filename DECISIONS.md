@@ -7155,6 +7155,13 @@ Measured, town, order A B B A: fill ms a frame 4.64, 2.61, 3.08, 7.05 (the last 
 - **Result:** lit share inside the shadow's outline (flicker +-5 points), below a fire: off 0 / b 38 / c 51 %; at its left: 0 / 13 / 6 %. Neither reads as holes.
 - **Why:** the night shadow is a small patch taken out of the pool, about 1/3 tile even beside a ground fire, not a long cast shadow.
 - **Retry when:** a long cast shadow from a near flame exists. Tag `attempt/2026-12-skeleton-shadow-holes`. Model: Sonnet 5.5.
+
+## 2026-12-19 ✅ The ruins lamp posts refill when their lighting mode changes (#1531)
+- A post could take its first pool texture before the fire refresh sent it through the hour's light. That texture was kept after the switch, even though its brightness was calculated for a different base.
+- The switch now invalidates fills for the sprite's sheet and the pool's draw key. The ground's lamp schedule still lights both ruins pools fully at 22:30, with no new work on steady frames.
+- The invalidation also drops the kept raster's place and full mask, so a raster laid before the glow, glass or colour maps were all there is laid again. It matches the whole sheet, so at dusk every post of the sheet is refilled once.
+- The regression exercises both ruins posts at 22:30 with the maps arriving before or after the first refresh, and the switch back to the day.
+
 ## 2026-12-20 ❌ A night shadow cast for less work, and more of the made ones kept, is not landed: no saving holds on the timed run (track #1204, #1520)
 - **Tried:** a cast 0.42 -> 0.25 ms offline and the made shadows kept in more places; pixels town night 0 px, camp with a fire 24 px in the first frame (develop against itself also up to 24).
 - **Result:** timed run 19-20.12, 3 runs each, main p50: woods 16.5-17.8 ms base, 18.2-19.2 change (runs apart, slower); camp and town 0.3 saved, inside the spread.
@@ -7204,6 +7211,12 @@ Measured, town, order A B B A: fill ms a frame 4.64, 2.61, 3.08, 7.05 (the last 
 Every prop on a painted land has a row in `tools/src/kit/object-sizes.ts` (real metres, drawn art px) and `pnpm check` refuses a row outside its band (15% of life over 0.5 m). 15 small props were redrawn. A fire ring lies flat, so its row holds its width: 51 art px, the painted ring's own, and a built fire 24 wide fails the check (the manager, 19.12). Fire offsets follow (`FIRE_SHARE` 51/64).
 Open: the standing stone stays at 60 until the owner judges 75 and 40 on stills; flowers_white keeps its old picture (placed nowhere). Dark caps by an ink run two rows deep: 3 placed before, 0 now (a one-row count gave 26, then 51, because an 8-row sprite's outline counts).
 Retry when: the owner picks another stone height. Model: sonnet. Branch fix/placed-objects-fit.
+## 2026-12-19 ✅ An account that crossed the halving of the cells is proved from its crossing row (public #1255)
+- **Chosen (the manager):** the server writes each crossing of a kernel on a short list (today 0.53.0) as one adapt row holding the state (no seed, no name). `proveAccount` restarts there, says from which row, and leaves earlier rows unplayed; their gold must sum to the row's.
+- **Why:** a bag full in the old cells took less than now, so a replay from the start cannot land; a layout alone in the row left the cut-short steps.
+- **Not repaired:** staging accounts crossed under the first 0.53.0 build carry a row with no state and are not proved. The live game has none: its play page (read 20.12) has no sign-up call.
+- **Phone:** an upload from before 0.53.0 must replay legally; the state kept is the replay's own.
+- **Retry when:** another rule change breaks old rows: the same row. Model: Sonnet 5.5 · Tree: none.
 ## 2026-12-19 ✅ Item pictures wave 2: leather, grilled fish, mushroom skewer, key, long bone, river fish (public #1532)
 - **Tried:** six Codex draws with the wave 1 canvas wording. The grilled fish twice: take 1 (a fish on a spit over a fire) read as "something orange over a fire" at 31 px, the fire taking half the frame; take 2 (only the fish on its stick) is named at both sizes.
 - **Result:** all pass the name test at 70 and 31 px; the manager accepted them at full size. They replace a mushroom (skewer, grilled fish), a coin (Maru's key), a stone (bones, river fish) and a paper scrap (the tanned leathers). Garments and paper fragments keep `stew-scrap`; the rest wait for wave 4 (`tools/kit-gen/item-pictures-w4.json`).
