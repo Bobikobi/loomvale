@@ -12,6 +12,7 @@
  *
  * The old content is the new one with the ring put back and another tag.
  */
+import { readFileSync, readdirSync } from 'node:fs';
 import { beforeAll, describe, expect, test } from 'vitest';
 
 import { adaptState, newState, serialize, step, widenSeed, type Bundle, type MapProp, type OpeningUpload } from '@game/kernel';
@@ -166,5 +167,92 @@ describe('an account whose log fed the ring: the proof on the content without it
     delete bare.map.retired_fires;
     const played = replayAccount(bare, SECRET_SEED, [openingRow(phone)]);
     expect(played).toEqual({ ok: false, problem: expect.stringMatching(/does not play again: There is no fire there\./) });
+  });
+});
+
+describe('what a replayed feed of the retired ring leaves and gains', () => {
+  const SECRET_SEED = [...SECRET] as [number, number, number, number];
+
+  test('the replayed state is the stored state whole, and the next steps play on it', async () => {
+    const phone = await fedTheRing();
+    const log: LoggedAction[] = [
+      { seq: 1, tick: 0, action: { kind: 'opening', seed: SEED, log: phone.log } },
+      { seq: 2, tick: phone.state.tick, action: { kind: 'adapt', from: old.tag, to: now.tag } },
+    ];
+    const replayed = replayAccount(now, SECRET_SEED, log);
+    const lived = replayAccount(old, SECRET_SEED, [log[0]!]);
+    expect(replayed.ok && lived.ok).toBe(true);
+    if (!replayed.ok || !lived.ok) return;
+    // the live game brought its stored state to the new content by the same adapt: the two are the same text, not only "a proof that holds"
+    expect(serialize(replayed.replay.state)).toBe(serialize(adaptState(now, lived.replay.state)!));
+    // the fire's row is all a fed ring leaves: lit, until, nothing else, and the world has no fire for it to name
+    const row = replayed.replay.state.player.fires[RING]!;
+    expect(Object.keys(row).sort()).toEqual(['lit', 'until']);
+    // and the next steps trip on nothing: a walk, a bite to eat past its burn end, a log set down
+    let state = replayed.replay.state;
+    const after = row.until + 1000;
+    for (const [action, tick] of [
+      [{ t: 'move', at: state.player.at }, after],
+      [{ t: 'drop', item: 'core/log', qty: 1, at: state.player.at }, after + 1000],
+    ] as const) {
+      const next = step(now, state, action, tick, { validateTravel: true });
+      expect(next.ok, JSON.stringify(next)).toBe(true);
+      if (next.ok) state = next.state;
+    }
+  });
+
+  test('what a feed of the ring gains is what a feed of a live fire gained: one log spent (the spend event), a burn row, the fire event, nothing else', async () => {
+    const phone = await fedTheRing();
+    // play the opening up to the feed and look at the one step: nothing but the bag's log, the fire row and the busy clock moves
+    let state = newState(old, SEED);
+    let last = state;
+    for (const { a, tick } of phone.log) {
+      const r = step(old, state, a, tick);
+      expect(r.ok).toBe(true);
+      if (!r.ok) return;
+      last = state;
+      state = r.state;
+    }
+    const events = step(old, last, phone.log[phone.log.length - 1]!.a, phone.log[phone.log.length - 1]!.tick);
+    expect(events.ok && events.events.map((e) => e.e)).toEqual(['spend', 'fire']);
+    expect((last.player.bag['core/log'] ?? 0) - (state.player.bag['core/log'] ?? 0)).toBe(1);
+    expect(state.player.xp).toEqual(last.player.xp);
+    expect(state.player.quests).toEqual(last.player.quests);
+    expect(state.player.gold).toBe(last.player.gold);
+    expect(state.player.hp).toBe(last.player.hp);
+    // a replayed feed on the new content gives the same state, tick for tick
+    const again = replayOpening(now, phone.upload());
+    expect(typeof again).toBe('object');
+    if (typeof again === 'string') return;
+    expect(again.state.player.fires[RING]).toEqual(state.player.fires[RING]);
+    expect(again.state.player.bag).toEqual(state.player.bag);
+  });
+
+  test('a log that stood at the ring and did something other than feed replays on the new content', async () => {
+    const phone = await fedTheRing();
+    // stood beside the ring and set a log down, took it up, ate; none of these reads a fire by place
+    const at = phone.state.player.at;
+    await phone.act({ t: 'drop', item: 'core/log', qty: 1, at });
+    await phone.act({ t: 'pickup', item: 'core/log', at });
+    const played = replayOpening(now, phone.upload());
+    expect(typeof played).toBe('object');
+    if (typeof played === 'string') return;
+    expect(played.state.player.bag).toEqual(phone.state.player.bag);
+  });
+
+  test('fire props are read by two kernel verbs only (feed, kindle): a new reader of `fire === true` must come through the retired list too', () => {
+    const files: string[] = [];
+    const walk = (dir: string) => {
+      for (const entry of readdirSync(dir, { withFileTypes: true })) {
+        const path = `${dir}/${entry.name}`;
+        if (entry.isDirectory()) walk(path);
+        else if (path.endsWith('.ts')) files.push(path);
+      }
+    };
+    walk(new URL('../../kernel/src', import.meta.url).pathname);
+    const readers = files.filter((f) => /\.fire\s*===\s*true|\bp\.fire\b|prop\.fire\b/.test(readFileSync(f, 'utf8'))).map((f) => f.split('/').pop());
+    expect(readers).toEqual(['step.ts']);
+    const hits = readFileSync(files.find((f) => f.endsWith('/step.ts'))!, 'utf8').split('\n').filter((l) => /\bfire === true/.test(l));
+    expect(hits).toHaveLength(2);
   });
 });
