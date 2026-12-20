@@ -123,9 +123,9 @@ interface CasterTex {
   lastFull?: string;
   /** the hash of its whole mask for the place's head (herShadesOf) */
   hashOf?: { head: string; n: number; count: number; text: string };
-  /** its feet's read of the whole mask, for the place's head (contactFor) */
   /** the mask without the parts that cast nothing, kept for the place's head (herShadesOf) */
   castOf?: { head: string; count: number; w: number; h: number; by: Uint8Array; mask: Uint8Array };
+  /** its feet's read of the whole mask, for the place's head (contactFor) */
   footOf?: { head: string; count: number; w: number; h: number; foot: ContactFoot | null };
   tex: Phaser.Textures.CanvasTexture;
   key: string;

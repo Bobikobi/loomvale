@@ -2020,11 +2020,17 @@ export class PaintedMount {
     if (raw && !this.stands) console.warn(`painted: ${this.scene.id}'s stand file was refused, its pieces are drawn whole`);
   }
 
-  /** the boxes of a piece's parts that cast nothing, when its stand reading flags any (painted-stand.ts castlessBoxes) */
+  /** the boxes of a piece's parts that cast nothing (painted-stand.ts castlessBoxes), by picture; read once, none for a leaning piece (its frame is a sheared copy) */
+  private castlessKept = new Map<number, { castless?: [number, number, number, number][] }>();
   private castlessOf(pic: number): { castless?: [number, number, number, number][] } {
-    const id = pieceOf(this.pictureIds, pic);
-    const boxes = castlessBoxes(id === undefined ? undefined : this.stands?.pieces[id]);
-    return boxes.length ? { castless: boxes } : {};
+    let got = this.castlessKept.get(pic);
+    if (!got) {
+      const id = pieceOf(this.pictureIds, pic);
+      const boxes = castlessBoxes(id === undefined ? undefined : this.stands?.pieces[id]);
+      got = boxes.length ? { castless: boxes } : {};
+      this.castlessKept.set(pic, got);
+    }
+    return got;
   }
 
   /** The pieces the stand file names (by id, through the pieces file) drawn row by row; a swaying piece is left whole. Once the pieces' sprites exist. */
@@ -4050,7 +4056,7 @@ export class PaintedMount {
       if (this.massOf(this.spriteObj[k]!)) return;
       // a fallen log lies along the ground and a half-buried stone is sunk in it (the land's rests): their shadows hug them (L15, L16)
       const made = cast.add(spr, 'standing', leaning.has(spr) ? 'rest' : 'drawn', false, restOf(this.rests, this.pictureIds, this.spriteObj[k]!.i));
-      const less = this.castlessOf(this.spriteObj[k]!.i).castless;
+      const less = pieceLean(this.spriteObj[k]!) === 0 ? this.castlessOf(this.spriteObj[k]!.i).castless : undefined;
       if (less) made.castless = less;
     });
     this.woods?.sprites.forEach((spr) => cast.add(spr, 'standing', 'drawn'));
