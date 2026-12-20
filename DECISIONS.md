@@ -7262,6 +7262,12 @@ Retry when: the owner picks another stone height. Model: sonnet. Branch fix/plac
 - **Chosen:** nothing built. The player loses nothing and frees the bag by dropping things. Wearing the regranted outfit where the slot is free would leave replay of existing crossing rows unchanged.
 - **Retry when:** a report of it, or the outfit regrant in `adaptState` is touched anyway. Model: Sonnet 5.5 · Tree: none.
 
+## 2026-12-20 ✅ A guest's opening outlives a release: the phone keeps its log, the server also compares the copy with the adapted replay (public #1255)
+- **Found:** the phone let the log go when the content changed, and `adaptState` ends the outing and the chase, so a copy of a guest who had walked one tile never equalled the replay (measured: 0 tiles kept, 1 to 30 fresh).
+- **Chosen:** the log stays. `takeOpening` accepts a copy equal to the replay (`same`), naming a kernel the replay cannot cross (`break`), or equal to `adaptState(replay)` (`adapt`); the kept state is always the replay's own. The sign-up logs which compare passed or why not.
+- **Limit:** a release that changes what a step does (a node removed, a rule) lands fresh, with its reason.
+- **Retry when:** the fresh reason is frequent once accounts are open. Model: Sonnet 5.5 · Tree: none.
+
 ## 2026-12-20 ✅ A part of a piece may cast nothing (`cast: false`); a last casting row (`castFeet`) was tried and fails (yard pass)
 - **Tried first:** one row per piece (`castFeet`), the rows under it cast nothing. A yard fence drawn into the hut stands above any such row (posts span rows 93-149), so at the cut the fence was still the lowest thing: the contact line kept a dash under post 2.
 - **Chosen:** the stand file flags a part `cast: false`. Its pixels are left out of the noon mask and the night contact and shade reads, once where the alpha is read; drawn, lit and depth as ever. A piece with no flag reads the same bytes as before. The hut's fence takes it in #1574.
