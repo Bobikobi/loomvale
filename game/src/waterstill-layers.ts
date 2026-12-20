@@ -95,6 +95,7 @@ export class StillWater {
   cell = false;
   /** whether the last frame took the screen route over the cell route (a camera under one pixel a cell): for the tests and the counters */
   screenRoute = false;
+  private screenMade = false;
   private readonly zooms: number[] = [];
   private readonly look: CamLook = { scrollX: 0, scrollY: 0, width: 0, height: 0, zoom: 1 };
   private readonly cells = new Map<string, CellPart[]>();
@@ -241,12 +242,21 @@ export class StillWater {
     return [make(0, Phaser.BlendModes.MULTIPLY, this.depth), make(1, Phaser.BlendModes.ADD, this.depth + 0.01)];
   }
 
+  /** The screen route's quads of one rectangle, hidden until a camera under one pixel a cell shows them (drawCells). */
+  private makeScreen(c: CellPart): void {
+    c.screen = this.pair(c.u, c.r);
+    c.screen.forEach((q) => q.setVisible(false));
+    this.screenMade = true;
+  }
+
   /** A streamed land's unit: its quads over its rectangle (`key` names it for removeUnit). */
   addUnit(key: string, u: StillUnit): void {
     this.removeUnit(key);
     if (this.cell) {
       const parts = (u.rects ?? [{ x: u.x, y: u.y, w: u.w, h: u.h }]).map((r) => this.cellPart(u, r));
       this.cells.set(key, parts);
+      // a unit that arrives while a camera is under one pixel a cell gets its screen quads at once, so it does not cost the frame its first draw
+      if (this.screenMade) for (const c of parts) this.makeScreen(c);
       this.units.set(key, parts.flatMap((c) => c.blit));
       this.listen();
       return;
@@ -384,18 +394,25 @@ export class StillWater {
     // a camera that draws a cell as less than a pixel (the maze peek's, fitted to a whole frame of the map) takes the screen route for the frame: the same picture, worked out per pixel
     const zooms = this.zooms;
     zooms.length = 0;
-    for (const c of this.world.cameras.cameras) if (c === this.world.cameras.main || (c.visible && c.alpha > 0)) zooms.push(c.zoom);
+    let low = false;
+    for (const c of this.world.cameras.cameras) {
+      // a camera under one pixel a cell makes the screen route's quads as soon as it exists, shown or not (the maze peek's starts at alpha 0): they are in the display list before the frame that needs them
+      if (c.zoom < k) low = true;
+      if (c === this.world.cameras.main || (c.visible && c.alpha > 0)) zooms.push(c.zoom);
+    }
     let pays = cellRoutePays(zooms, k);
-    // the quads of the screen route are made a frame before they are shown (made in this hook, after the frame's display list was sorted, they would draw out of their place); that frame still takes the cell route
-    if (!pays) {
+    let made = false;
+    if (low) {
       for (const parts of this.cells.values()) {
         for (const c of parts) {
           if (c.screen) continue;
-          c.screen = this.pair(c.u, c.r);
-          pays = true;
+          this.makeScreen(c);
+          made = true;
         }
       }
     }
+    // quads made in this hook, after the frame's display list was sorted, would draw out of their place: a camera shown in the very frame they were made takes the cell route for that frame
+    if (made) pays = true;
     this.screenRoute = !pays;
     for (const parts of this.cells.values()) {
       for (const c of parts) {
