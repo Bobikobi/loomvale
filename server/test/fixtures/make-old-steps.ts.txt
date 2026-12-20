@@ -1,0 +1,92 @@
+// Makes the single-step fixtures of kernel 0.52.0 (the last kernel before the bag's cells were halved): a state before,
+// one action at one tick, and the state the 0.52.0 kernel itself reached. Steps no opening log can reach (a pack needs a
+// fall, a dressing needs a kill) and a pickup the old full bag cut short. Run in the worktree at commit ae0059a55.
+// The state before is the REAL state a 0.52.0 phone ended its opening on (the bag full in the old 4 x 3 cells; read from
+// the opening fixture), with its bag and clothes set to a bag one old cell short of full (the race's outfit worn, eleven plain things) and the pile,
+// the pack or the carcass set on the player's tile. Every after-state is the old kernel's own answer. Made-up seed and name.
+import { readFileSync, writeFileSync } from 'node:fs';
+import { execSync } from 'node:child_process';
+import { step, serialize, KERNEL_VERSION, type State, type Action } from '../kernel/src/index';
+import { loadBundle } from '../tools/test/helpers/world';
+
+const [OUT, OPENING] = [process.argv[2]!, process.argv[3]!];
+const bundle = loadBundle() as any;
+const real = JSON.parse(JSON.parse(readFileSync(OPENING, 'utf8')).phone.state) as State;
+if (real.kernel !== KERNEL_VERSION) throw new Error(`the opening fixture is kernel ${real.kernel}, this tree is ${KERNEL_VERSION}`);
+const at = real.player.at as [number, number];
+const key = `${at[0]},${at[1]}`;
+
+const plain = Object.entries(bundle.items as Record<string, any>)
+  .filter(([, it]) => it.size === undefined && !it.tool && !it.wear && (it.weight ?? 0) <= 1 && it.kind !== 'food')
+  .map(([id]) => id)
+  .sort()
+  .slice(0, 11);
+
+/** The real state, its character wearing the race's outfit (so that no release hands it out again) and carrying eleven plain things: a bag one old cell short of full. */
+function base(extra: Record<string, number> = {}, without?: string): State {
+  const s = structuredClone(real);
+  s.player.worn = { top: 'core/work-clothes', hand: 'core/work-hammer' } as never;
+  s.player.looks = { feet: 'core/work-boots' } as never;
+  s.player.bag = { 'core/work-clothes': 1, 'core/work-boots': 1, 'core/work-hammer': 1, ...Object.fromEntries(plain.map((id) => [id, 1])), ...extra };
+  if (without) delete s.player.bag[without];
+  (s.player as { layout?: unknown }).layout = undefined;
+  s.player.ground = {};
+  return s;
+}
+
+const fixtures: unknown[] = [];
+function make(name: string, what: string, before: State, action: Action, tick: number, track: string[]): void {
+  const r = step(bundle, before, action, tick);
+  if (!r.ok) throw new Error(`${name}: refused ${r.error}`);
+  const bag = r.state.player.bag as Record<string, number>;
+  const was = before.player.bag as Record<string, number>;
+  const wasGround = (before.player as any).ground?.[key] ?? {};
+  const nowGround = (r.state.player as any).ground?.[key] ?? {};
+  track = [...new Set([...track, ...Object.keys(bag), ...Object.keys(nowGround)])].filter((id) => (bag[id] ?? 0) !== (was[id] ?? 0) || (nowGround[id] ?? 0) !== (wasGround[id] ?? 0)).sort();
+  const ground = (r.state.player as any).ground?.[key] ?? {};
+  const pack = ((r.state.player as any).packs ?? [])[0]?.items ?? {};
+  fixtures.push({
+    name, what, action, tick,
+    before: serialize(before),
+    after: serialize(r.state),
+    track,
+    old: {
+      bag: Object.fromEntries(track.map((id) => [id, bag[id] ?? 0])),
+      ground: Object.fromEntries(track.map((id) => [id, ground[id] ?? 0])),
+      pack: Object.fromEntries(track.map((id) => [id, pack[id] ?? 0])),
+    },
+  });
+}
+const tick0 = real.tick + 1000;
+
+make('pickup', 'a pile of 80 wolf fangs on the tile, eleven plain things in the bag (one old cell free): the old bag takes the ten its one free cell holds', (() => {
+  const s = base();
+  (s.player as any).ground = { [key]: { 'core/wolf-fang': 80 } };
+  return s;
+})(), { t: 'pickup', item: 'core/wolf-fang', at } as Action, tick0, ['core/wolf-fang']);
+
+make('takepack', 'a pack of 80 wolf fangs, the same bag: the old bag takes ten', (() => {
+  const s = base();
+  (s.player as any).packs = [{ id: 1, at, items: { 'core/wolf-fang': 80 }, until: 100_000_000 }];
+  return s;
+})(), { t: 'takepack', pack: 1, at } as Action, tick0, ['core/wolf-fang']);
+
+make('takepack-two-kinds', 'a pack of 80 wolf fangs and 80 roe sinews, ten plain things and a hare bone in the bag', (() => {
+  const s = base({ 'core/hare-bone': 1 }, plain[10]);
+  (s.player as any).packs = [{ id: 1, at, items: { 'core/wolf-fang': 80, 'core/roe-sinew': 80 }, until: 100_000_000 }];
+  return s;
+})(), { t: 'takepack', pack: 1, at } as Action, tick0, ['core/wolf-fang', 'core/roe-sinew', 'core/hare-bone']);
+
+const kind = Object.keys(bundle.map.creatures.kinds).find((k) => bundle.map.creatures.kinds[k].hunt?.drops?.some((d: any) => d.item === 'core/wolf-fang'))!;
+make('dress', `the last part of dressing a ${kind}, eleven plain things in the bag: what the one free old cell cannot hold lies on the ground`, (() => {
+  const s = base();
+  (s.player as any).carcasses = [{ id: 1, kind, at, grade: 1, since: real.tick, awakeSince: real.tick, dressed: 3 }];
+  return s;
+})(), { t: 'dress', carcass: 1, at } as Action, tick0, ['core/wolf-fang']);
+
+const commit = execSync('git rev-parse --short=9 HEAD').toString().trim();
+writeFileSync(OUT, JSON.stringify({
+  madeBy: `kernel ${KERNEL_VERSION}, commit ${commit} (before the bag's cells were halved), run by make-steps.ts of public #1255 on the real state a 0.52.0 phone ended its opening on; made-up seed and name, no player's data; every "after" is the old kernel's own answer`,
+  steps: fixtures,
+}, null, 1) + '\n');
+console.log(JSON.stringify((fixtures as any[]).map((f) => [f.name, f.old])));

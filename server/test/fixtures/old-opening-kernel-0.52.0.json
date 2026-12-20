@@ -1,0 +1,6226 @@
+{
+ "madeBy": "kernel 0.52.0, commit ae0059a55 (before the bag's cells were halved), run by make-fixture.ts of public #1255 (the phone's own kernel for \"phone\", a 0.52.0 server's API for \"account\"); the seed and the name are made up, no player's data",
+ "phoneNotes": {
+  "fullAfterRow": 234,
+  "grid": [
+   4,
+   3
+  ],
+  "cellsUsedWhenFull": 12,
+  "bagWhenFull": {
+   "core/walking-staff": 1,
+   "core/axe": 1,
+   "core/berry": 3,
+   "core/log": 4,
+   "ceosisrael/fig": 2,
+   "core/moonreed": 1,
+   "core/reed": 2
+  },
+  "berriesBeforePickup": 8,
+  "cutShortRow": 302,
+  "pileBefore": 3,
+  "pileLeft": 1,
+  "berriesAfterPickup": 10,
+  "pickupEvents": [
+   {
+    "e": "gain",
+    "item": "core/berry",
+    "qty": 2
+   },
+   {
+    "e": "bag_full",
+    "item": "core/berry",
+    "qty": 1
+   }
+  ]
+ },
+ "accountNotes": {
+  "fullAfterRow": 37,
+  "grid": [
+   4,
+   3
+  ],
+  "cellsUsedWhenFull": 12,
+  "bagWhenFull": {
+   "core/walking-staff": 1,
+   "core/axe": 1,
+   "core/berry": 3,
+   "core/log": 4,
+   "ceosisrael/fig": 2,
+   "core/moonreed": 1,
+   "core/reed": 2
+  },
+  "berriesBeforePickup": 8,
+  "cutShortRow": 52,
+  "pileBefore": 3,
+  "pileLeft": 1,
+  "berriesAfterPickup": 10,
+  "pickupEvents": [
+   {
+    "e": "gain",
+    "item": "core/berry",
+    "qty": 2
+   },
+   {
+    "e": "bag_full",
+    "item": "core/berry",
+    "qty": 1
+   }
+  ]
+ },
+ "phone": {
+  "seed": [
+   2026,
+   0,
+   0,
+   0
+  ],
+  "log": [
+   {
+    "a": {
+     "t": "start",
+     "starter": "core/explorer",
+     "name": "Tess"
+    },
+    "tick": 0
+   },
+   {
+    "a": {
+     "t": "move",
+     "at": [
+      5,
+      4
+     ]
+    },
+    "tick": 406
+   },
+   {
+    "a": {
+     "t": "move",
+     "at": [
+      5,
+      5
+     ]
+    },
+    "tick": 812
+   },
+   {
+    "a": {
+     "t": "dig",
+     "spot": "core/bridge-glint#0",
+     "at": [
+      5,
+      5
+     ]
+    },
+    "tick": 812
+   },
+   {
+    "a": {
+     "t": "move",
+     "at": [
+      5,
+      6
+     ]
+    },
+    "tick": 2218
+   },
+   {
+    "a": {
+     "t": "move",
+     "at": [
+      6,
+      6
+     ]
+    },
+    "tick": 2624
+   },
+   {
+    "a": {
+     "t": "move",
+     "at": [
+      7,
+      6
+     ]
+    },
+    "tick": 3030
+   },
+   {
+    "a": {
+     "t": "move",
+     "at": [
+      8,
+      6
+     ]
+    },
+    "tick": 3436
+   },
+   {
+    "a": {
+     "t": "move",
+     "at": [
+      9,
+      6
+     ]
+    },
+    "tick": 3842
+   },
+   {
+    "a": {
+     "t": "move",
+     "at": [
+      10,
+      6
+     ]
+    },
+    "tick": 4248
+   },
+   {
+    "a": {
+     "t": "move",
+     "at": [
+      11,
+      6
+     ]
+    },
+    "tick": 4654
+   },
+   {
+    "a": {
+     "t": "move",
+     "at": [
+      12,
+      6
+     ]
+    },
+    "tick": 5060
+   },
+   {
+    "a": {
+     "t": "move",
+     "at": [
+      13,
+      6
+     ]
+    },
+    "tick": 5466
+   },
+   {
+    "a": {
+     "t": "move",
+     "at": [
+      13,
+      7
+     ]
+    },
+    "tick": 5872
+   },
+   {
+    "a": {
+     "t": "move",
+     "at": [
+      14,
+      7
+     ]
+    },
+    "tick": 6278
+   },
+   {
+    "a": {
+     "t": "move",
+     "at": [
+      15,
+      7
+     ]
+    },
+    "tick": 6684
+   },
+   {
+    "a": {
+     "t": "move",
+     "at": [
+      16,
+      7
+     ]
+    },
+    "tick": 7090
+   },
+   {
+    "a": {
+     "t": "move",
+     "at": [
+      17,
+      7
+     ]
+    },
+    "tick": 7496
+   },
+   {
+    "a": {
+     "t": "move",
+     "at": [
+      17,
+      8
+     ]
+    },
+    "tick": 7902
+   },
+   {
+    "a": {
+     "t": "move",
+     "at": [
+      17,
+      9
+     ]
+    },
+    "tick": 8308
+   },
+   {
+    "a": {
+     "t": "move",
+     "at": [
+      18,
+      9
+     ]
+    },
+    "tick": 8714
+   },
+   {
+    "a": {
+     "t": "move",
+     "at": [
+      18,
+      10
+     ]
+    },
+    "tick": 9120
+   },
+   {
+    "a": {
+     "t": "move",
+     "at": [
+      18,
+      11
+     ]
+    },
+    "tick": 9526
+   },
+   {
+    "a": {
+     "t": "move",
+     "at": [
+      18,
+      12
+     ]
+    },
+    "tick": 9932
+   },
+   {
+    "a": {
+     "t": "gather",
+     "node": "core/oak-trees#0",
+     "at": [
+      18,
+      12
+     ]
+    },
+    "tick": 9932
+   },
+   {
+    "a": {
+     "t": "gather",
+     "node": "core/oak-trees#0",
+     "at": [
+      18,
+      12
+     ]
+    },
+    "tick": 10932
+   },
+   {
+    "a": {
+     "t": "gather",
+     "node": "core/oak-trees#0",
+     "at": [
+      18,
+      12
+     ]
+    },
+    "tick": 11932
+   },
+   {
+    "a": {
+     "t": "move",
+     "at": [
+      17,
+      12
+     ]
+    },
+    "tick": 13338
+   },
+   {
+    "a": {
+     "t": "move",
+     "at": [
+      16,
+      12
+     ]
+    },
+    "tick": 13744
+   },
+   {
+    "a": {
+     "t": "move",
+     "at": [
+      16,
+      13
+     ]
+    },
+    "tick": 14150
+   },
+   {
+    "a": {
+     "t": "move",
+     "at": [
+      15,
+      13
+     ]
+    },
+    "tick": 14556
+   },
+   {
+    "a": {
+     "t": "build",
+     "camp": "core/campfire",
+     "at": [
+      15,
+      13
+     ]
+    },
+    "tick": 14556
+   },
+   {
+    "a": {
+     "t": "move",
+     "at": [
+      15,
+      12
+     ]
+    },
+    "tick": 17962
+   },
+   {
+    "a": {
+     "t": "move",
+     "at": [
+      15,
+      11
+     ]
+    },
+    "tick": 18368
+   },
+   {
+    "a": {
+     "t": "move",
+     "at": [
+      15,
+      10
+     ]
+    },
+    "tick": 18774
+   },
+   {
+    "a": {
+     "t": "move",
+     "at": [
+      15,
+      9
+     ]
+    },
+    "tick": 19180
+   },
+   {
+    "a": {
+     "t": "move",
+     "at": [
+      15,
+      8
+     ]
+    },
+    "tick": 19586
+   },
+   {
+    "a": {
+     "t": "move",
+     "at": [
+      15,
+      7
+     ]
+    },
+    "tick": 19992
+   },
+   {
+    "a": {
+     "t": "move",
+     "at": [
+      15,
+      6
+     ]
+    },
+    "tick": 20398
+   },
+   {
+    "a": {
+     "t": "move",
+     "at": [
+      16,
+      6
+     ]
+    },
+    "tick": 20804
+   },
+   {
+    "a": {
+     "t": "move",
+     "at": [
+      17,
+      6
+     ]
+    },
+    "tick": 21210
+   },
+   {
+    "a": {
+     "t": "move",
+     "at": [
+      17,
+      5
+     ]
+    },
+    "tick": 21616
+   },
+   {
+    "a": {
+     "t": "move",
+     "at": [
+      17,
+      4
+     ]
+    },
+    "tick": 22022
+   },
+   {
+    "a": {
+     "t": "move",
+     "at": [
+      18,
+      4
+     ]
+    },
+    "tick": 22428
+   },
+   {
+    "a": {
+     "t": "move",
+     "at": [
+      18,
+      3
+     ]
+    },
+    "tick": 22834
+   },
+   {
+    "a": {
+     "t": "move",
+     "at": [
+      18,
+      2
+     ]
+    },
+    "tick": 23240
+   },
+   {
+    "a": {
+     "t": "buy",
+     "npc": "core/trader",
+     "item": "core/berry",
+     "qty": 1,
+     "at": [
+      18,
+      2
+     ]
+    },
+    "tick": 23240
+   },
+   {
+    "a": {
+     "t": "sell",
+     "npc": "core/trader",
+     "item": "core/log",
+     "qty": 1,
+     "at": [
+      18,
+      2
+     ]
+    },
+    "tick": 23240
+   },
+   {
+    "a": {
+     "t": "move",
+     "at": [
+      18,
+      3
+     ]
+    },
+    "tick": 23646
+   },
+   {
+    "a": {
+     "t": "move",
+     "at": [
+      18,
+      4
+     ]
+    },
+    "tick": 24052
+   },
+   {
+    "a": {
+     "t": "move",
+     "at": [
+      17,
+      4
+     ]
+    },
+    "tick": 24458
+   },
+   {
+    "a": {
+     "t": "move",
+     "at": [
+      17,
+      5
+     ]
+    },
+    "tick": 24864
+   },
+   {
+    "a": {
+     "t": "move",
+     "at": [
+      17,
+      6
+     ]
+    },
+    "tick": 25270
+   },
+   {
+    "a": {
+     "t": "move",
+     "at": [
+      17,
+      7
+     ]
+    },
+    "tick": 25676
+   },
+   {
+    "a": {
+     "t": "move",
+     "at": [
+      17,
+      8
+     ]
+    },
+    "tick": 26082
+   },
+   {
+    "a": {
+     "t": "move",
+     "at": [
+      17,
+      9
+     ]
+    },
+    "tick": 26488
+   },
+   {
+    "a": {
+     "t": "move",
+     "at": [
+      18,
+      9
+     ]
+    },
+    "tick": 26894
+   },
+   {
+    "a": {
+     "t": "move",
+     "at": [
+      18,
+      10
+     ]
+    },
+    "tick": 27300
+   },
+   {
+    "a": {
+     "t": "move",
+     "at": [
+      19,
+      10
+     ]
+    },
+    "tick": 27706
+   },
+   {
+    "a": {
+     "t": "move",
+     "at": [
+      19,
+      11
+     ]
+    },
+    "tick": 28112
+   },
+   {
+    "a": {
+     "t": "move",
+     "at": [
+      20,
+      11
+     ]
+    },
+    "tick": 28518
+   },
+   {
+    "a": {
+     "t": "move",
+     "at": [
+      21,
+      11
+     ]
+    },
+    "tick": 28924
+   },
+   {
+    "a": {
+     "t": "move",
+     "at": [
+      22,
+      11
+     ]
+    },
+    "tick": 29330
+   },
+   {
+    "a": {
+     "t": "move",
+     "at": [
+      23,
+      11
+     ]
+    },
+    "tick": 29736
+   },
+   {
+    "a": {
+     "t": "move",
+     "at": [
+      24,
+      11
+     ]
+    },
+    "tick": 30142
+   },
+   {
+    "a": {
+     "t": "move",
+     "at": [
+      25,
+      11
+     ]
+    },
+    "tick": 30548
+   },
+   {
+    "a": {
+     "t": "move",
+     "at": [
+      26,
+      11
+     ]
+    },
+    "tick": 30954
+   },
+   {
+    "a": {
+     "t": "move",
+     "at": [
+      26,
+      10
+     ]
+    },
+    "tick": 31360
+   },
+   {
+    "a": {
+     "t": "move",
+     "at": [
+      26,
+      9
+     ]
+    },
+    "tick": 31766
+   },
+   {
+    "a": {
+     "t": "move",
+     "at": [
+      26,
+      8
+     ]
+    },
+    "tick": 32172
+   },
+   {
+    "a": {
+     "t": "move",
+     "at": [
+      26,
+      7
+     ]
+    },
+    "tick": 32578
+   },
+   {
+    "a": {
+     "t": "move",
+     "at": [
+      27,
+      7
+     ]
+    },
+    "tick": 32984
+   },
+   {
+    "a": {
+     "t": "move",
+     "at": [
+      28,
+      7
+     ]
+    },
+    "tick": 33390
+   },
+   {
+    "a": {
+     "t": "move",
+     "at": [
+      29,
+      7
+     ]
+    },
+    "tick": 33796
+   },
+   {
+    "a": {
+     "t": "move",
+     "at": [
+      30,
+      7
+     ]
+    },
+    "tick": 34202
+   },
+   {
+    "a": {
+     "t": "move",
+     "at": [
+      31,
+      7
+     ]
+    },
+    "tick": 34608
+   },
+   {
+    "a": {
+     "t": "move",
+     "at": [
+      32,
+      7
+     ]
+    },
+    "tick": 35014
+   },
+   {
+    "a": {
+     "t": "move",
+     "at": [
+      33,
+      7
+     ]
+    },
+    "tick": 35420
+   },
+   {
+    "a": {
+     "t": "move",
+     "at": [
+      34,
+      7
+     ]
+    },
+    "tick": 35826
+   },
+   {
+    "a": {
+     "t": "move",
+     "at": [
+      35,
+      7
+     ]
+    },
+    "tick": 36232
+   },
+   {
+    "a": {
+     "t": "search",
+     "spot": "core/hollow-log",
+     "at": [
+      35,
+      7
+     ]
+    },
+    "tick": 36232
+   },
+   {
+    "a": {
+     "t": "move",
+     "at": [
+      34,
+      7
+     ]
+    },
+    "tick": 36638
+   },
+   {
+    "a": {
+     "t": "move",
+     "at": [
+      33,
+      7
+     ]
+    },
+    "tick": 37044
+   },
+   {
+    "a": {
+     "t": "move",
+     "at": [
+      32,
+      7
+     ]
+    },
+    "tick": 37450
+   },
+   {
+    "a": {
+     "t": "move",
+     "at": [
+      31,
+      7
+     ]
+    },
+    "tick": 37856
+   },
+   {
+    "a": {
+     "t": "move",
+     "at": [
+      30,
+      7
+     ]
+    },
+    "tick": 38262
+   },
+   {
+    "a": {
+     "t": "gather",
+     "node": "core/oak-trees#8",
+     "at": [
+      30,
+      7
+     ]
+    },
+    "tick": 38262
+   },
+   {
+    "a": {
+     "t": "gather",
+     "node": "core/oak-trees#8",
+     "at": [
+      30,
+      7
+     ]
+    },
+    "tick": 39214
+   },
+   {
+    "a": {
+     "t": "gather",
+     "node": "core/oak-trees#8",
+     "at": [
+      30,
+      7
+     ]
+    },
+    "tick": 40167
+   },
+   {
+    "a": {
+     "t": "move",
+     "at": [
+      29,
+      7
+     ]
+    },
+    "tick": 41526
+   },
+   {
+    "a": {
+     "t": "move",
+     "at": [
+      28,
+      7
+     ]
+    },
+    "tick": 41932
+   },
+   {
+    "a": {
+     "t": "move",
+     "at": [
+      27,
+      7
+     ]
+    },
+    "tick": 42338
+   },
+   {
+    "a": {
+     "t": "move",
+     "at": [
+      27,
+      8
+     ]
+    },
+    "tick": 42744
+   },
+   {
+    "a": {
+     "t": "move",
+     "at": [
+      27,
+      7
+     ]
+    },
+    "tick": 43150
+   },
+   {
+    "a": {
+     "t": "move",
+     "at": [
+      26,
+      7
+     ]
+    },
+    "tick": 43556
+   },
+   {
+    "a": {
+     "t": "move",
+     "at": [
+      25,
+      7
+     ]
+    },
+    "tick": 43962
+   },
+   {
+    "a": {
+     "t": "move",
+     "at": [
+      24,
+      7
+     ]
+    },
+    "tick": 44368
+   },
+   {
+    "a": {
+     "t": "move",
+     "at": [
+      23,
+      7
+     ]
+    },
+    "tick": 44774
+   },
+   {
+    "a": {
+     "t": "move",
+     "at": [
+      22,
+      7
+     ]
+    },
+    "tick": 45180
+   },
+   {
+    "a": {
+     "t": "gather",
+     "node": "core/fallen-logs#3",
+     "at": [
+      22,
+      7
+     ]
+    },
+    "tick": 45180
+   },
+   {
+    "a": {
+     "t": "move",
+     "at": [
+      23,
+      7
+     ]
+    },
+    "tick": 47491
+   },
+   {
+    "a": {
+     "t": "move",
+     "at": [
+      24,
+      7
+     ]
+    },
+    "tick": 47897
+   },
+   {
+    "a": {
+     "t": "move",
+     "at": [
+      25,
+      7
+     ]
+    },
+    "tick": 48303
+   },
+   {
+    "a": {
+     "t": "move",
+     "at": [
+      26,
+      7
+     ]
+    },
+    "tick": 48709
+   },
+   {
+    "a": {
+     "t": "move",
+     "at": [
+      26,
+      8
+     ]
+    },
+    "tick": 49115
+   },
+   {
+    "a": {
+     "t": "move",
+     "at": [
+      26,
+      9
+     ]
+    },
+    "tick": 49521
+   },
+   {
+    "a": {
+     "t": "move",
+     "at": [
+      26,
+      10
+     ]
+    },
+    "tick": 49927
+   },
+   {
+    "a": {
+     "t": "move",
+     "at": [
+      26,
+      11
+     ]
+    },
+    "tick": 50333
+   },
+   {
+    "a": {
+     "t": "move",
+     "at": [
+      25,
+      11
+     ]
+    },
+    "tick": 50739
+   },
+   {
+    "a": {
+     "t": "move",
+     "at": [
+      24,
+      11
+     ]
+    },
+    "tick": 51145
+   },
+   {
+    "a": {
+     "t": "move",
+     "at": [
+      23,
+      11
+     ]
+    },
+    "tick": 51551
+   },
+   {
+    "a": {
+     "t": "move",
+     "at": [
+      22,
+      11
+     ]
+    },
+    "tick": 51957
+   },
+   {
+    "a": {
+     "t": "move",
+     "at": [
+      21,
+      11
+     ]
+    },
+    "tick": 52363
+   },
+   {
+    "a": {
+     "t": "move",
+     "at": [
+      20,
+      11
+     ]
+    },
+    "tick": 52769
+   },
+   {
+    "a": {
+     "t": "move",
+     "at": [
+      19,
+      11
+     ]
+    },
+    "tick": 53175
+   },
+   {
+    "a": {
+     "t": "move",
+     "at": [
+      19,
+      10
+     ]
+    },
+    "tick": 53581
+   },
+   {
+    "a": {
+     "t": "move",
+     "at": [
+      18,
+      10
+     ]
+    },
+    "tick": 53987
+   },
+   {
+    "a": {
+     "t": "move",
+     "at": [
+      18,
+      9
+     ]
+    },
+    "tick": 54393
+   },
+   {
+    "a": {
+     "t": "move",
+     "at": [
+      17,
+      9
+     ]
+    },
+    "tick": 54799
+   },
+   {
+    "a": {
+     "t": "move",
+     "at": [
+      17,
+      8
+     ]
+    },
+    "tick": 55205
+   },
+   {
+    "a": {
+     "t": "move",
+     "at": [
+      16,
+      8
+     ]
+    },
+    "tick": 55611
+   },
+   {
+    "a": {
+     "t": "move",
+     "at": [
+      15,
+      8
+     ]
+    },
+    "tick": 56017
+   },
+   {
+    "a": {
+     "t": "move",
+     "at": [
+      14,
+      8
+     ]
+    },
+    "tick": 56423
+   },
+   {
+    "a": {
+     "t": "move",
+     "at": [
+      13,
+      8
+     ]
+    },
+    "tick": 56829
+   },
+   {
+    "a": {
+     "t": "gather",
+     "node": "core/berry-bushes#2",
+     "at": [
+      13,
+      8
+     ]
+    },
+    "tick": 56829
+   },
+   {
+    "a": {
+     "t": "gather",
+     "node": "core/berry-bushes#2",
+     "at": [
+      13,
+      8
+     ]
+    },
+    "tick": 58019
+   },
+   {
+    "a": {
+     "t": "move",
+     "at": [
+      13,
+      7
+     ]
+    },
+    "tick": 59616
+   },
+   {
+    "a": {
+     "t": "move",
+     "at": [
+      13,
+      6
+     ]
+    },
+    "tick": 60022
+   },
+   {
+    "a": {
+     "t": "move",
+     "at": [
+      12,
+      6
+     ]
+    },
+    "tick": 60428
+   },
+   {
+    "a": {
+     "t": "move",
+     "at": [
+      11,
+      6
+     ]
+    },
+    "tick": 60834
+   },
+   {
+    "a": {
+     "t": "move",
+     "at": [
+      11,
+      5
+     ]
+    },
+    "tick": 61240
+   },
+   {
+    "a": {
+     "t": "move",
+     "at": [
+      10,
+      5
+     ]
+    },
+    "tick": 61646
+   },
+   {
+    "a": {
+     "t": "move",
+     "at": [
+      10,
+      6
+     ]
+    },
+    "tick": 62052
+   },
+   {
+    "a": {
+     "t": "move",
+     "at": [
+      9,
+      6
+     ]
+    },
+    "tick": 62458
+   },
+   {
+    "a": {
+     "t": "move",
+     "at": [
+      9,
+      7
+     ]
+    },
+    "tick": 62864
+   },
+   {
+    "a": {
+     "t": "move",
+     "at": [
+      8,
+      7
+     ]
+    },
+    "tick": 63270
+   },
+   {
+    "a": {
+     "t": "move",
+     "at": [
+      7,
+      7
+     ]
+    },
+    "tick": 63676
+   },
+   {
+    "a": {
+     "t": "move",
+     "at": [
+      7,
+      6
+     ]
+    },
+    "tick": 64082
+   },
+   {
+    "a": {
+     "t": "move",
+     "at": [
+      6,
+      6
+     ]
+    },
+    "tick": 64488
+   },
+   {
+    "a": {
+     "t": "move",
+     "at": [
+      5,
+      6
+     ]
+    },
+    "tick": 64894
+   },
+   {
+    "a": {
+     "t": "move",
+     "at": [
+      5,
+      5
+     ]
+    },
+    "tick": 65300
+   },
+   {
+    "a": {
+     "t": "move",
+     "at": [
+      5,
+      6
+     ]
+    },
+    "tick": 65706
+   },
+   {
+    "a": {
+     "t": "move",
+     "at": [
+      6,
+      6
+     ]
+    },
+    "tick": 66112
+   },
+   {
+    "a": {
+     "t": "move",
+     "at": [
+      7,
+      6
+     ]
+    },
+    "tick": 66518
+   },
+   {
+    "a": {
+     "t": "move",
+     "at": [
+      8,
+      6
+     ]
+    },
+    "tick": 66924
+   },
+   {
+    "a": {
+     "t": "move",
+     "at": [
+      9,
+      6
+     ]
+    },
+    "tick": 67330
+   },
+   {
+    "a": {
+     "t": "move",
+     "at": [
+      10,
+      6
+     ]
+    },
+    "tick": 67736
+   },
+   {
+    "a": {
+     "t": "move",
+     "at": [
+      11,
+      6
+     ]
+    },
+    "tick": 68142
+   },
+   {
+    "a": {
+     "t": "move",
+     "at": [
+      12,
+      6
+     ]
+    },
+    "tick": 68548
+   },
+   {
+    "a": {
+     "t": "move",
+     "at": [
+      12,
+      7
+     ]
+    },
+    "tick": 68954
+   },
+   {
+    "a": {
+     "t": "move",
+     "at": [
+      12,
+      8
+     ]
+    },
+    "tick": 69360
+   },
+   {
+    "a": {
+     "t": "move",
+     "at": [
+      12,
+      9
+     ]
+    },
+    "tick": 69766
+   },
+   {
+    "a": {
+     "t": "move",
+     "at": [
+      12,
+      10
+     ]
+    },
+    "tick": 70172
+   },
+   {
+    "a": {
+     "t": "move",
+     "at": [
+      12,
+      11
+     ]
+    },
+    "tick": 70578
+   },
+   {
+    "a": {
+     "t": "move",
+     "at": [
+      13,
+      11
+     ]
+    },
+    "tick": 70984
+   },
+   {
+    "a": {
+     "t": "move",
+     "at": [
+      13,
+      12
+     ]
+    },
+    "tick": 71390
+   },
+   {
+    "a": {
+     "t": "move",
+     "at": [
+      13,
+      13
+     ]
+    },
+    "tick": 71796
+   },
+   {
+    "a": {
+     "t": "move",
+     "at": [
+      13,
+      14
+     ]
+    },
+    "tick": 72202
+   },
+   {
+    "a": {
+     "t": "move",
+     "at": [
+      13,
+      15
+     ]
+    },
+    "tick": 72608
+   },
+   {
+    "a": {
+     "t": "move",
+     "at": [
+      13,
+      16
+     ]
+    },
+    "tick": 73014
+   },
+   {
+    "a": {
+     "t": "move",
+     "at": [
+      13,
+      17
+     ]
+    },
+    "tick": 73420
+   },
+   {
+    "a": {
+     "t": "move",
+     "at": [
+      13,
+      16
+     ]
+    },
+    "tick": 73826
+   },
+   {
+    "a": {
+     "t": "move",
+     "at": [
+      13,
+      15
+     ]
+    },
+    "tick": 74232
+   },
+   {
+    "a": {
+     "t": "move",
+     "at": [
+      13,
+      14
+     ]
+    },
+    "tick": 74638
+   },
+   {
+    "a": {
+     "t": "move",
+     "at": [
+      13,
+      13
+     ]
+    },
+    "tick": 75044
+   },
+   {
+    "a": {
+     "t": "move",
+     "at": [
+      13,
+      12
+     ]
+    },
+    "tick": 75450
+   },
+   {
+    "a": {
+     "t": "move",
+     "at": [
+      13,
+      11
+     ]
+    },
+    "tick": 75856
+   },
+   {
+    "a": {
+     "t": "move",
+     "at": [
+      12,
+      11
+     ]
+    },
+    "tick": 76262
+   },
+   {
+    "a": {
+     "t": "move",
+     "at": [
+      12,
+      10
+     ]
+    },
+    "tick": 76668
+   },
+   {
+    "a": {
+     "t": "move",
+     "at": [
+      12,
+      9
+     ]
+    },
+    "tick": 77074
+   },
+   {
+    "a": {
+     "t": "move",
+     "at": [
+      12,
+      8
+     ]
+    },
+    "tick": 77480
+   },
+   {
+    "a": {
+     "t": "move",
+     "at": [
+      12,
+      7
+     ]
+    },
+    "tick": 77886
+   },
+   {
+    "a": {
+     "t": "move",
+     "at": [
+      12,
+      6
+     ]
+    },
+    "tick": 78292
+   },
+   {
+    "a": {
+     "t": "move",
+     "at": [
+      11,
+      6
+     ]
+    },
+    "tick": 78698
+   },
+   {
+    "a": {
+     "t": "move",
+     "at": [
+      10,
+      6
+     ]
+    },
+    "tick": 79104
+   },
+   {
+    "a": {
+     "t": "move",
+     "at": [
+      9,
+      6
+     ]
+    },
+    "tick": 79510
+   },
+   {
+    "a": {
+     "t": "move",
+     "at": [
+      9,
+      7
+     ]
+    },
+    "tick": 79916
+   },
+   {
+    "a": {
+     "t": "move",
+     "at": [
+      8,
+      7
+     ]
+    },
+    "tick": 80322
+   },
+   {
+    "a": {
+     "t": "move",
+     "at": [
+      7,
+      7
+     ]
+    },
+    "tick": 80728
+   },
+   {
+    "a": {
+     "t": "move",
+     "at": [
+      6,
+      7
+     ]
+    },
+    "tick": 81134
+   },
+   {
+    "a": {
+     "t": "move",
+     "at": [
+      6,
+      8
+     ]
+    },
+    "tick": 81540
+   },
+   {
+    "a": {
+     "t": "move",
+     "at": [
+      5,
+      8
+     ]
+    },
+    "tick": 81946
+   },
+   {
+    "a": {
+     "t": "move",
+     "at": [
+      4,
+      8
+     ]
+    },
+    "tick": 82352
+   },
+   {
+    "a": {
+     "t": "move",
+     "at": [
+      4,
+      9
+     ]
+    },
+    "tick": 82758
+   },
+   {
+    "a": {
+     "t": "move",
+     "at": [
+      4,
+      10
+     ]
+    },
+    "tick": 83164
+   },
+   {
+    "a": {
+     "t": "move",
+     "at": [
+      4,
+      11
+     ]
+    },
+    "tick": 83570
+   },
+   {
+    "a": {
+     "t": "gather",
+     "node": "ceosisrael/glade-figs#2",
+     "at": [
+      4,
+      11
+     ]
+    },
+    "tick": 83570
+   },
+   {
+    "a": {
+     "t": "gather",
+     "node": "ceosisrael/glade-figs#2",
+     "at": [
+      4,
+      11
+     ]
+    },
+    "tick": 85237
+   },
+   {
+    "a": {
+     "t": "move",
+     "at": [
+      4,
+      10
+     ]
+    },
+    "tick": 87310
+   },
+   {
+    "a": {
+     "t": "move",
+     "at": [
+      4,
+      9
+     ]
+    },
+    "tick": 87716
+   },
+   {
+    "a": {
+     "t": "move",
+     "at": [
+      4,
+      8
+     ]
+    },
+    "tick": 88122
+   },
+   {
+    "a": {
+     "t": "move",
+     "at": [
+      4,
+      7
+     ]
+    },
+    "tick": 88528
+   },
+   {
+    "a": {
+     "t": "move",
+     "at": [
+      4,
+      6
+     ]
+    },
+    "tick": 88934
+   },
+   {
+    "a": {
+     "t": "move",
+     "at": [
+      5,
+      6
+     ]
+    },
+    "tick": 89340
+   },
+   {
+    "a": {
+     "t": "move",
+     "at": [
+      6,
+      6
+     ]
+    },
+    "tick": 89746
+   },
+   {
+    "a": {
+     "t": "move",
+     "at": [
+      7,
+      6
+     ]
+    },
+    "tick": 90152
+   },
+   {
+    "a": {
+     "t": "move",
+     "at": [
+      8,
+      6
+     ]
+    },
+    "tick": 90558
+   },
+   {
+    "a": {
+     "t": "move",
+     "at": [
+      9,
+      6
+     ]
+    },
+    "tick": 90964
+   },
+   {
+    "a": {
+     "t": "move",
+     "at": [
+      10,
+      6
+     ]
+    },
+    "tick": 91370
+   },
+   {
+    "a": {
+     "t": "move",
+     "at": [
+      11,
+      6
+     ]
+    },
+    "tick": 91776
+   },
+   {
+    "a": {
+     "t": "move",
+     "at": [
+      12,
+      6
+     ]
+    },
+    "tick": 92182
+   },
+   {
+    "a": {
+     "t": "move",
+     "at": [
+      12,
+      7
+     ]
+    },
+    "tick": 92588
+   },
+   {
+    "a": {
+     "t": "move",
+     "at": [
+      12,
+      8
+     ]
+    },
+    "tick": 92994
+   },
+   {
+    "a": {
+     "t": "move",
+     "at": [
+      12,
+      9
+     ]
+    },
+    "tick": 93400
+   },
+   {
+    "a": {
+     "t": "move",
+     "at": [
+      12,
+      10
+     ]
+    },
+    "tick": 93806
+   },
+   {
+    "a": {
+     "t": "move",
+     "at": [
+      12,
+      11
+     ]
+    },
+    "tick": 94212
+   },
+   {
+    "a": {
+     "t": "move",
+     "at": [
+      13,
+      11
+     ]
+    },
+    "tick": 94618
+   },
+   {
+    "a": {
+     "t": "move",
+     "at": [
+      13,
+      12
+     ]
+    },
+    "tick": 95024
+   },
+   {
+    "a": {
+     "t": "move",
+     "at": [
+      13,
+      13
+     ]
+    },
+    "tick": 95430
+   },
+   {
+    "a": {
+     "t": "move",
+     "at": [
+      13,
+      14
+     ]
+    },
+    "tick": 95836
+   },
+   {
+    "a": {
+     "t": "move",
+     "at": [
+      13,
+      15
+     ]
+    },
+    "tick": 96242
+   },
+   {
+    "a": {
+     "t": "move",
+     "at": [
+      13,
+      16
+     ]
+    },
+    "tick": 96648
+   },
+   {
+    "a": {
+     "t": "move",
+     "at": [
+      13,
+      17
+     ]
+    },
+    "tick": 97054
+   },
+   {
+    "a": {
+     "t": "move",
+     "at": [
+      13,
+      18
+     ]
+    },
+    "tick": 97460
+   },
+   {
+    "a": {
+     "t": "move",
+     "at": [
+      13,
+      19
+     ]
+    },
+    "tick": 97866
+   },
+   {
+    "a": {
+     "t": "move",
+     "at": [
+      13,
+      20
+     ]
+    },
+    "tick": 98272
+   },
+   {
+    "a": {
+     "t": "move",
+     "at": [
+      13,
+      21
+     ]
+    },
+    "tick": 98678
+   },
+   {
+    "a": {
+     "t": "move",
+     "at": [
+      13,
+      22
+     ]
+    },
+    "tick": 99084
+   },
+   {
+    "a": {
+     "t": "move",
+     "at": [
+      13,
+      23
+     ]
+    },
+    "tick": 99490
+   },
+   {
+    "a": {
+     "t": "move",
+     "at": [
+      12,
+      23
+     ]
+    },
+    "tick": 99896
+   },
+   {
+    "a": {
+     "t": "move",
+     "at": [
+      11,
+      23
+     ]
+    },
+    "tick": 100302
+   },
+   {
+    "a": {
+     "t": "gather",
+     "node": "core/moon-reeds#0",
+     "at": [
+      11,
+      23
+     ]
+    },
+    "tick": 400302
+   },
+   {
+    "a": {
+     "t": "move",
+     "at": [
+      11,
+      24
+     ]
+    },
+    "tick": 403089
+   },
+   {
+    "a": {
+     "t": "move",
+     "at": [
+      11,
+      25
+     ]
+    },
+    "tick": 403495
+   },
+   {
+    "a": {
+     "t": "move",
+     "at": [
+      11,
+      26
+     ]
+    },
+    "tick": 403901
+   },
+   {
+    "a": {
+     "t": "move",
+     "at": [
+      11,
+      27
+     ]
+    },
+    "tick": 404307
+   },
+   {
+    "a": {
+     "t": "move",
+     "at": [
+      10,
+      27
+     ]
+    },
+    "tick": 404713
+   },
+   {
+    "a": {
+     "t": "move",
+     "at": [
+      9,
+      27
+     ]
+    },
+    "tick": 405119
+   },
+   {
+    "a": {
+     "t": "move",
+     "at": [
+      8,
+      27
+     ]
+    },
+    "tick": 405525
+   },
+   {
+    "a": {
+     "t": "move",
+     "at": [
+      7,
+      27
+     ]
+    },
+    "tick": 405931
+   },
+   {
+    "a": {
+     "t": "move",
+     "at": [
+      6,
+      27
+     ]
+    },
+    "tick": 406337
+   },
+   {
+    "a": {
+     "t": "move",
+     "at": [
+      5,
+      27
+     ]
+    },
+    "tick": 406743
+   },
+   {
+    "a": {
+     "t": "gather",
+     "node": "core/reed-bank#0",
+     "at": [
+      5,
+      27
+     ]
+    },
+    "tick": 406743
+   },
+   {
+    "a": {
+     "t": "gather",
+     "node": "core/reed-bank#0",
+     "at": [
+      5,
+      27
+     ]
+    },
+    "tick": 407933
+   },
+   {
+    "a": {
+     "t": "drop",
+     "item": "core/berry",
+     "qty": 3,
+     "at": [
+      5,
+      27
+     ]
+    },
+    "tick": 409124
+   },
+   {
+    "a": {
+     "t": "move",
+     "at": [
+      6,
+      27
+     ]
+    },
+    "tick": 409530
+   },
+   {
+    "a": {
+     "t": "move",
+     "at": [
+      7,
+      27
+     ]
+    },
+    "tick": 409936
+   },
+   {
+    "a": {
+     "t": "move",
+     "at": [
+      8,
+      27
+     ]
+    },
+    "tick": 410342
+   },
+   {
+    "a": {
+     "t": "move",
+     "at": [
+      9,
+      27
+     ]
+    },
+    "tick": 410748
+   },
+   {
+    "a": {
+     "t": "move",
+     "at": [
+      10,
+      27
+     ]
+    },
+    "tick": 411154
+   },
+   {
+    "a": {
+     "t": "move",
+     "at": [
+      10,
+      26
+     ]
+    },
+    "tick": 411560
+   },
+   {
+    "a": {
+     "t": "move",
+     "at": [
+      10,
+      25
+     ]
+    },
+    "tick": 411966
+   },
+   {
+    "a": {
+     "t": "move",
+     "at": [
+      10,
+      24
+     ]
+    },
+    "tick": 412372
+   },
+   {
+    "a": {
+     "t": "move",
+     "at": [
+      10,
+      23
+     ]
+    },
+    "tick": 412778
+   },
+   {
+    "a": {
+     "t": "move",
+     "at": [
+      10,
+      22
+     ]
+    },
+    "tick": 413184
+   },
+   {
+    "a": {
+     "t": "move",
+     "at": [
+      10,
+      21
+     ]
+    },
+    "tick": 413590
+   },
+   {
+    "a": {
+     "t": "move",
+     "at": [
+      10,
+      20
+     ]
+    },
+    "tick": 413996
+   },
+   {
+    "a": {
+     "t": "move",
+     "at": [
+      11,
+      20
+     ]
+    },
+    "tick": 414402
+   },
+   {
+    "a": {
+     "t": "move",
+     "at": [
+      12,
+      20
+     ]
+    },
+    "tick": 414808
+   },
+   {
+    "a": {
+     "t": "move",
+     "at": [
+      12,
+      19
+     ]
+    },
+    "tick": 415214
+   },
+   {
+    "a": {
+     "t": "move",
+     "at": [
+      12,
+      18
+     ]
+    },
+    "tick": 415620
+   },
+   {
+    "a": {
+     "t": "move",
+     "at": [
+      12,
+      17
+     ]
+    },
+    "tick": 416026
+   },
+   {
+    "a": {
+     "t": "move",
+     "at": [
+      13,
+      17
+     ]
+    },
+    "tick": 416432
+   },
+   {
+    "a": {
+     "t": "move",
+     "at": [
+      13,
+      16
+     ]
+    },
+    "tick": 416838
+   },
+   {
+    "a": {
+     "t": "move",
+     "at": [
+      13,
+      15
+     ]
+    },
+    "tick": 417244
+   },
+   {
+    "a": {
+     "t": "move",
+     "at": [
+      13,
+      14
+     ]
+    },
+    "tick": 417650
+   },
+   {
+    "a": {
+     "t": "move",
+     "at": [
+      13,
+      13
+     ]
+    },
+    "tick": 418056
+   },
+   {
+    "a": {
+     "t": "move",
+     "at": [
+      13,
+      12
+     ]
+    },
+    "tick": 418462
+   },
+   {
+    "a": {
+     "t": "move",
+     "at": [
+      13,
+      11
+     ]
+    },
+    "tick": 418868
+   },
+   {
+    "a": {
+     "t": "move",
+     "at": [
+      12,
+      11
+     ]
+    },
+    "tick": 419274
+   },
+   {
+    "a": {
+     "t": "move",
+     "at": [
+      12,
+      10
+     ]
+    },
+    "tick": 419680
+   },
+   {
+    "a": {
+     "t": "move",
+     "at": [
+      12,
+      9
+     ]
+    },
+    "tick": 420086
+   },
+   {
+    "a": {
+     "t": "gather",
+     "node": "core/berry-bushes#2",
+     "at": [
+      12,
+      9
+     ]
+    },
+    "tick": 420086
+   },
+   {
+    "a": {
+     "t": "gather",
+     "node": "core/berry-bushes#2",
+     "at": [
+      12,
+      9
+     ]
+    },
+    "tick": 421276
+   },
+   {
+    "a": {
+     "t": "gather",
+     "node": "core/berry-bushes#0",
+     "at": [
+      12,
+      9
+     ]
+    },
+    "tick": 422467
+   },
+   {
+    "a": {
+     "t": "gather",
+     "node": "core/berry-bushes#0",
+     "at": [
+      12,
+      9
+     ]
+    },
+    "tick": 423657
+   },
+   {
+    "a": {
+     "t": "move",
+     "at": [
+      12,
+      8
+     ]
+    },
+    "tick": 425254
+   },
+   {
+    "a": {
+     "t": "move",
+     "at": [
+      11,
+      8
+     ]
+    },
+    "tick": 425660
+   },
+   {
+    "a": {
+     "t": "gather",
+     "node": "core/berry-bushes#1",
+     "at": [
+      11,
+      8
+     ]
+    },
+    "tick": 425660
+   },
+   {
+    "a": {
+     "t": "gather",
+     "node": "core/berry-bushes#1",
+     "at": [
+      11,
+      8
+     ]
+    },
+    "tick": 426850
+   },
+   {
+    "a": {
+     "t": "move",
+     "at": [
+      12,
+      8
+     ]
+    },
+    "tick": 428447
+   },
+   {
+    "a": {
+     "t": "move",
+     "at": [
+      12,
+      9
+     ]
+    },
+    "tick": 428853
+   },
+   {
+    "a": {
+     "t": "move",
+     "at": [
+      12,
+      10
+     ]
+    },
+    "tick": 429259
+   },
+   {
+    "a": {
+     "t": "gather",
+     "node": "core/berry-bushes#3",
+     "at": [
+      12,
+      10
+     ]
+    },
+    "tick": 429259
+   },
+   {
+    "a": {
+     "t": "gather",
+     "node": "core/berry-bushes#3",
+     "at": [
+      12,
+      10
+     ]
+    },
+    "tick": 430449
+   },
+   {
+    "a": {
+     "t": "move",
+     "at": [
+      12,
+      11
+     ]
+    },
+    "tick": 432046
+   },
+   {
+    "a": {
+     "t": "move",
+     "at": [
+      13,
+      11
+     ]
+    },
+    "tick": 432452
+   },
+   {
+    "a": {
+     "t": "move",
+     "at": [
+      13,
+      12
+     ]
+    },
+    "tick": 432858
+   },
+   {
+    "a": {
+     "t": "move",
+     "at": [
+      13,
+      13
+     ]
+    },
+    "tick": 433264
+   },
+   {
+    "a": {
+     "t": "move",
+     "at": [
+      13,
+      14
+     ]
+    },
+    "tick": 433670
+   },
+   {
+    "a": {
+     "t": "move",
+     "at": [
+      13,
+      15
+     ]
+    },
+    "tick": 434076
+   },
+   {
+    "a": {
+     "t": "move",
+     "at": [
+      13,
+      16
+     ]
+    },
+    "tick": 434482
+   },
+   {
+    "a": {
+     "t": "move",
+     "at": [
+      13,
+      17
+     ]
+    },
+    "tick": 434888
+   },
+   {
+    "a": {
+     "t": "move",
+     "at": [
+      13,
+      18
+     ]
+    },
+    "tick": 435294
+   },
+   {
+    "a": {
+     "t": "move",
+     "at": [
+      13,
+      19
+     ]
+    },
+    "tick": 435700
+   },
+   {
+    "a": {
+     "t": "move",
+     "at": [
+      13,
+      20
+     ]
+    },
+    "tick": 436106
+   },
+   {
+    "a": {
+     "t": "move",
+     "at": [
+      13,
+      21
+     ]
+    },
+    "tick": 436512
+   },
+   {
+    "a": {
+     "t": "move",
+     "at": [
+      13,
+      22
+     ]
+    },
+    "tick": 436918
+   },
+   {
+    "a": {
+     "t": "move",
+     "at": [
+      13,
+      23
+     ]
+    },
+    "tick": 437324
+   },
+   {
+    "a": {
+     "t": "move",
+     "at": [
+      12,
+      23
+     ]
+    },
+    "tick": 437730
+   },
+   {
+    "a": {
+     "t": "move",
+     "at": [
+      12,
+      24
+     ]
+    },
+    "tick": 438136
+   },
+   {
+    "a": {
+     "t": "move",
+     "at": [
+      12,
+      25
+     ]
+    },
+    "tick": 438542
+   },
+   {
+    "a": {
+     "t": "move",
+     "at": [
+      12,
+      26
+     ]
+    },
+    "tick": 438948
+   },
+   {
+    "a": {
+     "t": "move",
+     "at": [
+      12,
+      27
+     ]
+    },
+    "tick": 439354
+   },
+   {
+    "a": {
+     "t": "move",
+     "at": [
+      11,
+      27
+     ]
+    },
+    "tick": 439760
+   },
+   {
+    "a": {
+     "t": "move",
+     "at": [
+      10,
+      27
+     ]
+    },
+    "tick": 440166
+   },
+   {
+    "a": {
+     "t": "move",
+     "at": [
+      9,
+      27
+     ]
+    },
+    "tick": 440572
+   },
+   {
+    "a": {
+     "t": "move",
+     "at": [
+      8,
+      27
+     ]
+    },
+    "tick": 440978
+   },
+   {
+    "a": {
+     "t": "move",
+     "at": [
+      7,
+      27
+     ]
+    },
+    "tick": 441384
+   },
+   {
+    "a": {
+     "t": "move",
+     "at": [
+      6,
+      27
+     ]
+    },
+    "tick": 441790
+   },
+   {
+    "a": {
+     "t": "move",
+     "at": [
+      5,
+      27
+     ]
+    },
+    "tick": 442196
+   },
+   {
+    "a": {
+     "t": "pickup",
+     "item": "core/berry",
+     "at": [
+      5,
+      27
+     ]
+    },
+    "tick": 442196
+   }
+  ],
+  "state": "{\"content\":\"c949da1ea1f8933a\",\"format\":3,\"frame\":2,\"kernel\":\"0.52.0\",\"ledger\":{\"burned\":15750,\"minted\":32000},\"nodes\":{\"ceosisrael/glade-figs#2\":{\"draws\":0,\"readyAt\":176904},\"core/berry-bushes#0\":{\"draws\":0,\"readyAt\":469848},\"core/berry-bushes#1\":{\"draws\":0,\"readyAt\":473041},\"core/berry-bushes#2\":{\"draws\":0,\"readyAt\":467467},\"core/berry-bushes#3\":{\"draws\":0,\"readyAt\":476640},\"core/bridge-glint#0\":{\"draws\":1,\"readyAt\":61812},\"core/fallen-logs#3\":{\"draws\":0,\"readyAt\":227085},\"core/meadow-staff#0\":{\"draws\":1,\"readyAt\":0},\"core/moon-reeds#0\":{\"draws\":0,\"readyAt\":462683},\"core/oak-trees#0\":{\"draws\":0,\"readyAt\":132932},\"core/oak-trees#8\":{\"draws\":0,\"readyAt\":161120},\"core/reed-bank#0\":{\"draws\":0,\"readyAt\":439124}},\"player\":{\"at\":[5,27],\"attrs\":{\"agility\":1,\"luck\":2,\"might\":0,\"senses\":2,\"spirit\":0,\"stamina\":1},\"bag\":{\"ceosisrael/fig\":2,\"core/axe\":1,\"core/berry\":10,\"core/log\":4,\"core/moonreed\":1,\"core/reed\":2,\"core/walking-staff\":1},\"bitten\":[\"core/into-town\"],\"boundGold\":0,\"busyUntil\":431640,\"camp\":[\"core/campfire\"],\"chase\":{\"bites\":1,\"hazard\":\"core/bank-wolf\",\"since\":436106},\"day\":{\"built\":[\"core/campfire\"],\"found\":[\"core/axe\",\"core/log\",\"core/town-square\",\"core/berry\",\"ceosisrael/fig\",\"core/moonreed\",\"core/reed\"],\"learned\":[],\"n\":1},\"expeditions\":{},\"explored\":[\"core/town-square\"],\"falls\":0,\"fight\":null,\"fires\":{},\"gold\":16250,\"ground\":{\"5,27\":{\"core/berry\":1}},\"hp\":60000,\"journal\":[\"ceosisrael/fig\",\"core/axe\",\"core/berry\",\"core/log\",\"core/moonreed\",\"core/reed\",\"core/walking-staff\"],\"layout\":[{\"at\":[0,0],\"item\":\"core/log\",\"n\":1},{\"at\":[2,0],\"item\":\"core/log\",\"n\":1},{\"at\":[3,0],\"item\":\"core/log\",\"n\":1},{\"at\":[1,1],\"item\":\"core/log\",\"n\":1},{\"at\":[0,2],\"item\":\"ceosisrael/fig\",\"n\":2},{\"at\":[2,2],\"item\":\"core/moonreed\",\"n\":1},{\"at\":[3,2],\"item\":\"core/reed\",\"n\":2},{\"at\":[1,0],\"item\":\"core/berry\",\"n\":10}],\"look\":0,\"looks\":{},\"made\":{},\"movedAt\":442196,\"name\":\"Tess\",\"outing\":{\"bitten\":[\"core/into-town\"],\"gained\":{},\"solved\":[],\"visited\":[]},\"own\":null,\"pocket\":\"core/north-meadow\",\"quests\":{\"core/first-fire\":\"done\",\"core/glint-by-the-bridge\":\"done\",\"core/into-town\":\"active\"},\"race\":\"core/human\",\"recipes\":[\"ceosisrael/dried-herbs+core/herb\",\"ceosisrael/dried-herbs+core/sunleaf\",\"ceosisrael/sunleaf-mushrooms\",\"ceosisrael/travellers-cap\",\"ceosisrael/wayfarers-scarf\",\"core/bellberry-broth\",\"core/berry-mash\",\"core/dye-cord+core/bellberry\",\"core/dye-cord+core/berry\",\"core/fine-basket\",\"core/fishing-rod\",\"core/flint-trowel\",\"core/grilled-fish\",\"core/hammerstone\",\"core/hare-fur-hood\",\"core/hare-leather-shoes\",\"core/knapped-pick\",\"core/lucky-charm\",\"core/mushroom-skewer\",\"core/reed-basket\",\"core/reed-cord\",\"core/reed-hat\",\"core/reed-sandals\",\"core/roe-leather-jerkin\",\"core/roe-leather-leggings\",\"core/satchel\",\"core/sinew-thread\",\"core/snare\",\"core/split-log\",\"core/stone-blade\",\"core/stone-flakes\",\"core/stone-trowel\",\"core/tan-hare-fur\",\"core/tan-hare-leather\",\"core/tan-roe-leather\",\"core/woven-mat\"],\"rep\":{},\"restored\":[\"core/old-bridge\"],\"seen\":[\"core/town-square\"],\"solved\":[],\"spent\":0,\"town\":\"core/town-square\",\"tries\":{},\"visited\":[],\"wear\":{\"core/axe\":3},\"worn\":{\"hand\":\"core/walking-staff\"},\"xp\":{\"core/digging\":1000,\"core/foraging\":21000,\"core/woodcutting\":8000}},\"searched\":{\"core/hollow-log\":{\"dawn\":0,\"rows\":[\"core/herb\"]}},\"seed\":[2026,0,0,0],\"tick\":442196}"
+ },
+ "account": {
+  "seed": [
+   2026,
+   0,
+   0,
+   0
+  ],
+  "record": {
+   "state": {
+    "format": 3,
+    "kernel": "0.52.0",
+    "content": "c949da1ea1f8933a",
+    "seed": [
+     2026,
+     0,
+     0,
+     0
+    ],
+    "frame": 2,
+    "tick": 442196,
+    "player": {
+     "name": "Tess",
+     "race": "core/human",
+     "pocket": "core/north-meadow",
+     "look": 0,
+     "at": [
+      5,
+      27
+     ],
+     "gold": 16250,
+     "boundGold": 0,
+     "bag": {
+      "core/walking-staff": 1,
+      "core/axe": 1,
+      "core/log": 4,
+      "ceosisrael/fig": 2,
+      "core/moonreed": 1,
+      "core/reed": 2,
+      "core/berry": 10
+     },
+     "wear": {
+      "core/axe": 3
+     },
+     "hp": 60000,
+     "busyUntil": 431640,
+     "xp": {
+      "core/digging": 1000,
+      "core/woodcutting": 8000,
+      "core/foraging": 21000
+     },
+     "attrs": {
+      "might": 0,
+      "senses": 2,
+      "agility": 1,
+      "luck": 2,
+      "stamina": 1,
+      "spirit": 0
+     },
+     "spent": 0,
+     "recipes": [
+      "ceosisrael/dried-herbs+core/herb",
+      "ceosisrael/dried-herbs+core/sunleaf",
+      "ceosisrael/sunleaf-mushrooms",
+      "ceosisrael/travellers-cap",
+      "ceosisrael/wayfarers-scarf",
+      "core/bellberry-broth",
+      "core/berry-mash",
+      "core/dye-cord+core/bellberry",
+      "core/dye-cord+core/berry",
+      "core/fine-basket",
+      "core/fishing-rod",
+      "core/flint-trowel",
+      "core/grilled-fish",
+      "core/hammerstone",
+      "core/hare-fur-hood",
+      "core/hare-leather-shoes",
+      "core/knapped-pick",
+      "core/lucky-charm",
+      "core/mushroom-skewer",
+      "core/reed-basket",
+      "core/reed-cord",
+      "core/reed-hat",
+      "core/reed-sandals",
+      "core/roe-leather-jerkin",
+      "core/roe-leather-leggings",
+      "core/satchel",
+      "core/sinew-thread",
+      "core/snare",
+      "core/split-log",
+      "core/stone-blade",
+      "core/stone-flakes",
+      "core/stone-trowel",
+      "core/tan-hare-fur",
+      "core/tan-hare-leather",
+      "core/tan-roe-leather",
+      "core/woven-mat"
+     ],
+     "journal": [
+      "ceosisrael/fig",
+      "core/axe",
+      "core/berry",
+      "core/log",
+      "core/moonreed",
+      "core/reed",
+      "core/walking-staff"
+     ],
+     "made": {},
+     "visited": [],
+     "restored": [
+      "core/old-bridge"
+     ],
+     "camp": [
+      "core/campfire"
+     ],
+     "rep": {},
+     "quests": {
+      "core/first-fire": "done",
+      "core/glint-by-the-bridge": "done",
+      "core/into-town": "active"
+     },
+     "solved": [],
+     "worn": {
+      "hand": "core/walking-staff"
+     },
+     "looks": {},
+     "tries": {},
+     "town": "core/town-square",
+     "outing": {
+      "gained": {},
+      "solved": [],
+      "visited": [],
+      "bitten": [
+       "core/into-town"
+      ]
+     },
+     "chase": {
+      "hazard": "core/bank-wolf",
+      "since": 436106,
+      "bites": 1
+     },
+     "fight": null,
+     "bitten": [
+      "core/into-town"
+     ],
+     "fires": {},
+     "own": null,
+     "expeditions": {},
+     "falls": 0,
+     "movedAt": 442196,
+     "layout": [
+      {
+       "item": "core/log",
+       "at": [
+        0,
+        0
+       ],
+       "n": 1
+      },
+      {
+       "item": "core/log",
+       "at": [
+        2,
+        0
+       ],
+       "n": 1
+      },
+      {
+       "item": "core/log",
+       "at": [
+        3,
+        0
+       ],
+       "n": 1
+      },
+      {
+       "item": "core/log",
+       "at": [
+        1,
+        1
+       ],
+       "n": 1
+      },
+      {
+       "item": "ceosisrael/fig",
+       "at": [
+        0,
+        2
+       ],
+       "n": 2
+      },
+      {
+       "item": "core/moonreed",
+       "at": [
+        2,
+        2
+       ],
+       "n": 1
+      },
+      {
+       "item": "core/reed",
+       "at": [
+        3,
+        2
+       ],
+       "n": 2
+      },
+      {
+       "item": "core/berry",
+       "at": [
+        1,
+        0
+       ],
+       "n": 10
+      }
+     ],
+     "day": {
+      "n": 1,
+      "found": [
+       "core/axe",
+       "core/log",
+       "core/town-square",
+       "core/berry",
+       "ceosisrael/fig",
+       "core/moonreed",
+       "core/reed"
+      ],
+      "built": [
+       "core/campfire"
+      ],
+      "learned": []
+     },
+     "seen": [
+      "core/town-square"
+     ],
+     "explored": [
+      "core/town-square"
+     ],
+     "ground": {
+      "5,27": {
+       "core/berry": 1
+      }
+     }
+    },
+    "nodes": {
+     "core/meadow-staff#0": {
+      "readyAt": 0,
+      "draws": 1
+     },
+     "core/bridge-glint#0": {
+      "readyAt": 61812,
+      "draws": 1
+     },
+     "core/oak-trees#0": {
+      "readyAt": 132932,
+      "draws": 0
+     },
+     "core/oak-trees#8": {
+      "readyAt": 161120,
+      "draws": 0
+     },
+     "core/fallen-logs#3": {
+      "readyAt": 227085,
+      "draws": 0
+     },
+     "core/berry-bushes#2": {
+      "readyAt": 467467,
+      "draws": 0
+     },
+     "ceosisrael/glade-figs#2": {
+      "readyAt": 176904,
+      "draws": 0
+     },
+     "core/moon-reeds#0": {
+      "readyAt": 462683,
+      "draws": 0
+     },
+     "core/reed-bank#0": {
+      "readyAt": 439124,
+      "draws": 0
+     },
+     "core/berry-bushes#0": {
+      "readyAt": 469848,
+      "draws": 0
+     },
+     "core/berry-bushes#1": {
+      "readyAt": 473041,
+      "draws": 0
+     },
+     "core/berry-bushes#3": {
+      "readyAt": 476640,
+      "draws": 0
+     }
+    },
+    "searched": {
+     "core/hollow-log": {
+      "dawn": 0,
+      "rows": [
+       "core/herb"
+      ]
+     }
+    },
+    "ledger": {
+     "minted": 32000,
+     "burned": 15750
+    }
+   },
+   "version": 53,
+   "acceptedAt": 1442196,
+   "movementAt": 442196,
+   "movementCreditMs": 12586
+  },
+  "actionLog": [
+   {
+    "seq": 2,
+    "action": {
+     "t": "start",
+     "starter": "core/explorer",
+     "name": "Tess"
+    },
+    "tick": 0
+   },
+   {
+    "seq": 3,
+    "action": {
+     "kind": "moves",
+     "moves": [
+      {
+       "kind": "move",
+       "at": [
+        5,
+        4
+       ],
+       "tick": 406
+      },
+      {
+       "kind": "move",
+       "at": [
+        5,
+        5
+       ],
+       "tick": 812
+      }
+     ]
+    },
+    "tick": 812
+   },
+   {
+    "seq": 4,
+    "action": {
+     "t": "dig",
+     "spot": "core/bridge-glint#0",
+     "at": [
+      5,
+      5
+     ]
+    },
+    "tick": 812
+   },
+   {
+    "seq": 5,
+    "action": {
+     "kind": "moves",
+     "moves": [
+      {
+       "kind": "move",
+       "at": [
+        5,
+        6
+       ],
+       "tick": 2218
+      },
+      {
+       "kind": "move",
+       "at": [
+        6,
+        6
+       ],
+       "tick": 2624
+      },
+      {
+       "kind": "move",
+       "at": [
+        7,
+        6
+       ],
+       "tick": 3030
+      },
+      {
+       "kind": "move",
+       "at": [
+        8,
+        6
+       ],
+       "tick": 3436
+      },
+      {
+       "kind": "move",
+       "at": [
+        9,
+        6
+       ],
+       "tick": 3842
+      },
+      {
+       "kind": "move",
+       "at": [
+        10,
+        6
+       ],
+       "tick": 4248
+      },
+      {
+       "kind": "move",
+       "at": [
+        11,
+        6
+       ],
+       "tick": 4654
+      },
+      {
+       "kind": "move",
+       "at": [
+        12,
+        6
+       ],
+       "tick": 5060
+      },
+      {
+       "kind": "move",
+       "at": [
+        13,
+        6
+       ],
+       "tick": 5466
+      },
+      {
+       "kind": "move",
+       "at": [
+        13,
+        7
+       ],
+       "tick": 5872
+      },
+      {
+       "kind": "move",
+       "at": [
+        14,
+        7
+       ],
+       "tick": 6278
+      },
+      {
+       "kind": "move",
+       "at": [
+        15,
+        7
+       ],
+       "tick": 6684
+      },
+      {
+       "kind": "move",
+       "at": [
+        16,
+        7
+       ],
+       "tick": 7090
+      },
+      {
+       "kind": "move",
+       "at": [
+        17,
+        7
+       ],
+       "tick": 7496
+      },
+      {
+       "kind": "move",
+       "at": [
+        17,
+        8
+       ],
+       "tick": 7902
+      },
+      {
+       "kind": "move",
+       "at": [
+        17,
+        9
+       ],
+       "tick": 8308
+      },
+      {
+       "kind": "move",
+       "at": [
+        18,
+        9
+       ],
+       "tick": 8714
+      },
+      {
+       "kind": "move",
+       "at": [
+        18,
+        10
+       ],
+       "tick": 9120
+      },
+      {
+       "kind": "move",
+       "at": [
+        18,
+        11
+       ],
+       "tick": 9526
+      },
+      {
+       "kind": "move",
+       "at": [
+        18,
+        12
+       ],
+       "tick": 9932
+      }
+     ]
+    },
+    "tick": 9932
+   },
+   {
+    "seq": 6,
+    "action": {
+     "t": "gather",
+     "node": "core/oak-trees#0",
+     "at": [
+      18,
+      12
+     ]
+    },
+    "tick": 9932
+   },
+   {
+    "seq": 7,
+    "action": {
+     "t": "gather",
+     "node": "core/oak-trees#0",
+     "at": [
+      18,
+      12
+     ]
+    },
+    "tick": 10932
+   },
+   {
+    "seq": 8,
+    "action": {
+     "t": "gather",
+     "node": "core/oak-trees#0",
+     "at": [
+      18,
+      12
+     ]
+    },
+    "tick": 11932
+   },
+   {
+    "seq": 9,
+    "action": {
+     "kind": "moves",
+     "moves": [
+      {
+       "kind": "move",
+       "at": [
+        17,
+        12
+       ],
+       "tick": 13338
+      },
+      {
+       "kind": "move",
+       "at": [
+        16,
+        12
+       ],
+       "tick": 13744
+      },
+      {
+       "kind": "move",
+       "at": [
+        16,
+        13
+       ],
+       "tick": 14150
+      },
+      {
+       "kind": "move",
+       "at": [
+        15,
+        13
+       ],
+       "tick": 14556
+      }
+     ]
+    },
+    "tick": 14556
+   },
+   {
+    "seq": 10,
+    "action": {
+     "t": "build",
+     "camp": "core/campfire",
+     "at": [
+      15,
+      13
+     ]
+    },
+    "tick": 14556
+   },
+   {
+    "seq": 11,
+    "action": {
+     "kind": "moves",
+     "moves": [
+      {
+       "kind": "move",
+       "at": [
+        15,
+        12
+       ],
+       "tick": 17962
+      },
+      {
+       "kind": "move",
+       "at": [
+        15,
+        11
+       ],
+       "tick": 18368
+      },
+      {
+       "kind": "move",
+       "at": [
+        15,
+        10
+       ],
+       "tick": 18774
+      },
+      {
+       "kind": "move",
+       "at": [
+        15,
+        9
+       ],
+       "tick": 19180
+      },
+      {
+       "kind": "move",
+       "at": [
+        15,
+        8
+       ],
+       "tick": 19586
+      },
+      {
+       "kind": "move",
+       "at": [
+        15,
+        7
+       ],
+       "tick": 19992
+      },
+      {
+       "kind": "move",
+       "at": [
+        15,
+        6
+       ],
+       "tick": 20398
+      },
+      {
+       "kind": "move",
+       "at": [
+        16,
+        6
+       ],
+       "tick": 20804
+      },
+      {
+       "kind": "move",
+       "at": [
+        17,
+        6
+       ],
+       "tick": 21210
+      },
+      {
+       "kind": "move",
+       "at": [
+        17,
+        5
+       ],
+       "tick": 21616
+      },
+      {
+       "kind": "move",
+       "at": [
+        17,
+        4
+       ],
+       "tick": 22022
+      },
+      {
+       "kind": "move",
+       "at": [
+        18,
+        4
+       ],
+       "tick": 22428
+      },
+      {
+       "kind": "move",
+       "at": [
+        18,
+        3
+       ],
+       "tick": 22834
+      },
+      {
+       "kind": "move",
+       "at": [
+        18,
+        2
+       ],
+       "tick": 23240
+      }
+     ]
+    },
+    "tick": 23240
+   },
+   {
+    "seq": 12,
+    "action": {
+     "t": "buy",
+     "npc": "core/trader",
+     "item": "core/berry",
+     "qty": 1,
+     "at": [
+      18,
+      2
+     ]
+    },
+    "tick": 23240
+   },
+   {
+    "seq": 13,
+    "action": {
+     "t": "sell",
+     "npc": "core/trader",
+     "item": "core/log",
+     "qty": 1,
+     "at": [
+      18,
+      2
+     ]
+    },
+    "tick": 23240
+   },
+   {
+    "seq": 14,
+    "action": {
+     "kind": "moves",
+     "moves": [
+      {
+       "kind": "move",
+       "at": [
+        18,
+        3
+       ],
+       "tick": 23646
+      },
+      {
+       "kind": "move",
+       "at": [
+        18,
+        4
+       ],
+       "tick": 24052
+      },
+      {
+       "kind": "move",
+       "at": [
+        17,
+        4
+       ],
+       "tick": 24458
+      },
+      {
+       "kind": "move",
+       "at": [
+        17,
+        5
+       ],
+       "tick": 24864
+      },
+      {
+       "kind": "move",
+       "at": [
+        17,
+        6
+       ],
+       "tick": 25270
+      },
+      {
+       "kind": "move",
+       "at": [
+        17,
+        7
+       ],
+       "tick": 25676
+      },
+      {
+       "kind": "move",
+       "at": [
+        17,
+        8
+       ],
+       "tick": 26082
+      },
+      {
+       "kind": "move",
+       "at": [
+        17,
+        9
+       ],
+       "tick": 26488
+      },
+      {
+       "kind": "move",
+       "at": [
+        18,
+        9
+       ],
+       "tick": 26894
+      },
+      {
+       "kind": "move",
+       "at": [
+        18,
+        10
+       ],
+       "tick": 27300
+      },
+      {
+       "kind": "move",
+       "at": [
+        19,
+        10
+       ],
+       "tick": 27706
+      },
+      {
+       "kind": "move",
+       "at": [
+        19,
+        11
+       ],
+       "tick": 28112
+      },
+      {
+       "kind": "move",
+       "at": [
+        20,
+        11
+       ],
+       "tick": 28518
+      },
+      {
+       "kind": "move",
+       "at": [
+        21,
+        11
+       ],
+       "tick": 28924
+      },
+      {
+       "kind": "move",
+       "at": [
+        22,
+        11
+       ],
+       "tick": 29330
+      },
+      {
+       "kind": "move",
+       "at": [
+        23,
+        11
+       ],
+       "tick": 29736
+      },
+      {
+       "kind": "move",
+       "at": [
+        24,
+        11
+       ],
+       "tick": 30142
+      },
+      {
+       "kind": "move",
+       "at": [
+        25,
+        11
+       ],
+       "tick": 30548
+      },
+      {
+       "kind": "move",
+       "at": [
+        26,
+        11
+       ],
+       "tick": 30954
+      },
+      {
+       "kind": "move",
+       "at": [
+        26,
+        10
+       ],
+       "tick": 31360
+      },
+      {
+       "kind": "move",
+       "at": [
+        26,
+        9
+       ],
+       "tick": 31766
+      },
+      {
+       "kind": "move",
+       "at": [
+        26,
+        8
+       ],
+       "tick": 32172
+      },
+      {
+       "kind": "move",
+       "at": [
+        26,
+        7
+       ],
+       "tick": 32578
+      },
+      {
+       "kind": "move",
+       "at": [
+        27,
+        7
+       ],
+       "tick": 32984
+      },
+      {
+       "kind": "move",
+       "at": [
+        28,
+        7
+       ],
+       "tick": 33390
+      },
+      {
+       "kind": "move",
+       "at": [
+        29,
+        7
+       ],
+       "tick": 33796
+      },
+      {
+       "kind": "move",
+       "at": [
+        30,
+        7
+       ],
+       "tick": 34202
+      },
+      {
+       "kind": "move",
+       "at": [
+        31,
+        7
+       ],
+       "tick": 34608
+      },
+      {
+       "kind": "move",
+       "at": [
+        32,
+        7
+       ],
+       "tick": 35014
+      },
+      {
+       "kind": "move",
+       "at": [
+        33,
+        7
+       ],
+       "tick": 35420
+      },
+      {
+       "kind": "move",
+       "at": [
+        34,
+        7
+       ],
+       "tick": 35826
+      },
+      {
+       "kind": "move",
+       "at": [
+        35,
+        7
+       ],
+       "tick": 36232
+      }
+     ]
+    },
+    "tick": 36232
+   },
+   {
+    "seq": 15,
+    "action": {
+     "t": "search",
+     "spot": "core/hollow-log",
+     "at": [
+      35,
+      7
+     ]
+    },
+    "tick": 36232
+   },
+   {
+    "seq": 16,
+    "action": {
+     "kind": "moves",
+     "moves": [
+      {
+       "kind": "move",
+       "at": [
+        34,
+        7
+       ],
+       "tick": 36638
+      },
+      {
+       "kind": "move",
+       "at": [
+        33,
+        7
+       ],
+       "tick": 37044
+      },
+      {
+       "kind": "move",
+       "at": [
+        32,
+        7
+       ],
+       "tick": 37450
+      },
+      {
+       "kind": "move",
+       "at": [
+        31,
+        7
+       ],
+       "tick": 37856
+      },
+      {
+       "kind": "move",
+       "at": [
+        30,
+        7
+       ],
+       "tick": 38262
+      }
+     ]
+    },
+    "tick": 38262
+   },
+   {
+    "seq": 17,
+    "action": {
+     "t": "gather",
+     "node": "core/oak-trees#8",
+     "at": [
+      30,
+      7
+     ]
+    },
+    "tick": 38262
+   },
+   {
+    "seq": 18,
+    "action": {
+     "t": "gather",
+     "node": "core/oak-trees#8",
+     "at": [
+      30,
+      7
+     ]
+    },
+    "tick": 39214
+   },
+   {
+    "seq": 19,
+    "action": {
+     "t": "gather",
+     "node": "core/oak-trees#8",
+     "at": [
+      30,
+      7
+     ]
+    },
+    "tick": 40167
+   },
+   {
+    "seq": 20,
+    "action": {
+     "kind": "moves",
+     "moves": [
+      {
+       "kind": "move",
+       "at": [
+        29,
+        7
+       ],
+       "tick": 41526
+      },
+      {
+       "kind": "move",
+       "at": [
+        28,
+        7
+       ],
+       "tick": 41932
+      },
+      {
+       "kind": "move",
+       "at": [
+        27,
+        7
+       ],
+       "tick": 42338
+      },
+      {
+       "kind": "move",
+       "at": [
+        27,
+        8
+       ],
+       "tick": 42744
+      }
+     ]
+    },
+    "tick": 42744
+   },
+   {
+    "seq": 21,
+    "action": {
+     "kind": "moves",
+     "moves": [
+      {
+       "kind": "move",
+       "at": [
+        27,
+        7
+       ],
+       "tick": 43150
+      },
+      {
+       "kind": "move",
+       "at": [
+        26,
+        7
+       ],
+       "tick": 43556
+      },
+      {
+       "kind": "move",
+       "at": [
+        25,
+        7
+       ],
+       "tick": 43962
+      },
+      {
+       "kind": "move",
+       "at": [
+        24,
+        7
+       ],
+       "tick": 44368
+      },
+      {
+       "kind": "move",
+       "at": [
+        23,
+        7
+       ],
+       "tick": 44774
+      },
+      {
+       "kind": "move",
+       "at": [
+        22,
+        7
+       ],
+       "tick": 45180
+      }
+     ]
+    },
+    "tick": 45180
+   },
+   {
+    "seq": 22,
+    "action": {
+     "t": "gather",
+     "node": "core/fallen-logs#3",
+     "at": [
+      22,
+      7
+     ]
+    },
+    "tick": 45180
+   },
+   {
+    "seq": 23,
+    "action": {
+     "kind": "moves",
+     "moves": [
+      {
+       "kind": "move",
+       "at": [
+        23,
+        7
+       ],
+       "tick": 47491
+      },
+      {
+       "kind": "move",
+       "at": [
+        24,
+        7
+       ],
+       "tick": 47897
+      },
+      {
+       "kind": "move",
+       "at": [
+        25,
+        7
+       ],
+       "tick": 48303
+      },
+      {
+       "kind": "move",
+       "at": [
+        26,
+        7
+       ],
+       "tick": 48709
+      },
+      {
+       "kind": "move",
+       "at": [
+        26,
+        8
+       ],
+       "tick": 49115
+      },
+      {
+       "kind": "move",
+       "at": [
+        26,
+        9
+       ],
+       "tick": 49521
+      },
+      {
+       "kind": "move",
+       "at": [
+        26,
+        10
+       ],
+       "tick": 49927
+      },
+      {
+       "kind": "move",
+       "at": [
+        26,
+        11
+       ],
+       "tick": 50333
+      },
+      {
+       "kind": "move",
+       "at": [
+        25,
+        11
+       ],
+       "tick": 50739
+      },
+      {
+       "kind": "move",
+       "at": [
+        24,
+        11
+       ],
+       "tick": 51145
+      },
+      {
+       "kind": "move",
+       "at": [
+        23,
+        11
+       ],
+       "tick": 51551
+      },
+      {
+       "kind": "move",
+       "at": [
+        22,
+        11
+       ],
+       "tick": 51957
+      },
+      {
+       "kind": "move",
+       "at": [
+        21,
+        11
+       ],
+       "tick": 52363
+      },
+      {
+       "kind": "move",
+       "at": [
+        20,
+        11
+       ],
+       "tick": 52769
+      },
+      {
+       "kind": "move",
+       "at": [
+        19,
+        11
+       ],
+       "tick": 53175
+      },
+      {
+       "kind": "move",
+       "at": [
+        19,
+        10
+       ],
+       "tick": 53581
+      },
+      {
+       "kind": "move",
+       "at": [
+        18,
+        10
+       ],
+       "tick": 53987
+      },
+      {
+       "kind": "move",
+       "at": [
+        18,
+        9
+       ],
+       "tick": 54393
+      },
+      {
+       "kind": "move",
+       "at": [
+        17,
+        9
+       ],
+       "tick": 54799
+      },
+      {
+       "kind": "move",
+       "at": [
+        17,
+        8
+       ],
+       "tick": 55205
+      },
+      {
+       "kind": "move",
+       "at": [
+        16,
+        8
+       ],
+       "tick": 55611
+      },
+      {
+       "kind": "move",
+       "at": [
+        15,
+        8
+       ],
+       "tick": 56017
+      },
+      {
+       "kind": "move",
+       "at": [
+        14,
+        8
+       ],
+       "tick": 56423
+      },
+      {
+       "kind": "move",
+       "at": [
+        13,
+        8
+       ],
+       "tick": 56829
+      }
+     ]
+    },
+    "tick": 56829
+   },
+   {
+    "seq": 24,
+    "action": {
+     "t": "gather",
+     "node": "core/berry-bushes#2",
+     "at": [
+      13,
+      8
+     ]
+    },
+    "tick": 56829
+   },
+   {
+    "seq": 25,
+    "action": {
+     "t": "gather",
+     "node": "core/berry-bushes#2",
+     "at": [
+      13,
+      8
+     ]
+    },
+    "tick": 58019
+   },
+   {
+    "seq": 26,
+    "action": {
+     "kind": "moves",
+     "moves": [
+      {
+       "kind": "move",
+       "at": [
+        13,
+        7
+       ],
+       "tick": 59616
+      },
+      {
+       "kind": "move",
+       "at": [
+        13,
+        6
+       ],
+       "tick": 60022
+      },
+      {
+       "kind": "move",
+       "at": [
+        12,
+        6
+       ],
+       "tick": 60428
+      },
+      {
+       "kind": "move",
+       "at": [
+        11,
+        6
+       ],
+       "tick": 60834
+      },
+      {
+       "kind": "move",
+       "at": [
+        11,
+        5
+       ],
+       "tick": 61240
+      },
+      {
+       "kind": "move",
+       "at": [
+        10,
+        5
+       ],
+       "tick": 61646
+      }
+     ]
+    },
+    "tick": 61646
+   },
+   {
+    "seq": 27,
+    "action": {
+     "kind": "moves",
+     "moves": [
+      {
+       "kind": "move",
+       "at": [
+        10,
+        6
+       ],
+       "tick": 62052
+      },
+      {
+       "kind": "move",
+       "at": [
+        9,
+        6
+       ],
+       "tick": 62458
+      },
+      {
+       "kind": "move",
+       "at": [
+        9,
+        7
+       ],
+       "tick": 62864
+      },
+      {
+       "kind": "move",
+       "at": [
+        8,
+        7
+       ],
+       "tick": 63270
+      },
+      {
+       "kind": "move",
+       "at": [
+        7,
+        7
+       ],
+       "tick": 63676
+      }
+     ]
+    },
+    "tick": 63676
+   },
+   {
+    "seq": 28,
+    "action": {
+     "kind": "moves",
+     "moves": [
+      {
+       "kind": "move",
+       "at": [
+        7,
+        6
+       ],
+       "tick": 64082
+      },
+      {
+       "kind": "move",
+       "at": [
+        6,
+        6
+       ],
+       "tick": 64488
+      },
+      {
+       "kind": "move",
+       "at": [
+        5,
+        6
+       ],
+       "tick": 64894
+      },
+      {
+       "kind": "move",
+       "at": [
+        5,
+        5
+       ],
+       "tick": 65300
+      }
+     ]
+    },
+    "tick": 65300
+   },
+   {
+    "seq": 29,
+    "action": {
+     "kind": "moves",
+     "moves": [
+      {
+       "kind": "move",
+       "at": [
+        5,
+        6
+       ],
+       "tick": 65706
+      },
+      {
+       "kind": "move",
+       "at": [
+        6,
+        6
+       ],
+       "tick": 66112
+      },
+      {
+       "kind": "move",
+       "at": [
+        7,
+        6
+       ],
+       "tick": 66518
+      },
+      {
+       "kind": "move",
+       "at": [
+        8,
+        6
+       ],
+       "tick": 66924
+      },
+      {
+       "kind": "move",
+       "at": [
+        9,
+        6
+       ],
+       "tick": 67330
+      },
+      {
+       "kind": "move",
+       "at": [
+        10,
+        6
+       ],
+       "tick": 67736
+      },
+      {
+       "kind": "move",
+       "at": [
+        11,
+        6
+       ],
+       "tick": 68142
+      },
+      {
+       "kind": "move",
+       "at": [
+        12,
+        6
+       ],
+       "tick": 68548
+      },
+      {
+       "kind": "move",
+       "at": [
+        12,
+        7
+       ],
+       "tick": 68954
+      },
+      {
+       "kind": "move",
+       "at": [
+        12,
+        8
+       ],
+       "tick": 69360
+      },
+      {
+       "kind": "move",
+       "at": [
+        12,
+        9
+       ],
+       "tick": 69766
+      },
+      {
+       "kind": "move",
+       "at": [
+        12,
+        10
+       ],
+       "tick": 70172
+      },
+      {
+       "kind": "move",
+       "at": [
+        12,
+        11
+       ],
+       "tick": 70578
+      },
+      {
+       "kind": "move",
+       "at": [
+        13,
+        11
+       ],
+       "tick": 70984
+      },
+      {
+       "kind": "move",
+       "at": [
+        13,
+        12
+       ],
+       "tick": 71390
+      },
+      {
+       "kind": "move",
+       "at": [
+        13,
+        13
+       ],
+       "tick": 71796
+      },
+      {
+       "kind": "move",
+       "at": [
+        13,
+        14
+       ],
+       "tick": 72202
+      },
+      {
+       "kind": "move",
+       "at": [
+        13,
+        15
+       ],
+       "tick": 72608
+      },
+      {
+       "kind": "move",
+       "at": [
+        13,
+        16
+       ],
+       "tick": 73014
+      },
+      {
+       "kind": "move",
+       "at": [
+        13,
+        17
+       ],
+       "tick": 73420
+      }
+     ]
+    },
+    "tick": 73420
+   },
+   {
+    "seq": 30,
+    "action": {
+     "kind": "moves",
+     "moves": [
+      {
+       "kind": "move",
+       "at": [
+        13,
+        16
+       ],
+       "tick": 73826
+      },
+      {
+       "kind": "move",
+       "at": [
+        13,
+        15
+       ],
+       "tick": 74232
+      },
+      {
+       "kind": "move",
+       "at": [
+        13,
+        14
+       ],
+       "tick": 74638
+      },
+      {
+       "kind": "move",
+       "at": [
+        13,
+        13
+       ],
+       "tick": 75044
+      },
+      {
+       "kind": "move",
+       "at": [
+        13,
+        12
+       ],
+       "tick": 75450
+      },
+      {
+       "kind": "move",
+       "at": [
+        13,
+        11
+       ],
+       "tick": 75856
+      },
+      {
+       "kind": "move",
+       "at": [
+        12,
+        11
+       ],
+       "tick": 76262
+      },
+      {
+       "kind": "move",
+       "at": [
+        12,
+        10
+       ],
+       "tick": 76668
+      },
+      {
+       "kind": "move",
+       "at": [
+        12,
+        9
+       ],
+       "tick": 77074
+      },
+      {
+       "kind": "move",
+       "at": [
+        12,
+        8
+       ],
+       "tick": 77480
+      },
+      {
+       "kind": "move",
+       "at": [
+        12,
+        7
+       ],
+       "tick": 77886
+      },
+      {
+       "kind": "move",
+       "at": [
+        12,
+        6
+       ],
+       "tick": 78292
+      },
+      {
+       "kind": "move",
+       "at": [
+        11,
+        6
+       ],
+       "tick": 78698
+      },
+      {
+       "kind": "move",
+       "at": [
+        10,
+        6
+       ],
+       "tick": 79104
+      },
+      {
+       "kind": "move",
+       "at": [
+        9,
+        6
+       ],
+       "tick": 79510
+      },
+      {
+       "kind": "move",
+       "at": [
+        9,
+        7
+       ],
+       "tick": 79916
+      },
+      {
+       "kind": "move",
+       "at": [
+        8,
+        7
+       ],
+       "tick": 80322
+      },
+      {
+       "kind": "move",
+       "at": [
+        7,
+        7
+       ],
+       "tick": 80728
+      },
+      {
+       "kind": "move",
+       "at": [
+        6,
+        7
+       ],
+       "tick": 81134
+      },
+      {
+       "kind": "move",
+       "at": [
+        6,
+        8
+       ],
+       "tick": 81540
+      },
+      {
+       "kind": "move",
+       "at": [
+        5,
+        8
+       ],
+       "tick": 81946
+      },
+      {
+       "kind": "move",
+       "at": [
+        4,
+        8
+       ],
+       "tick": 82352
+      }
+     ]
+    },
+    "tick": 82352
+   },
+   {
+    "seq": 31,
+    "action": {
+     "kind": "moves",
+     "moves": [
+      {
+       "kind": "move",
+       "at": [
+        4,
+        9
+       ],
+       "tick": 82758
+      },
+      {
+       "kind": "move",
+       "at": [
+        4,
+        10
+       ],
+       "tick": 83164
+      },
+      {
+       "kind": "move",
+       "at": [
+        4,
+        11
+       ],
+       "tick": 83570
+      }
+     ]
+    },
+    "tick": 83570
+   },
+   {
+    "seq": 32,
+    "action": {
+     "t": "gather",
+     "node": "ceosisrael/glade-figs#2",
+     "at": [
+      4,
+      11
+     ]
+    },
+    "tick": 83570
+   },
+   {
+    "seq": 33,
+    "action": {
+     "t": "gather",
+     "node": "ceosisrael/glade-figs#2",
+     "at": [
+      4,
+      11
+     ]
+    },
+    "tick": 85237
+   },
+   {
+    "seq": 34,
+    "action": {
+     "kind": "moves",
+     "moves": [
+      {
+       "kind": "move",
+       "at": [
+        4,
+        10
+       ],
+       "tick": 87310
+      },
+      {
+       "kind": "move",
+       "at": [
+        4,
+        9
+       ],
+       "tick": 87716
+      },
+      {
+       "kind": "move",
+       "at": [
+        4,
+        8
+       ],
+       "tick": 88122
+      },
+      {
+       "kind": "move",
+       "at": [
+        4,
+        7
+       ],
+       "tick": 88528
+      },
+      {
+       "kind": "move",
+       "at": [
+        4,
+        6
+       ],
+       "tick": 88934
+      },
+      {
+       "kind": "move",
+       "at": [
+        5,
+        6
+       ],
+       "tick": 89340
+      },
+      {
+       "kind": "move",
+       "at": [
+        6,
+        6
+       ],
+       "tick": 89746
+      },
+      {
+       "kind": "move",
+       "at": [
+        7,
+        6
+       ],
+       "tick": 90152
+      },
+      {
+       "kind": "move",
+       "at": [
+        8,
+        6
+       ],
+       "tick": 90558
+      },
+      {
+       "kind": "move",
+       "at": [
+        9,
+        6
+       ],
+       "tick": 90964
+      },
+      {
+       "kind": "move",
+       "at": [
+        10,
+        6
+       ],
+       "tick": 91370
+      },
+      {
+       "kind": "move",
+       "at": [
+        11,
+        6
+       ],
+       "tick": 91776
+      },
+      {
+       "kind": "move",
+       "at": [
+        12,
+        6
+       ],
+       "tick": 92182
+      },
+      {
+       "kind": "move",
+       "at": [
+        12,
+        7
+       ],
+       "tick": 92588
+      },
+      {
+       "kind": "move",
+       "at": [
+        12,
+        8
+       ],
+       "tick": 92994
+      },
+      {
+       "kind": "move",
+       "at": [
+        12,
+        9
+       ],
+       "tick": 93400
+      },
+      {
+       "kind": "move",
+       "at": [
+        12,
+        10
+       ],
+       "tick": 93806
+      },
+      {
+       "kind": "move",
+       "at": [
+        12,
+        11
+       ],
+       "tick": 94212
+      },
+      {
+       "kind": "move",
+       "at": [
+        13,
+        11
+       ],
+       "tick": 94618
+      },
+      {
+       "kind": "move",
+       "at": [
+        13,
+        12
+       ],
+       "tick": 95024
+      },
+      {
+       "kind": "move",
+       "at": [
+        13,
+        13
+       ],
+       "tick": 95430
+      },
+      {
+       "kind": "move",
+       "at": [
+        13,
+        14
+       ],
+       "tick": 95836
+      },
+      {
+       "kind": "move",
+       "at": [
+        13,
+        15
+       ],
+       "tick": 96242
+      },
+      {
+       "kind": "move",
+       "at": [
+        13,
+        16
+       ],
+       "tick": 96648
+      },
+      {
+       "kind": "move",
+       "at": [
+        13,
+        17
+       ],
+       "tick": 97054
+      },
+      {
+       "kind": "move",
+       "at": [
+        13,
+        18
+       ],
+       "tick": 97460
+      },
+      {
+       "kind": "move",
+       "at": [
+        13,
+        19
+       ],
+       "tick": 97866
+      },
+      {
+       "kind": "move",
+       "at": [
+        13,
+        20
+       ],
+       "tick": 98272
+      },
+      {
+       "kind": "move",
+       "at": [
+        13,
+        21
+       ],
+       "tick": 98678
+      },
+      {
+       "kind": "move",
+       "at": [
+        13,
+        22
+       ],
+       "tick": 99084
+      },
+      {
+       "kind": "move",
+       "at": [
+        13,
+        23
+       ],
+       "tick": 99490
+      },
+      {
+       "kind": "move",
+       "at": [
+        12,
+        23
+       ],
+       "tick": 99896
+      },
+      {
+       "kind": "move",
+       "at": [
+        11,
+        23
+       ],
+       "tick": 100302
+      }
+     ]
+    },
+    "tick": 100302
+   },
+   {
+    "seq": 35,
+    "action": {
+     "t": "gather",
+     "node": "core/moon-reeds#0",
+     "at": [
+      11,
+      23
+     ]
+    },
+    "tick": 400302
+   },
+   {
+    "seq": 36,
+    "action": {
+     "kind": "moves",
+     "moves": [
+      {
+       "kind": "move",
+       "at": [
+        11,
+        24
+       ],
+       "tick": 403089
+      },
+      {
+       "kind": "move",
+       "at": [
+        11,
+        25
+       ],
+       "tick": 403495
+      },
+      {
+       "kind": "move",
+       "at": [
+        11,
+        26
+       ],
+       "tick": 403901
+      },
+      {
+       "kind": "move",
+       "at": [
+        11,
+        27
+       ],
+       "tick": 404307
+      },
+      {
+       "kind": "move",
+       "at": [
+        10,
+        27
+       ],
+       "tick": 404713
+      },
+      {
+       "kind": "move",
+       "at": [
+        9,
+        27
+       ],
+       "tick": 405119
+      },
+      {
+       "kind": "move",
+       "at": [
+        8,
+        27
+       ],
+       "tick": 405525
+      },
+      {
+       "kind": "move",
+       "at": [
+        7,
+        27
+       ],
+       "tick": 405931
+      },
+      {
+       "kind": "move",
+       "at": [
+        6,
+        27
+       ],
+       "tick": 406337
+      },
+      {
+       "kind": "move",
+       "at": [
+        5,
+        27
+       ],
+       "tick": 406743
+      }
+     ]
+    },
+    "tick": 406743
+   },
+   {
+    "seq": 37,
+    "action": {
+     "t": "gather",
+     "node": "core/reed-bank#0",
+     "at": [
+      5,
+      27
+     ]
+    },
+    "tick": 406743
+   },
+   {
+    "seq": 38,
+    "action": {
+     "t": "gather",
+     "node": "core/reed-bank#0",
+     "at": [
+      5,
+      27
+     ]
+    },
+    "tick": 407933
+   },
+   {
+    "seq": 39,
+    "action": {
+     "t": "drop",
+     "item": "core/berry",
+     "qty": 3,
+     "at": [
+      5,
+      27
+     ]
+    },
+    "tick": 409124
+   },
+   {
+    "seq": 40,
+    "action": {
+     "kind": "moves",
+     "moves": [
+      {
+       "kind": "move",
+       "at": [
+        6,
+        27
+       ],
+       "tick": 409530
+      },
+      {
+       "kind": "move",
+       "at": [
+        7,
+        27
+       ],
+       "tick": 409936
+      },
+      {
+       "kind": "move",
+       "at": [
+        8,
+        27
+       ],
+       "tick": 410342
+      },
+      {
+       "kind": "move",
+       "at": [
+        9,
+        27
+       ],
+       "tick": 410748
+      },
+      {
+       "kind": "move",
+       "at": [
+        10,
+        27
+       ],
+       "tick": 411154
+      },
+      {
+       "kind": "move",
+       "at": [
+        10,
+        26
+       ],
+       "tick": 411560
+      },
+      {
+       "kind": "move",
+       "at": [
+        10,
+        25
+       ],
+       "tick": 411966
+      },
+      {
+       "kind": "move",
+       "at": [
+        10,
+        24
+       ],
+       "tick": 412372
+      },
+      {
+       "kind": "move",
+       "at": [
+        10,
+        23
+       ],
+       "tick": 412778
+      },
+      {
+       "kind": "move",
+       "at": [
+        10,
+        22
+       ],
+       "tick": 413184
+      },
+      {
+       "kind": "move",
+       "at": [
+        10,
+        21
+       ],
+       "tick": 413590
+      },
+      {
+       "kind": "move",
+       "at": [
+        10,
+        20
+       ],
+       "tick": 413996
+      },
+      {
+       "kind": "move",
+       "at": [
+        11,
+        20
+       ],
+       "tick": 414402
+      },
+      {
+       "kind": "move",
+       "at": [
+        12,
+        20
+       ],
+       "tick": 414808
+      },
+      {
+       "kind": "move",
+       "at": [
+        12,
+        19
+       ],
+       "tick": 415214
+      },
+      {
+       "kind": "move",
+       "at": [
+        12,
+        18
+       ],
+       "tick": 415620
+      },
+      {
+       "kind": "move",
+       "at": [
+        12,
+        17
+       ],
+       "tick": 416026
+      },
+      {
+       "kind": "move",
+       "at": [
+        13,
+        17
+       ],
+       "tick": 416432
+      },
+      {
+       "kind": "move",
+       "at": [
+        13,
+        16
+       ],
+       "tick": 416838
+      },
+      {
+       "kind": "move",
+       "at": [
+        13,
+        15
+       ],
+       "tick": 417244
+      },
+      {
+       "kind": "move",
+       "at": [
+        13,
+        14
+       ],
+       "tick": 417650
+      },
+      {
+       "kind": "move",
+       "at": [
+        13,
+        13
+       ],
+       "tick": 418056
+      },
+      {
+       "kind": "move",
+       "at": [
+        13,
+        12
+       ],
+       "tick": 418462
+      },
+      {
+       "kind": "move",
+       "at": [
+        13,
+        11
+       ],
+       "tick": 418868
+      },
+      {
+       "kind": "move",
+       "at": [
+        12,
+        11
+       ],
+       "tick": 419274
+      },
+      {
+       "kind": "move",
+       "at": [
+        12,
+        10
+       ],
+       "tick": 419680
+      },
+      {
+       "kind": "move",
+       "at": [
+        12,
+        9
+       ],
+       "tick": 420086
+      }
+     ]
+    },
+    "tick": 420086
+   },
+   {
+    "seq": 41,
+    "action": {
+     "t": "gather",
+     "node": "core/berry-bushes#2",
+     "at": [
+      12,
+      9
+     ]
+    },
+    "tick": 420086
+   },
+   {
+    "seq": 42,
+    "action": {
+     "t": "gather",
+     "node": "core/berry-bushes#2",
+     "at": [
+      12,
+      9
+     ]
+    },
+    "tick": 421276
+   },
+   {
+    "seq": 43,
+    "action": {
+     "t": "gather",
+     "node": "core/berry-bushes#0",
+     "at": [
+      12,
+      9
+     ]
+    },
+    "tick": 422467
+   },
+   {
+    "seq": 44,
+    "action": {
+     "t": "gather",
+     "node": "core/berry-bushes#0",
+     "at": [
+      12,
+      9
+     ]
+    },
+    "tick": 423657
+   },
+   {
+    "seq": 45,
+    "action": {
+     "kind": "moves",
+     "moves": [
+      {
+       "kind": "move",
+       "at": [
+        12,
+        8
+       ],
+       "tick": 425254
+      },
+      {
+       "kind": "move",
+       "at": [
+        11,
+        8
+       ],
+       "tick": 425660
+      }
+     ]
+    },
+    "tick": 425660
+   },
+   {
+    "seq": 46,
+    "action": {
+     "t": "gather",
+     "node": "core/berry-bushes#1",
+     "at": [
+      11,
+      8
+     ]
+    },
+    "tick": 425660
+   },
+   {
+    "seq": 47,
+    "action": {
+     "t": "gather",
+     "node": "core/berry-bushes#1",
+     "at": [
+      11,
+      8
+     ]
+    },
+    "tick": 426850
+   },
+   {
+    "seq": 48,
+    "action": {
+     "kind": "moves",
+     "moves": [
+      {
+       "kind": "move",
+       "at": [
+        12,
+        8
+       ],
+       "tick": 428447
+      },
+      {
+       "kind": "move",
+       "at": [
+        12,
+        9
+       ],
+       "tick": 428853
+      },
+      {
+       "kind": "move",
+       "at": [
+        12,
+        10
+       ],
+       "tick": 429259
+      }
+     ]
+    },
+    "tick": 429259
+   },
+   {
+    "seq": 49,
+    "action": {
+     "t": "gather",
+     "node": "core/berry-bushes#3",
+     "at": [
+      12,
+      10
+     ]
+    },
+    "tick": 429259
+   },
+   {
+    "seq": 50,
+    "action": {
+     "t": "gather",
+     "node": "core/berry-bushes#3",
+     "at": [
+      12,
+      10
+     ]
+    },
+    "tick": 430449
+   },
+   {
+    "seq": 51,
+    "action": {
+     "kind": "moves",
+     "moves": [
+      {
+       "kind": "move",
+       "at": [
+        12,
+        11
+       ],
+       "tick": 432046
+      },
+      {
+       "kind": "move",
+       "at": [
+        13,
+        11
+       ],
+       "tick": 432452
+      },
+      {
+       "kind": "move",
+       "at": [
+        13,
+        12
+       ],
+       "tick": 432858
+      },
+      {
+       "kind": "move",
+       "at": [
+        13,
+        13
+       ],
+       "tick": 433264
+      },
+      {
+       "kind": "move",
+       "at": [
+        13,
+        14
+       ],
+       "tick": 433670
+      },
+      {
+       "kind": "move",
+       "at": [
+        13,
+        15
+       ],
+       "tick": 434076
+      },
+      {
+       "kind": "move",
+       "at": [
+        13,
+        16
+       ],
+       "tick": 434482
+      },
+      {
+       "kind": "move",
+       "at": [
+        13,
+        17
+       ],
+       "tick": 434888
+      },
+      {
+       "kind": "move",
+       "at": [
+        13,
+        18
+       ],
+       "tick": 435294
+      },
+      {
+       "kind": "move",
+       "at": [
+        13,
+        19
+       ],
+       "tick": 435700
+      },
+      {
+       "kind": "move",
+       "at": [
+        13,
+        20
+       ],
+       "tick": 436106
+      },
+      {
+       "kind": "move",
+       "at": [
+        13,
+        21
+       ],
+       "tick": 436512
+      },
+      {
+       "kind": "move",
+       "at": [
+        13,
+        22
+       ],
+       "tick": 436918
+      },
+      {
+       "kind": "move",
+       "at": [
+        13,
+        23
+       ],
+       "tick": 437324
+      },
+      {
+       "kind": "move",
+       "at": [
+        12,
+        23
+       ],
+       "tick": 437730
+      },
+      {
+       "kind": "move",
+       "at": [
+        12,
+        24
+       ],
+       "tick": 438136
+      },
+      {
+       "kind": "move",
+       "at": [
+        12,
+        25
+       ],
+       "tick": 438542
+      },
+      {
+       "kind": "move",
+       "at": [
+        12,
+        26
+       ],
+       "tick": 438948
+      },
+      {
+       "kind": "move",
+       "at": [
+        12,
+        27
+       ],
+       "tick": 439354
+      },
+      {
+       "kind": "move",
+       "at": [
+        11,
+        27
+       ],
+       "tick": 439760
+      },
+      {
+       "kind": "move",
+       "at": [
+        10,
+        27
+       ],
+       "tick": 440166
+      },
+      {
+       "kind": "move",
+       "at": [
+        9,
+        27
+       ],
+       "tick": 440572
+      },
+      {
+       "kind": "move",
+       "at": [
+        8,
+        27
+       ],
+       "tick": 440978
+      },
+      {
+       "kind": "move",
+       "at": [
+        7,
+        27
+       ],
+       "tick": 441384
+      },
+      {
+       "kind": "move",
+       "at": [
+        6,
+        27
+       ],
+       "tick": 441790
+      }
+     ]
+    },
+    "tick": 441790
+   },
+   {
+    "seq": 52,
+    "action": {
+     "kind": "moves",
+     "moves": [
+      {
+       "kind": "move",
+       "at": [
+        5,
+        27
+       ],
+       "tick": 442196
+      }
+     ]
+    },
+    "tick": 442196
+   },
+   {
+    "seq": 53,
+    "action": {
+     "t": "pickup",
+     "item": "core/berry",
+     "at": [
+      5,
+      27
+     ]
+    },
+    "tick": 442196
+   }
+  ],
+  "goldLedger": [
+   {
+    "deltaMg": 30000,
+    "action": {
+     "t": "build",
+     "camp": "core/campfire",
+     "at": [
+      15,
+      13
+     ]
+    },
+    "tick": 14556
+   },
+   {
+    "deltaMg": -15750,
+    "action": {
+     "t": "buy",
+     "npc": "core/trader",
+     "item": "core/berry",
+     "qty": 1,
+     "at": [
+      18,
+      2
+     ]
+    },
+    "tick": 23240
+   },
+   {
+    "deltaMg": 2000,
+    "action": {
+     "t": "sell",
+     "npc": "core/trader",
+     "item": "core/log",
+     "qty": 1,
+     "at": [
+      18,
+      2
+     ]
+    },
+    "tick": 23240
+   }
+  ]
+ }
+}
