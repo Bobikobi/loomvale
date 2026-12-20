@@ -68,7 +68,7 @@ try {
   for (const [who, id] of PEOPLE_ALL) if (!stands[id]) console.log(`NOT STANDING: ${who} (${id}) is not an alive person of this scene`);
   PEOPLE = PEOPLE_ALL.filter(([, id]) => stands[id]);
   if (PEOPLE.length === 0) throw new Error(`nobody stands: ${JSON.stringify(stands)}`);
-  const place = async (tx: number, ty: number) => { await page.eval(`(() => { const s = __game.session; s.pos = [${tx}, ${ty}]; s.report(s.pos, false, 'walk'); return 1; })()`); };
+  const place = async (tx: number, ty: number) => { await page.eval(`(() => { const g = __game, s = g.session; s.pos = [${tx}, ${ty}]; s.state.player.at = [${tx}, ${ty}]; g.world.bind(s); s.report(s.pos, false, 'walk'); return 1; })()`); };
   await place(stands[PEOPLE[0]![1]]![0] + 8, stands[PEOPLE[0]![1]]![1] + 8);
   const busy = `(() => { const P = __painted; return P.alphaQueue.length + P.shadeQueue.length + P.laterQ.length + P.bandJobs.size + [P.alphaJob, P.standingJob, P.standingStale, P.windJob, P.coverJob, P.fogNoiseJob].filter(Boolean).length; })()`;
   for (let k = 0; k < 40; k++) { await frames(10); const b = await page.eval<number>(busy); if (b === 0 && k > 3) break; }
@@ -86,6 +86,7 @@ try {
   const hold = async (label: string, secs: number) => {
     for (let i = 0; i < Math.round(FPS * secs); i++) {
       await page.eval(`window.__step(${dt})`);
+      if (i % 15 === 0) { const f = await page.eval<number[]>(`(() => { const w = __game.world, c = w.cameras.main, a = w.alive[0]; return [(a.x - c.worldView.x) * c.zoom / c.width, (a.y - c.worldView.y) * c.zoom / c.height]; })()`); if (!(f[0]! > 0.2 && f[0]! < 0.8 && f[1]! > 0.2 && f[1]! < 0.8)) throw new Error(`${label}: the person is outside the middle 60% of the frame (${f.map((v) => v.toFixed(2)).join(', ')}): the camera is not on them`); }
       rows.push({ label, ...(await page.eval<object>(state)) as object });
       const r = await raw.send<{ data: string }>('Page.captureScreenshot', { format: 'jpeg', quality: 95 });
       writeFileSync(join(out, 'frames', `${String(n++).padStart(5, '0')}.jpg`), Buffer.from(r.data, 'base64'));
