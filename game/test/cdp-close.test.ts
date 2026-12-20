@@ -1,5 +1,5 @@
 /**
- * The e2e driver's `Page.close()` ends the page's tab, not only its socket (public #1608). `closeTab` was the socket alone:
+ * The e2e driver's `Page.close()` ends the page's tab, not only its socket (public #1608). closing was the socket alone:
  * the phone page's tab stayed open and kept drawing its game beside the desktop page's, on a runner of two cores.
  * No browser here: Chrome's `/json/new` and `/json/close/<id>` and the page's socket are stood in for.
  */
@@ -66,5 +66,28 @@ describe('Page.close', () => {
     await browser.newPage({ width: 1440, height: 900, mobile: false });
     first.close();
     expect(requests.filter((u) => u.includes('/json/close/'))).toEqual(['http://127.0.0.1:9333/json/close/tab-1']);
+  });
+
+  test('the next page waits until the closed page\'s tab is gone', async () => {
+    const { browser, requests } = chrome(9333);
+    const first = await browser.newPage({ width: 390, height: 844, mobile: true });
+    let release = (): void => undefined;
+    const real = globalThis.fetch;
+    vi.stubGlobal('fetch', async (url: string) => {
+      if (url.includes('/json/close/')) {
+        requests.push(url);
+        await new Promise<void>((ok) => (release = ok));
+        return { ok: true };
+      }
+      return real(url);
+    });
+    first.close();
+    let opened = false;
+    const next = browser.newPage({ width: 1440, height: 900, mobile: false }).then(() => (opened = true));
+    await new Promise((ok) => setTimeout(ok, 20));
+    expect(opened).toBe(false);
+    release();
+    await next;
+    expect(opened).toBe(true);
   });
 });
