@@ -7312,3 +7312,14 @@ Retry when: the owner picks another stone height. Model: sonnet. Branch fix/plac
 
 ## 2026-12-20 ✅ The jog's bob is topped up to the target by each body's height, not added whole under a 3 px cliff (supersedes the cutoff of 2026-12-16)
 The 2026-12-16 rule added the whole 4 px bob only on a sheet whose own head travelled under `jogBobBelow` 3 art px. The new woman's side jog travels 2.98 art px by itself, so it got 2.98 + 4 = about 7 px = 0.14 H against 0.06-0.10 H in the walk study. The code now adds `round(4 * bodyH / 50 - own)` (zero when negative); `jogBobBelow` is gone. A flat 4 px target failed the band on the old elf side jog (0.058 H) and the skeleton (0.106 H), hence the body-height share. Evidence: `game/test/jog-bob-sheets.test.ts` holds every shipped jog sheet in 0.06-0.10 H. Retry when: the study's band changes. Model: sonnet. PR #1604.
+## 2026-12-20 ✅ A night light's box is copied from its open ground, and a contact shade asks only the feet within its reach (track #1204)
+- **Was:** each refill of a light's box worked out all 266 x 266 texels one by one; each contact texel asked every foot of the body for the nearest.
+- **Now:** the open-ground box is made once per stamp and colour table (the last twelve kept, shared by every box), copied, and only the texels of standing pieces and of shadows are worked out again (`pool-box.ts`). A contact texel asks only the feet within its reach. `hold=oldbox` and `hold=oldcontact` are the old ways.
+- **Proof:** camp night with verifyKeep on: boxWrong 0 of 1753, contactWrong 0 of 2803, over 4051 frames. In node: a fill 1.27-1.33 -> 0.56-0.59 ms, a contact grid 1.45 -> 0.17 ms. No frame figure yet: the night walk of 21.12 gives it.
+- **Retry when:** that walk shows no fall in the box and contact parts; then a pull request takes it out. Model: Opus 5.5. Link: #1598.
+
+## 2026-12-20 ❌ The day shadow planes drawn in the squares their runs reach, not their boxes' squares: no fall at noon (track #1204, S1)
+- **Tried:** a square drawn only within the blur's reach of a run (`shadowCells`), `hold=boxcells` the old way. Its verify read back every square left out.
+- **Result:** skipWrong 0 at both scenes (exact). Town noon: 1745 squares drawn of the 1745 the boxes draw (0% fewer). Camp night: 659 of 715 (7.8% fewer). The bar was 30% at town noon.
+- **Why (proven at noon):** noon shadows are short, so the blur's reach already covers their whole box. A low sun, where a box is long and mostly empty, was not measured.
+- **Retry when:** a scene at a low sun (morning or evening) shows the squares falling by 30% or more. Model: Opus 5.5. Link: #1600, tag attempt/2026-12-cast-cells.

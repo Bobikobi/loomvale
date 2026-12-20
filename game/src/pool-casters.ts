@@ -1004,8 +1004,52 @@ export function contactFeet(r: CasterRaster, lights: readonly CasterLight[], mas
   return { foot, low, turn };
 }
 
-/** The contact shade's grid from its feet (contactShade's second half). */
+/**
+ * The contact shade's grid from its feet (contactShade's second half). A texel is darkened by its nearest foot within `CONTACT.reach`; a foot that far or farther to the side cannot be
+ * nearer than the reach, so each column asks only the feet within the reach of it (the feet run left to right, one per column). The same grid as asking every foot (`contactGridAll`,
+ * `hold=oldcontact`): the nearest foot inside the reach is always among them, and outside it the texel keeps all.
+ */
 export function contactGrid(r: CasterRaster, f: ContactFeet): ContactShade {
+  const T = CONTACT;
+  const { foot, low, turn } = f;
+  const lx = turn < 0 ? 0 : Math.round(Math.cos((turn * Math.PI) / 4) * T.lean);
+  const ly = turn < 0 ? 0 : Math.round(Math.sin((turn * Math.PI) / 4) * T.lean);
+  const fx: number[] = [];
+  const fy: number[] = [];
+  for (let i = 0; i < r.w; i++) {
+    if (foot[i]! >= 0 && foot[i]! >= low - T.band) {
+      fx.push(r.x + i + lx);
+      fy.push(r.y + foot[i]! + ly);
+    }
+  }
+  const pad = T.reach;
+  const x = r.x - pad + Math.min(0, lx);
+  const y = r.y + low - T.band - pad + Math.min(0, ly);
+  const w = r.w + 2 * pad + Math.abs(lx);
+  const h = T.band + 2 * pad + 1 + Math.abs(ly);
+  const keep = new Uint8Array(w * h).fill(255);
+  const n = fx.length;
+  for (let j = 0; j < h; j++) {
+    const gy = y + j;
+    let lo = 0;
+    for (let i = 0; i < w; i++) {
+      const gx = x + i;
+      // the first foot not a reach or more to the left (gx only grows along the row)
+      while (lo < n && fx[lo]! <= gx - T.reach) lo++;
+      let d = Infinity;
+      for (let k = lo; k < n && fx[k]! < gx + T.reach; k++) {
+        const e = Math.hypot(gx - fx[k]!, (gy - fy[k]!) * 2);
+        if (e < d) d = e;
+      }
+      if (d >= T.reach) continue;
+      keep[j * w + i] = Math.round(255 * (1 - T.share * (1 - d / T.reach)));
+    }
+  }
+  return { x, y, w, h, keep, turn };
+}
+
+/** The contact shade's grid asking every foot for every texel: the way before `contactGrid`, kept as `hold=oldcontact` and as its test's oracle. */
+export function contactGridAll(r: CasterRaster, f: ContactFeet): ContactShade {
   const T = CONTACT;
   const { foot, low, turn } = f;
   const lx = turn < 0 ? 0 : Math.round(Math.cos((turn * Math.PI) / 4) * T.lean);
