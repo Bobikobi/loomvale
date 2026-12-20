@@ -3999,7 +3999,7 @@ export class WorldScene extends Phaser.Scene {
     const carrying = carriedKind(this.b, s.state) !== undefined;
     let input: [number, number];
     let gait: Gait;
-    // the body's step time at the speed it walks at: the pace of the gait, or, in the standard walk, what the ramp has reached (walkfeel.ts)
+    // the body's step time: the gait's pace, or the standard walk's ramp speed adjusted for the turn
     let stepMs: number;
     // the drawn facing after this frame's turn step, in the standard walk
     let paced: Facing8 | undefined;
