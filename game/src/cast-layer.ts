@@ -213,11 +213,21 @@ const CELL = 32;
 export function shadowCells(draws: readonly { x: number; y: number; shadow: Shadow }[], cell: number, cols: number, rows: number, m: number, byRuns: boolean): number[] {
   const seen = new Uint8Array(cols * rows);
   const out: number[] = [];
+  // the squares last marked: a shadow's runs follow one another row by row, and most of them reach the same squares as the run before (a run's cost is then four divisions)
+  let la = -1;
+  let lb = -1;
+  let lc = -1;
+  let le = -1;
   const mark = (x0: number, x1: number, y0: number, y1: number): void => {
     const a = Math.max(0, Math.floor(x0 / cell));
     const b = Math.min(cols - 1, Math.floor(x1 / cell));
     const c = Math.max(0, Math.floor(y0 / cell));
     const e = Math.min(rows - 1, Math.floor(y1 / cell));
+    if (a === la && b === lb && c === lc && e === le) return;
+    la = a;
+    lb = b;
+    lc = c;
+    le = e;
     for (let cy = c; cy <= e; cy++) {
       for (let cx = a; cx <= b; cx++) {
         const n = cy * cols + cx;
