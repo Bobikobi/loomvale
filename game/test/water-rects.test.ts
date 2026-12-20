@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { readFileSync } from 'node:fs';
-import { type PxRect, cameraView, canWrite, fitView, partOf, reachOf, targetSizeOf, unionView, unitRects, visiblePart } from '../src/water-rects';
+import { type PxRect, cameraView, canWrite, cellRoutePays, fitView, partOf, reachOf, targetSizeOf, unionView, unitRects, visiblePart } from '../src/water-rects';
+import { fitFrame } from '../src/peek';
 import { STILL, STILL_CELL, STILL_FS } from '../src/waterstill';
 
 /** The valley's baked still-water field (tiles/still-field.png of painted-store-1, sha256 in the fixture), as run lengths of dry then wet texels a row: 620 x 448 texels of 4 scene px. */
@@ -197,5 +198,25 @@ describe('the cell route\'s part of a rectangle in view', () => {
     expect(wide.x0).toBeGreaterThanOrEqual(0);
     expect(targetSizeOf(wide).w + 64).toBeLessThanOrEqual(4096);
     expect(fitView({ x0: 3000, y0: 0, x1: 4000, y1: 100 }, 2560, 1792, 4096)).toEqual({ x0: 0, y0: 0, x1: 0, y1: 100 });
+  });
+});
+
+describe('the route by the camera', () => {
+  it('keeps the cell route where every camera draws a cell as one pixel or more', () => {
+    expect(cellRoutePays([12], CELL)).toBe(true); // the game's own camera at 3 device px an art pixel
+    expect(cellRoutePays([8], CELL)).toBe(true); // the wheel's least view, 2 px a cell
+    expect(cellRoutePays([4], CELL)).toBe(true); // one pixel a cell: the phone's least, the two routes cost the same
+    expect(cellRoutePays([], CELL)).toBe(true);
+  });
+  it('sends the frame to the screen route when one camera sees a cell as less than a pixel', () => {
+    expect(cellRoutePays([3.99], CELL)).toBe(false);
+    // the one maze peek of the valley (the tangle, 25 x 15 tiles of 16 units) with the page's bands of about 60 css px above and below (an assumption; the page's own are measured): its camera's zoom
+    // is css px a unit x the canvas's px per css px x 1.15 (the peek's rise); a cell is a quarter of a unit
+    const peek = (cssW: number, cssH: number, dpr: number): number => fitFrame({ x: 20, y: 34, w: 25, h: 15 }, 16, { w: cssW, h: cssH }, { top: 68, bottom: 68, side: 8 }).zoom * dpr * 1.15;
+    expect(peek(844, 390, 1) / CELL).toBeLessThan(0.5); // a phone in landscape at a device ratio of 1
+    expect(cellRoutePays([12, peek(844, 390, 1)], CELL)).toBe(false);
+    expect(cellRoutePays([12, peek(390, 844, 3)], CELL)).toBe(false); // portrait at 3: about 0.8 px a cell
+    expect(cellRoutePays([12, peek(1366, 768, 1)], CELL)).toBe(false); // a laptop at 1366 x 768
+    expect(cellRoutePays([12, peek(1920, 1080, 1)], CELL)).toBe(true);
   });
 });

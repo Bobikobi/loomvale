@@ -5,7 +5,7 @@
 import * as Phaser from 'phaser';
 import { SWEEP, sweepAxisOf } from './painted-shine-core';
 import { type WaterField } from './waterfield';
-import { type PxRect, type PxView, TARGET_SLACK, cameraView, fitView, partOf, targetSizeOf, unionView, visiblePart } from './water-rects';
+import { type PxRect, type PxView, TARGET_SLACK, cameraView, cellRoutePays, fitView, partOf, targetSizeOf, unionView, visiblePart } from './water-rects';
 import { DEFAULT_WIND } from './wind';
 import { STILL_CELL, STILL_FS, sheetAlphaOf, smoothBoxOf, stillBake, stillLightOf, type StillScene } from './waterstill';
 
@@ -43,6 +43,8 @@ interface CellPart {
   crop: number[];
   heavy: Phaser.GameObjects.Shader[];
   blit: Phaser.GameObjects.Shader[];
+  /** the screen route's quads over this rectangle, made the first frame a camera draws a cell as less than a pixel (cellRoutePays) and shown only while one does */
+  screen?: Phaser.GameObjects.Shader[];
 }
 
 /** A streamed land's still water baked by the exporter: its field, base and ramp as textures already made, and the field's grid. */
@@ -91,6 +93,9 @@ export class StillWater {
   private visible = true;
   /** the cell route: the water is worked out once per effect cell, only where the camera sees it, into two targets (the darks, the lights) and drawn from them by quads of the rectangles' own geometry; `hold=nocellwater` brings back the quads that work it out at every screen pixel. Set before the units arrive. */
   cell = false;
+  /** whether the last frame took the screen route over the cell route (a camera under one pixel a cell): for the tests and the counters */
+  screenRoute = false;
+  private readonly zooms: number[] = [];
   private readonly cells = new Map<string, CellPart[]>();
   private target?: { tex: Phaser.Textures.DynamicTexture[]; w: number; h: number; n: number };
   private listening = false;
@@ -251,7 +256,7 @@ export class StillWater {
   removeUnit(key: string): void {
     for (const s of this.units.get(key) ?? []) s.destroy();
     this.units.delete(key);
-    for (const c of this.cells.get(key) ?? []) for (const s of c.heavy) s.destroy();
+    for (const c of this.cells.get(key) ?? []) for (const s of [...c.heavy, ...(c.screen ?? [])]) s.destroy();
     this.cells.delete(key);
   }
 
@@ -358,6 +363,20 @@ export class StillWater {
     if (!this.cell || !this.visible || !this.cells.size || (this.world.renderer as Phaser.Renderer.WebGL.WebGLRenderer).contextLost) return;
     const k = this.scenePxPerWorld;
     const [ax, ay] = this.at;
+    // a camera that draws a cell as less than a pixel (the maze peek's, fitted to a whole frame of the map) takes the screen route for the frame: the same picture, worked out per pixel
+    const zooms = this.zooms;
+    zooms.length = 0;
+    for (const c of this.world.cameras.cameras) if (c === this.world.cameras.main || (c.visible && c.alpha > 0)) zooms.push(c.zoom);
+    const pays = cellRoutePays(zooms, k);
+    this.screenRoute = !pays;
+    for (const parts of this.cells.values()) {
+      for (const c of parts) {
+        if (!pays && !c.screen) c.screen = this.pair(c.u, c.r);
+        c.screen?.forEach((q) => q.setVisible(!pays));
+        if (!pays) c.blit.forEach((b) => b.setVisible(false));
+      }
+    }
+    if (!pays) return;
     const view = this.viewNow();
     const x0 = Math.floor(view.x0);
     const y0 = Math.floor(view.y0);
@@ -401,5 +420,7 @@ export class StillWater {
     for (const s of this.layers) s.setVisible(on);
     // a unit on the cell route is shown, when the water is on, by the frame's own draw (drawCells), by what the cameras see
     for (const q of this.units.values()) for (const s of q) if (!on || !this.cell) s.setVisible(on);
+    // the screen route's quads of the cell route are shown by the frame's own draw (drawCells) while a camera sees a cell as less than a pixel
+    if (!on) for (const parts of this.cells.values()) for (const c of parts) c.screen?.forEach((q) => q.setVisible(false));
   }
 }

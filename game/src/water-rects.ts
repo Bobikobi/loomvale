@@ -343,3 +343,12 @@ export function targetSizeOf(v: PxView): { w: number; h: number } {
   const even = (n: number): number => n + (n % 2);
   return { w: even(Math.ceil(v.x1) - Math.floor(v.x0) + 2), h: even(Math.ceil(v.y1) - Math.floor(v.y0) + 2) };
 }
+
+/**
+ * Whether the cell route is the cheaper one this frame: it works the water out once per cell the cameras see, the screen route once per pixel, so it pays where every visible camera
+ * draws a cell as one pixel or more (`zoom` is a camera's canvas pixels per world unit, `scenePxPerWorld` the cells in one). A camera that sees more cells than it has pixels (the maze
+ * peek's, fitted to a whole frame of the map; a phone's at the peek is about 0.3 of a pixel a cell) sends the frame to the screen route; no camera at all keeps the cell route.
+ */
+export function cellRoutePays(zooms: readonly number[], scenePxPerWorld: number): boolean {
+  return zooms.every((z) => z >= scenePxPerWorld);
+}
