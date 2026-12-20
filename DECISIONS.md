@@ -7274,7 +7274,7 @@ Retry when: the owner picks another stone height. Model: sonnet. Branch fix/plac
 ## 2026-12-20 ✅ The covers read each near object once a gather, in a record shared by all its bodies (track #1204)
 - **Was:** every body of a gather (about 25 calls a frame) re-read every near object's getters: about 9000 reads a frame on the walk.
 - **Now:** one record per object, reused by an epoch stamp (no new garbage), holds what does not depend on the body; `hold=oldcovers` is the old loop. Wrong 0 of 67220 (town) and 37739 (camp); bytes a frame inside the old loop's spread; pixel:compare 0 px unexplained.
-- **Measured (PART 1):** casters ms and reads a frame: PENDING.
+- **Measured (town night, 20.12, load 4-6, same build):** reads a frame 9736 -> 912; casters p50 3.4-3.7 -> 1.40 ms (bar under 1: not met). Camp not timed (rig walk failed twice).
 - **Why:** proven by the counts above. **Retry when:** casters stay above 1.5 ms. Model: Sonnet 5.5. Link: #1588 (the camp walk failures, and the rest, are in its body).
 
 ## 2026-12-20 ✅ A legacy save's over-full bag at the crossing is not mended (public #1255)
