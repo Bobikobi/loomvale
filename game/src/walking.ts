@@ -108,7 +108,8 @@ export function landStep(s: GameSession, to: Tile, gait: Gait = 'walk'): void {
   const since = s.state.tick;
   const fire = flameAt(s.bundle, s.state, s.pos, s.tick, since) ?? flameAt(s.bundle, s.state, to, s.tick);
   s.pos = [to[0], to[1]];
-  s.report(s.pos, false, gait, fire !== undefined);
+  if (fire !== undefined) s.report(s.pos, false, gait, true);
+  else s.report(s.pos, false, gait);
 }
 
 /** The facing turns to the other axis only once the motion leads on it by this much, so a walk near 45 degrees does not flicker. */

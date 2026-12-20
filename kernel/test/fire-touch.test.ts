@@ -83,7 +83,9 @@ describe('flame contact', () => {
       const result = move(b, s, FLAME, tick + second * 1000);
       s = result.state;
       expect(s.player.hp).toBe(cap - (cap * second) / 20);
-      expect(result.events).toContainEqual({ e: 'hurt', by: 'fire', id: OWN_FIRE, hp: s.player.hp });
+      // the hurt line is told once, on the first loss of the stay; the bar alone falls after that
+      if (second === 1) expect(result.events).toContainEqual({ e: 'hurt', by: 'fire', id: OWN_FIRE, hp: s.player.hp });
+      else expect(result.events).not.toContainEqual(expect.objectContaining({ e: 'hurt' }));
     }
     const last = move(b, s, FLAME, tick + 20_000);
     expect(last.events).toContainEqual({ e: 'hurt', by: 'fire', id: OWN_FIRE, hp: 0 });
