@@ -1,5 +1,5 @@
 /**
- * Three measuring switches, off by default, for what the GPU split could not name (`?hold=nofootrow,nopools,fogflat`, with the other `hold=` levers of painted.ts's header). A player never sets them, and
+ * Measuring switches, off by default, for what the GPU split could not name (`?hold=nofootrow,nopools,fogflat,groundflat,waterstale`, with the other `hold=` levers of painted.ts's header). A player never sets them, and
  * a build with none set draws exactly what it drew before they existed.
  *
  * - `nofootrow`: nothing whose depth is a foot's row is drawn: the painted pieces, the woods' trees, the kit's props, people, creatures and her, and what is laid at their rows with them (strips in front of
@@ -9,6 +9,11 @@
  *   the fires and lamps burn on without lighting the ground, and the lamps' added light (light-layer.ts) stays. Set it from the page's query, not in a running page.
  * - `fogflat`: the lit fog without its drifting noise: one even bank value in its place, the rest of its shader and its quads as they are. What is saved is the noise's twelve texture reads a pixel and their sums, the most that
  *   working the noise out once a block could save. The fog looks even under it; `nofog` takes the whole fog off. The program is made with the quad, so set it from the page's query.
+ * - `groundflat`: a streamed land's ground units drawn unlit, without their relief, the light's loop or the meadow's program: each pixel is the plate's own colour, so the picture is wrong (too bright or too dark
+ *   for the hour). What is saved is the most a ground lit once and kept (one read a pixel, no light) could save, plus the meadow's bend at the meadow (`grass` alone measures that). Set it from the page's query.
+ * - `waterstale`: the still water's cell route (#1484) works its cells out into the two targets on the first frame only; after that the targets are neither cleared, drawn nor rendered, and the quads that show them
+ *   read what is left there, placed as every frame. The water stands still and goes wrong as the view moves. What is saved is the per-frame shader, the clears and the targets' framebuffers: the most any bake of
+ *   the shader could save (`nowater` takes the whole water, the quads that show it and the shadows' copies too). No effect under `hold=nocellwater`.
  */
 export const ROWS_LEVER = 'nofootrow';
 export const POOLS_LEVER = 'nopools';
@@ -38,6 +43,15 @@ export class FootRows {
 
 /** The lights the night pool is given: all of them, or none under `hold=nopools`. */
 export const poolLightsUnder = <L>(hold: ReadonlySet<string>, lights: readonly L[]): readonly L[] => (hold.has(POOLS_LEVER) ? [] : lights);
+
+export const GROUND_FLAT_LEVER = 'groundflat';
+export const WATER_STALE_LEVER = 'waterstale';
+
+/** Whether a streamed land's ground unit is drawn lit (and with the meadow's program): yes, unless `hold=groundflat`. */
+export const groundLit = (hold: ReadonlySet<string>): boolean => !hold.has(GROUND_FLAT_LEVER);
+
+/** Whether the still water's cells are worked out this frame: always, except under `hold=waterstale` once they have been once. */
+export const cellsDue = (stale: boolean, drawnOnce: boolean): boolean => !stale || !drawnOnce;
 
 export const FOG_FLAT_LEVER = 'fogflat';
 /** The bank value that stands for the noise: between the two ends the shader's banks are cut at (painted.ts `fogBank`), so the fog is drawn at about half its strength and its later sums still run. */
