@@ -5276,6 +5276,8 @@ export class WorldScene extends Phaser.Scene {
     if (app.painted) {
       this.pool ??= new PaintedPool(this, DEPTH.glow);
       this.pool.noContact = app.painted.hold.has('nocontact');
+      this.pool.oldBox = app.painted.hold.has('oldbox');
+      this.pool.oldContact = app.painted.hold.has('oldcontact');
       this.pool.noHerShade = app.painted.hold.has('noherpool');
       this.pool.noPieceShade = app.painted.hold.has('nopiecepool');
       this.pool.noRim = app.painted.hold.has('norim');

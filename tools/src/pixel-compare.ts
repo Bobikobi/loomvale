@@ -333,16 +333,30 @@ export interface Args {
 
 const USAGE = 'usage: pnpm pixel:compare --a <dist> --b <dist> [--frames 30] [--scenes a,b,c] [--control | --controls N] [--freeze] [--clock] [--hold wind,air,...] [--b-hold fullwater] [--bisect] [--out DIR] [--max-load N]';
 
-/** The levers the page's `hold=` knows: every name a `hold.has('...')` of the game's source asks for. */
+/**
+ * The levers the page's `hold=` knows: every name a `hold.has('...')` of the game's source asks for, and every name it asks for through a constant (`this.hold.has(ROWS_LEVER)`,
+ * `holdOf(query).has(NO_LIT_PAIRS)` with `const ROWS_LEVER = 'nofootrow'`), and the values of hold-levers.ts's `REMOVES` (asked for as `REMOVES[layer]`).
+ * A line that mentions `hold` and asks `.has(CONSTANT)` counts when the constant is a lowercase word in the source.
+ */
 export function knownHolds(srcDir = resolve(fileURLToPath(import.meta.url), '../../../game/src')): Set<string> {
   const names = new Set<string>();
+  const consts = new Map<string, string>();
+  const asked = new Set<string>();
   const walk = (dir: string): void => {
     for (const e of readdirSync(dir, { withFileTypes: true })) {
       if (e.isDirectory()) walk(join(dir, e.name));
-      else if (e.name.endsWith('.ts')) for (const m of readFileSync(join(dir, e.name), 'utf8').matchAll(/\bholds?\.has\('([a-z0-9]+)'\)/g)) names.add(m[1]!);
+      else if (e.name.endsWith('.ts')) {
+        const text = readFileSync(join(dir, e.name), 'utf8');
+        for (const m of text.matchAll(/\bholds?\.has\('([a-z0-9]+)'\)/g)) names.add(m[1]!);
+        for (const m of text.matchAll(/\bconst ([A-Z][A-Z0-9_]*)(?::[^=\n]+)? = '([a-z0-9]+)'/g)) consts.set(m[1]!, m[2]!);
+        for (const line of text.split('\n')) if (/hold/i.test(line)) for (const m of line.matchAll(/\.has\(([A-Z][A-Z0-9_]*)\)/g)) asked.add(m[1]!);
+        const removes = /\bconst REMOVES = \{([^}]*)\}/.exec(text);
+        if (removes) for (const m of removes[1]!.matchAll(/'([a-z0-9]+)'/g)) names.add(m[1]!);
+      }
     }
   };
   walk(srcDir);
+  for (const id of asked) if (consts.has(id)) names.add(consts.get(id)!);
   return names;
 }
 

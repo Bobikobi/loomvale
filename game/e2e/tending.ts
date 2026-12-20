@@ -1,6 +1,6 @@
 /**
  * Proves a fire anywhere outside the town (NEXT 21b) in a real phone-sized browser: the long night is taken from
- * Maru, and the hearth by his door burns a whole first night without meeting it. Out past the last house a fire of
+ * Maru. Out past the last house a fire of
  * one's own is built from two logs, seen through its four flame stages while the clock is moved, fed through the
  * night, warned of once, and met at dawn; a build inside the bank wolf's round and during a chase is refused and
  * keeps the logs, and a chase that reaches the fire's ring ends there. A second character lets the fire go out after
@@ -27,7 +27,6 @@ const TYPES: Record<string, string> = {
 };
 
 const QUEST = 'core/the-long-night';
-const HEARTH = 'core/elder-hearth';
 const LOG = 'core/log';
 /** The painted valley's east meadow: BUILD stands 15 tiles out of the town square, open wild ground on level 0 with its fire's ring watched by no wolf; STAND is east of it. (32,9) of the older map is a solid bank on the V1 valley, and row 9 climbs to level 1 at x 36. */
 const BUILD = [33, 11];
@@ -88,7 +87,6 @@ const IN_PAGE = `
 window.__tend = (() => {
   const g = () => window.__game;
   const OWN = 'own';
-  const HEARTH = ${JSON.stringify(HEARTH)};
   const LOG = ${JSON.stringify(LOG)};
   const near = (a, b) => Math.max(Math.abs(a[0] - b[0]), Math.abs(a[1] - b[1])) <= 1;
   // every dialogue box that shows the running-low warning, counted once per box
@@ -146,18 +144,6 @@ window.__tend = (() => {
         if ((dx || dy) && w.canWalk(s, t[0], t[1])) return t;
       }
       throw new Error('no tile beside Maru');
-    },
-    /** A walkable tile beside the hearth by Maru's door. */
-    hearthSpot() {
-      const s = g().session, w = g().world, b = g().bundle;
-      const p = b.map.props.find((x) => x.id === HEARTH);
-      for (const [dx, dy] of [[0, 1], [1, 0], [-1, 0], [0, -1]]) {
-        const x = p.x + dx, y = p.y + dy;
-        // the kernel's feed asks the strict rule: a solid prop's tile (the V1 valley's sign beside the hearth) is no place to stand though the painted walk lets the body by
-        // and a town tile: the grass pocket east of the hearth (14,3) is wild ground, where the night's warning box opens and holds the world (the sign that stood on it is gone, #1575)
-        if (b.map.legend[b.map.ground[y][x]]?.tag === 'town' && w.canWalk(s, x, y) && !b.map.props.some((q) => q.solid && x >= q.x && x < q.x + q.w && y >= q.y && y < q.y + q.h)) return [x, y];
-      }
-      throw new Error('no tile beside the hearth');
     },
     place(x, y, facing) {
       const s = g().session;
@@ -230,21 +216,6 @@ window.__tend = (() => {
       const r = s.act({ t: 'feed', fire, item, at: s.pos });
       g().world.bind(s);
       return r.ok ? 'fed' : r.error;
-    },
-    /** Maru's own hearth keeps the first night: this changes nothing about the long night (NEXT 21b). */
-    keepHearthToDawn(dawn) {
-      const s = g().session;
-      s.pos = this.hearthSpot();
-      s.state.player.at = s.pos;
-      this.setHour(19);
-      const said = [];
-      for (let i = 0; i < 12 && ((s.state.player.fires[HEARTH] || {}).until || 0) < dawn; i++) {
-        const r = this.feed(HEARTH);
-        if (r !== 'fed') { said.push(r); this.setHour(this.hour() + 1); }
-      }
-      g().world.bind(s);
-      window.__hearthSaid = said.join(' / ') + ' (at ' + s.pos.join(',') + ', until ' + ((s.state.player.fires[HEARTH] || {}).until || 0) + ')';
-      return ((s.state.player.fires[HEARTH] || {}).until || 0) >= dawn;
     },
   };
 })();
@@ -477,17 +448,10 @@ async function run(page: Page, url: string): Promise<void> {
   await page.goto(`${url}?debug&rich=none${seedQuery('core/west-bank')}`);
   await page.waitFor(`!!document.querySelector('.title-screen button')`, 'the title screen', 30_000);
 
-  // ---- pass 1: a fire of one's own out in the wild meets the long night; Maru's hearth does not
+  // ---- pass 1: a fire of one's own out in the wild meets the long night (no campfire stands in the town)
   await begin(page, me, 'Tess', 16);
   await page.waitFor(`__tend.tracker().includes('Keep the fire burning until dawn - light it before dusk')`, 'the journal to ask for a fire of one\'s own', 5000);
   if ((await me.prompt()).includes('Build a fire')) throw new Error('Build a fire shows inside the town');
-
-  // the hearth by Maru's door keeps the whole first night: the task is not met by it
-  const dawn = await page.eval<boolean>('__tend.keepHearthToDawn(850000)');
-  if (!dawn) throw new Error(`the hearth did not burn the first night: ${await page.eval<string>('window.__hearthSaid')}`);
-  await me.setHour(5.5);
-  await page.waitFor(`!__tend.tracker().includes('Bring it to')`, 'the long night to stay unmet after the hearth', 5000);
-  await me.snap('hearth-night-unmet');
 
   // a build inside the bank wolf's round is refused and keeps the logs
   await me.setHour(17);
@@ -521,7 +485,7 @@ async function run(page: Page, url: string): Promise<void> {
   if ((await me.logs()) !== watchLogs - 2) throw new Error(`kindling took ${watchLogs - (await me.logs())} logs, not 2`);
   if (!(await me.page.eval<boolean>('__tend.sees()'))) throw new Error('the fire six tiles out of the town is not on the sideways phone screen');
   if ((await me.stage()) !== 'full') throw new Error(`the new fire is ${await me.stage()}, not full`);
-  // the hearth's feed toasts fade before a stage is read: no old clock is caught in the capture
+  // the feed toasts fade before a stage is read: no old clock is caught in the capture
   await page.waitFor(`__tend.toasts().length === 0`, 'the older toasts to fade', 12_000);
   await me.snap('flame-full');
 
