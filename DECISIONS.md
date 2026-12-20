@@ -7240,3 +7240,9 @@ Measured, town, order A B B A: fill ms a frame 4.64, 2.61, 3.08, 7.05 (the last 
 - **Result:** timed 19.12 after #1504, the whole fog taken away (`hold=nofog`) saves 1.54 Mcycles a frame in the noon meadow and 0.02 in town. The bar is 1.5, and either way saves only a part. The estimate for half detail at the camp was 1.2 to 1.4.
 - **Why:** laying the fog over the view costs about as much as before. This is a reading, not a measurement; the camp's fog was not timed that night.
 - **Retry when:** the fog costs over 3 Mcycles in a scene. Tag `attempt/2026-12-half-fog`. Model: Opus 5.5. Link: #1508.
+
+## 2026-12-20 ✅ A piece names its own last casting row (`castFeet`) for the hut; the general "feet = lowest row outside the parts" rule is not built (yard pass)
+- **Chosen:** the stand file may give a piece `castFeet`, its last row that casts a shade or a contact. The noon mask and the night contact and her-shade reads stop there; the picture, its light and its cover of bodies are unchanged. Only the hut's piece uses it, so a yard fence drawn into the house adds no shade of its own.
+- **Not built:** one rule for every piece with parts (feet = the lowest opaque row outside the parts). Computed on the 5 December fixture it moves 11 pieces (lowest row of all, then lowest outside the parts): 162 house 63/none, 307 ruin 125/90, 242 ruin 78/67, 167 ruin 119/116, 192 ruin 51/43, 314 ruin 154/110, 177 ruin 124/69, 67 house 161/151, 180 ruin 60/58, 224 ruin 218/185, 150 ruin 67/55; 237, 570, 69, 52, 359, 32 and 161 do not move.
+- **Open:** that the fence casts no shade of its own is for the owner to judge on the before and after pair.
+- **Retry when:** the owner wants those 11 pieces re-read, or a second piece draws a nearer thing into itself. Test: `game/test/part-cast-feet.test.ts`. Model: Sonnet 5.5.

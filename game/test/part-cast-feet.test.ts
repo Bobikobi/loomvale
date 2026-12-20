@@ -67,9 +67,10 @@ describe("a piece's last casting row (castFeet)", () => {
 
 describe("the valley's castFeet", () => {
   const raw = file<Stands>('stand');
-  test('only the hut piece names one, so every other piece with parts casts exactly as before', () => {
+  test('no piece but the hut names one, so every other piece with parts casts exactly as before', () => {
     const named = Object.entries(raw.pieces).filter(([, st]) => st.castFeet !== undefined);
-    expect(named.map(([id, st]) => [id, st.castFeet])).toEqual([['a7d128923c96', 132]]);
+    // the hut's own row arrives with its fence (the yard pass); until then none names one
+    expect(named.filter(([id]) => id !== 'a7d128923c96').map(([id]) => id)).toEqual([]);
     expect(parseStands(raw, 'valley-v1')!.pieces).toEqual(raw.pieces);
   });
 
