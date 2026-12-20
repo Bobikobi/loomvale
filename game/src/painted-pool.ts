@@ -391,6 +391,22 @@ export class PaintedPool {
     return this.images[0]?.visible ? this.lastLights.length : 0;
   }
 
+  /** A sprite switched how it takes the hour. Drop fills for its sheet, including cached poses off screen. */
+  invalidateSheetLighting(sheet: string): void {
+    const prefix = `${sheet}#`;
+    for (let slot = 0; slot < this.casterSlot.length; slot++) {
+      if (!this.casterSlot[slot]?.startsWith(prefix)) continue;
+      const ct = this.casterTex[slot];
+      if (!ct) continue;
+      // `place` and `full` go too: a raster laid while the sheet's glow, glass or colour maps were not all there would else be taken back as it was (rasterFor, fillCaster)
+      ct.shown = undefined;
+      ct.coveredBase = undefined;
+      ct.place = undefined;
+      ct.full = undefined;
+      this.drawn = '';
+    }
+  }
+
   /** The passes laid over the scene (B16: each is a blend over the whole frame while it is visible). */
   get passes(): readonly Phaser.GameObjects.Image[] {
     return this.images;
