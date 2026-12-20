@@ -10,6 +10,14 @@
     "width": 41,
     "height": 30,
     "frame": 2,
+    "retired_fires": [
+      {
+        "id": "core/elder-hearth",
+        "x": 13,
+        "y": 3,
+        "last_content": "0.1.22"
+      }
+    ],
     "legend": {
       ".": {
         "sprite": "core/base-kit:tiles/grass",
