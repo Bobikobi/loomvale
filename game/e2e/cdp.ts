@@ -189,8 +189,8 @@ export class Browser {
 
   async newPage(viewport: Viewport): Promise<Page> {
     const res = await fetch(`http://127.0.0.1:${this.port}/json/new?about:blank`, { method: 'PUT' });
-    const target = (await res.json()) as { webSocketDebuggerUrl: string };
-    const page = await Page.connect(target.webSocketDebuggerUrl);
+    const target = (await res.json()) as { id?: string; webSocketDebuggerUrl: string };
+    const page = await Page.connect(target.webSocketDebuggerUrl, target.id === undefined ? undefined : `http://127.0.0.1:${this.port}/json/close/${target.id}`);
     await page.init(viewport);
     return page;
   }
@@ -245,7 +245,11 @@ export class Page {
   /** the warp's gain in this page's clock so far, ms (WARP) */
   private gainSeen = 0;
 
-  private constructor(private readonly ws: WebSocket) {
+  private constructor(
+    private readonly ws: WebSocket,
+    /** Chrome's address that closes this page's tab: a tab left open keeps drawing its game and shares the runner with the next page (public #1608). */
+    private readonly closeTab?: string,
+  ) {
     ws.addEventListener('message', (ev) => {
       const msg = JSON.parse(String(ev.data)) as { id?: number; method?: string; params?: Record<string, unknown>; result?: unknown; error?: { message: string } };
       if (msg.id !== undefined) {
@@ -259,10 +263,10 @@ export class Page {
     });
   }
 
-  static connect(url: string): Promise<Page> {
+  static connect(url: string, closeTab?: string): Promise<Page> {
     const ws = new WebSocket(url);
     return new Promise((resolve, reject) => {
-      ws.addEventListener('open', () => resolve(new Page(ws)));
+      ws.addEventListener('open', () => resolve(new Page(ws, closeTab)));
       ws.addEventListener('error', () => reject(new Error(`could not connect to ${url}`)));
     });
   }
@@ -494,7 +498,9 @@ export class Page {
     return `data:image/png;base64,${r.data}`;
   }
 
+  /** Ends the page: the socket and the tab, so the next page of the run is the only game Chrome draws. The blank tab Chrome starts with stays, so Chrome stays up. */
   close(): void {
     this.ws.close();
+    if (this.closeTab !== undefined) void fetch(this.closeTab).catch(() => undefined);
   }
 }
