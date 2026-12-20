@@ -1,6 +1,6 @@
 {
  "generated_by": "pnpm valley:angles",
- "summary": "valley angles: 55 sprites, 3 measured (4 of 273 placements), 1 outside 24-36 degrees, 0 unclassified",
+ "summary": "valley angles: 55 sprites, 3 measured (3 of 272 placements), 1 outside 24-36 degrees, 0 unclassified",
  "range": {
   "lo": 24,
   "hi": 36,
@@ -8,11 +8,11 @@
  },
  "measured": {
   "sprites": 3,
-  "placed": 4
+  "placed": 3
  },
  "total": {
   "sprites": 55,
-  "placed": 273
+  "placed": 272
  },
  "by_class": {
   "upright-organic": {
@@ -37,7 +37,7 @@
   },
   "flat-round": {
    "sprites": 3,
-   "placed": 4
+   "placed": 3
   },
   "boxy": {
    "sprites": 3,
@@ -345,7 +345,7 @@
    "kinds": [
     "prop"
    ],
-   "placed": 2,
+   "placed": 1,
    "class": "flat-round",
    "pitch": 20.9,
    "band": 6,

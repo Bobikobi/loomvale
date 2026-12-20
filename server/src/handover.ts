@@ -118,7 +118,7 @@ export function replayOpening(bundle: Bundle, upload: OpeningUpload, timeMaxMs =
       if (!walk) return `step ${index} walks further than the time allows`;
       ({ at: movementAt, creditMs, leg } = walk);
     }
-    const result = step(bundle, state, a, tick, { validateTravel: true });
+    const result = step(bundle, state, a, tick, { validateTravel: true, replay: true });
     if (!result.ok) return `step ${index} does not play: ${result.error}`;
     if (a.t === 'start') {
       // the credit starts with the character, as `createPlayerRecord` starts it for an account

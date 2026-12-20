@@ -2893,6 +2893,24 @@ export const MapBody = Type.Object(
         },
       ),
     ),
+    retired_fires: Type.Optional(
+      Type.Array(
+        Type.Object(
+          {
+            id: Id,
+            x: Int(0, 1023),
+            y: Int(0, 1023),
+            last_content: Type.String({ minLength: 1, maxLength: 40, description: 'The last release whose map had the fire as a prop, e.g. "0.1.22". Display only: the kernel never reads it.' }),
+          },
+          { additionalProperties: false },
+        ),
+        {
+          maxItems: 50,
+          description:
+            'Fire props that left the map (DECISIONS.md, 2026-12-20): a logged `feed` on one of these ids is played again as it was, with the same wood spent and the same burn, so an opening or an account that fed it still replays. A live `feed` on it is refused (there is no fire there), and a retired id is never given to a new prop.',
+        },
+      ),
+    ),
     stones: Type.Optional(
       Type.Object(
         {
