@@ -93,6 +93,7 @@ function lampRun(refreshBeforeFirstFill: boolean) {
   const { pool, canvas, stamped } = renderRig();
   let mapsReady = false;
   const world = Object.assign(Object.create(WorldScene.prototype) as {
+    night: number;
     refreshFires(session: object): void;
     poolCasters(lights: readonly PoolLight[]): PoolCaster[];
   }, {
@@ -118,7 +119,14 @@ function lampRun(refreshBeforeFirstFill: boolean) {
   const final = bodyPixels();
   expect(posts.every((p) => p.lighting)).toBe(true);
   expect(pool.lastLights.map((l) => l.kind)).toEqual(['lamp', 'lamp']);
-  return { first, final, redraws: pool.counters.redraw, fills: pool.counters.fill };
+  const toDay = () => {
+    const before = { redraw: pool.counters.redraw, kept: pool.counters.casterKept };
+    world.night = 0;
+    refresh();
+    draw();
+    return { redrawn: pool.counters.redraw - before.redraw, kept: pool.counters.casterKept - before.kept, lit: posts.map((p) => p.lighting) };
+  };
+  return { first, final, redraws: pool.counters.redraw, fills: pool.counters.fill, toDay };
 }
 
 test('both ruins posts end with the same night lighting when the maps arrive on either side of the fire refresh', () => {
@@ -130,4 +138,12 @@ test('both ruins posts end with the same night lighting when the maps arrive on 
   expect(readyBeforeFill.redraws).toBe(1);
   expect(readyAfterRefresh.redraws).toBe(2);
   expect(readyAfterRefresh.fills).toBe(readyBeforeFill.fills);
+});
+
+test('a post that switches back to the day lighting is filled again, not kept as the night made it', () => {
+  const run = lampRun(true);
+  const day = run.toDay();
+  expect(day.lit).toEqual([false, false]);
+  expect(day.redrawn).toBe(1);
+  expect(day.kept).toBe(0);
 });

@@ -7159,7 +7159,9 @@ Measured, town, order A B B A: fill ms a frame 4.64, 2.61, 3.08, 7.05 (the last 
 ## 2026-12-19 ✅ The ruins lamp posts refill when their lighting mode changes (#1531)
 - A post could take its first pool texture before the fire refresh sent it through the hour's light. That texture was kept after the switch, even though its brightness was calculated for a different base.
 - The switch now invalidates fills for the sprite's sheet and the pool's draw key. The ground's lamp schedule still lights both ruins pools fully at 22:30, with no new work on steady frames.
-- The regression exercises both ruins posts at 22:30 with the maps arriving before or after the first refresh.
+- The invalidation also drops the kept raster's place and full mask, so a raster laid before the glow, glass or colour maps were all there is laid again. It matches the whole sheet, so at dusk every post of the sheet is refilled once.
+- The regression exercises both ruins posts at 22:30 with the maps arriving before or after the first refresh, and the switch back to the day.
+
 ## 2026-12-20 ❌ A night shadow cast for less work, and more of the made ones kept, is not landed: no saving holds on the timed run (track #1204, #1520)
 - **Tried:** a cast 0.42 -> 0.25 ms offline and the made shadows kept in more places; pixels town night 0 px, camp with a fire 24 px in the first frame (develop against itself also up to 24).
 - **Result:** timed run 19-20.12, 3 runs each, main p50: woods 16.5-17.8 ms base, 18.2-19.2 change (runs apart, slower); camp and town 0.3 saved, inside the spread.

@@ -398,8 +398,11 @@ export class PaintedPool {
       if (!this.casterSlot[slot]?.startsWith(prefix)) continue;
       const ct = this.casterTex[slot];
       if (!ct) continue;
+      // `place` and `full` go too: a raster laid while the sheet's glow, glass or colour maps were not all there would else be taken back as it was (rasterFor, fillCaster)
       ct.shown = undefined;
       ct.coveredBase = undefined;
+      ct.place = undefined;
+      ct.full = undefined;
       this.drawn = '';
     }
   }
