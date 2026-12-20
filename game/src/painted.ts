@@ -2811,10 +2811,16 @@ export class PaintedMount {
     tmp.height = m.h;
     this.coverTmp = tmp;
     this.coverData = new Uint8ClampedArray(m.w * m.h * 4);
+    // a cover laid again (a streamed land's) leaves no image of the old one behind
+    for (const old of [this.coverImg, ...this.coverCuts]) {
+      if (!old) continue;
+      w.noCast.delete(old);
+      old.destroy();
+    }
     const img = w.add.image(x, y, key).setOrigin(0).setScale(COVER.half / ART).setDepth(0.52).setBlendMode(Phaser.BlendModes.MULTIPLY).setVisible(false);
     w.noCast.add(img);
     this.coverImg = img;
-    for (const c of this.coverCuts) c.destroy();
+    // the cuts' corners are whole cells at COVER.half / ART (a half) world units a cell: exact in floating point, so two cuts that meet share their edge to the bit, no seam
     this.coverCuts = coverRects(m.wood, m.w, m.h).map(([cx, cy, cw, ch], n) => {
       tex.add(`r${n}`, 0, cx, cy, cw, ch);
       const cut = w.add.image(x + (cx * COVER.half) / ART, y + (cy * COVER.half) / ART, key, `r${n}`).setOrigin(0).setScale(COVER.half / ART).setDepth(0.52).setBlendMode(Phaser.BlendModes.MULTIPLY).setVisible(false);
@@ -2833,7 +2839,8 @@ export class PaintedMount {
     if (!img || !m || !tex || !tmp || !data) return;
     const d = this.castSun(minute);
     const on = d.up && !this.hold.has('nocover') && !this.hold.has('nocovershade') && !this.hold.has('shadow');
-    const whole = this.hold.has('fullcover') || this.coverCuts.length === 0;
+    // no cut: no wood, nothing to draw (the whole image is drawn only under the lever)
+    const whole = this.hold.has('fullcover');
     img.setVisible(on && whole);
     for (const c of this.coverCuts) c.setVisible(on && !whole);
     if (!on) return;

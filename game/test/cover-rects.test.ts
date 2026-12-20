@@ -22,16 +22,18 @@ describe('coverRects', () => {
     const rects = coverRects(wood, w, h);
     const owner = new Int32Array(n).fill(-1);
     let area = 0;
+    let twice = 0;
     for (const [k, [x, y, rw, rh]] of rects.entries()) {
       // each inside one block
       expect(Math.floor(x / COVER_BLOCK)).toBe(Math.floor((x + rw - 1) / COVER_BLOCK));
       expect(Math.floor(y / COVER_BLOCK)).toBe(Math.floor((y + rh - 1) / COVER_BLOCK));
       for (let yy = y; yy < y + rh; yy++) for (let xx = x; xx < x + rw; xx++) {
-        expect(owner[yy * w + xx]).toBe(-1);
+        if (owner[yy * w + xx] !== -1) twice++;
         owner[yy * w + xx] = k;
       }
       area += rw * rh;
     }
+    expect(twice).toBe(0);
     const m = { w, h, cfg: COVER, wood, ray };
     const out = new Uint8ClampedArray(n * 4);
     let shaded = 0;
@@ -49,6 +51,22 @@ describe('coverRects', () => {
     expect(shaded).toBeGreaterThan(0);
     // the rectangles hold well under the whole image (the share of its pixels the GPU still draws)
     expect(area / n).toBeLessThan(0.9);
-    console.info(`cover rects: ${rects.length}, ${((100 * area) / n).toFixed(1)}% of the image`);
+  });
+
+  it('holds the reach of wood at a block\'s edge and at the grid\'s corners, and nothing farther', () => {
+    const w = 100;
+    const h = 70;
+    for (const [x, y] of [[31, 31], [32, 32], [0, 0], [99, 69], [63, 5], [64, 40]] as [number, number][]) {
+      const wood = new Uint8Array(w * h);
+      wood[y * w + x] = 255;
+      const inside = new Uint8Array(w * h);
+      for (const [rx, ry, rw, rh] of coverRects(wood, w, h, 3, 32)) for (let yy = ry; yy < ry + rh; yy++) for (let xx = rx; xx < rx + rw; xx++) inside[yy * w + xx]++;
+      for (let yy = 0; yy < h; yy++) {
+        for (let xx = 0; xx < w; xx++) {
+          const near = Math.abs(xx - x) <= 3 && Math.abs(yy - y) <= 3;
+          expect([xx, yy, inside[yy * w + xx]]).toEqual([xx, yy, near ? 1 : 0]);
+        }
+      }
+    }
   });
 });
