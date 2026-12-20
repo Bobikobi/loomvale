@@ -119,6 +119,22 @@ describe("the valley's stand file", () => {
       expect(over(x, y, foot - 6)).toBe(true);
       expect(over(x, y, foot + 6)).toBe(false);
     });
+
+    // the fence is drawn into the house piece but throws no shade and no contact of its own: its parts say cast false, so on the last row the house's walls reach (132) the columns
+    // of post 2 (x 50-58) and of the rail and posts 3 and 4 (x 70-99) are the fence's, and the house's own pixels there (x 104-107) are not
+    const flagged = (st.parts ?? []).filter((p) => p.cast === false).map((p) => p.box);
+    const covered = (x: number, y: number): boolean => flagged.some((b) => x >= b[0] && x <= b[2] && y >= b[1] && y <= b[3]);
+    test('the fence casts nothing: post 2, the rail, posts 3 and 4 are flagged, the house and the table are not', () => {
+      for (let x = 50; x <= 58; x++) expect(covered(x, 132), `x ${x}`).toBe(true);
+      for (let x = 70; x <= 99; x++) expect(covered(x, 132), `x ${x}`).toBe(true);
+      for (const x of [72, 75, 78]) expect(covered(x, 147), `post 3 foot ${x}`).toBe(true);
+      for (const x of [93, 96, 99]) expect(covered(x, 149), `post 4 foot ${x}`).toBe(true);
+      for (let x = 104; x <= 107; x++) expect(covered(x, 132), `x ${x}`).toBe(false);
+      for (let x = 118; x <= 121; x++) expect(covered(x, 130), `x ${x}`).toBe(false);
+      // the barrel and the table's east leg keep their own shade
+      expect(covered(40, 90)).toBe(false);
+      expect(covered(110, 120)).toBe(false);
+    });
   });
 });
 
