@@ -80,13 +80,15 @@ try {
 
   const raw = page as unknown as { send<T>(m: string, p?: object): Promise<T> };
   const rows: unknown[] = [];
+  /** Maru's feet point in clip pixels (1920 x 1080), read from the camera by the frame check: the gate's fixed_subjects */
+  let feet: number[] = [];
   let n = 0;
   const state = `(() => { const w = __game.world, p = w.player, o = {}; for (const a of w.alive) o[a.mind.id] = { move: a.mind.move, view: a.mind.view, flip: a.mind.flip, frame: a.mind.frame, tiles: Math.hypot((p.x - a.x) / 16, (p.y - (a.y - 8)) / 16) }; return { clock: w.clockMs, o }; })()`;
   /** Hold for `secs` seconds of game time, one screenshot a step. */
   const hold = async (label: string, secs: number) => {
     for (let i = 0; i < Math.round(FPS * secs); i++) {
       await page.eval(`window.__step(${dt})`);
-      if (i % 15 === 0) { const f = await page.eval<number[]>(`(() => { const w = __game.world, c = w.cameras.main, a = w.alive[0]; return [(a.x - c.worldView.x) * c.zoom / c.width, (a.y - c.worldView.y) * c.zoom / c.height]; })()`); if (!(f[0]! > 0.2 && f[0]! < 0.8 && f[1]! > 0.2 && f[1]! < 0.8)) throw new Error(`${label}: the person is outside the middle 60% of the frame (${f.map((v) => v.toFixed(2)).join(', ')}): the camera is not on them`); }
+      if (i % 15 === 0) { const f = await page.eval<number[]>(`(() => { const w = __game.world, c = w.cameras.main, a = w.alive[0]; return [(a.x - c.worldView.x) * c.zoom / c.width, (a.y - c.worldView.y) * c.zoom / c.height]; })()`); feet = [Math.round(f[0]! * 1920), Math.round(f[1]! * 1080)]; if (!(f[0]! > 0.2 && f[0]! < 0.8 && f[1]! > 0.2 && f[1]! < 0.8)) throw new Error(`${label}: the person is outside the middle 60% of the frame (${f.map((v) => v.toFixed(2)).join(', ')}): the camera is not on them`); }
       rows.push({ label, ...(await page.eval<object>(state)) as object });
       const r = await raw.send<{ data: string }>('Page.captureScreenshot', { format: 'jpeg', quality: 95 });
       writeFileSync(join(out, 'frames', `${String(n++).padStart(5, '0')}.jpg`), Buffer.from(r.data, 'base64'));
@@ -118,7 +120,7 @@ try {
   }
   writeFileSync(join(out, 'take.json'), JSON.stringify({ fps: FPS, dt, renderer: rend, stands, frames: n, rows }));
   // the render meta for clip:gate: no body walks in this take; the camera and the scale are the game's own numbers (ring.ts SQUASH, object-sizes.ts townPersonFactor), not typed
-  writeFileSync(join(out, 'meta.json'), JSON.stringify({ body: 'none', elev_deg: (Math.asin(SQUASH) * 180) / Math.PI, art_px_scale: 1 /* the kit's native sheets (KIT_ART_PX); a person's factor is a fit on top */, compare: 'today: the elder and the trader as stills with a breath and a blink', view: 'front' }, null, 1));
+  writeFileSync(join(out, 'meta.json'), JSON.stringify({ body: 'none', fixed_subjects: PEOPLE.slice(0, 1).map(([who]) => ({ name: who.toLowerCase(), x: feet[0], y: feet[1] })), elev_deg: (Math.asin(SQUASH) * 180) / Math.PI, art_px_scale: 1 /* the kit's native sheets (KIT_ART_PX); a person's factor is a fit on top */, compare: 'today: the elder and the trader as stills with a breath and a blink', view: 'front' }, null, 1));
   try { execFileSync('ffmpeg', ['-y', '-loglevel', 'error', '-framerate', String(FPS), '-i', join(out, 'frames', '%05d.jpg'), '-c:v', 'libx264', '-pix_fmt', 'yuv420p', '-crf', '14', join(out, 'clip.mp4')]); } catch (e) { console.log('ffmpeg failed', String(e).slice(0, 200)); }
   console.log('done', n, 'frames', 'errors', JSON.stringify(page.errors.slice(0, 5)));
 } finally { await browser.close(); server.close(); }
