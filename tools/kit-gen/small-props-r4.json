@@ -1,0 +1,34 @@
+{
+ "note": "Fourth round: the ring is as wide as the painting's own fire ring (51 art px, the manager 19.12 23:05).",
+ "entries": [
+  {
+   "name": "campfire_lit_r4",
+   "ref": "props/campfire_lit",
+   "what": "burning campfire in a ring of stones",
+   "width": 51,
+   "height": 32,
+   "anchor": "bottom",
+   "style": "rich",
+   "ramps": [
+    "grey",
+    "fire",
+    "wood"
+   ],
+   "detail": "seen from a low camera, so the ring of stones is a FLAT wide ellipse lying on the ground, exactly twice as wide as it is tall (the ring of stones alone is about 51 wide and 25 tall), never a circle; fourteen plain round grey stones, each one its own lump; three short crossed logs inside it, and one small upright flame of plain yellow and orange rising from the logs about 7 pixels above the back stones, its tip the highest point; NOTHING under it: no soil, no moss, no grass mat, no shadow, no dark base."
+  },
+  {
+   "name": "campfire_unlit_r4",
+   "ref": "props/campfire_unlit",
+   "what": "cold campfire in a ring of stones",
+   "width": 51,
+   "height": 26,
+   "anchor": "bottom",
+   "style": "rich",
+   "ramps": [
+    "stone",
+    "bark"
+   ],
+   "detail": "seen from a low camera, so the ring of stones is a FLAT wide ellipse lying on the ground, exactly twice as wide as it is tall (the ring of stones alone is about 51 wide and 25 tall), never a circle; fourteen plain round grey stones, each one its own lump; three short charred logs lying crossed inside it, no flame; NOTHING under it: no soil, no moss, no grass mat, no shadow, no dark base."
+  }
+ ]
+}
