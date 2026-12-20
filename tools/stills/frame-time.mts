@@ -54,7 +54,7 @@ try {
     s.pos = [35, 11]; s.state.player.at = [35, 11]; s.facing = 'down';
     const day = g.bundle.params.day_length_ms, q = Math.floor(day / 2);
     let t = s.tick - ((s.tick + q) % day) + Math.round((${hour} / 24) * day); if (t < s.tick) t += day; s.tick = t;
-    s.state.player.fires = s.state.player.fires || {}; s.state.player.fires['core/elder-hearth'] = { lit: s.tick - 1000, until: s.tick + 10 * day };
+    s.state.player.own = { lit: s.tick - 1000, until: s.tick + 10 * day, at: [36, 11], log: 100000 };
     g.world.bind(s);
     return true; })()`);
   for (let i = 0; i < 20; i++) { if (!(await page.eval<boolean>('!!document.querySelector(".dialog")'))) break; await page.press('Enter'); await sleep(100); }

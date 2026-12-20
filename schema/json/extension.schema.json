@@ -25380,7 +25380,7 @@
                     },
                     "ramps": {
                       "minItems": 1,
-                      "maxItems": 6,
+                      "maxItems": 8,
                       "description": "The ramps of this kit the sprite draws in, in order. The outline is the one-pixel ink line #1b1a2e on every sprite, whatever the ramps. A sprite that names none uses the core palette only.",
                       "type": "array",
                       "items": {
@@ -25401,6 +25401,41 @@
                           "type": "number"
                         }
                       ]
+                    },
+                    "grip": {
+                      "additionalProperties": false,
+                      "type": "object",
+                      "required": [
+                        "point",
+                        "rest_deg"
+                      ],
+                      "properties": {
+                        "point": {
+                          "description": "Where the hand grips this picture, in frame pixels from the top left.",
+                          "type": "array",
+                          "items": [
+                            {
+                              "minimum": 0,
+                              "maximum": 384,
+                              "type": "integer"
+                            },
+                            {
+                              "minimum": 0,
+                              "maximum": 384,
+                              "type": "integer"
+                            }
+                          ],
+                          "additionalItems": false,
+                          "minItems": 2,
+                          "maxItems": 2
+                        },
+                        "rest_deg": {
+                          "minimum": -180,
+                          "maximum": 180,
+                          "description": "The direction the picture points as drawn, clockwise degrees from right.",
+                          "type": "integer"
+                        }
+                      }
                     },
                     "stride": {
                       "additionalProperties": false,
@@ -25659,6 +25694,37 @@
                             "minItems": 2,
                             "maxItems": 2
                           }
+                        },
+                        "hand_tool": {
+                          "minItems": 1,
+                          "maxItems": 64,
+                          "description": "Completes the hand track for a work tool: one [clockwise angle in degrees from right, layer] per frame, paired with its hand point. Front or behind applies for the whole frame. Left out, no tool is drawn.",
+                          "type": "array",
+                          "items": {
+                            "type": "array",
+                            "items": [
+                              {
+                                "minimum": -180,
+                                "maximum": 180,
+                                "type": "integer"
+                              },
+                              {
+                                "anyOf": [
+                                  {
+                                    "const": "front",
+                                    "type": "string"
+                                  },
+                                  {
+                                    "const": "behind",
+                                    "type": "string"
+                                  }
+                                ]
+                              }
+                            ],
+                            "additionalItems": false,
+                            "minItems": 2,
+                            "maxItems": 2
+                          }
                         }
                       }
                     },
@@ -25835,6 +25901,25 @@
                           "maxItems": 2
                         }
                       }
+                    },
+                    "sign_pivot": {
+                      "description": "The pivot of an isolated, single-frame hanging board, in pixels from the frame’s top-left. For a painted sign, place the board as its own prop with an ID the painting does not claim. The post and arm belong to the fixed scenery. Left out for a fixed picture.",
+                      "type": "array",
+                      "items": [
+                        {
+                          "minimum": 0,
+                          "maximum": 384,
+                          "type": "integer"
+                        },
+                        {
+                          "minimum": 0,
+                          "maximum": 384,
+                          "type": "integer"
+                        }
+                      ],
+                      "additionalItems": false,
+                      "minItems": 2,
+                      "maxItems": 2
                     },
                     "emitters": {
                       "minItems": 1,
@@ -27941,6 +28026,45 @@
                         }
                       }
                     }
+                  }
+                }
+              }
+            },
+            "retired_fires": {
+              "maxItems": 50,
+              "description": "Fire props that left the map (DECISIONS.md, 2026-12-20): a logged `feed` on one of these ids is played again as it was, with the same wood spent and the same burn, so an opening or an account that fed it still replays. A live `feed` on it is refused (there is no fire there), and a retired id is never given to a new prop.",
+              "type": "array",
+              "items": {
+                "additionalProperties": false,
+                "type": "object",
+                "required": [
+                  "id",
+                  "x",
+                  "y",
+                  "last_content"
+                ],
+                "properties": {
+                  "id": {
+                    "pattern": "^[a-z0-9_-]+/[a-z0-9_-]+$",
+                    "maxLength": 80,
+                    "description": "Stable id \"creator/name\": lowercase letters, digits, \"_\" and \"-\". Never reused once merged.",
+                    "type": "string"
+                  },
+                  "x": {
+                    "minimum": 0,
+                    "maximum": 1023,
+                    "type": "integer"
+                  },
+                  "y": {
+                    "minimum": 0,
+                    "maximum": 1023,
+                    "type": "integer"
+                  },
+                  "last_content": {
+                    "minLength": 1,
+                    "maxLength": 40,
+                    "description": "The last release whose map had the fire as a prop, e.g. \"0.1.22\". Display only: the kernel never reads it.",
+                    "type": "string"
                   }
                 }
               }

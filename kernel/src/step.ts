@@ -205,7 +205,7 @@ export type GameEvent =
   | { e: 'fire'; id: string; until: number }
   /** a fire a `tend` step of an open quest keeps went out in the night it was keeping, so that night is lost: once per burn, at the first step at or after its `until` */
   | { e: 'fire_out'; id: string }
-  | { e: 'busy'; verb: string; ms: number }
+  | { e: 'busy'; verb: string; ms: number; tool?: string }
   | { e: 'nothing'; verb: string }
   /** a searchable was looked into: what it holds now, one item per row (empty: nothing here) */
   | { e: 'search'; spot: string; rows: string[] }
@@ -261,6 +261,8 @@ export interface StepOptions {
   validateTravel?: boolean;
   /** Game milliseconds skipped before active play in this step, e.g. when sleeping until dawn. */
   inactiveMs?: number;
+  /** The step is a logged action played again (a replay of an opening or an account): a `feed` on a fire the map retired (`map.retired_fires`) plays as it did then. A live step never sets it. */
+  replay?: boolean;
 }
 
 /** The multiplier on rare and legendary dig chances, in permille: luck, techniques and worn items, inside the power cap. */
@@ -448,6 +450,8 @@ interface Ctx {
   s: State;
   tick: number;
   events: GameEvent[];
+  /** the step plays a logged action again (`StepOptions.replay`) */
+  replay?: boolean;
   /** something took health in this step: only then can zero health be a fall (G33) */
   hurt: boolean;
   /** the player fell in this step (G33) */
@@ -461,7 +465,7 @@ interface Ctx {
 export function step(bundle: Bundle, state: State, action: Action, tick: number, options: StepOptions = {}): StepResult {
   if (!Number.isSafeInteger(tick) || tick < state.tick) return { ok: false, error: 'Time cannot run backwards.' };
   if (state.content !== bundle.tag) return { ok: false, error: 'This save belongs to different game content.' };
-  const ctx: Ctx = { b: bundle, s: structuredClone(state), tick, events: [], hurt: false, fell: false };
+  const ctx: Ctx = { b: bundle, s: structuredClone(state), tick, events: [], hurt: false, fell: false, replay: options.replay === true };
   // Quest reads use the state's clock; advance the clone before an explicit or automatic turn-in reads it.
   ctx.s.tick = tick;
   ctx.s.player.fires ??= {};
@@ -789,7 +793,7 @@ function gather(ctx: Ctx, nodeId: string, at: Tile): void {
     delete node.taken;
   } else node.taken = done + 1;
   s.nodes[nodeId] = node;
-  busy(ctx, 'gather', ms);
+  busy(ctx, 'gather', ms, tool ?? helper);
   gainXp(ctx, verb, unitShare(r.active_ms, r.yield, done));
 }
 
@@ -1021,7 +1025,9 @@ function eat(ctx: Ctx, itemId: string): void {
 function feed(ctx: Ctx, fireId: string, itemId: string, at: Tile): void {
   const { b, s, tick } = ctx;
   const own = fireId === OWN_FIRE ? s.player.own : null;
-  const prop = fireId === OWN_FIRE ? undefined : b.map.props.find((p) => p.id === fireId && p.fire === true);
+  // a fire the map retired stands where it stood, for a logged feed only (`map.retired_fires`): a live feed finds no fire there
+  const retired = ctx.replay === true && fireId !== OWN_FIRE ? b.map.retired_fires?.find((r) => r.id === fireId) : undefined;
+  const prop = fireId === OWN_FIRE ? undefined : b.map.props.find((p) => p.id === fireId && p.fire === true) ?? (retired && { x: retired.x, y: retired.y, w: 1, h: 1 });
   if (own === null && !prop) refuse('There is no fire there.');
   checkAt(ctx, at, own === null ? prop! : { x: own.at[0], y: own.at[1], w: 1, h: 1 });
   if (!burnsAsWood(b, itemId)) refuse('That is not wood.');
@@ -2222,9 +2228,9 @@ function duration(ctx: Ctx, baseMs: number, speed: number): number {
   return ms;
 }
 
-function busy(ctx: Ctx, verb: string, ms: number): void {
+function busy(ctx: Ctx, verb: string, ms: number, tool?: string): void {
   ctx.s.player.busyUntil = ctx.tick + ms;
-  ctx.events.push({ e: 'busy', verb, ms });
+  ctx.events.push({ e: 'busy', verb, ms, ...(tool === undefined ? {} : { tool }) });
 }
 
 function toolTier(ctx: Ctx, itemId: string): number {

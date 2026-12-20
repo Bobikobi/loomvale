@@ -1,5 +1,5 @@
 /**
- * A clip of a fire's breathing pool (LIGHTING.md section 7): the built game at 19:00, the elder's hearth lit, the
+ * A clip of a fire's breathing pool (LIGHTING.md section 7): the built game at 19:00, the player's own fire lit beside the standing tile (no campfire stands in the town), the
  * camera on it, the HUD and the mist hidden, motion on; recorded by the browser's screencast for SECONDS (14) and
  * written as frames with their times, which ffmpeg stitches into an 800 px webm.
  *
@@ -53,7 +53,7 @@ try {
     s.pos = [${px}, ${py}]; s.state.player.at = [${px}, ${py}]; s.facing = 'down'; g.world.bind(s);
     const day = g.bundle.params.day_length_ms, q = Math.floor(day / 2);
     let t = s.tick - ((s.tick + q) % day) + Math.round((${hour} / 24) * day); if (t < s.tick) t += day; s.tick = t;
-    s.state.player.fires = s.state.player.fires || {}; s.state.player.fires['core/elder-hearth'] = { lit: s.tick - 1000, until: s.tick + 10 * day };
+    s.state.player.own = { lit: s.tick - 1000, until: s.tick + 10 * day, at: [${px + 1}, ${py}], log: 100000 };
     g.world.bind(s);
     s.paused = true;
     return { day, rich: g.rich, zoom: g.world.cameras.main.zoom, view: g.world.cameras.main.worldView };

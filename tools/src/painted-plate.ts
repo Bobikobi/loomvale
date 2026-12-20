@@ -17,7 +17,8 @@ export function intersect(a: Rect, b: Rect): Rect {
   return { x, y, w: Math.min(a.x + a.w, b.x + b.w) - x, h: Math.min(a.y + a.h, b.y + b.h) - y };
 }
 
-async function readLayer(read: PaintedReader, layer: StreamLayerMeta): Promise<PNG> {
+/** A unit's layer picture, decoded with its alpha. */
+export async function readLayer(read: PaintedReader, layer: Pick<StreamLayerMeta, 'file'>): Promise<PNG> {
   const bytes = await read(layer.file);
   if (layer.file.endsWith('.png')) return PNG.sync.read(Buffer.from(bytes));
   // Decode the shipped WebP at its native size, with its alpha channel.

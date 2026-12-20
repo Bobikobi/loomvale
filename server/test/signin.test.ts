@@ -647,6 +647,29 @@ describe('the sign-up (NEXT 18 e; CR-49, CR-53)', () => {
     for (const key of keys) expect(key.slice(1).some((word) => word !== 0)).toBe(true);
   });
 
+  test('the sign-up logs which compare kept the opening, or why it was not, with no name and no address in the line', async () => {
+    const info = vi.spyOn(console, 'info').mockImplementation(() => undefined);
+    try {
+      const kept = await ticket();
+      const phone = new LocalPhone(bundle, widenSeed(78));
+      await playOpening(phone, STARTS[1]);
+      expect((await signUp(kept, { ...SIGNUP, opening: phone.upload() })).status).toBe(201);
+      await new Promise<void>((resolve) => server!.close(() => resolve()));
+      server = undefined;
+      const fresh = await ticket();
+      const edited = JSON.parse(phone.upload().state) as { player: { gold: number } };
+      edited.player.gold += 7;
+      const forged = { ...phone.upload(), state: JSON.stringify(edited) };
+      expect((await signUp(fresh, { ...SIGNUP, opening: forged })).status).toBe(201);
+      const lines = info.mock.calls.map((call) => String(call[0]));
+      expect(lines).toContain('sign-up: opening kept (compare: same)');
+      expect(lines).toContain("sign-up: opening not kept: the replay does not land on the phone's state");
+      for (const line of lines) expect(line).not.toMatch(/Tess|@/);
+    } finally {
+      info.mockRestore();
+    }
+  });
+
   test('the opening the phone played comes along: replayed, kept under the server\'s seed, and served as the account\'s game', async () => {
     const w = await ticket();
     const phone = new LocalPhone(bundle, widenSeed(77));
