@@ -17,7 +17,7 @@
  * The pool is the label: the loop creates it (`ensureLabels`); the site does not list these issues yet.
  */
 import { clockOf, MAX_OPEN_CLAIMS } from '../hub/claims';
-import { cappedPush, headCommitDate } from '../hub/feed';
+import { headCommitDate } from '../hub/feed';
 import type { LoopClient } from './github';
 import type { Comment, Issue, PullRequest } from './types';
 
@@ -45,6 +45,23 @@ export interface Take {
 export interface Note {
   issue: number;
   body: string;
+}
+
+/** How far a commit's own date may run ahead of GitHub's `updated_at` before it is taken as a made-up date (clocks differ by seconds, not hours). */
+const SKEW_MS = 3_600_000;
+
+/**
+ * The time a commit counts as work on a claim. A commit's date is typed by its author, and `updated_at` moves with any comment on
+ * the pull request, so cutting a made-up future date down to `updated_at` would let the taker renew the claim by commenting on their
+ * own pull request. A date that runs ahead of `updated_at` by more than the skew is therefore no work at all (null); one inside the
+ * skew is cut to `updated_at`.
+ */
+export function trustedPush(commitDate: string | null, updatedAt: string): string | null {
+  if (!commitDate) return null;
+  const commit = Date.parse(commitDate);
+  const updated = Date.parse(updatedAt);
+  if (Number.isNaN(commit) || Number.isNaN(updated) || commit > updated + SKEW_MS) return null;
+  return commit > updated ? updatedAt : commitDate;
 }
 
 /** The comments of one issue, in the order GitHub gives them, and the newest commit time of the taker's linked pull request, if any. */
@@ -171,8 +188,7 @@ export async function runTakes(run: TakeRun): Promise<number> {
         // an open pull request of the taker that says it closes this issue; a mention, or somebody else's pull request, is not work on it
         if (pr.state !== 'open' || pr.user?.login.toLowerCase() !== cur.login.toLowerCase() || !closesIssue(pr.body, issue.number)) continue;
         const commit = await headCommitDate(run.client, run.repository, pr.head?.sha);
-        // the commit's own date is typed by its author: cut to GitHub's updated_at, as the feed does
-        const when = commit ? cappedPush(commit, pr.updated_at ?? pr.created_at) : null;
+        const when = trustedPush(commit, pr.updated_at ?? pr.created_at);
         if (when && (pushedAt === null || Date.parse(when) > Date.parse(pushedAt))) pushedAt = when;
       }
     }

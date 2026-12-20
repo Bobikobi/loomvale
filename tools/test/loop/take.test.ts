@@ -3,7 +3,7 @@
  */
 import { describe, expect, it } from 'vitest';
 import type { LoopClient } from '../../src/loop/github';
-import { answeredMark, closesIssue, currentTake, isTakeComment, planTakes, ranOutMark, runTakes, takeMark, takesOf, type TaskView } from '../../src/loop/take';
+import { answeredMark, closesIssue, currentTake, isTakeComment, planTakes, ranOutMark, runTakes, takeMark, takesOf, trustedPush, type TaskView } from '../../src/loop/take';
 import type { Comment } from '../../src/loop/types';
 
 const DAY = 86_400_000;
@@ -215,11 +215,22 @@ describe('the run', () => {
     expect(await run(pr('someone-else', 'Closes #5'), T0 + 8 * DAY)).toBe(1);
     expect(await run(pr('ada-l', 'Part of #5'), T0 + 8 * DAY)).toBe(1);
   });
-  it('a commit dated in the future does not keep the claim alive: it is cut to the pull request\'s updated_at', async () => {
+  it('a made-up future commit date does not keep the claim alive, even when the taker comments on their own pull request to move updated_at', async () => {
     const first = new FakeGitHub([{ number: 5 }], { 5: [person('ada-l', 'I take this')] });
     await runTakes({ client: first, repository: 'o/r', now: new Date(T0), log: () => {} });
-    const gh = new FakeGitHub([{ number: 5 }], { 5: [...first.comments[5]!] }, [{ number: 9, user: 'ada-l', body: 'Closes #5', sha: 'abcdef1', commit: '2099-01-01T00:00:00Z', updated: at(T0 + DAY) }]);
+    // updated_at is day 8 (a comment), the commit says 2099: it is no work, so the claim of day 0 has run out on day 9
+    const gh = new FakeGitHub([{ number: 5 }], { 5: [...first.comments[5]!] }, [{ number: 9, user: 'ada-l', body: 'Closes #5', sha: 'abcdef1', commit: '2099-01-01T00:00:00Z', updated: at(T0 + 8 * DAY) }]);
     expect(await runTakes({ client: gh, repository: 'o/r', now: new Date(T0 + 9 * DAY), log: () => {} })).toBe(1);
     expect(gh.posted[0]!.body).toContain('ran out');
+  });
+});
+
+describe('the time a commit counts', () => {
+  it('a date inside the skew is cut to updated_at, one far ahead is no work, an earlier one stands', () => {
+    expect(trustedPush('2026-12-05T10:10:00Z', '2026-12-05T10:00:00Z')).toBe('2026-12-05T10:00:00Z');
+    expect(trustedPush('2026-12-07T10:00:00Z', '2026-12-05T10:00:00Z')).toBeNull();
+    expect(trustedPush('2026-12-04T10:00:00Z', '2026-12-05T10:00:00Z')).toBe('2026-12-04T10:00:00Z');
+    expect(trustedPush(null, '2026-12-05T10:00:00Z')).toBeNull();
+    expect(trustedPush('not a date', '2026-12-05T10:00:00Z')).toBeNull();
   });
 });
