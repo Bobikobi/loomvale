@@ -49,9 +49,11 @@ export const OBJECT_SIZES: Readonly<Record<string, ObjectSize>> = {
   // built and raised things
   'props/lantern_post': { m: 2.7, art: 78, pick: '2026-11-29', source: "a lane's lamp post; the owner's own cut" },
   'props/sign': { m: 1.2, art: 32, pick: '2026-11-29', source: "a low signboard on a post; the owner's own cut, kept for a creator's slot sign (SIGN_SPRITE in world.ts)" },
+  'props/sign_town': { m: 1.7, art: 48, source: 'the town sign at the entrance, post and arm, drawn as cut (1 sheet px = 1 art px; the same size it had before this table)' },
+  'props/sign_town_board': { m: 0.6, art: 17, source: "the town sign's board on its two hooks, on the post's own frame (1 sheet px = 1 art px)" },
   'props/sign_hanging': { m: 2.5, art: 73, source: 'a hanging sign, cut from the plate at its own size (1 painted px = 1 art px)' },
   'props/sign_hanging_r': { m: 2.5, art: 73, source: 'the hanging sign, mirrored' },
-  'props/standing_stone': { m: 2, art: 60, source: 'a standing stone a little over a person; OPEN, the owner judges 75 and 40 beside it (19.12)' },
+  'props/standing_stone': { m: 2, art: 60, pick: '2026-12-20', source: 'a standing stone a little over a person; the owner picked 60 rows from 75, 60 and 40 at 1:1 (20.12, DECISIONS 2026-12-20)' },
   'props/broken_statue': { m: 3, art: 114.75, pick: '2026-12-06', source: "a statue on its plinth, broken; the owner's pick 'B on 2K'" },
   'props/shelf': { m: 1.5, art: 43, source: 'a free-standing shelf at chest to eye height' },
   'props/chest': { m: 0.7, art: 20, source: 'a travelling chest, its lid seen from above' },

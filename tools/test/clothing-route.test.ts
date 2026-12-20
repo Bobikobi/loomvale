@@ -42,8 +42,8 @@ describe('the clothing route', () => {
     expect([piece, kit, set].map((m) => tenth(m! * MIN))).toEqual([4.9, 22.2, 27.7]);
     // and the same three as active play: passed minus the waits on nodes and the night, 4.1, 12.1 and 17.2 on the grid (4.1, 8.2 and 14.6 before it) on V1 (4.1, 8.3 and 14.8 on the first painted valley) at the pick c pace (3.6, 7.5 and 13.2 at the jog; 13.1 before the faster return of #963)
     const active = run.milestones.map((m) => tenth(m.at - m.split.wait - m.split.night));
-    // 19.12 on small cells: 4.1, 11.7 and 16.8 (the kit a tenth sooner)
-    expect(active).toEqual([4.1, 11.7, 16.8]);
+    // 19.12 on small cells: 4.1, 11.7 and 16.8 (the kit a tenth sooner); 20.12 the kit's active minutes are 11.8 (the owner's yes, DECISIONS 2026-12-20: the second piece moves from 11.7 to 11.8)
+    expect(active).toEqual([4.1, 11.8, 16.8]);
     expect(formatRoute([run])).toContain('first set worn');
   }, 60_000);
 
