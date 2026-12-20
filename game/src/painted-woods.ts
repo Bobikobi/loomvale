@@ -16,6 +16,8 @@ export const WOODS_KEY = 'painted:woods';
 const SHADE_KEY = 'painted:crown-shade';
 /** over the ground (0.5), its wall shade (0.53) and the walls' own layer's edge; under the walls (0.55) and everything that stands */
 const SHADE_DEPTH = 0.545;
+/** the stone's seat shade is this many times the stone's width (a little wider than the foot it sits under) */
+const SEAT_WIDTH = 1.8;
 
 export interface WoodsTree {
   id: string;
@@ -196,12 +198,12 @@ export class PaintedWoods {
     this.shade(world, b.centerX, b.bottom - 0.5, b.width * 0.85);
   }
 
-  /** A kit standing stone's seat (owner 19.12, public #1553: it looks pasted on): the same soft shade under its foot, as wide as the stone, so the grass about its foot is darker like the plate's own rocks'. */
+  /** A kit standing stone's seat (owner 19.12, public #1553: it looks pasted on): the same soft shade under its foot, 1.8 times as wide as the stone (SEAT_WIDTH), so the grass about its foot is darker like the plate's own rocks'. */
   shadeStone(o: Phaser.GameObjects.Image | Phaser.GameObjects.Sprite): void {
     const world = this.world;
     if (!world) return;
     const b = o.getBounds();
-    this.shade(world, b.centerX, b.bottom - 0.5, b.width * 1.8);
+    this.shade(world, b.centerX, b.bottom - 0.5, b.width * SEAT_WIDTH);
   }
 
   /** The hour's shadow colour (the multiply tint the walls' shade has), whether the sun is up (no shade at night, none with the shadows held off), the sun's reach now and the land's 13:00 one the plain shade was drawn for: the shade slides and stretches with the difference. */
