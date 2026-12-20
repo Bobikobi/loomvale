@@ -54,6 +54,7 @@ function standing(at: Tile): State {
 
 /** The scene's `liftStone` and `setDownStone` over the real kernel and the real stone layer; the act's answer comes as a promise, as the session's does. */
 function scene(at: Tile) {
+  const faceFrame = vi.fn();
   const session = {
     state: standing(at) as PublicState,
     tick: 0,
@@ -68,7 +69,7 @@ function scene(at: Tile) {
   const layer = new StoneLayer({} as never, base, 0);
   const world = Object.assign(Object.create(WorldScene.prototype) as Pick<WorldScene, 'liftStone' | 'setDownStone'>, {
     b: base, session, stones: layer, room: null, falling: false, hop: null, hopAsked: false, lifting: false,
-    canControl: () => true, playClip: vi.fn(), faceFrame: vi.fn(), body: { moving: false },
+    canControl: () => true, playClip: vi.fn(), faceFrame, body: { moving: false },
     time: { delayedCall: vi.fn() },
   });
   layer.refresh(session.state, session.tick);
@@ -79,7 +80,7 @@ function scene(at: Tile) {
   };
   /** what the game's next frames run before the 250 ms timer: a promise tick, no timer */
   const settle = (): Promise<void> => new Promise((ok) => setTimeout(ok, 0));
-  return { world, session, drawn, settle };
+  return { world, session, drawn, settle, faceFrame };
 }
 
 describe('the stone layer follows an accepted act at once', () => {
@@ -95,7 +96,7 @@ describe('the stone layer follows an accepted act at once', () => {
 
   test('a large stone set down is drawn on its tile on the frame after the hands let go', async () => {
     const at: Tile = [20, 15];
-    const { world, session, drawn, settle } = scene(at);
+    const { world, session, drawn, settle, faceFrame } = scene(at);
     const lift = await session.act({ t: 'lift', kind: ARMS_STONE_KIND, at });
     expect(lift.ok, lift.ok ? '' : lift.error).toBe(true);
     (world as unknown as { stones: StoneLayer }).stones.refresh(session.state, session.tick);
@@ -107,5 +108,6 @@ describe('the stone layer follows an accepted act at once', () => {
     await settle();
     expect(toasts, 'the set-down is accepted').toEqual([]);
     expect(drawn(), 'the frame after the set-down is accepted').toBeGreaterThan(0);
+    expect(faceFrame, 'the figure leaves the carry pose on the same frame the stone lies (else two stones: one on the ground, one over her head)').toHaveBeenCalled();
   });
 });

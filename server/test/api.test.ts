@@ -903,6 +903,11 @@ describe('a state stored under older content (a new image of the server)', () =>
     expect(first.state.kernel).toBe(KERNEL_VERSION);
     expect(first.state.player.layout).toEqual(oldLayout.map((e) => ({ ...e, at: [e.at[0] * 2, e.at[1] * 2] })));
     expect(store.actionLog).toHaveLength(1);
+    // the row is the crossing the proof restarts from: both kernels and the state the server held then, without the secret seed
+    const row = store.actionLog[0]!.books.action as { kind: string; fromKernel: string; toKernel: string; state: State };
+    expect(row).toMatchObject({ kind: 'adapt', fromKernel: kernel, toKernel: KERNEL_VERSION });
+    expect(row.state).not.toHaveProperty('seed');
+    expect(row.state.player.layout).toEqual(first.state.player.layout);
     // the second read finds today's content and kernel: nothing is doubled again
     const second = (await (await fetch(`${base}/state`, { headers: { authorization: 'Bearer test' } })).json()) as { state: State };
     expect(second.state.player.layout).toEqual(first.state.player.layout);
