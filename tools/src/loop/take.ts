@@ -93,9 +93,28 @@ export const currentTake = (issue: number, comments: readonly Comment[]): Take |
 
 const botSaid = (comments: readonly Comment[], mark: string): boolean => comments.some((c) => isBot(c) && c.body.startsWith(mark));
 
-/** Does a pull request body close this issue? `#12` is not `#123`; only the closing words count, so a mention is not a link. */
-export const closesIssue = (body: string | null, issue: number): boolean =>
-  new RegExp(`\\b(?:close[sd]?|fix(?:e[sd])?|resolve[sd]?)\\s*:?\\s+#${issue}(?!\\d)`, 'i').test(body ?? '');
+/** The words that link a pull request to an issue it completes, then the `#`: a mention ("See #12", "Related to #12") is not a link. */
+const CLOSING = '\\b(?:close[sd]?|fix(?:e[sd])?|resolve[sd]?)\\s*:?\\s+#';
+
+/** Does a pull request body close this issue? `#12` is not `#123`. */
+export const closesIssue = (body: string | null, issue: number): boolean => new RegExp(`${CLOSING}${issue}(?!\\d)`, 'i').test(body ?? '');
+
+/** Every issue number a pull request body closes, once each. */
+export const closedNumbers = (body: string | null): number[] => [...new Set([...(body ?? '').matchAll(new RegExp(`${CLOSING}(\\d{1,9})(?!\\d)`, 'gi'))].map((m) => Number(m[1])))];
+
+/**
+ * The newest commit time of the open pull requests of the taker that close this issue, or null when there is none. A mention, or
+ * somebody else's pull request, is not work on it; a made-up date is no work (`trustedPush`).
+ */
+export async function linkedPush(client: LoopClient, repository: string, pulls: readonly PullRequest[], take: Take): Promise<string | null> {
+  let newest: string | null = null;
+  for (const pr of pulls) {
+    if (pr.state !== 'open' || pr.user?.login.toLowerCase() !== take.login.toLowerCase() || !closesIssue(pr.body, take.issue)) continue;
+    const when = trustedPush(await headCommitDate(client, repository, pr.head?.sha), pr.updated_at ?? pr.created_at);
+    if (when && (newest === null || Date.parse(when) > Date.parse(newest))) newest = when;
+  }
+  return newest;
+}
 
 export function takenNote(t: Take, expiresAt: string): string {
   return `${takeMark(t)}\n${who(t.login)} takes this task (since ${day(t.at)}). The claim runs until ${day(expiresAt)}. A pull request of theirs that says "Closes #${t.issue}" starts the seven days again with each commit; a comment does not. Anyone else who writes "I take this" now is told it is taken.`;
@@ -180,18 +199,9 @@ export async function runTakes(run: TakeRun): Promise<number> {
   let pulls: PullRequest[] | null = null;
   for (const issue of issues) {
     const comments = await run.client.list<Comment>(`${repo}/issues/${issue.number}/comments?per_page=100`);
-    let pushedAt: string | null = null;
     const cur = currentTake(issue.number, comments);
-    if (cur) {
-      pulls ??= await run.client.list<PullRequest>(`${repo}/pulls?state=open&per_page=100`);
-      for (const pr of pulls) {
-        // an open pull request of the taker that says it closes this issue; a mention, or somebody else's pull request, is not work on it
-        if (pr.state !== 'open' || pr.user?.login.toLowerCase() !== cur.login.toLowerCase() || !closesIssue(pr.body, issue.number)) continue;
-        const commit = await headCommitDate(run.client, run.repository, pr.head?.sha);
-        const when = trustedPush(commit, pr.updated_at ?? pr.created_at);
-        if (when && (pushedAt === null || Date.parse(when) > Date.parse(pushedAt))) pushedAt = when;
-      }
-    }
+    if (cur) pulls ??= await run.client.list<PullRequest>(`${repo}/pulls?state=open&per_page=100`);
+    const pushedAt = cur ? await linkedPush(run.client, run.repository, pulls ?? [], cur) : null;
     views.push({ number: issue.number, comments, pushedAt });
   }
   const notes = planTakes(views, run.now.getTime());
