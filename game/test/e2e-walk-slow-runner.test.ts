@@ -5,7 +5,7 @@
  */
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { Page } from '../e2e/cdp';
-import { FreeWalk, legsFault } from '../e2e/walk';
+import { CROSS_TWO_POSES_PX, FreeWalk, legsFault, legsInconclusive, legsNote } from '../e2e/walk';
 
 const KEY: Record<string, readonly [number, number]> = { ArrowUp: [0, -1], ArrowDown: [0, 1], ArrowLeft: [-1, 0], ArrowRight: [1, 0] };
 
@@ -92,5 +92,43 @@ describe('the legs over the four walks', () => {
 
   it('fails a walk that drew four frames of one pose', () => {
     expect(legsFault(walks([3], [0], [2, 2, 2, 2], [5]))).toBe('stepping up never lifted a leg: frame 2 in 4 drawn');
+  });
+
+  describe('judged by the ground of one walk, not by the count of frames or the wall time (CI 19.12: "frame 1 in 4 drawn" on a slow runner)', () => {
+    const grounds = (up: { poses: number[]; px: number }[]) => [
+      { dir: 'left' as const, poses: [3], px: 40 }, { dir: 'right' as const, poses: [0], px: 40 },
+      ...up.map((u) => ({ dir: 'up' as const, ...u })), { dir: 'down' as const, poses: [5], px: 40 },
+    ];
+
+    it('does not judge four frames of one pose drawn over little ground, however long they took', () => {
+      expect(legsInconclusive({ dir: 'up', poses: [1, 1, 1, 1], px: CROSS_TWO_POSES_PX - 1 })).toBe(true);
+      // wall time is not in the walk at all: much time with little ground is the same walk
+      expect(legsFault(grounds([{ poses: [1, 1, 1, 1], px: 8 }, { poses: [2, 3], px: 20 }]))).toBeUndefined();
+    });
+
+    it('fails a leg that never lifts over the ground of two poses in one walk', () => {
+      expect(legsFault(grounds([{ poses: [1, 1, 1, 1], px: CROSS_TWO_POSES_PX }]))).toBe(`stepping up never lifted a leg: frame 1 in 4 drawn over ${CROSS_TWO_POSES_PX.toFixed(1)} px`);
+      expect(legsFault(grounds([{ poses: [2, 2, 2, 2, 2, 2], px: 64 }]))).toContain('never lifted a leg');
+      expect(legsInconclusive({ dir: 'up', poses: [1, 1, 1, 1], px: 64 })).toBe(false);
+    });
+
+    it('does not add short walks up: three walks of one pose over 12 px each are no fault and one line', () => {
+      const three = [0, 1, 2].map(() => ({ poses: [1, 1, 1, 1], px: 12 }));
+      expect(legsFault(grounds(three))).toBeUndefined();
+      expect(legsNote(grounds(three))).toBe('legs: inconclusive (not a fault): up 4 frame(s) over 12.0 px, 4 frame(s) over 12.0 px, 4 frame(s) over 12.0 px; two poses need 30 px in one walk');
+    });
+
+    it('CI 20.12: one frame a step, no ground, five walks a direction is no fault and one line', () => {
+      const walks = (['left', 'right', 'up', 'down'] as const).flatMap((dir) => [0, 1, 2, 3, 4].map(() => ({ dir, poses: [3], px: 0 })));
+      expect(legsFault(walks)).toBeUndefined();
+      expect(legsNote(walks)?.split('\n')).toHaveLength(1);
+      expect(legsNote(walks)).toContain('left 1 frame(s) over 0.0 px, 1 frame(s) over 0.0 px');
+      // the same single frame in every direction but with four frames drawn in all is a leg that never changed
+      expect(legsFault([{ dir: 'left', poses: [3, 3], px: 0 }, { dir: 'right', poses: [3, 3], px: 0 }, { dir: 'up', poses: [3], px: 0 }, { dir: 'down', poses: [3], px: 0 }])).toContain('never changed');
+    });
+
+    it('is not inconclusive when two poses were drawn, however short the walk', () => {
+      expect(legsInconclusive({ dir: 'up', poses: [1, 2], px: 4 })).toBe(false);
+    });
   });
 });
