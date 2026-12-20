@@ -39,7 +39,8 @@ writeFileSync(join(out, 'pid'), String((browser as unknown as { proc: { pid: num
 const FPS = Number(env.FPS ?? 30);
 const dt = 1000 / FPS;
 /** [who, id of the npc in the map] */
-const PEOPLE = [['Maru', 'elder'], ['Pell', 'trader']] as const;
+const PEOPLE_ALL = [['Maru', 'core/elder'], ['Pell', 'core/trader']] as const;
+let PEOPLE: (readonly [string, string])[] = [...PEOPLE_ALL];
 
 try {
   const page = await browser.newPage({ width: 1920, height: 1080, mobile: false, scale: 1 });
@@ -64,9 +65,12 @@ try {
   await page.eval(`(() => { const P = __painted; P.setMinuteFirstDay(${Number(env.MINUTE ?? 780)}); P.seekLook(0); return 1; })()`);
   // the two people stand on their tiles: read them from the scene (tile = world px over T = 16)
   const stands = await page.eval<Record<string, [number, number]>>(`(() => { const w = __game.world, o = {}; for (const a of w.alive) o[a.mind.id] = [Math.floor(a.x / 16), Math.floor((a.y - 8) / 16)]; return o; })()`);
-  for (const [, id] of PEOPLE) if (!stands[id]) throw new Error(`${id} is not a living person of the scene (own sheets missing from the kit?): ${JSON.stringify(stands)}`);
+  // a keeper with a shop to walk into stands inside it and is not an alive person of the scene (world.ts buildNpcs): say so, record who stands
+  for (const [who, id] of PEOPLE_ALL) if (!stands[id]) console.log(`NOT STANDING: ${who} (${id}) is not an alive person of this scene`);
+  PEOPLE = PEOPLE_ALL.filter(([, id]) => stands[id]);
+  if (PEOPLE.length === 0) throw new Error(`nobody stands: ${JSON.stringify(stands)}`);
   const place = async (tx: number, ty: number) => { await page.eval(`(() => { const s = __game.session; s.pos = [${tx}, ${ty}]; s.report(s.pos, false, 'walk'); return 1; })()`); };
-  await place(stands.elder![0] + 8, stands.elder![1] + 8);
+  await place(stands[PEOPLE[0]![1]]![0] + 8, stands[PEOPLE[0]![1]]![1] + 8);
   const busy = `(() => { const P = __painted; return P.alphaQueue.length + P.shadeQueue.length + P.laterQ.length + P.bandJobs.size + [P.alphaJob, P.standingJob, P.standingStale, P.windJob, P.coverJob, P.fogNoiseJob].filter(Boolean).length; })()`;
   for (let k = 0; k < 40; k++) { await frames(10); const b = await page.eval<number>(busy); if (b === 0 && k > 3) break; }
   await frames(30);
@@ -104,7 +108,7 @@ try {
   }
   writeFileSync(join(out, 'take.json'), JSON.stringify({ fps: FPS, dt, renderer: rend, stands, frames: n, rows }));
   // the render meta for clip:gate: no body walks in this take; the camera and the scale are the game's own numbers (ring.ts SQUASH, object-sizes.ts townPersonFactor), not typed
-  writeFileSync(join(out, 'meta.json'), JSON.stringify({ body: 'none', elev_deg: (Math.asin(SQUASH) * 180) / Math.PI, art_px_scale: townPersonFactor('chars/maru_idle_front'), compare: 'today: the elder and the trader as stills with a breath and a blink', view: 'front' }, null, 1));
+  writeFileSync(join(out, 'meta.json'), JSON.stringify({ body: 'none', elev_deg: (Math.asin(SQUASH) * 180) / Math.PI, art_px_scale: 1 /* the kit's native sheets (KIT_ART_PX); a person's factor is a fit on top */, compare: 'today: the elder and the trader as stills with a breath and a blink', view: 'front' }, null, 1));
   try { execFileSync('ffmpeg', ['-y', '-loglevel', 'error', '-framerate', String(FPS), '-i', join(out, 'frames', '%05d.jpg'), '-c:v', 'libx264', '-pix_fmt', 'yuv420p', '-crf', '14', join(out, 'clip.mp4')]); } catch (e) { console.log('ffmpeg failed', String(e).slice(0, 200)); }
   console.log('done', n, 'frames', 'errors', JSON.stringify(page.errors.slice(0, 5)));
 } finally { await browser.close(); server.close(); }

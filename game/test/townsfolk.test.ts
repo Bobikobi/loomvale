@@ -39,6 +39,7 @@ describe('the state choice: idle, turn, action', () => {
       const m = newMind('maru', 0);
       if (from) [m.view, m.flip] = from;
       step(MARU, m, look({ dx, dy }));
+      step(MARU, m, look({ dx, dy, now: TURN.delay }));
       return [m.view, m.flip, m.near];
     };
     expect(at(-2, 0.2)).toEqual(['left', false, true]);
@@ -51,11 +52,32 @@ describe('the state choice: idle, turn, action', () => {
     expect(viewToward(1.2, 1.0, 'front', false).view).toBe('front');
     const m = newMind('maru', 0);
     step(MARU, m, look({ dx: -(TURN.near - 0.1), dy: 0 }));
+    step(MARU, m, look({ dx: -(TURN.near - 0.1), dy: 0, now: TURN.delay }));
     expect([m.near, m.view]).toEqual([true, 'left']);
-    step(MARU, m, look({ dx: -(TURN.near + 0.5), dy: 0 }));
+    step(MARU, m, look({ dx: -(TURN.near + 0.5), dy: 0, now: TURN.delay + 33 }));
     expect([m.near, m.view]).toEqual([true, 'left']);
-    step(MARU, m, look({ dx: -(TURN.leave + 0.5), dy: 0 }));
+    step(MARU, m, look({ dx: -(TURN.leave + 0.5), dy: 0, now: TURN.delay + 66 }));
     expect([m.near, m.view]).toEqual([false, 'front']);
+  });
+  it('turns only after the player has stood still near it for TURN.delay (150-300 ms), and not at all for one who walks past', () => {
+    expect(TURN.delay).toBeGreaterThanOrEqual(150);
+    expect(TURN.delay).toBeLessThanOrEqual(300);
+    // the player stops 2 tiles west: nothing before the delay, the turn on it
+    const m = newMind('maru', 0);
+    step(MARU, m, look({ now: 0, dx: -2, dy: 0 }));
+    step(MARU, m, look({ now: TURN.delay - 33, dx: -2, dy: 0 }));
+    expect([m.near, m.view]).toEqual([true, 'front']);
+    step(MARU, m, look({ now: TURN.delay, dx: -2, dy: 0 }));
+    expect(m.view).toBe('left');
+    // a player who walks by at a walking pace (0.1 tile a tick) through the near range turns nobody
+    const w = newMind('maru', 0);
+    let sawNear = false;
+    for (let i = 0; i < 100; i++) {
+      step(MARU, w, look({ now: i * 33, dx: -5 + i * 0.1, dy: 1 }));
+      sawNear ||= w.near;
+      expect(w.view).toBe('front');
+    }
+    expect(sawNear).toBe(true);
   });
   it('falls back to the front where a view\'s sheet is not in the kit', () => {
     const m = newMind('maru', 0);
@@ -113,6 +135,7 @@ describe('the state choice: idle, turn, action', () => {
   });
   it('under reduced motion turns but stands on the first frame and plays nothing of its own', () => {
     const m = newMind('maru', 0);
+    step(MARU, m, look({ now: m.nextAlone, dx: -2, dy: 0, spokenAt: 9, motion: false }));
     step(MARU, m, look({ now: m.nextAlone + 500, dx: -2, dy: 0, spokenAt: 9, motion: false }));
     expect([m.action, m.view, m.frame]).toEqual([null, 'left', 0]);
   });

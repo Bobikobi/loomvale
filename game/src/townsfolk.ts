@@ -57,6 +57,10 @@ export const TURN = {
   bias: 0.45,
   /** tiles: and the player must be this far north or south of a person turned to the front or back before it flips to the other */
   level: 0.3,
+  /** ms the player must stand still near a person before the person turns to them (the measured reaction of one game was 270 ms; the target is 150-300): a player who walks past without stopping turns nobody */
+  delay: 250,
+  /** tiles the player may move between two ticks and still count as standing still (a step of the walk is 0.04+ a tick; the game's own sway of the feet is far below) */
+  still: 0.02,
 } as const;
 
 export const ALONE = {
@@ -89,10 +93,16 @@ export interface Mind {
   turn: number;
   /** the time of the last word spoken to the person that has been answered */
   spoken: number;
+  /** the player's place relative to the person at the last tick (tiles), and since when it has not moved (ms): the turn waits for the player to stop */
+  px: number;
+  py: number;
+  stillSince: number;
+  /** the person has turned to the player who stopped near, and looks on until the player leaves (TURN.leave) */
+  turned: boolean;
 }
 
 export function newMind(id: string, now: number): Mind {
-  return { id, view: 'front', flip: false, move: 'idle', frame: 0, near: false, action: null, since: 0, nextAlone: now + ALONE.first + (seed(id, 99) % ALONE.spread), acted: 0, turn: 0, spoken: -1 };
+  return { id, view: 'front', flip: false, move: 'idle', frame: 0, near: false, action: null, since: 0, nextAlone: now + ALONE.first + (seed(id, 99) % ALONE.spread), acted: 0, turn: 0, spoken: -1, px: 0, py: 0, stillSince: now, turned: false };
 }
 
 /**
@@ -159,6 +169,12 @@ export function step(spec: PersonSpec, m: Mind, look: Look): void {
   const { now, sheets } = look;
   const dist = Math.hypot(look.dx, look.dy);
   m.near = m.near ? dist <= TURN.leave : dist <= TURN.near;
+  // the player's own movement, not the person's: has the offset changed since the last tick?
+  if (Math.hypot(look.dx - m.px, look.dy - m.py) > TURN.still) m.stillSince = now;
+  m.px = look.dx;
+  m.py = look.dy;
+  if (!m.near) m.turned = false;
+  else if (!m.turned && now - m.stillSince >= TURN.delay) m.turned = true;
   if (!look.motion) m.action = null;
   else if (m.action !== null && now - m.since >= sheets.frames(m.action, 'front') * FRAME_MS) m.action = null;
   if (look.spokenAt !== undefined && look.spokenAt > m.spoken) {
@@ -174,7 +190,7 @@ export function step(spec: PersonSpec, m: Mind, look: Look): void {
     m.frame = Math.min(sheets.frames(m.action, 'front') - 1, Math.floor(Math.max(0, now - m.since) / FRAME_MS));
     return;
   }
-  const want = m.near ? viewToward(look.dx, look.dy, m.view, m.flip) : { view: 'front' as View, flip: false };
+  const want = m.near && m.turned ? viewToward(look.dx, look.dy, m.view, m.flip) : { view: 'front' as View, flip: false };
   // a view whose idle sheet the kit does not hold is the front's
   const has = sheets.has('idle', want.view);
   m.view = has ? want.view : 'front';
