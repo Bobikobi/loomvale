@@ -411,9 +411,34 @@ async function run(page: Page, base: string, viewport: Viewport): Promise<void> 
   await page.waitFor(`window.__load.weight() === ${put.before} && !(window.__game.session.state.player.ground ?? {})[window.__game.session.pos.join(',')]`, 'the stone back in the bag');
   log('put a stone down and picked it up again');
   // a full bag says so with a small alert by the bag button that blinks for a few seconds, then goes
+  // The alert lives 3.2 s on a wall timer (FULL_ALERT_MS). It failed on CI desktop runs (20.12) with the cause unread: a second raise, or the timer late. The probe
+  // writes both down, so a red names its cause: every raise and removal with the wall time, which tells (a) a re-raise from (b) a removal that came late.
+  await page.eval(`(() => {
+    const t0 = Date.now(), log = (window.__fullProbe = { t0, raised: [], removed: [] });
+    new MutationObserver((list) => {
+      for (const m of list) {
+        for (const n of m.addedNodes) if (n.nodeType === 1 && n.classList.contains('load-full')) log.raised.push(Date.now() - t0);
+        for (const n of m.removedNodes) if (n.nodeType === 1 && n.classList.contains('load-full')) log.removed.push(Date.now() - t0);
+      }
+    }).observe(document.body, { childList: true, subtree: true });
+  })()`);
   await page.eval(`window.__game.ui.toast('Your bag is full.', 'bad')`);
   await page.waitFor(`!!document.querySelector('.hud [data-full]')`, 'the full-bag alert');
-  await page.waitFor(`!document.querySelector('.hud [data-full]')`, 'the full-bag alert to go', 8000);
+  try {
+    await page.waitFor(`!document.querySelector('.hud [data-full]')`, 'the full-bag alert to go', 8000);
+  } catch (e) {
+    const probe = await page.eval<{ now: number; raised: number[]; removed: number[]; here: boolean }>(
+      `({ now: Date.now() - window.__fullProbe.t0, raised: window.__fullProbe.raised, removed: window.__fullProbe.removed, here: !!document.querySelector('.hud [data-full]') })`,
+    );
+    const last = probe.raised.at(-1);
+    // (a) more than one raise, or a last raise young at the timeout: the alert was raised again. (b) one raise and a removal late by more than the timer's 3.2 s: the timer ran late (or is still waiting).
+    throw new Error(
+      `${(e as Error).message}: alert raised ${probe.raised.length}x at ${JSON.stringify(probe.raised)} ms, removed ${probe.removed.length}x at ${JSON.stringify(probe.removed)} ms, ` +
+        `${probe.here ? 'still there' : 'gone'} now (${probe.now} ms); age of the last raise ${last === undefined ? 'n/a' : `${probe.now - last} ms`}; ` +
+        `the 3.2 s timer ${probe.removed.length > 0 && last !== undefined ? `fired ${probe.removed[0]! - probe.raised[0]! - 3200} ms late` : 'had not fired'}`,
+      { cause: e },
+    );
+  }
   log('a full bag blinks "Full" by the bag button');
 
   // 6. the same save at the 3D door: the bag button reads the same

@@ -7155,6 +7155,13 @@ Measured, town, order A B B A: fill ms a frame 4.64, 2.61, 3.08, 7.05 (the last 
 - **Result:** lit share inside the shadow's outline (flicker +-5 points), below a fire: off 0 / b 38 / c 51 %; at its left: 0 / 13 / 6 %. Neither reads as holes.
 - **Why:** the night shadow is a small patch taken out of the pool, about 1/3 tile even beside a ground fire, not a long cast shadow.
 - **Retry when:** a long cast shadow from a near flame exists. Tag `attempt/2026-12-skeleton-shadow-holes`. Model: Sonnet 5.5.
+
+## 2026-12-19 ✅ The ruins lamp posts refill when their lighting mode changes (#1531)
+- A post could take its first pool texture before the fire refresh sent it through the hour's light. That texture was kept after the switch, even though its brightness was calculated for a different base.
+- The switch now invalidates fills for the sprite's sheet and the pool's draw key. The ground's lamp schedule still lights both ruins pools fully at 22:30, with no new work on steady frames.
+- The invalidation also drops the kept raster's place and full mask, so a raster laid before the glow, glass or colour maps were all there is laid again. It matches the whole sheet, so at dusk every post of the sheet is refilled once.
+- The regression exercises both ruins posts at 22:30 with the maps arriving before or after the first refresh, and the switch back to the day.
+
 ## 2026-12-20 ❌ A night shadow cast for less work, and more of the made ones kept, is not landed: no saving holds on the timed run (track #1204, #1520)
 - **Tried:** a cast 0.42 -> 0.25 ms offline and the made shadows kept in more places; pixels town night 0 px, camp with a fire 24 px in the first frame (develop against itself also up to 24).
 - **Result:** timed run 19-20.12, 3 runs each, main p50: woods 16.5-17.8 ms base, 18.2-19.2 change (runs apart, slower); camp and town 0.3 saved, inside the spread.
@@ -7199,6 +7206,17 @@ Measured, town, order A B B A: fill ms a frame 4.64, 2.61, 3.08, 7.05 (the last 
 - **Chosen:** a post-base line per fence with its `height`, turned into overlapping round feet read where the trunks are read; three fences (scarecrow ring, well L, hut rail), a save inside steps to the nearest clear tile. Test: `game/test/painted-blocks.test.ts`.
 - **Not changed:** the kernel and server read tiles only and ignore every disc, trunks too; the 3D door has no plate to attach lines to.
 - **Retry when:** a plate is re-exported (retrace). Model: Claude Sonnet 5.5 · Tree: none.
+
+## 2026-12-20 ✅ Placed props stand at a real height beside the figure; a flat thing is measured by its width (public #1553)
+Every prop on a painted land has a row in `tools/src/kit/object-sizes.ts` (real metres, drawn art px) and `pnpm check` refuses a row outside its band (15% of life over 0.5 m). 15 small props were redrawn. A fire ring lies flat, so its row holds its width: 51 art px, the painted ring's own, and a built fire 24 wide fails the check (the manager, 19.12). Fire offsets follow (`FIRE_SHARE` 51/64).
+Open: the standing stone stays at 60 until the owner judges 75 and 40 on stills; flowers_white keeps its old picture (placed nowhere). Dark caps by an ink run two rows deep: 3 placed before, 0 now (a one-row count gave 26, then 51, because an 8-row sprite's outline counts).
+Retry when: the owner picks another stone height. Model: sonnet. Branch fix/placed-objects-fit.
+## 2026-12-19 ✅ An account that crossed the halving of the cells is proved from its crossing row (public #1255)
+- **Chosen (the manager):** the server writes each crossing of a kernel on a short list (today 0.53.0) as one adapt row holding the state (no seed, no name). `proveAccount` restarts there, says from which row, and leaves earlier rows unplayed; their gold must sum to the row's.
+- **Why:** a bag full in the old cells took less than now, so a replay from the start cannot land; a layout alone in the row left the cut-short steps.
+- **Not repaired:** staging accounts crossed under the first 0.53.0 build carry a row with no state and are not proved. The live game has none: its play page (read 20.12) has no sign-up call.
+- **Phone:** an upload from before 0.53.0 must replay legally; the state kept is the replay's own.
+- **Retry when:** another rule change breaks old rows: the same row. Model: Sonnet 5.5 · Tree: none.
 ## 2026-12-19 ✅ Item pictures wave 2: leather, grilled fish, mushroom skewer, key, long bone, river fish (public #1532)
 - **Tried:** six Codex draws with the wave 1 canvas wording. The grilled fish twice: take 1 (a fish on a spit over a fire) read as "something orange over a fire" at 31 px, the fire taking half the frame; take 2 (only the fish on its stick) is named at both sizes.
 - **Result:** all pass the name test at 70 and 31 px; the manager accepted them at full size. They replace a mushroom (skewer, grilled fish), a coin (Maru's key), a stone (bones, river fish) and a paper scrap (the tanned leathers). Garments and paper fragments keep `stew-scrap`; the rest wait for wave 4 (`tools/kit-gen/item-pictures-w4.json`).
@@ -7210,6 +7228,12 @@ Measured, town, order A B B A: fill ms a frame 4.64, 2.61, 3.08, 7.05 (the last 
 - **Floor pick (owner, 19.12):** tiles for Pell's house (frame: sheets13, tiles left); boards kept as an option for other houses, in the drafts store.
 - **Why:** a drawn room reads at 1:1; the wall lands at 0.7 of the house's plaster after the day light.
 - **Retry when:** the room reads wrong at 1:1. Villagers do not use doors yet. Model: Sonnet 5.5 · Tree: none.
+
+## 2026-12-20 ✅ The server accepts `arrange` and `sort`: a strict shape, the kernel as the judge (public #1255)
+- **Found:** `isAction` had no case for either, so a signed-in player's every move in the bag window got a 400 and was undone; production v0.1.21 sends neither, so nobody saw it. Not a regression.
+- **Chosen:** `arrange` is two spots (two whole numbers each) and nothing else, `sort` is `t` alone. Whether a spot lies on the bag, and what stands there, stays the kernel's refusal (409). The same `/action` path, version, clock and body limit as any action. No rate limit of its own: `/action` has none for any action.
+- **Opening:** the phone's log goes through `isAction` too, so an opening with an arrange row no longer starts the account fresh.
+- **Retry when:** a bag action costs time or writes a row a refusal does not. Model: Sonnet 5.5 · Tree: none.
 
 ## 2026-12-20 ✅ A sprite may name eight ramps, not six (townsfolk lane, public #1523)
 - Pell is drawn in seven own ramps (coat, hair, skin, shirt, sash, trousers, boots), one a part, as the owner-accepted look; the cap of six (#1552) refused her sheets. Boots and trousers stay two ramps; the cap is 8 so the next figure with one more part does not stop on the same line.
@@ -7226,3 +7250,13 @@ Measured, town, order A B B A: fill ms a frame 4.64, 2.61, 3.08, 7.05 (the last 
 - **Result:** timed 19.12 after #1504, the whole fog taken away (`hold=nofog`) saves 1.54 Mcycles a frame in the noon meadow and 0.02 in town. The bar is 1.5, and either way saves only a part. The estimate for half detail at the camp was 1.2 to 1.4.
 - **Why:** laying the fog over the view costs about as much as before. This is a reading, not a measurement; the camp's fog was not timed that night.
 - **Retry when:** the fog costs over 3 Mcycles in a scene. Tag `attempt/2026-12-half-fog`. Model: Opus 5.5. Link: #1508.
+
+## 2026-12-20 ✅ A legacy save's over-full bag at the crossing is not mended (public #1255)
+- **Found:** a save with no outfit piece (a legacy start, v0.1.0 to v0.1.7, last played on v0.1.10 or earlier) is regranted the outfit at the crossing: 88 of 48 half-cells with a full bag (48 things + 40 outfit). A race start, and any save loaded on v0.1.11 or later, crosses at 0 over.
+- **Chosen:** nothing built. The player loses nothing and frees the bag by dropping things. Wearing the regranted outfit where the slot is free would leave replay of existing crossing rows unchanged.
+- **Retry when:** a report of it, or the outfit regrant in `adaptState` is touched anyway. Model: Sonnet 5.5 · Tree: none.
+
+## 2026-12-20 ✅ A part of a piece may cast nothing (`cast: false`); a last casting row (`castFeet`) was tried and fails (yard pass)
+- **Tried first:** one row per piece (`castFeet`), the rows under it cast nothing. A yard fence drawn into the hut stands above any such row (posts span rows 93-149), so at the cut the fence was still the lowest thing: the contact line kept a dash under post 2.
+- **Chosen:** the stand file flags a part `cast: false`. Its pixels are left out of the noon mask and the night contact and shade reads, once where the alpha is read; drawn, lit and depth as ever. A piece with no flag reads the same bytes as before. The hut's fence takes it in #1574.
+- **Not built:** "feet = lowest row outside the parts" moves 11 pieces: 162, 307, 242, 167, 192, 314, 177, 67, 180, 224, 150. **Retry when:** the owner wants those re-read. Model: Sonnet 5.5. Link: #1581.
