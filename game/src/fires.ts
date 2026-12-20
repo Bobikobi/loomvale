@@ -22,7 +22,7 @@ import {
   type PublicState,
 } from '@game/kernel';
 
-/** A fire's name as the player reads it: its id after the namespace, hyphens as spaces ("core/elder-hearth" is "elder hearth"), and "fire" for the one the player kindles, which has no place to name. */
+/** A fire's name as the player reads it: its id after the namespace, hyphens as spaces ("ext/old-camp-fire" is "old camp fire"), and "fire" for the one the player kindles, which has no place to name. */
 export function fireName(id: string): string {
   if (id === OWN_FIRE) return 'fire';
   return id.slice(id.indexOf('/') + 1).replaceAll('-', ' ');
