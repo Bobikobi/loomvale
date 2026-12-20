@@ -124,8 +124,8 @@ interface CasterTex {
   /** the hash of its whole mask for the place's head (herShadesOf) */
   hashOf?: { head: string; n: number; count: number; text: string };
   /** its feet's read of the whole mask, for the place's head (contactFor) */
-  /** the mask without the rows under the piece's last casting row, kept for the place's head (herShadesOf) */
-  castOf?: { head: string; count: number; w: number; h: number; cast: number; mask: Uint8Array };
+  /** the mask without the parts that cast nothing, kept for the place's head (herShadesOf) */
+  castOf?: { head: string; count: number; w: number; h: number; by: Uint8Array; mask: Uint8Array };
   footOf?: { head: string; count: number; w: number; h: number; foot: ContactFoot | null };
   tex: Phaser.Textures.CanvasTexture;
   key: string;
@@ -908,15 +908,16 @@ export class PaintedPool {
     const out: { li: number; key: string; sh: HerShade }[] = [];
     // the body's mask as herShade reads it, and its hash, once for every sun of this call
     let mask = ct.full ?? r.mask;
-    // a piece's rows under its last casting row throw no shade: the mask is read without them (a copy, for the few pieces that name one)
-    if (r.cast !== undefined) {
+    // a piece's parts that cast nothing throw no shade: the mask is read without them (a copy, for the few pieces that name one)
+    if (r.noCast) {
       const at = ct.place === undefined ? undefined : ct.place.split('+', 1)[0]!;
       const kept = ct.castOf;
-      if (at !== undefined && kept && kept.head === at && kept.count === r.count && kept.w === r.w && kept.h === r.h && kept.cast === r.cast) mask = kept.mask;
+      if (at !== undefined && kept && kept.head === at && kept.count === r.count && kept.w === r.w && kept.h === r.h && kept.by === r.noCast) mask = kept.mask;
       else {
-        mask = mask.slice(0, r.w * r.h);
-        mask.fill(0, Math.min(r.h, r.cast + 1) * r.w);
-        if (at !== undefined) ct.castOf = { head: at, count: r.count, w: r.w, h: r.h, cast: r.cast, mask };
+        const cut = mask.slice(0, r.w * r.h);
+        for (let k = 0; k < cut.length; k++) if (r.noCast[k]) cut[k] = 0;
+        mask = cut;
+        if (at !== undefined) ct.castOf = { head: at, count: r.count, w: r.w, h: r.h, by: r.noCast, mask };
       }
     }
     let hash = '';

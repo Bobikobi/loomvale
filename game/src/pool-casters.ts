@@ -7,7 +7,7 @@
  * body (CASTER_LIGHT). The pool (painted-pool.ts) turns the share into each light's colour and lays the caster over its map after the ground's pools, so a body never
  * refills a light's box: only its own rectangle is worked.
  */
-import { FALLOFF, type Sun, bandOf, maskOfAlpha, shadowOf } from './cast';
+import { type CastBox, FALLOFF, type Sun, bandOf, maskOfAlpha, shadowOf } from './cast';
 import type { GradeTop } from './grade-shader';
 import { SHARE_STEPS, composeShadows } from './her-shadow';
 import { SQUASH } from './ring';
@@ -103,8 +103,8 @@ export interface CasterView {
   groundX?: number;
   /** a piece lying on the ground (a fire's ring of stones), not standing up from its feet: up the picture is further north on the ground, and a light stands over it (`shadeOf`) */
   lying?: boolean;
-  /** a piece's last own row (its art px) that casts a shade or a contact (painted-stand.ts castFeet): the rows under it are drawn and lit, but cast nothing */
-  castFeet?: number;
+  /** the boxes (the piece's own px) of its parts that cast no shade and no contact (painted-stand.ts, cast: false): drawn and lit as ever */
+  castless?: readonly CastBox[];
 }
 
 /**
@@ -141,8 +141,8 @@ export interface CasterRaster {
   w: number;
   h: number;
   foot: number;
-  /** the last texel row that casts (CasterView.castFeet); undefined when the whole body does */
-  cast?: number;
+  /** the texels of the parts that cast nothing (CasterView.castless), 1 each; undefined when the whole body casts */
+  noCast?: Uint8Array;
   mask: Uint8Array;
   n: Float32Array;
   cx: number;
@@ -201,7 +201,7 @@ export function rasterCaster(v: CasterView, maps: SheetMaps, art: number, ox: nu
   r.h = h;
   r.foot = Math.round((v.footY - oy) * art);
   r.lying = v.lying === true;
-  r.cast = undefined;
+  r.noCast = v.castless?.length ? new Uint8Array(size) : undefined;
   r.mask.fill(0, 0, size);
   const cIdx = maps.colours?.idx;
   const cPal = maps.colours?.pal;
@@ -236,13 +236,6 @@ export function rasterCaster(v: CasterView, maps: SheetMaps, art: number, ox: nu
       row[j * 3 + t] = fv < 0 || fv >= 1 || py < 0 || py >= maps.ah ? -1 : py;
     }
   }
-  // the last texel row whose middle tap lies on or above the row (the mask's own middle tap decides a texel's row, as the noon mask cuts at the row after it)
-  if (v.castFeet !== undefined) {
-    const last = v.cutY + v.castFeet;
-    let cast = -1;
-    for (let j = 0; j < h; j++) if (row[j * 3 + 1]! >= 0 && row[j * 3 + 1]! <= last) cast = j;
-    r.cast = cast;
-  }
   // the sheet pixel under tap (a, b) of texel (i, j), or -1 where the body does not cover it
   const under = (i: number, j: number, a: number, b: number): number => {
     const px = col[i * 3 + a]!;
@@ -265,6 +258,7 @@ export function rasterCaster(v: CasterView, maps: SheetMaps, art: number, ox: nu
       const q = (ny * maps.nw + nx) * 4;
       const k = j * w + i;
       r.mask[k] = 1;
+      if (r.noCast && v.castless!.some((b) => px - v.cutX >= b[0] && px - v.cutX <= b[2] && py - v.cutY >= b[1] && py - v.cutY <= b[3])) r.noCast[k] = 1;
       if (r.glow) r.glow[k] = maps.glow![at]!;
       if (r.glass) r.glass[k] = maps.glass![at]!;
       const sx = maps.normal[q]! / 127.5 - 1;
@@ -975,15 +969,15 @@ export interface ContactFoot {
   low: number;
 }
 
-export function contactFoot(r: Pick<CasterRaster, 'w' | 'h' | 'lying' | 'count' | 'cast'>, mask: Uint8Array): ContactFoot | undefined {
+export function contactFoot(r: Pick<CasterRaster, 'w' | 'h' | 'lying' | 'count' | 'noCast'>, mask: Uint8Array): ContactFoot | undefined {
   if (r.lying || !r.count) return undefined;
   const foot = new Int16Array(r.w);
   let low = -1;
-  // the rows under the piece's last casting row are not its feet
-  const top = r.cast === undefined ? r.h - 1 : Math.min(r.h - 1, r.cast);
+  // a texel of a part that casts nothing is not a foot
+  const nc = r.noCast;
   for (let i = 0; i < r.w; i++) {
-    let j = top;
-    while (j >= 0 && !mask[j * r.w + i]) j--;
+    let j = r.h - 1;
+    while (j >= 0 && (!mask[j * r.w + i] || nc?.[j * r.w + i])) j--;
     foot[i] = j;
     if (j > low) low = j;
   }

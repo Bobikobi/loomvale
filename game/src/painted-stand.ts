@@ -14,6 +14,8 @@
 export interface StandPart {
   box: [number, number, number, number];
   ground: number;
+  /** `false`: what this part draws throws no shade and no contact (a yard fence drawn into a house piece); it is still drawn, lit, and covers bodies by its ground row */
+  cast?: false;
 }
 
 /** One piece's reading. */
@@ -21,8 +23,11 @@ export interface PieceStand {
   base?: [number, number][];
   parts?: StandPart[];
   flat?: [number, number][][];
-  /** the piece's last row (its own art px) that casts a shade: the rows under it are drawn, lit and cover bodies, but throw no shade and no contact (a yard fence drawn into a house) */
-  castFeet?: number;
+}
+
+/** The boxes (piece px, inclusive) of the parts that cast nothing. */
+export function castlessBoxes(st: PieceStand | undefined): [number, number, number, number][] {
+  return (st?.parts ?? []).filter((p) => p.cast === false).map((p) => p.box);
 }
 
 /** The land's file: piece id to its reading. */
@@ -39,6 +44,7 @@ const point = (p: unknown): p is [number, number] => Array.isArray(p) && p.lengt
 function part(v: unknown): v is StandPart {
   const p = v as Partial<StandPart> | null;
   if (!p || !whole(p.ground) || !Array.isArray(p.box) || p.box.length !== 4 || !p.box.every(whole)) return false;
+  if (p.cast !== undefined && p.cast !== false) return false;
   return p.box[0] <= p.box[2]! && p.box[1]! <= p.box[3]!;
 }
 
@@ -48,9 +54,8 @@ function entry(v: unknown): PieceStand | undefined {
   if (e.base !== undefined && !(Array.isArray(e.base) && e.base.length > 0 && e.base.every((p, k, a) => point(p) && (k === 0 || p[0] > a[k - 1]![0])))) return undefined;
   if (e.parts !== undefined && !(Array.isArray(e.parts) && e.parts.every(part))) return undefined;
   if (e.flat !== undefined && !(Array.isArray(e.flat) && e.flat.every((poly) => Array.isArray(poly) && poly.length >= 3 && poly.every(point)))) return undefined;
-  if (e.castFeet !== undefined && !(Number.isInteger(e.castFeet) && e.castFeet >= 0)) return undefined;
   if (!e.base && !e.parts && !e.flat) return undefined;
-  return { ...(e.base && { base: e.base }), ...(e.parts && { parts: e.parts }), ...(e.flat && { flat: e.flat }), ...(e.castFeet !== undefined && { castFeet: e.castFeet }) };
+  return { ...(e.base && { base: e.base }), ...(e.parts && { parts: e.parts }), ...(e.flat && { flat: e.flat }) };
 }
 
 /**
