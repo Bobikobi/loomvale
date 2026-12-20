@@ -1,0 +1,64 @@
+{
+ "note": "Third round of small-props.json: the fire rings lie at the camera's pitch, the flowers close no pocket between their stems.",
+ "entries": [
+  {
+   "name": "campfire_lit_r3",
+   "ref": "props/campfire_lit",
+   "what": "burning campfire in a ring of stones",
+   "width": 24,
+   "height": 20,
+   "anchor": "bottom",
+   "style": "rich",
+   "ramps": [
+    "grey",
+    "fire",
+    "wood"
+   ],
+   "detail": "seen from a low camera, so the ring of stones is a FLAT wide ellipse lying on the ground, twice as wide as it is tall, never a circle; ten plain round grey stones, each one its own lump; three short crossed logs inside it, and one small upright flame of plain yellow and orange rising from the logs above the back stones, its tip the highest point; NOTHING under it: no soil, no moss, no grass mat, no shadow, no dark base."
+  },
+  {
+   "name": "campfire_unlit_r3",
+   "ref": "props/campfire_unlit",
+   "what": "cold campfire in a ring of stones",
+   "width": 24,
+   "height": 14,
+   "anchor": "bottom",
+   "style": "rich",
+   "ramps": [
+    "stone",
+    "bark"
+   ],
+   "detail": "seen from a low camera, so the ring of stones is a FLAT wide ellipse lying on the ground, twice as wide as it is tall, never a circle; ten plain round grey stones, each one its own lump; three short charred logs lying crossed inside it, no flame; NOTHING under it: no soil, no moss, no grass mat, no shadow, no dark base."
+  },
+  {
+   "name": "flowers_r3",
+   "ref": "props/flowers",
+   "what": "clump of meadow flowers",
+   "width": 24,
+   "height": 22,
+   "anchor": "bottom",
+   "style": "rich",
+   "ramps": [
+    "green",
+    "fire",
+    "plum"
+   ],
+   "detail": "three separate meadow flowers, two golden and one purple, each a big simple round head on its own thin straight stem; the stems stand side by side with wide gaps between them and NEVER touch or cross, so grass shows between them from top to bottom; one small leaf on each stem; NOTHING under it: no soil, no moss, no grass mat, no shadow, no dark base."
+  },
+  {
+   "name": "flowers_white_r3",
+   "ref": "props/flowers_white",
+   "what": "clump of white meadow flowers",
+   "width": 24,
+   "height": 22,
+   "anchor": "bottom",
+   "style": "rich",
+   "ramps": [
+    "green",
+    "grey",
+    "fire"
+   ],
+   "detail": "three separate white daisies with golden hearts, each a big simple round head on its own thin straight stem; the stems stand side by side with wide gaps between them and NEVER touch or cross, so grass shows between them from top to bottom; one small leaf on each stem; NOTHING under it: no soil, no moss, no grass mat, no shadow, no dark base."
+  }
+ ]
+}

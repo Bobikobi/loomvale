@@ -1,3 +1,5 @@
+import type { TurnSetting } from './walking';
+
 /**
  * The measuring switches that REMOVE a layer which covers (most of) the view, one each, off by default: `?hold=noground,nowalls,noframe,nopoolpasses,nohourshade` (any of them, comma-separated,
  * with the other `hold=` levers of painted.ts's header). They exist so the speed work can take one layer off a frame and read what the GPU saved (pnpm feel:split); a build with none of
@@ -21,6 +23,18 @@ export type Removes = keyof typeof REMOVES;
 /** The `hold=` levers of a page's query. */
 export function holdOf(search: string): Set<string> {
   return new Set((new URLSearchParams(search).get('hold') ?? '').split(',').filter(Boolean));
+}
+
+/** Compare the three walks in a development or turn-clip build using the first matching lever. */
+export function turnSetting(search: string, clip: boolean): TurnSetting {
+  if (clip) {
+    for (const lever of holdOf(search)) {
+      if (lever === 'turn-today') return 'today';
+      if (lever === 'turn-sharp') return 'sharp';
+      if (lever === 'turn-eased') return 'eased';
+    }
+  }
+  return 'eased';
 }
 
 /** Whether a lever removing its layer is set. */

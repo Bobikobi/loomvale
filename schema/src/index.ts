@@ -2099,6 +2099,13 @@ export const ClipBody = Type.Object(
           'Where the drawn hand is in each frame, one point a frame from the first, in pixels of the frame (the same grid as `anchor`): the hand that throws, or the middle between the two hands that push or hold a stone. What a thing the figure holds is laid at the point of the frame that shows, and glides in a straight line to the next frame\'s point, so it follows the hand from the first frame to the one that lets it go. Points run from the first frame on, as many as the clip needs the hand for (never more than its frames). Left out, the clip has no hand to hold anything by.',
       }),
     ),
+    hand_tool: Type.Optional(
+      Type.Array(Type.Tuple([Int(-180, 180), Type.Union([Type.Literal('front'), Type.Literal('behind')])]), {
+        minItems: 1,
+        maxItems: 64,
+        description: 'Completes the hand track for a work tool: one [clockwise angle in degrees from right, layer] per frame, paired with its hand point. Front or behind applies for the whole frame. Left out, no tool is drawn.',
+      }),
+    ),
   },
   { additionalProperties: false },
 );
@@ -2184,7 +2191,7 @@ export const KitBody = Type.Object(
           ramps: Type.Optional(
             Type.Array(Type.String({ pattern: '^[a-z0-9][a-z0-9-]*$', maxLength: 32 }), {
               minItems: 1,
-              maxItems: 6,
+              maxItems: 8,
               description:
                 'The ramps of this kit the sprite draws in, in order. The outline is the one-pixel ink line #1b1a2e on every sprite, whatever the ramps. A sprite that names none uses the core palette only.',
             }),
@@ -2195,6 +2202,10 @@ export const KitBody = Type.Object(
                 'Art pixels per tile side: 1 means 16 per tile (the 16x16 grid, the default), 4 means 64 per tile (the 64x64 grid, the standard for new art). The size rules of w and h follow it.',
             }),
           ),
+          grip: Type.Optional(Type.Object({
+            point: Type.Tuple([Int(0, 384), Int(0, 384)], { description: 'Where the hand grips this picture, in frame pixels from the top left.' }),
+            rest_deg: Int(-180, 180, 'The direction the picture points as drawn, clockwise degrees from right.'),
+          }, { additionalProperties: false })),
           stride: Type.Optional(
             Type.Object(
               {
@@ -2216,6 +2227,11 @@ export const KitBody = Type.Object(
           ),
           clip: Type.Optional(ClipBody),
           creature_clip: Type.Optional(CreatureClipBody),
+          sign_pivot: Type.Optional(
+            Type.Tuple([Int(0, 384), Int(0, 384)], {
+              description: 'The pivot of an isolated, single-frame hanging board, in pixels from the frame’s top-left. For a painted sign, place the board as its own prop with an ID the painting does not claim. The post and arm belong to the fixed scenery. Left out for a fixed picture.',
+            }),
+          ),
           emitters: Type.Optional(
             Type.Array(
               Type.Object(

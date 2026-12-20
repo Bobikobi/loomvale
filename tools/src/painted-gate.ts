@@ -117,7 +117,7 @@ const paintingOf = (box: [number, number, number, number]): string => `(async ()
 
 /** In the page: her, her rim copies and her contact patch moved together to the middle of the view (a unit's middle has no figure in it otherwise). */
 const placeFigure = (cx: number, cy: number): string => `(() => {
-  const g = window.__game; const w = g.world; const p = w.player; const [ox, oy] = g.painted.origin; const art = 1 / [...g.painted.unitImgs.values()][0].scaleX;
+  const g = window.__game; const w = g.world; const p = w.player; const [ox, oy] = g.painted.origin; const art = 1 / [...g.painted.unitImgs.values()].flat()[0].scaleX;
   const nx = ox + ${cx} / art, ny = oy + ${cy} / art; const dx = nx - p.x, dy = ny - p.y;
   const same = w.children.list.filter((o) => o !== p && o.texture && o.texture.key === p.texture.key && Math.abs(o.x - p.x) < 2 && Math.abs(o.y - p.y) < 2);
   const patch = w.children.list.filter((o) => o.texture && /^painted:contact/.test(o.texture.key));
