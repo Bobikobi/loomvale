@@ -51,35 +51,42 @@ const DETOUR_GRID = 4;
 const DETOUR_CLOSE = 2.5;
 
 /**
- * How long (ms) a walk must have been under way, from its first moving frame drawn to its last, before one pose drawn all along says a leg never lifts.
- * A pose lasts its sheet's travel over the pace: the longest pose of the player's walk sheets is 14.9 art px (human, left: 19.75 mpx x fit 0.698 x
- * WALK_POSE_STRETCH 1.08), the light pace 64 art px in LIGHT_STEP_MS (364) = 175.8 px/s, so a pose lasts at most 85 ms (the elf's 12 to 13 px: 70 to 75 ms).
- * Two poses are crossed only after more than that: 2 x 90 ms. Four frames drawn inside one pose's span (a slow runner draws few frames, and the first
- * and last of a step are the slowing ones) show nothing, however many of them there are (CI, 19.12 to 20.12: "frame 1 in 4 drawn", "frame 0 in 4", "frame 3 in 5").
+ * How much ground (art px) ONE walk must have covered, from its first moving frame drawn to its last, before one pose drawn all along says a leg never
+ * lifts: the length of two poses. The longest pose of the player's walk sheets is 14.9 art px of travel (human, left: 19.75 mpx x fit 0.698 x
+ * WALK_POSE_STRETCH 1.08), and the pose is locked to the distance walked (`walkFrame`), so over two such lengths a working leg changes pose and a frozen one does not.
+ * Ground, not wall time: a slow runner takes long between frames, and the game gives it the ground the time is worth (`Walker.frame` limits a frame to one
+ * tile, 64 px, which one 100 ms frame at the light pace (175.8 px/s, 17.6 px) never meets), so a frame's length is no measure of the ground it adds. A
+ * step's first frames and last are the slowing ones, so a few frames at either end of a short walk can fall on one pose
+ * (CI, 19.12 to 20.12: "frame 1 in 4 drawn", "frame 0 in 4", "frame 3 in 5").
  */
-export const CROSS_TWO_POSES_MS = 180;
+export const CROSS_TWO_POSES_PX = 30;
 
-/** One step's frames: the poses drawn while it was under way, and the ms from the first to the last of them (absent: the count alone judges, as before). */
+/** One walk's frames: the poses drawn while its step was under way, and the ground (art px) between its first and last of them (absent: the count alone judges, as before). */
 export interface LegWalk {
   dir: Dir;
   poses: readonly number[];
-  ms?: number;
+  px?: number;
 }
 
-/** Whether a walk is too short to say anything: one pose only, over less walked time than it takes to cross two. The check walks on until it is not. */
+/** Whether a walk is too short to say anything: one pose only, over less ground than two poses take. The check walks on, as its own walk, until one is not. */
 export function legsInconclusive(w: LegWalk): boolean {
-  return new Set(w.poses).size === 1 && w.ms !== undefined && w.ms < CROSS_TWO_POSES_MS;
+  return new Set(w.poses).size === 1 && w.px !== undefined && w.px < CROSS_TWO_POSES_PX;
 }
 
 /**
- * Whether the legs changed over the four walks: `poses` holds the frame numbers each walk drew while its step was under way. A walk sheet
+ * Whether the legs changed over the walks: `poses` holds the frame numbers each walk drew while its step was under way. A walk sheet
  * of today (the jog's eight poses, a stride sheet) rests on another frame than any pose of its cycle, so one pose drawn alone, all a runner
- * in software may draw of a step, says nothing; two different poses over the walks do. A walk that drew one pose for at least `CROSS_TWO_POSES_MS`
- * of walked time (and four frames) is frozen; a shorter one is not judged by its count of frames.
+ * in software may draw of a step, says nothing; two different poses over the walks do. A single walk that drew one pose over the ground of two poses
+ * (`CROSS_TWO_POSES_PX`) and four frames is frozen. A walk too short for that is not judged by its frames, and walks do not add up: a direction whose
+ * every walk was too short is reported as inconclusive, with the ground each covered, and does not pass.
  */
 export function legsFault(walks: readonly LegWalk[]): string | undefined {
   const frozen = walks.find((w) => w.poses.length >= 4 && new Set(w.poses).size === 1 && !legsInconclusive(w));
-  if (frozen) return `stepping ${frozen.dir} never lifted a leg: frame ${frozen.poses[0]} in ${frozen.poses.length} drawn${frozen.ms === undefined ? '' : ` over ${Math.round(frozen.ms)} ms`}`;
+  if (frozen) return `stepping ${frozen.dir} never lifted a leg: frame ${frozen.poses[0]} in ${frozen.poses.length} drawn${frozen.px === undefined ? '' : ` over ${frozen.px.toFixed(1)} px`}`;
+  for (const dir of new Set(walks.map((w) => w.dir))) {
+    const of = walks.filter((w) => w.dir === dir);
+    if (of.every(legsInconclusive)) return `stepping ${dir} was inconclusive: one pose over ${of.map((w) => `${(w.px ?? 0).toFixed(1)} px`).join(', ')} of ground in ${of.length} walk(s), and two poses need ${CROSS_TWO_POSES_PX} px in one walk`;
+  }
   const seen = new Set(walks.flatMap((w) => w.poses));
   return seen.size < 2 ? `the legs never changed over the four walks: every frame drawn was ${[...seen].join(',')}` : undefined;
 }

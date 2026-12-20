@@ -239,7 +239,7 @@ window.__e2e = (() => {
     /** What the player's sprite shows: the sheet, the frame, whether it is mirrored, and whether a step is under way. */
     look() {
       const w = g().world, p = w.player;
-      return { key: p.texture.key, frame: Number(p.frame.name), flip: p.flipX, moving: !!w.body.moving, t: performance.now() };
+      return { key: p.texture.key, frame: Number(p.frame.name), flip: p.flipX, moving: !!w.body.moving, x: p.x, y: p.y };
     },
     /** Starts or stops writing down what the player's sprite shows at every frame. */
     watchLook(on) {
@@ -697,7 +697,7 @@ class Player {
     await this.page.waitFor('!__game.world.body.moving', `the body at rest before stepping ${dir}`, 5000, false);
     await this.page.eval('__e2e.watchLook(true)');
     const moved = await this.step(dir);
-    const looks = await this.page.eval<{ key: string; frame: number; flip: boolean; moving: boolean; t: number }[]>('__e2e.watchLook(false)');
+    const looks = await this.page.eval<{ key: string; frame: number; flip: boolean; moving: boolean; x: number; y: number }[]>('__e2e.watchLook(false)');
     if (!moved) return `${dir}: blocked`;
     const striding = looks.filter((l) => l.moving);
     if (striding.length === 0) throw new Error(`no frame was drawn while stepping ${dir}`);
@@ -707,7 +707,7 @@ class Player {
       if (!l.key.endsWith(`_${stem}`) && !l.key.endsWith(`_${view}`) && !(dir === 'down' && /_down$|player$|woman$/.test(l.key))) throw new Error(`stepping ${dir} drew ${l.key}`);
       if (l.flip !== (dir === 'right')) throw new Error(`stepping ${dir} drew flip=${l.flip}`);
     }
-    poses.push({ dir, poses: striding.map((l) => l.frame), ms: striding[striding.length - 1]!.t - striding[0]!.t });
+    poses.push({ dir, poses: striding.map((l) => l.frame), px: Math.hypot(striding[striding.length - 1]!.x - striding[0]!.x, striding[striding.length - 1]!.y - striding[0]!.y) });
     const frames = [...new Set(striding.map((l) => l.frame))].sort();
     return `${dir}: ${striding[0]!.key.split('/').pop()}${dir === 'right' ? ' mirrored' : ''}, frames ${frames.join('/')}`;
   }
@@ -1134,16 +1134,12 @@ async function play(browser: Browser, url: string, run: Run): Promise<void> {
     for (const d of ['left', 'right', 'up', 'down'] as Dir[]) {
       const had = poses.length;
       walks.push(await me.walkLook(d, poses));
-      // one pose over too little walked time proves nothing (a slow runner draws few frames of a step): walk on, back and forth over the same two tiles,
-      // until the frames drawn span the time of two poses (`CROSS_TWO_POSES_MS`) or four more tries have not. A leg that never lifts still fails after them.
-      for (let more = 0; more < 4 && poses.length > had && legsInconclusive(poses[poses.length - 1]!); more++) {
+      // one pose over too little ground proves nothing (a slow runner draws few frames of a step, and a step's first and last are the slow ones): walk the
+      // same two tiles on, back and forth, each walk judged alone (they do not add up), until one covers the ground of two poses (`CROSS_TWO_POSES_PX`) or
+      // five walks have not; the check then reports the direction as inconclusive. A leg that never lifts still fails on the first walk that covers it.
+      for (let more = 0; more < 4 && poses.length > had && poses.slice(had).every(legsInconclusive); more++) {
         if (!(await me.step(OPPOSITE[d]))) break; // not back on the tile: another walk would start from the wrong one
-        const before = poses[poses.length - 1]!;
-        const count = poses.length;
         await me.walkLook(d, poses);
-        if (poses.length === count) break; // blocked this time: nothing more to draw
-        const again = poses.pop()!;
-        poses[poses.length - 1] = { dir: d, poses: [...before.poses, ...again.poses], ms: (before.ms ?? 0) + (again.ms ?? 0) };
       }
       await me.snap(`walk-${d}`);
     }
