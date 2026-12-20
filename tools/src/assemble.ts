@@ -983,7 +983,10 @@ function checkMap(b: Bundle, origin: Record<string, string>, issues: Issue[]): v
       if ((m.retired_fires ?? []).some((r) => r.id === p.id)) err(`map.props.${i}.id`, `"${p.id}" is a retired fire: a replay of an old log feeds it where it stood, so a prop never takes its id again`);
     }
   });
+  const retiredSeen = new Set<string>();
   (m.retired_fires ?? []).forEach((r, i) => {
+    if (retiredSeen.has(r.id)) err(`map.retired_fires.${i}.id`, `retired fire id "${r.id}" is listed twice`);
+    retiredSeen.add(r.id);
     if (r.x >= m.width || r.y >= m.height) err(`map.retired_fires.${i}`, 'lies past the edge of the map');
   });
   const seen = new Set<string>();

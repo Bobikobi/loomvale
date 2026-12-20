@@ -7315,6 +7315,7 @@ Retry when: the owner picks another stone height. Model: sonnet. Branch fix/plac
 - **Measured:** a log that fed the ring stopped replaying: the opening was not kept, and the account's proof failed at the feed, so no board post (play lost nothing).
 - **Chosen:** `map.retired_fires` and the step option `replay` (set by `replayOpening`, `replayAccount` only): a logged feed on a retired id plays as then, a live one is refused. `last_content` is documentation only: a log carries no content version.
 - **Retry when:** the list grows long. Model: Sonnet 5.5 · Tree: none: a prop and a line leave the town. Test: `server/test/town-campfire-saves.test.ts`.
+
 ## 2026-12-20 ✅ A night light's box is copied from its open ground, and a contact shade asks only the feet within its reach (track #1204)
 - **Was:** each refill of a light's box worked out all 266 x 266 texels one by one; each contact texel asked every foot of the body for the nearest.
 - **Now:** the open-ground box is made once per stamp and colour table (the last twelve kept, shared by every box), copied, and only the texels of standing pieces and of shadows are worked out again (`pool-box.ts`). A contact texel asks only the feet within its reach. `hold=oldbox` and `hold=oldcontact` are the old ways.
