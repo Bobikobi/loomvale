@@ -563,6 +563,23 @@
       "r": 5,
       "why": "The high stones of the ring round the column, north arc in two pieces (this one runs x1318-1337 and the other x1397-1408) with the arch bowl standing in the gap between them (x1337-1397): both ends of the arc stay shut, the south front is open as the way in to the lantern bowl and out for the night wolf.",
       "pts": [[1397, 682], [1405, 693], [1408, 707]]
+    },
+    {
+      "id": "yard-fence",
+      "kind": "fence",
+      "height": 18,
+      "r": 4,
+      "why": "The yard's new wooden fence (scene x1915-1997, y1083-1143, painted into the ground in the yard repaint): its foot line follows the bottom edge of the fence in the picture. Lands only with those pictures.",
+      "pts": [[1915, 1103], [1927, 1110], [1939, 1115], [1951, 1124], [1963, 1129], [1969, 1137], [1987, 1141], [1993, 1141]]
+    },
+    {
+      "id": "yard-stone",
+      "kind": "rock",
+      "height": 12,
+      "closed": true,
+      "r": 4,
+      "why": "The stone beside the hut in the yard repaint (scene x2130-2157, y1132-1153), hull of its foot. Lands only with those pictures.",
+      "pts": [[2130, 1143], [2142, 1152], [2154, 1146]]
     }
   ]
 }
