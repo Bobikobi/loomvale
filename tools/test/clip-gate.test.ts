@@ -6,7 +6,7 @@ import { join } from 'node:path';
 import { PNG } from 'pngjs';
 import { afterAll, beforeAll, describe, expect, test, vi } from 'vitest';
 
-import { CAMERA_DEG, type ClipMeta, checkClip, checkCompare, checkFraming, checkMeta, gamePace, gatePath, loopPeriod, main, resolveView, sha256File, sheetPath, sheetTimes } from '../src/clip-gate';
+import { CAMERA_DEG, type ClipMeta, checkClip, checkCompare, checkFraming, checkMeta, checkTickHold, gamePace, gatePath, loopPeriod, main, resolveView, sha256File, sheetPath, sheetTimes } from '../src/clip-gate';
 
 const wolf = (): ClipMeta => {
   const game = gamePace('core/bank-wolf');
@@ -135,19 +135,20 @@ describe('the subject stays in the middle 60% of the frame (fix desk #40; clip G
     expect(checkFraming(feet([0, 960, 540], [9, 900, 850], [20, 1000, 300]), full)).toMatchObject({ id: 'framing', pass: true });
   });
 
-  test('a meta without the field passes as unchecked, since no recorder writes it yet', () => {
-    const note = 'no subject_feet_px in the meta: framing not checked (the recorder does not write it yet)';
-    expect(checkFraming(wolf(), full)).toMatchObject({ id: 'framing', pass: true, value: 'unchecked', note });
-    expect(checkFraming(undefined, full)).toMatchObject({ pass: true, value: 'unchecked', note });
+  test('a meta without feet points fails as unmeasured: there is no pass on unchecked', () => {
+    const value = "framing unmeasured: give the subjects' feet points";
+    expect(checkFraming(wolf(), full)).toMatchObject({ id: 'framing', pass: false, value });
+    expect(checkFraming(undefined, full)).toMatchObject({ pass: false, value });
   });
 
   test('an empty list is a recorder that wrote nothing: it fails and says what the recorder must write', () => {
     expect(checkFraming(feet(), full)).toMatchObject({ pass: false, value: "subject_feet_px is empty: the recorder writes the subject's feet point per sampled frame" });
   });
 
-  test('a flight clip passes as n/a, the way its foot lines are skipped', () => {
-    expect(checkFraming({ ...TAKE_OFF, subject_feet_px: [{ frame: 0, x: 960, y: 1070 }] }, full)).toMatchObject({ id: 'framing', pass: true, value: 'n/a' });
-    expect(checkFraming(TAKE_OFF, full)).toMatchObject({ pass: true, value: 'n/a' });
+  test('a flight clip is measured by its points like any other, and fails without them', () => {
+    expect(checkFraming({ ...TAKE_OFF, subject_feet_px: [{ frame: 0, x: 960, y: 1070 }] }, full)).toMatchObject({ id: 'framing', pass: false, value: 'frame 0 at (960,1070) is outside the middle 60% (y 216-864)' });
+    expect(checkFraming({ ...TAKE_OFF, subject_feet_px: [{ frame: 0, x: 960, y: 600 }] }, full)).toMatchObject({ pass: true });
+    expect(checkFraming(TAKE_OFF, full)).toMatchObject({ pass: false, value: "framing unmeasured: give the subjects' feet points" });
   });
 
   test('every point is read before any is judged: a malformed point fails by its message, even after an earlier out point', () => {
@@ -172,9 +173,21 @@ describe('the subject stays in the middle 60% of the frame (fix desk #40; clip G
     expect(checkFraming(odd, full).pass).toBe(false);
   });
 
-  test('a clip in which no body walks passes as n/a, with or without the field', () => {
-    expect(checkFraming({ ...wolf(), body: 'none' }, full)).toMatchObject({ pass: true, value: 'n/a' });
-    expect(checkFraming(undefined, full, 'none')).toMatchObject({ pass: true, value: 'n/a' });
+  test('a clip in which no body walks fails as unmeasured unless its fixed subjects are named', () => {
+    const none = { body: 'none', elev_deg: CAMERA_DEG, art_px_scale: 1 };
+    expect(checkFraming(none, full)).toMatchObject({ pass: false, value: "framing unmeasured: give the subjects' feet points" });
+    expect(checkFraming({ ...none, subject_feet_px: [] }, full)).toMatchObject({ pass: false, value: "framing unmeasured: give the subjects' feet points" });
+    expect(checkFraming(undefined, full, 'none')).toMatchObject({ pass: false });
+  });
+
+  test('a walking body is not measured by fixed subjects alone', () => {
+    expect(checkFraming({ ...wolf(), fixed_subjects: [{ name: 'fire', x: 960, y: 500 }] }, full)).toMatchObject({ pass: false, value: "framing unmeasured: give the subjects' feet points" });
+  });
+
+  test('a fire and a standing NPC at fixed feet points are measured against the middle 60%', () => {
+    const none = { body: 'none', elev_deg: CAMERA_DEG, art_px_scale: 1 };
+    expect(checkFraming({ ...none, fixed_subjects: [{ name: 'fire', x: 960, y: 500 }, { name: 'her', x: 1100, y: 700 }] }, full)).toMatchObject({ pass: true, value: { points: 2, fixed_subjects: ['fire', 'her'] } });
+    expect(checkFraming({ ...none, fixed_subjects: [{ name: 'fire', x: 670, y: 510 }, { name: 'Maru', x: 1700, y: 600 }] }, full)).toMatchObject({ pass: false, value: 'subject Maru at (1700,600) is outside the middle 60% (x 384-1536)' });
   });
 
   test("the bar is the clip's own size", () => {
@@ -663,4 +676,12 @@ describe('the sheet takes its twelve frames so that a loop is not read at one ph
       expect(Math.max(...gaps, seconds - times[11]!)).toBeLessThan(seconds / 3);
     }
   });
+});
+
+test('a clip recorded under hold=clock is named: the hold freezes the session tick', () => {
+  expect(checkTickHold({ body: 'none', query: '&sky=clear&hold=nofireanswer,clock' })).toMatchObject([{ id: 'tick-hold', pass: false, value: 'hold=clock' }]);
+  expect(checkTickHold({ url: 'http://127.0.0.1:1/?debug&hold=clock' })).toHaveLength(1);
+  expect(checkTickHold({ hold: ['wind', 'clock'] })).toHaveLength(1);
+  expect(checkTickHold({ query: '&hold=nofireanswer' })).toEqual([]);
+  expect(checkTickHold(undefined)).toEqual([]);
 });
