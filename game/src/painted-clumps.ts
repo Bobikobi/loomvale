@@ -1,17 +1,16 @@
 /**
  * Leaf clumps (track #1310): a leafy bush is cut into a few clumps from its own painted pixels, and each clump sways on the one gust front (wind.ts) with a lag of its own.
- * Pure (no Phaser). The bush stays ONE sprite: its sheet holds a frame for every combination of its clumps' leans, so the readers of the sprite (shadow, shine, tint, depth,
- * the see-through masks) see nothing new. A frame is the whole bush with each clump sheared by its own lean, by the same rule and the same rows as painted-wind.ts' leanCopy, so
- * equal leans give today's sheared bush pixel for pixel and no lean gives the drawn one.
+ * Pure (no Phaser). The bush stays ONE sprite for everything that reads it (shadow, shine, tint, depth, the see-through masks); what is drawn is a mesh (painted-clump-mesh.ts) whose
+ * clumps are strips of rows, each row shifted by the clump's lean by the rule of painted-wind.ts' leanCopy (`shiftWeight`), so no lean gives the drawn bush pixel for pixel.
  *
  * The cut: the bush's connected pieces first (a piece under 15% of the opaque pixels joins the nearest), then the largest piece is split by a ragged top-to-bottom seam through
- * its darkest and emptiest columns until the count is reached. Each clump's sprite also carries `CLUMP_BLEED` px of its neighbours' opaque pixels past the seam, so two clumps
+ * its darkest and emptiest columns until the count is reached. Each clump also carries `CLUMP_BLEED` px of its neighbours' opaque pixels past the seam, so two clumps
  * leaning apart leave no gap pixel; the pixels are the same colour at rest and alpha is 0 or 255, so no pixel is blended twice.
  */
 import { HOLD_SHARE } from './painted-wind';
 import { leanSignalAt, type Wind, DEFAULT_WIND } from './wind';
 
-/** the clumps' lean in frames, as the whole bush leans today (painted-wind.ts leanOf: 1 px under 80) */
+/** the clumps' widest lean in art px, as the whole bush leans today (painted-wind.ts leanOf: 1 px under 80) */
 export const CLUMP_LEAN = 1;
 /** px of a neighbour's pixels each clump carries past a seam: the widest gap two clumps can open is 2 x CLUMP_LEAN */
 export const CLUMP_BLEED = 2 * CLUMP_LEAN;
@@ -27,26 +26,6 @@ export const CLUMP_LAG: readonly [number, number] = [0.25, 0.6];
 
 /** how many clumps a bush of this width has (1 = whole: it keeps today's single sheared copy) */
 export const clumpCountOf = (w: number): 1 | 2 | 3 => (w < CLUMPS2 ? 1 : w < CLUMPS3 ? 2 : 3);
-
-/** the frames a bush of n clumps has: every combination of leans -CLUMP_LEAN to CLUMP_LEAN */
-export const comboCount = (n: number): number => (2 * CLUMP_LEAN + 1) ** n;
-
-/** the frame index of leans ks (one per clump, -CLUMP_LEAN to CLUMP_LEAN); the all-zero combination is the rest frame */
-export function comboIndex(ks: readonly number[]): number {
-  let at = 0;
-  for (let j = ks.length - 1; j >= 0; j--) at = at * (2 * CLUMP_LEAN + 1) + (ks[j]! + CLUMP_LEAN);
-  return at;
-}
-
-/** the leans of frame index `at` of a bush with n clumps */
-export function comboLeans(at: number, n: number): number[] {
-  const out: number[] = [];
-  for (let j = 0; j < n; j++) {
-    out.push((at % (2 * CLUMP_LEAN + 1)) - CLUMP_LEAN);
-    at = Math.floor(at / (2 * CLUMP_LEAN + 1));
-  }
-  return out;
-}
 
 /** whether a piece is leaves (green) or heather (pink): the kinds of bush that get clumps; roots, stumps and brown heather stay whole */
 export function isLeafy(rgba: Uint8ClampedArray, w: number, h: number): boolean {
@@ -80,7 +59,7 @@ export interface ClumpCut {
 }
 
 /** a piece's opaque rows (the rule of leanCopy: a row is opaque when one of its pixels has alpha of 128 or more) */
-function rowsOf(rgba: Uint8ClampedArray, w: number, h: number): { top: number; foot: number } {
+export function rowsOf(rgba: Uint8ClampedArray, w: number, h: number): { top: number; foot: number } {
   let top = -1;
   let foot = -1;
   for (let r = 0; r < h; r++) {
@@ -297,35 +276,12 @@ export function clumpMasks(cut: ClumpCut, w: number, h: number, bleed: number = 
   return out;
 }
 
-/** a row's shift at lean k: painted-wind.ts' leanCopy rule, over the whole bush's rows */
-export function shiftOf(r: number, top: number, foot: number, k: number): number {
+/** a row's share of a lean: painted-wind.ts' leanCopy rule, over the whole bush's rows (0 at the foot and in the held share, 1 at the top); a lean k moves row r by k times this */
+export function shiftWeight(r: number, top: number, foot: number): number {
   const span = Math.max(1, foot - top);
   const up = Math.max(0, Math.min(1, (foot - r) / span));
   const weight = Math.max(0, (up - HOLD_SHARE) / (1 - HOLD_SHARE));
-  return Math.round(k * weight ** 1.3);
-}
-
-/**
- * Copies a bush at the leans `ks` (one per clump) into a sheet: colour and relief, the clumps in order (a later clump over an earlier one where their bleed overlaps), at (x + lean, y)
- * in a sheet `outW` wide, as leanCopy lays a whole piece. `masks` come from clumpMasks.
- */
-export function clumpCopy(srcC: Uint8ClampedArray, srcN: Uint8ClampedArray, srcW: number, sx: number, sy: number, w: number, h: number, masks: readonly Uint8Array[], ks: readonly number[], outC: Uint8ClampedArray, outN: Uint8ClampedArray, outW: number, x: number, y: number): void {
-  const piece = new Uint8ClampedArray(w * h * 4);
-  for (let r = 0; r < h; r++) piece.set(srcC.subarray(((sy + r) * srcW + sx) * 4, ((sy + r) * srcW + sx + w) * 4), r * w * 4);
-  const { top, foot } = rowsOf(piece, w, h);
-  for (let j = 0; j < masks.length; j++) {
-    const m = masks[j]!;
-    for (let r = 0; r < h; r++) {
-      const by = shiftOf(r, top, foot, ks[j]!);
-      for (let c = 0; c < w; c++) {
-        if (!m[r * w + c]) continue;
-        const from = ((sy + r) * srcW + sx + c) * 4;
-        const to = ((y + r) * outW + x + CLUMP_LEAN + by + c) * 4;
-        for (let n = 0; n < 4; n++) outC[to + n] = srcC[from + n] ?? 0;
-        for (let n = 0; n < 4; n++) outN[to + n] = srcN[from + n] ?? 0;
-      }
-    }
-  }
+  return weight ** 1.3;
 }
 
 /** a clump's id for the sway's own hash: unique per bush and clump */
@@ -340,79 +296,24 @@ const hashOf = (n: number): number => {
 export const clumpLag = (i: number, j: number): number => CLUMP_LAG[0] + (CLUMP_LAG[1] - CLUMP_LAG[0]) * hashOf(clumpId(i, j) * 3.7 + 0.5);
 
 /**
- * A clump's lean now (frames, -CLUMP_LEAN to CLUMP_LEAN): wind.ts' gust at the clump's own place, a lag of its own behind it, and a little sway of its own on top, as leanNow has it for a piece.
- * (fx, fy) are the clump's foot in art px from the land's corner.
+ * A clump's lean now (art px, -CLUMP_LEAN to CLUMP_LEAN, not rounded: the mesh moves by the screen pixel): wind.ts' gust at the clump's own place, a lag of its own behind it, and a
+ * little sway of its own on top, as leanNow has it for a piece. (fx, fy) are the clump's foot in art px from the land's corner.
  */
 export function clumpLeanNow(i: number, j: number, fx: number, fy: number, t: number, wind: Wind = DEFAULT_WIND): number {
   const own = hashOf(clumpId(i, j));
-  const k = leanSignalAt(fx, fy, t - clumpLag(i, j), wind) + 0.2 * Math.sin((2.1 + own) * t + own * 6.283);
-  // `+ 0` turns a rounded -0 into 0, so a calm is the same number as a stand
-  return Math.max(-CLUMP_LEAN, Math.min(CLUMP_LEAN, Math.round(CLUMP_LEAN * k))) + 0;
+  const gust = leanSignalAt(fx, fy, t - clumpLag(i, j), wind);
+  // in a calm every clump stands at rest (the own sway rides on the gust, as a rounded lean hid it before the mesh)
+  if (gust === 0) return 0;
+  const k = gust + 0.2 * Math.sin((2.1 + own) * t + own * 6.283);
+  return Math.max(-CLUMP_LEAN, Math.min(CLUMP_LEAN, CLUMP_LEAN * k));
 }
 
-
-/** the tallest a clump sheet may be (a unit with more bushes than this holds keeps its bushes whole): under every GPU's texture limit */
-export const CLUMP_SHEET_MAX = 4096;
-
-/** One bush as the sheet builder takes it: its piece's colour and relief (w x h, rgba) and its cut. */
+/** One bush as the mesh builder takes it: its piece's colour and relief (w x h, rgba) and its cut. */
 export interface ClumpBush {
   i: number;
   w: number;
   h: number;
-  /** the cast pad of its rest frame (painted-wind.ts castPad) */
-  pad: number;
   colour: Uint8ClampedArray;
   normal: Uint8ClampedArray;
   masks: Uint8Array[];
-}
-
-/** A frame of the clump sheet: its name in the texture and its rectangle. */
-export interface ClumpFrame {
-  name: string;
-  x: number;
-  y: number;
-  w: number;
-  h: number;
-}
-
-/**
- * Lays the frames of every bush in rows of `wide` px with a px between: a frame `${i}:c${index}` for each combination, `${i}:0` (the same rectangle as the all-rest combination, the
- * name the rest of painted.ts resets a piece to) and `${i}:r` (the rest frame with the cast pad, which is where the shadow reads the bush). `at[b]` is bush b's first combination's place.
- */
-export function layoutClumps(bushes: readonly ClumpBush[], wide: number): { frames: ClumpFrame[]; high: number; at: { x: number; y: number }[][] } {
-  const frames: ClumpFrame[] = [];
-  const at: { x: number; y: number }[][] = [];
-  let px = 0;
-  let py = 0;
-  let row = 0;
-  for (const b of bushes) {
-    const fw = b.w + 2 * CLUMP_LEAN;
-    // the shadow's frame is `pad` px wider than the piece each side: when that is more than the lean, the frame's cell keeps the difference clear
-    const m = Math.max(0, b.pad - CLUMP_LEAN);
-    const mine: { x: number; y: number }[] = [];
-    const n = b.masks.length;
-    for (let c = 0; c < comboCount(n); c++) {
-      if (px + m + fw + m + 1 > wide) {
-        px = 0;
-        py += row + 1;
-        row = 0;
-      }
-      px += m;
-      mine.push({ x: px, y: py });
-      frames.push({ name: `${b.i}:c${c}`, x: px, y: py, w: fw, h: b.h });
-      px += fw + m + 1;
-      row = Math.max(row, b.h);
-    }
-    const rest = mine[comboIndex(new Array<number>(n).fill(0))]!;
-    frames.push({ name: `${b.i}:0`, x: rest.x, y: rest.y, w: fw, h: b.h });
-    frames.push({ name: `${b.i}:r`, x: rest.x + CLUMP_LEAN - b.pad, y: rest.y, w: b.w + 2 * b.pad, h: b.h });
-    at.push(mine);
-  }
-  return { frames, high: py + row + 1, at };
-}
-
-/** Draws every frame of one bush (the combinations at the places layoutClumps gave it) into the colour and relief sheets. */
-export function paintClumps(b: ClumpBush, places: readonly { x: number; y: number }[], outC: Uint8ClampedArray, outN: Uint8ClampedArray, outW: number): void {
-  const n = b.masks.length;
-  for (let c = 0; c < places.length; c++) clumpCopy(b.colour, b.normal, b.w, 0, 0, b.w, b.h, b.masks, comboLeans(c, n), outC, outN, outW, places[c]!.x, places[c]!.y);
 }

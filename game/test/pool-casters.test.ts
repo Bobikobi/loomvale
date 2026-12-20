@@ -854,10 +854,6 @@ describe("a steady piece's covers", () => {
     // a bush or tree leaning on the wind sheet: its lean is left out too, its piece and place stay
     expect(steadyCoverKey('painted:wind@0,0#248:2#0@838,754,76,92')).toBe(steadyCoverKey('painted:wind@0,0#248:0#0@838,754,76,92'));
     expect(steadyCoverKey('painted:wind@0,0#248:0#0@838,754,76,92')).not.toBe(steadyCoverKey('painted:wind@0,0#249:0#0@838,754,76,92'));
-    // a bush in leaf clumps (painted-clumps.ts): the combination of its clumps' leans is left out the same way
-    expect(steadyCoverKey('painted:clump@0,1#431:c17#0@838,754,60,37')).toBe(steadyCoverKey('painted:clump@0,1#431:c26#0@838,754,60,37'));
-    expect(steadyCoverKey('painted:clump@0,1#431:0#0@838,754,60,37')).toBe(steadyCoverKey('painted:clump@0,1#431:c26#0@838,754,60,37'));
-    expect(steadyCoverKey('painted:clump@0,1#431:c17#0@838,754,60,37')).not.toBe(steadyCoverKey('painted:clump@0,1#432:c17#0@838,754,60,37'));
   });
 });
 
