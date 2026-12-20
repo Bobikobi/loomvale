@@ -1,6 +1,6 @@
 {
  "generated_by": "pnpm valley:angles",
- "summary": "valley angles: 55 sprites, 3 measured (4 of 273 placements), 3 outside 24-36 degrees, 2 unclassified",
+ "summary": "valley angles: 55 sprites, 3 measured (4 of 273 placements), 3 outside 24-36 degrees, 0 unclassified",
  "range": {
   "lo": 24,
   "hi": 36,
@@ -32,8 +32,8 @@
    "placed": 73
   },
   "upright-solid": {
-   "sprites": 4,
-   "placed": 11
+   "sprites": 6,
+   "placed": 13
   },
   "flat-round": {
    "sprites": 3,
@@ -50,16 +50,9 @@
   "effect": {
    "sprites": 1,
    "placed": 1
-  },
-  "unclassified": {
-   "sprites": 2,
-   "placed": 2
   }
  },
- "unclassified": [
-  "core/props/sign_town",
-  "core/props/sign_town_board"
- ],
+ "unclassified": [],
  "rows": [
   {
    "sprite": "ceosisrael/props/fig_bush",
@@ -763,12 +756,12 @@
     "prop"
    ],
    "placed": 1,
-   "class": "unclassified",
+   "class": "upright-solid",
    "pitch": null,
    "band": null,
    "fit": null,
    "warn": [],
-   "verdict": "unclassified",
+   "verdict": "not measured",
    "drawn_by": "sign-town.json"
   },
   {
@@ -778,12 +771,12 @@
     "prop"
    ],
    "placed": 1,
-   "class": "unclassified",
+   "class": "upright-solid",
    "pitch": null,
    "band": null,
    "fit": null,
    "warn": [],
-   "verdict": "unclassified",
+   "verdict": "not measured",
    "drawn_by": "sign-town.json"
   },
   {

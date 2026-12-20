@@ -575,6 +575,7 @@ export class WorldScene extends Phaser.Scene {
   /** the buildings that show a name, and the one whose name shows now (building-names.ts) */
   private named: NamedBuilding[] = [];
   private nameShown: string | undefined;
+  private nameNear: string | undefined;
   private notes = new Map<string, { text: string; name: string }>();
   /** tended fires by prop id, the fire on each of their tiles, and the fire each fire-lit tile reads by */
   private fires = new Map<string, Fire>();
@@ -4682,7 +4683,10 @@ export class WorldScene extends Phaser.Scene {
 
   /** A building's name shows while she is near it: the nearest within NEAR_TILES, and it stays to FAR_TILES (building-names.ts). */
   private showSignatures(s: GameSession): void {
-    const shown = app.ui.blocking ? undefined : nameShownAt(s.pos, this.named, this.nameShown);
+    // the hysteresis memory is the last name chosen by her place; a panel hides the label without making her forget it
+    const near = nameShownAt(s.pos, this.named, this.nameNear);
+    this.nameNear = near;
+    const shown = app.ui.blocking ? undefined : near;
     if (shown === this.nameShown) return;
     this.nameShown = shown;
     for (const spot of this.signSpots) {
@@ -6538,7 +6542,7 @@ export class WorldScene extends Phaser.Scene {
       return { label: `Look at the ${fog.label ?? 'mist'}`, run: () => app.ui.sign(fog.id), tile };
     }
     // a building's card: its name, its words and who built it; whatever a press already does here (talk, trade, a door, mending) came first
-    const house = this.named.find((bd) => inRect(x, y, bd));
+    const house = this.named.filter((bd) => inRect(x, y, bd)).sort((a, b) => a.w * a.h - b.w * b.h)[0];
     const houseCard = house && buildingCard(b, house.slot);
     if (house && houseCard) return { label: `Look at the ${house.name}`, run: () => app.ui.building(houseCard), tile };
     return undefined;
