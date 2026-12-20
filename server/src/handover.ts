@@ -17,10 +17,10 @@
  * 'opening', seed, log }`, with one `gold_ledger` row per grant it made, so `replayAccount` plays the same
  * opening under the phone's seed, switches to the account's seed, and lands on the stored state.
  */
-import { OPENING_LOG_MAX, isSeed, newState, salePrice, serialize, step, type Action, type Bundle, type OpeningUpload, type Seed, type State, type Tile } from '@game/kernel';
+import { KERNEL_VERSION, OPENING_LOG_MAX, isSeed, newState, salePrice, serialize, step, type Action, type Bundle, type OpeningUpload, type Seed, type State, type Tile } from '@game/kernel';
 
 import { createPlayerRecord, isAction, spendWalk, type PlayerRecord } from './api';
-import { goldRowsOf, type LedgerRow } from './ledger';
+import { crossesReplayBreak, goldRowsOf, readsAsKernel, type LedgerRow } from './ledger';
 
 /**
  * The most game time an opening may claim, in ms. The ladder's opening runs ten minutes at the screen
@@ -131,6 +131,26 @@ export function replayOpening(bundle: Bundle, upload: OpeningUpload, timeMaxMs =
 }
 
 /**
+ * Whether the replay is the state the phone sent. A phone that played on a build from before a kernel a replay cannot cross (`REPLAY_BREAKS`: the
+ * halving of the bag's cells, kernel 0.53.0, DECISIONS 2026-12-19) names that kernel in the state it sends, and its copy cannot be compared item for item: it was played under the old
+ * cells, where a full bag took less than it takes now, so the same steps leave more in the bag today. For such an upload the log must still
+ * replay legally under today's rules, and the state that is kept is the replay's own, never the phone's: the phone's copy decides nothing.
+ * A phone of today's kernel, or one whose copy names no kernel that reads as a version, is compared whole, as before: an unreadable version is no claim of age.
+ */
+function phoneCopyAgrees(replayed: State, sent: string): boolean {
+  if (serialize(replayed) === sent) return true;
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(sent);
+  } catch {
+    return false;
+  }
+  if (typeof parsed !== 'object' || parsed === null || Array.isArray(parsed)) return false;
+  const kernel = (parsed as { kernel?: unknown }).kernel;
+  return readsAsKernel(kernel) && crossesReplayBreak(kernel, KERNEL_VERSION);
+}
+
+/**
  * The account's first game state, from what the sign-up was handed: the replayed opening under the
  * secret seed when every check holds, else a fresh state under it, with the reason the opening was not
  * kept. Never throws on what a phone sent.
@@ -146,7 +166,7 @@ export function takeOpening(bundle: Bundle, sent: unknown, secretSeed: Seed, now
   if (typeof upload === 'string') return fresh(upload);
   const played = replayOpening(bundle, upload, caps.timeMs);
   if (typeof played === 'string') return fresh(played);
-  if (serialize(played.state) !== upload.state) return fresh('the replay does not land on the phone\'s state');
+  if (!phoneCopyAgrees(played.state, upload.state)) return fresh('the replay does not land on the phone\'s state');
   const carved = played.state.player.name;
   if (accountName !== undefined && carved !== '' && carved !== accountName) {
     return fresh(`the opening carved the name ${JSON.stringify(carved)}, the account is ${JSON.stringify(accountName)}`);
