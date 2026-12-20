@@ -24,7 +24,7 @@ import { fileURLToPath } from 'node:url';
 import { Browser, byText, sleep, type Page, type Viewport } from './cdp';
 import { DESKTOP, PHONE } from './viewports';
 import { openGroundScript } from './open-ground';
-import { FreeWalk, OPPOSITE, VEC, legsFault, type Dir } from './walk';
+import { FreeWalk, OPPOSITE, VEC, legsFault, legsNote, type Dir, type LegWalk } from './walk';
 import { LUCKY_BOWL, type WakePocket, seedQuery } from './wakes';
 
 const GAME_DIR = join(dirname(fileURLToPath(import.meta.url)), '..');
@@ -239,7 +239,7 @@ window.__e2e = (() => {
     /** What the player's sprite shows: the sheet, the frame, whether it is mirrored, and whether a step is under way. */
     look() {
       const w = g().world, p = w.player;
-      return { key: p.texture.key, frame: Number(p.frame.name), flip: p.flipX, moving: !!w.body.moving };
+      return { key: p.texture.key, frame: Number(p.frame.name), flip: p.flipX, moving: !!w.body.moving, x: p.x, y: p.y };
     },
     /** Starts or stops writing down what the player's sprite shows at every frame. */
     watchLook(on) {
@@ -417,11 +417,16 @@ class Player {
     if (last) throw new Stop(label);
   }
 
+  /** when the last A press went out (Date.now()), 0 before the first: `expectWorking` reports the gap from the walk's lift to it */
+  private pressedAt = 0;
+
   /** The A button: Enter on a keyboard, the round A on a phone. */
   async a(): Promise<void> {
     await this.settle();
     // the walk's finger comes off first, so the press acts on the tile the walk stopped at and faces (walk.ts `lift`)
+    this.walk.liftedAt = 0; // a lift of an earlier walk is not this press's
     await this.walk.lift();
+    this.pressedAt = Date.now();
     if (this.touch) await this.page.tap('.tbtn.a');
     else await this.page.press('Enter');
   }
@@ -685,14 +690,14 @@ class Player {
   }
 
   /** One step in a direction while writing down the sprite at every frame: the sheet must be that direction's, mirrored for right. `poses` collects its frames (`legsFault`). */
-  async walkLook(dir: Dir, poses: { dir: Dir; poses: number[] }[]): Promise<string> {
+  async walkLook(dir: Dir, poses: LegWalk[]): Promise<string> {
     const stem = dir === 'right' ? 'left' : dir;
     // the step before may still be drawing its last moving frames (its own facing): record from rest, so every
     // moving frame written down is this step's
     await this.page.waitFor('!__game.world.body.moving', `the body at rest before stepping ${dir}`, 5000, false);
     await this.page.eval('__e2e.watchLook(true)');
     const moved = await this.step(dir);
-    const looks = await this.page.eval<{ key: string; frame: number; flip: boolean; moving: boolean }[]>('__e2e.watchLook(false)');
+    const looks = await this.page.eval<{ key: string; frame: number; flip: boolean; moving: boolean; x: number; y: number }[]>('__e2e.watchLook(false)');
     if (!moved) return `${dir}: blocked`;
     const striding = looks.filter((l) => l.moving);
     if (striding.length === 0) throw new Error(`no frame was drawn while stepping ${dir}`);
@@ -702,14 +707,23 @@ class Player {
       if (!l.key.endsWith(`_${stem}`) && !l.key.endsWith(`_${view}`) && !(dir === 'down' && /_down$|player$|woman$/.test(l.key))) throw new Error(`stepping ${dir} drew ${l.key}`);
       if (l.flip !== (dir === 'right')) throw new Error(`stepping ${dir} drew flip=${l.flip}`);
     }
-    poses.push({ dir, poses: striding.map((l) => l.frame) });
+    poses.push({ dir, poses: striding.map((l) => l.frame), px: Math.hypot(striding[striding.length - 1]!.x - striding[0]!.x, striding[striding.length - 1]!.y - striding[0]!.y) });
     const frames = [...new Set(striding.map((l) => l.frame))].sort();
     return `${dir}: ${striding[0]!.key.split('/').pop()}${dir === 'right' ? ' mirrored' : ''}, frames ${frames.join('/')}`;
   }
 
   /** The work started by one press: no pop-up, no bar, the hands busy, and the node still standing. */
   async expectWorking(what: string): Promise<void> {
-    await this.page.waitFor('__e2e.working()', `${what} to start by itself`, 3000);
+    try {
+      await this.page.waitFor('__e2e.working()', `${what} to start by itself`, 3000);
+    } catch (e) {
+      // the work never started: say why, from the page as it stands (phone-dig-by-itself, 19.12: the cause was a guess between a refusal
+      // and a press that came too soon after the stick came off). Reads only; nothing in the game build changes.
+      const toasts = await this.page.eval<string>(`document.querySelector('.toasts')?.textContent ?? ''`).catch(() => '?');
+      const bag = await this.bagRoom().then((r) => r.text, () => '?');
+      const gap = this.walk.liftedAt > 0 && this.pressedAt > 0 ? `${this.pressedAt - this.walk.liftedAt} ms` : 'no lift before the press';
+      throw new Error(`${(e as Error).message}\n  the game's last words (toasts): "${toasts}"\n  bag ${bag}; the press came ${gap} after the walk's finger came off`, { cause: e });
+    }
     const pop = await this.page.eval<boolean>('!!document.querySelector(".minigame-layer, .minigame")');
     if (pop) throw new Error(`${what} opened a minigame`);
   }
@@ -1116,7 +1130,7 @@ async function play(browser: Browser, url: string, run: Run): Promise<void> {
     await me.step((await me.state()).facing); // the walk stops beside it, one step more stands on it
     const stood = (await me.state()).pos;
     if (stood.join(',') !== clear.join(',')) throw new Error(`wanted to stand on ${clear.join(',')} for the walks, stand on ${stood.join(',')}`);
-    const poses: { dir: Dir; poses: number[] }[] = [];
+    const poses: LegWalk[] = [];
     for (const d of ['left', 'right', 'up', 'down'] as Dir[]) {
       walks.push(await me.walkLook(d, poses));
       await me.snap(`walk-${d}`);
@@ -1125,6 +1139,8 @@ async function play(browser: Browser, url: string, run: Run): Promise<void> {
     if (walks.some((w) => w.endsWith('blocked'))) throw new Error(`not all four walks could be drawn from ${room.pos.join(',')}: ${walks.join(' | ')}`);
     const legs = legsFault(poses);
     if (legs) throw new Error(legs);
+    const note = legsNote(poses);
+    if (note) log(note);
     await me.snap('walk');
     // CI's fixed point (PIXEL_GROUND_END): on the pixel ground the phone's opening stops here, after the bridge and the four walks.
     // Past it, a body pushed into a closed tile slides round it where the planner reads the tile open (the oak's felling, the town
