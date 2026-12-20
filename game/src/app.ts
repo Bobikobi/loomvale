@@ -13,6 +13,7 @@ import type { PaintedMount } from './painted';
 import type { KitAtlas } from './kit-atlas';
 import type { DepthGuard } from './depth-guard';
 import type { Trim } from './render-trim';
+import type { LitPairs } from './lit-pairs';
 
 /** What the page UI asks of whichever world is on screen: the Phaser scene of /play/ or the three.js world of /play3d/. */
 export interface WorldView {
@@ -60,6 +61,8 @@ export interface App {
   kitAtlas?: KitAtlas;
   /** what the renderer's uniform trim did and may do, for the debug door (render-trim.ts) */
   trim?: Trim;
+  /** The painted pieces' texture pairing switch and capacity, for the debug door. */
+  litPairs?: LitPairs;
   /** the depth-write guard: what it patched and how many writes it skipped, for the debug door (depth-guard.ts) */
   depthGuard?: DepthGuard;
   /** the frame rule the canvas was sized by and the D stage's state, for the debug door (view.ts frameRule, frame-reduce.ts) */

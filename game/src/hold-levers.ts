@@ -20,6 +20,9 @@ import type { TurnSetting } from './walking';
 export const REMOVES = { ground: 'noground', walls: 'nowalls', frame: 'noframe', poolPasses: 'nopoolpasses', hourShade: 'nohourshade' } as const;
 export type Removes = keyof typeof REMOVES;
 
+/** Draw painted pieces with Phaser's original one-pair batches. */
+export const NO_LIT_PAIRS = 'nolitpairs';
+
 /** The `hold=` levers of a page's query. */
 export function holdOf(search: string): Set<string> {
   return new Set((new URLSearchParams(search).get('hold') ?? '').split(',').filter(Boolean));

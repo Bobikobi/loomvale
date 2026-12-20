@@ -7,6 +7,8 @@ import { app } from './app';
 import { showStats, watchPerf, type Perf } from './perf';
 import { gameObjectClasses, guardDepth } from './depth-guard';
 import { trimRenderer } from './render-trim';
+import { installLitPairs, type LitPairsNodes } from './lit-pairs';
+import { holdOf, NO_LIT_PAIRS } from './hold-levers';
 import { speakGlsl3 } from './glsl3';
 import { BootScene } from './scenes/boot';
 import { RoomScene } from './scenes/room';
@@ -66,7 +68,9 @@ export function startGame(perf: Perf, query: string): void {
   });
   // before the first frame is drawn (READY comes before the loop starts); `?trim=off` leaves Phaser's own batch untouched, for an A/B in one build
   game.events.once(Phaser.Core.Events.READY, () => {
-    app.trim = trimRenderer(Phaser.VERSION, (game.renderer as unknown as { renderNodes?: Parameters<typeof trimRenderer>[1] }).renderNodes, new URLSearchParams(query).get('trim') === 'off');
+    const { renderNodes } = game.renderer as unknown as { renderNodes?: LitPairsNodes & NonNullable<Parameters<typeof trimRenderer>[1]> };
+    app.trim = trimRenderer(Phaser.VERSION, renderNodes, new URLSearchParams(query).get('trim') === 'off');
+    app.litPairs = installLitPairs(Phaser.VERSION, renderNodes, holdOf(query).has(NO_LIT_PAIRS));
   });
   app.perf = perf;
   app.game = game;
