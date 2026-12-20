@@ -7226,3 +7226,8 @@ Measured, town, order A B B A: fill ms a frame 4.64, 2.61, 3.08, 7.05 (the last 
 - **Result:** timed 19.12 after #1504, the whole fog taken away (`hold=nofog`) saves 1.54 Mcycles a frame in the noon meadow and 0.02 in town. The bar is 1.5, and either way saves only a part. The estimate for half detail at the camp was 1.2 to 1.4.
 - **Why:** laying the fog over the view costs about as much as before. This is a reading, not a measurement; the camp's fog was not timed that night.
 - **Retry when:** the fog costs over 3 Mcycles in a scene. Tag `attempt/2026-12-half-fog`. Model: Opus 5.5. Link: #1508.
+
+## 2026-12-20 ❌ The shared re-list table for the covers is not built: 2245 -> 1341 objects scanned a frame at 1.03 re-lists a frame was not worth it (track #1204)
+- **Tried:** one table of the near objects shared by every body of a gather (`relistNear`, `nearTable`), taken out again in its own commit (d0b736da5).
+- **Result:** town walk, clean windows: objects scanned a frame 2245 -> 1341, at 1.03 re-lists a frame; the objects read a frame stayed about 9000 (8979 town, 7139 camp, about 350 a call). The table shared almost nothing: the cost is the per-object reads, not the list.
+- **Why:** measured. **Retry when:** re-lists a frame rise well above 1. Model: Sonnet 5.5. Link: branch perf/covers-relist.
