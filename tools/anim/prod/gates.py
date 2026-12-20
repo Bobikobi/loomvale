@@ -12,6 +12,7 @@ Gates, as the brief of 14.11 words them:
  (e) loop:     mean absolute difference last -> first <= the largest mean absolute difference between neighbours.
  (g) foot speed: a gait clip (`gait`, side view) holds its planted foot: the foot's median step per pose, in art px, is at least
                the game's pace / 30 poses a second (normal 5.9, slow walk 4.1, run 11.7, sneak 2.9: paces from content/core/params.json, the walk is the light step), at the figure's painted size, every step and an even spread. `footspeed.py`; "n/a" for any other clip.
+ (i) head:     the head's own colours (on the stance's head, nowhere below it) cover a linear size within 10 % of the stance's, median over the frames; a bend or a lie does not move it.
  (f) aid:      components and area per frame, so a detached swoosh or line, or an area spike, is flagged for the eye.
 Gate (d), the eye, is a human reading and lives in the manifest, not here."""
 from __future__ import annotations
@@ -247,6 +248,45 @@ def head_window(frame):
     return y0, y1, x0, x1
 
 
+HEAD_SIZE_TOL = 0.10
+
+
+def head_colours(stance):
+    """The colours that are on the head of the stance frame and nowhere below it (the hair's own ramp), as a set of (r, g, b); empty when the head shares all its colours with the body."""
+    win = head_window(stance)
+    if win is None:
+        return set()
+    y0, y1, x0, x1 = win
+    op = stance[..., 3] >= 128
+    head = {tuple(int(c) for c in p[:3]) for p in stance[y0:y1, x0:x1][op[y0:y1, x0:x1]]}
+    below = {tuple(int(c) for c in p[:3]) for p in stance[y1:][op[y1:]]}
+    return head - below
+
+
+def head_px(frame, colours):
+    """sqrt of the pixels in the head's own colours: a linear size that a turn of the body (lying, crouching) does not change."""
+    if not colours:
+        return 0.0
+    rgb = frame[..., :3].astype(np.int32)
+    m = np.zeros(frame.shape[:2], bool)
+    for c in colours:
+        m |= (rgb == np.array(c)).all(-1)
+    return float(np.sqrt((m & (frame[..., 3] >= 128)).sum()))
+
+
+def head_size(frames, stance):
+    """Gate (i) head size: the median over frames of the head's linear size over the stance's, within HEAD_SIZE_TOL. Returns (ratios per frame, median, verdict).
+    A whole figure drawn 1.5x too large reads 1.5 here whatever the pose (the 20.12 down-left take: 1.63, lying and crouching cells were taller than her standing)."""
+    cols = head_colours(stance)
+    ref = head_px(stance, cols)
+    if ref == 0.0:
+        return [], None, "n/a"
+    ratios = [round(head_px(f, cols) / ref, 2) for f in frames]
+    med = float(np.median(ratios))
+    return ratios, round(med, 2), "PASS" if abs(med - 1.0) <= HEAD_SIZE_TOL else "FAIL"
+
+
+
 def head_pockets(frame):
     """Transparent pixels the head's hair ENCLOSES (not 4-connected to the frame's border), inside the head window: never ground, whatever the source's colour says
     (the flood key takes grey or white hair, which is the plate's own colour, for ground, and leaves 1-3 px dots and bands in the middle of it; gate (h) called them
@@ -365,6 +405,7 @@ def run(frames, ref, *, air=(), bend=(), loop=False, loop_from=0, no_resnap=Fals
         m["gate_h"] = "PASS" if m["h_holes_max"] == 0 else "FAIL"
     else:
         m["h_holes_max"], m["gate_h"] = None, "n/a"
+    m["i_head_ratios"], m["i_head_median"], m["gate_i"] = head_size(fr, ref.stance)   # (i) the head as large as the stance's, within 10 % (a whole-figure scale error)
     if gait:   # (g) a walking clip's planted foot must travel pace / 30 art px a pose; side view only (footspeed.py)
         import footspeed
         m["gate_g"], m["g_foot"] = footspeed.gate_g(fr, fit or footspeed.FIT, (footspeed.PACES[gait],))
