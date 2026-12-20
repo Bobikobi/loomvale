@@ -380,6 +380,68 @@ describe('what she uses beside a line she can still use', () => {
   });
 });
 
+describe('the yard fence and the stone beside the hut (they land with the yard pictures)', () => {
+  const yard = blocks.lines.filter((l) => l.id === 'yard-fence' || l.id === 'yard-stone');
+  test('both lines are there and each is met and held from every side', () => {
+    expect(yard.map((l) => l.id).sort()).toEqual(['yard-fence', 'yard-stone']);
+    for (const line of yard) {
+      const segs = segments(line.pts as P[], line.closed);
+      let walks = 0;
+      let crossed = 0;
+      for (const [a, b] of segs) for (let t = 0; t <= 1; t += 0.25) for (const dir of DIRS) for (const off of [16, 28]) {
+        const dl = Math.hypot(dir[0], dir[1]);
+        const start: P = [a[0] + (b[0] - a[0]) * t - (dir[0] / dl) * off * 3, a[1] + (b[1] - a[1]) * t - (dir[1] / dl) * off * 3];
+        const [bx, by] = bodyAt(...start);
+        if (!boxFree(bx, by, open, withLines)) continue;
+        const w = new Walker();
+        w.x = bx;
+        w.y = by;
+        let prev = feetOf(w);
+        walks++;
+        for (let f = 0; f < 60; f++) {
+          w.frame(dir, DT, LIGHT_STEP_MS, open, withLines);
+          const now = feetOf(w);
+          if (segs.some(([c, d]) => cross(prev, now, c, d))) crossed++;
+          prev = now;
+        }
+      }
+      expect(walks, `${line.id} walks`).toBeGreaterThan(20);
+      expect(crossed, `${line.id}: crossings`).toBe(0);
+    }
+  });
+
+  test('the door, the stones and the ground round the yard stay reachable from the start as without the two lines', () => {
+    const without2 = trunkDiscsOf([...scene.feet, ...blockFeet({ ...blocks, lines: blocks.lines.filter((l) => !yard.includes(l)) })], O, O);
+    const STEP = 8;
+    const W = Math.ceil((scene.cols * ART_PX) / STEP);
+    const H = Math.ceil((scene.rows * ART_PX) / STEP);
+    const flood = (discs: readonly Disc[]): Set<number> => {
+      const seen = new Set<number>();
+      const stack: [number, number][] = [[Math.round(((6 - O) * ART_PX + 32) / STEP), Math.round(((7 - O) * ART_PX + 32 + FOOT_DRAWN) / STEP)]];
+      while (stack.length) {
+        const [i, j] = stack.pop()!;
+        const k = j * W + i;
+        if (i < 0 || j < 0 || i >= W || j >= H || seen.has(k) || !boxFree(...bodyAt(i * STEP, j * STEP), open, discs)) continue;
+        seen.add(k);
+        stack.push([i + 1, j], [i - 1, j], [i, j + 1], [i, j - 1]);
+      }
+      return seen;
+    };
+    const before = flood(without2);
+    const after = flood(withLines);
+    // the house door of the yard (scene 2028,1114) and the two stones near it, a step from the spot they are used from, and the ends of the fence
+    const spots: [string, P][] = [['the house door', [2028, 1126]], ['stone 34,17', [2144, 1100]], ['stone 29,16', [1824, 1040]], ['fence west end', [1895, 1100]], ['fence east end', [2010, 1141]], ['south of the fence', [1960, 1165]]];
+    for (const [what, [x, y]] of spots) {
+      const k = Math.round(y / STEP) * W + Math.round(x / STEP);
+      // a spot standable without the lines must be reached with them (a spot nobody can stand on is not this test's)
+      if (before.has(k)) expect(after.has(k), `${what} at ${x},${y} is reached from the start`).toBe(true);
+    }
+    const lostFar = [...before].filter((k) => !after.has(k)).map((k) => [(k % W) * STEP, Math.floor(k / W) * STEP] as P).filter((p) => !yard.some((l) => chainOf(l).some(([cx, cy]) => Math.hypot(p[0] - cx, p[1] - cy) <= BLOCK_RADIUS + 30)));
+    expect(lostFar, 'ground the two lines shut away from their own feet').toEqual([]);
+  });
+});
+
+
 describe('what the walk tests left unjudged', () => {
   // Counted in the tests above (they run first, in this file's order; filtered out, there is nothing to bound). Measured 20.12: 2 zero-walk lines; of 40 sliding starts
   // 13 judged (1 of them a corner stop), 8 exempt (3 inside a ring, 5 in a narrow channel), 19 past the line's end. The bounds are the measured values: a new line that
