@@ -5,7 +5,7 @@
  */
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { Page } from '../e2e/cdp';
-import { CROSS_TWO_POSES_PX, FreeWalk, legsFault, legsInconclusive } from '../e2e/walk';
+import { CROSS_TWO_POSES_PX, FreeWalk, legsFault, legsInconclusive, legsNote } from '../e2e/walk';
 
 const KEY: Record<string, readonly [number, number]> = { ArrowUp: [0, -1], ArrowDown: [0, 1], ArrowLeft: [-1, 0], ArrowRight: [1, 0] };
 
@@ -112,9 +112,19 @@ describe('the legs over the four walks', () => {
       expect(legsInconclusive({ dir: 'up', poses: [1, 1, 1, 1], px: 64 })).toBe(false);
     });
 
-    it('does not add short walks up: three walks of one pose over 12 px each are inconclusive, not frozen and not passed', () => {
+    it('does not add short walks up: three walks of one pose over 12 px each are no fault and one line', () => {
       const three = [0, 1, 2].map(() => ({ poses: [1, 1, 1, 1], px: 12 }));
-      expect(legsFault(grounds(three))).toBe('stepping up was inconclusive: one pose over 12.0 px, 12.0 px, 12.0 px of ground in 3 walk(s), and two poses need 30 px in one walk');
+      expect(legsFault(grounds(three))).toBeUndefined();
+      expect(legsNote(grounds(three))).toBe('legs: inconclusive (not a fault): up 4 frame(s) over 12.0 px, 4 frame(s) over 12.0 px, 4 frame(s) over 12.0 px; two poses need 30 px in one walk');
+    });
+
+    it('CI 20.12: one frame a step, no ground, five walks a direction is no fault and one line', () => {
+      const walks = (['left', 'right', 'up', 'down'] as const).flatMap((dir) => [0, 1, 2, 3, 4].map(() => ({ dir, poses: [3], px: 0 })));
+      expect(legsFault(walks)).toBeUndefined();
+      expect(legsNote(walks)?.split('\n')).toHaveLength(1);
+      expect(legsNote(walks)).toContain('left 1 frame(s) over 0.0 px, 1 frame(s) over 0.0 px');
+      // the same single frame in every direction but with four frames drawn in all is a leg that never changed
+      expect(legsFault([{ dir: 'left', poses: [3, 3], px: 0 }, { dir: 'right', poses: [3, 3], px: 0 }, { dir: 'up', poses: [3], px: 0 }, { dir: 'down', poses: [3], px: 0 }])).toContain('never changed');
     });
 
     it('is not inconclusive when two poses were drawn, however short the walk', () => {
