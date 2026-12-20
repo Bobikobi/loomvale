@@ -10752,6 +10752,102 @@
           "maru-skin",
           "maru-hair"
         ]
+      },
+      "chars/pell_idle_front": {
+        "file": "chars/pell_idle_front.png",
+        "w": 128,
+        "h": 128,
+        "frames": 16,
+        "density": 4,
+        "ramps": [
+          "pell-coat",
+          "pell-hair",
+          "pell-skin",
+          "pell-shirt",
+          "pell-sash",
+          "pell-trousers",
+          "pell-boots"
+        ]
+      },
+      "chars/pell_idle_left": {
+        "file": "chars/pell_idle_left.png",
+        "w": 128,
+        "h": 128,
+        "frames": 16,
+        "density": 4,
+        "ramps": [
+          "pell-coat",
+          "pell-hair",
+          "pell-skin",
+          "pell-shirt",
+          "pell-sash",
+          "pell-trousers",
+          "pell-boots"
+        ]
+      },
+      "chars/pell_idle_back": {
+        "file": "chars/pell_idle_back.png",
+        "w": 128,
+        "h": 128,
+        "frames": 16,
+        "density": 4,
+        "ramps": [
+          "pell-coat",
+          "pell-hair",
+          "pell-skin",
+          "pell-shirt",
+          "pell-sash",
+          "pell-trousers",
+          "pell-boots"
+        ]
+      },
+      "chars/pell_show_front": {
+        "file": "chars/pell_show_front.png",
+        "w": 128,
+        "h": 128,
+        "frames": 8,
+        "density": 4,
+        "ramps": [
+          "pell-coat",
+          "pell-hair",
+          "pell-skin",
+          "pell-shirt",
+          "pell-sash",
+          "pell-trousers",
+          "pell-boots"
+        ]
+      },
+      "chars/pell_count_front": {
+        "file": "chars/pell_count_front.png",
+        "w": 128,
+        "h": 128,
+        "frames": 9,
+        "density": 4,
+        "ramps": [
+          "pell-coat",
+          "pell-hair",
+          "pell-skin",
+          "pell-shirt",
+          "pell-sash",
+          "pell-trousers",
+          "pell-boots"
+        ]
+      },
+      "chars/pell_sash_front": {
+        "file": "chars/pell_sash_front.png",
+        "w": 128,
+        "h": 128,
+        "frames": 9,
+        "density": 4,
+        "ramps": [
+          "pell-coat",
+          "pell-hair",
+          "pell-skin",
+          "pell-shirt",
+          "pell-sash",
+          "pell-trousers",
+          "pell-boots"
+        ]
       }
     },
     "ramps": [
@@ -11061,6 +11157,83 @@
           "#a4958a",
           "#b8ab9d",
           "#cbc2b3"
+        ]
+      },
+      {
+        "id": "pell-coat",
+        "steps": [
+          "#482c22",
+          "#573728",
+          "#68442d",
+          "#744e33",
+          "#81593c",
+          "#946f5a"
+        ]
+      },
+      {
+        "id": "pell-hair",
+        "steps": [
+          "#472821",
+          "#553327",
+          "#613b2b",
+          "#704530",
+          "#7d4f36",
+          "#875d4c"
+        ]
+      },
+      {
+        "id": "pell-skin",
+        "steps": [
+          "#856855",
+          "#a07465",
+          "#b1806c",
+          "#c49174",
+          "#d7a07d",
+          "#eeb285"
+        ]
+      },
+      {
+        "id": "pell-shirt",
+        "steps": [
+          "#a38e6d",
+          "#b19976",
+          "#beaa86",
+          "#c7b691",
+          "#d2c39f",
+          "#e0d3af"
+        ]
+      },
+      {
+        "id": "pell-sash",
+        "steps": [
+          "#5c1b1e",
+          "#692021",
+          "#7a2625",
+          "#892c28",
+          "#97302b",
+          "#a7382c"
+        ]
+      },
+      {
+        "id": "pell-trousers",
+        "steps": [
+          "#4b3b25",
+          "#534128",
+          "#5a472b",
+          "#634c2e",
+          "#6b5230",
+          "#755b33"
+        ]
+      },
+      {
+        "id": "pell-boots",
+        "steps": [
+          "#412822",
+          "#4e3127",
+          "#59392c",
+          "#664431",
+          "#734c35",
+          "#82583a"
         ]
       }
     ]
