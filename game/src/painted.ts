@@ -8,6 +8,7 @@
  * and the water drawn by its own shader. Nothing is lit in advance. Moving things are never painted: wind leans the pieces, the
  * figure and the animal walk on the walk map.
  *
+ * `hold=fullcover` draws the cover's shade as one image the size of the land again, as before cover-rects.ts, for a measure of both in one build.
  * `hold=fullwalls` draws a streamed land's walls and their shade a whole unit at a time again, as before wall-rects.ts, for a measure of both in one build.
  * `hold=wholelights` makes and draws the night's light pictures over the whole view again, with light in them or not (light-box.ts), for a measure.
  * `hold=fullnoise` works the lit fog's noise out over the whole view again, as before fog-skip.ts, for a measure of both in one build.
@@ -91,6 +92,7 @@ import { FOG_BURN, FOG_EVEN, FOG_FORM, FOG_HOLLOW, burnOf, fogSkyOf, lownessOf }
 import { distanceTo } from './waterfield';
 import { SHADE_REACH, type PxRect, type WallRects, parseWalls, wallCuts } from './wall-rects';
 import { linkOf, piecesOf, walkableCell } from './painted-link';
+import { coverRects } from './cover-rects';
 import { CANOPY, COVER, CoverLink, coverAt, coverBake, coverBakeSteps, coverDeep, coverKey, coverMasks, isMassPiece, type CoverMasks, type CoverPost } from './painted-cover';
 import { CONTACT_AIM_L, FIGURE_ART_H, PAINTED_SCREEN_PX_PER_ART_PX, SOLE_BELOW_BOTTOM, standSole, aimAlpha, paintedCameraZoom, phoneCameraZoom, bottomRow, easeAlpha, feetOffset, lstar, median } from './contact.js';
 import { frameNow } from './view';
@@ -979,6 +981,8 @@ export class PaintedMount {
   /** the blurs' scratch for a pass over a crop of the mask, grown to the largest crop and kept; a whole-land crop's is let go after its pass */
   private standingScratch?: RegionBuffers;
   private coverImg?: Phaser.GameObjects.Image;
+  /** the cover's shade drawn as rectangles of itself, where alone it can lie (cover-rects.ts); `hold=fullcover` draws `coverImg` whole instead */
+  private coverCuts: Phaser.GameObjects.Image[] = [];
   private coverTex?: Phaser.Textures.CanvasTexture;
   private coverTmp?: HTMLCanvasElement;
   private coverData?: Uint8ClampedArray;
@@ -2810,6 +2814,13 @@ export class PaintedMount {
     const img = w.add.image(x, y, key).setOrigin(0).setScale(COVER.half / ART).setDepth(0.52).setBlendMode(Phaser.BlendModes.MULTIPLY).setVisible(false);
     w.noCast.add(img);
     this.coverImg = img;
+    for (const c of this.coverCuts) c.destroy();
+    this.coverCuts = coverRects(m.wood, m.w, m.h).map(([cx, cy, cw, ch], n) => {
+      tex.add(`r${n}`, 0, cx, cy, cw, ch);
+      const cut = w.add.image(x + (cx * COVER.half) / ART, y + (cy * COVER.half) / ART, key, `r${n}`).setOrigin(0).setScale(COVER.half / ART).setDepth(0.52).setBlendMode(Phaser.BlendModes.MULTIPLY).setVisible(false);
+      w.noCast.add(cut);
+      return cut;
+    });
   }
 
   /** The cover's shade at the clock: baked again only when the sun's rays (their cells) change, shown with the shadow's own tint. */
@@ -2822,9 +2833,12 @@ export class PaintedMount {
     if (!img || !m || !tex || !tmp || !data) return;
     const d = this.castSun(minute);
     const on = d.up && !this.hold.has('nocover') && !this.hold.has('nocovershade') && !this.hold.has('shadow');
-    img.setVisible(on);
+    const whole = this.hold.has('fullcover') || this.coverCuts.length === 0;
+    img.setVisible(on && whole);
+    for (const c of this.coverCuts) c.setVisible(on && !whole);
     if (!on) return;
-    img.setTint(tint);
+    if (whole) img.setTint(tint);
+    else for (const c of this.coverCuts) c.setTint(tint);
     // the bake reads the sun only through its rounded ray offsets, so it is made again only when those change (coverKey), not at every thousandth of the sun's slope
     const k = coverKey(m.cfg, d.sx, d.sy);
     if (k === this.coverSun) return;
