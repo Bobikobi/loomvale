@@ -18,14 +18,14 @@ What players notice
 - A lifted stone is redrawn the frame it is lifted, and the figure leaves the carry pose on the frame a set-down stone lies on the ground (#1562, #1578).
 - The grey ring under every person is off by default; her own dark contact shade under the feet is as strong as the elder's (#1533). This undoes the grey circle of v0.1.21 for players.
 - On a computer, Auto now gives full quality and no frame cap (the screen's own rate); only phones are lowered automatically, and Auto never picks 30 (#1477). A player who chooses 30 still gets 30.
-- The valley runs smoother: the still water is drawn only where there is water (#1484), the painted walls and their shade only where there is wall (#1497), the lit fog works out its noise only where it can show (#1504), the wind's leaning pieces only near the view (#1537's batch) and the game draws in WebGL2 where the browser has it, as before where it has not (#1469).
+- The valley does less work each frame (a gain that shows most at the camp at night and in town, little in the meadow): the still water is drawn only where there is water (#1484), the painted walls and their shade only where there is wall (#1497), the lit fog works out its noise only where it can show (#1504), the wind's leaning pieces only near the view (#1537's batch) and the game draws in WebGL2 where the browser has it, as before where it has not (#1469).
 
 What creators notice
 - `pnpm check` holds every prop placed on a painted land to a real height beside the figure (50 art px is 1.75 m) and refuses one with no row in `tools/src/kit/object-sizes.ts` (#1566); a held object must stay solid, not only the right size (#1559); a sprite may name eight ramps (#1570).
 - `pnpm pixel:compare` judges a walk scene with six controls and keeps the clock of two frozen runs the same (#1569, #1516's batch). The frame gate walks the scenes that follow the files that changed (#1560), and a town-rain scene joins the frame gate and the feel recorder (#1529's batch).
-- `pnpm wt:retire` takes several worktrees in one run and archives stray screenshots to a checked tar with `--archive-strays` (#1529's batch). Tests refuse the real drafts GitHub CLI under Vitest (#1551). A map slot can carry a description, the words on a building's card (#1517).
+- `pnpm wt:retire` takes several worktrees in one run and archives stray screenshots to a checked tar with `--archive-strays` (#1529's batch). Tests refuse the real drafts GitHub CLI under Vitest (#1551). A map slot can carry a description, the words on a building's card (#1529's batch).
 - The art tools grew: the head check counts and fills only the ground the hair encloses (#1556, #1548, #1544's batch), the cutter's flood cut and the gate for holes keep pale hair and eye whites (#1538), the side jog finishing tool fits heads and colours by part (#1539, #1542), `video_cycle_grid.py` cuts a motion take into a grid (#1555), and a shared bone ramp is measured for the skeleton (#1545).
-- A piece may name its last casting row (`castFeet`) (#1581).
+- A part of a painted piece may be told to cast nothing (`cast: false` in the stand file): it is still drawn, lit and covers bodies by its ground row, but it leaves the noon shadow and the night contact reads (#1581).
 - The drafts store and its index keep growing, among them 20 Flow takes of the woman's slow walk and sneak (#1547) and the nightly uploads (#1576).
 
 What changed underneath
