@@ -49,3 +49,23 @@ export function easePush(now: number, target: number, dt: number): number {
   const next = now + (target - now) * k;
   return Math.abs(next) < 1e-4 ? 0 : next;
 }
+
+/**
+ * Each clump's middle and half width in world px, from its mask (one byte a pixel, w x h art px): the columns it holds, the sprite's foot at `footX` (its middle across),
+ * `art` art px to a world px.
+ */
+export function clumpSpans(masks: readonly Uint8Array[], w: number, h: number, footX: number, art: number): PartClump[] {
+  return masks.map((m) => {
+    let lo = w;
+    let hi = -1;
+    for (let r = 0; r < h; r++) {
+      for (let c = 0; c < w; c++) {
+        if (!m[r * w + c]) continue;
+        if (c < lo) lo = c;
+        if (c > hi) hi = c;
+      }
+    }
+    if (hi < lo) return { cx: footX, half: 0 };
+    return { cx: footX + ((lo + hi + 1) / 2 - w / 2) / art, half: (hi - lo + 1) / 2 / art };
+  });
+}

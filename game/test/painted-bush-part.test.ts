@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'vitest';
 
-import { ENTERABLE, MAX_PUSH, PART_EASE_MS, easePush, ease, enterable, partTarget } from '../src/painted-bush-part.js';
+import { ENTERABLE, MAX_PUSH, PART_EASE_MS, easePush, ease, enterable, partTarget, clumpSpans } from '../src/painted-bush-part.js';
 
 /** Issue #1310, step 5: a leafy bush parts for her. The rule is pure; the picture at rest is today's. */
 const clump = { cx: 50, half: 6 };
@@ -84,5 +84,21 @@ describe('only a bush she can walk into parts', () => {
     expect(enterable(ENTERABLE.w - 1, ENTERABLE.h, false)).toBe(false);
     expect(enterable(ENTERABLE.w, ENTERABLE.h - 1, false)).toBe(false);
     expect(enterable(60, 60, true)).toBe(false);
+  });
+});
+
+describe('where the clumps lie', () => {
+  test('a clump spans the columns its mask holds, from the sprite foot, in world px', () => {
+    // 8 x 2 art px at 4 to a world px: one clump on columns 0-3, one on columns 4-7
+    const a = new Uint8Array(16);
+    const b = new Uint8Array(16);
+    for (let r = 0; r < 2; r++) for (let c = 0; c < 4; c++) { a[r * 8 + c] = 1; b[r * 8 + 4 + c] = 1; }
+    const s = clumpSpans([a, b], 8, 2, 100, 4);
+    expect(s[0]).toEqual({ cx: 99, half: 0.5 });
+    expect(s[1]).toEqual({ cx: 101, half: 0.5 });
+  });
+
+  test('an empty mask has no width', () => {
+    expect(clumpSpans([new Uint8Array(16)], 8, 2, 100, 4)).toEqual([{ cx: 100, half: 0 }]);
   });
 });
