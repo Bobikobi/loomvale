@@ -7207,6 +7207,10 @@ Measured, town, order A B B A: fill ms a frame 4.64, 2.61, 3.08, 7.05 (the last 
 - **Not changed:** the kernel and server read tiles only and ignore every disc, trunks too; the 3D door has no plate to attach lines to.
 - **Retry when:** a plate is re-exported (retrace). Model: Claude Sonnet 5.5 · Tree: none.
 
+## 2026-12-20 ✅ Placed props stand at a real height beside the figure; a flat thing is measured by its width (public #1553)
+Every prop on a painted land has a row in `tools/src/kit/object-sizes.ts` (real metres, drawn art px) and `pnpm check` refuses a row outside its band (15% of life over 0.5 m). 15 small props were redrawn. A fire ring lies flat, so its row holds its width: 51 art px, the painted ring's own, and a built fire 24 wide fails the check (the manager, 19.12). Fire offsets follow (`FIRE_SHARE` 51/64).
+Open: the standing stone stays at 60 until the owner judges 75 and 40 on stills; flowers_white keeps its old picture (placed nowhere). Dark caps by an ink run two rows deep: 3 placed before, 0 now (a one-row count gave 26, then 51, because an 8-row sprite's outline counts).
+Retry when: the owner picks another stone height. Model: sonnet. Branch fix/placed-objects-fit.
 ## 2026-12-19 ✅ An account that crossed the halving of the cells is proved from its crossing row (public #1255)
 - **Chosen (the manager):** the server writes each crossing of a kernel on a short list (today 0.53.0) as one adapt row holding the state (no seed, no name). `proveAccount` restarts there, says from which row, and leaves earlier rows unplayed; their gold must sum to the row's.
 - **Why:** a bag full in the old cells took less than now, so a replay from the start cannot land; a layout alone in the row left the cut-short steps.

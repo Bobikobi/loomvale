@@ -14,6 +14,7 @@ import { AIR_PREFIX } from './idle-air';
 import type { Rate } from './ambient';
 import { across } from './drift';
 import { RAMPS } from './light';
+import { FIRE_RISE, FIRE_SHARE } from './fires';
 
 type Range = readonly [number, number];
 
@@ -305,9 +306,9 @@ export interface FireNow {
 export function fireAir(f: FireNow, amb: { fireSmoke: number; fireEmbers: number }): AirSource[] {
   const at = { ground: f.y };
   return [
-    { ...at, key: `smoke:${f.id}`, spec: SMOKE, rate: { every: 550, cap: amb.fireSmoke }, x: f.x + f.lean * 1.5, y: f.y - 12, emitting: f.smokes },
-    { ...at, key: `ember:${f.id}`, spec: EMBER, rate: { every: f.emberEvery, cap: amb.fireEmbers }, x: f.x + f.lean * 1.2, y: f.y - 6, emitting: f.sparks },
-    { ...at, key: `pop:${f.id}`, spec: POP, rate: { every: 0, cap: 0 }, x: f.x, y: f.y - 7, emitting: false, burst: { seq: f.popSeq, n: f.popN } },
+    { ...at, key: `smoke:${f.id}`, spec: SMOKE, rate: { every: 550, cap: amb.fireSmoke }, x: f.x + f.lean * 1.5, y: f.y - FIRE_RISE.smoke, emitting: f.smokes },
+    { ...at, key: `ember:${f.id}`, spec: EMBER, rate: { every: f.emberEvery, cap: amb.fireEmbers }, x: f.x + f.lean * 1.2, y: f.y - FIRE_RISE.sparks, emitting: f.sparks },
+    { ...at, key: `pop:${f.id}`, spec: POP, rate: { every: 0, cap: 0 }, x: f.x, y: f.y - FIRE_RISE.pop, emitting: false, burst: { seq: f.popSeq, n: f.popN } },
   ];
 }
 
@@ -315,8 +316,8 @@ export function fireAir(f: FireNow, amb: { fireSmoke: number; fireEmbers: number
 export function campAir(id: string, x: number, y: number, amb: { fireSmoke: number; campEmbers: number }): AirSource[] {
   const at = { x, ground: y, emitting: true };
   return [
-    { ...at, key: `smoke:${id}`, spec: CAMP_SMOKE, rate: { every: 750, cap: Math.ceil((amb.fireSmoke * 2) / 3) }, y: y - 12 },
-    { ...at, key: `ember:${id}`, spec: CAMP_EMBER, rate: { every: 110, cap: amb.campEmbers }, y: y - 10 },
+    { ...at, key: `smoke:${id}`, spec: CAMP_SMOKE, rate: { every: 750, cap: Math.ceil((amb.fireSmoke * 2) / 3) }, y: y - FIRE_RISE.smoke },
+    { ...at, key: `ember:${id}`, spec: CAMP_EMBER, rate: { every: 110, cap: amb.campEmbers }, y: y - 10 * FIRE_SHARE },
   ];
 }
 
