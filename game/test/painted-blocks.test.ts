@@ -1,0 +1,271 @@
+/**
+ * The valley's drawn foot lines (painted/valley-v1.blocks.json, painted-blocks.ts): fences, walls and heaps the plate draws without a piece. The walk map had no
+ * wall there (scene.cells shut only some cells, scene.feet held only trunks and the lips of stone faces), so she walked through the scarecrow's fence
+ * (fix desk, 19.12; DECISIONS 2026-12-19). Four bars, each on the game's own Walker and held keys, no browser:
+ *  1. NO CROSSING: from a grid of starts on both sides of every line, 8 held directions for 3 s at the light pace, her drawn feet never cross a line's segment.
+ *  2. NO TRAP, NO CLOSED-OFF GROUND: a body saved inside a line's chain steps out to a free spot from which she can walk; and the lines shut no ground of the valley but the
+ *     inside of a closed ring (a flood of the plate's walk map, 8 px cells, with the lines and without).
+ *  3. SLIDING: along a line, a held direction at up to 60 degrees to it keeps at least a fifth of the pace: a post does not catch her.
+ *  4. NOTHING NEEDED INSIDE A RING: no map prop, stone, spawn or slot of content/core/map.json stands in a closed ring (a closed ring has no gate).
+ */
+import { readFileSync } from 'node:fs';
+import { dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+import { describe, expect, test } from 'vitest';
+
+import { type BlocksFile, BLOCK_RADIUS, blockFeet, chainOf } from '../src/painted-blocks';
+import { walkableCell } from '../src/painted-link';
+import { LIGHT_STEP_MS } from '../src/route-run';
+import { ART_PX, FOOT_DRAWN, FOOT_RADIUS, type Disc, type Open, Walker, boxFree, nearestClearTile, trunkDiscsOf } from '../src/walking';
+
+const HERE = dirname(fileURLToPath(import.meta.url));
+const LAND = join(HERE, '..', 'public', 'painted', 'valley-v1');
+const blocks = JSON.parse(readFileSync(join(HERE, '..', 'painted', 'valley-v1.blocks.json'), 'utf8')) as BlocksFile;
+const scene = JSON.parse(readFileSync(join(LAND, 'scene.json'), 'utf8')) as { cols: number; rows: number; cells: string[]; feet: [number, number, number][] };
+const map = (JSON.parse(readFileSync(join(HERE, '..', '..', 'content', 'core', 'map.json'), 'utf8')) as { map: MapShape }).map;
+interface Box { x: number; y: number; w: number; h: number }
+interface MapShape { props: (Box & { id?: string; sprite: string })[]; stones: { spots: { x: number; y: number; kind: string }[] }; spawn: { x: number; y: number }; slots: (Box & { id: string })[] }
+const O = 1; // the game's one-tile ring: scene cell (cx, cy) is world tile (cx + 1, cy + 1)
+const open: Open = (x, y) => walkableCell(scene.cells[y - O]?.[x - O]);
+const without = trunkDiscsOf(scene.feet, O, O);
+const withLines = trunkDiscsOf([...scene.feet, ...blockFeet(blocks)], O, O);
+const DIRS: readonly (readonly [number, number])[] = [[1, 0], [1, 1], [0, 1], [-1, 1], [-1, 0], [-1, -1], [0, -1], [1, -1]];
+const DT = 1000 / 60;
+type P = [number, number];
+
+/** a body's point, in the world's art px, for drawn feet at scene px (x, y) */
+const bodyAt = (x: number, y: number): P => [x + O * ART_PX, y - FOOT_DRAWN + O * ART_PX];
+const feetOf = (w: { x: number; y: number }): P => [w.x - O * ART_PX, w.y + FOOT_DRAWN - O * ART_PX];
+const segments = (pts: P[], closed?: boolean): [P, P][] => pts.slice(0, -1).map((p, i) => [p, pts[i + 1]!] as [P, P]).concat(closed ? [[pts[pts.length - 1]!, pts[0]!]] : []);
+const cross = (a: P, b: P, c: P, d: P): boolean => {
+  const s = (p: P, q: P, r: P): number => Math.sign((q[0] - p[0]) * (r[1] - p[1]) - (q[1] - p[1]) * (r[0] - p[0]));
+  return s(a, b, c) * s(a, b, d) < 0 && s(c, d, a) * s(c, d, b) < 0;
+};
+const insidePoly = (p: P, poly: P[]): boolean => {
+  let c = false;
+  for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) {
+    const [xi, yi] = poly[i]!;
+    const [xj, yj] = poly[j]!;
+    if (yi > p[1] !== yj > p[1] && p[0] < ((xj - xi) * (p[1] - yi)) / (yj - yi) + xi) c = !c;
+  }
+  return c;
+};
+
+describe('the blocks file', () => {
+  test('is the declared format with unique ids, a height and a chain with no gap', () => {
+    expect(blocks.format).toBe('loomvale-painted-blocks/1');
+    expect(new Set(blocks.lines.map((l) => l.id)).size).toBe(blocks.lines.length);
+    for (const line of blocks.lines) {
+      expect(line.height, line.id).toBeGreaterThan(0);
+      const chain = chainOf(line);
+      const closed = line.closed ? 1 : 0;
+      for (let i = 0; i + 1 < chain.length + closed; i++) {
+        const a = chain[i]!;
+        const b = chain[(i + 1) % chain.length]!;
+        // neighbouring feet overlap: the edge gap is negative, so nothing, her own foot included, passes between
+        expect(Math.hypot(a[0] - b[0], a[1] - b[1]) - a[2] - b[2], `${line.id} #${i}`).toBeLessThan(0);
+      }
+      for (const [x, y] of chain) {
+        expect(x).toBeGreaterThan(0);
+        expect(y).toBeGreaterThan(0);
+        expect(x).toBeLessThan(2560);
+        expect(y).toBeLessThan(1792);
+      }
+    }
+  });
+});
+
+describe('a held direction never takes her feet across a line', () => {
+  test.each(blocks.lines.map((l) => [l.id, l] as const))('%s', (_id, line) => {
+    const segs = segments(line.pts as P[], line.closed);
+    const crossed: string[] = [];
+    let walks = 0;
+    for (const [a, b] of segs) {
+      const len = Math.hypot(b[0] - a[0], b[1] - a[1]);
+      const [nx, ny] = [-(b[1] - a[1]) / len, (b[0] - a[0]) / len];
+      for (let t = 0; t <= len; t += 8) {
+        for (const side of [-1, 1]) for (const off of [14, 30]) {
+          const start: P = [a[0] + ((b[0] - a[0]) * t) / len + side * nx * off, a[1] + ((b[1] - a[1]) * t) / len + side * ny * off];
+          const [bx, by] = bodyAt(start[0], start[1]);
+          if (!boxFree(bx, by, open, withLines)) continue;
+          for (const dir of DIRS) {
+            walks++;
+            const w = new Walker();
+            w.x = bx;
+            w.y = by;
+            let prev = feetOf(w);
+            let hit = false;
+            for (let f = 0; f < 180 && !hit; f++) {
+              w.frame(dir, DT, LIGHT_STEP_MS, open, withLines);
+              const now = feetOf(w);
+              hit = segs.some(([c, d]) => cross(prev, now, c, d));
+              prev = now;
+            }
+            if (hit) crossed.push(`${start.map((v) => v.toFixed(0))} ${dir}`);
+          }
+        }
+      }
+    }
+    expect(walks).toBeGreaterThan(50);
+    expect(crossed).toEqual([]);
+  });
+
+  test('the test can fail: without the lines the scarecrow ring is crossed', () => {
+    const ring = blocks.lines.find((l) => l.id === 'scarecrow-ring')!;
+    const segs = segments(ring.pts as P[], true);
+    let crossings = 0;
+    for (const dir of DIRS) for (let off = -30; off <= 30; off += 6) {
+      const len = Math.hypot(dir[0], dir[1]);
+      const [bx, by] = bodyAt(1960 - (dir[0] / len) * 110 - (dir[1] / len) * off, 800 - (dir[1] / len) * 110 + (dir[0] / len) * off);
+      const w = new Walker();
+      w.x = bx;
+      w.y = by;
+      let prev = feetOf(w);
+      for (let f = 0; f < 180; f++) {
+        w.frame(dir, DT, LIGHT_STEP_MS, open, without);
+        const now = feetOf(w);
+        if (segs.some(([c, d]) => cross(prev, now, c, d))) crossings++;
+        prev = now;
+      }
+    }
+    expect(crossings).toBeGreaterThan(10);
+  });
+});
+
+describe('no body caught and no ground shut but the inside of a ring', () => {
+  test('a body standing free against a line is never in a pocket: some direction walks on', () => {
+    const bad: string[] = [];
+    for (const line of blocks.lines) {
+      for (const [fx, fy] of chainOf(line)) {
+        for (let dx = -16; dx <= 16; dx += 4) for (let dy = -16; dy <= 16; dy += 4) {
+          const [bx, by] = bodyAt(fx + dx, fy + dy);
+          if (!boxFree(bx, by, open, withLines)) continue;
+          const best = Math.max(...DIRS.map((dir) => {
+            const w = new Walker();
+            w.x = bx;
+            w.y = by;
+            for (let f = 0; f < 30; f++) w.frame(dir, DT, LIGHT_STEP_MS, open, withLines);
+            return Math.hypot(w.x - bx, w.y - by);
+          }));
+          if (best < 10) bad.push(`${line.id} ${fx.toFixed(0)},${fy.toFixed(0)} (${dx},${dy}) in a pocket`);
+        }
+      }
+    }
+    expect(bad).toEqual([]);
+  });
+
+  test('a save inside a line or a closed ring is moved to the nearest clear tile, outside every ring', () => {
+    const rings = blocks.lines.filter((l) => l.closed).map((l) => l.pts as P[]);
+    const shut = (x: number, y: number): boolean => {
+      const [sx, sy] = feetOf({ x, y });
+      return rings.some((ring) => insidePoly([sx, sy], ring)) || blockFeet(blocks).some(([fx, fy, r]) => { const [bx, by] = bodyAt(fx, fy); return Math.hypot(x - bx, y - by) < r + FOOT_RADIUS; });
+    };
+    let checked = 0;
+    for (let tx = 1; tx < 41; tx++) for (let ty = 1; ty < 30; ty++) {
+      const x = tx * ART_PX + ART_PX / 2;
+      const y = ty * ART_PX + ART_PX / 2;
+      if (!shut(x, y)) continue;
+      checked++;
+      const to = nearestClearTile([tx, ty], open, withLines, shut, 2);
+      expect(to, `${tx},${ty}`).toBeDefined();
+      const [cx, cy] = [to![0] * ART_PX + ART_PX / 2, to![1] * ART_PX + ART_PX / 2];
+      expect(boxFree(cx, cy, open, withLines) && !shut(cx, cy), `${tx},${ty} -> ${to}`).toBe(true);
+      expect(Math.max(Math.abs(to![0] - tx), Math.abs(to![1] - ty))).toBeLessThanOrEqual(2);
+    }
+    expect(checked).toBeGreaterThan(0);
+  });
+
+  test('the lines shut no walkable ground of the valley except the inside of a closed ring', () => {
+    const STEP = 8;
+    const flood = (discs: readonly Disc[]): Set<number> => {
+      const W = Math.ceil((scene.cols * ART_PX) / STEP);
+      const H = Math.ceil((scene.rows * ART_PX) / STEP);
+      const free = (i: number, j: number): boolean => i >= 0 && j >= 0 && i < W && j < H && boxFree(...bodyAt(i * STEP, j * STEP), open, discs);
+      const seen = new Set<number>();
+      const start = [Math.round(((6 - O) * ART_PX + 32) / STEP), Math.round(((7 - O) * ART_PX + 32 + FOOT_DRAWN) / STEP)] as const;
+      const stack: [number, number][] = [[start[0], start[1]]];
+      while (stack.length) {
+        const [i, j] = stack.pop()!;
+        const k = j * W + i;
+        if (seen.has(k) || !free(i, j)) continue;
+        seen.add(k);
+        stack.push([i + 1, j], [i - 1, j], [i, j + 1], [i, j - 1]);
+      }
+      return seen;
+    };
+    const before = flood(without);
+    const after = flood(withLines);
+    expect(before.size).toBeGreaterThan(5000);
+    const W = Math.ceil((scene.cols * ART_PX) / STEP);
+    const rings = blocks.lines.filter((l) => l.closed).map((l) => l.pts as P[]);
+    const lost = [...before].filter((k) => !after.has(k)).map((k) => [(k % W) * STEP, Math.floor(k / W) * STEP] as P);
+    const strays = lost.filter((p) => !rings.some((ring) => insidePoly(p, ring)));
+    // the lines' own footprint takes cells too: a cell within a chain's reach is not stray ground
+    const near = (p: P): boolean => blocks.lines.some((l) => chainOf(l).some(([x, y]) => Math.hypot(p[0] - x, p[1] - y) <= BLOCK_RADIUS + 30));
+    expect(strays.filter((p) => !near(p)).slice(0, 5)).toEqual([]);
+  });
+});
+
+describe('sliding along a line', () => {
+  test.each(blocks.lines.map((l) => [l.id, l] as const))('%s: a held direction at up to 60 degrees to the line keeps a fifth of the pace', (_id, line) => {
+    const stuck: string[] = [];
+    for (const [a, b] of segments(line.pts as P[], line.closed)) {
+      const len = Math.hypot(b[0] - a[0], b[1] - a[1]);
+      if (len < 40) continue;
+      const [ux, uy] = [(b[0] - a[0]) / len, (b[1] - a[1]) / len];
+      const [nx, ny] = [-uy, ux];
+      for (const side of [-1, 1]) for (const dir of DIRS) {
+        const dl = Math.hypot(dir[0], dir[1]);
+        const along = Math.abs((dir[0] * ux + dir[1] * uy) / dl);
+        if (along < 0.5) continue; // more than 60 degrees to the line: a head-on meeting, she may stop
+        // start one foot off the line near its start; the direction leans into the line
+        const lean = Math.sign(-(dir[0] * nx + dir[1] * ny) * side) === 0 ? 0 : 1;
+        const toward = (dir[0] * nx + dir[1] * ny) * side < 0;
+        if (!toward && lean === 0) continue;
+        if (!toward) continue; // away from the line: nothing to slide on
+        const sx = a[0] + ux * 6 + side * nx * (BLOCK_RADIUS + FOOT_RADIUS + 3);
+        const sy = a[1] + uy * 6 + side * ny * (BLOCK_RADIUS + FOOT_RADIUS + 3);
+        const [bx, by] = bodyAt(sx, sy);
+        if (!boxFree(bx, by, open, withLines)) continue;
+        const w = new Walker();
+        w.x = bx;
+        w.y = by;
+        for (let f = 0; f < 30; f++) w.frame(dir, DT, LIGHT_STEP_MS, open, withLines);
+        const [mx, my] = [w.x, w.y];
+        for (let f = 0; f < 30; f++) w.frame(dir, DT, LIGHT_STEP_MS, open, withLines);
+        const moved = Math.hypot(w.x - mx, w.y - my);
+        const pace = (ART_PX * 30 * DT) / LIGHT_STEP_MS;
+        const free = new Walker();
+        free.x = mx;
+        free.y = my;
+        // only judge the run if she is still within the line's length: past its end she is free anyway
+        const [fx, fy] = feetOf(w);
+        const t = ((fx - a[0]) * ux + (fy - a[1]) * uy) / len;
+        if (t < 0.05 || t > 0.95) continue;
+        if (moved < 0.2 * pace) stuck.push(`${line.id} ${a.map((v) => v.toFixed(0))} dir ${dir} side ${side}: ${moved.toFixed(1)} of ${pace.toFixed(1)}`);
+      }
+    }
+    expect(stuck).toEqual([]);
+  });
+});
+
+describe('nothing the game needs lies inside a closed ring', () => {
+  test('no prop, stone, spawn or slot of the map stands in a closed ring (a closed ring has no gate)', () => {
+    const inRing: string[] = [];
+    const rings = blocks.lines.filter((l) => l.closed).map((l) => ({ id: l.id, poly: l.pts as P[] }));
+    const tileIn = (tx: number, ty: number, poly: P[]): boolean => {
+      // a tile (world) is inside when its centre, or any of its 5 x 5 sampled points, is in the ring in scene px
+      for (let i = 0; i <= 4; i++) for (let j = 0; j <= 4; j++) if (insidePoly([(tx - O + i / 4) * ART_PX, (ty - O + j / 4) * ART_PX], poly)) return true;
+      return false;
+    };
+    for (const r of rings) {
+      for (const p of map.props as { id?: string; sprite: string; x: number; y: number; w: number; h: number }[]) for (let x = p.x; x < p.x + p.w; x++) for (let y = p.y; y < p.y + p.h; y++) if (tileIn(x, y, r.poly)) inRing.push(`${r.id}: prop ${p.id ?? p.sprite} ${x},${y}`);
+      for (const s of map.stones.spots as { x: number; y: number; kind: string }[]) if (tileIn(s.x, s.y, r.poly)) inRing.push(`${r.id}: stone ${s.kind} ${s.x},${s.y}`);
+      if (tileIn(map.spawn.x, map.spawn.y, r.poly)) inRing.push(`${r.id}: spawn`);
+      for (const s of map.slots as { id: string; x: number; y: number; w: number; h: number }[]) for (let x = s.x; x < s.x + s.w; x++) for (let y = s.y; y < s.y + s.h; y++) if (tileIn(x, y, r.poly)) inRing.push(`${r.id}: slot ${s.id} ${x},${y}`);
+    }
+    // slots are rectangles of tiles: the ring touching a slot's corner tile is a finding to read, listed here
+    expect(inRing).toEqual([]);
+  });
+});

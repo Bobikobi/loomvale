@@ -67,6 +67,9 @@ export const NOT_WORLD: readonly string[] = ['tiles', 'items'];
 /** Sprites that are fully transparent on purpose, markers a map names for a rule and the picture draws: no ink, so no height to declare or to hold to a floor (`props/crossing_mark`, the steps and ramps of the painted valley). */
 export const INKLESS: readonly string[] = ['props/crossing_mark'];
 
+/** The bodies the painted valley's air flies (a butterfly, a leaf): drawn at their own size, which `BODY_MAX_SHARE` holds to her height (game/src/air-core.ts); a speck's height is under the schema's floor of 0.1 characters, so no scale is declared. */
+export const AIR_BODIES: readonly string[] = ['props/air_butterfly', 'props/air_leaf'];
+
 /** A character sprite that is no child and no elder is an adult, the measure (NATURE 1). */
 export const ADULT: ScaleKind = { kind: 'adult', floor: 1, words: [] };
 
@@ -104,7 +107,7 @@ export function scaleProblems(name: string, scale: number | undefined, isClip = 
       : [];
   }
   if (scale === undefined) {
-    if (INKLESS.includes(name)) return [];
+    if (INKLESS.includes(name) || AIR_BODIES.includes(name)) return [];
     // Every sprite a player sees in the world declares its drawn height, so the floors hold all of them
     // (the scale audit, 31.10); ground and inventory icons have no height to hold.
     return NOT_WORLD.includes(name.split('/')[0] ?? '') ? [] : ['declare "scale", the sprite\'s drawn height in characters: `pnpm art:scale --declare` measures and writes it'];

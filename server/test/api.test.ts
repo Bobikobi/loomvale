@@ -1,5 +1,6 @@
 import { afterEach, beforeAll, describe, expect, test, vi } from 'vitest';
-import { appearSlots, appears, dayOf, gaitStepMs, hpCap, jumpTargets, levelAt, skyAt, makeWalkable, stepRuleFor, newState, npcTile, salePrice, serialize, step, type Bundle, type Gait, type GameEvent, type State, type Tile } from '@game/kernel';
+import { KERNEL_VERSION, appearSlots, appears, dayOf, gaitStepMs, hpCap, jumpTargets, levelAt, skyAt, makeWalkable, stepRuleFor, newState, npcTile, salePrice, serialize, step, type Bundle, type Gait, type GameEvent, type State, type Tile } from '@game/kernel';
+import { readFileSync } from 'node:fs';
 import type { IncomingMessage, Server } from 'node:http';
 
 import { createGameApi, createPlayerRecord, isAction, listen, replayAccount, type Books, type PlayerRecord, type PlayerStore } from '../src';
@@ -277,7 +278,7 @@ describe('Stage 2a server protocol', () => {
     const state = started();
     state.player.attrs.might = 100;
     state.player.restored = ['core/old-bridge'];
-    state.player.quests['core/fix-the-bridge'] = 'done';
+    state.player.quests['core/first-fire'] = 'done';
     const item = Object.keys(bundle.items).sort().find((id) => {
       const probe = structuredClone(state);
       probe.player.bag[id] = 1;
@@ -888,6 +889,24 @@ describe('a state stored under older content (a new image of the server)', () =>
     const walked = await post(base, '/moves', { version: 2, moves: [move(neighbour(store.record.state), tick)] });
     expect(walked.status).toBe(200);
     expect(store.record.version).toBe(3);
+  });
+
+  // a real save the server wrote on kernel 0.52.0 (the bag in old cells, 4 x 3); a live account on v0.1.21 reads as kernel 0.51.0
+  test.each(['0.52.0', '0.51.0'])('a save from kernel %s has its bag layout doubled on the first read, once only (small cells, 2026-12-19)', async (kernel) => {
+    const real = JSON.parse(readFileSync(new URL('../../kernel/test/fixtures/save-kernel-0.52.0-explorer.json', import.meta.url), 'utf8')) as State;
+    const oldLayout = structuredClone(real.player.layout)!;
+    expect(oldLayout.length).toBeGreaterThan(3);
+    real.kernel = kernel;
+    real.content = 'an-older-world';
+    const { base, store } = await api(real);
+    const first = (await (await fetch(`${base}/state`, { headers: { authorization: 'Bearer test' } })).json()) as { state: State };
+    expect(first.state.kernel).toBe(KERNEL_VERSION);
+    expect(first.state.player.layout).toEqual(oldLayout.map((e) => ({ ...e, at: [e.at[0] * 2, e.at[1] * 2] })));
+    expect(store.actionLog).toHaveLength(1);
+    // the second read finds today's content and kernel: nothing is doubled again
+    const second = (await (await fetch(`${base}/state`, { headers: { authorization: 'Bearer test' } })).json()) as { state: State };
+    expect(second.state.player.layout).toEqual(first.state.player.layout);
+    expect(store.actionLog).toHaveLength(1);
   });
 
   test('a request that names the version before the adapt is told to read the state again', async () => {

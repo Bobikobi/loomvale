@@ -8,7 +8,8 @@
 import type * as Phaser from 'phaser';
 import { RICH } from './config';
 import { COUNTS, countsDetail, countsLine, resetCounts, summaryOf } from './counters';
-import { FrameTimer, measureRefresh, readDevice, type Device } from './device';
+import { FrameHistogram, FrameTimer, canvasClassOf, measureRefresh, readDevice, type Device } from './device';
+import { s1 } from './net/s1';
 import { SETTLE_FRAMES, motionReduced, phoneAsksReducedMotion, readSettings, resolve, richOf, type Effective, type Settings } from './settings';
 
 /** How often the overlay redraws, in ms. */
@@ -43,12 +44,29 @@ export function applyCap(game: { loop: Pick<Phaser.Game['loop'], 'fpsLimit' | 's
   if (game.loop.fpsLimit !== perf.effective.frameCap) game.loop.setFPSLimit(perf.effective.frameCap);
 }
 
-/** Measures the refresh, feeds the frame timer, and settles the cap once the world has run for SETTLE_FRAMES frames. */
-export function watchPerf(game: Phaser.Game, perf: Perf): void {
+/** Frames of play counted before the one report of a session is sent (the server refuses fewer than S1_FRAMES_MIN); about half a minute of play. */
+export const FRAMES_SENT_AT = 1800;
+
+/**
+ * Measures the refresh, feeds the frame timer, and settles the cap once the world has run for SETTLE_FRAMES frames. It also counts the frames
+ * of play into 12 time ranges and, once, after FRAMES_SENT_AT of them, sends the counts with the GPU class Auto already read and a size class
+ * (CT-4): `playing` says the player is in the game (no loading, no title), and the frame after the tab was hidden is not counted.
+ */
+export function watchPerf(game: Phaser.Game, perf: Perf, playing: () => boolean = () => true): void {
   applyCap(game, perf);
   let frames = 0;
+  const seen = new FrameHistogram();
+  document.addEventListener('visibilitychange', () => seen.skip());
   game.events.on('poststep', (_time: number, delta: number) => {
     perf.timer.push(delta);
+    // the raw frame time, not Phaser's smoothed delta (its rolling average would hide the long frames this counts); the first SETTLE_FRAMES are warm-up
+    if (seen.total < FRAMES_SENT_AT && frames >= SETTLE_FRAMES && playing() && document.visibilityState === 'visible') {
+      seen.push(game.loop.rawDelta || delta);
+      if (seen.total === FRAMES_SENT_AT) {
+        const canvas = game.canvas;
+        s1.frames({ gpu: perf.device.gpuClass, size: canvasClassOf(canvas.width, canvas.height), hist: [...seen.counts] });
+      }
+    }
     if (++frames !== SETTLE_FRAMES) return;
     perf.device.p50 = perf.timer.p50;
     perf.device.p95 = perf.timer.p95;

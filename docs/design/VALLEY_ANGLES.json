@@ -1,6 +1,6 @@
 {
  "generated_by": "pnpm valley:angles",
- "summary": "valley angles: 57 sprites, 3 measured (4 of 275 placements), 3 outside 24-36 degrees, 0 unclassified",
+ "summary": "valley angles: 55 sprites, 3 measured (4 of 274 placements), 3 outside 24-36 degrees, 0 unclassified",
  "range": {
   "lo": 24,
   "hi": 36,
@@ -11,8 +11,8 @@
   "placed": 4
  },
  "total": {
-  "sprites": 57,
-  "placed": 275
+  "sprites": 55,
+  "placed": 274
  },
  "by_class": {
   "upright-organic": {
@@ -28,8 +28,8 @@
    "placed": 5
   },
   "lump": {
-   "sprites": 12,
-   "placed": 74
+   "sprites": 11,
+   "placed": 73
   },
   "upright-solid": {
    "sprites": 6,
@@ -40,7 +40,7 @@
    "placed": 4
   },
   "boxy": {
-   "sprites": 4,
+   "sprites": 3,
    "placed": 4
   },
   "flat-ground": {
@@ -262,7 +262,7 @@
    "fit": null,
    "warn": [],
    "verdict": "not measured",
-   "drawn_by": "rich-items.json"
+   "drawn_by": "item-pictures-w1.json"
   },
   {
    "sprite": "core/items/walking-staff",
@@ -689,21 +689,6 @@
    "drawn_by": "rich-props-small.json"
   },
   {
-   "sprite": "core/props/rock_small",
-   "sheet": "content/kit/core/props/rock_small.png",
-   "kinds": [
-    "node"
-   ],
-   "placed": 1,
-   "class": "lump",
-   "pitch": null,
-   "band": null,
-   "fit": null,
-   "warn": [],
-   "verdict": "not measured",
-   "drawn_by": "rich-props-small.json"
-  },
-  {
    "sprite": "core/props/rock_stones",
    "sheet": "content/kit/core/props/rock_stones.png",
    "kinds": [
@@ -861,22 +846,7 @@
    "kinds": [
     "restore"
    ],
-   "placed": 1,
-   "class": "boxy",
-   "pitch": null,
-   "band": null,
-   "fit": null,
-   "warn": [],
-   "verdict": "not measured",
-   "drawn_by": "bridge.ts"
-  },
-  {
-   "sprite": "core/tiles/bridge_broken",
-   "sheet": "content/kit/core/tiles/bridge_broken.png",
-   "kinds": [
-    "restore"
-   ],
-   "placed": 1,
+   "placed": 2,
    "class": "boxy",
    "pitch": null,
    "band": null,

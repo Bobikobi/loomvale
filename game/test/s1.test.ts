@@ -27,8 +27,8 @@ describe('the stage-1 client', () => {
     s1.visit('core/berry');
     s1.pickup('core/berry');
     s1.pickup('core/berry');
-    s1.stop('core/fix-the-bridge');
-    s1.stop('core/fix-the-bridge');
+    s1.stop('core/first-fire');
+    s1.stop('core/first-fire');
     expect(calls.map(([p]) => p)).toEqual(['visit', 'pickup', 'stop']);
   });
 
@@ -65,5 +65,15 @@ describe('the stage-1 client', () => {
     expect(s1Available({ protocol: 'file:', hostname: '' })).toBe(false);
     expect(s1Available({ protocol: 'http:', hostname: 'localhost' })).toBe(false);
     expect(s1Available({ protocol: 'https:', hostname: 'site.example' })).toBe(true);
+  });
+});
+
+describe('the frame counts of a session (CT-4)', () => {
+  test('are sent once per session and touch no storage', () => {
+    const body = { gpu: 'unknown', size: 'to-2.1mp', hist: [0, 0, 0, 1800, 0, 0, 0, 0, 0, 0, 0, 0] } as const;
+    s1.frames({ ...body, hist: [...body.hist] });
+    s1.frames({ ...body, hist: [...body.hist] });
+    expect(calls).toEqual([['frames', body]]);
+    expect(store.size).toBe(0);
   });
 });

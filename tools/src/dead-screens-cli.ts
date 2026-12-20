@@ -123,7 +123,7 @@ function openingRoute(map: MapFile['map'], wake: [number, number]): [number, num
     throw new Error(`no open tile in slot ${s.id}`);
   };
   const camp = slot('core/camp');
-  const stops: [number, number][] = [wake, firstOpen(slot('core/keystone')), firstOpen(bridge), [camp.x + 2, camp.y + 2], firstOpen(slot('core/town-square'))];
+  const stops: [number, number][] = [wake, firstOpen(bridge), [camp.x + 2, camp.y + 2], firstOpen(slot('core/town-square'))];
   const tiles = [wake];
   for (let i = 0; i + 1 < stops.length; i++) {
     const leg = shortestPath(stops[i]!, stops[i + 1]!, size, open);

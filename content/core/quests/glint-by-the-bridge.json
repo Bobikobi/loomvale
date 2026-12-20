@@ -8,7 +8,7 @@
   "quest": {
     "pocket": "core/north-meadow",
     "type": "investigation",
-    "summary": "Something catches the light by the broken bridge. Walk there.",
+    "summary": "Something catches the light by the bridge. Walk there.",
     "steps": [
       {
         "kind": "find",

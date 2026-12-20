@@ -361,7 +361,7 @@ export class UI {
     window.clearInterval(this.hudTimer);
     this.hudTimer = window.setInterval(() => this.renderHud(), 500);
     if (session.adapted) this.toast('The valley was updated since your last visit.', 'info');
-    // a bridge mended with no name cut (the page closed before the carve): the stone asks again
+    // the stone opened with no name cut (the page closed before the carve): the stone asks again
     const p = session.state.player;
     if (p.race !== '' && p.name === '' && p.restored.includes(STONE_RESTORE)) {
       window.setTimeout(() => void this.stoneBeat(STONE_RESTORE, false), 800);

@@ -532,6 +532,8 @@ export function describe(b: Bundle, s: PublicState, e: GameEvent): { text: strin
       return questEventLine(b.quests[e.quest]?.title ?? e.quest, e.state);
     case 'restore': {
       const r = b.restores[e.restore];
+      // the bridge is whole from the first frame: its restore only opens the stone and the mist, and says nothing
+      if (e.restore === 'core/old-bridge') return undefined;
       // a restore with no inputs is a place a quest opens, not one the player mended
       if (r && r.inputs.length === 0) return { text: `${r.title}: the way is open`, tone: 'good' };
       return { text: `${r?.title ?? e.restore} restored`, tone: 'good' };

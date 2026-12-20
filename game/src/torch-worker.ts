@@ -2,9 +2,11 @@
  * The torch copies off the main thread (#1204, held-torch.ts). Each copy is a sheet of hers with the hand-and-torch patch drawn into every frame, and its normal map the
  * same at half size; the night's pool then reads the map's pixels, the copy's alpha and its colours. Read on the main thread those reads held the page 10-32 ms a step
  * (7.8 s over a race's 23 sheets on the woods route at night, 18.12); here the worker fetches the six pictures itself, draws the copy and the map by the same steps
- * (torch-compose.ts), and sends back the bytes, which the main thread lays on a canvas a few rows at a time.
+ * (torch-compose.ts), and sends back the copy as bitmaps a row of frames each, which the main thread lays into the texture's storage one a step (tex-bands.ts), or,
+ * where it lays no bands, as bytes for a canvas.
  */
 import { type SheetColours, coloursOf } from './sheet-colours';
+import type { Band } from './tex-bands';
 import { type TorchSheet, cleanCells, paint, whole } from './torch-compose';
 
 export interface TorchAsk {
@@ -20,13 +22,19 @@ export interface TorchAsk {
   urls: readonly [string, string, string];
   /** their normal maps' urls, in the same order */
   maps: readonly [string, string, string];
+  /** whether the copy is wanted as bands (the page lays them into a texture's storage); otherwise as bytes */
+  bands: boolean;
 }
 
 export interface TorchMade {
   id: number;
   key: string;
-  /** the copy's RGBA, `cw` x `ch`, and how many frames were drawn into it; none where its pictures could not be had whole */
+  /** the copy's RGBA, `cw` x `ch`, where it was not asked or could not be made as bands; none of either where its pictures could not be had whole */
   copy?: Uint8ClampedArray;
+  /** the copy as bands of a row of frames each, flipped and premultiplied for the storage, and as one plain bitmap for the CPU readers (`image`) */
+  bands?: Band[];
+  image?: ImageBitmap;
+  /** the copy's size, and how many frames were drawn into it */
   cw: number;
   ch: number;
   count: number;
@@ -73,12 +81,22 @@ async function make(ask: TorchAsk): Promise<{ made: TorchMade; transfer: Transfe
     const ctx = context(sheet.width, sheet.height);
     const count = run(paint(ctx, sheet, stand, patch, s, w, h, 1));
     run(cleanCells(ctx, s, w, h, count));
-    const copy = ctx.getImageData(0, 0, sheet.width, sheet.height).data;
-    const n = sheet.width * sheet.height;
+    const cw = sheet.width;
+    const ch = sheet.height;
+    const copy = ctx.getImageData(0, 0, cw, ch).data;
+    const n = cw * ch;
     const alpha = new Uint8Array(n);
     for (let i = 0; i < n; i++) alpha[i] = copy[i * 4 + 3]!;
-    Object.assign(made, { copy, cw: sheet.width, ch: sheet.height, count, alpha, colours: coloursOf(copy, n) });
-    transfer.push(copy.buffer, alpha.buffer);
+    Object.assign(made, { cw, ch, count, alpha, colours: coloursOf(copy, n) });
+    transfer.push(alpha.buffer);
+    const bands = ask.bands ? await bandsOf(ctx.canvas, h) : undefined;
+    if (bands) {
+      Object.assign(made, bands);
+      transfer.push(...bands.bands.map((b) => b.bitmap), bands.image);
+    } else {
+      made.copy = copy;
+      transfer.push(copy.buffer);
+    }
     if (made.colours) transfer.push(made.colours.idx.buffer, made.colours.pal.buffer);
     // the map at the maps' half size, by the same guard: a map that is not whole leaves the copy lit as a flat card
     if (a && b && c && [a, b, c].every((m) => whole(m, w / 2, h / 2))) {
@@ -91,6 +109,26 @@ async function make(ask: TorchAsk): Promise<{ made: TorchMade; transfer: Transfe
     return { made, transfer };
   } finally {
     for (const p of pictures) p?.close();
+  }
+}
+
+/** The copy as bands of `h` rows (a row of frames), each flipped as the storage holds it, and whole and plain; undefined where a bitmap could not be made. */
+async function bandsOf(canvas: OffscreenCanvas, h: number): Promise<{ bands: Band[]; image: ImageBitmap } | undefined> {
+  const made: ImageBitmap[] = [];
+  try {
+    const bands: Band[] = [];
+    for (let y = 0; y < canvas.height; y += h) {
+      const bh = Math.min(h, canvas.height - y);
+      const bitmap = await createImageBitmap(canvas, 0, y, canvas.width, bh, { imageOrientation: 'flipY', premultiplyAlpha: 'premultiply' });
+      made.push(bitmap);
+      // flipped, the band's rows land from the storage's row that holds the picture's row y + bh - 1
+      bands.push({ y: canvas.height - y - bh, bitmap });
+    }
+    const image = await createImageBitmap(canvas);
+    return { bands, image };
+  } catch {
+    for (const b of made) b.close();
+    return undefined;
   }
 }
 

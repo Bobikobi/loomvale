@@ -17,7 +17,7 @@
  *
  *   pnpm build && pnpm e2e [out-dir]
  */
-import { createReadStream, existsSync, statSync } from 'node:fs';
+import { createReadStream, existsSync, readFileSync, statSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
 import { createServer, type RequestListener, type Server } from 'node:http';
 import { dirname, extname, join, normalize, resolve } from 'node:path';
@@ -27,9 +27,9 @@ import { widenSeed } from '@game/kernel';
 
 import { Browser, sleep, type Page } from './cdp';
 import { SignInBox, type Seen } from '../test/signin-box';
-import { loadBundle } from '../../tools/test/helpers/world';
 
 const GAME_DIR = join(dirname(fileURLToPath(import.meta.url)), '..');
+const BUNDLE_FILE = join(GAME_DIR, 'src', 'generated', 'bundle.json');
 const OUT = resolve(process.argv[2] ?? join(GAME_DIR, '..', '.scratch', 'e2e'));
 // in .scratch (git and linter ignore it, and the site's copy of game/dist never sees it)
 const SIGNIN_DIST = join(GAME_DIR, '..', '.scratch', 'signin-dist');
@@ -321,10 +321,11 @@ async function play(browser: Browser, origin: string, stranger: string, box: Sig
 }
 
 async function main(): Promise<void> {
-  if (!existsSync(join(GAME_DIR, 'src', 'generated', 'bundle.json'))) throw new Error('no bundle: run "pnpm bundle" first');
+  if (!existsSync(BUNDLE_FILE)) throw new Error('no bundle: run "pnpm bundle" first');
   console.log('[signin] building the game with VITE_GAME_SERVER empty (the wire on its own origin)');
   buildSignInDist();
-  const bundle = loadBundle();
+  // pnpm bundle already checked and assembled this file. The wire uses the same bundle Vite embedded in the game.
+  const bundle = JSON.parse(readFileSync(BUNDLE_FILE, 'utf8')) as Bundle;
   const box = new SignInBox(bundle, { now: () => NOW, secretSeed: () => widenSeed(7) });
   const { server, origin } = await serve(box);
   const stranger = await serveStranger(origin);

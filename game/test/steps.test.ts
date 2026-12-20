@@ -20,7 +20,8 @@ test('every valley ground tag has a voice or is explicitly silent', () => {
     expect(['none', ...Object.keys(STEP_VOICES)]).toContain(STEP_VOICE[tag]);
   }
   const bridge = map.slots.find((slot) => slot.id === restore.place.slot)!;
-  expect(stepVoiceAt(ground, [], bridge.x, bridge.y)).toBe('none');
+  // the bridge is whole from the wake: its deck sounds as wood before and after the stone's story
+  expect(stepVoiceAt(ground, [], bridge.x, bridge.y)).toBe('wood');
   expect(stepVoiceAt(ground, [id], bridge.x, bridge.y)).toBe('wood');
   expect(stepVoiceAt(ground, [id], bridge.x + 1, bridge.y)).toBe('wood');
 });

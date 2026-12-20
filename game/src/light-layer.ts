@@ -18,6 +18,7 @@
  */
 import * as Phaser from 'phaser';
 import type { Sun } from './cast';
+import { boxRound } from './light-box';
 import { SQUASH } from './ring';
 
 import {
@@ -57,6 +58,8 @@ const TILE = 16;
 const LAMP_MASK = 'light-lamp-falloff';
 /** a painted land's lamp head glow, one smooth stamp (light.ts headGlowPct) */
 const HEAD_SMOOTH = 'light-head-smooth';
+/** how far its texture reaches from the head's texel on every side, art px: one past the glow's end */
+const HEAD_REACH = Math.ceil(headGlowEnd()) + 1;
 const LAMP_BLENDS = new WeakMap<Phaser.Renderer.WebGL.WebGLRenderer, number>();
 
 function lampBlend(renderer: Phaser.Renderer.WebGL.WebGLRenderer): number {
@@ -152,6 +155,12 @@ export class LightLayer {
     return this.lit.length;
   }
 
+  /** a measure's lever (`hold=nohourshade`, hold-levers.ts): the hour's shade is not drawn over the view */
+  noShade = false;
+
+  /** a measure's lever (`hold=wholelights`, light-box.ts): the added light's two pictures are drawn over the whole view, with light in them or not */
+  whole = false;
+
   /** The shade's alpha inside the ring around the player now: the hour's, or the floor's if that is less. */
   ringAlpha(alpha: number, ink: number): number {
     return Math.min(alpha, readableAlpha(this.read.floor, lumaOf(READ.ground), lumaOf(ink)));
@@ -205,8 +214,10 @@ export class LightLayer {
     lit.length = n;
     // the shade: the hour's colour over the view, the pools cut out of it
     const shading = this.wash.alpha > 0;
-    this.shade.setVisible(shading).setPosition(ox, oy);
-    this.pools.setVisible(n > 0).setPosition(ox, oy);
+    this.shade.setVisible(shading && !this.noShade).setPosition(ox, oy);
+    // a painted land's lights give their ground to the night pool (`ground` false), so with those alone nothing is ever laid in the pools' picture: it is not drawn
+    const poolsOn = n > 0 && (this.whole || lit.some(({ l }) => l.ground !== false));
+    this.pools.setVisible(poolsOn).setPosition(ox, oy);
     // the smooth heads' layer shows only where a painted lamp's head glows: the classic door and a land with no such lamp draw no empty full-view layer
     const headsOn = lit.some(({ l }) => l.head !== undefined && l.ground === false);
     this.heads.setVisible(headsOn).setPosition(ox, oy);
@@ -263,8 +274,14 @@ export class LightLayer {
     }
     // the pools: every light's outermost step first, the innermost last, so the brightest step that reaches a pixel wins (the heads' smooth glow is one stamp each, in its own layer)
     if (n === 0 || poolsSame) return;
-    this.pools.clear();
-    if (headsOn) this.heads.clear();
+    if (poolsOn) this.pools.clear();
+    if (headsOn) {
+      this.heads.clear();
+      // drawn only where a glow lies: its stamp reaches HEAD_REACH texels from the head, and the picture is read between its texels, one further. No glow in the picture: an empty corner of it
+      const glows = lit.flatMap(({ l }) => (l.head && l.ground === false ? [[at(l.head.x, l.head.y).x, at(l.head.x, l.head.y).y] as const] : []));
+      const b = this.whole ? { x: 0, y: 0, w, h } : (boxRound(glows, HEAD_REACH + 2, w, h) ?? { x: 0, y: 0, w: 1, h: 1 });
+      this.heads.setCrop(b.x, b.y, b.w, b.h);
+    }
     for (let i = POOL_STEPS.length - 1; i >= 0; i -= 1) {
       const step = POOL_STEPS[i]!;
       for (const { l, gate, flick } of lit) {
@@ -290,7 +307,7 @@ export class LightLayer {
         this.pools.stamp(`light-head-${j}`, undefined, p.x, p.y, { tint: poolColour({ edge: 1, tint: HEAD_GLOW.tint, pct: s.pct }, gate) });
       }
     }
-    this.pools.render();
+    if (poolsOn) this.pools.render();
     if (headsOn) this.heads.render();
   }
 
@@ -380,7 +397,7 @@ export class LightLayer {
       make(`light-cut-${kind}`, w, h, (x, y) => 1 - cutAt(distance(x, y), (x + y) % 2 === 1));
     }
     // the smooth head glow, its share of its centre at each texel (headGlowPct), one art px past its end on every side
-    const hr = Math.ceil(headGlowEnd()) + 1;
+    const hr = HEAD_REACH;
     make(HEAD_SMOOTH, 2 * hr + 1, 2 * hr + 1, (x, y) => headGlowPct(Math.hypot(x - hr, y - hr)) / headGlowPct(0));
     HEAD_GLOW.steps.forEach((s, j) => {
       const n = 2 * s.r + 1;

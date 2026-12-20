@@ -79,8 +79,10 @@ import { herSuns } from '../her-shadow';
 import { PAINTED_LIGHT_KINDS, type PaintedLightKind } from '../light';
 import { HOLE, NIGHT_LAYERS, LIGHT_POOL, READ, heldLight, houseWindowLights, lampLights, windowLights, type Lamp, SHAFT, bankAt, cloudAt, dappleAt, frameAlpha, frameAt, nightAt, shadeAt, shaftAt, tableOf } from '../light';
 import { LightLayer, litWindow, type Light } from '../light-layer';
+import { frameShown, removed } from '../hold-levers';
 import { Flame, Sway, installMotion } from '../motion';
 import { deviceAt, FOLLOW_PER_FRAME_60, followLerp } from '../free-place';
+import { poolLightsUnder } from '../hold-rows';
 import { STONE_GLIDE_MS, STONE_STEPS, type StoneView, stoneView } from '../stone';
 import { type Clear, mistChanged, mistClears, mistDensity, mistFill, mistRadius, mistStep, moteAt } from '../mist';
 import { FOG_ATLAS, FOG_ATLAS_W, FOG_FEATHER, FOG_OFFSETS, FOG_TILE, fogPixels } from '../fog';
@@ -140,7 +142,8 @@ import { ClipPlayer, PLANTED_STEP, type Stride, VERB_OF_AUTO, WalkWatch, creatur
 import { STRIDE, POSES, beatAt, blowsDue, nextUnit, poseFrame, standingFrame, strideFrame } from '../work';
 import { blinking, bob, breath, jogBobAt, walkBob } from '../feel';
 import { RAMP_DOWN_MS, reportedGait, SpeedRamp } from '../walkfeel';
-import { ART_PX, BODY_BOX, FOOT_DRAWN, type Facing8, StandingReports, THROW_AIM_TILES, TurnPace, Walker, agrees, canEnter, driveFor, facedTile, facing8For, facingFor, jumpTarget, landStep, lookVector, poseSheet, throwAim, throwDir, turningFacing, turningTo, walkMs } from '../walking';
+import { DOOR_BEAT_MS, OPEN_MS } from '../door-leaf';
+import { ART_PX, BODY_BOX, FOOT_DRAWN, type Facing8, StandingReports, THROW_AIM_TILES, TurnPace, Walker, agrees, canEnter, driveFor, facedTile, facing8For, facingFor, jumpTarget, landStep, lookVector, nearestClearTile, poseSheet, throwAim, throwDir, turningFacing, turningTo, walkMs } from '../walking';
 import { contactCells, soleRows, stopCorrection, stopRemaining } from '../foot-track';
 import { GroundChunks } from '../groundchunks';
 import { ChunkStream, WORLD_CHUNK, idleSlice } from '../stream';
@@ -366,6 +369,8 @@ interface Switch {
   destroy(): unknown;
 }
 
+const NO_LIGHTS: readonly { x: number; y: number; radius: number; strength: number }[] = [];
+
 interface Local {
   emitter: Switch;
   rect: Phaser.Geom.Rectangle;
@@ -586,6 +591,10 @@ export class WorldScene extends Phaser.Scene {
   room: RoomScene | undefined;
   /** a door was pushed and the room is opening: nothing walks meanwhile */
   entering = false;
+  /** the room door that is open now (painted-doors.ts): from the push into it until she has come out and stepped off the doorstep */
+  private doorOpen: { door: [number, number]; step: [number, number] } | undefined;
+  /** her last steps into a room door: to the middle of the drawn opening, in body px, at the walk's pace; `done` starts the fade into the room */
+  private doorWalk: { x: number; y: number; done: () => void; total?: number; rate?: number } | undefined;
   private nodeAt = new Map<string, string>();
   /** nodes a reaction makes appear (docs/design/REACTIONS.md): hidden until their condition holds */
   private appearing = new Set<string>();
@@ -2639,7 +2648,7 @@ export class WorldScene extends Phaser.Scene {
     this.cutout = new Phaser.GameObjects.Sprite(this, 0, 0, this.player.texture.key).setOrigin(0.5, 1).setVisible(false);
     this.add.stencil(0, 0, [this.cutout, ...this.fireSide.map((f) => f.cut)], { stencilAlphaStrategy: 0.5 }).setDepth(DEPTH.mist - 0.5);
     // `?frame=off` hides the dark frame, for a still or a measurement of the ground's own colour (LIGHTING.md, section 7)
-    this.vignette = this.add.image(0, 0, '__DEFAULT').setScrollFactor(0).setDepth(DEPTH.fog + 2).setVisible(new URLSearchParams(window.location.search).get('frame') !== 'off');
+    this.vignette = this.add.image(0, 0, '__DEFAULT').setScrollFactor(0).setDepth(DEPTH.fog + 2).setVisible(frameShown(window.location.search));
     this.uncut = this.add.stencil(0, 0, [], { stencilLayerMode: 'clear' }).setDepth(DEPTH.fog + 3);
     this.add.stencil(0, 0, [], { stencilLayerMode: 'clear' }).setDepth(DEPTH.glow + 1);
   }
@@ -2745,6 +2754,8 @@ export class WorldScene extends Phaser.Scene {
     }
     const zoom = this.cameras.main.zoom;
     this.hurtEdge ??= this.add.image(0, 0, 'fx-hurt-edge').setScrollFactor(0).setDepth(DEPTH.fx + 10);
+    // a screen-sized gradient at the screen's own resolution, not 16 px air: the painted page's cut (`fx-` keys, painted.ts `hideAir`) keeps its hands off it
+    keptInPainted.add(this.hurtEdge);
     this.hurtEdge.setPosition(this.scale.width / 2, this.scale.height / 2).setDisplaySize(this.scale.width / zoom, this.scale.height / zoom).setAlpha(1).setVisible(true);
     this.tweens.killTweensOf(this.hurtEdge);
     this.tweens.add({ targets: this.hurtEdge, alpha: 0, duration: ms, onComplete: () => this.hurtEdge?.setVisible(false) });
@@ -2818,6 +2829,7 @@ export class WorldScene extends Phaser.Scene {
     this.player.setVisible(true);
     app.painted?.bind(session);
     this.placePlayer(session.pos[0], session.pos[1]);
+    this.stepOutOfBlocks(session);
     this.faceFrame();
     this.idleSince = this.time.now;
     this.blinkUntil = 0;
@@ -2827,6 +2839,20 @@ export class WorldScene extends Phaser.Scene {
     this.wasNight = undefined;
     this.bedNow = undefined;
     this.refresh();
+  }
+
+  /**
+   * A save made before the valley's drawn foot lines (painted-blocks.ts) can stand inside a fence or a closed ring: the nearest tile she can stand on, outside every ring, is hers
+   * (the kernel takes a tile this near the saved one; she never starts shut in).
+   */
+  private stepOutOfBlocks(s: GameSession): void {
+    const painted = app.painted;
+    if (!painted || !painted.inBlock(this.body.x, this.body.y)) return;
+    const discs = this.kitFeet?.(s, painted.trunkDiscs) ?? painted.trunkDiscs;
+    const to = nearestClearTile(s.pos, (x, y, from) => this.canWalk(s, x, y, from), discs, (x, y) => painted.inBlock(x, y), 2);
+    if (!to) return;
+    landStep(s, to);
+    this.placePlayer(to[0], to[1]);
   }
 
   private placePlayer(x: number, y: number): void {
@@ -3366,6 +3392,26 @@ export class WorldScene extends Phaser.Scene {
   }
 
   /**
+   * The rain the painted page draws smooth (painted-rain.ts): the day's share of the decided look, 0 on a dry day, in a room and with motion off (as the classic
+   * door's emitters, `buildRain`, which stay cut on that page).
+   */
+  rainAir(): number {
+    return RICH.motion && !this.room ? Math.max(0, this.rainNow) : 0;
+  }
+
+  /** The night pool's lights as it laid them last frame, none by day: a streak of rain that falls near one is lit by it (painted-rain.ts). */
+  rainLights(): readonly { x: number; y: number; radius: number; strength: number }[] {
+    return this.pool?.lastLights ?? NO_LIGHTS;
+  }
+
+  /** What a drop leaves where it lands at a world point: the mark of the ground's tag (`LANDING`), none where the ground takes none or off the map. */
+  rainKindAt(x: number, y: number): Landing | undefined {
+    const m = this.b.map;
+    const tag = m.legend[m.ground[Math.floor(y / T)]?.[Math.floor(x / T)] ?? '']?.tag;
+    return tag === undefined ? undefined : LANDING[tag];
+  }
+
+  /**
    * What the painted page's smooth air rises from now (painted-air.ts), at the points the classic door's emitters stand: the tended fires' smoke,
    * embers and pops, the built camp fire's, and the quest targets' glints (the quest marker). Nothing with motion off, as there.
    */
@@ -3505,6 +3551,10 @@ export class WorldScene extends Phaser.Scene {
     if (app.painted) this.drawPaintedRest(s, time);
     if (app.painted?.hold.has('shadow')) this.cast?.hide();
     else this.cast?.update(minuteOfDay(this.b, s.tick), this.cameras.main.worldView);
+    if (this.light) {
+      this.light.noShade = removed(app.painted?.hold, 'hourShade');
+      this.light.whole = app.painted?.hold.has('wholelights') === true;
+    }
     this.light?.update(minuteOfDay(this.b, s.tick), this.cameras.main.worldView, this.player.visible ? { x: this.player.x, y: this.player.y - 8 } : undefined, time, RICH.motion);
     this.placeShaft(minuteOfDay(this.b, s.tick));
     const playerCaster = this.cast?.of(this.player);
@@ -3539,8 +3589,23 @@ export class WorldScene extends Phaser.Scene {
     return app.painted?.windNow;
   }
 
+  /** the tiles of this land's doors into a room (door-leaf.ts roomDoors reads them to find the door drawn there) */
+  roomDoorTiles(): [number, number][] {
+    return [...this.doors.keys()].map((k) => k.split(',').map(Number) as [number, number]);
+  }
+
+  /** A room door's leaf follows her: open while she pushes in and is inside, and after she comes out until she steps off the doorstep; every other door is closed. */
+  private tendDoors(): void {
+    const doors = app.painted?.doors;
+    if (!doors) return;
+    const s = this.session;
+    if (this.doorOpen && s && !this.entering && !this.room && (s.pos[0] !== this.doorOpen.step[0] || s.pos[1] !== this.doorOpen.step[1])) this.doorOpen = undefined;
+    doors.wantOnly(this.doorOpen?.door);
+  }
+
   private animate(time: number, delta: number): void {
     this.driftAir(time, delta);
+    this.tendDoors();
     app.painted?.update(time, delta);
     this.stepGrade();
     this.effects.update(time);
@@ -3750,7 +3815,8 @@ export class WorldScene extends Phaser.Scene {
     // the zones follow the camera for the painted page's bodies too (airZones), with or without the classic emitters
     if (this.meadowZone && (this.butterflies || RICH.motion)) {
       this.meadowZone.refresh(view);
-      if (this.butterflies) this.setEmitting(this.butterflies, day && this.meadowZone.count > 0);
+      // they rest in the rain, as the painted page's bodies and the fireflies do (the rain's share past half)
+      if (this.butterflies) this.setEmitting(this.butterflies, day && this.meadowZone.count > 0 && !(this.rainNow >= 0.5));
     }
     if (this.groveZone && (this.leaves || RICH.motion)) {
       this.groveZone.refresh(view);
@@ -3914,6 +3980,7 @@ export class WorldScene extends Phaser.Scene {
    */
   private walk(s: GameSession, delta: number): void {
     if (this.falling || this.hop || this.hopAsked) return;
+    if (this.doorWalk) return this.stepDoorWalk(s, delta);
     // the session may have put the player elsewhere: a load, a fall, the server's tile taken back
     const moved = this.body.follow(s.pos);
     const was = this.body.moving;
@@ -5124,6 +5191,8 @@ export class WorldScene extends Phaser.Scene {
       this.pool.gpuBodyOn = app.painted.hold.has('gpubody');
       this.pool.gpuCheckAll = app.painted.hold.has('gpucheck');
       this.pool.artMap = app.painted.hold.has('poolart');
+      this.pool.noPasses = removed(app.painted.hold, 'poolPasses');
+      this.pool.wholeMap = app.painted.hold.has('wholelights');
     }
     else this.lantern ??= this.add.image(0, 0, 'fx-glow').setBlendMode(Phaser.BlendModes.ADD).setDepth(DEPTH.glow).setScale(2);
   }
@@ -5437,8 +5506,9 @@ export class WorldScene extends Phaser.Scene {
       lights.push(...windowLights(this.windows, minuteOfDay(this.b, s.tick), this.cameras.main.worldView));
       // a painted land's own houses: each window at its house's share of the night (light.ts houseWindowLights)
       lights.push(...houseWindowLights(painted.windowLamps(), minuteOfDay(this.b, s.tick), this.cameras.main.worldView, painted.houseSeed(), painted.houseDawn()));
-      const casters = q.get('normals') === '0' ? [] : this.poolCasters(lights);
-      this.pool.update(this.cameras.main.worldView, lights, { base: painted.groundLight(), night: this.night, clock: (window as unknown as { __clock?: number }).__clock ?? this.time.now, standing: painted.standing(), casters, grade: this.grade?.active ? this.grade.grade : undefined, bodyTop: painted.bodyLight(), shadowBlur: this.cast?.multiply?.blur });
+      const given = poolLightsUnder(painted.hold, lights);
+      const casters = q.get('normals') === '0' ? [] : this.poolCasters(given);
+      this.pool.update(this.cameras.main.worldView, given, { base: painted.groundLight(), night: this.night, clock: (window as unknown as { __clock?: number }).__clock ?? this.time.now, standing: painted.standing(), casters, grade: this.grade?.active ? this.grade.grade : undefined, bodyTop: painted.bodyLight(), shadowBlur: this.cast?.multiply?.blur });
       return;
     }
     if (lit && this.lantern) {
@@ -5980,6 +6050,8 @@ export class WorldScene extends Phaser.Scene {
         return;
       }
       sound.sfx('pickup');
+      // the loose stone leaves the ground on this frame, not on the 250 ms timer (else two stones show: the lying one and the lift clip's own)
+      this.redrawStones();
       // the figure plays the lift clip across the lift's own time (the kernel's `lift_ms`, the one number); the carry clip takes over once it is out
       if (kind === ARMS_STONE_KIND) this.playClip('lift', this.b.params.stones.lift_ms, true);
       else this.playClip('pickup', this.b.params.stones.lift_ms);
@@ -5996,8 +6068,18 @@ export class WorldScene extends Phaser.Scene {
     if (!s || this.room || this.falling || !this.canControl(s)) return;
     void Promise.resolve(s.act({ t: 'setdown', at: s.pos })).then((r) => {
       if (!r.ok) app.ui.toast(r.error, 'bad');
-      else sound.sfx('step');
+      else {
+        sound.sfx('step');
+        // the stone lies on its tile on this frame, as the hands let go (not up to 250 ms later)
+        this.redrawStones();
+      }
     });
+  }
+
+  /** Draws the loose stones as the state has them now: every accepted act on a stone calls it, so the layer never waits for the timer. */
+  private redrawStones(): void {
+    const s = this.session;
+    if (s) (this.stones ??= new StoneLayer(this, this.b, DEPTH.dig)).refresh(s.state, s.tick);
   }
 
   /**
@@ -6229,6 +6311,9 @@ export class WorldScene extends Phaser.Scene {
     this.rings.hide();
     sound.sfx('step');
     this.entering = true;
+    const at = npcTile(this.b, npcId);
+    if (at) this.doorOpen = { door: [at[0], at[1]], step: [at[0], at[1] + 1] };
+    const opening = at ? app.painted?.doors?.opening([at[0], at[1]]) : undefined;
     const launch = () => {
       this.entering = false;
       this.cameras.main.setVisible(false);
@@ -6237,10 +6322,22 @@ export class WorldScene extends Phaser.Scene {
       this.room = this.scene.get(ROOM) as RoomScene;
     };
     // the room's native sheets (room.ts queueRoomSheets) come in while the valley fades, so the room is built whole and no blank screen waits on the loader
-    let faded = !RICH.light;
+    let faded = false;
     let loaded = true;
     const go = () => {
       if (faded && loaded) launch();
+    };
+    const fade = () => {
+      if (RICH.light) {
+        this.cameras.main.fadeOut(200, 27, 26, 46);
+        this.cameras.main.once('camerafadeoutcomplete', () => {
+          faded = true;
+          go();
+        });
+      } else {
+        faded = true;
+        go();
+      }
     };
     if (queueRoomSheets(this, this.b, (d, p, l) => this.playerFrame(d, p, l))) {
       loaded = false;
@@ -6250,13 +6347,64 @@ export class WorldScene extends Phaser.Scene {
       });
       if (!this.load.isLoading()) this.load.start();
     }
-    if (RICH.light) {
-      this.cameras.main.fadeOut(200, 27, 26, 46);
-      this.cameras.main.once('camerafadeoutcomplete', () => {
-        faded = true;
-        go();
-      });
-    } else go();
+    // she walks the last of the way into the doorway, to the middle of the drawn opening and not through its jamb, while the leaf opens; then the valley fades (a body is never moved without motion on)
+    if (opening && RICH.motion) {
+      const x = ((opening.left + opening.right) / 2) * (ART_PX / T);
+      // her feet end at the sill, one tile's row at the most above where she stood: the body's tile stays hers
+      const y = Math.max(Math.floor(this.body.y / ART_PX) * ART_PX, (opening.sill + 1 - T / 2) * (ART_PX / T));
+      s.facing = 'up';
+      this.look = 'up';
+      this.doorWalk = { x, y, done: fade };
+    } else fade();
+  }
+
+  /**
+   * One frame of her walk into a doorway (`enter`): first sideways along the step to the middle of the opening, then straight in to the sill, so her feet cross the sill only at the
+   * opening's middle and never through a jamb. At the walk's pace, but never in less than the leaf's opening time and a beat over (the door is open before her body reaches it); the
+   * walk pose on; at the sill she stands, facing in, and the fade begins.
+   */
+  private stepDoorWalk(s: GameSession, delta: number): void {
+    const w = this.doorWalk!;
+    if (w.total === undefined) {
+      w.total = Math.abs(w.x - this.body.x) + Math.abs(w.y - this.body.y);
+      const walk = (w.total * gaitStepMs(this.b, s.state, 'walk')) / ART_PX;
+      w.rate = w.total / Math.max(walk, OPEN_MS + DOOR_BEAT_MS);
+    }
+    let reach = ((w.rate ?? 0) * delta);
+    const sideways = Math.abs(w.x - this.body.x) > 0.01;
+    if (sideways) {
+      const dx = w.x - this.body.x;
+      const step = Math.min(Math.abs(dx), reach);
+      this.body.x += Math.sign(dx) * step;
+      reach -= step;
+      s.facing = dx > 0 ? 'right' : 'left';
+      this.look = s.facing;
+    }
+    if (!(Math.abs(w.x - this.body.x) > 0.01)) {
+      this.body.x = w.x;
+      const dy = w.y - this.body.y;
+      const step = Math.min(Math.abs(dy), reach);
+      this.body.y += Math.sign(dy) * step;
+      s.facing = 'up';
+      this.look = 'up';
+    }
+    const moved = Math.abs(w.x - this.body.x) > 0.01 || Math.abs(w.y - this.body.y) > 0.01;
+    if (!moved) {
+      this.body.x = w.x;
+      this.body.y = w.y;
+      this.body.moving = false;
+      this.gaitNow = 'still';
+      this.doorWalk = undefined;
+      this.drawBody();
+      this.faceFrame();
+      w.done();
+      return;
+    }
+    this.body.walked += (w.rate ?? 0) * delta;
+    this.body.moving = true;
+    this.gaitNow = 'walk';
+    this.drawBody();
+    this.walkFrame();
   }
 
   /** Back on the doorstep, facing out. */
@@ -6392,7 +6540,8 @@ export class WorldScene extends Phaser.Scene {
     for (const [id, r] of Object.entries(b.restores)) {
       const slot = findSlot(b.map, r.place.slot);
       if (!slot || !inRect(x, y, slot) || p.restored.includes(id)) continue;
-      // a restore with no inputs opens only as a quest's reward: nothing to mend by hand
+      // a restore with no inputs opens only as a quest's reward: nothing to mend by hand. The bridge is whole from the wake, so it offers nothing; the others (the arch) keep their hint
+      if (id === 'core/old-bridge') continue;
       return { label: r.inputs.length === 0 ? `Look at the ${r.title}` : `Mend the ${r.title}`, run: () => app.ui.restore(id), tile };
     }
     // a fire takes wood from beside it, where Build and Mend are offered

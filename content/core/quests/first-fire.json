@@ -8,9 +8,6 @@
   "quest": {
     "type": "mastery",
     "summary": "Build a campfire across the river.",
-    "requires": [
-      "core/fix-the-bridge"
-    ],
     "steps": [
       {
         "kind": "build",
@@ -18,7 +15,11 @@
       }
     ],
     "reward": {
-      "rep": 0
+      "rep": 0,
+      "gold_mg": 30000,
+      "opens": [
+        "core/old-bridge"
+      ]
     }
   }
 }

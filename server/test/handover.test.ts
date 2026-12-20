@@ -123,8 +123,8 @@ describe('the opening handover (NEXT 18 d)', () => {
 
   test('a log with one illegal action is refused whole', async () => {
     const { upload } = await captured();
-    const at = upload.log.findIndex((entry) => entry.a.t === 'restore');
-    // the bridge restored a second time, right after the first: the kernel refuses it, and so does the server
+    const at = upload.log.findIndex((entry) => entry.a.t === 'build');
+    // the fire built a second time, right after the first: the kernel refuses it, and so does the server
     const log = [...upload.log.slice(0, at + 1), upload.log[at]!, ...upload.log.slice(at + 1)];
     expectFresh(takeOpening(bundle, { ...upload, log }, SECRET_SEED, NOW), new RegExp(`^step ${at + 1} does not play`));
   });
