@@ -23,11 +23,12 @@ import { sunKey } from './cast';
 import { GpuBodyLight, compareTexels } from './gpu-body-light';
 import { type GradeRow, type GradeTop, gradeTopOf } from './grade-shader';
 import { boxRound } from './light-box';
+import { type BoxInputs, type BoxTexels, fillBoxAll, fillBoxQuick } from './pool-box';
 import { type HerLight, type HerSun, herSuns } from './her-shadow';
 
 import { CASTER_LIGHT, FLAME_LEVELS, type Hand, PAINTED_LIGHTS, PAINTED_POOL, type PaintedLightKind, flameLevel, lampOf, lightNow, paintedPoolTexel, poolGain, poolRadiusArt, poolTexelValue } from './light';
-import { type ContactFoot, contactFoot, keepKeyOf, type BodyLight, type ReadyLight, bodyTexels, type CasterCover, type CasterLight, type CasterRaster, type CasterView, type SheetMaps, keyHead, casterKey, casterLut, casterShadeHeight, casterSlots, contactFeet, contactGrid, coverCaster, type HerShade, herShade, rimOf, bodyKeep, standsIn, lightBody, liftTable, rasterCaster, readyLights, shadeGroups, shadeLut, shadePatch, steadyKeyFor, steadyLights } from './pool-casters';
-import { type Standing, FACE_SHARE, bayerAt, facingShare, facingStep } from './standing';
+import { type ContactFoot, contactFoot, keepKeyOf, type BodyLight, type ReadyLight, bodyTexels, type CasterCover, type CasterLight, type CasterRaster, type CasterView, type SheetMaps, keyHead, casterKey, casterLut, casterShadeHeight, casterSlots, contactFeet, contactGrid, contactGridAll, coverCaster, type HerShade, herShade, rimOf, bodyKeep, standsIn, lightBody, liftTable, rasterCaster, readyLights, shadeGroups, shadeLut, shadePatch, steadyKeyFor, steadyLights } from './pool-casters';
+import { type Standing, FACE_SHARE } from './standing';
 
 /** Art pixels a world unit: the pool's grid, which the scene reads too (which bodies a light reaches, pool-casters.ts `bodiesInReach`). */
 export const POOL_ART = 4;
@@ -274,7 +275,7 @@ function lutOf(gain: readonly number[]): Uint8Array {
 /** the most screen px per art px the light map is laid at (night-pool-smooth): 3 on desktop and phone today; past it the map would grow by its square */
 const UP_MAX = 4;
 
-interface Box {
+interface Box extends BoxTexels {
   tex: Phaser.Textures.CanvasTexture;
   key: string;
   img: ImageData;
@@ -297,7 +298,7 @@ export class PaintedPool {
   /** each steady piece's shade key (the shades' own keys) as the last frame saw it */
   private readonly shadeSeen = new Map<number, string>();
   private readonly steadyWas = new Map<number, { place: string; light: string; shade: string }>();
-  readonly counters = { redraw: 0, crop: 0, tint: 0, resize: 0, frames: 0, fill: 0, casters: 0, casterKept: 0, casterMs: 0, covered: 0, steadyFill: 0, steadyWait: 0, whyNew: 0, whyPlace: 0, whyLight: 0, whyShade: 0, whyOther: 0, placeFrame: 0, placeBounds: 0, placeCovers: 0, placeCoversHer: 0, placeCoversBlade: 0, keepMs: 0, keepCalls: 0, keepSaved: 0, keepChecked: 0, keepWrong: 0, contactFill: 0, contactMs: 0, herFill: 0, herCast: 0, herCastHer: 0, herReuse: 0, shapeChecked: 0, shapeWrong: 0, coverSkip: 0, liveCoverSkip: 0, liveCoverChecked: 0, liveCoverWrong: 0, liveCoverTried: 0, liveCoverMs: 0, coverChecked: 0, coverWrong: 0, rdCasters: 0, rdHer: 0, rdOrigin: 0, rdLightAt: 0, rdLightGain: 0, rdGrade: 0, rdSuns: 0, rdRest: 0, rdNone: 0, contactSaved: 0, lutMade: 0, lutKept: 0, lutChecked: 0, lutWrong: 0, reachSaved: 0, reachChecked: 0, reachWrong: 0, contactChecked: 0, contactWrong: 0, rasterSaved: 0, rasterChecked: 0, rasterWrong: 0, shadeMs: 0, boxMs: 0, fillSteadyMs: 0, fillBodyMs: 0, layMs: 0, renderMs: 0, gpuFill: 0, gpuMs: 0 };
+  readonly counters = { redraw: 0, crop: 0, tint: 0, resize: 0, frames: 0, fill: 0, casters: 0, casterKept: 0, casterMs: 0, covered: 0, steadyFill: 0, steadyWait: 0, whyNew: 0, whyPlace: 0, whyLight: 0, whyShade: 0, whyOther: 0, placeFrame: 0, placeBounds: 0, placeCovers: 0, placeCoversHer: 0, placeCoversBlade: 0, keepMs: 0, keepCalls: 0, keepSaved: 0, keepChecked: 0, keepWrong: 0, contactFill: 0, contactMs: 0, herFill: 0, herCast: 0, herCastHer: 0, herReuse: 0, shapeChecked: 0, shapeWrong: 0, coverSkip: 0, liveCoverSkip: 0, liveCoverChecked: 0, liveCoverWrong: 0, liveCoverTried: 0, liveCoverMs: 0, coverChecked: 0, coverWrong: 0, rdCasters: 0, rdHer: 0, rdOrigin: 0, rdLightAt: 0, rdLightGain: 0, rdGrade: 0, rdSuns: 0, rdRest: 0, rdNone: 0, contactSaved: 0, lutMade: 0, lutKept: 0, lutChecked: 0, lutWrong: 0, reachSaved: 0, reachChecked: 0, reachWrong: 0, contactChecked: 0, contactWrong: 0, rasterSaved: 0, rasterChecked: 0, rasterWrong: 0, boxChecked: 0, boxWrong: 0, shadeMs: 0, boxMs: 0, fillSteadyMs: 0, fillBodyMs: 0, layMs: 0, renderMs: 0, gpuFill: 0, gpuMs: 0 };
   /** the last frame's lights as they were drawn: kind, radius, strength, flame level (for the flicker bar) */
   readonly lastLights: { kind: PaintedLightKind; radius: number; strength: number; level: number; x: number; y: number; held?: boolean; hand?: Hand }[] = [];
   /** a measure's lever: no facing (a pixel of a piece takes the step's level as the ground does) */
@@ -314,6 +315,10 @@ export class PaintedPool {
   private contactTex: ContactTex[] = [];
   /** a measure's lever (`hold=nocontact`): no contact shade at night, the before of step 1 */
   noContact = false;
+  /** `hold=oldbox`: a box is filled by the whole loop (pool-box.ts fillBoxAll), the way before the quick fill */
+  oldBox = false;
+  /** `hold=oldcontact`: a contact shade asks every foot of the body (pool-casters.ts contactGridAll), the way before */
+  oldContact = false;
   /** the pool laid the figure's contact shade in its last drawing (PoolCaster.her) */
   herContact = false;
   /** a measure's lever (`hold=noherpool`): her night shadows are left to the cast layer's own image, the before of ruling A */
@@ -434,51 +439,21 @@ export class PaintedPool {
     return b;
   }
 
-  /** Fills a box with one light's pool: the step's colour per texel, a piece of the land's standing mask taking it by its facing. */
+  /** Fills a box with one light's pool: the step's colour per texel, a piece of the land's standing mask taking it by its facing (pool-box.ts; `oldBox` the whole loop). */
   private fill(b: Box, R: number, lut: Uint8Array, standing: PoolWorld['standing'], artX: number, artY: number): void {
     const size = this.size;
-    const stamp = stampOf(size, R);
-    const out = b.u32;
-    const share = b.share;
-    const clean = b.clean;
-    const st = standing?.data;
     const [ux, uy] = towardOf(size);
     const c = size / 2;
-    const x0 = artX - c;
-    const y0 = artY - c;
-    for (let y = 0; y < size; y++) {
-      const sy = y0 + y;
-      const inY = st !== undefined && sy >= 0 && sy < st.h;
-      for (let x = 0; x < size; x++) {
-        const i = y * size + x;
-        const code = stamp[i]!;
-        if (code === 0) {
-          out[i] = 0;
-          // outside the pool now (a flame's step drew it in): her shade over a piece's share reads this, not the last fill's texel
-          if (clean) clean[i] = 0;
-          continue;
-        }
-        let f = code / 255;
-        if (inY) {
-          const sx = x0 + x;
-          if (sx >= 0 && sx < st!.w) {
-            const si = sy * st!.w + sx;
-            // a window's glass (2) takes no light from a lamp; any other piece takes it by its facing
-            if (st!.mask[si] === 2) f = 0;
-            else if (st!.mask[si]) f *= facingShare(facingStep(st!.nx[si]!, st!.ny[si]!, ux[i]! / 127, uy[i]! / 127, bayerAt(sx, sy)));
-          }
-        }
-        const k = Math.round(f * 255) * 3;
-        const r = lut[k]!;
-        const g = lut[k + 1]!;
-        const bl = lut[k + 2]!;
-        const o = share ? share[i]! * 256 : 0;
-        if (o) {
-          clean![i] = 0xff000000 | (bl << 16) | (g << 8) | r;
-          out[i] = 0xff000000 | (SHADE[o + bl]! << 16) | (SHADE[o + g]! << 8) | SHADE[o + r]!;
-        } else out[i] = 0xff000000 | (bl << 16) | (g << 8) | r;
-      }
-    }
+    const p: BoxInputs = { size, stamp: stampOf(size, R), lut, ux, uy, st: standing?.data, x0: artX - c, y0: artY - c, shade: SHADE };
+    if (this.oldBox) fillBoxAll(b, p);
+    else if (this.verifyKeep) {
+      // a proof rig's check: the whole loop on copies of the texels (and of `clean`, which a fill writes only in places), compared texel by texel with the quick fill
+      const was = { u32: new Uint32Array(b.u32.length), share: b.share, clean: b.clean?.slice() };
+      fillBoxAll(was, p);
+      fillBoxQuick(b, p);
+      this.counters.boxChecked++;
+      if (was.u32.some((v, i) => v !== b.u32[i]) || (was.clean !== undefined && was.clean.some((v, i) => v !== b.clean![i]))) this.counters.boxWrong++;
+    } else fillBoxQuick(b, p);
     b.tex.getContext().putImageData(b.img, 0, 0);
     b.tex.refresh();
     // a canvas's upload sets its filter back to the game's (NEAREST, antialias off): the ground's light is read smooth again (night-pool-smooth)
@@ -611,14 +586,25 @@ export class PaintedPool {
       const shareKey = own.length ? `${artX},${artY}:${own.map((e) => e.key).join('+')}` : '';
       if (shareKey !== (b.shareKey ?? '')) {
         b.shareKey = shareKey;
-        if (!own.length) b.share = undefined;
-        else {
+        if (!own.length) {
+          b.share = undefined;
+          b.shareBox = undefined;
+        } else {
           const size = this.size;
           const sh = (b.share ??= new Uint8Array(size * size));
           b.clean ??= new Uint32Array(size * size);
           sh.fill(0);
           const bx0 = artX - size / 2;
           const by0 = artY - size / 2;
+          // where the share may be laid: the shadows' rectangles in the box (the quick fill works out the texels there again)
+          const sb = { x0: size, y0: size, x1: 0, y1: 0 };
+          for (const { sh: e } of own) {
+            sb.x0 = Math.min(sb.x0, Math.max(0, e.x - bx0));
+            sb.y0 = Math.min(sb.y0, Math.max(0, e.y - by0));
+            sb.x1 = Math.max(sb.x1, Math.min(size, e.x + e.w - bx0));
+            sb.y1 = Math.max(sb.y1, Math.min(size, e.y + e.h - by0));
+          }
+          b.shareBox = sb;
           for (const { sh: e } of own) {
             for (let j = 0; j < e.h; j++) {
               const y = e.y + j - by0;
@@ -1060,7 +1046,7 @@ export class PaintedPool {
         // a proof rig's check: laid again from what this place reads, it is the shade held, texel by texel
         const held = t.grid;
         if (this.verifyKeep && held) {
-          const again = contactGrid(r, feet);
+          const again = (this.oldContact ? contactGridAll : contactGrid)(r, feet);
           this.counters.contactChecked++;
           if (again.x !== held.x || again.y !== held.y || again.w !== held.w || again.h !== held.h || again.keep.some((v, i) => v !== held.keep[i])) this.counters.contactWrong++;
         }
@@ -1068,7 +1054,7 @@ export class PaintedPool {
       t.seen = ct.place;
       return t;
     }
-    const shade = contactGrid(r, feet);
+    const shade = (this.oldContact ? contactGridAll : contactGrid)(r, feet);
     if (!t || t.w < shade.w || t.h < shade.h) {
       const key = `${CONTACT_KEY}-${c}`;
       if (this.scene.textures.exists(key)) this.scene.textures.remove(key);
