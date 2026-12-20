@@ -109,7 +109,7 @@
         "lines": [
           "A market, a well with sweet water, a garden behind every second house.",
           "Most of it is under the weeds now. Roofs gone. Paths lost.",
-          "Every place someone mends comes back out of the mist. Start small."
+          "Nothing here comes back all at once. One thing at a time. Start small."
         ]
       },
       {
@@ -122,6 +122,16 @@
         "lines": [
           "They light at dusk. Nobody fills them. Nobody ever did, that I saw.",
           "I think they watch the hills, where the mist comes from."
+        ]
+      },
+      {
+        "ask": "About the bell",
+        "when": {
+          "day_min": 2
+        },
+        "lines": [
+          "It rings once, far down, then nothing. I count. Counting is a way of tending.",
+          "You will want to know who rings it. I did. Now I ask what it wants of me, and go and mend something small."
         ]
       }
     ]
