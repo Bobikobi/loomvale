@@ -1080,16 +1080,6 @@
         "y": 4
       },
       {
-        "id": "core/elder-hearth",
-        "sprite": "core/base-kit:props/campfire_unlit",
-        "w": 1,
-        "h": 1,
-        "solid": true,
-        "fire": true,
-        "x": 13,
-        "y": 3
-      },
-      {
         "id": "core/arch-stone",
         "sprite": "core/base-kit:props/standing_stone",
         "w": 1,

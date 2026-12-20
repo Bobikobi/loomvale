@@ -100,30 +100,33 @@ describe('soundscape', () => {
   });
 
   test('a burning fire crackles within six tiles of it, louder nearer, and is silent once out (6b)', () => {
-    const hearth = b.map.props.find((p) => p.id === 'core/elder-hearth')!;
+    // no campfire stands in the town any more: the engine rule is held on a copy of the map with one fire prop put on it (the ring `core/elder-hearth`, tile 13,3, that stood there until 20.12.2026)
+    const withFire = structuredClone(b);
+    withFire.map.props.push({ id: 'core/elder-hearth', sprite: 'core/base-kit:props/campfire_unlit', w: 1, h: 1, solid: true, fire: true, x: 13, y: 3 });
+    const hearth = withFire.map.props.find((p) => p.id === 'core/elder-hearth')!;
     const [cx, cy] = [hearth.x + hearth.w / 2, hearth.y + hearth.h / 2];
-    const state = newState(b, 1);
+    const state = newState(withFire, 1);
     // never lit: silent beside it
-    expect(soundscape(b, state, 0, cx, cy).crackle.level).toBe(0);
+    expect(soundscape(withFire, state, 0, cx, cy).crackle.level).toBe(0);
     state.player.fires['core/elder-hearth'] = { lit: 0, until: 100_000 };
-    expect(soundscape(b, state, 0, cx, cy).crackle.level).toBe(1);
-    expect(soundscape(b, state, 0, cx + 1, cy).crackle.level).toBe(1);
+    expect(soundscape(withFire, state, 0, cx, cy).crackle.level).toBe(1);
+    expect(soundscape(withFire, state, 0, cx + 1, cy).crackle.level).toBe(1);
     let last = 2;
     for (let d = 0; d <= CRACKLE_RANGE[1] + 2; d += 0.5) {
-      const level = soundscape(b, state, 50_000, cx + d, cy).crackle.level;
+      const level = soundscape(withFire, state, 50_000, cx + d, cy).crackle.level;
       expect(level).toBeLessThanOrEqual(last);
       last = level;
     }
-    const mid = soundscape(b, state, 0, cx + 3, cy).crackle;
+    const mid = soundscape(withFire, state, 0, cx + 3, cy).crackle;
     expect(mid.level).toBeGreaterThan(0);
     expect(mid.level).toBeLessThan(1);
     // the fire on the left is heard on the left
     expect(mid.pan).toBeLessThan(0);
-    expect(soundscape(b, state, 0, cx, cy + 6).crackle.level).toBe(0);
-    expect(soundscape(b, state, 0, cx - 7, cy).crackle.level).toBe(0);
+    expect(soundscape(withFire, state, 0, cx, cy + 6).crackle.level).toBe(0);
+    expect(soundscape(withFire, state, 0, cx - 7, cy).crackle.level).toBe(0);
     // out at its until: silent beside it
-    expect(soundscape(b, state, 99_999, cx, cy).crackle.level).toBe(1);
-    expect(soundscape(b, state, 100_000, cx, cy).crackle.level).toBe(0);
+    expect(soundscape(withFire, state, 99_999, cx, cy).crackle.level).toBe(1);
+    expect(soundscape(withFire, state, 100_000, cx, cy).crackle.level).toBe(0);
     expect(CRACKLE_RANGE).toEqual([1.5, 6]);
   });
 
