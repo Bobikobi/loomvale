@@ -204,6 +204,20 @@ export function heldLight(torch: boolean, facing: Dir, x: number, soleY: number,
 export const CASTER_LIGHT = { heldHigh: Math.round(30 * BODY_ART_PX), heldAhead: Math.round(12 * BODY_ART_PX), groundHigh: 12, relief: 1.4, gain: 0.75, low: 0.4, high: 2, foLow: 0.4, foHigh: 2.2 } as const;
 
 /**
+ * How much brighter a body is than the ground under it in the dark, by name (the manager's ruling of 20.12 evening, under the owner's word on Maru by the lamp). A body away
+ * from every light shows its drawing at the ground's night light times `lift`, the share of the night light the ground gets, so the night stays readable (DECISIONS 2026-10-30)
+ * and a face keeps its floor of 60 luma (DECISIONS 2026-12-13) by a number someone chose, not by an accident of how a sprite is drawn. Off by default (`on: false`, the lift is 1)
+ * while its value is OPEN: the owner judges 1.3 on three paused stills at 22:00 (A as today, B the true night base with no lift, C with this lift). A lamp adds its own light to a
+ * body once, as it adds it to the ground, over the body's lifted night light.
+ */
+export const BODY_NIGHT = { on: false, lift: 1.3 } as const;
+
+/** The factor a body's night light takes over the ground's (BODY_NIGHT): its `lift` when on, else 1. */
+export function bodyNightLift(n: { on: boolean; lift: number } = BODY_NIGHT): number {
+  return n.on ? n.lift : 1;
+}
+
+/**
  * How a light lights its own body (a lamp its post and frame; the owner 13.12 23:0x: it lights its own body as it lights the others, within sensible bounds): its level there
  * falls off from the flame, not from the pool's centre at the foot, as the smooth level over `reach` x the flame's height, so the head is lit and the foot takes none of it.
  * A lit window lights its house so under its glass's top and `side` x its glass's half width to each side at most, so the roof over and beside a gable window keeps the ground's

@@ -3,7 +3,7 @@ import { join } from 'node:path';
 import { describe, expect, test } from 'vitest';
 
 import {
-  DUSK, HEAD_GLOW, headGlowEnd, headGlowPct, HOLE, LIGHT_POOL, NIGHT, POOL_DITHER, POOL_RADIUS, POOL_STEPS, READ, bankAt, bodyLight, bodyStep, cloudAt, cutAt, cutKeep, dappleAt, duskAt, frameAlpha, frameAt, hourAt,
+  BODY_NIGHT, bodyNightLift, DUSK, HEAD_GLOW, headGlowEnd, headGlowPct, HOLE, LIGHT_POOL, NIGHT, POOL_DITHER, POOL_RADIUS, POOL_STEPS, READ, bankAt, bodyLight, bodyStep, cloudAt, cutAt, cutKeep, dappleAt, duskAt, frameAlpha, frameAt, hourAt,
   lampPoolWeight, litSide, lumaOf, nightAt, poolAt, poolColour, poolDisc, poolStep, poolSun, readableAlpha, shadeAt, shaftAt, tableOf, washAt, warmth,
   PAINTED_POOL,
   NIGHT_LAYERS,
@@ -728,5 +728,14 @@ describe('the held light\'s pool does not bob while she walks (track #1204, the 
     // read per frame instead, it would bob by more than the bar
     const perFrame = bottoms.map((b) => heldPoolAt(100, ground + (b + 0.7 - 94.7) * scale, 4).y * 4);
     expect(Math.max(...perFrame) - Math.min(...perFrame)).toBeGreaterThan(1);
+  });
+});
+
+describe('a body in the dark is brighter than its ground by one named number (BODY_NIGHT, the manager\'s ruling of 20.12)', () => {
+  test('it is off by default, and 1.3 when on; its value is the owner\'s (OPEN)', () => {
+    expect(BODY_NIGHT.on).toBe(false);
+    expect(bodyNightLift()).toBe(1);
+    expect(BODY_NIGHT.lift).toBe(1.3);
+    expect(bodyNightLift({ ...BODY_NIGHT, on: true })).toBe(1.3);
   });
 });
