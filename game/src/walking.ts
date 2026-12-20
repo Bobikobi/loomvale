@@ -984,6 +984,28 @@ export function lookGap(a: Facing8, b: Facing8): number {
   return Math.min(d, 8 - d) * 45;
 }
 
+export type TurnSetting = 'today' | 'sharp' | 'eased';
+
+const TURN_BRAKE_MS = 80;
+const TURN_RISE_MS = 88;
+const TURN_RISE_LEAD_MS = 40;
+const TURN_MIN_SHARE = 0.05;
+
+function smoothShare(progress: number): number {
+  const t = Math.max(0, Math.min(1, progress));
+  return t * t * (3 - 2 * t);
+}
+
+/** Ground speed for a wide turn. `sinceArrival` is negative while the facing still has time to go. */
+export function turnSpeedShare(setting: TurnSetting, gap: number, sincePress: number, sinceArrival: number, entryShare = 1): number {
+  if (setting === 'today') return 1;
+  if (setting === 'sharp') return gap === 0 ? 1 : 0.2 * (45 / gap);
+  const brake = smoothShare(sincePress / TURN_BRAKE_MS);
+  const low = TURN_MIN_SHARE + (entryShare - TURN_MIN_SHARE) * (1 - brake);
+  const rise = smoothShare((sinceArrival + TURN_RISE_LEAD_MS) / TURN_RISE_MS);
+  return low + (1 - low) * rise;
+}
+
 /** One 45-degree step from `look` toward `target` the short way round; a half turn goes clockwise on the screen. */
 export function turnToward(look: Facing8, target: Facing8): Facing8 {
   const from = EIGHT.indexOf(look);
@@ -1006,28 +1028,84 @@ export class TurnPace {
   private target: Facing8 | undefined;
   /** the facing this returned last: a different one coming in was set from outside */
   private last: Facing8 | undefined;
+  /** Keep a moving wide turn active until the ground speed has recovered. */
+  private wide = false;
+  /** A shorter retarget rises from the current share. */
+  private rising = false;
+  private sincePress = 0;
+  private sinceArrival = 0;
+  private entryShare = 1;
+  private share = 1;
+  /** Share used for distance this frame, accounting for when a long frame reaches the last turn step. */
+  frameShare = 1;
+
+  constructor(private readonly setting: TurnSetting = 'eased') {}
 
   /** One frame of `ms`: the facing after it. `want` is the way the hands push (undefined when they push nothing), `rest` whether the body stands still. */
   step(look: Facing8, want: Facing8 | undefined, ms: number, rest = false): Facing8 {
     if (this.last !== undefined && look !== this.last) this.reset();
-    if (want !== undefined) this.target = want;
-    if (this.target === undefined || this.target === look) {
-      this.target = undefined;
-      this.waited = 0;
-      return (this.last = look);
+    if (rest) {
+      this.wide = false;
+      this.rising = false;
+      this.share = 1;
     }
-    this.waited += ms;
-    const step = rest ? TURN_STEP_REST_MS : TURN_STEP_MS;
-    if (this.waited < step) return (this.last = look);
-    this.waited -= step;
-    // a long frame does not bank steps: the next one waits its own time
-    if (this.waited >= step) this.waited = 0;
-    const next = turnToward(look, this.target);
-    if (next === this.target) {
+    const startShare = this.share;
+    if (want !== undefined) {
+      const retargeted = want !== this.target && (want !== look || this.target !== undefined);
+      if (retargeted || (!this.wide && !this.rising && this.share < 1)) {
+        this.wide = !rest && lookGap(look, want) > 90;
+        if (this.wide || !this.rising) {
+          this.sincePress = 0;
+          this.entryShare = this.share;
+        }
+        this.rising = !this.wide && this.share < 1;
+      }
+      this.target = want;
+    }
+    let next = look;
+    if (this.target !== undefined && this.target !== look) {
+      this.waited += ms;
+      const step = rest ? TURN_STEP_REST_MS : TURN_STEP_MS;
+      if (this.waited >= step) {
+        this.waited -= step;
+        next = turnToward(look, this.target);
+        // A long frame cannot bank a facing step. On arrival its surplus time can go into the speed recovery.
+        if (next !== this.target && this.waited >= step) this.waited = 0;
+      }
+    }
+    let travelShare: number | undefined;
+    if (want !== undefined) {
+      if (this.wide) {
+        const gap = lookGap(next, want);
+        this.sincePress += ms;
+        this.sinceArrival = look === want ? this.sinceArrival + ms : this.waited - (gap / 45) * TURN_STEP_MS;
+        this.share = turnSpeedShare(this.setting, gap, this.sincePress, this.sinceArrival, this.entryShare);
+        if (gap === 0 && look !== want && ms > TURN_STEP_MS && this.setting !== 'today') {
+          const after = this.waited;
+          const atArrival = turnSpeedShare(this.setting, 0, this.sincePress - after, 0, this.entryShare);
+          // The time before the last step still moves at the incoming share. Sample the rise over the time left.
+          travelShare = (startShare * (ms - after) + ((atArrival + this.share) / 2) * after) / ms;
+        }
+        if (gap === 0 && this.share === 1) this.wide = false;
+      } else if (this.rising) {
+        this.sincePress += ms;
+        this.share = this.entryShare + (1 - this.entryShare) * smoothShare(this.sincePress / TURN_RISE_MS);
+        if (ms > TURN_STEP_MS) travelShare = (startShare + this.share) / 2;
+        if (this.share === 1) this.rising = false;
+      } else this.share = 1;
+    }
+    this.frameShare = travelShare ?? this.share;
+    if (this.target === undefined || next === this.target) {
+      if (want === undefined) this.wide = false;
       this.target = undefined;
       this.waited = 0;
     }
     return (this.last = next);
+  }
+
+  /** Share of the ramp's speed to walk at. Release holds the last share while the ramp eases to rest. */
+  get groundShare(): number {
+    return this.share;
   }
 
   /** The way a press asked for that the facing has not reached yet. */
@@ -1039,6 +1117,13 @@ export class TurnPace {
     this.waited = 0;
     this.target = undefined;
     this.last = undefined;
+    this.wide = false;
+    this.rising = false;
+    this.sincePress = 0;
+    this.sinceArrival = 0;
+    this.entryShare = 1;
+    this.share = 1;
+    this.frameShare = 1;
   }
 }
 

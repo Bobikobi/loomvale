@@ -79,7 +79,7 @@ import { herSuns } from '../her-shadow';
 import { PAINTED_LIGHT_KINDS, type PaintedLightKind } from '../light';
 import { HOLE, NIGHT_LAYERS, LIGHT_POOL, READ, heldLight, houseWindowLights, lampLights, windowLights, type Lamp, SHAFT, bankAt, cloudAt, dappleAt, frameAlpha, frameAt, nightAt, shadeAt, shaftAt, tableOf } from '../light';
 import { LightLayer, litWindow, type Light } from '../light-layer';
-import { frameShown, removed } from '../hold-levers';
+import { frameShown, removed, turnSetting } from '../hold-levers';
 import { Flame, Sway, installMotion } from '../motion';
 import { deviceAt, FOLLOW_PER_FRAME_60, followLerp } from '../free-place';
 import { poolLightsUnder } from '../hold-rows';
@@ -614,7 +614,7 @@ export class WorldScene extends Phaser.Scene {
   /** the standard walk's speed ramp (walkfeel.ts) */
   private readonly ramp = new SpeedRamp();
   /** the pace of the drawn facing's turn (walking.ts `TurnPace`) */
-  private readonly turnPace = new TurnPace();
+  private readonly turnPace = new TurnPace(turnSetting(window.location.search, import.meta.env.DEV || import.meta.env.MODE === 'turn-clip'));
   /** the speed a stop began at, art px a second, while the body is letting go of the stick; 0 otherwise (the pose of the stop, `walkFrame`) */
   private stopV0 = 0;
   /** the last frame's time, ms: a stop plans its distance over the frames it has left */
@@ -2785,6 +2785,10 @@ export class WorldScene extends Phaser.Scene {
     this.auto = null;
     this.held.clear();
     this.look = session.facing;
+    this.turnPace.reset();
+    this.ramp.reset();
+    this.stopV0 = 0;
+    this.stopPlan = undefined;
     this.falling = false;
     this.figure.stop();
     this.workTool?.hide();
@@ -3154,7 +3158,7 @@ export class WorldScene extends Phaser.Scene {
         this.contacts.set(key, contacts);
       }
       // the fall began a frame ago: what is left of it is the distance to plan the correction over
-      const dist = stopRemaining(this.stopV0, this.ramp.speed, RAMP_DOWN_MS, this.frameMs);
+      const dist = stopRemaining(this.stopV0, this.ramp.speed * this.turnPace.groundShare, RAMP_DOWN_MS, this.frameMs);
       this.stopPlan = { from: this.body.walked, dist, corr: stopCorrection(contacts, found.frames, cellPx, walked + this.poseShift, dist) };
     }
     const plan = this.stopPlan;
@@ -4009,7 +4013,7 @@ export class WorldScene extends Phaser.Scene {
     const carrying = carriedKind(this.b, s.state) !== undefined;
     let input: [number, number];
     let gait: Gait;
-    // the body's step time at the speed it walks at: the pace of the gait, or, in the standard walk, what the ramp has reached (walkfeel.ts)
+    // the body's step time: the gait's pace, or the standard walk's ramp speed adjusted for the turn
     let stepMs: number;
     // the drawn facing after this frame's turn step, in the standard walk
     let paced: Facing8 | undefined;
@@ -4045,12 +4049,13 @@ export class WorldScene extends Phaser.Scene {
       const v0 = this.ramp.speed;
       this.frameMs = delta;
       const speed = this.ramp.step(ask.dir, ready ? ask.share * ((ART_PX * 1000) / gaitStepMs(this.b, s.state, label)) : 0, delta, unit);
+      const groundSpeed = speed * this.turnPace.frameShare;
       // a stop that began this frame, for the pose to end on a contact (`walkFrame`); a stop that was under way and a hand back on the stick end it
-      this.stopV0 = !held && speed > 0 ? this.stopV0 || v0 : 0;
+      this.stopV0 = !held && speed > 0 ? this.stopV0 || v0 * this.turnPace.groundShare : 0;
       gait = reportedGait(label, speed, unit, slow, sneak);
       this.paceMs = gaitStepMs(this.b, s.state, gait);
       input = [ask.dir[0], ask.dir[1]];
-      stepMs = speed > 0 ? (ART_PX * 1000) / speed : this.paceMs;
+      stepMs = groundSpeed > 0 ? (ART_PX * 1000) / groundSpeed : this.paceMs;
       drive = speed > 0 ? driveFor(paced, want, this.turnPace.pending, this.ramp.dir) : [0, 0];
       walkTime = walkMs(delta, speed > 0 && turningTo(paced, want, this.turnPace.pending));
     }
@@ -4072,7 +4077,7 @@ export class WorldScene extends Phaser.Scene {
     const discs = (direction[0] || direction[1]) ? this.kitFeet?.(s, app.painted?.trunkDiscs) : undefined;
     const { x, y, walked } = this.body;
     const tiles = this.body.frame(direction, walkTime, stepMs, (x, y, from) => this.canWalk(s, x, y, from), discs);
-    sound.footsteps(this.b, s.state.player.restored, { x, y, walked }, this.body, ART_PX, gait === 'run', { id: 'player', race: s.state.player.race });
+    sound.footsteps(this.b, s.state.player.restored, { x, y, walked }, this.body, ART_PX, gait === 'run' && (paced === undefined || this.turnPace.frameShare === 1 || stepMs < this.paceMs * this.b.params.gait.run_div), { id: 'player', race: s.state.player.race });
     for (const tile of tiles) {
       if (RICH.motion) this.puffAt(s.pos[0], s.pos[1]);
       // the kernel hears of each new tile; a hazard there may hurt, and a fall ends the walk
