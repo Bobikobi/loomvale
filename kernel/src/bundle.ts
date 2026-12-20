@@ -279,6 +279,8 @@ export interface SpriteInfo {
   emissive?: true;
   /** The lights the picture draws: `at` the light's own point and `foot` the row its pool falls on, in pixels of the frame from its top-left corner. */
   emitters?: { row: 'lamp'; at: [number, number]; foot: number }[];
+  /** A separate hanging board's pivot, in pixels from the frame's top-left corner. */
+  sign_pivot?: [number, number];
 }
 
 /** The widest or tallest sheet the game accepts: 4096 px is what practically every phone's graphics card takes (WebGL 2 only guarantees 2048); a sheet wider than this must wrap (`cols`). */

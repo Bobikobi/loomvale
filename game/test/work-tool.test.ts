@@ -8,6 +8,7 @@ import { app } from '../src/app';
 import { ClipPlayer, clipFor, toolHandAt, toolPlacement, type ClipSprites } from '../src/clips';
 import { WorldScene } from '../src/scenes/world';
 import { LONGEST_FRAME_MS, Session } from '../src/session';
+import { SignBoards } from '../src/sign-boards';
 import { openBag } from '../src/ui/panels';
 import { UI } from '../src/ui/ui';
 import { nextUnit } from '../src/work';
@@ -150,7 +151,7 @@ async function quarry() {
   }, {
     b: fixture, session: s, auto: null, figure: new ClipPlayer(), body: { moving: false }, player: body, time,
     children: { list: children },
-    coverNear: new Map(), coverMade: new WeakMap(), coverCounts: { calls: 0, made: 0, kept: 0 }, frameAlpha: { of: () => alpha },
+    signBoards: new SignBoards(), coverNear: new Map(), coverMade: new WeakMap(), coverCounts: { calls: 0, made: 0, kept: 0 }, frameAlpha: { of: () => alpha },
     held: new Set(), nodes: new Map(), digs: new Map(),
     workFrame: vi.fn(), faceFrame: vi.fn(), blow: vi.fn(),
     showPlayer: vi.fn((_key: string, _frame: number, flip: boolean) => { body.flipX = flip; }),

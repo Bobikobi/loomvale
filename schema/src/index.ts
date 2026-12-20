@@ -2227,6 +2227,11 @@ export const KitBody = Type.Object(
           ),
           clip: Type.Optional(ClipBody),
           creature_clip: Type.Optional(CreatureClipBody),
+          sign_pivot: Type.Optional(
+            Type.Tuple([Int(0, 384), Int(0, 384)], {
+              description: 'The pivot of an isolated, single-frame hanging board, in pixels from the frame’s top-left. For a painted sign, place the board as its own prop with an ID the painting does not claim. The post and arm belong to the fixed scenery. Left out for a fixed picture.',
+            }),
+          ),
           emitters: Type.Optional(
             Type.Array(
               Type.Object(

@@ -4,6 +4,7 @@
  */
 import { describe, expect, it, vi } from 'vitest';
 import { WorldScene } from '../src/scenes/world';
+import { SignBoards } from '../src/sign-boards';
 
 vi.mock('phaser', () => {
   const any: unknown = new Proxy(class {}, { get: (t, k) => (k === 'then' ? undefined : k === 'prototype' ? t.prototype : any), apply: () => any });
@@ -22,6 +23,7 @@ function scene(list: unknown[]) {
   const w = Object.create(WorldScene.prototype) as Record<string, unknown>;
   Object.assign(w, {
     children: { list },
+    signBoards: new SignBoards(),
     coverNear: new Map(),
     coverMade: new WeakMap(),
     steadyOf: new WeakMap(),
