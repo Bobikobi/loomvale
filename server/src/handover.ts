@@ -144,7 +144,7 @@ export type OpeningCompare = 'same' | 'break' | 'adapt';
  * A phone of today's kernel, or one whose copy names no kernel that reads as a version, is compared whole, as before: an unreadable version is no claim of age.
  * A phone that reloaded after a release brought its game to the new content (`adaptState`, which ends an outing and a chase: nothing carries over), so its copy is also
  * compared with what the same adapt makes of the replay. Only the copy is compared that way: the state that is kept is the replay's own, never the adapted one, and a
- * hand-edited copy (coins, an item, a position) matches neither compare. A release in the middle of the log, with play after it, still starts the account fresh.
+ * hand-edited copy (coins, an item, a position) matches neither compare. A release that changes what a step does (a node removed, a rule) starts the account fresh, with its reason; one in the middle of the log is kept only while the later play re-derives what the adapt reset (measured: a plain walk after it is kept).
  */
 function phoneCopyAgrees(bundle: Bundle, replayed: State, sent: string): OpeningCompare | undefined {
   if (serialize(replayed) === sent) return 'same';
@@ -163,7 +163,8 @@ function phoneCopyAgrees(bundle: Bundle, replayed: State, sent: string): Opening
 
 /** One line for the log of a sign-up: which compare kept the opening, or why the account started fresh. No name, no address. */
 export function openingReason(handover: Handover): string {
-  return handover.kept ? `opening kept (compare: ${handover.via})` : `opening not kept: ${handover.problem}`;
+  // a reason may quote a name the opening carved and the account's own: the quoted parts are cut out, the rest names no one
+  return handover.kept ? `opening kept (compare: ${handover.via})` : `opening not kept: ${handover.problem.replace(/"[^"]*"/g, '"..."')}`;
 }
 
 /**

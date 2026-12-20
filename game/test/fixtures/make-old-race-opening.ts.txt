@@ -1,3 +1,5 @@
+// To run again: check out kernel 0.52.0's commit ae0059a55 in a worktree, copy this file to .scratch/make-race-opening.ts there (the imports below start from the repo root's .scratch/) and run it with tsx and an output path.
+// The fixture replays real nodes and tiles: a later change to the map or a node's place can make it refuse a step; remake it then.
 // Makes a real guest opening of kernel 0.52.0 with a RACE start (what the browser sends): start, then one node of the three nearest kinds gathered.
 // A made-up seed and name; no player's data. Run at commit ae0059a55.
 import { writeFileSync } from 'node:fs';

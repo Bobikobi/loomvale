@@ -16,6 +16,7 @@ import {
   checkAccount,
   createGameApi,
   listen,
+  openingReason,
   takeOpening,
   type Handover,
 } from '../src';
@@ -110,6 +111,8 @@ describe('the opening handover (NEXT 18 d)', () => {
     expect(kept(takeOpening(bundle, upload, SECRET_SEED, NOW)).record.state.player.name).toBe('Tess');
     // another name, or the same in another case (the stored name is the one the world shows), starts the account fresh
     expectFresh(takeOpening(bundle, upload, SECRET_SEED, NOW, undefined, 'Wren'), /^the opening carved the name "Tess", the account is "Wren"$/);
+    // the line the sign-up logs names neither the carved name nor the account's
+    expect(openingReason(takeOpening(bundle, upload, SECRET_SEED, NOW, undefined, 'Wren'))).toBe('opening not kept: the opening carved the name "...", the account is "..."');
     expectFresh(takeOpening(bundle, upload, SECRET_SEED, NOW, undefined, 'tess'), /^the opening carved the name/);
   });
 

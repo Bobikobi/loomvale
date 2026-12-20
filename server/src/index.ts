@@ -20,7 +20,7 @@ export {
   type Replay,
   type ReplayResult,
 } from './ledger';
-export { OPENING_PAY_MAX_MG, OPENING_TIME_MAX_MS, replayOpening, takeOpening, type Handover, type OpeningCaps, type OpeningRow } from './handover';
+export { OPENING_PAY_MAX_MG, OPENING_TIME_MAX_MS, openingReason, replayOpening, takeOpening, type Handover, type OpeningCaps, type OpeningCompare, type OpeningRow } from './handover';
 export { databaseUrl, migrate } from './migrate';
 export { cachedCounts, NEW_ACCOUNT_WINDOW_MS, pgAccountCounts, STATS_CACHE_MS, type AccountCounts } from './stats';
 export { createPgStore, insertPlayer, seedColumn, seedOfColumn } from './store-pg';
