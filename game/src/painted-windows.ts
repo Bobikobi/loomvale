@@ -47,6 +47,12 @@ export class PaintedWindows {
     return this.entries.map((e) => ({ ...e.win.lamp, house: e.win.house, rank: this.ranks.get(e.win.house), piece: e.win.piece, glass: [(e.win.box[2] - e.win.box[0]) / 2, (e.win.box[3] - e.win.box[1]) / 2] as const }));
   }
 
+  /** How lit a house's windows are at `minute` (0-1): the hour's window gate times the house's own share, as `step` shows its panes; 0 when `on` is false. A door's room light reads it. */
+  shareOf(house: string, minute: number, on = true): number {
+    const gate = on ? poolAt(minute, 'window') : 0;
+    return gate > 0 ? gate * houseLit(house, minute, this.seed, this.ranks.get(house), this.dawn) : 0;
+  }
+
   /** Once a frame: each pane at its house's share at the clock's minute, times the hour's window gate (GATES.window, as its pool), so a pane lit at dusk comes up with the dark; `on` false hides them all. */
   step(minute: number, on = true): void {
     const gate = on ? poolAt(minute, 'window') : 0;

@@ -1,7 +1,11 @@
+import { existsSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
 import { describe, expect, test } from 'vitest';
 
 import { checkFeel, type FeelLog } from '../src/clip-gate-feel';
 import { ABSOLUTE_BAR_FAILS, costLines, costOf, judge, parseArgs, part, statsOf, type Outcome, type RunStat } from '../src/frame-gate';
+import { SCENE_RULES, requiredScenes, scenePlan } from '../src/frame-gate-scenes';
+import { SCENES } from '../src/feel-scenes';
 import { blockedShare, buildLog, chooseRoute, LEG_MS, mirror, routeFault, ROUTE, viewOf, type Capture, type Key } from '../src/feel-record';
 
 /** A recorder-shaped capture: frames at the given intervals, the feet walking the route at the full pace (or standing), the key events at the route's times. */
@@ -202,6 +206,78 @@ describe('the command line', () => {
     expect(parseArgs(['--base', '/nonexistent-a', '--head', '/nonexistent-b'])).toMatch(/no index.html in the base build/);
     expect(parseArgs(['--base', '.', '--runs', '0'])).toMatch(/bad use/);
     expect(parseArgs(['--base', '.', '--head', '.', '--head-first'])).toMatch(/no index.html/);
+  });
+
+  test('accepts the explicit scene override', () => {
+    const game = fileURLToPath(new URL('../../game', import.meta.url));
+    expect(parseArgs(['--base', game, '--head', game, '--scenes', 'town-noon', '--only-scenes']))
+      .toMatchObject({ scenes: [SCENES['town-noon']], onlyScenes: true });
+  });
+});
+
+describe('scenes required by the change', () => {
+  test('the #1383 game/src paths require both night scenes', () => {
+    const paths = [
+      'game/src/held-torch.data.json',
+      'game/src/held-torch.ts',
+      'game/src/her-shadow.ts',
+      'game/src/kit-smooth.ts',
+      'game/src/kitart.ts',
+      'game/src/light-layer.ts',
+      'game/src/light.ts',
+      'game/src/normal-maps.ts',
+      'game/src/painted-pool.ts',
+      'game/src/painted.ts',
+      'game/src/pool-casters.ts',
+      'game/src/scenes/world.ts',
+    ];
+    expect([...requiredScenes(paths).keys()]).toEqual(['woods-torch-night', 'camp-night']);
+  });
+
+  test('docs-only and unrelated game changes add no scenes to the default', () => {
+    const game = fileURLToPath(new URL('../../game', import.meta.url));
+    expect(parseArgs(['--base', game, '--head', game])).toMatchObject({ scenes: [SCENES['town-noon']] });
+    for (const path of ['docs/team/PERFORMANCE.md', 'game/src/input.ts']) {
+      expect(scenePlan([SCENES['town-noon']], [path], false)).toEqual({
+        scenes: [SCENES['town-noon']], lines: [],
+      });
+    }
+  });
+
+  test('every path in the table exists', () => {
+    for (const rule of SCENE_RULES) {
+      for (const path of rule.paths) {
+        expect(existsSync(new URL(`../../${path}`, import.meta.url)), path).toBe(true);
+      }
+    }
+  });
+
+  test('rain, air, wind, grass and plants select their scenes', () => {
+    const rain = ['game/src/rain.ts', 'game/src/air-core.ts'];
+    const wind = ['game/src/wind.ts', 'game/src/grass-shader.ts', 'game/src/plantlook.ts'];
+    expect(requiredScenes([...rain, ...wind])).toEqual(new Map([
+      ['town-rain', rain],
+      ['meadow-wind', wind],
+    ]));
+  });
+
+  test('appends missing scenes to the caller’s list and names the changed files', () => {
+    const requested = [SCENES['woods-torch-night'], SCENES['town-noon']];
+    const paths = ['game/src/held-torch.ts', 'game/src/light.ts', 'game/src/rain-core.ts'];
+    expect(scenePlan(requested, paths, false)).toEqual({
+      scenes: [...requested, SCENES['camp-night'], SCENES['town-rain']],
+      lines: [
+        'added scene camp-night for game/src/held-torch.ts, game/src/light.ts',
+        'added scene town-rain for game/src/rain-core.ts',
+      ],
+    });
+  });
+
+  test('the override reports the omitted required scenes on its first line', () => {
+    const requested = [SCENES['town-noon'], SCENES['camp-night']];
+    const plan = scenePlan(requested, ['game/src/held-torch.ts', 'game/src/rain-core.ts'], true);
+    expect(plan.scenes).toEqual(requested);
+    expect(plan.lines[0]).toBe('WARNING: --only-scenes skipped required scenes: woods-torch-night, town-rain');
   });
 });
 

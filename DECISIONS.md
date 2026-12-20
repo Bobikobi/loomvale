@@ -7155,6 +7155,21 @@ Measured, town, order A B B A: fill ms a frame 4.64, 2.61, 3.08, 7.05 (the last 
 - **Result:** lit share inside the shadow's outline (flicker +-5 points), below a fire: off 0 / b 38 / c 51 %; at its left: 0 / 13 / 6 %. Neither reads as holes.
 - **Why:** the night shadow is a small patch taken out of the pool, about 1/3 tile even beside a ground fire, not a long cast shadow.
 - **Retry when:** a long cast shadow from a near flame exists. Tag `attempt/2026-12-skeleton-shadow-holes`. Model: Sonnet 5.5.
+## 2026-12-20 ❌ A night shadow cast for less work, and more of the made ones kept, is not landed: no saving holds on the timed run (track #1204, #1520)
+- **Tried:** a cast 0.42 -> 0.25 ms offline and the made shadows kept in more places; pixels town night 0 px, camp with a fire 24 px in the first frame (develop against itself also up to 24).
+- **Result:** timed run 19-20.12, 3 runs each, main p50: woods 16.5-17.8 ms base, 18.2-19.2 change (runs apart, slower); camp and town 0.3 saved, inside the spread.
+- **Why (hypothesis):** the change runs sat at a lower GPU clock (1183-1233 against 1283 MHz) with the same Mcycles, and a GPU-bound frame's main time follows the GPU: the slowdown is not proven to be the code.
+- **Retry when:** the cast counters (`herCast`, `herReuse`, `shadeMs`) are read in the rig and fall where main minus GPU does not worsen, or the casts move to the GPU. Tag `attempt/2026-12-night-cast-cost`. Model: Sonnet 5.5.
+
+## 2026-12-19 ✅ A body's outline, its shadow's key and its texture stay while only what stands in front of it moves (speed sweep)
+- **Tried:** the night pool's key for a body's raster and shadows held its covers, so whoever passed in front of a tree had its outline laid again and the light's box filled again. The key without the covers (`keyHead`) now holds for the raster, the shadow and the slot.
+- **Result:** counted before the change, camp walk by day: 2.0 of 4.1 rasters and 0.3 light boxes a frame were made again the same, at most 1.1 ms. `pool-outline-kept.test.ts`: 39 frames equal to a pool that kept nothing.
+- **Why:** the cause is proven; the saving is an estimate until a timed night run.
+- **Retry when:** a body's raster comes to read its covers. Model: Opus 5.5. Link: #1518.
+## 2026-12-19 ✅ Item pictures wave 1: eight new pictures, one picture serves several items only where it shows each (public #1532)
+- **Chosen:** herb stew, old coin, pottery shard, trowel redrawn on the Codex route; log and mushroom mended (grey slab and orphan ink removed, drawing pixels untouched); new raw meat (hare, roe, wolf meat) and hare hide (hide, fur of the three animals).
+- **Kept:** `stew-scrap` stays for the two paper fragments and the garments waiting for wave 3; `mushroom-skewer` stays for the skewer and the grilled fish until wave 2. The key, amulet, picks and whole bowl keep sharing a coin, trowel and shard until wave 4 draws their own.
+- **Found:** "64 pixels wide" was taken literally once (a 64 x 64 file, object 9 x 11 px); `canvas` in a kit-gen entry names a 1024 square instead. Model: Sonnet 5.5.
 ## 2026-12-19 ✅ The grey ground circle is off by default and her contact shade is aimed 17 L* under the ground (supersedes 2026-12-17 "The ground circle is built"; track #1446)
 - **Owner, 19.12, rain clip:** she lacks the dark round shade the others have; the grey ring was only an option. `circleOf` is now off unless the query asks (`circle=1` or a width); code and tests stay.
 - **Measured** (ground under the feet over its ring, figures hidden, noon / rain / 22:00): her patch was drawn (alpha 0.36) and the disc did not hide it; it was too weak: hers 0.61 / 0.60 / 0.60, the elder's 0.54 / 0.53 / 0.50. `CONTACT_AIM_L` 10.5 to 17: 0.53 / 0.52 / 0.54.
@@ -7170,8 +7185,33 @@ Measured, town, order A B B A: fill ms a frame 4.64, 2.61, 3.08, 7.05 (the last 
 - **Evidence:** rest frame and all-clumps-at-+1/-1 equal today's wind-sheet frames, 0 px (control 0); neighbour phase correlation 0.46 to 0.59 (bar 0.30 to 0.85); 9.2 MB of sheets for 24 bushes; a unit test finds no gap pixel in any combination.
 - **Limit:** a change is 1 art px = 3 screen px; a bush of lean 2 today leans 1 per clump. Whether it reads as alive is the owner's to judge.
 - **Retry when:** the mesh spike (branch `spike/valley-bush-mesh`) passes its three numbers: lean goes by the screen pixel and the baked frames leave. Model: Claude Sonnet 5.5 · PR #1543.
+## 2026-12-19 ✅ The bag's cells are halved: a coin no longer takes a whole cell (track #1255)
+- **Chosen:** the owner, 19.12 in chat, from three stills: (b) halved cells. Frame: `docs/design/frames/bag-small-cells-2026-12-19/grid-desk-sheet.png`. Bare bag 8 x 6, satchel 12 x 8, frame pack 12 x 12, human +2 columns, chest +2 rows.
+- **Stack rule:** a footprint that fits in 2 x 2 stacks, ten to a footprint: the same things as before (`stacks` in `grid.ts`). No size written means 2 x 2 (`DEFAULT_ITEM_SIZE`); a new footprint fits inside the old one doubled (branch and roe-bone are 2 x 2, not 1 x 3).
+- **Save rule:** `adaptState` doubles `player.layout` once for `kernel < 0.53.0`; nothing moves or is lost (property test, every bag kind).
+- **Retry when:** the owner asks for another cell count. Model: Claude Sonnet 5.5. Tree: bag nodes only in their text.
+
+## 2026-12-19 ✅ The bag's cells are a recessed leather lining, tinted by the thing's rarity (owner)
+- **Tried:** three looks on the halved cells at 1920x1080 and 844x390: A a brown leather lining with a faint stitch; B = A plus a tint by kind; C = A plus a shadow under each thing.
+- **Chosen:** B, then the owner set the tint by rarity (19.12, in chat): plain lining for common and empty cells, green, blue and amber for uncommon, rare and legendary, the frame's hue at strength 0.42, read from the existing `r-*` class; a test says every rarity has a tint. Pictures keep 0.81 or more of today's contrast, frames 4.6:1 or more. The content has no legendary item yet. Frames: drafts store Bobikobi/GAME-art-drafts, run-undated-unknown-11, desk b7e48f64aa557463. Model: Sonnet 5.5.
+
+## 2026-12-19 ✅ The butterfly is 9 art px and the leaf 7; day motes are specks; fireflies begin at darkness 0.77 (track #1307)
+- **Tried:** the owner: "a giant butterfly" (24 x 17, 48% of her height) and "fireflies by day" (`MOTE`, a gold glow added as light). 1:1 composites: butterfly 11, 9, 7, leaf 7, 5.
+- **Result:** the manager's pick: butterfly 9 (18% of her 50), leaf 7; `BODY_MAX_SHARE` 0.2 holds every body to her height. Motes are specks, no light by day. `FIREFLY_DARKNESS` 0.77 (20:33; 0.65 at 20:18 still read as day). A butterfly is born no more from darkness 0.3.
+- **Retry when:** the owner finds the butterfly large or dull at 9. Model: Sonnet 5.5.
 ## 2026-12-19 ✅ The fences the plate draws block along their drawn foot line: a hand-written sidecar `painted/valley-v1.blocks.json` (fix desk, PR 1 of 2)
 - **Found:** a plate-drawn fence has no piece, disc or shut cell, so she walked through it: 25 of 61 held-key walks round the scarecrow ring ended inside it (the game's own Walker).
 - **Chosen:** a post-base line per fence with its `height`, turned into overlapping round feet read where the trunks are read; three fences (scarecrow ring, well L, hut rail), a save inside steps to the nearest clear tile. Test: `game/test/painted-blocks.test.ts`.
 - **Not changed:** the kernel and server read tiles only and ignore every disc, trunks too; the 3D door has no plate to attach lines to.
 - **Retry when:** a plate is re-exported (retrace). Model: Claude Sonnet 5.5 · Tree: none.
+## 2026-12-19 ✅ Item pictures wave 2: leather, grilled fish, mushroom skewer, key, long bone, river fish (public #1532)
+- **Tried:** six Codex draws with the wave 1 canvas wording. The grilled fish twice: take 1 (a fish on a spit over a fire) read as "something orange over a fire" at 31 px, the fire taking half the frame; take 2 (only the fish on its stick) is named at both sizes.
+- **Result:** all pass the name test at 70 and 31 px; the manager accepted them at full size. They replace a mushroom (skewer, grilled fish), a coin (Maru's key), a stone (bones, river fish) and a paper scrap (the tanned leathers). Garments and paper fragments keep `stew-scrap`; the rest wait for wave 4 (`tools/kit-gen/item-pictures-w4.json`).
+- **Retry when:** a picture reads wrong in the live bag. Take 1 stays in `tools/kit-gen/drafts.jsonl`. Model: Sonnet 5.5 · Tree: none.
+
+## 2026-12-19 ✅ The room behind an open house door is one drawn picture per floor kind, lit by the house's own window (public #1521)
+- **Tried (❌):** the inside cut from kit tiles and the shop wall: at 1:1 it read as two wedges; a 21 px joint cannot show in a 15 px opening.
+- **Chosen:** one picture per floor kind, drawn with `kit:gen --drawer codex` and brought to 15 x 29 (`game/src/door-room.ts`, tiles take 4 `490dc92af350e9b7`, boards take 3 `0d7a7a291becfc24`), one plaster tone, no lamp. Night: the unlit glow shows only while the door is open and the house's window is lit.
+- **Floor pick (owner, 19.12):** tiles for Pell's house (frame: sheets13, tiles left); boards kept as an option for other houses, in the drafts store.
+- **Why:** a drawn room reads at 1:1; the wall lands at 0.7 of the house's plaster after the day light.
+- **Retry when:** the room reads wrong at 1:1. Villagers do not use doors yet. Model: Sonnet 5.5 · Tree: none.

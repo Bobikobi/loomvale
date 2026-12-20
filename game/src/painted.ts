@@ -37,7 +37,7 @@ import * as Phaser from 'phaser';
 import { cutFromPainted, idleEmitter, keptInPainted } from './idle-air';
 import { PaintedAir, type AirNow } from './painted-air';
 import { PaintedRain } from './painted-rain';
-import { chimneyAir, pieceColumn, type AirSource } from './air-core';
+import { chimneyAir, FIREFLY_DARKNESS, pieceColumn, type AirSource } from './air-core';
 import { ambientOf } from './ambient';
 import { RICH } from './config';
 import { feetBelow, takesHour } from './kitart';
@@ -50,6 +50,8 @@ import { installMeadow, meadowUnits, type MeadowUnit } from './painted-meadow';
 import { CloudShade } from './painted-cloud-shade';
 import { PaintedShine } from './painted-shine';
 import { PaintedWindows } from './painted-windows';
+import { PaintedDoors } from './painted-doors';
+import { closedDoors } from './door-leaf';
 import { paintedWindows } from './window-glow';
 import { PaintedFlecks } from './painted-flecks';
 import { faceGain, type ShineData } from './painted-shine-core';
@@ -258,6 +260,8 @@ interface WorldShape extends Phaser.Scene {
   player: Phaser.GameObjects.Sprite;
   body: { x: number; y: number; moving: boolean; place(t: readonly [number, number]): void };
   noCast: Set<Phaser.GameObjects.GameObject>;
+  /** the tiles of the land's doors into a room (world.ts roomDoorTiles); absent on a scene without rooms */
+  roomDoorTiles?(): readonly (readonly [number, number])[];
   /** gives the sheet she shows its torch copy when she holds one (world.ts torchDress): absent on a scene without it */
   torchDress?(): void;
   /** the night pool laid her contact shade (world.ts herPoolContact): her day's patch is off then; absent on a scene without the pool */
@@ -990,6 +994,8 @@ export class PaintedMount {
   private shine?: PaintedShine;
   /** the houses' lit windows by night (painted-windows.ts), from the openings of the pieces */
   private windows?: PaintedWindows;
+  /** the doors that lead into a room, opening and closing (painted-doors.ts); made with the windows, once the pieces are sprites */
+  doors?: PaintedDoors;
   /** the leaves' flicker (painted-flecks.ts) */
   private flecks?: PaintedFlecks;
   /** the weather's share of the sun (painted-sun.ts): 1 in a clear sky, OVERCAST under rain, fog or a sky of cloud; world.ts hands the day's look over by `setSky` */
@@ -4391,6 +4397,7 @@ export class PaintedMount {
       this.still.setView(cameraX, cameraY);
     }
     this.stepWindows();
+    this.doors?.step(this.world.time.now);
     if (!l || this.hold.has('noshine')) return;
     // the pieces are sprites once the land is built (a streamed land builds them in buildStream): the shine takes them on the first step after
     if (!this.shine && this.sprites.length > 0 && this.sprites.length === this.scene.objects.length) {
@@ -4418,6 +4425,23 @@ export class PaintedMount {
       this.windows.depthOver = (i, ...box) => this.stand?.over(i, ...box);
     }
     this.windows?.step(this.minuteNow(), !this.hold.has('nowindows'));
+    if (!this.doors && this.sprites.length > 0 && this.sprites.length === this.scene.objects.length) {
+      const rooms = this.world.roomDoorTiles?.() ?? [];
+      const pieceAt = (i: number) => pieceOf(this.pictureIds, i);
+      const list = closedDoors(this.openings?.openings, pieceAt, this.scene.objects, this.origin, rooms);
+      const drawnOpen: { obj: number; box: readonly [number, number, number, number] }[] = [];
+      for (const [obj, o] of this.scene.objects.entries()) {
+        const id = pieceAt(o.i);
+        for (const e of (id && this.openings?.openings[id]) || []) if (e.kind === 'door' && e.state === 'open') drawnOpen.push({ obj, box: e.box });
+      }
+      this.doors = new PaintedDoors(this.world, list, this.sprites, drawnOpen, (obj) => {
+        const o = this.scene.objects[obj];
+        const m = o && this.pieceMaps(obj, { left: 1 });
+        return m && o ? { data: m.normal, w: o.w } : undefined;
+      });
+      this.doors.depthOver = (i, ...box) => this.stand?.over(i, ...box);
+      this.doors.lit = (house) => this.windows?.shareOf(house, this.minuteNow(), !this.hold.has('nowindows')) ?? 0;
+    }
   }
 
   /** Every window's glass of the land's pieces, [x0, y0, x1, y1] in scene px (a scene px is an art px of the standing mask). */
@@ -4818,7 +4842,7 @@ export class PaintedMount {
     this.air.step({
       time,
       view: w.cameras.main.worldView,
-      night: w.darkness >= 0.5,
+      night: w.darkness >= FIREFLY_DARKNESS,
       darkness: w.darkness,
       shaft: w.airShaft,
       sources: [...w.airSources(), ...this.chimneyRising],

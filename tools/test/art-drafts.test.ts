@@ -262,6 +262,19 @@ describe('the index is append-only and identical bytes are one draft', () => {
 });
 
 describe('the drafts repo: push, fetch, verify', () => {
+  test('a push under Vitest requires an injected gh runner', () => {
+    const index = DraftIndex.open(join(folder('index'), 'drafts.jsonl'));
+    const item = collected(runFolder());
+    // Keep this test safe even if the guard is removed.
+    vi.stubEnv('PATH', folder('empty-path'));
+    try {
+      expect(() => pushCollected([item], index)).toThrow('GitHub CLI is disabled under Vitest. Inject a fake gh runner.');
+    } finally {
+      vi.unstubAllEnvs();
+    }
+    expect(index.drafts.size).toBe(0);
+  });
+
   test('a push makes one release per kernel run, names assets by draft id, and cites them in the index', () => {
     const { gh, store } = fakeGh();
     const index = DraftIndex.open(join(folder('index'), 'drafts.jsonl'));

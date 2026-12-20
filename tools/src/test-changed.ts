@@ -266,8 +266,9 @@ export function parseStage(argv: readonly string[]): { stage: Stage; planOnly: b
   return { stage, planOnly };
 }
 
+/** The files this branch changed since it left develop (the merge base, so what landed on develop since is not counted), with the uncommitted and the new ones. */
 export function changedPaths(root = process.cwd()): string[] {
-  const tracked = execFileSync('git', ['diff', '--name-only', '--diff-filter=ACMRD', 'origin/develop', '--'], { cwd: root, encoding: 'utf8' });
+  const tracked = execFileSync('git', ['diff', '--name-only', '--diff-filter=ACMRD', '--merge-base', 'origin/develop', '--'], { cwd: root, encoding: 'utf8' });
   const untracked = execFileSync('git', ['ls-files', '--others', '--exclude-standard'], { cwd: root, encoding: 'utf8' });
   return unique([...tracked.split('\n'), ...untracked.split('\n')].filter(Boolean));
 }
