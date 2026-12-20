@@ -42,6 +42,12 @@ export interface Kind {
   spread: number;
   /** the plate's own kind this one stands beside and is drawn to match (a kit oak among the painting's oaks): the one kind it need not sit apart from */
   plate?: string;
+  /**
+   * The share of the leaf ramp (0 to 1) below which no leaf pixel of this kind is drawn; absent is 0, the ramp whole. The kit's ink line and the creases between a bush's lobes are its darkest
+   * pixels, so the ranking sends them to the ramp's first steps (L* 14 to 24); the painting's own bushes are never darker than about L* 22 at their foot. Public #1553, the bush at the river bank:
+   * 20% of the kit berry bush's pixels were under L* 25 before the light, against 1% of the painted bushes'.
+   */
+  leafFloor?: number;
 }
 /** A place's bark data: its ramps, its tree kinds, which kit piece is which kind, and the trunks the painting itself shows (a record, measured by ramps.py: L*, hue, chroma of each plate kind's trunk). */
 export interface BarkSet {
@@ -202,12 +208,13 @@ export function recolour(data: Uint8ClampedArray, w: number, h: number, piece: s
     const g = group[k].sort((a, b) => a[0] - b[0]);
     const ramp = set.ramps[k];
     if (!ramp) continue; // a place with no stone ramp keeps the kit's stone
+    const floor = k === 'leaf' ? Math.min(0.5, Math.max(0, kind.leafFloor ?? 0)) : 0;
     let i = 0;
     while (i < g.length) {
       let j = i;
       while (j < g.length && g[j]![0] - g[i]![0] < 0.01) j++;
       let q = 0.03 + (0.94 * (i + j)) / 2 / g.length;
-      if (k === 'leaf') q *= 0.88;
+      if (k === 'leaf') q = (floor + (1 - floor) * q) * 0.88;
       else if (k === 'wood') q *= kind.scale;
       const m = ramp[Math.min(ramp.length - 1, Math.floor(q * ramp.length))]!;
       const dim = k === 'wood' ? kind.dim : 1;

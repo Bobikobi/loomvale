@@ -1,3 +1,5 @@
+import { readFileSync } from 'node:fs';
+import { inflateSync } from 'node:zlib';
 import { describe, expect, it } from 'vitest';
 import barkData from '../src/painted-bark.json';
 import { BARK_PLANS, KIND_GAP_MIN, VARIANTS, barkNameOf, classOf, kindGap, kindOf, labOf, rampBounds, readBarkSet, recolour, rgbOf, shiftTrunk, trunkMean, trunkShift, variantOf, type RawBarkSet } from '../src/painted-bark-core';
@@ -212,5 +214,97 @@ describe('the standing stone in the plate\'s own stone colours', () => {
     expect(l(1)).toBeLessThan(l(2));
     const bare = { ...set, ramps: { leaf: set.ramps.leaf, wood: set.ramps.wood } };
     expect(Array.from(recolour(px, 4, 1, 'standing_stone', bare).data)).toEqual(Array.from(px));
+  });
+});
+
+/** A kit PNG (8 bit RGBA, not interlaced) as RGBA bytes. */
+function kitPng(path: string): { w: number; h: number; rgba: Uint8ClampedArray } {
+  const b = readFileSync(new URL(path, import.meta.url));
+  let w = 0;
+  let h = 0;
+  const idat: Buffer[] = [];
+  for (let o = 8; o < b.length; ) {
+    const n = b.readUInt32BE(o);
+    const type = b.toString('ascii', o + 4, o + 8);
+    if (type === 'IHDR') {
+      w = b.readUInt32BE(o + 8);
+      h = b.readUInt32BE(o + 12);
+    }
+    if (type === 'IDAT') idat.push(b.subarray(o + 8, o + 8 + n));
+    o += 12 + n;
+  }
+  const raw = inflateSync(Buffer.concat(idat));
+  const out = new Uint8ClampedArray(w * h * 4);
+  const stride = w * 4;
+  for (let y = 0; y < h; y++) {
+    const f = raw[y * (stride + 1)]!;
+    for (let x = 0; x < stride; x++) {
+      const v = raw[y * (stride + 1) + 1 + x]!;
+      const a = x >= 4 ? out[y * stride + x - 4]! : 0;
+      const up = y > 0 ? out[(y - 1) * stride + x]! : 0;
+      const ul = y > 0 && x >= 4 ? out[(y - 1) * stride + x - 4]! : 0;
+      const pa = Math.abs(up - ul);
+      const pb = Math.abs(a - ul);
+      const pc = Math.abs(a + up - 2 * ul);
+      const paeth = pa <= pb && pa <= pc ? a : pb <= pc ? up : ul;
+      out[y * stride + x] = (v + (f === 0 ? 0 : f === 1 ? a : f === 2 ? up : f === 3 ? (a + up) >> 1 : paeth)) & 255;
+    }
+  }
+  return { w, h, rgba: out };
+}
+
+describe('the berry bush\'s ink on the painted valley (public #1553, the bush at the river bank)', () => {
+  const sheet = kitPng('../../content/kit/core/props/bush_berry.png');
+  const lightness = (a: Uint8ClampedArray): number[] => {
+    const out: number[] = [];
+    for (let i = 0; i < a.length; i += 4) if (a[i + 3]! >= 8) out.push(labOf(a[i]!, a[i + 1]!, a[i + 2]!)[0]);
+    return out.sort((x, y) => x - y);
+  };
+  /** the same place with the bush's floor taken off: the ranking as it was before #1553 */
+  const noFloor = ((): typeof set => {
+    const bush = { ...set.kinds['bush']! };
+    delete bush.leafFloor;
+    return { ...set, kinds: { ...set.kinds, bush } };
+  })();
+
+  it('the kit ink line is the darkest of the sheet, and 1 in 5 of its pixels', () => {
+    const L = lightness(sheet.rgba);
+    expect(L.filter((v) => v < 12).length / L.length).toBeGreaterThan(0.15);
+  });
+
+  it('without a floor the ink falls to the ramp\'s first steps: a fifth of the bush under L* 25, as measured in the live frame', () => {
+    const L = lightness(recolour(sheet.rgba, sheet.w, sheet.h, 'bush_berry', noFloor).data);
+    expect(L.filter((v) => v < 25).length / L.length).toBeGreaterThan(0.15);
+    expect(L[0]).toBeLessThan(16);
+  });
+
+  it('the valley\'s bush takes a floor: no pixel under L* 20 and under 6% under L* 25 (the painted bushes\' own foot is L* 22 and up, 1% of them under 25)', () => {
+    expect(kindOf(set, 'bush_berry')!.leafFloor).toBeGreaterThan(0);
+    const dressed = recolour(sheet.rgba, sheet.w, sheet.h, 'bush_berry', set).data;
+    const L = lightness(dressed);
+    expect(L[0]).toBeGreaterThanOrEqual(20);
+    expect(L.filter((v) => v < 25).length / L.length).toBeLessThan(0.06);
+  });
+
+  it('the silhouette and the berries are untouched, and every pixel still takes the leaf ramp\'s order', () => {
+    const dressed = recolour(sheet.rgba, sheet.w, sheet.h, 'bush_berry', set).data;
+    const plain = recolour(sheet.rgba, sheet.w, sheet.h, 'bush_berry', noFloor).data;
+    for (let i = 0; i < sheet.w * sheet.h; i++) {
+      expect(dressed[i * 4 + 3]).toBe(sheet.rgba[i * 4 + 3]);
+      if (classOf(sheet.rgba[i * 4]!, sheet.rgba[i * 4 + 1]!, sheet.rgba[i * 4 + 2]!) === 'red' && sheet.rgba[i * 4 + 3]! >= 8) expect([...dressed.slice(i * 4, i * 4 + 4)]).toEqual([...sheet.rgba.slice(i * 4, i * 4 + 4)]);
+    }
+    // the floor only lifts: the lightest leaf is where it was, the darkest is higher
+    const a = lightness(plain);
+    const b = lightness(dressed);
+    expect(b[0]).toBeGreaterThan(a[0]! + 5);
+    expect(Math.abs(b[b.length - 1]! - a[a.length - 1]!)).toBeLessThan(3);
+  });
+
+  it('only the bush has a floor: the oaks, the young trees and the stone are as they were; the floor stays below half the ramp', () => {
+    for (const [name, kind] of Object.entries(set.kinds)) {
+      if (name === 'bush') continue;
+      expect(kind.leafFloor, name).toBeUndefined();
+    }
+    for (const kind of Object.values(set.kinds)) expect(kind.leafFloor ?? 0).toBeLessThanOrEqual(0.5);
   });
 });
