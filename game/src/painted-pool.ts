@@ -889,7 +889,12 @@ export class PaintedPool {
     const r = ct.raster!;
     const out: { li: number; key: string; sh: HerShade }[] = [];
     // the body's mask as herShade reads it, and its hash, once for every sun of this call
-    const mask = ct.full ?? r.mask;
+    let mask = ct.full ?? r.mask;
+    // a piece's rows under its last casting row throw no shade: the mask is read without them (a copy, for the few pieces that name one)
+    if (r.cast !== undefined) {
+      mask = mask.slice(0, r.w * r.h);
+      mask.fill(0, Math.min(r.h, r.cast + 1) * r.w);
+    }
     let hash = '';
     // its whole mask is read as its frame and bounds lay it: the head of its place (what stands over it leaves the mask as it was)
     const head = ct.full ? ct.place?.split('+', 1)[0] : undefined;

@@ -292,7 +292,7 @@ interface WorldShape extends Phaser.Scene {
   readonly room: unknown;
   lights: Phaser.GameObjects.LightsManager;
   cast?: {
-    add(image: Phaser.GameObjects.Image | Phaser.GameObjects.Sprite, layer: 'under' | 'standing', mode: 'drawn' | 'rest' | 'moving', body?: boolean, rest?: import('./cast').Rest): unknown;
+    add(image: Phaser.GameObjects.Image | Phaser.GameObjects.Sprite, layer: 'under' | 'standing', mode: 'drawn' | 'rest' | 'moving', body?: boolean, rest?: import('./cast').Rest): { castFeet?: number };
     multiply?: { tint: number; blur: number; lift?: import('./cast-layer').ShadowLift; day?: (minute: number) => number };
     /** the one flat shadow of 20.10, for a measure's before (`hold=flatcast`) */
     flat: boolean;
@@ -2018,6 +2018,17 @@ export class PaintedMount {
   setStand(raw: unknown): void {
     this.stands = parseStands(raw, this.scene.id);
     if (raw && !this.stands) console.warn(`painted: ${this.scene.id}'s stand file was refused, its pieces are drawn whole`);
+  }
+
+  /** the last row of a piece that casts a shade, when its stand reading names one (painted-stand.ts castFeet) */
+  private castFeetOf(pic: number): number | undefined {
+    const id = pieceOf(this.pictureIds, pic);
+    return id === undefined ? undefined : this.stands?.pieces[id]?.castFeet;
+  }
+
+  private castFeetView(pic: number): { castFeet?: number } {
+    const f = this.castFeetOf(pic);
+    return f === undefined ? {} : { castFeet: f };
   }
 
   /** The pieces the stand file names (by id, through the pieces file) drawn row by row; a swaying piece is left whole. Once the pieces' sprites exist. */
@@ -3962,7 +3973,7 @@ export class PaintedMount {
       const bh = o.h / ART;
       if (bx + bw <= view.x || bx >= view.right || by + bh <= view.y || by >= view.bottom) continue;
       // the sprites are made in the order of the scene's objects, so a sprite's place is its piece's
-      out.push({ spr, i: k, view: { bx, by, bw, bh, cutX: 0, cutY: 0, cutW: o.w, cutH: o.h, flipX: false, footY: oy + (o.fy + 1) / ART }, coverFrom: this.stand?.depthOf(o.i) ?? spr.depth });
+      out.push({ spr, i: k, view: { bx, by, bw, bh, cutX: 0, cutY: 0, cutW: o.w, cutH: o.h, flipX: false, footY: oy + (o.fy + 1) / ART, ...this.castFeetView(o.i) }, coverFrom: this.stand?.depthOf(o.i) ?? spr.depth });
     }
     return out;
   }
@@ -4042,7 +4053,9 @@ export class PaintedMount {
     this.sprites.forEach((spr, k) => {
       if (this.massOf(this.spriteObj[k]!)) return;
       // a fallen log lies along the ground and a half-buried stone is sunk in it (the land's rests): their shadows hug them (L15, L16)
-      cast.add(spr, 'standing', leaning.has(spr) ? 'rest' : 'drawn', false, restOf(this.rests, this.pictureIds, this.spriteObj[k]!.i));
+      const made = cast.add(spr, 'standing', leaning.has(spr) ? 'rest' : 'drawn', false, restOf(this.rests, this.pictureIds, this.spriteObj[k]!.i));
+      const feet = this.castFeetOf(this.spriteObj[k]!.i);
+      if (feet !== undefined) made.castFeet = feet;
     });
     this.woods?.sprites.forEach((spr) => cast.add(spr, 'standing', 'drawn'));
     if (this.animal) cast.add(this.animal, 'standing', 'moving');

@@ -21,6 +21,8 @@ export interface PieceStand {
   base?: [number, number][];
   parts?: StandPart[];
   flat?: [number, number][][];
+  /** the piece's last row (its own art px) that casts a shade: the rows under it are drawn, lit and cover bodies, but throw no shade and no contact (a yard fence drawn into a house) */
+  castFeet?: number;
 }
 
 /** The land's file: piece id to its reading. */
@@ -46,8 +48,9 @@ function entry(v: unknown): PieceStand | undefined {
   if (e.base !== undefined && !(Array.isArray(e.base) && e.base.length > 0 && e.base.every((p, k, a) => point(p) && (k === 0 || p[0] > a[k - 1]![0])))) return undefined;
   if (e.parts !== undefined && !(Array.isArray(e.parts) && e.parts.every(part))) return undefined;
   if (e.flat !== undefined && !(Array.isArray(e.flat) && e.flat.every((poly) => Array.isArray(poly) && poly.length >= 3 && poly.every(point)))) return undefined;
+  if (e.castFeet !== undefined && !(Number.isInteger(e.castFeet) && e.castFeet >= 0)) return undefined;
   if (!e.base && !e.parts && !e.flat) return undefined;
-  return { ...(e.base && { base: e.base }), ...(e.parts && { parts: e.parts }), ...(e.flat && { flat: e.flat }) };
+  return { ...(e.base && { base: e.base }), ...(e.parts && { parts: e.parts }), ...(e.flat && { flat: e.flat }), ...(e.castFeet !== undefined && { castFeet: e.castFeet }) };
 }
 
 /**

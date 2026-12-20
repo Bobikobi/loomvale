@@ -659,3 +659,11 @@ export function castsShadow(key: string): boolean {
   const name = key.split('/').pop() ?? key;
   return !FLAT_PROPS.has(variantBase(name));
 }
+
+/** A frame's solid bits with every row under `last` (the piece's last casting row) taken out; the frame's own bits are not touched. */
+export function clipSolidRows(solid: Uint8Array, w: number, h: number, last: number): Uint8Array {
+  const from = Math.max(0, Math.min(h, last + 1)) * w;
+  const out = solid.slice();
+  out.fill(0, from, w * h);
+  return out;
+}

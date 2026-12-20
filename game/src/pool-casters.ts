@@ -103,6 +103,8 @@ export interface CasterView {
   groundX?: number;
   /** a piece lying on the ground (a fire's ring of stones), not standing up from its feet: up the picture is further north on the ground, and a light stands over it (`shadeOf`) */
   lying?: boolean;
+  /** a piece's last own row (its art px) that casts a shade or a contact (painted-stand.ts castFeet): the rows under it are drawn and lit, but cast nothing */
+  castFeet?: number;
 }
 
 /**
@@ -139,6 +141,8 @@ export interface CasterRaster {
   w: number;
   h: number;
   foot: number;
+  /** the last texel row that casts (CasterView.castFeet); undefined when the whole body does */
+  cast?: number;
   mask: Uint8Array;
   n: Float32Array;
   cx: number;
@@ -197,6 +201,7 @@ export function rasterCaster(v: CasterView, maps: SheetMaps, art: number, ox: nu
   r.h = h;
   r.foot = Math.round((v.footY - oy) * art);
   r.lying = v.lying === true;
+  r.cast = undefined;
   r.mask.fill(0, 0, size);
   const cIdx = maps.colours?.idx;
   const cPal = maps.colours?.pal;
@@ -230,6 +235,12 @@ export function rasterCaster(v: CasterView, maps: SheetMaps, art: number, ox: nu
       const py = Math.floor(v.cutY + fv * v.cutH);
       row[j * 3 + t] = fv < 0 || fv >= 1 || py < 0 || py >= maps.ah ? -1 : py;
     }
+  }
+  if (v.castFeet !== undefined) {
+    const last = v.cutY + v.castFeet;
+    let cast = -1;
+    for (let j = 0; j < h; j++) if (row[j * 3 + 1]! >= 0 && row[j * 3 + 1]! <= last) cast = j;
+    r.cast = cast;
   }
   // the sheet pixel under tap (a, b) of texel (i, j), or -1 where the body does not cover it
   const under = (i: number, j: number, a: number, b: number): number => {
@@ -963,12 +974,14 @@ export interface ContactFoot {
   low: number;
 }
 
-export function contactFoot(r: Pick<CasterRaster, 'w' | 'h' | 'lying' | 'count'>, mask: Uint8Array): ContactFoot | undefined {
+export function contactFoot(r: Pick<CasterRaster, 'w' | 'h' | 'lying' | 'count' | 'cast'>, mask: Uint8Array): ContactFoot | undefined {
   if (r.lying || !r.count) return undefined;
   const foot = new Int16Array(r.w);
   let low = -1;
+  // the rows under the piece's last casting row are not its feet
+  const top = r.cast === undefined ? r.h - 1 : Math.min(r.h - 1, r.cast);
   for (let i = 0; i < r.w; i++) {
-    let j = r.h - 1;
+    let j = top;
     while (j >= 0 && !mask[j * r.w + i]) j--;
     foot[i] = j;
     if (j > low) low = j;
