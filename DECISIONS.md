@@ -7116,9 +7116,9 @@ The first oak ([19,13]) was never felled on the painted ground: the walker stops
 - **Why not, 2:** the fog inside the grade saves only the fog's own blend over the view, 1.2-1.5 Mcycles at most (estimate; the bar is 1.5), and the card's 8-bit rounding between the two would have to be copied, so an equal picture cannot be promised.
 - **Retry when:** `hold=nofog` less `hold=fogflat` (the fog without its noise) reads 1.5 Mcycles or more at camp-night. Model: Opus 5.5.
 ## 2026-12-19 ✅ The lit fog works out its noise only where it can show (speed sweep)
-- **Was:** 12 of the fog shader's 15 texture reads a pixel, over the whole view, also where the result is multiplied by 0: from 10:30 to 13:00 the valley's fog density is 0, and at every other foggy hour the clearing round her is 22% of the view (computed on the recorded walks).
-- **Now:** the noise stands under `if (grad * open > 0.0)`; `hold=fullnoise` is the old way in the same build.
-- **Same picture:** by the shader's own sums (`fog-skip.test.ts`) and by `pixel:compare` against `fullnoise`: 0 px on five stills and a 75-frame walk at 18:30; camp at night 63 px on one frame, which three controls show by themselves. **Open:** the saving, timed at night; the camp gains little.
+- **Was:** 12 of the fog shader's 15 texture reads a pixel, over the whole view, also where the result is multiplied by 0: from 10:30 to 13:00 the valley's fog density is 0 and at other foggy hours the clearing round her is 22% of the view.
+- **Now:** the noise stands under `if (grad * open > 0.0)`; `hold=fullnoise` is the old way.
+- **Same picture:** `fog-skip.test.ts`, and `pixel:compare` against `fullnoise`: 0 px on five stills and a 75-frame walk; camp at night 63 px on one frame, as its controls. **Saves**, timed 19.12 at noon: 0.81 Mcycles a frame in town, about 6%; none shown in the meadow.
 - **Retry when:** the fog gets a density at noon: then only the clearing is saved. Model: Opus 5.5.
 ## 2026-12-19 ✅ A quad that draws nothing still darkens under ADD: Phaser 4.2.1 blends ADD as (ONE, DST_ALPHA) (still water, #1484)
 - **Found:** town night, the still water cut to its wet rectangles against the whole-unit quads: 43 px (at most 5 levels) at the frame's last columns. The old whole quad of a dry cell, `vec4(0)`, gives `0 + dst * dstAlpha`; where the framebuffer alpha is under 1 it darkens. With `hold=nowater` in both, 0 px; hiding only that unit's lights quad, 0 px.
@@ -7214,3 +7214,15 @@ Measured, town, order A B B A: fill ms a frame 4.64, 2.61, 3.08, 7.05 (the last 
 ## 2026-12-20 ✅ A sprite may name eight ramps, not six (townsfolk lane, public #1523)
 - Pell is drawn in seven own ramps (coat, hair, skin, shirt, sash, trousers, boots), one a part, as the owner-accepted look; the cap of six (#1552) refused her sheets. Boots and trousers stay two ramps; the cap is 8 so the next figure with one more part does not stop on the same line.
 - Nothing in `game/src` or `tools/src` counts on six; `kit:gen` (`gen.ts`) and the anim sheets (`MAX_RAMPS`) keep their own cap of four. Test: eight pass, nine are refused (`tools/test/kit-ramp-cap.test.ts`). Model: Sonnet 5.5 · Tree: none.
+## 2026-12-20 ✅ The painted walls and their shade are drawn only where there is wall; the ground stays blended (speed sweep)
+- **Was:** each unit drew its walls and their shade as two pictures of the unit's size, though wall fills 0.79% of the valley.
+- **Now:** both are cropped to ten rectangles (`valley-v1.walls.json`, `pnpm painted:walls`); `hold=fullwalls` is the old way in the same build.
+- **Saves**, Mcycles a frame (19.12, 3 runs a side): camp at night 2.23, meadow 1.74, town 1.23. The runs never overlap. The ms are unclear: 0.67, 1.24, -0.25, the GPU's clock moved.
+- **Dropped:** the ground drawn with blending off: 0.79 at the camp, -0.41 in the meadow, -0.03 in town, so no gain shown for an engine workaround.
+- **Retry when:** a unit is mostly wall (then whole units cost the same). Model: Opus 5.5. Link: #1497.
+
+## 2026-12-20 ❌ The lit fog at half detail, or in rectangles, is not built (speed sweep)
+- **Tried:** the fog worked out once per art pixel and laid over the view (`hold=halffog`, #1508), by reading and a test, never in a browser; the rectangles only on paper.
+- **Result:** timed 19.12 after #1504, the whole fog taken away (`hold=nofog`) saves 1.54 Mcycles a frame in the noon meadow and 0.02 in town. The bar is 1.5, and either way saves only a part. The estimate for half detail at the camp was 1.2 to 1.4.
+- **Why:** laying the fog over the view costs about as much as before. This is a reading, not a measurement; the camp's fog was not timed that night.
+- **Retry when:** the fog costs over 3 Mcycles in a scene. Tag `attempt/2026-12-half-fog`. Model: Opus 5.5. Link: #1508.
