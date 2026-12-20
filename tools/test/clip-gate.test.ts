@@ -180,6 +180,10 @@ describe('the subject stays in the middle 60% of the frame (fix desk #40; clip G
     expect(checkFraming(undefined, full, 'none')).toMatchObject({ pass: false });
   });
 
+  test('a walking body is not measured by fixed subjects alone', () => {
+    expect(checkFraming({ ...wolf(), fixed_subjects: [{ name: 'fire', x: 960, y: 500 }] }, full)).toMatchObject({ pass: false, value: "framing unmeasured: give the subjects' feet points" });
+  });
+
   test('a fire and a standing NPC at fixed feet points are measured against the middle 60%', () => {
     const none = { body: 'none', elev_deg: CAMERA_DEG, art_px_scale: 1 };
     expect(checkFraming({ ...none, fixed_subjects: [{ name: 'fire', x: 960, y: 500 }, { name: 'her', x: 1100, y: 700 }] }, full)).toMatchObject({ pass: true, value: { points: 2, fixed_subjects: ['fire', 'her'] } });
