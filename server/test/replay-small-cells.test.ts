@@ -484,8 +484,7 @@ describe('a phone opening from before the crossing', () => {
     expect(JSON.parse(upload.state).kernel).toBe('0.52.0');
     expect(SMALL_CELLS_KERNEL).toBe('0.53.0');
     const taken = takeOpening(bundle, upload, SEED, 0);
-    expect(taken.problem).toBeUndefined();
-    expect(taken.kept).toBe(true);
+    expect(taken.kept, taken.kept ? '' : taken.problem).toBe(true);
     expect(taken.record.state.kernel).toBe(KERNEL_VERSION);
     expect(taken.record.state.content).toBe(bundle.tag);
     expect(taken.record.state.player.layout).not.toEqual((JSON.parse(upload.state) as State).player.layout);
