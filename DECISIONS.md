@@ -7229,6 +7229,11 @@ Retry when: the owner picks another stone height. Model: sonnet. Branch fix/plac
 - **Why:** a drawn room reads at 1:1; the wall lands at 0.7 of the house's plaster after the day light.
 - **Retry when:** the room reads wrong at 1:1. Villagers do not use doors yet. Model: Sonnet 5.5 · Tree: none.
 
+## 2026-12-20 ✅ The slots that show no name for now stay a list in `game/src/building-names.ts` (`NAME_HELD`), not a field of the map (public #1517)
+- **Tried (⏸):** moving the hold into the content file. `slot.reserved` is the only field that exists, and it also closes the slot to creators (`assemble.ts` place.slot) and takes it off the free list; `core/town-edge` is filled by core, so reusing it would change what extensions may do. A new optional field needs a kernel type and a regenerated schema, a shared file that lands as its own small pull request first (AGENTS.md).
+- **Chosen:** the one entry (`core/town-edge`, its two houses wait for the owner's talk) stays in code with its reason; `unnamedBuildings` prints it.
+- **Why:** proven by reading `reserved`'s two other readers; the schema has no room without a kernel change.
+- **Retry when:** a second slot needs holding, or the owner decides the houses: then take the entry off the list, or add the field in its own pull request. Model: Sonnet 5.5 · Tree: none.
 ## 2026-12-20 🔁 A cut hanging board answers the valley's gust (hanging-sign-swing-creak)
 - **Built:** an opt-in pivot for a separate board that swings downwind on the shared gust front in either facing. Its cast shadow holds the resting shape. Strong gust peaks can creak within six tiles, including just outside the view.
 - **Open:** the proposed five-degree cap and 2.4/s decay are for the owner to judge. Composite kit signs stay still until the art lane supplies the cut.
@@ -7296,3 +7301,11 @@ Retry when: the owner picks another stone height. Model: sonnet. Branch fix/plac
 - **Tried:** her 12-cell `human_jog_left`, redrawn from a pose rig. Gate (g) passed 7/7: it measures foot slip, not where the feet are. The owner saw the clip: "the legs are forward, it looks funny".
 - **Result (feet against the hip, share of body height):** new 0.33 ahead, 0.16 behind, no cell with a clear push-off, cells 1, 2, 7, 8 both feet ahead; shipped human jog 0.16 ahead, 0.22 behind. The elf's new jog cells (not installed) read 0.30 and 0.15.
 - **Why (proven):** the redraw is faithful (the rig itself reads 0.32 / 0.16); `rig2.py` plants the ankle symmetric about the hip and the toe reaches forward. **Retry when:** a pose rig whose stance comes from Jog_Fwd_Loop itself, or a Flow video take of her, passes `tools/src/side-reach-check.ts` (the rig round goes first, manager 20.12). Model: Claude Sonnet 5.5.
+## 2026-12-20 ✅ The standing stone stays at 60 rows (the owner, #1566, #1575)
+- **Chosen:** 60 rows. The owner picked it on 20.12.2026 from 75, 60 and 40, shown at 1:1 in the same window round her and the stone (`final5/height-75-60-40.png`, screen heights 364, 291 and 194 px).
+- **Why:** the owner's pick; no other reason was recorded.
+- **Retry when:** the stair's entrance is redrawn. Model: Sonnet 5.5 · Tree: none: the height of one prop, nothing a player grows in changes.
+## 2026-12-20 ✅ The clothing route's second piece is 11.8 active minutes, not 11.7 (the owner's yes, 20.12; #1575)
+- **Result:** the route test measures seed 1's kit at 11.8 active minutes after the sign and stone changes merged with develop (4.1 and 16.8 unchanged); the pin moves from 11.7 to 11.8 in `tools/test/clothing-route.test.ts`, and the balance page says so.
+- **Why:** the owner said yes to the manager in chat on 20.12 to moving that one figure by a tenth of a minute; the cause is not traced to a trip. No other pin moved.
+- **Retry when:** a route trip moves again. Model: Sonnet 5.5 · Tree: none: a test figure and a page, nothing a player grows in changes.

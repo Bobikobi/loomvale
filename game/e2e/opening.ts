@@ -1325,10 +1325,12 @@ async function play(browser: Browser, url: string, run: Run): Promise<void> {
     await me.snap('ruin');
     await me.a();
     const sign = await me.talkThrough();
-    if (!sign.some((l) => l.includes('Awaiting restoration'))) throw new Error(`the ruin does not await restoration: ${sign.join(' / ')}`);
+    // the held slot shows one of the four echoes of an empty place (lore.ts ECHOES), picked at random
+    const echoes = ['The walls are cracked, but they still stand. Someone could mend this.', 'Dust and silence. This place is waiting for a reason to wake.', 'You can see where a door once hung. The frame is still good.', 'Nothing here but echoes. But echoes mean something was here before.'];
+    if (!sign.some((l) => echoes.includes(l))) throw new Error(`the held ruin (core/town-edge, NAME_HELD) does not say one of the empty place's echoes: ${sign.join(' / ')}`);
     if (await page.eval<boolean>(`!!document.querySelector('.dialog-options button')`)) throw new Error('the ruin sign offers an option');
     await me.snap('ruin-sign');
-    log('read the ruin sign: it awaits restoration, with no guide');
+    log('pressed the ruin: it says one echo of an empty place, with no guide');
 
     // 10. Maru's bells, then his coin by the trowel's road toward the first night (phone); Pell's herbs (desktop)
     if (viewport.mobile) {
