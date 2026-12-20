@@ -38,15 +38,20 @@ export function drawnProblem(r: DrawnFigure, x: number, y: number): string | und
 
 /**
  * The expression that puts the player on a tile in the page, in the game's order: `pos`, the saved place, the facing when one is given, then
- * `world.bind`. Recorders that build their own page expressions take it from here (`place(at, facing)` of the older scripts is this).
+ * `world.bind`: the text the older scripts' `place(at, facing)` carried, with no waiting and no checks (`teleport` adds both).
  */
 export const moveExpression = (x: number, y: number, facing?: string): string => `(() => {
-  const g = window.__game, s = g && g.session;
-  if (!s || !g.world || !g.world.player) throw new Error('teleport to ${x},${y}: the game is not built yet (no session, world or figure)');
+  const g = window.__game, s = g.session;
   s.pos = [${x}, ${y}];
   s.state.player.at = [${x}, ${y}];${facing === undefined ? '' : `
   s.facing = ${JSON.stringify(facing)};`}
   g.world.bind(s);
+})()`;
+
+/** Throws, naming the target, when the page has no session, world or figure yet (a bare TypeError would not say who asked). */
+const READY = (x: number, y: number): string => `(() => {
+  const g = window.__game;
+  if (!g || !g.session || !g.world || !g.world.player) throw new Error('teleport to ${x},${y}: the game is not built yet (no session, world or figure)');
 })()`;
 
 const READ = `(() => {
@@ -65,6 +70,7 @@ const READ = `(() => {
  */
 export async function teleport(page: Evaluator, x: number, y: number, opts: { tries?: number; wait?: number; facing?: string } = {}): Promise<[number, number]> {
   const { tries = 40, wait = 50 } = opts;
+  await page.eval(READY(x, y));
   await page.eval(moveExpression(x, y, opts.facing));
   let problem: string | undefined;
   let before: DrawnFigure | undefined;

@@ -14,6 +14,7 @@ function fakePage(readings: DrawnFigure[]): { eval: <T>(e: string) => Promise<T>
   return {
     moves,
     eval: async <T>(e: string): Promise<T> => {
+      if (e.includes('is not built yet')) return undefined as T;
       if (e.includes('s.pos = [')) {
         moves.push(e);
         return undefined as T;

@@ -2,7 +2,7 @@
  * A recorder moves the player through `game/e2e/teleport.ts`, not by writing `session.pos` itself (README in game/e2e). Setting `pos`
  * alone leaves the drawn figure at the spawn: townsfolk, valley-bushes and the rig each met it on 20.12.
  *
- * This reads every script under game/e2e and refuses a `.pos = [` write that is not in the list below. The list is the writes that were
+ * This reads every script under game/e2e and refuses a `.pos = ` write that is not in the list below. The list is the writes that were
  * there when the rule came, each with its reason; it only ever shrinks. A new recorder calls `teleport(page, x, y)` (or builds its page
  * expression with `moveExpression`), and a line that has to stay is added here with a reason a reviewer can read.
  */
@@ -12,7 +12,8 @@ import { describe, expect, test } from 'vitest';
 import { REPO_ROOT } from '../../tools/src/load';
 
 const E2E = join(REPO_ROOT, 'game/e2e');
-const WRITE = /\.pos\s*=\s*\[/;
+/** any assignment to a `.pos` (not `==`), so `s.pos = at;` is caught as well as `s.pos = [x, y]` */
+const WRITE = /\.pos\s*=(?!=)/;
 
 /** file (under game/e2e) -> how many writes it may hold, and why they stay. */
 const ALLOWED: Record<string, { writes: number; why: string }> = {
@@ -29,6 +30,8 @@ const ALLOWED: Record<string, { writes: number; why: string }> = {
   'preview-stutter.ts': { writes: 1, why: 'pos, saved place and body.place in a preview rig that reads the world by hand' },
   'preview-trunks.ts': { writes: 1, why: 'pos, saved place and body.place, then drawBody, in a preview rig that reads the figure back itself' },
   'stepwalk.ts': { writes: 1, why: 'pos then s.report, the kernel walk report, not a placement of the drawn figure' },
+  'map.ts': { writes: 1, why: 'pos and saved place of a tile in the map corner, then s.seeAt(): the map reads the session, no figure is filmed' },
+  'shop-stock.ts': { writes: 1, why: 'pos set to the tile a buy check needs (a kernel position, not a placement of the figure)' },
   'tree.ts': { writes: 1, why: 'pos and saved place before a reload (continueGame), which builds the figure anew' },
 };
 
