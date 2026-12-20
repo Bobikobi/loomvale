@@ -51,13 +51,35 @@ const DETOUR_GRID = 4;
 const DETOUR_CLOSE = 2.5;
 
 /**
+ * How long (ms) a walk must have been under way, from its first moving frame drawn to its last, before one pose drawn all along says a leg never lifts.
+ * A pose lasts its sheet's travel over the pace: the longest pose of the player's walk sheets is 14.9 art px (human, left: 19.75 mpx x fit 0.698 x
+ * WALK_POSE_STRETCH 1.08), the light pace 64 art px in LIGHT_STEP_MS (364) = 175.8 px/s, so a pose lasts at most 85 ms (the elf's 12 to 13 px: 70 to 75 ms).
+ * Two poses are crossed only after more than that: 2 x 90 ms. Four frames drawn inside one pose's span (a slow runner draws few frames, and the first
+ * and last of a step are the slowing ones) show nothing, however many of them there are (CI, 19.12 to 20.12: "frame 1 in 4 drawn", "frame 0 in 4", "frame 3 in 5").
+ */
+export const CROSS_TWO_POSES_MS = 180;
+
+/** One step's frames: the poses drawn while it was under way, and the ms from the first to the last of them (absent: the count alone judges, as before). */
+export interface LegWalk {
+  dir: Dir;
+  poses: readonly number[];
+  ms?: number;
+}
+
+/** Whether a walk is too short to say anything: one pose only, over less walked time than it takes to cross two. The check walks on until it is not. */
+export function legsInconclusive(w: LegWalk): boolean {
+  return new Set(w.poses).size === 1 && w.ms !== undefined && w.ms < CROSS_TWO_POSES_MS;
+}
+
+/**
  * Whether the legs changed over the four walks: `poses` holds the frame numbers each walk drew while its step was under way. A walk sheet
  * of today (the jog's eight poses, a stride sheet) rests on another frame than any pose of its cycle, so one pose drawn alone, all a runner
- * in software may draw of a step, says nothing; two different poses over the walks do. A walk that drew four frames of one pose is frozen.
+ * in software may draw of a step, says nothing; two different poses over the walks do. A walk that drew one pose for at least `CROSS_TWO_POSES_MS`
+ * of walked time (and four frames) is frozen; a shorter one is not judged by its count of frames.
  */
-export function legsFault(walks: readonly { dir: Dir; poses: readonly number[] }[]): string | undefined {
-  const frozen = walks.find((w) => w.poses.length >= 4 && new Set(w.poses).size === 1);
-  if (frozen) return `stepping ${frozen.dir} never lifted a leg: frame ${frozen.poses[0]} in ${frozen.poses.length} drawn`;
+export function legsFault(walks: readonly LegWalk[]): string | undefined {
+  const frozen = walks.find((w) => w.poses.length >= 4 && new Set(w.poses).size === 1 && !legsInconclusive(w));
+  if (frozen) return `stepping ${frozen.dir} never lifted a leg: frame ${frozen.poses[0]} in ${frozen.poses.length} drawn${frozen.ms === undefined ? '' : ` over ${Math.round(frozen.ms)} ms`}`;
   const seen = new Set(walks.flatMap((w) => w.poses));
   return seen.size < 2 ? `the legs never changed over the four walks: every frame drawn was ${[...seen].join(',')}` : undefined;
 }

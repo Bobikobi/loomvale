@@ -24,7 +24,7 @@ import { fileURLToPath } from 'node:url';
 import { Browser, byText, sleep, type Page, type Viewport } from './cdp';
 import { DESKTOP, PHONE } from './viewports';
 import { openGroundScript } from './open-ground';
-import { FreeWalk, OPPOSITE, VEC, legsFault, type Dir } from './walk';
+import { FreeWalk, OPPOSITE, VEC, legsFault, legsInconclusive, type Dir, type LegWalk } from './walk';
 import { LUCKY_BOWL, type WakePocket, seedQuery } from './wakes';
 
 const GAME_DIR = join(dirname(fileURLToPath(import.meta.url)), '..');
@@ -239,7 +239,7 @@ window.__e2e = (() => {
     /** What the player's sprite shows: the sheet, the frame, whether it is mirrored, and whether a step is under way. */
     look() {
       const w = g().world, p = w.player;
-      return { key: p.texture.key, frame: Number(p.frame.name), flip: p.flipX, moving: !!w.body.moving };
+      return { key: p.texture.key, frame: Number(p.frame.name), flip: p.flipX, moving: !!w.body.moving, t: performance.now() };
     },
     /** Starts or stops writing down what the player's sprite shows at every frame. */
     watchLook(on) {
@@ -689,14 +689,14 @@ class Player {
   }
 
   /** One step in a direction while writing down the sprite at every frame: the sheet must be that direction's, mirrored for right. `poses` collects its frames (`legsFault`). */
-  async walkLook(dir: Dir, poses: { dir: Dir; poses: number[] }[]): Promise<string> {
+  async walkLook(dir: Dir, poses: LegWalk[]): Promise<string> {
     const stem = dir === 'right' ? 'left' : dir;
     // the step before may still be drawing its last moving frames (its own facing): record from rest, so every
     // moving frame written down is this step's
     await this.page.waitFor('!__game.world.body.moving', `the body at rest before stepping ${dir}`, 5000, false);
     await this.page.eval('__e2e.watchLook(true)');
     const moved = await this.step(dir);
-    const looks = await this.page.eval<{ key: string; frame: number; flip: boolean; moving: boolean }[]>('__e2e.watchLook(false)');
+    const looks = await this.page.eval<{ key: string; frame: number; flip: boolean; moving: boolean; t: number }[]>('__e2e.watchLook(false)');
     if (!moved) return `${dir}: blocked`;
     const striding = looks.filter((l) => l.moving);
     if (striding.length === 0) throw new Error(`no frame was drawn while stepping ${dir}`);
@@ -706,7 +706,7 @@ class Player {
       if (!l.key.endsWith(`_${stem}`) && !l.key.endsWith(`_${view}`) && !(dir === 'down' && /_down$|player$|woman$/.test(l.key))) throw new Error(`stepping ${dir} drew ${l.key}`);
       if (l.flip !== (dir === 'right')) throw new Error(`stepping ${dir} drew flip=${l.flip}`);
     }
-    poses.push({ dir, poses: striding.map((l) => l.frame) });
+    poses.push({ dir, poses: striding.map((l) => l.frame), ms: striding[striding.length - 1]!.t - striding[0]!.t });
     const frames = [...new Set(striding.map((l) => l.frame))].sort();
     return `${dir}: ${striding[0]!.key.split('/').pop()}${dir === 'right' ? ' mirrored' : ''}, frames ${frames.join('/')}`;
   }
@@ -1129,9 +1129,20 @@ async function play(browser: Browser, url: string, run: Run): Promise<void> {
     await me.step((await me.state()).facing); // the walk stops beside it, one step more stands on it
     const stood = (await me.state()).pos;
     if (stood.join(',') !== clear.join(',')) throw new Error(`wanted to stand on ${clear.join(',')} for the walks, stand on ${stood.join(',')}`);
-    const poses: { dir: Dir; poses: number[] }[] = [];
+    const poses: LegWalk[] = [];
     for (const d of ['left', 'right', 'up', 'down'] as Dir[]) {
       walks.push(await me.walkLook(d, poses));
+      // one pose over too little walked time proves nothing (a slow runner draws few frames of a step): walk on, back and forth over the same two tiles,
+      // until the frames drawn span the time of two poses (`CROSS_TWO_POSES_MS`) or four more tries have not. A leg that never lifts still fails after them.
+      for (let more = 0; more < 4 && legsInconclusive(poses[poses.length - 1]!) && !walks[walks.length - 1]!.endsWith('blocked'); more++) {
+        await me.step(OPPOSITE[d]);
+        const before = poses[poses.length - 1]!;
+        const count = poses.length;
+        await me.walkLook(d, poses);
+        if (poses.length === count) break; // blocked this time: nothing more to draw
+        const again = poses.pop()!;
+        poses[poses.length - 1] = { dir: d, poses: [...before.poses, ...again.poses], ms: (before.ms ?? 0) + (again.ms ?? 0) };
+      }
       await me.snap(`walk-${d}`);
     }
     log(`walk cycles: ${walks.join(' | ')}`);
