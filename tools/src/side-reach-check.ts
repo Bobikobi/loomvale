@@ -7,7 +7,7 @@
  * Per frame of a left-facing gait sheet: body height H = the rows with any ink; hips = the middle of the body
  * (42% to 58% of H from the top), their x the mean of those pixels; feet = the lowest quarter of the body. Reach ahead
  * = hip x minus the foremost foot pixel, reach behind = the rearmost foot pixel minus hip x, both over H.
- * Bar (from the shipped woman's jog, 0.16 ahead and 0.22 behind): the mean reach behind plus REACH_SLACK is at least the
+ * Bar (from the shipped human jog, 0.16 ahead and 0.22 behind): the mean reach behind plus REACH_SLACK is at least the
  * mean reach ahead, and at least two frames have the rear foot REAR_FRAMES_REACH or more behind the hip.
  */
 import { join } from 'node:path';
