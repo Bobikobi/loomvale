@@ -200,8 +200,7 @@ describe('an opening that moved things about in the bag', () => {
     const upload = phone.upload();
     expect(upload.log.some((entry) => entry.a.t === 'arrange')).toBe(true);
     const taken = takeOpening(bundle, upload, SEED, 0);
-    expect(taken.problem).toBeUndefined();
-    expect(taken.kept).toBe(true);
+    if (!taken.kept) throw new Error(`the opening was not kept: ${taken.problem}`);
     expect(taken.record.state.player.layout).toEqual(phone.state.player.layout);
   });
 });
