@@ -1,0 +1,71 @@
+{
+  "note": "Public #1602: three looks for the town square's fire, drawn for the owner's pick (stills only, nothing enters the kit or the map). One named difference each: A a low iron basket on a wide stone foot, B a tall iron basket on a post, C a covered town hearth. Searched 20.12: no basket, brazier or hearth-shelter in the kit (props/hearth is an interior wall sheet), the drafts index holds only lantern_stone_brazier (a stone pillar, flat old style) and the campfire rings; no open-licence pixel asset checked in on the pick. Each is a built piece of the town, never a ring of loose stones.",
+  "entries": [
+    {
+      "name": "town_fire_low",
+      "ref": "props/campfire_lit",
+      "what": "low iron fire basket on a wide round stone foot, burning, a town's fire in a market square",
+      "width": 128,
+      "height": 112,
+      "anchor": "bottom",
+      "style": "rich",
+      "ramps": [
+        "grey",
+        "stone",
+        "fire",
+        "wood"
+      ],
+      "subject": "town_fire",
+      "view": "three-quarter",
+      "detail": "a wide round foot of three courses of cut, mortared stone blocks with a flat top, a squat iron basket standing on it made of curved black-blue iron bars in a cage with a heavy ring around its rim and three short iron legs, the basket piled with burning split logs and one tall, lively yellow and orange flame rising out of it, a few glowing coals, the iron slightly rusted at the joints, warm firelight on the stone around the basket's base. It is a built town fixture seen from a slightly raised angle, the opposite of a camp's ring of loose stones: dressed stone, forged iron, no loose stones around it",
+      "style_refs": [
+        "content/kit/core/props/well_old.png",
+        "content/kit/core/props/lantern_post.png"
+      ]
+    },
+    {
+      "name": "town_fire_tall",
+      "ref": "props/lantern_post",
+      "what": "tall iron fire basket on a post, burning, a town's fire in a market square",
+      "width": 96,
+      "height": 192,
+      "anchor": "bottom",
+      "style": "rich",
+      "ramps": [
+        "grey",
+        "stone",
+        "fire",
+        "wood"
+      ],
+      "subject": "town_fire",
+      "view": "three-quarter",
+      "detail": "a square footing of two courses of cut stone, a slim round iron-banded post rising from it taller than a person, and at the top a large iron fire basket: a cage of curved black-blue iron bars with a heavy rim ring, a flared top and a bowl of burning logs, one tall lively yellow and orange flame leaping out of it, glowing coals, sparks, a little rust, warm firelight on the upper post. It stands alone like a town's fire beacon, not a lamp: a big open flame in an iron cage, no glass",
+      "style_refs": [
+        "content/kit/core/props/lantern_post.png",
+        "content/kit/core/props/well_old.png"
+      ]
+    },
+    {
+      "name": "town_fire_hearth",
+      "ref": "props/well_old",
+      "what": "covered town hearth, a small open stone shelter with a fire burning on its hearth, in a market square",
+      "width": 128,
+      "height": 160,
+      "anchor": "bottom",
+      "style": "rich",
+      "ramps": [
+        "stone",
+        "wood",
+        "red",
+        "fire"
+      ],
+      "subject": "town_fire",
+      "view": "three-quarter",
+      "detail": "a low raised platform of cut stone with one step, a wide stone hearth on it, four stout wooden corner posts with iron bands carrying a small pitched roof of red clay tiles like the town's houses, open on all four sides so the fire is seen under the roof: split logs burning on an iron grate with a tall lively yellow and orange flame and glowing coals, the underside of the roof lit orange, no smoke. A built town fixture, not a camp's ring of stones",
+      "style_refs": [
+        "content/kit/core/props/market_stall.png",
+        "content/kit/core/props/well_old.png"
+      ]
+    }
+  ]
+}
