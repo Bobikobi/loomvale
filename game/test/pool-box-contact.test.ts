@@ -3,7 +3,7 @@
  * reach (pool-casters.ts contactGrid) give the very bytes of the ways before (fillBoxAll, contactGridAll), on random scenes: the box's texels and its `clean` texels, the contact's grid.
  */
 import { describe, expect, it } from 'vitest';
-import { type BoxInputs, type BoxTexels, fillBoxAll, fillBoxQuick } from '../src/pool-box';
+import { type BoxInputs, type BoxTexels, fillBoxAll, fillBoxQuick, layShare } from '../src/pool-box';
 import { type CasterRaster, type ContactFeet, contactGrid, contactGridAll, shadeLut } from '../src/pool-casters';
 import { FACE_SHARE, type Standing } from '../src/standing';
 
@@ -124,6 +124,30 @@ describe('pool-box: the quick fill is the whole loop', () => {
       }
     });
   }
+});
+
+describe('layShare: the bounds hold every texel laid', () => {
+  it('on random shadows, some off the box', () => {
+    const r = rng(9);
+    for (let n = 0; n < 200; n++) {
+      const size = 2 * (8 + Math.floor(r() * 40));
+      const bx0 = Math.floor(r() * 200) - 100;
+      const by0 = Math.floor(r() * 200) - 100;
+      const own = Array.from({ length: 1 + Math.floor(r() * 4) }, () => {
+        const w = 1 + Math.floor(r() * size);
+        const h = 1 + Math.floor(r() * size);
+        return { x: bx0 + Math.floor(r() * size * 1.6) - Math.floor(size / 3), y: by0 + Math.floor(r() * size * 1.6) - Math.floor(size / 3), w, h, s: Uint8Array.from({ length: w * h }, () => (r() < 0.5 ? 0 : 1 + Math.floor(r() * STEPS))) };
+      });
+      const sh = new Uint8Array(size * size).fill(7);
+      const sb = layShare(sh, size, bx0, by0, own);
+      for (let i = 0; i < sh.length; i++) {
+        if (!sh[i]) continue;
+        const x = i % size;
+        const y = (i - x) / size;
+        expect(x >= sb.x0 && x < sb.x1 && y >= sb.y0 && y < sb.y1).toBe(true);
+      }
+    }
+  });
 });
 
 describe('contactGrid: the feet within reach give the grid of every foot', () => {

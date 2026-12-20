@@ -23,7 +23,7 @@ import { sunKey } from './cast';
 import { GpuBodyLight, compareTexels } from './gpu-body-light';
 import { type GradeRow, type GradeTop, gradeTopOf } from './grade-shader';
 import { boxRound } from './light-box';
-import { type BoxInputs, type BoxTexels, fillBoxAll, fillBoxQuick } from './pool-box';
+import { type BoxInputs, type BoxTexels, fillBoxAll, fillBoxQuick, layShare } from './pool-box';
 import { type HerLight, type HerSun, herSuns } from './her-shadow';
 
 import { CASTER_LIGHT, FLAME_LEVELS, type Hand, PAINTED_LIGHTS, PAINTED_POOL, type PaintedLightKind, flameLevel, lampOf, lightNow, paintedPoolTexel, poolGain, poolRadiusArt, poolTexelValue } from './light';
@@ -229,6 +229,21 @@ function towardOf(size: number): [Int8Array, Int8Array] {
     TOWARD.set(size, t);
   }
   return t;
+}
+
+/** Whether a box's share lays any texel outside its bounds (`shareBox`): the quick fill reads the share only inside them (a proof run's check). */
+function shareOutside(b: Box): boolean {
+  const sh = b.share;
+  const sb = b.shareBox;
+  if (!sh || !sb) return false;
+  const size = Math.round(Math.sqrt(sh.length));
+  for (let i = 0; i < sh.length; i++) {
+    if (!sh[i]) continue;
+    const x = i % size;
+    const y = (i - x) / size;
+    if (x < sb.x0 || x >= sb.x1 || y < sb.y0 || y >= sb.y1) return true;
+  }
+  return false;
 }
 
 /** The colour a share `f` of a light's core takes in the box, per channel: poolTexelValue(f) x the light's gain on that channel, 1/255 steps of f up to the most a facing pixel or a caster's lit side takes (FACE_SHARE, CASTER_LIGHT). */
@@ -452,7 +467,7 @@ export class PaintedPool {
       fillBoxAll(was, p);
       fillBoxQuick(b, p);
       this.counters.boxChecked++;
-      if (was.u32.some((v, i) => v !== b.u32[i]) || (was.clean !== undefined && was.clean.some((v, i) => v !== b.clean![i]))) this.counters.boxWrong++;
+      if (was.u32.some((v, i) => v !== b.u32[i]) || (was.clean !== undefined && was.clean.some((v, i) => v !== b.clean![i])) || shareOutside(b)) this.counters.boxWrong++;
     } else fillBoxQuick(b, p);
     b.tex.getContext().putImageData(b.img, 0, 0);
     b.tex.refresh();
@@ -593,29 +608,7 @@ export class PaintedPool {
           const size = this.size;
           const sh = (b.share ??= new Uint8Array(size * size));
           b.clean ??= new Uint32Array(size * size);
-          sh.fill(0);
-          const bx0 = artX - size / 2;
-          const by0 = artY - size / 2;
-          // where the share may be laid: the shadows' rectangles in the box (the quick fill works out the texels there again)
-          const sb = { x0: size, y0: size, x1: 0, y1: 0 };
-          for (const { sh: e } of own) {
-            sb.x0 = Math.min(sb.x0, Math.max(0, e.x - bx0));
-            sb.y0 = Math.min(sb.y0, Math.max(0, e.y - by0));
-            sb.x1 = Math.max(sb.x1, Math.min(size, e.x + e.w - bx0));
-            sb.y1 = Math.max(sb.y1, Math.min(size, e.y + e.h - by0));
-          }
-          b.shareBox = sb;
-          for (const { sh: e } of own) {
-            for (let j = 0; j < e.h; j++) {
-              const y = e.y + j - by0;
-              if (y < 0 || y >= size) continue;
-              for (let i = 0; i < e.w; i++) {
-                const x = e.x + i - bx0;
-                const v = e.s[j * e.w + i]!;
-                if (x >= 0 && x < size && v > sh[y * size + x]!) sh[y * size + x] = v;
-              }
-            }
-          }
+          b.shareBox = layShare(sh, size, artX - size / 2, artY - size / 2, own.map((e) => e.sh));
         }
       }
       const shown = `${l.kind},${radii[k]},${gains[k]!.map((g) => Math.round(g * 255)).join('.')},${faceOn ? `${artX},${artY}` : 0};${shareKey}`;

@@ -3,8 +3,8 @@
  * working out again only the texels that differ from it.
  *
  * Every texel of a box is its pool's level (the stamp's code) through the light's colour table, except where a standing piece stands (its facing share, or no light on a window's glass)
- * and where a piece's shadow in this light lies (the share). On open ground a texel depends only on its code and the table, so the open-ground box (`plain`) is made once per stamp and
- * table and kept on the box; a fill copies it and works out the pieces' texels and the shadows' texels one by one, exactly as the whole loop does (`boxTexel`). `clean` (a texel before
+ * and where a piece's shadow in this light lies (the share). On open ground a texel depends only on its code and the table, so the open-ground box is made once per stamp and table
+ * and kept, shared by every box of that stamp and table (a flame's few steps, a street's like lamps: `PLAINS`, the last few made); a fill copies it and works out the pieces' texels and the shadows' texels one by one, exactly as the whole loop does (`boxTexel`). `clean` (a texel before
  * the shadow, read by her shadow's patch) is written where the whole loop writes it: 0 outside the pool, the texel where a share lies, nothing elsewhere.
  * `hold=oldbox` fills by the whole loop; a proof rig's `verifyKeep` fills by both and counts the boxes that differ (counters.boxWrong).
  */
@@ -17,8 +17,6 @@ export interface BoxTexels {
   clean?: Uint32Array;
   /** the texels where `share` may not be 0 (end exclusive); undefined reads the whole box */
   shareBox?: { x0: number; y0: number; x1: number; y1: number };
-  /** the open-ground box last made for this box: its stamp, its colour table and its texels */
-  plain?: { stamp: Uint8Array; lut: Uint8Array; px: Uint32Array };
 }
 
 /** What a fill reads: the pool's level per texel (`stamp`), the colour table, the direction to the light per texel (`ux`, `uy`), the land's standing pieces and the box's corner on the land. */
@@ -108,15 +106,37 @@ function plainOf(p: BoxInputs): Uint32Array {
   return px;
 }
 
+/**
+ * The open-ground boxes last made, the newest first, shared by every box: a stamp and a table met again (a flame stepping back, another lamp of the same kind and burn) is copied, not made.
+ * At most PLAINS_KEPT (a box of 266 texels square is 283 kB).
+ */
+const PLAINS: { stamp: Uint8Array; lut: Uint8Array; px: Uint32Array }[] = [];
+const PLAINS_KEPT = 12;
+/** How many open-ground boxes were made (a measure: a number near the fills says the tables seldom repeat). */
+export const plainsMade = { n: 0 };
+
+function plainFor(p: BoxInputs): Uint32Array {
+  for (let i = 0; i < PLAINS.length; i++) {
+    const e = PLAINS[i]!;
+    if (e.stamp === p.stamp && sameBytes(e.lut, p.lut)) {
+      if (i > 0) {
+        PLAINS.splice(i, 1);
+        PLAINS.unshift(e);
+      }
+      return e.px;
+    }
+  }
+  plainsMade.n++;
+  const e = { stamp: p.stamp, lut: p.lut.slice(), px: plainOf(p) };
+  PLAINS.unshift(e);
+  if (PLAINS.length > PLAINS_KEPT) PLAINS.pop();
+  return e.px;
+}
+
 /** The same texels as `fillBoxAll`, by copying the open-ground box and working out again only the texels of standing pieces and of shadows. */
 export function fillBoxQuick(b: BoxTexels, p: BoxInputs): void {
   const size = p.size;
-  let plain = b.plain;
-  if (!plain || plain.stamp !== p.stamp || !sameBytes(plain.lut, p.lut)) {
-    plain = { stamp: p.stamp, lut: p.lut.slice(), px: plainOf(p) };
-    b.plain = plain;
-  }
-  b.u32.set(plain.px);
+  b.u32.set(plainFor(p));
   if (b.clean) for (const i of zerosOf(p.stamp)) b.clean[i] = 0;
   const st = p.st;
   if (st !== undefined) {
@@ -136,4 +156,29 @@ export function fillBoxQuick(b: BoxTexels, p: BoxInputs): void {
   if (share) {
     for (let y = sb.y0; y < sb.y1; y++) for (let x = sb.x0; x < sb.x1; x++) if (share[y * size + x]) boxTexel(b, p, x, y);
   }
+}
+
+/**
+ * Lays the shadows of the pieces a light's box holds into its share (`sh`, the box's texels, cleared first): the most of their shares on each texel, each shadow's rectangle at its place
+ * on the land less the box's corner (`bx0`, `by0`). Returns the bounds of the rectangles in the box (end exclusive), where alone the share may be laid: the quick fill reads it only there.
+ */
+export function layShare(sh: Uint8Array, size: number, bx0: number, by0: number, own: readonly { x: number; y: number; w: number; h: number; s: ArrayLike<number> }[]): { x0: number; y0: number; x1: number; y1: number } {
+  sh.fill(0);
+  const sb = { x0: size, y0: size, x1: 0, y1: 0 };
+  for (const e of own) {
+    sb.x0 = Math.min(sb.x0, Math.max(0, e.x - bx0));
+    sb.y0 = Math.min(sb.y0, Math.max(0, e.y - by0));
+    sb.x1 = Math.max(sb.x1, Math.min(size, e.x + e.w - bx0));
+    sb.y1 = Math.max(sb.y1, Math.min(size, e.y + e.h - by0));
+    for (let j = 0; j < e.h; j++) {
+      const y = e.y + j - by0;
+      if (y < 0 || y >= size) continue;
+      for (let i = 0; i < e.w; i++) {
+        const x = e.x + i - bx0;
+        const v = e.s[j * e.w + i]!;
+        if (x >= 0 && x < size && v > sh[y * size + x]!) sh[y * size + x] = v;
+      }
+    }
+  }
+  return sb;
 }
