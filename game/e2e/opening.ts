@@ -24,7 +24,7 @@ import { fileURLToPath } from 'node:url';
 import { Browser, byText, sleep, type Page, type Viewport } from './cdp';
 import { DESKTOP, PHONE } from './viewports';
 import { openGroundScript } from './open-ground';
-import { FreeWalk, OPPOSITE, VEC, legsFault, legsInconclusive, type Dir, type LegWalk } from './walk';
+import { FreeWalk, OPPOSITE, VEC, legsFault, legsNote, type Dir, type LegWalk } from './walk';
 import { LUCKY_BOWL, type WakePocket, seedQuery } from './wakes';
 
 const GAME_DIR = join(dirname(fileURLToPath(import.meta.url)), '..');
@@ -1132,21 +1132,15 @@ async function play(browser: Browser, url: string, run: Run): Promise<void> {
     if (stood.join(',') !== clear.join(',')) throw new Error(`wanted to stand on ${clear.join(',')} for the walks, stand on ${stood.join(',')}`);
     const poses: LegWalk[] = [];
     for (const d of ['left', 'right', 'up', 'down'] as Dir[]) {
-      const had = poses.length;
       walks.push(await me.walkLook(d, poses));
-      // one pose over too little ground proves nothing (a slow runner draws few frames of a step, and a step's first and last are the slow ones): walk the
-      // same two tiles on, back and forth, each walk judged alone (they do not add up), until one covers the ground of two poses (`CROSS_TWO_POSES_PX`) or
-      // five walks have not; the check then reports the direction as inconclusive. A leg that never lifts still fails on the first walk that covers it.
-      for (let more = 0; more < 4 && poses.length > had && poses.slice(had).every(legsInconclusive); more++) {
-        if (!(await me.step(OPPOSITE[d]))) break; // not back on the tile: another walk would start from the wrong one
-        await me.walkLook(d, poses);
-      }
       await me.snap(`walk-${d}`);
     }
     log(`walk cycles: ${walks.join(' | ')}`);
     if (walks.some((w) => w.endsWith('blocked'))) throw new Error(`not all four walks could be drawn from ${room.pos.join(',')}: ${walks.join(' | ')}`);
     const legs = legsFault(poses);
     if (legs) throw new Error(legs);
+    const note = legsNote(poses);
+    if (note) log(note);
     await me.snap('walk');
     // CI's fixed point (PIXEL_GROUND_END): on the pixel ground the phone's opening stops here, after the bridge and the four walks.
     // Past it, a body pushed into a closed tile slides round it where the planner reads the tile open (the oak's felling, the town

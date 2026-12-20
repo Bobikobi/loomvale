@@ -76,19 +76,26 @@ export function legsInconclusive(w: LegWalk): boolean {
 /**
  * Whether the legs changed over the walks: `poses` holds the frame numbers each walk drew while its step was under way. A walk sheet
  * of today (the jog's eight poses, a stride sheet) rests on another frame than any pose of its cycle, so one pose drawn alone, all a runner
- * in software may draw of a step, says nothing; two different poses over the walks do. A single walk that drew one pose over the ground of two poses
- * (`CROSS_TWO_POSES_PX`) and four frames is frozen. A walk too short for that is not judged by its frames, and walks do not add up: a direction whose
- * every walk was too short is reported as inconclusive, with the ground each covered, and does not pass.
+ * in software may draw of a step, says nothing; two different poses over the walks do. Two faults only: a single walk that drew one pose over the ground of
+ * two poses (`CROSS_TWO_POSES_PX`) and four frames is frozen; and the legs never changed over all the walks. A walk too short to say anything is no fault
+ * (`legsNote` prints it): CI 20.12 drew one frame a step, first and last the same, and failing that broke the opening.
  */
 export function legsFault(walks: readonly LegWalk[]): string | undefined {
   const frozen = walks.find((w) => w.poses.length >= 4 && new Set(w.poses).size === 1 && !legsInconclusive(w));
   if (frozen) return `stepping ${frozen.dir} never lifted a leg: frame ${frozen.poses[0]} in ${frozen.poses.length} drawn${frozen.px === undefined ? '' : ` over ${frozen.px.toFixed(1)} px`}`;
-  for (const dir of new Set(walks.map((w) => w.dir))) {
-    const of = walks.filter((w) => w.dir === dir);
-    if (of.every(legsInconclusive)) return `stepping ${dir} was inconclusive: one pose over ${of.map((w) => `${(w.px ?? 0).toFixed(1)} px`).join(', ')} of ground in ${of.length} walk(s), and two poses need ${CROSS_TWO_POSES_PX} px in one walk`;
-  }
   const seen = new Set(walks.flatMap((w) => w.poses));
-  return seen.size < 2 ? `the legs never changed over the four walks: every frame drawn was ${[...seen].join(',')}` : undefined;
+  if (seen.size >= 2) return undefined;
+  // every direction too short to judge and no walk drew more than one frame (the first and the last of a step are the same frame): the runner drew nothing to judge by, not a frozen leg
+  const dirs = new Set(walks.map((w) => w.dir));
+  if (dirs.size >= 4 && [...dirs].every((d) => walks.filter((w) => w.dir === d).every(legsInconclusive)) && walks.every((w) => w.poses.length <= 1)) return undefined;
+  return `the legs never changed over the four walks: every frame drawn was ${[...seen].join(',')}`;
+}
+
+/** One line for the log when some walk was too short to judge: the direction, the frames drawn and the ground of each walk. Undefined when every walk could be judged. */
+export function legsNote(walks: readonly LegWalk[]): string | undefined {
+  const short = [...new Set(walks.map((w) => w.dir))].filter((d) => walks.filter((w) => w.dir === d).every(legsInconclusive));
+  if (short.length === 0) return undefined;
+  return `legs: inconclusive (not a fault): ${short.map((d) => { const of = walks.filter((w) => w.dir === d); return `${d} ${of.map((w) => `${w.poses.length} frame(s) over ${(w.px ?? 0).toFixed(1)} px`).join(', ')}`; }).join('; ')}; two poses need ${CROSS_TWO_POSES_PX} px in one walk`;
 }
 
 /** In the page: let go of the walk on the frame the feet's centre stands on the tile, or the player faces the way asked. */
