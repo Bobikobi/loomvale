@@ -142,6 +142,7 @@ import { ClipPlayer, PLANTED_STEP, type Stride, VERB_OF_AUTO, WalkWatch, creatur
 import { STRIDE, POSES, beatAt, blowsDue, nextUnit, poseFrame, standingFrame, strideFrame } from '../work';
 import { blinking, bob, breath, jogBobAt, walkBob } from '../feel';
 import { RAMP_DOWN_MS, reportedGait, SpeedRamp } from '../walkfeel';
+import { DOOR_BEAT_MS, OPEN_MS } from '../door-leaf';
 import { ART_PX, BODY_BOX, FOOT_DRAWN, type Facing8, StandingReports, THROW_AIM_TILES, TurnPace, Walker, agrees, canEnter, driveFor, facedTile, facing8For, facingFor, jumpTarget, landStep, lookVector, nearestClearTile, poseSheet, throwAim, throwDir, turningFacing, turningTo, walkMs } from '../walking';
 import { contactCells, soleRows, stopCorrection, stopRemaining } from '../foot-track';
 import { GroundChunks } from '../groundchunks';
@@ -590,6 +591,10 @@ export class WorldScene extends Phaser.Scene {
   room: RoomScene | undefined;
   /** a door was pushed and the room is opening: nothing walks meanwhile */
   entering = false;
+  /** the room door that is open now (painted-doors.ts): from the push into it until she has come out and stepped off the doorstep */
+  private doorOpen: { door: [number, number]; step: [number, number] } | undefined;
+  /** her last steps into a room door: to the middle of the drawn opening, in body px, at the walk's pace; `done` starts the fade into the room */
+  private doorWalk: { x: number; y: number; done: () => void; total?: number; rate?: number } | undefined;
   private nodeAt = new Map<string, string>();
   /** nodes a reaction makes appear (docs/design/REACTIONS.md): hidden until their condition holds */
   private appearing = new Set<string>();
@@ -3584,8 +3589,23 @@ export class WorldScene extends Phaser.Scene {
     return app.painted?.windNow;
   }
 
+  /** the tiles of this land's doors into a room (door-leaf.ts roomDoors reads them to find the door drawn there) */
+  roomDoorTiles(): [number, number][] {
+    return [...this.doors.keys()].map((k) => k.split(',').map(Number) as [number, number]);
+  }
+
+  /** A room door's leaf follows her: open while she pushes in and is inside, and after she comes out until she steps off the doorstep; every other door is closed. */
+  private tendDoors(): void {
+    const doors = app.painted?.doors;
+    if (!doors) return;
+    const s = this.session;
+    if (this.doorOpen && s && !this.entering && !this.room && (s.pos[0] !== this.doorOpen.step[0] || s.pos[1] !== this.doorOpen.step[1])) this.doorOpen = undefined;
+    doors.wantOnly(this.doorOpen?.door);
+  }
+
   private animate(time: number, delta: number): void {
     this.driftAir(time, delta);
+    this.tendDoors();
     app.painted?.update(time, delta);
     this.stepGrade();
     this.effects.update(time);
@@ -3960,6 +3980,7 @@ export class WorldScene extends Phaser.Scene {
    */
   private walk(s: GameSession, delta: number): void {
     if (this.falling || this.hop || this.hopAsked) return;
+    if (this.doorWalk) return this.stepDoorWalk(s, delta);
     // the session may have put the player elsewhere: a load, a fall, the server's tile taken back
     const moved = this.body.follow(s.pos);
     const was = this.body.moving;
@@ -6292,6 +6313,9 @@ export class WorldScene extends Phaser.Scene {
     this.rings.hide();
     sound.sfx('step');
     this.entering = true;
+    const at = npcTile(this.b, npcId);
+    if (at) this.doorOpen = { door: [at[0], at[1]], step: [at[0], at[1] + 1] };
+    const opening = at ? app.painted?.doors?.opening([at[0], at[1]]) : undefined;
     const launch = () => {
       this.entering = false;
       this.cameras.main.setVisible(false);
@@ -6300,10 +6324,22 @@ export class WorldScene extends Phaser.Scene {
       this.room = this.scene.get(ROOM) as RoomScene;
     };
     // the room's native sheets (room.ts queueRoomSheets) come in while the valley fades, so the room is built whole and no blank screen waits on the loader
-    let faded = !RICH.light;
+    let faded = false;
     let loaded = true;
     const go = () => {
       if (faded && loaded) launch();
+    };
+    const fade = () => {
+      if (RICH.light) {
+        this.cameras.main.fadeOut(200, 27, 26, 46);
+        this.cameras.main.once('camerafadeoutcomplete', () => {
+          faded = true;
+          go();
+        });
+      } else {
+        faded = true;
+        go();
+      }
     };
     if (queueRoomSheets(this, this.b, (d, p, l) => this.playerFrame(d, p, l))) {
       loaded = false;
@@ -6313,13 +6349,64 @@ export class WorldScene extends Phaser.Scene {
       });
       if (!this.load.isLoading()) this.load.start();
     }
-    if (RICH.light) {
-      this.cameras.main.fadeOut(200, 27, 26, 46);
-      this.cameras.main.once('camerafadeoutcomplete', () => {
-        faded = true;
-        go();
-      });
-    } else go();
+    // she walks the last of the way into the doorway, to the middle of the drawn opening and not through its jamb, while the leaf opens; then the valley fades (a body is never moved without motion on)
+    if (opening && RICH.motion) {
+      const x = ((opening.left + opening.right) / 2) * (ART_PX / T);
+      // her feet end at the sill, one tile's row at the most above where she stood: the body's tile stays hers
+      const y = Math.max(Math.floor(this.body.y / ART_PX) * ART_PX, (opening.sill + 1 - T / 2) * (ART_PX / T));
+      s.facing = 'up';
+      this.look = 'up';
+      this.doorWalk = { x, y, done: fade };
+    } else fade();
+  }
+
+  /**
+   * One frame of her walk into a doorway (`enter`): first sideways along the step to the middle of the opening, then straight in to the sill, so her feet cross the sill only at the
+   * opening's middle and never through a jamb. At the walk's pace, but never in less than the leaf's opening time and a beat over (the door is open before her body reaches it); the
+   * walk pose on; at the sill she stands, facing in, and the fade begins.
+   */
+  private stepDoorWalk(s: GameSession, delta: number): void {
+    const w = this.doorWalk!;
+    if (w.total === undefined) {
+      w.total = Math.abs(w.x - this.body.x) + Math.abs(w.y - this.body.y);
+      const walk = (w.total * gaitStepMs(this.b, s.state, 'walk')) / ART_PX;
+      w.rate = w.total / Math.max(walk, OPEN_MS + DOOR_BEAT_MS);
+    }
+    let reach = ((w.rate ?? 0) * delta);
+    const sideways = Math.abs(w.x - this.body.x) > 0.01;
+    if (sideways) {
+      const dx = w.x - this.body.x;
+      const step = Math.min(Math.abs(dx), reach);
+      this.body.x += Math.sign(dx) * step;
+      reach -= step;
+      s.facing = dx > 0 ? 'right' : 'left';
+      this.look = s.facing;
+    }
+    if (!(Math.abs(w.x - this.body.x) > 0.01)) {
+      this.body.x = w.x;
+      const dy = w.y - this.body.y;
+      const step = Math.min(Math.abs(dy), reach);
+      this.body.y += Math.sign(dy) * step;
+      s.facing = 'up';
+      this.look = 'up';
+    }
+    const moved = Math.abs(w.x - this.body.x) > 0.01 || Math.abs(w.y - this.body.y) > 0.01;
+    if (!moved) {
+      this.body.x = w.x;
+      this.body.y = w.y;
+      this.body.moving = false;
+      this.gaitNow = 'still';
+      this.doorWalk = undefined;
+      this.drawBody();
+      this.faceFrame();
+      w.done();
+      return;
+    }
+    this.body.walked += (w.rate ?? 0) * delta;
+    this.body.moving = true;
+    this.gaitNow = 'walk';
+    this.drawBody();
+    this.walkFrame();
   }
 
   /** Back on the doorstep, facing out. */
