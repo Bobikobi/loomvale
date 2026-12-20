@@ -10,18 +10,19 @@ describe('the angle ruler warning of pnpm check', () => {
   const x = buildAngles(r.assembled);
   const row = (key: string) => x.rows.find((p) => p.sprite === key)!;
 
-  it("pins today's pictures the ruler reads outside the range", () => {
-    expect(row(KEYS[0]).pitch).toBeCloseTo(62.6, 1);
-    expect(row(KEYS[1]).pitch).toBeCloseTo(51.8, 1);
+  it("pins today's pictures: the pit reads outside the range, the two redrawn fire rings (#1553) read near its edge", () => {
     expect(row(KEYS[2]).pitch).toBeCloseTo(67, 1);
-    for (const k of KEYS) expect(row(k).verdict).toBe('outside');
+    expect(row(KEYS[2]).verdict).toBe('outside');
+    expect(row(KEYS[0]).pitch).toBeCloseTo(23.4, 1);
+    expect(row(KEYS[1]).pitch).toBeCloseTo(20.9, 1);
+    for (const k of [KEYS[0], KEYS[1]]) expect(row(k).verdict).toBe('near');
   });
 
   it('names a changed flat round picture that reads outside, as a warning only', () => {
-    const issues = outsideIssues(x, new Set([sheetOfKey(KEYS[1])]));
+    const issues = outsideIssues(x, new Set([sheetOfKey(KEYS[2])]));
     expect(issues).toHaveLength(1);
-    expect(issues[0]).toMatchObject({ file: 'content/kit/core/props/campfire_unlit.png', level: 'warning', where: 'art.angle:core/props/campfire_unlit' });
-    expect(issues[0]!.message).toContain('51.8');
+    expect(issues[0]).toMatchObject({ file: 'content/kit/core/props/hazard_pit.png', level: 'warning', where: 'art.angle:core/props/hazard_pit' });
+    expect(issues[0]!.message).toContain('67');
     expect(issues[0]!.message).toContain('docs/art/ANGLE_RULER.md');
   });
 
@@ -31,8 +32,9 @@ describe('the angle ruler warning of pnpm check', () => {
   });
 
   it('is silent for a changed picture that reads inside the range', () => {
-    const inside = { range: x.range, rows: x.rows.map((p) => (p.sprite === KEYS[0] ? { ...p, verdict: 'inside' as const } : p)) };
-    expect(outsideIssues(inside, new Set([sheetOfKey(KEYS[0])]))).toEqual([]);
+    const inside = { range: x.range, rows: x.rows.map((p) => (p.sprite === KEYS[2] ? { ...p, verdict: 'inside' as const } : p)) };
+    expect(outsideIssues(inside, new Set([sheetOfKey(KEYS[2])]))).toEqual([]);
+    expect(outsideIssues(x, new Set([sheetOfKey(KEYS[0]), sheetOfKey(KEYS[1])]))).toEqual([]);
   });
 
   it('reads the changed and the new pictures from git, and only flat round ones count', () => {

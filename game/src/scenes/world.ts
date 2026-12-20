@@ -93,7 +93,7 @@ import { EffectLayer } from '../effect-layer';
 import { EFFECTS, groundBits, landingDust, momentsOf, spawnsOf, type BurstTexture, type MomentAt, type MomentId, type MomentSpawn } from '../effects';
 import { FightWordLayer, type FightWordPoint } from '../fight-word-layer';
 import { FoeBarLayer, type FoeBarPoint } from '../foe-bar-layer';
-import { TOO_DARK, type FireStage, feedTooLate, fireName, fireSpot, fireStage, holdsKindling, readable, woodToFeed } from '../fires';
+import { FIRE_RISE, FIRE_SHARE, TOO_DARK, type FireStage, feedTooLate, fireName, fireSpot, fireStage, holdsKindling, readable, woodToFeed } from '../fires';
 import { BASE_FRAME, bareSheet, isBaseFigure, restSheet, walkLookSheet } from '../figure-base';
 import { emptySlots, slotContent } from '../places';
 import { EDGE_PX } from '../pathedge';
@@ -295,8 +295,8 @@ interface Fire {
 }
 
 /** The burning look of a fire prop, from the base kit, and the cold look of the fire the player kindles. */
-/** The pack's camp fire is 40 art px wide and the kit's lit hearth shows about 48: the fit that makes the two stand as wide (effects.ts). */
-const CAMPFIRE_FIT = 1.2;
+/** The pack's camp fire is 40 art px wide and the kit's ring 51 (`FIRE_SHARE` of 64): the fit that makes the two stand as wide (effects.ts). */
+const CAMPFIRE_FIT = (64 * FIRE_SHARE) / 40;
 const FIRE_LIT_SPRITE = 'core/base-kit:props/campfire_lit';
 const FIRE_UNLIT_SPRITE = 'core/base-kit:props/campfire_unlit';
 /** A flame's frame time: the kit's three frames while the fire is full. */
@@ -1613,7 +1613,7 @@ export class WorldScene extends Phaser.Scene {
       this.cycles.push(cycle);
     }
     const flame = this.add
-      .image(spr.x, spr.y - 3, 'fx-flame')
+      .image(spr.x, spr.y - FIRE_RISE.flame, 'fx-flame')
       .setOrigin(0.5, 1)
       .setDepth(depth + 0.01)
       .setVisible(false);
@@ -1621,7 +1621,7 @@ export class WorldScene extends Phaser.Scene {
     // three tiles wide: the safe ring, and no bigger
     const ring = ((this.b.params.fire.safe_tiles * 2 + 1) * T) / 48;
     const nightLight = this.add
-      .image(spr.x, spr.y - 4, 'fx-firelight')
+      .image(spr.x, spr.y - FIRE_RISE.light, 'fx-firelight')
       .setBlendMode(Phaser.BlendModes.NORMAL)
       .setScale(ring)
       .setDepth(DEPTH.shade + 0.5)
@@ -1629,9 +1629,9 @@ export class WorldScene extends Phaser.Scene {
     let glow: Glow | undefined;
     // the light pools on the ground around the fire, not over the flame: in the light layer, or as a glow in a valley without it. A painted land's night
     // pool lights every fire's ground itself (`fireLights`), and the layer's disc would lie over the flame, which stands at its own row there
-    const light = this.light?.add({ kind: 'fire', x: spr.x, y: spr.y - 4, on: false, ...(app.painted && { ground: false }) });
+    const light = this.light?.add({ kind: 'fire', x: spr.x, y: spr.y - FIRE_RISE.light, on: false, ...(app.painted && { ground: false }) });
     if (RICH.light && !light) {
-      glow = this.glow(spr.x, spr.y - 4, false, 'fx-firelight', ring * 0.72);
+      glow = this.glow(spr.x, spr.y - FIRE_RISE.light, false, 'fx-firelight', ring * 0.72);
       this.glows.push(glow);
     }
     let sparks: Emitter | undefined;
@@ -1639,7 +1639,7 @@ export class WorldScene extends Phaser.Scene {
     let pop: Emitter | undefined;
     if (RICH.motion) {
       sparks = this.add
-        .particles(spr.x, spr.y - 6, 'fx-spark', {
+        .particles(spr.x, spr.y - FIRE_RISE.sparks, 'fx-spark', {
           speedY: { min: -16, max: -6 },
           speedX: { min: -4, max: 4 },
           lifespan: { min: 450, max: 900 },
@@ -1667,7 +1667,7 @@ export class WorldScene extends Phaser.Scene {
         });
         // and now and then a spark pops, quick and bright
         pop = this.add
-          .particles(spr.x, spr.y - 7, 'fx-spark', {
+          .particles(spr.x, spr.y - FIRE_RISE.pop, 'fx-spark', {
             speedY: { min: -46, max: -26 },
             speedX: { min: -18, max: 18 },
             gravityY: 40,
@@ -1679,7 +1679,7 @@ export class WorldScene extends Phaser.Scene {
           })
           .setDepth(depth + 0.03);
       }
-      smoke = this.smokePuffs(spr.x, spr.y - 12, depth + 0.005, {
+      smoke = this.smokePuffs(spr.x, spr.y - FIRE_RISE.smoke, depth + 0.005, {
         speedY: { min: -9, max: -4 },
         speedX: { min: -3, max: 3 },
         lifespan: { min: 2200, max: 3800 },
@@ -1806,11 +1806,15 @@ export class WorldScene extends Phaser.Scene {
     const maps = app.painted?.baseMode && this.pool && spr.visible && night && !this.noKitNormals ? (this.normals ??= new NormalMaps(this.textures, this.b.sprites)).of(spr.texture.key) : undefined;
     // by day a fire is not shaded by the sun: its flame is a light, and it shows as drawn (218 by day had dropped to 171 under the sun, 4b)
     if (!maps?.glow) {
-      if (this.firesLit.delete(spr)) spr.setLighting(false);
+      if (this.firesLit.delete(spr)) {
+        spr.setLighting(false);
+        this.pool?.invalidateSheetLighting(spr.texture.key);
+      }
       return false;
     }
     if (!spr.lighting) {
       spr.setLighting(true);
+      this.pool?.invalidateSheetLighting(spr.texture.key);
       this.firesLit.add(spr);
       // it stands under the pool from now: listed at once as a caster, not after the kit's list is next made (the pool would lift it as ground till then)
       this.kitInView = undefined;
@@ -1858,8 +1862,8 @@ export class WorldScene extends Phaser.Scene {
       setRel(f.spr.setAlpha(1), full ? (stage === 'full' ? 1 : 0.9) : 1);
       // at night the fire itself, its flame and its sparks are lifted over the shade, so the light has a source
       const nightFull = night && full;
-      const sx = nightFull ? (stage === 'full' ? 1.2 : 1.1) : 1;
-      const sy = nightFull ? (stage === 'full' ? 0.85 : 0.72) : l.scale;
+      const sx = FIRE_SHARE * (nightFull ? (stage === 'full' ? 1.2 : 1.1) : 1);
+      const sy = FIRE_SHARE * (nightFull ? (stage === 'full' ? 0.85 : 0.72) : l.scale);
       f.flame.setVisible(drawn);
       f.flame.setAlpha(l.alpha).setScale(sx, sy);
       f.baseX = sx;
@@ -1926,7 +1930,7 @@ export class WorldScene extends Phaser.Scene {
       sprite: f.spr.texture.key,
       burning: f.stage !== 'out',
       alpha: drawn ? f.flame.alpha : f.spr.alpha,
-      scale: drawn ? f.baseY : f.spr.scaleX / baseOf(f.spr),
+      scale: drawn ? f.baseY / FIRE_SHARE : f.spr.scaleX / baseOf(f.spr),
       stage: f.stage,
     };
   }
@@ -2177,7 +2181,7 @@ export class WorldScene extends Phaser.Scene {
       if (c.slot !== 'fire') continue;
       if (RICH.motion) {
         const embers = this.add
-          .particles(cx, bottom - 10, 'fx-spark', {
+          .particles(cx, bottom - 10 * FIRE_SHARE, 'fx-spark', {
             speedY: { min: -14, max: -5 },
             speedX: { min: -4, max: 4 },
             lifespan: { min: 400, max: 800 },
@@ -2191,11 +2195,11 @@ export class WorldScene extends Phaser.Scene {
         this.embers.set(id, embers);
       }
       if (RICH.light) {
-        const glow = this.glow(cx, bottom - 8, false);
+        const glow = this.glow(cx, bottom - 8 * FIRE_SHARE, false);
         this.glows.push(glow);
         this.campGlows.set(id, glow);
       }
-      const light = app.painted ? this.light?.add({ kind: 'fire', x: cx, y: bottom - 4, on: false, ground: false }) : undefined;
+      const light = app.painted ? this.light?.add({ kind: 'fire', x: cx, y: bottom - FIRE_RISE.light, on: false, ground: false }) : undefined;
       if (light) this.campLights.set(id, light);
     }
   }
@@ -3665,8 +3669,8 @@ export class WorldScene extends Phaser.Scene {
         );
         f.flame.x = f.spr.x + 0.6 * Math.sin(time / 210 + f.phase) + wind * 1.6;
         // new smoke and embers leave the fire a little downwind, so the flame's lean and the drift agree
-        f.smoke?.setPosition(f.spr.x + wind * 1.5, f.spr.y - 12);
-        f.sparks?.setPosition(f.spr.x + wind * 1.2, f.spr.y - 6);
+        f.smoke?.setPosition(f.spr.x + wind * 1.5, f.spr.y - FIRE_RISE.smoke);
+        f.sparks?.setPosition(f.spr.x + wind * 1.2, f.spr.y - FIRE_RISE.sparks);
       }
     }
     this.breatheFires(time);
@@ -4236,7 +4240,7 @@ export class WorldScene extends Phaser.Scene {
       if (time < f.nextPop) continue;
       f.popN = 1 + Math.floor(f.rng() * 3);
       f.popSeq++;
-      f.pop.setPosition(f.spr.x, f.spr.y - 7).explode(f.popN);
+      f.pop.setPosition(f.spr.x, f.spr.y - FIRE_RISE.pop).explode(f.popN);
       f.nextPop = time + sparkGap(this.flicker, f.rng);
     }
     // the crackle breathes on a short beat, not every frame
@@ -5214,11 +5218,11 @@ export class WorldScene extends Phaser.Scene {
     let seed = 21;
     for (const f of this.fires.values()) {
       if (!f.spr.visible || f.stage === 'out') continue;
-      out.push({ x: f.spr.x, y: f.spr.y - 4, kind: 'fire', seed: seed++, share: STAGE_LOOK[f.stage].glow / STAGE_LOOK.full.glow });
+      out.push({ x: f.spr.x, y: f.spr.y - FIRE_RISE.light, kind: 'fire', seed: seed++, share: STAGE_LOOK[f.stage].glow / STAGE_LOOK.full.glow });
     }
     for (const [id, spr] of this.campArt) {
       if (this.b.camps[id]?.slot !== 'fire' || !s.state.player.camp.includes(id)) continue;
-      out.push({ x: spr.x, y: spr.y - 4, kind: 'fire', seed: seed++ });
+      out.push({ x: spr.x, y: spr.y - FIRE_RISE.light, kind: 'fire', seed: seed++ });
     }
     return out;
   }
