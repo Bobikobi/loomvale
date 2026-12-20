@@ -1033,29 +1033,21 @@
     },
     "props": [
       {
-        "sprite": "core/base-kit:props/sign_hanging",
+        "id": "core/town-sign",
+        "sprite": "core/base-kit:props/sign_town",
         "w": 1,
         "h": 1,
         "solid": true,
-        "sign": "core/old-bridge",
-        "x": 6,
-        "y": 5
+        "sign": "core/town-square",
+        "x": 23,
+        "y": 4
       },
       {
-        "sprite": "core/base-kit:props/sign_hanging_r",
+        "id": "core/town-sign-board",
+        "sprite": "core/base-kit:props/sign_town_board",
         "w": 1,
         "h": 1,
-        "solid": true,
-        "sign": "core/elder-house",
-        "x": 14,
-        "y": 3
-      },
-      {
-        "sprite": "core/base-kit:props/sign_hanging",
-        "w": 1,
-        "h": 1,
-        "solid": true,
-        "sign": "core/town-edge",
+        "solid": false,
         "x": 23,
         "y": 4
       },
@@ -2778,7 +2770,8 @@
         "x": 17,
         "y": 1,
         "w": 2,
-        "h": 2
+        "h": 2,
+        "description": "The town. Elder Maru lives in the house at its west end, and Pell's shop buys what you find."
       },
       {
         "id": "core/elder-house",
