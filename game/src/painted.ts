@@ -71,7 +71,7 @@ import { FALLOFF, sunAt, sunTableOf, type Sun } from './cast';
 import { DAY_LIGHT, dayLit, daySun, dayWeight, wallOffset } from './day-light';
 import { type Rests, cutLip, hearthAlpha, hearthSpot, lostRests, parseRests, restOf, paintsProp, sunkPieces } from './painted-rests';
 import { clusterRects, standingReach, standingRegionSteps, type Rect, type RegionBuffers, type Standing } from './standing';
-import { type Stands, parseStands } from './painted-stand';
+import { type Stands, castlessBoxes, parseStands } from './painted-stand';
 import { PaintedStand } from './painted-stand-draw';
 import { decodeFootLine, footLineOk, type FootLine, type SheetPixels } from './painted-depth';
 import { coloursNear, type CasterView, type SheetMaps } from './pool-casters';
@@ -292,7 +292,7 @@ interface WorldShape extends Phaser.Scene {
   readonly room: unknown;
   lights: Phaser.GameObjects.LightsManager;
   cast?: {
-    add(image: Phaser.GameObjects.Image | Phaser.GameObjects.Sprite, layer: 'under' | 'standing', mode: 'drawn' | 'rest' | 'moving', body?: boolean, rest?: import('./cast').Rest): unknown;
+    add(image: Phaser.GameObjects.Image | Phaser.GameObjects.Sprite, layer: 'under' | 'standing', mode: 'drawn' | 'rest' | 'moving', body?: boolean, rest?: import('./cast').Rest): { castless?: readonly import('./cast').CastBox[] };
     multiply?: { tint: number; blur: number; lift?: import('./cast-layer').ShadowLift; day?: (minute: number) => number };
     /** the one flat shadow of 20.10, for a measure's before (`hold=flatcast`) */
     flat: boolean;
@@ -2018,6 +2018,19 @@ export class PaintedMount {
   setStand(raw: unknown): void {
     this.stands = parseStands(raw, this.scene.id);
     if (raw && !this.stands) console.warn(`painted: ${this.scene.id}'s stand file was refused, its pieces are drawn whole`);
+  }
+
+  /** the boxes of a piece's parts that cast nothing (painted-stand.ts castlessBoxes), by picture; read once, none for a leaning piece (its frame is a sheared copy) */
+  private castlessKept = new Map<number, { castless?: [number, number, number, number][] }>();
+  private castlessOf(pic: number): { castless?: [number, number, number, number][] } {
+    let got = this.castlessKept.get(pic);
+    if (!got) {
+      const id = pieceOf(this.pictureIds, pic);
+      const boxes = castlessBoxes(id === undefined ? undefined : this.stands?.pieces[id]);
+      got = boxes.length ? { castless: boxes } : {};
+      this.castlessKept.set(pic, got);
+    }
+    return got;
   }
 
   /** The pieces the stand file names (by id, through the pieces file) drawn row by row; a swaying piece is left whole. Once the pieces' sprites exist. */
@@ -3962,7 +3975,7 @@ export class PaintedMount {
       const bh = o.h / ART;
       if (bx + bw <= view.x || bx >= view.right || by + bh <= view.y || by >= view.bottom) continue;
       // the sprites are made in the order of the scene's objects, so a sprite's place is its piece's
-      out.push({ spr, i: k, view: { bx, by, bw, bh, cutX: 0, cutY: 0, cutW: o.w, cutH: o.h, flipX: false, footY: oy + (o.fy + 1) / ART }, coverFrom: this.stand?.depthOf(o.i) ?? spr.depth });
+      out.push({ spr, i: k, view: { bx, by, bw, bh, cutX: 0, cutY: 0, cutW: o.w, cutH: o.h, flipX: false, footY: oy + (o.fy + 1) / ART, ...this.castlessOf(o.i) }, coverFrom: this.stand?.depthOf(o.i) ?? spr.depth });
     }
     return out;
   }
@@ -4042,7 +4055,9 @@ export class PaintedMount {
     this.sprites.forEach((spr, k) => {
       if (this.massOf(this.spriteObj[k]!)) return;
       // a fallen log lies along the ground and a half-buried stone is sunk in it (the land's rests): their shadows hug them (L15, L16)
-      cast.add(spr, 'standing', leaning.has(spr) ? 'rest' : 'drawn', false, restOf(this.rests, this.pictureIds, this.spriteObj[k]!.i));
+      const made = cast.add(spr, 'standing', leaning.has(spr) ? 'rest' : 'drawn', false, restOf(this.rests, this.pictureIds, this.spriteObj[k]!.i));
+      const less = pieceLean(this.spriteObj[k]!) === 0 ? this.castlessOf(this.spriteObj[k]!.i).castless : undefined;
+      if (less) made.castless = less;
     });
     this.woods?.sprites.forEach((spr) => cast.add(spr, 'standing', 'drawn'));
     if (this.animal) cast.add(this.animal, 'standing', 'moving');
@@ -4068,6 +4083,7 @@ export class PaintedMount {
       o.setLighting(true);
       this.bark?.dress(o);
       if (o.texture.key.endsWith('props/tree_oak')) this.woods?.shadeKit(o);
+      else if (/props\/standing_stone$/.test(o.texture.key.replace(/^(?:stone:|bark\d+:)+/, ''))) this.woods?.shadeStone(o);
       if (/props\/(tree_oak|dead_tree)$/.test(o.texture.key)) this.kitTrees.push(o);
     }
     this.stepSeats(true);

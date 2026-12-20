@@ -4,15 +4,16 @@
  * one sheet pixel at `KIT_ART_PX` (1) of an art pixel, as many device pixels as the painting's own pixel (game/src/view.ts frameRule); a person's body (the human, elf and skeleton sheets) at `BODY_ART_PX` (50/67) of that since 16.12. A clip's own fit comes on top.
  * Until 06.12 this step reduced each sheet by area to the figure's height (50/67 = 0.746) at bundle time, which kept 24-45 % of the library's one-pixel detail (task#005).
  *
- * The hand-cut objects (`CAST_OBJECT_ART_H` in contact.ts) keep the size they had: their factor is the height they are cut to over the tallest drawing of their sheet, read here
+ * The hand-cut objects (`CAST_OBJECT_ART_H` in object-sizes.ts) stand at a size of their own, held to the figure's: their factor is the height they are cut to over the tallest drawing of their sheet, read here
  * from the PNG; they are not whole blocks of device pixels (the owner's question of 06.12). Everything a sheet carries in its own pixels (anchors, hand and head points, frame
  * sizes) stays as it is, and the engine reads it through the density; only a stride's or a clip's travel, which the engine reads in art pixels, is carried by the factor.
  *
  * Pure parts are tested alone (tools/test/cast-scale.test.ts); `buildCast` reads the kit files `pnpm bundle` has copied (the hand-cut ones only) and returns the overlay.
  */
 import { join } from 'node:path';
-import { BODY_ART_PX, CAST_OBJECT_ART_H, GROUND_FIND, KIT_ART_PX, isBodyPath, isCreaturePath, townPersonFactor } from '../../../game/src/contact';
+import { BODY_ART_PX, GROUND_FIND, KIT_ART_PX, isBodyPath, isCreaturePath } from '../../../game/src/contact';
 import { readPng } from '../pngcache';
+import { artHeightOf, townPersonFactor } from './object-sizes';
 
 /** the one factor: art pixels per native sheet pixel (contact.ts KIT_ART_PX) */
 export const CAST_SCALE = KIT_ART_PX;
@@ -98,7 +99,7 @@ export function inCast(ref: string, s: Pick<CastSprite, 'density'>): boolean {
 }
 
 /** The height a hand-cut object is cut to (`core/base-kit:props/sign` is looked up as `props/sign`), or undefined for one that follows the kit's factor. */
-export const cutHeightOf = (ref: string): number | undefined => CAST_OBJECT_ART_H[pathOf(ref)];
+export const cutHeightOf = (ref: string): number | undefined => artHeightOf(pathOf(ref));
 
 /** The overlay entry of one sprite shown at `factor` art pixels a sheet pixel. */
 export function overlayOf(s: CastSprite, factor: number): CastOverlay {

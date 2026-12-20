@@ -33,6 +33,11 @@ const withLines = trunkDiscsOf([...scene.feet, ...blockFeet(blocks)], O, O);
 const DIRS: readonly (readonly [number, number])[] = [[1, 0], [1, 1], [0, 1], [-1, 1], [-1, 0], [-1, -1], [0, -1], [1, -1]];
 const DT = 1000 / 60;
 type P = [number, number];
+/** What the walk tests did not judge, counted so a later line cannot pass by being skipped (the last describe bounds each count). */
+const tally = {
+  zeroWalkLines: [] as string[],
+  slide: { candidates: 0, inside: 0, corner: 0, narrow: 0, scene: 0, late: 0, judged: 0 },
+};
 
 /** a body's point, in the world's art px, for drawn feet at scene px (x, y) */
 const bodyAt = (x: number, y: number): P => [x + O * ART_PX, y - FOOT_DRAWN + O * ART_PX];
@@ -126,6 +131,7 @@ describe('a held direction never takes her feet across a line', () => {
     }
     // a line in open ground is walked from many starts; one inside rock, water or beside other feet has few free starts, and the floor scales with it
     if (walks === 0) {
+      tally.zeroWalkLines.push(line.id);
       // no free start at 14 or 30 px: the line stands where she cannot stand without it (rock, water, another foot), and she has nowhere to meet it from
       let freeAround = 0;
       for (const [fx, fy] of chainOf(line)) for (let dx = -34; dx <= 34; dx += 4) for (let dy = -34; dy <= 34; dy += 4) if (Math.hypot(dx, dy) > 10 && boxFree(...bodyAt(fx + dx, fy + dy), open, withLines)) freeAround++;
@@ -256,38 +262,44 @@ describe('sliding along a line', () => {
         const sy = a[1] + uy * 6 + side * ny * (BLOCK_RADIUS + FOOT_RADIUS + 3);
         const [bx, by] = bodyAt(sx, sy);
         if (!boxFree(bx, by, open, withLines)) continue;
-        // a start inside a closed line is not ground she can reach, and a start in the wedge of a sharp corner (another segment of the
-        // line is nearer than this one's own offset) is a dead end by its shape: neither is a place to slide from
-        if (line.closed && insidePoly([sx, sy], line.pts as P[])) continue;
-        const own = BLOCK_RADIUS + FOOT_RADIUS + 3;
-        const wedge = segments(line.pts as P[], line.closed).some(([c, d]) => c !== a && d !== b && distSeg([sx, sy], c, d) < own * 1.6);
-        if (wedge) continue;
+        tally.slide.candidates++;
+        // a start inside a closed line is not ground she can reach, and is not a place to slide from
+        if (line.closed && insidePoly([sx, sy], line.pts as P[])) { tally.slide.inside++; continue; }
         // a start in a channel too narrow for her body (the far side is shut within a body's width) is a slot between two walls: she may stop there
         const far = BLOCK_RADIUS + FOOT_RADIUS + 3 + 2 * FOOT_RADIUS + 4;
-        if (!boxFree(...bodyAt(a[0] + ux * 6 + side * nx * far, a[1] + uy * 6 + side * ny * far), open, withLines)) continue;
+        if (!boxFree(...bodyAt(a[0] + ux * 6 + side * nx * far, a[1] + uy * 6 + side * ny * far), open, withLines)) { tally.slide.narrow++; continue; }
         // a run she cannot keep up even without the lines (a scene wall a little way on, a cliff) is the scene's dead end, not this line's
         const bare = new Walker();
         bare.x = bx;
         bare.y = by;
-        for (let f = 0; f < 30; f++) bare.frame(dir, DT, LIGHT_STEP_MS, open, without);
+        for (let f = 0; f < 8; f++) bare.frame(dir, DT, LIGHT_STEP_MS, open, without);
         const [bmx, bmy] = [bare.x, bare.y];
-        for (let f = 0; f < 30; f++) bare.frame(dir, DT, LIGHT_STEP_MS, open, without);
-        if (Math.hypot(bare.x - bmx, bare.y - bmy) < 0.2 * ((ART_PX * 30 * DT) / LIGHT_STEP_MS)) continue;
+        for (let f = 0; f < 12; f++) bare.frame(dir, DT, LIGHT_STEP_MS, open, without);
+        if (Math.hypot(bare.x - bmx, bare.y - bmy) < 0.2 * ((ART_PX * 12 * DT) / LIGHT_STEP_MS)) { tally.slide.scene++; continue; }
         const w = new Walker();
         w.x = bx;
         w.y = by;
-        for (let f = 0; f < 30; f++) w.frame(dir, DT, LIGHT_STEP_MS, open, withLines);
+        // 8 frames to leave the start and meet the line, then 12 frames judged: a short line is not walked past before the end of them
+        for (let f = 0; f < 8; f++) w.frame(dir, DT, LIGHT_STEP_MS, open, withLines);
         const [mx, my] = [w.x, w.y];
-        for (let f = 0; f < 30; f++) w.frame(dir, DT, LIGHT_STEP_MS, open, withLines);
+        for (let f = 0; f < 12; f++) w.frame(dir, DT, LIGHT_STEP_MS, open, withLines);
         const moved = Math.hypot(w.x - mx, w.y - my);
-        const pace = (ART_PX * 30 * DT) / LIGHT_STEP_MS;
+        const pace = (ART_PX * 12 * DT) / LIGHT_STEP_MS;
         const free = new Walker();
         free.x = mx;
         free.y = my;
         // only judge the run if she is still within the line's length: past its end she is free anyway
         const [fx, fy] = feetOf(w);
         const t = ((fx - a[0]) * ux + (fy - a[1]) * uy) / len;
-        if (t < 0.05 || t > 0.95) continue;
+        if (t < 0.05 || t > 0.95) { tally.slide.late++; continue; }
+        tally.slide.judged++;
+        if (moved < 0.2 * pace) {
+          // stopped by another segment of the same line (the inside of a sharp bend, a wedge by its shape) is a corner, not a snag on this segment
+          const reach = (BLOCK_RADIUS + FOOT_RADIUS + 3) * 1.2;
+          // only a SHARP bend is a corner (the other segment turns more than 60 degrees from this one): a shallow joint is part of the same wall and a stop at it is a snag
+          const sharp = ([c, d]: [P, P]): boolean => Math.abs(((d[0] - c[0]) * ux + (d[1] - c[1]) * uy) / (Math.hypot(d[0] - c[0], d[1] - c[1]) || 1)) < 0.5;
+          if (segments(line.pts as P[], line.closed).some((seg) => seg[0] !== a && sharp(seg) && distSeg([fx, fy], seg[0], seg[1]) < reach)) { tally.slide.corner++; continue; }
+        }
         if (moved < 0.2 * pace) stuck.push(`${line.id} ${a.map((v) => v.toFixed(0))} dir ${dir} side ${side}: ${moved.toFixed(1)} of ${pace.toFixed(1)}`);
       }
     }
@@ -365,5 +377,21 @@ describe('what she uses beside a line she can still use', () => {
       const [cx, cy] = [(t.x - O) * ART_PX, (t.y - O) * ART_PX];
       for (const [fx, fy] of feet) expect(Math.abs(fx - cx - 32) < 32 && Math.abs(fy - cy - 32) < 32 && (t.what.startsWith('prop') || t.what.startsWith('stone')), `${t.what} ${t.x},${t.y} on a foot`).toBe(false);
     }
+  });
+});
+
+describe('what the walk tests left unjudged', () => {
+  // Counted in the tests above (they run first, in this file's order; filtered out, there is nothing to bound). Measured 20.12: 2 zero-walk lines; of 40 sliding starts
+  // 13 judged (1 of them a corner stop), 8 exempt (3 inside a ring, 5 in a narrow channel), 19 past the line's end. The bounds are the measured values: a new line that
+  // passes by being skipped moves one of them, and raising one is a decision to be written down, not a retry.
+  test('no more lines than the two columns get no crossing walk, and the sliding bar keeps judging', () => {
+    if (tally.slide.candidates === 0) return;
+    expect(tally.zeroWalkLines.length, `lines with no walk: ${tally.zeroWalkLines.join(', ')}`).toBeLessThanOrEqual(2);
+    const { candidates, judged, inside, corner, narrow, scene, late } = tally.slide;
+    expect(candidates).toBeGreaterThanOrEqual(40);
+    expect(judged, `of ${candidates} sliding starts: ${inside} inside a ring, ${narrow} in a narrow channel, ${scene} at the scene's dead end, ${late} past the line's end; ${judged} judged, ${corner} of them stopped at a corner`).toBeGreaterThanOrEqual(13);
+    expect(inside + narrow + scene).toBeLessThanOrEqual(8);
+    expect(corner).toBeLessThanOrEqual(2);
+    expect(late).toBeLessThanOrEqual(19);
   });
 });

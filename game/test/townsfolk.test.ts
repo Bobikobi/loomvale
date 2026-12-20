@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { townPersonFactor } from '../src/contact';
+import { townPersonFactor } from '../../tools/src/kit/object-sizes';
 import { ALONE, FRAME_MS, TURN, aliveWith, newMind, personOf, sheetPath, step, viewToward, PEOPLE, type Look, type Sheets, type View } from '../src/townsfolk';
 
 /** A kit that holds the named sheets (`idle_front`, `shift_front` ...), each of `frames` frames. */

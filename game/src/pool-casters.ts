@@ -7,7 +7,7 @@
  * body (CASTER_LIGHT). The pool (painted-pool.ts) turns the share into each light's colour and lays the caster over its map after the ground's pools, so a body never
  * refills a light's box: only its own rectangle is worked.
  */
-import { FALLOFF, type Sun, bandOf, maskOfAlpha, shadowOf } from './cast';
+import { type CastBox, FALLOFF, type Sun, bandOf, maskOfAlpha, shadowOf } from './cast';
 import type { GradeTop } from './grade-shader';
 import { SHARE_STEPS, composeShadows } from './her-shadow';
 import { SQUASH } from './ring';
@@ -103,6 +103,8 @@ export interface CasterView {
   groundX?: number;
   /** a piece lying on the ground (a fire's ring of stones), not standing up from its feet: up the picture is further north on the ground, and a light stands over it (`shadeOf`) */
   lying?: boolean;
+  /** the boxes (the piece's own px) of its parts that cast no shade and no contact (painted-stand.ts, cast: false): drawn and lit as ever */
+  castless?: readonly CastBox[];
 }
 
 /**
@@ -139,6 +141,8 @@ export interface CasterRaster {
   w: number;
   h: number;
   foot: number;
+  /** the texels of the parts that cast nothing (CasterView.castless), 1 each; undefined when the whole body casts */
+  noCast?: Uint8Array;
   mask: Uint8Array;
   n: Float32Array;
   cx: number;
@@ -197,6 +201,7 @@ export function rasterCaster(v: CasterView, maps: SheetMaps, art: number, ox: nu
   r.h = h;
   r.foot = Math.round((v.footY - oy) * art);
   r.lying = v.lying === true;
+  r.noCast = v.castless?.length ? new Uint8Array(size) : undefined;
   r.mask.fill(0, 0, size);
   const cIdx = maps.colours?.idx;
   const cPal = maps.colours?.pal;
@@ -253,6 +258,7 @@ export function rasterCaster(v: CasterView, maps: SheetMaps, art: number, ox: nu
       const q = (ny * maps.nw + nx) * 4;
       const k = j * w + i;
       r.mask[k] = 1;
+      if (r.noCast && v.castless!.some((b) => px - v.cutX >= b[0] && px - v.cutX <= b[2] && py - v.cutY >= b[1] && py - v.cutY <= b[3])) r.noCast[k] = 1;
       if (r.glow) r.glow[k] = maps.glow![at]!;
       if (r.glass) r.glass[k] = maps.glass![at]!;
       const sx = maps.normal[q]! / 127.5 - 1;
@@ -963,13 +969,15 @@ export interface ContactFoot {
   low: number;
 }
 
-export function contactFoot(r: Pick<CasterRaster, 'w' | 'h' | 'lying' | 'count'>, mask: Uint8Array): ContactFoot | undefined {
+export function contactFoot(r: Pick<CasterRaster, 'w' | 'h' | 'lying' | 'count' | 'noCast'>, mask: Uint8Array): ContactFoot | undefined {
   if (r.lying || !r.count) return undefined;
   const foot = new Int16Array(r.w);
   let low = -1;
+  // a texel of a part that casts nothing is not a foot
+  const nc = r.noCast;
   for (let i = 0; i < r.w; i++) {
     let j = r.h - 1;
-    while (j >= 0 && !mask[j * r.w + i]) j--;
+    while (j >= 0 && (!mask[j * r.w + i] || nc?.[j * r.w + i])) j--;
     foot[i] = j;
     if (j > low) low = j;
   }

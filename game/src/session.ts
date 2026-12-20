@@ -330,8 +330,10 @@ export class Session implements GameSession {
     session.tail = file.tail.slice(-TAIL);
     const kept = file.opening;
     // an opening kept before kernel 0.20 holds a 32-bit seed and was played under the old draw: no replay can
-    // land on it now, so it is let go and the sign-up starts the account fresh, as it would have anyway
-    if (kept && isSeed(kept.seed) && Array.isArray(kept.log) && state.content === file.content) {
+    // land on it now, so it is let go and the sign-up starts the account fresh, as it would have anyway.
+    // A release that changed the content is no reason to let it go: the server plays the log under its own content
+    // and starts the account fresh, with its reason, when that does not land on the phone's state (DECISIONS 2026-12-20)
+    if (kept && isSeed(kept.seed) && Array.isArray(kept.log)) {
       session.opening = { seed: kept.seed, log: kept.log, full: kept.full === true };
     }
     const walkable = makeWalkable(bundle, kitFeet);

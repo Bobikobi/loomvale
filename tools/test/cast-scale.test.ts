@@ -5,11 +5,12 @@ import { fileURLToPath } from 'node:url';
 
 import { describe, expect, test } from 'vitest';
 
-import { BODY_ART_PX, CAST_OBJECT_ART_H, FIGURE_ART_H, FIGURE_DRAWN_ART_H, FIGURE_NATIVE_ART_H, KIT_ART_PX, isBodyPath, isCreaturePath, isFigurePath } from '../../game/src/contact.js';
+import { BODY_ART_PX, FIGURE_ART_H, FIGURE_DRAWN_ART_H, FIGURE_NATIVE_ART_H, KIT_ART_PX, isBodyPath, isCreaturePath, isFigurePath } from '../../game/src/contact.js';
 import { castScaled, SMALL_PEOPLE_ROWS, smallPersonFit } from '../../game/src/painted-scale.js';
 import { DRAW_STEP } from '../../game/src/view.js';
 import { readPng } from '../src/pngcache.js';
 import { buildCast, CAST_SCALE, cutHeightOf, densityFor, factorOf, inCast, opaqueHeight, opaqueWidth, overlayOf, type CastSprite } from '../src/kit/cast-scale.js';
+import { CAST_OBJECT_ART_H } from '../src/kit/object-sizes.js';
 
 /** the cast step's overlay for one kit sheet copied into a fresh public folder */
 function castOne(ref: string, url: string, s: Omit<CastSprite, 'url'>): ReturnType<typeof buildCast>['overlay'][string] {
@@ -99,7 +100,7 @@ describe('a kit picture is never reduced again on a painted land', () => {
   });
 });
 
-describe('the hand-cut objects keep the size they had (the owner\'s sizes of 30.11)', () => {
+describe('the hand-set objects stand at their row of object-sizes.ts', () => {
   test('the tallest drawing of a sheet is its opaque height, and the cut objects are named by path', () => {
     const src = { width: 32, height: 32, data: new Uint8Array(32 * 32 * 4) };
     for (let y = 10; y < 30; y++) src.data.set([1, 2, 3, 255], (y * 32 + 5) * 4);
@@ -108,7 +109,7 @@ describe('the hand-cut objects keep the size they had (the owner\'s sizes of 30.
     expect(cutHeightOf('core/base-kit:props/sign')).toBe(32);
     expect(cutHeightOf('core/base-kit:props/tree_oak')).toBe(104);
     expect(cutHeightOf('ceosisrael/base-kit:props/fig_bush')).toBe(50);
-    expect(cutHeightOf('core/base-kit:props/herb_plant')).toBeUndefined();
+    expect(cutHeightOf('core/base-kit:items/apple')).toBeUndefined();
   });
   test.each([['tree_oak', 104], ['broken_statue', 114.75], ['lantern_post', 78], ['sign_hanging', 73]])('%s stands %i art px: its tallest drawing times its factor', (name, height) => {
     const url = `kit/core/props/${name}.png`;
@@ -132,18 +133,6 @@ describe('the hand-cut object table', () => {
       const png = readPng(`${kitDir}${s!.file}`);
       expect(target, path).toBeLessThanOrEqual(opaqueHeight(png, s!.w, s!.h, s!.cols ?? s!.frames ?? 1, s!.frames ?? 1));
     }
-  });
-});
-
-describe('the rubble heap and the camp fires follow the kit\'s factor', () => {
-  test('no row of the table sets them', () => {
-    for (const name of ['rubble', 'campfire_lit', 'campfire_unlit']) expect(CAST_OBJECT_ART_H[`props/${name}`]).toBeUndefined();
-  });
-  test.each(['campfire_lit', 'campfire_unlit'])('%s stands at its drawn rows, one to one (07.12; 43 and 38 art px at 3/4)', (name) => {
-    const url = `kit/core/props/${name}.png`;
-    const png = readPng(fileURLToPath(new URL(`../../content/${url}`, import.meta.url)));
-    const o = castOne(`core/base-kit:props/${name}`, url, { w: 64, h: 64, frames: 1, density: 4 });
-    expect((opaqueHeight(png, 64, 64, 1, 1) * 4) / o.density).toBe(opaqueHeight(png, 64, 64, 1, 1));
   });
 });
 
