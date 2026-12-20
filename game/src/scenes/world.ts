@@ -5284,7 +5284,6 @@ export class WorldScene extends Phaser.Scene {
    * map is here (`askNormals`), back to front.
    */
   private poolCasters(lights: readonly PoolLight[]): PoolCaster[] {
-    this.beginCovers();
     const n = (this.normals ??= new NormalMaps(this.textures, this.b.sprites));
     const view = this.cameras.main.worldView;
     const bodies: (CasterBody & { spr: Phaser.GameObjects.Image | Phaser.GameObjects.Sprite; maps: SheetMaps; b: Phaser.Geom.Rectangle })[] = [];
@@ -5353,7 +5352,7 @@ export class WorldScene extends Phaser.Scene {
   /** The records of the covers listed already, by sprite: what a cover was made from and the record it gave, so a cover that is unchanged is not made again (coversOf). */
   private readonly coverMade = new WeakMap<Phaser.GameObjects.Image | Phaser.GameObjects.Sprite, { fr: Phaser.Textures.Frame; key: string; flip: boolean; bx: number; by: number; bw: number; bh: number; cover: CasterCover & { key: string } }>();
   /** What coversOf did, for a measure: asks, covers made new, covers kept; and the proof switch's checks of the kept ones (each made again the long way and compared). */
-  readonly coverCounts = { calls: 0, made: 0, kept: 0, checked: 0, wrong: 0, relists: 0, scanned: 0, nearRead: 0, same: 0, sameKey: 0, listed: 0, tabled: 0, checkedNear: 0 };
+  readonly coverCounts = { calls: 0, made: 0, kept: 0, checked: 0, wrong: 0, relists: 0, scanned: 0, nearRead: 0, same: 0, sameKey: 0, listed: 0 };
   /** a measure's record of the last covers each body was given, to count the calls that give the same ones again (coverCounts.same) */
   private readonly coverLast = new WeakMap<object, readonly object[]>();
   verifyCovers = false;
@@ -5383,63 +5382,6 @@ export class WorldScene extends Phaser.Scene {
   }
 
   /**
-   * The re-list of a body. The first one of a gather (the casters listed once for the pool, or the flames) scans the scene's list as it always did; a second and the ones after it in
-   * the same gather read one compact table of the scene's images made at that second (the scene's list cannot have changed between them: it is checked by its length), so each
-   * body's re-list is a pass over numbers and not over the scene. The same list in the same order either way; `?hold=oldcovers` is the lever for the scan alone, and the proof switch
-   * (`verifyCovers`) makes both and counts a difference as wrong.
-   */
-  private relistNear(p: Phaser.GameObjects.Image | Phaser.GameObjects.Sprite): (Phaser.GameObjects.Image | Phaser.GameObjects.Sprite)[] {
-    const c = this.coverCounts;
-    const first = this.gatherRelists++ === 0;
-    if (first || this.oldCovers) return this.scanNear(p);
-    const table = this.nearTable();
-    const list: (Phaser.GameObjects.Image | Phaser.GameObjects.Sprite)[] = [];
-    for (let i = 0; i < table.n; i++) if (table.objs[i] !== p && nearBy(table.x[i]!, table.y[i]!, p.x, p.y)) list.push(table.objs[i]!);
-    c.tabled++;
-    if (this.verifyCovers) {
-      const was = c.scanned;
-      const old = this.scanNear(p);
-      c.scanned = was;
-      c.checkedNear++;
-      if (old.length !== list.length || old.some((g, i) => g !== list[i])) c.wrong++;
-    }
-    return list;
-  }
-
-  /** The scene's images with the position they are listed by, made once for a gather (again if the scene's list has changed length since). */
-  private nearTable(): { objs: (Phaser.GameObjects.Image | Phaser.GameObjects.Sprite)[]; x: number[]; y: number[]; n: number } {
-    const t = this.nearTab;
-    const kids = this.children.list;
-    if (t.gather === this.gatherNo && t.len === kids.length) return t;
-    let n = 0;
-    for (const g of kids) {
-      if (!(g instanceof Phaser.GameObjects.Image || g instanceof Phaser.GameObjects.Sprite)) continue;
-      const at = app.painted?.stand?.spriteOf(g) ?? g;
-      t.objs[n] = g;
-      t.x[n] = at.x;
-      t.y[n] = at.y;
-      n++;
-    }
-    t.n = n;
-    t.gather = this.gatherNo;
-    t.len = kids.length;
-    this.coverCounts.scanned += kids.length;
-    return t;
-  }
-
-  /** A new gather of covers begins (the pool's casters, the flames over the pool): the first re-list of it scans, the later ones read the table. */
-  private beginCovers(): void {
-    this.gatherNo++;
-    this.gatherRelists = 0;
-    this.oldCovers = app.painted?.hold.has('oldcovers') === true;
-  }
-
-  private gatherNo = 0;
-  private gatherRelists = 0;
-  private oldCovers = false;
-  private readonly nearTab: { objs: (Phaser.GameObjects.Image | Phaser.GameObjects.Sprite)[]; x: number[]; y: number[]; n: number; gather: number; len: number } = { objs: [], x: [], y: [], n: 0, gather: -1, len: -1 };
-
-  /**
    * The sprites drawn in front of `p` over its bounds `pb` (a bush, the grass over her feet, a log): above her in the y order and under the night's veils, drawn plainly
    * (not added light, not turned), most of them opaque. They keep the ground's light and do not take hers (#1204).
    */
@@ -5453,7 +5395,7 @@ export class WorldScene extends Phaser.Scene {
     // the scene holds thousands of things: the ones within a few tiles of the body are listed again when it has gone two tiles or every half second, and only they are read a frame
     let near = this.coverNear.get(p);
     if (!near || Math.abs(near.x - p.x) > 2 * T || Math.abs(near.y - p.y) > 2 * T || this.time.now - near.at > 500) {
-      const list = this.relistNear(p);
+      const list = this.scanNear(p);
       near = { x: p.x, y: p.y, at: this.time.now, list };
       this.coverNear.set(p, near);
       this.coverCounts.relists++;
@@ -5525,7 +5467,6 @@ export class WorldScene extends Phaser.Scene {
    * frame of its loop drew the whole pool again (#1307). Under the night's fog, over the pool's passes and the lamps' heads.
    */
   private flamesOverPool(): void {
-    this.beginCovers();
     for (const f of this.fires.values()) {
       let over = this.flamesOver.get(f);
       if (!app.painted?.baseMode || !this.pool || this.night <= 0.15 || !f.pv?.visible) {
