@@ -2,7 +2,7 @@ import { createHash, randomBytes } from 'node:crypto';
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import { SEED_BYTES, seedFromBytes, type Bundle, type Seed } from '@game/kernel';
 
-import { takeOpening } from '../handover';
+import { openingReason, takeOpening } from '../handover';
 
 import { ageGate, parseBirthDate } from './age';
 import { AGE_COOKIE, clearCookie, cookie, FLOW_COOKIE, readCookie, SESSION_COOKIE, SIGNUP_COOKIE } from './cookies';
@@ -443,6 +443,8 @@ export function createSignIn(options: SignInOptions): SignIn {
     // the opening the phone played comes with the account, replayed and proven, or the game starts fresh (NEXT 18 d)
     // the account's name is its character's name: an opening that carved another one is not kept (finding 11)
     const handover = takeOpening(options.bundle, body.opening, newSeed(), at, undefined, name);
+    // counted once accounts are open: the compare that kept an opening, or why it was not (no name, no address)
+    if (body.opening !== undefined) console.info(`sign-up: ${openingReason(handover)}`);
     const game = handover.kept
       ? { record: handover.record, books: { action: handover.opening, tick: handover.tick, gold: handover.gold } }
       : { record: handover.record };
