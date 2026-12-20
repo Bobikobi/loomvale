@@ -1,6 +1,6 @@
 # Welcome Developers and Creators
 
-Everything in Loomvale - every bush, recipe, quest, shop, and ruin - is an open JSON file in the game's repository. You build the world the same way the core team does: copy a template, tweak declarative fields, run `pnpm check`, and open a pull request. Once merged, the sign at that spot in the valley carries your name, creator points, and invested hours.
+Everything in Loomvale - every bush, recipe, quest, shop, and ruin - is an open JSON file in the game's repository. You build the world the same way the core team does: copy a template, tweak declarative fields, run `pnpm check`, and open a pull request. Once merged, the place in the valley shows its name when a player comes near, and its card (a press on it) says "Built by" and your name; your name stands in Menu > Credits too.
 
 ### Quick Start with AI
 
@@ -22,7 +22,7 @@ Please help me create a new extension.
 
 # Add a townsperson in 15 minutes
 
-This guide walks through adding someone to the valley: a named character who stands in town with their own words for each time you meet them, and whose sign carries your name. A fruit, a herb or a recipe is the smaller kind of first contribution (see [Smaller things](#smaller-things-a-fruit-a-herb-a-recipe)); a townsperson is the one that makes the valley feel lived in.
+This guide walks through adding someone to the valley: a named character who stands in town with their own words for each time you meet them, and whose place's card carries your name. A fruit, a herb or a recipe is the smaller kind of first contribution (see [Smaller things](#smaller-things-a-fruit-a-herb-a-recipe)); a townsperson is the one that makes the valley feel lived in.
 
 ## What you need
 
@@ -94,7 +94,7 @@ Each problem names the file, the field and what to do about it. A line that star
 
 ## 5. See it in the game (3 minutes)
 
-Add `content/extensions/<your-handle>/profile.json` (see [Your creator profile](#your-creator-profile); the check passes without it; with it the signs and the Creators menu show your name and signature). Stop the first `pnpm dev` with Ctrl-C and run it again (it bundles the content when it starts).
+Add `content/extensions/<your-handle>/profile.json` (see [Your creator profile](#your-creator-profile); the check passes without it; with it the place's card and the Creators menu show your name). Stop the first `pnpm dev` with Ctrl-C and run it again (it bundles the content when it starts).
 
 A new game starts far from town, and the mist hides everything the player has not opened yet. To meet your character at once, open the printed address with `?debug` on the end (for example `http://localhost:5173/?debug`), start a new game, press F12 for the browser console and paste this one line, with your handle and the character's file name in place of `<your-handle>/<name>`. It lifts the mist around their stall and stands you beside them, in this browser tab only; reloading the page undoes it:
 
@@ -102,7 +102,7 @@ A new game starts far from town, and the mist hides everything the player has no
 { const g = window.__game, s = g.session, t = g.bundle.map.slots.find((x) => x.id === g.bundle.npcs['<your-handle>/<name>'].place.slot), p = g.bundle.pockets[s.state.player.pocket]; p.wake = { x: t.x, y: t.y }; p.pocket = p.pocket_grown = 8; s.pos = [t.x, t.y + 1]; s.state.player.at = [t.x, t.y + 1]; s.seeAt(); }
 ```
 
-Press **Space** (the **A** button on a phone) next to them: "Talk to <name>" appears, and the first thing they say is your first `first` line. Talk again for the `stranger` line, and so on as the standing grows. Their sign reads "Added by <your-handle>". To reach the town the way a player does, play the opening: mend the bridge, light the first fire and follow the road into town.
+Press **Space** (the **A** button on a phone) next to them: "Talk to <name>" appears, and the first thing they say is your first `first` line. Talk again for the `stranger` line, and so on as the standing grows. Press their house and its card says "Built by" and your profile's name (your handle when you have no profile). To reach the town the way a player does, play the opening: mend the bridge, light the first fire and follow the road into town.
 
 ## 6. Open a pull request (1 minute)
 
@@ -138,7 +138,7 @@ A fruit bush is the smallest useful resource, but every resource slot is filled 
 
 Open `content/extensions/<your-handle>/resources/wild-plums.json`. Rename the file and the ids if you grow something else: the file name, the file's `id`, `items[0].id` and `node.output` all name the fruit, so change them together. The picture fields (`sprite`, `sprite_empty`, and `items[0].sprite`) point at core art; leave them as they are, and draw your own later (see [Your own art](#your-own-art-optional)). The fields worth changing:
 
-- the top-level `title` and `description` - what the sign and the journal say about the bush.
+- the top-level `title` and `description` - what the journal says about the bush.
 
 - `items[0].name` and `items[0].description` - what the player reads.
 - `items[0].class`, `family` and `tier` - what the fruit is: `plant`, family `plum`, tier 1. See [Classes and tiers](#classes-and-tiers).
@@ -276,11 +276,11 @@ The core's workshop climbs that way: the work stone (tier 1, four stones), the w
 
 ## Your creator profile
 
-Add `content/extensions/<your-handle>/profile.json` so signs and the Creators menu can introduce you. The profile has:
+Add `content/extensions/<your-handle>/profile.json` so a place's card ("Built by <name>") and the Creators menu can introduce you. The profile has:
 
 - `name` - how the game names you.
 - `role` - optional short text under your name, such as "World builder".
-- `signature.text` - the words shown above your signs, up to 24 characters.
+- `signature.text` - your mark in the Creators menu, up to 24 characters.
 - `signature.style` - `carved`, `painted`, `ink`, `gold` or `moss`.
 - `signature.glyph` - optional: `none`, `leaf`, `star`, `sun`, `flower`, `key` or `wave`.
 
@@ -404,7 +404,7 @@ An appear node is priced like any node: if it gives its item for less work than 
 
 ## AI tools
 
-Using them is fine, and so is saying so. List every tool you used for the file or its art in `ai_tools`. The game credits them on the sign and in Menu > Credits.
+Using them is fine, and so is saying so. List every tool you used for the file or its art in `ai_tools`. The game credits them in Menu > Credits.
 
 ## Your AI tool and the project
 

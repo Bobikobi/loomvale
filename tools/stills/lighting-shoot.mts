@@ -2,7 +2,7 @@ import { createReadStream, existsSync, statSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:http';
 /**
  * The base of the lighting ladder's stills (docs/design/LIGHTING.md section 2): the built game at 17:30 in a
- * 390x844 phone at scale 3, the elder's hearth lit, the mist and the HUD hidden, the camera centred on world
+ * 390x844 phone at scale 3, the player's own fire lit beside the standing tile (no campfire stands in the town), the mist and the HUD hidden, the camera centred on world
  * (CX, CY). Writes OUT.png, OUT-noplayer.png (the player's mask, for the body light), OUT-nograss.png,
  * OUT-nofire.png and OUT.json (the camera and every sprite in view).
  *
@@ -54,7 +54,7 @@ try {
     s.pos = [${px}, ${py}]; s.state.player.at = [${px}, ${py}]; s.facing = 'down'; g.world.bind(s);
     const day = g.bundle.params.day_length_ms, q = Math.floor(day / 2);
     let t = s.tick - ((s.tick + q) % day) + Math.round((${hour} / 24) * day); if (t < s.tick) t += day; s.tick = t;
-    s.state.player.fires = s.state.player.fires || {}; s.state.player.fires['core/elder-hearth'] = { lit: s.tick - 1000, until: s.tick + 10 * day };
+    s.state.player.own = { lit: s.tick - 1000, until: s.tick + 10 * day, at: [${px + 1}, ${py}], log: 100000 };
     g.world.bind(s);
     s.paused = true;
     return { day, rich: g.rich, zoom: g.world.cameras.main.zoom, view: g.world.cameras.main.worldView };

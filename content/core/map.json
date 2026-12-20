@@ -10,6 +10,14 @@
     "width": 41,
     "height": 30,
     "frame": 2,
+    "retired_fires": [
+      {
+        "id": "core/elder-hearth",
+        "x": 13,
+        "y": 3,
+        "last_content": "0.1.22"
+      }
+    ],
     "legend": {
       ".": {
         "sprite": "core/base-kit:tiles/grass",
@@ -1033,29 +1041,21 @@
     },
     "props": [
       {
-        "sprite": "core/base-kit:props/sign_hanging",
+        "id": "core/town-sign",
+        "sprite": "core/base-kit:props/sign_town",
         "w": 1,
         "h": 1,
         "solid": true,
-        "sign": "core/old-bridge",
-        "x": 6,
-        "y": 5
+        "sign": "core/town-square",
+        "x": 23,
+        "y": 4
       },
       {
-        "sprite": "core/base-kit:props/sign_hanging_r",
+        "id": "core/town-sign-board",
+        "sprite": "core/base-kit:props/sign_town_board",
         "w": 1,
         "h": 1,
-        "solid": true,
-        "sign": "core/elder-house",
-        "x": 14,
-        "y": 3
-      },
-      {
-        "sprite": "core/base-kit:props/sign_hanging",
-        "w": 1,
-        "h": 1,
-        "solid": true,
-        "sign": "core/town-edge",
+        "solid": false,
         "x": 23,
         "y": 4
       },
@@ -1078,16 +1078,6 @@
         "note": "An iron lantern post, turned to the town. Paving stones at its feet.",
         "x": 21,
         "y": 4
-      },
-      {
-        "id": "core/elder-hearth",
-        "sprite": "core/base-kit:props/campfire_unlit",
-        "w": 1,
-        "h": 1,
-        "solid": true,
-        "fire": true,
-        "x": 13,
-        "y": 3
       },
       {
         "id": "core/arch-stone",
@@ -2788,7 +2778,8 @@
         "x": 17,
         "y": 1,
         "w": 2,
-        "h": 2
+        "h": 2,
+        "description": "The town. Elder Maru lives in the house at its west end, and Pell's shop buys what you find."
       },
       {
         "id": "core/elder-house",

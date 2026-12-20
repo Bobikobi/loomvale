@@ -1164,6 +1164,40 @@
         ],
         "scale": 1.09
       },
+      "props/sign_town": {
+        "file": "props/sign_town.png",
+        "w": 48,
+        "h": 48,
+        "density": 4,
+        "ramps": [
+          "bark",
+          "grey"
+        ],
+        "source": {
+          "spec": "tools/kit-gen/sign-town.json",
+          "manifest": "tools/kit-gen/sign-town.manifest.jsonl:1"
+        },
+        "scale": 0.72
+      },
+      "props/sign_town_board": {
+        "file": "props/sign_town_board.png",
+        "w": 48,
+        "h": 48,
+        "density": 4,
+        "ramps": [
+          "bark",
+          "grey"
+        ],
+        "sign_pivot": [
+          28,
+          13
+        ],
+        "source": {
+          "spec": "tools/kit-gen/sign-town.json",
+          "manifest": "tools/kit-gen/sign-town.manifest.jsonl:1"
+        },
+        "scale": 0.25
+      },
       "props/standing_stone": {
         "file": "props/standing_stone.png",
         "w": 64,

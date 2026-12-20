@@ -64,6 +64,7 @@ import { ARMS_STONE_KIND, HAND_STONE_KIND } from '../stone-art';
 import { sound, type Heard, type Owner, type SongId } from '../audio';
 import { BLOW_GAIN } from '../audio/heard';
 import { DIG_SPOT_SPRITE, FOG_SPRITE, RICH, T } from '../config';
+import { SignBoards } from '../sign-boards';
 import { FAR_BELL, SMOKE_PUFFS, farBellDue, nearestChimney, smokeAlpha, smokeAt } from '../hookbridge';
 import { castsShadow, kitRest, sunAt, sunTableOf } from '../cast';
 import { CastLayer, type Caster } from '../cast-layer';
@@ -79,7 +80,7 @@ import { herSuns } from '../her-shadow';
 import { PAINTED_LIGHT_KINDS, type PaintedLightKind } from '../light';
 import { HOLE, NIGHT_LAYERS, LIGHT_POOL, READ, heldLight, houseWindowLights, lampLights, windowLights, type Lamp, SHAFT, bankAt, cloudAt, dappleAt, frameAlpha, frameAt, nightAt, shadeAt, shaftAt, tableOf } from '../light';
 import { LightLayer, litWindow, type Light } from '../light-layer';
-import { frameShown, removed } from '../hold-levers';
+import { frameShown, removed, turnSetting } from '../hold-levers';
 import { Flame, Sway, installMotion } from '../motion';
 import { deviceAt, FOLLOW_PER_FRAME_60, followLerp } from '../free-place';
 import { poolLightsUnder } from '../hold-rows';
@@ -96,12 +97,13 @@ import { FoeBarLayer, type FoeBarPoint } from '../foe-bar-layer';
 import { FIRE_RISE, FIRE_SHARE, TOO_DARK, type FireStage, feedTooLate, fireName, fireSpot, fireStage, holdsKindling, readable, woodToFeed } from '../fires';
 import { BASE_FRAME, bareSheet, isBaseFigure, restSheet, walkLookSheet } from '../figure-base';
 import { emptySlots, slotContent } from '../places';
+import { buildingCard, creditCard, makerName, namedBuildings, nameShownAt, type NamedBuilding } from '../building-names';
 import { EDGE_PX } from '../pathedge';
 import { groundBlender, isOpenWater, type TileBlend } from '../groundblend';
 import { deepTile } from '../waterbody';
 import { mirroredAt, plantLook, TUFTS } from '../plantlook';
 import { canopyGroups, gustAt, hash, remapTone, swayOn, toneField, type Tone } from '../richground';
-import type { Wind } from '../wind';
+import { DEFAULT_WIND, type Wind } from '../wind';
 import { MASKED, MaskSway } from '../swaymask';
 import { gpuName } from '../device';
 import {LONGEST_FRAME_MS} from '../session';
@@ -130,6 +132,7 @@ import { WildLife } from './wildlife';
 import { passageAt } from '../sea';
 import { BIRDS, CUE_LOOK, cueGain } from '../cues';
 import { nodeLook } from '../growth';
+import { nearBy } from '../cover-near';
 import { peekOnStep, type Tile } from '../peek';
 import { MazePeek } from './peek';
 import { GradePass, installGrade } from '../painted-grade';
@@ -178,8 +181,7 @@ const DIE_HOLD_MS = 700;
 const TORCH_PUMP_MS = 4;
 const THROW_RELEASE_MS = { throw: 312, push: 156 } as const;
 const WHEEL_GAP_MS = 180;
-/** Signatures show over signs this close to the player, in tiles. */
-const SIGN_REACH = 5;
+const CALM_SIGN_WIND: Wind = { ...DEFAULT_WIND, k: 0 };
 const PALETTE = {
   ink: 0x1b1a2e,
   cream: 0xebd3a2,
@@ -243,8 +245,6 @@ interface SignSpot {
   on?: boolean;
   /** the label's size in page pixels, read once while it shows and again when the page's size or scale changed (a read forces the page's layout) */
   size?: { w: number; h: number; key: string };
-  /** the fire whose light this sign reads by, if any (`lit_by`) */
-  litBy?: string;
 }
 
 /** A tended fire on the map (NEXT 13): its flame and glow follow the kernel's burn, never a clock of the client's. */
@@ -424,6 +424,22 @@ const BUILD_SLICE_MS = 8;
 /** About how many steps `build` has (its `yield`s), for the bar only: a step more or less moves the bar a hair. */
 const BUILD_STEPS = 18;
 
+/** What coversOf reads of a thing near a body that does not depend on the body (world.ts readNear), kept in place for the thing and valid for the gather named by `epoch`. */
+interface NearRec {
+  o: Phaser.GameObjects.Image | Phaser.GameObjects.Sprite;
+  epoch: number;
+  /** passed the tests that hold for every body: seen, active, solid, plain, not an air speck, not a fire's flame */
+  ok: boolean;
+  d: number;
+  laidOn: unknown;
+  /** the piece whose rectangle it is (painted-stand spriteOf), if any */
+  spr: object | undefined;
+  bx: number;
+  by: number;
+  bw: number;
+  bh: number;
+}
+
 export class WorldScene extends Phaser.Scene {
   private b!: Bundle;
   private walkable!: ReturnType<typeof makeWalkable>;
@@ -555,6 +571,7 @@ export class WorldScene extends Phaser.Scene {
   private cycles: Cycle[] = [];
   /** the sprites that lean in the gust by a mask of their own height, not by colour (swaymask.ts) */
   private maskSway = new MaskSway();
+  private readonly signBoards = new SignBoards();
   /** the crackle heard now, from the soundscape, and when the breath next moves it (CR-110) */
   private crackle: { level: number; pan: number; id?: string } = { level: 0, pan: 0 };
   private crackleAt = 0;
@@ -577,6 +594,10 @@ export class WorldScene extends Phaser.Scene {
   /** the tiles of a prop that can be searched, to the searchable's id (docs/design/SEARCH.md) */
   private searches = new Map<string, string>();
   private signSpots: SignSpot[] = [];
+  /** the buildings that show a name, and the one whose name shows now (building-names.ts) */
+  private named: NamedBuilding[] = [];
+  private nameShown: string | undefined;
+  private nameNear: string | undefined;
   private notes = new Map<string, { text: string; name: string }>();
   /** tended fires by prop id, the fire on each of their tiles, and the fire each fire-lit tile reads by */
   private fires = new Map<string, Fire>();
@@ -614,7 +635,7 @@ export class WorldScene extends Phaser.Scene {
   /** the standard walk's speed ramp (walkfeel.ts) */
   private readonly ramp = new SpeedRamp();
   /** the pace of the drawn facing's turn (walking.ts `TurnPace`) */
-  private readonly turnPace = new TurnPace();
+  private readonly turnPace = new TurnPace(turnSetting(window.location.search, import.meta.env.DEV || import.meta.env.MODE === 'turn-clip'));
   /** the speed a stop began at, art px a second, while the body is letting go of the stick; 0 otherwise (the pose of the stop, `walkFrame`) */
   private stopV0 = 0;
   /** the last frame's time, ms: a stop plans its distance over the frames it has left */
@@ -747,7 +768,7 @@ export class WorldScene extends Phaser.Scene {
   /** the kit's standing pieces in view that carry a normal map, listed again twice a second (kitCasters) */
   private kitInView: { at: number; list: (Phaser.GameObjects.Image | Phaser.GameObjects.Sprite)[] } | undefined;
   /** per lit body (her, an animal): what stands within a few tiles of it, listed again as it goes (coversOf) */
-  private readonly coverNear = new WeakMap<Phaser.GameObjects.Image | Phaser.GameObjects.Sprite, { x: number; y: number; at: number; list: (Phaser.GameObjects.Image | Phaser.GameObjects.Sprite)[] }>();
+  private readonly coverNear = new WeakMap<Phaser.GameObjects.Image | Phaser.GameObjects.Sprite, { x: number; y: number; at: number; list: NearRec[] }>();
   private lanternFor: number | undefined;
   /** a measuring lever: her shadow is not cast (what her shadows add to a frame is the difference with and without) */
   herShadowOff = false;
@@ -850,6 +871,10 @@ export class WorldScene extends Phaser.Scene {
     this.buildGround();
     yield;
     this.buildProps();
+    if (!this.signBoards.empty) {
+      this.signBoards.prepareSound();
+      this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => this.signBoards.clear());
+    }
     yield;
     this.buildNodes();
     this.kitFeet = app.painted ? kitFeetOf(this.b, (ref) => this.readKitFoot(ref)) : undefined;
@@ -1504,6 +1529,7 @@ export class WorldScene extends Phaser.Scene {
   }
 
   private buildProps(): void {
+    this.signBoards.clear();
     for (const p of this.b.map.props) {
       const unit = unitOf(p.sprite);
       if (!unit) continue;
@@ -1552,7 +1578,9 @@ export class WorldScene extends Phaser.Scene {
         const img = this.standing(p.sprite, look ? cx + look.dx : cx, look ? bottom + look.dy : bottom, hash(p.x, p.y));
         if (look) img.setFlipX(look.flip).setAngle(look.angle);
         else img.setFlipX(mirroredAt(name, p.x, p.y));
-        img.setDepth(p.solid ? bottom : DEPTH.flat);
+        const pivot = this.b.sprites[p.sprite]?.sign_pivot;
+        img.setDepth(p.solid || pivot ? bottom : DEPTH.flat);
+        if (pivot) this.signBoards.add(img, pivot, p.id ?? `${this.b.map.id}:${p.sign ?? p.sprite}@${p.x},${p.y}`);
         // a picture that draws a lamp gives it to the night pool: the pool at its foot, the glow at its glass (the sprite's `emitters`)
         const lamps = lampsOf(p.sprite);
         for (const lamp of lamps) this.addLamp(lampPoint(lamp, this.b.sprites[p.sprite]!, cx, bottom, img.flipX));
@@ -2015,6 +2043,8 @@ export class WorldScene extends Phaser.Scene {
       // the people carry STYLE 4's body light, as the player does
       // a fallen log lies along the ground and a mossy rock sits sunk in it (cast.ts KIT_RESTS): their shadows hug them (L15, L16)
       const caster = this.cast.add(obj, depth === DEPTH.flat ? 'under' : 'standing', walks.has(obj) ? 'moving' : beats.has(obj) ? 'rest' : 'drawn', key.includes(':chars/'), kitRest(key));
+      const restAt = this.signBoards.restAt.get(obj);
+      if (restAt) caster.restAt = restAt;
       if (walks.has(obj)) this.wolfCast.set(obj, caster);
     }
     const her = this.cast.add(this.player, 'standing', 'moving', !app.painted);
@@ -2293,55 +2323,20 @@ export class WorldScene extends Phaser.Scene {
   }
 
   /**
-   * Every sign on the map, plus one for each place a creator filled where the
-   * map has none. Above each, the creator's signature, shown without a click.
+   * A name over each building (building-names.ts), shown while she is near it (public #1517). No sign stands at a building;
+   * the one sign the map carries is the town's, and it has no label of its own.
    */
   private buildSigns(): void {
-    const covered = new Set(this.signs.values());
-    for (const p of this.b.map.props) {
-      if (p.sign) this.signSpots.push({ slot: p.sign, x: p.x + p.w / 2, y: p.y, label: this.signatureEl(p.sign), litBy: p.lit_by });
-    }
-    for (const slot of this.b.map.slots) {
-      const content = slotContent(this.b, slot.id);
-      if (!content || content.creator === 'core' || covered.has(slot.id)) continue;
-      const at = this.freeTileBeside(slot);
-      if (!at) continue;
-      const cx = at[0] * T + T / 2;
-      const bottom = (at[1] + 1) * T;
-      kitImage(this, cx, bottom, SIGN_SPRITE).setOrigin(0.5, 1).setDepth(DEPTH.flat);
-      this.signs.set(key(at[0], at[1]), slot.id);
-      this.tops.set(key(at[0], at[1]), T);
-      this.signSpots.push({ slot: slot.id, x: at[0] + 0.5, y: at[1], label: this.signatureEl(slot.id) });
-    }
+    this.named = namedBuildings(this.b);
+    for (const bd of this.named) this.signSpots.push({ slot: bd.slot, x: bd.x + bd.w / 2, y: bd.y, label: this.nameEl(bd.name) });
     for (const spot of this.signSpots) this.labelLayer.add(spot.label, spot.x * T, spot.y * T - 2);
   }
 
-  /** A tile next to a slot where a sign can stand without blocking anything. */
-  private freeTileBeside(slot: Slot): [number, number] | undefined {
-    const view = { camp: [], restored: [] };
-    const candidates: [number, number][] = [];
-    for (let y = slot.y; y < slot.y + slot.h; y++) candidates.push([slot.x - 1, y], [slot.x + slot.w, y]);
-    for (let x = slot.x; x < slot.x + slot.w; x++) candidates.push([x, slot.y - 1], [x, slot.y + slot.h]);
-    return candidates.find(([x, y]) => this.walkable(x, y, view) && !this.nodeAt.has(key(x, y)) && !this.signs.has(key(x, y)) && !this.tops.has(key(x, y)));
-  }
-
-  private signatureEl(slotId: string): HTMLElement {
-    const content = slotContent(this.b, slotId);
+  /** The label over a building: its name, in the signature label's own look and fade. */
+  private nameEl(name: string): HTMLElement {
     const el = document.createElement('div');
-    if (!content) {
-      el.className = 'signature sig-ink empty';
-      el.textContent = 'Awaiting restoration';
-      return el;
-    }
-    const profile = this.b.creators[content.creator];
-    const sig = profile?.signature;
-    el.className = `signature sig-${sig?.style ?? 'ink'}`;
-    if (sig?.glyph && sig.glyph !== 'none') {
-      const glyph = document.createElement('i');
-      glyph.className = `glyph g-${sig.glyph}`;
-      el.append(glyph);
-    }
-    el.append(sig?.text ?? profile?.name ?? content.creator);
+    el.className = 'signature sig-ink';
+    el.textContent = name;
     return el;
   }
 
@@ -2785,6 +2780,10 @@ export class WorldScene extends Phaser.Scene {
     this.auto = null;
     this.held.clear();
     this.look = session.facing;
+    this.turnPace.reset();
+    this.ramp.reset();
+    this.stopV0 = 0;
+    this.stopPlan = undefined;
     this.falling = false;
     this.figure.stop();
     this.workTool?.hide();
@@ -3154,7 +3153,7 @@ export class WorldScene extends Phaser.Scene {
         this.contacts.set(key, contacts);
       }
       // the fall began a frame ago: what is left of it is the distance to plan the correction over
-      const dist = stopRemaining(this.stopV0, this.ramp.speed, RAMP_DOWN_MS, this.frameMs);
+      const dist = stopRemaining(this.stopV0, this.ramp.speed * this.turnPace.groundShare, RAMP_DOWN_MS, this.frameMs);
       this.stopPlan = { from: this.body.walked, dist, corr: stopCorrection(contacts, found.frames, cellPx, walked + this.poseShift, dist) };
     }
     const plan = this.stopPlan;
@@ -3630,6 +3629,14 @@ export class WorldScene extends Phaser.Scene {
     for (const f of this.fires.values()) if (f.pv && f.pvOn && RICH.motion) this.effects.loop(f.pv, 'campfire', time, f.phase * 1000);
     for (const d of this.drifting) d.update(time);
     if (RICH.motion && !app.painted?.hold.has('wind')) this.maskSway.update(time, this.cameras.main.worldView, this.windNow());
+    if (!this.signBoards.empty) {
+      const painted = app.painted;
+      const windHeld = painted?.hold.has('wind') === true;
+      this.signBoards.step(time, this.cameras.main.worldView, windHeld ? CALM_SIGN_WIND : this.windNow() ?? DEFAULT_WIND,
+        (painted?.x0 ?? 0) * T, (painted?.y0 ?? 0) * T, RICH.motion && !windHeld,
+        !!this.session?.started && !this.room && !sound.muted && !document.hidden,
+        this.player.x, this.player.y - T / 2);
+    }
     for (const c of this.cycles) {
       // the thread grass reads this: a thing whose frames beat (painted-threads.ts scan)
       if (!c.spr.getData('cycled')) c.spr.setData('cycled', true);
@@ -4009,7 +4016,7 @@ export class WorldScene extends Phaser.Scene {
     const carrying = carriedKind(this.b, s.state) !== undefined;
     let input: [number, number];
     let gait: Gait;
-    // the body's step time at the speed it walks at: the pace of the gait, or, in the standard walk, what the ramp has reached (walkfeel.ts)
+    // the body's step time: the gait's pace, or the standard walk's ramp speed adjusted for the turn
     let stepMs: number;
     // the drawn facing after this frame's turn step, in the standard walk
     let paced: Facing8 | undefined;
@@ -4045,12 +4052,13 @@ export class WorldScene extends Phaser.Scene {
       const v0 = this.ramp.speed;
       this.frameMs = delta;
       const speed = this.ramp.step(ask.dir, ready ? ask.share * ((ART_PX * 1000) / gaitStepMs(this.b, s.state, label)) : 0, delta, unit);
+      const groundSpeed = speed * this.turnPace.frameShare;
       // a stop that began this frame, for the pose to end on a contact (`walkFrame`); a stop that was under way and a hand back on the stick end it
-      this.stopV0 = !held && speed > 0 ? this.stopV0 || v0 : 0;
+      this.stopV0 = !held && speed > 0 ? this.stopV0 || v0 * this.turnPace.groundShare : 0;
       gait = reportedGait(label, speed, unit, slow, sneak);
       this.paceMs = gaitStepMs(this.b, s.state, gait);
       input = [ask.dir[0], ask.dir[1]];
-      stepMs = speed > 0 ? (ART_PX * 1000) / speed : this.paceMs;
+      stepMs = groundSpeed > 0 ? (ART_PX * 1000) / groundSpeed : this.paceMs;
       drive = speed > 0 ? driveFor(paced, want, this.turnPace.pending, this.ramp.dir) : [0, 0];
       walkTime = walkMs(delta, speed > 0 && turningTo(paced, want, this.turnPace.pending));
     }
@@ -4072,7 +4080,7 @@ export class WorldScene extends Phaser.Scene {
     const discs = (direction[0] || direction[1]) ? this.kitFeet?.(s, app.painted?.trunkDiscs) : undefined;
     const { x, y, walked } = this.body;
     const tiles = this.body.frame(direction, walkTime, stepMs, (x, y, from) => this.canWalk(s, x, y, from), discs);
-    sound.footsteps(this.b, s.state.player.restored, { x, y, walked }, this.body, ART_PX, gait === 'run', { id: 'player', race: s.state.player.race });
+    sound.footsteps(this.b, s.state.player.restored, { x, y, walked }, this.body, ART_PX, gait === 'run' && (paced === undefined || this.turnPace.frameShare === 1 || stepMs < this.paceMs * this.b.params.gait.run_div), { id: 'player', race: s.state.player.race });
     for (const tile of tiles) {
       if (RICH.motion) this.puffAt(s.pos[0], s.pos[1]);
       // the kernel hears of each new tile; a hazard there may hurt, and a fall ends the walk
@@ -4732,21 +4740,22 @@ export class WorldScene extends Phaser.Scene {
     }
   }
 
+  /** A building's name shows while she is near it: the nearest within NEAR_TILES, and it stays to FAR_TILES (building-names.ts). */
   private showSignatures(s: GameSession): void {
-    const blocked = app.ui.blocking;
-    let changed = false;
+    // the hysteresis memory is the last name chosen by her place; a panel hides the label without making her forget it
+    const near = nameShownAt(s.pos, this.named, this.nameNear);
+    this.nameNear = near;
+    const shown = app.ui.blocking ? undefined : near;
+    if (shown === this.nameShown) return;
+    this.nameShown = shown;
     for (const spot of this.signSpots) {
-      const d = Math.max(Math.abs(spot.x - 0.5 - s.pos[0]), Math.abs(spot.y - s.pos[1]));
-      // a sign read by a fire's light shows its signature only while that fire burns
-      const dark = spot.litBy !== undefined && !readable(s.state, spot.litBy, s.tick);
-      const on = !blocked && !dark && d <= SIGN_REACH;
+      const on = spot.slot === shown;
       if (on === !!spot.on) continue;
       spot.on = on;
       spot.label.classList.toggle('on', on);
       if (!on) spot.label.classList.remove('yield');
-      changed = true;
     }
-    if (changed) this.signOn = this.signSpots.filter((p) => p.on);
+    this.signOn = this.signSpots.filter((p) => p.on);
   }
 
   // ------------------------------------------------------------ working
@@ -5202,6 +5211,8 @@ export class WorldScene extends Phaser.Scene {
     if (app.painted) {
       this.pool ??= new PaintedPool(this, DEPTH.glow);
       this.pool.noContact = app.painted.hold.has('nocontact');
+      this.pool.oldBox = app.painted.hold.has('oldbox');
+      this.pool.oldContact = app.painted.hold.has('oldcontact');
       this.pool.noHerShade = app.painted.hold.has('noherpool');
       this.pool.noPieceShade = app.painted.hold.has('nopiecepool');
       this.pool.noRim = app.painted.hold.has('norim');
@@ -5264,8 +5275,11 @@ export class WorldScene extends Phaser.Scene {
     if (this.kitInView && this.time.now - this.kitInView.at < 500) return this.kitInView.list;
     const view = this.cameras.main.worldView;
     const list: (Phaser.GameObjects.Image | Phaser.GameObjects.Sprite)[] = [];
+    const hasBoards = !this.signBoards.empty;
     for (const g of this.children.list) {
       if (!(g instanceof Phaser.GameObjects.Image || g instanceof Phaser.GameObjects.Sprite) || g === this.player) continue;
+      // The pool samples axis-aligned frames. The board keeps the world light and its rest shadow.
+      if (hasBoards && this.signBoards.restAt.has(g)) continue;
       if (!g.visible || g.alpha <= 0 || !n.has(g.texture.key)) continue;
       // a piece the hour lights, or a light itself: a fire once the pool lights it (fireCasts), a lamp's post
       const sheet = sheetKeyOf(g.texture.key);
@@ -5301,6 +5315,15 @@ export class WorldScene extends Phaser.Scene {
    * map is here (`askNormals`), back to front.
    */
   private poolCasters(lights: readonly PoolLight[]): PoolCaster[] {
+    this.beginCovers();
+    try {
+      return this.poolCastersIn(lights);
+    } finally {
+      this.endCovers(); // a throw inside the gather must not leave it open: the records would serve every later call
+    }
+  }
+
+  private poolCastersIn(lights: readonly PoolLight[]): PoolCaster[] {
     const n = (this.normals ??= new NormalMaps(this.textures, this.b.sprites));
     const view = this.cameras.main.worldView;
     const bodies: (CasterBody & { spr: Phaser.GameObjects.Image | Phaser.GameObjects.Sprite; maps: SheetMaps; b: Phaser.Geom.Rectangle })[] = [];
@@ -5324,7 +5347,8 @@ export class WorldScene extends Phaser.Scene {
       return { key: `${p.texture.key}#${fr.name}#${p.flipX ? 1 : 0}`, her: p === this.player, at: p === this.player ? ([p.x, p.y] as const) : undefined, post: lampsOf(sheetKeyOf(p.texture.key)).length > 0, ...(trees.has(p) ? { steady: true } : {}), drawn: selfLit(sheetKeyOf(p.texture.key)) && !p.lighting, by: p, view: { bx: b.x, by: b.y, bw: b.width, bh: b.height, cutX: fr.cutX, cutY: fr.cutY, cutW: fr.cutWidth, cutH: fr.cutHeight, flipX: p.flipX, footY: ground?.[1] ?? p.y, groundX: ground?.[0], lying }, maps, covers: trees.has(p) ? this.steadyCovers(this.coversOf(p, b)) : this.coversOf(p, b), depth: p.depth };
     });
     // each with its rest as the cast layer knows it: the pool casts a standing piece's shadow by its height; a lying log or a stone set in the ground keeps the layer's (#1322, the manager's bar 7)
-    return [...kit, ...this.plateCasters(lights)].sort((a, b) => a.depth - b.depth).map(({ depth: _, ...c }) => ({ ...c, rest: c.by ? this.cast?.of(c.by as Phaser.GameObjects.Image)?.rest : undefined }));
+    const all = [...kit, ...this.plateCasters(lights)];
+    return all.sort((a, b) => a.depth - b.depth).map(({ depth: _, ...c }) => ({ ...c, rest: c.by ? this.cast?.of(c.by as Phaser.GameObjects.Image)?.rest : undefined }));
   }
 
   /**
@@ -5369,8 +5393,12 @@ export class WorldScene extends Phaser.Scene {
   /** The records of the covers listed already, by sprite: what a cover was made from and the record it gave, so a cover that is unchanged is not made again (coversOf). */
   private readonly coverMade = new WeakMap<Phaser.GameObjects.Image | Phaser.GameObjects.Sprite, { fr: Phaser.Textures.Frame; key: string; flip: boolean; bx: number; by: number; bw: number; bh: number; cover: CasterCover & { key: string } }>();
   /** What coversOf did, for a measure: asks, covers made new, covers kept; and the proof switch's checks of the kept ones (each made again the long way and compared). */
-  readonly coverCounts = { calls: 0, made: 0, kept: 0, checked: 0, wrong: 0 };
+  readonly coverCounts = { calls: 0, made: 0, kept: 0, checked: 0, wrong: 0, relists: 0, scanned: 0, nearRead: 0, same: 0, sameKey: 0, listed: 0, touched: 0, checkedNear: 0 };
+  /** a measure's record of the last covers each body was given, to count the calls that give the same ones again (coverCounts.same) */
+  private readonly coverLast = new WeakMap<object, readonly object[]>();
   verifyCovers = false;
+  /** a measure's switch: coversOf counts the calls that give the same covers as the last call for that body (coverCounts.same by identity, coverCounts.sameKey by the covers' keys); off, it counts nothing of that */
+  measureCovers = false;
 
   private checkCover(cover: CasterCover & { key: string }, o: Phaser.GameObjects.Image | Phaser.GameObjects.Sprite, bx: number, by: number, bw: number, bh: number, alphas: FrameAlpha): void {
     const a = alphas.of(o.frame);
@@ -5381,37 +5409,119 @@ export class WorldScene extends Phaser.Scene {
     if (!a || key !== cover.key || cover.alpha !== a.alpha || cover.aw !== a.w || cover.ah !== a.h || v.bx !== bx || v.by !== by || v.bw !== bw || v.bh !== bh || v.cutW !== a.w || v.cutH !== a.h || v.flipX !== o.flipX) c.wrong++;
   }
 
-  /**
-   * The sprites drawn in front of `p` over its bounds `pb` (a bush, the grass over her feet, a log): above her in the y order and under the night's veils, drawn plainly
-   * (not added light, not turned), most of them opaque. They keep the ground's light and do not take hers (#1204).
-   */
-  private coversOf(p: Phaser.GameObjects.Image | Phaser.GameObjects.Sprite, pb: Phaser.Geom.Rectangle, from = p.depth): NonNullable<PoolCaster['covers']> {
-    this.coverCounts.calls++;
-    const out: (CasterCover & { key: string })[] = [];
-    const alphas = (this.frameAlpha ??= new FrameAlpha((k) => this.normals?.alphaOf(k)));
-    // `from`: a painted piece drawn row by row stands low by its sprite and counts as its foot's depth; its own rectangles are its body, not a cover
-    const lo = from;
-    const hi = Math.min(DEPTH.mist, from + 8 * T);
-    // the scene holds thousands of things: the ones within a few tiles of the body are listed again when it has gone two tiles or every half second, and only they are read a frame
-    let near = this.coverNear.get(p);
-    if (!near || Math.abs(near.x - p.x) > 2 * T || Math.abs(near.y - p.y) > 2 * T || this.time.now - near.at > 500) {
-      const list: (Phaser.GameObjects.Image | Phaser.GameObjects.Sprite)[] = [];
-      for (const g of this.children.list) {
-        if (g === p || this.workTool?.isPicture(g) || !(g instanceof Phaser.GameObjects.Image || g instanceof Phaser.GameObjects.Sprite)) continue;
-        // what can stand over her: its feet in front of hers (a few tiles at most, nothing the land draws is taller), not far to the side (with two tiles for her to go)
-        // a rectangle of a piece drawn row by row is as near as its piece: its own y is its top, not its feet
-        const at = app.painted?.stand?.spriteOf(g) ?? g;
-        if (Math.abs(at.x - p.x) <= 6 * T && at.y >= p.y - 3 * T && at.y <= p.y + 7 * T) list.push(g);
-      }
-      near = { x: p.x, y: p.y, at: this.time.now, list };
-      this.coverNear.set(p, near);
+  /** What stands near a body, in the order of the scene's list: its feet in front of hers (a few tiles at most, nothing the land draws is taller), not far to the side (with two tiles for her to go). */
+  private scanNear(p: Phaser.GameObjects.Image | Phaser.GameObjects.Sprite): (Phaser.GameObjects.Image | Phaser.GameObjects.Sprite)[] {
+    const list: (Phaser.GameObjects.Image | Phaser.GameObjects.Sprite)[] = [];
+    for (const g of this.children.list) {
+      if (g === p || this.workTool?.isPicture(g) || !(g instanceof Phaser.GameObjects.Image || g instanceof Phaser.GameObjects.Sprite)) continue;
+      // a rectangle of a piece drawn row by row is as near as its piece: its own y is its top, not its feet
+      const at = app.painted?.stand?.spriteOf(g) ?? g;
+      if (nearBy(at.x, at.y, p.x, p.y)) list.push(g);
     }
-    for (const o of near.list) {
+    this.coverCounts.scanned += this.children.list.length;
+    return list;
+  }
+
+  /** A new gather of covers begins (the pool's casters, the flames over the pool): the records of the near things are read again, once, for the bodies of this gather. */
+  private beginCovers(): void {
+    this.gatherNo++;
+    this.inGather = true;
+    this.oldCovers = app.painted?.hold.has('oldcovers') === true;
+  }
+
+  private endCovers(): void {
+    this.inGather = false;
+  }
+
+  private gatherNo = 0;
+  private inGather = false;
+  private oldCovers = false;
+  /** the record of each thing that has stood near a body: made once for the thing and read again in place by each gather that asks (no new object a frame) */
+  private readonly nearRecs = new WeakMap<Phaser.GameObjects.Image | Phaser.GameObjects.Sprite, NearRec>();
+
+  private recOf(g: Phaser.GameObjects.Image | Phaser.GameObjects.Sprite): NearRec {
+    let r = this.nearRecs.get(g);
+    if (!r) this.nearRecs.set(g, (r = { o: g, epoch: -1, ok: false, d: 0, laidOn: undefined, spr: undefined, bx: 0, by: 0, bw: 0, bh: 0 }));
+    return r;
+  }
+
+  /**
+   * What a cover reads of a near thing that does not depend on the body asking, read in place once for a gather (the bodies of one gather are listed with nothing moved, hidden or
+   * re-depthed between them: what runs between the first body and the last is the kit's, the town's and the plate's lists, the pieces' maps, a window's pixels and the thread grass, none of which
+   * sets a position, a depth, a visibility or a frame of a sprite). The body's own tests (the depth window, 'laidOn', its own rectangles, the bounds it covers) are not here.
+   */
+  private readNear(r: NearRec): void {
+    const o = r.o;
+    const c = this.coverCounts;
+    c.touched++;
+    r.epoch = this.gatherNo;
+    r.ok = false;
+    if (!o.visible || !o.active || o.alpha < 0.5 || o.blendMode !== Phaser.BlendModes.NORMAL || o.rotation !== 0 || o.texture.key.startsWith(AIR_PREFIX) || o.texture.key === EFFECTS.campfire.texture || (this.signBoards.restAt.size > 0 && this.signBoards.restAt.has(o))) return;
+    r.d = o.depth;
+    r.laidOn = o.data?.get('laidOn');
+    r.spr = app.painted?.stand?.spriteOf(o);
+    // its bounds as getBounds gives them for a thing not turned and in no container, with nothing made
+    const bw = Math.abs(o.displayWidth);
+    const bh = Math.abs(o.displayHeight);
+    r.bw = bw;
+    r.bh = bh;
+    r.bx = o.x - o.originX * bw;
+    r.by = o.y - o.originY * bh;
+    r.ok = true;
+  }
+
+  /** The cover of a thing that passed every test: a window's cut, the cover kept from last time, or a new one. `pure` (the proof's own list) makes no count and keeps nothing. */
+  private coverFor(o: Phaser.GameObjects.Image | Phaser.GameObjects.Sprite, bx: number, by: number, bw: number, bh: number, alphas: FrameAlpha, out: (CasterCover & { key: string })[], pure: boolean): void {
+    const fr = o.frame;
+    // a window of the painting drawn again over her: its pixels as they are now (its canvas is not where they go)
+    const cut = frontCutOf(o);
+    if (cut) {
+      const px = cut.pixels();
+      out.push({ key: `${o.texture.key}#${px.made}@${Math.round(bx * 4)},${Math.round(by * 4)}`, view: { bx, by, bw, bh, cutX: 0, cutY: 0, cutW: px.w, cutH: px.h, flipX: false }, alpha: px.data, aw: px.w, ah: px.h, step: 4 });
+      return;
+    }
+    // a cover that has not moved, turned or changed its frame is the same cover as last time: its key and its record are kept, not made again for each body it stands before
+    const key = o.texture.key;
+    if (!pure) {
+      const held = this.coverMade.get(o);
+      if (held && held.fr === fr && held.key === key && held.flip === o.flipX && held.bx === bx && held.by === by && held.bw === bw && held.bh === bh) {
+        this.coverCounts.kept++;
+        if (this.verifyCovers) this.checkCover(held.cover, o, bx, by, bw, bh, alphas);
+        out.push(held.cover);
+        return;
+      }
+    }
+    const a = alphas.of(fr);
+    if (!a) return;
+    const cover = {
+      key: `${key}#${fr.name}#${o.flipX ? 1 : 0}@${Math.round(bx * 4)},${Math.round(by * 4)},${Math.round(bw * 4)},${Math.round(bh * 4)}`,
+      view: { bx, by, bw, bh, cutX: 0, cutY: 0, cutW: a.w, cutH: a.h, flipX: o.flipX },
+      alpha: a.alpha,
+      aw: a.w,
+      ah: a.h,
+    };
+    if (!pure) {
+      this.coverCounts.made++;
+      this.coverMade.set(o, { fr, key, flip: o.flipX, bx, by, bw, bh, cover });
+    }
+    out.push(cover);
+  }
+
+  /**
+   * The covers of a body the long way, each near thing read for itself (what coversOf did before a gather read its things once): the lever `?hold=oldcovers` takes it for every call, and the
+   * proof switch (`verifyCovers`) takes it beside the records' list and counts a difference in the keys as wrong. `pure` makes no count and keeps nothing.
+   */
+  private coversLong(p: Phaser.GameObjects.Image | Phaser.GameObjects.Sprite, pb: Phaser.Geom.Rectangle, list: readonly NearRec[], lo: number, hi: number, alphas: FrameAlpha, out: (CasterCover & { key: string })[], pure: boolean): void {
+    const c = this.coverCounts;
+    const hasBoards = this.signBoards.restAt.size > 0;
+    for (const r of list) {
+      const o = r.o;
+      if (!pure) c.touched++;
       const d = o.depth;
       // what is laid on a piece's own picture (a lit pane, a glint: 'laidOn') is over it whatever depth it takes among the piece's rectangles
       if ((d <= lo && o.data?.get('laidOn') !== p) || d >= hi || !o.visible || !o.active || app.painted?.stand?.spriteOf(o) === p) continue;
       // a speck in the air is no cover to take her light from her
-      if (o.alpha < 0.5 || o.blendMode !== Phaser.BlendModes.NORMAL || o.rotation !== 0 || o.texture.key.startsWith(AIR_PREFIX)) continue;
+      if (o.alpha < 0.5 || o.blendMode !== Phaser.BlendModes.NORMAL || o.rotation !== 0 || o.texture.key.startsWith(AIR_PREFIX) || (hasBoards && this.signBoards.restAt.has(o))) continue;
       // a fire's flame is no cover either: by a painted night it stands over the pool (flamesOverPool). As a cover, its changing frames lit the lamp behind it again and
       // again, past the steady pieces' budget of a frame, and the lamp blinked
       if (o.texture.key === EFFECTS.campfire.texture) continue;
@@ -5421,39 +5531,69 @@ export class WorldScene extends Phaser.Scene {
       const bx = o.x - o.originX * bw;
       const by = o.y - o.originY * bh;
       if (bx + bw <= pb.x || bx >= pb.right || by + bh <= pb.y || by >= pb.bottom) continue;
-      const fr = o.frame;
-      // a window of the painting drawn again over her: its pixels as they are now (its canvas is not where they go)
-      const cut = frontCutOf(o);
-      if (cut) {
-        const px = cut.pixels();
-        out.push({ key: `${o.texture.key}#${px.made}@${Math.round(bx * 4)},${Math.round(by * 4)}`, view: { bx, by, bw, bh, cutX: 0, cutY: 0, cutW: px.w, cutH: px.h, flipX: false }, alpha: px.data, aw: px.w, ah: px.h, step: 4 });
-        continue;
+      this.coverFor(o, bx, by, bw, bh, alphas, out, pure);
+    }
+  }
+
+  /**
+   * The sprites drawn in front of `p` over its bounds `pb` (a bush, the grass over her feet, a log): above her in the y order and under the night's veils, drawn plainly
+   * (not added light, not turned), most of them opaque. They keep the ground's light and do not take hers (#1204).
+   */
+  private coversOf(p: Phaser.GameObjects.Image | Phaser.GameObjects.Sprite, pb: Phaser.Geom.Rectangle, from = p.depth): NonNullable<PoolCaster['covers']> {
+    this.coverCounts.calls++;
+    // a call outside a gather is a gather of its own: its records are read again
+    const solo = !this.inGather;
+    if (solo) this.beginCovers();
+    const out: (CasterCover & { key: string })[] = [];
+    const alphas = (this.frameAlpha ??= new FrameAlpha((k) => this.normals?.alphaOf(k)));
+    // `from`: a painted piece drawn row by row stands low by its sprite and counts as its foot's depth; its own rectangles are its body, not a cover
+    const lo = from;
+    const hi = Math.min(DEPTH.mist, from + 8 * T);
+    // the scene holds thousands of things: the ones within a few tiles of the body are listed again when it has gone two tiles or every half second, and only they are read a frame
+    let near = this.coverNear.get(p);
+    if (!near || Math.abs(near.x - p.x) > 2 * T || Math.abs(near.y - p.y) > 2 * T || this.time.now - near.at > 500) {
+      const list: NearRec[] = [];
+      for (const g of this.scanNear(p)) list.push(this.recOf(g));
+      near = { x: p.x, y: p.y, at: this.time.now, list };
+      this.coverNear.set(p, near);
+      this.coverCounts.relists++;
+    }
+    const list = near.list;
+    this.coverCounts.nearRead += list.length;
+    if (this.oldCovers) this.coversLong(p, pb, list, lo, hi, alphas, out, false);
+    else {
+      const epoch = this.gatherNo;
+      for (let i = 0; i < list.length; i++) {
+        const r = list[i]!;
+        if (r.epoch !== epoch) this.readNear(r);
+        if (!r.ok) continue;
+        const d = r.d;
+        if ((d <= lo && r.laidOn !== p) || d >= hi || r.spr === p) continue;
+        if (r.bx + r.bw <= pb.x || r.bx >= pb.right || r.by + r.bh <= pb.y || r.by >= pb.bottom) continue;
+        this.coverFor(r.o, r.bx, r.by, r.bw, r.bh, alphas, out, false);
       }
-      // a cover that has not moved, turned or changed its frame is the same cover as last time: its key and its record are kept, not made again for each body it stands before
-      const held = this.coverMade.get(o);
-      const key = o.texture.key;
-      if (held && held.fr === fr && held.key === key && held.flip === o.flipX && held.bx === bx && held.by === by && held.bw === bw && held.bh === bh) {
-        this.coverCounts.kept++;
-        if (this.verifyCovers) this.checkCover(held.cover, o, bx, by, bw, bh, alphas);
-        out.push(held.cover);
-        continue;
+      // the proof: the same list the long way, compared by the covers' keys, in order
+      if (this.verifyCovers) {
+        const long: (CasterCover & { key: string })[] = [];
+        this.coversLong(p, pb, list, lo, hi, alphas, long, true);
+        this.coverCounts.checkedNear++;
+        if (long.length !== out.length || long.some((x, i) => x.key !== out[i]!.key)) this.coverCounts.wrong++;
       }
-      const a = alphas.of(fr);
-      if (!a) continue;
-      this.coverCounts.made++;
-      const cover = {
-        key: `${key}#${fr.name}#${o.flipX ? 1 : 0}@${Math.round(bx * 4)},${Math.round(by * 4)},${Math.round(bw * 4)},${Math.round(bh * 4)}`,
-        view: { bx, by, bw, bh, cutX: 0, cutY: 0, cutW: a.w, cutH: a.h, flipX: o.flipX },
-        alpha: a.alpha,
-        aw: a.w,
-        ah: a.h,
-      };
-      this.coverMade.set(o, { fr, key, flip: o.flipX, bx, by, bw, bh, cover });
-      out.push(cover);
     }
     // the thread grass is drawn by layers, not sprites: what it hides of this body, or stands of it in front of this piece, keeps the ground's light too
     const grass = app.painted?.grassCover(p, pb, from);
     if (grass) out.push(grass);
+    if (this.measureCovers) {
+      const last = this.coverLast.get(p);
+      if (last && last.length === out.length) {
+        if (out.every((c, i) => c === last[i])) this.coverCounts.same++;
+        // a window's cut and a creature's grass are made new on every call: the same covers by their key
+        if (out.every((c, i) => c.key === (last[i] as { key?: string }).key)) this.coverCounts.sameKey++;
+      }
+      this.coverLast.set(p, out.slice());
+      this.coverCounts.listed += out.length;
+    }
+    if (solo) this.endCovers();
     return out;
   }
 
@@ -5462,6 +5602,15 @@ export class WorldScene extends Phaser.Scene {
    * frame of its loop drew the whole pool again (#1307). Under the night's fog, over the pool's passes and the lamps' heads.
    */
   private flamesOverPool(): void {
+    this.beginCovers();
+    try {
+      this.flamesOverIn();
+    } finally {
+      this.endCovers();
+    }
+  }
+
+  private flamesOverIn(): void {
     for (const f of this.fires.values()) {
       let over = this.flamesOver.get(f);
       if (!app.painted?.baseMode || !this.pool || this.night <= 0.15 || !f.pv?.visible) {
@@ -6577,7 +6726,15 @@ export class WorldScene extends Phaser.Scene {
     // a prop lit by a fire reads only while that fire burns (lit_by)
     const lit = () => readable(s.state, this.litBy.get(k), s.tick);
     const sign = this.signs.get(k);
-    if (sign) return { label: 'Read the sign', run: () => (lit() ? app.ui.sign(sign) : app.ui.note(TOO_DARK)), tile };
+    if (sign) {
+      // the town's one sign: a card of the town's own words and who built it
+      const board = findSlot(b.map, sign);
+      if (board?.description !== undefined) {
+        const card = { title: board.label ?? 'The town', description: board.description, builtBy: `Built by ${makerName(b, board)}` };
+        return { label: 'Read the sign', run: () => (lit() ? app.ui.building(card) : app.ui.note(TOO_DARK)), tile };
+      }
+      return { label: 'Read the sign', run: () => (lit() ? app.ui.sign(sign) : app.ui.note(TOO_DARK)), tile };
+    }
     const note = this.notes.get(k);
     if (note) return { label: `Look at the ${note.name}`, run: () => app.ui.note(lit() ? note.text : TOO_DARK), tile };
     const searchable = this.searches.get(k);
@@ -6586,6 +6743,16 @@ export class WorldScene extends Phaser.Scene {
     const faced = facedTile(s);
     if (fog && x === faced[0] && y === faced[1]) {
       return { label: `Look at the ${fog.label ?? 'mist'}`, run: () => app.ui.sign(fog.id), tile };
+    }
+    // a building's card: its name, its words and who built it; whatever a press already does here (talk, trade, a door, mending) came first
+    const house = this.named.filter((bd) => inRect(x, y, bd)).sort((a, b) => a.w * a.h - b.w * b.h)[0];
+    const houseCard = house && buildingCard(b, house.slot);
+    if (house && houseCard) return { label: `Look at the ${house.name}`, run: () => app.ui.building(houseCard), tile };
+    // a resource, camp or area a creator made keeps its credit: the same card on a press, nothing on the ground
+    for (const slot of b.map.slots) {
+      if (!inRect(x, y, slot)) continue;
+      const credit = creditCard(b, slot.id);
+      if (credit) return { label: `Look at the ${credit.title}`, run: () => app.ui.building(credit), tile };
     }
     return undefined;
   }
@@ -6602,14 +6769,12 @@ export class WorldScene extends Phaser.Scene {
         title: slot?.label ?? 'An empty place',
         lines: [
           pickOf(ECHOES),
-          'Awaiting restoration. Nobody has brought this place back yet. Anyone can - with a short data file, a sprite and an AI tool if you like.',
         ],
         empty: true,
       };
     }
     const lines: string[] = [];
     const stone = content.kind === 'restore' && p ? stoneView(b.restores[content.id], p.restored, p.name) : undefined;
-    if (content.kind === 'restore' && p?.restored.includes(content.id) && !stone) lines.push(`Mended by ${p.name}.`);
     const profile = b.creators[content.creator];
     const entry = b.board[content.creator];
     const name = profile?.name ?? (content.creator === 'core' ? 'the core team' : content.creator);
@@ -6786,7 +6951,6 @@ export interface SignInfo {
   };
 }
 
-const SIGN_SPRITE = 'core/base-kit:props/sign';
 const DIRS_4: readonly [number, number][] = [[0, -1], [1, 0], [0, 1], [-1, 0]];
 
 
