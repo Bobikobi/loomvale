@@ -26,7 +26,8 @@ function fakeImage() {
     y: 0,
     setPosition: (x: number, y: number) => ((img.x = x), (img.y = y), img),
     setScale: (sx: number) => ((img.scaleX = sx), img),
-    setAlpha: () => img,
+    alpha: 1,
+    setAlpha: (a: number) => ((img.alpha = a), img),
     setDepth: () => img,
     setBlendMode: () => img,
     destroy: () => undefined,
@@ -170,12 +171,12 @@ describe('what covers a lit speck', () => {
 describe('the bodies: leaves over the grove, butterflies over the meadow by day', () => {
   const zone = (count: number) => ({ count, pick: () => [40.3, 30.7] as const });
   /** `ms` of the game at 60 a second with these zones; returns the images made */
-  function fly(zones: { meadow: ReturnType<typeof zone>; grove: ReturnType<typeof zone> }, night: boolean, ms: number) {
+  function fly(zones: { meadow: ReturnType<typeof zone>; grove: ReturnType<typeof zone> }, night: boolean, ms: number, wet = 0) {
     const covered = vi.fn(() => false);
     const a = air(covered);
     for (let t = 0; t < ms; t += 1000 / 60) {
       a.scene.time.now = t;
-      a.air.step({ time: t, view: a.scene.cameras.main.worldView, night, darkness: night ? 1 : 0, sources: [], zones });
+      a.air.step({ time: t, view: a.scene.cameras.main.worldView, night, darkness: night ? 1 : 0, sources: [], zones, wet });
     }
     return { ...a, covered };
   }
@@ -202,6 +203,21 @@ describe('the bodies: leaves over the grove, butterflies over the meadow by day'
     expect(shown(leaves).length).toBeGreaterThan(0);
   });
 
+  test('a butterfly rests in the rain (none is born past half the rain, as pollen and fireflies), a leaf falls on', () => {
+    expect(shown(fly({ meadow: zone(5), grove: zone(0) }, false, 4000, 0.6)).length).toBe(0);
+    expect(shown(fly({ meadow: zone(0), grove: zone(5) }, false, 4000, 0.6)).length).toBeGreaterThan(0);
+    expect(shown(fly({ meadow: zone(5), grove: zone(0) }, false, 4000, 0)).length).toBeGreaterThan(0);
+  });
+
+  test('a butterfly already flying fades with the rain', () => {
+    const a = fly({ meadow: zone(5), grove: zone(0) }, false, 4000, 0);
+    const t = 4000;
+    a.air.step({ time: t, view: a.scene.cameras.main.worldView, night: false, darkness: 0, sources: [], zones: { meadow: zone(5), grove: zone(0) }, wet: 0.4 });
+    const top = Math.max(0, ...shown(a).map((i) => i.alpha));
+    expect(top).toBeGreaterThan(0);
+    expect(top).toBeLessThanOrEqual(0.6 + 1e-9);
+  });
+
   test('a wing-beat narrows a butterfly to whole art px only', () => {
     const a = fly({ meadow: zone(5), grove: zone(0) }, false, 6000);
     const widths = new Set<number>();
@@ -222,5 +238,32 @@ describe('the bodies: leaves over the grove, butterflies over the meadow by day'
     const a = air(vi.fn(() => false));
     for (let t = 0; t < 3000; t += 100) a.air.step({ time: t, view: a.scene.cameras.main.worldView, night: false, darkness: 0, sources: [] });
     expect(shown(a as never).length).toBe(0);
+  });
+});
+
+describe('pollen and fireflies in the rain', () => {
+  function drift(night: boolean, wet: number, ms: number) {
+    const a = air(() => false);
+    for (let t = 0; t < ms; t += 100) a.air.step({ time: t, view: a.scene.cameras.main.worldView, night, darkness: night ? 1 : 0, sources: [], wet });
+    return a.images;
+  }
+
+  test('they are born by day (motes) and at night (fireflies) on a dry day, and none is born once it rains past half', () => {
+    for (const night of [false, true]) {
+      expect(drift(night, 0, 20_000).length).toBeGreaterThan(0);
+      expect(drift(night, 0.6, 20_000).length).toBe(0);
+    }
+  });
+
+  test('what is in the air fades with the rain: a speck is as faint as the air is dry', () => {
+    const dry = drift(false, 0, 20_000).filter((i) => i.visible);
+    expect(dry.length).toBeGreaterThan(0);
+    const top = (xs: ReturnType<typeof fakeImage>[]) => Math.max(0, ...xs.map((i) => i.alpha));
+    const a = air(() => false);
+    for (let t = 0; t < 20_000; t += 100) a.air.step({ time: t, view: a.scene.cameras.main.worldView, night: false, darkness: 0, sources: [], wet: 0 });
+    for (let t = 20_000; t < 20_200; t += 100) a.air.step({ time: t, view: a.scene.cameras.main.worldView, night: false, darkness: 0, sources: [], wet: 0.5 });
+    const half = top(a.images.filter((i) => i.visible));
+    expect(half).toBeGreaterThan(0);
+    expect(half).toBeLessThan(top(dry) * 0.6);
   });
 });

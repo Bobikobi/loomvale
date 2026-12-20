@@ -59,8 +59,8 @@ the valley's, never the calendar's.
 | Stage | The beat | The payoff | Never |
 |---|---|---|---|
 | 0:00-0:15 | The player wakes in one of the wake pockets, drawn at random, and does that pocket's own first task: picks herbs on the west bank, digs the axe out of the slid bank, or follows the senses to the axe in the grass by the bridge from the north meadow. The pocket's tool lies on the ground by the wake tile, found, not worn. | Something in the bag at once, found the pocket's own way. | A lore screen, a naming wizard, more than one box of text. |
-| 0:15-1:00 | The first work, at the bridge's keystone in the shallows. | One click and the hands go on by themselves: the stone is the player's; level 1, the jingle, a skill point to spend now. | A level with nothing to spend. |
-| 1-5 min | The bridge mends; a tree is felled with the axe each pocket gives; the fire is built. | A tile changes, a purse: the price of one tool, in gold only. | A build that only opens a panel. |
+| 0:15-1:00 | The first work: the first tree is felled with the axe the pocket gives. | One click and the hands go on by themselves: the logs are the player's; level 1, the jingle, a skill point to spend now. | A level with nothing to spend. |
+| 1-5 min | The fire is built across the river from the felled tree. | The mist draws back and a bell rings; the stone at the bridgehead takes the player's name; a purse: the price of one tool, in gold only. | A build that only opens a panel. |
 | 5-8 min | The town: whom to help first, Maru or Pell; then Maru's coin; at dusk, the riddle. | A real choice: Maru pays with his old trowel, Pell with a recipe and coin, and Pell's shop says what each tool opens. Both plants are open from noon until dark, so neither order waits. From 19:00 the hill lantern lights the tile to dig. | A fetch with a counter and nothing to notice. |
 | 8-10 min | After dark, the broken arch at the edge of the ruins. | A way under the arch that rubble filled by day, to the threshold of the night ruins: a place that opens, the first sight of the expeditions (G36). | Something to fight or something that hunts (G35). |
 | Session end | A visible mark of the day. | The day summary: what was found, built, learned; one open door. | Stopping in the middle of nothing. |
@@ -81,7 +81,7 @@ and G10 are the ones `pnpm check` can test today (section 8).
   the count. "Bring 3 redberries" is a counter; "Maru remembers berries grew
   where the bells rang" is a question with the same three berries.
 - **G2 After the opening, no quest is repeat-the-verb.** The opening chain
-  (`core/fix-the-bridge`, `core/first-fire`, `core/into-town`) may teach a
+  (`core/first-fire`, `core/into-town`) may teach a
   verb by repetition. Every later quest has at least one beat that is not
   "do the verb N times": a find in a hinted place, a choice between two
   answers, a riddle read from the world, a timing twist, a trade-off. A `find`

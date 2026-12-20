@@ -14,6 +14,7 @@ import { AIR_PREFIX } from './idle-air';
 import type { Rate } from './ambient';
 import { across } from './drift';
 import { RAMPS } from './light';
+import { FIRE_RISE, FIRE_SHARE } from './fires';
 
 type Range = readonly [number, number];
 
@@ -80,9 +81,13 @@ const GREY_PALE = RAMPS[0]![4]!;
 const GOLD = RAMPS[5]![1]!;
 const GOLD_DEEP = RAMPS[5]![0]!;
 
+/**
+ * The day's pollen: a speck laid over the ground, as the dust is, no halo and no light of its own (the owner, 19.12: "fireflies by day". It was a gold glow 8 art px across,
+ * added as light at 0.9, and next to the firefly cut to 4.5 it read as one). Eight screen px across and under; a test holds every kind drawn by day to it.
+ */
 export const MOTE: AirSpec = {
   key: 'fx-air-mote',
-  glow: { across: 8, core: 0.35, ink: [PAPER, YELLOW], add: true },
+  glow: { across: 8 / 3, core: 0.67, ink: [PAPER, CREAM], add: false },
   life: [4000, 7000],
   vx: [-3, 3],
   vy: [-6, -2],
@@ -106,9 +111,25 @@ export const DUST: AirSpec = {
   byRow: true,
 };
 
+/**
+ * The firefly: a small light, the whole glow `FLY_ACROSS` art px (the owner, 19.12: at 12 it was as wide as a person's head, a quarter of her height), its white heart two screen px (`FLY_HEART` art px: three screen px to an art px, `PAINTED_SCREEN_PX_PER_ART_PX`; a test holds the product).
+ * The widest glow of a firefly is held to `FLY_MAX_SHARE` of the figure's height by a test (air-core.test.ts), so it cannot grow back.
+ */
+export const FLY_ACROSS = 4.5;
+export const FLY_MAX_SHARE = 0.1;
+export const FLY_HEART = 2 / 3;
+/**
+ * The widest a flying body of the air (a leaf, a butterfly: a kit sprite flown over the world) may be, as a share of the player's drawn height (`FIGURE_ART_H`, contact.ts). The owner, 19.12: "a giant butterfly". It was 24 art px,
+ * about her shoulders (48% of her height); the manager's pick on the sheet, after the owner's word, is 9 (18%), and at 11 (22%) it was still as wide as a forearm. The glows (fireflies, motes, dust, glints) are not bodies and are outside this.
+ */
+export const BODY_MAX_SHARE = 0.2;
+/** The darkness from which the air gives the night's fireflies (and takes the day's motes): 20:33 in the evening (darkness 0.775; at 20:18, 0.65, the light still reads as day) until the dawn minute `nightAt` falls under it (light.ts). The owner, 19.12, saw "fireflies by day" at 20:00, darkness one half; the minute is the manager's judgement of two stills. Never below it. */
+export const FIREFLY_DARKNESS = 0.77;
+/** A butterfly rests before dusk: none is born once the darkness is at this (about 19:37 in the evening), and the ones in the air leave the normal way. Well under FIREFLY_DARKNESS, so no hour has both. */
+export const BUTTERFLY_REST_DARKNESS = 0.3;
 export const FLY: AirSpec = {
   key: 'fx-air-fly',
-  glow: { across: 12, core: 0.2, ink: [YELLOW, LEAF_LIGHT], add: true, heart: { across: 1, ink: PAPER } },
+  glow: { across: FLY_ACROSS, core: 0.3, ink: [YELLOW, LEAF_LIGHT], add: true, heart: { across: FLY_HEART, ink: PAPER } },
   life: [3000, 5000],
   vx: [-5, 5],
   vy: [-5, 5],
@@ -197,6 +218,8 @@ export interface BodySpec extends FlightSpec {
   /** where it is born: the grove's tiles or the meadow's, and whether only by day (the classic door's emitters) */
   zone: 'meadow' | 'grove';
   day: boolean;
+  /** none is born once the darkness is at this (a butterfly rests before dusk) */
+  restDarkness?: number;
   /** a leaf turns over as it falls: the frames in turn `hz` times a second, the last of four turns the second one over */
   tumble?: { hz: number };
   /** a butterfly's wings: its width goes from full to `min` and back `hz` times a second */
@@ -213,7 +236,7 @@ export const LEAF: BodySpec = {
   key: 'fx-air-leaf',
   ref: 'core/base-kit:props/air_leaf',
   frames: 3,
-  cell: [16, 12],
+  cell: [8, 8],
   zone: 'grove',
   day: false,
   life: [3000, 5000],
@@ -225,22 +248,26 @@ export const LEAF: BodySpec = {
   tumble: { hz: 4 },
 };
 
-/** A butterfly over the meadow by day, as the classic door's: 4 to 7 s, wandering about 12 px a second, no more than 6 of them. */
+/**
+ * A butterfly over the meadow by day: 4 to 7 s, no more than 6 of them. Nine art px wide (the manager's pick after the owner's word "giant", 19.12; it was 24), so its numbers went down with it: it wanders about 8 px a second (it was 12,
+ * five of its own widths a second at the new size), bobs 0.6 px (it was 1.5, a third of its old height) and its wings close to 0.3 (3 of 9 art px).
+ */
 export const BUTTERFLY: BodySpec = {
   key: 'fx-air-butterfly',
   ref: 'core/base-kit:props/air_butterfly',
   frames: 1,
-  cell: [24, 17],
+  cell: [9, 8],
   zone: 'meadow',
   day: true,
+  restDarkness: BUTTERFLY_REST_DARKNESS,
   life: [4000, 7000],
-  vx: [-12, 12],
-  vy: [-8, 8],
-  ax: [-6, 6],
+  vx: [-8, 8],
+  vy: [-5, 5],
+  ax: [-4, 4],
   lift: [6, 20],
   alpha: [0, 1, 1, 1, 0],
-  flap: { hz: 4, min: 0.25 },
-  bob: { amp: 1.5, hz: 1.1 },
+  flap: { hz: 4, min: 0.3 },
+  bob: { amp: 0.6, hz: 1.1 },
 };
 
 /** One thing something rises from: where, over which ground row, which kind and how often. */
@@ -279,9 +306,9 @@ export interface FireNow {
 export function fireAir(f: FireNow, amb: { fireSmoke: number; fireEmbers: number }): AirSource[] {
   const at = { ground: f.y };
   return [
-    { ...at, key: `smoke:${f.id}`, spec: SMOKE, rate: { every: 550, cap: amb.fireSmoke }, x: f.x + f.lean * 1.5, y: f.y - 12, emitting: f.smokes },
-    { ...at, key: `ember:${f.id}`, spec: EMBER, rate: { every: f.emberEvery, cap: amb.fireEmbers }, x: f.x + f.lean * 1.2, y: f.y - 6, emitting: f.sparks },
-    { ...at, key: `pop:${f.id}`, spec: POP, rate: { every: 0, cap: 0 }, x: f.x, y: f.y - 7, emitting: false, burst: { seq: f.popSeq, n: f.popN } },
+    { ...at, key: `smoke:${f.id}`, spec: SMOKE, rate: { every: 550, cap: amb.fireSmoke }, x: f.x + f.lean * 1.5, y: f.y - FIRE_RISE.smoke, emitting: f.smokes },
+    { ...at, key: `ember:${f.id}`, spec: EMBER, rate: { every: f.emberEvery, cap: amb.fireEmbers }, x: f.x + f.lean * 1.2, y: f.y - FIRE_RISE.sparks, emitting: f.sparks },
+    { ...at, key: `pop:${f.id}`, spec: POP, rate: { every: 0, cap: 0 }, x: f.x, y: f.y - FIRE_RISE.pop, emitting: false, burst: { seq: f.popSeq, n: f.popN } },
   ];
 }
 
@@ -289,8 +316,8 @@ export function fireAir(f: FireNow, amb: { fireSmoke: number; fireEmbers: number
 export function campAir(id: string, x: number, y: number, amb: { fireSmoke: number; campEmbers: number }): AirSource[] {
   const at = { x, ground: y, emitting: true };
   return [
-    { ...at, key: `smoke:${id}`, spec: CAMP_SMOKE, rate: { every: 750, cap: Math.ceil((amb.fireSmoke * 2) / 3) }, y: y - 12 },
-    { ...at, key: `ember:${id}`, spec: CAMP_EMBER, rate: { every: 110, cap: amb.campEmbers }, y: y - 10 },
+    { ...at, key: `smoke:${id}`, spec: CAMP_SMOKE, rate: { every: 750, cap: Math.ceil((amb.fireSmoke * 2) / 3) }, y: y - FIRE_RISE.smoke },
+    { ...at, key: `ember:${id}`, spec: CAMP_EMBER, rate: { every: 110, cap: amb.campEmbers }, y: y - 10 * FIRE_SHARE },
   ];
 }
 

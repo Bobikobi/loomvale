@@ -16,7 +16,7 @@ import type { Pool } from 'pg';
 
 import { type Bundle, type PublicState, type State, professionLevel, salePrice } from '@game/kernel';
 
-import { type AccountBooks, type LedgerRow, type LoggedAction, checkAccount, replayAccount } from './ledger';
+import { type AccountBooks, type LedgerRow, type LoggedAction, type Proof, proveAccount, replayAccount } from './ledger';
 import { seedOfColumn } from './store-pg';
 
 export type BoardName = 'wealth' | 'collection' | 'levels' | 'exploration';
@@ -95,8 +95,12 @@ interface StateRow {
  * state byte for byte, the ledger holds exactly the grants the log makes none more, and both sums are the
  * state's own purse. A state a client wrote for itself, a log with a hole in it and a grant with no action
  * behind it are each refused before the transaction opens, and the board is left as it was.
+ *
+ * An account that crossed a kernel a replay cannot cross (`REPLAY_BREAKS`) is proved from its crossing row, not from its start: the rows before
+ * it were accepted live by the server and are kept in the log, but are not played again. Its score is posted all the same, and `onProof`, when
+ * given, is handed the proof before anything is ranked, so the caller can see (`proof.provedFrom`) that this was a proof from the crossing.
  */
-export async function postScores(pool: Pool, bundle: Bundle, accountId: string, week: string): Promise<ScoreRow[]> {
+export async function postScores(pool: Pool, bundle: Bundle, accountId: string, week: string, onProof?: (proof: Proof) => void): Promise<ScoreRow[]> {
   const row = await pool.query<StateRow>('select state, seed from player_state where account_id = $1', [accountId]);
   const stored = row.rows[0];
   if (!stored) throw new Error('No game state exists for this account.');
@@ -127,8 +131,9 @@ export async function postScores(pool: Pool, bundle: Bundle, accountId: string, 
   }));
 
   const books: AccountBooks = { seed, state, log, ledger };
-  const problems = checkAccount(bundle, books);
-  if (problems.length > 0) throw new ForgedLog(problems.join('; '));
+  const proof = proveAccount(bundle, books);
+  if (proof.problems.length > 0) throw new ForgedLog(proof.problems.join('; '));
+  onProof?.(proof);
 
   const played = replayAccount(bundle, seed, log);
   if (!played.ok) throw new ForgedLog(played.problem);

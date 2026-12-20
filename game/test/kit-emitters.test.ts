@@ -52,8 +52,8 @@ describe('the emissive masks', () => {
     const png = readPng(join(CONTENT_DIR, 'kit', 'core', 'props', 'campfire_lit.png'));
     const g = glowOf(png.data, png.width * png.height);
     const n = g.reduce((a, b) => a + b, 0);
-    // the flame is a few hundred pixels in the middle; the stones round it are none of them
-    expect(n).toBeGreaterThan(150);
+    // the flame is about a hundred pixels in the middle (the ring is 51 art px wide since #1553); the stones round it are none of them
+    expect(n).toBeGreaterThan(60);
     expect(n).toBeLessThan(800);
     for (let x = 0; x < png.width; x++) expect(g[(png.height >> 1) * png.width + x] && (x < 8 || x >= png.width - 8)).toBeFalsy();
   });

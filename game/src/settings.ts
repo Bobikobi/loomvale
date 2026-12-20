@@ -50,8 +50,6 @@ export interface Effective {
 export const HIGH_REFRESH_HZ = 100;
 /** ...and only when the p95 frame time in ms is under this, which leaves room in an 8.3 ms frame. */
 export const HIGH_P95_MS = 6;
-/** Auto on a low tier drops to 30 only when the p95 frame time in ms at 60 passes this (a 16.7 ms budget). */
-export const LOW_P95_MS = 16;
 /** Frames the world is watched before Auto may change the cap. */
 export const SETTLE_FRAMES = 120;
 
@@ -120,15 +118,16 @@ function qualityOfTier(tier: Device['tier']): Effective['quality'] {
 
 /** The cap Auto gives a device, from what is measured so far (zeros mean not measured: stay at 60). */
 function autoCap(d: Device): Effective['frameCap'] {
+  // a computer or laptop is never held back; Auto never resolves to 30 anywhere (owner 16.12, 18.12)
+  if (!d.phone) return 0;
   if (d.tier === 'high' && d.refreshHz > HIGH_REFRESH_HZ && d.p95 > 0 && d.p95 < HIGH_P95_MS) return 120;
-  if (d.tier === 'low' && d.p95 > LOW_P95_MS) return 30;
   return 60;
 }
 
 /** The preset and cap in force: a chosen value stands (a cap is bounded by the screen), Auto resolves from the device. */
 export function resolve(s: Settings, d: Device): Effective {
   // a headless or software-drawn browser is no phone: Auto keeps the full game and withholds no frame
-  const quality = s.quality === 'auto' ? (d.headless ? 'high' : qualityOfTier(d.tier)) : s.quality;
+  const quality = s.quality === 'auto' ? (d.headless || !d.phone ? 'high' : qualityOfTier(d.tier)) : s.quality;
   let frameCap: Effective['frameCap'];
   if (s.frameCap === 'auto') frameCap = d.headless ? 0 : autoCap(d);
   else if (s.frameCap === 'max') frameCap = 0;

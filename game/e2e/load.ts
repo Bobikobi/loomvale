@@ -1,7 +1,7 @@
 /**
  * Proves the load in a real browser, on a phone and on a desktop (DECISIONS.md, 2026-10-23: races, weight
- * and bags): the bag button reads "N / 12" and one coloured word, a thing picked up off the ground turns
- * Light into Steady, a satchel on the back raises the cells to 24 (28 for a human, who packs well), a load
+ * and bags): the bag button reads "N / <cells>" and one coloured word, a thing picked up off the ground turns
+ * Light into Steady, a satchel on the back raises the cells to its own grid (two columns wider for a human, who packs well), a load
  * over the limit reads Heavy and says so once, and a heavy walk is slower than a light one. On the desktop
  * the same save then loads at /play3d/, whose bag button shows the same count and word.
  *
@@ -285,13 +285,18 @@ async function newGame(page: Page, base: string, viewport: Viewport, race: strin
 
 async function run(page: Page, base: string, viewport: Viewport): Promise<void> {
   const log = (msg: string) => console.log(`[${viewport.mobile ? 'phone' : 'desktop'}] ${msg}`);
-  // the phone wakes an elf, the desktop a human: the human's bag is a column wider, four cells more on a satchel
+  // the phone wakes an elf, the desktop a human: the human's bag is wider by its body's bag_columns, on a bag on the back only
   const race = viewport.mobile ? 'Elf' : 'Human';
-  const satchelPlaces = viewport.mobile ? 24 : 28;
   await newGame(page, base, viewport, race);
+  // the cells the chip counts, read from the bundle: bare hands hold the params' grid, a satchel its own grid plus the race's columns
+  const { barePlaces, satchelPlaces } = await page.eval<{ barePlaces: number; satchelPlaces: number }>(`(() => {
+    const b = window.__game.bundle, g = b.params.bag_grid, sg = b.items['core/satchel'].wear.grid;
+    const extra = ${JSON.stringify(race)} === 'Human' ? b.races['core/human'].body.effects.find((e) => e.effect === 'bag_columns').value : 0;
+    return { barePlaces: g.columns * g.rows, satchelPlaces: (sg[0] + extra) * sg[1] };
+  })()`);
 
-  // 1. a new character: no bag on the back, 4 x 3 = 12 cells, a light load
-  let c = await chipReads(page, 'Light', /\/ 12$/);
+  // 1. a new character: no bag on the back, the params' grid of small cells, a light load
+  let c = await chipReads(page, 'Light', new RegExp(`/ ${barePlaces}$`));
   log(`wakes reading "${c.count} ${c.word}"`);
   if (!/Load \d+ of \d+/.test(c.title)) throw new Error(`the weight is not on demand in the title: "${c.title}"`);
   const light = await walkMs(page);
@@ -325,7 +330,7 @@ async function run(page: Page, base: string, viewport: Viewport): Promise<void> 
   await page.waitFor(`(window.__load.chip()?.title ?? '').includes('Load ${target} of')`, 'the bag button to show the filled weight');
   c = await chipReads(page, 'Light');
   const before = Number(c.count.split('/')[0]);
-  // the cells as the kernel counts them: a one-cell thing stacks ten to a cell, a larger one takes its footprint
+  // the cells as the kernel counts them: a thing that fits in 2 x 2 stacks ten to a footprint, a larger one takes its footprint
   // for each unit; worn units, a tool in the hand and one at the belt take none
   const grows = await page.eval<number>(`(() => {
     const g = window.__game, b = g.bundle, p = g.session.state.player, stack = b.params.place_stack;
@@ -340,8 +345,8 @@ async function run(page: Page, base: string, viewport: Viewport): Promise<void> 
           hanging -= take;
           loose -= take;
         }
-        const [w, h] = b.items[id]?.size ?? [1, 1];
-        n += w === 1 && h === 1 ? Math.ceil(loose / stack) : loose * w * h;
+        const [w, h] = b.items[id]?.size ?? [2, 2];
+        n += w * h * (w <= 2 && h <= 2 ? Math.ceil(loose / stack) : loose);
       }
       return n;
     };
@@ -356,11 +361,11 @@ async function run(page: Page, base: string, viewport: Viewport): Promise<void> 
     return r;
   })()`);
   if (!picked.ok) throw new Error(`picking up ${ground.item} was refused: ${picked.error}`);
-  c = await chipReads(page, 'Steady', new RegExp(`^${after} / 12$`));
+  c = await chipReads(page, 'Steady', new RegExp(`^${after} / ${barePlaces}$`));
   log(`picked up ${ground.item} at ${target} weight: "${c.count} ${c.word}"`);
   await page.waitFor('!window.__game.session.busy', 'the pick-up to end', 20_000);
 
-  // 3. a satchel on the back: 6 x 4 = 24 cells (7 x 4 = 28 for a human), and the satchel itself takes none
+  // 3. a satchel on the back: its own grid (plus the human's columns), and the satchel itself takes none
   const worn = await page.eval<{ ok: boolean; error?: string }>(`(() => {
     const s = window.__game.session;
     s.state.player.bag['core/satchel'] = 1;
@@ -372,10 +377,10 @@ async function run(page: Page, base: string, viewport: Viewport): Promise<void> 
   await capture(page, viewport, '02-load-steady');
   if (CAPTURE && !viewport.mobile) {
     await page.eval(`document.querySelector('.hud [data-load]').closest('button').click()`);
-    await page.waitFor(`!!document.querySelector('.kit-bag')`, 'the bag panel');
+    await page.waitFor(`!!document.querySelector('.bw-bag')`, 'the bag panel');
     await capture(page, viewport, '03-bag-with-satchel');
     await page.press('Escape');
-    await page.waitFor(`!document.querySelector('.kit-bag')`, 'the bag panel to close');
+    await page.waitFor(`!document.querySelector('.bw-bag')`, 'the bag panel to close');
   }
 
   // 4. over the limit: Heavy, said once, and the walk slows
@@ -406,9 +411,34 @@ async function run(page: Page, base: string, viewport: Viewport): Promise<void> 
   await page.waitFor(`window.__load.weight() === ${put.before} && !(window.__game.session.state.player.ground ?? {})[window.__game.session.pos.join(',')]`, 'the stone back in the bag');
   log('put a stone down and picked it up again');
   // a full bag says so with a small alert by the bag button that blinks for a few seconds, then goes
+  // The alert lives 3.2 s on a wall timer (FULL_ALERT_MS). It failed on CI desktop runs (20.12) with the cause unread: a second raise, or the timer late. The probe
+  // writes both down, so a red names its cause: every raise and removal with the wall time, which tells (a) a re-raise from (b) a removal that came late.
+  await page.eval(`(() => {
+    const t0 = Date.now(), log = (window.__fullProbe = { t0, raised: [], removed: [] });
+    new MutationObserver((list) => {
+      for (const m of list) {
+        for (const n of m.addedNodes) if (n.nodeType === 1 && n.classList.contains('load-full')) log.raised.push(Date.now() - t0);
+        for (const n of m.removedNodes) if (n.nodeType === 1 && n.classList.contains('load-full')) log.removed.push(Date.now() - t0);
+      }
+    }).observe(document.body, { childList: true, subtree: true });
+  })()`);
   await page.eval(`window.__game.ui.toast('Your bag is full.', 'bad')`);
   await page.waitFor(`!!document.querySelector('.hud [data-full]')`, 'the full-bag alert');
-  await page.waitFor(`!document.querySelector('.hud [data-full]')`, 'the full-bag alert to go', 8000);
+  try {
+    await page.waitFor(`!document.querySelector('.hud [data-full]')`, 'the full-bag alert to go', 8000);
+  } catch (e) {
+    const probe = await page.eval<{ now: number; raised: number[]; removed: number[]; here: boolean }>(
+      `({ now: Date.now() - window.__fullProbe.t0, raised: window.__fullProbe.raised, removed: window.__fullProbe.removed, here: !!document.querySelector('.hud [data-full]') })`,
+    );
+    const last = probe.raised.at(-1);
+    // (a) more than one raise, or a last raise young at the timeout: the alert was raised again. (b) one raise and a removal late by more than the timer's 3.2 s: the timer ran late (or is still waiting).
+    throw new Error(
+      `${(e as Error).message}: alert raised ${probe.raised.length}x at ${JSON.stringify(probe.raised)} ms, removed ${probe.removed.length}x at ${JSON.stringify(probe.removed)} ms, ` +
+        `${probe.here ? 'still there' : 'gone'} now (${probe.now} ms); age of the last raise ${last === undefined ? 'n/a' : `${probe.now - last} ms`}; ` +
+        `the 3.2 s timer ${probe.removed.length > 0 && last !== undefined ? `fired ${probe.removed[0]! - probe.raised[0]! - 3200} ms late` : 'had not fired'}`,
+      { cause: e },
+    );
+  }
   log('a full bag blinks "Full" by the bag button');
 
   // 6. the same save at the 3D door: the bag button reads the same

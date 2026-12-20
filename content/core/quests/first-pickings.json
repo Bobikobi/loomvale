@@ -3,12 +3,12 @@
   "format": 1,
   "type": "quest",
   "id": "core/first-pickings",
-  "title": "What holds the keystone",
+  "title": "Herbs on the bank",
   "creator": "core",
   "quest": {
     "pocket": "core/west-bank",
-    "type": "investigation",
-    "summary": "The bridge's missing stone will not come free. Something grows thick around it on the bank.",
+    "type": "skill",
+    "summary": "Herbs grow thick on the bank.",
     "steps": [
       {
         "kind": "bring",

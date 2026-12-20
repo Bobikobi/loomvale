@@ -20,7 +20,7 @@ const chain = (): unknown => {
 /** A layer at midnight with a canvas 0..512 square; `night` returns no sun so a caster that gets one stops there, which is all the count needs. */
 function layer(casters: Caster[], pooled: Set<unknown> = new Set(), withNight = true) {
   const l = Object.create(CastLayer.prototype) as Record<string, unknown>;
-  const plane = () => ({ key: 'p', tex: chain(), depth: 0, cells: [], used: 0, contact: chain(), painted: '', liftKey: '', at: { x: 0, y: 0 } });
+  const plane = () => ({ key: 'p', tex: chain(), depth: 0, cells: [], used: 0, contact: chain(), painted: '', keys: [], liftKey: '', at: { x: 0, y: 0 } });
   const night = vi.fn(() => undefined);
   const area = { x: 0, y: 0, right: 0, bottom: 0, setTo(x: number, y: number, w: number, h: number) { Object.assign(this, { x, y, right: x + w, bottom: y + h }); return this; } };
   Object.assign(l, {
@@ -38,6 +38,7 @@ function layer(casters: Caster[], pooled: Set<unknown> = new Set(), withNight = 
     placedSet: new Set(),
     litSet: new Set(),
     draws: { under: [], standing: [] },
+    movedPlanes: { under: false, standing: false },
     areaRect: area,
     counters: { passed: 0, nightSuns: 0, reachChecked: 0, reachWrong: 0 },
     verify: false,

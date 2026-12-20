@@ -1,0 +1,188 @@
+{
+ "note": "Item pictures wave 2 (public #1532): leather, grilled fish, mushroom skewer, key, bone, river fish. Codex route, one item a call.",
+ "entries": [
+  {
+   "name": "tanned_leather",
+   "ref": "items/roe-leather-leggings",
+   "what": "piece of tanned leather, folded once",
+   "width": 64,
+   "height": 64,
+   "style": "rich",
+   "ramps": [
+    "bark",
+    "wood",
+    "linen"
+   ],
+   "detail": "a neat folded piece of smooth tan-brown leather with a visible fold and a cut straight edge, a few stitch holes along one side, soft matte surface, NOT fur, NOT a garment, NOT paper, light from the upper left",
+   "style_refs": [
+    "content/kit/core/items/satchel.png",
+    "content/kit/core/items/reed-sandals.png"
+   ],
+   "notes": [
+    "the attached first reference gives only the size, the light and the amount of detail: do not draw its object, draw the one named here"
+   ],
+   "subject": "tanned-leather",
+   "canvas": 1024
+  },
+  {
+   "name": "grilled_fish",
+   "ref": "items/satchel",
+   "what": "whole river fish roasted on a short stick over a fire",
+   "width": 64,
+   "height": 64,
+   "style": "rich",
+   "ramps": [
+    "wood",
+    "rust",
+    "fire"
+   ],
+   "detail": "a whole fish with a head and tail on a thin sharpened wooden stick, browned skin with dark grill marks, a pale cooked belly, NOT a mushroom, light from the upper left",
+   "style_refs": [
+    "content/kit/core/items/frame-pack.png",
+    "content/kit/core/items/reed-sandals.png"
+   ],
+   "notes": [
+    "the attached first reference gives only the size, the light and the amount of detail: do not draw its object, draw the one named here"
+   ],
+   "subject": "grilled-fish",
+   "canvas": 1024
+  },
+  {
+   "name": "mushroom_skewer",
+   "ref": "items/frame-pack",
+   "what": "wooden skewer with three roasted mushrooms",
+   "width": 64,
+   "height": 64,
+   "style": "rich",
+   "ramps": [
+    "wood",
+    "bark",
+    "linen"
+   ],
+   "detail": "a thin wooden stick with three brown mushroom caps threaded on it one above the other, browned and glossy, the stick end and point showing, lying diagonally, light from the upper left",
+   "style_refs": [
+    "content/kit/core/items/satchel.png",
+    "content/kit/core/items/reed-sandals.png"
+   ],
+   "notes": [
+    "the attached first reference gives only the size, the light and the amount of detail: do not draw its object, draw the one named here"
+   ],
+   "subject": "mushroom-skewer",
+   "canvas": 1024
+  },
+  {
+   "name": "maru_key",
+   "ref": "items/walking-staff",
+   "what": "plain old iron key on a worn cord",
+   "width": 64,
+   "height": 64,
+   "style": "rich",
+   "ramps": [
+    "grey",
+    "rust",
+    "linen"
+   ],
+   "detail": "a plain simple dark iron key with a round bow and a short toothed bit, no ornament and no marks, tied with a short loop of worn cord, lying diagonally, light from the upper left; a bold simple silhouette that still reads as a key when shown only 31 pixels wide",
+   "style_refs": [
+    "content/kit/core/items/frame-pack.png",
+    "content/kit/core/items/stone-idol.png"
+   ],
+   "notes": [
+    "the attached first reference gives only the size, the light and the amount of detail: do not draw its object, draw the one named here"
+   ],
+   "subject": "maru-key",
+   "canvas": 1024
+  },
+  {
+   "name": "long_bone",
+   "ref": "items/walking-staff",
+   "what": "one long animal leg bone",
+   "width": 64,
+   "height": 64,
+   "style": "rich",
+   "ramps": [
+    "linen",
+    "bark"
+   ],
+   "detail": "a pale cream bone with two knobbed rounded ends and a slightly narrower shaft, a few brown stains and small cracks, lying diagonally, NOT a stick, light from the upper left",
+   "style_refs": [
+    "content/kit/core/items/stone-idol.png",
+    "content/kit/core/items/reed-sandals.png"
+   ],
+   "notes": [
+    "the attached first reference gives only the size, the light and the amount of detail: do not draw its object, draw the one named here"
+   ],
+   "subject": "long-bone",
+   "canvas": 1024
+  },
+  {
+   "name": "river_fish",
+   "ref": "items/berry",
+   "what": "one whole raw river fish, silver and cold",
+   "width": 64,
+   "height": 64,
+   "style": "rich",
+   "ramps": [
+    "teal",
+    "grey",
+    "water"
+   ],
+   "detail": "a whole fish with head, fins and tail, a dark green-blue back, a silver flank with a few scale highlights, a pale belly, a round dark eye, wet shine, lying on its side, light from the upper left",
+   "style_refs": [
+    "content/kit/core/items/stone-idol.png",
+    "content/kit/core/items/satchel.png"
+   ],
+   "notes": [
+    "the attached first reference gives only the size, the light and the amount of detail: do not draw its object, draw the one named here"
+   ],
+   "subject": "river-fish",
+   "canvas": 1024
+  },
+  {
+   "name": "grilled_fish2",
+   "ref": "items/satchel",
+   "what": "a single grilled whole fish on a short stick, filling the frame",
+   "width": 64,
+   "height": 64,
+   "style": "rich",
+   "ramps": [
+    "wood",
+    "rust",
+    "fire"
+   ],
+   "detail": "only the grilled fish on its stick, filling the frame like a skewer: a whole fish with a head and tail laid diagonally corner to corner, browned skin with dark grill marks, a pale cooked belly, the short stick through it; NO fire, NO flames, NO rack, NO stand, NO embers, NOT a mushroom, light from the upper left",
+   "style_refs": [
+    "content/kit/core/items/frame-pack.png",
+    "content/kit/core/items/reed-sandals.png"
+   ],
+   "notes": [
+    "the attached first reference gives only the size, the light and the amount of detail: do not draw its object, draw the one named here"
+   ],
+   "subject": "grilled-fish",
+   "canvas": 1024
+  },
+  {
+   "name": "maru_key2",
+   "ref": "items/walking-staff",
+   "what": "plain old iron key on a worn cord",
+   "width": 64,
+   "height": 64,
+   "style": "rich",
+   "ramps": [
+    "grey",
+    "rust",
+    "linen"
+   ],
+   "detail": "a plain simple dark iron key with a round bow and a short toothed bit, no ornament and no marks, tied with a short loop of worn cord, lying diagonally, light from the upper left; a bold simple silhouette that still reads as a key when shown only 31 pixels wide; the ring at the top (the bow) is a clearly WIDE open ring with a big see-through hole, the hole at least a fifth of the key's width, so it reads as an opening and not as a speck",
+   "style_refs": [
+    "content/kit/core/items/frame-pack.png",
+    "content/kit/core/items/stone-idol.png"
+   ],
+   "notes": [
+    "the attached first reference gives only the size, the light and the amount of detail: do not draw its object, draw the one named here"
+   ],
+   "subject": "maru-key",
+   "canvas": 1024
+  }
+ ]
+}

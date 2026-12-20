@@ -16,5 +16,8 @@ export function pinOldPace(b: Bundle): Bundle {
   b.params.hazard.predator.bite_ms = 2000;
   const wolf = b.map.creatures?.kinds?.['core/wolf'];
   if (wolf?.fight) wolf.fight.pace_ms = 190;
+  // the first felled tree gives woodcutting level 2 now (the opening's first work); the recorded accounts reached it at 20 s
+  const wood = b.professions['core/woodcutting'];
+  if (wood) wood.xp_levels = [20, ...wood.xp_levels.slice(1)];
   return b;
 }

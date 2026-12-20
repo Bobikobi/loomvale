@@ -36,8 +36,7 @@ Everyone whose work is in the valley. Written by `pnpm credits` from the content
 - A whole one (quest) - `content/core/quests/a-whole-one.json`
 - The slid bank (quest) - `content/core/quests/buried-axe.json`
 - A fire across the river (quest) - `content/core/quests/first-fire.json`
-- What holds the keystone (quest) - `content/core/quests/first-pickings.json`
-- Mend the bridge (quest) - `content/core/quests/fix-the-bridge.json`
+- Herbs on the bank (quest) - `content/core/quests/first-pickings.json`
 - A glint by the bridge (quest) - `content/core/quests/glint-by-the-bridge.json`
 - Herbs for Pell (quest) - `content/core/quests/herbs-for-pell.json`
 - Smoke over the town (quest) - `content/core/quests/into-town.json`
@@ -94,7 +93,6 @@ Everyone whose work is in the valley. Written by `pnpm credits` from the content
 - Redberry bushes (resource) - `content/core/resources/berry-bushes.json`
 - Fallen logs (resource) - `content/core/resources/fallen-logs.json`
 - Forest mushrooms (resource) - `content/core/resources/forest-mushrooms.json`
-- Keystone (resource) - `content/core/resources/keystone.json`
 - Moon reeds (resource) - `content/core/resources/moon-reeds.json`
 - Oak trees (resource) - `content/core/resources/oak-trees.json`
 - Reed bank (resource) - `content/core/resources/reed-bank.json`

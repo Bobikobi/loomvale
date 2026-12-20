@@ -25,7 +25,7 @@ import * as Phaser from 'phaser';
 import { shadowAtLift } from './bite-plan';
 
 import { ownShadowAt } from './free-place';
-import { type Mask, type Rest, type Shadow, type Sun, type SunTable, BandPainter, FALLOFF, SHADOW, bandOf, cutOfSolid, downsampleAlpha, footRows, maskOfAlpha, mirrorMask, shadowBox, shadowOf, solidOfRgba, sunAt, sunKey } from './cast';
+import { type CastBox, type Mask, type Rest, type Shadow, type Sun, type SunTable, BandPainter, FALLOFF, SHADOW, bandOf, clipCastless, cutOfSolid, downsampleAlpha, footRows, maskOfAlpha, mirrorMask, shadowBox, shadowOf, solidOfRgba, sunAt, sunKey } from './cast';
 import { bodyLight, litSide } from './light';
 import { followKit } from './kit-smooth';
 import { daySun, warmEdge, warmPixel } from './day-light';
@@ -72,6 +72,10 @@ export interface Caster {
   lift?: number;
   /** An airborne body's registered ground point, independent of its current silhouette. */
   ground?: readonly [number, number];
+  /** the boxes of a piece's parts that cast nothing (painted-stand.ts, cast: false) */
+  castless?: readonly CastBox[];
+  /** the draw it gave its plane last, with what that draw was made from (CastLayer.lay): the same numbers give the same draw, with nothing worked out again */
+  laid?: Laid;
 }
 
 /** A moving caster's own shadow: its image, its contact line, and the texture both show now. */
@@ -134,6 +138,26 @@ interface Draw {
   y: number;
 }
 
+/** A caster's draw in a plane, what it was made from, and its part of the plane's key. Never written to once made: a caster whose numbers move gets a new one. */
+export interface Laid extends Draw {
+  readonly tex: string;
+  readonly frame: Phaser.Textures.Frame;
+  readonly density: number;
+  readonly flip: boolean;
+  readonly rest: Rest;
+  /** the sun as the cache is keyed by it: the day's shear, and by night the caster's own light */
+  readonly shear: string;
+  readonly own: string;
+  readonly left: number;
+  readonly feet: number;
+  readonly height: number;
+  readonly ox: number;
+  readonly oy: number;
+  /** laid on a painted land (the shadow starts a little under the feet there) */
+  readonly painted: boolean;
+  readonly key: string;
+}
+
 /** One of the two layers: its canvas, the cells that draw it, its contact lines, and what it shows now. */
 interface Plane {
   readonly key: string;
@@ -143,8 +167,9 @@ interface Plane {
   readonly cells: Phaser.GameObjects.Image[];
   used: number;
   readonly contact: Phaser.GameObjects.Graphics;
-  /** what the plane shows now; a frame that would paint the same leaves it as it is */
+  /** what the plane shows now: the sun, the canvas and the blur (empty: nothing that holds), and each draw's key in order; a frame that would paint the same leaves it as it is */
   painted: string;
+  readonly keys: string[];
   /** a copy of the canvas before the clouds' lift: the lift is cut again from it when the clouds drift, with no shadow painted again (only a plane that has a lift keeps one) */
   base?: HTMLCanvasElement;
   /** the lift's key the canvas shows now */
@@ -233,7 +258,8 @@ export class CastLayer {
   /** the per-frame scratch of `update`, reused so the shadow pass allocates nothing a frame: the casters placed and lit, the two layers' draws, and the view's area */
   private readonly placedSet = new Set<Caster>();
   private readonly litSet = new Set<Caster>();
-  private readonly draws: Record<CastLayerName, Draw[]> = { under: [], standing: [] };
+  private readonly draws: Record<CastLayerName, Laid[]> = { under: [], standing: [] };
+  private readonly movedPlanes: Record<CastLayerName, boolean> = { under: false, standing: false };
   private readonly areaRect = new Phaser.Geom.Rectangle(0, 0, 0, 0);
   /** the scratch canvases of the bands (paintBands): the bands laid, one band's runs, and the same blurred */
   private readonly bandCanvases: CanvasRenderingContext2D[] = [];
@@ -257,6 +283,7 @@ export class CastLayer {
         used: 0,
         contact: scene.add.graphics().setDepth(depth + CAST_DEPTH.contact).setVisible(false),
         painted: '',
+        keys: [],
         liftKey: '',
         at: { x: 0, y: 0 },
       };
@@ -335,7 +362,9 @@ export class CastLayer {
     draws.under.length = 0;
     draws.standing.length = 0;
     const head = `${shear}|${ox},${oy},${ww},${wh}|${this.multiply?.blur ?? 0}${this.flat ? '|flat' : ''}`;
-    const sig: Record<CastLayerName, string> = { under: head, standing: head };
+    const moved = this.movedPlanes;
+    moved.under = head !== this.planes.under.painted;
+    moved.standing = head !== this.planes.standing.painted;
     const lit = this.litSet;
     lit.clear();
     let nightAlpha = 0;
@@ -378,30 +407,31 @@ export class CastLayer {
       if (fit.caster !== caster && !this.reaches(caster, img, area)) continue;
       const { frame, density, height, left, feet } = fit as { frame: Phaser.Textures.Frame; density: number; height: number; left: number; feet: number };
       const tex = img.texture.key;
-      const maskKey = `${tex}#${frame.name}`;
       const flip = img.flipX;
       const rest: Rest = this.flat ? 'standing' : caster.rest;
-      const shadow = mine ? this.shadowOfMany(maskKey, frame, density, flip, mine, own, rest) : this.shadowFor(maskKey, frame, density, flip, sun, own, rest);
-      // a sunk thing casts nothing past itself but keeps its contact (the classic door's line under it)
-      if (!shadow || (shadow.spans.length === 0 && shadow.contact.length === 0)) continue;
       if (caster.mode === 'moving') {
+        const maskKey = `${tex}#${frame.name}`;
+        const shadow = this.shadowUnder(maskKey, frame, density, flip, sun, mine, own, rest);
+        if (!shadow) continue;
         // by night the own shadow takes away the light its pool adds (hers per light, a wandering animal's from its pool); by day the plane's tint
         const added = mine ? mine[0]!.add : sun.add;
         this.placeOwn(caster, shadow, `${maskKey}${flip ? '~' : ''}${own}${rest === 'standing' ? '' : `:${rest}`}`, left, feet, mine ? mine.reduce((a, m) => Math.max(a, m.alpha), 0) * this.sun.alpha : sun.alpha, added && this.nightTint ? this.nightTint(added) : undefined);
         placed.add(caster);
         continue;
       }
-      const x = Math.round((left - ox) * this.density);
-      // the shadow's row 0 on the sprite's lowest row, not on the frame's edge under it (footRows)
-      // the standard's shadow starts a little under the feet, by 3% of the piece's height (in the layer's rows: the frame's height at its density); a lying or sunk
-      // thing's shadow keeps its rows where the thing lies, so it is not moved
-      const y = footRows(Math.round((feet - oy) * this.density), shadow).shadow + (this.multiply && rest === 'standing' ? Math.trunc(height * this.density * 0.03) : 0);
-      draws[caster.layer].push({ layer: caster.layer, shadow, x, y });
+      let laid = caster.laid;
+      if (
+        !laid || laid.left !== left || laid.feet !== feet || laid.frame !== frame || laid.tex !== tex || laid.ox !== ox || laid.oy !== oy || laid.shear !== shear || laid.own !== own ||
+        laid.flip !== flip || laid.rest !== rest || laid.height !== height || laid.density !== density || laid.painted !== !!this.multiply
+      ) laid = caster.laid = this.lay(caster, frame, density, height, left, feet, ox, oy, shear, sun, mine, own, rest);
+      if (!laid) continue;
+      const list = draws[caster.layer];
+      if (this.planes[caster.layer].keys[list.length] !== laid.key) moved[caster.layer] = true;
+      list.push(laid);
       // a plane is drawn at one alpha: by night, the strongest of the gated lights its shadows come from
       const added = sun.add ? sun.add[0]! + sun.add[1]! + sun.add[2]! : 0;
       if (added > nightAdded) [nightAdd, nightAdded] = [sun.add, added];
       nightAlpha = Math.max(nightAlpha, sun.alpha);
-      sig[caster.layer] += `|${maskKey}${flip ? '~' : ''}${own}${rest === 'standing' ? '' : `:${rest}`}@${x},${y}`;
     }
     fit.caster = undefined;
     fit.frame = undefined;
@@ -410,9 +440,11 @@ export class CastLayer {
     const tint = this.multiply ? planeTint(day.up, this.multiply.tint, nightAdd, this.nightTint) : 0;
     for (const name of ['under', 'standing'] as const) {
       const p = this.planes[name];
-      if (sig[name] !== p.painted) {
+      if (moved[name] || p.keys.length !== draws[name].length) {
         this.paint(p, draws[name], ww * this.density, wh * this.density, ox, oy);
-        p.painted = sig[name];
+        p.painted = head;
+        p.keys.length = 0;
+        for (const d of draws[name]) p.keys.push(d.key);
       } else if (this.multiply?.lift && this.multiply.lift.key() !== p.liftKey && performance.now() - (p.liftAt ?? 0) >= LIFT_EVERY_MS) this.relift(p, this.multiply.lift);
       for (let i = 0; i < p.used; i++) {
         const cell = p.cells[i]!;
@@ -424,6 +456,35 @@ export class CastLayer {
     for (const [caster, own] of this.owns) if (!placed.has(caster)) this.hideOwn(own);
     // the last shear's textures go once nothing shows them
     for (const key of stale) if (!this.ownTex.has(key)) this.dropTexture(key);
+  }
+
+  /** A standing caster's draw in its plane, made from its numbers of this frame; undefined when it casts nothing. */
+  private lay(
+    caster: Caster, frame: Phaser.Textures.Frame, density: number, height: number, left: number, feet: number, ox: number, oy: number,
+    shear: string, sun: Sun, mine: readonly HerSun[] | undefined, own: string, rest: Rest,
+  ): Laid | undefined {
+    this.counters.laid++;
+    const tex = caster.image.texture.key;
+    const flip = caster.image.flipX;
+    const clip = caster.castless;
+    const maskKey = `${tex}#${frame.name}${clip ? '^c' : ''}`;
+    const shadow = this.shadowUnder(maskKey, frame, density, flip, sun, mine, own, rest, clip);
+    if (!shadow) return undefined;
+    const painted = !!this.multiply;
+    const x = Math.round((left - ox) * this.density);
+    // the shadow's row 0 on the sprite's lowest row, not on the frame's edge under it (footRows)
+    // the standard's shadow starts a little under the feet, by 3% of the piece's height (in the layer's rows: the frame's height at its density); a lying or sunk
+    // thing's shadow keeps its rows where the thing lies, so it is not moved
+    const y = footRows(Math.round((feet - oy) * this.density), shadow).shadow + (painted && rest === 'standing' ? Math.trunc(height * this.density * 0.03) : 0);
+    const key = `${maskKey}${flip ? '~' : ''}${own}${rest === 'standing' ? '' : `:${rest}`}@${x},${y}`;
+    return { layer: caster.layer, shadow, x, y, tex, frame, density, flip, rest, shear, own, left, feet, height, ox, oy, painted, key };
+  }
+
+  /** The shadow a caster lays, under its one sun or its own several; undefined when it lays nothing. */
+  private shadowUnder(maskKey: string, frame: Phaser.Textures.Frame, density: number, flip: boolean, sun: Sun, mine: readonly HerSun[] | undefined, own: string, rest: Rest, clip?: readonly CastBox[]): Shadow | undefined {
+    const shadow = mine ? this.shadowOfMany(maskKey, frame, density, flip, mine, own, rest, clip) : this.shadowFor(maskKey, frame, density, flip, sun, own, rest, clip);
+    // a sunk thing casts nothing past itself but keeps its contact (the classic door's line under it)
+    return shadow && (shadow.spans.length > 0 || shadow.contact.length > 0) ? shadow : undefined;
   }
 
   /**
@@ -838,7 +899,7 @@ export class CastLayer {
   }
 
   /** What the update's loop counts, to be read by a test or a measure: casters passed over outside the canvas before their sun, and sun lookups made. */
-  readonly counters = { passed: 0, nightSuns: 0, reachChecked: 0, reachWrong: 0 };
+  readonly counters = { passed: 0, nightSuns: 0, reachChecked: 0, reachWrong: 0, laid: 0 };
   /** A proof switch (the measure's `VERIFY`): each reach answer is made again the way the loop made it before (the frame, the box, the same `inView`) and compared, and the numbers left in `fit` with it. */
   verify = false;
 
@@ -912,13 +973,13 @@ export class CastLayer {
   }
 
   /** A mask's shadows under several suns laid as one (her lights by night, her-shadow.ts), kept by the suns' keys. */
-  private shadowOfMany(maskKey: string, frame: Phaser.Textures.Frame, density: number, flip: boolean, suns: readonly HerSun[], own: string, rest: Rest = 'standing'): Shadow | null {
+  private shadowOfMany(maskKey: string, frame: Phaser.Textures.Frame, density: number, flip: boolean, suns: readonly HerSun[], own: string, rest: Rest = 'standing', clip?: readonly CastBox[]): Shadow | null {
     const key = `${flip ? `${maskKey}~` : maskKey}${own}:${rest}`;
     const hit = this.shadows.get(key);
     if (hit) return hit;
     const each: Shadow[] = [];
     for (const s of suns) {
-      const one = this.shadowFor(maskKey, frame, density, flip, s, `@${sunKey(s)}`, rest);
+      const one = this.shadowFor(maskKey, frame, density, flip, s, `@${sunKey(s)}`, rest, clip);
       if (one) each.push(one);
     }
     if (each.length === 0) return null;
@@ -928,11 +989,11 @@ export class CastLayer {
   }
 
   /** A mask's shadow under this sun, mirrored for a flipped sprite, kept until the shear moves. */
-  private shadowFor(maskKey: string, frame: Phaser.Textures.Frame, density: number, flip: boolean, sun: Sun, own = '', rest: Rest = 'standing'): Shadow | null {
+  private shadowFor(maskKey: string, frame: Phaser.Textures.Frame, density: number, flip: boolean, sun: Sun, own = '', rest: Rest = 'standing', clip?: readonly CastBox[]): Shadow | null {
     const key = `${flip ? `${maskKey}~` : maskKey}${own}:${rest}`;
     const hit = this.shadows.get(key);
     if (hit) return hit;
-    let mask = this.maskFor(maskKey, frame, density);
+    let mask = this.maskFor(maskKey, frame, density, clip);
     if (!mask || mask.feet < 0) return null;
     if (flip) mask = mirrorMask(mask);
     const shadow = shadowOf(mask, sun, rest);
@@ -944,14 +1005,15 @@ export class CastLayer {
    * One mask per texture frame, read once from its alpha and brought onto the layer's grid;
    * null when the browser refuses the pixels.
    */
-  private maskFor(key: string, frame: Phaser.Textures.Frame, density: number): Mask | null {
+  private maskFor(key: string, frame: Phaser.Textures.Frame, density: number, clip?: readonly CastBox[]): Mask | null {
     const hit = this.masks.get(key);
     if (hit !== undefined) return hit;
     let mask: Mask | null = null;
     try {
       const source = frame.source.image as CanvasImageSource | null;
       if (source && frame.cutWidth > 0 && frame.cutHeight > 0) {
-        const solid = this.solidOf(source, frame);
+        const whole = this.solidOf(source, frame);
+        const solid = whole && clip ? clipCastless(whole, frame.cutWidth, frame.cutHeight, clip) : whole;
         if (solid) {
           const grid = downsampleAlpha(solid, frame.cutWidth, frame.cutHeight, density / this.density);
           mask = maskOfAlpha(grid.alpha, grid.w, grid.h);

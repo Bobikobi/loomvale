@@ -19,12 +19,6 @@
       "source": "content/core/restores/old-bridge.json:25"
     },
     {
-      "id": "river_fish",
-      "what": "single silver river trout, wet and cold",
-      "class": "pickup",
-      "source": "content/core/resources/river-fish.json:10"
-    },
-    {
       "id": "reed_bundle",
       "what": "tied bundle of tall green reeds with brown tips",
       "class": "pickup",
@@ -71,12 +65,6 @@
       "what": "thin bent branch rod with line and small hook",
       "class": "pickup",
       "source": "content/core/recipes/fishing-rod.json:10"
-    },
-    {
-      "id": "grilled_fish",
-      "what": "whole fish on a stick with crisp charred skin",
-      "class": "pickup",
-      "source": "content/core/recipes/grilled-fish.json:10"
     },
     {
       "id": "house_key",
@@ -197,12 +185,6 @@
       "what": "scraped pale animal pelt, folded, with a furred edge",
       "class": "pickup",
       "source": "content/core/items/goods.json:57"
-    },
-    {
-      "id": "raw_meat",
-      "what": "slab of raw red meat with a small bone",
-      "class": "pickup",
-      "source": "content/core/items/goods.json:79"
     },
     {
       "id": "small_bones",

@@ -24,7 +24,7 @@ import { fileURLToPath } from 'node:url';
 import { Browser, byText, sleep, type Page, type Viewport } from './cdp';
 import { DESKTOP, PHONE } from './viewports';
 import { openGroundScript } from './open-ground';
-import { FreeWalk, OPPOSITE, VEC, legsFault, type Dir } from './walk';
+import { FreeWalk, OPPOSITE, VEC, legsFault, legsNote, type Dir, type LegWalk } from './walk';
 import { LUCKY_BOWL, type WakePocket, seedQuery } from './wakes';
 
 const GAME_DIR = join(dirname(fileURLToPath(import.meta.url)), '..');
@@ -239,7 +239,7 @@ window.__e2e = (() => {
     /** What the player's sprite shows: the sheet, the frame, whether it is mirrored, and whether a step is under way. */
     look() {
       const w = g().world, p = w.player;
-      return { key: p.texture.key, frame: Number(p.frame.name), flip: p.flipX, moving: !!w.body.moving };
+      return { key: p.texture.key, frame: Number(p.frame.name), flip: p.flipX, moving: !!w.body.moving, x: p.x, y: p.y };
     },
     /** Starts or stops writing down what the player's sprite shows at every frame. */
     watchLook(on) {
@@ -361,6 +361,47 @@ class Player {
     return this.page.eval<number>(`__e2e.player().bag[${JSON.stringify(item)}] ?? 0`);
   }
 
+  /** The small cells one footprint of an item takes (its size, 2 x 2 when the content names none): the room a new kind of thing needs. */
+  cellsOf(item: string): Promise<number> {
+    return this.page.eval<number>(`(() => { const [w, h] = __game.bundle.items[${JSON.stringify(item)}]?.size ?? [2, 2]; return w * h; })()`);
+  }
+
+  /** The bag's free places as the HUD's chip shows them ("used / places", counted in small cells). */
+  async bagRoom(): Promise<{ free: number; text: string }> {
+    const text = await this.page.eval<string>(`document.querySelector('[data-load] .load-count')?.textContent ?? ''`);
+    const [used, places] = text.split('/').map((n) => Number(n.trim()));
+    if (!Number.isFinite(used) || !Number.isFinite(places)) throw new Error(`the bag's count could not be read from the HUD: "${text}"`);
+    return { free: places! - used!, text };
+  }
+
+  /**
+   * Makes room the way a player does, through the bag window: puts pottery shards down, one press each, until `need` small cells are
+   * free (`cellsOf` gives a thing's footprint) (a dig for a whole bowl can leave seven of them, and the grove's mushrooms then have no place: the phone run on a GPU, 19.12).
+   * No state is edited; with nothing to put down the run says so.
+   */
+  async makeRoom(need: number, what: string, junkList: string[] = ['core/pottery-shard']): Promise<void> {
+    if ((await this.bagRoom()).free >= need) return;
+    if (this.touch) await this.page.tap('.tbtn.bag');
+    else await this.page.press('KeyI');
+    try {
+      for (let drops = 0; (await this.bagRoom()).free < need; drops++) {
+        let junk = junkList[0]!;
+        for (const j of junkList) if ((await this.bag(j)) > 0) { junk = j; break; }
+        const have = await this.bag(junk);
+        if (have < 1 || drops > 40) throw new Error(`no room for ${what} (bag ${(await this.bagRoom()).text}) and nothing of ${junkList.join(', ')} to put down: ${JSON.stringify(await this.page.eval('__e2e.player().bag'))}`);
+        await this.page.tap(`.bw-item[data-item="${junk}"]`);
+        await this.page.tapWhere(`document.querySelector('[data-drop="${junk}"]')`, 'Put down');
+        await this.page.waitFor(`(__e2e.player().bag[${JSON.stringify(junk)}] ?? 0) < ${have}`, 'a shard put down', 5000);
+      }
+    } finally {
+      // the window closes with its own tab on the phone (the controls lie under it: stones.ts does the same), with Escape on the keyboard; the walk must not start under an open window
+      if (this.touch) await this.page.tap('.window-menu .window-entry', 'Gear');
+      else await this.page.press('Escape');
+      await this.page.waitFor(`!document.querySelector('#ui > .layer')`, 'the bag window to close', 5000);
+    }
+    console.log(`[${this.name}] made room for ${what}: bag ${(await this.bagRoom()).text}`);
+  }
+
   private levelUpSeen = false;
 
   async snap(label: string): Promise<void> {
@@ -376,11 +417,16 @@ class Player {
     if (last) throw new Stop(label);
   }
 
+  /** when the last A press went out (Date.now()), 0 before the first: `expectWorking` reports the gap from the walk's lift to it */
+  private pressedAt = 0;
+
   /** The A button: Enter on a keyboard, the round A on a phone. */
   async a(): Promise<void> {
     await this.settle();
     // the walk's finger comes off first, so the press acts on the tile the walk stopped at and faces (walk.ts `lift`)
+    this.walk.liftedAt = 0; // a lift of an earlier walk is not this press's
     await this.walk.lift();
+    this.pressedAt = Date.now();
     if (this.touch) await this.page.tap('.tbtn.a');
     else await this.page.press('Enter');
   }
@@ -537,17 +583,32 @@ class Player {
     const step: [number, number] = [door[0], door[1] + 1];
     // already inside (a dusk warning read on the way ran this step again): only the counter is left
     if (!(await this.state()).inside) {
-      // the step in front of the door is the one tile from which the door is the tile ahead
-      await this.walkTo({ x: door[0], y: door[1], w: 1, h: 1 }, 'the shop door');
-      // a door whose sides are open ground (the painted town) can be reached from beside it: a player then steps
-      // onto the step in front and faces the door
-      if ((await this.state()).pos.join(',') !== step.join(',')) await this.walk.turnTo('up', step, 'the shop door');
-      const at = (await this.state()).pos;
-      if (at.join(',') !== step.join(',')) throw new Error(`the shop step is ${step.join(',')}, but the walk ended at ${at.join(',')}`);
       if (how === 'a') {
-        await this.expectPrompt(/^Enter /, 'the shop door');
+        // the A button's way: onto the step, then a tap toward the door, so that she stands facing it with no input held. The step in a town
+        // wall can be reached only from the side, and a turn held until the facing arrives walks her in (world.ts, "pushing up into a shop's
+        // door"): the old route held it, on the painted town, where the phone's walk comes to the step from the side
+        await this.walkTo({ x: step[0], y: step[1], w: 1, h: 1 }, 'the step in front of the shop door');
+        if ((await this.state()).pos.join(',') !== step.join(',')) await this.walk.holdTo(step, 'the shop step');
+        await this.walk.tapTurn('up', 'the shop door');
+        const at = (await this.state()).pos;
+        if (at.join(',') !== step.join(',')) throw new Error(`the shop step is ${step.join(',')}, but the walk ended at ${at.join(',')}`);
+        try {
+          await this.expectPrompt(/^Enter /, 'the shop door');
+        } catch (err) {
+          const now = await this.page
+            .eval<unknown>(`(() => { const s = __e2e.state(); return { pos: s.pos, facing: s.facing, inside: s.inside, entering: !!__game.world.entering, room: !!__game.world.room, moving: s.moving }; })()`)
+            .catch(() => 'nothing (the page could not be read)');
+          throw new Error(`${(err as Error).message}; the page held ${JSON.stringify(now)}`, { cause: err });
+        }
         await this.a();
       } else {
+        // the step in front of the door is the one tile from which the door is the tile ahead
+        await this.walkTo({ x: door[0], y: door[1], w: 1, h: 1 }, 'the shop door');
+        // a door whose sides are open ground (the painted town) can be reached from beside it: a player then steps
+        // onto the step in front and faces the door
+        if ((await this.state()).pos.join(',') !== step.join(',')) await this.walk.turnTo('up', step, 'the shop door');
+        const at = (await this.state()).pos;
+        if (at.join(',') !== step.join(',')) throw new Error(`the shop step is ${step.join(',')}, but the walk ended at ${at.join(',')}`);
         await this.walk.pushUntil('up', '!!(__game.world.entering || __game.world.room)', 'the door to open');
       }
       await this.page.waitFor('__e2e.state().inside && !__e2e.state().moving', 'the room to open', 5000);
@@ -629,14 +690,14 @@ class Player {
   }
 
   /** One step in a direction while writing down the sprite at every frame: the sheet must be that direction's, mirrored for right. `poses` collects its frames (`legsFault`). */
-  async walkLook(dir: Dir, poses: { dir: Dir; poses: number[] }[]): Promise<string> {
+  async walkLook(dir: Dir, poses: LegWalk[]): Promise<string> {
     const stem = dir === 'right' ? 'left' : dir;
     // the step before may still be drawing its last moving frames (its own facing): record from rest, so every
     // moving frame written down is this step's
     await this.page.waitFor('!__game.world.body.moving', `the body at rest before stepping ${dir}`, 5000, false);
     await this.page.eval('__e2e.watchLook(true)');
     const moved = await this.step(dir);
-    const looks = await this.page.eval<{ key: string; frame: number; flip: boolean; moving: boolean }[]>('__e2e.watchLook(false)');
+    const looks = await this.page.eval<{ key: string; frame: number; flip: boolean; moving: boolean; x: number; y: number }[]>('__e2e.watchLook(false)');
     if (!moved) return `${dir}: blocked`;
     const striding = looks.filter((l) => l.moving);
     if (striding.length === 0) throw new Error(`no frame was drawn while stepping ${dir}`);
@@ -646,14 +707,23 @@ class Player {
       if (!l.key.endsWith(`_${stem}`) && !l.key.endsWith(`_${view}`) && !(dir === 'down' && /_down$|player$|woman$/.test(l.key))) throw new Error(`stepping ${dir} drew ${l.key}`);
       if (l.flip !== (dir === 'right')) throw new Error(`stepping ${dir} drew flip=${l.flip}`);
     }
-    poses.push({ dir, poses: striding.map((l) => l.frame) });
+    poses.push({ dir, poses: striding.map((l) => l.frame), px: Math.hypot(striding[striding.length - 1]!.x - striding[0]!.x, striding[striding.length - 1]!.y - striding[0]!.y) });
     const frames = [...new Set(striding.map((l) => l.frame))].sort();
     return `${dir}: ${striding[0]!.key.split('/').pop()}${dir === 'right' ? ' mirrored' : ''}, frames ${frames.join('/')}`;
   }
 
   /** The work started by one press: no pop-up, no bar, the hands busy, and the node still standing. */
   async expectWorking(what: string): Promise<void> {
-    await this.page.waitFor('__e2e.working()', `${what} to start by itself`, 3000);
+    try {
+      await this.page.waitFor('__e2e.working()', `${what} to start by itself`, 3000);
+    } catch (e) {
+      // the work never started: say why, from the page as it stands (phone-dig-by-itself, 19.12: the cause was a guess between a refusal
+      // and a press that came too soon after the stick came off). Reads only; nothing in the game build changes.
+      const toasts = await this.page.eval<string>(`document.querySelector('.toasts')?.textContent ?? ''`).catch(() => '?');
+      const bag = await this.bagRoom().then((r) => r.text, () => '?');
+      const gap = this.walk.liftedAt > 0 && this.pressedAt > 0 ? `${this.pressedAt - this.walk.liftedAt} ms` : 'no lift before the press';
+      throw new Error(`${(e as Error).message}\n  the game's last words (toasts): "${toasts}"\n  bag ${bag}; the press came ${gap} after the walk's finger came off`, { cause: e });
+    }
     const pop = await this.page.eval<boolean>('!!document.querySelector(".minigame-layer, .minigame")');
     if (pop) throw new Error(`${what} opened a minigame`);
   }
@@ -727,6 +797,17 @@ class Player {
   }
 
   /** Gathers from a resource's nodes until the bag holds `want` of its item. */
+  /**
+   * The game's own answer to the press about to be made: the check the HUD makes before it sends a gather (ui.ts `gather`) is asked
+   * first, and a refusal is the failure, in the game's words with the bag beside it, not a work that "never started" three seconds later.
+   */
+  async expectAccepted(node: string): Promise<void> {
+    const why = await this.page.eval<string | null>(`(() => { const s = __game.session; return s.check({ t: 'gather', node: ${JSON.stringify(node)}, at: s.pos }) ?? null; })()`);
+    if (!why) return;
+    const bag = await this.page.eval<unknown>('__e2e.player().bag');
+    throw new Error(`${node} refused the press: "${why}" (bag ${(await this.bagRoom()).text}, ${JSON.stringify(bag)})`);
+  }
+
   async gather(source: string, item: string, want: number): Promise<void> {
     // a node another unit emptied needs its respawn: wait it out (up to 90 s of game time) on a slow machine
     const deadline = Date.now() + 150_000;
@@ -739,9 +820,19 @@ class Player {
       }
       for (const n of ready) {
         if ((await this.bag(item)) >= want) return;
-        await this.walkTo({ x: n.x, y: n.y, w: 1, h: 1 }, n.id);
+        try {
+          await this.walkTo({ x: n.x, y: n.y, w: 1, h: 1 }, n.id);
+        } catch (err) {
+          // a walk to the exact tile can fail where she already stands at a place the kernel lets her act from (the phone run, 19.12: the feet on 16,23
+          // facing the mushrooms, "no route" to 17,22): the offer counts when the prompt reads "Gather" and the game's own check passes
+          const prompt = await this.page.eval<string>('(__e2e.state().prompt ?? "")');
+          if (source === 'core/oak-trees' || !/^Gather /.test(prompt)) throw err;
+          await this.expectAccepted(n.id);
+          console.log(`[${this.name}] ${n.id}: the walk failed, the prompt "${prompt}" stands where she is and the game accepts it`);
+        }
         // a tree is felled, anything else gathered: the prompt must say which
         await this.expectPrompt(source === 'core/oak-trees' ? /^Fell tree/ : /^Gather /, n.id);
+        await this.expectAccepted(n.id);
         await this.a();
         await this.watchWork(n.id);
         await this.idle(`gathering ${n.id}`);
@@ -805,13 +896,13 @@ async function stretches(page: Page, log: (msg: string) => void, who: string, un
   return gaps;
 }
 
-/** One opening run: its device, the race it picks on the title, the pocket its seed wakes it in, and whether it ends at the bridge. */
+/** One opening run: its device, the race it picks on the title, the pocket its seed wakes it in, and whether it ends at its first task (the axe in hand). */
 interface Run {
   name: string;
   viewport: Viewport;
   race: string;
   pocket: WakePocket;
-  toBridge?: boolean;
+  toAxe?: boolean;
   /** The lucky digger: a seed whose first hall dig gives the whole bowl; the run ends at Maru's stew. Played only by name. */
   lucky?: boolean;
 }
@@ -918,7 +1009,7 @@ async function play(browser: Browser, url: string, run: Run): Promise<void> {
     await me.snap('choose');
     await page.tap('.title-screen button', 'Wake up');
 
-    // 2. wake up by the broken bridge
+    // 2. wake up by the bridge, whole from the first frame
     const clicks0 = (await me.sound()).asked.click ?? 0;
     await page.eval('__e2e.paysOn()');
     const intro = await me.talkThrough();
@@ -927,8 +1018,8 @@ async function play(browser: Browser, url: string, run: Run): Promise<void> {
     if (intro.length !== 1 || waking.length > 2 || waking.some((l) => l.length > 80)) throw new Error(`the waking box is not one box of two short lines: ${JSON.stringify(intro)}`);
     if (!waking[0]?.includes('mist')) throw new Error(`the waking box does not open on the mist: ${JSON.stringify(intro)}`);
     if (me.talkPresses > 1) throw new Error(`${me.talkPresses} taps before the first move, not at most one`);
-    // the bridge and its keystone come from the task tracker, not from the waking lines
-    if ((await me.quest('core/fix-the-bridge')) !== 'active') throw new Error('the bridge task is not in the tracker at the wake');
+    // the bridge is whole: no bridge task and no keystone are in the tracker at the wake
+    if ((await me.quest('core/fix-the-bridge')) !== undefined) throw new Error('the bridge task is in the tracker at the wake: the bridge is whole');
     // 4b criterion: the click plays exactly once per advance of the dialogue
     const clicks = ((await me.sound()).asked.click ?? 0) - clicks0;
     if (clicks !== me.talkPresses) throw new Error(`${me.talkPresses} presses of A on the intro made ${clicks} clicks, not one each`);
@@ -993,7 +1084,7 @@ async function play(browser: Browser, url: string, run: Run): Promise<void> {
       log('picked 2 herbs on the west bank');
     }
 
-    // 2c. the north meadow's glint leads to an axe in the grass by the bridge, picked up by hand, before the keystone opens
+    // 2c. the north meadow's glint leads to an axe in the grass by the bridge, picked up by hand, before the first tree
     if (run.pocket === 'core/north-meadow') {
       const [glint] = await page.eval<{ id: string; x: number; y: number }[]>('__e2e.nodes("core/bridge-glint")');
       if (!glint) throw new Error('no glint by the bridge');
@@ -1022,71 +1113,14 @@ async function play(browser: Browser, url: string, run: Run): Promise<void> {
       log('dug the axe out of the slid bank');
     }
 
-    // 3. the keystone, the first work: click it, watch, and the stone is yours (no timing, no strike)
-    // verify: after the node is gathered, the player can step onto its tile
-    const keyNodes = await page.eval<{ id: string; x: number; y: number; ready: boolean }[]>('__e2e.nodes("core/keystone")');
-    const keystone = keyNodes.find((n) => n.ready);
-    if (!keystone) throw new Error('no ready keystone node found');
-    await me.walkTo({ x: keystone.x, y: keystone.y, w: 1, h: 1 }, keystone.id);
-    await me.expectPrompt(/^Gather/, keystone.id);
-    await me.a();
-    await me.watchWork(keystone.id);
-    await me.idle(`gathering ${keystone.id}`);
-    await me.settle();
-    // the rule itself: a gathered node no longer blocks its tile
-    await page.waitFor(`__game.world.canWalk(__game.session, ${keystone.x}, ${keystone.y})`, 'the gathered keystone to open its tile', 5000);
-    // then walk onto it, from wherever the player stands now
-    const here = (await me.state()).pos;
-    const toward = (Object.keys(VEC) as Dir[]).find((d) => here[0] + VEC[d][0] === keystone.x && here[1] + VEC[d][1] === keystone.y);
-    if (!toward) throw new Error(`the player at [${here.join(', ')}] is not next to the keystone at [${keystone.x}, ${keystone.y}]`);
-    await me.step(toward);
-    const onNode = await me.state();
-    if (onNode.pos[0] !== keystone.x || onNode.pos[1] !== keystone.y) {
-      throw new Error(`expected the player to step onto the gathered keystone at [${keystone.x}, ${keystone.y}], got [${onNode.pos.join(', ')}] facing ${onNode.facing}`);
-    }
-    log(`stepped onto the gathered keystone at [${keystone.x}, ${keystone.y}]`);
-    await me.step(OPPOSITE[toward]);
-
-    // a miss leaves the keystone where it lies: a second try once it shows again
-    await me.gather('core/keystone', 'core/keystone', 1);
-    log('struck the keystone free');
-
-    // 4. mend the bridge: the first restoration, level, journal entry and the stone with my name
-    const known = (await page.eval<{ recipes: string[] }>('__e2e.player()')).recipes.length;
-    const bridge = await page.eval<Rect>(`__e2e.slot('core/old-bridge')`);
-    await me.walkTo(bridge, 'the broken bridge');
-    await me.expectPrompt(/^Mend/, 'the bridge');
-    await me.a();
-    await me.talkThrough('Mend it');
-    await me.done('mending the bridge');
-    // the purse lines, then the stone's box with its empty line: the name is cut here, for every start
-    const purseLines = await me.talkThrough();
-    await page.waitFor(`!!document.querySelector('.dialog input.name')`, 'the stone asks for a name', 10_000);
-    const stoneAsk = await page.eval<string>(`document.querySelector('.dialog .dialog-text').textContent`);
-    if (!stoneAsk.includes('Cut your name there')) throw new Error(`the stone's box does not say the name is the player's: "${stoneAsk}"`);
-    await page.tap('.dialog input.name');
-    await page.type('Tess');
-    await page.tap('.dialog-options button', 'Cut it');
-    const cut = await me.talkThrough();
-    const mended = [...purseLines, ...cut];
-    await me.idle('the bridge story');
-    if (!mended.some((l) => l.includes('You cut Tess into the last line'))) throw new Error(`no cut name "Tess" after the bridge: ${mended.join(' / ')}`);
-    if ((await me.quest('core/fix-the-bridge')) !== 'done') throw new Error('fix-the-bridge is not done');
-    const journal = await page.eval<number>('__e2e.player().journal.length');
-    if (journal < 1) throw new Error('no journal entry after the bridge');
-    const purse = await page.eval<{ gold: number; recipes: string[] }>('__e2e.player()');
-    if (purse.gold !== 30_000) throw new Error(`the bridge paid ${purse.gold} mg, not the price of one tool`);
-    if (purse.recipes.length !== known) throw new Error('the purse under the stone taught a recipe: it holds gold only');
-    await me.snap('bridge');
-    log('mended the bridge: 30000 mg in the purse');
-    // the slid bank's run ends here: the walk, the fire and the town are the same for every pocket and run twice above
-    if (run.toBridge) {
+    // the slid bank's run ends here: the axe is in hand, and the walk, the first tree and the fire are the same for every pocket and run twice above
+    if (run.toAxe) {
       if (page.errors.length > 0) throw new Error(`page errors:\n${page.errors.join('\n')}`);
-      log('the slid bank run ends at the mended bridge');
+      log('the slid bank run ends with the axe in hand');
       return;
     }
 
-    // 4b. game feel: the four walks, one press fells a tree on its own, and a step away stops the work
+    // 3. game feel: the four walks, one press fells a tree on its own, and a step away stops the work
     const walks: string[] = [];
     const room = await me.state();
     // a tile whose four neighbours are all open and none a resource's home, so each direction can be walked and walked back (open-ground.ts)
@@ -1096,7 +1130,7 @@ async function play(browser: Browser, url: string, run: Run): Promise<void> {
     await me.step((await me.state()).facing); // the walk stops beside it, one step more stands on it
     const stood = (await me.state()).pos;
     if (stood.join(',') !== clear.join(',')) throw new Error(`wanted to stand on ${clear.join(',')} for the walks, stand on ${stood.join(',')}`);
-    const poses: { dir: Dir; poses: number[] }[] = [];
+    const poses: LegWalk[] = [];
     for (const d of ['left', 'right', 'up', 'down'] as Dir[]) {
       walks.push(await me.walkLook(d, poses));
       await me.snap(`walk-${d}`);
@@ -1105,6 +1139,8 @@ async function play(browser: Browser, url: string, run: Run): Promise<void> {
     if (walks.some((w) => w.endsWith('blocked'))) throw new Error(`not all four walks could be drawn from ${room.pos.join(',')}: ${walks.join(' | ')}`);
     const legs = legsFault(poses);
     if (legs) throw new Error(legs);
+    const note = legsNote(poses);
+    if (note) log(note);
     await me.snap('walk');
     // CI's fixed point (PIXEL_GROUND_END): on the pixel ground the phone's opening stops here, after the bridge and the four walks.
     // Past it, a body pushed into a closed tile slides round it where the planner reads the tile open (the oak's felling, the town
@@ -1157,6 +1193,9 @@ async function play(browser: Browser, url: string, run: Run): Promise<void> {
     log('one press felled the tree by itself: 3 logs, no pop-up');
 
     // 5. a fire before dark, from a felled tree
+    // the first tree paid level 1 and its skill point; idle() spends the point in the level-up window
+    await me.idle('the first tree');
+    const known = (await page.eval<{ recipes: string[] }>('__e2e.player()')).recipes.length;
     await me.gather('core/oak-trees', 'core/log', 2);
     const fire = await page.eval<[number, number]>(`(() => { const c = __e2e.slot('core/camp'); return [c.x + 2, c.y + 2]; })()`);
     await me.walkTo({ x: fire[0], y: fire[1], w: 1, h: 1 }, 'the fire spot');
@@ -1164,8 +1203,25 @@ async function play(browser: Browser, url: string, run: Run): Promise<void> {
     await me.a();
     await me.talkThrough('Build it');
     await me.done('building the fire');
-    await me.idle('the fire');
+    // the fire opens the old bridge's story: the purse lines, then the stone's box with its empty line (the name is cut here, for every start)
+    const purseLines = await me.talkThrough();
+    await page.waitFor(`!!document.querySelector('.dialog input.name')`, 'the stone asks for a name', 10_000);
+    const stoneAsk = await page.eval<string>(`document.querySelector('.dialog .dialog-text').textContent`);
+    if (!stoneAsk.includes('Cut your name there')) throw new Error(`the stone's box does not say the name is the player's: "${stoneAsk}"`);
+    await page.tap('.dialog input.name');
+    await page.type('Tess');
+    await page.tap('.dialog-options button', 'Cut it');
+    const cut = await me.talkThrough();
+    const mended = [...purseLines, ...cut];
+    await me.idle('the bridge story');
     if ((await me.quest('core/first-fire')) !== 'done') throw new Error('first-fire is not done');
+    if (!mended.some((l) => l.includes('You cut Tess into the last line'))) throw new Error(`no cut name "Tess" after the fire: ${mended.join(' / ')}`);
+    if (!(await page.eval<boolean>(`__e2e.player().restored.includes('core/old-bridge')`))) throw new Error('the first fire did not open the old bridge');
+    const journal = await page.eval<number>('__e2e.player().journal.length');
+    if (journal < 1) throw new Error('no journal entry after the fire');
+    const purse = await page.eval<{ gold: number; recipes: string[] }>('__e2e.player()');
+    if (purse.gold !== 30_000) throw new Error(`the fire paid ${purse.gold} mg, not the price of one tool`);
+    if (purse.recipes.length !== known) throw new Error('the purse under the stone taught a recipe: it holds gold only');
     await me.snap('camp');
     log('felled a tree and built a fire');
 
@@ -1375,6 +1431,7 @@ async function play(browser: Browser, url: string, run: Run): Promise<void> {
         await me.gather('core/wild-herbs', 'core/herb', 2);
         if ((await me.bag('core/mushroom')) < 2) {
           // the grove opens its mushrooms at 17:00: the player waits beside it, and the wait counts
+          await me.makeRoom(await me.cellsOf('core/mushroom'), 'the grove\'s mushrooms');
           await me.walkPastDusk(await page.eval<Rect>(`__e2e.slot('core/forest-mushrooms')`), 'the grove');
           await page.waitFor('__e2e.hour() >= 17 || __e2e.hour() < 5', 'the grove to cool at 17:00', 300_000);
           await me.gather('core/forest-mushrooms', 'core/mushroom', 2);
@@ -1422,6 +1479,8 @@ async function play(browser: Browser, url: string, run: Run): Promise<void> {
       await page.waitFor(`__e2e.glint(${spot.x}, ${spot.y})`, 'the lantern to light the spot at dusk', 5000);
       for (let tries = 0; tries < 3 && (await me.bag('core/maru-coin')) < 1; tries++) {
         await page.waitFor('__e2e.nodes("core/lantern-foot")[0].ready', 'the spot under the lantern to be ready', 90_000);
+        // the kernel refuses a dig with "Your bag is full." when no find fits (step.ts dig): by dusk the stew's branches and the day's finds have filled the bag again
+        await me.makeRoom(await me.cellsOf('core/maru-coin'), 'the coin under the lantern', ['core/pottery-shard', 'core/branch']);
         await me.pastDusk('the spot under the hill lantern', async () => {
           await me.walkTo({ x: spot.x, y: spot.y, w: 1, h: 1 }, 'the spot under the hill lantern');
           await me.expectPrompt(/^Dig here/, 'the spot under the hill lantern');
@@ -1589,7 +1648,7 @@ async function play(browser: Browser, url: string, run: Run): Promise<void> {
 const RUNS: Run[] = [
   { name: 'phone', viewport: PHONE, race: 'Elf', pocket: 'core/west-bank' },
   { name: 'desktop', viewport: DESKTOP, race: 'Human', pocket: 'core/north-meadow' },
-  { name: 'slid-bank', viewport: DESKTOP, race: 'Skeleton', pocket: 'core/slid-bank', toBridge: true },
+  { name: 'slid-bank', viewport: DESKTOP, race: 'Skeleton', pocket: 'core/slid-bank', toAxe: true },
   // E2E_ONLY=phone-lucky: the phone run on the lucky-bowl seed, to the stew
   { name: 'phone-lucky', viewport: PHONE, race: 'Elf', pocket: LUCKY_BOWL.pocket, lucky: true },
 ];

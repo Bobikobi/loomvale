@@ -7,6 +7,7 @@ import { app } from './app';
 import { showStats, watchPerf, type Perf } from './perf';
 import { gameObjectClasses, guardDepth } from './depth-guard';
 import { trimRenderer } from './render-trim';
+import { speakGlsl3 } from './glsl3';
 import { BootScene } from './scenes/boot';
 import { RoomScene } from './scenes/room';
 import { WorldScene } from './scenes/world';
@@ -15,12 +16,45 @@ import { COUNTS } from './counters';
 import { figureSmoothNow, kitSmoothNow, smoothKit } from './kit-smooth';
 import { type FrameRule, FrameLoad, bindDeviceCanvas, deviceRatio, firstSize, figureSmoothWanted, frameNow, frameStraight, kitSmoothWanted, pixelRatio } from './view';
 
+/**
+ * The context attributes Phaser asks for its own WebGL context (WebGLRenderer's contextCreation), from this game's config: no `transparent`,
+ * `pixelArt` (so no antialias), and Phaser's defaults for the rest. A WebGL2 context made here carries the very same ones, so the canvas is drawn as before.
+ */
+export const GL_ATTRS: WebGLContextAttributes = {
+  alpha: false,
+  desynchronized: false,
+  depth: true,
+  antialias: false,
+  premultipliedAlpha: true,
+  stencil: true,
+  failIfMajorPerformanceCaveat: false,
+  powerPreference: 'default',
+  preserveDrawingBuffer: false,
+};
+
+/**
+ * The game's GL context as WebGL2 (track #1204, the manager's ruling 18.12, B1): Phaser 4 takes a WebGL2 context it is given, its GLSL ES 1.00 shaders that take
+ * derivatives said in 3.00 (glsl3.ts: the smooth pixel art's derivatives are core only there), and a WebGL2 context lets the night pool's body light draw in the game's own context with no read back. Undefined where the browser has
+ * no WebGL2, or under `?gl=1` (WebGL 1 kept, for an A/B in one build): Phaser then makes its own WebGL 1 context, as before.
+ */
+function webgl2(query: string): { canvas: HTMLCanvasElement; context: WebGL2RenderingContext } | undefined {
+  if (new URLSearchParams(query).get('gl') === '1') return undefined;
+  const canvas = document.createElement('canvas');
+  const context = canvas.getContext('webgl2', GL_ATTRS);
+  if (!context) return undefined;
+  // a GLSL ES 1.00 shader that takes derivatives said in 3.00, where they are core (glsl3.ts)
+  speakGlsl3(context);
+  return { canvas, context };
+}
+
 export function startGame(perf: Perf, query: string): void {
   const first = firstSize();
   // before any game object is made: a depth write of the value already held queues no sort (depth-guard.ts); `?depthguard=off` leaves Phaser's own setter, for an A/B in one build
   app.depthGuard = guardDepth(Phaser.VERSION, gameObjectClasses(Phaser.GameObjects), new URLSearchParams(query).get('depthguard') === 'off');
+  const gl2 = webgl2(query);
   const game = new Phaser.Game({
-    type: Phaser.AUTO,
+    // a WebGL2 context where the browser has one (its canvas made here, as Phaser would): explicit WEBGL, as Phaser asks of a given canvas
+    ...(gl2 ? { type: Phaser.WEBGL, canvas: gl2.canvas, context: gl2.context as unknown as CanvasRenderingContext2D } : { type: Phaser.AUTO }),
     parent: 'game',
     pixelArt: true,
     roundPixels: true,
@@ -37,7 +71,7 @@ export function startGame(perf: Perf, query: string): void {
   app.perf = perf;
   app.game = game;
   app.frame = () => ({ rule: frameNow(), device: deviceRatio(), drawing: pixelRatio(), stage: reduceState(game), kitSmooth: kitSmoothNow(game), figureSmooth: figureSmoothNow(game) });
-  watchPerf(game, perf);
+  watchPerf(game, perf, () => Boolean(app.session?.started));
   if (new URLSearchParams(query).get('stats') === '1') showStats(game, perf);
   // a painted land draws its frame by the screen's rule (view.ts frameRule): straight onto the canvas, or larger and reduced onto it (frame-reduce.ts)
   const painted = app.painted;

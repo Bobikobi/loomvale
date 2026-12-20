@@ -194,7 +194,7 @@ export class Player {
     return this.act({ t: 'visit', slot: slotId, at });
   }
 
-  /** Places left in the bag (DECISIONS.md, 2026-10-23: no bag holds 12). */
+  /** Small cells left in the bag (DECISIONS.md, 2026-10-23: no bag holds 12; 2026-12-19: 48 small cells). */
   freePlaces(): number {
     return bagCapacity(this.bundle, this.state) - bagUsed(this.bundle, this.state);
   }
@@ -203,7 +203,8 @@ export class Player {
   canDig(spot: string): boolean {
     const treasure = this.bundle.treasures[this.bundle.instances[spot]?.source ?? ''];
     if (treasure === undefined) return false;
-    if (this.freePlaces() < 1) return false;
+    // one old cell of room, as before the halving: four small cells
+    if (this.freePlaces() < 4) return false;
     if (treasure.tool !== undefined) {
       const held = Object.keys(this.state.player.bag).some(
         (item) => this.bundle.items[item]?.tool?.kind === treasure.tool && (this.state.player.bag[item] ?? 0) > 0,

@@ -2,6 +2,10 @@
 
 Design choices, and approaches that were tried and abandoned. Read this before proposing an approach. Status: ✅ chosen · ❌ failed · ⏸ superseded or postponed · 🔁 worth retrying.
 
+## 2026-12-19 ✅ One shared `bone` ramp for the new skeleton, measured from its approved still
+
+The new skeleton's bone gets its own shared ramp, `bone` (six steps, #353030 to #b8b286, grey-green), taken as the median colour of six equal bands of lightness over the bone pixels of the approved idle stills (the purple flame and the outline left out). Mapped by lightness, bark read as wood and bark with linen as gold; the raw bone is the only thing that matched the still. It passes the ramp rule with no step moved (hue drift 0.067). Every skeleton sheet of the new figure (idle, walk, jog) uses this one ramp. Ivory and white tints of "Appearance menu" (2026-10-22) come later by recolouring it. Source: the owner, 19.12, in chat, new figures only. Model: claude-sonnet-5-5.
+
 ## 2026-12-05 ✅ The windows' layout: one narrow right window (outfit over bag, trader over bag), the skill tree full screen over the painted landscape, the menu only with a window open
 
 On hub card `ui-layout-0512` (05.12.2026 18:39), the owner kept the frame and asked for the earlier painted landscape behind the tree. On `ui-layout-0512-r2` (05.12.2026 19:12), the owner liked R1, R2 and R4, and asked for outfit and bag together in a narrower window running to the bottom edge, with trader reaching the same edge. On `ui-layout-0512-r3` (05.12.2026 19:39), the owner approved G1, G2 and G1-phone.
@@ -7043,13 +7047,216 @@ On the 1200-leg sweep (face shove as base) the mend that picks the way round a t
 - **Hypothesis, not proven:** at about 0.75 plate px per screen px the old path blended neighbours of different shifts; the new one takes one shifted coordinate per pixel.
 - **Retry when:** a lantern or torch light reaches the ground's shader (the shift must then move in front of the lighting; it holds with one far light, the sun) or the bar is exceeded. Model: Sonnet 5.5. PR #1455.
 
+## 2026-12-18 ❌ The painted page's hideAir and stepStrips walk a set kept by add and remove events: -0.15 ms, dropped (speed-sweep item 4)
+- **Tried:** a set of the scene's loose objects (not the painting's pieces) kept by `addedtoscene` and `removedfromscene`; both loops walk it, not the 2,170 children. Levers `hold=noregistry`, `hold=registrycheck`.
+- **Result:** the set still holds about 1,550 (pieces are added under a placeholder key). In-page A/B, scene a: hideAir 0.25 to 0.19 ms, strips 0.55 to 0.46, about -0.15 ms of 12; the plan said -0.6 to -0.9. pixel:compare a,b equal. A prune of the set broke: 58,560 mismatches, `painted:lip` objects turn from a piece key to another.
+- **Retry when:** pieces get their own type or a flag at creation, so the set is exact and small. Sonnet 5.5. Tag `attempt/2026-12-actor-registry`.
+
 ## 2026-12-18 ⏸ The GPU body light lands off: it matches the CPU night fill to 1 level, but read back it is slower (track #1204)
 - **Tried:** every body's night texels lit in a WebGL2 shader of its own (all of the CPU fill's parts, the grade included), read back with `readPixels`. Lever `hold=gpubody`, off by default.
 - **Result:** parity holds: town 22:30, 749 fills, 1.97 M texels, max diff 1, 0 over 2; camp 22:30 max diff 0; GPU-only texels equal the covers less their rim (174,375). Speed fails: caster time per frame, town 18.3 ms CPU against 40.0 GPU, camp 5.3 against 36.7.
 - **Why (proven):** `readPixels` waits for the GPU, about 4-5 ms a body. The spike's earlier "13.1 / 17.7 ms" was timed before the readback.
 - **Retry when:** the light is drawn in the game's own WebGL2 context with no readback (the manager's ruling: B1 the context, B2 the draw). A light read a frame late is a look change, not taken. Opus 5.5.
 
+## 2026-12-18 ✅ Auto gives a computer full quality and no frame cap; the automatic 30 is gone (owner, 18.12)
+- **Owner 18.12:** "מאשר המלצה": on any computer or laptop Auto gives full quality and no cap; automatic lowering stays only on phones. **Owner 16.12:** "I do not approve a move to a steady 30. 60 is the minimum; weak devices are not considered for now."
+- **Built:** `Device.phone` (primary pointer coarse, as the title and touch UI already read it). A computer resolves to high and cap 0; a phone keeps its tier preset and 60 (120 on a fast high tier). Auto never resolves to 30; `LOW_P95_MS` is removed. A chosen 30 stays 30.
+- **Retry when:** a weak computer is measured to fall under 60 and the owner asks for a floor. Model: Sonnet 5.5 (fix desk).
+## 2026-12-18 ❌ The unit budgets cut from 25/8 ms to 4/2 ms (speed-sweep item 3): no p99 gain, a fresh unit's wind a second later
+- **Tried:** FRAME_BUDGET_MS 4 and WALK_BUDGET_MS 2 (what is left of 16.7 ms after the draw), one cross-valley feel run a side, same code, load 2.
+- **Result:** p99 49.9 old, 50.0 new; frames over 50 ms 7 and 10; budget-cut frames 44 and 230; a unit's wind from start to end 355-6224 ms old, 519-7263 ms new (+0.2 to +1.0 s).
+- **Why:** the items are slices that must run anyway, so a smaller budget only spreads them over more frames (hypothesis, not proven beyond this run).
+- **Retry when:** the wind and shade work runs in a worker (design note in the manager's lane). Kept: `hold=smallbudget`, `window.__budget`, `__unitlog`, and the light never cut by the budget. **Model:** Claude Sonnet 5.5.
+## 2026-12-18 ❌ The night listing kept for change (query, covers, body keys) gains under 0.5 ms at camp and is dropped (public #1397)
+- **Tried:** parse the page query once, read each cover sprite once a pass, reuse body key strings; counters camp standing per frame: key strings 61 to 8, cover sprite reads 14,654 to 908, query parses 1 to 0 (getBounds and coversOf calls do not fall).
+- **Result:** camp standing `placeLantern` p50 5.3 to 5.1 ms (median of 3, before-runs 2.9-6.6), under the 0.5 ms bar; walking unchanged. The torch lane's cover memo (#1383) had already taken most of it; the pool's pixel fill (about 3 of 5.6 ms) redraws on about 90% of night frames and is the cost.
+- **Dropped too:** the pool early exit (the key changes by animation). Grass cover keys in `painted*.ts` stay uncounted.
+- **Retry when:** the pool redraws on far fewer frames. Tag `attempt/2026-12-night-on-change`. Model: Sonnet 5.5.
+## 2026-12-18 ✅ The torch's sheet copies and their normal maps are made in a worker; the torch may not become the player's default before this lands (track #1204)
+- **Measured:** the copies' map reads held the main thread 10-32 ms a step, 7.8 s over 23 sheets; the woods-torch-night frame:gate against d47657256 (no torch) gave p90 33.4 -> 49.9 ms. With the worker: p90 33.4 -> 33.4, p99 50.0 -> 50.1 (allowed +2.0), copies equal to the main thread's byte for byte (15 human sheets).
+- **Chosen:** one worker fetches the six pictures and draws copy and map by the same steps (`torch-compose.ts`); the page lays the bytes a row a step. A cover's alpha is cut from the sheet's alpha already read. Without a worker, today's steps (`hold=notorchworker`).
+- **Tried and dropped:** a canvas kept on the card: each texture upload then waited 5-23 ms.
+- **Left:** the texture upload (`addCanvas`) is 6-16 ms for the largest sheets, before the measured leg. **Retry when:** an ImageBitmap upload is measured pixel-equal. Model: Opus 5.5.
+
 ## 2026-12-18 ✅ An action is checked by the standing rule of a position report: a place she may stand is a place she may act from (kernel 0.51.0, fix desk)
 
 The first oak ([19,13]) was never felled on the painted ground: the walker stops on [19,12], inside the solid rubble `core/knight`. `moveTo` accepts it by the kit-feet rule (0.46.0, #1013), but `checkAt` judged the same tile by the whole-tile rule and refused 'You cannot stand there.' (a toast, no work); the e2e dump showed only layers, so v0.1.19 to v0.1.21 held on it.
 `checkAt` now takes `walkableFor(b, true)` for all its callers (gather, dig, craft, feed, kindle, board, shops, quests, camps, visit, packs, dress, hunt checks): none stands on the tile it acts on, and the fire's own tile, landing, throws and `standBy` keep the whole-tile rule. Evidence: `kernel/test/gather-standing.test.ts` red before (the oak, and the sweep beside every resource), green after. **Retry when:** a building or placing action needs the whole tile. Model: Sonnet 5.5.
+
+## 2026-12-19 ✅ The valley's opening bridge is whole from the start; the first fire's reward opens the stone, the purse and the mist (public #1491, the owner, 07.12)
+- **Chosen:** the plate's bridge is patched whole (the 07.12 pixels moved onto today's plate, the right foot and ring mirrored from the left), `core/old-bridge` tiles are open from the wake, `fix-the-bridge` and the keystone are gone, and the first work is the first tree (level 1 and a skill point in the first minute).
+- **Trigger:** `core/first-fire` has `opens: ["core/old-bridge"]` and the purse; the restore has no inputs, so nothing mends by hand. Saves holding the old quest, the keystone or the restore load (`kernel/test/adapt.test.ts`).
+- **Found:** the bridge's right-end seam was a stub piece in the objects sheet and in `alpha-0-0.bin`, not the ground.
+- **Look:** the owner picked the painted bridge's look on 19.12 (the plate files went to the public store the same day).
+- **Retry when:** the stone should return to a mended bridge. Model: Sonnet 5.5.
+## 2026-12-19 ✅ A standing caster keeps its draw while its numbers stand; the cast planes' key is no longer built every frame (speed sweep)
+- **Was:** `CastLayer.update` built a text key for every caster in reach each frame, to learn that nothing had moved.
+- **Now:** each caster keeps its last draw with the numbers it came from (`Laid`), and only a changed number makes a new one. In node, 834 casters, median: by day 0.26 ms before, 0.13 after; by night no gain (0.13-0.15 both), where the light lookup is the cost.
+- **Same picture:** over 900 steps by day and night the planes are painted on the same frames with the same draws as by the old key (`cast-layer-kept.test.ts`); leaving out any of ten compared numbers fails the test.
+- **Open:** the browser's B6.3 row, not measured yet. **Retry when:** the night's light lookup is to be kept too. Model: Opus 5.5.
+## 2026-12-19 ✅ The foot shade of the painted pieces asks only the feet in a shadow's own columns, and the cast sun is kept for its minute (speed sweep)
+- **Was:** once a game minute `shadeObjects` tested all 653 x 653 pieces and the sun table was read and sorted again for every low piece: 5.5-13 ms on one frame, median (CPU profiles, 16-17.12).
+- **Now:** the feet are sorted by column once (`painted-foot-shade.ts`). Valley: 408,036 pairs a minute before, 13,314 after.
+- **Same picture:** equal feet and tints at all 1,440 minutes, on the valley and a made land (`painted-foot-shade.test.ts`).
+- **Open:** frame time in the browser, not measured yet. **Retry when:** pieces start to move (the sort is made once). Model: Opus 5.5.
+## 2026-12-18 ✅ The frame target: every scene, night included, at p90 8.3 ms or less and p99 16.7 ms or less on the laptop's GPU
+- **The owner, 18.12 00:3x:** speed is the most urgent thing; the target is every scene, night included, on the laptop's GPU, at a p90 of 8.3 ms or less (room for 120 fps) and a p99 of 16.7 ms or less.
+- **Measured by:** `pnpm frame:gate` (the five scenes and camp-night), a quiet machine (load under 3), the GPU (`E2E_GPU=1`), 3 runs, the median read; the morning table also prints the share of frames over 8.3, 16.7 and 33.3 ms. Where the GPU's time goes: `pnpm feel:split`. Model: Sonnet 5.5. PR #1463, then #1485.
+## 2026-12-19 ⏸ The CI counter gate (draw calls and binds a frame, job `counter-gate`) is parked, the counters stay in the recorder
+- **Tried:** a CI job that counts draws and texture binds a frame under a stepped clock in software GL and fails a rise over 10-12% (PR #1463). **Result:** red, 30 min a run, no baseline that holds (CI spread 4-9%, one page load in about 6 in a +3% draws mode); in about 80 loads on the GPU the draws stayed within 1%.
+- **Why parked (measured):** the GPU is bound by pixels (half canvas: about 97% of GPU work scales with pixels), so a draw count guards only the main thread's submit cost.
+- **Retry when:** the one-batch step has brought the draws to 200-300 a frame, where a 10% band means something. Code kept in #1463 (draft). Model: Sonnet 5.5.
+## 2026-12-19 ✅ The painted valley's rain is two pooled image layers at fixed depths, not particles (track #1307, valley-rain)
+- **Chosen:** `rain-core.ts` (pure: drops and marks in reused slots) and `painted-rain.ts` (a streak texture over the night, a mark atlas over the ground, both `fx-air-`); marks only where the ground kind takes one and nothing stands over the point; none in a room, with motion off or on a dry day.
+- **Result:** marks on the right kind at 20 of 20 points in every still; a rain frame is 2 batches; no allocation per drop; a dry day differs from develop by 0 px (scenes a and b, 30 frames).
+- **Why:** pooled images keep the cost countable; the manager judged the look on stills at 1:1 (the mid blue was lost on cobbles, so the day streak takes the night's pale tone).
+- **Retry when:** `frame:gate` on `town-rain` shows a dear rain frame: the far band moves into one tiled scrolling quad. Sonnet 5.5, PR #1522.
+## 2026-12-19 ❌ One composite pass for the grade, dark frame, cloud shade, night gain and fog is not built (speed sweep, by reading)
+- **Why not, 1:** little is left to join. The dark frame is not drawn on the painted land; the cloud shade lies under walls and people, and lamp light and flames are added over the night gain, so neither can move to the end with the same picture.
+- **Why not, 2:** the fog inside the grade saves only the fog's own blend over the view, 1.2-1.5 Mcycles at most (estimate; the bar is 1.5), and the card's 8-bit rounding between the two would have to be copied, so an equal picture cannot be promised.
+- **Retry when:** `hold=nofog` less `hold=fogflat` (the fog without its noise) reads 1.5 Mcycles or more at camp-night. Model: Opus 5.5.
+## 2026-12-19 ✅ The lit fog works out its noise only where it can show (speed sweep)
+- **Was:** 12 of the fog shader's 15 texture reads a pixel, over the whole view, also where the result is multiplied by 0: from 10:30 to 13:00 the valley's fog density is 0 and at other foggy hours the clearing round her is 22% of the view.
+- **Now:** the noise stands under `if (grad * open > 0.0)`; `hold=fullnoise` is the old way.
+- **Same picture:** `fog-skip.test.ts`, and `pixel:compare` against `fullnoise`: 0 px on five stills and a 75-frame walk; camp at night 63 px on one frame, as its controls. **Saves**, timed 19.12 at noon: 0.81 Mcycles a frame in town, about 6%; none shown in the meadow.
+- **Retry when:** the fog gets a density at noon: then only the clearing is saved. Model: Opus 5.5.
+## 2026-12-19 ✅ A quad that draws nothing still darkens under ADD: Phaser 4.2.1 blends ADD as (ONE, DST_ALPHA) (still water, #1484)
+- **Found:** town night, the still water cut to its wet rectangles against the whole-unit quads: 43 px (at most 5 levels) at the frame's last columns. The old whole quad of a dry cell, `vec4(0)`, gives `0 + dst * dstAlpha`; where the framebuffer alpha is under 1 it darkens. With `hold=nowater` in both, 0 px; hiding only that unit's lights quad, 0 px.
+- **Chosen:** nothing here: a note for the composite work; the pull request that cuts the water to its wet rectangles (#1484) is the one that stops drawing over the dry ground. **Retry when:** a composite pass (a target, a bake) draws an ADD quad over alpha under 1: write alpha 1 first, or take a blend of (ONE, ONE). Model: Sonnet 5.5.
+## 2026-12-19 ✅ The camp's storage and workshop spots leave the two top corners: the painted valley has an oak's trunk on each (kernel, fix desk)
+- **Found:** the unbuilt shelf's ghost drew over an oak's trunk. Of the four camp spots only storage [12,12] and workshop [16,12] lie on a solid of the plate (a trunk disc each, oaks 232 and 239); fire and shelf are clear.
+- **Chosen:** `CAMP_SPOTS` storage [0,1], workshop [2,0]: free tiles (workshop [4,1] stood two tiles from the shelf, and `tools.test.ts` needs the two apart), each with a free tile beside it, the fire still the centre. A save holds only the ids of what is built, so a saved camp follows its spot (`kernel/test/camp-spots.test.ts`); `game/test/camp-spots-painted.test.ts` fails when a spot lies on a wall cell or a trunk of the plate.
+- **Left:** a small rock (19x15 art px) lies at the shelf's tile corner, on a walkable cell: no clash by the walk's rule. How the camp reads is the owner's to judge on the still. Model: Sonnet 5.5.
+
+## 2026-12-19 ✅ A body's fill reads only the lights whose pool reaches a pixel of it (track #1204, the fill's own cost)
+
+Every fill was given all the scene's lights; in town 9 of a body's 10 are out of its reach and gave level 0 everywhere, yet each cost ~0.36 ms on the tree (a mean shade, then a level per texel).
+`readyLights` flags a light `out` when `outOfReach` holds (the nearest-texel test of `steadyKeyFor`, no lamp margin; the body's own lamp or window never): no mean, level 0. Equal texels: 400 scenes in `pool-casters.test.ts`; 754 town and 617 camp live fills compared in the browser, 0 differing.
+Measured, town, order A B B A: fill ms a frame 4.64, 2.61, 3.08, 7.05 (the last in a load spike); a tree fill 3.14/4.19 -> 1.46/1.60 ms. A first version skipped no lamp and saved nothing. **Retry when:** n/a. Model: Sonnet 5.5. #1503.
+
+## 2026-12-19 ✅ The painted valley's stairs get depth from the relief, not a pass (public #1502)
+- **Tried:** the stairs are painted into the ground plate with a flat relief. `tools/art/stair_relief.py` writes a relief for the stair pixels only: a 4 px strip past each riser tilted away from the sun side, each lower tread turned a little more.
+- **Result:** R1's shade is 46 / 54 / 64 levels darker at 9:00 / 13:00 / 17:00; 18951 relief px changed, 0 outside the flights.
+- **Why:** the first bar (tread minus riser 12 to 45) was already exceeded 2-3 times by the paint; the suns stand south and west, so no cast shade exists.
+- **Retry when:** a flight is redrawn. Model: Sonnet 5.5. Link: #1511.
+## 2026-12-19 ✅ The Gear window's bag is squared paper whose cells fill the panel (track #1255)
+- **Chosen:** the owner, 19.12 in chat on card `gear-window-dead-area-1219`: option 2 (V1). Frame: `docs/design/frames/gear-window-2026-12-19/` (1 today, 2 chosen, 3 refused), 1920 x 1080, 1:1. Refused: V4 (locked cells of the largest pack, a lower stage) and a fixed cell size: cells are sized from the room, every row shown, no scroll.
+- **Result:** cells' share of the window, desk bare 11.8% to 29.6%, satchel 17.8% to 25.9%; phone 844 x 390 bare 26.5% to 42.6%, satchel 37.5%. The cell count is unchanged (the owner's later question).
+- **Phone:** filters, Sort and tool boxes are 48 px (DECISIONS 2026-12-16); the worn stage's short slots keep their approved 44: five slots and the figure must fit 346 px.
+- **Retry when:** the owner asks for another cell count. Model: Claude Sonnet 5.5. Tree: none: the window draws what the kernel already lays out.
+## 2026-12-19 ✅ At night the empty part of the light pictures is neither filled nor drawn (speed sweep)
+- **Was:** on the painted land each night frame drew three whole-view pictures: the light layer's empty `pools`, its `heads` (the glows) and the pool's black fill.
+- **Now:** `pools` is skipped while no light uses it, `heads` is cropped to one box round all glows, and the black fill covers one box round the lit places. `hold=wholelights` is the old way in the same build.
+- **Limit:** one box: spread lamps save little.
+- **Same picture:** 0 px against `wholelights` at town night and town 18:30. **Corrected (#1525):** the camp's 0 px was taken at the bridge; retaken, it differs only as one build's runs do. **Open:** the saving.
+- **Retry when:** a light off the painted ground shares the view (`pools` returns). Model: Opus 5.5.
+## 2026-12-19 ❌ A skeleton's cast shadow with holes between the bones is not built: at 1:1 no holes read (track #1204)
+- **Tried:** the torch and pool shadow keeps the skeleton's gaps (`hold=skelb`, `hold=skelc`: the figure's shade plus a bone mask); stills at 1:1 beside a ground fire and a lamp.
+- **Result:** lit share inside the shadow's outline (flicker +-5 points), below a fire: off 0 / b 38 / c 51 %; at its left: 0 / 13 / 6 %. Neither reads as holes.
+- **Why:** the night shadow is a small patch taken out of the pool, about 1/3 tile even beside a ground fire, not a long cast shadow.
+- **Retry when:** a long cast shadow from a near flame exists. Tag `attempt/2026-12-skeleton-shadow-holes`. Model: Sonnet 5.5.
+
+## 2026-12-19 ✅ The ruins lamp posts refill when their lighting mode changes (#1531)
+- A post could take its first pool texture before the fire refresh sent it through the hour's light. That texture was kept after the switch, even though its brightness was calculated for a different base.
+- The switch now invalidates fills for the sprite's sheet and the pool's draw key. The ground's lamp schedule still lights both ruins pools fully at 22:30, with no new work on steady frames.
+- The invalidation also drops the kept raster's place and full mask, so a raster laid before the glow, glass or colour maps were all there is laid again. It matches the whole sheet, so at dusk every post of the sheet is refilled once.
+- The regression exercises both ruins posts at 22:30 with the maps arriving before or after the first refresh, and the switch back to the day.
+
+## 2026-12-20 ❌ A night shadow cast for less work, and more of the made ones kept, is not landed: no saving holds on the timed run (track #1204, #1520)
+- **Tried:** a cast 0.42 -> 0.25 ms offline and the made shadows kept in more places; pixels town night 0 px, camp with a fire 24 px in the first frame (develop against itself also up to 24).
+- **Result:** timed run 19-20.12, 3 runs each, main p50: woods 16.5-17.8 ms base, 18.2-19.2 change (runs apart, slower); camp and town 0.3 saved, inside the spread.
+- **Why (hypothesis):** the change runs sat at a lower GPU clock (1183-1233 against 1283 MHz) with the same Mcycles, and a GPU-bound frame's main time follows the GPU: the slowdown is not proven to be the code.
+- **Retry when:** the cast counters (`herCast`, `herReuse`, `shadeMs`) are read in the rig and fall where main minus GPU does not worsen, or the casts move to the GPU. Tag `attempt/2026-12-night-cast-cost`. Model: Sonnet 5.5.
+
+## 2026-12-19 ✅ A body's outline, its shadow's key and its texture stay while only what stands in front of it moves (speed sweep)
+- **Tried:** the night pool's key for a body's raster and shadows held its covers, so whoever passed in front of a tree had its outline laid again and the light's box filled again. The key without the covers (`keyHead`) now holds for the raster, the shadow and the slot.
+- **Result:** counted before the change, camp walk by day: 2.0 of 4.1 rasters and 0.3 light boxes a frame were made again the same, at most 1.1 ms. `pool-outline-kept.test.ts`: 39 frames equal to a pool that kept nothing.
+- **Why:** the cause is proven; the saving is an estimate until a timed night run.
+- **Retry when:** a body's raster comes to read its covers. Model: Opus 5.5. Link: #1518.
+## 2026-12-19 ✅ Item pictures wave 1: eight new pictures, one picture serves several items only where it shows each (public #1532)
+- **Chosen:** herb stew, old coin, pottery shard, trowel redrawn on the Codex route; log and mushroom mended (grey slab and orphan ink removed, drawing pixels untouched); new raw meat (hare, roe, wolf meat) and hare hide (hide, fur of the three animals).
+- **Kept:** `stew-scrap` stays for the two paper fragments and the garments waiting for wave 3; `mushroom-skewer` stays for the skewer and the grilled fish until wave 2. The key, amulet, picks and whole bowl keep sharing a coin, trowel and shard until wave 4 draws their own.
+- **Found:** "64 pixels wide" was taken literally once (a 64 x 64 file, object 9 x 11 px); `canvas` in a kit-gen entry names a 1024 square instead. Model: Sonnet 5.5.
+## 2026-12-19 ✅ The grey ground circle is off by default and her contact shade is aimed 17 L* under the ground (supersedes 2026-12-17 "The ground circle is built"; track #1446)
+- **Owner, 19.12, rain clip:** she lacks the dark round shade the others have; the grey ring was only an option. `circleOf` is now off unless the query asks (`circle=1` or a width); code and tests stay.
+- **Measured** (ground under the feet over its ring, figures hidden, noon / rain / 22:00): her patch was drawn (alpha 0.36) and the disc did not hide it; it was too weak: hers 0.61 / 0.60 / 0.60, the elder's 0.54 / 0.53 / 0.50. `CONTACT_AIM_L` 10.5 to 17: 0.53 / 0.52 / 0.54.
+- **Later option:** a thin ring like the target ring, gentler. **Retry when:** the owner wants a marker under figures again. Model: Claude Sonnet 5.5.
+
+## 2026-12-19 ✅ Gate (c) has a rule for a fall: `process.py --ends-low` (the manager, from the woman's die x3, track #62)
+- **Found:** the woman's die back, left and front pass a and b and fail c by construction: c holds the first and last frame to the stance (68), and a death ends lying (35, 37 high) or kneeling (53). `--bend` never frees the last frame.
+- **Done:** `--ends-low`: the last frame must be the lowest within 2 px, lower than the stance by more than the bar, on the sole line; no frame taller than the stance plus the bar. Five selftest cases, a standing clip fails.
+- **Result:** die back, left and front pass c; the front only kneels (53), which the rule cannot tell from lying: redraw owed. Down stays on `--bend`. Model: Claude Sonnet 5.5 · Tree: none.
+
+## 2026-12-19 ✅ The bag's cells are halved: a coin no longer takes a whole cell (track #1255)
+- **Chosen:** the owner, 19.12 in chat, from three stills: (b) halved cells. Frame: `docs/design/frames/bag-small-cells-2026-12-19/grid-desk-sheet.png`. Bare bag 8 x 6, satchel 12 x 8, frame pack 12 x 12, human +2 columns, chest +2 rows.
+- **Stack rule:** a footprint that fits in 2 x 2 stacks, ten to a footprint: the same things as before (`stacks` in `grid.ts`). No size written means 2 x 2 (`DEFAULT_ITEM_SIZE`); a new footprint fits inside the old one doubled (branch and roe-bone are 2 x 2, not 1 x 3).
+- **Save rule:** `adaptState` doubles `player.layout` once for `kernel < 0.53.0`; nothing moves or is lost (property test, every bag kind).
+- **Retry when:** the owner asks for another cell count. Model: Claude Sonnet 5.5. Tree: bag nodes only in their text.
+
+## 2026-12-19 ✅ The bag's cells are a recessed leather lining, tinted by the thing's rarity (owner)
+- **Tried:** three looks on the halved cells at 1920x1080 and 844x390: A a brown leather lining with a faint stitch; B = A plus a tint by kind; C = A plus a shadow under each thing.
+- **Chosen:** B, then the owner set the tint by rarity (19.12, in chat): plain lining for common and empty cells, green, blue and amber for uncommon, rare and legendary, the frame's hue at strength 0.42, read from the existing `r-*` class; a test says every rarity has a tint. Pictures keep 0.81 or more of today's contrast, frames 4.6:1 or more. The content has no legendary item yet. Frames: drafts store Bobikobi/GAME-art-drafts, run-undated-unknown-11, desk b7e48f64aa557463. Model: Sonnet 5.5.
+
+## 2026-12-19 ✅ The butterfly is 9 art px and the leaf 7; day motes are specks; fireflies begin at darkness 0.77 (track #1307)
+- **Tried:** the owner: "a giant butterfly" (24 x 17, 48% of her height) and "fireflies by day" (`MOTE`, a gold glow added as light). 1:1 composites: butterfly 11, 9, 7, leaf 7, 5.
+- **Result:** the manager's pick: butterfly 9 (18% of her 50), leaf 7; `BODY_MAX_SHARE` 0.2 holds every body to her height. Motes are specks, no light by day. `FIREFLY_DARKNESS` 0.77 (20:33; 0.65 at 20:18 still read as day). A butterfly is born no more from darkness 0.3.
+- **Retry when:** the owner finds the butterfly large or dull at 9. Model: Sonnet 5.5.
+## 2026-12-19 ✅ The fences the plate draws block along their drawn foot line: a hand-written sidecar `painted/valley-v1.blocks.json` (fix desk, PR 1 of 2)
+- **Found:** a plate-drawn fence has no piece, disc or shut cell, so she walked through it: 25 of 61 held-key walks round the scarecrow ring ended inside it (the game's own Walker).
+- **Chosen:** a post-base line per fence with its `height`, turned into overlapping round feet read where the trunks are read; three fences (scarecrow ring, well L, hut rail), a save inside steps to the nearest clear tile. Test: `game/test/painted-blocks.test.ts`.
+- **Not changed:** the kernel and server read tiles only and ignore every disc, trunks too; the 3D door has no plate to attach lines to.
+- **Retry when:** a plate is re-exported (retrace). Model: Claude Sonnet 5.5 · Tree: none.
+
+## 2026-12-20 ✅ Placed props stand at a real height beside the figure; a flat thing is measured by its width (public #1553)
+Every prop on a painted land has a row in `tools/src/kit/object-sizes.ts` (real metres, drawn art px) and `pnpm check` refuses a row outside its band (15% of life over 0.5 m). 15 small props were redrawn. A fire ring lies flat, so its row holds its width: 51 art px, the painted ring's own, and a built fire 24 wide fails the check (the manager, 19.12). Fire offsets follow (`FIRE_SHARE` 51/64).
+Open: the standing stone stays at 60 until the owner judges 75 and 40 on stills; flowers_white keeps its old picture (placed nowhere). Dark caps by an ink run two rows deep: 3 placed before, 0 now (a one-row count gave 26, then 51, because an 8-row sprite's outline counts).
+Retry when: the owner picks another stone height. Model: sonnet. Branch fix/placed-objects-fit.
+## 2026-12-19 ✅ An account that crossed the halving of the cells is proved from its crossing row (public #1255)
+- **Chosen (the manager):** the server writes each crossing of a kernel on a short list (today 0.53.0) as one adapt row holding the state (no seed, no name). `proveAccount` restarts there, says from which row, and leaves earlier rows unplayed; their gold must sum to the row's.
+- **Why:** a bag full in the old cells took less than now, so a replay from the start cannot land; a layout alone in the row left the cut-short steps.
+- **Not repaired:** staging accounts crossed under the first 0.53.0 build carry a row with no state and are not proved. The live game has none: its play page (read 20.12) has no sign-up call.
+- **Phone:** an upload from before 0.53.0 must replay legally; the state kept is the replay's own.
+- **Retry when:** another rule change breaks old rows: the same row. Model: Sonnet 5.5 · Tree: none.
+## 2026-12-19 ✅ Item pictures wave 2: leather, grilled fish, mushroom skewer, key, long bone, river fish (public #1532)
+- **Tried:** six Codex draws with the wave 1 canvas wording. The grilled fish twice: take 1 (a fish on a spit over a fire) read as "something orange over a fire" at 31 px, the fire taking half the frame; take 2 (only the fish on its stick) is named at both sizes.
+- **Result:** all pass the name test at 70 and 31 px; the manager accepted them at full size. They replace a mushroom (skewer, grilled fish), a coin (Maru's key), a stone (bones, river fish) and a paper scrap (the tanned leathers). Garments and paper fragments keep `stew-scrap`; the rest wait for wave 4 (`tools/kit-gen/item-pictures-w4.json`).
+- **Retry when:** a picture reads wrong in the live bag. Take 1 stays in `tools/kit-gen/drafts.jsonl`. Model: Sonnet 5.5 · Tree: none.
+
+## 2026-12-19 ✅ The room behind an open house door is one drawn picture per floor kind, lit by the house's own window (public #1521)
+- **Tried (❌):** the inside cut from kit tiles and the shop wall: at 1:1 it read as two wedges; a 21 px joint cannot show in a 15 px opening.
+- **Chosen:** one picture per floor kind, drawn with `kit:gen --drawer codex` and brought to 15 x 29 (`game/src/door-room.ts`, tiles take 4 `490dc92af350e9b7`, boards take 3 `0d7a7a291becfc24`), one plaster tone, no lamp. Night: the unlit glow shows only while the door is open and the house's window is lit.
+- **Floor pick (owner, 19.12):** tiles for Pell's house (frame: sheets13, tiles left); boards kept as an option for other houses, in the drafts store.
+- **Why:** a drawn room reads at 1:1; the wall lands at 0.7 of the house's plaster after the day light.
+- **Retry when:** the room reads wrong at 1:1. Villagers do not use doors yet. Model: Sonnet 5.5 · Tree: none.
+
+## 2026-12-20 ✅ The server accepts `arrange` and `sort`: a strict shape, the kernel as the judge (public #1255)
+- **Found:** `isAction` had no case for either, so a signed-in player's every move in the bag window got a 400 and was undone; production v0.1.21 sends neither, so nobody saw it. Not a regression.
+- **Chosen:** `arrange` is two spots (two whole numbers each) and nothing else, `sort` is `t` alone. Whether a spot lies on the bag, and what stands there, stays the kernel's refusal (409). The same `/action` path, version, clock and body limit as any action. No rate limit of its own: `/action` has none for any action.
+- **Opening:** the phone's log goes through `isAction` too, so an opening with an arrange row no longer starts the account fresh.
+- **Retry when:** a bag action costs time or writes a row a refusal does not. Model: Sonnet 5.5 · Tree: none.
+
+## 2026-12-20 ✅ A sprite may name eight ramps, not six (townsfolk lane, public #1523)
+- Pell is drawn in seven own ramps (coat, hair, skin, shirt, sash, trousers, boots), one a part, as the owner-accepted look; the cap of six (#1552) refused her sheets. Boots and trousers stay two ramps; the cap is 8 so the next figure with one more part does not stop on the same line.
+- Nothing in `game/src` or `tools/src` counts on six; `kit:gen` (`gen.ts`) and the anim sheets (`MAX_RAMPS`) keep their own cap of four. Test: eight pass, nine are refused (`tools/test/kit-ramp-cap.test.ts`). Model: Sonnet 5.5 · Tree: none.
+## 2026-12-20 ✅ The painted walls and their shade are drawn only where there is wall; the ground stays blended (speed sweep)
+- **Was:** each unit drew its walls and their shade as two pictures of the unit's size, though wall fills 0.79% of the valley.
+- **Now:** both are cropped to ten rectangles (`valley-v1.walls.json`, `pnpm painted:walls`); `hold=fullwalls` is the old way in the same build.
+- **Saves**, Mcycles a frame (19.12, 3 runs a side): camp at night 2.23, meadow 1.74, town 1.23. The runs never overlap. The ms are unclear: 0.67, 1.24, -0.25, the GPU's clock moved.
+- **Dropped:** the ground drawn with blending off: 0.79 at the camp, -0.41 in the meadow, -0.03 in town, so no gain shown for an engine workaround.
+- **Retry when:** a unit is mostly wall (then whole units cost the same). Model: Opus 5.5. Link: #1497.
+
+## 2026-12-20 ❌ The lit fog at half detail, or in rectangles, is not built (speed sweep)
+- **Tried:** the fog worked out once per art pixel and laid over the view (`hold=halffog`, #1508), by reading and a test, never in a browser; the rectangles only on paper.
+- **Result:** timed 19.12 after #1504, the whole fog taken away (`hold=nofog`) saves 1.54 Mcycles a frame in the noon meadow and 0.02 in town. The bar is 1.5, and either way saves only a part. The estimate for half detail at the camp was 1.2 to 1.4.
+- **Why:** laying the fog over the view costs about as much as before. This is a reading, not a measurement; the camp's fog was not timed that night.
+- **Retry when:** the fog costs over 3 Mcycles in a scene. Tag `attempt/2026-12-half-fog`. Model: Opus 5.5. Link: #1508.
+
+## 2026-12-20 ✅ A legacy save's over-full bag at the crossing is not mended (public #1255)
+- **Found:** a save with no outfit piece (a legacy start, v0.1.0 to v0.1.7, last played on v0.1.10 or earlier) is regranted the outfit at the crossing: 88 of 48 half-cells with a full bag (48 things + 40 outfit). A race start, and any save loaded on v0.1.11 or later, crosses at 0 over.
+- **Chosen:** nothing built. The player loses nothing and frees the bag by dropping things. Wearing the regranted outfit where the slot is free would leave replay of existing crossing rows unchanged.
+- **Retry when:** a report of it, or the outfit regrant in `adaptState` is touched anyway. Model: Sonnet 5.5 · Tree: none.
+
+## 2026-12-20 ✅ A part of a piece may cast nothing (`cast: false`); a last casting row (`castFeet`) was tried and fails (yard pass)
+- **Tried first:** one row per piece (`castFeet`), the rows under it cast nothing. A yard fence drawn into the hut stands above any such row (posts span rows 93-149), so at the cut the fence was still the lowest thing: the contact line kept a dash under post 2.
+- **Chosen:** the stand file flags a part `cast: false`. Its pixels are left out of the noon mask and the night contact and shade reads, once where the alpha is read; drawn, lit and depth as ever. A piece with no flag reads the same bytes as before. The hut's fence takes it in #1574.
+- **Not built:** "feet = lowest row outside the parts" moves 11 pieces: 162, 307, 242, 167, 192, 314, 177, 67, 180, 224, 150. **Retry when:** the owner wants those re-read. Model: Sonnet 5.5. Link: #1581.

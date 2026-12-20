@@ -50,13 +50,13 @@ describe('colour', () => {
 });
 
 describe('the kit piece in the painting\'s colours', () => {
-  it('names the pieces that take them, and not the stone or the statue', () => {
+  it('names the pieces that take them, and the standing stone (owner 19.12), but not the statue', () => {
     expect(barkNameOf('core/base-kit:props/tree_oak')).toBe('tree_oak');
     expect(barkNameOf('bark3:core/base-kit:props/tree_oak')).toBe('tree_oak');
     expect(barkNameOf('core/base-kit:props/dead_tree')).toBe('dead_tree');
-    expect(barkNameOf('core/base-kit:props/standing_stone')).toBeUndefined();
+    expect(barkNameOf('core/base-kit:props/standing_stone')).toBe('standing_stone');
     expect(barkNameOf('core/base-kit:props/broken_statue')).toBeUndefined();
-    expect(Object.keys(BARK_PLANS).sort()).toEqual(['bush_berry', 'dead_tree', 'log_fallen', 'sapling', 'stump', 'tree_oak', 'young_tree']);
+    expect(Object.keys(BARK_PLANS).sort()).toEqual(['bush_berry', 'dead_tree', 'log_fallen', 'sapling', 'standing_stone', 'stump', 'tree_oak', 'young_tree']);
   });
 
   it('keeps every alpha and the clear pixels, and draws the crown from the leaf ramp and the trunk from the wood ramp', () => {
@@ -101,7 +101,7 @@ describe('the kit piece in the painting\'s colours', () => {
 
   it('a piece with no plan comes back as it was, and a berry\'s red stays', () => {
     const { data, w, h } = oak();
-    expect(Array.from(recolour(data, w, h, 'standing_stone', set).data)).toEqual(Array.from(data));
+    expect(Array.from(recolour(data, w, h, 'broken_statue', set).data)).toEqual(Array.from(data));
     const bush = new Uint8ClampedArray([220, 30, 30, 255, 40, 140, 40, 255, 60, 150, 50, 255, 30, 100, 30, 255]);
     const r = recolour(bush, 2, 2, 'bush_berry', set);
     expect(Array.from(r.data.slice(0, 4))).toEqual([220, 30, 30, 255]);
@@ -168,7 +168,8 @@ describe('the oaks\' trunks: small shifts inside one bound', () => {
 describe('tree kinds: one signature each, apart from one another and inside the ramp', () => {
   it('names a kind for every piece that takes the painting\'s colours, and each kind exists', () => {
     for (const piece of Object.keys(BARK_PLANS)) expect(kindOf(set, piece)).toBeDefined();
-    expect(set.pieces['standing_stone']).toBeUndefined();
+    expect(set.pieces['standing_stone']).toBe('stone');
+    expect(set.pieces['broken_statue']).toBeUndefined();
     for (const k of Object.values(set.kinds)) {
       expect(Math.abs(k.bark[0])).toBeLessThanOrEqual(14);
       expect(Math.abs(k.bark[1])).toBeLessThanOrEqual(10);
@@ -197,5 +198,19 @@ describe('tree kinds: one signature each, apart from one another and inside the 
     const m = trunkMean(d, Int32Array.from([0, 1]))!;
     expect(kindGap(m, m)).toBe(0);
     expect(m.L).toBeGreaterThan(30);
+  });
+});
+
+describe('the standing stone in the plate\'s own stone colours', () => {
+  it('is re-ranked by lightness into the stone ramp, alpha untouched, and keeps its own colours with no stone ramp', () => {
+    const px = new Uint8ClampedArray([40, 40, 40, 255, 120, 120, 120, 255, 200, 200, 200, 255, 0, 0, 0, 0]);
+    const r = recolour(px, 4, 1, 'standing_stone', set);
+    expect(r.data[3]).toBe(255);
+    expect(r.data[15]).toBe(0);
+    const l = (i: number): number => labOf(r.data[i * 4]!, r.data[i * 4 + 1]!, r.data[i * 4 + 2]!)[0];
+    expect(l(0)).toBeLessThan(l(1));
+    expect(l(1)).toBeLessThan(l(2));
+    const bare = { ...set, ramps: { leaf: set.ramps.leaf, wood: set.ramps.wood } };
+    expect(Array.from(recolour(px, 4, 1, 'standing_stone', bare).data)).toEqual(Array.from(px));
   });
 });

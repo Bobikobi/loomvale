@@ -478,7 +478,8 @@ describe('what an expedition gives, in the content check', () => {
   });
 
   const result = runCheck(root);
-  const errors = result.issues.filter((i) => i.level === 'error');
+  // the pixel valley is no painted land: the object sizes (art.size, #1553) are held on the painted one only
+  const errors = result.issues.filter((i) => i.level === 'error' && !i.where.startsWith('art.size.'));
 
   it('R7: what an expedition gives is given', () => {
     expect(errors.filter((i) => i.message === 'nothing in the world gives "tester/bell-shard"')).toEqual([]);

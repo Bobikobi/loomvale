@@ -261,23 +261,11 @@ function openingLog(): { a: Action; tick: number }[] {
     while (state.nodes[node]?.taken !== undefined);
   };
   append({ t: 'start', starter: 'core/forager', name: 'Replay' }, 0);
-  // the forager's herbs over the keystone come first: the stone waits for that pick
+  // the forager's herbs on the bank come first
   const [herb, herbSpot] = Object.entries(bundle.instances).filter(([, instance]) => instance.source === 'core/bank-herbs').sort(([a], [b]) => a.localeCompare(b))[0]!;
   const near = nearTile(state, { x: herbSpot.x, y: herbSpot.y, w: 1, h: 1 });
   if (!near) throw new Error(`No path to ${herb}.`);
   work(herb, near);
-  const stones = Object.entries(bundle.instances)
-    .filter(([, instance]) => instance.source === 'core/keystone')
-    .sort(([a], [b]) => a.localeCompare(b));
-  for (const [node, instance] of stones) {
-    const at = nearTile(state, { x: instance.x, y: instance.y, w: 1, h: 1 });
-    if (!at) throw new Error(`No path to ${node}.`);
-    work(node, at);
-  }
-  const bridge = findSlot(bundle.map, bundle.restores['core/old-bridge']!.place.slot)!;
-  const at = nearTile(state, bridge);
-  if (!at) throw new Error('No path to the bridge.');
-  append({ t: 'restore', restore: 'core/old-bridge', at }, state.player.busyUntil);
   return log;
 }
 
