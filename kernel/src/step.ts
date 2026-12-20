@@ -493,10 +493,11 @@ export function step(bundle: Bundle, state: State, action: Action, tick: number,
     expeditions(ctx);
     const p = ctx.s.player;
     if (p.race !== '' && flameAt(bundle, ctx.s, p.at, tick) !== undefined) {
-      if (p.at[0] !== state.player.at[0] || p.at[1] !== state.player.at[1] || ctx.fell) p.fireTouchRemainder = 0;
+      if (p.at[0] !== state.player.at[0] || p.at[1] !== state.player.at[1] || ctx.fell) { p.fireTouchRemainder = 0; delete p.fireTouchTold; }
       else p.fireTouchRemainder ??= 0;
     } else if (p.fireTouchRemainder !== undefined) {
       delete p.fireTouchRemainder;
+      delete p.fireTouchTold;
     }
     tallyStep(bundle, state, ctx.s);
     if (ctx.s.player.race !== '') ctx.s.player.layout = bagLayout(bundle, ctx.s).layout;
@@ -2032,13 +2033,17 @@ function touchFlame(ctx: Ctx): void {
   const scaled = ms * hpCap(b, s) + p.fireTouchRemainder;
   const damage = idiv(scaled, fullMs);
   p.fireTouchRemainder = scaled % fullMs;
-  if (damage > 0) hurt(ctx, damage, 'fire', id);
+  if (damage <= 0) return;
+  // one hurt line when she steps on the flame, then the bar alone while she stays (the owner's night order, 20.12)
+  hurt(ctx, damage, 'fire', id, p.fireTouchTold === true);
+  p.fireTouchTold = true;
 }
 
-function hurt(ctx: Ctx, amount: number, by: string, id?: string): void {
+function hurt(ctx: Ctx, amount: number, by: string, id?: string, quiet = false): void {
   const p = ctx.s.player;
   p.hp = Math.max(0, p.hp - amount);
   ctx.hurt = true;
+  if (quiet && p.hp > 0) return;
   ctx.events.push(id === undefined ? { e: 'hurt', by, hp: p.hp } : { e: 'hurt', by, id, hp: p.hp });
 }
 

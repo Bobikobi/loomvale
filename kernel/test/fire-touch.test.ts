@@ -122,6 +122,21 @@ describe('flame contact', () => {
     expect(back.player.hp).toBe(s.player.hp - hpCap(b, s) / 4);
   });
 
+  test('the hurt line comes once on a stay; the bar keeps falling without more events', () => {
+    const b = world();
+    let s = onFlame(b, kindled(b));
+    const hurts: number[] = [];
+    for (let second = 1; second <= 5; second++) {
+      const r = move(b, s, FLAME, s.tick + 1000);
+      hurts.push(r.events.filter((e) => e.e === 'hurt').length);
+      s = r.state;
+    }
+    expect(hurts).toEqual([1, 0, 0, 0, 0]);
+    expect(s.player.hp).toBe(hpCap(b, s) - (hpCap(b, s) * 5) / 20);
+    const out = move(b, s, RING, s.tick + 100).state;
+    expect(out.player.fireTouchTold).toBeUndefined();
+  });
+
   test('an already out fire takes no health', () => {
     const b = world();
     const s = kindled(b);
