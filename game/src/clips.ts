@@ -117,15 +117,14 @@ export function clipFor(sprites: ClipSprites, verb: ClipVerb, race: string, dir:
  * the next frame's point, so what the hand holds moves with it and not in steps. Past the last point it stays on it. Nothing when the
  * clip names no hand (or it is not begun).
  */
-export function handAt(found: Pick<Found, 'hand' | 'frame_ms'>, elapsed: number, loop = false): readonly [number, number] | undefined {
+export function handAt(found: Pick<Found, 'hand' | 'frame_ms'>, elapsed: number): readonly [number, number] | undefined {
   const pts = found.hand;
   if (!pts || pts.length === 0 || !(found.frame_ms > 0) || !(elapsed >= 0)) return undefined;
-  const age = elapsed / found.frame_ms;
-  const at = loop ? age % pts.length : age;
+  const at = elapsed / found.frame_ms;
   const i = Math.floor(at);
-  if (!loop && i >= pts.length - 1) return pts[pts.length - 1]!;
+  if (i >= pts.length - 1) return pts[pts.length - 1]!;
   const a = pts[i]!;
-  const b = pts[(i + 1) % pts.length]!;
+  const b = pts[i + 1]!;
   const u = at - i;
   return [a[0] + (b[0] - a[0]) * u, a[1] + (b[1] - a[1]) * u];
 }
