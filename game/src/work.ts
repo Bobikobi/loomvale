@@ -22,7 +22,7 @@ export interface WorkHands {
 
 /** What follows a unit that has ended: the next one begins (`go`, lasting `ms`), or the work is over and why. */
 export type Next =
-  | { kind: 'go'; ms: number }
+  | { kind: 'go'; ms: number; tool?: string }
   /** the thing ran out: the tree falls, the stone splits, the spot is dug */
   | { kind: 'out' }
   /** the player asked to leave: every unit already taken stays */
@@ -45,7 +45,7 @@ export async function nextUnit(hands: WorkHands, action: Action, leaving: boolea
   if (!res.ok) return { kind: 'stopped', error: res.error };
   const busy = res.events.find((e) => e.e === 'busy');
   if (!busy || busy.e !== 'busy' || res.events.some((e) => DANGER.includes(e.e))) return { kind: 'stopped' };
-  return { kind: 'go', ms: busy.ms };
+  return { kind: 'go', ms: busy.ms, ...(busy.tool === undefined ? {} : { tool: busy.tool }) };
 }
 
 /** One swing lasts about this long; the work is cut into a whole number of them. */

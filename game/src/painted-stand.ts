@@ -14,6 +14,8 @@
 export interface StandPart {
   box: [number, number, number, number];
   ground: number;
+  /** `false`: what this part draws throws no shade and no contact (a yard fence drawn into a house piece); it is still drawn, lit, and covers bodies by its ground row */
+  cast?: false;
 }
 
 /** One piece's reading. */
@@ -21,6 +23,11 @@ export interface PieceStand {
   base?: [number, number][];
   parts?: StandPart[];
   flat?: [number, number][][];
+}
+
+/** The boxes (piece px, inclusive) of the parts that cast nothing. */
+export function castlessBoxes(st: PieceStand | undefined): [number, number, number, number][] {
+  return (st?.parts ?? []).filter((p) => p.cast === false).map((p) => p.box);
 }
 
 /** The land's file: piece id to its reading. */
@@ -37,6 +44,7 @@ const point = (p: unknown): p is [number, number] => Array.isArray(p) && p.lengt
 function part(v: unknown): v is StandPart {
   const p = v as Partial<StandPart> | null;
   if (!p || !whole(p.ground) || !Array.isArray(p.box) || p.box.length !== 4 || !p.box.every(whole)) return false;
+  if (p.cast !== undefined && p.cast !== false) return false;
   return p.box[0] <= p.box[2]! && p.box[1]! <= p.box[3]!;
 }
 

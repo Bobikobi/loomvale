@@ -263,6 +263,11 @@ export function isAction(value: unknown): value is Action {
       return hasOnlyKeys(value, ['t', 'kind', 'at', 'target']) && typeof value.kind === 'string' && isTile(value.at) && isTile(value.target);
     case 'throw':
       return hasOnlyKeys(value, ['t', 'kind', 'at', 'aim', 'power']) && (value.kind === undefined || typeof value.kind === 'string') && isTile(value.at) && isTile(value.aim) && (value.power === undefined || Number.isSafeInteger(value.power));
+    case 'arrange':
+      // two spots of the bag grid and nothing else; whether they lie on the bag, and what stands there, is the kernel's to judge (DECISIONS 2026-12-20)
+      return hasOnlyKeys(value, ['t', 'from', 'to']) && isTile(value.from) && isTile(value.to);
+    case 'sort':
+      return hasOnlyKeys(value, ['t']);
     case 'dress':
       return hasOnlyKeys(value, ['t', 'carcass', 'at']) && Number.isSafeInteger(value.carcass) && isTile(value.at);
     case 'board':
