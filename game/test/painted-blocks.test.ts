@@ -296,7 +296,9 @@ describe('sliding along a line', () => {
         if (moved < 0.2 * pace) {
           // stopped by another segment of the same line (the inside of a sharp bend, a wedge by its shape) is a corner, not a snag on this segment
           const reach = (BLOCK_RADIUS + FOOT_RADIUS + 3) * 1.2;
-          if (segments(line.pts as P[], line.closed).some(([c, d]) => c !== a && distSeg([fx, fy], c, d) < reach)) { tally.slide.corner++; continue; }
+          // only a SHARP bend is a corner (the other segment turns more than 60 degrees from this one): a shallow joint is part of the same wall and a stop at it is a snag
+          const sharp = ([c, d]: [P, P]): boolean => Math.abs(((d[0] - c[0]) * ux + (d[1] - c[1]) * uy) / (Math.hypot(d[0] - c[0], d[1] - c[1]) || 1)) < 0.5;
+          if (segments(line.pts as P[], line.closed).some((seg) => seg[0] !== a && sharp(seg) && distSeg([fx, fy], seg[0], seg[1]) < reach)) { tally.slide.corner++; continue; }
         }
         if (moved < 0.2 * pace) stuck.push(`${line.id} ${a.map((v) => v.toFixed(0))} dir ${dir} side ${side}: ${moved.toFixed(1)} of ${pace.toFixed(1)}`);
       }
@@ -379,14 +381,17 @@ describe('what she uses beside a line she can still use', () => {
 });
 
 describe('what the walk tests left unjudged', () => {
-  // Counted in the tests above (they run first, in this file's order). Measured 20.12: 2 zero-walk lines, of 40 sliding starts 13 judged, 9 exempt, 19 past the line's end.
-  // A new line that passes by being skipped moves one of these; the bound is tight on purpose: raising it is a decision to be written down, not a retry.
+  // Counted in the tests above (they run first, in this file's order; filtered out, there is nothing to bound). Measured 20.12: 2 zero-walk lines; of 40 sliding starts
+  // 13 judged (1 of them a corner stop), 8 exempt (3 inside a ring, 5 in a narrow channel), 19 past the line's end. The bounds are the measured values: a new line that
+  // passes by being skipped moves one of them, and raising one is a decision to be written down, not a retry.
   test('no more lines than the two columns get no crossing walk, and the sliding bar keeps judging', () => {
+    if (tally.slide.candidates === 0) return;
     expect(tally.zeroWalkLines.length, `lines with no walk: ${tally.zeroWalkLines.join(', ')}`).toBeLessThanOrEqual(2);
     const { candidates, judged, inside, corner, narrow, scene, late } = tally.slide;
-    expect(candidates).toBeGreaterThanOrEqual(30);
-    expect(judged, `of ${candidates} sliding starts: ${inside} inside a ring, ${corner} at a corner, ${narrow} in a narrow channel, ${scene} at the scene's dead end, ${late} past the line's end`).toBeGreaterThanOrEqual(10);
-    expect(inside + corner + narrow + scene).toBeLessThanOrEqual(12);
-    expect(late).toBeLessThanOrEqual(25);
+    expect(candidates).toBeGreaterThanOrEqual(40);
+    expect(judged, `of ${candidates} sliding starts: ${inside} inside a ring, ${narrow} in a narrow channel, ${scene} at the scene's dead end, ${late} past the line's end; ${judged} judged, ${corner} of them stopped at a corner`).toBeGreaterThanOrEqual(13);
+    expect(inside + narrow + scene).toBeLessThanOrEqual(8);
+    expect(corner).toBeLessThanOrEqual(2);
+    expect(late).toBeLessThanOrEqual(19);
   });
 });
