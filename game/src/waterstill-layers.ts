@@ -339,9 +339,10 @@ export class StillWater {
 
   /**
    * The scene px every camera that draws this frame shows (a second camera, as the maze peek's, draws the same quads), a scene px of margin each side for the pixel rounding of the scroll
-   * and as many more as a running camera shake can move the picture by (its offset is in world px). A union too wide for a texture falls back to the main camera's view alone.
+   * and as many more as a running camera shake can move the picture by (its offset is in world px). A union too wide for a texture falls back to the main camera's view alone, as does
+   * `mainOnly` (the frame a second camera's screen quads were made in).
    */
-  private viewNow(): PxView {
+  private viewNow(mainOnly = false): PxView {
     const { scene } = this;
     const max = (this.world.renderer as Phaser.Renderer.WebGL.WebGLRenderer).getMaxTextureSize();
     const main = this.world.cameras.main;
@@ -354,7 +355,7 @@ export class StillWater {
       const v = fitView(this.lookOf(c), scene.width, scene.height, Infinity);
       if (v.x1 > v.x0 && v.y1 > v.y0) u = u ? { x0: Math.min(u.x0, v.x0), y0: Math.min(u.y0, v.y0), x1: Math.max(u.x1, v.x1), y1: Math.max(u.y1, v.y1) } : v;
     }
-    if (!u) return mv;
+    if (!u || mainOnly) return mv;
     const size = targetSizeOf(u);
     return size.w + TARGET_SLACK <= max && size.h + TARGET_SLACK <= max ? u : mv;
   }
@@ -421,7 +422,8 @@ export class StillWater {
       }
     }
     if (!pays) return;
-    const view = this.viewNow();
+    // the frame the quads were made in draws only the main camera's view into the targets: the wide union of a peek's fitted view would be made for one frame and kept for the whole peek (the screen route does not use it)
+    const view = this.viewNow(made);
     const x0 = Math.floor(view.x0);
     const y0 = Math.floor(view.y0);
     const t = this.targetFor(targetSizeOf(view));
