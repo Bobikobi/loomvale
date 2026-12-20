@@ -798,8 +798,14 @@ export function casterLut(gain: readonly number[], steps: number): Uint8Array {
   return lut;
 }
 
+/** A caster's key without its covers (casterKey): its frame, bounds and feet, which are all its raster and its shadow are made from. What stands in front of it comes after. */
+export function keyHead(key: string): string {
+  const i = key.indexOf('+');
+  return i < 0 ? key : key.slice(0, i);
+}
+
 /**
- * Which texture each caster is filled into: the one that held the same caster last time (the same key), else a free one, else a new one. `held` (a texture's last caster's
+ * Which texture each caster is filled into: the one that held the same caster last time (the same key), else the one that held it under other covers (`keyHead`), else a free one, else a new one. `held` (a texture's last caster's
  * key, by texture) is brought up to date. A standing tree keeps its texture when an animal walks into the light before it in the list, so it is not filled again.
  */
 export function casterSlots(keys: readonly string[], held: string[]): number[] {
@@ -813,6 +819,20 @@ export function casterSlots(keys: readonly string[], held: string[]): number[] {
       out[c] = s;
       taken[s] = 1;
     }
+  }
+  // a body whose covers moved keeps its own texture, so its outline and its contact are still there to take back
+  let heads: Map<string, number> | undefined;
+  for (let c = 0; c < keys.length; c++) {
+    if (out[c]! >= 0) continue;
+    if (!heads) {
+      heads = new Map();
+      for (let s = held.length - 1; s >= 0; s--) if (!taken[s]) heads.set(keyHead(held[s]!), s);
+    }
+    const s = heads.get(keyHead(keys[c]!));
+    if (s === undefined || taken[s]) continue;
+    out[c] = s;
+    taken[s] = 1;
+    held[s] = keys[c]!;
   }
   let free = 0;
   for (let c = 0; c < keys.length; c++) {
