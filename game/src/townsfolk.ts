@@ -13,7 +13,7 @@
  */
 import { seed } from './feel';
 
-export type Person = 'maru' | 'pell';
+export type Person = 'maru';
 export type View = 'front' | 'left' | 'back';
 
 /** What a person is: who they are by the sprite their NPC file names, and the small actions of their own (each one front sheet, `<person>_<action>_front`). */
@@ -22,10 +22,10 @@ export interface PersonSpec {
   actions: readonly string[];
 }
 
-/** By the kit path of the NPC's still (`core/base-kit:chars/elder` is `chars/elder`): the elder is Maru, the trader is Pell. */
+/** By the kit path of the NPC's still (`core/base-kit:chars/elder` is `chars/elder`): the elder is Maru. */
 export const PEOPLE: Readonly<Record<string, PersonSpec>> = {
   'chars/elder': { person: 'maru', actions: ['shift', 'beard', 'sky'] },
-  'chars/trader': { person: 'pell', actions: ['show', 'count', 'sash'] },
+  // Pell (the trader) stands inside his shop, which is not an alive person of the scene (world.ts buildNpcs): his sheets wait in the drafts store for the day he stands outside
 };
 
 /** The kit path of a person's sheet. */

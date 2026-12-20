@@ -1,4 +1,4 @@
-// The townsfolk clip (public #1523, step 1): Maru (the elder) and Pell (the trader) in the town on their own sheets, recorded in one go on a stepped frame clock (the
+// The townsfolk clip (public #1523, step 1): Maru (the elder; Pell, the trader, stands inside his shop and is not recorded) in the town on their own sheets, recorded in one go on a stepped frame clock (the
 // clip is the same on a loaded laptop). One browser, one take, 1920 x 1080 at the game's zoom, the approved light (noon, clear).
 //
 //   DIST=<a game build with painted/valley-v1> OUT=<dir> [FPS=30] [MINUTE=780] E2E_GPU=1 tsx game/e2e/townsfolk-clip.ts
@@ -14,7 +14,6 @@ import { createServer } from 'node:http';
 import { extname, join, normalize } from 'node:path';
 import { Browser, sleep } from './cdp';
 import { SQUASH } from '../src/ring';
-import { townPersonFactor } from '../../tools/src/kit/object-sizes';
 
 const env = process.env;
 const dist = env.DIST!;
@@ -40,7 +39,7 @@ const FPS = Number(env.FPS ?? 30);
 const dt = 1000 / FPS;
 /** [who, id of the npc in the map] */
 const PEOPLE_ALL = [['Maru', 'core/elder'], ['Pell', 'core/trader']] as const;
-let PEOPLE: (readonly [string, string])[] = [...PEOPLE_ALL];
+let PEOPLE: (readonly [string, string])[];
 
 try {
   const page = await browser.newPage({ width: 1920, height: 1080, mobile: false, scale: 1 });
@@ -96,6 +95,16 @@ try {
 
   for (const [who, id] of PEOPLE) {
     const [px, py] = stands[id]!;
+    if (env.TAKE === 'turn') {
+      // the stretch with the turn: far (idle), the player walks in from the west at 2.4 tiles a second, stops 2.5 tiles off, the person turns after TURN.delay and looks on, the player walks away
+      const walk = async (from: number, to: number, label: string) => { const n = Math.round(Math.abs(to - from) / 0.08); for (let i = 1; i <= n; i++) { await place(px + from + (to - from) * i / n, py); await hold(label, 1 / FPS); } };
+      await place(px - 7, py); await settle(1); await hold(`${who}: the player far (7 tiles west), idle`, 1);
+      await walk(-7, -2.5, `${who}: the player walks in`);
+      await hold(`${who}: the player stands still 2.5 tiles west`, 3.5);
+      await walk(-2.5, -7, `${who}: the player walks away`);
+      await hold(`${who}: back to idle`, 2.5);
+      break;
+    }
     await place(px + 8, py + 8); await settle(1); await hold(`${who}: alone, idle (8 tiles)`, 4);
     for (const [side, dx, dy] of [['west', -3, 0], ['east', 3, 0], ['north', 0, -3]] as const) {
       await place(px + dx, py + dy); await hold(`${who}: the player ${side}, 3 tiles`, 2.5);

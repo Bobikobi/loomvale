@@ -95,15 +95,15 @@ export const OBJECT_SIZES: Readonly<Record<string, ObjectSize>> = {
 const townPerson = (pickedAtThreeQuarters: number): number => (pickedAtThreeQuarters * KIT_ART_PX * BODY_ART_PX) / (3 / 4);
 
 /**
- * The people who play sheets of their own (game/src/townsfolk.ts) stand as tall as the still they replace: Maru as the elder (46) and Pell as the trader's neighbour (49), through `townPerson`. Every sheet of one
+ * The people who play sheets of their own (game/src/townsfolk.ts) stand as tall as the still they replace: Maru as the elder (46), through `townPerson`. Every sheet of one
  * person has ONE factor, the height over the rows their idle front draws (soles to crown, measured on the cut sheets), so an arm raised in an action does not shrink them the way a height cut to the tallest
  * drawing of its sheet would. Each sheet's cell has the soles on its bottom row.
  */
-const TOWN_PEOPLE = { maru: { height: townPerson(46), rows: 65 }, pell: { height: townPerson(49), rows: 66 } } as const;
+const TOWN_PEOPLE = { maru: { height: townPerson(46), rows: 65 } } as const;
 
 /** Art px a sheet px of a town person's own sheet stands at, or undefined for any other path. */
 export function townPersonFactor(path: string): number | undefined {
-  const who = /^chars\/(maru|pell)_/.exec(path)?.[1] as keyof typeof TOWN_PEOPLE | undefined;
+  const who = /^chars\/(maru)_/.exec(path)?.[1] as keyof typeof TOWN_PEOPLE | undefined;
   return who === undefined ? undefined : TOWN_PEOPLE[who].height / TOWN_PEOPLE[who].rows;
 }
 

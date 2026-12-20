@@ -12,14 +12,14 @@ const MARU = PEOPLE['chars/elder']!;
 const look = (over: Partial<Look> = {}): Look => ({ now: 0, dx: 20, dy: 20, spokenAt: undefined, motion: true, sheets: FULL, ...over });
 
 describe('who is a person with sheets of their own', () => {
-  it('names Maru by the elder\'s sprite and Pell by the trader\'s, with or without the pack prefix', () => {
+  it('names Maru by the elder\'s sprite, with or without the pack prefix; the trader, who stands in his shop, plays no sheets', () => {
     expect(personOf('core/base-kit:chars/elder')?.person).toBe('maru');
-    expect(personOf('chars/trader')?.person).toBe('pell');
+    expect(personOf('chars/trader')).toBeUndefined();
     expect(personOf('core/base-kit:chars/player_idle_down')).toBeUndefined();
   });
   it('reads the sheets by person, move and view', () => {
     expect(sheetPath('maru', 'idle', 'left')).toBe('chars/maru_idle_left');
-    expect(sheetPath('pell', 'show', 'front')).toBe('chars/pell_show_front');
+    expect(sheetPath('maru', 'shift', 'front')).toBe('chars/maru_shift_front');
   });
   it('is alive only where the idle front sheet is in the kit: until the pictures land the still stays', () => {
     expect(aliveWith(kit([]))).toBe(false);
@@ -142,10 +142,10 @@ describe('the state choice: idle, turn, action', () => {
 });
 
 describe('the height of the sheets', () => {
-  it('gives every sheet of a person one factor, standing Maru at the elder\'s 45.8 art px and Pell at 48.8 over their idle rows', () => {
+  it('gives every sheet of a person one factor, standing Maru at the elder\'s 45.8 art px over its idle rows', () => {
     expect(townPersonFactor('chars/maru_idle_front')).toBe(townPersonFactor('chars/maru_sky_front'));
     expect(townPersonFactor('chars/maru_idle_front')! * 65).toBeCloseTo(45.771, 2);
-    expect(townPersonFactor('chars/pell_show_front')! * 66).toBeCloseTo(48.8, 1);
+    expect(townPersonFactor('chars/pell_show_front')).toBeUndefined();
     expect(townPersonFactor('chars/elder')).toBeUndefined();
     expect(townPersonFactor('chars/human_idle_left')).toBeUndefined();
   });

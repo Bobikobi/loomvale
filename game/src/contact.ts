@@ -66,7 +66,7 @@ export const isBodyPath = (path: string): boolean => /^chars\/(human|elf|skeleto
 export const isCreaturePath = (path: string): boolean => /^creatures\//.test(path);
 
 /** Whether a kit path is a sheet of a town person drawn on their own (townsfolk.ts: `chars/maru_idle_front`, `chars/pell_show_front`); its factor is `townPersonFactor`. */
-export const isTownPersonPath = (path: string): boolean => /^chars\/(maru|pell)_/.test(path);
+export const isTownPersonPath = (path: string): boolean => /^chars\/(maru)_/.test(path);
 
 /** Whether a kit path is a figure the owner's pick of 16.12 12:4x ("3", full resolution) draws smooth at the screen's pixels: a person's body, a creature, the elder and the trader (and their blink). */
 export const isFigurePath = (path: string): boolean => isBodyPath(path) || isCreaturePath(path) || isTownPersonPath(path) || /^chars\/(elder|trader)(_blink)?$/.test(path);
