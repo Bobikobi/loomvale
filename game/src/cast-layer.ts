@@ -68,12 +68,12 @@ export interface Caster {
   readonly rest: Rest;
   /** by night, the shadows this caster casts from the lights near it, at its feet (world px): one thing's own answer, so nothing else casts from a light and no layer repaints when a light moves (her.ts) */
   suns?: (x: number, y: number) => readonly HerSun[];
+  /** Frame centre and bottom before a fixed caster's image was re-anchored to a hinge. */
+  restAt?: readonly [number, number];
   /** how far the body is raised off the ground now, world px: the image is drawn that much higher, the shadow stays on the ground and gives up size and strength (a leap); below 0 the picture is drawn lower over the same ground (a wolf that sinks) */
   lift?: number;
   /** An airborne body's registered ground point, independent of its current silhouette. */
   ground?: readonly [number, number];
-  /** Frame centre and bottom before a fixed caster's image was re-anchored to a hinge. */
-  restAt?: readonly [number, number];
   /** the draw it gave its plane last, with what that draw was made from (CastLayer.lay): the same numbers give the same draw, with nothing worked out again */
   laid?: Laid;
 }
