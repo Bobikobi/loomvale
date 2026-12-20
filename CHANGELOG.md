@@ -25,13 +25,14 @@ What creators notice
 - `pnpm pixel:compare` judges a walk scene with six controls and keeps the clock of two frozen runs the same (#1569, #1516's batch). The frame gate walks the scenes that follow the files that changed (#1560), and a town-rain scene joins the frame gate and the feel recorder (#1529's batch).
 - `pnpm wt:retire` takes several worktrees in one run and archives stray screenshots to a checked tar with `--archive-strays` (#1529's batch). Tests refuse the real drafts GitHub CLI under Vitest (#1551). A map slot can carry a description, the words on a building's card (#1517).
 - The art tools grew: the head check counts and fills only the ground the hair encloses (#1556, #1548, #1544's batch), the cutter's flood cut and the gate for holes keep pale hair and eye whites (#1538), the side jog finishing tool fits heads and colours by part (#1539, #1542), `video_cycle_grid.py` cuts a motion take into a grid (#1555), and a shared bone ramp is measured for the skeleton (#1545).
-- The drafts store and its index keep growing, among them 20 Flow takes of the woman's slow walk and sneak (#1547).
+- A piece may name its last casting row (`castFeet`) (#1581).
+- The drafts store and its index keep growing, among them 20 Flow takes of the woman's slow walk and sneak (#1547) and the nightly uploads (#1576).
 
 What changed underneath
 - `KERNEL_VERSION` moves from 0.51.0 to 0.53.0. 0.52.0 is the opening's new first work (#1495); 0.53.0 is the bag's halved cells, with `adaptState` doubling an older save once on load (#1557). The server writes one `adapt` row where an account crosses 0.53.0, and proof of that account restarts from that row (#1567); it also accepts the bag actions `arrange` and `sort` that the new window sends, leaving every judgement to the kernel (#1579).
 - The game sends one anonymous frame-time histogram a session (twelve counts, a class of the graphics chip and a class of the canvas, counters only, kept 100 days) on the existing anonymous beacon, so the speed work follows real players (CT-4, #1513, #1519's batch).
 - The speed work: the lit fog, the wind cull, the night light's pictures made and drawn only where light lies, pinned labels in one container, a body's light reading only the lights that reach it, and the measuring tools that proved each (#1471, #1472, #1483, #1485, #1486, #1487, #1488, #1492, #1499, #1519's batch).
-- CI: a pull request waits about half as long (#1506), sign-in and the skill tree leave the two longest browser jobs (#1510), and the e2e now reports why a work never starts and judges the walk's legs by the ground walked; a walk too short to judge is a log line, not a failure (#1571, #1577). The solid-things test counts what its walks leave unjudged and bounds it (#1572).
+- CI: a pull request waits about half as long (#1506), sign-in and the skill tree leave the two longest browser jobs (#1510), and the e2e now reports why a work never starts and judges the walk's legs by the ground walked; a walk too short to judge is a log line, not a failure, and a red "full-bag alert to go" now names its cause (#1571, #1577, #1582). The solid-things test counts what its walks leave unjudged and bounds it (#1572).
 
 ## v0.1.21 - 2026-12-18
 
