@@ -1,6 +1,6 @@
 # e2e and recorders
 
-Scripts here drive the built game in a headless Chrome through `cdp.ts`. Run them through CI (or `~/.claude/tools/heavy.sh` on a laptop).
+Scripts here drive the built game in a headless Chrome through `cdp.ts`. CI runs them; run one by hand only when you are debugging a red.
 
 ## Putting the player somewhere
 
