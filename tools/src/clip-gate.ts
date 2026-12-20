@@ -480,7 +480,9 @@ export function checkFraming(meta: ClipMeta | undefined, { width, height }: Clip
   const done = (pass: boolean, value: unknown, note?: string): Check => ({ id: 'framing', pass, value, bar, source: FRAMING_SOURCE, ...(note ? { note } : {}) });
   const fixed = Array.isArray(meta?.fixed_subjects) ? meta.fixed_subjects : [];
   const walked = meta?.subject_feet_px;
-  const noPoints = (walked === undefined || (Array.isArray(walked) && walked.length === 0 && body === 'none')) && fixed.length === 0;
+  // a walking body is measured by its own points: fixed subjects beside it do not stand in for them
+  const walks = body !== 'none' && meta?.flight === undefined;
+  const noPoints = walks ? walked === undefined : (walked === undefined || (Array.isArray(walked) && walked.length === 0)) && fixed.length === 0;
   if (noPoints) return done(false, "framing unmeasured: give the subjects' feet points", "a clip with no feet points for its subjects fails: n/a and unchecked are not a pass (subject_feet_px for a walker, fixed_subjects for a fire or a standing NPC)");
   if (walked !== undefined && !Array.isArray(walked)) return done(false, 'subject_feet_px is not a list');
   const points = [...(walked ?? []), ...fixed.map((f, i) => ({ frame: -1 - i, x: f.x, y: f.y, name: f.name }))];
