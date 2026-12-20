@@ -236,6 +236,7 @@ export function rasterCaster(v: CasterView, maps: SheetMaps, art: number, ox: nu
       row[j * 3 + t] = fv < 0 || fv >= 1 || py < 0 || py >= maps.ah ? -1 : py;
     }
   }
+  // the last texel row whose middle tap lies on or above the row (the mask's own middle tap decides a texel's row, as the noon mask cuts at the row after it)
   if (v.castFeet !== undefined) {
     const last = v.cutY + v.castFeet;
     let cast = -1;
