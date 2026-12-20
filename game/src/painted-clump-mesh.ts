@@ -36,8 +36,8 @@ export function layoutMesh(bushes: readonly Pick<ClumpBush, 'w' | 'h' | 'masks'>
 }
 
 /**
- * Draws one bush's clumps into the colour and relief sheets at `at`: clump j at x + j * (w + 1), its own pixels and the opaque pixels of its neighbours within the bleed. A pixel held by
- * several clumps that is not opaque is drawn by none, so a blended edge pixel is never drawn twice.
+ * Draws one bush's clumps into the colour and relief sheets at `at`: clump j at x + j * (w + 1), its own pixels and the opaque pixels of its neighbours within the bleed. A blended pixel held by
+ * several clumps is drawn by the first, so it is never drawn twice and never dropped.
  */
 export function paintMesh(b: ClumpBush, at: { x: number; y: number }, outC: Uint8ClampedArray, outN: Uint8ClampedArray, outW: number): void {
   const { w, h, masks } = b;
@@ -48,9 +48,12 @@ export function paintMesh(b: ClumpBush, at: { x: number; y: number }, outC: Uint
       for (let c = 0; c < w; c++) {
         if (!m[r * w + c]) continue;
         const from = (r * w + c) * 4;
-        let holders = 0;
-        for (let q = 0; q < n; q++) if (masks[q]![r * w + c]) holders++;
-        if (holders > 1 && (b.colour[from + 3] ?? 0) < 250) continue;
+        // a blended pixel held by several clumps is drawn by the first that holds it only, so it is drawn once (twice it would be blended twice) and never dropped
+        if ((b.colour[from + 3] ?? 0) < 250) {
+          let first = 0;
+          while (!masks[first]![r * w + c]) first++;
+          if (first !== j) continue;
+        }
         const to = ((at.y + r) * outW + at.x + j * (w + 1) + c) * 4;
         for (let k = 0; k < 4; k++) outC[to + k] = b.colour[from + k] ?? 0;
         for (let k = 0; k < 4; k++) outN[to + k] = b.normal[from + k] ?? 0;

@@ -27,8 +27,6 @@ function bush(w = 44, h = 30): { c: Uint8ClampedArray; n: Uint8ClampedArray } {
   return { c, n };
 }
 
-const alphaAt = (a: Uint8ClampedArray, outW: number, x: number, y: number): boolean => (a[(y * outW + x) * 4 + 3] ?? 0) >= 128;
-
 describe('clump counts', () => {
   test('a bush has one clump under 26 px, two under 44, three from 44', () => {
     expect([25, 26, 43, 44, 70].map(clumpCountOf)).toEqual([1, 2, 2, 3, 3]);

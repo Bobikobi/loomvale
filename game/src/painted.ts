@@ -84,7 +84,7 @@ import { inflateBlob } from './baked';
 import { BROWSER_EARLY, EarlyImages } from './early-fetch';
 import { PaintedStream, STREAM, layerKey, type StreamLayerMeta, type StreamUnitMeta, type WindSheets } from './painted-stream';
 import { CLUMP_BLEED, clumpCountOf, clumpLeanNow, clumpMasks, cutClumps, isLeafy, type ClumpBush } from './painted-clumps';
-import { BushMesh, MESH_SHEET_MAX, blankRelief, layoutMesh, meshGeometry, paintMesh } from './painted-clump-mesh';
+import { BushMesh, type MeshLike, MESH_SHEET_MAX, blankRelief, layoutMesh, meshGeometry, paintMesh } from './painted-clump-mesh';
 import { GROUND_COVER, castPad, flatNormals, inReach, leanBoxOf, leanCopy, leanOf, fogUp, pieceLean, risesOutOfFog, windLayout, type LeanBox } from './painted-wind';
 
 export { GROUND_COVER, leanOf };
@@ -3535,7 +3535,8 @@ export class PaintedMount {
       w.add.existing(mesh);
       // the mesh takes the sprite's place in the display list, so a depth tie against a piece beside it breaks as it did
       w.children.moveTo(mesh, w.children.getIndex(l.spr));
-      const m = new BushMesh(mesh, l.spr, cam.id, g, bush.w, bush.h);
+      // Phaser 4.2.1's Mesh2D has `tint` at runtime (Mesh2D.js:225) but not in its .d.ts
+      const m = new BushMesh(mesh as unknown as MeshLike, l.spr, cam.id, g, bush.w, bush.h);
       m.setDepth(l.spr.depth);
       m.setAlpha(l.spr.alpha);
       m.setTint(l.spr.tintTopLeft);
