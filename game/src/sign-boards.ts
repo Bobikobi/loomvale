@@ -70,12 +70,14 @@ export class SignBoards {
       const b = this.boards[i]!;
       const image = b.image;
       if (!windy && b.time === -Infinity && image.rotation === 0 && b.velocity === 0) continue;
-      if (!image.visible || b.right < view.x || b.left > view.right || b.bottom < view.y || b.top > view.bottom) {
+      const onScreen = b.right >= view.x && b.left <= view.right && b.bottom >= view.y && b.top <= view.bottom;
+      if (!image.visible || (!onScreen && (!audible || !windy ||
+        (image.x - playerX) ** 2 + (image.y - playerY) ** 2 >= (CREAK_FAR * T) ** 2))) {
         b.time = -Infinity;
         continue;
       }
 
-      if (!motion || (!windy && signAtRest(image.rotation, b.velocity))) {
+      if (onScreen && (!motion || (!windy && signAtRest(image.rotation, b.velocity)))) {
         if (image.rotation !== 0) image.setRotation(0);
         b.velocity = 0;
         if (!windy || !audible) {
@@ -87,9 +89,10 @@ export class SignBoards {
       const dt = signStepSeconds(time - b.time);
       b.time = time;
       const gust = windy ? signWind((image.x - originX) * art, (image.y - originY) * art, time, wind, b.tuning) : 0;
-      if (motion && dt > 0) {
+      if (onScreen && motion && dt > 0) {
         const angle = image.rotation;
-        const next = signAngle(angle, b.velocity, gust, dt, b.tuning);
+        // With screen y down, a negative rotation moves the board's lower edge right.
+        const next = signAngle(angle, b.velocity, -wind.x * Math.max(0, gust), dt, b.tuning);
         b.velocity = (next - angle) / dt;
         if (next !== angle) image.setRotation(next);
       }
