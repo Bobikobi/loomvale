@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vitest';
-import { FootRows, flatFog, poolLightsUnder } from '../src/hold-rows';
+import { FootRows, cellsDue, flatFog, groundLit, poolLightsUnder } from '../src/hold-rows';
 
 const CAM = 1;
 const PEEK = 2;
@@ -58,5 +58,17 @@ describe('hold=fogflat', () => {
   test('a shader without the line, or with it twice, is refused', () => {
     expect(() => flatFog('float f = 0.0;', 'noise;')).toThrow(/0 times/);
     expect(() => flatFog('noise; noise;', 'noise;')).toThrow(/2 times/);
+  });
+});
+
+describe('hold=groundflat and hold=waterstale', () => {
+  test('the ground is lit unless groundflat is held', () => {
+    expect(groundLit(new Set())).toBe(true);
+    expect(groundLit(new Set(['noground', 'grass']))).toBe(true);
+    expect(groundLit(new Set(['groundflat']))).toBe(false);
+  });
+  test('the water works its cells out every frame, under waterstale only the first', () => {
+    expect([cellsDue(false, false), cellsDue(false, true)]).toEqual([true, true]);
+    expect([cellsDue(true, false), cellsDue(true, true)]).toEqual([true, false]);
   });
 });
