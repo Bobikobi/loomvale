@@ -6,7 +6,7 @@ import { join } from 'node:path';
 import { PNG } from 'pngjs';
 import { afterAll, beforeAll, describe, expect, test, vi } from 'vitest';
 
-import { CAMERA_DEG, type ClipMeta, checkClip, checkCompare, checkFraming, checkMeta, gamePace, gatePath, loopPeriod, main, resolveView, sha256File, sheetPath, sheetTimes } from '../src/clip-gate';
+import { CAMERA_DEG, type ClipMeta, checkClip, checkCompare, checkFraming, checkMeta, checkTickHold, gamePace, gatePath, loopPeriod, main, resolveView, sha256File, sheetPath, sheetTimes } from '../src/clip-gate';
 
 const wolf = (): ClipMeta => {
   const game = gamePace('core/bank-wolf');
@@ -663,4 +663,12 @@ describe('the sheet takes its twelve frames so that a loop is not read at one ph
       expect(Math.max(...gaps, seconds - times[11]!)).toBeLessThan(seconds / 3);
     }
   });
+});
+
+test('a clip recorded under hold=clock is named: the hold freezes the session tick', () => {
+  expect(checkTickHold({ body: 'none', query: '&sky=clear&hold=nofireanswer,clock' })).toMatchObject([{ id: 'tick-hold', pass: false, value: 'hold=clock' }]);
+  expect(checkTickHold({ url: 'http://127.0.0.1:1/?debug&hold=clock' })).toHaveLength(1);
+  expect(checkTickHold({ hold: ['wind', 'clock'] })).toHaveLength(1);
+  expect(checkTickHold({ query: '&hold=nofireanswer' })).toEqual([]);
+  expect(checkTickHold(undefined)).toEqual([]);
 });

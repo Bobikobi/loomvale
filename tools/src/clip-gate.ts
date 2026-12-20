@@ -108,6 +108,10 @@ export interface Check {
 }
 
 export interface ClipMeta {
+  /** the page's query string or whole URL the clip was recorded on (`?hold=` levers are read from it), and the levers by name */
+  query?: string;
+  url?: string;
+  hold?: string | string[];
   body?: string;
   elev_deg?: number;
   art_px_scale?: number;
@@ -263,6 +267,22 @@ export function gamePace(body: string | undefined): { ms: number; source: string
 }
 
 const near = (a: number, b: number, share: number): boolean => Math.abs(a - b) <= share * b + 1e-9;
+
+/** The `hold=` levers that stop the session's tick (painted.ts `afterAdvance`): a clip recorded under one shows a game whose timers never run. */
+export const TICK_HOLDS: readonly string[] = ['clock'];
+
+/** A line naming each tick-freezing hold the meta carries (in `hold`, or in the `hold=` of its `query` or `url`), or none when it carries none. */
+export function checkTickHold(meta: ClipMeta | undefined): Check[] {
+  if (!meta) return [];
+  const named = new Set<string>(Array.isArray(meta.hold) ? meta.hold : (meta.hold ?? '').split(','));
+  for (const text of [meta.query, meta.url]) {
+    if (typeof text !== 'string') continue;
+    for (const v of new URLSearchParams(text.includes('?') ? text.slice(text.indexOf('?')) : text).getAll('hold')) for (const h of v.split(',')) named.add(h);
+  }
+  const frozen = TICK_HOLDS.filter((h) => named.has(h));
+  if (frozen.length === 0) return [];
+  return [{ id: 'tick-hold', pass: false, value: frozen.map((h) => `hold=${h}`).join(', '), bar: 'no hold that freezes the session tick: what eases or burns on the tick never moves in the clip', source: at('game/src/painted.ts', 'afterAdvance(tick: number)') }];
+}
 
 /** The checks that read the meta alone. */
 export function checkMeta(meta: ClipMeta | undefined, body = meta?.body, viewFlag?: string): Check[] {
@@ -810,7 +830,7 @@ export function main(argv: string[]): number {
     return console.error(`clip:gate could not read the clip or its meta: ${(error as Error).message}`), 2;
   }
   const feel = feelText === undefined ? undefined : checkFeel(feelText);
-  const checks = derived ? derived.checks : [...checkMeta(meta, flags.body ?? meta?.body, flags.view), checkFraming(meta, info, flags.body ?? meta?.body), checkCompare(meta, flags.compare), ...checkClip(info), ...(feel?.checks ?? [])];
+  const checks = derived ? derived.checks : [...checkMeta(meta, flags.body ?? meta?.body, flags.view), ...checkTickHold(meta), checkFraming(meta, info, flags.body ?? meta?.body), checkCompare(meta, flags.compare), ...checkClip(info), ...(feel?.checks ?? [])];
   const pass = checks.every((c) => c.pass);
   const record = {
     pass,
