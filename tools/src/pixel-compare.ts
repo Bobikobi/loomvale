@@ -25,7 +25,9 @@
  * The walk scenes mx and my take `hold=nothreads` on every side: the grass's blades are grown and looked over in small time slices, and on a walk they differ between two runs of one
  * build (19.12: on 2 to 44 of 75 frames, up to 3307 px, nearly all of it single blades in the frames that were kept), so the blades of a moving view are NOT covered by this tool.
  * With the blades off a walk still has one noise: a patch beside her where she passes a bush or the stone arch (19 of 75 frames on mx, 35 on my, up to 14328 px). It comes or
- * stays away as a whole from run to run, so one control can miss it: take three on a walk.
+ * stays away as a whole from run to run, so a few controls can all miss it. RULE: a walk scene (mx, my) is judged with six controls, `--controls 6`. Why (20.12, #1497, mx): with
+ * three controls all of them read 0 and B was called DIFFERENT on 19 frames, up to 6970 px; with six, four of them showed those same counts on the same 19 frames and B read 0.
+ * The still scenes keep three.
  * `--bisect` runs the control alone, level by level, and prints what is still moving at each (and where in the frame): the first level at 0 shows what the one before it left moving.
  *
  * Measured floor of `--freeze` (develop ca37f3005 against itself, real GPU, 6 frames): scene a 1 px (its own control reads 3), scene b 0, scene c about 35k px
