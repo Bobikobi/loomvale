@@ -5351,8 +5351,12 @@ export class WorldScene extends Phaser.Scene {
   /** The records of the covers listed already, by sprite: what a cover was made from and the record it gave, so a cover that is unchanged is not made again (coversOf). */
   private readonly coverMade = new WeakMap<Phaser.GameObjects.Image | Phaser.GameObjects.Sprite, { fr: Phaser.Textures.Frame; key: string; flip: boolean; bx: number; by: number; bw: number; bh: number; cover: CasterCover & { key: string } }>();
   /** What coversOf did, for a measure: asks, covers made new, covers kept; and the proof switch's checks of the kept ones (each made again the long way and compared). */
-  readonly coverCounts = { calls: 0, made: 0, kept: 0, checked: 0, wrong: 0 };
+  readonly coverCounts = { calls: 0, made: 0, kept: 0, checked: 0, wrong: 0, relists: 0, scanned: 0, nearRead: 0, same: 0, listed: 0 };
+  /** a measure's record of the last covers each body was given, to count the calls that give the same ones again (coverCounts.same) */
+  private readonly coverLast = new WeakMap<object, readonly object[]>();
   verifyCovers = false;
+  /** a measure's switch: coversOf counts the calls that give the same covers as the last call for that body (coverCounts.same); off, it counts nothing of that */
+  measureCovers = false;
 
   private checkCover(cover: CasterCover & { key: string }, o: Phaser.GameObjects.Image | Phaser.GameObjects.Sprite, bx: number, by: number, bw: number, bh: number, alphas: FrameAlpha): void {
     const a = alphas.of(o.frame);
@@ -5387,7 +5391,10 @@ export class WorldScene extends Phaser.Scene {
       }
       near = { x: p.x, y: p.y, at: this.time.now, list };
       this.coverNear.set(p, near);
+      this.coverCounts.relists++;
+      this.coverCounts.scanned += this.children.list.length;
     }
+    this.coverCounts.nearRead += near.list.length;
     for (const o of near.list) {
       const d = o.depth;
       // what is laid on a piece's own picture (a lit pane, a glint: 'laidOn') is over it whatever depth it takes among the piece's rectangles
@@ -5436,6 +5443,12 @@ export class WorldScene extends Phaser.Scene {
     // the thread grass is drawn by layers, not sprites: what it hides of this body, or stands of it in front of this piece, keeps the ground's light too
     const grass = app.painted?.grassCover(p, pb, from);
     if (grass) out.push(grass);
+    if (this.measureCovers) {
+      const last = this.coverLast.get(p);
+      if (last && last.length === out.length && out.every((c, i) => c === last[i])) this.coverCounts.same++;
+      this.coverLast.set(p, out.slice());
+      this.coverCounts.listed += out.length;
+    }
     return out;
   }
 
