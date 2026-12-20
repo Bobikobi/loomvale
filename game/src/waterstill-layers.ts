@@ -5,7 +5,7 @@
 import * as Phaser from 'phaser';
 import { SWEEP, sweepAxisOf } from './painted-shine-core';
 import { type WaterField } from './waterfield';
-import { type PxRect, type PxView, TARGET_SLACK, cameraView, cellRoutePays, fitView, partOf, targetSizeOf, unionView, visiblePart } from './water-rects';
+import { type CamLook, type PxRect, type PxView, TARGET_SLACK, cameraView, cellRoutePays, fitView, partOf, targetSizeOf, unionView, visiblePart } from './water-rects';
 import { DEFAULT_WIND } from './wind';
 import { STILL_CELL, STILL_FS, sheetAlphaOf, smoothBoxOf, stillBake, stillLightOf, type StillScene } from './waterstill';
 
@@ -96,6 +96,7 @@ export class StillWater {
   /** whether the last frame took the screen route over the cell route (a camera under one pixel a cell): for the tests and the counters */
   screenRoute = false;
   private readonly zooms: number[] = [];
+  private readonly look: CamLook = { scrollX: 0, scrollY: 0, width: 0, height: 0, zoom: 1 };
   private readonly cells = new Map<string, CellPart[]>();
   private target?: { tex: Phaser.Textures.DynamicTexture[]; w: number; h: number; n: number };
   private listening = false;
@@ -300,6 +301,9 @@ export class StillWater {
       cam.off(Phaser.Cameras.Scene2D.Events.FOLLOW_UPDATE, this.drawFollowed, this);
       this.world.events.off(Phaser.Scenes.Events.PRE_RENDER, this.drawFixed, this);
       this.listening = false;
+      // the rectangles' heavy shaders and the screen route's quads are not all on the display list that the scene frees
+      for (const parts of this.cells.values()) for (const c of parts) for (const q of [...c.heavy, ...(c.screen ?? [])]) q.destroy();
+      this.cells.clear();
       for (const t of this.target?.tex ?? []) this.world.textures.remove(t);
       this.target = undefined;
     });
@@ -330,21 +334,35 @@ export class StillWater {
   private viewNow(): PxView {
     const { scene } = this;
     const max = (this.world.renderer as Phaser.Renderer.WebGL.WebGLRenderer).getMaxTextureSize();
-    const k = this.scenePxPerWorld;
-    const look = (cam: Phaser.Cameras.Scene2D.Camera): PxView => {
-      const sh = cam.shakeEffect;
-      const shake = sh.isRunning ? Math.max(sh.intensity.x * cam.width, sh.intensity.y * cam.height) * cam.zoom * k : 0;
-      return cameraView(cam, this.at, k, 1 + Math.ceil(shake));
-    };
-    // only the main camera is listened to: another camera is read from its scroll as it stands (a peek camera is set in the scene's update and does not follow; one that did would lag a frame)
-    const land = (v: PxView): PxView => fitView(v, scene.width, scene.height, Infinity);
-    const main = fitView(look(this.world.cameras.main), scene.width, scene.height, max);
-    const others = this.world.cameras.cameras.filter((c) => c !== this.world.cameras.main && c.visible && c.alpha > 0).map((c) => land(look(c)));
+    const main = this.world.cameras.main;
+    const mv = fitView(this.lookOf(main), scene.width, scene.height, max);
     // the cameras' windows, cut to the picture, share one target (a window with no land in it adds nothing); a union too wide for a texture falls back to the main camera's window alone
-    const shown = [main, ...others].filter((v) => v.x1 > v.x0 && v.y1 > v.y0);
-    const u = shown.length ? unionView(shown) : main;
+    let u: PxView | undefined = mv.x1 > mv.x0 && mv.y1 > mv.y0 ? mv : undefined;
+    // only the main camera is listened to: another camera is read from its scroll as it stands (a peek camera is set in the scene's update and does not follow; one that did would lag a frame)
+    for (const c of this.world.cameras.cameras) {
+      if (c === main || !c.visible || c.alpha <= 0) continue;
+      const v = fitView(this.lookOf(c), scene.width, scene.height, Infinity);
+      if (v.x1 > v.x0 && v.y1 > v.y0) u = u ? { x0: Math.min(u.x0, v.x0), y0: Math.min(u.y0, v.y0), x1: Math.max(u.x1, v.x1), y1: Math.max(u.y1, v.y1) } : v;
+    }
+    if (!u) return mv;
     const size = targetSizeOf(u);
-    return size.w + TARGET_SLACK <= max && size.h + TARGET_SLACK <= max ? u : main;
+    return size.w + TARGET_SLACK <= max && size.h + TARGET_SLACK <= max ? u : mv;
+  }
+
+  /**
+   * What a camera will draw this frame in scene px, with a margin for the scroll's rounding and a running shake. A camera that does not follow is clamped to its bounds by its own pre-render,
+   * after the scene's: the scroll is read as that clamp will leave it (Phaser's clampX / clampY; once more for a camera that follows, whose scroll the clamp has left already).
+   */
+  private lookOf(cam: Phaser.Cameras.Scene2D.Camera): PxView {
+    const sh = cam.shakeEffect;
+    const shake = sh.isRunning ? Math.max(sh.intensity.x * cam.width, sh.intensity.y * cam.height) * cam.zoom * this.scenePxPerWorld : 0;
+    const look = this.look;
+    look.scrollX = cam.useBounds ? cam.clampX(cam.scrollX) : cam.scrollX;
+    look.scrollY = cam.useBounds ? cam.clampY(cam.scrollY) : cam.scrollY;
+    look.width = cam.width;
+    look.height = cam.height;
+    look.zoom = cam.zoom;
+    return cameraView(look, this.at, this.scenePxPerWorld, 1 + Math.ceil(shake));
   }
 
   private drawFollowed(): void {
@@ -367,11 +385,20 @@ export class StillWater {
     const zooms = this.zooms;
     zooms.length = 0;
     for (const c of this.world.cameras.cameras) if (c === this.world.cameras.main || (c.visible && c.alpha > 0)) zooms.push(c.zoom);
-    const pays = cellRoutePays(zooms, k);
+    let pays = cellRoutePays(zooms, k);
+    // the quads of the screen route are made a frame before they are shown (made in this hook, after the frame's display list was sorted, they would draw out of their place); that frame still takes the cell route
+    if (!pays) {
+      for (const parts of this.cells.values()) {
+        for (const c of parts) {
+          if (c.screen) continue;
+          c.screen = this.pair(c.u, c.r);
+          pays = true;
+        }
+      }
+    }
     this.screenRoute = !pays;
     for (const parts of this.cells.values()) {
       for (const c of parts) {
-        if (!pays && !c.screen) c.screen = this.pair(c.u, c.r);
         c.screen?.forEach((q) => q.setVisible(!pays));
         if (!pays) c.blit.forEach((b) => b.setVisible(false));
       }
