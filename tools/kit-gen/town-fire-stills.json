@@ -4,9 +4,9 @@
     {
       "name": "town_fire_low",
       "ref": "props/campfire_lit",
-      "what": "low iron fire basket on a wide round stone foot, burning, a town's fire in a market square",
+      "what": "low iron fire basket, a flared bowl, on a stout narrow stone foot, burning, a town's fire in a market square",
       "width": 128,
-      "height": 112,
+      "height": 128,
       "anchor": "bottom",
       "style": "rich",
       "ramps": [
@@ -17,7 +17,7 @@
       ],
       "subject": "town_fire",
       "view": "three-quarter",
-      "detail": "a wide round foot of three courses of cut, mortared stone blocks with a flat top, a squat iron basket standing on it made of curved black-blue iron bars in a cage with a heavy ring around its rim and three short iron legs, the basket piled with burning split logs and one tall, lively yellow and orange flame rising out of it, a few glowing coals, the iron slightly rusted at the joints, warm firelight on the stone around the basket's base. It is a built town fixture seen from a slightly raised angle, the opposite of a camp's ring of loose stones: dressed stone, forged iron, no loose stones around it",
+      "detail": "a narrow stepped foot of cut, mortared stone blocks, two courses, about as wide as the lower half of the basket (a stout square or round plinth, not a wide drum), flat on top; on it a low iron basket that flares wider toward the top: curved black-blue iron bars in a cage, a heavy riveted ring around the wide rim, three short iron legs, piled with burning split logs and one tall, lively yellow and orange flame, glowing coals, slight rust, warm firelight on the stone. The basket's rim is clearly wider than the foot, so it reads low and broad by its shape while the foot on the ground stays narrow. A built town fixture of dressed stone and forged iron, no loose stones around it",
       "style_refs": [
         "content/kit/core/props/well_old.png",
         "content/kit/core/props/lantern_post.png"
@@ -50,7 +50,7 @@
       "ref": "props/well_old",
       "what": "covered town hearth, a small open stone shelter with a fire burning on its hearth, in a market square",
       "width": 128,
-      "height": 160,
+      "height": 176,
       "anchor": "bottom",
       "style": "rich",
       "ramps": [
@@ -61,10 +61,75 @@
       ],
       "subject": "town_fire",
       "view": "three-quarter",
-      "detail": "a low raised platform of cut stone with one step, a wide stone hearth on it, four stout wooden corner posts with iron bands carrying a small pitched roof of red clay tiles like the town's houses, open on all four sides so the fire is seen under the roof: split logs burning on an iron grate with a tall lively yellow and orange flame and glowing coals, the underside of the roof lit orange, no smoke. A built town fixture, not a camp's ring of stones",
+      "detail": "four slim tall wooden corner posts with iron bands, close together, each standing on a small cut-stone footing, no wide platform and no steps: the whole footprint on the ground is only about one third as wide as the roof; between the posts a short round stone hearth with an iron grate; above them a pitched roof of red clay tiles like the town's houses that overhangs the posts on every side and is much wider than the base, high enough that a person could walk under it; open on all four sides so the fire is seen under the roof: split logs burning with a tall lively yellow and orange flame and glowing coals, the underside of the roof lit orange, no smoke. A tall, slim built town fixture, wide above and narrow below, not a camp's ring of stones",
       "style_refs": [
         "content/kit/core/props/market_stall.png",
         "content/kit/core/props/well_old.png"
+      ]
+    },
+    {
+      "name": "town_fire_low_cold",
+      "ref": "props/campfire_lit",
+      "what": "low iron fire basket, a flared bowl, on a stout narrow stone foot, a town's fire in a market square, cold and waiting to be lit",
+      "width": 128,
+      "height": 128,
+      "anchor": "bottom",
+      "style": "rich",
+      "ramps": [
+        "grey",
+        "stone",
+        "fire",
+        "wood"
+      ],
+      "subject": "town_fire",
+      "view": "three-quarter",
+      "detail": "the same low iron fire basket on its narrow stone foot, but cold and unlit: no flame, no glow, no embers; the basket holds neatly stacked dry split logs and a bundle of kindling laid ready to be lit, a little grey ash on the grate, the iron dark and clean. The design, shapes, colours, outline and proportions match the attached lit picture exactly; only the fire is gone. It must read as a fire that waits for its night: tidy and cared for, never rubbish or a ruin. Keep the iron the same dark blue-grey as the attached lit picture, no purple; the stone foot the same grey stone",
+      "style_refs": [
+        ".scratch/fire/pieces/low.png",
+        "content/kit/core/props/well_old.png"
+      ]
+    },
+    {
+      "name": "town_fire_tall_cold",
+      "ref": "props/lantern_post",
+      "what": "tall iron fire basket on a post, a town's fire in a market square, cold and waiting to be lit",
+      "width": 96,
+      "height": 192,
+      "anchor": "bottom",
+      "style": "rich",
+      "ramps": [
+        "grey",
+        "stone",
+        "fire",
+        "wood"
+      ],
+      "subject": "town_fire",
+      "view": "three-quarter",
+      "detail": "the same tall iron fire basket on its post, but cold and unlit: no flame, no glow, no sparks; the basket holds neatly stacked dry split logs and kindling laid ready to be lit, the iron dark and clean. The design, shapes, colours, outline and proportions match the attached lit picture exactly; only the fire is gone. It must read as a fire that waits for its night: tidy and cared for, never rubbish or a ruin",
+      "style_refs": [
+        ".scratch/fire/pieces/tall.png",
+        "content/kit/core/props/lantern_post.png"
+      ]
+    },
+    {
+      "name": "town_fire_hearth_cold",
+      "ref": "props/well_old",
+      "what": "covered town hearth: a slim open timber shelter with a red tiled roof over a short round stone hearth, cold and waiting to be lit",
+      "width": 128,
+      "height": 176,
+      "anchor": "bottom",
+      "style": "rich",
+      "ramps": [
+        "stone",
+        "wood",
+        "red",
+        "fire"
+      ],
+      "subject": "town_fire",
+      "view": "three-quarter",
+      "detail": "exactly the attached lit picture with the fire taken out: the same four slim tall wooden posts with iron bands on small stone footings, the same wide red clay tile roof, the same short round stone hearth ring with its iron rim between the posts; inside the ring neatly stacked dry split logs and kindling laid ready to be lit, a little grey ash, no flame, no glow, the underside of the roof in plain shadow. It is NOT a well: no well wall, no bucket, no winch. It must read as a fire that waits for its night: tidy and cared for, never rubbish or a ruin",
+      "style_refs": [
+        ".scratch/fire/pieces/hearth.png"
       ]
     }
   ]
