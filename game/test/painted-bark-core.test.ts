@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import { inflateSync } from 'node:zlib';
 import { describe, expect, it } from 'vitest';
 import barkData from '../src/painted-bark.json';
-import { BARK_PLANS, KIND_GAP_MIN, VARIANTS, barkNameOf, classOf, kindGap, kindOf, labOf, rampBounds, readBarkSet, recolour, rgbOf, shiftTrunk, trunkMean, trunkShift, variantOf, type RawBarkSet } from '../src/painted-bark-core';
+import { BARK_PLANS, KIND_GAP_MIN, LEAF_KNEE, VARIANTS, barkNameOf, classOf, kindGap, kindOf, labOf, rampBounds, readBarkSet, recolour, rgbOf, shiftTrunk, trunkMean, trunkShift, variantOf, type RawBarkSet } from '../src/painted-bark-core';
 
 const set = readBarkSet((barkData as unknown as Record<string, RawBarkSet>)['valley-v1']!);
 const ramps = set.ramps;
@@ -229,6 +229,8 @@ function kitPng(path: string): { w: number; h: number; rgba: Uint8ClampedArray }
     if (type === 'IHDR') {
       w = b.readUInt32BE(o + 8);
       h = b.readUInt32BE(o + 12);
+      // the reader below knows one form only: 8 bit RGBA, not interlaced
+      expect([b[o + 16], b[o + 17], b[o + 20]], 'bit depth, colour type, interlace of ' + path).toEqual([8, 6, 0]);
     }
     if (type === 'IDAT') idat.push(b.subarray(o + 8, o + 8 + n));
     o += 12 + n;
@@ -286,25 +288,38 @@ describe('the berry bush\'s ink on the painted valley (public #1553, the bush at
     expect(L.filter((v) => v < 25).length / L.length).toBeLessThan(0.06);
   });
 
-  it('the silhouette and the berries are untouched, and every pixel still takes the leaf ramp\'s order', () => {
+  it('the silhouette and the berries are untouched, and the floor only moves the ranks under the knee', () => {
     const dressed = recolour(sheet.rgba, sheet.w, sheet.h, 'bush_berry', set).data;
     const plain = recolour(sheet.rgba, sheet.w, sheet.h, 'bush_berry', noFloor).data;
+    const kneeL = labOf(...set.ramps.leaf[Math.floor(LEAF_KNEE * 0.88 * set.ramps.leaf.length)]!)[0];
+    let above = 0;
     for (let i = 0; i < sheet.w * sheet.h; i++) {
       expect(dressed[i * 4 + 3]).toBe(sheet.rgba[i * 4 + 3]);
-      if (classOf(sheet.rgba[i * 4]!, sheet.rgba[i * 4 + 1]!, sheet.rgba[i * 4 + 2]!) === 'red' && sheet.rgba[i * 4 + 3]! >= 8) expect([...dressed.slice(i * 4, i * 4 + 4)]).toEqual([...sheet.rgba.slice(i * 4, i * 4 + 4)]);
+      if (sheet.rgba[i * 4 + 3]! < 8) continue;
+      if (classOf(sheet.rgba[i * 4]!, sheet.rgba[i * 4 + 1]!, sheet.rgba[i * 4 + 2]!) === 'red') expect([...dressed.slice(i * 4, i * 4 + 4)]).toEqual([...sheet.rgba.slice(i * 4, i * 4 + 4)]);
+      // a pixel the old ranking drew well above the knee is drawn as it was
+      else if (labOf(plain[i * 4]!, plain[i * 4 + 1]!, plain[i * 4 + 2]!)[0] > kneeL + 4) {
+        above++;
+        expect([...dressed.slice(i * 4, i * 4 + 3)]).toEqual([...plain.slice(i * 4, i * 4 + 3)]);
+      }
     }
-    // the floor only lifts: the lightest leaf is where it was, the darkest is higher
-    const a = lightness(plain);
-    const b = lightness(dressed);
-    expect(b[0]).toBeGreaterThan(a[0]! + 5);
-    expect(Math.abs(b[b.length - 1]! - a[a.length - 1]!)).toBeLessThan(3);
+    expect(above).toBeGreaterThan(800);
+    // and the darkest is higher
+    expect(lightness(dressed)[0]).toBeGreaterThan(lightness(plain)[0]! + 5);
   });
 
-  it('only the bush has a floor: the oaks, the young trees and the stone are as they were; the floor stays below half the ramp', () => {
+  it('a floor past the knee is read as the knee', () => {
+    const bush = set.kinds['bush']!;
+    const at = (leafFloor: number): number[] => [...recolour(sheet.rgba, sheet.w, sheet.h, 'bush_berry', { ...set, kinds: { ...set.kinds, bush: { ...bush, leafFloor } } }).data];
+    expect(at(0.9)).toEqual(at(LEAF_KNEE));
+    expect(at(-1)).toEqual(at(0));
+  });
+
+  it('only the bush has a floor: the oaks, the young trees and the stone are as they were; the floor stays at or under the knee', () => {
     for (const [name, kind] of Object.entries(set.kinds)) {
       if (name === 'bush') continue;
       expect(kind.leafFloor, name).toBeUndefined();
     }
-    for (const kind of Object.values(set.kinds)) expect(kind.leafFloor ?? 0).toBeLessThanOrEqual(0.5);
+    for (const kind of Object.values(set.kinds)) expect(kind.leafFloor ?? 0).toBeLessThanOrEqual(LEAF_KNEE);
   });
 });

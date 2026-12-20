@@ -43,9 +43,10 @@ export interface Kind {
   /** the plate's own kind this one stands beside and is drawn to match (a kit oak among the painting's oaks): the one kind it need not sit apart from */
   plate?: string;
   /**
-   * The share of the leaf ramp (0 to 1) below which no leaf pixel of this kind is drawn; absent is 0, the ramp whole. The kit's ink line and the creases between a bush's lobes are its darkest
-   * pixels, so the ranking sends them to the ramp's first steps (L* 14 to 24); the painting's own bushes are never darker than about L* 22 at their foot. Public #1553, the bush at the river bank:
-   * 20% of the kit berry bush's pixels were under L* 25 before the light, against 1% of the painted bushes'.
+   * The share of the leaf ramp (0 to 1) below which no leaf pixel of this kind is drawn; absent is 0, the ramp whole; a value past `LEAF_KNEE` (0.5) is read as 0.5. The kit's ink line and the creases
+   * between a bush's lobes are its darkest pixels, so the ranking sends them to the ramp's first steps (L* 14 to 24); the painting's own bushes are never darker than about L* 22 at their foot.
+   * Only the ranks under the knee are moved (lifted, in their order); the ranks above it, the bush's body, are as the ranking gave them. Public #1553, the bush at the river bank: on the unlit sheet
+   * 20% of the kit berry bush's pixels were under L* 25, against 1% of the painted bushes'.
    */
   leafFloor?: number;
 }
@@ -57,6 +58,8 @@ export interface BarkSet {
   plate?: Record<string, { L: number; hue: number; C: number }>;
 }
 export type BarkClass = 'leaf' | 'wood' | 'stone';
+/** The rank (share of the class, 0 to 1) under which a kind's `leafFloor` lifts the leaf pixels, and the largest floor a kind may ask for. */
+export const LEAF_KNEE = 0.5;
 
 const lin = (c: number): number => (c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4);
 const delin = (c: number): number => (c <= 0.0031308 ? c * 12.92 : 1.055 * c ** (1 / 2.4) - 0.055);
@@ -208,14 +211,17 @@ export function recolour(data: Uint8ClampedArray, w: number, h: number, piece: s
     const g = group[k].sort((a, b) => a[0] - b[0]);
     const ramp = set.ramps[k];
     if (!ramp) continue; // a place with no stone ramp keeps the kit's stone
-    const floor = k === 'leaf' ? Math.min(0.5, Math.max(0, kind.leafFloor ?? 0)) : 0;
+    const floor = k === 'leaf' ? Math.min(LEAF_KNEE, Math.max(0, kind.leafFloor ?? 0)) : 0;
     let i = 0;
     while (i < g.length) {
       let j = i;
       while (j < g.length && g[j]![0] - g[i]![0] < 0.01) j++;
       let q = 0.03 + (0.94 * (i + j)) / 2 / g.length;
-      if (k === 'leaf') q = (floor + (1 - floor) * q) * 0.88;
-      else if (k === 'wood') q *= kind.scale;
+      if (k === 'leaf') {
+        // the ink and the lobes' creases (the lowest ranks) start at the floor and rise to meet the ranking at the knee; above it nothing moves
+        if (floor > 0 && q < LEAF_KNEE) q = floor + ((q - 0.03) / (LEAF_KNEE - 0.03)) * (LEAF_KNEE - floor);
+        q *= 0.88;
+      } else if (k === 'wood') q *= kind.scale;
       const m = ramp[Math.min(ramp.length - 1, Math.floor(q * ramp.length))]!;
       const dim = k === 'wood' ? kind.dim : 1;
       for (let n = i; n < j; n++) {
