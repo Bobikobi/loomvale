@@ -417,13 +417,14 @@ class Player {
     if (last) throw new Stop(label);
   }
 
-  /** The A button: Enter on a keyboard, the round A on a phone. */
   /** when the last A press went out (Date.now()), 0 before the first: `expectWorking` reports the gap from the walk's lift to it */
   private pressedAt = 0;
 
+  /** The A button: Enter on a keyboard, the round A on a phone. */
   async a(): Promise<void> {
     await this.settle();
     // the walk's finger comes off first, so the press acts on the tile the walk stopped at and faces (walk.ts `lift`)
+    this.walk.liftedAt = 0; // a lift of an earlier walk is not this press's
     await this.walk.lift();
     this.pressedAt = Date.now();
     if (this.touch) await this.page.tap('.tbtn.a');
@@ -1131,11 +1132,12 @@ async function play(browser: Browser, url: string, run: Run): Promise<void> {
     if (stood.join(',') !== clear.join(',')) throw new Error(`wanted to stand on ${clear.join(',')} for the walks, stand on ${stood.join(',')}`);
     const poses: LegWalk[] = [];
     for (const d of ['left', 'right', 'up', 'down'] as Dir[]) {
+      const had = poses.length;
       walks.push(await me.walkLook(d, poses));
       // one pose over too little walked time proves nothing (a slow runner draws few frames of a step): walk on, back and forth over the same two tiles,
       // until the frames drawn span the time of two poses (`CROSS_TWO_POSES_MS`) or four more tries have not. A leg that never lifts still fails after them.
-      for (let more = 0; more < 4 && legsInconclusive(poses[poses.length - 1]!) && !walks[walks.length - 1]!.endsWith('blocked'); more++) {
-        await me.step(OPPOSITE[d]);
+      for (let more = 0; more < 4 && poses.length > had && legsInconclusive(poses[poses.length - 1]!); more++) {
+        if (!(await me.step(OPPOSITE[d]))) break; // not back on the tile: another walk would start from the wrong one
         const before = poses[poses.length - 1]!;
         const count = poses.length;
         await me.walkLook(d, poses);
