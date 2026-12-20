@@ -201,7 +201,7 @@ export class PaintedWoods {
     const world = this.world;
     if (!world) return;
     const b = o.getBounds();
-    this.shade(world, b.centerX, b.bottom - 0.5, b.width * 1.1);
+    this.shade(world, b.centerX, b.bottom - 0.5, b.width * 1.8);
   }
 
   /** The hour's shadow colour (the multiply tint the walls' shade has), whether the sun is up (no shade at night, none with the shadows held off), the sun's reach now and the land's 13:00 one the plain shade was drawn for: the shade slides and stretches with the difference. */

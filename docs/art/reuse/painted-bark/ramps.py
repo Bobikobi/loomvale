@@ -15,6 +15,8 @@ sys.path.insert(0, os.path.join(os.path.dirname(__file__), '..', 'painted-woods'
 from woodlib import Plate
 
 STEPS = 4096
+# the kit standing stone is drawn in the grey of the two lighter boulders by the well (scene objects #82 and #90); the plate's darker rocks are shaded ones
+STONE_OBJECTS = (82, 90)
 
 def lab(rgb):
     c = rgb.astype(np.float64) / 255
@@ -52,7 +54,7 @@ def main(base):
     plate = Plate(base); sc = plate.sc; piece = drawn(plate, base)
     ramp = {'leaf': [], 'wood': [], 'stone': []}
     for i, o in enumerate(sc['objects']):
-        want = ['leaf', 'wood'] if o['kind'] == 'oak' else ['wood'] if o['kind'] == 'stall' else ['stone'] if o['kind'] == 'rock' else None
+        want = ['leaf', 'wood'] if o['kind'] == 'oak' else ['wood'] if o['kind'] == 'stall' else ['stone'] if o['kind'] == 'rock' and i in STONE_OBJECTS else None
         if not want: continue
         px = piece(i).reshape(-1, 4)[::3]
         px = px[px[:, 3] >= 200]
@@ -60,7 +62,7 @@ def main(base):
         L, k = classes(px[:, :3])
         for name in want:
             # the plate's boulders: the pixels of the stone class (grey, chroma 16 and under: moss and stains stay out), the kit standing stone's source of colour
-            m = (k == name)
+            m = (k == name) if name != 'stone' else ((k != 'leaf') & (k != 'red'))  # a boulder's whole drawing but its moss: the lit tan-grey is class 'wood' or 'other' by chroma
             ramp[name] += [(float(l), tuple(int(v) for v in c)) for l, c in zip(L[m], px[m, :3])]
     out = {}
     for name, v in ramp.items():
