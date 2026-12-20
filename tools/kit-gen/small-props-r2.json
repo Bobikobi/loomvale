@@ -1,0 +1,64 @@
+{
+ "note": "Second round of small-props.json: what did not read at its size, and the standing stone with an open foot (its size stays the owner's question).",
+ "entries": [
+  {
+   "name": "mushrooms_small_r2",
+   "ref": "props/mushrooms_small",
+   "what": "single plump brown mushroom",
+   "width": 9,
+   "height": 9,
+   "anchor": "bottom",
+   "style": "rich",
+   "ramps": [
+    "wood",
+    "moss"
+   ],
+   "detail": "one big round brown cap with a light top, as wide as the whole picture, on one short thick pale cream stem; only four flat shapes in all; NOTHING under it: no soil, no moss, no grass mat, no shadow, no dark base."
+  },
+  {
+   "name": "glow_mushrooms_r2",
+   "ref": "props/glow_mushrooms",
+   "what": "pair of glowing blue mushrooms",
+   "width": 13,
+   "height": 9,
+   "anchor": "bottom",
+   "style": "rich",
+   "ramps": [
+    "water",
+    "teal",
+    "skin"
+   ],
+   "detail": "two separate mushrooms side by side, a bigger and a smaller one, each a big round bright blue cap with a pale blue top on one short thick white stem; a gap between the two stems; NOTHING under it: no soil, no moss, no grass mat, no shadow, no dark base."
+  },
+  {
+   "name": "herb_plant_r2",
+   "ref": "props/herb_plant",
+   "what": "leafy wild herb plant",
+   "width": 20,
+   "height": 22,
+   "anchor": "bottom",
+   "style": "rich",
+   "ramps": [
+    "green",
+    "moss",
+    "grey"
+   ],
+   "detail": "only five broad simple leaves, grey-violet and one green, spread like an open hand from one point at the bottom, one small golden flower head on top; every leaf a big plain shape with one lit side and one dark side; NOTHING under it: no soil, no moss, no grass mat, no shadow, no dark base."
+  },
+  {
+   "name": "standing_stone_r2",
+   "ref": "props/standing_stone",
+   "what": "tall standing stone",
+   "width": 60,
+   "height": 99,
+   "anchor": "bottom",
+   "style": "rich",
+   "ramps": [
+    "stone",
+    "grey",
+    "moss"
+   ],
+   "detail": "the same tall weathered grey stone with deep cracks and a rounded top, rising straight out of the earth: its bottom end is uneven and steps up and down, with a few single blades of grass in front of it, each blade ending in its own point; no grass mat, no soil, no shadow and no dark line under it"
+  }
+ ]
+}

@@ -1010,6 +1010,41 @@
                     }
                   ]
                 },
+                "grip": {
+                  "additionalProperties": false,
+                  "type": "object",
+                  "required": [
+                    "point",
+                    "rest_deg"
+                  ],
+                  "properties": {
+                    "point": {
+                      "description": "Where the hand grips this picture, in frame pixels from the top left.",
+                      "type": "array",
+                      "items": [
+                        {
+                          "minimum": 0,
+                          "maximum": 384,
+                          "type": "integer"
+                        },
+                        {
+                          "minimum": 0,
+                          "maximum": 384,
+                          "type": "integer"
+                        }
+                      ],
+                      "additionalItems": false,
+                      "minItems": 2,
+                      "maxItems": 2
+                    },
+                    "rest_deg": {
+                      "minimum": -180,
+                      "maximum": 180,
+                      "description": "The direction the picture points as drawn, clockwise degrees from right.",
+                      "type": "integer"
+                    }
+                  }
+                },
                 "stride": {
                   "additionalProperties": false,
                   "description": "A walk cycle that follows the distance walked (tools/anim). Its frames are the poses of the cycle in order and, last, the standing pose; `frames` is the poses plus one. Left out for a sheet whose frames are time-based.",
@@ -1267,6 +1302,37 @@
                         "minItems": 2,
                         "maxItems": 2
                       }
+                    },
+                    "hand_tool": {
+                      "minItems": 1,
+                      "maxItems": 64,
+                      "description": "Completes the hand track for a work tool: one [clockwise angle in degrees from right, layer] per frame, paired with its hand point. Front or behind applies for the whole frame. Left out, no tool is drawn.",
+                      "type": "array",
+                      "items": {
+                        "type": "array",
+                        "items": [
+                          {
+                            "minimum": -180,
+                            "maximum": 180,
+                            "type": "integer"
+                          },
+                          {
+                            "anyOf": [
+                              {
+                                "const": "front",
+                                "type": "string"
+                              },
+                              {
+                                "const": "behind",
+                                "type": "string"
+                              }
+                            ]
+                          }
+                        ],
+                        "additionalItems": false,
+                        "minItems": 2,
+                        "maxItems": 2
+                      }
                     }
                   }
                 },
@@ -1443,6 +1509,25 @@
                       "maxItems": 2
                     }
                   }
+                },
+                "sign_pivot": {
+                  "description": "The pivot of an isolated, single-frame hanging board, in pixels from the frame’s top-left. For a painted sign, place the board as its own prop with an ID the painting does not claim. The post and arm belong to the fixed scenery. Left out for a fixed picture.",
+                  "type": "array",
+                  "items": [
+                    {
+                      "minimum": 0,
+                      "maximum": 384,
+                      "type": "integer"
+                    },
+                    {
+                      "minimum": 0,
+                      "maximum": 384,
+                      "type": "integer"
+                    }
+                  ],
+                  "additionalItems": false,
+                  "minItems": 2,
+                  "maxItems": 2
                 },
                 "emitters": {
                   "minItems": 1,

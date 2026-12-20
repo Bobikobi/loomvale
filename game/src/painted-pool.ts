@@ -123,6 +123,8 @@ interface CasterTex {
   lastFull?: string;
   /** the hash of its whole mask for the place's head (herShadesOf) */
   hashOf?: { head: string; n: number; count: number; text: string };
+  /** the mask without the parts that cast nothing, kept for the place's head (herShadesOf) */
+  castOf?: { head: string; count: number; w: number; h: number; by: Uint8Array; mask: Uint8Array };
   /** its feet's read of the whole mask, for the place's head (contactFor) */
   footOf?: { head: string; count: number; w: number; h: number; foot: ContactFoot | null };
   tex: Phaser.Textures.CanvasTexture;
@@ -389,6 +391,22 @@ export class PaintedPool {
   /** How many lights the pool laid in the last frame (the counters, B14): none while its passes are hidden. */
   get litCount(): number {
     return this.images[0]?.visible ? this.lastLights.length : 0;
+  }
+
+  /** A sprite switched how it takes the hour. Drop fills for its sheet, including cached poses off screen. */
+  invalidateSheetLighting(sheet: string): void {
+    const prefix = `${sheet}#`;
+    for (let slot = 0; slot < this.casterSlot.length; slot++) {
+      if (!this.casterSlot[slot]?.startsWith(prefix)) continue;
+      const ct = this.casterTex[slot];
+      if (!ct) continue;
+      // `place` and `full` go too: a raster laid while the sheet's glow, glass or colour maps were not all there would else be taken back as it was (rasterFor, fillCaster)
+      ct.shown = undefined;
+      ct.coveredBase = undefined;
+      ct.place = undefined;
+      ct.full = undefined;
+      this.drawn = '';
+    }
   }
 
   /** The passes laid over the scene (B16: each is a blend over the whole frame while it is visible). */
@@ -889,7 +907,19 @@ export class PaintedPool {
     const r = ct.raster!;
     const out: { li: number; key: string; sh: HerShade }[] = [];
     // the body's mask as herShade reads it, and its hash, once for every sun of this call
-    const mask = ct.full ?? r.mask;
+    let mask = ct.full ?? r.mask;
+    // a piece's parts that cast nothing throw no shade: the mask is read without them (a copy, for the few pieces that name one)
+    if (r.noCast) {
+      const at = ct.place === undefined ? undefined : ct.place.split('+', 1)[0]!;
+      const kept = ct.castOf;
+      if (at !== undefined && kept && kept.head === at && kept.count === r.count && kept.w === r.w && kept.h === r.h && kept.by === r.noCast) mask = kept.mask;
+      else {
+        const cut = mask.slice(0, r.w * r.h);
+        for (let k = 0; k < cut.length; k++) if (r.noCast[k]) cut[k] = 0;
+        mask = cut;
+        if (at !== undefined) ct.castOf = { head: at, count: r.count, w: r.w, h: r.h, by: r.noCast, mask };
+      }
+    }
     let hash = '';
     // its whole mask is read as its frame and bounds lay it: the head of its place (what stands over it leaves the mask as it was)
     const head = ct.full ? ct.place?.split('+', 1)[0] : undefined;

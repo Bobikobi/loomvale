@@ -4,6 +4,7 @@
  */
 import { describe, expect, it, vi } from 'vitest';
 import { WorldScene } from '../src/scenes/world';
+import { SignBoards } from '../src/sign-boards';
 
 vi.mock('phaser', () => {
   const any: unknown = new Proxy(class {}, { get: (t, k) => (k === 'then' ? undefined : k === 'prototype' ? t.prototype : any), apply: () => any });
@@ -22,6 +23,7 @@ function scene(list: unknown[]) {
   const w = Object.create(WorldScene.prototype) as Record<string, unknown>;
   Object.assign(w, {
     children: { list },
+    signBoards: new SignBoards(),
     coverNear: new Map(),
     coverMade: new WeakMap(),
     steadyOf: new WeakMap(),
@@ -53,6 +55,15 @@ describe('coversOf keeps the record of a cover that is unchanged', () => {
     expect(again[0]).toBe(a[0]);
     expect(w.coverCounts).toMatchObject({ calls: 3, made: 1, kept: 2, wrong: 0 });
     expect(w.coverCounts.checked).toBe(2);
+  });
+
+  it('takes a hanging board for no cover, the long way and the records alike', () => {
+    const body = sprite(20, 20, { depth: 2 });
+    const board = sprite(24, 40, { depth: 6 });
+    const w = scene([body, board]);
+    (w as unknown as { signBoards: SignBoards }).signBoards.restAt.set(board as never, [24, 40]);
+    expect(w.coversOf(body, rect)).toHaveLength(0);
+    expect(w.coverCounts.wrong).toBe(0);
   });
 
   it('makes it again when the cover moves', () => {
