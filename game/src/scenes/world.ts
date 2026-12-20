@@ -96,7 +96,7 @@ import { FoeBarLayer, type FoeBarPoint } from '../foe-bar-layer';
 import { TOO_DARK, type FireStage, feedTooLate, fireName, fireSpot, fireStage, holdsKindling, readable, woodToFeed } from '../fires';
 import { BASE_FRAME, bareSheet, isBaseFigure, restSheet, walkLookSheet } from '../figure-base';
 import { emptySlots, slotContent } from '../places';
-import { buildingCard, makerName, namedBuildings, nameShownAt, type NamedBuilding } from '../building-names';
+import { buildingCard, creditCard, makerName, namedBuildings, nameShownAt, type NamedBuilding } from '../building-names';
 import { EDGE_PX } from '../pathedge';
 import { groundBlender, isOpenWater, type TileBlend } from '../groundblend';
 import { deepTile } from '../waterbody';
@@ -6545,6 +6545,12 @@ export class WorldScene extends Phaser.Scene {
     const house = this.named.filter((bd) => inRect(x, y, bd)).sort((a, b) => a.w * a.h - b.w * b.h)[0];
     const houseCard = house && buildingCard(b, house.slot);
     if (house && houseCard) return { label: `Look at the ${house.name}`, run: () => app.ui.building(houseCard), tile };
+    // a resource, camp or area a creator made keeps its credit: the same card on a press, nothing on the ground
+    for (const slot of b.map.slots) {
+      if (!inRect(x, y, slot)) continue;
+      const credit = creditCard(b, slot.id);
+      if (credit) return { label: `Look at the ${credit.title}`, run: () => app.ui.building(credit), tile };
+    }
     return undefined;
   }
 

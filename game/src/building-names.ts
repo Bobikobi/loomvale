@@ -17,6 +17,21 @@ export const NAME_HELD: Readonly<Record<string, string>> = {
   'core/town-edge': 'its two houses have no decided use yet; nothing is shown, its label "Ruined house" included',
 };
 
+/**
+ * A slot that is not a building (a resource, a camp, an area) and that a creator other than core filled: nobody loses their credit (the manager, 20.12). Nothing floats over it; a press on its
+ * ground opens the same card, with "Built by" at the bottom. Undefined for a building (it has its name already), a core slot or an empty one.
+ */
+export function creditCard(b: Bundle, slotId: string): BuildingCard | undefined {
+  const slot = b.map.slots.find((s) => s.id === slotId);
+  if (!slot || BUILDING_KINDS.includes(slot.kind) || slot.reserved !== undefined) return undefined;
+  const content = slotContent(b, slot.id);
+  const name = nameOf(b, slot);
+  if (!content || !name || (content.creator ?? 'core') === 'core') return undefined;
+  const card: BuildingCard = { title: name, builtBy: `Built by ${makerName(b, slot)}` };
+  if (slot.description) card.description = slot.description;
+  return card;
+}
+
 /** Her name shows from this many tiles off a building's footprint (a tile inside it is 0). */
 export const NEAR_TILES = 3;
 /** And it stays until she is farther than this, so it does not flicker on the edge. */

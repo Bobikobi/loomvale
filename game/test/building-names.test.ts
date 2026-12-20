@@ -4,7 +4,7 @@
 import { describe, expect, test } from 'vitest';
 
 import { loadBundle } from '../../tools/test/helpers/world';
-import { buildingCard, FAR_TILES, NEAR_TILES, nameShownAt, namedBuildings, tilesFrom, unnamedBuildings, type NamedBuilding } from '../src/building-names';
+import { buildingCard, creditCard, nameOf, FAR_TILES, NEAR_TILES, nameShownAt, namedBuildings, tilesFrom, unnamedBuildings, type NamedBuilding } from '../src/building-names';
 
 const b = loadBundle();
 const house: NamedBuilding = { slot: 'a', name: 'A', x: 10, y: 10, w: 3, h: 3 };
@@ -97,3 +97,20 @@ describe('the town has one sign, and no building has one', () => {
   });
 });
 
+
+describe('nobody loses a credit: a resource or camp a creator made opens the same card', () => {
+  const slotOf = (id: string) => b.map.slots.find((x) => x.id === id)!;
+  const res = Object.values(b.resources).find((r) => !['npc', 'building', 'restore'].includes(slotOf(r.place.slot)?.kind ?? 'npc') && nameOf(b, slotOf(r.place.slot)) !== undefined)!;
+  test('core\'s own resources show no card', () => {
+    expect(creditCard(b, res.place.slot)).toBeUndefined();
+  });
+  test('another creator\'s resource gets the name and "Built by" the maker set', () => {
+    const other = { ...b, creators: { ...b.creators, zed: { ...b.creators.core!, name: 'Zed the Maker' } }, resources: { ...b.resources, [res.id]: { ...res, creator: 'zed' } } };
+    const card = creditCard(other, res.place.slot)!;
+    expect(card.builtBy).toBe('Built by Zed the Maker');
+    expect(card.title).toBe(nameOf(other, slotOf(res.place.slot)));
+  });
+  test('a building has no credit card of its own: it has its name card', () => {
+    expect(creditCard(b, 'core/old-bridge')).toBeUndefined();
+  });
+});
