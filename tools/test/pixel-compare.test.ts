@@ -1,5 +1,7 @@
 import { createRequire } from 'node:module';
-import { readFileSync } from 'node:fs';
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { newState, step, walkableFor } from '@game/kernel';
 import { PNG } from 'pngjs';
 import { afterEach, describe, expect, test, vi } from 'vitest';
@@ -302,6 +304,25 @@ describe('where the pixels differ', () => {
   });
   test('the faint ones are said apart', () => {
     expect(spotLine([{ n: 3, box: [1, 2, 3, 4], level: 6 }, { n: 1, box: [5, 6, 5, 6], level: 5 }])).toBe('3 px at x 1-3 y 2-4, up to 6 levels | faint (5 levels or fewer): 1 px at x 5-5 y 6-6, up to 5 levels');
+  });
+});
+
+describe('the levers read through a constant', () => {
+  test('are found: a constant asked for beside `hold`, and the values of REMOVES', () => {
+    const dir = mkdtempSync(join(tmpdir(), 'holds-'));
+    try {
+      writeFileSync(join(dir, 'a.ts'), "export const ROWS_LEVER = 'norows';\nexport const NO_PAIRS = 'nopairs';\nconst OTHER = 'notalever';\nconst x = this.hold.has(ROWS_LEVER) || holdOf(q).has(NO_PAIRS) ;\nconst z = seen.has(OTHER);\nconst y = hold.has('plain');\n");
+      writeFileSync(join(dir, 'hold-levers.ts'), "export const REMOVES = { ground: 'noground', walls: 'nowalls' } as const;\n");
+      const found = knownHolds(dir);
+      expect([...found].sort()).toEqual(['noground', 'nopairs', 'norows', 'nowalls', 'plain']);
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
+  test('the game\'s own constant levers are known', () => {
+    const known = knownHolds();
+    for (const lever of ['nothreads', 'noground', 'nofootrow']) expect(known.has(lever)).toBe(true);
   });
 });
 
