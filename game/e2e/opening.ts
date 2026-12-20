@@ -721,7 +721,7 @@ class Player {
       const toasts = await this.page.eval<string>(`document.querySelector('.toasts')?.textContent ?? ''`).catch(() => '?');
       const bag = await this.bagRoom().then((r) => r.text, () => '?');
       const gap = this.walk.liftedAt > 0 && this.pressedAt > 0 ? `${this.pressedAt - this.walk.liftedAt} ms` : 'no lift before the press';
-      throw new Error(`${(e as Error).message}\n  the game's last words (toasts): "${toasts}"\n  bag ${bag}; the press came ${gap} after the walk's finger came off`);
+      throw new Error(`${(e as Error).message}\n  the game's last words (toasts): "${toasts}"\n  bag ${bag}; the press came ${gap} after the walk's finger came off`, { cause: e });
     }
     const pop = await this.page.eval<boolean>('!!document.querySelector(".minigame-layer, .minigame")');
     if (pop) throw new Error(`${what} opened a minigame`);
