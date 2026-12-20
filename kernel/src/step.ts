@@ -2021,9 +2021,10 @@ function touchFlame(ctx: Ctx): void {
   const fullMs = b.params.fire.touch_full_ms;
   if (fireSince === undefined || p.fireTouchRemainder === undefined || !fullMs) return;
   ctx.fireSince = undefined; // A jump can also call arrive, but settles its departure only once.
-  const end = Math.min(ctx.tick, ctx.walkOut?.bell ?? ctx.tick);
-  // A gap with no report (a closed tab, a hidden page) is not time spent in the flame: one settle charges at most FLAME_GAP_MS.
-  const since = Math.max(fireSince, end - FLAME_GAP_MS);
+  // A gap with no report (a closed tab, a hidden page) is not time spent in the flame: one settle charges at most FLAME_GAP_MS,
+  // counted forward from the last time she was known to stand in it (not back from this report, when the flame may be long out).
+  const end = Math.min(ctx.tick, ctx.walkOut?.bell ?? ctx.tick, fireSince + FLAME_GAP_MS);
+  const since = fireSince;
   if (end <= since) return;
   const id = flameAt(b, s, p.at, end, since);
   if (id === undefined) return;
