@@ -22,7 +22,8 @@ import { boxReaches, pointBox } from './see-box';
 import { bucketCamera } from './filter-bucket';
 import { PREVIEW_QUERY, baseOf, presenceOf, zoomOf } from './painted-presence';
 import { type GroundCircleLook, circleDepth, circleKey, circleOf, insideCircle } from './ground-circle';
-import { type Disc, trunkDiscsOf } from './walking';
+import { type BlocksFile, blockFeet, closedRings, insidePolygon } from './painted-blocks';
+import { ART_PX, type Disc, FOOT_DRAWN, FOOT_RADIUS, trunkDiscsOf } from './walking';
 import { PaintedBark, barkSetOf } from './painted-bark';
 import { whereItShows } from './fog-skip';
 import { FOG_FLAT_LEVER, FootRows, ROWS_LEVER, flatFog } from './hold-rows';
@@ -35,7 +36,8 @@ import { PaintedWoods, WOODS_KEY, readWoods, woodsFeet, type WoodsLoad } from '.
 import * as Phaser from 'phaser';
 import { cutFromPainted, idleEmitter, keptInPainted } from './idle-air';
 import { PaintedAir, type AirNow } from './painted-air';
-import { chimneyAir, pieceColumn, type AirSource } from './air-core';
+import { PaintedRain } from './painted-rain';
+import { chimneyAir, FIREFLY_DARKNESS, pieceColumn, type AirSource } from './air-core';
 import { ambientOf } from './ambient';
 import { RICH } from './config';
 import { feetBelow, takesHour } from './kitart';
@@ -48,6 +50,8 @@ import { installMeadow, meadowUnits, type MeadowUnit } from './painted-meadow';
 import { CloudShade } from './painted-cloud-shade';
 import { PaintedShine } from './painted-shine';
 import { PaintedWindows } from './painted-windows';
+import { PaintedDoors } from './painted-doors';
+import { closedDoors } from './door-leaf';
 import { paintedWindows } from './window-glow';
 import { PaintedFlecks } from './painted-flecks';
 import { faceGain, type ShineData } from './painted-shine-core';
@@ -77,14 +81,14 @@ import { StillWater, type StillBaked } from './waterstill-layers';
 import { inflateBlob } from './baked';
 import { BROWSER_EARLY, EarlyImages } from './early-fetch';
 import { PaintedStream, STREAM, layerKey, type StreamLayerMeta, type StreamUnitMeta, type WindSheets } from './painted-stream';
-import { GROUND_COVER, castPad, flatNormals, leanCopy, leanOf, fogUp, pieceLean, risesOutOfFog, windLayout } from './painted-wind';
+import { GROUND_COVER, castPad, flatNormals, inReach, leanBoxOf, leanCopy, leanOf, fogUp, pieceLean, risesOutOfFog, windLayout, type LeanBox } from './painted-wind';
 
 export { GROUND_COVER, leanOf };
 import { FOG_BURN, FOG_EVEN, FOG_FORM, FOG_HOLLOW, burnOf, fogSkyOf, lownessOf } from './fogform';
 import { distanceTo } from './waterfield';
 import { linkOf, piecesOf, walkableCell } from './painted-link';
 import { CANOPY, COVER, CoverLink, coverAt, coverBake, coverBakeSteps, coverDeep, coverKey, coverMasks, isMassPiece, type CoverMasks, type CoverPost } from './painted-cover';
-import { FIGURE_ART_H, PAINTED_SCREEN_PX_PER_ART_PX, SOLE_BELOW_BOTTOM, standSole, aimAlpha, paintedCameraZoom, phoneCameraZoom, bottomRow, easeAlpha, feetOffset, lstar, median } from './contact.js';
+import { CONTACT_AIM_L, FIGURE_ART_H, PAINTED_SCREEN_PX_PER_ART_PX, SOLE_BELOW_BOTTOM, standSole, aimAlpha, paintedCameraZoom, phoneCameraZoom, bottomRow, easeAlpha, feetOffset, lstar, median } from './contact.js';
 import { frameNow } from './view';
 import { opaqueBoxOf, unionRect, type Box } from './opaque-box';
 import { alphaKnown, alphaOfRgba, readsWhole, sheetAlpha } from './sheet-alpha';
@@ -255,6 +259,8 @@ interface WorldShape extends Phaser.Scene {
   player: Phaser.GameObjects.Sprite;
   body: { x: number; y: number; moving: boolean; place(t: readonly [number, number]): void };
   noCast: Set<Phaser.GameObjects.GameObject>;
+  /** the tiles of the land's doors into a room (world.ts roomDoorTiles); absent on a scene without rooms */
+  roomDoorTiles?(): readonly (readonly [number, number])[];
   /** gives the sheet she shows its torch copy when she holds one (world.ts torchDress): absent on a scene without it */
   torchDress?(): void;
   /** the night pool laid her contact shade (world.ts herPoolContact): her day's patch is off then; absent on a scene without the pool */
@@ -274,6 +280,13 @@ interface WorldShape extends Phaser.Scene {
   airSources(): AirSource[];
   /** where leaves and butterflies are born: the grove's and the meadow's tiles in view (world.ts) */
   airZones(): AirNow['zones'];
+  /** the rain's strength now, 0 on a dry day, in a room or with motion off, and the mark a drop leaves at a world point (world.ts) */
+  rainAir(): number;
+  rainKindAt(x: number, y: number): import('./rain').Landing | undefined;
+  /** the night pool's lights as laid last frame (world.ts) */
+  rainLights(): readonly import('./painted-rain').RainLight[];
+  /** the room a door opened on, while one is open */
+  readonly room: unknown;
   lights: Phaser.GameObjects.LightsManager;
   cast?: {
     add(image: Phaser.GameObjects.Image | Phaser.GameObjects.Sprite, layer: 'under' | 'standing', mode: 'drawn' | 'rest' | 'moving', body?: boolean, rest?: import('./cast').Rest): unknown;
@@ -314,7 +327,7 @@ const FIGURE_SOLE = 94.7;
  * the band under the feet is aimed at the ring's median L* minus `aim`, nothing is drawn where the ground is already `skip` under the ring,
  * `alpha` is the clamp (figure presence, step A, 11.11).
  */
-const CONTACT = { rx: 6, ry: 1, alpha: 0.75, tint: 0x1b1a2e, dy: 1.5, adapt: 1, aim: 10.5, skip: 8, cover: 0.7 };
+const CONTACT = { rx: 6, ry: 1, alpha: 0.75, tint: 0x1b1a2e, dy: 1.5, adapt: 1, aim: CONTACT_AIM_L, skip: 8, cover: 0.7 };
 /** the ring round the figure the patch is measured against, in art pixels (one figure height) */
 const CONTACT_RING = FIGURE_ART_H;
 /** An object drawn in front of the figure counts as covering it when this many of her silhouette's sample points (SEE_SAMPLE) lie on its opaque pixels (see-through) */
@@ -802,6 +815,8 @@ interface Leaner {
   spr: Phaser.GameObjects.Sprite;
   lean: number;
   shown: number;
+  /** where it stands in world px: the wind is worked out only for a piece near the view (stepWind) */
+  box: LeanBox;
   /** ground cover only: 0 where the foot stands on a wall or in water, how much of the sun is on it (1 to 1 - SHADE_SWAY), and its bend from the walker now (frames, signed) */
   cover?: { gate: number; shade: number; push: number };
 }
@@ -930,6 +945,8 @@ export class PaintedMount {
   private session?: SessionShape;
   private sprites: Phaser.GameObjects.Sprite[] = [];
   private leaners: Leaner[] = [];
+  /** what the wind step did (a counter for the rigs, `__painted.windWork`): frames stepped, leaners listed, those near the view, those whose frame was asked of the gust */
+  readonly windWork = { frames: 0, listed: 0, near: 0 };
   private covers: Leaner[] = [];
   private coverShadeAt = 0;
   private coverShadeVersion = -1;
@@ -974,6 +991,8 @@ export class PaintedMount {
   private shine?: PaintedShine;
   /** the houses' lit windows by night (painted-windows.ts), from the openings of the pieces */
   private windows?: PaintedWindows;
+  /** the doors that lead into a room, opening and closing (painted-doors.ts); made with the windows, once the pieces are sprites */
+  doors?: PaintedDoors;
   /** the leaves' flicker (painted-flecks.ts) */
   private flecks?: PaintedFlecks;
   /** the weather's share of the sun (painted-sun.ts): 1 in a clear sky, OVERCAST under rain, fog or a sky of cloud; world.ts hands the day's look over by `setSky` */
@@ -1107,7 +1126,7 @@ export class PaintedMount {
   edgeOn: boolean;
   /** The contact patch under the figure's feet, on unless the query says `contact=0` */
   contactOn: boolean;
-  /** The ground circle under the figure (ground-circle.ts, #1446), on unless the query says `circle=0`; its width, grey and alpha come from the query too (`circle=WIDTH,GREY,ALPHA`) */
+  /** The ground circle under the figure (ground-circle.ts, #1446), off unless the query asks (`circle=1`, DECISIONS 2026-12-19); its width, grey and alpha come from the query too (`circle=WIDTH,GREY,ALPHA`) */
   readonly circleLook: GroundCircleLook;
   private circle?: Phaser.GameObjects.Image;
   /** the town people's circles, one image each (stepFolkCircles) */
@@ -1209,12 +1228,37 @@ export class PaintedMount {
   /** The trunk discs in the world's art pixels, where the body's point stands when the drawn feet meet a trunk (walking.ts trunkDiscsOf), or none: the walker passes between trunks and round them (pushOutOfDiscs). */
   get trunkDiscs(): readonly Disc[] {
     if (!this.discs) {
-      this.discs = trunkDiscsOf([...(this.scene.feet ?? []), ...(this.woodsLoad ? woodsFeet(this.woodsLoad.data) : [])], this.x0, this.y0);
+      this.discs = trunkDiscsOf([...(this.scene.feet ?? []), ...(this.woodsLoad ? woodsFeet(this.woodsLoad.data) : []), ...blockFeet(this.blocksFile)], this.x0, this.y0);
     }
     return this.discs;
   }
 
   private discs?: Disc[];
+
+  /** the hand-drawn foot lines of fences and walls the plate draws without a piece (painted-blocks.ts); read beside the scene, absent for a land with none */
+  private blocksFile?: BlocksFile;
+
+  setBlocks(file: BlocksFile | undefined): void {
+    this.blocksFile = file;
+    this.discs = undefined;
+    this.blockRings = closedRings(file);
+    this.blockDiscs = trunkDiscsOf(blockFeet(file), this.x0, this.y0);
+  }
+  private blockRings: [number, number][][] = [];
+  private blockDiscs: Disc[] = [];
+
+  /**
+   * Whether a body point (world art px) stands where a drawn foot line forbids it: inside a closed ring, or with her foot over one of a chain's feet. A save made before the
+   * lines existed can lie there; the world steps it out to the nearest clear tile (walking.ts nearestClearTile).
+   */
+  inBlock(bx: number, by: number): boolean {
+    const file = this.blocksFile;
+    if (!file) return false;
+    const sx = bx - this.x0 * ART_PX;
+    const sy = by + FOOT_DRAWN - this.y0 * ART_PX;
+    if (this.blockRings.some((ring) => insidePolygon(sx, sy, ring))) return true;
+    return this.blockDiscs.some((d) => Math.hypot(bx - d.x, by - d.y) < d.r + FOOT_RADIUS);
+  }
 
   /** the land's blades (painted-blades.ts: the plate's own leaf sprouts as tall clumps and short tufts over the meadow), read beside the scene; absent for a land that has none or with `?noblades` */
   private bladesLoad?: BladesLoad;
@@ -1626,7 +1670,7 @@ export class PaintedMount {
       this.sprites.push(spr);
       this.spriteObj.push(o);
       if (lean) {
-        const l: Leaner = { o, spr, lean, shown: 0 };
+        const l: Leaner = { o, spr, lean, shown: 0, box: leanBoxOf(spr.x, spr.y, o.w, o.h, lean, ART) };
         if (GROUND_COVER.has(o.kind)) {
           // the foot's cell: a wall's top or the water gives no sway; everything else is ground
           const cell = scene.cells[Math.min(scene.rows - 1, Math.max(0, Math.floor(o.fy / scene.cell)))]?.[Math.min(scene.cols - 1, Math.max(0, Math.floor(o.fx / scene.cell)))];
@@ -3313,7 +3357,7 @@ export class PaintedMount {
       spr.setTexture(key, `${o.i}:0`).setData('rest', `${o.i}:r`);
       const c = cast?.of(spr);
       if (c) c.mode = 'rest';
-      const l: Leaner = { o, spr, lean, shown: 0 };
+      const l: Leaner = { o, spr, lean, shown: 0, box: leanBoxOf(spr.x, spr.y, o.w, o.h, lean, ART) };
       if (GROUND_COVER.has(o.kind)) {
         const cell = scene.cells[Math.min(scene.rows - 1, Math.max(0, Math.floor(o.fy / scene.cell)))]?.[Math.min(scene.cols - 1, Math.max(0, Math.floor(o.fx / scene.cell)))];
         l.cover = { gate: cell === '#' || cell === '~' ? 0 : 1, shade: 1, push: 0 };
@@ -4273,6 +4317,7 @@ export class PaintedMount {
       this.still.setView(cameraX, cameraY);
     }
     this.stepWindows();
+    this.doors?.step(this.world.time.now);
     if (!l || this.hold.has('noshine')) return;
     // the pieces are sprites once the land is built (a streamed land builds them in buildStream): the shine takes them on the first step after
     if (!this.shine && this.sprites.length > 0 && this.sprites.length === this.scene.objects.length) {
@@ -4300,6 +4345,23 @@ export class PaintedMount {
       this.windows.depthOver = (i, ...box) => this.stand?.over(i, ...box);
     }
     this.windows?.step(this.minuteNow(), !this.hold.has('nowindows'));
+    if (!this.doors && this.sprites.length > 0 && this.sprites.length === this.scene.objects.length) {
+      const rooms = this.world.roomDoorTiles?.() ?? [];
+      const pieceAt = (i: number) => pieceOf(this.pictureIds, i);
+      const list = closedDoors(this.openings?.openings, pieceAt, this.scene.objects, this.origin, rooms);
+      const drawnOpen: { obj: number; box: readonly [number, number, number, number] }[] = [];
+      for (const [obj, o] of this.scene.objects.entries()) {
+        const id = pieceAt(o.i);
+        for (const e of (id && this.openings?.openings[id]) || []) if (e.kind === 'door' && e.state === 'open') drawnOpen.push({ obj, box: e.box });
+      }
+      this.doors = new PaintedDoors(this.world, list, this.sprites, drawnOpen, (obj) => {
+        const o = this.scene.objects[obj];
+        const m = o && this.pieceMaps(obj, { left: 1 });
+        return m && o ? { data: m.normal, w: o.w } : undefined;
+      });
+      this.doors.depthOver = (i, ...box) => this.stand?.over(i, ...box);
+      this.doors.lit = (house) => this.windows?.shareOf(house, this.minuteNow(), !this.hold.has('nowindows')) ?? 0;
+    }
   }
 
   /** Every window's glass of the land's pieces, [x0, y0, x1, y1] in scene px (a scene px is an art px of the standing mask). */
@@ -4670,6 +4732,7 @@ export class PaintedMount {
     // the air's 16 px particles are squares at this camera, so they stay off here; what the air shows is drawn smooth (painted-air.ts)
     this.hideAir();
     this.stepAir(time);
+    this.stepRain(time);
   }
 
   private air?: PaintedAir;
@@ -4699,12 +4762,35 @@ export class PaintedMount {
     this.air.step({
       time,
       view: w.cameras.main.worldView,
-      night: w.darkness >= 0.5,
+      night: w.darkness >= FIREFLY_DARKNESS,
       darkness: w.darkness,
       shaft: w.airShaft,
       sources: [...w.airSources(), ...this.chimneyRising],
       zones: RICH.motion ? w.airZones() : undefined,
+      // a room or a held air steps no rain, so its last share must not keep the pollen and fireflies at rest
+      wet: w.room || this.hold.has('air') ? 0 : (this.rain?.wet ?? 0),
     });
+  }
+
+  private rain?: PaintedRain;
+
+  /**
+   * The rain's streaks and marks (painted-rain.ts). Nothing is made on a dry day: the layer is made when the day first rains and, once it has eased out and its last drop has
+   * landed, does nothing but test one flag. Held like the air (`?hold=air`).
+   */
+  private stepRain(time: number): void {
+    const w = this.world;
+    if (this.hold.has('air')) return this.rain?.hide();
+    // in a room nothing falls: the drops go at once, not by the strength's ease
+    if (w.room) return this.rain?.hide();
+    const level = w.rainAir();
+    if (!this.rain) {
+      if (level <= 0) return;
+      // ground 0: a mark lies under everything that stands, so whatever has a pixel over the point covers it
+      this.rain = new PaintedRain(w, (x, y) => w.rainKindAt(x, y), (x, y) => this.standsOver(x, y, 0));
+    }
+    if (level <= 0 && !this.rain.busy) return;
+    this.rain.step({ time, view: w.cameras.main.worldView, rain: level, windX: this.wind.x, darkness: w.darkness, lights: w.rainLights() });
   }
 
   /** Whether anything standing on a nearer row than `ground` has a pixel over the world point: she, anyone else, a wall, a painted piece or a woods tree. */
@@ -4842,8 +4928,17 @@ export class PaintedMount {
   private stepWind(time: number): void {
     if (this.hold.has('wind')) return;
     const t = time / 1000;
+    const view = this.world.cameras.main.worldView;
+    const work = this.windWork;
+    work.frames++;
+    // the camera's view is refreshed when it renders, so here it is the last frame's: a walk moves it far less than the margin; after a far jump (waking at camp, entering a place)
+    // one old frame of a piece's lean may show before it is set the next, which is accepted
     for (const l of this.leaners) {
       if (l.cover) continue;
+      work.listed++;
+      // nothing is worked out for a piece out of view: it is set again the frame it comes within the margin of it
+      if (!inReach(l.box, view)) continue;
+      work.near++;
       const k = leanNow(l.o, l.lean, t, this.wind);
       if (k === l.shown) continue;
       l.shown = k;
@@ -6144,6 +6239,10 @@ export async function mountPainted(raw: Bundle, search: string): Promise<Painted
   const occ = q.has('noocc') ? Promise.resolve(undefined) : read<Occluders>('occluders.json').catch(() => undefined);
   const footings = q.has('noocc') ? Promise.resolve(undefined) : read<Footings>('footings.json').catch(() => undefined);
   const rests = read<unknown>('rests.json').catch(() => undefined);
+  const blocks = read<BlocksFile>('blocks.json').catch((e: unknown) => {
+      if (!String(e).includes('404')) console.warn('painted blocks.json not read; fences will not stop her', e);
+      return undefined;
+    });
   // a land with no such file answers 404; any other failure says what it costs, or the lamps would go out with no word
   const sideFile = (name: string, lost: string): Promise<unknown> => read<unknown>(name).catch((e: unknown) => void (String(e).endsWith('answered 404') || console.warn(`painted: ${name} did not load, ${lost} (${String(e)})`)));
   const stand = sideFile('stand.json', 'houses cover by their one foot row');
@@ -6162,6 +6261,7 @@ export async function mountPainted(raw: Bundle, search: string): Promise<Painted
   mount.setOccluders(await occ);
   mount.setFootings(await footings);
   mount.setRests(await rests);
+  mount.setBlocks(await blocks);
   mount.setEmitters(await pieces, await emitters, await openings);
   mount.setStand(await stand);
   mount.setBlades(await blades);

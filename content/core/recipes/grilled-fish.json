@@ -14,7 +14,7 @@
       "rarity": "common",
       "class": "meal",
       "tier": 1,
-      "sprite": "core/base-kit:items/mushroom-skewer",
+      "sprite": "core/base-kit:items/grilled-fish",
       "weight": 1,
       "food": {
         "satiety": 10

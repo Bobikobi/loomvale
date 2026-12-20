@@ -412,8 +412,8 @@ export async function playRoute(base: Bundle, seed: number, teach: Teach = 'star
       .sort((x, y) => x.d - y.d)[0];
     if (!free) throw new Error(`No ${kind} left to take today.`);
     used.add(`${kind}@${free.s.x},${free.s.y}`);
-    // a taken animal gives one-cell things of several kinds
-    await room(() => player.freePlaces() >= 4);
+    // a taken animal gives things of several kinds: four old cells of room, sixteen small ones (DECISIONS 2026-12-19)
+    await room(() => player.freePlaces() >= 16);
     await walk(tile([free.s.x, free.s.y]));
     // an animal is about in its own hours only (the kind's `hours`): a hunt at night waits for the morning
     const hours = b.map.creatures!.kinds[kind]!.hours;
@@ -443,7 +443,8 @@ export async function playRoute(base: Bundle, seed: number, teach: Teach = 'star
         if (bag(id) > 0 && !player.state.player.recipes.includes(r)) await player.act({ t: 'learn', item: id });
       }
       if (known()) break;
-      await room(() => player.freePlaces() >= 1);
+      // one old cell for the find: four small ones
+      await room(() => player.freePlaces() >= 4);
       // a trowel wears out (40 uses): a worn-out one is bought again from the trader, walk and price counted
       const hasTrowel = Object.keys(player.state.player.bag).some((id) => b.items[id]?.tool?.kind === 'trowel' && bag(id) > 0);
       if (!hasTrowel && putDown) {

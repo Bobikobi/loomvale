@@ -1,14 +1,21 @@
-/**
- * The valley's 9 lamp posts as the land's scene.json (sha256 c78778b1..., painted-store-1) places them: scene number, the piece's corner. A new cut renumbers them; the
- * emitters file names them by piece id, so what this pins is the arithmetic, not the numbers: the lamp list written from the emitters is the list the land's shine file held
- * (#1204, #1265).
- */
-export const PLACED = [
-  { i: 8, x0: 1293, y0: 6 }, { i: 11, x0: 997, y0: 10 }, { i: 12, x0: 1092, y0: 12 }, { i: 60, x0: 1494, y0: 83 }, { i: 73, x0: 762, y0: 117 },
-  { i: 93, x0: 1332, y0: 167 }, { i: 94, x0: 1523, y0: 168 }, { i: 100, x0: 996, y0: 212 }, { i: 101, x0: 1098, y0: 213 },
+/** Audit the placed pictures again when the scene's cut changes. Lamp pictures have several different scene kinds. */
+export const LAMP_SCENE_SHA = '1474ba15bcb534e4219251d67a0faa561b3004ad01f6faa94712dd98183a1f7b';
+export const LAMP_PICTURES: { i: number; id: string; x0: number; y0: number; darkReason?: string }[] = [
+  { i: 8, id: 'dc65d22681c3', x0: 1293, y0: 6 },
+  { i: 11, id: '767dc5367b80', x0: 997, y0: 10 },
+  { i: 12, id: 'e3422b0d04a8', x0: 1092, y0: 12 },
+  { i: 60, id: '0ccd8a2b1d14', x0: 1494, y0: 83 },
+  { i: 73, id: 'd1e3ebbde67a', x0: 762, y0: 117 },
+  { i: 93, id: '8156151fc07c', x0: 1332, y0: 167 },
+  { i: 94, id: '21d514131160', x0: 1523, y0: 168 },
+  { i: 100, id: '89005ef206a7', x0: 996, y0: 212 },
+  { i: 101, id: 'a7400decf582', x0: 1098, y0: 213 },
+  { i: 359, id: '9d202702e029', x0: 70, y0: 905, darkReason: 'the lamp shares the house cut and needs its own piece for bounded self-light' },
+  { i: 652, id: '1a9f7ab146fa', x0: 2061, y0: 1087 },
 ];
-/** the shine file's `lamps` as they stood on develop before the emitters took them (x, y of the lit glass, the post's foot row), in scene px. */
-export const TYPED: [number, number, number][] = [[779, 135, 170], [1099, 27, 70], [1010, 232, 269], [1102, 232, 269], [1320, 20, 62], [1502, 100, 140], [1340, 184, 250], [1533, 185, 250], [1008, 27, 71]];
+export const PLACED = LAMP_PICTURES.filter((piece) => !piece.darkReason);
+/** Glass point and pool row in scene pixels, preserving the original sheen order and appending the wood hut lamp. */
+export const TYPED: [number, number, number][] = [[779, 135, 170], [1099, 27, 70], [1010, 232, 269], [1102, 232, 269], [1320, 20, 62], [1502, 100, 140], [1340, 184, 250], [1533, 185, 250], [1008, 27, 71], [2084, 1111, 1138]];
 
 /** The 6 houses of the valley that carry a glass pane, as the same scene.json places them: scene number, the piece's corner (the 9 panes are theirs: painted-openings.test.ts). */
 export const PLACED_HOUSES = [
