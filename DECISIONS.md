@@ -7203,8 +7203,8 @@ Measured, town, order A B B A: fill ms a frame 4.64, 2.61, 3.08, 7.05 (the last 
 ## 2026-12-20 ✅ The painted walls and their shade are drawn only where there is wall; the ground stays blended (speed sweep)
 - **Was:** each unit drew its walls and their shade as two pictures of the unit's size, though wall fills 0.79% of the valley.
 - **Now:** both are cropped to ten rectangles (`valley-v1.walls.json`, `pnpm painted:walls`); `hold=fullwalls` is the old way in the same build.
-- **Saves**, Mcycles a frame (19.12, 3 runs a side): camp at night 2.23, town 1.23, meadow 1.79 (2 runs of the old way). The runs never overlap. The ms are unclear: 0.67, -0.25, 1.98, the GPU's clock moved.
-- **Dropped:** the ground drawn with blending off: 0.79 with overlapping runs, -0.05, -0.51, so no gain shown for an engine workaround.
+- **Saves**, Mcycles a frame (19.12, 3 runs a side): camp at night 2.23, meadow 1.74, town 1.23. The runs never overlap. The ms are unclear: 0.67, 1.24, -0.25, the GPU's clock moved.
+- **Dropped:** the ground drawn with blending off: 0.79 at the camp, -0.41 in the meadow, -0.03 in town, so no gain shown for an engine workaround.
 - **Retry when:** a unit is mostly wall (then whole units cost the same). Model: Opus 5.5. Link: #1497.
 
 ## 2026-12-20 ❌ The lit fog at half detail, or in rectangles, is not built (speed sweep)
