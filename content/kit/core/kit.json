@@ -10686,7 +10686,8 @@
           "maru-staff",
           "maru-skin",
           "maru-hair"
-        ]
+        ],
+        "scale": 0.99
       },
       "chars/maru_idle_left": {
         "file": "chars/maru_idle_left.png",
@@ -10699,7 +10700,8 @@
           "maru-staff",
           "maru-skin",
           "maru-hair"
-        ]
+        ],
+        "scale": 1
       },
       "chars/maru_idle_back": {
         "file": "chars/maru_idle_back.png",
@@ -10712,7 +10714,8 @@
           "maru-staff",
           "maru-skin",
           "maru-hair"
-        ]
+        ],
+        "scale": 0.99
       },
       "chars/maru_shift_front": {
         "file": "chars/maru_shift_front.png",
@@ -10725,7 +10728,8 @@
           "maru-staff",
           "maru-skin",
           "maru-hair"
-        ]
+        ],
+        "scale": 0.99
       },
       "chars/maru_beard_front": {
         "file": "chars/maru_beard_front.png",
@@ -10738,7 +10742,8 @@
           "maru-staff",
           "maru-skin",
           "maru-hair"
-        ]
+        ],
+        "scale": 0.97
       },
       "chars/maru_sky_front": {
         "file": "chars/maru_sky_front.png",
@@ -10751,7 +10756,8 @@
           "maru-staff",
           "maru-skin",
           "maru-hair"
-        ]
+        ],
+        "scale": 0.97
       },
       "chars/pell_idle_front": {
         "file": "chars/pell_idle_front.png",
@@ -10767,7 +10773,8 @@
           "pell-sash",
           "pell-trousers",
           "pell-boots"
-        ]
+        ],
+        "scale": 0.99
       },
       "chars/pell_idle_left": {
         "file": "chars/pell_idle_left.png",
@@ -10783,7 +10790,8 @@
           "pell-sash",
           "pell-trousers",
           "pell-boots"
-        ]
+        ],
+        "scale": 1
       },
       "chars/pell_idle_back": {
         "file": "chars/pell_idle_back.png",
@@ -10799,7 +10807,8 @@
           "pell-sash",
           "pell-trousers",
           "pell-boots"
-        ]
+        ],
+        "scale": 0.97
       },
       "chars/pell_show_front": {
         "file": "chars/pell_show_front.png",
@@ -10815,7 +10824,8 @@
           "pell-sash",
           "pell-trousers",
           "pell-boots"
-        ]
+        ],
+        "scale": 1
       },
       "chars/pell_count_front": {
         "file": "chars/pell_count_front.png",
@@ -10831,7 +10841,8 @@
           "pell-sash",
           "pell-trousers",
           "pell-boots"
-        ]
+        ],
+        "scale": 0.99
       },
       "chars/pell_sash_front": {
         "file": "chars/pell_sash_front.png",
@@ -10847,7 +10858,8 @@
           "pell-sash",
           "pell-trousers",
           "pell-boots"
-        ]
+        ],
+        "scale": 0.99
       }
     },
     "ramps": [
