@@ -1188,7 +1188,7 @@
           "spec": "tools/kit-gen/sign-town.json",
           "manifest": "tools/kit-gen/sign-town.manifest.jsonl:1"
         },
-        "scale": 0.72
+        "scale": 0.25
       },
       "props/standing_stone": {
         "file": "props/standing_stone.png",
