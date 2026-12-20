@@ -50,16 +50,17 @@ def drawn(plate, base):
 
 def main(base):
     plate = Plate(base); sc = plate.sc; piece = drawn(plate, base)
-    ramp = {'leaf': [], 'wood': []}
+    ramp = {'leaf': [], 'wood': [], 'stone': []}
     for i, o in enumerate(sc['objects']):
-        want = ['leaf', 'wood'] if o['kind'] == 'oak' else ['wood'] if o['kind'] == 'stall' else None
+        want = ['leaf', 'wood'] if o['kind'] == 'oak' else ['wood'] if o['kind'] == 'stall' else ['stone'] if o['kind'] == 'rock' else None
         if not want: continue
         px = piece(i).reshape(-1, 4)[::3]
         px = px[px[:, 3] >= 200]
         if not len(px): continue
         L, k = classes(px[:, :3])
         for name in want:
-            m = k == name
+            # the plate's boulders: the pixels of the stone class (grey, chroma 16 and under: moss and stains stay out), the kit standing stone's source of colour
+            m = (k == name)
             ramp[name] += [(float(l), tuple(int(v) for v in c)) for l, c in zip(L[m], px[m, :3])]
     out = {}
     for name, v in ramp.items():
@@ -86,6 +87,8 @@ def main(base):
     dest = os.path.join(os.path.dirname(__file__), '..', '..', '..', '..', 'game', 'src', 'painted-bark.json')
     data = json.load(open(dest)) if os.path.exists(dest) else {}
     data[sc['id']] = {**data.get(sc['id'], {}), 'ramps': out, 'plate': out_plate}
+    if os.environ.get('STONE_ONLY') and sc['id'] in json.load(open(dest)):  # add the stone ramp and leave every other number as it was
+        data[sc['id']] = {**json.load(open(dest))[sc['id']], 'ramps': {**json.load(open(dest))[sc['id']]['ramps'], 'stone': out['stone']}}
     json.dump(data, open(dest, 'w'), separators=(',', ':'))
     print('wrote', os.path.normpath(dest), os.path.getsize(dest), 'bytes')
 

@@ -196,6 +196,14 @@ export class PaintedWoods {
     this.shade(world, b.centerX, b.bottom - 0.5, b.width * 0.85);
   }
 
+  /** A kit standing stone's seat (owner 19.12, public #1553: it looks pasted on): the same soft shade under its foot, as wide as the stone, so the grass about its foot is darker like the plate's own rocks'. */
+  shadeStone(o: Phaser.GameObjects.Image | Phaser.GameObjects.Sprite): void {
+    const world = this.world;
+    if (!world) return;
+    const b = o.getBounds();
+    this.shade(world, b.centerX, b.bottom - 0.5, b.width * 1.1);
+  }
+
   /** The hour's shadow colour (the multiply tint the walls' shade has), whether the sun is up (no shade at night, none with the shadows held off), the sun's reach now and the land's 13:00 one the plain shade was drawn for: the shade slides and stretches with the difference. */
   light(tint: number, visible: boolean, sun: CrownSun = CROWN_NOON, ref: CrownSun = CROWN_NOON): void {
     this.tint = tint;

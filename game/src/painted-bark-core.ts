@@ -2,7 +2,7 @@
  * The kit's bark and leaf on a painted land, pure (no Phaser, no browser). The owner's pick of 06.12 22:12 (S2b, "Take 2"): the kit's oaks, logs, dead tree and berry bush stand in the
  * painting's own colours. Each pixel of a kit piece is ranked by its own lightness (blended with its neighbours') among the pixels of its class, and drawn in the plate's colour at the
  * same rank (`painted-bark.json`: the plate's own leaf and wood ramps, harvested by docs/art/reuse/painted-bark/ramps.py). Alpha is never touched, so the piece's silhouette, and the
- * shadow it casts, stay what they were. The standing stone and the statue keep their own grey (the manager's ruling of 06.12 22:09); no kit piece is changed on a land with no ramps.
+ * shadow it casts, stay what they were. The statue keeps its own grey (the manager's ruling of 06.12 22:09); the standing stone took the plate's own stone colours from the owner's note of 19.12 (public #1553), ranked the same way from the `stone` ramp (the colours of the plate's boulders); no kit piece is changed on a land with no ramps.
  *
  * The owner's notes on that pick (06.12 22:12 and 22:4x): "an oak trunk has a colour slightly different from other trees; it needs variety, not full uniformity, and no extreme gaps" and "it is
  * part of the geography that tree kinds have their own tones: not realism, a difference between the kinds". So a place names its tree kinds (`painted-bark.json`, `kinds`: each one's bark
@@ -17,10 +17,12 @@ export type Ramp = readonly Rgb[];
 export interface BarkRamps {
   leaf: Ramp;
   wood: Ramp;
+  /** the plate's boulders' greys: a place that gives none leaves the kit's stone as it is */
+  stone?: Ramp;
 }
 /** A place's bark data as the file holds it: the ramps as hex strings, rrggbb a step. */
 export interface RawBarkSet extends Omit<BarkSet, 'ramps'> {
-  ramps: { leaf: string; wood: string };
+  ramps: { leaf: string; wood: string; stone?: string };
 }
 
 /** The ramp a hex string holds (rrggbb a step). */
@@ -48,7 +50,7 @@ export interface BarkSet {
   pieces: Record<string, string>;
   plate?: Record<string, { L: number; hue: number; C: number }>;
 }
-export type BarkClass = 'leaf' | 'wood';
+export type BarkClass = 'leaf' | 'wood' | 'stone';
 
 const lin = (c: number): number => (c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4);
 const delin = (c: number): number => (c <= 0.0031308 ? c * 12.92 : 1.055 * c ** (1 / 2.4) - 0.055);
@@ -100,11 +102,12 @@ export const BARK_PLANS: Readonly<Record<string, Pick>> = {
   log_fallen: () => 'wood',
   dead_tree: () => 'wood',
   bush_berry: (k) => (k === 'red' ? null : 'leaf'),
+  standing_stone: () => 'stone',
 };
 
 /** A place's bark data from the file's own form. */
 export function readBarkSet(raw: RawBarkSet): BarkSet {
-  return { ...raw, ramps: { leaf: decodeRamp(raw.ramps.leaf), wood: decodeRamp(raw.ramps.wood) } };
+  return { ...raw, ramps: { leaf: decodeRamp(raw.ramps.leaf), wood: decodeRamp(raw.ramps.wood), ...(raw.ramps.stone ? { stone: decodeRamp(raw.ramps.stone) } : {}) } };
 }
 
 /** The plan's name for a texture key ("core/base-kit:props/tree_oak" -> "tree_oak"), or undefined for a piece that keeps its own colours. */
@@ -165,7 +168,7 @@ export function recolour(data: Uint8ClampedArray, w: number, h: number, piece: s
   const out = data.slice();
   const L0 = new Float32Array(w * h).fill(-1);
   for (let i = 0; i < w * h; i++) if (data[i * 4 + 3]! >= 8) L0[i] = labOf(data[i * 4]!, data[i * 4 + 1]!, data[i * 4 + 2]!)[0];
-  const group: Record<BarkClass, [number, number][]> = { leaf: [], wood: [] };
+  const group: Record<BarkClass, [number, number][]> = { leaf: [], wood: [], stone: [] };
   const cls: (BarkClass | null)[] = [];
   for (let i = 0; i < w * h; i++) {
     const p = i * 4;
@@ -194,16 +197,17 @@ export function recolour(data: Uint8ClampedArray, w: number, h: number, piece: s
     group[k].push([0.65 * L0[i]! + (0.35 * sum) / n, i]);
   }
   const trunk: number[] = [];
-  for (const k of ['leaf', 'wood'] as const) {
+  for (const k of ['leaf', 'wood', 'stone'] as const) {
     const g = group[k].sort((a, b) => a[0] - b[0]);
     const ramp = set.ramps[k];
+    if (!ramp) continue; // a place with no stone ramp keeps the kit's stone
     let i = 0;
     while (i < g.length) {
       let j = i;
       while (j < g.length && g[j]![0] - g[i]![0] < 0.01) j++;
       let q = 0.03 + (0.94 * (i + j)) / 2 / g.length;
       if (k === 'leaf') q *= 0.88;
-      else q *= kind.scale;
+      else if (k === 'wood') q *= kind.scale;
       const m = ramp[Math.min(ramp.length - 1, Math.floor(q * ramp.length))]!;
       const dim = k === 'wood' ? kind.dim : 1;
       for (let n = i; n < j; n++) {
