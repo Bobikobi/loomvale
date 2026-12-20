@@ -7160,6 +7160,12 @@ Measured, town, order A B B A: fill ms a frame 4.64, 2.61, 3.08, 7.05 (the last 
 - **Result:** timed run 19-20.12, 3 runs each, main p50: woods 16.5-17.8 ms base, 18.2-19.2 change (runs apart, slower); camp and town 0.3 saved, inside the spread.
 - **Why (hypothesis):** the change runs sat at a lower GPU clock (1183-1233 against 1283 MHz) with the same Mcycles, and a GPU-bound frame's main time follows the GPU: the slowdown is not proven to be the code.
 - **Retry when:** the cast counters (`herCast`, `herReuse`, `shadeMs`) are read in the rig and fall where main minus GPU does not worsen, or the casts move to the GPU. Tag `attempt/2026-12-night-cast-cost`. Model: Sonnet 5.5.
+
+## 2026-12-19 ✅ A body's outline, its shadow's key and its texture stay while only what stands in front of it moves (speed sweep)
+- **Tried:** the night pool's key for a body's raster and shadows held its covers, so whoever passed in front of a tree had its outline laid again and the light's box filled again. The key without the covers (`keyHead`) now holds for the raster, the shadow and the slot.
+- **Result:** counted before the change, camp walk by day: 2.0 of 4.1 rasters and 0.3 light boxes a frame were made again the same, at most 1.1 ms. `pool-outline-kept.test.ts`: 39 frames equal to a pool that kept nothing.
+- **Why:** the cause is proven; the saving is an estimate until a timed night run.
+- **Retry when:** a body's raster comes to read its covers. Model: Opus 5.5. Link: #1518.
 ## 2026-12-19 ✅ Item pictures wave 1: eight new pictures, one picture serves several items only where it shows each (public #1532)
 - **Chosen:** herb stew, old coin, pottery shard, trowel redrawn on the Codex route; log and mushroom mended (grey slab and orphan ink removed, drawing pixels untouched); new raw meat (hare, roe, wolf meat) and hare hide (hide, fur of the three animals).
 - **Kept:** `stew-scrap` stays for the two paper fragments and the garments waiting for wave 3; `mushroom-skewer` stays for the skewer and the grilled fish until wave 2. The key, amulet, picks and whole bowl keep sharing a coin, trowel and shard until wave 4 draws their own.
