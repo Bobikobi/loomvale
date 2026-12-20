@@ -82,7 +82,7 @@ export const PRIVACY_PATHS = new RegExp(
       '\\.github/workflows/(?:cla|loop|deploy)\\.yml',
       'content/extensions/[^/]+/profile\\.json',
       'tools/src/hub/(?:feed|github|claims)\\.ts',
-      'tools/src/loop/(?:vote|claims)\\.ts',
+      'tools/src/loop/(?:vote|claims|take)\\.ts',
       'docs/legal/(?:DATA_INVENTORY|LAW_MAP|privacy-accounts-draft)\\.md',
     ].join('|') +
     ')$',
