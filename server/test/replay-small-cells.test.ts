@@ -13,6 +13,7 @@
  * in old cells), and the next request is the crossing. Nothing after the crossing is placed by hand.
  */
 import { afterEach, beforeAll, describe, expect, test } from 'vitest';
+import { readFileSync } from 'node:fs';
 import type { IncomingMessage, Server } from 'node:http';
 
 import {
@@ -22,6 +23,7 @@ import {
   type Bundle,
   type LayoutEntry,
   type State,
+  adaptState,
   bagGrid,
   itemSize,
   newState,
@@ -31,7 +33,7 @@ import {
   step,
 } from '@game/kernel';
 
-import { REPLAY_BREAKS, checkAccount, createGameApi, crossesReplayBreak, listen, proveAccount, readsAsKernel, seedColumn, takeOpening, type AccountBooks } from '../src';
+import { REPLAY_BREAKS, checkAccount, createGameApi, crossesReplayBreak, listen, proveAccount, readsAsKernel, replayAccount, seedColumn, takeOpening, type AccountBooks, type LedgerRow, type LoggedAction, type PlayerRecord } from '../src';
 import { postScores } from '../src/boards.js';
 import { loadBundle } from '../../tools/test/helpers/world.js';
 import { MemoryStore, PLAYER, SEED, STARTS, Wire, LocalPhone, playOpening } from './support/phone.js';
@@ -70,6 +72,38 @@ function booksOf(store: MemoryStore, over: Partial<AccountBooks> = {}): AccountB
 async function post(base: string, path: string, body: unknown): Promise<Response> {
   return fetch(`${base}${path}`, { method: 'POST', headers: { authorization: 'Bearer test', 'content-type': 'application/json' }, body: JSON.stringify(body) });
 }
+
+
+/**
+ * What the kernel of before the halving (0.52.0, commit ae0059a55) made, kept as files: not copies of today's output with
+ * a unit taken out, but the old kernel's own answers. `old-opening-kernel-0.52.0.json` is one opening played twice by that
+ * kernel, in which the bag fills (all 12 cells of the old 4 x 3 grid) and one pickup is cut short (3 berries on the ground,
+ * 2 fit): once as a phone plays it (the opening log a phone uploads and the state it ends on) and once through a server of
+ * that kernel (the stored record, the action log and the gold ledger). `old-steps-kernel-0.52.0.json` holds the steps no
+ * opening can reach (a pack needs a fall, a dressing a kill), each as a state before, an action, a tick and the state the
+ * old kernel itself reached. The seed (2026) and the name are made up; no player's data.
+ */
+interface OldOpening {
+  madeBy: string;
+  phoneNotes: Record<string, unknown>;
+  accountNotes: Record<string, unknown>;
+  phone: { seed: typeof SEED; log: { a: Action; tick: number }[]; state: string };
+  account: { seed: typeof SEED; record: PlayerRecord; actionLog: LoggedAction[]; goldLedger: LedgerRow[] };
+}
+interface OldStep {
+  name: string;
+  what: string;
+  action: Action;
+  tick: number;
+  before: string;
+  after: string;
+  track: string[];
+}
+const OLD_OPENING = JSON.parse(readFileSync(new URL('./fixtures/old-opening-kernel-0.52.0.json', import.meta.url), 'utf8')) as OldOpening;
+const OLD_STEPS = (JSON.parse(readFileSync(new URL('./fixtures/old-steps-kernel-0.52.0.json', import.meta.url), 'utf8')) as { madeBy: string; steps: OldStep[] }).steps;
+const BERRY = 'core/berry';
+const unitsOf = (state: State, item: string): number => state.player.bag[item] ?? 0;
+const berriesOnGround = (state: State): number => Object.values(state.player.ground ?? {}).reduce((n, pile) => n + (pile[BERRY] ?? 0), 0);
 
 /** The bag as a player of kernel 0.52.0 had arranged it: one thing to an old cell, in the old 4 x 3 grid, a few cells apart. */
 function oldArrangement(state: State): LayoutEntry[] {
@@ -482,17 +516,23 @@ describe('what the layout can change', () => {
 });
 
 describe('a phone opening from before the crossing', () => {
-  /** A real opening played on the phone's kernel, its state text as a phone of kernel 0.52.0 would have sent it: the labels and the bag's cells of the old world. */
+  /** The opening kernel 0.52.0 played on a phone: its log and the state text it ended on, exactly as that kernel wrote them. */
   async function oldPhoneUpload(): Promise<{ seed: typeof SEED; log: { a: Action; tick: number }[]; state: string }> {
-    const phone = new LocalPhone(bundle, SEED);
-    await playOpening(phone, STARTS[2]);
-    const upload = phone.upload();
-    const written = JSON.parse(upload.state) as State;
-    written.kernel = '0.52.0';
-    written.content = 'an-older-world';
-    written.player.layout = oldArrangement(written);
-    return { ...upload, seed: SEED, state: serialize(written) };
+    return structuredClone(OLD_OPENING.phone);
   }
+
+  test('the fixture is the old kernel\'s own: kernel 0.52.0, the bag full in the old cells, a pickup cut short', () => {
+    const state = JSON.parse(OLD_OPENING.phone.state) as State;
+    expect(state.kernel).toBe('0.52.0');
+    expect(OLD_OPENING.madeBy).toContain('ae0059a55');
+    expect(OLD_OPENING.phoneNotes).toMatchObject({ grid: [4, 3], cellsUsedWhenFull: 12, pileBefore: 3, pileLeft: 1, berriesAfterPickup: 10 });
+    expect(OLD_OPENING.phoneNotes.pickupEvents).toEqual([{ e: 'gain', item: BERRY, qty: 2 }, { e: 'bag_full', item: BERRY, qty: 1 }]);
+    // what that kernel left: ten berries in the bag and one on the ground
+    expect(unitsOf(state, BERRY)).toBe(10);
+    expect(berriesOnGround(state)).toBe(1);
+    expect(state.player.layout!.every((entry) => entry.at[0] < 4 && entry.at[1] < 3), 'everything sits inside the 4 x 3 grid').toBe(true);
+    expect(OLD_OPENING.phone.log.length).toBe(OLD_OPENING.phoneNotes.cutShortRow);
+  });
 
   test('an opening played on kernel 0.52.0 is kept, and the state kept is the replay\'s own: today\'s kernel and layout, not the phone\'s', async () => {
     const upload = await oldPhoneUpload();
@@ -503,6 +543,12 @@ describe('a phone opening from before the crossing', () => {
     expect(taken.record.state.kernel).toBe(KERNEL_VERSION);
     expect(taken.record.state.content).toBe(bundle.tag);
     expect(taken.record.state.player.layout).not.toEqual((JSON.parse(upload.state) as State).player.layout);
+    // this log's pickup (3 berries, room for 2) is cut short the same under today's cells: the berries' cell is a whole old cell either way
+    const old = JSON.parse(upload.state) as State;
+    expect(unitsOf(taken.record.state, BERRY)).toBe(unitsOf(old, BERRY));
+    expect(berriesOnGround(taken.record.state)).toBe(berriesOnGround(old));
+    // and what the phone had in the bag is what the replay holds, on a layout that is not the phone's
+    expect(taken.record.state.player.bag).toEqual(old.player.bag);
   });
 
   test('the phone\'s copy decides nothing: a copy that holds less than the replay (an old full bag cut a step short) or more is kept as the replay\'s own state', async () => {
@@ -561,4 +607,144 @@ describe('a phone opening from before the crossing', () => {
     written.player.layout = oldArrangement(written);
     expect(takeOpening(bundle, { ...upload, state: serialize(written) }, SEED, 0).kept).toBe(false);
   });
+});
+
+describe('an account a server of kernel 0.52.0 kept: its own books, played by the real opening', () => {
+  /** The stored record, the action log and the gold ledger exactly as the old server left them, served by today's API. */
+  async function oldServerAccount(): Promise<OldAccount> {
+    const clock = { now: OLD_OPENING.account.record.acceptedAt };
+    const store = new MemoryStore(bundle, newState(bundle, SEED), clock.now);
+    store.record = structuredClone(OLD_OPENING.account.record);
+    store.actionLog = structuredClone(OLD_OPENING.account.actionLog);
+    store.goldLedger = structuredClone(OLD_OPENING.account.goldLedger);
+    server = createGameApi({
+      bundle,
+      store,
+      now: () => clock.now,
+      resolvePlayerId: async (request: IncomingMessage) => (request.headers.authorization === 'Bearer test' ? PLAYER : undefined),
+    });
+    const address = await listen(server, 0);
+    return { store, base: `http://127.0.0.1:${address.port}`, clock, before: store.actionLog.length };
+  }
+
+  test('the books are the old kernel\'s: kernel 0.52.0, the bag full in the old cells, the pickup cut short, and a ledger that sums to the purse', () => {
+    const { record, actionLog, goldLedger } = OLD_OPENING.account;
+    expect(record.state.kernel).toBe('0.52.0');
+    expect(OLD_OPENING.accountNotes).toMatchObject({ grid: [4, 3], cellsUsedWhenFull: 12, pileBefore: 3, pileLeft: 1, berriesAfterPickup: 10 });
+    expect(unitsOf(record.state, BERRY)).toBe(10);
+    expect(berriesOnGround(record.state)).toBe(1);
+    expect((actionLog[actionLog.length - 1]!.action as Action).t).toBe('pickup');
+    expect(goldLedger.reduce((n, row) => n + row.deltaMg, 0)).toBe(record.state.player.gold);
+  });
+
+  test('without a crossing row the old books are not proved: the stored state is a 0.52.0 one, and the replay is today\'s', () => {
+    const proof = proveAccount(bundle, { seed: SEED, log: OLD_OPENING.account.actionLog, state: OLD_OPENING.account.record.state, ledger: OLD_OPENING.account.goldLedger });
+    expect(proof.problems.join('\n')).toContain('the replay does not land on the stored state');
+  });
+
+  test('it crosses on its first read: one adapt row holding the state the old server held, and the proof restarts there and passes', async () => {
+    const account = await oldServerAccount();
+    await crossAndPlayOn(account);
+    const row = account.store.actionLog[account.before]!.action as Record<string, unknown>;
+    expect(row).toMatchObject({ kind: 'adapt', fromKernel: '0.52.0', toKernel: KERNEL_VERSION, to: bundle.tag });
+    // the crossing keeps what the old kernel left: ten berries and the one on the ground
+    expect(unitsOf(account.store.record.state, BERRY)).toBe(10);
+    expect(berriesOnGround(account.store.record.state)).toBe(1);
+    const proof = proveAccount(bundle, booksOf(account.store, { seed: SEED }));
+    expect(proof.problems).toEqual([]);
+    expect(proof.provedFrom).toMatchObject({ seq: account.store.actionLog[account.before]!.seq, skipped: account.before });
+  });
+
+  test('the player goes on from the cut-short state: a berry put down and picked up again is cut short under today\'s cells too, and the whole log proves', async () => {
+    const account = await oldServerAccount();
+    await crossAndPlayOn(account);
+    const { store, base, clock } = account;
+    const wire = new Wire(bundle, base, publicState(store.record.state), clock);
+    wire.version = store.record.version;
+    const at = store.record.state.player.at;
+    await wire.act({ t: 'drop', item: BERRY, qty: 1, at });
+    expect(unitsOf(store.record.state, BERRY)).toBe(9);
+    await wire.act({ t: 'pickup', item: BERRY, at });
+    expect(unitsOf(store.record.state, BERRY)).toBe(10);
+    expect(berriesOnGround(store.record.state)).toBe(1);
+    expect(proveAccount(bundle, booksOf(store, { seed: SEED })).problems).toEqual([]);
+  });
+
+  test('a forged item or forged gold in the stored state of that account is a finding', async () => {
+    const account = await oldServerAccount();
+    await crossAndPlayOn(account);
+    const books = booksOf(account.store, { seed: SEED });
+    const richer = structuredClone(books.state);
+    richer.player.bag[BERRY] = unitsOf(richer, BERRY) + 1;
+    expect(proveAccount(bundle, { ...books, state: richer }).problems.length).toBeGreaterThan(0);
+    const gold = structuredClone(books.state);
+    gold.player.gold += 1000;
+    expect(proveAccount(bundle, { ...books, state: gold }).problems.length).toBeGreaterThan(0);
+  });
+});
+
+describe('the steps the old bag cut short: a state before, an action, a tick and the old kernel\'s own after-state', () => {
+  /** What a state holds of one thing: in the bag, on the ground of its tile, in the pack. */
+  const held = (state: State, item: string): number =>
+    unitsOf(state, item)
+    + Object.values(state.player.ground ?? {}).reduce((n, pile) => n + (pile[item] ?? 0), 0)
+    + (state.player.packs ?? []).reduce((n, pack) => n + (pack.items[item] ?? 0), 0);
+
+  test('the four steps are the old kernel\'s own: kernel 0.52.0 before and after, laid out in the old 4 x 3 cells', () => {
+    expect(OLD_STEPS.map((fx) => fx.name)).toEqual(['pickup', 'takepack', 'takepack-two-kinds', 'dress']);
+    for (const fx of OLD_STEPS) {
+      const before = JSON.parse(fx.before) as State;
+      const after = JSON.parse(fx.after) as State;
+      expect([before.kernel, after.kernel], fx.name).toEqual(['0.52.0', '0.52.0']);
+      expect(after.player.layout!.every((entry) => entry.at[0] < 4 && entry.at[1] < 3), fx.name).toBe(true);
+      expect(fx.track.length, fx.name).toBeGreaterThan(0);
+    }
+  });
+
+  for (const fx of OLD_STEPS) {
+    test(`${fx.name}: from the same state today's rules put more in the bag than the old kernel did, never less, and nothing is lost`, () => {
+      const before = JSON.parse(fx.before) as State;
+      const oldAfter = JSON.parse(fx.after) as State;
+      const brought = adaptState(bundle, before)!;
+      const played = step(bundle, brought, fx.action, fx.tick, { validateTravel: true });
+      if (!played.ok) throw new Error(`${fx.name}: today's rules refuse the step: ${played.error}`);
+      let more = 0;
+      for (const item of fx.track) {
+        expect(unitsOf(played.state, item), `${fx.name}: ${item} in the bag`).toBeGreaterThanOrEqual(unitsOf(oldAfter, item));
+        // every unit is somewhere: the step moves things, it does not make or lose them
+        expect(held(played.state, item), `${fx.name}: ${item} held`).toBe(held(oldAfter, item));
+        more += unitsOf(played.state, item) - unitsOf(oldAfter, item);
+      }
+      expect(more, `${fx.name}: the old bag cut this step short, so today's bag holds more of what it was offered`).toBeGreaterThan(0);
+    });
+
+    test(`${fx.name}: the account the old server stored after that step crosses on its next read and proves from the crossing; a replay from the start of the same log cannot`, async () => {
+      const after = JSON.parse(fx.after) as State;
+      const clock = { now: 1_000_000 + after.tick };
+      const store = new MemoryStore(bundle, newState(bundle, SEED), clock.now);
+      store.record = { ...store.record, state: after, version: 2, acceptedAt: clock.now, movementAt: after.tick };
+      store.actionLog = [
+        { seq: 1, action: { t: 'start', starter: 'core/explorer', name: after.player.name }, tick: 0 },
+        { seq: 2, action: fx.action, tick: fx.tick },
+      ];
+      // the purse of the real run these states were taken from, and the grants that paid it
+      store.goldLedger = structuredClone(OLD_OPENING.account.goldLedger);
+      server = createGameApi({
+        bundle,
+        store,
+        now: () => clock.now,
+        resolvePlayerId: async (request: IncomingMessage) => (request.headers.authorization === 'Bearer test' ? PLAYER : undefined),
+      });
+      const address = await listen(server, 0);
+      const account: OldAccount = { store, base: `http://127.0.0.1:${address.port}`, clock, before: 2 };
+      // the old rows are the old kernel's: a replay of them from the start does not play (the step's own pile, pack or carcass is not in a fresh game)
+      expect(replayAccount(bundle, SEED, store.actionLog).ok, `${fx.name}: the old rows play from the start`).toBe(false);
+      await crossAndPlayOn(account);
+      const proof = proveAccount(bundle, booksOf(store, { seed: SEED }));
+      expect(proof.problems).toEqual([]);
+      expect(proof.provedFrom).toMatchObject({ seq: 3, skipped: 2 });
+      // what the crossing row holds is the old kernel's own after-state brought to today's content, so the stored state is not another one
+      expect(held(store.record.state, fx.track[0]!)).toBe(held(after, fx.track[0]!));
+    });
+  }
 });

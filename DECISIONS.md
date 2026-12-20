@@ -7203,7 +7203,7 @@ Measured, town, order A B B A: fill ms a frame 4.64, 2.61, 3.08, 7.05 (the last 
 ## 2026-12-19 ✅ An account that crossed the halving of the cells is proved from its crossing row (public #1255)
 - **Chosen (the manager):** the server writes each crossing of a kernel on a short list (today 0.53.0) as one adapt row that holds the state (no seed, no name). `proveAccount` restarts there, says from which row, and leaves earlier rows unplayed; their gold must sum to the row's.
 - **Why:** a bag full in the old cells took less than now, so a replay from the start cannot land; a layout alone in the row was tried first and left the cut-short steps.
-- **Not repaired:** staging accounts that crossed under the first 0.53.0 build carry a row with no state, are not proved and are not repaired; they were not counted.
+- **Not repaired:** staging accounts that crossed under the first 0.53.0 build carry a row with no state, are not proved and are not repaired; they were not counted. The live game has none to repair: the manager read the scripts of the public play page on 20.12 at 06:02 and found neither the sign-up call nor its "Back to the demo" line, so progress there is browser-only and only the staging box holds accounts.
 - **Phone:** an upload from before 0.53.0 must replay legally; the state kept is the replay's own.
 - **Retry when:** another rule change breaks old rows: the same row. Model: Sonnet 5.5 · Tree: none.
 ## 2026-12-19 ✅ Item pictures wave 2: leather, grilled fish, mushroom skewer, key, long bone, river fish (public #1532)
