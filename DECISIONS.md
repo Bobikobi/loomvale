@@ -7116,9 +7116,9 @@ The first oak ([19,13]) was never felled on the painted ground: the walker stops
 - **Why not, 2:** the fog inside the grade saves only the fog's own blend over the view, 1.2-1.5 Mcycles at most (estimate; the bar is 1.5), and the card's 8-bit rounding between the two would have to be copied, so an equal picture cannot be promised.
 - **Retry when:** `hold=nofog` less `hold=fogflat` (the fog without its noise) reads 1.5 Mcycles or more at camp-night. Model: Opus 5.5.
 ## 2026-12-19 ✅ The lit fog works out its noise only where it can show (speed sweep)
-- **Was:** 12 of the fog shader's 15 texture reads a pixel, over the whole view, also where the result is multiplied by 0: from 10:30 to 13:00 the valley's fog density is 0, and at every other foggy hour the clearing round her is 22% of the view (computed on the recorded walks).
-- **Now:** the noise stands under `if (grad * open > 0.0)`; `hold=fullnoise` is the old way in the same build.
-- **Same picture:** by the shader's own sums (`fog-skip.test.ts`) and by `pixel:compare` against `fullnoise`: 0 px on five stills and a 75-frame walk at 18:30; camp at night 63 px on one frame, which three controls show by themselves. **Open:** the saving, timed at night; the camp gains little.
+- **Was:** 12 of the fog shader's 15 texture reads a pixel, over the whole view, also where the result is multiplied by 0: from 10:30 to 13:00 the valley's fog density is 0 and at other foggy hours the clearing round her is 22% of the view.
+- **Now:** the noise stands under `if (grad * open > 0.0)`; `hold=fullnoise` is the old way.
+- **Same picture:** `fog-skip.test.ts`, and `pixel:compare` against `fullnoise`: 0 px on five stills and a 75-frame walk; camp at night 63 px on one frame, as its controls. **Saves**, timed 19.12 at noon: 0.81 Mcycles a frame in town, about 6%; none shown in the meadow.
 - **Retry when:** the fog gets a density at noon: then only the clearing is saved. Model: Opus 5.5.
 ## 2026-12-19 ✅ A quad that draws nothing still darkens under ADD: Phaser 4.2.1 blends ADD as (ONE, DST_ALPHA) (still water, #1484)
 - **Found:** town night, the still water cut to its wet rectangles against the whole-unit quads: 43 px (at most 5 levels) at the frame's last columns. The old whole quad of a dry cell, `vec4(0)`, gives `0 + dst * dstAlpha`; where the framebuffer alpha is under 1 it darkens. With `hold=nowater` in both, 0 px; hiding only that unit's lights quad, 0 px.
@@ -7155,6 +7155,17 @@ Measured, town, order A B B A: fill ms a frame 4.64, 2.61, 3.08, 7.05 (the last 
 - **Result:** lit share inside the shadow's outline (flicker +-5 points), below a fire: off 0 / b 38 / c 51 %; at its left: 0 / 13 / 6 %. Neither reads as holes.
 - **Why:** the night shadow is a small patch taken out of the pool, about 1/3 tile even beside a ground fire, not a long cast shadow.
 - **Retry when:** a long cast shadow from a near flame exists. Tag `attempt/2026-12-skeleton-shadow-holes`. Model: Sonnet 5.5.
+## 2026-12-20 ❌ A night shadow cast for less work, and more of the made ones kept, is not landed: no saving holds on the timed run (track #1204, #1520)
+- **Tried:** a cast 0.42 -> 0.25 ms offline and the made shadows kept in more places; pixels town night 0 px, camp with a fire 24 px in the first frame (develop against itself also up to 24).
+- **Result:** timed run 19-20.12, 3 runs each, main p50: woods 16.5-17.8 ms base, 18.2-19.2 change (runs apart, slower); camp and town 0.3 saved, inside the spread.
+- **Why (hypothesis):** the change runs sat at a lower GPU clock (1183-1233 against 1283 MHz) with the same Mcycles, and a GPU-bound frame's main time follows the GPU: the slowdown is not proven to be the code.
+- **Retry when:** the cast counters (`herCast`, `herReuse`, `shadeMs`) are read in the rig and fall where main minus GPU does not worsen, or the casts move to the GPU. Tag `attempt/2026-12-night-cast-cost`. Model: Sonnet 5.5.
+
+## 2026-12-19 ✅ A body's outline, its shadow's key and its texture stay while only what stands in front of it moves (speed sweep)
+- **Tried:** the night pool's key for a body's raster and shadows held its covers, so whoever passed in front of a tree had its outline laid again and the light's box filled again. The key without the covers (`keyHead`) now holds for the raster, the shadow and the slot.
+- **Result:** counted before the change, camp walk by day: 2.0 of 4.1 rasters and 0.3 light boxes a frame were made again the same, at most 1.1 ms. `pool-outline-kept.test.ts`: 39 frames equal to a pool that kept nothing.
+- **Why:** the cause is proven; the saving is an estimate until a timed night run.
+- **Retry when:** a body's raster comes to read its covers. Model: Opus 5.5. Link: #1518.
 ## 2026-12-19 ✅ Item pictures wave 1: eight new pictures, one picture serves several items only where it shows each (public #1532)
 - **Chosen:** herb stew, old coin, pottery shard, trowel redrawn on the Codex route; log and mushroom mended (grey slab and orphan ink removed, drawing pixels untouched); new raw meat (hare, roe, wolf meat) and hare hide (hide, fur of the three animals).
 - **Kept:** `stew-scrap` stays for the two paper fragments and the garments waiting for wave 3; `mushroom-skewer` stays for the skewer and the grilled fish until wave 2. The key, amulet, picks and whole bowl keep sharing a coin, trowel and shard until wave 4 draws their own.
@@ -7204,3 +7215,19 @@ Retry when: the owner picks another stone height. Model: sonnet. Branch fix/plac
 - **Floor pick (owner, 19.12):** tiles for Pell's house (frame: sheets13, tiles left); boards kept as an option for other houses, in the drafts store.
 - **Why:** a drawn room reads at 1:1; the wall lands at 0.7 of the house's plaster after the day light.
 - **Retry when:** the room reads wrong at 1:1. Villagers do not use doors yet. Model: Sonnet 5.5 · Tree: none.
+
+## 2026-12-20 ✅ A sprite may name eight ramps, not six (townsfolk lane, public #1523)
+- Pell is drawn in seven own ramps (coat, hair, skin, shirt, sash, trousers, boots), one a part, as the owner-accepted look; the cap of six (#1552) refused her sheets. Boots and trousers stay two ramps; the cap is 8 so the next figure with one more part does not stop on the same line.
+- Nothing in `game/src` or `tools/src` counts on six; `kit:gen` (`gen.ts`) and the anim sheets (`MAX_RAMPS`) keep their own cap of four. Test: eight pass, nine are refused (`tools/test/kit-ramp-cap.test.ts`). Model: Sonnet 5.5 · Tree: none.
+## 2026-12-20 ✅ The painted walls and their shade are drawn only where there is wall; the ground stays blended (speed sweep)
+- **Was:** each unit drew its walls and their shade as two pictures of the unit's size, though wall fills 0.79% of the valley.
+- **Now:** both are cropped to ten rectangles (`valley-v1.walls.json`, `pnpm painted:walls`); `hold=fullwalls` is the old way in the same build.
+- **Saves**, Mcycles a frame (19.12, 3 runs a side): camp at night 2.23, meadow 1.74, town 1.23. The runs never overlap. The ms are unclear: 0.67, 1.24, -0.25, the GPU's clock moved.
+- **Dropped:** the ground drawn with blending off: 0.79 at the camp, -0.41 in the meadow, -0.03 in town, so no gain shown for an engine workaround.
+- **Retry when:** a unit is mostly wall (then whole units cost the same). Model: Opus 5.5. Link: #1497.
+
+## 2026-12-20 ❌ The lit fog at half detail, or in rectangles, is not built (speed sweep)
+- **Tried:** the fog worked out once per art pixel and laid over the view (`hold=halffog`, #1508), by reading and a test, never in a browser; the rectangles only on paper.
+- **Result:** timed 19.12 after #1504, the whole fog taken away (`hold=nofog`) saves 1.54 Mcycles a frame in the noon meadow and 0.02 in town. The bar is 1.5, and either way saves only a part. The estimate for half detail at the camp was 1.2 to 1.4.
+- **Why:** laying the fog over the view costs about as much as before. This is a reading, not a measurement; the camp's fog was not timed that night.
+- **Retry when:** the fog costs over 3 Mcycles in a scene. Tag `attempt/2026-12-half-fog`. Model: Opus 5.5. Link: #1508.

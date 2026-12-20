@@ -8,6 +8,7 @@
  * and the water drawn by its own shader. Nothing is lit in advance. Moving things are never painted: wind leans the pieces, the
  * figure and the animal walk on the walk map.
  *
+ * `hold=fullwalls` draws a streamed land's walls and their shade a whole unit at a time again, as before wall-rects.ts, for a measure of both in one build.
  * `hold=wholelights` makes and draws the night's light pictures over the whole view again, with light in them or not (light-box.ts), for a measure.
  * `hold=fullnoise` works the lit fog's noise out over the whole view again, as before fog-skip.ts, for a measure of both in one build.
  * `hold=noground`, `nowalls`, `noframe`, `nopoolpasses` and `nohourshade` take one layer that covers the view away, for a measure (hold-levers.ts says what each removes).
@@ -78,6 +79,7 @@ import { FrontCut, frontStats } from './painted-front';
 import { OccIndex, footingRow, rowsAbove, stripDepth, type Footings, type Occluders } from './painted-occlude';
 import type { WorldScene } from './scenes/world';
 import { StillWater, type StillBaked } from './waterstill-layers';
+import { type WaterReach, reachOf, unitRects } from './water-rects';
 import { inflateBlob } from './baked';
 import { BROWSER_EARLY, EarlyImages } from './early-fetch';
 import { PaintedStream, STREAM, layerKey, type StreamLayerMeta, type StreamUnitMeta, type WindSheets } from './painted-stream';
@@ -86,6 +88,7 @@ import { GROUND_COVER, castPad, flatNormals, inReach, leanBoxOf, leanCopy, leanO
 export { GROUND_COVER, leanOf };
 import { FOG_BURN, FOG_EVEN, FOG_FORM, FOG_HOLLOW, burnOf, fogSkyOf, lownessOf } from './fogform';
 import { distanceTo } from './waterfield';
+import { SHADE_REACH, type PxRect, type WallRects, parseWalls, wallCuts } from './wall-rects';
 import { linkOf, piecesOf, walkableCell } from './painted-link';
 import { CANOPY, COVER, CoverLink, coverAt, coverBake, coverBakeSteps, coverDeep, coverKey, coverMasks, isMassPiece, type CoverMasks, type CoverPost } from './painted-cover';
 import { CONTACT_AIM_L, FIGURE_ART_H, PAINTED_SCREEN_PX_PER_ART_PX, SOLE_BELOW_BOTTOM, standSole, aimAlpha, paintedCameraZoom, phoneCameraZoom, bottomRow, easeAlpha, feetOffset, lstar, median } from './contact.js';
@@ -1156,13 +1159,17 @@ export class PaintedMount {
   private warmPool?: CtxPool;
   private warmHeld: { release(): void }[] = [];
   /** a streamed land's wall shade per unit (stepWallShade), its canvases, and the units whose shade waits */
-  private shadeImgs = new Map<string, Phaser.GameObjects.Image>();
+  /** a streamed unit's wall shade: an image for each rectangle that holds some (wall-rects.ts) */
+  private shadeImgs = new Map<string, Phaser.GameObjects.Image[]>();
   private shadeCanvas = new Map<string, HTMLCanvasElement>();
+  private walls?: WallRects;
   private shadeQueue: { unit: StreamUnitMeta; on: boolean; first?: boolean }[] = [];
   /** when the streamed land's standing unit was first seen lit (settled()) */
   private litSince?: number;
   /** a streamed land's still water: 'off' until settled, 'loading' while its baked textures come, then 'on' (the StillWater with a quad pair per resident unit) */
   private stillState: 'off' | 'loading' | 'on' | 'none' = 'off';
+  /** what the still water's shader can write, read once from the baked field when it loads (water-rects.ts): the units' quads are cut to it. Undefined while the field is not read, or under `hold=fullwater`: a unit then gets its whole rectangle as before */
+  private waterReach?: WaterReach;
   /** per unit (`ux,uy`): its shadow copy for the water (canvas texture) and whether its tone is in */
   private waterUnits = new Map<string, { unit: StreamUnitMeta; shade: Phaser.Textures.CanvasTexture; tone: 'loading' | 'in' }>();
   private waterShadeAt = -1;
@@ -1187,7 +1194,8 @@ export class PaintedMount {
   /** per streamed layer key whose texture is being laid by bands: the bitmap, its texture's storage, the bands' rows and their cut bitmaps once made, and the next band */
   private bandJobs = new Map<string, { gen: Generator<void, boolean, void>; layer: StreamLayerMeta; unit: StreamUnitMeta; flipped: ImageBitmap }>();
   /** per unit key, the ground and walls images laid for it */
-  private unitImgs = new Map<string, Phaser.GameObjects.Image>();
+  /** a streamed unit's ground (one image) and its walls (an image for each rectangle that holds wall, none in a unit without: wall-rects.ts) */
+  private unitImgs = new Map<string, Phaser.GameObjects.Image[]>();
   /** the land's occluders (painted-occlude.ts), read beside the scene; absent for a land that has none or with `?noocc` */
   private occ?: OccIndex<StreamUnitMeta>;
   /** which pieces lie along the ground or are sunk into it (painted-rests.ts), read beside the occluders */
@@ -1962,12 +1970,21 @@ export class PaintedMount {
       return;
     }
     if (layer.name === 'ground' || layer.name === 'walls') {
-      const im = w.add.image(x + unit.x / ART, y + unit.y / ART, key).setOrigin(0).setScale(1 / ART).setDepth(layer.name === 'ground' ? 0.5 : 0.55).setLighting(true);
-      im.setVisible(drawn(true, this.hold, layer.name === 'ground' ? 'ground' : 'walls'));
-      w.noCast.add(im);
-      if (layer.name === 'ground') this.startGrass(key, unit, im);
-      this.unitImgs.set(key, im);
-      if (layer.name === 'walls') this.shadeQueue.push({ unit, on: true, first: true });
+      const ground = layer.name === 'ground';
+      const image = (): Phaser.GameObjects.Image => {
+        const im = w.add.image(x + unit.x / ART, y + unit.y / ART, key).setOrigin(0).setScale(1 / ART).setDepth(ground ? 0.5 : 0.55).setLighting(true);
+        im.setVisible(drawn(true, this.hold, ground ? 'ground' : 'walls'));
+        w.noCast.add(im);
+        return im;
+      };
+      if (ground) {
+        const im = image();
+        this.startGrass(key, unit, im);
+        this.unitImgs.set(key, [im]);
+        return;
+      }
+      this.unitImgs.set(key, this.wallCuts(unit).map((r) => image().setCrop(r.x, r.y, r.w, r.h)));
+      this.shadeQueue.push({ unit, on: true, first: true });
       return;
     }
     if (layer.name !== 'objects') return;
@@ -1984,6 +2001,17 @@ export class PaintedMount {
     this.lipUnit(unit);
     this.alphaQueue.push(unit);
     this.litMinute = -1;
+  }
+
+  /** Where the land's walls are (a land without the file draws them and their shade a whole unit at a time). */
+  setWalls(raw: unknown): void {
+    this.walls = parseWalls(raw, this.scene.id);
+    if (raw && !this.walls) console.warn(`painted: ${this.scene.id}'s walls file was refused, whole units are drawn`);
+  }
+
+  /** The parts of a unit its walls and their shade are drawn in. */
+  private wallCuts(unit: StreamUnitMeta): PxRect[] {
+    return wallCuts(this.walls, unit, this.hold.has('fullwalls'));
   }
 
   /** The land's stand readings (a land without the file draws every piece whole). */
@@ -2507,7 +2535,7 @@ export class PaintedMount {
     job?.gen.return(false);
     job?.flipped.close();
     this.bandJobs.delete(key);
-    this.unitImgs.get(key)?.destroy();
+    for (const im of this.unitImgs.get(key) ?? []) im.destroy();
     this.unitImgs.delete(key);
     if (layer.name === 'walls') this.dropStrips(key);
     if (layer.name === 'objects') {
@@ -3144,13 +3172,16 @@ export class PaintedMount {
     const key = `painted:wall-shade@${unit.ux},${unit.uy}`;
     const old = this.shadeImgs.get(key);
     if (!on) {
-      old?.destroy();
+      for (const im of old ?? []) im.destroy();
       this.shadeImgs.delete(key);
       if (textures.exists(key)) textures.remove(key);
       return true;
     }
     if (!textures.exists(layerKey(unit, 'walls'))) return true;
-    const M = 8;
+    // no wall in the unit or near enough to shade it: no shade to bake, upload or draw, here or in a neighbour on its account
+    const cuts = this.wallCuts(unit);
+    if (!cuts.length) return true;
+    const M = SHADE_REACH - 1; // the cuts hold what the blur can reach, with one to spare
     const src = document.createElement('canvas');
     src.width = unit.w + 2 * M;
     src.height = unit.h + 2 * M;
@@ -3187,10 +3218,13 @@ export class PaintedMount {
     } else if (!this.textureOnce(key, c.width, c.height, true, c, (gl) => gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, gl.RGBA, gl.UNSIGNED_BYTE, c))) textures.addImage(key, c as unknown as HTMLImageElement);
     if (!old) {
       const [x, y] = this.origin;
-      const im = w.add.image(x + unit.x / ART, y + unit.y / ART, key).setOrigin(0).setScale(1 / ART).setDepth(0.53).setBlendMode(Phaser.BlendModes.MULTIPLY);
-      w.noCast.add(im);
-      this.shadeImgs.set(key, im);
-      this.lightShade(im);
+      const ims = cuts.map((r) => {
+        const im = w.add.image(x + unit.x / ART, y + unit.y / ART, key).setOrigin(0).setScale(1 / ART).setDepth(0.53).setBlendMode(Phaser.BlendModes.MULTIPLY).setCrop(r.x, r.y, r.w, r.h);
+        w.noCast.add(im);
+        this.lightShade(im);
+        return im;
+      });
+      this.shadeImgs.set(key, ims);
     }
     this.waterShadeAt = -1;
     if (UNIT_LOG.length < 400) UNIT_LOG.push([performance.now(), 'shade-done', `${unit.ux},${unit.uy}`]);
@@ -3200,6 +3234,25 @@ export class PaintedMount {
       if (this.shadeImgs.has(`painted:wall-shade@${u.ux},${u.uy}`)) this.shadeQueue.push({ unit: u, on: true });
     }
     return true;
+  }
+
+  /** The baked field's alpha read once, as the reach of the shader (water-rects.ts); undefined where the read fails, which leaves every unit its whole rectangle. */
+  private readWaterReach(field: ImageBitmap, grid: { w: number; h: number }): WaterReach | undefined {
+    try {
+      const c = document.createElement('canvas');
+      c.width = grid.w;
+      c.height = grid.h;
+      const ctx = c.getContext('2d', { willReadFrequently: true });
+      if (!ctx || field.width !== grid.w || field.height !== grid.h) return undefined;
+      ctx.drawImage(field, 0, 0);
+      const rgba = ctx.getImageData(0, 0, grid.w, grid.h).data;
+      const alpha = new Uint8Array(grid.w * grid.h);
+      for (let i = 0; i < alpha.length; i++) alpha[i] = rgba[i * 4 + 3]!;
+      return reachOf(this.scene, alpha, grid.w, grid.h, ART);
+    } catch (e) {
+      console.warn(`painted: the still water's reach was not read (${String(e)})`);
+      return undefined;
+    }
   }
 
   /**
@@ -3221,16 +3274,19 @@ export class PaintedMount {
       Promise.all(files.map((f) => BROWSER_EARLY.fetch(`${this.base}/${f}`).then((b) => this.decodeBoth(b))))
         .then((imgs) => this.later('still-load', () => {
           // canvas textures, as the mount's own bake makes them
+          if (!this.hold.has('fullwater')) this.waterReach = this.readWaterReach(imgs[0]![1], still.grid);
           [keys.fieldKey, keys.baseKey, keys.rampKey].forEach((k, i) => this.bitmapTex(k, imgs[i]!));
           const baked: StillBaked = { grid: still.grid, seam: still.seam, ...keys };
           const [x, y] = this.origin;
           this.still = new StillWater(this.world, x, y, this.scene, ART, () => this.waterTime, '', 2.6, () => !this.hold.has('flatwater'), () => this.hold.has('sunlane'), () => !this.hold.has('plainmarks'), () => this.hold.has('snow'), baked);
+          this.still.cell = !this.hold.has('nocellwater');
           if (this.lit) this.still.setHour(this.lit, this.hold.has('shadow') ? 0 : this.fadeOfWater);
           this.stillState = 'on';
         }, () => { this.stillState = 'none'; }))
         .catch((e: unknown) => {
           console.warn(`painted: the still water did not load (${String(e)})`);
           this.stillState = 'none';
+          this.waterReach = undefined;
         });
       return;
     }
@@ -3256,12 +3312,18 @@ export class PaintedMount {
       const wu = { unit: u, shade, tone: 'loading' as 'loading' | 'in' };
       this.waterUnits.set(k, wu);
       this.waterShadeAt = -1;
+      // the parts of the unit the shader can write: none = a dry unit (it keeps its shadows' copy, which the blades and the covers read, but gets no quad and no tone), absent = the whole unit
+      const rects = this.waterReach ? unitRects(this.waterReach, { x: u.x, y: u.y, w: u.w, h: u.h }, this.hold.has('waterquads1') ? 1 : 6) : undefined;
+      if (rects && !rects.length) {
+        wu.tone = 'in';
+        return;
+      }
       const toneFile = still.tone?.[ui];
       const toneKey = toneFile ? `painted:still-tone@${k}` : 'painted:still-white';
       const lay = (): void => {
         if (this.waterUnits.get(k) !== wu) return;
         wu.tone = 'in';
-        this.still?.addUnit(k, { x: u.x, y: u.y, w: u.w, h: u.h, plateKey: layerKey(u, 'ground'), toneKey, shadeKey: shade.key });
+        this.still?.addUnit(k, { x: u.x, y: u.y, w: u.w, h: u.h, plateKey: layerKey(u, 'ground'), toneKey, shadeKey: shade.key, rects });
       };
       if (!toneFile) {
         if (!textures.exists(toneKey)) {
@@ -4450,7 +4512,7 @@ export class PaintedMount {
     const crownSun = sunAt(table, minute);
     const crownRef = sunAt(table, NOON);
     this.woods?.light(tint, !this.hold.has('shadow'), crownSun.up ? crownSun : crownRef, crownRef);
-    for (const im of this.shadeImgs.values()) this.lightShade(im);
+    for (const ims of this.shadeImgs.values()) for (const im of ims) this.lightShade(im);
     // the water takes its hour from the world's table through the ground's own light: its noon look (the 13:00 row) times the flat ground's light now over the flat ground's light at 13:00, per
     // channel, so the water keeps its world's hue and follows the day exactly as the ground beside it (bar W1); at 13:00 the factor is 1 and the old look is untouched (bar W2)
     const noon = this.noonWater ?? (this.noonWater = litAt(this.rows, NOON, this.hold.has('twohours')));
@@ -6247,6 +6309,7 @@ export async function mountPainted(raw: Bundle, search: string): Promise<Painted
   // a land with no such file answers 404; any other failure says what it costs, or the lamps would go out with no word
   const sideFile = (name: string, lost: string): Promise<unknown> => read<unknown>(name).catch((e: unknown) => void (String(e).endsWith('answered 404') || console.warn(`painted: ${name} did not load, ${lost} (${String(e)})`)));
   const stand = sideFile('stand.json', 'houses cover by their one foot row');
+  const walls = sideFile('walls.json', 'the walls are drawn a whole unit at a time');
   // the painted lamps and panes come from these three
   const lampFile = (name: string): Promise<unknown> => sideFile(name, 'no painted lamps or panes');
   const pieces = lampFile('pieces.json');
@@ -6265,6 +6328,7 @@ export async function mountPainted(raw: Bundle, search: string): Promise<Painted
   mount.setBlocks(await blocks);
   mount.setEmitters(await pieces, await emitters, await openings);
   mount.setStand(await stand);
+  mount.setWalls(await walls);
   mount.setBlades(await blades);
   mount.setWoods(await woods);
   if (tiles && !q.has('late')) mount.early.want(earlyUnits(mount, tiles, base));
