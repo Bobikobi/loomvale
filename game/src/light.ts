@@ -219,14 +219,16 @@ export const OWN_LIGHT = { reach: 1, side: 2 } as const;
 export const GLASS = { gain: 1, core: 0.2 } as const;
 
 /**
- * The gain one pass gives per channel (0 to 1, the tint of each pass) for a flat ground of light `base` and a lamp at `strength` (0 to 1, the night's depth):
- * the pool's core takes the ground from `base` to `base + lamp x strength`, so the whole stack of `passes` passes must make that ratio: (1 + t)^passes.
+ * The gain one pass gives per channel (0 to 1, the tint of each pass) for a flat ground of light `base` and a lamp at `strength` (0 to 1, its hour's share):
+ * the pool's core takes the ground from `base` to `base + lamp x strength`, so the whole stack of `passes` passes must make that ratio: (1 + t)^passes. With `top`,
+ * never past `top` (the owner's bar of 20.12: the ground under a lamp never passes its noon brightness).
  */
-export function poolGain(base: readonly number[], strength: number, lamp: readonly number[] = PAINTED_POOL.lamp): [number, number, number] {
+export function poolGain(base: readonly number[], strength: number, lamp: readonly number[] = PAINTED_POOL.lamp, top?: readonly number[]): [number, number, number] {
   const out: [number, number, number] = [0, 0, 0];
   for (let c = 0; c < 3; c++) {
     const b = Math.max(0.02, base[c]!);
-    const ratio = (b + lamp[c]! * strength) / b;
+    // the core never lights the ground past `top` (the flat ground's light at noon): a lamp lit in a bright evening adds only what is left under it
+    const ratio = Math.min((b + lamp[c]! * strength) / b, top ? Math.max(1, top[c]! / b) : Infinity);
     out[c] = Math.min(1, ratio ** (1 / PAINTED_POOL.passes) - 1);
   }
   return out;
@@ -591,6 +593,15 @@ export const GATES: Readonly<Record<LightKind, { on: number; full: number; fade:
   window: { on: 17 * 60, full: 19 * 60, fade: 5 * 60, off: 7 * 60, from: 0.5 },
   fire: { on: 16 * 60 + 30, full: 18 * 60 + 30, fade: 5 * 60 + 30, off: 7 * 60 + 30, from: 0.5 },
 };
+
+/**
+ * How deep a light's pool is drawn, 0 to 1, before its share: a lamp, a lit window and a fire keep their own hours (GATES, carried in their share: lampLights, windowLights,
+ * houseWindowLights, world.ts fireLights), so a lamp whose glass is lit lays its pool from 17:00; the lights she holds follow the night (`night`, nightAt). Until 20.12 every
+ * pool was also multiplied by the night, so a lamp laid none before 19:00 and half at 20:00 (the owner's eye on the evening pair, 20.12).
+ */
+export function lightDepth(kind: PaintedLightKind, held: boolean | undefined, night: number): number {
+  return held !== true && (kind === 'lamp' || kind === 'window' || kind === 'fire') ? 1 : night;
+}
 
 /** How strongly a kind of light paints its pool at a minute of the day, 0 by day to 1 at night. */
 export function poolAt(minute: Minute, kind: LightKind): number {
