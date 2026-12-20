@@ -45,6 +45,7 @@ import { ruleValueIssues } from './decisions/rule-values';
 import { valleyOverlapIssues } from './valley-overlap';
 import { raceHeightIssues } from './art/race-height';
 import { checkInk } from './ink-check';
+import { checkSideReach } from './side-reach-check';
 import { checkObjectSizes } from './object-sizes-check';
 import { emissiveFileOf, emitterProblem, maskProblem } from './kit/emissive';
 import { mapClash, normalFileOf, normalProblem, normalsCover, paintedMapProblem, paintedSheetsOf, readNormalsLock, partnerOf } from './kit/normals';
@@ -113,6 +114,7 @@ export function runCheck(root?: string): CheckResult {
     issues.push(...checkKits(assembled));
     issues.push(...checkColors(assembled));
     issues.push(...checkInk(assembled));
+    issues.push(...checkSideReach(assembled));
     issues.push(...checkObjectSizes(b, assembled.origin));
     issues.push(...checkPlay(b, assembled.origin));
     issues.push(...checkRaces(b, assembled.origin));
