@@ -7272,11 +7272,10 @@ Retry when: the owner picks another stone height. Model: sonnet. Branch fix/plac
 - **Why:** measured. **Retry when:** re-lists a frame rise well above 1. Model: Sonnet 5.5. Link: branch perf/covers-relist.
 
 ## 2026-12-20 ✅ The covers read each near object once a gather, in a record shared by all its bodies (track #1204)
-- **Was:** every body of a gather (about 25 calls a frame) read every near object's getters again, about 9000 reads a frame (town walk 8979, camp 7139).
-- **Now:** one record per object (`NearRec`, reused across gathers by an epoch stamp, so no new garbage) holds the facts that do not depend on the body; the body's loop does the range tests and the old cover making on the few that pass. `hold=oldcovers` is the old loop in the same build. A record is valid inside one gather only; nothing in a gather changes a sprite's place, depth, visibility, alpha, blend, rotation or frame, and the unit test proves a change made between gathers is seen at the next gather.
-- **Proof so far (20.12, load 3 to 10, counters hold at any load):** `verifyCovers` on whole cover lists wrong 0 of 67220 (town walk) and 0 of 37739 (camp walk); bytes allocated a frame p50, mend against the old loop: town 1345 and 1344 kB against 1373 and 1279, camp 1968 and 1898 against 2137 and 2044 (inside the old loop's spread); pixel:compare against develop a and b 0 px, c 16 px on frame 0 where its own control reaches 44 px, unexplained 0. The milliseconds (casters from about 3 ms to under 1 ms) are NOT measured yet; they wait for a quiet slot.
-- **Open:** the two camp walks that ended "the walk to the anchor ended time" on 20.12 have an unknown cause. The guess that a lying log stands on the camp's anchor tile was wrong (the tile is free). The rig now picks its own free anchor tile and keeps one retry; the game is not touched for it.
-- **Retry when:** the casters stay above 1.5 ms. Model: Sonnet 5.5. Link: branch perf/covers-relist.
+- **Was:** every body of a gather (about 25 calls a frame) re-read every near object's getters: about 9000 reads a frame on the walk.
+- **Now:** one record per object, reused by an epoch stamp (no new garbage), holds what does not depend on the body; `hold=oldcovers` is the old loop. Wrong 0 of 67220 (town) and 37739 (camp); bytes a frame inside the old loop's spread; pixel:compare 0 px unexplained.
+- **Measured (PART 1):** casters ms and reads a frame: PENDING.
+- **Why:** proven by the counts above. **Retry when:** casters stay above 1.5 ms. Model: Sonnet 5.5. Link: #1588 (the camp walk failures, and the rest, are in its body).
 
 ## 2026-12-20 ✅ A legacy save's over-full bag at the crossing is not mended (public #1255)
 - **Found:** a save with no outfit piece (a legacy start, v0.1.0 to v0.1.7, last played on v0.1.10 or earlier) is regranted the outfit at the crossing: 88 of 48 half-cells with a full bag (48 things + 40 outfit). A race start, and any save loaded on v0.1.11 or later, crosses at 0 over.
