@@ -159,3 +159,45 @@ describe('hub-data: the developers\' home (#727, stage 1)', () => {
     expect(validateHubData(world)).toEqual([{ path: '/world/drawn', message: 'cannot be more than whole' }]);
   });
 });
+
+describe('hub-data: the task pool (#727, stage 2)', () => {
+  const free = { number: 12, title: 'Draw the well', url: 'https://github.com/mist/vale/issues/12', state: 'free' as const };
+  const taken = { number: 13, title: 'Name the lane', url: 'https://github.com/mist/vale/issues/13', state: 'taken' as const, until: '2026-12-28T10:00:00Z' };
+
+  it('still accepts a document built before the pool existed, and one with free and taken tasks', () => {
+    const doc = fixture();
+    expect(doc.tasks).toBeUndefined();
+    expect(validateHubData(doc)).toEqual([]);
+    doc.tasks = [free, taken];
+    expect(validateHubData(doc)).toEqual([]);
+  });
+
+  it('keeps no name of a person: a task has no holder field', () => {
+    const doc = fixture();
+    doc.tasks = [{ ...taken, holder: 'ada-l' } as unknown as (typeof doc.tasks)[number]];
+    expect(validateHubData(doc).length).toBeGreaterThan(0);
+  });
+
+  it('says when a hold ends only for a taken task', () => {
+    const doc = fixture();
+    doc.tasks = [{ ...free, until: '2026-12-28T10:00:00Z' }, { ...taken, until: undefined }];
+    expect(hubInvariants(doc).map((i) => i.path)).toEqual(['/tasks/0/until', '/tasks/1/until']);
+  });
+
+  it('lists a task once, by its issue number, and not at all when built without GitHub', () => {
+    const doc = fixture();
+    doc.tasks = [free, { ...free }];
+    expect(hubInvariants(doc).map((i) => i.path)).toEqual(['/tasks/1/number']);
+    const bare = fixture();
+    bare.sources.github = null;
+    bare.sources.vercel = null;
+    bare.requests = [];
+    bare.proposals = [];
+    bare.votes = [];
+    bare.reviewers = [];
+    bare.summary = null;
+    bare.feed = [];
+    bare.tasks = [free];
+    expect(validateHubData(bare)).toEqual([{ path: '/tasks', message: 'built without GitHub: the task pool must be empty' }]);
+  });
+});

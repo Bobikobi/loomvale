@@ -270,6 +270,22 @@ export const HubFeedItem = Type.Object(
   { additionalProperties: false, description: 'One open pull request: what people and the development team are making for the game, as it is on GitHub.' },
 );
 
+export const TASK_STATES = ['free', 'taken'] as const;
+export const HubTask = Type.Object(
+  {
+    number: GitHubNumber,
+    title: Title,
+    url: Url,
+    state: Type.Union(TASK_STATES.map((s) => Type.Literal(s)), { description: '"taken" while the loop\'s note on the issue holds (seven days from the comment or the holder\'s newest commit); "free" otherwise.' }),
+    until: Type.Optional(Iso),
+  },
+  {
+    additionalProperties: false,
+    description:
+      'One task of the pool: an open GitHub issue with the label `task` that no merged pull request into develop has closed (tools/src/hub/tasks.ts). It keys on the issue number. Who holds it is not here: the note on the issue names them, and a person\'s name is not copied into this public document.',
+  },
+);
+
 export const HubWorld = Type.Object(
   {
     drawn: Count,
@@ -419,6 +435,7 @@ export const HubData = Type.Object(
     summary: Type.Union([HubSummary, Type.Null()]),
     feed: Type.Optional(Type.Array(HubFeedItem, { description: 'Open pull requests, newest change first. Absent in documents built before the developers\' home.' })),
     gaps: Type.Optional(Type.Array(HubGap, { description: 'Every gap the three rules find on the content of the checkout.' })),
+    tasks: Type.Optional(Type.Array(HubTask, { description: 'The task pool read from GitHub issues, by issue number. Absent in documents built before the pool.' })),
     world: Type.Optional(HubWorld),
     parameters: HubParameters,
     players: Type.Union([HubPlayers, Type.Null()]),
@@ -440,6 +457,7 @@ export type HubRequest = Static<typeof HubRequest>;
 export type HubProposal = Static<typeof HubProposal>;
 export type HubGap = Static<typeof HubGap>;
 export type HubFeedItem = Static<typeof HubFeedItem>;
+export type HubTask = Static<typeof HubTask>;
 export type HubWorld = Static<typeof HubWorld>;
 export type HubVote = Static<typeof HubVote>;
 export type HubSummary = Static<typeof HubSummary>;
@@ -501,6 +519,13 @@ export function hubInvariants(doc: HubData): SchemaIssue[] {
     if (!empty) issues.push({ path: '/sources/github', message: 'built without GitHub: requests, proposals, votes, reviewers and summary must be empty' });
   }
   if (doc.sources.github === null && (doc.feed ?? []).length > 0) issues.push({ path: '/feed', message: 'built without GitHub: the feed must be empty' });
+  if (doc.sources.github === null && (doc.tasks ?? []).length > 0) issues.push({ path: '/tasks', message: 'built without GitHub: the task pool must be empty' });
+  const taskNumbers = new Set<number>();
+  (doc.tasks ?? []).forEach((t, i) => {
+    if (taskNumbers.has(t.number)) issues.push({ path: `/tasks/${i}/number`, message: 'a task appears once, by its issue number' });
+    taskNumbers.add(t.number);
+    if ((t.state === 'taken') !== (t.until !== undefined)) issues.push({ path: `/tasks/${i}/until`, message: 'a taken task has the time its hold ends, a free one has none' });
+  });
   if (doc.world && doc.world.drawn > doc.world.whole) issues.push({ path: '/world/drawn', message: 'cannot be more than whole' });
   if (doc.sources.vercel === null && doc.proposals.some((pr) => pr.preview !== undefined)) {
     issues.push({ path: '/sources/vercel', message: 'built without Vercel: no proposal may carry a preview' });
