@@ -204,7 +204,7 @@ export type GameEvent =
   | { e: 'fire'; id: string; until: number }
   /** a fire a `tend` step of an open quest keeps went out in the night it was keeping, so that night is lost: once per burn, at the first step at or after its `until` */
   | { e: 'fire_out'; id: string }
-  | { e: 'busy'; verb: string; ms: number }
+  | { e: 'busy'; verb: string; ms: number; tool?: string }
   | { e: 'nothing'; verb: string }
   /** a searchable was looked into: what it holds now, one item per row (empty: nothing here) */
   | { e: 'search'; spot: string; rows: string[] }
@@ -778,7 +778,7 @@ function gather(ctx: Ctx, nodeId: string, at: Tile): void {
     delete node.taken;
   } else node.taken = done + 1;
   s.nodes[nodeId] = node;
-  busy(ctx, 'gather', ms);
+  busy(ctx, 'gather', ms, tool ?? helper);
   gainXp(ctx, verb, unitShare(r.active_ms, r.yield, done));
 }
 
@@ -2187,9 +2187,9 @@ function duration(ctx: Ctx, baseMs: number, speed: number): number {
   return ms;
 }
 
-function busy(ctx: Ctx, verb: string, ms: number): void {
+function busy(ctx: Ctx, verb: string, ms: number, tool?: string): void {
   ctx.s.player.busyUntil = ctx.tick + ms;
-  ctx.events.push({ e: 'busy', verb, ms });
+  ctx.events.push({ e: 'busy', verb, ms, ...(tool === undefined ? {} : { tool }) });
 }
 
 function toolTier(ctx: Ctx, itemId: string): number {

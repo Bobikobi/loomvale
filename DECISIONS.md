@@ -7229,6 +7229,21 @@ Retry when: the owner picks another stone height. Model: sonnet. Branch fix/plac
 - **Why:** a drawn room reads at 1:1; the wall lands at 0.7 of the house's plaster after the day light.
 - **Retry when:** the room reads wrong at 1:1. Villagers do not use doors yet. Model: Sonnet 5.5 · Tree: none.
 
+## 2026-12-20 🔁 A cut hanging board answers the valley's gust (hanging-sign-swing-creak)
+- **Built:** an opt-in pivot for a separate board that swings downwind on the shared gust front in either facing. Its cast shadow holds the resting shape. Strong gust peaks can creak within six tiles, including just outside the view.
+- **Open:** the proposed five-degree cap and 2.4/s decay are for the owner to judge. Composite kit signs stay still until the art lane supplies the cut.
+- **Retry when:** an approved board is cut and placed for a clip. Model: gpt-6.2-sol (high). Tree: none: Ambient wind feedback leaves progression unchanged.
+## 2026-12-20 ✅ She nearly turns on the spot when the press is more than a quarter turn away (reversal-arc)
+- A moving wide turn eases to 5% over 80 ms, then rises over 88 ms with a 40 ms lead; a short retarget in the brake rises from the current share. Facing keeps its 60 ms steps. Turns from rest keep the December 13 rule.
+- A long arrival frame uses the incoming share until the final step, then recovery over the time left. Legs follow distance. Binding clears the turn and ramp.
+- At four frame lengths, eased reversals stay within 8 art px of the row and recover within 60 ms of develop's walk. `--mode turn-clip` compares develop, sharp and eased.
+- **Decision:** eased, as built (the owner left it to the manager, 20.12; the walk half turn drifted 0.44 tile sideways before, 0.05 after). **Open:** the turn at a run, judged by the manager once the new figure's run left/right is drawn. Model: gpt-6.2-sol (Codex).
+## 2026-12-20 ✅ Work clips can carry their action's tool on the existing hand track (tool-in-hand-overlay)
+- `hand_tool` pairs a lean and layer with each `hand` point. The gather reply names the item the kernel selected, including the pick or hammer that helped quarrying. Bare hands stay empty.
+- A clip drawing a tool follows the unit's session tick through a tab pause. The held sprite never counts as a cover of the painted night pool.
+- The picture turns around its declared grip at its lying size, the long side measured by `art:held`. Digging keeps its drawn shovel. The current sheets have no tool tracks.
+- **Retry when:** the first replacement figure has a work track. Size beside her, lean and finger overlap are open for the owner to see on the moving clip. **Model:** Codex gpt-6.2-sol, effort high.
+
 ## 2026-12-20 ✅ The server accepts `arrange` and `sort`: a strict shape, the kernel as the judge (public #1255)
 - **Found:** `isAction` had no case for either, so a signed-in player's every move in the bag window got a 400 and was undone; production v0.1.21 sends neither, so nobody saw it. Not a regression.
 - **Chosen:** `arrange` is two spots (two whole numbers each) and nothing else, `sort` is `t` alone. Whether a spot lies on the bag, and what stands there, stays the kernel's refusal (409). The same `/action` path, version, clock and body limit as any action. No rate limit of its own: `/action` has none for any action.
@@ -7256,7 +7271,17 @@ Retry when: the owner picks another stone height. Model: sonnet. Branch fix/plac
 - **Chosen:** nothing built. The player loses nothing and frees the bag by dropping things. Wearing the regranted outfit where the slot is free would leave replay of existing crossing rows unchanged.
 - **Retry when:** a report of it, or the outfit regrant in `adaptState` is touched anyway. Model: Sonnet 5.5 · Tree: none.
 
+## 2026-12-20 ✅ A guest's opening outlives a release: the phone keeps its log, the server also compares the copy with the adapted replay (public #1255)
+- **Found:** the phone let the log go when the content changed, and `adaptState` ends the outing and the chase, so a copy of a guest who had walked one tile never equalled the replay (measured: 0 tiles kept, 1 to 30 fresh).
+- **Chosen:** the log stays. `takeOpening` accepts a copy equal to the replay (`same`), naming a kernel the replay cannot cross (`break`), or equal to `adaptState(replay)` (`adapt`); the kept state is always the replay's own. The sign-up logs which compare passed or why not.
+- **Limit:** a release that changes what a step does (a node removed, a rule) lands fresh, with its reason.
+- **Retry when:** the fresh reason is frequent once accounts are open. Model: Sonnet 5.5 · Tree: none.
+
 ## 2026-12-20 ✅ A part of a piece may cast nothing (`cast: false`); a last casting row (`castFeet`) was tried and fails (yard pass)
 - **Tried first:** one row per piece (`castFeet`), the rows under it cast nothing. A yard fence drawn into the hut stands above any such row (posts span rows 93-149), so at the cut the fence was still the lowest thing: the contact line kept a dash under post 2.
 - **Chosen:** the stand file flags a part `cast: false`. Its pixels are left out of the noon mask and the night contact and shade reads, once where the alpha is read; drawn, lit and depth as ever. A piece with no flag reads the same bytes as before. The hut's fence takes it in #1574.
 - **Not built:** "feet = lowest row outside the parts" moves 11 pieces: 162, 307, 242, 167, 192, 314, 177, 67, 180, 224, 150. **Retry when:** the owner wants those re-read. Model: Sonnet 5.5. Link: #1581.
+## 2026-12-20 ❌ The new woman's side jog has the legs forward and no leg pushing off behind her; a reach check now runs on every side gait sheet (track #1196)
+- **Tried:** her 12-cell `human_jog_left`, redrawn from a pose rig. Gate (g) passed 7/7: it measures foot slip, not where the feet are. The owner saw the clip: "the legs are forward, it looks funny".
+- **Result (feet against the hip, share of body height):** new 0.33 ahead, 0.16 behind, no cell with a clear push-off, cells 1, 2, 7, 8 both feet ahead; shipped human jog 0.16 ahead, 0.22 behind. The elf's new jog cells (not installed) read 0.30 and 0.15.
+- **Why (proven):** the redraw is faithful (the rig itself reads 0.32 / 0.16); `rig2.py` plants the ankle symmetric about the hip and the toe reaches forward. **Retry when:** a pose rig whose stance comes from Jog_Fwd_Loop itself, or a Flow video take of her, passes `tools/src/side-reach-check.ts` (the rig round goes first, manager 20.12). Model: Claude Sonnet 5.5.
