@@ -7234,6 +7234,12 @@ Retry when: the owner picks another stone height. Model: sonnet. Branch fix/plac
 - A long arrival frame uses the incoming share until the final step, then samples recovery over the time left. Legs follow distance. Release eases from the current share. Binding clears the turn and ramp.
 - At four frame lengths, eased reversals stay within 8 art px of the row and recover within 60 ms of the develop walk. The clip build compares develop, sharp and eased.
 - **Retry when:** the owner has judged the clip. Model: gpt-6.2-sol (Codex).
+## 2026-12-20 ✅ Work clips can carry their action's tool on the existing hand track (tool-in-hand-overlay)
+- `hand_tool` pairs a lean and layer with each `hand` point. The gather reply names the item the kernel selected, including the pick or hammer that helped quarrying. Bare hands stay empty.
+- A clip drawing a tool follows the unit's session tick through a tab pause. The held sprite never counts as a cover of the painted night pool.
+- The picture turns around its declared grip at its lying size, the long side measured by `art:held`. Digging keeps its drawn shovel. The current sheets have no tool tracks.
+- **Retry when:** the first replacement figure has a work track. Size beside her, lean and finger overlap are open for the owner to see on the moving clip. **Model:** Codex gpt-6.2-sol, effort high.
+
 ## 2026-12-20 ✅ The server accepts `arrange` and `sort`: a strict shape, the kernel as the judge (public #1255)
 - **Found:** `isAction` had no case for either, so a signed-in player's every move in the bag window got a 400 and was undone; production v0.1.21 sends neither, so nobody saw it. Not a regression.
 - **Chosen:** `arrange` is two spots (two whole numbers each) and nothing else, `sort` is `t` alone. Whether a spot lies on the bag, and what stands there, stays the kernel's refusal (409). The same `/action` path, version, clock and body limit as any action. No rate limit of its own: `/action` has none for any action.
@@ -7260,3 +7266,14 @@ Retry when: the owner picks another stone height. Model: sonnet. Branch fix/plac
 - **Found:** a save with no outfit piece (a legacy start, v0.1.0 to v0.1.7, last played on v0.1.10 or earlier) is regranted the outfit at the crossing: 88 of 48 half-cells with a full bag (48 things + 40 outfit). A race start, and any save loaded on v0.1.11 or later, crosses at 0 over.
 - **Chosen:** nothing built. The player loses nothing and frees the bag by dropping things. Wearing the regranted outfit where the slot is free would leave replay of existing crossing rows unchanged.
 - **Retry when:** a report of it, or the outfit regrant in `adaptState` is touched anyway. Model: Sonnet 5.5 · Tree: none.
+
+## 2026-12-20 ✅ A guest's opening outlives a release: the phone keeps its log, the server also compares the copy with the adapted replay (public #1255)
+- **Found:** the phone let the log go when the content changed, and `adaptState` ends the outing and the chase, so a copy of a guest who had walked one tile never equalled the replay (measured: 0 tiles kept, 1 to 30 fresh).
+- **Chosen:** the log stays. `takeOpening` accepts a copy equal to the replay (`same`), naming a kernel the replay cannot cross (`break`), or equal to `adaptState(replay)` (`adapt`); the kept state is always the replay's own. The sign-up logs which compare passed or why not.
+- **Limit:** a release that changes what a step does (a node removed, a rule) lands fresh, with its reason.
+- **Retry when:** the fresh reason is frequent once accounts are open. Model: Sonnet 5.5 · Tree: none.
+
+## 2026-12-20 ✅ A part of a piece may cast nothing (`cast: false`); a last casting row (`castFeet`) was tried and fails (yard pass)
+- **Tried first:** one row per piece (`castFeet`), the rows under it cast nothing. A yard fence drawn into the hut stands above any such row (posts span rows 93-149), so at the cut the fence was still the lowest thing: the contact line kept a dash under post 2.
+- **Chosen:** the stand file flags a part `cast: false`. Its pixels are left out of the noon mask and the night contact and shade reads, once where the alpha is read; drawn, lit and depth as ever. A piece with no flag reads the same bytes as before. The hut's fence takes it in #1574.
+- **Not built:** "feet = lowest row outside the parts" moves 11 pieces: 162, 307, 242, 167, 192, 314, 177, 67, 180, 224, 150. **Retry when:** the owner wants those re-read. Model: Sonnet 5.5. Link: #1581.

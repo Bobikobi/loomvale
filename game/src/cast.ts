@@ -659,3 +659,14 @@ export function castsShadow(key: string): boolean {
   const name = key.split('/').pop() ?? key;
   return !FLAT_PROPS.has(variantBase(name));
 }
+
+/** A box of a piece, inclusive, in the piece's own px. */
+export type CastBox = readonly [number, number, number, number];
+
+/** A frame's solid bits with what lies inside the boxes taken out (parts that cast nothing); no boxes: the very same array. The frame's own bits are not touched. */
+export function clipCastless(solid: Uint8Array, w: number, h: number, boxes: readonly CastBox[]): Uint8Array {
+  if (boxes.length === 0) return solid;
+  const out = solid.slice();
+  for (const [x0, y0, x1, y1] of boxes) for (let y = Math.max(0, y0); y <= Math.min(h - 1, y1); y++) out.fill(0, y * w + Math.max(0, x0), y * w + Math.min(w - 1, x1) + 1);
+  return out;
+}
