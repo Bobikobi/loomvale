@@ -154,7 +154,8 @@ window.__tend = (() => {
       for (const [dx, dy] of [[0, 1], [1, 0], [-1, 0], [0, -1]]) {
         const x = p.x + dx, y = p.y + dy;
         // the kernel's feed asks the strict rule: a solid prop's tile (the V1 valley's sign beside the hearth) is no place to stand though the painted walk lets the body by
-        if (w.canWalk(s, x, y) && !b.map.props.some((q) => q.solid && x >= q.x && x < q.x + q.w && y >= q.y && y < q.y + q.h)) return [x, y];
+        // and a town tile: the grass pocket east of the hearth (14,3) is wild ground, where the night's warning box opens and holds the world (the sign that stood on it is gone, #1575)
+        if (b.map.legend[b.map.ground[y][x]]?.tag === 'town' && w.canWalk(s, x, y) && !b.map.props.some((q) => q.solid && x >= q.x && x < q.x + q.w && y >= q.y && y < q.y + q.h)) return [x, y];
       }
       throw new Error('no tile beside the hearth');
     },

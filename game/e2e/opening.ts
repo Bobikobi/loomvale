@@ -1325,10 +1325,10 @@ async function play(browser: Browser, url: string, run: Run): Promise<void> {
     await me.snap('ruin');
     await me.a();
     const sign = await me.talkThrough();
-    if (!sign.some((l) => l.includes('Awaiting restoration'))) throw new Error(`the ruin does not await restoration: ${sign.join(' / ')}`);
+    if (!sign.some((l) => l.includes('Dust and silence. This place is waiting for a reason to wake.'))) throw new Error(`the ruin does not say it waits for a reason to wake (the held slot core/town-edge, NAME_HELD): ${sign.join(' / ')}`);
     if (await page.eval<boolean>(`!!document.querySelector('.dialog-options button')`)) throw new Error('the ruin sign offers an option');
     await me.snap('ruin-sign');
-    log('read the ruin sign: it awaits restoration, with no guide');
+    log('pressed the ruin: it says it waits for a reason to wake, with no guide');
 
     // 10. Maru's bells, then his coin by the trowel's road toward the first night (phone); Pell's herbs (desktop)
     if (viewport.mobile) {
