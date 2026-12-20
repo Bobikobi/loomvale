@@ -866,7 +866,16 @@
       },
       "props/lantern_post": {
         "file": "props/lantern_post.png",
-        "emitters": [{ "row": "lamp", "at": [32, 39], "foot": 192 }],
+        "emitters": [
+          {
+            "row": "lamp",
+            "at": [
+              32,
+              39
+            ],
+            "foot": 192
+          }
+        ],
         "w": 64,
         "h": 192,
         "density": 4,
@@ -10665,6 +10674,84 @@
           "spec": "tools/kit-gen/item-pictures-w2.json",
           "manifest": "tools/kit-gen/item-pictures.manifest.jsonl:7"
         }
+      },
+      "chars/maru_idle_front": {
+        "file": "chars/maru_idle_front.png",
+        "w": 128,
+        "h": 128,
+        "frames": 16,
+        "density": 4,
+        "ramps": [
+          "maru-robe",
+          "maru-staff",
+          "maru-skin",
+          "maru-hair"
+        ]
+      },
+      "chars/maru_idle_left": {
+        "file": "chars/maru_idle_left.png",
+        "w": 128,
+        "h": 128,
+        "frames": 16,
+        "density": 4,
+        "ramps": [
+          "maru-robe",
+          "maru-staff",
+          "maru-skin",
+          "maru-hair"
+        ]
+      },
+      "chars/maru_idle_back": {
+        "file": "chars/maru_idle_back.png",
+        "w": 128,
+        "h": 128,
+        "frames": 16,
+        "density": 4,
+        "ramps": [
+          "maru-robe",
+          "maru-staff",
+          "maru-skin",
+          "maru-hair"
+        ]
+      },
+      "chars/maru_shift_front": {
+        "file": "chars/maru_shift_front.png",
+        "w": 128,
+        "h": 128,
+        "frames": 9,
+        "density": 4,
+        "ramps": [
+          "maru-robe",
+          "maru-staff",
+          "maru-skin",
+          "maru-hair"
+        ]
+      },
+      "chars/maru_beard_front": {
+        "file": "chars/maru_beard_front.png",
+        "w": 128,
+        "h": 128,
+        "frames": 9,
+        "density": 4,
+        "ramps": [
+          "maru-robe",
+          "maru-staff",
+          "maru-skin",
+          "maru-hair"
+        ]
+      },
+      "chars/maru_sky_front": {
+        "file": "chars/maru_sky_front.png",
+        "w": 128,
+        "h": 128,
+        "frames": 9,
+        "density": 4,
+        "ramps": [
+          "maru-robe",
+          "maru-staff",
+          "maru-skin",
+          "maru-hair"
+        ]
       }
     },
     "ramps": [
@@ -10930,6 +11017,50 @@
           "#b57544",
           "#d7a873",
           "#e3b47c"
+        ]
+      },
+      {
+        "id": "maru-robe",
+        "steps": [
+          "#4c342e",
+          "#593e34",
+          "#66493a",
+          "#74533f",
+          "#846145",
+          "#8f6848"
+        ]
+      },
+      {
+        "id": "maru-staff",
+        "steps": [
+          "#53382d",
+          "#5f4134",
+          "#6c4b39",
+          "#785640",
+          "#856046",
+          "#936e5b"
+        ]
+      },
+      {
+        "id": "maru-skin",
+        "steps": [
+          "#9d715b",
+          "#b17f66",
+          "#c28e72",
+          "#d59d7c",
+          "#e1ad88",
+          "#eabb95"
+        ]
+      },
+      {
+        "id": "maru-hair",
+        "steps": [
+          "#6c534b",
+          "#7d6c62",
+          "#928176",
+          "#a4958a",
+          "#b8ab9d",
+          "#cbc2b3"
         ]
       }
     ]
