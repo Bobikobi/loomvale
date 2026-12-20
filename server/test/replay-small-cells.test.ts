@@ -551,7 +551,7 @@ describe('a phone opening from before the crossing', () => {
     expect(taken.record.state.player.bag).toEqual(old.player.bag);
   });
 
-  test('the phone\'s copy decides nothing: a copy that holds less than the replay (an old full bag cut a step short) or more is kept as the replay\'s own state', async () => {
+  test('the phone\'s copy decides nothing: a copy tampered to hold less than the replay, or more, is kept as the replay\'s own state', async () => {
     const upload = await oldPhoneUpload();
     const honest = takeOpening(bundle, upload, SEED, 0);
     expect(honest.kept).toBe(true);
