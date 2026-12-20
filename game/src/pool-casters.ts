@@ -11,7 +11,7 @@ import { type CastBox, FALLOFF, type Sun, bandOf, maskOfAlpha, shadowOf } from '
 import type { GradeTop } from './grade-shader';
 import { SHARE_STEPS, composeShadows } from './her-shadow';
 import { SQUASH } from './ring';
-import { CASTER_LIGHT, FLAME_LEVELS, GLASS, type Hand, OWN_LIGHT, PAINTED_LIGHTS, type PaintedLightKind, lampOf, lightDepth, lightNow, poolGain, poolSmoothLevel, poolTexelValue } from './light';
+import { CASTER_LIGHT, FLAME_LEVELS, GLASS, type Hand, OWN_LIGHT, PAINTED_LIGHTS, type PaintedLightKind, lampOf, lightDepth, lightNow, noonBound, poolGain, poolSmoothLevel, poolTexelValue } from './light';
 import { type SheetColours, coloursOf } from './sheet-colours';
 
 export { type SheetColours, coloursOf, coloursSteps } from './sheet-colours';
@@ -881,7 +881,7 @@ export function steadyLights(lights: readonly SteadyLightIn[], base: readonly nu
   for (const l of lights) {
     const row = PAINTED_LIGHTS[l.kind];
     const now = lightNow(row, 0);
-    const g = poolGain(base, lightDepth(l.kind, l.held, night) * now.strength * (l.share ?? 1), lampOf(l.kind, l.held), noon);
+    const g = poolGain(base, lightDepth(l, night) * now.strength, lampOf(l.kind, l.held), noonBound(l.kind) ? noon : undefined);
     all.push({ x: l.x, y: l.y, R: now.radius, held: l.held === true, ...(l.hand === undefined ? {} : { hand: l.hand }), ...(l.high === undefined ? {} : { high: l.high }), ...(l.of === undefined ? {} : { of: l.of }), ...(l.glass === undefined ? {} : { glass: l.glass }) });
     gains.push(g);
     parts.push(`${l.kind}${l.held ? '!' : ''}${l.hand ? `h${l.hand.high}.${l.hand.ahead}` : ''},${l.x},${l.y}${l.high === undefined ? '' : `^${l.high}`}${l.of === undefined ? '' : `@${l.of}`}${l.glass === undefined ? '' : `[${l.glass.join('x')}]`},${now.radius},${g.map((v) => Math.round(v * 255)).join('.')}`);

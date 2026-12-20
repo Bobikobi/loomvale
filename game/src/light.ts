@@ -595,12 +595,22 @@ export const GATES: Readonly<Record<LightKind, { on: number; full: number; fade:
 };
 
 /**
- * How deep a light's pool is drawn, 0 to 1, before its share: a lamp, a lit window and a fire keep their own hours (GATES, carried in their share: lampLights, windowLights,
- * houseWindowLights, world.ts fireLights), so a lamp whose glass is lit lays its pool from 17:00; the lights she holds follow the night (`night`, nightAt). Until 20.12 every
- * pool was also multiplied by the night, so a lamp laid none before 19:00 and half at 20:00 (the owner's eye on the evening pair, 20.12).
+ * How deep a light's pool is drawn, 0 to 1, its share included. A lamp, a lit window and a fire keep their own hours (GATES), which their producers carry in `share` (lampLights,
+ * windowLights, houseWindowLights, world.ts fireLights), so a lamp whose glass is lit lays its pool from 17:00. The lights she holds, and any light that carries no share (a dev light,
+ * a painted torch), follow the night (`night`, nightAt). Until 20.12 every pool was also multiplied by the night, so a lamp laid none before 19:00 and half at 20:00 (the owner's
+ * eye on the evening pair, 20.12).
  */
-export function lightDepth(kind: PaintedLightKind, held: boolean | undefined, night: number): number {
-  return held !== true && (kind === 'lamp' || kind === 'window' || kind === 'fire') ? 1 : night;
+export function lightDepth(l: { kind: PaintedLightKind; held?: boolean; share?: number }, night: number): number {
+  const ownHours = l.held !== true && l.share !== undefined && (l.kind === 'lamp' || l.kind === 'window' || l.kind === 'fire');
+  return ownHours ? l.share! : night * (l.share ?? 1);
+}
+
+/**
+ * Whether a light's pool is bound by the ground's noon brightness (poolGain's `top`): a street lamp and a lit window, the owner's bar of 20.12 ("the ground under a street lamp does not
+ * pass its noon brightness"). A fire's and a torch's cores pass noon at night as they shipped (fire 1.37, torch 1.22 on red against noon's 0.91); whether they too are bound is the owner's.
+ */
+export function noonBound(kind: PaintedLightKind): boolean {
+  return kind === 'lamp' || kind === 'window';
 }
 
 /** How strongly a kind of light paints its pool at a minute of the day, 0 by day to 1 at night. */

@@ -97,7 +97,6 @@ import { frameNow } from './view';
 import { opaqueBoxOf, unionRect, type Box } from './opaque-box';
 import { alphaKnown, alphaOfRgba, readsWhole, sheetAlpha } from './sheet-alpha';
 
-
 /** Noon, minutes of the day: the hour the night pool's bound is read at (noonLight). */
 const NOON_MINUTE = 12 * 60;
 /** the layers of a river course's water (the river shader's); a still-water land loads none of them */

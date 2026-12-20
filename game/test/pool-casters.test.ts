@@ -644,8 +644,11 @@ describe('a steady piece reads its lights at their steady level (#1204 step 4c, 
     const lantern = { kind: 'lantern' as const, x: 420, y: 310, held: true };
     expect(k([lantern], 0.5)).not.toBe(k([lantern]));
     expect(k([lantern], 0.9999)).toBe(k([lantern]));
-    expect(k([fire], 0.5)).toBe(at);
-    expect(k([fire], 0)).toBe(at);
+    const lit = { ...fire, share: 1 };
+    expect(k([lit], 0.5)).toBe(k([lit]));
+    expect(k([lit], 0)).toBe(k([lit]));
+    // a fire that carries no hours of its own follows the night (lightDepth)
+    expect(k([fire], 0.5)).not.toBe(at);
   });
   test('a lamp lights its pieces by its own hours, before the night is down, and never past noon on the ground (the owner\'s evening pair, 20.12)', () => {
     const lamp = { kind: 'lamp' as const, x: 10, y: 10, share: 0.8 };
