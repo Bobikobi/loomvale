@@ -50,6 +50,9 @@ describe('who is in the pool', () => {
     expect(poolOf([input(issue(1, ['chore']))], new Set(), T0, 'chore').map((r) => r.number)).toEqual([1]);
     expect(poolOf([input(issue(1, ['chore']))], new Set(), T0)).toEqual([]);
   });
+  it('the label matches without regard to case, as GitHub\'s own filter does', () => {
+    expect(poolOf([input(issue(1, ['Task']))], new Set(), T0).map((r) => r.number)).toEqual([1]);
+  });
   it('a long title is cut to 200 characters', () => {
     expect(poolOf([input(issue(1, [TASK_LABEL], { title: 'x'.repeat(500) }))], new Set(), T0)[0]!.title).toHaveLength(200);
   });
@@ -95,6 +98,7 @@ describe('who holds a task', () => {
 class FakeGitHub implements LoopClient {
   readonly dryRun = false;
   readonly asked: string[] = [];
+  readonly pages: number[] = [];
   constructor(
     private readonly issues: Issue[],
     private readonly comments: Record<number, Comment[]>,
@@ -103,7 +107,11 @@ class FakeGitHub implements LoopClient {
   ) {}
   async get<T>(path: string): Promise<T> {
     this.asked.push(path);
-    if (path.includes('/pulls?state=closed&base=develop')) return this.closed as T;
+    if (path.includes('/pulls?state=closed&base=develop')) {
+      const page = Number(/page=(\d+)/.exec(path)![1]);
+      this.pages.push(page);
+      return this.closed.slice((page - 1) * 100, page * 100) as T;
+    }
     if (/\/commits\/abcdef1$/.test(path)) return { commit: { committer: { date: at(T0 + 6 * DAY) } } } as T;
     throw new Error(`Unexpected GET ${path}`);
   }
@@ -135,6 +143,21 @@ describe('the read', () => {
     expect(kept[0]).toMatchObject({ state: 'taken', holder: 'ada-l' });
     const lapsed = await readPool(new FakeGitHub([issue(8)], { 8: [noteOf(8, 'ada-l')] }, [], [pr('Part of #8')]), 'o/r', now);
     expect(lapsed[0]!.state).toBe('free');
+  });
+  it('reads closed pull requests back past the oldest task issue, and stops once a page ends before it', async () => {
+    const stamped = (n: number, updated: string): PullRequest => ({ ...merged(n, 'x'), updated_at: updated }) as PullRequest;
+    // 100 recent pull requests, then 100 from before the task was made (2026-11-01), then one that must not be asked for
+    const recent = Array.from({ length: 100 }, (_, i) => stamped(1000 + i, '2026-12-10T00:00:00Z'));
+    const old = Array.from({ length: 100 }, (_, i) => stamped(2000 + i, '2026-10-01T00:00:00Z'));
+    const later = [stamped(3000, '2026-09-01T00:00:00Z')];
+    const gh = new FakeGitHub([issue(7)], {}, [...recent, ...old, ...later]);
+    await readPool(gh, 'o/r', new Date(T0));
+    expect(gh.pages).toEqual([1, 2]);
+  });
+  it('a closing pull request beyond the first 300 closed ones is still seen when the task is that old', async () => {
+    const filler = Array.from({ length: 300 }, (_, i) => ({ ...merged(1000 + i, 'x'), updated_at: '2026-12-10T00:00:00Z' }) as PullRequest);
+    const closer = { ...merged(40, 'Closes #7'), updated_at: '2026-11-15T00:00:00Z' } as PullRequest;
+    expect(await readPool(new FakeGitHub([issue(7)], {}, [...filler, closer]), 'o/r', new Date(T0))).toEqual([]);
   });
   it('with no task issue it reads nothing else', async () => {
     const gh = new FakeGitHub([], {});
