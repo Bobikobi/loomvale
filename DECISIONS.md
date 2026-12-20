@@ -7229,11 +7229,11 @@ Retry when: the owner picks another stone height. Model: sonnet. Branch fix/plac
 - **Why:** a drawn room reads at 1:1; the wall lands at 0.7 of the house's plaster after the day light.
 - **Retry when:** the room reads wrong at 1:1. Villagers do not use doors yet. Model: Sonnet 5.5 · Tree: none.
 
-## 2026-12-20 ⏸ She nearly turns on the spot when the press is more than a quarter turn away (reversal-arc)
-- A moving wide turn eases to 5% over 80 ms, then rises over 88 ms with a 40 ms lead. A short retarget during braking rises from the current share over 88 ms. Facing keeps its 60 ms steps, one per frame. Turns from rest keep the December 13 rule.
-- A long arrival frame uses the incoming share until the final step, then samples recovery over the time left. Legs follow distance. Release eases from the current share. Binding clears the turn and ramp.
-- At four frame lengths, eased reversals stay within 8 art px of the row and recover within 60 ms of the develop walk. The clip build compares develop, sharp and eased.
-- **Retry when:** the owner has judged the clip. Model: gpt-6.2-sol (Codex).
+## 2026-12-20 ✅ She nearly turns on the spot when the press is more than a quarter turn away (reversal-arc)
+- A moving wide turn eases to 5% over 80 ms, then rises over 88 ms with a 40 ms lead; a short retarget in the brake rises from the current share. Facing keeps its 60 ms steps. Turns from rest keep the December 13 rule.
+- A long arrival frame uses the incoming share until the final step, then recovery over the time left. Legs follow distance. Binding clears the turn and ramp.
+- At four frame lengths, eased reversals stay within 8 art px of the row and recover within 60 ms of develop's walk. `--mode turn-clip` compares develop, sharp and eased.
+- **Decision:** eased, as built (the owner left it to the manager, 20.12; the walk half turn drifted 0.44 tile sideways before, 0.05 after). **Open:** the turn at a run, judged by the manager once the new figure's run left/right is drawn. Model: gpt-6.2-sol (Codex).
 ## 2026-12-20 ✅ Work clips can carry their action's tool on the existing hand track (tool-in-hand-overlay)
 - `hand_tool` pairs a lean and layer with each `hand` point. The gather reply names the item the kernel selected, including the pick or hammer that helped quarrying. Bare hands stay empty.
 - A clip drawing a tool follows the unit's session tick through a tab pause. The held sprite never counts as a cover of the painted night pool.
