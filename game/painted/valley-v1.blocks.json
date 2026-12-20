@@ -493,14 +493,6 @@
       "pts": [[2214, 618], [2222, 631], [2238, 646], [2255, 657], [2263, 668], [2264, 685]]
     },
     {
-      "id": "terr-front",
-      "kind": "terrace wall",
-      "height": 24,
-      "r": 6,
-      "why": "The long front wall of the east terraces (scene x2258-2482, y565-650), traced along its base.",
-      "pts": [[2260, 567], [2275, 579], [2295, 592], [2310, 600], [2320, 606], [2336, 608], [2340, 615], [2362, 617], [2377, 624], [2392, 637], [2405, 647], [2432, 647], [2455, 644], [2482, 642]]
-    },
-    {
       "id": "terr-step",
       "kind": "terrace wall",
       "height": 24,
@@ -549,12 +541,28 @@
       "pts": [[1768, 780], [1778, 791], [1788, 801]]
     },
     {
-      "id": "ruin-ring-north",
+      "id": "terr-front",
+      "kind": "terrace wall",
+      "height": 24,
+      "r": 7,
+      "why": "The long front wall of the east terraces (scene x2258-2482, y565-650), traced along its base.",
+      "pts": [[2260, 567], [2275, 579], [2295, 592], [2310, 600], [2320, 606], [2336, 608], [2340, 615], [2362, 617], [2377, 624], [2392, 637], [2405, 647], [2432, 647], [2455, 644], [2482, 642]]
+    },
+    {
+      "id": "ruin-ring-north-w",
       "kind": "ruin wall",
       "height": 14,
       "r": 5,
-      "why": "The high stones of the ring round the column: the north arc and both sides. The south, the front, is left open as the way in to the lantern bowl and out for the night wolf.",
-      "pts": [[1318, 713], [1327, 692], [1345, 678], [1363, 673], [1382, 675], [1397, 682], [1405, 693], [1408, 707]]
+      "why": "The high stones of the ring round the column, north arc in two pieces with the arch bowl standing in the gap between them (scene x1337-1397): both sides of the arc stay shut, the south front is open as the way in to the lantern bowl and out for the night wolf.",
+      "pts": [[1318, 713], [1327, 692], [1337, 683]]
+    },
+    {
+      "id": "ruin-ring-north-e",
+      "kind": "ruin wall",
+      "height": 14,
+      "r": 5,
+      "why": "The high stones of the ring round the column, north arc in two pieces with the arch bowl standing in the gap between them (scene x1337-1397): both sides of the arc stay shut, the south front is open as the way in to the lantern bowl and out for the night wolf.",
+      "pts": [[1397, 682], [1405, 693], [1408, 707]]
     }
   ]
 }

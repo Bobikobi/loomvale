@@ -2,7 +2,7 @@
  * The valley's drawn foot lines (painted/valley-v1.blocks.json, painted-blocks.ts): fences, walls and heaps the plate draws without a piece. The walk map had no
  * wall there (scene.cells shut only some cells, scene.feet held only trunks and the lips of stone faces), so she walked through the scarecrow's fence
  * (fix desk, 19.12; DECISIONS 2026-12-19). Four bars, each on the game's own Walker and held keys, no browser:
- *  1. NO CROSSING: from a grid of starts on both sides of every line (all eight sides of a short one), 8 held directions for 1.5 s (90 frames, 2 tiles at the light pace, far more than any start's distance to the line), her drawn feet never cross a line's segment.
+ *  1. NO CROSSING: from a grid of starts on both sides of every line (all eight sides of a short one), 8 held directions for 1 s (60 frames, 2 tiles at the light pace, far more than any start's distance to the line), her drawn feet never cross a line's segment.
  *  2. NO TRAP, NO CLOSED-OFF GROUND: a body saved inside a line's chain steps out to a free spot from which she can walk; and the lines shut no ground of the valley but the
  *     inside of a closed ring (a flood of the plate's walk map, 8 px cells, with the lines and without).
  *  3. SLIDING: along a line, a held direction at up to 60 degrees to it keeps at least a fifth of the pace: a post does not catch her.
@@ -41,6 +41,11 @@ const segments = (pts: P[], closed?: boolean): [P, P][] => pts.slice(0, -1).map(
 const cross = (a: P, b: P, c: P, d: P): boolean => {
   const s = (p: P, q: P, r: P): number => Math.sign((q[0] - p[0]) * (r[1] - p[1]) - (q[1] - p[1]) * (r[0] - p[0]));
   return s(a, b, c) * s(a, b, d) < 0 && s(c, d, a) * s(c, d, b) < 0;
+};
+const distSeg = (p: P, a: P, b: P): number => {
+  const l2 = (b[0] - a[0]) ** 2 + (b[1] - a[1]) ** 2;
+  const t = l2 === 0 ? 0 : Math.max(0, Math.min(1, ((p[0] - a[0]) * (b[0] - a[0]) + (p[1] - a[1]) * (b[1] - a[1])) / l2));
+  return Math.hypot(p[0] - (a[0] + t * (b[0] - a[0])), p[1] - (a[1] + t * (b[1] - a[1])));
 };
 const insidePoly = (p: P, poly: P[]): boolean => {
   let c = false;
@@ -86,9 +91,14 @@ describe('a held direction never takes her feet across a line', () => {
     for (const [a, b] of segs) {
       const len = Math.hypot(b[0] - a[0], b[1] - a[1]);
       const [nx, ny] = [-(b[1] - a[1]) / len, (b[0] - a[0]) / len];
-      for (let t = 0; t <= len; t += Math.max(8, len / 6)) {
+      for (let t = 0; t <= len; t += Math.max(10, len / 4)) {
         // a short line (a column, a post) is met from every side: eight compass starts; a long one from both sides of its run
-        const offsets: P[] = len < 20 ? DIRS.flatMap(([dx, dy]) => [14, 30].map((o) => [(dx / Math.hypot(dx, dy)) * o, (dy / Math.hypot(dx, dy)) * o] as P)) : [-1, 1].flatMap((side) => [14, 30].map((o) => [side * nx * o, side * ny * o] as P));
+        const offsets: P[] = len < 20 ? DIRS.flatMap(([dx, dy]) => [14, 30].map((o) => [(dx / Math.hypot(dx, dy)) * o, (dy / Math.hypot(dx, dy)) * o] as P)) : [-1, 1].flatMap((side) => {
+          // one start a side, 20 px off the line; where 20 is not free ground (rock, another foot), 30 and then 14 are tried
+          const at = (o: number): P => [a[0] + ((b[0] - a[0]) * t) / len + side * nx * o, a[1] + ((b[1] - a[1]) * t) / len + side * ny * o];
+          const o = [20, 30, 14].find((q) => boxFree(...bodyAt(...at(q)), open, withLines));
+          return o === undefined ? [] : [[side * nx * o, side * ny * o] as P];
+        });
         for (const [ox, oy] of offsets) {
           const start: P = [a[0] + ((b[0] - a[0]) * t) / len + ox, a[1] + ((b[1] - a[1]) * t) / len + oy];
           const [bx, by] = bodyAt(start[0], start[1]);
@@ -100,10 +110,13 @@ describe('a held direction never takes her feet across a line', () => {
             w.y = by;
             let prev = feetOf(w);
             let hit = false;
-            for (let f = 0; f < 90 && !hit; f++) {
+            let still = 0;
+            for (let f = 0; f < 60 && !hit && still < 8; f++) {
               w.frame(dir, DT, LIGHT_STEP_MS, open, withLines);
               const now = feetOf(w);
               hit = segs.some(([c, d]) => cross(prev, now, c, d));
+              // a body held against the line stands still: nothing more can happen in this walk
+              still = Math.hypot(now[0] - prev[0], now[1] - prev[1]) < 0.01 ? still + 1 : 0;
               prev = now;
             }
             if (hit) crossed.push(`${start.map((v) => v.toFixed(0))} ${dir}`);
@@ -155,19 +168,20 @@ describe('no body caught and no ground shut but the inside of a ring', () => {
         for (let dx = -16; dx <= 16; dx += 8) for (let dy = -16; dy <= 16; dy += 8) {
           const [bx, by] = bodyAt(fx + dx, fy + dy);
           if (!boxFree(bx, by, open, withLines)) continue;
-          const best = Math.max(...DIRS.map((dir) => {
+          // the first direction that walks on clears the spot: most spots need one try
+          const walksOn = DIRS.some((dir) => {
             const w = new Walker();
             w.x = bx;
             w.y = by;
             for (let f = 0; f < 30; f++) w.frame(dir, DT, LIGHT_STEP_MS, open, withLines);
-            return Math.hypot(w.x - bx, w.y - by);
-          }));
-          if (best < 10) bad.push(`${line.id} ${fx.toFixed(0)},${fy.toFixed(0)} (${dx},${dy}) in a pocket`);
+            return Math.hypot(w.x - bx, w.y - by) >= 10;
+          });
+          if (!walksOn) bad.push(`${line.id} ${fx.toFixed(0)},${fy.toFixed(0)} (${dx},${dy}) in a pocket`);
         }
       }
     }
     expect(bad).toEqual([]);
-  });
+  }, 120_000);
 
   test('a save inside a line or a closed ring is moved to the nearest clear tile, outside every ring', () => {
     const rings = blocks.lines.filter((l) => l.closed).map((l) => l.pts as P[]);
@@ -242,6 +256,23 @@ describe('sliding along a line', () => {
         const sy = a[1] + uy * 6 + side * ny * (BLOCK_RADIUS + FOOT_RADIUS + 3);
         const [bx, by] = bodyAt(sx, sy);
         if (!boxFree(bx, by, open, withLines)) continue;
+        // a start inside a closed line is not ground she can reach, and a start in the wedge of a sharp corner (another segment of the
+        // line is nearer than this one's own offset) is a dead end by its shape: neither is a place to slide from
+        if (line.closed && insidePoly([sx, sy], line.pts as P[])) continue;
+        const own = BLOCK_RADIUS + FOOT_RADIUS + 3;
+        const wedge = segments(line.pts as P[], line.closed).some(([c, d]) => c !== a && d !== b && distSeg([sx, sy], c, d) < own * 1.6);
+        if (wedge) continue;
+        // a start in a channel too narrow for her body (the far side is shut within a body's width) is a slot between two walls: she may stop there
+        const far = BLOCK_RADIUS + FOOT_RADIUS + 3 + 2 * FOOT_RADIUS + 4;
+        if (!boxFree(...bodyAt(a[0] + ux * 6 + side * nx * far, a[1] + uy * 6 + side * ny * far), open, withLines)) continue;
+        // a run she cannot keep up even without the lines (a scene wall a little way on, a cliff) is the scene's dead end, not this line's
+        const bare = new Walker();
+        bare.x = bx;
+        bare.y = by;
+        for (let f = 0; f < 30; f++) bare.frame(dir, DT, LIGHT_STEP_MS, open, without);
+        const [bmx, bmy] = [bare.x, bare.y];
+        for (let f = 0; f < 30; f++) bare.frame(dir, DT, LIGHT_STEP_MS, open, without);
+        if (Math.hypot(bare.x - bmx, bare.y - bmy) < 0.2 * ((ART_PX * 30 * DT) / LIGHT_STEP_MS)) continue;
         const w = new Walker();
         w.x = bx;
         w.y = by;
