@@ -7,8 +7,13 @@ import { kitSprite, layOnGround, retex, setRel } from '../kitart';
 export class WorkToolView {
   private picture: Phaser.GameObjects.Sprite | undefined;
   private cutout: Phaser.GameObjects.Sprite | undefined;
+  private readonly placement = { x: 0, y: 0, angle: 0, depth: 0, mirror: 1 };
 
   constructor(private readonly scene: Phaser.Scene, private readonly bundle: Bundle, private readonly stencil?: Phaser.GameObjects.Stencil) {}
+
+  isPicture(sprite: Phaser.GameObjects.GameObject): boolean {
+    return sprite === this.picture;
+  }
 
   hide(): void {
     if (this.picture?.visible) this.picture.setVisible(false);
@@ -22,15 +27,14 @@ export class WorkToolView {
 
     const frame = info.frames > 1 ? 0 : undefined;
     const { point, rest_deg } = info.grip;
-    const at = toolPlacement({
-      x: body.x, y: body.y, originX: body.originX, originY: body.originY, scaleX: body.scaleX, scaleY: body.scaleY,
-      w: body.frame.realWidth, h: body.frame.realHeight, flip: body.flipX,
-    }, hand, rest_deg, body.depth);
+    const at = toolPlacement(body, hand, rest_deg, this.placement);
     // The same pictured pixels at the same scale as a find lying out in this world (#874).
     const picture = (this.picture ??= layOnGround(kitSprite(this.scene, 0, 0, ref, frame)));
     if (picture.texture.key !== ref) retex(picture, ref, frame);
-    setRel(picture, at.mirror, 1).setOrigin(point[0] / info.w, point[1] / info.h);
-    picture.setPosition(at.x, at.y).setAngle(at.angle).setDepth(at.depth).setAlpha(body.alpha).setVisible(true);
+    if (Math.sign(picture.scaleX) !== at.mirror) setRel(picture, at.mirror, 1);
+    if (picture.depth !== at.depth) picture.setDepth(at.depth);
+    picture.setOrigin(point[0] / info.w, point[1] / info.h);
+    picture.setPosition(at.x, at.y).setAngle(at.angle).setAlpha(body.alpha).setVisible(true);
     picture.setLighting(body.lighting).setTint(body.tint);
 
     if (!this.stencil) return;

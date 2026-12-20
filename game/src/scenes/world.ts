@@ -3215,7 +3215,8 @@ export class WorldScene extends Phaser.Scene {
       this.workTool?.hide();
       return false;
     }
-    this.figure.start(found, this.time.now, lasts, stretch, work && found.handTool ? tool : undefined);
+    const held = work && found.handTool ? tool : undefined;
+    this.figure.start(found, held === undefined ? this.time.now : s.tick, lasts, stretch, held);
     this.drawClip(this.time.now);
     return true;
   }
@@ -3225,7 +3226,7 @@ export class WorldScene extends Phaser.Scene {
     // a body that walks is no longer in the clip: the walk draws it
     if (this.body.moving && this.figure.active) this.figure.stop();
     if (!this.figure.active) return this.workTool?.hide();
-    const shown = this.figure.frameAt(now);
+    const shown = this.figure.frameAt(now, this.session?.tick);
     if (!shown) {
       this.workTool?.hide();
       return this.faceFrame();
@@ -5392,7 +5393,7 @@ export class WorldScene extends Phaser.Scene {
     if (!near || Math.abs(near.x - p.x) > 2 * T || Math.abs(near.y - p.y) > 2 * T || this.time.now - near.at > 500) {
       const list: (Phaser.GameObjects.Image | Phaser.GameObjects.Sprite)[] = [];
       for (const g of this.children.list) {
-        if (g === p || !(g instanceof Phaser.GameObjects.Image || g instanceof Phaser.GameObjects.Sprite)) continue;
+        if (g === p || this.workTool?.isPicture(g) || !(g instanceof Phaser.GameObjects.Image || g instanceof Phaser.GameObjects.Sprite)) continue;
         // what can stand over her: its feet in front of hers (a few tiles at most, nothing the land draws is taller), not far to the side (with two tiles for her to go)
         // a rectangle of a piece drawn row by row is as near as its piece: its own y is its top, not its feet
         const at = app.painted?.stand?.spriteOf(g) ?? g;
