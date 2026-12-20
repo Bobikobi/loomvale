@@ -97,8 +97,8 @@ export function stillFs(S: StillNumbers): string {
       vec4 bd = texture2D(uBody, uvA);
       float dk = floor(bd.r * ${S.depth.bands.toFixed(1)} + 0.5 + (fract(52.9829189 * fract(dot(a, vec2(0.06711056, 0.00583715)))) - 0.5) * 0.5) / ${S.depth.bands.toFixed(1)};
       float deepL = ${S.depth.deep.toFixed(2)} * (0.5 + bd.g) * dk;
-      vec3 p0 = texture2D(uPlate, outTexCoord).rgb; // the pixel's own colour, not its art cell's centre: a cell on a cut holds two tones, and the one tone's turn laid on the other draws a line
-      vec3 pc = p0 * texture2D(uTone, outTexCoord).rgb; // the seam band (waterseam.ts): the light water takes the dark tone's colour toward the cut (it can only take light off); the depth's turn and drop then run on that colour, as they do on the dark water beside it
+      vec3 p0 = texture2D(uPlate, utc).rgb; // the pixel's own colour, not its art cell's centre: a cell on a cut holds two tones, and the one tone's turn laid on the other draws a line
+      vec3 pc = p0 * texture2D(uTone, utc).rgb; // the seam band (waterseam.ts): the light water takes the dark tone's colour toward the cut (it can only take light off); the depth's turn and drop then run on that colour, as they do on the dark water beside it
       vec3 tc = pc;
       float hh = degrees(atan(1.7320508 * (pc.g - pc.b), 2.0 * pc.r - pc.g - pc.b));
       hh += hh < 0.0 ? 360.0 : 0.0;
@@ -109,7 +109,7 @@ export function stillFs(S: StillNumbers): string {
       tc *= pow(dot(pow(pc, vec3(2.2)), vec3(0.2126, 0.7152, 0.0722)) / max(dot(pow(max(tc, vec3(0.0)), vec3(2.2)), vec3(0.2126, 0.7152, 0.0722)), 0.00001), 1.0 / 2.2); // the turn keeps the luminance (linear light, so L* stays)
       float glareL = uNoon * clamp(${S.depth.glare.k.toFixed(2)} * (lcube - ${S.depth.glare.from.toFixed(1)}), 0.0, ${S.depth.glare.max.toFixed(1)});
       vec3 rc = max(tc, vec3(0.0)) / max(p0, vec3(0.004)) * pow(max(1.0 - (deepL + glareL) / lcube, 0.0), 3.0 / 2.2);
-      darkOut = max(vec3(max(m, pow(max(1.0 - ${S.maxStep.toFixed(1)} / lcube, 0.0), 3.0 / 2.2))) * rc, vec3(min(1.0, ${S.floor.toFixed(3)} / max(lit, 0.001))) * texture2D(uTone, outTexCoord).rgb) * uHold; // the floor is of the painting's own colour: the seam band's tone is a dark water that already keeps it
+      darkOut = max(vec3(max(m, pow(max(1.0 - ${S.maxStep.toFixed(1)} / lcube, 0.0), 3.0 / 2.2))) * rc, vec3(min(1.0, ${S.floor.toFixed(3)} / max(lit, 0.001))) * texture2D(uTone, utc).rgb) * uHold; // the floor is of the painting's own colour: the seam band's tone is a dark water that already keeps it
     } else {
     m = max(m, pow(max(1.0 - ${S.maxStep.toFixed(1)} / lcube, 0.0), 3.0 / 2.2));
     darkOut = vec3(m) * uHold;
@@ -147,6 +147,7 @@ uniform float uMarks; // uDark without the old specks' switch: where the marks f
 uniform float uFade;
 uniform vec4 uUnit; // the quad's share of the scene in the shader's uv (x, y, w, h; y counted up from the scene's bottom edge): (0, 0, 1, 1) for the whole scene; a streamed land draws one quad per unit (V5b), its plate and tone the unit's own
 varying vec2 outTexCoord;
+uniform vec4 uRect; // the quad's own part of its unit in the unit's texture coordinate (x, y, w, h, y up): (0, 0, 1, 1) for a quad over the whole unit; a unit's water is drawn as a few tight rectangles of it (water-rects.ts), each reading the unit's plate, tone and shadows at its own place
 const float TAU = 6.2831853;
 vec2 unitUv(vec2 s) { return clamp((s - uUnit.xy) / uUnit.zw, 0.0, 1.0); }
 float hash(vec2 p) { vec3 p3 = fract(vec3(p.xyx) * 0.1031); p3 += dot(p3, p3.yzx + 33.33); return fract((p3.x + p3.y) * p3.z); }
@@ -191,8 +192,9 @@ float bspline(float o, float t) {
   return t * t * t / 6.0;
 }
 void main () {
+  vec2 utc = uRect.xy + outTexCoord * uRect.zw; // the unit's texture coordinate of this pixel (outTexCoord itself for a quad over the whole unit)
   vec2 offset = vec2(${S.grid.x.toFixed(3)}, ${S.grid.y.toFixed(3)});
-  vec2 a = floor(((uUnit.xy + outTexCoord * uUnit.zw) * uSize + offset) / uArt);
+  vec2 a = floor(((uUnit.xy + utc * uUnit.zw) * uSize + offset) / uArt);
   vec2 centre = (a + 0.5) * uArt;
   // Resolve the existing bake at the centre of each effect cell. The two grids share an origin.
   vec2 uvA = (floor(centre / uFieldCell) + 0.5) / uGrid;
@@ -261,7 +263,7 @@ void main () {
   float perpA = pnL.x * LsL.y - pnL.y * LsL.x;
   float laneD = 1.0 - smoothstep(10.0, 16.0, abs(perpA) * uSize.y / uArt);
   // the painting's brightness here as the seam band leaves it (waterseam.ts): the light water drawn down to the dark tone is judged, for its floor and its depth, as the dark water it now is
-  float toneY = dot(texture2D(uTone, outTexCoord).rgb, vec3(0.2126, 0.7152, 0.0722));
+  float toneY = dot(texture2D(uTone, utc).rgb, vec3(0.2126, 0.7152, 0.0722));
   float litD = texture2D(uBase, uvA).r * toneY * (uLight.x + uLight.y + uLight.z) / 3.0;
   float markK = mix(1.0, max(max(laneD, 1.0 - smoothstep(4.0, 8.0, dA)), 0.2 * smoothstep(0.30, 0.40, litD)), uMarks); // round 14: open bright water keeps a fifth of the marks, the lane and the edges all of them
   vec2 dq = vec2(a.x - W.x * t * ${S.dash.speed.toFixed(2)}, a.y);
@@ -282,7 +284,7 @@ void main () {
 ${DARK}
     // the bright pixels the outline's painter left beside it (a pale rim 2 to 3 px off the dark line) are drawn down to the mean of the water round them, so the lift of the dark line does not leave a light seam in its place
     {
-      float yo = dot(texture2D(uPlate, outTexCoord).rgb, vec3(0.2126, 0.7152, 0.0722));
+      float yo = dot(texture2D(uPlate, utc).rgb, vec3(0.2126, 0.7152, 0.0722));
       float sumY = 0.0;
       float nY = 0.0;
       float darkN = 1.0;
@@ -292,9 +294,9 @@ ${DARK}
         vec2 st = rr / (uSize * uUnit.zw);
         for (int k = 0; k < 4; k++) {
           vec2 o = st * (k == 0 ? vec2(1.0, 0.0) : k == 1 ? vec2(-1.0, 0.0) : k == 2 ? vec2(0.0, 1.0) : vec2(0.0, -1.0));
-          float yn = dot(texture2D(uPlate, outTexCoord + o).rgb, vec3(0.2126, 0.7152, 0.0722));
+          float yn = dot(texture2D(uPlate, utc + o).rgb, vec3(0.2126, 0.7152, 0.0722));
           if (r == 0) darkN = min(darkN, yn);
-          if (r == 2) { vec3 tn = texture2D(uTone, outTexCoord + o).rgb; bandN = min(bandN, min(tn.r, min(tn.g, tn.b))); }
+          if (r == 2) { vec3 tn = texture2D(uTone, utc + o).rgb; bandN = min(bandN, min(tn.r, min(tn.g, tn.b))); }
           sumY += yn;
           nY += 1.0;
         }
@@ -322,12 +324,12 @@ ${DARK}
   // the lane's dashes take the hour's sun colour by half (a dash on the sun's road is the sun's light)
   add += uLight * (uSun / max(mean3, 0.001) - 1.0) * 0.5 * ${S.dash.add.toFixed(3)} * dash * keep * dim * uLane;
   add += uLight * (uSun / max(mean3, 0.001) - 1.0) * 0.9 * ${S.dash.add.toFixed(3)} * dash * keep * dim * uMarks; // darkmarks: the dash is the sun's colour
-  if (rip > 0.0) add += texture2D(uPlate, uvCell).rgb * texture2D(uTone, outTexCoord).rgb * uLight * (pow(1.0 + rip / lcR, 3.0 / 2.2) - 1.0) * dim; // lighter ripples: the water's own colour, brighter by rip L*
+  if (rip > 0.0) add += texture2D(uPlate, uvCell).rgb * texture2D(uTone, utc).rgb * uLight * (pow(1.0 + rip / lcR, 3.0 / 2.2) - 1.0) * dim; // lighter ripples: the water's own colour, brighter by rip L*
   // order v11: the shallows are the lightest part of a body: the bank's own distance (not what stands in the water, round 16's ring) lifts the water's own colour by lift L* x the body's strength, fading out over the first liftTo art px
-  if (uRamp > 0.5) add += texture2D(uPlate, uvCell).rgb * texture2D(uTone, outTexCoord).rgb * uLight * (pow(1.0 + ${S.depth.lift.toFixed(2)} * (0.5 + texture2D(uBody, uvA).g) * (1.0 - smoothstep(1.0, ${S.depth.liftTo.toFixed(1)}, dS)) / lcR, 3.0 / 2.2) - 1.0) * dim;
+  if (uRamp > 0.5) add += texture2D(uPlate, uvCell).rgb * texture2D(uTone, utc).rgb * uLight * (pow(1.0 + ${S.depth.lift.toFixed(2)} * (0.5 + texture2D(uBody, uvA).g) * (1.0 - smoothstep(1.0, ${S.depth.liftTo.toFixed(1)}, dS)) / lcR, 3.0 / 2.2) - 1.0) * dim;
   // the cut's own dark outline (see OUTLINE_LIFT): a pixel of the painting darker than the outline's luma is lifted to the water round it, as the band leaves that water. The darks can only take light off, so the lift is an addend, lit as the ripples are
   {
-    vec3 p0 = texture2D(uPlate, outTexCoord).rgb;
+    vec3 p0 = texture2D(uPlate, utc).rgb;
     float wl = 1.0 - smoothstep(${OUTLINE_LIFT.lo.toFixed(2)}, ${OUTLINE_LIFT.hi.toFixed(2)}, dot(p0, vec3(0.2126, 0.7152, 0.0722)));
     if (wl > 0.0) {
       vec3 sum = vec3(0.0);
@@ -338,9 +340,9 @@ ${DARK}
         vec2 st = rr / (uSize * uUnit.zw);
         for (int k = 0; k < 4; k++) {
           vec2 o = st * (k == 0 ? vec2(1.0, 0.0) : k == 1 ? vec2(-1.0, 0.0) : k == 2 ? vec2(0.0, 1.0) : vec2(0.0, -1.0));
-          vec3 tn = texture2D(uTone, outTexCoord + o).rgb;
+          vec3 tn = texture2D(uTone, utc + o).rgb;
           if (r > 0) band = min(band, min(tn.r, min(tn.g, tn.b)));
-          vec3 pn = texture2D(uPlate, outTexCoord + o).rgb;
+          vec3 pn = texture2D(uPlate, utc + o).rgb;
           float w = step(${OUTLINE_LIFT.hi.toFixed(2)}, dot(pn, vec3(0.2126, 0.7152, 0.0722))); // a neighbour on the outline itself does not count
           sum += pn * tn * w;
           n += w;
@@ -349,7 +351,7 @@ ${DARK}
       if (n > 0.5 && (band < 0.99 || (dS > ${OUTLINE_LIFT.clear.toFixed(1)} && dT > ${OUTLINE_LIFT.clear.toFixed(1)}))) {
         // the water round the line is dimmed by the darks pass as this pixel is, so what the line lacks is lacked in that dimmed light
         { ${DARK} }
-        add += max(sum / n - p0 * texture2D(uTone, outTexCoord).rgb, vec3(0.0)) * darkOut * wl * uLight * dim * ${OUTLINE_LIFT.k.toFixed(2)};
+        add += max(sum / n - p0 * texture2D(uTone, utc).rgb, vec3(0.0)) * darkOut * wl * uLight * dim * ${OUTLINE_LIFT.k.toFixed(2)};
       }
     }
   }

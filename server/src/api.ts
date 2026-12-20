@@ -2,7 +2,7 @@ import { createServer, type IncomingMessage, type Server, type ServerResponse } 
 import type { AddressInfo } from 'node:net';
 import { ATTRIBUTES, KERNEL_VERSION, STEP_MILLI, WEAR_SLOTS, adaptState, appearSlots, appears, dayOf, gaitStepMs, skyAt, step, walkCharge, type Action, type Bundle, type Gait, type GameEvent, type State, type Tile } from '@game/kernel';
 
-import { goldRowsOf, isGait, moveOf, type BookedStep, type LedgerRow } from './ledger';
+import { crossesReplayBreak, goldRowsOf, isGait, moveOf, readsAsKernel, type BookedStep, type LedgerRow } from './ledger';
 import { publicState, statePatch, type MergePatch, type PublicState } from './patch';
 import { cachedCounts, type AccountCounts } from './stats';
 
@@ -423,8 +423,9 @@ export function newerKernel(stored: string | undefined, running: string): boolea
  * A state stored under content this server no longer runs, brought to today's content as the phone brings a
  * save (`adaptState`), and written back before anything reads it: `step` refuses a state whose content is not
  * the bundle's, so without this every new version of the world would lock every account out. The write is a
- * version of its own and one `action_log` row, `{ kind: 'adapt', from, to }`, so the log has no gap and the
- * replay plays it as it happened (`replayAccount`); it moves no gold. A request that named the version before
+ * version of its own and one `action_log` row, `{ kind: 'adapt', from, to }` (the crossing of a kernel a replay cannot cross, `REPLAY_BREAKS`, adds
+ * `fromKernel`, `toKernel` and the state it made, the point a proof restarts from), so the log has no gap and the replay plays it as it happened
+ * (`replayAccount`); it moves no gold. A request that named the version before
  * it is stale and reads the state again, as after any other write.
  */
 async function adaptRecord(options: ApiOptions, playerId: string, record: PlayerRecord): Promise<PlayerRecord> {
@@ -436,7 +437,19 @@ async function adaptRecord(options: ApiOptions, playerId: string, record: Player
   const state = adaptState(options.bundle, record.state);
   if (!state) refused('The race of this character is no longer in the game.');
   const next: PlayerRecord = { ...record, state, version: record.version + 1 };
-  const books: Books = { action: { kind: 'adapt', from: record.state.content, to: state.content }, tick: state.tick, gold: [] };
+  // the crossing of a kernel a replay cannot cross (`REPLAY_BREAKS`: kernel 0.53.0 halved the bag's cells, DECISIONS 2026-12-19) is the row the proof restarts from: a replay under today's
+  // rules cannot walk the rows before it (a bag full in the old cells took less than it takes now, and every step stored a layout laid out in
+  // them), so the row carries the state the server holds at that moment, without its secret seed (the seed has a column of its own, and the
+  // replay brings it); every other adapt keeps its two-field row. Only the server writes this row: no request can name an `adapt`.
+  const crossed = crossesReplayBreak(record.state.kernel, state.kernel);
+  // without the character's name either: the name is carried by the log's own start or carve, which a replay reads, and a copy of it in a row
+  // the erasure of an account leaves in place would be a second copy of what that first action already is (PRIVACY_FINDINGS F3)
+  const { seed: _seed, ...rest } = state;
+  const held = { ...rest, player: { ...rest.player, name: '' } };
+  const action = crossed
+    ? { kind: 'adapt', from: record.state.content, to: state.content, fromKernel: readsAsKernel(record.state.kernel) ? record.state.kernel : 'unknown', toKernel: state.kernel, state: held }
+    : { kind: 'adapt', from: record.state.content, to: state.content };
+  const books: Books = { action, tick: state.tick, gold: [] };
   if (await options.store.compareAndSet(playerId, record.version, next, books)) return next;
   // another request adapted it first: what it wrote is the state now
   return requirePlayer(await options.store.load(playerId));
@@ -487,7 +500,8 @@ async function route(request: IncomingMessage, response: ServerResponse, options
 
   const playerId = await playerIdFor(request, options.resolvePlayerId);
   let record = requirePlayer(await options.store.load(playerId));
-  if (record.state.content !== options.bundle.tag) record = await adaptRecord(options, playerId, record);
+  // a new content tag, or a kernel across a break a replay cannot cross (`REPLAY_BREAKS`) with the same tag: an ordinary kernel bump with the same content writes nothing
+  if (record.state.content !== options.bundle.tag || crossesReplayBreak(record.state.kernel, KERNEL_VERSION)) record = await adaptRecord(options, playerId, record);
 
   if (url.pathname === '/state' || url.pathname === '/session') {
     if (url.pathname === '/session') {
