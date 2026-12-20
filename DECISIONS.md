@@ -7222,7 +7222,8 @@ Measured, town, order A B B A: fill ms a frame 4.64, 2.61, 3.08, 7.05 (the last 
 - **Found:** `isAction` had no case for either, so a signed-in player's every move in the bag window got a 400 and was undone; production v0.1.21 sends neither, so nobody saw it. Not a regression.
 - **Chosen:** `arrange` is two spots (two whole numbers each) and nothing else, `sort` is `t` alone. Whether a spot lies on the bag, and what stands there, stays the kernel's refusal (409). The same `/action` path, version, clock and body limit as any action. No rate limit of its own: `/action` has none for any action.
 - **Opening:** the phone's log goes through `isAction` too, so an opening with an arrange row no longer starts the account fresh.
-- **Retry when:** a bag action costs time or writes a row a refusal does not. Model: Claude Sonnet 5.5 · Tree: none.
+- **Retry when:** a bag action costs time or writes a row a refusal does not. Model: Sonnet 5.5 · Tree: none.
+
 ## 2026-12-20 ✅ A sprite may name eight ramps, not six (townsfolk lane, public #1523)
 - Pell is drawn in seven own ramps (coat, hair, skin, shirt, sash, trousers, boots), one a part, as the owner-accepted look; the cap of six (#1552) refused her sheets. Boots and trousers stay two ramps; the cap is 8 so the next figure with one more part does not stop on the same line.
 - Nothing in `game/src` or `tools/src` counts on six; `kit:gen` (`gen.ts`) and the anim sheets (`MAX_RAMPS`) keep their own cap of four. Test: eight pass, nine are refused (`tools/test/kit-ramp-cap.test.ts`). Model: Sonnet 5.5 · Tree: none.
@@ -7242,4 +7243,4 @@ Measured, town, order A B B A: fill ms a frame 4.64, 2.61, 3.08, 7.05 (the last 
 ## 2026-12-20 ✅ A legacy save's over-full bag at the crossing is not mended (public #1255)
 - **Found:** a save with no outfit piece (a legacy start, v0.1.0 to v0.1.7, last played on v0.1.10 or earlier) is regranted the outfit at the crossing: 88 of 48 half-cells with a full bag (48 things + 40 outfit). A race start, and any save loaded on v0.1.11 or later, crosses at 0 over.
 - **Chosen:** nothing built. The player loses nothing and frees the bag by dropping things. Wearing the regranted outfit where the slot is free would leave replay of existing crossing rows unchanged.
-- **Retry when:** a report of it, or the outfit regrant in `adaptState` is touched anyway. Model: Claude Sonnet 5.5 · Tree: none.
+- **Retry when:** a report of it, or the outfit regrant in `adaptState` is touched anyway. Model: Sonnet 5.5 · Tree: none.
