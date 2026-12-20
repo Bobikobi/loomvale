@@ -1937,6 +1937,8 @@ export class WorldScene extends Phaser.Scene {
       const paintedTongue = this.fireAnswers && RICH.motion && stage === 'low';
       if (paintedTongue) keptInPainted.add(f.flame);
       else keptInPainted.delete(f.flame);
+      // the lean is the answer's to give, at the painted tongue's stage only
+      if (!paintedTongue && app.painted && f.flame.rotation !== 0) f.flame.setRotation(0);
       f.flame.setAlpha(l.alpha).setScale(sx, sy);
       f.baseX = sx;
       f.baseY = sy;
@@ -3767,6 +3769,7 @@ export class WorldScene extends Phaser.Scene {
       if (!painted) {
         // Only these soft images can change strength without dirtying the light layer or the painted pool.
         if (!f.light) f.nightLight.setAlpha(NIGHT_LIGHT[f.stage] * this.night * a.lightStrength);
+        // animate() writes the glow's alpha afresh each frame before this multiply, so it never compounds
         if (f.glow) f.glow.img.setAlpha(f.glow.img.alpha * a.lightStrength);
       }
     }

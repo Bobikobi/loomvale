@@ -211,6 +211,21 @@ describe('the scene’s fire response', () => {
     expect([fire.pv.scaleX, fire.pv.scaleY, fire.pv.rotation]).toEqual([1.25, 1.25, 0]);
   });
 
+  it('lets a painted fire that leaves the low stage stand upright again', () => {
+    const { world, fire, session } = scene();
+    app.painted = Object.assign(Object.create(PaintedMount.prototype), { baseMode: true, hold: new Set(), world: { children: { list: [fire.flame] } } });
+    world.pool = {};
+    world.refreshFires(session);
+    world.rainNow = 1;
+    world.windAtFire = () => 1;
+    for (let tick = 600; tick < 1200; tick += 16) world.answerFires(tick, 600);
+    expect(fire.flame.rotation).toBeGreaterThan(0);
+    session.state.player.fires[hearth] = { lit: 0, until: 100000 };
+    world.refreshFires(session);
+    expect(fire.stage).not.toBe('low');
+    expect(fire.flame.rotation).toBe(0);
+  });
+
   it('keeps the painted source heights relative to the ring when a kindled fire moves', () => {
     const { world, fire, session } = scene();
     const tile = [1, 2] as const;
