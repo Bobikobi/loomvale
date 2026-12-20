@@ -291,7 +291,7 @@ export function replayAccount(bundle: Bundle, seed: Seed, log: readonly LoggedAc
       // the opening played under the phone's seed; the account plays on under its own, as the sign-up set it
       state = newState(bundle, opening.seed);
       for (const one of opening.steps) {
-        const result = step(bundle, state, one.action, one.tick, { validateTravel: true });
+        const result = step(bundle, state, one.action, one.tick, { validateTravel: true, replay: true });
         if (!result.ok) return { ok: false, problem: `seq ${row.seq} does not play again: ${result.error}` };
         ledger.push(...goldRowsOf(bundle, [{ action: one.action, tick: one.tick, events: result.events }]));
         state = result.state;
@@ -308,7 +308,7 @@ export function replayAccount(bundle: Bundle, seed: Seed, log: readonly LoggedAc
     const steps = stepsOf(row.action, row.tick);
     if (typeof steps === 'string') return { ok: false, problem: `seq ${row.seq}: ${steps}` };
     for (const one of steps) {
-      const result = step(bundle, state, one.action, one.tick, { validateTravel: true });
+      const result = step(bundle, state, one.action, one.tick, { validateTravel: true, replay: true });
       if (!result.ok) return { ok: false, problem: `seq ${row.seq} does not play again: ${result.error}` };
       // the same rule the server books with, on the step rather than on the request (NEXT 18 f)
       ledger.push(...goldRowsOf(bundle, [{ action: one.action, tick: one.tick, events: result.events }]));

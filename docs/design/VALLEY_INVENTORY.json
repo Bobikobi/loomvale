@@ -1,9 +1,9 @@
 {
   "generated_by": "pnpm valley:inventory",
-  "summary": "772 rows (713 with art, 59 n/a): 1 16px, 307 rich, 302 drawn clip, 103 code-drawn, 0 missing",
+  "summary": "771 rows (712 with art, 59 n/a): 1 16px, 306 rich, 302 drawn clip, 103 code-drawn, 0 missing",
   "counts": {
     "16px": 1,
-    "rich": 307,
+    "rich": 306,
     "drawn clip": 302,
     "code-drawn": 103,
     "missing": 0,
@@ -116,7 +116,7 @@
     },
     "prop": {
       "16px": 0,
-      "rich": 60,
+      "rich": 59,
       "drawn clip": 3,
       "code-drawn": 0,
       "missing": 0,
@@ -6538,16 +6538,6 @@
       "note": "hazard pit; core/base-kit:props/hazard_pit",
       "source": "content/core/map.json",
       "sheet": "content/kit/core/props/hazard_pit.png"
-    },
-    {
-      "id": "core/elder-hearth",
-      "kind": "prop",
-      "where": "13,3",
-      "state": "rich",
-      "frames": null,
-      "note": "fire; core/base-kit:props/campfire_unlit",
-      "source": "content/core/map.json",
-      "sheet": "content/kit/core/props/campfire_unlit.png"
     },
     {
       "id": "core/ember-camp",
