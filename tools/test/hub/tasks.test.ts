@@ -108,7 +108,7 @@ class FakeGitHub implements LoopClient {
   async get<T>(path: string): Promise<T> {
     this.asked.push(path);
     if (path.includes('/pulls?state=closed&base=develop')) {
-      const page = Number(/page=(\d+)/.exec(path)![1]);
+      const page = Number(/[?&]page=(\d+)/.exec(path)![1]);
       this.pages.push(page);
       return this.closed.slice((page - 1) * 100, page * 100) as T;
     }
