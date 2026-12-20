@@ -419,7 +419,7 @@ export function proveAccount(bundle: Bundle, books: AccountBooks): Proof {
             skipped: provedFrom.skipped,
             note:
               `proved from seq ${provedFrom.seq}, the crossing of a kernel, and not from the start of the log; the ${provedFrom.skipped} row(s) before it are kept in the log and were not played again` +
-              (beforeSums ? ', and the gold they paid sums to the gold the row holds' : ', and the gold they paid does NOT sum to the gold the row holds (see the problems)'),
+              (beforeSums ? ', and the gold they paid sums, in total, to the gold the row holds (the rows one by one are not proved)' : ', and the gold they paid does NOT sum to the gold the row holds (see the problems)'),
           },
         }
       : {}),

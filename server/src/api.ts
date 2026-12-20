@@ -2,7 +2,7 @@ import { createServer, type IncomingMessage, type Server, type ServerResponse } 
 import type { AddressInfo } from 'node:net';
 import { ATTRIBUTES, KERNEL_VERSION, STEP_MILLI, WEAR_SLOTS, adaptState, appearSlots, appears, dayOf, gaitStepMs, skyAt, step, walkCharge, type Action, type Bundle, type Gait, type GameEvent, type State, type Tile } from '@game/kernel';
 
-import { crossesReplayBreak, goldRowsOf, isGait, moveOf, type BookedStep, type LedgerRow } from './ledger';
+import { crossesReplayBreak, goldRowsOf, isGait, moveOf, readsAsKernel, type BookedStep, type LedgerRow } from './ledger';
 import { publicState, statePatch, type MergePatch, type PublicState } from './patch';
 import { cachedCounts, type AccountCounts } from './stats';
 
@@ -447,7 +447,7 @@ async function adaptRecord(options: ApiOptions, playerId: string, record: Player
   const { seed: _seed, ...rest } = state;
   const held = { ...rest, player: { ...rest.player, name: '' } };
   const action = crossed
-    ? { kind: 'adapt', from: record.state.content, to: state.content, fromKernel: record.state.kernel ?? '', toKernel: state.kernel, state: held }
+    ? { kind: 'adapt', from: record.state.content, to: state.content, fromKernel: readsAsKernel(record.state.kernel) ? record.state.kernel : 'unknown', toKernel: state.kernel, state: held }
     : { kind: 'adapt', from: record.state.content, to: state.content };
   const books: Books = { action, tick: state.tick, gold: [] };
   if (await options.store.compareAndSet(playerId, record.version, next, books)) return next;

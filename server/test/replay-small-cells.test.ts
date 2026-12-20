@@ -144,7 +144,7 @@ describe('an account that crossed the halving of the cells (kernel 0.53.0)', () 
     expect(proof.provedFrom).toMatchObject({ seq: account.store.actionLog[account.before]!.seq, skipped: account.before });
     expect(proof.provedFrom!.note).toContain(`proved from seq ${proof.provedFrom!.seq}`);
     expect(proof.provedFrom!.note).toContain('not from the start of the log');
-    expect(proof.provedFrom!.note).toContain(', and the gold they paid sums to the gold the row holds');
+    expect(proof.provedFrom!.note).toContain(', and the gold they paid sums, in total, to the gold the row holds');
     expect(checkAccount(bundle, booksOf(account.store))).toEqual([]);
   });
 
@@ -204,7 +204,7 @@ describe('an account that crossed the halving of the cells (kernel 0.53.0)', () 
     expect(early.problems.some((p) => p.includes('sum to') || p.includes('the ledger sums to'))).toBe(true);
     // the note never says the sums agree beside a problem that says they do not
     expect(early.provedFrom!.note).toContain('does NOT sum');
-    expect(early.provedFrom!.note).not.toContain(', and the gold they paid sums to');
+    expect(early.provedFrom!.note).not.toContain(', and the gold they paid sums, in total');
   });
 
   test('one forged item fails: the replay does not land on the stored state', async () => {
