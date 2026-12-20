@@ -315,11 +315,14 @@ export function fireAir(f: FireNow, amb: { fireSmoke: number; fireEmbers: number
   ];
 }
 
+/** The built camp's thinner plume uses two thirds of the tended fire's cap. */
+export const campSmokeCap = (fireSmoke: number): number => Math.ceil((fireSmoke * 2) / 3);
+
 /** The built camp fire's smoke, thinner than a tended fire's, and its embers. */
 export function campAir(id: string, x: number, y: number, amb: { fireSmoke: number; campEmbers: number }): [AirSource, AirSource] {
   const at = { x, ground: y, emitting: true };
   return [
-    { ...at, key: `smoke:${id}`, spec: CAMP_SMOKE, rate: { every: 750, cap: Math.ceil((amb.fireSmoke * 2) / 3) }, y: y - 12 },
+    { ...at, key: `smoke:${id}`, spec: CAMP_SMOKE, rate: { every: 750, cap: campSmokeCap(amb.fireSmoke) }, y: y - 12 },
     { ...at, key: `ember:${id}`, spec: CAMP_EMBER, rate: { every: 110, cap: amb.campEmbers }, y: y - 10 },
   ];
 }

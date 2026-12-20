@@ -93,10 +93,10 @@ import { DIRS, type Dir } from '../input';
 import { ECHOES, WHISPERS, pickOf } from '../lore';
 import { EffectLayer } from '../effect-layer';
 import { EFFECTS, groundBits, landingDust, momentsOf, spawnsOf, type BurstTexture, type MomentAt, type MomentId, type MomentSpawn } from '../effects';
+import { FIRE_ANSWER_LOOK, fireAnswer, newFireAnswer, type FireAnswer } from '../fire-answer';
 import { FightWordLayer, type FightWordPoint } from '../fight-word-layer';
 import { FoeBarLayer, type FoeBarPoint } from '../foe-bar-layer';
 import { TOO_DARK, type FireStage, feedTooLate, fireName, fireSpot, fireStage, holdsKindling, readable, woodToFeed } from '../fires';
-import { FIRE_ANSWER_LOOK, fireAnswer, newFireAnswer, type FireAnswer } from '../fire-answer';
 import { BASE_FRAME, bareSheet, isBaseFigure, restSheet, walkLookSheet } from '../figure-base';
 import { emptySlots, slotContent } from '../places';
 import { EDGE_PX } from '../pathedge';
@@ -117,7 +117,7 @@ import { DRAWN_EYE, DRAWN_EYE_AT, headLowAt, GLOW_SUB, type Run, WOLF_EYES, bang
 import { edgeAlpha, joltOf, shakeIntensity } from '../jolt';
 import { CHIMNEY_SMOKE, DRIFT_TEXTURE, Drifters, driftOn } from '../drift';
 import { FireFlicker, FlameClock, emberEvery, seedOf, seeded, sparkGap } from '../flicker';
-import { campAir, fireAir, glintAir, type AirSource } from '../air-core';
+import { campAir, campSmokeCap, fireAir, glintAir, type AirSource } from '../air-core';
 import { AIR_SOURCE_PAD } from '../painted-air';
 import type { AirNow } from '../painted-air';
 import { natureAt, soundscape } from '../soundscape';
@@ -1704,13 +1704,17 @@ export class WorldScene extends Phaser.Scene {
           .setDepth(depth + 0.03);
       }
       smoke = this.smokePuffs(spr.x, spr.y - 12, depth + 0.005, {
-        speedY: this.fireAnswers ? { onEmit: () => (-9 + Math.random() * 5) * (1 + answer.steam * FIRE_ANSWER_LOOK.steamRise) } : { min: -9, max: -4 },
-        speedX: this.fireAnswers ? { onEmit: () => -3 + Math.random() * 6 + answer.smokeLean } : { min: -3, max: 3 },
+        speedY: { min: -9, max: -4 },
+        speedX: { min: -3, max: 3 },
         lifespan: { min: 2200, max: 3800 },
         scale: { start: 1, end: 2.5 },
         alpha: this.fireAnswers ? fireParticleAlpha(0.7, () => answer.smokeAmount) : { values: [0.7, 0.35, 0] },
         frequency: 900,
         maxAliveParticles: ambientOf(RICH).fireSmoke,
+        ...(this.fireAnswers && {
+          speedY: { onEmit: () => (-9 + Math.random() * 5) * (1 + answer.steam * FIRE_ANSWER_LOOK.steamRise) },
+          speedX: { onEmit: () => -3 + Math.random() * 6 + answer.smokeLean },
+        }),
       });
     }
     spr.setDepth(depth);
@@ -1805,6 +1809,10 @@ export class WorldScene extends Phaser.Scene {
     // a re-kindled fire moves every part with its tile: the depth it falls back to by day and the smoke's column too
     f.baseDepth = at.depth;
     f.spr.setVisible(true).setPosition(at.x, at.bottom).setDepth(at.depth);
+    for (const source of f.air) {
+      source.y += at.bottom - source.ground;
+      source.ground = at.bottom;
+    }
     f.flame.setPosition(at.x, at.flameY).setDepth(at.flameDepth);
     f.nightLight.setPosition(at.x, at.lightY);
     f.glow?.img.setPosition(at.x, at.lightY);
@@ -3470,12 +3478,16 @@ export class WorldScene extends Phaser.Scene {
   airSources(): AirSource[] {
     if (!RICH.motion) return [];
     const amb = ambientOf(RICH);
+    const emberCap = this.flicker ? amb.fireEmbers : amb.fireSparks;
+    const campSmoke = campSmokeCap(amb.fireSmoke);
     const lean = this.fireAnswers ? 0 : fireWind(this.time.now);
     const out: AirSource[] = [];
     for (const f of this.fires.values()) {
       const { x, y } = f.spr;
       if (this.fireAnswers && !this.fireInView(x, y, AIR_SOURCE_PAD + T)) continue;
       const [smoke, ember, pop] = f.air;
+      smoke.rate.cap = amb.fireSmoke;
+      ember.rate.cap = emberCap;
       smoke.emitting = ember.emitting = f.stage !== 'out' && f.stage !== 'embers';
       if (this.fireAnswers) {
         smoke.drift = f.answer.smokeLean;
@@ -3483,13 +3495,9 @@ export class WorldScene extends Phaser.Scene {
         smoke.steam = f.answer.steam;
         ember.gain = f.answer.embers;
       }
-      smoke.ground = ember.ground = pop.ground = y;
       smoke.x = x + lean * 1.5;
       ember.x = x + (this.fireAnswers ? f.answer.flameLean / FIRE_ANSWER_LOOK.flameLean : lean) * 1.2;
       pop.x = x;
-      smoke.y = y - 12;
-      ember.y = y - 6;
-      pop.y = y - 7;
       ember.rate.every = f.emberEvery;
       pop.burst.seq = f.popSeq;
       pop.burst.n = f.popN;
@@ -3499,7 +3507,10 @@ export class WorldScene extends Phaser.Scene {
       const fire = this.campFireAir.get(id);
       if (!fire) continue;
       const [smoke, ember] = fire.sources;
-      if (!this.fireAnswers || this.fireInView(smoke.x, smoke.ground, AIR_SOURCE_PAD + T)) out.push(smoke, ember);
+      if (this.fireAnswers && !this.fireInView(smoke.x, smoke.ground, AIR_SOURCE_PAD + T)) continue;
+      smoke.rate.cap = campSmoke;
+      ember.rate.cap = amb.campEmbers;
+      out.push(smoke, ember);
     }
     for (const g of this.glintSpots) out.push(glintAir(g.x, g.top, g.ground, amb.glints));
     return out;

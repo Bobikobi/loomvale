@@ -1,9 +1,11 @@
 import { OWN_FIRE } from '@game/kernel';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { campAir, type AirSource } from '../src/air-core';
+import { ambientOf } from '../src/ambient';
 import { app } from '../src/app';
-import { RICH } from '../src/config';
+import { RICH, T } from '../src/config';
 import { fireAnswer, newFireAnswer } from '../src/fire-answer';
-import type { FireStage } from '../src/fires';
+import { fireSpot, type FireStage } from '../src/fires';
 import { PaintedMount } from '../src/painted';
 import { WorldScene } from '../src/scenes/world';
 
@@ -101,8 +103,10 @@ describe('the visible fire’s answer', () => {
 
 const hearth = 'test/hearth';
 const initialMotion = RICH.motion;
+const initialMotionFull = RICH.motionFull;
 afterEach(() => {
   RICH.motion = initialMotion;
+  RICH.motionFull = initialMotionFull;
   delete app.painted;
   delete (app as Partial<typeof app>).ui;
 });
@@ -205,6 +209,34 @@ describe('the scene’s fire response', () => {
     world.windAtFire = () => 1;
     world.answerFires(2000, 600);
     expect([fire.pv.scaleX, fire.pv.scaleY, fire.pv.rotation]).toEqual([1.25, 1.25, 0]);
+  });
+
+  it('keeps the painted source heights relative to the ring when a kindled fire moves', () => {
+    const { world, fire, session } = scene();
+    const tile = [1, 2] as const;
+    const at = fireSpot(tile, T);
+    world.fires = new Map([[OWN_FIRE, fire]]);
+    Object.assign(session.state.player, { own: { at: tile, lit: 0, until: 1000, log: 1000 } });
+    // The source factory owns the smoke's offset, including when the kit changes size.
+    fire.air[0].y += 0.5;
+    const offsets = fire.air.map((source: { ground: number; y: number }) => source.ground - source.y);
+    world.ensureOwnFire(session);
+    world.ensureOwnFire(session);
+    expect(world.airSources().map((source: { ground: number; y: number }) => [source.ground, source.y]))
+      .toEqual(offsets.map((offset: number) => [at.bottom, at.bottom - offset]));
+  });
+
+  it('updates the painted fire particle caps when the graphics preset changes', () => {
+    RICH.motionFull = true;
+    const { world } = scene();
+    world.campLit = ['test/camp'];
+    world.campFireAir.set('test/camp', { sources: campAir('test/camp', 32, 32, ambientOf(RICH)) });
+    const high: AirSource[] = world.airSources();
+    expect(high.map(source => source.rate.cap)).toEqual([6, 8, 0, 4, 12]);
+    RICH.motionFull = false;
+    const medium: AirSource[] = world.airSources();
+    expect(medium.map(source => source.rate.cap)).toEqual([3, 4, 0, 2, 6]);
+    medium.forEach((source, i) => expect(source).toBe(high[i]));
   });
 
   it('does not compound height between the tongue animator’s pad and the air source pad', () => {
