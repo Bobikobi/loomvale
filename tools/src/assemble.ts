@@ -40,7 +40,7 @@ export interface Assembled {
     {
       dir: string;
       rel: string;
-      sprites: Record<string, { file: string; w: number; h: number; frames: number; cols?: number; density: 1 | 4; ramps?: string[]; scale?: number; stride?: { travel_mpx: number; anchor: [number, number] }; clip?: ClipInfo; creature_clip?: CreatureClipInfo; still_of?: string; emitters?: SpriteInfo['emitters']; sign_pivot?: SpriteInfo['sign_pivot']; source?: { spec: string; manifest: string } }>;
+      sprites: Record<string, { file: string; w: number; h: number; frames: number; cols?: number; density: 1 | 4; ramps?: string[]; scale?: number; stride?: { travel_mpx: number; anchor: [number, number] }; clip?: ClipInfo; creature_clip?: CreatureClipInfo; still_of?: string; emitters?: SpriteInfo['emitters']; grip?: SpriteInfo['grip']; sign_pivot?: SpriteInfo['sign_pivot']; source?: { spec: string; manifest: string } }>;
       palette?: string[];
       ramps?: { id: string; for?: string; steps: string[] }[];
     }
@@ -443,6 +443,7 @@ export function assemble(files: Loaded[], board: Record<string, BoardEntry> = {}
               frames: s.frames ?? 1,
               ...(s.cols === undefined ? {} : { cols: s.cols }),
               density: s.density ?? 1,
+              ...(s.grip ? { grip: s.grip } : {}),
               ...(s.ramps ? { ramps: s.ramps } : {}),
               ...(s.stride ? { stride: { travel_mpx: s.stride.travel_mpx, anchor: [s.stride.anchor[0], s.stride.anchor[1]] as [number, number] } } : {}),
               ...(s.clip ? { clip: { ...s.clip, anchor: [s.clip.anchor[0], s.clip.anchor[1]] as [number, number], ...(s.clip.hand === undefined ? {} : { hand: s.clip.hand.map((h) => [h[0], h[1]] as [number, number]) }) } } : {}),
@@ -481,7 +482,10 @@ export function assemble(files: Loaded[], board: Record<string, BoardEntry> = {}
       const emissive = !Object.values(kit.sprites).some((x) => x.file === emissiveFileOf(s.file)) && existsSync(join(kit.dir, emissiveFileOf(s.file)));
       sprites[`${kitId}:${name}`] = {
         ...(s.sign_pivot ? { sign_pivot: s.sign_pivot } : {}),
-        ...(normal ? { normal: true as const } : {}), ...(emissive ? { emissive: true as const } : {}), ...(s.emitters ? { emitters: s.emitters } : {}), url: `kit/${kitId}/${s.file}`, w: s.w, h: s.h, frames: s.frames, ...(s.cols === undefined ? {} : { cols: s.cols }), density: s.density, ...(s.stride ? { stride: s.stride } : {}), ...(s.clip ? { clip: s.clip } : {}), ...(s.creature_clip ? { creature_clip: s.creature_clip } : {}), ...(s.still_of === undefined ? {} : { still_of: s.still_of }) };
+        ...(normal ? { normal: true as const } : {}), ...(emissive ? { emissive: true as const } : {}), ...(s.emitters ? { emitters: s.emitters } : {}), ...(s.grip ? { grip: s.grip } : {}), url: `kit/${kitId}/${s.file}`, w: s.w, h: s.h, frames: s.frames, ...(s.cols === undefined ? {} : { cols: s.cols }), density: s.density, ...(s.stride ? { stride: s.stride } : {}), ...(s.clip ? { clip: s.clip } : {}), ...(s.creature_clip ? { creature_clip: s.creature_clip } : {}), ...(s.still_of === undefined ? {} : { still_of: s.still_of }) };
+      if (s.grip && (s.grip.point[0] >= s.w || s.grip.point[1] >= s.h)) {
+        issues.push({ file: kitFiles[kitId]!, where: `kit.sprites.${name}.grip.point`, message: 'the grip point must be inside the picture', level: 'error' });
+      }
     }
   }
 
@@ -496,6 +500,13 @@ export function assemble(files: Loaded[], board: Record<string, BoardEntry> = {}
       // a hand is one point a frame from the first: more points than frames would name frames the clip does not have
       if (s.clip.hand && s.clip.hand.length > s.frames) {
         issues.push({ file, where: `${where}.hand`, message: `${s.clip.hand.length} hand points for ${s.frames} frames: a hand is at most one point a frame`, level: 'error' });
+      }
+      if (s.clip.hand_tool) {
+        if (s.clip.hand_tool.length !== s.frames || s.clip.hand?.length !== s.frames) {
+          issues.push({ file, where: `${where}.hand_tool`, message: 'a tool track needs one hand point and one angle and layer per frame', level: 'error' });
+        } else if (s.clip.hand.some(([x, y]) => x >= s.w || y >= s.h)) {
+          issues.push({ file, where: `${where}.hand`, message: 'each tool hand point must be inside its frame', level: 'error' });
+        }
       }
       if (s.clip.lead !== undefined && s.clip.lead >= s.frames) {
         issues.push({ file, where: `${where}.lead`, message: `a lead of ${s.clip.lead} leaves no frame to loop: it is less than the sheet's ${s.frames} frames`, level: 'error' });

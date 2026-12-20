@@ -17,7 +17,7 @@
  * 'opening', seed, log }`, with one `gold_ledger` row per grant it made, so `replayAccount` plays the same
  * opening under the phone's seed, switches to the account's seed, and lands on the stored state.
  */
-import { KERNEL_VERSION, OPENING_LOG_MAX, isSeed, newState, salePrice, serialize, step, type Action, type Bundle, type OpeningUpload, type Seed, type State, type Tile } from '@game/kernel';
+import { KERNEL_VERSION, OPENING_LOG_MAX, adaptState, isSeed, newState, salePrice, serialize, step, type Action, type Bundle, type OpeningUpload, type Seed, type State, type Tile } from '@game/kernel';
 
 import { createPlayerRecord, isAction, spendWalk, type PlayerRecord } from './api';
 import { crossesReplayBreak, goldRowsOf, readsAsKernel, type LedgerRow } from './ledger';
@@ -60,7 +60,7 @@ export interface OpeningRow {
 
 /** What the sign-up writes for the account's game: its first state row, and when the opening was kept, its books. */
 export type Handover =
-  | { kept: true; record: PlayerRecord; opening: OpeningRow; tick: number; gold: LedgerRow[] }
+  | { kept: true; record: PlayerRecord; opening: OpeningRow; tick: number; gold: LedgerRow[]; via: OpeningCompare }
   | { kept: false; record: PlayerRecord; problem: string };
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -131,23 +131,40 @@ export function replayOpening(bundle: Bundle, upload: OpeningUpload, timeMaxMs =
 }
 
 /**
- * Whether the replay is the state the phone sent. A phone that played on a build from before a kernel a replay cannot cross (`REPLAY_BREAKS`: the
+ * Which compare let an opening through: `same` (the replay is the phone's copy, token for token), `break` (the copy names a kernel the replay
+ * cannot cross) or `adapt` (the copy is what `adaptState` makes of the replay). The sign-up logs it, so each can be counted.
+ */
+export type OpeningCompare = 'same' | 'break' | 'adapt';
+
+/**
+ * Whether the replay is the state the phone sent, and by which compare. A phone that played on a build from before a kernel a replay cannot cross (`REPLAY_BREAKS`: the
  * halving of the bag's cells, kernel 0.53.0, DECISIONS 2026-12-19) names that kernel in the state it sends, and its copy cannot be compared item for item: it was played under the old
  * cells, where a full bag took less than it takes now, so the same steps leave more in the bag today. For such an upload the log must still
  * replay legally under today's rules, and the state that is kept is the replay's own, never the phone's: the phone's copy decides nothing.
  * A phone of today's kernel, or one whose copy names no kernel that reads as a version, is compared whole, as before: an unreadable version is no claim of age.
+ * A phone that reloaded after a release brought its game to the new content (`adaptState`, which ends an outing and a chase: nothing carries over), so its copy is also
+ * compared with what the same adapt makes of the replay. Only the copy is compared that way: the state that is kept is the replay's own, never the adapted one, and a
+ * hand-edited copy (coins, an item, a position) matches neither compare. A release that changes what a step does (a node removed, a rule) starts the account fresh, with its reason; one in the middle of the log is kept only while the later play re-derives what the adapt reset (measured: a plain walk after it is kept).
  */
-function phoneCopyAgrees(replayed: State, sent: string): boolean {
-  if (serialize(replayed) === sent) return true;
+function phoneCopyAgrees(bundle: Bundle, replayed: State, sent: string): OpeningCompare | undefined {
+  if (serialize(replayed) === sent) return 'same';
   let parsed: unknown;
   try {
     parsed = JSON.parse(sent);
   } catch {
-    return false;
+    return undefined;
   }
-  if (typeof parsed !== 'object' || parsed === null || Array.isArray(parsed)) return false;
+  if (typeof parsed !== 'object' || parsed === null || Array.isArray(parsed)) return undefined;
   const kernel = (parsed as { kernel?: unknown }).kernel;
-  return readsAsKernel(kernel) && crossesReplayBreak(kernel, KERNEL_VERSION);
+  if (readsAsKernel(kernel) && crossesReplayBreak(kernel, KERNEL_VERSION)) return 'break';
+  const adapted = adaptState(bundle, replayed);
+  return adapted !== undefined && serialize(adapted) === sent ? 'adapt' : undefined;
+}
+
+/** One line for the log of a sign-up: which compare kept the opening, or why the account started fresh. No name, no address. */
+export function openingReason(handover: Handover): string {
+  // a reason may quote a name the opening carved and the account's own: the quoted parts are cut out, the rest names no one
+  return handover.kept ? `opening kept (compare: ${handover.via})` : `opening not kept: ${handover.problem.replace(/"[^"]*"/g, '"..."')}`;
 }
 
 /**
@@ -166,7 +183,8 @@ export function takeOpening(bundle: Bundle, sent: unknown, secretSeed: Seed, now
   if (typeof upload === 'string') return fresh(upload);
   const played = replayOpening(bundle, upload, caps.timeMs);
   if (typeof played === 'string') return fresh(played);
-  if (!phoneCopyAgrees(played.state, upload.state)) return fresh('the replay does not land on the phone\'s state');
+  const via = phoneCopyAgrees(bundle, played.state, upload.state);
+  if (via === undefined) return fresh('the replay does not land on the phone\'s state');
   const carved = played.state.player.name;
   if (accountName !== undefined && carved !== '' && carved !== accountName) {
     return fresh(`the opening carved the name ${JSON.stringify(carved)}, the account is ${JSON.stringify(accountName)}`);
@@ -181,5 +199,6 @@ export function takeOpening(bundle: Bundle, sent: unknown, secretSeed: Seed, now
     opening: { kind: 'opening', seed: upload.seed, log: upload.log },
     tick: state.tick,
     gold: played.gold,
+    via,
   };
 }
