@@ -50,8 +50,8 @@ export const WATER_STALE_LEVER = 'waterstale';
 /** Whether a streamed land's ground unit is drawn lit (and with the meadow's program): yes, unless `hold=groundflat`. */
 export const groundLit = (hold: ReadonlySet<string>): boolean => !hold.has(GROUND_FLAT_LEVER);
 
-/** Whether the still water's cells are worked out this frame: always, except under `hold=waterstale` once they have been once. */
-export const cellsDue = (stale: boolean, drawnOnce: boolean): boolean => !stale || !drawnOnce;
+/** Whether the still water's cells are worked out this frame: always, except under `hold=waterstale` once they have been drawn into this same target (a new or resized target, or a first frame with no cell in view, draws again). */
+export const cellsDue = (stale: boolean, drawnHere: boolean): boolean => !stale || !drawnHere;
 
 export const FOG_FLAT_LEVER = 'fogflat';
 /** The bank value that stands for the noise: between the two ends the shader's banks are cut at (painted.ts `fogBank`), so the fog is drawn at about half its strength and its later sums still run. */

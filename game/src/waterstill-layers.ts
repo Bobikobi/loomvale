@@ -96,7 +96,8 @@ export class StillWater {
   cell = false;
   /** `hold=waterstale` (hold-rows.ts, a measure's lever): the cells are worked out into the targets on the first frame only; the quads that show them are placed every frame as ever */
   stale = false;
-  private drawnOnce = false;
+  /** the target the cells were last worked out into, with something in it: under `stale` a new or resized target, or one still empty, is drawn again */
+  private drawnInto: unknown = undefined;
   /** whether the last frame took the screen route over the cell route (a camera under one pixel a cell): for the tests and the counters */
   screenRoute = false;
   private screenMade = false;
@@ -431,8 +432,8 @@ export class StillWater {
     const x0 = Math.floor(view.x0);
     const y0 = Math.floor(view.y0);
     const t = this.targetFor(targetSizeOf(view));
-    const due = cellsDue(this.stale, this.drawnOnce);
-    this.drawnOnce = true;
+    const due = cellsDue(this.stale, this.drawnInto === t);
+    let drew = false;
     if (due) for (const tex of t.tex) tex.clear();
     for (const parts of this.cells.values()) {
       for (const c of parts) {
@@ -445,12 +446,16 @@ export class StillWater {
           const h = c.heavy[pass]!;
           h.setPosition(s.x - x0, s.y - y0);
           h.setSize(s.w, s.h);
-          if (due) t.tex[pass]!.draw(h);
+          if (due) {
+            t.tex[pass]!.draw(h);
+            drew = true;
+          }
           c.blit[pass]!.setPosition(ax + s.x / k, ay + s.y / k).setSize(s.w / k, s.h / k);
         }
       }
     }
     if (due) for (const tex of t.tex) tex.render();
+    if (drew) this.drawnInto = t;
   }
 
   /** The strength of the river's moving dashes of light (0 hides them). */
