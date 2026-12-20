@@ -162,6 +162,52 @@ test('camera filter uses the current zoom and size, preserves stable depth ties 
   expect(render()).toEqual([front, back, distant]);
 });
 
+test('a burst added to the list or taken off it changes the walked list in place, never rebuilds it; a layer\'s child is not walked', () => {
+  const piece = { ...child(5), displayList: null as unknown };
+  const near = { ...child(1), displayList: null as unknown };
+  const list = {
+    list: [near, piece] as (ReturnType<typeof child> & { displayList: unknown })[],
+    sortChildrenFlag: false,
+    sortByDepth: compare,
+    depthSort() {
+      if (!this.sortChildrenFlag) return;
+      this.list.sort(compare);
+      this.sortChildrenFlag = false;
+    },
+  };
+  piece.displayList = near.displayList = list;
+  const main = { id: 1, originX: 0.5, originY: 0.5, getViewMatrix: () => ({ a: 1, b: 0, c: 0, d: 1 }), shakeEffect: { isRunning: false }, worldView: viewOf(0, 0, 50, 50) };
+  const cameras = { main, getVisibleChildren: (children: ReturnType<typeof child>[], camera: typeof main) => children.filter((o) => o.visible && !(o.cameraFilter & camera.id)) };
+  const events = new EventEmitter();
+  const work = { full: 0, walked: 0, submitted: 0, rebuilt: 0 };
+  const scene = { children: list, cameras, events } as unknown as Parameters<typeof installPaintedOffview>[0];
+  const cull = installPaintedOffview(scene, () => false, work);
+  cull.add(piece as unknown as Parameters<typeof cull.add>[0], [140, 0, 160, 20]);
+  const render = () => {
+    list.depthSort();
+    return cameras.getVisibleChildren(list.list, main);
+  };
+  expect(render()).toEqual([near]);
+  expect(work.rebuilt).toBe(2);
+  // a burst under the near thing: on the list's end, then sorted to its place
+  const burst = { ...child(0), displayList: list };
+  list.list.push(burst);
+  list.sortChildrenFlag = true;
+  events.emit('addedtoscene', burst);
+  expect(render()).toEqual([burst, near]);
+  expect(work).toEqual({ full: 3, walked: 2, submitted: 2, rebuilt: 0 });
+  // a child of a layer is announced by the scene too, and is not on the list
+  events.emit('addedtoscene', { ...child(0), displayList: {} });
+  expect(render()).toEqual([burst, near]);
+  list.list.splice(list.list.indexOf(burst), 1);
+  events.emit('removedfromscene', burst);
+  expect(render()).toEqual([near]);
+  expect(work.rebuilt).toBe(0);
+  // the piece coming into view still rebuilds, in the list's order
+  main.worldView = viewOf(120, 0, 50, 50);
+  expect(render()).toEqual([near, piece]);
+});
+
 const LAND = new URL('../public/painted/valley-v1/', import.meta.url);
 
 function valleyChildren() {

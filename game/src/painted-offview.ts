@@ -58,6 +58,16 @@ export class PaintedOffview<Child extends Filtered> {
     this.invalidate();
   }
 
+  /**
+   * An object the scene put on its display list (`inList`) or on another one (a layer's, a container's: not walked here). A piece joins through `add` and is
+   * rebuilt there; anything else on the list (a burst, a mark, a figure) is never culled, so it goes onto the end of the candidates as it went onto the end
+   * of the list, and the mirrored depth sort puts it where the list's puts it: a walk's bursts do not rebuild the list.
+   */
+  added(child: Child, inList: boolean): void {
+    if (!inList || this.members.has(child) || this.stale) return;
+    this.candidates.push(child);
+  }
+
   remove(child: Child): void {
     const chunk = this.members.get(child);
     if (chunk) {
@@ -66,8 +76,13 @@ export class PaintedOffview<Child extends Filtered> {
       chunk.children.delete(child);
       // A surviving chunk can keep its old bounds. This only leaves extra pieces in the draw list.
       if (chunk.children.size === 0) this.chunks.delete(chunk.key);
+      this.invalidate();
+      return;
     }
-    this.invalidate();
+    // what is not a piece leaves the candidates as it left the list (one that was never on them, a layer's, changes nothing)
+    if (this.stale) return;
+    const i = this.candidates.indexOf(child);
+    if (i >= 0) this.candidates.splice(i, 1);
   }
 
   invalidate(): void {
@@ -77,6 +92,8 @@ export class PaintedOffview<Child extends Filtered> {
 
   // A stable sort commutes with taking a subsequence. Mirror every Phaser depth
   // sort so even ties created after a depth change keep the same drawing order.
+  // Only the depth sort is mirrored: a reorder by bringToTop, sendToBack, moveTo or swap on the scene's list
+  // (none in game/src) would leave the candidates in the old order until the next rebuild; such a call must invalidate().
   sort(compare: (a: Child, b: Child) => number): void {
     if (!this.stale) this.candidates.sort(compare);
   }
@@ -154,7 +171,7 @@ export function installPaintedOffview(scene: Phaser.Scene, held: () => boolean, 
   const cameras = scene.cameras;
   const depthSort = list.depthSort;
   const getVisibleChildren = cameras.getVisibleChildren;
-  const added = (): void => cull.invalidate();
+  const added = (obj: GameObject): void => cull.added(obj, obj.displayList === list);
   const removed = (obj: GameObject): void => cull.remove(obj);
 
   list.depthSort = function () {
