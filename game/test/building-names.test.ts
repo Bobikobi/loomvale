@@ -83,3 +83,17 @@ describe('the card a press opens', () => {
     expect(buildingCard(b, 'core/river-fishing')).toBeUndefined();
   });
 });
+
+describe('the town has one sign, and no building has one', () => {
+  test('the map carries one sign: the town\'s, a post and a board on the same tile, whose words are the town square\'s', () => {
+    const signs = b.map.props.filter((p) => p.sign !== undefined);
+    expect(signs.map((p) => [p.sprite, p.x, p.y, p.solid])).toEqual([['core/base-kit:props/sign_town', 19, 4, true]]);
+    const board = b.map.props.filter((p) => p.sprite === 'core/base-kit:props/sign_town_board');
+    expect(board.map((p) => [p.x, p.y, p.solid])).toEqual([[19, 4, false]]);
+    const square = b.map.slots.find((sl) => sl.id === signs[0]!.sign);
+    expect(square?.description).toMatch(/^The town\./);
+    // no sign at a building: nothing else on the map hangs a sign
+    expect(b.map.props.filter((p) => /sign_hanging/.test(p.sprite))).toEqual([]);
+  });
+});
+

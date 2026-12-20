@@ -1,6 +1,6 @@
 {
  "generated_by": "pnpm valley:angles",
- "summary": "valley angles: 55 sprites, 3 measured (4 of 274 placements), 3 outside 24-36 degrees, 0 unclassified",
+ "summary": "valley angles: 55 sprites, 3 measured (4 of 273 placements), 3 outside 24-36 degrees, 2 unclassified",
  "range": {
   "lo": 24,
   "hi": 36,
@@ -12,7 +12,7 @@
  },
  "total": {
   "sprites": 55,
-  "placed": 274
+  "placed": 273
  },
  "by_class": {
   "upright-organic": {
@@ -32,8 +32,8 @@
    "placed": 73
   },
   "upright-solid": {
-   "sprites": 6,
-   "placed": 14
+   "sprites": 4,
+   "placed": 11
   },
   "flat-round": {
    "sprites": 3,
@@ -50,9 +50,16 @@
   "effect": {
    "sprites": 1,
    "placed": 1
+  },
+  "unclassified": {
+   "sprites": 2,
+   "placed": 2
   }
  },
- "unclassified": [],
+ "unclassified": [
+  "core/props/sign_town",
+  "core/props/sign_town_board"
+ ],
  "rows": [
   {
    "sprite": "ceosisrael/props/fig_bush",
@@ -750,34 +757,34 @@
    "drawn_by": "rich-props-small.json"
   },
   {
-   "sprite": "core/props/sign_hanging",
-   "sheet": "content/kit/core/props/sign_hanging.png",
-   "kinds": [
-    "prop"
-   ],
-   "placed": 2,
-   "class": "upright-solid",
-   "pitch": null,
-   "band": null,
-   "fit": null,
-   "warn": [],
-   "verdict": "not measured",
-   "drawn_by": "-"
-  },
-  {
-   "sprite": "core/props/sign_hanging_r",
-   "sheet": "content/kit/core/props/sign_hanging_r.png",
+   "sprite": "core/props/sign_town",
+   "sheet": "content/kit/core/props/sign_town.png",
    "kinds": [
     "prop"
    ],
    "placed": 1,
-   "class": "upright-solid",
+   "class": "unclassified",
    "pitch": null,
    "band": null,
    "fit": null,
    "warn": [],
-   "verdict": "not measured",
-   "drawn_by": "-"
+   "verdict": "unclassified",
+   "drawn_by": "sign-town.json"
+  },
+  {
+   "sprite": "core/props/sign_town_board",
+   "sheet": "content/kit/core/props/sign_town_board.png",
+   "kinds": [
+    "prop"
+   ],
+   "placed": 1,
+   "class": "unclassified",
+   "pitch": null,
+   "band": null,
+   "fit": null,
+   "warn": [],
+   "verdict": "unclassified",
+   "drawn_by": "sign-town.json"
   },
   {
    "sprite": "core/props/standing_stone",

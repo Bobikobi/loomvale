@@ -1,9 +1,9 @@
 {
   "generated_by": "pnpm valley:inventory",
-  "summary": "773 rows (714 with art, 59 n/a): 1 16px, 308 rich, 302 drawn clip, 103 code-drawn, 0 missing",
+  "summary": "772 rows (713 with art, 59 n/a): 1 16px, 307 rich, 302 drawn clip, 103 code-drawn, 0 missing",
   "counts": {
     "16px": 1,
-    "rich": 308,
+    "rich": 307,
     "drawn clip": 302,
     "code-drawn": 103,
     "missing": 0,
@@ -116,7 +116,7 @@
     },
     "prop": {
       "16px": 0,
-      "rich": 61,
+      "rich": 60,
       "drawn clip": 3,
       "code-drawn": 0,
       "missing": 0,
@@ -6650,6 +6650,26 @@
       "sheet": "content/kit/core/props/lantern_post.png"
     },
     {
+      "id": "core/town-sign",
+      "kind": "prop",
+      "where": "19,4",
+      "state": "rich",
+      "frames": null,
+      "note": "sign; core/base-kit:props/sign_town",
+      "source": "content/core/map.json",
+      "sheet": "content/kit/core/props/sign_town.png"
+    },
+    {
+      "id": "core/town-sign-board",
+      "kind": "prop",
+      "where": "19,4",
+      "state": "rich",
+      "frames": null,
+      "note": "core/base-kit:props/sign_town_board",
+      "source": "content/core/map.json",
+      "sheet": "content/kit/core/props/sign_town_board.png"
+    },
+    {
       "id": "core/valley-steps-12-22",
       "kind": "prop",
       "where": "12,22",
@@ -7068,36 +7088,6 @@
       "note": "core/base-kit:props/rubble",
       "source": "content/core/map.json",
       "sheet": "content/kit/core/props/rubble.png"
-    },
-    {
-      "id": "props/sign_hanging@23,4",
-      "kind": "prop",
-      "where": "23,4",
-      "state": "rich",
-      "frames": null,
-      "note": "sign; core/base-kit:props/sign_hanging",
-      "source": "content/core/map.json",
-      "sheet": "content/kit/core/props/sign_hanging.png"
-    },
-    {
-      "id": "props/sign_hanging@6,5",
-      "kind": "prop",
-      "where": "6,5",
-      "state": "rich",
-      "frames": null,
-      "note": "sign; core/base-kit:props/sign_hanging",
-      "source": "content/core/map.json",
-      "sheet": "content/kit/core/props/sign_hanging.png"
-    },
-    {
-      "id": "props/sign_hanging_r@14,3",
-      "kind": "prop",
-      "where": "14,3",
-      "state": "rich",
-      "frames": null,
-      "note": "sign; core/base-kit:props/sign_hanging_r",
-      "source": "content/core/map.json",
-      "sheet": "content/kit/core/props/sign_hanging_r.png"
     },
     {
       "id": "core/a-coin-for-maru",
