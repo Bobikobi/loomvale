@@ -7201,10 +7201,11 @@ Measured, town, order A B B A: fill ms a frame 4.64, 2.61, 3.08, 7.05 (the last 
 - **Retry when:** a plate is re-exported (retrace). Model: Claude Sonnet 5.5 · Tree: none.
 
 ## 2026-12-19 ✅ An account that crossed the halving of the cells is proved from its crossing row (public #1255)
-- **Chosen (the manager):** the server writes each crossing of a kernel on a short list (today 0.53.0) as one adapt row that holds the state it held (no seed, no name). `proveAccount` brings that state to today's content, restarts there and says from which row. Earlier rows stay, unplayed; their gold must sum to the row's.
-- **Why:** a bag full in the old cells took less than now and every step stores a layout from them, so a replay from the start cannot land. A layout in the row alone was tried first and left the cut-short steps.
-- **Phone:** an upload from before 0.53.0 must replay legally under today's rules; the state kept is the replay's own, never the phone's copy.
-- **Retry when:** another rule change breaks old rows: the same row. Model: Claude Sonnet 5.5 · Tree: none.
+- **Chosen (the manager):** the server writes each crossing of a kernel on a short list (today 0.53.0) as one adapt row that holds the state (no seed, no name). `proveAccount` restarts there, says from which row, and leaves earlier rows unplayed; their gold must sum to the row's.
+- **Why:** a bag full in the old cells took less than now, so a replay from the start cannot land; a layout alone in the row was tried first and left the cut-short steps.
+- **Not repaired:** staging accounts that crossed under the first 0.53.0 build carry a row with no state, are not proved and are not repaired; they were not counted.
+- **Phone:** an upload from before 0.53.0 must replay legally; the state kept is the replay's own.
+- **Retry when:** another rule change breaks old rows: the same row. Model: Sonnet 5.5 · Tree: none.
 ## 2026-12-19 ✅ Item pictures wave 2: leather, grilled fish, mushroom skewer, key, long bone, river fish (public #1532)
 - **Tried:** six Codex draws with the wave 1 canvas wording. The grilled fish twice: take 1 (a fish on a spit over a fire) read as "something orange over a fire" at 31 px, the fire taking half the frame; take 2 (only the fish on its stick) is named at both sizes.
 - **Result:** all pass the name test at 70 and 31 px; the manager accepted them at full size. They replace a mushroom (skewer, grilled fish), a coin (Maru's key), a stone (bones, river fish) and a paper scrap (the tanned leathers). Garments and paper fragments keep `stew-scrap`; the rest wait for wave 4 (`tools/kit-gen/item-pictures-w4.json`).

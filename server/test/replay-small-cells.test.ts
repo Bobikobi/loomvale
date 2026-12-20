@@ -360,6 +360,21 @@ describe('a content release after the crossing', () => {
     for (const saved of [undefined, '', 'garbage']) expect(crossesReplayBreak(saved, KERNEL_VERSION), String(saved)).toBe(true);
   });
 
+  test('a bare adapt row (the first 0.53.0 build wrote one with no state) gives no checkpoint: the proof starts from the log\'s start and says what does not land, never a throw', async () => {
+    const account = await oldAccount();
+    await crossAndPlayOn(account);
+    const log = structuredClone(account.store.actionLog);
+    const row = log[account.before]!.action as { from: string; to: string };
+    log[account.before] = { ...log[account.before]!, action: { kind: 'adapt', from: row.from, to: row.to } };
+    const proof = proveAccount(bundle, booksOf(account.store, { log }));
+    expect(proof.provedFrom).toBeUndefined();
+    expect(proof.problems.length).toBeGreaterThan(0);
+    expect(proof.problems.join(' ')).toMatch(/does not land|does not play again/);
+    // the account itself plays on: the proof is a separate read of the log
+    const read = await fetch(`${account.base}/state`, { headers: { authorization: 'Bearer test' } });
+    expect(read.status).toBe(200);
+  });
+
   test('a crossing row whose state cannot be brought to the content in hand (its race left the game) is a plain problem, not a throw', async () => {
     const account = await oldAccount();
     await crossAndPlayOn(account);
