@@ -7266,6 +7266,17 @@ Retry when: the owner picks another stone height. Model: sonnet. Branch fix/plac
 - **Why:** laying the fog over the view costs about as much as before. This is a reading, not a measurement; the camp's fog was not timed that night.
 - **Retry when:** the fog costs over 3 Mcycles in a scene. Tag `attempt/2026-12-half-fog`. Model: Opus 5.5. Link: #1508.
 
+## 2026-12-20 ❌ The shared re-list table for the covers is not built: 2245 -> 1341 objects scanned a frame at 1.03 re-lists a frame was not worth it (track #1204)
+- **Tried:** one table of the near objects shared by every body of a gather (`relistNear`, `nearTable`), taken out again in its own commit (d0b736da5).
+- **Result:** town walk, clean windows: objects scanned a frame 2245 -> 1341, at 1.03 re-lists a frame; the objects read a frame stayed about 9000 (8979 town, 7139 camp, about 350 a call). The table shared almost nothing: the cost is the per-object reads, not the list.
+- **Why:** measured. **Retry when:** re-lists a frame rise well above 1. Model: Sonnet 5.5. Link: branch perf/covers-relist.
+
+## 2026-12-20 ✅ The covers read each near object once a gather, in a record shared by all its bodies (track #1204)
+- **Was:** every body of a gather (about 25 calls a frame) re-read each near object's getters, about 9000 reads a frame.
+- **Now:** one record per object, reused by an epoch stamp (no new garbage); `hold=oldcovers` is the old loop. Wrong 0 of 67220 (town) and 37739 (camp); pixel:compare 0 px unexplained.
+- **Measured (town night, load 4-6):** reads a frame 9736 -> 912; casters p50 3.4-3.7 -> 1.40 ms. The 1 ms bar is NOT met. Camp not timed: the rig's walk failed twice, cause unknown.
+- **Retry when:** a quiet night run. Model: Sonnet 5.5. Link: #1588.
+
 ## 2026-12-20 ✅ A legacy save's over-full bag at the crossing is not mended (public #1255)
 - **Found:** a save with no outfit piece (a legacy start, v0.1.0 to v0.1.7, last played on v0.1.10 or earlier) is regranted the outfit at the crossing: 88 of 48 half-cells with a full bag (48 things + 40 outfit). A race start, and any save loaded on v0.1.11 or later, crosses at 0 over.
 - **Chosen:** nothing built. The player loses nothing and frees the bag by dropping things. Wearing the regranted outfit where the slot is free would leave replay of existing crossing rows unchanged.
