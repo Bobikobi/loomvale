@@ -20,7 +20,7 @@ import { loadBundle, loadPixelBundle } from '../../tools/test/helpers/world.js';
 const PAINTED = new URL('../../tools/test/fixtures/painted-valley/', import.meta.url);
 
 const classic: Bundle = loadPixelBundle();
-const REMAP = { slots: classic.map.slots.map(({ id, x, y, w, h }) => ({ id, x, y, w, h })) };
+const REMAP = { slots: classic.map.slots.filter((s) => s.id !== 'core/keystone').map(({ id, x, y, w, h }) => ({ id, x, y, w, h })) };
 
 /** The content of today on the painted valley's map and wake tiles, its map one frame on and carrying the classic slots. */
 function paintedBundle(): Bundle {
@@ -86,8 +86,9 @@ function standingIn(b: Bundle, reached: (x: number, y: number) => boolean): { id
 }
 
 const ALL_MENDED = Object.keys(classic.restores).sort();
-const early = standingIn(classic, reach(classic, []));
-const late = standingIn(classic, reach(classic, ALL_MENDED));
+// the keystone is gone from the shipped valley (the bridge is whole), so no save of it is carried
+const early = standingIn(classic, reach(classic, [])).filter((x) => x.id !== 'core/keystone');
+const late = standingIn(classic, reach(classic, ALL_MENDED)).filter((x) => x.id !== 'core/keystone');
 const standing = late;
 
 describe('a classic save on the painted valley', () => {

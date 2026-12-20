@@ -1,0 +1,68 @@
+/**
+ * The drawn foot lines of what stands up from the painted valley's ground and is not a piece: fences, the walls of a terrace or a ruin, a heap of rocks.
+ * They live in `painted/<scene>.blocks.json`, written by hand from the plate (the land's build copies the file beside the pictures; the cutting tool that
+ * writes `scene.feet` never touches it, so a re-export keeps them). A line is a polyline in scene px along the base of the posts or the wall's foot, where her drawn feet
+ * would stand against it. Each is turned into a chain of small round feet, the very kind a trunk has (walking.ts `trunkDiscsOf`): the walker slides along the chain,
+ * a tap's route and the saved-place push-out read it with the trunks, and no gap is wider than the chain's own spacing.
+ */
+export interface BlockLine {
+  id: string;
+  /** what it is: a fence, a wall face, a heap; the jump over a low line reads `height` later */
+  kind: string;
+  /** how far the thing stands up from the ground, in art px, as drawn (a knee is about 13 of her 50) */
+  height: number;
+  /** the polyline of the foot, in scene px */
+  pts: [number, number][];
+  /** join the last point to the first */
+  closed?: boolean;
+  /** the radius of each round foot of the chain, art px (default 4); the spacing along the line is the radius, so the feet overlap */
+  r?: number;
+  why?: string;
+}
+
+export interface BlocksFile {
+  format: 'loomvale-painted-blocks/1';
+  scene: string;
+  lines: BlockLine[];
+}
+
+export const BLOCK_RADIUS = 4;
+
+/** The chain of round feet along one line, [x, y, r] in scene px: a foot at every point, and between them one every `r` px at most. */
+export function chainOf(line: BlockLine): [number, number, number][] {
+  const r = line.r ?? BLOCK_RADIUS;
+  const pts = line.closed ? [...line.pts, line.pts[0]!] : line.pts;
+  const out: [number, number, number][] = [];
+  for (let i = 0; i + 1 < pts.length; i++) {
+    const [ax, ay] = pts[i]!;
+    const [bx, by] = pts[i + 1]!;
+    const n = Math.max(1, Math.ceil(Math.hypot(bx - ax, by - ay) / r));
+    for (let k = 0; k < n; k++) out.push([ax + ((bx - ax) * k) / n, ay + ((by - ay) * k) / n, r]);
+  }
+  const last = pts[pts.length - 1]!;
+  if (!line.closed) out.push([last[0], last[1], r]);
+  return out;
+}
+
+/** The feet of a whole file, ready for `trunkDiscsOf` beside the scene's own. A file that is not this format gives none. */
+export function blockFeet(file: BlocksFile | undefined): [number, number, number][] {
+  if (!file || file.format !== 'loomvale-painted-blocks/1' || !Array.isArray(file.lines)) return [];
+  return file.lines.flatMap(chainOf);
+}
+
+/** The closed lines of a file as polygons in scene px: the ground inside is shut off by a line with no gate. */
+export function closedRings(file: BlocksFile | undefined): [number, number][][] {
+  if (!file || file.format !== 'loomvale-painted-blocks/1' || !Array.isArray(file.lines)) return [];
+  return file.lines.filter((l) => l.closed).map((l) => l.pts);
+}
+
+/** Whether a scene point lies inside a polygon (even-odd). */
+export function insidePolygon(x: number, y: number, poly: readonly (readonly [number, number])[]): boolean {
+  let inside = false;
+  for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) {
+    const [xi, yi] = poly[i]!;
+    const [xj, yj] = poly[j]!;
+    if (yi > y !== yj > y && x < ((xj - xi) * (y - yi)) / (yj - yi) + xi) inside = !inside;
+  }
+  return inside;
+}

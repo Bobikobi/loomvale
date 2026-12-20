@@ -2,14 +2,13 @@
  * The recorder of the frame-time gate (queue frame-time-gate, step 2): the built game in headless Chromium on a fixed valley route, written as the
  * real-time game-feel log that `pnpm clip:gate <clip.mp4> --feel <log>` reads (tools/src/clip-gate-feel.ts has the format and the bars).
  *
- *   [E2E_GPU=1] pnpm feel:record [--out FILE] [--dist DIR] [--runs N] [--scene town-noon|town-night|woods-torch-night|meadow-wind|cross-valley]
+ *   [E2E_GPU=1] pnpm feel:record [--out FILE] [--dist DIR] [--runs N] [--scene town-noon|town-night|woods-torch-night|camp-night|meadow-wind|cross-valley|town-rain] [--clouds]
  *
  * `--scene` names the place and hour (tools/src/feel-scenes.ts has them, and what each one measures); the default `town-noon` is the route the gate has always walked, unchanged. The log names its
  * scene, and her standing height in it is read off the build's own sprite, not from the repo's constant, so a build at another size reads its own share.
  *
  * One cold browser per run (a fresh profile), 1920 x 1080 at device ratio 1 (DESKTOP_1080, one art pixel to one device pixel as the game sets it).
- * The setup is off the clock and is the frame walk's own (game/e2e/valley-walk.ts `mendBridge` and `leg`): wake on the west bank (seed 6), mend the
- * bridge, walk to the town square, hold the day at noon with a clear sky and no cloud (`&sky=clear&cloud=0`, `setMinute`), so two builds are measured in
+ * The setup is off the clock and is the frame walk's own (game/e2e/valley-walk.ts `leg`): wake on the west bank (seed 6), walk to the town square, hold the day at noon with the scene's own sky and no cloud (a clear sky, `&sky=clear&cloud=0`, or the rain scene's `&sky=rain&cloud=0`, `setMinute`), so two builds are measured in
  * the same light. Then 8 s untimed warm-up, then the 20 s leg of `ROUTE`: standing, a straight walk, a stop, a diagonal walk, a turn between two held
  * keys, a stop, and the same again the other way. The route is fixed in code (the keys and their times); it starts where the walk to the town square ends, in whichever of its four turnings (`chooseRoute`) has the least blocked ground, so two runs walk the same ground.
  *
@@ -37,7 +36,7 @@ import { boxFree, type Disc } from '../../game/src/walking';
 import { checkFeel, type FeelFrame, type FeelInput, type FeelLog } from './clip-gate-feel';
 import { B6_CLOCKS, B6_READ } from './b6-rows';
 import { counterText, countersOf, msProof, MS_PROOF_LOAD, powerSource, withheld } from './feel-counters';
-import { CROSS_STOPS, DEFAULT_SCENE, SCENE_NAMES, SCENES, SceneFault, SKY_QUERY, SQUARE_STARTS, crossFault, placeTile, sceneOf, settleScene, type Scene } from './feel-scenes';
+import { CROSS_STOPS, DEFAULT_SCENE, SCENE_NAMES, SCENES, SceneFault, SKY_QUERY, SQUARE_STARTS, crossFault, logName, placeTile, sceneOf, settleScene, underClouds, type Scene } from './feel-scenes';
 
 export type Key = 'ArrowUp' | 'ArrowDown' | 'ArrowLeft' | 'ArrowRight';
 export interface RouteEvent {
@@ -440,6 +439,8 @@ export interface RecordOptions {
   label?: string;
   /** the scene walked (feel-scenes.ts), default `town-noon`: today's route in the town square at noon */
   scene?: string;
+  /** the scene under drifting clouds in place of the bare sky (default off) */
+  clouds?: boolean;
   /** more page query, appended to the scene's own (a measuring lever such as `&hold=grade`: tools/src/feel-split.ts) */
   query?: string;
   /** the canvas's device pixels per CSS pixel (default 1; 0.5 draws the same 1920 x 1080 frame onto a 960 x 540 canvas: the fill cost falls to a quarter, the submit cost does not) */
@@ -476,6 +477,7 @@ export async function recordFeel(o: RecordOptions): Promise<FeelLog & { meta: Re
   let scene: Scene;
   try {
     scene = sceneOf(o.scene ?? DEFAULT_SCENE);
+    if (o.clouds) scene = underClouds(scene);
   } catch (err) {
     throw new FeelRunError((err as Error).message);
   }
@@ -492,7 +494,7 @@ export async function recordFeel(o: RecordOptions): Promise<FeelLog & { meta: Re
   // the opening e2e's page-side planner and the frame walk's setup: imported, with their own main() held back
   process.env.E2E_NO_MAIN = '1';
   const openingInPage = (await import('../../game/e2e/opening')).IN_PAGE;
-  const { leg, mendBridge } = await import('../../game/e2e/valley-walk');
+  const { leg } = await import('../../game/e2e/valley-walk');
   const local = await serve(resolve(o.dist));
   let browser: Browser | undefined;
   let page: Page | undefined;
@@ -507,8 +509,6 @@ export async function recordFeel(o: RecordOptions): Promise<FeelLog & { meta: Re
     if (software) console.log(`[${label}] software renderer (${renderer}): the frame time is no measure of a player's`);
     await page.eval(openingInPage);
     const walk = new FreeWalk(page, false);
-    const wakeTile = await page.eval<[number, number]>('__e2e.state().pos');
-    await mendBridge(page, walk, wakeTile);
     const square = await page.eval<object>(`__e2e.slot('core/town-square')`);
     let state = await leg(page, walk, square, Date.now() + 60_000, false);
     // a box that opened under the walk, or a trunk that slid her: planned again from where she stands, as the frame walk's own legs do (twice more)
@@ -648,12 +648,12 @@ export async function recordFeel(o: RecordOptions): Promise<FeelLog & { meta: Re
     const effective = await page.eval<Record<string, unknown>>(`(() => { const a = window.__game, p = a.perf, c = document.querySelector('canvas'); return { effective: p && p.effective, refresh_hz: p && p.device && p.device.refreshHz, tier: p && p.device && p.device.tier, device_ratio: window.devicePixelRatio, canvas: c ? [c.width, c.height] : null, loop_fps_limit: a.game && a.game.loop && a.game.loop.fpsLimit }; })()`);
     // the load that counts is the one the leg started in: the 1-minute average at the leg's end holds the run's own browser, which a quiet laptop would also show
     const load = Math.max(load1, loadAtStart);
-    const log = buildLog(cap, { load_avg: Number(load.toFixed(2)), screen_h_px: DESKTOP_1080.height, scene: scene.name, power: powerSource() });
+    const log = buildLog(cap, { load_avg: Number(load.toFixed(2)), screen_h_px: DESKTOP_1080.height, scene: logName(scene), power: powerSource() });
     const fault = scene.route === 'cross' ? crossFault(log, scene.leg_ms, log.pace_art_px_per_s, crossLegs) : routeFault(log, pick.route, scene.leg_ms);
     if (fault) throw new FeelRunError(`${fault} (the page: ${JSON.stringify(await page.eval('window.__walk.now()'))}; start tile ${start.join(',')}${crossLegs.length ? `; legs ${crossLegs.join(' ')}` : ''})`);
     // the figure's size is the build's own, read off its sprite: said beside the repo's pick so a base build at another size shows it
     console.log(`[${label}] her standing height as this build draws her: ${typeof cap.stand === 'number' ? `${cap.stand.toFixed(1)} art px` : 'unread (the share and the lines that need it will say so)'}`);
-    return { ...log, meta: { effective, renderer, software, dist: resolve(o.dist), scene: scene.name, seed_query: scene.query, start_tile: start, mirrored: { x: pick.x, y: pick.y }, blocked_share: pick.blocked, minute_at_start: minuteAtStart, minute_at_end: minuteAtEnd, leg_ms: scene.leg_ms, warmup_ms: WARMUP_MS, ...(crossLegs.length ? { legs: crossLegs } : {}), recorded: new Date().toISOString(), unit: unitLine(unit) } };
+    return { ...log, meta: { effective, renderer, software, dist: resolve(o.dist), scene: logName(scene), seed_query: scene.query, start_tile: start, mirrored: { x: pick.x, y: pick.y }, blocked_share: pick.blocked, minute_at_start: minuteAtStart, minute_at_end: minuteAtEnd, leg_ms: scene.leg_ms, warmup_ms: WARMUP_MS, ...(crossLegs.length ? { legs: crossLegs } : {}), recorded: new Date().toISOString(), unit: unitLine(unit) } };
   } catch (err) {
     if (err instanceof FeelRunError) throw err;
     if (err instanceof SceneFault) throw new FeelRunError(err.message);
@@ -681,11 +681,12 @@ interface Args {
   dist: string;
   runs: number;
   scene: string;
+  clouds: boolean;
 }
 
-function parseArgs(argv: readonly string[]): Args | string {
+export function parseArgs(argv: readonly string[]): Args | string {
   const root = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
-  const a: Args = { out: join(root, '.scratch', 'feel', 'feel-log.json'), dist: join(root, 'game', 'dist'), runs: 1, scene: DEFAULT_SCENE };
+  const a: Args = { out: join(root, '.scratch', 'feel', 'feel-log.json'), dist: join(root, 'game', 'dist'), runs: 1, scene: DEFAULT_SCENE, clouds: false };
   for (let i = 0; i < argv.length; i++) {
     const k = argv[i]!;
     const v = argv[i + 1];
@@ -693,7 +694,8 @@ function parseArgs(argv: readonly string[]): Args | string {
     else if (k === '--dist' && v) a.dist = resolve(argv[++i]!);
     else if (k === '--runs' && v && Number.isInteger(Number(v)) && Number(v) >= 1) a.runs = Number(argv[++i]);
     else if (k === '--scene' && v && (SCENE_NAMES as readonly string[]).includes(v)) a.scene = argv[++i]!;
-    else return `bad use: ${k}${v ? ` ${v}` : ''} (usage: pnpm feel:record [--out FILE] [--dist DIR] [--runs N] [--scene ${SCENE_NAMES.join('|')}])`;
+    else if (k === '--clouds') a.clouds = true;
+    else return `bad use: ${k}${v ? ` ${v}` : ''} (usage: pnpm feel:record [--out FILE] [--dist DIR] [--runs N] [--scene ${SCENE_NAMES.join('|')}] [--clouds])`;
   }
   return a;
 }
@@ -707,7 +709,7 @@ export async function main(argv: readonly string[]): Promise<number> {
   mkdirSync(dirname(a.out), { recursive: true });
   for (let n = 1; n <= a.runs; n++) {
     try {
-      const log = await recordFeel({ dist: a.dist, label: `feel #${n}`, scene: a.scene, anyLoad: true });
+      const log = await recordFeel({ dist: a.dist, label: `feel #${n}`, scene: a.scene, anyLoad: true, clouds: a.clouds });
       const file = a.runs === 1 ? a.out : a.out.replace(/(\.json)?$/, `-${n}.json`);
       writeFileSync(file, JSON.stringify(log));
       console.log(`[feel #${n}] ${frameLine(log)} -> ${file}`);

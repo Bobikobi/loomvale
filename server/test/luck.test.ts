@@ -5,7 +5,7 @@
  * byte.
  *
  * The runs below are played through the real API, over HTTP, one request at a time (see
- * `support/phone.ts`): a start, the start's own task, the keystone, the bridge, a felled oak, the
+ * `support/phone.ts`): a start, the start's own task, a felled oak, the first fire, the
  * trader's stall for one payment and one sale, and one look into a hollow log whose day is the seed's.
  * Nothing is placed by hand and no state is written directly, so the log these tests replay is a log
  * the server itself accepted.
@@ -128,7 +128,7 @@ describe('the ledger and the replay (NEXT 18 f)', () => {
     expect(short).toContainEqual(expect.stringContaining('the log pays a grant the ledger does not hold'));
 
     // one action taken away from the log: the replay no longer lands on the stored state
-    const opened = store.actionLog.findIndex((entry) => (entry.action as { t?: string }).t === 'restore');
+    const opened = store.actionLog.findIndex((entry) => (entry.action as { t?: string }).t === 'build');
     expect(opened).toBeGreaterThan(0);
     const stumped = store.actionLog.filter((_, index) => index !== opened);
     const replayed = checkAccount(bundle, booksOf(store, { log: stumped }));

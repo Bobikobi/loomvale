@@ -62,7 +62,7 @@ const BRIDGE_SPRITE = 'core/base-kit:tiles/bridge';
 export function stepVoiceAt({ map, restores }: StepGround, restored: readonly string[], x: number, y: number): StepVoice | 'none' {
   const ground = map.legend[map.ground[y]?.[x] ?? ''];
   if (ground?.sprite === BRIDGE_SPRITE) return 'wood';
-  // The mended bridge lays a deck over river and bank tiles without changing their tags.
+  // A restored bridge lays a deck over river and bank tiles without changing their tags.
   for (const id of restored) {
     const restore = restores[id];
     if (!restore?.passable || restore.after !== BRIDGE_SPRITE) continue;

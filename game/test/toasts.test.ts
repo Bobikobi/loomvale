@@ -19,7 +19,7 @@ function beside(s: State, t: readonly [number, number]): [number, number] {
   throw new Error(`nowhere to stand beside ${t.join(',')}`);
 }
 
-/** A new character with the bridge mended and the logs for the first campfire, standing beside its place. */
+/** A new character with the logs for the first campfire, standing beside its place. */
 function beforeTheFirstFire(): { act: (a: Action, tick: number) => GameEvent[]; state: () => State; at: [number, number] } {
   let s = newState(bundle, 1);
   const act = (a: Action, tick: number): GameEvent[] => {
@@ -30,8 +30,7 @@ function beforeTheFirstFire(): { act: (a: Action, tick: number) => GameEvent[]; 
   };
   act({ t: 'start', starter: 'core/forager', name: 'Tess' }, 0);
   for (const id of Object.keys(s.player.quests)) if (s.player.quests[id] === 'active') s.player.quests[id] = 'done';
-  s.player.quests['core/fix-the-bridge'] = 'done';
-  s.player.restored.push('core/old-bridge');
+  s.player.quests['core/first-fire'] = 'active';
   s.player.bag['core/log'] = 6;
   const at = beside(s, campTile(bundle, 'fire')!);
   return { act, state: () => s, at };
@@ -70,6 +69,7 @@ describe('the task lines of one action read as one toast', () => {
     const events = act({ t: 'build', camp: 'core/campfire', at }, 601_000);
     expect(eventToasts(bundle, state(), events)).toEqual([
       { lines: ['Campfire built'], tone: 'good' },
+      { lines: ['+30 gold'], tone: 'good' },
       { lines: ['Task done: A fire across the river', 'New task: Smoke over the town'], tone: 'good' },
     ]);
   });
@@ -84,6 +84,7 @@ describe('the task lines of one action read as one toast', () => {
     expect(told).toEqual(['core/first-fire done', 'core/into-town active', 'core/into-town done']);
     expect(eventToasts(bundle, state(), events)).toEqual([
       { lines: ['Campfire built'], tone: 'good' },
+      { lines: ['+30 gold'], tone: 'good' },
       { lines: ['Task done: A fire across the river', 'Task done: Smoke over the town'], tone: 'good' },
     ]);
   });
