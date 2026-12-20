@@ -25,7 +25,7 @@ function fakePage(readings: DrawnFigure[]): { eval: <T>(e: string) => Promise<T>
 
 describe('teleport', () => {
   test('sets pos and the saved place, binds the world, and returns the drawn screen position', async () => {
-    const page = fakePage([at(12, 7, { screen: [720, 450] })]);
+    const page = fakePage([at(12, 7, { screen: [720, 450] }), at(12, 7, { screen: [720, 450] })]);
     expect(await teleport(page, 12, 7, { wait: 1 })).toEqual([720, 450]);
     expect(page.moves[0]).toContain('s.pos = [12, 7]');
     expect(page.moves[0]).toContain('s.state.player.at = [12, 7]');
@@ -38,8 +38,14 @@ describe('teleport', () => {
   });
 
   test('waits for the sprite to catch up: a late draw passes', async () => {
-    const page = fakePage([at(12, 7, { tile: [3, 3] }), at(12, 7, { tile: [3, 3] }), at(12, 7)]);
+    const page = fakePage([at(12, 7, { tile: [3, 3] }), at(12, 7, { tile: [3, 3] }), at(12, 7), at(12, 7)]);
     expect(await teleport(page, 12, 7, { tries: 5, wait: 1 })).toEqual([400, 300]);
+  });
+
+  test('waits for the camera: a figure still moving on screen is not returned', async () => {
+    const page = fakePage([at(12, 7, { screen: [600, 450] }), at(12, 7, { screen: [660, 450] }), at(12, 7, { screen: [720, 450] }), at(12, 7, { screen: [720, 450] })]);
+    expect(await teleport(page, 12, 7, { tries: 6, wait: 1 })).toEqual([720, 450]);
+    await expect(teleport(fakePage([at(12, 7, { screen: [1, 1] }), at(12, 7, { screen: [2, 2] }), at(12, 7, { screen: [3, 3] })]), 12, 7, { tries: 3, wait: 1 })).rejects.toThrow(/still moving/);
   });
 
   test('throws when the session itself is not at the tile', async () => {
@@ -47,7 +53,7 @@ describe('teleport', () => {
   });
 
   test('throws when the figure is drawn outside the frame', async () => {
-    await expect(teleport(fakePage([at(12, 7, { screen: [-40, 300] })]), 12, 7, { tries: 1, wait: 1 })).rejects.toThrow(/outside the 1440x900 frame/);
+    await expect(teleport(fakePage([at(12, 7, { screen: [-40, 300] })]), 12, 7, { tries: 1, wait: 1 })).rejects.toThrow(/outside the 1440x900 window/);
   });
 });
 
