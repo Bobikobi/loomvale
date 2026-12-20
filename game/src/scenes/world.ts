@@ -5347,6 +5347,14 @@ export class WorldScene extends Phaser.Scene {
    */
   private poolCasters(lights: readonly PoolLight[]): PoolCaster[] {
     this.beginCovers();
+    try {
+      return this.poolCastersIn(lights);
+    } finally {
+      this.endCovers(); // a throw inside the gather must not leave it open: the records would serve every later call
+    }
+  }
+
+  private poolCastersIn(lights: readonly PoolLight[]): PoolCaster[] {
     const n = (this.normals ??= new NormalMaps(this.textures, this.b.sprites));
     const view = this.cameras.main.worldView;
     const bodies: (CasterBody & { spr: Phaser.GameObjects.Image | Phaser.GameObjects.Sprite; maps: SheetMaps; b: Phaser.Geom.Rectangle })[] = [];
@@ -5371,7 +5379,6 @@ export class WorldScene extends Phaser.Scene {
     });
     // each with its rest as the cast layer knows it: the pool casts a standing piece's shadow by its height; a lying log or a stone set in the ground keeps the layer's (#1322, the manager's bar 7)
     const all = [...kit, ...this.plateCasters(lights)];
-    this.endCovers();
     return all.sort((a, b) => a.depth - b.depth).map(({ depth: _, ...c }) => ({ ...c, rest: c.by ? this.cast?.of(c.by as Phaser.GameObjects.Image)?.rest : undefined }));
   }
 
@@ -5627,6 +5634,14 @@ export class WorldScene extends Phaser.Scene {
    */
   private flamesOverPool(): void {
     this.beginCovers();
+    try {
+      this.flamesOverIn();
+    } finally {
+      this.endCovers();
+    }
+  }
+
+  private flamesOverIn(): void {
     for (const f of this.fires.values()) {
       let over = this.flamesOver.get(f);
       if (!app.painted?.baseMode || !this.pool || this.night <= 0.15 || !f.pv?.visible) {
@@ -5636,7 +5651,6 @@ export class WorldScene extends Phaser.Scene {
       if (!over) this.flamesOver.set(f, (over = new FlameOver(this, `flame-over-${++this.flameCount}`, NIGHT_LAYERS.pool + 0.4)));
       over.show(f.pv, this.coversOf(f.pv, f.pv.getBounds()), POOL_ART);
     }
-    this.endCovers();
   }
 
   private readonly flamesOver = new WeakMap<Fire, FlameOver>();
