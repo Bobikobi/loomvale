@@ -4731,6 +4731,10 @@ export class PaintedMount {
     this.stepAnimal(delta);
     // the air's 16 px particles are squares at this camera, so they stay off here; what the air shows is drawn smooth (painted-air.ts)
     this.hideAir();
+  }
+
+  /** Read the fire sources after the world has answered the frame's weather. */
+  stepAirAndRain(time: number): void {
     this.stepAir(time);
     this.stepRain(time);
   }

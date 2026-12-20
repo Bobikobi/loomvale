@@ -7201,6 +7201,6 @@ Measured, town, order A B B A: fill ms a frame 4.64, 2.61, 3.08, 7.05 (the last 
 - **Retry when:** the room reads wrong at 1:1. Villagers do not use doors yet. Model: Sonnet 5.5 · Tree: none.
 
 ## 2026-12-20 ⏸ A burning fire answers wind, rain and a fed log (campfire-alive b/c)
-- Trial. Wind leans the exposed flame and carries the smoke. Rain lowers the exposed flame and turns its smooth puffs to steam. A fed log briefly lifts the flame, smoke and embers. The painted night keeps the flame copy's fixed bounds and the pool's existing inputs.
+- Trial. Wind leans the exposed flame, including the painted hearth's low tongue, and carries the smoke. Rain lowers the tongue and turns the painted puffs to steam. A log added to a lit fire raises the exposed flame and brightens smoke and embers within their opacity limit. The painted night's full and steady loop keeps its fixed cover cut and the pool keeps its existing inputs. On return from a room or window, the fire starts from the current weather with the previous flare cleared.
 - **Retry when:** the owner judges the paired `hold=nofireanswer` clip. Height, lean, flare and rain suppression are proposals. Model: GPT-6.2-Sol (high).
 - Tree: none: feedback for existing fires and feeding, with no progression change.

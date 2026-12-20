@@ -1,6 +1,17 @@
-import { describe, expect, it } from 'vitest';
+import { OWN_FIRE } from '@game/kernel';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { app } from '../src/app';
+import { RICH } from '../src/config';
 import { fireAnswer, newFireAnswer } from '../src/fire-answer';
 import type { FireStage } from '../src/fires';
+import { PaintedMount } from '../src/painted';
+import { WorldScene } from '../src/scenes/world';
+
+vi.mock('phaser', () => {
+  const stub: unknown = new Proxy(class {}, { get: (target, key) => key === 'then' ? undefined : key === 'prototype' ? target.prototype : stub, apply: () => stub });
+  return new Proxy({ default: stub } as Record<string | symbol, unknown>, { get: (target, key) => key === 'then' ? undefined : (target[key] ?? stub), has: () => true });
+});
+vi.mock('../src/painted-scale', () => ({ groundFit: () => 1, castFactor: new Map() }));
 
 function at(stage: FireStage, wind = 0, rain = 0, sinceFeed = Infinity) {
   const answer = newFireAnswer();
@@ -85,5 +96,171 @@ describe('the visible fire’s answer', () => {
       }
     }
     expect(answer).toEqual(at('full', -1));
+  });
+});
+
+const hearth = 'test/hearth';
+const initialMotion = RICH.motion;
+afterEach(() => {
+  RICH.motion = initialMotion;
+  delete app.painted;
+  delete (app as Partial<typeof app>).ui;
+});
+
+function image(x: number, y: number, key: string) {
+  return {
+    x, y, texture: { key }, scaleX: 1, scaleY: 1, rotation: 0, alpha: 1, visible: true, active: true,
+    getData() { return undefined; },
+    setOrigin() { return this; },
+    setDepth() { return this; },
+    setBlendMode() { return this; },
+    setPosition(x: number, y: number) { this.x = x; this.y = y; return this; },
+    setScale(x: number, y = x) { this.scaleX = x; this.scaleY = y; return this; },
+    setRotation(rotation: number) { this.rotation = rotation; return this; },
+    setAlpha(alpha: number) { this.alpha = Math.min(1, alpha); return this; },
+    setVisible(visible: boolean) { this.visible = visible; return this; },
+    setTint() { return this; },
+    clearTint() { return this; },
+  };
+}
+
+function scene() {
+  RICH.motion = true;
+  const spr = image(32, 32, 'hearth');
+  const ui = { blocking: false };
+  app.ui = ui as typeof app.ui;
+  const state = { tick: 100, player: { own: null, quests: {}, fires: { [hearth]: { lit: 0, until: 1000 } } } };
+  const session = { state, tick: 600 };
+  const world = Object.assign(Object.create(WorldScene.prototype), {
+    session, fireAnswers: true, night: 1, rainNow: 0, windAtFire: () => 0,
+    b: { params: { fire: { log_ms: 1000, warn_min: 0, safe_tiles: 1 }, day_length_ms: 144000 }, sprites: {} },
+    add: { image, particles(x: number, y: number, key: string, config: { alpha?: unknown }) { return { ...image(x, y, key), config }; } },
+    cycles: [], campArt: new Map(), campFireAir: new Map(), campLit: [], lampPosts: [], fireSide: [], glintSpots: [],
+    light: { add: () => ({}) },
+    has: () => false, fireCasts: () => false, falling: true, burst: vi.fn(),
+    time: { now: 0 }, effects: { has: () => false },
+    cameras: { main: { worldView: { x: 0, y: 0, right: 64, bottom: 64 } } },
+  });
+  const fire = world.fireAtTile(spr, spr.texture.key, 32, hearth);
+  world.fires = new Map([[hearth, fire]]);
+  world.refreshFires(session);
+  return { world, fire, session, ui };
+}
+
+describe('the scene’s fire response', () => {
+  it.each([
+    ['kindle delivered after another step', OWN_FIRE, 1300, 700, false],
+    ['log into an existing burn in the same tick', hearth, 2500, 500, true],
+  ] as const)('%s', (_case, id, until, tick, fed) => {
+    const { world, fire, session } = scene();
+    session.state.tick = tick;
+    if (id === OWN_FIRE) {
+      world.ensureOwnFire = () => fire;
+      world.fires.set(OWN_FIRE, fire);
+      Object.assign(session.state.player, { own: { at: [1, 2], lit: 500, until, log: 800 } });
+    } else session.state.player.fires[hearth] = { lit: 500, until };
+    session.tick = 800;
+    world.celebrate([{ e: 'fire', id, until }]);
+    expect(fire.fedAt).toBe(fed ? session.tick : -Infinity);
+  });
+
+  it('keeps an online relight quiet when only the client frame clock has advanced', () => {
+    const { world, fire, session } = scene();
+    session.state.tick = 500;
+    session.state.player.fires[hearth] = { lit: 500, until: 1500 };
+    session.tick = 800;
+    world.celebrate([{ e: 'fire', id: hearth, until: 1500 }]);
+    expect(fire.fedAt).toBe(-Infinity);
+  });
+
+  it('keeps the painted low tongue visible and eases it and the steam through rain and back at night', () => {
+    const { world, fire, session } = scene();
+    const mount = Object.assign(Object.create(PaintedMount.prototype), { baseMode: true, hold: new Set(), world: { children: { list: [fire.flame] } } });
+    app.painted = mount;
+    world.pool = {};
+    world.refreshFires(session);
+    mount.hideAir();
+    expect(fire.flame.visible).toBe(true);
+    world.answerFires(600, 600);
+    const dry = fire.flame.scaleY;
+    world.rainNow = 1;
+    world.windAtFire = () => 1;
+    world.answerFires(616, 600);
+    const first = fire.flame.scaleY;
+    for (let tick = 632; tick < 1200; tick += 16) world.answerFires(tick, 600);
+    expect(first).toBeLessThan(dry);
+    expect(fire.flame.scaleY).toBeLessThan(first);
+    expect(fire.flame.rotation).toBeGreaterThan(0);
+    expect(world.airSources()[0].steam).toBeGreaterThan(0);
+    world.rainNow = 0;
+    world.windAtFire = () => 0;
+    for (let tick = 1200; tick <= 1800; tick += 16) world.answerFires(tick, 600);
+    expect(fire.flame.scaleY).toBeCloseTo(dry);
+    expect(fire.flame.rotation).toBe(0);
+    expect(world.airSources()[0].steam).toBe(0);
+
+    fire.stage = 'full';
+    fire.pv = image(32, 32, 'fx-pvfx-campfire').setScale(1.25);
+    world.rainNow = 1;
+    world.windAtFire = () => 1;
+    world.answerFires(2000, 600);
+    expect([fire.pv.scaleX, fire.pv.scaleY, fire.pv.rotation]).toEqual([1.25, 1.25, 0]);
+  });
+
+  it('does not compound height between the tongue animator’s pad and the air source pad', () => {
+    const { world, fire } = scene();
+    fire.spr.x = 100;
+    world.rainNow = 1;
+    world.answerFires(600, 600);
+    const height = fire.flame.scaleY;
+    world.answerFires(616, 600);
+    expect(fire.flame.scaleY).toBe(height);
+  });
+
+  it('brightens fading classic smoke and embers within the alpha limit', () => {
+    const { world, fire } = scene();
+    const puff = fire.smoke;
+    const spark = fire.sparks;
+    const alpha = () => (puff.config.alpha.onUpdate?.(null, 'alpha', 0.5) ?? puff.config.alpha.values[1]) * puff.alpha;
+    world.answerFires(600, 600);
+    const dry = alpha();
+    fire.fedAt = 600;
+    world.answerFires(800, 800);
+    expect(alpha()).toBeGreaterThan(dry);
+    expect(alpha()).toBeLessThanOrEqual(1);
+    expect(spark.config.alpha.onUpdate(null, 'alpha', 0.5)).toBeGreaterThan(0.5);
+    expect(spark.config.alpha.onEmit()).toBeLessThanOrEqual(1);
+  });
+
+  it.each(['room', 'window'])('samples current weather without a late flare on return from a %s', (place) => {
+    const { world, fire, ui } = scene();
+    world.answerFires(600, 600);
+    fire.fedAt = 600;
+    world.answerFires(800, 800);
+    expect(fire.answer.flameHeight).toBeGreaterThan(at('low').flameHeight);
+    if (place === 'room') world.room = {};
+    else ui.blocking = true;
+    world.rainNow = 1;
+    world.windAtFire = () => -1;
+    world.answerFires(800, 820);
+    world.room = undefined;
+    ui.blocking = false;
+    world.answerFires(816, 836);
+    expect(fire.answer).toEqual(at('low', -1, 1));
+    expect(fire.fedAt).toBe(-Infinity);
+  });
+
+  it('clears an extinguished fire and its air even outside the view', () => {
+    const { world, fire, session } = scene();
+    fire.fedAt = 400;
+    world.answerFires(600, 600);
+    expect(fire.answer.smokeAmount).toBeGreaterThan(0);
+    fire.spr.x = 1000;
+    session.tick = 1000;
+    world.refreshFires(session);
+    expect(fire.answer).toEqual(newFireAnswer());
+    expect(fire.fedAt).toBe(-Infinity);
+    fire.spr.x = 32;
+    expect(world.airSources().slice(0, 2).map((source: { emitting: boolean; gain: number }) => [source.emitting, source.gain])).toEqual([[false, 0], [false, 0]]);
   });
 });
