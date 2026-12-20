@@ -205,6 +205,40 @@ const SNAP = 64;
  */
 const CELL = 32;
 
+/**
+ * The squares of a plane (CELL each, `cols` x `rows`, numbered by row) that a shadow may paint: a square within `m` (the blur's reach) of a run, each run taken alone (`byRuns`), or within
+ * `m` of a shadow's box (the way before, `hold=boxcells`). A long thin shadow lies across few of its box's squares; a square left out holds no painted pixel, and a plane's empty pixel leaves
+ * the ground as it is (MULTIPLY), so the picture is the same. In the order first reached.
+ */
+export function shadowCells(draws: readonly { x: number; y: number; shadow: Shadow }[], cell: number, cols: number, rows: number, m: number, byRuns: boolean): number[] {
+  const seen = new Uint8Array(cols * rows);
+  const out: number[] = [];
+  const mark = (x0: number, x1: number, y0: number, y1: number): void => {
+    const a = Math.max(0, Math.floor(x0 / cell));
+    const b = Math.min(cols - 1, Math.floor(x1 / cell));
+    const c = Math.max(0, Math.floor(y0 / cell));
+    const e = Math.min(rows - 1, Math.floor(y1 / cell));
+    for (let cy = c; cy <= e; cy++) {
+      for (let cx = a; cx <= b; cx++) {
+        const n = cy * cols + cx;
+        if (!seen[n]) {
+          seen[n] = 1;
+          out.push(n);
+        }
+      }
+    }
+  };
+  for (const d of draws) {
+    if (!byRuns) {
+      const box = shadowBox(d.shadow);
+      mark(d.x + box.x - m, d.x + box.x + box.w - 1 + m, d.y + box.y - m, d.y + box.y + box.h - 1 + m);
+      continue;
+    }
+    for (const sp of d.shadow.spans) mark(d.x + sp.x - m, d.x + sp.x + sp.w - 1 + m, d.y + sp.y - m, d.y + sp.y + m);
+  }
+  return out;
+}
+
 export class CastLayer {
   private readonly scene: Phaser.Scene;
   private readonly sun: SunTable;
@@ -702,17 +736,11 @@ export class CastLayer {
     const cell = CELL * this.density;
     const cols = Math.ceil(cw / cell);
     const rows = Math.ceil(ch / cell);
-    const hit = new Set<number>();
     // a blurred band reaches past its runs: the squares take its soft edge too
     const m = this.multiply ? bandMargin(this.multiply.blur) : 0;
-    for (const d of draws) {
-      const box = shadowBox(d.shadow);
-      const x0 = Math.max(0, Math.floor((d.x + box.x - m) / cell));
-      const x1 = Math.min(cols - 1, Math.floor((d.x + box.x + box.w - 1 + m) / cell));
-      const y0 = Math.max(0, Math.floor((d.y + box.y - m) / cell));
-      const y1 = Math.min(rows - 1, Math.floor((d.y + box.y + box.h - 1 + m) / cell));
-      for (let cy = y0; cy <= y1; cy++) for (let cx = x0; cx <= x1; cx++) hit.add(cy * cols + cx);
-    }
+    const hit = shadowCells(draws, cell, cols, rows, m, !this.boxCells);
+    this.counters.cells += hit.length;
+    if (this.verify && !this.boxCells) this.checkCells(ctx, draws, cell, cols, rows, m, hit);
     let used = 0;
     for (const n of hit) {
       const cx = n % cols;
@@ -901,9 +929,32 @@ export class CastLayer {
   }
 
   /** What the update's loop counts, to be read by a test or a measure: casters passed over outside the canvas before their sun, and sun lookups made. */
-  readonly counters = { passed: 0, nightSuns: 0, reachChecked: 0, reachWrong: 0, laid: 0 };
+  readonly counters = { passed: 0, nightSuns: 0, reachChecked: 0, reachWrong: 0, laid: 0, cells: 0, cellsBox: 0, skipWrong: 0 };
+  /** `hold=boxcells`: a plane's squares are those its shadows' boxes reach, as before the squares by runs (shadowCells) */
+  boxCells = false;
   /** A proof switch (the measure's `VERIFY`): each reach answer is made again the way the loop made it before (the frame, the box, the same `inView`) and compared, and the numbers left in `fit` with it. */
   verify = false;
+
+  /** The proof of the squares by runs: the squares the boxes reach (`cellsBox`, the way before) and, of those left out, every one that holds a painted pixel (`skipWrong`, read back from the canvas: a proof run's cost only). */
+  private checkCells(ctx: CanvasRenderingContext2D, draws: readonly { x: number; y: number; shadow: Shadow }[], cell: number, cols: number, rows: number, m: number, hit: readonly number[]): void {
+    const box = shadowCells(draws, cell, cols, rows, m, false);
+    this.counters.cellsBox += box.length;
+    const kept = new Set(hit);
+    const w = ctx.canvas.width;
+    const h = ctx.canvas.height;
+    for (const n of box) {
+      if (kept.has(n)) continue;
+      const x = (n % cols) * cell;
+      const y = Math.floor(n / cols) * cell;
+      const a = ctx.getImageData(x, y, Math.min(cell, w - x), Math.min(cell, h - y)).data;
+      for (let i = 3; i < a.length; i += 4) {
+        if (a[i]) {
+          this.counters.skipWrong++;
+          break;
+        }
+      }
+    }
+  }
 
   private checkReach(caster: Caster, img: Caster['image'], area: Phaser.Geom.Rectangle, reached: boolean): void {
     const c = this.counters;

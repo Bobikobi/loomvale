@@ -2056,6 +2056,8 @@ export class WorldScene extends Phaser.Scene {
       this.cast.pooled = (img) => this.pool?.laid.has(img) === true;
       // `hold=nopooledalpha` is a measure's lever: the plane's alpha from the shadows it still draws alone, as before the woods' pool (#1342)
       this.cast.pooledAlpha = !app.painted.hold.has('nopooledalpha');
+      // `hold=boxcells`: the planes' squares by the shadows' boxes, as before the squares by runs (cast-layer.ts shadowCells)
+      this.cast.boxCells = app.painted.hold.has('boxcells');
     }
     // by night a body in a light's pool casts from that light, and nothing casts outside every pool (STYLE 4)
     const light = this.light;
