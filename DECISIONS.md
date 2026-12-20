@@ -7201,7 +7201,7 @@ Measured, town, order A B B A: fill ms a frame 4.64, 2.61, 3.08, 7.05 (the last 
 - **Retry when:** the room reads wrong at 1:1. Villagers do not use doors yet. Model: Sonnet 5.5 · Tree: none.
 
 ## 2026-12-20 ⏸ She nearly turns on the spot when the press is more than a quarter turn away (reversal-arc)
-- A moving turn begun 135 or 180 degrees away eases to 5% over 80 ms and back over 88 ms, starting the rise 40 ms before facing arrives. The facing keeps its 60 ms steps, one per frame. Short turns and turns from rest keep the December 13 rule.
-- Legs follow ground distance. Release eases from the current share. The clip build compares develop, sharp and eased.
-- At the light-walk pace, 180-degree drift stays within 2.83 art px across the four tested frame lengths. Full speed returns within 60 ms of the develop walk. At 16 ms, the largest speed change falls from 167.03 to 49.44 art px/s against the sharp brake.
+- A moving wide turn eases to 5% over 80 ms, then rises over 88 ms with a 40 ms lead. A short retarget during braking rises from the current share over 88 ms. Facing keeps its 60 ms steps, one per frame. Turns from rest keep the December 13 rule.
+- A long arrival frame uses the incoming share until the final step, then samples recovery over the time left. Legs follow distance. Release eases from the current share. Binding clears the turn and ramp.
+- At four frame lengths, eased reversals stay within 8 art px of the row and recover within 60 ms of the develop walk. The clip build compares develop, sharp and eased.
 - **Retry when:** the owner has judged the clip. Model: gpt-6.2-sol (Codex).

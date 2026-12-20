@@ -2776,6 +2776,10 @@ export class WorldScene extends Phaser.Scene {
     this.auto = null;
     this.held.clear();
     this.look = session.facing;
+    this.turnPace.reset();
+    this.ramp.reset();
+    this.stopV0 = 0;
+    this.stopPlan = undefined;
     this.falling = false;
     this.figure.stop();
     this.restLoop = undefined;
@@ -4027,7 +4031,7 @@ export class WorldScene extends Phaser.Scene {
       const v0 = this.ramp.speed;
       this.frameMs = delta;
       const speed = this.ramp.step(ask.dir, ready ? ask.share * ((ART_PX * 1000) / gaitStepMs(this.b, s.state, label)) : 0, delta, unit);
-      const groundSpeed = speed * this.turnPace.groundShare;
+      const groundSpeed = speed * this.turnPace.frameShare;
       // a stop that began this frame, for the pose to end on a contact (`walkFrame`); a stop that was under way and a hand back on the stick end it
       this.stopV0 = !held && speed > 0 ? this.stopV0 || v0 * this.turnPace.groundShare : 0;
       gait = reportedGait(label, speed, unit, slow, sneak);
@@ -4055,7 +4059,7 @@ export class WorldScene extends Phaser.Scene {
     const discs = (direction[0] || direction[1]) ? this.kitFeet?.(s, app.painted?.trunkDiscs) : undefined;
     const { x, y, walked } = this.body;
     const tiles = this.body.frame(direction, walkTime, stepMs, (x, y, from) => this.canWalk(s, x, y, from), discs);
-    sound.footsteps(this.b, s.state.player.restored, { x, y, walked }, this.body, ART_PX, gait === 'run', { id: 'player', race: s.state.player.race });
+    sound.footsteps(this.b, s.state.player.restored, { x, y, walked }, this.body, ART_PX, gait === 'run' && (paced === undefined || this.turnPace.frameShare === 1 || stepMs < this.paceMs * this.b.params.gait.run_div), { id: 'player', race: s.state.player.race });
     for (const tile of tiles) {
       if (RICH.motion) this.puffAt(s.pos[0], s.pos[1]);
       // the kernel hears of each new tile; a hazard there may hurt, and a fall ends the walk

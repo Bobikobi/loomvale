@@ -1030,10 +1030,14 @@ export class TurnPace {
   private last: Facing8 | undefined;
   /** Keep a moving wide turn active until the ground speed has recovered. */
   private wide = false;
+  /** A shorter retarget rises from the current share. */
+  private rising = false;
   private sincePress = 0;
   private sinceArrival = 0;
   private entryShare = 1;
   private share = 1;
+  /** Share used for distance this frame, accounting for when a long frame reaches the last turn step. */
+  frameShare = 1;
 
   constructor(private readonly setting: TurnSetting = 'eased') {}
 
@@ -1042,13 +1046,19 @@ export class TurnPace {
     if (this.last !== undefined && look !== this.last) this.reset();
     if (rest) {
       this.wide = false;
+      this.rising = false;
       this.share = 1;
     }
+    const startShare = this.share;
     if (want !== undefined) {
-      if (want !== this.target && (want !== look || this.target !== undefined)) {
+      const retargeted = want !== this.target && (want !== look || this.target !== undefined);
+      if (retargeted || (!this.wide && !this.rising && this.share < 1)) {
         this.wide = !rest && lookGap(look, want) > 90;
-        this.sincePress = 0;
-        this.entryShare = this.share;
+        if (this.wide || !this.rising) {
+          this.sincePress = 0;
+          this.entryShare = this.share;
+        }
+        this.rising = !this.wide && this.share < 1;
       }
       this.target = want;
     }
@@ -1063,15 +1073,28 @@ export class TurnPace {
         if (next !== this.target && this.waited >= step) this.waited = 0;
       }
     }
+    let travelShare: number | undefined;
     if (want !== undefined) {
       if (this.wide) {
         const gap = lookGap(next, want);
         this.sincePress += ms;
         this.sinceArrival = look === want ? this.sinceArrival + ms : this.waited - (gap / 45) * TURN_STEP_MS;
         this.share = turnSpeedShare(this.setting, gap, this.sincePress, this.sinceArrival, this.entryShare);
+        if (gap === 0 && look !== want && ms > TURN_STEP_MS && this.setting !== 'today') {
+          const after = this.waited;
+          const atArrival = turnSpeedShare(this.setting, 0, this.sincePress - after, 0, this.entryShare);
+          // The time before the last step still moves at the incoming share. Sample the rise over the time left.
+          travelShare = (startShare * (ms - after) + ((atArrival + this.share) / 2) * after) / ms;
+        }
         if (gap === 0 && this.share === 1) this.wide = false;
+      } else if (this.rising) {
+        this.sincePress += ms;
+        this.share = this.entryShare + (1 - this.entryShare) * smoothShare(this.sincePress / TURN_RISE_MS);
+        if (ms > TURN_STEP_MS) travelShare = (startShare + this.share) / 2;
+        if (this.share === 1) this.rising = false;
       } else this.share = 1;
     }
+    this.frameShare = travelShare ?? this.share;
     if (this.target === undefined || next === this.target) {
       if (want === undefined) this.wide = false;
       this.target = undefined;
@@ -1095,10 +1118,12 @@ export class TurnPace {
     this.target = undefined;
     this.last = undefined;
     this.wide = false;
+    this.rising = false;
     this.sincePress = 0;
     this.sinceArrival = 0;
     this.entryShare = 1;
     this.share = 1;
+    this.frameShare = 1;
   }
 }
 

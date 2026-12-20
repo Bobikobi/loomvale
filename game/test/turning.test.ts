@@ -1,10 +1,28 @@
-/** The drawn facing's paced turn and the stop's contact pose (track #1309): pure rules, no page. */
-import { describe, expect, test } from 'vitest';
+/** The drawn facing's paced turn and the stop's contact pose (track #1309). */
+import type { Gait } from '@game/kernel';
+import { afterEach, describe, expect, test, vi } from 'vitest';
 
+import { app } from '../src/app';
+import { sound } from '../src/audio';
 import { contactCells, feetDown, soleRows, stopCorrection, stopRemaining } from '../src/foot-track';
 import { turnSetting } from '../src/hold-levers';
+import { WorldScene } from '../src/scenes/world';
+import type { GameSession } from '../src/session';
 import { ART_PX, BODY_BOX, EIGHT, FOOT_RADIUS, type Facing8, type TurnSetting, TURN_STEP_MS, TURN_STEP_REST_MS, SECTOR_LEAD_DEG, TurnPace, Walker, driveFor, facing8For, facingFor, lookGap, lookVector, turnSpeedShare, turnToward, turningFacing, turningTo, walkMs } from '../src/walking';
-import { SpeedRamp } from '../src/walkfeel';
+import { SpeedRamp, type Ask } from '../src/walkfeel';
+
+// Exercise WorldScene.walk and bind without Phaser or generated art, as in painted-rest.test.ts.
+vi.mock('phaser', () => {
+  const stub: unknown = new Proxy(class {}, {
+    get: (target, key) => key === 'then' ? undefined : key === 'prototype' ? target.prototype : stub,
+    apply: () => stub,
+  });
+  return new Proxy({ default: stub } as Record<string | symbol, unknown>, {
+    get: (target, key) => key === 'then' ? undefined : (target[key] ?? stub),
+    has: () => true,
+  });
+});
+vi.mock('../src/painted-scale', () => ({ groundFit: () => 1, castFactor: new Map() }));
 
 /** Runs a held direction for `ms` at `frame` ms a frame, returning the facing after every frame. */
 function run(from: Facing8, target: Facing8, ms: number, frame: number): Facing8[] {
@@ -274,13 +292,14 @@ describe('a slow frame does not stretch the arc of a turn', () => {
       look = pace.step(look, want, frame);
       expect(lookGap(previous, look)).toBeLessThanOrEqual(45);
       const share = pace.groundShare;
+      const frameShare = pace.frameShare;
       const drive = driveFor(look, want, pace.pending, input);
       const ms = walkMs(frame, turningTo(look, want, pace.pending));
       const walked = body.walked;
-      body.frame(drive, ms, stepMs / share, () => true);
+      body.frame(drive, ms, stepMs / frameShare, () => true);
       // The frame adds actual ground distance to the leg clip's phase.
       const distance = body.walked - walked;
-      expect(distance).toBeCloseTo((fullSpeed * share * ms) / 1000, 7);
+      expect(distance).toBeCloseTo((fullSpeed * frameShare * ms) / 1000, 7);
       const speed = (distance * 1000) / ms;
       maxSpeedChange = Math.max(maxSpeedChange, Math.abs(speed - lastSpeed));
       lastSpeed = speed;
@@ -396,9 +415,11 @@ describe('a slow frame does not stretch the arc of a turn', () => {
     expect(pace.pending).toBe('left');
     expect(released).toBeCloseTo(pressed / 2);
 
-    expect(frame('down_right', 60)).toBe(fullSpeed); // the new turn is only 45 degrees
+    const t = 60 / 88;
+    expect(frame('down_right', 60)).toBeCloseTo(pressed + (fullSpeed - pressed) * t * t * (3 - 2 * t));
     expect(look).toBe('down_right');
     expect(pace.pending).toBeUndefined();
+    expect(frame('down_right', 28)).toBe(fullSpeed);
     expect(frame('up_left', 16)).toBeCloseTo(fullSpeed / 20); // a new reversal brakes again
     expect(pace.pending).toBe('up_left');
     const stopping = frame(undefined, 16);
@@ -470,6 +491,111 @@ describe('a slow frame does not stretch the arc of a turn', () => {
     expect(body.x).toBe(start);
     for (let i = 0; i < 5; i++) body.frame(drive, 16, stepMs / floor, () => true, discs);
     expect(body.x - start).toBeCloseTo((5 * fullSpeed * floor * 16) / 1000, 8);
+  });
+});
+
+describe('the standard valley walk', () => {
+  const tileMs = 364;
+  const noop = () => {};
+  const session = (pos: [number, number] = [0, 0], facing: GameSession['facing'] = 'right') => ({
+    started: true, pos, facing, on: () => noop, report: vi.fn(),
+    state: { player: { race: 'core/human', worn: {}, bag: {}, attrs: {}, restored: [] } },
+  });
+
+  afterEach(() => {
+    delete (app as Partial<typeof app>).controls;
+    delete (app as Partial<typeof app>).ui;
+    vi.unstubAllGlobals();
+    vi.restoreAllMocks();
+  });
+
+  function valley(gait: Gait = 'walk') {
+    vi.stubGlobal('window', { location: { search: '' } });
+    let ask: Ask;
+    app.controls = { mode: 'standard', ask: () => ask } as typeof app.controls;
+    app.ui = { blocking: false } as typeof app.ui;
+    const world = Object.assign(new WorldScene() as unknown as Pick<WorldScene, 'bind' | 'body'> & {
+      walk(s: GameSession, ms: number): void;
+      turnPace: TurnPace;
+      ramp: SpeedRamp;
+      look: Facing8;
+    }, {
+      b: { races: {}, params: {
+        liftables: {}, gait: { run_div: 2, sneak_mul: 2 }, combat: { enabled: 0 },
+        load: { base: 100, light_permille: 500, light_step_ms: tileMs, slow_walk_step_ms: 500 }, per_point: { might: 0 },
+      } },
+      player: { setVisible: noop }, cameras: { main: { startFollow: noop, fadeIn: noop } }, time: { now: 0 },
+      effects: { clear: noop }, fightWords: { clear: noop }, foeBars: { clear: noop },
+      peek: { active: false, end: noop },
+      loadClips: noop, refresh: noop, drawBody: noop, walkFrame: noop, faceFrame: noop,
+      puffAt: noop, arrive: noop, canWalk: () => true,
+    });
+    let s = session();
+    const bind = (next: typeof s) => { world.bind(next as unknown as GameSession); s = next; };
+    const frame = (want: Facing8 | undefined, ms: number) => {
+      ask = { dir: want ? lookVector(want) : [0, 0], share: want ? 1 : 0, gait };
+      const walked = world.body.walked;
+      world.walk(s as unknown as GameSession, ms);
+      return world.body.walked - walked;
+    };
+    bind(s);
+    frame('right', gait === 'run' ? 200 : 100);
+    return { world, bind, frame, report: s.report };
+  }
+
+  test.each(['down', 'down_right', 'down_left'] as const)('a press toward %s from the crawl rises over 88 ms', (want) => {
+    const { frame, world } = valley();
+    const full = frame('right', 16);
+    frame('left', 60);
+    expect(frame('left', 20) / 20).toBeCloseTo((full / 16) * 0.05);
+    expect(world.look).toBe('down_right');
+
+    const t = 16 / 88;
+    expect(frame(want, 16) / full).toBeCloseTo(0.05 + 0.95 * t * t * (3 - 2 * t));
+    for (let i = 0; i < 4; i++) expect(frame(want, 16)).toBeLessThan(full);
+    expect(frame(want, 8) * 2).toBeCloseTo(full);
+  });
+
+  test.each([96, 120])('a %i ms last turn frame only recovers after the final step', (ms) => {
+    const { frame, world } = valley();
+    const fullPerMs = frame('right', 16) / 16;
+    for (let i = 0; i < 3; i++) frame('left', 60);
+    expect(world.turnPace.groundShare).toBe(0.05);
+
+    const x = world.body.x;
+    const distance = frame('left', ms);
+    expect(world.look).toBe('left');
+    expect(world.turnPace.groundShare).toBeCloseTo(turnSpeedShare('eased', 0, 180 + ms, ms - 60));
+    expect(distance).toBeGreaterThan(ms * fullPerMs * 0.05);
+    expect(distance).toBeLessThanOrEqual((ms - 60) * fullPerMs);
+    expect(world.body.x).toBeCloseTo(x - distance);
+  });
+
+  test('binding at the same facing drops a pending turn, brake and ramp', () => {
+    const { bind, frame, world } = valley();
+    frame('left', 60);
+    frame('left', 60);
+    expect(world.look).toBe('down');
+    expect(world.turnPace.pending).toBe('left');
+    expect(world.turnPace.groundShare).toBe(0.05);
+    bind(session([3, 3], 'down'));
+    expect(frame(undefined, 16)).toBe(0);
+    expect(world.turnPace.pending).toBeUndefined();
+    expect(world.turnPace.groundShare).toBe(1);
+    expect(world.ramp.speed).toBe(0);
+  });
+
+  test('a running crawl uses the softer contact, with the same reported gait', () => {
+    const footsteps = vi.spyOn(sound, 'footsteps');
+    const { frame, report, world } = valley('run');
+    expect(footsteps.mock.lastCall?.[5]).toBe(true);
+    frame('left', 60);
+    world.body.x = (world.body.tile()[0] + 1) * ART_PX - 0.1;
+    world.body.walked = ART_PX * 2 - 0.1;
+    report.mockClear();
+    frame('left', 20);
+    expect(report).toHaveBeenCalledWith(world.body.tile(), false, 'run');
+    expect(footsteps.mock.lastCall?.[5]).toBe(false);
   });
 });
 
