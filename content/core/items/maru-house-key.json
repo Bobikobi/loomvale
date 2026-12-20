@@ -16,8 +16,9 @@
       "class": "relic",
       "family": "key",
       "tier": 1,
-      "sprite": "core/base-kit:items/old-coin",
-      "weight": 1
+      "sprite": "core/base-kit:items/maru-key",
+      "weight": 1,
+      "size": [1, 1]
     }
   ]
 }

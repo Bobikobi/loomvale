@@ -116,6 +116,22 @@ describe('the prompt', () => {
     expect(prompt).toContain('save it as elder.png');
   });
 
+  test('a named canvas replaces "N pixels wide" and the "drawing fills most" line', () => {
+    const prompt = buildPrompt({ ...elder, width: 64, height: 64, canvas: 1024 }, { width: 16, height: 24, data: Buffer.alloc(0) }, 'elder.png');
+    expect(prompt).toContain('on a canvas of 1024 x 1024 pixels, each art pixel a clean block of 16 x 16 canvas pixels');
+    expect(prompt).toContain('about four fifths of the canvas');
+    expect(prompt).not.toContain('64 pixels wide');
+    expect(prompt).not.toContain('fills most of the image');
+  });
+
+  test('a canvas that is not a whole block of the grid, or sits on a tile, is refused', () => {
+    const spec = (e: object) => JSON.stringify({ entries: [{ name: 'a', ref: 'items/axe', what: 'x', width: 64, height: 64, ...e }] });
+    expect(() => parseSpec(spec({ canvas: 1000 }))).toThrow('multiple');
+    expect(() => parseSpec(spec({ canvas: '1024' }))).toThrow('whole number');
+    expect(() => parseSpec(spec({ canvas: 1024, kind: 'tile' }))).toThrow('tile');
+    expect(parseSpec(spec({ canvas: 1024 }))[0]?.canvas).toBe(1024);
+  });
+
   test('an outside reference asks for our style, not a copy, and carries what was seen', () => {
     const tub: GenEntry = { ...elder, name: 'tub', ref: 'refs/tub.png', what: 'round wooden tub', seen: 'a round plum tub', confirmed_by: 'owner', palette: 'restyle' };
     const prompt = buildPrompt(tub, { width: 75, height: 69, data: Buffer.alloc(0) }, 'tub.png');

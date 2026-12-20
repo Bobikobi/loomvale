@@ -11,6 +11,7 @@
  * point; the same cut is made on the world picture, so both sides are measured by one rule. The size of a frame is the longer side of
  * that body's box. A hand or the body can hide part of the stone, which only makes it look smaller: so "too big" is held on every
  * frame, and "too small" on the clip's largest frame (a stone seen whole in at least one frame must be the world's size).
+ * Fill is checked separately on each frame: pixels inside the stone's outline must be opaque, including any figure drawn over it.
  */
 import { join } from 'node:path';
 import type { PNG } from 'pngjs';
@@ -25,8 +26,12 @@ export interface HeldObject {
   body: (r: number, g: number, b: number) => boolean;
 }
 
-/** The grey of a stone: not ink-dark, nearly hueless (the stone ramp of palette v2 and the core greys). */
-const stoneGrey = (r: number, g: number, b: number): boolean => Math.floor((r * 30 + g * 59 + b * 11) / 100) >= 45 && Math.max(r, g, b) - Math.min(r, g, b) <= 45;
+/**
+ * The grey of a stone: not ink-dark, nearly hueless and cool (the stone ramp of palette v2 and the core greys all have blue at least as high as red, within 6).
+ * A warm, desaturated brown (a figure's dark skin or shorts step, drawn without the one-pixel ink line a figure used to carry) is not stone: without this the
+ * largest "grey body" near a hand was the figure's own edge. An object of another colour brings its own `body` test in `HELD_OBJECTS`.
+ */
+export const stoneGrey = (r: number, g: number, b: number): boolean => Math.floor((r * 30 + g * 59 + b * 11) / 100) >= 45 && Math.max(r, g, b) - Math.min(r, g, b) <= 45 && b + 6 >= r;
 
 /**
  * The clip verbs that draw an object into the hands. Lifting is general (the owner, 26.11): a carried object joins the check as one new row here, the world
@@ -39,6 +44,7 @@ export const HELD_OBJECTS: Readonly<Record<string, HeldObject>> = {
 
 /** How far from the world's size a held object may be (a share of it). */
 export const HELD_TOLERANCE = 0.1;
+export const HELD_MIN_FILL = 0.9;
 
 /** How far (sheet pixels) from the hand point a grey body may start and still be the held stone. */
 const REACH = 14;
@@ -54,15 +60,46 @@ export interface FrameView {
   h: number;
 }
 
-/** The box and pixel count of the grey body in a frame that touches the point (within `reach`), the largest such; undefined when none. */
-export function heldBody(f: FrameView, seed: readonly [number, number], reach = REACH, body: HeldObject['body'] = stoneGrey): { w: number; h: number; area: number } | undefined {
+type Bounds = { minX: number; minY: number; maxX: number; maxY: number };
+
+const isOpaque = (f: FrameView, x: number, y: number): boolean => (f.data[(y * f.sheetW + f.x0 + x) * 4 + 3] ?? 0) >= 128;
+
+/**
+ * Inside the outline, a clear pixel has an opaque edge on both sides and above and below. Using both spans keeps rounded corners
+ * and open side notches out, while a small break in the rim only opens the rows or columns it crosses. Any opaque colour counts.
+ */
+function outlineFill(f: FrameView, { minX, minY, maxX, maxY }: Bounds): number {
+  const top = new Int32Array(f.w).fill(f.h);
+  const bottom = new Int32Array(f.w).fill(-1);
+  const left = new Int32Array(f.h).fill(f.w);
+  const right = new Int32Array(f.h).fill(-1);
+  let opaque = 0;
+  for (let y = minY; y <= maxY; y++) for (let x = minX; x <= maxX; x++) {
+    if (!isOpaque(f, x, y)) continue;
+    top[x] = Math.min(top[x]!, y);
+    bottom[x] = y;
+    left[y] = Math.min(left[y]!, x);
+    right[y] = x;
+    opaque++;
+  }
+  let inside = 0;
+  for (let y = minY; y <= maxY; y++) for (let x = left[y]!; x <= right[y]!; x++) {
+    if (y >= top[x]! && y <= bottom[x]!) inside++;
+  }
+  return opaque / inside;
+}
+
+/** The size of the largest grey body near the hand and the fill of the object's outline. */
+export function heldBody(f: FrameView, seed: readonly [number, number], reach = REACH, body: HeldObject['body'] = stoneGrey): { w: number; h: number; area: number; fill: number } | undefined {
   const grey = new Uint8Array(f.w * f.h);
   for (let y = 0; y < f.h; y++) for (let x = 0; x < f.w; x++) {
     const i = (y * f.sheetW + f.x0 + x) * 4;
-    if (f.data[i + 3]! >= 128 && body(f.data[i]!, f.data[i + 1]!, f.data[i + 2]!)) grey[y * f.w + x] = 1;
+    if (isOpaque(f, x, y) && body(f.data[i]!, f.data[i + 1]!, f.data[i + 2]!)) grey[y * f.w + x] = 1;
   }
   const seen = new Uint8Array(f.w * f.h);
   let best: { w: number; h: number; area: number } | undefined;
+  // A shaded or occluded rim can break into separate grey pieces. Use their joint bounds for fill and the largest piece for size.
+  const outline = { minX: f.w, minY: f.h, maxX: -1, maxY: -1 };
   const stack: number[] = [];
   for (let start = 0; start < grey.length; start++) {
     if (!grey[start] || seen[start]) continue;
@@ -97,9 +134,14 @@ export function heldBody(f: FrameView, seed: readonly [number, number], reach = 
         }
       }
     }
-    if (near && area >= MIN_BODY && (best === undefined || area > best.area)) best = { w: maxX - minX + 1, h: maxY - minY + 1, area };
+    if (!near || area < MIN_BODY) continue;
+    outline.minX = Math.min(outline.minX, minX);
+    outline.minY = Math.min(outline.minY, minY);
+    outline.maxX = Math.max(outline.maxX, maxX);
+    outline.maxY = Math.max(outline.maxY, maxY);
+    if (best === undefined || area > best.area) best = { w: maxX - minX + 1, h: maxY - minY + 1, area };
   }
-  return best;
+  return best && { ...best, fill: outlineFill(f, outline) };
 }
 
 /** A stone's size in game pixels: the longer side of its body's box, at the scale the picture shows at over its density. */
@@ -122,11 +164,13 @@ export interface HeldRow {
   frame: number;
   /** the held object's size in the clip frame as a share of its size in the world; undefined when no stone was found in the frame */
   ratio: number | undefined;
+  /** The opaque share of the outline, when a held object is visible. */
+  fill: number | undefined;
 }
 
 type Sprite = { file: string; w: number; h: number; frames: number; density: number; clip?: { verb: string; fit_permille?: number; hand?: readonly (readonly [number, number])[] } };
 
-/** The rows (clip, frame, ratio) of every clip of a kit that draws a held object, in name order. */
+/** The measurements of every clip of a kit that draws a held object, in name order. */
 export function heldRows(dir: string, sprites: Readonly<Record<string, Sprite>>): HeldRow[] {
   const rows: HeldRow[] = [];
   for (const [name, s] of Object.entries(sprites).sort(([a], [b]) => (a < b ? -1 : 1))) {
@@ -141,7 +185,7 @@ export function heldRows(dir: string, sprites: Readonly<Record<string, Sprite>>)
     for (let f = 0; f < s.frames; f++) {
       const seed = s.clip.hand?.[f];
       const body = seed ? heldBody({ data: sheet.data, sheetW: sheet.width, x0: f * s.w, w: s.w, h: s.h }, seed, REACH, held.body) : undefined;
-      rows.push({ clip: name, verb: s.clip.verb, frame: f, ratio: body ? sizeOf(body, fit, s.density) / world : undefined });
+      rows.push({ clip: name, verb: s.clip.verb, frame: f, ratio: body ? sizeOf(body, fit, s.density) / world : undefined, fill: body?.fill });
     }
   }
   return rows;
@@ -156,7 +200,7 @@ export const HELD_WAIVERS: Readonly<Record<string, string>> = Object.fromEntries
   ['lift', 'carry'].flatMap((verb) => ['front', 'back', 'left'].map((view) => [`chars/skeleton_${verb}_${view}`, SKELETON_WHY] as const)),
 );
 
-/** The problems of a kit's held objects, one line per clip: the first frame too big, or the largest frame too small, with its ratio. */
+/** Report each frame below the fill minimum, and at most one size problem per clip. */
 export function heldProblems(rows: readonly HeldRow[], waivers: Readonly<Record<string, string>> = HELD_WAIVERS): { clip: string; message: string }[] {
   const out: { clip: string; message: string }[] = [];
   const byClip = new Map<string, HeldRow[]>();
@@ -167,6 +211,11 @@ export function heldProblems(rows: readonly HeldRow[], waivers: Readonly<Record<
   for (const [clip, frames] of byClip) {
     const seen = frames.filter((r): r is HeldRow & { ratio: number } => r.ratio !== undefined);
     const label = HELD_OBJECTS[frames[0]!.verb]?.label ?? 'the held object';
+    for (const { frame, fill } of frames) {
+      if (fill !== undefined && fill < HELD_MIN_FILL) {
+        out.push({ clip, message: `frame ${frame} draws ${label} ${(fill * 100).toFixed(2)}% opaque inside its outline (minimum ${pct(HELD_MIN_FILL)})` });
+      }
+    }
     let message: string | undefined;
     const big = seen.find((r) => r.ratio > hi);
     if (big) message = `frame ${big.frame} draws ${label} at ${pct(big.ratio)} of its size in the world (more than ${pct(hi)}): an object keeps its size (#874)`;

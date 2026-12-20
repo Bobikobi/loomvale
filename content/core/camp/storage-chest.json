@@ -19,6 +19,6 @@
     ],
     "active_ms": 6000,
     "sprite": "core/base-kit:props/chest",
-    "bag_rows": 1
+    "bag_rows": 2
   }
 }

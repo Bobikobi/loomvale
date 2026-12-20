@@ -245,7 +245,7 @@ export const Wear = Type.Object(
     grid: Type.Optional(
       Type.Tuple([Int(1, 12), Int(1, 12)], {
         description:
-          'A bag on the back: its grid in cells, [columns, rows], instead of the hands\' `bag_grid`. Only a work piece on the back carries it (DECISIONS.md, 2026-10-23, 2026-12-09).',
+          'A bag on the back: its grid in small cells, [columns, rows], instead of the hands\' `bag_grid`. Only a work piece on the back carries it (DECISIONS.md, 2026-10-23, 2026-12-09).',
       }),
     ),
     load_bonus: Type.Optional(
@@ -314,9 +314,9 @@ export const ItemDef = Type.Object(
     ),
     sprite: SpriteRef,
     size: Type.Optional(
-      Type.Tuple([Int(1, 4), Int(1, 3)], {
+      Type.Tuple([Int(1, 8), Int(1, 6)], {
         description:
-          'The cells one unit takes in the bag, [columns, rows] (DECISIONS.md, 2026-12-09). 1 x 1 when left out; only a 1 x 1 thing stacks. No larger than the smallest bag grid, 4 x 3.',
+          'The small cells one unit takes in the bag, [columns, rows] (DECISIONS.md, 2026-12-09, 2026-12-19). 2 x 2 when left out; a thing that fits in 2 x 2 stacks, ten to a footprint. No larger than the bare bag, 8 x 6.',
       }),
     ),
     weight: Int(
@@ -1072,7 +1072,7 @@ export const CampBody = Type.Object(
     tier: Type.Optional(
       Int(1, 20, 'Tier of the station this part provides, 1 when left out. A recipe needs a station of at least its own tier.'),
     ),
-    bag_rows: Type.Optional(Int(1, 4, 'Rows this part adds to the bag grid (DECISIONS.md, 2026-12-09), a storage chest.')),
+    bag_rows: Type.Optional(Int(1, 8, 'Small rows this part adds to the bag grid (DECISIONS.md, 2026-12-09, 2026-12-19), a storage chest.')),
     upgrades: Type.Optional({
       ...Id,
       description:
@@ -1817,14 +1817,14 @@ export const ParamsBody = Type.Object(
     ),
     bag_grid: Type.Object(
       {
-        columns: { ...Bounded, description: 'Columns of the grid with nothing on the back: hands and belt (DECISIONS.md, 2026-10-23, 2026-12-09).' },
+        columns: { ...Bounded, description: 'Small columns of the grid with nothing on the back: hands and belt (DECISIONS.md, 2026-10-23, 2026-12-09, 2026-12-19).' },
         rows: { ...Bounded, description: 'Rows of that grid. A bag on the back gives its own `wear.grid` instead.' },
       },
       { additionalProperties: false },
     ),
     place_stack: {
       ...Bounded,
-      description: 'Things of one kind that share one cell: a cell holds a stack of up to this many (DECISIONS.md, 2026-10-23). Weight still counts every unit.',
+      description: 'Things of one kind that share one footprint (a thing that fits in 2 x 2 small cells stacks): a stack holds up to this many (DECISIONS.md, 2026-10-23, 2026-12-19). Weight still counts every unit.',
     },
     load: Type.Object(
       {
@@ -2159,7 +2159,7 @@ export const KitBody = Type.Object(
     ),
     ramps: Type.Optional(
       Type.Array(RampBody, {
-        maxItems: 24,
+        maxItems: 96,
         description:
           'The ramps this kit draws with (ART_SYSTEM section 3). A sprite that names none uses the core palette only, so every kit written before this field stays valid.',
       }),
@@ -2184,7 +2184,7 @@ export const KitBody = Type.Object(
           ramps: Type.Optional(
             Type.Array(Type.String({ pattern: '^[a-z0-9][a-z0-9-]*$', maxLength: 32 }), {
               minItems: 1,
-              maxItems: 4,
+              maxItems: 8,
               description:
                 'The ramps of this kit the sprite draws in, in order. The outline is the one-pixel ink line #1b1a2e on every sprite, whatever the ramps. A sprite that names none uses the core palette only.',
             }),
