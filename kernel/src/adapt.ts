@@ -23,7 +23,7 @@ import { startRecipes } from './step';
 export function adaptState(bundle: Bundle, saved: State): State | undefined {
   const state = structuredClone(saved);
   const p = state.player;
-  delete p.fireTouchRemainder; // Start contact afresh when bringing a save to new content.
+  if (kernelBefore(state.kernel, '0.54.0')) delete p.fireTouchRemainder; // A save from before the flame rule starts contact afresh.
   // kernel 0.53.0: the bag's cells were halved. A save from before holds its layout in the old cells: each thing keeps its top left corner, doubled,
   // and a footprint of today fits inside its old one doubled, so every thing keeps its place. The version stamped below makes it happen once.
   if (p.layout && kernelBefore(state.kernel, SMALL_CELLS_KERNEL)) p.layout = scaleLayout(p.layout, 2);

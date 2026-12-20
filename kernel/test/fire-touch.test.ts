@@ -115,6 +115,13 @@ describe('flame contact', () => {
     expect(move(b, later, FLAME, later.tick + 400).state.player.hp).toBe(out.player.hp);
   });
 
+  test('a long silence on the flame tile settles at most five seconds of contact', () => {
+    const b = world();
+    const s = onFlame(b, kindled(b));
+    const back = move(b, s, FLAME, s.tick + 60_000).state;
+    expect(back.player.hp).toBe(s.player.hp - hpCap(b, s) / 4);
+  });
+
   test('an already out fire takes no health', () => {
     const b = world();
     const s = kindled(b);

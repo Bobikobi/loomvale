@@ -2010,6 +2010,9 @@ function reachSafety(ctx: Ctx): void {
   ctx.events.push({ e: 'safe', id: chase.hazard, bitten: chase.bites > 0 });
 }
 
+/** The most flame time one report settles, in game milliseconds: the client reports every second while she stands in a flame. */
+export const FLAME_GAP_MS = 5000;
+
 /** G32 contact accrues up to departure, flame loss or a forced walk-out, whichever comes first. */
 function touchFlame(ctx: Ctx): void {
   const { b, s, fireSince } = ctx;
@@ -2018,11 +2021,13 @@ function touchFlame(ctx: Ctx): void {
   if (fireSince === undefined || p.fireTouchRemainder === undefined || !fullMs) return;
   ctx.fireSince = undefined; // A jump can also call arrive, but settles its departure only once.
   const end = Math.min(ctx.tick, ctx.walkOut?.bell ?? ctx.tick);
-  if (end <= fireSince) return;
-  const id = flameAt(b, s, p.at, end, fireSince);
+  // A gap with no report (a closed tab, a hidden page) is not time spent in the flame: one settle charges at most FLAME_GAP_MS.
+  const since = Math.max(fireSince, end - FLAME_GAP_MS);
+  if (end <= since) return;
+  const id = flameAt(b, s, p.at, end, since);
   if (id === undefined) return;
   const fire = fireOf(s, id)!;
-  const ms = Math.min(end, fireEmbersAt(b, s, id, fire)) - Math.max(fireSince, fire.lit);
+  const ms = Math.min(end, fireEmbersAt(b, s, id, fire)) - Math.max(since, fire.lit);
   if (ms <= 0) return;
   const scaled = ms * hpCap(b, s) + p.fireTouchRemainder;
   const damage = idiv(scaled, fullMs);

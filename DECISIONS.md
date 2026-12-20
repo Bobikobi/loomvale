@@ -7229,10 +7229,12 @@ Retry when: the owner picks another stone height. Model: sonnet. Branch fix/plac
 - **Why:** a drawn room reads at 1:1; the wall lands at 0.7 of the house's plaster after the day light.
 - **Retry when:** the room reads wrong at 1:1. Villagers do not use doors yet. Model: Sonnet 5.5 · Tree: none.
 
-## 2026-12-20 ✅ A flame hurts on its own tile (campfire-alive d, G30 and G32)
+## 2026-12-20 ⏸ A flame hurts on its own tile (campfire-alive d, G30 and G32)
 The owner approved exact-tile contact on 07.12 at 14:3x. A report settles time spent in the flame up to departure or embers. Skipped time costs nothing, the camp ring stays safe from hunting hazards, and zero health follows G33.
 **OPEN:** the manager proposes 20 seconds for a full bar and about two percent for a 400 ms crossing. The rule applies where the tile is walkable. Existing `hurt` feedback carries it. Tree: survival/camp_quick.
 **Retry when:** the owner judges the rate in play or asks to open the built campfire's tile. Model: Codex gpt-6.2-sol (requested high effort).
+The rule is approved (✅); the rate is not, hence ⏸ until the owner judges it. One report settles at most 5 s of contact (`FLAME_GAP_MS`), so a closed tab costs one bar share, not the whole absence.
+
 ## 2026-12-20 ✅ The slots that show no name for now stay a list in `game/src/building-names.ts` (`NAME_HELD`), not a field of the map (public #1517)
 - **Tried (⏸):** moving the hold into the content file. `slot.reserved` is the only field that exists, and it also closes the slot to creators (`assemble.ts` place.slot) and takes it off the free list; `core/town-edge` is filled by core, so reusing it would change what extensions may do. A new optional field needs a kernel type and a regenerated schema, a shared file that lands as its own small pull request first (AGENTS.md).
 - **Chosen:** the one entry (`core/town-edge`, its two houses wait for the owner's talk) stays in code with its reason; `unnamedBuildings` prints it.
