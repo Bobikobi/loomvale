@@ -96,7 +96,6 @@ function flowTiles(b: Bundle): void {
   WOLF_STAND = [inWatch[0] - 1, inWatch[1]];
 }
 const DUSK = 400_000;
-const DAWN = 850_000;
 
 class MemoryStorage implements Storage {
   private readonly values = new Map<string, string>();
