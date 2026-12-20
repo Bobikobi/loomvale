@@ -698,8 +698,8 @@ Taken under a painted base: the painting covers every tile, so the ground's tile
 | core/ruins-wolf | prop | 21,12 | drawn clip, 13 frames | hazard predator; core/base-kit:props/hazard_wolf; drawn from 7 sheets of core/wolf, this still is the fallback | content/core/map.json |
 | core/stag | prop | 17,15 | rich | core/base-kit:props/broken_statue | content/core/map.json |
 | core/town-lantern | prop | 21,4 | rich | note; core/base-kit:props/lantern_post | content/core/map.json |
-| core/town-sign | prop | 19,4 | rich | sign; core/base-kit:props/sign_town | content/core/map.json |
-| core/town-sign-board | prop | 19,4 | rich | core/base-kit:props/sign_town_board | content/core/map.json |
+| core/town-sign | prop | 23,4 | rich | sign; core/base-kit:props/sign_town | content/core/map.json |
+| core/town-sign-board | prop | 23,4 | rich | core/base-kit:props/sign_town_board | content/core/map.json |
 | core/valley-steps-12-22 | prop | 12,22 | rich | crossing; core/base-kit:props/crossing_mark | content/core/map.json |
 | core/valley-steps-12-23 | prop | 12,23 | rich | crossing; core/base-kit:props/crossing_mark | content/core/map.json |
 | core/valley-steps-13-21 | prop | 13,21 | rich | crossing; core/base-kit:props/crossing_mark | content/core/map.json |

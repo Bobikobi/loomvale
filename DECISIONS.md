@@ -7294,3 +7294,7 @@ Retry when: the owner picks another stone height. Model: sonnet. Branch fix/plac
 - **Chosen:** 60 rows. The owner picked it on 20.12.2026 from 75, 60 and 40, shown at 1:1 in the same window round her and the stone (`final5/height-75-60-40.png`, screen heights 364, 291 and 194 px).
 - **Why:** the owner's pick; no other reason was recorded.
 - **Retry when:** the stair's entrance is redrawn. Model: Sonnet 5.5 · Tree: none: the height of one prop, nothing a player grows in changes.
+## 2026-12-20 ✅ The clothing route's second piece is 11.8 active minutes, not 11.7 (the owner's yes, 20.12; #1575)
+- **Result:** the route test measures seed 1's kit at 11.8 active minutes after the sign and stone changes merged with develop (4.1 and 16.8 unchanged); the pin moves from 11.7 to 11.8 in `tools/test/clothing-route.test.ts`, and the balance page says so.
+- **Why:** the owner said yes to the manager in chat on 20.12 to moving that one figure by a tenth of a minute; the cause is not traced to a trip. No other pin moved.
+- **Retry when:** a route trip moves again. Model: Sonnet 5.5 · Tree: none: a test figure and a page, nothing a player grows in changes.
