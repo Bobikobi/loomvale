@@ -1,6 +1,9 @@
 import { describe, expect, test } from 'vitest';
 import type { FeelLog } from '../src/clip-gate-feel';
-import { exitOf, figuresOf, judge, LINE_120_MS, LINE_60_MS, parseArgs, pendingLine, rowOf, tableOf, type Clock3, type Figures, type Row } from '../src/speed-lines';
+import { chmodSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { exitOf, figuresOf, judge, LINE_120_MS, LINE_60_MS, parseArgs, pendingLine, rowOf, sendPending, tableOf, type Clock3, type Figures, type Row } from '../src/speed-lines';
 
 const logOf = (o: { total?: number[]; gpu?: number[]; load?: number; interval?: number; frames?: number; draws?: number }): FeelLog => {
   const n = o.frames ?? 200;
@@ -121,5 +124,22 @@ describe('parseArgs', () => {
     expect(parseArgs(['--dist', '/nonexistent'])).toMatch(/no index\.html/);
     expect(parseArgs(['--bogus'])).toMatch(/bad use: --bogus/);
     expect(parseArgs(['--runs', '0'])).toMatch(/bad use/);
+  });
+});
+
+describe('the pending channel', () => {
+  test('a line goes to the command as one argument; a missing channel is said and not fatal', () => {
+    const dir = mkdtempSync(join(tmpdir(), 'sl-'));
+    try {
+      const cmd = join(dir, 'pend.sh');
+      writeFileSync(cmd, `#!/bin/bash\nprintf '%s' "$1" > ${join(dir, 'got.txt')}\n`);
+      chmodSync(cmd, 0o755);
+      expect(sendPending('RED on x', cmd)).toBe(true);
+      expect(readFileSync(join(dir, 'got.txt'), 'utf8')).toBe('RED on x');
+      expect(sendPending('RED', join(dir, 'nope.sh'))).toBe(false);
+      expect(parseArgs(['--pending', '--dist', dir])).toMatch(/no index\.html/);
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
   });
 });

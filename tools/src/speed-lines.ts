@@ -2,13 +2,13 @@
  * The 60 line and the 120 line: the absolute speed bars of the build, nightly, on this laptop's GPU (track public #1646; the owner, 21.12.2026: "60 is the minimum, but on a
  * strong computer I want it able to run 120").
  *
- *   [E2E_GPU=1] pnpm speed:lines [--dist game/dist] [--scenes a,b | all] [--runs 3] [--out DIR] [--any-load] [--pending FILE] [--note TEXT]
+ *   [E2E_GPU=1] pnpm speed:lines [--dist game/dist] [--scenes a,b | all] [--runs 3] [--out DIR] [--any-load] [--pending] [--note TEXT]
  *
  * It records each scene of tools/src/feel-scenes.ts (feel-record.ts: the real-time recorder, the B6 clocks on, the GPU timer read) on ONE build and reads two clocks of the frame's work:
  *   main  the game step's own script, ms a frame (B6 `total`, the main thread)
  *   gpu   the GPU's own time a frame, from the timer query
  * and judges the median of the runs, a scene at a time:
- *   60 line   main p90 and GPU p90 both under 16.7 ms. RED when either is not: it fails the run (exit 1) and, with --pending, writes one line for the manager.
+ *   60 line   main p90 and GPU p90 both under 16.7 ms. RED when either is not: it fails the run (exit 1) and, with --pending, sends one line to the manager's pending channel.
  *   120 line  main p90 and GPU p90 both under 8.3 ms. A WARNING (never a failure) until it is met; the headroom (8.3 less the worse of the two, ms) is printed beside the 60 line.
  * The frame INTERVAL (what the screen got) is not a bar: on a screen that waits for its 60 Hz it sits at 16.7 whatever the work is. It is printed as the hitch check (the share of
  * frames over 33.3 ms, p99) beside the two work clocks, and the counters of the frame (draws, binds, uploads, bytes allocated) beside those.
@@ -20,7 +20,9 @@
  * Exit codes: 0 every scene on the 60 line (the 120 line may warn), 1 a scene RED on the 60 line, 2 bad use, 3 a scene has no verdict (load, no timer, a failed run).
  * The judging is pure (`figuresOf`, `rowOf`, `judge`, `tableOf`) and tested in tools/test/speed-lines.test.ts; the recording is feel-record's own.
  */
-import { appendFileSync, existsSync, mkdirSync, writeFileSync } from 'node:fs';
+import { execFileSync } from 'node:child_process';
+import { existsSync, mkdirSync, writeFileSync } from 'node:fs';
+import { homedir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import type { FeelLog } from './clip-gate-feel';
@@ -178,20 +180,35 @@ export function pendingLine(verdicts: readonly Verdict[], rows: readonly Row[], 
   return `${when} speed-lines: the 60 line is RED on ${parts.join('; ')}${note ? ` [${note}]` : ''}`;
 }
 
+/** The manager's pending channel: a command that takes one line (the manager's own pending.sh; `SPEED_PENDING_CMD` points a test at another). */
+export const pendingCommand = (): string => process.env.SPEED_PENDING_CMD ?? join(homedir(), '.claude', 'manager', 'tools', 'pending.sh');
+
+/** Sends one line to the pending channel; a channel that is not there is said, never fatal (the run's own exit code still tells). */
+export function sendPending(line: string, cmd = pendingCommand()): boolean {
+  try {
+    execFileSync(cmd, [line], { stdio: 'ignore' });
+    return true;
+  } catch (err) {
+    console.error(`the pending channel ${cmd} did not take the line: ${(err as Error).message}`);
+    return false;
+  }
+}
+
 export interface Args {
   dist: string;
   scenes: readonly Scene[];
   runs: number;
   out?: string;
   anyLoad: boolean;
-  pending?: string;
+  /** send a RED line to the manager's pending channel (`pendingCommand`) */
+  pending: boolean;
   note: string;
 }
 
-const USAGE = 'usage: pnpm speed:lines [--dist game/dist] [--scenes a,b | all] [--runs 3] [--out DIR] [--any-load] [--pending FILE] [--note TEXT]';
+const USAGE = 'usage: pnpm speed:lines [--dist game/dist] [--scenes a,b | all] [--runs 3] [--out DIR] [--any-load] [--pending] [--note TEXT]';
 
 export function parseArgs(argv: readonly string[]): Args | string {
-  const a: Args = { dist: resolve('game/dist'), scenes: [], runs: MS_PROOF_RUNS, anyLoad: false, note: '' };
+  const a: Args = { dist: resolve('game/dist'), scenes: [], runs: MS_PROOF_RUNS, anyLoad: false, pending: false, note: '' };
   let scenesArg = 'all';
   for (let i = 0; i < argv.length; i++) {
     const k = argv[i]!;
@@ -201,7 +218,7 @@ export function parseArgs(argv: readonly string[]): Args | string {
     else if (k === '--scenes' && v) scenesArg = argv[++i]!;
     else if (k === '--runs' && v && Number.isInteger(Number(v)) && Number(v) >= 1 && Number(v) <= 9) a.runs = Number(argv[++i]);
     else if (k === '--out' && v) a.out = resolve(argv[++i]!);
-    else if (k === '--pending' && v) a.pending = resolve(argv[++i]!);
+    else if (k === '--pending') a.pending = true;
     else if (k === '--note' && v) a.note = argv[++i]!;
     else return `bad use: ${k}${v ? ` ${v}` : ''}\n${USAGE}`;
   }
@@ -256,7 +273,7 @@ export async function main(argv: readonly string[]): Promise<number> {
     writeFileSync(join(a.out, 'speed-lines.json'), `${JSON.stringify({ stamp, note: a.note, dist: a.dist, rows, verdicts, code }, null, 2)}\n`);
   }
   const pending = a.pending ? pendingLine(verdicts, rows, a.note, stamp) : undefined;
-  if (a.pending && pending) appendFileSync(a.pending, `${pending}\n`);
+  if (pending) sendPending(pending);
   return code;
 }
 
