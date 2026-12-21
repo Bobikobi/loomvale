@@ -520,11 +520,18 @@ export const SearchBody = Type.Object(
   {
     rows: Type.Array(SearchRow, { minItems: 1, maxItems: 8 }),
     place: Type.Object(
-      { prop: Id },
+      {
+        prop: Type.Optional({ ...Id, description: 'The map prop (its `id`) that can be searched. Exactly one of `prop` and `home` is given.' }),
+        home: Type.Optional({
+          ...Id,
+          description:
+            'The character (an npc id) whose home holds the searchable, a desk inside the room: it is searched from the step of that home\'s door while the home\'s `when` holds, never from outside or without the key. Exactly one of `prop` and `home` is given. A later `room` or `floor` beside it says which room of the home (DECISIONS 2026-12-21).',
+        }),
+      },
       {
         additionalProperties: false,
         description:
-          'The map prop (its `id`) that can be searched: pressing A beside it opens a window of what is inside. Nothing is put into it; it refills once a day at dawn (docs/design/SEARCH.md).',
+          'Where it hangs: a map prop (its `id`) or a character\'s home. Pressing A beside the prop, or at the thing inside the home, opens a window of what is inside. Nothing is put into it; it refills once a day at dawn (docs/design/SEARCH.md).',
       },
     ),
   },
