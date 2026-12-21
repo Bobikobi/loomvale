@@ -212,6 +212,14 @@ describe('what the page prints is what the data says', () => {
     expect(text.split('Development team').length - 1).toBe(team);
     for (const item of hub.feed!.filter((i) => i.maker === 'person')) expect(text).toContain(`<b>${item.author}</b>`);
   });
+  it('lists the task pool once each, free or taken until a day, and never a name', () => {
+    const pool = hub.tasks ?? [];
+    expect(text.includes('Ready to take')).toBe(pool.length > 0);
+    for (const t of pool) {
+      expect(text.split(`href="${t.url}"`).length - 1, `#${t.number}`).toBe(1);
+      expect(text).toContain(`Issue #${t.number}`);
+    }
+  });
   it('has no agent mark, no money, no ranks and no tab for a page that does not exist', () => {
     expect(text.toLowerCase()).not.toMatch(/\bagent\b|\$|€|rank|leaderboard|<nav aria-label="Developer area"/);
     expect(text).not.toMatch(/Tasks|Points|Ideas/);

@@ -4,12 +4,13 @@
 import Dev from '../../layouts/Dev.astro';
 import { dateTime, hub } from '../../data/site';
 import Controls from '../../components/DevControls.astro';
-import { dayShort, feedChipWords, feedView, LANDING, meterView, prDay, VOICE_NOTICE } from '../../data/dev';
+import { dayShort, feedChipWords, feedView, LANDING, meterView, prDay, taskView, VOICE_NOTICE } from '../../data/dev';
 import { gapItem, prItem } from '../../data/dev-items';
 
 const { world, feed, gaps, github } = { world: hub.world ?? null, feed: hub.feed ?? [], gaps: hub.gaps ?? [], github: hub.sources.github };
 const meter = world ? meterView(world) : null;
 const items = feed.map(feedView);
+const pool = (hub.tasks ?? []).map(taskView);
 const chipWords = JSON.stringify(feedChipWords());
 // the bar's width is the one number the page writes into a rule; a style block keeps the page free of style attributes
 const fill = meter ? `.meter i { width: ${meter.percent}%; }` : '';
@@ -73,6 +74,27 @@ const fill = meter ? `.meter i { width: ${meter.percent}%; }` : '';
     <p class="notice">Held for a person to read. You can take words out before you approve a copy, never put words in. Delete is for good.</p>
     <ul data-t="queue-list"></ul>
   </section>
+
+  {
+    pool.length > 0 && (
+      <section class="sec" aria-labelledby="pool-h">
+        <h2 id="pool-h">Ready to take<span>{pool.filter((t) => t.state === 'free').length} free</span></h2>
+        <ul data-t="pool-list">
+          {pool.map((t) => (
+            <li class="item pool">
+              <div class="top">
+                <span class={`chip ${t.chip}`}>{t.stateLabel}</span>
+                <span class="ref">Issue #{t.number}</span>
+                {t.until_day && <span class="ref">Until {t.until_day}</span>}
+              </div>
+              <h3><a href={t.url}>{t.title}</a></h3>
+              <p class="by">{t.until_day ? 'Someone is on it. It frees up if no work follows.' : 'To take it, write "I take this" under the issue.'}</p>
+            </li>
+          ))}
+        </ul>
+      </section>
+    )
+  }
 
   <section class="sec" aria-labelledby="gaps-h">
     <h2 id="gaps-h">Still missing in the game<span>{gaps.length} found</span></h2>

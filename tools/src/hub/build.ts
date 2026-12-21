@@ -6,7 +6,7 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { FORMAT_VERSION } from '@game/schema';
-import { HUB_FORMAT, validateHubData, type HubData, type HubFeedItem } from '@game/schema/hub';
+import { HUB_FORMAT, validateHubData, type HubData, type HubFeedItem, type HubTask } from '@game/schema/hub';
 import { readPoints } from '../board';
 import { runCheck } from '../check';
 import { loadConfig } from '../loop/config';
@@ -17,6 +17,7 @@ import { githubSections, type GitHubSections } from './github';
 import { readDevArea } from './devarea';
 import { readFeed } from './feed';
 import { findGaps, viewOf } from './gaps';
+import { readPool } from './tasks';
 import type { AccountsReader } from './accounts';
 import { readUsage, type UsageReader } from './usage';
 
@@ -50,6 +51,21 @@ export function buildTarget(env: NodeJS.ProcessEnv = process.env): { repository:
   return { repository: vercel ?? env['GITHUB_REPOSITORY'] ?? DEFAULT_REPOSITORY, ...(ref ? { ref } : {}) };
 }
 
+/**
+ * The task pool as the document keeps it. The holder's login is dropped here on purpose: the note on the issue names them (DV-12),
+ * and the public document says only that a task is taken and until when. A pool that cannot be read leaves the list empty and says
+ * so, and the rest of the document is still built.
+ */
+async function readTasks(client: LoopClient, repository: string, now: Date, log: (line: string) => void): Promise<HubTask[]> {
+  try {
+    const pool = await readPool(client, repository, now);
+    return pool.map((t) => ({ number: t.number, title: t.title.slice(0, 200) || `Task ${t.number}`, url: t.url, state: t.state, ...(t.state === 'taken' && t.until ? { until: t.until } : {}) }));
+  } catch (error) {
+    log(`warning: the task pool could not be read, so tasks is empty: ${error instanceof Error ? error.message : String(error)}`);
+    return [];
+  }
+}
+
 export async function buildHubData(options: HubBuildOptions): Promise<HubData> {
   const root = options.root ?? REPO_ROOT;
   const repository = options.repository ?? DEFAULT_REPOSITORY;
@@ -69,17 +85,20 @@ export async function buildHubData(options: HubBuildOptions): Promise<HubData> {
   const gaps = findGaps(viewOf(assembled), repository);
   let github = EMPTY;
   let feed: HubFeedItem[] = [];
+  let tasks: HubTask[] = [];
   let fetched: string | null = null;
   if (options.client) {
     try {
       github = await githubSections(options.client, repository, loop, points.per_approval, options.now);
       feed = await readFeed(options.client, repository, gaps, devArea.team);
       fetched = options.now.toISOString();
+      tasks = await readTasks(options.client, repository, options.now, log);
     } catch (error) {
       // a deploy must not fail because GitHub is slow or the token expired: the sections stay empty and say why
       log(`warning: GitHub could not be read, so requests, proposals, votes, reviewers and the summary are empty: ${error instanceof Error ? error.message : String(error)}`);
       github = EMPTY;
       feed = [];
+      tasks = [];
     }
   }
   if (!options.previews) github = { ...github, proposals: github.proposals.map(({ preview: _preview, ...rest }) => rest) };
@@ -104,7 +123,7 @@ export async function buildHubData(options: HubBuildOptions): Promise<HubData> {
       log(`warning: the game server's players counter could not be read, so accounts is null: ${error instanceof Error ? error.message : String(error)}`);
     }
   }
-  const compose = (gh: GitHubSections, at: string | null, items: HubFeedItem[]): HubData => ({
+  const compose = (gh: GitHubSections, at: string | null, items: HubFeedItem[], pool: HubTask[]): HubData => ({
     format: HUB_FORMAT,
     built_at: options.now.toISOString(),
     source: {
@@ -130,17 +149,18 @@ export async function buildHubData(options: HubBuildOptions): Promise<HubData> {
     summary: gh.summary,
     feed: items,
     gaps,
+    tasks: pool,
     ...(devArea.world ? { world: devArea.world } : {}),
     parameters: parameters(root, loop, points),
     players: null,
     accounts,
     usage: usage?.usage ?? null,
   });
-  const doc = compose(github, fetched, feed);
+  const doc = compose(github, fetched, feed, tasks);
   if (fetched === null) return doc;
   // what people write on GitHub is not ours to vouch for: a document it would break is published without it
   const issues = validateHubData(doc);
   if (issues.length === 0) return doc;
   log(`warning: what GitHub returned does not fit the document, so its sections are left out: ${issues.map((i) => `${i.path} ${i.message}`).join('; ')}`);
-  return compose(EMPTY, null, []);
+  return compose(EMPTY, null, [], []);
 }

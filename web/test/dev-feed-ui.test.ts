@@ -5,7 +5,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { FEED_CONFUSED, FEED_LIKED } from '@game/schema/feed';
-import { dayShort, feedChipWords, prDay, VOICE_NOTICE } from '../src/data/dev';
+import { dayShort, feedChipWords, prDay, taskView, VOICE_NOTICE } from '../src/data/dev';
 import { hub } from '../src/data/site';
 
 const ROOT = join(import.meta.dirname, '../..');
@@ -110,5 +110,18 @@ describe('the script', () => {
   });
   it('never uses time in what it shows: a day, never an hour', () => {
     expect(script).not.toMatch(/toLocale|getHours|Date\.now|new Date/);
+  });
+});
+
+describe('the task pool rows', () => {
+  const base = { number: 12, title: 'Draw the well', url: 'https://github.com/o/r/issues/12' };
+  it('a free task says free and no day; a taken one says taken and the day its hold ends', () => {
+    expect(taskView({ ...base, state: 'free' })).toMatchObject({ stateLabel: 'Free', chip: 'review', until_day: null });
+    expect(taskView({ ...base, state: 'taken', until: '2026-12-28T10:00:00Z' })).toMatchObject({ stateLabel: 'Taken', chip: 'work', until_day: '28.12.26' });
+  });
+  it('the page file shows no name of a holder and offers no button on a pool row', () => {
+    const page = read('web/src/pages/developers/index.astro');
+    const section = page.slice(page.indexOf('aria-labelledby="pool-h"'), page.indexOf('aria-labelledby="gaps-h"'));
+    expect(section).not.toMatch(/holder|login|<Controls|<button|data-item/);
   });
 });
