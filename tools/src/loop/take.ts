@@ -130,9 +130,14 @@ const fullNote = (c: number, issue: number, login: string): string =>
 const lateNote = (c: number, issue: number, login: string): string =>
   `${answeredMark(issue, c)}\n${who(login)}, that comment is more than seven days old, so it takes nothing. Write "I take this" again.`;
 
+/** The most comments of one person that a single note answers (each is a marker line of about 60 characters; GitHub's comment limit is 65,536). */
+const MAX_COVERED = 50;
+
 /**
  * The notes to post: pure, given the tasks (with their comments), the time, and nothing else. Run twice over the same comments
- * after the notes were posted it gives nothing. Tasks are handled in number order and comments in the order GitHub lists them.
+ * after the notes were posted it gives nothing. The notes that say a hold ran out come first, by task number; the replies follow in the
+ * order the comments were written, so the account cap goes to whoever asked first. A person's later "I take this" comments on a task
+ * get no note of their own: they are marked answered inside the first note.
  */
 export function planTakes(tasks: readonly TaskView[], nowMs: number): Note[] {
   const out: Note[] = [];
@@ -148,37 +153,62 @@ export function planTakes(tasks: readonly TaskView[], nowMs: number): Note[] {
       held.set(key(cur.login), (held.get(key(cur.login)) ?? 0) + 1);
     }
   }
+  // the comments still to be answered, from every task: the ran-out notes go first, then the replies in the order the comments were written
+  const pending: { issue: number; id: number; login: string; at: string }[] = [];
   for (const t of ordered) {
     const cur = currentTake(t.number, t.comments);
     if (cur && !holding.has(t.number) && !botSaid(t.comments, ranOutMark(cur))) out.push({ issue: t.number, body: ranOutNote(cur) });
     const answered = new Set<number>();
     for (const c of t.comments) {
-      if (!isBot(c)) continue;
-      const m = /^<!-- loomvale-take-answered:(\d+):(\d+) -->/.exec(c.body);
-      if (m && Number(m[1]) === t.number) answered.add(Number(m[2]));
+      // only a note in the loop's own shape (its marker on the first line) can list answered comments below it: a bot that quotes a person's words cannot
+      if (!isBot(c) || !c.body.startsWith('<!-- loomvale-take')) continue;
+      for (const m of c.body.matchAll(/^<!-- loomvale-take-answered:(\d+):(\d+) -->/gm)) if (Number(m[1]) === t.number) answered.add(Number(m[2]));
     }
     for (const x of takesOf(t.number, t.comments)) answered.add(x.comment);
     for (const c of t.comments) {
       const login = c.user?.login;
       if (isBot(c) || !login || !LOGIN.test(login) || !c.created_at || !ISO.test(c.created_at) || answered.has(c.id) || !isTakeComment(c.body)) continue;
-      const holder = holding.get(t.number);
-      if (holder) {
-        const end = clockOf(holder.take, { activity: holder.activity }, nowMs).expiresAt;
-        out.push({ issue: t.number, body: key(holder.take.login) === key(login) ? ownNote(c.id, t.number, login, end) : busyNote(c.id, t.number, holder.take, end) });
-      } else if ((held.get(key(login)) ?? 0) >= MAX_OPEN_CLAIMS) {
-        out.push({ issue: t.number, body: fullNote(c.id, t.number, login) });
+      pending.push({ issue: t.number, id: c.id, login, at: c.created_at });
+    }
+  }
+  // the cap is spent by whoever asked first, not by whoever asked on the lower task number
+  pending.sort((x, y) => Date.parse(x.at) - Date.parse(y.at) || x.id - y.id);
+  // one note answers all of a person's "I take this" comments on one task in a run: the later ones are marked answered inside it
+  const replied = new Map<string, Note>();
+  const covered = new Map<Note, number>();
+  const late = new Set<Note>();
+  for (const c of pending) {
+    let same = replied.get(`${c.issue}:${key(c.login)}`);
+    // a fresh comment is never folded into a note that said an old one takes nothing: it is judged on its own
+    if (same && late.has(same) && clockOf({ at: c.at }, { activity: null }, nowMs).state !== 'expired') same = undefined;
+    if (same) {
+      // a note stays small: past this many the rest wait for the next run (which answers them in a note of their own)
+      if ((covered.get(same) ?? 1) < MAX_COVERED) {
+        same.body += `\n${answeredMark(c.issue, c.id)}`;
+        covered.set(same, (covered.get(same) ?? 1) + 1);
+      }
+      continue;
+    }
+    const before = out.length;
+    const holder = holding.get(c.issue);
+    if (holder) {
+      const end = clockOf(holder.take, { activity: holder.activity }, nowMs).expiresAt;
+      out.push({ issue: c.issue, body: key(holder.take.login) === key(c.login) ? ownNote(c.id, c.issue, c.login, end) : busyNote(c.id, c.issue, holder.take, end) });
+    } else if ((held.get(key(c.login)) ?? 0) >= MAX_OPEN_CLAIMS) {
+      out.push({ issue: c.issue, body: fullNote(c.id, c.issue, c.login) });
+    } else {
+      const take: Take = { issue: c.issue, comment: c.id, login: c.login, at: c.at };
+      const clock = clockOf(take, { activity: null }, nowMs);
+      if (clock.state === 'expired') {
+        out.push({ issue: c.issue, body: lateNote(c.id, c.issue, c.login) });
+        late.add(out[before]!);
       } else {
-        const take: Take = { issue: t.number, comment: c.id, login, at: c.created_at };
-        const clock = clockOf(take, { activity: null }, nowMs);
-        if (clock.state === 'expired') {
-          out.push({ issue: t.number, body: lateNote(c.id, t.number, login) });
-        } else {
-          out.push({ issue: t.number, body: takenNote(take, clock.expiresAt) });
-          holding.set(t.number, { take, activity: null });
-          held.set(key(login), (held.get(key(login)) ?? 0) + 1);
-        }
+        out.push({ issue: c.issue, body: takenNote(take, clock.expiresAt) });
+        holding.set(c.issue, { take, activity: null });
+        held.set(key(c.login), (held.get(key(c.login)) ?? 0) + 1);
       }
     }
+    replied.set(`${c.issue}:${key(c.login)}`, out[before]!);
   }
   return out;
 }
@@ -205,7 +235,22 @@ export async function runTakes(run: TakeRun): Promise<number> {
     views.push({ number: issue.number, comments, pushedAt });
   }
   const notes = planTakes(views, run.now.getTime());
-  for (const note of notes) await run.client.write('POST', `${repo}/issues/${note.issue}/comments`, { body: note.body });
-  log(`task takes: ${issues.length} task${issues.length === 1 ? '' : 's'} read, ${notes.length} note${notes.length === 1 ? '' : 's'} posted`);
-  return notes.length;
+  let posted = 0;
+  let failed = 0;
+  for (const note of notes) {
+    // a write GitHub refused (a 403) comes back empty, and is tried again next run: it is not counted as posted (a dry run counts, nothing is meant to be sent)
+    // one note GitHub rejects does not stop the others; it is tried again next run
+    try {
+      const sent = await run.client.write('POST', `${repo}/issues/${note.issue}/comments`, { body: note.body });
+      if (sent !== undefined || run.client.dryRun) posted++;
+    } catch (error) {
+      failed++;
+      log(`::warning::a task note on #${note.issue} was not posted: ${error instanceof Error ? error.message : String(error)}`);
+    }
+  }
+  const refused = notes.length - posted;
+  log(`task takes: ${issues.length} task${issues.length === 1 ? '' : 's'} read, ${posted} note${posted === 1 ? '' : 's'} posted${refused > 0 ? `, ${refused} refused by GitHub and left for the next run` : ''}`);
+  // the notes that could be posted were; the failure is raised after them so an outage shows as a failed step, not a green one
+  if (failed > 0) throw new Error(`${failed} task note${failed === 1 ? '' : 's'} could not be posted`);
+  return posted;
 }
