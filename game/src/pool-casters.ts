@@ -764,7 +764,7 @@ export interface BodyLight {
  * compounds with the pool's own slope and the clamps cut its bright side more than its dark one (4a stills, #1204). Read before what stands in front is taken out
  * (`coverCaster`), so a body half behind a log keeps its whole body's shading. `into` is reused when large enough.
  */
-export function lightBody(r: CasterRaster, lights: readonly ReadyLight[], into?: BodyLight): BodyLight {
+export function lightBody(r: CasterRaster, lights: readonly ReadyLight[], into?: BodyLight, twin = 1): BodyLight {
   const n = lights.length;
   const size = r.w * r.h;
   const share = into && into.share.length >= size ? into.share : new Float32Array(size);
@@ -784,7 +784,7 @@ export function lightBody(r: CasterRaster, lights: readonly ReadyLight[], into?:
   }
   // a body's mean takes `mean` (CASTER_LIGHT) of the plain levels: 1 holds it to the ground's pool as develop's did
   if (sumShare > 1e-6) {
-    const f = (sumTop / sumShare) * bodyMean();
+    const f = (sumTop / sumShare) * bodyMean(twin);
     if (Math.abs(f - 1) > 1e-9) for (let k = 0; k < size; k++) if (r.mask[k]) share[k] = share[k]! * f;
   }
   return { share, levels, n };

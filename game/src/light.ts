@@ -209,8 +209,7 @@ export const CASTER_LIGHT = { heldHigh: Math.round(30 * BODY_ART_PX), heldAhead:
  * from every light shows its drawing at the ground's night light times `lift`, the share of the night light the ground gets, so the night stays readable (DECISIONS 2026-10-30)
  * by a number someone chose, not by an accident of how a sprite is drawn (a face floor of 60 luma has no written source: the owner judges the size). Off by default (`on: false`, the lift is 1)
  * while its value is OPEN: the owner judges 1.3 on three paused stills at 22:00 (A as today, B the true night base with no lift, C with this lift). A lamp adds its own light to a
- * body once, as it adds it to the ground, over the body's lifted night light. As wired today (`bodyMean`) the lift scales the mean of a body in a pool only; a body no pool reaches
- * is not changed (OPEN, #1618: the owner's C asks for that).
+ * body once, as it adds it to the ground, over the body's lifted night light. Drawn by a body's twin (body-twins.ts: an additive copy of the person at `lift` - 1 of its own light, so a body in no pool is lifted too); a body in a pool takes the lamp's light over it once (`bodyMean`).
  */
 export const BODY_NIGHT = { on: false, lift: 1.3 } as const;
 
@@ -219,9 +218,24 @@ export function bodyNightLift(n: { on: boolean; lift: number } = BODY_NIGHT): nu
   return n.on ? n.lift : 1;
 }
 
-/** The share of the pool's plain level a body's mean takes: CASTER_LIGHT.mean, times BODY_NIGHT's lift when that is on (light.ts, pool-casters.ts lightBody, gpu-body-light.ts uMean). */
-export function bodyMean(): number {
-  return CASTER_LIGHT.mean * bodyNightLift();
+/**
+ * The share of the pool's plain level a body's mean takes: CASTER_LIGHT.mean over the body's night lift `twin` (`twinLift`): a body drawn `twin` times brighter by its twin
+ * (body-twins.ts) takes the pool's light over that, so the lamp adds its own light to it once, as it adds it to the ground (BODY_NIGHT). 1 for a body with no twin.
+ */
+export function bodyMean(twin = 1): number {
+  return CASTER_LIGHT.mean / twin;
+}
+
+/**
+ * The factor a person's night light is lifted by (BODY_NIGHT, body-twins.ts): `lift` of the way in at full night (`night` 1), none by day, kept under the noon light: never
+ * past the lowest channel of the noon light over the ground's light now (`base`, `noon`, painted.ts groundLight / noonLight). In steps of 0.01; 1 when BODY_NIGHT is off.
+ */
+export function twinLift(night: number, base: readonly number[], noon: readonly number[], n: { on: boolean; lift: number } = BODY_NIGHT): number {
+  if (!n.on) return 1;
+  const want = 1 + (n.lift - 1) * Math.min(1, Math.max(0, night));
+  let room = Infinity;
+  for (let c = 0; c < 3; c++) if (base[c]! > 1e-6) room = Math.min(room, noon[c]! / base[c]!);
+  return Math.round(Math.max(1, Math.min(want, room)) * 100) / 100;
 }
 
 /**

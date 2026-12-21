@@ -3,7 +3,7 @@ import { join } from 'node:path';
 import { describe, expect, test } from 'vitest';
 
 import {
-  BODY_NIGHT, bodyMean, bodyNightLift, CASTER_LIGHT, DUSK, HEAD_GLOW, headGlowEnd, headGlowPct, HOLE, LIGHT_POOL, NIGHT, POOL_DITHER, POOL_RADIUS, POOL_STEPS, READ, bankAt, bodyLight, bodyStep, cloudAt, cutAt, cutKeep, dappleAt, duskAt, frameAlpha, frameAt, hourAt,
+  BODY_NIGHT, bodyMean, bodyNightLift, CASTER_LIGHT, twinLift, DUSK, HEAD_GLOW, headGlowEnd, headGlowPct, HOLE, LIGHT_POOL, NIGHT, POOL_DITHER, POOL_RADIUS, POOL_STEPS, READ, bankAt, bodyLight, bodyStep, cloudAt, cutAt, cutKeep, dappleAt, duskAt, frameAlpha, frameAt, hourAt,
   lampPoolWeight, litSide, lumaOf, nightAt, poolAt, poolColour, poolDisc, poolStep, poolSun, readableAlpha, shadeAt, shaftAt, tableOf, washAt, warmth,
   PAINTED_POOL,
   NIGHT_LAYERS,
@@ -789,8 +789,27 @@ describe('a body in the dark is brighter than its ground by one named number (BO
     expect(BODY_NIGHT.lift).toBe(1.3);
     expect(bodyNightLift({ ...BODY_NIGHT, on: true })).toBe(1.3);
   });
-  test('a body\'s mean is CASTER_LIGHT.mean of the pool\'s plain level, times the lift when it is on', () => {
+  test('the twin\'s lift: none off or by day, the whole lift at night, kept under the noon light, in steps of 0.01', () => {
+    const noon = [0.9043, 0.8754, 0.838];
+    const dark = [0.27, 0.27, 0.34];
+    const on = { ...BODY_NIGHT, on: true };
+    expect(twinLift(1, dark, noon)).toBe(1);
+    expect(twinLift(1, dark, noon, on)).toBe(1.3);
+    expect(twinLift(0, dark, noon, on)).toBe(1);
+    expect(twinLift(0.5, dark, noon, on)).toBe(1.15);
+    expect(twinLift(2, dark, noon, on)).toBe(1.3);
+    // a ground light near noon's leaves no room: never past the noon light on any channel
+    expect(twinLift(1, [0.85, 0.8, 0.8], noon, on)).toBe(1.05);
+    expect(twinLift(1, noon, noon, on)).toBe(1);
+    for (const night of [0, 0.25, 0.5, 0.75, 1]) for (const k of [0.3, 0.5, 0.7, 0.9]) {
+      const base = noon.map((v) => v * k);
+      const lift = twinLift(night, base, noon, on);
+      for (let c = 0; c < 3; c++) expect(base[c]! * lift).toBeLessThanOrEqual(noon[c]! + 1e-9 + 0.01 * base[c]!);
+    }
+  });
+  test('a body\'s mean is CASTER_LIGHT.mean of the pool\'s plain level, over its twin\'s lift (the lamp adds once)', () => {
     expect(bodyMean()).toBe(CASTER_LIGHT.mean);
+    expect(bodyMean(1.3)).toBeCloseTo(CASTER_LIGHT.mean / 1.3, 9);
     expect(CASTER_LIGHT.mean).toBe(0.5);
     expect(CASTER_LIGHT.high).toBe(1.5);
   });

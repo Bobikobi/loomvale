@@ -365,6 +365,8 @@ export interface BodyMore {
   glass?: { tint: readonly number[]; burn: number };
   poolBase: readonly number[];
   keep?: Float32Array;
+  /** the body's night lift by its twin (light.ts twinLift): the pool's light takes over it, and the knee holds the body under white from the base times it */
+  twin?: number;
 }
 
 /** The GPU's texels against the CPU's: how many both lit, the most any channel differs and how many differ by more than 2 levels; texels only the GPU lit (what stands in front, which the pool's mask takes out) and only the CPU lit (a fault). */
@@ -628,7 +630,7 @@ export class GpuBodyLight {
       gl.uniform3f(this.loc(m, 'uBase'), base[0]!, base[1]!, base[2]!);
       gl.uniform1f(this.loc(m, 'uPasses'), passes);
       gl.uniform4f(this.loc(m, 'uT'), T.relief, T.gain, T.low, T.high);
-      gl.uniform1f(this.loc(m, 'uMean'), bodyMean());
+      gl.uniform1f(this.loc(m, 'uMean'), bodyMean(more.twin ?? 1));
       gl.uniform2f(this.loc(m, 'uFo'), T.foLow, T.foHigh);
       gl.uniform1i(this.loc(m, 'uGOn'), grade ? 1 : 0);
       if (grade) {

@@ -92,13 +92,14 @@ function sheet(aw: number, ah: number, seed: number, o: { full?: boolean; glow?:
 }
 
 /** One body lit on the CPU (rasterCaster, readyLights, lightBody, bodyTexels) and on the GPU, compared. */
-function one(gpu: GpuBodyLight, name: string, maps: SheetMaps, v: CasterView, lights: readonly CasterLight[], o: { post?: boolean; piece?: number; grade?: GradeRow; drawn?: boolean; keep?: boolean; lit?: boolean }): ParityCase {
+function one(gpu: GpuBodyLight, name: string, maps: SheetMaps, v: CasterView, lights: readonly CasterLight[], o: { post?: boolean; piece?: number; grade?: GradeRow; drawn?: boolean; keep?: boolean; lit?: boolean; twin?: number }): ParityCase {
   const r = rasterCaster(v, maps, ART, 0, 0);
   const ready = readyLights(r, lights, o.post === true, o.piece);
-  const body = lightBody(r, ready);
+  const body = lightBody(r, ready, undefined, o.twin);
   const n = lights.length;
   const base = [0.32, 0.34, 0.45];
-  const kneeBase = o.drawn ? [1, 1, 1] : base;
+  // a person drawn `twin` times brighter by its twin: the knee holds the body under white from the base times it (painted-pool.ts liftedBase)
+  const kneeBase = o.drawn ? [1, 1, 1] : o.twin ? base.map((v) => v * o.twin!) : base;
   const luts = lights.map((_, k) => casterLut([1, 0.78 - 0.1 * k, 0.45 + 0.05 * k], LUT_N));
   const top = o.grade && o.grade.k > 0 ? gradeTopOf(o.grade, 1) : undefined;
   const ownAt = r.glass && r.c && o.lit ? ready.findIndex((l) => l.own && !l.base) : -1;
@@ -112,7 +113,7 @@ function one(gpu: GpuBodyLight, name: string, maps: SheetMaps, v: CasterView, li
   }
   const out = new Uint32Array(r.w * r.h);
   bodyTexels(r, body, luts, LUT_MAX, base, kneeBase, LIFT, PAINTED_POOL.passes, top, { rim, lit, keep }, out, r.w);
-  const px = gpu.light(v, maps, r, ready, luts, LUT_MAX, kneeBase, PAINTED_POOL.passes, ART, 0, 0, top && o.grade ? { row: o.grade, top } : undefined, { rim: rim !== undefined, glass: lit, poolBase: base, keep });
+  const px = gpu.light(v, maps, r, ready, luts, LUT_MAX, kneeBase, PAINTED_POOL.passes, ART, 0, 0, top && o.grade ? { row: o.grade, top } : undefined, { rim: rim !== undefined, glass: lit, poolBase: base, keep, twin: o.twin });
   if (!px) throw new Error(`${name}: more lights than the shader takes`);
   const count = (a: Uint8Array | undefined) => (a ? a.subarray(0, r.w * r.h).reduce((m, v, k) => m + (v && r.mask[k] ? 1 : 0), 0) : 0);
   const uses = [
@@ -123,6 +124,7 @@ function one(gpu: GpuBodyLight, name: string, maps: SheetMaps, v: CasterView, li
     ...(count(rim) ? ['rim'] : []),
     ...(keep?.some((v) => v < 1) ? ['keep'] : []),
     ...(top ? ['grade'] : []),
+    ...(o.twin ? ['twin'] : []),
   ];
   return { name, ...compareTexels(px, r.w, r.h, out, r.w), uses };
 }
@@ -144,6 +146,8 @@ export function runParity(): ParityCase[] {
     out.push(one(gpu, 'figure flipped, her shade kept', fig, { ...fv, flipX: true }, [held, lamp], { keep: true }));
     out.push(one(gpu, 'figure, the 22:30 grade', fig, fv, [held, lamp], { grade: night }));
     out.push(one(gpu, 'figure, the 05:45 grade', fig, fv, [lamp], { grade: dawn }));
+    // a person with a night lift by its twin (BODY_NIGHT, light.ts twinLift): the pool's mean over the lift, the knee from the lifted base
+    out.push(one(gpu, 'figure, a twin at 1.3, the 22:30 grade', fig, fv, [held, lamp], { grade: night, twin: 1.3 }));
     // a lamp's post: its own light from the flame over its foot, the flame's pixels as drawn, its glass lit
     const post = sheet(32, 96, 2, { glow: true, glass: true });
     const pv: CasterView = { bx: 200, by: 72, bw: 8, bh: 24, cutX: 0, cutY: 0, cutW: 32, cutH: 96, flipX: false, footY: 96 };
