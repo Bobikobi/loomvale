@@ -708,6 +708,11 @@ export const NpcBody = Type.Object(
           }),
           when: Type.Optional(When),
           locked: Type.Optional(Type.String({ minLength: 1, maxLength: 60, description: 'The one line told at the door while `when` does not hold. Left out: "It is locked."' })),
+          note: Type.Optional({
+            ...Text,
+            description:
+              'A line shown when the player looks at the thing hung in the room, such as a map or a picture, in the character\'s own voice and never the narrator\'s (STORY.md S1-S6): the same meaning as a map prop\'s `note`. At most 80 characters (G14, checked in the build). The room draws the piece and shows the line; a room with no such piece shows nothing.',
+          }),
         },
         {
           additionalProperties: false,
