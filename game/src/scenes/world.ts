@@ -442,6 +442,9 @@ interface NearRec {
   bh: number;
 }
 
+/** No person has a twin (BodyTwins.update): shared, never written. */
+const NO_TWINS: ReadonlyMap<Standing, number> = new Map();
+
 export class WorldScene extends Phaser.Scene {
   private b!: Bundle;
   private walkable!: ReturnType<typeof makeWalkable>;
@@ -919,6 +922,16 @@ export class WorldScene extends Phaser.Scene {
     // ground, the props and the other figures but never the player or what the player holds
     this.events.on(Phaser.Scenes.Events.POST_UPDATE, () => {
       if (this.built) this.cutPlayer();
+    });
+    const syncTwins = (): void => {
+      if (this.built) this.syncTwins();
+    };
+    this.events.on(Phaser.Scenes.Events.PRE_RENDER, syncTwins);
+    this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => {
+      this.events.off(Phaser.Scenes.Events.PRE_RENDER, syncTwins);
+      this.twins?.clear();
+      this.twins = undefined;
+      this.twinLifts = undefined;
     });
     this.veil = this.add.container(0, 0, [this.mist, ...this.banks.map((b) => b.img), ...this.fogs, ...this.fogMotes]).setDepth(DEPTH.mist);
     this.bar = this.add.graphics().setDepth(DEPTH.fx);
@@ -5614,6 +5627,13 @@ export class WorldScene extends Phaser.Scene {
     return out;
   }
 
+  /** The people's twins, drawn from this frame's lifts once the frame's moves and sheets are set (PRE_RENDER), so none trails its person by a frame. */
+  private syncTwins(): void {
+    const lifts = this.twinLifts;
+    if (!lifts?.size && !this.twins) return;
+    (this.twins ??= new BodyTwins(this)).update(lifts ?? NO_TWINS);
+  }
+
   /**
    * A painted night's flame stands over the pool at its drawn colours, cut where a thing stands before it (flame-over.ts). Under the pool it was a body of it, and each
    * frame of its loop drew the whole pool again (#1307). Under the night's fog, over the pool's passes and the lamps' heads.
@@ -5657,7 +5677,7 @@ export class WorldScene extends Phaser.Scene {
       if (lit && !painted) this.player.setTint(LIGHT.tint);
       else this.player.clearTint();
     }
-    if (!(painted && this.pool) && this.twins) this.twins.update([]);
+    if (!(painted && this.pool)) this.twinLifts?.clear();
     if (painted && this.pool) {
       // the light map: whole art pixels, at the night's depth (1 in the dark) over the light on a flat patch of ground now
       const gr = 4;
@@ -5700,12 +5720,14 @@ export class WorldScene extends Phaser.Scene {
       const lifts = (this.twinLifts ??= new Map<Standing, number>());
       lifts.clear();
       if (this.twinLiftNow > 1) {
-        for (const p of [this.player, ...this.townCasters()]) {
+        const lift = (p: Standing): void => {
           const level = poolLevelAt(p.x, p.y, given, this.night, POOL_ART);
           lifts.set(p, Math.round((1 + (this.twinLiftNow - 1) * (1 - level)) * 100) / 100);
-        }
+        };
+        lift(this.player);
+        for (const p of this.townCasters()) lift(p);
       }
-      if (this.twinLiftNow > 1 || this.twins) (this.twins ??= new BodyTwins(this)).update([...lifts].map(([src, lift]) => ({ src, lift })));
+      // the twins are drawn from these in PRE_RENDER (syncTwins), after every move and frame of this update
       const casters = q.get('normals') === '0' ? [] : this.poolCasters(given);
       this.pool.update(this.cameras.main.worldView, given, { base: painted.groundLight(), night: this.night, noon: painted.noonLight(), clock: (window as unknown as { __clock?: number }).__clock ?? this.time.now, standing: painted.standing(), casters, grade: this.grade?.active ? this.grade.grade : undefined, bodyTop: painted.bodyLight(), shadowBlur: this.cast?.multiply?.blur });
       return;

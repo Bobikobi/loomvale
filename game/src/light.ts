@@ -228,14 +228,15 @@ export function bodyMean(twin = 1): number {
 
 /**
  * The factor a person's night light is lifted by (BODY_NIGHT, body-twins.ts): `lift` of the way in at full night (`night` 1), none by day, kept under the noon light: never
- * past the lowest channel of the noon light over the ground's light now (`base`, `noon`, painted.ts groundLight / noonLight). In steps of 0.01; 1 when BODY_NIGHT is off.
+ * past the lowest channel of the noon light over the ground's light now (`base`, `noon`, painted.ts groundLight / noonLight). In steps of 0.01 (down, never past the room); 1 when BODY_NIGHT is off.
  */
 export function twinLift(night: number, base: readonly number[], noon: readonly number[], n: { on: boolean; lift: number } = BODY_NIGHT): number {
   if (!n.on) return 1;
   const want = 1 + (n.lift - 1) * Math.min(1, Math.max(0, night));
   let room = Infinity;
   for (let c = 0; c < 3; c++) if (base[c]! > 1e-6) room = Math.min(room, noon[c]! / base[c]!);
-  return Math.round(Math.max(1, Math.min(want, room)) * 100) / 100;
+  // down to the step, never up past the room: a rounded lift could carry a channel over the noon light (1e-9 keeps 1.15 from reading 1.149999...)
+  return Math.floor(Math.max(1, Math.min(want, room)) * 100 + 1e-9) / 100;
 }
 
 /**

@@ -49,7 +49,7 @@ describe('a twin copies its person and adds its lift', () => {
     const f = fake();
     const t = new BodyTwins(f.scene);
     const p = person();
-    t.update([{ src: p, lift: 1.3 }]);
+    t.update(new Map([[p, 1.3]]));
     expect(t.count).toBe(1);
     const spr = f.made[0]!;
     expect(spr.lighting).toBe(true);
@@ -59,7 +59,7 @@ describe('a twin copies its person and adds its lift', () => {
     expect(f.layers[0]!.depth).toBeCloseTo(7 + TWIN_STEP, 9);
     p.frame = { name: 4 };
     p.x = 12;
-    t.update([{ src: p, lift: 1.3 }]);
+    t.update(new Map([[p, 1.3]]));
     expect((spr.frame as { name: number }).name).toBe(4);
     expect(spr.pos).toEqual([12, 20]);
   });
@@ -67,23 +67,23 @@ describe('a twin copies its person and adds its lift', () => {
     const f = fake();
     const t = new BodyTwins(f.scene);
     const p = person();
-    t.update([{ src: p, lift: 1 }]);
+    t.update(new Map([[p, 1]]));
     expect(t.count).toBe(0);
     expect(f.children.length).toBe(0);
-    t.update([{ src: p, lift: 1.3 }]);
+    t.update(new Map([[p, 1.3]]));
     expect(f.children.length).toBe(1);
-    t.update([{ src: p, lift: 1 }]);
+    t.update(new Map([[p, 1]]));
     expect(t.count).toBe(0);
     expect(f.children.length).toBe(0);
-    t.update([{ src: p, lift: 1.3 }]);
-    t.update([]);
+    t.update(new Map([[p, 1.3]]));
+    t.update(new Map());
     expect(t.count).toBe(0);
   });
   test('hidden while its person is', () => {
     const f = fake();
     const t = new BodyTwins(f.scene);
     const p = person({ visible: false });
-    t.update([{ src: p, lift: 1.3 }]);
+    t.update(new Map([[p, 1.3]]));
     expect(f.layers[0]!.visible).toBe(false);
   });
 });
@@ -92,7 +92,7 @@ describe('a twin is in no list the world reads', () => {
   const setup = () => {
     const f = fake();
     const t = new BodyTwins(f.scene);
-    t.update([{ src: person(), lift: 1.3 }, { src: person({ texture: { key: 'core/trader' } }), lift: 1.3 }]);
+    t.update(new Map([[person(), 1.3], [person({ texture: { key: 'core/trader' } }), 1.3]]));
     return { f, t };
   };
   test('the cast layer takes only what is added to it (cast.add), and the twin is never passed to it: it is no child of the scene', () => {

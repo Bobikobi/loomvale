@@ -802,12 +802,12 @@ describe('a body in the dark is brighter than its ground by one named number (BO
     expect(twinLift(0.5, dark, noon, on)).toBe(1.15);
     expect(twinLift(2, dark, noon, on)).toBe(1.3);
     // a ground light near noon's leaves no room: never past the noon light on any channel
-    expect(twinLift(1, [0.85, 0.8, 0.8], noon, on)).toBe(1.05);
+    expect(twinLift(1, [0.85, 0.8, 0.8], noon, on)).toBe(1.04);
     expect(twinLift(1, noon, noon, on)).toBe(1);
     for (const night of [0, 0.25, 0.5, 0.75, 1]) for (const k of [0.3, 0.5, 0.7, 0.9]) {
       const base = noon.map((v) => v * k);
       const lift = twinLift(night, base, noon, on);
-      for (let c = 0; c < 3; c++) expect(base[c]! * lift).toBeLessThanOrEqual(noon[c]! + 1e-9 + 0.01 * base[c]!);
+      for (let c = 0; c < 3; c++) expect(base[c]! * lift).toBeLessThanOrEqual(noon[c]! + 1e-9);
     }
   });
   test('a body\'s mean is CASTER_LIGHT.mean of the pool\'s plain level, over its twin\'s lift (the lamp adds once)', () => {

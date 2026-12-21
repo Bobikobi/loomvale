@@ -59,19 +59,18 @@ export class BodyTwins {
 
   /**
    * One frame: a twin for each person in `people` whose lift is over 1 (made when first seen), in step with it: sheet, frame, place, flip, depth, visible only while the person is; a person
-   * gone from the list, or lifted no more, loses its twin. `people` is every person a twin stands for (the figure and the town's, never an animal, a tree or a prop), each with its own
+   * gone from the list, or lifted no more, loses its twin. `lifts` is every person a twin stands for (the figure and the town's, never an animal, a tree or a prop), each with its own
    * lift (light.ts twinLift, faded by the pool's level at his feet).
    */
-  update(people: readonly { src: TwinSource; lift: number }[]): void {
-    const want = people.filter((p) => p.lift > 1);
+  update(lifts: ReadonlyMap<TwinSource, number>): void {
     for (const [src, t] of this.twins) {
-      if (!want.some((p) => p.src === src) || !src.active) {
+      if ((lifts.get(src) ?? 1) <= 1 || !src.active) {
         t.layer.destroy();
         this.twins.delete(src);
       }
     }
-    for (const { src, lift } of want) {
-      if (!src.active) continue;
+    for (const [src, lift] of lifts) {
+      if (lift <= 1 || !src.active) continue;
       let t = this.twins.get(src);
       if (!t) {
         t = this.make(src);
@@ -80,6 +79,12 @@ export class BodyTwins {
       }
       this.sync(t, src, lift);
     }
+  }
+
+  /** Every twin gone (the scene shuts down, or the land has no night lift). */
+  clear(): void {
+    for (const t of this.twins.values()) t.layer.destroy();
+    this.twins.clear();
   }
 
   private make(src: TwinSource): Twin | undefined {

@@ -113,6 +113,13 @@ function one(gpu: GpuBodyLight, name: string, maps: SheetMaps, v: CasterView, li
   }
   const out = new Uint32Array(r.w * r.h);
   bodyTexels(r, body, luts, LUT_MAX, base, kneeBase, LIFT, PAINTED_POOL.passes, top, { rim, lit, keep }, out, r.w);
+  // the twin's part is earned from the output: the same body filled without it (its mean not taken over the lift, its knee from the plain base) must differ on some lit texel
+  let twinShows = false;
+  if (o.twin) {
+    const plain = new Uint32Array(r.w * r.h);
+    bodyTexels(r, lightBody(r, ready, undefined, 1), luts, LUT_MAX, base, o.drawn ? [1, 1, 1] : base, LIFT, PAINTED_POOL.passes, top, { rim, lit, keep }, plain, r.w);
+    twinShows = plain.some((v, k) => v !== out[k]);
+  }
   const px = gpu.light(v, maps, r, ready, luts, LUT_MAX, kneeBase, PAINTED_POOL.passes, ART, 0, 0, top && o.grade ? { row: o.grade, top } : undefined, { rim: rim !== undefined, glass: lit, poolBase: base, keep, twin: o.twin });
   if (!px) throw new Error(`${name}: more lights than the shader takes`);
   const count = (a: Uint8Array | undefined) => (a ? a.subarray(0, r.w * r.h).reduce((m, v, k) => m + (v && r.mask[k] ? 1 : 0), 0) : 0);
@@ -124,7 +131,7 @@ function one(gpu: GpuBodyLight, name: string, maps: SheetMaps, v: CasterView, li
     ...(count(rim) ? ['rim'] : []),
     ...(keep?.some((v) => v < 1) ? ['keep'] : []),
     ...(top ? ['grade'] : []),
-    ...(o.twin ? ['twin'] : []),
+    ...(twinShows ? ['twin'] : []),
   ];
   return { name, ...compareTexels(px, r.w, r.h, out, r.w), uses };
 }
