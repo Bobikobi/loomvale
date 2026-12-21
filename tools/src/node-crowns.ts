@@ -3,7 +3,7 @@
  * the mushrooms, the herb or the log there is to gather.
  *
  * A node is behind a crown when the middle of its drawing lies in the picture box of a painted tree or bush whose foot is lower on the screen, so the
- * tree is drawn after it. The boxes are the plate's own trees and bushes and the woods set over it (`game/painted/valley-v1.woods.json`). A box is
+ * tree is drawn after it. The boxes are the plate's own trees and bushes and every tree set over it (the woods and the kit's). A box is
  * taken whole, its clear corners too: the rule asks for a little more room than the eye does. A node a reaction makes appear is held to it as well,
  * unless its reaction can never hold where it hangs. A node drawn taller than a tile (an oak) shows over what stands before it and is left alone.
  *
@@ -17,9 +17,10 @@ import { appearSlots, tagAt, type Bundle } from '@game/kernel';
 import { artHeightOf } from './kit/object-sizes';
 import { REPO_ROOT, type Issue } from './load';
 import { openPaintedScene } from './painted-store';
-import { CELL, SCENE, footOf, type WoodsData } from './valley-overlap';
+import { CELL, SCENE, footOf, treeBoxes, type MapProp, type MapSlot, type WoodsData } from './valley-overlap';
 
 const CROWNS = `game/painted/${SCENE}.crowns.json`;
+const WOODS = `game/painted/${SCENE}.woods.json`;
 const KINDS = new Set(['oak', 'pine', 'snag', 'bush']);
 
 /** A painted tree or bush: its name, its picture box in scene px (left, top, width, height) and the row its foot stands on. */
@@ -38,8 +39,9 @@ interface PlateObject { i: number; kind: string; x0: number; y0: number; w: numb
 export const plateCrowns = (objects: readonly PlateObject[]): Crown[] =>
   objects.filter((o) => KINDS.has(o.kind)).map((o) => [`${o.kind} #${o.i}`, o.x0, o.y0, o.w, o.h, o.fy]);
 
-export const woodsCrowns = (woods: WoodsData): Crown[] =>
-  woods.trees.map((t) => [`woods tree ${t.id}`, t.x - (t.fx ?? t.w / 2), t.y - t.h, t.w, t.h, t.y]);
+/** The trees set over the plate: the woods, the map's own kit trees and the oaks planted on slots of one tile. */
+export const setCrowns = (woods: WoodsData, props: MapProp[], slots: MapSlot[]): Crown[] =>
+  treeBoxes({ cells: [], objects: [] }, woods, props, slots).map((t) => [t.who, t.x, t.y, t.w, t.h, t.y + t.h]);
 
 /** A gatherable thing on a map tile, drawn `art` px tall from the tile's bottom edge. */
 export interface Standing { id: string; x: number; y: number; art: number }
@@ -73,12 +75,15 @@ export function nodeCrownIssues(b: Bundle, repo = REPO_ROOT): Issue[] {
   const read = <T>(file: string): T => JSON.parse(readFileSync(join(repo, file), 'utf8')) as T;
   // a repository with no painted valley (a test's) has no crowns to stand behind
   if (!existsSync(join(repo, 'game', 'painted', `${SCENE}.json`))) return [];
+  for (const file of [CROWNS, WOODS]) {
+    if (!existsSync(join(repo, file))) return [{ file, where: 'file', level: 'error', message: 'is missing, and the check of nodes behind crowns reads it ("pnpm painted:crowns" writes the crowns)' }];
+  }
   const kept = read<CrownsFile>(CROWNS);
   const scene = read<{ files: { path: string; sha256: string }[] }>(`game/painted/${SCENE}.json`).files.find((f) => f.path === 'scene.json');
   if (kept.scene_sha256 !== scene?.sha256) {
     return [{ file: CROWNS, where: 'scene_sha256', level: 'error', message: 'the crowns were read from another scene.json than the manifest names: run "pnpm painted:crowns"' }];
   }
-  const crowns = [...kept.crowns, ...woodsCrowns(read<WoodsData>(`game/painted/${SCENE}.woods.json`))];
+  const crowns = [...kept.crowns, ...setCrowns(read<WoodsData>(WOODS), b.map.props, b.map.slots)];
   return standingNodes(b).flatMap((n): Issue[] => {
     const over = crownOver(n, crowns);
     if (!over) return [];

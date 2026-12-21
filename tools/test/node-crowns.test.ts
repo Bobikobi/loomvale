@@ -3,7 +3,7 @@ import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { runCheck } from '../src/check';
 import { REPO_ROOT } from '../src/load';
-import { crownOver, nodeCrownIssues, plateCrowns, standingNodes, type Crown } from '../src/node-crowns';
+import { crownOver, nodeCrownIssues, plateCrowns, setCrowns, standingNodes, type Crown } from '../src/node-crowns';
 
 // tile 5,5: its middle column is scene x 288, its bottom edge scene y 320
 const mushrooms = { id: 'm', x: 5, y: 5, art: 8 };
@@ -25,6 +25,11 @@ describe('a node behind a painted crown', () => {
     const o = { i: 3, x0: 1, y0: 2, w: 3, h: 4, fy: 6 };
     expect(plateCrowns([{ ...o, kind: 'oak' }, { ...o, kind: 'rock' }])).toEqual([['oak #3', 1, 2, 3, 4, 6]]);
   });
+  it('takes the woods and the kit trees set over the plate', () => {
+    const crowns = setCrowns({ trees: [{ id: 'w', x: 100, y: 200, w: 40, h: 80 }] }, [{ sprite: 'core/base-kit:props/tree_oak', x: 5, y: 6 }], []);
+    expect(crowns[0]).toEqual(['woods tree w', 80, 120, 40, 80, 200]);
+    expect(crownOver({ ...mushrooms, art: 64 }, crowns.slice(1))?.[0]).toContain('tree_oak');
+  });
 });
 
 describe('the valley', () => {
@@ -32,6 +37,13 @@ describe('the valley', () => {
 
   it('has no node behind a crown', () => {
     expect(nodeCrownIssues(bundle).map((i) => i.where)).toEqual([]);
+  });
+  it('gives every moved kind its whole number of nodes: a slot too small for its count would drop one in silence', () => {
+    for (const id of ['berry-bushes', 'wild-herbs', 'forest-mushrooms', 'fallen-logs', 'river-stones'].map((x) => `core/${x}`)) {
+      const r = bundle.resources[id]!;
+      const stands = Object.values(bundle.instances).filter((n) => n.kind === 'resource' && n.source === id).length;
+      expect([id, stands]).toEqual([id, r.count + (r.place.scatter?.length ?? 0)]);
+    }
   });
   it('fails the check when one is put back where a crown hid it', () => {
     const at = bundle.instances['core/forest-mushrooms#6']!;
