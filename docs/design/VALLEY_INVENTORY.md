@@ -556,7 +556,7 @@ Taken under a painted base: the painting covers every tile, so the ground's tile
 | core/fishing-rod | item | carried | rich | made; core/base-kit:items/branch | content/core/recipes/fishing-rod.json |
 | core/flint-trowel | item | carried | rich | made; core/base-kit:items/trowel | content/core/recipes/flint-trowel.json |
 | core/grilled-fish | item | carried | rich | made; core/base-kit:items/grilled-fish | content/core/recipes/grilled-fish.json |
-| core/hammerstone | item | carried | rich | made; core/base-kit:items/stone | content/core/items/stone.json |
+| core/hammerstone | item | carried | rich | made; core/base-kit:items/hammerstone | content/core/items/stone.json |
 | core/hare-bone | item | carried | rich | hunted; core/base-kit:items/long-bone | content/core/items/goods.json |
 | core/hare-fur | item | carried | rich | made; core/base-kit:items/hare-hide | content/core/recipes/tan-hare-fur.json |
 | core/hare-fur-hood | item | carried | rich | bought, made; core/base-kit:items/stew-scrap | content/core/recipes/hare-fur-hood.json |
@@ -567,7 +567,7 @@ Taken under a painted base: the painting covers every tile, so the ground's tile
 | core/herb | item | carried | rich | gathered, searched; core/base-kit:items/herb | content/core/resources/wild-herbs.json |
 | core/herb-stew | item | carried | rich | made; core/base-kit:items/herb-stew | content/core/recipes/herb-stew.json |
 | core/herb-tea | item | carried | rich | bought, made; core/base-kit:items/herb-tea | content/core/recipes/herb-tea.json |
-| core/knapped-pick | item | carried | rich | made; core/base-kit:items/trowel | content/core/items/stone.json |
+| core/knapped-pick | item | carried | rich | made; core/base-kit:items/knapped-pick | content/core/items/stone.json |
 | core/log | item | carried | rich | gathered; core/base-kit:items/log | content/core/resources/oak-trees.json |
 | core/lucky-charm | item | carried | rich | made; core/base-kit:items/lucky-charm | content/core/recipes/lucky-charm.json |
 | core/maru-coin | item | carried | rich | dug; core/base-kit:items/old-coin | content/core/treasures/lantern-foot.json |
@@ -580,7 +580,7 @@ Taken under a painted base: the painting covers every tile, so the ground's tile
 | core/reed | item | carried | rich | gathered; core/base-kit:items/herb | content/core/resources/reed-bank.json |
 | core/reed-basket | item | carried | rich | made, quest reward; core/base-kit:items/basket | content/core/recipes/reed-basket.json |
 | core/reed-coat-scrap | item | carried | rich | dug; core/base-kit:items/stew-scrap | content/core/treasures/ruins-deep.json |
-| core/reed-cord | item | carried | rich | made; core/base-kit:items/branch | content/core/recipes/reed-cord.json |
+| core/reed-cord | item | carried | rich | made; core/base-kit:items/reed-cord | content/core/recipes/reed-cord.json |
 | core/reed-hat | item | carried | rich | made; core/base-kit:items/reed-hat | content/core/recipes/reed-hat.json |
 | core/reed-sandals | item | carried | rich | made; core/base-kit:items/reed-sandals | content/core/recipes/reed-sandals.json |
 | core/river-fish | item | carried | rich | gathered; core/base-kit:items/river-fish | content/core/resources/river-fish.json |
@@ -593,21 +593,21 @@ Taken under a painted base: the painting covers every tile, so the ground's tile
 | core/roe-sinew | item | carried | rich | hunted; core/base-kit:items/branch | content/core/items/goods.json |
 | core/satchel | item | carried | rich | bought, made; core/base-kit:items/satchel | content/core/recipes/satchel.json |
 | core/sinew-thread | item | carried | rich | made; core/base-kit:items/stew-scrap | content/core/recipes/sinew-thread.json |
-| core/snare | item | carried | rich | made; core/base-kit:items/branch | content/core/recipes/snare.json |
+| core/snare | item | carried | rich | made; core/base-kit:items/snare | content/core/recipes/snare.json |
 | core/stew-scrap | item | carried | rich | dug; core/base-kit:items/stew-scrap | content/core/treasures/ruins-gate.json |
 | core/stone | item | carried | rich | gathered, searched; core/base-kit:items/stone | content/core/resources/river-stones.json |
-| core/stone-blade | item | carried | rich | made; core/base-kit:items/pottery-shard | content/core/recipes/stone-blade.json |
+| core/stone-blade | item | carried | rich | made; core/base-kit:items/stone-blade | content/core/recipes/stone-blade.json |
 | core/stone-flakes | item | carried | rich | made; core/base-kit:items/stone | content/core/recipes/stone-flakes.json |
 | core/stone-idol | item | carried | rich | dug, quest reward; core/base-kit:items/stone-idol | content/core/treasures/ruins-deep.json |
 | core/stone-trowel | item | carried | rich | made; core/base-kit:items/trowel | content/core/recipes/stone-trowel.json |
 | core/sunleaf | item | carried | rich | gathered; core/base-kit:items/herb | content/core/resources/sun-herbs.json |
 | core/trowel | item | carried | rich | bought, dug, quest reward, wake ground; core/base-kit:items/trowel | content/core/items/tools.json |
 | core/walking-staff | item | carried | rich | bought, dug, quest reward, wake ground; core/base-kit:items/walking-staff | content/core/items/tools.json |
-| core/whole-bowl | item | carried | rich | dug; core/base-kit:items/pottery-shard | content/core/treasures/ruins-hall.json |
-| core/wolf-fang | item | carried | rich | hunted; core/base-kit:items/stone | content/core/items/goods.json |
+| core/whole-bowl | item | carried | rich | dug; core/base-kit:items/whole-bowl | content/core/treasures/ruins-hall.json |
+| core/wolf-fang | item | carried | rich | hunted; core/base-kit:items/wolf-fang | content/core/items/goods.json |
 | core/wolf-hide | item | carried | rich | hunted; core/base-kit:items/hare-hide | content/core/items/goods.json |
 | core/wolf-meat | item | carried | rich | hunted; core/base-kit:items/raw-meat | content/core/items/goods.json |
-| core/woven-mat | item | carried | rich | made; core/base-kit:items/basket | content/core/recipes/woven-mat.json |
+| core/woven-mat | item | carried | rich | made; core/base-kit:items/woven-mat | content/core/recipes/woven-mat.json |
 | core/woven-reed-coat | item | carried | rich | made; core/base-kit:items/woven-reed-coat | content/core/recipes/woven-reed-coat.json |
 | ceosisrael/glade-figs#0 | node | 3,13 | rich | gives ceosisrael/fig; ceosisrael/kit:props/fig_bush | content/extensions/ceosisrael/resources/glade-figs.json |
 | ceosisrael/glade-figs#1 | node | 2,12 | rich | gives ceosisrael/fig; ceosisrael/kit:props/fig_bush | content/extensions/ceosisrael/resources/glade-figs.json |

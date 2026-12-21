@@ -5235,9 +5235,9 @@
       "where": "carried",
       "state": "rich",
       "frames": null,
-      "note": "made; core/base-kit:items/stone",
+      "note": "made; core/base-kit:items/hammerstone",
       "source": "content/core/items/stone.json",
-      "sheet": "content/kit/core/items/stone.png"
+      "sheet": "content/kit/core/items/hammerstone.png"
     },
     {
       "id": "core/hare-bone",
@@ -5345,9 +5345,9 @@
       "where": "carried",
       "state": "rich",
       "frames": null,
-      "note": "made; core/base-kit:items/trowel",
+      "note": "made; core/base-kit:items/knapped-pick",
       "source": "content/core/items/stone.json",
-      "sheet": "content/kit/core/items/trowel.png"
+      "sheet": "content/kit/core/items/knapped-pick.png"
     },
     {
       "id": "core/log",
@@ -5475,9 +5475,9 @@
       "where": "carried",
       "state": "rich",
       "frames": null,
-      "note": "made; core/base-kit:items/branch",
+      "note": "made; core/base-kit:items/reed-cord",
       "source": "content/core/recipes/reed-cord.json",
-      "sheet": "content/kit/core/items/branch.png"
+      "sheet": "content/kit/core/items/reed-cord.png"
     },
     {
       "id": "core/reed-hat",
@@ -5605,9 +5605,9 @@
       "where": "carried",
       "state": "rich",
       "frames": null,
-      "note": "made; core/base-kit:items/branch",
+      "note": "made; core/base-kit:items/snare",
       "source": "content/core/recipes/snare.json",
-      "sheet": "content/kit/core/items/branch.png"
+      "sheet": "content/kit/core/items/snare.png"
     },
     {
       "id": "core/stew-scrap",
@@ -5635,9 +5635,9 @@
       "where": "carried",
       "state": "rich",
       "frames": null,
-      "note": "made; core/base-kit:items/pottery-shard",
+      "note": "made; core/base-kit:items/stone-blade",
       "source": "content/core/recipes/stone-blade.json",
-      "sheet": "content/kit/core/items/pottery-shard.png"
+      "sheet": "content/kit/core/items/stone-blade.png"
     },
     {
       "id": "core/stone-flakes",
@@ -5705,9 +5705,9 @@
       "where": "carried",
       "state": "rich",
       "frames": null,
-      "note": "dug; core/base-kit:items/pottery-shard",
+      "note": "dug; core/base-kit:items/whole-bowl",
       "source": "content/core/treasures/ruins-hall.json",
-      "sheet": "content/kit/core/items/pottery-shard.png"
+      "sheet": "content/kit/core/items/whole-bowl.png"
     },
     {
       "id": "core/wolf-fang",
@@ -5715,9 +5715,9 @@
       "where": "carried",
       "state": "rich",
       "frames": null,
-      "note": "hunted; core/base-kit:items/stone",
+      "note": "hunted; core/base-kit:items/wolf-fang",
       "source": "content/core/items/goods.json",
-      "sheet": "content/kit/core/items/stone.png"
+      "sheet": "content/kit/core/items/wolf-fang.png"
     },
     {
       "id": "core/wolf-hide",
@@ -5745,9 +5745,9 @@
       "where": "carried",
       "state": "rich",
       "frames": null,
-      "note": "made; core/base-kit:items/basket",
+      "note": "made; core/base-kit:items/woven-mat",
       "source": "content/core/recipes/woven-mat.json",
-      "sheet": "content/kit/core/items/basket.png"
+      "sheet": "content/kit/core/items/woven-mat.png"
     },
     {
       "id": "core/woven-reed-coat",
