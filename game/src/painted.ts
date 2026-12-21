@@ -99,6 +99,8 @@ import { frameNow } from './view';
 import { opaqueBoxOf, unionRect, type Box } from './opaque-box';
 import { alphaKnown, alphaOfRgba, readsWhole, sheetAlpha } from './sheet-alpha';
 
+/** Noon, minutes of the day: the hour the night pool's bound is read at (noonLight). */
+const NOON_MINUTE = 12 * 60;
 /** the layers of a river course's water (the river shader's); a still-water land loads none of them */
 export const RIVER_LAYERS = ['water', 'water-d', 'water-refl', 'flow-s', 'flow-n'] as const;
 
@@ -1029,6 +1031,7 @@ export class PaintedMount {
   /** which pieces' feet lie in another piece's shadow (shadeObjects), and the cast sun of the minute asked for last (castSun) */
   private footShade?: FootShade;
   private readonly sunKept = new Kept<Sun>();
+  private readonly noonKept = new Kept<readonly [number, number, number]>();
   private tintOfWater: [number, number, number] = [1, 1, 1];
   private reflTint: [number, number, number] = [1, 1, 1];
   private sunOfWater: [number, number, number] = [1, 1, 1];
@@ -2469,8 +2472,7 @@ export class PaintedMount {
   /** The meadow's pass on a ground unit's image, once its mask is in: a land with no mask for it leaves the unit as it was. */
   private startGrass(key: string, unit: StreamUnitMeta, im: Phaser.GameObjects.Image): void {
     const mask = this.tiles?.grass?.mask;
-    // the meadow's program is the lit quad's: an unlit ground (`hold=groundflat`) is drawn by the plain one
-    if (!mask || !groundLit(this.hold)) return;
+    if (!mask) return;
     try {
       if (!installMeadow(this.world.game)) return;
     } catch {
@@ -2506,8 +2508,11 @@ export class PaintedMount {
           on: true,
           flip: (plate as { flipY?: boolean }).flipY ? 1 : 0,
         };
-        meadowUnits.set(plate, entry.mu);
-        im.setRenderNodeRole('BatchHandler', 'BatchHandlerMeadow');
+        // the meadow's program is the lit quad's: an unlit ground (`hold=groundflat`) keeps the plain one, and the mask is still read for the blades
+        if (groundLit(this.hold)) {
+          meadowUnits.set(plate, entry.mu);
+          im.setRenderNodeRole('BatchHandler', 'BatchHandlerMeadow');
+        }
       }))
       .catch((e: unknown) => console.warn(`painted: ${file} did not load (${String(e)})`));
   }
@@ -4347,6 +4352,11 @@ export class PaintedMount {
   private noonWater: Lit | undefined;
   groundLight(): readonly [number, number, number] {
     return this.flatLight;
+  }
+  /** The light on a flat patch of ground at noon (12:00, the table's row as applyLight reads it): no night pool lights the ground past it (light.ts poolGain, the owner's bar of 20.12). */
+  noonLight(): readonly [number, number, number] {
+    const twohours = this.hold.has('twohours');
+    return this.noonKept.get([this.rows, twohours, this.dayAt(NOON_MINUTE), this.bundle.params.light?.sun], () => groundLightOf(dayLit(litAt(this.rows, NOON_MINUTE, twohours), sunAt(sunTableOf(this.bundle.params.light?.sun as never), NOON_MINUTE), this.dayAt(NOON_MINUTE))).flat);
   }
   /** The most light the renderer gives a body lit by its normal map at the minute: the ambient and the whole sun (set by applyLight). */
   private bodyTop: [number, number, number] = [1, 1, 1];

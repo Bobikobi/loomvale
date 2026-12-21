@@ -35,7 +35,16 @@ export interface PoolInput {
   pushedAt: string | null;
 }
 
-const cut = (text: string, max: number): string => (text.length > max ? `${text.slice(0, max - 1)}…` : text);
+/** Cut by whole characters and to at most `max` UTF-16 units (what the schema's length counts), so a picture at the edge is never half a character. */
+const cut = (text: string, max: number): string => {
+  if (text.length <= max) return text;
+  let out = '';
+  for (const ch of text) {
+    if (out.length + ch.length > max - 1) break;
+    out += ch;
+  }
+  return `${out}…`;
+};
 
 /**
  * The issue numbers that merged pull requests into `base` close. Only a merge counts, only into that branch, and only by a closing
