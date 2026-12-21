@@ -1,6 +1,6 @@
 /**
- * Proves the HUD's toasts in a real browser, on a phone on its side and on a desktop: the bridge's
- * story box never has a toast on top of it, and the mend's toasts go up two at a time and none
+ * Proves the HUD's toasts in a real browser, on a phone on its side and on a desktop: the first fire's
+ * story box never has a toast on top of it, and its toasts go up two at a time and none
  * dropped; a bad line goes up ahead of a pickup's calm lines; every toast goes up clear of the
  * player and of the action prompt. It also checks that health and the quest tracker appear on cue,
  * and that on the phone the chips sit on one line in the top band.
@@ -125,7 +125,7 @@ window.__hud = (() => {
     },
     /** A tile the player can stand on with a tile of the slot in front, and the way to face it. */
     besideSlot(id) {
-      const s = g().session, w = g().world, r = g().bundle.map.slots.find((x) => x.id === id);
+      const s = g().session, w = g().world, r = typeof id === 'string' ? g().bundle.map.slots.find((x) => x.id === id) : id;
       for (let x = r.x; x < r.x + r.w; x++) for (let y = r.y; y < r.y + r.h; y++) {
         for (const [face, [dx, dy]] of Object.entries(DIRS)) {
           const at = [x - dx, y - dy];
@@ -225,45 +225,46 @@ async function run(page: Page, url: string, phone: boolean): Promise<void> {
   if (await page.eval<boolean>(`${meter}.hidden`)) throw new Error('health hid immediately on recovery');
   await page.waitFor(`${meter}.hidden`, 'health to hide after recovery');
 
-  // the bridge mended: one action, its story box, and the toasts it brings
-  await page.eval(`__game.session.state.player.bag['core/keystone'] = 1`);
-  const spot = await page.eval<{ at: [number, number]; face: string } | null>(`__hud.besideSlot('core/old-bridge')`);
-  if (!spot) throw new Error('no tile beside the broken bridge');
+  // the first fire built: one action, the story box the bridge's stone opens, and the toasts it brings (the bridge itself was whole from the wake)
+  await page.eval(`__game.session.state.player.bag['core/log'] = 2`);
+  // the fire spot is the tile two off the camp's corner; she stands beside it and faces it, as the opening's walk does
+  const spot = await page.eval<{ at: [number, number]; face: string } | null>(
+    `(() => { const c = __game.bundle.map.slots.find((s) => s.id === 'core/camp'); return __hud.besideSlot({ x: c.x + 2, y: c.y + 2, w: 1, h: 1 }); })()`,
+  );
+  if (!spot) throw new Error('no tile beside the fire spot');
   await page.eval(`__hud.moveTo(${spot.at[0]}, ${spot.at[1]}, ${JSON.stringify(spot.face)})`);
-  await page.waitFor(`__hud.prompt().includes('Mend')`, 'the Mend button by the bridge', 5000);
+  await page.waitFor(`__hud.prompt().includes('Build: ')`, 'the Build button by the camp', 5000);
   await page.waitFor('__hud.toasts() === 0', 'the toasts of the opening to leave', 20_000);
   await page.eval('__hud.reset()');
   await page.press('Enter');
-  // the mend's 4 s are game time: a wait that runs out says how far the game's clock moved against the wall's
+  // the build's 3 s are game time: a wait that runs out says how far the game's clock moved against the wall's
   const clock = `({ tick: __game.session.tick, wall: performance.now(), frames: __game.world.game.loop.frame })`;
   const before = await page.eval<Clock>(clock);
-  await choose(page, 'Mend it');
+  await choose(page, 'Build it');
   await page
-    .waitFor(`!!__hud.dialog() && __hud.dialog().text.includes('The bridge holds')`, 'the story of the mended bridge', 15_000)
+    .waitFor(`!!__hud.dialog()`, 'the story of the first fire', 15_000)
     .catch(async (error: unknown) => {
       const after = await page.eval<Clock>(clock);
       const moved = `the game's clock moved ${after.tick - before.tick} ms in ${Math.round(after.wall - before.wall)} ms, ${after.frames - before.frames} frames`;
       throw new Error(`${error instanceof Error ? error.message : String(error)} (${moved})`);
     });
   // the box stays open while each of its lines is typed and read: long enough for the toasts to show if they would
-  await readThrough(page, 'the story of the bridge');
+  await readThrough(page, 'the story of the fire');
   const box = await page.eval<Seen>('__hud.seen()');
   // re-pinned for the phone on its side (#720): its toasts stand in the band beside the tracker, as on a desktop, not in the low band the
   // upright phone held back while a box was open; the rule that stays for both is that a toast never stands on the box itself
   if (box.overBox > 0) throw new Error(`a toast stood on top of the story box: ${box.shown.join(' | ')}`);
   if (box.underBox === 0) throw new Error('no toast went up beside the story box');
 
-  // once the box is closed the mend's toasts go up, two at a time, and every one of them is read
-  await page.waitFor(`__hud.toasts() === 0 && __hud.seen().shown.length >= 3`, 'the mend toasts to go up and leave', 20_000);
+  // once the box is closed the fire's toasts go up, two at a time, and every one of them is read
+  await page.waitFor(`__hud.toasts() === 0 && __hud.seen().shown.length >= 2`, 'the fire toasts to go up and leave', 20_000);
   const mend = await page.eval<Seen>('__hud.seen()');
   if (mend.most > 2) throw new Error(`${mend.most} toasts stood at once: ${mend.shown.join(' | ')}`);
-  if (mend.onPlayer > 0 || mend.onPrompt > 0) throw new Error(`a mend toast went up over the player (${mend.onPlayer}) or the prompt (${mend.onPrompt})`);
-  if (mend.overBox > 0) throw new Error(`${mend.overBox} mend toasts stood on a box`);
-  for (const line of ['Old bridge restored', '+30 gold']) {
-    if (!mend.shown.includes(line)) throw new Error(`the mend never showed "${line}": ${mend.shown.join(' | ')}`);
-  }
-  const tasks = mend.shown.find((t) => t.includes('Task done: Mend the bridge'));
-  if (!tasks?.includes('New task: A fire across the river')) throw new Error(`the closed and the new task do not share a toast: ${mend.shown.join(' | ')}`);
+  if (mend.onPlayer > 0 || mend.onPrompt > 0) throw new Error(`a fire toast went up over the player (${mend.onPlayer}) or the prompt (${mend.onPrompt})`);
+  if (mend.overBox > 0) throw new Error(`${mend.overBox} fire toasts stood on a box`);
+  if (!mend.shown.includes('+30 gold')) throw new Error(`the fire never showed "+30 gold": ${mend.shown.join(' | ')}`);
+  const tasks = mend.shown.find((t) => t.includes('Task done: A fire across the river'));
+  if (!tasks?.includes('New task:')) throw new Error(`the closed and the new task do not share a toast: ${mend.shown.join(' | ')}`);
 
   // a bad line goes ahead: a bite 100 ms behind a pickup's four lines goes up before the calm ones still waiting
   await page.eval('__hud.reset()');
@@ -281,7 +282,42 @@ async function run(page: Page, url: string, phone: boolean): Promise<void> {
   if (after.most > 2) throw new Error(`${after.most} toasts stood at once: ${after.shown.join(' | ')}`);
   if (after.onPlayer > 0 || after.onPrompt > 0) throw new Error(`a pickup toast went up over the player (${after.onPlayer}) or the prompt (${after.onPrompt})`);
   if (after.overBox > 0) throw new Error(`${after.overBox} pickup toasts stood on a box`);
+
+  if (phone) await headerlessWindowsClose(page);
   if (page.errors.length > 0) throw new Error(`page errors:\n${page.errors.join('\n')}`);
+}
+
+/**
+ * Gear and Skills have no header, so no cross of their own: on the phone on its side the strip's Close is the way out (queue key phone-bag-close). Each window opens, the strip
+ * (five entries and the Close) stays inside the 844 px screen with no two controls overlapping, the Close is the strip's last control in focus order, and one tap on it
+ * leaves no window layer standing.
+ */
+async function headerlessWindowsClose(page: Page): Promise<void> {
+  await page.eval(`__game.ui.closeAll(); __game.ui.handle('bag')`);
+  for (const window of ['Gear', 'Skills']) {
+    if (window === 'Skills') await page.tap('.window-menu .window-entry', 'Skills');
+    await page.waitFor(`!!document.querySelector('.panel-layer .window-menu:not([hidden]) .btn.close')`, `the ${window} window's Close`, 10_000);
+    const strip = await page.eval<{ bad: string[]; lastIsClose: boolean; size: [number, number] }>(`(() => {
+      const nav = document.querySelector('.panel-layer .window-menu');
+      const items = [...nav.querySelectorAll('button')];
+      const bad = [];
+      const rects = items.map((b) => b.getBoundingClientRect());
+      rects.forEach((r, i) => {
+        if (r.left < 0 || r.right > innerWidth + 0.5) bad.push(items[i].textContent + ' leaves the screen: ' + Math.round(r.left) + '-' + Math.round(r.right));
+        for (let j = 0; j < i; j++) if (r.left < rects[j].right - 0.5) bad.push(items[i].textContent + ' overlaps ' + items[j].textContent);
+      });
+      const close = nav.querySelector('.btn.close').getBoundingClientRect();
+      const tabbable = items.filter((b) => !b.disabled);
+      return { bad, lastIsClose: tabbable[tabbable.length - 1] === nav.querySelector('.btn.close'), size: [Math.round(close.width), Math.round(close.height)] };
+    })()`);
+    if (strip.bad.length > 0) throw new Error(`${window}: the window strip is not whole at 844 px: ${strip.bad.join('; ')}`);
+    if (!strip.lastIsClose) throw new Error(`${window}: the Close is not the strip's last control in focus order`);
+    const [width, height] = strip.size;
+    if (width < 48 || height < 48) throw new Error(`${window}: the Close is ${strip.size.join(' x ')} px, under the 48 px touch size`);
+    await page.tap('.window-menu .btn.close', 'Close');
+    await page.waitFor(`document.querySelectorAll('.panel-layer').length === 0`, `the ${window} window to close on a tap of its Close`, 10_000);
+    if (window === 'Gear') await page.eval(`__game.ui.handle('bag')`);
+  }
 }
 
 async function main(): Promise<void> {

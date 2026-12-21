@@ -267,7 +267,7 @@ export async function fetchPainted(m: Manifest, opts: { source: BlobSource; cach
 export function readManifests(dir: string): Manifest[] {
   if (!existsSync(dir)) return [];
   return readdirSync(dir)
-    .filter((n) => n.endsWith('.json') && !/\.(occluders|standing|footings|woods|grass|rests|pieces|emitters|openings|heights|stand)\.json$/.test(n))
+    .filter((n) => n.endsWith('.json') && !/\.(occluders|standing|footings|blocks|woods|grass|rests|pieces|emitters|openings|heights|stand|walls)\.json$/.test(n))
     .sort()
     .map((n) => JSON.parse(readFileSync(join(dir, n), 'utf8')) as Manifest);
 }
@@ -275,6 +275,13 @@ export function readManifests(dir: string): Manifest[] {
 /** One line for a run, the way `pnpm bundle` prints its own. */
 export function reportLine(r: FetchReport): string {
   return `painted ${r.scene}: ${r.files} files, ${(r.bytes / 1e6).toFixed(1)} MB (${r.kept} in place, ${r.cached} from the cache, ${r.fetched} from the store${r.removed ? `, ${r.removed} stale removed` : ''})`;
+}
+
+/** The pictures a land's walls file was made from that are no longer the manifest's, by sha256 (painted-walls.ts writes the list). */
+export function staleWalls(m: Pick<Manifest, 'files'>, text: string): string[] {
+  const { plates } = JSON.parse(text) as { plates?: Record<string, string> };
+  const now = new Map(m.files.map((f) => [f.path, f.sha256]));
+  return Object.entries(plates ?? {}).filter(([path, sha]) => now.get(path) !== sha).map(([path]) => path);
 }
 
 /**
@@ -303,9 +310,17 @@ export async function fetchAll(opts: { manifestDir: string; cache: string; out: 
     // and its openings (the doors and windows those pictures draw, by piece id: game/painted/<scene>.openings.json, written from the object library's index)
     // and its heights (where each of those pictures meets the ground, per column, and its greatest height, by piece id: game/painted/<scene>.heights.json, written from the object library's index)
     // and its stand readings (where a yard, the walls and the parts of some pieces meet the ground, by piece id: game/painted/<scene>.stand.json, written from the object library's index)
-    for (const side of ['occluders', 'footings', 'woods', 'grass', 'rests', 'pieces', 'emitters', 'openings', 'heights', 'stand']) {
+    // and its walls' rectangles (where the walls pictures hold wall: game/painted/<scene>.walls.json, written by `pnpm painted:walls`)
+    for (const side of ['occluders', 'footings', 'blocks', 'woods', 'grass', 'rests', 'pieces', 'emitters', 'openings', 'heights', 'stand', 'walls']) {
       const file = join(opts.manifestDir, `${m.scene}.${side}.json`);
       if (!existsSync(file)) continue;
+      const old = side === 'walls' ? staleWalls(m, readFileSync(file, 'utf8')) : [];
+      if (old.length) {
+        // the game then draws whole units, as a land without the file: more work, never a wrong picture
+        rmSync(join(opts.out, m.scene, 'walls.json'), { force: true });
+        lines.push(`painted ${m.scene}: walls.json NOT placed, ${old.join(', ')} changed since it was made: run pnpm painted:walls`);
+        continue;
+      }
       copyFileSync(file, join(opts.out, m.scene, `${side}.json`));
       lines.push(`painted ${m.scene}: ${side}.json placed (${statSync(file).size} bytes)`);
     }

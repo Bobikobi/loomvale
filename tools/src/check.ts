@@ -45,6 +45,8 @@ import { ruleValueIssues } from './decisions/rule-values';
 import { valleyOverlapIssues } from './valley-overlap';
 import { raceHeightIssues } from './art/race-height';
 import { checkInk } from './ink-check';
+import { checkSideReach } from './side-reach-check';
+import { checkObjectSizes } from './object-sizes-check';
 import { emissiveFileOf, emitterProblem, maskProblem } from './kit/emissive';
 import { mapClash, normalFileOf, normalProblem, normalsCover, paintedMapProblem, paintedSheetsOf, readNormalsLock, partnerOf } from './kit/normals';
 import { LOCK_FILE, REPO_ROOT, loadAll, toRepoPath, type Issue } from './load';
@@ -112,6 +114,8 @@ export function runCheck(root?: string): CheckResult {
     issues.push(...checkKits(assembled));
     issues.push(...checkColors(assembled));
     issues.push(...checkInk(assembled));
+    issues.push(...checkSideReach(assembled));
+    issues.push(...checkObjectSizes(b, assembled.origin));
     issues.push(...checkPlay(b, assembled.origin));
     issues.push(...checkRaces(b, assembled.origin));
     issues.push(...checkSchools(b, assembled.origin));
@@ -680,6 +684,10 @@ function checkWear(b: Bundle): Issue[] {
   const sets: Record<string, string[]> = {};
   for (const [id, it] of Object.entries(b.items)) {
     const where = `items.${id}`;
+    // the bag's cells were halved on 19.12.2026 (kernel 0.53.0): a size an extension wrote before then is in the old cells, so a thing of 1 x 1 reads as a coin
+    if (it.size && it.file.startsWith('content/extensions/') && it.size[0] === 1 && it.size[1] === 1) {
+      issues.push({ file: it.file, where: `${where}.size`, message: 'the bag\'s cells are half the old size (2026-12-19): a footprint of [1, 1] is now a coin; a thing that took one cell before is [2, 2], the default, so leave "size" out (docs/creators/README.md)', level: 'warning' });
+    }
     const base = baseOf(b, it.class);
     const w = it.wear;
     if (!w) {

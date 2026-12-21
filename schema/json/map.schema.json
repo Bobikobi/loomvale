@@ -222,17 +222,17 @@
             "type": "string"
           },
           "size": {
-            "description": "The cells one unit takes in the bag, [columns, rows] (DECISIONS.md, 2026-12-09). 1 x 1 when left out; only a 1 x 1 thing stacks. No larger than the smallest bag grid, 4 x 3.",
+            "description": "The small cells one unit takes in the bag, [columns, rows] (DECISIONS.md, 2026-12-09, 2026-12-19). 2 x 2 when left out; a thing that fits in 2 x 2 stacks, ten to a footprint. No larger than the bare bag, 8 x 6.",
             "type": "array",
             "items": [
               {
                 "minimum": 1,
-                "maximum": 4,
+                "maximum": 8,
                 "type": "integer"
               },
               {
                 "minimum": 1,
-                "maximum": 3,
+                "maximum": 6,
                 "type": "integer"
               }
             ],
@@ -567,7 +567,7 @@
                 "type": "string"
               },
               "grid": {
-                "description": "A bag on the back: its grid in cells, [columns, rows], instead of the hands' `bag_grid`. Only a work piece on the back carries it (DECISIONS.md, 2026-10-23, 2026-12-09).",
+                "description": "A bag on the back: its grid in small cells, [columns, rows], instead of the hands' `bag_grid`. Only a work piece on the back carries it (DECISIONS.md, 2026-10-23, 2026-12-09).",
                 "type": "array",
                 "items": [
                   {
@@ -2020,6 +2020,45 @@
             }
           }
         },
+        "retired_fires": {
+          "maxItems": 50,
+          "description": "Fire props that left the map (DECISIONS.md, 2026-12-20): a logged `feed` on one of these ids is played again as it was, with the same wood spent and the same burn, so an opening or an account that fed it still replays. A live `feed` on it is refused (there is no fire there), and a retired id is never given to a new prop.",
+          "type": "array",
+          "items": {
+            "additionalProperties": false,
+            "type": "object",
+            "required": [
+              "id",
+              "x",
+              "y",
+              "last_content"
+            ],
+            "properties": {
+              "id": {
+                "pattern": "^[a-z0-9_-]+/[a-z0-9_-]+$",
+                "maxLength": 80,
+                "description": "Stable id \"creator/name\": lowercase letters, digits, \"_\" and \"-\". Never reused once merged.",
+                "type": "string"
+              },
+              "x": {
+                "minimum": 0,
+                "maximum": 1023,
+                "type": "integer"
+              },
+              "y": {
+                "minimum": 0,
+                "maximum": 1023,
+                "type": "integer"
+              },
+              "last_content": {
+                "minLength": 1,
+                "maxLength": 40,
+                "description": "The last release whose map had the fire as a prop, e.g. \"0.1.22\". Display only: the kernel never reads it.",
+                "type": "string"
+              }
+            }
+          }
+        },
         "stones": {
           "additionalProperties": false,
           "description": "Loose stones lying in the world (DECISIONS.md, 2026-11-22): where each lies until a player lifts it. A thrown stone goes back to the first spot a player has emptied. Absent: none. Spots are never props: a stone never changes the walk map.",
@@ -3253,6 +3292,12 @@
               "label": {
                 "minLength": 1,
                 "maxLength": 40,
+                "type": "string"
+              },
+              "description": {
+                "minLength": 1,
+                "maxLength": 160,
+                "description": "A building's card words: one line a player reads when they press it, what is there now (never the past). The card shows the label as its name and no maker's name beyond the creator's own.",
                 "type": "string"
               },
               "danger": {

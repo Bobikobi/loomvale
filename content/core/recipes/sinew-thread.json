@@ -18,7 +18,8 @@
       ],
       "tier": 1,
       "sprite": "core/base-kit:items/stew-scrap",
-      "weight": 0
+      "weight": 0,
+      "size": [1, 1]
     }
   ],
   "recipe": {

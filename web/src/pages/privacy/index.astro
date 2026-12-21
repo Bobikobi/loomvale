@@ -9,7 +9,7 @@
 // Google's consent screen needs this page's address. Plain English; no email is kept, so none is named.
 import Dev from '../../layouts/Dev.astro';
 
-const UPDATED = '29 November 2026';
+const UPDATED = '20 December 2026';
 ---
 
 <Dev frame="landing" title="Privacy - Loomvale" description="What Loomvale keeps about you when you play, send feedback or sign in to the developers' area, who sees it, where it is kept, for how long, and how to ask for it to be deleted.">
@@ -25,6 +25,7 @@ const UPDATED = '29 November 2026';
 
     <h3>Counting plays</h3>
     <p>The game tells the site, without your name, which community-made record or quest step you reached: only that record or step number is sent, once per session. To refuse floods of requests, the site keeps a scrambled (hashed) form of your network address together with the minute, for 60 seconds. The counts are kept for 100 days.</p>
+    <p>Once per session, after about half a minute of play, the game also sends how smoothly it ran: how many frames fell in each of twelve time ranges, a broad class of your graphics hardware (never its exact name) and a rounded size of the game's window. Nothing that names you or tells you apart goes with it, nothing is stored on your device, and only the totals are kept, for 100 days.</p>
 
     <h3>Reporting a placed record</h3>
     <p>If you report a record, we keep the text you typed (up to 240 characters) with the record's number, and the maintainers can read it. Each report stops being counted after 90 days and is deleted from our store at the latest 90 days after that (the 50 newest per record are kept). Reports sent before this change went live have no end date yet. Do not put your name or contact details in a report. A cleaned copy may also be shown to developers, as described under feedback below.</p>
@@ -68,6 +69,7 @@ const UPDATED = '29 November 2026';
       <li>Your comments are public, with your display name next to them. When you write one you can tick "Show me as a developer" and the name is not shown.</li>
       <li>A like is only counted. Who liked is not shown on the site.</li>
       <li>This site shows a task as taken, never by whom. When the task has a pull request on GitHub, a note naming you (your GitHub username, your Google display name, or "a developer" if you choose that when you confirm) is posted on that pull request. That note is public on GitHub.</li>
+      <li>You can also take a task on GitHub itself, by writing "I take this" on an issue marked as a task. The project's hourly job then posts a public note on that issue with your GitHub username, the day you took it and the day the claim ends, and a hidden line in the note that holds the exact time. That note lives on GitHub; this site stores nothing for it. A claim lasts seven days from the later of your comment and the newest change on a pull request of yours that closes the issue. The note stays on GitHub after that until a maintainer removes it; to have it removed, open a privacy request (link in the last section) and say which issue.</li>
     </ul>
 
     <h2>Where it is kept</h2>

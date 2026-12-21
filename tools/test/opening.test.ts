@@ -12,6 +12,7 @@ import {
   isNight,
   newState,
   npcTile,
+  skillPoints,
   step,
   wakePocket,
   widenSeed,
@@ -68,57 +69,17 @@ describe('opening sequence', () => {
       }
 
       const fire = required(campTile(bundle, 'fire'), 'The map has no fire spot.');
-      expect(bfsToTile(bundle, planner.state.player, spawn, fire)).toBeUndefined();
+      // the bridge is whole from the first frame: the fire across the river is walkable at once
+      expect(bfsToTile(bundle, planner.state.player, spawn, fire)).toBeDefined();
 
       // its own first task on its own road: herbs on the west bank, or the axe on a spot of its own
-      const ownTask = () => {
-        expect(planner.state.player.quests[own]).toBe('active');
-        const [spot] = instancesOf(bundle, place);
-        const events = spot![1].kind === 'resource' ? planner.gather(spot![0]) : planner.dig(spot![0]);
-        expect(planner.state.player.quests[own]).toBe('done');
-        return events;
-      };
+      const [spot] = instancesOf(bundle, place);
+      expect(planner.state.player.quests[own]).toBe('active');
+      const firstTask = spot![1].kind === 'resource' ? planner.gather(spot![0]) : planner.dig(spot![0]);
+      expect(planner.state.player.quests[own]).toBe('done');
 
-      // the taught strike: one keystone in the shallows mends the bridge
-      const keystones = instancesOf(bundle, 'core/keystone');
-      expect(keystones).toHaveLength(1);
-      // the keystone waits for the pocket's own first task: the glint's axe in the north meadow, the herbs over it on the west bank
-      const waits: Record<string, string> = {
-        'core/north-meadow': 'Something else catches the light first.',
-        'core/west-bank': 'Herbs grow thick around the stone. Clear them first.',
-      };
-      let firstTask: GameEvent[] = [];
-      if (waits[pocket]) {
-        const key = keystones[0]![1];
-        const before = JSON.stringify(planner.state);
-        const near = required(bfsNear(bundle, planner.state.player, planner.state.player.at, { x: key.x, y: key.y, w: 1, h: 1 }), 'The keystone is out of reach.');
-        const tried = step(bundle, planner.state, { t: 'gather', node: keystones[0]![0], at: near.at(-1)! }, Math.max(planner.state.tick, planner.state.player.busyUntil));
-        expect(tried).toEqual({ ok: false, error: waits[pocket] });
-        expect(JSON.stringify(planner.state)).toBe(before);
-        firstTask = ownTask();
-      }
-      const strike = planner.gather(keystones[0]![0]);
-      expect(strike).toContainEqual({ e: 'discover', item: 'core/keystone' });
-      // the first level comes with the first pick or strike (the forager's herbs come first), and a point to spend now
-      expect(pocket === 'core/west-bank' ? firstTask : strike).toContainEqual({ e: 'level', profession: 'core/foraging', level: 2 });
-      expect(planner.state.player.bag['core/keystone']).toBe(1);
-
-      if (!waits[pocket]) ownTask();
-
-      const known = [...planner.state.player.recipes];
-      const bridge = required(findSlot(bundle.map, 'core/old-bridge'), 'The bridge slot is missing.');
-      planner.actNear(bridge, (at) => ({ t: 'restore', restore: 'core/old-bridge', at }));
-      expect(planner.state.player.quests['core/fix-the-bridge']).toBe('done');
-      expect(planner.state.player.bag['core/keystone']).toBeUndefined();
-      expect(bfsToTile(bundle, planner.state.player, spawn, fire)).toBeDefined();
-      // the purse under the sign: the price of one tool, and gold only
-      const shop = bundle.shops['core/trader-shop']!;
-      const price = (item: string) => required(shop.sells.find((offer) => offer.item === item), `The stall does not sell ${item}.`).price_mg;
-      expect(planner.state.player.gold).toBe(price('core/basket'));
-      expect(planner.state.player.gold).toBe(price('core/trowel'));
-      expect(planner.state.player.recipes).toEqual(known);
-
-      // a fire before dark: the axe came with the character or was found, and one oak gives the logs
+      // the first work: the first tree felled with the axe the pocket gives. The first level comes with it, and a point to spend now
+      // (the forager's first pick already gave a level, so it holds two points then)
       expect(planner.state.player.quests['core/first-fire']).toBe('active');
       expect(planner.state.player.bag['core/axe']).toBe(1);
       const trees = instancesOf(bundle, 'core/oak-trees');
@@ -127,12 +88,26 @@ describe('opening sequence', () => {
       // a log a unit, three units to the tree
       expect(felled.filter((e) => e.e === 'gain' && e.item === 'core/log')).toEqual(Array(3).fill({ e: 'gain', item: 'core/log', qty: 1 }));
       expect(planner.state.player.xp['core/woodcutting']).toBe(3000);
+      expect(felled).toContainEqual({ e: 'level', profession: 'core/woodcutting', level: 2 });
+      expect(pocket === 'core/west-bank' ? firstTask : felled).toContainEqual({ e: 'level', profession: pocket === 'core/west-bank' ? 'core/foraging' : 'core/woodcutting', level: 2 });
+      expect(skillPoints(bundle, planner.state)).toBe(pocket === 'core/west-bank' ? 2 : 1);
+
+      // a fire before dark, from the felled tree: the mist, the bell and the stone come with it, and the purse
+      const known = [...planner.state.player.recipes];
+      expect(planner.state.player.restored).not.toContain('core/old-bridge');
       planner.actNear(
         { x: fire[0], y: fire[1], w: 1, h: 1 },
         (at) => ({ t: 'build', camp: 'core/campfire', at }),
       );
       expect(planner.state.player.camp).toContain('core/campfire');
       expect(planner.state.player.quests['core/first-fire']).toBe('done');
+      expect(planner.state.player.restored).toContain('core/old-bridge');
+      // the purse under the sign: the price of one tool, and gold only
+      const shop = bundle.shops['core/trader-shop']!;
+      const price = (item: string) => required(shop.sells.find((offer) => offer.item === item), `The stall does not sell ${item}.`).price_mg;
+      expect(planner.state.player.gold).toBe(price('core/basket'));
+      expect(planner.state.player.gold).toBe(price('core/trowel'));
+      expect(planner.state.player.recipes).toEqual(known);
 
       // the log that is left splits into two branches at the fire
       expect(planner.state.player.bag['core/log']).toBe(1);

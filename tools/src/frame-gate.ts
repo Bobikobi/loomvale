@@ -1,10 +1,12 @@
 /**
  * The frame-time gate (queue frame-time-gate, step 2): does a change make the game's frames slower than develop's?
  *
- *   [E2E_GPU=1] pnpm frame:gate --base <dist of develop> --head <dist of the change> [--runs 3] [--scenes town-noon,town-night,woods-torch-night,meadow-wind,cross-valley]
+ *   [E2E_GPU=1] pnpm frame:gate --base <dist of develop> --head <dist of the change> [--runs 3] [--scenes town-noon,town-night,woods-torch-night,camp-night,meadow-wind,cross-valley,town-rain] [--only-scenes]
  *
  * `--scenes` walks each named scene (tools/src/feel-scenes.ts: a place, an hour, a light, a fixed route) in turn, judged one by one: its lines, a hitch line (frames over 33 ms a minute and
  * frames over 50 ms, base against head, information only) and its verdict; the exit code is the worst of them (3 over 1 over 0). The default is `town-noon`, the route the gate has always walked.
+ * The gate adds scenes required by files changed against origin/develop and lists the files for each addition.
+ * With `--only-scenes`, the first report line lists any required scenes skipped by the override.
  *
  * Records N runs of the fixed valley route (tools/src/feel-record.ts) on each build, alternating base and head (base, head, base, head, ...) so a swing of
  * the laptop's load lands on both. The p90 and p99 of the frame interval are read by clip-gate-feel.ts's own `checkFeel` (imported, not copied). FAIL when the
@@ -23,6 +25,8 @@ import { b6Fails, b6Lines, b6Of, medianRows, type RowStat } from './b6-rows';
 import { counterText, countersOf, msProof, MS_PROOF_LOAD, MS_PROOF_RUNS, powerSource, withheld, type Counters } from './feel-counters';
 import { FeelRunError, recordFeel } from './feel-record';
 import { DEFAULT_SCENE, SCENES, parseScenes, type Scene } from './feel-scenes';
+import { scenePlan } from './frame-gate-scenes';
+import { changedPaths } from './test-changed';
 
 /** The manager turns this on when the absolute bar (16.7 / 33 / 50 ms) should fail a build too. */
 export const ABSOLUTE_BAR_FAILS = false;
@@ -182,21 +186,25 @@ interface Args {
   runs: number;
   /** the first side of each pair: `--head-first` swaps it, to test an order effect */
   headFirst: boolean;
-  /** the scenes walked, in order (default: the town square at noon) */
+  /** the requested scenes, in order (default: the town square at noon) */
   scenes: Scene[];
   /** whether `--scenes` was given: the scenes' lines then carry their names */
   named: boolean;
+  onlyScenes: boolean;
 }
 
 export function parseArgs(argv: readonly string[]): Args | string {
-  const a: Partial<Args> & { runs: number; headFirst: boolean; scenes: Scene[]; named: boolean } = { runs: 3, headFirst: false, scenes: [SCENES[DEFAULT_SCENE]], named: false };
-  const usage = 'usage: pnpm frame:gate --base <dist of develop> --head <dist of the change> [--runs 3] [--head-first] [--scenes a,b]';
+  const a: Omit<Args, 'base' | 'head'> & Partial<Pick<Args, 'base' | 'head'>> = {
+    runs: 3, headFirst: false, scenes: [SCENES[DEFAULT_SCENE]], named: false, onlyScenes: false,
+  };
+  const usage = 'usage: pnpm frame:gate --base <dist of develop> --head <dist of the change> [--runs 3] [--head-first] [--scenes a,b] [--only-scenes]';
   for (let i = 0; i < argv.length; i++) {
     const k = argv[i]!;
     const v = argv[i + 1];
     if (k === '--base' && v) a.base = resolve(argv[++i]!);
     else if (k === '--head' && v) a.head = resolve(argv[++i]!);
     else if (k === '--head-first') a.headFirst = true;
+    else if (k === '--only-scenes') a.onlyScenes = true;
     else if (k === '--scenes' && v) {
       const scenes = parseScenes(argv[++i]!);
       if (typeof scenes === 'string') return `bad use: --scenes: ${scenes}\n${usage}`;
@@ -217,12 +225,15 @@ export async function main(argv: readonly string[]): Promise<number> {
     console.error(a);
     return 2;
   }
+  const { scenes, lines } = scenePlan(a.scenes, changedPaths(fileURLToPath(new URL('../..', import.meta.url))), a.onlyScenes);
+  for (const line of lines) console.log(line);
+  const named = a.named || scenes.length > 1;
   if (a.runs < MS_PROOF_RUNS) console.log('WARNING: fewer than 3 runs a side: the spread of the base is not a measure of the noise');
   console.log(`power: ${powerSource()} (a run above load ${MS_PROOF_LOAD} prints its counters and withholds its milliseconds)`);
   if (a.base === a.head) console.log('WARNING: --base and --head are the same directory (a develop-vs-develop proving run)');
   const codes: number[] = [];
-  for (const scene of a.scenes) {
-    if (a.named) console.log(`== scene ${scene.name}: ${scene.about} ==`);
+  for (const scene of scenes) {
+    if (named) console.log(`== scene ${scene.name}: ${scene.about} ==`);
     const base: Outcome[] = [];
     const head: Outcome[] = [];
     const routes = { base: [] as Route[], head: [] as Route[] };
@@ -231,7 +242,7 @@ export async function main(argv: readonly string[]): Promise<number> {
       const pair = [['base', a.base, base], ['head', a.head, head]] as const;
       for (const [side, dist, into] of a.headFirst ? [pair[1], pair[0]] : pair) {
         try {
-          const log = await recordFeel({ dist, scene: scene.name, anyLoad: true, b6: true, label: `${a.named ? `${scene.name} ` : ''}${side} ${n}/${a.runs}` });
+          const log = await recordFeel({ dist, scene: scene.name, anyLoad: true, b6: true, label: `${named ? `${scene.name} ` : ''}${side} ${n}/${a.runs}` });
           const s = statsOf(log);
           into.push(s);
           routes[side].push({ start_tile: log.meta.start_tile, mirrored: log.meta.mirrored });
@@ -243,14 +254,14 @@ export async function main(argv: readonly string[]): Promise<number> {
           console.error(`[${side} ${n}/${a.runs}] FAILED: ${(err as Error).message}`);
           if (!(err instanceof FeelRunError)) throw err;
           // a failed run ends the gate: every later run would only repeat it on a laptop that cannot measure
-          finish(base, head, routes, hitches, a.named ? scene.name : undefined);
-          const rest = a.scenes.slice(a.scenes.indexOf(scene) + 1);
+          finish(base, head, routes, hitches, named ? scene.name : undefined);
+          const rest = scenes.slice(scenes.indexOf(scene) + 1);
           if (rest.length > 0) console.log(`not walked: ${rest.map((r) => r.name).join(', ')} (the gate ended at the failed run above)`);
           return 3;
         }
       }
     }
-    codes.push(finish(base, head, routes, hitches, a.named ? scene.name : undefined));
+    codes.push(finish(base, head, routes, hitches, named ? scene.name : undefined));
   }
   return codes.includes(3) ? 3 : codes.includes(1) ? 1 : 0;
 }

@@ -235,6 +235,12 @@
         "max": 200,
         "step": 10
       },
+      "touch_full_ms": {
+        "value": 15000,
+        "min": 10000,
+        "max": 40000,
+        "step": 1000
+      },
       "flicker": {
         "band_pct": {
           "value": 8,
@@ -438,15 +444,15 @@
     },
     "bag_grid": {
       "columns": {
-        "value": 4,
-        "min": 3,
-        "max": 8,
+        "value": 8,
+        "min": 6,
+        "max": 16,
         "step": 1
       },
       "rows": {
-        "value": 3,
-        "min": 2,
-        "max": 8,
+        "value": 6,
+        "min": 4,
+        "max": 16,
         "step": 1
       }
     },

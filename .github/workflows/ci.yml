@@ -20,35 +20,16 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
-  # schemas, content, lint, types, unit tests, the build and the database: 10 to 14 minutes green on 29.11.2026 (about 340 test files)
   checks:
-    name: Check, test and build
+    name: Check schemas, content and lint
     runs-on: ubuntu-24.04
-    # measured, not the 170-205 s this was set from: the step "Schemas, lint, types, tests and build" took 599 s (run 46236090698, attempt 2,
-    # green) and 825 s (its attempt 1, cancelled by the old limit of 15 minutes in the steps after it); run 46240015451 attempt 1 was
-    # cancelled the same way at 15:03. The test run alone is 550-760 s. About 1.7x the slowest green time: a slow evening must not read as red
-    timeout-minutes: 25
+    timeout-minutes: 10
     # the base the checks against develop compare with (tools/src/decisions/base.ts): on a pull request
-    # the checkout is the merge commit, so HEAD^1 is the tip of the base branch; a push has no base
+    # the checkout is the merge commit, so HEAD^1 is the tip of the base branch; a push has no base.
+    # A release pull request (develop into main, not from a fork) has no base: HEAD^1 is main, so every entry since the
+    # last tag would count as new, and each was judged on its way into develop. A hotfix into main keeps HEAD^1.
     env:
-      DECISIONS_BASE: ${{ github.event_name == 'pull_request' && 'HEAD^1' || 'skip' }}
-    # the game's database as it will run on the owner's box: postgres 16, its own user and database.
-    # No production database exists yet (NEXT 18 b); this one is created for the run and thrown away.
-    services:
-      postgres:
-        # the same official image and tag through Google's mirror: Docker Hub refused the runners' anonymous pulls (toomanyrequests, 16.12)
-        image: mirror.gcr.io/library/postgres:16
-        env:
-          POSTGRES_USER: game
-          POSTGRES_PASSWORD: game
-          POSTGRES_DB: game
-        ports:
-          - 5432:5432
-        options: >-
-          --health-cmd "pg_isready -U game"
-          --health-interval 5s
-          --health-timeout 5s
-          --health-retries 12
+      DECISIONS_BASE: ${{ github.event_name == 'pull_request' && !(github.base_ref == 'main' && github.head_ref == 'develop' && github.event.pull_request.head.repo.full_name == github.repository) && 'HEAD^1' || 'skip' }}
     steps:
       # pull requests go into develop (releases: develop into main); a pull request
       # stacked on another branch lands there, not in develop (AGENTS.md, "How work moves")
@@ -101,6 +82,62 @@ jobs:
           [ -f check.txt ] || exit 0
           { echo '### pnpm check'; echo '```'; cat check.txt; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
 
+      - run: pnpm schemas --verify
+      - run: pnpm private
+      - run: pnpm standards:recompute --check
+      - run: pnpm lint
+
+  bundle:
+    name: Prepare the verification bundle
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: pnpm/action-setup@ea17c68df8912ef543352723c149a84f56e3d413 # v6.1.0
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+
+      - run: pnpm bundle
+      # The root tests and both builds read these same generated files.
+      - name: Pack the bundle
+        run: |
+          paths=(game/src/generated game/public/kit)
+          if [ -d game/public/painted ]; then paths+=(game/public/painted); fi
+          tar -cf "${RUNNER_TEMP}/verify-bundle.tar" "${paths[@]}"
+      - name: Share the bundle
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: verify-bundle
+          path: ${{ runner.temp }}/verify-bundle.tar
+          if-no-files-found: error
+          compression-level: 0
+          overwrite: true
+          retention-days: 1
+
+  unit:
+    name: Test (shard ${{ matrix.shard }}/4)
+    needs: bundle
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3, 4]
+    steps:
+      # the NEXT status test reads the whole history
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+      - uses: pnpm/action-setup@ea17c68df8912ef543352723c149a84f56e3d413 # v6.1.0
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: '3.14'
@@ -109,9 +146,76 @@ jobs:
       - name: Install Python art test dependencies
         run: python3 -m pip install -r tools/requirements-art.txt
 
-      # The content check already ran above. Run the other parts of local `pnpm verify`.
-      - name: Schemas, lint, types, tests and build
-        run: pnpm schemas --verify && pnpm verify:remaining
+      - name: Download the verification bundle
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: verify-bundle
+          path: ${{ runner.temp }}
+      - run: tar -xf "${RUNNER_TEMP}/verify-bundle.tar"
+      - name: Root test shard
+        env:
+          SHARD: ${{ matrix.shard }}
+        run: pnpm test --silent=false --shard="$SHARD/4"
+
+  build:
+    name: Check types and build
+    needs: bundle
+    runs-on: ubuntu-24.04
+    # measured on this pull request's first run (50465682601): bundle 32 s, checks 61 s, database 59 s, this job 60 s, a test shard 244-279 s
+    timeout-minutes: 10
+    steps:
+      # the site build reads the history for the hub's first-added dates, as the old single job did
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+      - uses: pnpm/action-setup@ea17c68df8912ef543352723c149a84f56e3d413 # v6.1.0
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+
+      - name: Download the verification bundle
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: verify-bundle
+          path: ${{ runner.temp }}
+      - run: tar -xf "${RUNNER_TEMP}/verify-bundle.tar"
+      - run: pnpm typecheck
+      - run: pnpm --filter game build
+      - run: pnpm site
+      - run: pnpm site:check-functions
+      - run: pnpm --filter web test
+
+  database:
+    name: Test against postgres 16
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    # the game's database as it will run on the owner's box: postgres 16, its own user and database.
+    # No production database exists yet (NEXT 18 b); this one is created for the run and thrown away.
+    services:
+      postgres:
+        # the same official image and tag through Google's mirror: Docker Hub refused the runners' anonymous pulls (toomanyrequests, 16.12)
+        image: mirror.gcr.io/library/postgres:16
+        env:
+          POSTGRES_USER: game
+          POSTGRES_PASSWORD: game
+          POSTGRES_DB: game
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U game"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 12
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: pnpm/action-setup@ea17c68df8912ef543352723c149a84f56e3d413 # v6.1.0
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
 
       # the database tests are skipped by the test suite above (no DATABASE_URL), and run here against a
       # real postgres: the migrations apply twice without a second change, and the store's lock holds
@@ -134,7 +238,7 @@ jobs:
   # the groups of browser tests and each one's timeout, read from game/e2e/run.ts so a group added
   # there is played here without a change to this file (plain node 24 runs it: it imports only node);
   # and whether the pull request is docs only (tools/src/docs-only.ts), in which case the browser jobs
-  # below are skipped. This job always runs and always succeeds, so the gate has something to read.
+  # below are skipped. This job always runs, so the gate has something to read.
   e2e-groups:
     name: The browser test groups
     runs-on: ubuntu-24.04
@@ -174,8 +278,8 @@ jobs:
             echo "docs_only=false" | tee -a "$GITHUB_OUTPUT"
           fi
 
-  # the browser tests, one job per group beside the checks: the run lasts as long as the phone opening,
-  # not the sum of every script. A script that fails is played once more alone (game/e2e/run.ts), and
+  # the browser tests, one job per group beside the checks.
+  # A script that fails is played once more alone (game/e2e/run.ts), and
   # the screenshots of its first attempt are kept, so a flake on a slow runner (issue #25) costs one
   # script and stays visible and countable.
   e2e:
@@ -257,73 +361,12 @@ jobs:
           if-no-files-found: ignore
           retention-days: 14
 
-  # the counter gate (tools/src/counter-gate.ts, docs/team/PERFORMANCE.md): does the change make the game do more work a frame than the baseline?
-  # It needs the painted ground ON, which the e2e jobs above build OFF (the painted page runs at about a frame a second in software GL, too slow to play
-  # but fine to count): so it builds its own. A fixed number of frames a scene, no time leg, and only counts that do not depend on the frame rate
-  # (draw calls, texture binds, framebuffers made, uploads). The baseline (tools/counter-baseline.json) is taken from this job's own log.
-  # One job a scene (a matrix): a scene is about 6 minutes of software GL and the page load another 100 s, and the pull request waits for the slowest job, not the sum.
-  counter-gate:
-    name: The counter gate (frame work)
-    needs: e2e-groups
-    strategy:
-      fail-fast: false
-      matrix:
-        scene: [town-noon, town-night]
-    # nothing the game draws changed in a docs-only pull request: skipped, and the gate below says so
-    if: needs.e2e-groups.outputs.docs_only != 'true'
-    runs-on: ubuntu-24.04
-    timeout-minutes: 45
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - uses: pnpm/action-setup@ea17c68df8912ef543352723c149a84f56e3d413 # v6.1.0
-      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
-        with:
-          node-version-file: .nvmrc
-          cache: pnpm
-      - run: pnpm install --frozen-lockfile
-      - name: Cache the painted pictures
-        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: tools/.cache/painted
-          key: painted-${{ hashFiles('game/painted/*.json') }}
-      # painted ON: the e2e job's off switch is not set here, as in a deploy
-      - name: Build the game
-        env:
-          PAINTED_STORE: ${{ vars.PAINTED_STORE }}
-          PAINTED_REQUIRED: '1'
-        run: |
-          pnpm bundle
-          pnpm --filter game build
-      - name: Count a frame's work
-        run: |
-          set -o pipefail
-          pnpm counter:gate --dist game/dist --scenes ${{ matrix.scene }} --json counter-rows.json | tee counter-gate.log
-      - name: Put the numbers in the run summary
-        if: always()
-        run: |
-          {
-            echo '### The counter gate: ${{ matrix.scene }}'
-            echo '```'
-            tail -n 80 counter-gate.log 2>/dev/null || echo 'no log'
-            echo '```'
-          } >> "$GITHUB_STEP_SUMMARY"
-      - name: Keep the measured rows
-        if: always()
-        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
-        with:
-          name: counter-gate-rows-${{ matrix.scene }}
-          path: |
-            counter-rows.json
-            counter-gate.log
-          if-no-files-found: ignore
-          retention-days: 30
-
   # the required check, by this exact name: branch protection on main and develop and the landing
   # scripts read it. Green only when every job above passed; a failed, skipped or cancelled one fails it.
   # The one exception: on a docs-only pull request the browser jobs must be skipped (and then only they are).
   verify:
     name: Check, test, build and play
-    needs: [checks, e2e-groups, e2e, counter-gate]
+    needs: [checks, bundle, unit, build, database, e2e-groups, e2e]
     if: always()
     runs-on: ubuntu-24.04
     timeout-minutes: 5
@@ -333,9 +376,9 @@ jobs:
           NEEDS: ${{ toJSON(needs) }}
         run: |
           echo "$NEEDS" | jq -r 'to_entries[] | "\(.key): \(.value.result)"'
-          if [ "$(echo "$NEEDS" | jq -r '.["e2e-groups"].outputs.docs_only')" = true ]; then
-            echo "docs only: the browser tests are skipped, the checks and the group list must have passed"
-            echo "$NEEDS" | jq -e 'length == 4 and .checks.result == "success" and .["e2e-groups"].result == "success" and .e2e.result == "skipped" and .["counter-gate"].result == "skipped"' > /dev/null
-          else
-            echo "$NEEDS" | jq -e 'length == 4 and all(.[]; .result == "success")' > /dev/null
-          fi
+          echo "$NEEDS" | jq -e '
+            .["e2e-groups"].outputs.docs_only as $docs
+            | ($docs == "true" or $docs == "false")
+              and (del(.e2e) | all(.[]; .result == "success"))
+              and .e2e.result == (if $docs == "true" then "skipped" else "success" end)
+          ' > /dev/null

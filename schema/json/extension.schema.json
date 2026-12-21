@@ -224,17 +224,17 @@
                 "type": "string"
               },
               "size": {
-                "description": "The cells one unit takes in the bag, [columns, rows] (DECISIONS.md, 2026-12-09). 1 x 1 when left out; only a 1 x 1 thing stacks. No larger than the smallest bag grid, 4 x 3.",
+                "description": "The small cells one unit takes in the bag, [columns, rows] (DECISIONS.md, 2026-12-09, 2026-12-19). 2 x 2 when left out; a thing that fits in 2 x 2 stacks, ten to a footprint. No larger than the bare bag, 8 x 6.",
                 "type": "array",
                 "items": [
                   {
                     "minimum": 1,
-                    "maximum": 4,
+                    "maximum": 8,
                     "type": "integer"
                   },
                   {
                     "minimum": 1,
-                    "maximum": 3,
+                    "maximum": 6,
                     "type": "integer"
                   }
                 ],
@@ -569,7 +569,7 @@
                     "type": "string"
                   },
                   "grid": {
-                    "description": "A bag on the back: its grid in cells, [columns, rows], instead of the hands' `bag_grid`. Only a work piece on the back carries it (DECISIONS.md, 2026-10-23, 2026-12-09).",
+                    "description": "A bag on the back: its grid in small cells, [columns, rows], instead of the hands' `bag_grid`. Only a work piece on the back carries it (DECISIONS.md, 2026-10-23, 2026-12-09).",
                     "type": "array",
                     "items": [
                       {
@@ -1305,17 +1305,17 @@
                 "type": "string"
               },
               "size": {
-                "description": "The cells one unit takes in the bag, [columns, rows] (DECISIONS.md, 2026-12-09). 1 x 1 when left out; only a 1 x 1 thing stacks. No larger than the smallest bag grid, 4 x 3.",
+                "description": "The small cells one unit takes in the bag, [columns, rows] (DECISIONS.md, 2026-12-09, 2026-12-19). 2 x 2 when left out; a thing that fits in 2 x 2 stacks, ten to a footprint. No larger than the bare bag, 8 x 6.",
                 "type": "array",
                 "items": [
                   {
                     "minimum": 1,
-                    "maximum": 4,
+                    "maximum": 8,
                     "type": "integer"
                   },
                   {
                     "minimum": 1,
-                    "maximum": 3,
+                    "maximum": 6,
                     "type": "integer"
                   }
                 ],
@@ -1650,7 +1650,7 @@
                     "type": "string"
                   },
                   "grid": {
-                    "description": "A bag on the back: its grid in cells, [columns, rows], instead of the hands' `bag_grid`. Only a work piece on the back carries it (DECISIONS.md, 2026-10-23, 2026-12-09).",
+                    "description": "A bag on the back: its grid in small cells, [columns, rows], instead of the hands' `bag_grid`. Only a work piece on the back carries it (DECISIONS.md, 2026-10-23, 2026-12-09).",
                     "type": "array",
                     "items": [
                       {
@@ -2111,16 +2111,19 @@
             },
             "place": {
               "additionalProperties": false,
-              "description": "The map prop (its `id`) that can be searched: pressing A beside it opens a window of what is inside. Nothing is put into it; it refills once a day at dawn (docs/design/SEARCH.md).",
+              "description": "Where it hangs: a map prop (its `id`) or a character's home. Pressing A beside the prop, or at the thing inside the home, opens a window of what is inside. Nothing is put into it; it refills once a day at dawn (docs/design/SEARCH.md).",
               "type": "object",
-              "required": [
-                "prop"
-              ],
               "properties": {
                 "prop": {
                   "pattern": "^[a-z0-9_-]+/[a-z0-9_-]+$",
                   "maxLength": 80,
-                  "description": "Stable id \"creator/name\": lowercase letters, digits, \"_\" and \"-\". Never reused once merged.",
+                  "description": "The map prop (its `id`) that can be searched. Exactly one of `prop` and `home` is given.",
+                  "type": "string"
+                },
+                "home": {
+                  "pattern": "^[a-z0-9_-]+/[a-z0-9_-]+$",
+                  "maxLength": 80,
+                  "description": "The character (an npc id) whose home holds the searchable, a desk inside the room: it is searched from the step of that home's door while the home's `when` holds, never from outside or without the key. Exactly one of `prop` and `home` is given. A later `room` or `floor` beside it says which room of the home (DECISIONS 2026-12-21).",
                   "type": "string"
                 }
               }
@@ -2352,17 +2355,17 @@
                 "type": "string"
               },
               "size": {
-                "description": "The cells one unit takes in the bag, [columns, rows] (DECISIONS.md, 2026-12-09). 1 x 1 when left out; only a 1 x 1 thing stacks. No larger than the smallest bag grid, 4 x 3.",
+                "description": "The small cells one unit takes in the bag, [columns, rows] (DECISIONS.md, 2026-12-09, 2026-12-19). 2 x 2 when left out; a thing that fits in 2 x 2 stacks, ten to a footprint. No larger than the bare bag, 8 x 6.",
                 "type": "array",
                 "items": [
                   {
                     "minimum": 1,
-                    "maximum": 4,
+                    "maximum": 8,
                     "type": "integer"
                   },
                   {
                     "minimum": 1,
-                    "maximum": 3,
+                    "maximum": 6,
                     "type": "integer"
                   }
                 ],
@@ -2697,7 +2700,7 @@
                     "type": "string"
                   },
                   "grid": {
-                    "description": "A bag on the back: its grid in cells, [columns, rows], instead of the hands' `bag_grid`. Only a work piece on the back carries it (DECISIONS.md, 2026-10-23, 2026-12-09).",
+                    "description": "A bag on the back: its grid in small cells, [columns, rows], instead of the hands' `bag_grid`. Only a work piece on the back carries it (DECISIONS.md, 2026-10-23, 2026-12-09).",
                     "type": "array",
                     "items": [
                       {
@@ -3354,17 +3357,17 @@
                 "type": "string"
               },
               "size": {
-                "description": "The cells one unit takes in the bag, [columns, rows] (DECISIONS.md, 2026-12-09). 1 x 1 when left out; only a 1 x 1 thing stacks. No larger than the smallest bag grid, 4 x 3.",
+                "description": "The small cells one unit takes in the bag, [columns, rows] (DECISIONS.md, 2026-12-09, 2026-12-19). 2 x 2 when left out; a thing that fits in 2 x 2 stacks, ten to a footprint. No larger than the bare bag, 8 x 6.",
                 "type": "array",
                 "items": [
                   {
                     "minimum": 1,
-                    "maximum": 4,
+                    "maximum": 8,
                     "type": "integer"
                   },
                   {
                     "minimum": 1,
-                    "maximum": 3,
+                    "maximum": 6,
                     "type": "integer"
                   }
                 ],
@@ -3699,7 +3702,7 @@
                     "type": "string"
                   },
                   "grid": {
-                    "description": "A bag on the back: its grid in cells, [columns, rows], instead of the hands' `bag_grid`. Only a work piece on the back carries it (DECISIONS.md, 2026-10-23, 2026-12-09).",
+                    "description": "A bag on the back: its grid in small cells, [columns, rows], instead of the hands' `bag_grid`. Only a work piece on the back carries it (DECISIONS.md, 2026-10-23, 2026-12-09).",
                     "type": "array",
                     "items": [
                       {
@@ -4435,17 +4438,17 @@
                 "type": "string"
               },
               "size": {
-                "description": "The cells one unit takes in the bag, [columns, rows] (DECISIONS.md, 2026-12-09). 1 x 1 when left out; only a 1 x 1 thing stacks. No larger than the smallest bag grid, 4 x 3.",
+                "description": "The small cells one unit takes in the bag, [columns, rows] (DECISIONS.md, 2026-12-09, 2026-12-19). 2 x 2 when left out; a thing that fits in 2 x 2 stacks, ten to a footprint. No larger than the bare bag, 8 x 6.",
                 "type": "array",
                 "items": [
                   {
                     "minimum": 1,
-                    "maximum": 4,
+                    "maximum": 8,
                     "type": "integer"
                   },
                   {
                     "minimum": 1,
-                    "maximum": 3,
+                    "maximum": 6,
                     "type": "integer"
                   }
                 ],
@@ -4780,7 +4783,7 @@
                     "type": "string"
                   },
                   "grid": {
-                    "description": "A bag on the back: its grid in cells, [columns, rows], instead of the hands' `bag_grid`. Only a work piece on the back carries it (DECISIONS.md, 2026-10-23, 2026-12-09).",
+                    "description": "A bag on the back: its grid in small cells, [columns, rows], instead of the hands' `bag_grid`. Only a work piece on the back carries it (DECISIONS.md, 2026-10-23, 2026-12-09).",
                     "type": "array",
                     "items": [
                       {
@@ -5482,6 +5485,170 @@
               "maxLength": 80,
               "description": "Stable id \"creator/name\": lowercase letters, digits, \"_\" and \"-\". Never reused once merged.",
               "type": "string"
+            },
+            "home": {
+              "additionalProperties": false,
+              "description": "The character's house, a room the player walks into (DECISIONS 2026-12-21). The door opens while `when` holds (left out: always), by the key a quest gave, for one. It has no keeper behind a counter: the room is the player's.",
+              "type": "object",
+              "required": [
+                "room",
+                "door"
+              ],
+              "properties": {
+                "room": {
+                  "description": "The room behind the door: one room per size and look of a house, shared by every house of that size and look.",
+                  "const": "cottage",
+                  "type": "string"
+                },
+                "door": {
+                  "description": "The tile of the door, [x, y]: a solid house tile, entered from the tile below it (the step) by pushing up. It is the house's door and not the character's place: the character stands beside the step.",
+                  "type": "array",
+                  "items": [
+                    {
+                      "minimum": 0,
+                      "maximum": 1023,
+                      "type": "integer"
+                    },
+                    {
+                      "minimum": 0,
+                      "maximum": 1023,
+                      "type": "integer"
+                    }
+                  ],
+                  "additionalItems": false,
+                  "minItems": 2,
+                  "maxItems": 2
+                },
+                "when": {
+                  "additionalProperties": false,
+                  "minProperties": 1,
+                  "description": "Holds when every condition it names holds.",
+                  "type": "object",
+                  "properties": {
+                    "done": {
+                      "minItems": 1,
+                      "maxItems": 4,
+                      "description": "Quests the player has finished.",
+                      "type": "array",
+                      "items": {
+                        "pattern": "^[a-z0-9_-]+/[a-z0-9_-]+$",
+                        "maxLength": 80,
+                        "description": "Stable id \"creator/name\": lowercase letters, digits, \"_\" and \"-\". Never reused once merged.",
+                        "type": "string"
+                      }
+                    },
+                    "active": {
+                      "minItems": 1,
+                      "maxItems": 4,
+                      "description": "Quests the player is on now.",
+                      "type": "array",
+                      "items": {
+                        "pattern": "^[a-z0-9_-]+/[a-z0-9_-]+$",
+                        "maxLength": 80,
+                        "description": "Stable id \"creator/name\": lowercase letters, digits, \"_\" and \"-\". Never reused once merged.",
+                        "type": "string"
+                      }
+                    },
+                    "not_done": {
+                      "minItems": 1,
+                      "maxItems": 4,
+                      "description": "Quests the player has not finished yet, on them or not.",
+                      "type": "array",
+                      "items": {
+                        "pattern": "^[a-z0-9_-]+/[a-z0-9_-]+$",
+                        "maxLength": 80,
+                        "description": "Stable id \"creator/name\": lowercase letters, digits, \"_\" and \"-\". Never reused once merged.",
+                        "type": "string"
+                      }
+                    },
+                    "restored": {
+                      "minItems": 1,
+                      "maxItems": 4,
+                      "description": "Places the player has mended.",
+                      "type": "array",
+                      "items": {
+                        "pattern": "^[a-z0-9_-]+/[a-z0-9_-]+$",
+                        "maxLength": 80,
+                        "description": "Stable id \"creator/name\": lowercase letters, digits, \"_\" and \"-\". Never reused once merged.",
+                        "type": "string"
+                      }
+                    },
+                    "built": {
+                      "minItems": 1,
+                      "maxItems": 4,
+                      "description": "Camp parts that stand, themselves or under an upgrade.",
+                      "type": "array",
+                      "items": {
+                        "pattern": "^[a-z0-9_-]+/[a-z0-9_-]+$",
+                        "maxLength": 80,
+                        "description": "Stable id \"creator/name\": lowercase letters, digits, \"_\" and \"-\". Never reused once merged.",
+                        "type": "string"
+                      }
+                    },
+                    "has": {
+                      "minItems": 1,
+                      "maxItems": 4,
+                      "description": "Items with at least one in the bag.",
+                      "type": "array",
+                      "items": {
+                        "pattern": "^[a-z0-9_-]+/[a-z0-9_-]+$",
+                        "maxLength": 80,
+                        "description": "Stable id \"creator/name\": lowercase letters, digits, \"_\" and \"-\". Never reused once merged.",
+                        "type": "string"
+                      }
+                    },
+                    "visited": {
+                      "minItems": 1,
+                      "maxItems": 4,
+                      "description": "Map slots the player has stood in.",
+                      "type": "array",
+                      "items": {
+                        "pattern": "^[a-z0-9_-]+/[a-z0-9_-]+$",
+                        "maxLength": 80,
+                        "description": "Stable id \"creator/name\": lowercase letters, digits, \"_\" and \"-\". Never reused once merged.",
+                        "type": "string"
+                      }
+                    },
+                    "race": {
+                      "minItems": 1,
+                      "maxItems": 4,
+                      "description": "Races the player may be: holds when the player is one of them. A line may differ by race; a quest step never does.",
+                      "type": "array",
+                      "items": {
+                        "pattern": "^[a-z0-9_-]+/[a-z0-9_-]+$",
+                        "maxLength": 80,
+                        "description": "Stable id \"creator/name\": lowercase letters, digits, \"_\" and \"-\". Never reused once merged.",
+                        "type": "string"
+                      }
+                    },
+                    "time": {
+                      "description": "By day (05:00 to 20:00) or by night.",
+                      "anyOf": [
+                        {
+                          "const": "day",
+                          "type": "string"
+                        },
+                        {
+                          "const": "night",
+                          "type": "string"
+                        }
+                      ]
+                    },
+                    "day_min": {
+                      "minimum": 2,
+                      "maximum": 365,
+                      "description": "The valley's day has reached this number: day 1 runs from the wake to the first dawn, day 2 from that dawn to the next. A line that waits for the morning after (the ladder's Day 2). Never the calendar's day (G28).",
+                      "type": "integer"
+                    }
+                  }
+                },
+                "locked": {
+                  "minLength": 1,
+                  "maxLength": 60,
+                  "description": "The one line told at the door while `when` does not hold. Left out: \"It is locked.\"",
+                  "type": "string"
+                }
+              }
             }
           }
         }
@@ -5710,17 +5877,17 @@
                 "type": "string"
               },
               "size": {
-                "description": "The cells one unit takes in the bag, [columns, rows] (DECISIONS.md, 2026-12-09). 1 x 1 when left out; only a 1 x 1 thing stacks. No larger than the smallest bag grid, 4 x 3.",
+                "description": "The small cells one unit takes in the bag, [columns, rows] (DECISIONS.md, 2026-12-09, 2026-12-19). 2 x 2 when left out; a thing that fits in 2 x 2 stacks, ten to a footprint. No larger than the bare bag, 8 x 6.",
                 "type": "array",
                 "items": [
                   {
                     "minimum": 1,
-                    "maximum": 4,
+                    "maximum": 8,
                     "type": "integer"
                   },
                   {
                     "minimum": 1,
-                    "maximum": 3,
+                    "maximum": 6,
                     "type": "integer"
                   }
                 ],
@@ -6055,7 +6222,7 @@
                     "type": "string"
                   },
                   "grid": {
-                    "description": "A bag on the back: its grid in cells, [columns, rows], instead of the hands' `bag_grid`. Only a work piece on the back carries it (DECISIONS.md, 2026-10-23, 2026-12-09).",
+                    "description": "A bag on the back: its grid in small cells, [columns, rows], instead of the hands' `bag_grid`. Only a work piece on the back carries it (DECISIONS.md, 2026-10-23, 2026-12-09).",
                     "type": "array",
                     "items": [
                       {
@@ -7263,17 +7430,17 @@
                 "type": "string"
               },
               "size": {
-                "description": "The cells one unit takes in the bag, [columns, rows] (DECISIONS.md, 2026-12-09). 1 x 1 when left out; only a 1 x 1 thing stacks. No larger than the smallest bag grid, 4 x 3.",
+                "description": "The small cells one unit takes in the bag, [columns, rows] (DECISIONS.md, 2026-12-09, 2026-12-19). 2 x 2 when left out; a thing that fits in 2 x 2 stacks, ten to a footprint. No larger than the bare bag, 8 x 6.",
                 "type": "array",
                 "items": [
                   {
                     "minimum": 1,
-                    "maximum": 4,
+                    "maximum": 8,
                     "type": "integer"
                   },
                   {
                     "minimum": 1,
-                    "maximum": 3,
+                    "maximum": 6,
                     "type": "integer"
                   }
                 ],
@@ -7608,7 +7775,7 @@
                     "type": "string"
                   },
                   "grid": {
-                    "description": "A bag on the back: its grid in cells, [columns, rows], instead of the hands' `bag_grid`. Only a work piece on the back carries it (DECISIONS.md, 2026-10-23, 2026-12-09).",
+                    "description": "A bag on the back: its grid in small cells, [columns, rows], instead of the hands' `bag_grid`. Only a work piece on the back carries it (DECISIONS.md, 2026-10-23, 2026-12-09).",
                     "type": "array",
                     "items": [
                       {
@@ -8269,17 +8436,17 @@
                 "type": "string"
               },
               "size": {
-                "description": "The cells one unit takes in the bag, [columns, rows] (DECISIONS.md, 2026-12-09). 1 x 1 when left out; only a 1 x 1 thing stacks. No larger than the smallest bag grid, 4 x 3.",
+                "description": "The small cells one unit takes in the bag, [columns, rows] (DECISIONS.md, 2026-12-09, 2026-12-19). 2 x 2 when left out; a thing that fits in 2 x 2 stacks, ten to a footprint. No larger than the bare bag, 8 x 6.",
                 "type": "array",
                 "items": [
                   {
                     "minimum": 1,
-                    "maximum": 4,
+                    "maximum": 8,
                     "type": "integer"
                   },
                   {
                     "minimum": 1,
-                    "maximum": 3,
+                    "maximum": 6,
                     "type": "integer"
                   }
                 ],
@@ -8614,7 +8781,7 @@
                     "type": "string"
                   },
                   "grid": {
-                    "description": "A bag on the back: its grid in cells, [columns, rows], instead of the hands' `bag_grid`. Only a work piece on the back carries it (DECISIONS.md, 2026-10-23, 2026-12-09).",
+                    "description": "A bag on the back: its grid in small cells, [columns, rows], instead of the hands' `bag_grid`. Only a work piece on the back carries it (DECISIONS.md, 2026-10-23, 2026-12-09).",
                     "type": "array",
                     "items": [
                       {
@@ -9560,17 +9727,17 @@
                 "type": "string"
               },
               "size": {
-                "description": "The cells one unit takes in the bag, [columns, rows] (DECISIONS.md, 2026-12-09). 1 x 1 when left out; only a 1 x 1 thing stacks. No larger than the smallest bag grid, 4 x 3.",
+                "description": "The small cells one unit takes in the bag, [columns, rows] (DECISIONS.md, 2026-12-09, 2026-12-19). 2 x 2 when left out; a thing that fits in 2 x 2 stacks, ten to a footprint. No larger than the bare bag, 8 x 6.",
                 "type": "array",
                 "items": [
                   {
                     "minimum": 1,
-                    "maximum": 4,
+                    "maximum": 8,
                     "type": "integer"
                   },
                   {
                     "minimum": 1,
-                    "maximum": 3,
+                    "maximum": 6,
                     "type": "integer"
                   }
                 ],
@@ -9905,7 +10072,7 @@
                     "type": "string"
                   },
                   "grid": {
-                    "description": "A bag on the back: its grid in cells, [columns, rows], instead of the hands' `bag_grid`. Only a work piece on the back carries it (DECISIONS.md, 2026-10-23, 2026-12-09).",
+                    "description": "A bag on the back: its grid in small cells, [columns, rows], instead of the hands' `bag_grid`. Only a work piece on the back carries it (DECISIONS.md, 2026-10-23, 2026-12-09).",
                     "type": "array",
                     "items": [
                       {
@@ -10559,17 +10726,17 @@
                 "type": "string"
               },
               "size": {
-                "description": "The cells one unit takes in the bag, [columns, rows] (DECISIONS.md, 2026-12-09). 1 x 1 when left out; only a 1 x 1 thing stacks. No larger than the smallest bag grid, 4 x 3.",
+                "description": "The small cells one unit takes in the bag, [columns, rows] (DECISIONS.md, 2026-12-09, 2026-12-19). 2 x 2 when left out; a thing that fits in 2 x 2 stacks, ten to a footprint. No larger than the bare bag, 8 x 6.",
                 "type": "array",
                 "items": [
                   {
                     "minimum": 1,
-                    "maximum": 4,
+                    "maximum": 8,
                     "type": "integer"
                   },
                   {
                     "minimum": 1,
-                    "maximum": 3,
+                    "maximum": 6,
                     "type": "integer"
                   }
                 ],
@@ -10904,7 +11071,7 @@
                     "type": "string"
                   },
                   "grid": {
-                    "description": "A bag on the back: its grid in cells, [columns, rows], instead of the hands' `bag_grid`. Only a work piece on the back carries it (DECISIONS.md, 2026-10-23, 2026-12-09).",
+                    "description": "A bag on the back: its grid in small cells, [columns, rows], instead of the hands' `bag_grid`. Only a work piece on the back carries it (DECISIONS.md, 2026-10-23, 2026-12-09).",
                     "type": "array",
                     "items": [
                       {
@@ -11283,8 +11450,8 @@
             },
             "bag_rows": {
               "minimum": 1,
-              "maximum": 4,
-              "description": "Rows this part adds to the bag grid (DECISIONS.md, 2026-12-09), a storage chest.",
+              "maximum": 8,
+              "description": "Small rows this part adds to the bag grid (DECISIONS.md, 2026-12-09, 2026-12-19), a storage chest.",
               "type": "integer"
             },
             "upgrades": {
@@ -11520,17 +11687,17 @@
                 "type": "string"
               },
               "size": {
-                "description": "The cells one unit takes in the bag, [columns, rows] (DECISIONS.md, 2026-12-09). 1 x 1 when left out; only a 1 x 1 thing stacks. No larger than the smallest bag grid, 4 x 3.",
+                "description": "The small cells one unit takes in the bag, [columns, rows] (DECISIONS.md, 2026-12-09, 2026-12-19). 2 x 2 when left out; a thing that fits in 2 x 2 stacks, ten to a footprint. No larger than the bare bag, 8 x 6.",
                 "type": "array",
                 "items": [
                   {
                     "minimum": 1,
-                    "maximum": 4,
+                    "maximum": 8,
                     "type": "integer"
                   },
                   {
                     "minimum": 1,
-                    "maximum": 3,
+                    "maximum": 6,
                     "type": "integer"
                   }
                 ],
@@ -11865,7 +12032,7 @@
                     "type": "string"
                   },
                   "grid": {
-                    "description": "A bag on the back: its grid in cells, [columns, rows], instead of the hands' `bag_grid`. Only a work piece on the back carries it (DECISIONS.md, 2026-10-23, 2026-12-09).",
+                    "description": "A bag on the back: its grid in small cells, [columns, rows], instead of the hands' `bag_grid`. Only a work piece on the back carries it (DECISIONS.md, 2026-10-23, 2026-12-09).",
                     "type": "array",
                     "items": [
                       {
@@ -12610,17 +12777,17 @@
                 "type": "string"
               },
               "size": {
-                "description": "The cells one unit takes in the bag, [columns, rows] (DECISIONS.md, 2026-12-09). 1 x 1 when left out; only a 1 x 1 thing stacks. No larger than the smallest bag grid, 4 x 3.",
+                "description": "The small cells one unit takes in the bag, [columns, rows] (DECISIONS.md, 2026-12-09, 2026-12-19). 2 x 2 when left out; a thing that fits in 2 x 2 stacks, ten to a footprint. No larger than the bare bag, 8 x 6.",
                 "type": "array",
                 "items": [
                   {
                     "minimum": 1,
-                    "maximum": 4,
+                    "maximum": 8,
                     "type": "integer"
                   },
                   {
                     "minimum": 1,
-                    "maximum": 3,
+                    "maximum": 6,
                     "type": "integer"
                   }
                 ],
@@ -12955,7 +13122,7 @@
                     "type": "string"
                   },
                   "grid": {
-                    "description": "A bag on the back: its grid in cells, [columns, rows], instead of the hands' `bag_grid`. Only a work piece on the back carries it (DECISIONS.md, 2026-10-23, 2026-12-09).",
+                    "description": "A bag on the back: its grid in small cells, [columns, rows], instead of the hands' `bag_grid`. Only a work piece on the back carries it (DECISIONS.md, 2026-10-23, 2026-12-09).",
                     "type": "array",
                     "items": [
                       {
@@ -13471,17 +13638,17 @@
                 "type": "string"
               },
               "size": {
-                "description": "The cells one unit takes in the bag, [columns, rows] (DECISIONS.md, 2026-12-09). 1 x 1 when left out; only a 1 x 1 thing stacks. No larger than the smallest bag grid, 4 x 3.",
+                "description": "The small cells one unit takes in the bag, [columns, rows] (DECISIONS.md, 2026-12-09, 2026-12-19). 2 x 2 when left out; a thing that fits in 2 x 2 stacks, ten to a footprint. No larger than the bare bag, 8 x 6.",
                 "type": "array",
                 "items": [
                   {
                     "minimum": 1,
-                    "maximum": 4,
+                    "maximum": 8,
                     "type": "integer"
                   },
                   {
                     "minimum": 1,
-                    "maximum": 3,
+                    "maximum": 6,
                     "type": "integer"
                   }
                 ],
@@ -13816,7 +13983,7 @@
                     "type": "string"
                   },
                   "grid": {
-                    "description": "A bag on the back: its grid in cells, [columns, rows], instead of the hands' `bag_grid`. Only a work piece on the back carries it (DECISIONS.md, 2026-10-23, 2026-12-09).",
+                    "description": "A bag on the back: its grid in small cells, [columns, rows], instead of the hands' `bag_grid`. Only a work piece on the back carries it (DECISIONS.md, 2026-10-23, 2026-12-09).",
                     "type": "array",
                     "items": [
                       {
@@ -14427,17 +14594,17 @@
                 "type": "string"
               },
               "size": {
-                "description": "The cells one unit takes in the bag, [columns, rows] (DECISIONS.md, 2026-12-09). 1 x 1 when left out; only a 1 x 1 thing stacks. No larger than the smallest bag grid, 4 x 3.",
+                "description": "The small cells one unit takes in the bag, [columns, rows] (DECISIONS.md, 2026-12-09, 2026-12-19). 2 x 2 when left out; a thing that fits in 2 x 2 stacks, ten to a footprint. No larger than the bare bag, 8 x 6.",
                 "type": "array",
                 "items": [
                   {
                     "minimum": 1,
-                    "maximum": 4,
+                    "maximum": 8,
                     "type": "integer"
                   },
                   {
                     "minimum": 1,
-                    "maximum": 3,
+                    "maximum": 6,
                     "type": "integer"
                   }
                 ],
@@ -14772,7 +14939,7 @@
                     "type": "string"
                   },
                   "grid": {
-                    "description": "A bag on the back: its grid in cells, [columns, rows], instead of the hands' `bag_grid`. Only a work piece on the back carries it (DECISIONS.md, 2026-10-23, 2026-12-09).",
+                    "description": "A bag on the back: its grid in small cells, [columns, rows], instead of the hands' `bag_grid`. Only a work piece on the back carries it (DECISIONS.md, 2026-10-23, 2026-12-09).",
                     "type": "array",
                     "items": [
                       {
@@ -15690,17 +15857,17 @@
                 "type": "string"
               },
               "size": {
-                "description": "The cells one unit takes in the bag, [columns, rows] (DECISIONS.md, 2026-12-09). 1 x 1 when left out; only a 1 x 1 thing stacks. No larger than the smallest bag grid, 4 x 3.",
+                "description": "The small cells one unit takes in the bag, [columns, rows] (DECISIONS.md, 2026-12-09, 2026-12-19). 2 x 2 when left out; a thing that fits in 2 x 2 stacks, ten to a footprint. No larger than the bare bag, 8 x 6.",
                 "type": "array",
                 "items": [
                   {
                     "minimum": 1,
-                    "maximum": 4,
+                    "maximum": 8,
                     "type": "integer"
                   },
                   {
                     "minimum": 1,
-                    "maximum": 3,
+                    "maximum": 6,
                     "type": "integer"
                   }
                 ],
@@ -16035,7 +16202,7 @@
                     "type": "string"
                   },
                   "grid": {
-                    "description": "A bag on the back: its grid in cells, [columns, rows], instead of the hands' `bag_grid`. Only a work piece on the back carries it (DECISIONS.md, 2026-10-23, 2026-12-09).",
+                    "description": "A bag on the back: its grid in small cells, [columns, rows], instead of the hands' `bag_grid`. Only a work piece on the back carries it (DECISIONS.md, 2026-10-23, 2026-12-09).",
                     "type": "array",
                     "items": [
                       {
@@ -16595,17 +16762,17 @@
                 "type": "string"
               },
               "size": {
-                "description": "The cells one unit takes in the bag, [columns, rows] (DECISIONS.md, 2026-12-09). 1 x 1 when left out; only a 1 x 1 thing stacks. No larger than the smallest bag grid, 4 x 3.",
+                "description": "The small cells one unit takes in the bag, [columns, rows] (DECISIONS.md, 2026-12-09, 2026-12-19). 2 x 2 when left out; a thing that fits in 2 x 2 stacks, ten to a footprint. No larger than the bare bag, 8 x 6.",
                 "type": "array",
                 "items": [
                   {
                     "minimum": 1,
-                    "maximum": 4,
+                    "maximum": 8,
                     "type": "integer"
                   },
                   {
                     "minimum": 1,
-                    "maximum": 3,
+                    "maximum": 6,
                     "type": "integer"
                   }
                 ],
@@ -16940,7 +17107,7 @@
                     "type": "string"
                   },
                   "grid": {
-                    "description": "A bag on the back: its grid in cells, [columns, rows], instead of the hands' `bag_grid`. Only a work piece on the back carries it (DECISIONS.md, 2026-10-23, 2026-12-09).",
+                    "description": "A bag on the back: its grid in small cells, [columns, rows], instead of the hands' `bag_grid`. Only a work piece on the back carries it (DECISIONS.md, 2026-10-23, 2026-12-09).",
                     "type": "array",
                     "items": [
                       {
@@ -17614,17 +17781,17 @@
                 "type": "string"
               },
               "size": {
-                "description": "The cells one unit takes in the bag, [columns, rows] (DECISIONS.md, 2026-12-09). 1 x 1 when left out; only a 1 x 1 thing stacks. No larger than the smallest bag grid, 4 x 3.",
+                "description": "The small cells one unit takes in the bag, [columns, rows] (DECISIONS.md, 2026-12-09, 2026-12-19). 2 x 2 when left out; a thing that fits in 2 x 2 stacks, ten to a footprint. No larger than the bare bag, 8 x 6.",
                 "type": "array",
                 "items": [
                   {
                     "minimum": 1,
-                    "maximum": 4,
+                    "maximum": 8,
                     "type": "integer"
                   },
                   {
                     "minimum": 1,
-                    "maximum": 3,
+                    "maximum": 6,
                     "type": "integer"
                   }
                 ],
@@ -17959,7 +18126,7 @@
                     "type": "string"
                   },
                   "grid": {
-                    "description": "A bag on the back: its grid in cells, [columns, rows], instead of the hands' `bag_grid`. Only a work piece on the back carries it (DECISIONS.md, 2026-10-23, 2026-12-09).",
+                    "description": "A bag on the back: its grid in small cells, [columns, rows], instead of the hands' `bag_grid`. Only a work piece on the back carries it (DECISIONS.md, 2026-10-23, 2026-12-09).",
                     "type": "array",
                     "items": [
                       {
@@ -19302,6 +19469,34 @@
                   },
                   "description": "How much faster a log of the player's own fire burns for each step of the area's danger d, in percent (G30, G48)."
                 },
+                "touch_full_ms": {
+                  "additionalProperties": false,
+                  "type": "object",
+                  "required": [
+                    "value",
+                    "min",
+                    "max",
+                    "step"
+                  ],
+                  "properties": {
+                    "value": {
+                      "minimum": 1,
+                      "type": "integer"
+                    },
+                    "min": {
+                      "type": "integer"
+                    },
+                    "max": {
+                      "type": "integer"
+                    },
+                    "step": {
+                      "minimum": 0,
+                      "description": "Largest change one decision may make.",
+                      "type": "integer"
+                    }
+                  },
+                  "description": "Game milliseconds of continuous contact with a flame that take a full health bar (G32)."
+                },
                 "flicker": {
                   "additionalProperties": false,
                   "description": "A living fire (GRUNT CR-110): how a burning fire moves, flickers and crackles. Read by the client only; the kernel decides every burn.",
@@ -20268,7 +20463,7 @@
                       "type": "integer"
                     }
                   },
-                  "description": "Columns of the grid with nothing on the back: hands and belt (DECISIONS.md, 2026-10-23, 2026-12-09)."
+                  "description": "Small columns of the grid with nothing on the back: hands and belt (DECISIONS.md, 2026-10-23, 2026-12-09, 2026-12-19)."
                 },
                 "rows": {
                   "additionalProperties": false,
@@ -20324,7 +20519,7 @@
                   "type": "integer"
                 }
               },
-              "description": "Things of one kind that share one cell: a cell holds a stack of up to this many (DECISIONS.md, 2026-10-23). Weight still counts every unit."
+              "description": "Things of one kind that share one footprint (a thing that fits in 2 x 2 small cells stacks): a stack holds up to this many (DECISIONS.md, 2026-10-23, 2026-12-19). Weight still counts every unit."
             },
             "load": {
               "additionalProperties": false,
@@ -24614,17 +24809,17 @@
                 "type": "string"
               },
               "size": {
-                "description": "The cells one unit takes in the bag, [columns, rows] (DECISIONS.md, 2026-12-09). 1 x 1 when left out; only a 1 x 1 thing stacks. No larger than the smallest bag grid, 4 x 3.",
+                "description": "The small cells one unit takes in the bag, [columns, rows] (DECISIONS.md, 2026-12-09, 2026-12-19). 2 x 2 when left out; a thing that fits in 2 x 2 stacks, ten to a footprint. No larger than the bare bag, 8 x 6.",
                 "type": "array",
                 "items": [
                   {
                     "minimum": 1,
-                    "maximum": 4,
+                    "maximum": 8,
                     "type": "integer"
                   },
                   {
                     "minimum": 1,
-                    "maximum": 3,
+                    "maximum": 6,
                     "type": "integer"
                   }
                 ],
@@ -24959,7 +25154,7 @@
                     "type": "string"
                   },
                   "grid": {
-                    "description": "A bag on the back: its grid in cells, [columns, rows], instead of the hands' `bag_grid`. Only a work piece on the back carries it (DECISIONS.md, 2026-10-23, 2026-12-09).",
+                    "description": "A bag on the back: its grid in small cells, [columns, rows], instead of the hands' `bag_grid`. Only a work piece on the back carries it (DECISIONS.md, 2026-10-23, 2026-12-09).",
                     "type": "array",
                     "items": [
                       {
@@ -25268,7 +25463,7 @@
               }
             },
             "ramps": {
-              "maxItems": 24,
+              "maxItems": 96,
               "description": "The ramps this kit draws with (ART_SYSTEM section 3). A sprite that names none uses the core palette only, so every kit written before this field stays valid.",
               "type": "array",
               "items": {
@@ -25380,7 +25575,7 @@
                     },
                     "ramps": {
                       "minItems": 1,
-                      "maxItems": 4,
+                      "maxItems": 8,
                       "description": "The ramps of this kit the sprite draws in, in order. The outline is the one-pixel ink line #1b1a2e on every sprite, whatever the ramps. A sprite that names none uses the core palette only.",
                       "type": "array",
                       "items": {
@@ -25401,6 +25596,41 @@
                           "type": "number"
                         }
                       ]
+                    },
+                    "grip": {
+                      "additionalProperties": false,
+                      "type": "object",
+                      "required": [
+                        "point",
+                        "rest_deg"
+                      ],
+                      "properties": {
+                        "point": {
+                          "description": "Where the hand grips this picture, in frame pixels from the top left.",
+                          "type": "array",
+                          "items": [
+                            {
+                              "minimum": 0,
+                              "maximum": 384,
+                              "type": "integer"
+                            },
+                            {
+                              "minimum": 0,
+                              "maximum": 384,
+                              "type": "integer"
+                            }
+                          ],
+                          "additionalItems": false,
+                          "minItems": 2,
+                          "maxItems": 2
+                        },
+                        "rest_deg": {
+                          "minimum": -180,
+                          "maximum": 180,
+                          "description": "The direction the picture points as drawn, clockwise degrees from right.",
+                          "type": "integer"
+                        }
+                      }
                     },
                     "stride": {
                       "additionalProperties": false,
@@ -25659,6 +25889,37 @@
                             "minItems": 2,
                             "maxItems": 2
                           }
+                        },
+                        "hand_tool": {
+                          "minItems": 1,
+                          "maxItems": 64,
+                          "description": "Completes the hand track for a work tool: one [clockwise angle in degrees from right, layer] per frame, paired with its hand point. Front or behind applies for the whole frame. Left out, no tool is drawn.",
+                          "type": "array",
+                          "items": {
+                            "type": "array",
+                            "items": [
+                              {
+                                "minimum": -180,
+                                "maximum": 180,
+                                "type": "integer"
+                              },
+                              {
+                                "anyOf": [
+                                  {
+                                    "const": "front",
+                                    "type": "string"
+                                  },
+                                  {
+                                    "const": "behind",
+                                    "type": "string"
+                                  }
+                                ]
+                              }
+                            ],
+                            "additionalItems": false,
+                            "minItems": 2,
+                            "maxItems": 2
+                          }
                         }
                       }
                     },
@@ -25835,6 +26096,25 @@
                           "maxItems": 2
                         }
                       }
+                    },
+                    "sign_pivot": {
+                      "description": "The pivot of an isolated, single-frame hanging board, in pixels from the frame’s top-left. For a painted sign, place the board as its own prop with an ID the painting does not claim. The post and arm belong to the fixed scenery. Left out for a fixed picture.",
+                      "type": "array",
+                      "items": [
+                        {
+                          "minimum": 0,
+                          "maximum": 384,
+                          "type": "integer"
+                        },
+                        {
+                          "minimum": 0,
+                          "maximum": 384,
+                          "type": "integer"
+                        }
+                      ],
+                      "additionalItems": false,
+                      "minItems": 2,
+                      "maxItems": 2
                     },
                     "emitters": {
                       "minItems": 1,
@@ -26147,17 +26427,17 @@
                 "type": "string"
               },
               "size": {
-                "description": "The cells one unit takes in the bag, [columns, rows] (DECISIONS.md, 2026-12-09). 1 x 1 when left out; only a 1 x 1 thing stacks. No larger than the smallest bag grid, 4 x 3.",
+                "description": "The small cells one unit takes in the bag, [columns, rows] (DECISIONS.md, 2026-12-09, 2026-12-19). 2 x 2 when left out; a thing that fits in 2 x 2 stacks, ten to a footprint. No larger than the bare bag, 8 x 6.",
                 "type": "array",
                 "items": [
                   {
                     "minimum": 1,
-                    "maximum": 4,
+                    "maximum": 8,
                     "type": "integer"
                   },
                   {
                     "minimum": 1,
-                    "maximum": 3,
+                    "maximum": 6,
                     "type": "integer"
                   }
                 ],
@@ -26492,7 +26772,7 @@
                     "type": "string"
                   },
                   "grid": {
-                    "description": "A bag on the back: its grid in cells, [columns, rows], instead of the hands' `bag_grid`. Only a work piece on the back carries it (DECISIONS.md, 2026-10-23, 2026-12-09).",
+                    "description": "A bag on the back: its grid in small cells, [columns, rows], instead of the hands' `bag_grid`. Only a work piece on the back carries it (DECISIONS.md, 2026-10-23, 2026-12-09).",
                     "type": "array",
                     "items": [
                       {
@@ -27945,6 +28225,45 @@
                 }
               }
             },
+            "retired_fires": {
+              "maxItems": 50,
+              "description": "Fire props that left the map (DECISIONS.md, 2026-12-20): a logged `feed` on one of these ids is played again as it was, with the same wood spent and the same burn, so an opening or an account that fed it still replays. A live `feed` on it is refused (there is no fire there), and a retired id is never given to a new prop.",
+              "type": "array",
+              "items": {
+                "additionalProperties": false,
+                "type": "object",
+                "required": [
+                  "id",
+                  "x",
+                  "y",
+                  "last_content"
+                ],
+                "properties": {
+                  "id": {
+                    "pattern": "^[a-z0-9_-]+/[a-z0-9_-]+$",
+                    "maxLength": 80,
+                    "description": "Stable id \"creator/name\": lowercase letters, digits, \"_\" and \"-\". Never reused once merged.",
+                    "type": "string"
+                  },
+                  "x": {
+                    "minimum": 0,
+                    "maximum": 1023,
+                    "type": "integer"
+                  },
+                  "y": {
+                    "minimum": 0,
+                    "maximum": 1023,
+                    "type": "integer"
+                  },
+                  "last_content": {
+                    "minLength": 1,
+                    "maxLength": 40,
+                    "description": "The last release whose map had the fire as a prop, e.g. \"0.1.22\". Display only: the kernel never reads it.",
+                    "type": "string"
+                  }
+                }
+              }
+            },
             "stones": {
               "additionalProperties": false,
               "description": "Loose stones lying in the world (DECISIONS.md, 2026-11-22): where each lies until a player lifts it. A thrown stone goes back to the first spot a player has emptied. Absent: none. Spots are never props: a stone never changes the walk map.",
@@ -29180,6 +29499,12 @@
                     "maxLength": 40,
                     "type": "string"
                   },
+                  "description": {
+                    "minLength": 1,
+                    "maxLength": 160,
+                    "description": "A building's card words: one line a player reads when they press it, what is there now (never the past). The card shows the label as its name and no maker's name beyond the creator's own.",
+                    "type": "string"
+                  },
                   "danger": {
                     "minimum": 0,
                     "maximum": 9,
@@ -29426,17 +29751,17 @@
                 "type": "string"
               },
               "size": {
-                "description": "The cells one unit takes in the bag, [columns, rows] (DECISIONS.md, 2026-12-09). 1 x 1 when left out; only a 1 x 1 thing stacks. No larger than the smallest bag grid, 4 x 3.",
+                "description": "The small cells one unit takes in the bag, [columns, rows] (DECISIONS.md, 2026-12-09, 2026-12-19). 2 x 2 when left out; a thing that fits in 2 x 2 stacks, ten to a footprint. No larger than the bare bag, 8 x 6.",
                 "type": "array",
                 "items": [
                   {
                     "minimum": 1,
-                    "maximum": 4,
+                    "maximum": 8,
                     "type": "integer"
                   },
                   {
                     "minimum": 1,
-                    "maximum": 3,
+                    "maximum": 6,
                     "type": "integer"
                   }
                 ],
@@ -29771,7 +30096,7 @@
                     "type": "string"
                   },
                   "grid": {
-                    "description": "A bag on the back: its grid in cells, [columns, rows], instead of the hands' `bag_grid`. Only a work piece on the back carries it (DECISIONS.md, 2026-10-23, 2026-12-09).",
+                    "description": "A bag on the back: its grid in small cells, [columns, rows], instead of the hands' `bag_grid`. Only a work piece on the back carries it (DECISIONS.md, 2026-10-23, 2026-12-09).",
                     "type": "array",
                     "items": [
                       {
@@ -30374,17 +30699,17 @@
                 "type": "string"
               },
               "size": {
-                "description": "The cells one unit takes in the bag, [columns, rows] (DECISIONS.md, 2026-12-09). 1 x 1 when left out; only a 1 x 1 thing stacks. No larger than the smallest bag grid, 4 x 3.",
+                "description": "The small cells one unit takes in the bag, [columns, rows] (DECISIONS.md, 2026-12-09, 2026-12-19). 2 x 2 when left out; a thing that fits in 2 x 2 stacks, ten to a footprint. No larger than the bare bag, 8 x 6.",
                 "type": "array",
                 "items": [
                   {
                     "minimum": 1,
-                    "maximum": 4,
+                    "maximum": 8,
                     "type": "integer"
                   },
                   {
                     "minimum": 1,
-                    "maximum": 3,
+                    "maximum": 6,
                     "type": "integer"
                   }
                 ],
@@ -30719,7 +31044,7 @@
                     "type": "string"
                   },
                   "grid": {
-                    "description": "A bag on the back: its grid in cells, [columns, rows], instead of the hands' `bag_grid`. Only a work piece on the back carries it (DECISIONS.md, 2026-10-23, 2026-12-09).",
+                    "description": "A bag on the back: its grid in small cells, [columns, rows], instead of the hands' `bag_grid`. Only a work piece on the back carries it (DECISIONS.md, 2026-10-23, 2026-12-09).",
                     "type": "array",
                     "items": [
                       {
@@ -31536,17 +31861,17 @@
                 "type": "string"
               },
               "size": {
-                "description": "The cells one unit takes in the bag, [columns, rows] (DECISIONS.md, 2026-12-09). 1 x 1 when left out; only a 1 x 1 thing stacks. No larger than the smallest bag grid, 4 x 3.",
+                "description": "The small cells one unit takes in the bag, [columns, rows] (DECISIONS.md, 2026-12-09, 2026-12-19). 2 x 2 when left out; a thing that fits in 2 x 2 stacks, ten to a footprint. No larger than the bare bag, 8 x 6.",
                 "type": "array",
                 "items": [
                   {
                     "minimum": 1,
-                    "maximum": 4,
+                    "maximum": 8,
                     "type": "integer"
                   },
                   {
                     "minimum": 1,
-                    "maximum": 3,
+                    "maximum": 6,
                     "type": "integer"
                   }
                 ],
@@ -31881,7 +32206,7 @@
                     "type": "string"
                   },
                   "grid": {
-                    "description": "A bag on the back: its grid in cells, [columns, rows], instead of the hands' `bag_grid`. Only a work piece on the back carries it (DECISIONS.md, 2026-10-23, 2026-12-09).",
+                    "description": "A bag on the back: its grid in small cells, [columns, rows], instead of the hands' `bag_grid`. Only a work piece on the back carries it (DECISIONS.md, 2026-10-23, 2026-12-09).",
                     "type": "array",
                     "items": [
                       {

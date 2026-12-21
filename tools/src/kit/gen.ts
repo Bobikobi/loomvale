@@ -95,6 +95,8 @@ export interface GenEntry extends ScatterEntry {
   anchor?: 'center' | 'bottom';
   /** The detail to spell out. The model draws as many pixels as it is given things to draw. */
   detail?: string;
+  /** Opt-in: name the drawing canvas in the prompt (a square of this many pixels, each art pixel a clean block of canvas/width) instead of saying "64 pixels wide", which Codex once took literally and saved a 64 x 64 file with a tenth of it drawn on. */
+  canvas?: number;
   /** Outside reference only: what the eye saw in the crop before any name was given (docs/art/PROP_FROM_REF.md, step 0a). */
   seen?: string;
   /** Outside reference only: who confirmed `seen` against the picture. */
@@ -107,6 +109,8 @@ export interface GenEntry extends ScatterEntry {
   style?: 'rich';
   /** PNG paths (repo root) attached after the reference as style examples; the prompt says to match their shading, hue shifts, texture and outline. */
   style_refs?: string[];
+  /** `false` for a sprite drawn with no dark outline, a flame or another piece that gives light (the owner, 21.12: a flame has no dark outline); left out, a sprite is drawn with one. A tile never has one. */
+  outline?: boolean;
   /** What the picture shows, recorded on its draft (docs/art/REUSE.md, "Tags"): a body (`human`, `elf`, a creature id) or an object id; with `verb` (`walk`, `still`...) and `view` (`front`, `back`, `side`, `three-quarter`, `top`, `none`). Left out, the tagger reads what the name says. */
   subject?: string;
   verb?: string;
@@ -191,6 +195,11 @@ export function parseSpec(text: string): GenEntry[] {
     }
     if (entry.anchor !== undefined && entry.anchor !== 'center' && entry.anchor !== 'bottom') throw new Error(`${where}.anchor must be center or bottom`);
     if (entry.detail !== undefined && typeof entry.detail !== 'string') throw new Error(`${where}.detail must be text`);
+    if (entry.canvas !== undefined) {
+      if (typeof entry.canvas !== 'number' || !Number.isInteger(entry.canvas) || entry.canvas <= 0 || entry.canvas > 4096) throw new Error(`${where}.canvas must be a whole number of pixels up to 4096`);
+      if (entry.canvas % (entry.width as number) !== 0 || entry.canvas % (entry.height as number) !== 0) throw new Error(`${where}.canvas must be a multiple of width and height, so each art pixel is a whole block`);
+      if (entry.kind === 'tile') throw new Error(`${where}.canvas is for sprites: a tile fills its square edge to edge`);
+    }
     for (const tag of ['subject', 'verb', 'view'] as const) {
       if (entry[tag] !== undefined && (typeof entry[tag] !== 'string' || entry[tag] === '')) throw new Error(`${where}.${tag} must be a word`);
     }
@@ -207,6 +216,8 @@ export function parseSpec(text: string): GenEntry[] {
     }
     if (entry.notes !== undefined && (!Array.isArray(entry.notes) || entry.notes.some((n) => typeof n !== 'string' || n.trim() === ''))) throw new Error(`${where}.notes must be a list of non-empty text clauses`);
     if (entry.style_refs !== undefined && (!Array.isArray(entry.style_refs) || entry.style_refs.some((p) => typeof p !== 'string' || extname(p) !== '.png'))) throw new Error(`${where}.style_refs must be PNG paths`);
+    if (entry.outline !== undefined && typeof entry.outline !== 'boolean') throw new Error(`${where}.outline must be true or false`);
+    if (entry.outline !== undefined && entry.kind === 'tile') throw new Error(`${where}.outline is for sprites: a tile never has one`);
     if (isOutsideReference(entry.ref)) {
       if (typeof entry.seen !== 'string' || entry.seen.trim() === '') throw new Error(`${where}.seen must say what the eye saw in the outside reference, confirmed before any name (docs/art/PROP_FROM_REF.md step 0a)`);
       if (typeof entry.confirmed_by !== 'string' || entry.confirmed_by.trim() === '') throw new Error(`${where}.confirmed_by must name who confirmed "seen" against the picture (step 0a)`);
@@ -258,7 +269,16 @@ export function buildPrompt(entry: GenEntry, reference: Raster, file: string): s
   const detail = spelled === undefined ? '' : `, with ${spelled}`;
   const kindLine = entry.kind === 'tile'
     ? `No outline: it is a ground texture that fills the whole ${grid} square edge to edge, centered on the magenta. Its left edge continues its right edge and its top continues its bottom, so it repeats without a seam.`
-    : 'Thick dark navy outline one pixel wide.';
+    : entry.outline === false
+      ? 'No outline: the edges of the drawing meet the magenta directly, with no dark line around the shape or inside it.'
+      : 'Thick dark navy outline one pixel wide.';
+  const block = entry.canvas === undefined ? 0 : Math.round(entry.canvas / entry.width);
+  const sizeWords = entry.canvas === undefined
+    ? `${entry.width} pixels wide and ${entry.height} pixels tall`
+    : `on a canvas of ${entry.canvas} x ${entry.canvas} pixels, each art pixel a clean block of ${block} x ${block} canvas pixels, the object filling about four fifths of the canvas`;
+  const pixelWords = entry.canvas === undefined
+    ? `each one about 1/${entry.width} of the drawing's width: draw no smaller pixels than that.`
+    : `each one a block of ${block} x ${block} canvas pixels: draw no smaller pixels than that.`;
   const outside = isOutsideReference(entry.ref);
   const palette = entry.palette === 'restyle'
     ? 'its colours restyled into our limited palette ramps, the nearest ramps rather than the original hues'
@@ -268,15 +288,15 @@ export function buildPrompt(entry: GenEntry, reference: Raster, file: string): s
       ? `Use your image generation tool. The attached image is a reference from outside our game: ${entry.what}, ${reference.width}x${reference.height} pixels, seen as: ${(entry.seen ?? '').trim()}. It is shown enlarged on magenta.`
       : `Use your image generation tool. The attached image is a reference: ${entry.what}, ${reference.width}x${reference.height} pixels, from our top-down pixel-art game, shown enlarged on magenta.`,
     outside
-      ? `Generate a NEW image of a ${entry.what} in the style of our top-down pixel-art game: the same object, shape and proportions, not a copy of the picture, top-down three-quarter view, ${palette}, drawn as pixel art ${entry.width} pixels wide and ${entry.height} pixels tall${detail}.`
-      : `Generate a NEW image of the same ${entry.what} - same design, same colors, same top-down three-quarter view - redrawn as pixel art ${entry.width} pixels wide and ${entry.height} pixels tall, far more pixels than the reference${detail}.`,
-    `Every pixel stays a crisp square of one flat color, no anti-aliasing, each one about 1/${entry.width} of the drawing's width: draw no smaller pixels than that.`,
+      ? `Generate a NEW image of a ${entry.what} in the style of our top-down pixel-art game: the same object, shape and proportions, not a copy of the picture, top-down three-quarter view, ${palette}, drawn as pixel art ${sizeWords}${detail}.`
+      : `Generate a NEW image of the same ${entry.what} - same design, same colors, same top-down three-quarter view - redrawn as pixel art ${sizeWords}, far more pixels than the reference${detail}.`,
+    `Every pixel stays a crisp square of one flat color, no anti-aliasing, ${pixelWords}`,
     kindLine,
-    `Painterly pixel art: every surface shifts hue as it turns from light to shadow (warm lights, cool darks), with ambient light and colour bounced from neighbouring parts, visible material texture (wood grain, stone pores, cloth weave) drawn in pixels${entry.kind === 'tile' ? '' : ', and an outline whose colour follows the surface it borders rather than one flat dark line'}. Rich colour, as many shades as the object needs. Solid flat pure magenta #FF00FF background around it, no text, no shadow, no extra objects.`,
+    `Painterly pixel art: every surface shifts hue as it turns from light to shadow (warm lights, cool darks), with ambient light and colour bounced from neighbouring parts, visible material texture (wood grain, stone pores, cloth weave) drawn in pixels${entry.kind === 'tile' || entry.outline === false ? '' : ', and an outline whose colour follows the surface it borders rather than one flat dark line'}. Rich colour, as many shades as the object needs. Solid flat pure magenta #FF00FF background around it, no text, no shadow, no extra objects.`,
     (entry.style_refs ?? []).length > 0
-      ? `The ${entry.style_refs?.length === 1 ? 'other attached image shows' : 'other attached images show'} the drawing style to match: the same shading depth, hue shifts, texture and outline treatment.`
+      ? `The ${entry.style_refs?.length === 1 ? 'other attached image shows' : 'other attached images show'} the drawing style to match: the same shading depth, hue shifts, texture${entry.outline === false ? ', but not their outline: this drawing has none' : ' and outline treatment'}.`
       : '',
-    `The ${grid} drawing fills most of the image.`,
+    entry.canvas === undefined ? `The ${grid} drawing fills most of the image.` : '',
     `Do not process the image with code afterwards; just generate it and save it as ${file} in the current directory.`,
   ].join(' ');
 }
@@ -649,8 +669,8 @@ function generateOne(entry: GenEntry, options: Options, version: string, earlier
         width: entry.width, height: entry.height, anchor: entry.anchor ?? 'center',
         palette: importPalette(entry), dither: true,
       });
-      // the owner's decision of 23.10 (PR #305): every rich sprite carries the one-pixel ink edge
-      writeFileSync(outPath, entry.style === 'rich' ? applyInk(result.png, entry.width) : result.png);
+      // the owner's decision of 23.10 (PR #305): every rich sprite carries the one-pixel ink edge, but a flame (outline false) none (the owner, 21.12)
+      writeFileSync(outPath, inkEdged(entry) ? applyInk(result.png, entry.width) : result.png);
       // its normal map beside it, the same generator the kit's covered sprites carry (normals.ts), so the gallery shows the depth it will have
       writeNormalBeside(outPath, entry.width, entry.height);
       line.grid = result.grid;
@@ -666,6 +686,11 @@ function generateOne(entry: GenEntry, options: Options, version: string, earlier
     line.error = `import: ${(error as Error).message}`;
   }
   return line;
+}
+
+/** Whether the import draws the one-pixel ink edge round the sprite: every rich sprite (23.10, PR #305) but one asked for no outline (a flame, the owner 21.12). */
+export function inkEdged(entry: Pick<GenEntry, 'style' | 'outline'>): boolean {
+  return entry.style === 'rich' && entry.outline !== false;
 }
 
 /** The shared ramps an entry imports in: the ones it names, else every shared ramp for a sprite, none for a tile (a ground tile keeps to its own ramp, STYLE section 9). */

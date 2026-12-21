@@ -1,0 +1,81 @@
+// Makes the real opening of kernel 0.52.0 (the last kernel before the bag's cells were halved), in which the bag fills and a
+// pickup is cut short, twice: once as a phone plays it (the opening log a phone uploads) and once through a 0.52.0 server
+// (the account's books: the stored record, the action log, the gold ledger). Run in the worktree at commit ae0059a55.
+// A made-up seed and name; no player's data.
+import { writeFileSync } from 'node:fs';
+import { execSync } from 'node:child_process';
+import type { IncomingMessage, Server } from 'node:http';
+import { usedWith, bagGrid, KERNEL_VERSION, newState, publicState, type Action } from '../kernel/src/index';
+import { loadBundle } from '../tools/test/helpers/world';
+import { LocalPhone, MemoryStore, PLAYER, SEED, STARTS, Wire, playOpening } from '../server/test/support/phone';
+import { createGameApi, listen } from '../server/src/index';
+
+const OUT = process.argv[2]!;
+const bundle = loadBundle() as any;
+
+async function scenario(phone: LocalPhone | Wire, rowsOf: () => number): Promise<Record<string, unknown>> {
+  const st = () => phone.state as any;
+  const used = () => usedWith(bundle, st(), {});
+  const notes: Record<string, unknown> = {};
+  await playOpening(phone, STARTS[2]);
+
+// 1. fill the bag: one node of each kind, nearest first, until the old 4 x 3 grid is full
+const at0 = st().player.at as [number, number];
+const bySource: Record<string, [string, number][]> = {};
+for (const [id, inst] of Object.entries<any>(bundle.instances)) {
+  if (inst.kind !== 'resource') continue;
+  (bySource[inst.source] ??= []).push([id, Math.abs(inst.x - at0[0]) + Math.abs(inst.y - at0[1])]);
+}
+const list = Object.entries(bySource).map(([src, v]) => [src, v.sort((a, b) => a[1] - b[1])] as const).sort((a, b) => a[1][0][1] - b[1][0][1]);
+for (const [, v] of list) {
+  if (used() >= 12) break;
+  try { await phone.gather(v[0][0]); } catch { /* a refused step is not logged; the next kind */ }
+}
+notes.fullAfterRow = rowsOf();
+notes.grid = bagGrid(bundle, st());
+notes.cellsUsedWhenFull = used();
+notes.bagWhenFull = structuredClone(st().player.bag);
+
+// 2. a pickup cut short: put 3 berries down here, gather berries back to 8, walk back, pick the pile up: 2 fit, 1 stays
+const T = [...st().player.at] as [number, number];
+await phone.act({ t: 'drop', item: 'core/berry', qty: 3, at: st().player.at } as Action);
+const bushes = (bySource['core/berry-bushes'] ?? []).map(([id]) => id);
+for (const id of bushes) {
+  if ((st().player.bag['core/berry'] ?? 0) >= 8) break;
+  try { await phone.gather(id); } catch { /* full */ }
+}
+notes.berriesBeforePickup = st().player.bag['core/berry'] ?? 0;
+await phone.walkNear({ x: T[0], y: T[1], w: 1, h: 1 });
+if (st().player.at[0] !== T[0] || st().player.at[1] !== T[1]) await phone.walk([[...st().player.at] as [number, number], T]);
+if (st().player.at[0] !== T[0] || st().player.at[1] !== T[1]) throw new Error(`not back on ${T}: ${st().player.at}`);
+const pileBefore = st().player.ground?.[`${T[0]},${T[1]}`]?.['core/berry'] ?? 0;
+const events = await phone.act({ t: 'pickup', item: 'core/berry', at: st().player.at } as Action);
+notes.cutShortRow = rowsOf();
+notes.pileBefore = pileBefore;
+notes.pileLeft = st().player.ground?.[`${T[0]},${T[1]}`]?.['core/berry'] ?? 0;
+notes.berriesAfterPickup = st().player.bag['core/berry'] ?? 0;
+notes.pickupEvents = events;
+  return notes;
+}
+
+const phone = new LocalPhone(bundle, SEED);
+const phoneNotes = await scenario(phone, () => phone.log.length);
+
+const clock = { now: 1_000_000 };
+const store = new MemoryStore(bundle, newState(bundle, SEED), clock.now);
+const server: Server = createGameApi({ bundle, store, now: () => clock.now, resolvePlayerId: async (r: IncomingMessage) => (r.headers.authorization === 'Bearer test' ? PLAYER : undefined) });
+const address = await listen(server, 0);
+const wire = new Wire(bundle, `http://127.0.0.1:${address.port}`, publicState(store.record.state), clock);
+const wireNotes = await scenario(wire, () => store.actionLog.length);
+await new Promise<void>((res) => server.close(() => res()));
+
+const commit = execSync('git rev-parse --short=9 HEAD').toString().trim();
+const upload = phone.upload();
+writeFileSync(OUT, JSON.stringify({
+  madeBy: `kernel ${KERNEL_VERSION}, commit ${commit} (before the bag's cells were halved), run by make-fixture.ts of public #1255 (the phone's own kernel for "phone", a 0.52.0 server's API for "account"); the seed and the name are made up, no player's data`,
+  phoneNotes,
+  accountNotes: wireNotes,
+  phone: { seed: upload.seed, log: upload.log, state: upload.state },
+  account: { seed: SEED, record: store.record, actionLog: store.actionLog, goldLedger: store.goldLedger },
+}, null, 1) + '\n');
+console.log(JSON.stringify(phoneNotes), JSON.stringify(wireNotes), 'phone rows', upload.log.length, 'account rows', store.actionLog.length, 'ledger', store.goldLedger.length);

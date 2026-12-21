@@ -29,13 +29,13 @@
       {
         "kind": "find",
         "item": "core/maru-coin",
-        "clue": "Maru's coin, from under the lantern the stone names."
+        "clue": "Maru's pouch, from under the lantern the stone names: a coin, and a key on a cord, for him."
       }
     ],
     "talk": {
       "done": [
-        "My coin, home at last. Take my mother's way with tea.",
-        "Here, the key to my house. My door is open to you.",
+        "My coin, home at last, and my key with it. Take my mother's way with tea.",
+        "I buried both the day the bells first rang. My door stayed shut. Open it.",
         "They say the broken arch shows a way after dark. I never went to look."
       ]
     },

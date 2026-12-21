@@ -19,12 +19,6 @@
       "source": "content/core/restores/old-bridge.json:25"
     },
     {
-      "id": "river_fish",
-      "what": "single silver river trout, wet and cold",
-      "class": "pickup",
-      "source": "content/core/resources/river-fish.json:10"
-    },
-    {
       "id": "reed_bundle",
       "what": "tied bundle of tall green reeds with brown tips",
       "class": "pickup",
@@ -55,30 +49,6 @@
       "source": "content/core/resources/river-fish.json"
     },
     {
-      "id": "reed_cord",
-      "what": "coil of twisted pale reed cord with a loose end",
-      "class": "pickup",
-      "source": "content/core/recipes/reed-cord.json:10"
-    },
-    {
-      "id": "stone_flakes",
-      "what": "small heap of sharp pale knapped flint flakes",
-      "class": "pickup",
-      "source": "content/core/recipes/stone-flakes.json:10"
-    },
-    {
-      "id": "fishing_rod",
-      "what": "thin bent branch rod with line and small hook",
-      "class": "pickup",
-      "source": "content/core/recipes/fishing-rod.json:10"
-    },
-    {
-      "id": "grilled_fish",
-      "what": "whole fish on a stick with crisp charred skin",
-      "class": "pickup",
-      "source": "content/core/recipes/grilled-fish.json:10"
-    },
-    {
       "id": "house_key",
       "what": "plain iron key on a worn cord loop",
       "class": "pickup",
@@ -95,36 +65,6 @@
       "what": "pair of thin-soled strapped sandals, one reed-woven",
       "class": "pickup",
       "source": "content/core/items/outfits.json:90"
-    },
-    {
-      "id": "herb_pouch",
-      "what": "small drawstring pouch with a herb sprig poking out",
-      "class": "pickup",
-      "source": "content/core/items/outfits.json:105"
-    },
-    {
-      "id": "woven_mat",
-      "what": "flat square mat of tightly woven reed cord",
-      "class": "pickup",
-      "source": "content/core/recipes/woven-mat.json:10"
-    },
-    {
-      "id": "dyed_cord",
-      "what": "coil of berry-purple dyed cord with a knot",
-      "class": "pickup",
-      "source": "content/core/templates/dye-cord.json:10"
-    },
-    {
-      "id": "stone_blade",
-      "what": "long ground flake bound to a wooden grip",
-      "class": "pickup",
-      "source": "content/core/recipes/stone-blade.json:10"
-    },
-    {
-      "id": "whole_bowl",
-      "what": "intact blue and white glazed bowl, no crack",
-      "class": "pickup",
-      "source": "content/core/treasures/ruins-hall.json:10"
     },
     {
       "id": "note_stake",
@@ -175,34 +115,10 @@
       "source": "content/core/items/outfits.json:70"
     },
     {
-      "id": "rust_pick",
-      "what": "old rusted pickaxe with a cracked wooden haft",
-      "class": "pickup",
-      "source": "content/core/items/outfits.json:125"
-    },
-    {
-      "id": "work_hammer",
-      "what": "big hammer with a worn haft and heavy iron head",
-      "class": "pickup",
-      "source": "content/core/items/outfits.json:31"
-    },
-    {
-      "id": "remnant_amulet",
-      "what": "old bronze amulet on a cord, one worn letter",
-      "class": "pickup",
-      "source": "content/core/items/outfits.json:149"
-    },
-    {
       "id": "animal_hide",
       "what": "scraped pale animal pelt, folded, with a furred edge",
       "class": "pickup",
       "source": "content/core/items/goods.json:57"
-    },
-    {
-      "id": "raw_meat",
-      "what": "slab of raw red meat with a small bone",
-      "class": "pickup",
-      "source": "content/core/items/goods.json:79"
     },
     {
       "id": "small_bones",
@@ -215,12 +131,6 @@
       "what": "bundle of pale tendon strands tied with a knot",
       "class": "pickup",
       "source": "content/core/items/goods.json:115"
-    },
-    {
-      "id": "wolf_fang",
-      "what": "single long curved off-white wolf fang, root intact",
-      "class": "pickup",
-      "source": "content/core/items/goods.json:137"
     },
     {
       "id": "bird_feather",

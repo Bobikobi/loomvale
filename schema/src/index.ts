@@ -245,7 +245,7 @@ export const Wear = Type.Object(
     grid: Type.Optional(
       Type.Tuple([Int(1, 12), Int(1, 12)], {
         description:
-          'A bag on the back: its grid in cells, [columns, rows], instead of the hands\' `bag_grid`. Only a work piece on the back carries it (DECISIONS.md, 2026-10-23, 2026-12-09).',
+          'A bag on the back: its grid in small cells, [columns, rows], instead of the hands\' `bag_grid`. Only a work piece on the back carries it (DECISIONS.md, 2026-10-23, 2026-12-09).',
       }),
     ),
     load_bonus: Type.Optional(
@@ -314,9 +314,9 @@ export const ItemDef = Type.Object(
     ),
     sprite: SpriteRef,
     size: Type.Optional(
-      Type.Tuple([Int(1, 4), Int(1, 3)], {
+      Type.Tuple([Int(1, 8), Int(1, 6)], {
         description:
-          'The cells one unit takes in the bag, [columns, rows] (DECISIONS.md, 2026-12-09). 1 x 1 when left out; only a 1 x 1 thing stacks. No larger than the smallest bag grid, 4 x 3.',
+          'The small cells one unit takes in the bag, [columns, rows] (DECISIONS.md, 2026-12-09, 2026-12-19). 2 x 2 when left out; a thing that fits in 2 x 2 stacks, ten to a footprint. No larger than the bare bag, 8 x 6.',
       }),
     ),
     weight: Int(
@@ -520,11 +520,18 @@ export const SearchBody = Type.Object(
   {
     rows: Type.Array(SearchRow, { minItems: 1, maxItems: 8 }),
     place: Type.Object(
-      { prop: Id },
+      {
+        prop: Type.Optional({ ...Id, description: 'The map prop (its `id`) that can be searched. Exactly one of `prop` and `home` is given.' }),
+        home: Type.Optional({
+          ...Id,
+          description:
+            'The character (an npc id) whose home holds the searchable, a desk inside the room: it is searched from the step of that home\'s door while the home\'s `when` holds, never from outside or without the key. Exactly one of `prop` and `home` is given. A later `room` or `floor` beside it says which room of the home (DECISIONS 2026-12-21).',
+        }),
+      },
       {
         additionalProperties: false,
         description:
-          'The map prop (its `id`) that can be searched: pressing A beside it opens a window of what is inside. Nothing is put into it; it refills once a day at dawn (docs/design/SEARCH.md).',
+          'Where it hangs: a map prop (its `id`) or a character\'s home. Pressing A beside the prop, or at the thing inside the home, opens a window of what is inside. Nothing is put into it; it refills once a day at dawn (docs/design/SEARCH.md).',
       },
     ),
   },
@@ -650,6 +657,9 @@ export const Remark = Type.Object(
   },
 );
 
+/** The rooms a home door leads to (DECISIONS 2026-12-21, the owner on Maru's house): one per size and look of a house; `cottage` is the first. */
+export const HOME_ROOMS = ['cottage'] as const;
+
 export const NpcBody = Type.Object(
   {
     name: Name,
@@ -686,6 +696,26 @@ export const NpcBody = Type.Object(
       ),
     ),
     shop: Type.Optional(Id),
+    home: Type.Optional(
+      Type.Object(
+        {
+          room: Type.Union(
+            HOME_ROOMS.map((r) => Type.Literal(r)),
+            { description: 'The room behind the door: one room per size and look of a house, shared by every house of that size and look.' },
+          ),
+          door: Type.Tuple([Int(0, 1023), Int(0, 1023)], {
+            description: 'The tile of the door, [x, y]: a solid house tile, entered from the tile below it (the step) by pushing up. It is the house\'s door and not the character\'s place: the character stands beside the step.',
+          }),
+          when: Type.Optional(When),
+          locked: Type.Optional(Type.String({ minLength: 1, maxLength: 60, description: 'The one line told at the door while `when` does not hold. Left out: "It is locked."' })),
+        },
+        {
+          additionalProperties: false,
+          description:
+            'The character\'s house, a room the player walks into (DECISIONS 2026-12-21). The door opens while `when` holds (left out: always), by the key a quest gave, for one. It has no keeper behind a counter: the room is the player\'s.',
+        },
+      ),
+    ),
   },
   { additionalProperties: false },
 );
@@ -1072,7 +1102,7 @@ export const CampBody = Type.Object(
     tier: Type.Optional(
       Int(1, 20, 'Tier of the station this part provides, 1 when left out. A recipe needs a station of at least its own tier.'),
     ),
-    bag_rows: Type.Optional(Int(1, 4, 'Rows this part adds to the bag grid (DECISIONS.md, 2026-12-09), a storage chest.')),
+    bag_rows: Type.Optional(Int(1, 8, 'Small rows this part adds to the bag grid (DECISIONS.md, 2026-12-09, 2026-12-19), a storage chest.')),
     upgrades: Type.Optional({
       ...Id,
       description:
@@ -1746,6 +1776,11 @@ export const ParamsBody = Type.Object(
         warn_min: { ...Bounded, description: 'Game minutes before a burning fire goes out when its warning is shown.' },
         safe_tiles: { ...Bounded, description: "How far from the player's own fire, in tiles, the ground is safe while it burns: 1 is its tile and the ring around it (G30)." },
         burn_pct_per_d: { ...Bounded, description: "How much faster a log of the player's own fire burns for each step of the area's danger d, in percent (G30, G48)." },
+        touch_full_ms: Type.Optional({
+          ...Bounded,
+          properties: { ...Bounded.properties, value: Type.Integer({ minimum: 1 }) },
+          description: 'Game milliseconds of continuous contact with a flame that take a full health bar (G32).',
+        }),
         flicker: Type.Optional(
           Type.Object(
             {
@@ -1817,14 +1852,14 @@ export const ParamsBody = Type.Object(
     ),
     bag_grid: Type.Object(
       {
-        columns: { ...Bounded, description: 'Columns of the grid with nothing on the back: hands and belt (DECISIONS.md, 2026-10-23, 2026-12-09).' },
+        columns: { ...Bounded, description: 'Small columns of the grid with nothing on the back: hands and belt (DECISIONS.md, 2026-10-23, 2026-12-09, 2026-12-19).' },
         rows: { ...Bounded, description: 'Rows of that grid. A bag on the back gives its own `wear.grid` instead.' },
       },
       { additionalProperties: false },
     ),
     place_stack: {
       ...Bounded,
-      description: 'Things of one kind that share one cell: a cell holds a stack of up to this many (DECISIONS.md, 2026-10-23). Weight still counts every unit.',
+      description: 'Things of one kind that share one footprint (a thing that fits in 2 x 2 small cells stacks): a stack holds up to this many (DECISIONS.md, 2026-10-23, 2026-12-19). Weight still counts every unit.',
     },
     load: Type.Object(
       {
@@ -2099,6 +2134,13 @@ export const ClipBody = Type.Object(
           'Where the drawn hand is in each frame, one point a frame from the first, in pixels of the frame (the same grid as `anchor`): the hand that throws, or the middle between the two hands that push or hold a stone. What a thing the figure holds is laid at the point of the frame that shows, and glides in a straight line to the next frame\'s point, so it follows the hand from the first frame to the one that lets it go. Points run from the first frame on, as many as the clip needs the hand for (never more than its frames). Left out, the clip has no hand to hold anything by.',
       }),
     ),
+    hand_tool: Type.Optional(
+      Type.Array(Type.Tuple([Int(-180, 180), Type.Union([Type.Literal('front'), Type.Literal('behind')])]), {
+        minItems: 1,
+        maxItems: 64,
+        description: 'Completes the hand track for a work tool: one [clockwise angle in degrees from right, layer] per frame, paired with its hand point. Front or behind applies for the whole frame. Left out, no tool is drawn.',
+      }),
+    ),
   },
   { additionalProperties: false },
 );
@@ -2159,7 +2201,7 @@ export const KitBody = Type.Object(
     ),
     ramps: Type.Optional(
       Type.Array(RampBody, {
-        maxItems: 24,
+        maxItems: 96,
         description:
           'The ramps this kit draws with (ART_SYSTEM section 3). A sprite that names none uses the core palette only, so every kit written before this field stays valid.',
       }),
@@ -2184,7 +2226,7 @@ export const KitBody = Type.Object(
           ramps: Type.Optional(
             Type.Array(Type.String({ pattern: '^[a-z0-9][a-z0-9-]*$', maxLength: 32 }), {
               minItems: 1,
-              maxItems: 4,
+              maxItems: 8,
               description:
                 'The ramps of this kit the sprite draws in, in order. The outline is the one-pixel ink line #1b1a2e on every sprite, whatever the ramps. A sprite that names none uses the core palette only.',
             }),
@@ -2195,6 +2237,10 @@ export const KitBody = Type.Object(
                 'Art pixels per tile side: 1 means 16 per tile (the 16x16 grid, the default), 4 means 64 per tile (the 64x64 grid, the standard for new art). The size rules of w and h follow it.',
             }),
           ),
+          grip: Type.Optional(Type.Object({
+            point: Type.Tuple([Int(0, 384), Int(0, 384)], { description: 'Where the hand grips this picture, in frame pixels from the top left.' }),
+            rest_deg: Int(-180, 180, 'The direction the picture points as drawn, clockwise degrees from right.'),
+          }, { additionalProperties: false })),
           stride: Type.Optional(
             Type.Object(
               {
@@ -2216,6 +2262,11 @@ export const KitBody = Type.Object(
           ),
           clip: Type.Optional(ClipBody),
           creature_clip: Type.Optional(CreatureClipBody),
+          sign_pivot: Type.Optional(
+            Type.Tuple([Int(0, 384), Int(0, 384)], {
+              description: 'The pivot of an isolated, single-frame hanging board, in pixels from the frame’s top-left. For a painted sign, place the board as its own prop with an ID the painting does not claim. The post and arm belong to the fixed scenery. Left out for a fixed picture.',
+            }),
+          ),
           emitters: Type.Optional(
             Type.Array(
               Type.Object(
@@ -2273,6 +2324,13 @@ const Slot = Type.Object(
     h: Int(1, 64),
     tag: Type.Optional(TileTag),
     label: Type.Optional(Name),
+    description: Type.Optional(
+      Type.String({
+        minLength: 1,
+        maxLength: 160,
+        description: "A building's card words: one line a player reads when they press it, what is there now (never the past). The card shows the label as its name and no maker's name beyond the creator's own.",
+      }),
+    ),
     danger: Type.Optional(
       Int(0, 9, "The area's danger level d (G64, CR-38): 0 in the town and upward with the walk from it. Only an `area` slot carries it; ground in no area stays at 1. The world shows it (tracks, bones, thicker mist), the screen never does."),
     ),
@@ -2867,6 +2925,24 @@ export const MapBody = Type.Object(
         {
           additionalProperties: false,
           description: 'Ambient life for the client to draw behind ?rich= motion (no client draws it yet): kinds, and the spots where each sits until the player comes close. A spot may carry a rank, a shape, a count, affixes, a leader and a route (the generator\'s axes, DECISIONS 2026-11-08); left out, it is a regular spot of the kind\'s own group class. A kind with "hunt" is the kernel\'s too: it dresses its carcasses and the value table prices its goods, with its spots as the source\'s capacity (HUNTING sections 5-9). A kind with "behaviour" carries its character as content, the fields the wild reads (CREATURE_BEHAVIOUR sections 1 and 5.1); its spots are its anchors, a den\'s mouth for a kind that sleeps in a den (HUNT_FAMILIES section 3.1).',
+        },
+      ),
+    ),
+    retired_fires: Type.Optional(
+      Type.Array(
+        Type.Object(
+          {
+            id: Id,
+            x: Int(0, 1023),
+            y: Int(0, 1023),
+            last_content: Type.String({ minLength: 1, maxLength: 40, description: 'The last release whose map had the fire as a prop, e.g. "0.1.22". Display only: the kernel never reads it.' }),
+          },
+          { additionalProperties: false },
+        ),
+        {
+          maxItems: 50,
+          description:
+            'Fire props that left the map (DECISIONS.md, 2026-12-20): a logged `feed` on one of these ids is played again as it was, with the same wood spent and the same burn, so an opening or an account that fed it still replays. A live `feed` on it is refused (there is no fire there), and a retired id is never given to a new prop.',
         },
       ),
     ),

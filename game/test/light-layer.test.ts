@@ -4,7 +4,7 @@ vi.mock('phaser', () => ({ BlendModes: { NORMAL: 0, MULTIPLY: 'MULTIPLY', ADD: '
 
 import { LightLayer, NIGHT_THICK } from '../src/light-layer';
 import { planeTint } from '../src/cast-layer';
-import { HEAD_GLOW, headGlowPct, poolColour, tableOf, type LightKey } from '../src/light';
+import { HEAD_GLOW, headGlowEnd, headGlowPct, poolColour, tableOf, type LightKey } from '../src/light';
 import { SQUASH } from '../src/ring';
 
 /** a render texture that keeps the commands since its last clear/fill (what it holds), and counts its renders */
@@ -22,6 +22,8 @@ class Rec {
   setBlendMode() { return this; }
   setScale() { return this; }
   setVisible(v: boolean) { this.visible = v; return this; }
+  crop: number[] | undefined;
+  setCrop(...c: number[]) { this.crop = c; return this; }
   setPosition(x: number, y: number) { this.x = x; this.y = y; return this; }
   resize(w: number, h: number) { this.w = w; this.h = h; this.cmds = []; this.held = []; return this; }
   clear() { this.cmds = []; return this; }
@@ -180,5 +182,64 @@ describe('the night sun\'s gate is the pool\'s reach at the camera\'s slant (tra
     expect(n.layer.nightSun(420, 90 + 0.9 * 24 * SQUASH, 1350, 0.3)).toBeDefined();
     expect(n.layer.nightSun(420 + 0.9 * 24, 90, 1350, 0.3)).toBeDefined();
     expect(n.layer.nightSun(420, 90 + 0.6 * 24, 1350, 0.3)).toBeUndefined();
+  });
+});
+
+describe('on a painted land the added light is drawn only where light lies (speed, public #1397)', () => {
+  const view = { x: 100, y: 50, width: 844, height: 390, right: 944, bottom: 440 } as never;
+  function painted(whole = false) {
+    const sc = scene();
+    const layer = new LightLayer(sc as never, keys, { floor: 0.2 }, { shade: 1, pools: 2 });
+    layer.whole = whole;
+    const [, pools, heads] = sc.rts as [Rec, Rec, Rec];
+    return { layer, pools, heads };
+  }
+  /** every stamp the heads' picture holds, as the texels it can touch: one smooth glow is drawn about its texel */
+  const inside = (heads: Rec) => {
+    const [x, y, w, h] = heads.crop as [number, number, number, number];
+    const reach = Math.ceil(headGlowEnd()) + 2;
+    for (const cmd of heads.held) {
+      const [, sx, sy] = cmd.split(' ').map(Number) as [number, number, number];
+      expect(x).toBeLessThanOrEqual(Math.max(0, sx - reach));
+      expect(y).toBeLessThanOrEqual(Math.max(0, sy - reach));
+      expect(x + w).toBeGreaterThanOrEqual(Math.min(heads.w, sx + reach + 1));
+      expect(y + h).toBeGreaterThanOrEqual(Math.min(heads.h, sy + reach + 1));
+    }
+  };
+
+  test('a camp fire and lamps whose ground the night pool lights lay nothing in the pools, so that picture is neither made nor drawn', () => {
+    const n = painted();
+    n.layer.add({ kind: 'fire', x: 200, y: 150, ground: false });
+    n.layer.add({ kind: 'lamp', x: 420, y: 90, head: { x: 420, y: 70 }, ground: false });
+    n.layer.update(1340, view, undefined, 0, false);
+    expect([n.pools.visible, n.pools.renders]).toEqual([false, 0]);
+    expect(n.heads.visible).toBe(true);
+    // a light with ground of its own comes into it: the picture is made and shown again
+    n.layer.add({ kind: 'fire', x: 300, y: 200 });
+    n.layer.update(1340, view, undefined, 16.7, false);
+    expect([n.pools.visible, n.pools.renders]).toEqual([true, 1]);
+  });
+
+  test('the old way laid nothing in it either: only the clear', () => {
+    const n = painted(true);
+    n.layer.add({ kind: 'fire', x: 200, y: 150, ground: false });
+    n.layer.add({ kind: 'lamp', x: 420, y: 90, head: { x: 420, y: 70 }, ground: false });
+    n.layer.update(1340, view, undefined, 0, false);
+    expect([n.pools.visible, n.pools.renders, n.pools.held]).toEqual([true, 1, []]);
+    expect(n.heads.crop).toEqual([0, 0, n.heads.w, n.heads.h]);
+  });
+
+  test('the heads are drawn in the box round their glows, whole glows, at the edge of the view too', () => {
+    const n = painted();
+    n.layer.add({ kind: 'lamp', x: 420, y: 90, head: { x: 420, y: 70 }, ground: false });
+    n.layer.update(1340, view, undefined, 0, false);
+    expect(n.heads.held).toHaveLength(1);
+    inside(n.heads);
+    const [, , w, h] = n.heads.crop as [number, number, number, number];
+    expect((w * h) / (n.heads.w * n.heads.h)).toBeLessThan(0.001);
+    for (const [x, y] of [[98, 60], [940, 430], [600, 44]] as const) n.layer.add({ kind: 'lamp', x, y: y + 20, head: { x, y }, ground: false });
+    n.layer.update(1340, view, undefined, 16.7, false);
+    expect(n.heads.held).toHaveLength(4);
+    inside(n.heads);
   });
 });

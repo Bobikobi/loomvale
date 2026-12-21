@@ -20,6 +20,7 @@ import { clipFrame, type ClipTrace } from '../src/clips';
 import { T as TILE } from '../src/config';
 import { PHONE } from './viewports';
 import { TAKE_GROUND, carveIn, seedQuery } from './wakes';
+import { moveExpression } from './teleport';
 
 const GAME_DIR = join(dirname(fileURLToPath(import.meta.url)), '..');
 const DIST = join(GAME_DIR, 'dist');
@@ -84,7 +85,7 @@ async function start(page: Page): Promise<void> {
 }
 
 /** The player set down on a tile, facing a way, the scene told (the walk's own hand-over, as the other scripts use). */
-const place = (at: readonly number[], facing: string): string => `(() => { const g = window.__game, s = g.session; s.pos = [${at[0]}, ${at[1]}]; s.state.player.at = [${at[0]}, ${at[1]}]; s.facing = ${JSON.stringify(facing)}; g.world.bind(s); })()`;
+const place = (at: readonly number[], facing: string): string => moveExpression(at[0]!, at[1]!, facing);
 const toasts = `(document.querySelector('.toasts')?.textContent ?? '')`;
 const prompt = `(document.querySelector('.prompt')?.hidden ? '' : (document.querySelector('.prompt')?.textContent ?? ''))`;
 const bag = `(window.__game.session.state.player.bag['core/stone'] ?? 0)`;
@@ -206,7 +207,7 @@ async function main(): Promise<void> {
     await page.eval(place(PILE, 'down'));
     for (let n = 1; n <= 2; n++) {
       await page.tap('.tbtn.bag');
-      await page.tap('.kit-cell[data-item="core/stone"]');
+      await page.tap('.bw-item[data-item="core/stone"]');
       await page.tapWhere(`document.querySelector('[data-drop="core/stone"]')`, 'Put down');
       await page.waitFor(`${ground(PILE)} === ${n}`, `${n} stone(s) on the tile`, 5000);
       await page.waitFor(`${drawn(PILE)} === ${n}`, `${n} picture(s) for the pile`, 5000);

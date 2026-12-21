@@ -2,14 +2,13 @@
  * The recorder of the frame-time gate (queue frame-time-gate, step 2): the built game in headless Chromium on a fixed valley route, written as the
  * real-time game-feel log that `pnpm clip:gate <clip.mp4> --feel <log>` reads (tools/src/clip-gate-feel.ts has the format and the bars).
  *
- *   [E2E_GPU=1] pnpm feel:record [--out FILE] [--dist DIR] [--runs N] [--scene town-noon|town-night|woods-torch-night|meadow-wind|cross-valley]
+ *   [E2E_GPU=1] pnpm feel:record [--out FILE] [--dist DIR] [--runs N] [--scene town-noon|town-night|woods-torch-night|camp-night|meadow-wind|cross-valley|town-rain] [--clouds]
  *
  * `--scene` names the place and hour (tools/src/feel-scenes.ts has them, and what each one measures); the default `town-noon` is the route the gate has always walked, unchanged. The log names its
  * scene, and her standing height in it is read off the build's own sprite, not from the repo's constant, so a build at another size reads its own share.
  *
  * One cold browser per run (a fresh profile), 1920 x 1080 at device ratio 1 (DESKTOP_1080, one art pixel to one device pixel as the game sets it).
- * The setup is off the clock and is the frame walk's own (game/e2e/valley-walk.ts `mendBridge` and `leg`): wake on the west bank (seed 6), mend the
- * bridge, walk to the town square, hold the day at noon with a clear sky and no cloud (`&sky=clear&cloud=0`, `setMinute`), so two builds are measured in
+ * The setup is off the clock and is the frame walk's own (game/e2e/valley-walk.ts `leg`): wake on the west bank (seed 6), walk to the town square, hold the day at noon with the scene's own sky and no cloud (a clear sky, `&sky=clear&cloud=0`, or the rain scene's `&sky=rain&cloud=0`, `setMinute`), so two builds are measured in
  * the same light. Then 8 s untimed warm-up, then the 20 s leg of `ROUTE`: standing, a straight walk, a stop, a diagonal walk, a turn between two held
  * keys, a stop, and the same again the other way. The route is fixed in code (the keys and their times); it starts where the walk to the town square ends, in whichever of its four turnings (`chooseRoute`) has the least blocked ground, so two runs walk the same ground.
  *
@@ -37,7 +36,7 @@ import { boxFree, type Disc } from '../../game/src/walking';
 import { checkFeel, type FeelFrame, type FeelInput, type FeelLog } from './clip-gate-feel';
 import { B6_CLOCKS, B6_READ } from './b6-rows';
 import { counterText, countersOf, msProof, MS_PROOF_LOAD, powerSource, withheld } from './feel-counters';
-import { CROSS_STOPS, DEFAULT_SCENE, SCENE_NAMES, SCENES, SceneFault, SKY_QUERY, SQUARE_STARTS, crossFault, placeTile, sceneOf, settleScene, type Scene } from './feel-scenes';
+import { CROSS_STOPS, DEFAULT_SCENE, SCENE_NAMES, SCENES, SceneFault, SKY_QUERY, SQUARE_STARTS, crossFault, logName, placeTile, sceneOf, settleScene, underClouds, type Scene } from './feel-scenes';
 
 export type Key = 'ArrowUp' | 'ArrowDown' | 'ArrowLeft' | 'ArrowRight';
 export interface RouteEvent {
@@ -180,11 +179,50 @@ export interface Capture {
   figH?: (number | null)[];
   /** her standing height in art px as the build under test draws her (the recorder reads it off the sprite's own rows and scale), null when it could not be read; absent from a capture that lacks it */
   stand?: number | null;
+  /** the frame keys whose batch read of the head and sole rows threw (the per-pixel scan answered); absent or empty when none did */
+  rowFault?: string[];
   /** [time, 'down' | 'up'] of every arrow key event */
   inputs: [number, 'down' | 'up'][];
   /** when the leg started on the page's clock */
   t0: number;
 }
+
+/**
+ * The recorder's reader of a pose frame's first and last opaque row (her head, her sole), in sheet px, with the page's `R` and `g` in scope. Each frame key is read ONCE: the frame is drawn
+ * onto a scratch canvas kept in memory and read with one getImageData (textures.getPixelAlpha reads a pixel a call, and on a canvas texture, which a torch copy of her sheet is, each call is
+ * a readback: a scan of one frame cost 650 ms). The rows are the ones the per-pixel scan found, every second column from 0. The old per-pixel scan stays as the fallback when the batch
+ * read throws, and the throw is kept in `R.rowFault`, so the heights are today's heights and a failure shows in the log, never a silent null.
+ */
+export const ROWS_OF = `let scratch = null;
+  const scanOld = (p) => {
+    const f = p.frame, tx = g.world.textures;
+    let top = f.realHeight, bot = -1;
+    for (let y = 0; y < f.realHeight && top === f.realHeight; y++) for (let x = 0; x < f.realWidth; x += 2) if ((tx.getPixelAlpha(x, y, p.texture.key, f.name) || 0) > 0) { top = y; break; }
+    for (let y = f.realHeight - 1; y >= 0 && bot < 0; y--) for (let x = 0; x < f.realWidth; x += 2) if ((tx.getPixelAlpha(x, y, p.texture.key, f.name) || 0) > 0) { bot = y; break; }
+    return [top, bot];
+  };
+  const scanOne = (p) => {
+    const f = p.frame, w = f.realWidth, h = f.realHeight, img = f.source.image;
+    if (!scratch) scratch = document.createElement('canvas').getContext('2d', { willReadFrequently: true });
+    scratch.canvas.width = w; scratch.canvas.height = h;
+    scratch.clearRect(0, 0, w, h);
+    // the cut of the sheet goes where getPixelAlpha reads it: at the frame's trim offset
+    scratch.drawImage(img, f.cutX, f.cutY, f.cutWidth, f.cutHeight, f.x, f.y, f.cutWidth, f.cutHeight);
+    const d = scratch.getImageData(0, 0, w, h).data;
+    const row = (y) => { for (let x = 0; x < w; x += 2) if (d[(y * w + x) * 4 + 3] > 0) return true; return false; };
+    let top = h, bot = -1;
+    for (let y = 0; y < h; y++) if (row(y)) { top = y; break; }
+    for (let y = h - 1; y >= 0; y--) if (row(y)) { bot = y; break; }
+    return [top, bot];
+  };
+  const rowsOf = (p, key) => {
+    if (R.rows[key] !== undefined) return;
+    let r;
+    try { r = scanOne(p); } catch (e) { (R.rowFault = R.rowFault || []).push(key + ': ' + e); r = scanOld(p); }
+    R.rows[key] = r[0]; R.bots[key] = r[1];
+  };
+  const rowOf = (p, key) => { rowsOf(p, key); return R.rows[key]; };
+  const botOf = (p, key) => { rowsOf(p, key); return R.bots[key]; };`;
 
 /** In the page: starts the recorder; read it with `window.__feel`, stop it with `window.__feel.stop = true`. */
 export const RECORDER = `(() => {
@@ -192,7 +230,7 @@ export const RECORDER = `(() => {
   const R = window.__feel = { t: [], x: [], y: [], pose: [], view: [], head: [], figH: [], rows: {}, bots: {}, stand: undefined, inputs: [], draws: null, counts: null, heap: [], t0: performance.now(), stop: false };
   // what a frame counts, read on the game's own GL context (nothing in the game changes), as the count since the frame before: draw calls, texture binds, framebuffers made,
   // uploads and their bytes (an upload's bytes from its width, its height and four a pixel)
-  // the totals live on the page, not in this run: the GL wrappers are put on once, and a second recording in the same page (the counter gate walks several scenes in one load) goes on from them
+  // the totals live on the page, not in this run: the GL wrappers are put on once, and a second recording in the same page goes on from them
   const TOT = window.__feelTotals = window.__feelTotals || { calls: 0, binds: 0, fbos: 0, ups: 0, upb: 0 };
   const n = TOT;
   const lastN = { binds: TOT.binds, fbos: TOT.fbos, ups: TOT.ups, upb: TOT.upb };
@@ -212,20 +250,7 @@ export const RECORDER = `(() => {
     wrap('texSubImage2D', (a) => { n.ups++; n.upb += a.length >= 9 ? a[4] * a[5] * 4 : area(a[a.length - 1]); });
   }
   let last = TOT.calls;
-  // the first opaque row of a frame, in sheet px, read once per frame
-  const rowOf = (p, key) => {
-    if (R.rows[key] !== undefined) return R.rows[key];
-    let top = p.frame.realHeight;
-    for (let y = 0; y < p.frame.realHeight && top === p.frame.realHeight; y++) for (let x = 0; x < p.frame.realWidth; x += 2) if ((g.world.textures.getPixelAlpha(x, y, p.texture.key, p.frame.name) || 0) > 0) { top = y; break; }
-    return (R.rows[key] = top);
-  };
-  // the last opaque row of a frame, in sheet px: her sole
-  const botOf = (p, key) => {
-    if (R.bots[key] !== undefined) return R.bots[key];
-    let bot = -1;
-    for (let y = p.frame.realHeight - 1; y >= 0 && bot < 0; y--) for (let x = 0; x < p.frame.realWidth; x += 2) if ((g.world.textures.getPixelAlpha(x, y, p.texture.key, p.frame.name) || 0) > 0) { bot = y; break; }
-    return (R.bots[key] = bot);
-  };
+  ${ROWS_OF}
   const frame = (now) => {
     if (R.stop) return;
     const b = g.world.body, p = g.world.player;
@@ -366,6 +391,34 @@ async function settleOn(walk: FreeWalk, feet: readonly [number, number]): Promis
   await sleep(600);
 }
 
+/** What a build's unit budget did on the walk (window.__budget, window.__unitlog of painted.ts); absent in a build from before them. */
+export interface UnitRead {
+  budget: { frames: number; cut: number; cutWalk: number } | null;
+  log: [number, string, string][] | null;
+  /** window.__cost: the time each part of the per-frame work took (n, max and sum in ms) */
+  cost?: Record<string, { n: number; max: number; sum: number }> | null;
+}
+
+/** One line: frames the budget cut short, and how long each unit's wind took from its start to its end (ms, median and slowest) and how many shades landed. */
+export function unitLine(u: UnitRead): string {
+  if (!u.budget || !u.log) return 'unit budget: not in this build';
+  const start = new Map<string, number>();
+  const took: number[] = [];
+  let shades = 0;
+  for (const [t, what, unit] of u.log) {
+    if (what === 'wind-start') start.set(unit, t);
+    else if (what === 'wind-done' && start.has(unit)) took.push(t - start.get(unit)!);
+    else if (what === 'shade-done') shades++;
+  }
+  took.sort((a, b) => a - b);
+  const med = took.length ? took[Math.floor(took.length / 2)]!.toFixed(0) : '-';
+  const max = took.length ? took[took.length - 1]!.toFixed(0) : '-';
+  const parts = ['stream', 'later', 'alpha', 'standing', 'shade', 'wind', 'budgeted']
+    .filter((k) => u.cost?.[k])
+    .map((k) => `${k} ${u.cost![k]!.n}x mean ${(u.cost![k]!.sum / u.cost![k]!.n).toFixed(2)} max ${u.cost![k]!.max.toFixed(1)}`);
+  return `unit budget: frames ${u.budget.frames}, cut ${u.budget.cut} (walking ${u.budget.cutWalk}); wind ${took.length} units, start to end median ${med} ms, slowest ${max} ms; shades landed ${shades}${parts.length ? `; cost ms: ${parts.join(', ')}` : ''}`;
+}
+
 /** Thrown for everything that makes a run void (exit 3). */
 export class FeelRunError extends Error {}
 
@@ -386,6 +439,14 @@ export interface RecordOptions {
   label?: string;
   /** the scene walked (feel-scenes.ts), default `town-noon`: today's route in the town square at noon */
   scene?: string;
+  /** the scene under drifting clouds in place of the bare sky (default off) */
+  clouds?: boolean;
+  /** more page query, appended to the scene's own (a measuring lever such as `&hold=grade`: tools/src/feel-split.ts) */
+  query?: string;
+  /** the canvas's device pixels per CSS pixel (default 1; 0.5 draws the same 1920 x 1080 frame onto a 960 x 540 canvas: the fill cost falls to a quarter, the submit cost does not) */
+  scale?: number;
+  /** the game's stored settings (settings.ts, key `openfold.settings.1`), written before the page loads: a quality and a cap other than the headless rig's Auto */
+  settings?: Record<string, unknown>;
 }
 
 const RENDERER = `(() => { const c = document.createElement('canvas'); const gl = c.getContext('webgl'); if (!gl) return 'no webgl'; const e = gl.getExtension('WEBGL_debug_renderer_info'); return e ? gl.getParameter(e.UNMASKED_RENDERER_WEBGL) : 'unknown'; })()`;
@@ -405,14 +466,6 @@ const MAP_READ = `(() => {
   return { rows, discs: all.map((d) => ({ x: d.x, y: d.y, r: d.r })), size: [m.width, m.height] };
 })()`;
 
-/** The fewest frames a fixed-frame recording (counter-record.ts) may ask for: a p90 of fewer is a guess. */
-export const MIN_FRAMES = 30;
-
-/** Why a fixed-frame recording is no recording, or undefined: it holds fewer frames than asked. */
-export function framesFault(log: Pick<FeelLog, 'frames'>, asked: number): string | undefined {
-  return log.frames.length >= asked ? undefined : `only ${log.frames.length} of the ${asked} frames asked for came in`;
-}
-
 /** Whether a recording may start (or go on) at this 1-minute load: `anyLoad` always, else only at or under the limit (default `MS_PROOF_LOAD`). */
 export const mayRecord = (load1: number, o: Pick<RecordOptions, 'maxLoad' | 'anyLoad'>): boolean => o.anyLoad === true || load1 <= (o.maxLoad ?? MS_PROOF_LOAD);
 
@@ -424,6 +477,7 @@ export async function recordFeel(o: RecordOptions): Promise<FeelLog & { meta: Re
   let scene: Scene;
   try {
     scene = sceneOf(o.scene ?? DEFAULT_SCENE);
+    if (o.clouds) scene = underClouds(scene);
   } catch (err) {
     throw new FeelRunError((err as Error).message);
   }
@@ -440,22 +494,21 @@ export async function recordFeel(o: RecordOptions): Promise<FeelLog & { meta: Re
   // the opening e2e's page-side planner and the frame walk's setup: imported, with their own main() held back
   process.env.E2E_NO_MAIN = '1';
   const openingInPage = (await import('../../game/e2e/opening')).IN_PAGE;
-  const { leg, mendBridge } = await import('../../game/e2e/valley-walk');
+  const { leg } = await import('../../game/e2e/valley-walk');
   const local = await serve(resolve(o.dist));
   let browser: Browser | undefined;
   let page: Page | undefined;
   try {
     browser = await Browser.launch();
-    page = await browser.newPage(DESKTOP_1080);
-    await wake(page, local.url, 'core/west-bank', scene.query);
+    page = await browser.newPage(o.scale === undefined ? DESKTOP_1080 : { ...DESKTOP_1080, scale: o.scale });
+    if (o.settings) await page.send('Page.addScriptToEvaluateOnNewDocument', { source: `try { localStorage.setItem('openfold.settings.1', ${JSON.stringify(JSON.stringify(o.settings))}); } catch (e) {}` });
+    await wake(page, local.url, 'core/west-bank', scene.query + (o.query ?? ''));
     const renderer = await page.eval<string>(RENDERER);
     const software = /swiftshader|llvmpipe|no webgl/i.test(renderer);
     if (process.env.E2E_GPU === '1' && software) throw new FeelRunError(`E2E_GPU=1 asked for a real GPU and the renderer is ${renderer}`);
     if (software) console.log(`[${label}] software renderer (${renderer}): the frame time is no measure of a player's`);
     await page.eval(openingInPage);
     const walk = new FreeWalk(page, false);
-    const wakeTile = await page.eval<[number, number]>('__e2e.state().pos');
-    await mendBridge(page, walk, wakeTile);
     const square = await page.eval<object>(`__e2e.slot('core/town-square')`);
     let state = await leg(page, walk, square, Date.now() + 60_000, false);
     // a box that opened under the walk, or a trunk that slid her: planned again from where she stands, as the frame walk's own legs do (twice more)
@@ -522,7 +575,8 @@ export async function recordFeel(o: RecordOptions): Promise<FeelLog & { meta: Re
     await sleep(WARMUP_MS);
     await clearWindows(page, walk);
     // the setup and the warm-up can have raised the load: measured on a loaded laptop it lies
-    if (!mayRecord(loadavg()[0]!, o)) throw new LoadRefused(`the 1-minute load rose to ${loadavg()[0]!.toFixed(2)}, over ${limit}, during the setup: not measured`);
+    const loadAtStart = loadavg()[0]!;
+    if (!mayRecord(loadAtStart, o)) throw new LoadRefused(`the 1-minute load rose to ${loadAtStart.toFixed(2)}, over ${limit}, during the setup: not measured`);
     // the leg: the recorder in the page, the keys from here at their fixed times
     const minuteAtStart = await page.eval<number>('window.__painted.litMinute');
     // the clocks are an INFO table: a page that will not take them (a build with other names) loses the table, never the run
@@ -537,7 +591,7 @@ export async function recordFeel(o: RecordOptions): Promise<FeelLog & { meta: Re
     }
     await page.eval(RECORDER);
     // the clocks hold the steps since they were put on: the recorder's frames start here, so the clocks' do too
-    if (clocked) await page.eval('(window.__b6 && (window.__b6.frames.length = 0), 1)');
+    if (clocked) await page.eval('(window.__b6 && (window.__b6.frames.length = 0, window.__b6.gpu && (window.__b6.gpu.length = 0)), 1)');
     const t0 = await page.eval<number>('window.__feel.t0');
     const begin = Date.now();
     const crossLegs: string[] = [];
@@ -571,7 +625,7 @@ export async function recordFeel(o: RecordOptions): Promise<FeelLog & { meta: Re
     }
     const rest = begin + scene.leg_ms - Date.now();
     if (rest > 0) await sleep(rest);
-    const cap = await page.eval<Capture>('(() => { window.__feel.stop = true; const f = window.__feel; return { t: f.t, x: f.x, y: f.y, pose: f.pose, view: f.view, head: f.head, figH: f.figH, stand: f.stand, inputs: f.inputs, draws: f.draws, counts: f.counts, heap: f.heap, t0: f.t0 }; })()');
+    const cap = await page.eval<Capture>('(() => { window.__feel.stop = true; const f = window.__feel; return { t: f.t, x: f.x, y: f.y, pose: f.pose, view: f.view, head: f.head, figH: f.figH, stand: f.stand, rowFault: f.rowFault, inputs: f.inputs, draws: f.draws, counts: f.counts, heap: f.heap, t0: f.t0 }; })()');
     cap.t0 = t0;
     if (clocked) {
       try {
@@ -582,17 +636,24 @@ export async function recordFeel(o: RecordOptions): Promise<FeelLog & { meta: Re
         console.log(`[${label}] B6 clocks could not be read (the table is left out): ${(err as Error).message}`);
       }
     }
+    // the batch read of her rows threw and the slow per-pixel scan answered: the heights are right, the frames of that scan are not (it stalls the page)
+    if (cap.rowFault?.length) console.log(`[${label}] WARNING the rows read fell back to the per-pixel scan (its frames stall): ${cap.rowFault.slice(0, 2).join('; ')}`);
+    const unit = await page.eval<UnitRead>('({ budget: window.__budget || null, log: window.__unitlog || null, cost: window.__cost || null })');
+    console.log(`[${label}] ${unitLine(unit)}`);
     // her height is the share bar's measure: a run that never read it would leave that bar printing `unchecked` (a pass), so it is no run
     const noStand = standFault(cap);
     if (noStand) throw new FeelRunError(noStand);
     const minuteAtEnd = await page.eval<number>('window.__painted.litMinute');
-    const load = Math.max(load1, loadavg()[0]!);
-    const log = buildLog(cap, { load_avg: Number(load.toFixed(2)), screen_h_px: DESKTOP_1080.height, scene: scene.name, power: powerSource() });
+    // what the page resolved: the quality and cap in force, the screen's rate, the canvas's size and Phaser's own frame limit (a stored setting that the page overrode shows here)
+    const effective = await page.eval<Record<string, unknown>>(`(() => { const a = window.__game, p = a.perf, c = document.querySelector('canvas'); return { effective: p && p.effective, refresh_hz: p && p.device && p.device.refreshHz, tier: p && p.device && p.device.tier, device_ratio: window.devicePixelRatio, canvas: c ? [c.width, c.height] : null, loop_fps_limit: a.game && a.game.loop && a.game.loop.fpsLimit }; })()`);
+    // the load that counts is the one the leg started in: the 1-minute average at the leg's end holds the run's own browser, which a quiet laptop would also show
+    const load = Math.max(load1, loadAtStart);
+    const log = buildLog(cap, { load_avg: Number(load.toFixed(2)), screen_h_px: DESKTOP_1080.height, scene: logName(scene), power: powerSource() });
     const fault = scene.route === 'cross' ? crossFault(log, scene.leg_ms, log.pace_art_px_per_s, crossLegs) : routeFault(log, pick.route, scene.leg_ms);
     if (fault) throw new FeelRunError(`${fault} (the page: ${JSON.stringify(await page.eval('window.__walk.now()'))}; start tile ${start.join(',')}${crossLegs.length ? `; legs ${crossLegs.join(' ')}` : ''})`);
     // the figure's size is the build's own, read off its sprite: said beside the repo's pick so a base build at another size shows it
     console.log(`[${label}] her standing height as this build draws her: ${typeof cap.stand === 'number' ? `${cap.stand.toFixed(1)} art px` : 'unread (the share and the lines that need it will say so)'}`);
-    return { ...log, meta: { renderer, software, dist: resolve(o.dist), scene: scene.name, seed_query: scene.query, start_tile: start, mirrored: { x: pick.x, y: pick.y }, blocked_share: pick.blocked, minute_at_start: minuteAtStart, minute_at_end: minuteAtEnd, leg_ms: scene.leg_ms, warmup_ms: WARMUP_MS, ...(crossLegs.length ? { legs: crossLegs } : {}), recorded: new Date().toISOString() } };
+    return { ...log, meta: { effective, renderer, software, dist: resolve(o.dist), scene: logName(scene), seed_query: scene.query, start_tile: start, mirrored: { x: pick.x, y: pick.y }, blocked_share: pick.blocked, minute_at_start: minuteAtStart, minute_at_end: minuteAtEnd, leg_ms: scene.leg_ms, warmup_ms: WARMUP_MS, ...(crossLegs.length ? { legs: crossLegs } : {}), recorded: new Date().toISOString(), unit: unitLine(unit) } };
   } catch (err) {
     if (err instanceof FeelRunError) throw err;
     if (err instanceof SceneFault) throw new FeelRunError(err.message);
@@ -620,11 +681,12 @@ interface Args {
   dist: string;
   runs: number;
   scene: string;
+  clouds: boolean;
 }
 
-function parseArgs(argv: readonly string[]): Args | string {
+export function parseArgs(argv: readonly string[]): Args | string {
   const root = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
-  const a: Args = { out: join(root, '.scratch', 'feel', 'feel-log.json'), dist: join(root, 'game', 'dist'), runs: 1, scene: DEFAULT_SCENE };
+  const a: Args = { out: join(root, '.scratch', 'feel', 'feel-log.json'), dist: join(root, 'game', 'dist'), runs: 1, scene: DEFAULT_SCENE, clouds: false };
   for (let i = 0; i < argv.length; i++) {
     const k = argv[i]!;
     const v = argv[i + 1];
@@ -632,7 +694,8 @@ function parseArgs(argv: readonly string[]): Args | string {
     else if (k === '--dist' && v) a.dist = resolve(argv[++i]!);
     else if (k === '--runs' && v && Number.isInteger(Number(v)) && Number(v) >= 1) a.runs = Number(argv[++i]);
     else if (k === '--scene' && v && (SCENE_NAMES as readonly string[]).includes(v)) a.scene = argv[++i]!;
-    else return `bad use: ${k}${v ? ` ${v}` : ''} (usage: pnpm feel:record [--out FILE] [--dist DIR] [--runs N] [--scene ${SCENE_NAMES.join('|')}])`;
+    else if (k === '--clouds') a.clouds = true;
+    else return `bad use: ${k}${v ? ` ${v}` : ''} (usage: pnpm feel:record [--out FILE] [--dist DIR] [--runs N] [--scene ${SCENE_NAMES.join('|')}] [--clouds])`;
   }
   return a;
 }
@@ -646,7 +709,7 @@ export async function main(argv: readonly string[]): Promise<number> {
   mkdirSync(dirname(a.out), { recursive: true });
   for (let n = 1; n <= a.runs; n++) {
     try {
-      const log = await recordFeel({ dist: a.dist, label: `feel #${n}`, scene: a.scene, anyLoad: true });
+      const log = await recordFeel({ dist: a.dist, label: `feel #${n}`, scene: a.scene, anyLoad: true, clouds: a.clouds });
       const file = a.runs === 1 ? a.out : a.out.replace(/(\.json)?$/, `-${n}.json`);
       writeFileSync(file, JSON.stringify(log));
       console.log(`[feel #${n}] ${frameLine(log)} -> ${file}`);
