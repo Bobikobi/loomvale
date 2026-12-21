@@ -7374,3 +7374,8 @@ The owner approved exact-tile contact on 07.12 at 14:3x. A report settles time i
 - B: `high` 1.5, new `mean` 0.5 (CPU and GPU). By the lamp at 22:00 person over ground x1.30 -> 1.03, head over body 1.35 -> 1.25; noon 0 px.
 - C' (`BODY_NIGHT.on`, off; the size is the owner's): an additive twin of the sprite at `lift - 1`, faded by the pool's level at his feet. A flat 1.3 read x1.32 at the lamp; faded 1.15. Skin in the dark 34 -> 44. Not built: a pool fill for bodies outside the pools (it hides with no light).
 - Cost +1 draw, +1 bind a person.
+## 2026-12-21 ✅ Maru stands one tile west of his door's step, so the step is free for his door (public #1521)
+
+His place was the centre of `core/elder-house`, (13, 2): the tile his painted door is drawn at, where a player must stand to use it. The slot now starts at x 11, so he stands at (12, 2) and the step is free; the house tile above it stays solid.
+Result: two opening legs move one step (three-fruits 17 to 18, the coin 55 to 54, re-anchored legs-only under 22.11); the clothing route reads 4.9 / 21.4 / 26.9 passed and 45.7 found, active minutes unchanged. Ten other slot shapes each moved a leg or blocked the approach.
+**Retry when:** a villager's round is built. Model: claude-sonnet-5-5. #1638.
