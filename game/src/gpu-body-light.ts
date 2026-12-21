@@ -52,6 +52,7 @@ uniform float uLutMax;
 uniform vec3 uBase;
 uniform float uPasses;
 uniform vec4 uT;            // relief, gain, low, high
+uniform float uMean;        // the body's mean over the plain levels (CASTER_LIGHT.mean)
 uniform vec2 uFo;           // foLow, foHigh
 uniform bool uGOn;          // the evening's grade (grade-shader.ts gradeTopOf at the figure, pool 1)
 uniform vec3 uGM0;
@@ -247,7 +248,7 @@ void main() {
   if (uPass == 1) { o = vec4(top0, wsum0 <= 1e-6 ? top0 : top0 * max(uT.z, min(uT.w, 1.0 + uT.y * (ssum0 / wsum0 - 1.0))), 0.0, 1.0); return; }
   if (uRim && onRim(i, j)) { o = vec4(0.0); return; }
   vec4 sum = texelFetch(uSum, ivec2(0, 0), 0);
-  if (sum.y > 1e-6 && abs(sum.x - sum.y) > 1e-9) share *= sum.x / sum.y;
+  if (sum.y > 1e-6) share *= sum.x / sum.y * uMean;
   uint flags = uHasFlags ? texelFetch(uFlags, ivec2(px, py), 0).r : 0u;
   vec3 t;
   if ((flags & 4u) != 0u) t = uGlow;
@@ -627,6 +628,7 @@ export class GpuBodyLight {
       gl.uniform3f(this.loc(m, 'uBase'), base[0]!, base[1]!, base[2]!);
       gl.uniform1f(this.loc(m, 'uPasses'), passes);
       gl.uniform4f(this.loc(m, 'uT'), T.relief, T.gain, T.low, T.high);
+      gl.uniform1f(this.loc(m, 'uMean'), T.mean);
       gl.uniform2f(this.loc(m, 'uFo'), T.foLow, T.foHigh);
       gl.uniform1i(this.loc(m, 'uGOn'), grade ? 1 : 0);
       if (grade) {

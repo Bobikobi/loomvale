@@ -304,8 +304,8 @@ describe('a long body close to a light keeps the pool\'s light on the whole (#12
     return { raw: raw / flat - 1, kept: kept / flat - 1 };
   };
   for (const [where, fire] of Object.entries(fires)) {
-    test(`with the light ${where}, its mean share is the mean pool level under it, within 1%`, () => {
-      expect(Math.abs(means(fire).kept)).toBeLessThan(0.01);
+    test(`with the light ${where}, its mean share is CASTER_LIGHT.mean of the mean pool level under it, within 1%`, () => {
+      expect(Math.abs(means(fire).kept - (CASTER_LIGHT.mean - 1))).toBeLessThan(0.01);
     });
   }
   test('the scale only moves the whole: the side facing the light stays brighter than the side facing away', () => {

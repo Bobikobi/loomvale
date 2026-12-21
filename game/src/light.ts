@@ -199,9 +199,10 @@ export function heldLight(torch: boolean, facing: Dir, x: number, soleY: number,
  * shade under a light is a half Lambert (its normal's slope times `relief`, so the shade runs smoothly from the far side to the near one and never cuts to nothing on a seam)
  * times the light's fall-off across the body (the square of the body centre's distance to it over the texel's, clamped to `foLow`..`foHigh`). The texel takes the pool's
  * smooth level times 1 + `gain` x (its shade over the body's mean shade, less 1), clamped to `low`..`high`: the body keeps the pool's light on the whole wherever the light
- * stands, and the light only adds form on top of the drawing. The held light's two numbers were set at the 67 px figure (30 and 12); they follow her height (`BODY_ART_PX`, 16.12: 22 and 9).
+ * stands, and the light only adds form on top of the drawing. `high` 1.5 keeps a body's brightest part (the head, nearest a lamp) to about 1.2 x its mean, and `mean` 0.5 is the share of the pool's plain level
+ * that a body's mean takes, which brings a person's gain over noon within 15% of the ground's beside a lamp (#1618: 1.30 at `mean` 1, 1.09-1.14 at 0.4-0.7 on the stills of 21.12). The held light's two numbers were set at the 67 px figure (30 and 12); they follow her height (`BODY_ART_PX`, 16.12: 22 and 9).
  */
-export const CASTER_LIGHT = { heldHigh: Math.round(30 * BODY_ART_PX), heldAhead: Math.round(12 * BODY_ART_PX), groundHigh: 12, relief: 1.4, gain: 0.75, low: 0.4, high: 2, foLow: 0.4, foHigh: 2.2 } as const;
+export const CASTER_LIGHT = { heldHigh: Math.round(30 * BODY_ART_PX), heldAhead: Math.round(12 * BODY_ART_PX), groundHigh: 12, relief: 1.4, gain: 0.75, low: 0.4, high: 1.5, mean: 0.5, foLow: 0.4, foHigh: 2.2 } as const;
 
 /**
  * How much brighter a body is than the ground under it in the dark, by name (the manager's ruling of 20.12 evening, under the owner's word on Maru by the lamp). A body away

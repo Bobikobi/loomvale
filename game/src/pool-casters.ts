@@ -782,9 +782,10 @@ export function lightBody(r: CasterRaster, lights: readonly ReadyLight[], into?:
     sumTop += plain.top;
     sumShare += plain.share;
   }
-  if (sumShare > 1e-6 && Math.abs(sumTop - sumShare) > 1e-9) {
-    const f = sumTop / sumShare;
-    for (let k = 0; k < size; k++) if (r.mask[k]) share[k] = share[k]! * f;
+  // a body's mean takes `mean` (CASTER_LIGHT) of the plain levels: 1 holds it to the ground's pool as develop's did
+  if (sumShare > 1e-6) {
+    const f = (sumTop / sumShare) * CASTER_LIGHT.mean;
+    if (Math.abs(f - 1) > 1e-9) for (let k = 0; k < size; k++) if (r.mask[k]) share[k] = share[k]! * f;
   }
   return { share, levels, n };
 }
