@@ -6,7 +6,7 @@
       "ref": "props/campfire_lit",
       "what": "low iron fire basket, a flared bowl, on a stout narrow stone foot, burning, a town's fire in a market square",
       "width": 128,
-      "height": 128,
+      "height": 160,
       "anchor": "bottom",
       "style": "rich",
       "ramps": [
@@ -17,7 +17,7 @@
       ],
       "subject": "town_fire",
       "view": "three-quarter",
-      "detail": "a narrow stepped foot of cut, mortared stone blocks, two courses, about as wide as the lower half of the basket (a stout square or round plinth, not a wide drum), flat on top; on it a low iron basket that flares wider toward the top: curved black-blue iron bars in a cage, a heavy riveted ring around the wide rim, three short iron legs, piled with burning split logs and one tall, lively yellow and orange flame, glowing coals, slight rust, warm firelight on the stone. The basket's rim is clearly wider than the foot, so it reads low and broad by its shape while the foot on the ground stays narrow. A built town fixture of dressed stone and forged iron, no loose stones around it",
+      "detail": "a narrow stepped foot of cut, mortared stone blocks, two courses, about as wide as the lower half of the basket (a stout square or round plinth, not a wide drum), flat on top; on it a low iron basket that flares wider toward the top: curved blue-grey iron bars in a cage, a heavy riveted ring around the wide rim, three short iron legs, piled with burning split logs and one very tall, broad, lively yellow and orange flame, as tall as the basket itself is high (its tip rises above the rim by about the basket's full height, a third wider than a single log at its base), glowing coals, slight rust, warm firelight on the stone. The basket's rim is clearly wider than the foot, so it reads low and broad by its shape while the foot on the ground stays narrow. A built town fixture of dressed stone and forged iron, no loose stones around it. Nothing in the picture is see-through: between and behind the iron bars, and inside the rim, the viewer sees the dark inner wall of the basket (dark blue-grey iron) or the glowing coals and logs, never the background colour, so no magenta or violet shows anywhere inside the object or its outline. The iron is a mid blue-grey with clear lighter highlights along every bar and on the ring, never near-black; the stone foot a light warm grey, so the whole piece reads as bright as a market square's cobbles.",
       "style_refs": [
         "content/kit/core/props/well_old.png",
         "content/kit/core/props/lantern_post.png"
@@ -39,7 +39,7 @@
       ],
       "subject": "town_fire",
       "view": "three-quarter",
-      "detail": "a square footing of two courses of cut stone, a slim round iron-banded post rising from it taller than a person, and at the top a large iron fire basket: a cage of curved black-blue iron bars with a heavy rim ring, a flared top and a bowl of burning logs, one tall lively yellow and orange flame leaping out of it, glowing coals, sparks, a little rust, warm firelight on the upper post. It stands alone like a town's fire beacon, not a lamp: a big open flame in an iron cage, no glass",
+      "detail": "a square footing of two courses of cut stone, a slim round iron-banded post rising from it taller than a person, and at the top a large iron fire basket: a cage of curved black-blue iron bars with a heavy rim ring, a flared top and a bowl of burning logs, one tall lively yellow and orange flame leaping out of it, glowing coals, sparks, a little rust, warm firelight on the upper post. It stands alone like a town's fire beacon, not a lamp: a big open flame in an iron cage, no glass Nothing in the picture is see-through: between and behind the cage bars the viewer sees the dark inner wall of the basket (near-black blue-grey iron) or the logs and coals, never the background colour, so no magenta or violet shows anywhere inside the object or its outline.",
       "style_refs": [
         "content/kit/core/props/lantern_post.png",
         "content/kit/core/props/well_old.png"
@@ -61,7 +61,7 @@
       ],
       "subject": "town_fire",
       "view": "three-quarter",
-      "detail": "four slim tall wooden corner posts with iron bands, close together, each standing on a small cut-stone footing, no wide platform and no steps: the whole footprint on the ground is only about one third as wide as the roof; between the posts a short round stone hearth with an iron grate; above them a pitched roof of red clay tiles like the town's houses that overhangs the posts on every side and is much wider than the base, high enough that a person could walk under it; open on all four sides so the fire is seen under the roof: split logs burning with a tall lively yellow and orange flame and glowing coals, the underside of the roof lit orange, no smoke. A tall, slim built town fixture, wide above and narrow below, not a camp's ring of stones",
+      "detail": "four slim tall wooden corner posts with iron bands, close together, each standing on a small cut-stone footing, no wide platform and no steps: the whole footprint on the ground is only about one third as wide as the roof; between the posts a short round stone hearth with an iron grate; above them a pitched roof of red clay tiles like the town's houses that overhangs the posts on every side and is much wider than the base, high enough that a person could walk under it; open on all four sides so the fire is seen under the roof: split logs burning with a tall lively yellow and orange flame and glowing coals, the underside of the roof lit orange, no smoke. A tall, slim built town fixture, wide above and narrow below, not a camp's ring of stones Nothing in the picture is see-through: behind the fire, between the rear posts and under the roof, stands a solid back wall of dark grey cut stone blocks and the dark underside of the roof, never the background colour, so no magenta or violet shows anywhere inside the object or its outline.",
       "style_refs": [
         "content/kit/core/props/market_stall.png",
         "content/kit/core/props/well_old.png"
@@ -72,7 +72,7 @@
       "ref": "props/campfire_lit",
       "what": "low iron fire basket, a flared bowl, on a stout narrow stone foot, a town's fire in a market square, cold and waiting to be lit",
       "width": 128,
-      "height": 128,
+      "height": 160,
       "anchor": "bottom",
       "style": "rich",
       "ramps": [
@@ -83,9 +83,9 @@
       ],
       "subject": "town_fire",
       "view": "three-quarter",
-      "detail": "the same low iron fire basket on its narrow stone foot, but cold and unlit: no flame, no glow, no embers; the basket holds neatly stacked dry split logs and a bundle of kindling laid ready to be lit, a little grey ash on the grate, the iron dark and clean. The design, shapes, colours, outline and proportions match the attached lit picture exactly; only the fire is gone. It must read as a fire that waits for its night: tidy and cared for, never rubbish or a ruin. Keep the iron the same dark blue-grey as the attached lit picture, no purple; the stone foot the same grey stone",
+      "detail": "the same low iron fire basket on its narrow stone foot, but cold and unlit: no flame, no glow, no embers; the basket holds neatly stacked dry split logs and a bundle of kindling laid ready to be lit, a little grey ash on the grate, the iron dark and clean. The design, shapes, colours, outline and proportions match the attached lit picture exactly; only the fire is gone. It must read as a fire that waits for its night: tidy and cared for, never rubbish or a ruin. Keep the shapes and proportions of the attached picture, no purple Nothing in the picture is see-through: between and behind the iron bars, and inside the rim, the viewer sees the dark inner wall of the basket (dark blue-grey iron) or the glowing coals and logs, never the background colour, so no magenta or violet shows anywhere inside the object or its outline. TONE (owner, 21.12: the shade on the structure was too strong, it read pasted next to the cobbles): draw the iron LIGHT. The bars, the ring and the rim are #8f94a8 with bright #c6cad6 highlights on every bar, on the ring and along the whole rim, and #5d6177 only as their shaded side; the inner wall of the bowl is #5d6177, not darker; the darkest step (#1b1a2e, #3a3554) is allowed only as a thin one-pixel outline and a thin line in the gaps between bars, never a filled area. The stone foot is pale grey stone (#c6cad6 and #8f94a8 with #f5f4ef on its lit faces), no orange or pink tiles on it. The overall mean light of the object is mid-light, about that of the grey cobbles around it in full daylight.",
       "style_refs": [
-        ".scratch/fire/pieces/low.png",
+        ".scratch/fire/pieces/low-cold-r2.png",
         "content/kit/core/props/well_old.png"
       ]
     },
@@ -105,7 +105,7 @@
       ],
       "subject": "town_fire",
       "view": "three-quarter",
-      "detail": "the same tall iron fire basket on its post, but cold and unlit: no flame, no glow, no sparks; the basket holds neatly stacked dry split logs and kindling laid ready to be lit, the iron dark and clean. The design, shapes, colours, outline and proportions match the attached lit picture exactly; only the fire is gone. It must read as a fire that waits for its night: tidy and cared for, never rubbish or a ruin",
+      "detail": "the same tall iron fire basket on its post, but cold and unlit: no flame, no glow, no sparks; the basket holds neatly stacked dry split logs and kindling laid ready to be lit, the iron dark and clean. The design, shapes, colours, outline and proportions match the attached lit picture exactly; only the fire is gone. It must read as a fire that waits for its night: tidy and cared for, never rubbish or a ruin Nothing in the picture is see-through: between and behind the cage bars the viewer sees the dark inner wall of the basket (near-black blue-grey iron) or the logs and coals, never the background colour, so no magenta or violet shows anywhere inside the object or its outline.",
       "style_refs": [
         ".scratch/fire/pieces/tall.png",
         "content/kit/core/props/lantern_post.png"
@@ -127,9 +127,85 @@
       ],
       "subject": "town_fire",
       "view": "three-quarter",
-      "detail": "exactly the attached lit picture (same four slim posts with iron bands, same wide red tile roof, same small stone footings, same short round stone hearth) with the flame taken out, and the hearth made to say FIRE, not well: a big pile of split dry logs and kindling heaped HIGH, standing well above the stone rim and filling the whole opening between the posts, an iron grate bar visible under the logs, a drift of pale grey ash on the rim and in front of the stones, and black soot streaks climbing the hearth stones and the underside of the roof above the logs. No flame, no glow. NOT a well: no bucket, no rope, no winch, no water, the hearth stones scorched dark grey-black at the top. Tidy and cared for, a fire laid and waiting, never rubbish or a ruin",
+      "detail": "exactly the attached lit picture (same four slim posts with iron bands, same wide red tile roof, same small stone footings, same short round stone hearth) with the flame taken out, and the hearth made to say FIRE, not well: a big pile of split dry logs and kindling heaped HIGH, standing well above the stone rim and filling the whole opening between the posts, an iron grate bar visible under the logs, a drift of pale grey ash on the rim and in front of the stones, and black soot streaks climbing the hearth stones and the underside of the roof above the logs. No flame, no glow. NOT a well: no bucket, no rope, no winch, no water, the hearth stones scorched dark grey-black at the top. Tidy and cared for, a fire laid and waiting, never rubbish or a ruin Nothing in the picture is see-through: behind the fire, between the rear posts and under the roof, stands a solid back wall of dark grey cut stone blocks and the dark underside of the roof, never the background colour, so no magenta or violet shows anywhere inside the object or its outline.",
       "style_refs": [
         ".scratch/fire/pieces/hearth.png"
+      ]
+    },
+    {
+      "name": "town_fire_low_base",
+      "ref": "props/campfire_lit",
+      "what": "low iron fire basket on a narrow stone foot, its logs burned down to a bed of glowing coals, no flame, a town's fire in a market square",
+      "width": 128,
+      "height": 160,
+      "anchor": "bottom",
+      "style": "rich",
+      "ramps": [
+        "grey",
+        "stone",
+        "fire",
+        "wood"
+      ],
+      "subject": "town_fire",
+      "view": "three-quarter",
+      "detail": "the same low iron fire basket on its narrow stone foot as the first attached picture (the cold one with logs: replace its logs by the coal bed), the design, shapes, colours, outline and proportions matching it exactly, the same canvas with the foot at the same place, but the fire is a bed of glowing red and orange coals and a few charred split logs lit from within, in the basket up to the rim, with NO flame at all: no tongue of fire, no smoke, nothing rising above the rim; the coals glow yellow-orange and the basket's iron nearest them catches a warm orange light along its inner rim and bars.  Nothing in the picture is see-through: behind the bars is the dark inner wall of the basket, never the background colour, so no magenta or violet shows inside the object or its outline. TONE (owner, 21.12: the shade on the structure was too strong, it read pasted next to the cobbles): draw the iron LIGHT. The bars, the ring and the rim are #8f94a8 with bright #c6cad6 highlights on every bar, on the ring and along the whole rim, and #5d6177 only as their shaded side; the inner wall of the bowl is #5d6177, not darker; the darkest step (#1b1a2e, #3a3554) is allowed only as a thin one-pixel outline and a thin line in the gaps between bars, never a filled area. The stone foot is pale grey stone (#c6cad6 and #8f94a8 with #f5f4ef on its lit faces), no orange or pink tiles on it. The overall mean light of the object is mid-light, about that of the grey cobbles around it in full daylight.",
+      "style_refs": [
+        ".scratch/fire/pieces/low-cold3.png",
+        "content/kit/core/props/well_old.png"
+      ]
+    },
+    {
+      "name": "flame_licking_a",
+      "ref": "props/campfire_lit",
+      "what": "one living campfire flame, a few tongues of fire alone, for an iron fire basket",
+      "width": 80,
+      "height": 96,
+      "anchor": "bottom",
+      "style": "rich",
+      "ramps": [
+        "fire"
+      ],
+      "subject": "town_fire",
+      "view": "three-quarter",
+      "detail": "only the flame, nothing else: no logs, no basket, no coals, no sparks, no smoke, no ground. A broad base that sits flat on the top of a pile of logs, the middle two thirds of the way up the tallest, three or four tongues rising from it, a pale yellow-white heart, then yellow, then orange, and red at the outer edges that thin out and break into small tongues at the tips. Frame A: the central tongue stands upright and tall with a slight lean to the left, a smaller tongue on each side. It has no dark outline and no dark ring at its edge: its edge is its own colour, the outer orange and red of the flame fading out into the magenta, never a navy, black or brown line around it. Drawn to match the attached flame in size, colours and pixel size.",
+      "style_refs": [
+        ".scratch/fire/pieces/low-flameref.png"
+      ]
+    },
+    {
+      "name": "flame_licking_b",
+      "ref": "props/campfire_lit",
+      "what": "one living campfire flame, a few tongues of fire alone, for an iron fire basket",
+      "width": 80,
+      "height": 96,
+      "anchor": "bottom",
+      "style": "rich",
+      "ramps": [
+        "fire"
+      ],
+      "subject": "town_fire",
+      "view": "three-quarter",
+      "detail": "only the flame, nothing else: no logs, no basket, no coals, no sparks, no smoke, no ground. A broad base that sits flat on the top of a pile of logs, the middle two thirds of the way up the tallest, three or four tongues rising from it, a pale yellow-white heart, then yellow, then orange, and red at the outer edges that thin out and break into small tongues at the tips. Frame B: the central tongue leans to the right and is a little shorter, a tall thin tongue breaks off on the left side, the right side tongue is low. It has no dark outline and no dark ring at its edge: its edge is its own colour, the outer orange and red of the flame fading out into the magenta, never a navy, black or brown line around it. Drawn to match the attached flame in size, colours and pixel size. The attached picture is frame A of the same flame: this is the same fire a moment later, the same size, colours and pixel size, only the shape of the tongues differs.",
+      "style_refs": [
+        ".scratch/fire/pieces/low-fa.png"
+      ]
+    },
+    {
+      "name": "flame_licking_c",
+      "ref": "props/campfire_lit",
+      "what": "one living campfire flame, a few tongues of fire alone, for an iron fire basket",
+      "width": 80,
+      "height": 96,
+      "anchor": "bottom",
+      "style": "rich",
+      "ramps": [
+        "fire"
+      ],
+      "subject": "town_fire",
+      "view": "three-quarter",
+      "detail": "only the flame, nothing else: no logs, no basket, no coals, no sparks, no smoke, no ground. A broad base that sits flat on the top of a pile of logs, the middle two thirds of the way up the tallest, three or four tongues rising from it, a pale yellow-white heart, then yellow, then orange, and red at the outer edges that thin out and break into small tongues at the tips. Frame C: the flame is lower and wider, the central tongue split in two tips of different heights, small tongues licking out on both sides, flat broad base. It has no dark outline and no dark ring at its edge: its edge is its own colour, the outer orange and red of the flame fading out into the magenta, never a navy, black or brown line around it. Drawn to match the attached flame in size, colours and pixel size. The attached picture is frame A of the same flame: this is the same fire a moment later, the same size, colours and pixel size, only the shape of the tongues differs.",
+      "style_refs": [
+        ".scratch/fire/pieces/low-fa.png"
       ]
     }
   ]
