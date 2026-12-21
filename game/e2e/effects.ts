@@ -277,7 +277,7 @@ async function main(): Promise<void> {
       for (const [bits, drawn] of BITS) {
         const thrown = await page.eval<boolean>(`(() => { const w = window.__game.world; return w.effects.burst('${bits}', w.player.x + 12, w.player.y - 8, 4); })()`);
         if (!thrown) throw new Error(`a painted land threw no ${bits}`);
-        await page.waitFor(`window.__game.world.children.list.filter((o) => o.texture && o.texture.key === '${drawn}' && o.visible && o.alpha > 0).length > 0`, `the painted ${bits} to show`, 2000);
+        await page.waitFor(`window.__game.world.children.list.filter((o) => o.texture && o.texture.key === '${drawn}' && o.visible && o.alpha > 0 && Math.hypot(o.x - window.__game.world.player.x, o.y - window.__game.world.player.y) < 32).length > 0`, `the painted ${bits} to show`, 2000);
       }
       console.log(`effects: a painted land draws ${BITS.length} kinds of thrown bits`);
     }
