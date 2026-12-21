@@ -32,6 +32,8 @@ const query = location.search;
 async function mountTrial(): Promise<void> {
   // CI's browser tests only: built with the painted ground off (trial.ts `paintedOff`); a deploy never sets it
   if (paintedOff()) return;
+  // mounted already: a later file failed and the load is tried again (boot-load.ts); the bundle is the land's own by now
+  if (app.painted) return;
   // the private preview (`?preview`): the valley as it starts, a way out of its east lane, and the painted block beyond it; the light at the device's hour
   const preview = new URLSearchParams(query).has('preview');
   const { mountPainted, PREVIEW_QUERY } = await import('./painted');
