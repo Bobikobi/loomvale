@@ -91,7 +91,7 @@ import { AIR_DENSITY, BANK_AT, BANK_DRIFT, BANK_PERIOD, BANK_TILE, BANK_WEIGHT, 
 import { DIRS, type Dir } from '../input';
 import { ECHOES, WHISPERS, pickOf } from '../lore';
 import { EffectLayer } from '../effect-layer';
-import { EFFECTS, groundBits, landingDust, momentsOf, spawnsOf, type BurstTexture, type MomentAt, type MomentId, type MomentSpawn } from '../effects';
+import { EFFECTS, groundBits, isEarned, landingDust, largerEarned, momentsOf, spawnsOf, type BurstTexture, type Earned, type MomentAt, type MomentId, type MomentSpawn } from '../effects';
 import { FightWordLayer, type FightWordPoint } from '../fight-word-layer';
 import { FoeBarLayer, type FoeBarPoint } from '../foe-bar-layer';
 import { FIRE_RISE, FIRE_SHARE, TOO_DARK, type FireStage, feedTooLate, fireName, fireSpot, fireStage, holdsKindling, readable, woodToFeed } from '../fires';
@@ -2781,6 +2781,7 @@ export class WorldScene extends Phaser.Scene {
     if (!session.started) sound.weather(0, 0, false);
     this.loadClips(session.state.player.race);
     this.auto = null;
+    this.earned = undefined;
     this.held.clear();
     this.look = session.facing;
     this.turnPace.reset();
@@ -4116,10 +4117,23 @@ export class WorldScene extends Phaser.Scene {
     for (const spawn of spawnsOf(events, this.session.pos)) this.effects.playSpawn(spawn, this.time.now);
   }
 
+  /** what was earned in the window now open, waiting for it to close */
+  private earned: Earned | undefined;
+
   /** The code-drawn moments a batch of the kernel's events starts (effects.ts `momentsOf`); the hurt of a landing waits for the feet. */
   private momentEffects(events: readonly GameEvent[]): void {
     if (!this.session) return;
     for (const m of momentsOf(events)) {
+      // earned in a window: seen when it closes, one burst for all of it (the largest kind)
+      if (isEarned(m.id)) {
+        this.earned = largerEarned(this.earned, m.id);
+        app.ui.whenClear('earned', () => {
+          const id = this.earned;
+          this.earned = undefined;
+          if (id) this.playMoment({ id, at: { on: 'player' } });
+        });
+        continue;
+      }
       const landsIn = m.landing ? this.hopLeft() : 0;
       if (landsIn > 0) this.time.delayedCall(landsIn, () => this.playMoment(m));
       else this.playMoment(m);

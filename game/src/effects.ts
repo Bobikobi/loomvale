@@ -167,6 +167,10 @@ export type MomentId =
   | 'tool-broke'
   | 'level'
   | 'quest-done'
+  | 'node-learned'
+  | 'point-placed'
+  | 'dress-fine'
+  | 'dress-true'
   | 'fire-out'
   | 'safe'
   | 'hurt'
@@ -208,6 +212,13 @@ export const MOMENTS: Readonly<Record<MomentId, Moment>> = {
   level: { parts: [{ fx: 'light', scale: 2.5, up: 12 }, burst('fx-spark', 10, 'rise', 10), burst('fx-mote', 6, 'rise', 14)], danger: false },
   // a quest done: a softer light and sparks
   'quest-done': { parts: [{ fx: 'light', scale: 2, up: 12 }, burst('fx-spark', 8, 'rise', 10)], danger: false },
+  // a node of the tree learned: under a level's, no light
+  'node-learned': { parts: [burst('fx-spark', 4, 'rise', 10), burst('fx-mote', 6, 'rise', 14)], danger: false },
+  // a point placed on an attribute: a few motes, the smallest of the three
+  'point-placed': { parts: [burst('fx-mote', 4, 'rise', 14)], danger: false },
+  // an animal dressed whole at a fine grade, and at a true one: motes off the one who did it, and sparks for the best
+  'dress-fine': { parts: [burst('fx-mote', 4, 'rise', 8)], danger: false },
+  'dress-true': { parts: [burst('fx-spark', 3, 'rise', 8), burst('fx-mote', 5, 'rise', 8)], danger: false },
   // a fire goes out: a little smoke from the hearth
   'fire-out': { parts: [burst('fx-smoke', 7, 'rise', 4)], danger: false },
   // a hunt ends in a safe place: a small light, a breath out
@@ -228,6 +239,13 @@ export const MOMENTS: Readonly<Record<MomentId, Moment>> = {
   'game-miss': { parts: [ground(4, 'step')], danger: false },
 };
 
+/** What is earned inside a window, the largest first: it is laid when the window closes, and one closing lays one burst, the largest kind. */
+export const EARNED = ['node-learned', 'point-placed'] as const satisfies readonly MomentId[];
+export type Earned = (typeof EARNED)[number];
+export const isEarned = (id: MomentId): id is Earned => (EARNED as readonly MomentId[]).includes(id);
+/** The larger of what already waits and what was just earned. */
+export const largerEarned = (waits: Earned | undefined, now: Earned): Earned => (waits !== undefined && EARNED.indexOf(waits) < EARNED.indexOf(now) ? waits : now);
+
 export const MOMENT_IDS = Object.keys(MOMENTS) as MomentId[];
 
 /** Where a moment is laid: on the player, on a tile, on a fire (its hearth), or on a foe's figure (its tile when it is not drawn). */
@@ -246,7 +264,7 @@ export interface MomentSpawn {
 
 /**
  * The moments a batch of the kernel's events starts. A stone lifted, set down or pushed (`lift`, `setdown`, `push`); food eaten; a
- * tool broken; a level; a quest done; a fire out; a hunt ended in a safe place; a hurt of the player's body (`hurt`, or a foe's
+ * tool broken; a level; a quest done; a node learned and a point placed; an animal dressed at a fine or a true grade; a fire out; a hunt ended in a safe place; a hurt of the player's body (`hurt`, or a foe's
  * `hit`), once a batch; a foe's body hit by the player; a blow dodged or guarded; a foe fallen. The jump's takeoff and landing and
  * the fish's catch are the scene's (they happen later than they are told, as the landing dust does), and so are a stone's strike on small game and its miss beside it (`game-hit`, `game-miss`, #923): laid where the animal stood when the stone comes down.
  */
@@ -283,6 +301,16 @@ export function momentsOf(events: readonly GameEvent[]): MomentSpawn[] {
         break;
       case 'quest':
         if (e.state === 'done') add({ id: 'quest-done', at: { on: 'player' } }, 'quest');
+        break;
+      case 'node':
+        add({ id: 'node-learned', at: { on: 'player' } }, 'node');
+        break;
+      case 'attr':
+        add({ id: 'point-placed', at: { on: 'player' } }, 'point');
+        break;
+      case 'dress':
+        // the last part gives the goods at their grade; a plain one is its toast alone
+        if (e.left === 0 && e.grade >= 2) add({ id: e.grade >= 3 ? 'dress-true' : 'dress-fine', at: { on: 'player' } }, 'dress');
         break;
       case 'fire_out':
         add({ id: 'fire-out', at: { on: 'fire', id: e.id } }, `fire:${e.id}`);

@@ -49,7 +49,7 @@ import { STONE_RESTORE, STONE_SPEAKER } from '../stone';
 import { carveName } from './carve';
 import { button, h, sprite } from './dom';
 import { miniMapSvg } from './map';
-import { feedback } from './feedback';
+import { banner, feedback } from './feedback';
 import { openLevelUp } from './levelup';
 import { FULL_BAG, HEAVY_LINE, flashFull, loadChip, loadView, paintLoad, turnedHeavy } from './load';
 import {
@@ -125,6 +125,11 @@ export class UI {
   private seaEl: HTMLElement;
   private seaKey = '';
   private layers: Layer[] = [];
+  /** what waits for the last window to close, one of a kind (`whenClear`) */
+  private waiting = new Map<string, () => void>();
+  private clearTimer = 0;
+  /** the level's word now on the screen */
+  private cheer: { el: HTMLElement; text: string } | undefined;
   private loadingEl: HTMLElement | undefined;
   private titleOpen = false;
   private titleShown = false;
@@ -221,6 +226,7 @@ export class UI {
     const menu = this.layers.at(-1)?.menu;
     if (menu) menu.hidden = true;
     this.layers.push(layer);
+    this.holdCheer();
     this.root.append(layer.el);
     this.closeMinimap();
     app.session?.pause();
@@ -241,6 +247,38 @@ export class UI {
     this.renderHud();
     // toasts held by a box go up once it closes, unless the next box of the same beat opens at once
     this.runBandSoon();
+    // the same for what waits on a clear screen: the next box of the beat may open at once
+    window.clearTimeout(this.clearTimer);
+    this.clearTimer = window.setTimeout(() => this.runWaiting(), 0);
+  }
+
+  /** Runs `show` now, or once no window is open: one of each `kind` waits, the last told. */
+  whenClear(kind: string, show: () => void): void {
+    if (this.layers.length === 0) return show();
+    this.waiting.set(kind, show);
+  }
+
+  private runWaiting(): void {
+    if (this.layers.length > 0) return;
+    const shows = [...this.waiting.values()];
+    this.waiting.clear();
+    for (const show of shows) show();
+  }
+
+  /** A level's word across the screen: never over an open window, whose text it would cover. */
+  private levelBanner(text: string): void {
+    this.whenClear('level', () => {
+      this.cheer = { el: banner(this.root, text, 'level'), text };
+    });
+  }
+
+  /** A window opens on a level's word still standing: the word steps aside and stands again when the window closes. */
+  private holdCheer(): void {
+    const up = this.cheer;
+    this.cheer = undefined;
+    if (!up?.el.isConnected) return;
+    up.el.remove();
+    this.levelBanner(up.text);
   }
 
   closeAll(): void {
@@ -339,6 +377,7 @@ export class UI {
     if (this.hudParts) delete this.hudParts.meter.dataset.hit;
     app.world?.bind(session);
     this.xpSeen = { ...session.state.player.xp };
+    this.waiting.clear();
     session.on('events', (events) => {
       // a fall says it all in its one box: the calls to run from a hunt that has ended come down
       if (events.some((e) => e.e === 'fall')) this.clearToasts();
@@ -351,7 +390,7 @@ export class UI {
       const ended = session.state.player.day?.prev;
       if (dawn && ended) this.morning = { day: ended, dawn };
       for (const t of eventToasts(app.bundle, session.state, events.filter((e) => e.e !== 'dawn'), earned)) this.queueToast(t);
-      feedback(this.root, events);
+      feedback(this.root, events, (text) => this.levelBanner(text));
       void this.afterEvents(events);
       // after the story beats begin: on a phone a box they opened holds this batch's toasts until it closes
       this.runBand();

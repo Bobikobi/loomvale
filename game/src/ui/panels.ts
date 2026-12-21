@@ -657,8 +657,10 @@ function itemDetail(ui: UI, p: Panel, s: GameSession, id: string, after: () => v
   if (id === SNARE_ITEM) {
     actions.push(button('Set snare', async () => {
       const r = await s.act({ t: 'set_snare', tile: s.pos, at: s.pos });
-      if (r.ok) p.close();
-      else ui.toast(r.error, 'bad');
+      if (!r.ok) return ui.toast(r.error, 'bad');
+      p.close();
+      // the kernel raises no event for it: without this line the snare only left the bag (G13)
+      ui.toast('Snare set.', 'good');
     }));
   }
   if (item.food) {
