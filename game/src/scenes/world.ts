@@ -3731,6 +3731,8 @@ export class WorldScene extends Phaser.Scene {
   private answerFires(tick: number, time: number): void {
     if (this.room || this.session?.paused || app.ui?.blocking || globalThis.document?.hidden) {
       this.fireAnswersPaused = true;
+      // no rain falls indoors and the answer is not stepped here: the hiss must not play on at its last level (hearPlace reads it)
+      for (const f of this.fires.values()) f.answer.hiss = 0;
       return;
     }
     if (this.fireAnswersPaused) this.resetFireAnswerClocks();

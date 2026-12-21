@@ -61,9 +61,11 @@ export interface FireAnswer {
   embers: number;
   steam: number;
   lightStrength: number;
+  /** the stage the height was last eased for: a change of stage carries the weather's share across (see `fireAnswer`) */
+  stage: FireStage;
 }
 
-export const newFireAnswer = (): FireAnswer => ({ flameHeight: 0, flameWidth: 0, flare: 0, hiss: 0, flameLean: 0, smokeAmount: 0, smokeLean: 0, embers: 0, steam: 0, lightStrength: 0 });
+export const newFireAnswer = (): FireAnswer => ({ stage: 'out', flameHeight: 0, flameWidth: 0, flare: 0, hiss: 0, flameLean: 0, smokeAmount: 0, smokeLean: 0, embers: 0, steam: 0, lightStrength: 0 });
 
 function smooth(u: number): number {
   const t = Math.max(0, Math.min(1, u));
@@ -74,9 +76,17 @@ function smooth(u: number): number {
 export function fireAnswer(out: FireAnswer, stage: FireStage, wind: number, rain: number, sinceFeed: number, elapsed: number): void {
   if (stage === 'out') {
     out.flameHeight = out.flameWidth = out.flare = out.hiss = out.flameLean = out.smokeAmount = out.smokeLean = out.embers = out.steam = out.lightStrength = 0;
+    out.stage = 'out';
     return;
   }
   const look = FIRE_ANSWER_LOOK;
+  // the scene scales the flame by flameHeight over the stage's own height: a fire that burns down a stage keeps the weather's share it had, instead of the old stage's height eased
+  // under the new divisor (a steady fire going low would flare 1.45 x and settle back over easeMs)
+  if (out.stage !== stage) {
+    const from = look.height[out.stage];
+    if (from > 0 && look.height[stage] > 0) out.flameHeight *= look.height[stage] / from;
+    out.stage = stage;
+  }
   const gust = Math.max(-1, Math.min(1, wind));
   const wet = Math.max(0, Math.min(1, rain));
   const flareTo = smooth(sinceFeed / look.feedRiseMs) * (1 - smooth((sinceFeed - look.feedRiseMs - look.feedHoldMs) / look.feedFallMs));

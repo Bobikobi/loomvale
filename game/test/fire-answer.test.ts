@@ -117,13 +117,24 @@ describe('the visible fire’s answer', () => {
     expect(answer).toEqual(newFireAnswer());
   });
 
+  it('keeps the weather’s share of the height when a fire burns down a stage, so the flame does not flare as it dims', () => {
+    const share = (a: ReturnType<typeof at>, stage: FireStage) => a.flameHeight / FIRE_ANSWER_LOOK.height[stage];
+    for (const [from, to] of [['steady', 'low'], ['low', 'embers'], ['full', 'steady']] as const) {
+      const answer = at(from, 0, 1);
+      const before = share(answer, from);
+      fireAnswer(answer, to, 0, 1, Infinity, 16);
+      expect(share(answer, to)).toBeCloseTo(before, 1);
+      expect(share(answer, to)).toBeLessThanOrEqual(before + 1e-9);
+    }
+  });
+
   it('limits a one-ms step to 0.003 in relative units and radians, and 0.03 world px/s in smoke drift', () => {
-    const answer = at('low', -1);
+    const answer = at('full', -1);
     for (let tick = 0; tick < 5000; tick++) {
       const before = { ...answer };
       const fed = tick >= 750 ? tick - 750 : tick;
       fireAnswer(answer, 'full', tick < 500 ? 1 : -1, tick < 1000 ? 1 : 0, fed, 1);
-      for (const field of Object.keys(answer) as (keyof typeof answer)[]) {
+      for (const field of Object.keys(answer).filter((key) => key !== 'stage') as Exclude<keyof typeof answer, 'stage'>[]) {
         // the flare is the feed's own smooth envelope, not an eased reading: it may move by 1.5/150 a millisecond, the steepest of the smooth ramp
         expect(Math.abs(answer[field] - before[field])).toBeLessThanOrEqual(field === 'smokeLean' ? 0.03 : field === 'flare' ? 1.5 / 150 + 1e-9 : 0.003);
       }
