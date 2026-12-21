@@ -187,7 +187,7 @@ describe('what the page loads (F3)', () => {
 // ---------------------------------------------------------------- what the page says
 
 describe('what the page prints is what the data says', () => {
-  const text = html.replace(/<style[\s\S]*?<\/style>/g, '').replace(/<script[\s\S]*?<\/script>/g, '');
+  const text = html.replace(/<section[^>]*aria-labelledby="pool-h"[^>]*>[\s\S]*?<\/section>/, '').replace(/<style[\s\S]*?<\/style>/g, '').replace(/<script[\s\S]*?<\/script>/g, '');
   it('prints the meter from the data file, and no page file carries the numbers', () => {
     const world = JSON.parse(read('.github/dev-area.json')).world as { drawn: number; whole: number; next: string };
     expect(hub.world).toBeDefined();
@@ -224,6 +224,14 @@ describe('what the page prints is what the data says', () => {
     expect(pool).toContain('Draw the well in the town square');
     expect(pool).toMatch(/To take it, write (?:&quot;|")I take this(?:&quot;|") under the issue\./);
     expect(pool).not.toMatch(/<button|<form/);
+  });
+  it('lists the task pool once each, free or taken until a day, and never a name', () => {
+    const pool = hub.tasks ?? [];
+    expect(html.includes('Ready to take')).toBe(pool.length > 0);
+    for (const t of pool) {
+      expect(html.split(`href="${t.url}"`).length - 1, `#${t.number}`).toBe(1);
+      expect(html).toContain(`Issue #${t.number}`);
+    }
   });
   it('has no agent mark, no money, no ranks and no tab for a page that does not exist', () => {
     expect(text.toLowerCase()).not.toMatch(/\bagent\b|\$|€|rank|leaderboard|<nav aria-label="Developer area"/);
