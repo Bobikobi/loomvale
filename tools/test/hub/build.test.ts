@@ -89,7 +89,7 @@ describe('buildHubData', () => {
     const doc = await buildHubData({ client: new FakeGitHub(), now: NOW, previews: true, repository: REPO });
     expect(validateHubData(doc)).toEqual([]);
     expect(doc.tasks).toEqual([
-      { number: 77, title: 'Draw the well 77', url: 'https://github.test/issues/77', state: 'taken', until: '2026-10-16T12:00:00Z' },
+      { number: 77, title: 'Draw the well 77', url: 'https://github.test/issues/77', state: 'taken', until: '2026-10-16T12:00:00.000Z' },
       { number: 78, title: 'Draw the well 78', url: 'https://github.test/issues/78', state: 'free' },
     ]);
     expect(JSON.stringify(doc)).not.toContain('ada-l');
