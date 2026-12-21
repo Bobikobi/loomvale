@@ -131,6 +131,13 @@ const PRIVACY_VERDICT = /^(?:pass|fail|unsure)\b/i;
 /** A verdict of the player-eye skill: pass, fail or unsure, free words after it. */
 const PLAYER_EYE_VERDICT = /^(?:pass|fail|unsure)\b/i;
 
+/** A skill that lacked an input it needs says so instead of judging: the line is accepted, and always warned on, because it is no pass. */
+const NOT_ASSESSED = /^not assessed\b/i;
+
+function notAssessed(label: string, value: string, skill: string): string {
+  return `The body says "${label}: ${value}": the ${skill} skill did not judge this change, and that is not a pass. Give it what is missing, run it again and replace the line before this lands. (A notice: it does not fail the check.)`;
+}
+
 /** The text of a labelled line of the body, with comments and the template's untouched placeholder read as missing. */
 export function labelled(body: string, label: string): string | undefined {
   const text = body.replace(/<!--[\s\S]*?-->/g, '');
@@ -167,7 +174,7 @@ export function treeForm(value: string | undefined): TreeForm {
 export interface Verdict {
   /** the plain messages to fail the run with; empty when the pull request is in order */
   problems: string[];
-  /** notices that never fail the run: the player eye line is warn-only until the judge has proved itself (DECISIONS, 2026-11-26) */
+  /** notices that never fail the run: a skill's NOT ASSESSED line, and the player eye line, which is warn-only until the judge has proved itself (DECISIONS, 2026-11-26) */
   warnings: string[];
   quests: string[];
   stories: string[];
@@ -209,6 +216,8 @@ export function decide(changes: readonly Change[], body: string, context: Review
       );
     } else if (NONE.test(review)) {
       problems.push(`The body says "Quest review: ${review}", but this pull request changes ${list.length} quest file${list.length === 1 ? '' : 's'}. Run the quest-designer skill and give its verdict.`);
+    } else if (NOT_ASSESSED.test(review)) {
+      warnings.push(notAssessed('Quest review', review, 'quest-designer'));
     }
   }
 
@@ -220,6 +229,8 @@ export function decide(changes: readonly Change[], body: string, context: Review
       );
     } else if (NONE.test(story)) {
       problems.push(`The body says "Story review: ${story}", but this pull request changes ${stories.length} story file${stories.length === 1 ? '' : 's'}. Run the story-keeper skill and give its verdict.`);
+    } else if (NOT_ASSESSED.test(story)) {
+      warnings.push(notAssessed('Story review', story, 'story-keeper'));
     }
   }
 
@@ -244,6 +255,8 @@ export function decide(changes: readonly Change[], body: string, context: Review
       );
     } else if (NONE.test(playerLine) || /^no\b/i.test(playerLine)) {
       warnings.push(`The body says "Player eye: ${playerLine}", but this pull request adds or changes ${playerEye.length} picture${playerEye.length === 1 ? '' : 's'} that owe it (${list}). Run the player-eye skill and give its verdict. (A notice for now: it does not fail the check.)`);
+    } else if (NOT_ASSESSED.test(playerLine)) {
+      warnings.push(notAssessed('Player eye', playerLine, 'player-eye'));
     } else if (!PLAYER_EYE_VERDICT.test(playerLine)) {
       warnings.push(`The body says "Player eye: ${playerLine}", which is not a verdict (pass, fail or unsure) of the player-eye skill. Write "Player eye: pass", "Player eye: fail - <the question and why>" or "Player eye: unsure - <what to ask the owner>". (A notice for now: it does not fail the check.)`);
     }
