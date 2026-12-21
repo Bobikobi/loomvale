@@ -441,7 +441,9 @@ Count: 4 + 52 + 55 + 19 = **130 images**. At one retry in two (the Codex measure
 
 ## 16. The opening's hook: the receding mist, the bridge's moment, the returners' stone
 
-Status: built (#157, #160, #172, #182, #206). Amended 21.12 (DECISIONS 2026-12-21): the mist no longer draws back after the fire or from a mend, so d) (the bridge's clearing of 13 to 14 tiles) is superseded; the mist stays over the valley until its quests end.
+Status: built (#157, #160, #172, #182, #206)
+
+Amended 21.12 (DECISIONS 2026-12-21): the mist no longer draws back after the fire or from a mend, so d) (the bridge's clearing of 13 to 14 tiles) is superseded; the mist stays over the valley until its quests end.
 
 Stage 1 of the order (DECISIONS 2026-10-17, "The order from here"). Read first: DECISIONS 2026-10-10 "The hook is the receding mist", 2026-10-17 "The opening's renewal: the owner's three answers", 2026-10-18 "The hook's stills: the glint, the close stop, the mist drawn back 13 tiles"; `docs/design/OPENING_REVIEW.md` sections 3 to 5; the frames `docs/design/frames/2026-10-17-hook-*` and their note; `docs/design/GAME_RULES.md` (G12, G14, G21, G30, G31, G59 and section 6); `docs/design/STORY.md` S1 to S6. The stream is `hook` in `streams.json`.
 
