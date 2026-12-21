@@ -7405,3 +7405,8 @@ The desk in Maru's room is a searchable with `place: { home: "<npc id>" }` inste
 
 The map on the wall of Maru's room opens to a line. The line is data on `npc.home.note` (the same meaning as a map prop's `note`, schema `Text`), so no code names the map and a later picture can reuse the field. The build refuses a note past 80 characters (one box, G14); the schema keeps the shared 240, so the 80 lives in the build only. Split from the pictures' pull request because `schema/src/index.ts` is a shared file (AGENTS.md: its own small pull request first, the manager's ruling). Nothing reads the field yet; the room that shows it lands with the map.
 **Retry when:** a home needs several lines (one per piece): then a list keyed by piece, not more fields. Model: claude-sonnet-5-5. Link: this pull request.
+
+## 2026-12-21 ✅ The home page tells the present opening: the first tree, the whole bridge, the fire on the far bank
+- **Chosen:** the opening's words live once in `web/src/data/opening.ts`, each tied to a record id; the description, the structured data and the window's alt text use them, and `web/test/opening.test.ts` fails when the records change. The living window (2026-10-10) plays the tree, the bridge and the fire; the builder's plate stands from the start.
+- **Found:** the window cut 64 px kit art on a 16 px grid and showed corners of pictures. `scene.ts` now reduces each picture by its `density`. The fire, the oak and the lantern have one frame each now and stand still.
+- **Retry when:** the window becomes the live one of 2026-10-30, or the opening moves. Model: in the commit's trailer.
