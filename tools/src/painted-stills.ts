@@ -1,0 +1,199 @@
+/**
+ * Whole-frame stills of the painted valley from a list of scenes, many from one page.
+ *
+ *   pnpm stills --dist DIR [--beside DIR] --scenes FILE.json --out DIR [--size 1920x1080 | --phone]
+ *
+ * The list is an array of scenes (`Still`): a name, the tile she stands on and the hour, and whatever differs from a clear, still day: the sky, the clouds,
+ * her light, a fire, `hold=` levers, and `moving` to leave the wind, the water, the air and the fog running. Example: tools/stills/scenes/proof.json.
+ * With --beside the same scenes are taken from a second build in the same browser, and the report says how many pixels differ: two pictures are compared only
+ * when one machine drew both, because a software renderer and a GPU do not draw the same pixels.
+ *
+ * It works without a GPU, which is what `pnpm remote stills` uses. There the first scene of a page costs minutes and the next ones little, so scenes that need the
+ * same page (the same levers, clouds and torch) are taken from one page, whatever their order in the list. The clock of the day is held at the scene's hour.
+ * A scene that did not take (the hour, the rain, her light, her in the view) ends the run: no picture is kept under a name it does not show.
+ *
+ * DIR/<a|b>/<name>.png, or DIR/<name>.png without --beside, and DIR/stills.json: the renderer, each scene's facts and time, and the differing pixels.
+ * STILLS_SETTLE_MS (900000) is how long the land may take to settle. Exit 0 all taken, 1 the run broke, 2 bad use.
+ */
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { join, resolve } from 'node:path';
+import { parseArgs } from 'node:util';
+import { Browser, type Page, type Viewport } from '../../game/e2e/cdp';
+import { closeBoxes, serve, wake } from '../../game/e2e/frame-probe';
+import { DESKTOP_1080, PHONE } from '../../game/e2e/viewports';
+import { GO, SETTLED, STOP } from './painted-gate';
+import { BUSY, knownHolds, rgba, SEEDED_RANDOM, spotLine, spotsOf, VIEW_AWAY, diffPixels } from './pixel-compare';
+import { byPage, minuteOf, readSize, readStills, type Still } from './still-list';
+import { stillSceneWrite } from './still-scene';
+
+const SETTLE_MS = Number(process.env.STILLS_SETTLE_MS) > 0 ? Number(process.env.STILLS_SETTLE_MS) : 900_000;
+/** frames between two looks at the picture, and the most its mean may move between them (of 255), twice in a row: a light that still eases in moves it */
+const CALM_FRAMES = 10;
+const CALM_MEAN = 0.1;
+
+const RENDERER = `(() => { const g = document.createElement('canvas').getContext('webgl'); const e = g && g.getExtension('WEBGL_debug_renderer_info'); return e ? String(g.getParameter(e.UNMASKED_RENDERER_WEBGL)) : 'no webgl'; })()`;
+const FACTS = `(() => { const g = window.__game, w = g.world, p = window.__painted; return { minute: p.minuteNow(), lit: p.litMinute, night: w.night, rain: w.rainNow, light: w.lanternFor !== undefined, at: g.session.pos, zoom: w.cameras.main.zoom }; })()`;
+
+interface Facts {
+  minute: number;
+  lit: number;
+  night: number;
+  rain: number;
+  light: boolean;
+  at: [number, number];
+  zoom: number;
+}
+
+/** Why the page does not show the scene, or nothing. */
+export function notTaken(s: Still, f: Facts): string | undefined {
+  const off = (m: number) => Math.min(Math.abs(m - minuteOf(s.hour)), 1440 - Math.abs(m - minuteOf(s.hour)));
+  if (off(f.minute) > 6 || off(f.lit) > 6) return `the hour is minute ${Math.round(f.minute)} and the light minute ${Math.round(f.lit)}, not ${s.hour}`;
+  if (s.sky === 'rain' ? !(f.rain > 0.9) : f.rain > 0.01) return `the rain is at ${f.rain}`;
+  if ((s.light !== 'none') !== f.light) return f.light ? 'her light burns' : 'her light does not burn';
+  if (f.at[0] !== s.at[0] || f.at[1] !== s.at[1]) return `she stands at ${f.at.join(',')}`;
+  return undefined;
+}
+
+async function frames(page: Page, n: number): Promise<void> {
+  const from = await page.eval<number>('window.__game.world.game.loop.frame');
+  await page.waitFor(`window.__game.world.game.loop.frame >= ${from + n}`, `${n} frames`, 300_000, false);
+}
+
+async function shot(page: Page): Promise<Buffer> {
+  const raw = page as unknown as { send<T>(m: string, p?: object): Promise<T> };
+  return Buffer.from((await raw.send<{ data: string }>('Page.captureScreenshot', { format: 'png' })).data, 'base64');
+}
+
+/** The mean of a picture's colours, over every 97th pixel. */
+export function meanOf(data: Uint8Array): number {
+  let sum = 0;
+  let n = 0;
+  for (let i = 0; i + 2 < data.length; i += 4 * 97) {
+    sum += data[i]! + data[i + 1]! + data[i + 2]!;
+    n += 3;
+  }
+  return sum / n;
+}
+
+/** Waits until the land is lit, nothing is on its way and the picture's light holds. */
+async function settle(page: Page, what: string): Promise<void> {
+  const end = Date.now() + SETTLE_MS;
+  let calm = 0;
+  let last = NaN;
+  while (calm < 2) {
+    if (Date.now() > end) throw new Error(`${what}: the picture did not settle in ${SETTLE_MS / 1000} s`);
+    await frames(page, CALM_FRAMES);
+    await closeBoxes(page);
+    if (!(await page.eval<boolean>(SETTLED)) || (await page.eval<number>(BUSY)) > 0) {
+      calm = 0;
+      continue;
+    }
+    const mean = meanOf(rgba(await shot(page)).data);
+    calm = Math.abs(mean - last) < CALM_MEAN ? calm + 1 : 0;
+    last = mean;
+  }
+}
+
+async function take(page: Page, s: Still): Promise<{ png: Buffer; facts: Facts }> {
+  await page.eval(`(() => { const g = window.__game, s = g.session, w = g.world;
+    w.skyForce = ${JSON.stringify(s.sky)};
+    s.pos = [${s.at[0]}, ${s.at[1]}]; s.report(s.pos, false, 'walk');
+    s.state.player.own = undefined;
+    return 1; })()`);
+  await page.eval(stillSceneWrite({ minute: minuteOf(s.hour), ...(s.fire ? { fire: { at: s.fire, lit: true } } : {}) }));
+  await page.eval(s.light === 'none' ? '(window.__game.world.lanternFor = undefined, 1)' : '(window.__game.world.lightLantern(), 1)');
+  await settle(page, s.name);
+  await page.eval(STOP);
+  try {
+    const facts = await page.eval<Facts>(FACTS);
+    const why = notTaken(s, facts) ?? (await page.eval<string | null>(VIEW_AWAY)) ?? undefined;
+    if (why) throw new Error(`${s.name} did not take: ${why}`);
+    return { png: await shot(page), facts };
+  } finally {
+    await page.eval(GO);
+  }
+}
+
+export async function main(argv: readonly string[]): Promise<number> {
+  const usage = 'usage: pnpm stills --dist DIR [--beside DIR] --scenes FILE.json --out DIR [--size 1920x1080 | --phone]';
+  let stills: Still[];
+  let v: { dist?: string; beside?: string; scenes?: string; out?: string; size?: string; phone?: boolean };
+  let view: Viewport = DESKTOP_1080;
+  try {
+    v = parseArgs({ args: [...argv], options: { dist: { type: 'string' }, beside: { type: 'string' }, scenes: { type: 'string' }, out: { type: 'string' }, size: { type: 'string' }, phone: { type: 'boolean' } } }).values;
+    if (!v.dist || !v.scenes || !v.out) throw new Error('--dist, --scenes and --out are needed');
+    if (v.phone) view = PHONE;
+    if (v.size) {
+      const size = readSize(v.size);
+      if (!size || v.phone) throw new Error('--size is WIDTHxHEIGHT, without --phone');
+      view = { ...size, mobile: false };
+    }
+    stills = readStills(JSON.parse(readFileSync(v.scenes, 'utf8')), knownHolds());
+  } catch (e) {
+    console.error(`${(e as Error).message}\n${usage}`);
+    return 2;
+  }
+  const out = v.out!;
+  const builds = v.beside ? [{ id: 'a', dist: v.dist! }, { id: 'b', dist: v.beside }] : [{ id: '', dist: v.dist! }];
+  const rows: { build: string; name: string; seconds: number; facts: Facts }[] = [];
+  const kept = new Map<string, Buffer>();
+  let renderer = '';
+  const report = { size: [view.width, view.height], renderer, scenes: stills, rows, differs: [] as { name: string; pixels: number; share: number; where: string }[] };
+  const save = () => writeFileSync(join(out, 'stills.json'), `${JSON.stringify({ ...report, renderer }, null, 1)}\n`);
+  for (const b of builds) mkdirSync(join(out, b.id), { recursive: true });
+  const browser = await Browser.launch();
+  try {
+    for (const build of builds) {
+      const local = await serve(resolve(build.dist));
+      try {
+        for (const [query, group] of byPage(stills)) {
+          let t0 = Date.now();
+          const page = await browser.newPage(view);
+          await page.send('Page.addScriptToEvaluateOnNewDocument', { source: SEEDED_RANDOM });
+          await wake(page, local.url, 'core/west-bank', query);
+          renderer = await page.eval<string>(RENDERER);
+          if (process.env.E2E_GPU === '1' && /swiftshader|llvmpipe|no webgl/i.test(renderer)) throw new Error(`E2E_GPU=1 asked for a real GPU and the renderer is ${renderer}`);
+          if (!(await page.eval<boolean>('!!(window.__painted && window.__painted.stream)'))) throw new Error('this build has no painted land: it was built with the pixel ground');
+          await page.eval(`(() => { document.getElementById('ui').style.visibility = 'hidden'; return 1; })()`);
+          for (const s of group) {
+            const { png, facts } = await take(page, s);
+            writeFileSync(join(out, build.id, `${s.name}.png`), png);
+            kept.set(`${build.id}/${s.name}`, png);
+            const seconds = Math.round((Date.now() - t0) / 1000);
+            rows.push({ build: build.id, name: s.name, seconds, facts });
+            console.log(`${join(build.id, s.name)}.png  ${seconds} s`);
+            save();
+            t0 = Date.now();
+          }
+          page.close();
+        }
+      } finally {
+        local.server.close();
+      }
+    }
+    if (v.beside) {
+      for (const s of stills) {
+        const a = rgba(kept.get(`a/${s.name}`)!);
+        const b = rgba(kept.get(`b/${s.name}`)!);
+        const pixels = diffPixels(a.data, b.data);
+        report.differs.push({ name: s.name, pixels, share: pixels / (a.width * a.height), where: spotLine(spotsOf(a, b).slice(0, 5)) });
+        console.log(`${s.name}: ${pixels} px differ (${((100 * pixels) / (a.width * a.height)).toFixed(2)}%)`);
+      }
+    }
+    save();
+    console.log(`${rows.length} stills at ${view.width}x${view.height}, ${renderer}`);
+    return 0;
+  } finally {
+    await browser.close();
+  }
+}
+
+if (process.argv[1]?.endsWith('painted-stills.ts')) {
+  main(process.argv.slice(2)).then(
+    (code) => process.exit(code),
+    (e: unknown) => {
+      console.error(e);
+      process.exit(1);
+    },
+  );
+}
