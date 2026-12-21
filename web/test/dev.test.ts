@@ -187,7 +187,7 @@ describe('what the page loads (F3)', () => {
 // ---------------------------------------------------------------- what the page says
 
 describe('what the page prints is what the data says', () => {
-  const text = html.replace(/<style[\s\S]*?<\/style>/g, '').replace(/<script[\s\S]*?<\/script>/g, '');
+  const text = html.replace(/<section[^>]*aria-labelledby="pool-h"[^>]*>[\s\S]*?<\/section>/, '').replace(/<style[\s\S]*?<\/style>/g, '').replace(/<script[\s\S]*?<\/script>/g, '');
   it('prints the meter from the data file, and no page file carries the numbers', () => {
     const world = JSON.parse(read('.github/dev-area.json')).world as { drawn: number; whole: number; next: string };
     expect(hub.world).toBeDefined();
@@ -211,6 +211,27 @@ describe('what the page prints is what the data says', () => {
     const team = hub.feed!.filter((i) => i.maker === 'team').length;
     expect(text.split('Development team').length - 1).toBe(team);
     for (const item of hub.feed!.filter((i) => i.maker === 'person')) expect(text).toContain(`<b>${item.author}</b>`);
+  });
+  it('shows the fixture\'s free task and its taken one with the day the hold ends, and no name', () => {
+    // a page built from real data may have no tasks; one built from the fixture always has two (a free one, a taken one)
+    if (existsSync(builtData)) return;
+    const pool = html.slice(html.indexOf('aria-labelledby="pool-h"'), html.indexOf('aria-labelledby="gaps-h"'));
+    expect(pool).toContain('Ready to take');
+    expect(pool).toContain('1 free');
+    expect(pool).toMatch(/chip review[^>]*>Free</);
+    expect(pool).toMatch(/chip work[^>]*>Taken</);
+    expect(pool).toContain('Until 14.10.26');
+    expect(pool).toContain('Draw the well in the town square');
+    expect(pool).toMatch(/To take it, write (?:&quot;|")I take this(?:&quot;|") under the issue\./);
+    expect(pool).not.toMatch(/<button|<form/);
+  });
+  it('lists the task pool once each, free or taken until a day, and never a name', () => {
+    const pool = hub.tasks ?? [];
+    expect(html.includes('Ready to take')).toBe(pool.length > 0);
+    for (const t of pool) {
+      expect(html.split(`href="${t.url}"`).length - 1, `#${t.number}`).toBe(1);
+      expect(html).toContain(`Issue #${t.number}`);
+    }
   });
   it('has no agent mark, no money, no ranks and no tab for a page that does not exist', () => {
     expect(text.toLowerCase()).not.toMatch(/\bagent\b|\$|€|rank|leaderboard|<nav aria-label="Developer area"/);
