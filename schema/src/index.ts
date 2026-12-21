@@ -2227,6 +2227,11 @@ export const KitBody = Type.Object(
           ),
           clip: Type.Optional(ClipBody),
           creature_clip: Type.Optional(CreatureClipBody),
+          sign_pivot: Type.Optional(
+            Type.Tuple([Int(0, 384), Int(0, 384)], {
+              description: 'The pivot of an isolated, single-frame hanging board, in pixels from the frame’s top-left. For a painted sign, place the board as its own prop with an ID the painting does not claim. The post and arm belong to the fixed scenery. Left out for a fixed picture.',
+            }),
+          ),
           emitters: Type.Optional(
             Type.Array(
               Type.Object(
@@ -2885,6 +2890,24 @@ export const MapBody = Type.Object(
         {
           additionalProperties: false,
           description: 'Ambient life for the client to draw behind ?rich= motion (no client draws it yet): kinds, and the spots where each sits until the player comes close. A spot may carry a rank, a shape, a count, affixes, a leader and a route (the generator\'s axes, DECISIONS 2026-11-08); left out, it is a regular spot of the kind\'s own group class. A kind with "hunt" is the kernel\'s too: it dresses its carcasses and the value table prices its goods, with its spots as the source\'s capacity (HUNTING sections 5-9). A kind with "behaviour" carries its character as content, the fields the wild reads (CREATURE_BEHAVIOUR sections 1 and 5.1); its spots are its anchors, a den\'s mouth for a kind that sleeps in a den (HUNT_FAMILIES section 3.1).',
+        },
+      ),
+    ),
+    retired_fires: Type.Optional(
+      Type.Array(
+        Type.Object(
+          {
+            id: Id,
+            x: Int(0, 1023),
+            y: Int(0, 1023),
+            last_content: Type.String({ minLength: 1, maxLength: 40, description: 'The last release whose map had the fire as a prop, e.g. "0.1.22". Display only: the kernel never reads it.' }),
+          },
+          { additionalProperties: false },
+        ),
+        {
+          maxItems: 50,
+          description:
+            'Fire props that left the map (DECISIONS.md, 2026-12-20): a logged `feed` on one of these ids is played again as it was, with the same wood spent and the same burn, so an opening or an account that fed it still replays. A live `feed` on it is refused (there is no fire there), and a retired id is never given to a new prop.',
         },
       ),
     ),

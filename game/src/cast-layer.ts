@@ -68,6 +68,8 @@ export interface Caster {
   readonly rest: Rest;
   /** by night, the shadows this caster casts from the lights near it, at its feet (world px): one thing's own answer, so nothing else casts from a light and no layer repaints when a light moves (her.ts) */
   suns?: (x: number, y: number) => readonly HerSun[];
+  /** Frame centre and bottom before a fixed caster's image was re-anchored to a hinge. */
+  restAt?: readonly [number, number];
   /** how far the body is raised off the ground now, world px: the image is drawn that much higher, the shadow stays on the ground and gives up size and strength (a leap); below 0 the picture is drawn lower over the same ground (a wolf that sinks) */
   lift?: number;
   /** An airborne body's registered ground point, independent of its current silhouette. */
@@ -388,7 +390,7 @@ export class CastLayer {
         }
       }
       // by night a caster with its own lights (her) casts from each; the rest cast from the one light whose pool holds them, when the scene has a light layer
-      const [sunX, sunY] = caster.ground ?? [img.x, img.y];
+      const [sunX, sunY] = caster.ground ?? caster.restAt ?? [img.x, img.y];
       const mine = !day.up ? caster.suns?.(sunX, sunY) : undefined;
       if (!day.up && !mine && this.night) this.counters.nightSuns++;
       const sun = mine ? mine[0] : day.up ? day : this.night?.(sunX, sunY);
@@ -914,8 +916,8 @@ export class CastLayer {
       const density = this.densityOf(img.texture.key);
       const width = frame.cutWidth / density;
       const height = frame.cutHeight / density;
-      const left = img.x - width / 2;
-      const feet = caster.ground?.[1] ?? ((this.multiply ? img.y + (1 - img.originY) * height : img.y) + (caster.lift ?? 0));
+      const left = (caster.restAt?.[0] ?? img.x) - width / 2;
+      const feet = caster.ground?.[1] ?? caster.restAt?.[1] ?? ((this.multiply ? img.y + (1 - img.originY) * height : img.y) + (caster.lift ?? 0));
       want = this.inView(left, feet - height, width, height, area);
       const f = this.fit;
       if (want && reached) same = f.caster === caster && f.frame === frame && f.density === density && f.width === width && f.height === height && f.left === left && f.feet === feet;
@@ -961,8 +963,8 @@ export class CastLayer {
     const density = this.densityOf(img.texture.key);
     const width = frame.cutWidth / density;
     const height = frame.cutHeight / density;
-    const feet = caster.ground?.[1] ?? ((this.multiply ? img.y + (1 - img.originY) * height : img.y) + (caster.lift ?? 0));
-    const left = img.x - width / 2;
+    const feet = caster.ground?.[1] ?? caster.restAt?.[1] ?? ((this.multiply ? img.y + (1 - img.originY) * height : img.y) + (caster.lift ?? 0));
+    const left = (caster.restAt?.[0] ?? img.x) - width / 2;
     if (!this.inView(left, feet - height, width, height, area)) return false;
     this.keepFit(caster, frame, density, width, height, left, feet);
     return true;

@@ -26,6 +26,7 @@ import {
   type WearSlot,
 } from '@game/kernel';
 import { app } from '../app';
+import type { BuildingCard } from '../building-names';
 import { WALK_TOGGLE_KEY } from '../input';
 import { loadChipFor } from './load';
 import { SettingsApplier } from '../settings-apply';
@@ -1606,6 +1607,15 @@ export function openSignCard(ui: UI, info: SignInfo): void {
     info.record && s1Available() ? reportLine(info.record) : null,
   ];
   p.body.replaceChildren(...parts.filter((x): x is HTMLElement => x !== null));
+}
+
+/** A building's card (public #1517): its name as the title, its words, and one quiet bottom line, "Built by <the maker's chosen name>". The frame and type are the sign card's own. */
+export function openBuildingCard(ui: UI, card: BuildingCard): void {
+  const p = panel(ui, card.title, 'sign-card');
+  const lines: HTMLElement[] = [];
+  if (card.description) lines.push(h('p', null, card.description));
+  lines.push(h('p', { class: 'sign-note' }, card.builtBy));
+  p.body.replaceChildren(...lines);
 }
 
 /** The returners' stone: the written names, then the line the player cut, or an empty one. */
