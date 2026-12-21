@@ -253,7 +253,13 @@
         "w": 64,
         "h": 64,
         "density": 4,
-        "grip": { "point": [12, 42], "rest_deg": -22 },
+        "grip": {
+          "point": [
+            12,
+            42
+          ],
+          "rest_deg": -22
+        },
         "ramps": [
           "bark",
           "wood"
@@ -383,7 +389,13 @@
         "w": 64,
         "h": 64,
         "density": 4,
-        "grip": { "point": [30, 33], "rest_deg": 0 },
+        "grip": {
+          "point": [
+            30,
+            33
+          ],
+          "rest_deg": 0
+        },
         "ramps": [
           "grey",
           "stone"
@@ -422,7 +434,13 @@
         "w": 64,
         "h": 64,
         "density": 4,
-        "grip": { "point": [50, 12], "rest_deg": 135 },
+        "grip": {
+          "point": [
+            50,
+            12
+          ],
+          "rest_deg": 135
+        },
         "ramps": [
           "grey",
           "wood",
@@ -452,7 +470,13 @@
         "w": 64,
         "h": 64,
         "density": 4,
-        "grip": { "point": [45, 50], "rest_deg": -90 },
+        "grip": {
+          "point": [
+            45,
+            50
+          ],
+          "rest_deg": -90
+        },
         "ramps": [
           "grey",
           "fire"
@@ -870,7 +894,16 @@
       },
       "props/lantern_post": {
         "file": "props/lantern_post.png",
-        "emitters": [{ "row": "lamp", "at": [32, 39], "foot": 192 }],
+        "emitters": [
+          {
+            "row": "lamp",
+            "at": [
+              32,
+              39
+            ],
+            "foot": 192
+          }
+        ],
         "w": 64,
         "h": 192,
         "density": 4,
@@ -10703,6 +10736,159 @@
           "spec": "tools/kit-gen/item-pictures-w2.json",
           "manifest": "tools/kit-gen/item-pictures.manifest.jsonl:7"
         }
+      },
+      "chars/pell_idle_front": {
+        "file": "chars/pell_idle_front.png",
+        "w": 128,
+        "h": 128,
+        "frames": 16,
+        "density": 4,
+        "ramps": [
+          "pell-coat",
+          "pell-hair",
+          "pell-skin",
+          "pell-shirt",
+          "pell-sash",
+          "pell-trousers",
+          "pell-boots"
+        ],
+        "scale": 0.99
+      },
+      "chars/pell_idle_left": {
+        "file": "chars/pell_idle_left.png",
+        "w": 128,
+        "h": 128,
+        "frames": 16,
+        "density": 4,
+        "ramps": [
+          "pell-coat",
+          "pell-hair",
+          "pell-skin",
+          "pell-shirt",
+          "pell-sash",
+          "pell-trousers",
+          "pell-boots"
+        ],
+        "scale": 1
+      },
+      "chars/pell_idle_back": {
+        "file": "chars/pell_idle_back.png",
+        "w": 128,
+        "h": 128,
+        "frames": 16,
+        "density": 4,
+        "ramps": [
+          "pell-coat",
+          "pell-hair",
+          "pell-skin",
+          "pell-shirt",
+          "pell-sash",
+          "pell-trousers",
+          "pell-boots"
+        ],
+        "scale": 0.97
+      },
+      "chars/pell_walk_left": {
+        "file": "chars/pell_walk_left.png",
+        "w": 128,
+        "h": 128,
+        "frames": 6,
+        "density": 4,
+        "ramps": [
+          "pell-coat",
+          "pell-hair",
+          "pell-skin",
+          "pell-shirt",
+          "pell-sash",
+          "pell-trousers",
+          "pell-boots"
+        ],
+        "scale": 1
+      },
+      "chars/ketil_idle_front": {
+        "file": "chars/ketil_idle_front.png",
+        "w": 128,
+        "h": 128,
+        "frames": 16,
+        "density": 4,
+        "ramps": [
+          "ketil-coat",
+          "ketil-hair",
+          "ketil-skin",
+          "ketil-pot",
+          "ketil-legs",
+          "ketil-boots",
+          "ketil-shirt"
+        ],
+        "scale": 0.99
+      },
+      "chars/ketil_idle_left": {
+        "file": "chars/ketil_idle_left.png",
+        "w": 128,
+        "h": 128,
+        "frames": 12,
+        "density": 4,
+        "ramps": [
+          "ketil-coat",
+          "ketil-hair",
+          "ketil-skin",
+          "ketil-pot",
+          "ketil-legs",
+          "ketil-boots",
+          "ketil-shirt"
+        ],
+        "scale": 0.99
+      },
+      "chars/ketil_idle_back": {
+        "file": "chars/ketil_idle_back.png",
+        "w": 128,
+        "h": 128,
+        "frames": 12,
+        "density": 4,
+        "ramps": [
+          "ketil-coat",
+          "ketil-hair",
+          "ketil-skin",
+          "ketil-pot",
+          "ketil-legs",
+          "ketil-boots",
+          "ketil-shirt"
+        ],
+        "scale": 0.99
+      },
+      "chars/ketil_walk_left": {
+        "file": "chars/ketil_walk_left.png",
+        "w": 128,
+        "h": 128,
+        "frames": 6,
+        "density": 4,
+        "ramps": [
+          "ketil-coat",
+          "ketil-hair",
+          "ketil-skin",
+          "ketil-pot",
+          "ketil-legs",
+          "ketil-boots",
+          "ketil-shirt"
+        ],
+        "scale": 0.99
+      },
+      "chars/ketil_walk_back": {
+        "file": "chars/ketil_walk_back.png",
+        "w": 128,
+        "h": 128,
+        "frames": 6,
+        "density": 4,
+        "ramps": [
+          "ketil-coat",
+          "ketil-hair",
+          "ketil-skin",
+          "ketil-pot",
+          "ketil-legs",
+          "ketil-boots",
+          "ketil-shirt"
+        ],
+        "scale": 0.99
       }
     },
     "ramps": [
@@ -10968,6 +11154,160 @@
           "#b57544",
           "#d7a873",
           "#e3b47c"
+        ]
+      },
+      {
+        "id": "pell-coat",
+        "steps": [
+          "#482c22",
+          "#573728",
+          "#68442d",
+          "#744e33",
+          "#81593c",
+          "#946f5a"
+        ]
+      },
+      {
+        "id": "pell-hair",
+        "steps": [
+          "#472821",
+          "#553327",
+          "#613b2b",
+          "#704530",
+          "#7d4f36",
+          "#875d4c"
+        ]
+      },
+      {
+        "id": "pell-skin",
+        "steps": [
+          "#856855",
+          "#a07465",
+          "#b1806c",
+          "#c49174",
+          "#d7a07d",
+          "#eeb285"
+        ]
+      },
+      {
+        "id": "pell-shirt",
+        "steps": [
+          "#a38e6d",
+          "#b19976",
+          "#beaa86",
+          "#c7b691",
+          "#d2c39f",
+          "#e0d3af"
+        ]
+      },
+      {
+        "id": "pell-sash",
+        "steps": [
+          "#5c1b1e",
+          "#692021",
+          "#7a2625",
+          "#892c28",
+          "#97302b",
+          "#a7382c"
+        ]
+      },
+      {
+        "id": "pell-trousers",
+        "steps": [
+          "#4b3b25",
+          "#534128",
+          "#5a472b",
+          "#634c2e",
+          "#6b5230",
+          "#755b33"
+        ]
+      },
+      {
+        "id": "pell-boots",
+        "steps": [
+          "#412822",
+          "#4e3127",
+          "#59392c",
+          "#664431",
+          "#734c35",
+          "#82583a"
+        ]
+      },
+      {
+        "id": "ketil-coat",
+        "steps": [
+          "#544940",
+          "#5f544b",
+          "#6c6158",
+          "#786e63",
+          "#857c6f",
+          "#8c8578"
+        ]
+      },
+      {
+        "id": "ketil-hair",
+        "steps": [
+          "#38322e",
+          "#423935",
+          "#4a403a",
+          "#534840",
+          "#5b4f44",
+          "#6e5d50"
+        ]
+      },
+      {
+        "id": "ketil-skin",
+        "steps": [
+          "#7c5747",
+          "#8b6551",
+          "#9f765f",
+          "#b1866c",
+          "#c39577",
+          "#d5a685"
+        ]
+      },
+      {
+        "id": "ketil-pot",
+        "steps": [
+          "#77594a",
+          "#8a6553",
+          "#9b725b",
+          "#ac7e62",
+          "#bc8969",
+          "#d69c75"
+        ]
+      },
+      {
+        "id": "ketil-legs",
+        "steps": [
+          "#4c4137",
+          "#584c41",
+          "#66594b",
+          "#736456",
+          "#807264",
+          "#8d8173"
+        ]
+      },
+      {
+        "id": "ketil-boots",
+        "steps": [
+          "#4b3f38",
+          "#56483f",
+          "#625246",
+          "#6f5c4d",
+          "#796653",
+          "#89715b"
+        ]
+      },
+      {
+        "id": "ketil-shirt",
+        "steps": [
+          "#6d5d4e",
+          "#7a6957",
+          "#877764",
+          "#95866f",
+          "#a19077",
+          "#cc9c7f"
         ]
       }
     ]
