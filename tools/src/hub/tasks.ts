@@ -35,10 +35,15 @@ export interface PoolInput {
   pushedAt: string | null;
 }
 
-/** Cut by whole characters, so a picture at the edge is never left as half a character. */
+/** Cut by whole characters and to at most `max` UTF-16 units (what the schema's length counts), so a picture at the edge is never half a character. */
 const cut = (text: string, max: number): string => {
-  const chars = Array.from(text);
-  return chars.length > max ? `${chars.slice(0, max - 1).join('')}…` : text;
+  if (text.length <= max) return text;
+  let out = '';
+  for (const ch of text) {
+    if (out.length + ch.length > max - 1) break;
+    out += ch;
+  }
+  return `${out}…`;
 };
 
 /**

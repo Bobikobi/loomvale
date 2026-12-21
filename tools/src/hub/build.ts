@@ -63,7 +63,7 @@ async function readTasks(client: LoopClient, repository: string, now: Date, log:
     for (const t of pool) {
       // a held task always has the day its hold ends; one without it is left out, never shown as free
       if (t.state === 'taken' && !t.until) continue;
-      const title = Array.from(t.title).slice(0, 200).join('') || `Task ${t.number}`;
+      const title = t.title || `Task ${t.number}`;
       rows.push({ number: t.number, title, url: t.url, state: t.state, ...(t.state === 'taken' ? { until: t.until! } : {}) });
     }
     return rows;

@@ -95,7 +95,7 @@ describe('buildHubData', () => {
     expect(JSON.stringify(doc)).not.toContain('ada-l');
   });
 
-  it('cuts a long task title by whole characters', async () => {
+  it('cuts a long task title by whole characters, to what the schema counts', async () => {
     const long = new FakeGitHub();
     const list = long.list.bind(long);
     long.list = async <T>(path: string): Promise<T[]> => {
@@ -104,7 +104,7 @@ describe('buildHubData', () => {
     };
     const doc = await buildHubData({ client: long, now: NOW, previews: true, repository: REPO });
     expect(validateHubData(doc)).toEqual([]);
-    expect(doc.tasks![0]!.title).toBe('x'.repeat(198) + '😀…');
+    expect(doc.tasks![0]!.title).toBe('x'.repeat(198) + '…');
   });
 
   it('builds the pool empty without GitHub, and keeps the rest when the pool alone cannot be read', async () => {
