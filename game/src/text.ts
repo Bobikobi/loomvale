@@ -471,6 +471,11 @@ export function searchableOn(b: Bundle, propId: string): string | undefined {
   return Object.values(b.searchables).find((sr) => sr.place.prop === propId)?.id;
 }
 
+/** The searchable that hangs in a character's home (a desk in the room), by the character's id. */
+export function searchableInHome(b: Bundle, npcId: string): string | undefined {
+  return Object.values(b.searchables).find((sr) => sr.place.home === npcId)?.id;
+}
+
 /** What an empty searchable's window says: one line (G14). */
 export const SEARCH_EMPTY = 'Nothing here.';
 

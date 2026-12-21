@@ -520,11 +520,18 @@ export const SearchBody = Type.Object(
   {
     rows: Type.Array(SearchRow, { minItems: 1, maxItems: 8 }),
     place: Type.Object(
-      { prop: Id },
+      {
+        prop: Type.Optional({ ...Id, description: 'The map prop (its `id`) that can be searched. Exactly one of `prop` and `home` is given.' }),
+        home: Type.Optional({
+          ...Id,
+          description:
+            'The character (an npc id) whose home holds the searchable, a desk inside the room: it is searched from the step of that home\'s door while the home\'s `when` holds, never from outside or without the key. Exactly one of `prop` and `home` is given. A later `room` or `floor` beside it says which room of the home (DECISIONS 2026-12-21).',
+        }),
+      },
       {
         additionalProperties: false,
         description:
-          'The map prop (its `id`) that can be searched: pressing A beside it opens a window of what is inside. Nothing is put into it; it refills once a day at dawn (docs/design/SEARCH.md).',
+          'Where it hangs: a map prop (its `id`) or a character\'s home. Pressing A beside the prop, or at the thing inside the home, opens a window of what is inside. Nothing is put into it; it refills once a day at dawn (docs/design/SEARCH.md).',
       },
     ),
   },
@@ -650,6 +657,9 @@ export const Remark = Type.Object(
   },
 );
 
+/** The rooms a home door leads to (DECISIONS 2026-12-21, the owner on Maru's house): one per size and look of a house; `cottage` is the first. */
+export const HOME_ROOMS = ['cottage'] as const;
+
 export const NpcBody = Type.Object(
   {
     name: Name,
@@ -686,6 +696,26 @@ export const NpcBody = Type.Object(
       ),
     ),
     shop: Type.Optional(Id),
+    home: Type.Optional(
+      Type.Object(
+        {
+          room: Type.Union(
+            HOME_ROOMS.map((r) => Type.Literal(r)),
+            { description: 'The room behind the door: one room per size and look of a house, shared by every house of that size and look.' },
+          ),
+          door: Type.Tuple([Int(0, 1023), Int(0, 1023)], {
+            description: 'The tile of the door, [x, y]: a solid house tile, entered from the tile below it (the step) by pushing up. It is the house\'s door and not the character\'s place: the character stands beside the step.',
+          }),
+          when: Type.Optional(When),
+          locked: Type.Optional(Type.String({ minLength: 1, maxLength: 60, description: 'The one line told at the door while `when` does not hold. Left out: "It is locked."' })),
+        },
+        {
+          additionalProperties: false,
+          description:
+            'The character\'s house, a room the player walks into (DECISIONS 2026-12-21). The door opens while `when` holds (left out: always), by the key a quest gave, for one. It has no keeper behind a counter: the room is the player\'s.',
+        },
+      ),
+    ),
   },
   { additionalProperties: false },
 );

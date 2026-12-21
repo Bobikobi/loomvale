@@ -23,6 +23,7 @@ import {
   hashText,
   layoutInstances,
   minChargeFor,
+  npcTile,
 } from '@game/kernel';
 import { BASE_CLASSES, CORE_ONLY_TYPES, type ChunkFile, type ClipInfo, type CreatureClipInfo, type CreatorProfile, SHOP_PRICE_MAX_MG, type ParamsBody, type Shop, type Template, type WhenDef } from '@game/schema';
 import { chunkProblems, levelsProblems } from './chunks';
@@ -786,11 +787,20 @@ function checkReferences(b: Bundle, origin: Record<string, string>, issues: Issu
     sr.rows.forEach((row, i) => item(id, `search.rows.${i}.item`, row.item));
     const dup = sr.rows.find((row, i) => sr.rows.findIndex((o) => o.item === row.item) !== i);
     if (dup) err(id, 'search.rows', `"${dup.item}" is in the table twice: one row per item`);
-    const prop = b.map.props.find((p) => p.id === sr.place.prop);
-    if (!prop) err(id, 'search.place.prop', `no prop "${sr.place.prop}" on the map: give a map prop that id`);
-    else if (prop.hazard || prop.fire || prop.sign || prop.note !== undefined) err(id, 'search.place.prop', `"${sr.place.prop}" already does something else (hazard, fire, sign or note): search a plain prop`);
-    const other = Object.values(b.searchables).find((o) => o.id < id && o.place.prop === sr.place.prop);
-    if (other) err(id, 'search.place.prop', `"${sr.place.prop}" is already searched through ${other.id}`);
+    const { prop: propId, home: homeId } = sr.place;
+    if ((propId === undefined) === (homeId === undefined)) {
+      err(id, 'search.place', 'a searchable hangs on a map prop ("prop") or on a character\'s home ("home"), one of them');
+    } else if (propId !== undefined) {
+      const prop = b.map.props.find((p) => p.id === propId);
+      if (!prop) err(id, 'search.place.prop', `no prop "${propId}" on the map: give a map prop that id`);
+      else if (prop.hazard || prop.fire || prop.sign || prop.note !== undefined) err(id, 'search.place.prop', `"${propId}" already does something else (hazard, fire, sign or note): search a plain prop`);
+      const other = Object.values(b.searchables).find((o) => o.id < id && o.place.prop === propId);
+      if (other) err(id, 'search.place.prop', `"${propId}" is already searched through ${other.id}`);
+    } else {
+      if (!b.npcs[homeId!]?.home) err(id, 'search.place.home', `"${homeId}" is not a character with a home: give the id of an npc whose file has "home"`);
+      const other = Object.values(b.searchables).find((o) => o.id < id && o.place.home === homeId);
+      if (other) err(id, 'search.place.home', `the home of "${homeId}" already holds ${other.id}: one searchable to a home`);
+    }
   }
   for (const [id, c] of Object.entries(b.recipes)) {
     c.inputs.forEach((s, i) => item(id, `recipe.inputs.${i}.item`, s.item));
@@ -821,6 +831,18 @@ function checkReferences(b: Bundle, origin: Record<string, string>, issues: Issu
     sprite(id, 'npc.sprite', n.sprite);
     place(id, 'npc', n.place.slot);
     if (n.shop && !b.shops[n.shop]) err(id, 'npc.shop', `no shop "${n.shop}"`);
+    if (n.home) {
+      if (n.home.when) when(id, 'npc.home.when', n.home.when);
+      const [hx, hy] = n.home.door;
+      if (hx >= b.map.width || hy + 1 >= b.map.height) err(id, 'npc.home.door', `the door (${hx}, ${hy}) and the step below it must lie on the map`);
+      if (n.shop && b.shops[n.shop]?.interior) err(id, 'npc.home', 'a character with a shop to walk into has the shop for a room; a home is a second room: not built');
+      // one door, one room: no two doors on a tile (a shop keeper's place is their door, a home's door is its own tile)
+      for (const [other, o] of Object.entries(b.npcs)) {
+        if (other === id) continue;
+        const at = o.home ? o.home.door : o.shop && b.shops[o.shop]?.interior ? npcTile(b, other) : undefined;
+        if (at && at[0] === hx && at[1] === hy) err(id, 'npc.home.door', `the tile (${hx}, ${hy}) is already the door of "${other}"`);
+      }
+    }
     (n.remarks ?? []).forEach((r, i) => when(id, `npc.remarks.${i}.when`, r.when));
     (n.topics ?? []).forEach((t, i) => {
       if (t.when) when(id, `npc.topics.${i}.when`, t.when);
