@@ -58,18 +58,19 @@ export class BodyTwins {
   }
 
   /**
-   * One frame: a twin for each person in `people` (made when first seen), in step with it: sheet, frame, place, flip, depth, and visible only while the person is and `lift` is over 1;
-   * a person gone from the list loses its twin. `people` is every person a twin stands for (the figure and the town's, never an animal, a tree or a prop).
+   * One frame: a twin for each person in `people` whose lift is over 1 (made when first seen), in step with it: sheet, frame, place, flip, depth, visible only while the person is; a person
+   * gone from the list, or lifted no more, loses its twin. `people` is every person a twin stands for (the figure and the town's, never an animal, a tree or a prop), each with its own
+   * lift (light.ts twinLift, faded by the pool's level at his feet).
    */
-  update(people: readonly TwinSource[], lift: number): void {
-    const want = lift > 1 ? people : [];
+  update(people: readonly { src: TwinSource; lift: number }[]): void {
+    const want = people.filter((p) => p.lift > 1);
     for (const [src, t] of this.twins) {
-      if (!want.includes(src) || !src.active) {
+      if (!want.some((p) => p.src === src) || !src.active) {
         t.layer.destroy();
         this.twins.delete(src);
       }
     }
-    for (const src of want) {
+    for (const { src, lift } of want) {
       if (!src.active) continue;
       let t = this.twins.get(src);
       if (!t) {

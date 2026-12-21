@@ -731,6 +731,24 @@ export interface CasterBody {
 }
 
 /**
+ * How much the night pool lights a person standing with his feet at (`x`, `y`) world px: the strongest light's smooth level at his ground distance (the pool lies at the camera's
+ * slant, SQUASH), times how far that light burns now (`night`, its own hours) and its strength, at most 1; 0 away from every pool. The pool's flame is read at its steady level so
+ * a flicker does not move it. `art` the pool's art pixels a world px. A person's twin lift fades out by this (world.ts: the lamp adds its own light once, the 15% bar of 20.12).
+ */
+export function poolLevelAt(x: number, y: number, lights: readonly { x: number; y: number; kind: PaintedLightKind; held?: boolean; share?: number }[], night: number, art: number): number {
+  let best = 0;
+  for (const l of lights) {
+    const row = PAINTED_LIGHTS[l.kind];
+    const R = lightNow(row, 0).radius;
+    const d = Math.hypot(x - l.x, (y - l.y) / SQUASH) * art;
+    if (d >= R) continue;
+    const burn = Math.min(1, lightDepth(l, night) * row.strength);
+    best = Math.max(best, poolSmoothLevel(d, R) * burn);
+  }
+  return best;
+}
+
+/**
  * The bodies some light's pool reaches (its widest flicker included), back to front by depth, so a nearer body is laid over a farther one where they overlap. A body no pool
  * reaches takes the night's darkness as a flat card does and costs the pool nothing. `art` is the pool's art pixels a world px.
  */

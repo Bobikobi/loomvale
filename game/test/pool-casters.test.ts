@@ -10,7 +10,7 @@ import { join } from 'node:path';
 
 import { CONTENT_DIR } from '../../tools/src/load';
 import { readPng } from '../../tools/src/pngcache';
-import { type CasterLight, type SheetMaps, KNEE, bodiesInReach, casterKey, casterShadeHeight, casterSlots, coloursNear, coloursOf, coloursSteps, casterLut, casterTexel, coverCaster, glassTexel, glowTexel, warmerTexel, kneeTexel, liftTable, lightBody, lightCaster as lightRaw, rasterCaster, outOfReach, readyLights, rimOf, steadyCoverKey, steadyKeyFor, steadyLights, LYING_PIECES } from '../src/pool-casters';
+import { type CasterLight, poolLevelAt, type SheetMaps, KNEE, bodiesInReach, casterKey, casterShadeHeight, casterSlots, coloursNear, coloursOf, coloursSteps, casterLut, casterTexel, coverCaster, glassTexel, glowTexel, warmerTexel, kneeTexel, liftTable, lightBody, lightCaster as lightRaw, rasterCaster, outOfReach, readyLights, rimOf, steadyCoverKey, steadyKeyFor, steadyLights, LYING_PIECES } from '../src/pool-casters';
 import { CONTACT, type CasterRaster, type ContactShade, contactFeet, contactFoot, contactShade } from '../src/pool-casters';
 
 /** how many times laying a body's raster lighting it may take (the timing test below): 14 to 18 measured on 13.12 (lit 1.3 to 2.5 ms); the trial's every-box refill was about four times today's light, near 60 */
@@ -1161,5 +1161,30 @@ describe('a lit glass takes the light\'s colour only as far as its painting fall
     const warm = 0xff000000 | (10 << 16) | (40 << 8) | 200;
     expect(warmerTexel(cool, warm, c, 0, base, lift)).toBe(warm);
     expect(warmerTexel(warm, cool, c, 0, base, lift)).toBe(warm);
+  });
+});
+
+describe('how much the night pool lights a person standing in it (poolLevelAt: his twin\'s lift fades out by it)', () => {
+  const lamp = { x: 100, y: 100, kind: 'lamp' as const, share: 1 };
+  test('1 at the lamp\'s foot, 0 past its reach and with no light, between them a slope without a step', () => {
+    expect(poolLevelAt(100, 100, [lamp], 1, 4)).toBeCloseTo(0.9, 6);
+    expect(poolLevelAt(100, 100, [], 1, 4)).toBe(0);
+    expect(poolLevelAt(400, 100, [lamp], 1, 4)).toBe(0);
+    let prev = Infinity;
+    let worst = 0;
+    for (let x = 100; x < 200; x += 0.25) {
+      const v = poolLevelAt(x, 100, [lamp], 1, 4);
+      expect(v).toBeLessThanOrEqual(prev + 1e-9);
+      if (prev !== Infinity) worst = Math.max(worst, prev - v);
+      prev = v;
+    }
+    expect(worst).toBeLessThan(0.04);
+  });
+  test('the strongest of several counts; the pool lies at the camera\'s slant: a step down the screen counts more than one across', () => {
+    expect(poolLevelAt(100, 100, [lamp], 0, 4)).toBeGreaterThanOrEqual(0.9);
+    expect(poolLevelAt(100, 100, [{ ...lamp, share: 0 }], 1, 4)).toBe(0);
+    const near = poolLevelAt(100, 100, [lamp, { ...lamp, x: 300 }], 1, 4);
+    expect(near).toBeCloseTo(poolLevelAt(100, 100, [lamp], 1, 4), 9);
+    expect(poolLevelAt(100, 100 + 6, [lamp], 1, 4)).toBeLessThan(poolLevelAt(100 + 6, 100, [lamp], 1, 4));
   });
 });
