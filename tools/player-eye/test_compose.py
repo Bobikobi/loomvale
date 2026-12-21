@@ -22,6 +22,11 @@ class ReferenceHuman(unittest.TestCase):
         for name in ("props/rock_small", "items/bread", "chars/human_carry_front", "chars/human_dig_left"):
             self.assertEqual(compose.reference_for(name), compose.ACTION_REF, name)
 
+    def test_whole_words_only_and_an_unknown_view_stops(self):
+        self.assertEqual(compose.reference_for("chars/x_standard_front"), compose.ACTION_REF)
+        with self.assertRaises(SystemExit):
+            compose.reference_for("chars/maru_idle_right")
+
     def test_the_flag_forces_either_reference(self):
         self.assertEqual(compose.reference_for("chars/maru_idle_front", "action"), compose.ACTION_REF)
         self.assertEqual(compose.reference_for("props/rock_small", "standing"), "chars/human_idle_front")

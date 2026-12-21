@@ -26,18 +26,22 @@ STANDING_REFS = {"front": "chars/human_idle_front", "left": "chars/human_idle_le
 
 
 def is_standing_sheet(name):
-    """A character sheet of a person standing: `chars/` and `idle` or `stand` in the name."""
-    return name.startswith("chars/") and ("idle" in name or "stand" in name)
+    """A character sheet of a person standing: `chars/`, and `idle` or `stand` as a whole word of its name."""
+    return name.startswith("chars/") and bool({"idle", "stand"} & set(name.split("/")[-1].split("_")))
 
 
 def reference_for(name, ref="auto"):
-    """The kit sprite the judged one is set beside: a standing adult for a standing sheet, else the action figure."""
+    """The kit sprite the judged one is set beside: a standing adult for a standing sheet, else the action figure.
+    A standing sheet must name its view (front, left or back); another view stops the run rather than get the wrong way round."""
     if ref == "action" or (ref == "auto" and not is_standing_sheet(name)):
         return ACTION_REF
-    for way in ("left", "back"):
-        if way in name.split("/")[-1].split("_"):
-            return STANDING_REFS[way]
-    return STANDING_REFS["front"]
+    words = name.split("/")[-1].split("_")
+    views = [w for w in ("front", "left", "back") if w in words]
+    if len(views) == 1:
+        return STANDING_REFS[views[0]]
+    if not views and ref == "standing" and not is_standing_sheet(name):
+        return STANDING_REFS["front"]  # forced on a prop or item: no facing to match
+    raise SystemExit(f"{name}: a standing sheet names one view (front, left or back); there is no standing reference for another")
 
 
 def trim(img):
