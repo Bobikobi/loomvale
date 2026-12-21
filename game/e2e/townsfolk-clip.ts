@@ -107,11 +107,12 @@ try {
     const [px, py] = stands[id]!;
     if (env.TAKE === 'turn') {
       // the stretch with the turn: far (idle), the player walks in from the west at 2.4 tiles a second, stops 2.5 tiles off, the person turns after TURN.delay and looks on, the player walks away
-      const walk = async (from: number, to: number, label: string) => { const n = Math.round(Math.abs(to - from) / 0.08); for (let i = 1; i <= n; i++) { await place(px + from + (to - from) * i / n, py); await hold(label, 1 / FPS); } };
+      let at = NaN; /* the saved place is whole tiles (canonical data): the figure glides between them at the game's own pace */
+      const walk = async (from: number, to: number, label: string) => { const n = Math.round(Math.abs(to - from) / 0.08); for (let i = 1; i <= n; i++) { const t = Math.round(from + (to - from) * i / n); if (t !== at) { at = t; await place(px + t, py); } await hold(label, 1 / FPS); } };
       await place(px - 7, py); await settle(1); await hold(`${who}: the player far (7 tiles west), idle`, 1);
-      await walk(-7, -2.5, `${who}: the player walks in`);
-      await hold(`${who}: the player stands still 2.5 tiles west`, 3.5);
-      await walk(-2.5, -7, `${who}: the player walks away`);
+      await walk(-7, -3, `${who}: the player walks in`);
+      await hold(`${who}: the player stands still 3 tiles west`, 3.5);
+      await walk(-3, -7, `${who}: the player walks away`);
       await hold(`${who}: back to idle`, 2.5);
       break;
     }
