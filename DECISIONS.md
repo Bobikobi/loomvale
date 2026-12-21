@@ -7332,3 +7332,24 @@ Retry when: the owner picks another stone height. Model: sonnet. Branch fix/plac
 - **Result:** skipWrong 0 at both scenes (exact). Town noon: 1745 squares drawn of the 1745 the boxes draw (0% fewer). Camp night: 659 of 715 (7.8% fewer). The bar was 30% at town noon.
 - **Why (proven at noon):** noon shadows are short, so the blur's reach already covers their whole box. A low sun, where a box is long and mostly empty, was not measured.
 - **Retry when:** a scene at a low sun (morning or evening) shows the squares falling by 30% or more. Model: Opus 5.5. Link: #1600, tag attempt/2026-12-cast-cells.
+## 2026-12-21 ❌ The painted ground lit once and kept in a picture is not built: removing the ground whole saves 1.1-3.1 Mcycles and no milliseconds (speed sweep, track #1397)
+- **Tried:** a design (each ground unit lit once into a kept texture), its ceiling read as `hold=noground`, 3 rounds, night of 20-21.12, load <= 2.95.
+- **Result:** Mcycles (GPU ms) saved: camp night 3.13 (-0.48), meadow 1.23 (0.33), town noon 1.11 (0.25). The bar was 2.5 everywhere; the camp passes only by the letter, its clock fell 1100 to 920 MHz and its ms did not move.
+- **Also:** `hold=groundflat` read 8.1 and 5.7 because it took the grass blades off too; mended in #1623.
+- **Retry when:** `noground` saves 2.5 Mcycles or more with the ms agreeing, at more than one scene. Model: Opus 5.5. Link: #1597, #1623.
+## 2026-12-21 ❌ The still water's shader baked or run in one pass (water B) is not built: holding its cells still saves 0.6-1.6 Mcycles, inside the noise (speed sweep, track #1397)
+- **Tried:** a design (both passes in one draw, the rim baked), its ceiling read as `hold=waterstale` beside `nowater`, 3 rounds, night of 20-21.12.
+- **Result:** Mcycles (GPU ms) saved: camp night 1.56 (0.06), meadow 0.63 (-0.65), runs not apart; `nowater` 2.56 and 0.42. The bar was 1.5 at both; the camp's 1.56 is inside the spread.
+- **Retry when:** a scene with much more still water shows `waterstale` saving 1.5 or more, runs apart, ms agreeing. Model: Opus 5.5. Link: #1597, #1484, #1623.
+
+## 2026-12-21 ❌ Lit painted pieces from four sheet pairs in one draw is not landed: draws fall, the frame does not (speed proof)
+- **Tried:** the lit pass of the painted pieces in one draw across up to four sheet pairs (`hold=nolitpairs` is the old way), with the off-view cull beside it, each held off on one side, 3 scenes x 3 runs a side, load at most 3.
+- **Result:** cross-valley draws 457 -> 328, binds 838 -> 679, but main p50 9.7 against 9.4 ms and GPU p50 10.89 against 10.53 ms, inside the spread; no scene is faster, camp-night render and town-noon GPU are 0.3 ms slower. `pixel:compare` 0 px unexplained.
+- **Why:** measured; about 130 fewer draws is worth under the noise on this iGPU (2026-12-17).
+- **Retry when:** a scene where the draws are what bounds the frame. Tag `attempt/2026-12-lit-pairs`. Model: Sonnet 5.5. Link: #1599.
+
+## 2026-12-21 ❌ The developers' feed file fetched at page load is not built: one deploy per event stays (public #727, stage 2)
+- **Tried:** read, not built. The plan asked for the feed fetched at page load, so an event costs no deploy. The site is `output: 'static'`, so the file is a build output; `claim-data.ts` judges claims against the feed baked at build, and `dev-social.client.js` reads its rows once at load.
+- **Result:** a fetched file saves no deploy unless something outside the build writes it: a `hub-feed` data branch (a workflow with `contents: write`) or a Redis write token for the loop. Either widens what the loop may write on a public site, and `hub:same` would have to ignore the feed.
+- **Why:** reasoned from the code, not measured. The owner's word is needed for a new write permission; it was not asked.
+- **Retry when:** deploys per day are the named cost, or the owner agrees to a data branch. **Model:** Sonnet 5.5. **Link:** #727, comment of 21.12.
