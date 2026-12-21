@@ -109,11 +109,12 @@ describe('the steps on the machine', () => {
 });
 
 describe('the slots', () => {
-  it('takes the first empty one, then the least busy one', () => {
+  it('takes an empty one, then a least busy one, by chance among equals', () => {
     const on = (slot: number, status = 'in_progress') => ({ head_branch: `run/${slot}/x`, status });
-    expect(freeSlot([])).toBe(1);
-    expect(freeSlot([on(1), on(2, 'completed'), { head_branch: 'develop', status: 'queued' }, { head_branch: null, status: 'queued' }])).toBe(2);
-    expect(freeSlot([...Array.from({ length: SLOTS }, (_, i) => on(i + 1)), on(1, 'pending')])).toBe(2);
+    expect(freeSlot([], 0)).toBe(1);
+    expect(freeSlot([], 0.999)).toBe(SLOTS);
+    expect(freeSlot([on(1), on(2, 'completed'), { head_branch: 'develop', status: 'queued' }, { head_branch: null, status: 'queued' }], 0)).toBe(2);
+    expect(freeSlot([...Array.from({ length: SLOTS }, (_, i) => on(i + 1)), on(1, 'pending')], 0)).toBe(2);
   });
   it('are the ones the workflow knows', () => {
     const known = [...workflow.matchAll(/'run\/(\d+)\/'\) && '(\d+)'/g)].map(([, a, b]) => (a === b ? Number(a) : NaN));

@@ -109,14 +109,16 @@ export function refusal(s: { visibility: string; dirty: string; ref: string; rem
   return undefined;
 }
 
-/** The slot with the fewest jobs that have not ended, the lowest number first. */
-export function freeSlot(runs: readonly { head_branch: string | null; status: string }[]): number {
+/** One of the slots with the fewest jobs that have not ended; by chance among equals, because two jobs sent in the same seconds do not see each other. */
+export function freeSlot(runs: readonly { head_branch: string | null; status: string }[], chance = Math.random()): number {
   const busy = Array.from({ length: SLOTS }, () => 0);
   for (const r of runs) {
     const slot = Number(/^run\/(\d+)\//.exec(r.head_branch ?? '')?.[1]);
     if (r.status !== 'completed' && slot >= 1 && slot <= SLOTS) busy[slot - 1]! += 1;
   }
-  return busy.indexOf(Math.min(...busy)) + 1;
+  const least = Math.min(...busy);
+  const free = busy.flatMap((n, i) => (n === least ? [i + 1] : []));
+  return free[Math.floor(chance * free.length)]!;
 }
 
 /** The job's name: the lane, the time and four digits, as the workflow's clean-up reads it. */
