@@ -57,8 +57,8 @@ describe("Maru's door", () => {
     const q = b.quests['core/a-coin-for-maru']!;
     expect(q.reward?.items?.map((i) => i.item)).toContain('core/maru-house-key');
     const said = (q.talk?.done ?? []).join(' ');
-    expect(said).toContain('my key in the same pouch');
-    expect(said).toContain('I buried both the day the bells first rang');
+    expect(said).toContain('my key with it');
+    expect(said).toContain('I buried both the day the bells first rang. My door stayed shut');
     expect(said).not.toContain('lives here');
   });
 });
