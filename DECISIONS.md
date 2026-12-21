@@ -7228,7 +7228,20 @@ Retry when: the owner picks another stone height. Model: sonnet. Branch fix/plac
 - **Floor pick (owner, 19.12):** tiles for Pell's house (frame: sheets13, tiles left); boards kept as an option for other houses, in the drafts store.
 - **Why:** a drawn room reads at 1:1; the wall lands at 0.7 of the house's plaster after the day light.
 - **Retry when:** the room reads wrong at 1:1. Villagers do not use doors yet. Model: Sonnet 5.5 · Tree: none.
+## 2026-12-20 ✅ Item pictures wave 5: twelve more items that showed another thing's picture, the ones met early in the valley (public #1532)
+- **Tried:** twelve Codex draws on the second account with the canvas wording: reed, moonreed, sunleaf, bellberry, fishing rod, stone flakes, flint and stone trowel, roe sinew, dyed cord, fine basket, bellberry broth. Reed and moonreed read as "a staff" on take 1; take 2 (a small bunch of plants) is named a plant, take 1 stays a draft.
+- **Result:** all name at 70 and 31 px (roe sinew is the weakest: a stringy strand). Specks of 24 px or less in six pictures were filled; no ring was touched.
+- **Not changed:** garments (wave 3, on hold), the reed basket, scraps and thread on the old scrap picture, the coins and meats sharing a picture.
+## 2026-12-20 ✅ Item pictures wave 4: twelve items that showed another thing's picture get their own (public #1532)
+- **Tried:** twelve Codex draws on the second account, one a call, the wave 1 canvas wording: work hammer, rust pick, knapped pick, remnant amulet, wolf fang, hammerstone, herb pouch, whole bowl, snare, woven mat, stone blade, reed cord.
+- **Result:** all read as what they are at 70 and 31 px (player-eye) and have no enclosed pocket of 24 px or less (the check of 2026-12-19). The stone blade read as "a chunk of rock" at 70 px; take 2 (a long thin flaked blade) is named a blade at both sizes and take 1 stays a draft.
+- **Not changed:** the flint and stone trowels (wave 5) and the garments (on hold) keep their pictures.
+- **Retry when:** a picture reads wrong in the live bag. Model: Sonnet 5.5 · Tree: none.
 
+## 2026-12-20 ✅ A flame hurts on its own tile (campfire-alive d, G30 and G32)
+The owner approved exact-tile contact on 07.12 at 14:3x. A report settles time in the flame up to departure or embers; skipped time costs nothing, the camp ring stays safe from hunting hazards, and zero health follows G33. One report settles at most 5 s (`FLAME_GAP_MS`).
+**Rate (the owner, 21.12: "less than 20"):** a full bar in 15 s, the manager's value inside his bound (`fire.touch_full_ms` 15000); a 400 ms crossing takes about 2.7%. The first proposal was 20 s. Existing `hurt` feedback carries it. Tree: survival/camp_quick.
+**Retry when:** the owner judges 15 s in play or asks to open the built campfire's tile. Model: Codex gpt-6.2-sol (high).
 ## 2026-12-20 ✅ The slots that show no name for now stay a list in `game/src/building-names.ts` (`NAME_HELD`), not a field of the map (public #1517)
 - **Tried (⏸):** moving the hold into the content file. `slot.reserved` is the only field that exists, and it also closes the slot to creators (`assemble.ts` place.slot) and takes it off the free list; `core/town-edge` is filled by core, so reusing it would change what extensions may do. A new optional field needs a kernel type and a regenerated schema, a shared file that lands as its own small pull request first (AGENTS.md).
 - **Chosen:** the one entry (`core/town-edge`, its two houses wait for the owner's talk) stays in code with its reason; `unnamedBuildings` prints it.
@@ -7372,3 +7385,29 @@ Retry when: the owner picks another stone height. Model: sonnet. Branch fix/plac
 - **Chosen:** every pace is 4.3 steps a second x 3 x the person's drawn step (a pose lasts a step, a cycle is two): Wenna 65.8, Corin 64.0, Pell 51.9 art px a second = 1.40, 1.28 and 1.06 H/s. The planted foot stays locked to the ground; the player's 3.52 H/s stays the player's. Corin and Pell sit 0.02-0.04 H/s under the ranges the manager named (1.3-1.5, 1.1-1.25).
 - **Not fixed by a slower pace:** foot-drift is the cut's own step spread over the pace, so its share stays 0.106 (Wenna), 0.244 (Corin), 0.336 (Pell) against the bar of 0.1: that is a recut matter.
 - **Retry when:** a redraw gives a longer drawn step (0.5 H or more), which would allow a faster stroll at the same cadence. **Model:** Sonnet 5.5. **Link:** PR #1643.
+## 2026-12-21 ✅ Maru stands one tile west of his door's step, so the step is free for his door (public #1521)
+
+His place was the centre of `core/elder-house`, (13, 2): the tile his painted door is drawn at, where a player must stand to use it. The slot now starts at x 11, so he stands at (12, 2) and the step is free; the house tile above it stays solid.
+Result: two opening legs move one step (three-fruits 17 to 18, the coin 55 to 54, re-anchored legs-only under 22.11); the clothing route reads 4.9 / 21.4 / 26.9 passed and 45.7 found, active minutes unchanged. Ten other slot shapes each moved a leg or blocked the approach.
+**Retry when:** a villager's round is built. Model: claude-sonnet-5-5. #1638.
+
+## 2026-12-21 ✅ Maru's house opens to his key; the room he gives is a private cellar (the owner, public #1521)
+
+The owner: "המפתח פותח את הבית של מארו. אנחנו עוזרים לזקן להיכנס לביתו והוא נותן לנו חדר לישון בו", a part of the valley's task; the room is "מרתף" (stairs down, a bed, a suitcase for gear), private to each player, a one-off event for now; and "B": the key lay buried in the pouch with the coin, so Maru could not get in. Houses of one size and look share a room; others get their own, with rooms and floors.
+Built: `npc.home` (room, door tile, `when`, locked line); the door opens while the key is in the bag; Maru says the past, the narrator never does.
+**Retry when:** the cellar's first walk-through is judged. Model: claude-sonnet-5-5. #1640.
+## 2026-12-21 ✅ The mist stays over the valley until its quests end; the first fire pays the bell and the purse (the owner, 21.12; #1307)
+- **His words:** 12:55 "כל העמק מכוסה ערפל ככה שהוא מקיף את הדמות ... בסיום משימות העמק הערפל מתבהר" (the whole valley is covered in mist around her; it clears when the valley's quests end); 14:50 "כן" to the rule below.
+- **Chosen:** the mist draws back neither after the first fire nor from a mend. The fire pays a far bell and the purse (one tool's price, gold only). The stone-name clause is out of the rule (dropped 2026-12-05). Changed: GAME_RULES row 1-5 min, OPEN_WORLD G66 and its row, the arch's done line, NEXT section 16.
+- **Not built here:** the old bridge's `mist: 14`, the lit fog as the mist round her, the end clearing (own pull requests).
+- **Retry when:** the owner wants a draw-back again. Model: Sonnet 5.5. Link: this pull request.
+
+## 2026-12-21 ✅ A searchable may hang on a character's home: searched from the step of the door, only with the key (public #1521, PR 2a)
+
+The desk in Maru's room is a searchable with `place: { home: "<npc id>" }` instead of `{ prop }`; exactly one of the two (assemble check), the shape leaves room for a later `room` or `floor` beside `home`. The kernel refuses it with the home's locked line while the home's `when` fails, and "too far away" unless she stands next to the door tile (the step); the room is a client scene and the session keeps her on the doorstep. One searchable to a home; the state is the player's own. Kernel 0.55.0 (a rule changes, no replay break: no content holds a home searchable yet).
+**Retry when:** a room of her own is simulated in the kernel. Model: claude-sonnet-5-5. Link: this pull request.
+
+## 2026-12-21 ✅ A home carries one optional `note`: the line its wall piece shows, in the character's voice (public #1521, PR 2b-schema)
+
+The map on the wall of Maru's room opens to a line. The line is data on `npc.home.note` (the same meaning as a map prop's `note`, schema `Text`), so no code names the map and a later picture can reuse the field. The build refuses a note past 80 characters (one box, G14); the schema keeps the shared 240, so the 80 lives in the build only. Split from the pictures' pull request because `schema/src/index.ts` is a shared file (AGENTS.md: its own small pull request first, the manager's ruling). Nothing reads the field yet; the room that shows it lands with the map.
+**Retry when:** a home needs several lines (one per piece): then a list keyed by piece, not more fields. Model: claude-sonnet-5-5. Link: this pull request.
