@@ -10,7 +10,7 @@ import { join } from 'node:path';
 
 import type { Assembled } from './assemble';
 import type { Issue } from './load';
-import { INK_HEX, inkShareOf } from './kit/ink';
+import { INK_HEX, inkShareOf, outlineReader } from './kit/ink';
 import { derivedOf, readPng } from './pngcache';
 
 /** The least share of a rich sprite's edge pixels that must be ink (decision of 23.10, PR #305). */
@@ -21,8 +21,11 @@ export function checkInk(a: Assembled): Issue[] {
   let thin = 0;
   let thinUnder = 0;
   for (const [kitId, kit] of Object.entries(a.kits)) {
+    // the repository root, from the kit's folder and its path inside the repository
+    const noOutline = outlineReader(kit.dir.slice(0, kit.dir.length - kit.rel.length));
     for (const [name, s] of Object.entries(kit.sprites)) {
       if (name.startsWith('tiles/') || name.startsWith('creatures/')) continue; // ground is seamless; animals wear no outline (pick C, 31.10)
+      if (noOutline(s.source)) continue; // its spec entry asked for no outline: a flame (the owner, 21.12)
       let share: number;
       try {
         const png = readPng(join(kit.dir, s.file));

@@ -109,20 +109,65 @@ export function inkShareOf(png: Raster, frameWidth: number, frameHeight?: number
   return ink / edge.length;
 }
 
-interface KitFile {
-  kit: { sprites: Record<string, { file: string; w: number; h?: number; cols?: number; frames?: number; density?: number }> };
+/** Where a generated kit sprite came from (kit.json `source`): its `pnpm kit:gen` spec file and the manifest line of its run, as `<path>:<line>`. */
+export interface SpriteSource {
+  spec: string;
+  manifest: string;
 }
 
-/** The sprites `kit:ink` and the check cover: density 4, and neither seamless ground (`tiles/`) nor an animal (`creatures/`, pick C of 31.10). */
-export function inkSprites(sprites: KitFile['kit']['sprites']): [string, { file: string; w: number; h?: number; cols?: number; frames?: number }][] {
-  return Object.entries(sprites).filter(([name, s]) => s.density === 4 && !name.startsWith('tiles/') && !name.startsWith('creatures/'));
+interface KitFile {
+  kit: { sprites: Record<string, { file: string; w: number; h?: number; cols?: number; frames?: number; density?: number; source?: SpriteSource }> };
 }
+
+/**
+ * Whether a sprite's own spec entry asked for no outline (`"outline": false`, a flame: the owner, 21.12), read through its `source`: the
+ * manifest line names the entry, the spec file holds it. A sprite with no source, or one the files do not resolve, keeps the ink edge
+ * (DECISIONS 2026-10-23). The files are read once per reader.
+ */
+export function outlineReader(root: string): (source: SpriteSource | undefined) => boolean {
+  const texts = new Map<string, string | null>();
+  const read = (rel: string): string | null => {
+    if (!texts.has(rel)) {
+      try {
+        texts.set(rel, readFileSync(join(root, rel), 'utf8'));
+      } catch {
+        texts.set(rel, null);
+      }
+    }
+    return texts.get(rel) ?? null;
+  };
+  return (source) => {
+    const at = source === undefined ? null : /^(.+):(\d+)$/.exec(source.manifest);
+    if (source === undefined || at === null) return false;
+    const manifest = read(at[1]!);
+    const spec = read(source.spec);
+    if (manifest === null || spec === null) return false;
+    try {
+      const name = (JSON.parse(manifest.split('\n')[Number(at[2]) - 1] ?? '') as { name?: unknown }).name;
+      const entries = (JSON.parse(spec) as { entries?: { name?: unknown; outline?: unknown }[] }).entries ?? [];
+      return entries.some((e) => e.name === name && e.outline === false);
+    } catch {
+      return false;
+    }
+  };
+}
+
+/**
+ * The sprites `kit:ink` and the check cover: density 4, and neither seamless ground (`tiles/`) nor an animal (`creatures/`, pick C of 31.10),
+ * nor one whose spec entry asked for no outline (`noOutline`, see `outlineReader`).
+ */
+export function inkSprites(sprites: KitFile['kit']['sprites'], noOutline: (source: SpriteSource | undefined) => boolean = () => false): [string, { file: string; w: number; h?: number; cols?: number; frames?: number }][] {
+  return Object.entries(sprites).filter(([name, s]) => s.density === 4 && !name.startsWith('tiles/') && !name.startsWith('creatures/') && !noOutline(s.source));
+}
+
+/** The repository root, which a sprite's `source` paths start from. */
+const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '../../..');
 
 /** Apply the pass in place to the kit at `kitDir`. Returns the files it changed. */
-export function inkKit(kitDir: string): string[] {
+export function inkKit(kitDir: string, root = ROOT): string[] {
   const kit = JSON.parse(readFileSync(join(kitDir, 'kit.json'), 'utf8')) as KitFile;
   const changed: string[] = [];
-  for (const [, s] of inkSprites(kit.kit.sprites)) {
+  for (const [, s] of inkSprites(kit.kit.sprites, outlineReader(root))) {
     const path = join(kitDir, s.file);
     const before = readFileSync(path);
     const after = applyInk(before, s.w, s.cols === undefined ? undefined : s.h);
