@@ -5125,9 +5125,9 @@
       "where": "carried",
       "state": "rich",
       "frames": null,
-      "note": "gathered; core/base-kit:items/berry",
+      "note": "gathered; core/base-kit:items/bellberry",
       "source": "content/core/resources/bell-bushes.json",
-      "sheet": "content/kit/core/items/berry.png"
+      "sheet": "content/kit/core/items/bellberry.png"
     },
     {
       "id": "core/bellberry-broth",
@@ -5135,9 +5135,9 @@
       "where": "carried",
       "state": "rich",
       "frames": null,
-      "note": "made; core/base-kit:items/herb-stew",
+      "note": "made; core/base-kit:items/bellberry-broth",
       "source": "content/core/recipes/bellberry-broth.json",
-      "sheet": "content/kit/core/items/herb-stew.png"
+      "sheet": "content/kit/core/items/bellberry-broth.png"
     },
     {
       "id": "core/berry",
@@ -5175,9 +5175,9 @@
       "where": "carried",
       "state": "rich",
       "frames": null,
-      "note": "made; core/base-kit:items/berry",
+      "note": "made; core/base-kit:items/dyed-cord",
       "source": "content/core/templates/dye-cord.json",
-      "sheet": "content/kit/core/items/berry.png"
+      "sheet": "content/kit/core/items/dyed-cord.png"
     },
     {
       "id": "core/fine-basket",
@@ -5185,9 +5185,9 @@
       "where": "carried",
       "state": "rich",
       "frames": null,
-      "note": "made; core/base-kit:items/basket",
+      "note": "made; core/base-kit:items/fine-basket",
       "source": "content/core/recipes/fine-basket.json",
-      "sheet": "content/kit/core/items/basket.png"
+      "sheet": "content/kit/core/items/fine-basket.png"
     },
     {
       "id": "core/first-aid-kit",
@@ -5205,9 +5205,9 @@
       "where": "carried",
       "state": "rich",
       "frames": null,
-      "note": "made; core/base-kit:items/branch",
+      "note": "made; core/base-kit:items/fishing-rod",
       "source": "content/core/recipes/fishing-rod.json",
-      "sheet": "content/kit/core/items/branch.png"
+      "sheet": "content/kit/core/items/fishing-rod.png"
     },
     {
       "id": "core/flint-trowel",
@@ -5215,9 +5215,9 @@
       "where": "carried",
       "state": "rich",
       "frames": null,
-      "note": "made; core/base-kit:items/trowel",
+      "note": "made; core/base-kit:items/flint-trowel",
       "source": "content/core/recipes/flint-trowel.json",
-      "sheet": "content/kit/core/items/trowel.png"
+      "sheet": "content/kit/core/items/flint-trowel.png"
     },
     {
       "id": "core/grilled-fish",
@@ -5395,9 +5395,9 @@
       "where": "carried",
       "state": "rich",
       "frames": null,
-      "note": "gathered; core/base-kit:items/herb",
+      "note": "gathered; core/base-kit:items/moonreed",
       "source": "content/core/resources/moon-reeds.json",
-      "sheet": "content/kit/core/items/herb.png"
+      "sheet": "content/kit/core/items/moonreed.png"
     },
     {
       "id": "core/mushroom",
@@ -5445,9 +5445,9 @@
       "where": "carried",
       "state": "rich",
       "frames": null,
-      "note": "gathered; core/base-kit:items/herb",
+      "note": "gathered; core/base-kit:items/reed",
       "source": "content/core/resources/reed-bank.json",
-      "sheet": "content/kit/core/items/herb.png"
+      "sheet": "content/kit/core/items/reed.png"
     },
     {
       "id": "core/reed-basket",
@@ -5575,9 +5575,9 @@
       "where": "carried",
       "state": "rich",
       "frames": null,
-      "note": "hunted; core/base-kit:items/branch",
+      "note": "hunted; core/base-kit:items/roe-sinew",
       "source": "content/core/items/goods.json",
-      "sheet": "content/kit/core/items/branch.png"
+      "sheet": "content/kit/core/items/roe-sinew.png"
     },
     {
       "id": "core/satchel",
@@ -5645,9 +5645,9 @@
       "where": "carried",
       "state": "rich",
       "frames": null,
-      "note": "made; core/base-kit:items/stone",
+      "note": "made; core/base-kit:items/stone-flakes",
       "source": "content/core/recipes/stone-flakes.json",
-      "sheet": "content/kit/core/items/stone.png"
+      "sheet": "content/kit/core/items/stone-flakes.png"
     },
     {
       "id": "core/stone-idol",
@@ -5665,9 +5665,9 @@
       "where": "carried",
       "state": "rich",
       "frames": null,
-      "note": "made; core/base-kit:items/trowel",
+      "note": "made; core/base-kit:items/stone-trowel",
       "source": "content/core/recipes/stone-trowel.json",
-      "sheet": "content/kit/core/items/trowel.png"
+      "sheet": "content/kit/core/items/stone-trowel.png"
     },
     {
       "id": "core/sunleaf",
@@ -5675,9 +5675,9 @@
       "where": "carried",
       "state": "rich",
       "frames": null,
-      "note": "gathered; core/base-kit:items/herb",
+      "note": "gathered; core/base-kit:items/sunleaf",
       "source": "content/core/resources/sun-herbs.json",
-      "sheet": "content/kit/core/items/herb.png"
+      "sheet": "content/kit/core/items/sunleaf.png"
     },
     {
       "id": "core/trowel",
