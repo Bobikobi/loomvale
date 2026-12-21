@@ -310,8 +310,9 @@ export async function fetchAll(opts: { manifestDir: string; cache: string; out: 
     // and its openings (the doors and windows those pictures draw, by piece id: game/painted/<scene>.openings.json, written from the object library's index)
     // and its heights (where each of those pictures meets the ground, per column, and its greatest height, by piece id: game/painted/<scene>.heights.json, written from the object library's index)
     // and its stand readings (where a yard, the walls and the parts of some pieces meet the ground, by piece id: game/painted/<scene>.stand.json, written from the object library's index)
+    // and its ground (what the ground is under each cell, for where rain lands: game/painted/<scene>.ground.json, read off the picture)
     // and its walls' rectangles (where the walls pictures hold wall: game/painted/<scene>.walls.json, written by `pnpm painted:walls`)
-    for (const side of ['occluders', 'footings', 'blocks', 'woods', 'grass', 'rests', 'pieces', 'emitters', 'openings', 'heights', 'stand', 'walls']) {
+    for (const side of ['occluders', 'footings', 'blocks', 'woods', 'grass', 'rests', 'pieces', 'emitters', 'openings', 'heights', 'stand', 'walls', 'ground']) {
       const file = join(opts.manifestDir, `${m.scene}.${side}.json`);
       if (!existsSync(file)) continue;
       const old = side === 'walls' ? staleWalls(m, readFileSync(file, 'utf8')) : [];

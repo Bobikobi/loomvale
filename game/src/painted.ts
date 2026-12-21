@@ -41,6 +41,7 @@ import * as Phaser from 'phaser';
 import { cutFromPainted, idleEmitter, keptInPainted } from './idle-air';
 import { PaintedAir, type AirNow } from './painted-air';
 import { PaintedRain } from './painted-rain';
+import { type GroundKinds, type WaterMask, kindAt, parseGround } from './painted-kinds';
 import { chimneyAir, FIREFLY_DARKNESS, pieceColumn, type AirSource } from './air-core';
 import { ambientOf } from './ambient';
 import { RICH } from './config';
@@ -1178,6 +1179,9 @@ export class PaintedMount {
   private stillState: 'off' | 'loading' | 'on' | 'none' = 'off';
   /** what the still water's shader can write, read once from the baked field when it loads (water-rects.ts): the units' quads are cut to it. Undefined while the field is not read, or under `hold=fullwater`: a unit then gets its whole rectangle as before */
   private waterReach?: WaterReach;
+  /** what the ground is under a drop that lands (painted-kinds.ts): the land's cell list, and the still water's mask once it is read */
+  private ground?: GroundKinds;
+  private waterMask?: WaterMask;
   /** per unit (`ux,uy`): its shadow copy for the water (canvas texture) and whether its tone is in */
   private waterUnits = new Map<string, { unit: StreamUnitMeta; shade: Phaser.Textures.CanvasTexture; tone: 'loading' | 'in' }>();
   private waterShadeAt = -1;
@@ -2143,6 +2147,18 @@ export class PaintedMount {
       im.setCrop(rx - unit.x, ry - unit.y, rw, rh).setDepth(stripDepth(oy, foot, ART)).setVisible(true);
       this.stripImgs.set(id, { im, key });
     }
+  }
+
+  /** The land's ground list (painted-kinds.ts), once read; a land without it lands its rain by the map's tile tags. */
+  setGround(data: unknown): void {
+    this.ground = parseGround(data, this.scene.id);
+  }
+
+  /** What a drop leaves at a world point, from the land's own picture and data; undefined off the land or with neither read, and then the map's tags answer. */
+  landingAt(x: number, y: number): import('./rain').Landing | undefined {
+    if (!this.ground && !this.waterMask) return undefined;
+    const [ox, oy] = this.origin;
+    return kindAt(this.ground, this.waterMask, (x - ox) * ART, (y - oy) * ART);
   }
 
   /** The land's footings, once read (a land without them draws every figure whole). */
@@ -3277,6 +3293,7 @@ export class PaintedMount {
       const rgba = ctx.getImageData(0, 0, grid.w, grid.h).data;
       const alpha = new Uint8Array(grid.w * grid.h);
       for (let i = 0; i < alpha.length; i++) alpha[i] = rgba[i * 4 + 3]!;
+      this.waterMask = { w: grid.w, h: grid.h, scale: ART, alpha };   // the rain reads where water lies from the same field, once
       return reachOf(this.scene, alpha, grid.w, grid.h, ART);
     } catch (e) {
       console.warn(`painted: the still water's reach was not read (${String(e)})`);
@@ -4887,7 +4904,7 @@ export class PaintedMount {
     if (!this.rain) {
       if (level <= 0) return;
       // ground 0: a mark lies under everything that stands, so whatever has a pixel over the point covers it
-      this.rain = new PaintedRain(w, (x, y) => w.rainKindAt(x, y), (x, y) => this.standsOver(x, y, 0));
+      this.rain = new PaintedRain(w, (x, y) => this.landingAt(x, y) ?? w.rainKindAt(x, y), (x, y) => this.standsOver(x, y, 0));
     }
     if (level <= 0 && !this.rain.busy) return;
     this.rain.step({ time, view: w.cameras.main.worldView, rain: level, windX: this.wind.x, darkness: w.darkness, lights: w.rainLights() });
@@ -6345,6 +6362,7 @@ export async function mountPainted(raw: Bundle, search: string): Promise<Painted
     });
   // a land with no such file answers 404; any other failure says what it costs, or the lamps would go out with no word
   const sideFile = (name: string, lost: string): Promise<unknown> => read<unknown>(name).catch((e: unknown) => void (String(e).endsWith('answered 404') || console.warn(`painted: ${name} did not load, ${lost} (${String(e)})`)));
+  const ground = sideFile('ground.json', 'rain lands by the map\'s tile tags');
   const stand = sideFile('stand.json', 'houses cover by their one foot row');
   const walls = sideFile('walls.json', 'the walls are drawn a whole unit at a time');
   // the painted lamps and panes come from these three
@@ -6365,6 +6383,7 @@ export async function mountPainted(raw: Bundle, search: string): Promise<Painted
   mount.setBlocks(await blocks);
   mount.setEmitters(await pieces, await emitters, await openings);
   mount.setStand(await stand);
+  mount.setGround(await ground);
   mount.setWalls(await walls);
   mount.setBlades(await blades);
   mount.setWoods(await woods);
