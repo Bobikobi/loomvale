@@ -72,6 +72,8 @@ export interface SoundApi {
   bed(id: BedId, level: number, pan?: number): void;
   /** Sets local rain, wind and, during play, the land and hour for nature sounds. */
   weather(rain: number, wind: number, sheltered: boolean, nature?: NatureFrame): void;
+  /** Feeds the rain bed the live intensity of the drops every frame (0..1): the sound then rises and falls with them. */
+  rain(level: number, sheltered: boolean): void;
   /** Advances the strike shared by lighting and thunder, and returns this frame's extra light. */
   storm(seed: number, tick: number, rain: number, sheltered: boolean, settings?: Settings): number;
   /** Sets a burning fire's crackle to a level 0..1 and a pan -1..1; at 0 it stops and holds no node. */
@@ -328,6 +330,12 @@ function weather(rain: number, wind: number, sheltered: boolean, nature?: Nature
   }
 }
 
+function rain(level: number, sheltered: boolean): void {
+  rainRequest = Math.max(0, Math.min(1, level));
+  shelterRequest = sheltered;
+  if (graph && context?.state === 'running') graph.beds.setRain(rainRequest, sheltered);
+}
+
 function storm(seed: number, tick: number, rain: number, sheltered: boolean, settings = AUTO_SETTINGS): number {
   if (globalThis.document?.hidden) {
     lightning.reset();
@@ -436,6 +444,7 @@ export const sound: SoundApi = {
   ambience,
   bed,
   weather,
+  rain,
   storm,
   crackle,
   level,

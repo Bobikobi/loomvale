@@ -561,6 +561,8 @@ export class WorldScene extends Phaser.Scene {
   private rainTiles = new Map<Landing, number[]>();
   private rainWash: Phaser.GameObjects.Rectangle | undefined;
   private rainNow = -1;
+  /** the live intensity of the painted rain's drops, 0..1, this frame's (painted.ts stepRain), or -1 when nothing feeds it: the rain's sound follows it */
+  private rainHeard = -1;
   /** the ambience bed the player's region card asks now; unset so the next shade asks again */
   private bedNow: string | undefined;
   private banks: { img: Phaser.GameObjects.Image; key: string; tile: number; seed: number; drift: number; at: number; periods: number; moved: number }[] = [];
@@ -3412,6 +3414,12 @@ export class WorldScene extends Phaser.Scene {
    * The rain the painted page draws smooth (painted-rain.ts): the day's share of the decided look, 0 on a dry day, in a room and with motion off (as the classic
    * door's emitters, `buildRain`, which stay cut on that page).
    */
+  /** The painted page tells the live intensity of its drops each frame (-1: none, the day's level is heard): the rain bed follows it at once. */
+  hearRain(level: number): void {
+    this.rainHeard = level;
+    if (level >= 0) sound.rain(level, this.room !== undefined);
+  }
+
   rainAir(): number {
     return RICH.motion && !this.room ? Math.max(0, this.rainNow) : 0;
   }
@@ -3544,7 +3552,7 @@ export class WorldScene extends Phaser.Scene {
       this.shadeFor(s);
       const wind = app.painted?.gustAtPlayer(time) ?? gustAt(this.body.x, this.body.y, time / 1000) / 2;
       const nature = natureAt(this.b, s.tick, this.body.x / ART_PX, this.body.y / ART_PX, CLOUD_BUCKETS[this.cloudDay] ?? 1, app.painted?.houseDawn());
-      sound.weather(this.rainNow, wind, this.room !== undefined, nature);
+      sound.weather(this.rainHeard >= 0 ? this.rainHeard : this.rainNow, wind, this.room !== undefined, nature);
       this.showSignatures(s);
       this.hearPlace(s);
     }

@@ -10,6 +10,15 @@ export const BED_IDS: readonly BedId[] = ['fire', 'stream', 'dread', 'prowl'];
 const TOP: Record<BedId, number> = { fire: 0.9, stream: 0.7, dread: 0.8, prowl: 0.9 };
 // The level reaches 95% of a new target in about 1.2 seconds.
 const WEATHER_GLIDE = 0.4;
+/** the glide of a rain level fed every frame (painted rain's live intensity): about one frame, so the sound starts and stops with the drops */
+export const RAIN_FEED_GLIDE = 0.03;
+/** how long a per-frame feed counts as live (s of the audio clock): after it, the 250 ms weather call drives the rain again */
+const FEED_FRESH = 0.5;
+
+/** The rain bed's gain at a rain level 0..1 (the live intensity of the drops, or the day's level when nothing is fed): zero at zero, rising with it, a third of it sheltered. */
+export function rainGainOf(level: number, sheltered: boolean): number {
+  return Math.max(0, Math.min(1, level)) * (sheltered ? 0.11 : 0.34);
+}
 
 export interface BedLevel {
   level: number;
@@ -25,6 +34,7 @@ export class BedPlayer {
   private readonly windGain: AudioParam;
   private readonly windBand: AudioParam;
   private rainLevel = 0;
+  private fedAt = -1;
   private windLevel = 0;
   private sheltered = false;
   private nextDrip = 0;
@@ -97,14 +107,28 @@ export class BedPlayer {
     return { ...this.level };
   }
 
-  setWeather(rain: number, wind: number, sheltered: boolean): void {
+  /** The rain's level from the live drops, every frame: the gain follows it at once (about one frame), so the sound and the drops start and stop together. */
+  setRain(rain: number, sheltered: boolean): void {
     const now = this.context.currentTime;
+    this.fedAt = now;
+    this.applyRain(rain, sheltered, RAIN_FEED_GLIDE, now);
+  }
+
+  private applyRain(rain: number, sheltered: boolean, glide: number, now: number): void {
     if (rain !== this.rainLevel || sheltered !== this.sheltered) {
-      this.rainGain.setTargetAtTime(rain * (sheltered ? 0.11 : 0.34), now, WEATHER_GLIDE);
+      this.rainGain.setTargetAtTime(rainGainOf(rain, sheltered), now, glide);
       this.rainCutoff.setTargetAtTime(sheltered ? 900 : 3_800, now, WEATHER_GLIDE);
       this.rainLevel = rain;
       this.sheltered = sheltered;
     }
+  }
+
+  setWeather(rain: number, wind: number, sheltered: boolean): void {
+    const now = this.context.currentTime;
+    // a rain level fed this half second is the live one: the 250 ms call passes the day's level, which must not pull the gain back
+    const fed = this.fedAt >= 0 && now - this.fedAt < FEED_FRESH;
+    if (!fed) this.applyRain(rain, sheltered, WEATHER_GLIDE, now);
+    else if (sheltered !== this.sheltered) this.applyRain(this.rainLevel, sheltered, RAIN_FEED_GLIDE, now);
     if (wind !== this.windLevel) {
       this.windGain.setTargetAtTime(wind * 0.32, now, WEATHER_GLIDE);
       this.windBand.setTargetAtTime(260 + wind * 940, now, WEATHER_GLIDE);

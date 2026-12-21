@@ -15,12 +15,16 @@ import { WIND_NONE } from './wind';
 
 /** the lean at the valley's own wind: screen px it moves sideways for each one it falls (the classic's slant) */
 export const BASE_LEAN = 1 / RAIN_SLANT;
-/** how fast the lean follows the wind's turn (per ms): a turn from one side to the other passes the vertical in about two seconds, never all streaks at one frame */
-export const LEAN_RATE = 0.00035;
+/** the most the lean moves in a ms: it follows the wind's gust (wind.ts gustStrengthAt) frame by frame, and this only holds a jump (a hop to another place) to a swing of about a tenth of a second, never all streaks at one frame */
+export const LEAN_RATE = 0.003;
 /** how fast the strength follows the day's (per ms): a rain comes in and goes out over about four seconds */
 export const EASE_MS = 4000;
 /** screen px a world px at the reference view (3 screen px an art px, 4 art px a world px) */
 export const REF_ZOOM = 12;
+/** the gust strength of the valley's own wind on average (0.3 + 0.62 x one half): the lean at it is the classic's slant */
+export const GUST_REF = 0.61;
+/** the most a gust leans the rain past the classic's slant */
+export const GUST_MAX = 1.4;
 /** the screen the count is told for, in screen px */
 export const SCREEN_AREA = 1920 * 1080;
 
@@ -168,11 +172,13 @@ export interface RainFrame {
   target: number;
   /** the wind field's x at this hour (wind.ts) */
   windX: number;
+  /** the gust's strength now (wind.ts gustStrengthAt, the value the grass bends by); the valley's mean when left out */
+  gust?: number;
 }
 
 /** The lean a wind's x gives: the valley's own wind at the classic's slant, none in no wind, the other way against it, and never more than a lean of 1 to 3. Smooth in `windX`. */
-export function leanOf(windX: number): number {
-  return BASE_LEAN * Math.max(-1, Math.min(1, windX / WIND_NONE[0]));
+export function leanOf(windX: number, gust: number = GUST_REF): number {
+  return BASE_LEAN * Math.max(-1, Math.min(1, windX / WIND_NONE[0])) * Math.max(0, Math.min(GUST_MAX, gust / GUST_REF));
 }
 
 /** `now` moved toward `goal` by at most `step`: passes every value between, so a turn of the wind is a swing of the lean through the vertical and not a flip. */
@@ -270,7 +276,7 @@ export class RainField {
     const dt = this.last < 0 ? 0 : Math.max(0, Math.min(100, f.now - this.last));
     this.last = f.now;
     this.seen = f.view;
-    const goal = leanOf(f.windX);
+    const goal = leanOf(f.windX, f.gust);
     // the first frame takes the wind as it is: only a turn eases
     if (!this.leanSet) {
       this.lean = goal;

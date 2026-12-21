@@ -4,7 +4,7 @@
 import { describe, expect, test } from 'vitest';
 import { LANDINGS, type Landing } from '../src/rain';
 import { seeded } from '../src/flicker';
-import { WIND_NONE } from '../src/wind';
+import { WIND_NONE, gustStrengthAt, leanSignal, leanSignalAt } from '../src/wind';
 import {
   BASE_LEAN,
   DROPS_MAX,
@@ -23,6 +23,8 @@ import {
   dropsFor,
   fallMps,
   leanOf,
+  GUST_MAX,
+  GUST_REF,
   markBase,
   markChance,
   newDropNow,
@@ -63,7 +65,7 @@ describe('the lean follows the wind and eases through the vertical', () => {
     expect(toward(0, -1, 0.25)).toBe(-0.25);
   });
 
-  test('a wind that turns round swings every streak through the vertical, never a flip in one frame', () => {
+  test('a wind that turns round swings every streak through the vertical in a few frames, never a flip in one', () => {
     const f = new RainField(seeded(1), kindAt, () => false);
     let t = run(f, 0, 1000);
     expect(f.lean).toBeCloseTo(BASE_LEAN);
@@ -79,9 +81,10 @@ describe('the lean follows the wind and eases through the vertical', () => {
     // it did pass the vertical, and it came out the other side
     expect(seen.some((l) => Math.abs(l) < 0.02)).toBe(true);
     expect(seen.at(-1)).toBeCloseTo(-BASE_LEAN);
-    // the swing takes seconds, not a frame
+    // the swing takes a few frames (the gust's own motion is the smoothing now), not one
     const first = seen.findIndex((l) => l < 0);
-    expect(first * 16).toBeGreaterThan(500);
+    expect(first * 16).toBeGreaterThan(50);
+    expect(first * 16).toBeLessThan(400);
   });
 
   test('the first frame takes the wind as it is: only a turn eases', () => {
@@ -463,5 +466,79 @@ describe('no allocation while it rains', () => {
     expect(f.drops.length).toBe(DROPS_MAX);
     expect(f.drops.every((d, i) => d === drops[i])).toBe(true);
     expect(f.marks.every((m, i) => m === marks[i])).toBe(true);
+  });
+});
+
+describe('one wind: the lean reads the gust the grass bends by, at the same frame', () => {
+  const wind = { x: 0.97, y: 0.24, speed: 2.8, k: 1 };
+
+  test('the gust strength is the grass\'s own signal: the value leanNow bends a piece by, and the wind\'s sound is heard at', () => {
+    for (const t of [0, 1.3, 4.7, 9.9]) {
+      expect(gustStrengthAt(300, 200, t, wind)).toBeCloseTo(Math.abs(leanSignalAt(300, 200, t, wind)), 12);
+      expect(gustStrengthAt(300, 200, t, wind)).toBeCloseTo(Math.abs(leanSignal({ fx: 300, fy: 200 }, t, wind)), 12);
+    }
+    expect(gustStrengthAt(300, 200, 5, { ...wind, k: 0 })).toBe(0);
+    expect(gustStrengthAt(300, 200, 5, { ...wind, speed: 0 })).toBe(0);
+  });
+
+  test('the lean at the valley\'s mean gust is the classic slant, a stronger gust leans further, none in no wind', () => {
+    expect(leanOf(WIND_NONE[0], GUST_REF)).toBeCloseTo(BASE_LEAN);
+    expect(leanOf(WIND_NONE[0], 0)).toBe(0);
+    expect(leanOf(WIND_NONE[0], GUST_REF * 1.2)).toBeGreaterThan(leanOf(WIND_NONE[0], GUST_REF));
+    expect(leanOf(WIND_NONE[0], 100)).toBeCloseTo(BASE_LEAN * GUST_MAX);
+    expect(leanOf(-WIND_NONE[0], GUST_REF)).toBeCloseTo(-BASE_LEAN);
+  });
+
+  test('frame by frame the field\'s lean is the lean of that frame\'s gust (within the rate that holds a jump), so streaks sway as the grass does', () => {
+    const f = new RainField(seeded(2), kindAt, () => false);
+    let worst = 0;
+    for (let t = 0; t < 20_000; t += 16) {
+      const g = gustStrengthAt(300, 200, t / 1000, wind);
+      f.step(frame(t, { windX: wind.x, gust: g }));
+      worst = Math.max(worst, Math.abs(f.lean - leanOf(wind.x, g)));
+    }
+    // a gust moves the lean by far less than a frame's rate, so the lean is the gust's at every frame
+    expect(worst).toBeLessThan(1e-9);
+    // and it did swing: the gust is not a constant
+    const seen = new Set<number>();
+    const g2 = new RainField(seeded(2), kindAt, () => false);
+    for (let t = 0; t < 20_000; t += 16) {
+      g2.step(frame(t, { windX: wind.x, gust: gustStrengthAt(300, 200, t / 1000, wind) }));
+      seen.add(Math.round(g2.lean * 1000));
+    }
+    expect(seen.size).toBeGreaterThan(20);
+  });
+});
+
+describe('the rain starts and stops as one: births follow the live level, frame by frame', () => {
+  test('no drop is born in a frame whose level is 0, and the first one is born only once the level is above 0', () => {
+    const f = new RainField(seeded(3), kindAt, () => false);
+    let t = run(f, 0, 2000, { target: 0 });
+    expect(f.level).toBe(0);
+    expect(f.dropsBorn).toBe(0);
+    let firstLevel = -1;
+    for (; t < 12_000 && f.dropsBorn === 0; t += 16) {
+      f.step(frame(t, { target: 1 }));
+      if (f.dropsBorn > 0) firstLevel = f.level;
+    }
+    expect(firstLevel).toBeGreaterThan(0);
+  });
+
+  test('when the strength is told to stop, births stop the frame the level reaches 0 (never a drop born after it), and the level falls steadily to it', () => {
+    const f = new RainField(seeded(4), kindAt, () => false);
+    let t = run(f, 0, EASE_MS * 2, { target: 1 });
+    expect(f.level).toBeCloseTo(1, 3);
+    const levels: number[] = [];
+    let bornAtZero = -1;
+    for (const end = t + EASE_MS * 1.5; t < end; t += 16) {
+      f.step(frame(t, { target: 0 }));
+      levels.push(f.level);
+      if (f.level === 0 && bornAtZero < 0) bornAtZero = f.dropsBorn;
+    }
+    for (let i = 1; i < levels.length; i++) expect(levels[i]!).toBeLessThanOrEqual(levels[i - 1]!);
+    expect(levels.at(-1)).toBe(0);
+    expect(bornAtZero).toBeGreaterThan(0);
+    run(f, t, 2000, { target: 0 });
+    expect(f.dropsBorn).toBe(bornAtZero);
   });
 });

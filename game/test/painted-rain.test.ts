@@ -14,6 +14,7 @@ const { NIGHT_LAYERS } = await import('../src/light');
 const { DROPS_MAX, MARKS_MAX, RAIN_LOOK } = await import('../src/rain-core');
 const { tintOf } = await import('../src/painted-rain');
 const { MARK_FRAMES } = await import('../src/painted-rain-marks');
+const { rainGainOf, RAIN_FEED_GLIDE } = await import('../src/audio/beds');
 type RainLight = import('../src/painted-rain').RainLight;
 
 interface Fake {
@@ -87,7 +88,7 @@ const kindAt = (x: number) => (x < 80 ? ('ring' as const) : ('drop' as const));
 
 function play(rain: InstanceType<typeof PaintedRain>, from: number, ms: number, level: number, darkness = 0, lights: readonly RainLight[] = []) {
   let t = from;
-  for (; t < from + ms; t += 16) rain.step({ time: t, view: VIEW, rain: level, windX: 0.97, darkness, lights });
+  for (; t < from + ms; t += 16) rain.step({ time: t, view: VIEW, rain: level, windX: 0.97, gust: 0.61, darkness, lights });
   return t;
 }
 
@@ -257,3 +258,44 @@ describe('the mends of the 1:1 read (19.12)', () => {
   });
 });
 
+
+describe('the rain\'s sound follows the drops\' live intensity', () => {
+  test('the level heard rises with the rain\'s start, falls with its stop, and is 0 on a dry day, frame by frame', () => {
+    const { s } = scene();
+    const rain = new PaintedRain(s as never, kindAt, () => false);
+    expect(rain.wet).toBe(0);
+    const up: number[] = [];
+    let t = 0;
+    for (; t < 6000; t += 16) {
+      rain.step({ time: t, view: VIEW, rain: 1, windX: 0.97, gust: 0.61, darkness: 0, lights: [] });
+      up.push(rain.wet);
+    }
+    for (let i = 1; i < up.length; i++) expect(up[i]!).toBeGreaterThanOrEqual(up[i - 1]!);
+    expect(up[0]!).toBeLessThan(0.02);
+    expect(up.at(-1)).toBeCloseTo(1, 2);
+    const down: number[] = [];
+    for (const end = t + 6000; t < end; t += 16) {
+      rain.step({ time: t, view: VIEW, rain: 0, windX: 0.97, gust: 0.61, darkness: 0, lights: [] });
+      down.push(rain.wet);
+    }
+    for (let i = 1; i < down.length; i++) expect(down[i]!).toBeLessThanOrEqual(down[i - 1]!);
+    expect(down.at(-1)).toBe(0);
+  });
+
+  test('half the rain is half the level heard: it is the strength asked for, not a fixed loop', () => {
+    const { s } = scene();
+    const rain = new PaintedRain(s as never, kindAt, () => false);
+    play(rain, 0, 8000, 0.5);
+    expect(rain.wet).toBeCloseTo(0.5, 2);
+  });
+
+  test('the bed\'s gain is zero at no rain, rises with the level, and is a third as loud sheltered', () => {
+    expect(rainGainOf(0, false)).toBe(0);
+    expect(rainGainOf(0.25, false)).toBeLessThan(rainGainOf(0.5, false));
+    expect(rainGainOf(0.5, false)).toBeLessThan(rainGainOf(1, false));
+    expect(rainGainOf(1, true)).toBeLessThan(rainGainOf(1, false) / 2);
+    expect(rainGainOf(2, false)).toBe(rainGainOf(1, false));
+    // the glide of a per-frame feed is about one frame, so the gain starts and stops with the drops, not a half second after
+    expect(RAIN_FEED_GLIDE).toBeLessThanOrEqual(0.05);
+  });
+});

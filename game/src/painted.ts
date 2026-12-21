@@ -49,7 +49,7 @@ import { feetBelow, takesHour } from './kitart';
 import { castScaled } from './painted-scale';
 import { silhouettePoints } from './painted-silhouette';
 import type { Bundle, MapDef } from '@game/kernel';
-import { DEFAULT_WIND, TILE_PX, leanNow, leanSignal, leanSignalAt, type Wind } from './wind';
+import { DEFAULT_WIND, TILE_PX, gustStrengthAt, leanNow, leanSignal, type Wind } from './wind';
 import { groundLightOf, waterLook, FOAM, gust, FOG_CLEAR, FOG_LAYERS, fogColour, fogLetThrough, FOG_NOISE, fogNoise, fogNoiseSteps, sparkleOf, warmthOf, type FogData } from './look';
 import { installMeadow, meadowUnits, type MeadowUnit } from './painted-meadow';
 import { CloudShade } from './painted-cloud-shade';
@@ -1024,7 +1024,7 @@ export class PaintedMount {
   /** The gust at the player's feet, on the same clock as the trees and grass. */
   gustAtPlayer(time: number): number {
     const { x, y } = this.world.body;
-    return Math.abs(leanSignalAt(x - this.x0 * TILE_PX, y - this.y0 * TILE_PX, time / 1000, this.wind));
+    return gustStrengthAt(x - this.x0 * TILE_PX, y - this.y0 * TILE_PX, time / 1000, this.wind);
   }
   private litMinute = -1;
   /** the light of the land's world, row by row over the day */
@@ -4897,17 +4897,36 @@ export class PaintedMount {
    */
   private stepRain(time: number): void {
     const w = this.world;
-    if (this.hold.has('air')) return this.rain?.hide();
+    if (this.hold.has('air')) {
+      this.rain?.hide();
+      w.hearRain(-1);
+      return;
+    }
     // in a room nothing falls: the drops go at once, not by the strength's ease
-    if (w.room) return this.rain?.hide();
+    if (w.room) {
+      this.rain?.hide();
+      w.hearRain(-1);
+      return;
+    }
     const level = w.rainAir();
     if (!this.rain) {
-      if (level <= 0) return;
+      if (level <= 0) {
+        w.hearRain(-1);
+        return;
+      }
       // ground 0: a mark lies under everything that stands, so whatever has a pixel over the point covers it
       this.rain = new PaintedRain(w, (x, y) => this.landingAt(x, y) ?? w.rainKindAt(x, y), (x, y) => this.standsOver(x, y, 0));
     }
-    if (level <= 0 && !this.rain.busy) return;
-    this.rain.step({ time, view: w.cameras.main.worldView, rain: level, windX: this.wind.x, darkness: w.darkness, lights: w.rainLights() });
+    if (level <= 0 && !this.rain.busy) {
+      w.hearRain(-1);
+      return;
+    }
+    const view = w.cameras.main.worldView;
+    // the one wind: the gust at the view's centre, on the clock and the value the grass bends by (gustAtPlayer, stepWind)
+    const gust = gustStrengthAt((view.centerX - this.x0 * T) * ART, (view.centerY - this.y0 * T) * ART, time / 1000, this.wind);
+    this.rain.step({ time, view, rain: level, windX: this.wind.x, gust, darkness: w.darkness, lights: w.rainLights() });
+    // and the rain's sound follows the live intensity of the drops, this frame's value, so the two start and stop together
+    w.hearRain(this.rain.wet);
   }
 
   /** Whether anything standing on a nearer row than `ground` has a pixel over the world point: she, anyone else, a wall, a painted piece or a woods tree. */
