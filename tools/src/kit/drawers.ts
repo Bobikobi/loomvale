@@ -237,7 +237,7 @@ export function detailWithNotes(entry: { detail?: string; notes?: readonly strin
 export function localPrompt(entry: { what: string; detail?: string; notes?: readonly string[]; outline?: boolean }): string {
   const spelled = detailWithNotes(entry);
   const detail = spelled === undefined ? '' : `, ${spelled}`;
-  return `Pixel Art, PixArFK, ${entry.what}, top-down three-quarter view game sprite${detail}, ${entry.outline === false ? 'no outline' : 'thick dark navy outline'}, crisp square pixels, flat pure magenta background`;
+  return `Pixel Art, PixArFK, ${entry.what}, top-down three-quarter view game sprite${detail}, ${entry.outline === false ? '' : 'thick dark navy outline, '}crisp square pixels, flat pure magenta background`;
 }
 
 export interface LocalSettings {
@@ -749,7 +749,8 @@ export function kagglePrompt(entry: { what: string; detail?: string; notes?: rea
     ...(kaggleSubject(entry.ref) === 'character' ? ['one single character alone', 'full body', 'front view'] : ['game sprite', 'top-down three-quarter view']),
     ...(shape === 'tall' ? ['tall, narrow'] : shape === 'wide' ? ['wide, low'] : []),
   ];
-  const tail = [entry.outline === false ? 'no outline' : 'thick dark navy outline', 'crisp square pixels', 'flat pure magenta background'];
+  // a tag prompt's encoder reads no negation: a flame's prompt leaves the outline out rather than saying "no outline"
+  const tail = [...(entry.outline === false ? [] : ['thick dark navy outline']), 'crisp square pixels', 'flat pure magenta background'];
   const subject = clauses(entry.what).map(sdClause).filter((c): c is string => c !== null);
   const detail = clauses(detailWithNotes(entry)).map(sdClause).filter((c): c is string => c !== null);
   const build = (): string => [...new Map([...head, ...subject, ...detail, ...tail].map((c) => [c.toLowerCase(), c])).values()].join(', ');

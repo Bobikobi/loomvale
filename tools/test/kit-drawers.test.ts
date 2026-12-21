@@ -87,7 +87,9 @@ describe('the local route', () => {
 
   test('a sprite with outline false is asked for no outline on every drawer (a flame, the owner 21.12)', () => {
     const flame = { ref: 'fx/flame', what: 'licking campfire flame', outline: false };
-    for (const prompt of [localPrompt(flame), kagglePrompt(flame), kagglePrompt(flame, 'sdxl'), kagglePrompt(flame, 'qwen'), kaggleSentencePrompt(flame)]) {
+    // a tag prompt leaves the outline out (its encoder reads no negation); a sentence prompt says there is none
+    for (const prompt of [localPrompt(flame), kagglePrompt(flame), kagglePrompt(flame, 'sdxl')]) expect(prompt).not.toContain('outline');
+    for (const prompt of [kagglePrompt(flame, 'qwen'), kaggleSentencePrompt(flame)]) {
       expect(prompt).not.toContain('navy');
       expect(prompt).toContain('no outline');
     }

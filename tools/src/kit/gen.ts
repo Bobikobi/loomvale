@@ -688,12 +688,12 @@ function generateOne(entry: GenEntry, options: Options, version: string, earlier
   return line;
 }
 
-/** The shared ramps an entry imports in: the ones it names, else every shared ramp for a sprite, none for a tile (a ground tile keeps to its own ramp, STYLE section 9). */
 /** Whether the import draws the one-pixel ink edge round the sprite: every rich sprite (23.10, PR #305) but one asked for no outline (a flame, the owner 21.12). */
 export function inkEdged(entry: Pick<GenEntry, 'style' | 'outline'>): boolean {
   return entry.style === 'rich' && entry.outline !== false;
 }
 
+/** The shared ramps an entry imports in: the ones it names, else every shared ramp for a sprite, none for a tile (a ground tile keeps to its own ramp, STYLE section 9). */
 export function importRamps(entry: Pick<GenEntry, 'ramps' | 'kind'>): readonly string[] {
   if (entry.ramps !== undefined) return entry.ramps;
   return entry.kind === 'tile' ? [] : CORE_RAMPS.map((r) => r.id);

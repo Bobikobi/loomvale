@@ -111,8 +111,15 @@ describe('the ink check', () => {
     const read = outlineReader(flame.kits.core!.dir);
     const source = (flame.kits.core!.sprites['props/flame'] as { source?: { spec: string; manifest: string } }).source;
     expect(inkSprites({ 'props/flame': { file: 'x.png', w: 5, density: 4, source }, 'props/x': { file: 'y.png', w: 5, density: 4 } }, read).map(([n]) => n)).toEqual(['props/x']);
-    expect(read({ spec: 'spec.json', manifest: 'run.manifest.jsonl:1' })).toBe(false);
-    expect(read({ spec: 'missing.json', manifest: 'run.manifest.jsonl:2' })).toBe(false);
+    // a source that does not lead to the entry is told apart, and the check says so on the sprite it fails
+    expect(read(undefined)).toBe(false);
+    expect(read({ spec: 'spec.json', manifest: 'run.manifest.jsonl:1' })).toBeNull();
+    expect(read({ spec: 'missing.json', manifest: 'run.manifest.jsonl:2' })).toBeNull();
+    const lost = at(false);
+    (lost.kits.core!.sprites['props/flame'] as { source?: unknown }).source = { spec: 'spec.json', manifest: 'run.manifest.jsonl:1' };
+    const told = checkInk(lost);
+    expect(told).toHaveLength(1);
+    expect(told[0]!.message).toContain('does not lead to its spec entry');
   });
 
   test('ground tiles are not measured, and 16 px sprites give one warning', () => {

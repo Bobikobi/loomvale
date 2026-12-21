@@ -121,12 +121,14 @@ interface KitFile {
 
 /**
  * Whether a sprite's own spec entry asked for no outline (`"outline": false`, a flame: the owner, 21.12), read through its `source`: the
- * manifest line names the entry, the spec file holds it. A sprite with no source, or one the files do not resolve, keeps the ink edge
- * (DECISIONS 2026-10-23). The files are read once per reader.
+ * manifest line names the entry (and its spec file), the spec file holds it. `false` for a sprite with no source, which keeps the ink edge
+ * (DECISIONS 2026-10-23); `null` when it has a source the files do not resolve, so a caller can say why a flame is held to the edge. The
+ * files are read once per reader.
  */
-export function outlineReader(root: string): (source: SpriteSource | undefined) => boolean {
+export function outlineReader(root: string | undefined): (source: SpriteSource | undefined) => boolean | null {
   const texts = new Map<string, string | null>();
   const read = (rel: string): string | null => {
+    if (root === undefined) return null;
     if (!texts.has(rel)) {
       try {
         texts.set(rel, readFileSync(join(root, rel), 'utf8'));
@@ -137,17 +139,18 @@ export function outlineReader(root: string): (source: SpriteSource | undefined) 
     return texts.get(rel) ?? null;
   };
   return (source) => {
-    const at = source === undefined ? null : /^(.+):(\d+)$/.exec(source.manifest);
-    if (source === undefined || at === null) return false;
-    const manifest = read(at[1]!);
+    if (source === undefined) return false;
+    const at = /^(.+):(\d+)$/.exec(source.manifest);
+    const manifest = at === null ? null : read(at[1]!);
     const spec = read(source.spec);
-    if (manifest === null || spec === null) return false;
+    if (at === null || manifest === null || spec === null) return null;
     try {
-      const name = (JSON.parse(manifest.split('\n')[Number(at[2]) - 1] ?? '') as { name?: unknown }).name;
-      const entries = (JSON.parse(spec) as { entries?: { name?: unknown; outline?: unknown }[] }).entries ?? [];
-      return entries.some((e) => e.name === name && e.outline === false);
+      const line = JSON.parse(manifest.split('\n')[Number(at[2]) - 1] ?? '') as { name?: unknown; spec?: unknown };
+      if (line.spec !== undefined && line.spec !== source.spec) return null;
+      const entries = ((JSON.parse(spec) as { entries?: { name?: unknown; outline?: unknown }[] }).entries ?? []).filter((e) => e.name === line.name);
+      return entries.length === 0 ? null : entries.some((e) => e.outline === false);
     } catch {
-      return false;
+      return null;
     }
   };
 }
@@ -156,8 +159,8 @@ export function outlineReader(root: string): (source: SpriteSource | undefined) 
  * The sprites `kit:ink` and the check cover: density 4, and neither seamless ground (`tiles/`) nor an animal (`creatures/`, pick C of 31.10),
  * nor one whose spec entry asked for no outline (`noOutline`, see `outlineReader`).
  */
-export function inkSprites(sprites: KitFile['kit']['sprites'], noOutline: (source: SpriteSource | undefined) => boolean = () => false): [string, { file: string; w: number; h?: number; cols?: number; frames?: number }][] {
-  return Object.entries(sprites).filter(([name, s]) => s.density === 4 && !name.startsWith('tiles/') && !name.startsWith('creatures/') && !noOutline(s.source));
+export function inkSprites(sprites: KitFile['kit']['sprites'], noOutline: (source: SpriteSource | undefined) => boolean | null = () => false): [string, { file: string; w: number; h?: number; cols?: number; frames?: number }][] {
+  return Object.entries(sprites).filter(([name, s]) => s.density === 4 && !name.startsWith('tiles/') && !name.startsWith('creatures/') && noOutline(s.source) !== true);
 }
 
 /** The repository root, which a sprite's `source` paths start from. */
