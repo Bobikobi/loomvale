@@ -775,6 +775,9 @@ uniform sampler2D uPlate;
 uniform float uDbg;
 uniform vec3 uFlat;
 uniform vec3 uSky;
+uniform vec3 uVeilHeart;
+uniform vec3 uVeilRim;
+uniform float uVeil;
 varying vec2 outTexCoord;
 const float NS = 256.0;
 float fetchN(vec3 ch, vec2 i) {
@@ -815,6 +818,8 @@ void main () {
   a = mix(a, 0.5 * (ax + sqrt(ax * ax + 0.0016)), uBurn); // a soft knee: the cut ends in no hard edge
   vec3 G = texture2D(uPlate, outTexCoord).rgb * uFlat;
   if (uShow > 0.5) { gl_FragColor = vec4(vec3(uDbg > 7.5 ? wl.g : uDbg > 6.5 ? grad : uDbg > 5.5 ? p.y / uSize.y : uDbg > 3.5 ? dot(G, vec3(0.2126, 0.7152, 0.0722)) : uDbg > 2.5 ? dW / 16.0 : a), 1.0); return; }
+  // the veil trial (fog-levers.ts fogmix=veil, off by default): the premultiplied NORMAL blend lays the density as a grey over the picture, the rim colour in the gaps and the heart colour in the banks
+  if (uVeil > 0.5) { gl_FragColor = vec4(mix(uVeilRim, uVeilHeart, banks) * a, a); return; }
   // lighter only: SCREEN gets exactly the lerp toward the sky's excess over the ground, never a pixel darker
   gl_FragColor = vec4(min(a * max(uSky - G, vec3(0.0)) / max(vec3(1.0) - G, vec3(0.05)), vec3(1.0)), 1.0);
 }`;
@@ -2760,11 +2765,14 @@ export class PaintedMount {
           set('uBank', this.fogBank());
           set('uWalker', [w.body.x - this.x0 * 64, height - (w.body.y - this.y0 * 64)]); // the quad's y runs up (the density's and the mask's are flipped to match): so is the walker's
           set('uClear', this.fogLevers.clear ?? FOG_CLEAR.clear);
-          set('uRing', FOG_CLEAR.ring);
+          set('uRing', this.fogLevers.ring ?? FOG_CLEAR.ring);
           set('uShow', this.hold.has('fogmap') ? 1 : 0);
           set('uDbg', this.hold.has('foglow') ? 8 : this.hold.has('fogrow') ? 7 : this.hold.has('fogy') ? 6 : this.hold.has('fogground') ? 4 : this.hold.has('fogwall') ? 3 : 1);
           set('uFlat', this.fogLight.flat);
           set('uSky', this.fogSky);
+          set('uVeil', this.fogLevers.veil ? 1 : 0);
+          set('uVeilHeart', this.fogLevers.veil?.heart ?? [0, 0, 0]);
+          set('uVeilRim', this.fogLevers.veil?.rim ?? [0, 0, 0]);
           set('uRidge', FOG_HOLLOW.ridge);
           set('uBurn', this.fogBurn);
           set('uCut', FOG_BURN.cut);
@@ -2782,7 +2790,7 @@ export class PaintedMount {
     ) as Phaser.GameObjects.Shader)
       .setOrigin(0)
       .setDepth(paintedFogDepth())
-      .setBlendMode(this.hold.has('fogmap') ? Phaser.BlendModes.NORMAL : Phaser.BlendModes.SCREEN);
+      .setBlendMode(this.hold.has('fogmap') || this.fogLevers.veil ? Phaser.BlendModes.NORMAL : Phaser.BlendModes.SCREEN);
   }
 
   /**
@@ -4577,9 +4585,9 @@ export class PaintedMount {
     this.fogLit?.setVisible(!!this.fogOf && !this.hold.has('nofog') && lit);
     for (const q of this.fogUnits.values()) q.quad?.setVisible(!!this.fogOf && !this.hold.has('nofog'));
     // `fogmap` draws the density as grey over the frame (the measures read it); in play the layer only adds light
-    this.fog?.setBlendMode(this.hold.has('fogmap') ? Phaser.BlendModes.NORMAL : Phaser.BlendModes.SCREEN);
-    this.fogLit?.setBlendMode(this.hold.has('fogmap') ? Phaser.BlendModes.NORMAL : Phaser.BlendModes.SCREEN);
-    for (const q of this.fogUnits.values()) q.quad?.setBlendMode(this.hold.has('fogmap') ? Phaser.BlendModes.NORMAL : Phaser.BlendModes.SCREEN);
+    this.fog?.setBlendMode(this.hold.has('fogmap') || this.fogLevers.veil ? Phaser.BlendModes.NORMAL : Phaser.BlendModes.SCREEN);
+    this.fogLit?.setBlendMode(this.hold.has('fogmap') || this.fogLevers.veil ? Phaser.BlendModes.NORMAL : Phaser.BlendModes.SCREEN);
+    for (const q of this.fogUnits.values()) q.quad?.setBlendMode(this.hold.has('fogmap') || this.fogLevers.veil ? Phaser.BlendModes.NORMAL : Phaser.BlendModes.SCREEN);
     this.sunOfWater = [l.sun[0], l.sun[1], l.sun[2]];
     this.reflTint = look.refl;
     this.shadeAt = -1;

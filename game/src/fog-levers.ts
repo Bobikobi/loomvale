@@ -8,18 +8,35 @@ import type { FogData } from './look';
  * - `fogset=<bottom>:<top>`: the numbers themselves, each 0 to 1 (the shader multiplies them by FOG_FORM.gain and caps the density at FOG_FORM.cap, so a bottom of 0.046 or more sits at the cap).
  *   `fogset` wins over `fogrow` when both are given.
  * - `fogclear=<tiles>`: the radius of the circle round her that the fog leaves clear, 0 to 30 tiles (as built: FOG_CLEAR.clear, 3; the ring that thickens it to the fog stays FOG_CLEAR.ring).
+ * - `fogring=<tiles>`: the width of the ring that thickens the fog from the clear circle to the fog, 0.05 to 30 tiles (as built: FOG_CLEAR.ring, 3). The view at the game's zoom is 10 x 5.6 tiles (192 px a tile), so the fog is full at `clear + ring` tiles from her.
+ * - `fogmix=veil` or `fogmix=veil:<hex>`: the lit fog laid as a veil toward a grey (the premultiplied NORMAL blend, same quad and pass) and not as light added by SCREEN. `veil` alone is the owner's pick of 20.10 (DECISIONS l.1988): #f5f4ef at the banks' heart over #c6cad6 at the rim; `veil:<hex>` (six digits) one colour for both. A trial of a look: the lit fog as built never darkens a pixel, a veil can.
  * `hold=noburn` (painted.ts) is the other lever the stills use: the high sun's burning off of the fog.
  */
 export interface FogLevers {
   row?: number;
   set?: FogData;
   clear?: number;
+  ring?: number;
+  /** the veil's two colours, each 0 to 1 per channel: the banks' heart and the rim */
+  veil?: { heart: [number, number, number]; rim: [number, number, number] };
+}
+
+/** The owner's veil of 20.10 (DECISIONS 2026-10-20): `#f5f4ef` at its heart over a `#c6cad6` rim. */
+export const VEIL_HEART = '#f5f4ef';
+export const VEIL_RIM = '#c6cad6';
+
+/** A `#rrggbb` or `rrggbb` colour as 0 to 1 per channel. */
+export function rgbOfHex(hex: string): [number, number, number] {
+  const h = hex.replace(/^#/, '');
+  return [0, 2, 4].map((i) => parseInt(h.slice(i, i + 2), 16) / 255) as [number, number, number];
 }
 
 const NUM = '(\\d+(?:\\.\\d+)?|\\.\\d+)';
 const ROW = /^fogrow=(\d{1,4})$/;
 const SET = new RegExp(`^fogset=${NUM}:${NUM}$`);
 const CLEAR = new RegExp(`^fogclear=${NUM}$`);
+const RING = new RegExp(`^fogring=${NUM}$`);
+const MIX = /^fogmix=veil(?::#?([0-9a-fA-F]{6}))?$/;
 
 const clamp = (v: number, lo: number, hi: number): number => Math.min(hi, Math.max(lo, v));
 
@@ -33,6 +50,10 @@ export function fogLeversOf(hold: ReadonlySet<string>): FogLevers {
     if (set) out.set = { bottom: clamp(Number(set[1]), 0, 1), top: clamp(Number(set[2]), 0, 1) };
     const clear = CLEAR.exec(token);
     if (clear) out.clear = clamp(Number(clear[1]), 0, 30);
+    const ring = RING.exec(token);
+    if (ring) out.ring = clamp(Number(ring[1]), 0.05, 30);
+    const mix = MIX.exec(token);
+    if (mix) out.veil = mix[1] ? { heart: rgbOfHex(mix[1]), rim: rgbOfHex(mix[1]) } : { heart: rgbOfHex(VEIL_HEART), rim: rgbOfHex(VEIL_RIM) };
   }
   return out;
 }

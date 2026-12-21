@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import lightTables from '../src/painted-light.json';
-import { fogLeversOf, fogNumbers } from '../src/fog-levers';
+import { fogLeversOf, fogNumbers, rgbOfHex, VEIL_HEART, VEIL_RIM } from '../src/fog-levers';
 import { lightRowsOf, litAt } from '../src/painted-table';
 
 const hold = (s: string): ReadonlySet<string> => new Set(s.split(',').filter(Boolean));
@@ -42,5 +42,21 @@ describe('the painted fog levers (public #1307)', () => {
     const thick = Math.max(...(lightTables.worlds.river.rows as { fog: { top: number } }[]).map((r) => r.fog.top));
     expect(thick).toBe(0.076);
     expect(fogNumbers(fogLeversOf(hold('fogrow=1170')), at(600), at)).toEqual({ bottom: 0.034, top: 0.076 });
+  });
+
+  it('fogring sets the ring in tiles (0.05 to 30, never a zero-width smoothstep) and nothing else', () => {
+    expect(fogLeversOf(hold('fogclear=1,fogring=3'))).toEqual({ clear: 1, ring: 3 });
+    expect(fogLeversOf(hold('fogring=0'))).toEqual({ ring: 0.05 });
+    expect(fogLeversOf(hold('fogring=99'))).toEqual({ ring: 30 });
+    for (const bad of ['fogring=', 'fogring=-1', 'fogring=x', 'xfogring=3']) expect(fogLeversOf(hold(bad)), bad).toEqual({});
+  });
+
+  it('fogmix=veil is the owner\'s pair of 20.10, fogmix=veil:<hex> one colour, anything else is ignored', () => {
+    expect(VEIL_HEART).toBe('#f5f4ef');
+    expect(VEIL_RIM).toBe('#c6cad6');
+    expect(rgbOfHex('#ff8000')).toEqual([1, 128 / 255, 0]);
+    expect(fogLeversOf(hold('fogmix=veil')).veil).toEqual({ heart: rgbOfHex('f5f4ef'), rim: rgbOfHex('c6cad6') });
+    expect(fogLeversOf(hold('fogmix=veil:808080')).veil).toEqual({ heart: rgbOfHex('808080'), rim: rgbOfHex('808080') });
+    for (const bad of ['fogmix=', 'fogmix=add', 'fogmix=veil:', 'fogmix=veil:zzzzzz', 'fogmix=veil:fff', 'fogmixveil']) expect(fogLeversOf(hold(bad)), bad).toEqual({});
   });
 });
