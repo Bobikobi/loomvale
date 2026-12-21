@@ -45,7 +45,7 @@ let PEOPLE: (readonly [string, string])[];
 try {
   const page = await browser.newPage({ width: 1920, height: 1080, mobile: false, scale: 1 });
   await page.send('Page.addScriptToEvaluateOnNewDocument', { source: `(() => { let s = 123456789; Math.random = () => { s = (s + 0x6D2B79F5) | 0; let t = Math.imul(s ^ (s >>> 15), 1 | s); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; })()` });
-  await page.goto(`${url}?debug&seed=7&frame=off&painted=valley-v1&noblades&hold=clock,wind,water,fog,grass,covers,cloud,grade&sky=clear&cloud=0`);
+  await page.goto(`${url}?debug&seed=7&frame=off&painted=valley-v1&base=1&noblades&hold=clock,wind,water,fog,grass,covers,cloud,grade&sky=clear&cloud=0`);
   await page.waitFor(`!!document.querySelector('.title-screen button') || !!window.__fail`, 'the title screen', 60_000);
   await page.tap('.title-screen button', 'New game');
   await page.waitFor(`!!document.querySelector('.card.race')`, 'the race cards', 20_000);
@@ -69,7 +69,13 @@ try {
   for (const [who, id] of PEOPLE_ALL) if (!stands[id]) console.log(`NOT STANDING: ${who} (${id}) is not an alive person of this scene`);
   PEOPLE = PEOPLE_ALL.filter(([, id]) => stands[id]);
   if (PEOPLE.length === 0) throw new Error(`nobody stands: ${JSON.stringify(stands)}`);
-  const place = async (tx: number, ty: number) => { await page.eval(moveExpression(tx, ty)); await page.eval(`(() => { const s = __game.session; s.report(s.pos, false, 'walk'); return 1; })()`); };
+  // the camera is held on the person, not the player: the view is 10 tiles wide at the game's zoom, so a player 7 tiles off would leave the frame
+  // and a camera that follows her would put him out of it. He stays at one fixed point (the gate's fixed_subjects); she walks in from the side.
+  let lockId = '';
+  const lock = `(() => { const w = __game.world, c = w.cameras.main, a = w.alive.find((q) => q.mind.id === '${'$'}{LOCKID}'); if (!a) return 0; c.stopFollow(); c.centerOn(a.x, a.y - 8); return 1; })()`;
+  const aim = async () => { await page.eval(lock.replace('${LOCKID}', lockId)); };
+  const place = async (tx: number, ty: number) => { await page.eval(moveExpression(tx, ty)); await aim(); };
+  lockId = PEOPLE[0]![1];
   await place(stands[PEOPLE[0]![1]]![0] + 8, stands[PEOPLE[0]![1]]![1] + 8);
   const busy = `(() => { const P = __painted; return P.alphaQueue.length + P.shadeQueue.length + P.laterQ.length + P.bandJobs.size + [P.alphaJob, P.standingJob, P.standingStale, P.windJob, P.coverJob, P.fogNoiseJob].filter(Boolean).length; })()`;
   for (let k = 0; k < 40; k++) { await frames(10); const b = await page.eval<number>(busy); if (b === 0 && k > 3) break; }
@@ -88,14 +94,14 @@ try {
   /** Hold for `secs` seconds of game time, one screenshot a step. */
   const hold = async (label: string, secs: number) => {
     for (let i = 0; i < Math.round(FPS * secs); i++) {
-      await page.eval(`window.__step(${dt})`);
-      if (i % 15 === 0) { const f = await page.eval<number[]>(`(() => { const w = __game.world, c = w.cameras.main, a = w.alive[0]; return [(a.x - c.worldView.x) * c.zoom / c.width, (a.y - c.worldView.y) * c.zoom / c.height]; })()`); feet = [Math.round(f[0]! * 1920), Math.round(f[1]! * 1080)]; if (!(f[0]! > 0.2 && f[0]! < 0.8 && f[1]! > 0.2 && f[1]! < 0.8)) throw new Error(`${label}: the person is outside the middle 60% of the frame (${f.map((v) => v.toFixed(2)).join(', ')}): the camera is not on them`); }
+      await aim(); await page.eval(`window.__step(${dt})`);
+      if (i % 15 === 0) { const f = await page.eval<number[]>(`(() => { const w = __game.world, c = w.cameras.main, a = w.alive.find((q) => q.mind.id === '${PEOPLE[0]![1]}'); return [(a.x - c.worldView.x) * c.zoom / c.width, (a.y - c.worldView.y) * c.zoom / c.height]; })()`); feet = [Math.round(f[0]! * 1920), Math.round(f[1]! * 1080)]; if (!(f[0]! > 0.2 && f[0]! < 0.8 && f[1]! > 0.2 && f[1]! < 0.8)) throw new Error(`${label}: the person is outside the middle 60% of the frame (${f.map((v) => v.toFixed(2)).join(', ')}): the camera is not on them; view ${JSON.stringify(await page.eval(`(() => { const w = __game.world, c = w.cameras.main, p = w.player; return { view: [c.worldView.x, c.worldView.y, c.worldView.width, c.worldView.height], zoom: c.zoom, player: [p.x, p.y], pos: __game.session.pos }; })()`))}, stands ${JSON.stringify(stands)}`); }
       rows.push({ label, ...(await page.eval<object>(state)) as object });
       const r = await raw.send<{ data: string }>('Page.captureScreenshot', { format: 'jpeg', quality: 95 });
       writeFileSync(join(out, 'frames', `${String(n++).padStart(5, '0')}.jpg`), Buffer.from(r.data, 'base64'));
     }
   };
-  const settle = async (secs: number) => { for (let i = 0; i < Math.round(FPS * secs); i++) await page.eval(`window.__step(${dt})`); };
+  const settle = async (secs: number) => { for (let i = 0; i < Math.round(FPS * secs); i++) { await aim(); await page.eval(`window.__step(${dt})`); } };
 
   for (const [who, id] of PEOPLE) {
     const [px, py] = stands[id]!;
