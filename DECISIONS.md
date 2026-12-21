@@ -7375,3 +7375,9 @@ The owner approved exact-tile contact on 07.12 at 14:3x. A report settles time i
 His place was the centre of `core/elder-house`, (13, 2): the tile his painted door is drawn at, where a player must stand to use it. The slot now starts at x 11, so he stands at (12, 2) and the step is free; the house tile above it stays solid.
 Result: two opening legs move one step (three-fruits 17 to 18, the coin 55 to 54, re-anchored legs-only under 22.11); the clothing route reads 4.9 / 21.4 / 26.9 passed and 45.7 found, active minutes unchanged. Ten other slot shapes each moved a leg or blocked the approach.
 **Retry when:** a villager's round is built. Model: claude-sonnet-5-5. #1638.
+
+## 2026-12-21 ✅ Maru's house opens to his key; the room he gives is a private cellar (the owner, public #1521)
+
+The owner: "המפתח פותח את הבית של מארו. אנחנו עוזרים לזקן להיכנס לביתו והוא נותן לנו חדר לישון בו", a part of the valley's task; the room is "מרתף" (stairs down, a bed, a suitcase for gear), private to each player, a one-off event for now; and "B": the key lay buried in the pouch with the coin, so Maru could not get in. Houses of one size and look share a room; others get their own, with rooms and floors.
+Built: `npc.home` (room, door tile, `when`, locked line); the door opens while the key is in the bag; Maru says the past, the narrator never does.
+**Retry when:** the cellar's first walk-through is judged. Model: claude-sonnet-5-5. Brief: houses plan.

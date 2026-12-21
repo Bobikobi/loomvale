@@ -5482,6 +5482,170 @@
               "maxLength": 80,
               "description": "Stable id \"creator/name\": lowercase letters, digits, \"_\" and \"-\". Never reused once merged.",
               "type": "string"
+            },
+            "home": {
+              "additionalProperties": false,
+              "description": "The character's house, a room the player walks into (DECISIONS 2026-12-21). The door opens while `when` holds (left out: always), by the key a quest gave, for one. It has no keeper behind a counter: the room is the player's.",
+              "type": "object",
+              "required": [
+                "room",
+                "door"
+              ],
+              "properties": {
+                "room": {
+                  "description": "The room behind the door: one room per size and look of a house, shared by every house of that size and look.",
+                  "const": "cottage",
+                  "type": "string"
+                },
+                "door": {
+                  "description": "The tile of the door, [x, y]: a solid house tile, entered from the tile below it (the step) by pushing up. It is the house's door and not the character's place: the character stands beside the step.",
+                  "type": "array",
+                  "items": [
+                    {
+                      "minimum": 0,
+                      "maximum": 1023,
+                      "type": "integer"
+                    },
+                    {
+                      "minimum": 0,
+                      "maximum": 1023,
+                      "type": "integer"
+                    }
+                  ],
+                  "additionalItems": false,
+                  "minItems": 2,
+                  "maxItems": 2
+                },
+                "when": {
+                  "additionalProperties": false,
+                  "minProperties": 1,
+                  "description": "Holds when every condition it names holds.",
+                  "type": "object",
+                  "properties": {
+                    "done": {
+                      "minItems": 1,
+                      "maxItems": 4,
+                      "description": "Quests the player has finished.",
+                      "type": "array",
+                      "items": {
+                        "pattern": "^[a-z0-9_-]+/[a-z0-9_-]+$",
+                        "maxLength": 80,
+                        "description": "Stable id \"creator/name\": lowercase letters, digits, \"_\" and \"-\". Never reused once merged.",
+                        "type": "string"
+                      }
+                    },
+                    "active": {
+                      "minItems": 1,
+                      "maxItems": 4,
+                      "description": "Quests the player is on now.",
+                      "type": "array",
+                      "items": {
+                        "pattern": "^[a-z0-9_-]+/[a-z0-9_-]+$",
+                        "maxLength": 80,
+                        "description": "Stable id \"creator/name\": lowercase letters, digits, \"_\" and \"-\". Never reused once merged.",
+                        "type": "string"
+                      }
+                    },
+                    "not_done": {
+                      "minItems": 1,
+                      "maxItems": 4,
+                      "description": "Quests the player has not finished yet, on them or not.",
+                      "type": "array",
+                      "items": {
+                        "pattern": "^[a-z0-9_-]+/[a-z0-9_-]+$",
+                        "maxLength": 80,
+                        "description": "Stable id \"creator/name\": lowercase letters, digits, \"_\" and \"-\". Never reused once merged.",
+                        "type": "string"
+                      }
+                    },
+                    "restored": {
+                      "minItems": 1,
+                      "maxItems": 4,
+                      "description": "Places the player has mended.",
+                      "type": "array",
+                      "items": {
+                        "pattern": "^[a-z0-9_-]+/[a-z0-9_-]+$",
+                        "maxLength": 80,
+                        "description": "Stable id \"creator/name\": lowercase letters, digits, \"_\" and \"-\". Never reused once merged.",
+                        "type": "string"
+                      }
+                    },
+                    "built": {
+                      "minItems": 1,
+                      "maxItems": 4,
+                      "description": "Camp parts that stand, themselves or under an upgrade.",
+                      "type": "array",
+                      "items": {
+                        "pattern": "^[a-z0-9_-]+/[a-z0-9_-]+$",
+                        "maxLength": 80,
+                        "description": "Stable id \"creator/name\": lowercase letters, digits, \"_\" and \"-\". Never reused once merged.",
+                        "type": "string"
+                      }
+                    },
+                    "has": {
+                      "minItems": 1,
+                      "maxItems": 4,
+                      "description": "Items with at least one in the bag.",
+                      "type": "array",
+                      "items": {
+                        "pattern": "^[a-z0-9_-]+/[a-z0-9_-]+$",
+                        "maxLength": 80,
+                        "description": "Stable id \"creator/name\": lowercase letters, digits, \"_\" and \"-\". Never reused once merged.",
+                        "type": "string"
+                      }
+                    },
+                    "visited": {
+                      "minItems": 1,
+                      "maxItems": 4,
+                      "description": "Map slots the player has stood in.",
+                      "type": "array",
+                      "items": {
+                        "pattern": "^[a-z0-9_-]+/[a-z0-9_-]+$",
+                        "maxLength": 80,
+                        "description": "Stable id \"creator/name\": lowercase letters, digits, \"_\" and \"-\". Never reused once merged.",
+                        "type": "string"
+                      }
+                    },
+                    "race": {
+                      "minItems": 1,
+                      "maxItems": 4,
+                      "description": "Races the player may be: holds when the player is one of them. A line may differ by race; a quest step never does.",
+                      "type": "array",
+                      "items": {
+                        "pattern": "^[a-z0-9_-]+/[a-z0-9_-]+$",
+                        "maxLength": 80,
+                        "description": "Stable id \"creator/name\": lowercase letters, digits, \"_\" and \"-\". Never reused once merged.",
+                        "type": "string"
+                      }
+                    },
+                    "time": {
+                      "description": "By day (05:00 to 20:00) or by night.",
+                      "anyOf": [
+                        {
+                          "const": "day",
+                          "type": "string"
+                        },
+                        {
+                          "const": "night",
+                          "type": "string"
+                        }
+                      ]
+                    },
+                    "day_min": {
+                      "minimum": 2,
+                      "maximum": 365,
+                      "description": "The valley's day has reached this number: day 1 runs from the wake to the first dawn, day 2 from that dawn to the next. A line that waits for the morning after (the ladder's Day 2). Never the calendar's day (G28).",
+                      "type": "integer"
+                    }
+                  }
+                },
+                "locked": {
+                  "minLength": 1,
+                  "maxLength": 60,
+                  "description": "The one line told at the door while `when` does not hold. Left out: \"It is locked.\"",
+                  "type": "string"
+                }
+              }
             }
           }
         }

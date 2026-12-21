@@ -821,6 +821,12 @@ function checkReferences(b: Bundle, origin: Record<string, string>, issues: Issu
     sprite(id, 'npc.sprite', n.sprite);
     place(id, 'npc', n.place.slot);
     if (n.shop && !b.shops[n.shop]) err(id, 'npc.shop', `no shop "${n.shop}"`);
+    if (n.home) {
+      if (n.home.when) when(id, 'npc.home.when', n.home.when);
+      const [hx, hy] = n.home.door;
+      if (hx >= b.map.width || hy + 1 >= b.map.height) err(id, 'npc.home.door', `the door (${hx}, ${hy}) and the step below it must lie on the map`);
+      if (n.shop && b.shops[n.shop]?.interior) err(id, 'npc.home', 'a character with a shop to walk into has the shop for a room; a home is a second room: not built');
+    }
     (n.remarks ?? []).forEach((r, i) => when(id, `npc.remarks.${i}.when`, r.when));
     (n.topics ?? []).forEach((t, i) => {
       if (t.when) when(id, `npc.topics.${i}.when`, t.when);
