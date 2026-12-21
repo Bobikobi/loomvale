@@ -389,3 +389,51 @@ describe('the background key and the glows the model paints on it', () => {
     expect(count(gapped.png)).toBeGreaterThan(count(whole.png) * 0.9);
   });
 });
+
+describe('a gap the drawing encloses, left in the key colour', () => {
+  const SIZE = 400;
+  const GRID = 20;
+  const AT: readonly [number, number] = [130, 110];
+  const options = { width: 64, height: 64, palette: CORE_PALETTE, anchor: 'bottom' as const };
+  const violets = CORE_PALETTE.map(hexToRgb).filter(([r, g, b]) => Math.min(r, b) - g > 20 && Math.abs(r - b) < 80);
+
+  /** The 12x12 diamond with a 1x1 logical gap inside its body, painted with a shaded magenta (not the exact key) as a drawer leaves it. */
+  function gapped(shade: readonly [number, number, number]): Buffer {
+    const sprite = originalSprite().map((pixel, index) => (index === 5 * 12 + 5 ? null : pixel));
+    const image = decode(noisyUpscale([sprite], 12, 12, GRID, SIZE, SIZE, [AT], false));
+    // the gap is the key colour in a cloud of shades of it, none of them the exact key: its own pixels are mostly outside the tight distance
+    for (let y = 0; y < GRID; y += 1) {
+      for (let x = 0; x < GRID; x += 1) {
+        const o = ((AT[1] + 5 * GRID + y) * SIZE + AT[0] + 5 * GRID + x) * 4;
+        const wobble = (x * 7 + y * 13) % 17;
+        image.data[o] = shade[0] - wobble;
+        image.data[o + 1] = shade[1] + wobble;
+        image.data[o + 2] = shade[2] - wobble;
+      }
+    }
+    return PNG.sync.write(image);
+  }
+
+  test('a gap in a shaded key colour is see-through, not a patch of violet', () => {
+    const result = importSprite(gapped([215, 30, 215]), options);
+    const image = decode(result.png);
+    let violet = 0;
+    for (let i = 0; i < image.width * image.height; i += 1) {
+      if ((image.data[i * 4 + 3] ?? 0) < 128) continue;
+      const [r, g, b] = [image.data[i * 4] ?? 0, image.data[i * 4 + 1] ?? 0, image.data[i * 4 + 2] ?? 0];
+      if (violets.some((v) => v[0] === r && v[1] === g && v[2] === b)) violet += 1;
+    }
+    expect(violet).toBe(0);
+  });
+
+  test('a violet the drawing means is still drawing: a purple that is not the key stays', () => {
+    const result = importSprite(gapped([150, 60, 170]), options);
+    const image = decode(result.png);
+    let opaque = 0;
+    for (let i = 0; i < image.width * image.height; i += 1) if ((image.data[i * 4 + 3] ?? 0) >= 128) opaque += 1;
+    const whole = decode(importSprite(noisyUpscale([originalSprite()], 12, 12, GRID, SIZE, SIZE, [AT], false), options).png);
+    let wholeOpaque = 0;
+    for (let i = 0; i < whole.width * whole.height; i += 1) if ((whole.data[i * 4 + 3] ?? 0) >= 128) wholeOpaque += 1;
+    expect(opaque).toBeGreaterThan(wholeOpaque - 3);
+  });
+});
