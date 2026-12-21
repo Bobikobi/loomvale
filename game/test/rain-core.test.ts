@@ -403,7 +403,10 @@ describe('the marks', () => {
       f.step(frame(t));
       for (const m of f.marks) {
         const key = `${m.born}|${m.x}`;
-        if (m.live && !seen.has(key)) (seen.add(key), marks.push({ ...m }));
+        if (m.live && !seen.has(key)) {
+          seen.add(key);
+          marks.push({ ...m });
+        }
       }
     }
     expect(marks.length).toBeGreaterThan(1000);
