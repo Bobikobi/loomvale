@@ -14,7 +14,7 @@
       "rarity": "common",
       "class": "stone",
       "tier": 1,
-      "sprite": "core/base-kit:items/stone",
+      "sprite": "core/base-kit:items/stone-flakes",
       "weight": 1,
       "size": [2, 1]
     }
