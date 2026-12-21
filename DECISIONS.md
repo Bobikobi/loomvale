@@ -7327,6 +7327,11 @@ Retry when: the owner picks another stone height. Model: sonnet. Branch fix/plac
 - **Result:** skipWrong 0 at both scenes (exact). Town noon: 1745 squares drawn of the 1745 the boxes draw (0% fewer). Camp night: 659 of 715 (7.8% fewer). The bar was 30% at town noon.
 - **Why (proven at noon):** noon shadows are short, so the blur's reach already covers their whole box. A low sun, where a box is long and mostly empty, was not measured.
 - **Retry when:** a scene at a low sun (morning or evening) shows the squares falling by 30% or more. Model: Opus 5.5. Link: #1600, tag attempt/2026-12-cast-cells.
+## 2026-12-21 ✅ A street lamp's and a lit window's pool keep their own hours and never light the ground past its noon light (track #1204, #1609)
+- **Chosen:** the owner's bar of 20.12, "the ground under a street lamp does not pass its noon brightness" (light.ts `poolGain` `top`, `noonBound`; light.test.ts:449), held by the manager's ruling of 21.12. Lamp, window and fire lay their pool by their own gate (`lightDepth`, `poolAt`).
+- **Measured (default tier, 1:1):** the lamp's core light at 20:00 and 22:00 is 0.97 / 0.82 / 0.80 of the ground's noon light. The patch under the lamp reads +12.9% luma at 20:00 against develop (half a pool there); 22:00 is unchanged.
+- **Screen pixels are not the bound's measure:** the noon still has shade on that patch and the evening's grade is on (k 0.83 at 20:00, 0.31 at noon). Retry when the owner means screen brightness. Model: Sonnet 5.5. Link: #1609.
+
 ## 2026-12-21 ❌ The painted ground lit once and kept in a picture is not built: removing the ground whole saves 1.1-3.1 Mcycles and no milliseconds (speed sweep, track #1397)
 - **Tried:** a design (each ground unit lit once into a kept texture), its ceiling read as `hold=noground`, 3 rounds, night of 20-21.12, load <= 2.95.
 - **Result:** Mcycles (GPU ms) saved: camp night 3.13 (-0.48), meadow 1.23 (0.33), town noon 1.11 (0.25). The bar was 2.5 everywhere; the camp passes only by the letter, its clock fell 1100 to 920 MHz and its ms did not move.

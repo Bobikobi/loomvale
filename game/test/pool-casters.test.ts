@@ -640,8 +640,22 @@ describe('a steady piece reads its lights at their steady level (#1204 step 4c, 
     expect(k([fire, { kind: 'lamp', x: 10, y: 10 }])).not.toBe(at);
     expect(k([{ ...fire, x: 401 }])).not.toBe(at);
     expect(k([{ ...fire, share: 0.5 }])).not.toBe(at);
+    // the night's depth moves the lights she holds; a fire keeps its own hours (its share: world.ts fireLights, light.ts lightDepth)
+    const lantern = { kind: 'lantern' as const, x: 420, y: 310, held: true };
+    expect(k([lantern], 0.5)).not.toBe(k([lantern]));
+    expect(k([lantern], 0.9999)).toBe(k([lantern]));
+    const lit = { ...fire, share: 1 };
+    expect(k([lit], 0.5)).toBe(k([lit]));
+    expect(k([lit], 0)).toBe(k([lit]));
+    // a fire that carries no hours of its own follows the night (lightDepth)
     expect(k([fire], 0.5)).not.toBe(at);
-    expect(k([fire], 0.9999)).toBe(at);
+  });
+  test('a lamp lights its pieces by its own hours, before the night is down, and never past noon on the ground (the owner\'s evening pair, 20.12)', () => {
+    const lamp = { kind: 'lamp' as const, x: 10, y: 10, share: 0.8 };
+    const s = steadyLights([lamp], base, 0, 'g');
+    expect(Math.max(...s.gains[0]!)).toBeGreaterThan(0);
+    const bound = steadyLights([lamp], [0.6, 0.58, 0.55], 0, 'g', [0.62, 0.6, 0.57]);
+    for (const [c, g] of bound.gains[0]!.entries()) expect([0.6, 0.58, 0.55][c]! * (1 + g) ** PAINTED_POOL.passes).toBeLessThanOrEqual([0.62, 0.6, 0.57][c]! + 1e-9);
   });
 });
 
