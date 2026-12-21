@@ -579,7 +579,7 @@ export class WorldScene extends Phaser.Scene {
   private blinks: Blink[] = [];
   private breathers: Breather[] = [];
   /** the recording trial's walker (townwalk.ts, `?debug&walker=<person>`): FOR RECORDING ONLY, off by default, no NPC and no route use it */
-  private walker: { img: Phaser.GameObjects.Sprite; pace: WalkPace; ax: number; y: number; len: number; t0: number; ref: string; shown: { frame: number; flip: boolean } } | undefined;
+  private walker: { img: Phaser.GameObjects.Sprite; pace: WalkPace; ax: number; y: number; len: number; north: boolean; t0: number; ref: string; refBack: string | undefined; shown: { frame: number; flip: boolean } } | undefined;
   private glows: Glow[] = [];
   private locals: Local[] = [];
   /** the drift driver's pieces (drift.ts), moved every frame; only behind `?drift=sheet` */
@@ -2137,7 +2137,7 @@ export class WorldScene extends Phaser.Scene {
     }
   }
 
-  /** The recording trial (`?debug&walker=<person>[&walkerat=x,y,len]`): one person from townwalk.ts walks a straight stretch out and back at their own pace. Not part of the game: no NPC, no route. */
+  /** The recording trial (`?debug&walker=<person>[&walkerat=x,y,len][&walkerdir=ns]`): one person from townwalk.ts walks a straight stretch out and back at their own pace. Not part of the game: no NPC, no route. */
   private buildWalker(): void {
     this.walker?.img.destroy();
     this.walker = undefined;
@@ -2149,15 +2149,20 @@ export class WorldScene extends Phaser.Scene {
     if (!pace || !ref || !this.has(ref)) return;
     const [ax = 12, y = 3, len = 6] = (q.get('walkerat') ?? '').split(',').map(Number).filter((n) => Number.isInteger(n));
     const img = kitSprite(this, (ax + 0.5) * T, (y + 1) * T, ref, 0).setOrigin(0.5, 1).setDepth((y + 1) * T);
-    this.walker = { img, pace, ax, y, len, t0: this.time.now, ref, shown: { frame: 0, flip: false } };
+    const north = q.get('walkerdir') === 'ns';
+    const back = Object.keys(this.b.sprites).find((k) => k.endsWith(`chars/${who}_walk_back`));
+    if (north && (!back || !this.has(back))) return img.destroy();
+    this.walker = { img, pace, ax, y, len, north, t0: this.time.now, ref, refBack: north ? back : undefined, shown: { frame: 0, flip: false } };
+    if (north && back) retex(img, back, 0);
     this.people.push(img);
   }
 
   private liveWalker(time: number): void {
     const w = this.walker;
     if (!w) return;
-    const at = walkerAt(w.pace, time - w.t0, w.len);
+    const at = walkerAt(w.pace, time - w.t0, w.len, w.north);
     w.img.setX((w.ax + at.x + 0.5) * T);
+    if (w.north) w.img.setY((w.y + at.y + 1) * T).setDepth((w.y + at.y + 1) * T);
     if (at.frame !== w.shown.frame) w.img.setFrame(at.frame);
     if (at.east !== w.shown.flip) w.img.setFlipX(at.east);
     w.shown = { frame: at.frame, flip: at.east };

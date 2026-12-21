@@ -1,5 +1,5 @@
 /**
- * A trial walk for recording (public #1523, step 2's first clip): one person walks a straight stretch of the town square from A to B and back, at their own pace, so the clip gate
+ * A trial walk for recording (public #1523, step 2's first clip): one person walks a straight stretch of the town square from A to B and back (or, for the back view, north along a stretch and again from its start), at their own pace, so the clip gate
  * can measure a townsperson's walk beside the player. FOR RECORDING ONLY: it is behind the dev lever `?debug&walker=<person>` (world.ts `walkerOf`), off by default, and no
  * NPC, route or hour uses it. Step 2's real routes (`plan.routes` in map.json) and the walk design stay in the lane's moves-design.md.
  *
@@ -35,8 +35,10 @@ export const WALK_PACE: Readonly<Record<string, WalkPace>> = {
 };
 
 export interface Walker {
-  /** tiles east of A the person stands; the stretch runs A at 0 to B at `len` */
+  /** tiles east of A the person stands; the stretch runs A at 0 to B at `len` (east-west), and stays 0 on a north-south one */
   x: number;
+  /** tiles south of A on a north-south stretch (the person walks north from `len` to 0, then starts again from `len`); 0 on an east-west one */
+  y: number;
   /** the walk's direction: east is the left sheet flipped */
   east: boolean;
   /** the pose shown */
@@ -49,11 +51,12 @@ export interface Walker {
  * Where the walker is `ms` after the start, on a stretch of `len` tiles walked out and back for ever, at the person's pace. The turn at an end is instant (a recording of the walk, not
  * of the turn: the turn is step 1's).
  */
-export function walkerAt(pace: WalkPace, ms: number, len: number): Walker {
+export function walkerAt(pace: WalkPace, ms: number, len: number, north = false): Walker {
   const walked = Math.max(0, ms) * (pace.paceArtPxS / TILE_ART_PX) / 1000;
+  if (north) return { x: 0, y: len - (walked % len), east: false, frame: Math.floor((walked * TILE_ART_PX) / pace.stepArtPx) % pace.poses, walked };
   const lap = walked % (2 * len);
   const east = lap < len;
   const x = east ? lap : 2 * len - lap;
   const frame = Math.floor((walked * TILE_ART_PX) / pace.stepArtPx) % pace.poses;
-  return { x, east, frame, walked };
+  return { x, y: 0, east, frame, walked };
 }

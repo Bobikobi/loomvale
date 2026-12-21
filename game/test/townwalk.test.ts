@@ -27,4 +27,13 @@ describe('townwalk (the recording trial)', () => {
     const shortest: Record<string, number> = { wenna: 4.56, ketil: 4.29, pell: 3.22 };
     for (const [k, p] of Object.entries(WALK_PACE)) expect(p.paceArtPxS).toBeLessThanOrEqual(0.9 * shortest[k]! * 30 + 0.05);
   });
+
+  it('walks north along a stretch and starts again from its south end (the back view)', () => {
+    const p = WALK_PACE.ketil!;
+    const tiles = p.paceArtPxS / TILE_ART_PX;
+    expect(walkerAt(p, 0, 6, true).y).toBeCloseTo(6, 6);
+    expect(walkerAt(p, 1000, 6, true).y).toBeCloseTo(6 - tiles, 6);
+    expect(walkerAt(p, (6 / tiles) * 1000 + 1, 6, true).y).toBeGreaterThan(5.9);
+    expect(walkerAt(p, 1000, 6, true).east).toBe(false);
+  });
 });
