@@ -536,7 +536,7 @@ Taken under a painted base: the painting covers every tile, so the ground's tile
 | core/skeleton:walk:back | figure clip | - | drawn clip, 13 frames | core/base-kit:chars/skeleton_up | content/core/races/skeleton.json |
 | core/skeleton:walk:front | figure clip | - | drawn clip, 13 frames | core/base-kit:chars/skeleton_down | content/core/races/skeleton.json |
 | core/skeleton:walk:left | figure clip | - | drawn clip, 13 frames | core/base-kit:chars/skeleton_left | content/core/races/skeleton.json |
-| core/base-kit:props/fog | fog | 33 slots | 16px | baked into a soft patch over each slot nothing fills; core/base-kit:props/fog | content/core/map.json |
+| core/base-kit:props/fog | fog | 37 slots | 16px | baked into a soft patch over each slot nothing fills; core/base-kit:props/fog | content/core/map.json |
 | ceosisrael/dried-herbs | item | carried | rich | made; ceosisrael/kit:items/dried_herbs | content/extensions/ceosisrael/templates/dried-herbs.json |
 | ceosisrael/fig | item | carried | rich | gathered; ceosisrael/kit:items/fig | content/extensions/ceosisrael/resources/glade-figs.json |
 | ceosisrael/sunleaf-mushrooms | item | carried | rich | made; ceosisrael/kit:items/sunleaf_mushrooms | content/extensions/ceosisrael/recipes/sunleaf-mushrooms.json |
@@ -615,27 +615,27 @@ Taken under a painted base: the painting covers every tile, so the ground's tile
 | core/bank-herbs#0 | node | 6,8 | rich | gives core/herb; core/base-kit:props/herb_plant | content/core/resources/bank-herbs.json |
 | core/bell-bushes#0 | node | 27,9 | rich | gives core/bellberry; core/base-kit:props/bush_berry | content/core/resources/bell-bushes.json |
 | core/bell-bushes#1 | node | 26,10 | rich | gives core/bellberry; core/base-kit:props/bush_berry | content/core/resources/bell-bushes.json |
-| core/berry-bushes#0 | node | 12,10 | rich | gives core/berry; core/base-kit:props/bush_berry | content/core/resources/berry-bushes.json |
-| core/berry-bushes#1 | node | 10,8 | rich | gives core/berry; core/base-kit:props/bush_berry | content/core/resources/berry-bushes.json |
-| core/berry-bushes#2 | node | 12,8 | rich | gives core/berry; core/base-kit:props/bush_berry | content/core/resources/berry-bushes.json |
+| core/berry-bushes#0 | node | 10,8 | rich | gives core/berry; core/base-kit:props/bush_berry | content/core/resources/berry-bushes.json |
+| core/berry-bushes#1 | node | 12,8 | rich | gives core/berry; core/base-kit:props/bush_berry | content/core/resources/berry-bushes.json |
+| core/berry-bushes#2 | node | 11,7 | rich | gives core/berry; core/base-kit:props/bush_berry | content/core/resources/berry-bushes.json |
 | core/berry-bushes#3 | node | 11,11 | rich | gives core/berry; core/base-kit:props/bush_berry | content/core/resources/berry-bushes.json |
-| core/fallen-logs#0 | node | 14,16 | rich | gives core/log; core/base-kit:props/log_fallen | content/core/resources/fallen-logs.json |
-| core/fallen-logs#1 | node | 17,16 | rich | gives core/log; core/base-kit:props/log_fallen | content/core/resources/fallen-logs.json |
-| core/fallen-logs#2 | node | 19,19 | rich | gives core/log; core/base-kit:props/log_fallen | content/core/resources/fallen-logs.json |
+| core/fallen-logs#0 | node | 20,16 | rich | gives core/log; core/base-kit:props/log_fallen | content/core/resources/fallen-logs.json |
+| core/fallen-logs#1 | node | 20,18 | rich | gives core/log; core/base-kit:props/log_fallen | content/core/resources/fallen-logs.json |
+| core/fallen-logs#2 | node | 21,15 | rich | gives core/log; core/base-kit:props/log_fallen | content/core/resources/fallen-logs.json |
 | core/fallen-logs#3 | node | 21,8 | rich | gives core/log; core/base-kit:props/log_fallen | content/core/resources/fallen-logs.json |
 | core/fallen-logs#4 | node | 17,10 | rich | gives core/log; core/base-kit:props/log_fallen | content/core/resources/fallen-logs.json |
-| core/forest-mushrooms#0 | node | 18,22 | rich | gives core/mushroom; core/base-kit:props/mushroom_patch | content/core/resources/forest-mushrooms.json |
-| core/forest-mushrooms#1 | node | 16,22 | rich | gives core/mushroom; core/base-kit:props/mushroom_patch | content/core/resources/forest-mushrooms.json |
+| core/forest-mushrooms#0 | node | 18,24 | rich | gives core/mushroom; core/base-kit:props/mushroom_patch | content/core/resources/forest-mushrooms.json |
+| core/forest-mushrooms#1 | node | 17,25 | rich | gives core/mushroom; core/base-kit:props/mushroom_patch | content/core/resources/forest-mushrooms.json |
 | core/forest-mushrooms#10 | node | 30,23 | rich | gives core/mushroom; core/base-kit:props/mushroom_patch | content/core/resources/forest-mushrooms.json |
-| core/forest-mushrooms#11 | node | 13,23 | rich | gives core/mushroom; core/base-kit:props/mushroom_patch | content/core/resources/forest-mushrooms.json |
-| core/forest-mushrooms#2 | node | 17,21 | rich | gives core/mushroom; core/base-kit:props/mushroom_patch | content/core/resources/forest-mushrooms.json |
+| core/forest-mushrooms#11 | node | 13,25 | rich | gives core/mushroom; core/base-kit:props/mushroom_patch | content/core/resources/forest-mushrooms.json |
+| core/forest-mushrooms#2 | node | 19,25 | rich | gives core/mushroom; core/base-kit:props/mushroom_patch | content/core/resources/forest-mushrooms.json |
 | core/forest-mushrooms#3 | node | 29,8 | rich | gives core/mushroom; core/base-kit:props/mushroom_patch | content/core/resources/forest-mushrooms.json |
-| core/forest-mushrooms#4 | node | 23,16 | rich | gives core/mushroom; core/base-kit:props/mushroom_patch | content/core/resources/forest-mushrooms.json |
-| core/forest-mushrooms#5 | node | 12,22 | rich | gives core/mushroom; core/base-kit:props/mushroom_patch | content/core/resources/forest-mushrooms.json |
-| core/forest-mushrooms#6 | node | 14,19 | rich | gives core/mushroom; core/base-kit:props/mushroom_patch | content/core/resources/forest-mushrooms.json |
+| core/forest-mushrooms#4 | node | 19,22 | rich | gives core/mushroom; core/base-kit:props/mushroom_patch | content/core/resources/forest-mushrooms.json |
+| core/forest-mushrooms#5 | node | 10,22 | rich | gives core/mushroom; core/base-kit:props/mushroom_patch | content/core/resources/forest-mushrooms.json |
+| core/forest-mushrooms#6 | node | 12,21 | rich | gives core/mushroom; core/base-kit:props/mushroom_patch | content/core/resources/forest-mushrooms.json |
 | core/forest-mushrooms#7 | node | 22,19 | rich | gives core/mushroom; core/base-kit:props/mushroom_patch | content/core/resources/forest-mushrooms.json |
 | core/forest-mushrooms#8 | node | 28,18 | rich | gives core/mushroom; core/base-kit:props/mushroom_patch | content/core/resources/forest-mushrooms.json |
-| core/forest-mushrooms#9 | node | 17,23 | rich | gives core/mushroom; core/base-kit:props/mushroom_patch | content/core/resources/forest-mushrooms.json |
+| core/forest-mushrooms#9 | node | 15,25 | rich | gives core/mushroom; core/base-kit:props/mushroom_patch | content/core/resources/forest-mushrooms.json |
 | core/moon-reeds#0 | node | 10,24 | rich | gives core/moonreed; core/base-kit:props/reeds | content/core/resources/moon-reeds.json |
 | core/oak-trees#0 | node | 19,13 | rich | gives core/log; core/base-kit:props/tree_oak | content/core/resources/oak-trees.json |
 | core/oak-trees#1 | node | 19,15 | rich | gives core/log; core/base-kit:props/tree_oak | content/core/resources/oak-trees.json |
@@ -660,14 +660,14 @@ Taken under a painted base: the painting covers every tile, so the ground's tile
 | core/river-fish#0 | node | 8,2 | rich | gives core/river-fish; core/base-kit:props/reeds | content/core/resources/river-fish.json |
 | core/river-fish#1 | node | 10,1 | rich | gives core/river-fish; core/base-kit:props/reeds | content/core/resources/river-fish.json |
 | core/river-fish#2 | node | 9,4 | rich | gives core/river-fish; core/base-kit:props/reeds | content/core/resources/river-fish.json |
-| core/river-stones#0 | node | 6,2 | rich | gives core/stone; core/base-kit:props/rock_stones | content/core/resources/river-stones.json |
-| core/river-stones#1 | node | 6,4 | rich | gives core/stone; core/base-kit:props/rock_stones | content/core/resources/river-stones.json |
-| core/river-stones#2 | node | 7,1 | rich | gives core/stone; core/base-kit:props/rock_stones | content/core/resources/river-stones.json |
+| core/river-stones#0 | node | 7,3 | rich | gives core/stone; core/base-kit:props/rock_stones | content/core/resources/river-stones.json |
+| core/river-stones#1 | node | 6,2 | rich | gives core/stone; core/base-kit:props/rock_stones | content/core/resources/river-stones.json |
+| core/river-stones#2 | node | 6,4 | rich | gives core/stone; core/base-kit:props/rock_stones | content/core/resources/river-stones.json |
 | core/sun-herbs#0 | node | 3,9 | rich | gives core/sunleaf; core/base-kit:props/herb_plant | content/core/resources/sun-herbs.json |
 | core/sun-herbs#1 | node | 3,11 | rich | gives core/sunleaf; core/base-kit:props/herb_plant | content/core/resources/sun-herbs.json |
-| core/wild-herbs#0 | node | 14,18 | rich | gives core/herb; core/base-kit:props/herb_plant | content/core/resources/wild-herbs.json |
-| core/wild-herbs#1 | node | 12,18 | rich | gives core/herb; core/base-kit:props/herb_plant | content/core/resources/wild-herbs.json |
-| core/wild-herbs#2 | node | 13,17 | rich | gives core/herb; core/base-kit:props/herb_plant | content/core/resources/wild-herbs.json |
+| core/wild-herbs#0 | node | 16,18 | rich | gives core/herb; core/base-kit:props/herb_plant | content/core/resources/wild-herbs.json |
+| core/wild-herbs#1 | node | 15,16 | rich | gives core/herb; core/base-kit:props/herb_plant | content/core/resources/wild-herbs.json |
+| core/wild-herbs#2 | node | 19,16 | rich | gives core/herb; core/base-kit:props/herb_plant | content/core/resources/wild-herbs.json |
 | ceosisrael/glade-figs:empty | node stage | 3 nodes | rich | ceosisrael/kit:props/fig_bush_empty | content/extensions/ceosisrael/resources/glade-figs.json |
 | core/bell-bushes:empty | node stage | 2 nodes | rich | core/base-kit:props/bush_empty | content/core/resources/bell-bushes.json |
 | core/berry-bushes:empty | node stage | 4 nodes | rich | core/base-kit:props/bush_empty | content/core/resources/berry-bushes.json |
