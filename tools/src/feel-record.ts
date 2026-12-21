@@ -13,7 +13,7 @@
  * keys, a stop, and the same again the other way. The route is fixed in code (the keys and their times); it starts where the walk to the town square ends, in whichever of its four turnings (`chooseRoute`) has the least blocked ground, so two runs walk the same ground.
  *
  * Frames come from the page's own requestAnimationFrame time and the key events from the page's own listeners (one clock), so no round trip to the
- * browser sits inside the timed window. E2E_GPU=1 draws on this machine's real GPU and the run refuses a software renderer; without it the run is
+ * browser sits inside the timed window. E2E_GPU=1 draws on this machine's real GPU and the run refuses a software renderer; with E2E_SOFT=1 (or on CI) the run is
  * SwiftShader, says so, and its frame time is no measure of a player's.
  *
  * A route that did not move (a blocked tile, a box that opened) is a failed run, never a silent log of a standing valley (`routeFault`). A millisecond figure counts only at a

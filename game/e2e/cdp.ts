@@ -141,6 +141,17 @@ export interface Viewport {
   scale?: number;
 }
 
+/**
+ * Chrome's flags for what draws the page. E2E_GPU=1 asks for this machine's real GPU (the only flags that give one in headless Chrome here; others
+ * break WebGL without an error): a rig that sets it must read the renderer's name and refuse a software one. CI has no GPU and draws in software.
+ * Anywhere else software is a choice, E2E_SOFT=1: taken in silence, a forgotten E2E_GPU=1 drew on five cores for 14 minutes and held up every other job.
+ */
+export function drawFlags(env: Readonly<Record<string, string | undefined>>): string[] {
+  if (env.E2E_GPU === '1') return ['--use-gl=angle', '--use-angle=vulkan'];
+  if (env.CI || env.E2E_SOFT === '1') return ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'];
+  throw new Error("No browser started: set E2E_GPU=1 to draw on this machine's GPU, or E2E_SOFT=1 to draw in software on its processor (slow, several cores).");
+}
+
 export class Browser {
   private constructor(
     private readonly proc: ChildProcess,
@@ -149,6 +160,7 @@ export class Browser {
   ) {}
 
   static async launch(): Promise<Browser> {
+    const draw = drawFlags(process.env);
     const profile = mkdtempSync(join(tmpdir(), 'loomvale-e2e-'));
     const args = [
       '--headless=new',
@@ -159,9 +171,7 @@ export class Browser {
       '--mute-audio',
       // the JS heap read exact, not rounded: the recorders count the bytes a frame allocates from it
       '--enable-precise-memory-info',
-      // WebGL without a GPU, so the real renderer is what gets tested; E2E_GPU=1 asks for this laptop's real GPU instead (the only flags that
-      // give one in headless Chrome here; others break WebGL without an error): a rig that sets it must read the renderer's name and refuse a software one
-      ...(process.env.E2E_GPU === '1' ? ['--use-gl=angle', '--use-angle=vulkan'] : ['--use-angle=swiftshader', '--enable-unsafe-swiftshader']),
+      ...draw,
       // E2E_UNCAPPED=1: no vsync and no frame-rate limit, so a frame's interval is its own work and not a step of the 60 Hz clock (a rig that sets it reads intervals below 16.7 ms)
       ...(process.env.E2E_UNCAPPED === '1' ? ['--disable-gpu-vsync', '--disable-frame-rate-limit'] : []),
       'about:blank',

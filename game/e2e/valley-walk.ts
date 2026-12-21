@@ -10,7 +10,7 @@
  * Auto gives the named phone); a comma list (`--preset low,medium,high`) walks each preset in turn and ends with one table of them (p50, p95 and max of the frame,
  * and the page's counters of the same run: lights, particles in view and full-screen layers, charter B14 to B16). --counters off leaves the counters out of the page
  * (the pair of a run for their own cost; they are on by default here). --sky holds the day's weather (?sky=, the debug door). --reduced sets the player's own reduced-motion setting.
- * E2E_GPU=1 draws on this machine's real GPU (cdp.ts) and the run refuses a software renderer; without it the run is SwiftShader and says so.
+ * E2E_GPU=1 draws on this machine's real GPU (cdp.ts) and the run refuses a software renderer; with E2E_SOFT=1 (or on CI) the run is SwiftShader and says so.
  * Every run also samples the particles alive every 250 ms (charter B15): all the world's emitters, and those whose particle lies in the camera's view.
  *
  * One cold browser per run (a fresh profile: nothing cached). The save is fixed: the west-bank wake (seed 6), the name cut, the bridge whole from
