@@ -7380,4 +7380,4 @@ Result: two opening legs move one step (three-fruits 17 to 18, the coin 55 to 54
 
 The owner: "המפתח פותח את הבית של מארו. אנחנו עוזרים לזקן להיכנס לביתו והוא נותן לנו חדר לישון בו", a part of the valley's task; the room is "מרתף" (stairs down, a bed, a suitcase for gear), private to each player, a one-off event for now; and "B": the key lay buried in the pouch with the coin, so Maru could not get in. Houses of one size and look share a room; others get their own, with rooms and floors.
 Built: `npc.home` (room, door tile, `when`, locked line); the door opens while the key is in the bag; Maru says the past, the narrator never does.
-**Retry when:** the cellar's first walk-through is judged. Model: claude-sonnet-5-5. Brief: houses plan.
+**Retry when:** the cellar's first walk-through is judged. Model: claude-sonnet-5-5. #1640.

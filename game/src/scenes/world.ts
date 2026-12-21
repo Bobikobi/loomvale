@@ -612,6 +612,8 @@ export class WorldScene extends Phaser.Scene {
   readonly people: Standing[] = [];
   /** the keepers who trade inside, by the door tile that leads to them */
   private doors = new Map<string, string>();
+  /** the locked door whose line she has just been told, until she stops pushing against it */
+  private lockedTold = '';
   /** the shop the player is inside, while they are */
   room: RoomScene | undefined;
   /** a door was pushed and the room is opening: nothing walks meanwhile */
@@ -4097,6 +4099,10 @@ export class WorldScene extends Phaser.Scene {
       this.enter(door);
       return;
     }
+    // a push that stops against a locked door says so once, not every frame she keeps pushing
+    const shut = door ? key(s.pos[0], s.pos[1] - 1) : '';
+    if (shut && shut !== this.lockedTold) app.ui.toast(this.b.npcs[door!]?.home?.locked ?? 'It is locked.', 'info');
+    this.lockedTold = shut;
     this.gaitNow = this.body.moving ? gait : 'still';
     if (!this.body.moving && !was && !turned && !moved) return;
     this.drawBody();
