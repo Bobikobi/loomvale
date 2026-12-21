@@ -75,6 +75,8 @@ const CUT: Record<string, Fate> = {
   'fx-firelight': hidden('the night pool lights the ground of every fire'),
   'fx-smoke-mark': hidden('the chimney marker is not placed on a painted land (#1656)'),
   'fx-spark': hidden(`the painted air's EMBER, POP and GLINT; its bursts are ${PIXEL_AIR}`),
+  'fx-den': hidden('the kit\'s `wolf_den`, laid in its place (world.ts)'),
+  'fx-paw': hidden('the kit\'s `wolf_print`, a track along the whole round (world.ts, `trackOf`)'),
   // 16 px bits with no painted twin
   'fx-dust': hidden(PIXEL_AIR),
   'fx-leaf': hidden(PIXEL_AIR),
@@ -102,8 +104,6 @@ const CUT: Record<string, Fate> = {
   'fx-bird-1': open('the birds that lift from a find (the cue `birds_lift`)'),
   'fx-birds': open('the same cue with motion off'),
   'fx-ripple': open('the ring where a fish rises (a cue)'),
-  'fx-den': open('the wolf\'s den, which marks its ground by day'),
-  'fx-paw': open('the wolf\'s tracks round its den'),
   'fx-eye': open('the eyes at the forest\'s edge at night'),
   'fx-cross': open('the crossed eyes of a fall'),
 };

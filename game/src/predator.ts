@@ -427,3 +427,34 @@ export function denMarks(rule: Hazard): { den: Spot; paws: Paw[] } {
   }
   return { den: [round[0]![0], round[0]![1]], paws };
 }
+
+/** One print of the track on a painted land: where the foot came down, in tiles, and the way the wolf was going. */
+export interface Print {
+  x: number;
+  y: number;
+  heading: Spot;
+}
+
+/** Prints to a tile of the round, and how far to either side of its line a foot falls, in tiles. */
+export const TRACK = { perTile: 2, aside: 0.11 } as const;
+
+/**
+ * The track as a painted land draws it: the whole round trodden, `TRACK.perTile` prints to a tile, the left and the right foot in turn. Its print is
+ * drawn at a paw's size, so `denMarks`'s one print for every second tile would read there as a stray blot and not as a way something walks.
+ */
+export function trackOf(rule: Hazard): Print[] {
+  const round = rule.round;
+  if (!round) return [];
+  const out: Print[] = [];
+  for (let i = 0; i < round.length; i++) {
+    const [x, y] = round[i]!;
+    const next = round[(i + 1) % round.length]!;
+    const heading: Spot = [Math.sign(next[0] - x), Math.sign(next[1] - y)];
+    for (let k = 0; k < TRACK.perTile; k++) {
+      const on = (k + 0.5) / TRACK.perTile;
+      const side = out.length % 2 === 0 ? 1 : -1;
+      out.push({ x: x + 0.5 + heading[0] * on - heading[1] * TRACK.aside * side, y: y + 0.5 + heading[1] * on + heading[0] * TRACK.aside * side, heading });
+    }
+  }
+  return out;
+}

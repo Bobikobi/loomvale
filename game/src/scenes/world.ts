@@ -112,7 +112,7 @@ import type { WeatherName } from '@game/schema';
 import { LANDING, LANDINGS, MARK_LIFE, RAIN_FALL, RAIN_LIFE, RAIN_MAX, RAIN_SLANT, type Landing, bankFog, dropsAlive, landingsPerSecond, markPixels, skyLook, streakPixels, washRgb } from '../rain';
 import { ambientOf } from '../ambient';
 import { FrameCounters, countersWanted } from '../counters';
-import { DRAWN_EYE, DRAWN_EYE_AT, headLowAt, GLOW_SUB, type Run, WOLF_EYES, bangAt, denMarks, flareAt, glowPixels, huntGround, huntSong, songFade, wolfDrawn, wolfDrawnAt, wolfGlowShown } from '../predator';
+import { DRAWN_EYE, DRAWN_EYE_AT, headLowAt, GLOW_SUB, type Run, WOLF_EYES, bangAt, denMarks, flareAt, glowPixels, huntGround, huntSong, songFade, trackOf, wolfDrawn, wolfDrawnAt, wolfGlowShown } from '../predator';
 import { edgeAlpha, joltOf, shakeIntensity } from '../jolt';
 import { CHIMNEY_SMOKE, DRIFT_TEXTURE, Drifters, driftOn } from '../drift';
 import { FireFlicker, FlameClock, emberEvery, seedOf, seeded, sparkGap } from '../flicker';
@@ -173,6 +173,9 @@ const LIGHT = LIGHT_POOL;
 const NEIGHBOURS: readonly [number, number][] = [
   [0, -1], [1, 0], [0, 1], [-1, 0], [1, -1], [1, 1], [-1, 1], [-1, -1],
 ];
+/** what stays of a wolf by day on a painted land: its den's mouth and a paw print, drawn at the rich pixel size */
+const WOLF_DEN = 'core/base-kit:props/wolf_den';
+const WOLF_PRINT = 'core/base-kit:props/wolf_print';
 /** the wheel's glide between two zoom steps, and the pause that keeps a trackpad's burst of events to one step (CR-109) */
 const WHEEL_GLIDE_MS = 160;
 /** How long after a throw begins the stone leaves the hand when the clip names no hand (the arm winds back first; a two-hand push lets go early), ms. With a hand it is the clip's last hand point (`clip.hand`). */
@@ -1554,7 +1557,18 @@ export class WorldScene extends Phaser.Scene {
         const flare = rule?.round && !creature ? glow('fx-wolf-flare', DEPTH.glow - 0.25) : undefined;
         // its den and its tracks stay by day (denMarks): flat on the ground under everything that walks
         const marks: Phaser.GameObjects.Image[] = [];
-        if (rule && p.hazard.kind === 'predator') {
+        if (rule && p.hazard.kind === 'predator' && app.painted && this.textures.exists(WOLF_DEN) && this.textures.exists(WOLF_PRINT)) {
+          // a painted land hides the 16 px marks below with the 16 px air, so it lays the drawn ones; they cast nothing, for they lie in the ground
+          const { den } = denMarks(rule);
+          marks.push(kitImage(this, (den[0] + 0.5) * T, (den[1] + 1) * T, WOLF_DEN).setOrigin(0.5, 1).setDepth(DEPTH.flat + 0.2));
+          for (const print of trackOf(rule)) {
+            const [hx, hy] = print.heading;
+            // under the den's mouth the ground is dug up: no print lies there
+            if (Math.floor(print.x) === den[0] && Math.floor(print.y) === den[1]) continue;
+            marks.push(kitImage(this, print.x * T, print.y * T, WOLF_PRINT).setOrigin(0.5).setDepth(DEPTH.flat + 0.2).setAngle(hx === 0 ? (hy > 0 ? 180 : 0) : hx > 0 ? 90 : -90));
+          }
+          for (const mark of marks) this.noCast.add(mark);
+        } else if (rule && p.hazard.kind === 'predator') {
           const { den, paws } = denMarks(rule);
           marks.push(this.add.image((den[0] + 0.5) * T, (den[1] + 0.75) * T, 'fx-den').setDepth(DEPTH.flat + 0.2));
           for (const paw of paws) {

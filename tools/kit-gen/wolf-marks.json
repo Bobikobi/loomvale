@@ -1,0 +1,29 @@
+{
+  "note": "Track #1658: what stays of a wolf by day, drawn for the painted land: the mouth of its den and one paw print. No print or burrow exists in the kit or the drafts (searched 22.12.2026). 1 sheet px = 1 art px; both lie flat on the ground, so neither has an outline ring or a ground mat. pnpm kit:gen tools/kit-gen/wolf-marks.json --drawer codex",
+  "entries": [
+    {
+      "name": "wolf_den",
+      "ref": "props/hazard_pit",
+      "what": "mouth of a wolf's den, a low burrow dug into the ground",
+      "width": 60,
+      "height": 38,
+      "anchor": "bottom",
+      "outline": false,
+      "style": "rich",
+      "ramps": ["bark", "wood", "stone"],
+      "detail": "seen from above and in front: a wide low dark hole, much wider than it is high, its upper lip a rough overhang of dug earth with two or three stones and a few thin roots, the inside almost black; in front of it a worn fan of loose earth scraped out by paws, with claw furrows. The outer edge of the earth is ragged and thins out in separate crumbs, no round rim, no wall, no frame, no grass, no animal"
+    },
+    {
+      "name": "wolf_print",
+      "ref": "props/dig_spot",
+      "what": "one single paw print of a wolf pressed into soft ground, seen from straight above, toes pointing up",
+      "width": 11,
+      "height": 13,
+      "anchor": "center",
+      "outline": false,
+      "style": "rich",
+      "ramps": ["bark"],
+      "detail": "one broad three-lobed heel pad at the bottom and four separate oval toes in an arc above it, a small claw point over each of the two middle toes; every mark one flat dark brown with a slightly lighter lower rim, clear gaps of magenta between the pads. Very small and simple: only the five pads, big and clear. No soil, no ground, no outline ring, no second print"
+    }
+  ]
+}

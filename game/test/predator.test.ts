@@ -2,7 +2,7 @@
 import { beforeAll, describe, expect, test } from 'vitest';
 
 import { type Bundle, type Hazard, hazardsOf, nightEnds, nightFalls, predatorAt, windowOpen } from '@game/kernel';
-import { denMarks, predatorSpriteAt, wolfDrawnAt } from '../src/predator';
+import { denMarks, predatorSpriteAt, TRACK, trackOf, wolfDrawnAt } from '../src/predator';
 import { loadBundle } from '../../tools/test/helpers/world';
 
 const STEP = 5;
@@ -93,5 +93,19 @@ describe('the wolf by day', () => {
     expect(paws.length).toBeGreaterThan(0);
     for (const p of paws) expect(wolf.round!.some((t) => t[0] === p.at[0] && t[1] === p.at[1])).toBe(true);
     expect(denMarks(rules.find((r) => !r.round)!).paws).toEqual([]);
+  });
+
+  test('a painted land\'s track runs the whole round, an even stride with the feet in turn, each print on the round\'s own tiles', () => {
+    const wolf = rules.find((r) => r.id === 'core/bank-wolf')!;
+    const track = trackOf(wolf);
+    expect(track).toHaveLength(wolf.round!.length * TRACK.perTile);
+    // the last step of the round comes back over the den's tile, so a print's tile is always one of the round's
+    for (const p of track) expect(wolf.round!.some((t) => t[0] === Math.floor(p.x) && t[1] === Math.floor(p.y)), `${p.x},${p.y}`).toBe(true);
+    // along a straight stretch the prints fall to the two sides of the line in turn
+    const [a, b2] = [track[0]!, track[1]!];
+    expect(a.heading).toEqual(b2.heading);
+    expect(Math.abs(a.y - b2.y)).toBeCloseTo(2 * TRACK.aside);
+    expect(b2.x - a.x).toBeCloseTo(1 / TRACK.perTile);
+    expect(trackOf(rules.find((r) => !r.round)!)).toEqual([]);
   });
 });
