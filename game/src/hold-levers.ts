@@ -20,6 +20,9 @@ import type { TurnSetting } from './walking';
 export const REMOVES = { ground: 'noground', walls: 'nowalls', frame: 'noframe', poolPasses: 'nopoolpasses', hourShade: 'nohourshade' } as const;
 export type Removes = keyof typeof REMOVES;
 
+/** `hold=nooffviewcull` gives the main camera the full painted display list. */
+export const OFFVIEW_CULL_LEVER = 'nooffviewcull';
+
 /** The `hold=` levers of a page's query. */
 export function holdOf(search: string): Set<string> {
   return new Set((new URLSearchParams(search).get('hold') ?? '').split(',').filter(Boolean));
