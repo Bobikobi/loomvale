@@ -30,7 +30,7 @@
     "core/three-fruits": {
       "from": "core/elder-house",
       "to": "core/bell-bushes",
-      "steps": 17
+      "steps": 18
     },
     "core/herbs-for-pell": {
       "from": "core/trader-stall",
@@ -40,7 +40,7 @@
     "core/a-coin-for-maru": {
       "from": "core/elder-house",
       "to": "core/lantern-foot",
-      "steps": 55
+      "steps": 54
     },
     "core/the-night-arch": {
       "from": "core/lantern-foot",
@@ -65,13 +65,13 @@
       "rep": 0
     },
     "core/first-fire": {
+      "gold_mg": 30000,
+      "opens": [
+        "core/old-bridge"
+      ],
       "rep": 0
     },
     "core/first-pickings": {
-      "rep": 0
-    },
-    "core/fix-the-bridge": {
-      "gold_mg": 30000,
       "rep": 0
     },
     "core/glint-by-the-bridge": {

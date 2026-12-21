@@ -170,6 +170,8 @@ export interface Params {
     warn_min: number;
     safe_tiles: number;
     burn_pct_per_d: number;
+    /** Continuous flame contact, in game milliseconds, to lose one full health bar. */
+    touch_full_ms?: number;
     /** how a burning fire moves, flickers and crackles (GRUNT CR-110): display only, the kernel never reads it */
     flicker?: Flicker;
   };
@@ -267,6 +269,8 @@ export interface SpriteInfo {
   frames: number;
   /** Art pixels per tile side: 1 is 16 per tile, 4 is 64 per tile. A frame of `w` x `h` shows at 1 / density. */
   density: 1 | 4;
+  /** A tool picture's hand point in frame pixels and its direction as drawn, clockwise degrees from right. */
+  grip?: { point: [number, number]; rest_deg: number };
   /** A cycle that follows the distance walked: art pixels per pose and the feet's point in the frame. Its last frame is the standing pose. */
   stride?: { travel_mpx: number; anchor: [number, number]; bob?: boolean };
   /** Frames per row when the sheet is wrapped (rows of `cols` frames, read left to right, top to bottom); left out, one row of `frames`. */
@@ -277,6 +281,8 @@ export interface SpriteInfo {
   emissive?: true;
   /** The lights the picture draws: `at` the light's own point and `foot` the row its pool falls on, in pixels of the frame from its top-left corner. */
   emitters?: { row: 'lamp'; at: [number, number]; foot: number }[];
+  /** A separate hanging board's pivot, in pixels from the frame's top-left corner. */
+  sign_pivot?: [number, number];
 }
 
 /** The widest or tallest sheet the game accepts: 4096 px is what practically every phone's graphics card takes (WebGL 2 only guarantees 2048); a sheet wider than this must wrap (`cols`). */

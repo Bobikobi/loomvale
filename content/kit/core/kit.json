@@ -52,6 +52,78 @@
       "#9a5bb0"
     ],
     "sprites": {
+      "chars/human_torch_front": {
+        "file": "chars/human_torch_front.png",
+        "w": 128,
+        "h": 128,
+        "density": 4,
+        "ramps": [
+          "wood",
+          "red",
+          "skin"
+        ],
+        "scale": 1.43
+      },
+      "chars/human_torch_left": {
+        "file": "chars/human_torch_left.png",
+        "w": 128,
+        "h": 128,
+        "density": 4,
+        "ramps": [
+          "wood",
+          "red",
+          "skin"
+        ],
+        "scale": 1.43
+      },
+      "chars/human_torch_back": {
+        "file": "chars/human_torch_back.png",
+        "w": 128,
+        "h": 128,
+        "density": 4,
+        "ramps": [
+          "wood",
+          "red",
+          "skin"
+        ],
+        "scale": 1.43
+      },
+      "chars/elf_torch_front": {
+        "file": "chars/elf_torch_front.png",
+        "w": 128,
+        "h": 128,
+        "density": 4,
+        "ramps": [
+          "wood",
+          "moss",
+          "skin"
+        ],
+        "scale": 1.49
+      },
+      "chars/elf_torch_back": {
+        "file": "chars/elf_torch_back.png",
+        "w": 128,
+        "h": 128,
+        "density": 4,
+        "ramps": [
+          "wood",
+          "moss",
+          "skin"
+        ],
+        "scale": 1.49
+      },
+      "chars/skeleton_torch_front": {
+        "file": "chars/skeleton_torch_front.png",
+        "w": 128,
+        "h": 128,
+        "density": 4,
+        "ramps": [
+          "wood",
+          "stone",
+          "bark"
+        ],
+        "scale": 1.43
+      },
       "chars/elder": {
         "file": "chars/elder.png",
         "w": 128,
@@ -181,6 +253,7 @@
         "w": 64,
         "h": 64,
         "density": 4,
+        "grip": { "point": [12, 42], "rest_deg": -22 },
         "ramps": [
           "bark",
           "wood"
@@ -210,13 +283,13 @@
         "h": 64,
         "density": 4,
         "ramps": [
-          "wood",
-          "green",
-          "moss"
+          "rust",
+          "bark",
+          "green"
         ],
         "source": {
-          "spec": "tools/kit-gen/rich-items.json",
-          "manifest": "tools/kit-gen/rich-wave.manifest.jsonl:15"
+          "spec": "tools/kit-gen/item-pictures-w1.json",
+          "manifest": "tools/kit-gen/item-pictures.manifest.jsonl:1"
         }
       },
       "items/herb-tea": {
@@ -255,11 +328,12 @@
         "density": 4,
         "ramps": [
           "wood",
-          "bark"
+          "bark",
+          "linen"
         ],
         "source": {
-          "spec": "tools/kit-gen/rich-items.json",
-          "manifest": "tools/kit-gen/rich-wave.manifest.jsonl:22"
+          "spec": "tools/kit-gen/item-pictures-w2.json",
+          "manifest": "tools/kit-gen/item-pictures.manifest.jsonl:8"
         }
       },
       "items/old-coin": {
@@ -268,11 +342,12 @@
         "h": 64,
         "density": 4,
         "ramps": [
-          "fire"
+          "fire",
+          "wood"
         ],
         "source": {
-          "spec": "tools/kit-gen/rich-items.json",
-          "manifest": "tools/kit-gen/rich-wave.manifest.jsonl:24"
+          "spec": "tools/kit-gen/item-pictures-w1.json",
+          "manifest": "tools/kit-gen/item-pictures.manifest.jsonl:2"
         }
       },
       "items/pottery-shard": {
@@ -281,12 +356,13 @@
         "h": 64,
         "density": 4,
         "ramps": [
-          "grey",
-          "water"
+          "rust",
+          "bark",
+          "wood"
         ],
         "source": {
-          "spec": "tools/kit-gen/rich-items.json",
-          "manifest": "tools/kit-gen/rich-wave.manifest.jsonl:25"
+          "spec": "tools/kit-gen/item-pictures-w1.json",
+          "manifest": "tools/kit-gen/item-pictures.manifest.jsonl:3"
         }
       },
       "items/stew-scrap": {
@@ -307,6 +383,7 @@
         "w": 64,
         "h": 64,
         "density": 4,
+        "grip": { "point": [30, 33], "rest_deg": 0 },
         "ramps": [
           "grey",
           "stone"
@@ -345,13 +422,15 @@
         "w": 64,
         "h": 64,
         "density": 4,
+        "grip": { "point": [50, 12], "rest_deg": 135 },
         "ramps": [
           "grey",
-          "wood"
+          "wood",
+          "rust"
         ],
         "source": {
-          "spec": "tools/kit-gen/rich-items.json",
-          "manifest": "tools/kit-gen/rich-wave.manifest.jsonl:35"
+          "spec": "tools/kit-gen/item-pictures-w1.json",
+          "manifest": "tools/kit-gen/item-pictures.manifest.jsonl:4"
         }
       },
       "items/log": {
@@ -373,6 +452,7 @@
         "w": 64,
         "h": 64,
         "density": 4,
+        "grip": { "point": [45, 50], "rest_deg": -90 },
         "ramps": [
           "grey",
           "fire"
@@ -381,6 +461,39 @@
           "spec": "tools/kit-gen/rich-items.json",
           "manifest": "tools/kit-gen/rich-wave.manifest.jsonl:1"
         }
+      },
+      "props/torch_flame_18": {
+        "file": "props/torch_flame_18.png",
+        "w": 16,
+        "h": 20,
+        "frames": 8,
+        "density": 4,
+        "ramps": [
+          "fire"
+        ],
+        "scale": 0.28
+      },
+      "props/torch_flame_14": {
+        "file": "props/torch_flame_14.png",
+        "w": 13,
+        "h": 16,
+        "frames": 8,
+        "density": 4,
+        "ramps": [
+          "fire"
+        ],
+        "scale": 0.22
+      },
+      "props/torch_flame_13": {
+        "file": "props/torch_flame_13.png",
+        "w": 13,
+        "h": 15,
+        "frames": 8,
+        "density": 4,
+        "ramps": [
+          "fire"
+        ],
+        "scale": 0.21
       },
       "props/broken_statue": {
         "file": "props/broken_statue.png",
@@ -432,7 +545,7 @@
       "props/campfire_lit": {
         "file": "props/campfire_lit.png",
         "w": 64,
-        "h": 64,
+        "h": 32,
         "density": 4,
         "ramps": [
           "grey",
@@ -440,25 +553,25 @@
           "wood"
         ],
         "source": {
-          "spec": "tools/kit-gen/pools/props.json",
-          "manifest": "tools/kit-gen/rich-wave.manifest.jsonl:144"
+          "spec": "tools/kit-gen/small-props-r4.json",
+          "manifest": "tools/kit-gen/small-props.manifest.jsonl:23"
         },
-        "scale": 0.87
+        "scale": 0.37
       },
       "props/campfire_unlit": {
         "file": "props/campfire_unlit.png",
         "w": 64,
-        "h": 64,
+        "h": 32,
         "density": 4,
         "ramps": [
           "stone",
           "bark"
         ],
         "source": {
-          "spec": "tools/kit-gen/rich-props-small.json",
-          "manifest": "tools/kit-gen/rich-wave.manifest.jsonl:7"
+          "spec": "tools/kit-gen/small-props-r4.json",
+          "manifest": "tools/kit-gen/small-props.manifest.jsonl:24"
         },
-        "scale": 0.76
+        "scale": 0.28
       },
       "props/canopy_1": {
         "file": "props/canopy_1.png",
@@ -480,18 +593,18 @@
       },
       "props/chest": {
         "file": "props/chest.png",
-        "w": 64,
-        "h": 64,
+        "w": 32,
+        "h": 32,
         "density": 4,
         "ramps": [
           "wood",
           "grey"
         ],
         "source": {
-          "spec": "tools/kit-gen/rich-props-small.json",
-          "manifest": "tools/kit-gen/rich-wave.manifest.jsonl:8"
+          "spec": "tools/kit-gen/small-props.json",
+          "manifest": "tools/kit-gen/small-props.manifest.jsonl:13"
         },
-        "scale": 0.48
+        "scale": 0.3
       },
       "props/sapling": {
         "file": "props/sapling.png",
@@ -542,33 +655,33 @@
       },
       "props/dig_spot": {
         "file": "props/dig_spot.png",
-        "w": 64,
-        "h": 64,
+        "w": 32,
+        "h": 32,
         "density": 4,
         "ramps": [
           "bark",
           "wood"
         ],
         "source": {
-          "spec": "tools/kit-gen/rich-props-small.json",
-          "manifest": "tools/kit-gen/rich-wave.manifest.jsonl:9"
+          "spec": "tools/kit-gen/small-props.json",
+          "manifest": "tools/kit-gen/small-props.manifest.jsonl:11"
         },
-        "scale": 0.51
+        "scale": 0.16
       },
       "props/fallen_branches": {
         "file": "props/fallen_branches.png",
-        "w": 64,
-        "h": 64,
+        "w": 32,
+        "h": 32,
         "density": 4,
         "ramps": [
           "bark",
           "wood"
         ],
         "source": {
-          "spec": "tools/kit-gen/rich-props-small.json",
-          "manifest": "tools/kit-gen/rich-wave.manifest.jsonl:10"
+          "spec": "tools/kit-gen/small-props.json",
+          "manifest": "tools/kit-gen/small-props.manifest.jsonl:8"
         },
-        "scale": 0.96
+        "scale": 0.25
       },
       "props/fence": {
         "file": "props/fence.png",
@@ -611,15 +724,15 @@
           "plum"
         ],
         "source": {
-          "spec": "tools/kit-gen/pools/props.json",
-          "manifest": "tools/kit-gen/rich-wave.manifest.jsonl:129"
+          "spec": "tools/kit-gen/small-props-r3.json",
+          "manifest": "tools/kit-gen/small-props.manifest.jsonl:21"
         },
-        "scale": 0.33
+        "scale": 0.28
       },
       "props/flowers_blue": {
         "file": "props/flowers_blue.png",
-        "w": 64,
-        "h": 64,
+        "w": 32,
+        "h": 32,
         "density": 4,
         "ramps": [
           "water",
@@ -627,10 +740,10 @@
           "moss"
         ],
         "source": {
-          "spec": "tools/kit-gen/pools/props.json",
-          "manifest": "tools/kit-gen/rich-wave.manifest.jsonl:184"
+          "spec": "tools/kit-gen/small-props.json",
+          "manifest": "tools/kit-gen/small-props.manifest.jsonl:7"
         },
-        "scale": 0.79
+        "scale": 0.33
       },
       "props/flowers_white": {
         "file": "props/flowers_white.png",
@@ -656,8 +769,8 @@
       },
       "props/glow_mushrooms": {
         "file": "props/glow_mushrooms.png",
-        "w": 64,
-        "h": 64,
+        "w": 16,
+        "h": 16,
         "density": 4,
         "ramps": [
           "water",
@@ -665,10 +778,10 @@
           "skin"
         ],
         "source": {
-          "spec": "tools/kit-gen/pools/props.json",
-          "manifest": "tools/kit-gen/rich-wave.manifest.jsonl:137"
+          "spec": "tools/kit-gen/small-props-r2.json",
+          "manifest": "tools/kit-gen/small-props.manifest.jsonl:15"
         },
-        "scale": 0.96
+        "scale": 0.13
       },
       "props/grass_tall": {
         "file": "props/grass_tall.png",
@@ -725,8 +838,8 @@
       },
       "props/herb_plant": {
         "file": "props/herb_plant.png",
-        "w": 64,
-        "h": 64,
+        "w": 32,
+        "h": 32,
         "density": 4,
         "ramps": [
           "green",
@@ -734,10 +847,10 @@
           "grey"
         ],
         "source": {
-          "spec": "tools/kit-gen/pools/props.json",
-          "manifest": "tools/kit-gen/rich-wave.manifest.jsonl:141"
+          "spec": "tools/kit-gen/small-props-r2.json",
+          "manifest": "tools/kit-gen/small-props.manifest.jsonl:16"
         },
-        "scale": 0.96
+        "scale": 0.33
       },
       "props/house_small": {
         "file": "props/house_small.png",
@@ -820,33 +933,33 @@
       },
       "props/mushroom_patch": {
         "file": "props/mushroom_patch.png",
-        "w": 64,
-        "h": 64,
+        "w": 16,
+        "h": 16,
         "density": 4,
         "ramps": [
           "wood",
           "moss"
         ],
         "source": {
-          "spec": "tools/kit-gen/rich-props-small.json",
-          "manifest": "tools/kit-gen/rich-wave.manifest.jsonl:21"
+          "spec": "tools/kit-gen/small-props.json",
+          "manifest": "tools/kit-gen/small-props.manifest.jsonl:1"
         },
-        "scale": 0.64
+        "scale": 0.12
       },
       "props/mushrooms_small": {
         "file": "props/mushrooms_small.png",
-        "w": 64,
-        "h": 64,
+        "w": 16,
+        "h": 16,
         "density": 4,
         "ramps": [
           "wood",
           "moss"
         ],
         "source": {
-          "spec": "tools/kit-gen/rich-props-small.json",
-          "manifest": "tools/kit-gen/rich-wave.manifest.jsonl:23"
+          "spec": "tools/kit-gen/small-props-r2.json",
+          "manifest": "tools/kit-gen/small-props.manifest.jsonl:14"
         },
-        "scale": 0.96
+        "scale": 0.12
       },
       "props/crossing_mark": {
         "file": "props/crossing_mark.png",
@@ -859,18 +972,18 @@
       },
       "props/pebbles": {
         "file": "props/pebbles.png",
-        "w": 64,
-        "h": 64,
+        "w": 16,
+        "h": 16,
         "density": 4,
         "ramps": [
           "grey",
           "stone"
         ],
         "source": {
-          "spec": "tools/kit-gen/rich-props-small.json",
-          "manifest": "tools/kit-gen/rich-wave.manifest.jsonl:37"
+          "spec": "tools/kit-gen/small-props.json",
+          "manifest": "tools/kit-gen/small-props.manifest.jsonl:18"
         },
-        "scale": 0.79
+        "scale": 0.12
       },
       "props/reeds": {
         "file": "props/reeds.png",
@@ -1051,6 +1164,40 @@
         ],
         "scale": 1.09
       },
+      "props/sign_town": {
+        "file": "props/sign_town.png",
+        "w": 48,
+        "h": 48,
+        "density": 4,
+        "ramps": [
+          "bark",
+          "grey"
+        ],
+        "source": {
+          "spec": "tools/kit-gen/sign-town.json",
+          "manifest": "tools/kit-gen/sign-town.manifest.jsonl:1"
+        },
+        "scale": 0.72
+      },
+      "props/sign_town_board": {
+        "file": "props/sign_town_board.png",
+        "w": 48,
+        "h": 48,
+        "density": 4,
+        "ramps": [
+          "bark",
+          "grey"
+        ],
+        "sign_pivot": [
+          28,
+          13
+        ],
+        "source": {
+          "spec": "tools/kit-gen/sign-town.json",
+          "manifest": "tools/kit-gen/sign-town.manifest.jsonl:1"
+        },
+        "scale": 0.25
+      },
       "props/standing_stone": {
         "file": "props/standing_stone.png",
         "w": 64,
@@ -1062,8 +1209,8 @@
           "moss"
         ],
         "source": {
-          "spec": "tools/kit-gen/pools/props.json",
-          "manifest": "tools/kit-gen/rich-wave.manifest.jsonl:132"
+          "spec": "tools/kit-gen/small-props-r2.json",
+          "manifest": "tools/kit-gen/small-props.manifest.jsonl:17"
         },
         "scale": 1.48
       },
@@ -1085,18 +1232,18 @@
       },
       "props/stump": {
         "file": "props/stump.png",
-        "w": 64,
-        "h": 64,
+        "w": 32,
+        "h": 32,
         "density": 4,
         "ramps": [
           "bark",
           "wood"
         ],
         "source": {
-          "spec": "tools/kit-gen/rich-props-small.json",
-          "manifest": "tools/kit-gen/rich-wave.manifest.jsonl:34"
+          "spec": "tools/kit-gen/small-props.json",
+          "manifest": "tools/kit-gen/small-props.manifest.jsonl:12"
         },
-        "scale": 0.66
+        "scale": 0.28
       },
       "props/totem": {
         "file": "props/totem.png",
@@ -10246,6 +10393,315 @@
         "source": {
           "spec": "tools/kit-gen/gear-icons.json",
           "manifest": "tools/kit-gen/gear-icons.manifest.jsonl:7"
+        }
+      },
+      "creatures/sparrow_run_front": {
+        "file": "creatures/sparrow_run_front.png",
+        "w": 128,
+        "h": 128,
+        "frames": 6,
+        "density": 4,
+        "ramps": [
+          "sparrow-fur-1",
+          "sparrow-fur-2",
+          "sparrow-fur-3",
+          "sparrow-fur-4"
+        ],
+        "creature_clip": {
+          "creature": "core/sparrow",
+          "view": "front",
+          "verb": "run",
+          "frame_ms": 75,
+          "lead": 2,
+          "anchor": [
+            62,
+            106
+          ],
+          "fit_permille": 429,
+          "head": [
+            62,
+            94
+          ]
+        },
+        "scale": 0.13
+      },
+      "creatures/sparrow_run_back": {
+        "file": "creatures/sparrow_run_back.png",
+        "w": 128,
+        "h": 128,
+        "frames": 6,
+        "density": 4,
+        "ramps": [
+          "sparrow-fur-1",
+          "sparrow-fur-2",
+          "sparrow-fur-3",
+          "sparrow-fur-4"
+        ],
+        "creature_clip": {
+          "creature": "core/sparrow",
+          "view": "back",
+          "verb": "run",
+          "frame_ms": 75,
+          "lead": 2,
+          "anchor": [
+            62,
+            108
+          ],
+          "fit_permille": 455,
+          "head": [
+            62,
+            91
+          ]
+        },
+        "scale": 0.17
+      },
+      "creatures/sparrow_run_left": {
+        "file": "creatures/sparrow_run_left.png",
+        "w": 128,
+        "h": 128,
+        "frames": 6,
+        "density": 4,
+        "ramps": [
+          "sparrow-fur-1",
+          "sparrow-fur-2",
+          "sparrow-fur-3",
+          "sparrow-fur-4"
+        ],
+        "creature_clip": {
+          "creature": "core/sparrow",
+          "view": "left",
+          "verb": "run",
+          "frame_ms": 75,
+          "lead": 2,
+          "anchor": [
+            63,
+            107
+          ],
+          "fit_permille": 404,
+          "head": [
+            63,
+            95
+          ]
+        },
+        "scale": 0.14
+      },
+      "creatures/crow_run_front": {
+        "file": "creatures/crow_run_front.png",
+        "w": 128,
+        "h": 128,
+        "frames": 6,
+        "density": 4,
+        "ramps": [
+          "crow-fur-1",
+          "crow-fur-2",
+          "crow-fur-3",
+          "crow-fur-4"
+        ],
+        "creature_clip": {
+          "creature": "core/crow",
+          "view": "front",
+          "verb": "run",
+          "frame_ms": 100,
+          "lead": 2,
+          "anchor": [
+            64,
+            91
+          ],
+          "fit_permille": 573,
+          "head": [
+            64,
+            77
+          ]
+        },
+        "scale": 0.21
+      },
+      "creatures/crow_run_back": {
+        "file": "creatures/crow_run_back.png",
+        "w": 128,
+        "h": 128,
+        "frames": 6,
+        "density": 4,
+        "ramps": [
+          "crow-fur-1",
+          "crow-fur-2",
+          "crow-fur-3",
+          "crow-fur-4"
+        ],
+        "creature_clip": {
+          "creature": "core/crow",
+          "view": "back",
+          "verb": "run",
+          "frame_ms": 100,
+          "lead": 2,
+          "anchor": [
+            64,
+            106
+          ],
+          "fit_permille": 494,
+          "head": [
+            64,
+            84
+          ]
+        },
+        "scale": 0.24
+      },
+      "creatures/crow_run_left": {
+        "file": "creatures/crow_run_left.png",
+        "w": 128,
+        "h": 128,
+        "frames": 6,
+        "density": 4,
+        "ramps": [
+          "crow-fur-1",
+          "crow-fur-2",
+          "crow-fur-3",
+          "crow-fur-4"
+        ],
+        "creature_clip": {
+          "creature": "core/crow",
+          "view": "left",
+          "verb": "run",
+          "frame_ms": 100,
+          "lead": 2,
+          "anchor": [
+            66,
+            110
+          ],
+          "fit_permille": 470,
+          "head": [
+            66,
+            97
+          ]
+        },
+        "scale": 0.22
+      },
+      "props/air_leaf": {
+        "file": "props/air_leaf.png",
+        "w": 8,
+        "h": 8,
+        "frames": 3,
+        "density": 4,
+        "ramps": [
+          "bark",
+          "rust",
+          "wood",
+          "linen"
+        ]
+      },
+      "props/air_butterfly": {
+        "file": "props/air_butterfly.png",
+        "w": 9,
+        "h": 8,
+        "density": 4,
+        "ramps": [
+          "fire",
+          "rust",
+          "wood",
+          "bark"
+        ]
+      },
+      "items/raw-meat": {
+        "file": "items/raw-meat.png",
+        "w": 64,
+        "h": 64,
+        "density": 4,
+        "ramps": [
+          "red",
+          "skin",
+          "linen"
+        ],
+        "source": {
+          "spec": "tools/kit-gen/item-pictures-w1.json",
+          "manifest": "tools/kit-gen/item-pictures.manifest.jsonl:5"
+        }
+      },
+      "items/hare-hide": {
+        "file": "items/hare-hide.png",
+        "w": 64,
+        "h": 64,
+        "density": 4,
+        "ramps": [
+          "bark",
+          "wood",
+          "linen"
+        ],
+        "source": {
+          "spec": "tools/kit-gen/item-pictures-w1.json",
+          "manifest": "tools/kit-gen/item-pictures.manifest.jsonl:6"
+        }
+      },
+      "items/grilled-fish": {
+        "file": "items/grilled-fish.png",
+        "w": 64,
+        "h": 64,
+        "density": 4,
+        "ramps": [
+          "wood",
+          "rust",
+          "fire"
+        ],
+        "source": {
+          "spec": "tools/kit-gen/item-pictures-w2.json",
+          "manifest": "tools/kit-gen/item-pictures.manifest.jsonl:12"
+        }
+      },
+      "items/river-fish": {
+        "file": "items/river-fish.png",
+        "w": 64,
+        "h": 64,
+        "density": 4,
+        "ramps": [
+          "teal",
+          "grey",
+          "water"
+        ],
+        "source": {
+          "spec": "tools/kit-gen/item-pictures-w2.json",
+          "manifest": "tools/kit-gen/item-pictures.manifest.jsonl:11"
+        }
+      },
+      "items/long-bone": {
+        "file": "items/long-bone.png",
+        "w": 64,
+        "h": 64,
+        "density": 4,
+        "ramps": [
+          "linen",
+          "bark"
+        ],
+        "source": {
+          "spec": "tools/kit-gen/item-pictures-w2.json",
+          "manifest": "tools/kit-gen/item-pictures.manifest.jsonl:10"
+        }
+      },
+      "items/maru-key": {
+        "file": "items/maru-key.png",
+        "w": 64,
+        "h": 64,
+        "density": 4,
+        "ramps": [
+          "grey",
+          "rust",
+          "linen"
+        ],
+        "source": {
+          "spec": "tools/kit-gen/item-pictures-w2.json",
+          "manifest": "tools/kit-gen/item-pictures.manifest.jsonl:9"
+        }
+      },
+      "items/tanned-leather": {
+        "file": "items/tanned-leather.png",
+        "w": 64,
+        "h": 64,
+        "density": 4,
+        "ramps": [
+          "bark",
+          "wood",
+          "linen"
+        ],
+        "source": {
+          "spec": "tools/kit-gen/item-pictures-w2.json",
+          "manifest": "tools/kit-gen/item-pictures.manifest.jsonl:7"
         }
       }
     },

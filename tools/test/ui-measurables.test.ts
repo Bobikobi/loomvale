@@ -17,7 +17,7 @@ import { REPO_ROOT } from '../src/load';
 const SRC = join(REPO_ROOT, 'game', 'src');
 const WINDOW_ART = join(REPO_ROOT, 'game', 'public', 'ui', 'window');
 const read = (p: string) => readFileSync(join(SRC, p), 'utf8');
-const FILES = ['ui/theme.css', 'ui/kit.css', 'ui/tree.css', 'ui/settings.css', 'style.css'] as const;
+const FILES = ['ui/theme.css', 'ui/kit.css', 'ui/bagwin.css', 'ui/tree.css', 'ui/settings.css', 'style.css'] as const;
 const PHONE = 844;
 /** Rules no code uses (grep game/src: no hit outside the stylesheet); they would fail 4.5:1 and draw nowhere. */
 const WINDOW_ROOT = /(^|[\s(,])\.(panel|dialog|title-box|title-screen|levelup|signup|ui-window)\b/;
@@ -151,6 +151,7 @@ const GROUNDS = [vars['--ui-black']!, vars['--ui-well']!, ...lightestWearGrounds
 const GROUP_OF: Record<string, string> = {
   'ui/theme.css': 'shared frame, buttons, tabs, dialogue, title',
   'ui/kit.css': 'bag, shop, stall, journal, map, outfit',
+  'ui/bagwin.css': 'the gear window: outfit and bag grid',
   'ui/tree.css': 'skill tree',
   'ui/settings.css': 'settings and controls',
   'style.css': 'panels, dialogue, title, sign-up, level-up',
@@ -184,11 +185,12 @@ describe('the window theme, measured from the stylesheets', () => {
   /** What each window offers to tap: the selector as the CSS writes it, and the axes it must size (h = height, hw = both, w = width only: its height is the row's). */
   const TAPS: Record<string, [string, 'h' | 'hw' | 'w'][]> = {
     'shared (buttons, tabs, close, plus)': [
-      ['.ui-btn', 'hw'], ['.ui-tab', 'h'], ['.kit-btn', 'h'], ['.btn.tab', 'hw'], ['.panel header .btn.close', 'hw'], ['.btn.plus', 'hw'],
+      ['.ui-btn', 'hw'], ['.ui-tab', 'h'], ['.kit-btn', 'h'], ['.btn.tab', 'hw'], ['.panel header .btn.close', 'hw'], ['.window-menu .btn.close', 'hw'], ['.btn.plus', 'hw'],
       [':is(.panel, .dialog, .title-box) .btn:not(.tab, .option)', 'hw'],
     ],
     'window menu': [['.window-entry', 'hw']],
-    'bag and outfit': [['.kit-slot', 'hw'], ['.kit-toggle button', 'hw'], ['.kit-filter', 'hw'], ['.kit-cell', 'h']],
+    'bag and outfit': [['.kit-slot:not(.worn-stage .kit-slot)', 'hw'], ['.kit-toggle button', 'hw'], ['.kit-filter', 'hw'], ['.kit-cell', 'h']],
+    'gear bag (bagwin.css)': [['.bw-filter', 'hw'], ['.bw-sort', 'hw'], ['.bw-hunged', 'hw']],
     'shop and stall': [['.shop-slot', 'h'], ['.shop-price input', 'hw']],
     'skill tree': [['.panel.skills .tree-tools .btn', 'hw'], ['.tree-slot', 'h'], ['.tree-keys summary', 'h'], ['.tree-key', 'h'], ['.panel.skills .tree-key .tree-plus', 'w']],
     map: [['.map-row', 'h']],
@@ -202,25 +204,26 @@ describe('the window theme, measured from the stylesheets', () => {
   function sized(selector: string, prop: string): number {
     let value = 0;
     for (const r of ALL) {
-      if (!onPhone(r.media) || !r.selectors.includes(selector)) continue;
+      // a phone's own rule (`.touch-on <selector>`, style.css) counts as the selector's rule on a phone: the selector exactly, never a sibling that shares its start
+      if (!onPhone(r.media) || !r.selectors.some((x) => x === selector || x === '.touch-on ' + selector)) continue;
       const m = /^(\d+(?:\.\d+)?)px$/.exec(r.decl[prop] ?? '');
       if (m) value = Number(m[1]);
     }
     return value;
   }
 
-  it('gives window controls a 44 px target, with the approved short outfit slots in landscape', () => {
+  it('gives window controls a 48 px target, with the approved short outfit slots in landscape', () => {
     let count = 0;
     for (const [window, taps] of Object.entries(TAPS)) {
       for (const [selector, axes] of taps) {
         if (axes !== 'w') {
           const h = Math.max(sized(selector, 'min-height'), sized(selector, 'height'));
-          expect(h, `${window}: ${selector} height`).toBeGreaterThanOrEqual(44);
+          expect(h, `${window}: ${selector} height`).toBeGreaterThanOrEqual(48);
           count++;
         }
         if (axes !== 'h') {
           const w = Math.max(sized(selector, 'min-width'), sized(selector, 'width'));
-          expect(w, `${window}: ${selector} width`).toBeGreaterThanOrEqual(44);
+          expect(w, `${window}: ${selector} width`).toBeGreaterThanOrEqual(48);
           count++;
         }
       }
@@ -288,8 +291,16 @@ describe('the picked window layout', () => {
     expect(ui.slice(ui.indexOf('constructor('), ui.indexOf('get blocking'))).not.toContain('window-menu');
   });
 
+  it('gives a window with no header of its own a Close in the top menu, last, for a phone to close it by (phone-bag-close)', () => {
+    const panelBuilder = panels.slice(panels.indexOf('function panel('), panels.indexOf('export function openSkills'));
+    expect(panelBuilder).toMatch(/if \(!header\) layer\.menu\.append\(button\('Close', \(\) => ui\.pop\(layer\), 'close small'\)\)/);
+    expect(panelBuilder.indexOf('layer.menu.append(button(')).toBeLessThan(panelBuilder.indexOf('el.prepend(layer.menu)'));
+    for (const name of ['Gear', 'Skills', 'Trader']) expect(panels).toMatch(new RegExp(`panel\\(ui, '${name}',[^\\n]*header: false`));
+    expect(panels).toMatch(/panel\(ui, title, 'shop dock-window split-window', \{ header: false \}\)/);
+  });
+
   it('docks Gear from the menu to the right and bottom edges', () => {
-    expect(panels).toContain("panel(ui, 'Gear', 'bag dock-window split-window'");
+    expect(panels).toContain("panel(ui, 'Gear', 'bag dock-window split-window bagwin'");
     const dock = ALL.find((r) => !r.media && r.selectors.includes('.panel.dock-window'));
     expect(dock?.decl).toMatchObject({
       position: 'fixed', top: 'var(--window-bar)', right: '0', bottom: '0', width: '26vw',

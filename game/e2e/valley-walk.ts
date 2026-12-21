@@ -13,8 +13,8 @@
  * E2E_GPU=1 draws on this machine's real GPU (cdp.ts) and the run refuses a software renderer; without it the run is SwiftShader and says so.
  * Every run also samples the particles alive every 250 ms (charter B15): all the world's emitters, and those whose particle lies in the camera's view.
  *
- * One cold browser per run (a fresh profile: nothing cached). The save is fixed: the west-bank wake (seed 6), the name cut, the bridge mended
- * by hand off the clock (the keystone put in the bag, the walk to the bridge, the act the Mend button makes), and the feet back on the wake
+ * One cold browser per run (a fresh profile: nothing cached). The save is fixed: the west-bank wake (seed 6), the name cut, the bridge whole from
+ * the wake (nothing to mend), and the feet on the wake
  * tile. The window then walks the opening e2e's route with the opening's own planner (`__e2e.plan`, opening.ts IN_PAGE): the bridge, the camp
  * fire, the town square (one step in, the word in town closed), the ruined house at the town's edge, the night ruins' gate, and round again
  * until the time is up. Only that window has the CPU slowed; the boot is timed at full speed.
@@ -29,7 +29,7 @@ import { loadavg, cpus } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { Browser, sleep, type Page, type Viewport } from './cdp';
-import { boxFree, boxRoute } from '../src/walking';
+import { boxRoute } from '../src/walking';
 import { bestOf, bootBytes, countersText, presetTable, summarize, type CountersRead, type FrameLog, type FrameSummary, type PresetRow } from './frame-stats';
 import { paceOf, paceText, type Pace } from './frame-pace';
 import { START, closeBoxes, serve, wake } from './frame-probe';
@@ -215,27 +215,40 @@ async function heap(page: Page): Promise<{ used_mb: number; retained_mb: number;
   return { used_mb: mb(before.JSHeapUsedSize ?? 0), retained_mb: mb(after.JSHeapUsedSize ?? 0), nodes: after.Nodes ?? 0 };
 }
 
-/**
- * One walk to a place: the opening's planner names the tile to stand on (`plan.goal`), and the body walks there by a route over its own box and the painted land's
- * trunk discs (`boxRoute`), run by run, planning again from where it stands when a trunk slid it (three tries). The planner's own tile path is not walked: a tile a trunk
- * shuts to the 28 px box looks open to it (the camp road at tile 12,11, public #1019).
- */
-async function leg(page: Page, walk: FreeWalk, rect: object, deadline: number, enter: boolean): Promise<Leg['state']> {
+/** Follow the opening planner's goal by a swept route over tile edges and trunks, replanning after a slide. */
+export async function leg(page: Page, walk: FreeWalk, rect: object, deadline: number, enter: boolean): Promise<Leg['state']> {
+  const dirs = [[1, 0], [-1, 0], [0, 1], [0, -1]] as const;
   for (let attempt = 0; attempt < 3; attempt++) {
     const plan = await page.eval<Plan | null>(`__e2e.plan(${JSON.stringify(rect)})`);
     if (!plan) return 'no-route';
-    const world = await page.eval<{ rows: string[]; discs: [number, number, number][] }>(`(() => {
-      const m = window.__game.bundle.map, rows = [];
-      for (let y = 0; y < m.height; y++) { let r = ''; for (let x = 0; x < m.width; x++) r += __e2e.open(x, y, [x, y]) ? '1' : '0'; rows.push(r); }
+    const world = await page.eval<{ rows: string[]; edges: string[]; discs: [number, number, number][] }>(`(() => {
+      const m = window.__game.bundle.map, rows = [], edges = [], dirs = ${JSON.stringify(dirs)};
+      for (let y = 0; y < m.height; y++) {
+        let row = '', edge = '';
+        for (let x = 0; x < m.width; x++) {
+          const from = [x, y];
+          row += __e2e.open(x, y, from) ? '1' : '0';
+          let mask = 0;
+          dirs.forEach(([dx, dy], i) => { if (x + dx >= 0 && y + dy >= 0 && x + dx < m.width && y + dy < m.height && __e2e.open(x + dx, y + dy, from)) mask |= 1 << i; });
+          edge += mask.toString(16);
+        }
+        rows.push(row);
+        edges.push(edge);
+      }
       const g = window.__game, trunks = (g.painted && g.painted.trunkDiscs) || [];
       // what the body meets as the world hands it: the trunks, the kit props' feet and the nodes standing (world.ts: kitFeet over the painted trunks)
       const all = g.world.kitFeet ? g.world.kitFeet(g.session, trunks) : trunks;
-      return { rows, discs: all.map((d) => [d.x, d.y, d.r]) };
+      return { rows, edges, discs: all.map((d) => [d.x, d.y, d.r]) };
     })()`);
     const discs = world.discs.map(([x, y, r]) => ({ x, y, r }));
-    const free = (x: number, y: number): boolean => boxFree(x, y, (tx, ty) => world.rows[ty]?.[tx] === '1', discs);
+    const open = (tx: number, ty: number, [fx, fy]: readonly [number, number]): boolean => {
+      if (tx === fx && ty === fy) return world.rows[ty]?.[tx] === '1';
+      const edge = dirs.findIndex(([dx, dy]) => fx + dx === tx && fy + dy === ty);
+      const mask = world.edges[fy]?.[fx];
+      return edge >= 0 && mask !== undefined && (Number.parseInt(mask, 16) & (1 << edge)) !== 0;
+    };
     const from = await walk.feet();
-    const route = boxRoute(from, { tile: plan.goal }, free, 8);
+    const route = boxRoute(from, { tile: plan.goal }, open, discs, 8);
     if (!route) return 'no-route';
     for (const run of route) {
       if (Date.now() >= deadline) return 'time';
@@ -258,24 +271,6 @@ async function leg(page: Page, walk: FreeWalk, rect: object, deadline: number, e
     return 'ok';
   }
   return 'stuck';
-}
-
-/** The setup that is off the clock: the keystone, the walk to the bridge and the mend the button makes, the box after it closed, the feet back on the wake tile. */
-async function mendBridge(page: Page, walk: FreeWalk, wakeTile: [number, number]): Promise<void> {
-  await page.eval(`(() => { const p = window.__game.session.state.player; p.bag['core/keystone'] = (p.bag['core/keystone'] ?? 0) + 1; return 1; })()`);
-  const bridge = await page.eval<object>(`__e2e.slot('core/old-bridge')`);
-  const state = await leg(page, walk, bridge, Date.now() + 60_000, false);
-  if (state !== 'ok') throw new Error(`setup: the walk to the bridge ended ${state}`);
-  const standing = await page.eval<[number, number]>('__e2e.state().pos');
-  const done = await page.eval<boolean>(`(() => { const r = window.__game.session.act({ t: 'restore', restore: 'core/old-bridge', at: ${JSON.stringify(standing)} }); return !!r && r.ok !== false; })()`);
-  if (!done) throw new Error('setup: the game refused the mend');
-  await page.waitFor(`!window.__game.session.busy`, 'the mend to finish', 30_000);
-  await sleep(500);
-  await closeBoxes(page);
-  const back = await page.eval<boolean>(`__e2e.plan({ x: ${wakeTile[0]}, y: ${wakeTile[1]}, w: 1, h: 1 }) !== null`);
-  if (!back) throw new Error('setup: no way back to the wake tile');
-  const home = await leg(page, walk, { x: wakeTile[0], y: wakeTile[1], w: 1, h: 1 }, Date.now() + 60_000, false);
-  if (home !== 'ok') throw new Error(`setup: the walk back to the wake tile ended ${home}`);
 }
 
 interface RunResult {
@@ -320,7 +315,6 @@ async function playOne(openingInPage: string, browser: Browser, url: string, nam
   await page.eval(openingInPage);
   const walk = new FreeWalk(page, viewport.mobile);
   const wakeTile = await page.eval<[number, number]>('__e2e.state().pos');
-  await mendBridge(page, walk, wakeTile);
   const dayMs = await page.eval<number>('window.__game.bundle.params.day_length_ms');
   // the route, from the opening's own order: the bridge, the camp fire, the town square, the ruined house, the night ruins' gate
   const rects = await page.eval<{ to: string; rect: object; enter: boolean }[]>(`(() => {
@@ -481,7 +475,8 @@ async function main(): Promise<void> {
   if (table.length < opts.viewports.length * opts.presets.length) process.exitCode = 1;
 }
 
-main().then(
+// held back when another tool imports `leg` (tools/src/feel-record.ts sets E2E_NO_MAIN before the import)
+if (process.env.E2E_NO_MAIN !== '1') void main().then(
   () => process.exit(),
   (error: unknown) => {
     console.error(error instanceof Error ? error.message : error);

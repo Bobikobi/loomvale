@@ -2,9 +2,12 @@
  * The tile check and the body disagree: 23 open tiles in a column, a trunk foot circle on tile 12, and the held walk stops after 13.
  * `tileRun` is what a rig that picked its route by the tile check believed; `walkRun` is the real walker over the same tiles and discs.
  */
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
+
 import { describe, expect, test } from 'vitest';
 
-import { tileRun, walkRun } from '../src/route-run';
+import { LIGHT_STEP_MS, tileRun, walkRun } from '../src/route-run';
 import { ART_PX, type Disc, type Open } from '../src/walking';
 
 /** A column of open tiles at x = 5, rows 0 to 22, walls everywhere else (the walk box is 28 px wide, the column 64). */
@@ -31,5 +34,13 @@ describe('a straight run: the tile check against the feet', () => {
   test('a run in the open is capped', () => {
     expect(tileRun([0, 0], SOUTH, () => true, 10)).toBe(10);
     expect(walkRun([0, 0], SOUTH, () => true, [], { cap: 10 })).toBe(10);
+  });
+});
+
+describe('the pace the run assumes', () => {
+  test('the default tile time is the params file\'s empty-handed step, not the game\'s loaded 406', () => {
+    const params = JSON.parse(readFileSync(join(__dirname, '../../content/core/params.json'), 'utf8')) as { [k: string]: unknown };
+    const load = (params as { load?: { light_step_ms?: { value?: number } } }).load ?? (params as { params?: { load?: { light_step_ms?: { value?: number } } } }).params?.load;
+    expect(load?.light_step_ms?.value).toBe(LIGHT_STEP_MS);
   });
 });

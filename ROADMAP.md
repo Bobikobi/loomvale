@@ -4,18 +4,18 @@ Loomvale is a free pixel-art browser game that its players build together. You c
 
 This page says where the game stands, what comes next, and where help is most welcome. The full rules of play live in [docs/design/GAME_RULES.md](docs/design/GAME_RULES.md), and every design choice is logged in [DECISIONS.md](DECISIONS.md).
 
-## Where it stands (v0.1.19)
+## Where it stands (v0.1.22)
 
 Stage 1 is a playable demo. Progress is saved in your browser only. It will not move to an account later; stage 2a plans a title and a cosmetic item for demo players instead.
 
 What works today:
 
 - **Three races**, the human, the elf and the skeleton. Each wakes in a wake pocket the seed draws, with the pocket's own first task.
-- **An opening of about ten minutes.** You mend the bridge, fell a tree for the first fire, meet the town, help Elder Maru or Pell the trader, and find the way into the night ruins.
+- **An opening of about ten minutes.** The bridge is whole from the first frame; you fell a tree for the first fire, meet the town, help Elder Maru or Pell the trader, and find the way into the night ruins.
 - **Gathering, digging, felling and cooking**, each with levels. There is also a day and night clock.
 - **Health and danger.** A countdown to dark, a pit and a wolf in the night ruins, and things that heal. A fall takes back only what the outing brought.
 - **The first maze:** the tangle south of the ruins.
-- **Crafting.** A workshop that climbs three tiers and tools that wear out or last. A craft can miss, and luck tilts it; a recipe above your level can be tried at a lower chance. The bag is sorted into categories.
+- **Crafting.** A workshop that climbs three tiers and tools that wear out or last. A craft can miss, and luck tilts it; a recipe above your level can be tried at a lower chance. The bag is squared paper of small cells in the Gear window, things at their own size, moved by drag, tap or keys, with Sort.
 - **Sound** with a mute control, plus walk and work animations.
 - **The 3D client remains served at [/play3d/](https://loomvale.vercel.app/play3d/), but its home-page door and new work are paused since 26.10.2026.**
 - **For creators:** the template, `pnpm check` with readable errors, local play and checks (a fork's preview may need maintainer approval), a creators board with points, and a read-only MCP server so an AI tool can read the rules and check content from a clone.

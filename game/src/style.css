@@ -1,6 +1,7 @@
 @import '../../design/tokens.css';
 @import './ui/theme.css';
 @import './ui/kit.css';
+@import './ui/bagwin.css';
 @import './ui/tree.css';
 @import './ui/settings.css';
 
@@ -334,6 +335,15 @@ body {
   text-align: center;
   gap: 4px;
   margin: 0;
+  /* the cards share the row lines: figure, name, text, attributes and body fact sit on the same lines in every card,
+     whatever the text's length (a button centres its content, which drew the shorter card lower) */
+  grid-row: span 5;
+  grid-template-rows: subgrid;
+  align-content: start;
+}
+
+.card.race > .sprite {
+  align-self: end;
 }
 
 .card.race.on {
@@ -960,8 +970,8 @@ body {
 }
 
 .tbtn.b {
-  width: calc(56px * var(--btn-scale, 1));
-  height: calc(56px * var(--btn-scale, 1));
+  width: max(48px, calc(56px * var(--btn-scale, 1)));
+  height: max(48px, calc(56px * var(--btn-scale, 1)));
   font-size: 18px;
   margin-bottom: 30px;
   background: var(--grey2);
@@ -971,14 +981,14 @@ body {
 }
 
 .tbtn.sneak {
-  /* frame D: the thin antique-gold line round the gold word on black, 44 px at the least */
+  /* frame D: the thin antique-gold line round the gold word on black, 48 px at the least on a phone (2026-12-16) */
   /* above the round buttons, out of the row: the pad and A/B keep their places and their size */
   position: absolute;
   right: 0;
   bottom: calc(100% + 10px);
   width: auto;
-  min-width: 44px;
-  height: max(44px, calc(44px * var(--btn-scale, 1)));
+  min-width: 48px;
+  height: max(48px, calc(48px * var(--btn-scale, 1)));
   padding: 0 12px;
   border-radius: 0;
   font-size: 16px;
@@ -1437,7 +1447,8 @@ body {
   opacity: 1;
 }
 
-.panel header .btn.close {
+.panel header .btn.close,
+.window-menu .btn.close {
   position: absolute;
   z-index: 4;
   right: 8px;
@@ -1454,14 +1465,24 @@ body {
   box-shadow: var(--ui-metal-bevel);
 }
 
+/* in the window strip the cross is a flex item at the right end, not placed over a header */
+.window-menu .btn.close {
+  position: static;
+  margin-left: auto;
+  flex: none;
+}
+
 /* the word stays "Close" for a screen reader and a test; the eye reads the cross */
-.panel header .btn.close::before {
+.panel header .btn.close::before,
+.window-menu .btn.close::before {
   content: '\00d7';
   font: 400 var(--ui-big) / 1 var(--font);
 }
 
 .panel header .btn.close:hover,
-.panel header .btn.close:focus-visible {
+.panel header .btn.close:focus-visible,
+.window-menu .btn.close:hover,
+.window-menu .btn.close:focus-visible {
   background: var(--ui-gold-5);
   color: var(--ui-well);
   text-shadow: var(--ui-cast-lettering);
@@ -2359,8 +2380,21 @@ body {
   overflow: hidden;
 }
 
-/* placePinned() writes transform every frame, so centring uses translate, which adds to it */
+/* the labels pinned to the world (signatures, whispers) sit in one layer that world.ts moves with the camera, one transform a frame (label-layer.ts); each label's own transform is its place in
+   the layer, so centring uses translate, which adds to it. The layer itself is a point at the page's corner. */
 .world-labels > * {
+  position: absolute;
+  left: 0;
+  top: 0;
+  translate: -50% -100%;
+  white-space: nowrap;
+}
+
+.world-labels > .label-layer {
+  translate: none;
+}
+
+.label-layer > * {
   position: absolute;
   left: 0;
   top: 0;
@@ -2391,7 +2425,7 @@ body {
   opacity: 0;
 }
 
-/* scale and opacity only: transform belongs to placePinned() */
+/* scale and opacity only: transform belongs to the label layer (label-layer.ts) */
 @keyframes sig-in {
   from {
     opacity: 0;
@@ -2879,4 +2913,66 @@ body {
   .panel.wide {
     width: min(100%, 720px);
   }
+}
+
+/* a phone's touch targets are 48 CSS px across at the least (DECISIONS 2026-12-16; they were 44): the window controls below, set only
+   where `touch-on` is, so a desktop keeps its 44. The approved short outfit slots of the worn stage keep their own size. tools/test/ui-measurables.test.ts reads these. */
+.touch-on .ui-btn,
+.touch-on .btn.tab,
+.touch-on .panel header .btn.close,
+.touch-on .window-menu .btn.close,
+.touch-on .btn.plus,
+.touch-on :is(.panel, .dialog, .title-box) .btn:not(.tab, .option),
+.touch-on .window-entry,
+.touch-on .kit-toggle button,
+.touch-on .kit-filter,
+.touch-on .shop-price input,
+.touch-on .panel.skills .tree-tools .btn,
+.touch-on .panel.settings .btn.set-opt,
+.touch-on .panel.settings .btn.set-switch,
+.touch-on .choice-plus {
+  min-height: 48px;
+  min-width: 48px;
+}
+
+.touch-on .panel header .btn.close,
+.touch-on .window-menu .btn.close {
+  width: 48px;
+  height: 48px;
+}
+
+/* its own rule: a browser that does not read the complex :not() drops only this one, not the list above */
+.touch-on .kit-slot:not(.worn-stage .kit-slot) {
+  min-width: 48px;
+  min-height: 48px;
+  width: clamp(48px, 3vw, 56px);
+  height: clamp(48px, 3vw, 56px);
+}
+
+.touch-on .ui-tab,
+.touch-on .kit-btn,
+.touch-on .kit-cell,
+.touch-on .shop-slot,
+.touch-on .tree-slot,
+.touch-on .tree-keys summary,
+.touch-on .tree-key,
+.touch-on .map-row,
+.touch-on .choice,
+.touch-on .dialog .dialog-options .btn.option,
+.touch-on input.name {
+  min-height: 48px;
+}
+
+.touch-on .panel.skills .tree-key .tree-plus {
+  min-width: 48px;
+}
+
+/* the HUD's own small buttons (Map, Bag, Journal) were 38 px high on a phone; in landscape the Map button, now taller than the band's 43 px, stands
+   left of the navigation column instead of above it */
+.touch-on .hud .btn.small {
+  min-height: 48px;
+}
+
+.touch-on.landscape .hud-right {
+  margin-right: var(--column-clear, 56px);
 }

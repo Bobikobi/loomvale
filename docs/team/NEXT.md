@@ -443,6 +443,8 @@ Count: 4 + 52 + 55 + 19 = **130 images**. At one retry in two (the Codex measure
 
 Status: built (#157, #160, #172, #182, #206)
 
+Amended 21.12 (DECISIONS 2026-12-21): the mist no longer draws back after the fire or from a mend, so d) (the bridge's clearing of 13 to 14 tiles) is superseded; the mist stays over the valley until its quests end.
+
 Stage 1 of the order (DECISIONS 2026-10-17, "The order from here"). Read first: DECISIONS 2026-10-10 "The hook is the receding mist", 2026-10-17 "The opening's renewal: the owner's three answers", 2026-10-18 "The hook's stills: the glint, the close stop, the mist drawn back 13 tiles"; `docs/design/OPENING_REVIEW.md` sections 3 to 5; the frames `docs/design/frames/2026-10-17-hook-*` and their note; `docs/design/GAME_RULES.md` (G12, G14, G21, G30, G31, G59 and section 6); `docs/design/STORY.md` S1 to S6. The stream is `hook` in `streams.json`.
 
 Six pull requests, in this order, each off `origin/develop` once the one before it has merged. A change to a shared file (the schema, `NEXT.md`, `streams.json`) lands as its own small pull request first. The art at 64 px (section 15) waits for this section to close: do not touch the density, the zoom or the tile size here.
@@ -539,7 +541,7 @@ h) **Provisioning and cutover** (docs plus the owner's gates; the builder prepar
   - A memory cap shows in `docker stats` for both game containers and the other product's containers are untouched (their image ids and uptimes unchanged).
   - With the wire cut for 10 s the client takes no input and, once back, the state equals the server's.
   - The sign-up asks for a name, a full date of birth and the one-account agreement, and refuses a player under 13 or under the country's higher age (DECISIONS 2026-10-21, the age-gate entry).
-  - The sign-in e2e (`game/e2e/signin.ts`, group `shop-rooms-and-signin`) drives the real `createSignIn` on one origin in headless Chrome (`game/test/signin-box.ts`): the email link page's own POST is accepted, its 303 reaches the game's `#signin=signup`, the game's `GET /state` and `POST /action` carry the session cookie, and the same token posted from another origin is refused with the link unspent (DECISIONS 2026-10-27).
+  - The sign-in e2e (`game/e2e/signin.ts`, group `signin`) drives the real `createSignIn` on one origin in headless Chrome (`game/test/signin-box.ts`): the email link page's own POST is accepted, its 303 reaches the game's `#signin=signup`, the game's `GET /state` and `POST /action` carry the session cookie, and the same token posted from another origin is refused with the link unspent (DECISIONS 2026-10-27).
 - For the owner: the wording of the sign-up and the pause box; whether the pause on a dropped line feels too sharp on a real phone; and the three-line gates, which he answers one by one.
 
 ## 19. The first map by hand, and a generator that sets the difficulty
@@ -873,22 +875,22 @@ For the owner: the 25 questions of CLOTHING 18 (5), WEAPONS 17 (12), QUARRYING 1
 
 ## bag-grid-by-size. The bag as a grid: each thing takes cells by its size
 
-Status: open
+Status: built - kernel grid, `arrange`, `sort` and the Gear window on develop; the halving to small cells (19.12.2026, the table and the stack rule below) is the pull request of branch feat/bag-small-cells, track #1255
 
 The owner, 08.12 (in the manager's chat): "ours puts each item in its own cell; instead a grid like squared notebook paper, and the items on it each by its size, taking more or fewer squares". He kept the weight bar ("כן", 08.12): weight still sets the pace, and the grid sets the room. The decision is in DECISIONS.md, 2026-12-09.
 
 Where it sits in the tree: a bag is a made thing (`content/core/schools/handcraft.json`), and room to carry grows with the bags. The pull request's `Tree:` line names the handcraft nodes that make the bags. If you add a node that grows the grid, it goes in as a proposal in the school file's node format, and the `Tree:` line points at it.
 
 **Kernel first: pure, integer-only, replayed by the server.**
-1. **The item's footprint.** An optional `size: [w, h]` on an item in content, 1x1 when absent. The schema refuses 0 and anything larger than the smallest bag grid. Proposed table (the builder fills the content from it and lists every item in the pull request):
-   - food, materials, finds, jewels and coins: 1x1, and they stack;
-   - a one-hand tool: 1x2;
-   - a long tool or weapon (staff, spear, pick, the hunter's bow): 1x3;
-   - a garment: 2x2;
-   - a carried bag: 2x2;
-   - a log or a stone carried in the bag: 1x2.
-   Only 1x1 things stack, up to `place_stack` (10, kept from DECISIONS 2026-10-23).
-2. **The grid comes from what is on the back.** `wear.places` becomes `wear.grid: [w, h]`, and `bag_base` becomes `bag_grid`. The areas keep the owner's numbers from 23.10: no bag 4x3 (12), the satchel 6x4 (24), the frame pack 6x6 (36). The human's body fact (`bag_places` +2) becomes +1 column in any bag, never in bare hands: the satchel goes to 7x4 (28) and the frame pack to 7x6 (42). The storage chest's `bag_bonus` 10 becomes +1 row. Both conversions are defaults the manager took (see the DECISIONS entry's retry line).
+1. **The item's footprint.** An optional `size: [w, h]` on an item in content, in small cells (the cells were halved on 19.12.2026, DECISIONS 2026-12-19; every number below is in them), **2x2 when absent**: the default is one constant, `DEFAULT_ITEM_SIZE` in `kernel/src/grid.ts`, and content writes a size only where it differs. The schema refuses 0 and anything larger than the bare bag, 8x6. The table (the owner's pick of 19.12 and the proposal of the item-pictures lane; a thing's footprint fits inside its old footprint doubled, so an old bag converts with no re-placing):
+   - a coin, a key, a trinket, a tooth, a spool: 1x1;
+   - a strip or a flat piece (bandage, cord, a shard, chips): 2x1; a short bone or a thin strand, a small pouch: 1x2;
+   - most food, materials, finds and jewels: 2x2 (the default);
+   - a one-hand tool, a log, a stone: 2x4;
+   - a long tool or weapon (staff, pick, rod): 2x6;
+   - a garment: 4x4; a carried bag: 4x4.
+   A footprint that fits in 2x2 stacks, up to `place_stack` (10, kept from DECISIONS 2026-10-23); a larger one never does (`stacks` in `kernel/src/grid.ts`, the one place that asks). Before the halving only a 1x1 thing stacked, and the two sets are the same items.
+2. **The grid comes from what is on the back.** `wear.places` becomes `wear.grid: [w, h]`, and `bag_base` becomes `bag_grid`. The areas keep the owner's numbers from 23.10: no bag 4x3 (12), the satchel 6x4 (24), the frame pack 6x6 (36); since 19.12.2026 the same areas in small cells, each side doubled: 8x6, 12x8, 12x12. The human's body fact (`bag_places` +2) becomes +1 column in any bag, never in bare hands: the satchel goes to 7x4 (28) and the frame pack to 7x6 (42). The storage chest's `bag_bonus` 10 becomes +1 row. In small cells that is +2 columns and +2 rows: the human's satchel 14x8, the chest +2 rows. Both conversions are defaults the manager took (see the DECISIONS entry's retry line).
 3. **State.** `player.bag` stays the counts, and every rule that reads counts reads them unchanged. A new optional `player.layout` lists `{ item, at: [x, y], n }` entries. The kernel keeps the two in step: a gain places the thing at the first free spot (rows top to bottom, cells left to right), and a loss takes from the last entry of its kind. An old save with no layout gets one built by `sort` when it loads; FORMAT_VERSION does not change. An old save that already holds more than its grid fits keeps what it has, as `placeRoom`'s ceiling allows today, and takes nothing new until there is room.
 4. **Room.** "Fits" means a free spot of the thing's size exists. A gain that does not fit is refused with the existing words ("Your bag has no room for that. Make room first."), and so is the making that would overflow (step.ts:944). Weight and its three paces are untouched (`kernel/src/load.ts`).
 5. **Two new actions.** `arrange { from: [x, y], to: [x, y] }` moves one entry; it refuses a spot off the grid or overlapping another entry, and merges into a stack of the same kind up to `place_stack`. `sort` repacks deterministically: largest area first, then height, then item id, each at the first free spot. There is no rotation in this step.

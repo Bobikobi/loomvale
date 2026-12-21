@@ -30,6 +30,14 @@ class PlacesTest(unittest.TestCase):
         anchor, _ = packcreature.places({("back", "graze"): [frame(40, 104, 30, 90)] * 8})["back"]
         self.assertEqual(anchor, [60, 104])
 
+    def test_a_partial_flight_pack_uses_the_shipped_standing_registration(self):
+        stand = {"creature": "core/crow", "view": "back", "verb": "idle", "anchor": [64, 106], "head": [64, 84]}
+        kits = {"crow_idle": {"creature_clip": stand}, "sparrow_idle": {"creature_clip": {**stand, "creature": "core/sparrow", "anchor": [62, 108]}}}
+        clips = [{"view": "back", "verb": "run", "lead": 2}]
+        self.assertEqual(packcreature.kit_places(kits, "core/crow", clips), {"back": ([64, 106], [64, 84])})
+        with self.assertRaisesRegex(SystemExit, "needs a shipped idle or walk"):
+            packcreature.kit_places(kits, "core/crow", [{**clips[0], "view": "front"}])
+
 
 class KeepTest(unittest.TestCase):
     def test_a_key_the_packer_does_not_write_stays_and_the_rest_is_new(self):

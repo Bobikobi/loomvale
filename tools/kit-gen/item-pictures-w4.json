@@ -1,0 +1,267 @@
+{
+ "note": "Item pictures wave 4 (public #1532): items that still show another thing's picture (hammer on the axe, picks on the trowel, amulet on the coin, fang and hammerstone on the stone, pouch on the herb, whole bowl on the shard, snare, mat, blade and cord). Every entry carries \"canvas\": 1024 (the manager's ruling of 19.12: the canvas wording, not \"64 pixels wide\"). Ramp names to be checked by `pnpm kit:gen --check` before the first draw.",
+ "entries": [
+  {
+   "name": "work_hammer",
+   "ref": "items/roe-leather-leggings",
+   "what": "a big work hammer with a worn wooden haft",
+   "width": 64,
+   "height": 64,
+   "style": "rich",
+   "ramps": [
+    "wood",
+    "grey"
+   ],
+   "detail": "a heavy iron head with a flat face, a long worn wooden haft, seen flat from above like a rug, NOT an axe, light from the upper left",
+   "style_refs": [
+    "content/kit/core/items/satchel.png",
+    "content/kit/core/items/reed-sandals.png"
+   ],
+   "notes": [
+    "the attached first reference gives only the size, the light and the amount of detail: do not draw its object, draw the one named here"
+   ],
+   "subject": "work-hammer",
+   "canvas": 1024
+  },
+  {
+   "name": "rust_pick",
+   "ref": "items/roe-leather-leggings",
+   "what": "an old rusted pick",
+   "width": 64,
+   "height": 64,
+   "style": "rich",
+   "ramps": [
+    "wood",
+    "rust"
+   ],
+   "detail": "a pick head rusted orange-brown with a pointed tip, a short wooden haft, NOT a trowel, light from the upper left",
+   "style_refs": [
+    "content/kit/core/items/satchel.png",
+    "content/kit/core/items/reed-sandals.png"
+   ],
+   "notes": [
+    "the attached first reference gives only the size, the light and the amount of detail: do not draw its object, draw the one named here"
+   ],
+   "subject": "rust-pick",
+   "canvas": 1024
+  },
+  {
+   "name": "knapped_pick",
+   "ref": "items/roe-leather-leggings",
+   "what": "a stone flake lashed to a branch with reed cord",
+   "width": 64,
+   "height": 64,
+   "style": "rich",
+   "ramps": [
+    "wood",
+    "grey"
+   ],
+   "detail": "a chipped grey stone flake bound to a stout branch with pale reed cord, NOT a metal tool, light from the upper left",
+   "style_refs": [
+    "content/kit/core/items/satchel.png",
+    "content/kit/core/items/reed-sandals.png"
+   ],
+   "notes": [
+    "the attached first reference gives only the size, the light and the amount of detail: do not draw its object, draw the one named here"
+   ],
+   "subject": "knapped-pick",
+   "canvas": 1024
+  },
+  {
+   "name": "remnant_amulet",
+   "ref": "items/roe-leather-leggings",
+   "what": "an old amulet on a cord with one worn letter",
+   "width": 64,
+   "height": 64,
+   "style": "rich",
+   "ramps": [
+    "rust",
+    "wood"
+   ],
+   "detail": "a small worn bronze disc pendant on a short cord, one faint letter, NO sun, NO symbol, NOT a coin, light from the upper left",
+   "style_refs": [
+    "content/kit/core/items/satchel.png",
+    "content/kit/core/items/reed-sandals.png"
+   ],
+   "notes": [
+    "the attached first reference gives only the size, the light and the amount of detail: do not draw its object, draw the one named here"
+   ],
+   "subject": "remnant-amulet",
+   "canvas": 1024
+  },
+  {
+   "name": "wolf_fang",
+   "ref": "items/roe-leather-leggings",
+   "what": "a long wolf fang",
+   "width": 64,
+   "height": 64,
+   "style": "rich",
+   "ramps": [
+    "bone",
+    "grey"
+   ],
+   "detail": "one long curved pale fang with a tapered point and a darker root, a charm or a fine point, light from the upper left",
+   "style_refs": [
+    "content/kit/core/items/satchel.png",
+    "content/kit/core/items/reed-sandals.png"
+   ],
+   "notes": [
+    "the attached first reference gives only the size, the light and the amount of detail: do not draw its object, draw the one named here"
+   ],
+   "subject": "wolf-fang",
+   "canvas": 1024
+  },
+  {
+   "name": "hammerstone",
+   "ref": "items/roe-leather-leggings",
+   "what": "two river stones, one knocked to a grip",
+   "width": 64,
+   "height": 64,
+   "style": "rich",
+   "ramps": [
+    "grey"
+   ],
+   "detail": "two smooth grey river stones side by side, the front one chipped to a flat grip edge, light from the upper left",
+   "style_refs": [
+    "content/kit/core/items/satchel.png",
+    "content/kit/core/items/reed-sandals.png"
+   ],
+   "notes": [
+    "the attached first reference gives only the size, the light and the amount of detail: do not draw its object, draw the one named here"
+   ],
+   "subject": "hammerstone",
+   "canvas": 1024
+  },
+  {
+   "name": "herb_pouch",
+   "ref": "items/roe-leather-leggings",
+   "what": "a small pouch on a cord, smelling of leaves",
+   "width": 64,
+   "height": 64,
+   "style": "rich",
+   "ramps": [
+    "wood",
+    "green"
+   ],
+   "detail": "a soft brown leather pouch tied at the neck with a cord, a few green leaves poking out of the top, light from the upper left",
+   "style_refs": [
+    "content/kit/core/items/satchel.png",
+    "content/kit/core/items/reed-sandals.png"
+   ],
+   "notes": [
+    "the attached first reference gives only the size, the light and the amount of detail: do not draw its object, draw the one named here"
+   ],
+   "subject": "herb-pouch",
+   "canvas": 1024
+  },
+  {
+   "name": "whole_bowl",
+   "ref": "items/roe-leather-leggings",
+   "what": "a whole clay bowl",
+   "width": 64,
+   "height": 64,
+   "style": "rich",
+   "ramps": [
+    "rust",
+    "teal"
+   ],
+   "detail": "a round shallow clay bowl, red-orange with teal painted bands, unbroken rim, NOT a shard, light from the upper left",
+   "style_refs": [
+    "content/kit/core/items/satchel.png",
+    "content/kit/core/items/reed-sandals.png"
+   ],
+   "notes": [
+    "the attached first reference gives only the size, the light and the amount of detail: do not draw its object, draw the one named here"
+   ],
+   "subject": "whole-bowl",
+   "canvas": 1024
+  },
+  {
+   "name": "snare",
+   "ref": "items/roe-leather-leggings",
+   "what": "a simple rope snare",
+   "width": 64,
+   "height": 64,
+   "style": "rich",
+   "ramps": [
+    "wood",
+    "linen"
+   ],
+   "detail": "a loop of twisted reed cord with a small wooden peg, laid flat, light from the upper left",
+   "style_refs": [
+    "content/kit/core/items/satchel.png",
+    "content/kit/core/items/reed-sandals.png"
+   ],
+   "notes": [
+    "the attached first reference gives only the size, the light and the amount of detail: do not draw its object, draw the one named here"
+   ],
+   "subject": "snare",
+   "canvas": 1024
+  },
+  {
+   "name": "woven_mat",
+   "ref": "items/roe-leather-leggings",
+   "what": "a woven reed mat",
+   "width": 64,
+   "height": 64,
+   "style": "rich",
+   "ramps": [
+    "linen",
+    "wood"
+   ],
+   "detail": "a flat rectangular mat of woven pale reed, rolled up at one end, light from the upper left",
+   "style_refs": [
+    "content/kit/core/items/satchel.png",
+    "content/kit/core/items/reed-sandals.png"
+   ],
+   "notes": [
+    "the attached first reference gives only the size, the light and the amount of detail: do not draw its object, draw the one named here"
+   ],
+   "subject": "woven-mat",
+   "canvas": 1024
+  },
+  {
+   "name": "stone_blade",
+   "ref": "items/roe-leather-leggings",
+   "what": "a knapped stone blade",
+   "width": 64,
+   "height": 64,
+   "style": "rich",
+   "ramps": [
+    "grey"
+   ],
+   "detail": "a leaf-shaped chipped grey stone blade with a sharp edge and a pointed tip, no handle, light from the upper left",
+   "style_refs": [
+    "content/kit/core/items/satchel.png",
+    "content/kit/core/items/reed-sandals.png"
+   ],
+   "notes": [
+    "the attached first reference gives only the size, the light and the amount of detail: do not draw its object, draw the one named here"
+   ],
+   "subject": "stone-blade",
+   "canvas": 1024
+  },
+  {
+   "name": "reed_cord",
+   "ref": "items/roe-leather-leggings",
+   "what": "a coil of reed cord",
+   "width": 64,
+   "height": 64,
+   "style": "rich",
+   "ramps": [
+    "green",
+    "linen"
+   ],
+   "detail": "a neat coil of twisted pale-green reed cord tied with a loose end, light from the upper left",
+   "style_refs": [
+    "content/kit/core/items/satchel.png",
+    "content/kit/core/items/reed-sandals.png"
+   ],
+   "notes": [
+    "the attached first reference gives only the size, the light and the amount of detail: do not draw its object, draw the one named here"
+   ],
+   "subject": "reed-cord",
+   "canvas": 1024
+  }
+ ]
+}

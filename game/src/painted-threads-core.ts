@@ -47,10 +47,14 @@ export interface Seed {
   shape: number;
 }
 
+const LIT: unique symbol = Symbol('lit');
+
 export interface Thread extends Seed {
   /** the ground round the foot: its mean colour and the difference between its light and its dark px, 0-255 per channel */
   mean: [number, number, number];
   span: [number, number, number];
+  /** the last light it was coloured in and what that gave: the same light gives the same tints, so they are not worked out again (a symbol: not part of the thread's data) */
+  [LIT]?: { f: number; v: [number, number] };
 }
 
 let spans: (readonly [number, number])[] | undefined;
@@ -268,18 +272,33 @@ export function chunkThreads(i: number, j: number, ground: GroundReads): Thread[
   return out.sort((a, b) => a.y - b.y);
 }
 
-/** A thread's two tints, foot and tip (0xrrggbb), at a light factor `f`: the ground's mean colour, darker at the foot and lighter at the tip by the ground's own spread. */
+/** the middle of a shape's rows, as `tints` reads it; a shape's own number, kept */
+const mids: number[] = [];
+function midOf(shape: number): number {
+  let mid = mids[shape];
+  if (mid === undefined) {
+    const dx = shapes().list[shape]!.dx;
+    mid = 0;
+    for (let r = 0; r < dx.length; r++) mid += r / Math.max(1, dx.length - 1);
+    mid /= dx.length;
+    mids[shape] = mid;
+  }
+  return mid;
+}
+
+/** A thread's two tints, foot and tip (0xrrggbb), at a light factor `f`: the ground's mean colour, darker at the foot and lighter at the tip by the ground's own spread. A thread's `mean` and `span` are set when it is made and never written after, so the pair kept with `f` stays true; the pair is shared by every ask at that `f` and is not to be written to. */
 export function tints(t: Thread, f: number): [number, number] {
-  const dx = shapes().list[t.shape]!.dx;
-  let mid = 0;
-  for (let r = 0; r < dx.length; r++) mid += r / Math.max(1, dx.length - 1);
-  mid /= dx.length;
+  const was = t[LIT];
+  if (was && was.f === f) return was.v;
+  const mid = midOf(t.shape);
   const at = (u: number): number => {
     let v = 0;
     for (let c = 0; c < 3; c++) v = v * 256 + Math.round(Math.max(0, Math.min(255, (t.mean[c]! + t.span[c]! * CONTRAST * (u - mid)) * f)));
     return v;
   };
-  return [at(0), at(1)];
+  const lit: [number, number] = [at(0), at(1)];
+  t[LIT] = { f, v: lit };
+  return lit;
 }
 
 export interface AtlasFrame {
@@ -375,6 +394,18 @@ const tipDx = (shape: number): number => {
 /** The band of feet that cut a body, px either side of its own foot row, and how far to a side a tip counts for a column. */
 export const EDGE = { band: 3, side: 3, reach: 15, short: 0.75, gap: 10 } as const;
 
+let edgeAt = new Float64Array(256);
+let edgeHid = new Float64Array(256);
+let edgeVals = new Float64Array(1024);
+let edgeStart = new Int32Array(64);
+let edgeFill = new Int32Array(64);
+let edgeHides = new Float64Array(64);
+const grown = <T extends Int32Array | Float64Array>(a: T, to: number): T => {
+  const out = new (a.constructor as new (n: number) => T)(Math.max(to, a.length * 2));
+  out.set(a);
+  return out;
+};
+
 /**
  * Where the threads cut a body standing at (ax, ay) with half feet `hw`: per art column from `x0`, the first hidden row, Infinity where no grass stands. The line is the threads' own: per column
  * the middle height of the threads that stand beside the feet there (a short thread counts for three quarters of its height: the short grass hides about 4 px, the tall about 11). A creature's
@@ -389,23 +420,55 @@ export function threadEdge(
   const reach = Math.ceil(body.hw) + EDGE.reach;
   const x0 = Math.floor(body.ax) - reach;
   const w = 2 * reach + 1;
-  const cols: number[][] = Array.from({ length: w }, () => []);
+  // what hides at each column: the heights of the threads beside it, kept in buffers the next call reuses (no list per column)
+  let n = 0;
   for (const t of threads) {
     if (Math.abs(t.y - body.ay) > EDGE.band) continue;
     const at = t.x + tipDx(t.shape) - x0;
     if (at < -EDGE.side || at >= w + EDGE.side) continue;
-    const hidden = t.h * (t.h <= SHORT_H[1] ? EDGE.short : 1);
-    for (let c = Math.max(0, at - EDGE.side); c <= Math.min(w - 1, at + EDGE.side); c++) cols[c]!.push(hidden);
+    if (n === edgeAt.length) {
+      edgeAt = grown(edgeAt, n * 2);
+      edgeHid = grown(edgeHid, n * 2);
+    }
+    edgeAt[n] = at;
+    edgeHid[n++] = t.h * (t.h <= SHORT_H[1] ? EDGE.short : 1);
   }
+  if (edgeStart.length < w + 1) edgeStart = new Int32Array(w + 1);
+  const start = edgeStart;
+  start.fill(0, 0, w + 1);
+  for (let k = 0; k < n; k++) for (let c = Math.max(0, edgeAt[k]! - EDGE.side); c <= Math.min(w - 1, edgeAt[k]! + EDGE.side); c++) start[c + 1]!++;
+  for (let c = 0; c < w; c++) start[c + 1]! += start[c]!;
+  if (edgeVals.length < start[w]!) edgeVals = grown(edgeVals, start[w]!);
+  if (edgeFill.length < w) edgeFill = new Int32Array(w);
+  edgeFill.fill(0, 0, w);
+  for (let k = 0; k < n; k++) for (let c = Math.max(0, edgeAt[k]! - EDGE.side); c <= Math.min(w - 1, edgeAt[k]! + EDGE.side); c++) edgeVals[start[c]! + edgeFill[c]!++] = edgeHid[k]!;
   const ceiling = capH === undefined ? -Infinity : body.ay - capH;
   const amp = capH === undefined ? 3 : Math.max(1, Math.min(3, Math.floor(capH / 3)));
   const tips = new Float32Array(w).fill(Infinity);
   let high = Infinity;
-  const hides = cols.map((list) => (list.length ? list.sort((a, b) => a - b)[list.length >> 1]! : undefined));
+  if (edgeHides.length < w) edgeHides = new Float64Array(w);
+  const hides = edgeHides;
+  // the middle of each column's heights (NaN where none stands): the list sorted in place, the same middle as sorting a list of its own
+  for (let c = 0; c < w; c++) {
+    const lo = start[c]!;
+    const hi = start[c + 1]!;
+    if (hi === lo) {
+      hides[c] = NaN;
+      continue;
+    }
+    if (hi - lo > 24) edgeVals.subarray(lo, hi).sort();
+    else for (let i = lo + 1; i < hi; i++) {
+      const v = edgeVals[i]!;
+      let j = i - 1;
+      while (j >= lo && edgeVals[j]! > v) edgeVals[j + 1] = edgeVals[j--]!;
+      edgeVals[j + 1] = v;
+    }
+    hides[c] = edgeVals[lo + ((hi - lo) >> 1)]!;
+  }
   // a hole of up to `gap` columns with grass on both its sides is bridged, from one side's height to the other's
-  for (let c = 1, last = hides[0] === undefined ? -1 : 0; c < w; c++) {
-    const right = hides[c];
-    if (right === undefined) continue;
+  for (let c = 1, last = Number.isNaN(hides[0]!) ? -1 : 0; c < w; c++) {
+    const right = hides[c]!;
+    if (Number.isNaN(right)) continue;
     const wide = c - last - 1;
     if (last >= 0 && wide > 0 && wide <= EDGE.gap) {
       const left = hides[last]!;
@@ -414,8 +477,8 @@ export function threadEdge(
     last = c;
   }
   for (let c = 0; c < w; c++) {
-    const hidden = hides[c];
-    if (hidden === undefined) continue;
+    const hidden = hides[c]!;
+    if (Number.isNaN(hidden)) continue;
     tips[c] = Math.max(body.ay - hidden, ceiling) + tooth(x0 + c, amp) - 1;
     high = Math.min(high, tips[c]!);
   }
@@ -474,4 +537,21 @@ export class Trail {
     }
     return out;
   }
+}
+
+/** Keeps a cache to `cap` entries, the oldest put in going first; an entry `keep` says yes to is never dropped, even past the cap. */
+export function trimKept<K, V>(kept: Map<K, V>, cap: number, keep: (v: V) => boolean): void {
+  for (const [k, v] of kept) {
+    if (kept.size <= cap) return;
+    if (!keep(v)) kept.delete(k);
+  }
+}
+
+/** Runs a job made of yields for `ms` of the clock and at least one step of it; true when it is finished. */
+export function runFor(job: Iterator<unknown>, ms: number, now: () => number): boolean {
+  const end = now() + ms;
+  do {
+    if (job.next().done) return true;
+  } while (now() < end);
+  return false;
 }

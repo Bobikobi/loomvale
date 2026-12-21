@@ -18,6 +18,7 @@
  */
 import * as Phaser from 'phaser';
 import type { Sun } from './cast';
+import { boxRound } from './light-box';
 import { SQUASH } from './ring';
 
 import {
@@ -57,6 +58,8 @@ const TILE = 16;
 const LAMP_MASK = 'light-lamp-falloff';
 /** a painted land's lamp head glow, one smooth stamp (light.ts headGlowPct) */
 const HEAD_SMOOTH = 'light-head-smooth';
+/** how far its texture reaches from the head's texel on every side, art px: one past the glow's end */
+const HEAD_REACH = Math.ceil(headGlowEnd()) + 1;
 const LAMP_BLENDS = new WeakMap<Phaser.Renderer.WebGL.WebGLRenderer, number>();
 
 function lampBlend(renderer: Phaser.Renderer.WebGL.WebGLRenderer): number {
@@ -64,7 +67,8 @@ function lampBlend(renderer: Phaser.Renderer.WebGL.WebGLRenderer): number {
   if (!gl) return Phaser.BlendModes.NORMAL;
   const existing = LAMP_BLENDS.get(renderer);
   if (existing !== undefined) return existing;
-  const max = gl.getExtension('EXT_blend_minmax')?.MAX_EXT;
+  // MAX is core in WebGL2 (the game's context, game.ts webgl2), an extension in WebGL 1
+  const max = (gl as unknown as { MAX?: number }).MAX ?? gl.getExtension('EXT_blend_minmax')?.MAX_EXT;
   if (max === undefined) return Phaser.BlendModes.NORMAL;
   renderer.addBlendMode([gl.ONE, gl.ONE], max);
   const blend = renderer.blendModes.length - 1;
@@ -151,6 +155,12 @@ export class LightLayer {
     return this.lit.length;
   }
 
+  /** a measure's lever (`hold=nohourshade`, hold-levers.ts): the hour's shade is not drawn over the view */
+  noShade = false;
+
+  /** a measure's lever (`hold=wholelights`, light-box.ts): the added light's two pictures are drawn over the whole view, with light in them or not */
+  whole = false;
+
   /** The shade's alpha inside the ring around the player now: the hour's, or the floor's if that is less. */
   ringAlpha(alpha: number, ink: number): number {
     return Math.min(alpha, readableAlpha(this.read.floor, lumaOf(READ.ground), lumaOf(ink)));
@@ -204,8 +214,10 @@ export class LightLayer {
     lit.length = n;
     // the shade: the hour's colour over the view, the pools cut out of it
     const shading = this.wash.alpha > 0;
-    this.shade.setVisible(shading).setPosition(ox, oy);
-    this.pools.setVisible(n > 0).setPosition(ox, oy);
+    this.shade.setVisible(shading && !this.noShade).setPosition(ox, oy);
+    // a painted land's lights give their ground to the night pool (`ground` false), so with those alone nothing is ever laid in the pools' picture: it is not drawn
+    const poolsOn = n > 0 && (this.whole || lit.some(({ l }) => l.ground !== false));
+    this.pools.setVisible(poolsOn).setPosition(ox, oy);
     // the smooth heads' layer shows only where a painted lamp's head glows: the classic door and a land with no such lamp draw no empty full-view layer
     const headsOn = lit.some(({ l }) => l.head !== undefined && l.ground === false);
     this.heads.setVisible(headsOn).setPosition(ox, oy);
@@ -262,8 +274,14 @@ export class LightLayer {
     }
     // the pools: every light's outermost step first, the innermost last, so the brightest step that reaches a pixel wins (the heads' smooth glow is one stamp each, in its own layer)
     if (n === 0 || poolsSame) return;
-    this.pools.clear();
-    if (headsOn) this.heads.clear();
+    if (poolsOn) this.pools.clear();
+    if (headsOn) {
+      this.heads.clear();
+      // drawn only where a glow lies: its stamp reaches HEAD_REACH texels from the head, and the picture is read between its texels, one further. No glow in the picture: an empty corner of it
+      const glows = lit.flatMap(({ l }) => (l.head && l.ground === false ? [[at(l.head.x, l.head.y).x, at(l.head.x, l.head.y).y] as const] : []));
+      const b = this.whole ? { x: 0, y: 0, w, h } : (boxRound(glows, HEAD_REACH + 2, w, h) ?? { x: 0, y: 0, w: 1, h: 1 });
+      this.heads.setCrop(b.x, b.y, b.w, b.h);
+    }
     for (let i = POOL_STEPS.length - 1; i >= 0; i -= 1) {
       const step = POOL_STEPS[i]!;
       for (const { l, gate, flick } of lit) {
@@ -289,7 +307,7 @@ export class LightLayer {
         this.pools.stamp(`light-head-${j}`, undefined, p.x, p.y, { tint: poolColour({ edge: 1, tint: HEAD_GLOW.tint, pct: s.pct }, gate) });
       }
     }
-    this.pools.render();
+    if (poolsOn) this.pools.render();
     if (headsOn) this.heads.render();
   }
 
@@ -299,25 +317,36 @@ export class LightLayer {
    * feet (the painted pool's step there, her-shadow.ts herSuns' same sum), which a painted land's shadow takes away.
    */
   nightSun(x: number, y: number, minute: number, alpha: number): Sun | undefined {
-    let best: Sun | undefined;
+    // the nearest light whose pool holds the feet is found first, and its sun made once: the lights are many and a caster stands in the reach of few
+    let from: Light | undefined;
     let near = Infinity;
+    let gateOf = 0;
+    let reach = 0;
     for (const l of this.lights) {
       const gate = l.on ? poolAt(minute, l.kind) * l.strength : 0;
       if (gate <= 0) continue;
       const r = POOL_RADIUS[l.kind][0] * TILE;
       // the pool's reach on the ground, at the camera's slant (light.ts poolGroundDistance): the feet's distance down counts 1 / SQUASH
-      const d = Math.hypot(x - l.x, (y - l.y) / SQUASH);
+      const dx = x - l.x;
+      const dy = (y - l.y) / SQUASH;
+      // a distance is never under either of its legs: a light whose box (by more than a millionth) the feet lie outside is out of reach without the root
+      const wide = r * 1.000001;
+      if (Math.abs(dx) > wide || Math.abs(dy) > wide) continue;
+      const d = Math.hypot(dx, dy);
       if (d < TILE / 4 || d > r || d >= near) continue;
       near = d;
-      const sun = poolSun(x - l.x, y - l.y, r, alpha, gate, d);
-      // the pool's step at the feet, in art px about its centre (the pool's radius in art px is ART per world px)
-      const c = Math.round(r * ART);
-      const level = paintedPoolTexel(Math.round(c + (x - l.x) * ART - 0.5), Math.round(c + (y - l.y) * ART - 0.5), c, r * ART);
-      // every kind of the layer is a row of the night pool's table: a lit window's colour is its glass's (track #1204)
-      const lamp = PAINTED_LIGHTS[l.kind].lamp;
-      best = sun && { ...sun, thick: NIGHT_THICK, soft: true, add: [lamp[0]! * gate * level, lamp[1]! * gate * level, lamp[2]! * gate * level] };
+      from = l;
+      gateOf = gate;
+      reach = r;
     }
-    return best;
+    if (!from) return undefined;
+    const sun = poolSun(x - from.x, y - from.y, reach, alpha, gateOf, near);
+    // the pool's step at the feet, in art px about its centre (the pool's radius in art px is ART per world px)
+    const c = Math.round(reach * ART);
+    const level = paintedPoolTexel(Math.round(c + (x - from.x) * ART - 0.5), Math.round(c + (y - from.y) * ART - 0.5), c, reach * ART);
+    // every kind of the layer is a row of the night pool's table: a lit window's colour is its glass's (track #1204)
+    const lamp = PAINTED_LIGHTS[from.kind].lamp;
+    return sun && { ...sun, thick: NIGHT_THICK, soft: true, add: [lamp[0]! * gateOf * level, lamp[1]! * gateOf * level, lamp[2]! * gateOf * level] };
   }
 
   /** Hides both layers, for the plain valley or a scene that is leaving. */
@@ -368,7 +397,7 @@ export class LightLayer {
       make(`light-cut-${kind}`, w, h, (x, y) => 1 - cutAt(distance(x, y), (x + y) % 2 === 1));
     }
     // the smooth head glow, its share of its centre at each texel (headGlowPct), one art px past its end on every side
-    const hr = Math.ceil(headGlowEnd()) + 1;
+    const hr = HEAD_REACH;
     make(HEAD_SMOOTH, 2 * hr + 1, 2 * hr + 1, (x, y) => headGlowPct(Math.hypot(x - hr, y - hr)) / headGlowPct(0));
     HEAD_GLOW.steps.forEach((s, j) => {
       const n = 2 * s.r + 1;

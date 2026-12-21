@@ -59,8 +59,8 @@ the valley's, never the calendar's.
 | Stage | The beat | The payoff | Never |
 |---|---|---|---|
 | 0:00-0:15 | The player wakes in one of the wake pockets, drawn at random, and does that pocket's own first task: picks herbs on the west bank, digs the axe out of the slid bank, or follows the senses to the axe in the grass by the bridge from the north meadow. The pocket's tool lies on the ground by the wake tile, found, not worn. | Something in the bag at once, found the pocket's own way. | A lore screen, a naming wizard, more than one box of text. |
-| 0:15-1:00 | The first work, at the bridge's keystone in the shallows. | One click and the hands go on by themselves: the stone is the player's; level 1, the jingle, a skill point to spend now. | A level with nothing to spend. |
-| 1-5 min | The bridge mends; a tree is felled with the axe each pocket gives; the fire is built. | A tile changes, a sign carries the player's name, a purse: the price of one tool, in gold only. | A build that only opens a panel. |
+| 0:15-1:00 | The first work: the first tree is felled with the axe the pocket gives. | One click and the hands go on by themselves: the logs are the player's; level 1, the jingle, a skill point to spend now. | A level with nothing to spend. |
+| 1-5 min | The fire is built across the river from the felled tree. | A bell rings far off; a purse: the price of one tool, in gold only. The mist does not draw back: it stays over the valley, round her, until the valley's quests end (the owner, 21.12). | A build that only opens a panel. |
 | 5-8 min | The town: whom to help first, Maru or Pell; then Maru's coin; at dusk, the riddle. | A real choice: Maru pays with his old trowel, Pell with a recipe and coin, and Pell's shop says what each tool opens. Both plants are open from noon until dark, so neither order waits. From 19:00 the hill lantern lights the tile to dig. | A fetch with a counter and nothing to notice. |
 | 8-10 min | After dark, the broken arch at the edge of the ruins. | A way under the arch that rubble filled by day, to the threshold of the night ruins: a place that opens, the first sight of the expeditions (G36). | Something to fight or something that hunts (G35). |
 | Session end | A visible mark of the day. | The day summary: what was found, built, learned; one open door. | Stopping in the middle of nothing. |
@@ -81,7 +81,7 @@ and G10 are the ones `pnpm check` can test today (section 8).
   the count. "Bring 3 redberries" is a counter; "Maru remembers berries grew
   where the bells rang" is a question with the same three berries.
 - **G2 After the opening, no quest is repeat-the-verb.** The opening chain
-  (`core/fix-the-bridge`, `core/first-fire`, `core/into-town`) may teach a
+  (`core/first-fire`, `core/into-town`) may teach a
   verb by repetition. Every later quest has at least one beat that is not
   "do the verb N times": a find in a hinted place, a choice between two
   answers, a riddle read from the world, a timing twist, a trade-off. A `find`
@@ -335,7 +335,9 @@ The demo has no combat (G35); its danger is the hour, and what the player eats.
   The town and all ground at danger level 0 are safe at every hour, and a camp
   is safe while its fire burns, another player's only for a guest whose stay
   its owner approved: any of these is a safe place, or a safe area,
-  the one thing every rule below means (DECISIONS.md, 10.10). The fire eats
+  the one thing every rule below means (DECISIONS.md, 10.10). The whole camp
+  ring stays safe from hunting hazards. The flame itself can hurt on its own
+  tile (G32, the owner, 07.12). The fire eats
   wood through the night, more the deeper the area and none at danger level 0,
   where the opening's camp stands. Anywhere else outside the town a camp is a
   fire the player builds, no tent: it is a safe place while it burns, it is
@@ -372,6 +374,10 @@ The demo has no combat (G35); its danger is the hour, and what the player eats.
   any, and health lost before the hunt is food's to give back. A hunt that
   ends at dawn, in a fall or at the last bell gives nothing back (DECISIONS.md,
   16.10).
+  Standing on a fire's flame tile takes health gradually until the player
+  steps off or the flame expires into embers. The adjoining tiles, embers and
+  an out fire take none. Skipped time gives no flame exposure. Zero health
+  from a flame follows G33 (the owner, 07.12).
   Nothing drains it by the clock (G28): there is no hunger timer, eating is how
   the player heals, and cooking keeps its purpose. The bar is `player.hp`,
   its top `hp_cap` (DECISIONS.md, 26.10).
@@ -432,6 +438,10 @@ The demo has no combat (G35); its danger is the hour, and what the player eats.
   after the server and the presence relay. The start outfit carries no
   weapon (decision 42 of 22.10), and the road thieves of the boards entry
   wait for the fight.
+  **The one fight (the owner, 15.12): "the valley has one fight from the next
+  release, the axe against the wolf at night; the demo's other dangers stay
+  the hour and what the player eats."** `combat.enabled` is 1; the fight is a
+  client-local overlay on the night wolf, and a fight leaves no saved trace.
 
 - **G47 A watched road is a rule the eyes can read.** A predator that rounds
   after dark walks a closed loop at one pace, its place set by the clock; it

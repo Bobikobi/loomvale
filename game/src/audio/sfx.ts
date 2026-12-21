@@ -286,6 +286,52 @@ function tug(context: BaseAudioContext, out: AudioNode, at: number, detune: numb
   return 0.18;
 }
 
+/** A board uses the tug's low, filtered sawtooth with a short pitch slide. The
+ * nodes are prepared once so a gust crest only schedules parameter changes. */
+export class SignCreak {
+  private readonly oscillator: OscillatorNode;
+  private readonly filter: BiquadFilterNode;
+  private readonly envelope: GainNode;
+  private readonly panner: StereoPannerNode;
+
+  constructor(private readonly context: AudioContext, destination: AudioNode) {
+    this.oscillator = context.createOscillator();
+    this.oscillator.type = 'sawtooth';
+    this.oscillator.frequency.value = 0;
+    this.filter = context.createBiquadFilter();
+    this.filter.type = 'lowpass';
+    this.filter.frequency.value = 600;
+    this.envelope = context.createGain();
+    this.envelope.gain.value = 0;
+    this.panner = context.createStereoPanner();
+    this.oscillator.connect(this.filter).connect(this.envelope).connect(this.panner).connect(destination);
+    this.oscillator.start();
+  }
+
+  play(level: number, pan: number, cents: number): void {
+    const at = this.context.currentTime;
+    const pitch = this.oscillator.frequency;
+    const gain = this.envelope.gain;
+    this.panner.pan.value = pan;
+    this.oscillator.detune.value = cents;
+    pitch.setValueAtTime(140, at);
+    pitch.linearRampToValueAtTime(170, at + 0.045);
+    pitch.exponentialRampToValueAtTime(85, at + 0.18);
+    pitch.setValueAtTime(0, at + 0.181);
+    gain.setValueAtTime(0, at);
+    gain.linearRampToValueAtTime(0.08 * level, at + 0.025);
+    gain.linearRampToValueAtTime(0, at + 0.18);
+  }
+
+  destroy(): void {
+    this.oscillator.stop();
+    this.oscillator.disconnect();
+    this.filter.disconnect();
+    this.envelope.disconnect();
+    this.panner.disconnect();
+  }
+}
+
 function rustle(context: BaseAudioContext, out: AudioNode, at: number): number {
   const filter = context.createBiquadFilter();
   filter.type = 'bandpass';

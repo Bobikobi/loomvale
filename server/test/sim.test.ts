@@ -38,7 +38,6 @@ const SEEDS: Record<string, number> = {
 
 /** The quests the opening and the outing finish, whatever the draws gave (the tangle too, once it is open: public #944). */
 const DONE = [
-  'core/fix-the-bridge',
   'core/first-fire',
   'core/into-town',
   'core/three-fruits',

@@ -17,8 +17,8 @@ import { openingQuests } from './play';
 /** The ladder's shared rungs after the bridge, in the ladder's order (GAME_RULES.md section 2): the fire, the town, Maru or Pell, the coin, the arch. */
 export const LADDER_QUESTS: readonly string[] = ['core/first-fire', 'core/into-town', 'core/three-fruits', 'core/herbs-for-pell', 'core/a-coin-for-maru', 'core/the-night-arch'];
 
-/** The first mending, where every start meets the shared road. */
-const BRIDGE_QUEST = 'core/fix-the-bridge';
+/** The bridge, whole from the first frame: where every start meets the shared road, and where the road to the first fire begins. */
+const BRIDGE_SLOT = 'core/old-bridge';
 
 export interface Leg {
   /** where the leg starts: a wake tile, a slot, or the last place of the rung before */
@@ -181,13 +181,13 @@ function payOf(q: QuestDef): unknown {
 
 /**
  * The opening as the content stands: each wake pocket's leg (the wake tile, the pocket's ground picked up, its own
- * first task, the bridge, the bridge unmended) and each shared rung's leg (from its giver, or from the last place of
+ * first task, the bridge) and each shared rung's leg (from its giver, or from the last place of
  * the rung it follows, through its placed steps). A leg that cannot be walked has `steps` -1.
  */
 export function measureLock(b: Bundle): WorldLock {
   const legs: Record<string, Leg> = {};
-  const bridge = b.quests[BRIDGE_QUEST];
-  const bridgePlaces = bridge ? bridge.steps.flatMap((s) => stepPlaces(b, s)) : [];
+  const bridgeSlot = findSlot(b.map, BRIDGE_SLOT);
+  const bridgePlaces: Place[][] = bridgeSlot ? [[{ name: BRIDGE_SLOT, rect: bridgeSlot }]] : [];
   for (const p of Object.values(b.pockets).sort((x, y) => x.id.localeCompare(y.id))) {
     const ground = p.ground.map((g) =>
       Object.values(b.instances)
@@ -202,8 +202,7 @@ export function measureLock(b: Bundle): WorldLock {
     legs[p.id] = { from: `${p.id} wake [${p.wake.x}, ${p.wake.y}]`, to: w?.last.name ?? '-', steps: w?.steps ?? -1 };
   }
   const ends = new Map<string, Place>();
-  const bridgeEnd = bridgePlaces[bridgePlaces.length - 1]?.[0];
-  if (bridgeEnd) ends.set(BRIDGE_QUEST, bridgeEnd);
+  const bridgeEnd = bridgePlaces[0]?.[0];
   for (const id of LADDER_QUESTS) {
     const q = b.quests[id];
     if (!q) continue;
@@ -211,7 +210,8 @@ export function measureLock(b: Bundle): WorldLock {
     const giver = q.giver ? b.npcs[q.giver] : undefined;
     const giverSlot = giver ? findSlot(b.map, giver.place.slot) : undefined;
     const after = (q.requires ?? []).map((r) => ({ id: r, end: ends.get(r) })).find((r) => r.end);
-    const start: Place | undefined = giverSlot ? { name: giver!.place.slot, rect: giverSlot } : after?.end;
+    // the first fire has no giver and requires no quest: its road begins at the bridge every start has crossed
+    const start: Place | undefined = giverSlot ? { name: giver!.place.slot, rect: giverSlot } : after?.end ?? (id === 'core/first-fire' ? bridgeEnd : undefined);
     const placed = q.steps.flatMap((s) => stepPlaces(b, s));
     const w = start ? walkSteps(b, around(b, start.rect, restored, camp), placed, restored, camp) : undefined;
     if (w) ends.set(id, w.last);

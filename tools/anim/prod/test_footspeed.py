@@ -38,6 +38,25 @@ def frames_steps(steps, x0=10, width=6):
     return out
 
 
+def jog(step, stance=4, flights=2, x0=10, lift=5, width=6):
+    """A jog: `stance` poses with one planted sole `step` raw px further along x each pose (on the ground row), then `flights` poses in the air (the body `lift` rows up, a foot
+    ahead and a foot behind, neither on the ground), and the loop. The planted sole is what the gate must read; the foot in the air is not a planted foot."""
+    out = []
+    for i in range(stance):
+        a = np.zeros((128, 128, 4), np.uint8)
+        a[40:GROUND - 4, 60:70] = (200, 120, 60, 255)
+        x = x0 + int(round(i * step))
+        a[GROUND - 4:GROUND + 1, x:x + width] = (90, 60, 40, 255)
+        out.append(a)
+    for j in range(flights):
+        a = np.zeros((128, 128, 4), np.uint8)
+        a[40 - lift:GROUND - 4 - lift, 60:70] = (200, 120, 60, 255)
+        for x in (30 + 4 * j, 90 - 4 * j):
+            a[GROUND - 4 - lift:GROUND + 1 - lift, x:x + width] = (90, 60, 40, 255)
+        out.append(a)
+    return out
+
+
 class FootSpeedTest(unittest.TestCase):
     def test_a_foot_that_slides_twelve_px_a_pose_measures_twelve(self):
         m = footspeed.measure(frames(12), fit=1.0, scale=1.0)
@@ -106,18 +125,19 @@ class FootSpeedTest(unittest.TestCase):
         self.assertIn("median", info["why"])
 
     def test_the_steps_are_counted_at_the_games_figure_not_the_sheets_fit(self):
-        # raw 10 px at the human left fit 0.719 is 7.2 art px, on the sheet and at the game's 67 px figure alike (the walk needs 5.9); a smaller painted figure would count less
-        fr = frames(10)
+        # raw 14 px at the human left fit 0.719 is 10.1 art px on the sheet and 7.5 at the game's 50 px figure (the walk needs 5.9); raw 10 px is 7.2 on the sheet but 5.4 at 50, which fails
+        fr = frames(14)
         verdict, info = footspeed.gate_g(fr, fit=0.719)
         self.assertEqual(verdict, "PASS")
-        self.assertAlmostEqual(info["art"], 10 * 0.719 * footspeed.GAME_SCALE, places=1)
-        self.assertEqual(footspeed.gate_g(fr, fit=0.719, scale=50 / 67)[0], "FAIL")
+        self.assertAlmostEqual(info["art"], 14 * 0.719 * footspeed.GAME_SCALE, places=1)
+        self.assertEqual(footspeed.gate_g(frames(10), fit=0.719)[0], "FAIL")
+        self.assertEqual(footspeed.gate_g(frames(10), fit=0.719, scale=1.0)[0], "PASS")
 
     def test_the_game_scale_is_the_figures_painted_height_over_the_drawn_one(self):
         src = (Path(__file__).resolve().parents[3] / "game" / "src" / "contact.ts").read_text()
         self.assertIn(f"FIGURE_ART_H = {footspeed.FIGURE_ART_H};", src)
-        self.assertIn(f"FIGURE_DRAWN_ART_H = {footspeed.FIGURE_DRAWN_ART_H};", src)
-        self.assertAlmostEqual(footspeed.GAME_SCALE, 1.0)
+        self.assertIn(f"FIGURE_NATIVE_ART_H = {footspeed.FIGURE_NATIVE_ART_H};", src)
+        self.assertAlmostEqual(footspeed.GAME_SCALE, 50 / 67)
 
     def test_the_paces_are_the_games_from_params_json_and_the_walk_is_the_light_step(self):
         """Mended 5.12 (manager): the gate hardcoded 337 px/s (walk_step_ms 190, long gone); the empty-handed walk is `load.light_step_ms` (364), the run its half, the sneak its double."""
@@ -145,6 +165,47 @@ class FootSpeedTest(unittest.TestCase):
     def test_the_pose_ceiling_is_the_games(self):
         game = (Path(__file__).resolve().parents[3] / "game" / "src" / "work.ts").read_text()
         self.assertIn(f"POSES_PER_S_MAX = {footspeed.POSES_PER_S_MAX};", game)
+
+    # 16.12 (the side-walk study, #1413): a jog whose planted sole moves exactly 7 px a pose failed (g) only because its flight poses were read as planted feet
+    def test_a_jog_with_a_flight_phase_is_judged_on_its_planted_sole_alone(self):
+        fr = jog(7)
+        m = footspeed.measure(fr, fit=1.0, scale=1.0)
+        self.assertEqual(m["steps"], [7.0, 7.0, 7.0])
+        verdict, info = footspeed.gate_g(fr, fit=1.0, scale=1.0)
+        self.assertEqual((verdict, info["why"]), ("PASS", []))
+        self.assertEqual(info["spread"], 1.0)
+
+    def test_a_jog_whose_planted_sole_slides_short_still_fails(self):
+        verdict, info = footspeed.gate_g(jog(3), fit=1.0, scale=1.0)
+        self.assertEqual(verdict, "FAIL")
+        self.assertIn("median", info["why"])
+        self.assertEqual(info["steps"], [3.0, 3.0, 3.0])
+
+    def test_a_jog_whose_planted_sole_slides_unevenly_still_fails_on_spread(self):
+        fr = jog(7)
+        for i, x in enumerate((10, 16, 30, 36)):           # the planted sole at 10, 16, 30, 36: steps 6, 14, 6
+            a = np.zeros((128, 128, 4), np.uint8)
+            a[40:GROUND - 4, 60:70] = (200, 120, 60, 255)
+            a[GROUND - 4:GROUND + 1, x:x + 6] = (90, 60, 40, 255)
+            fr[i] = a
+        verdict, info = footspeed.gate_g(fr, fit=1.0, scale=1.0)
+        self.assertEqual(verdict, "FAIL")
+        self.assertEqual(info["why"], ["spread"])
+
+    def test_one_low_pose_is_a_bob_not_a_flight_and_the_walk_is_read_as_before(self):
+        fr = frames_steps([6, 7, 6, 7, 6, 7, 6, 7])
+        a = np.zeros((128, 128, 4), np.uint8)               # one pose with the whole body 4 rows up
+        a[36:GROUND - 8, 60:70] = (200, 120, 60, 255)
+        a[GROUND - 8:GROUND - 3, 40:46] = (90, 60, 40, 255)
+        fr[4] = a
+        self.assertEqual(footspeed.grounded(fr)[1], False)
+        self.assertEqual(footspeed.gate_g(fr, fit=1.0, scale=1.0)[1]["air"], [])
+
+    def test_the_frames_taken_as_air_are_named_in_the_result(self):
+        self.assertEqual(footspeed.gate_g(jog(7), fit=1.0, scale=1.0)[1]["air"], [4, 5])
+
+    def test_a_walk_that_never_leaves_the_ground_is_read_as_before(self):
+        self.assertEqual(footspeed.measure(frames_steps([6, 7, 6, 7]), fit=1.0, scale=1.0)["steps"], [6.0, 6.0, 7.0, 7.0, 26.0])   # the loop's wrap counts, as ever
 
 
 if __name__ == "__main__":

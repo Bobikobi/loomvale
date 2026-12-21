@@ -10,16 +10,24 @@ vi.mock('phaser', () => {
   return new Proxy({ default: any } as Record<string | symbol, unknown>, { get: (t, k) => (k === 'then' ? undefined : (t[k] ?? any)), has: () => true });
 });
 
-const { PaintedAir, COVER_LATTICE_ART_PX, COVER_KEPT_FRAMES } = await import('../src/painted-air');
+const { PaintedAir, COVER_LATTICE_ART_PX, COVER_KEPT_FRAMES, BODY_KEPT_MS } = await import('../src/painted-air');
 const { GLINT } = await import('../src/air-core');
 
 function fakeImage() {
   const img = {
     visible: true,
     setTint: () => img,
-    setPosition: () => img,
-    setScale: () => img,
-    setAlpha: () => img,
+    setFrame: (f: number) => ((img.frame = f), img),
+    setFlipX: () => img,
+    frame: -1,
+    width: 24,
+    scaleX: 1,
+    x: 0,
+    y: 0,
+    setPosition: (x: number, y: number) => ((img.x = x), (img.y = y), img),
+    setScale: (sx: number) => ((img.scaleX = sx), img),
+    alpha: 1,
+    setAlpha: (a: number) => ((img.alpha = a), img),
     setDepth: () => img,
     setBlendMode: () => img,
     destroy: () => undefined,
@@ -53,10 +61,10 @@ function air(covered: (x: number, y: number) => boolean, list: unknown[] = []) {
 /** a glint's own look (lit, so it asks), with the flight set by the test */
 const speck = (vx: number) => ({ ...GLINT, life: [1_000_000, 1_000_000] as const, vx: [vx, vx] as const, vy: [0, 0] as const, spread: [0, 0] as const, alpha: [1, 1] });
 
-/** `frames` steps of the game at 60 a second */
-function run({ air: a, scene }: ReturnType<typeof air>, spec: ReturnType<typeof speck>, frames: number, cap = 1): void {
+/** `frames` steps of the game at 60 a second (or at `fps`) */
+function run({ air: a, scene }: ReturnType<typeof air>, spec: ReturnType<typeof speck>, frames: number, cap = 1, fps = 60): void {
   for (let n = 0; n < frames; n++) {
-    scene.time.now += 1000 / 60;
+    scene.time.now += 1000 / fps;
     a.step({
       time: scene.time.now,
       view: scene.cameras.main.worldView,
@@ -130,6 +138,21 @@ describe('what covers a lit speck', () => {
     expect([mine.visible, covered.mock.calls.length]).toEqual([true, 5]);
   });
 
+  test('keeps an answer with a body over the point for half a second of the clock, at 30 frames a second as at 60', () => {
+    const asks = (fps: number): number => {
+      const covered = vi.fn(() => false);
+      const a = air(covered, [body(50, 55)]);
+      // 3 s of the game with the body standing over the speck's point
+      run(a, speck(0), fps * 3, 1, fps);
+      return covered.mock.calls.length;
+    };
+    const sixty = asks(60);
+    // asked afresh about every BODY_KEPT_MS: about 6 times in 3 s, however many frames a second
+    expect(sixty).toBeGreaterThanOrEqual(Math.floor(3000 / BODY_KEPT_MS));
+    expect(sixty).toBeLessThanOrEqual(Math.ceil(3000 / BODY_KEPT_MS) + 1);
+    expect(asks(30)).toBe(sixty);
+  });
+
   test('passes over a sprite whose frame is gone with its texture, which throws when asked its size', () => {
     const gone = {
       ...body(50, 55),
@@ -142,5 +165,105 @@ describe('what covers a lit speck', () => {
     const a = air(covered, [gone]);
     run(a, speck(0), 40);
     expect(covered.mock.calls.length).toBe(4);
+  });
+});
+
+describe('the bodies: leaves over the grove, butterflies over the meadow by day', () => {
+  const zone = (count: number) => ({ count, pick: () => [40.3, 30.7] as const });
+  /** `ms` of the game at 60 a second with these zones; returns the images made */
+  function fly(zones: { meadow: ReturnType<typeof zone>; grove: ReturnType<typeof zone> }, night: boolean, ms: number, wet = 0) {
+    const covered = vi.fn(() => false);
+    const a = air(covered);
+    for (let t = 0; t < ms; t += 1000 / 60) {
+      a.scene.time.now = t;
+      a.air.step({ time: t, view: a.scene.cameras.main.worldView, night, darkness: night ? 1 : 0, sources: [], zones, wet });
+    }
+    return { ...a, covered };
+  }
+  const shown = (a: ReturnType<typeof fly>) => a.images.filter((i) => i.visible && i.frame >= 0);
+
+  test('are born over their zone by day, drawn on the art grid, and never ask what covers them', () => {
+    const a = fly({ meadow: zone(5), grove: zone(5) }, false, 4000);
+    expect(shown(a).length).toBeGreaterThan(0);
+    expect(a.covered).not.toHaveBeenCalled();
+  });
+
+  test('move free of the art grid: a body\'s place is not rounded to a whole art px (the owner, 15.12)', () => {
+    const a = fly({ meadow: zone(5), grove: zone(5) }, false, 4000);
+    const off = shown(a).filter((i) => Math.abs(i.x * 4 - Math.round(i.x * 4)) > 0.05 || Math.abs(i.y * 4 - Math.round(i.y * 4)) > 0.05);
+    expect(off.length).toBeGreaterThan(0);
+  });
+
+  test('a butterfly flies by day only, a leaf at night too', () => {
+    const day = fly({ meadow: zone(5), grove: zone(0) }, false, 4000);
+    const night = fly({ meadow: zone(5), grove: zone(0) }, true, 4000);
+    expect(shown(day).length).toBeGreaterThan(0);
+    expect(shown(night).length).toBe(0);
+    const leaves = fly({ meadow: zone(0), grove: zone(5) }, true, 4000);
+    expect(shown(leaves).length).toBeGreaterThan(0);
+  });
+
+  test('a butterfly rests in the rain (none is born past half the rain, as pollen and fireflies), a leaf falls on', () => {
+    expect(shown(fly({ meadow: zone(5), grove: zone(0) }, false, 4000, 0.6)).length).toBe(0);
+    expect(shown(fly({ meadow: zone(0), grove: zone(5) }, false, 4000, 0.6)).length).toBeGreaterThan(0);
+    expect(shown(fly({ meadow: zone(5), grove: zone(0) }, false, 4000, 0)).length).toBeGreaterThan(0);
+  });
+
+  test('a butterfly already flying fades with the rain', () => {
+    const a = fly({ meadow: zone(5), grove: zone(0) }, false, 4000, 0);
+    const t = 4000;
+    a.air.step({ time: t, view: a.scene.cameras.main.worldView, night: false, darkness: 0, sources: [], zones: { meadow: zone(5), grove: zone(0) }, wet: 0.4 });
+    const top = Math.max(0, ...shown(a).map((i) => i.alpha));
+    expect(top).toBeGreaterThan(0);
+    expect(top).toBeLessThanOrEqual(0.6 + 1e-9);
+  });
+
+  test('a wing-beat narrows a butterfly to whole art px only', () => {
+    const a = fly({ meadow: zone(5), grove: zone(0) }, false, 6000);
+    const widths = new Set<number>();
+    for (const i of a.images) widths.add(Math.round(i.scaleX * 4 * 24 * 1e6) / 1e6);
+    expect(widths.size).toBeGreaterThan(1);
+    for (const w of widths) expect(w).toBeCloseTo(Math.round(w), 5);
+  });
+
+  test('with no zones (motion off) what still flies is hidden at once', () => {
+    const a = fly({ meadow: zone(5), grove: zone(5) }, false, 3000);
+    expect(shown(a).length).toBeGreaterThan(0);
+    a.air.step({ time: 3100, view: a.scene.cameras.main.worldView, night: false, darkness: 0, sources: [] });
+    expect(shown(a).length).toBe(0);
+  });
+
+  test('nothing is born where the land has no tiles of the kind, or no zones at all', () => {
+    expect(shown(fly({ meadow: zone(0), grove: zone(0) }, false, 4000)).length).toBe(0);
+    const a = air(vi.fn(() => false));
+    for (let t = 0; t < 3000; t += 100) a.air.step({ time: t, view: a.scene.cameras.main.worldView, night: false, darkness: 0, sources: [] });
+    expect(shown(a as never).length).toBe(0);
+  });
+});
+
+describe('pollen and fireflies in the rain', () => {
+  function drift(night: boolean, wet: number, ms: number) {
+    const a = air(() => false);
+    for (let t = 0; t < ms; t += 100) a.air.step({ time: t, view: a.scene.cameras.main.worldView, night, darkness: night ? 1 : 0, sources: [], wet });
+    return a.images;
+  }
+
+  test('they are born by day (motes) and at night (fireflies) on a dry day, and none is born once it rains past half', () => {
+    for (const night of [false, true]) {
+      expect(drift(night, 0, 20_000).length).toBeGreaterThan(0);
+      expect(drift(night, 0.6, 20_000).length).toBe(0);
+    }
+  });
+
+  test('what is in the air fades with the rain: a speck is as faint as the air is dry', () => {
+    const dry = drift(false, 0, 20_000).filter((i) => i.visible);
+    expect(dry.length).toBeGreaterThan(0);
+    const top = (xs: ReturnType<typeof fakeImage>[]) => Math.max(0, ...xs.map((i) => i.alpha));
+    const a = air(() => false);
+    for (let t = 0; t < 20_000; t += 100) a.air.step({ time: t, view: a.scene.cameras.main.worldView, night: false, darkness: 0, sources: [], wet: 0 });
+    for (let t = 20_000; t < 20_200; t += 100) a.air.step({ time: t, view: a.scene.cameras.main.worldView, night: false, darkness: 0, sources: [], wet: 0.5 });
+    const half = top(a.images.filter((i) => i.visible));
+    expect(half).toBeGreaterThan(0);
+    expect(half).toBeLessThan(top(dry) * 0.6);
   });
 });

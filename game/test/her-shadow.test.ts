@@ -2,6 +2,8 @@ import { describe, expect, it } from 'vitest';
 import { HER_SHADOW, SHARE_STEPS, composeShadows, herSuns } from '../src/her-shadow';
 import { FALLOFF, type Mask, bandOf, maskOfAlpha, shadowOf } from '../src/cast';
 import { SQUASH } from '../src/ring';
+import { sunKey } from '../src/cast';
+import { CASTER_LIGHT, HELD_FLAME, HELD_TORCH, heldLight, heldTorchAt, heldTorchOut } from '../src/light';
 
 const torch = (x: number, y: number, extra = {}) => ({ x, y, radius: 128, strength: 1, ...extra });
 
@@ -27,6 +29,46 @@ describe('her shadows by night', () => {
   it('the light she holds casts nothing, and nothing casts by day', () => {
     expect(herSuns(110, 100, [torch(100, 100, { held: true })], 1)).toEqual([]);
     expect(herSuns(110, 100, [torch(100, 100)], 0)).toEqual([]);
+  });
+  it('of the lights she holds only the torch casts her shadow, away from the hand, whatever the sprite anchor says', () => {
+    // she faces down: her right hand is on the screen's left, so her shadow runs to the right; up: to the left; sideways the torch is on the camera's side, so it runs up and back
+    for (const facing of ['down', 'up', 'left', 'right'] as const) {
+      const held = { ...heldLight(true, facing, 100, 100, 4), kind: 'torch' as const, radius: 128, strength: 1 };
+      // the point the caster's list gives is the sprite's own anchor, a few px off her sole: it must not turn the shadow
+      const [sun] = herSuns(103, 97, [held], 1);
+      expect(sun).toBeDefined();
+      // away from the hand, within the half step a sixteenth of a turn rounds to
+      const [ox, oy] = heldTorchOut(facing);
+      const err = Math.abs((((Math.atan2(sun!.sy, sun!.sx) - Math.atan2(-oy, -ox)) * 180) / Math.PI + 540) % 360 - 180);
+      expect(err).toBeLessThanOrEqual(11.25);
+      expect(sun!.length).toBe(HELD_TORCH.shadow);
+    }
+    const lantern = { ...heldLight(false, 'down', 100, 100, 4), kind: 'lantern' as const, radius: 128, strength: 1 };
+    expect(herSuns(100, 100, [lantern], 1)).toEqual([]);
+  });
+  it('every other standing thing casts from either light she holds, from the height of that flame', () => {
+    for (const torchHeld of [true, false]) {
+      const held = { ...heldLight(torchHeld, 'down', 100, 100, 4), kind: torchHeld ? ('torch' as const) : ('lantern' as const), radius: 128, strength: 1 };
+      expect(held.hand.high).toBe(torchHeld ? heldTorchAt('down').high : CASTER_LIGHT.heldHigh);
+      // 8 world px east of the flame's foot, and lower than the flame: thrown d / (high - height) heights
+      const [sun] = herSuns(held.x + 8, held.y, [held], 1, 4);
+      expect(sun).toBeDefined();
+      expect(sun!.sx).toBeGreaterThan(0);
+      expect(sun!.sy).toBeCloseTo(0);
+      expect(sun!.length).toBeCloseTo(8 / (held.hand.high / 4 - 4), 1);
+    }
+  });
+  it('the torch stands where its flame is drawn, one place a race and view, on the pool grid', () => {
+    const { side, forward } = HELD_TORCH;
+    const h = HELD_FLAME['human']!;
+    expect(heldTorchOut('down')).toEqual([h.front.out, forward * SQUASH]);
+    expect(heldTorchOut('left')).toEqual([h.left.out, side * SQUASH]);
+    expect(heldTorchOut('right')).toEqual([0 - h.left.out, side * SQUASH]);
+    expect(heldTorchOut('up')).toEqual([h.back.out, 0 - forward * SQUASH]);
+    expect(heldTorchAt('down').high).toBeCloseTo(h.front.up + forward * SQUASH, 1);
+    expect(heldTorchAt('down', 'elf').high).toBeGreaterThan(heldTorchAt('down').high);
+    expect(heldLight(true, 'down', 100, 100, 4)).toMatchObject({ x: Math.round((100 + h.front.out / 4) * 4) / 4, y: 100 + (forward * SQUASH) / 4 });
+    expect(heldLight(false, 'down', 100, 100, 4)).toMatchObject({ x: 100, y: 100 });
   });
   it('two lights cast two shadows, each fainter than it is alone, and no more than two', () => {
     const alone = herSuns(110, 100, [torch(100, 100)], 1)[0]!;
@@ -200,3 +242,58 @@ describe('her shadows by night', () => {
     expect(shadowOf(mask, sun).spans).toEqual(shadowOf(mask, { ...sun, thick: 0 }).spans);
   });
 });
+
+describe('her torch shadow under free motion (fix/free-motion: her place at the device pixel)', () => {
+  const unit = 0.25;
+  const deviceAt = (art: number, zoom: number) => Math.round(art * unit * zoom) / zoom;
+  /** how often the turn and share of her own torch shadow change over a walk of 64 start phases, her body at whole art px or at the device pixel */
+  function flips(free: boolean, zoom: number, facing: 'up' | 'down' | 'right'): { changes: number; frames: number } {
+    let changes = 0;
+    let frames = 0;
+    for (let phase = 0; phase < 64; phase++) {
+      let last = '';
+      for (let t = 0; t < 3000; t += 1000 / 60) {
+        frames++;
+        const along = 100 + phase / 8 + (t / 1000) * (64 / 0.364);
+        const across = (facing === 'right' ? 40 : 100) + phase * 0.37 / 8 * 8;
+        const [bx, by] = facing === 'right' ? [along, across] : [across, along];
+        const px = free ? deviceAt(bx, zoom) : Math.round(bx) * unit;
+        const py = free ? deviceAt(by, zoom) : Math.round(by) * unit;
+        const l = heldLight(true, facing, px + 0.1, py + 1.3, 4, 'human');
+        const suns = herSuns(px, py, [{ x: l.x, y: l.y, radius: 125, strength: 1, held: true, kind: 'torch', hand: l.hand, seed: 0 }] as never, 1);
+        const key = suns.map((q) => `${sunKey(q)}:${q.alpha}`).join('+');
+        if (key !== last) {
+          changes++;
+          last = key;
+        }
+      }
+    }
+    return { changes, frames };
+  }
+
+  it('turns no more often with her body at the device pixel than at the art pixel, walking up, down or sideways', () => {
+    for (const zoom of [3, 12]) for (const facing of ['up', 'down', 'right'] as const) {
+      const art = flips(false, zoom, facing);
+      const free = flips(true, zoom, facing);
+      // 64 = the first frame of each of the 64 walks; the walk itself holds one turn (it measured 6226 of 11584 frames facing up at zoom 3 before the sole was taken from the light's place)
+      expect(free.changes, `${facing} zoom ${zoom}`).toBeLessThanOrEqual(art.changes + 64);
+      expect(free.changes).toBeLessThan(free.frames / 20);
+    }
+  });
+
+  it("her sole as the light was laid stands on the light's place less the flame's offset, whatever her sub-pixel place", () => {
+    const [ox, oy] = heldTorchAt('up').out;
+    for (const dx of [0, 0.05, 0.1, 0.2]) {
+      const l = heldLight(true, 'up', 25 + dx, 26.3 + dx, 4, 'human');
+      expect(l.hand.sole[0]).toBeCloseTo(l.x - ox / 4, 9);
+      expect(l.hand.sole[1]).toBeCloseTo(l.y - oy / 4, 9);
+    }
+  });
+});
+  it('the race as the world holds it (core/elf) takes its own flame place, as the bare name does', () => {
+    for (const race of ['elf', 'skeleton']) {
+      for (const facing of ['down', 'up', 'left', 'right'] as const) expect(heldTorchAt(facing, `core/${race}`)).toEqual(heldTorchAt(facing, race));
+    }
+    expect(heldTorchAt('down', 'core/elf')).not.toEqual(heldTorchAt('down', 'human'));
+  });
+

@@ -1,11 +1,13 @@
 import { afterEach, beforeAll, describe, expect, test, vi } from 'vitest';
-import { appearSlots, appears, dayOf, gaitStepMs, hpCap, jumpTargets, levelAt, skyAt, makeWalkable, stepRuleFor, newState, npcTile, salePrice, serialize, step, type Bundle, type Gait, type State, type Tile } from '@game/kernel';
+import { KERNEL_VERSION, appearSlots, appears, dayOf, gaitStepMs, hpCap, jumpTargets, levelAt, skyAt, makeWalkable, stepRuleFor, newState, npcTile, salePrice, serialize, step, type Bundle, type Gait, type GameEvent, type State, type Tile } from '@game/kernel';
+import { readFileSync } from 'node:fs';
 import type { IncomingMessage, Server } from 'node:http';
 
 import { createGameApi, createPlayerRecord, isAction, listen, replayAccount, type Books, type PlayerRecord, type PlayerStore } from '../src';
 import { newerKernel } from '../src/api';
 import { applyStatePatch, publicState } from '../src/patch';
 import { bfsNear, bfsToTile, loadPixelBundle } from '../../tools/test/helpers/world.js';
+import { type Open, Walker, canEnter } from '../../game/src/walking';
 
 const PLAYER = 'player-1';
 let bundle: Bundle;
@@ -276,7 +278,7 @@ describe('Stage 2a server protocol', () => {
     const state = started();
     state.player.attrs.might = 100;
     state.player.restored = ['core/old-bridge'];
-    state.player.quests['core/fix-the-bridge'] = 'done';
+    state.player.quests['core/first-fire'] = 'done';
     const item = Object.keys(bundle.items).sort().find((id) => {
       const probe = structuredClone(state);
       probe.player.bag[id] = 1;
@@ -600,6 +602,114 @@ describe('a 409 says why in a code as well as in words', () => {
   });
 });
 
+describe('round-foot slide reports over /moves', () => {
+  const DUSK = 400_000;
+  const start: Tile = [4, 4];
+  const trunk = { x: 320, y: 311, r: 9 };
+
+  function slideWorld(closed = false): Bundle {
+    const world = structuredClone(bundle);
+    world.instances = {};
+    world.npcs = {};
+    world.restores = {};
+    world.map = {
+      ...world.map,
+      width: 9,
+      height: 9,
+      ground: Array<string>(9).fill('.........'),
+      levels: closed ? Array<string>(9).fill('000001111') : undefined,
+      slots: [],
+      regions: [5, 6].map((x) => ({ id: `arrival-${x}`, x, y: 4, w: 1, h: 1 })),
+      props: [5, 6].map((x) => ({
+        id: `test/trap-${x}`, x, y: 4, w: 1, h: 1, solid: false,
+        sprite: 'core/base-kit:props/standing_stone', hazard: { kind: 'trap', window: ['night'] },
+      })),
+    };
+    return world;
+  }
+
+  function walkerReports(world: Bundle, state: State) {
+    const walker = new Walker();
+    walker.place(start);
+    walker.y = trunk.y - 6;
+    const session = { pos: start, tick: state.tick, state };
+    const walkable = makeWalkable(world, true);
+    const open: Open = (x, y, from) => canEnter(world, walkable, new Map(), session, x, y, from, true);
+    const reports: { kind: 'move'; at: Tile; tick: number; gait: Gait }[] = [];
+    let tick = state.tick;
+    for (const gait of ['walk', 'run', 'sneak'] as const) {
+      const stepMs = gaitStepMs(world, state, gait);
+      // Each gait is held until its next tile report. The first leg grazes the trunk.
+      const count = reports.length;
+      for (let i = 0; i < 120 && reports.length === count; i++) {
+        tick += 16;
+        for (const at of walker.frame([1, 0], 16, stepMs, open, [trunk])) reports.push({ kind: 'move', at, tick, gait });
+      }
+    }
+    return { walker, reports, tick };
+  }
+
+  function slideState(): State {
+    const state = started();
+    state.tick = DUSK;
+    state.player.at = start;
+    state.player.movedAt = DUSK;
+    return state;
+  }
+
+  test('replays accepted slide tiles, ticks and gaits with the same arrivals and hazards', async () => {
+    const world = slideWorld();
+    const state = slideState();
+    const { walker, reports, tick } = walkerReports(world, state);
+    expect(walker.y).toBeLessThan(trunk.y - 6);
+    expect(reports.map(({ at, gait }) => [at, gait])).toEqual([[[5, 4], 'walk'], [[6, 4], 'run'], [[7, 4], 'sneak']]);
+
+    let local = state;
+    const expected: GameEvent[] = [];
+    for (const report of reports) {
+      const result = step(world, local, { t: 'move', at: report.at, gait: report.gait }, report.tick);
+      if (!result.ok) throw new Error(result.error);
+      expected.push(...result.events);
+      local = result.state;
+    }
+    expect(expected.filter(({ e }) => e === 'hurt' || e === 'place')).toMatchObject([
+      { e: 'hurt', id: 'test/trap-5' }, { e: 'place', id: `${world.map.id}/arrival-5` },
+      { e: 'hurt', id: 'test/trap-6' }, { e: 'place', id: `${world.map.id}/arrival-6` },
+    ]);
+
+    const { base, store, clock } = await api(state, 1_000_000, world);
+    clock.now += tick - state.tick;
+    const response = await post(base, '/moves', { version: 1, moves: reports });
+    expect(response.status, await response.clone().text()).toBe(200);
+    const reply = await response.json() as { events: GameEvent[]; patch: Parameters<typeof applyStatePatch>[1]; version: number };
+    expect(reply.events).toEqual(expected);
+    expect(reply.version).toBe(2);
+    expect(applyStatePatch(publicState(state), reply.patch).player.at).toEqual(walker.tile());
+    expect(serialize(store.record.state)).toBe(serialize(local));
+    expect(store.actionLog[0]?.books.action).toEqual({ kind: 'moves', moves: reports });
+  });
+
+  test.each([{ closed: true, reason: 'refused' }, { closed: false, reason: 'walk-credit' }])('the control still returns $reason', async ({ closed, reason }) => {
+    const state = slideState();
+    const { reports } = walkerReports(slideWorld(), state);
+    const world = slideWorld(closed);
+    if (closed) expect(walkerReports(world, state).reports).toEqual([]);
+    const { base, store, clock } = await api(state, 1_000_000, world);
+    const report = reports[0]!;
+    if (!closed) {
+      const pace = gaitStepMs(world, state, report.gait);
+      store.record.movementCreditMs = pace - (report.tick - state.tick) - 1;
+      expect(store.record.movementCreditMs).toBeGreaterThanOrEqual(0);
+    }
+    clock.now += report.tick - state.tick;
+    const response = await post(base, '/moves', { version: 1, moves: [report] });
+    expect(response.status, await response.clone().text()).toBe(409);
+    expect(await response.json()).toMatchObject({ reason });
+    expect(store.record.state.player.at).toEqual(start);
+    expect(store.actionLog).toEqual([]);
+  });
+});
+
 describe('the move carries its gait to the server (DECISIONS 2026-10-29, the gaits)', () => {
   // the night round of kernel/test/stealth.test.ts: at dusk the wolf stands on [8, 22] and looks east
   const DUSK = 400_000;
@@ -779,6 +889,29 @@ describe('a state stored under older content (a new image of the server)', () =>
     const walked = await post(base, '/moves', { version: 2, moves: [move(neighbour(store.record.state), tick)] });
     expect(walked.status).toBe(200);
     expect(store.record.version).toBe(3);
+  });
+
+  // a real save the server wrote on kernel 0.52.0 (the bag in old cells, 4 x 3); a live account on v0.1.21 reads as kernel 0.51.0
+  test.each(['0.52.0', '0.51.0'])('a save from kernel %s has its bag layout doubled on the first read, once only (small cells, 2026-12-19)', async (kernel) => {
+    const real = JSON.parse(readFileSync(new URL('../../kernel/test/fixtures/save-kernel-0.52.0-explorer.json', import.meta.url), 'utf8')) as State;
+    const oldLayout = structuredClone(real.player.layout)!;
+    expect(oldLayout.length).toBeGreaterThan(3);
+    real.kernel = kernel;
+    real.content = 'an-older-world';
+    const { base, store } = await api(real);
+    const first = (await (await fetch(`${base}/state`, { headers: { authorization: 'Bearer test' } })).json()) as { state: State };
+    expect(first.state.kernel).toBe(KERNEL_VERSION);
+    expect(first.state.player.layout).toEqual(oldLayout.map((e) => ({ ...e, at: [e.at[0] * 2, e.at[1] * 2] })));
+    expect(store.actionLog).toHaveLength(1);
+    // the row is the crossing the proof restarts from: both kernels and the state the server held then, without the secret seed
+    const row = store.actionLog[0]!.books.action as { kind: string; fromKernel: string; toKernel: string; state: State };
+    expect(row).toMatchObject({ kind: 'adapt', fromKernel: kernel, toKernel: KERNEL_VERSION });
+    expect(row.state).not.toHaveProperty('seed');
+    expect(row.state.player.layout).toEqual(first.state.player.layout);
+    // the second read finds today's content and kernel: nothing is doubled again
+    const second = (await (await fetch(`${base}/state`, { headers: { authorization: 'Bearer test' } })).json()) as { state: State };
+    expect(second.state.player.layout).toEqual(first.state.player.layout);
+    expect(store.actionLog).toHaveLength(1);
   });
 
   test('a request that names the version before the adapt is told to read the state again', async () => {

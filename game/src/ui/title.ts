@@ -1,6 +1,6 @@
 /** The title screen and the choice of character. */
 import { app, joinRemote } from '../app';
-import { GAME_TITLE } from '../config';
+import { GAME_TITLE, RICH } from '../config';
 import { WireGap, WireRefusal, type RemoteSession } from '../remote';
 import { Session, debugSeed } from '../session';
 import type { GameSession } from '../session-surface';
@@ -8,8 +8,8 @@ import { ATTRIBUTE_LABEL, ATTRIBUTE_TEXT } from '../text';
 import { say } from './dialog';
 import { gameServer, offerSignup } from './signup';
 import { landscapeOnFirstStart, releaseLandscape, requestLandscape } from './orient';
-import { standingFrame } from '../work';
-import { button, h, sprite } from './dom';
+import { raceFigure, raceRestLoop } from '../figure-base';
+import { button, h, playSprite, sprite } from './dom';
 import type { UI } from './ui';
 import './race-body.css';
 
@@ -228,7 +228,12 @@ export function showTitle(ui: UI, kitFeet = false): Promise<void> {
       const drawCards = () =>
         cards.replaceChildren(
           ...races.map(([id, st]) => {
-            const spr = look === 1 && st.sprite_alt ? st.sprite_alt : st.sprite;
+            // the figure the valley spawns for this race and look, by the world's own rule (`raceFigure`): the window shows what she will be
+            const fig = raceFigure(b, id, look, kitFeet, window.location.search);
+            // and what she does there: the valley's idle on the card, at the sheet's pace (still when motion is off)
+            const rest = RICH.motion ? raceRestLoop(b, id, look, kitFeet, window.location.search) : undefined;
+            const face = sprite(b, fig.ref, 3, fig.frame);
+            if (rest) playSprite(b, face, rest, 3);
             return h(
               'button',
               {
@@ -237,7 +242,7 @@ export function showTitle(ui: UI, kitFeet = false): Promise<void> {
                 'data-race': id,
                 onclick: () => ((picked = id), drawToggle(), drawCards()),
               },
-              sprite(b, spr, 3, standingFrame(spr ? b.sprites[spr] : undefined, 1)),
+              face,
               h('b', null, st.name),
               h('p', null, st.about),
               h(
@@ -317,8 +322,7 @@ export function showTitle(ui: UI, kitFeet = false): Promise<void> {
 async function intro(ui: UI, lines: string[] | undefined): Promise<void> {
   const waking = lines ?? [
     'You wake up in the tall grass beside a river. The sun stands high.',
-    'Across the water, smoke rises over a town. The old bridge between is broken.',
-    'Its keystone lies in the shallows by the bridge, and the bridge can be mended.',
+    'Across the water, smoke rises over a town. An old bridge leads there.',
   ];
   // two lines or fewer are one box and one tap (OPENING_REVIEW criterion 7); a longer start keeps paging
   await say(ui, null, waking, [], { page: waking.length <= 2 });

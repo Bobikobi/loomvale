@@ -17,7 +17,7 @@ beforeAll(() => {
   const r = step(base, newState(base, 7), { t: 'start', starter: 'core/forager', name: 'Tester' }, 0);
   if (!r.ok) throw new Error(r.error);
   s = r.state;
-  s.player.quests['core/fix-the-bridge'] = 'done';
+  s.player.quests['core/into-town'] = 'done';
   s.player.quests['core/first-fire'] = 'active';
   s.player.restored = ['core/old-bridge'];
   s.player.bag['core/stone'] = 2;
@@ -32,12 +32,12 @@ function tickAt(night: boolean): number {
 
 describe('holds', () => {
   test('each field, alone, true and false', () => {
-    expect(holds(base, s, { done: ['core/fix-the-bridge'] })).toBe(true);
+    expect(holds(base, s, { done: ['core/into-town'] })).toBe(true);
     expect(holds(base, s, { done: ['core/first-fire'] })).toBe(false);
     expect(holds(base, s, { active: ['core/first-fire'] })).toBe(true);
-    expect(holds(base, s, { active: ['core/fix-the-bridge'] })).toBe(false);
+    expect(holds(base, s, { active: ['core/into-town'] })).toBe(false);
     expect(holds(base, s, { not_done: ['core/first-fire', 'core/three-fruits'] })).toBe(true);
-    expect(holds(base, s, { not_done: ['core/fix-the-bridge'] })).toBe(false);
+    expect(holds(base, s, { not_done: ['core/into-town'] })).toBe(false);
     expect(holds(base, s, { restored: ['core/old-bridge'] })).toBe(true);
     expect(holds(base, s, { has: ['core/stone'] })).toBe(true);
     expect(holds(base, s, { has: ['core/branch'] })).toBe(false);
@@ -53,7 +53,7 @@ describe('holds', () => {
   });
 
   test('every condition named must hold, and the weight counts them', () => {
-    expect(holds(base, s, { done: ['core/fix-the-bridge'], has: ['core/branch'] })).toBe(false);
+    expect(holds(base, s, { done: ['core/into-town'], has: ['core/branch'] })).toBe(false);
     expect(weight({ done: ['a/b', 'a/c'], has: ['a/d'], time: 'day' })).toBe(4);
   });
 });
@@ -63,8 +63,8 @@ describe('pickRemark', () => {
   function withRemarks(remarks: NpcDef['remarks']): Bundle {
     return { ...base, npcs: { ...base.npcs, [npc]: { ...base.npcs[npc]!, remarks } } };
   }
-  const bridge = { done: ['core/fix-the-bridge'] };
-  const bridgeAndStone = { done: ['core/fix-the-bridge'], has: ['core/stone'] };
+  const bridge = { done: ['core/into-town'] };
+  const bridgeAndStone = { done: ['core/into-town'], has: ['core/stone'] };
 
   test('the more specific remark wins, then the first in the file', () => {
     const b = withRemarks([

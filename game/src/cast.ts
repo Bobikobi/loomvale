@@ -532,8 +532,9 @@ function lyingShadowOf(mask: Mask, sun: Sun, share: number): Shadow {
  * is laid on, and the contact line's row. The first two are one row and the contact line is the row under it, so a
  * shadow meets the feet and never shows ground between them.
  */
-export function footRows(edge: number, shadow: Pick<Shadow, 'base'>): { feet: number; shadow: number; contact: number } {
-  const feet = edge + shadow.base;
+export function footRows(edge: number, shadow: Pick<Shadow, 'base'>, ground?: number): { feet: number; shadow: number; contact: number } {
+  // A flying bird's silhouette can change the shape of its shadow, while its registered ground row stays fixed.
+  const feet = ground ?? edge + shadow.base;
   return { feet, shadow: feet, contact: feet + 1 };
 }
 
@@ -657,4 +658,15 @@ export function variantBase(name: string): string {
 export function castsShadow(key: string): boolean {
   const name = key.split('/').pop() ?? key;
   return !FLAT_PROPS.has(variantBase(name));
+}
+
+/** A box of a piece, inclusive, in the piece's own px. */
+export type CastBox = readonly [number, number, number, number];
+
+/** A frame's solid bits with what lies inside the boxes taken out (parts that cast nothing); no boxes: the very same array. The frame's own bits are not touched. */
+export function clipCastless(solid: Uint8Array, w: number, h: number, boxes: readonly CastBox[]): Uint8Array {
+  if (boxes.length === 0) return solid;
+  const out = solid.slice();
+  for (const [x0, y0, x1, y1] of boxes) for (let y = Math.max(0, y0); y <= Math.min(h - 1, y1); y++) out.fill(0, y * w + Math.max(0, x0), y * w + Math.min(w - 1, x1) + 1);
+  return out;
 }

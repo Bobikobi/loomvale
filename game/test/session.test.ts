@@ -1,6 +1,8 @@
 import { afterEach, beforeAll, beforeEach, describe, expect, test, vi } from 'vitest';
 
-import { OWN_FIRE, STATE_FORMAT, type Bundle, type GameEvent, type Tile, isSafe, isSeed, makeWalkable, npcTile } from '@game/kernel';
+import { readFileSync } from 'node:fs';
+
+import { KERNEL_VERSION, OWN_FIRE, STATE_FORMAT, type Bundle, type GameEvent, type Tile, isSafe, isSeed, makeWalkable, npcTile } from '@game/kernel';
 import { app } from '../src/app';
 import { LEGACY_SAVE_KEY, SAVE_KEY } from '../src/config';
 import { s1Use } from '../src/net/s1';
@@ -108,6 +110,27 @@ describe('session persistence', () => {
     const restored = Session.restore(bundle);
     expect(restored).toBeDefined();
     expect(restored?.met.size).toBe(0);
+  });
+
+  // a real state the server wrote on kernel 0.52.0 (bag in the old 4 x 3 cells); a browser on v0.1.21 holds kernel 0.51.0
+  test.each(['0.52.0', '0.51.0'])('a browser save from kernel %s has its bag layout doubled on the first visit and left alone on the next (small cells)', (kernel) => {
+    startedSession().save();
+    const file = JSON.parse(storage.getItem(SAVE_KEY)!) as { state: string };
+    const real = JSON.parse(readFileSync(new URL('../../kernel/test/fixtures/save-kernel-0.52.0-explorer.json', import.meta.url), 'utf8')) as { kernel: string; content: string; player: { layout: { at: [number, number] }[] } };
+    const oldLayout = structuredClone(real.player.layout);
+    real.kernel = kernel;
+    real.content = 'an-older-world';
+    file.state = JSON.stringify(real);
+    storage.setItem(SAVE_KEY, JSON.stringify(file));
+
+    const first = Session.restore(bundle)!;
+    expect(first.adapted).toBe(true);
+    expect(first.state.kernel).toBe(KERNEL_VERSION);
+    expect(first.state.player.layout!.map((e) => e.at)).toEqual(oldLayout.map((e) => [e.at[0] * 2, e.at[1] * 2]));
+    first.save();
+    const again = Session.restore(bundle)!;
+    expect(again.adapted).toBe(false);
+    expect(again.state.player.layout).toEqual(first.state.player.layout);
   });
 
   test("a save from before the outfit existed is given the race's piece once, and the next visit leaves it alone", () => {
@@ -739,8 +762,8 @@ describe('the stage-1 service hears of play (GRUNT 18)', () => {
     tell({ t: 'visit', slot: slot!.id }, [{ e: 'visit', slot: slot!.id }]);
     tell({ t: 'visit', slot: slot!.id }, [{ e: 'visit', slot: slot!.id }]);
     tell({ t: 'gather', node: node[0] }, []);
-    tell({ t: 'accept', quest: 'core/fix-the-bridge' }, [{ e: 'quest', quest: 'core/fix-the-bridge', state: 'active' }, { e: 'quest', quest: 'core/fix-the-bridge', state: 'done' }]);
+    tell({ t: 'accept', quest: 'core/first-fire' }, [{ e: 'quest', quest: 'core/first-fire', state: 'active' }, { e: 'quest', quest: 'core/first-fire', state: 'done' }]);
     expect(calls.map(([p]) => p)).toEqual(['visit', 'pickup', 'stop']);
-    expect(calls[2]![1]).toEqual({ step: 'core/fix-the-bridge:done' });
+    expect(calls[2]![1]).toEqual({ step: 'core/first-fire:done' });
   });
 });

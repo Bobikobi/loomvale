@@ -16,6 +16,7 @@ import {
   checkAccount,
   createGameApi,
   listen,
+  openingReason,
   takeOpening,
   type Handover,
 } from '../src';
@@ -110,6 +111,8 @@ describe('the opening handover (NEXT 18 d)', () => {
     expect(kept(takeOpening(bundle, upload, SECRET_SEED, NOW)).record.state.player.name).toBe('Tess');
     // another name, or the same in another case (the stored name is the one the world shows), starts the account fresh
     expectFresh(takeOpening(bundle, upload, SECRET_SEED, NOW, undefined, 'Wren'), /^the opening carved the name "Tess", the account is "Wren"$/);
+    // the line the sign-up logs names neither the carved name nor the account's
+    expect(openingReason(takeOpening(bundle, upload, SECRET_SEED, NOW, undefined, 'Wren'))).toBe('opening not kept: the opening carved the name "...", the account is "..."');
     expectFresh(takeOpening(bundle, upload, SECRET_SEED, NOW, undefined, 'tess'), /^the opening carved the name/);
   });
 
@@ -123,8 +126,8 @@ describe('the opening handover (NEXT 18 d)', () => {
 
   test('a log with one illegal action is refused whole', async () => {
     const { upload } = await captured();
-    const at = upload.log.findIndex((entry) => entry.a.t === 'restore');
-    // the bridge restored a second time, right after the first: the kernel refuses it, and so does the server
+    const at = upload.log.findIndex((entry) => entry.a.t === 'build');
+    // the fire built a second time, right after the first: the kernel refuses it, and so does the server
     const log = [...upload.log.slice(0, at + 1), upload.log[at]!, ...upload.log.slice(at + 1)];
     expectFresh(takeOpening(bundle, { ...upload, log }, SECRET_SEED, NOW), new RegExp(`^step ${at + 1} does not play`));
   });

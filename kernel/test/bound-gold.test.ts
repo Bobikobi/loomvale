@@ -30,7 +30,7 @@ function started(): State {
   if (!r.ok) throw new Error(r.error);
   // the bridge is mended and its quest already paid, so the road to the trader is open and no purse gold arrives
   r.state.player.restored = ['core/old-bridge'];
-  r.state.player.quests['core/fix-the-bridge'] = 'done';
+  r.state.player.quests['core/first-fire'] = 'done';
   r.state.player.bag = {};
   return r.state;
 }

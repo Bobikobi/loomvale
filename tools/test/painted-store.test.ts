@@ -169,6 +169,44 @@ describe('the fetch', () => {
     }
   });
 
+  it('a 5xx from the store is retried 3 times with 2, 4 and 8 s waits and logged; a 4xx or a fourth 5xx still fails', async () => {
+    const answers: number[] = [504, 503, 200];
+    const server = createServer((_req, res) => {
+      const code = answers.shift() ?? 504;
+      res.writeHead(code);
+      res.end(code === 200 ? 'blob' : '');
+    });
+    await new Promise<void>((ok) => server.listen(0, '127.0.0.1', ok));
+    try {
+      const base = `http://127.0.0.1:${(server.address() as { port: number }).port}`;
+      const waits: number[] = [];
+      const logs: string[] = [];
+      const source = storeSource(base, { wait: async (ms) => void waits.push(ms), log: (l) => logs.push(l) });
+      expect(new TextDecoder().decode(await source('a'.repeat(64)))).toBe('blob');
+      expect(waits).toEqual([2000, 4000]);
+      expect(logs).toHaveLength(2);
+      expect(logs[0]).toContain('answered 504');
+      expect(logs[0]).toContain('retry 1 of 3 in 2 s');
+      expect(logs[1]).toContain('answered 503');
+      expect(logs[1]).toContain('retry 2 of 3 in 4 s');
+      waits.length = 0;
+      answers.push(504, 504, 504, 504, 200);
+      await expect(source('b'.repeat(64))).rejects.toThrow('the store answered 504');
+      expect(waits).toEqual([2000, 4000, 8000]);
+      answers.length = 0;
+      answers.push(404, 200);
+      waits.length = 0;
+      await expect(source('c'.repeat(64))).rejects.toThrow('the store answered 404');
+      expect(waits).toEqual([]);
+    } finally {
+      server.close();
+    }
+    // no answer at all (nothing listens): retried the same way, then fails as unreachable
+    const waits: number[] = [];
+    await expect(storeSource('http://127.0.0.1:1', { wait: async (ms) => void waits.push(ms), log: () => undefined })('d'.repeat(64))).rejects.toThrow('could not be reached');
+    expect(waits).toEqual([2000, 4000, 8000]);
+  });
+
   it('with no store named, the run says so and places nothing; required, it fails', async () => {
     const { root, m, store, cache, out } = setup();
     const manifests = join(root, 'manifests');
@@ -197,6 +235,7 @@ describe('the fetch', () => {
     put(join(manifests, 'test-vale.emitters.json'), '{"format":1,"scene":"test-vale","emitters":{}}');
     put(join(manifests, 'test-vale.openings.json'), '{"format":1,"scene":"test-vale","openings":{}}');
     put(join(manifests, 'test-vale.heights.json'), '{"format":1,"scene":"test-vale","pieces":{}}');
+    put(join(manifests, 'test-vale.walls.json'), '{"format":1}');
     const lines = await fetchAll({ manifestDir: manifests, cache, out });
     expect(lines.filter((l) => l.includes('placed'))).toEqual([
       'painted test-vale: occluders.json placed (7 bytes)',
@@ -206,6 +245,7 @@ describe('the fetch', () => {
       'painted test-vale: emitters.json placed (46 bytes)',
       'painted test-vale: openings.json placed (46 bytes)',
       'painted test-vale: heights.json placed (44 bytes)',
+      'painted test-vale: walls.json placed (12 bytes)',
       'painted test-vale: grass.png placed (4 bytes)',
       'painted test-vale: woods.png placed (4 bytes)',
     ]);
@@ -214,6 +254,21 @@ describe('the fetch', () => {
     expect([...readFileSync(join(out, 'test-vale', 'woods.png'))]).toEqual([137, 80, 78, 71]);
     expect([...readFileSync(join(out, 'test-vale', 'grass.png'))]).toEqual([137, 80, 78, 71]);
     expect(existsSync(join(out, 'test-vale', 'footings.json'))).toBe(false);
+  });
+
+  it('a walls file made from other pictures is not placed, and the line names the command', async () => {
+    const { root, m, store, cache, out } = setup();
+    const manifests = join(root, 'manifests');
+    const picture = m.files.find((f) => f.path === 'tiles/ground-0-0.webp')!;
+    put(join(manifests, 'test-vale.json'), JSON.stringify({ ...m, store }));
+    const placed = join(out, 'test-vale', 'walls.json');
+    put(join(manifests, 'test-vale.walls.json'), JSON.stringify({ format: 1, plates: { [picture.path]: picture.sha256 } }));
+    await fetchAll({ manifestDir: manifests, cache, out });
+    expect(existsSync(placed)).toBe(true);
+    put(join(manifests, 'test-vale.walls.json'), JSON.stringify({ format: 1, plates: { [picture.path]: 'f'.repeat(64) } }));
+    const lines = await fetchAll({ manifestDir: manifests, cache, out });
+    expect(existsSync(placed)).toBe(false);
+    expect(lines.join('\n')).toContain('walls.json NOT placed, tiles/ground-0-0.webp changed since it was made: run pnpm painted:walls');
   });
 
   it('a manifest that names its store fails the run on any picture the store does not give whole, with no PAINTED_REQUIRED', async () => {

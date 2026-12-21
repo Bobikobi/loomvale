@@ -2,10 +2,11 @@
  * The painted page's own air (air-core.ts) on the screen: one soft shape per kind, baked at the screen's density and filtered linearly, and
  * small pools of images that fly over their ground points, or rise from a source (a fire, a chimney, a quest target). The classic door's
  * emitters stay cut here (painted.ts `hideAir`): their art is 16 px, squares of twelve screen pixels at this camera. `?hold=air` draws none of
- * it (a measure's before).
+ * it (a measure's before). The bodies (a falling leaf, a butterfly) are the exception: kit sprites in art px, never smooth, from the grove's and the
+ * meadow's tiles.
  */
 import * as Phaser from 'phaser';
-import { AirFlight, DUST, duskShade, FLY, MOTE, pieceAt, shaftSpot, type AirSource, type AirSpec } from './air-core';
+import { AirFlight, BUTTERFLY, bodyInto, DUST, duskShade, FLY, LEAF, MOTE, newBodyNow, pieceAt, shaftSpot, type AirSource, type AirSpec, type BodySpec } from './air-core';
 import { ambientOf } from './ambient';
 import { RICH, T } from './config';
 import { PAINTED_SCREEN_PX_PER_ART_PX } from './contact';
@@ -29,8 +30,8 @@ const OUT_OF_VIEW = 64;
 export const COVER_LATTICE_ART_PX = 4;
 /** an answer of the cover lookup is asked again after this many frames: the land under it changes seldom (a tree falls, a piece streams in) */
 export const COVER_KEPT_FRAMES = 600;
-/** an answer with a body over the point is kept this long only: painted.ts lists a new body up to half a second late */
-const BODY_KEPT_FRAMES = 30;
+/** an answer with a body over the point is kept this long only (ms of the game's clock, the same at 30 and 60 frames a second): painted.ts lists a new body up to half a second late */
+export const BODY_KEPT_MS = 500;
 /** the bodies near the view are listed again this often (ms), or once the view has moved this far (world px), as painted.ts lists them */
 const LIST_MS = 500;
 const LIST_MOVE = 32;
@@ -46,6 +47,12 @@ const LOBES = [
 /** the middle of the tile row a ground lies in, a fraction off any piece's own foot so the row's specks stay side by side */
 const rowDepth = (ground: number): number => (Math.floor(ground / T) + 0.5) * T + 0.25;
 
+/** The tiles a kind of body is born over (the classic door's grove and meadow): how many are in view, and a point over one of them. */
+export interface AirZone {
+  count: number;
+  pick: (rng: () => number) => readonly [number, number];
+}
+
 export interface AirNow {
   /** ms on the scene's clock */
   time: number;
@@ -57,6 +64,19 @@ export interface AirNow {
   shaft?: Phaser.Geom.Line;
   /** what rises from the world's fires, camp fire, quest targets and chimneys now */
   sources: readonly AirSource[];
+  /** how wet the air is, 0 dry to 1 in the day's full rain (painted-rain.ts `wet`): pollen and fireflies rest while it rains, fading with it and born no more past half */
+  wet?: number;
+  /** where leaves and butterflies are born, refreshed to the view; none where the land has no tiles of that kind */
+  zones?: { meadow: AirZone; grove: AirZone };
+}
+
+/** A body's pool: its flight and the images it is drawn on. */
+interface BodyKind {
+  spec: BodySpec;
+  flight: AirFlight;
+  imgs: Phaser.GameObjects.Image[];
+  /** where its next piece is born, made once: a closure made in each frame would be garbage each frame */
+  pick: () => readonly [number, number];
 }
 
 interface Kind {
@@ -95,7 +115,8 @@ interface CoverScene {
  * stands and which frame it shows, so a body that walks or turns is asked about at once.
  */
 class CoverLookup {
-  private readonly kept = new Map<string, { covered: boolean; until: number }>();
+  /** the land's answers hold until a frame, a body's until a time: a frame is half a second only at 60 a second */
+  private readonly kept = new Map<string, { covered: boolean; until: number; untilMs?: number }>();
   private readonly boxes: Box[] = [];
   private frame = 0;
   /** the frame the boxes were read in: by day nothing asks, and they are not read at all */
@@ -125,7 +146,7 @@ class CoverLookup {
       this.listedX = v.x;
       this.listedY = v.y;
       this.list(v);
-      for (const [key, got] of this.kept) if (this.frame >= got.until) this.kept.delete(key);
+      for (const [key, got] of this.kept) if (!this.fresh(got)) this.kept.delete(key);
     }
     this.boxes.length = 0;
     const player = this.scene.player as Phaser.GameObjects.Sprite | undefined;
@@ -154,6 +175,10 @@ class CoverLookup {
     });
   }
 
+  private fresh(got: { until: number; untilMs?: number }): boolean {
+    return got.untilMs === undefined ? this.frame < got.until : this.scene.time.now < got.untilMs;
+  }
+
   covered(x: number, y: number, ground: number): boolean {
     if (this.boxed !== this.frame) this.readBoxes();
     const ax = Math.floor(x * ART);
@@ -173,7 +198,7 @@ class CoverLookup {
   private corner(ax: number, ay: number, ground: number): boolean | undefined {
     // a kept answer was asked with no body over it, and holds whoever stands there now: the speck itself is under none
     const got = this.kept.get(`${ground},${ax},${ay}`);
-    if (got && this.frame < got.until) return got.covered;
+    if (got && this.fresh(got)) return got.covered;
     return this.bodiesAt((ax + 0.5) / ART, (ay + 0.5) / ART, ground) ? undefined : this.at(ax, ay, ground, '');
   }
 
@@ -192,11 +217,26 @@ class CoverLookup {
   private at(ax: number, ay: number, ground: number, bodies: string): boolean {
     const key = `${ground},${ax},${ay}${bodies}`;
     const got = this.kept.get(key);
-    if (got && this.frame < got.until) return got.covered;
+    if (got && this.fresh(got)) return got.covered;
     const covered = this.ask((ax + 0.5) / ART, (ay + 0.5) / ART, ground);
-    this.kept.set(key, { covered, until: this.frame + (bodies ? BODY_KEPT_FRAMES : COVER_KEPT_FRAMES) });
+    this.kept.set(key, bodies ? { covered, until: 0, untilMs: this.scene.time.now + BODY_KEPT_MS } : { covered, until: this.frame + COVER_KEPT_FRAMES });
     return covered;
   }
+}
+
+/** What a body's kit sprite is, cut into the frames of its flight under the air's own key: false while the kit has not loaded it. */
+function bakeBody(scene: Phaser.Scene, spec: BodySpec): boolean {
+  if (scene.textures.exists(spec.key)) return true;
+  if (!scene.textures.exists(spec.ref)) return false;
+  const [cw, ch] = spec.cell;
+  const tex = scene.textures.createCanvas(spec.key, cw * spec.frames, ch);
+  if (!tex) return false;
+  tex.getContext().drawImage(scene.textures.get(spec.ref).getSourceImage() as CanvasImageSource, 0, 0);
+  tex.refresh();
+  for (let i = 0; i < spec.frames; i++) tex.add(i, 0, i * cw, 0, cw, ch);
+  // a body is drawn in art px: each a hard square on the screen
+  tex.setFilter(Phaser.Textures.FilterMode.NEAREST);
+  return true;
 }
 
 function bake(scene: Phaser.Scene, spec: AirSpec): void {
@@ -269,6 +309,10 @@ export class PaintedAir {
   private readonly mote: Kind;
   private readonly dust: Kind;
   private readonly fly: Kind;
+  private readonly bodies: BodyKind[];
+  /** the zones of the frame being drawn, read by the bodies' births, and the one place every body's frame is written into: nothing is allocated per frame */
+  private bodyZones: AirNow['zones'];
+  private readonly bodyNow = newBodyNow();
   private readonly cover: CoverLookup;
 
   constructor(
@@ -286,19 +330,57 @@ export class PaintedAir {
     this.mote = kind(MOTE, amb.motes);
     this.dust = kind(DUST, amb.dust);
     this.fly = kind(FLY, amb.flies);
+    const body = (spec: BodySpec, rate: { every: number; cap: number }): BodyKind => ({ spec, flight: new AirFlight(spec, rate, this.rng), imgs: [], pick: () => this.bodyZones![spec.zone]!.pick(this.rng) });
+    this.bodies = [body(LEAF, amb.leaves), body(BUTTERFLY, amb.butterflies)];
   }
 
   hide(): void {
-    for (const k of [this.mote, this.dust, this.fly, ...this.sourced.values()]) for (const img of k.imgs) img?.setVisible(false);
+    for (const k of [this.mote, this.dust, this.fly, ...this.bodies, ...this.sourced.values()]) for (const img of k.imgs) img?.setVisible(false);
   }
 
-  step({ time, view, night, darkness, shaft, sources }: AirNow): void {
+  step({ time, view, night, darkness, shaft, sources, zones, wet = 0 }: AirNow): void {
     this.cover.step();
     const inView = (): [number, number] => [view.x + this.rng() * view.width, view.y + this.rng() * view.height];
-    this.draw(this.mote, time, !night, inView);
-    this.draw(this.fly, time, night, inView);
+    // pollen and fireflies rest while it rains: what is in the air fades with the rain, and none is born once it is past half
+    const dry = wet < 0.5;
+    this.draw(this.mote, time, !night && dry, inView, undefined, 1 - wet);
+    this.draw(this.fly, time, night && dry, inView, undefined, 1 - wet);
     this.draw(this.dust, time, !!shaft, () => shaftSpot(this.rng, [shaft!.x1, shaft!.y1, shaft!.x2, shaft!.y2], SHAFT.width * T));
     this.stepSources(time, view, darkness, sources);
+    for (const b of this.bodies) this.drawBody(b, time, night, darkness, zones, wet);
+  }
+
+  /** a body: a kit sprite drawn on the art grid and placed at the screen's pixel, born over its zone's tiles in view, sorted by its ground row like any piece that stands there */
+  private drawBody({ spec, flight, imgs, pick }: BodyKind, time: number, night: boolean, darkness: number, zones: AirNow['zones'], wet = 0): void {
+    const zone = zones?.[spec.zone];
+    // motion off: the scene gives no zones, and what still flies goes at once, as the classic door's emitters do
+    if (!zones) {
+      for (const img of imgs) img?.setVisible(false);
+      return;
+    }
+    this.bodyZones = zones;
+    // what flies by day rests in the rain as pollen and fireflies do: none is born once it rains past half, and what is in the air fades with the rain
+    flight.step(time, !!zone && zone.count > 0 && !(spec.day && night) && !(spec.restDarkness !== undefined && darkness >= spec.restDarkness) && !(spec.day && wet >= 0.5) && bakeBody(this.scene, spec), pick);
+    for (let i = 0; i < flight.slots.length; i++) {
+      const piece = flight.slots[i];
+      const now = this.bodyNow;
+      let img = imgs[i];
+      if (!piece || !bodyInto(now, piece, spec, time)) {
+        img?.setVisible(false);
+        continue;
+      }
+      img ??= imgs[i] = this.scene.add.image(0, 0, spec.key, 0);
+      img
+        .setFrame(now.frame)
+        .setFlipX(now.flip)
+        // free of the art grid: the picture is drawn in art px, but its place moves at the screen's pixel (3 on the valley), the owner's rule of 15.12
+        .setPosition(now.x, now.y)
+        // a wing-beat narrows the body to whole art px, never to a fraction of one
+        .setScale(Math.max(1, Math.round(now.wide * img.width)) / img.width / ART, 1 / ART)
+        .setAlpha(now.alpha * (spec.day ? 1 - wet : 1))
+        .setDepth(piece.ground + 0.005)
+        .setVisible(true);
+    }
   }
 
   private stepSources(time: number, view: AirNow['view'], darkness: number, sources: readonly AirSource[]): void {
@@ -332,7 +414,7 @@ export class PaintedAir {
     }
   }
 
-  private draw({ spec, flight, imgs }: Kind, time: number, emitting: boolean, spot: () => readonly [number, number, number?], darkness?: number): void {
+  private draw({ spec, flight, imgs }: Kind, time: number, emitting: boolean, spot: () => readonly [number, number, number?], darkness?: number, fade = 1): void {
     flight.step(time, emitting, spot);
     // an ambient light is over the night's pool at every hour; a source's own only once the pool would dim it, and by day it sorts by its row
     // past 0.15 the shade is deep enough that a fire's pieces stand over it (world.ts lifts the classic ones there)
@@ -357,7 +439,7 @@ export class PaintedAir {
       img
         .setPosition(now.x, now.y)
         .setScale(now.scale / TEXELS)
-        .setAlpha(now.alpha * (dusk?.alpha ?? 1))
+        .setAlpha(now.alpha * (dusk?.alpha ?? 1) * fade)
         .setDepth(lit ? (darkness === undefined ? LIT_DEPTH : LIT_SOURCE_DEPTH) : spec.byRow ? rowDepth(piece.ground) : piece.ground + (spec.lit ? 0.02 : 0.005))
         .setVisible(!lit || !this.cover.covered(now.x, now.y, piece.ground));
     }

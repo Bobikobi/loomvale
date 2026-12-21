@@ -28,7 +28,7 @@ Woodcutting: tools axe; quests -
 
 Hours to master: 6.6 h for 6 paths today; the balance model gives one school 51.7 h, and the catalogue's floor is 800.0 h.
 Tool items no path names: walking-staff
-Quests no path trains (6 of 15): first-fire, fix-the-bridge, into-town, the-long-night, the-night-arch, the-tangle
+Quests no path trains (5 of 14): first-fire, into-town, the-long-night, the-night-arch, the-tangle
 
 How to read it:
 
@@ -37,7 +37,7 @@ How to read it:
 - **"Quests" counts a quest when a step makes, brings or finds what the path makes.** A quest that starts from a node, which is what 25.10 asks for, is a different and stricter test, and no quest is marked that way yet.
 - **Tiers are all 1 outside Handcraft** because the content holds only tier 1 of what grows and lies in it. Where tier 2 and 3 of gathered goods come from is a question for the first map (NEXT.md section 19); the column is a fact about the content, not about the schools.
 
-The six quests no path trains, by their steps: `first-fire` (a build), `fix-the-bridge` (a restore), `into-town` and `the-tangle` (a visit), `the-long-night` (a tend), `the-night-arch` (a riddle). The last four would belong to schools that do not exist yet: `into-town` and `the-tangle` to Travel, `the-long-night` to Survival, `the-night-arch` to Lore (proposed, PROGRESSION.md 4.2).
+The five quests no path trains, by their steps: `first-fire` (a build), `into-town` and `the-tangle` (a visit), `the-long-night` (a tend), `the-night-arch` (a riddle). The last four would belong to schools that do not exist yet: `into-town` and `the-tangle` to Travel, `the-long-night` to Survival, `the-night-arch` to Lore (proposed, PROGRESSION.md 4.2).
 
 What `pnpm tree:coverage` adds, quoted from its run on 31.10: the tree holds 76 nodes, 33 touched, 43 untouched, 13 reserved (all Travel). Fishing has **7 of 7 nodes untouched**; Cooking, Foraging and Woodcutting have one untouched each; Digging has one; Handcraft has none. Band 1 holds all the touches; Handcraft alone touches band 2, twice.
 
@@ -106,7 +106,7 @@ For each built path: what to add, with numbers, and what the path pays. All cont
 - Pays: logs, bark and resin to Handcraft and Woodcraft; money; access (a felled tree can be a bridge: the effect `fell_facing`, PROGRESSION.md 4.2).
 
 **Handcraft** (the only school with a real recipe ladder).
-- Quests: 0 to 3, including `fix-the-bridge` (a restore step) re-pointed to start from a Handcraft node.
+- Quests: 0 to 3.
 - Places: 3 to 8, workshops in the town and the camps.
 - Recipes: 16 to 24, filling the two branches the map names (Reedwork and Stonework: PROGRESSION.md 4.3).
 - Pays: tools and work clothes for every other path, which is the path's money (everything else needs a made tool); a look at the crown.
@@ -122,7 +122,7 @@ For each built path: what to add, with numbers, and what the path pays. All cont
 
 ## 6. The order to build it (proposed)
 
-1. **The quest gap, no new content.** Re-point `first-fire` to a Woodcutting node and `fix-the-bridge` to a Handcraft node, with `Tree:` lines. Leave `into-town`, `the-tangle`, `the-long-night` and `the-night-arch` as story quests of the centre of the tree until Travel, Survival and Lore have nodes (their schools are proposed, PROGRESSION.md 4.2). Cost: a few lines of content; needs the quest and story review of the quest skill.
+1. **The quest gap, no new content.** Re-point `first-fire` to a Woodcutting node, with a `Tree:` line. Leave `into-town`, `the-tangle`, `the-long-night` and `the-night-arch` as story quests of the centre of the tree until Travel, Survival and Lore have nodes (their schools are proposed, PROGRESSION.md 4.2). Cost: a few lines of content; needs the quest and story review of the quest skill.
 2. **Fishing, then Cooking.** Both are the thinnest and they pair: the catch feeds the dishes. Fishing needs kinds of water; the first map's boathouse (NEXT.md 19 f) is where the second water comes from.
 3. **Woodcutting and Handcraft's quests and places.** Cheap, because the recipes exist.
 4. **Bands 2 to 4 for the four built gathering and crafting paths.** The big work: the touches the finding of section 1 asks for, built with the branches (PROGRESSION.md 4.3) and the hours table regenerated.
@@ -131,7 +131,7 @@ For each built path: what to add, with numbers, and what the path pays. All cont
 ## 7. The owner's questions
 
 1. **The floor.** Is 3 quests, 8 places, 3 tools or 16 recipes, 8 kinds of node and 3 tiers the right bar? **Default: yes.** It is Foraging and Handcraft's size.
-2. **Re-pointing `first-fire` and `fix-the-bridge`.** May they start from a Woodcutting and a Handcraft node now? **Default: yes.** It changes where they start in the tree, not what a player does.
+2. **Re-pointing `first-fire`.** May it start from a Woodcutting node now? **Default: yes.** It changes where they start in the tree, not what a player does.
 3. **Fishing and Cooking first.** **Default: yes.**
 4. **The first cross-links** (Cooking from Fishing's `patient-line`; Handcraft from Woodcutting's heartwood). **Default: yes.**
 5. **A path's trophy look at the crown.** One look item per path, no effect, earned at mastery. **Default: yes,** later, with the crown's format (PROGRESSION.md 4.3).

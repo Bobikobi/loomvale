@@ -1,5 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
+import { createRequire } from 'node:module';
+import { dirname, join } from 'node:path';
 import {
   LEAN,
   NC,
@@ -16,11 +18,15 @@ import {
   footEdge,
   footSlot,
   pieceTops,
+  satOf,
+  anySet,
+  flatBounds,
   tooth,
   keepOut,
   lean,
   isWoodColour,
   capTip,
+  hasFaceLimit,
   hideShareOf,
   maskRows,
   isFoliageColour,
@@ -251,6 +257,20 @@ describe('the grass mask on a sprite', () => {
     expect(hideShareOf('core/base-kit:creatures/hare_alert_left')).toBeLessThan(hideShareOf('core/base-kit:creatures/roe_alert_left'));
     expect(hideShareOf('core/base-kit:creatures/wolf_idle_left')).toBeGreaterThanOrEqual(hideShareOf('core/base-kit:creatures/sparrow_idle_left'));
   });
+  it('lets the grass reach a little further up a sparrow or a crow than a hare, over its feet and lower belly, and never as far as a roe', () => {
+    for (const kind of ['sparrow', 'crow']) {
+      const share = hideShareOf(`core/base-kit:creatures/${kind}_idle_front`);
+      expect(share).toBeGreaterThan(hideShareOf('core/base-kit:creatures/hare_alert_left'));
+      expect(share).toBeLessThan(hideShareOf('core/base-kit:creatures/roe_alert_left'));
+    }
+  });
+  it('stops a wolf and a roe under the muzzle but does not read a round bird as all face', () => {
+    expect(hasFaceLimit('core/base-kit:creatures/wolf_idle_front')).toBe(true);
+    expect(hasFaceLimit('core/base-kit:creatures/roe_alert_front')).toBe(true);
+    expect(hasFaceLimit('core/base-kit:creatures/hare_alert_front')).toBe(true);
+    expect(hasFaceLimit('core/base-kit:creatures/sparrow_idle_front')).toBe(false);
+    expect(hasFaceLimit('core/base-kit:creatures/crow_idle_front')).toBe(false);
+  });
 });
 
 describe("the grass that hides a body is the meadow's own, fixed in the world (owner 08.12: grass walked with the figure)", () => {
@@ -376,6 +396,32 @@ describe("the grass's copies of the shadows", () => {
       for (const u of units) expect(now - read.get(u)!).toBeLessThanOrEqual(3000);
     }
   });
+  it('read off the thread: reads only the first copy, asks for one unit at a time, oldest first, once a second, and takes what comes', () => {
+    const copies = new ShadeCopies<string>();
+    const ask = (unit: string, now: number): string => copies.held(unit, 1, now, () => `${unit} first`);
+    expect([ask('a', 0), ask('b', 100)]).toEqual(['a first', 'b first']);
+    expect(copies.due(1, 5000)).toBeUndefined();
+    expect(copies.due(2, 900)).toBeUndefined();
+    // the longest waiting one first, and nothing else while it is on its way
+    expect([copies.due(2, 2000), copies.due(2, 2000)]).toEqual(['a', undefined]);
+    expect(copies.waiting()).toBe(true);
+    expect(ask('a', 2500)).toBe('a first');
+    copies.put('a', 'a second', 2);
+    expect(ask('a', 2500)).toBe('a second');
+    expect(copies.due(2, 2500)).toBe('b');
+    copies.put('b', 'b second', 2);
+    expect(copies.waiting()).toBe(false);
+    // asked a moment ago: not again within the second, then again once the sheets are newer
+    expect(copies.due(3, 2900)).toBeUndefined();
+    expect(copies.due(3, 3100)).toBe('a');
+    // no answer for five seconds: asked again
+    expect(copies.due(3, 8000)).toBeUndefined();
+    expect(copies.due(3, 8200)).toBeDefined();
+    copies.drop('a');
+    copies.drop('b');
+    copies.put('b', 'late', 2);
+    expect(ask('b', 4000)).toBe('b first');
+  });
   it('keeps a copy for a second, and as long as the sheets are the same', () => {
     const copies = new ShadeCopies<number>();
     let reads = 0;
@@ -388,5 +434,67 @@ describe('restFrame', () => {
   it('reads a swaying piece at its unleaned frame whichever way it leans, so the sway does not change what the grass is cut around', () => {
     expect(['152:0', '152:2', '152:-1', '152:-2'].map(restFrame)).toEqual(['152:0', '152:0', '152:0', '152:0']);
     expect(['__BASE', 'oak-3'].map(restFrame)).toEqual([null, null]);
+  });
+});
+
+describe('the mask table (satOf, anySet)', () => {
+  it('answers whether a rectangle of the mask holds a set px, as a walk over it does', () => {
+    const w = 7;
+    const h = 5;
+    const d = new Uint8Array(w * h);
+    for (const [x, y] of [[2, 1], [6, 4], [0, 3]]) d[y! * w + x!] = 1;
+    const m = { w, h, d };
+    const t = satOf(m);
+    expect(satOf(m)).toBe(t);
+    for (let v0 = -2; v0 < h + 2; v0++) for (let v1 = v0; v1 < h + 2; v1++) for (let u0 = -2; u0 < w + 2; u0++) for (let u1 = u0; u1 < w + 2; u1++) {
+      let any = false;
+      for (let y = Math.max(0, v0); y <= Math.min(h - 1, v1); y++) for (let x = Math.max(0, u0); x <= Math.min(w - 1, u1); x++) if (d[y * w + x] === 1) any = true;
+      expect(anySet(t, w, h, u0, v0, u1, v1)).toBe(any);
+    }
+  });
+});
+
+describe('flatBounds', () => {
+  // the engine's own component, read from the package (its export map lists no file inside it)
+  const require = createRequire(import.meta.url);
+  const GetBounds = require(join(dirname(require.resolve('phaser/package.json')), 'src/gameobjects/components/GetBounds.js')) as object;
+  // the engine's own getBounds, read off a stand-in with the engine's display size getters
+  const engine = (a: { x: number; y: number; scaleX: number; scaleY: number; originX: number; originY: number; rotation: number; frame: { realWidth: number; realHeight: number } }): { x: number; y: number; width: number; height: number; right: number; bottom: number } => {
+    const o = Object.assign(Object.create(null), a, GetBounds, {
+      parentContainer: null,
+      get displayWidth() { return Math.abs(a.scaleX * a.frame.realWidth); },
+      get displayHeight() { return Math.abs(a.scaleY * a.frame.realHeight); },
+    }) as { getBounds(r?: unknown): { x: number; y: number; width: number; height: number; right: number; bottom: number } };
+    return o.getBounds();
+  };
+  it('writes the numbers the engine writes for a sprite that is not turned, to the last bit', () => {
+    let seed = 7;
+    const rnd = (): number => {
+      seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
+      return seed / 4294967296;
+    };
+    const out = { x: 0, y: 0, width: 0, height: 0 };
+    for (let n = 0; n < 500; n++) {
+      const a = {
+        x: rnd() * 900 - 100,
+        y: rnd() * 700 - 100,
+        scaleX: (rnd() < 0.3 ? -1 : 1) * (0.5 + rnd() * 2),
+        scaleY: (rnd() < 0.3 ? -1 : 1) * (0.5 + rnd() * 2),
+        originX: rnd() < 0.5 ? 0.5 : rnd(),
+        originY: rnd() < 0.5 ? 1 : rnd(),
+        rotation: 0,
+        frame: { realWidth: 1 + Math.floor(rnd() * 200), realHeight: 1 + Math.floor(rnd() * 200) },
+      };
+      expect(flatBounds(a, out)).toBe(true);
+      const e = engine(a);
+      expect([out.x, out.y, out.width, out.height, out.x + out.width, out.y + out.height]).toEqual([e.x, e.y, e.width, e.height, e.right, e.bottom]);
+    }
+  });
+  it('leaves a turned sprite and one in a container to the engine, and writes nothing for them', () => {
+    const out = { x: 1, y: 2, width: 3, height: 4 };
+    const a = { x: 10, y: 10, scaleX: 1, scaleY: 1, originX: 0.5, originY: 1, rotation: 0.3, frame: { realWidth: 8, realHeight: 8 } };
+    expect(flatBounds(a, out)).toBe(false);
+    expect(flatBounds({ ...a, rotation: 0, parentContainer: {} }, out)).toBe(false);
+    expect(out).toEqual({ x: 1, y: 2, width: 3, height: 4 });
   });
 });

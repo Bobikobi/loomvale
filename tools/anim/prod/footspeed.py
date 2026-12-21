@@ -10,8 +10,8 @@ A walk drawn for the game's pace holds the foot at 175.8 / 30 = 5.9 art px a pos
 
   foot step      the planted foot's travel along the ground (x) between two poses it is on the ground in both, in raw px
   art step       raw step x fit (`fit_permille`/1000 of the clip's kit row; default 0.719, the human left clips) x GAME_SCALE: the sheet is
-                 shown at the kit's 67 px figure and the painted lands draw the figure at 67 too (game/src/contact.ts, the owner 07.12), so a step on
-                 screen is the sheet's own; from 29.11 to 07.12 the figure was 50 and a step 50/67 of the sheet's (5.12: the gate counted at the sheet's fit, ~69 px, and passed clips that show 33-43 poses a second)
+                 drawn at the kit's 67 px figure and the painted lands draw the figure at 50 (game/src/contact.ts, the owner 16.12: a person's body is shown at 50/67 of its sheet), so a step on
+                 screen is 50/67 of the sheet's; it was the sheet's own from 07.12 to 16.12 (figure 67), and 50/67 too from 29.11 to 07.12 (5.12: the gate counted at the sheet's fit, ~69 px, and passed clips that show 33-43 poses a second)
   poses/s        the poses a second the game would have to show to hold the foot at a pace: pace / art step
   gate (g)       PASS when, at every pace the clip is meant for (walk 5.9, run 11.7 at the figure's art px, the walk by default), (median) the median art step is >= pace / POSES_PER_S_MAX,
                  (step) EVERY art step is >= it, and (spread) the longest step is at most SPREAD_MAX times the shortest. The median alone passed a cycle of
@@ -51,10 +51,12 @@ PACE_WALK, PACE_RUN, PACE_SNEAK, PACE_SLOW_WALK = paces_from_params()
 PACES = {"walk": PACE_WALK, "run": PACE_RUN, "sneak": PACE_SNEAK, "slow_walk": PACE_SLOW_WALK}
 POSES_PER_S_MAX = 30
 FIT = 0.719
-FIGURE_ART_H, FIGURE_DRAWN_ART_H = 67, 67      # game/src/contact.ts: the figure's painted height over the height the kit draws the adult at (a test reads both)
-GAME_SCALE = FIGURE_ART_H / FIGURE_DRAWN_ART_H
+FIGURE_ART_H, FIGURE_NATIVE_ART_H = 50, 67     # game/src/contact.ts: the figure's painted height over the height the kit's native sheets draw the adult at (a test reads both)
+GAME_SCALE = FIGURE_ART_H / FIGURE_NATIVE_ART_H
 SPREAD_MAX = 2.0                               # the longest planted-foot step over the shortest; the composites of 5.12 slid 6 to 20 px a step (3.3), a steady walk drawn by hand 1.1-1.4
 SOLE_ROWS, MAX_STEP, MIN_STEP = 3, 40, 1.0
+AIR_SHARE_MIN_DEN = 6                           # the frames in the air are at least 1/6 of the clip's, and at least two
+AIR_ROWS, LEVEL_ROWS = 3, 1                    # a frame whose lowest row is more than AIR_ROWS above the clip's ground is in the air; a foot follows only to a sole within LEVEL_ROWS of its own row
 STALL_MAX_SHARE = 1 / 3                        # the share of a foot's steps shorter than MIN_STEP (a plant held) a cycle may have: one held pose in a walk is a plant, every other pose is a freeze
 
 
@@ -76,15 +78,54 @@ def blobs(a):
     return out
 
 
-def steps(frames):
-    """The planted-foot steps of a looping clip, raw px along x, signed (positive = the foot moves right): one per planted foot per pose pair."""
+def grounded(frames):
+    """(the feet of each frame that stands on the clip's ground, whether any frame was in the air). A frame whose lowest row is more than `AIR_ROWS` above the lowest row of the whole clip
+    has no foot on the ground (the flight and swing poses of a jog: the lowest thing in it is a foot in the air); it gives no feet."""
     feet = [blobs(f) for f in frames]
-    n, out = len(feet), []
+    ground = max((b[0][1] for b in feet if b), default=0)
+    on = [b if b and b[0][1] >= ground - AIR_ROWS else [] for b in feet]
+    air = sum(1 for b, f in zip(on, feet) if not b and f)
+    # a flight phase is a real share of the loop (a jog is in the air a fifth to a third of it): one low pose, a bob or a stray pixel is no flight, and the walk is read as before
+    return on, air >= 2 and air * AIR_SHARE_MIN_DEN >= len(feet)
+
+
+def steps(frames):
+    """The planted-foot steps of a looping clip, raw px along x, signed (positive = the foot moves right): one per planted foot per pose pair.
+
+    A walk that keeps a foot on the ground in every pose is read as it always was: the nearest blob of the next pose within `MAX_STEP`.
+
+    A clip with a flight phase (a jog, 16.12: the planted sole moved exactly 7 px six times of six, yet the blob of the lowest rows in a flight pose is a foot in the air, and following it
+    read 1 to 23 px steps) is judged on the frames with a foot on the ground only (`grounded`): a pair needs both poses on the ground, on the same sole level (within `LEVEL_ROWS`: a stance
+    at another height is another stance), and two feet that reach for the same blob (a double support whose rear foot lifts) leave it to the one that travels the way the clip travels;
+    the other is the foot that lifted, and takes no step."""
+    on, flight = grounded(frames)
+    n = len(on)
+    if not flight:
+        out = []
+        for i in range(n):
+            for x, _ in on[i]:
+                near = [nx - x for nx, _ in on[(i + 1) % n] if abs(nx - x) <= MAX_STEP]
+                if near:
+                    out.append(min(near, key=abs))
+        return out
+    pairs = []
     for i in range(n):
-        for x, _ in feet[i]:
-            near = [nx - x for nx, _ in feet[(i + 1) % n] if abs(nx - x) <= MAX_STEP]
+        for x, low in on[i]:
+            near = [(bi, nx - x) for bi, (nx, nlow) in enumerate(on[(i + 1) % n]) if abs(nx - x) <= MAX_STEP and abs(nlow - low) <= LEVEL_ROWS]
             if near:
-                out.append(min(near, key=abs))
+                pairs.append((i, *min(near, key=lambda t: abs(t[1]))))
+    moving = [d for _, _, d in pairs if abs(d) >= MIN_STEP]
+    way = 1 if not moving or float(np.median(moving)) >= 0 else -1
+    out = []
+    for i in range(n):
+        claim = {}
+        for pose, bi, d in pairs:
+            if pose != i:
+                continue
+            held = claim.get(bi)
+            if held is None or (d * way >= 0) > (held * way >= 0) or ((d * way >= 0) == (held * way >= 0) and abs(d) < abs(held)):
+                claim[bi] = d
+        out.extend(claim.values())
     return out
 
 
@@ -127,7 +168,7 @@ def gate_g(frames, fit=FIT, paces=(PACE_WALK,), scale=GAME_SCALE):
             why.append("spread")
         if m["stalled"] > STALL_MAX_SHARE * m["total"]:
             why.append("stall")
-    return ("FAIL" if why else "PASS"), {**m, "needs": {str(int(p)): round(n, 1) for p, n in need.items()}, "short": short, "why": why}
+    return ("FAIL" if why else "PASS"), {**m, "air": [i for i, b in enumerate(grounded(frames)[0]) if not b] if grounded(frames)[1] else [], "needs": {str(int(p)): round(n, 1) for p, n in need.items()}, "short": short, "why": why}
 
 
 def load(folder):

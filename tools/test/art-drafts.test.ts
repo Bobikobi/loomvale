@@ -4,7 +4,7 @@ import { basename, dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 import { PNG } from 'pngjs';
-import { afterAll, describe, expect, test } from 'vitest';
+import { afterAll, describe, expect, test, vi } from 'vitest';
 
 import {
   type Collected, type Draft, DraftIndex, FILE_KINDS, MAX_DRAFT_BYTES, type Gh, annotateWrongDraws, assetName, collectLine, collectPictures, draftId, fetchDrafts,
@@ -262,6 +262,19 @@ describe('the index is append-only and identical bytes are one draft', () => {
 });
 
 describe('the drafts repo: push, fetch, verify', () => {
+  test('a push under Vitest requires an injected gh runner', () => {
+    const index = DraftIndex.open(join(folder('index'), 'drafts.jsonl'));
+    const item = collected(runFolder());
+    // Keep this test safe even if the guard is removed.
+    vi.stubEnv('PATH', folder('empty-path'));
+    try {
+      expect(() => pushCollected([item], index)).toThrow('GitHub CLI is disabled under Vitest. Inject a fake gh runner.');
+    } finally {
+      vi.unstubAllEnvs();
+    }
+    expect(index.drafts.size).toBe(0);
+  });
+
   test('a push makes one release per kernel run, names assets by draft id, and cites them in the index', () => {
     const { gh, store } = fakeGh();
     const index = DraftIndex.open(join(folder('index'), 'drafts.jsonl'));
@@ -636,6 +649,43 @@ describe('the quota guard before an upload batch', () => {
     const { gh } = fakeGh();
     expect(waitForQuota(gh)).toBe(0);
   });
+
+  test.each([3606, 7200, 1e11])('caps a wait for a quota reset %i seconds ahead and reports it', (offset) => {
+    const now = 1_800_000_000;
+    const sleep = vi.spyOn(pacing, 'sleep').mockImplementation(() => {});
+    const stderr = vi.spyOn(process.stderr, 'write').mockReturnValue(true);
+    try {
+      expect(waitForQuota(quotaGh(1499, now + offset), 1500, () => now)).toBe(3605);
+      expect(sleep).toHaveBeenCalledExactlyOnceWith(3605);
+      expect(stderr).toHaveBeenCalledWith(expect.stringMatching(/reset time looked wrong.*wait capped at 3605s/));
+    } finally {
+      stderr.mockRestore();
+      sleep.mockRestore();
+    }
+  });
+
+  test('retains the five-second margin for a reset one hour ahead', () => {
+    const now = 1_800_000_000;
+    const sleep = vi.spyOn(pacing, 'sleep').mockImplementation(() => {});
+    try {
+      expect(waitForQuota(quotaGh(1499, now + 3600), 1500, () => now)).toBe(3605);
+      expect(sleep).toHaveBeenCalledExactlyOnceWith(3605);
+    } finally {
+      sleep.mockRestore();
+    }
+  });
+
+  test('waits one second for a past reset and skips a NaN reset', () => {
+    const now = 1_800_000_000;
+    const sleep = vi.spyOn(pacing, 'sleep').mockImplementation(() => {});
+    try {
+      expect(waitForQuota(quotaGh(1499, now - 10), 1500, () => now)).toBe(1);
+      expect(waitForQuota(quotaGh(1499, Number.NaN), 1500, () => now)).toBe(0);
+      expect(sleep).toHaveBeenCalledExactlyOnceWith(1);
+    } finally {
+      sleep.mockRestore();
+    }
+  });
 });
 
 describe('verify and fetch spend the shared core quota (one call per downloaded asset)', () => {
@@ -646,8 +696,9 @@ describe('verify and fetch spend the shared core quota (one call per downloaded 
     let remaining = 1520;
     let lowest = Number.POSITIVE_INFINITY;
     let spent = 0;
+    const now = 1_800_000_000;
     const metered: Gh = (args) => {
-      if (args[0] === 'api' && args[1] === 'rate_limit') return { status: 0, stdout: `${remaining} 99999999999\n`, stderr: '' };
+      if (args[0] === 'api' && args[1] === 'rate_limit') return { status: 0, stdout: `${remaining} ${now + 60}\n`, stderr: '' };
       if (args[1] === 'download') {
         const cost = 1 + args.filter((a) => a === '-p').length;
         remaining -= cost;
@@ -656,16 +707,16 @@ describe('verify and fetch spend the shared core quota (one call per downloaded 
       }
       return store(args);
     };
-    const waits: number[] = [];
-    const real = pacing.sleep;
-    pacing.sleep = (seconds) => { waits.push(seconds); remaining = 5000; };
+    const clock = vi.spyOn(Date, 'now').mockReturnValue(now * 1000);
+    const sleep = vi.spyOn(pacing, 'sleep').mockImplementation(() => { remaining = 5000; });
     try {
       const report = verifyDrafts(index, null, { gh: metered, cache: folder('cache-metered') });
       expect(report).toMatchObject({ ok: 45, missing: [], mismatched: [] });
+      expect(sleep).toHaveBeenCalledExactlyOnceWith(65);
     } finally {
-      pacing.sleep = real;
+      sleep.mockRestore();
+      clock.mockRestore();
     }
-    expect(waits.length).toBeGreaterThan(0);
     expect(lowest).toBeGreaterThanOrEqual(1500);
     // downloads cost the number of assets plus one listing per batch of 40
     expect(spent).toBeLessThanOrEqual(45 + 2 * Math.ceil(45 / 40));
@@ -713,8 +764,9 @@ describe('a retry passes the quota floor again', () => {
     let remaining = 3000;
     let reads = 0;
     const attempts: number[] = [];
+    const now = 1_800_000_000;
     const gh: Gh = (args) => {
-      if (args[0] === 'api') { reads += 1; return { status: 0, stdout: `${remaining} 99999999999\n`, stderr: '' }; }
+      if (args[0] === 'api') { reads += 1; return { status: 0, stdout: `${remaining} ${now + 60}\n`, stderr: '' }; }
       attempts.push(remaining);
       remaining = 100;
       return { status: 1, stdout: '', stderr: 'boom' };
@@ -723,13 +775,13 @@ describe('a retry passes the quota floor again', () => {
     const real = pacing.sleep;
     pacing.sleep = (seconds) => { waits.push(seconds); remaining = 5000; };
     try {
-      retry(gh, ['release', 'download', 't'], 3, () => { waitForQuota(gh, 1541); });
+      retry(gh, ['release', 'download', 't'], 3, () => { waitForQuota(gh, 1541, () => now); });
     } finally {
       pacing.sleep = real;
     }
     // attempt 1 at 3000; it spends the quota down to 100; attempts 2 and 3 each wait first (two waits) and run at the refilled 5000
     expect(attempts).toEqual([3000, 5000, 5000]);
-    expect(waits).toHaveLength(2);
+    expect(waits).toEqual([65, 65]);
     expect(reads).toBe(3);
   });
 });

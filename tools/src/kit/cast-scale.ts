@@ -1,21 +1,28 @@
 /**
  * The cast and the kit objects on the painted lands (the owner's pick of 06.12 11:12, hub card camera-scale-0612): every figure, animal, prop and item is drawn from its NATIVE
  * sheet, never reduced. This step only says how large each stands: the painted mount lays a `density` over the sprite's entry (game/src/painted-scale.ts) so the engine shows
- * one sheet pixel at `KIT_ART_PX` (1) of an art pixel, as many device pixels as the painting's own pixel (game/src/view.ts frameRule). A clip's own fit comes on top.
+ * one sheet pixel at `KIT_ART_PX` (1) of an art pixel, as many device pixels as the painting's own pixel (game/src/view.ts frameRule); a person's body (the human, elf and skeleton sheets) at `BODY_ART_PX` (50/67) of that since 16.12. A clip's own fit comes on top.
  * Until 06.12 this step reduced each sheet by area to the figure's height (50/67 = 0.746) at bundle time, which kept 24-45 % of the library's one-pixel detail (task#005).
  *
- * The hand-cut objects (`CAST_OBJECT_ART_H` in contact.ts) keep the size they had: their factor is the height they are cut to over the tallest drawing of their sheet, read here
+ * The hand-cut objects (`CAST_OBJECT_ART_H` in object-sizes.ts) stand at a size of their own, held to the figure's: their factor is the height they are cut to over the tallest drawing of their sheet, read here
  * from the PNG; they are not whole blocks of device pixels (the owner's question of 06.12). Everything a sheet carries in its own pixels (anchors, hand and head points, frame
  * sizes) stays as it is, and the engine reads it through the density; only a stride's or a clip's travel, which the engine reads in art pixels, is carried by the factor.
  *
  * Pure parts are tested alone (tools/test/cast-scale.test.ts); `buildCast` reads the kit files `pnpm bundle` has copied (the hand-cut ones only) and returns the overlay.
  */
 import { join } from 'node:path';
-import { CAST_OBJECT_ART_H, GROUND_FIND, KIT_ART_PX } from '../../../game/src/contact';
+import { BODY_ART_PX, GROUND_FIND, KIT_ART_PX, isBodyPath, isCreaturePath } from '../../../game/src/contact';
 import { readPng } from '../pngcache';
+import { artHeightOf } from './object-sizes';
 
 /** the one factor: art pixels per native sheet pixel (contact.ts KIT_ART_PX) */
 export const CAST_SCALE = KIT_ART_PX;
+
+/** the factor a sprite follows when it is not hand-cut: the kit's, and a person's body or a creature (contact.ts `isBodyPath`, `isCreaturePath`) times the body's (`BODY_ART_PX`, DECISIONS 2026-12-16) */
+export const factorOf = (ref: string): number => {
+  const path = ref.slice(ref.indexOf(':') + 1);
+  return isBodyPath(path) || isCreaturePath(path) ? CAST_SCALE * BODY_ART_PX : CAST_SCALE;
+};
 
 /** the density a sheet of the painted density (4 sheet px per world unit, 64 a tile) is shown at so one of its pixels is `factor` art pixels */
 export const densityFor = (factor: number): number => 4 / factor;
@@ -92,7 +99,7 @@ export function inCast(ref: string, s: Pick<CastSprite, 'density'>): boolean {
 }
 
 /** The height a hand-cut object is cut to (`core/base-kit:props/sign` is looked up as `props/sign`), or undefined for one that follows the kit's factor. */
-export const cutHeightOf = (ref: string): number | undefined => CAST_OBJECT_ART_H[pathOf(ref)];
+export const cutHeightOf = (ref: string): number | undefined => artHeightOf(pathOf(ref));
 
 /** The overlay entry of one sprite shown at `factor` art pixels a sheet pixel. */
 export function overlayOf(s: CastSprite, factor: number): CastOverlay {
@@ -132,7 +139,7 @@ export function buildCast(sprites: Record<string, CastSprite>, publicDir: string
   for (const [ref, s] of Object.entries(sprites).sort(([a], [b]) => (a < b ? -1 : 1))) {
     if (!inCast(ref, s)) continue;
     const height = cutHeightOf(ref);
-    let factor = CAST_SCALE;
+    let factor = factorOf(ref);
     if (height !== undefined) {
       const png = readPng(join(publicDir, s.url));
       const cols = s.cols ?? s.frames;

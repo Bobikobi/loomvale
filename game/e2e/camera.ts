@@ -1,4 +1,4 @@
-/** Proves the device-pixel canvas and the camera zoom at a 3x phone, in a real browser. */
+/** Proves the device-pixel canvas, the camera zoom at a 3x phone and the game's WebGL2 context, in a real browser. */
 import { createReadStream, existsSync, statSync } from 'node:fs';
 import { createServer, type Server } from 'node:http';
 import { dirname, extname, join, normalize } from 'node:path';
@@ -56,13 +56,33 @@ async function main(): Promise<void> {
       try {
         await page.goto(`${remote ?? local?.url ?? ''}?debug&rich=none`);
         await page.waitFor(`!!document.querySelector('#game canvas') && !!window.__game && !!window.__game.world`, 'the world scene', 30_000);
-        const seen = await page.eval<{ w: number; h: number; zoom: number }>(
-          `({ w: document.querySelector('#game canvas').width, h: document.querySelector('#game canvas').height, zoom: __game.world.cameras.main.zoom })`,
+        // The zoom the page itself asks for at this screen: the painted valley's own camera rule (painted.zoom, the camera by screen, #1151) where the page is
+        // painted (a GPU run builds it; CI's classic page is not), 12 on the classic page. The test reads the rule's answer and pins no new number.
+        const seen = await page.eval<{ w: number; h: number; zoom: number; want: number; painted: boolean }>(
+          `(() => { const c = document.querySelector('#game canvas'), g = __game, ratio = c.width / c.getBoundingClientRect().width;
+            return { w: c.width, h: c.height, zoom: g.world.cameras.main.zoom, painted: !!g.painted,
+              want: g.painted ? g.painted.zoom({ cssHeight: c.height / ratio, deviceRatio: ratio }) : 12 }; })()`,
         );
         // Re-pinned for the same 3x phone on its side: the canvas axes swap; the zoom stays 12 because the step reads the shorter side.
         if (seen.w !== 2532 || seen.h !== 1170) throw new Error(`canvas is ${seen.w}x${seen.h}, expected 2532x1170 device pixels`);
-        if (seen.zoom !== 12) throw new Error(`camera zoom is ${seen.zoom}, expected 12 (k=2, 1.5 times closer)`);
-        console.log(`camera: canvas ${seen.w}x${seen.h}, zoom ${seen.zoom}`);
+        if (seen.zoom !== seen.want) throw new Error(`camera zoom is ${seen.zoom}, expected ${seen.want} (${seen.painted ? 'the painted valley\'s camera rule' : 'classic: k=2, 1.5 times closer'})`);
+        console.log(`camera: canvas ${seen.w}x${seen.h}, zoom ${seen.zoom}${seen.painted ? ' (painted)' : ''}`);
+        // the game draws in a WebGL2 context where the browser has one (game.ts webgl2; software GL has it too), the context the night pool's body light needs
+        const gl = await page.eval<string>(`(() => { const r = __game.world.sys.game.renderer; return r.gl instanceof WebGL2RenderingContext ? 'webgl2' : r.gl ? 'webgl' : 'none'; })()`);
+        const can2 = await page.eval<boolean>(`!!document.createElement('canvas').getContext('webgl2')`);
+        if (can2 && gl !== 'webgl2') throw new Error(`the game's context is ${gl}, expected webgl2 (the browser has it)`);
+        console.log(`camera: the game's context is ${gl}`);
+        // a GLSL ES 1.00 pair that takes derivatives, compiled and linked through the game's own context: glsl3.ts says it in 3.00 on the real driver (figures smooth only at some frames, so the game's own may not be built here)
+        if (gl === 'webgl2') {
+          const linked = await page.eval<string>(`(() => { const g = __game.world.sys.game.renderer.gl; const mk = (t, s) => { const o = g.createShader(t); g.shaderSource(o, s); g.compileShader(o); return o; };
+            const v = mk(g.VERTEX_SHADER, 'attribute vec2 inPos; varying vec2 vUv; void main() { vUv = inPos; gl_Position = vec4(inPos, 0.0, 1.0); }');
+            const f = mk(g.FRAGMENT_SHADER, '#extension GL_OES_standard_derivatives : enable\\nprecision mediump float; uniform sampler2D uMain; varying vec2 vUv; void main() { vec2 d = fwidth(vUv); gl_FragColor = texture2D(uMain, vUv + dFdx(vUv) + d); }');
+            const p = g.createProgram(); g.attachShader(p, v); g.attachShader(p, f); g.linkProgram(p);
+            const ok = g.getProgramParameter(p, g.LINK_STATUS); const why = ok ? 'linked' : String(g.getProgramInfoLog(p)) + String(g.getShaderInfoLog(f)) + String(g.getShaderInfoLog(v));
+            g.deleteProgram(p); g.deleteShader(v); g.deleteShader(f); return why; })()`);
+          if (linked !== 'linked') throw new Error(`a derivative shader said in GLSL 3.00 did not link on the game's context: ${linked}`);
+          console.log('camera: a derivative shader links in 3.00 on the game\'s context');
+        }
         if (page.errors.length > 0) throw new Error(`page errors:\n${page.errors.join('\n')}`);
       } finally {
         page.close();

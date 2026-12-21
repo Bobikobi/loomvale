@@ -1,6 +1,6 @@
 /**
- * A character clip is played by name (#742): the kit lists a sheet per verb, race and view, and the figure asks for it by
- * those three. Nothing here draws and nothing here is the kernel's: a clip is display only, so the kernel still decides when
+ * A character clip is played by name (#742): the kit lists its sheets by verb, race, view and optional look.
+ * Nothing here draws and nothing here is the kernel's: a clip is display only, so the kernel still decides when
  * a strike lands and how long an action takes, and a clip's length never changes an outcome, a duration or a reward. Pure,
  * so the lookup and the frame rule can be tested without a scene (game/test/clips.test.ts).
  *
@@ -41,6 +41,8 @@ export interface Found {
   flip: boolean;
   frames: number;
   frame_ms: number;
+  /** First frames played only on entry to painted rest. */
+  lead?: number;
   anchor: readonly [number, number];
   /** The clip's fit as a share (its `fit_permille` over 1000, 1 when it has none). */
   fit: number;
@@ -48,13 +50,15 @@ export interface Found {
   poseTravel?: number;
   /** Where the drawn hand is at the start of each frame, from the first (sheet pixels), when the clip says: what the figure holds is laid there. */
   hand?: readonly (readonly [number, number])[];
+  /** The lean and layer that go with each `hand` point in a work clip. */
+  handTool?: ReadonlyArray<readonly [number, 'front' | 'behind']>;
 }
 
-const lookup = (verb: string, race: string, view: string): string => `${verb}|${race}|${view}`;
+const lookup = (verb: string, race: string, view: string, lookSprite = ''): string => `${verb}|${race}|${view}|${lookSprite}`;
 
 const indexes = new WeakMap<object, ReadonlyMap<string, readonly string[]>>();
 
-/** The kit's clips by verb + race + view, built once for a sprites table: each lookup holds its takes' sheet keys, the first take first (then take 2, 3 and so on). */
+/** The kit's clips by verb + race + view + look, built once for a sprites table, with the sheets in take order. */
 function indexOf(sprites: ClipSprites): ReadonlyMap<string, readonly string[]> {
   let index = indexes.get(sprites);
   if (!index) {
@@ -63,7 +67,7 @@ function indexOf(sprites: ClipSprites): ReadonlyMap<string, readonly string[]> {
     for (const [key, info] of Object.entries(sprites)) {
       const c = info.clip;
       if (!c) continue;
-      const at = lookup(c.verb, c.race, c.view);
+      const at = lookup(c.verb, c.race, c.view, c.look_sprite);
       const takes = found.get(at) ?? new Map<number, string>();
       takes.set(c.take ?? 1, key);
       found.set(at, takes);
@@ -93,19 +97,19 @@ export function raceClips(sprites: ClipSprites, race: string): [string, ClipSpri
  * The clip for a verb, a race and a facing, or nothing: then the figure keeps today's walk sheet or code-drawn motion. A clip may have
  * several takes (near-identical drawings kept for variety, `take` on the kit's clip); `roll`, a number from 0 up to 1 (not 1), picks
  * among them, so a caller that plays a clip once asks with `Math.random()` and a caller that draws a clip's frames every frame keeps the
- * default 0, the first take, and never flickers between takes.
+ * default 0, the first take, and never flickers between takes. The look matches exactly, including when left out.
  */
-export function clipFor(sprites: ClipSprites, verb: ClipVerb, race: string, dir: Dir, roll = 0): Found | undefined {
+export function clipFor(sprites: ClipSprites, verb: ClipVerb, race: string, dir: Dir, roll = 0, lookSprite?: string): Found | undefined {
   const { view, flip } = viewOf(dir);
-  const keys = indexOf(sprites).get(lookup(verb, race, view));
+  const keys = indexOf(sprites).get(lookup(verb, race, view, lookSprite));
   if (!keys || keys.length === 0) return undefined;
   const key = keys[Math.min(keys.length - 1, Math.max(0, Math.floor(roll * keys.length)))]!;
   const info = sprites[key];
   if (!info?.clip) return undefined;
   const fit = (info.clip.fit_permille ?? 1000) / 1000;
-  const { travel_mpx, hand, frame_ms, anchor } = info.clip;
-  return { key, flip, frames: info.frames, frame_ms, anchor, fit,
-    ...(travel_mpx === undefined ? {} : { poseTravel: travel_mpx * fit / 1000 }), ...(hand ? { hand } : {}) };
+  const { travel_mpx, hand, hand_tool, frame_ms, anchor, lead } = info.clip;
+  return { key, flip, frames: info.frames, frame_ms, anchor, fit, ...(lead === undefined ? {} : { lead }),
+    ...(travel_mpx === undefined ? {} : { poseTravel: travel_mpx * fit / 1000 }), ...(hand ? { hand } : {}), ...(hand_tool ? { handTool: hand_tool } : {}) };
 }
 
 /**
@@ -123,6 +127,33 @@ export function handAt(found: Pick<Found, 'hand' | 'frame_ms'>, elapsed: number)
   const b = pts[i + 1]!;
   const u = at - i;
   return [a[0] + (b[0] - a[0]) * u, a[1] + (b[1] - a[1]) * u];
+}
+
+export interface ToolHand {
+  point: [number, number];
+  angle: number;
+  layer: 'front' | 'behind';
+}
+
+/** A work hand follows the same points as a stone. The lean takes the shorter arc, and the drawn frame owns the layer. */
+export function toolHandAt(found: Found, elapsed: number, loop: boolean, into?: ToolHand): ToolHand | undefined {
+  const track = found.handTool;
+  const points = found.hand;
+  if (!track || track.length !== found.frames || points?.length !== found.frames || !(elapsed >= 0) || !(found.frame_ms > 0)) return undefined;
+  const age = elapsed / found.frame_ms;
+  const at = loop ? age % found.frames : Math.min(age, found.frames - 1);
+  const frame = Math.floor(at);
+  const next = loop ? (frame + 1) % found.frames : Math.min(frame + 1, found.frames - 1);
+  const [angle, layer] = track[frame]!;
+  const turn = ((track[next]![0] - angle + 540) % 360) - 180;
+  const a = points[frame]!, b = points[next]!;
+  const u = at - frame;
+  const hand: ToolHand = into ?? { point: [0, 0], angle: 0, layer };
+  hand.point[0] = a[0] + (b[0] - a[0]) * u;
+  hand.point[1] = a[1] + (b[1] - a[1]) * u;
+  hand.angle = angle + turn * u;
+  hand.layer = layer;
+  return hand;
 }
 
 /** A figure's image as the world draws it: its place, origin and scale, the frame's size, and whether the sheet is drawn flipped. */
@@ -146,6 +177,21 @@ export interface DrawnFigure {
 export function handWorld(fig: DrawnFigure, point: readonly [number, number]): { x: number; y: number } {
   const dx = point[0] - fig.originX * fig.w;
   return { x: fig.x + (fig.flip ? -dx : dx) * Math.abs(fig.scaleX), y: fig.y + (point[1] - fig.originY * fig.h) * Math.abs(fig.scaleY) };
+}
+
+/** Phaser flips a regular frame about its centre. A negative tool X scale then mirrors the picture about its own grip. */
+export function toolPlacement(
+  body: Omit<DrawnFigure, 'w' | 'h' | 'flip'> & { frame: { realWidth: number; realHeight: number }; flipX: boolean; depth: number },
+  hand: ToolHand, restAngle: number, at = { x: 0, y: 0, angle: 0, depth: 0, mirror: 1 },
+) {
+  const { realWidth: w, realHeight: h } = body.frame;
+  const px = body.flipX ? w - hand.point[0] : hand.point[0];
+  at.x = body.x + (px - body.originX * w) * Math.abs(body.scaleX);
+  at.y = body.y + (hand.point[1] - body.originY * h) * Math.abs(body.scaleY);
+  at.mirror = body.flipX ? -1 : 1;
+  at.angle = (hand.angle - restAngle) * at.mirror;
+  at.depth = body.depth + (hand.layer === 'front' ? 0.001 : -0.001);
+  return at;
 }
 
 /**
@@ -179,14 +225,46 @@ const JOG_RATE_IN_RUN = 0.5;
 const GAIT_VERB: Readonly<Record<Gait, ClipVerb>> = { walk: 'jog', slow_walk: 'slow_walk', run: 'run', sneak: 'sneak' };
 
 /**
+ * How much further apart the walk's poses are laid than the clip's measured stride (walk-feel-mends, track #1418, DECISIONS 2026-12-16). The pose is the nearest to the distance
+ * walked, so the legs never skate. At 50 art px the side jog lays a pose for 10.3 art px and the planted foot sweeps 10.4 between its stance poses (read from the sole pixels of
+ * human_jog_left, cells 0 to 1 and 2 to 3), at 175.8 art px a second (3.5 body heights): 6.5 steps a second, busier than any reference. Laid 1.08 further apart a pose covers 11.1 art
+ * px, the cadence is 6.0 steps a second and the planted foot is 6% slow against the ground, inside the 10% slip bar of `pnpm clip:gate` (the study's 4.0-4.3 steps a second needs a
+ * stride the sheets do not draw: it would slide the foot 32%, and waits for the art). `?walk=old` lays them at 1.
+ */
+export const WALK_POSE_STRETCH = 1.08;
+
+/** The shortest a walk pose stays on screen, ms (walk-feel-mends: "no pose held under 33 ms"; two 60 Hz frames, tools/anim/anim.json `poses_per_s_max` 30). */
+export const MIN_POSE_HOLD_MS = 33;
+
+/** The pose last shown on a walking figure: its sheet, its frame, and the scene time it appeared. */
+export interface PoseSeen {
+  key: string;
+  frame: number;
+  at: number;
+}
+
+/**
+ * The pose to show now, and what to remember. The pose is the one for the distance walked; a frame that comes late carries the body several poses on, and the next frame's pose
+ * then follows it a frame later, so a pose was on screen for one frame (16 ms). A pose that has not been on screen `MIN_POSE_HOLD_MS` yet stays, and the pose for the distance
+ * shows from the next frame on: at the pace's own rate a pose lasts about 63 ms, so this only acts after a hitch.
+ */
+export function holdPose(seen: PoseSeen | undefined, found: { key: string; frame: number }, now: number, minMs = MIN_POSE_HOLD_MS): { frame: number; seen: PoseSeen } {
+  if (seen && seen.key === found.key && seen.frame !== found.frame && now - seen.at < minMs) return { frame: seen.frame, seen };
+  if (seen && seen.key === found.key && seen.frame === found.frame) return { frame: found.frame, seen };
+  return { frame: found.frame, seen: { key: found.key, frame: found.frame, at: now } };
+}
+
+/**
  * The gait's sheet and pose at the distance actually walked. Old run and sneak sheets use their estimated stride. A gait with no sheet of its
  * own for this race and view (the elf's and skeleton's slow walk, sneak, and a run from a view not drawn) takes the normal pace's poses by the
  * distance walked, so the body stays the race's base body B and does not swap to the retired walk sheet while it moves (DECISIONS 2026-12-07).
  */
-export function gaitPose(sprites: ClipSprites, gait: Gait, race: string, dir: Dir, walked: number, walkCycle?: number): (Found & { frame: number }) | undefined {
+export function gaitPose(sprites: ClipSprites, gait: Gait, race: string, dir: Dir, walked: number, walkCycle?: number, stretch = WALK_POSE_STRETCH): (Found & { frame: number }) | undefined {
   const own = clipFor(sprites, GAIT_VERB[gait], race, dir);
-  const found = own ?? (gait === 'walk' ? undefined : clipFor(sprites, GAIT_VERB.walk, race, dir));
-  if (!found) return undefined;
+  const base = own ?? (gait === 'walk' ? undefined : clipFor(sprites, GAIT_VERB.walk, race, dir));
+  if (!base) return undefined;
+  // the walk's own poses are laid a little further apart than the foot's measured sweep (`WALK_POSE_STRETCH`); no other gait is touched
+  const found = gait === 'walk' && base.poseTravel !== undefined && stretch !== 1 ? { ...base, poseTravel: base.poseTravel * stretch } : base;
   // a run on the jog's poses plays them at the jog's own rate (half the distance), not at twice the poses a second the gate measured for the jog
   if (found.poseTravel !== undefined) return { ...found, frame: runFrame(own || gait !== 'run' ? walked : walked * JOG_RATE_IN_RUN, found.poseTravel * found.frames, found.frames) };
   if (gait !== 'run' && gait !== 'sneak') return undefined;
@@ -233,7 +311,7 @@ export type ClipTrace =
 
 /** One clip under way on the figure: which sheet, when it began, and how long the action lasts when it has a length. */
 export class ClipPlayer {
-  private run: { found: Found; start: number; lasts?: number; stretch?: boolean; hold?: { at: number; ms: number } } | null = null;
+  private run: { found: Found; start: number; lasts?: number; stretch?: boolean; hold?: { at: number; ms: number }; tool?: { item: string; hand: ToolHand } } | null = null;
   /** Test-only: while set, every start, frame change and end is pushed here, so a test reads what the game set rather than sampling the screen. Off (undefined) in play. */
   trace: ClipTrace[] | undefined;
   private shown = -1;
@@ -249,8 +327,9 @@ export class ClipPlayer {
   }
 
   /** Begins a clip at `now`; one already playing is replaced, so a new blow restarts the swing. */
-  start(found: Found, now: number, lasts?: number, stretch = false): void {
-    this.run = { found, start: now, ...(lasts === undefined ? {} : { lasts }), ...(stretch ? { stretch } : {}) };
+  start(found: Found, now: number, lasts?: number, stretch = false, tool?: string): void {
+    this.run = { found, start: now, ...(lasts === undefined ? {} : { lasts }), ...(stretch ? { stretch } : {}),
+      ...(tool === undefined ? {} : { tool: { item: tool, hand: { point: [0, 0], angle: 0, layer: 'behind' } } }) };
     this.shown = -1;
     this.trace?.push({ e: 'start', key: found.key, at: now, frames: found.frames, frameMs: found.frame_ms, ...(lasts === undefined ? {} : { lasts }), ...(stretch ? { stretch } : {}) });
   }
@@ -267,10 +346,11 @@ export class ClipPlayer {
     this.run = null;
   }
 
-  /** The sheet and frame to show at `now`; nothing (and the clip is over) once it has run its course. */
-  frameAt(now: number): { found: Found; frame: number } | undefined {
+  /** The current sheet and frame. A held tool's pose is reused and follows the work tick. */
+  frameAt(now: number, workTick = now): { found: Found; frame: number; tool?: { item: string; hand: ToolHand } } | undefined {
     const r = this.run;
     if (!r) return undefined;
+    if (r.tool) now = workTick;
     let age = now - r.start;
     if (r.hold && age > r.hold.at) age = Math.max(r.hold.at, age - r.hold.ms);
     const frame = clipFrame(age, r.found.frames, r.found.frame_ms, r.lasts, r.stretch);
@@ -281,6 +361,11 @@ export class ClipPlayer {
     }
     if (this.trace && frame !== this.shown) this.trace.push({ e: 'frame', frame, at: now });
     this.shown = frame;
+    if (r.tool) {
+      const stretch = r.stretch && r.lasts !== undefined && r.lasts > 0;
+      const elapsed = stretch ? (age * r.found.frames * r.found.frame_ms) / r.lasts! : age;
+      if (toolHandAt(r.found, elapsed, r.lasts !== undefined && !stretch, r.tool.hand)) return { found: r.found, frame, tool: r.tool };
+    }
     return { found: r.found, frame };
   }
 }
@@ -351,11 +436,14 @@ export function creatureClipFor(sprites: CreatureSprites, creature: string, verb
   return { key, view, flip, frames: info.frames, frame_ms: c.frame_ms, lead: c.lead ?? 0, anchor: c.anchor, w: info.w, h: info.h, fit: (c.fit_permille ?? 1000) / 1000, root_dx: c.root_dx ?? 0, ...(c.phase_ms ? { phase_ms: c.phase_ms } : {}), ...(c.head ? { head: c.head } : {}) };
 }
 
-/** The frame of a creature's sheet `elapsed` ms after it entered the verb: the lead's frames once, then a loop of the frames after them. */
-export function creatureFrame(elapsed: number, c: Pick<FoundCreature, 'frames' | 'frame_ms' | 'lead'>): number {
+/** The frame `elapsed` ms after entry: the lead's frames once, then a loop of the frames after them. */
+export function loopFrame(elapsed: number, c: Pick<Found, 'frames' | 'frame_ms' | 'lead'>): number {
   const n = Math.max(0, Math.floor(elapsed / c.frame_ms));
-  return n < c.frames ? n : c.lead + ((n - c.lead) % (c.frames - c.lead));
+  const lead = c.lead ?? 0;
+  return n < c.frames ? n : lead + ((n - lead) % (c.frames - lead));
 }
+
+export { loopFrame as creatureFrame };
 
 /**
  * The side a wolf leaps to when the player is `dx`, `dy` away (world units, y down): left or right when the player is more beside it than
@@ -438,13 +526,20 @@ export class WalkWatch {
 }
 
 /**
+ * The roe's planted step: 16/3 = 5.333 art px a pose, so that 30 poses a second hold exactly 160 art px/s, the kernel's two-tile think (2 tiles / 800 ms). Source: the sole chains of
+ * 6 holds or more on the valley takes of 15.12 (58 chains, five takes, `measure_wild.py`): median 5.43, mean 5.40; the sheet's own pixels read 5.0 on average but the paws
+ * step unevenly (rear 5/5/5.5, front 5/5.5/4.5/5.5/4/4.5). On a logged stretch the long-chain slip peaks at 0.081 with this step against 0.142 with 5.0 (the manager's ruling, 15.12).
+ */
+const ROE_PLANTED_STEP = 16 / 3;
+
+/**
  * Art px a planted paw travels from one pose to the next, measured on the core walk sheets (08.12: each paw on the ground followed backward from pose to pose). A walk
  * named here is played by the distance its body is drawn moving, so the paws hold the ground at every pace; the rest keep their frame time.
  */
-export const PLANTED_STEP: Readonly<Record<string, number>> = { 'core/wolf': 6.25, 'core/roe': 5 };
+export const PLANTED_STEP: Readonly<Record<string, number>> = { 'core/wolf': 6.25, 'core/roe': ROE_PLANTED_STEP };
 
 /** The most poses a second a walk shows: two screen frames a pose at 60 Hz. */
-const STRIDE_POSES_PER_S = 30;
+export const STRIDE_POSES_PER_S = 30;
 
 /** A walking body's place in its stride: where and when it was last drawn, and the poses it has gone through. */
 export interface Stride {

@@ -25,6 +25,7 @@ import { arrangeEntry, sortGrid, unplacedCount } from './grid';
 import { bitesAfter, dangerAt, distanceTo, fireArea, harmOf, hazardsOf, isSafe, isTownTile, reappearTile, sees, townAt, watchedAt, windowOpen, windowShuts } from './danger';
 import { bellTicks, inside as insideExpedition, lastBellAt, visitNight, windowOpen as expeditionWindowOpen } from './expedition';
 import { rollDay, tallyStep } from './day';
+import { fireEmbersAt, flameAt } from './fires';
 import { clamp, idiv, idivUp, mulDiv, mulDivUp } from './num';
 import { appearSlot, cuesOnStep, placedAt, reactionHolds, resourceOf, waitPermille } from './reactions';
 import { GAITS, type Gait, foodFillPermille, gaitStepMs, itemWeight, loadMax, loadWeight, weightRoom } from './load';
@@ -204,7 +205,7 @@ export type GameEvent =
   | { e: 'fire'; id: string; until: number }
   /** a fire a `tend` step of an open quest keeps went out in the night it was keeping, so that night is lost: once per burn, at the first step at or after its `until` */
   | { e: 'fire_out'; id: string }
-  | { e: 'busy'; verb: string; ms: number }
+  | { e: 'busy'; verb: string; ms: number; tool?: string }
   | { e: 'nothing'; verb: string }
   /** a searchable was looked into: what it holds now, one item per row (empty: nothing here) */
   | { e: 'search'; spot: string; rows: string[] }
@@ -258,8 +259,10 @@ export type StepResult = { ok: true; state: State; events: GameEvent[] } | { ok:
 export interface StepOptions {
   /** Enforce server-side four-way reachability for reported and action tiles (G56). */
   validateTravel?: boolean;
-  /** Game milliseconds skipped at this step by the caller, e.g. when sleeping until dawn. */
+  /** Game milliseconds skipped before active play in this step, e.g. when sleeping until dawn. */
   inactiveMs?: number;
+  /** The step is a logged action played again (a replay of an opening or an account): a `feed` on a fire the map retired (`map.retired_fires`) plays as it did then. A live step never sets it. */
+  replay?: boolean;
 }
 
 /** The multiplier on rare and legendary dig chances, in permille: luck, techniques and worn items, inside the power cap. */
@@ -447,10 +450,14 @@ interface Ctx {
   s: State;
   tick: number;
   events: GameEvent[];
+  /** the step plays a logged action again (`StepOptions.replay`) */
+  replay?: boolean;
   /** something took health in this step: only then can zero health be a fall (G33) */
   hurt: boolean;
   /** the player fell in this step (G33) */
   fell: boolean;
+  /** Start of active time to settle for the tile the player last reported. */
+  fireSince?: number;
   /** the expedition visit whose last bell rang since the step before, and that bell: the world acts on the player as it stood at that bell (G49) */
   walkOut?: { expedition: string; bell: number };
 }
@@ -458,7 +465,7 @@ interface Ctx {
 export function step(bundle: Bundle, state: State, action: Action, tick: number, options: StepOptions = {}): StepResult {
   if (!Number.isSafeInteger(tick) || tick < state.tick) return { ok: false, error: 'Time cannot run backwards.' };
   if (state.content !== bundle.tag) return { ok: false, error: 'This save belongs to different game content.' };
-  const ctx: Ctx = { b: bundle, s: structuredClone(state), tick, events: [], hurt: false, fell: false };
+  const ctx: Ctx = { b: bundle, s: structuredClone(state), tick, events: [], hurt: false, fell: false, replay: options.replay === true };
   // Quest reads use the state's clock; advance the clone before an explicit or automatic turn-in reads it.
   ctx.s.tick = tick;
   ctx.s.player.fires ??= {};
@@ -469,6 +476,7 @@ export function step(bundle: Bundle, state: State, action: Action, tick: number,
   if (!Number.isSafeInteger(inactive) || inactive < 0 || inactive > tick - state.tick) {
     return { ok: false, error: 'Invalid inactive time.' };
   }
+  ctx.fireSince = state.tick + inactive;
   if (inactive > 0) ctx.s.player.huntPausedMs = (ctx.s.player.huntPausedMs ?? 0) + inactive;
   // a save from before kernel 0.17 has searched nothing
   ctx.s.searched ??= {};
@@ -483,6 +491,14 @@ export function step(bundle: Bundle, state: State, action: Action, tick: number,
     apply(ctx, action, options);
     autoQuests(ctx);
     expeditions(ctx);
+    const p = ctx.s.player;
+    if (p.race !== '' && flameAt(bundle, ctx.s, p.at, tick) !== undefined) {
+      if (p.at[0] !== state.player.at[0] || p.at[1] !== state.player.at[1] || ctx.fell) { p.fireTouchRemainder = 0; delete p.fireTouchTold; }
+      else p.fireTouchRemainder ??= 0;
+    } else if (p.fireTouchRemainder !== undefined) {
+      delete p.fireTouchRemainder;
+      delete p.fireTouchTold;
+    }
     tallyStep(bundle, state, ctx.s);
     if (ctx.s.player.race !== '') ctx.s.player.layout = bagLayout(bundle, ctx.s).layout;
     return { ok: true, state: ctx.s, events: ctx.events };
@@ -496,14 +512,14 @@ export function step(bundle: Bundle, state: State, action: Action, tick: number,
 export function replay(
   bundle: Bundle,
   start: State,
-  log: readonly { a: Action; tick: number }[],
+  log: readonly { a: Action; tick: number; inactiveMs?: number }[],
   options: Pick<StepOptions, 'validateTravel'> = {},
 ): { state: State; events: GameEvent[]; error?: string; at?: number } {
   let state = start;
   const events: GameEvent[] = [];
   for (let i = 0; i < log.length; i++) {
     const entry = log[i]!;
-    const r = step(bundle, state, entry.a, entry.tick, options);
+    const r = step(bundle, state, entry.a, entry.tick, { ...options, inactiveMs: entry.inactiveMs });
     if (!r.ok) return { state, events, error: r.error, at: i };
     state = r.state;
     events.push(...r.events);
@@ -778,7 +794,7 @@ function gather(ctx: Ctx, nodeId: string, at: Tile): void {
     delete node.taken;
   } else node.taken = done + 1;
   s.nodes[nodeId] = node;
-  busy(ctx, 'gather', ms);
+  busy(ctx, 'gather', ms, tool ?? helper);
   gainXp(ctx, verb, unitShare(r.active_ms, r.yield, done));
 }
 
@@ -1010,7 +1026,9 @@ function eat(ctx: Ctx, itemId: string): void {
 function feed(ctx: Ctx, fireId: string, itemId: string, at: Tile): void {
   const { b, s, tick } = ctx;
   const own = fireId === OWN_FIRE ? s.player.own : null;
-  const prop = fireId === OWN_FIRE ? undefined : b.map.props.find((p) => p.id === fireId && p.fire === true);
+  // a fire the map retired stands where it stood, for a logged feed only (`map.retired_fires`): a live feed finds no fire there
+  const retired = ctx.replay === true && fireId !== OWN_FIRE ? b.map.retired_fires?.find((r) => r.id === fireId) : undefined;
+  const prop = fireId === OWN_FIRE ? undefined : b.map.props.find((p) => p.id === fireId && p.fire === true) ?? (retired && { x: retired.x, y: retired.y, w: 1, h: 1 });
   if (own === null && !prop) refuse('There is no fire there.');
   checkAt(ctx, at, own === null ? prop! : { x: own.at[0], y: own.at[1], w: 1, h: 1 });
   if (!burnsAsWood(b, itemId)) refuse('That is not wood.');
@@ -1402,7 +1420,10 @@ function turnIn(ctx: Ctx, questId: string, at: Tile | undefined, explicit: boole
   }
   const reward = q.reward;
   if (q.giver && reward.rep > 0) s.player.rep[q.giver] = (s.player.rep[q.giver] ?? 0) + reward.rep;
-  if (reward.gold_mg) {
+  // the purse hangs under the stone of the place the reward opens: a save that already opened every such place (the bridge was mended before the fire was the way in) took it then
+  const stones = (reward.opens ?? []).filter((place) => b.restores[place]?.stone?.purse !== undefined);
+  const opened = stones.length > 0 && stones.every((place) => s.player.restored.includes(place));
+  if (reward.gold_mg && !opened) {
     s.player.gold += reward.gold_mg;
     s.ledger.minted += reward.gold_mg;
     ctx.events.push({ e: 'gold', delta: reward.gold_mg });
@@ -1795,6 +1816,8 @@ function jump(ctx: Ctx, at: Tile): void {
   if (!walkableFor(b)(at[0], at[1], p)) refuse('You cannot land there.');
   const left = breathLeft(b, s, tick);
   if (left < b.params.jump.breath_cost) refuse('You are out of breath.');
+  touchFlame(ctx);
+  if (fallIfDown(ctx)) return;
   const from: Tile = [p.at[0], p.at[1]];
   const levels = Math.max(0, hop.drop);
   const harm = fallHarm(b, s, levels);
@@ -1845,6 +1868,8 @@ function arrive(ctx: Ctx, at: Tile, gait: Gait = 'walk'): boolean {
   const { b, s, tick } = ctx;
   const p = s.player;
   const before = p.at;
+  touchFlame(ctx);
+  if (fallIfDown(ctx)) return true;
   chaseBites(ctx);
   // a bite that took the last of the health lands where the player stood, before they reach any safe tile
   if (fallIfDown(ctx)) return true;
@@ -1986,10 +2011,40 @@ function reachSafety(ctx: Ctx): void {
   ctx.events.push({ e: 'safe', id: chase.hazard, bitten: chase.bites > 0 });
 }
 
-function hurt(ctx: Ctx, amount: number, by: string, id?: string): void {
+/** The most flame time one report settles, in game milliseconds: the client reports every second while she stands in a flame. */
+export const FLAME_GAP_MS = 5000;
+
+/** G32 contact accrues up to departure, flame loss or a forced walk-out, whichever comes first. */
+function touchFlame(ctx: Ctx): void {
+  const { b, s, fireSince } = ctx;
+  const p = s.player;
+  const fullMs = b.params.fire.touch_full_ms;
+  if (fireSince === undefined || p.fireTouchRemainder === undefined || !fullMs) return;
+  ctx.fireSince = undefined; // A jump can also call arrive, but settles its departure only once.
+  // A gap with no report (a closed tab, a hidden page) is not time spent in the flame: one settle charges at most FLAME_GAP_MS,
+  // counted forward from the last time she was known to stand in it (not back from this report, when the flame may be long out).
+  const end = Math.min(ctx.tick, ctx.walkOut?.bell ?? ctx.tick, fireSince + FLAME_GAP_MS);
+  const since = fireSince;
+  if (end <= since) return;
+  const id = flameAt(b, s, p.at, end, since);
+  if (id === undefined) return;
+  const fire = fireOf(s, id)!;
+  const ms = Math.min(end, fireEmbersAt(b, s, id, fire)) - Math.max(since, fire.lit);
+  if (ms <= 0) return;
+  const scaled = ms * hpCap(b, s) + p.fireTouchRemainder;
+  const damage = idiv(scaled, fullMs);
+  p.fireTouchRemainder = scaled % fullMs;
+  if (damage <= 0) return;
+  // one hurt line when she steps on the flame, then the bar alone while she stays (the owner's night order, 20.12)
+  hurt(ctx, damage, 'fire', id, p.fireTouchTold === true);
+  p.fireTouchTold = true;
+}
+
+function hurt(ctx: Ctx, amount: number, by: string, id?: string, quiet = false): void {
   const p = ctx.s.player;
   p.hp = Math.max(0, p.hp - amount);
   ctx.hurt = true;
+  if (quiet && p.hp > 0) return;
   ctx.events.push(id === undefined ? { e: 'hurt', by, hp: p.hp } : { e: 'hurt', by, id, hp: p.hp });
 }
 
@@ -2141,7 +2196,8 @@ function checkAt(ctx: Ctx, at: Tile, target: Rect): void {
   if (!Array.isArray(at) || at.length !== 2 || !Number.isSafeInteger(at[0]) || !Number.isSafeInteger(at[1])) {
     refuse('Where are you?');
   }
-  const walkable = walkableFor(ctx.b);
+  // the standing rule of a position report (`moveTo`, kernel 0.46.0): a place she may stand is a place she may act from
+  const walkable = walkableFor(ctx.b, true);
   if (!walkable(at[0], at[1], ctx.s.player)) refuse('You cannot stand there.');
   if (!near(at, target)) refuse('That is too far away.');
   ctx.s.player.at = [at[0], at[1]];
@@ -2183,9 +2239,9 @@ function duration(ctx: Ctx, baseMs: number, speed: number): number {
   return ms;
 }
 
-function busy(ctx: Ctx, verb: string, ms: number): void {
+function busy(ctx: Ctx, verb: string, ms: number, tool?: string): void {
   ctx.s.player.busyUntil = ctx.tick + ms;
-  ctx.events.push({ e: 'busy', verb, ms });
+  ctx.events.push({ e: 'busy', verb, ms, ...(tool === undefined ? {} : { tool }) });
 }
 
 function toolTier(ctx: Ctx, itemId: string): number {

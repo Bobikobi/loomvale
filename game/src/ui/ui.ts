@@ -42,6 +42,7 @@ import {
 } from '../text';
 import { type Toast, type Tone, ToastBand, eventToasts, readTime, urgent } from '../toasts';
 import { localMapState } from '../places';
+import type { BuildingCard } from '../building-names';
 import { seaView } from '../sea';
 import { say, type Option } from './dialog';
 import { STONE_RESTORE, STONE_SPEAKER } from '../stone';
@@ -59,6 +60,7 @@ import {
   openMenu,
   openShop,
   openSignCard,
+  openBuildingCard,
   confirmBuild,
   confirmRestore,
   openDaySummary,
@@ -326,6 +328,8 @@ export class UI {
     }
     app.session = session;
     this.levelUpProfession = undefined;
+    // a new session is a new walk: the night's warning and its lantern come again (the world's bind clears its lantern)
+    this.warnedNight = undefined;
     this.healthSeen = undefined;
     this.healthUntil = 0;
     this.trackerKey = '';
@@ -359,7 +363,7 @@ export class UI {
     window.clearInterval(this.hudTimer);
     this.hudTimer = window.setInterval(() => this.renderHud(), 500);
     if (session.adapted) this.toast('The valley was updated since your last visit.', 'info');
-    // a bridge mended with no name cut (the page closed before the carve): the stone asks again
+    // the stone opened with no name cut (the page closed before the carve): the stone asks again
     const p = session.state.player;
     if (p.race !== '' && p.name === '' && p.restored.includes(STONE_RESTORE)) {
       window.setTimeout(() => void this.stoneBeat(STONE_RESTORE, false), 800);
@@ -1028,6 +1032,11 @@ export class UI {
     if (!info) return;
     if (info.creator) return openSignCard(this, info);
     await say(this, info.title, info.lines);
+  }
+
+  /** A building's card (building-names.ts): its name, its words, one quiet bottom line. */
+  building(card: BuildingCard): void {
+    openBuildingCard(this, card);
   }
 
   note(text: string, title?: string): void {

@@ -23,6 +23,7 @@ import {
   hashText,
   layoutInstances,
   minChargeFor,
+  npcTile,
 } from '@game/kernel';
 import { BASE_CLASSES, CORE_ONLY_TYPES, type ChunkFile, type ClipInfo, type CreatureClipInfo, type CreatorProfile, SHOP_PRICE_MAX_MG, type ParamsBody, type Shop, type Template, type WhenDef } from '@game/schema';
 import { chunkProblems, levelsProblems } from './chunks';
@@ -40,7 +41,7 @@ export interface Assembled {
     {
       dir: string;
       rel: string;
-      sprites: Record<string, { file: string; w: number; h: number; frames: number; cols?: number; density: 1 | 4; ramps?: string[]; scale?: number; stride?: { travel_mpx: number; anchor: [number, number] }; clip?: ClipInfo; creature_clip?: CreatureClipInfo; still_of?: string; emitters?: SpriteInfo['emitters']; source?: { spec: string; manifest: string } }>;
+      sprites: Record<string, { file: string; w: number; h: number; frames: number; cols?: number; density: 1 | 4; ramps?: string[]; scale?: number; stride?: { travel_mpx: number; anchor: [number, number] }; clip?: ClipInfo; creature_clip?: CreatureClipInfo; still_of?: string; emitters?: SpriteInfo['emitters']; grip?: SpriteInfo['grip']; sign_pivot?: SpriteInfo['sign_pivot']; source?: { spec: string; manifest: string } }>;
       palette?: string[];
       ramps?: { id: string; for?: string; steps: string[] }[];
     }
@@ -157,6 +158,7 @@ export function flattenParams(p: ParamsBody): Params {
       warn_min: p.fire.warn_min.value,
       safe_tiles: p.fire.safe_tiles.value,
       burn_pct_per_d: p.fire.burn_pct_per_d.value,
+      ...(p.fire.touch_full_ms ? { touch_full_ms: p.fire.touch_full_ms.value } : {}),
       ...(p.fire.flicker ? { flicker: Object.fromEntries(Object.entries(p.fire.flicker).map(([k, v]) => [k, v.value])) as unknown as Flicker } : {}),
     },
     hazard: {
@@ -443,11 +445,13 @@ export function assemble(files: Loaded[], board: Record<string, BoardEntry> = {}
               frames: s.frames ?? 1,
               ...(s.cols === undefined ? {} : { cols: s.cols }),
               density: s.density ?? 1,
+              ...(s.grip ? { grip: s.grip } : {}),
               ...(s.ramps ? { ramps: s.ramps } : {}),
               ...(s.stride ? { stride: { travel_mpx: s.stride.travel_mpx, anchor: [s.stride.anchor[0], s.stride.anchor[1]] as [number, number] } } : {}),
               ...(s.clip ? { clip: { ...s.clip, anchor: [s.clip.anchor[0], s.clip.anchor[1]] as [number, number], ...(s.clip.hand === undefined ? {} : { hand: s.clip.hand.map((h) => [h[0], h[1]] as [number, number]) }) } } : {}),
               ...(s.creature_clip ? { creature_clip: { creature: s.creature_clip.creature, view: s.creature_clip.view, verb: s.creature_clip.verb, frame_ms: s.creature_clip.frame_ms, ...(s.creature_clip.lead === undefined ? {} : { lead: s.creature_clip.lead }), anchor: [s.creature_clip.anchor[0], s.creature_clip.anchor[1]] as [number, number], ...(s.creature_clip.fit_permille === undefined ? {} : { fit_permille: s.creature_clip.fit_permille }), ...(s.creature_clip.root_dx === undefined ? {} : { root_dx: s.creature_clip.root_dx }), ...(s.creature_clip.phase_ms === undefined ? {} : { phase_ms: { tell: [s.creature_clip.phase_ms.tell[0], s.creature_clip.phase_ms.tell[1]] as [number, number], strike: s.creature_clip.phase_ms.strike, recover: s.creature_clip.phase_ms.recover } }), ...(s.creature_clip.head === undefined ? {} : { head: [s.creature_clip.head[0], s.creature_clip.head[1]] as [number, number] }) } } : {}),
               ...(s.still_of === undefined ? {} : { still_of: s.still_of }),
+              ...(s.sign_pivot ? { sign_pivot: s.sign_pivot } : {}),
               ...(s.emitters ? { emitters: s.emitters.map((e) => ({ row: e.row, at: [e.at[0], e.at[1]] as [number, number], foot: e.foot })) } : {}),
               // read by the scale check (tools/src/kit/scale.ts); the bundle does not carry it
               ...(s.scale === undefined ? {} : { scale: s.scale }),
@@ -469,6 +473,9 @@ export function assemble(files: Loaded[], board: Record<string, BoardEntry> = {}
   const sprites: Record<string, SpriteInfo> = {};
   for (const [kitId, kit] of Object.entries(kits)) {
     for (const [name, s] of Object.entries(kit.sprites)) {
+      if (s.sign_pivot && (!name.startsWith('props/') || s.frames !== 1 || s.sign_pivot[0] > s.w || s.sign_pivot[1] > s.h)) {
+        err(kitFiles[kitId]!, `kit.sprites.${name}.sign_pivot`, 'the pivot must lie within a single-frame prop');
+      }
       // `clip`, `creature_clip` and `still_of` ride on the entry for the client (game/src/clips.ts reads them); the kernel's SpriteInfo does not name them
       // `normal`: the sheet's normal map is there for the lights (game/src/normal-maps.ts); pnpm check refuses a covered sprite without a current one
       const normal = normalsCover(kitId, name) && existsSync(join(kit.dir, normalFileOf(s.file)));
@@ -476,11 +483,15 @@ export function assemble(files: Loaded[], board: Record<string, BoardEntry> = {}
       // (a file that is another sprite's picture is that sprite, never a mask: `tiles/shore_e` is the shore's east edge)
       const emissive = !Object.values(kit.sprites).some((x) => x.file === emissiveFileOf(s.file)) && existsSync(join(kit.dir, emissiveFileOf(s.file)));
       sprites[`${kitId}:${name}`] = {
-        ...(normal ? { normal: true as const } : {}), ...(emissive ? { emissive: true as const } : {}), ...(s.emitters ? { emitters: s.emitters } : {}), url: `kit/${kitId}/${s.file}`, w: s.w, h: s.h, frames: s.frames, ...(s.cols === undefined ? {} : { cols: s.cols }), density: s.density, ...(s.stride ? { stride: s.stride } : {}), ...(s.clip ? { clip: s.clip } : {}), ...(s.creature_clip ? { creature_clip: s.creature_clip } : {}), ...(s.still_of === undefined ? {} : { still_of: s.still_of }) };
+        ...(s.sign_pivot ? { sign_pivot: s.sign_pivot } : {}),
+        ...(normal ? { normal: true as const } : {}), ...(emissive ? { emissive: true as const } : {}), ...(s.emitters ? { emitters: s.emitters } : {}), ...(s.grip ? { grip: s.grip } : {}), url: `kit/${kitId}/${s.file}`, w: s.w, h: s.h, frames: s.frames, ...(s.cols === undefined ? {} : { cols: s.cols }), density: s.density, ...(s.stride ? { stride: s.stride } : {}), ...(s.clip ? { clip: s.clip } : {}), ...(s.creature_clip ? { creature_clip: s.creature_clip } : {}), ...(s.still_of === undefined ? {} : { still_of: s.still_of }) };
+      if (s.grip && (s.grip.point[0] >= s.w || s.grip.point[1] >= s.h)) {
+        issues.push({ file: kitFiles[kitId]!, where: `kit.sprites.${name}.grip.point`, message: 'the grip point must be inside the picture', level: 'error' });
+      }
     }
   }
 
-  // a clip is found by verb + race + view (game/src/clips.ts): two sheets for one lookup would leave the figure to guess, and a race that is not one plays nothing
+  // a clip is found by verb + race + view + look (game/src/clips.ts); each lookup has its own sequence of takes
   const clipAt = new Map<string, string>();
   for (const [kitId, kit] of Object.entries(kits)) {
     for (const [name, s] of Object.entries(kit.sprites)) {
@@ -492,9 +503,20 @@ export function assemble(files: Loaded[], board: Record<string, BoardEntry> = {}
       if (s.clip.hand && s.clip.hand.length > s.frames) {
         issues.push({ file, where: `${where}.hand`, message: `${s.clip.hand.length} hand points for ${s.frames} frames: a hand is at most one point a frame`, level: 'error' });
       }
-      const lookup = `${s.clip.verb} ${s.clip.race} ${s.clip.view} take ${s.clip.take ?? 1}`;
+      if (s.clip.hand_tool) {
+        if (s.clip.hand_tool.length !== s.frames || s.clip.hand?.length !== s.frames) {
+          issues.push({ file, where: `${where}.hand_tool`, message: 'a tool track needs one hand point and one angle and layer per frame', level: 'error' });
+        } else if (s.clip.hand.some(([x, y]) => x >= s.w || y >= s.h)) {
+          issues.push({ file, where: `${where}.hand`, message: 'each tool hand point must be inside its frame', level: 'error' });
+        }
+      }
+      if (s.clip.lead !== undefined && s.clip.lead >= s.frames) {
+        issues.push({ file, where: `${where}.lead`, message: `a lead of ${s.clip.lead} leaves no frame to loop: it is less than the sheet's ${s.frames} frames`, level: 'error' });
+      }
+      const look = s.clip.look_sprite ? ` for ${s.clip.look_sprite}` : '';
+      const lookup = `${s.clip.verb} ${s.clip.race} ${s.clip.view}${look} take ${s.clip.take ?? 1}`;
       const other = clipAt.get(lookup);
-      if (other) issues.push({ file, where, message: `${other} already plays ${lookup}: a clip take is one sheet for one verb, race and view`, level: 'error' });
+      if (other) issues.push({ file, where, message: `${other} already plays ${lookup}: a clip take is one sheet for one verb, race, view and look`, level: 'error' });
       else clipAt.set(lookup, `${kitId}:${name}`);
     }
   }
@@ -800,6 +822,18 @@ function checkReferences(b: Bundle, origin: Record<string, string>, issues: Issu
     sprite(id, 'npc.sprite', n.sprite);
     place(id, 'npc', n.place.slot);
     if (n.shop && !b.shops[n.shop]) err(id, 'npc.shop', `no shop "${n.shop}"`);
+    if (n.home) {
+      if (n.home.when) when(id, 'npc.home.when', n.home.when);
+      const [hx, hy] = n.home.door;
+      if (hx >= b.map.width || hy + 1 >= b.map.height) err(id, 'npc.home.door', `the door (${hx}, ${hy}) and the step below it must lie on the map`);
+      if (n.shop && b.shops[n.shop]?.interior) err(id, 'npc.home', 'a character with a shop to walk into has the shop for a room; a home is a second room: not built');
+      // one door, one room: no two doors on a tile (a shop keeper's place is their door, a home's door is its own tile)
+      for (const [other, o] of Object.entries(b.npcs)) {
+        if (other === id) continue;
+        const at = o.home ? o.home.door : o.shop && b.shops[o.shop]?.interior ? npcTile(b, other) : undefined;
+        if (at && at[0] === hx && at[1] === hy) err(id, 'npc.home.door', `the tile (${hx}, ${hy}) is already the door of "${other}"`);
+      }
+    }
     (n.remarks ?? []).forEach((r, i) => when(id, `npc.remarks.${i}.when`, r.when));
     (n.topics ?? []).forEach((t, i) => {
       if (t.when) when(id, `npc.topics.${i}.when`, t.when);
@@ -960,7 +994,14 @@ function checkMap(b: Bundle, origin: Record<string, string>, issues: Issue[]): v
     if (p.id !== undefined) {
       if (propIds.has(p.id)) err(`map.props.${i}.id`, `prop id "${p.id}" is used twice`);
       propIds.add(p.id);
+      if ((m.retired_fires ?? []).some((r) => r.id === p.id)) err(`map.props.${i}.id`, `"${p.id}" is a retired fire: a replay of an old log feeds it where it stood, so a prop never takes its id again`);
     }
+  });
+  const retiredSeen = new Set<string>();
+  (m.retired_fires ?? []).forEach((r, i) => {
+    if (retiredSeen.has(r.id)) err(`map.retired_fires.${i}.id`, `retired fire id "${r.id}" is listed twice`);
+    retiredSeen.add(r.id);
+    if (r.x >= m.width || r.y >= m.height) err(`map.retired_fires.${i}`, 'lies past the edge of the map');
   });
   const seen = new Set<string>();
   m.slots.forEach((s, i) => {

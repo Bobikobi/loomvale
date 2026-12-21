@@ -157,9 +157,13 @@ export class Browser {
       '--no-first-run',
       '--no-default-browser-check',
       '--mute-audio',
+      // the JS heap read exact, not rounded: the recorders count the bytes a frame allocates from it
+      '--enable-precise-memory-info',
       // WebGL without a GPU, so the real renderer is what gets tested; E2E_GPU=1 asks for this laptop's real GPU instead (the only flags that
       // give one in headless Chrome here; others break WebGL without an error): a rig that sets it must read the renderer's name and refuse a software one
       ...(process.env.E2E_GPU === '1' ? ['--use-gl=angle', '--use-angle=vulkan'] : ['--use-angle=swiftshader', '--enable-unsafe-swiftshader']),
+      // E2E_UNCAPPED=1: no vsync and no frame-rate limit, so a frame's interval is its own work and not a step of the 60 Hz clock (a rig that sets it reads intervals below 16.7 ms)
+      ...(process.env.E2E_UNCAPPED === '1' ? ['--disable-gpu-vsync', '--disable-frame-rate-limit'] : []),
       'about:blank',
     ];
     if (process.env.CI || process.platform === 'linux') args.unshift('--no-sandbox', '--disable-setuid-sandbox');
@@ -184,9 +188,13 @@ export class Browser {
   }
 
   async newPage(viewport: Viewport): Promise<Page> {
+    // a page closed a moment ago is gone before the next one opens: its tab does not draw beside the new page's
+    await Promise.allSettled(Page.closing);
     const res = await fetch(`http://127.0.0.1:${this.port}/json/new?about:blank`, { method: 'PUT' });
-    const target = (await res.json()) as { webSocketDebuggerUrl: string };
-    const page = await Page.connect(target.webSocketDebuggerUrl);
+    const target = (await res.json()) as { id?: string; webSocketDebuggerUrl: string };
+    // the id is the last part of the socket's address when the answer carries none
+    const id = target.id ?? target.webSocketDebuggerUrl.split('/').pop();
+    const page = await Page.connect(target.webSocketDebuggerUrl, id ? `http://127.0.0.1:${this.port}/json/close/${id}` : undefined);
     await page.init(viewport);
     return page;
   }
@@ -237,11 +245,17 @@ export class Page {
   private readonly listeners = new Map<string, ((params: Record<string, unknown>) => void)[]>();
   /** uncaught exceptions and console errors from the page */
   readonly errors: string[] = [];
+  /** the tab closes in flight: `newPage` waits for them */
+  static readonly closing = new Set<Promise<unknown>>();
   private mobile = false;
   /** the warp's gain in this page's clock so far, ms (WARP) */
   private gainSeen = 0;
 
-  private constructor(private readonly ws: WebSocket) {
+  private constructor(
+    private readonly ws: WebSocket,
+    /** Chrome's address that closes this page's tab: a tab left open keeps drawing its game and shares the runner with the next page (public #1608). */
+    private readonly closeUrl?: string,
+  ) {
     ws.addEventListener('message', (ev) => {
       const msg = JSON.parse(String(ev.data)) as { id?: number; method?: string; params?: Record<string, unknown>; result?: unknown; error?: { message: string } };
       if (msg.id !== undefined) {
@@ -255,10 +269,10 @@ export class Page {
     });
   }
 
-  static connect(url: string): Promise<Page> {
+  static connect(url: string, closeUrl?: string): Promise<Page> {
     const ws = new WebSocket(url);
     return new Promise((resolve, reject) => {
-      ws.addEventListener('open', () => resolve(new Page(ws)));
+      ws.addEventListener('open', () => resolve(new Page(ws, closeUrl)));
       ws.addEventListener('error', () => reject(new Error(`could not connect to ${url}`)));
     });
   }
@@ -490,7 +504,13 @@ export class Page {
     return `data:image/png;base64,${r.data}`;
   }
 
+  /** Ends the page: the socket and the tab, so the next page of the run is the only game Chrome draws. The blank tab Chrome starts with stays, so Chrome stays up. */
   close(): void {
     this.ws.close();
+    if (this.closeUrl === undefined) return;
+    const done: Promise<unknown> = fetch(this.closeUrl)
+      .catch(() => undefined)
+      .finally(() => Page.closing.delete(done));
+    Page.closing.add(done);
   }
 }

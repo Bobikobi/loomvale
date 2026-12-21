@@ -70,13 +70,13 @@
     },
     {
       "path": "scene.json",
-      "bytes": 86874,
-      "sha256": "e2b021f435813744eba9785c75a0ddd22cb661529c9d1c5b87559e20abd5c1b3"
+      "bytes": 90811,
+      "sha256": "1474ba15bcb534e4219251d67a0faa561b3004ad01f6faa94712dd98183a1f7b"
     },
     {
       "path": "tiles/alpha-0-0.bin",
-      "bytes": 17745,
-      "sha256": "5e14d20fcfae2c73665e9f461d690c1eea1c4778f0f822ba32582613fee00da3"
+      "bytes": 17526,
+      "sha256": "a7bc170028d2a144a88ec11aa1fc5fdca4dee7a37acbcd6593c1c126d9a88647"
     },
     {
       "path": "tiles/alpha-0-1.bin",
@@ -90,8 +90,8 @@
     },
     {
       "path": "tiles/alpha-1-1.bin",
-      "bytes": 17246,
-      "sha256": "b380a0e60f966596fa72860db271303ced5219a2ef6caefef6287ed72d7c611c"
+      "bytes": 17360,
+      "sha256": "c5da458dd688436ad62fcc72c932b2a78c0f07053c7946fd0cecace55fa0ac13"
     },
     {
       "path": "tiles/cover.png",
@@ -130,8 +130,8 @@
     },
     {
       "path": "tiles/grass-0-0.png",
-      "bytes": 22724,
-      "sha256": "385e320cdd3b3c5ea9653b85d648d196b0f40e5eaa5ae5508fc7e1b215a307d7"
+      "bytes": 22650,
+      "sha256": "491c79527cddb52ce23c5628ca71caab989033b1d0c6427a27fd4cf406b2a1c0"
     },
     {
       "path": "tiles/grass-0-1.png",
@@ -150,8 +150,8 @@
     },
     {
       "path": "tiles/ground-0-0.webp",
-      "bytes": 2012334,
-      "sha256": "1c34db363069e7d4d58452a216e3b229e50e096d595a17c167a64b47797d313f"
+      "bytes": 2014840,
+      "sha256": "5f3b88a78b085f7a5db17371bb3f646f8a7ebda667455180cb389be674683429"
     },
     {
       "path": "tiles/ground-0-1.webp",
@@ -160,43 +160,43 @@
     },
     {
       "path": "tiles/ground-1-0.webp",
-      "bytes": 1958130,
-      "sha256": "480e85dbc5007fce65c1c819c1e2e0367a8854b72756955354154bc6eb4995b1"
+      "bytes": 1958062,
+      "sha256": "b1735cc194cec4bb47ad538563c97d0be605236086f9bf7a0fdb50a2ac8a4145"
     },
     {
       "path": "tiles/ground-1-1.webp",
-      "bytes": 2001642,
-      "sha256": "d8214d902588a720792365eb09478ba27e2b2a50205c1b529114bfb2282dd7d8"
+      "bytes": 2001346,
+      "sha256": "48f43e601c16a6a375715afa3f46ecc10bae5bee1f77552088a69bc45a47b17f"
     },
     {
       "path": "tiles/ground-n-0-0.webp",
-      "bytes": 1888524,
-      "sha256": "2107c410e3579fde79cea099a5437a3ba7c2221eabba200947f4f3a656a18ce1"
+      "bytes": 1901840,
+      "sha256": "b5e8bd5e30f2fd601cbdb190a5de0ca903675db92d42226903fa38e97513b877"
     },
     {
       "path": "tiles/ground-n-0-1.webp",
-      "bytes": 1698194,
-      "sha256": "f866303cac135eae3aec09e876dc7bae93aad31f13da39de68aa147df8bebcb9"
+      "bytes": 1705856,
+      "sha256": "1829bb68281728be8beb2aa393774316d791bcbf38d335d7f6186e7f5daecbc1"
     },
     {
       "path": "tiles/ground-n-1-0.webp",
-      "bytes": 1812306,
-      "sha256": "7ce13a5b05a8d1eaa1492e50688813a0c8512eddd7da4f64d2b4b28830807374"
+      "bytes": 1808102,
+      "sha256": "881e1e03f9608b0e0484a9ac07075887891446db6f5145392dd7c8b744a99eee"
     },
     {
       "path": "tiles/ground-n-1-1.webp",
-      "bytes": 1825868,
-      "sha256": "41e663b169035addd0283d9680dda39dcf2eca5db2a4702013bce9083c6fe511"
+      "bytes": 1826532,
+      "sha256": "f8ad56f0af198d9a4c696eb5b699781aaabbc71f49ea62ef7d65c5155696d9a1"
     },
     {
       "path": "tiles/index.json",
       "bytes": 11219,
-      "sha256": "419f5eef86559400bbbd2d3a8dc3ee7edbcf4535b2013f3c103c1809284dab5a"
+      "sha256": "976fa2f7cf52e6e9ed829a26dc1208442bee9633cf3f6532047d70a543faef91"
     },
     {
       "path": "tiles/objects-0-0.webp",
-      "bytes": 559830,
-      "sha256": "99e3aff2ae842d0e3588c17364a096e88bccc1f6772409701011f45586f5b743"
+      "bytes": 555560,
+      "sha256": "41712a1b10849315a0bb47aa3504ed2c29eed1c81ff7482e2fca20c4e7146860"
     },
     {
       "path": "tiles/objects-0-1.webp",
@@ -210,13 +210,13 @@
     },
     {
       "path": "tiles/objects-1-1.webp",
-      "bytes": 531700,
-      "sha256": "ed638c367d14e1e37d75df6116806d65d7786ddd225aee8a9d09a084df081711"
+      "bytes": 534714,
+      "sha256": "f0c2aa1604992e684d2440f7f78ab4af0c5899ecd81ab6981d986a0551fef044"
     },
     {
       "path": "tiles/objects-n-0-0.webp",
-      "bytes": 916504,
-      "sha256": "592142a792b6e3a2b85e4ee1048c4d389656fdcd2b5ceacadf60181e9e990692"
+      "bytes": 907652,
+      "sha256": "709986916a94a760f666ad1f1994908a2de1e15cb94560e17328f69475eafd75"
     },
     {
       "path": "tiles/objects-n-0-1.webp",
@@ -230,8 +230,8 @@
     },
     {
       "path": "tiles/objects-n-1-1.webp",
-      "bytes": 903164,
-      "sha256": "5e0dd1a8980d6f8d76a20ee2084d083520e956e6ce3fe7bf0e4a9a8725da1d80"
+      "bytes": 902966,
+      "sha256": "603984d7a4f6529100fb90937bdc8973598d5c14eb9349557d09c010a0d98558"
     },
     {
       "path": "tiles/still-base.png",
@@ -240,13 +240,13 @@
     },
     {
       "path": "tiles/still-field.png",
-      "bytes": 18129,
-      "sha256": "303f08e5850166796c59f5262be965e9d5299c387ab07b27feffa957a67f651e"
+      "bytes": 18806,
+      "sha256": "c01737a1c2759366d53e8e34f0f099b54b5fa4555801c268a5631430de7943c8"
     },
     {
       "path": "tiles/still-ramp.png",
-      "bytes": 22642,
-      "sha256": "9141c9f4010d4bda3c97897c19e27ef2862bfde4bbf35c2ad4af759e5424c72e"
+      "bytes": 15550,
+      "sha256": "f3ad70d6252f37ac246b87b6772eb91909858b9f46ae998e23f2156ec105c647"
     },
     {
       "path": "tiles/still-tone-0-0.png",

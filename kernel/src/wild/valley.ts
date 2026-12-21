@@ -46,6 +46,11 @@ export interface WildWorld {
   animals: WildAnimal[];
   /** the ALERT tells made at the last think steps, heard by the others until `until` */
   noises: { at: [number, number]; r: number; until: number; by: number }[];
+  /**
+   * Tiles (y * width + x) the walking animals never enter, though the kernel's map is open there: what the caller's land holds finer than the map (the painted valley's walls and stone
+   * faces, game/src/painted-wild.ts). Absent for a map that holds nothing more. The player's map is not read from it.
+   */
+  shut?: number[];
 }
 
 /** What the step reads of the player beside its state: how it moves now. */
@@ -95,7 +100,7 @@ export function wildReach(kind: WildKind): number {
 }
 
 /** The world as it is before anything was stepped: an animal at each spot whose kind has a `behaviour`, standing at its anchor. */
-export function wildWorld(bundle: Bundle): WildWorld {
+export function wildWorld(bundle: Bundle, shut?: readonly number[]): WildWorld {
   const animals: WildAnimal[] = [];
   for (const [spot, s] of (bundle.map.creatures?.spots ?? []).entries()) {
     if (!wildKindOf(bundle, s.kind)) continue;
@@ -105,7 +110,7 @@ export function wildWorld(bundle: Bundle): WildWorld {
       c: { id: spot + 1, anchor: anchorId(s.kind, s.x, s.y), at, face: [0, 1], state: 'IDLE', since: 0, count: 0, left: 2, credit: 0, grade: 1, draws: 0 },
     });
   }
-  return { pulse: -1, animals, noises: [] };
+  return { pulse: -1, animals, noises: [], ...(shut?.length ? { shut: [...shut] } : {}) };
 }
 
 /** Whether an animal is on the map to be seen: stepped, not gone to ground, not at its night's rest (day kinds leave the map at night). */
@@ -119,8 +124,23 @@ function taken(bundle: Bundle, state: PublicState, a: WildAnimal, ms: number): b
   return (state.player.preyReturns?.[anchorId(s.kind, s.x, s.y)] ?? 0) > ms;
 }
 
+/**
+ * The footprints of the valley's broken ways: a slot a passable restore names (the old bridge) and the player has not restored, with, for a slot as wide as it is tall or wider (the bridge spans the river west to east), the bank tile at each end of it where the drawn abutments stand. A slot taller than wide (the arch's way) is its own tiles only: nothing is known of stone beside it.
+ * A ruin of stone stands there, which a walking animal does not climb (the roe stood on the bridge's west stones, tile 7 of rows 6 and 7, 16.12). Once the restore is done the slot is a way and
+ * is read as the map reads it. Only the animals' map; the player's is not touched.
+ */
+function brokenFootprints(bundle: Bundle, state: PublicState): { x: number; y: number; w: number; h: number }[] {
+  const out: { x: number; y: number; w: number; h: number }[] = [];
+  for (const r of Object.values(bundle.restores)) {
+    if (!r.passable || state.player.restored.includes(r.id)) continue;
+    const slot = bundle.map.slots.find((s) => s.id === r.place.slot);
+    if (slot) out.push(slot.w >= slot.h ? { x: slot.x - 1, y: slot.y, w: slot.w + 2, h: slot.h } : { x: slot.x, y: slot.y, w: slot.w, h: slot.h });
+  }
+  return out;
+}
+
 /** The tiles an animal of a flight may stand on: the water for a swimmer, any tile for a bird in flight, else the ground it walks. */
-function openFor(bundle: Bundle, state: PublicState, kind: WildKind, c: Creature, anchor: Tile): (x: number, y: number) => boolean {
+function openFor(bundle: Bundle, state: PublicState, kind: WildKind, c: Creature, anchor: Tile, shut: ReadonlySet<number> | undefined, broken: readonly { x: number; y: number; w: number; h: number }[]): (x: number, y: number) => boolean {
   const map = bundle.map;
   const walk = walkableFor(bundle);
   const k = map.creatures!.kinds[kind.id]!;
@@ -135,6 +155,7 @@ function openFor(bundle: Bundle, state: PublicState, kind: WildKind, c: Creature
     const tag = tagAt(map, x, y);
     if (avoidsTown && tag === 'town') return false;
     if (perch && tag === 'grove') return true;
+    if (shut?.has(y * map.width + x) || broken.some((r) => x >= r.x && y >= r.y && x < r.x + r.w && y < r.y + r.h)) return false;
     return walk(x, y, state.player);
   };
 }
@@ -159,6 +180,8 @@ export function wildStep(bundle: Bundle, world: WildWorld, state: PublicState, s
   const longest = w.catchup_max_steps * round;
   if (world.pulse < 0 || target - world.pulse > longest) world.pulse = target - round;
   const events: WildEvent[] = [];
+  const shut = world.shut ? new Set(world.shut) : undefined;
+  const broken = brokenFootprints(bundle, state);  // the player's restores change only by an action, never inside one step
   const player = state.player.at;
   const noise = noiseRadius(bundle, sense.gait);
   const wake = w.wake_tiles * w.wake_tiles;
@@ -180,7 +203,7 @@ export function wildStep(bundle: Bundle, world: WildWorld, state: PublicState, s
       const view: WildView = {
         tick: now,
         hour,
-        open: openFor(bundle, state, kind, a.c, anchorAt),
+        open: openFor(bundle, state, kind, a.c, anchorAt, shut, broken),
         blocks: (x, y) => {
           const tag = tagAt(bundle.map, x, y);
           return tag === undefined || (tag !== 'water' && !walkableFor(bundle)(x, y, state.player));

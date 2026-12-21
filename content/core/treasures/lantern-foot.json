@@ -16,7 +16,8 @@
       "family": "coin",
       "tier": 1,
       "sprite": "core/base-kit:items/old-coin",
-      "weight": 0
+      "weight": 0,
+      "size": [1, 1]
     }
   ],
   "dig": {

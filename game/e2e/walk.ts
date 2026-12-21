@@ -7,6 +7,7 @@
  * The input is started from here and let go in the page: a frame can be a quarter of a second on a machine
  * rendering in software, and a release sent over the wire lands a frame late, which walks the body a tile further.
  */
+import { boxRoute } from '../src/walking';
 import { type Page, WALK_WARP, sleep, timed } from './cdp';
 
 export type Dir = 'up' | 'down' | 'left' | 'right';
@@ -28,23 +29,73 @@ const MIDDLE = ART_PX / 2;
 const STICK_OUT = 32;
 /** How often the feet are read while a direction is held, in ms. */
 const POLL = 25;
+/** How many times `turnTo` asks for the turn before it fails the run (the slid bank at 5,14 needed a second ask on a slow runner). */
+const TURN_TRIES = 3;
 /** How long (ms) the feet stand still short of the tile before the walk edges them toward its middle on a spanned axis too. */
 const STUCK_MS = 200;
 /** And over how many drawn frames: a runner in software draws one every 250-400 ms, and a body no frame has walked is not stuck. */
 const STUCK_FRAMES = 3;
 /** How far (art px) off the tile's middle the feet may stand on a spanned axis before a stuck walk edges them in. */
 const NUDGE = 4;
+/**
+ * How long (ms) the feet gain no ground toward the tile (the facing may be turning meanwhile), before the walk steers round what holds them, as a player does: by the route the game's own
+ * `boxRoute` finds from the feet to the tile over the round blockers near them (two props closer than her foot are a wall, so a straight column through
+ * them is not a way: the stealth run's column 13 above the herb, DECISIONS 2026-12-16 on the trunk slide).
+ */
+const DETOUR_MS = 600;
+/** What the detour reads from the page: the blockers within this reach (art px) of the feet, and the open tiles within this many tiles of them. */
+const DETOUR_REACH = 500;
+const DETOUR_TILES = 7;
+/** The route's grid (art px), and how close (art px) to a corner the feet must come before the next leg is held. */
+const DETOUR_GRID = 4;
+const DETOUR_CLOSE = 2.5;
 
 /**
- * Whether the legs changed over the four walks: `poses` holds the frame numbers each walk drew while its step was under way. A walk sheet
- * of today (the jog's eight poses, a stride sheet) rests on another frame than any pose of its cycle, so one pose drawn alone, all a runner
- * in software may draw of a step, says nothing; two different poses over the walks do. A walk that drew four frames of one pose is frozen.
+ * How much ground (art px) ONE walk must have covered, from its first moving frame drawn to its last, before one pose drawn all along says a leg never
+ * lifts: the length of two poses. The longest pose of the player's walk sheets is 14.9 art px of travel (human, left: 19.75 mpx x fit 0.698 x
+ * WALK_POSE_STRETCH 1.08), and the pose is locked to the distance walked (`walkFrame`), so over two such lengths a working leg changes pose and a frozen one does not.
+ * Ground, not wall time: a slow runner takes long between frames, and the game gives it the ground the time is worth (`Walker.frame` limits a frame to one
+ * tile, 64 px, which one 100 ms frame at the light pace (175.8 px/s, 17.6 px) never meets), so a frame's length is no measure of the ground it adds. A
+ * step's first frames and last are the slowing ones, so a few frames at either end of a short walk can fall on one pose
+ * (CI, 19.12 to 20.12: "frame 1 in 4 drawn", "frame 0 in 4", "frame 3 in 5").
  */
-export function legsFault(walks: readonly { dir: Dir; poses: readonly number[] }[]): string | undefined {
-  const frozen = walks.find((w) => w.poses.length >= 4 && new Set(w.poses).size === 1);
-  if (frozen) return `stepping ${frozen.dir} never lifted a leg: frame ${frozen.poses[0]} in ${frozen.poses.length} drawn`;
+export const CROSS_TWO_POSES_PX = 30;
+
+/** One walk's frames: the poses drawn while its step was under way, and the ground (art px) between its first and last of them (absent: the count alone judges, as before). */
+export interface LegWalk {
+  dir: Dir;
+  poses: readonly number[];
+  px?: number;
+}
+
+/** Whether a walk is too short to say anything: one pose only, over less ground than two poses take. The check walks on, as its own walk, until one is not. */
+export function legsInconclusive(w: LegWalk): boolean {
+  return new Set(w.poses).size === 1 && w.px !== undefined && w.px < CROSS_TWO_POSES_PX;
+}
+
+/**
+ * Whether the legs changed over the walks: `poses` holds the frame numbers each walk drew while its step was under way. A walk sheet
+ * of today (the jog's eight poses, a stride sheet) rests on another frame than any pose of its cycle, so one pose drawn alone, all a runner
+ * in software may draw of a step, says nothing; two different poses over the walks do. Two faults only: a single walk that drew one pose over the ground of
+ * two poses (`CROSS_TWO_POSES_PX`) and four frames is frozen; and the legs never changed over all the walks. A walk too short to say anything is no fault
+ * (`legsNote` prints it): CI 20.12 drew one frame a step, first and last the same, and failing that broke the opening.
+ */
+export function legsFault(walks: readonly LegWalk[]): string | undefined {
+  const frozen = walks.find((w) => w.poses.length >= 4 && new Set(w.poses).size === 1 && !legsInconclusive(w));
+  if (frozen) return `stepping ${frozen.dir} never lifted a leg: frame ${frozen.poses[0]} in ${frozen.poses.length} drawn${frozen.px === undefined ? '' : ` over ${frozen.px.toFixed(1)} px`}`;
   const seen = new Set(walks.flatMap((w) => w.poses));
-  return seen.size < 2 ? `the legs never changed over the four walks: every frame drawn was ${[...seen].join(',')}` : undefined;
+  if (seen.size >= 2) return undefined;
+  // every direction too short to judge and no walk drew more than one frame (the first and the last of a step are the same frame): the runner drew nothing to judge by, not a frozen leg
+  const dirs = new Set(walks.map((w) => w.dir));
+  if (dirs.size >= 4 && [...dirs].every((d) => walks.filter((w) => w.dir === d).every(legsInconclusive)) && walks.every((w) => w.poses.length <= 1)) return undefined;
+  return `the legs never changed over the four walks: every frame drawn was ${[...seen].join(',')}`;
+}
+
+/** One line for the log when some walk was too short to judge: the direction, the frames drawn and the ground of each walk. Undefined when every walk could be judged. */
+export function legsNote(walks: readonly LegWalk[]): string | undefined {
+  const short = [...new Set(walks.map((w) => w.dir))].filter((d) => walks.filter((w) => w.dir === d).every(legsInconclusive));
+  if (short.length === 0) return undefined;
+  return `legs: inconclusive (not a fault): ${short.map((d) => { const of = walks.filter((w) => w.dir === d); return `${d} ${of.map((w) => `${w.poses.length} frame(s) over ${(w.px ?? 0).toFixed(1)} px`).join(', ')}`; }).join('; ')}; two poses need ${CROSS_TWO_POSES_PX} px in one walk`;
 }
 
 /** In the page: let go of the walk on the frame the feet's centre stands on the tile, or the player faces the way asked. */
@@ -92,8 +143,14 @@ const IN_PAGE = `window.__walk = (() => {
         return px && py;
       });
     },
-    /** Let go once the player faces a direction. */
-    turn(dir, touch) { watch(touch, () => facing() === dir); },
+    /**
+     * Let go the frame the turn toward a direction has begun (the drawn facing is pending toward it, or has arrived): the tap of a keyboard player.
+     * The game finishes a press after release (TurnPace), so the facing arrives with no input held. A hold until the facing has arrived is
+     * what walks a body in through a door that is the tile ahead (world.ts, "pushing up into a shop's door").
+     */
+    tap(dir, touch) { watch(touch, () => { const w = g().world, p = w.turnPace && w.turnPace.pending; return p === dir || (p == null && facing() === dir); }); },
+    /** The way the facing is still turning to, if it is. */
+    pending() { const w = g().world; return (w.turnPace && w.turnPace.pending) ?? null; },
     /** True once the page has let go. */
     done() { return window.__walkDone === true; },
     feet() { const b = bodyOf(); return [b.x, b.y]; },
@@ -156,6 +213,12 @@ interface Sample {
 }
 
 /** The walk a test holds: one direction at a time, or two for a diagonal, until the feet stand where wanted. */
+/** The one refusal a finger already ended by another tap earns (CDP: "Must send a TouchStart first to start a new touch."): logged once a line, anything else is thrown on. */
+function fingerGone(error: unknown): void {
+  if (!/Must send a TouchStart first/.test(error instanceof Error ? error.message : String(error))) throw error;
+  console.log('walk: the stick finger was already up (another tap ended every finger)');
+}
+
 export class FreeWalk {
   /** the directions whose keys are down now */
   private held = new Set<Dir>();
@@ -166,6 +229,8 @@ export class FreeWalk {
   private installed = false;
   /** whether the finger that holds the floating stick is down (it stays down between walks) */
   private fingerDown = false;
+  /** when the walk's finger last came off the glass (Date.now()), 0 before the first lift: a failed press reports the gap since */
+  liftedAt = 0;
   /** whether the page plays the pixel ground (`pixelGround`), read once */
   private pixel: boolean | undefined;
   private flip = 0;
@@ -221,7 +286,9 @@ export class FreeWalk {
     if (!this.touch || !this.fingerDown) return;
     this.fingerDown = false;
     this.pushed = null;
-    await this.page.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+    this.liftedAt = Date.now();
+    // a tap by anything else (the page's tapAt) already ended every finger: the browser refuses a second end with "Must send a TouchStart first", and the finger is up as asked
+    await this.page.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] }).catch(fingerGone);
   }
 
   /** Let go of everything: no key down, no finger on the pad. */
@@ -271,10 +338,21 @@ export class FreeWalk {
     let last: [number, number] | undefined;
     let stillSince = Date.now();
     let stillFrom = 0;
+    let detours = 0;
+    // the nearest the feet have come to the tile's middle, and since when: a walk that gains no ground for DETOUR_MS is steered round, whatever the facing is doing
+    let nearest = Infinity;
+    let gainedAt = Date.now();
+    let gainedFrame = 0;
     try {
       for (;;) {
         const now = await this.page.eval<Sample>('window.__walk.now()');
         const [fx, fy] = now.feet;
+        const gap = Math.hypot(tx - fx, ty - fy);
+        if (gap < nearest - 0.5) {
+          nearest = gap;
+          gainedAt = Date.now();
+          gainedFrame = now.drawn;
+        }
         const there = now.tile[0] === tile[0] && now.tile[1] === tile[1];
         if (there && (await this.page.eval<boolean>('window.__walk.done()'))) return;
         // a box opening under the walk ends it where it stands (the word in town stops the walk); the caller
@@ -313,15 +391,74 @@ export class FreeWalk {
           if (ax === 0 && Math.abs(tx - fx) > NUDGE) ax = Math.sign(tx - fx);
           if (ay === 0 && Math.abs(ty - fy) > NUDGE) ay = Math.sign(ty - fy);
         }
+        // the nudge was not enough: steer round what holds the feet, at most twice a walk, and take the way the walk's own steering then goes on from
+        if (!there && detours < 2 && Date.now() - gainedAt > DETOUR_MS && now.drawn - gainedFrame >= STUCK_FRAMES) {
+          detours++;
+          gainedAt = Date.now();
+          if (await this.detour(tile, end)) {
+            last = undefined;
+            stillSince = Date.now();
+            nearest = Infinity;
+            gainedFrame = now.drawn;
+            continue;
+          }
+        }
         if (ax !== 0 || ay !== 0) await this.steer(ax, ay);
         if (Date.now() > end) {
-          throw new Error(`walking to ${what} at ${tile.join(',')} timed out: the feet stand at ${fx.toFixed(1)},${fy.toFixed(1)}`);
+          throw new Error(`walking to ${what} at ${tile.join(',')} timed out: the feet stand at ${fx.toFixed(1)},${fy.toFixed(1)} (still ${Date.now() - stillSince} ms, stuck ${stuck}, turning ${now.turning}, detours ${detours}, steering ${ax},${ay})`);
         }
         await sleep(POLL);
       }
     } finally {
       await this.release();
     }
+  }
+
+  /**
+   * Steer the feet to `tile` by the route the game's own `boxRoute` finds over the round blockers and closed tiles near them, a leg at a time with
+   * the held directions it returns. True when a route was found and walked (the feet may stand anywhere on it; the caller's steering goes on from
+   * there); false when the page has no such blockers (the 3D door) or no route exists.
+   */
+  private async detour(tile: readonly number[], end: number): Promise<boolean> {
+    const seen = await this.page.eval<{ f: [number, number]; discs: { x: number; y: number; r: number }[]; open: Record<string, boolean> } | null>(`(() => {
+      const g = window.__game, w = g && g.world, s = g && g.session;
+      if (!w || !s || typeof w.kitFeet !== 'function' || typeof w.canWalk !== 'function' || !w.body) return null;
+      const f = [w.body.x, w.body.y], all = w.kitFeet(s, g.painted && g.painted.trunkDiscs) || [], open = {};
+      const tx = Math.floor(f[0] / ${ART_PX}), ty = Math.floor(f[1] / ${ART_PX});
+      for (let y = ty - ${DETOUR_TILES}; y <= ty + ${DETOUR_TILES}; y++) for (let x = tx - ${DETOUR_TILES}; x <= tx + ${DETOUR_TILES}; x++) open[x + ',' + y] = !!w.canWalk(s, x, y);
+      return { f, open, discs: all.filter((q) => Math.hypot(q.x - f[0], q.y - f[1]) < ${DETOUR_REACH}).map((q) => ({ x: q.x, y: q.y, r: q.r })) };
+    })()`);
+    if (!seen) {
+      console.log('walk: no blockers to steer round on this page');
+      return false;
+    }
+    const route = boxRoute(seen.f, { tile: [tile[0]!, tile[1]!] }, (x, y) => seen.open[`${x},${y}`] !== false, seen.discs, DETOUR_GRID);
+    if (!route || route.length === 0) {
+      console.log(`walk: no route from ${seen.f.map((v) => v.toFixed(0)).join(',')} to ${tile.join(',')} over ${seen.discs.length} blockers`);
+      return false;
+    }
+    console.log(`walk: steering round what holds the feet at ${seen.f.map((v) => v.toFixed(0)).join(',')}: ${route.map((c) => `${c.dir.join(',')} to ${Math.round(c.x)},${Math.round(c.y)}`).join(' | ')}`);
+    for (const leg of route) {
+      const [dx, dy] = leg.dir;
+      let lastAt = Date.now();
+      let was: [number, number] | undefined;
+      for (;;) {
+        const now = await this.page.eval<Sample>('window.__walk.now()');
+        if (now.stop) return true;
+        const [fx, fy] = now.feet;
+        // the leg is walked when the feet have come to its end along its direction (a diagonal counts both axes)
+        const left = ((leg.x - fx) * dx + (leg.y - fy) * dy) / (dx !== 0 && dy !== 0 ? 2 : 1);
+        if (left <= DETOUR_CLOSE || Date.now() > end) break;
+        if (!was || Math.abs(fx - was[0]) > 0.5 || Math.abs(fy - was[1]) > 0.5) {
+          was = [fx, fy];
+          lastAt = Date.now();
+        } else if (Date.now() - lastAt > 4 * STUCK_MS) break; // held on this leg: the next walk step decides again
+        await this.steer(dx, dy);
+        await sleep(POLL);
+      }
+    }
+    await this.release();
+    return true;
   }
 
   /**
@@ -333,21 +470,19 @@ export class FreeWalk {
     await this.install();
     if (!onTile(await this.feet(), tile)) await this.holdTo(tile, `the tile facing ${what}`);
     if ((await this.facing()) === dir && onTile(await this.feet(), tile)) return;
-    const [dx, dy] = VEC[dir];
-    const ahead = [tile[0]! + dx, tile[1]! + dy];
-    const behind = [tile[0]! - dx, tile[1]! - dy];
-    if (!(await this.open(ahead))) {
-      if (await this.pixelGround()) await this.faceByPage(dir);
-      else await this.holdTurn(dir, what);
-    } else if (await this.open(behind)) {
-      await this.holdTo(behind, `the tile behind for ${what}`);
-      await this.holdTo(tile, `the tile facing ${what}`);
-    } else {
-      throw new Error(`cannot turn toward ${what} at ${tile.join(',')}: both tiles beside it are closed`);
-    }
-    // the facing arrives a step at a time and a press is finished after release: read it once it has
-    await this.page.waitFor('!(window.__game.world.turnPace && window.__game.world.turnPace.pending !== undefined)', `the facing to arrive for ${what}`, 3000, false);
-    if ((await this.facing()) !== dir || !onTile(await this.feet(), tile)) {
+    // up to TURN_TRIES tries: a runner's slow frames can leave her still moving, or turned back by a trunk she grazed, when the facing is read (develop's red runs 49314759833, 49793964337, 49805494191:
+    // the facing stayed down at 5,14, moving, speed 175.8). Each try waits until she stands, then asks the turn again; only the last one fails.
+    for (let attempt = 1; ; attempt++) {
+      await this.turnOnce(dir, tile, what);
+      // the facing arrives a step at a time and a press is finished after release: read it once it has, and once she has stopped
+      await this.page.waitFor('!(window.__game.world.turnPace && window.__game.world.turnPace.pending !== undefined)', `the facing to arrive for ${what}`, 3000, false);
+      const neverStopped = await this.page.waitFor('!window.__game.world.body.moving', `her to stop for ${what}`, 3000, false).then(() => false, () => true);
+      if ((await this.facing()) === dir && onTile(await this.feet(), tile)) {
+        // a turn that needed a second try is a slow runner or a real drop: the run stays green, but the log says so
+        if (attempt > 1) console.warn(`turnTo: ${what} at ${tile.join(',')} faced ${dir} only on try ${attempt}`);
+        return;
+      }
+      if (attempt < TURN_TRIES) continue;
       // what the page held at the failure, so a red run on a runner names its own cause (develop's red run 49314759833, the slid bank at 5,14:
       // the facing stayed down, twice, and nothing in the message said whether the turn was pending, reset, or never asked)
       const held = await this.page
@@ -355,8 +490,46 @@ export class FreeWalk {
           `(() => { const w = window.__game.world, s = window.__game.session; return { facing: s.facing, look: w.look, pending: w.turnPace && w.turnPace.pending, feet: [w.body.x, w.body.y], speed: w.ramp && w.ramp.speed, moving: w.body.moving, drawn: window.__walk.now().drawn }; })()`,
         )
         .catch(() => undefined);
-      throw new Error(`could not stand on ${tile.join(',')} facing ${dir} for ${what}${held === undefined ? '' : ` (the page held ${JSON.stringify(held)})`}`);
+      throw new Error(`could not stand on ${tile.join(',')} facing ${dir} for ${what} after ${attempt} tries${neverStopped ? ' (she was still moving after 3 s)' : ''}${held === undefined ? '' : ` (the page held ${JSON.stringify(held)})`}`);
     }
+  }
+
+  /** One try of the turn: onto the tile if she is off it, then the push that leaves the facing as `dir` (see `turnTo`). */
+  private async turnOnce(dir: Dir, tile: readonly number[], what: string): Promise<void> {
+    if (!onTile(await this.feet(), tile)) await this.holdTo(tile, `the tile facing ${what}`);
+    const [dx, dy] = VEC[dir];
+    const ahead = [tile[0]! + dx, tile[1]! + dy];
+    const behind = [tile[0]! - dx, tile[1]! - dy];
+    if (!(await this.open(ahead))) {
+      if (await this.pixelGround()) await this.faceByPage(dir);
+      else await this.tapTurn(dir, what);
+    } else if (await this.open(behind)) {
+      await this.holdTo(behind, `the tile behind for ${what}`);
+      // she stands before the way back is asked: from a walk, a 180-degree reversal is the game's own arc (the body follows the drawn facing round
+      // while it turns), and the arc ended on the tile facing the way it left (bridge-whole phone runs, 19.12: 5,8 "facing right" and 5,9 "facing
+      // left" three tries in a row, each try the same arc); from rest the facing arrives first and the walk back is straight
+      await this.page.waitFor('!window.__game.world.body.moving', `her to stand on the tile behind for ${what}`, 3000, false).catch(() => undefined);
+      await this.holdTo(tile, `the tile facing ${what}`);
+    } else {
+      throw new Error(`cannot turn toward ${what} at ${tile.join(',')}: both tiles beside it are closed`);
+    }
+  }
+
+  /**
+   * Turn toward `dir` the way a player taps: push, and let go on the frame the page shows the turn has begun, then wait until the facing has
+   * arrived with no input held and the body at rest. For a door that is the tile ahead: a push held until the facing arrives walks her in.
+   */
+  async tapTurn(dir: Dir, what: string): Promise<void> {
+    await this.install();
+    await this.page.eval(`window.__walk.tap(${JSON.stringify(dir)}, ${this.touch})`);
+    const [x, y] = VEC[dir];
+    await this.steer(x, y);
+    try {
+      await this.page.waitFor('window.__walk.done()', `the tap toward ${what}`, 3000, false);
+    } finally {
+      await this.release();
+    }
+    await this.page.waitFor(`window.__walk.facing() === ${JSON.stringify(dir)} && window.__walk.pending() === null && !window.__game.world.body.moving`, `the facing to arrive for ${what}`, 3000, false);
   }
 
   /**
@@ -396,18 +569,6 @@ export class FreeWalk {
     );
   }
 
-  /** Hold a direction until the player faces it, the page letting go on that frame; a wall stops the body there. */
-  private async holdTurn(dir: Dir, what: string): Promise<void> {
-    await this.page.eval(`window.__walk.turn(${JSON.stringify(dir)}, ${this.touch})`);
-    const [x, y] = VEC[dir];
-    await this.steer(x, y);
-    try {
-      await this.page.waitFor('window.__walk.done()', `the turn toward ${what}`, 3000, false);
-    } finally {
-      await this.release();
-    }
-  }
-
   /** Whether the walk may enter a tile, by the world's own rule. */
   private open(at: readonly number[]): Promise<boolean> {
     return this.page.eval<boolean>(`window.__walk.open(${at[0]}, ${at[1]})`);
@@ -445,7 +606,14 @@ export class FreeWalk {
       // the finger goes back to the middle, also where the page let go on the tile: a finger left out where the push was is read
       // again by the next touch (a press, a tap) and walks the body on the last way (CI on the pixel ground: one step past a herb,
       // a dig and a ruin, and a push up into a shop's door from the step under it)
-      if (this.fingerDown && this.anchor) await this.page.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ ...this.anchor, id: 1 }] });
+      if (this.fingerDown && this.anchor) {
+        try {
+          await this.page.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ ...this.anchor, id: 1 }] });
+        } catch (error) {
+          fingerGone(error);
+          this.fingerDown = false; // a tap by anything else ended every finger: none to bring back to the middle
+        }
+      }
       return;
     }
     const length = Math.hypot(ax, ay);

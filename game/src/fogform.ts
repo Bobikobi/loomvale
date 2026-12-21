@@ -60,7 +60,7 @@ export function lownessOf(water: Uint8Array, w: number, h: number, reach: number
  * Fog over water is one even veil (order v11c): the banks' noise is a bright bank and a dark gap, and over water (dark, so it takes the most light from the fog) the gap between two banks read as a soft dark smudge, 3 to 6 L*
  * under its surround. Over the low ground (`lownessOf`, from `lo` to `hi`) the bank value is pulled `k` of the way to `mean`, the value that gives the water the same average light the banks gave it (measured on the bone moor at 13:00: mean L* over the water 29.5 with banks, 29.6 with mean .85; .45 gave 19.7, .70 gave 25.8), so the fog's average lift over water stays and its patches go.
  * Order v11d: the veil was too grey (water's large-scale contrast 1.86 no fog -> .55 L*, bone 13:00), so `k` is .6 (the banks keep 40% of their drift, a 2 to 3 L* swing, under F7w's 3 L*) and the density over water is scaled by `thinOver` (.4); the water then keeps 85% of its no-fog large-scale contrast and 92% of its detail.
- * The shader's lit fog does the same sums (painted.ts FOG_LIT_FS); `low` is 0 to 1.
+ * The shader's lit fog does the same sums (painted.ts fogLitShader); `low` is 0 to 1.
  */
 export const FOG_EVEN = { k: 0.6, mean: 0.85, lo: 0.5, hi: 0.9, thin: 0.2 } as const;
 /** The density factor over the low ground (order v11d): 1 on dry ground, `thin` on water; `low` is 0 to 1. */

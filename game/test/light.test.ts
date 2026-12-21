@@ -15,7 +15,10 @@ import {
   FLAME_LEVELS,
   flameLevel,
   lightNow,
+  lampOf,
   poolGain,
+  lightDepth,
+  noonBound,
   poolRadiusArt,
   poolTexelValue,
   heldPoolAt,
@@ -426,6 +429,55 @@ describe('the lantern on a painted land: light, not paint', () => {
     expect(poolGain(night, 0)).toEqual([0, 0, 0]);
     expect(poolGain([1, 1, 1], 1)[0]).toBeLessThan(g[0]!);
   });
+  test('a lamp, a window and a fire lay their pools by their own hours; the lights she holds by the night (the owner\'s evening pair, 20.12)', () => {
+    // 18:37: the lamp's gate is past half, the night not down yet: the lamp's pool is drawn at its share, her lantern's not at all
+    const m = 18 * 60 + 37;
+    expect(nightAt(m)).toBe(0);
+    for (const kind of ['lamp', 'window', 'fire'] as const) expect(lightDepth({ kind, share: poolAt(m, 'lamp') }, nightAt(m))).toBe(poolAt(m, 'lamp'));
+    expect(poolAt(m, 'lamp')).toBeGreaterThan(0.5);
+    expect(lightDepth({ kind: 'lantern', held: true }, nightAt(m))).toBe(0);
+    expect(lightDepth({ kind: 'torch', held: true }, 0.4)).toBe(0.4);
+    // a light that carries no hours of its own (no share: a painted torch, a dev light) follows the night, so none shows by day
+    expect(lightDepth({ kind: 'torch' }, 0.4)).toBe(0.4);
+    expect(lightDepth({ kind: 'lamp' }, 0)).toBe(0);
+    expect(lightDepth({ kind: 'fire', share: 0.5 }, 0)).toBe(0.5);
+    expect(lightDepth({ kind: 'lantern', held: true, share: 0.5 }, 0.5)).toBe(0.25);
+    // by day the gates are shut: a lamp's share is none from 07:00 to 17:00, a fire's from 07:30 to 16:30
+    expect(poolAt(12 * 60, 'lamp')).toBe(0);
+    expect(poolAt(12 * 60, 'fire')).toBe(0);
+  });
+  test('no pool lights the ground past its noon brightness: a lamp in a bright evening adds only what is left under noon', () => {
+    const noon = [0.907, 0.877, 0.838];
+    const night = [0.172, 0.195, 0.396];
+    // at night the core stays under noon on its own: the bound changes nothing
+    expect(poolGain(night, 0.9, PAINTED_LIGHTS.lamp.lamp, noon)).toEqual(poolGain(night, 0.9, PAINTED_LIGHTS.lamp.lamp));
+    // an evening's flat ground at 0.6: unbound the core would pass noon on red; bound it reaches noon and no further, on every channel
+    const eve = [0.6, 0.58, 0.55];
+    const free = poolGain(eve, 0.75, PAINTED_LIGHTS.lamp.lamp);
+    const kept = poolGain(eve, 0.75, PAINTED_LIGHTS.lamp.lamp, noon);
+    expect(eve[0]! * (1 + free[0]!) ** PAINTED_POOL.passes).toBeGreaterThan(noon[0]!);
+    for (let c = 0; c < 3; c++) {
+      expect(eve[c]! * (1 + kept[c]!) ** PAINTED_POOL.passes).toBeLessThanOrEqual(noon[c]! + 1e-9);
+      expect(kept[c]).toBeGreaterThan(0);
+    }
+    // a ground already at noon takes no light, and none is ever taken away
+    expect(poolGain(noon, 1, PAINTED_LIGHTS.lamp.lamp, noon)).toEqual([0, 0, 0]);
+    expect(poolGain([1, 1, 1], 1, PAINTED_LIGHTS.lamp.lamp, noon)).toEqual([0, 0, 0]);
+    // the bound is the street lights' (a lamp, a window): a fire's and a torch's night stays as it shipped
+    expect(['lamp', 'window'].every((k) => noonBound(k as 'lamp'))).toBe(true);
+    expect(['fire', 'torch', 'lantern'].some((k) => noonBound(k as 'lamp'))).toBe(false);
+  });
+  test('at 20:00 a street lamp lays its whole pool and its core stays under the ground\'s noon light on every channel (#1609, the stills of 21.12)', () => {
+    // the town's flat ground at 20:00 is already the night's (the evening's grade, not the ground, is still on), the lamp's gate is full from 19:00
+    const noon = [0.9043, 0.8754, 0.838];
+    const dusk = [0.17315, 0.19546, 0.39625];
+    expect(poolAt(20 * 60, 'lamp')).toBe(1);
+    expect(lightDepth({ kind: 'lamp', share: poolAt(20 * 60, 'lamp') }, 0.5)).toBe(1);
+    const g = poolGain(dusk, PAINTED_LIGHTS.lamp.strength, PAINTED_LIGHTS.lamp.lamp, noon);
+    for (let c = 0; c < 3; c++) expect(dusk[c]! * (1 + g[c]!) ** PAINTED_POOL.passes).toBeLessThanOrEqual(noon[c]! + 1e-9);
+    // red is the channel nearest the bound: 0.97 of noon on the stills
+    expect((dusk[0]! * (1 + g[0]!) ** PAINTED_POOL.passes) / noon[0]!).toBeGreaterThan(0.95);
+  });
   test('the texture value of a step keeps its share of the core\'s lift on the green channel at night', () => {
     expect(poolTexelValue(1)).toBeCloseTo(1, 6);
     expect(poolTexelValue(0)).toBe(0);
@@ -481,6 +533,24 @@ describe('the table of light kinds (order 3, F1 and F3)', () => {
       return (base[0]! * (1 + g[0]) ** PAINTED_POOL.passes) / (base[2]! * (1 + g[2]) ** PAINTED_POOL.passes);
     };
     expect(rob('torch') / rob('lantern')).toBeGreaterThanOrEqual(1.1);
+  });
+
+  test('the torch she holds is redder than the painted torch row, and the painted row keeps the colour it shipped', () => {
+    // a painted torch emitter (the row, and the light layer's torch) is as it was before the held torch: blue 0.1 (the owner decides whether it takes 0.04 too)
+    expect(PAINTED_LIGHTS.torch.lamp).toEqual([0.95, 0.46, 0.1]);
+    expect(lampOf('torch', false)).toBe(PAINTED_LIGHTS.torch.lamp);
+    expect(lampOf('torch')).toBe(PAINTED_LIGHTS.torch.lamp);
+    // only a held torch takes the redder colour; a held lantern and every other light keep their rows
+    expect(lampOf('torch', true)).toEqual([0.95, 0.46, 0.04]);
+    expect(lampOf('lantern', true)).toBe(PAINTED_LIGHTS.lantern.lamp);
+    for (const k of ['lamp', 'fire', 'window'] as const) expect(lampOf(k, true)).toBe(PAINTED_LIGHTS[k].lamp);
+    // the held torch's ground reads at least 1.5 times redder than the lantern's (F1 of the held torch)
+    const base = PAINTED_POOL.nominalBase;
+    const rob = (lamp: readonly number[], strength: number) => {
+      const g = poolGain(base, strength, lamp);
+      return (base[0]! * (1 + g[0]) ** PAINTED_POOL.passes) / (base[2]! * (1 + g[2]) ** PAINTED_POOL.passes);
+    };
+    expect(rob(lampOf('torch', true), PAINTED_LIGHTS.torch.strength) / rob(PAINTED_LIGHTS.lantern.lamp, PAINTED_LIGHTS.lantern.strength)).toBeGreaterThanOrEqual(1.1);
   });
 
   test('a fire lights warmer than the lantern and at least as strong as a torch, and needs no bigger box than the table had (#1204)', () => {

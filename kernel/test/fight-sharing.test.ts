@@ -58,6 +58,9 @@ function developWorld(world: FightWorld): FightWorld {
     delete player.state.player.packs;
     // nor did the bag's grid layout (DECISIONS.md, 2026-12-09)
     delete player.state.player.layout;
+    // the first fire is open from the wake now (the bridge is whole), so it stands in the quests and the bridge task does not; the hashes were recorded the other way round
+    delete player.state.player.quests['core/first-fire'];
+    player.state.player.quests['core/fix-the-bridge'] = 'active';
   }
   return old;
 }

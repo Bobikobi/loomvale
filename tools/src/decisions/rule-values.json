@@ -15,15 +15,15 @@
   },
   {
     "id": "painted-figure-height",
-    "value": "67 art px at native sheet scale (1 art px per sheet px)",
-    "decision": "2026-12-07 The figure stands at 67 art px",
+    "value": "50 art px, a person's body at 50/67 of its native sheet",
+    "decision": "2026-12-16 The figure stands at 50 art px",
     "source": {
       "file": "game/src/contact.ts",
-      "format": "{FIGURE_ART_H} art px at native sheet scale ({KIT_ART_PX} art px per sheet px)"
+      "format": "{FIGURE_ART_H} art px, a person's body at 50/67 of its native sheet"
     },
     "stale": [
       "\\bthe (?:adult )?figure (?:(?:is|was|stands at) )?51 (?:art )?px tall\\b",
-      "\\b50 (?:art )?px figure\\b"
+      "\\bthe (?:adult )?figure (?:(?:is|was|stands at) )?67 (?:art )?px tall\\b"
     ]
   },
   {
@@ -78,11 +78,11 @@
   },
   {
     "id": "human-bag-columns",
-    "value": "bag_columns adds 1 column to a worn bag",
-    "decision": "2026-12-12 The bag grid as built",
+    "value": "bag_columns adds 2 columns to a worn bag",
+    "decision": "2026-12-19 The bag's cells are halved",
     "source": {
       "file": "content/core/races/human.json",
-      "format": "{race.body.effects.0.effect} adds {race.body.effects.0.value} column to a worn bag"
+      "format": "{race.body.effects.0.effect} adds {race.body.effects.0.value} columns to a worn bag"
     },
     "stale": [
       "\\bbag_places\\b(?!`? (?:to `?bag_columns\\b|\\+2\\) becomes))",
