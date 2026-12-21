@@ -7342,3 +7342,9 @@ Retry when: the owner picks another stone height. Model: sonnet. Branch fix/plac
 - **Result:** cross-valley draws 457 -> 328, binds 838 -> 679, but main p50 9.7 against 9.4 ms and GPU p50 10.89 against 10.53 ms, inside the spread; no scene is faster, camp-night render and town-noon GPU are 0.3 ms slower. `pixel:compare` 0 px unexplained.
 - **Why:** measured; about 130 fewer draws is worth under the noise on this iGPU (2026-12-17).
 - **Retry when:** a scene where the draws are what bounds the frame. Tag `attempt/2026-12-lit-pairs`. Model: Sonnet 5.5. Link: #1599.
+
+## 2026-12-21 ❌ The developers' feed file fetched at page load is not built: one deploy per event stays (public #727, stage 2)
+- **Tried:** read, not built. The plan asked for the feed fetched at page load, so an event costs no deploy. The site is `output: 'static'`, so the file is a build output; `claim-data.ts` judges claims against the feed baked at build, and `dev-social.client.js` reads its rows once at load.
+- **Result:** a fetched file saves no deploy unless something outside the build writes it: a `hub-feed` data branch (a workflow with `contents: write`) or a Redis write token for the loop. Either widens what the loop may write on a public site, and `hub:same` would have to ignore the feed.
+- **Why:** reasoned from the code, not measured. The owner's word is needed for a new write permission; it was not asked.
+- **Retry when:** deploys per day are the named cost, or the owner agrees to a data branch. **Model:** Sonnet 5.5. **Link:** #727, comment of 21.12.
