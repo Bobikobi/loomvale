@@ -389,3 +389,69 @@ describe('the background key and the glows the model paints on it', () => {
     expect(count(gapped.png)).toBeGreaterThan(count(whole.png) * 0.9);
   });
 });
+
+describe('a gap the drawing encloses, left in the key colour', () => {
+  const SIZE = 400;
+  const GRID = 20;
+  const AT: readonly [number, number] = [130, 110];
+  const options = { width: 64, height: 64, palette: CORE_PALETTE, anchor: 'bottom' as const };
+  const violets = CORE_PALETTE.map(hexToRgb).filter(([r, g, b]) => Math.min(r, b) - g > 20 && Math.abs(r - b) < 80);
+
+  /**
+   * The 12x12 diamond with a 1x1 logical gap inside its body, as a drawer leaves one: the key in the middle of the cell and a rim of
+   * shades of it, none of them the exact key. `rim` paints the cell wholly in `rim` instead (a small part of the drawing).
+   */
+  function gapped(rim: readonly [number, number, number], core: boolean): Buffer {
+    const sprite = originalSprite().map((pixel, index) => (index === 5 * 12 + 5 ? null : pixel));
+    const image = decode(noisyUpscale([sprite], 12, 12, GRID, SIZE, SIZE, [AT], false));
+    for (let y = 0; y < GRID; y += 1) {
+      for (let x = 0; x < GRID; x += 1) {
+        const o = ((AT[1] + 5 * GRID + y) * SIZE + AT[0] + 5 * GRID + x) * 4;
+        const inside = core && x >= 4 && x < GRID - 4 && y >= 4 && y < GRID - 4;
+        const wobble = (x * 7 + y * 13) % 5;
+        image.data[o] = inside ? 255 - wobble : rim[0] - wobble;
+        image.data[o + 1] = inside ? wobble : rim[1] + wobble;
+        image.data[o + 2] = inside ? 255 - wobble : rim[2] - wobble;
+      }
+    }
+    return PNG.sync.write(image);
+  }
+
+  /** The alpha at cell (cellX, cellY) of the drawing, counted from the corner of its opaque box (the picture may pad it). */
+  const alphaAt = (png: Buffer, cellX: number, cellY: number): number => {
+    const image = decode(png);
+    let left = image.width;
+    let top = image.height;
+    for (let y = 0; y < image.height; y += 1) {
+      for (let x = 0; x < image.width; x += 1) {
+        if ((image.data[(y * image.width + x) * 4 + 3] ?? 0) < 128) continue;
+        left = Math.min(left, x);
+        top = Math.min(top, y);
+      }
+    }
+    return image.data[((top + cellY) * image.width + left + cellX) * 4 + 3] ?? 0;
+  };
+
+  test('a gap with the key in its middle and a shaded rim is see-through, not a patch of violet', () => {
+    const result = importSprite(gapped([215, 30, 215], true), options);
+    const image = decode(result.png);
+    let violet = 0;
+    for (let i = 0; i < image.width * image.height; i += 1) {
+      if ((image.data[i * 4 + 3] ?? 0) < 128) continue;
+      const [r, g, b] = [image.data[i * 4] ?? 0, image.data[i * 4 + 1] ?? 0, image.data[i * 4 + 2] ?? 0];
+      if (violets.some((v) => v[0] === r && v[1] === g && v[2] === b)) violet += 1;
+    }
+    expect(violet).toBe(0);
+    expect(alphaAt(result.png, 5, 5)).toBeLessThan(128);
+  });
+
+  test('a small pink part of the drawing, with none of the key in it, stays', () => {
+    const result = importSprite(gapped([255, 50, 255], false), options);
+    expect(alphaAt(result.png, 5, 5)).toBeGreaterThanOrEqual(128);
+  });
+
+  test('a purple the drawing means stays', () => {
+    const result = importSprite(gapped([150, 60, 170], false), options);
+    expect(alphaAt(result.png, 5, 5)).toBeGreaterThanOrEqual(128);
+  });
+});

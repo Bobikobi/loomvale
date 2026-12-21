@@ -2779,18 +2779,18 @@
         "y": 1,
         "w": 2,
         "h": 2,
-        "description": "The town. Elder Maru lives in the house at its west end, and Pell's shop buys what you find."
+        "description": "The town. Elder Maru's house stands at its west end, and Pell's shop buys what you find."
       },
       {
         "id": "core/elder-house",
         "kind": "npc",
         "tag": "town",
-        "x": 12,
+        "x": 11,
         "y": 1,
         "w": 3,
         "h": 3,
         "label": "Elder Maru's house",
-        "description": "Elder Maru lives here."
+        "description": "Elder Maru's house."
       },
       {
         "id": "core/trader-stall",

@@ -7229,6 +7229,10 @@ Retry when: the owner picks another stone height. Model: sonnet. Branch fix/plac
 - **Why:** a drawn room reads at 1:1; the wall lands at 0.7 of the house's plaster after the day light.
 - **Retry when:** the room reads wrong at 1:1. Villagers do not use doors yet. Model: Sonnet 5.5 · Tree: none.
 
+## 2026-12-20 ✅ A flame hurts on its own tile (campfire-alive d, G30 and G32)
+The owner approved exact-tile contact on 07.12 at 14:3x. A report settles time in the flame up to departure or embers; skipped time costs nothing, the camp ring stays safe from hunting hazards, and zero health follows G33. One report settles at most 5 s (`FLAME_GAP_MS`).
+**Rate (the owner, 21.12: "less than 20"):** a full bar in 15 s, the manager's value inside his bound (`fire.touch_full_ms` 15000); a 400 ms crossing takes about 2.7%. The first proposal was 20 s. Existing `hurt` feedback carries it. Tree: survival/camp_quick.
+**Retry when:** the owner judges 15 s in play or asks to open the built campfire's tile. Model: Codex gpt-6.2-sol (high).
 ## 2026-12-20 ✅ The slots that show no name for now stay a list in `game/src/building-names.ts` (`NAME_HELD`), not a field of the map (public #1517)
 - **Tried (⏸):** moving the hold into the content file. `slot.reserved` is the only field that exists, and it also closes the slot to creators (`assemble.ts` place.slot) and takes it off the free list; `core/town-edge` is filled by core, so reusing it would change what extensions may do. A new optional field needs a kernel type and a regenerated schema, a shared file that lands as its own small pull request first (AGENTS.md).
 - **Chosen:** the one entry (`core/town-edge`, its two houses wait for the owner's talk) stays in code with its reason; `unnamedBuildings` prints it.
@@ -7375,3 +7379,20 @@ Retry when: the owner picks another stone height. Model: sonnet. Branch fix/plac
 - **Why:** measured; the model's reason is a hypothesis.
 - **Sped (21.12, measured):** the six left-view takes sped by dropping frames to a 0.52 s cycle (NF21SKSLL1-3, NF21ELSLL1-3) keep about 4 steps a second, but the planted foot sweeps only 0.15-0.21 H a step where the slow walk at 2.46 H/s needs about 0.6 H: in the game the feet would skate about 70%; head travel 0.011-0.022 H. A code bob would lift the head only, so none is built and no trial sheets are cut.
 - **Retry when:** a prompt route or model draws a cycle under 0.8 s and a planted foot sweeping at least 0.5 H a step in a test take. Model: Sonnet 5.5. Link: drafts NF21SKSLL1 to NF21ELSLB3.
+
+## 2026-12-21 ✅ Maru stands one tile west of his door's step, so the step is free for his door (public #1521)
+
+His place was the centre of `core/elder-house`, (13, 2): the tile his painted door is drawn at, where a player must stand to use it. The slot now starts at x 11, so he stands at (12, 2) and the step is free; the house tile above it stays solid.
+Result: two opening legs move one step (three-fruits 17 to 18, the coin 55 to 54, re-anchored legs-only under 22.11); the clothing route reads 4.9 / 21.4 / 26.9 passed and 45.7 found, active minutes unchanged. Ten other slot shapes each moved a leg or blocked the approach.
+**Retry when:** a villager's round is built. Model: claude-sonnet-5-5. #1638.
+
+## 2026-12-21 ✅ Maru's house opens to his key; the room he gives is a private cellar (the owner, public #1521)
+
+The owner: "המפתח פותח את הבית של מארו. אנחנו עוזרים לזקן להיכנס לביתו והוא נותן לנו חדר לישון בו", a part of the valley's task; the room is "מרתף" (stairs down, a bed, a suitcase for gear), private to each player, a one-off event for now; and "B": the key lay buried in the pouch with the coin, so Maru could not get in. Houses of one size and look share a room; others get their own, with rooms and floors.
+Built: `npc.home` (room, door tile, `when`, locked line); the door opens while the key is in the bag; Maru says the past, the narrator never does.
+**Retry when:** the cellar's first walk-through is judged. Model: claude-sonnet-5-5. #1640.
+## 2026-12-21 ✅ The mist stays over the valley until its quests end; the first fire pays the bell and the purse (the owner, 21.12; #1307)
+- **His words:** 12:55 "כל העמק מכוסה ערפל ככה שהוא מקיף את הדמות ... בסיום משימות העמק הערפל מתבהר" (the whole valley is covered in mist around her; it clears when the valley's quests end); 14:50 "כן" to the rule below.
+- **Chosen:** the mist draws back neither after the first fire nor from a mend. The fire pays a far bell and the purse (one tool's price, gold only). The stone-name clause is out of the rule (dropped 2026-12-05). Changed: GAME_RULES row 1-5 min, OPEN_WORLD G66 and its row, the arch's done line, NEXT section 16.
+- **Not built here:** the old bridge's `mist: 14`, the lit fog as the mist round her, the end clearing (own pull requests).
+- **Retry when:** the owner wants a draw-back again. Model: Sonnet 5.5. Link: this pull request.

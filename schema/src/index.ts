@@ -650,6 +650,9 @@ export const Remark = Type.Object(
   },
 );
 
+/** The rooms a home door leads to (DECISIONS 2026-12-21, the owner on Maru's house): one per size and look of a house; `cottage` is the first. */
+export const HOME_ROOMS = ['cottage'] as const;
+
 export const NpcBody = Type.Object(
   {
     name: Name,
@@ -686,6 +689,26 @@ export const NpcBody = Type.Object(
       ),
     ),
     shop: Type.Optional(Id),
+    home: Type.Optional(
+      Type.Object(
+        {
+          room: Type.Union(
+            HOME_ROOMS.map((r) => Type.Literal(r)),
+            { description: 'The room behind the door: one room per size and look of a house, shared by every house of that size and look.' },
+          ),
+          door: Type.Tuple([Int(0, 1023), Int(0, 1023)], {
+            description: 'The tile of the door, [x, y]: a solid house tile, entered from the tile below it (the step) by pushing up. It is the house\'s door and not the character\'s place: the character stands beside the step.',
+          }),
+          when: Type.Optional(When),
+          locked: Type.Optional(Type.String({ minLength: 1, maxLength: 60, description: 'The one line told at the door while `when` does not hold. Left out: "It is locked."' })),
+        },
+        {
+          additionalProperties: false,
+          description:
+            'The character\'s house, a room the player walks into (DECISIONS 2026-12-21). The door opens while `when` holds (left out: always), by the key a quest gave, for one. It has no keeper behind a counter: the room is the player\'s.',
+        },
+      ),
+    ),
   },
   { additionalProperties: false },
 );
@@ -1746,6 +1769,11 @@ export const ParamsBody = Type.Object(
         warn_min: { ...Bounded, description: 'Game minutes before a burning fire goes out when its warning is shown.' },
         safe_tiles: { ...Bounded, description: "How far from the player's own fire, in tiles, the ground is safe while it burns: 1 is its tile and the ring around it (G30)." },
         burn_pct_per_d: { ...Bounded, description: "How much faster a log of the player's own fire burns for each step of the area's danger d, in percent (G30, G48)." },
+        touch_full_ms: Type.Optional({
+          ...Bounded,
+          properties: { ...Bounded.properties, value: Type.Integer({ minimum: 1 }) },
+          description: 'Game milliseconds of continuous contact with a flame that take a full health bar (G32).',
+        }),
         flicker: Type.Optional(
           Type.Object(
             {

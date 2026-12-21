@@ -1,0 +1,39 @@
+import type { Bundle } from './bundle';
+import { idiv } from './num';
+import { OWN_FIRE, type FireState, type PublicState, fireOf, logMsOf } from './state';
+
+/** The duration of the warning at the end of a burn, in game milliseconds. */
+export function fireWarnMs(bundle: Bundle): number {
+  return idiv(bundle.params.fire.warn_min * bundle.params.day_length_ms, 24 * 60);
+}
+
+/** Last wood is embers once it is within the warning and at most half a log remains. */
+export function fireEmbersAt(bundle: Bundle, state: PublicState, id: string, fire: FireState): number {
+  return fire.until - Math.min(fireWarnMs(bundle), idiv(logMsOf(bundle, state, id), 2));
+}
+
+type Prop = Bundle['map']['props'][number];
+const fireProps = new WeakMap<Bundle, readonly Prop[]>();
+
+/** A flame on this exact tile at any point from `since` through `tick`. One flame can touch the player at a time. */
+export function flameAt(bundle: Bundle, state: PublicState, at: readonly [number, number], tick: number, since = tick): string | undefined {
+  if (!bundle.params.fire.touch_full_ms || state.player.aboard) return undefined;
+  const [x, y] = at;
+  const own = state.player.own;
+  if (own?.at[0] === x && own.at[1] === y && overlapsFlame(bundle, state, OWN_FIRE, own, since, tick)) return OWN_FIRE;
+  let props = fireProps.get(bundle);
+  if (!props) {
+    props = bundle.map.props.filter((prop) => prop.fire === true);
+    fireProps.set(bundle, props);
+  }
+  for (const prop of props) {
+    if (prop.id === undefined || prop.x !== x || prop.y !== y) continue;
+    const fire = fireOf(state, prop.id);
+    if (fire && overlapsFlame(bundle, state, prop.id, fire, since, tick)) return prop.id;
+  }
+  return undefined;
+}
+
+function overlapsFlame(bundle: Bundle, state: PublicState, id: string, fire: FireState, since: number, tick: number): boolean {
+  return fire.lit <= tick && Math.max(since, fire.lit) < fireEmbersAt(bundle, state, id, fire);
+}
