@@ -135,6 +135,19 @@
           "Now I ask what it wants of me, and go and mend something small."
         ]
       }
-    ]
+    ],
+    "home": {
+      "room": "cottage",
+      "door": [
+        13,
+        1
+      ],
+      "when": {
+        "has": [
+          "core/maru-house-key"
+        ]
+      },
+      "locked": "The door is locked."
+    }
   }
 }

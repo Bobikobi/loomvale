@@ -7228,6 +7228,11 @@ Retry when: the owner picks another stone height. Model: sonnet. Branch fix/plac
 - **Floor pick (owner, 19.12):** tiles for Pell's house (frame: sheets13, tiles left); boards kept as an option for other houses, in the drafts store.
 - **Why:** a drawn room reads at 1:1; the wall lands at 0.7 of the house's plaster after the day light.
 - **Retry when:** the room reads wrong at 1:1. Villagers do not use doors yet. Model: Sonnet 5.5 · Tree: none.
+## 2026-12-20 ✅ Item pictures wave 4: twelve items that showed another thing's picture get their own (public #1532)
+- **Tried:** twelve Codex draws on the second account, one a call, the wave 1 canvas wording: work hammer, rust pick, knapped pick, remnant amulet, wolf fang, hammerstone, herb pouch, whole bowl, snare, woven mat, stone blade, reed cord.
+- **Result:** all read as what they are at 70 and 31 px (player-eye) and have no enclosed pocket of 24 px or less (the check of 2026-12-19). The stone blade read as "a chunk of rock" at 70 px; take 2 (a long thin flaked blade) is named a blade at both sizes and take 1 stays a draft.
+- **Not changed:** the flint and stone trowels (wave 5) and the garments (on hold) keep their pictures.
+- **Retry when:** a picture reads wrong in the live bag. Model: Sonnet 5.5 · Tree: none.
 
 ## 2026-12-20 ✅ A flame hurts on its own tile (campfire-alive d, G30 and G32)
 The owner approved exact-tile contact on 07.12 at 14:3x. A report settles time in the flame up to departure or embers; skipped time costs nothing, the camp ring stays safe from hunting hazards, and zero health follows G33. One report settles at most 5 s (`FLAME_GAP_MS`).
@@ -7380,3 +7385,18 @@ Result: two opening legs move one step (three-fruits 17 to 18, the coin 55 to 54
 
 The owner: rain "too fast, drops too coarse, hits look like they sit on the screen, no randomness in size, pace or hits, not matching the ground", then "in sync with the sound, the wind and the atmosphere". Built from physics and the game's scale (86 px a metre): drops 0.6 to 1.8 mm at 265 to 661 px/s, Poisson births, marks that grow with the drop, water from the still-water mask, other ground from a per-cell list (the valley's tile tags held only meadow, ruin and water). Drops lean by the grass's own gust; the rain sound follows the drops each frame.
 **Open:** the look is the owner's (clip); no footage was measured; x1.25, 75 ms and alpha are art choices; the 3D door keeps its own rain until the pick. **Retry when:** footage is measured or a ground-material mask exists. Sonnet 5.5. PR #1650.
+## 2026-12-21 ✅ Maru's house opens to his key; the room he gives is a private cellar (the owner, public #1521)
+
+The owner: "המפתח פותח את הבית של מארו. אנחנו עוזרים לזקן להיכנס לביתו והוא נותן לנו חדר לישון בו", a part of the valley's task; the room is "מרתף" (stairs down, a bed, a suitcase for gear), private to each player, a one-off event for now; and "B": the key lay buried in the pouch with the coin, so Maru could not get in. Houses of one size and look share a room; others get their own, with rooms and floors.
+Built: `npc.home` (room, door tile, `when`, locked line); the door opens while the key is in the bag; Maru says the past, the narrator never does.
+**Retry when:** the cellar's first walk-through is judged. Model: claude-sonnet-5-5. #1640.
+## 2026-12-21 ✅ The mist stays over the valley until its quests end; the first fire pays the bell and the purse (the owner, 21.12; #1307)
+- **His words:** 12:55 "כל העמק מכוסה ערפל ככה שהוא מקיף את הדמות ... בסיום משימות העמק הערפל מתבהר" (the whole valley is covered in mist around her; it clears when the valley's quests end); 14:50 "כן" to the rule below.
+- **Chosen:** the mist draws back neither after the first fire nor from a mend. The fire pays a far bell and the purse (one tool's price, gold only). The stone-name clause is out of the rule (dropped 2026-12-05). Changed: GAME_RULES row 1-5 min, OPEN_WORLD G66 and its row, the arch's done line, NEXT section 16.
+- **Not built here:** the old bridge's `mist: 14`, the lit fog as the mist round her, the end clearing (own pull requests).
+- **Retry when:** the owner wants a draw-back again. Model: Sonnet 5.5. Link: this pull request.
+
+## 2026-12-21 ✅ A searchable may hang on a character's home: searched from the step of the door, only with the key (public #1521, PR 2a)
+
+The desk in Maru's room is a searchable with `place: { home: "<npc id>" }` instead of `{ prop }`; exactly one of the two (assemble check), the shape leaves room for a later `room` or `floor` beside `home`. The kernel refuses it with the home's locked line while the home's `when` fails, and "too far away" unless she stands next to the door tile (the step); the room is a client scene and the session keeps her on the doorstep. One searchable to a home; the state is the player's own. Kernel 0.55.0 (a rule changes, no replay break: no content holds a home searchable yet).
+**Retry when:** a room of her own is simulated in the kernel. Model: claude-sonnet-5-5. Link: this pull request.

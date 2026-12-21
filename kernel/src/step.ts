@@ -93,6 +93,7 @@ import {
   valleyDay,
   type PublicState,
 } from './state';
+import { holds } from './story';
 import { rarityRank, payFor } from './values';
 import { campTile, findSlot, inRect, levelAt, makeStepRule, makeWalkable, near, npcTile, placesAt, tagAt, type Rect } from './world';
 import { exitRect, passageOpen, seaEventIndex, seaNow, seaWindow } from './sea';
@@ -868,12 +869,25 @@ function dig(ctx: Ctx, spotId: string, at: Tile): void {
   solveRiddles(ctx, { kind: 'dig', treasure: inst.source });
 }
 
-/** The searchable an id names and the prop it hangs on; the player must stand beside the prop. */
+/**
+ * The searchable an id names and where it hangs; the player must stand beside it. A prop's is searched beside the prop. A home's (a desk in a
+ * character's room, DECISIONS 2026-12-21) is searched from the step of that home's door, and only while the home's `when` holds (the key a
+ * quest gave): the room is a client scene and the session keeps her on the doorstep, so the step is the one place she can be.
+ */
 function searchableAt(ctx: Ctx, spotId: string, at: Tile): SearchDef {
   const def = ctx.b.searchables[spotId];
-  const prop = def === undefined ? undefined : ctx.b.map.props.find((p) => p.id === def.place.prop);
-  if (!def || !prop) refuse('There is nothing to search here.');
-  checkAt(ctx, at, prop);
+  if (!def) refuse('There is nothing to search here.');
+  const { prop: propId, home: homeId } = def.place;
+  if (propId !== undefined) {
+    const prop = ctx.b.map.props.find((p) => p.id === propId);
+    if (!prop) refuse('There is nothing to search here.');
+    checkAt(ctx, at, prop);
+    return def;
+  }
+  const home = homeId === undefined ? undefined : ctx.b.npcs[homeId]?.home;
+  if (!home) refuse('There is nothing to search here.');
+  if (home.when && !holds(ctx.b, ctx.s, home.when, ctx.tick)) refuse(home.locked ?? 'It is locked.');
+  checkAt(ctx, at, { x: home.door[0], y: home.door[1], w: 1, h: 1 });
   return def;
 }
 
