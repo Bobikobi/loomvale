@@ -127,6 +127,9 @@ const ownNote = (c: number, issue: number, login: string, expiresAt: string): st
   `${answeredMark(issue, c)}\n${who(login)}, you already hold this task, until ${day(expiresAt)}.`;
 const fullNote = (c: number, issue: number, login: string): string =>
   `${answeredMark(issue, c)}\n${who(login)} already holds ${MAX_OPEN_CLAIMS} tasks, the most one account holds at a time. Finish one or let it run out, then write "I take this" again.`;
+/** The most comments of one person that a single note answers (each is a marker line of about 60 characters; GitHub's comment limit is 65,536). */
+const MAX_COVERED = 50;
+
 const lateNote = (c: number, issue: number, login: string): string =>
   `${answeredMark(issue, c)}\n${who(login)}, that comment is more than seven days old, so it takes nothing. Write "I take this" again.`;
 
@@ -157,7 +160,8 @@ export function planTakes(tasks: readonly TaskView[], nowMs: number): Note[] {
     if (cur && !holding.has(t.number) && !botSaid(t.comments, ranOutMark(cur))) out.push({ issue: t.number, body: ranOutNote(cur) });
     const answered = new Set<number>();
     for (const c of t.comments) {
-      if (!isBot(c)) continue;
+      // only a note in the loop's own shape (its marker on the first line) can list answered comments below it: a bot that quotes a person's words cannot
+      if (!isBot(c) || !c.body.startsWith('<!-- loomvale-take')) continue;
       for (const m of c.body.matchAll(/^<!-- loomvale-take-answered:(\d+):(\d+) -->/gm)) if (Number(m[1]) === t.number) answered.add(Number(m[2]));
     }
     for (const x of takesOf(t.number, t.comments)) answered.add(x.comment);
@@ -171,10 +175,15 @@ export function planTakes(tasks: readonly TaskView[], nowMs: number): Note[] {
   pending.sort((x, y) => Date.parse(x.at) - Date.parse(y.at) || x.id - y.id);
   // one note answers all of a person's "I take this" comments on one task in a run: the later ones are marked answered inside it
   const replied = new Map<string, Note>();
+  const covered = new Map<Note, number>();
   for (const c of pending) {
     const same = replied.get(`${c.issue}:${key(c.login)}`);
     if (same) {
-      same.body += `\n${answeredMark(c.issue, c.id)}`;
+      // a note stays small: past this many the rest wait for the next run (which answers them in a note of their own)
+      if ((covered.get(same) ?? 1) < MAX_COVERED) {
+        same.body += `\n${answeredMark(c.issue, c.id)}`;
+        covered.set(same, (covered.get(same) ?? 1) + 1);
+      }
       continue;
     }
     const before = out.length;
@@ -225,8 +234,13 @@ export async function runTakes(run: TakeRun): Promise<number> {
   let posted = 0;
   for (const note of notes) {
     // a write GitHub refused (a 403) comes back empty, and is tried again next run: it is not counted as posted (a dry run counts, nothing is meant to be sent)
-    const sent = await run.client.write('POST', `${repo}/issues/${note.issue}/comments`, { body: note.body });
-    if (sent !== undefined || run.client.dryRun) posted++;
+    // one note GitHub rejects does not stop the others; it is tried again next run
+    try {
+      const sent = await run.client.write('POST', `${repo}/issues/${note.issue}/comments`, { body: note.body });
+      if (sent !== undefined || run.client.dryRun) posted++;
+    } catch (error) {
+      log(`::warning::a task note on #${note.issue} was not posted: ${error instanceof Error ? error.message : String(error)}`);
+    }
   }
   const refused = notes.length - posted;
   log(`task takes: ${issues.length} task${issues.length === 1 ? '' : 's'} read, ${posted} note${posted === 1 ? '' : 's'} posted${refused > 0 ? `, ${refused} refused by GitHub and left for the next run` : ''}`);

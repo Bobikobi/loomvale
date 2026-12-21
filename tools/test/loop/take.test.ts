@@ -352,6 +352,34 @@ describe('one answer to a person, and the cap goes to whoever asked first', () =
   });
 });
 
+describe('a note stays small and only the loop\'s own notes answer comments', () => {
+  it('a hundred comments by one person are answered in notes of at most fifty, and the rest in the next run', () => {
+    const first = task(5, [person('ada-l', 'I take this')]);
+    const held = apply(first, planTakes([first], T0));
+    const spam = { ...held, comments: [...held.comments, ...Array.from({ length: 100 }, (_, i) => person('bo', 'I take this', T0 + (i + 1) * 1000))] };
+    const one = planTakes([spam], T0 + DAY);
+    expect(one).toHaveLength(1);
+    expect(one[0]!.body.match(/loomvale-take-answered/g)).toHaveLength(50);
+    const two = planTakes([apply(spam, one)], T0 + DAY);
+    expect(two).toHaveLength(1);
+    expect(planTakes([apply(apply(spam, one), two)], T0 + DAY)).toEqual([]);
+  });
+  it('a bot that quotes a marker on a later line does not mark anyone\'s comment answered', () => {
+    const c = person('ada-l', 'I take this');
+    const quoted = bot(`someone wrote:\n${answeredMark(5, c.id)}`);
+    expect(planTakes([task(5, [c, quoted])], T0)).toHaveLength(1);
+  });
+  it('a note that GitHub rejects does not stop the next one', async () => {
+    const gh = new FakeGitHub([{ number: 5 }, { number: 6 }], { 5: [person('ada-l', 'I take this')], 6: [person('bo', 'I take this')] });
+    const write = gh.write.bind(gh);
+    let calls = 0;
+    const client: LoopClient = { dryRun: false, get: gh.get.bind(gh), list: gh.list.bind(gh), write: async (m, p, b) => { if (calls++ === 0) throw new Error('422'); return write(m, p, b); } };
+    const lines: string[] = [];
+    expect(await runTakes({ client, repository: 'o/r', now: new Date(T0), log: (l) => lines.push(l) })).toBe(1);
+    expect(lines.join('\n')).toContain('was not posted: 422');
+  });
+});
+
 describe('what the run counts as posted', () => {
   const refused = (dryRun: boolean): LoopClient => {
     const gh = new FakeGitHub([{ number: 5 }], { 5: [person('ada-l', 'I take this')] });
