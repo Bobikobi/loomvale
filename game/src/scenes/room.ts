@@ -264,8 +264,8 @@ export class RoomScene extends Phaser.Scene {
     this.faces = homeFaces(this.b, this.npcId);
     const desk = [...this.faces.values()].some((f) => f.act.kind === 'search');
     if (desk) {
-      const top = DESK.bottom - (this.b.sprites[this.ref('props/maru_desk')]?.h ?? 0) / (this.b.sprites[this.ref('props/maru_desk')]?.density ?? 4);
-      this.at('props/maru_desk', DESK.x, top, DESK.bottom);
+      const info = this.b.sprites[this.ref('props/maru_desk')];
+      if (info) this.at('props/maru_desk', DESK.x, DESK.bottom - info.h / (info.density ?? 4), DESK.bottom);
       for (const [x, y] of DESK.tiles) this.block(x, y);
     }
     if ([...this.faces.values()].some((f) => f.act.kind === 'note')) this.at('props/maru_map', WALL_PIECE.x, WALL_PIECE.y, 2);

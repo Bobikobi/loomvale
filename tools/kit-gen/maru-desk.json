@@ -9,9 +9,17 @@
       "height": 80,
       "anchor": "bottom",
       "style": "rich",
-      "ramps": ["wood", "bark", "linen"],
-      "style_refs": ["content/kit/core/props/counter.png", "content/kit/core/props/jar_shelf.png"],
-      "detail": "a low writing desk of an old man's house, seen from the front and a little above like the reference, two tiles wide: a plain plank top with a few things on it, a small ink pot with a quill standing in it, a short stack of loose papers and one open page; below the top a front panel with one shallow drawer and a small round knob, and two square legs at the ends with the floor visible between them. Warm worn oak, a lit top edge, a darker front, calm grain. No chair, no wall, no floor, no shadow and nothing under it, the legs simply end; no letters or words on the papers, only a few ink lines"
+      "ramps": [
+        "wood",
+        "bark",
+        "linen"
+      ],
+      "style_refs": [
+        "content/kit/core/props/counter.png",
+        "content/kit/core/props/jar_shelf.png"
+      ],
+      "detail": "a low writing desk of an old man's house, seen from the front and a little above like the reference, two tiles wide: a plain plank top with a few things on it, a small ink pot with a quill standing in it, a short stack of loose papers and one open page; below the top a front panel with one shallow drawer and a small round knob, and two square legs at the ends with the floor visible between them. Warm worn oak, a lit top edge, a darker front, calm grain. No chair, no wall, no floor, no shadow and nothing under it, the legs simply end; no letters or words on the papers, only a few ink lines. Match the reference counter's surface exactly: the same muted, dusty brown wood with fine speckled noise over every surface, a low-saturation palette with no bright orange or golden highlights, a dull brass-brown knob, the top only a little lighter than the front; the quill pale cream and the ink pot dark blue-grey; keep the shapes big and simple",
+      "canvas": 1280
     },
     {
       "name": "maru_map",
@@ -21,9 +29,17 @@
       "height": 64,
       "anchor": "center",
       "style": "rich",
-      "ramps": ["wood", "linen", "bark"],
-      "style_refs": ["content/kit/core/props/shop_sign_food.png", "content/kit/core/props/jar_shelf.png"],
-      "detail": "a rectangular sheet of cream parchment seen straight from the front, hanging on a wall from one nail at the top by a short cord, with a thin dark wooden frame or batten along its top and bottom edges; on the parchment a simple hand-inked map in dark brown ink: a winding river line from the top to the bottom, a small cluster of broken wall stubs near the top right with a small arch drawn in them, a dotted path leading to it, and a small cross mark beside the arch. The parchment slightly yellowed at its corners, a lit left edge. No wall behind it, no shadow, no letters or words at all, only ink lines and marks"
+      "ramps": [
+        "wood",
+        "linen",
+        "bark"
+      ],
+      "style_refs": [
+        "content/kit/core/props/shop_sign_food.png",
+        "content/kit/core/props/jar_shelf.png"
+      ],
+      "detail": "a rectangular sheet of cream parchment seen straight from the front, hanging on a wall from one nail at the top by a short cord, with a thin dark wooden frame or batten along its top and bottom edges; on the parchment a simple hand-inked map in dark brown ink: a winding river line from the top to the bottom, a small cluster of broken wall stubs near the top right with one clearly drawn stone arch standing among them (two pillars joined by a round top, an open gap beneath, about a sixth of the map's width), a path of eight to ten big round dots in a curved line, clearly separate from each other, running from the river's bank across the map to the arch, and a small cross mark beside the arch. The parchment slightly yellowed at its corners, a lit left edge. No wall behind it, no shadow, no letters or words at all, only ink lines and marks. The parchment is one plain cream colour with only a faint darker yellowing at the very corners: no purple, no pink and no orange speckles, no noise, clean straight edges. Keep every mark big and simple, few marks only",
+      "canvas": 640
     }
   ]
 }

@@ -1,6 +1,6 @@
 /**
- * What a character's home offers to face (DECISIONS 2026-12-21, public #1521, PR 2b): Maru's desk is searched and his map is read, each from the floor row in front of its
- * tiles; a shop room and a home with neither offer nothing. The pieces come from the content, so a creator's home gets its own with no code.
+ * What a character's home offers to face (DECISIONS 2026-12-21, public #1521, PR 2b): Maru's desk is searched and his map is read, each from any floor tile that faces one of its
+ * tiles (the faced tile decides, not the side); a shop room and a home with neither offer nothing. The pieces come from the content, so a creator's home gets its own with no code.
  */
 import { beforeAll, describe, expect, test } from 'vitest';
 
