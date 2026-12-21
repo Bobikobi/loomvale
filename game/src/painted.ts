@@ -286,6 +286,8 @@ interface WorldShape extends Phaser.Scene {
   readonly airShaft?: Phaser.Geom.Line;
   /** what the air rises from in the world: fires, the camp fire and quest targets (world.ts) */
   airSources(): AirSource[];
+  /** the one layer the moments play through (world.ts); absent on a scene without it */
+  effects?: Pick<import('./effect-layer').EffectLayer, 'thrower'>;
   /** where leaves and butterflies are born: the grove's and the meadow's tiles in view (world.ts) */
   airZones(): AirNow['zones'];
   /** the rain's strength now, 0 on a dry day, in a room or with motion off, and the mark a drop leaves at a world point (world.ts) */
@@ -1592,6 +1594,8 @@ export class PaintedMount {
     const rowsHeld = this.hold.has(ROWS_LEVER);
     const cull = installPaintedOffview(w, () => rowsHeld || this.hold.has(OFFVIEW_CULL_LEVER), this.offviewWork);
     this.air = undefined;   // its images were the last scene's
+    // what a moment throws (a step, a blow, a catch) is this land's own air: before the air's first frame, or with it held, there is none to throw
+    if (w.effects) w.effects.thrower = (texture, style, x, y, ground, n) => !this.hold.has('air') && (this.air?.throwBits(texture, style, x, y, ground, n) ?? false);
     this.chimneyRising = undefined;
     // an emitter the scene adds later (a burst's) is idle from the moment it is added: it would otherwise draw one frame before hideAir
     // (the scene's event fires after the object's own, which put it on the update list, so the removal takes)

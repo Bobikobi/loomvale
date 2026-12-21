@@ -508,7 +508,7 @@ export class WorldScene extends Phaser.Scene {
   private butterflies: Emitter | undefined;
   private leaves: Emitter | undefined;
   /** the pack's effects (effects.ts): a spark on a hit, a starburst on a bite, dust on a landing, the camp fire's flame */
-  private effects!: EffectLayer;
+  effects!: EffectLayer;
   private fightWords!: FightWordLayer;
   /** the small health bar under each fighting creature, with its number (#866) */
   private foeBars!: FoeBarLayer;
@@ -4196,7 +4196,7 @@ export class WorldScene extends Phaser.Scene {
   private puffAt(x: number, y: number): void {
     const texture = groundBits(this.b.map.legend[this.b.map.ground[y]?.[x] ?? '']?.tag);
     if (!texture) return;
-    this.effects.burst(texture, this.player.x, this.player.y - 1, texture === 'fx-leaf' ? 1 : 2 + Math.floor(Math.random() * 2), 'step', DEPTH.puff);
+    this.effects.burst(texture, this.player.x, this.player.y - 1, texture === 'fx-leaf' ? 1 : 2 + Math.floor(Math.random() * 2), 'step', DEPTH.puff, this.player.y - 0.5);
   }
 
   /** The walk's open tiles. The painted walk checks kit feet after this, in the same pass as the painted trunks. */
@@ -4800,8 +4800,8 @@ export class WorldScene extends Phaser.Scene {
   }
 
   /** The work's bits, thrown up and out from a spot: one of the layer's bursts (effect-layer.ts). */
-  private burst(texture: BurstTexture, x: number, y: number, n: number): void {
-    this.effects.burst(texture, x, y, n);
+  private burst(texture: BurstTexture, x: number, y: number, n: number, ground?: number): void {
+    this.effects.burst(texture, x, y, n, undefined, undefined, ground);
   }
 
   private drawBusy(s: GameSession): void {
@@ -5950,7 +5950,7 @@ export class WorldScene extends Phaser.Scene {
       if (progress > 0.5) sound.sfx('crack', { pan, gain: 0.25 + 0.5 * progress });
       else sound.sfx('thud', { pan, gain: BLOW_GAIN.thud });
       this.burst('fx-chip', x, y, 6);
-      if (progress > 0.4 && img) this.burst('fx-leaf', x, y - img.displayHeight * 0.6, 2 + Math.round(progress * 4));
+      if (progress > 0.4 && img) this.burst('fx-leaf', x, y - img.displayHeight * 0.6, 2 + Math.round(progress * 4), y + T * 0.45);
     } else if (w.kind === 'mine') {
       // the stone starts to give as the wood does: a crack under the blows past the middle, more chips each time
       if (progress > 0.5) sound.sfx('crack', { pan, gain: 0.2 + 0.4 * progress });
@@ -6066,7 +6066,7 @@ export class WorldScene extends Phaser.Scene {
         const f = this.fires.get(e.id);
         const s = this.session;
         // lit after its night was lost: no sparks of cheer
-        if (f && !(s && feedTooLate(this.b, s.state, e.id, s.state.tick))) this.burst('fx-spark', f.spr.x, f.spr.y - 8, 10);
+        if (f && !(s && feedTooLate(this.b, s.state, e.id, s.state.tick))) this.burst('fx-spark', f.spr.x, f.spr.y - 8, 10, f.spr.y + 0.5);
       }
       if (e.e !== 'gain') continue;
       const ref = this.b.items[e.item]?.sprite;

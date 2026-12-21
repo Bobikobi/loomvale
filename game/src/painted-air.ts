@@ -6,7 +6,9 @@
  * meadow's tiles.
  */
 import * as Phaser from 'phaser';
-import { AirFlight, BUTTERFLY, bodyInto, DUST, duskShade, FLY, LEAF, MOTE, newBodyNow, pieceAt, shaftSpot, type AirSource, type AirSpec, type BodySpec } from './air-core';
+import { AirFlight, BUTTERFLY, bodyInto, DUST, duskShade, FLY, LEAF, MOTE, newBodyNow, pieceAt, pieceInto, shaftSpot, type AirSource, type AirSpec, type BodySpec } from './air-core';
+import { burstLook, landsAt, type BitSpec } from './painted-bursts';
+import type { BurstStyle, BurstTexture } from './effects';
 import { ambientOf } from './ambient';
 import { RICH, T } from './config';
 import { PAINTED_SCREEN_PX_PER_ART_PX } from './contact';
@@ -44,6 +46,8 @@ const LOBES = [
   [1.12, 1.35, 0.52],
   [0.9, 0.64, 0.46],
 ] as const;
+/** the spot of a flight that gives nothing off now */
+const NOWHERE = (): readonly [number, number, number] => [0, 0, 0];
 /** the middle of the tile row a ground lies in, a fraction off any piece's own foot so the row's specks stay side by side */
 const rowDepth = (ground: number): number => (Math.floor(ground / T) + 0.5) * T + 0.25;
 
@@ -85,7 +89,12 @@ interface Kind {
   imgs: Phaser.GameObjects.Image[];
   /** the last burst this flight gave off (a source's) */
   seq?: number;
+  /** its pieces are gone once they come down on their ground row (a thrown drop) */
+  falls?: boolean;
 }
+
+/** What a moment throws, one pool for each texture and flight of the effect layer: smooth lights, or bodies cut from a kit sprite. */
+type Thrown = { live: boolean } & ({ kind: 'medium'; of: Kind } | { kind: 'body'; spec: BitSpec; flight: AirFlight; imgs: Phaser.GameObjects.Image[] });
 
 /** A frame's box of something that can walk or be carried off, and (once a point has been in it) what of it decides the pixels there. */
 interface Box {
@@ -239,6 +248,23 @@ function bakeBody(scene: Phaser.Scene, spec: BodySpec): boolean {
   return true;
 }
 
+/** A thrown body's frames, each cut from its kit sprite and laid in the middle of a cell of its own: false while the kit has not loaded it. */
+function bakeBits(scene: Phaser.Scene, spec: BitSpec): boolean {
+  if (scene.textures.exists(spec.key)) return true;
+  if (!scene.textures.exists(spec.ref)) return false;
+  const [cw, ch] = spec.cell;
+  const tex = scene.textures.createCanvas(spec.key, cw * spec.cuts.length, ch);
+  if (!tex) return false;
+  const from = scene.textures.getFrame(spec.ref);
+  spec.cuts.forEach(([x, y, w, h], i) => {
+    tex.getContext().drawImage(from.source.image as CanvasImageSource, from.cutX + x, from.cutY + y, w, h, i * cw + ((cw - w) >> 1), (ch - h) >> 1, w, h);
+    tex.add(i, 0, i * cw, 0, cw, ch);
+  });
+  tex.refresh();
+  tex.setFilter(Phaser.Textures.FilterMode.NEAREST);
+  return true;
+}
+
 function bake(scene: Phaser.Scene, spec: AirSpec): void {
   if (scene.textures.exists(spec.key)) return;
   const size = Math.round((spec.glow.across * TEXELS) / ART);
@@ -306,6 +332,9 @@ export class PaintedAir {
   /** the sources' own draws, so a fire lit or put out leaves the ambient air's as they were */
   private readonly sourceRng = seeded(1308);
   private readonly sourced = new Map<string, Kind>();
+  /** what the moments throw (a step, a blow, a catch), and their own draws, as the sources have theirs */
+  private readonly thrown = new Map<string, Thrown>();
+  private readonly throwRng = seeded(1658);
   private readonly mote: Kind;
   private readonly dust: Kind;
   private readonly fly: Kind;
@@ -313,6 +342,7 @@ export class PaintedAir {
   /** the zones of the frame being drawn, read by the bodies' births, and the one place every body's frame is written into: nothing is allocated per frame */
   private bodyZones: AirNow['zones'];
   private readonly bodyNow = newBodyNow();
+  private readonly bitNow = { x: 0, y: 0, alpha: 0, scale: 1 };
   private readonly cover: CoverLookup;
 
   constructor(
@@ -335,7 +365,64 @@ export class PaintedAir {
   }
 
   hide(): void {
-    for (const k of [this.mote, this.dust, this.fly, ...this.bodies, ...this.sourced.values()]) for (const img of k.imgs) img?.setVisible(false);
+    for (const k of [this.mote, this.dust, this.fly, ...this.bodies, ...this.sourced.values(), ...[...this.thrown.values()].map((t) => (t.kind === 'medium' ? t.of : t))]) for (const img of k.imgs) img?.setVisible(false);
+  }
+
+  /** Throws a burst of the effect layer as this land draws it (painted-bursts.ts): `n` bits from (x, y) over the ground row they come down on. False when its picture is not loaded. */
+  throwBits(texture: BurstTexture, style: BurstStyle, x: number, y: number, ground: number, n: number): boolean {
+    const id = `${texture}|${style}`;
+    let t = this.thrown.get(id);
+    if (!t) {
+      const look = burstLook(texture, style);
+      const flight = new AirFlight(look.spec, { every: 0, cap: 0 }, this.throwRng);
+      if (look.kind === 'medium') {
+        bake(this.scene, look.spec);
+        t = { live: false, kind: 'medium', of: { spec: look.spec, flight, imgs: [], falls: !look.spec.lit && (look.spec.ay ?? 0) > 0 } };
+      } else {
+        if (!bakeBits(this.scene, look.spec)) return false;
+        t = { live: false, kind: 'body', spec: look.spec, flight, imgs: [] };
+      }
+      this.thrown.set(id, t);
+    }
+    t.live = true;
+    (t.kind === 'medium' ? t.of.flight : t.flight).burst(this.scene.time.now, n, () => [x, y, ground]);
+    return true;
+  }
+
+  /** The thrown pieces of this frame; a pool with nothing in the air costs one test. */
+  private stepThrown(time: number, darkness: number): void {
+    for (const t of this.thrown.values()) {
+      if (!t.live) continue;
+      if (t.kind === 'medium') this.draw(t.of, time, false, NOWHERE, darkness);
+      else this.drawBits(t.spec, t.flight, t.imgs, time);
+      t.live = (t.kind === 'medium' ? t.of.flight : t.flight).alive(time);
+    }
+  }
+
+  /** thrown bodies: each turns by quarters while it flies, so its pixels stay on the art grid, and lies where it came down until it fades */
+  private drawBits(spec: BitSpec, flight: AirFlight, imgs: Phaser.GameObjects.Image[], time: number): void {
+    flight.step(time, false, NOWHERE);
+    const now = this.bitNow;
+    for (let i = 0; i < flight.slots.length; i++) {
+      const p = flight.slots[i];
+      let img = imgs[i];
+      if (!p || !pieceInto(now, p, spec, time)) {
+        img?.setVisible(false);
+        continue;
+      }
+      const down = p.born + 1000 * landsAt(p.ground - p.y, p.vy, spec.ay ?? 0);
+      const { alpha } = now;
+      if (time > down) pieceInto(now, p, spec, down);
+      img ??= imgs[i] = this.scene.add.image(0, 0, spec.key, 0);
+      img
+        .setFrame(i % spec.cuts.length)
+        .setAngle(90 * (Math.floor(((Math.min(time, down) - p.born) / 1000) * spec.spin + i) % 4))
+        .setPosition(now.x, now.y)
+        .setScale(1 / ART)
+        .setAlpha(alpha)
+        .setDepth(p.ground + 0.005)
+        .setVisible(true);
+    }
   }
 
   step({ time, view, night, darkness, shaft, sources, zones, wet = 0 }: AirNow): void {
@@ -347,6 +434,7 @@ export class PaintedAir {
     this.draw(this.fly, time, night && dry, inView, undefined, 1 - wet);
     this.draw(this.dust, time, !!shaft, () => shaftSpot(this.rng, [shaft!.x1, shaft!.y1, shaft!.x2, shaft!.y2], SHAFT.width * T));
     this.stepSources(time, view, darkness, sources);
+    this.stepThrown(time, darkness);
     for (const b of this.bodies) this.drawBody(b, time, night, darkness, zones, wet);
   }
 
@@ -414,7 +502,7 @@ export class PaintedAir {
     }
   }
 
-  private draw({ spec, flight, imgs }: Kind, time: number, emitting: boolean, spot: () => readonly [number, number, number?], darkness?: number, fade = 1): void {
+  private draw({ spec, flight, imgs, falls }: Kind, time: number, emitting: boolean, spot: () => readonly [number, number, number?], darkness?: number, fade = 1): void {
     flight.step(time, emitting, spot);
     // an ambient light is over the night's pool at every hour; a source's own only once the pool would dim it, and by day it sorts by its row
     // past 0.15 the shade is deep enough that a fire's pieces stand over it (world.ts lifts the classic ones there)
@@ -424,7 +512,7 @@ export class PaintedAir {
       const piece = flight.slots[i];
       const now = piece && pieceAt(piece, spec, time);
       let img = imgs[i];
-      if (!now) {
+      if (!now || (falls && now.y > piece.ground)) {
         img?.setVisible(false);
         continue;
       }
