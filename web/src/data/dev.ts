@@ -2,7 +2,7 @@
  * What the developers' home shows, from the hub-data document: the words and numbers a page prints. Kept apart from the
  * page so a test reads them without building it.
  */
-import type { HubFeedItem, HubWorld } from '@game/schema/hub';
+import type { HubFeedItem, HubTask, HubWorld } from '@game/schema/hub';
 import { FEED_CONFUSED, FEED_LIKED } from '@game/schema/feed';
 
 /** The standing tracks of the game read this, never an "agent" mark and never a person's name (DECISIONS.md, 2026-11-15). */
@@ -27,6 +27,20 @@ export function feedView(item: HubFeedItem): Omit<HubFeedItem, 'maker'> & { make
     maker: item.maker === 'team' ? TEAM_NAME : item.author,
     chip: item.state === 'draft' ? 'work' : 'review',
     stateLabel: item.state === 'draft' ? 'In work' : 'In review',
+  };
+}
+
+/**
+ * A task of the pool as the page words it. Only the state and the end of the hold show: who holds it is in the note on the issue,
+ * and the document does not carry a name (DV-12).
+ */
+export function taskView(task: HubTask): HubTask & { chip: string; stateLabel: string; until_day: string | null } {
+  const taken = task.state === 'taken';
+  return {
+    ...task,
+    chip: taken ? 'work' : 'review',
+    stateLabel: taken ? 'Taken' : 'Free',
+    until_day: taken && task.until ? dayShort(task.until.slice(0, 10)) : null,
   };
 }
 

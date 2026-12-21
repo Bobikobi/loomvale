@@ -3,6 +3,7 @@ import { appendFileSync, existsSync, readdirSync, readFileSync } from 'node:fs';
 import { basename, join } from 'node:path';
 import { isReleasePullRequest } from '../release-pr';
 import { runClaims, type ClaimReader } from './claims';
+import { runTakes } from './take';
 import type { LoopConfig } from './config';
 import type { LoopClient } from './github';
 import { evaluateMerge, quotaAllowed, quotaOverflow, type MergeEvaluation, type RuleResult } from './merge';
@@ -35,6 +36,7 @@ const LABELS: Record<string, { description: string; color: string }> = {
   veto: { description: 'A maintainer veto under the contribution rules', color: 'b60205' },
   'weekly summary': { description: 'The weekly community loop report', color: 'c5def5' },
   'next discovery': { description: 'A vote for the next discovery', color: 'f9d0c4' },
+  task: { description: 'A task anyone can take: comment "I take this"', color: '0075ca' },
 };
 
 export interface RunOptions {
@@ -230,6 +232,11 @@ export async function runAll(options: RunOptions): Promise<void> {
   } catch (error) {
     // the developers' notes are a courtesy: a store that cannot be read must not stop the requests, the proposals or the votes
     (options.log ?? console.log)(`note: task claims not handled: ${error instanceof Error ? error.message : String(error)}`);
+  }
+  try {
+    await runTakes({ client: options.client, repository: options.repository, now: options.now, log: options.log });
+  } catch (error) {
+    (options.log ?? console.log)(`note: task takes not handled: ${error instanceof Error ? error.message : String(error)}`);
   }
 }
 
