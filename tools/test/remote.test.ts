@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { COULD_NOT_RUN, freeSlot, jobId, parseArgs, refusal, repoOf, SLOTS, verdict } from '../src/remote/cli';
+import { COULD_NOT_RUN, freeSlot, isRemoteRun, jobId, parseArgs, refusal, repoOf, SLOTS, verdict } from '../src/remote/cli';
 import { commandsFor, exitOf, type Result, type StepResult } from '../src/remote/runner';
 import { withWorkers } from '../src/test-changed';
 
@@ -41,7 +41,7 @@ describe('the command line', () => {
 });
 
 describe('what may leave the laptop', () => {
-  const fine = { visibility: 'public', dirty: '', ref: 'feat/x', remoteSha: 'a'.repeat(40), local: 'a'.repeat(40) };
+  const fine = { visibility: 'public', dirty: '', ref: 'feat/x', remoteSha: 'a'.repeat(40), local: 'a'.repeat(40), published: true };
   it('lets a pushed, clean branch of a public repository go', () => {
     expect(refusal(fine)).toBeUndefined();
     expect(refusal({ ...fine, local: undefined })).toBeUndefined();
@@ -51,6 +51,7 @@ describe('what may leave the laptop', () => {
     ['a dirty tree', { dirty: '?? draft.png' }, /draft\.png/],
     ['a branch origin does not have', { remoteSha: undefined }, /push it first/],
     ['a commit that is not pushed', { local: 'b'.repeat(40) }, /push/],
+    ['a workflow and runner that are not on origin, for any branch', { local: undefined, published: false }, /on no branch of origin/],
     ['no branch', { ref: '' }, /--ref/],
     ['a run branch', { ref: 'run/1/x' }, /not a lane/],
   ])('refuses %s', (_, change, why) => {
@@ -81,11 +82,23 @@ describe('the answer', () => {
     ['no result', undefined],
     ['no step', result([])],
     ["another job's result", result([step('test', 0)], 'feat-y-1')],
+    ['a code the shell would turn into 0', { ...result([step('test', 1)]), exit: 256 }],
+    ['a result without its code', { ...result([step('test', 1)]), exit: undefined as unknown as number }],
     ['a step stopped from outside beside a red one', result([step('typecheck', 2), step('test', null)])],
   ])('is "could not run" for %s', (_, r) => {
     const v = verdict(run, r);
     expect(v.code).toBe(COULD_NOT_RUN);
     expect(v.line).toContain('not a pass');
+  });
+});
+
+describe('a run brought by its number', () => {
+  const run = { event: 'push', path: '.github/workflows/remote.yml', head_branch: 'run/3/feat-x-1' };
+  it('is a pushed run branch of this workflow, never the run of a pull request or of another workflow', () => {
+    expect(isRemoteRun(run)).toBe(true);
+    expect(isRemoteRun({ ...run, event: 'pull_request' })).toBe(false);
+    expect(isRemoteRun({ ...run, path: '.github/workflows/ci.yml' })).toBe(false);
+    expect(isRemoteRun({ ...run, head_branch: 'feat/x' })).toBe(false);
   });
 });
 

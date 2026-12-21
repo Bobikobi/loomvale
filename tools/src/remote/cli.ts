@@ -98,14 +98,18 @@ export function repoOf(url: string): string | undefined {
   return /github\.com[:/]([^/\s]+\/[^/\s]+?)(?:\.git)?\/?$/.exec(url.trim())?.[1];
 }
 
-/** What stands between this checkout and a job, or nothing. `local` is the commit here when the job is for the branch that is checked out. */
-export function refusal(s: { visibility: string; dirty: string; ref: string; remoteSha?: string; local?: string }): string | undefined {
+/**
+ * What stands between this checkout and a job, or nothing. `local` is the commit here when the job is for the branch that is checked out;
+ * `published`: a branch of origin holds the commit that is checked out, whose workflow and runner are sent with every job.
+ */
+export function refusal(s: { visibility: string; dirty: string; ref: string; remoteSha?: string; local?: string; published: boolean }): string | undefined {
   if (s.visibility !== 'public') return `origin is ${s.visibility}: only a public repository's work goes to the free machines`;
   if (s.dirty) return `the tree is dirty, and the machine would test something else than what is here. Commit or remove:\n${s.dirty}`;
   if (!s.ref) return 'no branch is checked out: name one with --ref';
   if (s.ref.startsWith('run/')) return `${s.ref} is a run's own branch, not a lane's`;
   if (!s.remoteSha) return `origin has no branch ${s.ref}: push it first`;
   if (s.local && s.local !== s.remoteSha) return `${s.ref} is at ${s.local.slice(0, 8)} here and at ${s.remoteSha.slice(0, 8)} on origin: push (or pull) first`;
+  if (!s.published) return 'the commit checked out here is on no branch of origin, and its workflow and runner go with the job: push it first';
   return undefined;
 }
 
@@ -132,6 +136,8 @@ export function verdict(run: { conclusion: string | null; head_branch: string | 
   const none = (why: string) => ({ code: COULD_NOT_RUN, line: `COULD NOT RUN (this is not a pass): ${why}` });
   if (!result) return none(`the run ended as "${run.conclusion}" without a result`);
   if (!run.head_branch || result.id !== run.head_branch.split('/').pop()) return none(`the result belongs to another job (${result.id})`);
+  // a code outside 1 to 255 would leave the shell with another number, 0 among them
+  if (result.exit !== null && !(Number.isInteger(result.exit) && result.exit >= 0 && result.exit <= 255)) return none(`the result's code is ${String(result.exit)}`);
   if (result.exit === null) {
     const cut = result.steps.find((s) => s.exit === null);
     return none(cut ? `the step ${cut.name}: ${cut.why ?? 'stopped'}` : 'no step ran');
@@ -141,8 +147,14 @@ export function verdict(run: { conclusion: string | null; head_branch: string | 
   return { code: result.exit === COULD_NOT_RUN ? 1 : result.exit, line: `FAIL: ${failed.join(', ')}` };
 }
 
+/** Whether a run is a remote job of this repository: a pushed run branch, never a pull request's run, whose files anybody could have made. */
+export const isRemoteRun = (run: { event: string; path: string; head_branch: string | null }): boolean =>
+  run.event === 'push' && run.path.split('@')[0] === WORKFLOW && /^run\/\d+\/./.test(run.head_branch ?? '');
+
 interface Run {
   id: number;
+  event: string;
+  path: string;
   html_url: string;
   status: string;
   conclusion: string | null;
@@ -195,7 +207,7 @@ async function send(ask: Extract<Ask, { do: 'send' }>, repo: string): Promise<Ru
   const ref = ask.ref ?? current;
   const remoteSha = ref ? git(['ls-remote', 'origin', `refs/heads/${ref}`]).split(/\s+/)[0] || undefined : undefined;
   const visibility = (await again(3, 5000, () => api<{ visibility: string }>(`repos/${repo}`))).visibility;
-  const why = refusal({ visibility, dirty: git(['status', '--porcelain']), ref, remoteSha, local: ref === current ? git(['rev-parse', 'HEAD']) : undefined });
+  const why = refusal({ visibility, dirty: git(['status', '--porcelain']), ref, remoteSha, local: ref === current ? git(['rev-parse', 'HEAD']) : undefined, published: git(['for-each-ref', '--count=1', '--contains', 'HEAD', 'refs/remotes/origin']) !== '' });
   if (why) throw new Refused(why);
   const sha = remoteSha!;
   if (ask.files.length > 0) {
@@ -296,6 +308,7 @@ export async function main(argv: readonly string[]): Promise<number> {
     const repo = repoOf(git(['remote', 'get-url', 'origin']));
     if (!repo) throw new Refused('origin is not a repository on GitHub');
     let run = ask.do === 'send' ? await send(ask, repo) : await again(3, 5000, () => api<Run>(`repos/${repo}/actions/runs/${ask.run}`));
+    if (!isRemoteRun(run)) throw new Refused(`${run.html_url} is not a run of pnpm remote`);
     console.log(run.html_url);
     if (ask.do === 'send' && !ask.wait) {
       console.log(`sent, no answer yet. Bring it with: pnpm remote get ${run.id} --wait`);
