@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import lightTables from '../src/painted-light.json';
-import { fogLeversOf, fogNumbers, rgbOfHex, VEIL_HEART, VEIL_RIM } from '../src/fog-levers';
+import { fogLeversOf, fogNumbers, rgbOfHex, veilAtHour, VEIL_HEART, VEIL_RIM } from '../src/fog-levers';
+import { fogColour } from '../src/look';
+import { fogSkyOf } from '../src/fogform';
 import { lightRowsOf, litAt } from '../src/painted-table';
 
 const hold = (s: string): ReadonlySet<string> => new Set(s.split(',').filter(Boolean));
@@ -58,5 +60,28 @@ describe('the painted fog levers (public #1307)', () => {
     expect(fogLeversOf(hold('fogmix=veil')).veil).toEqual({ heart: rgbOfHex('f5f4ef'), rim: rgbOfHex('c6cad6') });
     expect(fogLeversOf(hold('fogmix=veil:808080')).veil).toEqual({ heart: rgbOfHex('808080'), rim: rgbOfHex('808080') });
     for (const bad of ['fogmix=', 'fogmix=add', 'fogmix=veil:', 'fogmix=veil:zzzzzz', 'fogmix=veil:fff', 'fogmixveil']) expect(fogLeversOf(hold(bad)), bad).toEqual({});
+  });
+
+  it('fogrise reads 0 to 1 and clamps', () => {
+    expect(fogLeversOf(hold('fogrise=0'))).toEqual({ rise: 0 });
+    expect(fogLeversOf(hold('fogrise=.4'))).toEqual({ rise: 0.4 });
+    expect(fogLeversOf(hold('fogrise=7'))).toEqual({ rise: 1 });
+    for (const bad of ['fogrise=', 'fogrise=-1', 'fogrise=x']) expect(fogLeversOf(hold(bad)), bad).toEqual({});
+  });
+
+  it('the veil follows the hour: the owner\'s pair at noon, darker and the hour\'s colour at dusk, never above the pair, and below the sky the fog lifts toward at dusk', () => {
+    const rows = lightRowsOf({ id: 'valley-v1', hourset: 'river' });
+    const sky = (m: number) => fogSkyOf(fogColour(litAt(rows, m)));
+    const pair = fogLeversOf(hold('fogmix=veil')).veil!;
+    const luma = (c: readonly number[]) => 0.2126 * c[0]! + 0.7152 * c[1]! + 0.0722 * c[2]!;
+    const noon = veilAtHour(pair, sky(780), sky(780));
+    expect(noon.heart).toEqual(pair.heart);
+    expect(noon.rim).toEqual(pair.rim);
+    const morning = veilAtHour(pair, sky(600), sky(780));
+    expect(luma(morning.heart)).toBeGreaterThan(0.85 * luma(pair.heart));
+    const dusk = veilAtHour(pair, sky(1170), sky(780));
+    expect(luma(dusk.heart)).toBeLessThan(0.5 * luma(pair.heart));
+    expect(luma(dusk.heart)).toBeLessThan(luma(sky(1170)));
+    for (const m of [0, 390, 780, 1170, 1230]) for (let i = 0; i < 3; i++) expect(veilAtHour(pair, sky(m), sky(780)).heart[i]!).toBeLessThanOrEqual(pair.heart[i]!);
   });
 });

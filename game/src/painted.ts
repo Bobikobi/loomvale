@@ -30,7 +30,7 @@ import { type BlocksFile, blockFeet, closedRings, insidePolygon } from './painte
 import { ART_PX, type Disc, FOOT_DRAWN, FOOT_RADIUS, trunkDiscsOf } from './walking';
 import { PaintedBark, barkSetOf } from './painted-bark';
 import { whereItShows } from './fog-skip';
-import { fogLeversOf, fogNumbers, type FogLevers } from './fog-levers';
+import { fogLeversOf, fogNumbers, veilAtHour, type FogLevers } from './fog-levers';
 import { FOG_FLAT_LEVER, FootRows, ROWS_LEVER, WATER_STALE_LEVER, flatFog, groundLit } from './hold-rows';
 import type { CasterCover } from './pool-casters';
 import { PaintedBlades, readBlades, type BladesLoad } from './painted-blades';
@@ -778,6 +778,7 @@ uniform vec3 uSky;
 uniform vec3 uVeilHeart;
 uniform vec3 uVeilRim;
 uniform float uVeil;
+uniform float uRise;
 varying vec2 outTexCoord;
 const float NS = 256.0;
 float fetchN(vec3 ch, vec2 i) {
@@ -806,7 +807,7 @@ void main () {
   ${whereItShows(FOG_LIT_NOISE, full)}
   float banks = smoothstep(uBank.x, uBank.y, f);
   // the mask is a canvas texture like the wall field, read the same way (a flip here stood every tall piece's mask upside down about the quad's middle, private #44)
-  float mask = texture2D(uMask, outTexCoord).r;
+  float mask = texture2D(uMask, outTexCoord).r * uRise;
   vec4 wl = texture2D(uWall, su);
   float dW = wl.r * 255.0 / 8.0;
   // over water the banks' noise is pulled to its mean (order v11c, fogform.ts evenBanks): one even veil, no soft dark gap between two banks
@@ -1062,6 +1063,8 @@ export class PaintedMount {
   private fogLight = { flat: [1, 1, 1] as [number, number, number] };
   /** the sky of the hour the lit fog moves toward (fogform.ts fogSkyOf) */
   private fogSky: [number, number, number] = [0.5, 0.5, 0.5];
+  /** the veil trial's colours at this hour (fog-levers.ts veilAtHour), undefined where the lever is not set */
+  private fogVeil?: { heart: [number, number, number]; rim: [number, number, number] };
   /** how much the high sun has burnt the fog off the dry ground (fogform.ts burnOf): 0 at 17:30, 1 at 13:00 */
   private fogBurn = 0;
   /** the fog's measuring levers (fog-levers.ts: `fogrow`, `fogset`, `fogclear`), read once from `hold`; none set: the fog as built */
@@ -2771,8 +2774,9 @@ export class PaintedMount {
           set('uFlat', this.fogLight.flat);
           set('uSky', this.fogSky);
           set('uVeil', this.fogLevers.veil ? 1 : 0);
-          set('uVeilHeart', this.fogLevers.veil?.heart ?? [0, 0, 0]);
-          set('uVeilRim', this.fogLevers.veil?.rim ?? [0, 0, 0]);
+          set('uVeilHeart', this.fogVeil?.heart ?? [0, 0, 0]);
+          set('uVeilRim', this.fogVeil?.rim ?? [0, 0, 0]);
+          set('uRise', this.fogLevers.rise ?? 1);
           set('uRidge', FOG_HOLLOW.ridge);
           set('uBurn', this.fogBurn);
           set('uCut', FOG_BURN.cut);
@@ -4578,6 +4582,7 @@ export class PaintedMount {
     this.fogRgb = fogColour(l);
     this.fogLight = { flat: groundLightOf(l).flat };
     this.fogSky = fogSkyOf(this.fogRgb);
+    if (this.fogLevers.veil) this.fogVeil = veilAtHour(this.fogLevers.veil, this.fogSky, fogSkyOf(fogColour(litAt(this.rows, NOON, this.hold.has('twohours')))));
     this.fogBurn = this.hold.has('noburn') ? 0 : burnOf(l.elev);
     const lit = !this.hold.has('oldfog');
     if (lit && this.fogOf) this.buildFogLit();
