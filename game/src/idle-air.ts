@@ -1,5 +1,13 @@
-/** The sprites the painted page does not hide with the 16 px air: their sheet is drawn at the rich pixel size (the wolf's landing dust). */
+/** The sprites the painted page does not hide with the 16 px air: their sheet is drawn at the rich pixel size (a hit, a landing's dust), or they are a smooth light. */
 export const keptInPainted = new WeakSet<object>();
+
+/** An effect a painted land shows: kept from its cut, and lit by the hour from its first frame (unlit it glowed white in the night). */
+export function litInPainted<S extends { setLighting(on: boolean): unknown }>(spr: S | undefined): S | undefined {
+  if (!spr) return undefined;
+  keptInPainted.add(spr);
+  spr.setLighting(true);
+  return spr;
+}
 
 const idled = new WeakSet<object>();
 
