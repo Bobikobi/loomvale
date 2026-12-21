@@ -72,8 +72,10 @@ export interface SoundApi {
   bed(id: BedId, level: number, pan?: number): void;
   /** Sets local rain, wind and, during play, the land and hour for nature sounds. */
   weather(rain: number, wind: number, sheltered: boolean, nature?: NatureFrame): void;
-  /** Feeds the rain bed the level of the drops every frame (0..1): the sound then rises and falls with them. A level under 0 ends the feed and the day's level drives the bed again. */
+  /** Feeds the rain bed the level of the drops every frame (0..1): the sound then rises and falls with them. */
   rain(level: number, sheltered: boolean): void;
+  /** Ends the feed: the day's level (`day`) drives the bed again. */
+  rainOff(day: number): void;
   /** Advances the strike shared by lighting and thunder, and returns this frame's extra light. */
   storm(seed: number, tick: number, rain: number, sheltered: boolean, settings?: Settings): number;
   /** Sets a burning fire's crackle to a level 0..1 and a pan -1..1; at 0 it stops and holds no node. */
@@ -330,11 +332,13 @@ function weather(rain: number, wind: number, sheltered: boolean, nature?: Nature
   }
 }
 
+/** The feed from the drops ends: the bed is the day's level again (`day`), for the next weather call and for a graph built before it. */
+function rainOff(day: number): void {
+  rainRequest = Math.max(0, Math.min(1, day));
+  graph?.beds.endRain();
+}
+
 function rain(level: number, sheltered: boolean): void {
-  if (level < 0) {
-    graph?.beds.endRain();
-    return;
-  }
   rainRequest = Math.max(0, Math.min(1, level));
   shelterRequest = sheltered;
   if (graph && context?.state === 'running') graph.beds.setRain(rainRequest, sheltered);
@@ -449,6 +453,7 @@ export const sound: SoundApi = {
   bed,
   weather,
   rain,
+  rainOff,
   storm,
   crackle,
   level,

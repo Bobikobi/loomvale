@@ -65,7 +65,7 @@ describe('the lean follows the wind and eases through the vertical', () => {
     expect(toward(0, -1, 0.25)).toBe(-0.25);
   });
 
-  test('a wind that turns round swings every streak through the vertical in a few frames, never a flip in one', () => {
+  test('a wind that turns round swings the lean through the vertical in a few frames, never a flip in one', () => {
     const f = new RainField(seeded(1), kindAt, () => false);
     let t = run(f, 0, 1000);
     expect(f.lean).toBeCloseTo(BASE_LEAN);
@@ -85,6 +85,36 @@ describe('the lean follows the wind and eases through the vertical', () => {
     const first = seen.findIndex((l) => l < 0);
     expect(first * 16).toBeGreaterThan(50);
     expect(first * 16).toBeLessThan(400);
+  });
+
+  test('a drop keeps the lean it was born with: a gust reaches the drops born after it, the ones in the air do not slide', () => {
+    const f = new RainField(seeded(1), kindAt, () => false);
+    let t = run(f, 0, 3000, { gust: GUST_REF });
+    const born = new Map<Drop, { born: number; lean: number }>();
+    for (const d of liveDrops(f)) born.set(d, { born: d.born, lean: d.lean });
+    expect(born.size).toBeGreaterThan(100);
+    // the wind swings from one side to the other while they fall
+    const end = t + 600;
+    for (; t < end; t += 16) f.step(frame(t, { windX: -WIND_NONE[0], gust: GUST_MAX * GUST_REF }));
+    let kept = 0;
+    for (const [d, was] of born) {
+      if (!d.live || d.born !== was.born) continue;
+      kept++;
+      expect(d.lean).toBe(was.lean);
+    }
+    expect(kept).toBeGreaterThan(20);
+    // and a drop born once the lean has moved takes the new one
+    const fresh = liveDrops(f).filter((d) => d.born > t - 100);
+    expect(fresh.length).toBeGreaterThan(5);
+    expect(fresh.every((d) => d.lean < 0)).toBe(true);
+    // a drop's place on its way is the same whatever the field's lean is now
+    const a = newDropNow();
+    const b = newDropNow();
+    const d = fresh[0]!;
+    dropInto(a, d, d.born + d.life / 2, ZOOM);
+    f.lean = 0.9;
+    dropInto(b, d, d.born + d.life / 2, ZOOM);
+    expect(b.x).toBe(a.x);
   });
 
   test('the first frame takes the wind as it is: only a turn eases', () => {
@@ -294,38 +324,38 @@ describe('drops are born as a Poisson stream and the count is the decided one', 
 });
 
 describe('a drop falls to its landing point and the streak runs into it', () => {
-  const d: Drop = { live: true, born: 0, life: 800, x: 80, y: 60, size: 1, speed: 400, run: 300, length: 30, width: 0.4, alpha: 0.5, leanK: 1, roll: 1, landed: false };
+  const d: Drop = { lean: 0, live: true, born: 0, life: 800, x: 80, y: 60, size: 1, speed: 400, run: 300, length: 30, width: 0.4, alpha: 0.5, leanK: 1, roll: 1, landed: false };
 
   test('it is on its line to the landing point, faint at birth, and its head is on the point at the end of its life', () => {
     const out = newDropNow();
-    expect(dropInto(out, d, -1, ZOOM, 1 / 3)).toBe(false);
-    expect(dropInto(out, d, 799.9, ZOOM, 1 / 3)).toBe(true);
+    expect(dropInto(out, d, -1, ZOOM)).toBe(false);
+    expect(dropInto(out, { ...d, lean: 1 / 3 }, 799.9, ZOOM)).toBe(true);
     expect(out.x).toBeCloseTo(80, 1);
     expect(out.y).toBeCloseTo(60, 1);
     expect(out.alpha).toBeCloseTo(0.5, 2);
-    dropInto(out, d, 400, ZOOM, 1 / 3);
+    dropInto(out, { ...d, lean: 1 / 3 }, 400, ZOOM);
     // earlier on the line: up and to the left, the lean's ratio
     expect((80 - out.x) / (60 - out.y)).toBeCloseTo(1 / 3, 3);
     expect(out.y).toBeLessThan(60);
-    dropInto(out, d, 40, ZOOM, 1 / 3);
+    dropInto(out, { ...d, lean: 1 / 3 }, 40, ZOOM);
     expect(out.alpha).toBeLessThan(0.5);
     // against the wind it leans the other way, and its own lean scales it
-    dropInto(out, d, 400, ZOOM, -1 / 3);
+    dropInto(out, { ...d, lean: -1 / 3 }, 400, ZOOM);
     expect(out.x).toBeGreaterThan(80);
     const steep = newDropNow();
     const slant = newDropNow();
-    dropInto(steep, { ...d, leanK: 0.88 }, 400, ZOOM, 1 / 3);
-    dropInto(slant, { ...d, leanK: 1.12 }, 400, ZOOM, 1 / 3);
+    dropInto(steep, { ...d, leanK: 0.88, lean: 1 / 3 }, 400, ZOOM);
+    dropInto(slant, { ...d, leanK: 1.12, lean: 1 / 3 }, 400, ZOOM);
     expect(80 - slant.x).toBeGreaterThan(80 - steep.x);
   });
 
   test('the tail runs in: the head stays on the point, the streak shortens to nothing over the tail time, and is gone after it', () => {
     const out = newDropNow();
-    dropInto(out, d, 799, ZOOM, 0.3);
+    dropInto(out, { ...d, lean: 0.3 }, 799, ZOOM);
     expect(out.cut).toBe(1);
     const cuts: number[] = [];
     for (let t = 800; t < 800 + TAIL_MS; t += 5) {
-      expect(dropInto(out, d, t, ZOOM, 0.3)).toBe(true);
+      expect(dropInto(out, { ...d, lean: 0.3 }, t, ZOOM)).toBe(true);
       expect(out.x).toBeCloseTo(80, 6);
       expect(out.y).toBeCloseTo(60, 6);
       cuts.push(out.cut);
@@ -334,14 +364,14 @@ describe('a drop falls to its landing point and the streak runs into it', () => 
     expect(cuts[0]!).toBeLessThanOrEqual(1);
     expect(cuts.at(-1)!).toBeGreaterThan(0);
     expect(cuts.at(-1)!).toBeLessThan(0.1);
-    expect(dropInto(out, d, 800 + TAIL_MS, ZOOM, 0.3)).toBe(false);
+    expect(dropInto(out, d, 800 + TAIL_MS, ZOOM)).toBe(false);
   });
 
   test('rain is the same size against the world at any zoom: the fall is the same in world px, the streak and its speed grow with the screen px of an art px', () => {
     const a = newDropNow();
     const b = newDropNow();
-    dropInto(a, d, 400, 12, 0);
-    dropInto(b, d, 400, 24, 0);
+    dropInto(a, { ...d, lean: 0 }, 400, 12);
+    dropInto(b, { ...d, lean: 0 }, 400, 24);
     expect(a.y).toBeCloseTo(b.y, 9);
     expect(b.length).toBeCloseTo(a.length * 2, 9);
   });
@@ -457,6 +487,25 @@ describe('the marks', () => {
     run(f, t, 6000, { target: 0 });
     // eased out and landed: the last marks have gone too
     expect(f.marks.some((m) => m.live)).toBe(false);
+  });
+});
+
+describe('a slow frame does not stop the rain', () => {
+  test.each([100, 250, 500, 1000])('at one frame in %i ms the drops are still born at the decided rate', (gap) => {
+    const f = new RainField(seeded(31), kindAt, () => false);
+    run(f, 0, 6000);
+    const before = f.dropsBorn;
+    let t = 6000;
+    const end = t + 60_000;
+    for (; t < end; t += gap) f.step(frame(t));
+    const perSecond = (f.dropsBorn - before) / 60;
+    const f2 = new RainField(seeded(31), kindAt, () => false);
+    run(f2, 0, 6000);
+    const b2 = f2.dropsBorn;
+    run(f2, 6000, 60_000);
+    const smooth = (f2.dropsBorn - b2) / 60;
+    // some births are held back by the 200 ms limit on a debt of births and by the cap of the pool, never to nothing
+    expect(perSecond).toBeGreaterThan(smooth * (gap <= 200 ? 0.8 : 0.1));
   });
 });
 

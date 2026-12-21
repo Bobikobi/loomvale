@@ -3421,7 +3421,8 @@ export class WorldScene extends Phaser.Scene {
   hearRain(level: number): void {
     this.rainHeard = level;
     this.rainHeardAt = this.time.now;
-    sound.rain(level, this.room !== undefined);
+    if (level >= 0) sound.rain(level, this.room !== undefined);
+    else sound.rainOff(this.rainNow);
   }
 
   /**

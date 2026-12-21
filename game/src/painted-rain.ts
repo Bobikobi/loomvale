@@ -7,7 +7,7 @@ import * as Phaser from 'phaser';
 import { ambientOf } from './ambient';
 import { RICH } from './config';
 import { NIGHT_LAYERS, RAMPS } from './light';
-import { DROPS_MAX, dropInto, newDropNow, RainField, type KindAt } from './rain-core';
+import { DROPS_MAX, dropInto, newDropNow, ownLean, RainField, type KindAt } from './rain-core';
 import { MARK_FRAMES, markFade, markFrame } from './painted-rain-marks';
 import { RAIN_HEAD, RAIN_TAIL } from './rain';
 import { poolGroundLevel } from './light';
@@ -186,21 +186,20 @@ export class PaintedRain {
     if (!this.scene.textures.exists(STREAK_KEY) || !this.scene.textures.exists(MARKS_KEY)) return;
     const f = this.field;
     f.step({ now: time, view, zoom, target: rain * this.share, windX, gust });
-    const lean = f.lean;
     const night = Math.min(1, Math.max(0, (darkness - 0.15) / 0.35));
     const dim = 1 + (NIGHT_ALPHA - 1) * night;
     const tint = tintOf(night);
     const drops = f.drops;
     for (let i = 0; i < drops.length; i++) {
       const d = drops[i]!;
-      if (!d.live || !dropInto(this.now, d, time, zoom, lean)) {
+      if (!d.live || !dropInto(this.now, d, time, zoom)) {
         this.release(i);
         continue;
       }
       const n = this.now;
       // a streak wholly off the view is neither made nor drawn: the landings spread past its sides and foot, and a drop that lands below the view still falls through it
       const len = n.length / zoom;
-      const own = lean * d.leanK;
+      const own = ownLean(d);
       const tailX = n.x - own * len;
       if (n.y < view.y || n.y - len > view.y + view.height || Math.max(n.x, tailX) < view.x || Math.min(n.x, tailX) > view.x + view.width) {
         this.release(i);

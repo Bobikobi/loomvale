@@ -230,14 +230,29 @@ test('a rain level fed every frame sets the gain at once and the 250 ms weather 
   expect(rainOut.gain.targets.at(-1)).toMatchObject({ value: 0 });
 });
 
-test('a feed that ends (a level under 0) hands the bed back to the day\'s level at the next weather call', async () => {
+test('a feed that ends (rainOff) hands the bed back to the day\'s level at the next weather call', async () => {
   const { sound, context, rainOut } = await startAudio();
   context.currentTime += 0.016;
   sound.rain(0.8, false);
   const fed = rainOut.gain.targets.length;
-  sound.rain(-1, false);
+  sound.rainOff(0);
   context.currentTime += 0.016;
   sound.weather(0, 0, false);
   expect(rainOut.gain.targets.length).toBe(fed + 1);
   expect(rainOut.gain.targets.at(-1)).toMatchObject({ value: 0 });
+});
+
+test('a bed built after the feed ended starts at the day\'s level, not the last level the drops had', async () => {
+  vi.useFakeTimers();
+  vi.resetModules();
+  const context = new FakeContext();
+  vi.stubGlobal('AudioContext', function () { return context; });
+  const { sound } = await import('../../src/audio');
+  sound.rain(0.9, false);
+  sound.rainOff(0.2);
+  sound.unlock();
+  await Promise.resolve();
+  const [rain] = context.sources.slice(-2) as [FakeSource, FakeSource];
+  const rainOut = (rain.outputs[0]!.outputs[0] as FakeFilter).outputs[0] as FakeGain;
+  expect(rainOut.gain.targets.at(-1)!.value).toBeCloseTo(0.2 * 0.34);
 });

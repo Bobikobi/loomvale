@@ -1026,6 +1026,10 @@ export class PaintedMount {
   /** The gust at the player's feet, on the same clock as the trees and grass. */
   gustAtPlayer(time: number): number {
     const { x, y } = this.world.body;
+    return this.gustAtArt(x, y, time);
+  }
+  /** The one gust, at a point in the world's art px (64 a tile, the body's units): from the land's corner, on the clock the trees and grass bend by. The rain asks it at the view's centre. */
+  private gustAtArt(x: number, y: number, time: number): number {
     return gustStrengthAt(x - this.x0 * TILE_PX, y - this.y0 * TILE_PX, time / 1000, this.wind);
   }
   private litMinute = -1;
@@ -4925,10 +4929,11 @@ export class PaintedMount {
     }
     const view = w.cameras.main.worldView;
     // the one wind: the gust at the view's centre, on the clock and the value the grass bends by (gustAtPlayer, stepWind)
-    const gust = gustStrengthAt((view.centerX - this.x0 * T) * ART, (view.centerY - this.y0 * T) * ART, time / 1000, this.wind);
+    const gust = this.gustAtArt(view.centerX * ART, view.centerY * ART, time);
     this.rain.step({ time, view, rain: level, windX: this.wind.x, gust, darkness: w.darkness, lights: w.rainLights() });
     // and the rain's sound follows the live intensity of the drops, this frame's value, so the two start and stop together
-    w.hearRain(this.rain.wet);
+    // with motion off the drops ease out on a rainy day and the sound is the day's, not theirs (the setting is about what moves, not what is heard)
+    w.hearRain(RICH.motion ? this.rain.wet : -1);
   }
 
   /** Whether anything standing on a nearer row than `ground` has a pixel over the world point: she, anyone else, a wall, a painted piece or a woods tree. */

@@ -141,7 +141,8 @@ export interface Drop {
   /** the streak's width scale and its opacity at the head (the drop's strength with the depth's share in it) */
   width: number;
   alpha: number;
-  /** its own lean, a share of the wind's */
+  /** the wind's lean when it was born, and its own share of it (a drop keeps the lean it was born with) */
+  lean: number;
   leanK: number;
   /** the draw at birth that says whether it leaves a mark where it lands, once the ground is known: a mark if it is under the kind's chance (0 to 1) */
   roll: number;
@@ -205,15 +206,18 @@ export interface DropNow {
 
 export const newDropNow = (): DropNow => ({ x: 0, y: 0, alpha: 0, length: 0, width: 0, cut: 1 });
 
+/** the lean a drop falls by, fixed at its birth */
+export const ownLean = (d: Pick<Drop, 'lean' | 'leanK'>): number => d.lean * d.leanK;
+
 /**
- * `lean`: the wind's screen px sideways for each one down. A drop falls along (its own lean, 1) / hypot to its landing point, its head is `remaining` of the way there; the head stays on the
- * landing point while the tail runs in.
+ * A drop falls along (its own lean, 1) / hypot to its landing point, its head is `remaining` of the way there; the head stays on the landing point while the tail runs in. Its lean is
+ * the wind's at its birth (`d.lean`, the wind's screen px sideways for each one down, times its own `leanK`): a gust reaches the drops born after it and does not swing those in the air.
  */
-export function dropInto(out: DropNow, d: Drop, now: number, zoom: number, lean: number): boolean {
+export function dropInto(out: DropNow, d: Drop, now: number, zoom: number): boolean {
   const age = now - d.born;
   if (age < 0 || age >= d.life + TAIL_MS) return false;
   const k = zoom / REF_ZOOM;
-  const own = lean * d.leanK;
+  const own = ownLean(d);
   const u = Math.min(1, age / d.life);
   // the run in world px does not depend on the zoom: it is the reference run over the reference zoom
   const left = (d.run * (1 - u)) / REF_ZOOM / Math.hypot(own, 1);
@@ -237,7 +241,7 @@ export const markDuration = (m: Mark): number => m.life;
  * and that nothing stands over (a roof, a wall face, a crown: `covered`), the strength and the lean easing toward the day's.
  */
 export class RainField {
-  readonly drops: Drop[] = Array.from({ length: DROPS_MAX }, () => ({ live: false, born: 0, life: 0, x: 0, y: 0, size: 1, speed: 1, run: 1, length: 1, width: 1, alpha: 1, leanK: 1, roll: 1, landed: false }));
+  readonly drops: Drop[] = Array.from({ length: DROPS_MAX }, () => ({ live: false, born: 0, life: 0, x: 0, y: 0, size: 1, speed: 1, run: 1, length: 1, width: 1, alpha: 1, lean: 0, leanK: 1, roll: 1, landed: false }));
   readonly marks: Mark[] = Array.from({ length: MARKS_MAX }, () => ({ live: false, born: 0, x: 0, y: 0, kind: 0, size: 0, variant: 0, flip: false, life: 1 }));
   /** the strength and the lean now */
   level = 0;
@@ -293,8 +297,10 @@ export class RainField {
     // a camera with no view yet (the first frame of a scene) holds nothing
     if (!(f.view.width > 0 && f.view.height > 0 && f.zoom > 0)) return;
     // the landings are spread past the sides and the foot (see `born`), so more are born than the view holds: the count is told for the landings inside it
-    const { pad, padFoot } = this.pads(f.view);
-    const inside = (f.view.width / (f.view.width + 2 * pad)) * (f.view.height / (f.view.height + padFoot));
+    this.padSide = f.view.height * PAD;
+    this.padFoot = Math.max(this.padSide, (RAIN_LOOK.fallMax * RAIN_LOOK.pxPerMetre) / REF_ZOOM);
+    const pad = this.padSide;
+    const inside = (f.view.width / (f.view.width + 2 * pad)) * (f.view.height / (f.view.height + this.padFoot));
     const alive = dropsFor((f.view.width * f.view.height * f.zoom * f.zoom) / inside, this.level);
     if (alive <= 0) {
       this.nextBirth = -1;
@@ -302,7 +308,9 @@ export class RainField {
     }
     const rate = alive / (MEAN_LIFE + TAIL_MS);
     // a drop is born at the moment its turn comes, not at the frame's: births do not come in step with the frames
-    if (this.nextBirth < 0 || this.nextBirth < f.now - 200) this.nextBirth = f.now + this.gap(rate);
+    // a long frame is a debt of births, paid at the guard's cap: the debt is held to 200 ms, not thrown away (a frame of 200 ms or more still births)
+    if (this.nextBirth < 0) this.nextBirth = f.now + this.gap(rate);
+    else this.nextBirth = Math.max(this.nextBirth, f.now - 200);
     let guard = 0;
     while (this.nextBirth <= f.now && guard++ < alive + 10) {
       if (!this.born(f, this.nextBirth)) {
@@ -313,10 +321,9 @@ export class RainField {
     }
   }
 
-  private pads(view: RainFrame['view']): { pad: number; padFoot: number } {
-    const L = RAIN_LOOK;
-    return { pad: view.height * PAD, padFoot: Math.max(view.height * PAD, (L.fallMax * L.pxPerMetre) / REF_ZOOM) };
-  }
+  /** the margins the landings are spread over past the view's sides and foot, set once a step (a birth reads them, nothing is made for it) */
+  private padSide = 0;
+  private padFoot = 0;
 
   private born(f: RainFrame, at: number): boolean {
     // the first free slot, so the pool of images stays as small as the most drops that were ever in the air together
@@ -331,7 +338,8 @@ export class RainField {
     const rng = this.rng;
     const L = RAIN_LOOK;
     const { view } = f;
-    const { pad, padFoot } = this.pads(view);
+    const pad = this.padSide;
+    const padFoot = this.padFoot;
     const mm = sizeOf(rng());
     const share = sizeShare(mm);
     const speed = speedOf(mm);
@@ -351,6 +359,7 @@ export class RainField {
     const row = Math.max(0, Math.min(1, (slot.y - view.y) / view.height));
     slot.alpha = (L.alphaMin + (L.alphaMax - L.alphaMin) * share) * (L.farAlpha + (1 - L.farAlpha) * row);
     slot.leanK = 1 + (rng() * 2 - 1) * L.leanSpread;
+    slot.lean = this.lean;
     slot.roll = rng();
     this.dropsBorn++;
     return true;
