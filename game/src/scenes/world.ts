@@ -74,7 +74,7 @@ import { restoreArtShown, slotCovered } from '../restore-art';
 import { TORCH_FLAME_FRAMES, TORCH_FLAME_MS, TORCH_PREFIX, torchAhead, torchCopy, torchFlameAt, torchPump, torchWork, untorched } from '../held-torch';
 import { FrameAlpha, NormalMaps, sheetKeyOf } from '../normal-maps';
 import { POOL_ART, PaintedPool, type PoolCaster, type PoolLight } from '../painted-pool';
-import { FlameOver } from '../flame-over';
+import { FlameOver, type FlameSplit } from '../flame-over';
 import { type CasterBody, type CasterCover, LYING_PIECES, type SheetMaps, bodiesInReach, steadyCoverKey } from '../pool-casters';
 import { frontCutOf } from '../painted-front';
 import { shutTiles } from '../painted-wild';
@@ -93,7 +93,7 @@ import { AIR_DENSITY, BANK_AT, BANK_DRIFT, BANK_PERIOD, BANK_TILE, BANK_WEIGHT, 
 import { DIRS, type Dir } from '../input';
 import { ECHOES, WHISPERS, pickOf } from '../lore';
 import { EffectLayer } from '../effect-layer';
-import { EFFECTS, groundBits, landingDust, momentsOf, spawnsOf, type BurstTexture, type MomentAt, type MomentId, type MomentSpawn } from '../effects';
+import { CAMPFIRE_SPLIT, EFFECTS, groundBits, landingDust, momentsOf, spawnsOf, type BurstTexture, type MomentAt, type MomentId, type MomentSpawn } from '../effects';
 import { FIRE_ANSWER_LOOK, fireAnswer, newFireAnswer, type FireAnswer } from '../fire-answer';
 import { FightWordLayer, type FightWordPoint } from '../fight-word-layer';
 import { FoeBarLayer, type FoeBarPoint } from '../foe-bar-layer';
@@ -297,6 +297,8 @@ interface Fire {
   rng: () => number;
   /** the pack's camp-fire loop (effects.ts), shown in place of the kit's burning look while the wood is full or steady, and whether it is up now */
   pv?: Phaser.GameObjects.Sprite;
+  /** the same loop's logs, from the split row down: drawn at the frame's own size and level, never answered (the flame above them is `pv`) */
+  logs?: Phaser.GameObjects.Sprite;
   /** the loop's unanswered box in world px, reused each frame for the night copy's cover list */
   flameBox?: Phaser.Geom.Rectangle;
   pvOn?: boolean;
@@ -311,6 +313,8 @@ interface Fire {
 const CAMPFIRE_FIT = (64 * FIRE_SHARE) / 40;
 /** The campfire loop's size at a stage, before the fire's answer (the flame is a little smaller when it settles). */
 const campfireFit = (stage: FireStage): number => (stage === 'full' ? 1 : 0.9) * CAMPFIRE_FIT;
+/** The loop's frame split into its flame and its logs (effects.ts CAMPFIRE_SPLIT), the rows of the frame the pivot (the foot) lies on. */
+const CAMPFIRE_CUT: FlameSplit = { ...CAMPFIRE_SPLIT, foot: EFFECTS.campfire.pivot[1] };
 const FIRE_LIT_SPRITE = 'core/base-kit:props/campfire_lit';
 const FIRE_UNLIT_SPRITE = 'core/base-kit:props/campfire_unlit';
 /** A flame's frame time: the kit's three frames while the fire is full. */
@@ -1812,16 +1816,29 @@ export class WorldScene extends Phaser.Scene {
     if (on) {
       f.pv ??= this.effects.make('campfire', f.spr.x, f.spr.y, f.baseDepth);
       if (!f.pv) return;
+      f.logs ??= this.effects.make('campfire', f.spr.x, f.spr.y, f.baseDepth);
       const fit = campfireFit(stage);
+      const base = this.effects.scale * fit;
+      const [fw, fh] = EFFECTS.campfire.frame;
+      const depth = night && !(app.painted && this.pool) ? this.fireNightDepth() + 0.8 : f.baseDepth;
+      // the flame is turned and scaled about the line the logs begin on, so the wood does not swell or tilt with it (the answer is a transform of this sprite alone)
+      f.pv.setOrigin(EFFECTS.campfire.pivot[0] / fw, CAMPFIRE_CUT.row / fh).setCrop(0, 0, fw, CAMPFIRE_CUT.row + CAMPFIRE_CUT.seam);
       // on a painted land it stands at its own row at every hour, like the painting's pieces: lifted over the night it lay over the house in front of the hearth
-      f.pv.setPosition(f.spr.x, f.spr.y - 1).setScale(this.effects.scale * fit).setDepth(night && !(app.painted && this.pool) ? this.fireNightDepth() + 0.8 : f.baseDepth).setVisible(true);
-      if (!RICH.motion) f.pv.setFrame(0);
+      f.pv.setPosition(f.spr.x, f.spr.y - 1 - (CAMPFIRE_CUT.foot - CAMPFIRE_CUT.row) * base).setScale(base).setDepth(depth).setVisible(true);
+      f.logs?.setCrop(0, CAMPFIRE_CUT.row, fw, fh - CAMPFIRE_CUT.row).setPosition(f.spr.x, f.spr.y - 1).setScale(base).setDepth(depth + 0.01).setVisible(true);
+      if (!RICH.motion) {
+        f.pv.setFrame(0);
+        f.logs?.setFrame(0);
+      }
       // darkened with a painted night like the land: what the copy over the pool leaves out (flamesOverPool) then takes the ground's light, never the drawn colour lifted again
-      f.pv.setLighting(night && !!app.painted?.baseMode && !!this.pool);
+      const dark = night && !!app.painted?.baseMode && !!this.pool;
+      f.pv.setLighting(dark);
+      f.logs?.setLighting(dark);
       f.spr.setVisible(false);
       f.pvOn = true;
     } else if (f.pvOn) {
       f.pv?.setVisible(false);
+      f.logs?.setVisible(false);
       // (the fire the player kindled and then lost has no look to give back)
       if (!gone) f.spr.setVisible(true);
       f.pvOn = false;
@@ -3787,7 +3804,10 @@ export class WorldScene extends Phaser.Scene {
     app.painted?.update(time, delta);
     this.stepGrade();
     this.effects.update(time);
-    for (const f of this.fires.values()) if (f.pv && f.pvOn && RICH.motion && (!this.fireAnswers || this.fireInView(f.spr.x, f.spr.y, T * 2))) this.effects.loop(f.pv, 'campfire', time, f.phase * 1000);
+    for (const f of this.fires.values()) if (f.pv && f.pvOn && RICH.motion && (!this.fireAnswers || this.fireInView(f.spr.x, f.spr.y, T * 2))) {
+      this.effects.loop(f.pv, 'campfire', time, f.phase * 1000);
+      if (f.logs) this.effects.loop(f.logs, 'campfire', time, f.phase * 1000);
+    }
     for (const d of this.drifting) d.update(time);
     if (RICH.motion && !app.painted?.hold.has('wind')) this.maskSway.update(time, this.cameras.main.worldView, this.windNow());
     if (!this.signBoards.empty) {
@@ -5795,7 +5815,7 @@ export class WorldScene extends Phaser.Scene {
       const h = f.pv.scaleY / base;
       const box = (f.flameBox ??= new Phaser.Geom.Rectangle());
       box.setTo(f.pv.x - f.pv.originX * f.pv.displayWidth / w, f.pv.y - f.pv.originY * f.pv.displayHeight / h, f.pv.displayWidth / w, f.pv.displayHeight / h);
-      over.show(f.pv, this.coversOf(f.pv, box), POOL_ART, w, h);
+      over.show(f.pv, this.coversOf(f.pv, box), POOL_ART, w, h, CAMPFIRE_CUT);
     }
   }
 

@@ -44,6 +44,14 @@ export const EFFECTS: Readonly<Record<EffectId, EffectDef>> = {
   campfire: sheet('campfire', [40, 56], 12, 8, 75, true, [20, 50]),
 };
 
+/**
+ * The camp fire's frame is one picture: the flame standing in its logs. A fire answers a fed log, the wind and the rain by a scale and a lean of the flame (fire-answer.ts),
+ * and the wood does not swell or tilt with it: from `row` down (frame rows, the top of the log pile) the logs are drawn apart at the frame's own size and level, and the flame
+ * part, the rows above, is scaled and turned about that line. `seam` rows of the flame part's bottom are drawn under the logs as well, so no crack opens between the two
+ * at a scale that is not a whole number of screen pixels.
+ */
+export const CAMPFIRE_SPLIT = { row: 40, seam: 1 } as const;
+
 export const EFFECT_IDS = Object.keys(EFFECTS) as EffectId[];
 
 /** How long an effect plays once, in ms. */
