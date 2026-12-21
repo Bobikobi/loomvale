@@ -7375,3 +7375,8 @@ The owner approved exact-tile contact on 07.12 at 14:3x. A report settles time i
 His place was the centre of `core/elder-house`, (13, 2): the tile his painted door is drawn at, where a player must stand to use it. The slot now starts at x 11, so he stands at (12, 2) and the step is free; the house tile above it stays solid.
 Result: two opening legs move one step (three-fruits 17 to 18, the coin 55 to 54, re-anchored legs-only under 22.11); the clothing route reads 4.9 / 21.4 / 26.9 passed and 45.7 found, active minutes unchanged. Ten other slot shapes each moved a leg or blocked the approach.
 **Retry when:** a villager's round is built. Model: claude-sonnet-5-5. #1638.
+
+## 2026-12-21 ✅ The painted valley's rain: each drop its own size, speed and landing time, hits that follow the ground, and one wind and one sound with the grass (the owner, 21.12; track #1641)
+
+The owner: rain "too fast, drops too coarse, hits look like they sit on the screen, no randomness in size, pace or hits, not matching the ground", then "in sync with the sound, the wind and the atmosphere". Built from physics and the game's scale (86 px a metre): drops 0.6 to 1.8 mm at 265 to 661 px/s, Poisson births (Fano 1.04), marks that grow with the drop, water from the still-water mask, stone, earth and grass from a per-cell list (the valley's tile tags held only meadow, ruin and water). Drops lean by the grass's own gust; the rain sound follows the live drops each frame.
+**Open:** the look is the owner's (clip); no footage was measurable, so no bar is "compared"; x1.25, 75 ms and alpha are art choices. **Retry when:** footage is measured, or a ground-material mask replaces the cell list. Model: Sonnet 5.5. PR for #1641.
