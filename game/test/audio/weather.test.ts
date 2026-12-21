@@ -222,10 +222,22 @@ test('a rain level fed every frame sets the gain at once and the 250 ms weather 
   context.currentTime += 1;
   sound.weather(0, 0, false);
   expect(rainOut.gain.targets.at(-1)).toMatchObject({ value: 0 });
-  // the stop of the drops is heard at once
+  // the stop of the drops is heard within a frame
   context.currentTime += 0.016;
   sound.rain(0.3, false);
   context.currentTime += 0.016;
   sound.rain(0, false);
+  expect(rainOut.gain.targets.at(-1)).toMatchObject({ value: 0 });
+});
+
+test('a feed that ends (a level under 0) hands the bed back to the day\'s level at the next weather call', async () => {
+  const { sound, context, rainOut } = await startAudio();
+  context.currentTime += 0.016;
+  sound.rain(0.8, false);
+  const fed = rainOut.gain.targets.length;
+  sound.rain(-1, false);
+  context.currentTime += 0.016;
+  sound.weather(0, 0, false);
+  expect(rainOut.gain.targets.length).toBe(fed + 1);
   expect(rainOut.gain.targets.at(-1)).toMatchObject({ value: 0 });
 });

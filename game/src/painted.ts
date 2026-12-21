@@ -291,6 +291,8 @@ interface WorldShape extends Phaser.Scene {
   airZones(): AirNow['zones'];
   /** the rain's strength now, 0 on a dry day, in a room or with motion off, and the mark a drop leaves at a world point (world.ts) */
   rainAir(): number;
+  /** the level of the drops told to the rain sound each frame, -1 when none fall (world.ts) */
+  hearRain(level: number): void;
   rainKindAt(x: number, y: number): import('./rain').Landing | undefined;
   /** the night pool's lights as laid last frame (world.ts) */
   rainLights(): readonly import('./painted-rain').RainLight[];

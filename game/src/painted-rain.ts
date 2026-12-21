@@ -214,6 +214,7 @@ export class PaintedRain {
         .setPosition(n.x, n.y)
         // the streak's long axis along its own (lean, 1): a rotation that turns it clockwise from straight down
         .setRotation(Math.atan2(-own, 1))
+        // the length is the reference length grown with the zoom (in `step`); the width stays a screen width of 1 to 2 px at any zoom, as a drop's trail is a line, not a body
         .setScale(n.width / zoom, (n.length * n.cut) / STREAK_PX / zoom)
         .setAlpha(n.alpha * (dim + (1 - dim) * lit))
         .setVisible(true);

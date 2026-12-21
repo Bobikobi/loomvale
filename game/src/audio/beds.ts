@@ -107,7 +107,12 @@ export class BedPlayer {
     return { ...this.level };
   }
 
-  /** The rain's level from the live drops, every frame: the gain follows it at once (about one frame), so the sound and the drops start and stop together. */
+  /** The feed from the drops ends: the day's level drives the gain again from the next weather call. */
+  endRain(): void {
+    this.fedAt = -1;
+  }
+
+  /** The rain's level from the drops, every frame: the gain follows it with about a frame's glide, so the sound and the drops start and stop together. */
   setRain(rain: number, sheltered: boolean): void {
     const now = this.context.currentTime;
     this.fedAt = now;
