@@ -2,8 +2,7 @@
  * A fire anywhere outside the town (NEXT 21b) of game/e2e/tending.ts, played on the real map without a browser:
  * the Session, the kernel and the client's own pure rules (fires.ts for the journal line, the running-low warning,
  * the four flame stages and when a log fits; text.ts for the toast lines). Two passes as in the e2e: the long night
- * taken from Maru and met at dawn by a fire of the player's own out in the wild, while the hearth by Maru's door
- * burns a whole night and does not count; and a second character whose fire survives a reload and then goes out, so
+ * taken from Maru and met at dawn by a fire of the player's own out in the wild, and a second character whose fire survives a reload and then goes out, so
  * the vigil stays unmet. A build inside the bank wolf's watch and during a chase is refused, and no log leaves the
  * bag. A failure prints every beat so far; TENDING_VIEW=1 prints them on a pass too.
  *
@@ -33,7 +32,6 @@ import { Session } from '../src/session';
 import { describe as eventText, questSteps, readyToHandIn } from '../src/text';
 import { loadBundle } from '../../tools/test/helpers/world';
 
-const HEARTH = 'core/elder-hearth';
 const QUEST = 'core/the-long-night';
 const LOG = 'core/log';
 const WOLF = 'core/bank-wolf';
@@ -98,7 +96,6 @@ function flowTiles(b: Bundle): void {
   WOLF_STAND = [inWatch[0] - 1, inWatch[1]];
 }
 const DUSK = 400_000;
-const DAWN = 850_000;
 
 class MemoryStorage implements Storage {
   private readonly values = new Map<string, string>();
@@ -204,19 +201,6 @@ class Tender {
     return at;
   }
 
-  /** A walkable tile beside the hearth by Maru's door. */
-  hearthSpot(): [number, number] {
-    const b = this.b;
-    const walkable = makeWalkable(b);
-    const p = b.map.props.find((x) => x.id === HEARTH);
-    if (!p) this.fail('no hearth on the map');
-    for (const [dx, dy] of [[0, 1], [1, 0], [-1, 0], [0, -1]] as const) {
-      const t: [number, number] = [p.x + dx, p.y + dy];
-      if (walkable(t[0], t[1], this.s.state.player)) return t;
-    }
-    return this.fail('no tile beside the hearth');
-  }
-
   /** A new character with the opening behind, the long night accepted from Maru, and logs in the bag. */
   begin(logs: number): void {
     const s = this.s;
@@ -264,25 +248,6 @@ class Tender {
     const r = s.act({ t: 'feed', fire: OWN_FIRE, item, at: s.pos });
     if (r.ok) return { fed: true, toast: r.events.map((e) => eventText(this.b, s.state, e)?.text ?? '').join(' | ') };
     return { fed: false, toast: r.error };
-  }
-
-  /** One press of Feed on the hearth by Maru's door, as ui.feed sends it there. */
-  feedHearth(): boolean {
-    const s = this.s;
-    const item = woodToFeed(this.b, s.state);
-    if (!item) return false;
-    return s.act({ t: 'feed', fire: HEARTH, item, at: s.pos }).ok;
-  }
-
-  /** The hearth kept from before dusk to dawn, as if Maru's own fire could satisfy the task (it cannot, after NEXT 21b). */
-  keepHearthToDawn(): void {
-    this.place(this.hearthSpot());
-    this.setHour(19);
-    for (let i = 0; i < 12 && (this.s.state.player.fires[HEARTH]?.until ?? 0) < DAWN; i++) {
-      if (!this.feedHearth()) this.setHour(this.hour() + 1);
-    }
-    const fire = this.s.state.player.fires[HEARTH];
-    this.check((fire?.until ?? 0) >= DAWN, `the hearth did not reach dawn: ${JSON.stringify(fire ?? null)}`);
   }
 
   burns(): boolean {
@@ -378,7 +343,7 @@ afterEach(() => {
 });
 
 describe("a fire anywhere outside the town, played without a browser (game/e2e/tending.ts)", () => {
-  test("the long night is met at dawn by a fire of one's own out in the wild, and not by the hearth", () => {
+  test("the long night is met at dawn by a fire of one's own out in the wild, no campfire stands in the town", () => {
     const me = new Tender(bundle);
     me.begin(16);
     const s = me.s;
@@ -391,13 +356,6 @@ describe("a fire anywhere outside the town, played without a browser (game/e2e/t
     me.place(TOWN_STAND);
     me.check(isTownTile(bundle, me.s.pos) && !me.buildShown(), 'Build a fire shows inside the town');
     me.check(me.build(TOWN_BUILD).toast === 'The town has its own fires.', 'a build offered by hand inside the town was not refused by the kernel');
-
-    // the hearth by Maru's door burns the whole first night: the task is not met by it
-    me.keepHearthToDawn();
-    me.setHour(5.5);
-    me.check(me.maruOffers() === 'about', 'the hearth met the long night');
-    me.check(!me.tracker().includes('Bring it to'), 'the tracker sends the long night in after the hearth kept a night');
-    me.snap('hearth-night-unmet');
 
     // the next evening, out in the wild: a build inside the bank wolf's watch is refused and keeps the logs
     me.place(WOLF_STAND);

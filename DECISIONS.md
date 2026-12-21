@@ -7310,6 +7310,12 @@ Retry when: the owner picks another stone height. Model: sonnet. Branch fix/plac
 - **Why:** the owner said yes to the manager in chat on 20.12 to moving that one figure by a tenth of a minute; the cause is not traced to a trip. No other pin moved.
 - **Retry when:** a route trip moves again. Model: Sonnet 5.5 · Tree: none: a test figure and a page, nothing a player grows in changes.
 
+## 2026-12-20 ✅ No campfire stands in the town: the ring `core/elder-hearth` leaves the map; a retired-fire list keeps old logs replaying (owner's ruling, fix desk)
+- **Ruling:** the owner, 20.12: campfires are outside the town. The unlit ring left of Maru's house (13,3, #120) is gone; a town fire is planned in #1602 under a new id (`pnpm check` refuses a prop that takes a retired id). Maru's line: "This hearth by my door" became "The hearth in my house"; no step changed.
+- **Measured:** a log that fed the ring stopped replaying: the opening was not kept, and the account's proof failed at the feed, so no board post (play lost nothing).
+- **Chosen:** `map.retired_fires` and the step option `replay` (set by `replayOpening`, `replayAccount` only): a logged feed on a retired id plays as then, a live one is refused. `last_content` is documentation only: a log carries no content version.
+- **Retry when:** the list grows long. Model: Sonnet 5.5 · Tree: none: a prop and a line leave the town. Test: `server/test/town-campfire-saves.test.ts`.
+
 ## 2026-12-20 ✅ A night light's box is copied from its open ground, and a contact shade asks only the feet within its reach (track #1204)
 - **Was:** each refill of a light's box worked out all 266 x 266 texels one by one; each contact texel asked every foot of the body for the nearest.
 - **Now:** the open-ground box is made once per stamp and colour table (the last twelve kept, shared by every box), copied, and only the texels of standing pieces and of shadows are worked out again (`pool-box.ts`). A contact texel asks only the feet within its reach. `hold=oldbox` and `hold=oldcontact` are the old ways.
@@ -7329,3 +7335,29 @@ A (`wenna-look-a-t1`, 94d6b0467d06e47f) and B (`wenna-look-b-t2`, 3de07a9d408eac
 ## 2026-12-20 ✅ Every townsperson carries the kit's dark ink edge (#1b1a2e); the soft edge is not used (owner's pick, public #1523)
 Shown to Elad, one row each, Maru, Pell and Wenna in side, front and back at game height (x3) on the valley ground: the ink edge (the kit's `applyInk` ring) against the soft edge of the production cut. Elad picked the dark ink edge on 20.12.2026 20:27. The frame is the draft `townsfolk-edge-row_ink-vs-soft_maru-pell-wenna_x3` (id 44d834cc85ce60a7, drafts store `Bobikobi/GAME-art-drafts`).
 Rule for every townsperson: the packed sheet is cut, hole-filled from the person's own parts (a pocket inside one body part takes that part's nearest pixels), gaps between two things closed by `closeSpecks`, then inked by the kit's own tool; the soft copy is kept untouched beside it. Maru and Pell stay as packed (#1573). It is part of the packing route (lane scratch `pack.py` runs `inkperson.sh` after writing a person's sheets, so the next one gets it without anyone remembering), not a checked rule yet: `pnpm check` is not changed. Model: sonnet. Link: branch feat/townsfolk-wenna.
+## 2026-12-21 ❌ The painted ground lit once and kept in a picture is not built: removing the ground whole saves 1.1-3.1 Mcycles and no milliseconds (speed sweep, track #1397)
+- **Tried:** a design (each ground unit lit once into a kept texture), its ceiling read as `hold=noground`, 3 rounds, night of 20-21.12, load <= 2.95.
+- **Result:** Mcycles (GPU ms) saved: camp night 3.13 (-0.48), meadow 1.23 (0.33), town noon 1.11 (0.25). The bar was 2.5 everywhere; the camp passes only by the letter, its clock fell 1100 to 920 MHz and its ms did not move.
+- **Also:** `hold=groundflat` read 8.1 and 5.7 because it took the grass blades off too; mended in #1623.
+- **Retry when:** `noground` saves 2.5 Mcycles or more with the ms agreeing, at more than one scene. Model: Opus 5.5. Link: #1597, #1623.
+## 2026-12-21 ❌ The still water's shader baked or run in one pass (water B) is not built: holding its cells still saves 0.6-1.6 Mcycles, inside the noise (speed sweep, track #1397)
+- **Tried:** a design (both passes in one draw, the rim baked), its ceiling read as `hold=waterstale` beside `nowater`, 3 rounds, night of 20-21.12.
+- **Result:** Mcycles (GPU ms) saved: camp night 1.56 (0.06), meadow 0.63 (-0.65), runs not apart; `nowater` 2.56 and 0.42. The bar was 1.5 at both; the camp's 1.56 is inside the spread.
+- **Retry when:** a scene with much more still water shows `waterstale` saving 1.5 or more, runs apart, ms agreeing. Model: Opus 5.5. Link: #1597, #1484, #1623.
+
+## 2026-12-21 ❌ Lit painted pieces from four sheet pairs in one draw is not landed: draws fall, the frame does not (speed proof)
+- **Tried:** the lit pass of the painted pieces in one draw across up to four sheet pairs (`hold=nolitpairs` is the old way), with the off-view cull beside it, each held off on one side, 3 scenes x 3 runs a side, load at most 3.
+- **Result:** cross-valley draws 457 -> 328, binds 838 -> 679, but main p50 9.7 against 9.4 ms and GPU p50 10.89 against 10.53 ms, inside the spread; no scene is faster, camp-night render and town-noon GPU are 0.3 ms slower. `pixel:compare` 0 px unexplained.
+- **Why:** measured; about 130 fewer draws is worth under the noise on this iGPU (2026-12-17).
+- **Retry when:** a scene where the draws are what bounds the frame. Tag `attempt/2026-12-lit-pairs`. Model: Sonnet 5.5. Link: #1599.
+
+## 2026-12-21 ❌ Flow draws the woman's sneak as a slow upright walk, not a quick low gait (track #62, new figures)
+- **Tried:** six sneak takes of the woman (front, back, left, 20.12 and 21.12; the second round with "knees deeply bent, hips a sixth of her height lower, stride half her height, a step every third of a second" in the prompt), measured against the proposed targets of MOTION_TARGETS_1220.md section A.
+- **Result:** cycles 1.9-2.3 s against 0.6-0.8 s; head travel 0.046-0.089 H against under 0.04 H; by eye slow and upright. The targets themselves are proposed (no crouched walk was found to measure). Stride was not measured (the ring under her feet fouls the read).
+- **Why:** measured (cycle by autocorrelation of the lower body, head travel from the hair centroid); the model's reading of the prompt is a hypothesis.
+- **Retry when:** a prompt route or model draws a quick low gait in a test take. Model: Sonnet 5.5. Link: drafts NF20SN*, NF21SN* (index PR of 21.12).
+## 2026-12-21 ❌ The developers' feed file fetched at page load is not built: one deploy per event stays (public #727, stage 2)
+- **Tried:** read, not built. The plan asked for the feed fetched at page load, so an event costs no deploy. The site is `output: 'static'`, so the file is a build output; `claim-data.ts` judges claims against the feed baked at build, and `dev-social.client.js` reads its rows once at load.
+- **Result:** a fetched file saves no deploy unless something outside the build writes it: a `hub-feed` data branch (a workflow with `contents: write`) or a Redis write token for the loop. Either widens what the loop may write on a public site, and `hub:same` would have to ignore the feed.
+- **Why:** reasoned from the code, not measured. The owner's word is needed for a new write permission; it was not asked.
+- **Retry when:** deploys per day are the named cost, or the owner agrees to a data branch. **Model:** Sonnet 5.5. **Link:** #727, comment of 21.12.
