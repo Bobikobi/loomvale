@@ -207,7 +207,7 @@ export const CASTER_LIGHT = { heldHigh: Math.round(30 * BODY_ART_PX), heldAhead:
 /**
  * How much brighter a body is than the ground under it in the dark, by name (the manager's ruling of 20.12 evening, under the owner's word on Maru by the lamp). A body away
  * from every light shows its drawing at the ground's night light times `lift`, the share of the night light the ground gets, so the night stays readable (DECISIONS 2026-10-30)
- * and a face keeps its floor of 60 luma (DECISIONS 2026-12-13) by a number someone chose, not by an accident of how a sprite is drawn. Off by default (`on: false`, the lift is 1)
+ * by a number someone chose, not by an accident of how a sprite is drawn (a face floor of 60 luma has no written source: the owner judges the size). Off by default (`on: false`, the lift is 1)
  * while its value is OPEN: the owner judges 1.3 on three paused stills at 22:00 (A as today, B the true night base with no lift, C with this lift). A lamp adds its own light to a
  * body once, as it adds it to the ground, over the body's lifted night light. As wired today (`bodyMean`) the lift scales the mean of a body in a pool only; a body no pool reaches
  * is not changed (OPEN, #1618: the owner's C asks for that).
