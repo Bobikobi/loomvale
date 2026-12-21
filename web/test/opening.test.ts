@@ -1,8 +1,8 @@
 // The site tells the opening the content has (web/src/data/opening.ts). The words are tied to records by id: when a
 // quest, a resource or the bridge's slot changes its part in the opening, this fails and the words are written again.
 // Run after the site build, which writes web/dist.
-import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
-import { join, relative } from 'node:path';
+import { existsSync, readdirSync, readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { BRIDGE_SLOT, FIRST_FIRE, FIRST_WORK, OPENING, SCENE_ALT } from '../src/data/opening';
 
@@ -80,18 +80,15 @@ describe('the pages carry those words', () => {
     expect(html).toContain(`aria-label="${SCENE_ALT}`);
   });
 
-  it.runIf(whole)('and no page a player reads mends a bridge that is whole', () => {
-    const pages = (dir: string): string[] =>
-      readdirSync(dir).flatMap((name) => {
-        const path = join(dir, name);
-        // the game's own build is not the site's text
-        if (statSync(path).isDirectory()) return ['play', 'play3d', 'schema'].includes(name) ? [] : pages(path);
-        return /\.(?:html|txt)$/.test(name) ? [path] : [];
-      });
+  it.runIf(whole)('and no page that tells the opening mends a bridge that is whole', () => {
+    // the home page, the guide and the files for AI readers; not the hub, where a creator's own bridge may well be broken
+    const guide = readdirSync(join(DIST, 'docs'), { recursive: true, encoding: 'utf8' }).filter((f) => f.endsWith('.html')).map((f) => join('docs', f));
+    expect(guide.length).toBeGreaterThan(0);
+    const pages = ['index.html', 'llms.txt', 'llms-full.txt', ...guide];
     const mends = /\b(?:mend|repair|fix|rebuild)(?:s|ed|ing)?\s+(?:the|a|an|that|this)\s+(?:\w+\s+)?bridge\b|\b(?:broken|mended|ruined)\s+bridge\b|\bkeystone from\b/i;
-    const hits = pages(DIST).flatMap((path) => {
-      const at = mends.exec(readFileSync(path, 'utf8'));
-      return at ? [`${relative(DIST, path)}: ${at[0]}`] : [];
+    const hits = pages.flatMap((path) => {
+      const at = mends.exec(readFileSync(join(DIST, path), 'utf8'));
+      return at ? [`${path}: ${at[0]}`] : [];
     });
     expect(hits).toEqual([]);
     expect(existsSync(join(DIST, 'scene/stump.png'))).toBe(true);
