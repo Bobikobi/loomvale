@@ -7230,11 +7230,9 @@ Retry when: the owner picks another stone height. Model: sonnet. Branch fix/plac
 - **Retry when:** the room reads wrong at 1:1. Villagers do not use doors yet. Model: Sonnet 5.5 · Tree: none.
 
 ## 2026-12-20 ✅ A flame hurts on its own tile (campfire-alive d, G30 and G32)
-The owner approved exact-tile contact on 07.12 at 14:3x. A report settles time spent in the flame up to departure or embers. Skipped time costs nothing, the camp ring stays safe from hunting hazards, and zero health follows G33.
-**Rate (the owner, 21.12 12:3x: "less than 20"):** seconds standing in the flame to lose a full bar must be under 20; the manager set it at 15 (`fire.touch_full_ms` 15000 in `content/core/params.json`), so a 400 ms crossing takes about 2.7% of the bar. The first proposal was 20 seconds and about two percent. The rule applies where the tile is walkable. Existing `hurt` feedback carries it. Tree: survival/camp_quick.
-**Retry when:** the owner judges 15 seconds in play (it is the manager's value inside his bound) or asks to open the built campfire's tile. Model: Codex gpt-6.2-sol (requested high effort).
-The rule is approved and the rate is bounded by the owner's word (under 20 s), set at 15 s. One report settles at most 5 s of contact (`FLAME_GAP_MS`), so a closed tab costs one bar share, not the whole absence.
-
+The owner approved exact-tile contact on 07.12 at 14:3x. A report settles time in the flame up to departure or embers; skipped time costs nothing, the camp ring stays safe from hunting hazards, and zero health follows G33. One report settles at most 5 s (`FLAME_GAP_MS`).
+**Rate (the owner, 21.12: "less than 20"):** a full bar in 15 s, the manager's value inside his bound (`fire.touch_full_ms` 15000); a 400 ms crossing takes about 2.7%. The first proposal was 20 s. Existing `hurt` feedback carries it. Tree: survival/camp_quick.
+**Retry when:** the owner judges 15 s in play or asks to open the built campfire's tile. Model: Codex gpt-6.2-sol (high).
 ## 2026-12-20 ✅ The slots that show no name for now stay a list in `game/src/building-names.ts` (`NAME_HELD`), not a field of the map (public #1517)
 - **Tried (⏸):** moving the hold into the content file. `slot.reserved` is the only field that exists, and it also closes the slot to creators (`assemble.ts` place.slot) and takes it off the free list; `core/town-edge` is filled by core, so reusing it would change what extensions may do. A new optional field needs a kernel type and a regenerated schema, a shared file that lands as its own small pull request first (AGENTS.md).
 - **Chosen:** the one entry (`core/town-edge`, its two houses wait for the owner's talk) stays in code with its reason; `unnamedBuildings` prints it.
