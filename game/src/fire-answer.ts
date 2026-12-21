@@ -14,8 +14,8 @@ export const FIRE_ANSWER_LOOK = {
   // Proposal: a hiss in a heavy rain (fades in over 0.4 to 0.6 of steam), at this gain times the steam.
   rainHiss: 0.25,
   rainHissFrom: 0.4,
-  // Proposal (trial 2, 21.12): a full gust leans the flame by up to 0.30 radians (17 degrees), about its foot.
-  flameLean: 0.3,
+  // Proposal (trial 3, 21.12): a full gust leans the flame by up to 0.42 radians (24 degrees), about the top of its logs (the shorter lever of the split took 0.30 to a tip of about 17 px; 0.42 keeps the 0.30 reach it had about the foot).
+  flameLean: 0.42,
   // Proposal: a gust gives new smoke up to 7 world px/s of sideways drift.
   smokeLean: 7,
   // Proposal: a full rain turns the hot plume to steam. Cooler stages give less steam.

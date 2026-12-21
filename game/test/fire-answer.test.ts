@@ -92,11 +92,11 @@ describe('the visible fire’s answer', () => {
     expect(at('full', 0, 0, 3000)).toEqual(normal);
   });
 
-  it('gives the trial numbers: a log makes the flame 60% taller and 25% wider, a full gust leans it 0.30 rad, a heavy rain takes 38% of its height and 12% of its width', () => {
+  it('gives the trial numbers: a log makes the flame 60% taller and 25% wider, a full gust leans it 0.42 rad, a heavy rain takes 38% of its height and 12% of its width', () => {
     const look = FIRE_ANSWER_LOOK;
-    expect([look.feedHeight, look.feedWidth, look.flameLean, look.rainHeight, look.rainWidth]).toEqual([0.6, 0.25, 0.3, 0.38, 0.12]);
+    expect([look.feedHeight, look.feedWidth, look.flameLean, look.rainHeight, look.rainWidth]).toEqual([0.6, 0.25, 0.42, 0.38, 0.12]);
     expect([look.feedRiseMs, look.feedHoldMs, look.feedFallMs]).toEqual([150, 600, 2200]);
-    expect(at('full', 1).flameLean).toBeCloseTo(0.3, 10);
+    expect(at('full', 1).flameLean).toBeCloseTo(0.42, 10);
     const wet = at('full', 0, 1);
     expect(wet.flameHeight).toBeCloseTo(1 - 0.38, 10);
     expect(wet.flameWidth).toBeCloseTo(1 - 0.12, 10);
