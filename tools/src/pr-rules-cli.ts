@@ -29,8 +29,8 @@ function gpuStatus(repository: string | undefined, sha: string | undefined): str
   try {
     const read = JSON.parse(execFileSync('gh', ['api', `repos/${repository}/commits/${sha}/status?per_page=100`], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'], timeout: 30_000 })) as { statuses: { context: string; state: string }[] };
     return read.statuses.find((s) => s.context === CONTEXT)?.state ?? 'none';
-  } catch {
-    console.log(`the status "${CONTEXT}" could not be read`);
+  } catch (e) {
+    console.log(`::notice::The status "${CONTEXT}" could not be read, so this check does not know whether a GPU played this change: ${(e instanceof Error ? e.message : String(e)).split('\n')[0]}`);
     return undefined;
   }
 }

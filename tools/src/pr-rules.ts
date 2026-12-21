@@ -316,7 +316,7 @@ export function decide(changes: readonly Change[], body: string, context: Review
   if (painted.length > 0 && context.gpuStatus !== undefined && context.gpuStatus !== 'success') {
     const state = context.gpuStatus === 'none' ? 'has no status "e2e on a GPU"' : `has the status "e2e on a GPU" at ${context.gpuStatus}`;
     warnings.push(
-      `This pull request changes the painted valley (${painted.slice(0, 3).join(', ')}${painted.length > 3 ? ', ...' : ''}) and its head ${state}. CI plays the pixel ground, so nothing has played this change yet: run \`pnpm e2e:local ${context.prNumber ?? '<this pull request>'} --post\` on a machine with a GPU before it lands. (A notice: it does not fail the check.)`,
+      `This pull request changes the painted valley (${painted.slice(0, 3).join(', ')}${painted.length > 3 ? ', ...' : ''}) and its head ${state}. CI plays the pixel ground, so nothing has played this change yet: run \`pnpm e2e:local ${context.prNumber ?? '<this pull request>'} --post\` on a machine with a GPU before it lands. (A notice as of this check's run, which a status posted later does not re-run. It does not fail the check.)`,
     );
   }
 

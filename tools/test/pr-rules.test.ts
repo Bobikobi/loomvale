@@ -1,6 +1,6 @@
 /** The body lines a pull request owes the tools that fire on it (tools/src/pr-rules.ts). */
 import { spawnSync } from 'node:child_process';
-import { closeSync, mkdtempSync, openSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { chmodSync, closeSync, mkdtempSync, openSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -554,6 +554,22 @@ describe('the code review and security review lines (track #1385)', () => {
       const r = cliRun(`M\t${code.path}\n`, `${line}\n${tree}`, { PR_NUMBER: '' });
       expect(r.status, r.stdout).toBe(1);
       expect(r.stdout).toMatch(/did not pass PR_NUMBER/);
+    });
+    it('reads the status of the head when the painted valley changed', () => {
+      const painted = 'M\tgame/painted/valley-v1.json\n';
+      const withGh = (script: string) => {
+        writeFileSync(join(dir, 'gh'), `#!/bin/sh\n${script}\n`);
+        chmodSync(join(dir, 'gh'), 0o755);
+        return cliRun(painted, tree, { HEAD_SHA: 'a'.repeat(40), PATH: `${dir}:${process.env.PATH}` });
+      };
+      const status = (state: string) => `[ "$2" = "repos/mist/vale/commits/${'a'.repeat(40)}/status?per_page=100" ] && echo '{"statuses":[{"context":"other","state":"failure"},{"context":"e2e on a GPU","state":"${state}"}]}'`;
+      expect(withGh(status('success')).stdout).not.toMatch(/::warning::/);
+      const red = withGh(status('failure'));
+      expect(red.stdout).toMatch(/::warning::.*at failure/);
+      expect(red.status).toBe(0);
+      const unread = withGh('exit 1');
+      expect(unread.stdout).toMatch(/::notice::.*could not be read/);
+      expect(unread.status).toBe(0);
     });
     it('exempts a fork and the ledger bot', () => {
       expect(cliRun(diff, tree, { HEAD_REPOSITORY: 'alice/vale' }).status).toBe(0);
