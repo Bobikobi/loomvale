@@ -7408,6 +7408,7 @@ The map on the wall of Maru's room opens to a line. The line is data on `npc.hom
 
 ## 2026-12-22 ✅ A swimmer keeps to the water the painting draws, not to the map's water tiles (public #1660)
 
-The owner's photo showed a trout half over the sand. The map calls a river tile water from bank to bank; the painted river is about one tile wide north of the lake and its sand runs through those tiles. Of the trout's 7 anchors, 4 stood on a tile without room for its 29 by 30 px body: (9,5), (9,8), (9,10), (10,2). `dryTiles` (`game/src/painted-wild.ts`) reads the still water's own field and shuts, for every kind whose flight is `swim`, each tile where the body could show past the water, standing or between two tiles; the kernel takes the list as `WildWorld.dry`. Until the field is read every tile is shut, so a trout keeps its place. The 4 anchors moved to (8,4), (8,8), (9,16), (9,2). Tests: every swimmer's anchor holds its body, no step of 8 minutes grazing and fleeing leaves the water, and the drawn sheets fit the body the tiles are read for.
-**Not here:** the picture. All three views are a trout seen from its side (the front and back are the side view turned), so it still lies on its side.
-**Retry when:** a larger swimmer enters the valley (`SWIM_BODY` grows with it) or the river is repainted (the anchor test names the spot to move). Model: claude-opus-5-6. Link: this pull request.
+**Seen:** a trout half over the sand. The map calls a river tile water from bank to bank; the painted river is about one tile wide north of the lake.
+**Result:** 4 of the trout's 7 anchors had no room for its 29 by 30 px body; they moved to (8,4), (8,8), (9,16), (9,2). `dryTiles` (`game/src/painted-wild.ts`) reads the still water's field and shuts each tile where a `swim` kind could show past the water, standing or between tiles (`WildWorld.dry`). Until the field is read every tile is shut. Tests hold the anchors, 8 minutes of steps and the sheets' size.
+**Not here:** the picture, a trout seen from its side in all three views.
+**Retry when:** a larger swimmer comes (`SWIM_BODY`) or the river is repainted. Model: claude-opus-5-6. Link: #1663.
