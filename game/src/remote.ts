@@ -369,13 +369,13 @@ export class RemoteSession implements GameSession {
 
   /** Report the tile the player stands on. Reports batch, and go out with the next action or on their own. */
   // The normal pace leaves the gait out. Other gaits name it so the server hears the step as taken.
-  report(at: readonly [number, number], again = false, gait: Gait = 'walk'): void {
+  report(at: readonly [number, number], again = false, gait: Gait = 'walk', immediate = false): void {
     if (!this.started || !this.open) return;
     const p = this.state.player;
     if (!again && !this.sendingMoves && this.moves.length === 0 && p.at[0] === at[0] && p.at[1] === at[1]) return;
     const tile: Tile = [at[0], at[1]];
     this.moves.push(gait === 'walk' ? { kind: 'move', at: tile, tick: this.tick } : { kind: 'move', at: tile, tick: this.tick, gait });
-    if (this.moves.length >= MOVE_BATCH) void this.flushMoves().catch(() => undefined);
+    if (immediate || this.moves.length >= MOVE_BATCH) void this.flushMoves().catch(() => undefined);
   }
 
   /**

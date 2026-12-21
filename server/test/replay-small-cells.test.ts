@@ -18,6 +18,7 @@ import type { IncomingMessage, Server } from 'node:http';
 
 import {
   KERNEL_VERSION,
+  FLAME_TOUCH_KERNEL,
   SMALL_CELLS_KERNEL,
   type Action,
   type Bundle,
@@ -380,7 +381,7 @@ describe('a content release after the crossing', () => {
   test('the same content tag with an ordinary kernel (none across a break) writes no row for the account', async () => {
     const account = await oldAccount(bundle.tag);
     const state = structuredClone(account.store.record.state);
-    state.kernel = SMALL_CELLS_KERNEL;
+    state.kernel = FLAME_TOUCH_KERNEL; // the last break listed: nothing lies between it and the running kernel
     account.store.record = { ...account.store.record, state };
     const version = account.store.record.version;
     const read = await fetch(`${account.base}/state`, { headers: { authorization: 'Bearer test' } });
@@ -421,8 +422,8 @@ describe('a content release after the crossing', () => {
 });
 
 describe('the list of kernels a replay cannot cross', () => {
-  test('today it holds one entry, 0.53.0, and a save is written as a crossing only when it was before an entry the running kernel has reached', () => {
-    expect(REPLAY_BREAKS).toEqual([SMALL_CELLS_KERNEL]);
+  test('today it holds two entries, 0.53.0 and 0.54.0, and a save is written as a crossing only when it was before an entry the running kernel has reached', () => {
+    expect(REPLAY_BREAKS).toEqual([SMALL_CELLS_KERNEL, FLAME_TOUCH_KERNEL]);
     expect(crossesReplayBreak('0.52.0', KERNEL_VERSION)).toBe(true);
     expect(crossesReplayBreak('0.40.3', KERNEL_VERSION)).toBe(true);
     expect(crossesReplayBreak(undefined, KERNEL_VERSION)).toBe(true);
@@ -432,7 +433,7 @@ describe('the list of kernels a replay cannot cross', () => {
   });
 
   test('a later entry adds a crossing of its own: 0.53.0 to 0.54.0 is one once 0.54.0 is listed, and 0.52.0 straight to 0.54.0 is one either way', () => {
-    expect(crossesReplayBreak('0.53.0', '0.54.0')).toBe(false);
+    expect(crossesReplayBreak('0.53.0', '0.54.0')).toBe(true);
     const listed = [SMALL_CELLS_KERNEL, '0.54.0'];
     expect(crossesReplayBreak('0.53.0', '0.54.0', listed)).toBe(true);
     expect(crossesReplayBreak('0.52.0', '0.54.0', listed)).toBe(true);

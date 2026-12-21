@@ -335,7 +335,9 @@ The demo has no combat (G35); its danger is the hour, and what the player eats.
   The town and all ground at danger level 0 are safe at every hour, and a camp
   is safe while its fire burns, another player's only for a guest whose stay
   its owner approved: any of these is a safe place, or a safe area,
-  the one thing every rule below means (DECISIONS.md, 10.10). The fire eats
+  the one thing every rule below means (DECISIONS.md, 10.10). The whole camp
+  ring stays safe from hunting hazards. The flame itself can hurt on its own
+  tile (G32, the owner, 07.12). The fire eats
   wood through the night, more the deeper the area and none at danger level 0,
   where the opening's camp stands. Anywhere else outside the town a camp is a
   fire the player builds, no tent: it is a safe place while it burns, it is
@@ -372,6 +374,10 @@ The demo has no combat (G35); its danger is the hour, and what the player eats.
   any, and health lost before the hunt is food's to give back. A hunt that
   ends at dawn, in a fall or at the last bell gives nothing back (DECISIONS.md,
   16.10).
+  Standing on a fire's flame tile takes health gradually until the player
+  steps off or the flame expires into embers. The adjoining tiles, embers and
+  an out fire take none. Skipped time gives no flame exposure. Zero health
+  from a flame follows G33 (the owner, 07.12).
   Nothing drains it by the clock (G28): there is no hunger timer, eating is how
   the player heals, and cooking keeps its purpose. The bar is `player.hp`,
   its top `hp_cap` (DECISIONS.md, 26.10).

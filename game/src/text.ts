@@ -429,6 +429,7 @@ const HURT_TEXT: Readonly<Record<string, string>> = {
   deep_water: 'The deep water dragged at you',
   food: 'That did not agree with you',
   fall: 'You hit the ground hard',
+  fire: 'The flame burns you',
 };
 
 /** The Eat button's label: what a food gives, and what it takes when it hurts. */
