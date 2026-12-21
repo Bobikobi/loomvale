@@ -2496,9 +2496,11 @@ export class PaintedMount {
           on: true,
           flip: (plate as { flipY?: boolean }).flipY ? 1 : 0,
         };
-        meadowUnits.set(plate, entry.mu);
         // the meadow's program is the lit quad's: an unlit ground (`hold=groundflat`) keeps the plain one, and the mask is still read for the blades
-        if (groundLit(this.hold)) im.setRenderNodeRole('BatchHandler', 'BatchHandlerMeadow');
+        if (groundLit(this.hold)) {
+          meadowUnits.set(plate, entry.mu);
+          im.setRenderNodeRole('BatchHandler', 'BatchHandlerMeadow');
+        }
       }))
       .catch((e: unknown) => console.warn(`painted: ${file} did not load (${String(e)})`));
   }
