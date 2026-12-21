@@ -134,7 +134,13 @@ const PLAYER_EYE_VERDICT = /^(?:pass|fail|unsure)\b/i;
 /** A skill that lacked an input it needs says so instead of judging: the line is accepted, and always warned on, because it is no pass. */
 const NOT_ASSESSED = /^not assessed\b/i;
 
+/** The reason a NOT ASSESSED line must carry: words after a colon, not the skill's own `<what is missing>`. */
+const NOT_ASSESSED_REASON = /^not assessed:[ \t]*(?!<)[^\s<]/i;
+
 function notAssessed(label: string, value: string, skill: string): string {
+  if (!NOT_ASSESSED_REASON.test(value)) {
+    return `The body says "${label}: ${value}" without what was missing. Write "${label}: NOT ASSESSED: <what is missing>" with the input the ${skill} skill lacked, or run the skill and give its verdict.`;
+  }
   return `The body says "${label}: ${value}": the ${skill} skill did not judge this change, and that is not a pass. Give it what is missing, run it again and replace the line before this lands. (A notice: it does not fail the check.)`;
 }
 
@@ -217,7 +223,7 @@ export function decide(changes: readonly Change[], body: string, context: Review
     } else if (NONE.test(review)) {
       problems.push(`The body says "Quest review: ${review}", but this pull request changes ${list.length} quest file${list.length === 1 ? '' : 's'}. Run the quest-designer skill and give its verdict.`);
     } else if (NOT_ASSESSED.test(review)) {
-      warnings.push(notAssessed('Quest review', review, 'quest-designer'));
+      (NOT_ASSESSED_REASON.test(review) ? warnings : problems).push(notAssessed('Quest review', review, 'quest-designer'));
     }
   }
 
@@ -230,7 +236,7 @@ export function decide(changes: readonly Change[], body: string, context: Review
     } else if (NONE.test(story)) {
       problems.push(`The body says "Story review: ${story}", but this pull request changes ${stories.length} story file${stories.length === 1 ? '' : 's'}. Run the story-keeper skill and give its verdict.`);
     } else if (NOT_ASSESSED.test(story)) {
-      warnings.push(notAssessed('Story review', story, 'story-keeper'));
+      (NOT_ASSESSED_REASON.test(story) ? warnings : problems).push(notAssessed('Story review', story, 'story-keeper'));
     }
   }
 

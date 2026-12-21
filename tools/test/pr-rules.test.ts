@@ -67,6 +67,13 @@ describe('a review that could not judge', () => {
     expect(verdict.warnings).toHaveLength(1);
     expect(verdict.warnings[0]).toMatch(/did not judge this change, and that is not a pass/);
   });
+  it.each(['NOT ASSESSED', 'NOT ASSESSED:', 'NOT ASSESSED: <what is missing>'])('"%s" names no reason: it fails the quest and story lines, and stays a warning for the player eye', (line) => {
+    expect(decide([quest], `Quest review: ${line}\n${story}`).problems[0]).toMatch(/without what was missing/);
+    expect(decide([quest], `Quest review: fine\nStory review: ${line}\n${tree}`).problems[0]).toMatch(/without what was missing/);
+    const eye = decide([lift], `Player eye: ${line}\n${tree}`);
+    expect(eye.problems).toEqual([]);
+    expect(eye.warnings[0]).toMatch(/without what was missing/);
+  });
   it('says nothing when the line is not owed', () => {
     expect(decide([docs], `Quest review: NOT ASSESSED: x\nStory review: NOT ASSESSED: x\nPlayer eye: NOT ASSESSED: x\n${tree}`).warnings).toEqual([]);
   });
