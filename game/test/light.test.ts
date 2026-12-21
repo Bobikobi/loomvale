@@ -3,7 +3,7 @@ import { join } from 'node:path';
 import { describe, expect, test } from 'vitest';
 
 import {
-  BODY_NIGHT, bodyNightLift, DUSK, HEAD_GLOW, headGlowEnd, headGlowPct, HOLE, LIGHT_POOL, NIGHT, POOL_DITHER, POOL_RADIUS, POOL_STEPS, READ, bankAt, bodyLight, bodyStep, cloudAt, cutAt, cutKeep, dappleAt, duskAt, frameAlpha, frameAt, hourAt,
+  BODY_NIGHT, bodyMean, bodyNightLift, CASTER_LIGHT, DUSK, HEAD_GLOW, headGlowEnd, headGlowPct, HOLE, LIGHT_POOL, NIGHT, POOL_DITHER, POOL_RADIUS, POOL_STEPS, READ, bankAt, bodyLight, bodyStep, cloudAt, cutAt, cutKeep, dappleAt, duskAt, frameAlpha, frameAt, hourAt,
   lampPoolWeight, litSide, lumaOf, nightAt, poolAt, poolColour, poolDisc, poolStep, poolSun, readableAlpha, shadeAt, shaftAt, tableOf, washAt, warmth,
   PAINTED_POOL,
   NIGHT_LAYERS,
@@ -788,5 +788,10 @@ describe('a body in the dark is brighter than its ground by one named number (BO
     expect(bodyNightLift()).toBe(1);
     expect(BODY_NIGHT.lift).toBe(1.3);
     expect(bodyNightLift({ ...BODY_NIGHT, on: true })).toBe(1.3);
+  });
+  test('a body\'s mean is CASTER_LIGHT.mean of the pool\'s plain level, times the lift when it is on', () => {
+    expect(bodyMean()).toBe(CASTER_LIGHT.mean);
+    expect(CASTER_LIGHT.mean).toBe(0.5);
+    expect(CASTER_LIGHT.high).toBe(1.5);
   });
 });

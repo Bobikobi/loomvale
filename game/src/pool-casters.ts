@@ -11,7 +11,7 @@ import { type CastBox, FALLOFF, type Sun, bandOf, maskOfAlpha, shadowOf } from '
 import type { GradeTop } from './grade-shader';
 import { SHARE_STEPS, composeShadows } from './her-shadow';
 import { SQUASH } from './ring';
-import { CASTER_LIGHT, FLAME_LEVELS, GLASS, type Hand, OWN_LIGHT, PAINTED_LIGHTS, type PaintedLightKind, lampOf, lightDepth, lightNow, noonBound, poolGain, poolSmoothLevel, poolTexelValue } from './light';
+import { CASTER_LIGHT, FLAME_LEVELS, bodyMean, GLASS, type Hand, OWN_LIGHT, PAINTED_LIGHTS, type PaintedLightKind, lampOf, lightDepth, lightNow, noonBound, poolGain, poolSmoothLevel, poolTexelValue } from './light';
 import { type SheetColours, coloursOf } from './sheet-colours';
 
 export { type SheetColours, coloursOf, coloursSteps } from './sheet-colours';
@@ -784,7 +784,7 @@ export function lightBody(r: CasterRaster, lights: readonly ReadyLight[], into?:
   }
   // a body's mean takes `mean` (CASTER_LIGHT) of the plain levels: 1 holds it to the ground's pool as develop's did
   if (sumShare > 1e-6) {
-    const f = (sumTop / sumShare) * CASTER_LIGHT.mean;
+    const f = (sumTop / sumShare) * bodyMean();
     if (Math.abs(f - 1) > 1e-9) for (let k = 0; k < size; k++) if (r.mask[k]) share[k] = share[k]! * f;
   }
   return { share, levels, n };

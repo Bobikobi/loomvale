@@ -5,7 +5,7 @@
  * GPU, about 4-5 ms a body), so the pool takes it only under `hold=gpubody` (DECISIONS 2026-12-18); the speed comes when it draws in the game's own context with no
  * readback. The CPU fill stays the oracle (`compareTexels`, the browser test e2e/gpu-parity.ts) and the fallback (no WebGL2, no float targets, a lost context, a failed check).
  */
-import { CASTER_LIGHT, GLASS } from './light';
+import { CASTER_LIGHT, GLASS, bodyMean } from './light';
 import type { CasterRaster, CasterView, ReadyLight, SheetMaps } from './pool-casters';
 import { KNEE, glowTexel } from './pool-casters';
 import { SQUASH } from './ring';
@@ -628,7 +628,7 @@ export class GpuBodyLight {
       gl.uniform3f(this.loc(m, 'uBase'), base[0]!, base[1]!, base[2]!);
       gl.uniform1f(this.loc(m, 'uPasses'), passes);
       gl.uniform4f(this.loc(m, 'uT'), T.relief, T.gain, T.low, T.high);
-      gl.uniform1f(this.loc(m, 'uMean'), T.mean);
+      gl.uniform1f(this.loc(m, 'uMean'), bodyMean());
       gl.uniform2f(this.loc(m, 'uFo'), T.foLow, T.foHigh);
       gl.uniform1i(this.loc(m, 'uGOn'), grade ? 1 : 0);
       if (grade) {

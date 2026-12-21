@@ -218,6 +218,11 @@ export function bodyNightLift(n: { on: boolean; lift: number } = BODY_NIGHT): nu
   return n.on ? n.lift : 1;
 }
 
+/** The share of the pool's plain level a body's mean takes: CASTER_LIGHT.mean, times BODY_NIGHT's lift when that is on (light.ts, pool-casters.ts lightBody, gpu-body-light.ts uMean). */
+export function bodyMean(): number {
+  return CASTER_LIGHT.mean * bodyNightLift();
+}
+
 /**
  * How a light lights its own body (a lamp its post and frame; the owner 13.12 23:0x: it lights its own body as it lights the others, within sensible bounds): its level there
  * falls off from the flame, not from the pool's centre at the foot, as the smooth level over `reach` x the flame's height, so the head is lit and the foot takes none of it.

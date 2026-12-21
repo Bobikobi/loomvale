@@ -5,7 +5,7 @@ import { describe, expect, test } from 'vitest';
 import { gradeAt, gradeTop, gradeTopOf } from '../src/grade-shader';
 import lightTables from '../src/painted-light.json';
 
-import { CASTER_LIGHT, FLAME_LEVELS, PAINTED_LIGHTS, PAINTED_POOL, flameLevel, lightNow, paintedPoolTexel, poolRadiusArt, poolSmoothLevel, poolTexelValue } from '../src/light';
+import { CASTER_LIGHT, FLAME_LEVELS, bodyMean, PAINTED_LIGHTS, PAINTED_POOL, flameLevel, lightNow, paintedPoolTexel, poolRadiusArt, poolSmoothLevel, poolTexelValue } from '../src/light';
 import { join } from 'node:path';
 
 import { CONTENT_DIR } from '../../tools/src/load';
@@ -305,7 +305,7 @@ describe('a long body close to a light keeps the pool\'s light on the whole (#12
   };
   for (const [where, fire] of Object.entries(fires)) {
     test(`with the light ${where}, its mean share is CASTER_LIGHT.mean of the mean pool level under it, within 1%`, () => {
-      expect(Math.abs(means(fire).kept - (CASTER_LIGHT.mean - 1))).toBeLessThan(0.01);
+      expect(Math.abs(means(fire).kept - (bodyMean() - 1))).toBeLessThan(0.01);
     });
   }
   test('the scale only moves the whole: the side facing the light stays brighter than the side facing away', () => {
