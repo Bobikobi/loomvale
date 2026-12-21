@@ -1493,6 +1493,13 @@
    "by": "gate",
    "label": "feat-figure-moves/figure-moves/set/human/run-left fails gate a and gate c",
    "score": 4
+  },
+  {
+   "id": "gate:feat-townsfolk/keep-21.12-cut-t1/ketil/walk-back-back-t1cut",
+   "row": null,
+   "by": "gate",
+   "label": "feat-townsfolk/keep-21.12-cut-t1/ketil/walk-back-back-t1cut fails gate e",
+   "score": 1.016
   }
  ],
  "blind_spots": [
