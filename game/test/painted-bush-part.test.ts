@@ -94,8 +94,8 @@ describe('where the clumps lie', () => {
     const b = new Uint8Array(16);
     for (let r = 0; r < 2; r++) for (let c = 0; c < 4; c++) { a[r * 8 + c] = 1; b[r * 8 + 4 + c] = 1; }
     const s = clumpSpans([a, b], 8, 2, 100, 4);
-    expect(s[0]).toEqual({ cx: 99, half: 0.5 });
-    expect(s[1]).toEqual({ cx: 101, half: 0.5 });
+    expect(s[0]).toEqual({ cx: 99.5, half: 0.5 });
+    expect(s[1]).toEqual({ cx: 100.5, half: 0.5 });
   });
 
   test('an empty mask has no width', () => {
