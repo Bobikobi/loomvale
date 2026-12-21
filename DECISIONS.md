@@ -7407,9 +7407,9 @@ The map on the wall of Maru's room opens to a line. The line is data on `npc.hom
 **Retry when:** a home needs several lines (one per piece): then a list keyed by piece, not more fields. Model: claude-sonnet-5-5. Link: this pull request.
 
 ## 2026-12-22 ✅ No node stands behind a painted crown: the hidden nodes are moved and `pnpm check` holds it (public #1553)
-- **Found:** a survey of the painted valley (68 nodes, 21.12) read 21 with their middle under a painted piece drawn in front: grove mushrooms, wild herbs, fallen logs and their rain mushrooms, one heap of stones, one windfall berry.
-- **What:** their slots move to tiles no crown covers. Berry bushes and wild herbs now stand on single slots (`place.scatter`), because a node area picks tiles by a checkerboard and knows no crown; each kind keeps its number of nodes. `tools/src/node-crowns.ts` makes a node behind a crown an error, the ones a reaction makes appear too.
-- **Left as they are:** the oak on 1,13 (taller than a tile, it shows over the bush before it) and the rain mushrooms of the log on 17,10 (they ask for grove ground and the log stands on meadow, so they never come up).
-- **Why a file of crowns:** the scene is a store file that CI's check does not fetch, and a rule that is silent there guards nothing. `valley-v1.crowns.json` carries the scene's checksum, so a new scene without `pnpm painted:crowns` fails.
-- **Retry when:** a node must stand in a dense wood: the rule takes a crown's whole picture box, its clear corners too, and could read the picture's own pixels instead.
-- Model: Claude Opus 5.6 (the fix desk).
+- **Found:** a survey of the painted valley (68 nodes, 21.12) read 21 with their middle under a painted piece drawn in front.
+- **What:** their slots move to tiles no crown covers; each kind keeps its number of nodes. `tools/src/node-crowns.ts` makes a node behind a crown an error, the ones a reaction makes appear too.
+- **Left:** the oak on 1,13 shows over the bush before it; the rain mushrooms of the log on 17,10 never come up (no grove ground).
+- **Why a crowns file:** CI's check does not fetch the scene. `valley-v1.crowns.json` carries the scene's checksum: a new scene without `pnpm painted:crowns` fails.
+- **Retry when:** a node must stand in a dense wood: read the picture's pixels, not its box.
+- Model: Claude Opus 5.6.

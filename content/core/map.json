@@ -2719,10 +2719,10 @@
         "id": "core/forest-mushrooms",
         "kind": "resource",
         "tag": "ruin",
-        "x": 17,
+        "x": 18,
         "y": 24,
-        "w": 3,
-        "h": 2
+        "w": 2,
+        "h": 3
       },
       {
         "id": "core/lone-mushrooms-1",
@@ -2782,7 +2782,7 @@
         "id": "core/lone-mushrooms-7",
         "kind": "resource",
         "tag": "ruin",
-        "x": 15,
+        "x": 11,
         "y": 25,
         "w": 1,
         "h": 1
