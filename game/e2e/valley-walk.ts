@@ -3,7 +3,7 @@
  * viewport and a desktop one, against a local build or a deployed page, best of N. It MEASURES; it is not a gate (it is slow, and a
  * headless browser on software GL inflates ordinary frames, so only the freezes compare between builds). Not part of CI's e2e.
  *
- *   [E2E_GPU=1] pnpm perf:valley [--runs 2] [--url https://loomvale.vercel.app/play/] [--viewport phone|desktop|all] [--secs 40] [--cpu 4]
+ *   E2E_GPU=1|E2E_SOFT=1 pnpm perf:valley [--runs 2] [--url https://loomvale.vercel.app/play/] [--viewport phone|desktop|all] [--secs 40] [--cpu 4]
  *                    [--preset auto|low|medium|high[,..]] [--counters on|off] [--sky clear|rain|fog] [--reduced] [--query '&k=v'] [--dist game/dist] [--out dir] [--label name]
  *
  * --preset writes the player's quality setting before the page loads (a headless browser is never "mid" for Auto, so Auto is high there; `medium` is what

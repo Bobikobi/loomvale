@@ -148,7 +148,7 @@ export interface Viewport {
  */
 export function drawFlags(env: Readonly<Record<string, string | undefined>>): string[] {
   if (env.E2E_GPU === '1') return ['--use-gl=angle', '--use-angle=vulkan'];
-  if (env.CI || env.E2E_SOFT === '1') return ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'];
+  if ((env.CI && env.CI !== 'false' && env.CI !== '0') || env.E2E_SOFT === '1') return ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'];
   throw new Error("No browser started: set E2E_GPU=1 to draw on this machine's GPU, or E2E_SOFT=1 to draw in software on its processor (slow, several cores).");
 }
 

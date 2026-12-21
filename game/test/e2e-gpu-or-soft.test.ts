@@ -17,7 +17,7 @@ describe('what draws the page', () => {
     expect(drawFlags({ E2E_SOFT: '1' })).toEqual(SOFT);
   });
   it('is refused outside CI when neither is said, in one line that names both', () => {
-    for (const env of [{}, { E2E_GPU: '0' }, { E2E_GPU: '', CI: '' }]) expect(() => drawFlags(env)).toThrow(/^No browser started: set E2E_GPU=1 [^\n]* or E2E_SOFT=1 [^\n]*$/);
+    for (const env of [{}, { E2E_GPU: '0' }, { E2E_GPU: '', CI: '' }, { CI: 'false' }, { CI: '0' }]) expect(() => drawFlags(env)).toThrow(/^No browser started: set E2E_GPU=1 [^\n]* or E2E_SOFT=1 [^\n]*$/);
   });
   it('is asked before Chrome is looked for or started', async () => {
     for (const k of ['CI', 'E2E_GPU', 'E2E_SOFT']) vi.stubEnv(k, '');
