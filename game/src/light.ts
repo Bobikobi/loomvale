@@ -207,11 +207,11 @@ export const CASTER_LIGHT = { heldHigh: Math.round(30 * BODY_ART_PX), heldAhead:
 /**
  * How much brighter a body is than the ground under it in the dark, by name (the manager's ruling of 20.12 evening, under the owner's word on Maru by the lamp). A body away
  * from every light shows its drawing at the ground's night light times `lift`, the share of the night light the ground gets, so the night stays readable (DECISIONS 2026-10-30)
- * by a number someone chose, not by an accident of how a sprite is drawn (a face floor of 60 luma has no written source: the owner judges the size). Off by default (`on: false`, the lift is 1)
- * while its value is OPEN: the owner judges 1.3 on three paused stills at 22:00 (A as today, B the true night base with no lift, C with this lift). A lamp adds its own light to a
+ * by a number someone chose, not by an accident of how a sprite is drawn (a face floor of 60 luma has no written source: the owner judges the size). On since the owner's pick of 21.12 17:43 on the hub card
+ * body-night-light-1221 (C': a soft edge and a faint lit body; he saw little difference, so it is chosen for its form). The size 1.3 stays the owner's to judge on a still. A lamp adds its own light to a
  * body once, as it adds it to the ground, over the body's lifted night light. Drawn by a body's twin (body-twins.ts: an additive copy of the person at `lift` - 1 of its own light, so a body in no pool is lifted too); a body in a pool takes the lamp's light over it once (`bodyMean`).
  */
-export const BODY_NIGHT = { on: false, lift: 1.3 } as const;
+export const BODY_NIGHT = { on: true, lift: 1.3 } as const;
 
 /** The factor a body's night light takes over the ground's (BODY_NIGHT): its `lift` when on, else 1. */
 export function bodyNightLift(n: { on: boolean; lift: number } = BODY_NIGHT): number {

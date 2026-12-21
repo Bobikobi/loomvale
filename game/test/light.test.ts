@@ -783,9 +783,10 @@ describe('the held light\'s pool does not bob while she walks (track #1204, the 
 });
 
 describe('a body in the dark is brighter than its ground by one named number (BODY_NIGHT, the manager\'s ruling of 20.12)', () => {
-  test('it is off by default, and 1.3 when on; its value is the owner\'s (OPEN)', () => {
-    expect(BODY_NIGHT.on).toBe(false);
-    expect(bodyNightLift()).toBe(1);
+  test('it is on (the owner\'s pick of 21.12, C\'), 1.3, and 1 when off; the size is the owner\'s', () => {
+    expect(BODY_NIGHT.on).toBe(true);
+    expect(bodyNightLift()).toBe(1.3);
+    expect(bodyNightLift({ ...BODY_NIGHT, on: false })).toBe(1);
     expect(BODY_NIGHT.lift).toBe(1.3);
     expect(bodyNightLift({ ...BODY_NIGHT, on: true })).toBe(1.3);
   });
@@ -793,7 +794,9 @@ describe('a body in the dark is brighter than its ground by one named number (BO
     const noon = [0.9043, 0.8754, 0.838];
     const dark = [0.27, 0.27, 0.34];
     const on = { ...BODY_NIGHT, on: true };
-    expect(twinLift(1, dark, noon)).toBe(1);
+    const off = { ...BODY_NIGHT, on: false };
+    expect(twinLift(1, dark, noon, off)).toBe(1);
+    expect(twinLift(1, dark, noon)).toBe(1.3);
     expect(twinLift(1, dark, noon, on)).toBe(1.3);
     expect(twinLift(0, dark, noon, on)).toBe(1);
     expect(twinLift(0.5, dark, noon, on)).toBe(1.15);
