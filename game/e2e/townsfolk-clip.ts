@@ -128,7 +128,7 @@ try {
   }
   writeFileSync(join(out, 'take.json'), JSON.stringify({ fps: FPS, dt, renderer: rend, stands, frames: n, rows }));
   // the render meta for clip:gate: no body walks in this take; the camera and the scale are the game's own numbers (ring.ts SQUASH, object-sizes.ts townPersonFactor), not typed
-  writeFileSync(join(out, 'meta.json'), JSON.stringify({ body: 'none', fixed_subjects: PEOPLE.slice(0, 1).map(([who]) => ({ name: who.toLowerCase(), x: feet[0], y: feet[1] })), elev_deg: (Math.asin(SQUASH) * 180) / Math.PI, art_px_scale: 1 /* the kit's native sheets (KIT_ART_PX); a person's factor is a fit on top */, compare: 'today: the elder and the trader as stills with a breath and a blink', view: 'front' }, null, 1));
+  writeFileSync(join(out, 'meta.json'), JSON.stringify({ body: 'none', fixed_subjects: PEOPLE.slice(0, 1).map(([who]) => ({ name: who.toLowerCase(), x: feet[0], y: feet[1] })), elev_deg: (Math.asin(SQUASH) * 180) / Math.PI, art_px_scale: 1 /* the kit's native sheets (KIT_ART_PX); a person's factor is a fit on top */, compare: 'today: the elder as a still with a breath and a blink', view: 'front' }, null, 1));
   try { execFileSync('ffmpeg', ['-y', '-loglevel', 'error', '-framerate', String(FPS), '-i', join(out, 'frames', '%05d.jpg'), '-c:v', 'libx264', '-pix_fmt', 'yuv420p', '-crf', '14', join(out, 'clip.mp4')]); } catch (e) { console.log('ffmpeg failed', String(e).slice(0, 200)); }
   console.log('done', n, 'frames', 'errors', JSON.stringify(page.errors.slice(0, 5)));
 } finally { await browser.close(); server.close(); }
