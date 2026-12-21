@@ -180,7 +180,7 @@ export function planTakes(tasks: readonly TaskView[], nowMs: number): Note[] {
   for (const c of pending) {
     let same = replied.get(`${c.issue}:${key(c.login)}`);
     // a fresh comment is never folded into a note that said an old one takes nothing: it is judged on its own
-    if (same && late.has(same) && clockOf({ issue: c.issue, comment: c.id, login: c.login, at: c.at }, { activity: null }, nowMs).state !== 'expired') same = undefined;
+    if (same && late.has(same) && clockOf({ at: c.at }, { activity: null }, nowMs).state !== 'expired') same = undefined;
     if (same) {
       // a note stays small: past this many the rest wait for the next run (which answers them in a note of their own)
       if ((covered.get(same) ?? 1) < MAX_COVERED) {
