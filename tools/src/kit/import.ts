@@ -129,6 +129,9 @@ const OPENING_SHARE = 0.9;
  */
 const KEY_GAP_SHARE = 0.005;
 
+/** The share of such a gap that must be the key itself, within the tight distance: a small pink part of the drawing has none of it. */
+const KEY_GAP_CORE = 0.25;
+
 /**
  * A glow: a smooth patch the model painted on the background (a light wedge, a halo). Its colour is far from the
  * background's, so the key does not take it, but it opens onto the background with no outline between. It is
@@ -389,7 +392,9 @@ function initialMask(image: ImageData, background: readonly [number, number, num
     for (let at = 0; at < size; at += 1) if (kind[queue[at] ?? 0] === 2) itself += 1;
     // a small gap is mostly its own blended rim, so little of it is the key within the tight distance. On a key-coloured ground (what
     // `kit:gen` draws on) such a gap is the same opening, not a violet patch of drawing; a patch the drawing means is larger
-    const smallKeyGap = isKey(background[0], background[1], background[2]) && size <= count * KEY_GAP_SHARE;
+    const smallKeyGap = isKey(background[0], background[1], background[2])
+      && size <= count * KEY_GAP_SHARE
+      && itself >= size * KEY_GAP_CORE;
     if (itself < size * OPENING_SHARE && !smallKeyGap) continue;
     for (let at = 0; at < size; at += 1) cleared[queue[at] ?? 0] = 1;
   }
