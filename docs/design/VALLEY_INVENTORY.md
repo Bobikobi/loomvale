@@ -577,7 +577,7 @@ Taken under a painted base: the painting covers every tile, so the ground's tile
 | core/mushroom-skewer | item | carried | rich | made; core/base-kit:items/mushroom-skewer | content/core/recipes/mushroom-skewer.json |
 | core/old-coin | item | carried | rich | dug, searched; core/base-kit:items/old-coin | content/core/treasures/ruins-gate.json |
 | core/pottery-shard | item | carried | rich | dug, searched; core/base-kit:items/pottery-shard | content/core/treasures/ruins-gate.json |
-| core/reed | item | carried | rich | gathered; core/base-kit:items/reed | content/core/resources/reed-bank.json |
+| core/reed | item | carried | rich | gathered, searched; core/base-kit:items/reed | content/core/resources/reed-bank.json |
 | core/reed-basket | item | carried | rich | made, quest reward; core/base-kit:items/basket | content/core/recipes/reed-basket.json |
 | core/reed-coat-scrap | item | carried | rich | dug; core/base-kit:items/stew-scrap | content/core/treasures/ruins-deep.json |
 | core/reed-cord | item | carried | rich | made; core/base-kit:items/reed-cord | content/core/recipes/reed-cord.json |
