@@ -256,6 +256,19 @@ body {
   margin: 0 auto;
 }
 
+/* the files did not come: the line and its button take the bar's place, and over the title they can be pressed */
+.loading.failed .actions {
+  justify-content: center;
+}
+
+.loading.behind.failed {
+  width: max-content;
+  margin: 0 auto;
+  padding: 8px 16px;
+  background: var(--ink);
+  pointer-events: auto;
+}
+
 .title-screen {
   position: fixed;
   inset: 0;

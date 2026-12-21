@@ -1,6 +1,7 @@
 /** Boot: the bundle, the controls, the page UI, then the Phaser game. */
 import type { Bundle } from '@game/kernel';
 import { app } from './app';
+import { loadThenStart } from './boot-load';
 import raw from './generated/bundle.json';
 import { sound } from './audio';
 import { RICH } from './config';
@@ -50,12 +51,15 @@ requestAnimationFrame(() =>
   requestAnimationFrame(() =>
     setTimeout(
       () =>
-        void mountTrial()
-          .then(async () => {
+        void loadThenStart(
+          async () => {
+            await mountTrial();
             app.kitAtlas = await atlas;
-          })
-          .then(() => import('./game'))
-          .then((m) => m.startGame(perf, query)),
+            const { startGame } = await import('./game');
+            return () => startGame(perf, query);
+          },
+          () => app.ui.loadFailed(),
+        ),
       0,
     ),
   ),

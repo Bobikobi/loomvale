@@ -6335,16 +6335,20 @@ export async function mountPainted(raw: Bundle, search: string): Promise<Painted
     if (!res.ok) throw new Error(`painted: ${base}/${name} answered ${res.status}`);
     return (await res.json()) as V;
   };
+  // a land with no such file answers 404; any other failure says what it costs, or the lamps would go out with no word
+  const sideFile = <V = unknown>(name: string, lost: string): Promise<V | undefined> =>
+    read<V>(name).catch((e: unknown) => {
+      if (!String(e).endsWith('answered 404')) console.warn(`painted: ${name} did not load, ${lost} (${String(e)})`);
+      return undefined;
+    });
   // the small side files at once: each is a round trip, 170 ms on a phone's 4G
-  const occ = q.has('noocc') ? Promise.resolve(undefined) : read<Occluders>('occluders.json').catch(() => undefined);
-  const footings = q.has('noocc') ? Promise.resolve(undefined) : read<Footings>('footings.json').catch(() => undefined);
-  const rests = read<unknown>('rests.json').catch(() => undefined);
+  const occ = q.has('noocc') ? Promise.resolve(undefined) : sideFile<Occluders>('occluders.json', 'nothing covers who stands behind a wall');
+  const footings = q.has('noocc') ? Promise.resolve(undefined) : sideFile<Footings>('footings.json', 'every figure is drawn whole');
+  const rests = sideFile('rests.json', 'every piece stands');
   const blocks = read<BlocksFile>('blocks.json').catch((e: unknown) => {
       if (!String(e).includes('404')) console.warn('painted blocks.json not read; fences will not stop her', e);
       return undefined;
     });
-  // a land with no such file answers 404; any other failure says what it costs, or the lamps would go out with no word
-  const sideFile = (name: string, lost: string): Promise<unknown> => read<unknown>(name).catch((e: unknown) => void (String(e).endsWith('answered 404') || console.warn(`painted: ${name} did not load, ${lost} (${String(e)})`)));
   const stand = sideFile('stand.json', 'houses cover by their one foot row');
   const walls = sideFile('walls.json', 'the walls are drawn a whole unit at a time');
   // the painted lamps and panes come from these three

@@ -14,6 +14,8 @@ export const EARLY_AT_ONCE = 2;
 
 export class EarlyImages<B, I> {
   private readonly done = new Map<string, Promise<I>>();
+  /** the keys whose fetch or decode failed, with their file: the next `get` asks for it again */
+  private readonly failed = new Map<string, string>();
   private readonly queue: { key: string; url: string; resolve: (i: I) => void; reject: (e: unknown) => void }[] = [];
   private running = 0;
   constructor(
@@ -43,8 +45,14 @@ export class EarlyImages<B, I> {
     return [...this.done.keys()];
   }
 
-  /** The decoded picture of a key asked for, or undefined if it was never asked. */
+  /** The decoded picture of a key asked for, or undefined if it was never asked. One that failed is fetched again here, or the first failure would stand for good (public #1672). */
   get(key: string): Promise<I> | undefined {
+    const url = this.failed.get(key);
+    if (url !== undefined) {
+      this.failed.delete(key);
+      this.done.delete(key);
+      this.want([{ key, url }]);
+    }
     return this.done.get(key);
   }
 
@@ -55,7 +63,10 @@ export class EarlyImages<B, I> {
       this.port
         .fetch(job.url)
         .then((b) => this.port.decode(b))
-        .then(job.resolve, job.reject)
+        .then(job.resolve, (e: unknown) => {
+          this.failed.set(job.key, job.url);
+          job.reject(e);
+        })
         .finally(() => {
           this.running--;
           this.pump();
