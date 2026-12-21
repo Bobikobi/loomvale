@@ -7408,9 +7408,8 @@ The map on the wall of Maru's room opens to a line. The line is data on `npc.hom
 
 ## 2026-12-22 ✅ No node stands behind a painted crown: the hidden nodes are moved and `pnpm check` holds it (public #1553)
 - **Found:** 21 of 68 nodes had their middle under a painted piece drawn in front.
-- **What:** their slots move to clear tiles; each kind keeps its number. `tools/src/node-crowns.ts` makes a node behind a crown an error, those a reaction makes appear too.
-- **Old logs:** a moved node broke the replay of an opening that gathered on its old tile ("too far away"). `map.moved_nodes` lists the old tiles: a logged gather plays there, a live one is refused.
-- **Left:** the oak on 1,13 shows over the bush before it; the rain mushrooms of the log on 17,10 never come up.
+- **What:** their slots move to clear tiles; each kind keeps its number. `tools/src/node-crowns.ts` makes a node behind a crown an error.
+- **Old logs:** a moved node broke the replay of an opening that gathered on its old tile. `map.moved_nodes` lists the old tiles: a logged gather plays there, a live one is refused.
 - **Why a crowns file:** CI does not fetch the scene. `valley-v1.crowns.json` carries its checksum: a new scene without `pnpm painted:crowns` fails.
 - **Retry when:** a node must stand in a dense wood: read the pixels, not the box.
 - Model: Claude Opus 5.6.
