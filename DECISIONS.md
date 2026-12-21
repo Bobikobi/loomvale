@@ -7369,3 +7369,9 @@ The owner approved exact-tile contact on 07.12 at 14:3x. A report settles time i
 - **Why:** measured; the model's reason is a hypothesis.
 - **Sped (21.12, measured):** the six left-view takes sped by dropping frames to a 0.52 s cycle (NF21SKSLL1-3, NF21ELSLL1-3) keep about 4 steps a second, but the planted foot sweeps only 0.15-0.21 H a step where the slow walk at 2.46 H/s needs about 0.6 H: in the game the feet would skate about 70%; head travel 0.011-0.022 H. A code bob would lift the head only, so none is built and no trial sheets are cut.
 - **Retry when:** a prompt route or model draws a cycle under 0.8 s and a planted foot sweeping at least 0.5 H a step in a test take. Model: Sonnet 5.5. Link: drafts NF21SKSLL1 to NF21ELSLB3.
+
+## 2026-12-21 ✅ Maru stands one tile west of his door's step, so the step is free for his door (public #1521)
+
+His place was the centre of `core/elder-house`, (13, 2): the tile his painted door is drawn at, where a player must stand to use it. The slot now starts at x 11, so he stands at (12, 2) and the step is free; the house tile above it stays solid.
+Result: two opening legs move one step (three-fruits 17 to 18, the coin 55 to 54, re-anchored legs-only under 22.11); the clothing route reads 4.9 / 21.4 / 26.9 passed and 45.7 found, active minutes unchanged. Ten other slot shapes each moved a leg or blocked the approach.
+**Retry when:** a villager's round is built. Model: claude-sonnet-5-5. #1638.
