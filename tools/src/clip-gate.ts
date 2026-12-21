@@ -25,7 +25,8 @@
  * The render meta (a field a check needs and does not find fails it):
  *   body                         a creature's id or name on the map (`core/bank-wolf`, `bank-wolf`, `wolf`), a figure's
  *                                gait (`figure-walk`, `figure-run`, `figure-sneak`, `figure-slow_walk`), or `none` for a
- *                                clip in which no body walks
+ *                                clip in which no body walks. If neither the meta nor `--body` names it, the comparison
+ *                                still requires the measured block for a body clip.
  *   elev_deg, art_px_scale       the render's camera pitch; art pixels per sheet pixel
  *   pace_ms_per_tile             the pace the clip walks at
  *   poses, cycle_ms              the walk cycle
@@ -39,9 +40,10 @@
  *                                outside?: [{ measure, why }] }. today names the in-game version. The measures are steps_per_s,
  *                                bounce_share (head travel / standing height), speed_h_per_s and stride_h (H = standing height).
  *                                Use finite positive numbers. A ref may give null with a reason in missing[measure]. Each measure
- *                                needs two or more numeric refs. Name each departure from their range in outside and say why.
- *                                With body none, a non-empty string (or `--compare`) also works. For a body clip without refs,
- *                                `--no-reference "<why>"` records the reason and still fails the check.
+ *                                needs two or more numeric refs. Values within 1e-9 relative to either bound count as in range.
+ *                                Give an outside reason for each departure from the range. Reasons for in-range measures fail.
+ *                                A non-empty string or `--compare` is only for body none. For a body clip,
+ *                                `--no-reference "<why>"` always records the reason and fails the check.
  *   subject_feet_px[]            { frame, x, y }: the subject's feet point in clip pixels at the sampled frames; every point must lie in the
  *                                middle 60% of the frame (the clip's own size), or the subject walks out of the picture. Absent: the line
  *                                passes as `unchecked` (no recorder writes it yet); `none` and a flight pass as `n/a`. An empty list or a
@@ -465,17 +467,21 @@ export function checkFlight(f: FlightMeta): Check[] {
 }
 
 const COMPARE_BAR = "today's in-game version, labelled refs and at least two finite positive ref values per measure, a reason for each null, and a finite positive value for ours within the range or with a named reason";
+const COMPARE_RANGE_TOLERANCE = 1e-9;
 const nonBlank = (v: unknown): v is string => typeof v === 'string' && v.trim().length > 0;
 const isRecord = (v: unknown): v is Record<string, unknown> => v !== null && typeof v === 'object' && !Array.isArray(v);
 
 export function checkCompare(meta: ClipMeta | undefined, compare: string | undefined, body = meta?.body, noReference?: string): Check {
   const block: unknown = meta?.compare;
   const measured = { id: 'compare', bar: COMPARE_BAR, source: "the owner's order of 2026-12-20" };
+  if (body !== 'none' && nonBlank(noReference)) {
+    return { ...measured, pass: false, value: `not compared: ${noReference.trim()}` };
+  }
+  if (body !== 'none' && (typeof block === 'string' || compare !== undefined)) {
+    return { ...measured, pass: false, value: 'A comparison line no longer counts for a figure or creature. Provide a measured compare block (today, refs, ours).' };
+  }
   if (isRecord(block)) {
     const refs = block.refs;
-    if (body !== 'none' && nonBlank(noReference) && (refs == null || (Array.isArray(refs) && refs.length === 0))) {
-      return { ...measured, pass: false, value: `not compared: ${noReference.trim()}` };
-    }
     const problems: string[] = [];
     if (!nonBlank(block.today)) problems.push('compare.today must name the in-game version');
     if (!Array.isArray(refs) || refs.length < 2) problems.push('compare.refs must contain at least two references');
@@ -513,16 +519,17 @@ export function checkCompare(meta: ClipMeta | undefined, compare: string | undef
         }
       });
       const why = reasons.get(measure);
-      const status = count < 2 || !positive(own) ? null : own >= min && own <= max ? 'in' : why ? 'named' : 'outside';
+      const inRange = positive(own) && own >= min * (1 - COMPARE_RANGE_TOLERANCE) && own <= max * (1 + COMPARE_RANGE_TOLERANCE);
+      const status = count < 2 || !positive(own) ? null : inRange ? 'in' : why ? 'named' : 'outside';
       if (count < 2) problems.push(`${measure} needs at least two numeric references`);
       if (status === 'outside') problems.push(`${measure} is outside the ref range and needs a reason`);
+      if (status === 'in' && why) problems.push(`compare.outside has a stray reason for ${measure}, which is in range`);
       return { measure, ours: positive(own) ? own : null, refs: count === 0 ? null : { min, max }, status, ...(status === 'named' ? { why } : {}) };
     });
     return { ...measured, pass: problems.length === 0, value: { today: block.today, rows, ...(problems.length > 0 ? { problems } : {}) } };
   }
   if (body !== 'none') {
-    const value = nonBlank(noReference) ? `not compared: ${noReference.trim()}` : 'missing measured compare block (today, refs and ours)';
-    return { ...measured, pass: false, value };
+    return { ...measured, pass: false, value: 'missing measured compare block (today, refs and ours)' };
   }
   const said: unknown = compare ?? block;
   const what = nonBlank(said) ? said.trim() : '';

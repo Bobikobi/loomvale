@@ -138,6 +138,32 @@ describe('the measured motion comparison', () => {
     });
   });
 
+  test('uses a relative tolerance at both ends of the range', () => {
+    const compare = comparison();
+    compare.ours.steps_per_s = 3.3 * (1 - 1e-9);
+    compare.ours.stride_h = 0.8 * (1 + 1e-9);
+    expect(judge(compare).pass).toBe(true);
+
+    compare.ours.steps_per_s = 3.3 * (1 - 2e-9);
+    compare.ours.stride_h = 0.8 * (1 + 2e-9);
+    expect(judge(compare)).toMatchObject({ pass: false, value: { problems: [
+      'steps_per_s is outside the ref range and needs a reason',
+      'stride_h is outside the ref range and needs a reason',
+    ] } });
+  });
+
+  test('reports a stray outside reason for a measure within tolerance', () => {
+    const compare = comparison();
+    compare.ours.bounce_share = 0.10 * (1 + 5e-10);
+    compare.outside = [{ measure: 'bounce_share', why: 'The larger rise is deliberate.' }];
+    expect(judge(compare)).toMatchObject({ pass: false, value: {
+      problems: ['compare.outside has a stray reason for bounce_share, which is in range'],
+      rows: expect.arrayContaining([{
+        measure: 'bounce_share', ours: compare.ours.bounce_share, refs: { min: 0.05, max: 0.10 }, status: 'in',
+      }]),
+    } });
+  });
+
   test('one reference is not enough', () => {
     const compare = comparison();
     compare.refs.pop();
@@ -185,9 +211,18 @@ describe('the measured motion comparison', () => {
     expect(judge(compare).pass).toBe(false);
   });
 
-  test.each(['figure-run', 'hare'])('a string on a %s clip fails and names the missing block', (body) => {
-    expect(checkCompare({ body, compare: "today's game" }, undefined)).toMatchObject({ pass: false, value: expect.stringContaining('missing measured compare block') });
-    expect(checkCompare({ body }, "today's game").pass).toBe(false);
+  test.each(['figure-run', 'hare', undefined])('reports why a comparison line fails with body %s', (body) => {
+    const failure = {
+      pass: false,
+      value: 'A comparison line no longer counts for a figure or creature. Provide a measured compare block (today, refs, ours).',
+    };
+    expect(checkCompare({ body, compare: "today's game" }, undefined)).toMatchObject(failure);
+    expect(checkCompare({ body }, "today's game")).toMatchObject(failure);
+    expect(checkCompare({ body, compare: comparison() }, "today's game")).toMatchObject(failure);
+  });
+
+  test('requires a measured block when no body or comparison is supplied', () => {
+    expect(checkCompare(undefined, undefined)).toMatchObject({ pass: false, value: 'missing measured compare block (today, refs and ours)' });
   });
 
   test('a clip with body none can use either comparison form', () => {
@@ -197,10 +232,10 @@ describe('the measured motion comparison', () => {
     expect(checkCompare({ body: 'none', compare: comparison() }, undefined).pass).toBe(true);
   });
 
-  test('--no-reference records why an empty reference list fails', () => {
+  test('--no-reference fails and records why even with a full reference list', () => {
     const meta = { body: 'figure-run', compare: { ...comparison(), refs: [] } };
     expect(checkCompare(meta, undefined, meta.body, ' No suitable footage. ')).toMatchObject({ pass: false, value: 'not compared: No suitable footage.' });
-    expect(checkCompare({ ...meta, compare: comparison() }, undefined, meta.body, 'No suitable footage.').pass).toBe(true);
+    expect(checkCompare({ ...meta, compare: comparison() }, undefined, meta.body, 'No suitable footage.')).toMatchObject({ pass: false, value: 'not compared: No suitable footage.' });
   });
 });
 
@@ -610,7 +645,7 @@ describe.skipIf(!ffmpeg)('on a real clip (skipped when ffmpeg or ffprobe is not 
 
   test('--no-reference leaves a failed comparison in the record for the CLI body', () => {
     const meta = join(dir, 'no-refs.json');
-    writeFileSync(meta, JSON.stringify({ ...wolf(), body: 'none', compare: "today's game", subject_feet_px: [{ frame: 0, x: 80, y: 45 }] }));
+    writeFileSync(meta, JSON.stringify({ ...wolf(), body: 'none', subject_feet_px: [{ frame: 0, x: 80, y: 45 }] }));
     const log = vi.spyOn(console, 'log').mockImplementation(() => undefined);
     try {
       expect(main([clip, '--meta', meta, '--body', 'wolf', '--no-reference', 'No suitable footage.'])).toBe(1);
