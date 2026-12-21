@@ -94,6 +94,48 @@ describe("the valley's stand file", () => {
     expect(Object.keys(raw.pieces).filter((id) => !known.has(id))).toEqual([]);
     expect(parseStands(raw, 'valley-v1')!.pieces).toEqual(raw.pieces);
   });
+
+  // The hut's yard fence (the yard pass, step 1 of the mend): its pixels are part of the house piece 403 (the piece's own px, 201 x 150, its foot row 149), so a body walks behind
+  // and in front of it. A pixel is drawn over a body whose feet are on a row behind the ground row the pixel stands over (the rule at the top of painted-stand.ts).
+  describe("the hut's new yard fence (piece 403)", () => {
+    const st = raw.pieces['a7d128923c96']!;
+    const FOOT = 149;
+    const over = (x: number, y: number, feet: number): boolean => {
+      const g = groundAt(st, FOOT, x, y);
+      return g !== undefined && g > feet;
+    };
+    // pixels of the fence as the piece holds them, each with the row its post (or rail) stands on: post 1 (the westmost) and post 4 (the eastmost), a rail between
+    const cases: [string, number, number, number][] = [
+      ['post 1', 26, 100, 116],
+      ['post 4', 95, 140, 149],
+      ['the rail between posts 2 and 3', 73, 130, 147],
+    ];
+
+    test.each(cases)('%s stands over its own foot row, not over baked ground', (_name, x, y, foot) => {
+      expect(groundAt(st, FOOT, x, y)).toBe(foot);
+    });
+
+    test.each(cases)('%s: a body behind it (feet on a row above its foot) is covered, one in front of it (feet below) is not', (_name, x, y, foot) => {
+      expect(over(x, y, foot - 6)).toBe(true);
+      expect(over(x, y, foot + 6)).toBe(false);
+    });
+
+    // the fence is drawn into the house piece but throws no shade and no contact of its own: its parts say cast false, so on the last row the house's walls reach (132) the columns
+    // of post 2 (x 50-58) and of the rail and posts 3 and 4 (x 70-99) are the fence's, and the house's own pixels there (x 104-107) are not
+    const flagged = (st.parts ?? []).filter((p) => p.cast === false).map((p) => p.box);
+    const covered = (x: number, y: number): boolean => flagged.some((b) => x >= b[0] && x <= b[2] && y >= b[1] && y <= b[3]);
+    test('the fence casts nothing: post 2, the rail, posts 3 and 4 are flagged, the house and the table are not', () => {
+      for (let x = 50; x <= 58; x++) expect(covered(x, 132), `x ${x}`).toBe(true);
+      for (let x = 70; x <= 99; x++) expect(covered(x, 132), `x ${x}`).toBe(true);
+      for (const x of [72, 75, 78]) expect(covered(x, 147), `post 3 foot ${x}`).toBe(true);
+      for (const x of [93, 96, 99]) expect(covered(x, 149), `post 4 foot ${x}`).toBe(true);
+      for (let x = 104; x <= 107; x++) expect(covered(x, 132), `x ${x}`).toBe(false);
+      for (let x = 118; x <= 121; x++) expect(covered(x, 130), `x ${x}`).toBe(false);
+      // the barrel and the table's east leg keep their own shade
+      expect(covered(40, 90)).toBe(false);
+      expect(covered(110, 120)).toBe(false);
+    });
+  });
 });
 
 describe('the row a light on a piece takes', () => {

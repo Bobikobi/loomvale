@@ -7,7 +7,7 @@
  * body (CASTER_LIGHT). The pool (painted-pool.ts) turns the share into each light's colour and lays the caster over its map after the ground's pools, so a body never
  * refills a light's box: only its own rectangle is worked.
  */
-import { FALLOFF, type Sun, bandOf, maskOfAlpha, shadowOf } from './cast';
+import { type CastBox, FALLOFF, type Sun, bandOf, maskOfAlpha, shadowOf } from './cast';
 import type { GradeTop } from './grade-shader';
 import { SHARE_STEPS, composeShadows } from './her-shadow';
 import { SQUASH } from './ring';
@@ -103,6 +103,8 @@ export interface CasterView {
   groundX?: number;
   /** a piece lying on the ground (a fire's ring of stones), not standing up from its feet: up the picture is further north on the ground, and a light stands over it (`shadeOf`) */
   lying?: boolean;
+  /** the boxes (the piece's own px) of its parts that cast no shade and no contact (painted-stand.ts, cast: false): drawn and lit as ever */
+  castless?: readonly CastBox[];
 }
 
 /**
@@ -139,6 +141,8 @@ export interface CasterRaster {
   w: number;
   h: number;
   foot: number;
+  /** the texels of the parts that cast nothing (CasterView.castless), 1 each; undefined when the whole body casts */
+  noCast?: Uint8Array;
   mask: Uint8Array;
   n: Float32Array;
   cx: number;
@@ -197,6 +201,7 @@ export function rasterCaster(v: CasterView, maps: SheetMaps, art: number, ox: nu
   r.h = h;
   r.foot = Math.round((v.footY - oy) * art);
   r.lying = v.lying === true;
+  r.noCast = v.castless?.length ? new Uint8Array(size) : undefined;
   r.mask.fill(0, 0, size);
   const cIdx = maps.colours?.idx;
   const cPal = maps.colours?.pal;
@@ -253,6 +258,7 @@ export function rasterCaster(v: CasterView, maps: SheetMaps, art: number, ox: nu
       const q = (ny * maps.nw + nx) * 4;
       const k = j * w + i;
       r.mask[k] = 1;
+      if (r.noCast && v.castless!.some((b) => px - v.cutX >= b[0] && px - v.cutX <= b[2] && py - v.cutY >= b[1] && py - v.cutY <= b[3])) r.noCast[k] = 1;
       if (r.glow) r.glow[k] = maps.glow![at]!;
       if (r.glass) r.glass[k] = maps.glass![at]!;
       const sx = maps.normal[q]! / 127.5 - 1;
@@ -798,8 +804,14 @@ export function casterLut(gain: readonly number[], steps: number): Uint8Array {
   return lut;
 }
 
+/** A caster's key without its covers (casterKey): its frame, bounds and feet, which are all its raster and its shadow are made from. What stands in front of it comes after. */
+export function keyHead(key: string): string {
+  const i = key.indexOf('+');
+  return i < 0 ? key : key.slice(0, i);
+}
+
 /**
- * Which texture each caster is filled into: the one that held the same caster last time (the same key), else a free one, else a new one. `held` (a texture's last caster's
+ * Which texture each caster is filled into: the one that held the same caster last time (the same key), else the one that held it under other covers (`keyHead`), else a free one, else a new one. `held` (a texture's last caster's
  * key, by texture) is brought up to date. A standing tree keeps its texture when an animal walks into the light before it in the list, so it is not filled again.
  */
 export function casterSlots(keys: readonly string[], held: string[]): number[] {
@@ -813,6 +825,20 @@ export function casterSlots(keys: readonly string[], held: string[]): number[] {
       out[c] = s;
       taken[s] = 1;
     }
+  }
+  // a body whose covers moved keeps its own texture, so its outline and its contact are still there to take back
+  let heads: Map<string, number> | undefined;
+  for (let c = 0; c < keys.length; c++) {
+    if (out[c]! >= 0) continue;
+    if (!heads) {
+      heads = new Map();
+      for (let s = held.length - 1; s >= 0; s--) if (!taken[s]) heads.set(keyHead(held[s]!), s);
+    }
+    const s = heads.get(keyHead(keys[c]!));
+    if (s === undefined || taken[s]) continue;
+    out[c] = s;
+    taken[s] = 1;
+    held[s] = keys[c]!;
   }
   let free = 0;
   for (let c = 0; c < keys.length; c++) {
@@ -943,13 +969,15 @@ export interface ContactFoot {
   low: number;
 }
 
-export function contactFoot(r: Pick<CasterRaster, 'w' | 'h' | 'lying' | 'count'>, mask: Uint8Array): ContactFoot | undefined {
+export function contactFoot(r: Pick<CasterRaster, 'w' | 'h' | 'lying' | 'count' | 'noCast'>, mask: Uint8Array): ContactFoot | undefined {
   if (r.lying || !r.count) return undefined;
   const foot = new Int16Array(r.w);
   let low = -1;
+  // a texel of a part that casts nothing is not a foot
+  const nc = r.noCast;
   for (let i = 0; i < r.w; i++) {
     let j = r.h - 1;
-    while (j >= 0 && !mask[j * r.w + i]) j--;
+    while (j >= 0 && (!mask[j * r.w + i] || nc?.[j * r.w + i])) j--;
     foot[i] = j;
     if (j > low) low = j;
   }
@@ -976,8 +1004,52 @@ export function contactFeet(r: CasterRaster, lights: readonly CasterLight[], mas
   return { foot, low, turn };
 }
 
-/** The contact shade's grid from its feet (contactShade's second half). */
+/**
+ * The contact shade's grid from its feet (contactShade's second half). A texel is darkened by its nearest foot within `CONTACT.reach`; a foot that far or farther to the side cannot be
+ * nearer than the reach, so each column asks only the feet within the reach of it (the feet run left to right, one per column). The same grid as asking every foot (`contactGridAll`,
+ * `hold=oldcontact`): the nearest foot inside the reach is always among them, and outside it the texel keeps all.
+ */
 export function contactGrid(r: CasterRaster, f: ContactFeet): ContactShade {
+  const T = CONTACT;
+  const { foot, low, turn } = f;
+  const lx = turn < 0 ? 0 : Math.round(Math.cos((turn * Math.PI) / 4) * T.lean);
+  const ly = turn < 0 ? 0 : Math.round(Math.sin((turn * Math.PI) / 4) * T.lean);
+  const fx: number[] = [];
+  const fy: number[] = [];
+  for (let i = 0; i < r.w; i++) {
+    if (foot[i]! >= 0 && foot[i]! >= low - T.band) {
+      fx.push(r.x + i + lx);
+      fy.push(r.y + foot[i]! + ly);
+    }
+  }
+  const pad = T.reach;
+  const x = r.x - pad + Math.min(0, lx);
+  const y = r.y + low - T.band - pad + Math.min(0, ly);
+  const w = r.w + 2 * pad + Math.abs(lx);
+  const h = T.band + 2 * pad + 1 + Math.abs(ly);
+  const keep = new Uint8Array(w * h).fill(255);
+  const n = fx.length;
+  for (let j = 0; j < h; j++) {
+    const gy = y + j;
+    let lo = 0;
+    for (let i = 0; i < w; i++) {
+      const gx = x + i;
+      // the first foot not a reach or more to the left (gx only grows along the row)
+      while (lo < n && fx[lo]! <= gx - T.reach) lo++;
+      let d = Infinity;
+      for (let k = lo; k < n && fx[k]! < gx + T.reach; k++) {
+        const e = Math.hypot(gx - fx[k]!, (gy - fy[k]!) * 2);
+        if (e < d) d = e;
+      }
+      if (d >= T.reach) continue;
+      keep[j * w + i] = Math.round(255 * (1 - T.share * (1 - d / T.reach)));
+    }
+  }
+  return { x, y, w, h, keep, turn };
+}
+
+/** The contact shade's grid asking every foot for every texel: the way before `contactGrid`, kept as `hold=oldcontact` and as its test's oracle. */
+export function contactGridAll(r: CasterRaster, f: ContactFeet): ContactShade {
   const T = CONTACT;
   const { foot, low, turn } = f;
   const lx = turn < 0 ? 0 : Math.round(Math.cos((turn * Math.PI) / 4) * T.lean);

@@ -25,7 +25,9 @@
  * The walk scenes mx and my take `hold=nothreads` on every side: the grass's blades are grown and looked over in small time slices, and on a walk they differ between two runs of one
  * build (19.12: on 2 to 44 of 75 frames, up to 3307 px, nearly all of it single blades in the frames that were kept), so the blades of a moving view are NOT covered by this tool.
  * With the blades off a walk still has one noise: a patch beside her where she passes a bush or the stone arch (19 of 75 frames on mx, 35 on my, up to 14328 px). It comes or
- * stays away as a whole from run to run, so one control can miss it: take three on a walk.
+ * stays away as a whole from run to run, so a few controls can all miss it. RULE: a walk scene (mx, my) is judged with six controls, `--controls 6`. Why (20.12, #1497, mx): with
+ * three controls all of them read 0 and B was called DIFFERENT on 19 frames, up to 6970 px; with six, four of them showed those same counts on the same 19 frames and B read 0.
+ * The still scenes keep three.
  * `--bisect` runs the control alone, level by level, and prints what is still moving at each (and where in the frame): the first level at 0 shows what the one before it left moving.
  *
  * Measured floor of `--freeze` (develop ca37f3005 against itself, real GPU, 6 frames): scene a 1 px (its own control reads 3), scene b 0, scene c about 35k px
@@ -331,16 +333,30 @@ export interface Args {
 
 const USAGE = 'usage: pnpm pixel:compare --a <dist> --b <dist> [--frames 30] [--scenes a,b,c] [--control | --controls N] [--freeze] [--clock] [--hold wind,air,...] [--b-hold fullwater] [--bisect] [--out DIR] [--max-load N]';
 
-/** The levers the page's `hold=` knows: every name a `hold.has('...')` of the game's source asks for. */
+/**
+ * The levers the page's `hold=` knows: every name a `hold.has('...')` of the game's source asks for, and every name it asks for through a constant (`this.hold.has(ROWS_LEVER)`,
+ * `holdOf(query).has(NO_LIT_PAIRS)` with `const ROWS_LEVER = 'nofootrow'`), and the values of hold-levers.ts's `REMOVES` (asked for as `REMOVES[layer]`).
+ * A line that mentions `hold` and asks `.has(CONSTANT)` counts when the constant is a lowercase word in the source.
+ */
 export function knownHolds(srcDir = resolve(fileURLToPath(import.meta.url), '../../../game/src')): Set<string> {
   const names = new Set<string>();
+  const consts = new Map<string, string>();
+  const asked = new Set<string>();
   const walk = (dir: string): void => {
     for (const e of readdirSync(dir, { withFileTypes: true })) {
       if (e.isDirectory()) walk(join(dir, e.name));
-      else if (e.name.endsWith('.ts')) for (const m of readFileSync(join(dir, e.name), 'utf8').matchAll(/\bholds?\.has\('([a-z0-9]+)'\)/g)) names.add(m[1]!);
+      else if (e.name.endsWith('.ts')) {
+        const text = readFileSync(join(dir, e.name), 'utf8');
+        for (const m of text.matchAll(/\bholds?\.has\('([a-z0-9]+)'\)/g)) names.add(m[1]!);
+        for (const m of text.matchAll(/\bconst ([A-Z][A-Z0-9_]*)(?::[^=\n]+)? = '([a-z0-9]+)'/g)) consts.set(m[1]!, m[2]!);
+        for (const line of text.split('\n')) if (/hold/i.test(line)) for (const m of line.matchAll(/\.has\(([A-Z][A-Z0-9_]*)\)/g)) asked.add(m[1]!);
+        const removes = /\bconst REMOVES = \{([^}]*)\}/.exec(text);
+        if (removes) for (const m of removes[1]!.matchAll(/'([a-z0-9]+)'/g)) names.add(m[1]!);
+      }
     }
   };
   walk(srcDir);
+  for (const id of asked) if (consts.has(id)) names.add(consts.get(id)!);
   return names;
 }
 
@@ -402,6 +418,27 @@ const RENDERER = `(() => { const g = document.createElement('canvas').getContext
 /** The streams and jobs the painted page still has queued (stepwalk.ts's own list): the capture starts when they are empty. */
 export const BUSY = `(() => { const P = window.__painted; return P.alphaQueue.length + P.shadeQueue.length + P.laterQ.length + P.bandJobs.size + [P.alphaJob, P.standingJob, P.standingStale, P.windJob, P.coverJob, P.fogNoiseJob].filter(Boolean).length; })()`;
 
+/** In the page: null when the camera follows her and the view holds her, else what is wrong. */
+export const VIEW_AWAY = `(() => {
+  const w = window.__game.world, v = w.cameras.main.worldView, p = w.player;
+  if (w.stoneHeld) return 'the camera is held on a stone, not on her';
+  return p.x > v.x && p.x < v.right && p.y > v.y && p.y < v.bottom ? null : 'she is not in the view (' + [p.x, p.y, v.x, v.y, v.right, v.bottom].map(Math.round) + ')';
+})()`;
+
+/**
+ * Closes the boxes a first fire's reward opens one after another, and waits until three seconds pass with none open and the camera back on her: one of them glides the camera to the stone by
+ * the bridge and holds it there, and a clock frozen in that hold takes every picture of the bridge.
+ */
+async function boxesOver(page: Page): Promise<void> {
+  let calm = 0;
+  for (let k = 0; k < 120 && calm < 6; k++) {
+    await closeBoxes(page);
+    await sleep(500);
+    calm = (await page.eval<boolean>(`!document.querySelector('.dialog') && !window.__game.world.stoneHeld`)) ? calm + 1 : 0;
+  }
+  if (calm < 6) throw new PixelRunError('the boxes after the build did not end in a minute');
+}
+
 /** One scene in one cold browser: `frames` pictures at the stepped clock. */
 export async function captureScene(dist: string, scene: SceneDef, frames: number, label: string, freeze?: Freeze): Promise<Buffer[]> {
   const local = await serve(resolve(dist));
@@ -425,7 +462,7 @@ export async function captureScene(dist: string, scene: SceneDef, frames: number
       const built = await page.eval<boolean>(`(() => { const r = window.__game.session.act({ t: 'build', camp: 'core/campfire', at: window.__game.session.pos }); return !!r && r.ok !== false; })()`);
       if (!built) throw new PixelRunError(`scene ${scene.id}: the fire was not built`);
       await page.waitFor('!window.__game.session.busy', 'the build to finish', 30_000);
-      await closeBoxes(page);
+      await boxesOver(page);
     }
     // the day's clock is held before the hour is set, so the held tick is the hour's own: a fire scene loaded without the hold (it needs the clock to build) takes it here.
     // Held after the waits below, its tick was the hour plus what the waits took on this laptop, up to a game minute or two (833 ms each) of other light over the whole frame.
@@ -463,6 +500,12 @@ export async function captureScene(dist: string, scene: SceneDef, frames: number
     const raw = page as unknown as { send<T>(m: string, p?: object): Promise<T> };
     const out: Buffer[] = [];
     const body = (): Promise<[number, number]> => page.eval<[number, number]>(`[window.__game.world.body.x / ${ART_PX}, window.__game.world.body.y / ${ART_PX}]`);
+    // two pictures of the wrong place are equal too: the view must hold her before the first one and after the last (a late box can still take the camera)
+    const holdsHer = async (when: string): Promise<void> => {
+      const away = await page.eval<string | null>(VIEW_AWAY);
+      if (away) throw new PixelRunError(`scene ${scene.id}, ${when}: ${away}`);
+    };
+    await holdsHer('before the first picture');
     const from = scene.walk ? await body() : undefined;
     if (scene.walk) await page.key(scene.walk.key, 'keyDown');
     for (let i = 0; i < frames; i++) {
@@ -470,6 +513,7 @@ export async function captureScene(dist: string, scene: SceneDef, frames: number
       const r = await raw.send<{ data: string }>('Page.captureScreenshot', { format: 'png' });
       out.push(Buffer.from(r.data, 'base64'));
     }
+    await holdsHer('after the last picture');
     if (from) {
       const to = await body();
       const gone = Math.hypot(to[0] - from[0], to[1] - from[1]);

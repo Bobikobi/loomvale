@@ -37,6 +37,8 @@
   "core/props/broken_statue": "upright-solid",
   "core/props/lantern_post": "upright-solid",
   "core/props/sign_hanging": "upright-solid",
+  "core/props/sign_town": "upright-solid",
+  "core/props/sign_town_board": "upright-solid",
   "core/props/sign_hanging_r": "upright-solid",
   "core/props/rock_stones": "lump",
   "core/props/rock_mossy": "lump",

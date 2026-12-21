@@ -11,7 +11,7 @@ import { THUNDER_RAIN, type NatureFrame } from './nature-schedule';
 import { LightningClock } from '../lightning';
 import { AUTO_SETTINGS, motionReduced, phoneAsksReducedMotion, type Settings } from '../settings';
 import { jingles, songs } from './songs';
-import { playSfx } from './sfx';
+import { playSfx, SignCreak } from './sfx';
 import { footfallsBetween, playStep, stepVoiceAt, type StepEmitter, type StepGround, type StepPosition } from './steps';
 import { gapAllows, hearing } from './heard';
 import type { Heard } from './heard';
@@ -63,6 +63,9 @@ export interface SoundApi {
   jingle(id: JingleId): void;
   /** Plays an effect; `heard` says whose cause it is and how far, and the level follows (SOUND.md section 1.4). */
   sfx(id: SfxId, opts?: SfxOptions & { heard?: Heard }): void;
+  /** Prepares one reusable voice per placed board, when a scene builds or audio unlocks. */
+  prepareSignCreaks(count: number): void;
+  signCreak(board: number, gain: number, pan: number, cents: number): void;
   footsteps(ground: StepGround, restored: readonly string[], from: StepPosition, to: StepPosition, tilePx: number, running: boolean, body: StepEmitter): void;
   ambience(kind: AmbienceKind | null): void;
   /** Sets a position bed (campfire, stream, ruins) to a level 0..1 and a stereo pan -1..1. */
@@ -83,6 +86,8 @@ export interface SoundApi {
 
 let context: ReturnType<typeof createContext> | null = null;
 let graph: AudioGraph | null = null;
+let signCreakCount = 0;
+const signCreaks: SignCreak[] = [];
 const lightning = new LightningClock();
 const THUNDER_BUFFER_LEAD_MS = 2_500;
 let preferenceLoaded = false;
@@ -171,6 +176,7 @@ function ensureGraph(): AudioGraph {
     nature: new NaturePlayer(audio, ambience),
     analyser,
   };
+  prepareSignCreaks(signCreakCount);
   installVisibility();
   return graph;
 }
@@ -269,6 +275,17 @@ function sfx(id: SfxId, options: SfxOptions & { heard?: Heard } = {}): void {
   playedCount += 1;
   played[id] = (played[id] ?? 0) + 1;
   lastPlayed = id;
+}
+
+function prepareSignCreaks(count: number): void {
+  signCreakCount = count;
+  if (!context || !graph) return;
+  while (signCreaks.length > count) signCreaks.pop()!.destroy();
+  while (signCreaks.length < count) signCreaks.push(new SignCreak(context, graph.ambience));
+}
+
+function signCreak(board: number, gain: number, pan: number, cents: number): void {
+  if (!isMuted && context?.state === 'running' && !globalThis.document?.hidden) signCreaks[board]?.play(gain, pan, cents);
 }
 
 function footsteps(
@@ -413,6 +430,8 @@ export const sound: SoundApi = {
   music,
   jingle,
   sfx,
+  prepareSignCreaks,
+  signCreak,
   footsteps,
   ambience,
   bed,

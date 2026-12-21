@@ -1,0 +1,22 @@
+{
+  "note": "The town's one sign (public #1517): drawn new at about four fifths of the lamps at the stairs (58 art px), from the valley's own painted sign (piece 89, 54 x 81) as the reference of build and wood. Take 1's raw, imported, then its warm pixels re-mapped onto the bark ramp by lightness (each to the nearest step, no stretching), the manager's call of 19.12.2026; the outline and the irons stay as imported. The foot's round cap and bottom outline (7 rows) are cropped away and the last shaft row is carried down in their place, so the straight post ends open inside the grass at the same height (the manager's call of 19.12.2026: cropping, not drawing).",
+  "entries": [
+    {
+      "name": "sign_town",
+      "ref": "docs/art/reuse/town-sign/ref_piece89.png",
+      "what": "a wooden signpost: a thick round post set in the ground, an arm near the top, a plank board hanging from two small iron rings",
+      "seen": "a tall thick wooden post, round like a trunk, with a rounded top; a horizontal arm of the same wood reaching to the right just under the top, with a small diagonal brace at the post; a rounded-corner plank board hanging under the arm from two short dark iron links, the board with a darker rim and a lighter lit upper-left edge; warm mid browns with visible grain, lit from the upper left; the picture is a cut-out from the painted valley with ragged leaf fringes at the foot that are not part of the sign",
+      "confirmed_by": "the manager, brief of 19.12.2026 (the owner asked for a sign drawn like the valley's painted one)",
+      "palette": "ramp-added",
+      "ramps": [
+        "bark",
+        "grey"
+      ],
+      "style": "rich",
+      "width": 48,
+      "height": 48,
+      "anchor": "bottom",
+      "detail": "the whole sign drawn 46 pixels tall and 30 wide: weathered oak browns, muted and slightly grey, never orange or red (like the reference's wood); the post a clean thick shaft whose foot simply meets the ground with a flat base, no round cap; the arm and brace, the board hung from two dark iron links, the board plain with no letters; a dark brown outline, three or four wood tones, no leaves or grass"
+    }
+  ]
+}

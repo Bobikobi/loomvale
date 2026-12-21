@@ -14,7 +14,7 @@
       "rarity": "common",
       "class": "animal",
       "tier": 1,
-      "sprite": "core/base-kit:items/stone",
+      "sprite": "core/base-kit:items/river-fish",
       "weight": 1
     }
   ],
