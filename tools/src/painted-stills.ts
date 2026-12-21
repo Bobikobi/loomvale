@@ -54,9 +54,10 @@ export function notTaken(s: Still, f: Facts): string | undefined {
   return undefined;
 }
 
+/** Without a GPU the first frames of a page take minutes, so the limit is the land's own. */
 async function frames(page: Page, n: number): Promise<void> {
   const from = await page.eval<number>('window.__game.world.game.loop.frame');
-  await page.waitFor(`window.__game.world.game.loop.frame >= ${from + n}`, `${n} frames`, 300_000, false);
+  await page.waitFor(`window.__game.world.game.loop.frame >= ${from + n}`, `${n} frames`, SETTLE_MS, false);
 }
 
 async function shot(page: Page): Promise<Buffer> {
