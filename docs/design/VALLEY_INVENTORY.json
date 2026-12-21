@@ -5882,7 +5882,7 @@
     {
       "id": "core/fallen-logs#2",
       "kind": "node",
-      "where": "21,15",
+      "where": "5,12",
       "state": "rich",
       "frames": null,
       "note": "gives core/log; core/base-kit:props/log_fallen",
@@ -5912,7 +5912,7 @@
     {
       "id": "core/forest-mushrooms#0",
       "kind": "node",
-      "where": "19,25",
+      "where": "17,25",
       "state": "rich",
       "frames": null,
       "note": "gives core/mushroom; core/base-kit:props/mushroom_patch",
@@ -6022,7 +6022,7 @@
     {
       "id": "core/forest-mushrooms#9",
       "kind": "node",
-      "where": "11,25",
+      "where": "20,23",
       "state": "rich",
       "frames": null,
       "note": "gives core/mushroom; core/base-kit:props/mushroom_patch",

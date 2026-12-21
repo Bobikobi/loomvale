@@ -45,6 +45,13 @@ describe('the valley', () => {
       expect([id, stands]).toEqual([id, r.count + (r.place.scatter?.length ?? 0)]);
     }
   });
+  it('stands no node on a loose stone\'s spot, nor right of a large one, where the figure faces it to lift it', () => {
+    const taken = new Set(standingNodes(bundle).map((n) => `${n.x},${n.y}`));
+    const spots = bundle.map.stones?.spots ?? [];
+    expect(spots.length).toBeGreaterThan(0);
+    expect(spots.filter((s) => taken.has(`${s.x},${s.y}`))).toEqual([]);
+    expect(spots.filter((s) => s.kind === 'core/large-stone' && taken.has(`${s.x + 1},${s.y}`))).toEqual([]);
+  });
   it('fails the check when one is put back where a crown hid it', () => {
     const at = bundle.instances['core/forest-mushrooms#6']!;
     const back = { ...bundle, instances: { ...bundle.instances, 'core/forest-mushrooms#6': { ...at, x: 14, y: 19 } } };

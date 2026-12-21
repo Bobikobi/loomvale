@@ -621,10 +621,10 @@ Taken under a painted base: the painting covers every tile, so the ground's tile
 | core/berry-bushes#3 | node | 11,11 | rich | gives core/berry; core/base-kit:props/bush_berry | content/core/resources/berry-bushes.json |
 | core/fallen-logs#0 | node | 20,16 | rich | gives core/log; core/base-kit:props/log_fallen | content/core/resources/fallen-logs.json |
 | core/fallen-logs#1 | node | 20,18 | rich | gives core/log; core/base-kit:props/log_fallen | content/core/resources/fallen-logs.json |
-| core/fallen-logs#2 | node | 21,15 | rich | gives core/log; core/base-kit:props/log_fallen | content/core/resources/fallen-logs.json |
+| core/fallen-logs#2 | node | 5,12 | rich | gives core/log; core/base-kit:props/log_fallen | content/core/resources/fallen-logs.json |
 | core/fallen-logs#3 | node | 21,8 | rich | gives core/log; core/base-kit:props/log_fallen | content/core/resources/fallen-logs.json |
 | core/fallen-logs#4 | node | 17,10 | rich | gives core/log; core/base-kit:props/log_fallen | content/core/resources/fallen-logs.json |
-| core/forest-mushrooms#0 | node | 19,25 | rich | gives core/mushroom; core/base-kit:props/mushroom_patch | content/core/resources/forest-mushrooms.json |
+| core/forest-mushrooms#0 | node | 17,25 | rich | gives core/mushroom; core/base-kit:props/mushroom_patch | content/core/resources/forest-mushrooms.json |
 | core/forest-mushrooms#1 | node | 18,24 | rich | gives core/mushroom; core/base-kit:props/mushroom_patch | content/core/resources/forest-mushrooms.json |
 | core/forest-mushrooms#10 | node | 30,23 | rich | gives core/mushroom; core/base-kit:props/mushroom_patch | content/core/resources/forest-mushrooms.json |
 | core/forest-mushrooms#11 | node | 13,25 | rich | gives core/mushroom; core/base-kit:props/mushroom_patch | content/core/resources/forest-mushrooms.json |
@@ -635,7 +635,7 @@ Taken under a painted base: the painting covers every tile, so the ground's tile
 | core/forest-mushrooms#6 | node | 12,21 | rich | gives core/mushroom; core/base-kit:props/mushroom_patch | content/core/resources/forest-mushrooms.json |
 | core/forest-mushrooms#7 | node | 22,19 | rich | gives core/mushroom; core/base-kit:props/mushroom_patch | content/core/resources/forest-mushrooms.json |
 | core/forest-mushrooms#8 | node | 28,18 | rich | gives core/mushroom; core/base-kit:props/mushroom_patch | content/core/resources/forest-mushrooms.json |
-| core/forest-mushrooms#9 | node | 11,25 | rich | gives core/mushroom; core/base-kit:props/mushroom_patch | content/core/resources/forest-mushrooms.json |
+| core/forest-mushrooms#9 | node | 20,23 | rich | gives core/mushroom; core/base-kit:props/mushroom_patch | content/core/resources/forest-mushrooms.json |
 | core/moon-reeds#0 | node | 10,24 | rich | gives core/moonreed; core/base-kit:props/reeds | content/core/resources/moon-reeds.json |
 | core/oak-trees#0 | node | 19,13 | rich | gives core/log; core/base-kit:props/tree_oak | content/core/resources/oak-trees.json |
 | core/oak-trees#1 | node | 19,15 | rich | gives core/log; core/base-kit:props/tree_oak | content/core/resources/oak-trees.json |

@@ -2719,7 +2719,7 @@
         "id": "core/forest-mushrooms",
         "kind": "resource",
         "tag": "ruin",
-        "x": 18,
+        "x": 17,
         "y": 24,
         "w": 2,
         "h": 3
@@ -2782,8 +2782,8 @@
         "id": "core/lone-mushrooms-7",
         "kind": "resource",
         "tag": "ruin",
-        "x": 11,
-        "y": 25,
+        "x": 20,
+        "y": 23,
         "w": 1,
         "h": 1
       },
@@ -3199,8 +3199,8 @@
         "id": "core/lone-log-2",
         "kind": "resource",
         "tag": "grove",
-        "x": 21,
-        "y": 15,
+        "x": 5,
+        "y": 12,
         "w": 1,
         "h": 1
       },
