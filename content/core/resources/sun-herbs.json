@@ -15,7 +15,7 @@
       "class": "plant",
       "family": "herb",
       "tier": 1,
-      "sprite": "core/base-kit:items/herb",
+      "sprite": "core/base-kit:items/sunleaf",
       "weight": 0
     }
   ],
