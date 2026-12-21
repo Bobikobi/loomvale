@@ -11,6 +11,8 @@
  *   working the noise out once a block could save. The fog looks even under it; `nofog` takes the whole fog off. The program is made with the quad, so set it from the page's query.
  * - `groundflat`: a streamed land's ground units drawn unlit, without their relief, the light's loop or the meadow's program: each pixel is the plate's own colour, so the picture is wrong (too bright or too dark
  *   for the hour). What is saved is the most a ground lit once and kept (one read a pixel, no light) could save, plus the meadow's bend at the meadow (`grass` alone measures that). Set it from the page's query.
+ *   The meadow's mask is still read, so the grass blades stand as ever. Until 21.12 the lever skipped the mask too and took the blades off with it
+ *   (-47 draws, the GPU clock down to 600-700 MHz): the night of 20-21.12 read 8.1 and 5.7 Mcycles from it, which is no ceiling of the ground (DECISIONS 2026-12-21).
  * - `waterstale`: the still water's cell route (#1484) works its cells out into the two targets on the first frame only; after that the targets are neither cleared, drawn nor rendered, and the quads that show them
  *   read what is left there, placed as every frame. The water stands still and goes wrong as the view moves. What is saved is the per-frame shader, the clears and the targets' framebuffers: the most any bake of
  *   the shader could save (`nowater` takes the whole water, the quads that show it and the shadows' copies too). No effect under `hold=nocellwater`.

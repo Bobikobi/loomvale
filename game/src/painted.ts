@@ -12,6 +12,7 @@
  * `hold=wholelights` makes and draws the night's light pictures over the whole view again, with light in them or not (light-box.ts), for a measure.
  * `hold=fullnoise` works the lit fog's noise out over the whole view again, as before fog-skip.ts, for a measure of both in one build.
  * `hold=noground`, `nowalls`, `noframe`, `nopoolpasses` and `nohourshade` take one layer that covers the view away, for a measure (hold-levers.ts says what each removes).
+ * `hold=nooffviewcull` gives the main camera the full display list, for a measure of the painted pieces' render walk.
  * `hold=groundflat` draws a streamed land's ground unlit and `hold=waterstale` stops working the still water's cells out after the first frame, for a measure (hold-rows.ts says what each saves).
  * `hold=` freezes single moving things for a measurement: wind, water, air (motes, birds, mist, everything that is not the scene),
  * clock, shadow (off), fog (the fog's own clock), grade (the colour pass of grade-shader.ts is taken off: the engine's own colour, for the stills the fit reads); `nofog` hides the fog and `fogmap` draws its density as grey, for the measures. Nothing here runs without the query.
@@ -19,7 +20,8 @@
  * hours say no fog gets the bone moor's noon numbers, for a measure), `nobands` (a streamed land's textures go up whole, as before B3, for the stills that compare the two), `copyrelief` (bands on, the relief copied into its colour's normal map instead of shared), and for the lit fog's inputs drawn as grey with `fogmap`: `fogwall`, `fogground`, `foglow` (the low ground), `fogy` (the row), `fogrow` (the land's own density by row).
  */
 import { untorched } from './held-torch';
-import { drawn } from './hold-levers';
+import { OFFVIEW_CULL_LEVER, drawn } from './hold-levers';
+import { installPaintedOffview, paintedPieceBounds } from './painted-offview';
 import { boxReaches, pointBox } from './see-box';
 import { bucketCamera } from './filter-bucket';
 import { PREVIEW_QUERY, baseOf, presenceOf, zoomOf } from './painted-presence';
@@ -953,6 +955,8 @@ export class PaintedMount {
   private leaners: Leaner[] = [];
   /** what the wind step did (a counter for the rigs, `__painted.windWork`): frames stepped, leaners listed, those near the view, those whose frame was asked of the gust */
   readonly windWork = { frames: 0, listed: 0, near: 0 };
+  /** Main camera's latest render counts, for the rigs. */
+  readonly offviewWork = { full: 0, walked: 0, submitted: 0, rebuilt: 0 };
   private covers: Leaner[] = [];
   private coverShadeAt = 0;
   private coverShadeVersion = -1;
@@ -1584,6 +1588,9 @@ export class PaintedMount {
   build(world: unknown): void {
     this.world = world as WorldShape;
     const w = this.world;
+    // The foot-row measuring lever also owns the main camera's bit for pieces.
+    const rowsHeld = this.hold.has(ROWS_LEVER);
+    const cull = installPaintedOffview(w, () => rowsHeld || this.hold.has(OFFVIEW_CULL_LEVER), this.offviewWork);
     this.air = undefined;   // its images were the last scene's
     this.chimneyRising = undefined;
     // an emitter the scene adds later (a burst's) is idle from the moment it is added: it would otherwise draw one frame before hideAir
@@ -1592,7 +1599,7 @@ export class PaintedMount {
       const key = (obj as { texture?: { key?: string } } | null)?.texture?.key ?? '';
       if (cutFromPainted(key) && idleEmitter(w, obj)) (obj as Phaser.GameObjects.Components.Visible).setVisible(false);
     });
-    if (this.hold.has(ROWS_LEVER)) {
+    if (rowsHeld) {
       const rows = new FootRows(STRIP_DEPTH_MIN, STRIP_DEPTH_MAX);
       const step = (): void => rows.step(w.children.list as unknown as Parameters<FootRows['step']>[0], w.cameras.main.id);
       w.events.on(Phaser.Scenes.Events.PRE_RENDER, step);
@@ -1639,7 +1646,7 @@ export class PaintedMount {
     }
     if (!this.hold.has('cloud')) this.cloudShade = new CloudShade(w, w.noCast, { x, y, w: scene.width / ART, h: scene.height / ART });
     if (this.tiles) {
-      this.buildStream(x, y);
+      this.buildStream(x, y, cull);
       return;
     }
     const normalOf = (key: string, normal: string): void => {
@@ -1681,6 +1688,7 @@ export class PaintedMount {
       w.noCast.add(spr);
       this.sprites.push(spr);
       this.spriteObj.push(o);
+      cull.add(spr, paintedPieceBounds(spr, o, ART));
       if (lean) {
         const l: Leaner = { o, spr, lean, shown: 0, box: leanBoxOf(spr.x, spr.y, o.w, o.h, lean, ART) };
         if (GROUND_COVER.has(o.kind)) {
@@ -1692,7 +1700,7 @@ export class PaintedMount {
         this.leaners.push(l);
       }
     }
-    this.buildStand(y);
+    this.buildStand(y, cull);
 
     // the water lies over the shadow layers and reads them from its own copy, because a shadow takes less off water than off land
     const shade = textures.createCanvas('painted:water-shade', scene.width, scene.height);
@@ -1743,7 +1751,7 @@ export class PaintedMount {
    * flat until a unit's relief lands (line 7 of the V5b note). What reads the whole land (the wind's sheets, the wall shade, the water, the fog, the cover, the pieces' alpha)
    * waits for its own per-unit bake.
    */
-  private buildStream(x: number, y: number): void {
+  private buildStream(x: number, y: number, cull: ReturnType<typeof installPaintedOffview>): void {
     const w = this.world;
     const tiles = this.tiles!;
     w.lights.enable();
@@ -1755,8 +1763,9 @@ export class PaintedMount {
       w.noCast.add(spr);
       this.sprites.push(spr);
       this.spriteObj.push(o);
+      cull.add(spr, paintedPieceBounds(spr, o, ART));
     }
-    this.buildStand(y);
+    this.buildStand(y, cull);
     const early = this.early;
     this.stream = new PaintedStream<Blob | HTMLImageElement, [ImageBitmap, ImageBitmap]>(
       tiles.units,
@@ -2038,9 +2047,9 @@ export class PaintedMount {
   }
 
   /** The pieces the stand file names (by id, through the pieces file) drawn row by row; a swaying piece is left whole. Once the pieces' sprites exist. */
-  private buildStand(y: number): void {
+  private buildStand(y: number, cull: ReturnType<typeof installPaintedOffview>): void {
     if (!this.stands || this.hold.has('nostand')) return;
-    const stand = new PaintedStand(this.world, this.origin, ART, Math.max(y + 0.5, 3.6), (im) => this.dropSeeMask(im));
+    const stand = new PaintedStand(this.world, this.origin, ART, Math.max(y + 0.5, 3.6), (im) => this.dropSeeMask(im), (im, spr) => cull.addPart(im, spr));
     this.sprites.forEach((spr, k) => {
       const o = this.spriteObj[k]!;
       const id = pieceOf(this.pictureIds, o.i);
@@ -2463,8 +2472,7 @@ export class PaintedMount {
   /** The meadow's pass on a ground unit's image, once its mask is in: a land with no mask for it leaves the unit as it was. */
   private startGrass(key: string, unit: StreamUnitMeta, im: Phaser.GameObjects.Image): void {
     const mask = this.tiles?.grass?.mask;
-    // the meadow's program is the lit quad's: an unlit ground (`hold=groundflat`) is drawn by the plain one
-    if (!mask || !groundLit(this.hold)) return;
+    if (!mask) return;
     try {
       if (!installMeadow(this.world.game)) return;
     } catch {
@@ -2500,8 +2508,11 @@ export class PaintedMount {
           on: true,
           flip: (plate as { flipY?: boolean }).flipY ? 1 : 0,
         };
-        meadowUnits.set(plate, entry.mu);
-        im.setRenderNodeRole('BatchHandler', 'BatchHandlerMeadow');
+        // the meadow's program is the lit quad's: an unlit ground (`hold=groundflat`) keeps the plain one, and the mask is still read for the blades
+        if (groundLit(this.hold)) {
+          meadowUnits.set(plate, entry.mu);
+          im.setRenderNodeRole('BatchHandler', 'BatchHandlerMeadow');
+        }
       }))
       .catch((e: unknown) => console.warn(`painted: ${file} did not load (${String(e)})`));
   }

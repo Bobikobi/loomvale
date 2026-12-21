@@ -56,6 +56,8 @@ export class PaintedStand {
     private readonly low: number,
     /** told of each rectangle before it is destroyed: what hangs on it (a see-through mask) is taken off first */
     private readonly gone: (im: Phaser.GameObjects.Image) => void,
+    /** a rectangle is part of its sprite for the main camera's chunk cull */
+    private readonly made: (im: Phaser.GameObjects.Image, spr: Phaser.GameObjects.Sprite) => void,
   ) {}
 
   add(o: StandPiece, spr: Phaser.GameObjects.Sprite, st: PieceStand): void {
@@ -151,6 +153,7 @@ export class PaintedStand {
     // 'rectOf': a row of a piece, not a thing of its own; a scan of the scene's objects leaves it out and reads the sprite (the ring's covers, the grass's footings)
     im.setOrigin(0).setScale(1 / this.art).setDepth(depth).setLighting(true).setData('rectOf', spr);
     this.world.noCast.add(im);
+    this.made(im, spr);
     return im;
   }
 
