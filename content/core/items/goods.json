@@ -146,7 +146,7 @@
       "rarity": "common",
       "class": "core/bone",
       "tier": 3,
-      "sprite": "core/base-kit:items/stone",
+      "sprite": "core/base-kit:items/wolf-fang",
       "weight": 1,
       "size": [1, 1]
     },

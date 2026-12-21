@@ -10630,106 +10630,60 @@
           "manifest": "tools/kit-gen/item-pictures.manifest.jsonl:6"
         }
       },
-      "items/bellberry-broth": {
-        "file": "items/bellberry-broth.png",
+      "items/reed": {
+        "file": "items/reed.png",
         "w": 64,
         "h": 64,
         "density": 4,
         "ramps": [
-          "plum",
-          "rust"
-        ],
-        "source": {
-          "spec": "tools/kit-gen/item-pictures-w5.json",
-          "manifest": "tools/kit-gen/item-pictures.manifest.jsonl:24"
-        }
-      },
-      "items/fine-basket": {
-        "file": "items/fine-basket.png",
-        "w": 64,
-        "h": 64,
-        "density": 4,
-        "ramps": [
-          "linen",
+          "green",
           "wood"
         ],
         "source": {
           "spec": "tools/kit-gen/item-pictures-w5.json",
-          "manifest": "tools/kit-gen/item-pictures.manifest.jsonl:23"
+          "manifest": "tools/kit-gen/item-pictures.manifest.jsonl:25"
         }
       },
-      "items/dyed-cord": {
-        "file": "items/dyed-cord.png",
+      "items/moonreed": {
+        "file": "items/moonreed.png",
+        "w": 64,
+        "h": 64,
+        "density": 4,
+        "ramps": [
+          "linen",
+          "teal"
+        ],
+        "source": {
+          "spec": "tools/kit-gen/item-pictures-w5.json",
+          "manifest": "tools/kit-gen/item-pictures.manifest.jsonl:26"
+        }
+      },
+      "items/sunleaf": {
+        "file": "items/sunleaf.png",
+        "w": 64,
+        "h": 64,
+        "density": 4,
+        "ramps": [
+          "green",
+          "moss"
+        ],
+        "source": {
+          "spec": "tools/kit-gen/item-pictures-w5.json",
+          "manifest": "tools/kit-gen/item-pictures.manifest.jsonl:27"
+        }
+      },
+      "items/bellberry": {
+        "file": "items/bellberry.png",
         "w": 64,
         "h": 64,
         "density": 4,
         "ramps": [
           "plum",
-          "linen"
+          "green"
         ],
         "source": {
           "spec": "tools/kit-gen/item-pictures-w5.json",
-          "manifest": "tools/kit-gen/item-pictures.manifest.jsonl:22"
-        }
-      },
-      "items/roe-sinew": {
-        "file": "items/roe-sinew.png",
-        "w": 64,
-        "h": 64,
-        "density": 4,
-        "grip": { "point": [32, 32], "rest_deg": -35 },
-        "ramps": [
-          "linen",
-          "bone"
-        ],
-        "source": {
-          "spec": "tools/kit-gen/item-pictures-w5.json",
-          "manifest": "tools/kit-gen/item-pictures.manifest.jsonl:21"
-        }
-      },
-      "items/stone-trowel": {
-        "file": "items/stone-trowel.png",
-        "w": 64,
-        "h": 64,
-        "density": 4,
-        "grip": { "point": [52, 10], "rest_deg": 134 },
-        "ramps": [
-          "wood",
-          "stone"
-        ],
-        "source": {
-          "spec": "tools/kit-gen/item-pictures-w5.json",
-          "manifest": "tools/kit-gen/item-pictures.manifest.jsonl:20"
-        }
-      },
-      "items/flint-trowel": {
-        "file": "items/flint-trowel.png",
-        "w": 64,
-        "h": 64,
-        "density": 4,
-        "grip": { "point": [51, 11], "rest_deg": 134 },
-        "ramps": [
-          "wood",
-          "grey"
-        ],
-        "source": {
-          "spec": "tools/kit-gen/item-pictures-w5.json",
-          "manifest": "tools/kit-gen/item-pictures.manifest.jsonl:19"
-        }
-      },
-      "items/stone-flakes": {
-        "file": "items/stone-flakes.png",
-        "w": 64,
-        "h": 64,
-        "density": 4,
-        "grip": { "point": [32, 34], "rest_deg": 0 },
-        "ramps": [
-          "grey",
-          "stone"
-        ],
-        "source": {
-          "spec": "tools/kit-gen/item-pictures-w5.json",
-          "manifest": "tools/kit-gen/item-pictures.manifest.jsonl:18"
+          "manifest": "tools/kit-gen/item-pictures.manifest.jsonl:28"
         }
       },
       "items/fishing-rod": {
@@ -10744,62 +10698,281 @@
         ],
         "source": {
           "spec": "tools/kit-gen/item-pictures-w5.json",
-          "manifest": "tools/kit-gen/item-pictures.manifest.jsonl:17"
+          "manifest": "tools/kit-gen/item-pictures.manifest.jsonl:29"
         }
       },
-      "items/bellberry": {
-        "file": "items/bellberry.png",
+      "items/stone-flakes": {
+        "file": "items/stone-flakes.png",
+        "w": 64,
+        "h": 64,
+        "density": 4,
+        "grip": { "point": [32, 34], "rest_deg": 0 },
+        "ramps": [
+          "grey",
+          "stone"
+        ],
+        "source": {
+          "spec": "tools/kit-gen/item-pictures-w5.json",
+          "manifest": "tools/kit-gen/item-pictures.manifest.jsonl:30"
+        }
+      },
+      "items/flint-trowel": {
+        "file": "items/flint-trowel.png",
+        "w": 64,
+        "h": 64,
+        "density": 4,
+        "grip": { "point": [51, 11], "rest_deg": 134 },
+        "ramps": [
+          "wood",
+          "grey"
+        ],
+        "source": {
+          "spec": "tools/kit-gen/item-pictures-w5.json",
+          "manifest": "tools/kit-gen/item-pictures.manifest.jsonl:31"
+        }
+      },
+      "items/stone-trowel": {
+        "file": "items/stone-trowel.png",
+        "w": 64,
+        "h": 64,
+        "density": 4,
+        "grip": { "point": [52, 10], "rest_deg": 134 },
+        "ramps": [
+          "wood",
+          "stone"
+        ],
+        "source": {
+          "spec": "tools/kit-gen/item-pictures-w5.json",
+          "manifest": "tools/kit-gen/item-pictures.manifest.jsonl:32"
+        }
+      },
+      "items/roe-sinew": {
+        "file": "items/roe-sinew.png",
+        "w": 64,
+        "h": 64,
+        "density": 4,
+        "grip": { "point": [32, 32], "rest_deg": -35 },
+        "ramps": [
+          "linen",
+          "bone"
+        ],
+        "source": {
+          "spec": "tools/kit-gen/item-pictures-w5.json",
+          "manifest": "tools/kit-gen/item-pictures.manifest.jsonl:33"
+        }
+      },
+      "items/dyed-cord": {
+        "file": "items/dyed-cord.png",
         "w": 64,
         "h": 64,
         "density": 4,
         "ramps": [
           "plum",
-          "green"
+          "linen"
         ],
         "source": {
           "spec": "tools/kit-gen/item-pictures-w5.json",
-          "manifest": "tools/kit-gen/item-pictures.manifest.jsonl:16"
+          "manifest": "tools/kit-gen/item-pictures.manifest.jsonl:34"
         }
       },
-      "items/sunleaf": {
-        "file": "items/sunleaf.png",
-        "w": 64,
-        "h": 64,
-        "density": 4,
-        "ramps": [
-          "green",
-          "moss"
-        ],
-        "source": {
-          "spec": "tools/kit-gen/item-pictures-w5.json",
-          "manifest": "tools/kit-gen/item-pictures.manifest.jsonl:15"
-        }
-      },
-      "items/moonreed": {
-        "file": "items/moonreed.png",
+      "items/fine-basket": {
+        "file": "items/fine-basket.png",
         "w": 64,
         "h": 64,
         "density": 4,
         "ramps": [
           "linen",
-          "teal"
-        ],
-        "source": {
-          "spec": "tools/kit-gen/item-pictures-w5.json",
-          "manifest": "tools/kit-gen/item-pictures.manifest.jsonl:14"
-        }
-      },
-      "items/reed": {
-        "file": "items/reed.png",
-        "w": 64,
-        "h": 64,
-        "density": 4,
-        "ramps": [
-          "green",
           "wood"
         ],
         "source": {
           "spec": "tools/kit-gen/item-pictures-w5.json",
+          "manifest": "tools/kit-gen/item-pictures.manifest.jsonl:35"
+        }
+      },
+      "items/bellberry-broth": {
+        "file": "items/bellberry-broth.png",
+        "w": 64,
+        "h": 64,
+        "density": 4,
+        "ramps": [
+          "plum",
+          "rust"
+        ],
+        "source": {
+          "spec": "tools/kit-gen/item-pictures-w5.json",
+          "manifest": "tools/kit-gen/item-pictures.manifest.jsonl:36"
+        }
+      },
+      "items/reed-cord": {
+        "file": "items/reed-cord.png",
+        "w": 64,
+        "h": 64,
+        "density": 4,
+        "grip": { "point": [30, 45], "rest_deg": 0 },
+        "ramps": [
+          "green",
+          "linen"
+        ],
+        "source": {
+          "spec": "tools/kit-gen/item-pictures-w4.json",
+          "manifest": "tools/kit-gen/item-pictures.manifest.jsonl:24"
+        }
+      },
+      "items/stone-blade": {
+        "file": "items/stone-blade.png",
+        "w": 64,
+        "h": 64,
+        "density": 4,
+        "ramps": [
+          "grey"
+        ],
+        "source": {
+          "spec": "tools/kit-gen/item-pictures-w4.json",
+          "manifest": "tools/kit-gen/item-pictures.manifest.jsonl:23"
+        }
+      },
+      "items/woven-mat": {
+        "file": "items/woven-mat.png",
+        "w": 64,
+        "h": 64,
+        "density": 4,
+        "ramps": [
+          "linen",
+          "wood"
+        ],
+        "source": {
+          "spec": "tools/kit-gen/item-pictures-w4.json",
+          "manifest": "tools/kit-gen/item-pictures.manifest.jsonl:22"
+        }
+      },
+      "items/snare": {
+        "file": "items/snare.png",
+        "w": 64,
+        "h": 64,
+        "density": 4,
+        "grip": { "point": [8, 12], "rest_deg": 40 },
+        "ramps": [
+          "wood",
+          "linen"
+        ],
+        "source": {
+          "spec": "tools/kit-gen/item-pictures-w4.json",
+          "manifest": "tools/kit-gen/item-pictures.manifest.jsonl:21"
+        }
+      },
+      "items/whole-bowl": {
+        "file": "items/whole-bowl.png",
+        "w": 64,
+        "h": 64,
+        "density": 4,
+        "ramps": [
+          "rust",
+          "teal"
+        ],
+        "source": {
+          "spec": "tools/kit-gen/item-pictures-w4.json",
+          "manifest": "tools/kit-gen/item-pictures.manifest.jsonl:20"
+        }
+      },
+      "items/herb-pouch": {
+        "file": "items/herb-pouch.png",
+        "w": 64,
+        "h": 64,
+        "density": 4,
+        "ramps": [
+          "wood",
+          "green"
+        ],
+        "source": {
+          "spec": "tools/kit-gen/item-pictures-w4.json",
+          "manifest": "tools/kit-gen/item-pictures.manifest.jsonl:19"
+        }
+      },
+      "items/hammerstone": {
+        "file": "items/hammerstone.png",
+        "w": 64,
+        "h": 64,
+        "density": 4,
+        "grip": { "point": [32, 32], "rest_deg": 0 },
+        "ramps": [
+          "grey"
+        ],
+        "source": {
+          "spec": "tools/kit-gen/item-pictures-w4.json",
+          "manifest": "tools/kit-gen/item-pictures.manifest.jsonl:18"
+        }
+      },
+      "items/wolf-fang": {
+        "file": "items/wolf-fang.png",
+        "w": 64,
+        "h": 64,
+        "density": 4,
+        "grip": { "point": [29, 26], "rest_deg": 0 },
+        "ramps": [
+          "bone",
+          "grey"
+        ],
+        "source": {
+          "spec": "tools/kit-gen/item-pictures-w4.json",
+          "manifest": "tools/kit-gen/item-pictures.manifest.jsonl:17"
+        }
+      },
+      "items/remnant-amulet": {
+        "file": "items/remnant-amulet.png",
+        "w": 64,
+        "h": 64,
+        "density": 4,
+        "ramps": [
+          "rust",
+          "wood"
+        ],
+        "source": {
+          "spec": "tools/kit-gen/item-pictures-w4.json",
+          "manifest": "tools/kit-gen/item-pictures.manifest.jsonl:16"
+        }
+      },
+      "items/knapped-pick": {
+        "file": "items/knapped-pick.png",
+        "w": 64,
+        "h": 64,
+        "density": 4,
+        "grip": { "point": [44, 46], "rest_deg": -106 },
+        "ramps": [
+          "wood",
+          "grey"
+        ],
+        "source": {
+          "spec": "tools/kit-gen/item-pictures-w4.json",
+          "manifest": "tools/kit-gen/item-pictures.manifest.jsonl:15"
+        }
+      },
+      "items/rust-pick": {
+        "file": "items/rust-pick.png",
+        "w": 64,
+        "h": 64,
+        "density": 4,
+        "grip": { "point": [20, 46], "rest_deg": -76 },
+        "ramps": [
+          "wood",
+          "rust"
+        ],
+        "source": {
+          "spec": "tools/kit-gen/item-pictures-w4.json",
+          "manifest": "tools/kit-gen/item-pictures.manifest.jsonl:14"
+        }
+      },
+      "items/work-hammer": {
+        "file": "items/work-hammer.png",
+        "w": 64,
+        "h": 64,
+        "density": 4,
+        "grip": { "point": [15, 49], "rest_deg": -53 },
+        "ramps": [
+          "wood",
+          "grey"
+        ],
+        "source": {
+          "spec": "tools/kit-gen/item-pictures-w4.json",
           "manifest": "tools/kit-gen/item-pictures.manifest.jsonl:13"
         }
       },
