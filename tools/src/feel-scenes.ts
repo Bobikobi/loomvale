@@ -101,7 +101,7 @@ export const KINDLE_BESIDE_HER = `(() => {
   const [px, py] = s.pos;
   for (const [dx, dy] of ${JSON.stringify(FIRE_SPOTS)}) {
     const r = s.act({ t: 'kindle', fire: [px + dx, py + dy], at: [px, py] });
-    if (r && r.ok !== false) return true;
+    if (r && r.ok === true) return true;
   }
   return false;
 })()`;
