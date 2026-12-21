@@ -35,12 +35,12 @@ export function feedView(item: HubFeedItem): Omit<HubFeedItem, 'maker'> & { make
  * and the document does not carry a name (DV-12).
  */
 export function taskView(task: HubTask): HubTask & { chip: string; stateLabel: string; until_day: string | null } {
-  const taken = task.state === 'taken' && task.until !== undefined;
+  const taken = task.state === 'taken';
   return {
     ...task,
     chip: taken ? 'work' : 'review',
     stateLabel: taken ? 'Taken' : 'Free',
-    until_day: taken ? dayShort(task.until!.slice(0, 10)) : null,
+    until_day: taken && task.until ? dayShort(task.until.slice(0, 10)) : null,
   };
 }
 

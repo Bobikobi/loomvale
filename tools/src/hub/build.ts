@@ -59,7 +59,14 @@ export function buildTarget(env: NodeJS.ProcessEnv = process.env): { repository:
 async function readTasks(client: LoopClient, repository: string, now: Date, log: (line: string) => void): Promise<HubTask[]> {
   try {
     const pool = await readPool(client, repository, now);
-    return pool.map((t) => ({ number: t.number, title: t.title.slice(0, 200) || `Task ${t.number}`, url: t.url, state: t.state, ...(t.state === 'taken' && t.until ? { until: t.until } : {}) }));
+    const rows: HubTask[] = [];
+    for (const t of pool) {
+      // a held task always has the day its hold ends; one without it is left out, never shown as free
+      if (t.state === 'taken' && !t.until) continue;
+      const title = Array.from(t.title).slice(0, 200).join('') || `Task ${t.number}`;
+      rows.push({ number: t.number, title, url: t.url, state: t.state, ...(t.state === 'taken' ? { until: t.until! } : {}) });
+    }
+    return rows;
   } catch (error) {
     log(`warning: the task pool could not be read, so tasks is empty: ${error instanceof Error ? error.message : String(error)}`);
     return [];

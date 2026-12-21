@@ -88,7 +88,7 @@ const fill = meter ? `.meter i { width: ${meter.percent}%; }` : '';
                 {t.until_day && <span class="ref">Until {t.until_day}</span>}
               </div>
               <h3><a href={t.url}>{t.title}</a></h3>
-              <p class="by">{t.until_day ? 'Someone is on it. It frees up if no work follows.' : 'To take it, write "I take this" under the issue.'}</p>
+              <p class="by">{t.state === 'taken' ? 'Someone is on it. It frees up if no work follows.' : 'To take it, write "I take this" under the issue.'}</p>
             </li>
           ))}
         </ul>
