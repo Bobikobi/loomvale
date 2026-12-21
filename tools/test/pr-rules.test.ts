@@ -5,7 +5,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { afterAll, describe, expect, it } from 'vitest';
-import { decide, labelled, parseNameStatus, reviewExempt, treeForm, CODE_PATHS, CODE_REVIEW_ENFORCED_FROM, PLAYER_EYE_CLIPS, PRIVACY_PATHS, SECURITY_PATHS } from '../src/pr-rules';
+import { decide, labelled, parseNameStatus, reviewExempt, treeForm, CODE_PATHS, CODE_REVIEW_ENFORCED_FROM, PAINTED_PATHS, PLAYER_EYE_CLIPS, PRIVACY_PATHS, SECURITY_PATHS } from '../src/pr-rules';
 
 const quest = { status: 'M', path: 'content/core/quests/first-fire.json' };
 const sprite = { status: 'A', path: 'content/kit/core/props/stool.png' };
@@ -44,7 +44,7 @@ describe('the body rule script', () => {
       if (status === 0) {
         expect(stdout).toBe('::notice::Release pull request. Each change carried its own lines when it entered develop.\n');
       } else {
-        expect(stdout.split('\n')[0]).toBe('quest files changed: 1; story files changed: 1; pictures added under content/kit/: 1; player-eye pictures: 1; privacy files: 0; code files: 0; security files: 0; tree line: missing');
+        expect(stdout.split('\n')[0]).toBe('quest files changed: 1; story files changed: 1; pictures added under content/kit/: 1; player-eye pictures: 1; privacy files: 0; code files: 0; security files: 0; painted files: 0; tree line: missing');
         expect(stdout.match(/^::error::/gm)).toHaveLength(4);
         expect(stdout.match(/^::warning::/gm)).toHaveLength(1);
       }
@@ -560,5 +560,27 @@ describe('the code review and security review lines (track #1385)', () => {
       expect(cliRun(diff, tree, { HEAD_REF: 'bot/verdict-ledger' }).status).toBe(0);
     });
     afterAll(() => rmSync(dir, { recursive: true, force: true }));
+  });
+});
+
+describe('the status "e2e on a GPU" of a painted change', () => {
+  const pool = { status: 'M', path: 'game/src/painted-pool.ts' };
+  const asked = (gpuStatus: string | undefined, change = pool) => decide([change], tree, { gpuStatus, exempt: true, prNumber: 7 });
+  it('is asked for as a notice, never as a failure', () => {
+    for (const state of ['none', 'failure', 'pending']) {
+      expect(asked(state).problems, state).toEqual([]);
+      expect(asked(state).warnings, state).toHaveLength(1);
+    }
+    expect(asked('none').warnings[0]).toContain('pnpm e2e:local 7 --post');
+    expect(asked('failure').warnings[0]).toContain('at failure');
+  });
+  it('is quiet when the status is there, when it could not be read, and for other files', () => {
+    expect(asked('success').warnings).toEqual([]);
+    expect(asked(undefined).warnings).toEqual([]);
+    expect(asked('none', { status: 'M', path: 'game/src/text.ts' }).warnings).toEqual([]);
+  });
+  it('knows the pictures and the draw code', () => {
+    for (const path of ['game/painted/valley-v1.json', 'game/src/painted.ts', 'game/src/painted-light.json', 'game/src/pool-box.ts', 'game/src/waterstill.ts']) expect(PAINTED_PATHS.test(path), path).toBe(true);
+    for (const path of ['game/test/painted-rest.test.ts', 'docs/art/PLACE_LOOK.md', 'game/src/scenes/world.ts']) expect(PAINTED_PATHS.test(path), path).toBe(false);
   });
 });
