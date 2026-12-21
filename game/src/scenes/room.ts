@@ -14,7 +14,8 @@ import * as Phaser from 'phaser';
 import { type Bundle, type SpriteInfo, minuteOfDay, walkStepMs } from '@game/kernel';
 import { app } from '../app';
 import { uiOriginals } from '../cast-scale-ui';
-import { FOOD_PROPS, NATIVE, nativeEntries } from '../room-native';
+import { FOOD_PROPS, HOME_PROPS, NATIVE, nativeEntries } from '../room-native';
+import { DESK, HOME_BACK_ROWS, type HomeFace, WALL_PIECE, homeFaces } from '../room-home';
 import { RICH, T } from '../config';
 import { adopt, densityOf, footOrigin, kitImage, kitSprite, retex } from '../kitart';
 import { ART_PX, Walker, agrees, facing8For, facingFor, type Facing8 } from '../walking';
@@ -36,8 +37,6 @@ export const ROWS = 9;
 export const DOOR = 3;
 /** The row of the counter, and the one a customer stands in to talk across it. */
 export const COUNTER_ROW = 4;
-/** A home's back wall: three rows, and the floor is the player's from the fourth. */
-export const HOME_BACK_ROWS = 3;
 /** The rim of the outer wall around the room, in world units. */
 const RIM = 4;
 const INK = 0x1b1a2e;
@@ -57,6 +56,8 @@ export type Look = 'food';
  */
 export function queueRoomSheets(scene: Phaser.Scene, b: Bundle, playerFrame: (dir: Dir, pose: string, look: Facing8) => { key: string }): boolean {
   const refs = new Set<string>(FOOD_PROPS.map((n) => `core/base-kit:props/${n}`));
+  // the cottage room's own pieces come in only where a character has a home
+  if (Object.values(b.npcs).some((n) => n.home)) for (const n of HOME_PROPS) refs.add(`core/base-kit:props/${n}`);
   for (const dir of FACINGS) for (const look of LOOKS) refs.add(playerFrame(dir, 'walk', look).key);
   for (const item of ['core/herb-stew', 'core/herb-tea']) {
     const ref = b.items[item]?.sprite;
@@ -96,7 +97,10 @@ export class RoomScene extends Phaser.Scene {
   /** built and drawn: before it, the player is still in the valley as far as the e2e is concerned */
   ready = false;
   private solid = new Set<string>();
+  /** the counter's tiles (the keeper is talked to across them) */
   private counter = new Set<string>();
+  /** a home's pieces the player can face, by tile "x,y": the desk to search, the map to read */
+  private faces = new Map<string, HomeFace>();
   private player!: Phaser.GameObjects.Sprite;
   private keeper!: Phaser.GameObjects.Image | Phaser.GameObjects.Sprite;
   private readonly rings = new TargetRings(this);
@@ -144,6 +148,7 @@ export class RoomScene extends Phaser.Scene {
     this.lastLight = '';
     this.solid.clear();
     this.counter.clear();
+    this.faces = new Map();
     this.hearth = this.cat = this.window = undefined;
     this.light = undefined;
     this.stormTint = undefined;
@@ -255,6 +260,15 @@ export class RoomScene extends Phaser.Scene {
     if (this.has('props/shop_window')) this.window = adopt(this.add.sprite(1, 12, this.ref('props/shop_window'), 0)).setOrigin(0).setDepth(2);
     this.at('props/runner', DOOR * T + T / 2 - 12, 5 * T, 1);
     this.at('props/door_mat', DOOR * T, ROWS * T - 8, 1.1);
+    // the pieces its character's content gives it: a desk to search, a map to read (room-home.ts); a piece is drawn and faced only where the data says so
+    this.faces = homeFaces(this.b, this.npcId);
+    const desk = [...this.faces.values()].some((f) => f.act.kind === 'search');
+    if (desk) {
+      const top = DESK.bottom - (this.b.sprites[this.ref('props/maru_desk')]?.h ?? 0) / (this.b.sprites[this.ref('props/maru_desk')]?.density ?? 4);
+      this.at('props/maru_desk', DESK.x, top, DESK.bottom);
+      for (const [x, y] of DESK.tiles) this.block(x, y);
+    }
+    if ([...this.faces.values()].some((f) => f.act.kind === 'note')) this.at('props/maru_map', WALL_PIECE.x, WALL_PIECE.y, 2);
     if (RICH.light) this.light = this.add.graphics().setDepth(1.3).setBlendMode(Phaser.BlendModes.ADD);
     if (RICH.motion && this.textures.exists('fx-mote')) {
       this.motes = this.add
@@ -501,17 +515,28 @@ export class RoomScene extends Phaser.Scene {
     else this.faceFrame();
   }
 
-  /** The tile in front of the player, if it is the counter: talking across it reaches the keeper. */
-  private facesCounter(): boolean {
+  /** The tile in front of the player. */
+  private ahead(): string {
     const [x, y] = this.pos;
     const [dx, dy] = DIRS[this.facing];
-    return this.counter.has(`${x + dx},${y + dy}`);
+    return `${x + dx},${y + dy}`;
+  }
+
+  /** Whether the tile in front of the player is the counter: talking across it reaches the keeper. */
+  private facesCounter(): boolean {
+    return this.counter.has(this.ahead());
+  }
+
+  /** The piece of a home the player faces, if any: the desk, the map. */
+  private facedPiece(): HomeFace | undefined {
+    return this.faces.get(this.ahead());
   }
 
   private updatePrompt(s: GameSession): void {
     const free = this.canControl(s) && !this.body.moving;
     const show = free && this.facesCounter();
-    const label = show ? `Talk to ${this.b.npcs[this.npcId]?.name ?? this.npcId}` : free && this.atDoor() ? (this.home ? 'Leave the house' : 'Leave the shop') : '';
+    const piece = free ? this.facedPiece() : undefined;
+    const label = show ? `Talk to ${this.b.npcs[this.npcId]?.name ?? this.npcId}` : piece ? piece.label : free && this.atDoor() ? (this.home ? 'Leave the house' : 'Leave the shop') : '';
     if (label !== this.prompt) {
       this.prompt = label;
       app.ui.setPrompt(label);
@@ -529,11 +554,14 @@ export class RoomScene extends Phaser.Scene {
     return x === DOOR && y === ROWS - 1;
   }
 
-  /** The A button inside: talk across the counter, or step out from the door. */
+  /** The A button inside: talk across the counter, search the desk or read the map, or step out from the door. */
   interact(): void {
     const s = app.session;
     if (!s || this.body.moving || !this.canControl(s)) return;
+    const piece = this.facedPiece();
     if (this.facesCounter()) void app.ui.talk(this.npcId);
+    else if (piece?.act.kind === 'search') void app.ui.search(piece.act.spot);
+    else if (piece?.act.kind === 'note') app.ui.note(piece.act.text, piece.act.by);
     else if (this.atDoor()) this.leave();
   }
 
