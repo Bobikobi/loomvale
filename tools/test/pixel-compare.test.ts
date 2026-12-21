@@ -423,6 +423,20 @@ describe('the tweens of a frozen run', () => {
     expect(Math.max(...first.swing)).toBeGreaterThan(0.58);
     expect(first.fade).toBe(0);
   });
+
+  test('an endless tween destroyed and not yet taken off the list (its data null) is passed over, not thrown on (#1543 walk)', () => {
+    vi.spyOn(Date, 'now').mockImplementation(() => 1.78e12);
+    const events = { on: () => events, once: () => events, off: () => events };
+    const m = new Tweens({ sys: { events } });
+    m.start();
+    const part = { alpha: 0.3 };
+    m.add({ targets: part, alpha: 0.6, duration: 800, yoyo: true, repeat: -1 });
+    const gone = m.add({ targets: { alpha: 0 }, alpha: 1, duration: 800, repeat: -1 }) as { destroy(): void; data: unknown; isInfinite: boolean };
+    m.update();
+    gone.destroy();
+    expect([gone.data, gone.isInfinite]).toEqual([null, true]);
+    expect(new Function('window', `return ${TWEEN_PIN}`)({ __game: { world: { tweens: m } } })).toBe(1);
+  });
 });
 
 describe('the view holds her before the first picture', () => {
