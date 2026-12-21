@@ -97,6 +97,7 @@ import { FoeBarLayer, type FoeBarPoint } from '../foe-bar-layer';
 import { FIRE_RISE, FIRE_SHARE, TOO_DARK, type FireStage, feedTooLate, fireName, fireSpot, fireStage, holdsKindling, readable, woodToFeed } from '../fires';
 import { BASE_FRAME, bareSheet, isBaseFigure, restSheet, walkLookSheet } from '../figure-base';
 import { emptySlots, slotContent } from '../places';
+import { buildingCard, creditCard, makerName, namedBuildings, nameShownAt, type NamedBuilding } from '../building-names';
 import { EDGE_PX } from '../pathedge';
 import { groundBlender, isOpenWater, type TileBlend } from '../groundblend';
 import { deepTile } from '../waterbody';
@@ -180,8 +181,6 @@ const DIE_HOLD_MS = 700;
 const TORCH_PUMP_MS = 4;
 const THROW_RELEASE_MS = { throw: 312, push: 156 } as const;
 const WHEEL_GAP_MS = 180;
-/** Signatures show over signs this close to the player, in tiles. */
-const SIGN_REACH = 5;
 const CALM_SIGN_WIND: Wind = { ...DEFAULT_WIND, k: 0 };
 const PALETTE = {
   ink: 0x1b1a2e,
@@ -246,8 +245,6 @@ interface SignSpot {
   on?: boolean;
   /** the label's size in page pixels, read once while it shows and again when the page's size or scale changed (a read forces the page's layout) */
   size?: { w: number; h: number; key: string };
-  /** the fire whose light this sign reads by, if any (`lit_by`) */
-  litBy?: string;
 }
 
 /** A tended fire on the map (NEXT 13): its flame and glow follow the kernel's burn, never a clock of the client's. */
@@ -597,6 +594,10 @@ export class WorldScene extends Phaser.Scene {
   /** the tiles of a prop that can be searched, to the searchable's id (docs/design/SEARCH.md) */
   private searches = new Map<string, string>();
   private signSpots: SignSpot[] = [];
+  /** the buildings that show a name, and the one whose name shows now (building-names.ts) */
+  private named: NamedBuilding[] = [];
+  private nameShown: string | undefined;
+  private nameNear: string | undefined;
   private notes = new Map<string, { text: string; name: string }>();
   /** tended fires by prop id, the fire on each of their tiles, and the fire each fire-lit tile reads by */
   private fires = new Map<string, Fire>();
@@ -2322,55 +2323,20 @@ export class WorldScene extends Phaser.Scene {
   }
 
   /**
-   * Every sign on the map, plus one for each place a creator filled where the
-   * map has none. Above each, the creator's signature, shown without a click.
+   * A name over each building (building-names.ts), shown while she is near it (public #1517). No sign stands at a building;
+   * the one sign the map carries is the town's, and it has no label of its own.
    */
   private buildSigns(): void {
-    const covered = new Set(this.signs.values());
-    for (const p of this.b.map.props) {
-      if (p.sign) this.signSpots.push({ slot: p.sign, x: p.x + p.w / 2, y: p.y, label: this.signatureEl(p.sign), litBy: p.lit_by });
-    }
-    for (const slot of this.b.map.slots) {
-      const content = slotContent(this.b, slot.id);
-      if (!content || content.creator === 'core' || covered.has(slot.id)) continue;
-      const at = this.freeTileBeside(slot);
-      if (!at) continue;
-      const cx = at[0] * T + T / 2;
-      const bottom = (at[1] + 1) * T;
-      kitImage(this, cx, bottom, SIGN_SPRITE).setOrigin(0.5, 1).setDepth(DEPTH.flat);
-      this.signs.set(key(at[0], at[1]), slot.id);
-      this.tops.set(key(at[0], at[1]), T);
-      this.signSpots.push({ slot: slot.id, x: at[0] + 0.5, y: at[1], label: this.signatureEl(slot.id) });
-    }
+    this.named = namedBuildings(this.b);
+    for (const bd of this.named) this.signSpots.push({ slot: bd.slot, x: bd.x + bd.w / 2, y: bd.y, label: this.nameEl(bd.name) });
     for (const spot of this.signSpots) this.labelLayer.add(spot.label, spot.x * T, spot.y * T - 2);
   }
 
-  /** A tile next to a slot where a sign can stand without blocking anything. */
-  private freeTileBeside(slot: Slot): [number, number] | undefined {
-    const view = { camp: [], restored: [] };
-    const candidates: [number, number][] = [];
-    for (let y = slot.y; y < slot.y + slot.h; y++) candidates.push([slot.x - 1, y], [slot.x + slot.w, y]);
-    for (let x = slot.x; x < slot.x + slot.w; x++) candidates.push([x, slot.y - 1], [x, slot.y + slot.h]);
-    return candidates.find(([x, y]) => this.walkable(x, y, view) && !this.nodeAt.has(key(x, y)) && !this.signs.has(key(x, y)) && !this.tops.has(key(x, y)));
-  }
-
-  private signatureEl(slotId: string): HTMLElement {
-    const content = slotContent(this.b, slotId);
+  /** The label over a building: its name, in the signature label's own look and fade. */
+  private nameEl(name: string): HTMLElement {
     const el = document.createElement('div');
-    if (!content) {
-      el.className = 'signature sig-ink empty';
-      el.textContent = 'Awaiting restoration';
-      return el;
-    }
-    const profile = this.b.creators[content.creator];
-    const sig = profile?.signature;
-    el.className = `signature sig-${sig?.style ?? 'ink'}`;
-    if (sig?.glyph && sig.glyph !== 'none') {
-      const glyph = document.createElement('i');
-      glyph.className = `glyph g-${sig.glyph}`;
-      el.append(glyph);
-    }
-    el.append(sig?.text ?? profile?.name ?? content.creator);
+    el.className = 'signature sig-ink';
+    el.textContent = name;
     return el;
   }
 
@@ -4774,21 +4740,22 @@ export class WorldScene extends Phaser.Scene {
     }
   }
 
+  /** A building's name shows while she is near it: the nearest within NEAR_TILES, and it stays to FAR_TILES (building-names.ts). */
   private showSignatures(s: GameSession): void {
-    const blocked = app.ui.blocking;
-    let changed = false;
+    // the hysteresis memory is the last name chosen by her place; a panel hides the label without making her forget it
+    const near = nameShownAt(s.pos, this.named, this.nameNear);
+    this.nameNear = near;
+    const shown = app.ui.blocking ? undefined : near;
+    if (shown === this.nameShown) return;
+    this.nameShown = shown;
     for (const spot of this.signSpots) {
-      const d = Math.max(Math.abs(spot.x - 0.5 - s.pos[0]), Math.abs(spot.y - s.pos[1]));
-      // a sign read by a fire's light shows its signature only while that fire burns
-      const dark = spot.litBy !== undefined && !readable(s.state, spot.litBy, s.tick);
-      const on = !blocked && !dark && d <= SIGN_REACH;
+      const on = spot.slot === shown;
       if (on === !!spot.on) continue;
       spot.on = on;
       spot.label.classList.toggle('on', on);
       if (!on) spot.label.classList.remove('yield');
-      changed = true;
     }
-    if (changed) this.signOn = this.signSpots.filter((p) => p.on);
+    this.signOn = this.signSpots.filter((p) => p.on);
   }
 
   // ------------------------------------------------------------ working
@@ -5244,6 +5211,8 @@ export class WorldScene extends Phaser.Scene {
     if (app.painted) {
       this.pool ??= new PaintedPool(this, DEPTH.glow);
       this.pool.noContact = app.painted.hold.has('nocontact');
+      this.pool.oldBox = app.painted.hold.has('oldbox');
+      this.pool.oldContact = app.painted.hold.has('oldcontact');
       this.pool.noHerShade = app.painted.hold.has('noherpool');
       this.pool.noPieceShade = app.painted.hold.has('nopiecepool');
       this.pool.noRim = app.painted.hold.has('norim');
@@ -6757,7 +6726,15 @@ export class WorldScene extends Phaser.Scene {
     // a prop lit by a fire reads only while that fire burns (lit_by)
     const lit = () => readable(s.state, this.litBy.get(k), s.tick);
     const sign = this.signs.get(k);
-    if (sign) return { label: 'Read the sign', run: () => (lit() ? app.ui.sign(sign) : app.ui.note(TOO_DARK)), tile };
+    if (sign) {
+      // the town's one sign: a card of the town's own words and who built it
+      const board = findSlot(b.map, sign);
+      if (board?.description !== undefined) {
+        const card = { title: board.label ?? 'The town', description: board.description, builtBy: `Built by ${makerName(b, board)}` };
+        return { label: 'Read the sign', run: () => (lit() ? app.ui.building(card) : app.ui.note(TOO_DARK)), tile };
+      }
+      return { label: 'Read the sign', run: () => (lit() ? app.ui.sign(sign) : app.ui.note(TOO_DARK)), tile };
+    }
     const note = this.notes.get(k);
     if (note) return { label: `Look at the ${note.name}`, run: () => app.ui.note(lit() ? note.text : TOO_DARK), tile };
     const searchable = this.searches.get(k);
@@ -6766,6 +6743,16 @@ export class WorldScene extends Phaser.Scene {
     const faced = facedTile(s);
     if (fog && x === faced[0] && y === faced[1]) {
       return { label: `Look at the ${fog.label ?? 'mist'}`, run: () => app.ui.sign(fog.id), tile };
+    }
+    // a building's card: its name, its words and who built it; whatever a press already does here (talk, trade, a door, mending) came first
+    const house = this.named.filter((bd) => inRect(x, y, bd)).sort((a, b) => a.w * a.h - b.w * b.h)[0];
+    const houseCard = house && buildingCard(b, house.slot);
+    if (house && houseCard) return { label: `Look at the ${house.name}`, run: () => app.ui.building(houseCard), tile };
+    // a resource, camp or area a creator made keeps its credit: the same card on a press, nothing on the ground
+    for (const slot of b.map.slots) {
+      if (!inRect(x, y, slot)) continue;
+      const credit = creditCard(b, slot.id);
+      if (credit) return { label: `Look at the ${credit.title}`, run: () => app.ui.building(credit), tile };
     }
     return undefined;
   }
@@ -6782,14 +6769,12 @@ export class WorldScene extends Phaser.Scene {
         title: slot?.label ?? 'An empty place',
         lines: [
           pickOf(ECHOES),
-          'Awaiting restoration. Nobody has brought this place back yet. Anyone can - with a short data file, a sprite and an AI tool if you like.',
         ],
         empty: true,
       };
     }
     const lines: string[] = [];
     const stone = content.kind === 'restore' && p ? stoneView(b.restores[content.id], p.restored, p.name) : undefined;
-    if (content.kind === 'restore' && p?.restored.includes(content.id) && !stone) lines.push(`Mended by ${p.name}.`);
     const profile = b.creators[content.creator];
     const entry = b.board[content.creator];
     const name = profile?.name ?? (content.creator === 'core' ? 'the core team' : content.creator);
@@ -6966,7 +6951,6 @@ export interface SignInfo {
   };
 }
 
-const SIGN_SPRITE = 'core/base-kit:props/sign';
 const DIRS_4: readonly [number, number][] = [[0, -1], [1, 0], [0, 1], [-1, 0]];
 
 

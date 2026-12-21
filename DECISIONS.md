@@ -7229,6 +7229,11 @@ Retry when: the owner picks another stone height. Model: sonnet. Branch fix/plac
 - **Why:** a drawn room reads at 1:1; the wall lands at 0.7 of the house's plaster after the day light.
 - **Retry when:** the room reads wrong at 1:1. Villagers do not use doors yet. Model: Sonnet 5.5 · Tree: none.
 
+## 2026-12-20 ✅ The slots that show no name for now stay a list in `game/src/building-names.ts` (`NAME_HELD`), not a field of the map (public #1517)
+- **Tried (⏸):** moving the hold into the content file. `slot.reserved` is the only field that exists, and it also closes the slot to creators (`assemble.ts` place.slot) and takes it off the free list; `core/town-edge` is filled by core, so reusing it would change what extensions may do. A new optional field needs a kernel type and a regenerated schema, a shared file that lands as its own small pull request first (AGENTS.md).
+- **Chosen:** the one entry (`core/town-edge`, its two houses wait for the owner's talk) stays in code with its reason; `unnamedBuildings` prints it.
+- **Why:** proven by reading `reserved`'s two other readers; the schema has no room without a kernel change.
+- **Retry when:** a second slot needs holding, or the owner decides the houses: then take the entry off the list, or add the field in its own pull request. Model: Sonnet 5.5 · Tree: none.
 ## 2026-12-20 🔁 A cut hanging board answers the valley's gust (hanging-sign-swing-creak)
 - **Built:** an opt-in pivot for a separate board that swings downwind on the shared gust front in either facing. Its cast shadow holds the resting shape. Strong gust peaks can creak within six tiles, including just outside the view.
 - **Open:** the proposed five-degree cap and 2.4/s decay are for the owner to judge. Composite kit signs stay still until the art lane supplies the cut.
@@ -7296,3 +7301,29 @@ Retry when: the owner picks another stone height. Model: sonnet. Branch fix/plac
 - **Tried:** her 12-cell `human_jog_left`, redrawn from a pose rig. Gate (g) passed 7/7: it measures foot slip, not where the feet are. The owner saw the clip: "the legs are forward, it looks funny".
 - **Result (feet against the hip, share of body height):** new 0.33 ahead, 0.16 behind, no cell with a clear push-off, cells 1, 2, 7, 8 both feet ahead; shipped human jog 0.16 ahead, 0.22 behind. The elf's new jog cells (not installed) read 0.30 and 0.15.
 - **Why (proven):** the redraw is faithful (the rig itself reads 0.32 / 0.16); `rig2.py` plants the ankle symmetric about the hip and the toe reaches forward. **Retry when:** a pose rig whose stance comes from Jog_Fwd_Loop itself, or a Flow video take of her, passes `tools/src/side-reach-check.ts` (the rig round goes first, manager 20.12). Model: Claude Sonnet 5.5.
+## 2026-12-20 ✅ The standing stone stays at 60 rows (the owner, #1566, #1575)
+- **Chosen:** 60 rows. The owner picked it on 20.12.2026 from 75, 60 and 40, shown at 1:1 in the same window round her and the stone (`final5/height-75-60-40.png`, screen heights 364, 291 and 194 px).
+- **Why:** the owner's pick; no other reason was recorded.
+- **Retry when:** the stair's entrance is redrawn. Model: Sonnet 5.5 · Tree: none: the height of one prop, nothing a player grows in changes.
+## 2026-12-20 ✅ The clothing route's second piece is 11.8 active minutes, not 11.7 (the owner's yes, 20.12; #1575)
+- **Result:** the route test measures seed 1's kit at 11.8 active minutes after the sign and stone changes merged with develop (4.1 and 16.8 unchanged); the pin moves from 11.7 to 11.8 in `tools/test/clothing-route.test.ts`, and the balance page says so.
+- **Why:** the owner said yes to the manager in chat on 20.12 to moving that one figure by a tenth of a minute; the cause is not traced to a trip. No other pin moved.
+- **Retry when:** a route trip moves again. Model: Sonnet 5.5 · Tree: none: a test figure and a page, nothing a player grows in changes.
+
+## 2026-12-20 ✅ No campfire stands in the town: the ring `core/elder-hearth` leaves the map; a retired-fire list keeps old logs replaying (owner's ruling, fix desk)
+- **Ruling:** the owner, 20.12: campfires are outside the town. The unlit ring left of Maru's house (13,3, #120) is gone; a town fire is planned in #1602 under a new id (`pnpm check` refuses a prop that takes a retired id). Maru's line: "This hearth by my door" became "The hearth in my house"; no step changed.
+- **Measured:** a log that fed the ring stopped replaying: the opening was not kept, and the account's proof failed at the feed, so no board post (play lost nothing).
+- **Chosen:** `map.retired_fires` and the step option `replay` (set by `replayOpening`, `replayAccount` only): a logged feed on a retired id plays as then, a live one is refused. `last_content` is documentation only: a log carries no content version.
+- **Retry when:** the list grows long. Model: Sonnet 5.5 · Tree: none: a prop and a line leave the town. Test: `server/test/town-campfire-saves.test.ts`.
+
+## 2026-12-20 ✅ A night light's box is copied from its open ground, and a contact shade asks only the feet within its reach (track #1204)
+- **Was:** each refill of a light's box worked out all 266 x 266 texels one by one; each contact texel asked every foot of the body for the nearest.
+- **Now:** the open-ground box is made once per stamp and colour table (the last twelve kept, shared by every box), copied, and only the texels of standing pieces and of shadows are worked out again (`pool-box.ts`). A contact texel asks only the feet within its reach. `hold=oldbox` and `hold=oldcontact` are the old ways.
+- **Proof:** camp night with verifyKeep on: boxWrong 0 of 1753, contactWrong 0 of 2803, over 4051 frames. In node: a fill 1.27-1.33 -> 0.56-0.59 ms, a contact grid 1.45 -> 0.17 ms. No frame figure yet: the night walk of 21.12 gives it.
+- **Retry when:** that walk shows no fall in the box and contact parts; then a pull request takes it out. Model: Opus 5.5. Link: #1598.
+
+## 2026-12-20 ❌ The day shadow planes drawn in the squares their runs reach, not their boxes' squares: no fall at noon (track #1204, S1)
+- **Tried:** a square drawn only within the blur's reach of a run (`shadowCells`), `hold=boxcells` the old way. Its verify read back every square left out.
+- **Result:** skipWrong 0 at both scenes (exact). Town noon: 1745 squares drawn of the 1745 the boxes draw (0% fewer). Camp night: 659 of 715 (7.8% fewer). The bar was 30% at town noon.
+- **Why (proven at noon):** noon shadows are short, so the blur's reach already covers their whole box. A low sun, where a box is long and mostly empty, was not measured.
+- **Retry when:** a scene at a low sun (morning or evening) shows the squares falling by 30% or more. Model: Opus 5.5. Link: #1600, tag attempt/2026-12-cast-cells.
