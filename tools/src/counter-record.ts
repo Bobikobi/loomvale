@@ -16,6 +16,7 @@ import { DESKTOP_1080 } from '../../game/e2e/viewports';
 import { ART_PX } from '../../game/e2e/walk';
 import type { FeelLog } from './clip-gate-feel';
 import { buildLog, FeelRunError, RECORDER, type Capture } from './feel-record';
+import { futureLoadSetup } from './future-load';
 import { placeTile, sceneOf, SceneFault, type Scene } from './feel-scenes';
 import { BUSY, FROZEN_CLOCK, MOVING_HOLDS, QUIET_ROLLS, SEEDED_RANDOM, STEP_MS } from './stepped-clock';
 
@@ -92,8 +93,13 @@ export async function recordCounters(o: CounterOptions): Promise<Record<string, 
   } catch (err) {
     throw new FeelRunError((err as Error).message);
   }
+  // a page has one query (its weather and cloud), so scenes whose queries differ (the clear ones and the rain one) are recorded one page a query, in the order given
   const queries = new Set(scenes.map((s) => s.query));
-  if (queries.size > 1) throw new FeelRunError(`the scenes of one page share its query; these differ: ${[...queries].join(' | ')}`);
+  if (queries.size > 1) {
+    const merged: Record<string, FeelLog> = {};
+    for (const q of queries) Object.assign(merged, await recordCounters({ ...o, scenes: scenes.filter((s) => s.query === q).map((s) => s.name) }));
+    return merged;
+  }
   const query = scenes[0]!.query;
   process.env.E2E_NO_MAIN = '1';
   const openingInPage = (await import('../../game/e2e/opening')).IN_PAGE;
@@ -133,6 +139,7 @@ export async function recordCounters(o: CounterOptions): Promise<Record<string, 
       await page.eval(`(window.__painted.setMinute(${scene.minute}), 1)`);
       lap('light', await until(page, `Math.abs(window.__painted.litMinute - ${scene.minute}) <= 6`, `the light at minute ${scene.minute}`));
       if (scene.lantern) await page.eval(`(window.__game.world.lightLantern(), 1)`);
+      if (scene.crowd) await page.eval(`(${futureLoadSetup()}, 1)`);
       let expects = 0;
       for (const e of scene.expects) expects += await until(page, e.js, `${scene.name}: ${e.what}`);
       lap('expects', expects);

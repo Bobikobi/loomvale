@@ -12,7 +12,8 @@ OUT=${2:-.scratch/nightly-speed/$(date +%Y-%m-%d)}
 mkdir -p "$OUT"
 export E2E_GPU=1
 worst=0
-note() { if [ "$1" -gt "$worst" ] && [ "$1" -ne 2 ]; then worst=$1; fi; }
+# a breach (1) outranks no verdict (3): the night reports the breach
+note() { case "$1" in 1) worst=1 ;; 3) [ "$worst" -eq 0 ] && worst=3 ;; esac; }
 PEND=${SPEED_PENDING_CMD:-$HOME/.claude/manager/tools/pending.sh}
 
 pnpm counter:gate --dist "$DIST" --runs 3 --json "$OUT/counter-gate.json" > "$OUT/counter-gate.txt" 2>&1; c1=$?; note $c1
