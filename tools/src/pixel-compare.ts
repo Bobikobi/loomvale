@@ -50,6 +50,7 @@ import { Browser, sleep, type Page } from '../../game/e2e/cdp';
 import { closeBoxes, serve, wake } from '../../game/e2e/frame-probe';
 import { DESKTOP_1080 } from '../../game/e2e/viewports';
 import { ART_PX } from '../../game/src/walking';
+import { stillSceneWrite } from './still-scene';
 
 export interface SceneDef {
   id: string;
@@ -469,7 +470,7 @@ export async function captureScene(dist: string, scene: SceneDef, frames: number
     const holdClock = clockHoldScript(freeze);
     if (holdClock) await page.eval(holdClock);
     await stand(scene.tile);
-    await page.eval(`(window.__painted.setMinute(${scene.minute}), 1)`);
+    await page.eval(stillSceneWrite({ minute: scene.minute }));
     if (scene.lantern) await page.eval(`(window.__game.world.lightLantern(), window.__game.ui && window.__game.ui.closeAll && window.__game.ui.closeAll(), 1)`);
     await page.waitFor(`Math.abs(window.__painted.litMinute - ${scene.minute}) <= 6`, `the light at minute ${scene.minute}`, 60_000);
     await closeBoxes(page);
