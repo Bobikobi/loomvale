@@ -7353,3 +7353,9 @@ Retry when: the owner picks another stone height. Model: sonnet. Branch fix/plac
 - **Result:** a fetched file saves no deploy unless something outside the build writes it: a `hub-feed` data branch (a workflow with `contents: write`) or a Redis write token for the loop. Either widens what the loop may write on a public site, and `hub:same` would have to ignore the feed.
 - **Why:** reasoned from the code, not measured. The owner's word is needed for a new write permission; it was not asked.
 - **Retry when:** deploys per day are the named cost, or the owner agrees to a data branch. **Model:** Sonnet 5.5. **Link:** #727, comment of 21.12.
+
+## 2026-12-21 ❌ Flow draws the slow walk too slow: 14 takes of the skeleton and the elf, every one outside the bars (track #62)
+- **Tried:** 14 slow-walk takes of the skeleton and the elf (front, back, left; Flow Omni 1.2 Flash, 5 s, from the approved idle cells), the prompt asking for "an easy pace, about four short quick steps a second", measured against MOTION_TARGETS_1220.md section A.
+- **Result:** cycles 1.12-2.0 s against 0.47-0.57 (about 3 times too long); head travel 0-0.04 H against 0.05-0.08. Every take's numbers are on its drafts line; stride was not measured. With the woman's sneaks (cycles 1.9-2.3 s) it is a pattern: Flow's gait is a calm walk whatever the pace words say.
+- **Why:** measured; the model's reason is a hypothesis.
+- **Retry when:** a prompt route or model draws a cycle under 0.8 s in a test take. Model: Sonnet 5.5. Link: drafts NF21SKSLL1 to NF21ELSLB3.
