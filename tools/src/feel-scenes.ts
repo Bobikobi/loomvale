@@ -174,8 +174,9 @@ export const SCENES: Record<SceneName, Scene> = {
     about: 'the camp-night ground with a fire of her own burning beside her (the kernel\'s own kindle, before the leg): the flame, its smoke and embers, its light and the answers to wind, rain and a fed log are in the frame, which camp-night leaves out',
     minute: 1350,
     query: SKY_QUERY,
-    // the west edge of the camp slot (12,12 5 x 4): the kernel kindles only outside every slot and one tile from her, so the fire stands at 11,13 beside her
-    place: { kind: 'tile', tx: 12, ty: 13 },
+    // two tiles west of the camp slot (12,12 5 x 4): the kernel kindles only outside every slot and one tile from her, and the planner's walk ends a tile or so short of its aim
+    // (aimed at 12,13 she ended on 13,13, inside the slot), so the aim lies outside the slot with room to spare
+    place: { kind: 'tile', tx: 10, ty: 13 },
     route: 'band',
     leg_ms: 20_000,
     starts: startsAround(),
