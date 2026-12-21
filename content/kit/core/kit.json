@@ -558,6 +558,77 @@
         },
         "scale": 0.37
       },
+      "props/town_fire_low_cold": {
+        "file": "props/town_fire_low_cold.png",
+        "w": 128,
+        "h": 160,
+        "density": 4,
+        "ramps": [
+          "bone",
+          "linen",
+          "fire",
+          "wood"
+        ],
+        "source": {
+          "spec": "tools/kit-gen/town-fire-stills.json",
+          "manifest": "tools/kit-gen/town-fire.manifest.jsonl:4"
+        }
+      },
+      "props/town_fire_low_base": {
+        "file": "props/town_fire_low_base.png",
+        "w": 128,
+        "h": 160,
+        "density": 4,
+        "ramps": [
+          "bone",
+          "linen",
+          "fire",
+          "wood"
+        ],
+        "source": {
+          "spec": "tools/kit-gen/town-fire-stills.json",
+          "manifest": "tools/kit-gen/town-fire.manifest.jsonl:5"
+        }
+      },
+      "props/flame_licking_a": {
+        "file": "props/flame_licking_a.png",
+        "w": 80,
+        "h": 120,
+        "density": 4,
+        "ramps": [
+          "fire"
+        ],
+        "source": {
+          "spec": "tools/kit-gen/town-fire-stills.json",
+          "manifest": "tools/kit-gen/town-fire.manifest.jsonl:1"
+        }
+      },
+      "props/flame_licking_b": {
+        "file": "props/flame_licking_b.png",
+        "w": 80,
+        "h": 120,
+        "density": 4,
+        "ramps": [
+          "fire"
+        ],
+        "source": {
+          "spec": "tools/kit-gen/town-fire-stills.json",
+          "manifest": "tools/kit-gen/town-fire.manifest.jsonl:2"
+        }
+      },
+      "props/flame_licking_c": {
+        "file": "props/flame_licking_c.png",
+        "w": 80,
+        "h": 120,
+        "density": 4,
+        "ramps": [
+          "fire"
+        ],
+        "source": {
+          "spec": "tools/kit-gen/town-fire-stills.json",
+          "manifest": "tools/kit-gen/town-fire.manifest.jsonl:3"
+        }
+      },
       "props/campfire_unlit": {
         "file": "props/campfire_unlit.png",
         "w": 64,
