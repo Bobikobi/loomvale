@@ -4127,17 +4127,18 @@ export class WorldScene extends Phaser.Scene {
       // earned in a window: seen when it closes, one burst for all of it (the largest kind)
       if (isEarned(m.id)) {
         this.earned = largerEarned(this.earned, m.id);
-        app.ui.whenClear('earned', () => {
-          const id = this.earned;
-          this.earned = undefined;
-          if (id) this.playMoment({ id, at: { on: 'player' } });
-        });
         continue;
       }
       const landsIn = m.landing ? this.hopLeft() : 0;
       if (landsIn > 0) this.time.delayedCall(landsIn, () => this.playMoment(m));
       else this.playMoment(m);
     }
+    if (!this.earned) return;
+    app.ui.whenClear('earned', () => {
+      const id = this.earned;
+      this.earned = undefined;
+      if (id) this.playMoment({ id, at: { on: 'player' } });
+    });
   }
 
   /** Lays one moment where it belongs: on the player's body, on a tile's ground, on a hearth, or on a foe's figure. */

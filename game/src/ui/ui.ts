@@ -49,7 +49,7 @@ import { STONE_RESTORE, STONE_SPEAKER } from '../stone';
 import { carveName } from './carve';
 import { button, h, sprite } from './dom';
 import { miniMapSvg } from './map';
-import { banner, feedback } from './feedback';
+import { BANNER_MS, banner, feedback } from './feedback';
 import { openLevelUp } from './levelup';
 import { FULL_BAG, HEAVY_LINE, flashFull, loadChip, loadView, paintLoad, turnedHeavy } from './load';
 import {
@@ -129,7 +129,7 @@ export class UI {
   private waiting = new Map<string, () => void>();
   private clearTimer = 0;
   /** the level's word now on the screen */
-  private cheer: { el: HTMLElement; text: string } | undefined;
+  private cheer: { el: HTMLElement; text: string; up: number } | undefined;
   private loadingEl: HTMLElement | undefined;
   private titleOpen = false;
   private titleShown = false;
@@ -268,17 +268,18 @@ export class UI {
   /** A level's word across the screen: never over an open window, whose text it would cover. */
   private levelBanner(text: string): void {
     this.whenClear('level', () => {
-      this.cheer = { el: banner(this.root, text, 'level'), text };
+      this.cheer = { el: banner(this.root, text, 'level'), text, up: Date.now() };
     });
   }
 
-  /** A window opens on a level's word still standing: the word steps aside and stands again when the window closes. */
+  /** A window opens on a level's word still standing: the word steps aside, and stands again when the window closes unless it had its time. */
   private holdCheer(): void {
     const up = this.cheer;
     this.cheer = undefined;
     if (!up?.el.isConnected) return;
     up.el.remove();
-    this.levelBanner(up.text);
+    // more than half its time up, it has been read: it does not come back
+    if (Date.now() - up.up < BANNER_MS.level / 2) this.levelBanner(up.text);
   }
 
   closeAll(): void {
@@ -378,6 +379,7 @@ export class UI {
     app.world?.bind(session);
     this.xpSeen = { ...session.state.player.xp };
     this.waiting.clear();
+    this.cheer = undefined;
     session.on('events', (events) => {
       // a fall says it all in its one box: the calls to run from a hunt that has ended come down
       if (events.some((e) => e.e === 'fall')) this.clearToasts();

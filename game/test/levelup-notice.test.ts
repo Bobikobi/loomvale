@@ -212,3 +212,15 @@ it('what is earned in a window waits for the last window to close, one of a kind
   game.ui.whenClear('earned', () => shown.push('now'));
   expect(shown).toEqual(['b', 'now']);
 });
+
+it('a level\'s word that had most of its time is not said again after the window', async () => {
+  const game = await setup();
+  game.levelUp(2);
+  await vi.advanceTimersByTimeAsync(2000);
+  const layer = box();
+  game.ui.push(layer);
+  expect(word(game)).toHaveLength(0);
+  game.ui.pop(layer);
+  await vi.advanceTimersByTimeAsync(10);
+  expect(word(game)).toHaveLength(0);
+});
