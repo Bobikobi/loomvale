@@ -690,8 +690,8 @@ export class WorldScene extends Phaser.Scene {
   private night = 0;
   /** the person's night lift by a twin now (light.ts twinLift: 1 while BODY_NIGHT is off) and the twins that draw it (body-twins.ts) */
   private twinLiftNow = 1;
-  /** each person's lift now (twinLiftNow faded by the pool's level at his feet): what its twin and its caster take */
-  private readonly twinLifts = new Map<Standing, number>();
+  /** each person's lift now (twinLiftNow faded by the pool's level at his feet): what its twin takes; its caster takes it in steps of 0.05 (a refill of its texels and a pool redraw each change) */
+  private twinLifts?: Map<Standing, number>;
   private twins?: BodyTwins;
   /** the hour table from params, read once: the colour the valley is washed in, by the clock */
   /** the hour table, read once the bundle is here: a field initializer would run before it */
@@ -5353,7 +5353,7 @@ export class WorldScene extends Phaser.Scene {
       // a fire's ring lies round its flame, a bridge's deck lies over the water (LYING_PIECES)
       const lying = LYING_PIECES.test(p.texture.key);
       const ground = this.wild?.flightGround(p);
-      return { key: `${p.texture.key}#${fr.name}#${p.flipX ? 1 : 0}`, her: p === this.player, at: p === this.player ? ([p.x, p.y] as const) : undefined, post: lampsOf(sheetKeyOf(p.texture.key)).length > 0, ...(trees.has(p) ? { steady: true } : {}), drawn: selfLit(sheetKeyOf(p.texture.key)) && !p.lighting, ...(this.twinLifts.has(p) && this.twinLifts.get(p)! > 1 ? { lift: this.twinLifts.get(p)! } : {}), by: p, view: { bx: b.x, by: b.y, bw: b.width, bh: b.height, cutX: fr.cutX, cutY: fr.cutY, cutW: fr.cutWidth, cutH: fr.cutHeight, flipX: p.flipX, footY: ground?.[1] ?? p.y, groundX: ground?.[0], lying }, maps, covers: trees.has(p) ? this.steadyCovers(this.coversOf(p, b)) : this.coversOf(p, b), depth: p.depth };
+      return { key: `${p.texture.key}#${fr.name}#${p.flipX ? 1 : 0}`, her: p === this.player, at: p === this.player ? ([p.x, p.y] as const) : undefined, post: lampsOf(sheetKeyOf(p.texture.key)).length > 0, ...(trees.has(p) ? { steady: true } : {}), drawn: selfLit(sheetKeyOf(p.texture.key)) && !p.lighting, ...((this.twinLifts?.get(p) ?? 1) > 1 ? { lift: Math.max(1, Math.round(this.twinLifts!.get(p)! * 20) / 20) } : {}), by: p, view: { bx: b.x, by: b.y, bw: b.width, bh: b.height, cutX: fr.cutX, cutY: fr.cutY, cutW: fr.cutWidth, cutH: fr.cutHeight, flipX: p.flipX, footY: ground?.[1] ?? p.y, groundX: ground?.[0], lying }, maps, covers: trees.has(p) ? this.steadyCovers(this.coversOf(p, b)) : this.coversOf(p, b), depth: p.depth };
     });
     // each with its rest as the cast layer knows it: the pool casts a standing piece's shadow by its height; a lying log or a stone set in the ground keeps the layer's (#1322, the manager's bar 7)
     const all = [...kit, ...this.plateCasters(lights)];
@@ -5686,14 +5686,15 @@ export class WorldScene extends Phaser.Scene {
       const given = poolLightsUnder(painted.hold, lights);
       // the people's night lift: a twin of the figure and of the town's people, each at the lift of this hour faded out by the pool's level at his feet (BODY_NIGHT, off: none made)
       this.twinLiftNow = twinLift(this.night, painted.groundLight(), painted.noonLight());
-      this.twinLifts.clear();
+      const lifts = (this.twinLifts ??= new Map<Standing, number>());
+      lifts.clear();
       if (this.twinLiftNow > 1) {
         for (const p of [this.player, ...this.townCasters()]) {
           const level = poolLevelAt(p.x, p.y, given, this.night, POOL_ART);
-          this.twinLifts.set(p, Math.round((1 + (this.twinLiftNow - 1) * (1 - level)) * 100) / 100);
+          lifts.set(p, Math.round((1 + (this.twinLiftNow - 1) * (1 - level)) * 100) / 100);
         }
       }
-      if (this.twinLiftNow > 1 || this.twins) (this.twins ??= new BodyTwins(this)).update([...this.twinLifts].map(([src, lift]) => ({ src, lift })));
+      if (this.twinLiftNow > 1 || this.twins) (this.twins ??= new BodyTwins(this)).update([...lifts].map(([src, lift]) => ({ src, lift })));
       const casters = q.get('normals') === '0' ? [] : this.poolCasters(given);
       this.pool.update(this.cameras.main.worldView, given, { base: painted.groundLight(), night: this.night, noon: painted.noonLight(), clock: (window as unknown as { __clock?: number }).__clock ?? this.time.now, standing: painted.standing(), casters, grade: this.grade?.active ? this.grade.grade : undefined, bodyTop: painted.bodyLight(), shadowBlur: this.cast?.multiply?.blur });
       return;

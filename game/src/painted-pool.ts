@@ -41,7 +41,6 @@ const CASTER_KEY = 'fx-pool-caster';
 const CONTACT_KEY = 'fx-pool-contact';
 const HER_KEY = 'fx-pool-her';
 
-/** One light: its pool's centre on the ground, world units (whole art pixels), and its kind (a row of PAINTED_LIGHTS). */
 /** The light the renderer gives a body drawn `lift` times brighter by its twin: the base times it (the knee holds the body under white from that). */
 function liftedBase(base: readonly number[], lift: number | undefined): readonly number[] {
   return lift && lift !== 1 ? base.map((v) => v * lift) : base;
@@ -51,6 +50,7 @@ const WHITE: readonly number[] = [1, 1, 1];
 /** the first GPU body fills of a run compared with the CPU's (drawn) before the GPU's are taken as they come; the first fill of each kind is compared too (gpuKinds) */
 const GPU_CHECKS = 3;
 
+/** One light: its pool's centre on the ground, world units (whole art pixels), and its kind (a row of PAINTED_LIGHTS). */
 export interface PoolLight {
   x: number;
   y: number;
