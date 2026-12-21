@@ -78,7 +78,7 @@ import { frontCutOf } from '../painted-front';
 import { shutTiles } from '../painted-wild';
 import { herSuns } from '../her-shadow';
 import { PAINTED_LIGHT_KINDS, type PaintedLightKind } from '../light';
-import { HOLE, NIGHT_LAYERS, LIGHT_POOL, READ, heldLight, houseWindowLights, lampLights, windowLights, type Lamp, SHAFT, bankAt, cloudAt, dappleAt, frameAlpha, frameAt, nightAt, shadeAt, shaftAt, tableOf } from '../light';
+import { HOLE, NIGHT_LAYERS, LIGHT_POOL, READ, heldLight, poolAt, houseWindowLights, lampLights, windowLights, type Lamp, SHAFT, bankAt, cloudAt, dappleAt, frameAlpha, frameAt, nightAt, shadeAt, shaftAt, tableOf } from '../light';
 import { LightLayer, litWindow, type Light } from '../light-layer';
 import { frameShown, removed, turnSetting } from '../hold-levers';
 import { Flame, Sway, installMotion } from '../motion';
@@ -160,7 +160,8 @@ import { FIGURE_ART_H, behindTrunk } from '../contact';
 import { boxesMeet, figureBox, labelBox, type Box } from '../signature';
 import { LabelLayer, pageScale } from '../label-layer';
 import { RING, type RingAt, TargetRings, liftAt } from '../target-ring';
-import { ROOM, doorsOf, queueRoomSheets, type RoomScene } from './room';
+import { ROOM, queueRoomSheets, type RoomScene } from './room';
+import { doorOpensFor, doorTileOf, doorsOf } from '../room-doors';
 
 /** px from the view's edge that the smoke marker keeps, so its column fits above the base. */
 const SMOKE_INSET = 30;
@@ -611,6 +612,8 @@ export class WorldScene extends Phaser.Scene {
   readonly people: Standing[] = [];
   /** the keepers who trade inside, by the door tile that leads to them */
   private doors = new Map<string, string>();
+  /** the locked door whose line she has just been told, until she stops pushing against it */
+  private lockedTold = '';
   /** the shop the player is inside, while they are */
   room: RoomScene | undefined;
   /** a door was pushed and the room is opening: nothing walks meanwhile */
@@ -4090,11 +4093,16 @@ export class WorldScene extends Phaser.Scene {
     }
     // pushing up into a shop's door from the step in front of it walks in, once the body has stopped against it:
     // a walk that only passes over the step, or a turn, does not open the door
+    // a locked door (a house whose key she does not hold) does not open by a push: the prompt's A tells her it is locked
     const door = input[1] < 0 && s.facing === 'up' && !this.body.moving ? this.doors.get(key(s.pos[0], s.pos[1] - 1)) : undefined;
-    if (door) {
+    if (door && doorOpensFor(this.b, s.state, door)) {
       this.enter(door);
       return;
     }
+    // a push that stops against a locked door says so once, not every frame she keeps pushing
+    const shut = door ? key(s.pos[0], s.pos[1] - 1) : '';
+    if (shut && shut !== this.lockedTold) app.ui.toast(this.b.npcs[door!]?.home?.locked ?? 'It is locked.', 'info');
+    this.lockedTold = shut;
     this.gaitNow = this.body.moving ? gait : 'still';
     if (!this.body.moving && !was && !turned && !moved) return;
     this.drawBody();
@@ -4540,7 +4548,7 @@ export class WorldScene extends Phaser.Scene {
    */
   private placeSmoke(s: GameSession, clears: Clear[], time: number): void {
     // the smoke is the bridge's pay: it shows once the first mend is in the save
-    const chimney = s.state.player.restored.length > 0 ? nearestChimney(this.chimneys, { x: s.pos[0] * T, y: s.pos[1] * T }) : undefined;
+    const chimney = !app.painted && s.state.player.restored.length > 0 ? nearestChimney(this.chimneys, { x: s.pos[0] * T, y: s.pos[1] * T }) : undefined;
     if (!chimney) {
       this.smokeMark.forEach((img) => img.setVisible(false));
       return;
@@ -5240,14 +5248,17 @@ export class WorldScene extends Phaser.Scene {
    */
   private fireLights(s: GameSession): PoolLight[] {
     const out: PoolLight[] = [];
+    // a burning fire lays its pool by its own hours (light.ts GATES.fire: from 16:30, whole by 18:30), not by the night's depth (lightDepth)
+    const hours = poolAt(minuteOfDay(this.b, s.tick), 'fire');
     let seed = 21;
     for (const f of this.fires.values()) {
       if (!f.spr.visible || f.stage === 'out') continue;
-      out.push({ x: f.spr.x, y: f.spr.y - FIRE_RISE.light, kind: 'fire', seed: seed++, share: STAGE_LOOK[f.stage].glow / STAGE_LOOK.full.glow });
+      const share = (STAGE_LOOK[f.stage].glow / STAGE_LOOK.full.glow) * hours;
+      if (share > 0) out.push({ x: f.spr.x, y: f.spr.y - FIRE_RISE.light, kind: 'fire', seed: seed++, share });
     }
     for (const [id, spr] of this.campArt) {
-      if (this.b.camps[id]?.slot !== 'fire' || !s.state.player.camp.includes(id)) continue;
-      out.push({ x: spr.x, y: spr.y - FIRE_RISE.light, kind: 'fire', seed: seed++ });
+      if (hours <= 0 || this.b.camps[id]?.slot !== 'fire' || !s.state.player.camp.includes(id)) continue;
+      out.push({ x: spr.x, y: spr.y - FIRE_RISE.light, kind: 'fire', seed: seed++, share: hours });
     }
     return out;
   }
@@ -5675,7 +5686,7 @@ export class WorldScene extends Phaser.Scene {
       lights.push(...houseWindowLights(painted.windowLamps(), minuteOfDay(this.b, s.tick), this.cameras.main.worldView, painted.houseSeed(), painted.houseDawn()));
       const given = poolLightsUnder(painted.hold, lights);
       const casters = q.get('normals') === '0' ? [] : this.poolCasters(given);
-      this.pool.update(this.cameras.main.worldView, given, { base: painted.groundLight(), night: this.night, clock: (window as unknown as { __clock?: number }).__clock ?? this.time.now, standing: painted.standing(), casters, grade: this.grade?.active ? this.grade.grade : undefined, bodyTop: painted.bodyLight(), shadowBlur: this.cast?.multiply?.blur });
+      this.pool.update(this.cameras.main.worldView, given, { base: painted.groundLight(), night: this.night, noon: painted.noonLight(), clock: (window as unknown as { __clock?: number }).__clock ?? this.time.now, standing: painted.standing(), casters, grade: this.grade?.active ? this.grade.grade : undefined, bodyTop: painted.bodyLight(), shadowBlur: this.cast?.multiply?.blur });
       return;
     }
     if (lit && this.lantern) {
@@ -6482,7 +6493,7 @@ export class WorldScene extends Phaser.Scene {
     this.rings.hide();
     sound.sfx('step');
     this.entering = true;
-    const at = npcTile(this.b, npcId);
+    const at = doorTileOf(this.b, npcId, (id) => npcTile(this.b, id));
     if (at) this.doorOpen = { door: [at[0], at[1]], step: [at[0], at[1] + 1] };
     const opening = at ? app.painted?.doors?.opening([at[0], at[1]]) : undefined;
     const launch = () => {
@@ -6678,6 +6689,12 @@ export class WorldScene extends Phaser.Scene {
     if (door) {
       // the door is used from the step in front of it, facing in
       if (s.pos[0] !== x || s.pos[1] !== y + 1 || s.facing !== 'up') return undefined;
+      const home = b.npcs[door]?.home;
+      if (home) {
+        // a house: the key opens it, and without it the line says why (DECISIONS 2026-12-21)
+        if (!doorOpensFor(b, s.state, door)) return { label: 'Try the door', run: () => app.ui.toast(home.locked ?? 'It is locked.', 'info'), tile };
+        return { label: `Enter ${b.npcs[door]!.name}'s house`, run: () => this.enter(door), tile };
+      }
       const shop = b.shops[b.npcs[door]?.shop ?? ''];
       return { label: `Enter ${shop?.title ?? 'the shop'}`, run: () => this.enter(door), tile };
     }

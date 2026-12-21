@@ -240,7 +240,7 @@ describe('what a replayed feed of the retired ring leaves and gains', () => {
     expect(played.state.player.bag).toEqual(phone.state.player.bag);
   });
 
-  test('fire props are read by two kernel verbs only (feed, kindle): a new reader of `fire === true` must come through the retired list too', () => {
+  test('fire props are read by two kernel verbs and the flame contact only (feed, kindle, `flameAt` in fires.ts): a new reader of `fire === true` must come through the retired list too', () => {
     const files: string[] = [];
     const walk = (dir: string) => {
       for (const entry of readdirSync(dir, { withFileTypes: true })) {
@@ -251,7 +251,8 @@ describe('what a replayed feed of the retired ring leaves and gains', () => {
     };
     walk(new URL('../../kernel/src', import.meta.url).pathname);
     const readers = files.filter((f) => /\.fire\s*===\s*true|\bp\.fire\b|prop\.fire\b/.test(readFileSync(f, 'utf8'))).map((f) => f.split('/').pop());
-    expect(readers).toEqual(['step.ts']);
+    // fires.ts: flame contact (G32) reads the map's live fire props, and a retired fire is no longer a prop, so it hurts nothing
+    expect([...readers].sort()).toEqual(['fires.ts', 'step.ts']);
     const hits = readFileSync(files.find((f) => f.endsWith('/step.ts'))!, 'utf8').split('\n').filter((l) => /\bfire === true/.test(l));
     expect(hits).toHaveLength(2);
   });
