@@ -28,6 +28,7 @@ describe('the command line', () => {
     [['test', '--files', 'tools/src/cli.ts']],
     [['test', '--files', 'a/x.test.ts', '--stage', 'all']],
     [['test', '--files', 'a/x.test.ts', '--steps', 'build']],
+    [['test', '--stage', 'all', '--steps', 'build']],
     [['test', '--steps', 'deploy']],
     [['test', '--steps', '']],
     [['test', '--max-minutes', 'soon']],
@@ -58,7 +59,7 @@ describe('what may leave the laptop', () => {
   it('reads the repository from both kinds of address', () => {
     expect(repoOf('https://github.com/Bobikobi/loomvale.git\n')).toBe('Bobikobi/loomvale');
     expect(repoOf('git@github.com:Bobikobi/loomvale.git')).toBe('Bobikobi/loomvale');
-    expect(repoOf('/home/x/repo')).toBeUndefined();
+    expect(repoOf('/srv/repo')).toBeUndefined();
   });
 });
 

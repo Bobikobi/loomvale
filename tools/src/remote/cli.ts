@@ -17,7 +17,7 @@
  */
 import { execFileSync, spawnSync } from 'node:child_process';
 import { randomBytes } from 'node:crypto';
-import { existsSync, mkdirSync, readdirSync, readFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmdirSync, rmSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { KINDS, STAGES, TEST_STEPS, type Job, type Kind, type Result, type Stage, type TestStep } from './runner';
@@ -89,7 +89,7 @@ export function parseArgs(argv: readonly string[]): Ask {
   const wrongFile = files.find((f) => !/^[\w@][\w@./+-]*\.test\.[cm]?[jt]sx?$/.test(f) || f.split('/').includes('..'));
   if (wrongFile !== undefined) throw bad(`${wrongFile} is not a test file's path from the repository's root`);
   if (files.length > 0 && stage) throw bad('--files and --stage are two ways to choose the tests: give one');
-  if (files.length > 0 && !steps.includes('test')) throw bad('--files without the step test runs none of them');
+  if ((files.length > 0 || stage) && !steps.includes('test')) throw bad('--files and --stage choose tests, and the step test is not among --steps');
   return { do: 'send', kind: what as Kind, ref, files, stage: stage ?? 'handover', steps, wait, maxMinutes, out };
 }
 
@@ -132,7 +132,10 @@ export function verdict(run: { conclusion: string | null; head_branch: string | 
   const none = (why: string) => ({ code: COULD_NOT_RUN, line: `COULD NOT RUN (this is not a pass): ${why}` });
   if (!result) return none(`the run ended as "${run.conclusion}" without a result`);
   if (!run.head_branch || result.id !== run.head_branch.split('/').pop()) return none(`the result belongs to another job (${result.id})`);
-  if (result.exit === null) return none(`the step ${result.steps.find((s) => s.exit === null)?.name ?? '(none ran)'} was stopped from outside`);
+  if (result.exit === null) {
+    const cut = result.steps.find((s) => s.exit === null);
+    return none(cut ? `the step ${cut.name}: ${cut.why ?? 'stopped'}` : 'no step ran');
+  }
   if (result.exit === 0) return run.conclusion === 'success' ? { code: 0, line: 'PASS' } : none(`every step passed, but the run ended as "${run.conclusion}"`);
   const failed = result.steps.filter((s) => s.exit !== 0).map((s) => s.name);
   return { code: result.exit === COULD_NOT_RUN ? 1 : result.exit, line: `FAIL: ${failed.join(', ')}` };
@@ -241,22 +244,31 @@ async function waitFor(repo: string, id: number, maxMinutes: number): Promise<Ru
 /** Brings the files and prints the answer; its code is the command's. */
 async function bring(repo: string, run: Run, outArg: string | undefined): Promise<number> {
   const out = outDir(outArg, run.head_branch?.split('/').pop() ?? String(run.id));
-  mkdirSync(out, { recursive: true });
-  const names = (await again(5, 10_000, () => api<{ artifacts: { name: string; expired: boolean }[] }>(`repos/${repo}/actions/runs/${run.id}/artifacts`))).artifacts;
+  // the files take their place only when all of them are here, so a download that broke can be asked for again
+  const part = `${out}.part`;
+  rmSync(part, { recursive: true, force: true });
+  mkdirSync(part, { recursive: true });
+  const names = (await again(5, 10_000, () => api<{ artifacts: { name: string; expired: boolean; size_in_bytes: number }[] }>(`repos/${repo}/actions/runs/${run.id}/artifacts`))).artifacts;
   const download = (name: string, dir: string) => again(3, 10_000, () => gh(['run', 'download', String(run.id), '-R', repo, '-n', name, '-D', dir]));
   const has = (name: string) => names.some((a) => a.name === name && !a.expired);
-  if (names.some((a) => a.expired)) console.log('GitHub has already deleted files of this run (they are kept for 3 days)');
+  const megabytes = (name: string) => Math.round((names.find((a) => a.name === name)?.size_in_bytes ?? 0) / 1e6);
+  if (names.some((a) => a.expired)) console.log('GitHub has already deleted files of this run (it keeps them for 3 days)');
   let result: Result | undefined;
   if (has('remote-result')) {
-    await download('remote-result', out);
-    const file = join(out, 'result.json');
+    await download('remote-result', part);
+    const file = join(part, 'result.json');
     if (existsSync(file)) result = JSON.parse(readFileSync(file, 'utf8')) as Result;
   }
   for (const s of result?.steps ?? []) console.log(`  ${s.name.padEnd(10)} ${s.exit === 0 ? 'pass' : s.exit === null ? 'stopped' : `exit ${s.exit}`}  ${s.seconds} s  ${s.command}`);
-  if (result?.steps.some((s) => s.name === 'build' && s.exit === 0) && has('game-dist')) {
-    await download('game-dist', join(out, 'game-dist'));
-    console.log(`the painted build (${result.painted} pictures): ${join(out, 'game-dist')}`);
+  const built = result?.steps.some((s) => s.name === 'build' && s.exit === 0) && has('game-dist');
+  if (built) {
+    console.log(`bringing the painted build (${megabytes('game-dist')} MB)`);
+    await download('game-dist', join(part, 'game-dist'));
   }
+  // an empty folder the caller made gives way
+  if (existsSync(out)) rmdirSync(out);
+  renameSync(part, out);
+  if (built) console.log(`the painted build (${result?.painted} pictures): ${join(out, 'game-dist')}`);
   const v = verdict(run, result);
   const bad = result?.steps.find((s) => s.exit !== 0);
   if (bad) {

@@ -10,6 +10,10 @@ import { spawnSync } from 'node:child_process';
 import { closeSync, mkdirSync, openSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 
+/** A step that hangs is stopped here, before the workflow's own 60 minutes would take the finished steps' result with it. */
+const STEP_MINUTES = 10;
+const TEST_MINUTES = 40;
+
 /** What a job does; `test` is the first kind. */
 export const KINDS = ['test'] as const;
 export type Kind = (typeof KINDS)[number];
@@ -44,8 +48,10 @@ export interface Command {
 export interface StepResult {
   name: string;
   command: string;
-  /** null: the step was stopped from outside (memory, a signal) and says nothing about the code */
+  /** null: the step was stopped (its time, memory, a signal) or never started, and says nothing about the code */
   exit: number | null;
+  /** why there is no code, when `exit` is null */
+  why?: string;
   seconds: number;
 }
 
@@ -55,7 +61,7 @@ export interface Result {
   ref: string;
   sha: string;
   steps: StepResult[];
-  /** the job's own answer: the first step that failed, 0 when all passed, null when a step was stopped from outside */
+  /** the job's own answer: the first step that failed, 0 when all passed, null when a step has no code */
   exit: number | null;
   /** how many painted pictures the build holds, when it built */
   painted?: number;
@@ -82,7 +88,7 @@ export function commandsFor(job: Pick<Job, 'steps' | 'files' | 'stage'>): Comman
   return out;
 }
 
-/** The job's answer from its steps'. A step stopped from outside makes the whole job "could not run", whatever the others said. */
+/** The job's answer from its steps'. A step without a code makes the whole job "could not run", whatever the others said. */
 export function exitOf(steps: readonly StepResult[]): number | null {
   if (steps.length === 0 || steps.some((s) => s.exit === null)) return null;
   return steps.find((s) => s.exit !== 0)?.exit ?? 0;
@@ -110,11 +116,13 @@ function main(argv: readonly string[]): void {
     const fd = openSync(log, 'w');
     const t0 = Date.now();
     // no shell: a file's name is an argument, never a command
-    const r = spawnSync('pnpm', args, { cwd: checkout, stdio: ['ignore', fd, fd] });
+    const minutes = name.startsWith('test') ? TEST_MINUTES : STEP_MINUTES;
+    const r = spawnSync('pnpm', args, { cwd: checkout, stdio: ['ignore', fd, fd], timeout: minutes * 60_000 });
     closeSync(fd);
     process.stdout.write(readFileSync(log, 'utf8'));
     console.log('::endgroup::');
     const step: StepResult = { name, command, exit: r.error ? null : r.status, seconds: Math.round((Date.now() - t0) / 1000) };
+    if (step.exit === null) step.why = r.error ? ((r.error as NodeJS.ErrnoException).code === 'ETIMEDOUT' ? `not ended after ${minutes} minutes` : r.error.message) : `stopped by ${r.signal}`;
     if (name === 'build' && step.exit === 0) {
       painted = pictures(join(checkout, 'game/dist/painted'));
       if (painted === 0) {
@@ -123,7 +131,7 @@ function main(argv: readonly string[]): void {
       }
     }
     steps.push(step);
-    console.log(`${name}: ${step.exit === null ? 'stopped from outside' : `exit ${step.exit}`} in ${step.seconds} s`);
+    console.log(`${name}: ${step.exit === null ? step.why : `exit ${step.exit}`} in ${step.seconds} s`);
     if (needed && step.exit !== 0) break;
   }
   const result: Result = { id: job.id, kind: job.kind, ref: job.ref, sha: job.sha, steps, exit: exitOf(steps), painted };
