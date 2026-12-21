@@ -7386,3 +7386,8 @@ Built: `npc.home` (room, door tile, `when`, locked line); the door opens while t
 - **Chosen:** the mist draws back neither after the first fire nor from a mend. The fire pays a far bell and the purse (one tool's price, gold only). The stone-name clause is out of the rule (dropped 2026-12-05). Changed: GAME_RULES row 1-5 min, OPEN_WORLD G66 and its row, the arch's done line, NEXT section 16.
 - **Not built here:** the old bridge's `mist: 14`, the lit fog as the mist round her, the end clearing (own pull requests).
 - **Retry when:** the owner wants a draw-back again. Model: Sonnet 5.5. Link: this pull request.
+
+## 2026-12-21 ✅ A searchable may hang on a character's home: searched from the step of the door, only with the key (public #1521, PR 2a)
+
+The desk in Maru's room is a searchable with `place: { home: "<npc id>" }` instead of `{ prop }`; exactly one of the two (assemble check), the shape leaves room for a later `room` or `floor` beside `home`. The kernel refuses it with the home's locked line while the home's `when` fails, and "too far away" unless she stands next to the door tile (the step); the room is a client scene and the session keeps her on the doorstep. One searchable to a home; the state is the player's own. Kernel 0.55.0 (a rule changes, no replay break: no content holds a home searchable yet).
+**Retry when:** a room of her own is simulated in the kernel. Model: claude-sonnet-5-5. Link: this pull request.

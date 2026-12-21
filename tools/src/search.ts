@@ -92,7 +92,8 @@ export function checkSearch(b: Bundle, origin: Record<string, string>): Issue[] 
         err(`search.rows.${i}.item`, `${row.item} has no value: a search gives only things another source already prices, so it is never the only way to get one (SEARCH.md rule 6)`);
       }
     });
-    const prop = b.map.props.find((p) => p.id === sr.place.prop);
+    // a home's searchable has no prop and is exempt from the opening-path rule: its door opens only after the coin quest
+    const prop = sr.place.prop === undefined ? undefined : b.map.props.find((p) => p.id === sr.place.prop);
     if (prop && nearOpening(prop, area)) {
       err('search.place.prop', `${sr.place.prop} at (${prop.x}, ${prop.y}) is within ${OPENING_MARGIN} tiles of the opening's first path (the road, the wake tiles and the places of the first tasks): move it away (SEARCH.md rule 9)`);
     }
