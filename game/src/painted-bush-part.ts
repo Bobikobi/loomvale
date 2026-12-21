@@ -4,8 +4,8 @@
  * so the picture is today's.
  */
 
-/** The most a clump moves, in world px (3 art px at 4 to a world px). */
-export const MAX_PUSH = 0.75;
+/** The most a clump moves, in world px (4.8 art px at 4 to a world px; raised from 0.75, which could not be seen, 21.12, OPEN). */
+export const MAX_PUSH = 1.2;
 /** The ease of the push in and out, in ms (an exponential ease: the time to close 63% of the gap). */
 export const PART_EASE_MS = 120;
 /** The bush's own limits: a clump parts only for a bush an enterable foot stands in (leafy, 28 art px wide and up, 24 tall and up). */

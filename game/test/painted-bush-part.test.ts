@@ -66,7 +66,7 @@ describe('the ease never jumps', () => {
     expect(easePush(0.2, 0.75, 0)).toBe(0.2);
   });
 
-  test('a frame of 16 ms never moves the push by more than a quarter of a world px (even when the target flips sides)', () => {
+  test('a frame of 16 ms never moves the push by more than about a quarter of the largest push (even when the target flips sides)', () => {
     let v = 0;
     let worst = 0;
     for (let i = 0; i < 200; i++) {
@@ -74,7 +74,7 @@ describe('the ease never jumps', () => {
       worst = Math.max(worst, Math.abs(n - v));
       v = n;
     }
-    expect(worst).toBeLessThan(0.2);
+    expect(worst).toBeLessThan(MAX_PUSH * 0.26);
   });
 });
 
