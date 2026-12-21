@@ -1594,8 +1594,8 @@ export class PaintedMount {
     const rowsHeld = this.hold.has(ROWS_LEVER);
     const cull = installPaintedOffview(w, () => rowsHeld || this.hold.has(OFFVIEW_CULL_LEVER), this.offviewWork);
     this.air = undefined;   // its images were the last scene's
-    // what a moment throws (a step, a blow, a catch) is this land's own air: before the air's first frame, or with it held, there is none to throw
-    if (w.effects) w.effects.thrower = (texture, style, x, y, ground, n) => !this.hold.has('air') && (this.air?.throwBits(texture, style, x, y, ground, n) ?? false);
+    // what a moment throws (a step, a blow, a catch) is this land's own air; held, the air throws nothing
+    if (w.effects) w.effects.thrower = (texture, style, x, y, ground, n) => !this.hold.has('air') && this.airOf().throwBits(texture, style, x, y, ground, n);
     this.chimneyRising = undefined;
     // an emitter the scene adds later (a burst's) is idle from the moment it is added: it would otherwise draw one frame before hideAir
     // (the scene's event fires after the object's own, which put it on the update list, so the removal takes)
@@ -4857,13 +4857,17 @@ export class PaintedMount {
   private readonly airFrames = new WeakMap<Phaser.Textures.Frame, Uint8Array>();
   private readonly airWalls = new WeakMap<Phaser.Textures.Frame, Map<number, Uint8Array>>();
 
+  /** this land's air, made at its first frame or at the first thing a moment throws */
+  private airOf(): PaintedAir {
+    return (this.air ??= new PaintedAir(this.world, (x, y, ground) => this.standsOver(x, y, ground)));
+  }
+
   private stepAir(time: number): void {
     // held, it is off and not only still: a still taken then is the land's without it (the stills tool sets the hold in the page)
     if (this.hold.has('air')) return this.air?.hide();
     const w = this.world;
-    this.air ??= new PaintedAir(w, (x, y, ground) => this.standsOver(x, y, ground));
     this.chimneyRising ??= RICH.motion ? this.chimneys().map((c) => chimneyAir(c.x, c.y, c.ground, ambientOf(RICH).chimney)) : [];
-    this.air.step({
+    this.airOf().step({
       time,
       view: w.cameras.main.worldView,
       night: w.darkness >= FIREFLY_DARKNESS,

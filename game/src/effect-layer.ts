@@ -133,7 +133,8 @@ export class EffectLayer {
   /**
    * `n` bits of one of the scene's pixel textures thrown from a spot, by a flight (`BURST_FLIGHT`); a texture the scene did not make
    * throws nothing. The sparks of a fan do not fall: they are light, not matter. `ground` is the row the bits come down on and sort by where
-   * the land sorts them (`thrower`): a little under the spot unless said.
+   * the land sorts them (`thrower`): unless said, the foot of the tile a blow's spot stands in. A moment's spot is its feet line already, so it
+   * says that line.
    */
   burst(texture: BurstTexture, x: number, y: number, n: number, style: BurstStyle = 'fan', depth = this.depth, ground = y + BITS_DROP * this.tile): boolean {
     if (!this.scene.textures.exists(texture)) return false;

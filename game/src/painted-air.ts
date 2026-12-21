@@ -377,7 +377,7 @@ export class PaintedAir {
       const flight = new AirFlight(look.spec, { every: 0, cap: 0 }, this.throwRng);
       if (look.kind === 'medium') {
         bake(this.scene, look.spec);
-        t = { live: false, kind: 'medium', of: { spec: look.spec, flight, imgs: [], falls: !look.spec.lit && (look.spec.ay ?? 0) > 0 } };
+        t = { live: false, kind: 'medium', of: { spec: look.spec, flight, imgs: [], falls: (look.spec.ay ?? 0) > 0 } };
       } else {
         if (!bakeBits(this.scene, look.spec)) return false;
         t = { live: false, kind: 'body', spec: look.spec, flight, imgs: [] };
