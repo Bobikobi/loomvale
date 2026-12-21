@@ -68,6 +68,9 @@ type RecordKey =
   | 'schools'
   | 'shops'
   | 'reactions';
+/** The longest note a home may carry, in characters: one box of two short lines (GAME_RULES G14). */
+export const HOME_NOTE_MAX = 80;
+
 const KEY_OF: Record<string, RecordKey | undefined> = {
   resource: 'resources',
   treasure: 'treasures',
@@ -833,6 +836,8 @@ function checkReferences(b: Bundle, origin: Record<string, string>, issues: Issu
     if (n.shop && !b.shops[n.shop]) err(id, 'npc.shop', `no shop "${n.shop}"`);
     if (n.home) {
       if (n.home.when) when(id, 'npc.home.when', n.home.when);
+      // the line fits one box (G14)
+      if (n.home.note !== undefined && n.home.note.length > HOME_NOTE_MAX) err(id, 'npc.home.note', `the note is ${n.home.note.length} characters: at most ${HOME_NOTE_MAX} (one box, G14)`);
       const [hx, hy] = n.home.door;
       if (hx >= b.map.width || hy + 1 >= b.map.height) err(id, 'npc.home.door', `the door (${hx}, ${hy}) and the step below it must lie on the map`);
       if (n.shop && b.shops[n.shop]?.interior) err(id, 'npc.home', 'a character with a shop to walk into has the shop for a room; a home is a second room: not built');
