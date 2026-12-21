@@ -2469,8 +2469,7 @@ export class PaintedMount {
   /** The meadow's pass on a ground unit's image, once its mask is in: a land with no mask for it leaves the unit as it was. */
   private startGrass(key: string, unit: StreamUnitMeta, im: Phaser.GameObjects.Image): void {
     const mask = this.tiles?.grass?.mask;
-    // the meadow's program is the lit quad's: an unlit ground (`hold=groundflat`) is drawn by the plain one
-    if (!mask || !groundLit(this.hold)) return;
+    if (!mask) return;
     try {
       if (!installMeadow(this.world.game)) return;
     } catch {
@@ -2506,8 +2505,11 @@ export class PaintedMount {
           on: true,
           flip: (plate as { flipY?: boolean }).flipY ? 1 : 0,
         };
-        meadowUnits.set(plate, entry.mu);
-        im.setRenderNodeRole('BatchHandler', 'BatchHandlerMeadow');
+        // the meadow's program is the lit quad's: an unlit ground (`hold=groundflat`) keeps the plain one, and the mask is still read for the blades
+        if (groundLit(this.hold)) {
+          meadowUnits.set(plate, entry.mu);
+          im.setRenderNodeRole('BatchHandler', 'BatchHandlerMeadow');
+        }
       }))
       .catch((e: unknown) => console.warn(`painted: ${file} did not load (${String(e)})`));
   }
