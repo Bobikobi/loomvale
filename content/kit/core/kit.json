@@ -572,7 +572,8 @@
         "source": {
           "spec": "tools/kit-gen/town-fire-stills.json",
           "manifest": "tools/kit-gen/town-fire.manifest.jsonl:4"
-        }
+        },
+        "scale": 1.97
       },
       "props/town_fire_low_base": {
         "file": "props/town_fire_low_base.png",
@@ -588,7 +589,8 @@
         "source": {
           "spec": "tools/kit-gen/town-fire-stills.json",
           "manifest": "tools/kit-gen/town-fire.manifest.jsonl:5"
-        }
+        },
+        "scale": 1.96
       },
       "props/flame_licking_a": {
         "file": "props/flame_licking_a.png",
@@ -601,7 +603,8 @@
         "source": {
           "spec": "tools/kit-gen/town-fire-stills.json",
           "manifest": "tools/kit-gen/town-fire.manifest.jsonl:1"
-        }
+        },
+        "scale": 1.4
       },
       "props/flame_licking_b": {
         "file": "props/flame_licking_b.png",
@@ -614,7 +617,8 @@
         "source": {
           "spec": "tools/kit-gen/town-fire-stills.json",
           "manifest": "tools/kit-gen/town-fire.manifest.jsonl:2"
-        }
+        },
+        "scale": 1.31
       },
       "props/flame_licking_c": {
         "file": "props/flame_licking_c.png",
@@ -627,7 +631,8 @@
         "source": {
           "spec": "tools/kit-gen/town-fire-stills.json",
           "manifest": "tools/kit-gen/town-fire.manifest.jsonl:3"
-        }
+        },
+        "scale": 1.04
       },
       "props/campfire_unlit": {
         "file": "props/campfire_unlit.png",
