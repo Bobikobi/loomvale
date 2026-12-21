@@ -1746,6 +1746,11 @@ export const ParamsBody = Type.Object(
         warn_min: { ...Bounded, description: 'Game minutes before a burning fire goes out when its warning is shown.' },
         safe_tiles: { ...Bounded, description: "How far from the player's own fire, in tiles, the ground is safe while it burns: 1 is its tile and the ring around it (G30)." },
         burn_pct_per_d: { ...Bounded, description: "How much faster a log of the player's own fire burns for each step of the area's danger d, in percent (G30, G48)." },
+        touch_full_ms: Type.Optional({
+          ...Bounded,
+          properties: { ...Bounded.properties, value: Type.Integer({ minimum: 1 }) },
+          description: 'Game milliseconds of continuous contact with a flame that take a full health bar (G32).',
+        }),
         flicker: Type.Optional(
           Type.Object(
             {

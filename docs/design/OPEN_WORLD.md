@@ -306,7 +306,7 @@ Algorithm:
 **G66. Mist is not a border.**
 - The mist (one mist, kept by the kernel per area, dec 1143) hides land that can be walked. A border is ground that cannot be walked.
 - No walkable tile is ever drawn as a border, and a border is never only mist.
-- The mist draws back as places are restored (dec 1263).
+- The mist stays over the valley until the end of the valley's quests, then clears with the world's reveal; a restore does not draw it back (the owner, 21.12; dec 1263 is superseded).
 - Reveal is stored per region and per area, by id, never per tile, in a per-player seen list of its own in the state (G67).
 - It cannot ride the visit list:
   - visit() refuses an id that is not a slot (kernel/src/step.ts:858-861);
@@ -384,7 +384,7 @@ move_reach_max?, walk_band_steps?, pay_gap_ms?, danger_band_steps?, fall_walk_st
 | Only a clearing quest uproots a tree for good, dec 527 | G54 forest, G58 | Supports | A forest crossing is a restore that a clearing quest opens |
 | One mist, kept per area, dec 1143; GRUNT 1186 (CR-89) | G54 fog, G66 | Collides if the fog is a second layer | Bands are the one mist thickened, drawn from `borders` only |
 | B2: 5 tiles clear, then 6 tiles denser, at least 90% at the border, dec 1267; told before anyone builds, 1269; not built, world.ts:988 | G54, G62 | Collides: fog bands need B2's edge, and a wide river leaves the clear circle | B2's edge is built first (stage 5); `sight` rests on the view, not on B2; border water at most 4 wide; more sight is D1 |
-| The mist draws back with each restore, dec 1263 | G66 | Supports | Reveal follows restores |
+| The mist stays until the end of the valley's quests, then clears with the reveal (the owner, 21.12; dec 1263 superseded) | G66 | Supports | Reveal follows the end of the quests |
 | dec 380: the retry when a device cannot hold the full-map canvases at four frames is a quality level picked by measurement; world.ts:529 | Stage 5 | Collides above about 10x today's area | A paged bake, put to the owner as a new answer beside dec 380's |
 | 3D is a second door and the classic game never waits for it, dec 1339-1342, NEXT:187; parallel-3d has no owner, docs/team/streams.json | Stages 5, 6 | Supports 2D first, but 3D shows a border from far off | Edge fog, void and the seam land with the first border; the rest at 3D's pace; stage 6 needs an owner |
 | Direction by stills first, dec 378; NEXT:21 names art style, camera, character look and UI frame; visual changes start with criteria the owner can measure, WORKFLOW:41 | D1, G54, G63 | Supports the process | Landmarks, the edge's look and the banner go as phone stills with criteria |
