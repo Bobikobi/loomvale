@@ -30,6 +30,7 @@ import { type BlocksFile, blockFeet, closedRings, insidePolygon } from './painte
 import { ART_PX, type Disc, FOOT_DRAWN, FOOT_RADIUS, trunkDiscsOf } from './walking';
 import { PaintedBark, barkSetOf } from './painted-bark';
 import { whereItShows } from './fog-skip';
+import { fogLeversOf, fogNumbers, type FogLevers } from './fog-levers';
 import { FOG_FLAT_LEVER, FootRows, ROWS_LEVER, WATER_STALE_LEVER, flatFog, groundLit } from './hold-rows';
 import type { CasterCover } from './pool-casters';
 import { PaintedBlades, readBlades, type BladesLoad } from './painted-blades';
@@ -1058,6 +1059,8 @@ export class PaintedMount {
   private fogSky: [number, number, number] = [0.5, 0.5, 0.5];
   /** how much the high sun has burnt the fog off the dry ground (fogform.ts burnOf): 0 at 17:30, 1 at 13:00 */
   private fogBurn = 0;
+  /** the fog's measuring levers (fog-levers.ts: `fogrow`, `fogset`, `fogclear`), read once from `hold`; none set: the fog as built */
+  private fogLevers: FogLevers = {};
   private sparkleOfWater = 0;
   private warmOfWater = 0;
   private sunDir: [number, number] = [-1, 0];
@@ -1489,6 +1492,7 @@ export class PaintedMount {
     this.waterStage = stage;
     this.base = base;
     this.hold = hold;
+    this.fogLevers = fogLeversOf(hold);
     this.rows = lightRowsOf(scene);
     this.lynx = lynx;
     const { map, x0, y0 } = this.baseMode ? baseOf(raw.map, scene) : widen(raw.map, scene, this.link);
@@ -2665,7 +2669,7 @@ export class PaintedMount {
           set('uTime', this.fogTime);
           set('uPace', this.fogPace());
           set('uWalker', [w.body.x - this.x0 * 64, height - (w.body.y - this.y0 * 64)]); // the quad's y runs up (the density's and the mask's are flipped to match): so is the walker's
-          set('uClear', FOG_CLEAR.clear);
+          set('uClear', this.fogLevers.clear ?? FOG_CLEAR.clear);
           set('uRing', FOG_CLEAR.ring);
           set('uShow', this.hold.has('fogmap') ? 1 : 0);
           set('uCap', form.cap);
@@ -2755,7 +2759,7 @@ export class PaintedMount {
           set('uPace', this.fogPace());
           set('uBank', this.fogBank());
           set('uWalker', [w.body.x - this.x0 * 64, height - (w.body.y - this.y0 * 64)]); // the quad's y runs up (the density's and the mask's are flipped to match): so is the walker's
-          set('uClear', FOG_CLEAR.clear);
+          set('uClear', this.fogLevers.clear ?? FOG_CLEAR.clear);
           set('uRing', FOG_CLEAR.ring);
           set('uShow', this.hold.has('fogmap') ? 1 : 0);
           set('uDbg', this.hold.has('foglow') ? 8 : this.hold.has('fogrow') ? 7 : this.hold.has('fogy') ? 6 : this.hold.has('fogground') ? 4 : this.hold.has('fogwall') ? 3 : 1);
@@ -4562,7 +4566,7 @@ export class PaintedMount {
     this.sparkleOfWater = sparkleOf(l) * this.sunWeather;
     this.warmOfWater = warmthOf(l);
     this.sunDir = [l.L3[0], l.L3[1]];
-    this.fogOf = l.fog ?? (this.hold.has('fogland') ? (this.scene.fogland ?? { bottom: 0.14, top: 0.46 }) : undefined);
+    this.fogOf = fogNumbers(this.fogLevers, l.fog, (m) => litAt(this.rows, m, this.hold.has('twohours')).fog) ?? (this.hold.has('fogland') ? (this.scene.fogland ?? { bottom: 0.14, top: 0.46 }) : undefined);
     this.fogRgb = fogColour(l);
     this.fogLight = { flat: groundLightOf(l).flat };
     this.fogSky = fogSkyOf(this.fogRgb);
