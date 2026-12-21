@@ -23,6 +23,7 @@ import {
   hashText,
   layoutInstances,
   minChargeFor,
+  npcTile,
 } from '@game/kernel';
 import { BASE_CLASSES, CORE_ONLY_TYPES, type ChunkFile, type ClipInfo, type CreatureClipInfo, type CreatorProfile, SHOP_PRICE_MAX_MG, type ParamsBody, type Shop, type Template, type WhenDef } from '@game/schema';
 import { chunkProblems, levelsProblems } from './chunks';
@@ -821,6 +822,18 @@ function checkReferences(b: Bundle, origin: Record<string, string>, issues: Issu
     sprite(id, 'npc.sprite', n.sprite);
     place(id, 'npc', n.place.slot);
     if (n.shop && !b.shops[n.shop]) err(id, 'npc.shop', `no shop "${n.shop}"`);
+    if (n.home) {
+      if (n.home.when) when(id, 'npc.home.when', n.home.when);
+      const [hx, hy] = n.home.door;
+      if (hx >= b.map.width || hy + 1 >= b.map.height) err(id, 'npc.home.door', `the door (${hx}, ${hy}) and the step below it must lie on the map`);
+      if (n.shop && b.shops[n.shop]?.interior) err(id, 'npc.home', 'a character with a shop to walk into has the shop for a room; a home is a second room: not built');
+      // one door, one room: no two doors on a tile (a shop keeper's place is their door, a home's door is its own tile)
+      for (const [other, o] of Object.entries(b.npcs)) {
+        if (other === id) continue;
+        const at = o.home ? o.home.door : o.shop && b.shops[o.shop]?.interior ? npcTile(b, other) : undefined;
+        if (at && at[0] === hx && at[1] === hy) err(id, 'npc.home.door', `the tile (${hx}, ${hy}) is already the door of "${other}"`);
+      }
+    }
     (n.remarks ?? []).forEach((r, i) => when(id, `npc.remarks.${i}.when`, r.when));
     (n.topics ?? []).forEach((t, i) => {
       if (t.when) when(id, `npc.topics.${i}.when`, t.when);
