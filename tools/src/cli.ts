@@ -22,6 +22,7 @@ import { buildCast, type CastSprite } from './kit/cast-scale';
 import { formatMaking, makingReport } from './making';
 import { PAINTED_CACHE, PAINTED_MANIFESTS, PAINTED_OUT, fetchAll } from './painted-store';
 import { buildInventory, checkLine } from './valley-inventory';
+import { readWaiting, twinLine } from './twins';
 import { knownOff, measureRaceSheets, raceHeightLine } from './art/race-height';
 
 const [command, ...args] = process.argv.slice(2);
@@ -38,6 +39,8 @@ function check(): ReturnType<typeof runCheck> {
     } catch (err) {
       console.log(`race heights: not measured (${err instanceof Error ? err.message : String(err)})`);
     }
+    // one info line: the twins that still wait for a move or a second drawing (tools/src/twins.ts holds the rule)
+    console.log(twinLine(readWaiting(REPO_ROOT)));
     // one info line, never a failure: how many things a player meets in the valley are in each art state (docs/design/VALLEY_INVENTORY.md)
     try {
       // as `pnpm valley:inventory` counts it: under the painted base every page mounts
