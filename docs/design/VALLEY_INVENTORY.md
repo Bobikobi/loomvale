@@ -674,9 +674,9 @@ Taken under a painted base: the painting covers every tile, so the ground's tile
 | core/oak-trees:empty | node stage | 17 nodes | rich | core/base-kit:props/stump | content/core/resources/oak-trees.json |
 | core/oak-trees:growth 1 | node stage | 17 nodes | rich | core/base-kit:props/sapling | content/core/resources/oak-trees.json |
 | core/oak-trees:growth 2 | node stage | 17 nodes | rich | core/base-kit:props/young_tree | content/core/resources/oak-trees.json |
-| core/elder | npc | 13,2 | rich | core/base-kit:chars/elder | content/core/npcs/elder.json |
+| core/elder | npc | 12,2 | rich | core/base-kit:chars/elder | content/core/npcs/elder.json |
 | core/trader | npc | 18,1 | rich | core/base-kit:chars/trader | content/core/npcs/trader.json |
-| core/elder:blink | npc clip | 13,2 | rich, 2 frames | core/base-kit:chars/elder_blink | content/core/npcs/elder.json |
+| core/elder:blink | npc clip | 12,2 | rich, 2 frames | core/base-kit:chars/elder_blink | content/core/npcs/elder.json |
 | core/trader:blink | npc clip | 18,1 | rich, 2 frames | core/base-kit:chars/trader_blink | content/core/npcs/trader.json |
 | core/bay-crossing | passage | - | n/a | by sea from core/ferry, 8 segments | content/core/passages/bay-crossing.json |
 | core/arch-bowl-east | prop | 22,11 | rich | core/base-kit:props/lantern_post | content/core/map.json |
@@ -741,7 +741,7 @@ Taken under a painted base: the painting covers every tile, so the ground's tile
 | props/rock_mossy@23,17 | prop | 23,17 | rich | core/base-kit:props/rock_mossy | content/core/map.json |
 | props/rock_mossy@28,19 | prop | 28,19 | rich | core/base-kit:props/rock_mossy | content/core/map.json |
 | props/rubble@3,22 | prop | 3,22 | rich | core/base-kit:props/rubble | content/core/map.json |
-| core/a-coin-for-maru | quest | 13,2 | n/a | riddle, given by core/elder | content/core/quests/a-coin-for-maru.json |
+| core/a-coin-for-maru | quest | 12,2 | n/a | riddle, given by core/elder | content/core/quests/a-coin-for-maru.json |
 | core/a-whole-one | quest | 18,1 | n/a | gamble, given by core/trader | content/core/quests/a-whole-one.json |
 | core/buried-axe | quest | 5,13 | n/a | discovery, wake pocket core/slid-bank | content/core/quests/buried-axe.json |
 | core/first-fire | quest | - | n/a | mastery, no giver | content/core/quests/first-fire.json |
@@ -749,12 +749,12 @@ Taken under a painted base: the painting covers every tile, so the ground's tile
 | core/glint-by-the-bridge | quest | 5,3 | n/a | investigation, wake pocket core/north-meadow | content/core/quests/glint-by-the-bridge.json |
 | core/herbs-for-pell | quest | 18,1 | n/a | investigation, given by core/trader | content/core/quests/herbs-for-pell.json |
 | core/into-town | quest | - | n/a | discovery, no giver | content/core/quests/into-town.json |
-| core/something-warm | quest | 13,2 | n/a | mastery, given by core/elder | content/core/quests/something-warm.json |
-| core/the-long-night | quest | 13,2 | n/a | tending, given by core/elder | content/core/quests/the-long-night.json |
+| core/something-warm | quest | 12,2 | n/a | mastery, given by core/elder | content/core/quests/something-warm.json |
+| core/the-long-night | quest | 12,2 | n/a | tending, given by core/elder | content/core/quests/the-long-night.json |
 | core/the-night-arch | quest | - | n/a | discovery, no giver | content/core/quests/the-night-arch.json |
 | core/the-south-bank | quest | 18,1 | n/a | stealth, given by core/trader | content/core/quests/the-south-bank.json |
-| core/the-tangle | quest | 13,2 | n/a | maze, given by core/elder | content/core/quests/the-tangle.json |
-| core/three-fruits | quest | 13,2 | n/a | fetch_twist, given by core/elder | content/core/quests/three-fruits.json |
+| core/the-tangle | quest | 12,2 | n/a | maze, given by core/elder | content/core/quests/the-tangle.json |
+| core/three-fruits | quest | 12,2 | n/a | fetch_twist, given by core/elder | content/core/quests/three-fruits.json |
 | core/arch-way:after | restore | 23,7 2x5 | rich | core/base-kit:tiles/ruin_floor | content/core/restores/arch-way.json |
 | core/arch-way:before | restore | 23,7 2x5 | rich | core/base-kit:tiles/rubble | content/core/restores/arch-way.json |
 | core/old-bridge:after | restore | 8,6 2x2 | rich | core/base-kit:tiles/bridge | content/core/restores/old-bridge.json |
