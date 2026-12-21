@@ -17,6 +17,7 @@
  * run (`SceneFault`), never a silent recording of another scene under this one's name.
  */
 import type { Page } from '../../game/e2e/cdp';
+import { teleport } from '../../game/e2e/teleport';
 
 export const SCENE_NAMES = ['town-noon', 'town-night', 'woods-torch-night', 'camp-night', 'camp-fire-night', 'meadow-wind', 'cross-valley', 'town-rain'] as const;
 export type SceneName = (typeof SCENE_NAMES)[number];
@@ -94,6 +95,8 @@ const LAMPS: Expect[] = [{ what: 'the lamps (the land has no lamp posts)', js: `
 const OWN_FIRE_BURNS: Expect[] = [{ what: 'her own fire (the kindle was refused or the scene did not draw it)', js: `!!window.__game.session.state.player.own && window.__game.world.fires.has('own')` }];
 /** The tiles beside her the kindle is tried on, nearest first (it takes only the next tiles). */
 const FIRE_SPOTS: readonly [number, number][] = [[1, 0], [0, 1], [0, -1], [-1, 0], [1, 1], [1, -1], [-1, 1], [-1, -1], [2, 0], [0, 2], [-2, 0], [0, -2]];
+/** Where she steps to kindle when the tiles beside her are refused (she walks the camp-night place, which lies inside the camp slot 12,12 5 x 4: the kernel kindles only outside every slot): the tile west of the slot. */
+export const FIRE_STAND: readonly [number, number] = [11, 13];
 /** The kernel's own kindle on the first free tile beside her, with the camp's inputs put in the bag first: true once a tile took it, else the refusals told ('x,y: why | ...'). */
 export const KINDLE_BESIDE_HER = `(() => {
   const g = window.__game, s = g.session, camp = g.bundle.camps['core/campfire'];
@@ -174,9 +177,7 @@ export const SCENES: Record<SceneName, Scene> = {
     about: 'the camp-night ground with a fire of her own burning beside her (the kernel\'s own kindle, before the leg): the flame, its smoke and embers, its light and the answers to wind, rain and a fed log are in the frame, which camp-night leaves out',
     minute: 1350,
     query: SKY_QUERY,
-    // two tiles west of the camp slot (12,12 5 x 4): the kernel kindles only outside every slot and one tile from her, and the planner's walk ends a tile or so short of its aim
-    // (aimed at 12,13 she ended on 13,13, inside the slot), so the aim lies outside the slot with room to spare
-    place: { kind: 'tile', tx: 10, ty: 13 },
+    place: { kind: 'art', ax: 800, ay: 860 },
     route: 'band',
     leg_ms: 20_000,
     starts: startsAround(),
@@ -268,10 +269,18 @@ export async function placeTile(page: Pick<Page, 'eval'>, place: Place): Promise
  * After the hour is set and she stands at the place: the light she holds is lit (a night scene), then every `expects` of the scene must be true within `waitMs`. A scene that did not
  * take is a `SceneFault` naming what did not. The calls are in this order and no other, so a test with a page that records them sees it.
  */
-export async function settleScene(page: Pick<Page, 'eval' | 'waitFor'>, scene: Scene, waitMs = 15_000): Promise<void> {
+export async function settleScene(page: Pick<Page, 'eval' | 'waitFor'>, scene: Scene, waitMs = 15_000, put: (x: number, y: number) => Promise<unknown> = (x, y) => teleport(page, x, y)): Promise<void> {
   if (scene.lantern) await page.eval(`(window.__game.world.lightLantern(), 1)`);
   if (scene.fire) {
-    const lit = await page.eval<true | string>(KINDLE_BESIDE_HER);
+    let lit = await page.eval<true | string>(KINDLE_BESIDE_HER);
+    if (lit !== true) {
+      // her place is inside a slot, where no fire may stand: she steps to the tile west of it, kindles there, and goes back to where she stood
+      const home = await page.eval<[number, number]>('[...window.__game.session.pos]');
+      await put(FIRE_STAND[0], FIRE_STAND[1]);
+      const again = await page.eval<true | string>(KINDLE_BESIDE_HER);
+      await put(home[0], home[1]);
+      lit = again === true ? true : `${lit} || from ${FIRE_STAND.join(',')}: ${again}`;
+    }
     if (lit !== true) throw new SceneFault(`the scene ${scene.name} did not take: the kernel refused a fire of her own on every tile beside her (${lit})`);
   }
   for (const e of scene.expects) {
