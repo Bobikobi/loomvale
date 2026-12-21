@@ -147,6 +147,20 @@ describe('a scene that did not take is a failed run, never another scene under i
     expect(t.calls).toEqual(SCENES['town-night'].expects.map((e) => `wait town-night: ${e.what}`));
   });
 
+  test('the camp fire night kindles first, and a refused kindle is a fault that tells why each tile refused', async () => {
+    const calls: string[] = [];
+    const page = (kindle: unknown) => ({
+      eval: async <T>(js: string): Promise<T> => (compiles(js), calls.push(js.includes("t: 'kindle'") ? 'kindle' : 'eval'), kindle as T),
+      waitFor: async <T>(_js: string, what: string): Promise<T> => (calls.push(`wait ${what}`), true as T),
+    });
+    await settleScene(page(true), SCENES['camp-fire-night']);
+    expect(calls[0]).toBe('kindle');
+    expect(calls.slice(1)).toEqual(SCENES['camp-fire-night'].expects.map((e) => `wait camp-fire-night: ${e.what}`));
+    const err = await settleScene(page('she stands on 12,13; 13,13: A fire has no place here.'), SCENES['camp-fire-night']).then(() => undefined, (e: unknown) => e);
+    expect(err).toBeInstanceOf(SceneFault);
+    expect((err as Error).message).toMatch(/refused a fire of her own.*she stands on 12,13; 13,13: A fire has no place here/);
+  });
+
   test('the noon scene asks nothing of the page', async () => {
     const m = mock();
     await settleScene(m.page, SCENES['town-noon']);

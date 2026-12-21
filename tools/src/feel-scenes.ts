@@ -93,17 +93,18 @@ const LAMPS: Expect[] = [{ what: 'the lamps (the land has no lamp posts)', js: `
 /** Her own fire burns and the scene draws it (`fire: true` scenes): the kernel holds it, and the world has the fire's look. */
 const OWN_FIRE_BURNS: Expect[] = [{ what: 'her own fire (the kindle was refused or the scene did not draw it)', js: `!!window.__game.session.state.player.own && window.__game.world.fires.has('own')` }];
 /** The tiles beside her the kindle is tried on, nearest first (it takes only the next tiles). */
-const FIRE_SPOTS: readonly [number, number][] = [[1, 0], [0, 1], [0, -1], [-1, 0], [1, 1], [1, -1], [-1, 1], [-1, -1]];
-/** The kernel's own kindle on the first free tile beside her, with the camp's inputs put in the bag first: true once a tile took it. */
+const FIRE_SPOTS: readonly [number, number][] = [[1, 0], [0, 1], [0, -1], [-1, 0], [1, 1], [1, -1], [-1, 1], [-1, -1], [2, 0], [0, 2], [-2, 0], [0, -2]];
+/** The kernel's own kindle on the first free tile beside her, with the camp's inputs put in the bag first: true once a tile took it, else the refusals told ('x,y: why | ...'). */
 export const KINDLE_BESIDE_HER = `(() => {
   const g = window.__game, s = g.session, camp = g.bundle.camps['core/campfire'];
   for (const i of camp.inputs) s.state.player.bag[i.item] = (s.state.player.bag[i.item] ?? 0) + i.qty;
-  const [px, py] = s.pos;
+  const [px, py] = s.pos, refused = [];
   for (const [dx, dy] of ${JSON.stringify(FIRE_SPOTS)}) {
     const r = s.act({ t: 'kindle', fire: [px + dx, py + dy], at: [px, py] });
     if (r && r.ok === true) return true;
+    refused.push((px + dx) + ',' + (py + dy) + ': ' + (r && r.error || 'refused'));
   }
-  return false;
+  return 'she stands on ' + px + ',' + py + '; ' + refused.join(' | ');
 })()`;
 /** Her own light is lit: she stands out in the night, where the lantern burns (the town and the camps are safe and keep it out). */
 const HER_LIGHT: Expect[] = [{ what: 'her light (it is not lit: she stands where no night light burns)', js: `window.__game.world.lanternFor !== undefined` }];
@@ -267,7 +268,10 @@ export async function placeTile(page: Pick<Page, 'eval'>, place: Place): Promise
  */
 export async function settleScene(page: Pick<Page, 'eval' | 'waitFor'>, scene: Scene, waitMs = 15_000): Promise<void> {
   if (scene.lantern) await page.eval(`(window.__game.world.lightLantern(), 1)`);
-  if (scene.fire && !(await page.eval<boolean>(KINDLE_BESIDE_HER))) throw new SceneFault(`the scene ${scene.name} did not take: the kernel refused a fire of her own on every tile beside her`);
+  if (scene.fire) {
+    const lit = await page.eval<true | string>(KINDLE_BESIDE_HER);
+    if (lit !== true) throw new SceneFault(`the scene ${scene.name} did not take: the kernel refused a fire of her own on every tile beside her (${lit})`);
+  }
   for (const e of scene.expects) {
     try {
       await page.waitFor(e.js, `${scene.name}: ${e.what}`, waitMs);
