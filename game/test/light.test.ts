@@ -467,6 +467,17 @@ describe('the lantern on a painted land: light, not paint', () => {
     expect(['lamp', 'window'].every((k) => noonBound(k as 'lamp'))).toBe(true);
     expect(['fire', 'torch', 'lantern'].some((k) => noonBound(k as 'lamp'))).toBe(false);
   });
+  test('at 20:00 a street lamp lays its whole pool and its core stays under the ground\'s noon light on every channel (#1609, the stills of 21.12)', () => {
+    // the town's flat ground at 20:00 is already the night's (the evening's grade, not the ground, is still on), the lamp's gate is full from 19:00
+    const noon = [0.9043, 0.8754, 0.838];
+    const dusk = [0.17315, 0.19546, 0.39625];
+    expect(poolAt(20 * 60, 'lamp')).toBe(1);
+    expect(lightDepth({ kind: 'lamp', share: poolAt(20 * 60, 'lamp') }, 0.5)).toBe(1);
+    const g = poolGain(dusk, PAINTED_LIGHTS.lamp.strength, PAINTED_LIGHTS.lamp.lamp, noon);
+    for (let c = 0; c < 3; c++) expect(dusk[c]! * (1 + g[c]!) ** PAINTED_POOL.passes).toBeLessThanOrEqual(noon[c]! + 1e-9);
+    // red is the channel nearest the bound: 0.97 of noon on the stills
+    expect((dusk[0]! * (1 + g[0]!) ** PAINTED_POOL.passes) / noon[0]!).toBeGreaterThan(0.95);
+  });
   test('the texture value of a step keeps its share of the core\'s lift on the green channel at night', () => {
     expect(poolTexelValue(1)).toBeCloseTo(1, 6);
     expect(poolTexelValue(0)).toBe(0);
