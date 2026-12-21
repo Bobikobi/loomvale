@@ -15,6 +15,7 @@ import { dirname, extname, join, normalize } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { Browser, sleep } from '../../game/e2e/cdp';
 import { TAKE_GROUND, carveIn, seedQuery } from '../../game/e2e/wakes';
+import { stillSceneWrite } from '../src/still-scene';
 
 const DIST = join(dirname(fileURLToPath(import.meta.url)), '..', '..', 'game', 'dist');
 const hour = Number(process.argv[2] ?? '19.5');
@@ -52,10 +53,8 @@ try {
     s.state.player.quests['core/herbs-for-pell'] = 'done';
     if (!s.state.player.restored.includes('core/old-bridge')) s.state.player.restored.push('core/old-bridge');
     s.pos = [35, 11]; s.state.player.at = [35, 11]; s.facing = 'down';
-    const day = g.bundle.params.day_length_ms, q = Math.floor(day / 2);
-    let t = s.tick - ((s.tick + q) % day) + Math.round((${hour} / 24) * day); if (t < s.tick) t += day; s.tick = t;
-    s.state.player.own = { lit: s.tick - 1000, until: s.tick + 10 * day, at: [36, 11], log: 100000 };
-    g.world.bind(s);
+    ${stillSceneWrite({ minute: hour * 60, fire: { at: [36, 11], lit: true } })};
+    g.world.bind(g.session);
     return true; })()`);
   for (let i = 0; i < 20; i++) { if (!(await page.eval<boolean>('!!document.querySelector(".dialog")'))) break; await page.press('Enter'); await sleep(100); }
   await page.eval(`(() => { const w = window.__game.world; w.mist.setVisible(false); w.mist.setAlpha(0); return true; })()`);

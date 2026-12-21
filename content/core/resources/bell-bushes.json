@@ -15,7 +15,7 @@
       "class": "plant",
       "family": "berry",
       "tier": 1,
-      "sprite": "core/base-kit:items/berry",
+      "sprite": "core/base-kit:items/bellberry",
       "weight": 1,
       "food": {
         "satiety": 5
