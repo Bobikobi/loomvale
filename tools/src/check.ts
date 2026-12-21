@@ -125,6 +125,8 @@ export function runCheck(root?: string): CheckResult {
     issues.push(...checkReach(b, assembled.origin));
     issues.push(...checkPayGap(b, assembled.origin));
     issues.push(...checkDeadProps(b, assembled.origin));
+    // the list of waiting pairs is the repo's own valley's, so a test's copy or a world of its own is not held to it
+    if (root === undefined) issues.push(...twinIssues(b, assembled.origin, REPO_ROOT));
     issues.push(...checkHazards(b, assembled.origin));
     issues.push(...checkRegions(b, assembled.origin));
     issues.push(...checkDanger(b, assembled.origin));
@@ -172,7 +174,6 @@ export function runRepoCheck(opts: { root?: string; repo?: string; env?: Readonl
   issues.push(...angleOutsideIssues(result.assembled, base.ref, repo));
   issues.push(...ruleValueIssues(repo));
   issues.push(...valleyOverlapIssues(repo));
-  if (result.assembled.bundle) issues.push(...twinIssues(result.assembled.bundle, result.assembled.origin, repo));
   issues.push(...raceHeightIssues(repo));
   const otherGames = checkOtherGames(repo, env);
   issues.push(...otherGames.issues);

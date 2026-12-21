@@ -95,6 +95,15 @@ describe('the valley', () => {
     expect(errorsOf(b)).toHaveLength(1);
   });
 
+  it('names the extension\'s own file when its node is one of the two', () => {
+    const b = structuredClone(valley);
+    b.instances['ceosisrael/glade-figs#9'] = { source: 'ceosisrael/glade-figs', kind: 'resource', x: 6, y: 12 };
+    const file = 'content/extensions/ceosisrael/resources/glade-figs.json';
+    const issues = twinIssues(b, { 'ceosisrael/glade-figs': file }, REPO_ROOT);
+    expect(issues).toHaveLength(3);
+    expect(new Set(issues.map((i) => i.file))).toEqual(new Set([file]));
+  });
+
   it('takes one more fern-high plant beside its own kind', () => {
     expect(errorsOf(withProp('core/base-kit:props/herb_plant', 13, 18))).toEqual([]);
     expect(errorsOf(withProp('core/base-kit:props/grass_tall', 12, 26))).toEqual([]);
