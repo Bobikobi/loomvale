@@ -22,7 +22,6 @@
  */
 import { execFileSync } from 'node:child_process';
 import { existsSync, mkdirSync, writeFileSync } from 'node:fs';
-import { homedir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import type { FeelLog } from './clip-gate-feel';
@@ -180,11 +179,15 @@ export function pendingLine(verdicts: readonly Verdict[], rows: readonly Row[], 
   return `${when} speed-lines: the 60 line is RED on ${parts.join('; ')}${note ? ` [${note}]` : ''}`;
 }
 
-/** The manager's pending channel: a command that takes one line (the manager's own pending.sh; `SPEED_PENDING_CMD` points a test at another). */
-export const pendingCommand = (): string => process.env.SPEED_PENDING_CMD ?? join(homedir(), '.claude', 'manager', 'tools', 'pending.sh');
+/** The pending channel: a command that takes one line, named by `SPEED_PENDING_CMD` (the night job sets it; nothing here knows where it lives). Unset: undefined. */
+export const pendingCommand = (): string | undefined => process.env.SPEED_PENDING_CMD || undefined;
 
 /** Sends one line to the pending channel; a channel that is not there is said, never fatal (the run's own exit code still tells). */
 export function sendPending(line: string, cmd = pendingCommand()): boolean {
+  if (!cmd) {
+    console.error('SPEED_PENDING_CMD is not set: the RED line is printed above and not sent');
+    return false;
+  }
   try {
     execFileSync(cmd, [line], { stdio: 'ignore' });
     return true;
