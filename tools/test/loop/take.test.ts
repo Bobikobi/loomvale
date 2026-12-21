@@ -186,9 +186,109 @@ class FakeGitHub implements LoopClient {
     this.posted.push({ path, body: text });
     const issue = Number(/issues\/(\d+)\/comments/.exec(path)![1]);
     this.comments[issue] = [...(this.comments[issue] ?? []), bot(text)];
-    return undefined;
+    // GitHub answers a posted comment with the comment; only a refusal (a 403) comes back empty
+    return {} as T;
   }
 }
+
+describe('one answer to a person, and the cap goes to whoever asked first', () => {
+  it('many "I take this" comments by one person on a held task get one note, and the next run posts nothing', () => {
+    const first = task(5, [person('ada-l', 'I take this')]);
+    const held = apply(first, planTakes([first], T0));
+    const spam = { ...held, comments: [...held.comments, ...[1, 2, 3, 4].map((i) => person('bo', 'I take this', T0 + i * 60_000))] };
+    const notes = planTakes([spam], T0 + DAY);
+    expect(notes).toHaveLength(1);
+    expect(notes[0]!.body).toContain('taken');
+    // the first comment is answered by the note's own marker, the other three by marker lines inside the same note
+    expect(notes[0]!.body.match(/loomvale-take-answered/g)).toHaveLength(4);
+    expect(planTakes([apply(spam, notes)], T0 + 2 * DAY)).toEqual([]);
+  });
+  it('a person who asks twice for a free task takes it once, and the second comment is answered inside the take note', () => {
+    const t = task(5, [person('ada-l', 'I take this'), person('ada-l', 'I take this!', T0 + 60_000)]);
+    const notes = planTakes([t], T0 + DAY);
+    expect(notes).toHaveLength(1);
+    expect(notes[0]!.body.startsWith('<!-- loomvale-take:5:')).toBe(true);
+    expect(planTakes([apply(t, notes)], T0 + 2 * DAY)).toEqual([]);
+  });
+  it('two people each get their own answer on one task', () => {
+    const first = task(5, [person('ada-l', 'I take this')]);
+    const held = apply(first, planTakes([first], T0));
+    const both = { ...held, comments: [...held.comments, person('bo', 'I take this', T0 + 60_000), person('cy', 'I take this', T0 + 120_000), person('bo', 'I take this', T0 + 180_000)] };
+    expect(planTakes([both], T0 + DAY)).toHaveLength(2);
+  });
+  it('the account cap is spent in the order the comments were written, not by task number', () => {
+    const asked = (n: number, minutes: number): TaskView => task(n, [person('ada-l', 'I take this', T0 + minutes * 60_000)]);
+    // she asked for task 4 first and task 1 last: she holds 4, 3 and 2, and is told she is full on task 1
+    const notes = planTakes([asked(1, 30), asked(2, 20), asked(3, 10), asked(4, 0)], T0 + DAY);
+    expect(notes.map((n) => [n.issue, n.body.startsWith('<!-- loomvale-take:')])).toEqual([[4, true], [3, true], [2, true], [1, false]]);
+  });
+  it('a ran-out note still comes first, then the new take, on the same task', () => {
+    const first = task(5, [person('ada-l', 'I take this')]);
+    const held = apply(first, planTakes([first], T0));
+    const later = { ...held, comments: [...held.comments, person('bo', 'I take this', T0 + 8 * DAY)] };
+    const notes = planTakes([later], T0 + 9 * DAY);
+    expect(notes).toHaveLength(2);
+    expect(notes[0]!.body.startsWith(ranOutMark(currentTake(5, held.comments)!))).toBe(true);
+    expect(notes[1]!.body.startsWith('<!-- loomvale-take:5:')).toBe(true);
+    expect(notes[1]!.body).toContain('**bo** takes this task');
+  });
+  it('a late first comment does not swallow a fresh one: the fresh one still takes the task', () => {
+    const t = task(5, [person('bo', 'I take this', T0), person('bo', 'I take this', T0 + 8 * DAY)]);
+    const notes = planTakes([t], T0 + 8 * DAY + 60_000);
+    expect(notes.map((n) => n.body.startsWith('<!-- loomvale-take:5:'))).toEqual([false, true]);
+    expect(notes[0]!.body).toContain('more than seven days old');
+  });
+  it('two late comments by one person get one late note', () => {
+    const t = task(5, [person('bo', 'I take this', T0), person('bo', 'I take this', T0 + 60_000)]);
+    const notes = planTakes([t], T0 + 20 * DAY);
+    expect(notes).toHaveLength(1);
+    expect(notes[0]!.body.match(/loomvale-take-answered/g)).toHaveLength(2);
+  });
+});
+
+describe('a note stays small and only the loop\'s own notes answer comments', () => {
+  it('a hundred comments by one person are answered in notes of at most fifty, and the rest in the next run', () => {
+    const first = task(5, [person('ada-l', 'I take this')]);
+    const held = apply(first, planTakes([first], T0));
+    const spam = { ...held, comments: [...held.comments, ...Array.from({ length: 100 }, (_, i) => person('bo', 'I take this', T0 + (i + 1) * 1000))] };
+    const one = planTakes([spam], T0 + DAY);
+    expect(one).toHaveLength(1);
+    expect(one[0]!.body.match(/loomvale-take-answered/g)).toHaveLength(50);
+    const two = planTakes([apply(spam, one)], T0 + DAY);
+    expect(two).toHaveLength(1);
+    expect(planTakes([apply(apply(spam, one), two)], T0 + DAY)).toEqual([]);
+  });
+  it('a bot that quotes a marker on a later line does not mark anyone\'s comment answered', () => {
+    const c = person('ada-l', 'I take this');
+    const quoted = bot(`someone wrote:\n${answeredMark(5, c.id)}`);
+    expect(planTakes([task(5, [c, quoted])], T0)).toHaveLength(1);
+  });
+  it('a note that GitHub rejects does not stop the next one, and the run still fails so an outage is seen', async () => {
+    const gh = new FakeGitHub([{ number: 5 }, { number: 6 }], { 5: [person('ada-l', 'I take this')], 6: [person('bo', 'I take this')] });
+    const write = gh.write.bind(gh);
+    let calls = 0;
+    const client: LoopClient = { dryRun: false, get: gh.get.bind(gh), list: gh.list.bind(gh), write: async (m, p, b) => { if (calls++ === 0) throw new Error('422'); return write(m, p, b); } };
+    const lines: string[] = [];
+    await expect(runTakes({ client, repository: 'o/r', now: new Date(T0), log: (l) => lines.push(l) })).rejects.toThrow('1 task note could not be posted');
+    expect(gh.posted).toHaveLength(1);
+    expect(lines.join('\n')).toContain('was not posted: 422');
+  });
+});
+
+describe('what the run counts as posted', () => {
+  const refused = (dryRun: boolean): LoopClient => {
+    const gh = new FakeGitHub([{ number: 5 }], { 5: [person('ada-l', 'I take this')] });
+    return { dryRun, get: gh.get.bind(gh), list: gh.list.bind(gh), write: async () => undefined };
+  };
+  it('a note GitHub refused with a 403 is not counted, and the log says it is left for the next run', async () => {
+    const lines: string[] = [];
+    expect(await runTakes({ client: refused(false), repository: 'o/r', now: new Date(T0), log: (l) => lines.push(l) })).toBe(0);
+    expect(lines[0]).toBe('task takes: 1 task read, 0 notes posted, 1 refused by GitHub and left for the next run');
+  });
+  it('a dry run counts the notes it would post', async () => {
+    expect(await runTakes({ client: refused(true), repository: 'o/r', now: new Date(T0), log: () => {} })).toBe(1);
+  });
+});
 
 describe('the run', () => {
   it('reads the open task issues, posts the due notes with the loop\'s own client, and the second run posts nothing', async () => {

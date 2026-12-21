@@ -174,6 +174,10 @@
   "gaps": [
     { "rule": "no_picture", "id": "core/elder", "file": "content/core/npcs/elder.json", "url": "https://github.com/Bobikobi/GAME/blob/develop/content/core/npcs/elder.json", "line": "only the old 16 px picture (core/base-kit:chars/elder), waiting for its redraw" }
   ],
+  "tasks": [
+    { "number": 40, "title": "Draw the well in the town square", "url": "https://github.com/Bobikobi/GAME/issues/40", "state": "free" },
+    { "number": 41, "title": "Name the lane behind the mill", "url": "https://github.com/Bobikobi/GAME/issues/41", "state": "taken", "until": "2026-10-14T09:00:00Z" }
+  ],
   "world": { "drawn": 15, "whole": 2280, "as_of": "2026-10-07", "next": "The first block walked in the live game" },
   "parameters": {
     "loop": {
