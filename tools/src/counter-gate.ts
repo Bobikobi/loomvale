@@ -12,8 +12,10 @@
  * baseline row fails, naming it, and prints the rows to commit.
  * The bytes allocated a frame depend on how fast the frames come (the browser's collector runs on time), so they are printed as INFO against the baseline and never fail.
  *
- * The job is the CI job `counter-gate` (.github/workflows/ci.yml): a build with the painted ground ON, in software GL, at about a frame a second. The baseline is taken from
- * that job's own output and nowhere else: a laptop's numbers differ from the runner's. A count a frame does not depend on the machine's speed or its load.
+ * It runs nightly on this laptop's GPU, through the night queue, and never as a CI job (DECISIONS 2026-12-19: in CI's software GL the same build's counters spread 4-9% and a baseline
+ * never held; on the GPU they held within 1% over about 80 loads). The baseline is taken on the GPU (`--update`, E2E_GPU=1 is set here unless it is already set) and nowhere else.
+ * A scene the baseline has no row for fails (exit 3) saying the baseline is older than the scene, never a quiet pass. A breach is for the manager, not for a red check.
+ * Retry as a CI job when: the one-batch step has brought the draws to 200-300 a frame, where a 10% band means something.
  *
  * Exit codes: 0 pass (or written), 1 a counter rose, 2 bad use, 3 a run failed or a baseline row is missing.
  */
@@ -23,8 +25,8 @@ import { fileURLToPath } from 'node:url';
 import { median } from '../../game/e2e/frame-pace';
 import type { FeelLog } from './clip-gate-feel';
 import { countersOf, type Counters } from './feel-counters';
-import { recordCounters } from './counter-record';
-import { FeelRunError, MIN_FRAMES } from './feel-record';
+import { MIN_FRAMES, recordCounters } from './counter-record';
+import { FeelRunError } from './feel-record';
 import { SCENE_NAMES, parseScenes } from './feel-scenes';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
@@ -37,8 +39,8 @@ export const BASELINE_FILE = join(ROOT, 'tools', 'counter-baseline.json');
 export const TOLERANCE = 0.1;
 /** The p90s and the upload counts are the noisiest (a run's few slowest frames, the pictures that stream in): a little more room. */
 export const TOLERANCE_NOISY = 0.12;
-/** The scenes the gate records by default: the town at noon (the route every gate has walked) and at night (the slowest place). */
-export const GATE_SCENES = ['town-noon', 'town-night'] as const;
+/** The scenes the gate records by default: the town at noon (the route every gate has walked) and at night, the camp at night (the slowest place) and the town in rain. */
+export const GATE_SCENES = ['town-noon', 'town-night', 'camp-night', 'town-rain'] as const;
 /** Frames recorded a scene, after the recorder's own warm-up frames (WARM_FRAMES in feel-record.ts): enough for a p90, few enough for a runner at a frame a second. */
 export const GATE_FRAMES = 90;
 
@@ -132,7 +134,7 @@ export function judge(baseline: Baseline | undefined, measured: Record<string, R
   for (const [scene, row] of Object.entries(measured)) {
     const base = baseline.scenes[scene];
     if (!base) {
-      lines.push(`${scene}: no baseline row (add it with --update)`);
+      lines.push(`${scene}: no baseline row: the baseline is older than this scene (add it with --update on the GPU)`);
       missing = true;
       continue;
     }
@@ -191,7 +193,7 @@ interface Args {
   runs: number;
   baseline: string;
   update: boolean;
-  /** where to write the measured rows (the CI job keeps them as an artifact) */
+  /** where to write the measured rows */
   json?: string;
 }
 
@@ -227,6 +229,8 @@ export async function main(argv: readonly string[]): Promise<number> {
     console.error(a);
     return 2;
   }
+  // the nightly run is on the laptop's real GPU; a run that wants the software renderer sets E2E_GPU=0
+  process.env.E2E_GPU ??= '1';
   const runs: Record<string, Row[]> = Object.fromEntries(a.scenes.map((sc) => [sc, [] as Row[]]));
   for (let n = 1; n <= a.runs; n++) {
     // one page load a run, every scene walked through inside it (counter-record.ts)
@@ -255,7 +259,7 @@ export async function main(argv: readonly string[]): Promise<number> {
   }
   const v = judge(readBaseline(a.baseline), measured);
   for (const l of v.lines) console.log(l);
-  if (v.code === 3) console.log(`\nthe rows measured, to commit into tools/counter-baseline.json (take them from the CI job's log, never from a laptop):\n${JSON.stringify(measured, null, 2)}`);
+  if (v.code === 3) console.log(`\nthe rows measured, to commit into tools/counter-baseline.json (take them from a run on the laptop's GPU: `E2E_GPU=1 pnpm counter:gate --update`):\n${JSON.stringify(measured, null, 2)}`);
   return v.code;
 }
 

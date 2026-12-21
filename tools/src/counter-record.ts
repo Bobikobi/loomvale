@@ -1,7 +1,7 @@
 /**
  * The recorder of the counter gate (tools/src/counter-gate.ts): one browser, one load of the painted page, every scene walked through inside it.
  *
- * The page is loaded once (the load is most of the minutes, and the painted page's first settle in software GL is several of them); then for each scene she is set down at its place
+ * The page is loaded once (the load is most of the minutes, and the painted page's first settle is several of them); then for each scene she is set down at its place
  * (the session's own position and the body's, the way a load puts her), the hour is set, the light she holds is lit, and a fixed number of frames is recorded under the stepped clock
  * (stepped-clock.ts): every frame is one step of 1000/60 ms of game time, so what a frame draws does not depend on how fast the machine runs, and the counters of a frame (draw calls,
  * texture binds, framebuffers made) are those of the same moment of game time on every run.
@@ -15,9 +15,17 @@ import type { Viewport } from '../../game/e2e/cdp';
 import { DESKTOP_1080 } from '../../game/e2e/viewports';
 import { ART_PX } from '../../game/e2e/walk';
 import type { FeelLog } from './clip-gate-feel';
-import { buildLog, FeelRunError, framesFault, MIN_FRAMES, RECORDER, type Capture } from './feel-record';
+import { buildLog, FeelRunError, RECORDER, type Capture } from './feel-record';
 import { placeTile, sceneOf, SceneFault, type Scene } from './feel-scenes';
 import { BUSY, FROZEN_CLOCK, MOVING_HOLDS, QUIET_ROLLS, SEEDED_RANDOM, STEP_MS } from './stepped-clock';
+
+/** The fewest frames a fixed-frame recording may ask for: a p90 of fewer is a guess. */
+export const MIN_FRAMES = 30;
+
+/** Why a fixed-frame recording is no recording, or undefined: it holds fewer frames than asked. */
+export function framesFault(log: Pick<FeelLog, 'frames'>, asked: number): string | undefined {
+  return log.frames.length >= asked ? undefined : `only ${log.frames.length} of the ${asked} frames asked for came in`;
+}
 
 export interface CounterOptions {
   dist: string;

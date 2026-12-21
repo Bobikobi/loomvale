@@ -78,7 +78,7 @@ describe('the counter gate: a counter that rose by more than its tolerance (10%,
   });
 
   test('a scene with no baseline row, a counter the recording lost and a counter the baseline lacks each fail naming it (exit 3), never a silent pass', () => {
-    expect(judge(baseline(), { 'town-night': BASE_ROW }).lines[0]).toBe('town-night: no baseline row (add it with --update)');
+    expect(judge(baseline(), { 'town-night': BASE_ROW }).lines[0]).toBe('town-night: no baseline row: the baseline is older than this scene (add it with --update on the GPU)');
     expect(judge(baseline(), { 'town-night': BASE_ROW }).code).toBe(3);
     const lost = { ...BASE_ROW };
     delete lost.binds_p50;
@@ -147,10 +147,13 @@ describe('the baseline file and the command line', () => {
   test('a missing file reads as none', () => {
     expect(readBaseline('/nonexistent/counter-baseline.json')).toBeUndefined();
   });
-  test('the committed baseline covers every gate scene with every gate counter', () => {
+  test('a committed baseline, when there is one, covers every gate scene with every gate counter (the first is taken on the GPU: none is committed before then, and the run says so, exit 3)', () => {
     const b = readBaseline();
-    expect(b, 'tools/counter-baseline.json').toBeDefined();
-    for (const scene of GATE_SCENES) for (const { key } of GATE_KEYS) expect(typeof b!.scenes[scene]?.[key], `${scene} ${key}`).toBe('number');
+    if (!b) {
+      expect(judge(b, { 'town-noon': BASE_ROW }).code).toBe(3);
+      return;
+    }
+    for (const scene of GATE_SCENES) for (const { key } of GATE_KEYS) expect(typeof b.scenes[scene]?.[key], `${scene} ${key}`).toBe('number');
   });
   test('bad use is named', () => {
     expect(parseArgs(['--dist', '/nonexistent'])).toMatch(/no index.html/);
