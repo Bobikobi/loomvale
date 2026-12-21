@@ -7348,3 +7348,8 @@ Retry when: the owner picks another stone height. Model: sonnet. Branch fix/plac
 - **Result:** cycles 1.9-2.3 s against 0.6-0.8 s; head travel 0.046-0.089 H against under 0.04 H; by eye slow and upright. The targets themselves are proposed (no crouched walk was found to measure). Stride was not measured (the ring under her feet fouls the read).
 - **Why:** measured (cycle by autocorrelation of the lower body, head travel from the hair centroid); the model's reading of the prompt is a hypothesis.
 - **Retry when:** a prompt route or model draws a quick low gait in a test take. Model: Sonnet 5.5. Link: drafts NF20SN*, NF21SN* (index PR of 21.12).
+## 2026-12-21 ❌ The developers' feed file fetched at page load is not built: one deploy per event stays (public #727, stage 2)
+- **Tried:** read, not built. The plan asked for the feed fetched at page load, so an event costs no deploy. The site is `output: 'static'`, so the file is a build output; `claim-data.ts` judges claims against the feed baked at build, and `dev-social.client.js` reads its rows once at load.
+- **Result:** a fetched file saves no deploy unless something outside the build writes it: a `hub-feed` data branch (a workflow with `contents: write`) or a Redis write token for the loop. Either widens what the loop may write on a public site, and `hub:same` would have to ignore the feed.
+- **Why:** reasoned from the code, not measured. The owner's word is needed for a new write permission; it was not asked.
+- **Retry when:** deploys per day are the named cost, or the owner agrees to a data branch. **Model:** Sonnet 5.5. **Link:** #727, comment of 21.12.
