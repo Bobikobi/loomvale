@@ -50,6 +50,8 @@ export interface Found {
   poseTravel?: number;
   /** Where the drawn hand is at the start of each frame, from the first (sheet pixels), when the clip says: what the figure holds is laid there. */
   hand?: readonly (readonly [number, number])[];
+  /** The lean and layer that go with each `hand` point in a work clip. */
+  handTool?: ReadonlyArray<readonly [number, 'front' | 'behind']>;
 }
 
 const lookup = (verb: string, race: string, view: string, lookSprite = ''): string => `${verb}|${race}|${view}|${lookSprite}`;
@@ -105,9 +107,9 @@ export function clipFor(sprites: ClipSprites, verb: ClipVerb, race: string, dir:
   const info = sprites[key];
   if (!info?.clip) return undefined;
   const fit = (info.clip.fit_permille ?? 1000) / 1000;
-  const { travel_mpx, hand, frame_ms, anchor, lead } = info.clip;
+  const { travel_mpx, hand, hand_tool, frame_ms, anchor, lead } = info.clip;
   return { key, flip, frames: info.frames, frame_ms, anchor, fit, ...(lead === undefined ? {} : { lead }),
-    ...(travel_mpx === undefined ? {} : { poseTravel: travel_mpx * fit / 1000 }), ...(hand ? { hand } : {}) };
+    ...(travel_mpx === undefined ? {} : { poseTravel: travel_mpx * fit / 1000 }), ...(hand ? { hand } : {}), ...(hand_tool ? { handTool: hand_tool } : {}) };
 }
 
 /**
@@ -125,6 +127,33 @@ export function handAt(found: Pick<Found, 'hand' | 'frame_ms'>, elapsed: number)
   const b = pts[i + 1]!;
   const u = at - i;
   return [a[0] + (b[0] - a[0]) * u, a[1] + (b[1] - a[1]) * u];
+}
+
+export interface ToolHand {
+  point: [number, number];
+  angle: number;
+  layer: 'front' | 'behind';
+}
+
+/** A work hand follows the same points as a stone. The lean takes the shorter arc, and the drawn frame owns the layer. */
+export function toolHandAt(found: Found, elapsed: number, loop: boolean, into?: ToolHand): ToolHand | undefined {
+  const track = found.handTool;
+  const points = found.hand;
+  if (!track || track.length !== found.frames || points?.length !== found.frames || !(elapsed >= 0) || !(found.frame_ms > 0)) return undefined;
+  const age = elapsed / found.frame_ms;
+  const at = loop ? age % found.frames : Math.min(age, found.frames - 1);
+  const frame = Math.floor(at);
+  const next = loop ? (frame + 1) % found.frames : Math.min(frame + 1, found.frames - 1);
+  const [angle, layer] = track[frame]!;
+  const turn = ((track[next]![0] - angle + 540) % 360) - 180;
+  const a = points[frame]!, b = points[next]!;
+  const u = at - frame;
+  const hand: ToolHand = into ?? { point: [0, 0], angle: 0, layer };
+  hand.point[0] = a[0] + (b[0] - a[0]) * u;
+  hand.point[1] = a[1] + (b[1] - a[1]) * u;
+  hand.angle = angle + turn * u;
+  hand.layer = layer;
+  return hand;
 }
 
 /** A figure's image as the world draws it: its place, origin and scale, the frame's size, and whether the sheet is drawn flipped. */
@@ -148,6 +177,21 @@ export interface DrawnFigure {
 export function handWorld(fig: DrawnFigure, point: readonly [number, number]): { x: number; y: number } {
   const dx = point[0] - fig.originX * fig.w;
   return { x: fig.x + (fig.flip ? -dx : dx) * Math.abs(fig.scaleX), y: fig.y + (point[1] - fig.originY * fig.h) * Math.abs(fig.scaleY) };
+}
+
+/** Phaser flips a regular frame about its centre. A negative tool X scale then mirrors the picture about its own grip. */
+export function toolPlacement(
+  body: Omit<DrawnFigure, 'w' | 'h' | 'flip'> & { frame: { realWidth: number; realHeight: number }; flipX: boolean; depth: number },
+  hand: ToolHand, restAngle: number, at = { x: 0, y: 0, angle: 0, depth: 0, mirror: 1 },
+) {
+  const { realWidth: w, realHeight: h } = body.frame;
+  const px = body.flipX ? w - hand.point[0] : hand.point[0];
+  at.x = body.x + (px - body.originX * w) * Math.abs(body.scaleX);
+  at.y = body.y + (hand.point[1] - body.originY * h) * Math.abs(body.scaleY);
+  at.mirror = body.flipX ? -1 : 1;
+  at.angle = (hand.angle - restAngle) * at.mirror;
+  at.depth = body.depth + (hand.layer === 'front' ? 0.001 : -0.001);
+  return at;
 }
 
 /**
@@ -267,7 +311,7 @@ export type ClipTrace =
 
 /** One clip under way on the figure: which sheet, when it began, and how long the action lasts when it has a length. */
 export class ClipPlayer {
-  private run: { found: Found; start: number; lasts?: number; stretch?: boolean; hold?: { at: number; ms: number } } | null = null;
+  private run: { found: Found; start: number; lasts?: number; stretch?: boolean; hold?: { at: number; ms: number }; tool?: { item: string; hand: ToolHand } } | null = null;
   /** Test-only: while set, every start, frame change and end is pushed here, so a test reads what the game set rather than sampling the screen. Off (undefined) in play. */
   trace: ClipTrace[] | undefined;
   private shown = -1;
@@ -283,8 +327,9 @@ export class ClipPlayer {
   }
 
   /** Begins a clip at `now`; one already playing is replaced, so a new blow restarts the swing. */
-  start(found: Found, now: number, lasts?: number, stretch = false): void {
-    this.run = { found, start: now, ...(lasts === undefined ? {} : { lasts }), ...(stretch ? { stretch } : {}) };
+  start(found: Found, now: number, lasts?: number, stretch = false, tool?: string): void {
+    this.run = { found, start: now, ...(lasts === undefined ? {} : { lasts }), ...(stretch ? { stretch } : {}),
+      ...(tool === undefined ? {} : { tool: { item: tool, hand: { point: [0, 0], angle: 0, layer: 'behind' } } }) };
     this.shown = -1;
     this.trace?.push({ e: 'start', key: found.key, at: now, frames: found.frames, frameMs: found.frame_ms, ...(lasts === undefined ? {} : { lasts }), ...(stretch ? { stretch } : {}) });
   }
@@ -301,10 +346,11 @@ export class ClipPlayer {
     this.run = null;
   }
 
-  /** The sheet and frame to show at `now`; nothing (and the clip is over) once it has run its course. */
-  frameAt(now: number): { found: Found; frame: number } | undefined {
+  /** The current sheet and frame. A held tool's pose is reused and follows the work tick. */
+  frameAt(now: number, workTick = now): { found: Found; frame: number; tool?: { item: string; hand: ToolHand } } | undefined {
     const r = this.run;
     if (!r) return undefined;
+    if (r.tool) now = workTick;
     let age = now - r.start;
     if (r.hold && age > r.hold.at) age = Math.max(r.hold.at, age - r.hold.ms);
     const frame = clipFrame(age, r.found.frames, r.found.frame_ms, r.lasts, r.stretch);
@@ -315,6 +361,11 @@ export class ClipPlayer {
     }
     if (this.trace && frame !== this.shown) this.trace.push({ e: 'frame', frame, at: now });
     this.shown = frame;
+    if (r.tool) {
+      const stretch = r.stretch && r.lasts !== undefined && r.lasts > 0;
+      const elapsed = stretch ? (age * r.found.frames * r.found.frame_ms) / r.lasts! : age;
+      if (toolHandAt(r.found, elapsed, r.lasts !== undefined && !stretch, r.tool.hand)) return { found: r.found, frame, tool: r.tool };
+    }
     return { found: r.found, frame };
   }
 }

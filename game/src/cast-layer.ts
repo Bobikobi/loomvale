@@ -25,7 +25,7 @@ import * as Phaser from 'phaser';
 import { shadowAtLift } from './bite-plan';
 
 import { ownShadowAt } from './free-place';
-import { type Mask, type Rest, type Shadow, type Sun, type SunTable, BandPainter, FALLOFF, SHADOW, bandOf, cutOfSolid, downsampleAlpha, footRows, maskOfAlpha, mirrorMask, shadowBox, shadowOf, solidOfRgba, sunAt, sunKey } from './cast';
+import { type CastBox, type Mask, type Rest, type Shadow, type Sun, type SunTable, BandPainter, FALLOFF, SHADOW, bandOf, clipCastless, cutOfSolid, downsampleAlpha, footRows, maskOfAlpha, mirrorMask, shadowBox, shadowOf, solidOfRgba, sunAt, sunKey } from './cast';
 import { bodyLight, litSide } from './light';
 import { followKit } from './kit-smooth';
 import { daySun, warmEdge, warmPixel } from './day-light';
@@ -68,10 +68,14 @@ export interface Caster {
   readonly rest: Rest;
   /** by night, the shadows this caster casts from the lights near it, at its feet (world px): one thing's own answer, so nothing else casts from a light and no layer repaints when a light moves (her.ts) */
   suns?: (x: number, y: number) => readonly HerSun[];
+  /** Frame centre and bottom before a fixed caster's image was re-anchored to a hinge. */
+  restAt?: readonly [number, number];
   /** how far the body is raised off the ground now, world px: the image is drawn that much higher, the shadow stays on the ground and gives up size and strength (a leap); below 0 the picture is drawn lower over the same ground (a wolf that sinks) */
   lift?: number;
   /** An airborne body's registered ground point, independent of its current silhouette. */
   ground?: readonly [number, number];
+  /** the boxes of a piece's parts that cast nothing (painted-stand.ts, cast: false) */
+  castless?: readonly CastBox[];
   /** the draw it gave its plane last, with what that draw was made from (CastLayer.lay): the same numbers give the same draw, with nothing worked out again */
   laid?: Laid;
 }
@@ -386,7 +390,7 @@ export class CastLayer {
         }
       }
       // by night a caster with its own lights (her) casts from each; the rest cast from the one light whose pool holds them, when the scene has a light layer
-      const [sunX, sunY] = caster.ground ?? [img.x, img.y];
+      const [sunX, sunY] = caster.ground ?? caster.restAt ?? [img.x, img.y];
       const mine = !day.up ? caster.suns?.(sunX, sunY) : undefined;
       if (!day.up && !mine && this.night) this.counters.nightSuns++;
       const sun = mine ? mine[0] : day.up ? day : this.night?.(sunX, sunY);
@@ -464,8 +468,9 @@ export class CastLayer {
     this.counters.laid++;
     const tex = caster.image.texture.key;
     const flip = caster.image.flipX;
-    const maskKey = `${tex}#${frame.name}`;
-    const shadow = this.shadowUnder(maskKey, frame, density, flip, sun, mine, own, rest);
+    const clip = caster.castless;
+    const maskKey = `${tex}#${frame.name}${clip ? '^c' : ''}`;
+    const shadow = this.shadowUnder(maskKey, frame, density, flip, sun, mine, own, rest, clip);
     if (!shadow) return undefined;
     const painted = !!this.multiply;
     const x = Math.round((left - ox) * this.density);
@@ -478,8 +483,8 @@ export class CastLayer {
   }
 
   /** The shadow a caster lays, under its one sun or its own several; undefined when it lays nothing. */
-  private shadowUnder(maskKey: string, frame: Phaser.Textures.Frame, density: number, flip: boolean, sun: Sun, mine: readonly HerSun[] | undefined, own: string, rest: Rest): Shadow | undefined {
-    const shadow = mine ? this.shadowOfMany(maskKey, frame, density, flip, mine, own, rest) : this.shadowFor(maskKey, frame, density, flip, sun, own, rest);
+  private shadowUnder(maskKey: string, frame: Phaser.Textures.Frame, density: number, flip: boolean, sun: Sun, mine: readonly HerSun[] | undefined, own: string, rest: Rest, clip?: readonly CastBox[]): Shadow | undefined {
+    const shadow = mine ? this.shadowOfMany(maskKey, frame, density, flip, mine, own, rest, clip) : this.shadowFor(maskKey, frame, density, flip, sun, own, rest, clip);
     // a sunk thing casts nothing past itself but keeps its contact (the classic door's line under it)
     return shadow && (shadow.spans.length > 0 || shadow.contact.length > 0) ? shadow : undefined;
   }
@@ -911,8 +916,8 @@ export class CastLayer {
       const density = this.densityOf(img.texture.key);
       const width = frame.cutWidth / density;
       const height = frame.cutHeight / density;
-      const left = img.x - width / 2;
-      const feet = caster.ground?.[1] ?? ((this.multiply ? img.y + (1 - img.originY) * height : img.y) + (caster.lift ?? 0));
+      const left = (caster.restAt?.[0] ?? img.x) - width / 2;
+      const feet = caster.ground?.[1] ?? caster.restAt?.[1] ?? ((this.multiply ? img.y + (1 - img.originY) * height : img.y) + (caster.lift ?? 0));
       want = this.inView(left, feet - height, width, height, area);
       const f = this.fit;
       if (want && reached) same = f.caster === caster && f.frame === frame && f.density === density && f.width === width && f.height === height && f.left === left && f.feet === feet;
@@ -958,8 +963,8 @@ export class CastLayer {
     const density = this.densityOf(img.texture.key);
     const width = frame.cutWidth / density;
     const height = frame.cutHeight / density;
-    const feet = caster.ground?.[1] ?? ((this.multiply ? img.y + (1 - img.originY) * height : img.y) + (caster.lift ?? 0));
-    const left = img.x - width / 2;
+    const feet = caster.ground?.[1] ?? caster.restAt?.[1] ?? ((this.multiply ? img.y + (1 - img.originY) * height : img.y) + (caster.lift ?? 0));
+    const left = (caster.restAt?.[0] ?? img.x) - width / 2;
     if (!this.inView(left, feet - height, width, height, area)) return false;
     this.keepFit(caster, frame, density, width, height, left, feet);
     return true;
@@ -970,13 +975,13 @@ export class CastLayer {
   }
 
   /** A mask's shadows under several suns laid as one (her lights by night, her-shadow.ts), kept by the suns' keys. */
-  private shadowOfMany(maskKey: string, frame: Phaser.Textures.Frame, density: number, flip: boolean, suns: readonly HerSun[], own: string, rest: Rest = 'standing'): Shadow | null {
+  private shadowOfMany(maskKey: string, frame: Phaser.Textures.Frame, density: number, flip: boolean, suns: readonly HerSun[], own: string, rest: Rest = 'standing', clip?: readonly CastBox[]): Shadow | null {
     const key = `${flip ? `${maskKey}~` : maskKey}${own}:${rest}`;
     const hit = this.shadows.get(key);
     if (hit) return hit;
     const each: Shadow[] = [];
     for (const s of suns) {
-      const one = this.shadowFor(maskKey, frame, density, flip, s, `@${sunKey(s)}`, rest);
+      const one = this.shadowFor(maskKey, frame, density, flip, s, `@${sunKey(s)}`, rest, clip);
       if (one) each.push(one);
     }
     if (each.length === 0) return null;
@@ -986,11 +991,11 @@ export class CastLayer {
   }
 
   /** A mask's shadow under this sun, mirrored for a flipped sprite, kept until the shear moves. */
-  private shadowFor(maskKey: string, frame: Phaser.Textures.Frame, density: number, flip: boolean, sun: Sun, own = '', rest: Rest = 'standing'): Shadow | null {
+  private shadowFor(maskKey: string, frame: Phaser.Textures.Frame, density: number, flip: boolean, sun: Sun, own = '', rest: Rest = 'standing', clip?: readonly CastBox[]): Shadow | null {
     const key = `${flip ? `${maskKey}~` : maskKey}${own}:${rest}`;
     const hit = this.shadows.get(key);
     if (hit) return hit;
-    let mask = this.maskFor(maskKey, frame, density);
+    let mask = this.maskFor(maskKey, frame, density, clip);
     if (!mask || mask.feet < 0) return null;
     if (flip) mask = mirrorMask(mask);
     const shadow = shadowOf(mask, sun, rest);
@@ -1002,14 +1007,15 @@ export class CastLayer {
    * One mask per texture frame, read once from its alpha and brought onto the layer's grid;
    * null when the browser refuses the pixels.
    */
-  private maskFor(key: string, frame: Phaser.Textures.Frame, density: number): Mask | null {
+  private maskFor(key: string, frame: Phaser.Textures.Frame, density: number, clip?: readonly CastBox[]): Mask | null {
     const hit = this.masks.get(key);
     if (hit !== undefined) return hit;
     let mask: Mask | null = null;
     try {
       const source = frame.source.image as CanvasImageSource | null;
       if (source && frame.cutWidth > 0 && frame.cutHeight > 0) {
-        const solid = this.solidOf(source, frame);
+        const whole = this.solidOf(source, frame);
+        const solid = whole && clip ? clipCastless(whole, frame.cutWidth, frame.cutHeight, clip) : whole;
         if (solid) {
           const grid = downsampleAlpha(solid, frame.cutWidth, frame.cutHeight, density / this.density);
           mask = maskOfAlpha(grid.alpha, grid.w, grid.h);

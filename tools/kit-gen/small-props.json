@@ -1,0 +1,193 @@
+{
+ "note": "Track #1553: the small things of the painted land redrawn at the size they stand at (tools/src/kit/object-sizes.ts), 1 sheet px = 1 art px, with an open foot instead of a ground mat whose ink edge read as a dark cap. Each result is set bottom middle in its 32 x 32 or 16 x 16 frame. pnpm kit:gen tools/kit-gen/small-props.json --drawer codex",
+ "entries": [
+  {
+   "name": "mushroom_patch",
+   "ref": "props/mushroom_patch",
+   "what": "cluster of brown forest mushrooms",
+   "width": 15,
+   "height": 9,
+   "anchor": "bottom",
+   "style": "rich",
+   "ramps": [
+    "wood",
+    "moss"
+   ],
+   "detail": "three to five round brown caps of different sizes on short pale stems, the caps overlap, Very small and simple: only a few big clear shapes that read at this size, bold light top, no fine detail. NOTHING under it: no soil, no moss, no grass mat, no shadow, no dark base; the pale stems end separately at slightly different heights"
+  },
+  {
+   "name": "mushrooms_small",
+   "ref": "props/mushrooms_small",
+   "what": "pair of small brown mushrooms",
+   "width": 8,
+   "height": 8,
+   "anchor": "bottom",
+   "style": "rich",
+   "ramps": [
+    "wood",
+    "moss"
+   ],
+   "detail": "one round brown cap on a pale stem and one tiny mushroom beside it, Very small and simple: only a few big clear shapes that read at this size, bold light top, no fine detail. NOTHING under it: no soil, no moss, no grass mat, no shadow, no dark base; the two stems end separately"
+  },
+  {
+   "name": "glow_mushrooms",
+   "ref": "props/glow_mushrooms",
+   "what": "cluster of glowing blue mushrooms",
+   "width": 11,
+   "height": 9,
+   "anchor": "bottom",
+   "style": "rich",
+   "ramps": [
+    "water",
+    "teal",
+    "skin"
+   ],
+   "detail": "three bright blue caps with a few pale dots, pale stems, Very small and simple: only a few big clear shapes that read at this size, bold light top, no fine detail. NOTHING under it: no soil, no moss, no grass mat, no shadow, no dark base; the stems end separately at different heights"
+  },
+  {
+   "name": "herb_plant",
+   "ref": "props/herb_plant",
+   "what": "leafy wild herb plant",
+   "width": 20,
+   "height": 22,
+   "anchor": "bottom",
+   "style": "rich",
+   "ramps": [
+    "green",
+    "moss",
+    "grey"
+   ],
+   "detail": "broad leaves in the same colours as the reference spreading from one thin stalk, a small golden flower head on top, Very small and simple: only a few big clear shapes that read at this size, bold light top, no fine detail. NOTHING under it: no soil, no moss, no grass mat, no shadow, no dark base; the lowest leaves hang free and the stalk alone meets the ground"
+  },
+  {
+   "name": "flowers",
+   "ref": "props/flowers",
+   "what": "clump of meadow flowers",
+   "width": 24,
+   "height": 22,
+   "anchor": "bottom",
+   "style": "rich",
+   "ramps": [
+    "green",
+    "fire",
+    "plum"
+   ],
+   "detail": "a few thin green stems with flowers in the same colours as the reference, Very small and simple: only a few big clear shapes that read at this size, bold light top, no fine detail. NOTHING under it: no soil, no moss, no grass mat, no shadow, no dark base; the stems and leaves end separately as single points"
+  },
+  {
+   "name": "flowers_white",
+   "ref": "props/flowers_white",
+   "what": "clump of white meadow flowers",
+   "width": 24,
+   "height": 22,
+   "anchor": "bottom",
+   "style": "rich",
+   "ramps": [
+    "green",
+    "grey",
+    "fire"
+   ],
+   "detail": "a few thin green stems with white flowers, Very small and simple: only a few big clear shapes that read at this size, bold light top, no fine detail. NOTHING under it: no soil, no moss, no grass mat, no shadow, no dark base; the stems and leaves end separately as single points"
+  },
+  {
+   "name": "flowers_blue",
+   "ref": "props/flowers_blue",
+   "what": "clump of blue meadow flowers",
+   "width": 24,
+   "height": 22,
+   "anchor": "bottom",
+   "style": "rich",
+   "ramps": [
+    "water",
+    "green",
+    "moss"
+   ],
+   "detail": "a few thin green stems with blue flowers, Very small and simple: only a few big clear shapes that read at this size, bold light top, no fine detail. NOTHING under it: no soil, no moss, no grass mat, no shadow, no dark base; the stems and leaves end separately as single points"
+  },
+  {
+   "name": "fallen_branches",
+   "ref": "props/fallen_branches",
+   "what": "low heap of dry fallen sticks",
+   "width": 26,
+   "height": 18,
+   "anchor": "bottom",
+   "style": "rich",
+   "ramps": [
+    "bark",
+    "wood"
+   ],
+   "detail": "five or six bare brown sticks crossed in a low pile, their ends sticking out at different angles, Very small and simple: only a few big clear shapes that read at this size, bold light top, no fine detail. NOTHING under it: no soil, no moss, no grass mat, no shadow, no dark base; the stick ends touch the ground separately"
+  },
+  {
+   "name": "campfire_lit",
+   "ref": "props/campfire_lit",
+   "what": "burning campfire in a ring of stones",
+   "width": 24,
+   "height": 22,
+   "anchor": "bottom",
+   "style": "rich",
+   "ramps": [
+    "grey",
+    "fire",
+    "wood"
+   ],
+   "detail": "a ring of rounded grey stones, crossed logs inside, one bright orange and yellow flame rising, Very small and simple: only a few big clear shapes that read at this size, bold light top, no fine detail. NOTHING under it: no soil, no moss, no grass mat, no shadow, no dark base; the front stones end as separate rounded stones with gaps"
+  },
+  {
+   "name": "campfire_unlit",
+   "ref": "props/campfire_unlit",
+   "what": "cold campfire in a ring of stones",
+   "width": 24,
+   "height": 18,
+   "anchor": "bottom",
+   "style": "rich",
+   "ramps": [
+    "stone",
+    "bark"
+   ],
+   "detail": "a ring of rounded grey stones, crossed brown logs inside, no flame, no smoke, Very small and simple: only a few big clear shapes that read at this size, bold light top, no fine detail. NOTHING under it: no soil, no moss, no grass mat, no shadow, no dark base; the front stones end as separate rounded stones with gaps"
+  },
+  {
+   "name": "dig_spot",
+   "ref": "props/dig_spot",
+   "what": "low mound of freshly dug soil",
+   "width": 24,
+   "height": 12,
+   "anchor": "bottom",
+   "style": "rich",
+   "ramps": [
+    "bark",
+    "wood"
+   ],
+   "detail": "loose warm brown earth heaped low, a few lighter clods, the edge broken into single crumbs of earth, Very small and simple: only a few big clear shapes that read at this size, bold light top, no fine detail. NOTHING under it: no soil, no moss, no grass mat, no shadow, no dark base; the edge is ragged, never a smooth dark line"
+  },
+  {
+   "name": "stump",
+   "ref": "props/stump",
+   "what": "cut tree stump",
+   "width": 22,
+   "height": 20,
+   "anchor": "bottom",
+   "style": "rich",
+   "ramps": [
+    "bark",
+    "wood"
+   ],
+   "detail": "rough brown bark sides, a pale flat top with growth rings, three roots spreading apart at the foot, Very small and simple: only a few big clear shapes that read at this size, bold light top, no fine detail. NOTHING under it: no soil, no moss, no grass mat, no shadow, no dark base; the roots end separately"
+  },
+  {
+   "name": "chest",
+   "ref": "props/chest",
+   "what": "small wooden chest with iron bands",
+   "width": 24,
+   "height": 20,
+   "anchor": "bottom",
+   "style": "rich",
+   "ramps": [
+    "wood",
+    "grey"
+   ],
+   "detail": "plank sides, a curved lid, iron bands, a front lock, Very small and simple: only a few big clear shapes that read at this size, bold light top, no fine detail. NOTHING under it: no soil, no moss, no grass mat, no shadow, no dark base; two short feet"
+  }
+ ]
+}

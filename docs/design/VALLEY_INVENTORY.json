@@ -1,9 +1,9 @@
 {
   "generated_by": "pnpm valley:inventory",
-  "summary": "773 rows (714 with art, 59 n/a): 1 16px, 308 rich, 302 drawn clip, 103 code-drawn, 0 missing",
+  "summary": "771 rows (712 with art, 59 n/a): 1 16px, 306 rich, 302 drawn clip, 103 code-drawn, 0 missing",
   "counts": {
     "16px": 1,
-    "rich": 308,
+    "rich": 306,
     "drawn clip": 302,
     "code-drawn": 103,
     "missing": 0,
@@ -116,7 +116,7 @@
     },
     "prop": {
       "16px": 0,
-      "rich": 61,
+      "rich": 59,
       "drawn clip": 3,
       "code-drawn": 0,
       "missing": 0,
@@ -6412,7 +6412,7 @@
     {
       "id": "core/elder",
       "kind": "npc",
-      "where": "13,2",
+      "where": "12,2",
       "state": "rich",
       "frames": null,
       "note": "core/base-kit:chars/elder",
@@ -6432,7 +6432,7 @@
     {
       "id": "core/elder:blink",
       "kind": "npc clip",
-      "where": "13,2",
+      "where": "12,2",
       "state": "rich",
       "frames": 2,
       "note": "core/base-kit:chars/elder_blink",
@@ -6540,16 +6540,6 @@
       "sheet": "content/kit/core/props/hazard_pit.png"
     },
     {
-      "id": "core/elder-hearth",
-      "kind": "prop",
-      "where": "13,3",
-      "state": "rich",
-      "frames": null,
-      "note": "fire; core/base-kit:props/campfire_unlit",
-      "source": "content/core/map.json",
-      "sheet": "content/kit/core/props/campfire_unlit.png"
-    },
-    {
       "id": "core/ember-camp",
       "kind": "prop",
       "where": "18,15",
@@ -6648,6 +6638,26 @@
       "note": "note; core/base-kit:props/lantern_post",
       "source": "content/core/map.json",
       "sheet": "content/kit/core/props/lantern_post.png"
+    },
+    {
+      "id": "core/town-sign",
+      "kind": "prop",
+      "where": "23,4",
+      "state": "rich",
+      "frames": null,
+      "note": "sign; core/base-kit:props/sign_town",
+      "source": "content/core/map.json",
+      "sheet": "content/kit/core/props/sign_town.png"
+    },
+    {
+      "id": "core/town-sign-board",
+      "kind": "prop",
+      "where": "23,4",
+      "state": "rich",
+      "frames": null,
+      "note": "core/base-kit:props/sign_town_board",
+      "source": "content/core/map.json",
+      "sheet": "content/kit/core/props/sign_town_board.png"
     },
     {
       "id": "core/valley-steps-12-22",
@@ -7070,39 +7080,9 @@
       "sheet": "content/kit/core/props/rubble.png"
     },
     {
-      "id": "props/sign_hanging@23,4",
-      "kind": "prop",
-      "where": "23,4",
-      "state": "rich",
-      "frames": null,
-      "note": "sign; core/base-kit:props/sign_hanging",
-      "source": "content/core/map.json",
-      "sheet": "content/kit/core/props/sign_hanging.png"
-    },
-    {
-      "id": "props/sign_hanging@6,5",
-      "kind": "prop",
-      "where": "6,5",
-      "state": "rich",
-      "frames": null,
-      "note": "sign; core/base-kit:props/sign_hanging",
-      "source": "content/core/map.json",
-      "sheet": "content/kit/core/props/sign_hanging.png"
-    },
-    {
-      "id": "props/sign_hanging_r@14,3",
-      "kind": "prop",
-      "where": "14,3",
-      "state": "rich",
-      "frames": null,
-      "note": "sign; core/base-kit:props/sign_hanging_r",
-      "source": "content/core/map.json",
-      "sheet": "content/kit/core/props/sign_hanging_r.png"
-    },
-    {
       "id": "core/a-coin-for-maru",
       "kind": "quest",
-      "where": "13,2",
+      "where": "12,2",
       "state": "n/a",
       "frames": null,
       "note": "riddle, given by core/elder",
@@ -7182,7 +7162,7 @@
     {
       "id": "core/something-warm",
       "kind": "quest",
-      "where": "13,2",
+      "where": "12,2",
       "state": "n/a",
       "frames": null,
       "note": "mastery, given by core/elder",
@@ -7192,7 +7172,7 @@
     {
       "id": "core/the-long-night",
       "kind": "quest",
-      "where": "13,2",
+      "where": "12,2",
       "state": "n/a",
       "frames": null,
       "note": "tending, given by core/elder",
@@ -7222,7 +7202,7 @@
     {
       "id": "core/the-tangle",
       "kind": "quest",
-      "where": "13,2",
+      "where": "12,2",
       "state": "n/a",
       "frames": null,
       "note": "maze, given by core/elder",
@@ -7232,7 +7212,7 @@
     {
       "id": "core/three-fruits",
       "kind": "quest",
-      "where": "13,2",
+      "where": "12,2",
       "state": "n/a",
       "frames": null,
       "note": "fetch_twist, given by core/elder",

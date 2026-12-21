@@ -25,6 +25,14 @@ describe('feel:split plans', () => {
     expect(LEVERS.map((l) => l.id)).not.toContain('nothreads');
     expect(LEVERS.map((l) => l.id)).not.toContain('wind');
   });
+  it('the kept plan reads the ground and water ceilings beside nowater at the camp and the meadow, a base in every round', () => {
+    const jobs = jobsOf('kept', 3);
+    expect(jobs).toHaveLength(24);
+    expect(jobs.filter((j) => j.run === 1).map((j) => `${j.scene}/${j.variant.id}`)).toEqual(['camp-night', 'meadow-wind'].flatMap((s) => ['base', 'hold=groundflat', 'hold=waterstale', 'hold=nowater'].map((v) => `${s}/${v}`)));
+    const known = new Set(LEVERS.map((l) => `hold=${l.id}`));
+    expect(jobs.every((j) => j.variant.id === 'base' || known.has(j.variant.id))).toBe(true);
+    expect(parseArgs(['--plan', 'kept'])).toMatchObject({ plan: 'kept' });
+  });
   it('layers part 1 takes the deciding levers off alone at the camp, the meadow and the town, a base in every round', () => {
     const one = ['base', 'hold=nowalls', 'hold=nofootrow', 'hold=nopools', 'hold=noground'];
     const jobs = jobsOf('layers1', 1);

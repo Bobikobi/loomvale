@@ -1,6 +1,6 @@
 {
  "generated_by": "pnpm valley:angles",
- "summary": "valley angles: 55 sprites, 3 measured (4 of 274 placements), 3 outside 24-36 degrees, 0 unclassified",
+ "summary": "valley angles: 55 sprites, 3 measured (3 of 272 placements), 1 outside 24-36 degrees, 0 unclassified",
  "range": {
   "lo": 24,
   "hi": 36,
@@ -8,11 +8,11 @@
  },
  "measured": {
   "sprites": 3,
-  "placed": 4
+  "placed": 3
  },
  "total": {
   "sprites": 55,
-  "placed": 274
+  "placed": 272
  },
  "by_class": {
   "upright-organic": {
@@ -33,11 +33,11 @@
   },
   "upright-solid": {
    "sprites": 6,
-   "placed": 14
+   "placed": 13
   },
   "flat-round": {
    "sprites": 3,
-   "placed": 4
+   "placed": 3
   },
   "boxy": {
    "sprites": 3,
@@ -332,12 +332,12 @@
    ],
    "placed": 1,
    "class": "flat-round",
-   "pitch": 62.6,
+   "pitch": 23.4,
    "band": 6,
-   "fit": 0.97,
+   "fit": 0.93,
    "warn": [],
-   "verdict": "outside",
-   "drawn_by": "props.json"
+   "verdict": "near",
+   "drawn_by": "small-props-r4.json"
   },
   {
    "sprite": "core/props/campfire_unlit",
@@ -345,14 +345,14 @@
    "kinds": [
     "prop"
    ],
-   "placed": 2,
+   "placed": 1,
    "class": "flat-round",
-   "pitch": 51.8,
+   "pitch": 20.9,
    "band": 6,
-   "fit": 0.96,
+   "fit": 0.94,
    "warn": [],
-   "verdict": "outside",
-   "drawn_by": "rich-props-small.json"
+   "verdict": "near",
+   "drawn_by": "small-props-r4.json"
   },
   {
    "sprite": "core/props/chest",
@@ -367,7 +367,7 @@
    "fit": null,
    "warn": [],
    "verdict": "not measured",
-   "drawn_by": "rich-props-small.json"
+   "drawn_by": "small-props.json"
   },
   {
    "sprite": "core/props/crossing_mark",
@@ -412,7 +412,7 @@
    "fit": null,
    "warn": [],
    "verdict": "not measured",
-   "drawn_by": "rich-props-small.json"
+   "drawn_by": "small-props.json"
   },
   {
    "sprite": "core/props/fallen_branches",
@@ -428,7 +428,7 @@
    "fit": null,
    "warn": [],
    "verdict": "not measured",
-   "drawn_by": "rich-props-small.json"
+   "drawn_by": "small-props.json"
   },
   {
    "sprite": "core/props/flowers",
@@ -443,7 +443,7 @@
    "fit": null,
    "warn": [],
    "verdict": "not measured",
-   "drawn_by": "props.json"
+   "drawn_by": "small-props-r3.json"
   },
   {
    "sprite": "core/props/flowers_blue",
@@ -458,7 +458,7 @@
    "fit": null,
    "warn": [],
    "verdict": "not measured",
-   "drawn_by": "props.json"
+   "drawn_by": "small-props.json"
   },
   {
    "sprite": "core/props/flowers_white",
@@ -503,7 +503,7 @@
    "fit": null,
    "warn": [],
    "verdict": "not measured",
-   "drawn_by": "props.json"
+   "drawn_by": "small-props-r2.json"
   },
   {
    "sprite": "core/props/grass_tall",
@@ -564,7 +564,7 @@
    "fit": null,
    "warn": [],
    "verdict": "not measured",
-   "drawn_by": "props.json"
+   "drawn_by": "small-props-r2.json"
   },
   {
    "sprite": "core/props/lantern_post",
@@ -625,7 +625,7 @@
    "fit": null,
    "warn": [],
    "verdict": "not measured",
-   "drawn_by": "rich-props-small.json"
+   "drawn_by": "small-props.json"
   },
   {
    "sprite": "core/props/mushrooms_small",
@@ -640,7 +640,7 @@
    "fit": null,
    "warn": [],
    "verdict": "not measured",
-   "drawn_by": "rich-props-small.json"
+   "drawn_by": "small-props-r2.json"
   },
   {
    "sprite": "core/props/pebbles",
@@ -655,7 +655,7 @@
    "fit": null,
    "warn": [],
    "verdict": "not measured",
-   "drawn_by": "rich-props-small.json"
+   "drawn_by": "small-props.json"
   },
   {
    "sprite": "core/props/reeds",
@@ -750,23 +750,8 @@
    "drawn_by": "rich-props-small.json"
   },
   {
-   "sprite": "core/props/sign_hanging",
-   "sheet": "content/kit/core/props/sign_hanging.png",
-   "kinds": [
-    "prop"
-   ],
-   "placed": 2,
-   "class": "upright-solid",
-   "pitch": null,
-   "band": null,
-   "fit": null,
-   "warn": [],
-   "verdict": "not measured",
-   "drawn_by": "-"
-  },
-  {
-   "sprite": "core/props/sign_hanging_r",
-   "sheet": "content/kit/core/props/sign_hanging_r.png",
+   "sprite": "core/props/sign_town",
+   "sheet": "content/kit/core/props/sign_town.png",
    "kinds": [
     "prop"
    ],
@@ -777,7 +762,22 @@
    "fit": null,
    "warn": [],
    "verdict": "not measured",
-   "drawn_by": "-"
+   "drawn_by": "sign-town.json"
+  },
+  {
+   "sprite": "core/props/sign_town_board",
+   "sheet": "content/kit/core/props/sign_town_board.png",
+   "kinds": [
+    "prop"
+   ],
+   "placed": 1,
+   "class": "upright-solid",
+   "pitch": null,
+   "band": null,
+   "fit": null,
+   "warn": [],
+   "verdict": "not measured",
+   "drawn_by": "sign-town.json"
   },
   {
    "sprite": "core/props/standing_stone",
@@ -792,7 +792,7 @@
    "fit": null,
    "warn": [],
    "verdict": "not measured",
-   "drawn_by": "props.json"
+   "drawn_by": "small-props-r2.json"
   },
   {
    "sprite": "core/props/stump",
@@ -808,7 +808,7 @@
    "fit": null,
    "warn": [],
    "verdict": "not measured",
-   "drawn_by": "rich-props-small.json"
+   "drawn_by": "small-props.json"
   },
   {
    "sprite": "core/props/tree_oak",

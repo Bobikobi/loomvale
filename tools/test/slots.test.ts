@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { assemble } from '../src/assemble';
 import { loadAll } from '../src/load';
 import { mapSlots } from '../src/hub/content';
+import { makeWalkable, npcTile } from '@game/kernel';
 
 const bundle = assemble(loadAll().files).bundle;
 
@@ -40,5 +41,18 @@ describe('mapSlots', () => {
       expect(typeof s.kind).toBe('string');
       expect(s.filled_by === null || typeof s.filled_by === 'string').toBe(true);
     }
+  });
+
+  it("Maru stands beside his door's step, so the step is free and the door above it blocks (a door that opens needs both)", () => {
+    // the painted door is drawn at the step (13, 2); the house tile above it (13, 1) is solid, as Pell's door tile (18, 1) is above her step (18, 2)
+    const walkable = makeWalkable(bundle!);
+    const view = { restored: [], camp: [] };
+    const maru = npcTile(bundle!, 'core/elder')!;
+    expect(maru).not.toEqual([13, 2]);
+    expect(Math.abs(maru[0] - 13) + Math.abs(maru[1] - 2)).toBe(1);
+    expect(walkable(maru[0], maru[1], view)).toBe(false);
+    expect(walkable(13, 2, view)).toBe(true);
+    expect(walkable(13, 3, view)).toBe(true);
+    expect(walkable(13, 1, view)).toBe(false);
   });
 });

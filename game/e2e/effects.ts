@@ -24,6 +24,7 @@ import { fileURLToPath } from 'node:url';
 import { Browser, type Page } from './cdp';
 import { PHONE } from './viewports';
 import { TAKE_GROUND, carveIn, seedQuery } from './wakes';
+import { moveExpression } from './teleport';
 
 const GAME_DIR = join(dirname(fileURLToPath(import.meta.url)), '..');
 const DIST = join(GAME_DIR, 'dist');
@@ -43,9 +44,10 @@ const TYPES: Record<string, string> = {
  */
 const LOW: [number, number] = [20, 25];
 const HIGH: [number, number] = [21, 25];
-/** The valley's own hearth, lit in the page by a burn long enough to stand full, and a tile beside it where the camera sees it. */
-const HEARTH = 'core/elder-hearth';
-const BY_HEARTH: [number, number] = [11, 3];
+/** The player's own fire (no campfire stands in the town), set in the page on open meadow north-west of FIELD and lit by a burn long enough to stand full, and a tile beside it where the camera sees it. */
+const HEARTH = 'own';
+const OWN_AT: [number, number] = [32, 11];
+const BY_HEARTH: [number, number] = [31, 11];
 /** A tile of open meadow for the hit and the bite, with open meadow east of it for the foe. */
 const FIELD: [number, number] = [33, 12];
 
@@ -90,8 +92,7 @@ async function start(page: Page): Promise<void> {
 }
 
 /** The player set down on a tile, facing a way, the scene told (the walk's own hand-over, as the other scripts use). */
-const place = (at: readonly number[], facing: string): string =>
-  `(() => { const g = window.__game, s = g.session; s.pos = [${at[0]}, ${at[1]}]; s.state.player.at = [${at[0]}, ${at[1]}]; s.facing = ${JSON.stringify(facing)}; g.world.bind(s); })()`;
+const place = (at: readonly number[], facing: string): string => moveExpression(at[0]!, at[1]!, facing);
 
 /** The effect layer's live one-shots: which, and the frame each shows now. */
 const LIVE = `(() => { const l = window.__game.world.effects; return [...l.live].map((e) => ({ id: e.def.id, frame: Number(e.spr.frame.name), x: e.spr.x, y: e.spr.y, scale: e.spr.scaleX })); })()`;
@@ -211,7 +212,7 @@ async function main(): Promise<void> {
 
     // the camp fire: lit in the page for a long burn, it stands in place of the kit's look; out, the kit's look returns
     await page.eval(place(BY_HEARTH, 'right'));
-    await page.eval(`(() => { const s = window.__game.session; s.state.player.fires = { ...(s.state.player.fires ?? {}), '${HEARTH}': { lit: s.tick, until: s.tick + 400_000_000 } }; window.__game.world.refresh(); })()`);
+    await page.eval(`(() => { const s = window.__game.session; s.state.player.own = { lit: s.tick, until: s.tick + 400_000_000, at: ${JSON.stringify(OWN_AT)}, log: 100_000 }; window.__game.world.refresh(); })()`);
     await page.waitFor(`window.__game.world.campfireLook('${HEARTH}')?.up === true`, 'the camp fire loop to show over the lit hearth', 5000);
     const seenFrames = await page.eval<number[]>(`new Promise((ok) => {
       const seen = []; const t0 = performance.now();
@@ -223,7 +224,7 @@ async function main(): Promise<void> {
     if (!look.kitHidden) throw new Error('the kit look still shows under the camp fire loop');
     await page.screenshot(join(OUT, 'effects-2-campfire.png'));
     console.log(`effects: the lit hearth shows the camp fire loop in place of the kit's look, frames ${seenFrames.join(',')}`);
-    await page.eval(`(() => { const s = window.__game.session; delete s.state.player.fires['${HEARTH}']; window.__game.world.refresh(); })()`);
+    await page.eval(`(() => { const s = window.__game.session; s.state.player.own.until = s.tick - 1; window.__game.world.refresh(); })()`);
     await page.waitFor(`window.__game.world.campfireLook('${HEARTH}')?.up === false && window.__game.world.campfireLook('${HEARTH}')?.kitHidden === false`, 'the kit look to come back when the fire is out', 5000);
     console.log("effects: the fire out, the loop is down and the kit's look is back");
 
@@ -257,13 +258,14 @@ async function main(): Promise<void> {
         await page.waitFor(`window.__game.world.effects.showing.flashes === 0`, 'the hurt flash to clear', 2000);
       }
     }
-    // a fire out smokes on its own hearth (the hearth lit and out again, as the kernel tells it)
+    // a fire out smokes on its own place (the fire lit and out again, as the kernel tells it)
     {
       const n = await page.eval<number>(`window.__game.world.effects.played.length`);
       await page.eval(`window.__game.session.emit('events', [{ e: 'fire_out', id: '${HEARTH}' }])`);
       const m = await page.eval<{ id: string; parts: string[] } | undefined>(`window.__game.world.effects.played.slice(${n}).find((g) => g.id === 'fire-out')`);
       if (!m || m.parts.join(',') !== 'burst') throw new Error(`the fire out laid ${m?.parts.join(',') ?? 'no moment'}, not its smoke`);
       console.log(`effects: fire-out laid ${m.parts.join(', ')} on ${HEARTH}`);
+      await page.eval(`(() => { window.__game.session.state.player.own = null; window.__game.world.refresh(); })()`);
     }
     await page.waitFor(`window.__game.world.effects.showing.rings === 0 && window.__game.world.effects.showing.flashes === 0`, 'every ring and flash to clear', 4000);
 

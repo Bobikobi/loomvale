@@ -42,6 +42,7 @@ import {
 } from '../text';
 import { type Toast, type Tone, ToastBand, eventToasts, readTime, urgent } from '../toasts';
 import { localMapState } from '../places';
+import type { BuildingCard } from '../building-names';
 import { seaView } from '../sea';
 import { say, type Option } from './dialog';
 import { STONE_RESTORE, STONE_SPEAKER } from '../stone';
@@ -59,6 +60,7 @@ import {
   openMenu,
   openShop,
   openSignCard,
+  openBuildingCard,
   confirmBuild,
   confirmRestore,
   openDaySummary,
@@ -1030,6 +1032,11 @@ export class UI {
     if (!info) return;
     if (info.creator) return openSignCard(this, info);
     await say(this, info.title, info.lines);
+  }
+
+  /** A building's card (building-names.ts): its name, its words, one quiet bottom line. */
+  building(card: BuildingCard): void {
+    openBuildingCard(this, card);
   }
 
   note(text: string, title?: string): void {
