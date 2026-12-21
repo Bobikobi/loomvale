@@ -128,7 +128,7 @@ describe('a lit body turns toward the light (#1204, pick C)', () => {
     expect(left).toBeGreaterThan(right * 1.3);
   });
 
-  test('on the whole the body keeps the pool\'s light: its mean share is within a tenth of the mean smooth level a body with no map takes over the same pixels', () => {
+  test('on the whole the body keeps the pool\'s light: its mean share is within 15% of the mean smooth level a body with no map takes over the same pixels (the cap `high` 1.5 clips the bright side a little more than 2 did: 12%, lightBody scales the rest)', () => {
     const r = rasterCaster(view(20, 50, 100, 200), sheet(20, 50, [0.4, 0.3, 0.866]), 4, 0, 0);
     // the pool lies at the camera's slant (SQUASH): a light d art px of ground before or behind the feet (row 200) stands d x SQUASH from them on screen
     for (const fire of [[light(140, 200)], [light(100, 200 + 40 * SQUASH)], [light(70, 200 - 50 * SQUASH)], [light(100, 200 - 40 * SQUASH, true)]]) {
@@ -140,7 +140,7 @@ describe('a lit body turns toward the light (#1204, pick C)', () => {
         sum += lightRaw(r, k, ready, levels);
         flat += levels[0]!;
       }
-      expect(Math.abs(sum - flat) / flat).toBeLessThan(0.1);
+      expect(Math.abs(sum - flat) / flat).toBeLessThan(0.15);
     }
   });
 
