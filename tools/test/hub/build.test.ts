@@ -100,11 +100,11 @@ describe('buildHubData', () => {
     const list = long.list.bind(long);
     long.list = async <T>(path: string): Promise<T[]> => {
       const rows = await list<T>(path);
-      return path.includes('labels=task') ? (rows as Issue[]).map((i) => ({ ...i, title: 'x'.repeat(199) + '😀tail' })) as T[] : rows;
+      return path.includes('labels=task') ? (rows as Issue[]).map((i) => ({ ...i, title: 'x'.repeat(198) + '😀tail' })) as T[] : rows;
     };
     const doc = await buildHubData({ client: long, now: NOW, previews: true, repository: REPO });
     expect(validateHubData(doc)).toEqual([]);
-    expect(doc.tasks![0]!.title).toBe('x'.repeat(199) + '😀');
+    expect(doc.tasks![0]!.title).toBe('x'.repeat(198) + '😀…');
   });
 
   it('builds the pool empty without GitHub, and keeps the rest when the pool alone cannot be read', async () => {

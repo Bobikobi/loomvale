@@ -35,7 +35,11 @@ export interface PoolInput {
   pushedAt: string | null;
 }
 
-const cut = (text: string, max: number): string => (text.length > max ? `${text.slice(0, max - 1)}…` : text);
+/** Cut by whole characters, so a picture at the edge is never left as half a character. */
+const cut = (text: string, max: number): string => {
+  const chars = Array.from(text);
+  return chars.length > max ? `${chars.slice(0, max - 1).join('')}…` : text;
+};
 
 /**
  * The issue numbers that merged pull requests into `base` close. Only a merge counts, only into that branch, and only by a closing
