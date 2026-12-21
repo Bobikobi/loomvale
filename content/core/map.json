@@ -18,6 +18,164 @@
         "last_content": "0.1.22"
       }
     ],
+    "moved_nodes": [
+      {
+        "id": "core/berry-bushes#0",
+        "x": 12,
+        "y": 10,
+        "last_content": "0.1.22"
+      },
+      {
+        "id": "core/berry-bushes#1",
+        "x": 10,
+        "y": 8,
+        "last_content": "0.1.22"
+      },
+      {
+        "id": "core/berry-bushes#2",
+        "x": 12,
+        "y": 8,
+        "last_content": "0.1.22"
+      },
+      {
+        "id": "core/fallen-logs#0",
+        "x": 14,
+        "y": 16,
+        "last_content": "0.1.22"
+      },
+      {
+        "id": "core/fallen-logs#1",
+        "x": 17,
+        "y": 16,
+        "last_content": "0.1.22"
+      },
+      {
+        "id": "core/fallen-logs#2",
+        "x": 19,
+        "y": 19,
+        "last_content": "0.1.22"
+      },
+      {
+        "id": "core/forest-mushrooms#0",
+        "x": 18,
+        "y": 22,
+        "last_content": "0.1.22"
+      },
+      {
+        "id": "core/forest-mushrooms#1",
+        "x": 16,
+        "y": 22,
+        "last_content": "0.1.22"
+      },
+      {
+        "id": "core/forest-mushrooms#11",
+        "x": 13,
+        "y": 23,
+        "last_content": "0.1.22"
+      },
+      {
+        "id": "core/forest-mushrooms#2",
+        "x": 17,
+        "y": 21,
+        "last_content": "0.1.22"
+      },
+      {
+        "id": "core/forest-mushrooms#4",
+        "x": 23,
+        "y": 16,
+        "last_content": "0.1.22"
+      },
+      {
+        "id": "core/forest-mushrooms#5",
+        "x": 12,
+        "y": 22,
+        "last_content": "0.1.22"
+      },
+      {
+        "id": "core/forest-mushrooms#6",
+        "x": 14,
+        "y": 19,
+        "last_content": "0.1.22"
+      },
+      {
+        "id": "core/forest-mushrooms#9",
+        "x": 17,
+        "y": 23,
+        "last_content": "0.1.22"
+      },
+      {
+        "id": "core/mushrooms-after-rain@core/fallen-logs#0",
+        "x": 14,
+        "y": 17,
+        "last_content": "0.1.22"
+      },
+      {
+        "id": "core/mushrooms-after-rain@core/fallen-logs#1",
+        "x": 17,
+        "y": 17,
+        "last_content": "0.1.22"
+      },
+      {
+        "id": "core/mushrooms-after-rain@core/fallen-logs#2",
+        "x": 19,
+        "y": 20,
+        "last_content": "0.1.22"
+      },
+      {
+        "id": "core/river-stones#0",
+        "x": 6,
+        "y": 2,
+        "last_content": "0.1.22"
+      },
+      {
+        "id": "core/river-stones#1",
+        "x": 6,
+        "y": 4,
+        "last_content": "0.1.22"
+      },
+      {
+        "id": "core/river-stones#2",
+        "x": 7,
+        "y": 1,
+        "last_content": "0.1.22"
+      },
+      {
+        "id": "core/wild-herbs#0",
+        "x": 14,
+        "y": 18,
+        "last_content": "0.1.22"
+      },
+      {
+        "id": "core/wild-herbs#1",
+        "x": 12,
+        "y": 18,
+        "last_content": "0.1.22"
+      },
+      {
+        "id": "core/wild-herbs#2",
+        "x": 13,
+        "y": 17,
+        "last_content": "0.1.22"
+      },
+      {
+        "id": "core/windfall-berries@core/berry-bushes#0",
+        "x": 12,
+        "y": 11,
+        "last_content": "0.1.22"
+      },
+      {
+        "id": "core/windfall-berries@core/berry-bushes#1",
+        "x": 10,
+        "y": 9,
+        "last_content": "0.1.22"
+      },
+      {
+        "id": "core/windfall-berries@core/berry-bushes#2",
+        "x": 12,
+        "y": 9,
+        "last_content": "0.1.22"
+      }
+    ],
     "legend": {
       ".": {
         "sprite": "core/base-kit:tiles/grass",
@@ -2719,10 +2877,19 @@
         "id": "core/forest-mushrooms",
         "kind": "resource",
         "tag": "ruin",
-        "x": 17,
+        "x": 18,
         "y": 24,
-        "w": 2,
+        "w": 1,
         "h": 3
+      },
+      {
+        "id": "core/lone-mushrooms-0",
+        "kind": "resource",
+        "tag": "ruin",
+        "x": 17,
+        "y": 27,
+        "w": 1,
+        "h": 1
       },
       {
         "id": "core/lone-mushrooms-1",
@@ -2736,9 +2903,9 @@
       {
         "id": "core/lone-mushrooms-2",
         "kind": "resource",
-        "tag": "ruin",
-        "x": 19,
-        "y": 22,
+        "tag": "grove",
+        "x": 20,
+        "y": 20,
         "w": 1,
         "h": 1
       },

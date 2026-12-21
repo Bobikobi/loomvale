@@ -5032,7 +5032,7 @@
     {
       "id": "core/base-kit:props/fog",
       "kind": "fog",
-      "where": "37 slots",
+      "where": "38 slots",
       "state": "16px",
       "frames": null,
       "note": "baked into a soft patch over each slot nothing fills; core/base-kit:props/fog",
@@ -5912,7 +5912,7 @@
     {
       "id": "core/forest-mushrooms#0",
       "kind": "node",
-      "where": "17,25",
+      "where": "18,24",
       "state": "rich",
       "frames": null,
       "note": "gives core/mushroom; core/base-kit:props/mushroom_patch",
@@ -5922,7 +5922,7 @@
     {
       "id": "core/forest-mushrooms#1",
       "kind": "node",
-      "where": "18,24",
+      "where": "18,26",
       "state": "rich",
       "frames": null,
       "note": "gives core/mushroom; core/base-kit:props/mushroom_patch",
@@ -5952,7 +5952,7 @@
     {
       "id": "core/forest-mushrooms#2",
       "kind": "node",
-      "where": "18,26",
+      "where": "17,27",
       "state": "rich",
       "frames": null,
       "note": "gives core/mushroom; core/base-kit:props/mushroom_patch",
@@ -5972,7 +5972,7 @@
     {
       "id": "core/forest-mushrooms#4",
       "kind": "node",
-      "where": "19,22",
+      "where": "20,20",
       "state": "rich",
       "frames": null,
       "note": "gives core/mushroom; core/base-kit:props/mushroom_patch",

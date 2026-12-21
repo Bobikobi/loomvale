@@ -4908,6 +4908,24 @@
         "tag": "meadow"
       },
       {
+        "id": "core/lone-berries-1",
+        "kind": "resource",
+        "x": 17,
+        "y": 15,
+        "w": 1,
+        "h": 1,
+        "tag": "meadow"
+      },
+      {
+        "id": "core/lone-berries-2",
+        "kind": "resource",
+        "x": 21,
+        "y": 15,
+        "w": 1,
+        "h": 1,
+        "tag": "meadow"
+      },
+      {
         "id": "core/camp-oaks",
         "kind": "resource",
         "x": 23,
@@ -4926,12 +4944,39 @@
         "tag": "grove"
       },
       {
+        "id": "core/lone-herbs-1",
+        "kind": "resource",
+        "x": 19,
+        "y": 29,
+        "w": 1,
+        "h": 1,
+        "tag": "grove"
+      },
+      {
+        "id": "core/lone-herbs-2",
+        "kind": "resource",
+        "x": 23,
+        "y": 29,
+        "w": 1,
+        "h": 1,
+        "tag": "grove"
+      },
+      {
         "id": "core/forest-mushrooms",
         "kind": "resource",
         "x": 25,
         "y": 27,
         "w": 5,
         "h": 4,
+        "tag": "grove"
+      },
+      {
+        "id": "core/lone-mushrooms-0",
+        "kind": "resource",
+        "x": 29,
+        "y": 27,
+        "w": 1,
+        "h": 1,
         "tag": "grove"
       },
       {

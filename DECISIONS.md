@@ -7407,9 +7407,10 @@ The map on the wall of Maru's room opens to a line. The line is data on `npc.hom
 **Retry when:** a home needs several lines (one per piece): then a list keyed by piece, not more fields. Model: claude-sonnet-5-5. Link: this pull request.
 
 ## 2026-12-22 ✅ No node stands behind a painted crown: the hidden nodes are moved and `pnpm check` holds it (public #1553)
-- **Found:** a survey of the painted valley (68 nodes, 21.12) read 21 with their middle under a painted piece drawn in front.
-- **What:** their slots move to tiles no crown covers; each kind keeps its number of nodes. `tools/src/node-crowns.ts` makes a node behind a crown an error, the ones a reaction makes appear too.
-- **Left:** the oak on 1,13 shows over the bush before it; the rain mushrooms of the log on 17,10 never come up (no grove ground).
-- **Why a crowns file:** CI's check does not fetch the scene. `valley-v1.crowns.json` carries the scene's checksum: a new scene without `pnpm painted:crowns` fails.
-- **Retry when:** a node must stand in a dense wood: read the picture's pixels, not its box.
+- **Found:** 21 of 68 nodes had their middle under a painted piece drawn in front.
+- **What:** their slots move to clear tiles; each kind keeps its number. `tools/src/node-crowns.ts` makes a node behind a crown an error, those a reaction makes appear too.
+- **Old logs:** a moved node broke the replay of an opening that gathered on its old tile ("too far away"). `map.moved_nodes` lists the old tiles: a logged gather plays there, a live one is refused.
+- **Left:** the oak on 1,13 shows over the bush before it; the rain mushrooms of the log on 17,10 never come up.
+- **Why a crowns file:** CI does not fetch the scene. `valley-v1.crowns.json` carries its checksum: a new scene without `pnpm painted:crowns` fails.
+- **Retry when:** a node must stand in a dense wood: read the pixels, not the box.
 - Model: Claude Opus 5.6.

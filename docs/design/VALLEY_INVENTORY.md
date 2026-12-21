@@ -536,7 +536,7 @@ Taken under a painted base: the painting covers every tile, so the ground's tile
 | core/skeleton:walk:back | figure clip | - | drawn clip, 13 frames | core/base-kit:chars/skeleton_up | content/core/races/skeleton.json |
 | core/skeleton:walk:front | figure clip | - | drawn clip, 13 frames | core/base-kit:chars/skeleton_down | content/core/races/skeleton.json |
 | core/skeleton:walk:left | figure clip | - | drawn clip, 13 frames | core/base-kit:chars/skeleton_left | content/core/races/skeleton.json |
-| core/base-kit:props/fog | fog | 37 slots | 16px | baked into a soft patch over each slot nothing fills; core/base-kit:props/fog | content/core/map.json |
+| core/base-kit:props/fog | fog | 38 slots | 16px | baked into a soft patch over each slot nothing fills; core/base-kit:props/fog | content/core/map.json |
 | ceosisrael/dried-herbs | item | carried | rich | made; ceosisrael/kit:items/dried_herbs | content/extensions/ceosisrael/templates/dried-herbs.json |
 | ceosisrael/fig | item | carried | rich | gathered; ceosisrael/kit:items/fig | content/extensions/ceosisrael/resources/glade-figs.json |
 | ceosisrael/sunleaf-mushrooms | item | carried | rich | made; ceosisrael/kit:items/sunleaf_mushrooms | content/extensions/ceosisrael/recipes/sunleaf-mushrooms.json |
@@ -624,13 +624,13 @@ Taken under a painted base: the painting covers every tile, so the ground's tile
 | core/fallen-logs#2 | node | 5,12 | rich | gives core/log; core/base-kit:props/log_fallen | content/core/resources/fallen-logs.json |
 | core/fallen-logs#3 | node | 21,8 | rich | gives core/log; core/base-kit:props/log_fallen | content/core/resources/fallen-logs.json |
 | core/fallen-logs#4 | node | 17,10 | rich | gives core/log; core/base-kit:props/log_fallen | content/core/resources/fallen-logs.json |
-| core/forest-mushrooms#0 | node | 17,25 | rich | gives core/mushroom; core/base-kit:props/mushroom_patch | content/core/resources/forest-mushrooms.json |
-| core/forest-mushrooms#1 | node | 18,24 | rich | gives core/mushroom; core/base-kit:props/mushroom_patch | content/core/resources/forest-mushrooms.json |
+| core/forest-mushrooms#0 | node | 18,24 | rich | gives core/mushroom; core/base-kit:props/mushroom_patch | content/core/resources/forest-mushrooms.json |
+| core/forest-mushrooms#1 | node | 18,26 | rich | gives core/mushroom; core/base-kit:props/mushroom_patch | content/core/resources/forest-mushrooms.json |
 | core/forest-mushrooms#10 | node | 30,23 | rich | gives core/mushroom; core/base-kit:props/mushroom_patch | content/core/resources/forest-mushrooms.json |
 | core/forest-mushrooms#11 | node | 13,25 | rich | gives core/mushroom; core/base-kit:props/mushroom_patch | content/core/resources/forest-mushrooms.json |
-| core/forest-mushrooms#2 | node | 18,26 | rich | gives core/mushroom; core/base-kit:props/mushroom_patch | content/core/resources/forest-mushrooms.json |
+| core/forest-mushrooms#2 | node | 17,27 | rich | gives core/mushroom; core/base-kit:props/mushroom_patch | content/core/resources/forest-mushrooms.json |
 | core/forest-mushrooms#3 | node | 29,8 | rich | gives core/mushroom; core/base-kit:props/mushroom_patch | content/core/resources/forest-mushrooms.json |
-| core/forest-mushrooms#4 | node | 19,22 | rich | gives core/mushroom; core/base-kit:props/mushroom_patch | content/core/resources/forest-mushrooms.json |
+| core/forest-mushrooms#4 | node | 20,20 | rich | gives core/mushroom; core/base-kit:props/mushroom_patch | content/core/resources/forest-mushrooms.json |
 | core/forest-mushrooms#5 | node | 10,22 | rich | gives core/mushroom; core/base-kit:props/mushroom_patch | content/core/resources/forest-mushrooms.json |
 | core/forest-mushrooms#6 | node | 12,21 | rich | gives core/mushroom; core/base-kit:props/mushroom_patch | content/core/resources/forest-mushrooms.json |
 | core/forest-mushrooms#7 | node | 22,19 | rich | gives core/mushroom; core/base-kit:props/mushroom_patch | content/core/resources/forest-mushrooms.json |
