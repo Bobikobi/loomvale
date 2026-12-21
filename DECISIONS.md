@@ -7342,3 +7342,9 @@ Retry when: the owner picks another stone height. Model: sonnet. Branch fix/plac
 - **Result:** cross-valley draws 457 -> 328, binds 838 -> 679, but main p50 9.7 against 9.4 ms and GPU p50 10.89 against 10.53 ms, inside the spread; no scene is faster, camp-night render and town-noon GPU are 0.3 ms slower. `pixel:compare` 0 px unexplained.
 - **Why:** measured; about 130 fewer draws is worth under the noise on this iGPU (2026-12-17).
 - **Retry when:** a scene where the draws are what bounds the frame. Tag `attempt/2026-12-lit-pairs`. Model: Sonnet 5.5. Link: #1599.
+
+## 2026-12-21 ❌ Flow draws the woman's sneak as a slow upright walk, not a quick low gait (track #62, new figures)
+- **Tried:** six sneak takes of the woman (front, back, left, 20.12 and 21.12; the second round with "knees deeply bent, hips a sixth of her height lower, stride half her height, a step every third of a second" in the prompt), measured against the proposed targets of MOTION_TARGETS_1220.md section A.
+- **Result:** cycles 1.9-2.3 s against 0.6-0.8 s; head travel 0.046-0.089 H against under 0.04 H; by eye slow and upright. The targets themselves are proposed (no crouched walk was found to measure). Stride was not measured (the ring under her feet fouls the read).
+- **Why:** measured (cycle by autocorrelation of the lower body, head travel from the hair centroid); the model's reading of the prompt is a hypothesis.
+- **Retry when:** a prompt route or model draws a quick low gait in a test take. Model: Sonnet 5.5. Link: drafts NF20SN*, NF21SN* (index PR of 21.12).
