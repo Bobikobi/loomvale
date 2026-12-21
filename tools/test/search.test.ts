@@ -46,6 +46,14 @@ describe('a searchable that breaks a rule', () => {
     expect(messages(b)).toContainEqual(expect.stringContaining('search.rows.4.item: x/odd has no value'));
   });
 
+  it('a home searchable whose door is always open (no "when") has no key between it and the opening', () => {
+    const b = structuredClone(core);
+    b.searchables['test/desk'] = { ...b.searchables['core/hollow-log']!, id: 'test/desk', place: { home: 'core/elder' } };
+    expect(messages(b)).toEqual([]);
+    delete b.npcs['core/elder']!.home!.when;
+    expect(messages(b)).toContainEqual(expect.stringContaining('search.place.home: core/elder\'s door has no "when"'));
+  });
+
   it('a prop within the margin of the road or of a wake tile', () => {
     const b = structuredClone(core);
     const prop = b.map.props.find((p) => p.id === 'core/hollow-log')!;

@@ -4,9 +4,9 @@
  */
 import { beforeAll, describe, expect, test } from 'vitest';
 
-import { type Bundle, type State, type StepResult, KERNEL_VERSION, newState, near, step } from '@game/kernel';
+import { type Bundle, type Rect, type State, type StepResult, near, newState, step } from '@game/kernel';
 
-import { loadBundle } from '../../tools/test/helpers/world.js';
+import { bfsNear, loadBundle } from '../../tools/test/helpers/world.js';
 
 const KEY = 'core/maru-house-key';
 const DESK = 'test/maru-desk';
@@ -42,7 +42,6 @@ const error = (r: StepResult): string => {
 describe('a desk in a home', () => {
   test('the premise: the step under the door is a tile she can reach, and her start is far from it', () => {
     expect(near(started.player.at, { x: door[0], y: door[1], w: 1, h: 1 })).toBe(false);
-    expect(KERNEL_VERSION).toBe('0.55.0');
   });
 
   test('with the key, from the step of the door: the search shows its rows and a take moves them into the bag', () => {
@@ -83,11 +82,14 @@ describe('a desk in a home', () => {
     expect(error(step(stray('core/nobody'), s, { t: 'search', spot: DESK, at: stepTile }, 0))).toBe('There is nothing to search here.');
   });
 
-  test('a prop\'s searchable is unchanged: the hollow log is searched beside the log, key or not', () => {
+  test('a prop\'s searchable is unchanged: the hollow log is searched beside the log, key or not, and not from afar', () => {
     const log = b.searchables['core/hollow-log']!;
-    const prop = b.map.props.find((p) => p.id === log.place.prop)!;
-    const s = at(started, [prop.x, prop.y + prop.h]);
-    // beside it is walkable or not, depending on the map; the far start is refused either way
-    expect(error(step(b, s, { t: 'search', spot: 'core/hollow-log', at: started.player.at }, 0))).toBe('That is too far away.');
+    const prop = b.map.props.find((p) => p.id === log.place.prop)! as Rect;
+    const open = Object.values(b.restores).filter((x) => x.passable).map((x) => x.id);
+    const beside = bfsNear(b, { restored: open, camp: [] }, started.player.at, prop)!.at(-1)! as [number, number];
+    for (const s of [at(started, beside), withKey(at(started, beside))]) {
+      expect(ok(step(b, s, { t: 'search', spot: 'core/hollow-log', at: beside }, 0)).events.some((e) => e.e === 'search')).toBe(true);
+    }
+    expect(error(step(b, started, { t: 'search', spot: 'core/hollow-log', at: started.player.at }, 0))).toBe('That is too far away.');
   });
 });
