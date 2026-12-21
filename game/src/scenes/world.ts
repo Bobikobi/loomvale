@@ -5693,7 +5693,10 @@ export class WorldScene extends Phaser.Scene {
       lights.push(...houseWindowLights(painted.windowLamps(), minuteOfDay(this.b, s.tick), this.cameras.main.worldView, painted.houseSeed(), painted.houseDawn()));
       const given = poolLightsUnder(painted.hold, lights);
       // the people's night lift: a twin of the figure and of the town's people, each at the lift of this hour faded out by the pool's level at his feet (BODY_NIGHT, off: none made)
-      this.twinLiftNow = twinLift(this.night, painted.groundLight(), painted.noonLight());
+      const ground = painted.groundLight();
+      const noonLight = painted.noonLight();
+      // a land that has not read its light yet (a test's stand-in) gives no lift
+      this.twinLiftNow = ground && noonLight ? twinLift(this.night, ground, noonLight) : 1;
       const lifts = (this.twinLifts ??= new Map<Standing, number>());
       lifts.clear();
       if (this.twinLiftNow > 1) {
