@@ -92,7 +92,10 @@ export function checkSearch(b: Bundle, origin: Record<string, string>): Issue[] 
         err(`search.rows.${i}.item`, `${row.item} has no value: a search gives only things another source already prices, so it is never the only way to get one (SEARCH.md rule 6)`);
       }
     });
-    const prop = b.map.props.find((p) => p.id === sr.place.prop);
+    // a home's searchable has no prop to stand near the opening: it is exempt from the opening-path rule only while its door is shut by a `when` (Maru's opens to the key the coin quest gives)
+    const home = sr.place.home === undefined ? undefined : b.npcs[sr.place.home]?.home;
+    if (home && !home.when) err('search.place.home', `${sr.place.home}'s door has no "when": a searchable in an always-open home has no key between it and the opening (SEARCH.md rule 9); give the home a "when"`);
+    const prop = sr.place.prop === undefined ? undefined : b.map.props.find((p) => p.id === sr.place.prop);
     if (prop && nearOpening(prop, area)) {
       err('search.place.prop', `${sr.place.prop} at (${prop.x}, ${prop.y}) is within ${OPENING_MARGIN} tiles of the opening's first path (the road, the wake tiles and the places of the first tasks): move it away (SEARCH.md rule 9)`);
     }

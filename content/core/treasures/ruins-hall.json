@@ -15,7 +15,7 @@
       "class": "clay",
       "family": "pottery",
       "tier": 1,
-      "sprite": "core/base-kit:items/pottery-shard",
+      "sprite": "core/base-kit:items/whole-bowl",
       "weight": 1
     }
   ],
