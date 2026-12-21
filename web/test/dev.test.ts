@@ -212,6 +212,19 @@ describe('what the page prints is what the data says', () => {
     expect(text.split('Development team').length - 1).toBe(team);
     for (const item of hub.feed!.filter((i) => i.maker === 'person')) expect(text).toContain(`<b>${item.author}</b>`);
   });
+  it('shows the fixture\'s free task and its taken one with the day the hold ends, and no name', () => {
+    // a page built from real data may have no tasks; one built from the fixture always has two (a free one, a taken one)
+    if (existsSync(builtData)) return;
+    const pool = html.slice(html.indexOf('aria-labelledby="pool-h"'), html.indexOf('aria-labelledby="gaps-h"'));
+    expect(pool).toContain('Ready to take');
+    expect(pool).toContain('1 free');
+    expect(pool).toMatch(/chip review[^>]*>Free</);
+    expect(pool).toMatch(/chip work[^>]*>Taken</);
+    expect(pool).toContain('Until 14.10.26');
+    expect(pool).toContain('Draw the well in the town square');
+    expect(pool).toMatch(/To take it, write (?:&quot;|")I take this(?:&quot;|") under the issue\./);
+    expect(pool).not.toMatch(/<button|<form/);
+  });
   it('has no agent mark, no money, no ranks and no tab for a page that does not exist', () => {
     expect(text.toLowerCase()).not.toMatch(/\bagent\b|\$|€|rank|leaderboard|<nav aria-label="Developer area"/);
     expect(text).not.toMatch(/Tasks|Points|Ideas/);

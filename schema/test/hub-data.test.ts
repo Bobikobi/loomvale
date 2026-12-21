@@ -69,10 +69,11 @@ describe('hub-data', () => {
   it('a missing source leaves its section empty', () => {
     const doc = fixture();
     doc.sources.github = null;
-    expect(hubInvariants(doc).map((i) => i.path)).toEqual(['/sources/github', '/feed']);
+    expect(hubInvariants(doc).map((i) => i.path)).toEqual(['/sources/github', '/feed', '/tasks']);
     const bare = fixture();
     bare.sources.github = null;
     bare.feed = [];
+    bare.tasks = [];
     bare.requests = [];
     bare.proposals = [];
     bare.votes = [];
@@ -153,6 +154,7 @@ describe('hub-data: the developers\' home (#727, stage 1)', () => {
     doc.votes = [];
     doc.reviewers = [];
     doc.summary = null;
+    doc.tasks = [];
     expect(validateHubData(doc)).toEqual([{ path: '/feed', message: 'built without GitHub: the feed must be empty' }]);
     const world = fixture();
     world.world!.drawn = world.world!.whole + 1;
@@ -166,7 +168,8 @@ describe('hub-data: the task pool (#727, stage 2)', () => {
 
   it('still accepts a document built before the pool existed, and one with free and taken tasks', () => {
     const doc = fixture();
-    expect(doc.tasks).toBeUndefined();
+    expect(doc.tasks!.map((t) => t.state)).toEqual(['free', 'taken']);
+    delete doc.tasks;
     expect(validateHubData(doc)).toEqual([]);
     doc.tasks = [free, taken];
     expect(validateHubData(doc)).toEqual([]);
