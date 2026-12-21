@@ -174,7 +174,7 @@ describe('hub-data: the task pool (#727, stage 2)', () => {
 
   it('keeps no name of a person: a task has no holder field', () => {
     const doc = fixture();
-    doc.tasks = [{ ...taken, holder: 'ada-l' } as unknown as (typeof doc.tasks)[number]];
+    doc.tasks = [{ ...taken, holder: 'ada-l' } as unknown as NonNullable<HubData['tasks']>[number]];
     expect(validateHubData(doc).length).toBeGreaterThan(0);
   });
 
