@@ -7395,3 +7395,9 @@ Built: `npc.home` (room, door tile, `when`, locked line); the door opens while t
 
 The desk in Maru's room is a searchable with `place: { home: "<npc id>" }` instead of `{ prop }`; exactly one of the two (assemble check), the shape leaves room for a later `room` or `floor` beside `home`. The kernel refuses it with the home's locked line while the home's `when` fails, and "too far away" unless she stands next to the door tile (the step); the room is a client scene and the session keeps her on the doorstep. One searchable to a home; the state is the player's own. Kernel 0.55.0 (a rule changes, no replay break: no content holds a home searchable yet).
 **Retry when:** a room of her own is simulated in the kernel. Model: claude-sonnet-5-5. Link: this pull request.
+
+## 2026-12-21 ✅ The speed guard: the counter gate runs nightly on the GPU (not in CI), the 60 line is red, the 120 line warns, and a future-load scene prices what is still to come (public #1646, #1463)
+- **The owner, 21.12:** 60 is the minimum, 120 wanted on a strong computer; clothes, hunting, skills, moves and animations are still to come.
+- **Chosen:** `pnpm counter:gate` stays out of CI (entry 2026-12-19: software GL spreads 4-9%; **retry as a CI job when** the one-batch step has brought the draws to 200-300 a frame) and runs nightly on the laptop's GPU. `pnpm speed:lines`: main and GPU p90 under 16.7 ms on every scene is a red line; both under 8.3 ms is a warning with the headroom. The frame interval is the hitch check, not a bar. Scene `future-load`: 50 people (3 outfit layers each, or baked), 20 creatures, effects, rain.
+- **Not priced there:** the simulation of the crowd; light on bodies at night.
+- **Proof:** unit tests; the first night's table is in the pull request. Model: Sonnet 5.5. PR #1463.
