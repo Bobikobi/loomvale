@@ -20,7 +20,6 @@ const TIERS: readonly Tier[] = ['low', 'mid', 'high'];
 const REFRESH: readonly number[] = [0, 60, 90, 120, 144, 165, 240];
 /** The p95 a frame can measure at: none yet, very fast, at the Auto line, slow. */
 const P95: readonly number[] = [0, 2, HIGH_P95_MS - 0.1, HIGH_P95_MS, 12, 40];
-const CAPS: readonly FrameCap[] = ['auto', 30, 60, 120, 'max'];
 
 const device = (o: Partial<Device> & Pick<Device, 'tier'>): Device => ({ headless: false, phone: false, refreshHz: 0, p50: 0, p95: 0, gpuClass: 'discrete', ...o });
 const setting = (frameCap: FrameCap): Settings => ({ quality: 'auto', frameCap, reducedMotion: false, textSize: 16, stickSide: 'left', buttonSize: 'medium' });
