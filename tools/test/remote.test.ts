@@ -105,12 +105,12 @@ describe('a run brought by its number', () => {
 describe('the steps on the machine', () => {
   const names = (job: Parameters<typeof commandsFor>[0]) => commandsFor(job).map((c) => c.name);
   it('builds the site before tests that may read it', () => {
-    expect(names({ steps: ['typecheck', 'build', 'test'], files: [], stage: 'handover' })).toEqual(['bundle', 'typecheck', 'build', 'site', 'test']);
-    expect(names({ steps: ['test'], files: ['web/test/a.test.ts'], stage: 'handover' })).toEqual(['bundle', 'build', 'site', 'test-web']);
-    expect(names({ steps: ['test'], files: ['kernel/test/a.test.ts'], stage: 'handover' })).toEqual(['bundle', 'test']);
+    expect(names({ kind: 'test' as const, steps: ['typecheck', 'build', 'test'], files: [], stage: 'handover' })).toEqual(['bundle', 'typecheck', 'build', 'site', 'test']);
+    expect(names({ kind: 'test' as const, steps: ['test'], files: ['web/test/a.test.ts'], stage: 'handover' })).toEqual(['bundle', 'build', 'site', 'test-web']);
+    expect(names({ kind: 'test' as const, steps: ['test'], files: ['kernel/test/a.test.ts'], stage: 'handover' })).toEqual(['bundle', 'test']);
   });
   it('sends a file to its own package', () => {
-    const args = commandsFor({ steps: ['test'], files: ['kernel/test/a.test.ts', 'web/test/b.test.ts'], stage: 'handover' }).map((c) => c.args.join(' '));
+    const args = commandsFor({ kind: 'test' as const, steps: ['test'], files: ['kernel/test/a.test.ts', 'web/test/b.test.ts'], stage: 'handover' }).map((c) => c.args.join(' '));
     expect(args).toContain('exec vitest run kernel/test/a.test.ts');
     expect(args).toContain('--filter @game/web exec vitest run test/b.test.ts');
   });
@@ -119,6 +119,28 @@ describe('the steps on the machine', () => {
     expect(withWorkers(runs, '4')[0]!.args).toEqual(['x', '--maxWorkers=4']);
     expect(withWorkers(runs, undefined)).toEqual(runs);
     expect(withWorkers(runs, '0; ls')).toEqual(runs);
+  });
+});
+
+describe('stills', () => {
+  it('reads its own options, and asks for the list', () => {
+    expect(parseArgs(['stills', '--scenes', 'a.json', '--beside', 'develop', '--phone', '--wait'])).toMatchObject({ kind: 'stills', wait: true, stills: { scenes: 'a.json', beside: 'develop', phone: true } });
+    expect(() => parseArgs(['stills'])).toThrow(/--scenes/);
+    expect(() => parseArgs(['stills', '--scenes', 'a.json', '--files', 'a.test.ts'])).toThrow(/does not take/);
+    expect(() => parseArgs(['stills', '--scenes', 'a.json', '--size', '1920x1080', '--phone'])).toThrow(/two frames/);
+    expect(() => parseArgs(['test', '--scenes', 'a.json'])).toThrow(/unknown/);
+  });
+  const job = { kind: 'stills' as const, steps: [], files: [], stage: 'handover' as const };
+  it('builds, then takes the stills from that build', () => {
+    const c = commandsFor({ ...job, stills: { scenes: [], size: '1280x720' } }, '/r');
+    expect(c.map((x) => x.name)).toEqual(['bundle', 'build', 'stills']);
+    expect(c[2]!.args).toEqual(['stills', '--dist', 'game/dist', '--scenes', '/r/scenes.json', '--out', '/r/stills', '--size', '1280x720']);
+  });
+  it('builds a second commit in a checkout of its own', () => {
+    const c = commandsFor({ ...job, stills: { scenes: [], phone: true, beside: { ref: 'develop', sha: 'b'.repeat(40) } } }, '/r');
+    expect(c.filter((x) => x.beside).map((x) => x.name)).toEqual(['beside-install', 'beside-bundle', 'beside-build']);
+    expect(c.find((x) => x.bin === 'git')!.args).toContain('b'.repeat(40));
+    expect(c.at(-1)!.args.join(' ')).toContain('--beside ../beside/game/dist');
   });
 });
 
