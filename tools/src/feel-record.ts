@@ -27,7 +27,7 @@ import { cpus, loadavg } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { Browser, sleep, type Page } from '../../game/e2e/cdp';
-import { closeBoxes, serve, wake } from '../../game/e2e/frame-probe';
+import { buildFault, closeBoxes, serve, wake } from '../../game/e2e/frame-probe';
 import { DESKTOP_1080 } from '../../game/e2e/viewports';
 import { ART_PX, FreeWalk } from '../../game/e2e/walk';
 import { T } from '../../game/src/config';
@@ -700,10 +700,16 @@ export function parseArgs(argv: readonly string[]): Args | string {
   return a;
 }
 
+/** Records the runs; a build folder with no page is refused before anything is opened or written. */
 export async function main(argv: readonly string[]): Promise<number> {
   const a = parseArgs(argv);
   if (typeof a === 'string') {
     console.error(a);
+    return 2;
+  }
+  const fault = buildFault(a.dist);
+  if (fault) {
+    console.error(`bad use: ${fault}`);
     return 2;
   }
   mkdirSync(dirname(a.out), { recursive: true });

@@ -47,7 +47,7 @@ import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { PNG } from 'pngjs';
 import { Browser, sleep, type Page } from '../../game/e2e/cdp';
-import { closeBoxes, serve, wake } from '../../game/e2e/frame-probe';
+import { buildFault, closeBoxes, serve, wake } from '../../game/e2e/frame-probe';
 import { DESKTOP_1080 } from '../../game/e2e/viewports';
 import { ART_PX } from '../../game/src/walking';
 import { stillSceneWrite } from './still-scene';
@@ -565,6 +565,13 @@ export async function main(argv: readonly string[]): Promise<number> {
   if (typeof args === 'string') {
     console.error(args);
     return 2;
+  }
+  for (const dir of [args.a, args.b]) {
+    const fault = dir ? buildFault(resolve(dir)) : undefined;
+    if (fault) {
+      console.error(`bad use: ${fault}`);
+      return 2;
+    }
   }
   const cores = cpus().length;
   const out = args.out ? resolve(args.out) : undefined;
