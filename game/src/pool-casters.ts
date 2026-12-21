@@ -759,8 +759,8 @@ export interface BodyLight {
 }
 
 /**
- * Lights every opaque pixel of a caster (`lightCaster`) and scales the shares so the whole body's mean share is the mean pool level under it: the body keeps the pool's
- * light on the whole, however wide it is. Without it a long body close to a light (a wolf beside the fire) lost up to a fifth of its light, because the fall-off across it
+ * Lights every opaque pixel of a caster (`lightCaster`) and scales the shares so the whole body's mean share is `bodyMean()` (CASTER_LIGHT.mean, 0.5) of the mean pool level under it: the body takes the pool's
+ * light on the whole at that share, however wide it is (measured against the ground's, 22:00 beside a lamp: person x1.03, a bush x1.01; fires and the held light unmeasured). Without it a long body close to a light (a wolf beside the fire) lost up to a fifth of its light, because the fall-off across it
  * compounds with the pool's own slope and the clamps cut its bright side more than its dark one (4a stills, #1204). Read before what stands in front is taken out
  * (`coverCaster`), so a body half behind a log keeps its whole body's shading. `into` is reused when large enough.
  */

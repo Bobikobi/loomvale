@@ -198,7 +198,7 @@ export function heldLight(torch: boolean, facing: Dir, x: number, soleY: number,
  * the held one `heldHigh` art px up and `heldAhead` in front of her feet (its pool is centred on her sole, heldPoolAt), one on the ground `groundHigh` up. A texel's
  * shade under a light is a half Lambert (its normal's slope times `relief`, so the shade runs smoothly from the far side to the near one and never cuts to nothing on a seam)
  * times the light's fall-off across the body (the square of the body centre's distance to it over the texel's, clamped to `foLow`..`foHigh`). The texel takes the pool's
- * smooth level times 1 + `gain` x (its shade over the body's mean shade, less 1), clamped to `low`..`high`: the body keeps the pool's light on the whole wherever the light
+ * smooth level times 1 + `gain` x (its shade over the body's mean shade, less 1), clamped to `low`..`high`: the body takes the pool's light on the whole (at `mean` of it) wherever the light
  * stands, and the light only adds form on top of the drawing. `high` 1.5 keeps a body's brightest part (the head, nearest a lamp) to about 1.2 x its mean, and `mean` 0.5 is the share of the pool's plain level
  * that a body's mean takes, which brings a person's gain over noon within 15% of the ground's beside a lamp (#1618: 1.30 at `mean` 1, 1.09-1.14 at 0.4-0.7 on the stills of 21.12). The held light's two numbers were set at the 67 px figure (30 and 12); they follow her height (`BODY_ART_PX`, 16.12: 22 and 9).
  */
@@ -209,7 +209,8 @@ export const CASTER_LIGHT = { heldHigh: Math.round(30 * BODY_ART_PX), heldAhead:
  * from every light shows its drawing at the ground's night light times `lift`, the share of the night light the ground gets, so the night stays readable (DECISIONS 2026-10-30)
  * and a face keeps its floor of 60 luma (DECISIONS 2026-12-13) by a number someone chose, not by an accident of how a sprite is drawn. Off by default (`on: false`, the lift is 1)
  * while its value is OPEN: the owner judges 1.3 on three paused stills at 22:00 (A as today, B the true night base with no lift, C with this lift). A lamp adds its own light to a
- * body once, as it adds it to the ground, over the body's lifted night light.
+ * body once, as it adds it to the ground, over the body's lifted night light. As wired today (`bodyMean`) the lift scales the mean of a body in a pool only; a body no pool reaches
+ * is not changed (OPEN, #1618: the owner's C asks for that).
  */
 export const BODY_NIGHT = { on: false, lift: 1.3 } as const;
 
