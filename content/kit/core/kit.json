@@ -10677,6 +10677,7 @@
         "w": 64,
         "h": 64,
         "density": 4,
+        "grip": { "point": [32, 32], "rest_deg": -35 },
         "ramps": [
           "linen",
           "bone"
@@ -10691,6 +10692,7 @@
         "w": 64,
         "h": 64,
         "density": 4,
+        "grip": { "point": [52, 10], "rest_deg": 134 },
         "ramps": [
           "wood",
           "stone"
@@ -10705,6 +10707,7 @@
         "w": 64,
         "h": 64,
         "density": 4,
+        "grip": { "point": [51, 11], "rest_deg": 134 },
         "ramps": [
           "wood",
           "grey"
@@ -10719,6 +10722,7 @@
         "w": 64,
         "h": 64,
         "density": 4,
+        "grip": { "point": [32, 34], "rest_deg": 0 },
         "ramps": [
           "grey",
           "stone"
@@ -10733,6 +10737,7 @@
         "w": 64,
         "h": 64,
         "density": 4,
+        "grip": { "point": [7, 57], "rest_deg": -46 },
         "ramps": [
           "wood",
           "grey"
