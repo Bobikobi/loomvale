@@ -10781,6 +10781,21 @@
           "wenna-shoes"
         ],
         "scale": 0.96
+      },
+      "chars/wenna_walk_left": {
+        "file": "chars/wenna_walk_left.png",
+        "w": 128,
+        "h": 128,
+        "frames": 6,
+        "density": 4,
+        "ramps": [
+          "wenna-dress",
+          "wenna-cloth",
+          "wenna-skin",
+          "wenna-hair",
+          "wenna-shoes"
+        ],
+        "scale": 0.99
       }
     },
     "ramps": [
