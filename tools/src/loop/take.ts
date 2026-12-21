@@ -127,11 +127,11 @@ const ownNote = (c: number, issue: number, login: string, expiresAt: string): st
   `${answeredMark(issue, c)}\n${who(login)}, you already hold this task, until ${day(expiresAt)}.`;
 const fullNote = (c: number, issue: number, login: string): string =>
   `${answeredMark(issue, c)}\n${who(login)} already holds ${MAX_OPEN_CLAIMS} tasks, the most one account holds at a time. Finish one or let it run out, then write "I take this" again.`;
-/** The most comments of one person that a single note answers (each is a marker line of about 60 characters; GitHub's comment limit is 65,536). */
-const MAX_COVERED = 50;
-
 const lateNote = (c: number, issue: number, login: string): string =>
   `${answeredMark(issue, c)}\n${who(login)}, that comment is more than seven days old, so it takes nothing. Write "I take this" again.`;
+
+/** The most comments of one person that a single note answers (each is a marker line of about 60 characters; GitHub's comment limit is 65,536). */
+const MAX_COVERED = 50;
 
 /**
  * The notes to post: pure, given the tasks (with their comments), the time, and nothing else. Run twice over the same comments
@@ -176,8 +176,11 @@ export function planTakes(tasks: readonly TaskView[], nowMs: number): Note[] {
   // one note answers all of a person's "I take this" comments on one task in a run: the later ones are marked answered inside it
   const replied = new Map<string, Note>();
   const covered = new Map<Note, number>();
+  const late = new Set<Note>();
   for (const c of pending) {
-    const same = replied.get(`${c.issue}:${key(c.login)}`);
+    let same = replied.get(`${c.issue}:${key(c.login)}`);
+    // a fresh comment is never folded into a note that said an old one takes nothing: it is judged on its own
+    if (same && late.has(same) && clockOf({ issue: c.issue, comment: c.id, login: c.login, at: c.at }, { activity: null }, nowMs).state !== 'expired') same = undefined;
     if (same) {
       // a note stays small: past this many the rest wait for the next run (which answers them in a note of their own)
       if ((covered.get(same) ?? 1) < MAX_COVERED) {
@@ -198,6 +201,7 @@ export function planTakes(tasks: readonly TaskView[], nowMs: number): Note[] {
       const clock = clockOf(take, { activity: null }, nowMs);
       if (clock.state === 'expired') {
         out.push({ issue: c.issue, body: lateNote(c.id, c.issue, c.login) });
+        late.add(out[before]!);
       } else {
         out.push({ issue: c.issue, body: takenNote(take, clock.expiresAt) });
         holding.set(c.issue, { take, activity: null });
@@ -232,6 +236,7 @@ export async function runTakes(run: TakeRun): Promise<number> {
   }
   const notes = planTakes(views, run.now.getTime());
   let posted = 0;
+  let failed = 0;
   for (const note of notes) {
     // a write GitHub refused (a 403) comes back empty, and is tried again next run: it is not counted as posted (a dry run counts, nothing is meant to be sent)
     // one note GitHub rejects does not stop the others; it is tried again next run
@@ -239,10 +244,13 @@ export async function runTakes(run: TakeRun): Promise<number> {
       const sent = await run.client.write('POST', `${repo}/issues/${note.issue}/comments`, { body: note.body });
       if (sent !== undefined || run.client.dryRun) posted++;
     } catch (error) {
+      failed++;
       log(`::warning::a task note on #${note.issue} was not posted: ${error instanceof Error ? error.message : String(error)}`);
     }
   }
   const refused = notes.length - posted;
   log(`task takes: ${issues.length} task${issues.length === 1 ? '' : 's'} read, ${posted} note${posted === 1 ? '' : 's'} posted${refused > 0 ? `, ${refused} refused by GitHub and left for the next run` : ''}`);
+  // the notes that could be posted were; the failure is raised after them so an outage shows as a failed step, not a green one
+  if (failed > 0) throw new Error(`${failed} task note${failed === 1 ? '' : 's'} could not be posted`);
   return posted;
 }
