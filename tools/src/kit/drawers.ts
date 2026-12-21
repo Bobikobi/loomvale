@@ -234,10 +234,10 @@ export function detailWithNotes(entry: { detail?: string; notes?: readonly strin
  * the agent's prose would be cut mid-sentence): the LoRA's trigger words, the object, the view, the
  * detail, and the three things the importer needs (outline, crisp pixels, flat magenta).
  */
-export function localPrompt(entry: { what: string; detail?: string; notes?: readonly string[] }): string {
+export function localPrompt(entry: { what: string; detail?: string; notes?: readonly string[]; outline?: boolean }): string {
   const spelled = detailWithNotes(entry);
   const detail = spelled === undefined ? '' : `, ${spelled}`;
-  return `Pixel Art, PixArFK, ${entry.what}, top-down three-quarter view game sprite${detail}, thick dark navy outline, crisp square pixels, flat pure magenta background`;
+  return `Pixel Art, PixArFK, ${entry.what}, top-down three-quarter view game sprite${detail}, ${entry.outline === false ? 'no outline' : 'thick dark navy outline'}, crisp square pixels, flat pure magenta background`;
 }
 
 export interface LocalSettings {
@@ -741,7 +741,7 @@ function clauses(text: string | undefined): string[] {
  * magenta). Detail clauses go from the end while the estimate is past the window, so the words that matter
  * most are never the ones cut. The local route keeps `localPrompt`.
  */
-export function kagglePrompt(entry: { what: string; detail?: string; notes?: readonly string[]; ref: string; width?: number; height?: number; kind?: string }, recipe: KaggleRecipe = 'sd15'): string {
+export function kagglePrompt(entry: { what: string; detail?: string; notes?: readonly string[]; ref: string; width?: number; height?: number; kind?: string; outline?: boolean }, recipe: KaggleRecipe = 'sd15'): string {
   if (kaggleFromPrompt(recipe)) return kaggleSentencePrompt(entry);
   const shape = shapeOf(entry);
   const head = [
@@ -749,7 +749,7 @@ export function kagglePrompt(entry: { what: string; detail?: string; notes?: rea
     ...(kaggleSubject(entry.ref) === 'character' ? ['one single character alone', 'full body', 'front view'] : ['game sprite', 'top-down three-quarter view']),
     ...(shape === 'tall' ? ['tall, narrow'] : shape === 'wide' ? ['wide, low'] : []),
   ];
-  const tail = ['thick dark navy outline', 'crisp square pixels', 'flat pure magenta background'];
+  const tail = [entry.outline === false ? 'no outline' : 'thick dark navy outline', 'crisp square pixels', 'flat pure magenta background'];
   const subject = clauses(entry.what).map(sdClause).filter((c): c is string => c !== null);
   const detail = clauses(detailWithNotes(entry)).map(sdClause).filter((c): c is string => c !== null);
   const build = (): string => [...new Map([...head, ...subject, ...detail, ...tail].map((c) => [c.toLowerCase(), c])).values()].join(', ');
@@ -769,7 +769,7 @@ function shapeWords(shape: 'tall' | 'wide' | null): string[] {
  * one, and the three things the importer needs. Nothing is dropped: the kernel counts it against the encoder's
  * real window.
  */
-export function kaggleSentencePrompt(entry: { what: string; detail?: string; notes?: readonly string[]; ref: string; width?: number; height?: number; kind?: string }): string {
+export function kaggleSentencePrompt(entry: { what: string; detail?: string; notes?: readonly string[]; ref: string; width?: number; height?: number; kind?: string; outline?: boolean }): string {
   if (entry.kind === 'tile') return kaggleFillPrompt(entry);
   const subject = clauses(entry.what).map(sdClause).filter((c): c is string => c !== null).join(', ');
   const detail = clauses(detailWithNotes(entry)).map(sdClause).filter((c): c is string => c !== null);
@@ -783,7 +783,7 @@ export function kaggleSentencePrompt(entry: { what: string; detail?: string; not
     `Pixel art game sprite: ${subject}.`,
     sentence(detail),
     sentence([character ? 'one single character alone, centred' : 'alone and centred, filling most of the picture', ...shapeWords(shapeOf(entry)), ...view]),
-    'Crisp square pixels, a thick dark navy outline, a limited palette.',
+    entry.outline === false ? 'Crisp square pixels, no outline, a limited palette.' : 'Crisp square pixels, a thick dark navy outline, a limited palette.',
     'Flat pure magenta background, no shadow on the ground, no text, no other objects.',
   ].filter((s) => s !== '').join(' ');
 }

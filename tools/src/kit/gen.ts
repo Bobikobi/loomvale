@@ -109,6 +109,8 @@ export interface GenEntry extends ScatterEntry {
   style?: 'rich';
   /** PNG paths (repo root) attached after the reference as style examples; the prompt says to match their shading, hue shifts, texture and outline. */
   style_refs?: string[];
+  /** `false` for a sprite drawn with no dark outline, a flame or another piece that gives light (the owner, 21.12: a flame has no dark outline); left out, a sprite is drawn with one. A tile never has one. */
+  outline?: boolean;
   /** What the picture shows, recorded on its draft (docs/art/REUSE.md, "Tags"): a body (`human`, `elf`, a creature id) or an object id; with `verb` (`walk`, `still`...) and `view` (`front`, `back`, `side`, `three-quarter`, `top`, `none`). Left out, the tagger reads what the name says. */
   subject?: string;
   verb?: string;
@@ -214,6 +216,7 @@ export function parseSpec(text: string): GenEntry[] {
     }
     if (entry.notes !== undefined && (!Array.isArray(entry.notes) || entry.notes.some((n) => typeof n !== 'string' || n.trim() === ''))) throw new Error(`${where}.notes must be a list of non-empty text clauses`);
     if (entry.style_refs !== undefined && (!Array.isArray(entry.style_refs) || entry.style_refs.some((p) => typeof p !== 'string' || extname(p) !== '.png'))) throw new Error(`${where}.style_refs must be PNG paths`);
+    if (entry.outline !== undefined && typeof entry.outline !== 'boolean') throw new Error(`${where}.outline must be true or false`);
     if (isOutsideReference(entry.ref)) {
       if (typeof entry.seen !== 'string' || entry.seen.trim() === '') throw new Error(`${where}.seen must say what the eye saw in the outside reference, confirmed before any name (docs/art/PROP_FROM_REF.md step 0a)`);
       if (typeof entry.confirmed_by !== 'string' || entry.confirmed_by.trim() === '') throw new Error(`${where}.confirmed_by must name who confirmed "seen" against the picture (step 0a)`);
@@ -265,7 +268,9 @@ export function buildPrompt(entry: GenEntry, reference: Raster, file: string): s
   const detail = spelled === undefined ? '' : `, with ${spelled}`;
   const kindLine = entry.kind === 'tile'
     ? `No outline: it is a ground texture that fills the whole ${grid} square edge to edge, centered on the magenta. Its left edge continues its right edge and its top continues its bottom, so it repeats without a seam.`
-    : 'Thick dark navy outline one pixel wide.';
+    : entry.outline === false
+      ? 'No outline: the edges of the drawing meet the magenta directly, with no dark line around the shape or inside it.'
+      : 'Thick dark navy outline one pixel wide.';
   const block = entry.canvas === undefined ? 0 : Math.round(entry.canvas / entry.width);
   const sizeWords = entry.canvas === undefined
     ? `${entry.width} pixels wide and ${entry.height} pixels tall`
@@ -286,9 +291,9 @@ export function buildPrompt(entry: GenEntry, reference: Raster, file: string): s
       : `Generate a NEW image of the same ${entry.what} - same design, same colors, same top-down three-quarter view - redrawn as pixel art ${sizeWords}, far more pixels than the reference${detail}.`,
     `Every pixel stays a crisp square of one flat color, no anti-aliasing, ${pixelWords}`,
     kindLine,
-    `Painterly pixel art: every surface shifts hue as it turns from light to shadow (warm lights, cool darks), with ambient light and colour bounced from neighbouring parts, visible material texture (wood grain, stone pores, cloth weave) drawn in pixels${entry.kind === 'tile' ? '' : ', and an outline whose colour follows the surface it borders rather than one flat dark line'}. Rich colour, as many shades as the object needs. Solid flat pure magenta #FF00FF background around it, no text, no shadow, no extra objects.`,
+    `Painterly pixel art: every surface shifts hue as it turns from light to shadow (warm lights, cool darks), with ambient light and colour bounced from neighbouring parts, visible material texture (wood grain, stone pores, cloth weave) drawn in pixels${entry.kind === 'tile' || entry.outline === false ? '' : ', and an outline whose colour follows the surface it borders rather than one flat dark line'}. Rich colour, as many shades as the object needs. Solid flat pure magenta #FF00FF background around it, no text, no shadow, no extra objects.`,
     (entry.style_refs ?? []).length > 0
-      ? `The ${entry.style_refs?.length === 1 ? 'other attached image shows' : 'other attached images show'} the drawing style to match: the same shading depth, hue shifts, texture and outline treatment.`
+      ? `The ${entry.style_refs?.length === 1 ? 'other attached image shows' : 'other attached images show'} the drawing style to match: the same shading depth, hue shifts, texture${entry.outline === false ? '' : ' and outline treatment'}.`
       : '',
     entry.canvas === undefined ? `The ${grid} drawing fills most of the image.` : '',
     `Do not process the image with code afterwards; just generate it and save it as ${file} in the current directory.`,

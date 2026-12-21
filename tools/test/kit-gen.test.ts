@@ -171,6 +171,18 @@ describe('the prompt', () => {
     expect(() => parseSpec(spec([{ ...rich, style_refs: ['refs/a.jpg'] }]))).toThrow(/style_refs/);
   });
 
+  test('a sprite with outline false is asked for no dark outline (a flame, the owner 21.12)', () => {
+    const flame: GenEntry = { ...elder, name: 'flame', what: 'licking campfire flame', outline: false, style_refs: ['refs/a.png'] };
+    const prompt = buildPrompt(flame, { width: 16, height: 24, data: Buffer.alloc(0) }, 'flame.png');
+    expect(prompt).toContain('No outline');
+    expect(prompt).not.toContain('navy');
+    expect(prompt).not.toContain('an outline whose colour');
+    expect(prompt).not.toContain('outline treatment');
+    expect(buildPrompt(elder, { width: 16, height: 24, data: Buffer.alloc(0) }, 'elder.png')).toContain('Thick dark navy outline');
+    expect(parseSpec(spec([flame]))[0]?.outline).toBe(false);
+    expect(() => parseSpec(spec([{ ...flame, outline: 'no' }]))).toThrow(/outline must be true or false/);
+  });
+
   test('a tile fills its square, repeats and has no outline', () => {
     const prompt = buildPrompt({ ...elder, kind: 'tile', width: 32, height: 32 }, { width: 16, height: 16, data: Buffer.alloc(0) }, 'grass.png');
     expect(prompt).toContain('No outline');
