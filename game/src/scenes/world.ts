@@ -2146,12 +2146,18 @@ export class WorldScene extends Phaser.Scene {
     if (!q.has('debug') || !who) return;
     const pace = WALK_PACE[who];
     const ref = Object.keys(this.b.sprites).find((k) => k.endsWith(`chars/${who}_walk_left`));
-    if (!pace || !ref || !this.has(ref)) return;
-    const [ax = 12, y = 3, len = 6] = (q.get('walkerat') ?? '').split(',').map(Number).filter((n) => Number.isInteger(n));
+    if (!pace || !ref || !this.has(ref)) return void console.warn(`walker: no pace or walk sheet for "${who}" (people: ${Object.keys(WALK_PACE).join(', ')})`);
+    // x,y,len by position: a value that is not a whole number (or a len under 1) falls back to its own default and never shifts the others
+    const given = (q.get('walkerat') ?? '').split(',').filter((v) => v !== '').map(Number);
+    const pick = (i: number, fallback: number, min: number): number => (Number.isInteger(given[i]) && given[i]! >= min ? given[i]! : fallback);
+    const ax = pick(0, 12, 0), y = pick(1, 3, 0), len = pick(2, 6, 1);
     const img = kitSprite(this, (ax + 0.5) * T, (y + 1) * T, ref, 0).setOrigin(0.5, 1).setDepth((y + 1) * T);
     const north = q.get('walkerdir') === 'ns';
     const back = Object.keys(this.b.sprites).find((k) => k.endsWith(`chars/${who}_walk_back`));
-    if (north && (!back || !this.has(back))) return img.destroy();
+    if (north && (!back || !this.has(back))) {
+      console.warn(`walker: "${who}" has no back sheet for walkerdir=ns`);
+      return img.destroy();
+    }
     this.walker = { img, pace, ax, y, len, north, t0: this.time.now, ref, refBack: north ? back : undefined, shown: { frame: 0, flip: false } };
     if (north && back) retex(img, back, 0);
     this.people.push(img);

@@ -1,6 +1,6 @@
 /**
  * A trial walk for recording (public #1523, step 2's first clip): one person walks a straight stretch of the town square from A to B and back (or, for the back view, north along a stretch and again from its start), at their own pace, so the clip gate
- * can measure a townsperson's walk beside the player. FOR RECORDING ONLY: it is behind the dev lever `?debug&walker=<person>` (world.ts `walkerOf`), off by default, and no
+ * can measure a townsperson's walk beside the player. FOR RECORDING ONLY: it is behind the dev lever `?debug&walker=<person>` (world.ts `buildWalker`), off by default, and no
  * NPC, route or hour uses it. Step 2's real routes (`plan.routes` in map.json) and the walk design stay in the lane's moves-design.md.
  *
  * Pure: no Phaser, no clock of its own. The pace is the person's own value, not the player's walk (`WALK_PACE`), and the pose is locked to the ground walked, as the game's walks are
@@ -30,6 +30,7 @@ export const TILE_ART_PX = 64;
  * That is 1.40 body heights a second for Wenna (H 47), 1.28 for Corin (H 50) and 1.06 for Pell (H 49). The first paces (2.62, 2.32 and 1.77 H/s, 7.2-8.1 steps a second) read as
  * scurrying and are withdrawn (DECISIONS 2026-12-22). Maru keeps today's walk until a cut clears gate g's spread.
  */
+// `ketil` is Corin: the person's file handle, which the `?walker=` lever takes.
 export const WALK_PACE: Readonly<Record<string, WalkPace>> = {
   wenna: { person: 'wenna', poses: 6, stepArtPx: 5.1, paceArtPxS: 65.8 },
   ketil: { person: 'ketil', poses: 6, stepArtPx: 4.96, paceArtPxS: 64 },
