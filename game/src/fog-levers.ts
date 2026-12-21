@@ -11,6 +11,10 @@ import type { FogData } from './look';
  * - `fogring=<tiles>`: the width of the ring that thickens the fog from the clear circle to the fog, 0.05 to 30 tiles (as built: FOG_CLEAR.ring, 3). The view at the game's zoom is 10 x 5.6 tiles (192 px a tile), so the fog is full at `clear + ring` tiles from her.
  * - `fogmix=veil` or `fogmix=veil:<hex>`: the lit fog laid as a veil toward a grey (the premultiplied NORMAL blend, same quad and pass) and not as light added by SCREEN. `veil` alone is the owner's pick of 20.10 (DECISIONS l.1988): #f5f4ef at the banks' heart over #c6cad6 at the rim; `veil:<hex>` (six digits) one colour for both. A trial of a look: the lit fog as built never darkens a pixel, a veil can.
  * - `fogrise=<0 to 1>`: how much of the baked mask of the tall pieces the fog obeys (as built: 1). The exporter's fog mask clears 85% of the fog over a tree's crown above a line at a third of its height and leaves the trunk in it, a straight step through every silhouette (look.ts fogLetThrough, painted-wind.ts fogUp). It is invisible in the thin fog the valley has today and shows as bands in the thick fog of a covering mist; `fogrise=0` puts every tree wholly in the fog, in between the step is that much smaller.
+ * - `fogmix=hour`: the veil in the hour's own fog colour from the land's light table: the sky the lit fog moves toward (fogform.ts fogSkyOf of look.ts fogColour), one colour for the banks and the gaps, the shape of a bank
+ *   coming from its density. `fogmix=hourraw` is the same colour before fogSkyOf brightens it (fogColour: the light that falls on the fog, darker).
+ * - `fogcap=<0 to 1>`: the highest density a bank reaches (as built: FOG_FORM.cap, 0.64). `fogbank=<lo>:<hi>`: where the noise turns into a bank (as built, the river world: 0.38:0.5; lower numbers, more of the land under a bank).
+ *   `fogridge=<0 to 1>`: how much of the density a dry ridge keeps (as built: FOG_HOLLOW.ridge, 0.65).
  * The veil of `fogmix=veil` follows the hour: its colours are the pair at noon, times the hour's own sky over the noon sky per channel, squared (`veilAtHour`).
  * `hold=noburn` (painted.ts) is the other lever the stills use: the high sun's burning off of the fog.
  */
@@ -21,7 +25,10 @@ export interface FogLevers {
   ring?: number;
   rise?: number;
   /** the veil's two colours, each 0 to 1 per channel: the banks' heart and the rim */
-  veil?: { heart: [number, number, number]; rim: [number, number, number] };
+  veil?: { heart: [number, number, number]; rim: [number, number, number]; /** the hour's own colour (`sky`: fogSkyOf, `raw`: fogColour), the pair above ignored */ hour?: 'sky' | 'raw' };
+  cap?: number;
+  bank?: [number, number];
+  ridge?: number;
 }
 
 /** The owner's veil of 20.10 (DECISIONS 2026-10-20): `#f5f4ef` at its heart over a `#c6cad6` rim. */
@@ -40,7 +47,10 @@ const SET = new RegExp(`^fogset=${NUM}:${NUM}$`);
 const CLEAR = new RegExp(`^fogclear=${NUM}$`);
 const RING = new RegExp(`^fogring=${NUM}$`);
 const RISE = new RegExp(`^fogrise=${NUM}$`);
-const MIX = /^fogmix=veil(?::#?([0-9a-fA-F]{6}))?$/;
+const MIX = /^fogmix=(?:veil(?::#?([0-9a-fA-F]{6}))?|(hour|hourraw))$/;
+const CAP = new RegExp(`^fogcap=${NUM}$`);
+const BANK = new RegExp(`^fogbank=${NUM}:${NUM}$`);
+const RIDGE = new RegExp(`^fogridge=${NUM}$`);
 
 const clamp = (v: number, lo: number, hi: number): number => Math.min(hi, Math.max(lo, v));
 
@@ -59,7 +69,17 @@ export function fogLeversOf(hold: ReadonlySet<string>): FogLevers {
     const rise = RISE.exec(token);
     if (rise) out.rise = clamp(Number(rise[1]), 0, 1);
     const mix = MIX.exec(token);
-    if (mix) out.veil = mix[1] ? { heart: rgbOfHex(mix[1]), rim: rgbOfHex(mix[1]) } : { heart: rgbOfHex(VEIL_HEART), rim: rgbOfHex(VEIL_RIM) };
+    if (mix && mix[2]) out.veil = { heart: [0, 0, 0], rim: [0, 0, 0], hour: mix[2] === 'hour' ? 'sky' : 'raw' };
+    else if (mix) out.veil = mix[1] ? { heart: rgbOfHex(mix[1]), rim: rgbOfHex(mix[1]) } : { heart: rgbOfHex(VEIL_HEART), rim: rgbOfHex(VEIL_RIM) };
+    const cap = CAP.exec(token);
+    if (cap) out.cap = clamp(Number(cap[1]), 0, 1);
+    const bank = BANK.exec(token);
+    if (bank) {
+      const lo = clamp(Number(bank[1]), 0, 1);
+      out.bank = [lo, Math.max(lo + 0.01, clamp(Number(bank[2]), 0, 1))];
+    }
+    const ridge = RIDGE.exec(token);
+    if (ridge) out.ridge = clamp(Number(ridge[1]), 0, 1);
   }
   return out;
 }

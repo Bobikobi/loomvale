@@ -84,4 +84,14 @@ describe('the painted fog levers (public #1307)', () => {
     expect(luma(dusk.heart)).toBeLessThan(luma(sky(1170)));
     for (const m of [0, 390, 780, 1170, 1230]) for (let i = 0; i < 3; i++) expect(veilAtHour(pair, sky(m), sky(780)).heart[i]!).toBeLessThanOrEqual(pair.heart[i]!);
   });
+
+  it('fogmix=hour and hourraw take the hour\'s own colour (a flag, the pair is ignored), fogcap, fogbank and fogridge read 0 to 1', () => {
+    expect(fogLeversOf(hold('fogmix=hour')).veil?.hour).toBe('sky');
+    expect(fogLeversOf(hold('fogmix=hourraw')).veil?.hour).toBe('raw');
+    expect(fogLeversOf(hold('fogmix=veil')).veil?.hour).toBeUndefined();
+    expect(fogLeversOf(hold('fogcap=1,fogridge=.5,fogbank=0.3:0.42'))).toEqual({ cap: 1, ridge: 0.5, bank: [0.3, 0.42] });
+    expect(fogLeversOf(hold('fogcap=9,fogridge=9,fogbank=0.5:0.2')).cap).toBe(1);
+    expect(fogLeversOf(hold('fogbank=0.5:0.2')).bank).toEqual([0.5, 0.51]);
+    for (const bad of ['fogcap=', 'fogcap=-1', 'fogridge=x', 'fogbank=0.3', 'fogbank=0.3:', 'fogmix=hours', 'fogmix=hour:fff']) expect(fogLeversOf(hold(bad)), bad).toEqual({});
+  });
 });

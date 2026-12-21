@@ -2765,7 +2765,7 @@ export class PaintedMount {
           set('uDensity', d ? [d.bottom, d.top] : [0, 0]);
           set('uTime', this.fogTime);
           set('uPace', this.fogPace());
-          set('uBank', this.fogBank());
+          set('uBank', this.fogLevers.bank ?? this.fogBank());
           set('uWalker', [w.body.x - this.x0 * 64, height - (w.body.y - this.y0 * 64)]); // the quad's y runs up (the density's and the mask's are flipped to match): so is the walker's
           set('uClear', this.fogLevers.clear ?? FOG_CLEAR.clear);
           set('uRing', this.fogLevers.ring ?? FOG_CLEAR.ring);
@@ -2777,12 +2777,12 @@ export class PaintedMount {
           set('uVeilHeart', this.fogVeil?.heart ?? [0, 0, 0]);
           set('uVeilRim', this.fogVeil?.rim ?? [0, 0, 0]);
           set('uRise', this.fogLevers.rise ?? 1);
-          set('uRidge', FOG_HOLLOW.ridge);
+          set('uRidge', this.fogLevers.ridge ?? FOG_HOLLOW.ridge);
           set('uBurn', this.fogBurn);
           set('uCut', FOG_BURN.cut);
           set('uEven', this.hold.has('noeven') ? 0 : FOG_EVEN.k);
           set('uThin', this.hold.has('nothin') ? 1 : FOG_EVEN.thin);
-          set('uCap', form.cap);
+          set('uCap', this.fogLevers.cap ?? form.cap);
           set('uForm', [form.gain, form.floor, form.lo, form.hi]);
         },
       },
@@ -4582,7 +4582,8 @@ export class PaintedMount {
     this.fogRgb = fogColour(l);
     this.fogLight = { flat: groundLightOf(l).flat };
     this.fogSky = fogSkyOf(this.fogRgb);
-    if (this.fogLevers.veil) this.fogVeil = veilAtHour(this.fogLevers.veil, this.fogSky, fogSkyOf(fogColour(litAt(this.rows, NOON, this.hold.has('twohours')))));
+    if (this.fogLevers.veil?.hour) this.fogVeil = { heart: this.fogLevers.veil.hour === 'sky' ? this.fogSky : this.fogRgb, rim: this.fogLevers.veil.hour === 'sky' ? this.fogSky : this.fogRgb };
+    else if (this.fogLevers.veil) this.fogVeil = veilAtHour(this.fogLevers.veil, this.fogSky, fogSkyOf(fogColour(litAt(this.rows, NOON, this.hold.has('twohours')))));
     this.fogBurn = this.hold.has('noburn') ? 0 : burnOf(l.elev);
     const lit = !this.hold.has('oldfog');
     if (lit && this.fogOf) this.buildFogLit();
