@@ -28,6 +28,10 @@ describe('townwalk (the recording trial)', () => {
     for (const [k, p] of Object.entries(WALK_PACE)) expect(p.paceArtPxS).toBeLessThanOrEqual(0.9 * shortest[k]! * 30 + 0.05);
   });
 
+  it('strolls at the measured cadence: 4.3 steps a second, a step being three poses of the six-pose cut', () => {
+    for (const p of Object.values(WALK_PACE)) expect(p.paceArtPxS / (3 * p.stepArtPx)).toBeCloseTo(4.3, 1);
+  });
+
   it('walks north along a stretch and starts again from its south end (the back view)', () => {
     const p = WALK_PACE.ketil!;
     const tiles = p.paceArtPxS / TILE_ART_PX;
