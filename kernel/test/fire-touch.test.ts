@@ -25,6 +25,10 @@ const FLAME: Tile = [3, 3];
 const HEARTH: Tile = [4, 3];
 const HEARTH_ID = 'test/hearth';
 const LOG = 'core/log';
+/** Seconds standing in a flame that take a full bar: the owner's word, 21.12 ("less than 20"), set at 15 by the manager; it is `fire.touch_full_ms` in content/core/params.json. */
+const FULL_BAR_S = 15;
+/** The health that `ms` of contact takes: a bar's share of the time over the full bar's time. */
+const share = (b: Bundle, s: State, ms: number): number => (hpCap(b, s) * ms) / (FULL_BAR_S * 1000);
 let base: Bundle;
 
 beforeAll(() => {
@@ -73,21 +77,21 @@ function onFlame(b: Bundle, s: State): State {
 }
 
 describe('flame contact', () => {
-  test('each second on the exact tile costs a share of health, with one full bar lasting 20 seconds', () => {
+  test('each second on the exact tile costs a share of health, with one full bar lasting 15 seconds', () => {
     const b = world();
     let s = onFlame(b, kindled(b));
     const { tick } = s;
     const cap = hpCap(b, s);
     expect(s.player.hp).toBe(cap);
-    for (let second = 1; second < 20; second++) {
+    for (let second = 1; second < FULL_BAR_S; second++) {
       const result = move(b, s, FLAME, tick + second * 1000);
       s = result.state;
-      expect(s.player.hp).toBe(cap - (cap * second) / 20);
+      expect(s.player.hp).toBe(cap - (cap * second) / FULL_BAR_S);
       // the hurt line is told once, on the first loss of the stay; the bar alone falls after that
       if (second === 1) expect(result.events).toContainEqual({ e: 'hurt', by: 'fire', id: OWN_FIRE, hp: s.player.hp });
       else expect(result.events).not.toContainEqual(expect.objectContaining({ e: 'hurt' }));
     }
-    const last = move(b, s, FLAME, tick + 20_000);
+    const last = move(b, s, FLAME, tick + FULL_BAR_S * 1000);
     expect(last.events).toContainEqual({ e: 'hurt', by: 'fire', id: OWN_FIRE, hp: 0 });
     expect(last.events).toContainEqual(expect.objectContaining({ e: 'fall', from: FLAME }));
   });
@@ -110,7 +114,7 @@ describe('flame contact', () => {
     const b = world();
     const s = onFlame(b, kindled(b));
     const out = move(b, s, RING, s.tick + 400).state;
-    expect(out.player.hp).toBe(s.player.hp - hpCap(b, s) / 50);
+    expect(out.player.hp).toBe(s.player.hp - share(b, s, 400));
     expect(out.player.fireTouchRemainder).toBeUndefined();
     const later = move(b, out, RING, out.tick + 15_000).state;
     expect(later.player.hp).toBe(out.player.hp);
@@ -121,7 +125,7 @@ describe('flame contact', () => {
     const b = world();
     const s = onFlame(b, kindled(b));
     const back = move(b, s, FLAME, s.tick + 60_000).state;
-    expect(back.player.hp).toBe(s.player.hp - hpCap(b, s) / 4);
+    expect(back.player.hp).toBe(s.player.hp - share(b, s, 5000));
   });
 
   test('the hurt line comes once on a stay; the bar keeps falling without more events', () => {
@@ -134,7 +138,7 @@ describe('flame contact', () => {
       s = r.state;
     }
     expect(hurts).toEqual([1, 0, 0, 0, 0]);
-    expect(s.player.hp).toBe(hpCap(b, s) - (hpCap(b, s) * 5) / 20);
+    expect(s.player.hp).toBe(hpCap(b, s) - (hpCap(b, s) * 5) / FULL_BAR_S);
     const out = move(b, s, RING, s.tick + 100).state;
     expect(out.player.fireTouchTold).toBeUndefined();
   });
@@ -154,7 +158,7 @@ describe('flame contact', () => {
     const embers = fireEmbersAt(b, s, OWN_FIRE, s.player.own!);
     const lastFlame = move(b, s, FLAME, embers - 1000).state;
     const cooled = move(b, lastFlame, FLAME, embers + 1000).state;
-    expect(cooled.player.hp).toBe(s.player.hp - hpCap(b, s) / 20);
+    expect(cooled.player.hp).toBe(s.player.hp - hpCap(b, s) / FULL_BAR_S);
     expect(fireBurns(cooled, OWN_FIRE, cooled.tick)).toBe(true);
     expect(isSafe(b, cooled, RING)).toBe(true);
     expect(move(b, cooled, FLAME, cooled.tick + 1000).state.player.hp).toBe(cooled.player.hp);
@@ -166,7 +170,7 @@ describe('flame contact', () => {
     const skipped = move(b, s, FLAME, s.tick + 10_000, 10_000).state;
     expect(skipped.player.hp).toBe(s.player.hp);
     const mixed = move(b, skipped, FLAME, skipped.tick + 11_000, 10_000).state;
-    expect(mixed.player.hp).toBe(s.player.hp - hpCap(b, s) / 20);
+    expect(mixed.player.hp).toBe(s.player.hp - hpCap(b, s) / FULL_BAR_S);
   });
 
   test('two nearby fires hurt only for the flame tile actually occupied', () => {
@@ -179,9 +183,9 @@ describe('flame contact', () => {
     expect(makeWalkable(b)(...HEARTH, lit.player)).toBe(false);
     expect(makeWalkable(b, true)(...HEARTH, lit.player)).toBe(true);
     const crossed = move(b, lit, HEARTH, lit.tick + 1000);
-    expect(crossed.events.filter((e) => e.e === 'hurt')).toEqual([{ e: 'hurt', by: 'fire', id: OWN_FIRE, hp: cap - cap / 20 }]);
+    expect(crossed.events.filter((e) => e.e === 'hurt')).toEqual([{ e: 'hurt', by: 'fire', id: OWN_FIRE, hp: cap - cap / FULL_BAR_S }]);
     const atHearth = move(b, crossed.state, HEARTH, crossed.state.tick + 1000);
-    expect(atHearth.events.filter((e) => e.e === 'hurt')).toEqual([{ e: 'hurt', by: 'fire', id: HEARTH_ID, hp: cap - cap / 10 }]);
+    expect(atHearth.events.filter((e) => e.e === 'hurt')).toEqual([{ e: 'hurt', by: 'fire', id: HEARTH_ID, hp: cap - (cap * 2000) / (FULL_BAR_S * 1000) }]);
   });
 
   test('the last point can be lost on the flame tile before taking a step out', () => {
@@ -200,7 +204,7 @@ describe('flame contact', () => {
     const s = onFlame(b, kindled(b, b.params.jump.first_minute_ms));
     const result = apply(b, s, { t: 'jump', at: RING }, s.tick + 500);
     expect(result.state.player.at).toEqual(RING);
-    expect(result.state.player.hp).toBe(s.player.hp - hpCap(b, s) / 40);
+    expect(result.state.player.hp).toBe(s.player.hp - share(b, s, 500));
   });
 
   test('an older save on a lit tile begins exposure with its first report', () => {
@@ -214,7 +218,7 @@ describe('flame contact', () => {
     expect(adapted.player.own).toEqual(old.player.own);
     const first = move(b, adapted, FLAME, adapted.tick + 10_000).state;
     expect(first.player.hp).toBe(old.player.hp);
-    expect(move(b, first, FLAME, first.tick + 1000).state.player.hp).toBe(old.player.hp - hpCap(b, first) / 20);
+    expect(move(b, first, FLAME, first.tick + 1000).state.player.hp).toBe(old.player.hp - hpCap(b, first) / FULL_BAR_S);
   });
 
   test('recorded moves and inactive time replay the same health, state and events across a save', () => {
@@ -240,7 +244,7 @@ describe('flame contact', () => {
     expect(once.error).toBeUndefined();
     expect(once.events).toEqual(outcomes);
     expect(serialize(once.state)).toBe(serialize(played));
-    expect(played.player.hp).toBe(s.player.hp - hpCap(b, s) / 50);
+    expect(played.player.hp).toBe(s.player.hp - Math.floor(share(b, s, 400))); // the odd cap leaves a remainder that stays in fireTouchRemainder
     const head = replay(b, s, log.slice(0, 2), options);
     expect(head.state.player.fireTouchRemainder).toBeGreaterThan(0);
     const tail = replay(b, JSON.parse(serialize(head.state)) as State, log.slice(2), options);
