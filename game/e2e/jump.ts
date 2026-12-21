@@ -18,6 +18,7 @@ import { fileURLToPath } from 'node:url';
 import { Browser, type Page } from './cdp';
 import { PHONE } from './viewports';
 import { TAKE_GROUND, carveIn, seedQuery } from './wakes';
+import { moveExpression } from './teleport';
 
 const GAME_DIR = join(dirname(fileURLToPath(import.meta.url)), '..');
 const DIST = join(GAME_DIR, 'dist');
@@ -110,7 +111,7 @@ async function start(page: Page): Promise<void> {
 }
 
 /** The player set down on a tile, facing a way, the scene told (the walk's own hand-over, as the other scripts use). */
-const place = (at: readonly number[], facing: string): string => `(() => { const g = window.__game, s = g.session; s.pos = [${at[0]}, ${at[1]}]; s.state.player.at = [${at[0]}, ${at[1]}]; s.facing = ${JSON.stringify(facing)}; g.world.bind(s); })()`;
+const place = (at: readonly number[], facing: string): string => moveExpression(at[0]!, at[1]!, facing);
 const where = `[...window.__game.session.pos]`;
 const toasts = `(document.querySelector('.toasts')?.textContent ?? '')`;
 

@@ -24,8 +24,13 @@ The workflow always runs trusted code from the default branch. In particular, it
 - `veto`: a maintainer stopped the proposal for one of the closed reasons in `CONTRIBUTING.md`.
 - `weekly summary`: the current weekly summary issue.
 - `next discovery`: the vote choosing the next discovery document.
+- `task`: an open issue anyone can take (see "Taking a task").
 
 Missing labels are created automatically with descriptions and colors.
+
+## Taking a task
+
+On an open issue with the label `task`, a comment that is exactly `I take this` takes it. The hourly run answers with a note that names the commenter and the day the claim ends; the notes carry hidden markers and are the only record, so nothing is stored elsewhere. A claim lasts seven days from the comment, or from the newest commit of an open pull request of the taker whose body says `Closes #<issue>`, whichever is later; a comment does not renew it. One person holds a task at a time and one account holds three at most. A second `I take this` is answered once with who holds the task. When the seven days pass, the loop says the task is back in the pool and the next `I take this` takes it. Only comments by a bot account count as the loop's notes, so a person cannot write a marker. The rules are in `tools/src/loop/take.ts`; the clock is the one the developers' area uses for its own claims (`tools/src/hub/claims.ts`).
 
 ## Merge rule
 
