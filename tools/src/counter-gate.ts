@@ -259,7 +259,7 @@ export async function main(argv: readonly string[]): Promise<number> {
   }
   const v = judge(readBaseline(a.baseline), measured);
   for (const l of v.lines) console.log(l);
-  if (v.code === 3) console.log(`\nthe rows measured, to commit into tools/counter-baseline.json (take them from a run on the laptop's GPU: `E2E_GPU=1 pnpm counter:gate --update`):\n${JSON.stringify(measured, null, 2)}`);
+  if (v.code === 3) console.log(`\nthe rows measured, to commit into tools/counter-baseline.json (take them from a run on the laptop's GPU: E2E_GPU=1 pnpm counter:gate --update):\n${JSON.stringify(measured, null, 2)}`);
   return v.code;
 }
 
