@@ -7228,6 +7228,15 @@ Retry when: the owner picks another stone height. Model: sonnet. Branch fix/plac
 - **Floor pick (owner, 19.12):** tiles for Pell's house (frame: sheets13, tiles left); boards kept as an option for other houses, in the drafts store.
 - **Why:** a drawn room reads at 1:1; the wall lands at 0.7 of the house's plaster after the day light.
 - **Retry when:** the room reads wrong at 1:1. Villagers do not use doors yet. Model: Sonnet 5.5 · Tree: none.
+## 2026-12-20 ✅ Item pictures wave 5: twelve more items that showed another thing's picture, the ones met early in the valley (public #1532)
+- **Tried:** twelve Codex draws on the second account with the canvas wording: reed, moonreed, sunleaf, bellberry, fishing rod, stone flakes, flint and stone trowel, roe sinew, dyed cord, fine basket, bellberry broth. Reed and moonreed read as "a staff" on take 1; take 2 (a small bunch of plants) is named a plant, take 1 stays a draft.
+- **Result:** all name at 70 and 31 px (roe sinew is the weakest: a stringy strand). Specks of 24 px or less in six pictures were filled; no ring was touched.
+- **Not changed:** garments (wave 3, on hold), the reed basket, scraps and thread on the old scrap picture, the coins and meats sharing a picture.
+## 2026-12-20 ✅ Item pictures wave 4: twelve items that showed another thing's picture get their own (public #1532)
+- **Tried:** twelve Codex draws on the second account, one a call, the wave 1 canvas wording: work hammer, rust pick, knapped pick, remnant amulet, wolf fang, hammerstone, herb pouch, whole bowl, snare, woven mat, stone blade, reed cord.
+- **Result:** all read as what they are at 70 and 31 px (player-eye) and have no enclosed pocket of 24 px or less (the check of 2026-12-19). The stone blade read as "a chunk of rock" at 70 px; take 2 (a long thin flaked blade) is named a blade at both sizes and take 1 stays a draft.
+- **Not changed:** the flint and stone trowels (wave 5) and the garments (on hold) keep their pictures.
+- **Retry when:** a picture reads wrong in the live bag. Model: Sonnet 5.5 · Tree: none.
 
 ## 2026-12-20 ✅ A flame hurts on its own tile (campfire-alive d, G30 and G32)
 The owner approved exact-tile contact on 07.12 at 14:3x. A report settles time in the flame up to departure or embers; skipped time costs nothing, the camp ring stays safe from hunting hazards, and zero health follows G33. One report settles at most 5 s (`FLAME_GAP_MS`).
@@ -7394,7 +7403,7 @@ The desk in Maru's room is a searchable with `place: { home: "<npc id>" }` inste
 
 ## 2026-12-21 ✅ A home carries one optional `note`: the line its wall piece shows, in the character's voice (public #1521, PR 2b-schema)
 
-The map on the wall of Maru's room opens to a line. The line is data on `npc.home.note` (the same meaning as a map prop's `note`, schema `Text`), so no code names the map and a later picture can reuse the field. The build refuses a note past 80 characters (one box, G14). Split from the pictures' pull request because `schema/src/index.ts` is a shared file (AGENTS.md: its own small pull request first, the manager's ruling). Nothing reads the field yet; the room that shows it lands with the map.
+The map on the wall of Maru's room opens to a line. The line is data on `npc.home.note` (the same meaning as a map prop's `note`, schema `Text`), so no code names the map and a later picture can reuse the field. The build refuses a note past 80 characters (one box, G14); the schema keeps the shared 240, so the 80 lives in the build only. Split from the pictures' pull request because `schema/src/index.ts` is a shared file (AGENTS.md: its own small pull request first, the manager's ruling). Nothing reads the field yet; the room that shows it lands with the map.
 **Retry when:** a home needs several lines (one per piece): then a list keyed by piece, not more fields. Model: claude-sonnet-5-5. Link: this pull request.
 
 ## 2026-12-21 ✅ Maru's room gets a desk to search and a map to read, both from the content (public #1521, PR 2b)
