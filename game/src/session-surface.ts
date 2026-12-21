@@ -64,8 +64,8 @@ export interface GameSession {
   sky(): WeatherName | undefined;
   /** Ask whether an action would be accepted, when the caller can ask. The phone alone cannot. */
   check(action: Action): string | undefined;
-  /** Tell the kernel which tile the player stands on. */
-  report(at: readonly [number, number], again?: boolean, gait?: Gait): void;
+  /** Tell the kernel which tile the player stands on. A time-sensitive report can go straight to the server. */
+  report(at: readonly [number, number], again?: boolean, gait?: Gait, immediate?: boolean): void;
   act(action: Action): ActResult | Promise<ActResult>;
   /** Walk away from work under way, when the session can still take it back. */
   cancelWork(): boolean;

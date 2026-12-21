@@ -51,15 +51,51 @@ const DETOUR_GRID = 4;
 const DETOUR_CLOSE = 2.5;
 
 /**
- * Whether the legs changed over the four walks: `poses` holds the frame numbers each walk drew while its step was under way. A walk sheet
- * of today (the jog's eight poses, a stride sheet) rests on another frame than any pose of its cycle, so one pose drawn alone, all a runner
- * in software may draw of a step, says nothing; two different poses over the walks do. A walk that drew four frames of one pose is frozen.
+ * How much ground (art px) ONE walk must have covered, from its first moving frame drawn to its last, before one pose drawn all along says a leg never
+ * lifts: the length of two poses. The longest pose of the player's walk sheets is 14.9 art px of travel (human, left: 19.75 mpx x fit 0.698 x
+ * WALK_POSE_STRETCH 1.08), and the pose is locked to the distance walked (`walkFrame`), so over two such lengths a working leg changes pose and a frozen one does not.
+ * Ground, not wall time: a slow runner takes long between frames, and the game gives it the ground the time is worth (`Walker.frame` limits a frame to one
+ * tile, 64 px, which one 100 ms frame at the light pace (175.8 px/s, 17.6 px) never meets), so a frame's length is no measure of the ground it adds. A
+ * step's first frames and last are the slowing ones, so a few frames at either end of a short walk can fall on one pose
+ * (CI, 19.12 to 20.12: "frame 1 in 4 drawn", "frame 0 in 4", "frame 3 in 5").
  */
-export function legsFault(walks: readonly { dir: Dir; poses: readonly number[] }[]): string | undefined {
-  const frozen = walks.find((w) => w.poses.length >= 4 && new Set(w.poses).size === 1);
-  if (frozen) return `stepping ${frozen.dir} never lifted a leg: frame ${frozen.poses[0]} in ${frozen.poses.length} drawn`;
+export const CROSS_TWO_POSES_PX = 30;
+
+/** One walk's frames: the poses drawn while its step was under way, and the ground (art px) between its first and last of them (absent: the count alone judges, as before). */
+export interface LegWalk {
+  dir: Dir;
+  poses: readonly number[];
+  px?: number;
+}
+
+/** Whether a walk is too short to say anything: one pose only, over less ground than two poses take. The check walks on, as its own walk, until one is not. */
+export function legsInconclusive(w: LegWalk): boolean {
+  return new Set(w.poses).size === 1 && w.px !== undefined && w.px < CROSS_TWO_POSES_PX;
+}
+
+/**
+ * Whether the legs changed over the walks: `poses` holds the frame numbers each walk drew while its step was under way. A walk sheet
+ * of today (the jog's eight poses, a stride sheet) rests on another frame than any pose of its cycle, so one pose drawn alone, all a runner
+ * in software may draw of a step, says nothing; two different poses over the walks do. Two faults only: a single walk that drew one pose over the ground of
+ * two poses (`CROSS_TWO_POSES_PX`) and four frames is frozen; and the legs never changed over all the walks. A walk too short to say anything is no fault
+ * (`legsNote` prints it): CI 20.12 drew one frame a step, first and last the same, and failing that broke the opening.
+ */
+export function legsFault(walks: readonly LegWalk[]): string | undefined {
+  const frozen = walks.find((w) => w.poses.length >= 4 && new Set(w.poses).size === 1 && !legsInconclusive(w));
+  if (frozen) return `stepping ${frozen.dir} never lifted a leg: frame ${frozen.poses[0]} in ${frozen.poses.length} drawn${frozen.px === undefined ? '' : ` over ${frozen.px.toFixed(1)} px`}`;
   const seen = new Set(walks.flatMap((w) => w.poses));
-  return seen.size < 2 ? `the legs never changed over the four walks: every frame drawn was ${[...seen].join(',')}` : undefined;
+  if (seen.size >= 2) return undefined;
+  // every direction too short to judge and no walk drew more than one frame (the first and the last of a step are the same frame): the runner drew nothing to judge by, not a frozen leg
+  const dirs = new Set(walks.map((w) => w.dir));
+  if (dirs.size >= 4 && [...dirs].every((d) => walks.filter((w) => w.dir === d).every(legsInconclusive)) && walks.every((w) => w.poses.length <= 1)) return undefined;
+  return `the legs never changed over the four walks: every frame drawn was ${[...seen].join(',')}`;
+}
+
+/** One line for the log when some walk was too short to judge: the direction, the frames drawn and the ground of each walk. Undefined when every walk could be judged. */
+export function legsNote(walks: readonly LegWalk[]): string | undefined {
+  const short = [...new Set(walks.map((w) => w.dir))].filter((d) => walks.filter((w) => w.dir === d).every(legsInconclusive));
+  if (short.length === 0) return undefined;
+  return `legs: inconclusive (not a fault): ${short.map((d) => { const of = walks.filter((w) => w.dir === d); return `${d} ${of.map((w) => `${w.poses.length} frame(s) over ${(w.px ?? 0).toFixed(1)} px`).join(', ')}`; }).join('; ')}; two poses need ${CROSS_TWO_POSES_PX} px in one walk`;
 }
 
 /** In the page: let go of the walk on the frame the feet's centre stands on the tile, or the player faces the way asked. */
@@ -193,6 +229,8 @@ export class FreeWalk {
   private installed = false;
   /** whether the finger that holds the floating stick is down (it stays down between walks) */
   private fingerDown = false;
+  /** when the walk's finger last came off the glass (Date.now()), 0 before the first lift: a failed press reports the gap since */
+  liftedAt = 0;
   /** whether the page plays the pixel ground (`pixelGround`), read once */
   private pixel: boolean | undefined;
   private flip = 0;
@@ -248,6 +286,7 @@ export class FreeWalk {
     if (!this.touch || !this.fingerDown) return;
     this.fingerDown = false;
     this.pushed = null;
+    this.liftedAt = Date.now();
     // a tap by anything else (the page's tapAt) already ended every finger: the browser refuses a second end with "Must send a TouchStart first", and the finger is up as asked
     await this.page.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] }).catch(fingerGone);
   }

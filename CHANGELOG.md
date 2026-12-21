@@ -2,6 +2,38 @@
 
 One note per tag on `main`, newest first (docs/team/PLATFORM.md section 2).
 
+## v0.1.22 - 2026-12-20
+
+What players notice
+- The bag's cells are halved. A coin no longer takes a whole cell: the grid is twice as fine (bare hands 8 by 6, a satchel 12 by 8, a frame pack 12 by 12) and small things take small cells (#1557). An older save is doubled once when it loads and loses nothing. **One catch:** a very old save (started on v0.1.7 or before and last played on v0.1.10 or before) is given its outfit again when it crosses, so a bag that was full can read over-full. Nothing is lost; drop things until it reads under the limit before picking anything up.
+- The bag window is squared paper. The cells fill the panel, each thing spans the cells of its own size, and you move things by dragging, by a tap on the thing and then the spot, or with the keys; Sort packs the bag. On a phone a window with no header of its own (Gear, Skills, Trader, Shop) has a Close in its top strip (#1528, #1537).
+- The blank painted sign by the town stairs is gone (#1563). A new town sign is being drawn for that place and is not in this release.
+- Fences and solid things stop her. She no longer walks through the scarecrow's fence by the sandy bank, the well's fence or the hut's rail (#1546), nor through the ruin's walls and columns, the rocks, a stump, five lying logs, four posts, the terrace walls or the hut's table (#1568). A lying log is passed behind, as a tree is.
+- Pell's door opens onto a room. Walking into his doorway swings the leaf and shows a drawn room with a shelf of jars; the other three houses' doors stay closed in play (#1558). His shop door is one tile to the right, under the door the painted house draws, so a push from the step no longer walks into the wall beside it (#1540).
+- Rain falls on the painted valley: fine streaks by depth, wet marks on stone and earth, streaks lit by a lamp's pool at night, and the pollen and fireflies rest while it rains (#1529's batch).
+- Things stand at a real size beside her. Fifteen small props that had grown far past life (mushrooms, herbs, flowers, branches, a stump, the chest, the dig spot, pebbles, the fire rings) were redrawn at their size, and the standing stone takes the ground's own stone colours (#1566).
+- New bag pictures: meat and hide items on their own, leather, grilled fish, a mushroom skewer, a key, a long bone and a river fish (#1549, #1561).
+- The opening's bridge is whole from the first frame; the first work is felling the first tree with the axe your wake pocket gives, and the first fire's reward opens the old bridge's story (#1495).
+- Small lights and bodies in the air are in scale: the butterfly is 9 px and the falling leaf 7, day motes are specks, fireflies begin when darkness passes 0.77 and each is a small light 4.5 px across (#1550, #1535's batch). The lamp by the wood hut is lit (#1554) and the ruins' lamp posts always come up lit at night, whichever picture loads first (#1536). A body's outline is kept in the night light (#1518), the painted stairs have a relief (#1516's batch), the wound's red edge shows on the painted land and the camp's storage and workshop spots leave the two oak trunks (#1507's batch).
+- A lifted stone is redrawn the frame it is lifted, and the figure leaves the carry pose on the frame a set-down stone lies on the ground (#1562, #1578).
+- The grey ring under every person is off by default; her own dark contact shade under the feet is as strong as the elder's (#1533). This undoes the grey circle of v0.1.21 for players.
+- On a computer, Auto now gives full quality and no frame cap (the screen's own rate); only phones are lowered automatically, and Auto never picks 30 (#1477). A player who chooses 30 still gets 30.
+- The valley does less work each frame (a gain that shows most at the camp at night and in town, little in the meadow): the still water is drawn only where there is water (#1484), the painted walls and their shade only where there is wall (#1497), the lit fog works out its noise only where it can show (#1504), the wind's leaning pieces only near the view (#1537's batch) and the game draws in WebGL2 where the browser has it, as before where it has not (#1469).
+
+What creators notice
+- `pnpm check` holds every prop placed on a painted land to a real height beside the figure (50 art px is 1.75 m) and refuses one with no row in `tools/src/kit/object-sizes.ts` (#1566); a held object must stay solid, not only the right size (#1559); a sprite may name eight ramps (#1570).
+- `pnpm pixel:compare` judges a walk scene with six controls and keeps the clock of two frozen runs the same (#1569, #1516's batch). The frame gate walks the scenes that follow the files that changed (#1560), and a town-rain scene joins the frame gate and the feel recorder (#1529's batch).
+- `pnpm wt:retire` takes several worktrees in one run and archives stray screenshots to a checked tar with `--archive-strays` (#1529's batch). Tests refuse the real drafts GitHub CLI under Vitest (#1551). A map slot can carry a description, the words on a building's card (#1529's batch).
+- The art tools grew: the head check counts and fills only the ground the hair encloses (#1556, #1548, #1544's batch), the cutter's flood cut and the gate for holes keep pale hair and eye whites (#1538), the side jog finishing tool fits heads and colours by part (#1539, #1542), `video_cycle_grid.py` cuts a motion take into a grid (#1555), and a shared bone ramp is measured for the skeleton (#1545).
+- A part of a painted piece may be told to cast nothing (`cast: false` in the stand file): it is still drawn, lit and covers bodies by its ground row, but it leaves the noon shadow and the night contact reads (#1581).
+- The drafts store and its index keep growing, among them 20 Flow takes of the woman's slow walk and sneak (#1547) and the nightly uploads (#1576).
+
+What changed underneath
+- `KERNEL_VERSION` moves from 0.51.0 to 0.53.0. 0.52.0 is the opening's new first work (#1495); 0.53.0 is the bag's halved cells, with `adaptState` doubling an older save once on load (#1557). The server writes one `adapt` row where an account crosses 0.53.0, and proof of that account restarts from that row (#1567); it also accepts the bag actions `arrange` and `sort` that the new window sends, leaving every judgement to the kernel (#1579).
+- The game sends one anonymous frame-time histogram a session (twelve counts, a class of the graphics chip and a class of the canvas, counters only, kept 100 days) on the existing anonymous beacon, so the speed work follows real players (CT-4, #1513, #1519's batch).
+- The speed work: the lit fog, the wind cull, the night light's pictures made and drawn only where light lies, pinned labels in one container, a body's light reading only the lights that reach it, and the measuring tools that proved each (#1471, #1472, #1483, #1485, #1486, #1487, #1488, #1492, #1499, #1519's batch).
+- CI: a pull request waits about half as long (#1506), sign-in and the skill tree leave the two longest browser jobs (#1510), and the e2e now reports why a work never starts and judges the walk's legs by the ground walked; a walk too short to judge is a log line, not a failure, and a red "full-bag alert to go" now names its cause (#1571, #1577, #1582). The solid-things test counts what its walks leave unjudged and bounds it (#1572).
+
 ## v0.1.21 - 2026-12-18
 
 What players notice

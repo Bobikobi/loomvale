@@ -97,7 +97,7 @@ function harness({ omitAltSide = false } = {}) {
   app.painted = {
     hold: new Set(), afterAdvance: nothing, holdsWalk: () => false,
     woodsCasters: () => undefined, pieceCasters: empty, windowLamps: empty,
-    groundLight: () => undefined, standing: empty, bodyLight: () => undefined,
+    groundLight: () => undefined, standing: empty, bodyLight: () => undefined, noonLight: () => undefined,
     houseSeed: () => 0, houseDawn: () => undefined,
   } as unknown as typeof app.painted;
   const noopMethods = Object.fromEntries([

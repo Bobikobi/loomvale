@@ -1824,6 +1824,15 @@
    "e_close": 11.339,
    "e_step_max": 14.749,
    "from": "clip.json"
+  },
+  "feat-townsfolk/keep-21.12-cut-t1/ketil/walk-back-back-t1cut": {
+   "a_spread_after": 0,
+   "a_bob_px": 0,
+   "b_identity_max": 0.6,
+   "c_upright_dev_max": 1,
+   "e_close": 2.016,
+   "e_step_max": 1.985,
+   "from": "clip.json"
   }
  },
  "eye_fails": {

@@ -35,7 +35,7 @@ One picture (a sheet is one picture: lay a clip's frames left to right, in time 
 what each thing is meant to be: liftable by hand, carried in arms, a quarry rock, food, a door, a weapon, a tree
 you cannot walk through. Where size matters, a figure at game scale stands beside the object in the same picture:
 a game still, a clip sheet (the figure is in it), or `python3 tools/player-eye/compose.py props/rock_small out.png`,
-which sets a kit sprite beside the standing human at its declared scale (needs Pillow). An object with no figure
+which sets a kit sprite beside a reference human at its declared scale (needs Pillow): a standing sheet (`chars/..idle..`) beside a standing adult facing the same way, anything else beside the action figure (`--ref standing|action` forces one). An object with no figure
 beside it cannot answer a question about size: say `unsure` and ask for the figure.
 
 ## The questions
