@@ -48,7 +48,7 @@ describe('a gather on the old tile', () => {
   test('a guest\'s opening that picked the bush where it stood is kept', async () => {
     const phone = await pickedTheOldBush();
     // the phone reloaded after the release: it keeps its log and carries its state over to the new world
-    const upload = { ...phone.upload(), state: serialize(adaptState(now, phone.state)) };
+    const upload = { ...phone.upload(), state: serialize(adaptState(now, phone.state)!) };
     const taken = takeOpening(now, upload, SEED, 0);
     expect(taken.kept, taken.kept ? '' : taken.problem).toBe(true);
     expect(taken.record.state.player.bag).toEqual(phone.state.player.bag);
