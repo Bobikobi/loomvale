@@ -55,7 +55,7 @@ export function futureLoadSetup(o: { people?: number; creatures?: number; layers
   const w = window.__game.world, bundle = window.__game.bundle;
   const baked = new URLSearchParams(location.search).get('crowd') === 'baked';
   const missing = [];
-  // a circuit is a fixed function of the figure's number: a small linear generator, never Math.random
+  // a circuit is a fixed function of the figure's number: a small linear generator, no random call
   let seed = 20261221;
   const rnd = () => ((seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 4294967296);
   const hero = w.player;
