@@ -5,10 +5,17 @@ import { toward } from './rain-core';
 export const FIRE_ANSWER_LOOK = {
   // Proposal: dry flame height by stage, relative to full, following the current size ladder.
   height: { out: 0, embers: 0.36, low: 0.62, steady: 0.9, full: 1 },
-  // Proposal: rain takes up to 38% of the tongue's height.
+  // Proposal: rain takes up to 38% of the tongue's height and 12% of its width.
   rainHeight: 0.38,
-  // Proposal: a gust leans the tongue by up to 0.16 radians.
-  flameLean: 0.16,
+  rainWidth: 0.12,
+  // Proposal: a steady flame breathes by this much of its height, at this many hertz, so it is never one picture.
+  breath: 0.04,
+  breathHz: 0.8,
+  // Proposal: a hiss in a heavy rain (fades in over 0.4 to 0.6 of steam), at this gain times the steam.
+  rainHiss: 0.25,
+  rainHissFrom: 0.4,
+  // Proposal (trial 2, 21.12): a full gust leans the flame by up to 0.30 radians (17 degrees), about its foot.
+  flameLean: 0.3,
   // Proposal: a gust gives new smoke up to 7 world px/s of sideways drift.
   smokeLean: 7,
   // Proposal: a full rain turns the hot plume to steam. Cooler stages give less steam.
@@ -21,18 +28,19 @@ export const FIRE_ANSWER_LOOK = {
   rainSmoke: 0.33,
   // Proposal: rain takes up to 65% of the embers' opacity.
   rainEmbers: 0.65,
-  // Proposal: a fed log raises the tongue up to 34%.
-  feedHeight: 0.34,
+  // Proposal (trial 2): a fed log makes the flame up to 60% taller and 25% wider.
+  feedHeight: 0.6,
+  feedWidth: 0.25,
   // Proposal: a fed log briefly lifts the opacity of existing smoke by up to 18%.
   feedSmoke: 0.18,
   // Proposal: a fed log briefly lifts the opacity of existing embers by up to 25%.
   feedEmbers: 0.25,
   // Proposal: a fed log raises the strength of an existing soft light image by up to 18%.
   feedLight: 0.18,
-  // Proposal: a log flares over 200 ms.
-  feedRiseMs: 200,
-  // Proposal: a flare settles over the next 950 ms.
-  feedFallMs: 950,
+  // Proposal (trial 2): a log flares over 150 ms, holds for 600 ms, then settles over 2.2 s.
+  feedRiseMs: 150,
+  feedHoldMs: 600,
+  feedFallMs: 2200,
   // Proposal: rain takes up to 24% of the soft light where it is drawn as its own image.
   rainLight: 0.24,
   // Proposal: ease a full-range change in at least 480 ms, including when the weather jumps.
@@ -40,7 +48,13 @@ export const FIRE_ANSWER_LOOK = {
 } as const;
 
 export interface FireAnswer {
+  /** the flame's height and width as shares of the full stage's look, with the weather in them and the feed flare not (see `flare`) */
   flameHeight: number;
+  flameWidth: number;
+  /** the fed log's envelope, 0 to 1: rises, holds, settles; followed no faster than the rise's steepest slope, and the flame's size takes it as height x (1 + feedHeight x flare) */
+  flare: number;
+  /** the gain of the rain's hiss, 0 to rainHiss */
+  hiss: number;
   flameLean: number;
   smokeAmount: number;
   smokeLean: number;
@@ -49,7 +63,7 @@ export interface FireAnswer {
   lightStrength: number;
 }
 
-export const newFireAnswer = (): FireAnswer => ({ flameHeight: 0, flameLean: 0, smokeAmount: 0, smokeLean: 0, embers: 0, steam: 0, lightStrength: 0 });
+export const newFireAnswer = (): FireAnswer => ({ flameHeight: 0, flameWidth: 0, flare: 0, hiss: 0, flameLean: 0, smokeAmount: 0, smokeLean: 0, embers: 0, steam: 0, lightStrength: 0 });
 
 function smooth(u: number): number {
   const t = Math.max(0, Math.min(1, u));
@@ -59,20 +73,25 @@ function smooth(u: number): number {
 /** Ease the previous reading into the next one in caller-owned storage. Wind is signed, rain is 0 to 1, and the caller supplies both times. */
 export function fireAnswer(out: FireAnswer, stage: FireStage, wind: number, rain: number, sinceFeed: number, elapsed: number): void {
   if (stage === 'out') {
-    out.flameHeight = out.flameLean = out.smokeAmount = out.smokeLean = out.embers = out.steam = out.lightStrength = 0;
+    out.flameHeight = out.flameWidth = out.flare = out.hiss = out.flameLean = out.smokeAmount = out.smokeLean = out.embers = out.steam = out.lightStrength = 0;
     return;
   }
   const look = FIRE_ANSWER_LOOK;
   const gust = Math.max(-1, Math.min(1, wind));
   const wet = Math.max(0, Math.min(1, rain));
-  const flare = smooth(sinceFeed / look.feedRiseMs) * (1 - smooth((sinceFeed - look.feedRiseMs) / look.feedFallMs));
+  const flareTo = smooth(sinceFeed / look.feedRiseMs) * (1 - smooth((sinceFeed - look.feedRiseMs - look.feedHoldMs) / look.feedFallMs));
   const step = Math.max(0, elapsed) / look.easeMs;
   const plume = stage !== 'embers';
-  out.flameHeight = toward(out.flameHeight, look.height[stage] * (1 + look.feedHeight * flare) * (1 - look.rainHeight * wet), (1 + look.feedHeight) * step);
+  // a second log in the flare restarts the envelope: the reading follows it no faster than the rise's steepest slope, so the size never pops
+  const flare = (out.flare = toward(out.flare, flareTo, (1.5 * Math.max(0, elapsed)) / look.feedRiseMs));
+  out.flameHeight = toward(out.flameHeight, look.height[stage] * (1 - look.rainHeight * wet), step);
+  out.flameWidth = toward(out.flameWidth, 1 - look.rainWidth * wet, step);
   out.flameLean = toward(out.flameLean, gust * look.flameLean, 2 * look.flameLean * step);
   out.smokeAmount = toward(out.smokeAmount, plume ? (1 + look.feedSmoke * flare) * (1 - look.rainSmoke * wet) : 0, (1 + look.feedSmoke) * step);
   out.smokeLean = toward(out.smokeLean, plume ? gust * look.smokeLean : 0, 2 * look.smokeLean * step);
   out.embers = toward(out.embers, plume ? (1 + look.feedEmbers * flare) * (1 - look.rainEmbers * wet) : 0, (1 + look.feedEmbers) * step);
   out.steam = toward(out.steam, wet * look.steam[stage], step);
   out.lightStrength = toward(out.lightStrength, (1 + look.feedLight * flare) * (1 - look.rainLight * wet), (1 + look.feedLight) * step);
+  // 0.25 x the steam, brought in between 0.4 and 0.6 of steam so a shower never switches it on with a click
+  out.hiss = look.rainHiss * out.steam * smooth((out.steam - look.rainHissFrom) / 0.2);
 }

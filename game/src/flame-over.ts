@@ -28,16 +28,22 @@ export class FlameOver {
     private readonly depth: number,
   ) {}
 
-  /** The copy of `spr`'s frame where it stands, without what `covers` stand before; redrawn only when the frame, its place or a cover changes. */
-  show(spr: Phaser.GameObjects.Sprite, covers: readonly (CasterCover & { key: string })[], art: number): void {
-    const x = Math.round((spr.x - spr.originX * spr.displayWidth) * art);
-    const y = Math.round((spr.y - spr.originY * spr.displayHeight) * art);
-    const w = Math.round(spr.displayWidth * art);
-    const h = Math.round(spr.displayHeight * art);
+  /**
+   * The copy of `spr`'s frame where it stands, without what `covers` stand before; redrawn only when the frame, its place or a cover changes.
+   * `spr` may be answered (scaled `sx` x `sy` against its own frame, and turned about its origin: a fire's flare, lean and breath): the cut is keyed to the
+   * unanswered frame, so a changed size or lean cuts and uploads nothing, and the copy is drawn with the same scale and turn on the image.
+   */
+  show(spr: Phaser.GameObjects.Sprite, covers: readonly (CasterCover & { key: string })[], art: number, sx = 1, sy = 1): void {
+    const dw = spr.displayWidth / sx;
+    const dh = spr.displayHeight / sy;
+    const x = Math.round((spr.x - spr.originX * dw) * art);
+    const y = Math.round((spr.y - spr.originY * dh) * art);
+    const w = Math.round(dw * art);
+    const h = Math.round(dh * art);
     const fr = spr.frame;
     const shown = `${fr.name}|${x},${y},${w},${h}|${covers.map((c) => c.key).join('+')}`;
     if (shown === this.shown && this.img) {
-      this.img.setVisible(true);
+      this.place(spr, x, y, w, h, art, sx, sy);
       return;
     }
     if (!this.tex || this.tex.width !== w || this.tex.height !== h) {
@@ -59,9 +65,19 @@ export class FlameOver {
     }
     ctx.putImageData(new ImageData(cutFrame(rgba, w, h, covers, x, y, art), w, h), 0, 0);
     this.tex.refresh();
-    this.img ??= this.scene.add.image(0, 0, this.key).setOrigin(0);
-    this.img.setPosition(x / art, y / art).setScale(1 / art).setDepth(this.depth).setVisible(true);
+    this.img ??= this.scene.add.image(0, 0, this.key);
+    this.place(spr, x, y, w, h, art, sx, sy);
     this.shown = shown;
+  }
+
+  /** The image on the art grid at the unanswered frame's place, then the answer on it: its origin is the sprite's, so the scale and the turn are about the same foot. */
+  private place(spr: Phaser.GameObjects.Sprite, x: number, y: number, w: number, h: number, art: number, sx: number, sy: number): void {
+    this.img!.setOrigin(spr.originX, spr.originY)
+      .setPosition((x + spr.originX * w) / art, (y + spr.originY * h) / art)
+      .setScale(sx / art, sy / art)
+      .setRotation(spr.rotation)
+      .setDepth(this.depth)
+      .setVisible(true);
   }
 
   hide(): void {

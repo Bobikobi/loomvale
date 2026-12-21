@@ -18,7 +18,7 @@
  */
 import type { Page } from '../../game/e2e/cdp';
 
-export const SCENE_NAMES = ['town-noon', 'town-night', 'woods-torch-night', 'camp-night', 'meadow-wind', 'cross-valley', 'town-rain'] as const;
+export const SCENE_NAMES = ['town-noon', 'town-night', 'woods-torch-night', 'camp-night', 'camp-fire-night', 'meadow-wind', 'cross-valley', 'town-rain'] as const;
 export type SceneName = (typeof SCENE_NAMES)[number];
 export const DEFAULT_SCENE: SceneName = 'town-noon';
 
@@ -61,6 +61,8 @@ export interface Scene {
   starts: readonly [number, number][];
   /** the most of the leg's samples that may stand on blocked ground in the chosen turning of the band */
   max_blocked: number;
+  /** a fire of her own burns beside her before the leg: the kernel's own kindle with the camp's inputs in the bag (the fire's answers, its flame and smoke, are what the scene measures) */
+  fire?: boolean;
   /** whether her light is lit before the leg (a night scene): the dev door `lightLantern`, as the depth-light lane's rig lights it */
   lantern: boolean;
   /** what must hold in the page before the leg, each named for the refusal */
@@ -88,6 +90,21 @@ export function startsAround(radius = 4): [number, number][] {
 const NIGHT: Expect[] = [{ what: 'the night (the world is not dark: the hour did not take)', js: `window.__game.world.night > 0.15` }];
 /** The town's lamp posts stand: the painted land's lamps, which burn in the night's hours (in town no lantern is lit, the game keeps it out where she is safe). */
 const LAMPS: Expect[] = [{ what: 'the lamps (the land has no lamp posts)', js: `window.__game.world.lamps.length > 0` }];
+/** Her own fire burns and the scene draws it (`fire: true` scenes): the kernel holds it, and the world has the fire's look. */
+const OWN_FIRE_BURNS: Expect[] = [{ what: 'her own fire (the kindle was refused or the scene did not draw it)', js: `!!window.__game.session.state.player.own && window.__game.world.fires.has('own')` }];
+/** The tiles beside her the kindle is tried on, nearest first (it takes only the next tiles). */
+const FIRE_SPOTS: readonly [number, number][] = [[1, 0], [0, 1], [0, -1], [-1, 0], [1, 1], [1, -1], [-1, 1], [-1, -1]];
+/** The kernel's own kindle on the first free tile beside her, with the camp's inputs put in the bag first: true once a tile took it. */
+export const KINDLE_BESIDE_HER = `(() => {
+  const g = window.__game, s = g.session, camp = g.bundle.camps['core/campfire'];
+  for (const i of camp.inputs) s.state.player.bag[i.item] = (s.state.player.bag[i.item] ?? 0) + i.qty;
+  const [px, py] = s.pos;
+  for (const [dx, dy] of ${JSON.stringify(FIRE_SPOTS)}) {
+    const r = s.act({ t: 'kindle', fire: [px + dx, py + dy], at: [px, py] });
+    if (r && r.ok !== false) return true;
+  }
+  return false;
+})()`;
 /** Her own light is lit: she stands out in the night, where the lantern burns (the town and the camps are safe and keep it out). */
 const HER_LIGHT: Expect[] = [{ what: 'her light (it is not lit: she stands where no night light burns)', js: `window.__game.world.lanternFor !== undefined` }];
 /** A torch in her hand: the page took held=torch (the pool at her feet is the torch's while her light is lit; her sprite stays the same one). */
@@ -150,6 +167,20 @@ export const SCENES: Record<SceneName, Scene> = {
     max_blocked: 0.35,
     lantern: false,
     expects: NIGHT,
+  },
+  'camp-fire-night': {
+    name: 'camp-fire-night',
+    about: 'the camp-night ground with a fire of her own burning beside her (the kernel\'s own kindle, before the leg): the flame, its smoke and embers, its light and the answers to wind, rain and a fed log are in the frame, which camp-night leaves out',
+    minute: 1350,
+    query: SKY_QUERY,
+    place: { kind: 'art', ax: 800, ay: 860 },
+    route: 'band',
+    leg_ms: 20_000,
+    starts: startsAround(),
+    max_blocked: 0.35,
+    lantern: false,
+    fire: true,
+    expects: [...NIGHT, ...OWN_FIRE_BURNS],
   },
   'meadow-wind': {
     name: 'meadow-wind',
@@ -236,6 +267,7 @@ export async function placeTile(page: Pick<Page, 'eval'>, place: Place): Promise
  */
 export async function settleScene(page: Pick<Page, 'eval' | 'waitFor'>, scene: Scene, waitMs = 15_000): Promise<void> {
   if (scene.lantern) await page.eval(`(window.__game.world.lightLantern(), 1)`);
+  if (scene.fire && !(await page.eval<boolean>(KINDLE_BESIDE_HER))) throw new SceneFault(`the scene ${scene.name} did not take: the kernel refused a fire of her own on every tile beside her`);
   for (const e of scene.expects) {
     try {
       await page.waitFor(e.js, `${scene.name}: ${e.what}`, waitMs);

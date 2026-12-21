@@ -31,13 +31,13 @@ describe('the scene table', () => {
   });
 
   test('seven scenes, each under its own name, and the queue knows exactly these', () => {
-    expect([...SCENE_NAMES]).toEqual(['town-noon', 'town-night', 'woods-torch-night', 'camp-night', 'meadow-wind', 'cross-valley', 'town-rain']);
+    expect([...SCENE_NAMES]).toEqual(['town-noon', 'town-night', 'woods-torch-night', 'camp-night', 'camp-fire-night', 'meadow-wind', 'cross-valley', 'town-rain']);
     for (const n of SCENE_NAMES) expect(SCENES[n].name).toBe(n);
     expect([...KNOWN_SCENES]).toEqual([...SCENE_NAMES]);
   });
 
   test('the night scenes are at night (the town with its lamps, no lantern: she is safe there; the woods with her light lit), the torch scene holds a torch, the meadow wants the wind, the cross walk is a minute of planner legs', () => {
-    for (const n of ['town-night', 'woods-torch-night', 'camp-night'] as const) expect(SCENES[n].minute).toBe(1350);
+    for (const n of ['town-night', 'woods-torch-night', 'camp-night', 'camp-fire-night'] as const) expect(SCENES[n].minute).toBe(1350);
     expect(SCENES['town-night'].lantern).toBe(false);
     expect(SCENES['town-night'].expects.map((e) => e.what).join('|')).toMatch(/night.*lamps/);
     expect(SCENES['woods-torch-night'].lantern).toBe(true);

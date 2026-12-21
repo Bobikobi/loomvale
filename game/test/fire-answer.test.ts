@@ -4,7 +4,7 @@ import { campAir, type AirSource } from '../src/air-core';
 import { ambientOf } from '../src/ambient';
 import { app } from '../src/app';
 import { RICH, T } from '../src/config';
-import { fireAnswer, newFireAnswer } from '../src/fire-answer';
+import { FIRE_ANSWER_LOOK, fireAnswer, newFireAnswer } from '../src/fire-answer';
 import { fireSpot, type FireStage } from '../src/fires';
 import { PaintedMount } from '../src/painted';
 import { WorldScene } from '../src/scenes/world';
@@ -61,24 +61,54 @@ describe('the visible fire’s answer', () => {
     expect(dry.steam).toBe(0);
     expect(light.steam).toBeGreaterThan(0);
     expect(heavy.steam).toBeGreaterThan(light.steam);
-    for (const field of ['flameHeight', 'smokeAmount', 'embers', 'lightStrength'] as const) {
+    for (const field of ['flameHeight', 'flameWidth', 'smokeAmount', 'embers', 'lightStrength'] as const) {
       expect(light[field]).toBeLessThan(dry[field]);
       expect(heavy[field]).toBeLessThan(light[field]);
     }
     expect(at('steady', 0, 1.5)).toEqual(heavy);
   });
 
-  it('begins at the dry look on the feed tick, flares, and settles back to it', () => {
+  it('begins at the dry look on the feed tick, flares for a few seconds, and settles back to it', () => {
     const normal = at('full');
     const justFed = at('full', 0, 0, 0);
-    const peak = at('full', 0, 0, 200);
-    const fading = at('full', 0, 0, 700);
+    const rising = at('full', 0, 0, 75);
+    const peak = at('full', 0, 0, 400);
+    const fading = at('full', 0, 0, 1800);
     expect(justFed).toEqual(normal);
-    for (const field of ['flameHeight', 'smokeAmount', 'embers', 'lightStrength'] as const) {
+    expect(normal.flare).toBe(0);
+    // the flame itself does not move on the answer: the flare is its own envelope, which the scene lays on the size
+    expect(peak.flameHeight).toBe(normal.flameHeight);
+    expect(peak.flare).toBe(1);
+    expect(rising.flare).toBeGreaterThan(0);
+    expect(rising.flare).toBeLessThan(1);
+    expect(fading.flare).toBeGreaterThan(0);
+    expect(fading.flare).toBeLessThan(1);
+    for (const field of ['smokeAmount', 'embers', 'lightStrength'] as const) {
       expect(peak[field]).toBeGreaterThan(fading[field]);
       expect(fading[field]).toBeGreaterThan(normal[field]);
     }
-    expect(at('full', 0, 0, 2000)).toEqual(normal);
+    // 150 ms up, 600 ms held, 2.2 s settling: still flaring at 2.5 s, settled by 3 s
+    expect(at('full', 0, 0, 2500).flare).toBeGreaterThan(0);
+    expect(at('full', 0, 0, 3000)).toEqual(normal);
+  });
+
+  it('gives the trial numbers: a log makes the flame 60% taller and 25% wider, a full gust leans it 0.30 rad, a heavy rain takes 38% of its height and 12% of its width', () => {
+    const look = FIRE_ANSWER_LOOK;
+    expect([look.feedHeight, look.feedWidth, look.flameLean, look.rainHeight, look.rainWidth]).toEqual([0.6, 0.25, 0.3, 0.38, 0.12]);
+    expect([look.feedRiseMs, look.feedHoldMs, look.feedFallMs]).toEqual([150, 600, 2200]);
+    expect(at('full', 1).flameLean).toBeCloseTo(0.3, 10);
+    const wet = at('full', 0, 1);
+    expect(wet.flameHeight).toBeCloseTo(1 - 0.38, 10);
+    expect(wet.flameWidth).toBeCloseTo(1 - 0.12, 10);
+  });
+
+  it('hisses in a heavy rain, at 0.25 x the steam, and not in a light one or a dry spell', () => {
+    expect(at('full').hiss).toBe(0);
+    expect(at('full', 0, 0.4).hiss).toBe(0);
+    const heavy = at('full', 0, 1);
+    expect(heavy.hiss).toBeCloseTo(0.25 * heavy.steam, 10);
+    expect(heavy.hiss).toBeGreaterThan(0);
+    expect(at('embers', 0, 1).hiss).toBe(0);
   });
 
   it('zeros every field when a fire goes out, including in rain and just after a log', () => {
@@ -89,12 +119,13 @@ describe('the visible fire’s answer', () => {
 
   it('limits a one-ms step to 0.003 in relative units and radians, and 0.03 world px/s in smoke drift', () => {
     const answer = at('low', -1);
-    for (let tick = 0; tick < 2200; tick++) {
+    for (let tick = 0; tick < 5000; tick++) {
       const before = { ...answer };
       const fed = tick >= 750 ? tick - 750 : tick;
       fireAnswer(answer, 'full', tick < 500 ? 1 : -1, tick < 1000 ? 1 : 0, fed, 1);
       for (const field of Object.keys(answer) as (keyof typeof answer)[]) {
-        expect(Math.abs(answer[field] - before[field])).toBeLessThanOrEqual(field === 'smokeLean' ? 0.03 : 0.003);
+        // the flare is the feed's own smooth envelope, not an eased reading: it may move by 1.5/150 a millisecond, the steepest of the smooth ramp
+        expect(Math.abs(answer[field] - before[field])).toBeLessThanOrEqual(field === 'smokeLean' ? 0.03 : field === 'flare' ? 1.5 / 150 + 1e-9 : 0.003);
       }
     }
     expect(answer).toEqual(at('full', -1));
@@ -205,10 +236,14 @@ describe('the scene’s fire response', () => {
 
     fire.stage = 'full';
     fire.pv = image(32, 32, 'fx-pvfx-campfire').setScale(1.25);
+    world.effects.scale = 1;
     world.rainNow = 1;
     world.windAtFire = () => 1;
     world.answerFires(2000, 600);
-    expect([fire.pv.scaleX, fire.pv.scaleY, fire.pv.rotation]).toEqual([1.25, 1.25, 0]);
+    // at night over the pool too: the answer is a transform of the loop (FlameOver keys its cut to the unanswered frame, flamesOverIn undoes it), so the loop leans and
+    // grows lower and narrower in rain, whatever the hour
+    expect(fire.pv.rotation).toBeGreaterThan(0);
+    expect(fire.pv.scaleY).toBeLessThan(fire.pv.scaleX);
   });
 
   it('lets a painted fire that leaves the low stage stand upright again', () => {
@@ -284,7 +319,7 @@ describe('the scene’s fire response', () => {
     world.answerFires(600, 600);
     fire.fedAt = 600;
     world.answerFires(800, 800);
-    expect(fire.answer.flameHeight).toBeGreaterThan(at('low').flameHeight);
+    expect(fire.answer.flare).toBeGreaterThan(0);
     if (place === 'room') world.room = {};
     else ui.blocking = true;
     world.rainNow = 1;

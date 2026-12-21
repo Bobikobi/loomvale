@@ -2,7 +2,7 @@
 import { hashText } from '@game/kernel';
 import { AmbiencePlayer } from './ambience';
 import { BED_IDS, BedPlayer } from './beds';
-import { Crackle } from './crackle';
+import { Crackle, hissBuffers } from './crackle';
 import type { BedId } from './beds';
 import type { AmbienceKind } from './ambience';
 import { MusicPlayer, renderSong } from './player';
@@ -41,6 +41,8 @@ export interface SoundState {
   beds: Record<BedId | 'rain' | 'wind', number>;
   /** the crackle of the burning fire the player stands near, 0 to 1 */
   crackle: number;
+  /** the rain's hiss on that fire, 0 to 1 */
+  hiss: number;
 }
 
 interface AudioGraph {
@@ -52,6 +54,7 @@ interface AudioGraph {
   ambiencePlayer: AmbiencePlayer;
   beds: BedPlayer;
   crackle: Crackle;
+  hiss: Crackle;
   nature: NaturePlayer;
   analyser: AnalyserNode;
 }
@@ -76,6 +79,8 @@ export interface SoundApi {
   storm(seed: number, tick: number, rain: number, sheltered: boolean, settings?: Settings): number;
   /** Sets a burning fire's crackle to a level 0..1 and a pan -1..1; at 0 it stops and holds no node. */
   crackle(level: number, pan?: number): void;
+  /** Sets the hiss of rain on a burning fire to a level 0..1 and a pan -1..1; at 0 it stops and holds no node. */
+  hiss(level: number, pan?: number): void;
   /** The loudness (RMS, 0..1) of what is leaving the speakers right now; 0 when muted or locked. */
   level(): number;
   readonly muted: boolean;
@@ -115,6 +120,7 @@ let rainRequest = 0;
 let windRequest = 0;
 let shelterRequest = false;
 let crackleRequest = { level: 0, pan: 0 };
+let hissRequest = { level: 0, pan: 0 };
 let lastPlayed: string | null = null;
 const unlockTargets = new WeakSet<EventTarget>();
 
@@ -173,6 +179,7 @@ function ensureGraph(): AudioGraph {
     ambiencePlayer: new AmbiencePlayer(audio, ambience),
     beds: new BedPlayer(audio, ambience),
     crackle: new Crackle(audio, ambience),
+    hiss: new Crackle(audio, ambience, hissBuffers, 0.5),
     nature: new NaturePlayer(audio, ambience),
     analyser,
   };
@@ -210,6 +217,7 @@ function syncRequests(): void {
   for (const id of BED_IDS) audio.beds.set(id, bedRequests[id].level, bedRequests[id].pan);
   audio.beds.setWeather(rainRequest, windRequest, shelterRequest);
   audio.crackle.set(crackleRequest.level, crackleRequest.pan);
+  audio.hiss.set(hissRequest.level, hissRequest.pan);
 }
 
 function unlock(): void {
@@ -348,6 +356,12 @@ function crackle(level: number, pan = 0): void {
   if (graph && context?.state === 'running') graph.crackle.set(crackleRequest.level, pan);
 }
 
+function hiss(level: number, pan = 0): void {
+  loadPreference();
+  hissRequest = { level: Math.max(0, Math.min(1, level)), pan };
+  if (graph && context?.state === 'running') graph.hiss.set(hissRequest.level, pan);
+}
+
 function level(): number {
   if (!context || context.state !== 'running' || !graph) return 0;
   const samples = new Float32Array(graph.analyser.fftSize);
@@ -391,6 +405,7 @@ function state(): SoundState {
     counts: { ...played },
     beds: { fire: bedRequests.fire.level, stream: bedRequests.stream.level, dread: bedRequests.dread.level, prowl: bedRequests.prowl.level, rain: rainRequest, wind: windRequest },
     crackle: crackleRequest.level,
+    hiss: hissRequest.level,
   };
 }
 
@@ -438,6 +453,7 @@ export const sound: SoundApi = {
   weather,
   storm,
   crackle,
+  hiss,
   level,
   get muted() {
     loadPreference();

@@ -296,6 +296,8 @@ interface Fire {
   rng: () => number;
   /** the pack's camp-fire loop (effects.ts), shown in place of the kit's burning look while the wood is full or steady, and whether it is up now */
   pv?: Phaser.GameObjects.Sprite;
+  /** the loop's unanswered box in world px, reused each frame for the night copy's cover list */
+  flameBox?: Phaser.Geom.Rectangle;
   pvOn?: boolean;
   air: ReturnType<typeof fireAir>;
   answer: FireAnswer;
@@ -306,6 +308,8 @@ interface Fire {
 /** The burning look of a fire prop, from the base kit, and the cold look of the fire the player kindles. */
 /** The pack's camp fire is 40 art px wide and the kit's ring 51 (`FIRE_SHARE` of 64): the fit that makes the two stand as wide (effects.ts). */
 const CAMPFIRE_FIT = (64 * FIRE_SHARE) / 40;
+/** The campfire loop's size at a stage, before the fire's answer (the flame is a little smaller when it settles). */
+const campfireFit = (stage: FireStage): number => (stage === 'full' ? 1 : 0.9) * CAMPFIRE_FIT;
 const FIRE_LIT_SPRITE = 'core/base-kit:props/campfire_lit';
 const FIRE_UNLIT_SPRITE = 'core/base-kit:props/campfire_unlit';
 /** A flame's frame time: the kit's three frames while the fire is full. */
@@ -1804,7 +1808,7 @@ export class WorldScene extends Phaser.Scene {
     if (on) {
       f.pv ??= this.effects.make('campfire', f.spr.x, f.spr.y, f.baseDepth);
       if (!f.pv) return;
-      const fit = (stage === 'full' ? 1 : 0.9) * CAMPFIRE_FIT;
+      const fit = campfireFit(stage);
       // on a painted land it stands at its own row at every hour, like the painting's pieces: lifted over the night it lay over the house in front of the hearth
       f.pv.setPosition(f.spr.x, f.spr.y - 1).setScale(this.effects.scale * fit).setDepth(night && !(app.painted && this.pool) ? this.fireNightDepth() + 0.8 : f.baseDepth).setVisible(true);
       if (!RICH.motion) f.pv.setFrame(0);
@@ -3711,7 +3715,6 @@ export class WorldScene extends Phaser.Scene {
     const rain = this.rainAir();
     const seconds = time / 1000;
     const painted = app.painted;
-    const coveredLoop = this.night > 0.15 && !!painted?.baseMode && !!this.pool;
     for (const f of this.fires.values()) {
       const { x, y } = f.spr;
       const near = this.fireInView(x, y, AIR_SOURCE_PAD + FIRE_SPRITE_PAD);
@@ -3723,11 +3726,15 @@ export class WorldScene extends Phaser.Scene {
       const a = f.answer;
       fireAnswer(a, f.stage, this.windAtFire(x, y, seconds), rain, tick - f.fedAt, tick - f.answerAt);
       f.answerAt = tick;
-      const height = a.flameHeight / FIRE_ANSWER_LOOK.height[f.stage];
+      // the weather's share of the stage's height, then the fed log's flare on it
+      const flared = 1 + FIRE_ANSWER_LOOK.feedHeight * a.flare;
+      const height = (a.flameHeight / FIRE_ANSWER_LOOK.height[f.stage]) * flared;
       if (f.pv?.visible) {
-        // FlameOver keys its cut canvas by the frame's bounds. Leave the loop's bounds and cover cut fixed at night.
-        const scale = f.pv.scaleX;
-        f.pv.setScale(scale, scale * (coveredLoop ? 1 : height)).setRotation(coveredLoop ? 0 : a.flameLean);
+        // The answer is a transform of the drawn loop and of its night copy, about the flame's foot: FlameOver keeps its cut keyed to the unanswered frame
+        // (flamesOverIn gives it the answer to undo for the key), so nothing is cut or uploaded again when the flame grows, leans or breathes.
+        const base = this.effects.scale * campfireFit(f.stage);
+        const breath = 1 + FIRE_ANSWER_LOOK.breath * Math.sin((seconds * FIRE_ANSWER_LOOK.breathHz + f.phase) * Math.PI * 2);
+        f.pv.setScale(base * a.flameWidth * (1 + FIRE_ANSWER_LOOK.feedWidth * a.flare), base * height * breath).setRotation(a.flameLean);
       }
       if (f.flame.visible && (!painted || f.stage === 'low') && this.fireInView(x, y, FIRE_SPRITE_PAD)) {
         f.flame.setScale(f.flame.scaleX, f.baseY * tongueBreath(time, f.phase) * height).setRotation(a.flameLean);
@@ -4390,6 +4397,9 @@ export class WorldScene extends Phaser.Scene {
     for (const id of ['fire', 'stream', 'dread'] as const) sound.bed(id, scape[id].level, scape[id].pan);
     this.crackle = scape.crackle;
     sound.crackle(scape.crackle.level * this.crackleGain(), scape.crackle.pan);
+    // the rain's hiss on the fire that crackles: the answer's own gain (0.25 x steam in a heavy rain), as near as the crackle is
+    const heard = scape.crackle.id === undefined ? undefined : this.fires.get(scape.crackle.id);
+    sound.hiss(heard && heard.stage !== 'out' ? scape.crackle.level * heard.answer.hiss : 0, scape.crackle.pan);
     this.hearThreats(s);
   }
 
@@ -5766,7 +5776,13 @@ export class WorldScene extends Phaser.Scene {
         continue;
       }
       if (!over) this.flamesOver.set(f, (over = new FlameOver(this, `flame-over-${++this.flameCount}`, NIGHT_LAYERS.pool + 0.4)));
-      over.show(f.pv, this.coversOf(f.pv, f.pv.getBounds()), POOL_ART);
+      // the cut and its cover list belong to the unanswered frame: the answer (a scale and a lean about the foot) is undone for the key and drawn on the copy
+      const base = this.effects.scale * campfireFit(f.stage);
+      const w = f.pv.scaleX / base;
+      const h = f.pv.scaleY / base;
+      const box = (f.flameBox ??= new Phaser.Geom.Rectangle());
+      box.setTo(f.pv.x - f.pv.originX * f.pv.displayWidth / w, f.pv.y - f.pv.originY * f.pv.displayHeight / h, f.pv.displayWidth / w, f.pv.displayHeight / h);
+      over.show(f.pv, this.coversOf(f.pv, box), POOL_ART, w, h);
     }
   }
 
