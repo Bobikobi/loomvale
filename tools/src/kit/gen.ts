@@ -217,6 +217,7 @@ export function parseSpec(text: string): GenEntry[] {
     if (entry.notes !== undefined && (!Array.isArray(entry.notes) || entry.notes.some((n) => typeof n !== 'string' || n.trim() === ''))) throw new Error(`${where}.notes must be a list of non-empty text clauses`);
     if (entry.style_refs !== undefined && (!Array.isArray(entry.style_refs) || entry.style_refs.some((p) => typeof p !== 'string' || extname(p) !== '.png'))) throw new Error(`${where}.style_refs must be PNG paths`);
     if (entry.outline !== undefined && typeof entry.outline !== 'boolean') throw new Error(`${where}.outline must be true or false`);
+    if (entry.outline !== undefined && entry.kind === 'tile') throw new Error(`${where}.outline is for sprites: a tile never has one`);
     if (isOutsideReference(entry.ref)) {
       if (typeof entry.seen !== 'string' || entry.seen.trim() === '') throw new Error(`${where}.seen must say what the eye saw in the outside reference, confirmed before any name (docs/art/PROP_FROM_REF.md step 0a)`);
       if (typeof entry.confirmed_by !== 'string' || entry.confirmed_by.trim() === '') throw new Error(`${where}.confirmed_by must name who confirmed "seen" against the picture (step 0a)`);
@@ -293,7 +294,7 @@ export function buildPrompt(entry: GenEntry, reference: Raster, file: string): s
     kindLine,
     `Painterly pixel art: every surface shifts hue as it turns from light to shadow (warm lights, cool darks), with ambient light and colour bounced from neighbouring parts, visible material texture (wood grain, stone pores, cloth weave) drawn in pixels${entry.kind === 'tile' || entry.outline === false ? '' : ', and an outline whose colour follows the surface it borders rather than one flat dark line'}. Rich colour, as many shades as the object needs. Solid flat pure magenta #FF00FF background around it, no text, no shadow, no extra objects.`,
     (entry.style_refs ?? []).length > 0
-      ? `The ${entry.style_refs?.length === 1 ? 'other attached image shows' : 'other attached images show'} the drawing style to match: the same shading depth, hue shifts, texture${entry.outline === false ? '' : ' and outline treatment'}.`
+      ? `The ${entry.style_refs?.length === 1 ? 'other attached image shows' : 'other attached images show'} the drawing style to match: the same shading depth, hue shifts, texture${entry.outline === false ? ', but not their outline: this drawing has none' : ' and outline treatment'}.`
       : '',
     entry.canvas === undefined ? `The ${grid} drawing fills most of the image.` : '',
     `Do not process the image with code afterwards; just generate it and save it as ${file} in the current directory.`,
@@ -668,8 +669,8 @@ function generateOne(entry: GenEntry, options: Options, version: string, earlier
         width: entry.width, height: entry.height, anchor: entry.anchor ?? 'center',
         palette: importPalette(entry), dither: true,
       });
-      // the owner's decision of 23.10 (PR #305): every rich sprite carries the one-pixel ink edge
-      writeFileSync(outPath, entry.style === 'rich' ? applyInk(result.png, entry.width) : result.png);
+      // the owner's decision of 23.10 (PR #305): every rich sprite carries the one-pixel ink edge, but a flame (outline false) none (the owner, 21.12)
+      writeFileSync(outPath, inkEdged(entry) ? applyInk(result.png, entry.width) : result.png);
       // its normal map beside it, the same generator the kit's covered sprites carry (normals.ts), so the gallery shows the depth it will have
       writeNormalBeside(outPath, entry.width, entry.height);
       line.grid = result.grid;
@@ -688,6 +689,11 @@ function generateOne(entry: GenEntry, options: Options, version: string, earlier
 }
 
 /** The shared ramps an entry imports in: the ones it names, else every shared ramp for a sprite, none for a tile (a ground tile keeps to its own ramp, STYLE section 9). */
+/** Whether the import draws the one-pixel ink edge round the sprite: every rich sprite (23.10, PR #305) but one asked for no outline (a flame, the owner 21.12). */
+export function inkEdged(entry: Pick<GenEntry, 'style' | 'outline'>): boolean {
+  return entry.style === 'rich' && entry.outline !== false;
+}
+
 export function importRamps(entry: Pick<GenEntry, 'ramps' | 'kind'>): readonly string[] {
   if (entry.ramps !== undefined) return entry.ramps;
   return entry.kind === 'tile' ? [] : CORE_RAMPS.map((r) => r.id);
