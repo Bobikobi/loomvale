@@ -14,6 +14,7 @@ import { createServer } from 'node:http';
 import { extname, join, normalize } from 'node:path';
 import { Browser, sleep } from './cdp';
 import { SQUASH } from '../src/ring';
+import { moveExpression } from './teleport';
 
 const env = process.env;
 const dist = env.DIST!;
@@ -68,7 +69,7 @@ try {
   for (const [who, id] of PEOPLE_ALL) if (!stands[id]) console.log(`NOT STANDING: ${who} (${id}) is not an alive person of this scene`);
   PEOPLE = PEOPLE_ALL.filter(([, id]) => stands[id]);
   if (PEOPLE.length === 0) throw new Error(`nobody stands: ${JSON.stringify(stands)}`);
-  const place = async (tx: number, ty: number) => { await page.eval(`(() => { const g = __game, s = g.session; s.pos = [${tx}, ${ty}]; s.state.player.at = [${tx}, ${ty}]; g.world.bind(s); s.report(s.pos, false, 'walk'); return 1; })()`); };
+  const place = async (tx: number, ty: number) => { await page.eval(moveExpression(tx, ty)); await page.eval(`(() => { const s = __game.session; s.report(s.pos, false, 'walk'); return 1; })()`); };
   await place(stands[PEOPLE[0]![1]]![0] + 8, stands[PEOPLE[0]![1]]![1] + 8);
   const busy = `(() => { const P = __painted; return P.alphaQueue.length + P.shadeQueue.length + P.laterQ.length + P.bandJobs.size + [P.alphaJob, P.standingJob, P.standingStale, P.windJob, P.coverJob, P.fogNoiseJob].filter(Boolean).length; })()`;
   for (let k = 0; k < 40; k++) { await frames(10); const b = await page.eval<number>(busy); if (b === 0 && k > 3) break; }
