@@ -55,6 +55,8 @@ import {
   WEAR_SLOTS,
   type WearSlot,
   attrAt,
+  bagCapacity,
+  bagUsed,
   placeRoom,
   packDrops,
   unplacedWith,
@@ -355,6 +357,14 @@ const TOO_HEAVY = 'Too heavy to carry more. Lighten the load first.';
 
 function refuse(message: string): never {
   throw new Refusal(message);
+}
+
+/** The refusal of a thing the bag has no place for: full only when no cell is free; with cells free, the thing is the one that does not fit (a log takes 2 by 4). */
+function refuseRoom({ b, s }: Ctx, items: readonly string[]): never {
+  if (bagUsed(b, s) >= bagCapacity(b, s)) refuse('Your bag is full.');
+  const name = new Set(items).size === 1 ? (b.items[items[0]!]?.name ?? items[0]!) : undefined;
+  if (name === undefined) refuse('No room for what is here.');
+  refuse(`No room for ${name.includes("'s ") ? name : `the ${name.charAt(0).toLowerCase()}${name.slice(1)}`}.`);
 }
 
 const walkableCache = new WeakMap<Bundle, ReturnType<typeof makeWalkable>>();
@@ -787,7 +797,7 @@ function gather(ctx: Ctx, nodeId: string, at: Tile): void {
   const tool = r.tool ? requireTool(ctx, r.tool) : undefined;
   // a mined node takes bare hands, and a pick or a hammer in the bag breaks it faster (the best one; it wears as any tool)
   const helper = !r.tool && r.work === 'mine' ? bestTool(ctx, MINE_TOOLS) : undefined;
-  if (placeRoom(b, s, r.output) < 1) refuse('Your bag is full.');
+  if (placeRoom(b, s, r.output) < 1) refuseRoom(ctx, [r.output]);
   if (weightRoom(b, s, r.output) < 1) refuse(TOO_HEAVY);
 
   const toolBonus = tool ? 150 * (toolTier(ctx, tool) - 1) : helper ? 150 * toolTier(ctx, helper) : 0;
@@ -836,7 +846,7 @@ function dig(ctx: Ctx, spotId: string, at: Tile): void {
   // a find picked up by hand asks for no tool and wears none
   const tool = d.tool ? requireTool(ctx, d.tool) : undefined;
   // full means no find of this spot still fits: a stack with room left takes one more
-  if (d.finds.every((f) => placeRoom(b, s, f.item) < 1)) refuse('Your bag is full.');
+  if (d.finds.every((f) => placeRoom(b, s, f.item) < 1)) refuseRoom(ctx, d.tool ? [] : d.finds.map((f) => f.item)); // what lies buried is not named before it is dug
   if (loadWeight(b, s) >= loadMax(b, s)) refuse(TOO_HEAVY);
 
   const ms = duration(ctx, d.active_ms, speedPermille(ctx, (tool ? 150 * (toolTier(ctx, tool) - 1) : 0) + agilityBonus(ctx) + 10 * effectValue(b, s, 'dig_speed_pct')));
@@ -962,7 +972,7 @@ function search(ctx: Ctx, spotId: string, at: Tile): void {
 
 /**
  * Move one row (or, with no `row`, every row) of a searched searchable into the bag. What does not fit stays inside
- * and is told once as a full bag; with no room at all the answer is the dig's, "Your bag is full."
+ * and is told once as a full bag; with no room at all the answer is the dig's (`refuseRoom`), and with room but no strength left it is the weight's.
  */
 function takeRows(ctx: Ctx, spotId: string, row: number | undefined, at: Tile): void {
   const { b, s } = ctx;
@@ -972,7 +982,11 @@ function takeRows(ctx: Ctx, spotId: string, row: number | undefined, at: Tile): 
   if (row !== undefined && (!Number.isSafeInteger(row) || row < 0 || row >= held.rows.length)) refuse('That is not here.');
   // a row fits while its kind has a place and its weight stays under the edge, asked again after each take
   const fits = (item: string) => Math.min(placeRoom(b, s, item), weightRoom(b, s, item)) > 0;
-  if (!held.rows.some((item, i) => (row === undefined || i === row) && fits(item))) refuse('Your bag is full.');
+  const asked = held.rows.filter((_, i) => row === undefined || i === row);
+  if (!asked.some(fits)) {
+    if (asked.some((item) => placeRoom(b, s, item) > 0)) refuse(TOO_HEAVY);
+    refuseRoom(ctx, asked);
+  }
   const kept: string[] = [];
   const left: Record<string, number> = {};
   held.rows.forEach((item, i) => {
@@ -2204,11 +2218,17 @@ function takePack(ctx: Ctx, id: number, at: Tile, index?: number): void {
   if (Object.keys(pack.items).length === 0) {
     p.packs = p.packs!.filter((k) => k !== pack);
   } else if (index !== undefined && selected) {
-    if (!removed.get(selected)) refuse(heavy ? TOO_HEAVY : 'Your bag is full.');
+    if (!removed.get(selected)) {
+      if (heavy) refuse(TOO_HEAVY);
+      refuseRoom(ctx, [selected]);
+    }
     pack.drops = [...drops];
     pack.drops[index] = null;
   } else {
-    if (taken.length === 0) refuse(heavy ? TOO_HEAVY : 'Your bag is full.');
+    if (taken.length === 0) {
+      if (heavy) refuse(TOO_HEAVY);
+      refuseRoom(ctx, Object.keys(pack.items));
+    }
     pack.drops = drops.map((item) => {
       const left = item ? removed.get(item) ?? 0 : 0;
       if (!item || left === 0) return item;
@@ -2427,7 +2447,7 @@ function pickUp(ctx: Ctx, itemId: string, qty?: number): void {
   if (!pile || n < 1) refuse('There is nothing like that here.');
   // a part of a pile (DECISIONS.md, 2026-11-22: a pile is taken apart); left out, all of it as before
   if (qty !== undefined) checkQty(qty);
-  if (placeRoom(b, s, itemId) < 1) refuse('Your bag is full.');
+  if (placeRoom(b, s, itemId) < 1) refuseRoom(ctx, [itemId]);
   if (weightRoom(b, s, itemId) < 1) refuse(TOO_HEAVY);
   const kept = addItem(ctx, itemId, Math.min(n, qty ?? n), false, false);
   if (b.params.liftables[itemId]?.class === 'hand') unloan(p, key, itemId, kept);
@@ -2468,7 +2488,7 @@ function lift(ctx: Ctx, kind: string, qty = 1): void {
   } else {
     const places = placeRoom(b, s, kind);
     const room = weightRoom(b, s, kind);
-    if (places < 1) refuse('Your bag is full.');
+    if (places < 1) refuseRoom(ctx, [kind]);
     if (room < 1) refuse(TOO_HEAVY);
     lifted = Math.min(qty, total, places, room);
     const fromLying = Math.min(lifted, lying);
@@ -2580,7 +2600,7 @@ function dress(ctx: Ctx, carcassId: number, at: Tile): void {
   const hunt = huntOf(b, c.kind);
   const goods = carcassGoods(b, c, awakeHuntTick(s));
   if (!hunt || goods.length === 0) refuse('Nothing is left of it.');
-  if (goods.every((g) => placeRoom(b, s, g.item) < 1)) refuse('Your bag is full.');
+  if (goods.every((g) => placeRoom(b, s, g.item) < 1)) refuseRoom(ctx, goods.map((g) => g.item));
   if (loadWeight(b, s) >= loadMax(b, s)) refuse(TOO_HEAVY);
   const ms = duration(ctx, dressPartMs(b.params), speedPermille(ctx, 0));
   const done = (c.dressed ?? 0) + 1;
