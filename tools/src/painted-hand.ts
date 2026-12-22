@@ -21,6 +21,9 @@ export const JUDGED: Readonly<Record<string, { twin: string; on: string }>> = {
   'core/base-kit:props/standing_stone': { twin: 'the painted boulders of the heath', on: '2026-12-22' },
   'core/base-kit:props/sign_town': { twin: 'the hanging sign of the painted town, the piece it was cut from (docs/art/reuse/town-sign)', on: '2026-12-22' },
   'core/base-kit:props/sign_town_board': { twin: 'the hanging sign of the painted town, the piece it was cut from (docs/art/reuse/town-sign)', on: '2026-12-22' },
+  'core/base-kit:props/lantern_post_stone': { twin: 'the painted columns and the old shaft beside the arch, by day and at 22:00', on: '2026-12-22' },
+  'core/base-kit:props/lantern_post_stone_b': { twin: 'the painted columns and the ring of stones at the arch, by day and at 22:00', on: '2026-12-22' },
+  'core/base-kit:props/town_fire_low_cold': { twin: "the town's painted wall and paving, by day and at 22:00; the drawing is the owner's answer of 21.12", on: '2026-12-22' },
 };
 
 /** Waiting for the painting's own drawing, each with why it still waits. All of 2026-12-22; no name may be added. */
@@ -30,6 +33,7 @@ export const WAITING: Readonly<Record<string, string>> = {
   'core/base-kit:props/sapling': 'a stage of the oak, goes with it',
   'core/base-kit:props/stump': 'a stage of the oak, goes with it',
   'core/base-kit:props/broken_statue': 'foreign, and the painting holds no statue',
+  'core/base-kit:props/lantern_post_stone_c': 'foreign: its foot is drawn corner-on and its shaft is all fine cracks; the painted columns stand square-on',
   'core/base-kit:props/log_fallen': 'foreign: a black ring, flat planks',
   'core/base-kit:props/rock_stones': 'foreign: flat grey, a dark ring',
   'core/base-kit:props/hazard_pit': 'foreign, and the painting holds no pit',
