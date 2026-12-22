@@ -16,7 +16,7 @@ import { lampPoint, lampsOf, selfLit } from '../src/kitart';
 import { maskBits } from '../src/normal-maps';
 
 /** The camp fire's three frames, the lamp post, and the three races' torch flames (human 14, elf 13, skeleton 18: the flame a held torch shows, its own mask beside it; track #1204). */
-const LIT = ['props/campfire_lit', 'props/campfire_lit_b', 'props/campfire_lit_c', 'props/lantern_post', 'props/torch_flame_13', 'props/torch_flame_14', 'props/torch_flame_18'];
+const LIT = ['props/campfire_lit', 'props/campfire_lit_b', 'props/campfire_lit_c', 'props/flame_licking_a', 'props/flame_licking_b', 'props/flame_licking_c', 'props/lantern_post', 'props/torch_flame_13', 'props/torch_flame_14', 'props/torch_flame_18', 'props/town_fire_low_base'];
 const ref = (name: string) => `core/base-kit:${name}`;
 /** The core kit's own: a creator's kit may add lamps and masks of its own, which `pnpm check` holds to the same rules. */
 const core = (r: string) => r.startsWith('core/base-kit:');
@@ -34,7 +34,7 @@ beforeAll(() => {
 });
 
 describe('the emissive masks', () => {
-  test('the camp fire\'s three frames, the lamp post and the three torch flames have one', () => {
+  test('the camp fire\'s three frames, the lamp post, the torch flames and the town fire\'s base and flames have one', () => {
     expect(masked.filter((m) => m.kit === 'core/base-kit').map((m) => m.name).sort()).toEqual(LIT);
   });
 

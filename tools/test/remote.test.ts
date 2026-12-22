@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { COULD_NOT_RUN, freeSlot, isRemoteRun, jobId, parseArgs, refusal, repoOf, SLOTS, verdict } from '../src/remote/cli';
+import { COULD_NOT_RUN, freeSlot, isRemoteRun, jobId, parseArgs, queueLine, refusal, repoOf, SLOTS, verdict } from '../src/remote/cli';
 import { commandsFor, exitOf, type Result, type StepResult } from '../src/remote/runner';
 import { withWorkers } from '../src/test-changed';
 
@@ -157,5 +157,12 @@ describe('the workflow', () => {
     const id = jobId('feat/Big_thing (2)', new Date('2026-12-22T00:40:36Z'), 'a1b2');
     expect(id).toBe('feat-Big_thing-2--20261222T004036-a1b2');
     expect(new RegExp(pattern).exec(`run/10/${id}`)?.[1]).toBe('20261222T004036');
+  });
+});
+
+describe('how full GitHub is', () => {
+  it('says how many runs wait, and never stops a job when it cannot', () => {
+    expect(queueLine((s) => (s === 'queued' ? 18 : 9))).toBe('GitHub now: 18 runs wait for a machine, 9 are under way');
+    expect(queueLine(() => { throw new Error('gh: no route'); })).toBe('GitHub now: the queue could not be read');
   });
 });
