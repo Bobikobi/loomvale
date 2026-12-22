@@ -1,11 +1,12 @@
 /**
  * "No twin in sight" (docs/STANDARDS.md): one recognisable thing never stands twice within a screen's diagonal at the game's zoom.
- * The count is the same drawing with the same facing, as an unordered pair, over the natural things the kit draws (trees, bushes, rocks,
+ * The count is the same drawing (the one each place wears, nodedrawing.ts `drawingAt`) with the same facing, as an unordered pair, over the natural things the kit draws (trees, bushes, rocks,
  * logs, mushrooms), measured in tiles on the map's own placements. It is a warning (`!`): the kit holds one drawing of most kinds, so the
  * rule is broken until a second drawing of each exists. The numbers match the count taken by hand on the painted valley (PR #1152):
  * within 3 tiles, within 6 tiles and within the diagonal.
  */
 import type { Bundle } from '@game/kernel';
+import { drawingAt, familyOf } from '../../game/src/nodedrawing';
 import { mirroredAt } from '../../game/src/plantlook';
 import type { Issue } from './load';
 
@@ -13,7 +14,7 @@ import type { Issue } from './load';
 export const TWIN_DIAGONAL = 11.5;
 export const TWIN_RINGS = [3, 6, TWIN_DIAGONAL] as const;
 
-/** The kit's natural things, by the last part of the sprite ref. */
+/** The kit's natural things, by the last part of the sprite ref; a node's further drawing (`sprite_more`) counts by its first one's name. */
 export const NATURAL = new Set([
   'tree_oak', 'young_tree', 'sapling', 'stump', 'dead_tree',
   'bush_berry', 'bush_berry_b', 'bush_berry_c', 'bush_empty',
@@ -21,19 +22,18 @@ export const NATURAL = new Set([
   'mushroom_patch', 'mushrooms_small', 'glow_mushrooms',
 ]);
 
-export interface Placed { name: string; x: number; y: number }
+/** `name` says what the thing is (its node family's name), `drawing` the picture it wears: the two are one for a thing with a single drawing. */
+export interface Placed { name: string; drawing: string; x: number; y: number }
 
 export function placedNatural(b: Bundle): Placed[] {
   const out: Placed[] = [];
   const add = (ref: string | undefined, x: number, y: number) => {
-    const name = ref?.split('/').pop();
-    if (name !== undefined && NATURAL.has(name)) out.push({ name, x, y });
+    if (ref === undefined) return;
+    const name = familyOf(b, ref).split('/').pop()!;
+    if (NATURAL.has(name)) out.push({ name, drawing: ref, x, y });
   };
   for (const p of b.map.props) add(p.sprite, p.x, p.y);
-  for (const inst of Object.values(b.instances)) {
-    if (inst.kind !== 'resource') continue;
-    add(b.resources[inst.source]?.sprite, inst.x, inst.y);
-  }
+  for (const [id, inst] of Object.entries(b.instances)) add(drawingAt(b, id), inst.x, inst.y);
   return out;
 }
 
@@ -45,7 +45,7 @@ export function twinCount(things: Placed[]): { total: number; rings: number[]; b
     for (let j = i + 1; j < things.length; j++) {
       const a = things[i]!;
       const c = things[j]!;
-      if (a.name !== c.name || mirroredAt(a.name, a.x, a.y) !== mirroredAt(c.name, c.x, c.y)) continue;
+      if (a.drawing !== c.drawing || mirroredAt(a.name, a.x, a.y) !== mirroredAt(c.name, c.x, c.y)) continue;
       const d = Math.hypot(a.x - c.x, a.y - c.y);
       TWIN_RINGS.forEach((r, k) => {
         if (d <= r) rings[k]!++;
