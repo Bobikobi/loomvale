@@ -85,7 +85,8 @@ export function facings(a: Pick<Assembled, 'kits'>): { kitId: string; name: stri
       try { return headOf(readPng(join(kit.dir, s.file)), s.w, s.h); } catch { return undefined; } // a missing or unreadable picture is checkKits' to report
     } })));
   const standing = new Map<string, Float64Array>();
-  for (const s of all) if (s.clip.verb === STANDING && !standing.has(s.clip.race)) { const h = s.head(); if (h) standing.set(s.clip.race, h); }
+  // the core's own standing figure first: another kit's clip of the same race is judged by it, never the other way round
+  for (const s of [...all].sort((p, q) => Number(q.kitId.startsWith('core/')) - Number(p.kitId.startsWith('core/')))) if (s.clip.verb === STANDING && !standing.has(s.clip.race)) { const h = s.head(); if (h) standing.set(s.clip.race, h); }
   return all.flatMap((s) => {
     const ref = standing.get(s.clip.race);
     if (!ref || COVERED.has(s.clip.verb)) return [];
@@ -98,7 +99,7 @@ export function checkFacing(a: Pick<Assembled, 'kits'>): Issue[] {
   return facings(a).filter((f) => f.ratio >= 1).map((f) => ({
     file: `content/kit/${f.kitId}/${f.file}`,
     where: `art.facing.${f.kitId}:${f.name}`,
-    message: `a left sheet must face left, and this head lies nearer to the mirror of the race's standing one (${f.ratio.toFixed(2)}, must be under 1): the person would move backwards. Mirror each cell in place, set the anchor to w - 1 - x, and run "pnpm kit:normals".`,
+    message: `a left sheet must face left, and this head lies nearer to the mirror of the race's standing one (${f.ratio.toFixed(2)}, must be under 1): the person would move backwards. Look at it beside the standing sheet; if it faces right, mirror each cell in place, mirror the clip's points with it (anchor, hand and head to w - 1 - x, root_dx to its negative), and run "pnpm kit:normals".`,
     level: 'error',
   }));
 }

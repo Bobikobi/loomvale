@@ -30,9 +30,9 @@ describe('the way a left sheet faces', () => {
     for (const f of all) {
       const kit = assembled.kits[f.kitId]!;
       const s = kit.sprites[f.name]!;
-      const ref = all.find((g) => g.name === `${f.name.split('_')[0]}_hit_left`)!;
-      const r = kit.sprites[ref.name]!;
-      const ratio = facingRatio(headOf(turned(join(kit.dir, s.file), s.w, s.h), s.w, s.h)!, headOf(readPng(join(kit.dir, r.file)), r.w, r.h)!);
+      const core = assembled.kits['core/base-kit']!;
+      const r = Object.values(core.sprites).find((g) => g.clip?.view === 'left' && g.clip.verb === 'hit' && g.clip.race === s.clip!.race)!;
+      const ratio = facingRatio(headOf(turned(join(kit.dir, s.file), s.w, s.h), s.w, s.h)!, headOf(readPng(join(core.dir, r.file)), r.w, r.h)!);
       if (ratio < 1) kept.push(`${f.name} ${ratio.toFixed(2)}`);
     }
     expect(kept).toEqual([]);
