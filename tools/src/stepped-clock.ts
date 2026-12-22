@@ -12,8 +12,11 @@ export { RANDOM_SEED, SEEDED_RANDOM, FROZEN_CLOCK } from './pixel-compare';
 /** The frame step of the stepped clock, ms of game time. */
 export const STEP_MS = 1000 / 60;
 
-/** The `hold=` levers of the painted page that stop a layer that moves on its own (wind, water, the air's specks, the fog's clock, the cloud shade); the day's clock is held after the setup. */
-export const MOVING_HOLDS: readonly string[] = ['wind', 'water', 'air', 'fog', 'cloud'];
+/**
+ * The `hold=` levers of the painted page that stop a layer that moves on its own (wind, water, the fog's clock, the cloud shade); the day's clock is held after the setup.
+ * `air` is not one of them: it takes the rain, the fireflies and the specks away whole, and their counts repeat with them running (22.12: town rain 553 and 553 draws, camp night 441 and 441).
+ */
+export const MOVING_HOLDS: readonly string[] = ['wind', 'water', 'fog', 'cloud'];
 
 /** What the page's queues still hold (workers, uploads, the lazy pictures): 0 when it has settled. */
 export const BUSY = `(() => { const P = window.__painted; return P.alphaQueue.length + P.shadeQueue.length + P.laterQ.length + P.bandJobs.size + [P.alphaJob, P.standingJob, P.standingStale, P.windJob, P.coverJob, P.fogNoiseJob].filter(Boolean).length; })()`;

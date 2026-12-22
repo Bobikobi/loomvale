@@ -49,7 +49,8 @@ Also:
   - mains or battery written into the record
 
   Anything else is an indication, not proof.
-- **A held layer must draw what play draws.** A `hold=` lever that only stops a layer (the wind) keeps the layer's cull, and whoever quotes a count names the layers its levers hide (the counter gate: the rain, the fireflies and the specks under `air`, the crowns' sun flecks under `wind`). Until 22.12 a held wind drew every bush mesh of the valley, about 100 draws a frame that no player had (#1767).
+- **A held layer must draw what play draws.** A `hold=` lever that only stops a layer (the wind) keeps the layer's cull, and whoever quotes a count names the layers its levers hide (the counter gate: the crowns' sun flecks under `wind`). Until 22.12 a held wind drew every bush mesh of the valley, 6 to 14 draws a frame that no player had (#1767).
+- **A rise in a count is a cause to find, not a price to note.** The bush meshes' 93 draws were first written down as the meshes' own cost, then as the gate's fault. One frame's draw list, with and without them, showed 324 strips of the walls that the meshes had asked for (#1767).
 - **`frame:gate` includes the night camp scene,** the slowest one, beside the noon town.
 - **Pixel-equal at night needs the deterministic render mode.** A claim that a change draws the same picture at night counts only once `pixel:compare --control` reads 0 there.
 
