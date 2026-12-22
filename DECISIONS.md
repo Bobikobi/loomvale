@@ -7326,6 +7326,11 @@ The owner approved exact-tile contact on 07.12 at 14:3x. A report settles time i
 - **Tried:** her 12-cell `human_jog_left`, redrawn from a pose rig. Gate (g) passed 7/7: it measures foot slip, not where the feet are. The owner saw the clip: "the legs are forward, it looks funny".
 - **Result (feet against the hip, share of body height):** new 0.33 ahead, 0.16 behind, no cell with a clear push-off, cells 1, 2, 7, 8 both feet ahead; shipped human jog 0.16 ahead, 0.22 behind. The elf's new jog cells (not installed) read 0.30 and 0.15.
 - **Why (proven):** the redraw is faithful (the rig itself reads 0.32 / 0.16); `rig2.py` plants the ankle symmetric about the hip and the toe reaches forward. **Retry when:** a pose rig whose stance comes from Jog_Fwd_Loop itself, or a Flow video take of her, passes `tools/src/side-reach-check.ts` (the rig round goes first, manager 20.12). Model: Claude Sonnet 5.5.
+
+## 2026-12-20 ⏸ A burning fire answers wind, rain and a fed log (campfire-alive b/c)
+- Trial. Wind leans the exposed flame, including the painted hearth's low tongue, and carries the smoke. Rain lowers the tongue and turns the painted puffs to steam. A log added to a lit fire raises the exposed flame and brightens smoke and embers within their opacity limit. The painted night's full and steady loop keeps its fixed cover cut and the pool keeps its existing inputs. On return from a room or window, the fire starts from the current weather with the previous flare cleared.
+- **Retry when:** the owner judges the paired `hold=nofireanswer` clip. Height, lean, flare and rain suppression are proposals. Model: GPT-6.2-Sol (high).
+- Tree: none: feedback for existing fires and feeding, with no progression change.
 ## 2026-12-20 ✅ The standing stone stays at 60 rows (the owner, #1566, #1575)
 - **Chosen:** 60 rows. The owner picked it on 20.12.2026 from 75, 60 and 40, shown at 1:1 in the same window round her and the stone (`final5/height-75-60-40.png`, screen heights 364, 291 and 194 px).
 - **Why:** the owner's pick; no other reason was recorded.
@@ -7352,6 +7357,11 @@ The owner approved exact-tile contact on 07.12 at 14:3x. A report settles time i
 - **Result:** skipWrong 0 at both scenes (exact). Town noon: 1745 squares drawn of the 1745 the boxes draw (0% fewer). Camp night: 659 of 715 (7.8% fewer). The bar was 30% at town noon.
 - **Why (proven at noon):** noon shadows are short, so the blur's reach already covers their whole box. A low sun, where a box is long and mostly empty, was not measured.
 - **Retry when:** a scene at a low sun (morning or evening) shows the squares falling by 30% or more. Model: Opus 5.5. Link: #1600, tag attempt/2026-12-cast-cells.
+## 2026-12-21 ✅ The camp fire's answer to wind, rain and a fed log moves to a transform on the fixed cut (corrects the 2026-12-20 ⏸ entry; #1592, track #1593)
+- **Chosen:** the night copy's cut stays keyed to the unanswered frame (`game/src/flame-over.ts`); the answer is a GPU scale and a bend, no recut, no upload. The frame splits at the log line: the flame answers, the logs keep held size. A lean is ten level bands of the flame, moved by whole flame pixels and none at the logs (`flame-bend.ts`): a turn lifted the foot off the wood (look lead, 22.12).
+- **First trial, OPEN (six clips, then the owner):** fed log +60% tall, +25% wide; wind tip reach height x sin 0.42 (0.30 about the foot reached 40 px); rain -38% tall, -12% wide, plus a hiss; breath +-4% at 0.8 Hz.
+- **Out of this round:** tearing tips; `campfire.png` (its loose lick waits for #1636).
+- **Retry when:** a number reads too strong or weak. Model: Sonnet 5.5 (high). Link: #1592, #1593 · Tree: none: feedback on existing fires.
 ## 2026-12-21 ✅ A street lamp's and a lit window's pool keep their own hours and never light the ground past its noon light (track #1204, #1609)
 - **Chosen:** the owner's bar of 20.12, "the ground under a street lamp does not pass its noon brightness" (light.ts `poolGain` `top`, `noonBound`; light.test.ts:449), held by the manager's ruling of 21.12. Lamp, window and fire lay their pool by their own gate (`lightDepth`, `poolAt`).
 - **Measured (default tier, 1:1):** the lamp's core light at 20:00 and 22:00 is 0.97 / 0.82 / 0.80 of the ground's noon light. The patch under the lamp reads +12.9% luma at 20:00 against develop (half a pool there); 22:00 is unchanged.
@@ -7433,6 +7443,17 @@ The desk in Maru's room is a searchable with `place: { home: "<npc id>" }` inste
 The map on the wall of Maru's room opens to a line. The line is data on `npc.home.note` (the same meaning as a map prop's `note`, schema `Text`), so no code names the map and a later picture can reuse the field. The build refuses a note past 80 characters (one box, G14); the schema keeps the shared 240, so the 80 lives in the build only. Split from the pictures' pull request because `schema/src/index.ts` is a shared file (AGENTS.md: its own small pull request first, the manager's ruling). Nothing reads the field yet; the room that shows it lands with the map.
 **Retry when:** a home needs several lines (one per piece): then a list keyed by piece, not more fields. Model: claude-sonnet-5-5. Link: this pull request.
 
+## 2026-12-22 ✅ A home may hold a bed: `sleep` is a kernel action of the sleeper's own night (public #1521, PR 3a)
+
+`home.bed` (optional) makes a house a place to sleep; Maru's cellar lands on it later.
+`sleep` is taken from the door's step while `home.when` holds (the key), from 19:00 to dawn, on safe ground: health full, `busyUntil` the next 05:00 (G16, G32), kernel 0.56.0.
+The night is the sleeper's own: the step writes only their health, busy time and hunt clock (paused by the night: a catch or snare does not spoil, G28); fires burn on (G48).
+The server moves only that player's clock anchor by the night. `asleepUntil` refuses every action before dawn, so a night is begun once and its allowance spent once (the security review's two findings).
+**Retry when:** the world's hour is the server's clock (PRESENCE section 0): then `until` is waited for, not jumped to. Model: claude-sonnet-5-5. Link: this pull request.
+## 2026-12-22 ❌ The player's walk is closed from Flow: 10 brisk takes on the new figures, none inside the bars, and the step is too short (track #62)
+- **Tried:** 10 brisk-walk takes (woman left x3, front x2; elf left x2, front; skeleton left, front), four quick steps a second asked in the prompt, from the owner's new figure sheets.
+- **Result:** cycles 0.58-1.46 s, head travel 0.031-0.041 H, below the bar in every take; with the 21.12 takes, 24 walk takes in two days miss. The feet of NF22 were not measured; the reason is the 21.12 number: a planted foot sweeps 0.15-0.21 H a step where 0.6 is needed, and dropped frames change the time, never the step. One finding: NF22TWL3, 26 frames cut to 12 poses at 0.5 s, reads as a continuous walk by eye.
+- **Retry when:** a test take shows a planted foot sweeping at least 0.5 H a step (the 21.12 entry). Model: Sonnet 5.5. Link: drafts NF22TWL1 to NF22SKTWF1.
 ## 2026-12-22 ⏸ The charter's "sampled audio is not part of the valley" is superseded: the owner's sampled score ships
 
 VALLEY_CHARTER section 6 (G7, the manager, 28.11) made the synth the only source. It contradicted the owner's older, higher pick of 30.10: real instruments by default.
@@ -7464,6 +7485,12 @@ The quest-designer, the story-keeper and the player eye had no word for "I could
 **Chosen:** the draft's gate reports as "Draft - check, test and build (not played)". The required name first appears on a head from a full run, so the light green can never land, not even in the moment after the draft is lifted.
 **Not chosen:** the same name with a red or neutral result: every draft would look broken, and GitHub counts neutral and skipped as passed. The type `labeled` in ci.yml: every label would cancel and restart the run.
 **Retry when:** runs still wait with no draft among them: then fewer or shorter browser groups. Model: claude-opus-5-6. Link: docs/team/PLATFORM.md 9.2.
+## 2026-12-22 ✅ The figure's edge is the dark line by day on dark ground too: the switch to a pale rim at a lightness of 0.3 is gone
+- **Tried:** a pale rim where the ground under her feet read under 0.3 (#1033). Walking past tile 16,10 the line jumped to white for a few steps.
+- **Result:** of 799 tiles a body can stand on 103 were pale, and 149 of 1339 neighbour pairs switched; now none. The largest step between neighbours falls from 0.61 to 0.12 in lightness.
+- **Cost:** on the darkest tile (12,20, ground 0.18) the line stands 0.14 off the ground, the pale rim stood 0.45. A lighter dark there is OPEN, for the look lead.
+- **Why:** the owner's pick of 07.12 shows a dark line at noon (the manager's ruling, 22.12). The townspeople wear the same edge, so theirs changes too.
+- **Retry when:** the look lead or the owner finds her lost on dark ground. Model: Claude Opus 5.6. PR #1690.
 ## 2026-12-22 ✅ A swimmer keeps to the water the painting draws, not to the map's water tiles (public #1660)
 
 **Seen:** a trout half over the sand. The map calls a river tile water from bank to bank; the painted river is about one tile wide north of the lake.
@@ -7491,3 +7518,24 @@ The cottage room draws a writing desk and a wall map only where the character's 
 - **Store:** the well's pixels are cleared in tile 0-0 and the plate's own cobbles laid where its grass oval was; nothing drawn. New files beside the old; restore by reverting `valley-v1.json`.
 - **Fire:** `core/town-fire` at map (17,3); `FIRE_LOOKS` (game/src/fires.ts) gives a piece its coal bed, flame frames and offsets.
 - **Not here:** a 3D model of the basket. **Retry when:** a second fire piece needs the table: move it to content. Model: Sonnet 5.6.
+## 2026-12-22 ✅ The ground wets patch by patch and dries the same way: the pure rule (the owner, 07.12)
+
+`game/src/wet-core.ts` gives each half-tile patch a wetness and a puddle level, 0 to 255 in 15 steps. Nothing draws it yet.
+- **How:** a patch is a tank; its start, spare and drying speed are separate draws from its place, so the drying order is not the wetting order. Puddles stand on stone and earth only.
+- **Nothing is stored:** the state comes from the unbroken run of rain days, since a dry day empties everything (569 s at most). ❌ Not taken: a value stepped each frame, which a reload or a clock jump would change.
+- **Result:** in full rain stone is half wet at 34 s, grass at 162 s; a full or dry screen costs no work.
+- **Retry when:** the owner judges the pace on a clip, or rain starts and stops inside a day. Model: Claude Opus 5.6.
+
+## 2026-12-22 ✅ No set tree of the valley's woods stands within 5 tiles of its own copy (amends 2026-12-06, the valley's woods)
+**Why:** the owner's rule of 07.12, no recognisable object twice close together; the manager set 5 tiles, half the view.
+**What:** `docs/art/reuse/painted-woods/apart.py` gives 14 of the 21 places another whole tree of the plate, at the height the place had. No tree moves, nothing is drawn.
+**Result:** pairs within 5 tiles 13 -> 0; within 11.5 tiles 24 -> 24, out of reach by swapping (all 21 stand that near, about 15 whole trees to cut from). `game/test/painted-woods.test.ts` holds it between set trees. Open: whether the wood still reads as rich, with several yellow-green crowns now greener.
+**Retry when:** the far pairs are seen as twins on the live site: new drawings or fewer trees.
+**Model:** Opus 5.6, lane twins. **Link:** public #1703.
+
+## 2026-12-22 ❌ The cover's shade drawn as rectangles of itself is not landed: taking the whole shade away saves nothing that can be measured (track #1204, S2)
+- **Tried:** the woods' dappled shade is one image the size of the land, blended over the ground; #1605 drew only the 11.5% of it where shade can lie. Same picture by construction, tests green.
+- **Result:** its own bar was 1 Mcycle a frame in one scene, the runs apart. The quiet run of 21.12 00:45 (load 2.2, 3 + 3 runs a scene) took the shade away whole, the most this could save: 0.32 at the meadow (base spread 0.80), -0.05 at the town at noon (spread 0.58).
+- **Why:** measured. The deep woods and a phone's GPU were not.
+- **Retry when:** `hold=nocovershade` saves 1 Mcycle or more, outside the base's spread, in a scene in the woods or on a phone.
+- Model: claude-opus-5-6. Link: #1605, tag `attempt/2026-12-cover-rects`.

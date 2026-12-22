@@ -40,6 +40,20 @@ Rules that hold for every route:
   the API and its structured answer landed in the gallery as a readable error); its first picture
   waits: no Gemini billing now (DECISIONS 2026-10-22, decision 7).
 
+## What a drawer cannot hold
+
+An order in words alone for one of these has failed on every drawer tried so far. Each row says what to hand over instead. The last two columns
+are read by the manager's check of a brief (a warning, never a refusal): an order to draw that holds a phrase of "Asked by" and none of "Held by"
+gets the row printed. A row goes out when a test take holds the thing, with the entry that shows it.
+
+| The ask | What came back (DECISIONS.md) | Hand over instead | Asked by | Held by |
+|---|---|---|---|---|
+| A view angle, in words | 37 draws on three drawers, four kinds of wording, none on 30 or 50 degrees (2026-12-07, three entries). Words give about three heights: level, high, straight down | a plain solid of the object rendered at the angle, to paint over (on trial since 2026-12-22); then measure with `pnpm valley:angles --measure` | `eye level`, `in profile`, `camera raised`, `camera higher`, `camera is higher`, `camera fairly high`, `camera very high`, `steeply down`, `degrees above` | `rendered at`, `render at`, `rendered by us`, `grey solid`, `known geometry` |
+| A side walk, run or sneak whose feet carry the body, by a video model or a frame grid | the figure walks on the spot, too slow: the planted foot moves 1.4 to 3.5 px a pose where 5.9 are needed (2026-12-15, three entries; 2026-12-21, two). Her slow walk seen from the front and the back did pass (19.12) | a library clip on the 3D body (`pnpm anim`), the drawing laid over it | `side walk`, `side run`, `walk-left`, `run-left`, `side views`, `sneak`, `slow walk` | `library clip`, `pnpm anim`, `mocap`, `3d doll`, `rigged`, `quaternius` |
+| The same clothes on every frame, one frame at a time | 30 of 45 frames dressed after two tries, about 59 generations (2026-11-21) | the whole clip drawn again with the dressed figure as the reference: 45 of 45 for 12 generations | `edit per frame`, `each frame dressed`, `dress each frame`, `dress the frames`, `frame by frame` | `whole clip`, `clip's own redraw` |
+| A smaller or larger head, the face kept | 7% smaller where 15% was asked, and another face without the beard (2026-12-16) | an inpaint of the head alone over the figure's own body (not tried yet) | `smaller head`, `larger head`, `bigger head`, `shrink the head`, `head smaller` | `inpaint`, `mask of the head` |
+| A picture continued past its edge, or a join painted over | the given band is kept and the rest invented: paving, a wall bar, a sand blob; 7 of 24 joins refused (2026-12-01) | every repaint judged against the version before it, by the check that refuses an invented blob or a hard straight edge | `repaint the join`, `join repaint`, `continue the picture`, `continue it toward`, `paint past the edge` | `against the version before`, `refused when it invents` |
+
 ## Prompts for a Stable Diffusion route: the 77-token window
 
 A Stable Diffusion text encoder (CLIP) reads 77 tokens, start and end marks included, and **cuts the
