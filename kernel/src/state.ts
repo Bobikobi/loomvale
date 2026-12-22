@@ -732,6 +732,15 @@ export function packDrops(pack: Pack): readonly (string | null)[] {
   return pack.drops ?? Object.keys(pack.items).sort().flatMap((item) => Array<string>(pack.items[item]!).fill(item));
 }
 
+/**
+ * Two counts of uses taken from tools of one kind become one, since a kind keeps one count: they add up, and when they make a whole
+ * tool's `uses` one unit is used up (`spent`). No use is given back and none is lost.
+ */
+export function mergeWear(uses: number, a: number, b: number): { wear: number; spent: boolean } {
+  const total = a + b;
+  return total >= uses ? { wear: total - uses, spent: true } : { wear: total, spent: false };
+}
+
 /** The key of a tile in `player.ground`. */
 export function groundKey(at: readonly [number, number]): string {
   return `${at[0]},${at[1]}`;

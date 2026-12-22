@@ -12,7 +12,7 @@ import { anchorId } from './wild/den';
 import { relocationOf } from './relocate';
 import { inRect, placeName } from './world';
 import { scaleLayout } from './grid';
-import { FLAME_TOUCH_KERNEL, KERNEL_VERSION, SMALL_CELLS_KERNEL, fitWorn, groundKey, kernelBefore, mapFrame, migrateStoneState, type HuntStock, type State } from './state';
+import { FLAME_TOUCH_KERNEL, KERNEL_VERSION, SMALL_CELLS_KERNEL, fitWorn, groundKey, kernelBefore, mapFrame, mergeWear, migrateStoneState, type HuntStock, type State } from './state';
 import { startRecipes } from './step';
 
 /**
@@ -64,6 +64,13 @@ export function adaptState(bundle: Bundle, saved: State): State | undefined {
     }
     p.packs = p.packs.filter((pack) => Object.keys(pack.items).length > 0);
     if (p.packs.length === 0) delete p.packs;
+  }
+  // a tool whose uses the content lowered under what is already taken has one use left, wherever it lies: never a count past its end
+  for (const book of [p.wear, ...Object.values(p.groundWear ?? {}), ...(p.packs ?? []).map((pack) => pack.wear ?? {})]) {
+    for (const item of Object.keys(book)) {
+      const uses = bundle.items[item]?.tool?.uses;
+      if (uses !== undefined && book[item]! >= uses) book[item] = uses - 1;
+    }
   }
   p.made = keepKeys(p.made, bundle.recipes);
   p.quests = keepKeys(p.quests, bundle.quests);
@@ -289,8 +296,18 @@ function moveTiles(bundle: Bundle, state: State): void {
     if (p.groundWear) {
       const worn: Record<string, Record<string, number>> = {};
       for (const [key, items] of Object.entries(p.groundWear)) {
-        const target = (worn[groundKey(shift(key.split(',').map(Number) as [number, number]))] ??= {});
-        for (const [item, uses] of Object.entries(items)) target[item] = Math.max(target[item] ?? 0, uses);
+        const key2 = groundKey(shift(key.split(',').map(Number) as [number, number]));
+        const target = (worn[key2] ??= {});
+        for (const [item, spent] of Object.entries(items)) {
+          const uses = bundle.items[item]?.tool?.uses;
+          if (uses === undefined) continue;
+          // two worn tools the map brought to one tile: their uses join as they do in the bag
+          const joined = mergeWear(uses, target[item] ?? 0, spent);
+          if (joined.spent) dropped[key2]![item]! -= 1;
+          if (joined.wear > 0) target[item] = joined.wear;
+          else delete target[item];
+        }
+        if (Object.keys(target).length === 0) delete worn[key2];
       }
       p.groundWear = worn;
     }

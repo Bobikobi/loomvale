@@ -63,6 +63,7 @@ import {
   bagGrid,
   itemSize,
   groundKey,
+  mergeWear,
   burnsAsWood,
   campBuilt,
   effectValue,
@@ -2445,19 +2446,16 @@ function usesLeaving(p: State['player'], itemId: string, qty: number): number {
   return qty === p.bag[itemId] ? (p.wear[itemId] ?? 0) : 0;
 }
 
-/**
- * A worn tool joins others of its kind, one of which may be worn too: one count of uses taken is kept for a kind, so the two add up,
- * and when they make a whole tool's uses one unit is used up (`spend`). No use is given back and none is lost.
- */
+/** A worn tool joins others of its kind, one of which may be worn too (`mergeWear`); `spend` takes the unit used up. */
 function joinWear(ctx: Ctx, book: Record<string, number>, itemId: string, spent: number, spend: () => void): void {
   const uses = ctx.b.items[itemId]?.tool?.uses;
   if (uses === undefined) return;
-  const total = (book[itemId] ?? 0) + spent;
-  if (total >= uses) {
+  const joined = mergeWear(uses, book[itemId] ?? 0, spent);
+  if (joined.spent) {
     spend();
     ctx.events.push({ e: 'tool_broke', item: itemId });
   }
-  if (total % uses > 0) book[itemId] = total % uses;
+  if (joined.wear > 0) book[itemId] = joined.wear;
   else delete book[itemId];
 }
 

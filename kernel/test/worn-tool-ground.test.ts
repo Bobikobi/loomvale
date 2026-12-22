@@ -66,6 +66,42 @@ describe('a worn tool put down', () => {
   });
 });
 
+describe('a save brought to newer content', () => {
+  test('two worn tools the map brings to one tile join as in the bag: no use comes back', () => {
+    const s = holding(1, 30);
+    // both tiles fall outside a map one tile wide and high, so both are pulled to its one tile
+    const small = (moved: Bundle): Bundle => ({ ...moved, map: { ...moved.map, frame: 9, remap: undefined, moved: { dx: -500, dy: -500 } } });
+    s.player.ground = { '1,1': { [AXE]: 1 }, '2,2': { [AXE]: 1 } };
+    s.player.groundWear = { '1,1': { [AXE]: 30 }, '2,2': { [AXE]: 15 } };
+    s.frame = 1;
+    const joined = adaptState(small(bundle), s)!;
+    expect(joined.player.ground).toEqual({ '0,0': { [AXE]: 2 } });
+    expect(joined.player.groundWear).toEqual({ '0,0': { [AXE]: 45 } });
+    s.player.groundWear['2,2']![AXE] = uses - 10;
+    const spent = adaptState(small(bundle), s)!;
+    expect(spent.player.ground).toEqual({ '0,0': { [AXE]: 1 } });
+    expect(spent.player.groundWear).toEqual({ '0,0': { [AXE]: 20 } });
+  });
+
+  test('a tool whose uses the content lowered has one use left, in the bag, on the ground and in a pack', () => {
+    const s = holding(1, 45);
+    const [x, y] = s.player.at;
+    s.player.ground = { [`${x},${y}`]: { [AXE]: 1 } };
+    s.player.groundWear = { [`${x},${y}`]: { [AXE]: 45 } };
+    s.player.packs = [{ id: 1, at: [x, y], items: { [AXE]: 1 }, until: 900_000, wear: { [AXE]: 45 } }];
+    const axe = bundle.items[AXE]!;
+    const shorter: Bundle = { ...bundle, items: { ...bundle.items, [AXE]: { ...axe, tool: { ...axe.tool!, uses: 40 } } } };
+    const p = adaptState(shorter, s)!.player;
+    expect(p.wear[AXE]).toBe(39);
+    expect(Object.values(p.groundWear!)).toEqual([{ [AXE]: 39 }]);
+    expect(p.packs![0]!.wear).toEqual({ [AXE]: 39 });
+    p.ground = {};
+    p.groundWear = {};
+    const down = step(shorter, { ...s, player: p }, { t: 'drop', item: AXE, qty: 1, at: p.at }, s.tick);
+    expect(down.ok && Object.values(down.state.player.ground!)).toEqual([{ [AXE]: 1 }]);
+  });
+});
+
 test('a worn tool lost in a fall lies in the pack as worn as it was', () => {
   const s = holding(1, 30);
   s.player.outing = { gained: { [AXE]: 1 }, solved: [], visited: [] };
