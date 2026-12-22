@@ -10,7 +10,7 @@
   },
   "native": "native-four-12x11.png and native-three-11x10.png beside this file (the raw cuts, unchanged)",
   "made": [
-    "content/kit/core/props/berries_fallen.png and berries_fallen_b.png: the cuts at their own size (1 draft px = 1 art px), bottom middle in a 16 x 16 frame, every pixel taken to the nearest step of the shared ramp red, no resampling; the edge pixels then set to the kit's ink by pnpm kit:ink, size unchanged"
+    "content/kit/core/props/berries_fallen.png and berries_fallen_b.png: the cuts at their own size (1 draft px = 1 art px), bottom middle in a 16 x 16 frame, every pixel taken to the step of the shared ramp red nearest in lightness (by colour the lit berries and their highlights fell on one step and the scatter read as a shell), no resampling; the edge pixels then set to the kit's ink by pnpm kit:ink, size unchanged"
   ],
   "status": "reuse-parts",
   "note": "the draft's other clusters (four berries at x 42-51, y 19-29 and at x 41-50, y 37-47; single berries) are free for a third drawing or another fruit"
