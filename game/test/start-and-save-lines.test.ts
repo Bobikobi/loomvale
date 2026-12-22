@@ -81,3 +81,27 @@ test('a tap goes through the loading strip to the title button under it, and the
   const strip = [...css.matchAll(/([^{}]+)\{([^{}]*)\}/g)].filter(([, sel, body]) => sel!.includes('.loading') && body!.includes('pointer-events'));
   expect(strip.map(([, sel, body]) => [sel!.trim(), body!.trim()])).toEqual([['#ui > .loading.behind:not(.failed)', 'pointer-events: none;']]);
 });
+
+test('a view whose picture was lost says the valley loads, and the clock and the buttons wait until the line is gone', async () => {
+  ui.worldReady();
+  await Promise.resolve();
+  const session = Session.fresh(bundle, 0);
+  ui.begin(session);
+  const uncover = ui.coverView();
+  expect(loading().textContent).toBe('Loading the valley');
+  expect(session.paused).toBe(true);
+  const interact = vi.fn();
+  app.world = { interact } as unknown as NonNullable<typeof app.world>;
+  const start = session.act({ t: 'start', race: 'core/elf', name: '' });
+  if (!start.ok) throw new Error(start.error);
+  expect(ui.handle('a')).toBe(true);
+  expect(interact).not.toHaveBeenCalled();
+  // a game begun under the line waits as well
+  const other = Session.fresh(bundle, 0);
+  ui.begin(other);
+  expect(other.paused).toBe(true);
+  uncover();
+  expect(root.querySelector('.loading')).toBeNull();
+  expect(other.paused).toBe(false);
+  delete app.world;
+});

@@ -169,6 +169,8 @@ export class UI {
   private stoneOpen = false;
   /** the phone is held upright and its card is up: the game waits under it */
   private turned = false;
+  /** the line over a view whose picture was lost (`coverView`) */
+  private covered: HTMLElement | undefined;
   /** the night (its end tick) whose lantern warning was shown, so it opens once per night */
   private warnedNight: number | undefined;
   /** the burns (fire and lit tick) whose running-low warning was shown, so it opens once per burn */
@@ -319,12 +321,28 @@ export class UI {
     else app.session?.resume();
   }
 
+  /**
+   * The picture was lost on a page too young to load again at once (context-back.ts): the loading line covers the black view, and
+   * the clock and the buttons wait under it. Gives back how to take it off.
+   */
+  coverView(): () => void {
+    this.covered = h('div', { class: 'loading', role: 'status' }, h('div', { class: 'loading-title' }, 'Loading the valley'));
+    this.root.append(this.covered);
+    app.session?.pause();
+    return () => {
+      this.covered?.remove();
+      this.covered = undefined;
+      app.session?.resume();
+    };
+  }
+
   closeAll(): void {
     for (const layer of [...this.layers].reverse()) this.pop(layer);
   }
 
   /** Buttons from keyboard and touch arrive here first. */
   handle(b: Button): boolean {
+    if (this.covered) return true;
     const top = this.layers[this.layers.length - 1];
     if (top) {
       if (top.onButton?.(b)) return true;
@@ -415,6 +433,7 @@ export class UI {
     // a window opened while the start waited for the world (the waking box) holds this game's clock from its first frame
     for (let i = 0; i < this.layers.length; i++) session.pause();
     if (this.turned) session.pause();
+    if (this.covered) session.pause();
     if ('resumeFromServer' in session) watchLine(session as RemoteSession, window);
     this.levelUpProfession = undefined;
     // a new session is a new walk: the night's warning and its lantern come again (the world's bind clears its lantern)
