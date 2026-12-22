@@ -67,11 +67,12 @@ That run guards `develop`, so a full run of your own before it tests the same th
 
 1. Keep the pull request a draft. Its CI runs all but the browser tests ("Draft - check, test and build (not played)").
 2. When it is ready to be read, say so to the manager. The body is complete, the review lines too.
-3. The manager reads it and sets the label `batch-ok`. The next batch takes it if that light run is green on the present head.
+3. The manager reads it and sets the label `batch-ok`; nobody labels their own. The tool refuses a label set by another
+   account, but every session here writes as the same one, so between sessions this rests on you. The next batch takes it if that light run is green on the present head.
 4. A push after the label takes the change out of the batch until it is read and labelled again.
 
 **Lift the draft and wait for the full green first** when the change touches one of these, or when you or the manager want it
-(a line `Full run: yes` in the body): the workflows and `deploy/`, `server/`, `game/e2e/` and the tools that run it or build
+(a line `Full run: yes` in the body): the workflows and `deploy/`, `server/` (its `*.test.ts` files alone may stay: the light run runs them), `game/e2e/` and the tools that run it or build
 the site, the title screen, the start of the game (`game/src/main.ts`, `scenes/boot.ts`) and its opening.
 
 When a batch goes red on its check, the manager splits it in two halves, each a batch of its own. The green half lands
