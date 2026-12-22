@@ -5,7 +5,7 @@
 import { beforeAll, describe, expect, test } from 'vitest';
 
 import { type Bundle, type State, type Tile, FULL_POWER, newState, step, throwFlight, walkableFor } from '@game/kernel';
-import { aimLine, assistAim, chargeAt, preyOf, trembleAt } from '../src/throw-charge';
+import { aimLine, aimMarks, assistAim, chargeAt, preyOf, trembleAt } from '../src/throw-charge';
 import { loadPixelBundle } from '../../tools/test/helpers/world';
 
 let base: Bundle;
@@ -115,5 +115,17 @@ describe('the throw at small game (#923)', () => {
     expect(preyOf(base, far.state, 0, 'core/stone', far.tile, tapPower, animals)).toBeUndefined();
     expect(preyOf(base, far.state, 0, 'core/stone', far.tile, FULL_POWER, animals)).toEqual({ prey: far.spot, stands: far.tile });
     expect(preyOf(base, far.state, 0, 'core/large-stone', far.tile, FULL_POWER, animals)).toBeUndefined();
+  });
+});
+
+describe('the aim line on a painted land', () => {
+  test('is small dots on the way that grow toward one ring where the throw comes down, each on its tile’s middle', () => {
+    const marks = aimMarks([[3, 4], [4, 4], [5, 4]]);
+    expect(marks.map((m) => m.ring)).toEqual([false, false, true]);
+    expect(marks.map((m) => [m.x, m.y])).toEqual([[3.5, 4.5], [4.5, 4.5], [5.5, 4.5]]);
+    expect(marks[0]!.across).toBeLessThan(marks[1]!.across);
+    expect(marks[1]!.across).toBeLessThan(marks[2]!.across);
+    expect(marks[2]!.across).toBeLessThan(1);
+    expect(aimMarks([])).toEqual([]);
   });
 });

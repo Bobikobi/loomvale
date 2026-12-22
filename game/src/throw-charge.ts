@@ -35,6 +35,23 @@ export function trembleAt(nowMs: number, full: boolean): number {
   return Math.round(Math.sin(nowMs / 60) * 2);
 }
 
+/** What the aim line draws on a tile, in tiles from its corner: a small dot on the way, a ring where the throw comes down. Both are twice as wide as high, as the ground lies. */
+export interface AimMark {
+  x: number;
+  y: number;
+  /** the ellipse across; it stands half as high */
+  across: number;
+  ring: boolean;
+}
+
+/** The aim line's marks on a painted land (the pixel land keeps its squares): dots that grow toward the ring, so the way reads from her to the end. */
+export function aimMarks(line: readonly Tile[]): AimMark[] {
+  return line.map(([x, y], i) => {
+    const ring = i === line.length - 1;
+    return { x: x + 0.5, y: y + 0.5, across: ring ? 0.7 : 0.12 + 0.1 * ((i + 1) / line.length), ring };
+  });
+}
+
 /** An animal the world shows, by its spot and the tile it stands on now (scenes/wildlife.ts `shown`). */
 export interface Standing {
   spot: number;

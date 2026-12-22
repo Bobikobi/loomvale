@@ -59,7 +59,7 @@ import {
   settled,
 } from '@game/kernel';
 import { app } from '../app';
-import { aimLine, assistAim, chargeAt, preyOf, trembleAt } from '../throw-charge';
+import { aimLine, aimMarks, assistAim, chargeAt, preyOf, trembleAt } from '../throw-charge';
 import { Piles, pileAt } from './piles';
 import { StoneLayer } from './stones';
 import { ARMS_STONE_KIND, HAND_STONE_KIND } from '../stone-art';
@@ -6769,6 +6769,14 @@ export class WorldScene extends Phaser.Scene {
       return;
     }
     g.setVisible(true);
+    if (app.painted) {
+      const shake = trembleAt(this.time.now, held.full);
+      for (const m of aimMarks(line)) {
+        if (m.ring) g.lineStyle(0.6, 0xf5f4ef, held.full ? 0.8 : 0.5).strokeEllipse(m.x * T, m.y * T + shake / 2, m.across * T, (m.across * T) / 2);
+        else g.fillStyle(0xf5f4ef, 0.45).fillEllipse(m.x * T, m.y * T, m.across * T, (m.across * T) / 2);
+      }
+      return;
+    }
     for (let i = 0; i < line.length; i++) {
       const [x, y] = line[i]!;
       const tremble = i === line.length - 1 ? trembleAt(this.time.now, held.full) : 0;
