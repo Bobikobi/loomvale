@@ -155,7 +155,7 @@
       ]
     },
     {
-      "name": "flame_licking_a",
+      "name": "flame_licking_a", "outline": false,
       "ref": "props/campfire_lit",
       "what": "one living campfire flame, a few tongues of fire alone, for an iron fire basket",
       "width": 80,
@@ -173,7 +173,7 @@
       ]
     },
     {
-      "name": "flame_licking_b",
+      "name": "flame_licking_b", "outline": false,
       "ref": "props/campfire_lit",
       "what": "one living campfire flame, a few tongues of fire alone, for an iron fire basket",
       "width": 80,
@@ -191,7 +191,7 @@
       ]
     },
     {
-      "name": "flame_licking_c",
+      "name": "flame_licking_c", "outline": false,
       "ref": "props/campfire_lit",
       "what": "one living campfire flame, a few tongues of fire alone, for an iron fire basket",
       "width": 80,
