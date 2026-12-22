@@ -705,7 +705,7 @@ export function houseHash(id: string, seed: number): number {
 
 /**
  * A house's place among its land's houses, for `houseMinutes`: `k` of `n` in the order of their hashes (houseRanks). A land of a few houses drawn each on its own lands far from
- * the profile by chance (8 houses gave none lit at 01:00); with its place, each house goes out inside its own slice of the night, so the land holds the profile.
+ * the profile by chance (under the first hours, 21:00 to 02:00, 8 houses gave none lit at 01:00); with its place, each house goes out inside its own slice of the night, so the land holds the profile.
  */
 export type HouseRank = { k: number; n: number };
 
