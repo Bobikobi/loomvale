@@ -288,7 +288,7 @@ Taken under a painted base: the painting covers every tile, so the ground's tile
 | core/ruins-gate#0 | dig spot | 22,12 | rich | dug with trowel; core/base-kit:props/dig_spot | content/core/treasures/ruins-gate.json |
 | core/ruins-gate#1 | dig spot | 20,14 | rich | dug with trowel; core/base-kit:props/dig_spot | content/core/treasures/ruins-gate.json |
 | core/ruins-gate#2 | dig spot | 22,10 | rich | dug with trowel; core/base-kit:props/dig_spot | content/core/treasures/ruins-gate.json |
-| core/ruins-hall#0 | dig spot | 26,14 | rich | dug with trowel; core/base-kit:props/dig_spot | content/core/treasures/ruins-hall.json |
+| core/ruins-hall#0 | dig spot | 27,16 | rich | dug with trowel; core/base-kit:props/dig_spot | content/core/treasures/ruins-hall.json |
 | core/ruins-hall#1 | dig spot | 25,14 | rich | dug with trowel; core/base-kit:props/dig_spot | content/core/treasures/ruins-hall.json |
 | core/ruins-hall#2 | dig spot | 28,16 | rich | dug with trowel; core/base-kit:props/dig_spot | content/core/treasures/ruins-hall.json |
 | core/ruins-hall#3 | dig spot | 27,17 | rich | dug with trowel; core/base-kit:props/dig_spot | content/core/treasures/ruins-hall.json |

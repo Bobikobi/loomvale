@@ -118,8 +118,8 @@ export function tagAt(map: MapDef, x: number, y: number): string | undefined {
  * Places every resource node and dig spot inside its slot. Deterministic:
  * candidates are open, non-path tiles on a checkerboard (so nodes never wall
  * each other in); the first is the one nearest the slot's center, and each
- * next one is the candidate farthest from those already placed. A treasure that
- * names its tiles (`place.tiles`) stands on them instead, in their order.
+ * next one is the candidate farthest from those already placed. A slot that
+ * names its tiles (`tiles`) lays its dig spots on them instead, in their order.
  */
 export function layoutInstances(
   map: MapDef,
@@ -129,7 +129,7 @@ export function layoutInstances(
   const solid = staticSolid(map);
   const used = new Set<number>();
   const instances: Record<string, Instance> = {};
-  const sources: { id: string; kind: Instance['kind']; slot: string; count: number; scattered?: boolean; water?: boolean; tiles?: { x: number; y: number }[] }[] = [
+  const sources: { id: string; kind: Instance['kind']; slot: string; count: number; scattered?: boolean; water?: boolean }[] = [
     ...Object.keys(resources)
       .sort()
       .flatMap((id) => [
@@ -138,14 +138,14 @@ export function layoutInstances(
       ]),
     ...Object.keys(treasures)
       .sort()
-      .map((id) => ({ id, kind: 'treasure' as const, slot: treasures[id]!.place.slot, count: treasures[id]!.count, tiles: treasures[id]!.place.tiles })),
+      .map((id) => ({ id, kind: 'treasure' as const, slot: treasures[id]!.place.slot, count: treasures[id]!.count })),
   ];
   const made: Record<string, number> = {};
   for (const source of sources) {
     const slot = findSlot(map, source.slot);
     if (!slot) continue;
-    if (source.tiles) {
-      source.tiles.slice(0, source.count).forEach(({ x, y }, n) => {
+    if (source.kind === 'treasure' && slot.tiles) {
+      slot.tiles.slice(0, source.count).forEach(({ x, y }, n) => {
         used.add(y * map.width + x);
         instances[`${source.id}#${n}`] = { source: source.id, kind: source.kind, x, y };
       });

@@ -53,6 +53,7 @@ export interface Standing { id: string; x: number; y: number; art: number; lies?
  * Each holds for the one tile it was looked at on: a find that moves is judged by the box again.
  */
 export const SEEN_FINDS: Readonly<Record<string, readonly [x: number, y: number, hiddenPct: number]>> = {
+  'core/ruins-hall#0': [27, 16, 7],
   'core/ruins-hall#2': [28, 16, 8],
   'core/ruins-hall#3': [27, 17, 0],
   'core/lantern-foot#0': [29, 15, 28],

@@ -19,13 +19,7 @@
       }
     ],
     "place": {
-      "slot": "core/slid-trowel",
-      "tiles": [
-        {
-          "x": 5,
-          "y": 14
-        }
-      ]
+      "slot": "core/slid-trowel"
     },
     "pocket": "core/slid-bank"
   }

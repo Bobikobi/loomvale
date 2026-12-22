@@ -394,9 +394,6 @@ export const ClassDef = Type.Object(
 
 // ---------------------------------------------------------------- record bodies
 
-const Tile = (description: string) =>
-  Type.Object({ x: Int(0, 1023), y: Int(0, 1023) }, { additionalProperties: false, description });
-
 const Place = Type.Object(
   { slot: Id },
   { additionalProperties: false, description: 'An empty slot from the ruins map. Only one extension is active per slot.' },
@@ -509,19 +506,7 @@ export const TreasureBody = Type.Object(
     }),
     level: Int(1, 20, 'Digging level required.'),
     finds: Type.Array(Find, { minItems: 1, maxItems: 8 }),
-    place: Type.Object(
-      {
-        slot: Id,
-        tiles: Type.Optional(
-          Type.Array(Tile('A tile inside the slot, in map tiles.'), {
-            minItems: 1,
-            maxItems: 8,
-            description: 'The tiles the spots stand on, one for each of `count`, in the order of their numbers: for a slot whose picture hides some of its ground. Left out, the spots are laid over the slot by themselves.',
-          }),
-        ),
-      },
-      { additionalProperties: false, description: 'An empty slot from the ruins map. Only one extension is active per slot.' },
-    ),
+    place: Place,
     pocket: Type.Optional({
       ...Id,
       description:
@@ -1145,6 +1130,9 @@ export const CampBody = Type.Object(
   },
   { additionalProperties: false },
 );
+
+const Tile = (description: string) =>
+  Type.Object({ x: Int(0, 1023), y: Int(0, 1023) }, { additionalProperties: false, description });
 
 /** Six attribute points, each 0 to 5. */
 const AttributeSet = Type.Object(
@@ -2383,6 +2371,21 @@ const Slot = Type.Object(
   { additionalProperties: false },
 );
 
+/** A slot of a whole map, which may name the tiles its dig spots stand on: they depend on the map's picture, so they live beside it and not in the treasure. */
+const MapSlot = Type.Object(
+  {
+    ...Slot.properties,
+    tiles: Type.Optional(
+      Type.Array(Tile('A tile inside the slot, in map tiles.'), {
+        minItems: 1,
+        maxItems: 8,
+        description: "The tiles the slot's dig spots stand on, one for each of the treasure's `count`, in the order of their numbers: for a slot whose picture hides some of its ground. Left out, the spots are laid over the slot by themselves.",
+      }),
+    ),
+  },
+  { additionalProperties: false },
+);
+
 export const CREATURE_LOOKS = ['bird', 'fish', 'rabbit', 'deer', 'canid'] as const;
 export const CREATURE_PERCHES = ['ground', 'tree', 'water'] as const;
 /** How much of an animal there is to dress (docs/design/HUNTING.md section 6): 6, 12 or 24 steps, in parts of six, one action a part. */
@@ -3116,7 +3119,7 @@ export const MapBody = Type.Object(
     cards: Type.Optional(
       Type.Array(RegionCard, { maxItems: 32, description: 'How each region of the map weathers and sounds (FIRST_MAP\'s table, one card a row).' }),
     ),
-    slots: Type.Array(Slot),
+    slots: Type.Array(MapSlot),
   },
   { additionalProperties: false },
 );

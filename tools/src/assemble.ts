@@ -23,6 +23,7 @@ import {
   canonical,
   computeValues,
   hashText,
+  inRect,
   layoutInstances,
   minChargeFor,
   npcTile,
@@ -804,20 +805,6 @@ function checkReferences(b: Bundle, origin: Record<string, string>, issues: Issu
     if (chance > 100) err(id, 'dig.finds', `chances add up to ${chance}%, at most 100%`);
     if (t.pocket !== undefined && !b.pockets[t.pocket]) err(id, 'dig.pocket', `no wake pocket "${t.pocket}"`);
     place(id, 'treasure', t.place.slot);
-    const { tiles } = t.place;
-    const inSlot = b.map.slots.find((s) => s.id === t.place.slot);
-    if (tiles && inSlot) {
-      const open = staticSolid(b.map);
-      if (tiles.length !== t.count) err(id, 'dig.place.tiles', `names ${tiles.length} tiles for ${t.count} spots: one tile for each of "count"`);
-      tiles.forEach((p, i) => {
-        const where = `dig.place.tiles.${i}`;
-        if (p.x < inSlot.x || p.x >= inSlot.x + inSlot.w || p.y < inSlot.y || p.y >= inSlot.y + inSlot.h) err(id, where, `the tile ${p.x},${p.y} lies outside the slot "${inSlot.id}"`);
-        else if (open[p.y * b.map.width + p.x] || tagAt(b.map, p.x, p.y) === 'path') err(id, where, `the tile ${p.x},${p.y} is a path or shut ground: a spot lies on open ground beside the road`);
-        if (tiles.findIndex((o) => o.x === p.x && o.y === p.y) < i) err(id, where, `the tile ${p.x},${p.y} is named twice`);
-        const other = Object.entries(b.instances).find(([, n]) => n.source !== id && n.x === p.x && n.y === p.y);
-        if (other) err(id, where, `the tile ${p.x},${p.y} already holds ${other[0]}`);
-      });
-    }
   }
   for (const [id, sr] of Object.entries(b.searchables)) {
     sr.rows.forEach((row, i) => item(id, `search.rows.${i}.item`, row.item));
@@ -1056,6 +1043,23 @@ function checkMap(b: Bundle, origin: Record<string, string>, issues: Issue[]): v
     if (movedSeen.has(key)) err(`map.moved_nodes.${i}`, `the old tile ${r.x},${r.y} of "${r.id}" is listed twice`);
     movedSeen.add(key);
     if (r.x >= m.width || r.y >= m.height) err(`map.moved_nodes.${i}`, 'lies past the edge of the map');
+  });
+  // the tiles a slot names for its dig spots: open ground of its own, one for each
+  const shut = staticSolid(m);
+  m.slots.forEach((slot, n) => {
+    if (!slot.tiles) return;
+    const at = `map.slots.${n}.tiles`;
+    const t = Object.values(b.treasures).find((o) => o.place.slot === slot.id);
+    if (!t) return err(at, `"${slot.id}" names tiles for dig spots, and no treasure fills it`);
+    if (slot.tiles.length !== t.count) err(at, `names ${slot.tiles.length} tiles for the ${t.count} spots of ${t.id}: one tile for each of its "count"`);
+    slot.tiles.forEach((p, i) => {
+      const where = `${at}.${i}`;
+      if (!inRect(p.x, p.y, slot)) err(where, `the tile ${p.x},${p.y} lies outside the slot "${slot.id}"`);
+      else if (shut[p.y * m.width + p.x] || tagAt(m, p.x, p.y) === 'path') err(where, `the tile ${p.x},${p.y} is a path or shut ground: a spot lies on open ground beside the road`);
+      if (slot.tiles!.findIndex((o) => o.x === p.x && o.y === p.y) < i) err(where, `the tile ${p.x},${p.y} is named twice`);
+      const other = Object.entries(b.instances).find(([, o]) => o.source !== t.id && o.x === p.x && o.y === p.y);
+      if (other) err(where, `the tile ${p.x},${p.y} already holds ${other[0]}`);
+    });
   });
   const seen = new Set<string>();
   m.slots.forEach((s, i) => {
