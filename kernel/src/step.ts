@@ -2095,11 +2095,14 @@ function fall(ctx: Ctx): void {
   const from: Tile = [p.at[0], p.at[1]];
   const lost: { item: string; qty: number }[] = [];
   const batches: HuntStock = {};
+  const spent: Record<string, number> = {};
   const outing = p.outing;
   if (outing) {
     for (const item of Object.keys(outing.gained).sort()) {
       const qty = Math.min(outing.gained[item] ?? 0, p.bag[item] ?? 0);
       if (qty < 1) continue;
+      const uses = usesLeaving(p, item, qty);
+      if (uses > 0) spent[item] = uses;
       recordHuntBatches(batches, item, removeItem(ctx, item, qty, true));
       lost.push({ item, qty });
     }
@@ -2123,6 +2126,7 @@ function fall(ctx: Ctx): void {
       until: ctx.tick + b.params.day_length_ms,
     };
     if (Object.keys(batches).length > 0) pack.batches = batches;
+    if (Object.keys(spent).length > 0) pack.wear = spent;
     (p.packs ??= []).push(pack);
     laid = pack;
   }
@@ -2175,8 +2179,13 @@ function takePack(ctx: Ctx, id: number, at: Tile, index?: number): void {
     const gone = spoiled + kept;
     removed.set(item, gone);
     if (total > gone) pack.items[item] = total - gone;
-    else delete pack.items[item];
+    else {
+      delete pack.items[item];
+      if (pack.wear?.[item]) bagWear(ctx, item, pack.wear[item]);
+      delete pack.wear?.[item];
+    }
   }
+  if (pack.wear && Object.keys(pack.wear).length === 0) delete pack.wear;
   if (pack.batches && Object.keys(pack.batches).length === 0) delete pack.batches;
   if (Object.keys(pack.items).length === 0) {
     p.packs = p.packs!.filter((k) => k !== pack);
@@ -2378,7 +2387,39 @@ function drop(ctx: Ctx, itemId: string, qty: number): void {
     const why = whyNoRoom(ctx.b, ctx.s, p.at, qty);
     if (why) refuse(why);
   }
+  const uses = usesLeaving(p, itemId, qty);
   dropItem(ctx, itemId, qty, removeItem(ctx, itemId, qty, true));
+  if (uses > 0) {
+    const key = groundKey(p.at);
+    const pile = p.ground![key]!;
+    joinWear(ctx, ((p.groundWear ??= {})[key] ??= {}), itemId, uses, () => (pile[itemId]! -= 1));
+  }
+}
+
+/** The uses already taken that leave the bag with `qty` units of a tool: the unit in hand goes last, so only every unit takes them along. Read before the units go. */
+function usesLeaving(p: State['player'], itemId: string, qty: number): number {
+  return qty === p.bag[itemId] ? (p.wear[itemId] ?? 0) : 0;
+}
+
+/**
+ * A worn tool joins others of its kind, one of which may be worn too: one count of uses taken is kept for a kind, so the two add up,
+ * and when they make a whole tool's uses one unit is used up (`spend`). No use is given back and none is lost.
+ */
+function joinWear(ctx: Ctx, book: Record<string, number>, itemId: string, spent: number, spend: () => void): void {
+  const uses = ctx.b.items[itemId]?.tool?.uses;
+  if (uses === undefined) return;
+  const total = (book[itemId] ?? 0) + spent;
+  if (total >= uses) {
+    spend();
+    ctx.events.push({ e: 'tool_broke', item: itemId });
+  }
+  if (total % uses > 0) book[itemId] = total % uses;
+  else delete book[itemId];
+}
+
+/** The uses taken from a tool that came back into the bag, from the ground or from a pack. */
+function bagWear(ctx: Ctx, itemId: string, spent: number): void {
+  joinWear(ctx, ctx.s.player.wear, itemId, spent, () => removeItem(ctx, itemId, 1, true));
 }
 
 function dropItem(ctx: Ctx, itemId: string, qty: number, batches: HuntBatch[]): void {
@@ -2422,6 +2463,12 @@ function pickUp(ctx: Ctx, itemId: string, qty?: number): void {
   if (kept < n) pile[itemId] = n - kept;
   else delete pile[itemId];
   if (Object.keys(pile).length === 0) delete p.ground![key];
+  const spent = kept < n ? undefined : p.groundWear?.[key]?.[itemId];
+  if (spent !== undefined) {
+    delete p.groundWear![key]![itemId];
+    if (Object.keys(p.groundWear![key]!).length === 0) delete p.groundWear![key];
+    bagWear(ctx, itemId, spent);
+  }
 }
 
 // ------------------------------------------------------------------ loose objects

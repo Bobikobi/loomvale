@@ -267,6 +267,14 @@ function moveTiles(bundle: Bundle, state: State): void {
       }
     }
     p.ground = dropped;
+    if (p.groundWear) {
+      const worn: Record<string, Record<string, number>> = {};
+      for (const [key, items] of Object.entries(p.groundWear)) {
+        const target = (worn[groundKey(shift(key.split(',').map(Number) as [number, number]))] ??= {});
+        for (const [item, uses] of Object.entries(items)) target[item] = Math.max(target[item] ?? 0, uses);
+      }
+      p.groundWear = worn;
+    }
     if (p.huntStock) p.huntStock.ground = huntGround;
   }
 }

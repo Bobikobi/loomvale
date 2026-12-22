@@ -124,6 +124,8 @@ export interface Pack {
   items: Record<string, number>;
   /** Unit indices used by `takepackitem`. Empty slots keep the remaining units' indices after a pickup. */
   drops?: (string | null)[];
+  /** uses already taken from a tool in it, by item, as the bag held them (`Player.wear`): they come back with its last unit */
+  wear?: Record<string, number>;
   /** the tick it is gone from: the fall's tick plus a game day (`day_length_ms`) */
   until: number;
   /** the spoilage clocks of its hunt goods, as they were in the bag (the awake clock): they run on while it lies and come back with the goods */
@@ -287,6 +289,8 @@ export interface Player {
   fireTouchTold?: true;
   /** what the player dropped, by tile (`groundKey`): it stays there until picked up again (DECISIONS.md, 2026-10-23) */
   ground?: Record<string, Record<string, number>>;
+  /** uses already taken from a tool that lies on the ground, by tile and item: a tool put down worn is picked up worn. Absent until the first */
+  groundWear?: Record<string, Record<string, number>>;
   /** animals taken and not yet dressed, oldest first; absent in a save from before the hunt */
   carcasses?: Carcass[];
   /** how many animals have fallen in this game: the next carcass takes the number after */
