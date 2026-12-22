@@ -8,6 +8,7 @@
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { PNG } from 'pngjs';
+import { BODY_ART_PX } from '../../../game/src/contact';
 import { CONTENT_DIR } from '../load.js';
 import { ANIM_DIR, CACHE_DIR, type Settings, type View } from './clip.js';
 import { INK_HEX } from '../kit/ink.js';
@@ -168,6 +169,42 @@ export function headTravel(path: string, w: number): number {
   return Math.max(...tops) - Math.min(...tops);
 }
 
+/** The rows of a drawn figure's lowest part that are its sole. */
+const SOLE_ROWS = 3;
+
+/**
+ * The planted feet of a side walk sheet that is drawn and not rendered, read off the picture: a pose whose lowest row is the
+ * cycle's lowest has a foot on the ground, at the middle of its last `SOLE_ROWS` rows; poses in a row are one plant. In art px
+ * as the game draws the body (`BODY_ART_PX`), the measure of the sheet's own `travel`. The front and back views are not read:
+ * a drawn sole holds one row there while the ground passes, so there is no sweep to measure.
+ */
+export function drawnFeet(path: string, w: number, travel: number): NonNullable<FeetFile['sheets'][string]['left']> {
+  const strip = readPng(path);
+  const poses = strip.width / w - 1;
+  const solid = (f: number, x: number, y: number) => strip.data[(y * strip.width + f * w + x) * 4 + 3]! > 127;
+  const across = Array.from({ length: w }, (_, x) => x);
+  const lows = Array.from({ length: poses }, (_, f) => {
+    let y = strip.height - 1;
+    while (y > 0 && !across.some((x) => solid(f, x, y))) y -= 1;
+    return y;
+  });
+  const ground = Math.max(...lows);
+  const r3 = (n: number) => Math.round(n * 1000) / 1000;
+  const plants: { foot: string; poses: number[]; ys: number[]; icpt: number }[] = [];
+  for (let f = 0; f < poses; f += 1) {
+    if (lows[f] !== ground) continue;
+    const cols = across.filter((x) => [...Array(SOLE_ROWS).keys()].some((k) => solid(f, x, ground - k)));
+    const at = r3(((cols[0]! + cols.at(-1)!) / 2) * BODY_ART_PX);
+    const run = plants.at(-1);
+    if (run && run.poses.at(-1) === f - 1) {
+      run.poses.push(f);
+      run.ys.push(at);
+    } else plants.push({ foot: plants.length === 0 ? 'first' : 'second', poses: [f], ys: [at], icpt: 0 });
+  }
+  for (const run of plants) run.icpt = r3(run.ys.reduce((a, y, k) => a + y - travel * k, 0) / run.ys.length);
+  return { poses, travel, slope: travel, plants };
+}
+
 /** The clothed-width rule over the cycle widths: each pair's first sheet at most `max_pct` of the second's, and no sheet of `max_px` past its own width. */
 export function widthProblems(widths: Record<string, number>, rule: Settings['clothed_width']): string[] {
   const out: string[] = [];
@@ -189,12 +226,17 @@ export function buildSheets(settings: Settings, write = true): SheetsResult {
   const result: SheetsResult = { written: [], problems: [], widths: {} };
   const kit = JSON.parse(readFileSync(KIT_FILE, 'utf8')) as { kit: { sprites: Record<string, Record<string, unknown>> } };
   const feet: FeetFile = {
-    about: 'The planted feet of every walk sheet in content/kit/core/chars, written by `pnpm anim sheets` from the render (never by hand). The game test plays the real walker and the real pose rule against it and measures how far a planted foot is from the ground.',
+    about: 'The planted feet of every walk sheet in content/kit/core/chars, written by `pnpm anim sheets` from the render, or read off the picture for a sheet that is drawn (never by hand). The game test plays the real walker and the real pose rule against it and measures how far a planted foot is from the ground.',
     sheets: {},
   };
   const [fw, fh] = settings.frame.size;
   const pending: [string, Picture][] = [];
   for (const [id, target] of Object.entries(settings.targets)) {
+    if (target.shipped !== undefined) {
+      // another drawing holds this sheet's place: its side feet are read off the picture
+      const stride = kit.kit.sprites[`chars/${target.shipped}_left`]?.stride as { travel_mpx: number };
+      feet.sheets[target.shipped] = { left: drawnFeet(join(SHEET_DIR, `${target.shipped}_left.png`), fw, stride.travel_mpx / 1000) };
+    }
     if (target.ships === undefined) continue;
     const { sheet } = target.ships;
     const clip = target.ships.clip ?? 'jog';

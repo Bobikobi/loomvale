@@ -269,6 +269,7 @@ describe('which verb answers what', () => {
  */
 describe('the packed kit', () => {
   const RACES = ['core/human', 'core/elf', 'core/skeleton'];
+  const SLOW_FRAMES = ['core/base-kit:chars/human_fell_left', 'core/base-kit:chars/human_fish_left'];
   const VERBS = ['strike', 'guard', 'dodge', 'hit', 'fell', 'quarry', 'fish', 'pickup'] as const;
   let real: ClipSprites;
 
@@ -278,10 +279,9 @@ describe('the packed kit', () => {
     real = a.bundle!.sprites as ClipSprites;
   });
 
-  test.each([['walk', 'jog'], ['slow_walk', 'slow_walk']] as const)(
+  test.each([['walk', 'jog', 7.088], ['slow_walk', 'slow_walk', 5.532]] as const)(
     '%s draws the B body %s in each view and advances by distance',
-    (gait, verb) => {
-      const rawTravel = real[`core/base-kit:chars/human_${verb}_left`]!.clip!.travel_mpx! / 1000;
+    (gait, verb, rawTravel) => {
       for (const view of CLIP_VIEWS) {
         const found = gaitPose(real, gait, HUMAN, FACING[view], 0)!;
         expect(found.key).toBe(`core/base-kit:chars/human_${verb}_${view}`);
@@ -341,10 +341,10 @@ describe('the packed kit', () => {
           expect(hit, `${race} ${verb} ${view}`).toBeDefined();
           expect(hit!.key).toBe(`core/base-kit:chars/${race.slice(5)}_${verb}_${view}`);
           const sprite = real[hit!.key]!;
-          // a take plays about a second whatever its frame count (the 45-frame ones show each frame 14 to 33 ms, the 9 to 16 frame ones about 80 to 160)
+          // a take plays about a second whatever its frame count (the 45-frame ones show each frame 14 to 33 ms, the 9 to 16 frame ones about 80 to 130)
           expect(sprite.clip!.frame_ms).toBeGreaterThanOrEqual(10);
-          // only the woman's 9-frame takes hold a frame longer than 130 ms
-          expect(sprite.clip!.frame_ms, hit!.key).toBeLessThanOrEqual(race === 'core/human' && sprite.frames === 9 ? 170 : 130);
+          // two of the woman's 9-frame takes, by name, hold a frame for 160 ms
+          expect(sprite.clip!.frame_ms, hit!.key).toBeLessThanOrEqual(SLOW_FRAMES.includes(hit!.key) ? 160 : 130);
           expect(sprite.frames * sprite.clip!.frame_ms, hit!.key).toBeGreaterThanOrEqual(700);
           expect(sprite.frames * sprite.clip!.frame_ms, hit!.key).toBeLessThanOrEqual(1500);
           // no sheet is wider or taller than 4096 px, which practically every phone's graphics card takes (WebGL 2 only guarantees 2048)

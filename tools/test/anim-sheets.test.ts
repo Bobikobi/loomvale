@@ -11,7 +11,7 @@ import { GUST, MOVES } from '../../game/src/richground';
 
 import { readSettings } from '../src/anim/clip';
 import { plantSlide, widestRow } from '../src/anim/measure';
-import { characterCredits, headTravel, KIT_FILE, SHEET_DIR, sheetWidth, widthProblems } from '../src/anim/sheets';
+import { characterCredits, drawnFeet, FEET_FILE, type FeetFile, headTravel, KIT_FILE, SHEET_DIR, sheetWidth, widthProblems } from '../src/anim/sheets';
 import { strideProblem } from '../src/check';
 
 const settings = readSettings();
@@ -86,6 +86,16 @@ describe('the credits of the characters', () => {
     expect(lines.filter((l) => l.startsWith('- Skeleton')).length).toBe(1);
     expect(lines.filter((l) => l.startsWith('- Human')).length).toBe(2);
     expect(lines.filter((l) => l.startsWith('- Elf')).length).toBe(1);
+  });
+});
+
+describe('the planted foot of a walk that is drawn', () => {
+  test('her line in feet.json is what her side sheet shows today: two plants of three poses each, on her own distance', () => {
+    const kit = JSON.parse(readFileSync(KIT_FILE, 'utf8')) as { kit: { sprites: Record<string, { stride?: { travel_mpx: number } }> } };
+    const feet = JSON.parse(readFileSync(FEET_FILE, 'utf8')) as FeetFile;
+    const read = drawnFeet(join(SHEET_DIR, 'human_left.png'), settings.frame.size[0], kit.kit.sprites['chars/human_left']!.stride!.travel_mpx / 1000);
+    expect(feet.sheets.human).toEqual({ left: read });
+    expect(read.plants.map((p) => p.poses)).toEqual([[0, 1, 2], [6, 7, 8]]);
   });
 });
 

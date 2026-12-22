@@ -1,6 +1,43 @@
 {
- "about": "The planted feet of every walk sheet in content/kit/core/chars, written by `pnpm anim sheets` from the render (never by hand). The game test plays the real walker and the real pose rule against it and measures how far a planted foot is from the ground.",
+ "about": "The planted feet of every walk sheet in content/kit/core/chars, written by `pnpm anim sheets` from the render, or read off the picture for a sheet that is drawn (never by hand). The game test plays the real walker and the real pose rule against it and measures how far a planted foot is from the ground.",
  "sheets": {
+  "human": {
+   "left": {
+    "poses": 12,
+    "travel": 7.088,
+    "slope": 7.088,
+    "plants": [
+     {
+      "foot": "first",
+      "poses": [
+       0,
+       1,
+       2
+      ],
+      "ys": [
+       39.925,
+       47.761,
+       54.104
+      ],
+      "icpt": 40.175
+     },
+     {
+      "foot": "second",
+      "poses": [
+       6,
+       7,
+       8
+      ],
+      "ys": [
+       39.552,
+       47.761,
+       54.104
+      ],
+      "icpt": 40.051
+     }
+    ]
+   }
+  },
   "human_w": {
    "down": {
     "poses": 10,
