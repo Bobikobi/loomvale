@@ -20,6 +20,7 @@ flock -n 9 || { echo "art-library: another update is running"; exit 0; }
 if [ ! -d "$CHECKOUT/.git" ]; then
   git clone --quiet --depth 1 --no-tags --branch "$BRANCH" "$REPO_URL" "$CHECKOUT"
 fi
+git -C "$CHECKOUT" remote set-url origin "$REPO_URL" # a checkout made under an older address follows
 cd "$CHECKOUT"
 git fetch --quiet --depth 1 --no-tags origin "$BRANCH"
 git reset --quiet --hard FETCH_HEAD

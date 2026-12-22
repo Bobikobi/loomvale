@@ -43,6 +43,7 @@ fi
 if [ ! -d "$CHECKOUT/.git" ]; then
   git clone --quiet --no-tags "$REPO_URL" "$CHECKOUT"
 fi
+git -C "$CHECKOUT" remote set-url origin "$REPO_URL" # a checkout made under an older address follows
 cd "$CHECKOUT"
 git fetch --quiet --no-tags origin develop
 git reset --quiet --hard
