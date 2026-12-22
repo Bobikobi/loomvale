@@ -9,7 +9,8 @@ export interface Still {
   sky: 'clear' | 'rain' | 'fog';
   /** 0 none to 3 heavy (sky.ts CLOUD_BUCKETS) */
   cloud: number;
-  light: 'none' | 'lantern' | 'torch';
+  /** never-lit: her lantern has not burned once since the page was loaded, as for a player who comes to a night in town; none: it is out, and may have burned before */
+  light: 'none' | 'never-lit' | 'lantern' | 'torch';
   /** her own fire on this tile, burning */
   fire?: [number, number];
   hold: string[];
@@ -19,7 +20,7 @@ export interface Still {
 /** What stands still in a scene that is not `moving`. The day's clock is held in every scene. */
 export const STILL_HOLDS: readonly string[] = ['wind', 'water', 'air', 'fog'];
 const SKIES = ['clear', 'rain', 'fog'];
-const LIGHTS = ['none', 'lantern', 'torch'];
+const LIGHTS = ['none', 'never-lit', 'lantern', 'torch'];
 const KEYS = ['name', 'at', 'hour', 'sky', 'cloud', 'light', 'fire', 'hold', 'moving'];
 export const MAX_STILLS = 60;
 
@@ -61,10 +62,11 @@ export function pageQuery(s: Still): string {
   return `&sky=clear&cloud=${s.cloud}&hold=${holds.join(',')}${s.light === 'torch' ? '&held=torch' : ''}`;
 }
 
-/** The scenes by the page they share, in the list's order. */
+/** The scenes by the page they share, in the list's order, but those of a lantern never lit first: a lantern cannot be unlit again. */
 export function byPage(stills: readonly Still[]): Map<string, Still[]> {
   const pages = new Map<string, Still[]>();
   for (const s of stills) pages.set(pageQuery(s), [...(pages.get(pageQuery(s)) ?? []), s]);
+  for (const [query, group] of pages) pages.set(query, [...group.filter((s) => s.light === 'never-lit'), ...group.filter((s) => s.light !== 'never-lit')]);
   return pages;
 }
 

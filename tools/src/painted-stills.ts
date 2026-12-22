@@ -32,7 +32,7 @@ const CALM_FRAMES = 10;
 const CALM_MEAN = 0.1;
 
 const RENDERER = `(() => { const g = document.createElement('canvas').getContext('webgl'); const e = g && g.getExtension('WEBGL_debug_renderer_info'); return e ? String(g.getParameter(e.UNMASKED_RENDERER_WEBGL)) : 'no webgl'; })()`;
-const FACTS = `(() => { const g = window.__game, w = g.world, p = window.__painted; return { minute: p.minuteNow(), lit: p.litMinute, night: w.night, rain: w.rainNow, light: w.lanternFor !== undefined, at: g.session.pos, zoom: w.cameras.main.zoom }; })()`;
+const FACTS = `(() => { const g = window.__game, w = g.world, p = window.__painted; return { minute: p.minuteNow(), lit: p.litMinute, night: w.night, rain: w.rainNow, light: w.lanternFor !== undefined, lightings: window.__lightings, at: g.session.pos, zoom: w.cameras.main.zoom }; })()`;
 /** Puts her light out, and says whether it burned. */
 const PUT_OUT = `(() => { const w = window.__game.world, burned = w.lanternFor !== undefined; w.lanternFor = undefined; return burned; })()`;
 
@@ -42,16 +42,21 @@ interface Facts {
   night: number;
   rain: number;
   light: boolean;
+  /** how often her lantern was lit since the page was loaded */
+  lightings: number;
   at: [number, number];
   zoom: number;
 }
+
+const burns = (s: Still): boolean => s.light === 'lantern' || s.light === 'torch';
 
 /** Why the page does not show the scene, or nothing. */
 export function notTaken(s: Still, f: Facts): string | undefined {
   const off = (m: number) => Math.min(Math.abs(m - minuteOf(s.hour)), 1440 - Math.abs(m - minuteOf(s.hour)));
   if (off(f.minute) > 6 || off(f.lit) > 6) return `the hour is minute ${Math.round(f.minute)} and the light minute ${Math.round(f.lit)}, not ${s.hour}`;
   if (s.sky === 'rain' ? !(f.rain > 0.9) : f.rain > 0.01) return `the rain is at ${f.rain}`;
-  if ((s.light !== 'none') !== f.light) return f.light ? 'her light burns' : 'her light does not burn';
+  if (s.light === 'never-lit' && f.lightings > 0) return 'her lantern was lit in this page (dark on open ground lights it: the town, a camp or a burning fire keeps it out)';
+  if (burns(s) !== f.light) return f.light ? 'her light burns' : 'her light does not burn';
   if (f.at[0] !== s.at[0] || f.at[1] !== s.at[1]) return `she stands at ${f.at.join(',')}`;
   return undefined;
 }
@@ -114,18 +119,18 @@ async function settle(page: Page, { name: what, light }: Still, before: number):
 
 async function take(page: Page, s: Still): Promise<{ png: Buffer; facts: Facts }> {
   const before = page.errors.length;
+  // one write: dark on open ground with no fire yet would light her lantern by itself (ui.ts warnAtNight)
   await page.eval(`(() => { const g = window.__game, s = g.session, w = g.world;
     w.skyForce = ${JSON.stringify(s.sky)};
     s.pos = [${s.at[0]}, ${s.at[1]}]; s.report(s.pos, false, 'walk');
     s.state.player.own = null;
-    return 1; })()`);
-  await page.eval(stillSceneWrite({ minute: minuteOf(s.hour), ...(s.fire ? { fire: { at: s.fire, lit: true } } : {}) }));
+    return ${stillSceneWrite({ minute: minuteOf(s.hour), ...(s.fire ? { fire: { at: s.fire, lit: true } } : {}) })}; })()`);
   // Workaround for a bug of the game (22.12.2026): world.ts makes the painted land's pools of light (`this.pool`, for lamps, windows and fires too) only in lightLantern(),
-  // so the ground under a lamp stays dark until her lantern has once been lit in the page. Every scene lights it, and one without her light puts it out.
+  // so the ground under a lamp stays dark until her lantern has once been lit in the page. Every scene but a `never-lit` one lights it, and one without her light puts it out.
   // When the game makes the pools by itself, light it only for the scenes that ask for her light.
-  await page.eval('(window.__game.world.lightLantern(), 1)');
+  if (s.light !== 'never-lit') await page.eval('(window.__game.world.lightLantern(), 1)');
   if (s.light === 'none') await page.eval(PUT_OUT);
-  if (s.light !== 'none' && !(await page.eval<boolean>('window.__game.world.lanternFor !== undefined'))) throw new Error(`${s.name} did not take: no light of hers burns at ${s.at.join(',')} at ${s.hour} (never by day, in the town or in a camp's safe round)`);
+  if (burns(s) && !(await page.eval<boolean>('window.__game.world.lanternFor !== undefined'))) throw new Error(`${s.name} did not take: no light of hers burns at ${s.at.join(',')} at ${s.hour} (never by day, in the town or in a camp's safe round)`);
   await settle(page, s, before);
   await page.eval(STOP);
   try {
@@ -179,6 +184,7 @@ export async function main(argv: readonly string[]): Promise<number> {
           if (process.env.E2E_GPU === '1' && /swiftshader|llvmpipe|no webgl/i.test(renderer)) throw new Error(`E2E_GPU=1 asked for a real GPU and the renderer is ${renderer}`);
           if (!(await page.eval<boolean>('!!(window.__painted && window.__painted.stream)'))) throw new Error('this build has no painted land: it was built with the pixel ground');
           await page.eval(`(() => { document.getElementById('ui').style.visibility = 'hidden'; return 1; })()`);
+          await page.eval(`(() => { const w = window.__game.world, light = w.lightLantern; window.__lightings = 0; w.lightLantern = function () { window.__lightings++; return light.call(this); }; return 1; })()`);
           for (const s of group) {
             const { png, facts } = await take(page, s);
             writeFileSync(join(out, build.id, `${s.name}.png`), png);
