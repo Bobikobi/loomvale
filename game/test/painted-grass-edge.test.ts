@@ -79,9 +79,13 @@ describe('the grass goes into the ground', () => {
     const place = (t: { x: number; y: number; h: number; shape: number }) => [t.x, t.y, t.h, t.shape];
     const speckled = (x: number, y: number, w: number, h: number): Patch => {
       const p = green(x, y, w, h);
-      const data = p.data;
-      // pebbles set by their place in the land
-      for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) if (((x + i) >> 2) % 7 === 3 && ((y + j) >> 2) % 5 === 1) data.set([150, 150, 148], (j * w + i) * 4);
+      // light, dark and pebbles by their place in the land, so the two patches hold the same ground
+      for (let j = 0; j < h; j++) {
+        for (let i = 0; i < w; i++) {
+          const pebble = ((x + i) >> 2) % 7 === 3 && ((y + j) >> 2) % 5 === 1;
+          p.data.set(pebble ? [150, 150, 148] : [70, 100 + (((x + i + 3 * (y + j)) % 5) + 5) % 5 * 4, 36], (j * w + i) * 4);
+        }
+      }
       return p;
     };
     const F = FIELD_MARGIN;
