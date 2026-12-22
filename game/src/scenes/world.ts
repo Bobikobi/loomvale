@@ -231,6 +231,8 @@ interface Auto {
   pending: boolean;
   /** blows landed so far */
   hits: number;
+  /** the float has dipped for this cast */
+  bitten?: boolean;
   /** the way the player faces the thing; a different direction held is a step away */
   facing: Dir;
   /** the thing is on the player's own tile, so any direction held is a step away */
@@ -663,6 +665,7 @@ export class WorldScene extends Phaser.Scene {
   private packs: PackLayer | undefined;
   private busyFrom = 0;
   private busyMs = 0;
+  private busyBlows: number | undefined;
   /** the line, float and fish shapes of fishing, drawn in code */
   private fishing?: FishingView;
   /** the fishing spots, found once */
@@ -2820,12 +2823,9 @@ export class WorldScene extends Phaser.Scene {
     this.bites = new Bites(this.b);
     this.fightOn?.dispose();
     this.fightOn = this.b.params.combat.enabled === 1 ? new FightOn(this.b) : undefined;
+    this.busyBlows = undefined;
     this.unbind = [
-      session.on('busy', ({ verb, ms }) => {
-        this.busyFrom = session.tick;
-        // a stone lifted, set down or thrown is its own motion, not work: no bar and no working frames over it
-        this.busyMs = verb === 'lift' || verb === 'setdown' || verb === 'throw' ? 0 : ms;
-      }),
+      session.on('busy', ({ verb, ms }) => this.startBusy(verb, ms, session.tick)),
       session.on('events', (events) => {
         this.biteDrawn(events);
         this.hitBeat(events);
@@ -4805,23 +4805,42 @@ export class WorldScene extends Phaser.Scene {
     this.effects.burst(texture, x, y, n);
   }
 
+  private startBusy(verb: string, ms: number, tick: number): void {
+    this.busyFrom = tick;
+    // Lifting, setting down and throwing have their own motions.
+    this.busyMs = verb === 'lift' || verb === 'setdown' || verb === 'throw' ? 0 : ms;
+    this.busyBlows = verb === 'build' || verb === 'restore' ? 0 : undefined;
+  }
+
   private drawBusy(s: GameSession): void {
     this.bar.clear();
     if (this.auto) return;
     if (!s.busy) {
       if (this.busyMs > 0) {
         this.busyMs = 0;
+        this.busyBlows = undefined;
         this.faceFrame();
       }
       return;
     }
     if (this.busyMs <= 0) return;
-    const k = Math.min(1, (s.tick - this.busyFrom) / this.busyMs);
+    const elapsed = s.tick - this.busyFrom;
+    const k = Math.min(1, elapsed / this.busyMs);
     const x = this.player.x - 9;
     const y = this.player.y - 31;
     this.bar.fillStyle(0x1b1a2e, 1).fillRect(x, y, 18, 4);
     this.bar.fillStyle(0xf8de62, 1).fillRect(x + 1, y + 1, Math.round(16 * k), 2);
-    this.faceFrame(Math.floor(s.tick / 160) % 2 === 0 ? 0 : 2);
+    if (this.busyBlows === undefined) {
+      this.faceFrame(Math.floor(s.tick / 160) % 2 === 0 ? 0 : 2);
+    } else {
+      const beat = beatAt(elapsed, this.busyMs);
+      const blows = blowsDue(beat);
+      this.faceFrame(beat.down ? 2 : 0);
+      if (blows > this.busyBlows) {
+        this.busyBlows = blows;
+        sound.sfx('hammer', { gain: BLOW_GAIN.hammer });
+      }
+    }
   }
 
   // ------------------------------------------------------------ danger
@@ -5834,6 +5853,7 @@ export class WorldScene extends Phaser.Scene {
     this.workFrame(false);
     // the kernel's `busy` ms is how long the unit lasts: a clip loops until then and is cut there, never the other way round
     this.playClip(VERB_OF_AUTO[w.kind], w.ms, false, tool);
+    w.bitten = false;
     this.fishing?.phase(w.node, 'cast', this.time.now);
   }
 
@@ -5857,9 +5877,13 @@ export class WorldScene extends Phaser.Scene {
     const dir = app.controls.direction();
     if (s.paused || app.ui.blocking || (dir !== null && (w.underfoot || dir !== w.facing))) return this.stopWork(s, w);
     if (w.kind === 'fish') {
-      // no blows on the water: the float rides, and the catch is drawn in at the end of the unit
-      if (w.ms - elapsed <= FISH_REEL_MS) this.fishing?.phase(w.node, 'reel', this.time.now);
-      else if (elapsed > FISH_CAST_MS) this.fishing?.phase(w.node, 'wait', this.time.now);
+      if (w.ms - elapsed <= FISH_REEL_MS) {
+        if (!w.bitten) {
+          w.bitten = true;
+          sound.sfx('tug');
+        }
+        this.fishing?.phase(w.node, 'reel', this.time.now);
+      } else if (elapsed > FISH_CAST_MS) this.fishing?.phase(w.node, 'wait', this.time.now);
       return;
     }
     const beat = beatAt(elapsed, w.ms);
@@ -6497,7 +6521,7 @@ export class WorldScene extends Phaser.Scene {
     this.prompt = '';
     app.ui.setPrompt('');
     this.rings.hide();
-    sound.sfx('step');
+    sound.sfx('latch');
     this.entering = true;
     const at = doorTileOf(this.b, npcId, (id) => npcTile(this.b, id));
     if (at) this.doorOpen = { door: [at[0], at[1]], step: [at[0], at[1] + 1] };

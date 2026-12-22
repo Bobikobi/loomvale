@@ -13,6 +13,7 @@
 import * as Phaser from 'phaser';
 import { type Bundle, type SpriteInfo, minuteOfDay, walkStepMs } from '@game/kernel';
 import { app } from '../app';
+import { sound } from '../audio';
 import { uiOriginals } from '../cast-scale-ui';
 import { FOOD_PROPS, NATIVE, nativeEntries } from '../room-native';
 import { RICH, T } from '../config';
@@ -540,6 +541,7 @@ export class RoomScene extends Phaser.Scene {
   leave(): void {
     if (this.leaving) return;
     this.leaving = true;
+    sound.sfx('latch');
     app.ui.setPrompt('');
     const done = () => {
       this.scene.stop();
