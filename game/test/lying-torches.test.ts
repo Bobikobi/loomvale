@@ -162,8 +162,8 @@ describe('the torch on the ground', () => {
   test('its flight ends in the turn it lies in, and the flame stands over the head whichever way it points', () => {
     const flight = stoneMotion({ size: 'small', from: [2, 2], touch: [6, 2], at: [7, 2], ms: 900, restTurn: LYING_TURN });
     expect(Math.cos(flight.at(900).spin - LYING_TURN)).toBeCloseTo(1);
-    expect(flameFoot(0, 0, 0, 1)).toEqual({ x: 0, y: -10 });
-    expect(flameFoot(0, 0, LYING_TURN, 1).x).toBeCloseTo(8);
+    expect(flameFoot(0, 0, 0, 1)).toEqual({ x: 0, y: -9.5 });
+    expect(flameFoot(0, 0, LYING_TURN, 1).x).toBeCloseTo(7.5);
     expect(flameFoot(0, 0, LYING_TURN, 1).y).toBeCloseTo(-2);
   });
 

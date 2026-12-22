@@ -462,6 +462,21 @@
           "manifest": "tools/kit-gen/rich-wave.manifest.jsonl:1"
         }
       },
+      "props/torch": {
+        "file": "props/torch.png",
+        "w": 32,
+        "h": 32,
+        "density": 4,
+        "ramps": [
+          "bark",
+          "wood"
+        ],
+        "scale": 0.39,
+        "source": {
+          "spec": "tools/kit-gen/torch.json",
+          "manifest": "tools/kit-gen/torch.manifest.jsonl:1"
+        }
+      },
       "props/torch_flame_18": {
         "file": "props/torch_flame_18.png",
         "w": 16,
