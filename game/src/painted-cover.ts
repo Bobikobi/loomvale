@@ -340,13 +340,8 @@ export const RUN_MAX = 3;
  * Breaks every straight stretch of the shade's edge longer than `RUN_MAX` cells (13.11, round four, G1): the warp breaks most, but two offsets that cancel (a slanted edge and a walk that climbs
  * the other way) leave a straight run now and then. Along such a run every second or third cell (the stretch in between 2 or 3, taken from a hash of the place, so no teeth are regular) is taken out
  * of the shade: the edge there steps back one cell. Only ever takes shade away, never adds it, so nothing spills beyond the gate; passes repeat until no run is left (a cell taken out can lengthen a
- * neighbour's run by one; the passes are bounded).
+ * neighbour's run by one; the passes are bounded). Runs in slices: a yield every 48 lines.
  */
-export function breakRuns(m: Uint8Array, w: number, h: number): void {
-  for (const _ of breakRunsSteps(m, w, h)) void _;
-}
-
-/** breakRuns in slices: the same passes in the same order, a yield every 48 lines. */
 export function* breakRunsSteps(m: Uint8Array, w: number, h: number): Generator<void, void, void> {
   const hash = (x: number, y: number): number => (Math.imul(x, 73856093) ^ Math.imul(y, 19349663)) >>> 0;
   // one line of cells (a row for the horizontal edges, a column for the vertical): the cells where the edge lies, then each run of them longer than RUN_MAX is notched

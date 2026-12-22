@@ -262,7 +262,7 @@ export interface StepOptions {
   validateTravel?: boolean;
   /** Game milliseconds skipped before active play in this step, e.g. when sleeping until dawn. */
   inactiveMs?: number;
-  /** The step is a logged action played again (a replay of an opening or an account): a `feed` on a fire the map retired (`map.retired_fires`) plays as it did then. A live step never sets it. */
+  /** The step is a logged action played again (a replay of an opening or an account): a `feed` on a fire the map retired (`map.retired_fires`), and a `gather` where a node stood before it moved (`map.moved_nodes`), play as they did then. A live step never sets it. */
   replay?: boolean;
 }
 
@@ -759,7 +759,9 @@ function gather(ctx: Ctx, nodeId: string, at: Tile): void {
   const inst = placedAt(b, nodeId);
   if (!inst || inst.kind !== 'resource') refuse('There is nothing to gather here.');
   const r = resourceOf(b, nodeId)!;
-  checkAt(ctx, at, { x: inst.x, y: inst.y, w: 1, h: 1 });
+  // a node the map moved stands on its old tiles too, for a logged gather only (`map.moved_nodes`): a live one reaches it where it stands now
+  const was = ctx.replay === true && Array.isArray(at) ? b.map.moved_nodes?.find((m) => m.id === nodeId && near(at, { x: m.x, y: m.y, w: 1, h: 1 })) : undefined;
+  checkAt(ctx, at, { x: (was ?? inst).x, y: (was ?? inst).y, w: 1, h: 1 });
   const waits = nodeWait(b, s, r);
   if (waits !== undefined) refuse(waits);
   const appear = appearSlot(b, nodeId);
@@ -1470,14 +1472,6 @@ export function offeredTo(q: { pocket?: string }, s: PublicState): boolean {
  */
 export function questShut(q: { shut_until?: string }): boolean {
   return q.shut_until !== undefined;
-}
-
-/**
- * A node with `opens_after` waits for the quest offered to this character, one per wake pocket: another
- * start strikes it as ever.
- */
-export function nodeLocked(bundle: Bundle, state: State, node: { opens_after?: { quest: string; line?: string }[] }): boolean {
-  return nodeWait(bundle, state, node) !== undefined;
 }
 
 /** The refusal's line when a node still waits for a quest this character was offered: its own, or a plain default. */

@@ -35,6 +35,17 @@ function pixelWakes(): Record<string, { x: number; y: number }> {
   return JSON.parse(readFileSync(new URL('wakes.json', PIXEL_VALLEY), 'utf8')) as Record<string, { x: number; y: number }>;
 }
 
+type Placed = { type?: string; id?: string; node?: { count: number; place: { slot: string; scatter?: string[] } } };
+/** How a kind was laid on the frozen map, for the kinds the shipped map lays by other slots since (public #1553): the frozen map has no such slot. */
+const PIXEL_PLACES = JSON.parse(readFileSync(new URL('places.json', PIXEL_VALLEY), 'utf8')) as Record<string, { count: number; scatter: string[] }>;
+function layAsThen(data: Placed): boolean {
+  const then = data.type === 'resource' && data.id ? PIXEL_PLACES[data.id] : undefined;
+  if (!then || !data.node) return false;
+  data.node.count = then.count;
+  data.node.place = { slot: data.node.place.slot, ...(then.scatter.length ? { scatter: then.scatter } : {}) };
+  return true;
+}
+
 /**
  * The first valley as it is drawn in pixels (the map and the three wake tiles of develop at ff32d25b, 28.11), frozen in
  * tools/test/fixtures/pixel-valley. A test of an ENGINE rule that borrows the valley as a world (a hazard's round, a
@@ -50,6 +61,7 @@ export function loadPixelBundle(): Bundle {
     const data = f.data as unknown as { type: string; id?: string; pocket?: { wake: { x: number; y: number } } };
     if (f.rel === 'core/map.json') f.data = map as typeof f.data;
     else if (data.type === 'pocket' && data.id && wakes[data.id] && data.pocket) data.pocket.wake = wakes[data.id]!;
+    else layAsThen(data as Placed);
   }
   // the board as `runCheck` reads it, so the frozen bundle differs from the shipped one by the map and the wake tiles alone
   const bundle = assemble(files, readBoard()).bundle;
@@ -65,6 +77,11 @@ export function pinPixelValley(root: string): void {
     const data = JSON.parse(readFileSync(file, 'utf8')) as { pocket: { wake: { x: number; y: number } } };
     data.pocket.wake = wake;
     writeFileSync(file, `${JSON.stringify(data, null, 2)}\n`);
+  }
+  for (const id of Object.keys(PIXEL_PLACES)) {
+    const file = join(root, 'core', 'resources', `${id.split('/')[1]}.json`);
+    const data = JSON.parse(readFileSync(file, 'utf8')) as Placed;
+    if (layAsThen(data)) writeFileSync(file, `${JSON.stringify(data, null, 2)}\n`);
   }
 }
 

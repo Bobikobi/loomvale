@@ -177,6 +177,19 @@
   color: var(--muted);
   font-size: var(--text-s);
 }
+.late dt {
+  margin-top: var(--s-3);
+  color: var(--muted);
+  font-size: var(--text-s);
+}
+.late dd {
+  margin: 0;
+  color: var(--fg2);
+  font-variant-numeric: tabular-nums;
+}
+.late small {
+  display: inline;
+}
 
 /* tools and rules */
 .sect {

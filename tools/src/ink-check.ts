@@ -9,7 +9,7 @@
 import { join } from 'node:path';
 
 import type { Assembled } from './assemble';
-import type { Issue } from './load';
+import { REPO_ROOT, type Issue } from './load';
 import { INK_HEX, inkShareOf, outlineReader } from './kit/ink';
 import { derivedOf, readPng } from './pngcache';
 
@@ -20,12 +20,14 @@ export function checkInk(a: Assembled): Issue[] {
   const issues: Issue[] = [];
   let thin = 0;
   let thinUnder = 0;
+  // a copy of content/ made elsewhere (a test world, a trial folder) carries no tools/kit-gen, where a sprite's `source` points
+  const inRepo = outlineReader(REPO_ROOT);
   for (const [kitId, kit] of Object.entries(a.kits)) {
     // the repository root, from the kit's folder and its path inside the repository
     const noOutline = outlineReader(kit.dir.endsWith(kit.rel) ? kit.dir.slice(0, kit.dir.length - kit.rel.length) : undefined);
     for (const [name, s] of Object.entries(kit.sprites)) {
       if (name.startsWith('tiles/') || name.startsWith('creatures/')) continue; // ground is seamless; animals wear no outline (pick C, 31.10)
-      const asked = noOutline(s.source);
+      const asked = noOutline(s.source) ?? inRepo(s.source);
       if (asked === true) continue; // its spec entry asked for no outline: a flame (the owner, 21.12)
       let share: number;
       try {
