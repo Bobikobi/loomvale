@@ -2198,8 +2198,8 @@
         },
         {
           "kind": "core/trout",
-          "x": 9,
-          "y": 5
+          "x": 8,
+          "y": 4
         },
         {
           "kind": "core/trout",
@@ -2208,8 +2208,8 @@
         },
         {
           "kind": "core/trout",
-          "x": 9,
-          "y": 10
+          "x": 8,
+          "y": 8
         },
         {
           "kind": "core/trout",
@@ -2314,11 +2314,11 @@
         {
           "kind": "core/trout",
           "x": 9,
-          "y": 8
+          "y": 16
         },
         {
           "kind": "core/trout",
-          "x": 10,
+          "x": 9,
           "y": 2
         },
         {
