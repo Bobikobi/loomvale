@@ -15,8 +15,11 @@ export const DESK = { x: 32, bottom: 64, tiles: [[2, 3], [3, 3]] as ReadonlyArra
 /** Where the wall piece hangs: on the back wall right of the window, in room units; the wall tiles under it (row 2) are what the player faces from row 3. */
 export const WALL_PIECE = { x: 80, y: 12, tiles: [[5, 2], [6, 2]] as ReadonlyArray<readonly [number, number]> };
 
-/** What pressing A on a faced piece does: look inside a searchable, or read a line in the character's voice. */
-export type HomeAct = { kind: 'search'; spot: string } | { kind: 'note'; text: string; by: string };
+/** Where the character stands in their own home at night (home-hours.ts), in tiles: on the floor left of the desk, clear of the way from the door to every piece. */
+export const HOST_TILE: readonly [number, number] = [1, 4];
+
+/** What pressing A on a faced piece does: look inside a searchable, or read a line in the character's voice, or talk to the character who is at home. */
+export type HomeAct = { kind: 'search'; spot: string } | { kind: 'note'; text: string; by: string } | { kind: 'talk' };
 
 export interface HomeFace {
   label: string;

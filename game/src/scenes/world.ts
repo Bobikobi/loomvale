@@ -135,7 +135,8 @@ import { FightOn, facingStep } from '../fight-on';
 import { blowOf, crouchHeld, lightest, sheetPoint, sinking, streakAlpha, streakRuns, strikeOf, windingUp } from '../fight-feel';
 import { hitstopMs } from '../feel';
 import { aliveWith, newMind, personOf, sheetPath, step as stepPerson, type Mind, type PersonSpec, type Sheets, type View } from '../townsfolk';
-import { WALK_PACE, walkerAt, type WalkPace } from '../townwalk';
+import { TILE_ART_PX, WALK_PACE, walkerAt, type WalkPace } from '../townwalk';
+import { JUMP_MS, LEFT_OUTSIDE, homeMove, homeNow, homePace, onWay, wayAt, wayIn, type Point } from '../home-hours';
 import { SensesFind, makeTextures as makeSensesTextures } from '../senses';
 import { huntingAt, questTargets } from '../targets';
 import { CarcassLayer } from './carcasses';
@@ -402,6 +403,25 @@ interface Alive {
   x: number;
   y: number;
   shown: { ref: string; frame: number; flip: boolean };
+  /** the walk to or from their door moves the sprite now (tendHomes), not their own life */
+  walking?: boolean;
+}
+
+/** A character with a house (home-hours.ts): drawn at their place, or at home and not in the valley at all. */
+interface Homebody {
+  id: string;
+  img: Standing;
+  alive: Alive | undefined;
+  /** their place: the tile, and the feet in px */
+  tile: string;
+  x: number;
+  y: number;
+  door: readonly [number, number];
+  /** what stands on their tile while they are away from it */
+  left: Phaser.GameObjects.Image | undefined;
+  inside: boolean;
+  /** a walk under way: the points, how far along, which way, and the ms the door still needs to open before they come out */
+  walk: { way: readonly Point[]; pace: WalkPace; walked: number; home: boolean; wait: number } | undefined;
 }
 
 /** A standing figure's chest (feel.ts): its images (the fire's cut-out copy too), its id, its height in art px and the lift now showing. */
@@ -681,6 +701,11 @@ export class WorldScene extends Phaser.Scene {
   private npcAt = new Map<string, string>();
   /** the town's people who play sheets of their own (townsfolk.ts), and the scene time each was last spoken to */
   private alive: Alive[] = [];
+  /** the characters with a house, the game minute and the tick they were last looked at, and the door one of them walks through now */
+  private homes: Homebody[] = [];
+  private homesMinute = -1;
+  private homesTick: number | undefined;
+  private homeDoor: readonly [number, number] | undefined;
   private spokenAt = new Map<string, number>();
   private clockMs = 0;
   /** The images of the people standing in the world (not the keepers inside a shop): a painted land draws the figure's edge round each (painted.ts). */
@@ -2135,7 +2160,7 @@ export class WorldScene extends Phaser.Scene {
     // a person the night pool lights as a body (townCasters) takes the fire's warmth from it and no tint of their own, as she does on a painted land (review of #1311)
     let pooled: Set<object> | undefined;
     for (const n of this.fireSide) {
-      const lit = this.night > 0 && fireBurns(s.state, n.fire, s.tick);
+      const lit = this.night > 0 && n.img.visible && n.img.x === n.cut.x && n.img.y === n.cut.y && fireBurns(s.state, n.fire, s.tick);
       if (n.cut.visible === lit) continue;
       n.cut.setVisible(lit);
       if (lit && !(pooled ??= new Set<object>(this.townCasters())).has(n.img)) n.img.setTint(LIGHT.tint);
@@ -2341,7 +2366,7 @@ export class WorldScene extends Phaser.Scene {
   }
 
   /** What the kit holds of one person's sheets (townsfolk.ts `Sheets`): a sheet counts when the bundle names it and the loader brought it in. */
-  private sheetsOf(spec: PersonSpec, prefix: string): Sheets {
+  sheetsOf(spec: PersonSpec, prefix: string): Sheets {
     const ref = (move: string, view: View) => `${prefix}${sheetPath(spec.person, move, view)}`;
     return {
       has: (move, view) => this.has(ref(move, view)),
@@ -2353,6 +2378,7 @@ export class WorldScene extends Phaser.Scene {
   private livePeople(time: number): void {
     const p = this.player;
     for (const a of this.alive) {
+      if (a.walking || !a.img.visible) continue;
       stepPerson(a.spec, a.mind, {
         now: time,
         dx: (p.x - a.x) / T,
@@ -2416,6 +2442,9 @@ export class WorldScene extends Phaser.Scene {
   private buildNpcs(): void {
     this.people.length = 0;
     this.alive.length = 0;
+    this.homes.length = 0;
+    this.homesTick = undefined;
+    this.homeDoor = undefined;
     this.spokenAt.clear(); // the clock starts again with the scene: an old word would read as a new one (review of #1573)
     this.doors = doorsOf(this.b, (id) => npcTile(this.b, id));
     for (const [id, npc] of Object.entries(this.b.npcs)) {
@@ -2455,7 +2484,134 @@ export class WorldScene extends Phaser.Scene {
       this.npcAt.set(key(t[0], t[1]), id);
       this.people.push(img);
       this.tops.set(key(t[0], t[1]), drawn);
+      if (npc.home) {
+        const left = this.has(LEFT_OUTSIDE) ? kitImage(this, cx, bottom, LEFT_OUTSIDE).setOrigin(0.5, 1).setDepth(bottom).setVisible(false) : undefined;
+        this.homes.push({ id, img, alive: own ? this.alive.at(-1) : undefined, tile: key(t[0], t[1]), x: cx, y: bottom, door: npc.home.door, left, inside: false, walk: undefined });
+      }
     }
+  }
+
+  /**
+   * The characters with a house, home by night (home-hours.ts). Looked at once a game minute: any other frame compares the minute and returns, unless one of them is walking. A character
+   * at home is not in the valley: no sprite, no edge, circle or night light (`people`), no word to say (`npcAt`), and the pot stands on their tile.
+   */
+  private tendHomes(delta: number): void {
+    const s = this.session;
+    if (!s?.started || this.homes.length === 0) return;
+    if (this.homeDoor) this.walkHomes(delta);
+    const minute = minuteOfDay(this.b, s.tick);
+    // while she is in a room or on her way into one nobody moves, and the look after it finds a clock that jumped
+    if (minute === this.homesMinute || this.room || this.entering) return;
+    const first = this.homesTick === undefined;
+    const jumped = this.homesTick === undefined || Math.abs(s.tick - this.homesTick) > JUMP_MS;
+    // a talk holds them too, but its minutes are no jump: he walks home after it and does not vanish as the box closes. A jump under a box (a night slept) waits for the box to close
+    const held = !first && app.ui.blocking;
+    if (held && jumped) return;
+    this.homesMinute = minute;
+    this.homesTick = s.tick;
+    if (held) return;
+    for (const h of this.homes) {
+      const want = homeNow(this.b, s.state, h.id, s.tick);
+      if (h.walk) {
+        if (jumped) this.placeHome(h, want);
+        continue;
+      }
+      if (want === h.inside) continue;
+      const pace = RICH.motion ? homePace(h.alive?.spec.person, h.alive && this.sheetsOf(h.alive.spec, h.alive.prefix)) : undefined;
+      const way = this.wayOf(h);
+      const move = homeMove({
+        want,
+        inside: h.inside,
+        jumped,
+        seen: way.some(([x, y]) => this.cameras.main.worldView.contains(x, y) || this.cameras.main.worldView.contains(x, y - T)),
+        // one door swings for one character at a time
+        walks: pace !== undefined && !this.homeDoor,
+        clear: !onWay(way, [this.player.x, this.player.y], T * 0.6),
+      });
+      if (move === 'place') this.placeHome(h, want);
+      else if (move === 'walk' && pace) {
+        h.walk = { way: want ? way : way.reverse(), pace, walked: 0, home: want, wait: want ? 0 : OPEN_MS + DOOR_BEAT_MS };
+        this.homeDoor = h.door;
+        this.npcAt.delete(h.tile);
+        if (h.alive) h.alive.walking = true;
+      }
+    }
+  }
+
+  /** The way from a character's place to the sill of their door, through the middle of the drawn opening where the land draws one. */
+  private wayOf(h: Homebody): Point[] {
+    const o = app.painted?.doors?.opening(h.door);
+    return wayIn([h.x, h.y], o ? (o.left + o.right) / 2 : (h.door[0] + 0.5) * T, o ? o.sill + 1 : (h.door[1] + 1) * T);
+  }
+
+  /** One frame of a character's walk to or from their door, at their own pace with the pose locked to the ground (townwalk.ts); they stop while she stands in the way. */
+  private walkHomes(delta: number): void {
+    if (this.room || this.entering || app.ui.blocking) return;
+    const dt = Math.min(100, delta);
+    for (const h of this.homes) {
+      const w = h.walk;
+      if (!w || !h.alive) continue;
+      if (w.wait > 0) {
+        w.wait -= dt;
+        if (w.wait > 0) continue;
+        this.showHome(h, true);
+      }
+      const step = (dt * w.pace.paceArtPxS * T) / (TILE_ART_PX * 1000);
+      const ahead = onWay(w.way, [this.player.x, this.player.y], T * 0.6, w.walked + step);
+      if (!ahead) w.walked += step;
+      const at = wayAt(w.way, w.walked);
+      if (at.done) {
+        this.placeHome(h, w.home);
+        continue;
+      }
+      const ref = `${h.alive.prefix}${sheetPath(h.alive.spec.person, ahead ? 'idle' : 'walk', at.view)}`;
+      const frame = ahead ? 0 : Math.floor((w.walked * TILE_ART_PX) / T / w.pace.stepArtPx) % w.pace.poses;
+      const sh = h.alive.shown;
+      const spr = h.img as Phaser.GameObjects.Sprite;
+      if (ref !== sh.ref) retex(spr, ref, frame);
+      else if (frame !== sh.frame) spr.setFrame(frame);
+      if (at.flip !== spr.flipX) spr.setFlipX(at.flip);
+      h.alive.shown = { ref, frame, flip: at.flip };
+      spr.setPosition(at.x, at.y).setDepth(at.y);
+      // the pot is on the tile once they are off it
+      h.left?.setVisible(Math.abs(at.x - h.x) + Math.abs(at.y - h.y) > T * 0.75);
+    }
+  }
+
+  /** In the valley or not: the sprite, and with it the figure's edge, its circle and its light at night (`people`). */
+  private showHome(h: Homebody, shown: boolean): void {
+    h.img.setVisible(shown);
+    const i = this.people.indexOf(h.img);
+    if (shown && i < 0) this.people.push(h.img);
+    else if (!shown && i >= 0) this.people.splice(i, 1);
+  }
+
+  /** At home, or back at their place, at once. */
+  private placeHome(h: Homebody, inside: boolean): void {
+    h.inside = inside;
+    if (h.walk) this.homeDoor = undefined;
+    h.walk = undefined;
+    this.showHome(h, !inside);
+    h.img.setPosition(h.x, h.y).setDepth(h.y);
+    h.left?.setVisible(inside);
+    if (inside) this.npcAt.delete(h.tile);
+    else this.npcAt.set(h.tile, h.id);
+    if (h.alive) {
+      h.alive.walking = false;
+      // their own life sets its picture again on the next frame
+      h.alive.shown = { ref: '', frame: -1, flip: false };
+    }
+    if (RICH.motion && this.session) this.refreshGlints(this.session);
+  }
+
+  /** Whether a character is at home, asked by their room as she steps in: whoever was still on the way is there by then. */
+  settleHome(npcId: string): boolean {
+    const h = this.homes.find((q) => q.id === npcId);
+    const s = this.session;
+    if (!h || !s) return false;
+    const want = homeNow(this.b, s.state, npcId, s.tick);
+    if (h.walk || want !== h.inside) this.placeHome(h, want);
+    return want;
   }
 
   /** A restore's sprite on one row of its slot: a slot two rows tall or more takes `_north` on its first row and `_south` on its last when the kit has them (the old bridge, rails on the outer sides only; `_n` would be a normal map's name). */
@@ -3071,6 +3227,9 @@ export class WorldScene extends Phaser.Scene {
       this.outside();
     }
     this.session = session;
+    // another valley's clock: whoever has a house is put where this one has them
+    this.homesMinute = -1;
+    this.homesTick = undefined;
     this.resetFireAnswerClocks();
     if (!session.started) sound.weather(0, 0, false);
     this.loadClips(session.state.player.race);
@@ -3675,7 +3834,7 @@ export class WorldScene extends Phaser.Scene {
    * itself. Rebuilt only when the targets change; off with the rest of the motion group.
    */
   private refreshGlints(s: GameSession): void {
-    const targets = questTargets(this.b, s.state, s.tick);
+    const targets = questTargets(this.b, s.state, s.tick, (id) => this.homes.find((h) => h.id === id && h.inside)?.door);
     const key = JSON.stringify(targets);
     if (key === this.glintKey) return;
     this.glintKey = key;
@@ -4031,11 +4190,12 @@ export class WorldScene extends Phaser.Scene {
     if (!doors) return;
     const s = this.session;
     if (this.doorOpen && s && !this.entering && !this.room && (s.pos[0] !== this.doorOpen.step[0] || s.pos[1] !== this.doorOpen.step[1])) this.doorOpen = undefined;
-    doors.wantOnly(this.doorOpen?.door);
+    doors.wantOnly(this.doorOpen?.door, this.homeDoor);
   }
 
   private animate(time: number, delta: number): void {
     this.driftAir(time, delta);
+    this.tendHomes(delta);
     this.tendDoors();
     app.painted?.update(time, delta);
     this.stepGrade();
@@ -4075,6 +4235,7 @@ export class WorldScene extends Phaser.Scene {
     this.clockMs = time;
     this.livePeople(time);
     for (const b of this.blinks) {
+      if (!b.spr.visible) continue;
       const closed = blinking(RICH.motion, b.id, time);
       if (closed !== b.closed) {
         b.closed = closed;
@@ -4082,6 +4243,7 @@ export class WorldScene extends Phaser.Scene {
       }
     }
     for (const b of this.breathers) {
+      if (!b.imgs[0]!.visible) continue;
       const dh = breath(RICH.motion, b.id, time);
       if (dh === b.dh) continue;
       b.dh = dh;

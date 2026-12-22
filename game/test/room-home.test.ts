@@ -5,7 +5,7 @@
 import { beforeAll, describe, expect, test } from 'vitest';
 
 import type { Bundle } from '@game/kernel';
-import { DESK, HOME_BACK_ROWS, WALL_PIECE, homeFaces } from '../src/room-home';
+import { DESK, HOME_BACK_ROWS, HOST_TILE, WALL_PIECE, homeFaces } from '../src/room-home';
 import { HOME_PROPS } from '../src/room-native';
 import { loadBundle } from '../../tools/test/helpers/world';
 
@@ -50,6 +50,21 @@ describe("Maru's room", () => {
     const note = b.npcs['core/elder']!.home!.note!;
     expect(note.length).toBeLessThanOrEqual(80);
     expect(HOME_PROPS).toEqual(['maru_desk', 'maru_map']);
+  });
+});
+
+describe('Maru at home', () => {
+  test('stands on open floor: off the desk, the runner to the door and the tiles the map is read from, with floor on three sides to talk to him from', () => {
+    const [x, y] = HOST_TILE;
+    expect(y).toBeGreaterThan(HOME_BACK_ROWS - 1);
+    expect(DESK.tiles.map(String)).not.toContain(String(HOST_TILE));
+    // the door's column is 3 and the runner lies along it; the desk and the map are faced from row 4 and row 3
+    expect(x).not.toBe(3);
+    expect(DESK.tiles.map(([dx, dy]) => String([dx, dy + 1]))).not.toContain(String(HOST_TILE));
+    expect(WALL_PIECE.tiles.map(([wx, wy]) => String([wx, wy + 1]))).not.toContain(String(HOST_TILE));
+    const taken = new Set([...DESK.tiles.map(String), String(HOST_TILE)]);
+    const open = ([[x - 1, y], [x + 1, y], [x, y + 1]] as const).filter(([nx, ny]) => nx >= 0 && nx < 7 && ny < 9 && !taken.has(String([nx, ny])));
+    expect(open).toHaveLength(3);
   });
 });
 

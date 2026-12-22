@@ -71,9 +71,12 @@ export class PaintedDoors {
     for (const e of this.entries) if (e.door.tile[0] === tile[0] && e.door.tile[1] === tile[1]) e.want = open;
   }
 
-  /** Every door's want at once: the room door of the given tile open, the rest closed (a door with no room is never opened by this). */
-  wantOnly(tile: readonly [number, number] | undefined): void {
-    for (const e of this.entries) e.want = !!tile && e.door.room && e.door.tile[0] === tile[0] && e.door.tile[1] === tile[1];
+  /** Every door's want at once: the room door of the given tile open, and the one a character is walking through (`theirs`), the rest closed (a door with no room is never opened by this). */
+  wantOnly(tile: readonly [number, number] | undefined, theirs?: readonly [number, number]): void {
+    for (const e of this.entries) {
+      const [x, y] = e.door.tile;
+      e.want = e.door.room && ((!!tile && x === tile[0] && y === tile[1]) || (!!theirs && x === theirs[0] && y === theirs[1]));
+    }
   }
 
   /** A rig's hold (the stills): the door on `tile` stands at `t` (0 closed, 1 open) until `release`. */

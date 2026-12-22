@@ -19,7 +19,13 @@ export const HOME_PROPS: readonly string[] = ['maru_desk', 'maru_map'];
 export const PLAYER_ROOM_ART_H = 70;
 
 /** The rows a keeper's drawing covers in its sheet (both 128 px a side at density 4), by ref. */
-export const KEEPER_ROWS: Readonly<Record<string, number>> = { 'core/base-kit:chars/trader': 96, 'core/base-kit:chars/trader_blink': 96 };
+export const KEEPER_ROWS: Readonly<Record<string, number>> = {
+  'core/base-kit:chars/trader': 96,
+  'core/base-kit:chars/trader_blink': 96,
+  // Maru at home (home-hours.ts): his standing sheet from the front gives the size of all his sheets, which are cut in one frame
+  'core/base-kit:chars/maru_idle_front': 65,
+  'core/base-kit:chars/elder': 88,
+};
 
 /**
  * World units a sheet pixel of the keeper stands at in a room: as tall as the player, as they are in the valley, on every ground (a painted land's own size for the town left a doll

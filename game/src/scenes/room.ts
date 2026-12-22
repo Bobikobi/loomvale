@@ -17,7 +17,8 @@ import { sound } from '../audio';
 import { uiOriginals } from '../cast-scale-ui';
 import { FOOD_PROPS, HOME_PROPS, NATIVE, keeperScale, nativeEntries } from '../room-native';
 import { roomCentreY, roomZoom } from '../room-view';
-import { DESK, HOME_BACK_ROWS, type HomeFace, WALL_PIECE, homeFaces } from '../room-home';
+import { DESK, HOME_BACK_ROWS, HOST_TILE, type HomeFace, WALL_PIECE, homeFaces } from '../room-home';
+import { type Mind, type PersonSpec, aliveWith, newMind, personOf, sheetPath, step as stepPerson } from '../townsfolk';
 import { RICH, T } from '../config';
 import { adopt, densityOf, footOrigin, kitImage, kitSprite, retex } from '../kitart';
 import { ART_PX, Walker, agrees, facing8For, facingFor, type Facing8 } from '../walking';
@@ -104,6 +105,9 @@ export class RoomScene extends Phaser.Scene {
   private faces = new Map<string, HomeFace>();
   private player!: Phaser.GameObjects.Sprite;
   private keeper!: Phaser.GameObjects.Image | Phaser.GameObjects.Sprite;
+  /** the character in their own home at night (home-hours.ts), and their own life where they have sheets of their own; undefined while they are out */
+  private host: Phaser.GameObjects.Sprite | undefined;
+  private hostLife: { spec: PersonSpec; prefix: string; mind: Mind; spokenAt: number | undefined } | undefined;
   private readonly rings = new TargetRings(this);
   private hearth: Phaser.GameObjects.Sprite | undefined;
   private cat: Phaser.GameObjects.Sprite | undefined;
@@ -149,6 +153,8 @@ export class RoomScene extends Phaser.Scene {
     this.counter.clear();
     this.faces = new Map();
     this.hearth = this.cat = this.window = undefined;
+    this.host = undefined;
+    this.hostLife = undefined;
     this.light = undefined;
     this.stormTint = undefined;
     this.glow = undefined;
@@ -168,6 +174,8 @@ export class RoomScene extends Phaser.Scene {
       this.home = true;
       this.shell(HOME_BACK_ROWS);
       this.furnishHome();
+      // whose house it is: at home at night, else not in the room at all. Asked once: nobody comes or goes in front of her
+      if (this.world.settleHome(this.npcId)) this.seatHost();
     } else {
       const look = (this.b.shops[npc.shop ?? '']?.interior ?? 'food') as Look;
       this.shell();
@@ -284,6 +292,46 @@ export class RoomScene extends Phaser.Scene {
         })
         .setDepth(1.4);
     }
+  }
+
+  /** The character at home: they stand on their tile, as tall as she is, and are talked to from any side. Their sheets are the valley's own, already loaded. */
+  private seatHost(): void {
+    const npc = this.b.npcs[this.npcId]!;
+    const prefix = npc.sprite.slice(0, npc.sprite.indexOf(':') + 1);
+    const spec = personOf(npc.sprite);
+    const own = spec !== undefined && aliveWith(this.world.sheetsOf(spec, prefix));
+    const ref = own ? `${prefix}${sheetPath(spec.person, 'idle', 'front')}` : npc.sprite;
+    if (!this.textures.exists(ref)) return;
+    const [x, y] = HOST_TILE;
+    const cx = x * T + T / 2;
+    const bottom = (y + 1) * T;
+    if (RICH.detail) this.add.ellipse(cx, bottom, T * 0.8, 3, INK, 0.3).setDepth(1.5);
+    this.host = kitSprite(this, cx, bottom, ref, 0).setOrigin(0.5, 1).setDepth(bottom);
+    const scale = keeperScale(ref, densityOf(ref));
+    this.host.setData('base', scale).setScale(scale);
+    if (own) this.hostLife = { spec, prefix, mind: newMind(this.npcId, this.time.now), spokenAt: undefined };
+    this.block(x, y);
+    this.faces.set(`${x},${y}`, { label: `Talk to ${npc.name}`, act: { kind: 'talk' } });
+  }
+
+  /** The life the character has in the valley (townsfolk.ts): the quiet stand, the turn to her, the small action when spoken to. A picture changes only when it is another one. */
+  private liveHost(time: number): void {
+    const h = this.hostLife;
+    const spr = this.host;
+    if (!h || !spr) return;
+    stepPerson(h.spec, h.mind, {
+      now: time,
+      dx: (this.player.x - spr.x) / T,
+      dy: (this.player.y - spr.y) / T,
+      spokenAt: h.spokenAt,
+      motion: RICH.motion,
+      sheets: this.world.sheetsOf(h.spec, h.prefix),
+    });
+    const ref = `${h.prefix}${sheetPath(h.spec.person, h.mind.move, h.mind.view)}`;
+    // every sheet of a person is cut in one frame, so the size set in seatHost holds for all of them
+    if (spr.texture.key !== ref) spr.setTexture(ref, h.mind.frame);
+    else if (spr.frame.name !== String(h.mind.frame)) spr.setFrame(h.mind.frame);
+    if (spr.flipX !== h.mind.flip) spr.setFlipX(h.mind.flip);
   }
 
   /**
@@ -473,6 +521,7 @@ export class RoomScene extends Phaser.Scene {
     const s = app.session;
     if (!s) return;
     this.animate(time);
+    this.liveHost(time);
     this.daylight(s, time);
     this.walk(s, delta);
     this.updatePrompt(s);
@@ -547,6 +596,10 @@ export class RoomScene extends Phaser.Scene {
     if (this.facesCounter()) void app.ui.talk(this.npcId);
     else if (piece?.act.kind === 'search') void app.ui.search(piece.act.spot);
     else if (piece?.act.kind === 'note') app.ui.note(piece.act.text, piece.act.by);
+    else if (piece?.act.kind === 'talk') {
+      if (this.hostLife) this.hostLife.spokenAt = this.time.now;
+      void app.ui.talk(this.npcId);
+    }
     else if (this.atDoor()) this.leave();
   }
 
