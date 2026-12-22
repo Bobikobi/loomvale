@@ -7046,6 +7046,10 @@ On the 1200-leg sweep (face shove as base) the mend that picks the way round a t
 - **Measured:** the filter cost 2.6-3.0 ms GPU and 8-10 draw calls a frame (camp, 1920x1080, on against off, one round); the gap is 0.17 ms after. Against the old filter on 3 spots x 4 hours x bend on/off: at most 2 levels, 245 px (0.012%), no patch over 3x3, control 0.
 - **Hypothesis, not proven:** at about 0.75 plate px per screen px the old path blended neighbours of different shifts; the new one takes one shifted coordinate per pixel.
 - **Retry when:** a lantern or torch light reaches the ground's shader (the shift must then move in front of the lighting; it holds with one far light, the sun) or the bar is exceeded. Model: Sonnet 5.5. PR #1455.
+## 2026-12-18 ✅ The frame target: every scene, night included, at p90 8.3 ms or less and p99 16.7 ms or less on the laptop's GPU
+- **The owner, 18.12 00:3x:** speed is the most urgent thing; the target is every scene, night included, on the laptop's GPU, at a p90 of 8.3 ms or less (room for 120 fps) and a p99 of 16.7 ms or less.
+- **Measured by:** `pnpm frame:gate` (the five scenes and camp-night), a quiet machine (load under 3), the GPU (`E2E_GPU=1`), 3 runs, the median read; the morning table also prints the share of frames over 8.3, 16.7 and 33.3 ms.
+- **Guarded nightly, not in CI (manager, 21.12):** `pnpm counter:gate` on this laptop's GPU through the night queue, because in CI's software GL the counters spread 4-9% (entry 2026-12-19: parked there; its retry condition for a CI job stays: draws at 200-300 a frame after the one-batch step, where a 10% band means something). A breach goes to the manager's pending channel, never a red CI. Model: Sonnet 5.5. PR #1463.
 
 ## 2026-12-18 ❌ The painted page's hideAir and stepStrips walk a set kept by add and remove events: -0.15 ms, dropped (speed-sweep item 4)
 - **Tried:** a set of the scene's loose objects (not the painting's pieces) kept by `addedtoscene` and `removedfromscene`; both loops walk it, not the 2,170 children. Levers `hold=noregistry`, `hold=registrycheck`.
@@ -7357,6 +7361,16 @@ The owner approved exact-tile contact on 07.12 at 14:3x. A report settles time i
 - **Result:** skipWrong 0 at both scenes (exact). Town noon: 1745 squares drawn of the 1745 the boxes draw (0% fewer). Camp night: 659 of 715 (7.8% fewer). The bar was 30% at town noon.
 - **Why (proven at noon):** noon shadows are short, so the blur's reach already covers their whole box. A low sun, where a box is long and mostly empty, was not measured.
 - **Retry when:** a scene at a low sun (morning or evening) shows the squares falling by 30% or more. Model: Opus 5.5. Link: #1600, tag attempt/2026-12-cast-cells.
+
+## 2026-12-20 ✅ Wenna's look is version C: middle height (47 art px), ordinary build, deep brown skin, black curly hair with a cloth band (owner's pick, public #1523 step 3)
+Three stills, each testing one named difference, shown 1:1 beside Maru and Pell: A short and broad (41 art px), B tall and strong (54), C deep brown skin, middle height (47). Elad picked C on 20.12.2026 20:20. Frame: draft `wenna-look-c-t1` (id 40e6bb89a0505fe6, drafts store `Bobikobi/GAME-art-drafts`).
+A (`wenna-look-a-t1`, 94d6b0467d06e47f) and B (`wenna-look-b-t2`, 3de07a9d408eacfb; first draw `wenna-look-b-t1`, eccd9e2e38270429) stay in the store for other townspeople. Who she is and where she comes from is not written: that question is with the story-keeper and the manager.
+Her moves wait for the motion study's targets. Retry when the owner wants another look. Model: sonnet. Link: branch feat/townsfolk-wenna.
+
+## 2026-12-20 ✅ Every townsperson carries the kit's dark ink edge (#1b1a2e); the soft edge is not used (owner's pick, public #1523)
+Shown to Elad, Maru, Pell and Wenna in three views at game height (x3): the kit's ink ring against the production cut's soft edge. Elad picked ink on 20.12.2026 20:27. Frame: draft `townsfolk-edge-row_ink-vs-soft_maru-pell-wenna_x3` (id 44d834cc85ce60a7).
+Rule: a packed sheet is cut, hole-filled from the person's own parts, gaps closed by `closeSpecks`, then inked by the kit's `applyInk`; the soft copy is kept beside it. Maru and Pell stay as packed (#1573).
+The route is the lane's `pack.py` (it runs `inkperson.sh`); `pnpm check` is unchanged. Model: sonnet. Link: branch feat/townsfolk-wenna.
 ## 2026-12-21 ✅ The camp fire's answer to wind, rain and a fed log moves to a transform on the fixed cut (corrects the 2026-12-20 ⏸ entry; #1592, track #1593)
 - **Chosen:** the night copy's cut stays keyed to the unanswered frame (`game/src/flame-over.ts`); the answer is a GPU scale and a bend, no recut, no upload. The frame splits at the log line: the flame answers, the logs keep held size. A lean is ten level bands of the flame, moved by whole flame pixels and none at the logs (`flame-bend.ts`): a turn lifted the foot off the wood (look lead, 22.12).
 - **First trial, OPEN (six clips, then the owner):** fed log +60% tall, +25% wide; wind tip reach height x sin 0.42 (0.30 about the foot reached 40 px); rain -38% tall, -12% wide, plus a hiss; breath +-4% at 0.8 Hz.
@@ -7438,6 +7452,11 @@ Built: `npc.home` (room, door tile, `when`, locked line); the door opens while t
 The desk in Maru's room is a searchable with `place: { home: "<npc id>" }` instead of `{ prop }`; exactly one of the two (assemble check), the shape leaves room for a later `room` or `floor` beside `home`. The kernel refuses it with the home's locked line while the home's `when` fails, and "too far away" unless she stands next to the door tile (the step); the room is a client scene and the session keeps her on the doorstep. One searchable to a home; the state is the player's own. Kernel 0.55.0 (a rule changes, no replay break: no content holds a home searchable yet).
 **Retry when:** a room of her own is simulated in the kernel. Model: claude-sonnet-5-5. Link: this pull request.
 
+## 2026-12-21 ✅ The speed guard: the counter gate runs nightly on the GPU (not in CI), the 60 line is red, the 120 line warns, and a future-load scene prices what is still to come (public #1646, #1463)
+- **The owner, 21.12:** 60 is the minimum, 120 wanted on a strong computer; clothes, hunting, skills, moves and animations are still to come.
+- **Chosen:** `pnpm counter:gate` stays out of CI (entry 2026-12-19: software GL spreads 4-9%; **retry as a CI job when** the one-batch step has brought the draws to 200-300 a frame) and runs nightly on the laptop's GPU. `pnpm speed:lines`: main and GPU p90 under 16.7 ms on every scene is a red line; both under 8.3 ms is a warning with the headroom. The frame interval is the hitch check, not a bar. Scene `future-load`: 50 people (3 outfit layers each, or baked), 20 creatures, effects, rain.
+- **Not priced there:** the simulation of the crowd; light on bodies at night.
+- **Proof:** unit tests; the first night's table is in the pull request. Model: Sonnet 5.5. PR #1463.
 ## 2026-12-21 ✅ A home carries one optional `note`: the line its wall piece shows, in the character's voice (public #1521, PR 2b-schema)
 
 The map on the wall of Maru's room opens to a line. The line is data on `npc.home.note` (the same meaning as a map prop's `note`, schema `Text`), so no code names the map and a later picture can reuse the field. The build refuses a note past 80 characters (one box, G14); the schema keeps the shared 240, so the 80 lives in the build only. Split from the pictures' pull request because `schema/src/index.ts` is a shared file (AGENTS.md: its own small pull request first, the manager's ruling). Nothing reads the field yet; the room that shows it lands with the map.
@@ -7479,6 +7498,21 @@ The 1 MB of B17 was about the first download, so this keeps it.
 The quest-designer, the story-keeper and the player eye had no word for "I could not judge": a review with a missing file ended as a pass or an unsure. Each now lists its inputs as FOUND or ABSENT and answers `NOT ASSESSED: <what is missing>`. `tools/src/pr-rules.ts` lets the line through with a warning, since a failure would push a session to write a pass it did not earn; a line with no reason is refused on the quest and story lines. `docs/team/HUMAN_PLAYTEST.md` records what a first-time player understood. `REVIEW.md` holds only rules this repo already states and a diff can show.
 **Retry when:** a merged pull request's body still says NOT ASSESSED (found by hand, no check looks): then the line fails the check. Model: claude-opus-5-6. Link: this pull request.
 
+## 2026-12-22 ✅ The see-through window opens only when what stands before her hides her: her head, or half of her body
+- **Tried:** the window opened as soon as 2 of her sampled points were covered. At tile 6,12 a small crown over her legs was thinned, and she read as standing on the tree.
+- **Chosen:** everything before her marks her points together (`game/src/see-hidden.ts`). It opens when 0.55 of her head's points (the top 30 percent) or of all are covered, and shuts under half. At 6,12 the crown covers 0.47, so a lower shutting share kept it open. No new pass.
+- **Why:** the owner's two rules: the figure is never drawn over a tree (13.11), and the window finds a hidden body (12.11). The manager's ruling, 22.12.
+- **Judged:** the look lead kept the three numbers on stills, 22.12.
+- **Retry when:** a player loses her behind a cover that hides less than half. Model: Claude Opus 5.6. PR #1691.
+
+## 2026-12-22 ✅ A node a reaction lays on the ground has a picture of its own: the windfall is fallen berries, never the bag's icon (public #1660)
+The windfall under a full bush was drawn with `items/berry`, the bag's icon: one berry as wide as a head, the same drawing four times. It is now `props/berries_fallen` and `_b`, two small scatters cut whole out of a draft of ours (e233fb087754b547) at one art px a sheet pixel, 12 and 11 art px wide; no draw. The drawn variants of an appearing node are dealt in turn over its places (`appearPictures`), so two neighbours differ.
+Guard: `pnpm check` refuses an appear node whose `sprite` points into `items/`, and holds what a reaction lays down to its row in OBJECT_SIZES like any placed prop.
+**Retry when:** the look lead or the owner judges the width on stills in the game. Model: claude-opus-5-6. Record: docs/art/reuse/fallen-berries/reuse-review.json.
+## 2026-12-22 ✅ The trout is drawn from above in every view, and the same fish circles under a fishing spot (public #1660)
+The 27.11 trout was the fish's side in every view, so in the river it lay on its side. Two stills from above (Codex, `tools/kit-gen/trout-above.json`) and two eight-frame swim grids by the same free drawer replace it; swimming down the screen is the back view upside down. Imported by the kit's own importer into the trout's own ramps, the head held still; about 33 art px long, longer than before in the up and down views; idle plays at 220 ms a frame.
+The fish under a fishing spot were an ellipse and a triangle in ink; they are now the same sheets, turned to the way each one swims (`fishPose`), in the same motion.
+**Retry when:** the look lead picks between the dark shape and the coloured fish under a spot. Model: claude-opus-5-6. The frames are drafts of Bobikobi/GAME-art-drafts by the ids in `tools/anim/creature/trout-pack.json`.
 ## 2026-12-22 ✅ A draft's CI leaves out the browser tests, and its gate has another name than the required check (track #1661)
 
 **Why:** 18 CI runs waited at 03:26, most of them drafts. A full run is about 60 job-minutes, 39 of them browser groups; a draft's push now costs about 21.
@@ -7488,7 +7522,7 @@ The quest-designer, the story-keeper and the player eye had no word for "I could
 ## 2026-12-22 ✅ The figure's edge is the dark line by day on dark ground too: the switch to a pale rim at a lightness of 0.3 is gone
 - **Tried:** a pale rim where the ground under her feet read under 0.3 (#1033). Walking past tile 16,10 the line jumped to white for a few steps.
 - **Result:** of 799 tiles a body can stand on 103 were pale, and 149 of 1339 neighbour pairs switched; now none. The largest step between neighbours falls from 0.61 to 0.12 in lightness.
-- **Cost:** on the darkest tile (12,20, ground 0.18) the line stands 0.14 off the ground, the pale rim stood 0.45. A lighter dark there is OPEN, for the look lead.
+- **Cost:** on the darkest tile (12,20, ground 0.18) the line stands 0.14 off the ground, the pale rim stood 0.45. The look lead ruled on stills: no lighter dark (22.12).
 - **Why:** the owner's pick of 07.12 shows a dark line at noon (the manager's ruling, 22.12). The townspeople wear the same edge, so theirs changes too.
 - **Retry when:** the look lead or the owner finds her lost on dark ground. Model: Claude Opus 5.6. PR #1690.
 ## 2026-12-22 ✅ A swimmer keeps to the water the painting draws, not to the map's water tiles (public #1660)
@@ -7520,6 +7554,14 @@ The cottage room draws a writing desk and a wall map only where the character's 
 - **Taken out:** three more kit oaks through `sprite_more` (oak pairs within 11.5 tiles 54 -> 6, in one frame 33 -> 2). The manager, 22.12: painted oaks take their place in a pull request of their own, picked by tile. Kept at tag `attempt/2026-12-oak-second-drawings` and in the drafts store.
 - **Retry when:** the painted oaks are not taken. Model: claude-opus-5-6. Link: #1711.
 
+## 2026-12-22 ✅ The night's pools are made at dusk, not by the lantern: a lamp, a window and a fire light the painted ground in every night (track #1204)
+
+- **Found:** only `lightLantern()` made the pools, and only the warning outside a safe place calls it: a town night stayed dark. A full fire laid none even then: `fireLights` skipped the sprite the camp-fire loop hides.
+- **Why missed:** measuring scenes and stills light the lantern first.
+- **What:** `makePools` makes them once, at the first hour a night light has (`poolHour`, 16:30). A burning fire lights the ground whichever picture shows it. The marker of a camp fire not built is a sign: a copy shows it over the pools at its drawn colours, and it lays no light. No light's colour, strength or size changed.
+- **Held by:** `game/test/pools-at-dusk.test.ts`.
+- **Retry when:** the dusk frame is mended: at 17:00 the first lamps cost one step of 244 to 336 ms (173 to 184 on develop after a lantern), once a page.
+- Model: Claude Opus 5.6.
 ## 2026-12-22 ✅ The ground wets patch by patch and dries the same way: the pure rule (the owner, 07.12)
 
 `game/src/wet-core.ts` gives each half-tile patch a wetness and a puddle level, 0 to 255 in 15 steps. Nothing draws it yet.
@@ -7541,3 +7583,36 @@ The cottage room draws a writing desk and a wall map only where the character's 
 - **Why:** measured. The deep woods and a phone's GPU were not.
 - **Retry when:** `hold=nocovershade` saves 1 Mcycle or more, outside the base's spread, in a scene in the woods or on a phone.
 - Model: claude-opus-5-6. Link: #1605, tag `attempt/2026-12-cover-rects`.
+
+## 2026-12-22 ✅ The camera asks one function for the place's zoom: after the stone's hold a painted land gets its own view back
+- **Seen:** at 1920 x 1080 the zoom was 12 before the first fire's hold and 8 after it, for every new player, until a resize. `fit()` asked the painted land; the hold, its release and the wheel asked the pixel land's rule.
+- **Chosen:** `placeZoom()` in `game/src/scenes/world.ts`: the land's own zoom at the player's wheel step. `fit()`, the wheel and the release take it, and the hold is `STONE_STEPS` whole steps closer than it, so it is always closer than the view before.
+- **Follows:** on a painted land the wheel now comes two steps in from the land's own zoom (20 at 1080, was 16) and goes back out to it, not past it.
+- **Retry when:** a third land has its own camera rule: then it answers `zoom`, as the painted one does. Model: Claude Opus 5.6. PR #1728.
+
+## 2026-12-22 ✅ An opening is kept under the account's name when the name it was played with is taken (found in #1712)
+
+**Seen:** names are unique and the stone writes one default, so each player after the first who took it lost the opening at sign-up. Replaces "an opening that carved another name is not kept" (2026-10-27, "One name").
+**Chosen:** once the phone's copy is proven, `takeOpening` writes the account's name into the step that named the character, its gold row and the state. The row replays to the stored state, so the proof has no new rule and old rows prove as before.
+**Not chosen:** a `name` field beside the log: the old name would stay in a log that is never deleted (PRIVACY_FINDINGS F3).
+**Cost:** the stored row does not say that a name was changed.
+**Retry when:** accounts may change their name later: that needs a row of its own. Model: Claude Opus 5.6. Link: #1718.
+## 2026-12-22 ✅ Speed work states its ceiling and a new check names the case it fails on, both as notices
+
+Two lines of the pull request's body, asked by `tools/src/pr-rules.ts`. `Ceiling:` because seven speed mends (2,311 lines) were built and did not land, and one of them could save 0.25 ms at best by numbers already on record. `Fails on:` and `Passes on:` because checks have passed work that was then refused.
+**Measured:** on 700 pull requests (27.11 to 22.12) speed work is 40 of the 303 that change `game/src`; 17 add a file named like a check.
+**Limit:** a wrong number is not caught (`pnpm frame:gate` still judges the result), nor a check added to an older file.
+**Retry when:** two weeks of notices show who leaves the lines out: then a failure, or drop them. Model: Claude Opus 5.6. Link: this pull request.
+
+## 2026-12-22 ❌ A front-drawn figure does not reach the game's camera by PixelLab's rotate (trial of 2.11, the slim elf, #634)
+- **Tried:** five runs, 11 generations (specs `elf-slim-4` to `-8`): rotate side to low and high top-down, rotate with both directions south, a text fill, a redraw at 87 px and the same rotate.
+- **Result:** still a front view, slightly foreshortened (78 px tall to 71-75), and the face is coarser after each view change.
+- **Why:** PixelLab's own guide says view changes are not what the model was trained for. The trial aimed at 50 degrees; the camera is at 35 now and body B is the base (DECISIONS 2026-11-28).
+- **Retry when:** PixelLab ships a camera angle setting. Its 55 drafts are in the index. Model: claude-sonnet-5-5. Link: #677.
+
+## 2026-12-22 ⏸ Five old pull requests are closed unmerged, each kept as a tag
+- **Grass tufts (#510):** replaced by threads (2026-12-14). `attempt/2026-12-grass-tufts`.
+- **Three shared ramps and the promote pipeline (#675, #676):** judged at 50 degrees, before the valley was painted. `attempt/2026-12-shared-ramps`, `attempt/2026-12-promote-pipeline`.
+- **Her ten-pose slow side walk (#1337):** a thin trailing leg and little arm swing. `attempt/2026-12-side-walk-ten-poses`.
+- **The hare and the crow as rigged bodies (#433):** the valley has drawn ones (2026-12-15) and 3D is paused. The three bodies and six sheets are in the drafts store, label `hare-crow-bodies`; the code is `attempt/2026-10-hare-crow-bodies`.
+- **Retry when:** #664 is built (reduce again at 35 degrees, in the painted valley's colours), #1418 wants a slow side walk, or 3D reopens. Model: claude-opus-5-6. Link: #664, #1418, #1309, #613.

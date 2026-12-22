@@ -6,6 +6,7 @@ import { join } from 'node:path';
 import { PNG } from 'pngjs';
 import { afterAll, beforeAll, describe, expect, test, vi } from 'vitest';
 
+import { WALK_PACE } from '../../game/src/townwalk';
 import { CAMERA_DEG, type ClipMeta, checkClip, checkCompare, checkFraming, checkMeta, checkTickHold, gamePace, gatePath, loopPeriod, main, resolveView, sha256File, sheetPath, sheetTimes } from '../src/clip-gate';
 
 type MotionComparison = Exclude<NonNullable<ClipMeta['compare']>, string>;
@@ -822,4 +823,49 @@ test('a clip recorded under hold=clock is named: the hold freezes the session ti
   expect(checkTickHold({ hold: ['wind', 'clock'] })).toHaveLength(1);
   expect(checkTickHold({ query: '&hold=nofireanswer' })).toEqual([]);
   expect(checkTickHold(undefined)).toEqual([]);
+});
+
+describe('a townsperson on their own stroll (the manager, 22.12; public #1523)', () => {
+  // wenna's own cut: six poses of 5.1 art px, the stroll of WALK_PACE; a clip of her at the player's walk would break the pace lines, one at a scurry the cadence line
+  const stroll = (who: 'wenna' | 'ketil' | 'pell', over: Partial<ClipMeta> = {}): ClipMeta => {
+    const p = WALK_PACE[who]!;
+    const cycle = (p.poses * p.stepArtPx * 1000) / p.paceArtPxS;
+    return {
+      body: `townsperson-${who}`, view: 'side', elev_deg: CAMERA_DEG, art_px_scale: 1, pace_ms_per_tile: 64000 / p.paceArtPxS, poses: p.poses, cycle_ms: cycle,
+      stride_art_px: p.poses * p.stepArtPx, planted_drift_art_px_per_s: 0, ground_speed_art_px_per_s: p.paceArtPxS, facings: 2,
+      heading_samples: [{ heading_deg: 180, facing_deg: 180 }], compare: comparison(), ...over,
+    };
+  };
+
+  test('each person is held to their own pace, read from WALK_PACE', () => {
+    for (const who of ['wenna', 'ketil', 'pell'] as const) {
+      const game = gamePace(`townsperson-${who}`);
+      expect('ms' in game && game.ms).toBeCloseTo(64000 / WALK_PACE[who]!.paceArtPxS, 6);
+      expect(failed(stroll(who))).toEqual([]);
+    }
+  });
+
+  test('the player\'s own pace (364 ms a tile) fails the pace and ground-speed lines of a townsperson', () => {
+    const p = WALK_PACE.wenna!;
+    const quick = stroll('wenna', { pace_ms_per_tile: 364, ground_speed_art_px_per_s: 64000 / 364, cycle_ms: (p.poses * p.stepArtPx * 1000) / (64000 / 364) });
+    expect(failed(quick)).toEqual(expect.arrayContaining(['pace', 'ground-speed', 'steps-per-second']));
+  });
+
+  test('the steps a second are held to the measured band: the first scurrying paces (8.05 a second) fail, 4.3 passes', () => {
+    const line = (meta: ClipMeta) => checkMeta(meta).find((c) => c.id === 'steps-per-second');
+    expect(line(stroll('wenna'))).toMatchObject({ pass: true, value: 4.3 });
+    expect(line(stroll('wenna', { cycle_ms: 248 }))).toMatchObject({ pass: false, value: 8.06 });
+    expect(line(stroll('wenna', { cycle_ms: 1000 }))).toMatchObject({ pass: false, value: 2 });
+    expect(line(stroll('wenna', { cycle_ms: 2000, steps_per_cycle: 8 }))).toMatchObject({ pass: true, value: 4 });
+  });
+
+  test('foot-drift keeps its bar of 0.1 of the ground speed on a side view', () => {
+    const ground = WALK_PACE.ketil!.paceArtPxS;
+    expect(failed(stroll('ketil', { planted_drift_art_px_per_s: 0.244 * ground }))).toEqual(['foot-drift']);
+  });
+
+  test('a person who is not in WALK_PACE names the table in the failure', () => {
+    const game = gamePace('townsperson-nobody');
+    expect('why' in game && game.why).toMatch(/townwalk\.ts/);
+  });
 });
