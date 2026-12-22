@@ -3,7 +3,7 @@
  * half a tile (and a few onto path earth), and the soft shade the ground takes round every blade's foot. All of it is made from the meadow mask, the painted ground and the cell alone, so
  * the thread grass (on the main thread) and the ground's shade (in the worker) come out of one code. Units are art px from the picture's corner.
  */
-import { CHUNK, SLOT, TALL_H, SHORT_H, SPROUT_LOW, baseFactor, baseOf, bareMask, chunkThreads, footColour, isHead, isPetal, midOf, shapes, softShape, CONTRAST, type Patch, type Thread } from './painted-threads-core';
+import { CHUNK, SLOT, TALL_H, SHORT_H, SPROUT_LOW, SPROUT_HIGH, baseFactor, baseOf, bareMask, chunkThreads, footColour, isHead, isPetal, midOf, shapes, softShape, CONTRAST, type Patch, type Thread } from './painted-threads-core';
 import { NE, ORIGIN, fieldAt, hash, vnoise } from './painted-blades-core';
 
 /** how far past the painted line a sprout stands, art px (half a tile) */
@@ -277,7 +277,8 @@ export function edgeGrass(i: number, j: number, body: readonly Thread[], reads: 
   const room = ROOM - threads.length;
   const sprouts: { t: Thread; w: number }[] = [];
   if (f.inside > 0 && f.inside < f.w * f.h) {
-    const sprout = (x: number, y: number, h: number, bend: number, base: number, foot: number[], tip: number[], w: number, past: boolean): void => {
+    const sprout = (x: number, y: number, tall: number, bend: number, base: number, foot: number[], tip: number[], w: number, past: boolean): void => {
+      const h = Math.min(tall, SPROUT_HIGH);
       const shape = softShape(h, bend, base, 'sprout');
       const t: Thread = { x, y, h, shape, ...meanSpan(foot, tip, h, shape) };
       if (!past && !stands(t)) return;

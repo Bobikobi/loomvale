@@ -134,7 +134,10 @@ let made: { list: Shape[]; of: Map<number, number> } | undefined;
 /** the shortest a sprout stands, px */
 export const SPROUT_LOW = 2;
 /** the widths a foot comes in: a whole blade's two, its two at the painted line, and the sprouts' (`Kind`) */
-export const BASES = [0.7, 1, 1.3, 1.6, 1.8, 2.1, 2.4] as const;
+export const BASES: readonly number[] = [0.7, 1, 1.3, 1.6, 1.8, 2.1, 2.4];
+/** the widths a sprout takes (places in `BASES`), and the tallest it stands: a tall blade at the painted line is this high */
+const SPROUT_BASES: readonly number[] = [0, 1, 2, 3, 5];
+export const SPROUT_HIGH = 12;
 const LINE_BASES = [1.6, 2.1] as const;
 /**
  * What a soft shape is: a blade of the patch (its lowest rows half see-through, so it grows out of the ground) or a sprout past the painted line (its bottom row full: the sprout's own
@@ -186,7 +189,7 @@ export function shapes(): { list: Shape[]; of: Map<number, number> } {
       const whole = BASES.indexOf(baseOf(h));
       for (const base of [whole, BASES.indexOf(LINE_BASES[h >= TALL_H[0] ? 1 : 0])]) steps(softBend(h), (step) => add(h, step, true, base, 'body'));
     }
-    BASES.forEach((_, base) => steps(Math.min(BEND_MOST, softBend(h)), (step) => add(h, step, true, base, 'sprout')));
+    if (h <= SPROUT_HIGH) for (const base of SPROUT_BASES) steps(Math.min(BEND_MOST, softBend(h)), (step) => add(h, step, true, base, 'sprout'));
   }
   made = { list, of };
   return made;
@@ -196,7 +199,7 @@ export function shapes(): { list: Shape[]; of: Map<number, number> } {
 export function softShape(h: number, bend: number, base: number, kind: Kind): number {
   let at = 0;
   if (kind === 'body') at = BASES.indexOf(base <= (LINE_BASES[h >= TALL_H[0] ? 1 : 0] + baseOf(h)) / 2 ? LINE_BASES[h >= TALL_H[0] ? 1 : 0] : baseOf(h));
-  else for (let k = 1; k < BASES.length; k++) if (Math.abs(BASES[k]! - base) < Math.abs(BASES[at]! - base)) at = k;
+  else for (const k of SPROUT_BASES) if (Math.abs(BASES[k]! - base) < Math.abs(BASES[at]! - base)) at = k;
   const most = Math.round((kind === 'body' ? softBend(h) : Math.min(BEND_MOST, softBend(h))) / BEND_STEP);
   return shapes().of.get(bendKey(h, Math.max(-most, Math.min(most, Math.round(bend / BEND_STEP))), true, at, kind))!;
 }
