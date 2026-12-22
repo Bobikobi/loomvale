@@ -28,7 +28,7 @@ export class FlameOver {
     private readonly depth: number,
   ) {}
 
-  /** The copy of `spr`'s frame where it stands, without what `covers` stand before; redrawn only when the frame, its place or a cover changes. */
+  /** The copy of `spr`'s frame where it stands, without what `covers` stand before, as clear as `spr` is; redrawn only when the frame, its place or a cover changes. */
   show(spr: Phaser.GameObjects.Sprite, covers: readonly (CasterCover & { key: string })[], art: number): void {
     const x = Math.round((spr.x - spr.originX * spr.displayWidth) * art);
     const y = Math.round((spr.y - spr.originY * spr.displayHeight) * art);
@@ -37,7 +37,7 @@ export class FlameOver {
     const fr = spr.frame;
     const shown = `${fr.name}|${x},${y},${w},${h}|${covers.map((c) => c.key).join('+')}`;
     if (shown === this.shown && this.img) {
-      this.img.setVisible(true);
+      this.img.setVisible(true).setAlpha(spr.alpha);
       return;
     }
     if (!this.tex || this.tex.width !== w || this.tex.height !== h) {
@@ -60,7 +60,7 @@ export class FlameOver {
     ctx.putImageData(new ImageData(cutFrame(rgba, w, h, covers, x, y, art), w, h), 0, 0);
     this.tex.refresh();
     this.img ??= this.scene.add.image(0, 0, this.key).setOrigin(0);
-    this.img.setPosition(x / art, y / art).setScale(1 / art).setDepth(this.depth).setVisible(true);
+    this.img.setPosition(x / art, y / art).setScale(1 / art).setDepth(this.depth).setAlpha(spr.alpha).setVisible(true);
     this.shown = shown;
   }
 

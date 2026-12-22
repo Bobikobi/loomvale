@@ -81,9 +81,13 @@ import { shutTiles } from '../painted-wild';
 import { herSuns } from '../her-shadow';
 import { PAINTED_LIGHT_KINDS, type PaintedLightKind, twinLift } from '../light';
 import { BodyTwins } from '../body-twins';
+<<<<<<< HEAD
 import { ELF_LIGHT, SMOKE, raceFxOf } from '../race-fx';
 import { RaceSmoke, type SmokeSource } from '../race-smoke';
 import { HOLE, NIGHT_LAYERS, LIGHT_POOL, READ, heldLight, poolAt, houseWindowLights, lampLights, windowLights, type Lamp, SHAFT, bankAt, cloudAt, dappleAt, frameAlpha, frameAt, nightAt, shadeAt, shaftAt, tableOf } from '../light';
+=======
+import { HOLE, NIGHT_LAYERS, LIGHT_POOL, READ, heldLight, poolAt, poolHour, houseWindowLights, lampLights, windowLights, type Lamp, SHAFT, bankAt, cloudAt, dappleAt, frameAlpha, frameAt, nightAt, shadeAt, shaftAt, tableOf } from '../light';
+>>>>>>> origin/fix/pools-at-dusk
 import { LightLayer, litWindow, type Light } from '../light-layer';
 import { frameShown, removed, turnSetting } from '../hold-levers';
 import { Flame, Sway, installMotion } from '../motion';
@@ -1907,8 +1911,12 @@ export class WorldScene extends Phaser.Scene {
     const nightOver = this.night > 0.15 && over !== DEPTH.shade;
     for (const [id, spr] of this.campArt) {
       if (this.b.camps[id]?.slot !== 'fire') continue;
-      const casts = this.fireCasts(spr, this.night > 0.15);
-      spr.setDepth(nightOver && !casts ? over + 0.8 : spr.y);
+      // a marker of a fire nobody has built is no body and no light: it keeps its row, and by night its copy shows it (flamesOverPool)
+      const built = this.campLit.has(id);
+      // built by night, its marker was hidden under the copy: shown first, or the pool would not take it as a body until the next refresh
+      if (built) spr.setVisible(true);
+      const casts = this.fireCasts(spr, built && this.night > 0.15);
+      spr.setDepth(built && nightOver && !casts ? over + 0.8 : spr.y);
     }
     for (const [id, f] of this.fires) {
       const stage = fireStage(this.b, s.state, id, s.tick);
@@ -3659,7 +3667,7 @@ export class WorldScene extends Phaser.Scene {
     this.dimInCover(s);
     this.stillReports.frame(this.b, s, this.hazards, !this.body.moving && !this.falling, app.ui.blocking);
     this.playSong(s);
-    // her sheet's map is asked for every frame, the pool made or not: the day's sun reads it too (normal-maps.ts), and by day no lantern has made a pool
+    // her sheet's map is asked for every frame, the pool made or not: the day's sun reads it too (normal-maps.ts), and the day has none until its first dusk
     this.askNormals();
     this.placeLantern(s);
     this.flamesOverPool();
@@ -5299,22 +5307,28 @@ export class WorldScene extends Phaser.Scene {
     this.lanternFor = lanternNight(this.b, s.state, s.pos, s.tick);
     // her torch sheets are drawn ahead, a few steps a frame, so none is made in the frame it first shows (held-torch.ts torchAhead)
     if (this.torchHeld) torchAhead(this.textures, this.b.sprites, (this.normals ??= new NormalMaps(this.textures, this.b.sprites)), String(s.state.player.race).split('/').pop()!);
-    if (app.painted) {
-      this.pool ??= new PaintedPool(this, DEPTH.glow);
-      this.pool.noContact = app.painted.hold.has('nocontact');
-      this.pool.oldBox = app.painted.hold.has('oldbox');
-      this.pool.oldContact = app.painted.hold.has('oldcontact');
-      this.pool.noHerShade = app.painted.hold.has('noherpool');
-      this.pool.noPieceShade = app.painted.hold.has('nopiecepool');
-      this.pool.noRim = app.painted.hold.has('norim');
-      this.pool.noGlass = app.painted.hold.has('noglass');
-      this.pool.gpuBodyOn = app.painted.hold.has('gpubody');
-      this.pool.gpuCheckAll = app.painted.hold.has('gpucheck');
-      this.pool.artMap = app.painted.hold.has('poolart');
-      this.pool.noPasses = removed(app.painted.hold, 'poolPasses');
-      this.pool.wholeMap = app.painted.hold.has('wholelights');
-    }
-    else this.lantern ??= this.add.image(0, 0, 'fx-glow').setBlendMode(Phaser.BlendModes.ADD).setDepth(DEPTH.glow).setScale(2);
+    if (!app.painted) this.lantern ??= this.add.image(0, 0, 'fx-glow').setBlendMode(Phaser.BlendModes.ADD).setDepth(DEPTH.glow).setScale(2);
+  }
+
+  /**
+   * The night's pools of a painted land, made once, at the first hour a light of the night has (light.ts poolHour, which holds the whole night), so a lamp, a window and a fire light
+   * the ground whether her lantern was ever lit or not. Until 22.12 only `lightLantern` made them, and a night spent in town had none.
+   */
+  private makePools(hold: ReadonlySet<string>, minute: number): void {
+    if (this.pool || !poolHour(minute)) return;
+    const pool = (this.pool = new PaintedPool(this, DEPTH.glow));
+    pool.noContact = hold.has('nocontact');
+    pool.oldBox = hold.has('oldbox');
+    pool.oldContact = hold.has('oldcontact');
+    pool.noHerShade = hold.has('noherpool');
+    pool.noPieceShade = hold.has('nopiecepool');
+    pool.noRim = hold.has('norim');
+    pool.noGlass = hold.has('noglass');
+    pool.gpuBodyOn = hold.has('gpubody');
+    pool.gpuCheckAll = hold.has('gpucheck');
+    pool.artMap = hold.has('poolart');
+    pool.noPasses = removed(hold, 'poolPasses');
+    pool.wholeMap = hold.has('wholelights');
   }
 
   /** A lamp, painted or a lantern post: on a painted land its pool is the night pool's and the light layer adds its head's glow alone; elsewhere the layer draws both. */
@@ -5335,7 +5349,8 @@ export class WorldScene extends Phaser.Scene {
     const hours = poolAt(minuteOfDay(this.b, s.tick), 'fire');
     let seed = 21;
     for (const f of this.fires.values()) {
-      if (!f.spr.visible || f.stage === 'out') continue;
+      // the pack's camp fire stands in for a full or steady fire's own sprite and hides it (campfireFlame): the light is the fire's, whichever picture shows it
+      if ((!f.spr.visible && !f.pvOn) || f.stage === 'out') continue;
       const share = (STAGE_LOOK[f.stage].glow / STAGE_LOOK.full.glow) * hours;
       if (share > 0) out.push({ x: f.spr.x, y: f.spr.y - FIRE_RISE.light, kind: 'fire', seed: seed++, share });
     }
@@ -5348,7 +5363,7 @@ export class WorldScene extends Phaser.Scene {
 
   /**
    * Asks for the maps of the sheets she, the animals, the kit's pieces and the town's people show (the first ask of a sheet fetches it, normal-maps.ts) and gives hers once it has come. Called every frame from
-   * update, not only from the night's pool: the day's sun reads the same maps, and a day with no lantern lit has no pool (review of #1213).
+   * update, not only from the night's pool: the day's sun reads the same maps, and a day has no pool until its first dusk (makePools; review of #1213).
    */
   private askNormals(): SheetMaps | undefined {
     const n = (this.normals ??= new NormalMaps(this.textures, this.b.sprites));
@@ -5736,13 +5751,31 @@ export class WorldScene extends Phaser.Scene {
       if (!over) this.flamesOver.set(f, (over = new FlameOver(this, `flame-over-${++this.flameCount}`, NIGHT_LAYERS.pool + 0.4)));
       over.show(f.pv, this.coversOf(f.pv, f.pv.getBounds()), POOL_ART);
     }
+    // the marker of a camp fire not built yet (camp-markers.ts) wears the burning ring's picture, half clear: shaded by the night as a body its stones went dark and only the
+    // flame's own pixels stayed bright, in a light's reach, so it read as a fire gone wrong. It is a sign: shown over the pool at its drawn colours, as before any pool was made
+    const night = !!app.painted?.baseMode && !!this.pool && this.night > 0.15;
+    const view = this.cameras.main.worldView;
+    for (const [id, spr] of this.campArt) {
+      if (this.b.camps[id]?.slot !== 'fire') continue;
+      let over = this.flamesOver.get(spr);
+      const inView = spr.x > view.x - 4 * T && spr.x < view.right + 4 * T && spr.y > view.y - 4 * T && spr.y < view.bottom + 4 * T;
+      const marks = night && inView && !this.campLit.has(id) && spr.alpha > 0;
+      spr.setVisible(!marks);
+      if (!marks) {
+        over?.hide();
+        continue;
+      }
+      if (!over) this.flamesOver.set(spr, (over = new FlameOver(this, `flame-over-${++this.flameCount}`, NIGHT_LAYERS.pool + 0.4)));
+      over.show(spr, this.coversOf(spr, spr.getBounds()), POOL_ART);
+    }
   }
 
-  private readonly flamesOver = new WeakMap<Fire, FlameOver>();
+  private readonly flamesOver = new WeakMap<object, FlameOver>();
   private flameCount = 0;
 
   private placeLantern(s: GameSession): void {
     const painted = app.painted;
+    if (painted) this.makePools(painted.hold, minuteOfDay(this.b, s.tick));
     if (!this.lantern && !this.pool) return;
     const lit = !this.falling && this.lanternFor !== undefined && lanternNight(this.b, s.state, s.pos, s.tick) === this.lanternFor;
     this.lantern?.setVisible(lit);
@@ -5810,7 +5843,8 @@ export class WorldScene extends Phaser.Scene {
         for (const p of this.townCasters()) lift(p);
       }
       // the twins are drawn from these in PRE_RENDER (syncTwins), after every move and frame of this update
-      const casters = q.get('normals') === '0' ? [] : this.poolCasters(given);
+      // none by day: no light has its hour, and the pools outlive the night they were made in
+      const casters = q.get('normals') === '0' || !poolHour(minuteOfDay(this.b, s.tick)) ? [] : this.poolCasters(given);
       this.pool.update(this.cameras.main.worldView, given, { base: painted.groundLight(), night: this.night, noon: painted.noonLight(), clock: (window as unknown as { __clock?: number }).__clock ?? this.time.now, standing: painted.standing(), casters, grade: this.grade?.active ? this.grade.grade : undefined, bodyTop: painted.bodyLight(), shadowBlur: this.cast?.multiply?.blur });
       return;
     }
