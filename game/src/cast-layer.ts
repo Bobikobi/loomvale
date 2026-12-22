@@ -827,6 +827,14 @@ export class CastLayer {
       if (r < BLUR_MIN) {
         // a sharp band (the contact) is filled straight onto the bands: its runs cut out what lies under them and are laid at the band's strength
         acc.fillStyle = '#ffffff';
+        // a trial: each contact run one px wider all round first, at a share of its strength
+        if (!this.flat) {
+          acc.globalAlpha = 0.4 * s;
+          acc.beginPath();
+          for (let i = 0; i < list.length; i += 4) acc.rect(list[i]! - 1, list[i + 1]! - 1, list[i + 2]! + 2, 3);
+          acc.fill();
+          acc.globalAlpha = 1;
+        }
         if (!first && s < 1) {
           acc.globalCompositeOperation = 'destination-out';
           for (let i = 0; i < list.length; i += 4) acc.fillRect(list[i]!, list[i + 1]!, list[i + 2]!, 1);
