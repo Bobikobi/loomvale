@@ -7587,6 +7587,19 @@ Two lines of the pull request's body, asked by `tools/src/pr-rules.ts`. `Ceiling
 **Measured:** on 700 pull requests (27.11 to 22.12) speed work is 40 of the 303 that change `game/src`; 17 add a file named like a check.
 **Limit:** a wrong number is not caught (`pnpm frame:gate` still judges the result), nor a check added to an older file.
 **Retry when:** two weeks of notices show who leaves the lines out: then a failure, or drop them. Model: Claude Opus 5.6. Link: this pull request.
+
+## 2026-12-22 ❌ A front-drawn figure does not reach the game's camera by PixelLab's rotate (trial of 2.11, the slim elf, #634)
+- **Tried:** five runs, 11 generations (specs `elf-slim-4` to `-8`): rotate side to low and high top-down, rotate with both directions south, a text fill, a redraw at 87 px and the same rotate.
+- **Result:** still a front view, slightly foreshortened (78 px tall to 71-75), and the face is coarser after each view change.
+- **Why:** PixelLab's own guide says view changes are not what the model was trained for. The trial aimed at 50 degrees; the camera is at 35 now and body B is the base (DECISIONS 2026-11-28).
+- **Retry when:** PixelLab ships a camera angle setting. Its 55 drafts are in the index. Model: claude-sonnet-5-5. Link: #677.
+
+## 2026-12-22 ⏸ Five old pull requests are closed unmerged, each kept as a tag
+- **Grass tufts (#510):** replaced by threads (2026-12-14). `attempt/2026-12-grass-tufts`.
+- **Three shared ramps and the promote pipeline (#675, #676):** judged at 50 degrees, before the valley was painted. `attempt/2026-12-shared-ramps`, `attempt/2026-12-promote-pipeline`.
+- **Her ten-pose slow side walk (#1337):** a thin trailing leg and little arm swing. `attempt/2026-12-side-walk-ten-poses`.
+- **The hare and the crow as rigged bodies (#433):** the valley has drawn ones (2026-12-15) and 3D is paused. The three bodies and six sheets are in the drafts store, label `hare-crow-bodies`; the code is `attempt/2026-10-hare-crow-bodies`.
+- **Retry when:** #664 is built (reduce again at 35 degrees, in the painted valley's colours), #1418 wants a slow side walk, or 3D reopens. Model: claude-opus-5-6. Link: #664, #1418, #1309, #613.
 ## 2026-12-22 ✅ clip:gate reads a figure's planted feet from the frames as a share of the step; the drift speed is dropped for a side view, and a video's shadow in the cells fails
 
 **Seen:** `foot-drift` (a planted foot's speed over the ground, bar 0.1 of the body's) read 1.02 for the jog of 16 pictures at 60 frames a second, and 0.51 for a foot solved to stay on its spot. A picture stays up for two frames or more while the body moves on, so a stance cut inside one held picture reads the body's own speed.
@@ -7609,16 +7622,3 @@ Two lines of the pull request's body, asked by `tools/src/pr-rules.ts`. `Ceiling
 **No candidate that had failed passes now.** The mended 16 pictures had no gate record; they pass the new line and would have failed the old one, as the solved foot does.
 **Limits:** on the real 16 pictures a made slide is caught by the median foot from about 25% of the ground speed forward and 10% backward (the heel and toe trade places as the foot rolls); on a foot that stands flat from 10%. Only movement along the path is read. A shadow lighter than luma 60 is not seen. Running references filmed from life slide about a third of a step while a picture is held, so they are no pass case for this line: the solved foot is. A clip whose meta says `body: none` skips every foot line.
 **Retry when:** screens faster than 60 Hz are judged (a 33 ms hold beats against 75 and 144 Hz), or a real take disagrees with a computed row. Model: Claude Opus 5.6. Link: this pull request.
-
-## 2026-12-22 ❌ A front-drawn figure does not reach the game's camera by PixelLab's rotate (trial of 2.11, the slim elf, #634)
-- **Tried:** five runs, 11 generations (specs `elf-slim-4` to `-8`): rotate side to low and high top-down, rotate with both directions south, a text fill, a redraw at 87 px and the same rotate.
-- **Result:** still a front view, slightly foreshortened (78 px tall to 71-75), and the face is coarser after each view change.
-- **Why:** PixelLab's own guide says view changes are not what the model was trained for. The trial aimed at 50 degrees; the camera is at 35 now and body B is the base (DECISIONS 2026-11-28).
-- **Retry when:** PixelLab ships a camera angle setting. Its 55 drafts are in the index. Model: claude-sonnet-5-5. Link: #677.
-
-## 2026-12-22 ⏸ Five old pull requests are closed unmerged, each kept as a tag
-- **Grass tufts (#510):** replaced by threads (2026-12-14). `attempt/2026-12-grass-tufts`.
-- **Three shared ramps and the promote pipeline (#675, #676):** judged at 50 degrees, before the valley was painted. `attempt/2026-12-shared-ramps`, `attempt/2026-12-promote-pipeline`.
-- **Her ten-pose slow side walk (#1337):** a thin trailing leg and little arm swing. `attempt/2026-12-side-walk-ten-poses`.
-- **The hare and the crow as rigged bodies (#433):** the valley has drawn ones (2026-12-15) and 3D is paused. The three bodies and six sheets are in the drafts store, label `hare-crow-bodies`; the code is `attempt/2026-10-hare-crow-bodies`.
-- **Retry when:** #664 is built (reduce again at 35 degrees, in the painted valley's colours), #1418 wants a slow side walk, or 3D reopens. Model: claude-opus-5-6. Link: #664, #1418, #1309, #613.
