@@ -85,6 +85,7 @@ const ANSWERS: Record<Action['t'], Answer> = {
   // the figure walks, and the ground answers each step
   move: drawn('scenes/world.ts', 'puffAt('),
   jump: drawn('scenes/world.ts', "id: 'jump-off'"),
+  sleep: { how: 'open', why: 'the kernel takes it and no page offers it yet: the pull request that brings the bed to the page brings its answer' },
 };
 
 group('every action answers, seen on a painted land (G13)', () => {
@@ -105,6 +106,6 @@ group('every action answers, seen on a painted land (G13)', () => {
   });
 
   test('the actions with no answer yet are these, and no other', () => {
-    expect(Object.entries(ANSWERS).filter(([, a]) => a.how === 'open').map(([t]) => t)).toEqual([]);
+    expect(Object.entries(ANSWERS).filter(([, a]) => a.how === 'open').map(([t]) => t)).toEqual(['sleep']);
   });
 });
