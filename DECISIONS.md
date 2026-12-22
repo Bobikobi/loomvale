@@ -7441,6 +7441,7 @@ The cottage room draws a writing desk and a wall map only where the character's 
 
 `home.bed` (optional boolean, left out: no bed) says a house has a bed the player may sleep in (the cellar Maru gives, DECISIONS 2026-12-21). Split from the sleep action's pull request because `schema/src/index.ts` is a shared file (AGENTS.md: its own small pull request first, the manager's ruling, as for `home.note`). Nothing reads the field yet and no content sets it; the kernel's `sleep` action and its tests land in the next pull request.
 **Retry when:** a home needs more than one bed or a bed that is not a cellar: then a list or a piece keyed by room, not more flags. Model: claude-sonnet-5-5. Link: this pull request.
+
 ## 2026-12-22 ✅ A round thing casts from its own curved foot, at the size it is shown: the loose stones and the square's green bush (track #1204)
 
 - **Found:** the boulders the owner circled had no shade: `StoneLayer` never told the cast layer. The green bush's shade began on one straight row, so its side hung in the air.
