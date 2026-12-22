@@ -2849,6 +2849,11 @@ const Prop = (max: number) =>
             ),
             pace_ms: Type.Optional(Int(100, 10_000, 'A predator on a round only: game milliseconds per tile. The params hold the default.')),
             eyes: Type.Optional(Int(1, 12, 'A predator on a round only: how many tiles ahead it sees. The params hold the default.')),
+            facing: Type.Optional(
+              Type.Union((['left', 'right', 'up', 'down'] as const).map((d) => Type.Literal(d)), {
+                description: 'A predator with no round only: which way it looks as it rests in its den. Drawing only: what it notices does not change. Absent: left.',
+              }),
+            ),
           },
           { additionalProperties: false, description: 'Makes the prop a hazard (G30-G35). It needs an id.' },
         ),

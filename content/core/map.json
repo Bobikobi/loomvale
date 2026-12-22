@@ -1345,6 +1345,7 @@
         "hazard": {
           "kind": "predator",
           "reach": 1,
+          "facing": "right",
           "window": [
             "night"
           ]

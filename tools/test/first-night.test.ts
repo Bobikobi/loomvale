@@ -235,11 +235,13 @@ describe('the first night on the shipped map', () => {
   test('a wolf in its den is seen: no painted tree stands in front of its middle, but the one looked at', () => {
     const read = (f: string) => JSON.parse(readFileSync(join(REPO_ROOT, 'game', 'painted', f), 'utf8'));
     const crowns = [...read('valley-v1.crowns.json').crowns, ...setCrowns(read('valley-v1.woods.json'), b.map.props, b.map.slots)];
-    // the camp wolf lies by an oak's trunk, measured in the plate with the game's own scale and foot: the trunk covers none of its
-    // head when it looks east, a tenth from the front, half when it looks west. The tiles with more room each break a rule held here.
+    // the camp wolf lies by an oak's trunk and rests looking east (`facing`): so the trunk covers none of its head and a third of
+    // its body, measured in the plate with the game's own scale and foot; looking west it would cover most of the head. The tiles
+    // with more room each break a rule held here.
     const SEEN: Record<string, readonly [number, number]> = { 'core/camp-wolf': [14, 16] };
     const dens = b.map.props.filter((p) => p.hazard?.kind === 'predator' && !p.hazard.round && !(SEEN[p.id!]?.[0] === p.x && SEEN[p.id!]?.[1] === p.y));
     expect(dens.length).toBeGreaterThan(0);
+    expect(b.map.props.find((p) => p.id === 'core/camp-wolf')!.hazard!.facing).toBe('right');
     for (const p of dens) expect(crownOver({ id: p.id!, x: p.x, y: p.y, art: CELL / 2 }, crowns)?.[0], p.id).toBeUndefined();
   });
 
