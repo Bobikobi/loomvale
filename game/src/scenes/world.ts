@@ -1057,6 +1057,7 @@ export class WorldScene extends Phaser.Scene {
       const tile = this.pointerTile(pointer);
       if (tile) this.throwAimTo(tile);
     });
+    this.listenOutside();
     this.input.on('pointerup', (pointer: Phaser.Input.Pointer) => {
       if (pointer.event instanceof MouseEvent) {
         if (!pointer.leftButtonReleased()) return;
@@ -3123,6 +3124,7 @@ export class WorldScene extends Phaser.Scene {
     this.player.setVisible(true);
     app.painted?.bind(session);
     this.placePlayer(session.pos[0], session.pos[1]);
+    app.painted?.placesRestored(session.state.player.restored);
     this.stepOutOfBlocks(session);
     this.faceFrame();
     this.idleSince = this.time.now;
@@ -3610,6 +3612,7 @@ export class WorldScene extends Phaser.Scene {
         img.setVisible(restoreArtShown(img.getData('covered') === true));
       }
     }
+    app.painted?.placesRestored(p.restored);
     app.painted?.hearthBuilt(p.camp.some((id) => this.b.camps[id]?.slot === 'fire'));
     const markers = campMarkers(this.b.camps, p.camp);
     for (const [id, img] of this.campArt) {
@@ -6658,7 +6661,13 @@ export class WorldScene extends Phaser.Scene {
         return;
       }
       const lands = r.events.find((e) => e.e === 'jump');
-      if (lands?.e !== 'jump') return;
+      if (lands?.e !== 'jump') {
+        // the flame she stood in took the last of her health first: no hop will land, so the fall that waited for one begins here
+        const fell = this.fellAfterHop;
+        this.fellAfterHop = null;
+        if (fell) this.fallDown(fell.from, fell.to, fell.pack);
+        return;
+      }
       sound.sfx('step');
       // the figure's own jump clip, stretched over the time in the air; without one it holds its standing frame. A longer way over a gap rises a little higher
       if (!this.playClip('jump', this.b.params.jump.air_ms, true)) this.faceFrame();
@@ -6870,6 +6879,13 @@ export class WorldScene extends Phaser.Scene {
     this.charge = undefined;
     this.aimLineGfx?.setVisible(false);
     this.throwNow(c.aim, c.kind, chargeAt(this.b, Math.floor(this.time.now - c.start)).power, c.assist);
+  }
+
+  /** A throw held on the mouse and let go over the page's own windows, or off the page, leaves as one let go on the canvas does. */
+  private listenOutside(): void {
+    this.input.on('pointerupoutside', (pointer: Phaser.Input.Pointer) => {
+      if (pointer.event instanceof MouseEvent && pointer.leftButtonReleased()) this.releaseCharge('mouse');
+    });
   }
 
   /** One frame of a held throw: draw the aim line at the power reached, and let a charge held past full go on its own. */

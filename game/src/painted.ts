@@ -27,7 +27,7 @@ import { HiddenBody } from './see-hidden';
 import { bucketCamera } from './filter-bucket';
 import { PREVIEW_QUERY, baseOf, presenceOf, zoomOf } from './painted-presence';
 import { type GroundCircleLook, circleDepth, circleKey, circleOf, insideCircle } from './ground-circle';
-import { type BlocksFile, blockFeet, closedRings, insidePolygon } from './painted-blocks';
+import { type BlocksFile, blockFeet, clearedPieces, closedRings, insidePolygon, standingBlocks } from './painted-blocks';
 import { ART_PX, type Disc, FOOT_DRAWN, FOOT_RADIUS, trunkDiscsOf } from './walking';
 import { PaintedBark, barkSetOf } from './painted-bark';
 import { whereItShows } from './fog-skip';
@@ -1280,6 +1280,18 @@ export class PaintedMount {
   private blocksFile?: BlocksFile;
 
   setBlocks(file: BlocksFile | undefined): void {
+    this.blocksWhole = file;
+    this.layBlocks();
+  }
+
+  /** the land's file as read, and the restored places it was last laid for: a thing may stand only until a place is restored (BlockLine.until) */
+  private blocksWhole?: BlocksFile;
+  private restored: readonly string[] = [];
+  private cleared: ReadonlySet<string> = new Set();
+
+  private layBlocks(): void {
+    const file = standingBlocks(this.blocksWhole, this.restored);
+    this.cleared = new Set(clearedPieces(this.blocksWhole, this.restored));
     this.blocksFile = file;
     this.discs = undefined;
     this.blockRings = closedRings(file);
@@ -2294,11 +2306,39 @@ export class PaintedMount {
     return this.baseMode && paintsProp(this.rests, id);
   }
 
-  /** The painted fire ring shows while no fire stands on it. Alpha, not visibility: the streaming shows and hides pieces, and the cast shadow and the grass leave out what is not seen. */
+  /** The places restored so far: what stood only until one of them goes, its drawing and its foot line in one step. */
+  placesRestored(restored: readonly string[]): void {
+    // a land shown elsewhere than at its own place keeps its whole drawing (showPieces), so it keeps its lines too
+    if (!this.baseMode || (restored.length === this.restored.length && restored.every((id, k) => id === this.restored[k]))) return;
+    this.restored = [...restored];
+    const had = [...this.cleared].join();
+    this.layBlocks();
+    if ([...this.cleared].join() === had) return;
+    this.showPieces();
+    // the lamps' light on standing faces: the whole mask again, without what went (or with it, for a new game)
+    this.standingFull = true;
+    this.standingStale = true;
+  }
+
+  private isCleared(i: number): boolean {
+    if (this.cleared.size === 0) return false;
+    const id = pieceOf(this.pictureIds, i);
+    return id !== undefined && this.cleared.has(id);
+  }
+
+  /** The painted fire ring shows while no fire stands on it. */
   hearthBuilt(built: boolean): void {
+    this.fireStands = built;
+    this.showPieces();
+  }
+  private fireStands = false;
+
+  /** Alpha, not visibility: the streaming shows and hides pieces, and the cast shadow and the grass leave out what is not seen. */
+  private showPieces(): void {
     if (!this.baseMode) return;
     this.sprites.forEach((spr, k) => {
-      const a = hearthAlpha(this.rests, this.pictureIds, this.spriteObj[k]!.i, built);
+      const { i } = this.spriteObj[k]!;
+      const a = this.isCleared(i) ? 0 : hearthAlpha(this.rests, this.pictureIds, i, this.fireStands);
       spr.setAlpha(a);
       this.meshes.get(spr)?.setAlpha(a);
     });
@@ -4426,7 +4466,7 @@ export class PaintedMount {
     for (const o of objects) {
       // a streamed land's pieces carry their alpha from their unit's arrival: one that has none yet is skipped whole (the lookup was per pixel, over every piece of every unit)
       const a = this.tiles ? this.pieceAlpha.get(o.i) : undefined;
-      if (this.tiles && !a) continue;
+      if ((this.tiles && !a) || this.isCleared(o.i)) continue;
       let x0 = width;
       let y0 = height;
       let x1 = -1;
@@ -5871,7 +5911,7 @@ export class PaintedMount {
       const left = s.x - s.displayWidth * s.originX;
       const top = s.y - s.displayHeight * s.originY;
       const touches = boxReaches(box, left, top, ow, oh, ART);
-      if (touches && s.visible && s.depth > p.depth) {
+      if (touches && s.visible && s.alpha > 0 && s.depth > p.depth) {
         let n = 0;
         for (let q = 0; q < pts.length; q++) {
           const [px, py] = pts[q]!;
@@ -5920,7 +5960,7 @@ export class PaintedMount {
     const land = pts.map(([x, y]) => [(x - ox) * ART, (y - oy) * ART] as const);
     const dims = this.seeDims();
     for (const { o, spr, imgs } of stand.shown()) {
-      const want = spr.visible && p.visible && stand.covered(o.i, land, p.depth, this.hidden) >= SEE_THROUGH.cover && this.hidden.now ? 1 : 0;
+      const want = spr.visible && spr.alpha > 0 && p.visible && stand.covered(o.i, land, p.depth, this.hidden) >= SEE_THROUGH.cover && this.hidden.now ? 1 : 0;
       const had = this.standSee.get(o.i) ?? 0;
       const k = want > had ? Math.min(want, had + step) : Math.max(want, had - step);
       if (had === 0 && k === 0) continue;

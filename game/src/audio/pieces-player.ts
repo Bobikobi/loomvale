@@ -174,6 +174,12 @@ export class PiecePlayer {
         el.pause();
         if (this.stream?.el === el) this.stream = null;
         if (this.active?.source === 'real' && this.active.state === state) this.lost(this.active, CROSSFADE_MS);
+        // it sounded while the next piece loads: silent now, so it is not one to go back to
+        else if (this.sounding?.source === 'real' && this.sounding.state === state) {
+          this.broken.add(state);
+          this.sounding.stop(this.context.currentTime);
+          this.sounding = null;
+        }
       });
       this.stream = { el, level, ready };
     }
@@ -194,7 +200,6 @@ export class PiecePlayer {
       ready,
       start: () => {
         level.connect(gain);
-        this.context.addEventListener('statechange', follow);
         follow();
       },
       stop: (at) => {
@@ -216,6 +221,8 @@ export class PiecePlayer {
     };
     // Asked to play at once, though nothing is heard until start() connects it: some browsers load a media element
     // only when it is played, so it would never say `canplay`; and a tap that leads here counts for the element.
+    // The first tap leads here before the context has woken, so the element follows it from now on, not from start().
+    this.context.addEventListener('statechange', follow);
     follow();
     return track;
   }
