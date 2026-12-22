@@ -33,6 +33,7 @@ import { PaintedBark, barkSetOf } from './painted-bark';
 import { whereItShows } from './fog-skip';
 import { FOG_FLAT_LEVER, FootRows, ROWS_LEVER, WATER_STALE_LEVER, flatFog, groundLit } from './hold-rows';
 import type { CasterCover } from './pool-casters';
+import { dryTiles } from './painted-wild';
 import { PaintedBlades, readBlades, type BladesLoad } from './painted-blades';
 import { PaintedThreads } from './painted-threads';
 import { ShadeCopies, bladeShade, maskRows } from './painted-blades-core';
@@ -46,6 +47,7 @@ import { chimneyAir, FIREFLY_DARKNESS, pieceColumn, type AirSource } from './air
 import { ambientOf } from './ambient';
 import { RICH } from './config';
 import { feetBelow, takesHour } from './kitart';
+import { familyOf } from './nodedrawing';
 import { castScaled } from './painted-scale';
 import { silhouettePoints } from './painted-silhouette';
 import type { Bundle, MapDef } from '@game/kernel';
@@ -69,7 +71,7 @@ import { dawnOf, litAt, lightRowsOf, shadeTint, shearOf, worldOf } from './paint
 export { litAt, lightRowsOf };
 import { GLASS, HOUSE_NIGHT, houseHash, nightAt, paintedFogDepth, paintedLamps, poolAt, type Lamp } from './light';
 import { edgeTintsFromHour, nightEdge } from './painted-sun-edge';
-import { fadeBase, isStone, rootBand } from './tree-seat-core';
+import { fadeBase, isStone, rootBand, seatsOnStone } from './tree-seat-core';
 import haloData from './painted-halo.json';
 import { FALLOFF, sunAt, sunTableOf, type Sun } from './cast';
 import { DAY_LIGHT, dayLit, daySun, dayWeight, wallOffset } from './day-light';
@@ -1179,6 +1181,8 @@ export class PaintedMount {
   private stillState: 'off' | 'loading' | 'on' | 'none' = 'off';
   /** what the still water's shader can write, read once from the baked field when it loads (water-rects.ts): the units' quads are cut to it. Undefined while the field is not read, or under `hold=fullwater`: a unit then gets its whole rectangle as before */
   private waterReach?: WaterReach;
+  /** the swimmers' dry tiles and the field they were read from (dryTiles) */
+  private dryFor?: { of: WaterReach | undefined; tiles: number[] };
   /** per unit (`ux,uy`): its shadow copy for the water (canvas texture) and whether its tone is in */
   private waterUnits = new Map<string, { unit: StreamUnitMeta; shade: Phaser.Textures.CanvasTexture; tone: 'loading' | 'in' }>();
   private waterShadeAt = -1;
@@ -3273,6 +3277,15 @@ export class PaintedMount {
     return true;
   }
 
+  /**
+   * The water tiles of the map a swimmer never enters (painted-wild.ts dryTiles), the same list until the field is read: until then, and on a land whose field is not read, every tile, so a
+   * swimmer keeps to its place. `width` and `height` are the map's.
+   */
+  dryTiles(width: number, height: number): readonly number[] {
+    if (!this.dryFor || this.dryFor.of !== this.waterReach) this.dryFor = { of: this.waterReach, tiles: dryTiles(this.waterReach, this.scene.cell, this.x0, this.y0, width, height) };
+    return this.dryFor.tiles;
+  }
+
   /** The baked field's alpha read once, as the reach of the shader (water-rects.ts); undefined where the read fails, which leaves every unit its whole rectangle. */
   private readWaterReach(field: ImageBitmap, grid: { w: number; h: number }): WaterReach | undefined {
     try {
@@ -4071,22 +4084,29 @@ export class PaintedMount {
     return !this.hold.has('nocover') && isMassPiece(o, this.scene);
   }
 
+  /**
+   * After the world's bodies are made: the land's pieces go to the cast layer, when there is one, and the figure and the kit's pieces go into the lights pipeline, ALWAYS.
+   * The cast layer is made only on a tier with detail (world.ts buildCasters, RICH.detail); until 21.12 a land without it (Low, `?rich=none`) returned before the lights,
+   * so the figure, the town's people and the kit's props stood outside them: their drawn colours by day, and at night not darkened by the night's light as the ground is,
+   * then lifted by the pool as if they were (the elder at 22:00 x2.3 the ground before any lamp; the owner's eye on Maru by the lamp, 20.12).
+   */
   afterCasters(): void {
     const cast = this.world.cast;
-    if (!cast) return;
-    cast.flat = this.hold.has('flatcast');
-    const leaning = new Set<Phaser.GameObjects.GameObject>(this.leaners.map((l) => l.spr));
-    // a piece that fills the picture is the painting's whole wood: it has no foot of its own to throw a shadow from, and a wood shades its floor by its cover (lightCover)
-    this.sprites.forEach((spr, k) => {
-      if (this.massOf(this.spriteObj[k]!)) return;
-      // a fallen log lies along the ground and a half-buried stone is sunk in it (the land's rests): their shadows hug them (L15, L16)
-      const made = cast.add(spr, 'standing', leaning.has(spr) ? 'rest' : 'drawn', false, restOf(this.rests, this.pictureIds, this.spriteObj[k]!.i));
-      const less = pieceLean(this.spriteObj[k]!) === 0 ? this.castlessOf(this.spriteObj[k]!.i).castless : undefined;
-      if (less) made.castless = less;
-    });
-    this.woods?.sprites.forEach((spr) => cast.add(spr, 'standing', 'drawn'));
-    if (this.animal) cast.add(this.animal, 'standing', 'moving');
-    cast.weaken = (wx, wy) => this.coverShadeOf((wx - this.x0 * T) * ART, (wy - this.y0 * T) * ART);
+    if (cast) {
+      cast.flat = this.hold.has('flatcast');
+      const leaning = new Set<Phaser.GameObjects.GameObject>(this.leaners.map((l) => l.spr));
+      // a piece that fills the picture is the painting's whole wood: it has no foot of its own to throw a shadow from, and a wood shades its floor by its cover (lightCover)
+      this.sprites.forEach((spr, k) => {
+        if (this.massOf(this.spriteObj[k]!)) return;
+        // a fallen log lies along the ground and a half-buried stone is sunk in it (the land's rests): their shadows hug them (L15, L16)
+        const made = cast.add(spr, 'standing', leaning.has(spr) ? 'rest' : 'drawn', false, restOf(this.rests, this.pictureIds, this.spriteObj[k]!.i));
+        const less = pieceLean(this.spriteObj[k]!) === 0 ? this.castlessOf(this.spriteObj[k]!.i).castless : undefined;
+        if (less) made.castless = less;
+      });
+      this.woods?.sprites.forEach((spr) => cast.add(spr, 'standing', 'drawn'));
+      if (this.animal) cast.add(this.animal, 'standing', 'moving');
+      cast.weaken = (wx, wy) => this.coverShadeOf((wx - this.x0 * T) * ART, (wy - this.y0 * T) * ART);
+    }
     this.world.player.setLighting(true);
     if (this.baseMode) this.lightKit();
     this.applyLight(true);
@@ -4107,9 +4127,10 @@ export class PaintedMount {
       if (o === this.world.player || !takesHour(o.texture.key)) continue;
       o.setLighting(true);
       this.bark?.dress(o);
-      if (o.texture.key.endsWith('props/tree_oak')) this.woods?.shadeKit(o);
+      const family = familyOf(this.bundle, o.texture.key);
+      if (family.endsWith('props/tree_oak')) this.woods?.shadeKit(o);
       else if (/props\/standing_stone$/.test(o.texture.key.replace(/^(?:stone:|bark\d+:)+/, ''))) this.woods?.shadeStone(o);
-      if (/props\/(tree_oak|dead_tree)$/.test(o.texture.key)) this.kitTrees.push(o);
+      if (seatsOnStone(family)) this.kitTrees.push(o);
     }
     this.stepSeats(true);
   }
@@ -4118,7 +4139,7 @@ export class PaintedMount {
   private stepSeats(now = false): void {
     if (!now && this.world.time.now - this.seatsAt < 500) return;
     this.seatsAt = this.world.time.now;
-    for (const o of this.kitTrees) if (o.active && /props\/(tree_oak|dead_tree)$/.test(o.texture.key)) this.seatOnStone(o);
+    for (const o of this.kitTrees) if (o.active && seatsOnStone(familyOf(this.bundle, o.texture.key))) this.seatOnStone(o);
   }
 
   /**
@@ -4126,7 +4147,7 @@ export class PaintedMount {
    * root flare. The faded drawing is a copy under a key of its own, as the bark's recolour is; no px is drawn. This gives the key, and where the shade may fall, or undefined off the stone.
    */
   private stoneSkin(key: string, x: number, y: number): { key: string; from: number; open: number[] } | undefined {
-    if (this.hold.has('noseat') || !(key.endsWith('props/tree_oak') || key.endsWith('props/dead_tree'))) return undefined;
+    if (this.hold.has('noseat') || !seatsOnStone(familyOf(this.bundle, key))) return undefined;
     if (!this.onStone(x, y)) return undefined;
     const plain = key.replace(/^stone:/, '');
     const nk = `stone:${plain}`;
