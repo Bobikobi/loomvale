@@ -782,7 +782,8 @@ describe('the sign-up (NEXT 18 e; CR-49, CR-53)', () => {
     const unset = await ticket();
     expect((await signUp(unset, fifteen, 'IL')).status).toBe(403);
     // a value that is not one capital code (lower case, or two values joined) counts as no country
-    for (const value of ['il', 'IL, DE', 'ISR', '']) {
+    // and so does a code a proxy writes for an address it cannot place
+    for (const value of ['il', 'IL, DE', 'ISR', '', 'XX', 'ZZ', 'EU', 'AP']) {
       const w = await ticket({ countryHeader: 'x-country' });
       expect((await signUp(w, fifteen, value)).status, value).toBe(403);
     }

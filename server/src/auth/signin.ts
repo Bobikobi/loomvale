@@ -6,7 +6,7 @@ import { openingReason, takeOpening } from '../handover';
 
 import { ageGate, parseBirthDate } from './age';
 import { AGE_COOKIE, clearCookie, cookie, FLOW_COOKIE, readCookie, SESSION_COOKIE, SIGNUP_COOKIE } from './cookies';
-import type { CountryLookup } from './country';
+import { NOT_A_PLACE, type CountryLookup } from './country';
 import { inboxOf, RateLimit } from './limits';
 import type { Mailer } from './mailer';
 import { PROVES_ADDRESS, SignInRefusal, WEAKER_WAYS, type OAuthProvider, type ProvenIdentity, type ProviderId } from './provider';
@@ -397,7 +397,7 @@ export function createSignIn(options: SignInOptions): SignIn {
   function countryOf(request: IncomingMessage): string | undefined {
     if (options.countryHeader) {
       const value = request.headers[options.countryHeader];
-      if (typeof value === 'string' && COUNTRY.test(value)) return value;
+      if (typeof value === 'string' && COUNTRY.test(value) && !NOT_A_PLACE.has(value)) return value;
     }
     return options.countryLookup?.(clientAddress(request));
   }
