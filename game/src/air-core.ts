@@ -292,6 +292,8 @@ export interface FireNow {
   y: number;
   /** its smoke rises (full, steady, low) */
   smokes: boolean;
+  /** how far over its foot each part starts, for a fire that is its own piece (fires.ts FIRE_LOOKS); the ring's when left out */
+  rise?: { smoke: number; sparks: number; pop: number };
   /** its embers rise (not the last embers, not out) */
   sparks: boolean;
   /** ms between embers at this burn */
@@ -305,10 +307,11 @@ export interface FireNow {
 /** A fire's smoke, embers and pops, at the classic door's points over its sprite. */
 export function fireAir(f: FireNow, amb: { fireSmoke: number; fireEmbers: number }): AirSource[] {
   const at = { ground: f.y };
+  const rise = f.rise ?? FIRE_RISE;
   return [
-    { ...at, key: `smoke:${f.id}`, spec: SMOKE, rate: { every: 550, cap: amb.fireSmoke }, x: f.x + f.lean * 1.5, y: f.y - FIRE_RISE.smoke, emitting: f.smokes },
-    { ...at, key: `ember:${f.id}`, spec: EMBER, rate: { every: f.emberEvery, cap: amb.fireEmbers }, x: f.x + f.lean * 1.2, y: f.y - FIRE_RISE.sparks, emitting: f.sparks },
-    { ...at, key: `pop:${f.id}`, spec: POP, rate: { every: 0, cap: 0 }, x: f.x, y: f.y - FIRE_RISE.pop, emitting: false, burst: { seq: f.popSeq, n: f.popN } },
+    { ...at, key: `smoke:${f.id}`, spec: SMOKE, rate: { every: 550, cap: amb.fireSmoke }, x: f.x + f.lean * 1.5, y: f.y - rise.smoke, emitting: f.smokes },
+    { ...at, key: `ember:${f.id}`, spec: EMBER, rate: { every: f.emberEvery, cap: amb.fireEmbers }, x: f.x + f.lean * 1.2, y: f.y - rise.sparks, emitting: f.sparks },
+    { ...at, key: `pop:${f.id}`, spec: POP, rate: { every: 0, cap: 0 }, x: f.x, y: f.y - rise.pop, emitting: false, burst: { seq: f.popSeq, n: f.popN } },
   ];
 }
 

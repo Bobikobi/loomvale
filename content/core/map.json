@@ -1405,6 +1405,16 @@
         "y": 11
       },
       {
+        "sprite": "core/base-kit:props/town_fire_low_cold",
+        "w": 1,
+        "h": 1,
+        "solid": true,
+        "fire": true,
+        "id": "core/town-fire",
+        "x": 17,
+        "y": 3
+      },
+      {
         "sprite": "core/base-kit:props/campfire_unlit",
         "w": 1,
         "h": 1,
