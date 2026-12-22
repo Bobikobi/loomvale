@@ -10,7 +10,7 @@ import { clamp, idiv, idivUp, mulDiv } from './num';
 import { widenSeed, type Seed } from './rng';
 import { tagAt, worldAt } from './world';
 
-export const KERNEL_VERSION = '0.55.0';
+export const KERNEL_VERSION = '0.56.0';
 
 /** Whether a saved kernel version is older than `than`, both `major.minor.patch`; a version that does not read counts as older (`adaptState` doubles a layout once). */
 export function kernelBefore(saved: string | undefined, than: string): boolean {
@@ -293,6 +293,8 @@ export interface Player {
   fallen?: number;
   /** Game time skipped during sleep or absence, excluded from spoilage. */
   huntPausedMs?: number;
+  /** The tick a sleeper wakes at (`sleep`, kernel 0.56.0): until it, nothing is done but a carved name, not even a position report, and no second night is begun, whatever else clears `busyUntil`. */
+  asleepUntil?: number;
   /** When each creature spot can be taken again, by species and tile. */
   preyReturns?: Record<string, number>;
   /**
