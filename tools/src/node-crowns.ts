@@ -1,109 +1,229 @@
 /**
- * `pnpm check` refuses a node of the valley whose drawing stands behind a painted crown (public #1553): the player walks up to a tree and never sees
- * the mushrooms, the herb or the log there is to gather.
+ * `pnpm check` refuses a node or a find of the valley that stands half hidden or more (public #1553): the player walks up to a tree, a ruin's wall or a heap of
+ * stones and never sees the mushrooms, the log or the mound there is to work.
  *
- * A node is behind a crown when the middle of its drawing lies in the picture box of a painted tree or bush whose foot is lower on the screen, so the
- * tree is drawn after it. The boxes are the plate's own trees and bushes and every tree set over it (the woods and the kit's). A box is
- * taken whole, its clear corners too: the rule asks for a little more room than the eye does. A node a reaction makes appear is held to it as well,
- * unless its reaction can never hold where it hangs. A node drawn taller than a tile (an oak) shows over what stands before it and is left alone.
+ * What is counted is the thing's own opaque pixels, drawn as the game draws it (the kit's sheet at its art height, its foot on its tile's bottom edge), and how many of them lie
+ * under an opaque pixel of something drawn later: a standing piece of the plate (trees, bushes, rocks, ruins, houses, all of them), a tree of the woods, a prop of the
+ * map or another standing node. A node is covered by what has its foot lower on the screen. A find (picked up by hand or dug) lies on the ground, under everything that
+ * stands, whatever its foot. Under half covered passes, from half up fails (`HIDDEN_PCT`). A thing taller than a tile is judged on its lowest tile, the part a player walks up to and presses.
+ * A node a reaction makes appear is held to it as well, unless its reaction can never hold where it hangs.
+ * Not covered: the plate's flat walls layer, which is drawn under every find and node, a stroke of a painted piece thinner than about 2 px (its cell is under half filled),
+ * and what a reaction makes appear, which hides other things only while its condition holds.
  *
- * The plate's scene is a store file CI's check does not fetch, so its crowns are kept beside its manifest (`valley-v1.crowns.json`), named by the
- * scene's checksum: a new scene without new crowns fails here. `pnpm painted:crowns` writes the file from the scene.
+ * The plate's pictures are store files CI's check does not fetch, so the shapes of its pieces are kept beside its manifest (`valley-v1.crowns.json`), in cells of `GRAIN` px and
+ * named by the checksums of the files they were read from: a new plate without new shapes fails here. `pnpm painted:crowns` writes the file.
  */
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import type { PNG } from 'pngjs';
 import { appearSlots, tagAt, type Bundle } from '@game/kernel';
+import type { StreamUnitMeta } from '../../game/src/painted-stream';
+import { propDepth } from '../../game/src/prop-depth';
+import { DIG_SPOT_SPRITE } from '../../game/src/config';
 import { artHeightOf } from './kit/object-sizes';
+import { CAST_SCALE, opaqueHeight } from './kit/cast-scale';
 import { REPO_ROOT, type Issue } from './load';
-import { openPaintedScene } from './painted-store';
-import { CELL, SCENE, footOf, treeBoxes, type MapProp, type MapSlot, type WoodsData } from './valley-overlap';
+import { drawnSize } from './occluder-gate';
+import { readLayer } from './painted-plate';
+import { openPaintedScene, type ManifestFile } from './painted-store';
+import { readPng } from './pngcache';
+import { CELL, SCENE, footOf } from './valley-overlap';
 
 const CROWNS = `game/painted/${SCENE}.crowns.json`;
 const WOODS = `game/painted/${SCENE}.woods.json`;
-const KINDS = new Set(['oak', 'pine', 'snag', 'bush']);
+const WOODS_SHEET = `game/painted/${SCENE}.woods.png`;
+const INDEX = 'tiles/index.json';
+/** The side of a cell of a kept shape, in scene px: the smallest thing on the ground is 8 px high. */
+export const GRAIN = 4;
+/** From this share of its pixels covered, a thing is hidden (the manager's line, 22.12). */
+export const HIDDEN_PCT = 50;
+/** An item lying on the ground: a quarter of a tile, about the middle of its tile (game/src/senses.ts). */
+const LYING = CELL / 4;
+/** Less opaque than this and the eye sees what is behind. */
+const OPAQUE = 128;
 
-/** A painted tree or bush: its name, its picture box in scene px (left, top, width, height) and the row its foot stands on. */
-export type Crown = readonly [who: string, x: number, y: number, w: number, h: number, foot: number];
+/** Something drawn, in scene px: where its picture's left top lies, its size, and which of its pixels are opaque. */
+export interface Drawn { x: number; y: number; w: number; h: number; opaque: (x: number, y: number) => boolean }
+/** Something that stands: its name, the row its foot stands on, and its picture. `id` when it is a node, which does not hide itself. */
+export interface Cover extends Drawn { who: string; foot: number; id?: string }
+/** A gatherable thing: a node on its tile, or (`lies`) a find on the ground under everything that stands. */
+export interface Standing extends Drawn { id: string; tile: readonly [number, number]; foot: number; lies?: true }
+
+/** A piece of the plate as it is kept: its name, its picture box in scene px, its foot's row, and its shape, a bit for each cell of `GRAIN` px, row by row, in base64. */
+export type Piece = readonly [who: string, x: number, y: number, w: number, h: number, foot: number, shape: string];
 
 export interface CrownsFile {
-  format: 1;
+  format: 2;
   scene: string;
-  /** the checksum of the scene.json the crowns were read from */
-  scene_sha256: string;
-  crowns: Crown[];
+  /** the plate's files the shapes were read from, by checksum */
+  from: Record<string, string>;
+  pieces: Piece[];
 }
 
 interface PlateObject { i: number; kind: string; x0: number; y0: number; w: number; h: number; fy: number }
+interface PlateIndex { units: StreamUnitMeta[]; pieces: ([number, number, number] | null)[] }
+interface WoodsFile { trees: { id: string; x: number; y: number; w: number; h: number; sx: number; sy: number; fx: number; fy: number }[] }
 
-export const plateCrowns = (objects: readonly PlateObject[]): Crown[] =>
-  objects.filter((o) => KINDS.has(o.kind)).map((o) => [`${o.kind} #${o.i}`, o.x0, o.y0, o.w, o.h, o.fy]);
-
-/** The trees set over the plate: the woods, the map's own kit trees and the oaks planted on slots of one tile. */
-export const setCrowns = (woods: WoodsData, props: MapProp[], slots: MapSlot[]): Crown[] =>
-  treeBoxes({ cells: [], objects: [] }, woods, props, slots).map((t) => [t.who, t.x, t.y, t.w, t.h, t.y + t.h]);
-
-/** A gatherable thing on a map tile, drawn `art` px tall from the tile's bottom edge. */
-export interface Standing { id: string; x: number; y: number; art: number }
-
-/** The crown drawn over the middle of the thing, if there is one. */
-export function crownOver(n: Standing, crowns: readonly Crown[]): Crown | undefined {
-  if (n.art > CELL) return undefined;
-  const [x, foot] = footOf(n.x, n.y);
-  const y = foot - n.art / 2;
-  return crowns.find(([, cx, cy, w, h, f]) => f + 1 >= foot && x > cx && x < cx + w && y > cy && y < cy + h);
+/** A picture's shape in cells of `GRAIN` px: a cell is filled when half of its pixels are opaque. */
+export function shapeOf(w: number, h: number, opaque: (x: number, y: number) => boolean): string {
+  const [cols, rows] = [Math.ceil(w / GRAIN), Math.ceil(h / GRAIN)];
+  const bits = Buffer.alloc(Math.ceil((cols * rows) / 8));
+  for (let i = 0; i < cols * rows; i++) {
+    const [cx, cy] = [(i % cols) * GRAIN, Math.floor(i / cols) * GRAIN];
+    let on = 0;
+    let all = 0;
+    for (let y = cy; y < Math.min(h, cy + GRAIN); y++) for (let x = cx; x < Math.min(w, cx + GRAIN); x++) { all++; if (opaque(x, y)) on++; }
+    if (on * 2 >= all) bits[i >> 3]! |= 1 << (i & 7);
+  }
+  return bits.toString('base64');
 }
 
-/** Every node of the map that can be gathered, the ones a reaction makes appear too. Fishing spots lie on the water and are not drawn as a thing. */
-export function standingNodes(b: Bundle): Standing[] {
-  // an item lying on the ground has no height of its own here: a quarter of a tile
-  const art = (sprite: string): number => artHeightOf(sprite.slice(sprite.indexOf(':') + 1)) ?? CELL / 4;
+export function pieceCover([who, x, y, w, h, foot, shape]: Piece): Cover {
+  const bits = Buffer.from(shape, 'base64');
+  const cols = Math.ceil(w / GRAIN);
+  return { who, x, y, w, h, foot, opaque: (px, py) => { const i = Math.floor(py / GRAIN) * cols + Math.floor(px / GRAIN); return ((bits[i >> 3]! >> (i & 7)) & 1) === 1; } };
+}
+
+/** The percent of a thing's pixels something else is drawn over (not rounded, so the line is where it says), and what covers the most of it. A thing taller than a tile is read on its lowest tile. */
+export function hiddenShare(n: Standing, covers: readonly Cover[]): { pct: number; by?: string } {
+  const over = covers.filter((c) => c.id !== n.id && (n.lies || c.foot > n.foot) && c.x < n.x + n.w && c.x + c.w > n.x && c.y < n.y + n.h && c.y + c.h > n.y);
+  const counts = over.map(() => 0);
+  let all = 0;
+  let hidden = 0;
+  for (let y = Math.max(0, n.foot - CELL - n.y); y < n.h; y++) {
+    for (let x = 0; x < n.w; x++) {
+      if (!n.opaque(x, y)) continue;
+      all++;
+      let under = false;
+      over.forEach((c, i) => {
+        const [cx, cy] = [n.x + x - c.x, n.y + y - c.y];
+        if (cx < 0 || cy < 0 || cx >= c.w || cy >= c.h || !c.opaque(cx, cy)) return;
+        counts[i]!++;
+        under = true;
+      });
+      if (under) hidden++;
+    }
+  }
+  const most = Math.max(0, ...counts);
+  return { pct: all === 0 ? 0 : (100 * hidden) / all, ...(most > 0 ? { by: over[counts.indexOf(most)]!.who } : {}) };
+}
+
+/** A kit sprite as the painted land draws it, its foot at the middle of `foot`: the sheet's first frame at its art height, or by its density. Undefined for a sprite whose picture is not in the kit. */
+function kitDrawn(b: Bundle, repo: string, ref: string, [fx, fy]: readonly [number, number]): Drawn | undefined {
+  const s = b.sprites[ref];
+  const [kit, name] = ref.split(':') as [string, string];
+  const file = join(repo, 'content', 'kit', kit.split('/')[0]!, `${name}.png`);
+  if (!s || !existsSync(file)) return undefined;
+  const png: PNG = readPng(file);
+  const height = artHeightOf(name);
+  const cols = s.cols ?? s.frames;
+  const ratio = height === undefined ? (CAST_SCALE * 4) / s.density : height / opaqueHeight(png, s.w, s.h, cols, s.frames);
+  const { w, h } = drawnSize(s.w, s.h, ratio);
+  const at = (v: number, most: number): number => Math.min(most - 1, Math.floor(v / ratio));
+  return { x: Math.round(fx - w / 2), y: Math.round(fy - h), w, h, opaque: (x, y) => png.data[(at(y, s.h) * png.width + at(x, s.w)) * 4 + 3]! >= OPAQUE };
+}
+
+/** Every node of the map that can be gathered and every find, the nodes a reaction makes appear too. Fishing spots lie on the water and are not drawn as a thing. One whose picture cannot be read is named in `unread`. */
+export function standingNodes(b: Bundle, repo = REPO_ROOT, unread: string[] = []): Standing[] {
   const out: Standing[] = [];
+  const add = (id: string, x: number, y: number, ref: string, lies?: true): void => {
+    const foot = footOf(x, y);
+    const drawn = kitDrawn(b, repo, ref, foot);
+    if (drawn) out.push({ id, tile: [x, y], foot: foot[1], ...drawn, ...(lies ? { lies } : {}) });
+    else unread.push(`${id} (${ref})`);
+  };
   for (const [id, n] of Object.entries(b.instances)) {
     const r = n.kind === 'resource' ? b.resources[n.source] : undefined;
-    if (r && !r.place.water) out.push({ id, x: n.x, y: n.y, art: art(r.sprite) });
+    if (r && !r.place.water) add(id, n.x, n.y, r.sprite);
+    const t = n.kind === 'treasure' ? b.treasures[n.source] : undefined;
+    if (!t) continue;
+    // a dug find is a mound at the tile's foot, one picked up by hand lies about the middle of its tile (game/src/scenes/world.ts, buildNodes)
+    if (t.tool) add(id, n.x, n.y, DIG_SPOT_SPRITE, true);
+    else {
+      const [fx, foot] = footOf(n.x, n.y);
+      out.push({ id, tile: [n.x, n.y], foot, x: fx - LYING / 2, y: foot - (CELL + LYING) / 2, w: LYING, h: LYING, opaque: () => true, lies: true });
+    }
   }
   for (const a of appearSlots(b).values()) {
     const on = a.reaction.when.on_tag;
     if (on !== undefined && tagAt(b.map, a.parent.x, a.parent.y) !== on) continue;
-    out.push({ id: a.id, x: a.x, y: a.y, art: art(a.def.sprite) });
+    add(a.id, a.x, a.y, a.def.sprite);
   }
   return out;
 }
 
-export function nodeCrownIssues(b: Bundle, repo = REPO_ROOT): Issue[] {
-  const read = <T>(file: string): T => JSON.parse(readFileSync(join(repo, file), 'utf8')) as T;
-  // a repository with no painted valley (a test's) has no crowns to stand behind
-  if (!existsSync(join(repo, 'game', 'painted', `${SCENE}.json`))) return [];
-  for (const file of [CROWNS, WOODS]) {
-    if (!existsSync(join(repo, file))) return [{ file, where: 'file', level: 'error', message: 'is missing, and the check of nodes behind crowns reads it ("pnpm painted:crowns" writes the crowns)' }];
+/** What stands over the plate: the woods, the map's props that stand up (a beast walks, so a hazard is none) and the standing nodes themselves. A prop whose picture cannot be read is named in `unread`. */
+export function setCovers(b: Bundle, repo = REPO_ROOT, unread: string[] = []): Cover[] {
+  const out: Cover[] = [];
+  const sheet = readPng(join(repo, WOODS_SHEET));
+  for (const t of (JSON.parse(readFileSync(join(repo, WOODS), 'utf8')) as WoodsFile).trees) {
+    out.push({ who: `woods tree ${t.id}`, foot: t.y, x: Math.round(t.x - t.fx), y: Math.round(t.y - t.fy), w: t.w, h: t.h, opaque: (x, y) => sheet.data[((t.sy + y) * sheet.width + t.sx + x) * 4 + 3]! >= OPAQUE });
   }
-  const kept = read<CrownsFile>(CROWNS);
-  const scene = read<{ files: { path: string; sha256: string }[] }>(`game/painted/${SCENE}.json`).files.find((f) => f.path === 'scene.json');
-  if (kept.scene_sha256 !== scene?.sha256) {
-    return [{ file: CROWNS, where: 'scene_sha256', level: 'error', message: 'the crowns were read from another scene.json than the manifest names: run "pnpm painted:crowns"' }];
+  for (const p of b.map.props) {
+    const name = p.sprite.split('/').pop()!;
+    if (p.hazard || propDepth(name, p.solid, 1, 0) === 0) continue;
+    const foot = footOf(p.x, p.y, p.w, p.h);
+    const drawn = kitDrawn(b, repo, p.sprite, foot);
+    const who = `prop ${p.id ?? name} (${p.x},${p.y})`;
+    if (drawn) out.push({ who, foot: foot[1], ...drawn });
+    else unread.push(`${who} (${p.sprite})`);
   }
-  const crowns = [...kept.crowns, ...setCrowns(read<WoodsData>(WOODS), b.map.props, b.map.slots)];
-  return standingNodes(b).flatMap((n): Issue[] => {
-    const over = crownOver(n, crowns);
-    if (!over) return [];
-    return [{
-      file: 'content/core/map.json', where: `node.crown:${n.id}`, level: 'error',
-      message: `${n.id} (tile ${n.x},${n.y}) stands behind the painted ${over[0]}, which hides it in the valley: move its slot to a tile no crown covers`,
-    }];
-  });
+  for (const n of standingNodes(b, repo)) if (!n.lies && b.instances[n.id]) out.push({ who: `node ${n.id}`, ...n });
+  return out;
 }
 
-/** Writes the crowns of the scene the manifest names; the scene comes from beside the page, the cache or the store. */
+/** What stands in the way of every node and find, the most hidden first. */
+export function hiddenNodes(b: Bundle, pieces: readonly Piece[], repo = REPO_ROOT, unread: string[] = []): { id: string; tile: readonly [number, number]; pct: number; by?: string }[] {
+  const covers = [...pieces.map(pieceCover), ...setCovers(b, repo, unread)];
+  return standingNodes(b, repo, unread).map((n) => ({ id: n.id, tile: n.tile, ...hiddenShare(n, covers) })).sort((a, z) => z.pct - a.pct);
+}
+
+export function nodeCrownIssues(b: Bundle, repo = REPO_ROOT): Issue[] {
+  const read = <T>(file: string): T => JSON.parse(readFileSync(join(repo, file), 'utf8')) as T;
+  // a repository with no painted valley (a test's) has nothing to stand behind
+  if (!existsSync(join(repo, 'game', 'painted', `${SCENE}.json`))) return [];
+  for (const file of [CROWNS, WOODS, WOODS_SHEET]) {
+    if (!existsSync(join(repo, file))) return [{ file, where: 'file', level: 'error', message: 'is missing, and the check of hidden nodes reads it ("pnpm painted:crowns" writes the shapes)' }];
+  }
+  const kept = read<CrownsFile>(CROWNS);
+  const now = new Map(read<{ files: ManifestFile[] }>(`game/painted/${SCENE}.json`).files.map((f) => [f.path, f.sha256]));
+  const stale = Object.entries(kept.from).find(([path, sha]) => now.get(path) !== sha);
+  if (stale) return [{ file: CROWNS, where: 'from', level: 'error', message: `the shapes were read from another ${stale[0]} than the manifest names: run "pnpm painted:crowns"` }];
+  const unread: string[] = [];
+  const shares = hiddenNodes(b, kept.pieces, repo, unread);
+  return [
+    ...unread.map((who): Issue => ({ file: 'content/core/map.json', where: 'node.crown', level: 'error', message: `${who} has no picture in the kit, so what hides it, or what it hides, cannot be told` })),
+    ...shares.filter((n) => n.pct >= HIDDEN_PCT).map((n): Issue => ({
+      file: 'content/core/map.json', where: `node.crown:${n.id}`, level: 'error',
+      message: `${n.id} (tile ${n.tile.join(',')}) is ${Math.round(n.pct)}% hidden in the valley, most of it behind ${n.by}: move it to a tile where more than half of it shows`,
+    })),
+  ];
+}
+
+/** Writes the shapes of the plate the manifest names; its files come from beside the page, the cache or the store. */
 export async function writeCrowns(repo = REPO_ROOT): Promise<number> {
-  const manifest = JSON.parse(readFileSync(join(repo, 'game', 'painted', `${SCENE}.json`), 'utf8')) as { files: { path: string; sha256: string }[] };
-  const scene = JSON.parse((await openPaintedScene(SCENE)('scene.json')).toString()) as { objects: PlateObject[] };
-  const crowns = plateCrowns(scene.objects);
-  const head = { format: 1, scene: SCENE, scene_sha256: manifest.files.find((f) => f.path === 'scene.json')!.sha256 };
-  writeFileSync(join(repo, CROWNS), `${JSON.stringify(head, null, 1).slice(0, -2)},\n "crowns": [\n${crowns.map((c) => `  ${JSON.stringify(c)}`).join(',\n')}\n ]\n}\n`);
-  return crowns.length;
+  const read = openPaintedScene(SCENE);
+  const json = async <T>(path: string): Promise<T> => JSON.parse(Buffer.from(await read(path)).toString()) as T;
+  const { objects } = await json<{ objects: PlateObject[] }>('scene.json');
+  const index = await json<PlateIndex>(INDEX);
+  const layers = index.units.map((u) => u.layers.find((l) => l.name === 'objects'));
+  const sheets: (PNG | undefined)[] = [];
+  for (const l of layers) sheets.push(l && await readLayer(read, l));
+  const pieces = objects.flatMap((o, i): Piece[] => {
+    const at = index.pieces[i];
+    if (!at) return [];
+    const sheet = sheets[at[0]];
+    if (!sheet) throw new Error(`${o.kind} #${o.i} names unit ${at[0]}, which has no objects picture`);
+    return [[`${o.kind} #${o.i}`, o.x0, o.y0, o.w, o.h, o.fy, shapeOf(o.w, o.h, (x, y) => sheet.data[((at[2] + y) * sheet.width + at[1] + x) * 4 + 3]! >= OPAQUE)]];
+  });
+  const sums = new Map((JSON.parse(readFileSync(join(repo, 'game', 'painted', `${SCENE}.json`), 'utf8')) as { files: ManifestFile[] }).files.map((f) => [f.path, f.sha256]));
+  const from = Object.fromEntries(['scene.json', INDEX, ...layers.flatMap((l) => (l ? [l.file] : []))].map((path) => [path, sums.get(path)!]));
+  const head = { format: 2, scene: SCENE, from };
+  writeFileSync(join(repo, CROWNS), `${JSON.stringify(head, null, 1).slice(0, -2)},\n "pieces": [\n${pieces.map((p) => `  ${JSON.stringify(p)}`).join(',\n')}\n ]\n}\n`);
+  return pieces.length;
 }
 
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
-  console.log(`${CROWNS}: ${await writeCrowns()} crowns`);
+  console.log(`${CROWNS}: ${await writeCrowns()} standing pieces`);
 }
