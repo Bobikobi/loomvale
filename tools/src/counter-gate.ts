@@ -44,13 +44,20 @@ export const GATE_SCENES = ['town-noon', 'town-night', 'camp-night', 'town-rain'
 /** Frames recorded a scene, after the recorder's own warm-up frames (WARM_FRAMES in feel-record.ts): enough for a p90, few enough for a runner at a frame a second. */
 export const GATE_FRAMES = 90;
 
+/**
+ * The smallest rise of the framebuffers made that counts, per 1000 frames. They come a few at a time and not the same number in every run: one build reads 76 to 196 at town-night and
+ * 0 or 11 at camp-night (about 15 runs a scene on the laptop's GPU, 22.12): 10% of a baseline is one framebuffer, less than chance gives. What the row is for is a framebuffer made again
+ * and again: one every tenth frame is 100, one a frame 1000.
+ */
+export const FBO_FLOOR = 60;
+
 /** The counters the gate holds, each per frame. `floor` is the smallest rise that counts (a count of whole things cannot rise by a fraction). */
 export const GATE_KEYS = [
   { key: 'draws_p50', label: 'draw calls a frame, p50', floor: 1 },
   { key: 'draws_p90', label: 'draw calls a frame, p90', floor: 1, tol: TOLERANCE_NOISY },
   { key: 'binds_p50', label: 'texture binds a frame, p50', floor: 1 },
   { key: 'binds_p90', label: 'texture binds a frame, p90', floor: 1, tol: TOLERANCE_NOISY },
-  { key: 'fbo_per_kframe', label: 'framebuffers made, per 1000 frames (bar 0 after warm-up)', floor: 0 },
+  { key: 'fbo_per_kframe', label: 'framebuffers made, per 1000 frames', floor: FBO_FLOOR },
 ] as const;
 /**
  * Counters printed against the baseline and never gated: they move with the frame rate. The allocations because the collector runs on time, not on frames; the uploads because the page

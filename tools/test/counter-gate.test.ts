@@ -57,10 +57,18 @@ describe('the counter gate: a counter that rose by more than its tolerance (10%,
     expect(INFO_KEYS.map((k) => k.key)).toEqual(['uploads_per_kframe', 'upload_kb_per_frame', 'alloc_kb_p50', 'alloc_kb_mean']);
   });
 
-  test('framebuffers made after warm-up are a bar of 0: any rise from 0 fails', () => {
-    const v = judge(baseline(), now({ fbo_per_kframe: 0.5 }));
-    expect(v.code).toBe(1);
-    expect(v.lines.find((l) => l.startsWith('FAIL'))).toContain('rose 0 -> 0.5 (from 0');
+  test('framebuffers made: what one build reads by chance passes, one made every tenth frame more fails', () => {
+    const at = (was: number, is: number): number => judge(baseline({ ...BASE_ROW, fbo_per_kframe: was }), now({ fbo_per_kframe: is })).code;
+    // the lowest and the highest median of three runs at town-night, and the camp's one framebuffer (22.12)
+    expect(at(130.43, 184.78)).toBe(0);
+    expect(at(141.3, 195.65)).toBe(0);
+    expect(at(0, 10.87)).toBe(0);
+    expect(at(0, 100)).toBe(1);
+    expect(at(141.3, 241.3)).toBe(1);
+    // town-noon, the fullest row
+    expect(at(282.61, 382.61)).toBe(1);
+    const v = judge(baseline(), now({ fbo_per_kframe: 100 }));
+    expect(v.lines.find((l) => l.startsWith('FAIL'))).toContain('rose 0 -> 100 (from 0');
   });
 
   test('a count of whole things needs a whole one: 1 draw call over a baseline of 10 is +10% but is not a rise below the floor of 1 (a rise of 1 is one)', () => {
@@ -100,7 +108,7 @@ describe('the counter gate: a counter that rose by more than its tolerance (10%,
 
   test('every counter of the gate is held: raising each one alone by 20% fails (a counter nothing reads is not a bar)', () => {
     for (const { key } of GATE_KEYS) {
-      const row: Row = { ...BASE_ROW, [key]: key === 'fbo_per_kframe' ? 3 : BASE_ROW[key]! * 1.2 + 2 };
+      const row: Row = { ...BASE_ROW, [key]: key === 'fbo_per_kframe' ? 100 : BASE_ROW[key]! * 1.2 + 2 };
       expect(judge(baseline(), { 'town-noon': row }).code, key).toBe(1);
     }
   });
