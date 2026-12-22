@@ -7412,8 +7412,8 @@ The quest-designer, the story-keeper and the player eye had no word for "I could
 **Retry when:** a merged pull request's body still says NOT ASSESSED (found by hand, no check looks): then the line fails the check. Model: claude-opus-5-6. Link: this pull request.
 
 ## 2026-12-22 ✅ The see-through window opens only when what stands before her hides her: her head, or half of her body
-- **Tried:** the window opened as soon as 2 of her sampled points lay under a thing before her. At tile 6,12 a small crown covers her legs alone, the window thinned it there, and she read as standing on the tree.
-- **Chosen:** her points are marked by everything before her together (`game/src/see-hidden.ts`). The window opens when half of her head's points (the top 30 percent) or half of all of them are covered, and shuts when both fall under 0.4. No new pass: the points are the ones tested already, and the next frame reads the answer.
-- **Why:** the owner's two rules together: the figure is never drawn over a tree (13.11), and the window he liked finds a body that is hidden (12.11). The manager's ruling, 22.12.
-- **OPEN:** the half is the manager's number, the 0.4 and the 30 percent are the builder's; the look lead judges stills at 6,12 and in the deep wood.
-- **Retry when:** a player loses her behind a cover that hides less than half. Model: Claude Opus 5.6. Branch fix/window-when-hidden.
+- **Tried:** the window opened as soon as 2 of her sampled points were covered. At tile 6,12 a small crown over her legs was thinned, and she read as standing on the tree.
+- **Chosen:** everything before her marks her points together (`game/src/see-hidden.ts`). It opens when half of her head's points (the top 30 percent) or half of all are covered, and shuts under 0.4. No new pass.
+- **Why:** the owner's two rules: the figure is never drawn over a tree (13.11), and the window finds a hidden body (12.11). The manager's ruling, 22.12.
+- **OPEN:** the look lead judges the half, the 0.4 and the 30 percent on stills.
+- **Retry when:** a player loses her behind a cover that hides less than half. Model: Claude Opus 5.6. PR #1691.
