@@ -352,7 +352,8 @@ function requirePlayer(record: PlayerRecord | undefined): PlayerRecord {
 }
 
 function checkClock(tick: number, record: PlayerRecord, now: number): void {
-  const allowed = now - record.acceptedAt + TICK_SLACK_MS;
+  // a server clock set back leaves the count under zero: what takes no game time is still played, the rest waits for the clock
+  const allowed = Math.max(0, now - record.acceptedAt + TICK_SLACK_MS);
   if (tick - record.state.tick > allowed) throw new RequestError('That game time is ahead of the time elapsed.', 409, 'clock-ahead');
 }
 

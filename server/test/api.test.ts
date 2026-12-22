@@ -640,6 +640,13 @@ describe('a 409 says why in a code as well as in words', () => {
     expect(await reasonOf(ahead)).toBe('clock-ahead');
   });
 
+  test('a server clock set back an hour still takes an action that needs no game time, and gives none away', async () => {
+    const { base, clock } = await api(started());
+    clock.now -= 3_600_000;
+    expect(await reasonOf(await post(base, '/action', { version: 1, tick: 1, action: { t: 'sort' } }))).toBe('clock-ahead');
+    expect((await post(base, '/action', { version: 1, tick: 0, action: { t: 'sort' } })).status).toBe(200);
+  });
+
   test('a walk further than the credit allows says walk-credit', async () => {
     const state = started();
     const path = longMovementPath(state);
