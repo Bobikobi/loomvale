@@ -74,6 +74,44 @@ describe('a gather on the old tile', () => {
   });
 });
 
+describe('the mushrooms that stood behind the stone heap', () => {
+  const PATCH = 'core/forest-mushrooms#1';
+
+  test('are gathered again in a replay from every tile they were gathered from, and a live gather from out of reach is refused', () => {
+    const was = now.map.moved_nodes!.find((m) => m.id === PATCH && m.x === 18 && m.y === 26)!;
+    const world = structuredClone(now);
+    world.instances[PATCH] = { ...world.instances[PATCH]!, x: was.x, y: was.y };
+    delete world.map.moved_nodes;
+    const started = step(world, newState(world, SEED), { t: 'start', race: 'core/human', name: 'Tess', look: 0 }, 0);
+    if (!started.ok) throw new Error(started.error);
+    const state = started.state as State;
+    const r = now.resources['core/forest-mushrooms']!;
+    state.player.bag[Object.values(now.items).find((i) => i.tool?.kind === r.tool)!.id] = 1;
+    for (const school of Object.values(now.verbs)) state.player.xp[school] = 1_000_000_000;
+    const open = walkableFor(world, true);
+    const is = now.instances[PATCH]!;
+    // a world starts at noon, and the mushrooms come up at five: six in the evening
+    const evening = now.params.day_length_ms / 4;
+    let outOfReach = 0;
+    for (let y = was.y - 1; y <= was.y + 1; y++) {
+      for (let x = was.x - 1; x <= was.x + 1; x++) {
+        if (!open(x, y, state.player)) continue;
+        const gather: Action = { t: 'gather', node: PATCH, at: [x, y] };
+        const then = step(world, state, gather, evening);
+        if (!then.ok) throw new Error(`${x},${y}: ${then.error}`);
+        const again = step(now, state, gather, evening, { replay: true });
+        expect(again.ok, `${x},${y}${again.ok ? '' : `: ${again.error}`}`).toBe(true);
+        if (again.ok) expect(serialize(again.state)).toBe(serialize(then.state));
+        if (!near([x, y], { x: is.x, y: is.y, w: 1, h: 1 })) {
+          outOfReach++;
+          expect(step(now, state, gather, evening)).toEqual({ ok: false, error: 'That is too far away.' });
+        }
+      }
+    }
+    expect(outOfReach).toBeGreaterThan(0);
+  });
+});
+
 describe('a find the map moved', () => {
   const TROWEL = 'core/slid-trowel#0';
   const spots = () => now.map.moved_nodes!.filter((m) => now.instances[m.id]?.kind === 'treasure');
@@ -92,6 +130,7 @@ describe('a find the map moved', () => {
     const t = world.treasures[world.instances[id]!.source]!;
     const started = step(world, s, { t: 'start', race: 'core/human', name: 'Tess', look: 0 }, 0);
     if (!started.ok) throw new Error(started.error);
+    started.state.player.xp[world.verbs.dig] = 1_000_000_000;
     if (t.tool !== undefined) {
       const tool = Object.values(world.items).find((i) => i.tool?.kind === t.tool)!;
       started.state.player.bag[tool.id] = 1;
@@ -101,6 +140,8 @@ describe('a find the map moved', () => {
 
   test('is listed with every tile it left', () => {
     expect(spots().map((m) => [m.id, m.x, m.y])).toEqual([
+      ['core/ruins-gate#2', 22, 10],
+      ['core/ruins-deep#1', 27, 13],
       ['core/ruins-hall#0', 26, 16],
       ['core/ruins-hall#1', 24, 16],
       ['core/ruins-hall#3', 25, 15],

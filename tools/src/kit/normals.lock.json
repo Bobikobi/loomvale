@@ -343,9 +343,9 @@
   "core/base-kit:props/house_small": "0872b55df29f6645",
   "core/base-kit:props/jar_shelf": "2cc461e1f7d29d8a",
   "core/base-kit:props/lantern_post": "973472b3757f1f0c",
-  "core/base-kit:props/lantern_post_stone": "15d2517cb5fcbeff",
-  "core/base-kit:props/lantern_post_stone_b": "09fe5718d01a7759",
-  "core/base-kit:props/lantern_post_stone_c": "14e9e886565b43fd",
+  "core/base-kit:props/lantern_post_stone": "0af0301133f089f3",
+  "core/base-kit:props/lantern_post_stone_b": "b6aaf7fabc0c667c",
+  "core/base-kit:props/lantern_post_stone_c": "4f84aa8799ee8590",
   "core/base-kit:props/log_fallen": "3cf0186cd5110660",
   "core/base-kit:props/log_mossy": "72123acad63e0fb7",
   "core/base-kit:props/market_stall": "78b2f9310041481a",
@@ -397,6 +397,7 @@
   "core/base-kit:tiles/bridge_broken_south": "e749616fe2596b37+6b308f7edd240232",
   "core/base-kit:tiles/bridge_north": "9beecaec23273c06+7a484b56d71ec286",
   "core/base-kit:tiles/bridge_south": "7a484b56d71ec286+9beecaec23273c06",
+  "painted:valley-v1.cuts": "6c9cf62717627b4a+f151d9f9d321f2d6",
   "painted:valley-v1.woods": "dc7ea71088bc1a8f+6ee4823f3f7de1ec"
  }
 }

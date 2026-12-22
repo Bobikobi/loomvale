@@ -38,6 +38,7 @@ import { PaintedBlades, readBlades, type BladesLoad } from './painted-blades';
 import { PaintedThreads } from './painted-threads';
 import { ShadeCopies, bladeShade, maskRows } from './painted-blades-core';
 import type { CoverBakeAsk, CoverBaked, CoverMasksAsk, ShadeAsk, ShadeRead } from './shade-worker';
+import { PaintedCuts, platedSheet, platedUnits, readCuts, type CutsLoad } from './painted-cuts';
 import { PaintedWoods, WOODS_KEY, readWoods, woodsFeet, type WoodsLoad } from './painted-woods';
 import * as Phaser from 'phaser';
 import { cutFromPainted, idleEmitter, keptInPainted } from './idle-air';
@@ -69,7 +70,7 @@ import { LIFT, edgeBlur, weatherStrength } from './painted-sun';
 import { FootShade, Kept } from './painted-foot-shade';
 import { dawnOf, litAt, lightRowsOf, shadeTint, shearOf, worldOf } from './painted-table';
 export { litAt, lightRowsOf };
-import { GLASS, HOUSE_NIGHT, houseHash, nightAt, paintedFogDepth, paintedLamps, poolAt, type Lamp } from './light';
+import { GATES, GLASS, HOUSE_NIGHT, houseHash, nightAt, paintedFogDepth, paintedLamps, poolAt, type Lamp } from './light';
 import { edgeTint } from './painted-sun-edge';
 import { fadeBase, isStone, rootBand, seatsOnStone } from './tree-seat-core';
 import haloData from './painted-halo.json';
@@ -92,7 +93,7 @@ import { PaintedStream, STREAM, layerKey, type StreamLayerMeta, type StreamUnitM
 import { CLUMP_BLEED, clumpCountOf, clumpLeanNow, clumpMasks, cutClumps, isLeafy, type ClumpBush } from './painted-clumps';
 import { type PartClump, clumpSpans, easePush, enterable, partTarget } from './painted-bush-part';
 import { BushMesh, type MeshLike, MESH_SHEET_MAX, blankRelief, layoutMesh, meshGeometry, paintMesh } from './painted-clump-mesh';
-import { GROUND_COVER, castPad, flatNormals, inReach, leanBoxOf, leanCopy, leanOf, fogUp, pieceLean, risesOutOfFog, windLayout, type LeanBox } from './painted-wind';
+import { GROUND_COVER, GROWN, castPad, flatNormals, inReach, leanBoxOf, leanCopy, leanOf, fogUp, pieceLean, risesOutOfFog, windLayout, type LeanBox } from './painted-wind';
 
 export { GROUND_COVER, leanOf };
 import { FOG_BURN, FOG_EVEN, FOG_FORM, FOG_HOLLOW, burnOf, fogSkyOf, lownessOf } from './fogform';
@@ -100,6 +101,7 @@ import { distanceTo } from './waterfield';
 import { SHADE_REACH, type PxRect, type WallRects, parseWalls, wallCuts } from './wall-rects';
 import { linkOf, piecesOf, walkableCell } from './painted-link';
 import { CANOPY, COVER, CoverLink, coverAt, coverBake, coverBakeSteps, coverDeep, coverKey, coverMasks, isMassPiece, type CoverMasks, type CoverPost } from './painted-cover';
+import { uploadCover } from './cover-upload';
 import { CONTACT_AIM_L, FIGURE_ART_H, PAINTED_SCREEN_PX_PER_ART_PX, SOLE_BELOW_BOTTOM, standSole, aimAlpha, paintedCameraZoom, phoneCameraZoom, bottomRow, easeAlpha, feetOffset, lstar, median } from './contact.js';
 import { frameNow } from './view';
 import { opaqueBoxOf, unionRect, type Box } from './opaque-box';
@@ -115,8 +117,11 @@ const ART = 4;
 /** the depths of what stands and walks on a land: a foot's row in world px. Under it lie the ground's own layers and the flat decals (2 to 3.5); from 4000 on, the sky's effects; the fog lies over the night's pool (light.ts NIGHT_LAYERS) */
 const STRIP_DEPTH_MIN = 8;
 const STRIP_DEPTH_MAX = 4000;
-/** what is the painting's own and keeps the painting's order: its pieces (and their wind copies and see-through windows), its layers, its fog, water and halo. The figure (`painted:figure`), her contact patch and the world's sprites are actors */
-const PIECE_KEY = /^painted:(objects|wind|front|cover|ground|walls|fog|still|water|wall-shade|halo)/;
+/**
+ * what is the painting's own and keeps the painting's order: its pieces (and their wind copies, bush meshes and see-through windows), its layers, its fog, water and halo. The figure
+ * (`painted:figure`), her contact patch and the world's sprites are actors, and each asks for the walls' strips over it: a new kind of piece is named here, or it draws hundreds of them (#1767)
+ */
+const PIECE_KEY = /^painted:(objects|wind|clumpmesh|front|cover|ground|walls|fog|still|water|wall-shade|halo)/;
 /** the fog's noise tile, texels a side (the cap on its density is in fogform.ts) */
 const NOISE_SIZE = FOG_NOISE.size;
 /** the longest a streamed land holds her step at an unlit unit's edge, ms (the maze peek's hold) */
@@ -1048,6 +1053,7 @@ export class PaintedMount {
   private footShade?: FootShade;
   private readonly sunKept = new Kept<Sun>();
   private readonly noonKept = new Kept<readonly [number, number, number]>();
+  private readonly lampsOnKept = new Kept<readonly [number, number, number]>();
   private tintOfWater: [number, number, number] = [1, 1, 1];
   private reflTint: [number, number, number] = [1, 1, 1];
   private sunOfWater: [number, number, number] = [1, 1, 1];
@@ -1464,6 +1470,12 @@ export class PaintedMount {
   /** the kit's pieces in the painting's colours (painted-bark.ts), made when the kit is lit; read by a rig */
   bark?: PaintedBark;
 
+  /** the painting's own things in place of the kit's (painted-cuts.ts), read beside the scene; absent for a land that has none or with `?nocuts` */
+  cutsLoad?: CutsLoad;
+  /** the plate's pieces that wear a cut, by unit; worked out once a land */
+  private plated?: ReturnType<typeof platedUnits>;
+  private cuts?: PaintedCuts;
+
   /** The land's woods, once read: their trunks refuse the body like the plate's own, so the discs are made again. */
   setWoods(load: WoodsLoad | undefined): void {
     this.woodsLoad = load;
@@ -1820,7 +1832,7 @@ export class PaintedMount {
         // an ImageBitmap, made off the main thread: the texture upload of a decoded <img> copied it again on the main thread (17 to 46 ms a layer, twice per texture, on this laptop's GPU),
         // from a bitmap it is 2 to 3 ms (the stutter bars of the preview, private #44). Decoded both ways (decodeBoth): the flipped one is what the texture is uploaded from, the
         // plain one is its image (public #1013: uploaded from the plain bitmap, every unit showed turned over in place)
-        decode: (b) => this.decodeBoth(b),
+        decode: (b, layer, unit) => this.decodeUnit(b, layer, unit),
         upload: (key, img, layer, unit) => this.uploadUnit(key, img, layer, unit),
         band: (key) => this.bandUnit(key),
         drop: (key, layer, unit, was) => this.dropUnit(key, layer, unit, was),
@@ -2284,6 +2296,12 @@ export class PaintedMount {
     if (this.hold.has('nowoodspool')) return undefined;
     const maps = this.woods?.maps();
     return this.woods && maps ? { sprites: this.woods.sprites, maps } : undefined;
+  }
+
+  /** Whether a piece of the land is built or lies there, no plant (painted-wind.ts GROWN): the night's pool lights it whole. */
+  pieceIsBuilt(i: number): boolean {
+    const o = this.spriteObj[i];
+    return o !== undefined && !GROWN.has(o.kind);
   }
 
   pieceIsLamp(i: number): boolean {
@@ -2891,7 +2909,8 @@ export class PaintedMount {
     if (w.textures.exists(key)) w.textures.remove(key);
     const tex = w.textures.createCanvas(key, m.w, m.h);
     if (!tex) throw new Error('painted: the cover shade was refused');
-    tex.setFilter(Phaser.Textures.FilterMode.NEAREST);
+    // baked at half size: read linear, so its edge is a soft step (uploadCover keeps it so at every bake)
+    tex.setFilter(Phaser.Textures.FilterMode.LINEAR);
     this.coverTex = tex;
     const tmp = document.createElement('canvas');
     tmp.width = m.w;
@@ -2934,7 +2953,7 @@ export class PaintedMount {
     t.putImageData(new ImageData(data as unknown as Uint8ClampedArray<ArrayBuffer>, m.w, m.h), 0, 0);
     ctx.clearRect(0, 0, m.w, m.h);
     ctx.drawImage(tmp, 0, 0);
-    tex.refresh();
+    uploadCover(tex);
   }
 
   /** Hands the shade worker a sun to bake the cover at; one job is out at a time and the newest ask waits behind it (a bake that was waiting is dropped). False where there is no worker. */
@@ -2964,7 +2983,7 @@ export class PaintedMount {
         const ctx = tex.getContext();
         ctx.clearRect(0, 0, m.w, m.h);
         ctx.drawImage(r.bitmap, 0, 0);
-        tex.refresh();
+        uploadCover(tex);
       }
       r.bitmap?.close();
       if (this.shadeReader) this.postCover(this.shadeReader, post);
@@ -3973,8 +3992,23 @@ export class PaintedMount {
    * A picture decoded twice, off the main thread: flipped and plain. A bitmap's upload ignores the flip an image or a canvas gets (the frames' rows are counted by it), so the texture is
    * uploaded from the flipped one and keeps the plain one as its image, which is what the CPU reads (bitmapTex).
    */
-  private decodeBoth(b: Blob | HTMLImageElement): Promise<[ImageBitmap, ImageBitmap]> {
+  private decodeBoth(b: Blob | HTMLImageElement | HTMLCanvasElement): Promise<[ImageBitmap, ImageBitmap]> {
     return Promise.all([createImageBitmap(b, { imageOrientation: 'flipY' }), createImageBitmap(b)]);
+  }
+
+  /** A unit's layer decoded both ways; the sheet of its pieces, and their relief, with the land's own cuts laid over the pieces that wear one (painted-cuts.ts platedSheet). */
+  private async decodeUnit(b: Blob | HTMLImageElement, layer: StreamLayerMeta, unit: StreamUnitMeta): Promise<[ImageBitmap, ImageBitmap]> {
+    const { cutsLoad, tiles } = this;
+    const relief = layer.name === 'objects-n';
+    if (!cutsLoad || !tiles || !(relief || layer.name === 'objects')) return this.decodeBoth(b);
+    this.plated ??= platedUnits(cutsLoad, this.scene.objects, tiles.pieces);
+    const swaps = this.plated.get(tiles.units.findIndex((u) => u.ux === unit.ux && u.uy === unit.uy));
+    if (!swaps) return this.decodeBoth(b);
+    // the picture is decoded once for the canvas, never uploaded itself; the pair is made of what was laid
+    const bare = await createImageBitmap(b);
+    const laid = timed('cuts.plate', () => platedSheet(cutsLoad, swaps, tiles.pieces, bare, relief));
+    bare.close();
+    return this.decodeBoth(laid);
   }
 
   /** Whether a unit layer's flipped bitmap outlives its upload: only where the relief is uploaded a second time as its colour's own copy (`hold=nobands`, `hold=copyrelief`). */
@@ -4302,14 +4336,16 @@ export class PaintedMount {
     // the kit's oaks, logs, dead tree and berry bush stand in the painting's own colours (S2b); `hold=nobark` keeps the kit's own and `hold=barkflat` gives every oak the same trunk (measures' levers)
     const set = this.hold.has('nobark') ? undefined : barkSetOf(this.scene.id);
     if (set && !this.bark) this.bark = new PaintedBark(this.world.textures, set, this.hold.has('barkflat') ? 0 : undefined);
+    if (this.cutsLoad && !this.cuts) this.cuts = new PaintedCuts(this.world.textures, this.bundle, this.cutsLoad, this.x0, this.y0);
     for (const o of this.world.children.list) {
       if (!(o instanceof Phaser.GameObjects.Image) && !(o instanceof Phaser.GameObjects.Sprite)) continue;
       if (o === this.world.player || !takesHour(o.texture.key)) continue;
       o.setLighting(true);
-      this.bark?.dress(o);
+      // the painting's own thing where the land has one, else the kit's in the painting's colours
+      if (!this.cuts?.dress(o)) this.bark?.dress(o);
       const family = familyOf(this.bundle, o.texture.key);
       if (family.endsWith('props/tree_oak')) this.woods?.shadeKit(o);
-      else if (/props\/standing_stone$/.test(o.texture.key.replace(/^(?:stone:|bark\d+:)+/, ''))) this.woods?.shadeStone(o);
+      else if (/props\/standing_stone$/.test(o.texture.key.replace(/^(?:stone:|bark\d+:|cut\d+:)+/, ''))) this.woods?.shadeStone(o);
       if (seatsOnStone(family)) this.kitTrees.push(o);
     }
     this.stepSeats(true);
@@ -4557,8 +4593,15 @@ export class PaintedMount {
   }
   /** The light on a flat patch of ground at noon (12:00, the table's row as applyLight reads it): no night pool lights the ground past it (light.ts poolGain, the owner's bar of 20.12). */
   noonLight(): readonly [number, number, number] {
+    return this.flatAt(this.noonKept, NOON_MINUTE);
+  }
+  /** The light on a flat patch of ground at the minute the lamps come on, as groundLight will give it then: what their boxes are filled from ahead (PaintedPool.prepare). */
+  lampsOnLight(): readonly [number, number, number] {
+    return this.flatAt(this.lampsOnKept, GATES.lamp.on);
+  }
+  private flatAt(kept: Kept<readonly [number, number, number]>, minute: number): readonly [number, number, number] {
     const twohours = this.hold.has('twohours');
-    return this.noonKept.get([this.rows, twohours, this.dayAt(NOON_MINUTE), this.bundle.params.light?.sun], () => groundLightOf(dayLit(litAt(this.rows, NOON_MINUTE, twohours), sunAt(sunTableOf(this.bundle.params.light?.sun as never), NOON_MINUTE), this.dayAt(NOON_MINUTE))).flat);
+    return kept.get([this.rows, twohours, this.dayAt(minute), this.bundle.params.light?.sun], () => groundLightOf(dayLit(litAt(this.rows, minute, twohours), sunAt(sunTableOf(this.bundle.params.light?.sun as never), minute), this.dayAt(minute))).flat);
   }
   /** The most light the renderer gives a body lit by its normal map at the minute: the ambient and the whole sun (set by applyLight). */
   private bodyTop: [number, number, number] = [1, 1, 1];
@@ -5008,7 +5051,7 @@ export class PaintedMount {
     const ctx = job.tex.getContext();
     ctx.clearRect(0, 0, job.m.w, job.m.h);
     ctx.drawImage(job.tmp, 0, 0);
-    job.tex.refresh();
+    uploadCover(job.tex);
     return true;
   }
 
@@ -6487,9 +6530,9 @@ export class PaintedMount {
   /** the stone-seated copies made so far, by key */
   private readonly seated = new Map<string, { key: string; from: number; open: number[] }>();
 
-  /** The key a kit piece is drawn from at a place on this land: the painting's own colours for a tree kind (painted-bark.ts), else the ref itself. */
+  /** The key a kit piece is drawn from at a place on this land: the painting's own thing (painted-cuts.ts), else its colours on the kit's (painted-bark.ts), else the ref itself. */
   skinOf(ref: string, x: number, y: number): string {
-    const barked = this.bark ? this.bark.skin(ref, x, y) : ref;
+    const barked = this.cuts?.skin(ref, x, y) ?? this.bark?.skin(ref, x, y) ?? ref;
     return this.stoneSkin(barked, x, y)?.key ?? barked;
   }
 
@@ -6661,6 +6704,7 @@ export async function mountPainted(raw: Bundle, search: string): Promise<Painted
   const openings = lampFile('openings.json');
   const blades = readBlades(base, 'grass', q.has('noblades'));
   const woods = readWoods(base, q.has('nowoods'));
+  const cuts = readCuts(base, q.has('nocuts'));
   const [scene, lynx, means] = await Promise.all([read<PaintedScene>('scene.json'), read<Record<string, LynxStrip>>('figures/lynx.json'), read<[number, number, number]>('water.json')]);
   // a land cut into units streams (scene.json's `tiles`); `?whole` lays it whole
   const tiles = !q.has('whole') && scene.tiles?.format === 1 ? scene.tiles : undefined;
@@ -6675,6 +6719,7 @@ export async function mountPainted(raw: Bundle, search: string): Promise<Painted
   mount.setWalls(await walls);
   mount.setBlades(await blades);
   mount.setWoods(await woods);
+  mount.cutsLoad = await cuts;
   if (tiles && !q.has('late')) mount.early.want(earlyUnits(mount, tiles, base));
   // the land's pictures start now, beside the boot, not behind the kit in the loader's queue (V5b); the first frame's first, the relief after
   if (!tiles && !q.has('late')) mount.early.want(EARLY_ORDER.filter((n) => mount.bundle.sprites[n]?.url).map((n) => ({ key: n, url: mount.bundle.sprites[n]!.url })));

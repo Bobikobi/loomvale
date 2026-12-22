@@ -20,6 +20,12 @@
     ],
     "moved_nodes": [
       {
+        "id": "core/ruins-gate#2",
+        "x": 22,
+        "y": 10,
+        "last_content": "0.1.22"
+      },
+      {
         "id": "core/berry-bushes#0",
         "x": 12,
         "y": 10,
@@ -65,6 +71,12 @@
         "id": "core/forest-mushrooms#1",
         "x": 16,
         "y": 22,
+        "last_content": "0.1.22"
+      },
+      {
+        "id": "core/forest-mushrooms#1",
+        "x": 18,
+        "y": 26,
         "last_content": "0.1.22"
       },
       {
@@ -173,6 +185,12 @@
         "id": "core/windfall-berries@core/berry-bushes#2",
         "x": 12,
         "y": 9,
+        "last_content": "0.1.22"
+      },
+      {
+        "id": "core/ruins-deep#1",
+        "x": 27,
+        "y": 13,
         "last_content": "0.1.22"
       },
       {
@@ -1430,7 +1448,7 @@
         "h": 1,
         "solid": false,
         "id": "core/arch-bowl-west",
-        "x": 20,
+        "x": 21,
         "y": 11
       },
       {
@@ -2919,8 +2937,18 @@
         "tag": "ruin",
         "x": 18,
         "y": 24,
-        "w": 1,
-        "h": 3
+        "w": 2,
+        "h": 4,
+        "tiles": [
+          {
+            "x": 18,
+            "y": 24
+          },
+          {
+            "x": 19,
+            "y": 27
+          }
+        ]
       },
       {
         "id": "core/lone-mushrooms-0",
@@ -3051,18 +3079,28 @@
         "kind": "ruin",
         "tag": "ruin",
         "x": 20,
-        "y": 10,
+        "y": 11,
         "w": 5,
-        "h": 5
+        "h": 4
       },
       {
         "id": "core/ruins-deep",
         "kind": "ruin",
         "tag": "ruin",
         "x": 26,
-        "y": 11,
+        "y": 9,
         "w": 4,
-        "h": 3
+        "h": 5,
+        "tiles": [
+          {
+            "x": 27,
+            "y": 11
+          },
+          {
+            "x": 29,
+            "y": 9
+          }
+        ]
       },
       {
         "id": "core/tangle-heart",

@@ -169,6 +169,8 @@ export class UI {
   private stoneOpen = false;
   /** the phone is held upright and its card is up: the game waits under it */
   private turned = false;
+  /** the line over a view whose picture was lost (`coverView`) */
+  private covered: HTMLElement | undefined;
   /** the night (its end tick) whose lantern warning was shown, so it opens once per night */
   private warnedNight: number | undefined;
   /** the burns (fire and lit tick) whose running-low warning was shown, so it opens once per burn */
@@ -319,12 +321,31 @@ export class UI {
     else app.session?.resume();
   }
 
+  /**
+   * The picture was lost on a page too young to load again at once (context-back.ts): the loading line covers the black view, and
+   * the clock and the buttons wait under it. It lies beside the page's own windows and those are inert, so a window that opens late, or
+   * a button or a box in focus, takes no tap, key or word. Gives back how to take it off.
+   */
+  coverView(): () => void {
+    this.covered = h('div', { class: 'loading over', role: 'status' }, h('div', { class: 'loading-title' }, 'Loading the valley'));
+    document.body.append(this.covered);
+    this.root.inert = true;
+    app.session?.pause();
+    return () => {
+      this.covered?.remove();
+      this.covered = undefined;
+      this.root.inert = false;
+      app.session?.resume();
+    };
+  }
+
   closeAll(): void {
     for (const layer of [...this.layers].reverse()) this.pop(layer);
   }
 
   /** Buttons from keyboard and touch arrive here first. */
   handle(b: Button): boolean {
+    if (this.covered) return true;
     const top = this.layers[this.layers.length - 1];
     if (top) {
       if (top.onButton?.(b)) return true;
@@ -415,6 +436,7 @@ export class UI {
     // a window opened while the start waited for the world (the waking box) holds this game's clock from its first frame
     for (let i = 0; i < this.layers.length; i++) session.pause();
     if (this.turned) session.pause();
+    if (this.covered) session.pause();
     if ('resumeFromServer' in session) watchLine(session as RemoteSession, window);
     this.levelUpProfession = undefined;
     // a new session is a new walk: the night's warning and its lantern come again (the world's bind clears its lantern)
@@ -469,7 +491,7 @@ export class UI {
     const s = app.session;
     if (!s?.started) return;
     const b = app.bundle;
-    const st = s.state;
+    const st = s.shown ?? s.state;
     const p = this.hudParts ?? (this.hudParts = this.buildHud());
     const cap = hpCap(b, st);
     const sat = st.player.hp;
@@ -681,7 +703,8 @@ export class UI {
 
   private renderTracker(s: GameSession): void {
     const b = app.bundle;
-    const ids = activeQuests(b, s.state);
+    const st = s.shown ?? s.state;
+    const ids = activeQuests(b, st);
     let title = 'Explore the valley';
     let more = 0;
     let lines: string[] = [];
@@ -692,12 +715,12 @@ export class UI {
       title = q.title;
       more = ids.length - 1;
       lines =
-        readyToHandIn(b, s.state, main, s.tick) && giver
+        readyToHandIn(b, st, main, s.tick) && giver
           ? [`Bring it to ${giver}`]
-          : visibleSteps(b, s.state, main, s.tick)
-              .filter((st) => !st.done)
+          : visibleSteps(b, st, main, s.tick)
+              .filter((step) => !step.done)
               .slice(0, 2)
-              .map((st) => st.short ?? st.text);
+              .map((step) => step.short ?? step.text);
     }
     // rebuilt only when its words change, not on every tick
     const key = JSON.stringify([ids, title, lines]);

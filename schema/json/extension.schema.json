@@ -6711,6 +6711,12 @@
                         "maxLength": 80,
                         "description": "Stable id \"creator/name\": lowercase letters, digits, \"_\" and \"-\". Never reused once merged.",
                         "type": "string"
+                      },
+                      "where": {
+                        "minLength": 1,
+                        "maxLength": 80,
+                        "description": "Where the camp part is built, in the words after \"build a Campfire\": \"by the mill, south of the road\". What a player can see from there, no name nobody told them.",
+                        "type": "string"
                       }
                     }
                   },
@@ -29606,7 +29612,7 @@
                   "tiles": {
                     "minItems": 1,
                     "maxItems": 8,
-                    "description": "The tiles the slot's dig spots stand on, one for each of the treasure's `count`, in the order of their numbers: for a slot whose picture hides some of its ground. Left out, the spots are laid over the slot by themselves.",
+                    "description": "The tiles the slot's nodes to gather or dig spots stand on, one for each of the resource's or treasure's `count`, in the order of their numbers: for a slot whose picture hides some of its ground. Left out, they are laid over the slot by themselves.",
                     "type": "array",
                     "items": {
                       "additionalProperties": false,
