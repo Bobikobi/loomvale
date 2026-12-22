@@ -40,6 +40,8 @@ const PUT_OUT = `(() => { const w = window.__game.world, burned = w.lanternFor !
 /**
  * Whether the camera was away from her own view: a built camp ends a task, whose reward glides the camera to a stone and closer, and lets it go at a zoom that is not the painted land's.
  * The game's own fit() brings back the zoom the page began with.
+ * Workaround for a bug of the game (22.12.2026): world.ts stoneRelease() sets the pixel land's zoom on the painted land. When that is mended, keep the wait for the hold and take the fit() out,
+ * so that a zoom that does not come back ends the run instead of being hidden.
  */
 const VIEW_LOST = `(() => { const w = window.__game.world; if (w.stoneHeld) return true; if (w.cameras.main.zoom === window.__zoom) return false; w.fit(); return true; })()`;
 
