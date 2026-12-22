@@ -7443,10 +7443,9 @@ The cottage room draws a writing desk and a wall map only where the character's 
 **Retry when:** a home needs more than one bed or a bed that is not a cellar: then a list or a piece keyed by room, not more flags. Model: claude-sonnet-5-5. Link: this pull request.
 ## 2026-12-22 ✅ A round thing casts from its own curved foot, at the size it is shown: the loose stones and the square's green bush (track #1204)
 
-- **Found:** the two boulders the owner circled had no shade at all: `StoneLayer` drew them and never told the cast layer. The green bush had one, but a standing thing's shade starts on one straight row, so its side hung in the air.
-- **First try, not kept:** adding the stones as standing casters. The big boulder is shown at 0.7 of its picture and the cast layer read the whole picture, so the shade stuck out beside the stone with a ruled lower edge.
-- **What:** a fourth way to meet the ground, `round` (cast.ts ROUND): each column casts from its own lowest pixel, up to 0.4 of the thing's height, and a thin dark seam follows that foot. `Caster.share` carries the size a picture is shown at. The night pool lays the same shape. `lying` was tried beside it: its shade made a halo over the stone's top.
-- **When it changes:** a stone enters or leaves the cast layer only when its tile's pile changes (`StoneLayer.castChanges`, a test holds 50 frames at 0). A stone in the hand or in the air has none there.
-- **Which pieces:** the painted land names its round pieces in `valley-v1.rests.json`. A heap of small stones keeps the kit rubble's rule (sunk).
-- **Retry when:** more painted bushes or boulders read as floating: add their ids to the list, no new code.
+- **Found:** the boulders the owner circled had no shade: `StoneLayer` never told the cast layer. The green bush's shade began on one straight row, so its side hung in the air.
+- **Tried:** stones as standing casters: the big one is shown at 0.7 of its picture and its shade was cut whole, with a ruled edge. `lying` made a halo over the top.
+- **What:** `round` (cast.ts ROUND): each column casts from its own lowest pixel, up to 0.4 of the height, with a thin seam along the foot. `Caster.share` is the size shown.
+- **Cost:** the layer changes only when a stone does (0 changes in 50 idle frames, a test).
+- **Retry when:** another painted bush or boulder floats: add its id to `valley-v1.rests.json` `round`.
 - Model: Claude Opus 5.6.

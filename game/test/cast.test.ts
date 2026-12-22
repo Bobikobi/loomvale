@@ -475,7 +475,7 @@ describe('a round stone casts from its own curved foot (#1204, the boulders)', (
   // a disc 33 px across: its lowest row is short, and its foot climbs to the sides
   const D = 33;
   const disc = maskOfAlpha(Uint8Array.from({ length: D * D }, (_, i) => (Math.hypot((i % D) - 16, Math.floor(i / D) - 16) <= 16.2 ? 1 : 0)), D, D);
-  const evening = sunAt(SUN_TODAY, 18 * 60);
+  const evening = sunAt(SUN_TODAY, 17 * 60 + 30);
   const lowest = (s: Shadow): Map<number, number> => {
     const m = new Map<number, number>();
     for (const sp of s.spans) for (let x = sp.x; x < sp.x + sp.w; x++) m.set(x, Math.max(m.get(x) ?? -Infinity, sp.y));

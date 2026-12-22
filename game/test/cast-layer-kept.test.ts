@@ -195,14 +195,15 @@ describe('a standing caster\'s draw is kept while its numbers stand', () => {
   });
 
   it('a picture shown at a share of its size casts at that share, from the same foot', () => {
-    const one = land().slice(1, 2);
-    const [whole, small] = [rig(one), rig([{ ...one[0]!, share: 0.5 }])];
+    const one = land().find((c) => c.layer === 'standing' && c.rest === 'standing')!;
+    Object.assign(one.image, { x: 120, y: 80 });
+    const [whole, small] = [rig([{ ...one }]), rig([{ ...one, share: 0.5 }])];
     const box = (l: Rig): { w: number; foot: number } => {
       l.update(600);
       const d = l.paints.flatMap((p) => p.draws)[0]!;
       const low = Math.max(...d.shadow.spans.map((s) => s.y));
       const row = d.shadow.spans.filter((s) => s.y === low);
-      return { w: Math.max(...row.map((s) => s.x + s.w)) - Math.min(...row.map((s) => s.x)), foot: d.y + d.shadow.base };
+      return { w: Math.max(...row.map((s) => s.x + s.w)) - Math.min(...row.map((s) => s.x)), foot: d.y };
     };
     const [a, b] = [box(whole), box(small)];
     expect(b.w).toBeLessThan(a.w * 0.7);

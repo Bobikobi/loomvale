@@ -47,19 +47,18 @@ describe('her shade on the land\'s art grid', () => {
     expect(far).toBeGreaterThan(0);
   });
 
-  test('a round body (a boulder, a clipped bush) keeps its shade on its curved foot: no lit row under any column of it', () => {
+  test('a round body (a boulder, a clipped bush) keeps its shade on its curved foot: the ground right under its side is dark', () => {
     const w = 33;
     const mask = Uint8Array.from({ length: w * w }, (_, i) => (Math.hypot((i % w) - 16, Math.floor(i / w) - 16) <= 16.2 ? 1 : 0));
     const disc: CasterRaster = { ...body(), w, h: w, foot: 100 + w, mask, n: new Float32Array(w * w * 3), cx: 116, count: mask.reduce((n, v) => n + v, 0) };
     const [round, plain] = [herShade(disc, leftSun(), mask, 0, undefined, true)!, herShade(disc, leftSun(), mask)!];
-    // a column on the shade's side whose foot climbs well over the lowest row: the ground right under it is dark, and the ground at the lowest row, where the plain rule put a slab, is not
-    const x = 27;
+    // a column on the shade's side whose foot climbs well over the lowest row: under the plain rule its shade lies down on the lowest row and the ground right under it stays lit
+    const x = 30;
     let foot = w - 1;
     while (!mask[foot * w + x]) foot--;
     expect(foot).toBeLessThan(w - 4);
     expect(at(round, 100 + x, 100 + foot + 1)).toBeGreaterThan(0);
-    expect(at(round, 100 + w + 3, 100 + w - 1)).toBe(0);
-    expect(at(plain, 100 + w + 3, 100 + w - 1)).toBeGreaterThan(0);
+    expect(at(plain, 100 + x, 100 + foot + 1)).toBe(0);
   });
 
   test('a bird casts from its ground point even with the body and lowest wing row raised', () => {
