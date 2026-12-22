@@ -138,6 +138,8 @@ export class Session implements GameSession {
   private opening: { seed: Seed; log: { a: Action; tick: number }[]; full: boolean } | undefined;
   /** set when the save was made with other content and had to be adapted */
   adapted = false;
+  /** set when a save could not be written, so a screen that opens after it can still say so */
+  unsaved = false;
   private pauses = 0;
   private deferred: GameEvent[] = [];
   /** the state and log from before the action that keeps the player busy now, so work walked away from can be taken back */
@@ -636,7 +638,10 @@ export class Session implements GameSession {
       localStorage.setItem(SAVE_KEY, JSON.stringify(file));
       localStorage.removeItem(LEGACY_SAVE_KEY);
     } catch {
-      // private mode or full storage: the game still plays, it just will not resume
+      // private mode or full storage: the game still plays, it just will not resume, and the player is told so once
+      if (this.unsaved) return;
+      this.unsaved = true;
+      this.emit('unsaved', undefined);
     }
   }
 }
