@@ -157,15 +157,26 @@ describe('the painted shallows between the bed and the shore', () => {
     const gap = at((x) => (x < 30 || x > 40 ? PALE : SAND));
     expect(growToShore(gap.mask, gap.plate, w, h)).toBe(0);
     const wide = at(() => PALE);
-    expect(growToShore(wide.mask, wide.plate, w, h)).toBe(2 * SHALLOWS.reach * h); // a reach for the clear shallows, one more for the murky
+    expect(growToShore(wide.mask, wide.plate, w, h)).toBe(Math.min(2 * SHALLOWS.reach + SHALLOWS.wet.reach, w - 30) * h); // a reach for the clear shallows, one more for the murky, a short one for the wet sand
   });
 
-  test('the murky shallows past the clear ones join too, a stone, heather and grass in shade do not', () => {
+  test('the murky shallows past the clear ones join too, heather and grass in shade do not', () => {
     const MURKY = [126, 146, 133] as const; // the beach pool's rim: the sand shows through
-    for (const land of [[150, 150, 152], [120, 95, 130], [60, 82, 56], SAND] as const) {
+    for (const land of [[120, 95, 130], [60, 82, 56], SAND] as const) {
       const { mask, plate } = at((x) => (x < 36 ? PALE : x < 50 ? MURKY : land));
       expect(growToShore(mask, plate, w, h)).toBe(20 * h);
     }
+  });
+
+  test('the wet sand under the last wave joins, a short reach only, and dry sand does not', () => {
+    const WET = [150, 142, 118] as const;
+    const { mask, plate } = at((x) => (x < 36 ? PALE : WET));
+    expect(growToShore(mask, plate, w, h)).toBe((6 + SHALLOWS.wet.reach) * h);
+    const strip = at((x) => (x < 36 ? PALE : x < 40 ? WET : SAND));
+    expect(growToShore(strip.mask, strip.plate, w, h)).toBe(10 * h);
+    const bank = at((x) => (x < 36 ? PALE : GRASS));
+    expect(growToShore(bank.mask, bank.plate, w, h)).toBe(6 * h);
+    expect(SHALLOWS.wet.reach).toBeLessThan(SHALLOWS.reach / 2);
   });
 
   test('a painted foam line in the shallows leaves no hole', () => {

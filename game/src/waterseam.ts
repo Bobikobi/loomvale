@@ -250,8 +250,10 @@ export function seamPixels(plate: Uint8ClampedArray, sw: number, sh: number, art
 /**
  * What joins the bed up to the painted shore, and how far from the bed's own water (scene px). First the clear shallows: blue over red and green in the plate. Then the murky ones past them, where the sand
  * shows through: blue near red and green, green over red (a stone is neutral, sand and heather are red over green) and not dark (grass in shade). A painted foam line leaves a hole up to `hole` px: it is water.
+ * Last the wet sand under the last wave, `wet.reach` px at most, so that the wave the painter drew there is the water's to light (STILL.shore): red over blue but less than dry sand. A grey stone passes this
+ * one too; on the valley's land of 22.12 that is 339 of the 14,528 px it adds.
  */
-export const SHALLOWS = { blueOverRed: 30, blueUnderGreen: 6, reach: 40, murky: { blueUnderRed: 10, blueUnderGreen: 26, greenOverRed: 6, green: 85 }, hole: 150 } as const;
+export const SHALLOWS = { blueOverRed: 30, blueUnderGreen: 6, reach: 40, murky: { blueUnderRed: 10, blueUnderGreen: 26, greenOverRed: 6, green: 85 }, wet: { blueUnderRed: 45, greenUnderRed: 10, greenOverRed: 8, reach: 14 }, hole: 150 } as const;
 
 /**
  * The painted shallows the bed left out. The bed is the walk map's water, coarse and short of the shore; the painting's pale shallows between the two were no water to the layer, so its foam, its hue and
@@ -260,13 +262,14 @@ export const SHALLOWS = { blueOverRed: 30, blueUnderGreen: 6, reach: 40, murky: 
  */
 export function growToShore(mask: Uint8Array, plate: Uint8ClampedArray, sw: number, sh: number): number {
   const M = SHALLOWS.murky;
+  const wet = (r: number, g: number, b: number): boolean => b >= r - SHALLOWS.wet.blueUnderRed && g >= r - SHALLOWS.wet.greenUnderRed && g >= M.green && (g <= r + SHALLOWS.wet.greenOverRed || b >= g - M.blueUnderGreen); // the last: not grass
   const clear = (r: number, g: number, b: number): boolean => b - r >= SHALLOWS.blueOverRed && b >= g - SHALLOWS.blueUnderGreen;
   const murky = (r: number, g: number, b: number): boolean => clear(r, g, b) || (b >= r - M.blueUnderRed && b >= g - M.blueUnderGreen && g - r >= M.greenOverRed && g >= M.green);
   let added = 0;
-  for (const joins of [clear, murky]) {
+  for (const [joins, reach] of [[clear, SHALLOWS.reach], [murky, SHALLOWS.reach], [wet, SHALLOWS.wet.reach]] as const) {
     let ring: number[] = [];
     for (let i = 0; i < mask.length; i++) if (mask[i]) ring.push(i);
-    for (let step = 0; step < SHALLOWS.reach && ring.length; step++) {
+    for (let step = 0; step < reach && ring.length; step++) {
       const next: number[] = [];
       for (const i of ring) {
         for (const j of around(i, sw, sh)) {

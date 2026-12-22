@@ -1,6 +1,6 @@
 import { describe, expect, test, vi } from 'vitest';
 
-import { STILL, STILL_CELL, STILL_FS, RIM, stillFs, type StillNumbers } from '../src/waterstill.js';
+import { STILL, STILL_CELL, STILL_FS, RIM, nightOf, stillFs, type StillNumbers } from '../src/waterstill.js';
 import { StillWater } from '../src/waterstill-layers.js';
 
 vi.mock('phaser', () => ({ BlendModes: { MULTIPLY: 1, ADD: 2 } }));
@@ -30,6 +30,7 @@ test('both streamed painted water passes draw one effect cell on each pixel of t
       expect(new Set(row.map((pixel) => pixel[0])).size).toBe(12); // and no two pixels share a cell
     }
     expect(uniforms.get('uFieldCell')).toBe(4);
+    expect(uniforms.get('uNightK')).toBe(0); // full light: no night's shore
     expect(uniforms.get('uGrid')).toEqual([6, 3]);
     expect(uniforms.get('uDashView')).toBe(0.5);
   }
@@ -149,6 +150,28 @@ describe('the outline at the waterline', () => {
     expect(STILL.foam.clear[1]).toBeLessThan((175 - 110) / 255);
     expect(STILL_FS).toContain('pf0.b - pf0.r');
     expect(STILL_FS).toContain('* hour * dash');
+  });
+
+  test('the night\'s shore is off by day, whole in the dark, and moves in steps between', () => {
+    expect(nightOf([1, 1, 1])).toBe(0);
+    expect(nightOf([STILL.night.to, STILL.night.to, STILL.night.to])).toBe(0);
+    expect(nightOf([0.1, 0.2, 0.4])).toBe(1);
+    let last = 1;
+    for (let l = STILL.night.from; l <= STILL.night.to; l += 0.005) {
+      const k = nightOf([l, l, l]);
+      expect(k * 64).toBe(Math.round(k * 64));
+      expect(k).toBeLessThanOrEqual(last);
+      last = k;
+    }
+    // by day the shader takes the old lift and nothing of the night's
+    expect(STILL_FS).toMatch(/if \(uRamp > 0\.5 && uNightK > 0\.0\) \{[\s\S]*?\} else if \(uRamp > 0\.5\) add \+= own0/);
+  });
+
+  test('a brighter line at the bank is one number, and where the water\'s field ends it stays at the passed strength', () => {
+    const at = (line: number): string => stillFs({ ...STILL, shore: { ...STILL.shore, line } });
+    expect(STILL_FS).toContain('up += mix(7.0, 7.0, soft)');
+    expect(at(14)).toContain('up += mix(7.0, 14.0, soft)');
+    expect(at(4)).toContain('up += mix(4.0, 4.0, soft)');
   });
 
   test('a small body of water carries no foam, and the still pool no dashes of light; the stream keeps the dashes, the river and the lake both', () => {

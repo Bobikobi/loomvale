@@ -8,7 +8,7 @@ import { type WaterField } from './waterfield';
 import { type CamLook, type PxRect, type PxView, TARGET_SLACK, cameraView, cellRoutePays, fitView, partOf, targetSizeOf, visiblePart } from './water-rects';
 import { cellsDue } from './hold-rows';
 import { DEFAULT_WIND } from './wind';
-import { STILL_CELL, STILL_FS, sheetAlphaOf, stillBake, stillLightOf, type StillScene } from './waterstill';
+import { STILL_CELL, STILL_FS, nightOf, sheetAlphaOf, stillBake, stillLightOf, type StillScene } from './waterstill';
 
 export const FIELD_KEY = 'painted:water-field';
 export const BASE_KEY = 'painted:water-base';
@@ -207,6 +207,7 @@ export class StillWater {
         set('uPass', pass);
         set('uWind', this.light.wind);
         set('uLight', this.light.light);
+        set('uNightK', nightOf(this.light.light));
         set('uHold', this.light.hold);
         set('uSun', this.light.sun);
         set('uL', this.light.dir);

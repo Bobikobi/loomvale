@@ -43,6 +43,8 @@ export type StillNumbers = {
   edge: readonly [number, number];
   /** what the foam and the dashes keep of their light in the dark: `k` where the ground light's mean is under `from`, all of it from `to` */
   night: { k: number; from: number; to: number };
+  /** the shallows in the dark: see STILL.shore */
+  shore: { lift: number; to: number; tint: readonly [number, number, number]; mix: number; clear: readonly [number, number]; line: number; edge: number; luma: readonly [number, number]; lineTo: readonly [number, number] };
   /** the darks never push the painting under this encoded brightness (0 to 1, after the hour's light): where it is already that dark they leave it */
   floor: number;
   /** the most the darks may take off at one pixel, in L* (the references' deepest step is 16.24): read from the painting's own brightness, the hour's light and the shade */
@@ -74,6 +76,10 @@ export const STILL: StillNumbers = {
   grid: { x: 0, y: 0 },
   edge: [0.5, 2],
   night: { k: 0.22, from: 0.3, to: 0.6 },
+  /** the night's shore (nightOf): the water's first `to` art px from the bank are `lift` L* lighter and turn to `tint` by `mix`, only where the painting is `clear` (its blue over its red, 0 to 1), so the light
+   * ends in the shallows and not on wet sand. The wave the painter drew at the bank (its luma in `luma`, up to `lineTo` art px off) gets `line` L* more: THE number of a brighter or a darker line.
+   * Where the water's field ends, across the painted wave, it gets `edge` at most: with 14 there the field's own steps showed as a torn edge. */
+  shore: { lift: 11, to: 14, tint: [0.5, 1.02, 1.16], mix: 0.8, clear: [-0.16, 0.04], line: 7, edge: 7, luma: [0.62, 0.72], lineTo: [2, 5] },
   /** encoded brightness 0.126 is L* 12; the margin is for the light the estimate leaves out (normal map, a cast shadow) */
   floor: 0.19,
   maxStep: 11,
@@ -150,6 +156,7 @@ uniform float uTime;
 uniform float uPass;
 uniform vec2 uWind;
 uniform vec3 uLight;
+uniform float uNightK;
 uniform vec3 uHold; // look.ts waterHold: the excess of the night's colour taken back off the water (1 by day)
 uniform vec3 uSun;
 uniform vec2 uL;
@@ -288,7 +295,8 @@ void main () {
   float perpA = pnL.x * LsL.y - pnL.y * LsL.x;
   float laneD = 1.0 - smoothstep(10.0, 16.0, abs(perpA) * uSize.y / uArt);
   // the painting's brightness here as the seam band leaves it (waterseam.ts): the light water drawn down to the dark tone is judged, for its floor and its depth, as the dark water it now is
-  float toneY = dot(texture2D(uTone, utc).rgb, vec3(0.2126, 0.7152, 0.0722));
+  vec3 tone0 = texture2D(uTone, utc).rgb;
+  float toneY = dot(tone0, vec3(0.2126, 0.7152, 0.0722));
   float litD = texture2D(uBase, uvA).r * toneY * (uLight.x + uLight.y + uLight.z) / 3.0;
   float markK = mix(1.0, max(max(laneD, 1.0 - smoothstep(4.0, 8.0, dA)), 0.2 * smoothstep(0.30, 0.40, litD)), uMarks); // round 14: open bright water keeps a fifth of the marks, the lane and the edges all of them
   vec2 dq = vec2(a.x - W.x * t * ${S.dash.speed.toFixed(2)}, a.y);
@@ -351,9 +359,17 @@ ${DARK}
   // the lane's dashes take the hour's sun colour by half (a dash on the sun's road is the sun's light)
   add += uLight * (uSun / max(mean3, 0.001) - 1.0) * 0.5 * ${S.dash.add.toFixed(3)} * dash * keep * dim * uLane;
   add += uLight * (uSun / max(mean3, 0.001) - 1.0) * 0.9 * ${S.dash.add.toFixed(3)} * dash * keep * dim * uMarks; // darkmarks: the dash is the sun's colour
-  if (rip > 0.0) add += pf0 * texture2D(uTone, utc).rgb * uLight * (pow(1.0 + rip / lcR, 3.0 / 2.2) - 1.0) * dim; // lighter ripples: the water's own colour, brighter by rip L*
+  vec3 own0 = pf0 * tone0; // the water's own colour, as the seam band leaves it
+  if (rip > 0.0) add += own0 * uLight * (pow(1.0 + rip / lcR, 3.0 / 2.2) - 1.0) * dim; // lighter ripples: the water's own colour, brighter by rip L*
   // order v11: the shallows are the lightest part of a body: the bank's own distance (not what stands in the water, round 16's ring) lifts the water's own colour by lift L* x the body's strength, fading out over the first liftTo art px
-  if (uRamp > 0.5) add += pf0 * texture2D(uTone, utc).rgb * uLight * (pow(1.0 + ${S.depth.lift.toFixed(2)} * (0.5 + texture2D(uBody, uvA).g) * (1.0 - smoothstep(1.0, ${S.depth.liftTo.toFixed(1)}, dS)) / lcR, 3.0 / 2.2) - 1.0) * dim * soft;
+  if (uRamp > 0.5 && uNightK > 0.0) {
+    // the night's shore (STILL.shore): the day's lift would leave the shallows as dark as the deep; the band takes the night's own blue and the painted wave a little light. Through dusk the one turns into the other
+    float pl = dot(pf0, vec3(0.2126, 0.7152, 0.0722));
+    float up = ${S.shore.lift.toFixed(1)} * (0.5 + strength) * (1.0 - smoothstep(0.0, ${S.shore.to.toFixed(1)}, dS)) * smoothstep(${S.shore.clear[0].toFixed(2)}, ${S.shore.clear[1].toFixed(2)}, pf0.b - pf0.r);
+    up += mix(${Math.min(S.shore.edge, S.shore.line).toFixed(1)}, ${S.shore.line.toFixed(1)}, soft) * smoothstep(${S.shore.luma[0].toFixed(2)}, ${S.shore.luma[1].toFixed(2)}, pl) * (1.0 - smoothstep(${S.shore.lineTo[0].toFixed(1)}, ${S.shore.lineTo[1].toFixed(1)}, dS)) * step(2.0, dT);
+    float day = ${S.depth.lift.toFixed(2)} * (0.5 + strength) * (1.0 - smoothstep(1.0, ${S.depth.liftTo.toFixed(1)}, dS)) * soft;
+    add += mix(own0, vec3(${S.shore.tint.map((v) => v.toFixed(2)).join(', ')}) * pl, ${S.shore.mix.toFixed(2)} * uNightK) * uLight * (pow(1.0 + mix(day, up, uNightK) / lcR, 3.0 / 2.2) - 1.0) * dim;
+  } else if (uRamp > 0.5) add += own0 * uLight * (pow(1.0 + ${S.depth.lift.toFixed(2)} * (0.5 + strength) * (1.0 - smoothstep(1.0, ${S.depth.liftTo.toFixed(1)}, dS)) / lcR, 3.0 / 2.2) - 1.0) * dim * soft;
   // the cut's own dark outline (see OUTLINE_LIFT): a pixel of the painting darker than the outline's luma is lifted to the water round it, as the band leaves that water. The darks can only take light off, so the lift is an addend, lit as the ripples are
   {
     vec3 p0 = texture2D(uPlate, utc).rgb;
@@ -493,6 +509,12 @@ export function stillBake(scene: StillScene, bedRgba: Uint8ClampedArray, alphaOf
 }
 
 const mulHold = (a: readonly number[], b: readonly number[]): [number, number, number] => [a[0]! * b[0]!, a[1]! * b[1]!, a[2]! * b[2]!];
+
+/** How much of the night's shore shows (STILL.shore): 0 by day, 1 where the ground light's mean is under the night's `from`, in steps of 1/64. */
+export function nightOf(light: readonly [number, number, number]): number {
+  const t = Math.min(1, Math.max(0, ((light[0] + light[1] + light[2]) / 3 - STILL.night.from) / (STILL.night.to - STILL.night.from)));
+  return Math.round((1 - t * t * (3 - 2 * t)) * 64) / 64;
+}
 
 /** What the passes read of the hour: the flat ground light, the sun, its direction, and the glint's and warm road's strengths (the table's `spec` and the sun's warmth). */
 export function stillLightOf(l: GroundLight & { spec: number; L3: readonly number[]; wind?: { x: number; y: number } }): { light: [number, number, number]; hold: [number, number, number]; sun: [number, number, number]; dir: [number, number]; wind: [number, number]; sparkle: number; warm: number; noon: number; lane: number } {
