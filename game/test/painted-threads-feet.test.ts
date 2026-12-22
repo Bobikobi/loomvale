@@ -1,0 +1,69 @@
+import { describe, expect, it, vi } from 'vitest';
+import { PaintedThreads } from '../src/painted-threads';
+import { CHUNK, shapes, threadEdge, type Thread } from '../src/painted-threads-core';
+
+vi.mock('phaser', () => {
+  const any: unknown = new Proxy(class {}, { get: (t, k) => (k === 'then' ? undefined : k === 'prototype' ? t.prototype : any), apply: () => any });
+  return new Proxy({ default: any } as Record<string | symbol, unknown>, { get: (t, k) => (k === 'then' ? undefined : (t[k] ?? any)), has: () => true });
+});
+
+/** the land's corner and the art px of a world px, as the valley has them */
+const ART = 4;
+const CORNER = 16;
+/** where the figure stands on tile 20,8 of the valley: its feet's middle, their row, half their width, in the land's art px */
+const FEET = { ax: 1248, ay: 525.2, hw: 9.4 };
+/** the leg on the right of the picture, the one that ended at the knee */
+const LEG = [1250, 1257] as const;
+/** the three threads that cut it there, as the game grew them: root and height */
+const TALL = [[1253, 527, 14], [1256, 527, 11], [1254, 528, 13]] as const;
+
+const shapeOf = (h: number): number => shapes().list.findIndex((s) => s.dx.length === h && s.dx[h - 1] === 0);
+const thread = (x: number, y: number, h: number): Thread => ({ x, y, h, shape: shapeOf(h), mean: [90, 120, 40], span: [10, 10, 10] }) as unknown as Thread;
+
+/** a standing piece's record as the sweep makes it: a full box, sorted at its ground row */
+const wall = (id: string, x: number, y: number, w: number, h: number, ground: number) => ({
+  id, x, y, w, h, depth: CORNER + (ground + 1) / ART, slack: 0,
+  hits: (x0: number, y0: number, x1: number, y1: number) => x1 > x && x0 < x + w && y1 > y && y0 < y + h,
+});
+
+function meadow(threads: Thread[]) {
+  const i = Math.floor(FEET.ax / CHUNK.w);
+  const j = Math.floor(FEET.ay / CHUNK.h);
+  const chunk = { key: `${i},${j}`, i, j, threads: threads.sort((a, b) => a.y - b.y), tints: threads.map(() => [0, 0]), lit: 0, near: '', hits: new Map(), wins: [] as [number, number, number][], before: new Set(), front: [], low: '', under: new Map(), gone: new Set() };
+  const grass = Object.assign(Object.create(PaintedThreads.prototype) as object, { slots: [chunk], edges: new Map(), covers: new Map(), statics: [] as unknown[], lies: [], art: ART, x: CORNER, y: CORNER, cost: { frame: 0 } }) as unknown as {
+    statics: unknown[]; place(c: unknown): boolean; edge(b: typeof FEET): { x0: number; tips: Float32Array } | undefined;
+  };
+  return {
+    chunk, grass,
+    stand: (...pieces: unknown[]) => { grass.statics = pieces; grass.place(chunk); },
+    cutOnLeg: () => { const e = grass.edge(FEET); return e ? [...e.tips].filter((v, c) => Number.isFinite(v) && e.x0 + c >= LEG[0] && e.x0 + c <= LEG[1]).length : 0; },
+  };
+}
+
+describe('the grass that cuts a body at its feet', () => {
+  it('cuts no leg before a wall: the threads there stand in front of the stone (tile 20,8)', () => {
+    const m = meadow(TALL.map(([x, y, h]) => thread(x, y, h)));
+    m.stand(wall('177', 1198, 477, 81, 53, 518));
+    expect(m.chunk.wins).toHaveLength(3); // still drawn in front of the wall, and so over the foot
+    expect(m.cutOnLeg()).toBe(0);
+  });
+
+  it('cuts the leg in the open meadow as before', () => {
+    const m = meadow(TALL.map(([x, y, h]) => thread(x, y, h)));
+    m.stand();
+    expect(m.cutOnLeg()).toBe(LEG[1] - LEG[0] + 1);
+    expect(m.grass.edge(FEET)).toEqual(threadEdge(m.chunk.threads, FEET));
+  });
+
+  it('finds the edge again when a piece comes or goes, and keeps it when nothing in front changed', () => {
+    const m = meadow(TALL.map(([x, y, h]) => thread(x, y, h)));
+    m.stand();
+    const open = m.grass.edge(FEET);
+    m.stand(wall('far', 1198, 540, 20, 5, 545));
+    expect(m.grass.edge(FEET)).toBe(open);
+    m.stand(wall('177', 1198, 477, 81, 53, 518));
+    expect(m.cutOnLeg()).toBe(0);
+    m.stand();
+    expect(m.grass.edge(FEET)).toEqual(open);
+  });
+});

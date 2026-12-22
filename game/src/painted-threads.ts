@@ -217,6 +217,8 @@ interface Chunk {
   hits: Map<string, number[]>;
   /** the threads that stand in front of a sprite they overlap: their index and window */
   wins: [number, number, number][];
+  /** the same threads, by index: none of them cuts a body at its feet (`edge`) */
+  before: ReadonlySet<number>;
   front: Placed[];
   /** the lying things round it (their ids), by thing which of its threads stand over it, and all of those: not drawn */
   low: string;
@@ -626,7 +628,7 @@ export class PaintedThreads {
       colour: (ax, ay) => footColour(patch, ax, ay),
     }).slice(0, SLOT);
     yield;
-    const chunk: Chunk = { key, i, j, threads, lit: this.passes, tints: threads.map((t) => this.tint(t)), near: '', hits: new Map(), wins: [], front: [], low: '', under: new Map(), gone: new Set() };
+    const chunk: Chunk = { key, i, j, threads, lit: this.passes, tints: threads.map((t) => this.tint(t)), near: '', hits: new Map(), wins: [], before: new Set(), front: [], low: '', under: new Map(), gone: new Set() };
     yield;
     this.place(chunk);
     return chunk;
@@ -734,6 +736,11 @@ export class PaintedThreads {
     }
     chunk.hits = hits;
     chunk.wins = [...wins].filter(([, w]) => w.lb > -Infinity && !w.buried).sort((a, b) => a[0] - b[0]).map(([k, w]) => [k, w.lb, w.ub]);
+    const before = new Set(chunk.wins.map(([k]) => k));
+    if (before.size !== chunk.before.size || [...before].some((k) => !chunk.before.has(k))) {
+      chunk.before = before;
+      this.edges.clear();
+    }
     this.fronts(chunk);
     return true;
   }
@@ -1263,7 +1270,10 @@ export class PaintedThreads {
     this.cost.frame += performance.now() - t0;
   }
 
-  /** Where the threads cut a body standing on the meadow. */
+  /**
+   * Where the threads cut a body standing on the meadow. A thread that stands in front of a wall or a tree is drawn over the feet and cuts nothing: behind that cut lies the stone, not grass,
+   * and a leg ended in the air before it.
+   */
   edge(body: { ax: number; ay: number; hw: number }, capH?: number): { x0: number; tips: Float32Array; high: number } | undefined {
     const t0 = performance.now();
     const asked = `${body.ax},${body.ay},${body.hw},${capH}`;
@@ -1285,7 +1295,7 @@ export class PaintedThreads {
       }
       for (let k = lo; k < c.threads.length && c.threads[k]!.y <= body.ay + EDGE.band; k++) {
         const t = c.threads[k]!;
-        if (!c.gone.has(k) && Math.abs(t.x - body.ax) <= reach) seeds.push(t);
+        if (!c.gone.has(k) && !c.before.has(k) && Math.abs(t.x - body.ax) <= reach) seeds.push(t);
       }
     }
     const out = threadEdge(seeds, body, capH);
