@@ -708,6 +708,12 @@ export const NpcBody = Type.Object(
           }),
           when: Type.Optional(When),
           locked: Type.Optional(Type.String({ minLength: 1, maxLength: 60, description: 'The one line told at the door while `when` does not hold. Left out: "It is locked."' })),
+          bed: Type.Optional(
+            Type.Boolean({
+              description:
+                'The house has a bed the player may sleep in (DECISIONS 2026-12-21, the cellar Maru gives): lying down in it is the `sleep` action, taken from the step of the door while `when` holds, from 19:00 to dawn, in a safe place; the night passes, health comes back to full and the player wakes at 05:00. Left out: no bed.',
+            }),
+          ),
           note: Type.Optional({
             ...Text,
             description:
@@ -2948,6 +2954,24 @@ export const MapBody = Type.Object(
           maxItems: 50,
           description:
             'Fire props that left the map (DECISIONS.md, 2026-12-20): a logged `feed` on one of these ids is played again as it was, with the same wood spent and the same burn, so an opening or an account that fed it still replays. A live `feed` on it is refused (there is no fire there), and a retired id is never given to a new prop.',
+        },
+      ),
+    ),
+    moved_nodes: Type.Optional(
+      Type.Array(
+        Type.Object(
+          {
+            id: Type.String({ minLength: 1, maxLength: 160, description: 'The node: a laid one, e.g. "core/berry-bushes#0", or one a reaction makes appear.' }),
+            x: Int(0, 1023),
+            y: Int(0, 1023),
+            last_content: Type.String({ minLength: 1, maxLength: 40, description: 'The last release whose map had the node on this tile, e.g. "0.1.22". Display only: the kernel never reads it.' }),
+          },
+          { additionalProperties: false },
+        ),
+        {
+          maxItems: 400,
+          description:
+            'Tiles a node to gather stood on before it moved (DECISIONS.md, 2026-12-22): a logged `gather` beside one of them is played again as it was, so an opening or an account that gathered there still replays. A live `gather` there is refused as too far away. A node that moves twice has a row for each tile.',
         },
       ),
     ),

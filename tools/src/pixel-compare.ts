@@ -1,7 +1,7 @@
 /**
  * Pixel compare of two game builds (a general tool; first use: a speed mend that "draws the same picture" must show 0 wrong pixels).
  *
- *   [E2E_GPU=1] pnpm pixel:compare --a <dist> --b <dist> [--frames 30] [--scenes a,b,c] [--control | --controls N] [--out DIR] [--max-load N]
+ *   E2E_GPU=1|E2E_SOFT=1 pnpm pixel:compare --a <dist> --b <dist> [--frames 30] [--scenes a,b,c] [--control | --controls N] [--out DIR] [--max-load N]
  *
  * Each scene is booted in a cold headless browser per build (1920 x 1080, device ratio 1) on the same seed, the same hour and the same standing place, with the
  * page's Math.random replaced by a seeded one before the game loads. After a warm-up the game's frame clock is ours (game/e2e/stepwalk.ts's own recipe:
@@ -47,7 +47,7 @@ import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { PNG } from 'pngjs';
 import { Browser, sleep, type Page } from '../../game/e2e/cdp';
-import { closeBoxes, serve, wake } from '../../game/e2e/frame-probe';
+import { buildFault, closeBoxes, serve, wake } from '../../game/e2e/frame-probe';
 import { DESKTOP_1080 } from '../../game/e2e/viewports';
 import { ART_PX } from '../../game/src/walking';
 import { stillSceneWrite } from './still-scene';
@@ -565,6 +565,13 @@ export async function main(argv: readonly string[]): Promise<number> {
   if (typeof args === 'string') {
     console.error(args);
     return 2;
+  }
+  for (const dir of [args.a, args.b]) {
+    const fault = dir ? buildFault(resolve(dir)) : undefined;
+    if (fault) {
+      console.error(`bad use: ${fault}`);
+      return 2;
+    }
   }
   const cores = cpus().length;
   const out = args.out ? resolve(args.out) : undefined;

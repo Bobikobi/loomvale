@@ -53,6 +53,8 @@ export interface ShownAnimal {
 export class WildLife {
   private world: WildWorld;
   private readonly drawn = new Map<number, Drawn>();
+  /** the dry tiles the world holds now, by reference: the land gives the same list until its water is read */
+  private dryNow?: readonly number[];
   /** per kind: 'sheets' when every sheet loaded, the still's key, or none */
   private readonly looks = new Map<string, Look | undefined>();
   private readonly grounds = new WeakMap<Phaser.GameObjects.GameObject, readonly [number, number]>();
@@ -67,13 +69,15 @@ export class WildLife {
     private readonly drawnFlight = true,
     /** the tiles a walking animal never enters (painted-wild.ts), when the land is a painted one */
     private readonly shut?: readonly number[],
+    /** the water tiles a swimmer never enters (painted-wild.ts dryTiles), when the land is a painted one: asked each update, since the land's water is read after its first light */
+    private readonly dry?: () => readonly number[],
   ) {
-    this.world = wildWorld(b, shut);
+    this.world = wildWorld(b, shut, dry?.());
   }
 
   /** A new session or a load: the world starts again at its anchors, which is what a long gap gives anyway. */
   reset(): void {
-    this.world = wildWorld(this.b, this.shut);
+    this.world = wildWorld(this.b, this.shut, this.dry?.());
     for (const d of this.drawn.values()) this.hide(d);
   }
 
@@ -89,6 +93,8 @@ export class WildLife {
 
   /** Steps the kernel's world to game ms `tick` and places every animal; `now` is the scene's clock for the sheets' frames. */
   update(state: PublicState, sense: WildSense, tick: number, now: number): void {
+    const dry = this.dry?.();
+    if (dry && dry !== this.dryNow) this.world.dry = [...(this.dryNow = dry)];
     const ev = wildStep(this.b, this.world, state, sense, tick);
     if (ev.length) {
       this.events.push(...ev);
