@@ -260,5 +260,35 @@
       "fit_permille": 1000
     },
     "note": "900 ms against 900 today"
+  },
+  "human_hit-front": {
+    "frames": 12,
+    "density": 4,
+    "clip": {
+      "view": "front",
+      "verb": "hit",
+      "frame_ms": 82,
+      "anchor": [
+        64,
+        121
+      ],
+      "fit_permille": 1000
+    },
+    "note": "984 ms against 990 today"
+  },
+  "human_hit-left": {
+    "frames": 12,
+    "density": 4,
+    "clip": {
+      "view": "left",
+      "verb": "hit",
+      "frame_ms": 82,
+      "anchor": [
+        64,
+        121
+      ],
+      "fit_permille": 1000
+    },
+    "note": "984 ms against 990 today"
   }
 }
