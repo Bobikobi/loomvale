@@ -112,3 +112,26 @@ it('over a window that is up, a press beside the box goes on with the box and le
   expect(order.indexOf(beside())).toBeGreaterThan(order.indexOf(last('.panel-layer')));
   expect(order.indexOf(beside())).toBeLessThan(order.indexOf(last('.dialog-layer')));
 });
+
+it('the wheel beside the box still reaches the view behind it', async () => {
+  await open();
+  class Wheel { constructor(readonly type: string, readonly from: { deltaY: number }) {} get deltaY() { return this.from.deltaY; } }
+  vi.stubGlobal('WheelEvent', Wheel);
+  const turned: number[] = [];
+  page.body.append(Object.assign(document.createElement('canvas') as unknown as PageElement, { dispatchEvent: (e: Wheel) => { turned.push(e.deltaY); return true; } }));
+  beside().fire('wheel', { deltaY: -100 });
+  expect(turned).toEqual([-100]);
+  expect(text()).not.toBe(FIRST); // and it is no press: the letters run on
+});
+
+it.each(['a', 'b'] as const)('a box closed with %s takes its layer along', async (key) => {
+  await open();
+  for (let i = 0; i < 4; i++) app.controls.press(key);
+  expect(page.root.querySelectorAll('.dialog, .dialog-behind')).toEqual([]);
+});
+
+it('every window closed at once takes the layer along', async () => {
+  const { ui } = await open();
+  ui.closeAll();
+  expect(page.root.querySelectorAll('.dialog, .dialog-behind')).toEqual([]);
+});

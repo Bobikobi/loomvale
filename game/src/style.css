@@ -118,6 +118,11 @@ body {
   inset: 0;
 }
 
+/* a valley that did not load says so under the waking box: its Try again is pressed through this */
+#ui:has(> .loading.failed) > .dialog-behind {
+  pointer-events: none;
+}
+
 /* the banner of a place lifts the HUD's parts over it, and so over this: they let the press through */
 #ui:has(> .dialog-behind) > .top * {
   pointer-events: none;

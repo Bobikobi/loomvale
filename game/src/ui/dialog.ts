@@ -125,6 +125,11 @@ export function say(ui: UI, speaker: string | null, pages: string[], options: Op
         if (own && optionsEl.hidden) next();
       });
     }
+    // the wheel is no press: it still brings the view closer behind the box, in both doors
+    behind.addEventListener('wheel', (e) => {
+      const view = document.querySelector('#game canvas');
+      if (view && !view.dispatchEvent(new WheelEvent('wheel', e))) e.preventDefault();
+    });
     const layer: Layer = {
       el,
       behind,
