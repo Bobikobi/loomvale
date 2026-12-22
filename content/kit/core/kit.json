@@ -7224,36 +7224,55 @@
       "props/hearth": {
         "file": "props/hearth.png",
         "w": 256,
-        "h": 172,
+        "h": 192,
         "density": 4,
         "ramps": [
           "stone",
-          "fire",
-          "red"
+          "red",
+          "bark",
+          "fire"
         ],
+        "source": {
+          "spec": "tools/kit-gen/rooms.json",
+          "manifest": "tools/kit-gen/rooms.manifest.jsonl:10"
+        },
         "frames": 3,
-        "scale": 2.57
+        "scale": 2.85
       },
       "props/shop_window": {
         "file": "props/shop_window.png",
         "w": 88,
         "h": 80,
         "density": 4,
-        "ramps": ["wood", "linen", "bark"], "source": { "spec": "tools/kit-gen/rooms.json", "manifest": "tools/kit-gen/rooms.manifest.jsonl:3" },
+        "ramps": [
+          "wood",
+          "linen",
+          "bark"
+        ],
+        "source": {
+          "spec": "tools/kit-gen/rooms.json",
+          "manifest": "tools/kit-gen/rooms.manifest.jsonl:3"
+        },
         "frames": 2,
-        "scale": 1.1
+        "scale": 1.19
       },
       "props/jar_shelf": {
         "file": "props/jar_shelf.png",
-        "w": 88,
-        "h": 104,
+        "w": 76,
+        "h": 72,
         "density": 4,
         "ramps": [
           "wood",
+          "bark",
           "plum",
-          "fire"
+          "green",
+          "linen"
         ],
-        "scale": 1.51
+        "scale": 1.04,
+        "source": {
+          "spec": "tools/kit-gen/rooms.json",
+          "manifest": "tools/kit-gen/rooms.manifest.jsonl:7"
+        }
       },
       "props/maru_desk": {
         "file": "props/maru_desk.png",
@@ -7290,13 +7309,18 @@
       "props/counter": {
         "file": "props/counter.png",
         "w": 320,
-        "h": 72,
+        "h": 80,
         "density": 4,
         "ramps": [
           "wood",
-          "bark"
+          "bark",
+          "linen"
         ],
-        "scale": 0.99
+        "source": {
+          "spec": "tools/kit-gen/rooms.json",
+          "manifest": "tools/kit-gen/rooms.manifest.jsonl:9"
+        },
+        "scale": 1.18
       },
       "props/scale": {
         "file": "props/scale.png",
@@ -7311,22 +7335,33 @@
       },
       "props/shop_cat": {
         "file": "props/shop_cat.png",
-        "w": 56,
-        "h": 36,
+        "w": 48,
+        "h": 42,
         "density": 4,
         "ramps": [
           "fire",
-          "wood"
+          "rust"
         ],
-        "frames": 3,
-        "scale": 0.45
+        "scale": 0.58,
+        "source": {
+          "spec": "tools/kit-gen/rooms.json",
+          "manifest": "tools/kit-gen/rooms.manifest.jsonl:8"
+        }
       },
       "props/runner": {
         "file": "props/runner.png",
         "w": 96,
         "h": 256,
         "density": 4,
-        "ramps": ["red", "stone", "linen"], "source": { "spec": "tools/kit-gen/rooms.json", "manifest": "tools/kit-gen/rooms.manifest.jsonl:4" },
+        "ramps": [
+          "red",
+          "stone",
+          "linen"
+        ],
+        "source": {
+          "spec": "tools/kit-gen/rooms.json",
+          "manifest": "tools/kit-gen/rooms.manifest.jsonl:4"
+        },
         "scale": 3.82
       },
       "props/door_mat": {
@@ -7334,16 +7369,32 @@
         "w": 64,
         "h": 32,
         "density": 4,
-        "ramps": ["red", "linen"], "source": { "spec": "tools/kit-gen/rooms.json", "manifest": "tools/kit-gen/rooms.manifest.jsonl:5" },
-        "scale": 0.39
+        "ramps": [
+          "red",
+          "linen"
+        ],
+        "source": {
+          "spec": "tools/kit-gen/rooms.json",
+          "manifest": "tools/kit-gen/rooms.manifest.jsonl:5"
+        },
+        "scale": 0.48
       },
       "props/pear_barrel": {
         "file": "props/pear_barrel.png",
         "w": 56,
         "h": 68,
         "density": 4,
-        "ramps": ["wood", "bark", "stone", "linen"], "source": { "spec": "tools/kit-gen/rooms.json", "manifest": "tools/kit-gen/rooms.manifest.jsonl:6" },
-        "scale": 0.97
+        "ramps": [
+          "wood",
+          "bark",
+          "stone",
+          "linen"
+        ],
+        "source": {
+          "spec": "tools/kit-gen/rooms.json",
+          "manifest": "tools/kit-gen/rooms.manifest.jsonl:6"
+        },
+        "scale": 1
       },
       "props/mushroom_crate": {
         "file": "props/mushroom_crate.png",
@@ -7362,10 +7413,15 @@
         "h": 60,
         "density": 4,
         "ramps": [
+          "linen",
           "wood",
           "bark"
         ],
-        "scale": 0.81
+        "source": {
+          "spec": "tools/kit-gen/rooms.json",
+          "manifest": "tools/kit-gen/rooms.manifest.jsonl:11"
+        },
+        "scale": 0.82
       },
       "props/potted_herb": {
         "file": "props/potted_herb.png",
@@ -7403,7 +7459,7 @@
           "spec": "tools/kit-gen/rooms.json",
           "manifest": "tools/kit-gen/rooms.manifest.jsonl:1"
         },
-        "scale": 2.82
+        "scale": 2.87
       },
       "props/room_wall_right": {
         "file": "props/room_wall_right.png",
@@ -7419,7 +7475,7 @@
           "spec": "tools/kit-gen/rooms.json",
           "manifest": "tools/kit-gen/rooms.manifest.jsonl:2"
         },
-        "scale": 2.82
+        "scale": 2.87
       },
       "tiles/worn_n": {
         "file": "tiles/worn_n.png",

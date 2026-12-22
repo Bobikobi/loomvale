@@ -115,8 +115,6 @@ export class RoomScene extends Phaser.Scene {
   private motes: Phaser.GameObjects.Particles.ParticleEmitter | undefined;
   private nextFlame = 0;
   private flame = 0;
-  private nextCat = 0;
-  private catUntil = 0;
   private nextKeeperBlink = 0;
   private keeperBlinkUntil = 0;
   private prompt = '';
@@ -309,7 +307,8 @@ export class RoomScene extends Phaser.Scene {
 
     if (this.has('props/hearth')) this.hearth = adopt(this.add.sprite(24, 0, this.ref('props/hearth'), 0)).setOrigin(0).setDepth(2);
     if (this.has('props/shop_window')) this.window = adopt(this.add.sprite(1, 12, this.ref('props/shop_window'), 0)).setOrigin(0).setDepth(2);
-    this.at('props/jar_shelf', 89, 20, 2);
+    // the shelf stands on the floor against the wall
+    this.at('props/jar_shelf', 90, 31, 2);
 
     // the runner from the door to the counter, and the mat inside the door with a strip of floor between them
     const rx = DOOR * T + T / 2 - 12;
@@ -330,7 +329,7 @@ export class RoomScene extends Phaser.Scene {
     const own = 1 / densityOf(this.keeper.texture.key);
     this.keeper.setData('base', own).setScale(own);
     if (RICH.motion) this.tweens.add({ targets: this.keeper, scaleY: this.keeper.scaleY * 1.03, duration: 1000, yoyo: true, repeat: -1, ease: 'Sine.inOut' });
-    this.add.rectangle(T, (COUNTER_ROW + 1) * T, 5 * T, 4, INK, 0.3).setOrigin(0).setDepth(1.2);
+    this.add.rectangle(T, (COUNTER_ROW + 1) * T + 2, 5 * T, 3, INK, 0.3).setOrigin(0).setDepth(1.2);
     this.at('props/counter', T, COUNTER_ROW * T - 2, 4);
     for (let x = 1; x <= 5; x++) {
       this.block(x, COUNTER_ROW);
@@ -343,6 +342,8 @@ export class RoomScene extends Phaser.Scene {
       if (ref && this.textures.exists(ref)) kitImage(this, cx, COUNTER_ROW * T + 4, this.sheet(ref)).setOrigin(0.5, 1).setDepth(4.1);
     }
     if (this.has('props/shop_cat')) this.cat = adopt(this.add.sprite(88, COUNTER_ROW * T + 1, this.ref('props/shop_cat'), 0)).setOrigin(0.5, 1).setDepth(4.1);
+    // asleep: it breathes, slower than the keeper
+    if (this.cat && RICH.motion) this.tweens.add({ targets: this.cat, scaleY: this.cat.scaleY * 1.04, duration: 1700, yoyo: true, repeat: -1, ease: 'Sine.inOut' });
 
     // the goods on the floor: pears and mushrooms on the left, a herb and the flour on the right
     for (const [name, cx, x] of [['props/pear_barrel', 8, 0], ['props/mushroom_crate', 24, 1], ['props/potted_herb', 88, 5], ['props/flour_sack', 104, 6]] as const) {
@@ -354,7 +355,7 @@ export class RoomScene extends Phaser.Scene {
     if (RICH.light) {
       this.light = this.add.graphics().setDepth(1.3).setBlendMode(Phaser.BlendModes.ADD);
       if (this.textures.exists('fx-glow')) {
-        this.glow = this.add.image(24 + 25, 36, 'fx-glow').setBlendMode(Phaser.BlendModes.ADD).setDepth(2.1).setScale(1.6);
+        this.glow = this.add.image(24 + 25, 38, 'fx-glow').setBlendMode(Phaser.BlendModes.ADD).setDepth(2.1).setScale(1.6);
       }
     }
     if (RICH.motion && this.textures.exists('fx-mote')) {
@@ -435,18 +436,6 @@ export class RoomScene extends Phaser.Scene {
       this.nextFlame = time + 120 + Math.random() * 60;
       this.flame = (this.flame + 1 + Math.floor(Math.random() * 2)) % 3;
       this.hearth.setFrame(this.flame);
-    }
-    if (this.cat) {
-      if (this.catUntil > 0 && time >= this.catUntil) {
-        this.catUntil = 0;
-        this.cat.setFrame(0);
-      } else if (this.catUntil === 0 && time >= this.nextCat) {
-        // mostly a slow blink, now and then an ear that flicks
-        const ear = Math.random() < 0.3;
-        this.cat.setFrame(ear ? 2 : 1);
-        this.catUntil = time + (ear ? 220 : 600);
-        this.nextCat = time + 2500 + Math.random() * 4000;
-      }
     }
     if (this.keeper instanceof Phaser.GameObjects.Sprite) {
       if (this.keeperBlinkUntil > 0 && time >= this.keeperBlinkUntil) {

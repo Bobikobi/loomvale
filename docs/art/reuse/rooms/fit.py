@@ -1,11 +1,12 @@
-"""The rooms' four draws of 22.12 brought to their pieces' sizes. Args: a folder with gen/raw/<name>-*.png, then names (none: all).
+"""The rooms' draws of 22.12 brought to their pieces' sizes. Args: a folder with gen/raw/<name>-*.png, then names (none: all).
 The object is cut from the magenta, area-reduced to the art grid, its cloth and sky set to their own ramps by lightness, and
 written at 8 px a cell to fit/<name>.png; importSprite (dither off, ink edge on) takes it from there. window-night.py adds the night."""
 from PIL import Image
 import numpy as np,glob,sys,os
 S=sys.argv.pop(1).rstrip('/')+'/';os.makedirs(S+'fit',exist_ok=True)
-P={'shop_window':(88,80,False),'runner':(96,256,False),'door_mat':(64,32,False),'pear_barrel':(56,68,True)}
-RED=['#5e1c28','#a8302f'];BLUE=['#1e2230','#333b4c','#4a5668'];SKY=['#7cc4ec','#c4ecf8']
+P={'shop_window':(88,80,False),'runner':(96,256,False),'door_mat':(64,32,False),'pear_barrel':(56,68,True),
+   'counter':(320,80,False),'hearth':(256,192,False),'mushroom_crate':(72,64,True),'flour_sack':(52,60,True),'potted_herb':(48,52,True),'scale':(44,40,True)}
+RED=['#5e1c28','#a8302f'];LINEN=['#7e5d3c','#a8834f','#d6ae62'];BLUE=['#1e2230','#333b4c','#4a5668'];SKY=['#7cc4ec','#c4ecf8']
 hx=lambda c:np.array([int(c[i:i+2],16) for i in(1,3,5)],float)
 def swap(px,mask,steps,cuts):
     """One material's pixels to its own ramp, by lightness: the cut points are percentiles of the material itself."""
@@ -15,7 +16,7 @@ def swap(px,mask,steps,cuts):
 def cloth(n,px,on):
     r,g,b=px[...,0],px[...,1],px[...,2]
     red=on&(r>1.55*g)&(r>1.45*b)&(r>70);blue=on&(b>r*1.15)&(b<150);sky=on&(b>r+12)&(b>165)
-    if n=='door_mat': swap(px,red,RED,[22])
+    if n=='door_mat': swap(px,on&(r<1.75*g)&(px@np.array([.299,.587,.114])>88),LINEN,[30,80])   # the tassels and the line
     if n=='runner': swap(px,red,RED,[25]);swap(px,blue,BLUE,[4,60])
     if n=='shop_window': swap(px,sky,SKY,[62])
 for n,(w,h,keep) in P.items():
@@ -33,6 +34,7 @@ for n,(w,h,keep) in P.items():
     al=red(M);px=np.stack([red(A[...,c]*M) for c in range(3)],-1)/np.maximum(al,1e-3)[...,None]
     out=np.zeros((h,w,3));out[:]=(255,0,255)
     ox=(w-iw)//2;oy=h-1-ih
-    cloth(n,px,al>=.5)
-    o=out[oy:oy+ih,ox:ox+iw];o[al>=.5]=px[al>=.5]
+    on=al>=(.25 if n=='door_mat' else .5)             # the mat's tassels are thinner than a cell
+    cloth(n,px,on)
+    o=out[oy:oy+ih,ox:ox+iw];o[on]=px[on]
     Image.fromarray(out.round().astype(np.uint8)).resize((w*8,h*8),0).save(S+f'fit/{n}.png')
