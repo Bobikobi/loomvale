@@ -745,7 +745,7 @@ export class PaintedBlades {
     for (const a of world.children.list as Phaser.GameObjects.Sprite[]) {
       const key = a.texture?.key;
       // a row of a piece drawn row by row ('rectOf', painted-stand-draw.ts) is no thing that stands: its own sprite is listed, whole
-      if (!key || !a.visible || a.alpha < 0.02 || !PLACED.test(key) || (key.includes('items/') && a.depth > 10) || a.data?.get('rectOf')) continue;
+      if (!key || !a.visible || a.alpha < 0.02 || !PLACED.test(familyOf(app.bundle, key)) || (key.includes('items/') && a.depth > 10) || a.data?.get('rectOf')) continue;
       const b = this.box;
       if (!flatBounds(a, b)) a.getBounds(b);
       if (b.right < v.x - pad || b.x > v.right + pad || b.bottom < v.y - pad || b.y > v.bottom + pad) continue;

@@ -1361,7 +1361,7 @@ export class World3D implements WorldView {
         const r = b.resources[inst.source]!;
         // a gathered node is only ground until it grows back
         if (this.ready(s, nodeId)) {
-          return { label: nodeAction(b, r), run: () => app.ui.gather(nodeId), tile, top: heightOf(b, drawingAt(b, nodeId), 16) / 16 };
+          return { label: nodeAction(b, r), run: () => app.ui.gather(nodeId), tile, top: heightOf(b, r.sprite, 16) / 16 };
         }
       } else {
         const view = this.nodes.get(nodeId);

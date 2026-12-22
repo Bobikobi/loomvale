@@ -9,7 +9,6 @@ import {
   FULL_POWER, seatOf, snareAt, spotOpen, stonePrey, valleyDay,
 } from '@game/kernel';
 
-import { drawingAt } from './nodedrawing';
 import { activeQuests, questSteps, readyToHandIn } from './text';
 
 export interface Target {
@@ -156,7 +155,7 @@ function nodesGiving(b: Bundle, s: PublicState, tick: number, item: string): Tar
     const r = b.resources[inst.source];
     if (!r || r.output !== item) continue;
     if ((s.nodes[id]?.readyAt ?? 0) > tick) continue;
-    out.push({ x: inst.x, y: inst.y, h: heightOf(b, drawingAt(b, id), 16) });
+    out.push({ x: inst.x, y: inst.y, h: heightOf(b, r.sprite, 16) });
   }
   return out;
 }

@@ -19,14 +19,17 @@ const { plantOf } = await import('../src/target-ring');
 const base = loadBundle();
 const OAK = 'core/oak-trees';
 const FIRST = 'core/base-kit:props/tree_oak';
-// rock_small on its own is drawn mirrored (LIT_RIGHT) and a totem is no tree by name: neither may show through
-const MORE = ['core/base-kit:props/totem', 'core/base-kit:props/rock_small', 'core/base-kit:props/ruin_pillar'];
+// a totem is no tree by name: that may not show through
+const MORE = ['core/base-kit:props/totem', 'core/base-kit:props/statue_head', 'core/base-kit:props/ruin_pillar'];
 
 const withMore = (b: Bundle, more: string[] | undefined): Bundle => ({ ...b, resources: { ...b.resources, [OAK]: { ...b.resources[OAK]!, sprite_more: more } } });
 const oaks = (b: Bundle) => Object.entries(b.instances).filter(([, i]) => i.source === OAK);
 const wornOf = (b: Bundle) => Object.fromEntries(oaks(b).map(([id]) => [id, drawingAt(b, id)]));
 const twins = (spots: readonly { x: number; y: number }[], picked: readonly unknown[]): number =>
   spots.reduce((n, p, i) => n + spots.slice(i + 1).filter((q, j) => picked[i] === picked[i + 1 + j] && (p.x - q.x) ** 2 + (p.y - q.y) ** 2 <= TWIN_TILES2).length, 0);
+
+/** the same places, each with `n` drawings to choose from */
+const among = (spots: readonly { x: number; y: number }[], n: number) => spots.map(({ x, y }) => ({ x, y, drawings: Array.from({ length: n }, (_, k) => `d${k}`) }));
 
 const b = withMore(base, MORE);
 const before = app.bundle;
@@ -58,21 +61,35 @@ describe('the pick', () => {
     expect(wornOf(turned)).toEqual(wornOf(b));
     const spots = oaks(b).map(([, i]) => i);
     const mixed = spots.map((_, i) => (i * 7) % spots.length);
-    expect(pickDrawings(mixed.map((i) => spots[i]!), 4)).toEqual(mixed.map((i) => pickDrawings(spots, 4)[i]));
+    expect(pickDrawings(among(mixed.map((i) => spots[i]!), 4))).toEqual(mixed.map((i) => pickDrawings(among(spots, 4))[i]));
   });
 
   test('two places within 11.5 tiles never wear one drawing when the list is long enough', () => {
     expect(TWIN_TILES2).toBe(Math.floor(TWIN_DIAGONAL ** 2));
     const spots = oaks(b).map(([, i]) => i);
     const most = Math.max(...spots.map((p) => spots.filter((q) => (p.x - q.x) ** 2 + (p.y - q.y) ** 2 <= TWIN_TILES2).length));
-    expect(twins(spots, pickDrawings(spots, most))).toBe(0);
+    expect(twins(spots, pickDrawings(among(spots, most)))).toBe(0);
     const pair = [{ x: 3, y: 3 }, { x: 14, y: 3 }];
-    for (let x = 0; x < 40; x++) expect(new Set(pickDrawings(pair.map((p) => ({ x: p.x + x, y: p.y })), 2)).size).toBe(2);
+    for (let x = 0; x < 40; x++) expect(new Set(pickDrawings(among(pair.map((p) => ({ x: p.x + x, y: p.y })), 2))).size).toBe(2);
+  });
+
+  test('nodes that share a first drawing keep away from each other too, one with no list included', () => {
+    const herbs = ['core/wild-herbs', 'core/bank-herbs', 'core/sun-herbs'];
+    const more = ['core/base-kit:props/herb_plant_b', 'core/base-kit:props/herb_plant_c', ...MORE];
+    const at = (listed: string[]) => {
+      const shared = { ...base, resources: { ...base.resources, ...Object.fromEntries(listed.map((id) => [id, { ...base.resources[id]!, sprite_more: more }])) } };
+      const spots = Object.entries(shared.instances).filter(([, i]) => herbs.includes(i.source));
+      expect(spots.length).toBeGreaterThan(3);
+      return { n: twins(spots.map(([, i]) => i), spots.map(([id]) => drawingAt(shared, id))), first: spots.filter(([, i]) => !listed.includes(i.source)).map(([id]) => drawingAt(shared, id)) };
+    };
+    expect(at(herbs).n).toBe(0);
+    const mixed = at(['core/wild-herbs', 'core/sun-herbs']);
+    expect(mixed).toEqual({ n: 0, first: ['core/base-kit:props/herb_plant'] });
   });
 
   test('on the valley\'s oaks the twins fall with every drawing added (the table of DECISIONS 2026-12-22)', () => {
     const spots = oaks(b).map(([, i]) => i);
-    expect([1, 2, 3, 4, 5].map((n) => twins(spots, pickDrawings(spots, n)))).toEqual([54, 23, 12, 6, 3]);
+    expect([1, 2, 3, 4, 5].map((n) => twins(spots, pickDrawings(among(spots, n))))).toEqual([54, 23, 12, 6, 3]);
   });
 });
 

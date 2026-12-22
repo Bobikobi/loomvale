@@ -29,33 +29,40 @@ export interface Spot {
 /** Every drawing of a standing node, its first one first. */
 export const drawingsOf = (r: NodeArt): string[] => [r.sprite, ...(r.sprite_more ?? [])];
 
-/** For each place, which of `n` drawings stands there (0 is the first), in the order the places came. */
-export function pickDrawings(places: readonly Spot[], n: number): number[] {
-  const picked = places.map(() => -1);
-  const order = places.map((_, i) => i).sort((i, j) => places[i]!.y - places[j]!.y || places[i]!.x - places[j]!.x);
+/** A place and the drawings its node may wear there. */
+export interface Place extends Spot {
+  drawings: readonly string[];
+}
+
+/** For each place, the drawing that stands there, in the order the places came. A place with one drawing wears it, and the others keep away from it too. */
+export function pickDrawings(places: readonly Place[]): string[] {
+  const picked = places.map((p) => (p.drawings.length === 1 ? p.drawings[0]! : ''));
+  const order = places.map((_, i) => i).filter((i) => !picked[i]).sort((i, j) => places[i]!.y - places[j]!.y || places[i]!.x - places[j]!.x);
   for (const i of order) {
-    const { x, y } = places[i]!;
-    const cost = new Array<number>(n).fill(0);
-    places.forEach((q, j) => {
+    const { x, y, drawings } = places[i]!;
+    const cost = drawings.map((ref) => places.reduce((sum, q, j) => {
       const d2 = (q.x - x) ** 2 + (q.y - y) ** 2;
-      if (picked[j]! >= 0 && d2 <= TWIN_TILES2) cost[picked[j]!]! += d2 <= CLOSE_TILES2 ? CLOSE_COST : 1;
-    });
+      return picked[j] !== ref || d2 > TWIN_TILES2 ? sum : sum + (d2 <= CLOSE_TILES2 ? CLOSE_COST : 1);
+    }, 0));
+    const n = drawings.length;
     const first = (hash(x, y) >>> 8) % n;
     let best = first;
     for (let k = 1; k < n; k++) {
       const c = (first + k) % n;
       if (cost[c]! < cost[best]!) best = c;
     }
-    picked[i] = best;
+    picked[i] = drawings[best]!;
   }
   return picked;
 }
 
 interface Drawn {
-  /** the drawing at each place of a node that has more than one, by instance id */
+  /** the drawing at each place of a family that has more than one, by instance id */
   worn: Map<string, string>;
   /** each further drawing to the first one of its node */
   family: Map<string, string>;
+  /** the answers `familyOf` has given, by texture key: a frame asks for every thing on the screen */
+  asked: Map<string, string>;
 }
 
 /** Worked out once per bundle, which never changes once it is made. */
@@ -64,13 +71,19 @@ const made = new WeakMap<Nodes, Drawn>();
 function drawnOf(b: Nodes): Drawn {
   const had = made.get(b);
   if (had) return had;
-  const out: Drawn = { worn: new Map(), family: new Map() };
-  for (const [source, r] of Object.entries(b.resources)) {
-    if (!r.sprite_more) continue;
-    const all = drawingsOf(r);
-    for (const ref of r.sprite_more) out.family.set(ref, r.sprite);
-    const places = Object.entries(b.instances).filter(([, i]) => i.kind === 'resource' && i.source === source);
-    pickDrawings(places.map(([, i]) => i), all.length).forEach((k, i) => out.worn.set(places[i]![0], all[k]!));
+  const out: Drawn = { worn: new Map(), family: new Map(), asked: new Map() };
+  for (const r of Object.values(b.resources)) for (const ref of r.sprite_more ?? []) out.family.set(ref, r.sprite);
+  // nodes that share a first drawing (three herbs, two berries) are one family: their places keep away from each other as well
+  for (const first of new Set(out.family.values())) {
+    const ids: string[] = [];
+    const places: Place[] = [];
+    for (const [id, i] of Object.entries(b.instances)) {
+      const r = i.kind === 'resource' ? b.resources[i.source] : undefined;
+      if (r?.sprite !== first) continue;
+      ids.push(id);
+      places.push({ x: i.x, y: i.y, drawings: drawingsOf(r) });
+    }
+    pickDrawings(places).forEach((ref, k) => out.worn.set(ids[k]!, ref));
   }
   made.set(b, out);
   return out;
@@ -92,9 +105,14 @@ const COPY = /^(?:stone:|bark\d+:)+/;
  */
 export function familyOf(b: Nodes | undefined, key: string): string {
   if (!b) return key;
-  const { family } = drawnOf(b);
+  const { family, asked } = drawnOf(b);
   if (family.size === 0) return key;
-  const copy = COPY.exec(key)?.[0] ?? '';
-  const first = family.get(key.slice(copy.length));
-  return first === undefined ? key : copy + first;
+  let first = asked.get(key);
+  if (first === undefined) {
+    const copy = COPY.exec(key)?.[0] ?? '';
+    const of = family.get(key.slice(copy.length));
+    first = of === undefined ? key : copy + of;
+    asked.set(key, first);
+  }
+  return first;
 }

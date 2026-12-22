@@ -412,7 +412,7 @@ export const ResourceBody = Type.Object(
         minItems: 1,
         maxItems: 7,
         description:
-          'More drawings of the same node, beside `sprite`, which stays the first of them. Each place wears one, picked by its tile and kept away from its copies; the same for every player. Only the picture changes: the node takes the size, the recolour and the 3D model of `sprite`. Left out: every place wears `sprite`.',
+          'More drawings of the same node, beside `sprite`, which stays the first of them. Each place wears one, picked by its tile and kept away from its copies; the same for every player. Only the picture changes: on the painted land it takes the size and the recolour of `sprite`, in the 3D game its model. Left out: every place wears `sprite`.',
       }),
     ),
     sprite_empty: Type.Optional(SpriteRef),
