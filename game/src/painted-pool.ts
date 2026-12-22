@@ -41,12 +41,16 @@ const CASTER_KEY = 'fx-pool-caster';
 const CONTACT_KEY = 'fx-pool-contact';
 const HER_KEY = 'fx-pool-her';
 
-/** One light: its pool's centre on the ground, world units (whole art pixels), and its kind (a row of PAINTED_LIGHTS). */
+/** The light the renderer gives a body drawn `lift` times brighter by its twin: the base times it (the knee holds the body under white from that). */
+function liftedBase(base: readonly number[], lift: number | undefined): readonly number[] {
+  return lift && lift !== 1 ? base.map((v) => v * lift) : base;
+}
 /** The light a body drawn at its own colours shows them by (PoolCaster.drawn). */
 const WHITE: readonly number[] = [1, 1, 1];
 /** the first GPU body fills of a run compared with the CPU's (drawn) before the GPU's are taken as they come; the first fill of each kind is compared too (gpuKinds) */
 const GPU_CHECKS = 3;
 
+/** One light: its pool's centre on the ground, world units (whole art pixels), and its kind (a row of PAINTED_LIGHTS). */
 export interface PoolLight {
   x: number;
   y: number;
@@ -116,6 +120,8 @@ export interface PoolCaster {
   at?: readonly [number, number];
   /** shown at its drawn colours, not darkened by the hour (a light's own piece: kitart.ts selfLit, unlit by the pipeline): the knee reads its light from white, not from the night's */
   drawn?: boolean;
+  /** its night lift by its twin (light.ts twinLift, body-twins.ts): the knee holds it under white from the base times this, and the pool's light takes over it (bodyMean); left out, 1 */
+  lift?: number;
   /** the world's thing it stands for: once the pool lays its night shadow (`PaintedPool.laid`), the cast layer lays none of its own (contact step 3, #1204) */
   by?: object;
 }
@@ -544,7 +550,8 @@ export class PaintedPool {
     // past the early return every light left lays its pool (a lamp's in the evening before the night is down too), so her shadows are cast from them (herSuns reads the night as a gate only)
     const dark = 1;
     const suns: readonly HerSun[] = her >= 0 ? herSuns(casters[her]!.at![0], casters[her]!.at![1], this.lastLights, dark) : [];
-    const key = `${casterKeys.join('|')};${lightsKey};h${suns.map((s) => `${s.light}:${sunKey(s)}:${s.alpha}`).join('+')}b${world.shadowBlur ?? 0}${this.noPieceShade ? '' : `;p${lights.map((l) => l.high ?? '').join(',')}`}${this.noRim ? ';norim' : ''}${this.noGlass ? ';noglass' : ''}`;
+    const lifts = casters.some((c) => c.lift && c.lift !== 1) ? `;l${casters.map((c) => c.lift ?? 1).join(',')}` : '';
+    const key = `${casterKeys.join('|')}${lifts};${lightsKey};h${suns.map((s) => `${s.light}:${sunKey(s)}:${s.alpha}`).join('+')}b${world.shadowBlur ?? 0}${this.noPieceShade ? '' : `;p${lights.map((l) => l.high ?? '').join(',')}`}${this.noRim ? ';norim' : ''}${this.noGlass ? ';noglass' : ''}`;
     if (key === this.drawn) return;
     this.drawn = key;
     if (this.why) {
@@ -1106,7 +1113,7 @@ export class PaintedPool {
 
   /** What a body's texture was filled for: its frame and place, the lights, whether it is a lamp's post and whether the rims are left the ground's light (the one key fillCaster stamps and the steady pieces are read fresh by). */
   private shownOf(cs: PoolCaster, place: string, lightsKey: string): string {
-    return `${place};${lightsKey}${cs.post ? ';post' : ''}${cs.piece === undefined ? '' : `;own${cs.piece}`}${this.noRim ? ';norim' : ''}${this.noGlass ? ';noglass' : ''}`;
+    return `${place};${lightsKey}${cs.lift && cs.lift !== 1 ? `;t${cs.lift}` : ''}${cs.post ? ';post' : ''}${cs.piece === undefined ? '' : `;own${cs.piece}`}${this.noRim ? ';norim' : ''}${this.noGlass ? ';noglass' : ''}`;
   }
 
   /**
@@ -1157,7 +1164,7 @@ export class PaintedPool {
       ct.tex.refresh();
       return ct;
     }
-    const body = (this.bodyLight = lightBody(r, ready, this.bodyLight));
+    const body = (this.bodyLight = lightBody(r, ready, this.bodyLight, cs.lift));
     // a lamp's lit glass shows at its own light's colour while that light burns (glassTexel): only on its own post, so no other light colours it
     const ownAt = r.glass && r.c && !this.noGlass ? ready.findIndex((l) => l.own && !l.base) : -1;
     const lit = ownAt >= 0 ? this.glassLit[ownAt] : undefined;
@@ -1172,7 +1179,7 @@ export class PaintedPool {
     const n = lights.length;
     // her shadow on a body standing in it: the share each light keeps per texel (pool-casters.ts bodyKeep)
     const keep = shades.length ? bodyKeep(r, n, shades) : undefined;
-    bodyTexels(r, body, luts, LUT_MAX, base, cs.drawn ? WHITE : base, LIFT, PAINTED_POOL.passes, top, { rim, lit, keep }, out, ct.w);
+    bodyTexels(r, body, luts, LUT_MAX, base, cs.drawn ? WHITE : liftedBase(base, cs.lift), LIFT, PAINTED_POOL.passes, top, { rim, lit, keep }, out, ct.w);
     ct.tex.getContext().putImageData(ct.img, 0, 0);
     ct.tex.refresh();
     if (gpu) this.gpuBodyCheck(gpu.px, r, out, ct.w, gone);
@@ -1240,7 +1247,8 @@ export class PaintedPool {
       const keep = shades.length ? bodyKeep(r, n, shades) : undefined;
       const grade = top && this.gradeRow ? { row: this.gradeRow, top } : undefined;
       const t0 = performance.now();
-      const px = this.gpuBody.light(cs.view, cs.maps, r, ready, luts, LUT_MAX, cs.drawn ? WHITE : base, PAINTED_POOL.passes, ART, landOx, landOy, grade, {
+      const px = this.gpuBody.light(cs.view, cs.maps, r, ready, luts, LUT_MAX, cs.drawn ? WHITE : liftedBase(base, cs.lift), PAINTED_POOL.passes, ART, landOx, landOy, grade, {
+        twin: cs.lift,
         rim: cs.maps.full === true && !this.noRim,
         glass: ownAt >= 0 ? this.glassLit[ownAt] : undefined,
         poolBase: base,
