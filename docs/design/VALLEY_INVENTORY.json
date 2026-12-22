@@ -2552,7 +2552,7 @@
     {
       "id": "core/ruins-hall#0",
       "kind": "dig spot",
-      "where": "27,16",
+      "where": "26,14",
       "state": "rich",
       "frames": null,
       "note": "dug with trowel; core/base-kit:props/dig_spot",
@@ -2572,7 +2572,7 @@
     {
       "id": "core/ruins-hall#2",
       "kind": "dig spot",
-      "where": "28,16",
+      "where": "24,13",
       "state": "rich",
       "frames": null,
       "note": "dug with trowel; core/base-kit:props/dig_spot",
@@ -6002,7 +6002,7 @@
     {
       "id": "core/forest-mushrooms#7",
       "kind": "node",
-      "where": "22,19",
+      "where": "23,19",
       "state": "rich",
       "frames": null,
       "note": "gives core/mushroom; core/base-kit:props/mushroom_patch",
