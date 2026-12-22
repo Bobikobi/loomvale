@@ -1,9 +1,9 @@
 {
   "generated_by": "pnpm valley:inventory",
-  "summary": "773 rows (713 with art, 60 n/a): 1 16px, 307 rich, 302 drawn clip, 103 code-drawn, 0 missing",
+  "summary": "772 rows (712 with art, 60 n/a): 1 16px, 306 rich, 302 drawn clip, 103 code-drawn, 0 missing",
   "counts": {
     "16px": 1,
-    "rich": 307,
+    "rich": 306,
     "drawn clip": 302,
     "code-drawn": 103,
     "missing": 0,
@@ -116,7 +116,7 @@
     },
     "prop": {
       "16px": 0,
-      "rich": 59,
+      "rich": 58,
       "drawn clip": 3,
       "code-drawn": 0,
       "missing": 0,
@@ -7053,16 +7053,6 @@
       "id": "props/rock_mossy@2,22",
       "kind": "prop",
       "where": "2,22",
-      "state": "rich",
-      "frames": null,
-      "note": "core/base-kit:props/rock_mossy",
-      "source": "content/core/map.json",
-      "sheet": "content/kit/core/props/rock_mossy.png"
-    },
-    {
-      "id": "props/rock_mossy@23,17",
-      "kind": "prop",
-      "where": "23,17",
       "state": "rich",
       "frames": null,
       "note": "core/base-kit:props/rock_mossy",

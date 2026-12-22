@@ -60,6 +60,7 @@ describe('rules.values', () => {
     write('docs/design/frames/README.md', 'Draw the figure 51 px tall.');
     write('docs/build/CHANGELOG.md', 'Draw the figure 51 px tall.');
     write('DECISIONS.md', 'Draw the figure 51 px tall.');
+    write('decisions/2026-12-22-a.md', 'Draw the figure 51 px tall.');
     expect(ruleValueIssues(repo, undefined, { sources: false })).toEqual([]);
   });
 

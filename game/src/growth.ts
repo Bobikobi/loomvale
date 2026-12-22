@@ -11,7 +11,7 @@ type NodeArt = Pick<Bundle['resources'][string], 'sprite' | 'sprite_empty' | 'gr
 export interface NodeLook {
   sprite: string;
   alpha: number;
-  /** drawn on the ground, under the player, because the way over it is open */
+  /** gathered, and the way over it open: no trunk to walk round (kit-feet.ts), and the 3D view lays its picture on the ground. How it sorts is prop-depth.ts's, not this. */
   flat: boolean;
 }
 
@@ -25,9 +25,9 @@ export function growthSprite(r: NodeArt, left: number, standing = r.sprite): str
 }
 
 /**
- * What a node shows `left` ms before it is ready (0 or less: it is). A gathered node lies flat and
- * faded, since the way over it is open; a solid one, a tree, stays upright at every stage because
- * it stays in the way. `standing` is the drawing it wears at its place (nodedrawing.ts `drawingAt`), its first one when left out.
+ * What a node shows `left` ms before it is ready (0 or less: it is). A gathered node is faded and
+ * `flat`, since the way over it is open; a solid one, a tree, keeps its full colour at every stage
+ * because it stays in the way. `standing` is the drawing it wears at its place (nodedrawing.ts `drawingAt`), its first one when left out.
  */
 export function nodeLook(r: NodeArt, left: number, standing = r.sprite): NodeLook {
   if (left <= 0) return { sprite: standing, alpha: 1, flat: false };
