@@ -5,7 +5,7 @@
 import { beforeAll, describe, expect, test } from 'vitest';
 
 import type { Bundle } from '@game/kernel';
-import { BARREL, BED, DESK, HOME_BACK_ROWS, HOME_COLS, HOME_DOOR, HOME_ROWS, SHELF, STAIRS, STAIRS_TOP, WALL_PIECE, homeBlocked, homeFaces, reachable, standingTiles } from '../src/room-home';
+import { BARREL, BED, CELLAR_LINE, DESK, HOME_BACK_ROWS, HOME_COLS, HOME_DOOR, HOME_ROWS, SHELF, STAIRS, STAIRS_TOP, WALL_PIECE, homeBlocked, homeFaces, reachable, standingTiles } from '../src/room-home';
 import { HOME_PROPS } from '../src/room-native';
 import { loadBundle } from '../../tools/test/helpers/world';
 
@@ -50,7 +50,7 @@ describe("Maru's room", () => {
   test("the map's line is Maru's, one box, and the room loads the pieces' sheets", () => {
     const note = b.npcs['core/elder']!.home!.note!;
     expect(note.length).toBeLessThanOrEqual(80);
-    expect(HOME_PROPS).toEqual(['maru_desk', 'maru_map', 'shelf', 'pear_barrel']);
+    expect(HOME_PROPS).toEqual(['maru_desk', 'maru_map', 'shelf', 'pear_barrel', 'maru_bed', 'maru_stairs']);
   });
 });
 
@@ -94,6 +94,11 @@ describe("Maru's room: the way through it", () => {
     const blocked = cellar();
     for (const piece of BED.tiles) expect(standingTiles(blocked, piece).filter((t) => reachable(blocked, t)).length).toBeGreaterThan(0);
     expect(blocked.has(`${HOME_DOOR},${HOME_ROWS - 1}`)).toBe(false);
+  });
+
+  test('the first way down says what the cellar is, in one short line that states nothing of the past', () => {
+    expect(CELLAR_LINE).toBe('The cellar under it is yours to sleep in.');
+    expect(CELLAR_LINE.length).toBeLessThanOrEqual(80);
   });
 
   test('a home without a bed has no stairs and no cellar bed', () => {

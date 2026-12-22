@@ -25,10 +25,13 @@ export const SHELF = { name: 'shelf', cx: 72, bottom: 64, tile: [4, 3] as readon
 export const BARREL = { name: 'pear_barrel', cx: 104, bottom: 112, tile: [6, 6] as readonly [number, number] };
 
 /** The stairs down to the cellar a home's `bed` gives: on the left wall, faced from the floor tile beside them. */
-export const STAIRS = { tile: [0, 6] as readonly [number, number] };
+export const STAIRS = { prop: 'maru_stairs', tile: [0, 6] as readonly [number, number] };
 
 /** The cellar's bed: two tiles wide on the first floor row, in line with the runner, faced from the row below. */
 export const BED = { prop: 'maru_bed', x: 32, bottom: 64, tiles: [[2, 3], [3, 3]] as ReadonlyArray<readonly [number, number]> };
+
+/** What the cellar is, said once on the first way down in a page's life (no stored value: a reload says it again), in the character's voice. */
+export const CELLAR_LINE = 'The cellar under it is yours to sleep in.';
 
 /** Where the player stands when they come up the cellar stairs: the floor tile beside them. */
 export const STAIRS_TOP: readonly [number, number] = [1, 6];

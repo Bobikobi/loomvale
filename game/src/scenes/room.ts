@@ -16,7 +16,7 @@ import { app } from '../app';
 import { sound } from '../audio';
 import { uiOriginals } from '../cast-scale-ui';
 import { FOOD_PROPS, HOME_PROPS, NATIVE, nativeEntries } from '../room-native';
-import { BARREL, BED, DESK, HOME_BACK_ROWS, HOME_COLS, HOME_DOOR, HOME_ROWS, type HomeFace, SHELF, STAIRS_TOP, WALL_PIECE, homeBlocked, homeFaces } from '../room-home';
+import { BARREL, BED, DESK, HOME_BACK_ROWS, HOME_COLS, HOME_DOOR, HOME_ROWS, type HomeFace, SHELF, STAIRS, STAIRS_TOP, CELLAR_LINE, WALL_PIECE, homeBlocked, homeFaces } from '../room-home';
 import { RICH, T } from '../config';
 import { adopt, densityOf, footOrigin, kitImage, kitSprite, retex } from '../kitart';
 import { ART_PX, Walker, agrees, facing8For, facingFor, type Facing8 } from '../walking';
@@ -86,6 +86,9 @@ export interface RoomData {
   /** the player has just come up the cellar stairs: they stand beside them, not at the door */
   up?: boolean;
 }
+
+/** The homes whose cellar line was said in this page's life. */
+const CELLAR_TOLD = new Set<string>();
 
 export class RoomScene extends Phaser.Scene {
   private b!: Bundle;
@@ -198,6 +201,11 @@ export class RoomScene extends Phaser.Scene {
     });
     this.fit();
     if (RICH.light) this.cameras.main.fadeIn(260, 27, 26, 46);
+    // the first way down says what the cellar is, in the character's voice
+    if (this.cellar && !CELLAR_TOLD.has(this.npcId)) {
+      CELLAR_TOLD.add(this.npcId);
+      this.time.delayedCall(450, () => app.ui.note(CELLAR_LINE, npc.name));
+    }
     this.ready = true;
   }
 
@@ -281,6 +289,8 @@ export class RoomScene extends Phaser.Scene {
     }
     if ([...this.faces.values()].some((f) => f.act.kind === 'note')) this.at('props/maru_map', WALL_PIECE.x, WALL_PIECE.y, 2);
     // the cottage's own furniture, from the existing kit (the shelf and the barrel stand on the floor); every body the room blocks is named in room-home.ts, one list the test reads too
+    // the stairs down to the cellar, a hole in the floor on the left wall, only where the home has a bed
+    if ([...this.faces.values()].some((f) => f.act.kind === 'stairs')) this.at(`props/${STAIRS.prop}`, STAIRS.tile[0] * T, (STAIRS.tile[1] + 1) * T - 16, 1.1);
     this.stand(`props/${SHELF.name}`, SHELF.cx, SHELF.bottom);
     this.stand(`props/${BARREL.name}`, BARREL.cx, BARREL.bottom);
     for (const k of homeBlocked(this.b, this.npcId)) this.solid.add(k);
