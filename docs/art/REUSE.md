@@ -90,7 +90,7 @@ store, `Bobikobi/GAME-art-drafts` (private, releases only) with its index
   before `art:drafts verify` shows its reusable drafts in the store.
   `pnpm art:stray` lists every art file under a registered worktree's `.scratch`,
   `assets/gen` or run folder whose hash is not in the index (exit 1 when any, 0 when
-  none), and `pnpm check` prints its count as a `!` line. Build output (`dist*`, `*-dist`) and captures
+  none). `pnpm check` looks only in the worktree it runs in and prints that count as a `!` line. Build output (`dist*`, `*-dist`) and captures
   (`e2e*`, `shots*`, and those taken for a pick or a review: `refs`, `ref-*`,
   `stills*`, `owner-*`, `*-pick`) are regenerable and are not listed.
 
