@@ -931,6 +931,11 @@ export class WorldScene extends Phaser.Scene {
     this.makeFx();
     yield;
     this.effects = new EffectLayer(this, { fx: DEPTH.fx, water: DEPTH.fx - 1 }, T);
+    if (app.painted) this.effects.softLight = (foot) => {
+      const key = madeLight(this);
+      // the span is the disc's at the doubled size a thing just made is given
+      return key ? { key, scale: MADE_LIGHT_SPAN / 2 / this.textures.get(key).getSourceImage().width, depth: this.overBodies(foot) } : undefined;
+    };
     yield;
     const read = this.b.params.light?.read;
     // the lamps are listed again with the land's props (addLamp), so a scene built again on this instance does not hold them twice
@@ -6484,9 +6489,7 @@ export class WorldScene extends Phaser.Scene {
 
   /** A soft light on the thing just made: it rises, holds and fades within `SUCCESS_LIGHT_MS`, then is gone (the layer's `light`). `foot` is the thing's lowest edge. */
   private successLight(x: number, y: number, foot: number): void {
-    const soft = app.painted ? madeLight(this) : undefined;
-    if (soft) this.effects.light(x, y, MADE_LIGHT_SPAN / this.textures.get(soft).getSourceImage().width, soft)?.setDepth(this.overBodies(foot));
-    else this.effects.light(x, y, 2);
+    this.effects.light(x, y, 2, foot);
   }
 
   /** A little lift of every new item over the player's head, and a cloud when something is built. */

@@ -73,6 +73,8 @@ export class EffectLayer {
    * emitters are 16 px air and stay cut. False when it could not, and nothing is thrown.
    */
   thrower?: (texture: BurstTexture, style: BurstStyle, x: number, y: number, ground: number, n: number) => boolean;
+  /** Set by a painted land: the smooth light it lays in place of the stepped `fx-glow` (hidden there), its scale for one of that disc's, and its depth over what has its foot at `foot`. */
+  softLight?: (foot: number) => { key: string; scale: number; depth: number } | undefined;
   /** every moment played, oldest first, with the parts it could lay (for a test and the e2e); cleared with the layer */
   readonly played: { id: MomentId; at: number; parts: Part['fx'][] }[] = [];
 
@@ -176,10 +178,12 @@ export class EffectLayer {
     }
   }
 
-  /** The soft light on a thing just made or a body that rose: it rises, holds and fades within `SUCCESS_LIGHT_MS`, then is gone. */
-  light(x: number, y: number, scale = 2, key = 'fx-glow'): Phaser.GameObjects.Image | undefined {
+  /** The soft light on a thing just made or a body that rose: it rises, holds and fades within `SUCCESS_LIGHT_MS`, then is gone. `foot` is the lowest edge of what it lies on. */
+  light(x: number, y: number, scale: number, foot: number): Phaser.GameObjects.Image | undefined {
+    const soft = this.softLight?.(foot);
+    const key = soft?.key ?? 'fx-glow';
     if (!this.scene.textures.exists(key)) return undefined;
-    const img = this.scene.add.image(x, y, key).setBlendMode(Phaser.BlendModes.ADD).setDepth(this.depth).setAlpha(0).setScale(scale);
+    const img = this.scene.add.image(x, y, key).setBlendMode(Phaser.BlendModes.ADD).setDepth(soft?.depth ?? this.depth).setAlpha(0).setScale(scale * (soft?.scale ?? 1));
     this.scene.tweens.chain({
       targets: img,
       tweens: [
@@ -245,7 +249,7 @@ export class EffectLayer {
         this.ring(spot.x, spot.y, now);
         laid.push('ring');
       } else if (part.fx === 'light') {
-        if (this.light(spot.x, spot.y - part.up, part.scale)) laid.push('light');
+        if (this.light(spot.x, spot.y - part.up, part.scale, spot.y)) laid.push('light');
       } else if (spot.body) {
         this.flash(spot.body, part.ms, now);
         laid.push('flash');

@@ -37,7 +37,8 @@ describe('an effect a painted land shows', () => {
     const body = (from: string): string => world.slice(world.indexOf(from), world.indexOf('\n  }\n', world.indexOf(from)));
     expect(body('private fightEffects(')).toContain('if (app.painted) glowsInPainted(');
     expect(body('private dustAt(')).toContain('if (app.painted) litInPainted(');
-    expect(body('private successLight(')).toContain('app.painted ? madeLight(this)');
+    expect(world).toMatch(/if \(app\.painted\) this\.effects\.softLight = [\s\S]{0,60}madeLight\(this\)/);
+    expect(body('private successLight(')).toContain('this.effects.light(x, y, 2, foot)');
     expect(world).toContain('if (app.painted) litInPainted(dust)');
   });
   it('lies on the body as the painted land draws it: dust at the soles, a blow between the soles and the top of the head', () => {
