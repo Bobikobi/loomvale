@@ -3,7 +3,6 @@
  */
 import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
-import type { PNG } from 'pngjs';
 import { beforeAll, describe, expect, test } from 'vitest';
 
 import { assemble } from '../../tools/src/assemble';
@@ -69,7 +68,8 @@ describe('pnpm check holds a creator\'s light to the same rules', () => {
     const stale = emissiveMask(src);
     stale.data.fill(255, 0, 4);
     expect(maskProblem(src, stale, 'props/torch', true)).toContain('pnpm kit:emissive props/torch');
-    const dark = { width: src.width, height: src.height, data: Buffer.alloc(src.width * src.height * 4) } as PNG;
+    const dark = emissiveMask(src);
+    dark.data.fill(0);
     expect(maskProblem(dark, emissiveMask(dark), 'props/torch', true)).toContain('no pixel in the fire ramp');
   });
 

@@ -89,7 +89,7 @@ async function setup() {
   ui.worldReady();
   await Promise.resolve();
   const session = Session.fresh(bundle, 0);
-  const start = session.act({ t: 'start', race: 'core/elf' });
+  const start = session.act({ t: 'start', race: 'core/elf', name: '' });
   if (!start.ok) throw new Error(start.error);
   ui.begin(session);
 

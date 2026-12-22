@@ -56,7 +56,7 @@ describe('the sun-side edge', () => {
 
     let bestDot = -Infinity;
     let bestIdx = 0;
-    const offsets = [[-1,0],[1,0],[0,-1],[0,1],[-1,-1],[1,-1],[-1,1],[1,1]];
+    const offsets = [[-1,0],[1,0],[0,-1],[0,1],[-1,-1],[1,-1],[-1,1],[1,1]] as const;
     for (let i = 0; i < 8; i++) {
       const [ox, oy] = offsets[i]!;
       const len = Math.hypot(ox, oy);
@@ -76,7 +76,7 @@ describe('the sun-side edge', () => {
     const base = baseEdgeRgb(darkGround);
 
     // Find the most sun-facing copy
-    const offsets = [[-1,0],[1,0],[0,-1],[0,1],[-1,-1],[1,-1],[-1,1],[1,1]];
+    const offsets = [[-1,0],[1,0],[0,-1],[0,1],[-1,-1],[1,-1],[-1,1],[1,1]] as const;
     let bestDot = -Infinity, bestIdx = 0;
     for (let i = 0; i < 8; i++) {
       const [ox, oy] = offsets[i]!;
@@ -107,7 +107,7 @@ describe('the far-side edge', () => {
     const baseTint = packTint(baseEdgeRgb(ground));
 
     // Find the most shadow-facing copy (most negative dot product)
-    const offsets = [[-1,0],[1,0],[0,-1],[0,1],[-1,-1],[1,-1],[-1,1],[1,1]];
+    const offsets = [[-1,0],[1,0],[0,-1],[0,1],[-1,-1],[1,-1],[-1,1],[1,1]] as const;
     let worstDot = Infinity, worstIdx = 0;
     for (let i = 0; i < 8; i++) {
       const [ox, oy] = offsets[i]!;

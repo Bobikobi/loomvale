@@ -308,7 +308,7 @@ describe('after a diagonal walk an action hits the tile in front of the feet (me
     const id = Object.keys(b.instances).find((n) => {
       const inst = placedAt(b, n);
       const r = inst?.kind === 'resource' ? b.resources[inst.source] : undefined;
-      return r && r.level <= 1 && !r.tool && !r.hours && !r.unlock;
+      return r && r.level <= 1 && !r.tool && !r.hours;
     });
     if (!id) throw new Error('no plant a fresh forager can pick');
     const inst = placedAt(b, id)!;

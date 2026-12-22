@@ -10,7 +10,7 @@ import { join } from 'node:path';
 
 import { CONTENT_DIR } from '../../tools/src/load';
 import { readPng } from '../../tools/src/pngcache';
-import { type CasterLight, type SheetMaps, KNEE, bodiesInReach, casterKey, casterShadeHeight, casterSlots, coloursNear, coloursOf, coloursSteps, casterLut, casterTexel, coverCaster, glassTexel, glowTexel, warmerTexel, kneeTexel, liftTable, lightBody, lightCaster as lightRaw, rasterCaster, outOfReach, readyLights, rimOf, steadyCoverKey, steadyKeyFor, steadyLights, LYING_PIECES } from '../src/pool-casters';
+import { type CasterLight, type CasterView, type SheetMaps, KNEE, bodiesInReach, casterKey, casterShadeHeight, casterSlots, coloursNear, coloursOf, coloursSteps, casterLut, casterTexel, coverCaster, glassTexel, glowTexel, warmerTexel, kneeTexel, liftTable, lightBody, lightCaster as lightRaw, rasterCaster, outOfReach, readyLights, rimOf, steadyCoverKey, steadyKeyFor, steadyLights, LYING_PIECES } from '../src/pool-casters';
 import { CONTACT, type CasterRaster, type ContactShade, contactFeet, contactFoot, contactShade } from '../src/pool-casters';
 
 /** how many times laying a body's raster lighting it may take (the timing test below): 14 to 18 measured on 13.12 (lit 1.3 to 2.5 ms); the trial's every-box refill was about four times today's light, near 60 */
@@ -347,7 +347,7 @@ describe('a lit body keeps the light\'s colour past the core (#1204, the animals
 
 describe('a lit body keeps its texture while nothing it hangs on moves', () => {
   const view = { bx: 10.1, by: 20.1, bw: 12, bh: 8, cutX: 0, cutY: 0, cutW: 48, cutH: 32, flipX: false, footY: 28 };
-  const key = (v = view, frame = 'wolf#0#0', covers: { key: string }[] = []) => casterKey(frame, v, covers, 4, 0, 0);
+  const key = (v: CasterView = view, frame = 'wolf#0#0', covers: { key: string }[] = []) => casterKey(frame, v, covers, 4, 0, 0);
 
   test('the covers\' keys follow the place, each after a plus, in their order, and none adds nothing', () => {
     const bare = key();
@@ -387,7 +387,7 @@ describe('nothing in the pool passes white, flat or mapped, before the grade or 
   const base = [0.17315, 0.19546, 0.39625];
   const texel = (r: number, g: number, b: number) => (0xff000000 | (b << 16) | (g << 8) | r) >>> 0;
   const bytes = (t: number) => [t & 0xff, (t >>> 8) & 0xff, (t >>> 16) & 0xff] as const;
-  const shown = (t: number, c: readonly number[]) => bytes(t).map((b, i) => c[i]! * base[i]! * lift[b]!);
+  const shown = (t: number, c: ArrayLike<number>) => bytes(t).map((b, i) => c[i]! * base[i]! * lift[b]!);
   const pale = new Float32Array([0.95, 0.9, 0.85]);
   const fur = new Float32Array([0.47, 0.35, 0.21]);
   const evening = gradeAt((lightTables.worlds as unknown as Record<string, { rows: { minute: number }[] }>).river!.rows as never, 22 * 60);

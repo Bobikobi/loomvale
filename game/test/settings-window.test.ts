@@ -1,4 +1,5 @@
 import { readFileSync } from 'node:fs';
+import type Phaser from 'phaser';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { RICH } from '../src/config';
 import { startPerf } from '../src/perf';
@@ -6,21 +7,31 @@ import { SETTINGS_KEY, readSettings } from '../src/settings';
 import { SettingsApplier, applyDisplay, type Root } from '../src/settings-apply';
 import { settingsBody } from '../src/ui/settings-window';
 
-const mem = () => {
+function mem(): Storage & { store: Record<string, string> } {
   const store: Record<string, string> = {};
-  return { store, getItem: (k: string) => store[k] ?? null, setItem: (k: string, v: string) => void (store[k] = v), removeItem: (k: string) => void delete store[k] };
-};
+  return {
+    store,
+    get length() { return Object.keys(store).length; },
+    getItem: (k) => store[k] ?? null,
+    setItem: (k, v) => void (store[k] = v),
+    removeItem: (k) => void delete store[k],
+    clear: () => { for (const k of Object.keys(store)) delete store[k]; },
+    key: (i) => Object.keys(store)[i] ?? null,
+  };
+}
 
 /** A loop that answers like Phaser's: setFPSLimit(n) restarts it, and actualFps is the rate it then draws at, never above the screen's. */
 function fakeLoop(screenHz: number) {
   const loop = {
     fpsLimit: 0,
     actualFps: screenHz,
-    setFPSLimit(n: number) {
+    setFPSLimit(n: number): Phaser.Core.TimeStep {
       loop.fpsLimit = n;
       // Phaser smooths actualFps over a second of frames; the fake lands on the new rate after 1000 ms
       loop.settleAt = clock.now + 1000;
       loop.target = n === 0 ? screenHz : Math.min(n, screenHz);
+      // The settings applier does not use the chainable return value.
+      return loop as unknown as Phaser.Core.TimeStep;
     },
     settleAt: 0,
     target: screenHz,
@@ -35,7 +46,7 @@ function fakeLoop(screenHz: number) {
 
 function setup(storage = mem(), hz = 120) {
   const perf = startPerf('', storage);
-  perf.device = { tier: 'high', headless: false, phone: true, refreshHz: hz, p50: 3, p95: 4 };
+  perf.device = { tier: 'high', headless: false, phone: true, refreshHz: hz, p50: 3, p95: 4, gpuClass: 'mobile' };
   const { loop, advance, clock } = fakeLoop(hz);
   const root: Root = { dataset: {} };
   const apply = new SettingsApplier({ perf, game: { loop }, storage, root, richFromUrl: false });
