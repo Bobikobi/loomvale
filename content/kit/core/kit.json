@@ -729,6 +729,21 @@
         },
         "scale": 1.57
       },
+      "props/wolf_den": {
+        "file": "props/wolf_den.png",
+        "w": 80,
+        "h": 54,
+        "density": 4,
+        "ramps": [
+          "wood",
+          "stone"
+        ],
+        "source": {
+          "spec": "tools/kit-gen/wolf-den.json",
+          "manifest": "tools/kit-gen/wolf-den.manifest.jsonl:2"
+        },
+        "scale": 0.7
+      },
       "props/dig_spot": {
         "file": "props/dig_spot.png",
         "w": 32,
