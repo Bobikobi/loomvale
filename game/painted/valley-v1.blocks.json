@@ -110,6 +110,22 @@
       "pts": [[1527, 520], [1548, 520], [1560, 535], [1557, 558], [1530, 568]]
     },
     {
+      "id": "ruin-arch-w",
+      "kind": "pillar",
+      "height": 60,
+      "r": 8,
+      "why": "West pillar of the broken arch on its plinth (x1419-1441, y534-545). The way under the arch frees whole tiles, the pillars' own ground among them, so each pillar has its foot here.",
+      "pts": [[1429, 538], [1431, 538]]
+    },
+    {
+      "id": "ruin-arch-e",
+      "kind": "pillar",
+      "height": 60,
+      "r": 8,
+      "why": "East pillar of the broken arch (x1500-1527), standing behind the rubble: its foot row is where the drawn stone ends (y 533). The way between the two pillars stays open (x1441-1500).",
+      "pts": [[1510, 527], [1518, 527]]
+    },
+    {
       "id": "ruin-corner-se",
       "kind": "ruin wall",
       "height": 16,

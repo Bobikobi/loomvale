@@ -2380,7 +2380,7 @@ const Slot = Type.Object(
   { additionalProperties: false },
 );
 
-/** A slot of a whole map, which may name the tiles its dig spots stand on: they depend on the map's picture, so they live beside it and not in the treasure. */
+/** A slot of a whole map, which may name the tiles its nodes or dig spots stand on: they depend on the map's picture, so they live beside it and not in the resource or the treasure. */
 const MapSlot = Type.Object(
   {
     ...Slot.properties,
@@ -2388,7 +2388,7 @@ const MapSlot = Type.Object(
       Type.Array(Tile('A tile inside the slot, in map tiles.'), {
         minItems: 1,
         maxItems: 8,
-        description: "The tiles the slot's dig spots stand on, one for each of the treasure's `count`, in the order of their numbers: for a slot whose picture hides some of its ground. Left out, the spots are laid over the slot by themselves.",
+        description: "The tiles the slot's nodes to gather or dig spots stand on, one for each of the resource's or treasure's `count`, in the order of their numbers: for a slot whose picture hides some of its ground. Left out, they are laid over the slot by themselves.",
       }),
     ),
   },
