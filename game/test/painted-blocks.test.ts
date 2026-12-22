@@ -14,13 +14,13 @@ import { fileURLToPath } from 'node:url';
 
 import { describe, expect, test } from 'vitest';
 
-import { appearSlots } from '@game/kernel';
+import { appearSlots, makeWalkable, newState, step } from '@game/kernel';
 
 import { loadBundle } from '../../tools/test/helpers/world.js';
-import { type BlocksFile, BLOCK_RADIUS, blockFeet, chainOf } from '../src/painted-blocks';
+import { type BlocksFile, BLOCK_RADIUS, blockFeet, chainOf, clearedPieces, standingBlocks } from '../src/painted-blocks';
 import { walkableCell } from '../src/painted-link';
 import { LIGHT_STEP_MS } from '../src/route-run';
-import { ART_PX, FOOT_DRAWN, FOOT_RADIUS, type Disc, type Open, Walker, boxFree, nearestClearTile, trunkDiscsOf } from '../src/walking';
+import { ART_PX, FOOT_DRAWN, FOOT_RADIUS, type Disc, type Open, Walker, boxFree, canEnter, nearestClearTile, trunkDiscsOf } from '../src/walking';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const LAND = join(HERE, '..', 'public', 'painted', 'valley-v1');
@@ -33,6 +33,11 @@ const O = 1; // the game's one-tile ring: scene cell (cx, cy) is world tile (cx 
 const open: Open = (x, y) => walkableCell(scene.cells[y - O]?.[x - O]);
 const without = trunkDiscsOf(scene.feet, O, O);
 const withLines = trunkDiscsOf([...scene.feet, ...blockFeet(blocks)], O, O);
+/** the land once every place a line waits for is restored: those lines gone, and the restored slots' tiles open, as the kernel opens them */
+const UNTIL = blocks.lines.flatMap((l) => (l.until === undefined ? [] : [l.until]));
+const openedLines = trunkDiscsOf([...scene.feet, ...blockFeet(standingBlocks(blocks, UNTIL))], O, O);
+const openedSlots = map.slots.filter((s) => UNTIL.includes(s.id));
+const openedTiles: Open = (x, y, from) => open(x, y, from) || openedSlots.some((s) => x >= s.x && x < s.x + s.w && y >= s.y && y < s.y + s.h);
 const DIRS: readonly (readonly [number, number])[] = [[1, 0], [1, 1], [0, 1], [-1, 1], [-1, 0], [-1, -1], [0, -1], [1, -1]];
 const DT = 1000 / 60;
 type P = [number, number];
@@ -96,7 +101,8 @@ describe('a held direction never takes her feet across a line', () => {
     const segs = segments(line.pts as P[], line.closed);
     const crossed: string[] = [];
     let walks = 0;
-    for (const [a, b] of segs) {
+    // a line shut in by a heap that goes later is met only once it is gone
+    for (const [tiles, land] of [[open, withLines], [openedTiles, openedLines]] as const) if (walks === 0) for (const [a, b] of segs) {
       const len = Math.hypot(b[0] - a[0], b[1] - a[1]);
       const [nx, ny] = [-(b[1] - a[1]) / len, (b[0] - a[0]) / len];
       for (let t = 0; t <= len; t += Math.max(10, len / 4)) {
@@ -104,13 +110,13 @@ describe('a held direction never takes her feet across a line', () => {
         const offsets: P[] = len < 20 ? DIRS.flatMap(([dx, dy]) => [14, 30].map((o) => [(dx / Math.hypot(dx, dy)) * o, (dy / Math.hypot(dx, dy)) * o] as P)) : [-1, 1].flatMap((side) => {
           // one start a side, 20 px off the line; where 20 is not free ground (rock, another foot), 30 and then 14 are tried
           const at = (o: number): P => [a[0] + ((b[0] - a[0]) * t) / len + side * nx * o, a[1] + ((b[1] - a[1]) * t) / len + side * ny * o];
-          const o = [20, 30, 14].find((q) => boxFree(...bodyAt(...at(q)), open, withLines));
+          const o = [20, 30, 14].find((q) => boxFree(...bodyAt(...at(q)), tiles, land));
           return o === undefined ? [] : [[side * nx * o, side * ny * o] as P];
         });
         for (const [ox, oy] of offsets) {
           const start: P = [a[0] + ((b[0] - a[0]) * t) / len + ox, a[1] + ((b[1] - a[1]) * t) / len + oy];
           const [bx, by] = bodyAt(start[0], start[1]);
-          if (!boxFree(bx, by, open, withLines)) continue;
+          if (!boxFree(bx, by, tiles, land)) continue;
           for (const dir of DIRS) {
             walks++;
             const w = new Walker();
@@ -120,7 +126,7 @@ describe('a held direction never takes her feet across a line', () => {
             let hit = false;
             let still = 0;
             for (let f = 0; f < 60 && !hit && still < 8; f++) {
-              w.frame(dir, DT, LIGHT_STEP_MS, open, withLines);
+              w.frame(dir, DT, LIGHT_STEP_MS, tiles, land);
               const now = feetOf(w);
               hit = segs.some(([c, d]) => cross(prev, now, c, d));
               // a body held against the line stands still: nothing more can happen in this walk
@@ -469,5 +475,52 @@ describe('what the walk tests left unjudged', () => {
       if (ring) shut.push(`${id} at ${n.x},${n.y} in ${ring.id}`);
     }
     expect(shut).toEqual([]);
+  });
+});
+
+describe('the rubble before the broken arch goes when the arch way opens', () => {
+  const ARCH = 'core/arch-way';
+  const bundle = loadBundle();
+  const walkable = makeWalkable(bundle, true);
+  /** The game's own rule for a tile (walking.ts canEnter), with these places restored. */
+  const enter = (restored: string[]): Open => {
+    const started = step(bundle, newState(bundle, 6), { t: 'start', starter: 'core/forager', name: 'Tess' }, 0);
+    if (!started.ok) throw new Error(started.error);
+    const s = { tick: 0, pos: [23, 11], state: { ...started.state, player: { ...started.state.player, restored } } } as unknown as Parameters<typeof canEnter>[3];
+    return (x, y, from) => canEnter(bundle, walkable, new Map(), s, x, y, from, true);
+  };
+  const lines = (restored: string[]): Disc[] => trunkDiscsOf([...scene.feet, ...blockFeet(standingBlocks(blocks, restored))], O, O);
+  /** Up from the middle of tile 23,11 for 4 s: the row her body ends in. */
+  const up = (tiles: string[], line: string[], tx = 23): number => {
+    const w = new Walker();
+    w.x = (tx + 0.5) * ART_PX;
+    w.y = 11.5 * ART_PX;
+    for (let f = 0; f < 240; f++) w.frame([0, -1], DT, LIGHT_STEP_MS, enter(tiles), lines(line));
+    return w.y / ART_PX;
+  };
+
+  test.each([23, 24])('up from %i,11: stopped while the way is shut, and through to the arch mouth once it is open', (tx) => {
+    expect(up([], [], tx)).toBeGreaterThan(11);
+    expect(up([ARCH], [ARCH], tx)).toBeLessThan(6.5);
+    // the fault: the kernel's tiles open and the drawn heap's line still there
+    expect(up([ARCH], [], tx)).toBeGreaterThan(9);
+  });
+
+  test('its line and its drawing go by the one restore, and the slab beside it stays', () => {
+    const pieces = (JSON.parse(readFileSync(join(HERE, '..', 'painted', 'valley-v1.pieces.json'), 'utf8')) as { pieces: Record<string, string> }).pieces;
+    for (const l of blocks.lines) {
+      if (l.until === undefined) expect(l.pieces, `${l.id} names pieces and never goes`).toBeUndefined();
+      else {
+        expect(bundle.restores[l.until], `${l.id} waits for ${l.until}`).toBeDefined();
+        // a new cut that lost the picture would leave the drawing standing in an open way
+        for (const id of l.pieces ?? []) expect(Object.values(pieces), `${l.id}: piece ${id}`).toContain(id);
+      }
+    }
+    expect(clearedPieces(blocks, [])).toEqual([]);
+    expect(clearedPieces(blocks, ['core/old-bridge'])).toEqual([]);
+    expect(standingBlocks(blocks, ['core/old-bridge'])).toBe(blocks);
+    expect(clearedPieces(blocks, [ARCH])).toHaveLength(1);
+    const left = standingBlocks(blocks, [ARCH])!.lines.map((l) => l.id);
+    expect(blocks.lines.map((l) => l.id).filter((id) => !left.includes(id))).toEqual(['ruin-heap-nw']);
   });
 });

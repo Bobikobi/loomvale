@@ -346,3 +346,21 @@ describe('the body facts', () => {
     }
   });
 });
+
+test('a bag with free cells names the thing it has no room for, and is full only with none free', () => {
+  const s = started('core/human');
+  const at = s.player.at;
+  s.player.ground = { [`${at[0]},${at[1]}`]: { 'core/log': 1 } };
+  while (placeRoom(b, s, 'core/log') > 0) s.player.bag['core/log'] = (s.player.bag['core/log'] ?? 0) + 1;
+  expect(bagUsed(b, s)).toBeLessThan(bagCapacity(b, s));
+  expect(step(b, s, { t: 'pickup', item: 'core/log', at }, 10)).toEqual({ ok: false, error: 'No room for the log.' });
+  // a person's thing keeps the name, a kind of thing takes "the"
+  for (const [name, said] of [["Maru's coin", "Maru's coin"], ["Wayfarer's scarf", "the wayfarer's scarf"]] as const) {
+    const named = structuredClone(b);
+    named.items['core/log']!.name = name;
+    expect(step(named, s, { t: 'pickup', item: 'core/log', at }, 10)).toEqual({ ok: false, error: `No room for ${said}.` });
+  }
+  s.player.bag['core/berry'] = placeRoom(b, s, 'core/berry');
+  expect(bagUsed(b, s)).toBe(bagCapacity(b, s));
+  expect(step(b, s, { t: 'pickup', item: 'core/log', at }, 10)).toEqual({ ok: false, error: 'Your bag is full.' });
+});

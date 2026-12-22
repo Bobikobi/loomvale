@@ -99,7 +99,14 @@ export const SHADOW = { contact: 0.45, ink: 0x1b1a2e } as const;
  * "almost no cast shadow at the contact"): on a painted land the ground's lip and the seam under it are its contact
  * (painted-rests.ts), in the classic door its contact line.
  */
-export type Rest = 'standing' | 'lying' | 'embedded';
+export type Rest = 'standing' | 'lying' | 'embedded' | 'round';
+
+/**
+ * A round thing that sits on its ground (a boulder, a loose stone): its foot is a curve, not one row. Each column casts from its own lowest solid pixel, up to `base` of the thing's height
+ * over the lowest one (a side that bulges out higher than that hangs over the ground), so the shade follows the foot with no straight side. `seam`: the dark the thing presses into the
+ * ground along that foot, on the viewer's side too, as a share of its height (a stone of 33 art px: 3 rows, the first at the contact's strength and the rest a band softer).
+ */
+export const ROUND = { base: 0.4, seam: 0.09 } as const;
 
 /**
  * A shadow's strength and blur follow the height of what casts it (L15, the owner 07.12 19:5x): darkest and sharpest at
@@ -431,6 +438,7 @@ export function shadowOf(mask: Mask, sun: Sun, rest: Rest = 'standing'): Shadow 
   if (!sun.up || mask.feet < 0) return { spans: [], minX: 0, maxX: -1, height: 0, contact: [], base: mask.feet - mask.h, z: [] };
   if (rest === 'embedded') return { spans: [], minX: 0, maxX: -1, height: 0, contact: mask.rows[mask.feet] ?? [], base: mask.feet - mask.h, z: [] };
   if (rest === 'lying') return lyingShadowOf(mask, sun, FALLOFF.lie);
+  if (rest === 'round') return roundShadowOf(mask, sun);
   const spans: ShadowSpan[] = [];
   const zs: number[] = [];
   let minX = Number.POSITIVE_INFINITY;
@@ -460,6 +468,51 @@ export function shadowOf(mask: Mask, sun: Sun, rest: Rest = 'standing'): Shadow 
     }
   }
   return { spans, minX: spans.length > 0 ? minX : 0, maxX, height, contact: mask.rows[mask.feet] ?? [], base: mask.feet - mask.h, z: zs };
+}
+
+/** The shadow of a round thing (ROUND): a standing thing's, thrown from each column's own foot, with the seam along the foot. A soft sun (a night pool's) leaves the contact and the seam to the pool, as for a standing thing. */
+function roundShadowOf(mask: Mask, sun: Sun): Shadow {
+  const bottom = new Int32Array(mask.w).fill(-1);
+  for (let y = mask.top; y <= mask.feet; y++) for (const [a, b] of mask.rows[y] ?? []) for (let x = a; x <= b; x++) bottom[x] = y;
+  const tall = mask.feet - mask.top + 1;
+  const line = mask.feet - Math.round(tall * ROUND.base);
+  const foot = bottom.map((v) => Math.max(v, line));
+  const thick = Math.max(0, Math.round(sun.thick ?? 0));
+  const k0 = -(thick >> 1);
+  const k1 = k0 + Math.max(1, thick) - 1;
+  const soft = sun.soft === true;
+  const spans: ShadowSpan[] = [];
+  const zs: number[] = [];
+  let minX = Number.POSITIVE_INFINITY;
+  let maxX = Number.NEGATIVE_INFINITY;
+  let height = 0;
+  const lay = (x: number, y: number, w: number, z: number): void => {
+    spans.push({ x, y, w });
+    zs.push(z);
+    minX = Math.min(minX, x);
+    maxX = Math.max(maxX, x + w - 1);
+    height = Math.max(height, y + 1);
+  };
+  for (let y = mask.top; y <= mask.feet; y++) {
+    for (const [a, b] of mask.rows[y] ?? []) {
+      let x = a;
+      while (x <= b) {
+        const start = x;
+        const f = foot[start]!;
+        while (x <= b && foot[x] === f) x++;
+        const z = f - y;
+        if (soft && z <= FALLOFF.bands[0].to) continue;
+        for (let k = k0; k <= k1; k++) lay(start + roundHalf(z * sun.sx), f - mask.feet + roundHalf(z * sun.sy) + k, x - start, soft ? z + FALLOFF.bands[1].to : z);
+      }
+    }
+  }
+  const seam = soft ? 0 : Math.round(tall * ROUND.seam);
+  for (let x = 0; x < mask.w; x++) {
+    const f = bottom[x]!;
+    if (f < line) continue;
+    for (let k = 1; k <= seam; k++) lay(x, f - mask.feet + k, 1, k === 1 ? 0 : FALLOFF.bands[0].to + 1);
+  }
+  return { spans, minX: spans.length > 0 ? minX : 0, maxX: spans.length > 0 ? maxX : -1, height, contact: mask.rows[mask.feet] ?? [], base: mask.feet - mask.h, z: zs };
 }
 
 /**

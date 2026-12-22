@@ -1,9 +1,9 @@
 {
   "generated_by": "pnpm valley:inventory",
-  "summary": "771 rows (711 with art, 60 n/a): 1 16px, 305 rich, 302 drawn clip, 103 code-drawn, 0 missing",
+  "summary": "772 rows (712 with art, 60 n/a): 1 16px, 306 rich, 302 drawn clip, 103 code-drawn, 0 missing",
   "counts": {
     "16px": 1,
-    "rich": 305,
+    "rich": 306,
     "drawn clip": 302,
     "code-drawn": 103,
     "missing": 0,
@@ -116,7 +116,7 @@
     },
     "prop": {
       "16px": 0,
-      "rich": 58,
+      "rich": 59,
       "drawn clip": 3,
       "code-drawn": 0,
       "missing": 0,
@@ -2552,7 +2552,7 @@
     {
       "id": "core/ruins-hall#0",
       "kind": "dig spot",
-      "where": "26,16",
+      "where": "27,16",
       "state": "rich",
       "frames": null,
       "note": "dug with trowel; core/base-kit:props/dig_spot",
@@ -2562,7 +2562,7 @@
     {
       "id": "core/ruins-hall#1",
       "kind": "dig spot",
-      "where": "24,16",
+      "where": "25,14",
       "state": "rich",
       "frames": null,
       "note": "dug with trowel; core/base-kit:props/dig_spot",
@@ -2582,7 +2582,7 @@
     {
       "id": "core/ruins-hall#3",
       "kind": "dig spot",
-      "where": "25,15",
+      "where": "27,17",
       "state": "rich",
       "frames": null,
       "note": "dug with trowel; core/base-kit:props/dig_spot",
@@ -2592,7 +2592,7 @@
     {
       "id": "core/ruins-hall#4",
       "kind": "dig spot",
-      "where": "27,15",
+      "where": "27,14",
       "state": "rich",
       "frames": null,
       "note": "dug with trowel; core/base-kit:props/dig_spot",
@@ -2602,7 +2602,7 @@
     {
       "id": "core/ruins-hall#5",
       "kind": "dig spot",
-      "where": "25,17",
+      "where": "28,14",
       "state": "rich",
       "frames": null,
       "note": "dug with trowel; core/base-kit:props/dig_spot",
@@ -2622,7 +2622,7 @@
     {
       "id": "core/slid-trowel#0",
       "kind": "dig spot",
-      "where": "4,14",
+      "where": "5,14",
       "state": "rich",
       "frames": null,
       "note": "found by hand; core/base-kit:items/trowel",
@@ -6465,9 +6465,9 @@
       "where": "22,11",
       "state": "rich",
       "frames": null,
-      "note": "core/base-kit:props/lantern_post",
+      "note": "core/base-kit:props/lantern_post_stone_b",
       "source": "content/core/map.json",
-      "sheet": "content/kit/core/props/lantern_post.png"
+      "sheet": "content/kit/core/props/lantern_post_stone_b.png"
     },
     {
       "id": "core/arch-bowl-west",
@@ -6475,9 +6475,9 @@
       "where": "20,11",
       "state": "rich",
       "frames": null,
-      "note": "core/base-kit:props/lantern_post",
+      "note": "core/base-kit:props/lantern_post_stone",
       "source": "content/core/map.json",
-      "sheet": "content/kit/core/props/lantern_post.png"
+      "sheet": "content/kit/core/props/lantern_post_stone.png"
     },
     {
       "id": "core/arch-stone",
@@ -6512,7 +6512,7 @@
     {
       "id": "core/camp-wolf",
       "kind": "prop",
-      "where": "31,3",
+      "where": "14,16",
       "state": "drawn clip",
       "frames": 13,
       "note": "hazard predator; core/base-kit:props/hazard_wolf; drawn from 7 sheets of core/wolf, this still is the fallback",
@@ -6565,9 +6565,9 @@
       "where": "29,14",
       "state": "rich",
       "frames": null,
-      "note": "note; core/base-kit:props/lantern_post",
+      "note": "note; core/base-kit:props/lantern_post_stone_c",
       "source": "content/core/map.json",
-      "sheet": "content/kit/core/props/lantern_post.png"
+      "sheet": "content/kit/core/props/lantern_post_stone_c.png"
     },
     {
       "id": "core/hollow-log",
@@ -6612,7 +6612,7 @@
     {
       "id": "core/ruins-wolf",
       "kind": "prop",
-      "where": "21,12",
+      "where": "26,23",
       "state": "drawn clip",
       "frames": 13,
       "note": "hazard predator; core/base-kit:props/hazard_wolf; drawn from 7 sheets of core/wolf, this still is the fallback",
@@ -6630,6 +6630,16 @@
       "sheet": "content/kit/core/props/broken_statue.png"
     },
     {
+      "id": "core/town-fire",
+      "kind": "prop",
+      "where": "17,3",
+      "state": "rich",
+      "frames": null,
+      "note": "fire; core/base-kit:props/town_fire_low_cold",
+      "source": "content/core/map.json",
+      "sheet": "content/kit/core/props/town_fire_low_cold.png"
+    },
+    {
       "id": "core/town-lantern",
       "kind": "prop",
       "where": "21,4",
@@ -6642,7 +6652,7 @@
     {
       "id": "core/town-sign",
       "kind": "prop",
-      "where": "23,4",
+      "where": "25,4",
       "state": "rich",
       "frames": null,
       "note": "sign; core/base-kit:props/sign_town",
@@ -6652,7 +6662,7 @@
     {
       "id": "core/town-sign-board",
       "kind": "prop",
-      "where": "23,4",
+      "where": "25,4",
       "state": "rich",
       "frames": null,
       "note": "core/base-kit:props/sign_town_board",
@@ -6970,9 +6980,9 @@
       "sheet": "content/kit/core/props/dead_tree.png"
     },
     {
-      "id": "props/dead_tree@27,3",
+      "id": "props/dead_tree@26,5",
       "kind": "prop",
-      "where": "27,3",
+      "where": "26,5",
       "state": "rich",
       "frames": null,
       "note": "core/base-kit:props/dead_tree",

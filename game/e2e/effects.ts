@@ -11,6 +11,7 @@
  * - the moments (VALLEY_EFFECTS.md): the real jump's takeoff kicks up its ground, and each event that starts a moment (a stone lifted,
  *   set down, pushed; food; a broken tool; a level; a quest done; a fire out; a safe place; a hurt; a dodge, a guard, a foe's fall)
  *   lays the parts its spot can take, one line each;
+ * - on a painted land every kind of bit a moment throws is drawn by the painted air (painted-bursts.ts);
  * - nothing is left playing at the end, and no console error was raised by any of it.
  *
  * The events of the hit and the bite are the kernel's own shapes, told to the session the way its fight tells them (the fight itself
@@ -238,6 +239,9 @@ async function main(): Promise<void> {
       ['eat', `{ e: 'eat', item: 'core/berries', hp: 90 }`, ['burst']],
       ['tool-broke', `{ e: 'tool_broke', item: 'core/axe' }`, ['burst', 'burst']],
       ['level', `{ e: 'level', profession: 'core/woodcutting', level: 2 }`, ['light', 'burst', 'burst']],
+      ['node-learned', `{ e: 'node', node: 'core/a', cost: 1 }`, ['burst', 'burst']],
+      ['point-placed', `{ e: 'attr', attr: 'might', value: 1 }`, ['burst']],
+      ['dress-true', `{ e: 'dress', kind: 'core/hare', grade: 3, goods: [], left: 0 }`, ['burst', 'burst']],
       ['quest-done', `{ e: 'quest', quest: 'core/first-fire', state: 'done' }`, ['light', 'burst']],
       ['safe', `{ e: 'safe', id: 'core/bank-wolf', bitten: false }`, ['light']],
       ['hurt', `{ e: 'hurt', by: 'thorns', hp: 90 }`, ['flash']],
@@ -266,6 +270,21 @@ async function main(): Promise<void> {
       if (!m || m.parts.join(',') !== 'burst') throw new Error(`the fire out laid ${m?.parts.join(',') ?? 'no moment'}, not its smoke`);
       console.log(`effects: fire-out laid ${m.parts.join(', ')} on ${HEARTH}`);
       await page.eval(`(() => { window.__game.session.state.player.own = null; window.__game.world.refresh(); })()`);
+    }
+    // on a painted land the layer's own bits are hidden, so what a player sees is the painted air's: each kind is thrown and must show (`pnpm e2e:local`; CI plays the pixel ground)
+    if (await page.eval<boolean>(`!!window.__painted`)) {
+      const BITS: [string, string, string?][] = [
+        ['fx-puff', 'fx-air-puff'], ['fx-dust', 'fx-air-rock-dust'], ['fx-leaf', 'fx-air-blade'], ['fx-grit', 'fx-air-stone-chip'], ['fx-chip', 'fx-air-splinter'], ['fx-dirt', 'fx-air-clod'],
+        ['fx-spark', 'fx-air-spark'], ['fx-drop', 'fx-air-drop'], ['fx-mote', 'fx-air-lift'], ['fx-smoke', 'fx-air-smoke'],
+        // the looks another flight has: what the ground gives under a step, and the dust of a thing set down
+        ['fx-leaf', 'fx-air-leaf', 'step'], ['fx-grit', 'fx-air-grit', 'step'], ['fx-dust', 'fx-air-stone-dust', 'ground'],
+      ];
+      for (const [bits, drawn, style = 'fan'] of BITS) {
+        const thrown = await page.eval<boolean>(`(() => { const w = window.__game.world; return w.effects.burst('${bits}', w.player.x + 12, w.player.y - 8, 4, '${style}'); })()`);
+        if (!thrown) throw new Error(`a painted land threw no ${bits} (${style})`);
+        await page.waitFor(`window.__game.world.children.list.filter((o) => o.texture && o.texture.key === '${drawn}' && o.visible && o.alpha > 0 && Math.hypot(o.x - window.__game.world.player.x, o.y - window.__game.world.player.y) < 32).length > 0`, `the painted ${bits} (${style}) to show`, 2000);
+      }
+      console.log(`effects: a painted land draws ${BITS.length} kinds of thrown bits`);
     }
     await page.waitFor(`window.__game.world.effects.showing.rings === 0 && window.__game.world.effects.showing.flashes === 0`, 'every ring and flash to clear', 4000);
 
