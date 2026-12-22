@@ -290,5 +290,50 @@
       "fit_permille": 1000
     },
     "note": "984 ms against 990 today"
+  },
+  "human_hit-back": {
+    "frames": 12,
+    "density": 4,
+    "clip": {
+      "view": "back",
+      "verb": "hit",
+      "frame_ms": 82,
+      "anchor": [
+        64,
+        121
+      ],
+      "fit_permille": 1000
+    },
+    "note": "984 ms against 990 today"
+  },
+  "human_push-front": {
+    "frames": 9,
+    "density": 4,
+    "clip": {
+      "view": "front",
+      "verb": "push",
+      "frame_ms": 78,
+      "anchor": [
+        64,
+        121
+      ],
+      "fit_permille": 1000
+    },
+    "note": "702 ms against 702 today"
+  },
+  "human_throw-front": {
+    "frames": 9,
+    "density": 4,
+    "clip": {
+      "view": "front",
+      "verb": "throw",
+      "frame_ms": 78,
+      "anchor": [
+        64,
+        121
+      ],
+      "fit_permille": 1000
+    },
+    "note": "702 ms against 702 today"
   }
 }
