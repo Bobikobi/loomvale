@@ -149,6 +149,23 @@ describe('foot-hold: a sole seen from the front or the back', () => {
     expect(line(gait, front(5, 0))).toMatchObject({ pass: false, value: { slides_art_px: 24, poses_on_one_row: 5 } });
   });
 
+  test('a still foot is caught when its row flickers by a pixel, when it stands higher than the other one, and when the other foot touches it', () => {
+    const body: [number, number, number, number, Tone] = [50, 40, 28, 40, 'lit'];
+    const flicker = sheetOf(16, (n) => [body, [52, 80, 8, 39 + (n % 2), 'lit']]);
+    expect(soleOnItsRow(flicker)).toEqual({ poses: 16, passes: 16 });
+    const once = sheetOf(16, (n) => [body, [52, 80, 8, 39 + (n === 5 ? 1 : 0), 'lit']]);
+    expect(soleOnItsRow(once)).toEqual({ poses: 16, passes: 16 });
+    const higher = sheetOf(16, (n) => [body, [52, 80, 8, 37, 'lit'], ...(n === 5 ? [[68, 80, 8, 40, 'lit'] as [number, number, number, number, Tone]] : [])]);
+    expect(soleOnItsRow(higher)).toEqual({ poses: 16, passes: 16 });
+    const touched = sheetOf(16, (n) => (n < 5 ? [body, [52, 80, 8, 40, 'lit'], ...(n === 2 ? [[60, 80, 10, 40, 'lit'] as [number, number, number, number, Tone]] : [])] : [body]));
+    expect(soleOnItsRow(touched)).toEqual({ poses: 5, passes: 4 });
+  });
+
+  test('two poses a pixel apart are a foot coming down, not a slide', () => {
+    const landing = sheetOf(16, (n) => [[50, 40, 28, 40, 'lit'], [52, 80, 8, [37, 39, 40, 30][n] ?? 20, 'lit']]);
+    expect(soleOnItsRow(landing)).toEqual({ poses: 2, passes: 0 });
+  });
+
   test('a sole that never leaves its row slides the whole cycle', () => {
     const still = sheetOf(4, () => [[50, 40, 28, 40, 'lit'], [52, 80, 8, 40, 'lit']]);
     expect(soleOnItsRow(still)).toEqual({ poses: 4, passes: 4 });

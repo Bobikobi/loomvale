@@ -1,6 +1,6 @@
 /**
  * The lines `pnpm clip:gate` reads from the frames themselves: `step-slip`, how far a planted foot moves over the ground while it stands, and `sheet-shadow`, a video's
- * drop shadow left under the drawn feet. Seen from the front or the back the cells alone give `foot-hold`, how far the ground passes under a sole that stays where it is. Inputs: the cells of the gait seen from the side (`--sheet`, one row of cells; `--cell-width` when they are not square) and the log of a 60 frames a second take of the built game (`--steps`).
+ * drop shadow left under the drawn feet. Seen from the front or the back the cells alone give `foot-hold`, how far the ground passes under a sole that stays where it is. Inputs: the cells of the gait in the clip's own view (`--sheet`, one row of cells; `--cell-width` when they are not square) and, for `step-slip`, the log of a 60 frames a second take of the built game (`--steps`).
  *
  * Why a share of the step: a drift speed asks how fast the foot's ground place moves between the first and last frame of a stance. While one picture is held the
  * place moves with the body, so a stance cut inside a held picture reads the body's own speed (1.0), planted or not. The distance the foot moves over a whole stance does not depend on
@@ -21,7 +21,7 @@ import type { Check } from './clip-gate.js';
 
 /** The most the drawing may slide a planted foot over the ground in one stance, art px, the worst foot (the ruling of 2026-12-23; until then the whole slip was held to 0.1 of a step). */
 export const STEP_SLID_MAX_ART_PX = 1;
-/** The most ground that may pass under a sole that stays on its row, art px, front and back views: the rows of a cell are 0.75 art px, so a pose drawn a row or two off is not a slide. */
+/** The most ground that may pass under a sole that stays on its row, art px, front and back views: less than a pose of any gait covers, so a sole may keep its row for one pose only. */
 export const FOOT_HOLD_MAX_ART_PX = 2;
 /** The gaits with a float: a foot need not stay down for the whole step, so it can hold the ground in every view. The others keep a foot down all the time. */
 const FLOATS: readonly string[] = ['figure-walk', 'figure-run'];
@@ -111,51 +111,66 @@ export function readCells(png: PNG, size = png.height): Cell[] {
   return cells;
 }
 
-/** The rows of a drawn figure's lowest part that are its sole, and how near across the cell two soles of poses in a row are one foot, both in pixels of a 128 px cell. */
-const SOLE = { rows: 3, same: 4 } as const;
+/** Front and back views, in pixels of a 128 px cell: how far above the cycle's lowest row a foot still counts as near the ground, the rows of its lowest part that are its sole, and how far a sole that keeps its row may move up or down. */
+const SOLE = { near: 4, rows: 3, still: 1 } as const;
+/** A sole in one picture: its lowest row, and its first and last column. */
+interface Sole { row: number; from: number; to: number }
 
 /**
- * Front and back views: the most poses in a row that one sole stays on the lowest row of the cycle (all of them when it never leaves it). The body moves up or down the screen there, so a foot that
- * holds the ground changes its row by the ground a pose covers; one that keeps its row slides with the body. A foot that rises by a part of that ground is not caught: it left the row.
+ * Front and back views: the most poses in a row that one sole keeps its row, and the poses whose ground passes under it meanwhile (all of them when it never leaves). The body moves up or down the
+ * screen there, so a foot that holds the ground changes its row by the ground a pose covers; one that keeps its row slides with the body. A sole keeps its row within one pixel; two poses a pixel
+ * apart are no slide, a foot comes down that way in its last pose before it lands. A foot that rises by a part of the ground is not caught: it left the row.
  */
 export function soleOnItsRow(png: PNG, size = png.height): { poses: number; passes: number } {
   const count = png.width / size;
   if (!Number.isInteger(count) || count < 1) throw new Error(`the sheet is ${png.width} x ${png.height}: one row of cells ${size} px wide is wanted (--cell-width)`);
   const k = png.height / 128;
+  const still = Math.max(1, Math.round(SOLE.still * k));
   const opaque = (n: number, x: number, y: number): boolean => png.data[(y * png.width + n * size + x) * 4 + 3]! > ALPHA;
-  const xs = Array.from({ length: size }, (_, x) => x);
-  const lows = Array.from({ length: count }, (_, n) => {
+  /** the lowest drawn row of each column, -1 for an empty one */
+  const lows = Array.from({ length: count }, (_, n) => Array.from({ length: size }, (_v, x) => {
     let y = png.height - 1;
-    while (y >= 0 && !xs.some((x) => opaque(n, x, y))) y--;
+    while (y >= 0 && !opaque(n, x, y)) y--;
     return y;
-  });
-  const ground = Math.max(...lows);
+  }));
+  const ground = Math.max(...lows.flat());
   if (ground < 0) throw new Error('the sheet has no drawn pixel');
-  const soles = lows.map((low, n) => {
-    if (low !== ground) return [];
-    const runs: [number, number][] = [];
-    for (const x of xs) {
-      if (!Array.from({ length: Math.max(1, Math.round(SOLE.rows * k)) }, (_, up) => ground - up).some((y) => opaque(n, x, y))) continue;
-      const last = runs[runs.length - 1];
-      if (last && x - last[1] <= 2 * k) last[1] = x;
-      else runs.push([x, x]);
-    }
-    return runs.map(([a, b]) => (a + b) / 2);
+  const soles = lows.map((low): Sole[] => {
+    const feet: number[][] = [];
+    low.forEach((y, x) => {
+      if (y < ground - SOLE.near * k) return;
+      const last = feet[feet.length - 1];
+      if (last && last[last.length - 1] === x - 1) last.push(x);
+      else feet.push([x]);
+    });
+    return feet.map((xs) => {
+      const row = Math.max(...xs.map((x) => low[x]!));
+      const sole = xs.filter((x) => low[x]! > row - SOLE.rows * k);
+      return { row, from: sole[0]!, to: sole[sole.length - 1]! };
+    });
   });
-  let poses = 0;
-  for (let first = 0; first < count; first++) for (const from of soles[first]!) {
-    let here: number | undefined = from;
-    let n = 0;
-    while (here !== undefined && n < count) {
-      n++;
-      const at: number = here;
-      here = soles[(first + n) % count]!.filter((x) => Math.abs(x - at) <= SOLE.same * k).sort((a, b) => Math.abs(a - at) - Math.abs(b - at))[0];
+  /** columns two soles share, when they are at least half of the narrower one: the same foot, even when the other foot touches it */
+  const shared = (a: Sole, b: Sole): number => {
+    const both = Math.min(a.to, b.to) - Math.max(a.from, b.from) + 1;
+    return both * 2 >= Math.min(a.to - a.from, b.to - b.from) + 1 ? both : 0;
+  };
+  let best = { poses: 0, passes: 0 };
+  for (let first = 0; first < count; first++) for (const start of soles[first]!) {
+    const kept = [start];
+    let next: Sole | undefined = start;
+    while (kept.length <= count) {
+      const at: Sole = next;
+      const rows = kept.map((s) => s.row);
+      next = soles[(first + kept.length) % count]!.filter((s) => shared(at, s) > 0 && Math.max(...rows, s.row) - Math.min(...rows, s.row) <= still).sort((a, b) => shared(at, b) - shared(at, a))[0];
+      if (!next) break;
+      kept.push(next);
     }
     // still there after a whole cycle: the ground of every pose has passed under it, not of all but the first
-    if (n === count && here !== undefined) return { poses: count, passes: count };
-    poses = Math.max(poses, n);
+    if (kept.length > count) return { poses: count, passes: count };
+    const passes = kept.length === 2 && kept[0]!.row !== kept[1]!.row ? 0 : kept.length - 1;
+    if (passes > best.passes || (passes === best.passes && kept.length > best.poses)) best = { poses: kept.length, passes };
   }
-  return { poses, passes: Math.max(0, poses - 1) };
+  return best;
 }
 
 interface Row { take?: number; tex: string; frame: string | number; flip: boolean; x: number; dw: number; ox: number; bpx: number; bpy: number; speed: number; moving: boolean }

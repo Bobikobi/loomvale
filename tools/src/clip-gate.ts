@@ -153,7 +153,7 @@ export interface ClipMeta {
   facings?: number;
   heading_samples?: { heading_deg: number; facing_deg: number }[];
   compare?: string | MotionComparison;
-  /** Where the clip looks from: `front` or `back` (in place, slides by construction), or `side`. Absent keeps the strict bar. */
+  /** Where the clip looks from: `front` or `back` (the meta's foot numbers are printed with no bar; a figure's feet are read from the cells), or `side`. Absent keeps the strict bar. */
   view?: string;
   /** Steps in one cycle; two (left and right) when absent. */
   steps_per_cycle?: number;
@@ -354,7 +354,7 @@ export function checkMeta(meta: ClipMeta | undefined, body = meta?.body, viewFla
   const inPlace = view === 'front' || view === 'back';
   const addFoot = (id: string, pass: boolean, value: unknown, bar: unknown, source: string): void => {
     if (!inPlace) return add(id, pass, value, bar, source);
-    checks.push({ id, pass: true, info: true, value: value ?? 'missing', bar: `no bar on the meta's number in a ${view} view: a figure's feet are read from its cells, foot-hold (the strict bar stays for side views: ${bar})`, source });
+    checks.push({ id, pass: true, info: true, value: value ?? 'missing', bar: `no bar on the meta's number in a ${view} view${body?.startsWith('figure-') ? ': the feet are read from the cells, foot-hold' : ''} (the strict bar stays for side views: ${bar})`, source });
   };
 
   const game = gamePace(body);
