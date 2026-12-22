@@ -3,7 +3,7 @@ import { join } from 'node:path';
 import { describe, expect, test } from 'vitest';
 
 import {
-  DUSK, HEAD_GLOW, headGlowEnd, headGlowPct, HOLE, LIGHT_POOL, NIGHT, POOL_DITHER, POOL_RADIUS, POOL_STEPS, READ, bankAt, bodyLight, bodyStep, cloudAt, cutAt, cutKeep, dappleAt, duskAt, frameAlpha, frameAt, hourAt,
+  BODY_NIGHT, bodyMean, bodyNightLift, CASTER_LIGHT, twinLift, DUSK, HEAD_GLOW, headGlowEnd, headGlowPct, HOLE, LIGHT_POOL, NIGHT, POOL_DITHER, POOL_RADIUS, POOL_STEPS, READ, bankAt, bodyLight, bodyStep, cloudAt, cutAt, cutKeep, dappleAt, duskAt, frameAlpha, frameAt, hourAt,
   lampPoolWeight, litSide, lumaOf, nightAt, poolAt, poolColour, poolDisc, poolStep, poolSun, readableAlpha, shadeAt, shaftAt, tableOf, washAt, warmth,
   PAINTED_POOL,
   NIGHT_LAYERS,
@@ -17,6 +17,8 @@ import {
   lightNow,
   lampOf,
   poolGain,
+  lightDepth,
+  noonBound,
   poolRadiusArt,
   poolTexelValue,
   heldPoolAt,
@@ -427,6 +429,55 @@ describe('the lantern on a painted land: light, not paint', () => {
     expect(poolGain(night, 0)).toEqual([0, 0, 0]);
     expect(poolGain([1, 1, 1], 1)[0]).toBeLessThan(g[0]!);
   });
+  test('a lamp, a window and a fire lay their pools by their own hours; the lights she holds by the night (the owner\'s evening pair, 20.12)', () => {
+    // 18:37: the lamp's gate is past half, the night not down yet: the lamp's pool is drawn at its share, her lantern's not at all
+    const m = 18 * 60 + 37;
+    expect(nightAt(m)).toBe(0);
+    for (const kind of ['lamp', 'window', 'fire'] as const) expect(lightDepth({ kind, share: poolAt(m, 'lamp') }, nightAt(m))).toBe(poolAt(m, 'lamp'));
+    expect(poolAt(m, 'lamp')).toBeGreaterThan(0.5);
+    expect(lightDepth({ kind: 'lantern', held: true }, nightAt(m))).toBe(0);
+    expect(lightDepth({ kind: 'torch', held: true }, 0.4)).toBe(0.4);
+    // a light that carries no hours of its own (no share: a painted torch, a dev light) follows the night, so none shows by day
+    expect(lightDepth({ kind: 'torch' }, 0.4)).toBe(0.4);
+    expect(lightDepth({ kind: 'lamp' }, 0)).toBe(0);
+    expect(lightDepth({ kind: 'fire', share: 0.5 }, 0)).toBe(0.5);
+    expect(lightDepth({ kind: 'lantern', held: true, share: 0.5 }, 0.5)).toBe(0.25);
+    // by day the gates are shut: a lamp's share is none from 07:00 to 17:00, a fire's from 07:30 to 16:30
+    expect(poolAt(12 * 60, 'lamp')).toBe(0);
+    expect(poolAt(12 * 60, 'fire')).toBe(0);
+  });
+  test('no pool lights the ground past its noon brightness: a lamp in a bright evening adds only what is left under noon', () => {
+    const noon = [0.907, 0.877, 0.838];
+    const night = [0.172, 0.195, 0.396];
+    // at night the core stays under noon on its own: the bound changes nothing
+    expect(poolGain(night, 0.9, PAINTED_LIGHTS.lamp.lamp, noon)).toEqual(poolGain(night, 0.9, PAINTED_LIGHTS.lamp.lamp));
+    // an evening's flat ground at 0.6: unbound the core would pass noon on red; bound it reaches noon and no further, on every channel
+    const eve = [0.6, 0.58, 0.55];
+    const free = poolGain(eve, 0.75, PAINTED_LIGHTS.lamp.lamp);
+    const kept = poolGain(eve, 0.75, PAINTED_LIGHTS.lamp.lamp, noon);
+    expect(eve[0]! * (1 + free[0]!) ** PAINTED_POOL.passes).toBeGreaterThan(noon[0]!);
+    for (let c = 0; c < 3; c++) {
+      expect(eve[c]! * (1 + kept[c]!) ** PAINTED_POOL.passes).toBeLessThanOrEqual(noon[c]! + 1e-9);
+      expect(kept[c]).toBeGreaterThan(0);
+    }
+    // a ground already at noon takes no light, and none is ever taken away
+    expect(poolGain(noon, 1, PAINTED_LIGHTS.lamp.lamp, noon)).toEqual([0, 0, 0]);
+    expect(poolGain([1, 1, 1], 1, PAINTED_LIGHTS.lamp.lamp, noon)).toEqual([0, 0, 0]);
+    // the bound is the street lights' (a lamp, a window): a fire's and a torch's night stays as it shipped
+    expect(['lamp', 'window'].every((k) => noonBound(k as 'lamp'))).toBe(true);
+    expect(['fire', 'torch', 'lantern'].some((k) => noonBound(k as 'lamp'))).toBe(false);
+  });
+  test('at 20:00 a street lamp lays its whole pool and its core stays under the ground\'s noon light on every channel (#1609, the stills of 21.12)', () => {
+    // the town's flat ground at 20:00 is already the night's (the evening's grade, not the ground, is still on), the lamp's gate is full from 19:00
+    const noon = [0.9043, 0.8754, 0.838];
+    const dusk = [0.17315, 0.19546, 0.39625];
+    expect(poolAt(20 * 60, 'lamp')).toBe(1);
+    expect(lightDepth({ kind: 'lamp', share: poolAt(20 * 60, 'lamp') }, 0.5)).toBe(1);
+    const g = poolGain(dusk, PAINTED_LIGHTS.lamp.strength, PAINTED_LIGHTS.lamp.lamp, noon);
+    for (let c = 0; c < 3; c++) expect(dusk[c]! * (1 + g[c]!) ** PAINTED_POOL.passes).toBeLessThanOrEqual(noon[c]! + 1e-9);
+    // red is the channel nearest the bound: 0.97 of noon on the stills
+    expect((dusk[0]! * (1 + g[0]!) ** PAINTED_POOL.passes) / noon[0]!).toBeGreaterThan(0.95);
+  });
   test('the texture value of a step keeps its share of the core\'s lift on the green channel at night', () => {
     expect(poolTexelValue(1)).toBeCloseTo(1, 6);
     expect(poolTexelValue(0)).toBe(0);
@@ -728,5 +779,41 @@ describe('the held light\'s pool does not bob while she walks (track #1204, the 
     // read per frame instead, it would bob by more than the bar
     const perFrame = bottoms.map((b) => heldPoolAt(100, ground + (b + 0.7 - 94.7) * scale, 4).y * 4);
     expect(Math.max(...perFrame) - Math.min(...perFrame)).toBeGreaterThan(1);
+  });
+});
+
+describe('a body in the dark is brighter than its ground by one named number (BODY_NIGHT, the manager\'s ruling of 20.12)', () => {
+  test('it is on (the owner\'s pick of 21.12, C\'), 1.3, and 1 when off; the size is the owner\'s', () => {
+    expect(BODY_NIGHT.on).toBe(true);
+    expect(bodyNightLift()).toBe(1.3);
+    expect(bodyNightLift({ ...BODY_NIGHT, on: false })).toBe(1);
+    expect(BODY_NIGHT.lift).toBe(1.3);
+    expect(bodyNightLift({ ...BODY_NIGHT, on: true })).toBe(1.3);
+  });
+  test('the twin\'s lift: none off or by day, the whole lift at night, kept under the noon light, in steps of 0.01', () => {
+    const noon = [0.9043, 0.8754, 0.838];
+    const dark = [0.27, 0.27, 0.34];
+    const on = { ...BODY_NIGHT, on: true };
+    const off = { ...BODY_NIGHT, on: false };
+    expect(twinLift(1, dark, noon, off)).toBe(1);
+    expect(twinLift(1, dark, noon)).toBe(1.3);
+    expect(twinLift(1, dark, noon, on)).toBe(1.3);
+    expect(twinLift(0, dark, noon, on)).toBe(1);
+    expect(twinLift(0.5, dark, noon, on)).toBe(1.15);
+    expect(twinLift(2, dark, noon, on)).toBe(1.3);
+    // a ground light near noon's leaves no room: never past the noon light on any channel
+    expect(twinLift(1, [0.85, 0.8, 0.8], noon, on)).toBe(1.04);
+    expect(twinLift(1, noon, noon, on)).toBe(1);
+    for (const night of [0, 0.25, 0.5, 0.75, 1]) for (const k of [0.3, 0.5, 0.7, 0.9]) {
+      const base = noon.map((v) => v * k);
+      const lift = twinLift(night, base, noon, on);
+      for (let c = 0; c < 3; c++) expect(base[c]! * lift).toBeLessThanOrEqual(noon[c]! + 1e-9);
+    }
+  });
+  test('a body\'s mean is CASTER_LIGHT.mean of the pool\'s plain level, over its twin\'s lift (the lamp adds once)', () => {
+    expect(bodyMean()).toBe(CASTER_LIGHT.mean);
+    expect(bodyMean(1.3)).toBeCloseTo(CASTER_LIGHT.mean / 1.3, 9);
+    expect(CASTER_LIGHT.mean).toBe(0.5);
+    expect(CASTER_LIGHT.high).toBe(1.5);
   });
 });

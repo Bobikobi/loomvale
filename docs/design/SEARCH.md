@@ -36,6 +36,8 @@ Buildings have no insides yet; the first inside is Maru's house, after the sleep
 
 This section is the plan only; nothing of it is built in the first slice.
 
+**Built for Maru's room (public #1521, PR 2b):** a desk hangs on his home (`place: { home: "core/elder" }`, table `core/maru-desk`), searched from inside the room by facing it and pressing A; the wall map beside it is no searchable but a line of his own (`npc.home.note`) that points at the arch (rule 8). Both are drawn only where the character's content has them.
+
 ## 5. Easter eggs and rare gifts
 
 An easter egg is a rare row on an outdoor table: a curiosity with a value and a line of description that makes a player smile. A rare gift is a rare row whose item is worth more than the day's work around it. Both need their own items and art, so they come with a content wave; the first slice uses items that already exist.
@@ -53,6 +55,7 @@ These follow from his rule and from the games above; each is a default he can tu
 - Schema: a treasure file may carry `search` in place of `dig`: a table of rows (`item`, `chance_pct`), the place it hangs on (`place.slot` or a prop id), no tool and no timing window.
 - Kernel: two actions. `search` draws the contents of a searchable once per day (rules 2, 4, 5) and returns them in an event; `take` moves one row or all rows into the bag, with the bag-full answer the dig already has. The contents live in state as drawn rows and the dawn they were drawn for.
 - Check: every search row is an item with a value; a searchable's place exists; no searchable sits within the opening's first-path area (rule 9, as the map plan marks it).
+- A searchable may hang on a character's home instead of a prop (`place: { home: "<npc id>" }`, one to a home; a desk in Maru's room, DECISIONS 2026-12-21). The kernel lets it be searched and taken from beside the home's door tile (the step) only while the home's `when` holds, the key a quest gave. It has no prop, so rule 9 is kept by requiring the home to have a `when`: a door always open has no key between the desk and the opening.
 - Client: A beside a searchable opens a small window of its contents with "Take all" and a tap per cell; an empty window shows "Nothing here." Text at 16 px or more (G29).
 - Content: three outdoor searchables in the valley, off the opening's path, with tables of common existing items (shards, an old coin, a berry, grit, a branch, a herb) and no rare row yet: the only rare items, the whole bowl and the stone idol, belong to the collapsed hall and to the tangle's keepsake, so the rare rows wait for items of their own (the story review of this pull request).
 - Not in this slice: furniture, insides, pictures, new items or art.

@@ -1,6 +1,9 @@
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { dirname, join } from 'node:path';
 import { describe, expect, test } from 'vitest';
 import { PNG } from 'pngjs';
-import { checkProp, checkProps, readLand, type Prop, type Rect } from '../src/occluder-gate.js';
+import { checkOccluders, checkProp, checkProps, readLand, spritePath, type Prop, type Rect } from '../src/occluder-gate.js';
 
 /**
  * The gate for walls that cover what stands behind them (public #1047). The numbers are the valley's own: the committed occluders and the standing list, the map's solid props.
@@ -33,6 +36,33 @@ describe('a solid prop is drawn under the wall in front of it, or the gate says 
   });
   test('a wall behind the prop is not a count either way', () => {
     expect(checkProp(prop, sprite(20, 20), [], [wallBehind], 1)).toMatchObject({ covered: 0, uncovered: 0 });
+  });
+
+  test('the repository check warns for an uncovered wall on a painted land', () => {
+    const repo = mkdtempSync(join(tmpdir(), 'occluder-gate-'));
+    try {
+      const content = join(repo, 'content');
+      const png = spritePath(prop.sprite, content);
+      const dir = join(repo, 'game', 'painted');
+      mkdirSync(dirname(png), { recursive: true });
+      mkdirSync(join(content, 'core'), { recursive: true });
+      mkdirSync(dir, { recursive: true });
+      writeFileSync(png, PNG.sync.write(sprite(20, 20)));
+      writeFileSync(join(content, 'core', 'map.json'), JSON.stringify({ map: { props: [prop] } }));
+      writeFileSync(join(dir, 'fixture.standing.json'), JSON.stringify({ rects: [wallFront] }));
+      const strips = join(dir, 'fixture.occluders.json');
+      writeFileSync(strips, JSON.stringify({ rects: [] }));
+      expect(checkOccluders(repo)).toEqual([{
+        file: 'game/painted/fixture.standing.json',
+        where: 'x@3,3',
+        message: '400 prop pixels cover a wall in front of the prop\'s foot',
+        level: 'warning',
+      }]);
+      writeFileSync(strips, JSON.stringify({ rects: [wallFront] }));
+      expect(checkOccluders(repo)).toEqual([]);
+    } finally {
+      rmSync(repo, { recursive: true, force: true });
+    }
   });
 });
 

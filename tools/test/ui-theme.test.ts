@@ -184,8 +184,8 @@ describe('the kit theme', () => {
     const hud = style.split('/* ------------------------------------------------------------ HUD */')[1]?.split('/* ------------------------------------------------------------ touch */')[0] ?? '';
     expect(hud.length).toBeGreaterThan(1000);
     expect(hud, 'the HUD names its colours through the theme').not.toMatch(/#[0-9a-fA-F]{3,8}\b|rgba?\(|hsla?\(|gradient\(/);
-    // one rule dresses the meter, the chips, the tracker, the toasts and the HUD buttons
-    const frame = /\n\.toast,\s*\.tracker,\s*\.meter,\s*\.chip,\s*\.hud \.btn \{([^}]*)\}/.exec(hud);
+    // one rule dresses the meter, the chips, the tracker, the toasts, the HUD buttons, the action prompt and the pinned labels
+    const frame = /\n\.toast,\s*\.tracker,\s*\.meter,\s*\.chip,\s*\.hud \.btn,\s*\.prompt,\s*\.world-labels \.signature \{([^}]*)\}/.exec(hud);
     expect(frame?.[1]).toMatch(/background:\s*var\(--hud-ground\) var\(--hud-grain\) repeat;/);
     expect(frame?.[1]).toMatch(/--hud-ground:\s*var\(--ui-black\);/);
     expect(frame?.[1]).toMatch(/--hud-grain:\s*var\(--ui-grain\);/);

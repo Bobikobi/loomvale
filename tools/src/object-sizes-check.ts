@@ -6,6 +6,7 @@
  */
 import type { Bundle } from '@game/kernel';
 import { DIG_SPOT_SPRITE } from '../../game/src/config';
+import { drawingsOf, familyOf } from '../../game/src/nodedrawing';
 import type { Issue } from './load';
 import { INKLESS } from './kit/scale';
 import { OBJECT_SIZES, sizeProblem, type ObjectSize } from './kit/object-sizes';
@@ -35,7 +36,7 @@ export function placedProps(b: Bundle): Map<string, string> {
       continue;
     }
     const r = b.resources[i.source];
-    for (const ref of [r?.sprite, r?.sprite_empty, ...(r?.growth ?? [])]) add(ref, i.source);
+    for (const ref of [...(r ? drawingsOf(r) : []), r?.sprite_empty, ...(r?.growth ?? [])]) add(ref, i.source);
   }
   for (const c of Object.values(b.camps)) add(c.sprite, c.id);
   for (const r of Object.values(b.restores)) for (const ref of [r.before, r.after]) add(ref, r.id);
@@ -45,7 +46,7 @@ export function placedProps(b: Bundle): Map<string, string> {
 export function checkObjectSizes(b: Bundle, origin: Readonly<Record<string, string>>, table: Readonly<Record<string, ObjectSize>> = OBJECT_SIZES): Issue[] {
   const issues: Issue[] = [];
   for (const [ref, by] of placedProps(b)) {
-    const message = sizeProblem(pathOf(ref), table);
+    const message = sizeProblem(pathOf(familyOf(b, ref)), table);
     if (message) issues.push({ file: origin[by] ?? 'content/core/map.json', where: `art.size.${ref}`, message: `${ref} ${message}`, level: 'error' });
   }
   return issues;

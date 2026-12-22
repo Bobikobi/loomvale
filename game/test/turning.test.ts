@@ -499,7 +499,9 @@ describe('the standard valley walk', () => {
   const noop = () => {};
   const session = (pos: [number, number] = [0, 0], facing: GameSession['facing'] = 'right') => ({
     started: true, pos, facing, on: () => noop, report: vi.fn(),
-    state: { player: { race: 'core/human', worn: {}, bag: {}, attrs: {}, restored: [] } },
+    // a landing asks the kernel whether the tile is a flame (G32): a world with no fire answers no
+    bundle: { params: { fire: {} }, map: { props: [] } }, tick: 0,
+    state: { tick: 0, player: { race: 'core/human', worn: {}, bag: {}, attrs: {}, restored: [] } },
   });
 
   afterEach(() => {

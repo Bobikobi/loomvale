@@ -198,10 +198,46 @@ export function heldLight(torch: boolean, facing: Dir, x: number, soleY: number,
  * the held one `heldHigh` art px up and `heldAhead` in front of her feet (its pool is centred on her sole, heldPoolAt), one on the ground `groundHigh` up. A texel's
  * shade under a light is a half Lambert (its normal's slope times `relief`, so the shade runs smoothly from the far side to the near one and never cuts to nothing on a seam)
  * times the light's fall-off across the body (the square of the body centre's distance to it over the texel's, clamped to `foLow`..`foHigh`). The texel takes the pool's
- * smooth level times 1 + `gain` x (its shade over the body's mean shade, less 1), clamped to `low`..`high`: the body keeps the pool's light on the whole wherever the light
- * stands, and the light only adds form on top of the drawing. The held light's two numbers were set at the 67 px figure (30 and 12); they follow her height (`BODY_ART_PX`, 16.12: 22 and 9).
+ * smooth level times 1 + `gain` x (its shade over the body's mean shade, less 1), clamped to `low`..`high`: the body takes the pool's light on the whole (at `mean` of it) wherever the light
+ * stands, and the light only adds form on top of the drawing. `high` 1.5 keeps a body's brightest part (the head, nearest a lamp) to about 1.2 x its mean, and `mean` 0.5 is the share of the pool's plain level
+ * that a body's mean takes, which brings a person's gain over noon within 15% of the ground's beside a lamp (#1618: 1.30 at `mean` 1, 1.09-1.14 at 0.4-0.7 on the stills of 21.12). The held light's two numbers were set at the 67 px figure (30 and 12); they follow her height (`BODY_ART_PX`, 16.12: 22 and 9).
  */
-export const CASTER_LIGHT = { heldHigh: Math.round(30 * BODY_ART_PX), heldAhead: Math.round(12 * BODY_ART_PX), groundHigh: 12, relief: 1.4, gain: 0.75, low: 0.4, high: 2, foLow: 0.4, foHigh: 2.2 } as const;
+export const CASTER_LIGHT = { heldHigh: Math.round(30 * BODY_ART_PX), heldAhead: Math.round(12 * BODY_ART_PX), groundHigh: 12, relief: 1.4, gain: 0.75, low: 0.4, high: 1.5, mean: 0.5, foLow: 0.4, foHigh: 2.2 } as const;
+
+/**
+ * How much brighter a body is than the ground under it in the dark, by name (the manager's ruling of 20.12 evening, under the owner's word on Maru by the lamp). A body away
+ * from every light shows its drawing at the ground's night light times `lift`, the share of the night light the ground gets, so the night stays readable (DECISIONS 2026-10-30)
+ * by a number someone chose, not by an accident of how a sprite is drawn (a face floor of 60 luma has no written source: the owner judges the size). On since the owner's pick of 21.12 17:43 on the hub card
+ * body-night-light-1221 (C': a soft edge and a faint lit body; he saw little difference, so it is chosen for its form). The size 1.3 stays the owner's to judge on a still. A lamp adds its own light to a
+ * body once, as it adds it to the ground, over the body's lifted night light. Drawn by a body's twin (body-twins.ts: an additive copy of the person at `lift` - 1 of its own light, so a body in no pool is lifted too); a body in a pool takes the lamp's light over it once (`bodyMean`).
+ */
+export const BODY_NIGHT = { on: true, lift: 1.3 } as const;
+
+/** The factor a body's night light takes over the ground's (BODY_NIGHT): its `lift` when on, else 1. */
+export function bodyNightLift(n: { on: boolean; lift: number } = BODY_NIGHT): number {
+  return n.on ? n.lift : 1;
+}
+
+/**
+ * The share of the pool's plain level a body's mean takes: CASTER_LIGHT.mean over the body's night lift `twin` (`twinLift`): a body drawn `twin` times brighter by its twin
+ * (body-twins.ts) takes the pool's light over that, so the lamp adds its own light to it once, as it adds it to the ground (BODY_NIGHT). 1 for a body with no twin.
+ */
+export function bodyMean(twin = 1): number {
+  return CASTER_LIGHT.mean / twin;
+}
+
+/**
+ * The factor a person's night light is lifted by (BODY_NIGHT, body-twins.ts): `lift` of the way in at full night (`night` 1), none by day, kept under the noon light: never
+ * past the lowest channel of the noon light over the ground's light now (`base`, `noon`, painted.ts groundLight / noonLight). In steps of 0.01 (down, never past the room); 1 when BODY_NIGHT is off.
+ */
+export function twinLift(night: number, base: readonly number[], noon: readonly number[], n: { on: boolean; lift: number } = BODY_NIGHT): number {
+  if (!n.on) return 1;
+  const want = 1 + (n.lift - 1) * Math.min(1, Math.max(0, night));
+  let room = Infinity;
+  for (let c = 0; c < 3; c++) if (base[c]! > 1e-6) room = Math.min(room, noon[c]! / base[c]!);
+  // down to the step, never up past the room: a rounded lift could carry a channel over the noon light (1e-9 keeps 1.15 from reading 1.149999...)
+  return Math.floor(Math.max(1, Math.min(want, room)) * 100 + 1e-9) / 100;
+}
 
 /**
  * How a light lights its own body (a lamp its post and frame; the owner 13.12 23:0x: it lights its own body as it lights the others, within sensible bounds): its level there
@@ -219,14 +255,16 @@ export const OWN_LIGHT = { reach: 1, side: 2 } as const;
 export const GLASS = { gain: 1, core: 0.2 } as const;
 
 /**
- * The gain one pass gives per channel (0 to 1, the tint of each pass) for a flat ground of light `base` and a lamp at `strength` (0 to 1, the night's depth):
- * the pool's core takes the ground from `base` to `base + lamp x strength`, so the whole stack of `passes` passes must make that ratio: (1 + t)^passes.
+ * The gain one pass gives per channel (0 to 1, the tint of each pass) for a flat ground of light `base` and a lamp at `strength` (0 to 1, its hour's share):
+ * the pool's core takes the ground from `base` to `base + lamp x strength`, so the whole stack of `passes` passes must make that ratio: (1 + t)^passes. With `top`,
+ * never past `top` (the owner's bar of 20.12: the ground under a lamp never passes its noon brightness).
  */
-export function poolGain(base: readonly number[], strength: number, lamp: readonly number[] = PAINTED_POOL.lamp): [number, number, number] {
+export function poolGain(base: readonly number[], strength: number, lamp: readonly number[] = PAINTED_POOL.lamp, top?: readonly number[]): [number, number, number] {
   const out: [number, number, number] = [0, 0, 0];
   for (let c = 0; c < 3; c++) {
     const b = Math.max(0.02, base[c]!);
-    const ratio = (b + lamp[c]! * strength) / b;
+    // the core never lights the ground past `top` (the flat ground's light at noon): a lamp lit in a bright evening adds only what is left under it
+    const ratio = Math.min((b + lamp[c]! * strength) / b, top ? Math.max(1, top[c]! / b) : Infinity);
     out[c] = Math.min(1, ratio ** (1 / PAINTED_POOL.passes) - 1);
   }
   return out;
@@ -591,6 +629,25 @@ export const GATES: Readonly<Record<LightKind, { on: number; full: number; fade:
   window: { on: 17 * 60, full: 19 * 60, fade: 5 * 60, off: 7 * 60, from: 0.5 },
   fire: { on: 16 * 60 + 30, full: 18 * 60 + 30, fade: 5 * 60 + 30, off: 7 * 60 + 30, from: 0.5 },
 };
+
+/**
+ * How deep a light's pool is drawn, 0 to 1, its share included. A lamp, a lit window and a fire keep their own hours (GATES), which their producers carry in `share` (lampLights,
+ * windowLights, houseWindowLights, world.ts fireLights), so a lamp whose glass is lit lays its pool from 17:00. The lights she holds, and any light that carries no share (a dev light,
+ * a painted torch), follow the night (`night`, nightAt). Until 20.12 every pool was also multiplied by the night, so a lamp laid none before 19:00 and half at 20:00 (the owner's
+ * eye on the evening pair, 20.12).
+ */
+export function lightDepth(l: { kind: PaintedLightKind; held?: boolean; share?: number }, night: number): number {
+  const ownHours = l.held !== true && l.share !== undefined && (l.kind === 'lamp' || l.kind === 'window' || l.kind === 'fire');
+  return ownHours ? l.share! : night * (l.share ?? 1);
+}
+
+/**
+ * Whether a light's pool is bound by the ground's noon brightness (poolGain's `top`): a street lamp and a lit window, the owner's bar of 20.12 ("the ground under a street lamp does not
+ * pass its noon brightness"). A fire's and a torch's cores pass noon at night as they shipped (fire 1.37, torch 1.22 on red against noon's 0.91); whether they too are bound is the owner's.
+ */
+export function noonBound(kind: PaintedLightKind): boolean {
+  return kind === 'lamp' || kind === 'window';
+}
 
 /** How strongly a kind of light paints its pool at a minute of the day, 0 by day to 1 at night. */
 export function poolAt(minute: Minute, kind: LightKind): number {
