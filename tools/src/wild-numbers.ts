@@ -106,7 +106,7 @@ const knownUnread = new Map([
   ['params.wild.town_keep_night', waits],
 ]);
 
-/** Check the listed source expressions, ignoring comments and declarations of fields. */
+/** Check the listed source expressions, ignoring comments, line breaks and declarations of fields. */
 function readPaths(repo: string): Set<string> {
   const read = new Set<string>();
   for (const [file, readers] of Object.entries(readersByFile)) {
@@ -119,9 +119,9 @@ function readPaths(repo: string): Set<string> {
       if (field !== undefined) read.add(field);
     };
     const visit = (node: ts.Node): void => {
-      if (ts.isPropertyAccessExpression(node)) found(node.getText(source));
+      if (ts.isPropertyAccessExpression(node)) found(node.getText(source).replace(/\s+/g, ''));
       else if (ts.isVariableDeclaration(node) && node.initializer && ts.isObjectBindingPattern(node.name)) {
-        const from = node.initializer.getText(source);
+        const from = node.initializer.getText(source).replace(/\s+/g, '');
         for (const e of node.name.elements) found(`${from}.${(e.propertyName ?? e.name).getText(source)}`);
       }
       ts.forEachChild(node, visit);

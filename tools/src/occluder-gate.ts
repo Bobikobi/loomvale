@@ -120,8 +120,8 @@ export function checkOccluders(repo = REPO_ROOT, content = join(repo, 'content')
           issues.push({ file, where: row.name, message: `${row.uncovered} prop pixels cover a wall in front of the prop's foot`, level: 'warning' });
         }
       }
-    } catch {
-      issues.push({ file, where: '', message: 'could not read the map, occluders or standing rectangles for this painted land', level: 'warning' });
+    } catch (e) {
+      issues.push({ file, where: '', message: `could not read the map, occluders or standing rectangles for this painted land: ${e instanceof Error ? e.message : String(e)}`, level: 'warning' });
     }
   }
   return issues;

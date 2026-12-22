@@ -42,6 +42,8 @@ test('a comment naming a former reader does not count', () => {
     const creatures = { kinds: { 'core/example': { behaviour: { sight: 5 } } }, spots: [] } as unknown as Creatures;
     writeFileSync(source, 'const sight = b.sight;');
     expect(checkWildNumbers(creatures, file, repo)).toEqual([]);
+    writeFileSync(source, 'const sight = b\n  .sight;');
+    expect(checkWildNumbers(creatures, file, repo)).toEqual([]);
     writeFileSync(source, '// const sight = b.sight;');
     expect(checkWildNumbers(creatures, file, repo)).toMatchObject([
       { where: 'map.creatures.kinds.core/example.behaviour.sight', level: 'error' },
