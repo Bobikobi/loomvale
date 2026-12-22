@@ -53,7 +53,7 @@ import type { ActResult } from '../session-surface';
 import { SEARCH_EMPTY, dayRows, doorLine, rowLine, SEARCH_LUCK_LINE, searchRows, ATTRIBUTE_MAX, activeQuests, attributeEffects, bagGroups, classLine, clock, eatLabel, gold, goldCharge, itemBenefit, itemName, journalGroups, visibleSteps, restoreHint, seconds, sellable, stacks, stationGate, stationText, stationUpgrades, toolOpens, wornAt, WORN_WORDS } from '../text';
 import { s1, s1Available } from '../net/s1';
 import { shopGroups } from '../shopstock';
-import { STALL_SLOT, canPlaceStall, directionOf, localMapState, mapPlaces, mapRegions } from '../places';
+import { STALL_SLOT, canPlaceStall, directionOf, localMapState, mapPlaces, mapRegions, stallNote } from '../places';
 import { say } from './dialog';
 import { uiOriginals } from '../cast-scale-ui';
 import { ownFigure } from '../figure-base';
@@ -1221,7 +1221,7 @@ export function openMap(ui: UI): void {
         'div',
         { class: 'map-strip' },
         h('span', null, `Day ${day} · ${clock(minuteOfDay(b, s.tick))}`),
-        h('span', null, stall ? 'Your stall · the empty corner' : 'No stall placed'),
+        h('span', null, stallNote(local)),
       ),
       chart,
       h(

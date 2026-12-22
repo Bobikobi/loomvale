@@ -43,7 +43,7 @@ import {
   readyToHandIn,
 } from '../text';
 import { type Toast, type Tone, ToastBand, eventToasts, readTime, urgent } from '../toasts';
-import { localMapState } from '../places';
+import { localMapState, stallNote } from '../places';
 import type { BuildingCard } from '../building-names';
 import { seaView } from '../sea';
 import { say, type Option } from './dialog';
@@ -193,7 +193,7 @@ export class UI {
     this.promptEl = h('div', { class: 'prompt', hidden: true });
     this.seaEl = h('div', { class: 'sea-card ui-window', role: 'group', 'aria-label': 'The crossing', hidden: true });
     this.hudMapChart = h('span', { class: 'hud-map-chart' });
-    this.hudMapNote = h('span', { class: 'hud-map-note' }, 'No stall placed');
+    this.hudMapNote = h('span', { class: 'hud-map-note', hidden: true });
     this.hudMap = h(
       'button',
       { id: 'hud-minimap', class: 'hud-map', type: 'button', title: 'The valley - open the map', hidden: true, onclick: () => this.panel(() => openMap(this)) },
@@ -559,7 +559,13 @@ export class UI {
     if (key === this.hudMapKey) return;
     this.hudMapKey = key;
     this.hudMapChart.innerHTML = miniMapSvg(app.bundle, { seen: local.seen, chunks: local.seenChunks, at: s.pos, stall: local.stall });
-    this.hudMapNote.textContent = local.stall ? 'Your stall · the empty corner' : 'No stall placed';
+    const note = stallNote(local);
+    this.hudMapNote.textContent = note;
+    if (this.hudMapNote.hidden !== (note === '')) {
+      // a line more or less under the chart: it still ends above the Sneak button
+      this.hudMapNote.hidden = note === '';
+      this.clearTouchControls();
+    }
   }
 
   /**
