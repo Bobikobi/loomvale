@@ -112,6 +112,12 @@ body {
   pointer-events: none;
 }
 
+/* the presses beside a dialogue: over the HUD and the world, under the on-screen buttons (ui.ts puts it before them) */
+#ui > .dialog-behind {
+  position: fixed;
+  inset: 0;
+}
+
 /* the loading strip lies over the title's lower buttons on a phone: a tap goes through it (once it says the load failed, its own button is pressed) */
 #ui > .loading.behind:not(.failed) {
   pointer-events: none;

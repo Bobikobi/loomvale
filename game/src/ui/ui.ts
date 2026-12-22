@@ -76,6 +76,8 @@ import { sound, UI_CUE_GAIN } from '../audio';
 export interface Layer {
   el: HTMLElement;
   menu?: HTMLElement;
+  /** what takes the presses beside the window: over the HUD and the world, under the on-screen buttons */
+  behind?: HTMLElement;
   windowSound?: boolean;
   /** return true when the layer used the button */
   onButton?: (b: Button) => boolean;
@@ -242,6 +244,11 @@ export class UI {
     if (menu) menu.hidden = true;
     this.layers.push(layer);
     this.holdCheer();
+    if (layer.behind) {
+      const controls = this.root.querySelector('.touch');
+      if (controls) controls.before(layer.behind);
+      else this.root.append(layer.behind);
+    }
     this.root.append(layer.el);
     if (layer.windowSound) sound.sfx('ui', { gain: UI_CUE_GAIN });
     this.closeMinimap();
@@ -256,6 +263,7 @@ export class UI {
     if (i < 0) return;
     this.layers.splice(i, 1);
     layer.el.remove();
+    layer.behind?.remove();
     if (playClose && layer.windowSound) sound.sfx('back', { gain: UI_CUE_GAIN });
     const menu = this.layers.at(-1)?.menu;
     if (menu) menu.hidden = false;

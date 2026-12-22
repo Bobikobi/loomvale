@@ -1,7 +1,7 @@
 /**
  * The dialogue box at the bottom of the screen, typed out letter by letter.
- * A (or a tap) finishes the line, then turns the page; options appear after
- * the last line. Resolves with the picked option's value, or null.
+ * A (or a tap, on the box or beside it) finishes the line, then turns the page;
+ * options appear after the last line, and then only they answer a tap. Resolves with the picked option's value, or null.
  */
 import { app } from '../app';
 import { sound } from '../audio';
@@ -112,11 +112,22 @@ export function say(ui: UI, speaker: string | null, pages: string[], options: Op
       buttons[(at + step + buttons.length) % buttons.length]?.focus();
     };
 
-    box.addEventListener('click', () => {
-      if (optionsEl.hidden) next();
-    });
+    // a press beside the box is the box's own: it never reaches the world or the HUD behind
+    const behind = h('div', { class: 'dialog-behind' });
+    for (const part of [box, behind]) {
+      // the press that opened the box began before it: a phone's click for it can land here once the finger lifts (DECISIONS 2026-10-07)
+      let pressed = false;
+      part.addEventListener('pointerdown', () => { pressed = true; });
+      part.addEventListener('click', (e) => {
+        // a click with no press behind it (`detail` 0) is a script's or a key's
+        const own = pressed || !e.detail;
+        pressed = false;
+        if (own && optionsEl.hidden) next();
+      });
+    }
     const layer: Layer = {
       el,
+      behind,
       holdsToasts: true,
       onButton: (b) => {
         if (b === 'a') next();
