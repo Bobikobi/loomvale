@@ -463,9 +463,18 @@ interface Ctx {
   walkOut?: { expedition: string; bell: number };
 }
 
+/**
+ * Whether an id of the action is a word every JavaScript object answers to ("constructor", "toString"): a table read by
+ * it finds a function where the content has nothing, so it is refused before any table is read. A name is free text.
+ */
+function namesNothing(a: Action): boolean {
+  return Object.entries(a).some(([field, v]) => field !== 'name' && typeof v === 'string' && v in Object.prototype);
+}
+
 export function step(bundle: Bundle, state: State, action: Action, tick: number, options: StepOptions = {}): StepResult {
   if (!Number.isSafeInteger(tick) || tick < state.tick) return { ok: false, error: 'Time cannot run backwards.' };
   if (state.content !== bundle.tag) return { ok: false, error: 'This save belongs to different game content.' };
+  if (namesNothing(action)) return { ok: false, error: 'There is nothing like that here.' };
   const ctx: Ctx = { b: bundle, s: structuredClone(state), tick, events: [], hurt: false, fell: false, replay: options.replay === true };
   // Quest reads use the state's clock; advance the clone before an explicit or automatic turn-in reads it.
   ctx.s.tick = tick;

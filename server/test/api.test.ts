@@ -184,6 +184,21 @@ describe('Stage 2a server protocol', () => {
     expect(store.record.state.player.name).toBe('Tess');
   });
 
+  test.each([
+    ['drop', (at: Tile) => ({ t: 'drop', item: 'constructor', qty: 1, at })],
+    ['search', (at: Tile) => ({ t: 'search', spot: 'constructor', at })],
+    ['build', (at: Tile) => ({ t: 'build', camp: 'toString', at })],
+    ['restore', (at: Tile) => ({ t: 'restore', restore: '__proto__', at })],
+  ])('refuses a %s that names a word every object answers to, and stores nothing', async (_, ask) => {
+    const { base, store } = await api(started());
+    const before = serialize(store.record.state);
+    const response = await post(base, '/action', { version: 1, tick: 0, action: ask(store.record.state.player.at) });
+    expect(response.status).toBe(409);
+    expect(await response.json()).toMatchObject({ reason: 'refused' });
+    expect(serialize(store.record.state)).toBe(before);
+    expect(store.record.version).toBe(1);
+  });
+
   test('refuses a client tick ahead of elapsed wall time without changing state', async () => {
     const { base, store } = await api(started());
     const before = serialize(store.record.state);

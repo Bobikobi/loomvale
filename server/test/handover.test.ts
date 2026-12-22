@@ -116,6 +116,11 @@ describe('the opening handover (NEXT 18 d)', () => {
     expectFresh(takeOpening(bundle, upload, SECRET_SEED, NOW, undefined, 'tess'), /^the opening carved the name/);
   });
 
+  test('an opening that starts as a word every object answers to begins afresh, and never throws', () => {
+    const upload = { seed: [1, 2, 3, 4], log: [{ a: { t: 'start', race: 'constructor', name: '' }, tick: 0 }], state: 'x' };
+    expect(takeOpening(bundle, upload, SECRET_SEED, NOW).kept).toBe(false);
+  });
+
   test('an opening that carved an empty name yet is kept under any account name: the stone\'s line is cut over the wire, held to the account\'s name', async () => {
     const phone = new LocalPhone(bundle, PHONE_SEED);
     await phone.act({ t: 'start', starter: STARTS[0].starter, name: '' }, 0);

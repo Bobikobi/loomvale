@@ -864,7 +864,8 @@ export function nodeKey(school: string, node: string): string {
 export function treeNode(bundle: Bundle, key: string): { school: SchoolDef; node: SchoolNodeDef } | undefined {
   const cut = key.lastIndexOf('/');
   if (cut < 0) return undefined;
-  const school = bundle.schools?.[key.slice(0, cut)];
+  const id = key.slice(0, cut);
+  const school = bundle.schools && Object.hasOwn(bundle.schools, id) ? bundle.schools[id] : undefined;
   const node = school?.nodes.find((n) => n.id === key.slice(cut + 1));
   return school && node ? { school, node } : undefined;
 }
