@@ -64,6 +64,11 @@ export function platedUnits(load: CutsLoad, objects: readonly PlateBox[], slots:
   return out;
 }
 
+/** Whether a piece of a unit wears a cut. */
+export function wearsCut(plated: ReadonlyMap<number, readonly PlateSwap[]> | undefined, unit: number, piece: number): boolean {
+  return !!plated?.get(unit)?.some((s) => s.piece === piece);
+}
+
 /**
  * A unit's sheet of the plate's pieces with the cuts laid over the pieces that wear one. What a piece holds beside its bush (the bank behind it) stays. `relief`: the sheet is the pieces' normal maps
  * and takes the cuts' own, only where the cut has a pixel: that map is solid, its empty px face the viewer. Read back by the CPU, so the canvas is kept off the graphics card.

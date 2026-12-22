@@ -29,6 +29,13 @@ export class PageNode {
       this.children.push(node);
     }
   }
+  before(node: PageNode): void {
+    const into = this.parentNode;
+    if (!into) return;
+    node.remove();
+    node.parentNode = into;
+    into.children.splice(into.children.indexOf(this), 0, node);
+  }
   prepend(node: PageNode): void { node.remove(); node.parentNode = this; this.children.unshift(node); }
   replaceChildren(...nodes: (PageNode | string)[]): void { for (const c of [...this.children]) c.remove(); this.append(...nodes); }
   remove(): void {
