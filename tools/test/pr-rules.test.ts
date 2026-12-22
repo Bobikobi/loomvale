@@ -652,6 +652,7 @@ describe('the ceiling of speed work', () => {
   it('says that a part worth under 0.3 ms waits, unless it opens a structural item', () => {
     expect(ceiling('Ceiling: 0.25 ms town noon from 130 draws x 1.9 us')[0]).toMatch(/0\.25 ms.*under 0\.3 ms/);
     expect(ceiling('Ceiling: 0.3 ms town noon from nowalls')).toEqual([]);
+    expect(ceiling('Ceiling: 0.1 ms meadow from a trace that opens in the profiler')).toHaveLength(1);
   });
   it('is not asked of other work, of a speed change outside the game, of a fork or without a branch and title', () => {
     expect(ceiling('', { branch: 'feat/rain-feel', title: 'Rain: each drop its own size, speed and landing' })).toEqual([]);
@@ -685,6 +686,7 @@ describe('a new check names the case it fails on', () => {
   });
   it('one reasoned "n/a" answers for a file that judges nothing', () => {
     expect(asked('Fails on: n/a - the list of scenes the gate reads')).toEqual([]);
+    expect(asked('Fails on: n/a - 5 scenes, no verdict')).toEqual([]);
   });
   it('is not asked of a changed check, a fork, or another file', () => {
     expect(asked('', { ...gate, status: 'M' })).toEqual([]);

@@ -24,10 +24,10 @@
  *                   feedback code, the workflows or deploy/; a failure from the start.
  * Two notices, never a failure, ask for what was measured before the thing was built (DECISIONS 2026-12-22):
  *   `Ceiling: <ms> <scene> from <where it was read>`  what a frame saves when the part is removed whole, asked of speed work: code under game/src
- *                   on a `perf/` branch or under a title that says so (SPEED_BRANCH, SPEED_TITLE);
+ *                   on a `perf/` or `speed/` branch or under a title that says so (SPEED_BRANCH, SPEED_TITLE);
  *   `Fails on: <the bad case> - <its number>` and `Passes on: <an approved case> - <its number>`, asked when a file named like a check
  *                   (NEW_GATE_PATHS) is added under tools/; a check written into an older file is not seen.
- * Exempt from these four: a pull request from a fork (the manager reviews those by hand), a release (handled by the CLI), and the ledger bot's branch.
+ * Exempt from the review lines and these notices: a pull request from a fork (the manager reviews those by hand), a release (handled by the CLI), and the ledger bot's branch.
  * Painted code (PAINTED_PATHS) is also asked for the status `e2e on a GPU` on its head (a notice, never a failure): no other test before a release plays the
  * painted valley, which is the ground every player plays.
  * A seventh, `Kernel: no bump: <why>`, is owed only to a pull request that changes the kernel's State or Action types and leaves KERNEL_VERSION
@@ -120,11 +120,14 @@ export const CEILING_FLOOR_MS = 0.3;
 /** `<ms> <scene> from <where>`; of a range the higher end counts, because a ceiling is the most that can be saved. */
 const CEILING_LINE = /^(?:about |up to |~)?(?:\d+(?:\.\d+)?[ \t]*(?:-|\u2013|to)[ \t]*)?(\d+(?:\.\d+)?)[ \t]*ms\b[ \t]+(\S.*?)[ \t]+from[ \t]+(\S.*)$/i;
 
-/** A case and its number, a dash between them. */
+/** The end of a ceiling line that names the structural item a small part opens. */
+const OPENS_ITEM = /,[ \t]*opens[ \t]+\S/i;
+
+/** A case, a dash, then its number: a digit before the dash may be a date or a pull request, so it does not count. */
 const MEASURED_CASE = /^\S.*[ \t][-\u2013\u2014][ \t].*\d/;
 
 /** `n/a` with a reason of two words or more. */
-const REASONED_NA = /^n\/a\b\W*[a-z]\S*[ \t]+\S/i;
+const REASONED_NA = /^n\/a\b\W*\w\S*[ \t]+\S/i;
 
 /** From this day (UTC) a missing `Code review:` line fails the check; before it, the line is only asked for as a warning (the manager's order, track #1385). */
 export const CODE_REVIEW_ENFORCED_FROM = '2026-12-22';
@@ -373,7 +376,7 @@ export function decide(changes: readonly Change[], body: string, context: Review
     const line = labelled(body, 'Ceiling');
     const form = '"Ceiling: <ms> <scene> from <the feel:split variant, the profile or the DECISIONS entry>", for example "Ceiling: 2.4 ms camp-night from nowater", or "Ceiling: n/a - <why this saves nothing itself>"';
     const read = line === undefined ? null : CEILING_LINE.exec(line);
-    if (read !== null && Number(read[1]) < CEILING_FLOOR_MS && !/\bopens\s+\S/i.test(read[3] ?? '')) {
+    if (read !== null && Number(read[1]) < CEILING_FLOOR_MS && !OPENS_ITEM.test(read[3] ?? '')) {
       warnings.push(`"Ceiling: ${line}" is ${read[1]} ms, under ${CEILING_FLOOR_MS} ms: such a part waits while a structural item is open (docs/team/PERFORMANCE.md, section 4). If this one opens a structural item, end the line with ", opens <the item>". (A notice: it does not fail the check.)`);
     } else if (read === null && !REASONED_NA.test(line ?? '')) {
       warnings.push(
