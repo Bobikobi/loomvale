@@ -122,6 +122,8 @@ function harness({ omitAltSide = false } = {}) {
     lamps: [{ x: 20, y: 20, head: 24 }], windows: [], dark: { setVisible: nothing },
     kitCasters: empty, townCasters: empty, coversOf: empty, fireLights: empty,
     normals: { of: vi.fn(() => ({})) },
+    // no GPU: the night's pools, made at the first dark hour, lay nothing here
+    renderer: {},
   });
   const shown = () => [player.texture.key, Number(player.frame.name), player.flipX] as const;
   const tick = (time: number, dir: [number, number] = [0, 0]): void => {
