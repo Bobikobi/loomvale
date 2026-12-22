@@ -1,5 +1,10 @@
+import { readdirSync } from 'node:fs';
+import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { townPersonFactor } from '../../tools/src/kit/object-sizes';
+import { factorOf } from '../../tools/src/kit/cast-scale';
+import { TOWN_PEOPLE, townPersonFactor } from '../../tools/src/kit/object-sizes';
+import { readPng } from '../../tools/src/pngcache';
+import { TOWN_PERSON_HANDLES } from '../src/contact';
 import { ALONE, FRAME_MS, TURN, aliveWith, newMind, personOf, sheetPath, step, viewToward, PEOPLE, type Look, type Sheets, type View } from '../src/townsfolk';
 
 /** A kit that holds the named sheets (`idle_front`, `shift_front` ...), each of `frames` frames. */
@@ -145,8 +150,44 @@ describe('the height of the sheets', () => {
   it('gives every sheet of a person one factor, standing Maru at the elder\'s 45.8 art px over its idle rows', () => {
     expect(townPersonFactor('chars/maru_idle_front')).toBe(townPersonFactor('chars/maru_sky_front'));
     expect(townPersonFactor('chars/maru_idle_front')! * 65).toBeCloseTo(45.771, 2);
-    expect(townPersonFactor('chars/pell_show_front')).toBeUndefined();
+    expect(townPersonFactor('chars/pell_show_front')).toBe(townPersonFactor('chars/pell_idle_left'));
     expect(townPersonFactor('chars/elder')).toBeUndefined();
     expect(townPersonFactor('chars/human_idle_left')).toBeUndefined();
+  });
+});
+
+describe('the drawn height of each town person (the lever and the game place them alike)', () => {
+  const chars = join(__dirname, '../../content/kit/core/chars');
+  const sheets = readdirSync(chars).filter((f) => new RegExp(`^(${TOWN_PERSON_HANDLES.join('|')})_.*\\.png$`).test(f) && !f.endsWith('_n.png'));
+  it('has a row for every handle, and a factor for every one of their sheets', () => {
+    expect(Object.keys(TOWN_PEOPLE).sort()).toEqual([...TOWN_PERSON_HANDLES].sort());
+    for (const f of sheets) expect(townPersonFactor(`chars/${f.replace(/\.png$/, '')}`), f).toBeDefined();
+  });
+  /** The opaque rows of each frame of a sheet (cells 128 wide). */
+  const rowsOf = (f: string): number[] => {
+    const png = readPng(join(chars, f));
+    const out: number[] = [];
+    for (let c = 0; c < png.width / 128; c++) {
+      let lo = 128;
+      let hi = -1;
+      for (let y = 0; y < 128; y++) for (let x = 0; x < 128; x++) if ((png.data[(y * png.width + c * 128 + x) * 4 + 3] ?? 0) > 0) { lo = Math.min(lo, y); hi = Math.max(hi, y); }
+      out.push(hi - lo + 1);
+    }
+    return out;
+  };
+  const ref = (f: string): string => `core/base-kit:chars/${f.replace(/\.png$/, '')}`;
+  it('draws each person standing within 1 art px of their declared height, at the factor the cast gives the sheet', () => {
+    for (const handle of TOWN_PERSON_HANDLES) {
+      const f = `${handle}_idle_front.png`;
+      if (!sheets.includes(f)) continue; // a person whose sheets are not in this kit yet is checked where they land
+      const drawn = rowsOf(f)[0]! * factorOf(ref(f));
+      expect(Math.abs(drawn - TOWN_PEOPLE[handle].height), `${f}: drawn ${drawn.toFixed(1)} art px, declared ${TOWN_PEOPLE[handle].height.toFixed(1)}`).toBeLessThanOrEqual(1);
+    }
+  });
+  it('keeps every frame of every sheet within 2 art px of it (a raised arm, a bob), so one factor holds the whole person', () => {
+    for (const f of sheets) {
+      const handle = f.split('_')[0] as keyof typeof TOWN_PEOPLE;
+      for (const rows of rowsOf(f)) expect(Math.abs(rows * factorOf(ref(f)) - TOWN_PEOPLE[handle].height), f).toBeLessThanOrEqual(2);
+    }
   });
 });

@@ -8,7 +8,7 @@
  * "Height" is the rows the drawing covers on the screen, so a thing seen from above (a fire ring, a pit, a heap) counts the depth of its top as the picture draws it.
  * A drawn variant (`_b`, `_c`, `_d`) takes its base's row. Read by the cast step (cast-scale.ts), which turns each height into the sprite's density.
  */
-import { BODY_ART_PX, FIGURE_ART_H, KIT_ART_PX } from '../../../game/src/contact';
+import { BODY_ART_PX, FIGURE_ART_H, KIT_ART_PX, TOWN_PERSON_HANDLES } from '../../../game/src/contact';
 
 /** The figure's height in metres: the person every real height is measured against. */
 export const FIGURE_M = 1.75;
@@ -95,16 +95,24 @@ export const OBJECT_SIZES: Readonly<Record<string, ObjectSize>> = {
 const townPerson = (pickedAtThreeQuarters: number): number => (pickedAtThreeQuarters * KIT_ART_PX * BODY_ART_PX) / (3 / 4);
 
 /**
- * The people who play sheets of their own (game/src/townsfolk.ts) stand as tall as the still they replace: Maru as the elder (46), through `townPerson`. Every sheet of one
- * person has ONE factor, the height over the rows their idle front draws (soles to crown, measured on the cut sheets), so an arm raised in an action does not shrink them the way a height cut to the tallest
- * drawing of its sheet would. Each sheet's cell has the soles on its bottom row.
+ * The people who play sheets of their own (game/src/townsfolk.ts) stand at the height they were picked at, through ONE factor each: that height over the rows of their idle drawing
+ * (soles to crown, the standing frame of their idle front, measured on the packed sheets), so an arm raised in an action does not shrink them the way a height cut to the tallest drawing of its
+ * sheet would. Maru stands as the elder he replaces (46, through `townPerson`) and Pell as the trader (50); Wenna is 47 art px (the owner's pick of look C, DECISIONS 2026-12-20) and Ketil 50
+ * (the player's own height: no still of his to match, so open for the owner). Without a row here a sheet of the kit shows one sheet px as one art px, a 65 row person 65 art px tall, a quarter
+ * above the player (50). Each sheet's cell has the soles on its bottom row. The handles are contact.ts `TOWN_PERSON_HANDLES`.
  */
-const TOWN_PEOPLE = { maru: { height: townPerson(46), rows: 65 } } as const;
+export const TOWN_PEOPLE: Readonly<Record<(typeof TOWN_PERSON_HANDLES)[number], { height: number; rows: number }>> = {
+  maru: { height: townPerson(46), rows: 65 },
+  wenna: { height: 47, rows: 65 },
+  ketil: { height: 50, rows: 65 },
+  pell: { height: townPerson(50), rows: 66 },
+};
 
 /** Art px a sheet px of a town person's own sheet stands at, or undefined for any other path. */
 export function townPersonFactor(path: string): number | undefined {
-  const who = /^chars\/(maru)_/.exec(path)?.[1] as keyof typeof TOWN_PEOPLE | undefined;
-  return who === undefined ? undefined : TOWN_PEOPLE[who].height / TOWN_PEOPLE[who].rows;
+  const who = /^chars\/([a-z]+)_/.exec(path)?.[1];
+  const row = who === undefined ? undefined : (TOWN_PEOPLE as Readonly<Record<string, { height: number; rows: number } | undefined>>)[who];
+  return row === undefined ? undefined : row.height / row.rows;
 }
 
 /**

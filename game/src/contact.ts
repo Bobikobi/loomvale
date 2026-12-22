@@ -65,8 +65,11 @@ export const isBodyPath = (path: string): boolean => /^chars\/(human|elf|skeleto
 /** Whether a kit path is a creature (`creatures/roe_walk`): the animals take `BODY_ART_PX` too, so each keeps its size beside her (the manager's ruling of 16.12: the 06.12 ratio back, x0.746). */
 export const isCreaturePath = (path: string): boolean => /^creatures\//.test(path);
 
-/** Whether a kit path is a sheet of a town person drawn on their own (townsfolk.ts: `chars/maru_idle_front`, `chars/pell_show_front`); its factor is `townPersonFactor`. */
-export const isTownPersonPath = (path: string): boolean => /^chars\/(maru)_/.test(path);
+/** The town's people who play sheets of their own, by the handle their sheets are named with (`chars/<handle>_idle_front`): the one list the factor (object-sizes.ts `TOWN_PEOPLE`) and the smooth draw follow. */
+export const TOWN_PERSON_HANDLES = ['maru', 'wenna', 'ketil', 'pell'] as const;
+
+/** Whether a kit path is a sheet of a town person drawn on their own (townsfolk.ts: `chars/maru_idle_front`, `chars/pell_show_front`, `chars/wenna_walk_left`); its factor is `townPersonFactor`. */
+export const isTownPersonPath = (path: string): boolean => new RegExp(`^chars/(${TOWN_PERSON_HANDLES.join('|')})_`).test(path);
 
 /** Whether a kit path is a figure the owner's pick of 16.12 12:4x ("3", full resolution) draws smooth at the screen's pixels: a person's body, a creature, the elder and the trader (and their blink). */
 export const isFigurePath = (path: string): boolean => isBodyPath(path) || isCreaturePath(path) || isTownPersonPath(path) || /^chars\/(elder|trader)(_blink)?$/.test(path);
