@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import { PaintedThreads } from '../src/painted-threads';
-import { CHUNK, shapes, threadEdge, type Thread } from '../src/painted-threads-core';
+import { CHUNK, SHORT_H, shapes, threadEdge, type Thread } from '../src/painted-threads-core';
 
 vi.mock('phaser', () => {
   const any: unknown = new Proxy(class {}, { get: (t, k) => (k === 'then' ? undefined : k === 'prototype' ? t.prototype : any), apply: () => any });
@@ -48,6 +48,10 @@ describe('the grass that cuts a body at its feet', () => {
     expect(m.chunk.wins).toHaveLength(3); // still drawn in front of the wall, and so over the foot
     expect(m.legCut()).toBeGreaterThanOrEqual(519);
     expect(m.legCut()).toBeLessThan(FEET.ay);
+    // tall threads alone before a wall: the ankle, as in short grass, and not the shin
+    const lone = m.grass.edge(FEET)!;
+    const short = threadEdge(TALL.map(([x, y]) => thread(x, y, SHORT_H[1])), FEET)!;
+    for (let x = LEG[0]; x <= LEG[1]; x++) expect(lone.tips[x - lone.x0], `column ${x}`).toBeCloseTo(short.tips[x - short.x0]!, 3);
   });
 
   it('cuts the leg in the open meadow as before', () => {
