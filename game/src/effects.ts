@@ -216,7 +216,7 @@ export const MOMENTS: Readonly<Record<MomentId, Moment>> = {
   // a node of the tree learned: under a level's, no light
   'node-learned': { parts: [burst('fx-spark', 4, 'rise', 10), burst('fx-mote', 6, 'rise', 14)], danger: false },
   // a point placed on an attribute: four motes that leave from one place over the head, the smallest of the three
-  'point-placed': { parts: [burst('fx-mote', 4, 'part', 17)], danger: false },
+  'point-placed': { parts: [burst('fx-mote', 4, 'part', 11)], danger: false },
   // an animal dressed whole at a fine grade, and at a true one: motes off the one who did it, and sparks for the best
   'dress-fine': { parts: [burst('fx-mote', 4, 'rise', 8)], danger: false },
   'dress-true': { parts: [burst('fx-spark', 3, 'rise', 8), burst('fx-mote', 5, 'rise', 8)], danger: false },
