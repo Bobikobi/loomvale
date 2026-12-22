@@ -143,6 +143,7 @@ export async function recordCounters(o: CounterOptions): Promise<Record<string, 
       let expects = 0;
       for (const e of scene.expects) expects += await until(page, e.js, `${scene.name}: ${e.what}`);
       lap('expects', expects);
+      if (scene.crowd) console.log(`[${label}] ${scene.name} crowd: ${await page.eval<string>('JSON.stringify(window.__futureLoad)')}`);
       await closeBoxes(page);
       lap('drain', await drain(page));
       await step(page, o.warmSteps ?? WARM_STEPS);
