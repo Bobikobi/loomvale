@@ -5,6 +5,7 @@
  *
  *   town-noon          the town square at noon, clear sky: today's route, unchanged (the default)
  *   town-night         the same ground and route at night, the lamps lit
+ *   town-dusk          the same ground and route while the evening comes: the leg holds 17:00, when the lamps and the windows first light the ground
  *   woods-torch-night  the woods at night, her torch held among the trunks
  *   meadow-wind        the meadow's tall grass at noon, the hour's wind blowing
  *   cross-valley       a minute's walk across several painted units, for the hitch when a unit is first drawn
@@ -19,7 +20,7 @@
 import type { Page } from '../../game/e2e/cdp';
 import { teleport } from '../../game/e2e/teleport';
 
-export const SCENE_NAMES = ['town-noon', 'town-night', 'woods-torch-night', 'camp-night', 'camp-fire-night', 'meadow-wind', 'cross-valley', 'town-rain'] as const;
+export const SCENE_NAMES = ['town-noon', 'town-night', 'town-dusk', 'woods-torch-night', 'camp-night', 'camp-fire-night', 'meadow-wind', 'cross-valley', 'town-rain'] as const;
 export type SceneName = (typeof SCENE_NAMES)[number];
 export const DEFAULT_SCENE: SceneName = 'town-noon';
 
@@ -91,6 +92,8 @@ export function startsAround(radius = 4): [number, number][] {
 const NIGHT: Expect[] = [{ what: 'the night (the world is not dark: the hour did not take)', js: `window.__game.world.night > 0.15` }];
 /** The town's lamp posts stand: the painted land's lamps, which burn in the night's hours (in town no lantern is lit, the game keeps it out where she is safe). */
 const LAMPS: Expect[] = [{ what: 'the lamps (the land has no lamp posts)', js: `window.__game.world.lamps.length > 0` }];
+/** The evening has not come: the lamps' first minute (17:00, light.ts GATES) is still ahead with room for the walk to the start, so the leg holds it. */
+const BEFORE_LAMPS: Expect[] = [{ what: 'the afternoon (the lamps\' hour has passed: the leg would not hold their first minute)', js: `window.__painted.litMinute >= 960 && window.__painted.litMinute < 1000` }];
 /** Her own fire burns and the scene draws it (`fire: true` scenes): the kernel holds it, and the world has the fire's look. */
 const OWN_FIRE_BURNS: Expect[] = [{ what: 'her own fire (the kindle was refused or the scene did not draw it)', js: `!!window.__game.session.state.player.own && window.__game.world.fires.has('own')` }];
 /** The tiles beside her the kindle is tried on, nearest first (it takes only the next tiles). */
@@ -145,6 +148,20 @@ export const SCENES: Record<SceneName, Scene> = {
     max_blocked: 0.2,
     lantern: false,
     expects: [...NIGHT, ...LAMPS],
+  },
+  'town-dusk': {
+    name: 'town-dusk',
+    about: 'the town square as the evening comes: the clock runs from 16:10 through the setup, and the leg holds 17:00, when every lamp and window lays its first light',
+    // 1.2 minutes a second: the walk to the start and the warm-up take 10 to 35 s, the leg's 45 s are 54 minutes, so 17:00 falls inside it
+    minute: 970,
+    query: SKY_QUERY,
+    place: { kind: 'square' },
+    route: 'band',
+    leg_ms: 45_000,
+    starts: SQUARE_STARTS,
+    max_blocked: 0.2,
+    lantern: false,
+    expects: [...BEFORE_LAMPS, ...LAMPS],
   },
   'woods-torch-night': {
     name: 'woods-torch-night',

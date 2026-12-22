@@ -30,8 +30,8 @@ describe('the scene table', () => {
     expect(Math.max(...ROUTE.map((e) => e.at_ms))).toBeLessThan(s.leg_ms);
   });
 
-  test('eight scenes, each under its own name, and the queue knows exactly these', () => {
-    expect([...SCENE_NAMES]).toEqual(['town-noon', 'town-night', 'woods-torch-night', 'camp-night', 'camp-fire-night', 'meadow-wind', 'cross-valley', 'town-rain']);
+  test('nine scenes, each under its own name, and the queue knows exactly these', () => {
+    expect([...SCENE_NAMES]).toEqual(['town-noon', 'town-night', 'town-dusk', 'woods-torch-night', 'camp-night', 'camp-fire-night', 'meadow-wind', 'cross-valley', 'town-rain']);
     for (const n of SCENE_NAMES) expect(SCENES[n].name).toBe(n);
     expect([...KNOWN_SCENES]).toEqual([...SCENE_NAMES]);
   });
@@ -61,6 +61,17 @@ describe('the scene table', () => {
     expect(SCENES['town-rain'].expects.map((e) => e.what).join('|')).toMatch(/rain/);
   });
 
+  test('the dusk scene holds 17:00 in its leg, however long the setup takes (10 to 35 s at 1.2 minutes a second)', () => {
+    const s = SCENES['town-dusk'];
+    for (const setup of [10, 35]) {
+      const from = s.minute + setup * 1.2;
+      expect(from).toBeLessThan(17 * 60);
+      expect(from + (s.leg_ms / 1000) * 1.2).toBeGreaterThan(17 * 60 + 5);
+    }
+    expect([s.lantern, s.route, s.place]).toEqual([false, 'band', { kind: 'square' }]);
+    expect(s.expects.map((e) => e.what).join('|')).toMatch(/afternoon.*lamps/);
+  });
+
   test('the clouds are off unless asked for, and then change the sky alone', () => {
     expect(parseFeelArgs([])).toMatchObject({ clouds: false, scene: DEFAULT_SCENE });
     expect(parseFeelArgs(['--clouds', '--scene', 'meadow-wind'])).toMatchObject({ clouds: true, scene: 'meadow-wind' });
@@ -82,8 +93,8 @@ describe('the scene table', () => {
   });
 
   test('sceneOf and parseScenes refuse an unknown or repeated name, and keep the order asked', () => {
-    expect(() => sceneOf('town-dusk')).toThrow(SceneFault);
-    expect(() => sceneOf('town-dusk')).toThrow(/known: town-noon/);
+    expect(() => sceneOf('town-dawn')).toThrow(SceneFault);
+    expect(() => sceneOf('town-dawn')).toThrow(/known: town-noon/);
     expect((parseScenes('cross-valley,town-noon') as Scene[]).map((s) => s.name)).toEqual(['cross-valley', 'town-noon']);
     expect(parseScenes('town-noon,nope')).toMatch(/unknown scene "nope"/);
     expect(parseScenes('town-noon,town-noon')).toMatch(/named twice/);
