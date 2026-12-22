@@ -1,12 +1,19 @@
 /** What stands up sorts by its foot row, whether or not a body can cross its tile: the figure is never drawn over a thing she stands behind (the owner's rule for trees). */
-import { readFileSync } from 'node:fs';
-
-import { describe, expect, test } from 'vitest';
+import { describe, expect, test, vi } from 'vitest';
 
 import classesFile from '../../tools/src/angles/classes.json' with { type: 'json' };
 import { loadBundle } from '../../tools/test/helpers/world.js';
+import { app } from '../src/app';
 import { variantBase } from '../src/cast';
+import { TUFTS, plantLook } from '../src/plantlook';
 import { LIES_FLAT, figureDepth, propDepth } from '../src/prop-depth';
+import { WorldScene } from '../src/scenes/world';
+import { SignBoards } from '../src/sign-boards';
+
+vi.mock('phaser', () => {
+  const any: unknown = new Proxy(class {}, { get: (t, k) => (k === 'then' ? undefined : k === 'prototype' ? t.prototype : any), apply: () => any });
+  return new Proxy({ default: any } as Record<string | symbol, unknown>, { get: (t, k) => (k === 'then' ? undefined : (t[k] ?? any)), has: () => true });
+});
 
 const T = 16;
 const FLAT = 2;
@@ -20,7 +27,9 @@ const isFlat = (cls: string): boolean => cls.startsWith('flat-');
 
 const props = loadBundle().map.props;
 const crossed = props.filter((p) => !p.solid);
-const depthOf = (p: (typeof props)[number]): number => propDepth(nameOf(p.sprite), p.solid, (p.y + p.h) * T, FLAT);
+/** A tuft is drawn a few units off its tile's foot (plantlook.ts), and that is its foot. */
+const footOf = (p: (typeof props)[number]): number => (p.y + p.h) * T + (TUFTS.includes(nameOf(p.sprite)) ? plantLook(p.x, p.y).dy : 0);
+const depthOf = (p: (typeof props)[number]): number => propDepth(nameOf(p.sprite), p.solid, footOf(p), FLAT);
 const bodyOn = (row: number, feet: number): number => figureDepth(row * T + T / 2, feet, Infinity);
 
 describe('the valley\'s props a body can cross', () => {
@@ -54,8 +63,24 @@ test('the game\'s list of flat props is the classes\' own', () => {
   expect([...LIES_FLAT].sort()).toEqual([...new Set(flat)].sort());
 });
 
-test('the scene sorts no prop by whether a body can cross it', () => {
-  const world = readFileSync(new URL('../src/scenes/world.ts', import.meta.url), 'utf8');
-  expect(world.match(/\.solid\b[^;\n]*\?[^;\n]*DEPTH\.flat/g)).toBeNull();
-  expect(world.match(/propDepth\(/g)?.length).toBe(3);
+test('the scene lays every prop a body can cross at that depth, by the name it reads itself', () => {
+  /** the depth of each thing drawn, in the map's order: one a prop */
+  const laid: number[] = [];
+  /** a drawn thing that remembers its depth; everything else it is asked for answers with itself */
+  const thing = (at?: number): unknown => {
+    const self: unknown = new Proxy({}, { get: (_, k) => (k === 'setDepth' ? (d: number) => { if (at !== undefined) laid[at] = d; return self; } : k === 'x' || k === 'y' ? 0 : k === 'texture' ? { key: '' } : () => self) });
+    return self;
+  };
+  const next = (): unknown => thing(laid.push(Number.NaN) - 1);
+  const bundle = loadBundle();
+  app.bundle = bundle;
+  const scene = Object.assign(Object.create(WorldScene.prototype) as object, {
+    b: { ...bundle, map: { ...bundle.map, props: crossed } }, signBoards: new SignBoards(), noCast: new Set(), hazards: [], cycles: [], lampPosts: [],
+    signs: new Map(), notes: new Map(), searches: new Map(), litBy: new Map(), fireAt: new Map(), tops: new Map(),
+    drawnCreature: () => undefined, addLamp: () => undefined,
+    add: { image: () => thing(), sprite: next },
+    standing: next,
+  });
+  (scene as unknown as { buildProps(): void }).buildProps();
+  expect(laid.map((d, i) => `${crossed[i]?.sprite} ${crossed[i]?.x},${crossed[i]?.y}: ${d}`)).toEqual(crossed.map((p) => `${p.sprite} ${p.x},${p.y}: ${depthOf(p)}`));
 });
