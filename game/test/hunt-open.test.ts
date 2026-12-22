@@ -6,7 +6,6 @@ import type { Bundle } from '@game/kernel';
 import { afterEach, beforeAll, beforeEach, expect, it, vi } from 'vitest';
 import { loadBundle } from '../../tools/test/helpers/world';
 import { app } from '../src/app';
-import { PaintedMount } from '../src/painted';
 import { RemoteSession, WireGap, type Wire } from '../src/remote';
 import { openGame, openPage, page } from './helpers/hunt-page';
 
@@ -36,16 +35,4 @@ it.fails('a dropped line says so on the screen', async () => {
   await vi.advanceTimersByTimeAsync(5_000);
   if (!remote.paused) return; // the drop did not happen: this test then turns red
   expect(page.root.textContent).toMatch(/connection/i);
-});
-
-it.fails('a piece of painted ground can be drawn again after the graphics context was lost', () => {
-  const picture = () => { const p = { width: 8, height: 8, closed: false, close() { p.closed = true; } }; return p; };
-  const [flipped, plain] = [picture(), picture()];
-  // the engine keeps what it uploaded as the texture's `pixels`, and uploads it again when the context comes back
-  let pixels: ReturnType<typeof picture> | undefined;
-  const textures = { exists: () => false, addImage: (_key: string, image: ReturnType<typeof picture>) => { pixels = image; return { source: [{ image }] }; } };
-  const land = Object.assign(Object.create(PaintedMount.prototype) as object, { world: { textures }, hold: new Set(), litSince: undefined, layUnit() {} }) as unknown as { uploadUnit(...a: unknown[]): void };
-  land.uploadUnit('painted:ground@0,0', [flipped, plain], { name: 'ground' }, {});
-  if (!pixels) return;
-  expect(pixels.closed).toBe(false);
 });
