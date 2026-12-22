@@ -562,7 +562,7 @@ export class WorldScene extends Phaser.Scene {
   private butterflies: Emitter | undefined;
   private leaves: Emitter | undefined;
   /** the pack's effects (effects.ts): a spark on a hit, a starburst on a bite, dust on a landing, the camp fire's flame */
-  private effects!: EffectLayer;
+  effects!: EffectLayer;
   private fightWords!: FightWordLayer;
   /** the small health bar under each fighting creature, with its number (#866) */
   private foeBars!: FoeBarLayer;
@@ -4394,15 +4394,16 @@ export class WorldScene extends Phaser.Scene {
       stepMs = this.paceMs;
     } else {
       const ask = control ? app.controls.ask() : { dir: [0, 0] as const, share: 0, gait: 'walk' as Gait };
-      const label: Gait = ask.gait === 'run' && carrying ? 'walk' : ask.gait;
-      // the ramp is counted in the walk's pace at this load; the thumb's share is of the pace of the gait it picked
-      const unit = (ART_PX * 1000) / gaitStepMs(this.b, s.state, 'walk');
-      const slow = (ART_PX * 1000) / gaitStepMs(this.b, s.state, 'slow_walk');
-      const sneak = (ART_PX * 1000) / gaitStepMs(this.b, s.state, 'sneak');
       if (!control || moved) {
         this.ramp.reset();
         this.turnPace.reset();
       }
+      // let go of a slow walk or a sneak, she comes to rest in it: the picture, and what the animals hear
+      const label: Gait = this.ramp.gaitFor(ask.dir, ask.gait === 'run' && carrying ? 'walk' : ask.gait);
+      // the ramp is counted in the walk's pace at this load; the thumb's share is of the pace of the gait it picked
+      const unit = (ART_PX * 1000) / gaitStepMs(this.b, s.state, 'walk');
+      const slow = (ART_PX * 1000) / gaitStepMs(this.b, s.state, 'slow_walk');
+      const sneak = (ART_PX * 1000) / gaitStepMs(this.b, s.state, 'sneak');
       // the drawn facing turns toward the thumb one 45-degree step at a time (TURN_STEP_MS, twice as fast from rest, and a press is finished after release); while it turns the body walks the way it is drawn facing, and
       // from rest it waits until the facing has arrived (30 ms a step, 60 ms for a quarter turn), so the first step is drawn in the way it goes and never sets off the wrong way
       const held = ask.dir[0] !== 0 || ask.dir[1] !== 0;
@@ -4418,6 +4419,7 @@ export class WorldScene extends Phaser.Scene {
       // a stop that began this frame, for the pose to end on a contact (`walkFrame`); a stop that was under way and a hand back on the stick end it
       this.stopV0 = !held && speed > 0 ? this.stopV0 || v0 * this.turnPace.groundShare : 0;
       gait = reportedGait(label, speed, unit, slow, sneak);
+      if (held) this.ramp.walked(gait);
       this.paceMs = gaitStepMs(this.b, s.state, gait);
       input = [ask.dir[0], ask.dir[1]];
       stepMs = groundSpeed > 0 ? (ART_PX * 1000) / groundSpeed : this.paceMs;
@@ -4568,7 +4570,7 @@ export class WorldScene extends Phaser.Scene {
   private puffAt(x: number, y: number): void {
     const texture = groundBits(this.b.map.legend[this.b.map.ground[y]?.[x] ?? '']?.tag);
     if (!texture) return;
-    this.effects.burst(texture, this.player.x, this.player.y - 1, texture === 'fx-leaf' ? 1 : 2 + Math.floor(Math.random() * 2), 'step', DEPTH.puff);
+    this.effects.burst(texture, this.player.x, this.player.y - 1, texture === 'fx-leaf' ? 1 : 2 + Math.floor(Math.random() * 2), 'step', DEPTH.puff, this.player.y - 0.5);
   }
 
   /** The walk's open tiles. The painted walk checks kit feet after this, in the same pass as the painted trunks. */
@@ -5177,8 +5179,8 @@ export class WorldScene extends Phaser.Scene {
   }
 
   /** The work's bits, thrown up and out from a spot: one of the layer's bursts (effect-layer.ts). */
-  private burst(texture: BurstTexture, x: number, y: number, n: number): void {
-    this.effects.burst(texture, x, y, n);
+  private burst(texture: BurstTexture, x: number, y: number, n: number, ground?: number): void {
+    this.effects.burst(texture, x, y, n, undefined, undefined, ground);
   }
 
   private startBusy(verb: string, ms: number, tick: number): void {
@@ -6407,14 +6409,14 @@ export class WorldScene extends Phaser.Scene {
       if (progress > 0.5) sound.sfx('crack', { pan, gain: 0.25 + 0.5 * progress });
       else sound.sfx('thud', { pan, gain: BLOW_GAIN.thud });
       this.burst('fx-chip', x, y, 6);
-      if (progress > 0.4 && img) this.burst('fx-leaf', x, y - img.displayHeight * 0.6, 2 + Math.round(progress * 4));
+      if (progress > 0.4 && img) this.burst('fx-leaf', x, y - img.displayHeight * 0.6, 2 + Math.round(progress * 4), y + T * 0.45);
     } else if (w.kind === 'mine') {
       // the stone starts to give as the wood does: a crack under the blows past the middle, more chips each time
       if (progress > 0.5) sound.sfx('crack', { pan, gain: 0.2 + 0.4 * progress });
       else sound.sfx('strike', { pan, gain: BLOW_GAIN.strike });
       this.burst('fx-dust', x, y, 5);
       this.burst('fx-spark', x, y - 4, 3);
-      this.burst('fx-chip', x, y - 2, 2 + Math.round(progress * 4));
+      this.burst('fx-grit', x, y - 2, 2 + Math.round(progress * 4));
     } else if (w.kind === 'pick') {
       sound.sfx('pluck', { pan, gain: 0.7 });
       this.burst('fx-leaf', x, y - 2, 4);
@@ -6438,7 +6440,7 @@ export class WorldScene extends Phaser.Scene {
     const x = (inst.x + 0.5) * T;
     const y = (inst.y + 0.6) * T;
     sound.sfx('crack', { gain: 0.8 });
-    this.burst('fx-chip', x, y - 2, 10);
+    this.burst('fx-grit', x, y - 2, 10);
     this.burst('fx-dust', x, y, 10);
     this.burst('fx-spark', x, y - 4, 4);
     this.shakeCamera(90, 0.002);
@@ -6530,7 +6532,7 @@ export class WorldScene extends Phaser.Scene {
           if (burn?.until === e.until) f.fedAt = burn.lit < e.until - logMsOf(this.b, s.state, e.id) ? s.tick : -Infinity;
         }
         // lit after its night was lost: no sparks of cheer
-        if (f && !(s && feedTooLate(this.b, s.state, e.id, s.state.tick))) this.burst('fx-spark', f.spr.x, f.spr.y - 8, 10);
+        if (f && !(s && feedTooLate(this.b, s.state, e.id, s.state.tick))) this.burst('fx-spark', f.spr.x, f.spr.y - 8, 10, f.spr.y + 0.5);
       }
       if (e.e !== 'gain') continue;
       const ref = this.b.items[e.item]?.sprite;
