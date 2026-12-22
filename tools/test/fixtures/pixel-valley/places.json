@@ -1,0 +1,24 @@
+{
+  "core/berry-bushes": {
+    "count": 4,
+    "scatter": []
+  },
+  "core/wild-herbs": {
+    "count": 3,
+    "scatter": []
+  },
+  "core/forest-mushrooms": {
+    "count": 3,
+    "scatter": [
+      "core/lone-mushrooms-1",
+      "core/lone-mushrooms-2",
+      "core/lone-mushrooms-3",
+      "core/lone-mushrooms-4",
+      "core/lone-mushrooms-5",
+      "core/lone-mushrooms-6",
+      "core/lone-mushrooms-7",
+      "core/lone-mushrooms-8",
+      "core/lone-mushrooms-9"
+    ]
+  }
+}

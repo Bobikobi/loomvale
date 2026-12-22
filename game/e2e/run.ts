@@ -25,7 +25,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 const E2E_DIR = dirname(fileURLToPath(import.meta.url));
 
 /** Every script, in the order `pnpm e2e` plays them. A new script goes here and into one group below. */
-const ALL = ['opening', 'stealth', 'tending', 'hud', 'camera', 'play3d', 'map', 'shop', 'shop-stock', 'shop-interior', 'fishing', 'signin', 'load', 'tree', 'landscape', 'controls', 'sea', 'clips', 'jump', 'start', 'stones', 'effects', 'wildlife', 'pack', 'bagwin', 'handskill', 'gpu-parity'];
+const ALL = ['opening', 'stealth', 'tending', 'hud', 'camera', 'play3d', 'map', 'shop', 'shop-stock', 'shop-interior', 'fishing', 'signin', 'load', 'tree', 'landscape', 'controls', 'sea', 'clips', 'jump', 'start', 'stones', 'effects', 'wildlife', 'pack', 'bagwin', 'handskill', 'gpu-parity', 'music'];
 
 /**
  * The 3D door is out of CI (the owner, 29.11.2026 08:16: "take out the door and take out the 3D until further notice"): while this is
@@ -63,7 +63,8 @@ const GROUPS: Record<string, Group> = {
   // green 4.6-5.2 min on three runs of 19.12 (job time, setup included): 16 is about three times, room for one retry
   'opening-desktop': { entries: [{ name: 'opening-desktop', script: 'opening', env: { E2E_SKIP: 'phone' } }], minutes: 16 },
   // run 50468333644 (19.12): 418 s with setup, less tree (225 s): about 193 s
-  'stealth-hud-landscape': { entries: ['stealth', 'hud', 'landscape'].map(plain), minutes: 10 },
+  // music (a title, one wake, the settings window and one dusk) adds well under a minute
+  'stealth-hud-landscape': { entries: ['stealth', 'hud', 'landscape', 'music'].map(plain), minutes: 12 },
   // 511 s with tending and controls (128 s of it), so about 383 s alone: 19 minutes is about three times
   'sea-and-clips': { entries: ['sea', 'clips'].map(plain), minutes: 19 },
   // the only scripts that serve game/dist-3d: play3d, and load for its bag button. While the door is out (DOOR_3D_IN_CI) this plays load (its classic checks) and camera

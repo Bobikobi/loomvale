@@ -31,6 +31,7 @@ import {
   step,
 } from '@game/kernel';
 import { app } from '../src/app';
+import { SONG_OF, musicState, signalsOf } from '../src/audio/state';
 import {
   HOME_SPEED,
   type Run,
@@ -44,10 +45,8 @@ import {
   glowAt,
   glowPixels,
   huntGround,
-  huntSong,
   predatorSpriteAt,
   roundStep,
-  songFade,
   wolfDrawn,
 } from '../src/predator';
 import type { Session } from '../src/session';
@@ -406,7 +405,7 @@ describe('the wolf drawn on a hunt', () => {
 
 describe('the music of a hunt', () => {
   /** The song the scene asks for: the hour here is the kernel's, which the shade's night follows hour for hour. */
-  const song = (b: Bundle, s: State) => huntSong(s.player.chase !== null, isNight(b, s.tick));
+  const song = (b: Bundle, s: State) => SONG_OF[musicState(signalsOf(b, s, isNight(b, s.tick)))];
 
   test("the hunt's own from the moment it begins, and back when it ends, however it ends", () => {
     const b = reachWorld();
@@ -417,14 +416,15 @@ describe('the music of a hunt', () => {
     expect(only(start.events, 'seen')).toHaveLength(1);
     expect(song(b, start.state)).toBe('chase');
 
-    // outrun to the town
+    // outrun to the town, where the night keeps the routine (the night piece is for outside it)
     const safe = move(b, start.state, TOWN, NIGHT + 1000);
     expect(only(safe.events, 'safe')).toHaveLength(1);
-    expect(song(b, safe.state)).toBe('night');
+    expect(song(b, safe.state)).toBe('valley');
 
     // bitten to a fall on the way
     const fell = move(b, hunted(b, 25), TOWN, NIGHT + 2600);
     expect(only(fell.events, 'fall')).toHaveLength(1);
+    // the fall leaves her outside the town, so the night piece plays
     expect(song(b, fell.state)).toBe('night');
 
     // still hunted at dawn: the next report after it ends the hunt
@@ -437,16 +437,7 @@ describe('the music of a hunt', () => {
     lost.player.chase = { hazard: 'test/gone', since: NIGHT, bites: 1 };
     const gone = move(b, lost, TOWN, NIGHT + 3000);
     expect(gone.state.player.chase).toBeNull();
-    expect(song(b, gone.state)).toBe('night');
-  });
-
-  test('a hunt cuts in at once, its end eases back, and dusk and dawn take their time', () => {
-    expect(songFade('night', 'chase')).toBe(250);
-    expect(songFade('valley', 'chase')).toBe(250);
-    expect(songFade('chase', 'night')).toBe(2500);
-    expect(songFade('chase', 'valley')).toBe(2500);
-    expect(songFade('valley', 'night')).toBe(4000);
-    expect(songFade(undefined, 'valley')).toBe(4000);
+    expect(song(b, gone.state)).toBe('valley');
   });
 });
 
