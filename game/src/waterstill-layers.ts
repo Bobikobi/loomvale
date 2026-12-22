@@ -8,7 +8,7 @@ import { type WaterField } from './waterfield';
 import { type CamLook, type PxRect, type PxView, TARGET_SLACK, cameraView, cellRoutePays, fitView, partOf, targetSizeOf, visiblePart } from './water-rects';
 import { cellsDue } from './hold-rows';
 import { DEFAULT_WIND } from './wind';
-import { STILL_CELL, STILL_FS, sheetAlphaOf, smoothBoxOf, stillBake, stillLightOf, type StillScene } from './waterstill';
+import { NO_SKY, SKY_WASH, STILL_CELL, STILL_FS, sheetAlphaOf, smoothBoxOf, stillBake, stillLightOf, type StillScene } from './waterstill';
 
 export const FIELD_KEY = 'painted:water-field';
 export const BASE_KEY = 'painted:water-base';
@@ -106,7 +106,7 @@ export class StillWater {
   private readonly cells = new Map<string, CellPart[]>();
   private target?: { tex: Phaser.Textures.DynamicTexture[]; w: number; h: number; n: number };
   private listening = false;
-  private light: ReturnType<typeof stillLightOf> = { light: [1, 1, 1], hold: [1, 1, 1], sun: [1, 1, 1], dir: [-0.25, 0.3], wind: [DEFAULT_WIND.x, DEFAULT_WIND.y], sparkle: 0, warm: 0, noon: 0, lane: 0 };
+  private light: ReturnType<typeof stillLightOf> = { light: [1, 1, 1], hold: [1, 1, 1], sun: [1, 1, 1], dir: [-0.25, 0.3], wind: [DEFAULT_WIND.x, DEFAULT_WIND.y], sparkle: 0, warm: 0, noon: 0, lane: 0, sky: NO_SKY };
   private fade = 0;
   private dashView = 0;
 
@@ -213,9 +213,12 @@ export class StillWater {
         set('uSun', this.light.sun);
         set('uL', this.light.dir);
         set('uSparkle', this.light.sparkle);
-        set('uDash', this.dash);
+        set('uDash', this.dash * (1 - SKY_WASH.dash * this.light.sky.k));
         set('uDashView', this.dashView);
         set('uWarm', this.light.warm);
+        set('uSky', this.light.sky.k);
+        set('uSkyNear', this.light.sky.near);
+        set('uSkyFar', this.light.sky.far);
         set('uNoon', this.light.noon);
         set('uLane', this.lane() ? this.light.lane : 0);
         set('uDark', this.dark() ? 1 : 0);

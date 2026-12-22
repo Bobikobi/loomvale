@@ -85,6 +85,7 @@ import { decodeFootLine, footLineOk, type FootLine, type SheetPixels } from './p
 import { coloursNear, type CasterView, type SheetMaps } from './pool-casters';
 import { FrontCut, frontStats } from './painted-front';
 import { OccIndex, footingRow, rowsAbove, stripCover, stripDepth, type Footings, type Occluders } from './painted-occlude';
+import type { Sky } from './waterstill';
 import type { WorldScene } from './scenes/world';
 import { StillWater, type StillBaked } from './waterstill-layers';
 import { type WaterReach, reachOf, unitRects } from './water-rects';
@@ -197,6 +198,8 @@ export interface LightRow extends PaintedHour {
   cover?: number;
   /** the warmth of the shadows at this hour (private #44 B, rule L3): per channel, what a full shadow's tint is multiplied by, so a sunset's shadow turns red-brown instead of cool. Read only by the shadow's tint (`shadeTint`), never by the ambient (V5c: warming the ambient broke the water's hue). none: [1, 1, 1] */
   warm?: [number, number, number];
+  /** the sunset's pale sky on the still water (waterstill.ts SKY_WASH) */
+  sky?: Sky;
   /** the wind at this hour, a column per season: [x, y, speed (tiles a second), k] (wind.ts); none: the engine's own */
   wind?: Record<string, [number, number, number, number]>;
 }
@@ -217,6 +220,7 @@ export interface Lit {
   cover?: number;
   /** the shadow's warmth now (the table's `warm`, [1, 1, 1] when a row names none) */
   warm: [number, number, number];
+  sky?: Sky;
   /** the wind now (the table's `wind`, its season column) */
   wind: Wind;
   fog?: FogData;

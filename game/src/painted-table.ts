@@ -5,6 +5,7 @@
 import lightTables from './painted-light.json';
 import { coverDeep } from './painted-cover';
 import type { LightRow, Lit } from './painted';
+import type { Sky } from './waterstill';
 import { WIND_SEASON, windBetween, type Wind } from './wind';
 
 export const mix = (a: number, b: number, t: number): number => a + (b - a) * t;
@@ -78,6 +79,14 @@ export function lightRowsOf(scene: { id: string; hourset?: string }): LightRow[]
   return over && typeof over === 'object' ? rows.map((r) => ({ ...r, ...over })) : rows;
 }
 
+/** The sky on the water between two rows: a side with none keeps the other side's colours, so only its share fades. */
+function skyBetween(a: Sky | undefined, b: Sky | undefined, t: number): Sky | undefined {
+  if (!a && !b) return undefined;
+  const p = a ?? b!;
+  const q = b ?? a!;
+  return { k: mix(a?.k ?? 0, b?.k ?? 0, t), near: mix3(p.near, q.near, t), far: mix3(p.far, q.far, t) };
+}
+
 /** The world's light at a minute of the day: a straight line between the two rows around it, round the clock (the last row to the first over midnight). `hold` keeps the first and last row outside them instead (the standard's old two hours, a measure's lever). */
 export function litAt(rows: readonly LightRow[], minute: number, hold = false, season: string = WIND_SEASON): Lit {
   const n = rows.length;
@@ -112,6 +121,7 @@ export function litAt(rows: readonly LightRow[], minute: number, hold = false, s
     cover: a.cover === undefined && b.cover === undefined ? undefined : mix(a.cover ?? coverDeep(a.elev), b.cover ?? coverDeep(b.elev), t),
     warm: mix3(a.warm ?? NO_WARM, b.warm ?? NO_WARM, t),
     wind: windBetween(a.wind, b.wind, t, season),
+    sky: skyBetween(a.sky, b.sky, t),
     fog: a.fog && b.fog ? { bottom: mix(a.fog.bottom, b.fog.bottom, t), top: mix(a.fog.top, b.fog.top, t) } : undefined,
   };
 }

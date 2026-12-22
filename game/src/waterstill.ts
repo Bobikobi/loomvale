@@ -74,6 +74,13 @@ export const STILL: StillNumbers = {
  */
 export const OUTLINE_LIFT = { lo: 0.28, hi: 0.36, reach: [2, 5, 8], clear: 4, rim: 0.08, k: 1.0 } as const;
 
+/**
+ * The sunset's pale sky on the still water (the table's `sky`: how much, and its two colours). In art px: `bank` how far from a bank the light is whole, beside it and under one that lies up the screen, `rough` how
+ * far the streaks' noise breaks that edge; `held` what is left at the bank itself; `toward` the span along the sun's direction (of the land's height) over which the far colour turns to the near one, `away` the share at
+ * the far end; `under` what the darks leave of the painting (an estimate, so the add aims at the colour); `dash` how much the dashes lose; `most` THE number of a weaker wash: the most it may add to a channel.
+ */
+export const SKY_WASH = { bank: [14, 44], rough: 16, held: 0.15, toward: [0.12, 0.5], away: 0.5, under: 0.8, dash: 0.6, most: 0.6 } as const;
+
 /** the fragment shader of both passes; `uPass` 0 writes the darks (a multiplier), 1 the lights (an addend) */
 export function stillFs(S: StillNumbers): string {
   const DARK = `    // round 16: what stands in the water does not light a ring round it. The depth counted things like the bank, so the open water was darkened and the water within 16 art px of a rock was not: that was the ring.
@@ -141,6 +148,9 @@ uniform float uSparkle;
 uniform float uDash;
 uniform float uDashView;
 uniform float uWarm;
+uniform float uSky; // the sunset's pale sky on the water, 0 outside the evening (the table's `sky`)
+uniform vec3 uSkyNear; // its colour toward the sun, before the colour table
+uniform vec3 uSkyFar; // and away from it
 uniform float uLane;
 uniform float uDark;
 uniform float uMarks; // uDark without the old specks' switch: where the marks follow the lane and the shore
@@ -320,6 +330,7 @@ ${DARK}
   vec3 glint = vec3(mean3) + (uSun - vec3(mean3)) * mix(0.25, 0.9, uMarks);
   // a dash is lighter than the water it lies on by about the same share on dark water as on bright: what it adds follows the painting's brightness here (on the dark bone-moor water the flat add read as snow)
   float keep = clamp(0.15 + 1.4 * texture2D(uBase, uvA).r * toneY * (uLight.x + uLight.y + uLight.z) / 3.0, 0.0, 1.0);
+  if (uSky > 0.0) dash *= 1.0 - ${SKY_WASH.dash.toFixed(2)} * uSky; // quieter dashes on the pale water
   vec3 add = uLight * (${S.streak.lightAdd.toFixed(3)} * lightS + (${S.dash.add.toFixed(3)} * dash + ${S.patch.lift.toFixed(3)} * liftP) * keep + ${S.foam.add.toFixed(3)} * foam) * dim;
   // the lane's dashes take the hour's sun colour by half (a dash on the sun's road is the sun's light)
   add += uLight * (uSun / max(mean3, 0.001) - 1.0) * 0.5 * ${S.dash.add.toFixed(3)} * dash * keep * dim * uLane;
@@ -328,8 +339,8 @@ ${DARK}
   // order v11: the shallows are the lightest part of a body: the bank's own distance (not what stands in the water, round 16's ring) lifts the water's own colour by lift L* x the body's strength, fading out over the first liftTo art px
   if (uRamp > 0.5) add += texture2D(uPlate, uvCell).rgb * texture2D(uTone, utc).rgb * uLight * (pow(1.0 + ${S.depth.lift.toFixed(2)} * (0.5 + texture2D(uBody, uvA).g) * (1.0 - smoothstep(1.0, ${S.depth.liftTo.toFixed(1)}, dS)) / lcR, 3.0 / 2.2) - 1.0) * dim;
   // the cut's own dark outline (see OUTLINE_LIFT): a pixel of the painting darker than the outline's luma is lifted to the water round it, as the band leaves that water. The darks can only take light off, so the lift is an addend, lit as the ripples are
+  vec3 p0 = texture2D(uPlate, utc).rgb;
   {
-    vec3 p0 = texture2D(uPlate, utc).rgb;
     float wl = 1.0 - smoothstep(${OUTLINE_LIFT.lo.toFixed(2)}, ${OUTLINE_LIFT.hi.toFixed(2)}, dot(p0, vec3(0.2126, 0.7152, 0.0722)));
     if (wl > 0.0) {
       vec3 sum = vec3(0.0);
@@ -375,6 +386,15 @@ ${DARK}
   float faces = smoothstep(0.0, 0.5, -dot(normalize(into + 1e-5), normalize(vec2(uL.x, -uL.y))));
   add += foam * faces * uDash * dim * room * 0.25 * glint / max(max(glint.x, glint.y), max(glint.z, 0.001));
   add += streak * step(hash(dc * 1.9 + turn), 0.48) * sin(3.14159 * life) * uDash * dim * sMid * room * 0.7 * glint / max(max(glint.x, glint.y), max(glint.z, 0.001));
+  // the sky on the evening's water: pale light laid on it, never a turn of its own hue. It is held back near a bank, further under one that lies up the screen (that bank stands in the water as a dark mirror)
+  if (uSky > 0.0) {
+    float under = clamp(-into.y * 4.0, 0.0, 1.0);
+    float reach = mix(${SKY_WASH.bank[0].toFixed(1)}, ${SKY_WASH.bank[1].toFixed(1)}, under);
+    float open = mix(${SKY_WASH.held.toFixed(2)}, 1.0, smoothstep(reach * 0.35, reach, dS + (n - 0.5) * ${SKY_WASH.rough.toFixed(1)}));
+    float toward = smoothstep(${SKY_WASH.toward[0].toFixed(2)}, ${SKY_WASH.toward[1].toFixed(2)}, dot(pn, Ls));
+    vec3 lack = max(mix(uSkyFar, uSkyNear, toward) - p0 * uLight * ${SKY_WASH.under.toFixed(2)}, vec3(0.0)); // what the water here lacks of the sky's colour
+    add += min(lack * uSky * open * mix(${SKY_WASH.away.toFixed(2)}, 1.0, toward), vec3(${SKY_WASH.most.toFixed(2)})) * dim;
+  }
   gl_FragColor = vec4(add, 1.0);
 }`;
 }
@@ -467,9 +487,13 @@ export function stillBake(scene: StillScene, bedRgba: Uint8ClampedArray, alphaOf
 
 const mulHold = (a: readonly number[], b: readonly number[]): [number, number, number] => [a[0]! * b[0]!, a[1]! * b[1]!, a[2]! * b[2]!];
 
+/** The sky a sunset lays on the water: how much (0 to 1) and its colour toward the sun and away from it, before the colour table. */
+export interface Sky { k: number; near: readonly [number, number, number]; far: readonly [number, number, number] }
+export const NO_SKY: Sky = { k: 0, near: [0, 0, 0], far: [0, 0, 0] };
+
 /** What the passes read of the hour: the flat ground light, the sun, its direction, and the glint's and warm road's strengths (the table's `spec` and the sun's warmth). */
-export function stillLightOf(l: GroundLight & { spec: number; L3: readonly number[]; wind?: { x: number; y: number } }): { light: [number, number, number]; hold: [number, number, number]; sun: [number, number, number]; dir: [number, number]; wind: [number, number]; sparkle: number; warm: number; noon: number; lane: number } {
-  return { light: groundLightOf(l).flat, hold: mulHold(waterHold(l.amb), waterHoldTwilight(l)), sun: [l.sun[0], l.sun[1], l.sun[2]], dir: [l.L3[0]!, l.L3[1]!], wind: [l.wind?.x ?? DEFAULT_WIND.x, l.wind?.y ?? DEFAULT_WIND.y], sparkle: sparkleOf(l), warm: warmthOf(l), noon: burnOf(l.elev), lane: 1 - Math.min(1, Math.max(0, (l.elev - 0.5) / 0.22)) };
+export function stillLightOf(l: GroundLight & { spec: number; L3: readonly number[]; wind?: { x: number; y: number }; sky?: Sky }): { light: [number, number, number]; hold: [number, number, number]; sun: [number, number, number]; dir: [number, number]; wind: [number, number]; sparkle: number; warm: number; noon: number; lane: number; sky: Sky } {
+  return { light: groundLightOf(l).flat, hold: mulHold(waterHold(l.amb), waterHoldTwilight(l)), sun: [l.sun[0], l.sun[1], l.sun[2]], dir: [l.L3[0]!, l.L3[1]!], wind: [l.wind?.x ?? DEFAULT_WIND.x, l.wind?.y ?? DEFAULT_WIND.y], sparkle: sparkleOf(l), warm: warmthOf(l), noon: burnOf(l.elev), lane: 1 - Math.min(1, Math.max(0, (l.elev - 0.5) / 0.22)), sky: l.sky ? { ...l.sky, k: Math.round(l.sky.k * 64) / 64 } : NO_SKY };
 }
 
 export { fieldPixels };
