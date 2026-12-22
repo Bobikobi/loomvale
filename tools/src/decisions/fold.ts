@@ -4,13 +4,15 @@
  * It runs only in a release's prep pull request, beside `pnpm credits` and `pnpm board` (docs/team/WORKFLOW.md,
  * "Releasing"). The order is the entries' dates, then their first commit, then the name. The heading and the body
  * go in byte for byte. One file with a problem (files.ts) stops the fold before anything is written; a second run
- * finds no file and changes nothing.
+ * finds no file and changes nothing. An entry develop does not hold word for word (the prep's own, or one it edited)
+ * stops it too: folded, it would read as an entry written straight into the log (decisions-place), so it is added
+ * after the fold and waits for the next release.
  */
 import { existsSync, readFileSync, readdirSync, rmSync, rmdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { REPO_ROOT } from '../load';
-import { type GitRun, runGit } from './base';
+import { type GitRun, gitFolderTexts, resolveBase, runGit } from './base';
 import { DECISIONS_DIR, DECISIONS_FILE } from './entry-cap';
 import { type DecisionFile, checkDecisionFiles, decisionFiles } from './files';
 
@@ -24,11 +26,10 @@ export function commitOrder(repo: string, git: GitRun = runGit): string[] | null
   return names.filter((n, i) => names.lastIndexOf(n) === i);
 }
 
-/** By date, then first commit (a file not committed yet comes last), then name. */
+/** By date, then first commit, then name. */
 export function foldOrder(files: readonly DecisionFile[], commits: readonly string[]): DecisionFile[] {
-  const at = (f: DecisionFile): number => (commits.includes(f.name) ? commits.indexOf(f.name) : commits.length);
   const text = (a: string, b: string): number => (a < b ? -1 : a > b ? 1 : 0);
-  return [...files].sort((a, b) => text(a.name.slice(0, 10), b.name.slice(0, 10)) || at(a) - at(b) || text(a.name, b.name));
+  return [...files].sort((a, b) => text(a.name.slice(0, 10), b.name.slice(0, 10)) || commits.indexOf(a.name) - commits.indexOf(b.name) || text(a.name, b.name));
 }
 
 /** The log with the entries at its end, a blank line before each. An entry it already holds (a fold cut short) is not added twice. */
@@ -43,12 +44,17 @@ export function foldText(log: string, files: readonly DecisionFile[]): string {
   return out;
 }
 
-/** Folds the repository at `repo`; returns the names folded, in order, or throws with the lines to print. */
-export function fold(repo: string, git: GitRun = runGit): string[] {
+/** Folds the repository at `repo`, whose branch started from `base` on develop; returns the names folded, in order, or throws with the lines to print. */
+export function fold(repo: string, base: string, git: GitRun = runGit): string[] {
   const files = decisionFiles(repo);
   if (files.length === 0) return [];
   const issues = checkDecisionFiles(files);
   if (issues.length > 0) throw new Error(issues.map((i) => `${i.file}: ${i.message}`).join('\n'));
+  const landed = new Set(gitFolderTexts(base, DECISIONS_DIR, repo, git));
+  const own = files.filter((f) => !landed.has(f.text));
+  if (own.length > 0) {
+    throw new Error(own.map((f) => `${DECISIONS_DIR}/${f.name}: develop does not hold this text: take the file out (or its edit back), fold, then add it again for the next release`).join('\n'));
+  }
   const commits = commitOrder(repo, git);
   if (commits === null) throw new Error('the order needs the whole history of a git checkout: run "git fetch --unshallow" first');
   const ordered = foldOrder(files, commits);
@@ -62,7 +68,9 @@ export function fold(repo: string, git: GitRun = runGit): string[] {
 
 if (process.argv[1] !== undefined && import.meta.url === pathToFileURL(process.argv[1]).href) {
   try {
-    const names = fold(REPO_ROOT);
+    const base = resolveBase(process.env, REPO_ROOT);
+    if (base.ref === null) throw new Error(base.issues[0]?.message ?? 'DECISIONS_BASE=skip leaves no base to compare with');
+    const names = fold(REPO_ROOT, base.ref);
     for (const name of names) console.log(name);
     console.log(names.length === 0 ? `nothing to fold: ${DECISIONS_DIR}/ holds no entry` : `folded ${names.length} into ${DECISIONS_FILE}`);
   } catch (error) {

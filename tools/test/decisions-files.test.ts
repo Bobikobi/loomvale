@@ -7,7 +7,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { gitFolderTexts } from '../src/decisions/base';
 import { LOG_APPEND_REFUSED_FROM, checkDecisionsPlace } from '../src/decisions/entry-cap';
 import { checkDecisionFiles, decisionFileProblem, decisionFiles } from '../src/decisions/files';
-import { fold, foldOrder, foldText } from '../src/decisions/fold';
+import { fold, foldText } from '../src/decisions/fold';
 
 const LOG = '# Decisions\n\n## 2026-12-01 ✅ Old\n\nold body\n';
 const entry = (date: string, title: string, body = `about ${title}`): string => `## ${date} ✅ ${title}\n\n${body}\n`;
@@ -83,17 +83,23 @@ describe('the fold', () => {
     put('decisions/2026-12-22-zed.md', z.replace('tab', 'Tab')); // an edit is not a first commit
     put('decisions/2026-12-21-early.md', early);
     commit('early');
-    expect(fold(dir)).toEqual(['2026-12-21-early.md', '2026-12-22-zed.md', '2026-12-22-a.md']);
+    expect(fold(dir, 'HEAD')).toEqual(['2026-12-21-early.md', '2026-12-22-zed.md', '2026-12-22-a.md']);
     const folded = `${LOG}\n${early}\n\n${z.replace('tab', 'Tab')}\n${a}`;
     expect(read('DECISIONS.md')).toBe(folded);
     expect(existsSync(join(dir, 'decisions'))).toBe(false);
-    expect(fold(dir)).toEqual([]);
+    expect(fold(dir, 'HEAD')).toEqual([]);
     expect(read('DECISIONS.md')).toBe(folded);
   });
 
-  it('puts a file with no commit yet last in its day', () => {
-    const files = ['2026-12-22-a.md', '2026-12-22-b.md', '2026-12-22-c.md'].map((name) => ({ name, text: '' }));
-    expect(foldOrder(files, ['2026-12-22-c.md']).map((f) => f.name.slice(11, 12))).toEqual(['c', 'a', 'b']);
+  it('refuses an entry develop does not hold word for word, and writes nothing', () => {
+    put('decisions/2026-12-22-a.md', entry('2026-12-22', 'A'));
+    commit('a');
+    put('decisions/2026-12-22-a.md', entry('2026-12-22', 'A', 'edited'));
+    put('decisions/2026-12-22-own.md', entry('2026-12-22', 'Own'));
+    commit('the prep branch');
+    expect(() => fold(dir, 'HEAD^')).toThrow(/^decisions\/2026-12-22-a\.md: develop does not hold.*\ndecisions\/2026-12-22-own\.md: develop/);
+    expect(read('DECISIONS.md')).toBe(LOG);
+    expect(decisionFiles(dir)).toHaveLength(2);
   });
 
   it('does not add an entry twice after a fold that stopped before the files were removed', () => {
@@ -106,7 +112,7 @@ describe('the fold', () => {
     put('decisions/2026-12-22-a.md', entry('2026-12-22', 'A'));
     put('decisions/2026-12-22-long.md', entry('2026-12-22', 'Long', 'x\n'.repeat(7)));
     commit('both');
-    expect(() => fold(dir)).toThrow(/^decisions\/2026-12-22-long\.md: a new entry has 7 body lines/);
+    expect(() => fold(dir, 'HEAD')).toThrow(/^decisions\/2026-12-22-long\.md: a new entry has 7 body lines/);
     expect(read('DECISIONS.md')).toBe(LOG);
     expect(decisionFiles(dir)).toHaveLength(2);
   });
@@ -158,7 +164,7 @@ describe('decisions-place', () => {
     put('decisions/2026-12-22-a.md', entry('2026-12-22', 'A'));
     commit('a');
     const base = gitFolderTexts('HEAD', 'decisions', dir);
-    fold(dir);
+    fold(dir, 'HEAD');
     expect(checkDecisionsPlace(read('DECISIONS.md'), LOG, base, new Date(day))).toEqual([]);
     const more = `${read('DECISIONS.md')}\n${entry('2026-12-22', 'B')}`;
     expect(checkDecisionsPlace(more, LOG, base, new Date(day)).map((i) => i.where)).toEqual(['2026-12-22 ✅ B']);
