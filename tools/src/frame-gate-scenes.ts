@@ -63,6 +63,8 @@ export const SCENE_RULES: readonly SceneRule[] = [
       'game/src/painted-bark-core.ts',
       'game/src/painted-bark.json',
       'game/src/painted-bark.ts',
+      'game/src/painted-cuts-core.ts',
+      'game/src/painted-cuts.ts',
       'game/src/painted-blades-core.ts',
       'game/src/painted-blades.ts',
       'game/src/painted-flecks.ts',

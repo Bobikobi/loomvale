@@ -1,0 +1,20 @@
+{
+  "id": "kit-hand",
+  "what": "The painting's own things in place of the kit's on the valley: eight oaks, the young tree, the sapling and the stump (game/painted/valley-v1.cuts.png + .cuts.json)",
+  "decided_by": "the owner, 22.12: 'something is still not polished in how the objects are cut and pasted'; the manager agreed the first sheet's 15 verdicts and the order the same day",
+  "route": "reuse of our own material (docs/art/REUSE.md, step 3): no outside source, no image model called",
+  "source": {
+    "scene": "the valley's whole painting at its own size (2483 x 1792), before it was cut into pieces",
+    "oaks": "eight that stand free in it, at the feet the data's `from` names (plate objects 239, 356, 388, 232, 248, 349, 426, 455)",
+    "young_tree": "the small oak at (909, 1264)",
+    "sapling": "the young tree reduced to the kit sapling's 55 rows (premultiplied Lanczos, alpha cut at 110/255), as the valley's young woods are",
+    "stump": "our own draft stump-80215528e8fc (Gemini, 2026-11-20), for the painting has no cut stump: reduced to the kit stump's 19 rows, each px given the colour the painted trunks' wood has at its rank of lightness"
+  },
+  "left_out": [
+    "two oaks at (1959, 239) and (2013, 180): neighbours cross their crowns, so the cut edge ran straight",
+    "plate object 499, a rotten stump 44 rows tall: it does not read as felled"
+  ],
+  "tools": "cutlib.py (masks), pack.py (cut and pack)",
+  "palette": "the painting's own colours",
+  "status": "keep"
+}

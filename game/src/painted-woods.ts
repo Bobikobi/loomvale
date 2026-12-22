@@ -122,7 +122,7 @@ export async function readWoods(base: string, off = false): Promise<WoodsLoad | 
 }
 
 /** A picture drawn onto a canvas of its size. */
-async function canvasOf(blob: Blob): Promise<HTMLCanvasElement> {
+export async function canvasOf(blob: Blob): Promise<HTMLCanvasElement> {
   const bmp = await createImageBitmap(blob);
   const c = document.createElement('canvas');
   c.width = bmp.width;

@@ -423,12 +423,12 @@ export function normalRects(src: PNG, rects: readonly { sx: number; sy: number; 
   return out;
 }
 
-/** The painted lands' sheets of plate pieces that carry a map: `<scene>.woods.png` beside its `<scene>.woods.json` in game/painted/. Key `painted:<scene>.woods` in the lock. */
+/** The painted lands' sheets of plate pieces that carry a map: `<scene>.woods.png` and `<scene>.cuts.png`, each beside its `.json`, in game/painted/. Keys `painted:<scene>.woods` and `painted:<scene>.cuts` in the lock. */
 export function paintedSheetsOf(root: string): { key: string; sheet: string; data: string; map: string }[] {
   const dir = join(root, 'game', 'painted');
   if (!existsSync(dir)) return [];
   return readdirSync(dir)
-    .filter((f) => f.endsWith('.woods.json') && existsSync(join(dir, f.replace(/\.json$/, '.png'))))
+    .filter((f) => /\.(woods|cuts)\.json$/.test(f) && existsSync(join(dir, f.replace(/\.json$/, '.png'))))
     .map((f) => {
       const base = f.replace(/\.json$/, '');
       return { key: `painted:${base}`, sheet: join(dir, `${base}.png`), data: join(dir, f), map: join(dir, `${base}_n.png`) };
