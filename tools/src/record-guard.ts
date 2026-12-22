@@ -11,8 +11,10 @@ import type { Issue } from './load';
 import { gitReader, runGit, type GitRun } from './decisions/base';
 
 const WORDS = ['words', 'words_en'] as const;
+/** Files that moved to the private repo whole: a branch that brings one back (an old merge, a tool that still writes it) is refused by its path. */
+export const MOVED: readonly RegExp[] = [/^tools\/standards\/(?!(?:grade|clip-gates)\.json$)/, /^tools\/src\/standards\/pick-verdicts\.json$/];
 export const PROMPT_FILES: readonly RegExp[] = [/^tools\/kit-gen\/drafts\.jsonl$/, /^tools\/kit-gen\/[a-z0-9-]+\.manifest\.jsonl$/, /^docs\/art\/wrong-draws\/library\.jsonl$/];
-const MAY_HOLD = /"(?:words|words_en|prompt|shown)"\s*:/;
+const MAY_HOLD = /"(?:words|words_en|prompt|shown|en)"\s*:/;
 
 type Obj = Record<string, unknown>;
 const said = (v: unknown): boolean => typeof v === 'string' && v.trim() !== '';
@@ -24,10 +26,6 @@ function* objects(v: unknown): Generator<Obj> {
   for (const x of Object.values(v)) yield* objects(x);
 }
 
-function parse(text: string): unknown {
-  try { return JSON.parse(text); } catch { return null; } // a broken file is another check's to name
-}
-
 /** The records of a file: what each one holds that is private, keyed by its whole text so that a moved row reads the same. */
 export function privateRows(file: string, text: string): Map<string, { where: string; field: string }> {
   const out = new Map<string, { where: string; field: string }>();
@@ -36,8 +34,15 @@ export function privateRows(file: string, text: string): Map<string, { where: st
   const prompts = lines && !PROMPT_FILES.some((r) => r.test(file)); // a .json with a prompt is a spec a tool reads, not a record
   (lines ? text.split('\n') : [text]).forEach((line, i) => {
     if (!MAY_HOLD.test(line)) return;
-    for (const o of objects(parse(line))) {
-      const field = WORDS.find((k) => said(o[k])) ?? (prompts && said(o['prompt']) ? 'prompt' : said(o['verdict']) && Array.isArray(o['shown']) ? 'a verdict' : undefined);
+    let value: unknown;
+    try {
+      value = JSON.parse(line);
+    } catch { // what cannot be read cannot be cleared
+      out.set(line, { where: lines ? `line ${i + 1}` : '', field: 'a private field that is not JSON' });
+      return;
+    }
+    for (const o of objects(value)) {
+      const field = WORDS.find((k) => said(o[k])) ?? (prompts && said(o['prompt']) ? 'prompt' : said(o['verdict']) && (Array.isArray(o['shown']) || said(o['en'])) ? 'a verdict' : undefined);
       if (field === undefined) continue;
       out.set(JSON.stringify(o), { where: typeof o['id'] === 'string' ? o['id'] : lines ? `line ${i + 1}` : '', field });
     }
@@ -45,17 +50,22 @@ export function privateRows(file: string, text: string): Map<string, { where: st
   return out;
 }
 
-/** The data files that differ from the base, uncommitted and untracked ones too. */
-function changedData(base: string, root: string, git: GitRun): string[] {
-  const read = (args: string[]): string[] => (git(args, root)?.toString('utf8') ?? '').split('\0').filter((f) => /\.jsonl?$/.test(f));
-  return [...new Set([...read(['diff', '--name-only', '-z', '--no-renames', '--diff-filter=d', base]), ...read(['ls-files', '--others', '--exclude-standard', '-z'])])].sort();
+/** The files that differ from the base, uncommitted and untracked ones too; null when git could not say. */
+function changedFiles(base: string, root: string, git: GitRun): string[] | null {
+  const diff = git(['diff', '--name-only', '-z', '--no-renames', '--diff-filter=d', base], root);
+  const others = git(['ls-files', '--others', '--exclude-standard', '-z'], root);
+  if (diff === null || others === null) return null;
+  return [...new Set(`${diff.toString('utf8')}\0${others.toString('utf8')}`.split('\0').filter((f) => f !== ''))].sort();
 }
 
 export function recordIssues(base: string | null, root: string, git: GitRun = runGit): Issue[] {
   if (base === null) return [];
-  const files = changedData(base, root, git);
+  const changed = changedFiles(base, root, git);
+  if (changed === null) return [{ file: 'tools/src/record-guard.ts', where: '', level: 'error', message: 'git could not list the files this branch changes, so new rows were not checked [record-guard]' }];
+  const issues: Issue[] = changed.filter((f) => MOVED.some((r) => r.test(f))).map((file) => (
+    { file, where: '', level: 'error', message: 'this file is kept in the private record repo: take it off the branch (git rm), its rows are written there (AGENTS.md, "Where a record is written") [record-guard]' }));
+  const files = changed.filter((f) => /\.jsonl?$/.test(f) && !MOVED.some((r) => r.test(f)));
   const before = gitReader(base, files, root, git);
-  const issues: Issue[] = [];
   for (const file of files) {
     const rows = privateRows(file, readFileSync(join(root, file), 'utf8'));
     if (rows.size === 0) continue;

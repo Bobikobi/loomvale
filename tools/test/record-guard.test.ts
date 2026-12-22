@@ -7,7 +7,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { REPO_ROOT } from '../src/load';
 import { recordIssues } from '../src/record-guard';
 
-const LEDGER = 'tools/standards/verdicts.jsonl';
+const LEDGER = 'docs/calls.jsonl';
 /** The form of a real ledger row (its fields and nesting), with other words in it. */
 const row = (id: string, words = 'keep it, but darker'): string => `${JSON.stringify({ id, at: '2026-12-01T10:00:00', source: 'chat', subject: 'other', verdict: 'liked', what: 'the oak', words, shown: [], tool: null })}\n`;
 
@@ -57,6 +57,24 @@ describe('the record guard', () => {
     put('tools/standards/clip-gates.json', readFileSync(join(REPO_ROOT, 'tools/standards/clip-gates.json'), 'utf8'));
     put('docs/n.jsonl', `${JSON.stringify({ id: 'x', words: '', score: 3 })}\n`);
     expect(found()).toEqual([]);
+  });
+
+  it('refuses a moved file by its path, whatever it holds', () => {
+    put('tools/standards/verdicts.jsonl', '');
+    put('tools/standards/clip-numbers.json', '{}');
+    put('tools/src/standards/pick-verdicts.json', '{}');
+    expect(found().map((l) => l.split(' ')[0])).toEqual(['tools/src/standards/pick-verdicts.json', 'tools/standards/clip-numbers.json', 'tools/standards/verdicts.jsonl']);
+  });
+
+  it('refuses the other form a verdict table has, keyed notes with the words in English', () => {
+    put('docs/notes.json', JSON.stringify({ notes: { '2026-11-10T20:18:51.923Z': { verdict: 'liked', subject: 'land-draw', what: 'a place', en: 'Good.' } } }));
+    expect(found()).toEqual(['docs/notes.json : a new row with a verdict']);
+  });
+
+  it('refuses what it cannot read: a broken row with a private field, and a git that does not answer', () => {
+    put(LEDGER, `${row('chat:old-1') + row('chat:old-2')}{"id": "x", "words": "cut in the mid`);
+    expect(found()).toEqual([`${LEDGER} line 3: a new row with a private field that is not JSON`]);
+    expect(recordIssues('HEAD', dir, () => null)[0]?.message).toContain('git could not list');
   });
 
   it('names five rows and counts the rest', () => {
