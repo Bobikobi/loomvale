@@ -87,7 +87,7 @@ export interface AuthStore {
   /**
    * A session for the account. With `via`, only while that identity still leads to it, checked under a lock on
    * its row: a sign-in that raced a `dropIdentities` of its way in makes no session (false) instead of one that
-   * outlives the drop.
+   * outlives the drop. The same for a sign-in that raced `closeAccount`: a closed account gets no session.
    */
   createSession(tokenHash: string, accountId: string, createdAt: number, expiresAt: number, via?: { provider: ProviderId; subject: string }): Promise<boolean>;
   /** The account a session stands for while it is neither revoked nor past its end. */

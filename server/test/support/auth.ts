@@ -90,7 +90,7 @@ export class MemoryAuthStore implements AuthStore {
     return { accountId };
   }
   async createSession(tokenHash: string, accountId: string, _createdAt: number, expiresAt: number, via?: { provider: ProviderId; subject: string }) {
-    if (via && this.identities.get(`${via.provider}:${via.subject}`) !== accountId) return false;
+    if (via && (this.identities.get(`${via.provider}:${via.subject}`) !== accountId || this.closedAt.has(accountId))) return false;
     this.sessions.set(tokenHash, { accountId, expiresAt });
     return true;
   }

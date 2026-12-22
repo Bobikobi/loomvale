@@ -401,6 +401,23 @@ describe('sign-in with Discord (gate 4)', () => {
     expect(stranger.jar.has('__Host-of_session')).toBe(false);
   });
 
+  test('a sign-in that races a close from another device makes no session on the closed account; the next one brings it back', async () => {
+    const w = await ready();
+    await googleSignIn(w);
+    await w.browser.request('/auth/signup', { method: 'POST', json: SIGNUP });
+    const accountId = [...w.store.accounts.keys()][0]!;
+    const create = w.store.createSession.bind(w.store);
+    w.store.createSession = async (...args) => {
+      await w.store.closeAccount(accountId, w.clock.now);
+      return create(...args);
+    };
+    const phone = { ...w, browser: new Browser(w.base, APP) };
+    expect(outcome(await googleSignIn(phone))).toBe('state');
+    expect(phone.browser.jar.has('__Host-of_session')).toBe(false);
+    w.store.createSession = create;
+    expect(outcome(await googleSignIn(phone))).toBe('restored');
+  });
+
   test('a proof of the address that joins an account with no weaker way in leaves its sessions alone', async () => {
     const w = await ready();
     await googleSignIn(w);

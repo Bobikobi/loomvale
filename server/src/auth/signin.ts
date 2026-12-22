@@ -218,6 +218,8 @@ export function createSignIn(options: SignInOptions): SignIn {
     if (isToken(previous)) await store.revokeSession(tokenHash(previous), at);
     const token = newToken();
     if (!(await store.createSession(tokenHash(token), accountId, at, at + SESSION_TTL_MS, via))) {
+      // closed from another device between the look at the account and here: signing in again brings it back, and says so
+      if (await store.isClosed(accountId)) throw new SignInRefusal('That sign-in is no longer open. Start again.', 'state');
       throw new SignInRefusal('That address already has an account. Sign in the way you made it.', 'email-taken', 409);
     }
     return cookie(SESSION_COOKIE, token, SESSION_TTL_MS / 1000);
