@@ -870,8 +870,9 @@ function dig(ctx: Ctx, spotId: string, at: Tile): void {
       }
     }
   }
-  if (found) take(ctx, found, 1);
-  else ctx.events.push({ e: 'nothing', verb: 'dig' });
+  // the spot opens when any of its finds fits, so the one drawn may not: it lies at the feet, as a dressed animal's goods do
+  if (found && take(ctx, found, 1, true) < 1) layRest(ctx, found, 1);
+  if (!found) ctx.events.push({ e: 'nothing', verb: 'dig' });
   if (tool) wearTool(ctx, tool);
   node.readyAt = ctx.tick + ms + mulDiv(d.respawn_ms, wait, 1000);
   s.nodes[spotId] = node;
