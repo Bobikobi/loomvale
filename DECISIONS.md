@@ -7508,3 +7508,11 @@ The cottage room draws a writing desk and a wall map only where the character's 
 
 `home.bed` (optional boolean, left out: no bed) says a house has a bed the player may sleep in (the cellar Maru gives, DECISIONS 2026-12-21). Split from the sleep action's pull request because `schema/src/index.ts` is a shared file (AGENTS.md: its own small pull request first, the manager's ruling, as for `home.note`). Nothing reads the field yet and no content sets it; the kernel's `sleep` action and its tests land in the next pull request.
 **Retry when:** a home needs more than one bed or a bed that is not a cellar: then a list or a piece keyed by room, not more flags. Model: claude-sonnet-5-5. Link: this pull request.
+
+## 2026-12-22 ✅ An accepted change lands from a draft with a green light run; the batch runs the browser tests once for all (track #1661)
+
+**Why:** 115 of 175 queued jobs belonged to ready pull requests, and each change was played twice: alone, and in its batch.
+**Measured:** a ready change costs 20 jobs (62 machine minutes), a draft 10 (22). On batches #1710, #1724 and #1730 the rule saves 100 of the members' 290 jobs. Of 332 runs that ended green or red, 6 were red only in the browser: about one batch in ten.
+**Chosen:** the label `batch-ok` after the present head, ten members at most, a red batch split in halves (up to 40 jobs). Workflows, server, e2e, title and opening keep their own full run. The required check is met by the batch.
+**Not chosen:** dropping the browser tests from the batch.
+**Retry when:** more than one batch in five goes red. Model: claude-opus-5-6. Link: docs/team/PARALLEL.md.
