@@ -7406,11 +7406,10 @@ The owner approved exact-tile contact on 07.12 at 14:3x. A report settles time i
 - **Retry when:** a prompt route or model draws a cycle under 0.8 s in a test take. Model: Sonnet 5.5. Link: drafts NF21SKSLL1 to NF21ELSLB3.
 
 ## 2026-12-21 ❌ A longer stride asked for in the walk prompt does not lengthen the drawn step (townsfolk lane, public #1523)
-Tried: take 2 of four walks with a prompt sentence that the feet are half a body height apart at each step's widest point. Gate g median art px a pose, take 1 to 2: Maru left 0.80 to 2.01, Corin left 2.95 to 1.34, Wenna left 1.61 to 1.21; all still FAIL step and spread (a planted foot creeping 0.54 px a pose).
-Cause is a hypothesis: the drawer adds poses where the foot creeps, it does not widen the stride. Shipped walks pass gate g, so the gate is sound.
-Retry when: the walk is cut at 6 to 8 poses by foot contact, or a pose reference fixes the stride. Model: Sonnet 5.5, 9 draws on account 0.
-- **Sped (21.12, measured):** the six left-view takes sped by dropping frames to a 0.52 s cycle (NF21SKSLL1-3, NF21ELSLL1-3) keep about 4 steps a second, but the planted foot sweeps only 0.15-0.21 H a step where the slow walk at 2.46 H/s needs about 0.6 H: in the game the feet would skate about 70%; head travel 0.011-0.022 H. A code bob would lift the head only, so none is built and no trial sheets are cut.
-- **Retry when:** a prompt route or model draws a cycle under 0.8 s and a planted foot sweeping at least 0.5 H a step in a test take. Model: Sonnet 5.5. Link: drafts NF21SKSLL1 to NF21ELSLB3.
+Tried: take 2 of four walks, the prompt asking for feet half a body height apart at each step's widest point. Gate g median art px a pose, take 1 to 2: Maru 0.80 to 2.01, Corin 2.95 to 1.34, Wenna 1.61 to 1.21; all still FAIL step and spread.
+Sped (21.12): six left takes sped by dropping frames keep about 4 steps a second, but the planted foot sweeps 0.15-0.21 H a step where about 0.6 H is needed: the feet would skate about 70%.
+Cause is a hypothesis: the drawer adds poses where the foot creeps, it does not widen the stride.
+Retry when: a cycle under 0.8 s with a foot sweeping at least 0.5 H a step in a test take, or a pose reference fixes the stride, or the walk is cut at 6 to 8 poses by foot contact. Model: Sonnet 5.5.
 
 ## 2026-12-21 ✅ A body's night light: head cap 1.5, mean 0.5, and a person's lift by a twin that fades out in the pool; the owner picked C' (track #1204, #1618)
 - B: `high` 1.5, new `mean` 0.5 (CPU and GPU). By the lamp at 22:00 person over ground x1.30 -> 1.14, head over body 1.35 -> 1.25; noon 0 px.
