@@ -7487,11 +7487,9 @@ The cottage room draws a writing desk and a wall map only where the character's 
 **Retry when:** a home needs more than one bed or a bed that is not a cellar: then a list or a piece keyed by room, not more flags. Model: claude-sonnet-5-5. Link: this pull request.
 ## 2026-12-22 ✅ The opening's night road is out of every wolf's sight again, and a test holds it on the shipped map
 
-**Found:** at dusk 19 of the opening's 97 tiles killed a new player who stood still. Walked at night from any wake, the whole opening ended in a death in 120 trials of 120. The town sign stood on the head of the second stair (23,4), so the last walk took the old road: 29 steps, the pit and a bite, 55% of her health.
-**Why unseen:** the promise of 2026-10-11 ("at least 5 away", pinned by a kernel test) was tested on the frozen pixel map, never on the map that ships.
-**What:** places only. The sign to (25,4); the ruins wolf (21,12) to (28,21), south of the hall; the camp wolf (31,3) to (18,17) with reach 2, the meeting at the camp's edge (G103); a dead tree (27,3) to (26,5). The pit stays: the danger starts one step inside (2026-10-10). Of P-5c (2026-10-11, the pit, then the wolf, then a fall) the pit alone is left past the threshold; the opening e2e now falls to it.
-**Result (kernel, 20 seeds, 3 races, 2 orders):** 0 of 105 tiles, 0 deaths, the last walk 16 steps and no health lost. The coin's leg goes from 54 to 50 steps, re-anchored under the open G59 exception.
-**The price:** after dark, mushroom patches beside a deadly tile go from 7 to 9 of 12 and herbs from 1 to 3 of 3. The coin brought home at night by the old road still costs one fall in the pit (30%).
-**Not chosen:** the wolves left in place and the road marked safe by rule: 7 tiles still kill, and nothing on the screen shows where safe ground ends.
-**Check:** `tools/test/first-night.test.ts`, red on the old map in 3 of its 4 tests; it replaces the frozen-map tests of the same promise in `kernel/test/hazards.test.ts`.
-**Retry when:** the painted tangle lands (#944), which the ruins wolf's den stands beside. Model: claude-opus-5-6. Link: this pull request.
+**Found:** at dusk 19 of the opening's 97 tiles killed; walked at night, 120 deaths of 120. The town sign shut the second stair, so the last walk met the pit and a wolf. The tests read a frozen map.
+**What:** the sign to (25,4); the ruins wolf to (28,21); the camp wolf to (18,17), reach 2; a dead tree to (26,5). Of P-5c (2026-10-11) only the pit stays.
+**Result:** 0 of 105 tiles, 0 deaths, the last walk 16 steps for 29. The coin's leg goes 54 to 50 (G59 exception). `tools/test/first-night.test.ts` holds it.
+**Price:** at night, mushrooms beside a deadly tile go from 7 to 9 of 12, herbs 1 to 3 of 3.
+**Not chosen:** the road made safe by rule: 7 tiles still kill, and its edge is invisible.
+**Retry when:** the painted tangle lands (#944). Model: claude-opus-5-6. Link: this pull request.
