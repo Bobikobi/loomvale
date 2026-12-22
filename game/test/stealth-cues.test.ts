@@ -424,7 +424,8 @@ describe('the music of a hunt', () => {
     // bitten to a fall on the way
     const fell = move(b, hunted(b, 25), TOWN, NIGHT + 2600);
     expect(only(fell.events, 'fall')).toHaveLength(1);
-    expect(song(b, fell.state)).toBe('valley');
+    // the fall leaves her outside the town, so the night piece plays
+    expect(song(b, fell.state)).toBe('night');
 
     // still hunted at dawn: the next report after it ends the hunt
     const early = move(b, place(begin(b), OUT, DAWN - 1000), OUT, DAWN - 1000).state;
