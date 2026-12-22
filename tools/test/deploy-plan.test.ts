@@ -10,9 +10,9 @@ const condition = /^ {4}if: >-\n([\s\S]+?)^ {4}runs-on:/m.exec(plan)![1]!.replac
 const script = /^ {8}run: \|\n([\s\S]+)$/m.exec(plan)![1]!.replace(/^ {10}/gm, '');
 
 const REPO = 'o/r';
-interface Ev { event: 'workflow_run' | 'pull_request' | 'workflow_dispatch'; conclusion?: string; on?: string; branch?: string; from?: string; label?: string }
+interface Ev { event: 'workflow_run' | 'pull_request' | 'workflow_dispatch'; conclusion?: string; on?: string; branch?: string; from?: string; label?: string; asked?: 'develop' | 'production' }
 
-/** The `if`, read as the plain comparisons it is made of (GitHub's == over strings is JavaScript's here). */
+/** The `if`, read as the plain comparisons it is made of (GitHub's == over strings also passes over their case). */
 function takesRunner(e: Ev): boolean {
   const github = {
     event_name: e.event,
@@ -36,7 +36,7 @@ function target(e: Ev): string {
     encoding: 'utf8',
     env: {
       PATH: `${dir}:${process.env.PATH}`, GITHUB_OUTPUT: out, SWITCH: '1', EVENT: e.event, REPO, RUN_CONCLUSION: e.conclusion ?? '', RUN_EVENT: e.on ?? '', RUN_BRANCH: e.branch ?? '',
-      RUN_SHA: 'abc', RUN_REPO: e.from ?? '', LABEL: e.label ?? '', PR_NUMBER: '7', PR_SHA: 'abc', PR_REPO: e.from ?? '', ASKED: 'develop',
+      RUN_SHA: 'abc', RUN_REPO: e.from ?? '', LABEL: e.label ?? '', PR_NUMBER: '7', PR_SHA: 'abc', PR_REPO: e.from ?? '', ASKED: e.asked ?? '',
     },
   });
   expect(run.status, run.stderr).toBe(0);
@@ -44,7 +44,8 @@ function target(e: Ev): string {
 }
 
 const events: Ev[] = [
-  { event: 'workflow_dispatch' },
+  { event: 'workflow_dispatch', asked: 'develop' },
+  { event: 'workflow_dispatch', asked: 'production' },
   ...['preview', 'land-ok', 'full-ci'].flatMap((label) => [REPO, 'fork/r'].map((from): Ev => ({ event: 'pull_request', label, from }))),
   ...['success', 'failure', 'cancelled', 'timed_out', 'skipped'].flatMap((conclusion) =>
     [REPO, 'fork/r'].flatMap((from) =>
@@ -54,14 +55,11 @@ const events: Ev[] = [
 describe("the deploy's plan job", () => {
   it('takes a runner for every event that would deploy', () => {
     const deploys = events.filter((e) => target(e) !== '');
-    expect(deploys.map((e) => target(e)).sort()).toEqual(['develop', 'develop', 'preview', 'preview', 'production']);
+    expect(deploys.map((e) => target(e)).sort()).toEqual(['develop', 'develop', 'preview', 'preview', 'production', 'production']);
     expect(deploys.filter((e) => !takesRunner(e))).toEqual([]);
   });
 
-  it('takes none for a CI run that did not pass, a fork, or another label', () => {
-    expect(takesRunner({ event: 'workflow_run', conclusion: 'cancelled', from: REPO, on: 'pull_request' })).toBe(false);
-    expect(takesRunner({ event: 'workflow_run', conclusion: 'failure', from: REPO, on: 'push', branch: 'develop' })).toBe(false);
-    expect(takesRunner({ event: 'workflow_run', conclusion: 'success', from: 'fork/r', on: 'pull_request' })).toBe(false);
-    expect(takesRunner({ event: 'pull_request', label: 'land-ok', from: REPO })).toBe(false);
+  it('takes none for the rest, but for the one the step alone turns away: the label preview on a fork', () => {
+    expect(events.filter((e) => takesRunner(e) && target(e) === '')).toEqual([{ event: 'pull_request', label: 'preview', from: 'fork/r' }]);
   });
 });
