@@ -381,10 +381,10 @@ export class Session implements GameSession {
     Session.erase();
   }
 
-  /** Another tab wrote the save since this game last did: true, and this game writes no more, so the newer one stays. */
+  /** Another tab wrote the save, or erased it, since this game last wrote: true, and this game writes no more, so what that tab did stays. */
   giveWay(): boolean {
     const stored = storedText();
-    if (stored === undefined || stored === this.kept) return false;
+    if (stored === undefined || stored === (this.kept ?? null)) return false;
     this.forgotten = true;
     return true;
   }
@@ -669,10 +669,10 @@ function stampDemo(): void {
   }
 }
 
-/** The save as it is stored, or undefined: none, or storage is blocked. */
-function storedText(): string | undefined {
+/** The save as it is stored: null when there is none, undefined when storage is blocked. */
+function storedText(): string | null | undefined {
   try {
-    return (localStorage.getItem(SAVE_KEY) ?? localStorage.getItem(LEGACY_SAVE_KEY)) || undefined;
+    return (localStorage.getItem(SAVE_KEY) ?? localStorage.getItem(LEGACY_SAVE_KEY)) || null;
   } catch {
     return undefined;
   }

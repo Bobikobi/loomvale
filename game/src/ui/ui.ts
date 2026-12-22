@@ -280,7 +280,7 @@ export class UI {
 
   /** Runs `go` now, or once the window with words the player typed is closed: what takes the page away would take them too. */
   whenWritten(go: () => void): void {
-    const typed = this.layers.some((layer) => [...layer.el.querySelectorAll<HTMLInputElement>('input, textarea')].some((el) => el.type !== 'range' && el.value !== el.defaultValue));
+    const typed = this.layers.some((layer) => [...layer.el.querySelectorAll<HTMLInputElement>('input, textarea')].some((el) => !['range', 'checkbox', 'radio'].includes(el.type) && el.value !== el.defaultValue));
     this.afterWords = typed ? go : undefined;
     if (!typed) go();
   }

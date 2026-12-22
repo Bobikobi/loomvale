@@ -124,4 +124,26 @@ describe('a tab shown again', () => {
     hide(false);
     expect(reload).toHaveBeenCalledTimes(1);
   });
+
+  it('does not take a ticked box for words', () => {
+    const { ui, hide: away } = hidden();
+    openMenu(ui);
+    page.press('Report a problem');
+    expect(page.root.querySelectorAll('input').map((el) => el.type)).toContain('checkbox');
+    away();
+    playOn();
+    hide(false);
+    expect(reload).toHaveBeenCalledTimes(1);
+  });
+
+  it('does not bring back a game another tab erased', () => {
+    const { session: old, hide: away } = hidden();
+    away();
+    Session.erase(); // Start over, in the other tab
+    hide(false);
+    expect(reload).toHaveBeenCalledTimes(1);
+    for (let i = 0; i < 60; i++) old.advance(100);
+    leave();
+    expect(Session.hasSave()).toBe(false);
+  });
 });

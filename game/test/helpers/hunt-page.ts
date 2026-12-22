@@ -60,6 +60,7 @@ export class PageElement extends PageNode {
   className = '';
   value = '';
   get defaultValue(): string { return this.attributes.value ?? ''; }
+  get type(): string { return this.attributes.type ?? 'text'; }
   scrollTop = 0;
   innerHTML = '';
   offsetWidth = 0;
@@ -87,6 +88,7 @@ export class PageElement extends PageNode {
   setAttribute(name: string, value: string): void {
     this.attributes[name] = value;
     if (name === 'value') this.value = value;
+    if (name === 'type' && ['checkbox', 'radio'].includes(value) && !('value' in this.attributes)) this.value = 'on'; // as a browser answers
     if (name === 'class') this.className = value;
     if (name.startsWith('data-')) this.dataset[name.slice(5).replace(/-(.)/g, (_, c: string) => c.toUpperCase())] = value;
   }
