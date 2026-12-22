@@ -16,7 +16,7 @@ const KIT = 'core/base-kit:';
 /** a torch on the ground lies on its side, its head to the right (the flight ends in the same turn, stones.ts) */
 export const LYING_TURN = Math.PI / 2;
 /** from the picture's middle to the middle of the torch's head along the stick, and from there up to the flame's foot, art px */
-const HEAD = 8;
+const HEAD = 7.5;
 const SEAT = 2;
 
 /** The torch alone, unlit, upright, held about its middle. */

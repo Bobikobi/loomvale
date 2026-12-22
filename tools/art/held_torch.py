@@ -11,6 +11,7 @@ Nobody draws pixels here: a patch is moved to the stand pose the figure's own sh
 
 Writes:
   content/kit/core/chars/<race>_torch_<view>.png  the stand with the torch in her hand (box of the stand replaced by the patch, what the box cut loose dropped)
+  content/kit/core/props/torch.png                the torch alone (thrown, lying): rows cut out of its stick as in the hand, its stick on the middle of the frame
   content/kit/core/props/torch_flame_<h>.png      the flame, 8 frames, a one-pixel ink ring each; _e is its mask (the flame keeps its own colour by night)
   game/src/held-torch.data.json                   boxes, flame anchors, each frame's offset from the stand, the rubbed-out old hands, and `light`:
                                                   where the drawn flame's centre stands from her standing sole, art px (the held light's place, light.ts)
@@ -188,6 +189,14 @@ def build(out_root, cuts=True):
     s = json.dumps(data, separators=(',', ':')).replace('},"', '},\n"').replace(']],"', ']],\n"')
     with open(os.path.join(out_root, DATA), 'w') as f:
         f.write(s + '\n')
+    # the torch alone: its own drawing (tools/kit-gen/torch.json) with rows of the stick cut to the held torch's length, the stick's middle on the frame's
+    alone = src['alone']
+    im = np.array(Image.open(os.path.join(SRC, alone['full'])).convert('RGBA'))
+    kept = im[[y for y in range(im.shape[0]) if im[y, :, 3].any() and y not in alone['cut_rows']]]
+    prop = np.zeros_like(im)
+    top = (im.shape[0] - kept.shape[0]) // 2
+    prop[top:top + kept.shape[0]] = np.roll(kept, im.shape[1] // 2 - alone['stick'], axis=1)
+    Image.fromarray(prop).save(os.path.join(out_root, PROPS, 'torch.png'))
     # the flames: props (their own frame size), a one-pixel ink ring round each frame as every sprite wears, and the mask that keeps the flame its own colour by night
     for h in sorted(set(src['flames'].values())):
         im = np.array(Image.open(os.path.join(SRC, f'flame-h{h}.png')).convert('RGBA'))
@@ -214,6 +223,7 @@ def outputs():
     out = [DATA]
     for race, views in VIEWS.items():
         out += [CHARS + f'{race}_torch_{v}.png' for v in views]
+    out += [PROPS + 'torch.png']
     out += [PROPS + f'torch_flame_{h}{e}.png' for h in (13, 14, 18) for e in ('', '_e')]
     return out
 
