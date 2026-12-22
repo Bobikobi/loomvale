@@ -15,6 +15,8 @@ import {
   KERNEL_VERSION,
   OWN_FIRE,
   adaptState,
+  bagCapacity,
+  bagUsed,
   campTile,
   fireEmbersAt,
   flameAt,
@@ -25,6 +27,7 @@ import {
   lyingTorches,
   newState,
   nightFalls,
+  placeRoom,
   replay,
   serialize,
   step,
@@ -351,6 +354,21 @@ describe('the thrown torch', () => {
     full.player.worn.hand = TORCH;
     full.player.torchLit = TORCH;
     expect(refusal(b, full, pick(beside))).toBe('A torch burns in your hand already.');
+  });
+
+  test('with cells free but no place for it, the refusal names the torch, as a gather names its thing', () => {
+    const b = world();
+    const { state, at, id } = thrown(b);
+    const pick: Action = { t: 'pickup', item: id, at };
+    // logs take 2 by 4 as the torch does: they leave cells free, and no 2 by 4 place among them
+    const full = structuredClone(state);
+    full.player.at = at;
+    delete full.player.worn.hand;
+    full.player.bag['core/axe'] = 2; // the hand and the belt hold a tool each, so the torch needs cells
+    for (let n = 0; n < 40 && placeRoom(b, full, TORCH) > 0; n++) full.player.bag[LOG] = (full.player.bag[LOG] ?? 0) + 1;
+    expect(placeRoom(b, full, TORCH)).toBe(0);
+    expect(refusal(b, full, pick)).toBe('No room for the torch.');
+    expect(bagUsed(b, full)).toBeLessThan(bagCapacity(b, full));
   });
 
   test('an unlit torch in the pile underfoot is taken as asked, not the burning one beside it', () => {

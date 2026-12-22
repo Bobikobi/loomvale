@@ -1216,7 +1216,7 @@ function pickUpTorch(ctx: Ctx, fireId: string): void {
   const torch = torchesInReach(s, p.at, ctx.tick).find((t) => t.id === fireId);
   if (!torch) refuse('There is nothing like that here.');
   if (p.torchLit !== undefined) refuse('A torch burns in your hand already.');
-  if (placeRoom(b, s, torch.item) < 1) refuse('Your bag is full.');
+  if (placeRoom(b, s, torch.item) < 1) refuseRoom(ctx, [torch.item]);
   if (weightRoom(b, s, torch.item) < 1) refuse(TOO_HEAVY);
   p.torches = p.torches!.filter((other) => other !== torch);
   addItem(ctx, torch.item, 1, false, false);
