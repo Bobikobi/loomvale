@@ -96,8 +96,8 @@ export function drawingAt(b: Nodes, id: string): string | undefined {
   return drawnOf(b).worn.get(id) ?? b.resources[inst.source]?.sprite;
 }
 
-/** What a painted land puts before a ref when it makes a copy of the picture (painted-bark.ts, painted.ts `stoneSkin`). */
-const COPY = /^(?:stone:|bark\d+:)+/;
+/** What a painted land puts before a ref when it makes a copy of the picture (painted-bark.ts, painted-cuts.ts, painted.ts `stoneSkin`). */
+const COPY = /^(?:stone:|bark\d+:|cut\d+:)+/;
 
 /**
  * The node family a drawing or a texture key belongs to: the key as it would read had the node worn its first drawing (`bark3:core/base-kit:props/oak_wide` is

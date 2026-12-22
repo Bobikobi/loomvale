@@ -106,8 +106,10 @@ describe('a unit narrower than its padded file', () => {
     const scene = readFileSync(new URL('../src/painted.ts', import.meta.url), 'utf8');
     const from = scene.indexOf('this.stream = new PaintedStream<');
     const port = scene.slice(from, scene.indexOf('upload:', from));
-    expect(port).toMatch(/decode: \(b, layer\) => decodeLayer\(b, layer, /);
-    expect(port).not.toContain('decodeBoth(');
+    expect(port).toMatch(/decode: \(b, layer, unit\) => this\.decodeUnit\(b, layer, unit\),/);
+    const unit = scene.slice(scene.indexOf('private async decodeUnit('), scene.indexOf('/** Whether a unit layer\'s flipped bitmap outlives'));
+    expect(unit).toContain('decodeLayer(src, layer, ');
+    expect(unit).not.toContain('decodeBoth(');
   });
 });
 

@@ -126,6 +126,12 @@ export function localMapState(s: unknown): LocalMapState | undefined {
     : undefined;
 }
 
+/** The line about the stall by the chart: nothing until the player has a stall or has found the corner one can stand on. */
+export function stallNote(local: LocalMapState | undefined): string {
+  if (local?.stall) return 'Your stall · the empty corner';
+  return local?.seen.has(STALL_SLOT) ? 'No stall placed' : '';
+}
+
 /** A region of the map on the chart: its whole rect, and a name only once the player has entered it (G66). */
 export interface MapRegion {
   /** the place id, `${map.id}/${region.id}` */
