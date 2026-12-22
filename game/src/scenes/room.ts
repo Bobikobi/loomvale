@@ -36,6 +36,8 @@ export const ROWS = 9;
 export const DOOR = 3;
 /** The row of the counter, and the one a customer stands in to talk across it. */
 export const COUNTER_ROW = 4;
+/** A home's back wall: three rows, and the floor is the player's from the fourth. */
+export const HOME_BACK_ROWS = 3;
 /** The rim of the outer wall around the room, in world units. */
 const RIM = 4;
 const INK = 0x1b1a2e;
@@ -72,17 +74,6 @@ export function queueRoomSheets(scene: Phaser.Scene, b: Bundle, playerFrame: (di
   return queued;
 }
 
-/** The NPC a door tile leads to, by "x,y": the keepers of shops with an interior. */
-export function doorsOf(b: Bundle, npcTileOf: (id: string) => [number, number] | undefined): Map<string, string> {
-  const doors = new Map<string, string>();
-  for (const [id, npc] of Object.entries(b.npcs)) {
-    if (!npc.shop || !b.shops[npc.shop]?.interior) continue;
-    const t = npcTileOf(id);
-    if (t) doors.set(`${t[0]},${t[1]}`, id);
-  }
-  return doors;
-}
-
 export interface RoomData {
   npc: string;
   world: WorldScene;
@@ -94,6 +85,8 @@ export class RoomScene extends Phaser.Scene {
   private b!: Bundle;
   private world!: WorldScene;
   private npcId = '';
+  /** the room is a character's home (no keeper, no counter): its door says "house" */
+  private home = false;
   private onLeave: () => void = () => undefined;
   /** the player's feet, in art pixels of the room, and where they face */
   readonly body = new Walker();
@@ -146,6 +139,7 @@ export class RoomScene extends Phaser.Scene {
     this.look = 'up';
     this.leaving = false;
     this.ready = false;
+    this.home = false;
     this.prompt = '';
     this.lastLight = '';
     this.solid.clear();
@@ -164,10 +158,17 @@ export class RoomScene extends Phaser.Scene {
 
   create(): void {
     const npc = this.b.npcs[this.npcId]!;
-    const look = (this.b.shops[npc.shop ?? '']?.interior ?? 'food') as Look;
     this.cameras.main.setBackgroundColor(INK);
-    this.shell();
-    if (look === 'food') this.furnishFood();
+    // a character's home is a room with no keeper and no counter (the player's own); a shop's room is its `interior`
+    if (npc.home) {
+      this.home = true;
+      this.shell(HOME_BACK_ROWS);
+      this.furnishHome();
+    } else {
+      const look = (this.b.shops[npc.shop ?? '']?.interior ?? 'food') as Look;
+      this.shell();
+      if (look === 'food') this.furnishFood();
+    }
     this.body.place([DOOR, ROWS - 1]);
     this.player = kitSprite(this, 0, 0, this.sheet(this.world.playerFrame('up').key), 1).setOrigin(0.5, 1);
     this.drawBody();
@@ -218,8 +219,8 @@ export class RoomScene extends Phaser.Scene {
     this.solid.add(`${x},${y}`);
   }
 
-  /** The outer wall around the room and the door gap at the bottom, shared by every look. */
-  private shell(): void {
+  /** The outer wall around the room and the door gap at the bottom, shared by every look; the back `backRows` rows are no place for the player to stand. */
+  private shell(backRows = COUNTER_ROW): void {
     const g = this.add.graphics().setDepth(5000);
     const w = COLS * T;
     const h = ROWS * T;
@@ -234,7 +235,41 @@ export class RoomScene extends Phaser.Scene {
     g.fillStyle(DARK_WOOD).fillRect(dx + 1, h, T + 2, RIM - 1);
     g.fillStyle(CREAM).fillRect(dx + 1, h + RIM - 2, T + 2, 1);
     // the back three rows and the keeper's floor are no place for a customer
-    for (let y = 0; y < COUNTER_ROW; y++) for (let x = 0; x < COLS; x++) this.block(x, y);
+    for (let y = 0; y < backRows; y++) for (let x = 0; x < COLS; x++) this.block(x, y);
+  }
+
+  /**
+   * A character's house, the first look (`cottage`, DECISIONS 2026-12-21): the shop's plank floor and plaster wall, the window with its light on the floor, a mat inside the
+   * door, a runner from it, and nothing behind a counter: the room is the player's. The furniture each house lists comes from its own row, as the desk and the stairs will.
+   */
+  private furnishHome(): void {
+    for (let y = HOME_BACK_ROWS; y < ROWS; y++) {
+      for (let x = 0; x < COLS; x++) {
+        const v = (x * 7 + y * 13) % 5;
+        this.at(v === 1 ? 'tiles/planks_1' : v === 3 ? 'tiles/planks_2' : 'tiles/planks', x * T, y * T, 0);
+      }
+    }
+    this.at('props/room_wall_left', 0, 0, 1);
+    this.at('props/room_wall_right', 56, 0, 1);
+    this.add.rectangle(0, HOME_BACK_ROWS * T, COLS * T, 3, INK, 0.35).setOrigin(0).setDepth(1.2);
+    if (this.has('props/shop_window')) this.window = adopt(this.add.sprite(1, 12, this.ref('props/shop_window'), 0)).setOrigin(0).setDepth(2);
+    this.at('props/runner', DOOR * T + T / 2 - 12, 5 * T, 1);
+    this.at('props/door_mat', DOOR * T, ROWS * T - 8, 1.1);
+    if (RICH.light) this.light = this.add.graphics().setDepth(1.3).setBlendMode(Phaser.BlendModes.ADD);
+    if (RICH.motion && this.textures.exists('fx-mote')) {
+      this.motes = this.add
+        .particles(0, 0, 'fx-mote', {
+          x: { min: 6, max: 40 },
+          y: { min: 52, max: 96 },
+          speedX: { min: 1, max: 3 },
+          speedY: { min: -2, max: 2 },
+          lifespan: { min: 2500, max: 4500 },
+          alpha: { values: [0, 0.6, 0] },
+          frequency: 500,
+          maxAliveParticles: 8,
+        })
+        .setDepth(1.4);
+    }
   }
 
   /**
@@ -476,7 +511,7 @@ export class RoomScene extends Phaser.Scene {
   private updatePrompt(s: GameSession): void {
     const free = this.canControl(s) && !this.body.moving;
     const show = free && this.facesCounter();
-    const label = show ? `Talk to ${this.b.npcs[this.npcId]?.name ?? this.npcId}` : free && this.atDoor() ? 'Leave the shop' : '';
+    const label = show ? `Talk to ${this.b.npcs[this.npcId]?.name ?? this.npcId}` : free && this.atDoor() ? (this.home ? 'Leave the house' : 'Leave the shop') : '';
     if (label !== this.prompt) {
       this.prompt = label;
       app.ui.setPrompt(label);
