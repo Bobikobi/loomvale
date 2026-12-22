@@ -6,7 +6,7 @@
  */
 import { posix } from 'node:path';
 
-const REPO = 'https://github.com/Bobikobi/GAME/blob/develop/';
+const REPO = 'https://github.com/Bobikobi/loomvale/blob/develop/';
 const GUIDE = 'docs/creators/';
 
 /** The address a relative link of a guide page takes on the site. */
