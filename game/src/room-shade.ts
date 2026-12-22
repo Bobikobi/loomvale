@@ -1,0 +1,54 @@
+import type Phaser from 'phaser';
+
+/**
+ * A room at night (the owner's light note L13, 15.11: at night the light comes from a source). One dark picture laid over the whole room by MULTIPLY: floor, walls, goods and people go down
+ * together, and it opens, smooth and warm, around the room's one fire or lamp. The picture is made once a page for each room and kept; the night only moves its alpha.
+ */
+
+/** The shade lies over the outer wall too (scenes/room.ts `shell`, 5000) and under the storm's flash (5001); the glows of the fire and the lamp follow it at `GLOW_DEPTH`, one after another. */
+export const SHADE_DEPTH = 5000.5;
+export const GLOW_DEPTH = 5000.6;
+
+/** What is left of a thing's colour far from the light: about four tenths, cooler, so the darkest piece still reads (L5, 10.11: no black). */
+export const SHADE_FAR = [0.4, 0.4, 0.52] as const;
+/** And at the light's heart: all of it, a little warm. */
+export const SHADE_NEAR = [1, 0.92, 0.76] as const;
+/** The floor is seen from above and the wall from the front: the light's reach down the room is a quarter longer than across it. */
+const DOWN = 0.8;
+
+/** Where a room's light stands and how far it reaches, in room units. */
+export interface RoomLight {
+  x: number;
+  y: number;
+  reach: number;
+}
+
+/** The shop's: the fire in the stove's mouth. */
+export const STOVE_LIGHT: RoomLight = { x: 49, y: 38, reach: 92 };
+
+/** The share of its own colour a thing at (x, y) keeps at full night, by channel. */
+export function shadeAt(l: RoomLight, x: number, y: number): [number, number, number] {
+  const t = Math.min(1, Math.hypot(x - l.x, (y - l.y) * DOWN) / l.reach);
+  const near = 1 - t * t * (3 - 2 * t);
+  return [0, 1, 2].map((c) => SHADE_FAR[c]! + (SHADE_NEAR[c]! - SHADE_FAR[c]!) * near) as [number, number, number];
+}
+
+/** The room's shade at one texel a unit over the box (x, y, w, h), under `key`; made on the first visit, used again on every later one. */
+export function roomShade(scene: Phaser.Scene, key: string, l: RoomLight, box: { x: number; y: number; w: number; h: number }): string | undefined {
+  if (scene.textures.exists(key)) return key;
+  const tex = scene.textures.createCanvas(key, box.w, box.h);
+  if (!tex) return undefined;
+  const g = tex.getContext();
+  const img = g.createImageData(box.w, box.h);
+  for (let y = 0; y < box.h; y++) {
+    for (let x = 0; x < box.w; x++) {
+      const [r, gr, b] = shadeAt(l, box.x + x + 0.5, box.y + y + 0.5);
+      img.data.set([Math.round(255 * r), Math.round(255 * gr), Math.round(255 * b), 255], (y * box.w + x) * 4);
+    }
+  }
+  g.putImageData(img, 0, 0);
+  tex.refresh();
+  // after the upload, which sets the game's own nearest filter again (0 is Phaser.Textures.FilterMode.LINEAR; this file loads no Phaser, so a unit test reads it)
+  tex.setFilter(0);
+  return key;
+}

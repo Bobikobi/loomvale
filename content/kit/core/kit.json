@@ -7498,6 +7498,22 @@
         },
         "scale": 0.4
       },
+      "props/hanging_lantern": {
+        "file": "props/hanging_lantern.png",
+        "w": 20,
+        "h": 40,
+        "density": 4,
+        "ramps": [
+          "grey",
+          "fire"
+        ],
+        "source": {
+          "spec": "tools/kit-gen/rooms.json",
+          "manifest": "tools/kit-gen/rooms.manifest.jsonl:17"
+        },
+        "frames": 2,
+        "scale": 0.58
+      },
       "props/pear_barrel": {
         "file": "props/pear_barrel.png",
         "w": 40,
