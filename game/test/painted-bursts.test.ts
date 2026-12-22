@@ -189,14 +189,14 @@ describe('rings on a painted land\'s water', () => {
 
   test('an animal that drinks lays one, smaller and fainter than a catch\'s', () => {
     const { drink, splash } = WATER_RINGS;
-    expect(drink.size * drink.grow).toBeLessThan((splash.size * splash.grow) / 2);
+    expect(drink.size! * drink.grow!).toBeLessThan((splash.size! * splash.grow!) / 2);
     expect(Math.max(...drink.alpha)).toBeLessThan(Math.max(...splash.alpha));
   });
 
   test('every ring is half as high as it is wide, and none ends wider than a tile', () => {
     for (const spec of Object.values(WATER_RINGS)) {
       expect(spec.glow.ring).toBe(0.5);
-      expect(spec.glow.across * spec.size * spec.grow).toBeLessThanOrEqual(64);
+      expect(spec.glow.across * spec.size! * spec.grow!).toBeLessThanOrEqual(64);
     }
   });
 });

@@ -165,7 +165,7 @@ describe('a drinking animal\'s ring', () => {
   test('a roe on the painted land has such water at some of the banks it drinks from', () => {
     const field = readPng(join(LAND, 'tiles', 'still-field.png'));
     const water: DrawnWater = { alpha: Array.from({ length: field.width * field.height }, (_, i) => field.data[i * 4 + 3]!), gw: field.width, gh: field.height, cell: ART };
-    const clip = bundle.sprites['core/base-kit:creatures/roe_drink_left'] as { scale: number; creature_clip: { anchor: [number, number] } };
+    const clip = bundle.sprites['core/base-kit:creatures/roe_drink_left'] as unknown as { scale: number; creature_clip: { anchor: [number, number] } };
     const [mx, my] = DRINK_MUZZLE['core/roe']!;
     const out = (clip.creature_clip.anchor[0] - mx) * clip.scale;
     const up = (clip.creature_clip.anchor[1] - my) * clip.scale;
