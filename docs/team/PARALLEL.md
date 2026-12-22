@@ -73,6 +73,22 @@ Drafts, a failing CI and a branch with no pull request stay out of the order, ea
 reason. After every merge, the stream that is next merges `develop`, reruns the generators
 and `pnpm verify` before its own pull request lands.
 
+## A push whose CI stays "pending"
+
+A push replaces the pull request's older CI run, but the last job of that run, the required check, still waits for a
+machine, and until it gets one the new run starts nothing. Free it:
+
+```bash
+pnpm ci:free <pull request> --dry   # says what it would stop, and why it leaves a run alone
+pnpm ci:free <pull request>         # your own pull request only
+pnpm ci:free --all                  # lists every open pull request held this way, stops nothing
+```
+
+It stops a run only when a newer run of the same pull request exists, the run's head is not the present one, the run is
+cancelled or replaced, and only its last job is left. The workflow keeps the rule that makes that job wait (`if: always()`):
+without it the job would be "skipped" on a cancelled run, GitHub counts a skipped required check as passed, and a head nobody
+proved could land.
+
 ## Stacked branches
 
 `AGENTS.md` says a pull request is never stacked on another branch: it would land there and
