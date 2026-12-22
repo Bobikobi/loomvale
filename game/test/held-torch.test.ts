@@ -12,9 +12,9 @@ import type { TorchAsk, TorchMade } from '../src/torch-worker';
 const KIT = 'core/base-kit:chars/';
 
 describe('the torch in her hand', () => {
-  it('takes her standing and walking sheets, and no sheet of another task or of a view with no patch', () => {
-    for (const s of ['human_hit_front', 'human_idle_left', 'human_jog_back', 'human_slow_walk_front', 'elf_jog_back', 'skeleton_hit_front']) expect(torchSheetOf(KIT + s)).toBeDefined();
-    for (const s of ['human_carry_front', 'human_lift_front', 'human_hit_heavy_front', 'elf_hit_left', 'skeleton_hit_back', 'elder']) expect(torchSheetOf(KIT + s)).toBeUndefined();
+  it('takes her standing and walking sheets, and no sheet of another task, nor the one drawn facing the other way', () => {
+    for (const s of ['human_hit_front', 'human_idle_left', 'human_jog_back', 'human_slow_walk_front', 'elf_jog_back', 'elf_hit_left', 'elf_jog_left', 'skeleton_hit_front', 'skeleton_hit_left', 'skeleton_jog_back']) expect(torchSheetOf(KIT + s)).toBeDefined();
+    for (const s of ['human_carry_front', 'human_lift_front', 'human_hit_heavy_front', 'skeleton_jog_left', 'elder']) expect(torchSheetOf(KIT + s)).toBeUndefined();
   });
 
   it('holds the stand through a fidget that turns the body', () => {
