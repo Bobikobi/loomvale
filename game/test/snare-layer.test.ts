@@ -21,17 +21,19 @@ const state = (...tiles: [number, number][]) => ({ player: { snares: tiles.map((
 describe('a set snare is seen on its tile (G13)', () => {
   it('lies in the middle of its tile, under whoever walks by, once, and goes with the state', () => {
     const scene = { textures: { exists: () => true } };
-    const heard: unknown[] = [];
-    const layer = new SnareLayer(scene as never, 2.2, (img) => heard.push(img));
+    const noCast = new Set<never>();
+    const layer = new SnareLayer(scene as never, 2.2, noCast);
     layer.refresh(state());
     expect(made).toHaveLength(0);
     layer.refresh(state([3, 4]));
     layer.refresh(state([3, 4]));
     expect(made).toEqual([{ x: 3.5 * T, y: 4.5 * T, ref: SNARE_REF, depth: 2.2, ground: true, gone: false }]);
-    expect(heard).toHaveLength(1);
+    expect(noCast.size).toBe(1);
     layer.refresh(state([5, 5]));
     expect(made.map((m) => m.gone)).toEqual([true, false]);
+    expect(noCast.size, 'a picture taken up is let go').toBe(1);
     layer.destroy();
+    expect(noCast.size).toBe(0);
     expect(made.every((m) => m.gone)).toBe(true);
   });
 
