@@ -51,6 +51,10 @@ describe('the outline of a kit piece in the painting\'s colours', () => {
 });
 
 describe('the kit stones of the valley', () => {
+  it('no kind lifts its ink so far that the dark half of the piece becomes one colour', () => {
+    for (const [name, kind] of Object.entries(set.kinds)) expect((kind as { inkFloor?: number }).inkFloor ?? 0, name).toBeLessThanOrEqual(0.4);
+  });
+
   it('each placed piece drawn in a stone ramp takes the painting\'s stone colours, or is named in KEEPS', () => {
     const sprites = (JSON.parse(read('content/kit/core/kit.json')) as { kit: { sprites: Record<string, { ramps?: string[] }> } }).kit.sprites;
     const map = (JSON.parse(read('content/core/map.json')) as { map: { props: { sprite: string }[] } }).map;
