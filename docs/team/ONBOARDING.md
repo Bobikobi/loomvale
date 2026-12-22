@@ -1,6 +1,6 @@
 # Your first code pull request
 
-This page is for a developer outside the core team: you have your own GitHub account and no write access to `Bobikobi/GAME`. It takes you from nothing to an open pull request that changes the game's code. Adding content (a townsperson, a fruit, a quest) is simpler and has its own guide: [Add a townsperson in 15 minutes](../creators/README.md).
+This page is for a developer outside the core team: you have your own GitHub account and no write access to `Bobikobi/loomvale`. It takes you from nothing to an open pull request that changes the game's code. Adding content (a townsperson, a fruit, a quest) is simpler and has its own guide: [Add a townsperson in 15 minutes](../creators/README.md).
 
 You need no invitation and no access. The repository is public: you fork it, work in your fork, and open a pull request from there.
 
@@ -26,18 +26,18 @@ Check the installed versions before you install dependencies: `node --version` m
 
 ## The steps
 
-1. **Fork.** On GitHub, open [Bobikobi/GAME](https://github.com/Bobikobi/GAME) and press **Fork**. Leave "Copy the main branch only" unticked, so your fork has `develop` too. Or:
+1. **Fork.** On GitHub, open [Bobikobi/loomvale](https://github.com/Bobikobi/loomvale) and press **Fork**. Leave "Copy the main branch only" unticked, so your fork has `develop` too. Or:
 
    ```bash
-   gh repo fork Bobikobi/GAME --clone=false
+   gh repo fork Bobikobi/loomvale --clone=false
    ```
 
 2. **Clone your fork and add the main repository as `upstream`.**
 
    ```bash
-   git clone https://github.com/<you>/GAME
-   cd GAME
-   git remote add upstream https://github.com/Bobikobi/GAME
+   git clone https://github.com/<you>/loomvale
+   cd loomvale
+   git remote add upstream https://github.com/Bobikobi/loomvale
    git fetch upstream
    ```
 
@@ -83,7 +83,7 @@ Check the installed versions before you install dependencies: `node --version` m
 8. **Open the pull request against `develop`.** GitHub offers `main` first, because `main` holds the releases: change the base to `develop`. CI refuses any other base.
 
    ```bash
-   gh pr create --repo Bobikobi/GAME --base develop --head <you>:feat/<topic>
+   gh pr create --repo Bobikobi/loomvale --base develop --head <you>:feat/<topic>
    ```
 
    Fill in the template (see [The pull request template](#the-pull-request-template) below). The description says what changed and why, and how you checked it.
