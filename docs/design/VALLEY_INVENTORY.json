@@ -2542,7 +2542,7 @@
     {
       "id": "core/ruins-gate#2",
       "kind": "dig spot",
-      "where": "22,10",
+      "where": "24,12",
       "state": "rich",
       "frames": null,
       "note": "dug with trowel; core/base-kit:props/dig_spot",
@@ -6472,7 +6472,7 @@
     {
       "id": "core/arch-bowl-west",
       "kind": "prop",
-      "where": "20,11",
+      "where": "21,11",
       "state": "rich",
       "frames": null,
       "note": "core/base-kit:props/lantern_post_stone",

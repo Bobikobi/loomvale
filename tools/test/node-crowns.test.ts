@@ -64,10 +64,6 @@ describe('the valley', () => {
   it('has no hidden node', () => {
     expect(nodeCrownIssues(bundle).map((i) => i.where)).toEqual([]);
   });
-  it('says when a known one has come into sight, without failing', () => {
-    const [x, y] = [24, 12];
-    expect(nodeCrownIssues(moved({ 'core/ruins-gate#2': [x, y] })).map((i) => [i.level, i.where])).toEqual([['warning', 'KNOWN_HIDDEN.core/ruins-gate#2']]);
-  });
   it('fails on a node whose picture it cannot read, and does not pass it by', () => {
     const r = bundle.resources['core/forest-mushrooms']!;
     const blind = { ...bundle, resources: { ...bundle.resources, [r.id]: { ...r, sprite: 'core/base-kit:props/no_such' } } };

@@ -38,8 +38,6 @@ const INDEX = 'tiles/index.json';
 export const GRAIN = 4;
 /** From this share of its pixels covered, a thing is hidden (the manager's line, 22.12). */
 export const HIDDEN_PCT = 50;
-/** Hidden on the tile named here, and let be until its own pull request lands: the arch's east lantern post stands before this mound (#1758 moves it). On any other tile it is judged like the rest. */
-export const KNOWN_HIDDEN: Readonly<Record<string, readonly [x: number, y: number]>> = { 'core/ruins-gate#2': [22, 10] };
 /** An item lying on the ground: a quarter of a tile, about the middle of its tile (game/src/senses.ts). */
 const LYING = CELL / 4;
 /** Less opaque than this and the eye sees what is behind. */
@@ -193,13 +191,10 @@ export function nodeCrownIssues(b: Bundle, repo = REPO_ROOT): Issue[] {
   const stale = Object.entries(kept.from).find(([path, sha]) => now.get(path) !== sha);
   if (stale) return [{ file: CROWNS, where: 'from', level: 'error', message: `the shapes were read from another ${stale[0]} than the manifest names: run "pnpm painted:crowns"` }];
   const unread: string[] = [];
-  const known = (n: { id: string; tile: readonly [number, number] }): boolean => KNOWN_HIDDEN[n.id]?.join() === n.tile.join();
   const shares = hiddenNodes(b, kept.pieces, repo, unread);
-  const done = Object.keys(KNOWN_HIDDEN).filter((id) => b.instances[id] && !shares.some((n) => n.id === id && known(n) && n.pct >= HIDDEN_PCT));
   return [
     ...unread.map((who): Issue => ({ file: 'content/core/map.json', where: 'node.crown', level: 'error', message: `${who} has no picture in the kit, so what hides it, or what it hides, cannot be told` })),
-    ...done.map((id): Issue => ({ file: 'tools/src/node-crowns.ts', where: `KNOWN_HIDDEN.${id}`, level: 'warning', message: `${id} is in sight now: take its line off the list` })),
-    ...shares.filter((n) => n.pct >= HIDDEN_PCT && !known(n)).map((n): Issue => ({
+    ...shares.filter((n) => n.pct >= HIDDEN_PCT).map((n): Issue => ({
       file: 'content/core/map.json', where: `node.crown:${n.id}`, level: 'error',
       message: `${n.id} (tile ${n.tile.join(',')}) is ${Math.round(n.pct)}% hidden in the valley, most of it behind ${n.by}: move it to a tile where more than half of it shows`,
     })),

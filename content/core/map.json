@@ -20,6 +20,12 @@
     ],
     "moved_nodes": [
       {
+        "id": "core/ruins-gate#2",
+        "x": 22,
+        "y": 10,
+        "last_content": "0.1.22"
+      },
+      {
         "id": "core/berry-bushes#0",
         "x": 12,
         "y": 10,
@@ -1442,7 +1448,7 @@
         "h": 1,
         "solid": false,
         "id": "core/arch-bowl-west",
-        "x": 20,
+        "x": 21,
         "y": 11
       },
       {
@@ -3073,9 +3079,9 @@
         "kind": "ruin",
         "tag": "ruin",
         "x": 20,
-        "y": 10,
+        "y": 11,
         "w": 5,
-        "h": 5
+        "h": 4
       },
       {
         "id": "core/ruins-deep",

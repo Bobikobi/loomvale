@@ -140,6 +140,7 @@ describe('a find the map moved', () => {
 
   test('is listed with every tile it left', () => {
     expect(spots().map((m) => [m.id, m.x, m.y])).toEqual([
+      ['core/ruins-gate#2', 22, 10],
       ['core/ruins-deep#1', 27, 13],
       ['core/ruins-hall#0', 26, 16],
       ['core/ruins-hall#1', 24, 16],

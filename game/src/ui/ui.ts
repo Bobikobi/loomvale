@@ -25,6 +25,8 @@ import {
 } from '@game/kernel';
 import { app } from '../app';
 import type { Button } from '../input';
+import { watchLine } from '../line-watch';
+import type { RemoteSession } from '../remote';
 import { fireWarning, nextLogClock, woodToFeed } from '../fires';
 import type { GameSession } from '../session-surface';
 import {
@@ -135,6 +137,8 @@ export class UI {
   /** what waits for the last window to close, one of a kind (`whenClear`) */
   private waiting = new Map<string, () => void>();
   private clearTimer = 0;
+  /** what waits for the words the player is writing in a window (`whenWritten`) */
+  private afterWords: (() => void) | undefined;
   /** the level's word now on the screen */
   private cheer: { el: HTMLElement; text: string; up: number } | undefined;
   private loadingEl: HTMLElement | undefined;
@@ -163,6 +167,8 @@ export class UI {
   private morning: { day: DayLog & { n: number }; dawn: GameEvent } | undefined;
   private morningOpen = false;
   private stoneOpen = false;
+  /** the phone is held upright and its card is up: the game waits under it */
+  private turned = false;
   /** the night (its end tick) whose lantern warning was shown, so it opens once per night */
   private warnedNight: number | undefined;
   /** the burns (fire and lit tick) whose running-low warning was shown, so it opens once per burn */
@@ -197,7 +203,7 @@ export class UI {
     );
     this.loadingEl = h('div', { class: 'loading' }, h('div', { class: 'loading-title' }, 'Loading the valley'), h('div', { class: 'loading-bar' }, h('i')));
     root.append(h('div', { class: 'top' }, this.hud, this.levelUpNotice, this.tracker, this.toasts), this.promptEl, this.seaEl, this.loadingEl);
-    mountTouch(root);
+    mountTouch(root, (on) => this.holdForTurn(on));
     window.addEventListener('resize', () => this.clearTouchControls());
     // the keyboard's Escape closes an open pocket chart as it closes any panel; caught first so it is not also B (the throw)
     window.addEventListener(
@@ -255,6 +261,7 @@ export class UI {
     if (menu) menu.hidden = false;
     app.session?.resume();
     layer.onClose?.();
+    if (this.afterWords) this.whenWritten(this.afterWords);
     this.renderHud();
     // toasts held by a box go up once it closes, unless the next box of the same beat opens at once
     this.runBandSoon();
@@ -269,6 +276,13 @@ export class UI {
   whenClear(kind: string, show: () => void): void {
     if (this.layers.length === 0) return show();
     this.waiting.set(kind, show);
+  }
+
+  /** Runs `go` now, or once the window with words the player typed is closed: what takes the page away would take them too. */
+  whenWritten(go: () => void): void {
+    const typed = this.layers.some((layer) => [...layer.el.querySelectorAll<HTMLInputElement>('input, textarea')].some((el) => !['range', 'checkbox', 'radio'].includes(el.type) && el.value !== el.defaultValue));
+    this.afterWords = typed ? go : undefined;
+    if (!typed) go();
   }
 
   private runWaiting(): void {
@@ -295,6 +309,14 @@ export class UI {
     up.el.remove();
     // more than half its time up, it has been read: it does not come back
     if (Date.now() - up.up < BANNER_MS.level / 2) this.levelBanner(up.text);
+  }
+
+  /** The card that asks for the phone's side went up or came down: it says the valley waits, so the clock does. */
+  private holdForTurn(on: boolean): void {
+    if (this.turned === on) return;
+    this.turned = on;
+    if (on) app.session?.pause();
+    else app.session?.resume();
   }
 
   closeAll(): void {
@@ -390,6 +412,10 @@ export class UI {
       return;
     }
     app.session = session;
+    // a window opened while the start waited for the world (the waking box) holds this game's clock from its first frame
+    for (let i = 0; i < this.layers.length; i++) session.pause();
+    if (this.turned) session.pause();
+    if ('resumeFromServer' in session) watchLine(session as RemoteSession, window);
     this.levelUpProfession = undefined;
     // a new session is a new walk: the night's warning and its lantern come again (the world's bind clears its lantern)
     this.warnedNight = undefined;
@@ -443,7 +469,7 @@ export class UI {
     const s = app.session;
     if (!s?.started) return;
     const b = app.bundle;
-    const st = s.state;
+    const st = s.shown ?? s.state;
     const p = this.hudParts ?? (this.hudParts = this.buildHud());
     const cap = hpCap(b, st);
     const sat = st.player.hp;
@@ -655,7 +681,8 @@ export class UI {
 
   private renderTracker(s: GameSession): void {
     const b = app.bundle;
-    const ids = activeQuests(b, s.state);
+    const st = s.shown ?? s.state;
+    const ids = activeQuests(b, st);
     let title = 'Explore the valley';
     let more = 0;
     let lines: string[] = [];
@@ -666,12 +693,12 @@ export class UI {
       title = q.title;
       more = ids.length - 1;
       lines =
-        readyToHandIn(b, s.state, main, s.tick) && giver
+        readyToHandIn(b, st, main, s.tick) && giver
           ? [`Bring it to ${giver}`]
-          : visibleSteps(b, s.state, main, s.tick)
-              .filter((st) => !st.done)
+          : visibleSteps(b, st, main, s.tick)
+              .filter((step) => !step.done)
               .slice(0, 2)
-              .map((st) => st.short ?? st.text);
+              .map((step) => step.short ?? step.text);
     }
     // rebuilt only when its words change, not on every tick
     const key = JSON.stringify([ids, title, lines]);
@@ -1085,7 +1112,7 @@ export class UI {
       await glide;
       if (s.state.player.name === '') {
         const r = await s.act({ t: 'carve', name: await carveName(this, def.stone.default_name) });
-        if (!r.ok) this.toast(r.error, 'bad');
+        if (!r.ok) return this.toast(r.error, 'bad');
       }
       await say(this, null, [`You cut ${s.state.player.name} into the last line.`]);
     } finally {
