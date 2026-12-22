@@ -9,6 +9,7 @@ import {
   DEFAULT_ITEM_SIZE,
   bagCapacity,
   bagUsed,
+  campBuilt,
   placeRoom,
   attrAt,
   characterLevel,
@@ -823,9 +824,28 @@ export function openJournal(ui: UI, tab: JournalTab = 'tasks'): void {
   const recipesTab = (): HTMLElement => {
     const known = s.state.player.recipes;
     const hidden = Object.keys(b.recipes).filter((id) => !known.includes(id)).length;
+    // what a camp is built of stands first: the first task asks for a campfire, and it is no recipe
+    const pieces = Object.entries(b.camps).map(([id, c]) => {
+      const base = c.upgrades === undefined ? undefined : (b.camps[c.upgrades]?.title ?? c.upgrades);
+      const art = b.sprites[c.sprite];
+      return h(
+        'div',
+        { class: 'card recipe camp-piece' },
+        // each stands as wide as an item's picture, whatever size it was drawn at
+        sprite(b, c.sprite, art ? (32 * art.density) / Math.max(art.w, art.h) : 2),
+        h(
+          'div',
+          null,
+          h('b', null, c.title),
+          h('div', { class: 'muted' }, `${stacks(b, c.inputs)}, ${seconds(c.active_ms)}`),
+          campBuilt(b, s.state, id) ? h('div', { class: 'muted' }, 'Built') : base ? h('div', { class: 'muted' }, `Built over the ${base}`) : null,
+        ),
+      );
+    });
     return h(
       'div',
       null,
+      pieces.length ? [h('h3', null, 'At a camp'), ...pieces, h('h3', null, 'Recipes')] : null,
       known.map((id) => {
         const r = b.recipes[id]!;
         return h(
