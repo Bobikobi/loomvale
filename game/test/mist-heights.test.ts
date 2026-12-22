@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { HeightScratch, MARGIN, type StandingPiece, TILE, groundLines, heightTile } from '../src/mist-heights';
+import { HeightScratch, MARGIN, type StandingPiece, TILE, groundLines, heightSteps, heightTile } from '../src/mist-heights';
 
 const solid = (x: number, y: number, w: number, h: number, more: Partial<StandingPiece> = {}): StandingPiece => ({ x, y, w, h, foot: y + h, plant: true, tall: h >= 80, alpha: new Uint8Array(w * h).fill(255), ...more });
 const scratch = new HeightScratch();
@@ -7,16 +7,30 @@ const scratch = new HeightScratch();
 const at = (pieces: readonly StandingPiece[], x: number, y: number): number => heightTile(pieces, x - (x % TILE), y - (y % TILE), scratch)?.[(y % TILE) * TILE + (x % TILE)] ?? 0;
 
 describe('how high a tree stands out of the mist', () => {
-  it('a crown cut from its trunk stands on the trunk\'s foot, a plant beside it on its own', () => {
-    const crown = { x: 0, y: 0, w: 60, h: 80 };
-    const trunk = { x: 5, y: 60, w: 60, h: 100 };
+  it('a part cut from a tree stands on the tree\'s foot, a plant beside it on its own', () => {
+    const tree = { x: 5, y: 60, w: 60, h: 100 };
+    const leaves = { x: 0, y: 40, w: 50, h: 40 };
     const bush = { x: 300, y: 100, w: 30, h: 20 };
-    expect(groundLines([crown, trunk, bush])).toEqual([{ foot: 160, tall: true }, { foot: 160, tall: true }, { foot: 120, tall: false }]);
+    expect(groundLines([leaves, tree, bush])).toEqual([{ foot: 160, tall: true }, { foot: 160, tall: true }, { foot: 120, tall: false }]);
   });
 
-  it('a row of trees that only stand near one another keeps a ground each', () => {
-    const rows = [0, 1, 2].map((k) => ({ x: k * 70, y: k * 30, w: 60, h: 100 }));
-    expect(groundLines(rows).map((g) => g.foot)).toEqual([100, 130, 160]);
+  it('a wood keeps a ground for each of its trees, however close they stand', () => {
+    // four trees of the valley's north wood (scene.json 68, 77, 97, 122): each hung on the next, all four stood on the lowest one's foot
+    const wood = [{ x: 2, y: 21, w: 165, h: 144 }, { x: 2, y: 52, w: 123, h: 146 }, { x: 2, y: 161, w: 102, h: 101 }, { x: 2, y: 250, w: 65, h: 117 }];
+    expect(groundLines(wood).map((g) => g.foot)).toEqual([165, 198, 262, 367]);
+  });
+
+  it('is the same tile made in slices or in one go', () => {
+    const tree = [solid(60, 30, 40, 120)];
+    const steps = heightSteps(tree, 0, 0, new HeightScratch());
+    let slices = 0;
+    let r = steps.next();
+    while (!r.done) {
+      slices++;
+      r = steps.next();
+    }
+    expect(slices).toBeGreaterThan(8);
+    expect(r.value).toEqual(heightTile(tree, 0, 0, scratch));
   });
 
   it('gives a tall tree its height over its foot, the ground and a lone bush none', () => {

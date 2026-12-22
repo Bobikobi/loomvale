@@ -5027,7 +5027,7 @@ export class PaintedMount {
       this.mistKitAt = now;
       mist.kit(this.mistKit, ART, (wx, wy) => [(wx - this.x0 * T) * ART, (wy - this.y0 * T) * ART]);
     }
-    return mist.step(walking ? 1.5 : 8);
+    return mist.step(walking ? 2 : 8);
   }
 
   /** a piece's alpha cut from the whole land's sheet */

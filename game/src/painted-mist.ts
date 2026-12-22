@@ -1,7 +1,7 @@
 import * as Phaser from 'phaser';
 import { paintedFogDepth } from './light';
 import { mistShader } from './mist-form';
-import { HeightScratch, MARGIN, PLANTS, type StandingPiece, TALL, TILE, groundLines, heightTile } from './mist-heights';
+import { HeightScratch, MARGIN, PLANTS, type StandingPiece, TALL, TILE, groundLines, heightSteps } from './mist-heights';
 import { bandRenderer, type BandStorage } from './tex-bands';
 import { DEFAULT_WIND } from './wind';
 
@@ -50,6 +50,10 @@ export class PaintedMist {
   /** the tiles to make again, and those that hold a height, by column + row * columns */
   private readonly stale = new Set<number>();
   private readonly held = new Set<number>();
+  /** the tile being made, a slice a frame */
+  private making?: { k: number; steps: ReturnType<typeof heightSteps> };
+  /** the pieces as a list, made again when one comes or goes */
+  private list?: StandingPiece[];
   private readonly cols: number;
   private readonly rows: number;
   private scratch?: HeightScratch;
@@ -127,7 +131,7 @@ export class PaintedMist {
 
   /** Whether the mist is laid and every height it knows of is in it. */
   get done(): boolean {
-    return !!this.quad && this.stale.size === 0;
+    return !!this.quad && this.stale.size === 0 && !this.making;
   }
 
   /** A piece of the land's sheet that has come in, with its alpha. */
@@ -139,6 +143,7 @@ export class PaintedMist {
   /** A piece whose unit has gone: its heights stay in the map (the land under them has not changed), its alpha is let go. */
   forget(i: number): void {
     this.pieces.delete(`sheet:${i}`);
+    this.list = undefined;
   }
 
   /** A tree drawn over the land by its own picture (painted-woods.ts), its box in scene px. */
@@ -202,6 +207,7 @@ export class PaintedMist {
     const was = this.pieces.get(id);
     if (p) this.pieces.set(id, p);
     else this.pieces.delete(id);
+    this.list = undefined;
     for (const q of [was, p]) if (q) this.mark(q);
   }
 
@@ -214,26 +220,40 @@ export class PaintedMist {
     for (let r = r0; r <= r1; r++) for (let c = c0; c <= c1; c++) this.stale.add(r * this.cols + c);
   }
 
-  /** Makes stale tiles again, the nearest to her first, until `ms` is spent (one at the least). False when there was nothing to do. */
+  /** Makes stale tiles again, the nearest to her first, a slice at a time until `ms` is spent. False when there was nothing to do. */
   step(ms: number): boolean {
-    if (!this.quad || this.stale.size === 0) return false;
+    if (!this.quad || (this.stale.size === 0 && !this.making)) return false;
     const t0 = performance.now();
-    const [wx, wy] = this.land.walker();
-    const far = (k: number): number => Math.hypot(((k % this.cols) + 0.5) * TILE - wx, (Math.floor(k / this.cols) + 0.5) * TILE - wy);
-    const order = [...this.stale].sort((a, b) => far(a) - far(b));
-    const pieces = [...this.pieces.values()];
-    for (const k of order) {
-      this.stale.delete(k);
-      const x = (k % this.cols) * TILE;
-      const y = Math.floor(k / this.cols) * TILE;
-      const px = heightTile(pieces, x, y, (this.scratch ??= new HeightScratch()));
-      if (px || this.held.has(k)) this.lay(px ?? new Uint8Array(TILE * TILE), x, y);
-      if (px) this.held.add(k);
+    do {
+      const job = (this.making ??= this.next());
+      if (!job) break;
+      const r = job.steps.next();
+      if (!r.done) continue;
+      this.making = undefined;
+      const { k } = job;
+      if (r.value || this.held.has(k)) this.lay(r.value ?? new Uint8Array(TILE * TILE), (k % this.cols) * TILE, Math.floor(k / this.cols) * TILE);
+      if (r.value) this.held.add(k);
       else this.held.delete(k);
-      if (performance.now() - t0 >= ms) break;
-    }
-    if (this.stale.size === 0) this.scratch = undefined;
+    } while (performance.now() - t0 < ms);
+    if (this.stale.size === 0 && !this.making) this.scratch = undefined;
     return true;
+  }
+
+  /** The stale tile nearest to her, begun; a piece that changes while it is made puts it back among the stale. */
+  private next(): { k: number; steps: ReturnType<typeof heightSteps> } | undefined {
+    const [wx, wy] = this.land.walker();
+    let k = -1;
+    let near = Infinity;
+    for (const s of this.stale) {
+      const d = Math.hypot(((s % this.cols) + 0.5) * TILE - wx, (Math.floor(s / this.cols) + 0.5) * TILE - wy);
+      if (d < near) {
+        near = d;
+        k = s;
+      }
+    }
+    if (k < 0) return undefined;
+    this.stale.delete(k);
+    return { k, steps: heightSteps((this.list ??= [...this.pieces.values()]), (k % this.cols) * TILE, Math.floor(k / this.cols) * TILE, (this.scratch ??= new HeightScratch())) };
   }
 
   /** The heights' texture: one byte a scene px, its first row the land's top. Where the renderer offers no such storage it is one empty pixel, and the mist lies over the trees as over the ground. */

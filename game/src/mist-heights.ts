@@ -32,23 +32,25 @@ const COVER = 0.6;
 /** What groundLines needs of a piece. */
 export type PlantBox = { x: number; y: number; w: number; h: number };
 
-/** The ground row of each plant and whether it is tall, in the order given: a crown cut from its trunk stands on the trunk's foot, not in the air. */
+/**
+ * The ground row of each plant and whether it is tall, in the order given: a part of a tree stands on the tree's foot, not in the air. A plant TALL px high is a tree of its own and stands on its own
+ * foot, however close the one in front is: a wood whose trees hung on one another stood whole on its lowest one.
+ */
 export function groundLines(plants: readonly PlantBox[]): { foot: number; tall: boolean }[] {
-  const foot = plants.map((p) => p.y + p.h);
+  const own = plants.map((p) => p.y + p.h);
   const over = (p: PlantBox, q: PlantBox): number => Math.min(p.x + p.w, q.x + q.w) - Math.max(p.x, q.x);
-  // a crown hangs on a crown that hangs on a trunk: four steps reach every tree of the valley
-  for (let step = 0; step < 4; step++) {
-    plants.forEach((p, i) => {
-      plants.forEach((q, j) => {
-        if (i === j || q.h <= TRUNK || foot[j]! <= foot[i]! || foot[j]! > foot[i]! + REACH) return;
-        if (over(p, q) > COVER * p.w && q.y < p.y + p.h - 4) foot[i] = foot[j]!;
-      });
+  const foot = plants.map((p, i) => {
+    if (p.h >= TALL) return own[i]!;
+    let near = Infinity;
+    plants.forEach((q, j) => {
+      if (q.h > TRUNK && own[j]! > own[i]! && own[j]! <= own[i]! + REACH && over(p, q) > COVER * p.w && q.y < p.y + p.h - 4) near = Math.min(near, own[j]!);
     });
-  }
+    return near < Infinity ? near : own[i]!;
+  });
   return plants.map((p, i) => ({ foot: foot[i]!, tall: plants.some((q, j) => foot[j] === foot[i] && foot[j]! - q.y >= TALL && over(p, q) > 0) }));
 }
 
-/** The side of a tile, and how far past it the easing of the ground lines reads, scene px. One tile is the least a frame makes while she walks, so it is small enough for a slow machine. */
+/** The side of a tile, and how far past it the easing of the ground lines reads, scene px. */
 export const TILE = 96;
 const RADII = [5, 6, 5] as const;
 export const MARGIN = RADII.reduce((s, r) => s + r, 0);
@@ -79,18 +81,21 @@ function mean(from: Float32Array, to: Float32Array, side: number, r: number, ste
   }
 }
 
-function ease(a: Float32Array, tmp: Float32Array, side: number): void {
+function* ease(a: Float32Array, tmp: Float32Array, side: number): Generator<undefined, void> {
   for (const r of RADII) {
     mean(a, tmp, side, r, 1, side);
+    yield;
     mean(tmp, a, side, r, side, 1);
+    yield;
   }
 }
 
 /**
  * The heights of one tile, TILE x TILE bytes from (x0, y0), or undefined where no tall plant reaches it (all zero). `pieces` in any order: the nearer one, by its ground row, covers.
  * The ground row is eased over the plants that touch, so two parts side by side read the mist from one ground and not from two rows with a cut between them.
+ * It stops between its parts (a piece drawn in, a pass of the easing), so a frame gives it as much time as it has; `s` is this tile's alone until it ends.
  */
-export function heightTile(pieces: readonly StandingPiece[], x0: number, y0: number, s: HeightScratch): Uint8Array | undefined {
+export function* heightSteps(pieces: readonly StandingPiece[], x0: number, y0: number, s: HeightScratch): Generator<undefined, Uint8Array | undefined> {
   const { side, line, on, plant, tmp } = s;
   const left = x0 - MARGIN;
   const top = y0 - MARGIN;
@@ -118,9 +123,10 @@ export function heightTile(pieces: readonly StandingPiece[], x0: number, y0: num
         plant[i] = p.plant ? 1 : 0;
       }
     }
+    yield;
   }
-  ease(line, tmp, side);
-  ease(on, tmp, side);
+  yield* ease(line, tmp, side);
+  yield* ease(on, tmp, side);
   const out = new Uint8Array(TILE * TILE);
   for (let y = 0; y < TILE; y++) {
     for (let x = 0; x < TILE; x++) {
@@ -130,4 +136,13 @@ export function heightTile(pieces: readonly StandingPiece[], x0: number, y0: num
     }
   }
   return out;
+}
+
+/** The same tile in one go. */
+export function heightTile(pieces: readonly StandingPiece[], x0: number, y0: number, s: HeightScratch): Uint8Array | undefined {
+  const steps = heightSteps(pieces, x0, y0, s);
+  for (;;) {
+    const r = steps.next();
+    if (r.done) return r.value;
+  }
 }
