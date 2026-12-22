@@ -324,7 +324,7 @@ async function loadPieces(read: PaintedReader): Promise<{ scene: PaintedScene; p
   const atlases = await Promise.all(tiles.units.map(async (unit) => {
     const layer = unit.layers.find((l) => l.name === 'objects');
     if (!layer) throw new Error(`${unit.ux}-${unit.uy}: missing object atlas`);
-    const { data } = await readLayer(read, layer);
+    const { data } = await readLayer(read, layer, true);
     const alpha = unit.alpha ? inflateSync(await read(unit.alpha)) : undefined;
     if (alpha && alpha.length !== layer.w * layer.h) throw new Error(`${unit.alpha}: mask dimensions differ from the object atlas`);
     return { unit: `${unit.ux}-${unit.uy}`, layer, data, alpha };

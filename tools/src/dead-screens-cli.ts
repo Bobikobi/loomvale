@@ -10,7 +10,7 @@
  * The route uses the west-bank opening e2e (game/e2e/opening.ts, steps 2 to 6): wake, keystone, old bridge, campfire and town square. The legs use shortest
  * four-way paths over the core map's terrain, with the bridge passable. This models the main walk between landmarks, leaving out the gathering detours.
  */
-import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { mkdirSync, readFileSync, realpathSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { PNG } from 'pngjs';
@@ -283,7 +283,8 @@ async function main(): Promise<void> {
   console.log(`wrote ${out}: heat.png, windows.csv, table.md, crops/ (${top.length})`);
 }
 
-if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) {
+// the real path: called through a worktree's link by its full path, the two differ and nothing would run
+if (process.argv[1] && import.meta.url === pathToFileURL(realpathSync(process.argv[1])).href) {
   main().catch((error: unknown) => {
     console.error(error);
     process.exitCode = 1;

@@ -36,6 +36,15 @@ test('a layer file padded past its index is cut to it, and one smaller than its 
   const right = units[1]!.layers[0]!;
   expect(firstRow(await readLayer(read, right))).toEqual(columns.slice(LEFT));
   await expect(readLayer(read, { ...right, w: LEFT + 1 })).rejects.toThrow('smaller than its index');
+  await expect(readLayer(read, right, true)).rejects.toThrow('not its index');
+});
+
+test('the cut keeps the rows as they are, the first on top', async () => {
+  const tall = new PNG({ width: LEFT, height: H + 2 });
+  for (let i = 0; i < tall.width * tall.height; i++) tall.data.fill(10 * (Math.floor(i / LEFT) + 1), i * 4, i * 4 + 4);
+  const got = await readLayer(async () => PNG.sync.write(tall), { file: 'tall.png', w: RIGHT, h: H });
+  expect([got.width, got.height]).toEqual([RIGHT, H]);
+  expect(Array.from({ length: H }, (_, y) => got.data[y * RIGHT * 4])).toEqual([10, 20, 30, 40]);
 });
 
 test('the plate over a padded right unit is the painting, column by column', async () => {

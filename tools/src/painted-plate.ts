@@ -24,11 +24,12 @@ function cut(from: PNG, x: number, y: number, w: number, h: number): PNG {
   return to;
 }
 
-/** A unit's layer picture, decoded with its alpha and cut to its index size by the game's own rule (`decodeLayer`): a file may be padded past it. */
-export async function readLayer(read: PaintedReader, layer: Pick<StreamLayerMeta, 'file' | 'w' | 'h'>): Promise<PNG> {
+/** A unit's layer picture, decoded with its alpha and cut to its index size by the game's own rule (`decodeLayer`): a file may be padded past it. `exact`: a sheet of pieces is never padded, so one of another size is not the index's and is refused. */
+export async function readLayer(read: PaintedReader, layer: Pick<StreamLayerMeta, 'file' | 'w' | 'h'>, exact = false): Promise<PNG> {
   const file = await readFileOf(read, layer);
   if (file.width < layer.w || file.height < layer.h) throw new Error(`${layer.file}: ${file.width} x ${file.height}, smaller than its index (${layer.w} x ${layer.h})`);
   if (file.width === layer.w && file.height === layer.h) return file;
+  if (exact) throw new Error(`${layer.file}: ${file.width} x ${file.height}, not its index's ${layer.w} x ${layer.h}`);
   const [, upright] = await decodeLayer(file, layer, async (b, x, y, w, h) => cut(b, x, y, w, h));
   return upright;
 }
