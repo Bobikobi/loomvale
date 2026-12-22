@@ -7190,7 +7190,7 @@ export class WorldScene extends Phaser.Scene {
     this.baseZoom = zoom;
     // a hold on the stone keeps its own zoom through a resize
     this.wheelGlide?.stop();
-    this.cameras.main.setZoom(app.painted ? app.painted.zoom({ cssHeight: h / pixelRatio(), deviceRatio: deviceRatio() }) : this.stoneHeld ? this.heldZoom() : wheelZoom(Math.min(w, h), this.wheel));
+    this.cameras.main.setZoom(this.stoneHeld && !app.painted ? this.heldZoom() : this.freeZoom());
     this.shade.setSize(w, h);
     this.frameKey = '';
     this.drawFrame();
@@ -7289,6 +7289,12 @@ export class WorldScene extends Phaser.Scene {
     });
   }
 
+  /** The zoom while nothing holds the camera: the painted land's own, or the pixel valley's at the player's wheel step. */
+  private freeZoom(): number {
+    const { width: w, height: h } = this.scale;
+    return app.painted ? app.painted.zoom({ cssHeight: h / pixelRatio(), deviceRatio: deviceRatio() }) : wheelZoom(Math.min(w, h), this.wheel);
+  }
+
   /** The stone's zoom: the world's own, STONE_STEPS whole camera steps closer, so its art pixels stay whole device pixels. */
   private heldZoom(): number {
     return cameraZoom(Math.min(this.scale.width, this.scale.height)) + 4 * STONE_STEPS;
@@ -7299,7 +7305,7 @@ export class WorldScene extends Phaser.Scene {
     if (!this.stoneHeld) return;
     this.stoneHeld = false;
     const cam = this.cameras.main;
-    cam.setZoom(wheelZoom(Math.min(this.scale.width, this.scale.height), this.wheel)); // the player's own step comes back
+    cam.setZoom(this.freeZoom()); // the player's own view comes back
     this.vignette?.setDisplaySize(this.scale.width / cam.zoom, this.scale.height / cam.zoom);
     // frame-rate free: update() sets the lerp from the frame's dt for these 1200 ms (followLerp), then 1 again
     cam.startFollow(this.player, true, FOLLOW_PER_FRAME_60, FOLLOW_PER_FRAME_60);

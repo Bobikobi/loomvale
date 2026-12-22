@@ -43,3 +43,15 @@ it('a jump whose asking already ended in a fall wakes the player in town, and do
   await new Promise((r) => setTimeout(r));
   expect(woke).toHaveBeenCalledTimes(1);
 });
+
+it.each([
+  ['the painted land', 12, 0, 12],
+  ['the pixel valley, one wheel step in', undefined, 1, 12],
+])('the camera let go by the stone comes back to the view it had: %s', (_where, painted, wheel, before) => {
+  vi.stubGlobal('window', { innerWidth: 1600, innerHeight: 900, devicePixelRatio: 1 });
+  if (painted) app.painted = { zoom: () => painted } as unknown as NonNullable<typeof app.painted>;
+  const cam = { zoom: 20, setZoom(z: number) { cam.zoom = z; }, startFollow() {} };
+  const world = bare<WorldScene>({ stoneHeld: true, wheel, scale: { width: 1600, height: 900 }, cameras: { main: cam }, time: { now: 0 }, player: {} });
+  world.stoneRelease();
+  expect(cam.zoom).toBe(before);
+});
