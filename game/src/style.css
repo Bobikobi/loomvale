@@ -262,11 +262,23 @@ body {
 }
 
 .loading.behind.failed {
+  inset: 8px 0 auto;
+  grid-auto-flow: column;
+  align-items: center;
   width: max-content;
   margin: 0 auto;
-  padding: 8px 16px;
+  padding: 4px 4px 4px 16px;
   background: var(--ink);
   pointer-events: auto;
+}
+
+.loading.behind.failed .actions {
+  margin: 0;
+}
+
+/* one line along the top: the title starts under it, so it covers no button of the title or of the cards, scrolled or not */
+.loading.behind.failed ~ .title-screen {
+  top: 64px;
 }
 
 .title-screen {
