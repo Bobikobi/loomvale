@@ -729,6 +729,19 @@
         },
         "scale": 1.57
       },
+      "props/paw_print": {
+        "file": "props/paw_print.png",
+        "w": 8,
+        "h": 8,
+        "density": 4,
+        "ramps": [
+          "bark"
+        ],
+        "source": {
+          "spec": "tools/kit-gen/wolf-marks.json",
+          "manifest": "tools/kit-gen/wolf-marks.manifest.jsonl:5"
+        }
+      },
       "props/dig_spot": {
         "file": "props/dig_spot.png",
         "w": 32,

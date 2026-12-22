@@ -104,8 +104,11 @@ describe('the wolf by day', () => {
     // along a straight stretch the prints fall to the two sides of the line in turn
     const [a, b2] = [track[0]!, track[1]!];
     expect(a.heading).toEqual(b2.heading);
+    expect([a.side, b2.side]).toEqual([1, -1]);
     expect(Math.abs(a.y - b2.y)).toBeCloseTo(2 * TRACK.aside);
     expect(b2.x - a.x).toBeCloseTo(1 / TRACK.perTile);
     expect(trackOf(rules.find((r) => !r.round)!)).toEqual([]);
+    // the picture world.ts lays there is in the shipped kit
+    expect(loadBundle().sprites['core/base-kit:props/paw_print']).toBeDefined();
   });
 });

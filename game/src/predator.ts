@@ -420,10 +420,15 @@ export interface Print {
   x: number;
   y: number;
   heading: Spot;
+  /** 1 and -1 in turn: the foot, and the side of the line it falls on */
+  side: 1 | -1;
 }
 
-/** Prints to a tile of the round, and how far to either side of its line a foot falls, in tiles. */
-export const TRACK = { perTile: 2, aside: 0.11 } as const;
+/**
+ * Prints to a tile of the round, and how far to either side of its line a foot falls, in tiles. Three to a tile are 21 art px apart, the wolf's own step:
+ * in its walk sheet the two forefeet stand 29 sheet px apart at their widest, drawn at 0.69.
+ */
+export const TRACK = { perTile: 3, aside: 0.11 } as const;
 
 /**
  * The track as a painted land draws it: the whole round trodden, `TRACK.perTile` prints to a tile, the left and the right foot in turn. Its print is
@@ -440,7 +445,7 @@ export function trackOf(rule: Hazard): Print[] {
     for (let k = 0; k < TRACK.perTile; k++) {
       const on = (k + 0.5) / TRACK.perTile;
       const side = out.length % 2 === 0 ? 1 : -1;
-      out.push({ x: x + 0.5 + heading[0] * on - heading[1] * TRACK.aside * side, y: y + 0.5 + heading[1] * on + heading[0] * TRACK.aside * side, heading });
+      out.push({ x: x + 0.5 + heading[0] * on - heading[1] * TRACK.aside * side, y: y + 0.5 + heading[1] * on + heading[0] * TRACK.aside * side, heading, side });
     }
   }
   return out;

@@ -11,7 +11,7 @@
       "outline": false,
       "style": "rich",
       "ramps": [
-        "bark",
+        "wood",
         "stone"
       ],
       "detail": "NOT an oval pit: a low mound of bare earth, flat along the bottom and rounded at the top, with one dark arched burrow mouth in its lower front, off the middle to the left, the mouth a half circle about a third of the mound's width, its floor level with the ground. The earth is a dull dark brown in large quiet areas of three browns, lit from the upper left, never orange. Two grey stones lean against the mouth, one big, one small; one thick root crosses its top. Below the mouth a short worn tongue of trodden earth, darker than the mound, thins out in a few crumbs. Few big shapes that stay clear at 80 pixels, no speckle, no lone bright pixels, no red, no blue, no grass, no animal, no wall, no frame"
@@ -19,16 +19,16 @@
     {
       "name": "wolf_print",
       "ref": "props/dig_spot",
-      "what": "one single paw print of a wolf pressed into soft ground, seen from straight above, toes pointing up",
-      "width": 12,
-      "height": 14,
+      "what": "one tiny paw print of a wolf pressed into the ground, seen from straight above, toes pointing up",
+      "width": 6,
+      "height": 7,
       "anchor": "center",
       "outline": false,
       "style": "rich",
       "ramps": [
         "bark"
       ],
-      "detail": "a dent in the ground, not an object: one rounded triangle pad at the bottom and four separate oval toes in an arc above it. Every pad is ONE flat very dark brown, all the same, with no light on top, no shading, no highlight, no claws, no red, no blue, no yellow, no orange. Clear gaps of magenta one pixel wide between the pads. Only these five flat shapes"
+      "detail": "the finished picture is only 6 pixels wide and 7 pixels high, so draw it as a grid of 6 by 7 huge square pixels and nothing finer. Bottom three rows: ONE SOLID filled heel pad, 4 pixels wide, its two lower corners cut off, no hole in it. Then one empty magenta row. Top: three separate toes side by side, each 1 pixel wide and 2 pixels high, one empty magenta pixel between them, the middle toe one pixel higher than the two beside it. Every pixel the same flat very dark brown. No ring, no hole, no shading, no light, no claws, no other colour"
     }
   ]
 }

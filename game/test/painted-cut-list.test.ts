@@ -78,8 +78,8 @@ const CUT: Record<string, Fate> = {
   'fx-firelight': hidden('the night pool lights the ground of every fire'),
   'fx-smoke-mark': hidden('the chimney marker is not placed on a painted land (#1656)'),
   'fx-spark': hidden('the painted air\'s EMBER, POP and GLINT, and its bursts (painted-bursts.ts)'),
-  'fx-den': hidden('the kit\'s `wolf_den`, laid in its place (world.ts)'),
-  'fx-paw': hidden('the kit\'s `wolf_print`, a track along the whole round (world.ts, `trackOf`)'),
+  'fx-den': open('the wolf\'s den: drawn as a mound, it waits for a solid tile of its own'),
+  'fx-paw': hidden('the kit\'s `paw_print`, a track along the whole round (world.ts, `trackOf`)'),
   // 16 px bits with no painted twin
   'fx-dust': hidden('the painted air throws it (painted-bursts.ts): a smooth grey dust'),
   'fx-leaf': hidden('the painted air throws it (painted-bursts.ts): the leaf in art px'),
