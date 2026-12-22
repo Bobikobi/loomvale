@@ -5,7 +5,7 @@ import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import type { Bundle } from '@game/kernel';
 import { readPng } from '../../tools/src/pngcache';
 import { app } from '../src/app';
-import { type ClipSprite, type ClipVerb, DEFERRED_CLIPS } from '../src/clips';
+import { type ClipSprite, type ClipVerb, DEFERRED_CLIPS, WALK_POSE_STRETCH } from '../src/clips';
 import { SOLE_BELOW_BOTTOM, bottomRow } from '../src/contact';
 import { bodyOf, footOrigin } from '../src/kitart';
 import { castFactor } from '../src/painted-scale';
@@ -34,10 +34,10 @@ describe('every human sheet the game can reach is the woman', () => {
 });
 
 describe('the walk sheet of the race\'s sprite', () => {
-  test.each([['down', 'front'], ['left', 'left'], ['up', 'back']])('%s is her jog and then her stand, laid by the jog\'s own distance', (dir, view) => {
+  test.each([['down', 'front'], ['left', 'left'], ['up', 'back']])('%s is her jog and then her stand, laid as far apart as the game lays the jog', (dir, view) => {
     const walk = kit.sprites[`chars/human_${dir}`]! as Entry & { stride: { travel_mpx: number } };
     const jog = kit.sprites[`chars/human_jog_${view}`]!;
-    expect(walk.stride.travel_mpx).toBe(jog.clip!.travel_mpx);
+    expect(walk.stride.travel_mpx).toBe(Math.round(jog.clip!.travel_mpx! * WALK_POSE_STRETCH));
     expect(walk.frames).toBe(jog.frames + 1);
   });
 });
