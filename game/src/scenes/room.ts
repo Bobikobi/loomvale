@@ -593,7 +593,7 @@ export class RoomScene extends Phaser.Scene {
     this.follow();
   }
 
-  /** The camera over the middle of the player's body, held inside the room's walls. */
+  /** The camera ahead of the player's feet (`T / 2` above where the sheet is set down), held inside the room's walls. */
   private follow(): void {
     const cam = this.cameras.main;
     cam.centerOn((COLS * T) / 2, roomCentreY(this.player.y - T / 2, this.scale.height / cam.zoom, -RIM, ROWS * T + RIM));
