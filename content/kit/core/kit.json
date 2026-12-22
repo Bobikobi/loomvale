@@ -1007,6 +1007,26 @@
         },
         "scale": 2.61
       },
+      "props/berries_fallen": {
+        "file": "props/berries_fallen.png",
+        "w": 16,
+        "h": 16,
+        "density": 4,
+        "ramps": [
+          "red"
+        ],
+        "scale": 0.16
+      },
+      "props/berries_fallen_b": {
+        "file": "props/berries_fallen_b.png",
+        "w": 16,
+        "h": 16,
+        "density": 4,
+        "ramps": [
+          "red"
+        ],
+        "scale": 0.15
+      },
       "props/mushroom_patch": {
         "file": "props/mushroom_patch.png",
         "w": 16,
@@ -8249,16 +8269,16 @@
           "verb": "walk",
           "frame_ms": 90,
           "anchor": [
-            63,
-            101
+            56,
+            68
           ],
           "fit_permille": 1000,
           "head": [
-            63,
-            97
+            56,
+            67
           ]
         },
-        "scale": 0.19
+        "scale": 0.15
       },
       "creatures/trout_idle_left": {
         "file": "creatures/trout_idle_left.png",
@@ -8276,18 +8296,18 @@
           "creature": "core/trout",
           "view": "left",
           "verb": "idle",
-          "frame_ms": 150,
+          "frame_ms": 220,
           "anchor": [
-            63,
-            101
+            56,
+            68
           ],
           "fit_permille": 1000,
           "head": [
-            63,
-            97
+            56,
+            67
           ]
         },
-        "scale": 0.19
+        "scale": 0.15
       },
       "creatures/trout_walk_front": {
         "file": "creatures/trout_walk_front.png",
@@ -8307,16 +8327,16 @@
           "verb": "walk",
           "frame_ms": 90,
           "anchor": [
-            66,
-            110
+            63,
+            80
           ],
-          "fit_permille": 975,
+          "fit_permille": 1000,
           "head": [
-            66,
-            89
+            63,
+            55
           ]
         },
-        "scale": 0.44
+        "scale": 0.51
       },
       "creatures/trout_idle_front": {
         "file": "creatures/trout_idle_front.png",
@@ -8334,18 +8354,18 @@
           "creature": "core/trout",
           "view": "front",
           "verb": "idle",
-          "frame_ms": 150,
+          "frame_ms": 220,
           "anchor": [
-            66,
-            110
+            63,
+            80
           ],
-          "fit_permille": 975,
+          "fit_permille": 1000,
           "head": [
-            66,
-            89
+            63,
+            55
           ]
         },
-        "scale": 0.44
+        "scale": 0.51
       },
       "creatures/trout_walk_back": {
         "file": "creatures/trout_walk_back.png",
@@ -8365,16 +8385,16 @@
           "verb": "walk",
           "frame_ms": 90,
           "anchor": [
-            65,
-            110
+            63,
+            80
           ],
-          "fit_permille": 961,
+          "fit_permille": 1000,
           "head": [
-            65,
-            89
+            63,
+            55
           ]
         },
-        "scale": 0.43
+        "scale": 0.51
       },
       "creatures/trout_idle_back": {
         "file": "creatures/trout_idle_back.png",
@@ -8392,18 +8412,18 @@
           "creature": "core/trout",
           "view": "back",
           "verb": "idle",
-          "frame_ms": 150,
+          "frame_ms": 220,
           "anchor": [
-            65,
-            110
+            63,
+            80
           ],
-          "fit_permille": 961,
+          "fit_permille": 1000,
           "head": [
-            65,
-            89
+            63,
+            55
           ]
         },
-        "scale": 0.43
+        "scale": 0.51
       },
       "creatures/hare_walk_left": {
         "file": "creatures/hare_walk_left.png",
@@ -11157,6 +11177,66 @@
           "spec": "tools/kit-gen/item-pictures-w2.json",
           "manifest": "tools/kit-gen/item-pictures.manifest.jsonl:7"
         }
+      },
+      "chars/wenna_idle_front": {
+        "file": "chars/wenna_idle_front.png",
+        "w": 128,
+        "h": 128,
+        "frames": 1,
+        "density": 4,
+        "ramps": [
+          "wenna-dress",
+          "wenna-cloth",
+          "wenna-skin",
+          "wenna-hair",
+          "wenna-shoes"
+        ],
+        "scale": 0.97
+      },
+      "chars/wenna_idle_left": {
+        "file": "chars/wenna_idle_left.png",
+        "w": 128,
+        "h": 128,
+        "frames": 1,
+        "density": 4,
+        "ramps": [
+          "wenna-dress",
+          "wenna-cloth",
+          "wenna-skin",
+          "wenna-hair",
+          "wenna-shoes"
+        ],
+        "scale": 0.99
+      },
+      "chars/wenna_idle_back": {
+        "file": "chars/wenna_idle_back.png",
+        "w": 128,
+        "h": 128,
+        "frames": 1,
+        "density": 4,
+        "ramps": [
+          "wenna-dress",
+          "wenna-cloth",
+          "wenna-skin",
+          "wenna-hair",
+          "wenna-shoes"
+        ],
+        "scale": 0.96
+      },
+      "chars/wenna_walk_left": {
+        "file": "chars/wenna_walk_left.png",
+        "w": 128,
+        "h": 128,
+        "frames": 6,
+        "density": 4,
+        "ramps": [
+          "wenna-dress",
+          "wenna-cloth",
+          "wenna-skin",
+          "wenna-hair",
+          "wenna-shoes"
+        ],
+        "scale": 0.99
       }
     },
     "ramps": [
@@ -11422,6 +11502,61 @@
           "#b57544",
           "#d7a873",
           "#e3b47c"
+        ]
+      },
+      {
+        "id": "wenna-dress",
+        "steps": [
+          "#5f3a2d",
+          "#6f4733",
+          "#835538",
+          "#94633e",
+          "#a47143",
+          "#a88965"
+        ]
+      },
+      {
+        "id": "wenna-cloth",
+        "steps": [
+          "#b79a74",
+          "#bda17b",
+          "#c3a981",
+          "#c8af88",
+          "#cdb68e",
+          "#d3be99"
+        ]
+      },
+      {
+        "id": "wenna-skin",
+        "steps": [
+          "#522f27",
+          "#5f372c",
+          "#6d3f30",
+          "#7a4734",
+          "#865037",
+          "#96593d"
+        ]
+      },
+      {
+        "id": "wenna-hair",
+        "steps": [
+          "#291e1e",
+          "#312423",
+          "#3a2a28",
+          "#41302b",
+          "#493630",
+          "#513c33"
+        ]
+      },
+      {
+        "id": "wenna-shoes",
+        "steps": [
+          "#4a3027",
+          "#56392d",
+          "#634332",
+          "#6f4d36",
+          "#7e573b",
+          "#8f6441"
         ]
       }
     ]

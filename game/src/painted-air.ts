@@ -10,6 +10,7 @@ import { AirFlight, BUTTERFLY, bodyInto, DUST, duskShade, FLY, LEAF, MOTE, newBo
 import { ambientOf } from './ambient';
 import { RICH, T } from './config';
 import { PAINTED_SCREEN_PX_PER_ART_PX } from './contact';
+import { FIRE_ANSWER_LOOK } from './fire-answer';
 import { seeded } from './flicker';
 import { NIGHT_LAYERS, SHAFT } from './light';
 
@@ -22,7 +23,7 @@ const LIT_DEPTH = NIGHT_LAYERS.pool + 0.3;
 /** a source's own lights (embers, glints) at night: over a fire's flame too, which stands there (world.ts `fireNightDepth`) */
 const LIT_SOURCE_DEPTH = NIGHT_LAYERS.pool + 0.9;
 /** a source this far out of view (world px) gives nothing off: nothing it sends up would be seen */
-const OUT_OF_VIEW = 64;
+export const AIR_SOURCE_PAD = 64;
 /**
  * The land is first asked on a lattice this many art px apart: where the four corners around a speck agree, so does what lies between them.
  * A cover narrower than this that falls between the corners is passed over.
@@ -386,7 +387,7 @@ export class PaintedAir {
   private stepSources(time: number, view: AirNow['view'], darkness: number, sources: readonly AirSource[]): void {
     const here = new Set<string>();
     for (const s of sources) {
-      if (s.x < view.x - OUT_OF_VIEW || s.x > view.x + view.width + OUT_OF_VIEW || s.y < view.y - OUT_OF_VIEW || s.y > view.y + view.height + OUT_OF_VIEW) continue;
+      if (s.x < view.x - AIR_SOURCE_PAD || s.x > view.x + view.width + AIR_SOURCE_PAD || s.y < view.y - AIR_SOURCE_PAD || s.y > view.y + view.height + AIR_SOURCE_PAD) continue;
       here.add(s.key);
       let kind = this.sourced.get(s.key);
       if (!kind || kind.spec !== s.spec) {
@@ -402,7 +403,7 @@ export class PaintedAir {
         kind.seq = s.burst.seq;
         kind.flight.burst(time, s.burst.n, spot);
       }
-      this.draw(kind, time, s.emitting, spot, darkness);
+      this.draw(kind, time, s.emitting, spot, darkness, s.gain, s.drift, s.steam);
     }
     // a source gone or out of view lets what it sent up live out, then its images go
     for (const [key, kind] of this.sourced) {
@@ -414,8 +415,8 @@ export class PaintedAir {
     }
   }
 
-  private draw({ spec, flight, imgs }: Kind, time: number, emitting: boolean, spot: () => readonly [number, number, number?], darkness?: number, fade = 1): void {
-    flight.step(time, emitting, spot);
+  private draw({ spec, flight, imgs }: Kind, time: number, emitting: boolean, spot: () => readonly [number, number, number?], darkness?: number, fade = 1, drift = 0, steam = 0): void {
+    flight.step(time, emitting, spot, drift, 1 + steam * FIRE_ANSWER_LOOK.steamRise);
     // an ambient light is over the night's pool at every hour; a source's own only once the pool would dim it, and by day it sorts by its row
     // past 0.15 the shade is deep enough that a fire's pieces stand over it (world.ts lifts the classic ones there)
     const lit = spec.lit && (darkness === undefined || darkness > 0.15);
@@ -438,7 +439,7 @@ export class PaintedAir {
       else if (dusk) img.setTint(dusk.tint);
       img
         .setPosition(now.x, now.y)
-        .setScale(now.scale / TEXELS)
+        .setScale((now.scale / TEXELS) * (1 - steam * FIRE_ANSWER_LOOK.steamWidth), now.scale / TEXELS)
         .setAlpha(now.alpha * (dusk?.alpha ?? 1) * fade)
         .setDepth(lit ? (darkness === undefined ? LIT_DEPTH : LIT_SOURCE_DEPTH) : spec.byRow ? rowDepth(piece.ground) : piece.ground + (spec.lit ? 0.02 : 0.005))
         .setVisible(!lit || !this.cover.covered(now.x, now.y, piece.ground));

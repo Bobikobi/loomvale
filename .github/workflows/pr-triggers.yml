@@ -40,8 +40,9 @@ jobs:
       # on this pull request's own number; a warning until 2026-12-22, a failure after, track #1385); the server, the API routes,
       # web/src/dev, web/src/feedback, the workflows or deploy/ -> "Security review:" (/security-review, a failure from the start);
       # the painted valley's pictures or draw code -> the status "e2e on a GPU" on the head (a notice only, never a failure);
+      # speed work under game/src -> "Ceiling:"; a new check under tools/ -> "Fails on:" and "Passes on:" (notices only, never a failure);
       # a fork and the ledger bot's branch are exempt; every pull request -> "Tree:" (AGENTS.md, "Tree first, both ways").
-      # The body goes in through the environment, never into the script.
+      # The body and the title go in through the environment, never into the script.
       - name: Read the changed files and the body
         env:
           BASE: ${{ github.base_ref }}
@@ -51,6 +52,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           PR_BODY: ${{ github.event.pull_request.body }}
           PR_NUMBER: ${{ github.event.pull_request.number }}
+          PR_TITLE: ${{ github.event.pull_request.title }}
         run: |
           set -o pipefail
           git diff --name-status "origin/$BASE...HEAD" | pnpm --silent exec tsx tools/src/pr-rules-cli.ts | tee triggers.txt

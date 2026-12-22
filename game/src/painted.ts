@@ -23,6 +23,7 @@ import { untorched } from './held-torch';
 import { OFFVIEW_CULL_LEVER, drawn } from './hold-levers';
 import { installPaintedOffview, paintedPieceBounds } from './painted-offview';
 import { boxReaches, pointBox } from './see-box';
+import { HiddenBody } from './see-hidden';
 import { bucketCamera } from './filter-bucket';
 import { PREVIEW_QUERY, baseOf, presenceOf, zoomOf } from './painted-presence';
 import { type GroundCircleLook, circleDepth, circleKey, circleOf, insideCircle } from './ground-circle';
@@ -32,7 +33,7 @@ import { PaintedBark, barkSetOf } from './painted-bark';
 import { whereItShows } from './fog-skip';
 import { FOG_FLAT_LEVER, FootRows, ROWS_LEVER, WATER_STALE_LEVER, flatFog, groundLit } from './hold-rows';
 import type { CasterCover } from './pool-casters';
-import { dryTiles } from './painted-wild';
+import { dryTiles, openWater } from './painted-wild';
 import { PaintedBlades, readBlades, type BladesLoad } from './painted-blades';
 import { PaintedThreads } from './painted-threads';
 import { ShadeCopies, bladeShade, maskRows } from './painted-blades-core';
@@ -69,7 +70,7 @@ import { FootShade, Kept } from './painted-foot-shade';
 import { dawnOf, litAt, lightRowsOf, shadeTint, shearOf, worldOf } from './painted-table';
 export { litAt, lightRowsOf };
 import { GLASS, HOUSE_NIGHT, houseHash, nightAt, paintedFogDepth, paintedLamps, poolAt, type Lamp } from './light';
-import { edgeTintsFromHour, nightEdge } from './painted-sun-edge';
+import { edgeTint } from './painted-sun-edge';
 import { fadeBase, isStone, rootBand, seatsOnStone } from './tree-seat-core';
 import haloData from './painted-halo.json';
 import { FALLOFF, sunAt, sunTableOf, type Sun } from './cast';
@@ -1187,6 +1188,8 @@ export class PaintedMount {
   private waterReach?: WaterReach;
   /** the swimmers' dry tiles and the field they were read from (dryTiles) */
   private dryFor?: { of: WaterReach | undefined; tiles: number[] };
+  /** where each fishing tile's fish are drawn, by the field they were read from (fishAt) */
+  private fishFor?: { of: WaterReach; at: Map<string, { x: number; y: number } | undefined> };
   /** per unit (`ux,uy`): its shadow copy for the water (canvas texture) and whether its tone is in */
   private waterUnits = new Map<string, { unit: StreamUnitMeta; shade: Phaser.Textures.CanvasTexture; tone: 'loading' | 'in' }>();
   private waterShadeAt = -1;
@@ -1472,6 +1475,8 @@ export class PaintedMount {
   private figK = 0;
   /** her silhouette sampled every SEE_SAMPLE art px (the idle sheet's first frame facing down): [across from the frame's middle, up from the sole], art px as drawn */
   private figPts: [number, number][] = [];
+  /** whether what stands before her hides her: the see-through window opens only then (see-hidden.ts) */
+  private readonly hidden = new HiddenBody();
   /** the scene object each sprite of `sprites` was cut from, by index */
   private spriteObj: PaintedObject[] = [];
   private edge: Phaser.GameObjects.Sprite[] = [];
@@ -1635,6 +1640,7 @@ export class PaintedMount {
       this.stepSeeThrough(this.lastDelta);
       this.stepLow();
       this.stepFront();
+      this.hidden.settle(this.figPts);   // the pieces and the front windows have both marked what they cover
       this.stepStrips();
       this.stepFooting();
       this.blades?.step(time, delta);
@@ -3098,13 +3104,17 @@ export class PaintedMount {
       const [ox, oy] = this.origin;
       this.figScale(this.world.player);   // reads her silhouette points (figPts) the first time
       let n = 0;
-      for (const [dx, dy] of this.figPts) {
+      for (let k = 0; k < this.figPts.length; k++) {
+        const [dx, dy] = this.figPts[k]!;
         const X = Math.floor((sx - ox) * ART + dx * flip);
         const Y = Math.floor((foot - oy) * ART - dy);
         if (X < o.x0 || Y < o.y0 || X >= o.x0 + o.w || Y >= o.y0 + o.h || X < 0 || Y < 0 || X >= fl.w || Y >= fl.h) continue;
-        if (fl.data[Y * fl.w + X]! > row && this.alphaAt(o, Y - o.y0, X - o.x0) > 0) n++;
+        if (fl.data[Y * fl.w + X]! > row && this.alphaAt(o, Y - o.y0, X - o.x0) > 0) {
+          n++;
+          this.hidden.mark(k);
+        }
       }
-      if (n >= SEE_THROUGH.cover) want = 1;
+      if (n >= SEE_THROUGH.cover && this.hidden.now) want = 1;
     }
     const step = this.lastDelta * SEE_LOCAL.perMs;
     const now = this.seeFront.get(o.i) ?? 0;
@@ -3292,6 +3302,19 @@ export class PaintedMount {
   dryTiles(width: number, height: number): readonly number[] {
     if (!this.dryFor || this.dryFor.of !== this.waterReach) this.dryFor = { of: this.waterReach, tiles: dryTiles(this.waterReach, this.scene.cell, this.x0, this.y0, width, height) };
     return this.dryFor.tiles;
+  }
+
+  /** Where the fish and the float of a fishing spot on map tile (x, y) are drawn, world px: the nearest drawn water with room for them (painted-wild.ts openWater); undefined while the water is unread or none is near. */
+  fishAt(x: number, y: number): { x: number; y: number } | undefined {
+    if (!this.waterReach) return undefined;
+    if (this.fishFor?.of !== this.waterReach) this.fishFor = { of: this.waterReach, at: new Map() };
+    const key = `${x},${y}`;
+    if (!this.fishFor.at.has(key)) {
+      const cell = this.scene.cell;
+      const p = openWater(this.waterReach, (x - this.x0 + 0.5) * cell, (y - this.y0 + 0.5) * cell);
+      this.fishFor.at.set(key, p && { x: (p[0] / cell + this.x0) * T, y: (p[1] / cell + this.y0) * T });
+    }
+    return this.fishFor.at.get(key);
   }
 
   /** The baked field's alpha read once, as the reach of the shader (water-rects.ts); undefined where the read fails, which leaves every unit its whole rectangle. */
@@ -4970,6 +4993,10 @@ export class PaintedMount {
     this.stepAnimal(delta);
     // the air's 16 px particles are squares at this camera, so they stay off here; what the air shows is drawn smooth (painted-air.ts)
     this.hideAir();
+  }
+
+  /** Read the fire sources after the world has answered the frame's weather. */
+  stepAirAndRain(time: number): void {
     this.stepAir(time);
     this.stepRain(time);
   }
@@ -5312,9 +5339,8 @@ export class PaintedMount {
   }
 
   /**
-   * The figure's edge: one art pixel all round, in the ground's own colour pushed away in lightness, so the figure stands off the ground on any land
-   * (dark ground gets a lifted rim, light ground a dark line). The ground under the feet is read from the painting's own ground plate. The edge is the
-   * figure's frame drawn eight times, flat, behind it; it never touches the sprite's pixels and it is never lit by the engine.
+   * The figure's edge: one art pixel all round, a dark line in the ground's own colour (painted-sun-edge.ts), so the figure stands off the ground on any land.
+   * The ground under the feet is read from the painting's own ground plate. The edge is the figure's frame drawn eight times, flat, behind it; it never touches the sprite's pixels and it is never lit by the engine.
    */
   private stepEdge(): void {
     this.stepFolkEdge();
@@ -5341,20 +5367,20 @@ export class PaintedMount {
     this.layEdge(p, this.edge, this.edgeNow(this.edgeRgb));
   }
 
-  /** The eight tints of an edge over this ground now: the hour's by day, the dark outline in the night's light after dark. */
-  private edgeNow(ground: [number, number, number]): number[] {
-    return nightEdge(edgeTintsFromHour(this.lit, ground, null), ground, this.groundLight(), nightAt(Math.floor(this.minuteNow())));
+  /** The tint of an edge over this ground now: the dark line, in the night's light after dark. */
+  private edgeNow(ground: [number, number, number]): number {
+    return edgeTint(ground, this.groundLight(), nightAt(Math.floor(this.minuteNow())));
   }
 
-  /** The eight copies of `p` one art pixel out, each in its tint (the figure's edge, and the town people's). */
-  private layEdge(p: Phaser.GameObjects.Image | Phaser.GameObjects.Sprite, copies: readonly (Phaser.GameObjects.Image | Phaser.GameObjects.Sprite)[], tints: readonly number[]): void {
+  /** The eight copies of `p` one art pixel out, in one tint (the figure's edge, and the town people's). */
+  private layEdge(p: Phaser.GameObjects.Image | Phaser.GameObjects.Sprite, copies: readonly (Phaser.GameObjects.Image | Phaser.GameObjects.Sprite)[], tint: number): void {
     const d = 0.25;
     const offs: [number, number][] = [[-d, 0], [d, 0], [0, -d], [0, d], [-d, -d], [d, -d], [-d, d], [d, d]];
     copies.forEach((e, i) => {
       const [ox, oy] = offs[i]!;
       if (e.texture.key !== p.texture.key || e.frame.name !== p.frame.name) e.setTexture(p.texture.key, p.frame.name);
       e.setOrigin(p.originX, p.originY).setScale(p.scaleX, p.scaleY).setFlipX(p.flipX).setPosition(p.x + ox, p.y + oy);
-      e.setDepth(p.depth - 0.5).setVisible(p.visible).setTint(tints[i]!);
+      e.setDepth(p.depth - 0.5).setVisible(p.visible).setTint(tint);
     });
   }
 
@@ -5751,7 +5777,7 @@ export class PaintedMount {
   /**
    * See-through: an object drawn in front of the figure (deeper than it) whose own opaque pixels cover at least `SEE_THROUGH.cover` of the
    * points sampled on the figure's drawn silhouette is thinned round the figure's middle only (SEE_LOCAL: a soft round mask on the sprite), and comes back whole when
-   * the figure leaves. One way for every object; read from the objects' own sheet, so a crown's empty corner never thins it.
+   * the figure leaves. It opens only while what stands before her hides her (see-hidden.ts): a crown over her legs stays whole. One way for every object; read from the objects' own sheet, so a crown's empty corner never thins it.
    */
   /** The woods' trees show once the ground under their foot is in (a streamed land's unit comes in as the player nears it). */
   private stepWoods(): void {
@@ -5806,14 +5832,18 @@ export class PaintedMount {
       const touches = boxReaches(box, left, top, ow, oh, ART);
       if (touches && s.visible && s.depth > p.depth) {
         let n = 0;
-        for (const [px, py] of pts) {
+        for (let q = 0; q < pts.length; q++) {
+          const [px, py] = pts[q]!;
           let lx = Math.floor((px - left) * ART);
           const ly = Math.floor((py - top) * ART);
           if (lx < 0 || ly < 0 || lx >= ow || ly >= oh) continue;
           if (s.flipX) lx = ow - 1 - lx;
-          if ((o ? this.alphaAt(o, ly, lx) : this.woods!.alphaAt(s, ly, lx)) > 0) n++;
+          if ((o ? this.alphaAt(o, ly, lx) : this.woods!.alphaAt(s, ly, lx)) > 0) {
+            n++;
+            this.hidden.mark(q);
+          }
         }
-        if (n >= SEE_THROUGH.cover) want = 1;
+        if (n >= SEE_THROUGH.cover && this.hidden.now) want = 1;
       }
       let m = this.seeMasks.get(s);
       if (!m) {
@@ -5849,7 +5879,7 @@ export class PaintedMount {
     const land = pts.map(([x, y]) => [(x - ox) * ART, (y - oy) * ART] as const);
     const dims = this.seeDims();
     for (const { o, spr, imgs } of stand.shown()) {
-      const want = spr.visible && p.visible && stand.covered(o.i, land, p.depth) >= SEE_THROUGH.cover ? 1 : 0;
+      const want = spr.visible && p.visible && stand.covered(o.i, land, p.depth, this.hidden) >= SEE_THROUGH.cover && this.hidden.now ? 1 : 0;
       const had = this.standSee.get(o.i) ?? 0;
       const k = want > had ? Math.min(want, had + step) : Math.max(want, had - step);
       if (had === 0 && k === 0) continue;
