@@ -55,6 +55,7 @@ import { DEFAULT_WIND, TILE_PX, leanNow, leanSignal, leanSignalAt, type Wind } f
 import { groundLightOf, waterLook, FOAM, gust, FOG_CLEAR, FOG_LAYERS, fogColour, fogLetThrough, FOG_NOISE, fogNoise, fogNoiseSteps, sparkleOf, warmthOf, type FogData } from './look';
 import { installMeadow, meadowUnits, type MeadowUnit } from './painted-meadow';
 import { plantsOf, type PackedChunk, type PaintedPlant } from './painted-grass-edge';
+import { GrassSilence } from './grass-silence';
 import type { GrassGroundAsk, GrassGroundBaked, GrassHer } from './grass-bake-worker';
 import { CHUNK as THREAD_CHUNK, type Patch } from './painted-threads-core';
 import { CloudShade } from './painted-cloud-shade';
@@ -890,8 +891,8 @@ function timed<R>(name: string, fn: () => R): R {
 const FRAME_BUDGET_MS = 25;
 /** the same while the camera moves (the walk): 8 ms, as the long frames of a seam were the last item that fitted under 25; the figure's own frame needs the rest */
 const WALK_BUDGET_MS = 8;
-/** how long the grass's worker may say nothing with a bake out before the blades are made on the main thread, ms (its longest single step, a unit's shade, takes well under a second here) */
-const GRASS_SILENCE_MS = 20_000;
+/** how long the grass's worker may say nothing with a bake out before the blades are made on the main thread, in seconds that thread is free (its longest single step, a unit's shade, takes well under a second here) */
+const GRASS_SILENCE_S = 20;
 /**
  * The small budgets of `hold=smallbudget` (standing 4 ms, walking 2 ms: what is left of a 16.7 ms frame after the draw), for an A/B. Measured on a cross-valley walk (18.12):
  * no p99 gain, and a fresh unit's wind took 0.2 to 1.0 s longer from start to end, so it is not the default; the work has to leave the main thread before the budget can drop.
@@ -1347,8 +1348,11 @@ export class PaintedMount {
   private bakeWorker?: Worker;
   private bakeFailed = false;
   private readonly baking = new Set<string>();
-  /** rings when the worker has been silent for GRASS_SILENCE_MS with a bake out */
-  private bakeWatch?: ReturnType<typeof setTimeout>;
+  /** the worker has been silent for GRASS_SILENCE_S with a bake out: the blades are made on the main thread until it speaks. It goes on with its work, and the ground's shade is laid when it comes. */
+  private bakeLate = false;
+  private readonly bakeSilence = new GrassSilence(GRASS_SILENCE_S);
+  /** ticks once a second while a bake is out */
+  private bakeWatch?: ReturnType<typeof setInterval>;
   /** where she stood when the worker was last told, art px */
   private bakeHer: readonly [number, number] = [0, 0];
   /** every chunk the worker sent, by `i,j` */
@@ -1368,7 +1372,7 @@ export class PaintedMount {
   private bakedChunk(i: number, j: number): PackedChunk | 'own' | 'wait' {
     const at = this.bakedChunks.get(`${i},${j}`);
     if (at) return at;
-    if (!this.bakes()) return 'own';
+    if (this.bakeLate || !this.bakes()) return 'own';
     // a chunk no unit reaches has no meadow: there is nothing to wait for
     const x = i * THREAD_CHUNK.w;
     const y = j * THREAD_CHUNK.h;
@@ -1380,15 +1384,20 @@ export class PaintedMount {
       this.bakeFailed = true;
       console.warn(`painted: the grass is made here, without its ground shade (${String(failed)})`);
     }
-    clearTimeout(this.bakeWatch);
     if (this.bakeFailed || !this.baking.size) {
+      clearInterval(this.bakeWatch);
+      this.bakeWatch = undefined;
       this.baking.clear();
       this.bakeWorker?.terminate();
       this.bakeWorker = undefined;
       return;
     }
     // a worker that says nothing leaves the meadow bare: past this the blades are made here
-    this.bakeWatch = setTimeout(() => this.bakeEnded(`no answer in ${GRASS_SILENCE_MS / 1000} s`), GRASS_SILENCE_MS);
+    this.bakeWatch ??= setInterval(() => {
+      if (!this.bakeSilence.tick(performance.now())) return;
+      this.bakeLate = true;
+      console.warn(`painted: the grass is made here until its worker answers (nothing in ${GRASS_SILENCE_S} s)`);
+    }, 1000);
   }
 
   /** Where her feet stand, art px. */
@@ -1415,6 +1424,9 @@ export class PaintedMount {
         const worker = new Worker(new URL('./grass-bake-worker.ts', import.meta.url), { type: 'module' });
         worker.onmessage = (e: MessageEvent<GrassGroundBaked>): void => {
           const { unit: from, chunks, done, bitmap, ms } = e.data;
+          const { silent, held } = this.bakeSilence.word(performance.now());
+          this.bakeLate = false;
+          if (silent > GRASS_SILENCE_S * 1000) console.warn(`painted: the grass's worker was silent for ${(silent / 1000).toFixed(1)} s, the main thread held for ${(held / 1000).toFixed(1)} s of it`);
           for (const c of chunks) this.bakedChunks.set(`${c.i},${c.j}`, c);
           if (done) {
             this.baking.delete(from);
@@ -1432,6 +1444,7 @@ export class PaintedMount {
         unit: key, x: unit.x, y: unit.y, w: unit.w, h: unit.h, her: this.bakeHer, units,
         plants: this.plantList, flowers: this.bladesLoad!.data.keep ?? [],
       } satisfies GrassGroundAsk);
+      if (!this.bakeWatch) this.bakeSilence.word(performance.now());
       this.bakeEnded(undefined);
     } catch (e) {
       this.bakeEnded(e);
