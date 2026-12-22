@@ -505,5 +505,21 @@
       "fit_permille": 1000
     },
     "note": "774 ms against 770 today"
+  },
+  "human_run-left": {
+    "frames": 16,
+    "density": 4,
+    "clip": {
+      "view": "left",
+      "verb": "run",
+      "frame_ms": 33,
+      "travel_mpx": 15713,
+      "anchor": [
+        64,
+        107
+      ],
+      "fit_permille": 1000
+    },
+    "note": "3.75 steps a second at the run's pace, a step of 1.9 of her height; simulated slip of the planted foot, median at 30 / 60 fps: .063 / .098 (14 poses .113 / .141, 15 poses .115 / .181)"
   }
 }
