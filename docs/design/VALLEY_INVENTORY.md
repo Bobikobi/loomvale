@@ -684,7 +684,7 @@ Taken under a painted base: the painting covers every tile, so the ground's tile
 | core/arch-stone | prop | 22,6 | rich | note; core/base-kit:props/standing_stone | content/core/map.json |
 | core/bank-wolf | prop | 11,23 | drawn clip, 13 frames | hazard predator; core/base-kit:props/hazard_wolf; drawn from 7 sheets of core/wolf, this still is the fallback | content/core/map.json |
 | core/branch-heap | prop | 35,14 | rich | core/base-kit:props/fallen_branches | content/core/map.json |
-| core/camp-wolf | prop | 12,18 | drawn clip, 13 frames | hazard predator; core/base-kit:props/hazard_wolf; drawn from 7 sheets of core/wolf, this still is the fallback | content/core/map.json |
+| core/camp-wolf | prop | 14,17 | drawn clip, 13 frames | hazard predator; core/base-kit:props/hazard_wolf; drawn from 7 sheets of core/wolf, this still is the fallback | content/core/map.json |
 | core/cutting-stone | prop | 27,20 | rich | core/base-kit:props/standing_stone | content/core/map.json |
 | core/doorstep-pit | prop | 23,11 | rich | hazard pit; core/base-kit:props/hazard_pit | content/core/map.json |
 | core/ember-camp | prop | 18,15 | rich | core/base-kit:props/campfire_unlit | content/core/map.json |

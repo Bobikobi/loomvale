@@ -1337,14 +1337,14 @@
       {
         "id": "core/camp-wolf",
         "sprite": "core/base-kit:props/hazard_wolf",
-        "x": 12,
-        "y": 18,
+        "x": 14,
+        "y": 17,
         "w": 1,
         "h": 1,
         "solid": true,
         "hazard": {
           "kind": "predator",
-          "reach": 2,
+          "reach": 1,
           "window": [
             "night"
           ]
