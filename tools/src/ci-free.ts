@@ -46,8 +46,9 @@ export function whyNot(run: Run, runs: readonly Run[], pull: Pull, jobs: readonl
   if (newer.length === 0) return 'no newer run of this pull request waits';
   if (run.head_sha === pull.head.sha) return "it runs the pull request's present head";
   if (!jobs.some((j) => j.conclusion === 'cancelled') && !newer.some((r) => r.status === 'pending')) return 'it is neither cancelled nor replaced yet';
-  const left = jobs.filter((j) => j.status !== 'completed').map((j) => j.name);
-  if (left.length !== 1 || !LAST_JOBS.includes(left[0]!)) return `not only its last job is left (${left.length} left)`;
+  const left = jobs.filter((j) => j.status !== 'completed');
+  if (left.length !== 1 || !LAST_JOBS.includes(left[0]!.name)) return `not only its last job is left (${left.length} left)`;
+  if (left[0]!.status === 'in_progress') return 'its last job has a machine and ends in seconds';
   return undefined;
 }
 

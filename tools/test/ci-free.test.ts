@@ -32,6 +32,9 @@ describe('ci:free stops a replaced run', () => {
   ])('and leaves it alone when what is left is %s', (_, left) => {
     expect(whyNot(old, [old, next], pull, left)).toMatch(/not only its last job/);
   });
+  it('and leaves it alone when its last job already has a machine', () => {
+    expect(whyNot(old, [old, next], pull, [jobs[0]!, job(LAST_JOBS[0]!, 'in_progress')])).toMatch(/has a machine/);
+  });
   it("and never takes a fork's run of the same branch name for the pull request's", () => {
     const fork = { ...next, id: 3, head_repository: { full_name: 'someone/loomvale' } };
     expect(runsOf(pull, [old, fork, { ...next, head_branch: 'feat/y' }])).toEqual([old]);
