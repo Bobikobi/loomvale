@@ -5209,8 +5209,9 @@ export class PaintedMount {
 
   private stepWind(time: number): void {
     if (this.hold.has('wind')) {
-      // a held wind stands every bush at rest; a mesh is drawn wherever it is (the reach is not worked out)
-      for (const m of this.meshes.values()) m.setReach(true);
+      // a held wind stands every bush at rest; only the meshes near the view are drawn, as in play, so a measure with the wind held counts the draws a player's frame has
+      const view = this.world.cameras.main.worldView;
+      for (const l of this.leaners) l.mesh?.setReach(inReach(l.box, view));
       return;
     }
     const t = time / 1000;
