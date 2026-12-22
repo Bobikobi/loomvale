@@ -9,7 +9,7 @@
  * the same deployment's own ground and wall files: once as painted, once with every unit turned over in place (what v0.1.15 showed: the units' layers
  * were uploaded from a plain bitmap, which the browser does not flip). A still passes when it matches the painted ground at MIN_MATCH or more
  * and leads the turned-over one (above MIN_LEAD_EACH, and by MIN_LEAD_MEAN on average over the stills: the lead of a symmetric unit is thin on a right frame). The HUD is hidden for the stills. Exit 0 when every still passes, 1 when one fails, 2 when the run itself broke.
- * GATE_SETTLE_MS (default 180000) is how long a wait for the land to settle may last: a GPU settles in seconds, a software renderer (no E2E_GPU) took 456-459 s.
+ * GATE_SETTLE_MS (default 180000) is how long a wait for the land to settle may last: a GPU settles in seconds, a software renderer (CI, or E2E_SOFT=1) took 456-459 s.
  * After every production deploy `.github/workflows/post-deploy-gate.yml` runs it on the live page (tools/src/post-deploy-gate.ts), in software GL with 900 s.
  *
  * The gameplay tests cannot see this fault: the walk map and the pieces' positions are right under a wrong picture, and CI's browser groups
