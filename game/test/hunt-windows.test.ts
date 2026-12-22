@@ -82,3 +82,29 @@ it('a sign-in link asked for with the line down says that it waits', async () =>
   await tick();
   expect(page.root.querySelector('.signup .error')!.textContent).toBe('Waiting for the connection.');
 });
+
+it.each([
+  ['the server refused says the refusal', 429, '{"error":"Too many"}', 'Too many'],
+  ['the server refused with no word says that it was not sent', 502, '<html>', 'The link could not be sent.'],
+  ['the server took is on its way', 202, '{"sent":true}', 'If that address can sign in, a link is on its way.'],
+])('a sign-in link %s', async (_what, status, body, said) => {
+  vi.stubEnv('VITE_GAME_SERVER', 'http://server');
+  vi.stubGlobal('fetch', async () => new Response(body, { status }));
+  const { ui } = openGame(bundle);
+  offerSignup(ui);
+  page.press('Send me a link');
+  await tick();
+  expect(page.root.querySelector('.signup .error')!.textContent).toBe(said);
+});
+
+it.each([['its button', () => page.press('Not now')], ['Escape', () => page.key('Escape')]])('the form after a sign-in is left by %s, and does not come back with the page', async (_how, leave) => {
+  vi.stubEnv('VITE_GAME_SERVER', 'http://server');
+  (page.win.location as { hash: string }).hash = '#signin=signup';
+  const { ui } = openGame(bundle);
+  await tick();
+  offerSignup(ui);
+  expect(page.buttons()).toContain('Make my account');
+  leave();
+  expect(page.buttons()).not.toContain('Make my account');
+  expect((page.win.location as { hash: string }).hash).toBe('');
+});

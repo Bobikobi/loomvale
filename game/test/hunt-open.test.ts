@@ -9,7 +9,6 @@ import { app } from '../src/app';
 import { PaintedMount } from '../src/painted';
 import { RemoteSession, WireGap, type Wire } from '../src/remote';
 import { Session } from '../src/session';
-import { offerSignup } from '../src/ui/signup';
 import { openGame, openPage, page } from './helpers/hunt-page';
 
 vi.mock('phaser', () => {
@@ -48,25 +47,6 @@ it.fails('a dropped line says so on the screen', async () => {
   await vi.advanceTimersByTimeAsync(5_000);
   if (!remote.paused) return; // the drop did not happen: this test then turns red
   expect(page.root.textContent).toMatch(/connection/i);
-});
-
-it.fails('a sign-in link the server refused is not said to be on its way', async () => {
-  vi.stubEnv('VITE_GAME_SERVER', 'http://server');
-  vi.stubGlobal('fetch', async () => new Response('{"error":"Too many"}', { status: 429 }));
-  const { ui } = openGame(bundle);
-  offerSignup(ui);
-  page.press('Send me a link');
-  await vi.advanceTimersByTimeAsync(0);
-  expect(page.root.textContent).not.toContain('a link is on its way');
-});
-
-it.fails('the form after a sign-in has a button that leaves it, as the box before it does', () => {
-  vi.stubEnv('VITE_GAME_SERVER', 'http://server');
-  (page.win.location as { hash: string }).hash = '#signin=signup';
-  const { ui } = openGame(bundle);
-  offerSignup(ui);
-  if (!page.buttons().includes('Make my account')) return;
-  expect(page.buttons().some((b) => /close|not now|back/i.test(b))).toBe(true);
 });
 
 it.fails('a piece of painted ground can be drawn again after the graphics context was lost', () => {

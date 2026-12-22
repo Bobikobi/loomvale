@@ -137,11 +137,13 @@ export function openPage(): typeof page {
   root.setAttribute('id', 'ui');
   body.append(root);
   const storage = new Map<string, string>();
+  const location = { pathname: '/', search: '', hash: '', href: 'http://test/', assign: vi.fn(), reload: vi.fn() };
   const win = Object.assign(new EventTarget(), {
-    innerWidth: 844, innerHeight: 390, location: { search: '', hash: '', href: 'http://test/', assign: vi.fn(), reload: vi.fn() }, screen: {},
+    innerWidth: 844, innerHeight: 390, location, screen: {},
     setTimeout: (...a: Parameters<typeof setTimeout>) => setTimeout(...a), clearTimeout: (t: number) => clearTimeout(t),
     setInterval: (...a: Parameters<typeof setInterval>) => setInterval(...a), clearInterval: (t: number) => clearInterval(t),
     matchMedia: () => Object.assign(new EventTarget(), { matches: false }),
+    history: { replaceState: (_state: unknown, _title: string, url: string) => { location.hash = new URL(url, 'http://test/').hash; } },
   });
   const find = (selector: string) => {
     // `#ui > .layer` and `#ui > .title-screen`: the root's own children, as input.ts asks for the top window
