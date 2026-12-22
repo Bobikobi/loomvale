@@ -197,6 +197,8 @@ async function take(page: Page, s: Still): Promise<{ png: Buffer; facts: Facts }
   // the game lights her lantern by itself once, at dark on open ground; a scene that asks for her light does not wait for it
   await page.eval(burns(s) ? '(window.__game.world.lightLantern(), 1)' : PUT_OUT);
   if (burns(s) && !(await page.eval<boolean>('window.__game.world.lanternFor !== undefined'))) throw new NotTaken(`${s.name} did not take: no light of hers burns at ${s.at.join(',')} at ${s.hour} (never by day, in the town or in a camp's safe round)`);
+  await frames(page, CALM_FRAMES, before);
+  await page.eval("(window.__painted.figK = 0, window.__painted.figPts.length = 0, 1)");
   await settle(page, s, before);
   await page.eval(STOP);
   try {
