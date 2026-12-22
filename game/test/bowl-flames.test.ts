@@ -1,0 +1,121 @@
+import { readFileSync } from 'node:fs';
+import { join, resolve } from 'node:path';
+import { describe, expect, it } from 'vitest';
+import map from '../../content/core/map.json';
+import kit from '../../content/kit/core/kit.json';
+import { readPng } from '../../tools/src/pngcache';
+import { BOWL_FLAMES, burnBowl, stepBowl } from '../src/bowl-flames';
+import { CAMPFIRE_SPLIT, EFFECTS } from '../src/effects';
+
+const KIT = resolve(__dirname, '../../content/kit/core');
+const sprites = kit.kit.sprites as unknown as Record<string, { file: string; w: number; h: number; emitters?: { at: [number, number] }[] }>;
+const entry = (ref: string) => sprites[ref.replace('core/base-kit:', '')]!;
+
+/** A texture with Phaser's rule that matters here: the first frame added becomes the one shown when none is named. */
+function texture(key: string, frames: Record<string, [number, number, number, number]>) {
+  const all = new Map(Object.entries(frames).map(([name, [cutX, cutY, cutWidth, cutHeight]]) => [name, { name, sourceIndex: 0, cutX, cutY, cutWidth, cutHeight }]));
+  const tex = {
+    key,
+    firstFrame: '__BASE',
+    has: (n: string) => all.has(n),
+    get: (n?: string | number) => all.get(String(n ?? tex.firstFrame))!,
+    add(name: string, sourceIndex: number, cutX: number, cutY: number, cutWidth: number, cutHeight: number) {
+      if (all.has(name)) throw new Error(`${name} twice`);
+      all.set(name, { name, sourceIndex, cutX, cutY, cutWidth, cutHeight });
+      if (tex.firstFrame === '__BASE') tex.firstFrame = name;
+    },
+  };
+  return tex;
+}
+function sprite(tex: ReturnType<typeof texture>, x: number, y: number, scale: number, flipX = false) {
+  const s = {
+    texture: tex, frame: tex.get('__BASE') ?? tex.get(0), x, y, scaleX: scale, scaleY: scale, flipX, depth: 7, visible: true, originY: 1,
+    setFrame(n: string) { s.frame = tex.get(n); return s; },
+    setOrigin(_: number, oy: number) { s.originY = oy; return s; },
+    setFlipX(f: boolean) { s.flipX = f; return s; },
+    setScale(a: number, b: number) { s.scaleX = a; s.scaleY = b; return s; },
+    setPosition(a: number, b: number) { s.x = a; s.y = b; return s; },
+    setDepth(d: number) { s.depth = d; return s; },
+    setVisible(v: boolean) { s.visible = v; return s; },
+  };
+  return s;
+}
+const [fw, fh] = EFFECTS.campfire.frame;
+const sheet = () => texture(EFFECTS.campfire.texture, Object.fromEntries(Array.from({ length: EFFECTS.campfire.frames }, (_, i) => [i, [(i % 8) * fw, Math.floor(i / 8) * fh, fw, fh] as [number, number, number, number]])));
+const C = 'core/base-kit:props/lantern_post_stone_c';
+const lit = (flipX = false, seed = 5) => {
+  const tex = texture(C, { __BASE: [0, 0, 64, 192] });
+  const post = sprite(tex, 100, 200, 0.25, flipX);
+  const flames = sheet();
+  const b = burnBowl(post as never, () => sprite(flames, 0, 0, 1) as never, seed)!;
+  return { tex, post, flames, b, flame: b.flame as unknown as ReturnType<typeof sprite> };
+};
+
+describe('the fire in a stone fire bowl', () => {
+  it('burns in every stone bowl the map stands, and in no other lamp', () => {
+    const lamps = new Set(map.map.props.map((p) => p.sprite).filter((s) => s.includes('lantern_post_stone')));
+    expect([...lamps].sort()).toEqual(Object.keys(BOWL_FLAMES).sort());
+  });
+
+  it('keeps the whole bowl and takes away only what stands over its back rim: the drawn flame', () => {
+    for (const [ref, at] of Object.entries(BOWL_FLAMES)) {
+      const { file, w } = entry(ref);
+      const { data } = readPng(join(KIT, file));
+      let stone = 0;
+      let flame = 0;
+      for (let y = 0; y < at.rim; y++) for (let x = 0; x < w; x++) {
+        const [r, g, b, a] = data.subarray((y * w + x) * 4, (y * w + x) * 4 + 4) as unknown as [number, number, number, number];
+        if (!a) continue;
+        if (r > 150 && r > b + 60) flame++;
+        else if (g > 0) stone++;
+      }
+      expect(flame, ref).toBeGreaterThan(50);
+      expect(stone / flame, ref).toBeLessThan(0.1);
+      expect(at.foot).toBeGreaterThan(at.rim);
+    }
+  });
+
+  it('stands the loop on the coals: over the bowl at its middle, at the post\'s own pixel size, in front of it by a hair', () => {
+    const { post, flame } = lit();
+    expect(flame.scaleX).toBe(post.scaleX);
+    expect(flame.x).toBe(100 + 2 * 0.25);
+    expect(flame.y).toBe(200 - (192 - 86) * 0.25);
+    expect(flame.depth).toBeGreaterThan(post.depth);
+    expect(flame.depth - post.depth).toBeLessThan(0.1);
+    expect(lit(true).flame.x).toBe(100 - 2 * 0.25);
+  });
+
+  it('shows the flame without the logs, and leaves the picture whole for whoever asks for it next', () => {
+    const { tex, post, flames, flame } = lit();
+    expect(post.frame).toMatchObject({ cutY: 75, cutHeight: 192 - 75 });
+    expect(flame.frame).toMatchObject({ cutHeight: CAMPFIRE_SPLIT.row, cutWidth: fw });
+    expect(tex.get().cutHeight).toBe(192);
+    expect(flames.firstFrame).toBe('__BASE');
+    // the land built again on the same textures
+    expect(() => burnBowl(sprite(tex, 0, 0, 0.25) as never, () => sprite(flames, 0, 0, 1) as never, 1)).not.toThrow();
+  });
+
+  it('goes forward through the whole loop, two bowls apart, and is hidden with its post', () => {
+    const { b, flame, post } = lit();
+    const seen = Array.from({ length: EFFECTS.campfire.frames }, (_, i) => (stepBowl(b, i * EFFECTS.campfire.ms), flame.frame.name));
+    expect(new Set(seen).size).toBe(EFFECTS.campfire.frames);
+    expect(lit(false, 400).b.phase).not.toBe(b.phase);
+    post.setVisible(false);
+    stepBowl(b, 0);
+    expect(flame.visible).toBe(false);
+  });
+
+  it('leaves every other piece, and a bowl without the loop\'s sheet, as it is drawn', () => {
+    const tex = texture('core/base-kit:props/lantern_post', { __BASE: [0, 0, 64, 192] });
+    expect(burnBowl(sprite(tex, 0, 0, 1) as never, () => { throw new Error('asked'); }, 1)).toBeUndefined();
+    const bowl = sprite(texture(C, { __BASE: [0, 0, 64, 192] }), 0, 0, 1);
+    expect(burnBowl(bowl as never, () => undefined, 1)).toBeUndefined();
+    expect(bowl.frame.cutHeight).toBe(192);
+  });
+
+  it('is never a body or a cover of the night pool: a loop there drew the whole pool again on every frame (#1307)', () => {
+    const world = readFileSync(resolve(__dirname, '../src/scenes/world.ts'), 'utf8');
+    expect(world).toContain('o.texture.key === EFFECTS.campfire.texture');
+    expect(world).not.toMatch(/lampPosts\.push\(bowl/);
+  });
+});
