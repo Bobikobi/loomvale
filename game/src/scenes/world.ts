@@ -102,6 +102,7 @@ import { EDGE_PX } from '../pathedge';
 import { groundBlender, isOpenWater, type TileBlend } from '../groundblend';
 import { deepTile } from '../waterbody';
 import { mirroredAt, plantLook, TUFTS } from '../plantlook';
+import { figureDepth, propDepth } from '../prop-depth';
 import { canopyGroups, gustAt, hash, remapTone, swayOn, toneField, type Tone } from '../richground';
 import { DEFAULT_WIND, type Wind } from '../wind';
 import { MASKED, MaskSway } from '../swaymask';
@@ -165,8 +166,6 @@ import { doorOpensFor, doorTileOf, doorsOf } from '../room-doors';
 
 /** px from the view's edge that the smoke marker keeps, so its column fits above the base. */
 const SMOKE_INSET = 30;
-/** The figure wins a tie by a quarter of a world unit (one art px): a part whose foot row is her feet's row lies under her, one a row further forward covers her. */
-const FEET_TIE = 0.25;
 const DEPTH = { ground: 0, restore: 1, flat: 2, shadow: 2.5, dig: 3, puff: 3.5, mist: 8000, fog: 9000, motes: 9100, shade: 9500, glow: NIGHT_LAYERS.pool, fx: 9800 };
 /** the lantern's pool, now held with the rest of the light; LIGHT stays as the name world.ts reads */
 const LIGHT = LIGHT_POOL;
@@ -1582,7 +1581,7 @@ export class WorldScene extends Phaser.Scene {
         if (look) img.setFlipX(look.flip).setAngle(look.angle);
         else img.setFlipX(mirroredAt(name, p.x, p.y));
         const pivot = this.b.sprites[p.sprite]?.sign_pivot;
-        img.setDepth(p.solid || pivot ? bottom : DEPTH.flat);
+        img.setDepth(propDepth({ name, solid: p.solid, hangs: pivot !== undefined }, bottom, DEPTH.flat));
         if (pivot) this.signBoards.add(img, pivot, p.id ?? `${this.b.map.id}:${p.sign ?? p.sprite}@${p.x},${p.y}`);
         // a picture that draws a lamp gives it to the night pool: the pool at its foot, the glow at its glass (the sprite's `emitters`)
         const lamps = lampsOf(p.sprite);
@@ -2898,7 +2897,7 @@ export class WorldScene extends Phaser.Scene {
     const discs = this.session ? (this.kitFeet?.(this.session, app.painted?.trunkDiscs) ?? []) : [];
     const trunk = behindTrunk(this.body.x, this.body.y, discs, BODY_BOX.w / 2, FOOT_DRAWN);
     this.sortCap = Math.max(y, (trunk + FOOT_DRAWN) * (T / ART_PX) - 1);
-    this.player.setDepth(Math.min(y + feetBelow(this.player), this.sortCap) + FEET_TIE);
+    this.player.setDepth(figureDepth(y, feetBelow(this.player), this.sortCap));
   }
 
   /**
