@@ -7485,3 +7485,11 @@ The cottage room draws a writing desk and a wall map only where the character's 
 
 `home.bed` (optional boolean, left out: no bed) says a house has a bed the player may sleep in (the cellar Maru gives, DECISIONS 2026-12-21). Split from the sleep action's pull request because `schema/src/index.ts` is a shared file (AGENTS.md: its own small pull request first, the manager's ruling, as for `home.note`). Nothing reads the field yet and no content sets it; the kernel's `sleep` action and its tests land in the next pull request.
 **Retry when:** a home needs more than one bed or a bed that is not a cellar: then a list or a piece keyed by room, not more flags. Model: claude-sonnet-5-5. Link: this pull request.
+
+## 2026-12-22 ✅ An opening is kept under the account's name when the name it was played with is taken (found in #1712)
+
+**Seen:** names are unique and the stone writes one default for everyone, so each player after the first who took it lost the opening at the sign-up. This replaces "an opening that carved another name is not kept" in the entry of 2026-10-27, "One name".
+**Chosen:** once the phone's copy is proven under its own name, `takeOpening` writes the account's name into the one step that named the character (the `start` or the `carve`), in its gold row and in the state. The stored row replays to the stored state, so the proof has no new rule and an old row proves as before. The name played under is kept nowhere.
+**Not chosen:** a field beside the log (`name`) that the replay applies last. The old name would stay in a log that is never deleted (PRIVACY_FINDINGS F3), and the proof, the crossing's reader of names and the gold rows would each need to know the field.
+**Cost:** the stored row no longer says that a name was changed.
+**Retry when:** accounts may change their name later: that needs a row of its own. Model: Claude Opus 5.6. Link: this pull request.
