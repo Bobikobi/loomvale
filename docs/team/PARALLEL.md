@@ -52,13 +52,31 @@ its own first, so the others merge it once instead of discovering it in a confli
 | `schema/json/*`, `content/values.lock.json`, `CREDITS.md`, `content/board.json` | Generated. Never merged by hand: take `develop`'s and rerun `pnpm schemas`, `pnpm values`. `CREDITS.md` and `content/board.json` are left as `develop` has them: the release's prep pull request regenerates both (`pnpm credits`, `pnpm board --base origin/develop`), and CI refuses a board changed to anything but what the merged history gives. |
 | `kernel/src/step.ts`, `kernel/src/state.ts` | A new verb or field comes with its test in a pull request that does only that. |
 | `tools/src/assemble.ts` | Same: the check or the bundle step first, content that needs it after. |
-| `DECISIONS.md` | Append at the end only. `.gitattributes` merges both sides (see below). |
+| `DECISIONS.md` | Not edited for a new entry: add a file `decisions/YYYY-MM-DD-<slug>.md`, so two pull requests never meet. The release's prep pull request folds the files in (`pnpm decisions:fold`). |
 | `game/src/scenes/world.ts`, `game/src/painted.ts` | The two hottest files (64 and 55 of 302 commits up to 17.12). Tell the other streams that touch them before editing; keep a change to one system's block; a block a rewrite touches moves to its own module first, with no change in behaviour ([PERFORMANCE.md](PERFORMANCE.md) section 5). |
 | `game/src/ui/ui.ts`, `panels.ts`, `text.ts`, `game/test/text.test.ts` | Keep the change to the lines you need; renaming a string means grepping every test for it first (`AGENTS.md`). |
 
 Cross-cutting means everyone builds on it: a rename, a reshaped schema type, a moved folder.
 It goes first, in a quiet window the owner calls, and then every stream merges `develop`
 once. Mark its stream `"cross_cutting": true` in `streams.json` so the order puts it first.
+
+## Keep the draft: the batch runs the browser tests
+
+A change lands in a batch: one pull request that merges up to ten accepted ones and runs everything, the browser tests too.
+That run guards `develop`, so a full run of your own before it tests the same thing twice.
+
+1. Keep the pull request a draft. Its CI runs all but the browser tests ("Draft - check, test and build (not played)").
+2. When it is ready to be read, say so to the manager. The body is complete, the review lines too.
+3. The manager reads it and sets the label `batch-ok`; nobody labels their own. The tool refuses a label set by another
+   account, but every session here writes as the same one, so between sessions this rests on you. The next batch takes it if that light run is green on the present head.
+4. A push after the label takes the change out of the batch until it is read and labelled again.
+
+**Lift the draft and wait for the full green first** when the change touches one of these, or when you or the manager want it
+(a line `Full run: yes` in the body): the workflows and `deploy/`, `server/` (its `*.test.ts` files alone may stay: the light run runs them), `game/e2e/` and the tools that run it or build
+the site, the title screen, the start of the game (`game/src/main.ts`, `scenes/boot.ts`) and its opening.
+
+When a batch goes red on its check, the manager splits it in two halves, each a batch of its own. The green half lands
+without waiting; the red one is split again until one change is left, and that change goes back to its lane.
 
 ## Merge order
 
@@ -72,6 +90,22 @@ once. Mark its stream `"cross_cutting": true` in `streams.json` so the order put
 Drafts, a failing CI and a branch with no pull request stay out of the order, each with the
 reason. After every merge, the stream that is next merges `develop`, reruns the generators
 and `pnpm verify` before its own pull request lands.
+
+## A push whose CI stays "pending"
+
+A push replaces the pull request's older CI run, but the last job of that run, the required check, still waits for a
+machine, and until it gets one the new run starts nothing. Free it:
+
+```bash
+pnpm ci:free <pull request> --dry   # says what it would stop, and why it leaves a run alone
+pnpm ci:free <pull request>         # your own pull request only
+pnpm ci:free --all                  # lists every open pull request held this way, stops nothing
+```
+
+It stops a run only when a newer run of the same pull request exists, the run's head is not the present one, the run is
+cancelled or replaced, and only its last job is left. The workflow keeps the rule that makes that job wait (`if: always()`):
+without it the job would be "skipped" on a cancelled run, GitHub counts a skipped required check as passed, and a head nobody
+proved could land.
 
 ## Stacked branches
 
@@ -101,7 +135,9 @@ git add schema/json content/values.lock.json
 pnpm verify
 ```
 
-`DECISIONS.md` has `merge=union` in `.gitattributes`: both sides' entries are kept. Two
+For a branch that still adds its entry at the end of `DECISIONS.md` (accepted until the date in
+`LOG_APPEND_REFUSED_FROM`, `tools/src/decisions/entry-cap.ts`), the file has `merge=union` in
+`.gitattributes`: both sides' entries are kept. Two
 caveats: the blank line between two entries can be lost, which does not matter because the
 headings still start a line; and GitHub's own merge button ignores the setting, so merge
 `origin/develop` into your branch on your machine before the pull request lands.

@@ -69,16 +69,23 @@ import {
 } from './panels';
 import { showTitle } from './title';
 import { mountTouch } from './touch';
+import { sound, UI_CUE_GAIN } from '../audio';
 
 export interface Layer {
   el: HTMLElement;
   menu?: HTMLElement;
+  windowSound?: boolean;
   /** return true when the layer used the button */
   onButton?: (b: Button) => boolean;
   onClose?: () => void;
   /** a dialogue box: where it covers the toasts (a phone's low band) they wait while it is open */
   holdsToasts?: boolean;
 }
+
+/** what the bar's place says once the valley's files did not come after the last try */
+export const LOAD_FAILED = 'The valley did not load.';
+/** said once, when this browser keeps no save (private mode, or its storage is full) */
+export const UNSAVED = 'This browser could not save the game. What you do now may be lost when you close the page.';
 
 const HEALTH_HOLD_MS = 3000;
 const TRACKER_HOLD_MS = 6000;
@@ -126,6 +133,8 @@ export class UI {
   private seaKey = '';
   private layers: Layer[] = [];
   private loadingEl: HTMLElement | undefined;
+  /** the valley's files did not load: the bar's place says so */
+  private failed = false;
   private titleOpen = false;
   private titleShown = false;
   /** the world is built and can take a session */
@@ -222,6 +231,7 @@ export class UI {
     if (menu) menu.hidden = true;
     this.layers.push(layer);
     this.root.append(layer.el);
+    if (layer.windowSound) sound.sfx('ui', { gain: UI_CUE_GAIN });
     this.closeMinimap();
     app.session?.pause();
     this.setPrompt('');
@@ -229,11 +239,12 @@ export class UI {
     if (layer.holdsToasts) this.runBand();
   }
 
-  pop(layer: Layer): void {
+  pop(layer: Layer, playClose = true): void {
     const i = this.layers.indexOf(layer);
     if (i < 0) return;
     this.layers.splice(i, 1);
     layer.el.remove();
+    if (playClose && layer.windowSound) sound.sfx('back', { gain: UI_CUE_GAIN });
     const menu = this.layers.at(-1)?.menu;
     if (menu) menu.hidden = false;
     app.session?.resume();
@@ -316,13 +327,22 @@ export class UI {
     for (const go of this.afterReady.splice(0)) go();
   }
 
+  /** The valley's files did not come after the last try (boot-load.ts): the bar says so, with a way to try again. A whole new page, since a browser may keep a failed script. */
+  loadFailed(): void {
+    const el = this.loadingEl;
+    if (!el) return;
+    this.failed = true;
+    el.classList.add('failed');
+    el.replaceChildren(h('div', { class: 'loading-title', role: 'alert' }, LOAD_FAILED), h('div', { class: 'actions' }, button('Try again', () => location.reload())));
+  }
+
   /** A session is ready (new or loaded): show it, once the world is built (a start that comes first waits on "preparing the valley"). */
   begin(session: GameSession): void {
     if (!this.ready) {
       const bar = this.loadingEl;
       bar?.classList.remove('behind');
       const label = bar?.querySelector('.loading-title');
-      if (label) label.textContent = 'Preparing the valley';
+      if (label && !this.failed) label.textContent = 'Preparing the valley';
       this.afterReady.push(() => this.begin(session));
       return;
     }
@@ -363,6 +383,8 @@ export class UI {
     window.clearInterval(this.hudTimer);
     this.hudTimer = window.setInterval(() => this.renderHud(), 500);
     if (session.adapted) this.toast('The valley was updated since your last visit.', 'info');
+    session.on('unsaved', () => this.toast(UNSAVED, 'bad'));
+    if (session.unsaved) this.toast(UNSAVED, 'bad');
     // the stone opened with no name cut (the page closed before the carve): the stone asks again
     const p = session.state.player;
     if (p.race !== '' && p.name === '' && p.restored.includes(STONE_RESTORE)) {

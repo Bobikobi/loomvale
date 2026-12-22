@@ -1,4 +1,5 @@
 /** What stands up sorts by its foot row, whether or not a body can cross its tile: the figure is never drawn over a thing she stands behind (the owner's rule for trees). */
+import { newState } from '@game/kernel';
 import { describe, expect, test, vi } from 'vitest';
 
 import classesFile from '../../tools/src/angles/classes.json' with { type: 'json' };
@@ -25,7 +26,8 @@ const nameOf = (sprite: string): string => sprite.slice(sprite.lastIndexOf('/') 
 const classOf = (sprite: string): string | undefined => CLASS[sprite.replace(/\/[^/:]+:/, '/')];
 const isFlat = (cls: string): boolean => cls.startsWith('flat-');
 
-const props = loadBundle().map.props;
+const bundle = loadBundle();
+const props = bundle.map.props;
 const crossed = props.filter((p) => !p.solid);
 /** A tuft is drawn a few units off its tile's foot (plantlook.ts), and that is its foot. */
 const footOf = (p: (typeof props)[number]): number => (p.y + p.h) * T + (TUFTS.includes(nameOf(p.sprite)) ? plantLook(p.x, p.y).dy : 0);
@@ -73,7 +75,6 @@ test('the scene lays every prop a body can cross at that depth, by the name it r
     return self;
   };
   const next = (): unknown => thing(laid.push(Number.NaN) - 1);
-  const bundle = loadBundle();
   app.bundle = bundle;
   const scene = Object.assign(Object.create(WorldScene.prototype) as object, {
     b: { ...bundle, map: { ...bundle.map, props: crossed } }, signBoards: new SignBoards(), noCast: new Set(), hazards: [], cycles: [], lampPosts: [],
@@ -84,4 +85,25 @@ test('the scene lays every prop a body can cross at that depth, by the name it r
   });
   (scene as unknown as { buildProps(): void }).buildProps();
   expect(laid.map((d, i) => `${crossed[i]?.sprite} ${crossed[i]?.x},${crossed[i]?.y}: ${d}`)).toEqual(crossed.map((p) => `${p.sprite} ${p.x},${p.y}: ${depthOf(p)}`));
+});
+
+test('a picked node and every stage of its way back stand, so they sort by their foot row too', () => {
+  const kinds = Object.entries(bundle.resources).filter(([, r]) => !r.hours);
+  /** each kind's stages, by the share of its way back still to go: just gathered, half way, all but there, ready */
+  const cases = kinds.flatMap(([id, r]) => [1, 0.5, 0.01, 0].map((share) => ({ id: `${id}#${share}`, source: id, left: Math.ceil(r.respawn_ms * share) })));
+  const FOOT = 160;
+  const depths = new Map<string, number>();
+  const node = (id: string): unknown => {
+    const self: unknown = new Proxy({}, { get: (_, k) => (k === 'setDepth' ? (d: number) => { depths.set(id, d); return self; } : k === 'y' ? FOOT : k === 'x' ? 0 : k === 'scaleX' || k === 'scaleY' ? 1 : k === 'getData' ? () => 1 : k === 'texture' ? { key: '' } : () => self) });
+    return self;
+  };
+  const scene = Object.assign(Object.create(WorldScene.prototype) as object, {
+    b: { ...bundle, instances: Object.fromEntries(cases.map((c) => [c.id, { kind: 'resource', source: c.source, x: 0, y: 9 }])) },
+    session: { pos: [0, 0], tick: 0, state: { ...newState(bundle, 1), nodes: Object.fromEntries(cases.map((c) => [c.id, { readyAt: c.left }])) } },
+    nodes: new Map(cases.map((c) => [c.id, node(c.id)])), held: new Set(), appearing: new Set(), digs: new Map(), ready: () => false,
+  });
+  (scene as unknown as { refreshNodes(): void }).refreshNodes();
+  expect(cases.length).toBeGreaterThan(20);
+  expect([...depths].filter(([, d]) => d !== FOOT)).toEqual([]);
+  expect(depths.size).toBe(cases.length);
 });

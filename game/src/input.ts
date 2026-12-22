@@ -224,6 +224,8 @@ export class Controls {
 
   private typing(e: KeyboardEvent): boolean {
     const t = e.target as HTMLElement | null;
+    // a slider takes the arrows and no letter: every other key still reaches the game, so Escape closes the window it is in
+    if (t?.tagName === 'INPUT' && (t as HTMLInputElement).type === 'range') return e.code.startsWith('Arrow');
     return !!t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.isContentEditable);
   }
 

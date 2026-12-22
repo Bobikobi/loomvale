@@ -7,7 +7,7 @@ import { sound } from '../src/audio';
 import { contactCells, feetDown, soleRows, stopCorrection, stopRemaining } from '../src/foot-track';
 import { turnSetting } from '../src/hold-levers';
 import { WorldScene } from '../src/scenes/world';
-import type { GameSession } from '../src/session';
+import type { GameSession } from '../src/session-surface';
 import { ART_PX, BODY_BOX, EIGHT, FOOT_RADIUS, type Facing8, type TurnSetting, TURN_STEP_MS, TURN_STEP_REST_MS, SECTOR_LEAD_DEG, TurnPace, Walker, driveFor, facing8For, facingFor, lookGap, lookVector, turnSpeedShare, turnToward, turningFacing, turningTo, walkMs } from '../src/walking';
 import { SpeedRamp, type Ask } from '../src/walkfeel';
 

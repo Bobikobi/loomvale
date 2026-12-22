@@ -273,6 +273,22 @@ describe('session persistence', () => {
     expect(Session.restore(bundle)?.state.player.name).toBe('Tester');
   });
 
+  test('a save that cannot be written is told once, and the flag stays for a screen that opens later (public #1672)', () => {
+    const session = startedSession();
+    const told = vi.fn();
+    session.on('unsaved', told);
+    session.save();
+    expect(told).not.toHaveBeenCalled();
+    expect(session.unsaved).toBe(false);
+    vi.spyOn(storage, 'setItem').mockImplementation(() => {
+      throw new Error('quota exceeded');
+    });
+    session.save();
+    session.save();
+    expect(told).toHaveBeenCalledTimes(1);
+    expect(session.unsaved).toBe(true);
+  });
+
   test('loads a save from before worn things and craft tries', () => {
     startedSession();
     const save = JSON.parse(storage.getItem(SAVE_KEY)!) as { state: string };
