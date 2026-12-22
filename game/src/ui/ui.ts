@@ -469,7 +469,7 @@ export class UI {
     const s = app.session;
     if (!s?.started) return;
     const b = app.bundle;
-    const st = s.state;
+    const st = s.shown ?? s.state;
     const p = this.hudParts ?? (this.hudParts = this.buildHud());
     const cap = hpCap(b, st);
     const sat = st.player.hp;
@@ -681,7 +681,8 @@ export class UI {
 
   private renderTracker(s: GameSession): void {
     const b = app.bundle;
-    const ids = activeQuests(b, s.state);
+    const st = s.shown ?? s.state;
+    const ids = activeQuests(b, st);
     let title = 'Explore the valley';
     let more = 0;
     let lines: string[] = [];
@@ -692,12 +693,12 @@ export class UI {
       title = q.title;
       more = ids.length - 1;
       lines =
-        readyToHandIn(b, s.state, main, s.tick) && giver
+        readyToHandIn(b, st, main, s.tick) && giver
           ? [`Bring it to ${giver}`]
-          : visibleSteps(b, s.state, main, s.tick)
-              .filter((st) => !st.done)
+          : visibleSteps(b, st, main, s.tick)
+              .filter((step) => !step.done)
               .slice(0, 2)
-              .map((st) => st.short ?? st.text);
+              .map((step) => step.short ?? step.text);
     }
     // rebuilt only when its words change, not on every tick
     const key = JSON.stringify([ids, title, lines]);
