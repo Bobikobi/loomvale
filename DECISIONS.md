@@ -7464,9 +7464,9 @@ The cottage room draws a writing desk and a wall map only where the character's 
 
 ## 2026-12-22 ✅ The night's pools are made at dusk, not by the lantern: a lamp, a window and a fire light the painted ground in every night (track #1204)
 
-- **Found:** on a fresh page the ground under the town's lamps stayed dark: only `lightLantern()` made the pools, and only the warning outside a safe place calls it. A full or steady fire laid none even then: `fireLights` skipped a hidden sprite, and the camp-fire loop hides it.
+- **Found:** only `lightLantern()` made the pools, and only the warning outside a safe place calls it: a town night stayed dark. A full fire laid none even then: `fireLights` skipped the sprite the camp-fire loop hides.
 - **Why it was missed:** the measuring scenes and the stills light the lantern first.
-- **What:** `makePools` makes them once, at the first hour a night light has (`poolHour`, 16:30). A burning fire lights the ground whichever picture shows it. No colour, strength or size changed.
+- **What:** `makePools` makes them once, at the first hour a night light has (`poolHour`, 16:30). A burning fire lights the ground whichever picture shows it. The marker of a camp fire not built is a sign: a copy shows it over the pools at its drawn colours, and it lays no light. No light's colour, strength or size changed.
 - **Held by:** `game/test/pools-at-dusk.test.ts`.
 - **Retry when:** the dusk frame hitches: make them at the load instead.
 - Model: Claude Opus 5.6.

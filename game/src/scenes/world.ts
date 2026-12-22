@@ -1902,8 +1902,12 @@ export class WorldScene extends Phaser.Scene {
     const nightOver = this.night > 0.15 && over !== DEPTH.shade;
     for (const [id, spr] of this.campArt) {
       if (this.b.camps[id]?.slot !== 'fire') continue;
-      const casts = this.fireCasts(spr, this.night > 0.15);
-      spr.setDepth(nightOver && !casts ? over + 0.8 : spr.y);
+      // a marker of a fire nobody has built is no body and no light: it keeps its row, and by night its copy shows it (flamesOverPool)
+      const built = this.campLit.has(id);
+      // built by night, its marker was hidden under the copy: shown first, or the pool would not take it as a body until the next refresh
+      if (built) spr.setVisible(true);
+      const casts = this.fireCasts(spr, built && this.night > 0.15);
+      spr.setDepth(built && nightOver && !casts ? over + 0.8 : spr.y);
     }
     for (const [id, f] of this.fires) {
       const stage = fireStage(this.b, s.state, id, s.tick);
@@ -5723,9 +5727,26 @@ export class WorldScene extends Phaser.Scene {
       if (!over) this.flamesOver.set(f, (over = new FlameOver(this, `flame-over-${++this.flameCount}`, NIGHT_LAYERS.pool + 0.4)));
       over.show(f.pv, this.coversOf(f.pv, f.pv.getBounds()), POOL_ART);
     }
+    // the marker of a camp fire not built yet (camp-markers.ts) wears the burning ring's picture, half clear: shaded by the night as a body its stones went dark and only the
+    // flame's own pixels stayed bright, in a light's reach, so it read as a fire gone wrong. It is a sign: shown over the pool at its drawn colours, as before any pool was made
+    const night = !!app.painted?.baseMode && !!this.pool && this.night > 0.15;
+    const view = this.cameras.main.worldView;
+    for (const [id, spr] of this.campArt) {
+      if (this.b.camps[id]?.slot !== 'fire') continue;
+      let over = this.flamesOver.get(spr);
+      const inView = spr.x > view.x - 4 * T && spr.x < view.right + 4 * T && spr.y > view.y - 4 * T && spr.y < view.bottom + 4 * T;
+      const marks = night && inView && !this.campLit.has(id) && spr.alpha > 0;
+      spr.setVisible(!marks);
+      if (!marks) {
+        over?.hide();
+        continue;
+      }
+      if (!over) this.flamesOver.set(spr, (over = new FlameOver(this, `flame-over-${++this.flameCount}`, NIGHT_LAYERS.pool + 0.4)));
+      over.show(spr, this.coversOf(spr, spr.getBounds()), POOL_ART);
+    }
   }
 
-  private readonly flamesOver = new WeakMap<Fire, FlameOver>();
+  private readonly flamesOver = new WeakMap<object, FlameOver>();
   private flameCount = 0;
 
   private placeLantern(s: GameSession): void {
