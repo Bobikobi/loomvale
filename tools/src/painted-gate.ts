@@ -59,12 +59,12 @@ const LAND = `(async () => {
 })()`;
 
 /** In the page: the units in view are lit and nothing that changes their pictures is still on its way (the cover's bake follows the clock and never rests, so it is not waited for). */
-const SETTLED = `(() => { const p = window.__game.painted; return !!p && !!p.stream && p.stream.standingLit() && p.settled() && !p.bandJobs.size && !p.windJob && !p.alphaJob && !p.standingJob && !p.alphaQueue.length && !p.shadeQueue.length; })()`;
+export const SETTLED = `(() => { const p = window.__game.painted; return !!p && !!p.stream && p.stream.standingLit() && p.settled() && !p.bandJobs.size && !p.windJob && !p.alphaJob && !p.standingJob && !p.alphaQueue.length && !p.shadeQueue.length; })()`;
 
 const fromBase64 = (s: string, w: number, h: number): Luma => ({ w, h, data: Float32Array.from(Buffer.from(s, 'base64')) });
 
-const STOP = `(() => { const w = window.__game.world; w.game.loop.stop(); const r = w.game.renderer; r.preRender(); w.game.scene.render(r); r.postRender(); return 1; })()`;
-const GO = `(() => { const g = window.__game; g.world.game.loop.start(g.world.game.step.bind(g.world.game)); return 1; })()`;
+export const STOP = `(() => { const w = window.__game.world; w.game.loop.stop(); const r = w.game.renderer; r.preRender(); w.game.scene.render(r); r.postRender(); return 1; })()`;
+export const GO = `(() => { const g = window.__game; g.world.game.loop.start(g.world.game.step.bind(g.world.game)); return 1; })()`;
 
 async function still(page: Page, out: string, name: string, land: Land, plain: Luma, turned: Luma): Promise<GateRow> {
   await page.waitFor(SETTLED, `the land's work at ${name}`, SETTLE_MS, false);
