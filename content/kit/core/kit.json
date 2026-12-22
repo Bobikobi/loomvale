@@ -558,6 +558,82 @@
         },
         "scale": 0.37
       },
+      "props/town_fire_low_cold": {
+        "file": "props/town_fire_low_cold.png",
+        "w": 128,
+        "h": 160,
+        "density": 4,
+        "ramps": [
+          "bone",
+          "linen",
+          "fire",
+          "wood"
+        ],
+        "source": {
+          "spec": "tools/kit-gen/town-fire-stills.json",
+          "manifest": "tools/kit-gen/town-fire.manifest.jsonl:4"
+        },
+        "scale": 1.97
+      },
+      "props/town_fire_low_base": {
+        "file": "props/town_fire_low_base.png",
+        "w": 128,
+        "h": 160,
+        "density": 4,
+        "ramps": [
+          "bone",
+          "linen",
+          "fire",
+          "wood"
+        ],
+        "source": {
+          "spec": "tools/kit-gen/town-fire-stills.json",
+          "manifest": "tools/kit-gen/town-fire.manifest.jsonl:5"
+        },
+        "scale": 1.96
+      },
+      "props/flame_licking_a": {
+        "file": "props/flame_licking_a.png",
+        "w": 80,
+        "h": 120,
+        "density": 4,
+        "ramps": [
+          "fire"
+        ],
+        "source": {
+          "spec": "tools/kit-gen/town-fire-stills.json",
+          "manifest": "tools/kit-gen/town-fire.manifest.jsonl:1"
+        },
+        "scale": 1.4
+      },
+      "props/flame_licking_b": {
+        "file": "props/flame_licking_b.png",
+        "w": 80,
+        "h": 120,
+        "density": 4,
+        "ramps": [
+          "fire"
+        ],
+        "source": {
+          "spec": "tools/kit-gen/town-fire-stills.json",
+          "manifest": "tools/kit-gen/town-fire.manifest.jsonl:2"
+        },
+        "scale": 1.31
+      },
+      "props/flame_licking_c": {
+        "file": "props/flame_licking_c.png",
+        "w": 80,
+        "h": 120,
+        "density": 4,
+        "ramps": [
+          "fire"
+        ],
+        "source": {
+          "spec": "tools/kit-gen/town-fire-stills.json",
+          "manifest": "tools/kit-gen/town-fire.manifest.jsonl:3"
+        },
+        "scale": 1.04
+      },
       "props/campfire_unlit": {
         "file": "props/campfire_unlit.png",
         "w": 64,
@@ -7158,6 +7234,38 @@
           "fire"
         ],
         "scale": 1.51
+      },
+      "props/maru_desk": {
+        "file": "props/maru_desk.png",
+        "w": 128,
+        "h": 80,
+        "density": 4,
+        "ramps": [
+          "wood",
+          "bark",
+          "linen"
+        ],
+        "source": {
+          "spec": "tools/kit-gen/maru-desk.json",
+          "manifest": "tools/kit-gen/maru-desk.manifest.jsonl:1"
+        },
+        "scale": 1.18
+      },
+      "props/maru_map": {
+        "file": "props/maru_map.png",
+        "w": 80,
+        "h": 64,
+        "density": 4,
+        "ramps": [
+          "wood",
+          "linen",
+          "bark"
+        ],
+        "source": {
+          "spec": "tools/kit-gen/maru-desk.json",
+          "manifest": "tools/kit-gen/maru-desk.manifest.jsonl:2"
+        },
+        "scale": 0.96
       },
       "props/counter": {
         "file": "props/counter.png",

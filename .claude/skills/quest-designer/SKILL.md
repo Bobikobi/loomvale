@@ -165,6 +165,22 @@ two answers, step back to the whole day.
    answers go into `DECISIONS.md` the same day; the agent's wording fixes go in one content
    pull request together with the answers, so the opening is tested once.
 
+## Before the verdict: what was there to judge
+
+List each input as FOUND (with its path) or ABSENT, before judging:
+
+- the quest file, and the files of the quests it `requires` and of its giver
+- the printed output of `pnpm check` and `pnpm quests` on this very content
+- the owner's pick among the pitches, for a new quest
+
+If one is ABSENT and you cannot get it, the verdict is the line below, never a pass and never a guess
+from the quest's name. Faults you did see still go in the report. CI lets the line through with a
+warning; the quest waits until the input is there and the review has run.
+
+```text
+Quest review: NOT ASSESSED: <what is missing>
+```
+
 ## Never alone
 
 A new step kind, a removed beat, a new reward type, a rung of the ladder, the opening order,
