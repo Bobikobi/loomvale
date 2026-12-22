@@ -21,6 +21,8 @@ import { parseArgs } from 'node:util';
 import { Browser, sleep, type Page, type Viewport } from '../../game/e2e/cdp';
 import { OWN_FIRE } from '@game/kernel';
 import { closeBoxes, serve, wake } from '../../game/e2e/frame-probe';
+import { T } from '../../game/src/config';
+import { ART_PX } from '../../game/src/walking';
 import { DESKTOP_1080, PHONE } from '../../game/e2e/viewports';
 import { GO, SETTLED, STOP } from './painted-gate';
 import { BUSY, knownHolds, rgba, SEEDED_RANDOM, spotLine, spotsOf, VIEW_AWAY, diffPixels } from './pixel-compare';
@@ -34,7 +36,7 @@ const CALM_MEAN = 0.1;
 const CALM_LOOKS = 4;
 
 const RENDERER = `(() => { const g = document.createElement('canvas').getContext('webgl'); const e = g && g.getExtension('WEBGL_debug_renderer_info'); return e ? String(g.getParameter(e.UNMASKED_RENDERER_WEBGL)) : 'no webgl'; })()`;
-const FACTS = `(() => { const g = window.__game, w = g.world, p = window.__painted; return { minute: p.minuteNow(), lit: p.litMinute, night: w.night, rain: w.rainNow, light: w.lanternFor !== undefined, pools: w.pool ? w.pool.lastLights.map((l) => l.kind).sort() : null, camp: g.session.state.player.camp, gone: p.spriteObj.map((o, k) => (p.sprites[k].alpha === 0 ? o.i : -1)).filter((i) => i >= 0), restored: g.session.state.player.restored, race: g.session.state.player.race, overcast: p.sunWeather < 1 || p.hold.has('nosun'), cloud: w.cloudDay, fires: [...w.fires].filter(([, f]) => f.spr.texture.key === f.lit).map(([id]) => id), at: g.session.pos, zoom: w.cameras.main.zoom }; })()`;
+const FACTS = `(() => { const g = window.__game, w = g.world, p = window.__painted; return { minute: p.minuteNow(), lit: p.litMinute, night: w.night, rain: w.rainNow, light: w.lanternFor !== undefined, pools: w.pool ? w.pool.lastLights.map((l) => l.kind).sort() : null, camp: g.session.state.player.camp, gone: p.spriteObj.map((o, k) => (p.sprites[k].alpha === 0 ? o.i : -1)).filter((i) => i >= 0), restored: g.session.state.player.restored, race: g.session.state.player.race, overcast: p.sunWeather < 1 || p.hold.has('nosun'), cloud: w.cloudDay, fires: [...w.fires].filter(([, f]) => f.spr.texture.key === f.lit).map(([id]) => id), at: g.session.pos, zoom: w.cameras.main.zoom, corner: [w.cameras.main.worldView.x * ${ART_PX / T}, w.cameras.main.worldView.y * ${ART_PX / T}] }; })()`;
 /** Puts her light out, and says whether it burned. */
 const PUT_OUT = `(() => { const w = window.__game.world, burned = w.lanternFor !== undefined; w.lanternFor = undefined; return burned; })()`;
 
@@ -64,6 +66,8 @@ interface Facts {
   fires: string[];
   at: [number, number];
   zoom: number;
+  /** the picture's upper left corner on the land, in art px */
+  corner: [number, number];
 }
 
 /** The page works and does not show what the scene asks for: the other scenes are still taken. */

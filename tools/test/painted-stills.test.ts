@@ -67,7 +67,7 @@ describe('a light that holds', () => {
 
 describe('what a page shows', () => {
   const scene = readStills([{ ...one, sky: 'rain', light: 'lantern' }])[0]!;
-  const facts = { minute: 780, lit: 779, night: 0, rain: 1, light: true, pools: ['lamp'], camp: [], gone: [], restored: [], race: 'core/human', overcast: true, cloud: 0, fires: ['own'], at: [18, 3] as [number, number], zoom: 4 };
+  const facts = { minute: 780, lit: 779, night: 0, rain: 1, light: true, pools: ['lamp'], camp: [], gone: [], restored: [], race: 'core/human', overcast: true, cloud: 0, fires: ['own'], at: [18, 3] as [number, number], zoom: 4, corner: [0, 0] as [number, number] };
   it('is the scene, or the reason it is not', () => {
     expect(notTaken(scene, facts)).toBeUndefined();
     expect(notTaken(scene, { ...facts, lit: 700 })).toMatch(/light minute/);
