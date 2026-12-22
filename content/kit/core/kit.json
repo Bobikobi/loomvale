@@ -253,13 +253,7 @@
         "w": 64,
         "h": 64,
         "density": 4,
-        "grip": {
-          "point": [
-            12,
-            42
-          ],
-          "rest_deg": -22
-        },
+        "grip": { "point": [12, 42], "rest_deg": -22 },
         "ramps": [
           "bark",
           "wood"
@@ -389,13 +383,7 @@
         "w": 64,
         "h": 64,
         "density": 4,
-        "grip": {
-          "point": [
-            30,
-            33
-          ],
-          "rest_deg": 0
-        },
+        "grip": { "point": [30, 33], "rest_deg": 0 },
         "ramps": [
           "grey",
           "stone"
@@ -434,13 +422,7 @@
         "w": 64,
         "h": 64,
         "density": 4,
-        "grip": {
-          "point": [
-            50,
-            12
-          ],
-          "rest_deg": 135
-        },
+        "grip": { "point": [50, 12], "rest_deg": 135 },
         "ramps": [
           "grey",
           "wood",
@@ -470,13 +452,7 @@
         "w": 64,
         "h": 64,
         "density": 4,
-        "grip": {
-          "point": [
-            45,
-            50
-          ],
-          "rest_deg": -90
-        },
+        "grip": { "point": [45, 50], "rest_deg": -90 },
         "ramps": [
           "grey",
           "fire"
@@ -970,16 +946,7 @@
       },
       "props/lantern_post": {
         "file": "props/lantern_post.png",
-        "emitters": [
-          {
-            "row": "lamp",
-            "at": [
-              32,
-              39
-            ],
-            "foot": 192
-          }
-        ],
+        "emitters": [{ "row": "lamp", "at": [32, 39], "foot": 192 }],
         "w": 64,
         "h": 192,
         "density": 4,
