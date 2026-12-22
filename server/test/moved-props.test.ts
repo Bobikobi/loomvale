@@ -90,28 +90,28 @@ describe('the hollow log', () => {
 });
 
 describe('the loose stone', () => {
-  const lift: Action = { t: 'lift', kind: STONE };
+  const liftAt = ({ x, y }: { x: number; y: number }): Action => ({ t: 'lift', kind: STONE, at: [x, y] });
 
   test('is lifted again in a replay on its old tile, a live lift there finds nothing, and it is lifted where it lies now', () => {
     const state = started(old, [stoneWas.x, stoneWas.y]);
-    const then = step(old, state, lift, 1000);
+    const then = step(old, state, liftAt(stoneWas), 1000);
     if (!then.ok) throw new Error(then.error);
-    const again = step(now, state, lift, 1000, { replay: true });
+    const again = step(now, state, liftAt(stoneWas), 1000, { replay: true });
     expect(again.ok, again.ok ? '' : again.error).toBe(true);
     if (again.ok) {
       expect(serialize(again.state)).toBe(serialize(then.state));
       // lifted once: a second lift on the same tile finds nothing in a replay either
       const free = structuredClone(again.state);
       delete free.player.stones!.carry;
-      expect(step(now, free, lift, 60_000, { replay: true }).ok).toBe(false);
+      expect(step(now, free, liftAt(stoneWas), 60_000, { replay: true }).ok).toBe(false);
     }
-    expect(step(now, state, lift, 1000).ok).toBe(false);
+    expect(step(now, state, liftAt(stoneWas), 1000).ok).toBe(false);
     const is = now.map.stones!.spots[stoneWas.spot]!;
-    expect(step(now, started(now, [is.x, is.y]), lift, 1000).ok).toBe(true);
+    expect(step(now, started(now, [is.x, is.y]), liftAt(is), 1000).ok).toBe(true);
   });
 
   test('a save that lifted it keeps it lifted', () => {
-    const then = step(old, started(old, [stoneWas.x, stoneWas.y]), lift, 1000);
+    const then = step(old, started(old, [stoneWas.x, stoneWas.y]), liftAt(stoneWas), 1000);
     if (!then.ok) throw new Error(then.error);
     const carried = adaptState({ ...now, tag: `${now.tag}+new` }, then.state)!;
     expect(carried.player.stones?.taken).toEqual({ [String(stoneWas.spot)]: true });
