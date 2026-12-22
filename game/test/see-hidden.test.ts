@@ -27,10 +27,12 @@ describe('the window opens only on a hidden body', () => {
     expect(frame(new HiddenBody(), (up) => up < 0.46)).toBe(false);
   });
 
-  test('coming out of a deeper cover, the same crown shuts it (tile 6,12: 46 percent of her height)', () => {
+  test('coming out of a deeper cover, the same crown shuts it: 0.46 of her points (the game read 0.47 of the old man at 6,12)', () => {
     const body = new HiddenBody();
     expect(frame(body, () => true)).toBe(true);
-    expect(frame(body, (up) => up < 0.46)).toBe(false);
+    const h = heightFor(0.46);
+    expect(shareUnder(h)).toBeLessThan(0.5);
+    expect(frame(body, (up) => up < h)).toBe(false);
   });
 
   test('a cover over her head alone opens it, and so does one over half of her body', () => {

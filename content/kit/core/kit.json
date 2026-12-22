@@ -1954,7 +1954,7 @@
         "frames": 13,
         "density": 4,
         "ramps": ["woman-top", "woman-shorts", "woman-hair", "woman-skin"],
-        "stride": {"travel_mpx": 7090, "anchor": [64, 90]},
+        "stride": {"travel_mpx": 7088, "anchor": [64, 90]},
         "scale": 1
       },
       "chars/human_up": {
@@ -1964,7 +1964,7 @@
         "frames": 17,
         "density": 4,
         "ramps": ["woman-top", "woman-shorts", "woman-hair", "woman-skin"],
-        "stride": {"travel_mpx": 5318, "anchor": [64, 90]},
+        "stride": {"travel_mpx": 5316, "anchor": [64, 90]},
         "scale": 1
       },
       "chars/human_left": {
@@ -1974,7 +1974,7 @@
         "frames": 13,
         "density": 4,
         "ramps": ["woman-top", "woman-shorts", "woman-hair", "woman-skin"],
-        "stride": {"travel_mpx": 7090, "anchor": [64, 90]},
+        "stride": {"travel_mpx": 7088, "anchor": [64, 90]},
         "scale": 1
       },
       "chars/human_w_down": {
@@ -8815,7 +8815,7 @@
         "frames": 12,
         "density": 4,
         "ramps": ["woman-top", "woman-shorts", "woman-hair", "woman-skin"],
-        "clip": {"race": "core/human", "view": "left", "verb": "jog", "frame_ms": 120, "travel_mpx": 7090, "anchor": [64, 108], "fit_permille": 1000},
+        "clip": {"race": "core/human", "view": "left", "verb": "jog", "frame_ms": 120, "travel_mpx": 7088, "anchor": [64, 108], "fit_permille": 1000},
         "scale": 0.96
       },
       "chars/human_jog_front": {
@@ -8825,7 +8825,7 @@
         "frames": 12,
         "density": 4,
         "ramps": ["woman-top", "woman-shorts", "woman-hair", "woman-skin"],
-        "clip": {"race": "core/human", "view": "front", "verb": "jog", "frame_ms": 120, "travel_mpx": 7090, "anchor": [64, 107], "fit_permille": 1000},
+        "clip": {"race": "core/human", "view": "front", "verb": "jog", "frame_ms": 120, "travel_mpx": 7088, "anchor": [64, 107], "fit_permille": 1000},
         "scale": 1
       },
       "chars/human_jog_back": {
@@ -8835,7 +8835,7 @@
         "frames": 16,
         "density": 4,
         "ramps": ["woman-top", "woman-shorts", "woman-hair", "woman-skin"],
-        "clip": {"race": "core/human", "view": "back", "verb": "jog", "frame_ms": 120, "travel_mpx": 5318, "anchor": [64, 108], "fit_permille": 1000},
+        "clip": {"race": "core/human", "view": "back", "verb": "jog", "frame_ms": 120, "travel_mpx": 5316, "anchor": [64, 108], "fit_permille": 1000},
         "scale": 1
       },
       "chars/human_slow_walk_left": {
@@ -8845,7 +8845,7 @@
         "frames": 14,
         "density": 4,
         "ramps": ["woman-top", "woman-shorts", "woman-hair", "woman-skin"],
-        "clip": {"race": "core/human", "view": "left", "verb": "slow_walk", "frame_ms": 34, "travel_mpx": 5533, "anchor": [64, 107], "fit_permille": 1000},
+        "clip": {"race": "core/human", "view": "left", "verb": "slow_walk", "frame_ms": 34, "travel_mpx": 5532, "anchor": [64, 107], "fit_permille": 1000},
         "scale": 0.97
       },
       "chars/human_slow_walk_front": {
@@ -8855,7 +8855,7 @@
         "frames": 8,
         "density": 4,
         "ramps": ["woman-top", "woman-shorts", "woman-hair", "woman-skin"],
-        "clip": {"race": "core/human", "view": "front", "verb": "slow_walk", "frame_ms": 133, "anchor": [64, 107], "fit_permille": 1000, "travel_mpx": 9683},
+        "clip": {"race": "core/human", "view": "front", "verb": "slow_walk", "frame_ms": 133, "anchor": [64, 107], "fit_permille": 1000, "travel_mpx": 9681},
         "scale": 1
       },
       "chars/human_slow_walk_back": {
@@ -8865,7 +8865,7 @@
         "frames": 8,
         "density": 4,
         "ramps": ["woman-top", "woman-shorts", "woman-hair", "woman-skin"],
-        "clip": {"race": "core/human", "view": "back", "verb": "slow_walk", "frame_ms": 133, "anchor": [64, 108], "fit_permille": 1000, "travel_mpx": 9683},
+        "clip": {"race": "core/human", "view": "back", "verb": "slow_walk", "frame_ms": 133, "anchor": [64, 108], "fit_permille": 1000, "travel_mpx": 9681},
         "scale": 1
       },
       "chars/elf_jog_left": {

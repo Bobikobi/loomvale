@@ -290,7 +290,7 @@ describe('the packed kit', () => {
         // the walk's poses are laid WALK_POSE_STRETCH further apart than the sheet's measured stride (walk-feel-mends); `?walk=old` (stretch 1) lays them at the measure; no other gait is stretched
         expect(side.poseTravel).toBeCloseTo(rawTravel * found.fit * (gait === 'walk' ? WALK_POSE_STRETCH : 1), 6);
         expect(gaitPose(real, gait, HUMAN, 'left', 0, undefined, 1)!.poseTravel).toBeCloseTo(rawTravel * found.fit, 6);
-        expect(found.poseTravel! * found.frames).toBeCloseTo(side.poseTravel! * side.frames, 1);
+        expect(found.poseTravel! * found.frames).toBeCloseTo(side.poseTravel! * side.frames, 2);
         expect(gaitPose(real, gait, HUMAN, FACING[view], found.poseTravel! * 2.5)?.frame).toBe(2);
         expect(gaitPose(real, gait, HUMAN, FACING[view], found.poseTravel! * (found.frames + 0.5))?.frame).toBe(0);
       }
