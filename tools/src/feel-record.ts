@@ -2,7 +2,7 @@
  * The recorder of the frame-time gate (queue frame-time-gate, step 2): the built game in headless Chromium on a fixed valley route, written as the
  * real-time game-feel log that `pnpm clip:gate <clip.mp4> --feel <log>` reads (tools/src/clip-gate-feel.ts has the format and the bars).
  *
- *   E2E_GPU=1|E2E_SOFT=1 pnpm feel:record [--out FILE] [--dist DIR] [--runs N] [--scene town-noon|town-night|woods-torch-night|camp-night|meadow-wind|cross-valley|town-rain] [--clouds]
+ *   E2E_GPU=1|E2E_SOFT=1 pnpm feel:record [--out FILE] [--dist DIR] [--runs N] [--scene town-noon|town-night|town-dusk|woods-torch-night|camp-night|meadow-wind|cross-valley|town-rain] [--clouds]
  *
  * `--scene` names the place and hour (tools/src/feel-scenes.ts has them, and what each one measures); the default `town-noon` is the route the gate has always walked, unchanged. The log names its
  * scene, and her standing height in it is read off the build's own sprite, not from the repo's constant, so a build at another size reads its own share.

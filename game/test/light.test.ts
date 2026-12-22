@@ -4,7 +4,7 @@ import { describe, expect, test } from 'vitest';
 
 import {
   BODY_NIGHT, bodyMean, bodyNightLift, CASTER_LIGHT, twinLift, DUSK, HEAD_GLOW, headGlowEnd, headGlowPct, HOLE, LIGHT_POOL, NIGHT, POOL_DITHER, POOL_RADIUS, POOL_STEPS, READ, bankAt, bodyLight, bodyStep, cloudAt, cutAt, cutKeep, dappleAt, duskAt, frameAlpha, frameAt, hourAt,
-  lampPoolWeight, litSide, lumaOf, nightAt, poolAt, poolColour, poolDisc, poolStep, poolSun, readableAlpha, shadeAt, shaftAt, tableOf, washAt, warmth,
+  lampPoolWeight, litSide, lumaOf, nightAt, poolAt, poolColour, poolDisc, poolStep, poolSun, readableAlpha, shadeAt, shaftAt, tableOf, washAt, warmth, wearsBodyLight,
   PAINTED_POOL,
   NIGHT_LAYERS,
   paintedFogDepth,
@@ -248,6 +248,20 @@ describe('the lighting ladder (LIGHTING.md, C)', () => {
     expect([...out.slice(0, 4)]).toEqual([0x84, 0xc4, 0x50, 255]);
     expect([...out.slice(16, 20)]).toEqual([0, 0, 0, 0]);
     expect([...out.slice(36, 40)]).toEqual([0x2e, 0x6b, 0x3b, 255]);
+  });
+
+  test('body light: the figure and the people wear it in the pixel world, nobody on a painted land', () => {
+    expect(wearsBodyLight(true, false)).toBe(true);
+    expect(wearsBodyLight(true, true)).toBe(false);
+    expect(wearsBodyLight(false, false)).toBe(false);
+  });
+
+  test('body light: the scene asks this rule for everyone it registers, the figure and the people', () => {
+    const src = readFileSync(join(__dirname, '../src/scenes/world.ts'), 'utf8');
+    const from = src.indexOf('private buildCasters(): void {');
+    const calls = src.slice(from, src.indexOf('\n  }\n', from)).split('\n').filter((line) => line.includes('this.cast.add('));
+    expect(calls).toHaveLength(2);
+    for (const call of calls) expect(call).toMatch(/wearsBodyLight\(.+, !!app\.painted\)/);
   });
 
   test('by night a body in a pool casts away from the light; outside it nothing casts', () => {

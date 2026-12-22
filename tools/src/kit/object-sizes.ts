@@ -47,6 +47,8 @@ export const OBJECT_SIZES: Readonly<Record<string, ObjectSize>> = {
   'props/young_tree': { m: 2.3, art: 67, source: 'a young tree a few years old' },
   'props/sapling': { m: 1.9, art: 55, source: "a sapling at a person's height" },
   // built and raised things
+  'props/town_fire_low_cold': { m: 1.85, art: 52.8, pick: '2026-12-21', source: "the town's fire basket on its legs; the owner's still of 21.12" },
+  'props/town_fire_low_base': { m: 1.83, art: 52.4, pick: '2026-12-21', source: 'the same basket with its coals, at the same factor' },
   'props/lantern_post': { m: 2.7, art: 78, pick: '2026-11-29', source: "a lane's lamp post; the owner's own cut" },
   'props/lantern_post_stone': { m: 2.7, art: 78, source: "a stone pillar with its fire bowl, as tall as the lane's lamp post (DECISIONS 2026-10-23: about 1.6 characters)" },
   'props/sign': { m: 1.2, art: 32, pick: '2026-11-29', source: "a low signboard on a post; the owner's own cut, kept for a creator's slot sign (SIGN_SPRITE in world.ts)" },
@@ -125,6 +127,10 @@ export function townPersonFactor(path: string): number | undefined {
  */
 export const CAST_OBJECT_ART_H: Readonly<Record<string, number>> = {
   ...Object.fromEntries(Object.entries(OBJECT_SIZES).map(([path, s]) => [path, s.art])),
+  // the basket's flames (#1636), at one factor (0.34 art px a sheet px), so a frame swap keeps the foot and the size
+  'props/flame_licking_a': 31.96,
+  'props/flame_licking_b': 29.92,
+  'props/flame_licking_c': 23.8,
   // the town's people (the owner's pick of 07.12, hub card people-town-0712b): the trader as tall as an adult, the elder an old man a little shorter (88 rows to 96); the figure's edge is drawn round each on a painted land
   'chars/elder': townPerson(46),
   'chars/elder_blink': townPerson(46),

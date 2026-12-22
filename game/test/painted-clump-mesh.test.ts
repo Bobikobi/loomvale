@@ -284,7 +284,7 @@ describe('painted.ts hands the sprite\'s settings to the mesh', () => {
   });
   test('the hearth\'s alpha reaches the mesh', () => {
     const { mesh, spr, self } = mount();
-    Object.assign(self, { baseMode: true, rests: { hearth: { pieces: ['fire'] } }, pictureIds: { pieces: { '0': 'fire' } }, spriteObj: [{ i: 0 }] });
+    Object.assign(self, { baseMode: true, cleared: new Set<string>(), rests: { hearth: { pieces: ['fire'] } }, pictureIds: { pieces: { '0': 'fire' } }, spriteObj: [{ i: 0 }] });
     self.hearthBuilt(true);
     expect([spr.alpha, mesh.alpha]).toEqual([0, 0]);
     self.hearthBuilt(false);
