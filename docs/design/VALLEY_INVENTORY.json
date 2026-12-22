@@ -1140,22 +1140,42 @@
       "sheet": "content/kit/core/creatures/trout_walk_left.png"
     },
     {
-      "id": "core/trout@10,2",
+      "id": "core/trout@8,4",
       "kind": "creature",
-      "where": "10,2",
+      "where": "8,4",
       "state": "drawn clip",
       "frames": 8,
-      "note": "spot 33, fish; core/base-kit:creatures/trout_walk_left",
+      "note": "spot 9, fish; core/base-kit:creatures/trout_walk_left",
       "source": "content/core/map.json",
       "sheet": "content/kit/core/creatures/trout_walk_left.png"
     },
     {
-      "id": "core/trout@9,10",
+      "id": "core/trout@8,8",
       "kind": "creature",
-      "where": "9,10",
+      "where": "8,8",
       "state": "drawn clip",
       "frames": 8,
       "note": "spot 11, fish; core/base-kit:creatures/trout_walk_left",
+      "source": "content/core/map.json",
+      "sheet": "content/kit/core/creatures/trout_walk_left.png"
+    },
+    {
+      "id": "core/trout@9,16",
+      "kind": "creature",
+      "where": "9,16",
+      "state": "drawn clip",
+      "frames": 8,
+      "note": "spot 32, fish; core/base-kit:creatures/trout_walk_left",
+      "source": "content/core/map.json",
+      "sheet": "content/kit/core/creatures/trout_walk_left.png"
+    },
+    {
+      "id": "core/trout@9,2",
+      "kind": "creature",
+      "where": "9,2",
+      "state": "drawn clip",
+      "frames": 8,
+      "note": "spot 33, fish; core/base-kit:creatures/trout_walk_left",
       "source": "content/core/map.json",
       "sheet": "content/kit/core/creatures/trout_walk_left.png"
     },
@@ -1166,26 +1186,6 @@
       "state": "drawn clip",
       "frames": 8,
       "note": "spot 8, fish; core/base-kit:creatures/trout_walk_left",
-      "source": "content/core/map.json",
-      "sheet": "content/kit/core/creatures/trout_walk_left.png"
-    },
-    {
-      "id": "core/trout@9,5",
-      "kind": "creature",
-      "where": "9,5",
-      "state": "drawn clip",
-      "frames": 8,
-      "note": "spot 9, fish; core/base-kit:creatures/trout_walk_left",
-      "source": "content/core/map.json",
-      "sheet": "content/kit/core/creatures/trout_walk_left.png"
-    },
-    {
-      "id": "core/trout@9,8",
-      "kind": "creature",
-      "where": "9,8",
-      "state": "drawn clip",
-      "frames": 8,
-      "note": "spot 32, fish; core/base-kit:creatures/trout_walk_left",
       "source": "content/core/map.json",
       "sheet": "content/kit/core/creatures/trout_walk_left.png"
     },
@@ -5032,7 +5032,7 @@
     {
       "id": "core/base-kit:props/fog",
       "kind": "fog",
-      "where": "33 slots",
+      "where": "38 slots",
       "state": "16px",
       "frames": null,
       "note": "baked into a soft patch over each slot nothing fills; core/base-kit:props/fog",
@@ -5125,9 +5125,9 @@
       "where": "carried",
       "state": "rich",
       "frames": null,
-      "note": "gathered; core/base-kit:items/berry",
+      "note": "gathered; core/base-kit:items/bellberry",
       "source": "content/core/resources/bell-bushes.json",
-      "sheet": "content/kit/core/items/berry.png"
+      "sheet": "content/kit/core/items/bellberry.png"
     },
     {
       "id": "core/bellberry-broth",
@@ -5135,9 +5135,9 @@
       "where": "carried",
       "state": "rich",
       "frames": null,
-      "note": "made; core/base-kit:items/herb-stew",
+      "note": "made; core/base-kit:items/bellberry-broth",
       "source": "content/core/recipes/bellberry-broth.json",
-      "sheet": "content/kit/core/items/herb-stew.png"
+      "sheet": "content/kit/core/items/bellberry-broth.png"
     },
     {
       "id": "core/berry",
@@ -5175,9 +5175,9 @@
       "where": "carried",
       "state": "rich",
       "frames": null,
-      "note": "made; core/base-kit:items/berry",
+      "note": "made; core/base-kit:items/dyed-cord",
       "source": "content/core/templates/dye-cord.json",
-      "sheet": "content/kit/core/items/berry.png"
+      "sheet": "content/kit/core/items/dyed-cord.png"
     },
     {
       "id": "core/fine-basket",
@@ -5185,9 +5185,9 @@
       "where": "carried",
       "state": "rich",
       "frames": null,
-      "note": "made; core/base-kit:items/basket",
+      "note": "made; core/base-kit:items/fine-basket",
       "source": "content/core/recipes/fine-basket.json",
-      "sheet": "content/kit/core/items/basket.png"
+      "sheet": "content/kit/core/items/fine-basket.png"
     },
     {
       "id": "core/first-aid-kit",
@@ -5205,9 +5205,9 @@
       "where": "carried",
       "state": "rich",
       "frames": null,
-      "note": "made; core/base-kit:items/branch",
+      "note": "made; core/base-kit:items/fishing-rod",
       "source": "content/core/recipes/fishing-rod.json",
-      "sheet": "content/kit/core/items/branch.png"
+      "sheet": "content/kit/core/items/fishing-rod.png"
     },
     {
       "id": "core/flint-trowel",
@@ -5215,9 +5215,9 @@
       "where": "carried",
       "state": "rich",
       "frames": null,
-      "note": "made; core/base-kit:items/trowel",
+      "note": "made; core/base-kit:items/flint-trowel",
       "source": "content/core/recipes/flint-trowel.json",
-      "sheet": "content/kit/core/items/trowel.png"
+      "sheet": "content/kit/core/items/flint-trowel.png"
     },
     {
       "id": "core/grilled-fish",
@@ -5395,9 +5395,9 @@
       "where": "carried",
       "state": "rich",
       "frames": null,
-      "note": "gathered; core/base-kit:items/herb",
+      "note": "gathered; core/base-kit:items/moonreed",
       "source": "content/core/resources/moon-reeds.json",
-      "sheet": "content/kit/core/items/herb.png"
+      "sheet": "content/kit/core/items/moonreed.png"
     },
     {
       "id": "core/mushroom",
@@ -5445,9 +5445,9 @@
       "where": "carried",
       "state": "rich",
       "frames": null,
-      "note": "gathered; core/base-kit:items/herb",
+      "note": "gathered, searched; core/base-kit:items/reed",
       "source": "content/core/resources/reed-bank.json",
-      "sheet": "content/kit/core/items/herb.png"
+      "sheet": "content/kit/core/items/reed.png"
     },
     {
       "id": "core/reed-basket",
@@ -5575,9 +5575,9 @@
       "where": "carried",
       "state": "rich",
       "frames": null,
-      "note": "hunted; core/base-kit:items/branch",
+      "note": "hunted; core/base-kit:items/roe-sinew",
       "source": "content/core/items/goods.json",
-      "sheet": "content/kit/core/items/branch.png"
+      "sheet": "content/kit/core/items/roe-sinew.png"
     },
     {
       "id": "core/satchel",
@@ -5645,9 +5645,9 @@
       "where": "carried",
       "state": "rich",
       "frames": null,
-      "note": "made; core/base-kit:items/stone",
+      "note": "made; core/base-kit:items/stone-flakes",
       "source": "content/core/recipes/stone-flakes.json",
-      "sheet": "content/kit/core/items/stone.png"
+      "sheet": "content/kit/core/items/stone-flakes.png"
     },
     {
       "id": "core/stone-idol",
@@ -5665,9 +5665,9 @@
       "where": "carried",
       "state": "rich",
       "frames": null,
-      "note": "made; core/base-kit:items/trowel",
+      "note": "made; core/base-kit:items/stone-trowel",
       "source": "content/core/recipes/stone-trowel.json",
-      "sheet": "content/kit/core/items/trowel.png"
+      "sheet": "content/kit/core/items/stone-trowel.png"
     },
     {
       "id": "core/sunleaf",
@@ -5675,9 +5675,9 @@
       "where": "carried",
       "state": "rich",
       "frames": null,
-      "note": "gathered; core/base-kit:items/herb",
+      "note": "gathered; core/base-kit:items/sunleaf",
       "source": "content/core/resources/sun-herbs.json",
-      "sheet": "content/kit/core/items/herb.png"
+      "sheet": "content/kit/core/items/sunleaf.png"
     },
     {
       "id": "core/trowel",
@@ -5822,7 +5822,7 @@
     {
       "id": "core/berry-bushes#0",
       "kind": "node",
-      "where": "12,10",
+      "where": "10,8",
       "state": "rich",
       "frames": null,
       "note": "gives core/berry; core/base-kit:props/bush_berry",
@@ -5832,7 +5832,7 @@
     {
       "id": "core/berry-bushes#1",
       "kind": "node",
-      "where": "10,8",
+      "where": "12,8",
       "state": "rich",
       "frames": null,
       "note": "gives core/berry; core/base-kit:props/bush_berry",
@@ -5842,7 +5842,7 @@
     {
       "id": "core/berry-bushes#2",
       "kind": "node",
-      "where": "12,8",
+      "where": "11,7",
       "state": "rich",
       "frames": null,
       "note": "gives core/berry; core/base-kit:props/bush_berry",
@@ -5862,7 +5862,7 @@
     {
       "id": "core/fallen-logs#0",
       "kind": "node",
-      "where": "14,16",
+      "where": "20,16",
       "state": "rich",
       "frames": null,
       "note": "gives core/log; core/base-kit:props/log_fallen",
@@ -5872,7 +5872,7 @@
     {
       "id": "core/fallen-logs#1",
       "kind": "node",
-      "where": "17,16",
+      "where": "20,18",
       "state": "rich",
       "frames": null,
       "note": "gives core/log; core/base-kit:props/log_fallen",
@@ -5882,7 +5882,7 @@
     {
       "id": "core/fallen-logs#2",
       "kind": "node",
-      "where": "19,19",
+      "where": "5,12",
       "state": "rich",
       "frames": null,
       "note": "gives core/log; core/base-kit:props/log_fallen",
@@ -5912,7 +5912,7 @@
     {
       "id": "core/forest-mushrooms#0",
       "kind": "node",
-      "where": "18,22",
+      "where": "18,24",
       "state": "rich",
       "frames": null,
       "note": "gives core/mushroom; core/base-kit:props/mushroom_patch",
@@ -5922,7 +5922,7 @@
     {
       "id": "core/forest-mushrooms#1",
       "kind": "node",
-      "where": "16,22",
+      "where": "18,26",
       "state": "rich",
       "frames": null,
       "note": "gives core/mushroom; core/base-kit:props/mushroom_patch",
@@ -5942,7 +5942,7 @@
     {
       "id": "core/forest-mushrooms#11",
       "kind": "node",
-      "where": "13,23",
+      "where": "13,25",
       "state": "rich",
       "frames": null,
       "note": "gives core/mushroom; core/base-kit:props/mushroom_patch",
@@ -5952,7 +5952,7 @@
     {
       "id": "core/forest-mushrooms#2",
       "kind": "node",
-      "where": "17,21",
+      "where": "17,27",
       "state": "rich",
       "frames": null,
       "note": "gives core/mushroom; core/base-kit:props/mushroom_patch",
@@ -5972,7 +5972,7 @@
     {
       "id": "core/forest-mushrooms#4",
       "kind": "node",
-      "where": "23,16",
+      "where": "20,20",
       "state": "rich",
       "frames": null,
       "note": "gives core/mushroom; core/base-kit:props/mushroom_patch",
@@ -5982,7 +5982,7 @@
     {
       "id": "core/forest-mushrooms#5",
       "kind": "node",
-      "where": "12,22",
+      "where": "10,22",
       "state": "rich",
       "frames": null,
       "note": "gives core/mushroom; core/base-kit:props/mushroom_patch",
@@ -5992,7 +5992,7 @@
     {
       "id": "core/forest-mushrooms#6",
       "kind": "node",
-      "where": "14,19",
+      "where": "12,21",
       "state": "rich",
       "frames": null,
       "note": "gives core/mushroom; core/base-kit:props/mushroom_patch",
@@ -6022,7 +6022,7 @@
     {
       "id": "core/forest-mushrooms#9",
       "kind": "node",
-      "where": "17,23",
+      "where": "20,23",
       "state": "rich",
       "frames": null,
       "note": "gives core/mushroom; core/base-kit:props/mushroom_patch",
@@ -6272,7 +6272,7 @@
     {
       "id": "core/river-stones#0",
       "kind": "node",
-      "where": "6,2",
+      "where": "7,3",
       "state": "rich",
       "frames": null,
       "note": "gives core/stone; core/base-kit:props/rock_stones",
@@ -6282,7 +6282,7 @@
     {
       "id": "core/river-stones#1",
       "kind": "node",
-      "where": "6,4",
+      "where": "6,2",
       "state": "rich",
       "frames": null,
       "note": "gives core/stone; core/base-kit:props/rock_stones",
@@ -6292,7 +6292,7 @@
     {
       "id": "core/river-stones#2",
       "kind": "node",
-      "where": "7,1",
+      "where": "6,4",
       "state": "rich",
       "frames": null,
       "note": "gives core/stone; core/base-kit:props/rock_stones",
@@ -6322,7 +6322,7 @@
     {
       "id": "core/wild-herbs#0",
       "kind": "node",
-      "where": "14,18",
+      "where": "16,18",
       "state": "rich",
       "frames": null,
       "note": "gives core/herb; core/base-kit:props/herb_plant",
@@ -6332,7 +6332,7 @@
     {
       "id": "core/wild-herbs#1",
       "kind": "node",
-      "where": "12,18",
+      "where": "15,16",
       "state": "rich",
       "frames": null,
       "note": "gives core/herb; core/base-kit:props/herb_plant",
@@ -6342,7 +6342,7 @@
     {
       "id": "core/wild-herbs#2",
       "kind": "node",
-      "where": "13,17",
+      "where": "19,16",
       "state": "rich",
       "frames": null,
       "note": "gives core/herb; core/base-kit:props/herb_plant",

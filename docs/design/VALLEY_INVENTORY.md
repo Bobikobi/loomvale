@@ -147,11 +147,11 @@ Taken under a painted base: the painting covers every tile, so the ground's tile
 | core/sparrow@8,13 | creature | 8,13 | drawn clip, 8 frames | spot 28, bird; core/base-kit:creatures/sparrow_walk_left | content/core/map.json |
 | core/trout@10,12 | creature | 10,12 | drawn clip, 8 frames | spot 10, fish; core/base-kit:creatures/trout_walk_left | content/core/map.json |
 | core/trout@10,13 | creature | 10,13 | drawn clip, 8 frames | spot 12, fish; core/base-kit:creatures/trout_walk_left | content/core/map.json |
-| core/trout@10,2 | creature | 10,2 | drawn clip, 8 frames | spot 33, fish; core/base-kit:creatures/trout_walk_left | content/core/map.json |
-| core/trout@9,10 | creature | 9,10 | drawn clip, 8 frames | spot 11, fish; core/base-kit:creatures/trout_walk_left | content/core/map.json |
+| core/trout@8,4 | creature | 8,4 | drawn clip, 8 frames | spot 9, fish; core/base-kit:creatures/trout_walk_left | content/core/map.json |
+| core/trout@8,8 | creature | 8,8 | drawn clip, 8 frames | spot 11, fish; core/base-kit:creatures/trout_walk_left | content/core/map.json |
+| core/trout@9,16 | creature | 9,16 | drawn clip, 8 frames | spot 32, fish; core/base-kit:creatures/trout_walk_left | content/core/map.json |
+| core/trout@9,2 | creature | 9,2 | drawn clip, 8 frames | spot 33, fish; core/base-kit:creatures/trout_walk_left | content/core/map.json |
 | core/trout@9,3 | creature | 9,3 | drawn clip, 8 frames | spot 8, fish; core/base-kit:creatures/trout_walk_left | content/core/map.json |
-| core/trout@9,5 | creature | 9,5 | drawn clip, 8 frames | spot 9, fish; core/base-kit:creatures/trout_walk_left | content/core/map.json |
-| core/trout@9,8 | creature | 9,8 | drawn clip, 8 frames | spot 32, fish; core/base-kit:creatures/trout_walk_left | content/core/map.json |
 | core/crow:alert:back | creature clip | - | drawn clip, 5 frames | core/base-kit:creatures/crow_alert_back | content/core/map.json |
 | core/crow:alert:front | creature clip | - | code-drawn | no sheet: the creature keeps its idle sheet or still, a lowered head by code | content/core/map.json |
 | core/crow:alert:left | creature clip | - | drawn clip, 5 frames | core/base-kit:creatures/crow_alert_left | content/core/map.json |
@@ -536,7 +536,7 @@ Taken under a painted base: the painting covers every tile, so the ground's tile
 | core/skeleton:walk:back | figure clip | - | drawn clip, 13 frames | core/base-kit:chars/skeleton_up | content/core/races/skeleton.json |
 | core/skeleton:walk:front | figure clip | - | drawn clip, 13 frames | core/base-kit:chars/skeleton_down | content/core/races/skeleton.json |
 | core/skeleton:walk:left | figure clip | - | drawn clip, 13 frames | core/base-kit:chars/skeleton_left | content/core/races/skeleton.json |
-| core/base-kit:props/fog | fog | 33 slots | 16px | baked into a soft patch over each slot nothing fills; core/base-kit:props/fog | content/core/map.json |
+| core/base-kit:props/fog | fog | 38 slots | 16px | baked into a soft patch over each slot nothing fills; core/base-kit:props/fog | content/core/map.json |
 | ceosisrael/dried-herbs | item | carried | rich | made; ceosisrael/kit:items/dried_herbs | content/extensions/ceosisrael/templates/dried-herbs.json |
 | ceosisrael/fig | item | carried | rich | gathered; ceosisrael/kit:items/fig | content/extensions/ceosisrael/resources/glade-figs.json |
 | ceosisrael/sunleaf-mushrooms | item | carried | rich | made; ceosisrael/kit:items/sunleaf_mushrooms | content/extensions/ceosisrael/recipes/sunleaf-mushrooms.json |
@@ -545,16 +545,16 @@ Taken under a painted base: the painting covers every tile, so the ground's tile
 | core/axe | item | carried | rich | bought, dug, wake ground; core/base-kit:items/axe | content/core/items/tools.json |
 | core/bandage | item | carried | rich | made, quest reward; core/base-kit:items/bandage | content/core/recipes/bandage.json |
 | core/basket | item | carried | rich | bought, dug, wake ground; core/base-kit:items/basket | content/core/items/tools.json |
-| core/bellberry | item | carried | rich | gathered; core/base-kit:items/berry | content/core/resources/bell-bushes.json |
-| core/bellberry-broth | item | carried | rich | made; core/base-kit:items/herb-stew | content/core/recipes/bellberry-broth.json |
+| core/bellberry | item | carried | rich | gathered; core/base-kit:items/bellberry | content/core/resources/bell-bushes.json |
+| core/bellberry-broth | item | carried | rich | made; core/base-kit:items/bellberry-broth | content/core/recipes/bellberry-broth.json |
 | core/berry | item | carried | rich | bought, gathered, searched; core/base-kit:items/berry | content/core/resources/berry-bushes.json |
 | core/berry-mash | item | carried | rich | bought, made; core/base-kit:items/berry-mash | content/core/recipes/berry-mash.json |
 | core/branch | item | carried | rich | made, quest reward, searched; core/base-kit:items/branch | content/core/recipes/split-log.json |
-| core/dyed-cord | item | carried | rich | made; core/base-kit:items/berry | content/core/templates/dye-cord.json |
-| core/fine-basket | item | carried | rich | made; core/base-kit:items/basket | content/core/recipes/fine-basket.json |
+| core/dyed-cord | item | carried | rich | made; core/base-kit:items/dyed-cord | content/core/templates/dye-cord.json |
+| core/fine-basket | item | carried | rich | made; core/base-kit:items/fine-basket | content/core/recipes/fine-basket.json |
 | core/first-aid-kit | item | carried | rich | bought, quest reward; core/base-kit:items/first-aid-kit | content/core/items/healing.json |
-| core/fishing-rod | item | carried | rich | made; core/base-kit:items/branch | content/core/recipes/fishing-rod.json |
-| core/flint-trowel | item | carried | rich | made; core/base-kit:items/trowel | content/core/recipes/flint-trowel.json |
+| core/fishing-rod | item | carried | rich | made; core/base-kit:items/fishing-rod | content/core/recipes/fishing-rod.json |
+| core/flint-trowel | item | carried | rich | made; core/base-kit:items/flint-trowel | content/core/recipes/flint-trowel.json |
 | core/grilled-fish | item | carried | rich | made; core/base-kit:items/grilled-fish | content/core/recipes/grilled-fish.json |
 | core/hammerstone | item | carried | rich | made; core/base-kit:items/hammerstone | content/core/items/stone.json |
 | core/hare-bone | item | carried | rich | hunted; core/base-kit:items/long-bone | content/core/items/goods.json |
@@ -572,12 +572,12 @@ Taken under a painted base: the painting covers every tile, so the ground's tile
 | core/lucky-charm | item | carried | rich | made; core/base-kit:items/lucky-charm | content/core/recipes/lucky-charm.json |
 | core/maru-coin | item | carried | rich | dug; core/base-kit:items/old-coin | content/core/treasures/lantern-foot.json |
 | core/maru-house-key | item | carried | rich | quest reward; core/base-kit:items/maru-key | content/core/items/maru-house-key.json |
-| core/moonreed | item | carried | rich | gathered; core/base-kit:items/herb | content/core/resources/moon-reeds.json |
+| core/moonreed | item | carried | rich | gathered; core/base-kit:items/moonreed | content/core/resources/moon-reeds.json |
 | core/mushroom | item | carried | rich | gathered; core/base-kit:items/mushroom | content/core/resources/forest-mushrooms.json |
 | core/mushroom-skewer | item | carried | rich | made; core/base-kit:items/mushroom-skewer | content/core/recipes/mushroom-skewer.json |
 | core/old-coin | item | carried | rich | dug, searched; core/base-kit:items/old-coin | content/core/treasures/ruins-gate.json |
 | core/pottery-shard | item | carried | rich | dug, searched; core/base-kit:items/pottery-shard | content/core/treasures/ruins-gate.json |
-| core/reed | item | carried | rich | gathered; core/base-kit:items/herb | content/core/resources/reed-bank.json |
+| core/reed | item | carried | rich | gathered, searched; core/base-kit:items/reed | content/core/resources/reed-bank.json |
 | core/reed-basket | item | carried | rich | made, quest reward; core/base-kit:items/basket | content/core/recipes/reed-basket.json |
 | core/reed-coat-scrap | item | carried | rich | dug; core/base-kit:items/stew-scrap | content/core/treasures/ruins-deep.json |
 | core/reed-cord | item | carried | rich | made; core/base-kit:items/reed-cord | content/core/recipes/reed-cord.json |
@@ -590,17 +590,17 @@ Taken under a painted base: the painting covers every tile, so the ground's tile
 | core/roe-leather-jerkin | item | carried | rich | bought, made; core/base-kit:items/stew-scrap | content/core/recipes/roe-leather-jerkin.json |
 | core/roe-leather-leggings | item | carried | rich | bought, made; core/base-kit:items/roe-leather-leggings | content/core/recipes/roe-leather-leggings.json |
 | core/roe-meat | item | carried | rich | hunted; core/base-kit:items/raw-meat | content/core/items/goods.json |
-| core/roe-sinew | item | carried | rich | hunted; core/base-kit:items/branch | content/core/items/goods.json |
+| core/roe-sinew | item | carried | rich | hunted; core/base-kit:items/roe-sinew | content/core/items/goods.json |
 | core/satchel | item | carried | rich | bought, made; core/base-kit:items/satchel | content/core/recipes/satchel.json |
 | core/sinew-thread | item | carried | rich | made; core/base-kit:items/stew-scrap | content/core/recipes/sinew-thread.json |
 | core/snare | item | carried | rich | made; core/base-kit:items/snare | content/core/recipes/snare.json |
 | core/stew-scrap | item | carried | rich | dug; core/base-kit:items/stew-scrap | content/core/treasures/ruins-gate.json |
 | core/stone | item | carried | rich | gathered, searched; core/base-kit:items/stone | content/core/resources/river-stones.json |
 | core/stone-blade | item | carried | rich | made; core/base-kit:items/stone-blade | content/core/recipes/stone-blade.json |
-| core/stone-flakes | item | carried | rich | made; core/base-kit:items/stone | content/core/recipes/stone-flakes.json |
+| core/stone-flakes | item | carried | rich | made; core/base-kit:items/stone-flakes | content/core/recipes/stone-flakes.json |
 | core/stone-idol | item | carried | rich | dug, quest reward; core/base-kit:items/stone-idol | content/core/treasures/ruins-deep.json |
-| core/stone-trowel | item | carried | rich | made; core/base-kit:items/trowel | content/core/recipes/stone-trowel.json |
-| core/sunleaf | item | carried | rich | gathered; core/base-kit:items/herb | content/core/resources/sun-herbs.json |
+| core/stone-trowel | item | carried | rich | made; core/base-kit:items/stone-trowel | content/core/recipes/stone-trowel.json |
+| core/sunleaf | item | carried | rich | gathered; core/base-kit:items/sunleaf | content/core/resources/sun-herbs.json |
 | core/trowel | item | carried | rich | bought, dug, quest reward, wake ground; core/base-kit:items/trowel | content/core/items/tools.json |
 | core/walking-staff | item | carried | rich | bought, dug, quest reward, wake ground; core/base-kit:items/walking-staff | content/core/items/tools.json |
 | core/whole-bowl | item | carried | rich | dug; core/base-kit:items/whole-bowl | content/core/treasures/ruins-hall.json |
@@ -615,27 +615,27 @@ Taken under a painted base: the painting covers every tile, so the ground's tile
 | core/bank-herbs#0 | node | 6,8 | rich | gives core/herb; core/base-kit:props/herb_plant | content/core/resources/bank-herbs.json |
 | core/bell-bushes#0 | node | 27,9 | rich | gives core/bellberry; core/base-kit:props/bush_berry | content/core/resources/bell-bushes.json |
 | core/bell-bushes#1 | node | 26,10 | rich | gives core/bellberry; core/base-kit:props/bush_berry | content/core/resources/bell-bushes.json |
-| core/berry-bushes#0 | node | 12,10 | rich | gives core/berry; core/base-kit:props/bush_berry | content/core/resources/berry-bushes.json |
-| core/berry-bushes#1 | node | 10,8 | rich | gives core/berry; core/base-kit:props/bush_berry | content/core/resources/berry-bushes.json |
-| core/berry-bushes#2 | node | 12,8 | rich | gives core/berry; core/base-kit:props/bush_berry | content/core/resources/berry-bushes.json |
+| core/berry-bushes#0 | node | 10,8 | rich | gives core/berry; core/base-kit:props/bush_berry | content/core/resources/berry-bushes.json |
+| core/berry-bushes#1 | node | 12,8 | rich | gives core/berry; core/base-kit:props/bush_berry | content/core/resources/berry-bushes.json |
+| core/berry-bushes#2 | node | 11,7 | rich | gives core/berry; core/base-kit:props/bush_berry | content/core/resources/berry-bushes.json |
 | core/berry-bushes#3 | node | 11,11 | rich | gives core/berry; core/base-kit:props/bush_berry | content/core/resources/berry-bushes.json |
-| core/fallen-logs#0 | node | 14,16 | rich | gives core/log; core/base-kit:props/log_fallen | content/core/resources/fallen-logs.json |
-| core/fallen-logs#1 | node | 17,16 | rich | gives core/log; core/base-kit:props/log_fallen | content/core/resources/fallen-logs.json |
-| core/fallen-logs#2 | node | 19,19 | rich | gives core/log; core/base-kit:props/log_fallen | content/core/resources/fallen-logs.json |
+| core/fallen-logs#0 | node | 20,16 | rich | gives core/log; core/base-kit:props/log_fallen | content/core/resources/fallen-logs.json |
+| core/fallen-logs#1 | node | 20,18 | rich | gives core/log; core/base-kit:props/log_fallen | content/core/resources/fallen-logs.json |
+| core/fallen-logs#2 | node | 5,12 | rich | gives core/log; core/base-kit:props/log_fallen | content/core/resources/fallen-logs.json |
 | core/fallen-logs#3 | node | 21,8 | rich | gives core/log; core/base-kit:props/log_fallen | content/core/resources/fallen-logs.json |
 | core/fallen-logs#4 | node | 17,10 | rich | gives core/log; core/base-kit:props/log_fallen | content/core/resources/fallen-logs.json |
-| core/forest-mushrooms#0 | node | 18,22 | rich | gives core/mushroom; core/base-kit:props/mushroom_patch | content/core/resources/forest-mushrooms.json |
-| core/forest-mushrooms#1 | node | 16,22 | rich | gives core/mushroom; core/base-kit:props/mushroom_patch | content/core/resources/forest-mushrooms.json |
+| core/forest-mushrooms#0 | node | 18,24 | rich | gives core/mushroom; core/base-kit:props/mushroom_patch | content/core/resources/forest-mushrooms.json |
+| core/forest-mushrooms#1 | node | 18,26 | rich | gives core/mushroom; core/base-kit:props/mushroom_patch | content/core/resources/forest-mushrooms.json |
 | core/forest-mushrooms#10 | node | 30,23 | rich | gives core/mushroom; core/base-kit:props/mushroom_patch | content/core/resources/forest-mushrooms.json |
-| core/forest-mushrooms#11 | node | 13,23 | rich | gives core/mushroom; core/base-kit:props/mushroom_patch | content/core/resources/forest-mushrooms.json |
-| core/forest-mushrooms#2 | node | 17,21 | rich | gives core/mushroom; core/base-kit:props/mushroom_patch | content/core/resources/forest-mushrooms.json |
+| core/forest-mushrooms#11 | node | 13,25 | rich | gives core/mushroom; core/base-kit:props/mushroom_patch | content/core/resources/forest-mushrooms.json |
+| core/forest-mushrooms#2 | node | 17,27 | rich | gives core/mushroom; core/base-kit:props/mushroom_patch | content/core/resources/forest-mushrooms.json |
 | core/forest-mushrooms#3 | node | 29,8 | rich | gives core/mushroom; core/base-kit:props/mushroom_patch | content/core/resources/forest-mushrooms.json |
-| core/forest-mushrooms#4 | node | 23,16 | rich | gives core/mushroom; core/base-kit:props/mushroom_patch | content/core/resources/forest-mushrooms.json |
-| core/forest-mushrooms#5 | node | 12,22 | rich | gives core/mushroom; core/base-kit:props/mushroom_patch | content/core/resources/forest-mushrooms.json |
-| core/forest-mushrooms#6 | node | 14,19 | rich | gives core/mushroom; core/base-kit:props/mushroom_patch | content/core/resources/forest-mushrooms.json |
+| core/forest-mushrooms#4 | node | 20,20 | rich | gives core/mushroom; core/base-kit:props/mushroom_patch | content/core/resources/forest-mushrooms.json |
+| core/forest-mushrooms#5 | node | 10,22 | rich | gives core/mushroom; core/base-kit:props/mushroom_patch | content/core/resources/forest-mushrooms.json |
+| core/forest-mushrooms#6 | node | 12,21 | rich | gives core/mushroom; core/base-kit:props/mushroom_patch | content/core/resources/forest-mushrooms.json |
 | core/forest-mushrooms#7 | node | 22,19 | rich | gives core/mushroom; core/base-kit:props/mushroom_patch | content/core/resources/forest-mushrooms.json |
 | core/forest-mushrooms#8 | node | 28,18 | rich | gives core/mushroom; core/base-kit:props/mushroom_patch | content/core/resources/forest-mushrooms.json |
-| core/forest-mushrooms#9 | node | 17,23 | rich | gives core/mushroom; core/base-kit:props/mushroom_patch | content/core/resources/forest-mushrooms.json |
+| core/forest-mushrooms#9 | node | 20,23 | rich | gives core/mushroom; core/base-kit:props/mushroom_patch | content/core/resources/forest-mushrooms.json |
 | core/moon-reeds#0 | node | 10,24 | rich | gives core/moonreed; core/base-kit:props/reeds | content/core/resources/moon-reeds.json |
 | core/oak-trees#0 | node | 19,13 | rich | gives core/log; core/base-kit:props/tree_oak | content/core/resources/oak-trees.json |
 | core/oak-trees#1 | node | 19,15 | rich | gives core/log; core/base-kit:props/tree_oak | content/core/resources/oak-trees.json |
@@ -660,14 +660,14 @@ Taken under a painted base: the painting covers every tile, so the ground's tile
 | core/river-fish#0 | node | 8,2 | rich | gives core/river-fish; core/base-kit:props/reeds | content/core/resources/river-fish.json |
 | core/river-fish#1 | node | 10,1 | rich | gives core/river-fish; core/base-kit:props/reeds | content/core/resources/river-fish.json |
 | core/river-fish#2 | node | 9,4 | rich | gives core/river-fish; core/base-kit:props/reeds | content/core/resources/river-fish.json |
-| core/river-stones#0 | node | 6,2 | rich | gives core/stone; core/base-kit:props/rock_stones | content/core/resources/river-stones.json |
-| core/river-stones#1 | node | 6,4 | rich | gives core/stone; core/base-kit:props/rock_stones | content/core/resources/river-stones.json |
-| core/river-stones#2 | node | 7,1 | rich | gives core/stone; core/base-kit:props/rock_stones | content/core/resources/river-stones.json |
+| core/river-stones#0 | node | 7,3 | rich | gives core/stone; core/base-kit:props/rock_stones | content/core/resources/river-stones.json |
+| core/river-stones#1 | node | 6,2 | rich | gives core/stone; core/base-kit:props/rock_stones | content/core/resources/river-stones.json |
+| core/river-stones#2 | node | 6,4 | rich | gives core/stone; core/base-kit:props/rock_stones | content/core/resources/river-stones.json |
 | core/sun-herbs#0 | node | 3,9 | rich | gives core/sunleaf; core/base-kit:props/herb_plant | content/core/resources/sun-herbs.json |
 | core/sun-herbs#1 | node | 3,11 | rich | gives core/sunleaf; core/base-kit:props/herb_plant | content/core/resources/sun-herbs.json |
-| core/wild-herbs#0 | node | 14,18 | rich | gives core/herb; core/base-kit:props/herb_plant | content/core/resources/wild-herbs.json |
-| core/wild-herbs#1 | node | 12,18 | rich | gives core/herb; core/base-kit:props/herb_plant | content/core/resources/wild-herbs.json |
-| core/wild-herbs#2 | node | 13,17 | rich | gives core/herb; core/base-kit:props/herb_plant | content/core/resources/wild-herbs.json |
+| core/wild-herbs#0 | node | 16,18 | rich | gives core/herb; core/base-kit:props/herb_plant | content/core/resources/wild-herbs.json |
+| core/wild-herbs#1 | node | 15,16 | rich | gives core/herb; core/base-kit:props/herb_plant | content/core/resources/wild-herbs.json |
+| core/wild-herbs#2 | node | 19,16 | rich | gives core/herb; core/base-kit:props/herb_plant | content/core/resources/wild-herbs.json |
 | ceosisrael/glade-figs:empty | node stage | 3 nodes | rich | ceosisrael/kit:props/fig_bush_empty | content/extensions/ceosisrael/resources/glade-figs.json |
 | core/bell-bushes:empty | node stage | 2 nodes | rich | core/base-kit:props/bush_empty | content/core/resources/bell-bushes.json |
 | core/berry-bushes:empty | node stage | 4 nodes | rich | core/base-kit:props/bush_empty | content/core/resources/berry-bushes.json |

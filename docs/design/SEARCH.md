@@ -36,6 +36,8 @@ Buildings have no insides yet; the first inside is Maru's house, after the sleep
 
 This section is the plan only; nothing of it is built in the first slice.
 
+**Built for Maru's room (public #1521, PR 2b):** a desk hangs on his home (`place: { home: "core/elder" }`, table `core/maru-desk`), searched from inside the room by facing it and pressing A; the wall map beside it is no searchable but a line of his own (`npc.home.note`) that points at the arch (rule 8). Both are drawn only where the character's content has them.
+
 ## 5. Easter eggs and rare gifts
 
 An easter egg is a rare row on an outdoor table: a curiosity with a value and a line of description that makes a player smile. A rare gift is a rare row whose item is worth more than the day's work around it. Both need their own items and art, so they come with a content wave; the first slice uses items that already exist.
