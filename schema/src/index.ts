@@ -407,6 +407,14 @@ export const ResourceBody = Type.Object(
     respawn_ms: Ms('Time before the same plant gives again. Waiting is never paid.'),
     count: Int(1, 12, 'How many of these nodes the slot holds.'),
     sprite: SpriteRef,
+    sprite_more: Type.Optional(
+      Type.Array(SpriteRef, {
+        minItems: 1,
+        maxItems: 7,
+        description:
+          'More drawings of the same node, beside `sprite`, which stays the first of them. Each place wears one, picked by its tile and kept away from its copies; the same for every player. Only the picture changes: on the painted land it takes the size and the recolour of `sprite`, in the 3D game its model. Left out: every place wears `sprite`.',
+      }),
+    ),
     sprite_empty: Type.Optional(SpriteRef),
     growth: Type.Optional(
       Type.Array(SpriteRef, {
@@ -2954,6 +2962,24 @@ export const MapBody = Type.Object(
           maxItems: 50,
           description:
             'Fire props that left the map (DECISIONS.md, 2026-12-20): a logged `feed` on one of these ids is played again as it was, with the same wood spent and the same burn, so an opening or an account that fed it still replays. A live `feed` on it is refused (there is no fire there), and a retired id is never given to a new prop.',
+        },
+      ),
+    ),
+    moved_nodes: Type.Optional(
+      Type.Array(
+        Type.Object(
+          {
+            id: Type.String({ minLength: 1, maxLength: 160, description: 'The node: a laid one, e.g. "core/berry-bushes#0", or one a reaction makes appear.' }),
+            x: Int(0, 1023),
+            y: Int(0, 1023),
+            last_content: Type.String({ minLength: 1, maxLength: 40, description: 'The last release whose map had the node on this tile, e.g. "0.1.22". Display only: the kernel never reads it.' }),
+          },
+          { additionalProperties: false },
+        ),
+        {
+          maxItems: 400,
+          description:
+            'Tiles a node to gather stood on before it moved (DECISIONS.md, 2026-12-22): a logged `gather` beside one of them is played again as it was, so an opening or an account that gathered there still replays. A live `gather` there is refused as too far away. A node that moves twice has a row for each tile.',
         },
       ),
     ),

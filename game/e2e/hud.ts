@@ -3,7 +3,8 @@
  * story box never has a toast on top of it, and its toasts go up two at a time and none
  * dropped; a bad line goes up ahead of a pickup's calm lines; every toast goes up clear of the
  * player and of the action prompt. It also checks that health and the quest tracker appear on cue,
- * and that on the phone the chips sit on one line in the top band.
+ * and that on the phone the chips sit on one line in the top band. Last, the level window: with the longest
+ * texts its rows can hold, a small laptop shows the whole of it with no scroll, and the phone scrolls less than in one column.
  * Every check waits on a condition, never on a fixed time.
  */
 import { createReadStream, existsSync, mkdirSync, statSync } from 'node:fs';
@@ -284,6 +285,7 @@ async function run(page: Page, url: string, phone: boolean): Promise<void> {
   if (after.overBox > 0) throw new Error(`${after.overBox} pickup toasts stood on a box`);
 
   if (phone) await headerlessWindowsClose(page);
+  await levelWindowFits(page, phone);
   if (page.errors.length > 0) throw new Error(`page errors:\n${page.errors.join('\n')}`);
 }
 
@@ -317,6 +319,95 @@ async function headerlessWindowsClose(page: Page): Promise<void> {
     await page.tap('.window-menu .btn.close', 'Close');
     await page.waitFor(`document.querySelectorAll('.panel-layer').length === 0`, `the ${window} window to close on a tap of its Close`, 10_000);
     if (window === 'Gear') await page.eval(`__game.ui.handle('bag')`);
+  }
+}
+
+/** The laptops whose first level window hid its sixth row and its button below the fold. */
+const LAPTOPS: [number, number][] = [[1366, 768], [1280, 800]];
+
+/** The level window as it stands, scrolled to its top. */
+interface LevelLook {
+  /** how far its body must scroll before each row shows whole, in the order of the rows, then the button that closes it */
+  rows: number[];
+  button: number;
+  /** the closing button's bottom edge and the window's height, in CSS px */
+  bottom: number;
+  view: number;
+  /** the smallest text of the window, and the smallest side of a row or a button */
+  text: number;
+  tap: number;
+  /** rows and texts cut or wider than their box */
+  cut: string[];
+}
+
+const LEVEL_LOOK = `(() => {
+  const body = document.querySelector('.levelup-body');
+  body.scrollTop = 0;
+  const fold = Math.min(body.getBoundingClientRect().bottom, innerHeight);
+  const below = (el) => Math.max(0, Math.round(el.getBoundingClientRect().bottom - fold));
+  const rows = [...body.querySelectorAll('.choice')];
+  const close = body.querySelector('.levelup-actions button');
+  const texts = [...body.querySelectorAll('*')].filter((el) => [...el.childNodes].some((n) => n.nodeType === 3 && n.textContent.trim()));
+  const boxes = [...rows, close, ...body.querySelectorAll('.choice-plus')].map((el) => el.getBoundingClientRect());
+  return {
+    rows: rows.map(below),
+    button: below(close),
+    bottom: Math.round(close.getBoundingClientRect().bottom),
+    view: innerHeight,
+    text: Math.min(...texts.map((el) => parseFloat(getComputedStyle(el).fontSize))),
+    tap: Math.min(...boxes.flatMap((r) => [r.width, r.height])),
+    cut: [body, ...rows, ...rows.flatMap((r) => [...r.children])].filter((el) => el.scrollWidth > el.clientWidth + 1 && getComputedStyle(el).display !== 'inline').map((el) => el.className + ': ' + el.textContent.slice(0, 40)),
+  };
+})()`;
+
+/** The window as it was in one column, to compare a phone against. */
+const ONE_COLUMN = '.panel.levelup { width: min(100%, 460px) !important; } .levelup-body .choices { grid: none !important; }';
+
+/**
+ * The first choice the game offers shows whole: at each laptop size the button that closes the level window ends inside
+ * the view with nothing scrolled, in the state that gives the six rows their longest texts (Luck held by the level's cap,
+ * Spirit with its note, and points left to place). On the phone no row or button needs more scrolling than it does in
+ * one column, and each that needs any there needs less.
+ */
+async function levelWindowFits(page: Page, phone: boolean): Promise<void> {
+  await page.eval(`(() => {
+    const { session: s, bundle: b, ui } = __game;
+    ui.closeAll();
+    const prof = Object.keys(b.professions).sort((x, y) => b.professions[y].name.length - b.professions[x].name.length)[0];
+    s.state.player.xp[prof] = b.professions[prof].xp_levels[3] * 1000;
+    s.state.player.attrs.luck = 9;
+    void ui.afterEvents([{ e: 'level', profession: prof, level: 4 }]);
+  })()`);
+  await page.tap('.levelup-notice:not([hidden])');
+  await page.waitFor(`document.querySelectorAll('.levelup .choice').length === 6 && document.querySelectorAll('.levelup .choice-note').length === 2`, 'the level window with both its notes');
+  const look = async (): Promise<LevelLook> => {
+    const l = await page.eval<LevelLook>(LEVEL_LOOK);
+    if (l.text < 16 || l.tap < 44) throw new Error(`the level window has a text of ${l.text} px and a tap of ${l.tap} px`);
+    if (l.cut.length > 0) throw new Error(`the level window cuts ${l.cut.join('; ')}`);
+    return l;
+  };
+
+  if (phone) {
+    const two = await look();
+    await page.screenshot(join(OUT, 'level-window-phone.png'));
+    await page.eval(`(() => { const el = document.createElement('style'); el.id = 'one-column'; el.textContent = ${JSON.stringify(ONE_COLUMN)}; document.head.append(el); })()`);
+    const one = await look();
+    await page.eval(`document.getElementById('one-column').remove()`);
+    console.log(`the level window on the phone, scroll to each row and the button: ${[...two.rows, two.button].join(', ')} px, in one column ${[...one.rows, one.button].join(', ')} px`);
+    const was = [...one.rows, one.button];
+    const worse = [...two.rows, two.button].flatMap((px, i) => (px < was[i]! || (px === 0 && was[i] === 0) ? [] : [`${i < 6 ? `row ${i + 1}` : 'the button'}: ${px} px, was ${was[i]}`]));
+    if (worse.length > 0) throw new Error(`the level window on the phone does not scroll less: ${worse.join('; ')}`);
+  } else {
+    const hidden: string[] = [];
+    for (const [width, height] of LAPTOPS) {
+      await page.send('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: 1, mobile: false });
+      await page.waitFor(`innerWidth === ${width} && innerHeight === ${height}`, `the page at ${width} x ${height}`);
+      const l = await look();
+      console.log(`the level window at ${width} x ${height}: its button ends at ${l.bottom} of ${l.view} px, ${l.button} px below the fold`);
+      await page.screenshot(join(OUT, `level-window-${width}x${height}.png`));
+      if (l.button > 0 || l.bottom > l.view || l.rows.some((px) => px > 0)) hidden.push(`${width} x ${height}: the button ends at ${l.bottom} px, ${l.button} px below the fold, the rows ${l.rows.join(', ')}`);
+    }
+    if (hidden.length > 0) throw new Error(`the level window does not fit: ${hidden.join('; ')}`);
   }
 }
 
