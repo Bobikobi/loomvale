@@ -214,7 +214,7 @@ describe('the people still drawn at 16 px, on a painted land', () => {
 });
 
 describe('the town people who play sheets of their own (townsfolk lane, public #1523)', () => {
-  test('every sheet of Maru follows one factor: he stands as tall as the elder still did (Pell\'s sheets wait in the drafts store: he stands in his shop)', () => {
+  test('every sheet of Maru follows one factor: he stands as tall as the elder still did (the others of the four are held to their own table rows)', () => {
     for (const sheet of ['idle_front', 'idle_left', 'idle_back', 'shift_front', 'sky_front']) expect(factorOf(`core/base-kit:chars/maru_${sheet}`)).toBe(factorOf('core/base-kit:chars/maru_idle_front'));
     expect(factorOf('core/base-kit:chars/maru_idle_front') * 65).toBeCloseTo(CAST_OBJECT_ART_H['chars/elder']!, 1);
     expect(densityFor(factorOf('core/base-kit:chars/maru_idle_front'))).toBeCloseTo(4 / factorOf('core/base-kit:chars/maru_idle_front'), 12);
@@ -223,6 +223,7 @@ describe('the town people who play sheets of their own (townsfolk lane, public #
     expect(isFigurePath('chars/maru_idle_front')).toBe(true);
     expect(isBodyPath('chars/maru_idle_front')).toBe(false);
     expect(isFigurePath('chars/maru_sky_front')).toBe(true);
-    expect(isFigurePath('chars/pell_sash_front')).toBe(false);
+    for (const who of ['pell', 'wenna', 'ketil']) expect(isFigurePath(`chars/${who}_walk_left`), who).toBe(true);
+    expect(isBodyPath('chars/pell_walk_left')).toBe(false);
   });
 });
