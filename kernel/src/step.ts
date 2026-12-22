@@ -1474,14 +1474,6 @@ export function questShut(q: { shut_until?: string }): boolean {
   return q.shut_until !== undefined;
 }
 
-/**
- * A node with `opens_after` waits for the quest offered to this character, one per wake pocket: another
- * start strikes it as ever.
- */
-export function nodeLocked(bundle: Bundle, state: State, node: { opens_after?: { quest: string; line?: string }[] }): boolean {
-  return nodeWait(bundle, state, node) !== undefined;
-}
-
 /** The refusal's line when a node still waits for a quest this character was offered: its own, or a plain default. */
 export function nodeWait(bundle: Bundle, state: State, node: { opens_after?: { quest: string; line?: string }[] }): string | undefined {
   for (const w of node.opens_after ?? []) {
