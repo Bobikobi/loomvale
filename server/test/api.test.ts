@@ -1219,6 +1219,12 @@ describe('a night in a bed over /action (public #1521, PR 3a)', () => {
     expect(again.tick).toBe(at(29));
     expect(again.busy).toBe(false);
 
+    // a page that never heard the answer reads the state again and wakes at the same dawn
+    const deaf = await RemoteSession.join(valley, wire, null);
+    deaf.tick = at(21);
+    await deaf.resumeFromServer();
+    expect(deaf.tick).toBe(at(29));
+
     // with no wall time spent, the server accepts an action at that dawn, and its own clock is there after it
     const next = await again.act({ t: 'sort' });
     expect(next.ok, next.ok ? '' : next.error).toBe(true);

@@ -208,8 +208,11 @@ export class RoomScene extends Phaser.Scene {
     if (RICH.light) this.cameras.main.fadeIn(260, 27, 26, 46);
     // the first way down says what the cellar is, in the character's voice
     if (this.cellar && !CELLAR_TOLD.has(this.npcId)) {
-      CELLAR_TOLD.add(this.npcId);
-      this.time.delayedCall(450, () => app.ui.note(CELLAR_LINE, npc.name));
+      this.time.delayedCall(450, () => {
+        // told once it is on the screen: a player who turns back on the stairs before that hears it the next time
+        CELLAR_TOLD.add(this.npcId);
+        app.ui.note(CELLAR_LINE, npc.name);
+      });
     }
     this.ready = true;
   }
