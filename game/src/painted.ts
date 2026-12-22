@@ -69,7 +69,7 @@ import { FootShade, Kept } from './painted-foot-shade';
 import { dawnOf, litAt, lightRowsOf, shadeTint, shearOf, worldOf } from './painted-table';
 export { litAt, lightRowsOf };
 import { GLASS, HOUSE_NIGHT, houseHash, nightAt, paintedFogDepth, paintedLamps, poolAt, type Lamp } from './light';
-import { edgeTintsFromHour, nightEdge } from './painted-sun-edge';
+import { edgeTint } from './painted-sun-edge';
 import { fadeBase, isStone, rootBand, seatsOnStone } from './tree-seat-core';
 import haloData from './painted-halo.json';
 import { FALLOFF, sunAt, sunTableOf, type Sun } from './cast';
@@ -5316,9 +5316,8 @@ export class PaintedMount {
   }
 
   /**
-   * The figure's edge: one art pixel all round, in the ground's own colour pushed away in lightness, so the figure stands off the ground on any land
-   * (dark ground gets a lifted rim, light ground a dark line). The ground under the feet is read from the painting's own ground plate. The edge is the
-   * figure's frame drawn eight times, flat, behind it; it never touches the sprite's pixels and it is never lit by the engine.
+   * The figure's edge: one art pixel all round, a dark line in the ground's own colour (painted-sun-edge.ts), so the figure stands off the ground on any land.
+   * The ground under the feet is read from the painting's own ground plate. The edge is the figure's frame drawn eight times, flat, behind it; it never touches the sprite's pixels and it is never lit by the engine.
    */
   private stepEdge(): void {
     this.stepFolkEdge();
@@ -5345,20 +5344,20 @@ export class PaintedMount {
     this.layEdge(p, this.edge, this.edgeNow(this.edgeRgb));
   }
 
-  /** The eight tints of an edge over this ground now: the hour's by day, the dark outline in the night's light after dark. */
-  private edgeNow(ground: [number, number, number]): number[] {
-    return nightEdge(edgeTintsFromHour(this.lit, ground, null), ground, this.groundLight(), nightAt(Math.floor(this.minuteNow())));
+  /** The tint of an edge over this ground now: the dark line, in the night's light after dark. */
+  private edgeNow(ground: [number, number, number]): number {
+    return edgeTint(ground, this.groundLight(), nightAt(Math.floor(this.minuteNow())));
   }
 
-  /** The eight copies of `p` one art pixel out, each in its tint (the figure's edge, and the town people's). */
-  private layEdge(p: Phaser.GameObjects.Image | Phaser.GameObjects.Sprite, copies: readonly (Phaser.GameObjects.Image | Phaser.GameObjects.Sprite)[], tints: readonly number[]): void {
+  /** The eight copies of `p` one art pixel out, in one tint (the figure's edge, and the town people's). */
+  private layEdge(p: Phaser.GameObjects.Image | Phaser.GameObjects.Sprite, copies: readonly (Phaser.GameObjects.Image | Phaser.GameObjects.Sprite)[], tint: number): void {
     const d = 0.25;
     const offs: [number, number][] = [[-d, 0], [d, 0], [0, -d], [0, d], [-d, -d], [d, -d], [-d, d], [d, d]];
     copies.forEach((e, i) => {
       const [ox, oy] = offs[i]!;
       if (e.texture.key !== p.texture.key || e.frame.name !== p.frame.name) e.setTexture(p.texture.key, p.frame.name);
       e.setOrigin(p.originX, p.originY).setScale(p.scaleX, p.scaleY).setFlipX(p.flipX).setPosition(p.x + ox, p.y + oy);
-      e.setDepth(p.depth - 0.5).setVisible(p.visible).setTint(tints[i]!);
+      e.setDepth(p.depth - 0.5).setVisible(p.visible).setTint(tint);
     });
   }
 

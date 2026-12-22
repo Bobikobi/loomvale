@@ -7481,6 +7481,12 @@ The quest-designer, the story-keeper and the player eye had no word for "I could
 **Chosen:** the draft's gate reports as "Draft - check, test and build (not played)". The required name first appears on a head from a full run, so the light green can never land, not even in the moment after the draft is lifted.
 **Not chosen:** the same name with a red or neutral result: every draft would look broken, and GitHub counts neutral and skipped as passed. The type `labeled` in ci.yml: every label would cancel and restart the run.
 **Retry when:** runs still wait with no draft among them: then fewer or shorter browser groups. Model: claude-opus-5-6. Link: docs/team/PLATFORM.md 9.2.
+## 2026-12-22 ✅ The figure's edge is the dark line by day on dark ground too: the switch to a pale rim at a lightness of 0.3 is gone
+- **Tried:** a pale rim where the ground under her feet read under 0.3 (#1033). Walking past tile 16,10 the line jumped to white for a few steps.
+- **Result:** of 799 tiles a body can stand on 103 were pale, and 149 of 1339 neighbour pairs switched; now none. The largest step between neighbours falls from 0.61 to 0.12 in lightness.
+- **Cost:** on the darkest tile (12,20, ground 0.18) the line stands 0.14 off the ground, the pale rim stood 0.45. A lighter dark there is OPEN, for the look lead.
+- **Why:** the owner's pick of 07.12 shows a dark line at noon (the manager's ruling, 22.12). The townspeople wear the same edge, so theirs changes too.
+- **Retry when:** the look lead or the owner finds her lost on dark ground. Model: Claude Opus 5.6. PR #1690.
 ## 2026-12-22 ✅ A swimmer keeps to the water the painting draws, not to the map's water tiles (public #1660)
 
 **Seen:** a trout half over the sand. The map calls a river tile water from bank to bank; the painted river is about one tile wide north of the lake.
