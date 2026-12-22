@@ -80,7 +80,7 @@ import { shutTiles } from '../painted-wild';
 import { herSuns } from '../her-shadow';
 import { PAINTED_LIGHT_KINDS, type PaintedLightKind, twinLift } from '../light';
 import { BodyTwins } from '../body-twins';
-import { HOLE, NIGHT_LAYERS, LIGHT_POOL, READ, heldLight, poolAt, houseWindowLights, lampLights, windowLights, type Lamp, SHAFT, bankAt, cloudAt, dappleAt, frameAlpha, frameAt, nightAt, shadeAt, shaftAt, tableOf } from '../light';
+import { HOLE, NIGHT_LAYERS, LIGHT_POOL, READ, heldLight, poolAt, poolHour, houseWindowLights, lampLights, windowLights, type Lamp, SHAFT, bankAt, cloudAt, dappleAt, frameAlpha, frameAt, nightAt, shadeAt, shaftAt, tableOf } from '../light';
 import { LightLayer, litWindow, type Light } from '../light-layer';
 import { frameShown, removed, turnSetting } from '../hold-levers';
 import { Flame, Sway, installMotion } from '../motion';
@@ -3603,7 +3603,7 @@ export class WorldScene extends Phaser.Scene {
     this.dimInCover(s);
     this.stillReports.frame(this.b, s, this.hazards, !this.body.moving && !this.falling, app.ui.blocking);
     this.playSong(s);
-    // her sheet's map is asked for every frame, the pool made or not: the day's sun reads it too (normal-maps.ts), and by day no lantern has made a pool
+    // her sheet's map is asked for every frame, the pool made or not: the day's sun reads it too (normal-maps.ts), and the day has none until its first dusk
     this.askNormals();
     this.placeLantern(s);
     this.flamesOverPool();
@@ -5242,22 +5242,28 @@ export class WorldScene extends Phaser.Scene {
     this.lanternFor = lanternNight(this.b, s.state, s.pos, s.tick);
     // her torch sheets are drawn ahead, a few steps a frame, so none is made in the frame it first shows (held-torch.ts torchAhead)
     if (this.torchHeld) torchAhead(this.textures, this.b.sprites, (this.normals ??= new NormalMaps(this.textures, this.b.sprites)), String(s.state.player.race).split('/').pop()!);
-    if (app.painted) {
-      this.pool ??= new PaintedPool(this, DEPTH.glow);
-      this.pool.noContact = app.painted.hold.has('nocontact');
-      this.pool.oldBox = app.painted.hold.has('oldbox');
-      this.pool.oldContact = app.painted.hold.has('oldcontact');
-      this.pool.noHerShade = app.painted.hold.has('noherpool');
-      this.pool.noPieceShade = app.painted.hold.has('nopiecepool');
-      this.pool.noRim = app.painted.hold.has('norim');
-      this.pool.noGlass = app.painted.hold.has('noglass');
-      this.pool.gpuBodyOn = app.painted.hold.has('gpubody');
-      this.pool.gpuCheckAll = app.painted.hold.has('gpucheck');
-      this.pool.artMap = app.painted.hold.has('poolart');
-      this.pool.noPasses = removed(app.painted.hold, 'poolPasses');
-      this.pool.wholeMap = app.painted.hold.has('wholelights');
-    }
-    else this.lantern ??= this.add.image(0, 0, 'fx-glow').setBlendMode(Phaser.BlendModes.ADD).setDepth(DEPTH.glow).setScale(2);
+    if (!app.painted) this.lantern ??= this.add.image(0, 0, 'fx-glow').setBlendMode(Phaser.BlendModes.ADD).setDepth(DEPTH.glow).setScale(2);
+  }
+
+  /**
+   * The night's pools of a painted land, made once: when the night is down or the first of its lights has its hour (light.ts poolHour), so a lamp, a window and a fire light the
+   * ground whether her lantern was ever lit or not. Until 22.12 only `lightLantern` made them, and a night spent in town had none.
+   */
+  private makePools(hold: ReadonlySet<string>, minute: number): void {
+    if (this.pool || (this.night <= 0 && !poolHour(minute))) return;
+    const pool = (this.pool = new PaintedPool(this, DEPTH.glow));
+    pool.noContact = hold.has('nocontact');
+    pool.oldBox = hold.has('oldbox');
+    pool.oldContact = hold.has('oldcontact');
+    pool.noHerShade = hold.has('noherpool');
+    pool.noPieceShade = hold.has('nopiecepool');
+    pool.noRim = hold.has('norim');
+    pool.noGlass = hold.has('noglass');
+    pool.gpuBodyOn = hold.has('gpubody');
+    pool.gpuCheckAll = hold.has('gpucheck');
+    pool.artMap = hold.has('poolart');
+    pool.noPasses = removed(hold, 'poolPasses');
+    pool.wholeMap = hold.has('wholelights');
   }
 
   /** A lamp, painted or a lantern post: on a painted land its pool is the night pool's and the light layer adds its head's glow alone; elsewhere the layer draws both. */
@@ -5291,7 +5297,7 @@ export class WorldScene extends Phaser.Scene {
 
   /**
    * Asks for the maps of the sheets she, the animals, the kit's pieces and the town's people show (the first ask of a sheet fetches it, normal-maps.ts) and gives hers once it has come. Called every frame from
-   * update, not only from the night's pool: the day's sun reads the same maps, and a day with no lantern lit has no pool (review of #1213).
+   * update, not only from the night's pool: the day's sun reads the same maps, and a day has no pool until its first dusk (makePools; review of #1213).
    */
   private askNormals(): SheetMaps | undefined {
     const n = (this.normals ??= new NormalMaps(this.textures, this.b.sprites));
@@ -5671,6 +5677,7 @@ export class WorldScene extends Phaser.Scene {
 
   private placeLantern(s: GameSession): void {
     const painted = app.painted;
+    if (painted) this.makePools(painted.hold, minuteOfDay(this.b, s.tick));
     if (!this.lantern && !this.pool) return;
     const lit = !this.falling && this.lanternFor !== undefined && lanternNight(this.b, s.state, s.pos, s.tick) === this.lanternFor;
     this.lantern?.setVisible(lit);
