@@ -531,7 +531,7 @@ export class WorldScene extends Phaser.Scene {
   private readonly lamps: Lamp[] = [];
   /** the kit's lamp posts (a prop whose picture draws a lamp): at night they take the hour as a fire's ring does, their glass lit by its mask (refreshFires, fireCasts) */
   private readonly lampPosts: (Phaser.GameObjects.Image | Phaser.GameObjects.Sprite)[] = [];
-  /** the stone fire bowls whose fire burns (bowl-flames.ts), with motion on */
+  /** the stone fire bowls, whose fire burns while motion is on (bowl-flames.ts) */
   private readonly bowls: BurningBowl[] = [];
   /** the lit windows of a painted land: their pools are the night pool's (windowLights) */
   private readonly windows: Lamp[] = [];
@@ -1688,7 +1688,7 @@ export class WorldScene extends Phaser.Scene {
         const lamps = lampsOf(p.sprite);
         for (const lamp of lamps) this.addLamp(lampPoint(lamp, this.b.sprites[p.sprite]!, cx, bottom, img.flipX));
         if (lamps.length > 0) this.lampPosts.push(img);
-        const bowl = RICH.motion ? burnBowl(img, () => this.effects.make('campfire', img.x, img.y, img.depth), hash(p.x, p.y)) : undefined;
+        const bowl = burnBowl(img, () => this.effects.make('campfire', img.x, img.y, img.depth), hash(p.x, p.y), RICH.motion);
         if (bowl) this.bowls.push(bowl);
         // the buildings the player uses light their windows (STYLE 5): a house with a shop's sign at its wall
         if (this.light && name === 'house_small' && this.shopAt(p)) this.lightWindow(img, bottom);
@@ -4032,7 +4032,7 @@ export class WorldScene extends Phaser.Scene {
       if (f.logs) this.effects.loop(f.logs, 'campfire', time, f.phase * 1000);
       for (const band of f.bands ?? []) this.effects.loop(band, 'campfire', time, f.phase * 1000);
     }
-    for (const b of this.bowls) if (this.fireInView(b.flame.x, b.flame.y, T * 2)) stepBowl(b, time);
+    for (const b of this.bowls) if (this.fireInView(b.flame.x, b.flame.y, T * 2)) stepBowl(b, time, RICH.motion);
     for (const d of this.drifting) d.update(time);
     if (RICH.motion && !app.painted?.hold.has('wind')) this.maskSway.update(time, this.cameras.main.worldView, this.windNow());
     if (!this.signBoards.empty) {

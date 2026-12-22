@@ -1,4 +1,3 @@
-import { readFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import map from '../../content/core/map.json';
@@ -47,7 +46,7 @@ const lit = (flipX = false, seed = 5) => {
   const tex = texture(C, { __BASE: [0, 0, 64, 192] });
   const post = sprite(tex, 100, 200, 0.25, flipX);
   const flames = sheet();
-  const b = burnBowl(post as never, () => sprite(flames, 0, 0, 1) as never, seed)!;
+  const b = burnBowl(post as never, () => sprite(flames, 0, 0, 1) as never, seed, true)!;
   return { tex, post, flames, b, flame: b.flame as unknown as ReturnType<typeof sprite> };
 };
 
@@ -92,30 +91,44 @@ describe('the fire in a stone fire bowl', () => {
     expect(tex.get().cutHeight).toBe(192);
     expect(flames.firstFrame).toBe('__BASE');
     // the land built again on the same textures
-    expect(() => burnBowl(sprite(tex, 0, 0, 0.25) as never, () => sprite(flames, 0, 0, 1) as never, 1)).not.toThrow();
+    expect(() => burnBowl(sprite(tex, 0, 0, 0.25) as never, () => sprite(flames, 0, 0, 1) as never, 1, true)).not.toThrow();
   });
 
   it('goes forward through the whole loop, two bowls apart, and is hidden with its post', () => {
     const { b, flame, post } = lit();
-    const seen = Array.from({ length: EFFECTS.campfire.frames }, (_, i) => (stepBowl(b, i * EFFECTS.campfire.ms), flame.frame.name));
+    const seen = Array.from({ length: EFFECTS.campfire.frames }, (_, i) => (stepBowl(b, i * EFFECTS.campfire.ms, true), flame.frame.name));
     expect(new Set(seen).size).toBe(EFFECTS.campfire.frames);
     expect(lit(false, 400).b.phase).not.toBe(b.phase);
     post.setVisible(false);
-    stepBowl(b, 0);
+    stepBowl(b, 0, true);
     expect(flame.visible).toBe(false);
   });
 
   it('leaves every other piece, and a bowl without the loop\'s sheet, as it is drawn', () => {
     const tex = texture('core/base-kit:props/lantern_post', { __BASE: [0, 0, 64, 192] });
-    expect(burnBowl(sprite(tex, 0, 0, 1) as never, () => { throw new Error('asked'); }, 1)).toBeUndefined();
+    expect(burnBowl(sprite(tex, 0, 0, 1) as never, () => { throw new Error('asked'); }, 1, true)).toBeUndefined();
     const bowl = sprite(texture(C, { __BASE: [0, 0, 64, 192] }), 0, 0, 1);
-    expect(burnBowl(bowl as never, () => undefined, 1)).toBeUndefined();
+    expect(burnBowl(bowl as never, () => undefined, 1, true)).toBeUndefined();
     expect(bowl.frame.cutHeight).toBe(192);
   });
 
-  it('is never a body or a cover of the night pool: a loop there drew the whole pool again on every frame (#1307)', () => {
-    const world = readFileSync(resolve(__dirname, '../src/scenes/world.ts'), 'utf8');
-    expect(world).toContain('o.texture.key === EFFECTS.campfire.texture');
-    expect(world).not.toMatch(/lampPosts\.push\(bowl/);
+  it('gives the whole picture back when motion is turned off in play, and burns again when it is on', () => {
+    const { b, flame, post } = lit();
+    stepBowl(b, 100, false);
+    expect(flame.visible).toBe(false);
+    expect(post.frame.cutHeight).toBe(192);
+    stepBowl(b, 200, true);
+    expect(flame.visible).toBe(true);
+    expect(post.frame.cutHeight).toBe(192 - 75);
+  });
+
+  it('never changes the post while it burns, and wears the sheet the night pool passes over: a body or a cover that beats draws the whole pool again on every frame (#1307)', () => {
+    const { b, flame, post } = lit();
+    const still = post.frame;
+    for (let t = 0; t < 2000; t += 16) {
+      stepBowl(b, t, true);
+      expect(post.frame).toBe(still);
+    }
+    expect(flame.texture.key).toBe(EFFECTS.campfire.texture);
   });
 });

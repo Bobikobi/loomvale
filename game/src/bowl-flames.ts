@@ -38,15 +38,13 @@ function addWindow(tex: Phaser.Textures.Texture, name: string, of: Phaser.Textur
 }
 
 /** Lights the bowl of `post` when its picture is a fire bowl; undefined for any other piece, or while the loop's sheet is not there. `make` gives the loop's sprite (effect-layer.ts). */
-export function burnBowl(post: Phaser.GameObjects.Image, make: () => Phaser.GameObjects.Sprite | undefined, seed: number): BurningBowl | undefined {
+export function burnBowl(post: Phaser.GameObjects.Image, make: () => Phaser.GameObjects.Sprite | undefined, seed: number, motion: boolean): BurningBowl | undefined {
   const at = BOWL_FLAMES[post.texture.key];
   const flame = at && make();
   if (!at || !flame) return undefined;
   const whole = post.texture.get('__BASE');
   addWindow(post.texture, BARE, whole, at.rim, whole.cutHeight - at.rim);
   for (let n = 0; n < EFFECTS.campfire.frames; n++) addWindow(flame.texture, flameFrame(n), flame.texture.get(n), 0, CAMPFIRE_SPLIT.row);
-  // the post stands by its foot, so the shorter frame moves nothing
-  post.setFrame(BARE);
   const side = (at.mid - whole.cutWidth / 2) * post.scaleX;
   flame
     .setFrame(flameFrame(0))
@@ -55,12 +53,18 @@ export function burnBowl(post: Phaser.GameObjects.Image, make: () => Phaser.Game
     .setScale(post.scaleX, post.scaleY)
     .setPosition(post.x + (post.flipX ? -side : side), post.y - (whole.cutHeight - at.foot) * post.scaleY)
     .setDepth(post.depth + 0.01);
-  return { post, flame, phase: seed % (EFFECTS.campfire.frames * EFFECTS.campfire.ms) };
+  const bowl = { post, flame, phase: seed % (EFFECTS.campfire.frames * EFFECTS.campfire.ms) };
+  stepBowl(bowl, 0, motion);
+  return bowl;
 }
 
-/** The loop's frame at the scene clock `now`, shown while its post is. */
-export function stepBowl(b: BurningBowl, now: number): void {
-  if (b.flame.visible !== b.post.visible) b.flame.setVisible(b.post.visible);
+/** The loop's frame at the scene clock `now`, shown while its post is and motion is on (a player may turn it off as they play): else the post shows its whole picture. The post stands by its foot, so the shorter frame moves nothing. */
+export function stepBowl(b: BurningBowl, now: number, motion: boolean): void {
+  const shown = motion && b.post.visible;
+  if (b.flame.visible !== shown) b.flame.setVisible(shown);
+  const frame = motion ? BARE : '__BASE';
+  if (b.post.frame.name !== frame) b.post.setFrame(frame);
+  if (!shown) return;
   const name = flameFrame(frameAt(EFFECTS.campfire, now + b.phase) ?? 0);
   if (b.flame.frame.name !== name) b.flame.setFrame(name);
 }
