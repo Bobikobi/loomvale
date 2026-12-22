@@ -5,8 +5,8 @@
  * is the mean CIE76 distance between the two grids' Lab values. It is `grade-fit.ts`'s own measure (blurred Lab distance to the target) taken on the
  * grid. The target and its grid stay local. The ledger records the scalar score and fitted recipe for recompute in CI.
  *
- * The blurred distance cannot see a washed-out or soft frame (the 29.11 day and sunset passed it at 10.64 and 12.52 while the owner called them
- * "needs work"), so the score adds seven terms measured on the full-resolution frame against its target (`tools/grade-fit/look_numbers.py`, which
+ * The blurred distance cannot see a washed-out or soft frame (the 29.11 day and sunset passed it at 10.64 and 12.52 while both were
+ * refused), so the score adds seven terms measured on the full-resolution frame against its target (`tools/grade-fit/look_numbers.py`, which
  * stores them on the ledger row as numbers only). Each term is a ratio frame / target; it costs nothing inside the grade lane's own bar (within
  * 10% of the target, `TERM_BAND`) and one point for each percentage point outside it. A row with no term numbers is scored on the distance alone.
  *

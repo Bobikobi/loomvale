@@ -71,6 +71,8 @@ describe("the valley's painted lamp 7 is the town lantern", () => {
 
   test('the painted land draws no kit post for it: the picture holds it', () => {
     expect(paintsProp(rests, 'core/town-lantern')).toBe(true);
+    // the stonework of the old shaft at the ruins: the kit's heap of rubble lay over it
+    expect(paintsProp(rests, 'core/knight')).toBe(true);
     expect(paintsProp(rests, 'core/marked-stone')).toBe(false);
     expect(paintsProp(rests, undefined)).toBe(false);
     expect(paintsProp(undefined, 'core/town-lantern')).toBe(false);
