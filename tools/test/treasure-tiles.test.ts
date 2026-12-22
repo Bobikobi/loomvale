@@ -48,6 +48,8 @@ describe('the tiles a slot names', () => {
     const b = runCheck().assembled.bundle!;
     expect([0, 1, 2].map((i) => b.instances[`core/forest-mushrooms#${i}`])).toEqual([[18, 24], [19, 27], [17, 27]].map(([x, y]) => ({ source: 'core/forest-mushrooms', kind: 'resource', x, y })));
     expect(said(good, (slot) => slot('core/forest-mushrooms').tiles!.pop())).toEqual([expect.stringContaining('names 1 tiles for the 2 spots of core/forest-mushrooms')]);
+    // two of one kind on one tile: a scattered patch sent to the tile the slot's second one stands on
+    expect(said(good, (slot) => Object.assign(slot('core/lone-mushrooms-0'), { x: 19, tiles: [{ x: 19, y: 27 }] }))).toEqual(Array(2).fill(expect.stringContaining('19,27 already holds core/forest-mushrooms#')));
     // a slot that takes one scattered mushroom patch
     expect(said(good, (slot) => Object.assign(slot('core/lone-mushrooms-0'), { tiles: [{ x: 17, y: 27 }] }))).toEqual([]);
   });

@@ -1060,9 +1060,12 @@ function checkMap(b: Bundle, origin: Record<string, string>, issues: Issue[]): v
       const where = `${at}.${i}`;
       if (!inRect(p.x, p.y, slot)) err(where, `the tile ${p.x},${p.y} lies outside the slot "${slot.id}"`);
       else if (shut[p.y * m.width + p.x] || tagAt(m, p.x, p.y) === 'path') err(where, `the tile ${p.x},${p.y} is a path or shut ground: a spot lies on open ground beside the road`);
-      if (slot.tiles!.findIndex((o) => o.x === p.x && o.y === p.y) < i) err(where, `the tile ${p.x},${p.y} is named twice`);
-      const other = Object.entries(b.instances).find(([, o]) => o.source !== t.id && o.x === p.x && o.y === p.y);
-      if (other) err(where, `the tile ${p.x},${p.y} already holds ${other[0]}`);
+      const twice = slot.tiles!.findIndex((o) => o.x === p.x && o.y === p.y) < i;
+      if (twice) err(where, `the tile ${p.x},${p.y} is named twice`);
+      // the slot puts one of its own there; a second one there came from another slot, of another thing or a scattered one of the same
+      const there = Object.entries(b.instances).filter(([, o]) => o.x === p.x && o.y === p.y);
+      const other = there.find(([, o]) => o.source !== t.id) ?? (slot.tiles!.filter((o) => o.x === p.x && o.y === p.y).length < there.length ? there.at(-1) : undefined);
+      if (other && !twice) err(where, `the tile ${p.x},${p.y} already holds ${other[0]}`);
     });
   });
   const seen = new Set<string>();

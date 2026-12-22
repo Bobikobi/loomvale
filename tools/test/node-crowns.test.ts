@@ -64,6 +64,15 @@ describe('the valley', () => {
   it('has no hidden node', () => {
     expect(nodeCrownIssues(bundle).map((i) => i.where)).toEqual([]);
   });
+  it('says when a known one has come into sight, without failing', () => {
+    const [x, y] = [24, 12];
+    expect(nodeCrownIssues(moved({ 'core/ruins-gate#2': [x, y] })).map((i) => [i.level, i.where])).toEqual([['warning', 'KNOWN_HIDDEN.core/ruins-gate#2']]);
+  });
+  it('fails on a node whose picture it cannot read, and does not pass it by', () => {
+    const r = bundle.resources['core/forest-mushrooms']!;
+    const blind = { ...bundle, resources: { ...bundle.resources, [r.id]: { ...r, sprite: 'core/base-kit:props/no_such' } } };
+    expect(nodeCrownIssues(blind)[0]).toMatchObject({ level: 'error', message: expect.stringContaining('core/forest-mushrooms#0 (core/base-kit:props/no_such) has no picture') });
+  });
   it('shows the whole of the mushrooms beside the stone heap and of the mound outside the ruin\'s east wall', () => {
     expect(share['core/forest-mushrooms#1']).toMatchObject({ tile: [19, 27], pct: 0 });
     expect(share['core/ruins-deep#1']).toMatchObject({ tile: [29, 9], pct: 0 });

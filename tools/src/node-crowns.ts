@@ -86,7 +86,7 @@ export function pieceCover([who, x, y, w, h, foot, shape]: Piece): Cover {
   return { who, x, y, w, h, foot, opaque: (px, py) => { const i = Math.floor(py / GRAIN) * cols + Math.floor(px / GRAIN); return ((bits[i >> 3]! >> (i & 7)) & 1) === 1; } };
 }
 
-/** The percent of a thing's pixels something else is drawn over, and what covers the most of it. A thing taller than a tile is read on its lowest tile. */
+/** The percent of a thing's pixels something else is drawn over (not rounded, so the line is where it says), and what covers the most of it. A thing taller than a tile is read on its lowest tile. */
 export function hiddenShare(n: Standing, covers: readonly Cover[]): { pct: number; by?: string } {
   const over = covers.filter((c) => c.id !== n.id && (n.lies || c.foot > n.foot) && c.x < n.x + n.w && c.x + c.w > n.x && c.y < n.y + n.h && c.y + c.h > n.y);
   const counts = over.map(() => 0);
@@ -107,31 +107,32 @@ export function hiddenShare(n: Standing, covers: readonly Cover[]): { pct: numbe
     }
   }
   const most = Math.max(0, ...counts);
-  return { pct: all === 0 ? 0 : Math.round((100 * hidden) / all), ...(most > 0 ? { by: over[counts.indexOf(most)]!.who } : {}) };
+  return { pct: all === 0 ? 0 : (100 * hidden) / all, ...(most > 0 ? { by: over[counts.indexOf(most)]!.who } : {}) };
 }
 
-/** A kit sprite as the painted land draws it, its foot at the middle of `foot`: the sheet's first frame at its art height. Undefined for a sprite with no sheet of the painted density. */
+/** A kit sprite as the painted land draws it, its foot at the middle of `foot`: the sheet's first frame at its art height, or by its density. Undefined for a sprite whose picture is not in the kit. */
 function kitDrawn(b: Bundle, repo: string, ref: string, [fx, fy]: readonly [number, number]): Drawn | undefined {
   const s = b.sprites[ref];
   const [kit, name] = ref.split(':') as [string, string];
   const file = join(repo, 'content', 'kit', kit.split('/')[0]!, `${name}.png`);
-  if (!s || s.density !== 4 || !existsSync(file)) return undefined;
+  if (!s || !existsSync(file)) return undefined;
   const png: PNG = readPng(file);
   const height = artHeightOf(name);
   const cols = s.cols ?? s.frames;
-  const ratio = height === undefined ? CAST_SCALE : height / opaqueHeight(png, s.w, s.h, cols, s.frames);
+  const ratio = height === undefined ? (CAST_SCALE * 4) / s.density : height / opaqueHeight(png, s.w, s.h, cols, s.frames);
   const { w, h } = drawnSize(s.w, s.h, ratio);
   const at = (v: number, most: number): number => Math.min(most - 1, Math.floor(v / ratio));
   return { x: Math.round(fx - w / 2), y: Math.round(fy - h), w, h, opaque: (x, y) => png.data[(at(y, s.h) * png.width + at(x, s.w)) * 4 + 3]! >= OPAQUE };
 }
 
-/** Every node of the map that can be gathered and every find, the nodes a reaction makes appear too. Fishing spots lie on the water and are not drawn as a thing. */
-export function standingNodes(b: Bundle, repo = REPO_ROOT): Standing[] {
+/** Every node of the map that can be gathered and every find, the nodes a reaction makes appear too. Fishing spots lie on the water and are not drawn as a thing. One whose picture cannot be read is named in `unread`. */
+export function standingNodes(b: Bundle, repo = REPO_ROOT, unread: string[] = []): Standing[] {
   const out: Standing[] = [];
   const add = (id: string, x: number, y: number, ref: string, lies?: true): void => {
     const foot = footOf(x, y);
     const drawn = kitDrawn(b, repo, ref, foot);
     if (drawn) out.push({ id, tile: [x, y], foot: foot[1], ...drawn, ...(lies ? { lies } : {}) });
+    else unread.push(`${id} (${ref})`);
   };
   for (const [id, n] of Object.entries(b.instances)) {
     const r = n.kind === 'resource' ? b.resources[n.source] : undefined;
@@ -188,10 +189,19 @@ export function nodeCrownIssues(b: Bundle, repo = REPO_ROOT): Issue[] {
   const now = new Map(read<{ files: ManifestFile[] }>(`game/painted/${SCENE}.json`).files.map((f) => [f.path, f.sha256]));
   const stale = Object.entries(kept.from).find(([path, sha]) => now.get(path) !== sha);
   if (stale) return [{ file: CROWNS, where: 'from', level: 'error', message: `the shapes were read from another ${stale[0]} than the manifest names: run "pnpm painted:crowns"` }];
-  return hiddenNodes(b, kept.pieces, repo).filter((n) => n.pct >= HIDDEN_PCT && KNOWN_HIDDEN[n.id]?.join() !== n.tile.join()).map((n): Issue => ({
-    file: 'content/core/map.json', where: `node.crown:${n.id}`, level: 'error',
-    message: `${n.id} (tile ${n.tile.join(',')}) is ${n.pct}% hidden in the valley, most of it behind ${n.by}: move it to a tile where more than half of it shows`,
-  }));
+  const unread: string[] = [];
+  standingNodes(b, repo, unread);
+  const known = (n: { id: string; tile: readonly [number, number] }): boolean => KNOWN_HIDDEN[n.id]?.join() === n.tile.join();
+  const shares = hiddenNodes(b, kept.pieces, repo);
+  const done = Object.keys(KNOWN_HIDDEN).filter((id) => b.instances[id] && !shares.some((n) => n.id === id && known(n) && n.pct >= HIDDEN_PCT));
+  return [
+    ...unread.map((who): Issue => ({ file: 'content/core/map.json', where: 'node.crown', level: 'error', message: `${who} has no picture in the kit, so whether something hides it cannot be told` })),
+    ...done.map((id): Issue => ({ file: 'tools/src/node-crowns.ts', where: `KNOWN_HIDDEN.${id}`, level: 'warning', message: `${id} is in sight now: take its line off the list` })),
+    ...shares.filter((n) => n.pct >= HIDDEN_PCT && !known(n)).map((n): Issue => ({
+      file: 'content/core/map.json', where: `node.crown:${n.id}`, level: 'error',
+      message: `${n.id} (tile ${n.tile.join(',')}) is ${Math.round(n.pct)}% hidden in the valley, most of it behind ${n.by}: move it to a tile where more than half of it shows`,
+    })),
+  ];
 }
 
 /** Writes the shapes of the plate the manifest names; its files come from beside the page, the cache or the store. */
