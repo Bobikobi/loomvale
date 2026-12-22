@@ -15,13 +15,11 @@ import { checkObjectSizes, placedProps } from '../src/object-sizes-check';
 import { placedNatural, twinCount } from '../src/twins';
 import { loadBundle } from './helpers/world';
 
-const shipped = loadBundle();
+const base = loadBundle();
 const OAK = 'core/oak-trees';
 const FIRST = 'core/base-kit:props/tree_oak';
 const MORE = ['core/base-kit:props/totem', 'core/base-kit:props/ruin_pillar', 'core/base-kit:props/statue_head'];
-const withMore = (more: string[] | undefined): Bundle => ({ ...shipped, resources: { ...shipped.resources, [OAK]: { ...shipped.resources[OAK]!, sprite_more: more } } });
-/** the valley with the one oak it had before its list */
-const base = withMore(undefined);
+const withMore = (more: string[]): Bundle => ({ ...base, resources: { ...base.resources, [OAK]: { ...base.resources[OAK]!, sprite_more: more } } });
 
 const root = mkdtempSync(join(tmpdir(), 'loomvale-drawings-'));
 afterAll(() => rmSync(root, { recursive: true, force: true }));
@@ -62,9 +60,6 @@ describe('pnpm check', () => {
     expect(things.filter((t) => t.name === 'tree_oak').map((t) => t.drawing)).toEqual(worn);
     expect(twinCount(placedNatural(base)).byName.tree_oak).toBe(54);
     expect(twinCount(things).byName.tree_oak).toBe(6);
-    // and the valley as it ships, with its own four oaks
-    expect(shipped.resources[OAK]!.sprite_more).toHaveLength(3);
-    expect(twinCount(placedNatural(shipped)).byName.tree_oak).toBe(6);
   });
 
   it('refuses a scenery prop that wears a further drawing, as it does the first', () => {

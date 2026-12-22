@@ -984,7 +984,7 @@
         ],
         "source": {
           "spec": "tools/kit-gen/stone-fire-bowls.json",
-          "manifest": "tools/kit-gen/rich-wave.manifest.jsonl:188"
+          "manifest": "tools/kit-gen/rich-wave.manifest.jsonl:185"
         },
         "scale": 2.18
       },
@@ -1011,7 +1011,7 @@
         ],
         "source": {
           "spec": "tools/kit-gen/stone-fire-bowls.json",
-          "manifest": "tools/kit-gen/rich-wave.manifest.jsonl:189"
+          "manifest": "tools/kit-gen/rich-wave.manifest.jsonl:186"
         },
         "scale": 1.93
       },
@@ -1038,7 +1038,7 @@
         ],
         "source": {
           "spec": "tools/kit-gen/stone-fire-bowls.json",
-          "manifest": "tools/kit-gen/rich-wave.manifest.jsonl:190"
+          "manifest": "tools/kit-gen/rich-wave.manifest.jsonl:187"
         },
         "scale": 1.9
       },
@@ -1432,54 +1432,6 @@
         "source": {
           "spec": "tools/kit-gen/pixellab/valley-last-16px-plants.json",
           "manifest": "tools/kit-gen/rich-wave.manifest.jsonl:174"
-        },
-        "scale": 1.55
-      },
-      "props/tree_oak_b": {
-        "file": "props/tree_oak_b.png",
-        "w": 128,
-        "h": 128,
-        "density": 4,
-        "ramps": [
-          "moss",
-          "green",
-          "bark"
-        ],
-        "source": {
-          "spec": "tools/kit-gen/pixellab/valley-last-16px-plants.json",
-          "manifest": "tools/kit-gen/rich-wave.manifest.jsonl:185"
-        },
-        "scale": 1.57
-      },
-      "props/tree_oak_c": {
-        "file": "props/tree_oak_c.png",
-        "w": 128,
-        "h": 128,
-        "density": 4,
-        "ramps": [
-          "moss",
-          "green",
-          "bark"
-        ],
-        "source": {
-          "spec": "tools/kit-gen/pixellab/valley-last-16px-plants.json",
-          "manifest": "tools/kit-gen/rich-wave.manifest.jsonl:186"
-        },
-        "scale": 1.54
-      },
-      "props/tree_oak_d": {
-        "file": "props/tree_oak_d.png",
-        "w": 128,
-        "h": 128,
-        "density": 4,
-        "ramps": [
-          "moss",
-          "green",
-          "bark"
-        ],
-        "source": {
-          "spec": "tools/kit-gen/pixellab/valley-last-16px-plants.json",
-          "manifest": "tools/kit-gen/rich-wave.manifest.jsonl:187"
         },
         "scale": 1.55
       },
