@@ -16,13 +16,15 @@ vi.mock('phaser', () => ({ BlendModes: { ADD: 1 }, Textures: { FilterMode: { LIN
 const { PaintedBark, barkSetOf } = await import('../src/painted-bark');
 const { plantOf } = await import('../src/target-ring');
 
-const base = loadBundle();
+const shipped = loadBundle();
 const OAK = 'core/oak-trees';
 const FIRST = 'core/base-kit:props/tree_oak';
 // a totem is no tree by name: that may not show through
 const MORE = ['core/base-kit:props/totem', 'core/base-kit:props/statue_head', 'core/base-kit:props/ruin_pillar'];
 
 const withMore = (b: Bundle, more: string[] | undefined): Bundle => ({ ...b, resources: { ...b.resources, [OAK]: { ...b.resources[OAK]!, sprite_more: more } } });
+/** the valley with the one oak it had before its list, so the pick is told apart from what ships */
+const base = withMore(shipped, undefined);
 const oaks = (b: Bundle) => Object.entries(b.instances).filter(([, i]) => i.source === OAK);
 const wornOf = (b: Bundle) => Object.fromEntries(oaks(b).map(([id]) => [id, drawingAt(b, id)]));
 const twins = (spots: readonly { x: number; y: number }[], picked: readonly unknown[]): number =>
@@ -39,7 +41,7 @@ afterAll(() => {
 });
 
 describe('the pick', () => {
-  test('a node with no list wears its sprite everywhere, and the valley of today is that', () => {
+  test('a node with no list wears its sprite everywhere, and a valley without the list is that', () => {
     for (const [id, i] of Object.entries(base.instances)) if (i.kind === 'resource') expect(drawingAt(base, id)).toBe(base.resources[i.source]!.sprite);
     expect(Object.values(base.resources).some((r) => r.sprite_more)).toBe(false);
     expect(familyOf(base, MORE[0]!)).toBe(MORE[0]);
