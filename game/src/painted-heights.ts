@@ -82,3 +82,17 @@ export function footRowAt(h: PieceHeight, x: number): number | undefined {
   }
   return undefined;
 }
+
+/**
+ * Whether a body stands in front of the foot line of a piece lying along the ground: the rule of painted-depth.ts `inFront`, read column by column over the columns
+ * `[from, to)` of the piece the body covers, with its drawn feet on row `row` (both the piece's own art px). A column whose foot row is below the feet is in front of
+ * the body. A piece is one picture and takes one side, so most columns win and an even count stays behind. False where the body covers no column of the line.
+ */
+export function inFrontOfLine(h: PieceHeight, from: number, to: number, row: number): boolean {
+  let past = 0;
+  for (let x = from; x < to; x++) {
+    const foot = footRowAt(h, x);
+    if (foot !== undefined) past += foot <= row ? 1 : -1;
+  }
+  return past > 0;
+}
