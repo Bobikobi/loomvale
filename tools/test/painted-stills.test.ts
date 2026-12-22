@@ -9,7 +9,7 @@ const one = { name: 'noon', at: [18, 3], hour: '13:00' };
 
 describe('the list of scenes', () => {
   it('fills in a clear, still day', () => {
-    expect(readStills([one])).toEqual([{ ...one, sky: 'clear', cloud: 0, light: 'none', fire: undefined, hearths: [], camp: [], restored: [], race: 'human', switches: [], hold: [], moving: false }]);
+    expect(readStills([one])).toEqual([{ ...one, sky: 'clear', cloud: 0, light: 'none', fire: undefined, hearths: [], camp: [], restored: [], race: 'human', wake: 'west-bank', facing: 'down', done: false, bag: [], switches: [], hold: [], moving: false }]);
   });
   it.each([
     ['no list', {}, /array/],
@@ -24,6 +24,7 @@ describe('the list of scenes', () => {
     ['a camp piece with no owner', [{ ...one, camp: ['campfire'] }], /camp/],
     ['a word the tool sets itself', [{ ...one, switches: ['sky=rain'] }], /not a trial's switch/],
     ['a switch that smuggles a second word', [{ ...one, switches: ['racefx=2&hold=fog'] }], /switches/],
+    ['a way nobody faces', [{ ...one, facing: 'north' }], /facing/],
     ['a race nobody is', [{ ...one, race: 'dwarf' }], /race/],
     ['a fire of the map with no owner', [{ ...one, hearths: ['town-fire'] }], /hearths/],
     ['a lever with a query in it', [{ ...one, hold: ['a&b'] }], /levers/],
@@ -67,7 +68,7 @@ describe('a light that holds', () => {
 
 describe('what a page shows', () => {
   const scene = readStills([{ ...one, sky: 'rain', light: 'lantern' }])[0]!;
-  const facts = { minute: 780, lit: 779, night: 0, rain: 1, light: true, pools: ['lamp'], camp: [], gone: [], restored: [], race: 'core/human', overcast: true, cloud: 0, fires: ['own'], at: [18, 3] as [number, number], zoom: 4, corner: [0, 0] as [number, number] };
+  const facts = { minute: 780, lit: 779, night: 0, rain: 1, light: true, pools: ['lamp'], camp: [], gone: [], restored: [], race: 'core/human', facing: 'down', hp: 10, chase: null, overcast: true, cloud: 0, fires: ['own'], at: [18, 3] as [number, number], zoom: 4, corner: [0, 0] as [number, number] };
   it('is the scene, or the reason it is not', () => {
     expect(notTaken(scene, facts)).toBeUndefined();
     expect(notTaken(scene, { ...facts, lit: 700 })).toMatch(/light minute/);

@@ -36,7 +36,7 @@ const CALM_MEAN = 0.1;
 const CALM_LOOKS = 4;
 
 const RENDERER = `(() => { const g = document.createElement('canvas').getContext('webgl'); const e = g && g.getExtension('WEBGL_debug_renderer_info'); return e ? String(g.getParameter(e.UNMASKED_RENDERER_WEBGL)) : 'no webgl'; })()`;
-const FACTS = `(() => { const g = window.__game, w = g.world, p = window.__painted; return { minute: p.minuteNow(), lit: p.litMinute, night: w.night, rain: w.rainNow, light: w.lanternFor !== undefined, pools: w.pool ? w.pool.lastLights.map((l) => l.kind).sort() : null, camp: g.session.state.player.camp, gone: p.spriteObj.map((o, k) => (p.sprites[k].alpha === 0 ? o.i : -1)).filter((i) => i >= 0), restored: g.session.state.player.restored, race: g.session.state.player.race, overcast: p.sunWeather < 1 || p.hold.has('nosun'), cloud: w.cloudDay, fires: [...w.fires].filter(([, f]) => f.spr.texture.key === f.lit).map(([id]) => id), at: g.session.pos, zoom: w.cameras.main.zoom, corner: [w.cameras.main.worldView.x * ${ART_PX / T}, w.cameras.main.worldView.y * ${ART_PX / T}] }; })()`;
+const FACTS = `(() => { const g = window.__game, w = g.world, p = window.__painted; return { minute: p.minuteNow(), lit: p.litMinute, night: w.night, rain: w.rainNow, light: w.lanternFor !== undefined, pools: w.pool ? w.pool.lastLights.map((l) => l.kind).sort() : null, camp: g.session.state.player.camp, gone: p.spriteObj.map((o, k) => (p.sprites[k].alpha === 0 ? o.i : -1)).filter((i) => i >= 0), restored: g.session.state.player.restored, race: g.session.state.player.race, facing: g.session.facing, hp: g.session.state.player.hp, chase: g.session.state.player.chase?.hazard ?? null, overcast: p.sunWeather < 1 || p.hold.has('nosun'), cloud: w.cloudDay, fires: [...w.fires].filter(([, f]) => f.spr.texture.key === f.lit).map(([id]) => id), at: g.session.pos, zoom: w.cameras.main.zoom, corner: [w.cameras.main.worldView.x * ${ART_PX / T}, w.cameras.main.worldView.y * ${ART_PX / T}] }; })()`;
 /** Puts her light out, and says whether it burned. */
 const PUT_OUT = `(() => { const w = window.__game.world, burned = w.lanternFor !== undefined; w.lanternFor = undefined; return burned; })()`;
 
@@ -59,6 +59,10 @@ interface Facts {
   gone: number[];
   restored: string[];
   race: string;
+  facing: string;
+  hp: number;
+  /** the beast that is after her */
+  chase: string | null;
   /** the weather lies over the sun (rain, fog), and the day's weight of cloud */
   overcast: boolean;
   cloud: number;
@@ -87,6 +91,7 @@ export function notTaken(s: Still, f: Facts): string | undefined {
   if ([...f.camp].sort().join() !== [...s.camp].sort().join()) return `the camp holds ${f.camp.join(', ') || 'nothing'}`;
   if ([...f.restored].sort().join() !== [...s.restored].sort().join()) return `restored is ${f.restored.join(', ') || 'nothing'}`;
   if (f.race !== `core/${s.race}`) return `she is ${f.race}`;
+  if (f.facing !== s.facing) return `she faces ${f.facing}`;
   if (burns(s) !== f.light) return f.light ? 'her light burns' : 'her light does not burn';
   if (f.at[0] !== s.at[0] || f.at[1] !== s.at[1]) return `she stands at ${f.at.join(',')}`;
   return undefined;
@@ -163,16 +168,22 @@ async function take(page: Page, s: Still): Promise<{ png: Buffer; facts: Facts }
   if (strange) throw new Error(`${s.name}: the camp has no piece called ${strange}`);
   const nowhere = await page.eval<string | null>(`${JSON.stringify(s.restored)}.find((id) => !window.__game.bundle.restores[id]) ?? null`);
   if (nowhere) throw new Error(`${s.name}: no place to restore is called ${nowhere}`);
+  const noItem = await page.eval<string | null>(`${JSON.stringify(s.bag)}.find((id) => !window.__game.bundle.items[id]) ?? null`);
+  if (noItem) throw new Error(`${s.name}: no item is called ${noItem}`);
   const cold = await page.eval<string | null>(`${JSON.stringify(s.hearths)}.find((id) => !window.__game.world.fires.has(id)) ?? null`);
   if (cold) throw new Error(`${s.name}: the map has no fire called ${cold}`);
   // one write: dark on open ground with no fire yet would light her lantern by itself (ui.ts warnAtNight)
   await page.eval(`(() => { const g = window.__game, s = g.session, w = g.world;
     w.skyForce = ${JSON.stringify(s.sky)};
-    s.pos = [${s.at[0]}, ${s.at[1]}]; s.report(s.pos, false, 'walk');
+    s.pos = [${s.at[0]}, ${s.at[1]}]; s.report(s.pos, false, 'walk'); s.facing = ${JSON.stringify(s.facing)};
     s.state.player.own = null;
     s.state.player.camp = ${JSON.stringify(s.camp)};
     s.state.player.restored = ${JSON.stringify(s.restored)};
     ${stillSceneWrite({ minute: minuteOf(s.hour), ...(s.fire ? { fire: { at: s.fire, lit: true } } : {}) })};
+    window.__quests ??= { ...s.state.player.quests }; window.__bag ??= { ...s.state.player.bag };
+    s.state.player.quests = ${s.done} ? Object.fromEntries(Object.keys(g.bundle.quests).map((id) => [id, 'done'])) : { ...window.__quests };
+    s.state.player.bag = { ...window.__bag };
+    for (const id of ${JSON.stringify(s.bag)}) s.state.player.bag[id] = 1;
     window.__fires ??= { ...s.state.player.fires };
     s.state.player.fires = { ...window.__fires };
     for (const id of ${JSON.stringify(s.hearths)}) s.state.player.fires[id] = { lit: s.tick - 1000, until: s.tick + 10 * g.bundle.params.day_length_ms };
@@ -230,8 +241,8 @@ export async function main(argv: readonly string[]): Promise<number> {
           let t0 = Date.now();
           const page = await browser.newPage(view);
           await page.send('Page.addScriptToEvaluateOnNewDocument', { source: SEEDED_RANDOM });
-          const { race } = group[0]!;
-          await wake(page, local.url, 'core/west-bank', pageQuery(group[0]!), race[0]!.toUpperCase() + race.slice(1));
+          const { race, wake: pocket } = group[0]!;
+          await wake(page, local.url, `core/${pocket}`, pageQuery(group[0]!), race[0]!.toUpperCase() + race.slice(1));
           renderer = await page.eval<string>(RENDERER);
           if (process.env.E2E_GPU === '1' && /swiftshader|llvmpipe|no webgl/i.test(renderer)) throw new Error(`E2E_GPU=1 asked for a real GPU and the renderer is ${renderer}`);
           if (!(await page.eval<boolean>('!!(window.__painted && window.__painted.stream)'))) throw new Error('this build has no painted land: it was built with the pixel ground');

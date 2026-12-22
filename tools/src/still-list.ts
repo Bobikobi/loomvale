@@ -21,6 +21,13 @@ export interface Still {
   restored: string[];
   /** who she is */
   race: 'human' | 'elf' | 'skeleton';
+  /** where the game wakes her, before she is set on `at` */
+  wake: 'west-bank' | 'north-meadow' | 'slid-bank';
+  facing: 'up' | 'down' | 'left' | 'right';
+  /** every quest is done */
+  done: boolean;
+  /** items she carries besides what a new game gives, one of each, by id */
+  bag: string[];
   /** a trial's own words in the page's address, like "racefx=2" or "nocuts" */
   switches: string[];
   hold: string[];
@@ -31,7 +38,9 @@ export interface Still {
 export const STILL_HOLDS: readonly string[] = ['wind', 'water', 'air', 'fog'];
 const SKIES = ['clear', 'rain', 'fog'];
 const LIGHTS = ['none', 'lantern', 'torch'];
-const KEYS = ['name', 'at', 'hour', 'sky', 'cloud', 'light', 'fire', 'hearths', 'camp', 'restored', 'race', 'switches', 'hold', 'moving'];
+const KEYS = ['name', 'at', 'hour', 'sky', 'cloud', 'light', 'fire', 'hearths', 'camp', 'restored', 'race', 'wake', 'facing', 'done', 'bag', 'switches', 'hold', 'moving'];
+const WAKES = ['west-bank', 'north-meadow', 'slid-bank'];
+const FACINGS = ['up', 'down', 'left', 'right'];
 const RACES = ['human', 'elf', 'skeleton'];
 /** the words of the address this tool writes itself */
 const OWN_WORDS = ['debug', 'seed', 'sky', 'cloud', 'hold', 'held'];
@@ -69,6 +78,13 @@ export function readStills(list: unknown, known?: ReadonlySet<string>): Still[] 
     if (!ids(restored)) throw bad('`restored` is a list of restored places, like "core/arch-way"');
     const race = s.race ?? 'human';
     if (!RACES.includes(race as string)) throw bad(`\`race\` is ${RACES.join(', ')}`);
+    const wake = s.wake ?? 'west-bank';
+    if (!WAKES.includes(wake as string)) throw bad(`\`wake\` is ${WAKES.join(', ')}`);
+    const facing = s.facing ?? 'down';
+    if (!FACINGS.includes(facing as string)) throw bad(`\`facing\` is ${FACINGS.join(', ')}`);
+    if (s.done !== undefined && typeof s.done !== 'boolean') throw bad('`done` is true or false');
+    const bag = s.bag ?? [];
+    if (!ids(bag)) throw bad('`bag` is a list of items, like "core/trowel"');
     const switches = s.switches ?? [];
     if (!Array.isArray(switches) || switches.some((w) => typeof w !== 'string' || !/^[a-z0-9]+(=[a-z0-9.-]+)?$/.test(w))) throw bad('`switches` is a list of words for the page, like "racefx=2"');
     const own = (switches as string[]).find((w) => OWN_WORDS.includes(w.split('=')[0]!));
@@ -78,7 +94,7 @@ export function readStills(list: unknown, known?: ReadonlySet<string>): Still[] 
     const unknown = known && (hold as string[]).find((h) => !known.has(h));
     if (unknown) throw bad(`no such hold= lever: ${unknown}`);
     if (s.moving !== undefined && typeof s.moving !== 'boolean') throw bad('`moving` is true or false');
-    return { name: s.name, at: s.at, hour: s.hour, sky, cloud, light, fire: s.fire, hearths, camp, restored, race, switches, hold, moving: s.moving ?? false } as Still;
+    return { name: s.name, at: s.at, hour: s.hour, sky, cloud, light, fire: s.fire, hearths, camp, restored, race, wake, facing, done: s.done ?? false, bag, switches, hold, moving: s.moving ?? false } as Still;
   });
 }
 
@@ -88,11 +104,11 @@ export function pageQuery(s: Still): string {
   return `&sky=clear&cloud=${s.cloud}&hold=${holds.join(',')}${s.light === 'torch' ? '&held=torch' : ''}${[...s.switches].sort().map((w) => `&${w}`).join('')}`;
 }
 
-/** The scenes by the page they share (who she is and the page's words), in the list's order. */
+/** The scenes by the page they share (who she is, where she wakes and the page's words), in the list's order. */
 export function byPage(stills: readonly Still[]): Map<string, Still[]> {
   const pages = new Map<string, Still[]>();
   for (const s of stills) {
-    const key = `${s.race} ${pageQuery(s)}`;
+    const key = `${s.race} ${s.wake} ${pageQuery(s)}`;
     pages.set(key, [...(pages.get(key) ?? []), s]);
   }
   return pages;
