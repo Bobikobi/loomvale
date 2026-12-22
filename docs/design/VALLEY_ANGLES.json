@@ -1,6 +1,6 @@
 {
  "generated_by": "pnpm valley:angles",
- "summary": "valley angles: 55 sprites, 3 measured (3 of 272 placements), 1 outside 24-36 degrees, 0 unclassified",
+ "summary": "valley angles: 61 sprites, 3 measured (3 of 272 placements), 1 outside 24-36 degrees, 0 unclassified",
  "range": {
   "lo": 24,
   "hi": 36,
@@ -11,12 +11,12 @@
   "placed": 3
  },
  "total": {
-  "sprites": 55,
+  "sprites": 61,
   "placed": 272
  },
  "by_class": {
   "upright-organic": {
-   "sprites": 17,
+   "sprites": 20,
    "placed": 98
   },
   "figure-or-animal": {
@@ -32,7 +32,7 @@
    "placed": 73
   },
   "upright-solid": {
-   "sprites": 6,
+   "sprites": 9,
    "placed": 13
   },
   "flat-round": {
@@ -572,7 +572,7 @@
    "kinds": [
     "prop"
    ],
-   "placed": 4,
+   "placed": 1,
    "class": "upright-solid",
    "pitch": null,
    "band": null,
@@ -580,6 +580,51 @@
    "warn": [],
    "verdict": "not measured",
    "drawn_by": "props.json"
+  },
+  {
+   "sprite": "core/props/lantern_post_stone",
+   "sheet": "content/kit/core/props/lantern_post_stone.png",
+   "kinds": [
+    "prop"
+   ],
+   "placed": 1,
+   "class": "upright-solid",
+   "pitch": null,
+   "band": null,
+   "fit": null,
+   "warn": [],
+   "verdict": "not measured",
+   "drawn_by": "stone-fire-bowls.json"
+  },
+  {
+   "sprite": "core/props/lantern_post_stone_b",
+   "sheet": "content/kit/core/props/lantern_post_stone_b.png",
+   "kinds": [
+    "prop"
+   ],
+   "placed": 1,
+   "class": "upright-solid",
+   "pitch": null,
+   "band": null,
+   "fit": null,
+   "warn": [],
+   "verdict": "not measured",
+   "drawn_by": "stone-fire-bowls.json"
+  },
+  {
+   "sprite": "core/props/lantern_post_stone_c",
+   "sheet": "content/kit/core/props/lantern_post_stone_c.png",
+   "kinds": [
+    "prop"
+   ],
+   "placed": 1,
+   "class": "upright-solid",
+   "pitch": null,
+   "band": null,
+   "fit": null,
+   "warn": [],
+   "verdict": "not measured",
+   "drawn_by": "stone-fire-bowls.json"
   },
   {
    "sprite": "core/props/log_fallen",
@@ -816,7 +861,52 @@
    "kinds": [
     "node"
    ],
-   "placed": 17,
+   "placed": 5,
+   "class": "upright-organic",
+   "pitch": null,
+   "band": null,
+   "fit": null,
+   "warn": [],
+   "verdict": "not measured",
+   "drawn_by": "valley-last-16px-plants.json"
+  },
+  {
+   "sprite": "core/props/tree_oak_b",
+   "sheet": "content/kit/core/props/tree_oak_b.png",
+   "kinds": [
+    "node"
+   ],
+   "placed": 5,
+   "class": "upright-organic",
+   "pitch": null,
+   "band": null,
+   "fit": null,
+   "warn": [],
+   "verdict": "not measured",
+   "drawn_by": "valley-last-16px-plants.json"
+  },
+  {
+   "sprite": "core/props/tree_oak_c",
+   "sheet": "content/kit/core/props/tree_oak_c.png",
+   "kinds": [
+    "node"
+   ],
+   "placed": 4,
+   "class": "upright-organic",
+   "pitch": null,
+   "band": null,
+   "fit": null,
+   "warn": [],
+   "verdict": "not measured",
+   "drawn_by": "valley-last-16px-plants.json"
+  },
+  {
+   "sprite": "core/props/tree_oak_d",
+   "sheet": "content/kit/core/props/tree_oak_d.png",
+   "kinds": [
+    "node"
+   ],
+   "placed": 3,
    "class": "upright-organic",
    "pitch": null,
    "band": null,

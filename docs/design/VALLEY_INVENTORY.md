@@ -637,23 +637,23 @@ Taken under a painted base: the painting covers every tile, so the ground's tile
 | core/forest-mushrooms#8 | node | 28,18 | rich | gives core/mushroom; core/base-kit:props/mushroom_patch | content/core/resources/forest-mushrooms.json |
 | core/forest-mushrooms#9 | node | 20,23 | rich | gives core/mushroom; core/base-kit:props/mushroom_patch | content/core/resources/forest-mushrooms.json |
 | core/moon-reeds#0 | node | 10,24 | rich | gives core/moonreed; core/base-kit:props/reeds | content/core/resources/moon-reeds.json |
-| core/oak-trees#0 | node | 19,13 | rich | gives core/log; core/base-kit:props/tree_oak | content/core/resources/oak-trees.json |
+| core/oak-trees#0 | node | 19,13 | rich | gives core/log; core/base-kit:props/tree_oak_d | content/core/resources/oak-trees.json |
 | core/oak-trees#1 | node | 19,15 | rich | gives core/log; core/base-kit:props/tree_oak | content/core/resources/oak-trees.json |
-| core/oak-trees#10 | node | 29,4 | rich | gives core/log; core/base-kit:props/tree_oak | content/core/resources/oak-trees.json |
-| core/oak-trees#11 | node | 11,19 | rich | gives core/log; core/base-kit:props/tree_oak | content/core/resources/oak-trees.json |
-| core/oak-trees#12 | node | 20,22 | rich | gives core/log; core/base-kit:props/tree_oak | content/core/resources/oak-trees.json |
+| core/oak-trees#10 | node | 29,4 | rich | gives core/log; core/base-kit:props/tree_oak_d | content/core/resources/oak-trees.json |
+| core/oak-trees#11 | node | 11,19 | rich | gives core/log; core/base-kit:props/tree_oak_c | content/core/resources/oak-trees.json |
+| core/oak-trees#12 | node | 20,22 | rich | gives core/log; core/base-kit:props/tree_oak_d | content/core/resources/oak-trees.json |
 | core/oak-trees#13 | node | 15,23 | rich | gives core/log; core/base-kit:props/tree_oak | content/core/resources/oak-trees.json |
-| core/oak-trees#14 | node | 19,18 | rich | gives core/log; core/base-kit:props/tree_oak | content/core/resources/oak-trees.json |
-| core/oak-trees#15 | node | 21,24 | rich | gives core/log; core/base-kit:props/tree_oak | content/core/resources/oak-trees.json |
-| core/oak-trees#16 | node | 28,20 | rich | gives core/log; core/base-kit:props/tree_oak | content/core/resources/oak-trees.json |
-| core/oak-trees#2 | node | 2,10 | rich | gives core/log; core/base-kit:props/tree_oak | content/core/resources/oak-trees.json |
+| core/oak-trees#14 | node | 19,18 | rich | gives core/log; core/base-kit:props/tree_oak_b | content/core/resources/oak-trees.json |
+| core/oak-trees#15 | node | 21,24 | rich | gives core/log; core/base-kit:props/tree_oak_b | content/core/resources/oak-trees.json |
+| core/oak-trees#16 | node | 28,20 | rich | gives core/log; core/base-kit:props/tree_oak_c | content/core/resources/oak-trees.json |
+| core/oak-trees#2 | node | 2,10 | rich | gives core/log; core/base-kit:props/tree_oak_c | content/core/resources/oak-trees.json |
 | core/oak-trees#3 | node | 1,13 | rich | gives core/log; core/base-kit:props/tree_oak | content/core/resources/oak-trees.json |
-| core/oak-trees#4 | node | 5,11 | rich | gives core/log; core/base-kit:props/tree_oak | content/core/resources/oak-trees.json |
+| core/oak-trees#4 | node | 5,11 | rich | gives core/log; core/base-kit:props/tree_oak_b | content/core/resources/oak-trees.json |
 | core/oak-trees#5 | node | 14,10 | rich | gives core/log; core/base-kit:props/tree_oak | content/core/resources/oak-trees.json |
-| core/oak-trees#6 | node | 27,6 | rich | gives core/log; core/base-kit:props/tree_oak | content/core/resources/oak-trees.json |
-| core/oak-trees#7 | node | 20,7 | rich | gives core/log; core/base-kit:props/tree_oak | content/core/resources/oak-trees.json |
+| core/oak-trees#6 | node | 27,6 | rich | gives core/log; core/base-kit:props/tree_oak_b | content/core/resources/oak-trees.json |
+| core/oak-trees#7 | node | 20,7 | rich | gives core/log; core/base-kit:props/tree_oak_b | content/core/resources/oak-trees.json |
 | core/oak-trees#8 | node | 29,6 | rich | gives core/log; core/base-kit:props/tree_oak | content/core/resources/oak-trees.json |
-| core/oak-trees#9 | node | 18,7 | rich | gives core/log; core/base-kit:props/tree_oak | content/core/resources/oak-trees.json |
+| core/oak-trees#9 | node | 18,7 | rich | gives core/log; core/base-kit:props/tree_oak_c | content/core/resources/oak-trees.json |
 | core/reed-bank#0 | node | 4,26 | rich | gives core/reed; core/base-kit:props/reeds | content/core/resources/reed-bank.json |
 | core/reed-bank#1 | node | 2,26 | rich | gives core/reed; core/base-kit:props/reeds | content/core/resources/reed-bank.json |
 | core/reed-bank#2 | node | 3,25 | rich | gives core/reed; core/base-kit:props/reeds | content/core/resources/reed-bank.json |
@@ -679,8 +679,8 @@ Taken under a painted base: the painting covers every tile, so the ground's tile
 | core/elder:blink | npc clip | 12,2 | rich, 2 frames | core/base-kit:chars/elder_blink | content/core/npcs/elder.json |
 | core/trader:blink | npc clip | 18,1 | rich, 2 frames | core/base-kit:chars/trader_blink | content/core/npcs/trader.json |
 | core/bay-crossing | passage | - | n/a | by sea from core/ferry, 8 segments | content/core/passages/bay-crossing.json |
-| core/arch-bowl-east | prop | 22,11 | rich | core/base-kit:props/lantern_post | content/core/map.json |
-| core/arch-bowl-west | prop | 20,11 | rich | core/base-kit:props/lantern_post | content/core/map.json |
+| core/arch-bowl-east | prop | 22,11 | rich | core/base-kit:props/lantern_post_stone_b | content/core/map.json |
+| core/arch-bowl-west | prop | 20,11 | rich | core/base-kit:props/lantern_post_stone | content/core/map.json |
 | core/arch-stone | prop | 22,6 | rich | note; core/base-kit:props/standing_stone | content/core/map.json |
 | core/bank-wolf | prop | 11,23 | drawn clip, 13 frames | hazard predator; core/base-kit:props/hazard_wolf; drawn from 7 sheets of core/wolf, this still is the fallback | content/core/map.json |
 | core/branch-heap | prop | 35,14 | rich | core/base-kit:props/fallen_branches | content/core/map.json |
@@ -689,7 +689,7 @@ Taken under a painted base: the painting covers every tile, so the ground's tile
 | core/doorstep-pit | prop | 23,11 | rich | hazard pit; core/base-kit:props/hazard_pit | content/core/map.json |
 | core/ember-camp | prop | 18,15 | rich | core/base-kit:props/campfire_unlit | content/core/map.json |
 | core/founder | prop | 19,6 | rich | core/base-kit:props/broken_statue | content/core/map.json |
-| core/hill-lantern | prop | 29,14 | rich | note; core/base-kit:props/lantern_post | content/core/map.json |
+| core/hill-lantern | prop | 29,14 | rich | note; core/base-kit:props/lantern_post_stone_c | content/core/map.json |
 | core/hollow-log | prop | 36,6 | rich | core/base-kit:props/log_mossy | content/core/map.json |
 | core/hollow-tree | prop | 34,2 2x1 | rich | core/base-kit:props/dead_tree | content/core/map.json |
 | core/knight | prop | 19,12 2x1 | rich | core/base-kit:props/rubble | content/core/map.json |

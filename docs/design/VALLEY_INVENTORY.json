@@ -6045,9 +6045,9 @@
       "where": "19,13",
       "state": "rich",
       "frames": null,
-      "note": "gives core/log; core/base-kit:props/tree_oak",
+      "note": "gives core/log; core/base-kit:props/tree_oak_d",
       "source": "content/core/resources/oak-trees.json",
-      "sheet": "content/kit/core/props/tree_oak.png"
+      "sheet": "content/kit/core/props/tree_oak_d.png"
     },
     {
       "id": "core/oak-trees#1",
@@ -6065,9 +6065,9 @@
       "where": "29,4",
       "state": "rich",
       "frames": null,
-      "note": "gives core/log; core/base-kit:props/tree_oak",
+      "note": "gives core/log; core/base-kit:props/tree_oak_d",
       "source": "content/core/resources/oak-trees.json",
-      "sheet": "content/kit/core/props/tree_oak.png"
+      "sheet": "content/kit/core/props/tree_oak_d.png"
     },
     {
       "id": "core/oak-trees#11",
@@ -6075,9 +6075,9 @@
       "where": "11,19",
       "state": "rich",
       "frames": null,
-      "note": "gives core/log; core/base-kit:props/tree_oak",
+      "note": "gives core/log; core/base-kit:props/tree_oak_c",
       "source": "content/core/resources/oak-trees.json",
-      "sheet": "content/kit/core/props/tree_oak.png"
+      "sheet": "content/kit/core/props/tree_oak_c.png"
     },
     {
       "id": "core/oak-trees#12",
@@ -6085,9 +6085,9 @@
       "where": "20,22",
       "state": "rich",
       "frames": null,
-      "note": "gives core/log; core/base-kit:props/tree_oak",
+      "note": "gives core/log; core/base-kit:props/tree_oak_d",
       "source": "content/core/resources/oak-trees.json",
-      "sheet": "content/kit/core/props/tree_oak.png"
+      "sheet": "content/kit/core/props/tree_oak_d.png"
     },
     {
       "id": "core/oak-trees#13",
@@ -6105,9 +6105,9 @@
       "where": "19,18",
       "state": "rich",
       "frames": null,
-      "note": "gives core/log; core/base-kit:props/tree_oak",
+      "note": "gives core/log; core/base-kit:props/tree_oak_b",
       "source": "content/core/resources/oak-trees.json",
-      "sheet": "content/kit/core/props/tree_oak.png"
+      "sheet": "content/kit/core/props/tree_oak_b.png"
     },
     {
       "id": "core/oak-trees#15",
@@ -6115,9 +6115,9 @@
       "where": "21,24",
       "state": "rich",
       "frames": null,
-      "note": "gives core/log; core/base-kit:props/tree_oak",
+      "note": "gives core/log; core/base-kit:props/tree_oak_b",
       "source": "content/core/resources/oak-trees.json",
-      "sheet": "content/kit/core/props/tree_oak.png"
+      "sheet": "content/kit/core/props/tree_oak_b.png"
     },
     {
       "id": "core/oak-trees#16",
@@ -6125,9 +6125,9 @@
       "where": "28,20",
       "state": "rich",
       "frames": null,
-      "note": "gives core/log; core/base-kit:props/tree_oak",
+      "note": "gives core/log; core/base-kit:props/tree_oak_c",
       "source": "content/core/resources/oak-trees.json",
-      "sheet": "content/kit/core/props/tree_oak.png"
+      "sheet": "content/kit/core/props/tree_oak_c.png"
     },
     {
       "id": "core/oak-trees#2",
@@ -6135,9 +6135,9 @@
       "where": "2,10",
       "state": "rich",
       "frames": null,
-      "note": "gives core/log; core/base-kit:props/tree_oak",
+      "note": "gives core/log; core/base-kit:props/tree_oak_c",
       "source": "content/core/resources/oak-trees.json",
-      "sheet": "content/kit/core/props/tree_oak.png"
+      "sheet": "content/kit/core/props/tree_oak_c.png"
     },
     {
       "id": "core/oak-trees#3",
@@ -6155,9 +6155,9 @@
       "where": "5,11",
       "state": "rich",
       "frames": null,
-      "note": "gives core/log; core/base-kit:props/tree_oak",
+      "note": "gives core/log; core/base-kit:props/tree_oak_b",
       "source": "content/core/resources/oak-trees.json",
-      "sheet": "content/kit/core/props/tree_oak.png"
+      "sheet": "content/kit/core/props/tree_oak_b.png"
     },
     {
       "id": "core/oak-trees#5",
@@ -6175,9 +6175,9 @@
       "where": "27,6",
       "state": "rich",
       "frames": null,
-      "note": "gives core/log; core/base-kit:props/tree_oak",
+      "note": "gives core/log; core/base-kit:props/tree_oak_b",
       "source": "content/core/resources/oak-trees.json",
-      "sheet": "content/kit/core/props/tree_oak.png"
+      "sheet": "content/kit/core/props/tree_oak_b.png"
     },
     {
       "id": "core/oak-trees#7",
@@ -6185,9 +6185,9 @@
       "where": "20,7",
       "state": "rich",
       "frames": null,
-      "note": "gives core/log; core/base-kit:props/tree_oak",
+      "note": "gives core/log; core/base-kit:props/tree_oak_b",
       "source": "content/core/resources/oak-trees.json",
-      "sheet": "content/kit/core/props/tree_oak.png"
+      "sheet": "content/kit/core/props/tree_oak_b.png"
     },
     {
       "id": "core/oak-trees#8",
@@ -6205,9 +6205,9 @@
       "where": "18,7",
       "state": "rich",
       "frames": null,
-      "note": "gives core/log; core/base-kit:props/tree_oak",
+      "note": "gives core/log; core/base-kit:props/tree_oak_c",
       "source": "content/core/resources/oak-trees.json",
-      "sheet": "content/kit/core/props/tree_oak.png"
+      "sheet": "content/kit/core/props/tree_oak_c.png"
     },
     {
       "id": "core/reed-bank#0",
@@ -6465,9 +6465,9 @@
       "where": "22,11",
       "state": "rich",
       "frames": null,
-      "note": "core/base-kit:props/lantern_post",
+      "note": "core/base-kit:props/lantern_post_stone_b",
       "source": "content/core/map.json",
-      "sheet": "content/kit/core/props/lantern_post.png"
+      "sheet": "content/kit/core/props/lantern_post_stone_b.png"
     },
     {
       "id": "core/arch-bowl-west",
@@ -6475,9 +6475,9 @@
       "where": "20,11",
       "state": "rich",
       "frames": null,
-      "note": "core/base-kit:props/lantern_post",
+      "note": "core/base-kit:props/lantern_post_stone",
       "source": "content/core/map.json",
-      "sheet": "content/kit/core/props/lantern_post.png"
+      "sheet": "content/kit/core/props/lantern_post_stone.png"
     },
     {
       "id": "core/arch-stone",
@@ -6565,9 +6565,9 @@
       "where": "29,14",
       "state": "rich",
       "frames": null,
-      "note": "note; core/base-kit:props/lantern_post",
+      "note": "note; core/base-kit:props/lantern_post_stone_c",
       "source": "content/core/map.json",
-      "sheet": "content/kit/core/props/lantern_post.png"
+      "sheet": "content/kit/core/props/lantern_post_stone_c.png"
     },
     {
       "id": "core/hollow-log",
