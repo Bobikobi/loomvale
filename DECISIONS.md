@@ -7187,6 +7187,18 @@ Measured, town, order A B B A: fill ms a frame 4.64, 2.61, 3.08, 7.05 (the last 
 - **Done:** `--ends-low`: the last frame must be the lowest within 2 px, lower than the stance by more than the bar, on the sole line; no frame taller than the stance plus the bar. Five selftest cases, a standing clip fails.
 - **Result:** die back, left and front pass c; the front only kneels (53), which the rule cannot tell from lying: redraw owed. Down stays on `--bend`. Model: Claude Sonnet 5.5 · Tree: none.
 
+## 2026-12-19 ⏸ A leafy bush sways in leaf clumps cut from its own pixels: one sprite, a frame per combination of leans (track #1310, step 1b)
+- **Was:** a bush swayed as one sheared block. **Now:** 25 two-clump and 7 three-clump bushes, each clump on the one gust with a lag of 0.25 to 0.6 s; `hold=noclumps` is today's.
+- **Evidence:** rest frame and all-clumps-at-+1/-1 equal today's wind-sheet frames, 0 px (control 0); neighbour phase correlation 0.46 to 0.59 (bar 0.30 to 0.85); 9.2 MB of sheets for 24 bushes; a unit test finds no gap pixel in any combination.
+- **Limit:** a change is 1 art px = 3 screen px; a bush of lean 2 today leans 1 per clump. Whether it reads as alive is the owner's to judge.
+- **Superseded 2026-12-20** by the entry below (the spike passed; the clumps stay as the cut, the baked frames leave). Was: retry when the mesh spike (branch `spike/valley-bush-mesh`) passes its three numbers: lean goes by the screen pixel and the baked frames leave. Model: Claude Sonnet 5.5 · PR #1543.
+
+## 2026-12-20 ✅ A leafy bush is drawn as a mesh of its clumps: the lean goes by the screen pixel and no frame of the bush is baked (track #1310, step 1b, PR #1543)
+- **Chosen:** the manager, 20.12. The cut of #1543 stays; one `Mesh2D` a bush draws it (`painted-clump-mesh.ts`), each row shifted by its clump's continuous lean by the rule of `leanCopy`; no frame baked.
+- **Numbers** (spike, 7 bushes, loaded laptop): draw calls 829 / 830 baked / mesh; a clump's top moves 0.086 screen px a frame at most, against 3 px a step baked; sheets 0.8 MB against 9.2 MB (arithmetic).
+- **Rest:** the spike read 4230 px: no tint on a bush standing in a shadow (0.92). The mesh now follows the sprite's tint, alpha, depth, visibility; tests hold it.
+- **Limits:** behind a bush the sprite is drawn whole (a lean pop); no mesh on the canvas renderer; pool and grass read the rest frame; `frame:gate` owed.
+- **Retry when:** Mesh2D gets a filter. Model: Claude Sonnet 5.5 · PR #1543.
 ## 2026-12-19 ✅ The bag's cells are halved: a coin no longer takes a whole cell (track #1255)
 - **Chosen:** the owner, 19.12 in chat, from three stills: (b) halved cells. Frame: `docs/design/frames/bag-small-cells-2026-12-19/grid-desk-sheet.png`. Bare bag 8 x 6, satchel 12 x 8, frame pack 12 x 12, human +2 columns, chest +2 rows.
 - **Stack rule:** a footprint that fits in 2 x 2 stacks, ten to a footprint: the same things as before (`stacks` in `grid.ts`). No size written means 2 x 2 (`DEFAULT_ITEM_SIZE`); a new footprint fits inside the old one doubled (branch and roe-bone are 2 x 2, not 1 x 3).
