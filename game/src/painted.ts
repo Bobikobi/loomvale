@@ -2309,10 +2309,10 @@ export class PaintedMount {
     return this.baseMode && foot ? [this.x0 * T + foot[0] / ART, this.y0 * T + foot[1] / ART] : undefined;
   }
 
-  /** Where the logs and the flame stand inside the painted ring, in world units, on a land that holds the ring whole; undefined on any other, where the kit's fire brings its own stones. */
-  ringFire(): [number, number] | undefined {
-    const at = this.baseMode ? ringFireSpot(this.rests, this.pictureIds, this.scene.objects) : undefined;
-    return at && [this.x0 * T + at[0] / ART, this.y0 * T + at[1] / ART];
+  /** Where the logs and the flame stand inside the painted ring, in world units, and the depth just under the ring's stones (the pieces' own is `(fy + 1) / ART`), on a land that holds the ring whole; undefined on any other, where the kit's fire brings its own stones. */
+  ringFire(): { x: number; y: number; under: number } | undefined {
+    const ring = this.baseMode ? ringFireSpot(this.rests, this.pictureIds, this.scene.objects) : undefined;
+    return ring && { x: this.x0 * T + ring.at[0] / ART, y: this.y0 * T + ring.at[1] / ART, under: this.y0 * T + (ring.behind + 1) / ART - 0.02 };
   }
 
   /** Whether the painting holds a map prop itself (the town lantern is its painted lamp): the game then draws no sprite and hangs no second light there. */

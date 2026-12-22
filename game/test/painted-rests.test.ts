@@ -44,8 +44,8 @@ describe("the land's painted fire ring and the camp's fire are one place", () =>
   test('logs and flame stand in the ring only on a land that holds it whole, known by its two pieces at the sizes the file names', () => {
     const { sizes, fire } = rests.hearth!.whole!;
     const [a, c] = rests.hearth!.pieces.map(numberOf) as [number, number];
-    const land = (...at: [number, [number, number]][]) => at.map(([i, [w, h]]) => ({ i, w, h }));
-    expect(ringFireSpot(rests, pieces, land([a, sizes[0]!], [c, sizes[1]!]))).toEqual(fire);
+    const land = (...at: [number, [number, number]][]) => at.map(([i, [w, h]]) => ({ i, w, h, fy: i === a ? 886 : 887 }));
+    expect(ringFireSpot(rests, pieces, land([a, sizes[0]!], [c, sizes[1]!]))).toEqual({ at: fire, behind: 886 });
     // the ring cut to its two sides, front and back stones gone: the kit's fire brings its own
     expect(ringFireSpot(rests, pieces, land([a, [17, 27]], [c, [18, 30]]))).toBeUndefined();
     expect(ringFireSpot(rests, pieces, land([a, sizes[0]!], [c, [18, 30]]))).toBeUndefined();

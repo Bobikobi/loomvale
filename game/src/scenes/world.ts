@@ -76,7 +76,7 @@ import { restoreArtShown, slotCovered } from '../restore-art';
 import { TORCH_FLAME_FRAMES, TORCH_FLAME_MS, TORCH_PREFIX, torchAhead, torchCopy, torchFlameAt, torchPump, torchWork, untorched } from '../held-torch';
 import { FrameAlpha, NormalMaps, sheetKeyOf } from '../normal-maps';
 import { POOL_ART, PaintedPool, type PoolCaster, type PoolLight } from '../painted-pool';
-import { FlameOver, type FlameSplit } from '../flame-over';
+import { FlameOver, type FlameSplit, type LogCovers } from '../flame-over';
 import { bandRows, bendShifts } from '../flame-bend';
 import { type CasterBody, type CasterCover, LYING_PIECES, type SheetMaps, bodiesInReach, poolLevelAt, steadyCoverKey } from '../pool-casters';
 import { frontCutOf } from '../painted-front';
@@ -276,6 +276,9 @@ interface LoopFlame {
   phase: number;
   /** the loop's size when it is not the kit ring's width (`campfireFit`) */
   fit?: number;
+  /** in a painted ring: the depth just under its stones, where the logs lie so the front stones cover their foot (the flame stands on `baseDepth`, before the back ones), and the mark's own logs there (`spr` is then its flame) */
+  logsUnder?: number;
+  markLogs?: Phaser.GameObjects.Sprite;
   /** the pack's camp-fire loop (effects.ts), shown in place of the kit's burning look while the wood is full or steady, and whether it is up now */
   pv?: Phaser.GameObjects.Sprite;
   /** the same loop's logs, from the split row down: drawn at the frame's own size and level, never answered (the flame above them is `pv`) */
@@ -1925,7 +1928,7 @@ export class WorldScene extends Phaser.Scene {
       });
       // on a painted land it stands at its own row at every hour, like the painting's pieces: lifted over the night it lay over the house in front of the hearth
       f.pv.setPosition(f.spr.x, f.spr.y - 1 - (CAMPFIRE_CUT.foot - CAMPFIRE_CUT.row) * base).setScale(base).setDepth(depth).setVisible(true);
-      f.logs?.setCrop(0, CAMPFIRE_CUT.row, fw, fh - CAMPFIRE_CUT.row).setPosition(f.spr.x, f.spr.y - 1).setScale(base).setDepth(depth + 0.01).setVisible(true);
+      f.logs?.setCrop(0, CAMPFIRE_CUT.row, fw, fh - CAMPFIRE_CUT.row).setPosition(f.spr.x, f.spr.y - 1).setScale(base).setDepth(f.logsUnder ?? depth + 0.01).setVisible(true);
       if (!RICH.motion) {
         f.pv.setFrame(0);
         f.logs?.setFrame(0);
@@ -2544,11 +2547,15 @@ export class WorldScene extends Phaser.Scene {
   /** The camp fire's place in a ring the land paints whole, its mark laid (unseen till refresh() shows it); undefined on any other land, or without the loop's sheet: the kit's fire stands there. */
   private layRingFire(id: string, slot: string, row: number): LoopFlame | undefined {
     const at = slot === 'fire' ? app.painted?.ringFire() : undefined;
-    const spr = at && this.effects.make('campfire', at[0], at[1], row);
-    if (!spr) return undefined;
+    const spr = at && this.effects.make('campfire', at.x, at.y, row);
+    const markLogs = at && this.effects.make('campfire', at.x, at.y, at.under);
+    if (!spr || !markLogs) return undefined;
     // `campfireFlame` stands the loop one unit over a fire's foot
-    const ring: LoopFlame = { spr: spr.setAlpha(0), baseDepth: row, phase: (seedOf(id) % 1000) / 1000, fit: 1 };
-    spr.setPosition(at[0], at[1] + 1).setOrigin(spr.originX, spr.originY + 1 / spr.displayHeight);
+    const ring: LoopFlame = { spr: spr.setAlpha(0), baseDepth: row, phase: (seedOf(id) % 1000) / 1000, fit: 1, logsUnder: at.under, markLogs: markLogs.setAlpha(0) };
+    const [fw, fh] = EFFECTS.campfire.frame;
+    for (const part of [spr, markLogs]) part.setPosition(at.x, at.y + 1).setOrigin(part.originX, part.originY + 1 / part.displayHeight);
+    spr.setCrop(0, 0, fw, CAMPFIRE_CUT.row);
+    markLogs.setCrop(0, CAMPFIRE_CUT.row, fw, fh - CAMPFIRE_CUT.row);
     this.ringFires.set(id, ring);
     return ring;
   }
@@ -3655,14 +3662,10 @@ export class WorldScene extends Phaser.Scene {
       const hidden = !built && !markers.has(id);
       // in a painted ring the mark is the loop's own picture and the kit's fire, with its stones, is never seen (at no opacity: the light and the smoke still stand by it)
       const ring = this.ringFires.get(id);
-      const mark = ring?.spr ?? img;
+      const mark = ring ? [ring.spr, ring.markLogs!] : [img];
       this.tweens.killTweensOf(mark);
-      if (built) mark.setAlpha(ring ? 0 : 1);
-      else if (hidden) mark.setAlpha(0);
-      else {
-        mark.setAlpha(0.3);
-        this.tweens.add({ targets: mark, alpha: 0.6, duration: 800, yoyo: true, repeat: -1 });
-      }
+      for (const part of mark) part.setAlpha(built ? (ring ? 0 : 1) : hidden ? 0 : 0.3);
+      if (!built && !hidden) this.tweens.add({ targets: mark, alpha: 0.6, duration: 800, yoyo: true, repeat: -1 });
       const cycle = this.campCycles.get(id);
       if (cycle) {
         cycle.active = built;
@@ -6177,13 +6180,14 @@ export class WorldScene extends Phaser.Scene {
       const inView = spr.x > view.x - 4 * T && spr.x < view.right + 4 * T && spr.y > view.y - 4 * T && spr.y < view.bottom + 4 * T;
       const marks = night && inView && !this.campLit.has(id) && spr.alpha > 0;
       spr.setVisible(!marks);
+      ring?.markLogs?.setVisible(!marks);
       if (ring) this.flameCopy(ring, 'full', night && inView);
       if (!marks) {
         over?.hide();
         continue;
       }
       if (!over) this.flamesOver.set(spr, (over = new FlameOver(this, `flame-over-${++this.flameCount}`, NIGHT_LAYERS.pool + 0.4)));
-      over.show(spr, this.coversOf(spr, spr.getBounds()), POOL_ART);
+      over.show(spr, this.coversOf(spr, spr.getBounds()), POOL_ART, 1, 1, undefined, undefined, ring && this.logCovers(ring, spr, spr.getBounds()));
     }
   }
 
@@ -6201,7 +6205,12 @@ export class WorldScene extends Phaser.Scene {
     const h = f.pv.scaleY / base;
     const box = (f.flameBox ??= new Phaser.Geom.Rectangle());
     box.setTo(f.pv.x - f.pv.originX * f.pv.displayWidth / w, f.pv.y - f.pv.originY * f.pv.displayHeight / h, f.pv.displayWidth / w, f.pv.displayHeight / h);
-    over.show(f.pv, this.coversOf(f.pv, box), POOL_ART, w, h, CAMPFIRE_CUT, f.bendShifts);
+    over.show(f.pv, this.coversOf(f.pv, box), POOL_ART, w, h, CAMPFIRE_CUT, f.bendShifts, this.logCovers(f, f.pv, box));
+  }
+
+  /** What stands before the logs of a loop in a painted ring: the ring's stones too, which the flame over them stands before. */
+  private logCovers(f: LoopFlame, spr: Phaser.GameObjects.Sprite, box: Phaser.Geom.Rectangle): LogCovers | undefined {
+    return f.logsUnder === undefined ? undefined : { row: CAMPFIRE_CUT.row, covers: this.coversOf(spr, box, f.logsUnder) };
   }
 
   private readonly flamesOver = new WeakMap<object, FlameOver>();

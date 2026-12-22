@@ -34,9 +34,11 @@ function pixelDoor(camp: string[]): { built: string[]; pulsing: string[] } {
     b, session: session(camp), restoreArt: new Map(), campArt: art, ringFires: new Map(), campCycles: new Map(), embers: new Map(), campLit: new Set(), campGlows: new Map(), campLights: new Map(),
     tweens: {
       killTweensOf() {},
-      add: (t: { targets: { id: string }; alpha: number }) => {
-        expect([alpha.get(t.targets.id), t.alpha], 'the look of the marker').toEqual([0.3, 0.6]);
-        pulsing.push(t.targets.id);
+      add: (t: { targets: { id: string }[]; alpha: number }) => {
+        for (const { id } of t.targets) {
+          expect([alpha.get(id), t.alpha], 'the look of the marker').toEqual([0.3, 0.6]);
+          pulsing.push(id);
+        }
       },
     },
     refreshNodes() {}, refreshFires() {}, refreshGlints() {},
@@ -98,30 +100,34 @@ describe('the camp fire in a ring the land paints whole', () => {
   function scene(ringed: boolean) {
     const kit = pic();
     const mark = pic();
+    const markLogs = pic();
     const camp: string[] = [];
     const stepsAside: boolean[] = [];
     app.painted = { placesRestored() {}, hearthBuilt: (v: boolean) => stepsAside.push(v) } as never;
     const world = Object.assign(Object.create(WorldScene.prototype) as { refresh(): void }, {
-      b, session: session(camp), restoreArt: new Map(), campArt: new Map([[FIRE, kit]]), ringFires: new Map(ringed ? [[FIRE, { spr: mark }]] : []), campCycles: new Map(), embers: new Map(),
+      b, session: session(camp), restoreArt: new Map(), campArt: new Map([[FIRE, kit]]), ringFires: new Map(ringed ? [[FIRE, { spr: mark, markLogs }]] : []), campCycles: new Map(), embers: new Map(),
       campLit: new Set(), campGlows: new Map(), campLights: new Map(),
-      tweens: { killTweensOf: (t: { tween: boolean }) => { t.tween = false; }, add: (o: { targets: { tween: boolean } }) => { o.targets.tween = true; } },
+      tweens: { killTweensOf: (ts: { tween: boolean }[]) => { for (const t of ts) t.tween = false; }, add: (o: { targets: { tween: boolean }[] }) => { for (const t of o.targets) t.tween = true; } },
       refreshNodes() {}, refreshFires() {}, refreshGlints() {},
       piles: { refresh() {} }, stones: { refresh() {} }, carcasses: { refresh() {} }, packs: { refresh() {} },
     });
-    return { world, kit, mark, camp, stepsAside };
+    return { world, kit, mark, markLogs, camp, stepsAside };
   }
   afterEach(() => {
     delete app.painted;
   });
 
   test('the mark is logs and flame, pulsing, and the kit\'s fire with its own stones is never seen, built or not', () => {
-    const { world, kit, mark, camp, stepsAside } = scene(true);
+    const { world, kit, mark, markLogs, camp, stepsAside } = scene(true);
     kit.alpha = 0; // as buildCamp lays it
     world.refresh();
     expect([mark.alpha, mark.tween, kit.alpha, kit.tween]).toEqual([0.3, true, 0, false]);
+    // the mark's logs lie under the ring's stones and its flame over them: two pictures that pulse as one
+    expect([markLogs.alpha, markLogs.tween]).toEqual([0.3, true]);
     camp.push(FIRE);
     world.refresh();
     expect([mark.alpha, mark.tween, kit.alpha, kit.tween]).toEqual([0, false, 0, false]);
+    expect([markLogs.alpha, markLogs.tween]).toEqual([0, false]);
     // the painted ring stays under it
     expect(stepsAside).toEqual([false, false]);
   });

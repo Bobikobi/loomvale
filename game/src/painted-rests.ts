@@ -75,13 +75,13 @@ export function hearthSpot(rests: Rests | undefined, pieces: Pieces | undefined)
   return ring && ring.pieces.length > 0 && ring.pieces.every((id) => here.has(id)) ? ring.foot : undefined;
 }
 
-/** Where the logs and the flame stand inside the painted ring, in the scene's art px: only on a land that holds the ring whole (every piece found, each at the size the file names). */
-export function ringFireSpot(rests: Rests | undefined, pieces: Pieces | undefined, objects: readonly { i: number; w: number; h: number }[]): [number, number] | undefined {
+/** Where the logs and the flame stand inside the painted ring, in the scene's art px, and the foot row of the ring's furthest piece (the logs lie under all of them, so the front stones cover the logs' foot): only on a land that holds the ring whole (every piece found, each at the size the file names). */
+export function ringFireSpot(rests: Rests | undefined, pieces: Pieces | undefined, objects: readonly { i: number; w: number; h: number; fy: number }[]): { at: [number, number]; behind: number } | undefined {
   const ring = rests?.hearth;
   if (!ring?.whole || !hearthSpot(rests, pieces)) return undefined;
   const { sizes, fire } = ring.whole;
-  const whole = ring.pieces.every((id, k) => objects.some((o) => pieceOf(pieces, o.i) === id && o.w === sizes[k]?.[0] && o.h === sizes[k]?.[1]));
-  return whole ? fire : undefined;
+  const found = ring.pieces.map((id, k) => objects.find((o) => pieceOf(pieces, o.i) === id && o.w === sizes[k]?.[0] && o.h === sizes[k]?.[1])?.fy);
+  return found.every((fy) => fy !== undefined) ? { at: fire, behind: Math.min(...found) } : undefined;
 }
 
 /**

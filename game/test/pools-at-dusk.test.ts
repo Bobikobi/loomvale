@@ -176,7 +176,8 @@ test('a camp fire in the painted ring is no body of the night: the mark, then th
   });
   const kit = pic();
   const mark = { ...pic(), alpha: 0.3 };
-  const ring = { spr: mark, baseDepth: 223, phase: 0, fit: 1, flameBox: { setTo() {} } } as { spr: typeof mark; flameBox: object; pv?: ReturnType<typeof pic> };
+  const markLogs = { ...pic(), alpha: 0.3 };
+  const ring = { spr: mark, markLogs, logsUnder: 221.73, baseDepth: 223, phase: 0, fit: 1, flameBox: { setTo() {} } } as { spr: typeof mark; flameBox: object; pv?: ReturnType<typeof pic>; logs?: ReturnType<typeof pic> };
   const casts = vi.fn((_s: object, _night: boolean) => false);
   const campLit = new Set<string>();
   Object.assign(w, { campArt: new Map([[id, kit]]), ringFires: new Map([[id, ring]]), campLit, flamesOver: new WeakMap(), flameCount: 0, coversOf: () => [], beginCovers() {}, endCovers() {}, fireCasts: casts, lampPosts: [], ensureOwnFire() {}, fireSide: [], effects: { scale: 1, make: () => pic() } });
@@ -188,7 +189,7 @@ test('a camp fire in the painted ring is no body of the night: the mark, then th
     scene.flamesOverPool();
   };
   frame(1350);
-  expect([shown.has(mark), mark.visible, shown.has(kit)]).toEqual([true, false, false]);
+  expect([shown.has(mark), mark.visible, markLogs.visible, shown.has(kit)]).toEqual([true, false, false, false]);
   expect(casts).toHaveBeenLastCalledWith(kit, false);
   // built: the pools are never asked to take the kit's fire, whose stones nobody sees
   mark.alpha = 0;
@@ -196,6 +197,8 @@ test('a camp fire in the painted ring is no body of the night: the mark, then th
   frame(1350);
   expect(casts).toHaveBeenLastCalledWith(kit, false);
   expect([shown.has(mark), shown.has(ring.pv!), ring.pv!.depth]).toEqual([false, true, 223]);
+  // the logs lie under the ring's stones, the flame before them
+  expect(ring.logs!.depth).toBe(221.73);
   frame(720);
   expect([shown.has(ring.pv!), ring.pv!.visible]).toEqual([false, true]);
   // out of view the copy goes too
