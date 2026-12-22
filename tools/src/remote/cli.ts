@@ -2,7 +2,7 @@
  * `pnpm remote`: a lane's heavy work on GitHub's machine, the result files back here, nothing computed on the laptop (docs/team/REMOTE_RUNS.md).
  *
  *   pnpm remote test [--ref BRANCH] [--files A B ...] [--stage build|handover|all] [--steps typecheck,build,test] [--wait] [--out DIR]
- *   pnpm remote stills --scenes FILE.json [--ref BRANCH] [--beside BRANCH] [--size 1920x1080 | --phone] [--wait] [--out DIR]
+ *   pnpm remote stills --scenes FILE.json [--ref BRANCH] [--beside BRANCH | --of BRANCH] [--size 1920x1080 | --phone] [--wait] [--out DIR]
  *   pnpm remote get <run id> [--wait] [--out DIR]
  *
  * `test` sends the pushed commit of a branch (this one, or --ref): typecheck, the painted build and the tests, which are
@@ -39,14 +39,14 @@ export const WORK_JOB = 'Run the job';
 const RUNNER = 'tools/src/remote/runner.ts';
 const STILLS = 'tools/src/painted-stills.ts';
 const USAGE = `usage: pnpm remote test [--ref BRANCH] [--files A B ...] [--stage ${STAGES.join('|')}] [--steps ${TEST_STEPS.join(',')}] [--wait] [--max-minutes N] [--out DIR]
-       pnpm remote stills --scenes FILE.json [--ref BRANCH] [--beside BRANCH] [--size 1920x1080 | --phone] [--wait] [--max-minutes N] [--out DIR]
+       pnpm remote stills --scenes FILE.json [--ref BRANCH] [--beside BRANCH | --of BRANCH] [--size 1920x1080 | --phone] [--wait] [--max-minutes N] [--out DIR]
        pnpm remote get <run id> [--wait] [--max-minutes N] [--out DIR]`;
 
 export class Refused extends Error {}
 
 export type Ask = { wait: boolean; maxMinutes: number; out?: string } & (
   | { do: 'get'; run: string }
-  | { do: 'send'; kind: Kind; ref?: string; files: string[]; stage: Stage; steps: TestStep[]; stills?: { scenes: string; beside?: string; size?: string; phone?: boolean } }
+  | { do: 'send'; kind: Kind; ref?: string; files: string[]; stage: Stage; steps: TestStep[]; stills?: { scenes: string; beside?: string; only?: boolean; size?: string; phone?: boolean } }
 );
 
 export function parseArgs(argv: readonly string[]): Ask {
@@ -61,7 +61,7 @@ export function parseArgs(argv: readonly string[]): Ask {
   let stage: Stage | undefined;
   const files: string[] = [];
   let steps: TestStep[] = [...TEST_STEPS];
-  const stills: { scenes?: string; beside?: string; size?: string; phone?: boolean } = {};
+  const stills: { scenes?: string; beside?: string; only?: boolean; size?: string; phone?: boolean } = {};
   for (let i = 0; i < rest.length; i += 1) {
     const arg = rest[i]!;
     const value = () => {
@@ -79,7 +79,11 @@ export function parseArgs(argv: readonly string[]): Ask {
     else if (arg === '--ref') ref = value();
     else if (what === 'stills') {
       if (arg === '--scenes') stills.scenes = value();
-      else if (arg === '--beside') stills.beside = value();
+      else if (arg === '--beside' || arg === '--of') {
+        if (stills.beside) throw bad('--beside or --of, once');
+        stills.beside = value();
+        if (arg === '--of') stills.only = true;
+      }
       else if (arg === '--phone') stills.phone = true;
       else if (arg === '--size') {
         stills.size = value();
@@ -248,7 +252,7 @@ function stillsOf(ask: NonNullable<Extract<Ask, { do: 'send' }>['stills']>, list
     if (!at) throw new Refused(`origin has no branch ${ask.beside}: push it first`);
     beside = { ref: ask.beside, sha: at };
   }
-  return { scenes: list, size: ask.size, phone: ask.phone, beside };
+  return { scenes: list, size: ask.size, phone: ask.phone, beside, only: ask.only };
 }
 
 function sceneList(file: string): unknown[] {

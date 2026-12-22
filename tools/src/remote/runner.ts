@@ -39,8 +39,8 @@ export interface Job {
   /** the test files asked for; empty means `pnpm test:changed --stage <stage>` */
   files: string[];
   stage: Stage;
-  /** the kind `stills`: the scenes (still-list.ts), the frame, and the commit of a second build taken beside this one */
-  stills?: { scenes: unknown[]; size?: string; phone?: boolean; beside?: { ref: string; sha: string } };
+  /** the kind `stills`: the scenes (still-list.ts), the frame, and the commit of a second build taken beside this one; `only`: that one alone, the lane's checkout just holds the tool */
+  stills?: { scenes: unknown[]; size?: string; phone?: boolean; beside?: { ref: string; sha: string }; only?: boolean };
 }
 
 export interface Command {
@@ -104,11 +104,11 @@ function stillsCommands(ask: NonNullable<Job['stills']>, out: string): Command[]
   const frame = ask.phone ? ['--phone'] : ask.size ? ['--size', ask.size] : [];
   return [
     { name: 'bundle', args: ['bundle'], needed: true },
-    { name: 'build', args: build, needed: true },
+    ...(ask.only ? [] : [{ name: 'build', args: build, needed: true }]),
     ...second,
     {
       name: 'stills',
-      args: ['stills', '--dist', 'game/dist', ...(ask.beside ? ['--beside', `${BESIDE}/game/dist`] : []), '--scenes', join(out, 'scenes.json'), '--out', join(out, 'stills'), ...frame],
+      args: ['stills', '--dist', ask.only ? `${BESIDE}/game/dist` : 'game/dist', ...(ask.beside && !ask.only ? ['--beside', `${BESIDE}/game/dist`] : []), '--scenes', join(out, 'scenes.json'), '--out', join(out, 'stills'), ...frame],
       minutes: STILLS_MINUTES,
     },
   ];
@@ -176,7 +176,7 @@ function main(argv: readonly string[]): void {
     if (step.exit === null) step.why = r.error ? ((r.error as NodeJS.ErrnoException).code === 'ETIMEDOUT' ? `not ended after ${minutes} minutes` : r.error.message) : `stopped by ${r.signal}`;
     if ((name === 'build' || name === 'beside-build') && step.exit === 0) {
       const held = pictures(join(cwd, 'game/dist/painted'));
-      if (name === 'build') painted = held;
+      if (name === 'build' || job.stills?.only) painted = held;
       if (held === 0) {
         console.log('::error::the build holds no painted pictures: it would show the pixel ground');
         step.exit = 1;

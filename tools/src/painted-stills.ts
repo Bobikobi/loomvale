@@ -10,7 +10,7 @@
  *
  * It works without a GPU, which is what `pnpm remote stills` uses. There the first scene of a page costs minutes and the next ones little, so scenes that need the
  * same page (the same race, switches, levers, clouds and torch) are taken from one page, whatever their order in the list. The clock of the day is held at the scene's hour.
- * A scene that did not take (the hour, the weather, a fire, her light, her in the view) ends the run: no picture is kept under a name it does not show.
+ * A scene that did not take (the hour, the weather, a fire, her light, her in the view) is left out and the run ends with 1: no picture is kept under a name it does not show.
  *
  * DIR/<a|b>/<name>.png, or DIR/<name>.png without --beside, and DIR/stills.json: the renderer, each scene's facts and time, and the differing pixels.
  * STILLS_SETTLE_MS (900000) is how long the land may take to settle. Exit 0 all taken, 1 the run broke, 2 bad use.
@@ -34,7 +34,7 @@ const CALM_MEAN = 0.1;
 const CALM_LOOKS = 4;
 
 const RENDERER = `(() => { const g = document.createElement('canvas').getContext('webgl'); const e = g && g.getExtension('WEBGL_debug_renderer_info'); return e ? String(g.getParameter(e.UNMASKED_RENDERER_WEBGL)) : 'no webgl'; })()`;
-const FACTS = `(() => { const g = window.__game, w = g.world, p = window.__painted; return { minute: p.minuteNow(), lit: p.litMinute, night: w.night, rain: w.rainNow, light: w.lanternFor !== undefined, pools: w.pool ? w.pool.lastLights.map((l) => l.kind).sort() : null, camp: g.session.state.player.camp, restored: g.session.state.player.restored, race: g.session.state.player.race, overcast: p.sunWeather < 1 || p.hold.has('nosun'), cloud: w.cloudDay, fires: [...w.fires].filter(([, f]) => f.spr.texture.key === f.lit).map(([id]) => id), at: g.session.pos, zoom: w.cameras.main.zoom }; })()`;
+const FACTS = `(() => { const g = window.__game, w = g.world, p = window.__painted; return { minute: p.minuteNow(), lit: p.litMinute, night: w.night, rain: w.rainNow, light: w.lanternFor !== undefined, pools: w.pool ? w.pool.lastLights.map((l) => l.kind).sort() : null, camp: g.session.state.player.camp, gone: p.spriteObj.map((o, k) => (p.sprites[k].alpha === 0 ? o.i : -1)).filter((i) => i >= 0), restored: g.session.state.player.restored, race: g.session.state.player.race, overcast: p.sunWeather < 1 || p.hold.has('nosun'), cloud: w.cloudDay, fires: [...w.fires].filter(([, f]) => f.spr.texture.key === f.lit).map(([id]) => id), at: g.session.pos, zoom: w.cameras.main.zoom }; })()`;
 /** Puts her light out, and says whether it burned. */
 const PUT_OUT = `(() => { const w = window.__game.world, burned = w.lanternFor !== undefined; w.lanternFor = undefined; return burned; })()`;
 
@@ -53,6 +53,8 @@ interface Facts {
   pools: string[] | null;
   /** the camp's pieces that stand */
   camp: string[];
+  /** the land's painted pieces that are not drawn (alpha 0), by their place in the scene file */
+  gone: number[];
   restored: string[];
   race: string;
   /** the weather lies over the sun (rain, fog), and the day's weight of cloud */
@@ -63,6 +65,9 @@ interface Facts {
   at: [number, number];
   zoom: number;
 }
+
+/** The page works and does not show what the scene asks for: the other scenes are still taken. */
+class NotTaken extends Error {}
 
 const burns = (s: Still): boolean => s.light === 'lantern' || s.light === 'torch';
 
@@ -171,13 +176,13 @@ async function take(page: Page, s: Still): Promise<{ png: Buffer; facts: Facts }
     return 1; })()`);
   // the game lights her lantern by itself once, at dark on open ground; a scene that asks for her light does not wait for it
   await page.eval(burns(s) ? '(window.__game.world.lightLantern(), 1)' : PUT_OUT);
-  if (burns(s) && !(await page.eval<boolean>('window.__game.world.lanternFor !== undefined'))) throw new Error(`${s.name} did not take: no light of hers burns at ${s.at.join(',')} at ${s.hour} (never by day, in the town or in a camp's safe round)`);
+  if (burns(s) && !(await page.eval<boolean>('window.__game.world.lanternFor !== undefined'))) throw new NotTaken(`${s.name} did not take: no light of hers burns at ${s.at.join(',')} at ${s.hour} (never by day, in the town or in a camp's safe round)`);
   await settle(page, s, before);
   await page.eval(STOP);
   try {
     const facts = await page.eval<Facts>(FACTS);
     const why = notTaken(s, facts) ?? ((await page.eval<boolean>(ZOOM_LOST)) ? `the zoom is ${facts.zoom}` : undefined) ?? (await page.eval<string | null>(VIEW_AWAY)) ?? undefined;
-    if (why) throw new Error(`${s.name} did not take: ${why}`);
+    if (why) throw new NotTaken(`${s.name} did not take: ${why}`);
     return { png: await shot(page), facts };
   } finally {
     await page.eval(GO);
@@ -207,6 +212,7 @@ export async function main(argv: readonly string[]): Promise<number> {
   const builds = v.beside ? [{ id: 'a', dist: v.dist! }, { id: 'b', dist: v.beside }] : [{ id: '', dist: v.dist! }];
   const rows: { build: string; name: string; seconds: number; facts: Facts }[] = [];
   const kept = new Map<string, Buffer>();
+  const missed: string[] = [];
   let renderer = '';
   const report = { size: [view.width, view.height], renderer, scenes: stills, rows, differs: [] as { name: string; pixels: number; share: number; where: string }[] };
   const save = () => writeFileSync(join(out, 'stills.json'), `${JSON.stringify({ ...report, renderer }, null, 1)}\n`);
@@ -228,7 +234,17 @@ export async function main(argv: readonly string[]): Promise<number> {
           await page.eval(`(() => { document.getElementById('ui').style.visibility = 'hidden'; return 1; })()`);
           await page.eval('(window.__zoom = window.__game.world.cameras.main.zoom, 1)');
           for (const s of group) {
-            const { png, facts } = await take(page, s);
+            let got: Awaited<ReturnType<typeof take>>;
+            try {
+              got = await take(page, s);
+            } catch (e) {
+              if (!(e instanceof NotTaken)) throw e;
+              missed.push(join(build.id, e.message));
+              console.log(`MISSED ${missed.at(-1)}`);
+              t0 = Date.now();
+              continue;
+            }
+            const { png, facts } = got;
             writeFileSync(join(out, build.id, `${s.name}.png`), png);
             kept.set(`${build.id}/${s.name}`, png);
             const seconds = Math.round((Date.now() - t0) / 1000);
@@ -244,7 +260,7 @@ export async function main(argv: readonly string[]): Promise<number> {
       }
     }
     if (v.beside) {
-      for (const s of stills) {
+      for (const s of stills.filter(({ name }) => kept.has(`a/${name}`) && kept.has(`b/${name}`))) {
         const a = rgba(kept.get(`a/${s.name}`)!);
         const b = rgba(kept.get(`b/${s.name}`)!);
         const pixels = diffPixels(a.data, b.data);
@@ -254,7 +270,8 @@ export async function main(argv: readonly string[]): Promise<number> {
     }
     save();
     console.log(`${rows.length} stills at ${view.width}x${view.height}, ${renderer}`);
-    return 0;
+    if (missed.length > 0) console.error(`${missed.length} not taken:\n${missed.join('\n')}`);
+    return missed.length > 0 ? 1 : 0;
   } finally {
     await browser.close();
   }

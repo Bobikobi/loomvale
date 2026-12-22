@@ -21,7 +21,7 @@ export interface Still {
   restored: string[];
   /** who she is */
   race: 'human' | 'elf' | 'skeleton';
-  /** a trial's own words in the page's address, like "racefx=2" */
+  /** a trial's own words in the page's address, like "racefx=2" or "nocuts" */
   switches: string[];
   hold: string[];
   moving: boolean;
@@ -70,7 +70,7 @@ export function readStills(list: unknown, known?: ReadonlySet<string>): Still[] 
     const race = s.race ?? 'human';
     if (!RACES.includes(race as string)) throw bad(`\`race\` is ${RACES.join(', ')}`);
     const switches = s.switches ?? [];
-    if (!Array.isArray(switches) || switches.some((w) => typeof w !== 'string' || !/^[a-z0-9]+=[a-z0-9.-]+$/.test(w))) throw bad('`switches` is a list of words for the page, like "racefx=2"');
+    if (!Array.isArray(switches) || switches.some((w) => typeof w !== 'string' || !/^[a-z0-9]+(=[a-z0-9.-]+)?$/.test(w))) throw bad('`switches` is a list of words for the page, like "racefx=2"');
     const own = (switches as string[]).find((w) => OWN_WORDS.includes(w.split('=')[0]!));
     if (own) throw bad(`${own} is not a trial's switch: the scene has a field for it, or the tool sets it itself`);
     const hold = s.hold ?? [];

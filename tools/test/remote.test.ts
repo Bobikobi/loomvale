@@ -142,6 +142,13 @@ describe('stills', () => {
     expect(c.find((x) => x.bin === 'git')!.args).toContain('b'.repeat(40));
     expect(c.at(-1)!.args.join(' ')).toContain('--beside ../beside/game/dist');
   });
+  it('draws another branch alone, with the tool of this one', () => {
+    const c = commandsFor({ ...job, stills: { scenes: [], only: true, beside: { ref: 'feat/x', sha: 'c'.repeat(40) } } }, '/r');
+    expect(c.map((x) => x.name)).toEqual(['bundle', 'beside', 'beside-install', 'beside-bundle', 'beside-build', 'stills']);
+    expect(c.at(-1)!.args.slice(0, 5)).toEqual(['stills', '--dist', '../beside/game/dist', '--scenes', '/r/scenes.json']);
+    expect(parseArgs(['stills', '--scenes', 'a.json', '--of', 'feat/x'])).toMatchObject({ stills: { beside: 'feat/x', only: true } });
+    expect(() => parseArgs(['stills', '--scenes', 'a.json', '--of', 'feat/x', '--beside', 'develop'])).toThrow(/once/);
+  });
   it('stops a step before the job itself is stopped, so the pictures taken by then come back', () => {
     expect(minutesLeft(48, 2)).toBe(48);
     expect(minutesLeft(48, 20)).toBe(32);
