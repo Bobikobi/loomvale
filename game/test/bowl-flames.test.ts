@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import map from '../../content/core/map.json';
 import kit from '../../content/kit/core/kit.json';
 import { readPng } from '../../tools/src/pngcache';
-import { BOWL_FLAMES, burnBowl, stepBowl } from '../src/bowl-flames';
+import { BOWL_FLAME_SIZE, BOWL_FLAMES, burnBowl, stepBowl } from '../src/bowl-flames';
 import { CAMPFIRE_SPLIT, EFFECTS } from '../src/effects';
 
 const KIT = resolve(__dirname, '../../content/kit/core');
@@ -74,14 +74,31 @@ describe('the fire in a stone fire bowl', () => {
     }
   });
 
-  it('stands the loop on the coals: over the bowl at its middle, at the post\'s own pixel size, in front of it by a hair', () => {
+  it('stands the loop on the coals: over the bowl at its middle, at the size set for the bowls, in front of it by a hair', () => {
     const { post, flame } = lit();
-    expect(flame.scaleX).toBe(post.scaleX);
+    expect(flame.scaleX).toBe(post.scaleX * BOWL_FLAME_SIZE);
     expect(flame.x).toBe(100 + 2 * 0.25);
     expect(flame.y).toBe(200 - (192 - 86) * 0.25);
     expect(flame.depth).toBeGreaterThan(post.depth);
     expect(flame.depth - post.depth).toBeLessThan(0.1);
     expect(lit(true).flame.x).toBe(100 - 2 * 0.25);
+  });
+
+  it('fills most of the bowl\'s mouth at its widest, and never stands wider than it', () => {
+    const { data, width } = readPng(resolve(__dirname, '../public', EFFECTS.campfire.url));
+    let widest = 0;
+    for (let n = 0; n < EFFECTS.campfire.frames; n++) for (let y = CAMPFIRE_SPLIT.row - 10; y < CAMPFIRE_SPLIT.row; y++) {
+      const xs = Array.from({ length: fw }, (_, x) => x).filter((x) => data[((Math.floor(n / 8) * fh + y) * width + (n % 8) * fw + x) * 4 + 3]);
+      widest = Math.max(widest, xs[xs.length - 1]! - xs[0]! + 1);
+    }
+    for (const [ref, at] of Object.entries(BOWL_FLAMES)) {
+      const { file, w } = entry(ref);
+      const pic = readPng(join(KIT, file)).data;
+      const row = Array.from({ length: w }, (_, x) => x).filter((x) => pic[(at.foot * w + x) * 4 + 3]);
+      const share = (widest * BOWL_FLAME_SIZE) / (row[row.length - 1]! - row[0]! + 1);
+      expect(share, ref).toBeGreaterThan(0.7);
+      expect(share, ref).toBeLessThan(1);
+    }
   });
 
   it('shows the flame without the logs, and leaves the picture whole for whoever asks for it next', () => {

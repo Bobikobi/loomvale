@@ -6150,7 +6150,8 @@ export class WorldScene extends Phaser.Scene {
         continue;
       }
       if (!over) this.flamesOver.set(flame, (over = new FlameOver(this, `flame-over-${++this.flameCount}`, NIGHT_LAYERS.pool + 0.4)));
-      over.show(flame, this.coversOf(flame, flame.getBounds(this.bowlBox)), POOL_ART);
+      // on the loop's own pixels: it is drawn smaller than the pool's, whose grid would drop some of them
+      over.show(flame, this.coversOf(flame, flame.getBounds(this.bowlBox)), 1 / flame.scaleX);
     }
     // the marker of a camp fire not built yet (camp-markers.ts) wears the burning ring's picture, half clear: shaded by the night as a body its stones went dark and only the
     // flame's own pixels stayed bright, in a light's reach, so it read as a fire gone wrong. It is a sign: shown over the pool at its drawn colours, as before any pool was made

@@ -19,6 +19,9 @@ export const BOWL_FLAMES: Readonly<Record<string, BowlFlame>> = {
   'core/base-kit:props/lantern_post_stone_c': { rim: 75, foot: 86, mid: 34 },
 };
 
+/** The loop's size against the bowl's own pixels: at its widest it fills nine tenths of the east bowl's mouth, as the drawn flame did; at 1 it left both sides of the coals bare (the look lead, 22.12). */
+export const BOWL_FLAME_SIZE = 1.25;
+
 /** A post whose bowl burns: the post, the loop's sprite over it and where in the loop it starts. */
 export interface BurningBowl {
   post: Phaser.GameObjects.Image;
@@ -50,7 +53,7 @@ export function burnBowl(post: Phaser.GameObjects.Image, make: () => Phaser.Game
     .setFrame(flameFrame(0))
     .setOrigin(0.5, 1)
     .setFlipX(post.flipX)
-    .setScale(post.scaleX, post.scaleY)
+    .setScale(post.scaleX * BOWL_FLAME_SIZE, post.scaleY * BOWL_FLAME_SIZE)
     .setPosition(post.x + (post.flipX ? -side : side), post.y - (whole.cutHeight - at.foot) * post.scaleY)
     .setDepth(post.depth + 0.01);
   const bowl = { post, flame, phase: seed % (EFFECTS.campfire.frames * EFFECTS.campfire.ms) };
