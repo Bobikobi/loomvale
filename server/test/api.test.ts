@@ -8,6 +8,7 @@ import { newerKernel } from '../src/api';
 import { applyStatePatch, publicState } from '../src/patch';
 import { bfsNear, bfsToTile, loadBundle, loadPixelBundle } from '../../tools/test/helpers/world.js';
 import { type Open, Walker, canEnter } from '../../game/src/walking';
+import { RemoteSession, fetchWire } from '../../game/src/remote';
 
 const PLAYER = 'player-1';
 let bundle: Bundle;
@@ -1198,6 +1199,30 @@ describe('a night in a bed over /action (public #1521, PR 3a)', () => {
     expect(await early.json()).toMatchObject({ reason: 'clock-ahead' });
     const woke = await post(base, '/action', { version: 2, tick: dawn, action: { t: 'sort' } });
     expect(woke.status, await woke.clone().text()).toBe(200);
+  });
+
+  test("the game's own clock stands at dawn after the night, the server takes what comes next, and a page opened again right after it wakes at dawn too", async () => {
+    const state = atTheDoor(valley);
+    const { base, store } = await api(state, 1_000_000, valley);
+    const signedIn: typeof fetch = (input, init) => fetch(input, { ...init, headers: { ...(init?.headers as Record<string, string>), authorization: 'Bearer test' } });
+    const wire = fetchWire(base, signedIn);
+    const game = await RemoteSession.join(valley, wire, null);
+    expect(game.tick).toBe(at(21));
+    const slept = await game.act({ t: 'sleep', place: 'core/elder', at: state.player.at });
+    expect(slept.ok, slept.ok ? '' : slept.error).toBe(true);
+    expect(game.tick).toBe(at(29));
+    expect(game.busy).toBe(false);
+
+    // the page closed before anything else was sent: the record still stands at the evening, the clock does not
+    expect(store.record.state.tick).toBe(at(21));
+    const again = await RemoteSession.join(valley, wire, null);
+    expect(again.tick).toBe(at(29));
+    expect(again.busy).toBe(false);
+
+    // with no wall time spent, the server accepts an action at that dawn, and its own clock is there after it
+    const next = await again.act({ t: 'sort' });
+    expect(next.ok, next.ok ? '' : next.error).toBe(true);
+    expect(store.record.state.tick).toBe(at(29));
   });
 
   test('without a bed in the house the same request is refused and the record is left as it was', async () => {

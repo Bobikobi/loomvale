@@ -235,7 +235,8 @@ export class RemoteSession implements GameSession {
     // time running backwards. Work under way finishes when the clock runs again: the server lets game
     // time run only as fast as the wall clock since it last accepted a step (`server/src/api.ts`, checkClock),
     // so a player back before the work is done would be refused as ahead of time. The work ends on the phone.
-    this.tick = state.tick;
+    // A night in a bed is no work under way: the server already counts it as elapsed, so a sleeper who comes back wakes at its dawn.
+    this.tick = Math.max(state.tick, state.player.asleepUntil ?? 0);
     this.pos = [state.player.at[0], state.player.at[1]];
   }
 
