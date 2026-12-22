@@ -590,6 +590,7 @@ export class World3D implements WorldView {
     this.auto = null;
     this.held.clear();
     this.lanternFor = undefined;
+    this.musicNow = undefined;
     this.hinted.clear();
     this.inside.clear();
     this.unbind = [

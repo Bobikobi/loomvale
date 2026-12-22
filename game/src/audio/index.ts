@@ -222,14 +222,18 @@ function installVisibility(): void {
   });
 }
 
-/** The music is asked for (and its file fetched) once the first gesture made the graph, even while the context is still waking. */
+/**
+ * The music is asked for (and its file fetched) once the first gesture made the graph, even while the context is
+ * still waking. A muted game plays no piece, so it fetches none.
+ */
 function syncMusic(): void {
   const source: MusicSource = filesAllowed ? musicSource : 'synth';
-  if (!graph || (appliedSong === requestedSong && appliedSource === source)) return;
-  appliedSong = requestedSong;
+  const song = isMuted ? null : requestedSong;
+  if (!graph || (appliedSong === song && appliedSource === source)) return;
+  appliedSong = song;
   appliedSource = source;
   try {
-    graph.pieces.play(requestedSong ? STATE_OF[requestedSong] : null, source, requestedFade);
+    graph.pieces.play(song ? STATE_OF[song] : null, source, requestedFade);
   } catch (error) {
     // the music is never worth a frame: a browser that refuses it plays on without it (G27)
     console.warn('the music could not start', error);
@@ -425,6 +429,7 @@ function setMuted(muted: boolean): void {
   if (muted) lightning.silence();
   writeMuted(storage(), muted);
   if (!context || !graph) return;
+  syncMusic();
   if (muted) graph.nature.reset();
   const now = context.currentTime;
   graph.master.gain.cancelScheduledValues(now);

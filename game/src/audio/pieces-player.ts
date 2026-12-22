@@ -6,7 +6,7 @@
  *   state first comes, never before play begins.
  * - synth: the same notes (pieces.ts) played live on the synth's voices (voices.ts).
  * A change of piece or of source is a crossfade, and what sounds goes on until the new one can sound. A file that
- * cannot be fetched or decoded plays on the synth.
+ * cannot be fetched or decoded plays on the synth, until the player switches back to the real instruments.
  */
 import { beatSeconds, loopSeconds, piece, type Piece } from './pieces';
 import type { MusicSource } from './source';
@@ -83,6 +83,8 @@ export class PiecePlayer {
 
   /** Plays a state's piece from a source, crossfading from what plays now over `fadeMs`; null fades to silence. */
   play(state: MusicState | null, source: MusicSource, fadeMs: number): void {
+    // the player switching back to the real instruments is asking for another try of what failed
+    if (source === 'real' && this.wanted === 'synth') this.broken.clear();
     this.wanted = source;
     const asked = this.active;
     const real = source === 'real' && state !== null && !this.broken.has(state) ? 'real' : 'synth';
@@ -118,12 +120,16 @@ export class PiecePlayer {
     );
   }
 
-  /** The file would not play: this state plays on the synth, now and from here on. */
+  /** The file would not play: this state plays on the synth, now and until another try. */
   private lost(track: Track, fadeMs: number): void {
     this.broken.add(track.state);
     if (this.active !== track) return;
+    if (track !== this.sounding) track.stop(this.context.currentTime);
     this.active = null;
+    const wanted = this.wanted;
     this.play(track.state, 'synth', fadeMs);
+    // the fallback is not the player's choice
+    this.wanted = wanted;
   }
 
   /**
@@ -131,9 +137,7 @@ export class PiecePlayer {
    * plays it, and the next tap tries the sampled file again.
    */
   private refused(track: Track): void {
-    const wanted = this.wanted;
     this.lost(track, CROSSFADE_MS);
-    this.wanted = wanted;
     globalThis.document?.addEventListener('pointerdown', () => {
       this.broken.delete(track.state);
       if (this.wanted === 'real' && this.active?.state === track.state) this.play(track.state, 'real', CROSSFADE_MS);
@@ -164,8 +168,11 @@ export class PiecePlayer {
         el.addEventListener('canplay', () => ok(), { once: true });
         el.addEventListener('error', () => fail(new Error(`cannot play ${src}`)), { once: true });
       });
-      // a line that drops after the first note leaves the element silent: the synth takes the routine over
+      // an element that failed is done with: another try makes a new one. A line that drops after the first note
+      // leaves it silent, so the synth takes the routine over.
       el.addEventListener('error', () => {
+        el.pause();
+        if (this.stream?.el === el) this.stream = null;
         if (this.active?.source === 'real' && this.active.state === state) this.lost(this.active, CROSSFADE_MS);
       });
       this.stream = { el, level, ready };
@@ -198,10 +205,18 @@ export class PiecePlayer {
           this.context.removeEventListener('statechange', follow);
           // the element pauses only when no newer routine track has taken it
           if (![this.active, this.sounding].some((t) => t?.state === 'routine' && t.source === 'real')) el.pause();
+          try {
+            level.disconnect(gain);
+          } catch {
+            // never connected: the track was dropped before it started
+          }
           gain.disconnect();
         }, (at - this.context.currentTime) * 1_000 + 100);
       },
     };
+    // Asked to play at once, though nothing is heard until start() connects it: some browsers load a media element
+    // only when it is played, so it would never say `canplay`; and a tap that leads here counts for the element.
+    follow();
     return track;
   }
 
@@ -220,6 +235,8 @@ export class PiecePlayer {
           return r.arrayBuffer();
         })
         .then((bytes) => this.context.decodeAudioData(bytes));
+      // a failed file is not kept: another try fetches it again
+      buffer.catch(() => this.buffers.delete(state));
       this.buffers.set(state, buffer);
     }
     let node: AudioBufferSourceNode | null = null;

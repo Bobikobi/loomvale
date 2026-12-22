@@ -69,30 +69,31 @@ function fakeContext(decode: () => Promise<unknown> = () => Promise.resolve({}))
   return { context: context as unknown as AudioContext, gains };
 }
 
-/** The routine's media element: it can play as soon as it has an address, unless the address is one that fails. */
+/** The routine's media element, as the strictest browser has it: it loads only once it is played. */
 class FakeAudio {
   static made: FakeAudio[] = [];
   static failing = false;
   static refusing = false;
-  static held = false;
   preload = '';
   loop = false;
   playing = false;
   private readonly listeners = new Map<string, (() => void)[]>();
   private address = '';
+  private loading = false;
   constructor() { FakeAudio.made.push(this); }
   addEventListener(type: string, listener: () => void): void {
     this.listeners.set(type, [...(this.listeners.get(type) ?? []), listener]);
   }
-  set src(address: string) {
-    this.address = address;
-    if (!FakeAudio.held) setTimeout(() => this.emit(FakeAudio.failing ? 'error' : 'canplay'), 0);
-  }
+  set src(address: string) { this.address = address; }
   get src(): string { return this.address; }
   emit(type: string): void { for (const listener of this.listeners.get(type) ?? []) listener(); }
   play(): Promise<void> {
     if (FakeAudio.refusing) return Promise.reject(Object.assign(new Error('not allowed'), { name: 'NotAllowedError' }));
     this.playing = true;
+    if (!this.loading) {
+      this.loading = true;
+      setTimeout(() => this.emit(FakeAudio.failing ? 'error' : 'canplay'), 0);
+    }
     return Promise.resolve();
   }
   pause(): void { this.playing = false; }
@@ -107,7 +108,6 @@ beforeEach(() => {
   FakeAudio.made = [];
   FakeAudio.failing = false;
   FakeAudio.refusing = false;
-  FakeAudio.held = false;
   vi.stubGlobal('Audio', FakeAudio);
 });
 
@@ -202,6 +202,33 @@ describe('the files and play', () => {
     FakeAudio.made.at(-1)!.emit('error');
     await settle();
     expect(late.now()).toEqual({ state: 'routine', source: 'synth' });
+    // a change of state does not try the file again; the player's switch does, with a new element
+    late.play('routine', 'real', 2_000);
+    await settle();
+    expect(late.now()).toEqual({ state: 'routine', source: 'synth' });
+    late.play('routine', 'synth', 2_000);
+    late.play('routine', 'real', 2_000);
+    await settle();
+    expect(late.now()).toEqual({ state: 'routine', source: 'real' });
+    expect(FakeAudio.made).toHaveLength(3);
+  });
+
+  test('a muted game fetches no file, and unmuting it asks for the piece of the moment', async () => {
+    const { sound, fetched } = await page({ 'openfold.sound.1': '{"muted":true}' });
+    sound.music('valley', 1500);
+    sound.unlock();
+    sound.playBegan();
+    await settle(3_000);
+    expect(sound.state().playing).toBeNull();
+    expect(sound.state().fetched).toEqual([]);
+    expect(fetched).not.toHaveBeenCalled();
+    sound.setMuted(false);
+    await settle();
+    expect(sound.state().playing).toEqual({ state: 'routine', source: 'real' });
+    sound.setMuted(true);
+    await settle(3_000);
+    expect(sound.state().playing).toBeNull();
+    expect(FakeAudio.made[0]!.playing).toBe(false);
   });
 
   test('a browser that refuses the element outside a tap gets the synth, and the next tap the file', async () => {

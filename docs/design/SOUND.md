@@ -284,7 +284,7 @@ So B answers the length, the states and the switching, but not the sound of real
 - **The files.** `game/public/music/`, 2,418,101 bytes in five Ogg Vorbis files: `routine.ogg` 1,299,841, `night.ogg` 324,692, `hunting.ogg` 267,759, `combat.ogg` 291,800, `near-death.ogg` 234,009. The licence is `LICENSE.txt` beside them; the credit is in CREDITS.md and the game's Credits window.
 - **The state** (`audio/state.ts`, most pressing first): near death (health under the kernel's low mark), a fight (the predator's hunt of the player), the player's own hunt (not wired: it never comes), night off the town's cobbles, else the routine. A change crossfades in 2 s, a fight comes in in 0.5 s, and a state that ends falls back.
 - **Before the wake** the synth plays the routine (after the first tap, as browsers require) and no music file is asked for. When the session starts the sampled file takes over; each other file is asked for the first time its state comes. The routine streams; the loops are decoded whole.
-- **A file that will not play** (not fetched, not decoded, the line dropped, the element refused outside a tap) plays on the synth.
+- **A file that will not play** (not fetched, not decoded, the line dropped, the element refused outside a tap) plays on the synth; switching to Synth and back tries it again. A muted game plays no piece and fetches none.
 - **The switch** is in Settings under Sound, "Music: Real instruments / Synth", kept on the device (`openfold.music.1`). A device that keeps the synth fetches nothing.
 
 ## 6. Open-licence candidates
