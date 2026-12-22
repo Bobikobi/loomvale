@@ -30,7 +30,6 @@ export const WAITING: Readonly<Record<string, string>> = {
   'core/base-kit:props/sapling': 'a stage of the oak, goes with it',
   'core/base-kit:props/stump': 'a stage of the oak, goes with it',
   'core/base-kit:props/broken_statue': 'foreign, and the painting holds no statue',
-  'core/base-kit:props/lantern_post': 'foreign: a black ring, coarse steps; the town\'s is the painting\'s own lamp already, the hill\'s and the arch\'s become stone bowls in #1711',
   'core/base-kit:props/log_fallen': 'foreign: a black ring, flat planks',
   'core/base-kit:props/rock_stones': 'foreign: flat grey, a dark ring',
   'core/base-kit:props/hazard_pit': 'foreign, and the painting holds no pit',
