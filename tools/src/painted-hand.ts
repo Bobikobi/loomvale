@@ -78,6 +78,10 @@ export function handIssues(placed: ReadonlyMap<string, string>, cut: ReadonlySet
     if (cut.has(ref) || ref in judged || ref in waiting) continue;
     err(ref, `stands on the painted valley (${at}) with neither a drawing of the painting's own (${CUTS}) nor a row that says it was judged beside its painted twin. Cut it from the painting (docs/art/reuse/kit-hand/pack.py), or judge it at 1:1 and name the twin and the day in JUDGED`);
   }
+  for (const ref of Object.keys(judged)) {
+    if (cut.has(ref)) err(ref, 'has its painted drawing now: take its row off JUDGED');
+    else if (!placed.has(ref)) err(ref, 'stands nowhere on the valley any more: take its row off JUDGED');
+  }
   for (const ref of Object.keys(waiting)) {
     if (cut.has(ref)) err(ref, 'has its painted drawing now: take its name off WAITING');
     else if (ref in judged) err(ref, 'is judged and waits: take its name off WAITING');

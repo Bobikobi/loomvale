@@ -9,7 +9,7 @@ import { ART_PX } from './walking';
 import { retex } from './kitart';
 import { drawingAt, familyOf } from './nodedrawing';
 import { offerMap } from './normal-maps';
-import { CUT_DENSITY, CUT_KEY, cutAt, cutFrame, cutKindOf, cutPicks, plateSwaps, type CutSpot, type CutsData, type PlateBox } from './painted-cuts-core';
+import { CUT_DENSITY, CUT_KEY, cutAt, cutFrame, cutKindOf, cutPicks, plateSwaps, type CutSpot, type CutsData, type PlateBox, type PlateSwap } from './painted-cuts-core';
 import { canvasOf } from './painted-woods';
 
 /** world units to a tile */
@@ -20,6 +20,9 @@ export interface CutsLoad {
   sheet: HTMLCanvasElement;
   normal?: HTMLCanvasElement;
 }
+
+/** Each piece's unit and its corner on that unit's sheet (scene.json `tiles.pieces`). */
+type PlateSlots = readonly (readonly [number, number, number] | null)[];
 
 /** The cuts of a land, or undefined for a land that has none or when the page asks for the kit's own (`nocuts`). A land whose sheet is missing draws the kit's own too. */
 export async function readCuts(base: string, off = false): Promise<CutsLoad | undefined> {
@@ -51,25 +54,43 @@ export function cutSpots(b: Pick<Bundle, 'map' | 'instances' | 'resources'>, dat
   return out;
 }
 
+/** The swaps of the plate's pieces (`plateSwaps`) by the unit whose sheet holds them. `slots`: each piece's unit and its corner on that unit's sheet. */
+export function platedUnits(load: CutsLoad, objects: readonly PlateBox[], slots: PlateSlots): Map<number, PlateSwap[]> {
+  const out = new Map<number, PlateSwap[]>();
+  for (const s of plateSwaps(load.data, objects)) {
+    const unit = slots[s.piece]?.[0];
+    if (unit !== undefined) out.set(unit, [...(out.get(unit) ?? []), s]);
+  }
+  return out;
+}
+
 /**
- * A unit's sheet of the plate's pieces with the cuts laid over the pieces that wear one (`plateSwaps`), or undefined when none of its pieces does. `slots`: each piece's unit and its corner on that
- * unit's sheet; what the piece holds beside its bush (the bank behind it) stays; `relief`: the sheet is the pieces' normal maps, and takes the cuts' own.
+ * A unit's sheet of the plate's pieces with the cuts laid over the pieces that wear one. What a piece holds beside its bush (the bank behind it) stays. `relief`: the sheet is the pieces' normal maps
+ * and takes the cuts' own, only where the cut has a pixel: that map is solid, its empty px face the viewer. Read back by the CPU, so the canvas is kept off the graphics card.
  */
-export function platedSheet(load: CutsLoad, objects: readonly PlateBox[], slots: readonly (readonly [number, number, number] | null)[], unit: number, picture: CanvasImageSource & { width: number; height: number }, relief: boolean): HTMLCanvasElement | undefined {
-  const from = relief ? load.normal : load.sheet;
-  const swaps = from ? plateSwaps(load.data, objects).filter((s) => slots[s.piece]?.[0] === unit) : [];
-  if (!from || !swaps.length) return undefined;
-  const c = document.createElement('canvas');
-  c.width = picture.width;
-  c.height = picture.height;
-  const ctx = c.getContext('2d')!;
+export function platedSheet(load: CutsLoad, swaps: readonly PlateSwap[], slots: PlateSlots, picture: CanvasImageSource & { width: number; height: number }, relief: boolean): HTMLCanvasElement {
+  const context = (w: number, h: number): CanvasRenderingContext2D => {
+    const c = document.createElement('canvas');
+    c.width = w;
+    c.height = h;
+    return c.getContext('2d', { willReadFrequently: true })!;
+  };
+  const ctx = context(picture.width, picture.height);
   ctx.drawImage(picture, 0, 0);
+  if (relief && !load.normal) return ctx.canvas;
   for (const s of swaps) {
     const [, sx, sy] = slots[s.piece]!;
     const p = load.data.pieces[s.cut]!;
-    ctx.drawImage(from, p.sx + s.from.x, p.sy + s.from.y, s.from.w, s.from.h, sx + s.at.x, sy + s.at.y, s.from.w, s.from.h);
+    const { x, y, w, h } = s.from;
+    const cut = context(w, h);
+    cut.drawImage(load.sheet, p.sx + x, p.sy + y, w, h, 0, 0, w, h);
+    if (relief) {
+      cut.globalCompositeOperation = 'source-in';
+      cut.drawImage(load.normal!, p.sx + x, p.sy + y, w, h, 0, 0, w, h);
+    }
+    ctx.drawImage(cut.canvas, sx + s.at.x, sy + s.at.y);
   }
-  return c;
+  return ctx.canvas;
 }
 
 export class PaintedCuts {

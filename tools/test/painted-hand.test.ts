@@ -47,5 +47,8 @@ describe('one hand on the painted valley', () => {
     expect(handIssues(placed, new Set(), { [NEW]: {} }, waiting)[0]!.message).toMatch(/is judged/);
     expect(handIssues(new Map(), new Set(), {}, waiting)[0]!.message).toMatch(/stands nowhere/);
     expect(handIssues(placed, new Set(), {}, waiting)).toEqual([]);
+    // a judged row goes stale the same way
+    expect(handIssues(placed, new Set([NEW]), { [NEW]: {} }, {})[0]!.message).toMatch(/off JUDGED/);
+    expect(handIssues(new Map(), new Set(), { [NEW]: {} }, {})[0]!.message).toMatch(/off JUDGED/);
   });
 });

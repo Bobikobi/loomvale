@@ -12,7 +12,7 @@ import { LIES, STANDING } from '../src/painted-threads-core';
 import { seatsOnStone } from '../src/tree-seat-core';
 
 vi.mock('phaser', () => ({ Textures: { FilterMode: { LINEAR: 0, NEAREST: 1 } } }));
-const { PaintedCuts, cutSpots, readCuts } = await import('../src/painted-cuts');
+const { PaintedCuts, cutSpots, platedUnits, readCuts } = await import('../src/painted-cuts');
 
 const dir = join(__dirname, '..', 'painted');
 const data = JSON.parse(readFileSync(join(dir, 'valley-v1.cuts.json'), 'utf8')) as CutsData;
@@ -101,6 +101,15 @@ describe('the painting\'s own berry bushes stand picked', () => {
     const swaps = plateSwaps(data, [{ x0: a!.x0 - 90, y0: a!.y0 - 90, w: 200, h: 200 }, { x0: a!.x0 + a!.w, y0: a!.y0, w: 40, h: 40 }, loose]);
     expect(swaps).toEqual([{ piece: 2, cut: data.pieces.findIndex((p) => p.id === 'bush_empty-1'), from: { x: 0, y: 2, w: a!.w, h: a!.h - 2 }, at: { x: 4, y: 0 } }]);
     expect(plateSwaps(data, [])).toEqual([]);
+  });
+
+  test('a unit that holds no such piece has nothing to lay, one that holds two lays both', () => {
+    const load = { data, sheet: {} as HTMLCanvasElement };
+    const boxes = data.pieces.filter((p) => p.over).map((p) => ({ x0: p.over![0], y0: p.over![1], w: p.w, h: p.h }));
+    const units = platedUnits(load, boxes, [[0, 0, 0], [2, 0, 0], [2, 60, 0]]);
+    expect([...units].map(([u, s]) => [u, s.map((x) => x.piece)]).sort()).toEqual([[0, [0]], [2, [1, 2]]]);
+    // a piece no unit's sheet holds is left out
+    expect(platedUnits(load, boxes, [null, null, null]).size).toBe(0);
   });
 
   // the plate itself is a store file, so a machine without it has nothing to hold

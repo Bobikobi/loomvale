@@ -38,7 +38,7 @@ import { PaintedBlades, readBlades, type BladesLoad } from './painted-blades';
 import { PaintedThreads } from './painted-threads';
 import { ShadeCopies, bladeShade, maskRows } from './painted-blades-core';
 import type { CoverBakeAsk, CoverBaked, CoverMasksAsk, ShadeAsk, ShadeRead } from './shade-worker';
-import { PaintedCuts, platedSheet, readCuts, type CutsLoad } from './painted-cuts';
+import { PaintedCuts, platedSheet, platedUnits, readCuts, type CutsLoad } from './painted-cuts';
 import { PaintedWoods, WOODS_KEY, readWoods, woodsFeet, type WoodsLoad } from './painted-woods';
 import * as Phaser from 'phaser';
 import { cutFromPainted, idleEmitter, keptInPainted } from './idle-air';
@@ -1469,6 +1469,8 @@ export class PaintedMount {
 
   /** the painting's own things in place of the kit's (painted-cuts.ts), read beside the scene; absent for a land that has none or with `?nocuts` */
   cutsLoad?: CutsLoad;
+  /** the plate's pieces that wear a cut, by unit; worked out once a land */
+  private plated?: ReturnType<typeof platedUnits>;
   private cuts?: PaintedCuts;
 
   /** The land's woods, once read: their trunks refuse the body like the plate's own, so the discs are made again. */
@@ -3993,12 +3995,16 @@ export class PaintedMount {
 
   /** A unit's layer decoded both ways; the sheet of its pieces, and their relief, with the land's own cuts laid over the pieces that wear one (painted-cuts.ts platedSheet). */
   private async decodeUnit(b: Blob | HTMLImageElement, layer: StreamLayerMeta, unit: StreamUnitMeta): Promise<[ImageBitmap, ImageBitmap]> {
-    const both = await this.decodeBoth(b);
+    const { cutsLoad, tiles } = this;
     const relief = layer.name === 'objects-n';
-    if (!this.cutsLoad || !this.tiles || !(relief || layer.name === 'objects')) return both;
-    const laid = platedSheet(this.cutsLoad, this.scene.objects, this.tiles.pieces, this.tiles.units.findIndex((u) => u.ux === unit.ux && u.uy === unit.uy), both[1], relief);
-    if (!laid) return both;
-    both.forEach((i) => i.close());
+    if (!cutsLoad || !tiles || !(relief || layer.name === 'objects')) return this.decodeBoth(b);
+    this.plated ??= platedUnits(cutsLoad, this.scene.objects, tiles.pieces);
+    const swaps = this.plated.get(tiles.units.findIndex((u) => u.ux === unit.ux && u.uy === unit.uy));
+    if (!swaps) return this.decodeBoth(b);
+    // the picture is decoded once for the canvas, never uploaded itself; the pair is made of what was laid
+    const bare = await createImageBitmap(b);
+    const laid = timed('cuts.plate', () => platedSheet(cutsLoad, swaps, tiles.pieces, bare, relief));
+    bare.close();
     return this.decodeBoth(laid);
   }
 
