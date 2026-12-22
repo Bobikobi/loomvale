@@ -190,7 +190,7 @@ export async function main(argv: readonly string[]): Promise<number> {
         const b = rgba(kept.get(`b/${s.name}`)!);
         const pixels = diffPixels(a.data, b.data);
         report.differs.push({ name: s.name, pixels, share: pixels / (a.width * a.height), where: spotLine(spotsOf(a, b).slice(0, 5)) });
-        console.log(`${s.name}: ${pixels} px differ (${((100 * pixels) / (a.width * a.height)).toFixed(2)}%)`);
+        console.log(`${s.name}: ${pixels} px differ (${((100 * pixels) / (a.width * a.height)).toFixed(2)}%; the grass alone moves about a tenth between two runs of one build)`);
       }
     }
     save();
