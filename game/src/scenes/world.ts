@@ -127,6 +127,7 @@ import { hitstopMs } from '../feel';
 import { SensesFind, makeTextures as makeSensesTextures } from '../senses';
 import { huntingAt, questTargets } from '../targets';
 import { CarcassLayer } from './carcasses';
+import { SnareLayer } from './snares';
 import { PackLayer, pickup as pickPackDrop } from './packs';
 import { WildLife } from './wildlife';
 import { passageAt } from '../sea';
@@ -658,6 +659,7 @@ export class WorldScene extends Phaser.Scene {
   /** the valley's animals, stepped by the kernel and drawn from their sheets (public #916) */
   private wild: WildLife | undefined;
   private carcasses: CarcassLayer | undefined;
+  private snares: SnareLayer | undefined;
   /** The finds a fall scattered around its tile. */
   private packs: PackLayer | undefined;
   private busyFrom = 0;
@@ -2800,6 +2802,8 @@ export class WorldScene extends Phaser.Scene {
     this.stones = undefined;
     this.carcasses?.destroy();
     this.carcasses = undefined;
+    this.snares?.destroy();
+    this.snares = undefined;
     this.packs?.destroy();
     this.packs = undefined;
     this.effects.clear();
@@ -3357,6 +3361,7 @@ export class WorldScene extends Phaser.Scene {
     (this.piles ??= new Piles(this, this.b, DEPTH.dig, DIG_SPOT_SPRITE)).refresh(s.state);
     (this.stones ??= new StoneLayer(this, this.b, DEPTH.dig)).refresh(s.state, s.tick);
     (this.carcasses ??= new CarcassLayer(this, this.b)).refresh(s.state, s.tick);
+    (this.snares ??= new SnareLayer(this, DEPTH.flat + 0.2, (img) => this.noCast.add(img))).refresh(s.state);
     (this.packs ??= new PackLayer(this, this.b)).refresh(s.state, s.tick, this.fellAfterHop?.pack);
     if (RICH.motion) this.refreshGlints(s);
   }
