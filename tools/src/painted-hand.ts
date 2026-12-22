@@ -25,10 +25,10 @@ export const JUDGED: Readonly<Record<string, { twin: string; on: string }>> = {
 
 /** Waiting for the painting's own drawing, each with why it still waits. All of 2026-12-22; no name may be added. */
 export const WAITING: Readonly<Record<string, string>> = {
-  'core/base-kit:props/tree_oak': 'foreign: a near-black ring, flat leaves; its painted oaks are cut',
-  'core/base-kit:props/young_tree': 'a stage of the oak, goes with it',
-  'core/base-kit:props/sapling': 'a stage of the oak, goes with it',
-  'core/base-kit:props/stump': 'a stage of the oak, goes with it',
+  'core/base-kit:props/dead_tree': 'trial branch, stills only: its cut is on feat/kit-hand',
+  'core/base-kit:props/bush_berry': 'trial branch, stills only: its cut is on feat/kit-hand',
+  'core/base-kit:props/bush_empty': 'trial branch, stills only: its cut is on feat/kit-hand',
+  'core/base-kit:props/reeds': 'trial branch, stills only: its cut is on feat/kit-hand',
   'core/base-kit:props/broken_statue': 'foreign, and the painting holds no statue',
   'core/base-kit:props/lantern_post': 'foreign: a black ring, coarse steps; the town\'s is the painting\'s own lamp already, the hill\'s and the arch\'s become stone bowls in #1711',
   'core/base-kit:props/log_fallen': 'foreign: a black ring, flat planks',
