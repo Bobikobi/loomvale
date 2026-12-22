@@ -9,6 +9,11 @@ import { Controls } from '../../src/input';
 import { Session } from '../../src/session';
 import { UI } from '../../src/ui/ui';
 
+/** A node and all that holds it, from the inside out. */
+function upFrom(node: PageNode | null): PageNode[] {
+  return node ? [node, ...upFrom(node.parentNode)] : [];
+}
+
 export class PageNode {
   children: PageNode[] = [];
   parentNode: PageNode | null = null;
@@ -33,8 +38,7 @@ export class PageNode {
     this.parentNode = null;
   }
   contains(other: PageNode | null): boolean {
-    for (let n: PageNode | null = other; n; n = n.parentNode) if (n === this) return true;
-    return false;
+    return upFrom(other).includes(this);
   }
   addEventListener(name: string, fn: (e: Event) => void): void { this.handlers.push({ name, fn }); }
   removeEventListener(name: string, fn: (e: Event) => void): void { this.handlers = this.handlers.filter((x) => x.name !== name || x.fn !== fn); }
@@ -42,9 +46,7 @@ export class PageNode {
   fire(name: string, more: Record<string, unknown> = {}): void {
     let stopped = false;
     const event = { type: name, target: this, currentTarget: this as PageNode, preventDefault() {}, stopPropagation() { stopped = true; }, ...more };
-    const way: PageNode[] = [];
-    for (let n: PageNode | null = this; n; n = n.parentNode) way.push(n);
-    for (const n of way) {
+    for (const n of upFrom(this)) {
       event.currentTarget = n;
       for (const { name: is, fn } of [...n.handlers]) if (is === name) fn(event as unknown as Event);
       if (stopped) return;
@@ -108,8 +110,7 @@ export class PageElement extends PageNode {
     });
   }
   closest(selector: string): PageElement | null {
-    for (let n: PageNode | null = this; n; n = n.parentNode) if (n instanceof PageElement && n.matches(selector)) return n;
-    return null;
+    return upFrom(this).find((n): n is PageElement => n instanceof PageElement && n.matches(selector)) ?? null;
   }
   querySelectorAll(selector: string): PageElement[] { return this.all().filter((e) => e.matches(selector)); }
   querySelector(selector: string): PageElement | null { return this.querySelectorAll(selector)[0] ?? null; }
@@ -176,6 +177,7 @@ export function openPage(): typeof page {
   };
   vi.stubGlobal('Node', PageNode);
   vi.stubGlobal('HTMLElement', PageElement);
+  vi.stubGlobal('Element', PageElement);
   vi.stubGlobal('Image', class { decode() { return Promise.resolve(); } addEventListener() {} });
   vi.stubGlobal('MutationObserver', class { observe() {} disconnect() {} });
   vi.stubGlobal('window', win);
