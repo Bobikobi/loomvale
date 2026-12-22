@@ -7557,6 +7557,11 @@ The cottage room draws a writing desk and a wall map only where the character's 
 `home.bed` (optional boolean, left out: no bed) says a house has a bed the player may sleep in (the cellar Maru gives, DECISIONS 2026-12-21). Split from the sleep action's pull request because `schema/src/index.ts` is a shared file (AGENTS.md: its own small pull request first, the manager's ruling, as for `home.note`). Nothing reads the field yet and no content sets it; the kernel's `sleep` action and its tests land in the next pull request.
 **Retry when:** a home needs more than one bed or a bed that is not a cellar: then a list or a piece keyed by room, not more flags. Model: claude-sonnet-5-5. Link: this pull request.
 
+## 2026-12-22 ✅ The painted well leaves the town square and the fire's basket stands in its place (public #1602, #1553)
+- **Owner:** the well goes (20.12), the warmed basket (21.12), the upload of the six tile files (yes, 22.12 06:35).
+- **Store:** the well's pixels are cleared in tile 0-0 and the plate's own cobbles laid where its grass oval was; nothing drawn. New files beside the old; restore by reverting `valley-v1.json`.
+- **Fire:** `core/town-fire` at map (17,3); `FIRE_LOOKS` (game/src/fires.ts) gives a piece its coal bed, flame frames and offsets.
+- **Not here:** a 3D model of the basket. **Retry when:** a second fire piece needs the table: move it to content. Model: Sonnet 5.6.
 ## 2026-12-22 ✅ An accepted change lands from a draft with a green light run; the batch runs the browser tests once for all (track #1661)
 
 **Why:** 115 of 175 queued jobs belonged to ready pull requests, and each change was played twice: alone, and in its batch.
@@ -7621,6 +7626,12 @@ Two lines of the pull request's body, asked by `tools/src/pr-rules.ts`. `Ceiling
 **Limit:** a wrong number is not caught (`pnpm frame:gate` still judges the result), nor a check added to an older file.
 **Retry when:** two weeks of notices show who leaves the lines out: then a failure, or drop them. Model: Claude Opus 5.6. Link: this pull request.
 
+## 2026-12-22 ✅ A thing the plate draws can stand until a place is restored: its foot line names the restore and its painted piece
+- **Tried:** the arch way opened in the kernel, while the painted rubble and its foot line stayed (#1568): from 23,11 she stopped at row 9.6 for good.
+- **Chosen:** a line in `valley-v1.blocks.json` may carry `until` (a restore's id) and `pieces` (picture ids). Once restored, line and drawing go together; the ground under the piece is the painting's own. That file is hand-written; no exporter rewrites it.
+- **Result:** shut she stops at row 11.1; open she walks through to the arch mouth, from both columns (`painted-blocks.test.ts`). The slab beside it is another piece and stays.
+- **Gap:** the 3D game does not read it (paused).
+- **Retry when:** a restore must change a drawing, not only take one away. Model: Claude Opus 5.6. PR #1744.
 ## 2026-12-22 ❌ A front-drawn figure does not reach the game's camera by PixelLab's rotate (trial of 2.11, the slim elf, #634)
 - **Tried:** five runs, 11 generations (specs `elf-slim-4` to `-8`): rotate side to low and high top-down, rotate with both directions south, a text fill, a redraw at 87 px and the same rotate.
 - **Result:** still a front view, slightly foreshortened (78 px tall to 71-75), and the face is coarser after each view change.
@@ -7633,3 +7644,10 @@ Two lines of the pull request's body, asked by `tools/src/pr-rules.ts`. `Ceiling
 - **Her ten-pose slow side walk (#1337):** a thin trailing leg and little arm swing. `attempt/2026-12-side-walk-ten-poses`.
 - **The hare and the crow as rigged bodies (#433):** the valley has drawn ones (2026-12-15) and 3D is paused. The three bodies and six sheets are in the drafts store, label `hare-crow-bodies`; the code is `attempt/2026-10-hare-crow-bodies`.
 - **Retry when:** #664 is built (reduce again at 35 degrees, in the painted valley's colours), #1418 wants a slow side walk, or 3D reopens. Model: claude-opus-5-6. Link: #664, #1418, #1309, #613.
+
+## 2026-12-22 ✅ A left sheet is held to face left: its head against the race's standing head, as drawn and mirrored
+- **Broken:** `skeleton_jog_left` (07.12, #1199) and `elf_dig_left` (#1046) faced right, and the right side is the left sheet flipped, so both moved backwards both ways. Every check passed.
+- **Mended:** each cell mirrored in place, anchor 64 to 63, normal maps again. The skull's light now sits on the same side as the standing one's.
+- **Check:** `tools/src/facing-check.ts`, distance as drawn over mirrored, under 1. The two faulty sheets: 1.37 and 1.57; the worst of the rest 0.92 (`elf_jog_left`).
+- **Not judged:** carry clips (the stone covers the head) and sheets without a clip (another drawing's heads, near neither).
+- **Retry when:** a left sheet wears a hat or a hood that hides the face. Model: Claude Opus 5.6.

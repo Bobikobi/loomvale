@@ -43,6 +43,8 @@ export interface MomentSpot {
   y: number;
   /** the bits the ground under the spot throws (effects.ts `groundBits`), none on water */
   ground?: BurstTexture;
+  /** the foot line its bits sort by, when a body in front of the spot must not hide them; the spot's own when left out */
+  row?: number;
   /** the figure standing on the spot, for a `flash` */
   body?: Phaser.GameObjects.Sprite;
 }
@@ -242,7 +244,7 @@ export class EffectLayer {
       // a burst and a ring are motion: with the motion group off only the light and the flash play
       if (!motion && (part.fx === 'burst' || part.fx === 'ground' || part.fx === 'ring')) continue;
       if (part.fx === 'burst') {
-        if (this.thrown(part.texture, spot.x, spot.y - part.up, part.n, part.style, this.depth, spot.y + 0.5)) laid.push('burst');
+        if (this.thrown(part.texture, spot.x, spot.y - part.up, part.n, part.style, this.depth, (spot.row ?? spot.y) + 0.5)) laid.push('burst');
       } else if (part.fx === 'ground') {
         if (spot.ground && this.thrown(spot.ground, spot.x, spot.y, part.n, part.style, this.depth, spot.y + 0.5)) laid.push('ground');
       } else if (part.fx === 'ring') {

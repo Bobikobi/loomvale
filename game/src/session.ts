@@ -148,6 +148,10 @@ export class Session implements GameSession {
   private pickup: string | null = null;
   private listeners = new Map<keyof SessionEvents, Set<Listener>>();
   private sinceSave = 0;
+  /** the player erased this game (Start over) or a newer one took its place (`giveWay`): nothing writes it back, not even the page's own save as it reloads */
+  private forgotten = false;
+  /** the stored save as this game last read or wrote it: another text there is another tab's */
+  private kept = storedText();
   /** the tick up to which burns that ran out were asked about (`tellOuts`) */
   private outSeen = 0;
   /** the valley day the kernel was last asked about (`tellDawn`) */
@@ -369,6 +373,20 @@ export class Session implements GameSession {
     } catch {
       // storage may be blocked; nothing to erase then
     }
+  }
+
+  /** Start over: the save goes, and this game writes no other. */
+  forget(): void {
+    this.forgotten = true;
+    Session.erase();
+  }
+
+  /** Another tab wrote the save, or erased it, since this game last wrote: true, and this game writes no more, so what that tab did stays. */
+  giveWay(): boolean {
+    const stored = storedText();
+    if (stored === undefined || stored === (this.kept ?? null)) return false;
+    this.forgotten = true;
+    return true;
   }
 
   get started(): boolean {
@@ -610,7 +628,7 @@ export class Session implements GameSession {
 
   save(): void {
     this.sinceSave = 0;
-    if (!this.started) return;
+    if (!this.started || this.forgotten) return;
     const file: SaveFile = {
       v: SAVE_VERSION,
       kernel: KERNEL_VERSION,
@@ -629,7 +647,9 @@ export class Session implements GameSession {
       opening: this.opening,
     };
     try {
-      localStorage.setItem(SAVE_KEY, JSON.stringify(file));
+      const text = JSON.stringify(file);
+      localStorage.setItem(SAVE_KEY, text);
+      this.kept = text;
       localStorage.removeItem(LEGACY_SAVE_KEY);
     } catch {
       // private mode or full storage: the game still plays, it just will not resume, and the player is told so once
@@ -649,9 +669,18 @@ function stampDemo(): void {
   }
 }
 
+/** The save as it is stored: null when there is none, undefined when storage is blocked. */
+function storedText(): string | null | undefined {
+  try {
+    return (localStorage.getItem(SAVE_KEY) ?? localStorage.getItem(LEGACY_SAVE_KEY)) || null;
+  } catch {
+    return undefined;
+  }
+}
+
 function readSave(): SaveFile | undefined {
   try {
-    const text = localStorage.getItem(SAVE_KEY) ?? localStorage.getItem(LEGACY_SAVE_KEY);
+    const text = storedText();
     if (!text) return undefined;
     const file = JSON.parse(text) as SaveFile;
     return file.v === SAVE_VERSION && typeof file.state === 'string' ? file : undefined;
