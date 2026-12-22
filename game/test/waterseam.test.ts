@@ -197,6 +197,22 @@ describe('the painted shallows between the bed and the shore', () => {
     expect(px(120 - TONE_SHORE.to)).toBe(80);
     for (let x = 60; x < 119; x++) expect(px(x + 1) - px(x)).toBeLessThanOrEqual(8); // no step a player can see
   });
+
+  test('a river above the lake keeps its tone to the byte, and the letting go comes in under it with no level edge', () => {
+    // a river 24 texels wide down the whole picture, toned dark all over; the lake's rows begin at 40
+    const w = 24;
+    const top = 40;
+    const h = top + TONE_SHORE.rise + 40;
+    const tone = new Uint8ClampedArray(w * 4 * h * 4).fill(80);
+    const water = new Uint8Array(w * (h / 4)).fill(1);
+    for (let y = 0; y < h / 4; y++) water[y * w] = water[y * w + w - 1] = 0;
+    const was = tone.slice(0, top * w * 4 * 4);
+    fadeTone(tone, water, w, 4, w * 4, h, top);
+    expect(tone.slice(0, was.length)).toEqual(was);
+    const bank = (y: number): number => tone[(y * w * 4 + 8) * 4]!; // 4 px off the bank
+    for (let y = 1; y < h; y++) expect(bank(y) - bank(y - 1)).toBeLessThanOrEqual(4);
+    expect(bank(top + TONE_SHORE.rise)).toBe(255);
+  });
 });
 
 describe('the seam band held to the lake', () => {

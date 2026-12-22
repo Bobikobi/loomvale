@@ -1,10 +1,11 @@
 /**
  * The still water of a painted land grown to its painted shore: the field and the depth ramp made again from the land's own tiles.
  *
- *   tsx tools/src/painted-still.ts <scene dir> <out dir>     writes tiles/still-field.png, still-ramp.png and the still-tone-*.png it changes (the brightness stays as it is)
+ *   tsx tools/src/painted-still.ts <scene dir> <out dir> [top]     writes tiles/still-field.png, still-ramp.png and the still-tone-*.png it changes (the brightness stays as it is)
  *
  * The bed the first bake read is not in the store, so the stored field's own alpha stands for it, and what stands in the water keeps its footprint (a wet texel at distance 0). The ramp keeps every
- * value it has and hands the new water its nearest neighbour's, so the depth that was agreed on does not move. The seam band's tone is let go toward the shore (waterseam.ts fadeTone).
+ * value it has and hands the new water its nearest neighbour's, so the depth that was agreed on does not move. The seam band's tone is let go toward the shore (waterseam.ts fadeTone),
+ * from the scene row `top` down: the valley's is 430, so the river above its lake keeps the tone it has.
  */
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
@@ -73,9 +74,10 @@ export function regrow(old: Pixels, ramp: Pixels, plate: Uint8ClampedArray, sw: 
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
-  const [src, out] = process.argv.slice(2);
-  if (!src || !out) {
-    console.error('usage: tsx tools/src/painted-still.ts <scene dir> <out dir>');
+  const [src, out, from] = process.argv.slice(2);
+  const top = Number(from ?? 0);
+  if (!src || !out || !Number.isFinite(top)) {
+    console.error('usage: tsx tools/src/painted-still.ts <scene dir> <out dir> [top: the scene row the tone is let go from]');
     process.exit(2);
   }
   const dir = resolve(src);
@@ -93,7 +95,7 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
   const old = files.map((f) => PNG.sync.read(readFileSync(join(dir, f))));
   if (old.length) {
     const tone = await wholeOf(index.units, scene.width, scene.height, (u) => old[index.units.indexOf(u)]!);
-    fadeTone(tone, r.water, field.width, TEXEL, scene.width, scene.height);
+    fadeTone(tone, r.water, field.width, TEXEL, scene.width, scene.height, top);
     for (const [k, u] of index.units.entries()) {
       const was = Buffer.from(old[k]!.data);
       for (let y = 0; y < u.h; y++) old[k]!.data.set(tone.subarray(((u.y + y) * scene.width + u.x) * 4, ((u.y + y) * scene.width + u.x + u.w) * 4), y * old[k]!.width * 4);

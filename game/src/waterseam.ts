@@ -308,20 +308,23 @@ const around = (i: number, w: number, h: number): number[] => {
   return out;
 };
 
-/** the seam band's tone near a bank: none up to `from` scene px off the shore, whole from `to` */
-export const TONE_SHORE = { from: 8, to: 56 } as const;
+/** the seam band's tone near a bank: none up to `from` scene px off the shore, whole from `to`; below the line the letting go starts at, it comes in over `rise` px */
+export const TONE_SHORE = { from: 8, to: 56, rise: 96 } as const;
 
 /**
  * The seam band let go toward the shore. The band draws light water down to the dark tone beside a cut; a painted shallow is light water too, so the band turned it dark right up to the mask's edge, where it
  * ended on a stair (the lake's east shore, the whole beach pool). `tone` is RGBA at scene size and is changed in place; `water` is the field's mask at `art` scene px to a texel, `w` wide.
+ * The rows above `top` (scene px) keep their tone to the byte: a river that runs into the lake is not the lake's shore. Under it the letting go rises over `rise` px, so `top` itself is no level edge.
  */
-export function fadeTone(tone: Uint8ClampedArray, water: Uint8Array, w: number, art: number, sw: number, sh: number): void {
+export function fadeTone(tone: Uint8ClampedArray, water: Uint8Array, w: number, art: number, sw: number, sh: number, top = 0): void {
   const land = new Uint8Array(sw * sh);
   const h = water.length / w;
   for (let y = 0; y < sh; y++) for (let x = 0; x < sw; x++) land[y * sw + x] = water[Math.min(h - 1, Math.floor(y / art)) * w + Math.min(w - 1, Math.floor(x / art))] ? 0 : 1;
   const off = distanceTo(land, sw, sh);
   for (let i = 0; i < off.length; i++) {
-    const k = smooth(TONE_SHORE.from, TONE_SHORE.to, off[i]!);
+    const y = Math.floor(i / sw);
+    const held = top > 0 ? 1 - smooth(top, top + TONE_SHORE.rise, y) : 0;
+    const k = held + (1 - held) * smooth(TONE_SHORE.from, TONE_SHORE.to, off[i]!);
     if (k < 1) for (let c = 0; c < 3; c++) tone[i * 4 + c] = Math.round(255 + k * (tone[i * 4 + c]! - 255));
   }
 }
