@@ -151,13 +151,15 @@ describe('the outline at the waterline', () => {
     expect(STILL_FS).toContain('* hour * dash');
   });
 
-  test('a small body of water carries neither foam nor dashes, the river and the lake keep both', () => {
+  test('a small body of water carries no foam, and the still pool no dashes of light; the stream keeps the dashes, the river and the lake both', () => {
     // the strengths the valley's ramp holds, 0 to 255: the beach pool 25, the small stream 32, the river and the lake 179
     expect(32 / 255).toBeLessThan(STILL.small[0]);
     expect(179 / 255).toBeGreaterThan(STILL.small[1]);
+    expect(25 / 255).toBeLessThan(STILL.flow[0]);
+    expect(32 / 255).toBeGreaterThan(STILL.flow[1]);
     expect(STILL_FS).toContain('foam *= open;');
-    expect(STILL_FS).toContain('* sMid * open;');
-    expect(STILL_FS).toContain('* sMid * open * room');
+    expect(STILL_FS).toContain('* sMid * flow;');
+    expect(STILL_FS).toContain('* sMid * flow * room');
   });
 
   test('the cubic B-spline weights of the four texels sum to one', () => {
