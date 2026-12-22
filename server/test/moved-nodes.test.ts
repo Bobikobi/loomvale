@@ -92,6 +92,7 @@ describe('a find the map moved', () => {
     const t = world.treasures[world.instances[id]!.source]!;
     const started = step(world, s, { t: 'start', race: 'core/human', name: 'Tess', look: 0 }, 0);
     if (!started.ok) throw new Error(started.error);
+    started.state.player.xp[world.verbs.dig] = 1_000_000_000;
     if (t.tool !== undefined) {
       const tool = Object.values(world.items).find((i) => i.tool?.kind === t.tool)!;
       started.state.player.bag[tool.id] = 1;
@@ -101,6 +102,7 @@ describe('a find the map moved', () => {
 
   test('is listed with every tile it left', () => {
     expect(spots().map((m) => [m.id, m.x, m.y])).toEqual([
+      ['core/ruins-deep#1', 27, 13],
       ['core/ruins-hall#0', 26, 16],
       ['core/ruins-hall#1', 24, 16],
       ['core/ruins-hall#3', 25, 15],

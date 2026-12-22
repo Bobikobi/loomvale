@@ -1,4 +1,4 @@
-/** A slot may name the tiles its dig spots stand on (`tiles`, for a slot whose picture hides some of its ground): the check holds each one. */
+/** A slot may name the tiles its nodes or dig spots stand on (`tiles`, for a slot whose picture hides some of its ground): the check holds each one. */
 import { cpSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -44,9 +44,16 @@ describe('the tiles a slot names', () => {
     expect(lines[1]).toContain('24,14 is a path or shut ground');
     expect(lines[2]).toContain('28,16 is named twice');
   });
-  it('are refused on a tile where another node stands, and in a slot no treasure fills', () => {
+  it('are where a slot\'s nodes stand too, and the scattered ones after them keep their numbers', () => {
+    const b = runCheck().assembled.bundle!;
+    expect([0, 1, 2].map((i) => b.instances[`core/forest-mushrooms#${i}`])).toEqual([[18, 24], [19, 27], [17, 27]].map(([x, y]) => ({ source: 'core/forest-mushrooms', kind: 'resource', x, y })));
+    expect(said(good, (slot) => slot('core/forest-mushrooms').tiles!.pop())).toEqual([expect.stringContaining('names 1 tiles for the 2 spots of core/forest-mushrooms')]);
+    // a slot that takes one scattered mushroom patch
+    expect(said(good, (slot) => Object.assign(slot('core/lone-mushrooms-0'), { tiles: [{ x: 17, y: 27 }] }))).toEqual([]);
+  });
+  it('are refused on a tile where another node stands, and in a slot nothing fills', () => {
     // the hill lantern's one-tile slot laid over the hall's second spot
     expect(said(good, (slot) => Object.assign(slot('core/lantern-foot'), { x: 27, y: 17 }))).toEqual([expect.stringContaining('27,17 already holds core/lantern-foot#0')]);
-    expect(said(good, (slot) => Object.assign(slot('core/tangle-heart'), { tiles: [{ x: 25, y: 18 }] }))).toEqual([expect.stringContaining('no treasure fills it')]);
+    expect(said(good, (slot) => Object.assign(slot('core/tangle-heart'), { tiles: [{ x: 25, y: 18 }] }))).toEqual([expect.stringContaining('no node or treasure fills it')]);
   });
 });

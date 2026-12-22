@@ -284,7 +284,7 @@ Taken under a painted base: the painting covers every tile, so the ground's tile
 | core/lantern-foot#0 | dig spot | 29,15 | rich | dug with trowel; core/base-kit:props/dig_spot | content/core/treasures/lantern-foot.json |
 | core/meadow-staff#0 | dig spot | 3,7 | rich | found by hand; core/base-kit:items/walking-staff | content/core/treasures/meadow-staff.json |
 | core/ruins-deep#0 | dig spot | 27,11 | rich | dug with trowel; core/base-kit:props/dig_spot | content/core/treasures/ruins-deep.json |
-| core/ruins-deep#1 | dig spot | 27,13 | rich | dug with trowel; core/base-kit:props/dig_spot | content/core/treasures/ruins-deep.json |
+| core/ruins-deep#1 | dig spot | 29,9 | rich | dug with trowel; core/base-kit:props/dig_spot | content/core/treasures/ruins-deep.json |
 | core/ruins-gate#0 | dig spot | 22,12 | rich | dug with trowel; core/base-kit:props/dig_spot | content/core/treasures/ruins-gate.json |
 | core/ruins-gate#1 | dig spot | 20,14 | rich | dug with trowel; core/base-kit:props/dig_spot | content/core/treasures/ruins-gate.json |
 | core/ruins-gate#2 | dig spot | 22,10 | rich | dug with trowel; core/base-kit:props/dig_spot | content/core/treasures/ruins-gate.json |
@@ -625,7 +625,7 @@ Taken under a painted base: the painting covers every tile, so the ground's tile
 | core/fallen-logs#3 | node | 21,8 | rich | gives core/log; core/base-kit:props/log_fallen | content/core/resources/fallen-logs.json |
 | core/fallen-logs#4 | node | 17,10 | rich | gives core/log; core/base-kit:props/log_fallen | content/core/resources/fallen-logs.json |
 | core/forest-mushrooms#0 | node | 18,24 | rich | gives core/mushroom; core/base-kit:props/mushroom_patch | content/core/resources/forest-mushrooms.json |
-| core/forest-mushrooms#1 | node | 18,26 | rich | gives core/mushroom; core/base-kit:props/mushroom_patch | content/core/resources/forest-mushrooms.json |
+| core/forest-mushrooms#1 | node | 19,27 | rich | gives core/mushroom; core/base-kit:props/mushroom_patch | content/core/resources/forest-mushrooms.json |
 | core/forest-mushrooms#10 | node | 30,23 | rich | gives core/mushroom; core/base-kit:props/mushroom_patch | content/core/resources/forest-mushrooms.json |
 | core/forest-mushrooms#11 | node | 13,25 | rich | gives core/mushroom; core/base-kit:props/mushroom_patch | content/core/resources/forest-mushrooms.json |
 | core/forest-mushrooms#2 | node | 17,27 | rich | gives core/mushroom; core/base-kit:props/mushroom_patch | content/core/resources/forest-mushrooms.json |

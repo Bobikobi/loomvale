@@ -1044,13 +1044,17 @@ function checkMap(b: Bundle, origin: Record<string, string>, issues: Issue[]): v
     movedSeen.add(key);
     if (r.x >= m.width || r.y >= m.height) err(`map.moved_nodes.${i}`, 'lies past the edge of the map');
   });
-  // the tiles a slot names for its dig spots: open ground of its own, one for each
+  // the tiles a slot names for its nodes or dig spots: open ground of its own, one for each
   const shut = staticSolid(m);
   m.slots.forEach((slot, n) => {
     if (!slot.tiles) return;
     const at = `map.slots.${n}.tiles`;
-    const t = Object.values(b.treasures).find((o) => o.place.slot === slot.id);
-    if (!t) return err(at, `"${slot.id}" names tiles for dig spots, and no treasure fills it`);
+    // a slot that only takes one of a scattered node has one tile's work to give
+    const fill = [...Object.values(b.resources), ...Object.values(b.treasures)]
+      .flatMap((o) => [...(o.place.slot === slot.id ? [{ id: o.id, count: o.count }] : []), ...('scatter' in o.place ? (o.place.scatter ?? []) : []).filter((x) => x === slot.id).map(() => ({ id: o.id, count: 1 }))]);
+    const t = fill[0];
+    if (!t) return err(at, `"${slot.id}" names tiles, and no node or treasure fills it`);
+    if (fill.length > 1) return err(at, `"${slot.id}" names tiles and is filled by ${fill.map((o) => o.id).join(' and ')}: named tiles belong to one of them`);
     if (slot.tiles.length !== t.count) err(at, `names ${slot.tiles.length} tiles for the ${t.count} spots of ${t.id}: one tile for each of its "count"`);
     slot.tiles.forEach((p, i) => {
       const where = `${at}.${i}`;
