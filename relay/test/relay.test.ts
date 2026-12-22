@@ -200,6 +200,13 @@ describe('blocked pairs', () => {
   });
 });
 
+/** one bit of the sealed bytes turned over */
+const flipped = (token: string): string => {
+  const bytes = Buffer.from(token, 'base64url');
+  bytes[20] = bytes[20]! ^ 1;
+  return bytes.toString('base64url');
+};
+
 describe('the socket', () => {
   it('a flood drops it', () => {
     const r = rig();
@@ -253,11 +260,19 @@ describe('the socket', () => {
       signToken(SECRET, r.claims('ann', { exp: r.clock.ms + 3_600_000 })),
       signToken('another secret, thirty-two characters!', r.claims('ann')),
       signToken(SECRET, r.claims('ann', { wld: 'another-world' })),
-      `${signToken(SECRET, r.claims('ann')).split('.')[0]}.AAAA`,
-      `${Buffer.from(JSON.stringify(r.claims('root'))).toString('base64url')}.${signToken(SECRET, r.claims('ann')).split('.')[1]}`,
+      signToken(SECRET, r.claims('ann')).slice(0, -4),
+      flipped(signToken(SECRET, r.claims('ann'))),
+      Buffer.from(JSON.stringify(r.claims('root'))).toString('base64url'),
     ];
     for (const token of bad) expect(r.open(token).closed).toBe(CLOSE.refused);
     expect(r.calls).toEqual([]);
+  });
+
+  it('gives the client nothing to read in its token: who blocked them stays the server\'s', () => {
+    const r = rig();
+    const token = signToken(SECRET, r.claims('ann', { blk: ['bea'] }));
+    const readable = token.split('.').map((part) => Buffer.from(part, 'base64url').toString('latin1')).join('');
+    for (const word of ['bea', 'ann', 'blk', 'acc']) expect(readable).not.toContain(word);
   });
 
   it('closes the first socket when the same account opens a second', () => {

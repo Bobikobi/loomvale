@@ -1,8 +1,11 @@
 /**
- * The relay token: the API signs it, the relay checks it with the shared secret and needs no database. It carries
+ * The relay token: the API seals it, the relay opens it with the shared secret and needs no database. It carries
  * everything the relay may say about a player, so no string from a client is ever passed on.
+ *
+ * It is encrypted as well as authenticated (AES-256-GCM): the player's phone carries it, and it holds other
+ * accounts' ids in the block list, those who blocked the player among them.
  */
-import { createHmac, timingSafeEqual } from 'node:crypto';
+import { createCipheriv, createDecipheriv, createHash, randomBytes } from 'node:crypto';
 
 export interface TokenClaims {
   v: 1;
@@ -32,11 +35,28 @@ export const BLOCKS_MAX = 512;
 /** No tile lies further out than this, so a chunk fits its 16 bits. */
 export const COORD_MAX = 1_000_000;
 
-const mac = (secret: string, body: string): Buffer => createHmac('sha256', secret).update(DOMAIN + body).digest();
+const IV_BYTES = 12;
+const TAG_BYTES = 16;
+const key = (secret: string): Buffer => createHash('sha256').update(DOMAIN + secret).digest();
 
 export function signToken(secret: string, claims: TokenClaims): string {
-  const body = Buffer.from(JSON.stringify(claims)).toString('base64url');
-  return `${body}.${mac(secret, body).toString('base64url')}`;
+  const iv = randomBytes(IV_BYTES);
+  const cipher = createCipheriv('aes-256-gcm', key(secret), iv, { authTagLength: TAG_BYTES });
+  const sealed = Buffer.concat([cipher.update(JSON.stringify(claims), 'utf8'), cipher.final()]);
+  return Buffer.concat([iv, sealed, cipher.getAuthTag()]).toString('base64url');
+}
+
+/** The text sealed in a token under this secret, or `undefined` when a byte of it is not as it was sealed. */
+function unseal(secret: string, token: string): string | undefined {
+  const bytes = Buffer.from(token, 'base64url');
+  if (bytes.length <= IV_BYTES + TAG_BYTES) return undefined;
+  const open = createDecipheriv('aes-256-gcm', key(secret), bytes.subarray(0, IV_BYTES), { authTagLength: TAG_BYTES });
+  open.setAuthTag(bytes.subarray(-TAG_BYTES));
+  try {
+    return Buffer.concat([open.update(bytes.subarray(IV_BYTES, -TAG_BYTES)), open.final()]).toString('utf8');
+  } catch {
+    return undefined;
+  }
 }
 
 const uint = (v: unknown, max: number): v is number => Number.isSafeInteger(v) && (v as number) >= 0 && (v as number) <= max;
@@ -55,16 +75,13 @@ function isClaims(c: unknown): c is TokenClaims {
   );
 }
 
-/** The claims of a token that this secret signed, for this world, still alive and not claiming too long a life. */
+/** The claims of a token that this secret sealed, for this world, still alive and not claiming too long a life. */
 export function readToken(secret: string, world: string, now: number, maxTokenMs: number, token: string): TokenClaims | undefined {
-  const [body, sign, extra] = token.split('.');
-  if (!body || !sign || extra !== undefined) return undefined;
-  const given = Buffer.from(sign, 'base64url');
-  const wanted = mac(secret, body);
-  if (given.length !== wanted.length || !timingSafeEqual(given, wanted)) return undefined;
+  const text = unseal(secret, token);
+  if (text === undefined) return undefined;
   let claims: unknown;
   try {
-    claims = JSON.parse(Buffer.from(body, 'base64url').toString('utf8'));
+    claims = JSON.parse(text);
   } catch {
     return undefined;
   }
