@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'vitest';
 
-import { BandPainter, type Shadow, FALLOFF, SUN_TODAY, bandOf, boxRadii, castsShadow, kitRest, cutOfSolid, downsampleAlpha, footRows, maskOfAlpha, mirrorMask, shadowBox, shadowOf, solidOfRgba, sunAt, sunKey, sunTableOf, variantBase } from '../src/cast.js';
+import { BandPainter, type Shadow, FALLOFF, ROUND, SUN_TODAY, bandOf, boxRadii, castsShadow, kitRest, cutOfSolid, downsampleAlpha, footRows, maskOfAlpha, mirrorMask, shadowBox, shadowOf, solidOfRgba, sunAt, sunKey, sunTableOf, variantBase } from '../src/cast.js';
 
 /**
  * STYLE section 4, the shadow the owner picked on 18.10: the caster's silhouette laid on
@@ -468,5 +468,46 @@ describe('where two casters\' runs meet, the stronger holds (#1204, review of #1
       const out = new BandPainter().paint(order.map((shadow) => ({ x: 2, y: 2, shadow })), 10, 5, 0, true);
       expect(out[2 * 10 + 4]).toBe(1);
     }
+  });
+});
+
+describe('a round stone casts from its own curved foot (#1204, the boulders)', () => {
+  // a disc 33 px across: its lowest row is short, and its foot climbs to the sides
+  const D = 33;
+  const disc = maskOfAlpha(Uint8Array.from({ length: D * D }, (_, i) => (Math.hypot((i % D) - 16, Math.floor(i / D) - 16) <= 16.2 ? 1 : 0)), D, D);
+  const evening = sunAt(SUN_TODAY, 18 * 60);
+  const lowest = (s: Shadow): Map<number, number> => {
+    const m = new Map<number, number>();
+    for (const sp of s.spans) for (let x = sp.x; x < sp.x + sp.w; x++) m.set(x, Math.max(m.get(x) ?? -Infinity, sp.y));
+    return m;
+  };
+  const bottomOf = (x: number): number => Math.max(...disc.rows.map((row, y) => (row.some(([a, b]) => x >= a && x <= b) ? y : -1)));
+
+  test('the lower edge of its shade climbs with the foot, where a standing thing\'s is one straight row', () => {
+    const round = lowest(shadowOf(disc, evening, 'round'));
+    const standing = lowest(shadowOf(disc, evening));
+    // under the stone's own columns, from its middle to the side the shade falls on
+    expect(new Set([20, 24, 27].map((x) => standing.get(x))).size).toBe(1);
+    expect(round.get(20)!).toBeGreaterThan(round.get(24)!);
+    expect(round.get(24)!).toBeGreaterThan(round.get(27)!);
+  });
+
+  test('no gap is left between the foot and the seam under it, and the seam is dark at the foot', () => {
+    const s = shadowOf(disc, evening, 'round');
+    const rows = Math.round(D * ROUND.seam);
+    expect(rows).toBeGreaterThan(0);
+    for (const x of [8, 12, 16, 20, 24]) {
+      for (let k = 1; k <= rows; k++) {
+        const at = s.spans.findIndex((sp, i) => sp.y === bottomOf(x) - disc.feet + k && x >= sp.x && x < sp.x + sp.w && (k > 1 || bandOf(s.z![i]!) === 0));
+        expect(at, `column ${x}, ${k} under the foot`).toBeGreaterThanOrEqual(0);
+      }
+    }
+  });
+
+  test('a night pool\'s soft sun leaves its contact and seam to the pool, and with the sun down it casts nothing', () => {
+    const soft = shadowOf(disc, { up: true, sx: 0.9, sy: 0, length: 0.9, alpha: 0.5, thick: 4, soft: true }, 'round');
+    expect(soft.spans.length).toBeGreaterThan(0);
+    expect(soft.z!.every((z) => bandOf(z) >= 2)).toBe(true);
+    expect(shadowOf(disc, sunAt(SUN_TODAY, 23 * 60), 'round').spans).toHaveLength(0);
   });
 });

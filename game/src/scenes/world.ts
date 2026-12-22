@@ -2016,6 +2016,11 @@ export class WorldScene extends Phaser.Scene {
     return { spr, min: period, max: period, next: this.time.now + (seed % period), frame: 0, active: true };
   }
 
+  /** The loose stones, made the first time something asks for them; they always cast through the scene's shadow layer (none on Low). */
+  private stoneLayer(): StoneLayer {
+    return (this.stones ??= new StoneLayer(this, this.b, DEPTH.dig, this.cast));
+  }
+
   /**
    * Registers every thing the scene drew as a caster of the decided shadow (STYLE 4), from its
    * own alpha, so a kind of thing added later casts without a second list. The ground, the flat
@@ -3355,7 +3360,7 @@ export class WorldScene extends Phaser.Scene {
     this.refreshNodes();
     this.refreshFires(s);
     (this.piles ??= new Piles(this, this.b, DEPTH.dig, DIG_SPOT_SPRITE)).refresh(s.state);
-    (this.stones ??= new StoneLayer(this, this.b, DEPTH.dig)).refresh(s.state, s.tick);
+    this.stoneLayer().refresh(s.state, s.tick);
     (this.carcasses ??= new CarcassLayer(this, this.b)).refresh(s.state, s.tick);
     (this.packs ??= new PackLayer(this, this.b)).refresh(s.state, s.tick, this.fellAfterHop?.pack);
     if (RICH.motion) this.refreshGlints(s);
@@ -6261,7 +6266,7 @@ export class WorldScene extends Phaser.Scene {
   /** Draws the loose stones as the state has them now: every accepted act on a stone calls it, so the layer never waits for the timer. */
   private redrawStones(): void {
     const s = this.session;
-    if (s) (this.stones ??= new StoneLayer(this, this.b, DEPTH.dig)).refresh(s.state, s.tick);
+    if (s) this.stoneLayer().refresh(s.state, s.tick);
   }
 
   /**
@@ -6396,7 +6401,7 @@ export class WorldScene extends Phaser.Scene {
       }
       const thrown = r.events.find((e) => e.e === 'stone_thrown');
       if (thrown?.e !== 'stone_thrown') return;
-      const layer = (this.stones ??= new StoneLayer(this, this.b, DEPTH.dig));
+      const layer = this.stoneLayer();
       // the figure throws overhand (a small stone) or pushes with both hands (a large one); the stone leaves the hand at the clip's release
       const size = thrown.kind === ARMS_STONE_KIND ? 'large' : 'small';
       const struck = r.events.some((e) => e.e === 'take_prey') ? strike?.stands : undefined;
