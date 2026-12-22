@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'vitest';
 
-import { ELF_LIGHT, SMOKE, SMOKE_RULES, SmokeFlight, birthPoints, elfShare, puffFade, raceFxOf, smokeHour } from '../src/race-fx';
+import { ELF_LIGHT, SMOKE, SMOKE_RULES, SmokeFlight, birthPoints, ELF_OUT, elfShare, puffFade, raceFxOf, smokeHour } from '../src/race-fx';
 import { FLAME_LEVELS, PAINTED_LIGHTS, lightDepth, lightNow } from '../src/light';
 
 /** Two bones with a gap between them, 16 x 32. */
@@ -33,8 +33,9 @@ describe('the elf light', () => {
 });
 
 describe('the elf light by another light', () => {
-  test('is whole away from any, gone inside a full one, and falls evenly between', () => {
-    expect([0, 0.5, 1, 1.4].map((l) => elfShare(0.4, l))).toEqual([0.4, 0.2, 0, 0]);
+  test('is whole away from any, falls evenly, and is gone well before the other is full', () => {
+    expect([0, ELF_OUT / 2, ELF_OUT, 1, 1.4].map((l) => elfShare(0.4, l))).toEqual([0.4, 0.2, 0, 0, 0]);
+    expect(ELF_OUT).toBeLessThanOrEqual(0.5);
   });
 });
 

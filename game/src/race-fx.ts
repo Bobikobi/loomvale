@@ -19,10 +19,12 @@ export const ELF_LIGHT: Readonly<Record<RaceFx, number>> = { 0: 0, 1: 0.28, 2: 0
 
 /**
  * The elf's light where other lights lie on her at `level` (0 to 1, pool-casters.ts poolLevelAt): it goes out as they come up. Two pools keep the brighter of the two colour by colour,
- * so a white light left at its strength inside a lantern's gave it only blue, and the ground and her skin turned pink.
+ * so a white light left inside a lantern's or a lamp's gave it only blue, and the ground and her skin turned pink. At a lamp's edge (level 0.27, the wall at 11,6) a fade as slow
+ * as the lamp's rise still did: hue 10 on stones that are 24 today. So hers is gone from `ELF_OUT` of a full light on.
  */
+export const ELF_OUT = 1 / 3;
 export function elfShare(own: number, level: number): number {
-  return own * (1 - Math.max(0, Math.min(1, level)));
+  return own * (1 - Math.max(0, Math.min(1, level / ELF_OUT)));
 }
 
 /** The smoke at each trial strength: how many puffs a body gives, and the darkest a puff gets. */
