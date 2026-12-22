@@ -120,9 +120,9 @@ describe('feel:split figures', () => {
 });
 
 describe('the future plan', () => {
-  it('the crowd layered and baked, and the rain day with no crowd as the floor', () => {
+  it('the crowd layered and baked, the layered crowd with 300 stand-in plants, and the rain day with no crowd as the floor', () => {
     const jobs = jobsOf('future', 2);
-    expect(jobs.map((j) => `${j.scene}:${j.variant.id}:${j.run}`)).toEqual(['town-rain:no-crowd:1', 'future-load:layered:1', 'future-load:baked:1', 'town-rain:no-crowd:2', 'future-load:layered:2', 'future-load:baked:2']);
+    expect(jobs.map((j) => `${j.scene}:${j.variant.id}:${j.run}`)).toEqual(['town-rain:no-crowd:1', 'future-load:layered:1', 'future-load:baked:1', 'future-load:plants-300:1', 'town-rain:no-crowd:2', 'future-load:layered:2', 'future-load:baked:2', 'future-load:plants-300:2']);
     expect(jobs.find((j) => j.variant.id === 'baked')!.variant.query).toBe('&crowd=baked');
     expect(parseArgs(['--plan', 'future'])).toMatchObject({ plan: 'future' });
   });

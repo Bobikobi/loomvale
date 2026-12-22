@@ -56,7 +56,8 @@ export const EVENT_SOUNDS = {
 
 const eventSounds: Partial<Record<GameEvent['e'], Cue>> = EVENT_SOUNDS;
 
-export function feedback(root: HTMLElement, events: readonly GameEvent[]): void {
+/** `cheer` puts a level's word up: the page's, so it never stands over an open window (ui.ts `levelBanner`). */
+export function feedback(root: HTMLElement, events: readonly GameEvent[], cheer: (text: string) => void = (text) => banner(root, text, 'level')): void {
   const cues: Cue[] = [];
   const add = (cue: Cue) => {
     // one of each per batch: three items found is one pickup, not three
@@ -77,7 +78,7 @@ export function feedback(root: HTMLElement, events: readonly GameEvent[]): void 
         cue = { ...EVENT_SOUNDS.bound, detune: e.delta > 0 ? 0 : -300 };
         break;
       case 'level':
-        banner(root, `${app.bundle.professions[e.profession]?.name ?? 'Level'} ${e.level}!`, 'level');
+        cheer(`${app.bundle.professions[e.profession]?.name ?? 'Level'} ${e.level}!`);
         break;
       case 'quest':
         if (e.state === 'done') cue = { jingle: 'quest' };
@@ -121,16 +122,17 @@ export function feedback(root: HTMLElement, events: readonly GameEvent[]): void 
 }
 
 /** A word across the middle of the screen that rises and fades. */
-export function banner(root: HTMLElement, text: string, kind: 'level' | 'point' | 'place'): void {
+export function banner(root: HTMLElement, text: string, kind: 'level' | 'point' | 'place'): HTMLElement {
   // a place's name is read, not cheered: no burst behind it, and it stands longest
   root.querySelector('.banner.place')?.remove();
   const el = h('div', { class: `banner ${kind}` }, h('span', null, text), kind === 'place' ? null : h('i', { class: 'burst' }));
   root.append(el);
   window.setTimeout(() => el.remove(), BANNER_MS[kind]);
+  return el;
 }
 
 /** How long each banner stands, in ms: its CSS animation runs as long. */
-const BANNER_MS = { level: 2400, point: 1600, place: 3200 } as const;
+export const BANNER_MS = { level: 2400, point: 1600, place: 3200 } as const;
 
 function purse(): DOMRect | undefined {
   return document.querySelector('.hud .chip.gold')?.getBoundingClientRect();
