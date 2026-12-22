@@ -22,7 +22,8 @@ import * as Phaser from 'phaser';
 import { sunKey } from './cast';
 import { GpuBodyLight, compareTexels } from './gpu-body-light';
 import { type GradeRow, type GradeTop, gradeTopOf } from './grade-shader';
-import { boxRound } from './light-box';
+import { type TexelBox, boxRound } from './light-box';
+import { PoolGl, flatTiles, poolRendererOf } from './pool-gl';
 import { type BoxInputs, type BoxTexels, fillBoxAll, fillBoxQuick, layShare } from './pool-box';
 import { type HerLight, type HerSun, herSuns } from './her-shadow';
 
@@ -329,7 +330,7 @@ export class PaintedPool {
   /** each steady piece's shade key (the shades' own keys) as the last frame saw it */
   private readonly shadeSeen = new Map<number, string>();
   private readonly steadyWas = new Map<number, { place: string; light: string; shade: string }>();
-  readonly counters = { redraw: 0, crop: 0, tint: 0, resize: 0, rasterLaid: 0, frames: 0, fill: 0, casters: 0, casterKept: 0, casterMs: 0, covered: 0, steadyFill: 0, steadyWait: 0, whyNew: 0, whyPlace: 0, whyLight: 0, whyShade: 0, whyOther: 0, placeFrame: 0, placeBounds: 0, placeCovers: 0, placeCoversHer: 0, placeCoversBlade: 0, keepMs: 0, keepCalls: 0, keepSaved: 0, keepChecked: 0, keepWrong: 0, contactFill: 0, contactMs: 0, herFill: 0, herCast: 0, herCastHer: 0, herReuse: 0, shapeChecked: 0, shapeWrong: 0, coverSkip: 0, liveCoverSkip: 0, liveCoverChecked: 0, liveCoverWrong: 0, liveCoverTried: 0, liveCoverMs: 0, coverChecked: 0, coverWrong: 0, rdCasters: 0, rdHer: 0, rdOrigin: 0, rdLightAt: 0, rdLightGain: 0, rdGrade: 0, rdSuns: 0, rdRest: 0, rdNone: 0, contactSaved: 0, lutMade: 0, lutKept: 0, lutChecked: 0, lutWrong: 0, reachSaved: 0, reachChecked: 0, reachWrong: 0, contactChecked: 0, contactWrong: 0, rasterSaved: 0, rasterChecked: 0, rasterWrong: 0, boxChecked: 0, boxWrong: 0, shadeMs: 0, boxMs: 0, fillSteadyMs: 0, fillBodyMs: 0, layMs: 0, renderMs: 0, gpuFill: 0, gpuMs: 0 };
+  readonly counters = { glDraw: 0, redraw: 0, crop: 0, tint: 0, resize: 0, rasterLaid: 0, frames: 0, fill: 0, casters: 0, casterKept: 0, casterMs: 0, covered: 0, steadyFill: 0, steadyWait: 0, whyNew: 0, whyPlace: 0, whyLight: 0, whyShade: 0, whyOther: 0, placeFrame: 0, placeBounds: 0, placeCovers: 0, placeCoversHer: 0, placeCoversBlade: 0, keepMs: 0, keepCalls: 0, keepSaved: 0, keepChecked: 0, keepWrong: 0, contactFill: 0, contactMs: 0, herFill: 0, herCast: 0, herCastHer: 0, herReuse: 0, shapeChecked: 0, shapeWrong: 0, coverSkip: 0, liveCoverSkip: 0, liveCoverChecked: 0, liveCoverWrong: 0, liveCoverTried: 0, liveCoverMs: 0, coverChecked: 0, coverWrong: 0, rdCasters: 0, rdHer: 0, rdOrigin: 0, rdLightAt: 0, rdLightGain: 0, rdGrade: 0, rdSuns: 0, rdRest: 0, rdNone: 0, contactSaved: 0, lutMade: 0, lutKept: 0, lutChecked: 0, lutWrong: 0, reachSaved: 0, reachChecked: 0, reachWrong: 0, contactChecked: 0, contactWrong: 0, rasterSaved: 0, rasterChecked: 0, rasterWrong: 0, boxChecked: 0, boxWrong: 0, shadeMs: 0, boxMs: 0, fillSteadyMs: 0, fillBodyMs: 0, layMs: 0, renderMs: 0, gpuFill: 0, gpuMs: 0 };
   /** the last frame's lights as they were drawn: kind, radius, strength, flame level (for the flicker bar) */
   readonly lastLights: { kind: PaintedLightKind; radius: number; strength: number; level: number; x: number; y: number; held?: boolean; hand?: Hand }[] = [];
   /** a measure's lever: no facing (a pixel of a piece takes the step's level as the ground does) */
@@ -367,6 +368,10 @@ export class PaintedPool {
    * 4-5 ms a body, so the town at night costs 40.0 ms of caster time a frame against the CPU's 18.3 (DECISIONS 2026-12-18). Kept for the in-context draw that follows.
    */
   gpuBodyOn = false;
+  /** a trial's lever (`hold=poolgl`), off: the map's black is laid by the pool's own draw in the game's context (pool-gl.ts) and not by the engine's fill; why it was given up, once it was */
+  glDraws = false;
+  glOff = '';
+  private gl?: PoolGl;
   /** a measure's lever (`hold=gpucheck`): every GPU fill compared with the CPU's (drawn), the tally in `gpuParity` */
   gpuCheckAll = false;
   /** the GPU body light, once asked for; why the pool went back to the CPU for good, once it has */
@@ -492,6 +497,26 @@ export class PaintedPool {
     // a canvas's upload sets its filter back to the game's (NEAREST, antialias off): the ground's light is read smooth again (night-pool-smooth)
     b.tex.setFilter(Phaser.Textures.FilterMode.LINEAR);
     this.counters.fill++;
+  }
+
+  /** The map's black laid by the pool's own instanced draw (pool-gl.ts, `hold=poolgl`), in tiles; false leaves it to the engine: the lever off, no WebGL2, a lost context, or a throw (then for good). */
+  private blacken(map: Phaser.GameObjects.RenderTexture, box: TexelBox): boolean {
+    if (!this.glDraws || this.glOff) return false;
+    try {
+      if (!this.gl) {
+        const r = poolRendererOf(this.scene.renderer);
+        if (!r) throw new Error('no WebGL2 context');
+        this.gl = new PoolGl(r);
+      }
+      const context = (map.texture as Phaser.Textures.DynamicTexture).drawingContext;
+      if (!context || !this.gl.draw(context, flatTiles(box, 4, 3, [0, 0, 0, 1], this.gl.rects))) return false;
+      this.counters.glDraw++;
+      return true;
+    } catch (e) {
+      this.glOff = String(e);
+      console.warn('the night pool leaves its draws to the engine:', this.glOff);
+      return false;
+    }
   }
 
   /** Sizes the light map to `view`; true when it was made again (its last drawing is gone with it). */
@@ -709,8 +734,12 @@ export class PaintedPool {
     this.counters.boxMs += performance.now() - tA;
     // black only where the passes will read the map (their crop below), an art px round it to spare: outside it an earlier drawing's light may stay, and nothing reads it
     const b = this.wholeMap ? undefined : boxRound(at, this.size / 2 + 2, w, h);
-    if (b) map.fill(0x000000, 1, b.x * up, b.y * up, b.w * up, b.h * up);
-    else map.fill(0x000000, 1);
+    const black = b ? { x: b.x * up, y: b.y * up, w: b.w * up, h: b.h * up } : { x: 0, y: 0, w: w * up, h: h * up };
+    // under `hold=poolgl` the pool lays it itself, at once: the engine's own commands of this drawing (the stamps) come after it, at map.render()
+    if (!this.blacken(map, black)) {
+      if (b) map.fill(0x000000, 1, black.x, black.y, black.w, black.h);
+      else map.fill(0x000000, 1);
+    }
     for (let k = 0; k < lights.length; k++) map.stamp(this.boxes[k]!.key, undefined, at[k]![0] * up, at[k]![1] * up, { scale: up, blendMode: this.blends.max });
     if (casters.length) {
       const all: CasterLight[] = lights.map((l, k) => ({ x: Math.round((l.x - landOx) * ART), y: Math.round((l.y - landOy) * ART), R: radii[k]!, held: l.held === true, hand: l.hand, high: l.high === undefined ? undefined : Math.round(l.high * ART), of: l.of, glass: glassOf(l, landOx) }));
@@ -1375,6 +1404,8 @@ export class PaintedPool {
   }
 
   destroy(): void {
+    this.gl?.destroy();
+    this.gl = undefined;
     this.gpuBody?.dispose();
     this.gpuBody = undefined;
     for (const img of this.images) img.destroy();
