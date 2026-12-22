@@ -10,6 +10,7 @@ import { createServer, type Server } from 'node:http';
 import { dirname, extname, join, normalize, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { Browser, sleep, type Page } from './cdp';
+import { PHONE } from './viewports';
 import { TAKE_GROUND, carveIn, seedQuery } from './wakes';
 
 const GAME_DIR = join(dirname(fileURLToPath(import.meta.url)), '..');
@@ -141,7 +142,8 @@ async function main(): Promise<void> {
   mkdirSync(OUT, { recursive: true });
   const local = remote ? null : await serve();
   const browser = await Browser.launch();
-  const page = await browser.newPage({ width: 390, height: 844, mobile: true });
+  // on its side: upright, the orientation card covers the title and nothing under it takes a tap
+  const page = await browser.newPage(PHONE);
   try {
     await run(page, remote ?? local?.url ?? '');
     console.log('music: passed');

@@ -27,7 +27,7 @@ import {
 } from '@game/kernel';
 import { app } from '../app';
 import type { BuildingCard } from '../building-names';
-import { WALK_TOGGLE_KEY } from '../input';
+import { CONTROLS } from './controls-list';
 import { loadChipFor } from './load';
 import { SettingsApplier } from '../settings-apply';
 import { settingsStorage } from '../settings';
@@ -1481,17 +1481,7 @@ function openControls(ui: UI): void {
     h(
       'table',
       { class: 'keys' },
-      [
-        ['Move', 'Arrows or WASD - the pad on a phone'],
-        ['Slow walk', `${WALK_TOGGLE_KEY} to toggle - tilt the pad gently on a phone`],
-        ['Run', 'Hold Shift - push the pad fully on a phone'],
-        ['Act (A)', 'Space, E, Z or Enter - the A button'],
-        ['Back (B)', 'Esc or X - the B button'],
-        ['Bag', 'I'],
-        ['Journal', 'J'],
-        ['Show current quest', 'Select the gold counter in the top left'],
-        ['Menu', 'M'],
-      ].map(([k, v]) => h('tr', null, h('th', null, k), h('td', null, v))),
+      CONTROLS.map(([k, v]) => h('tr', null, h('th', null, k), h('td', null, v))),
     ),
     h('p', { class: 'muted' }, 'Stand next to something and press A. The bar shows what A will do.'),
   );
