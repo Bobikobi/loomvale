@@ -273,14 +273,16 @@ async function main(): Promise<void> {
     }
     // on a painted land the layer's own bits are hidden, so what a player sees is the painted air's: each kind is thrown and must show (`pnpm e2e:local`; CI plays the pixel ground)
     if (await page.eval<boolean>(`!!window.__painted`)) {
-      const BITS: [string, string][] = [
+      const BITS: [string, string, string?][] = [
         ['fx-puff', 'fx-air-puff'], ['fx-dust', 'fx-air-rock-dust'], ['fx-leaf', 'fx-air-blade'], ['fx-grit', 'fx-air-stone-chip'], ['fx-chip', 'fx-air-splinter'], ['fx-dirt', 'fx-air-clod'],
         ['fx-spark', 'fx-air-spark'], ['fx-drop', 'fx-air-drop'], ['fx-mote', 'fx-air-lift'], ['fx-smoke', 'fx-air-smoke'],
+        // the looks another flight has: what the ground gives under a step, and the dust of a thing set down
+        ['fx-leaf', 'fx-air-leaf', 'step'], ['fx-grit', 'fx-air-grit', 'step'], ['fx-dust', 'fx-air-stone-dust', 'ground'],
       ];
-      for (const [bits, drawn] of BITS) {
-        const thrown = await page.eval<boolean>(`(() => { const w = window.__game.world; return w.effects.burst('${bits}', w.player.x + 12, w.player.y - 8, 4); })()`);
-        if (!thrown) throw new Error(`a painted land threw no ${bits}`);
-        await page.waitFor(`window.__game.world.children.list.filter((o) => o.texture && o.texture.key === '${drawn}' && o.visible && o.alpha > 0 && Math.hypot(o.x - window.__game.world.player.x, o.y - window.__game.world.player.y) < 32).length > 0`, `the painted ${bits} to show`, 2000);
+      for (const [bits, drawn, style = 'fan'] of BITS) {
+        const thrown = await page.eval<boolean>(`(() => { const w = window.__game.world; return w.effects.burst('${bits}', w.player.x + 12, w.player.y - 8, 4, '${style}'); })()`);
+        if (!thrown) throw new Error(`a painted land threw no ${bits} (${style})`);
+        await page.waitFor(`window.__game.world.children.list.filter((o) => o.texture && o.texture.key === '${drawn}' && o.visible && o.alpha > 0 && Math.hypot(o.x - window.__game.world.player.x, o.y - window.__game.world.player.y) < 32).length > 0`, `the painted ${bits} (${style}) to show`, 2000);
       }
       console.log(`effects: a painted land draws ${BITS.length} kinds of thrown bits`);
     }

@@ -18,8 +18,14 @@ const TYPES: Record<string, string> = {
   '.json': 'application/json',
 };
 
-/** Serves a build at the root of a port on this machine. */
-export function serve(dist: string): Promise<{ server: Server; url: string }> {
+/** What is wrong with a build folder a recorder was given, or undefined when it holds a page to open. */
+export const buildFault = (dist: string): string | undefined =>
+  existsSync(join(dist, 'index.html')) ? undefined : `no index.html in the build folder ${dist}${existsSync(dist) ? '' : ' (there is no such folder)'}`;
+
+/** Serves a build at the root of a port on this machine. A folder with no page is refused at once: served, it is a 404 the browser waits minutes on. */
+export async function serve(dist: string): Promise<{ server: Server; url: string }> {
+  const fault = buildFault(dist);
+  if (fault) throw new Error(fault);
   return new Promise((ok) => {
     const server = createServer((req, res) => {
       const path = normalize(decodeURIComponent((req.url ?? '/').split('?')[0] ?? '/')).replace(/^(\.\.[/\\])+/, '');

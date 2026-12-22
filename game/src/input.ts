@@ -33,7 +33,7 @@ export function stickFrom(dx: number, dy: number, width: number): [number, numbe
   return [(dx / r) * speed, (dy / r) * speed];
 }
 
-const KEY_DIR: Record<string, Dir> = {
+export const KEY_DIR: Record<string, Dir> = {
   ArrowUp: 'up',
   KeyW: 'up',
   ArrowDown: 'down',
@@ -44,7 +44,7 @@ const KEY_DIR: Record<string, Dir> = {
   KeyD: 'right',
 };
 
-const KEY_BUTTON: Record<string, Button> = {
+export const KEY_BUTTON: Record<string, Button> = {
   Space: 'a',
   Enter: 'a',
   KeyE: 'a',
