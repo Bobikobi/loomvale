@@ -90,10 +90,22 @@ it('with a choice on the screen a press beside the box does nothing', async () =
   expect(over).toHaveBeenCalledWith('no');
 });
 
+/** The on-screen buttons, as touch.ts puts them in the page before any window. */
+const touchControls = () => page.root.append(Object.assign(document.createElement('div') as unknown as PageElement, { className: 'touch' }));
+
+it('the on-screen A and B stay over what takes the press', async () => {
+  const { ui } = openGame(bundle);
+  await vi.advanceTimersByTimeAsync(0);
+  touchControls();
+  void say(ui, null, [FIRST]);
+  const order = page.root.children;
+  expect(order.indexOf(beside())).toBe(order.indexOf(last('.touch')) - 1);
+});
+
 it('over a window that is up, a press beside the box goes on with the box and leaves the window', async () => {
   const { ui } = openGame(bundle);
   await vi.advanceTimersByTimeAsync(0);
-  page.root.append(Object.assign(document.createElement('div') as unknown as PageElement, { className: 'touch' }));
+  touchControls();
   openFeedback(ui);
   void say(ui, null, [FIRST]);
   const order = page.root.children;
