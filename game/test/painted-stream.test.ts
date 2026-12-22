@@ -85,9 +85,9 @@ describe('a unit narrower than its padded file', () => {
     for (const p of pair) expect(columnAt(p)).toBe(572);
   });
 
-  // read off the lands' own files: [index w, h, file w, h] of all 24 layers, how far the standing pieces reach on each sheet, and the size of each unit's masks (grass, tone, fog), which are decoded whole: the land of 22.12.2026 and the 50 files that follow it, whose files are not padded
+  // read off the lands' own files: [index w, h, file w, h] of all 24 layers (the index is scene.json's `tiles`, the one the game reads; tiles/index.json still holds older sheet heights), how far the standing pieces reach on each sheet, and the size of each unit's masks (grass, tone, fog), which are decoded whole: the land of 22.12.2026 and the 50 files that follow it, whose files are not padded
   const lands = JSON.parse(readFileSync(new URL('fixtures/valley-unit-sizes.json', import.meta.url), 'utf8')) as Record<'today' | 'new', { masks: Record<string, [number, number]>; reach: Record<string, [number, number]>; layers: Record<string, [number, number, number, number]> }>;
-  test.each([['today', 8], ['new', 0]] as const)('on the land "%s" (%i padded files) every layer comes out at its index size with nothing it needs cut off', async (name, padded) => {
+  test.each([['today', 4], ['new', 0]] as const)('on the land "%s" (%i padded files) every layer comes out at its index size with nothing it needs cut off', async (name, padded) => {
     const { masks, reach, layers } = lands[name];
     expect(Object.keys(masks)).toHaveLength(12);
     for (const [key, size] of Object.entries(masks)) expect([key, ...size]).toEqual([key, key.includes('@1,') ? 1203 : 1280, 896]);
