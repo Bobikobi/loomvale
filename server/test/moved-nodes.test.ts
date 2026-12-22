@@ -5,7 +5,7 @@
  */
 import { beforeAll, describe, expect, test } from 'vitest';
 
-import { adaptState, newState, near, placedAt, serialize, step, walkableFor, widenSeed, type Bundle, type State } from '@game/kernel';
+import { adaptState, newState, near, placedAt, serialize, step, walkableFor, widenSeed, type Action, type Bundle, type State } from '@game/kernel';
 
 import { takeOpening } from '../src';
 import { loadBundle } from '../../tools/test/helpers/world.js';
@@ -120,7 +120,7 @@ describe('a find the map moved', () => {
       for (let y = m.y - 1; y <= m.y + 1; y++) {
         for (let x = m.x - 1; x <= m.x + 1; x++) {
           if (!open(x, y, state.player)) continue;
-          const dig = { t: 'dig', spot: m.id, at: [x, y] } as const;
+          const dig: Action = { t: 'dig', spot: m.id, at: [x, y] };
           const then = step(world, state, dig, 1000);
           if (!then.ok) throw new Error(`${m.id} from ${x},${y}: ${then.error}`);
           const again = step(now, state, dig, 1000, { replay: true });
