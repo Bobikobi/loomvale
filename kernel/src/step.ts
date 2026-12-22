@@ -267,7 +267,7 @@ export interface StepOptions {
   validateTravel?: boolean;
   /** Game milliseconds skipped before active play in this step, e.g. when sleeping until dawn. */
   inactiveMs?: number;
-  /** The step is a logged action played again (a replay of an opening or an account): a `feed` on a fire the map retired (`map.retired_fires`), and a `gather` where a node stood before it moved (`map.moved_nodes`), play as they did then. A live step never sets it. */
+  /** The step is a logged action played again (a replay of an opening or an account): a `feed` on a fire the map retired (`map.retired_fires`), and a `gather` or a `dig` where a node or a spot stood before it moved (`map.moved_nodes`), play as they did then. A live step never sets it. */
   replay?: boolean;
 }
 
@@ -762,10 +762,11 @@ function start(ctx: Ctx, a: Extract<Action, { t: 'start' }>): void {
   }
 }
 
-/** Where a node or a dig spot is reached: one the map moved stands on its old tiles too, for a logged action only (`map.moved_nodes`); a live one reaches it where it stands now. */
-function placeOf(ctx: Ctx, id: string, inst: { x: number; y: number }, at: Tile): Rect {
+/** The tile a node or a dig spot is worked on. One the map moved stands on its old tiles too, for a logged action only (`map.moved_nodes`): a live one reaches it where it stands now. */
+function stoodAt(ctx: Ctx, id: string, inst: { x: number; y: number }, at: Tile): Rect {
   const was = ctx.replay === true && Array.isArray(at) ? ctx.b.map.moved_nodes?.find((m) => m.id === id && near(at, { x: m.x, y: m.y, w: 1, h: 1 })) : undefined;
-  return { x: (was ?? inst).x, y: (was ?? inst).y, w: 1, h: 1 };
+  const { x, y } = was ?? inst;
+  return { x, y, w: 1, h: 1 };
 }
 
 function gather(ctx: Ctx, nodeId: string, at: Tile): void {
@@ -774,7 +775,7 @@ function gather(ctx: Ctx, nodeId: string, at: Tile): void {
   const inst = placedAt(b, nodeId);
   if (!inst || inst.kind !== 'resource') refuse('There is nothing to gather here.');
   const r = resourceOf(b, nodeId)!;
-  checkAt(ctx, at, placeOf(ctx, nodeId, inst, at));
+  checkAt(ctx, at, stoodAt(ctx, nodeId, inst, at));
   const waits = nodeWait(b, s, r);
   if (waits !== undefined) refuse(waits);
   const appear = appearSlot(b, nodeId);
@@ -831,7 +832,7 @@ function dig(ctx: Ctx, spotId: string, at: Tile): void {
   if (!inst || inst.kind !== 'treasure') refuse('There is nothing to dig here.');
   const d = b.treasures[inst.source]!;
   if (d.pocket !== undefined && d.pocket !== s.player.pocket) refuse('There is nothing to dig here.');
-  checkAt(ctx, at, placeOf(ctx, spotId, inst, at));
+  checkAt(ctx, at, stoodAt(ctx, spotId, inst, at));
   const wait = waitPermille(b, s, spotId, ctx.tick);
   const node = s.nodes[spotId] ?? { readyAt: 0, draws: 0 };
   if (!spotOpen(b, s, spotId)) refuse('There is nothing more here.');

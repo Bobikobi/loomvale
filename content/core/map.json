@@ -20,6 +20,12 @@
     ],
     "moved_nodes": [
       {
+        "id": "core/ruins-gate#2",
+        "x": 22,
+        "y": 10,
+        "last_content": "0.1.22"
+      },
+      {
         "id": "core/berry-bushes#0",
         "x": 12,
         "y": 10,
@@ -173,12 +179,6 @@
         "id": "core/windfall-berries@core/berry-bushes#2",
         "x": 12,
         "y": 9,
-        "last_content": "0.1.22"
-      },
-      {
-        "id": "core/ruins-gate#2",
-        "x": 22,
-        "y": 10,
         "last_content": "0.1.22"
       }
     ],

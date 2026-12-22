@@ -2969,7 +2969,7 @@ export const MapBody = Type.Object(
       Type.Array(
         Type.Object(
           {
-            id: Type.String({ minLength: 1, maxLength: 160, description: 'The node: a laid one, e.g. "core/berry-bushes#0", a dig spot, or one a reaction makes appear.' }),
+            id: Type.String({ minLength: 1, maxLength: 160, description: 'The node or the dig spot: a laid one, e.g. "core/berry-bushes#0", or one a reaction makes appear.' }),
             x: Int(0, 1023),
             y: Int(0, 1023),
             last_content: Type.String({ minLength: 1, maxLength: 40, description: 'The last release whose map had the node on this tile, e.g. "0.1.22". Display only: the kernel never reads it.' }),
@@ -2979,7 +2979,7 @@ export const MapBody = Type.Object(
         {
           maxItems: 400,
           description:
-            'Tiles a node to gather or a dig spot stood on before it moved (DECISIONS.md, 2026-12-22): a logged `gather` or `dig` beside one of them is played again as it was, so an opening or an account that worked there still replays. A live one there is refused as too far away. A node that moves twice has a row for each tile.',
+            'Tiles a node to gather or a spot to dig stood on before it moved (DECISIONS.md, 2026-12-22): a logged `gather` or `dig` beside one of them is played again as it was, so an opening or an account that worked there still replays. A live one there is refused as too far away. A node that moves twice has a row for each tile.',
         },
       ),
     ),
