@@ -114,7 +114,7 @@ Commit only your own folders (`content/extensions/<your-handle>/`, and `content/
 - `Player eye:` asked (a notice, not a failed check, for now) when you add a new prop or item picture: one line, `pass`, `fail - ...` or `unsure - ...`, from the repository's player-eye skill (`.claude/skills/player-eye`). It looks at your picture as a player would (does it read as what it is, does it fit beside the same kind of thing). Without the owner's API credit run `python3 tools/player-eye/review.py --print-prompt --image <your picture>.png --role "<name>=an item"` and answer the four questions yourself or with your own AI tool; "no new picture" while you add none.
 - `Tree:` `none:` and why, for example "none: a townsperson with words, nothing a player can grow in changes".
 
-Before you push, run `pnpm check`: it is the part that matters for content. `pnpm test:changed --stage handover` is optional for a content pull request: for files under `content/` it runs nearly every test, which can take more than ten minutes. The whole of `pnpm verify` runs on the pull request automatically, and you can run it yourself (it takes a few minutes) to debug a red run. The pull request template lists what reviewers look at. A preview of the game with your change is built for the pull request; for a first pull request from a fork, a maintainer approves that build first.
+Before you push, run `pnpm check`: it is the part that matters for content. Then run `pnpm test:changed --stage handover` (the suites your change touches): for files under `content/` that is nearly every test, so it can take more than ten minutes. The whole of `pnpm verify` runs on the pull request automatically, and you can run it yourself (it takes a few minutes) to debug a red run. The pull request template lists what reviewers look at. A preview of the game with your change is built for the pull request; for a first pull request from a fork, a maintainer approves that build first.
 
 ## Your next step
 
@@ -160,7 +160,7 @@ Save this as `content/extensions/<your-handle>/recipes/reed-whistle.json`, with 
       "class": "fibre",
       "tier": 1,
       "sprite": "core/base-kit:items/reed",
-      "weight": 0
+      "weight": 1
     }
   ],
   "recipe": {
@@ -182,7 +182,7 @@ Run `pnpm check`. It passes with the core's reed picture. For your own picture, 
 pnpm kit:import my-whistle.png content/kit/<your-handle>/items/reed-whistle.png 64 64
 ```
 
-Write `content/kit/<your-handle>/kit.json` as in [Your own art](#your-own-art-optional), with the sprite named `items/reed-whistle`, and set the item's `sprite` to `<your-handle>/kit:items/reed-whistle`. Then paint the dark edge every sprite wears, and check again:
+Write `content/kit/<your-handle>/kit.json` as in [Your own art](#your-own-art-optional), with the sprite named `items/reed-whistle`, your own `title`, and in `ai_tools` only the AI tools you used (leave the line out if none). Set the item's `sprite` to `<your-handle>/kit:items/reed-whistle`. Then paint the dark edge every sprite wears, and check again:
 
 ```bash
 pnpm kit:ink content/kit/<your-handle>
@@ -195,7 +195,7 @@ To see it, run `pnpm dev` again, open the address with `?debug` on the end, star
 { const s = window.__game.session; s.state.player.bag['<your-handle>/reed-whistle'] = 1; delete s.state.player.layout; }
 ```
 
-Open the pull request as in step 6. Its lines for this item read: `Quest review: no quest changed`, `Story review: no story text changed` (a recipe file is not story text), `Source:` where your picture came from (or `no new picture`), `Player eye:` your verdict, and `Tree: none: one more recipe, nothing new a player can grow in`.
+Open the pull request as in step 6. Its lines for this item read: `Quest review: no quest changed`, `Story review: no story text changed` (a recipe file is not story text), `Source:` where your picture came from and `Player eye:` your verdict (with the core's picture, both read `no new picture`), and `Tree: none: one more recipe, nothing new a player can grow in`.
 
 ### A fruit bush
 
