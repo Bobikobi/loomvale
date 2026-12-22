@@ -2371,6 +2371,21 @@ const Slot = Type.Object(
   { additionalProperties: false },
 );
 
+/** A slot of a whole map, which may name the tiles its dig spots stand on: they depend on the map's picture, so they live beside it and not in the treasure. */
+const MapSlot = Type.Object(
+  {
+    ...Slot.properties,
+    tiles: Type.Optional(
+      Type.Array(Tile('A tile inside the slot, in map tiles.'), {
+        minItems: 1,
+        maxItems: 8,
+        description: "The tiles the slot's dig spots stand on, one for each of the treasure's `count`, in the order of their numbers: for a slot whose picture hides some of its ground. Left out, the spots are laid over the slot by themselves.",
+      }),
+    ),
+  },
+  { additionalProperties: false },
+);
+
 export const CREATURE_LOOKS = ['bird', 'fish', 'rabbit', 'deer', 'canid'] as const;
 export const CREATURE_PERCHES = ['ground', 'tree', 'water'] as const;
 /** How much of an animal there is to dress (docs/design/HUNTING.md section 6): 6, 12 or 24 steps, in parts of six, one action a part. */
@@ -2849,6 +2864,11 @@ const Prop = (max: number) =>
             ),
             pace_ms: Type.Optional(Int(100, 10_000, 'A predator on a round only: game milliseconds per tile. The params hold the default.')),
             eyes: Type.Optional(Int(1, 12, 'A predator on a round only: how many tiles ahead it sees. The params hold the default.')),
+            facing: Type.Optional(
+              Type.Union((['left', 'right', 'up', 'down'] as const).map((d) => Type.Literal(d)), {
+                description: 'A predator with no round only: which way it looks as it rests in its den. Drawing only: what it notices does not change. Absent: left.',
+              }),
+            ),
           },
           { additionalProperties: false, description: 'Makes the prop a hazard (G30-G35). It needs an id.' },
         ),
@@ -2969,7 +2989,7 @@ export const MapBody = Type.Object(
       Type.Array(
         Type.Object(
           {
-            id: Type.String({ minLength: 1, maxLength: 160, description: 'The node: a laid one, e.g. "core/berry-bushes#0", or one a reaction makes appear.' }),
+            id: Type.String({ minLength: 1, maxLength: 160, description: 'The node or the dig spot: a laid one, e.g. "core/berry-bushes#0", or one a reaction makes appear.' }),
             x: Int(0, 1023),
             y: Int(0, 1023),
             last_content: Type.String({ minLength: 1, maxLength: 40, description: 'The last release whose map had the node on this tile, e.g. "0.1.22". Display only: the kernel never reads it.' }),
@@ -2979,7 +2999,7 @@ export const MapBody = Type.Object(
         {
           maxItems: 400,
           description:
-            'Tiles a node to gather stood on before it moved (DECISIONS.md, 2026-12-22): a logged `gather` beside one of them is played again as it was, so an opening or an account that gathered there still replays. A live `gather` there is refused as too far away. A node that moves twice has a row for each tile.',
+            'Tiles a node to gather or a spot to dig stood on before it moved (DECISIONS.md, 2026-12-22): a logged `gather` or `dig` beside one of them is played again as it was, so an opening or an account that worked there still replays. A live one there is refused as too far away. A node that moves twice has a row for each tile.',
         },
       ),
     ),
@@ -3104,7 +3124,7 @@ export const MapBody = Type.Object(
     cards: Type.Optional(
       Type.Array(RegionCard, { maxItems: 32, description: 'How each region of the map weathers and sounds (FIRST_MAP\'s table, one card a row).' }),
     ),
-    slots: Type.Array(Slot),
+    slots: Type.Array(MapSlot),
   },
   { additionalProperties: false },
 );

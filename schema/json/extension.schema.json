@@ -28288,7 +28288,7 @@
             },
             "moved_nodes": {
               "maxItems": 400,
-              "description": "Tiles a node to gather stood on before it moved (DECISIONS.md, 2026-12-22): a logged `gather` beside one of them is played again as it was, so an opening or an account that gathered there still replays. A live `gather` there is refused as too far away. A node that moves twice has a row for each tile.",
+              "description": "Tiles a node to gather or a spot to dig stood on before it moved (DECISIONS.md, 2026-12-22): a logged `gather` or `dig` beside one of them is played again as it was, so an opening or an account that worked there still replays. A live one there is refused as too far away. A node that moves twice has a row for each tile.",
               "type": "array",
               "items": {
                 "additionalProperties": false,
@@ -28303,7 +28303,7 @@
                   "id": {
                     "minLength": 1,
                     "maxLength": 160,
-                    "description": "The node: a laid one, e.g. \"core/berry-bushes#0\", or one a reaction makes appear.",
+                    "description": "The node or the dig spot: a laid one, e.g. \"core/berry-bushes#0\", or one a reaction makes appear.",
                     "type": "string"
                   },
                   "x": {
@@ -28989,6 +28989,27 @@
                         "maximum": 12,
                         "description": "A predator on a round only: how many tiles ahead it sees. The params hold the default.",
                         "type": "integer"
+                      },
+                      "facing": {
+                        "description": "A predator with no round only: which way it looks as it rests in its den. Drawing only: what it notices does not change. Absent: left.",
+                        "anyOf": [
+                          {
+                            "const": "left",
+                            "type": "string"
+                          },
+                          {
+                            "const": "right",
+                            "type": "string"
+                          },
+                          {
+                            "const": "up",
+                            "type": "string"
+                          },
+                          {
+                            "const": "down",
+                            "type": "string"
+                          }
+                        ]
                       }
                     }
                   }
@@ -29581,6 +29602,33 @@
                     "maxLength": 120,
                     "description": "A slot a decision holds for something named (a character, a stall, a camp), empty on the map but not free for a creator: the DECISIONS heading that reserves it.",
                     "type": "string"
+                  },
+                  "tiles": {
+                    "minItems": 1,
+                    "maxItems": 8,
+                    "description": "The tiles the slot's dig spots stand on, one for each of the treasure's `count`, in the order of their numbers: for a slot whose picture hides some of its ground. Left out, the spots are laid over the slot by themselves.",
+                    "type": "array",
+                    "items": {
+                      "additionalProperties": false,
+                      "description": "A tile inside the slot, in map tiles.",
+                      "type": "object",
+                      "required": [
+                        "x",
+                        "y"
+                      ],
+                      "properties": {
+                        "x": {
+                          "minimum": 0,
+                          "maximum": 1023,
+                          "type": "integer"
+                        },
+                        "y": {
+                          "minimum": 0,
+                          "maximum": 1023,
+                          "type": "integer"
+                        }
+                      }
+                    }
                   }
                 }
               }

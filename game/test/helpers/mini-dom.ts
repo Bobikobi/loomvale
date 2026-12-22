@@ -3,6 +3,7 @@ export class MiniNode extends EventTarget {
   children: MiniNode[] = [];
   parent?: MiniNode;
   constructor(private ownText = '') { super(); }
+  get isConnected(): boolean { return this.parent !== undefined; }
   get textContent(): string { return this.ownText + this.children.map((node) => node.textContent).join(''); }
   set textContent(text: string) { this.ownText = text; this.replaceChildren(); }
   append(...nodes: (MiniNode | string)[]): void {
