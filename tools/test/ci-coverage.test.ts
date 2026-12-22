@@ -2,7 +2,7 @@ import { spawnSync } from 'node:child_process';
 import { chmodSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, onTestFinished } from 'vitest';
 import { listGroups } from '../../game/e2e/run';
 
 const ROOT = join(__dirname, '..', '..');
@@ -81,6 +81,7 @@ describe('CI coverage', () => {
       expect(/^ {10}DRAFT: \$\{\{ (.+) \}\}$/m.exec(step)?.[1]).toBe("github.event_name == 'pull_request' && github.event.pull_request.draft && !contains(github.event.pull_request.labels.*.name, 'full-ci')");
       const script = /^ {8}run: \|\n((?: {10}.*\n)+)/m.exec(step)![1]!;
       const dir = mkdtempSync(join(tmpdir(), 'ci-draft-'));
+      onTestFinished(() => rmSync(dir, { recursive: true, force: true }));
       const light = (event: string, now: string): string => {
         writeFileSync(join(dir, 'gh'), `#!/bin/sh\n${now}\n`);
         chmodSync(join(dir, 'gh'), 0o755);
@@ -93,7 +94,6 @@ describe('CI coverage', () => {
       // no answer leaves the event's word, and a run that is no draft's never asks
       expect(light('true', 'exit 1')).toBe('light=true');
       expect(light('false', 'echo true')).toBe('light=false');
-      rmSync(dir, { recursive: true, force: true });
     });
 
     it('starts the full run when the draft is lifted, and not on every label', () => {
