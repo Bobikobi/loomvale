@@ -5873,7 +5873,7 @@ export class WorldScene extends Phaser.Scene {
     const painted = app.painted;
     if (!painted) return [];
     const pieces = painted.pieceCasters(this.cameras.main.worldView);
-    const reached = bodiesInReach(pieces.map((p) => ({ x: p.view.bx, y: p.view.by, w: p.view.bw, h: p.view.bh, depth: p.spr.depth, p })), lights, POOL_ART);
+    const reached = bodiesInReach(pieces.map((p) => ({ x: p.view.bx, y: p.view.by, w: p.view.bw, h: p.view.bh + p.drop, depth: p.spr.depth, p })), lights, POOL_ART);
     const budget = { left: 2 };
     const out: (PoolCaster & { depth: number })[] = [];
     for (const { p } of reached) {
