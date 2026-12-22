@@ -242,6 +242,11 @@ body {
   background: var(--yellow);
 }
 
+/* the picture was lost: over every window, banner and coin (30 and 31) */
+.loading.over {
+  z-index: 40;
+}
+
 /* the title is up while the valley loads: the bar is a strip along the bottom, over the title and out of its way */
 .loading.behind {
   inset: auto 0 14px;

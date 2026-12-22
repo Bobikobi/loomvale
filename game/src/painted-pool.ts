@@ -284,7 +284,7 @@ const SHADES_KEPT = 512;
 /** The grade's part of the pool's key: a lit body's texels are held under white after it, so they are filled again when it moves (it moves with the game minute in the evening). */
 function gradeKey(g: GradeRow | undefined): string {
   if (!g || g.k <= 0) return '';
-  const n = [g.k, g.gamma, g.contrast, g.sat, g.pool, ...g.mat, ...g.shadow, ...g.light, ...g.hue, ...g.chroma];
+  const n = [g.k, g.gamma, g.contrast, g.sat, g.pool, ...g.mat, ...g.shadow, ...g.light, ...g.hue, ...g.chroma, ...g.water];
   return `;g${n.map((x) => Math.round(x * 1000)).join(',')}`;
 }
 function lutOf(gain: readonly number[]): Uint8Array {

@@ -1,5 +1,5 @@
 /**
- * The clip gates' inputs (public #1066, part 3b): `tools/standards/clip-numbers.json`, read once from the animation lanes' own `clip.json` files and the
+ * The clip gates' inputs (public #1066, part 3b): `standards/clip-numbers.json` of the private production record, read once from the animation lanes' own `clip.json` files and the
  * animation set's manifest on the machine that drew them, and kept as numbers so a standard can be rebuilt anywhere.
  *
  *   clips       a clip he saw on a hub card, by its picture's basename; numbers from the set's manifest;
