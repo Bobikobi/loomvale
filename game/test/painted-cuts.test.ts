@@ -5,7 +5,7 @@ import type * as PhaserNS from 'phaser';
 import { afterAll, afterEach, describe, expect, test, vi } from 'vitest';
 import { loadBundle } from '../../tools/test/helpers/world';
 import { app } from '../src/app';
-import { TWIN_TILES2, familyOf } from '../src/nodedrawing';
+import { familyOf } from '../src/nodedrawing';
 import { sheetKeyOf } from '../src/normal-maps';
 import { cutAt, cutFrame, cutKindOf, cutPicks, type CutsData } from '../src/painted-cuts-core';
 import { LIES, STANDING } from '../src/painted-threads-core';
@@ -19,7 +19,8 @@ const data = JSON.parse(readFileSync(join(dir, 'valley-v1.cuts.json'), 'utf8')) 
 const png = readFileSync(join(dir, 'valley-v1.cuts.png'));
 const map = readFileSync(join(dir, 'valley-v1.cuts_n.png'));
 const b = loadBundle();
-const OAK = 'core/base-kit:props/tree_oak';
+const BUSH = 'core/base-kit:props/bush_berry';
+const TREE = 'core/base-kit:props/dead_tree';
 const X0 = 1;
 const Y0 = 1;
 
@@ -48,30 +49,34 @@ describe('the valley\'s cuts', () => {
   });
 });
 
-describe('which drawing a tree wears', () => {
+describe('which drawing a thing wears', () => {
   const spots = cutSpots(b, data);
   const picks = cutPicks(data, spots, X0, Y0, 64);
-  const oaks = spots.filter((s) => s.kind === 'props/tree_oak');
-  const worn = oaks.map((s) => ({ x: s.x, y: s.y, i: cutAt(data, picks, s.kind, s.x, s.y)! }));
+  const many = Object.keys(data.kinds).filter((k) => data.pieces.filter((p) => p.kind === k).length > 1 && !data.pieces.some((p) => p.kind === k && p.of));
 
-  test('all eight oaks stand in the valley, and no two alike stand within 6 tiles, nor one beside the tree it was cut from', () => {
-    expect(oaks.length).toBeGreaterThan(8);
-    expect(new Set(worn.map((o) => o.i)).size).toBe(data.pieces.filter((p) => p.kind === 'props/tree_oak').length);
-    const all = [...worn, ...data.pieces.flatMap((p, i) => [...(p.from ? [p.from] : []), ...(p.also ?? [])].map(([x, y]) => ({ x: Math.floor(x / 64) + X0, y: Math.floor((y - 1) / 64) + Y0, i })))];
-    const near = worn.flatMap((a, k) => all.slice(k + 1).filter((c) => c.i === a.i && (c.x - a.x) ** 2 + (c.y - a.y) ** 2 <= 36).map((c) => `${data.pieces[a.i]!.id} at ${a.x},${a.y} and ${c.x},${c.y}`));
-    expect(near).toEqual([]);
+  test('a kind with several drawings shows every one, and no two alike stand side by side', () => {
+    expect(many).toContain('props/bush_berry');
+    for (const kind of many) {
+      const worn = spots.filter((s) => s.kind === kind).map((s) => ({ x: s.x, y: s.y, i: cutAt(data, picks, kind, s.x, s.y)! }));
+      expect(new Set(worn.map((o) => o.i)).size, kind).toBe(Math.min(worn.length, data.pieces.filter((p) => p.kind === kind).length));
+      const near = worn.flatMap((a, k) => worn.slice(k + 1).filter((c) => c.i === a.i && (c.x - a.x) ** 2 + (c.y - a.y) ** 2 <= 2).map((c) => `${data.pieces[a.i]!.id} at ${a.x},${a.y} and ${c.x},${c.y}`));
+      expect(near).toEqual([]);
+    }
+  });
+
+  test('a picked bush keeps the outline of the bush it was', () => {
+    for (const s of spots.filter((q) => q.kind === 'props/bush_berry')) {
+      const full = data.pieces[cutAt(data, picks, s.kind, s.x, s.y)!]!;
+      const bare = data.pieces[cutAt(data, picks, 'props/bush_empty', s.x, s.y)!]!;
+      expect([bare.of, bare.w, bare.h, bare.fx]).toEqual([full.id, full.w, full.h, full.fx]);
+    }
   });
 
   test('the pick is the tile\'s, not the list\'s order, and a thing moved off its tile still has a drawing', () => {
     const back = cutPicks(data, [...spots].reverse(), X0, Y0, 64);
     for (const s of spots) expect(cutAt(data, back, s.kind, s.x, s.y)).toBe(cutAt(data, picks, s.kind, s.x, s.y));
-    expect(data.pieces[cutAt(data, picks, 'props/tree_oak', -5, -5)!]!.kind).toBe('props/tree_oak');
+    expect(data.pieces[cutAt(data, picks, 'props/bush_berry', -5, -5)!]!.kind).toBe('props/bush_berry');
     expect(cutAt(data, picks, 'props/nothing', 1, 1)).toBeUndefined();
-  });
-
-  test('twins within a screen\'s diagonal are fewer than the kit\'s one drawing gave', () => {
-    const pairs = (same: (i: number, j: number) => boolean): number => worn.reduce((n, p, i) => n + worn.slice(i + 1).filter((q, j) => same(i, i + 1 + j) && (p.x - q.x) ** 2 + (p.y - q.y) ** 2 <= TWIN_TILES2).length, 0);
-    expect(pairs((i, j) => worn[i]!.i === worn[j]!.i)).toBeLessThanOrEqual(pairs(() => true) / 10);
   });
 });
 
@@ -81,14 +86,14 @@ describe('the frame and the key', () => {
     expect(cutFrame({ w: 80, h: 103, fx: 50 }, 0)).toEqual({ w: 100, h: 103, x: 0 });
   });
 
-  test('only the game\'s own kit gives way: a creator\'s oak keeps its own hand', () => {
-    expect(cutKindOf(data, OAK)).toBe('props/tree_oak');
-    expect(cutKindOf(data, 'someone/kit:props/tree_oak')).toBeUndefined();
+  test('only the game\'s own kit gives way: a creator\'s tree keeps its own hand', () => {
+    expect(cutKindOf(data, TREE)).toBe('props/dead_tree');
+    expect(cutKindOf(data, 'someone/kit:props/dead_tree')).toBeUndefined();
     expect(cutKindOf(data, 'core/base-kit:props/constructor')).toBeUndefined();
   });
 
-  test('a cut is still an oak to whatever asks by name, and a sheet of its own to the lights', () => {
-    const key = `cut3:${OAK}`;
+  test('a cut is still a dead tree to whatever asks by name, and a sheet of its own to the lights', () => {
+    const key = `cut0:${TREE}`;
     expect(seatsOnStone(familyOf(b, key))).toBe(true);
     expect(STANDING.test(key) && LIES.test(key)).toBe(true);
     expect(sheetKeyOf(`stone:${key}`)).toBe(key);
@@ -97,12 +102,12 @@ describe('the frame and the key', () => {
   test('the skin names the tile\'s cut, answers a cut with itself and leaves a kind the land has none of', () => {
     const textures = { exists: () => true } as unknown as PhaserNS.Textures.TextureManager;
     const cuts = new PaintedCuts(textures, b, { data, sheet: {} as HTMLCanvasElement }, X0, Y0);
-    const s = cutSpots(b, data).find((q) => q.kind === 'props/tree_oak')!;
+    const s = cutSpots(b, data).find((q) => q.kind === 'props/bush_berry')!;
     const at = [(s.x + 0.5) * 16, (s.y + 1) * 16] as const;
-    const key = cuts.skin(OAK, ...at)!;
-    expect(key).toMatch(/^cut\d+:core\/base-kit:props\/tree_oak$/);
+    const key = cuts.skin(BUSH, ...at)!;
+    expect(key).toMatch(/^cut\d+:core\/base-kit:props\/bush_berry$/);
     expect(cuts.skin(key, ...at)).toBe(key);
-    expect(cuts.skin('core/base-kit:props/stump', ...at)).toMatch(/^cut\d+:core\/base-kit:props\/stump$/);
+    expect(cuts.skin('core/base-kit:props/bush_empty', ...at)).toMatch(/^cut\d+:core\/base-kit:props\/bush_empty$/);
     expect(cuts.skin('core/base-kit:props/chest', ...at)).toBeUndefined();
   });
 

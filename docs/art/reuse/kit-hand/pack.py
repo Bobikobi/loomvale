@@ -1,15 +1,23 @@
 """Cuts the valley painting's own things that stand in for the kit's pieces on this land, and packs them: game/painted/valley-v1.cuts.png and .cuts.json.
-python3 docs/art/reuse/kit-hand/pack.py PAINTING STUMP OUT_DIR
+python3 docs/art/reuse/kit-hand/pack.py PAINTING STUMP OUT_DIR [KIND,KIND]
 PAINTING: the whole painting at its own size, 2483 x 1792. STUMP: our own draft of a cut stump (the painting has none), stump-80215528e8fc. Neither picture is in this repository.
 The painting's own pixels, one to one; the sapling is the painted young tree reduced, as the valley's young woods are; the stump is reduced to the kit stump's height and takes the painted trunks' colours. `pad`: the empty rows the kit's own sheet leaves under its foot, in art px, so a cut's foot stands on the kit's row
 and meets the foot disc the walker already goes round. `ALSO`: where the painted woods
-(game/painted/valley-v1.woods.json) set the same tree again, in the painting's px, so the game keeps its copies apart from those too."""
+(game/painted/valley-v1.woods.json) set the same tree again, in the painting's px, so the game keeps its copies apart from those too.
+`of`: a stage's cut goes with the grown thing's cut of that number. KIND,KIND packs those kinds alone."""
 import json, sys
 import numpy as np
 from PIL import Image
 import cutlib as C
 
 def kinds(p, stump):
+    reed = lambda box, polys, t=9: C.cut(p, box, polys, t, C.WATER)
+    bush = lambda box, pts: C.cut(p, box, [pts], 3, C.BUSH)
+    bushes = [
+        bush((252, 180, 324, 244), [(266, 213), (270, 203), (274, 197), (279, 197), (283, 193), (296, 193), (301, 197), (310, 200), (312, 209), (315, 215), (312, 224), (306, 231), (290, 235), (276, 232), (270, 224), (267, 218)]),
+        bush((130, 290, 192, 346), [(140, 313), (146, 305), (152, 302), (158, 300), (162, 303), (170, 303), (178, 307), (183, 315), (184, 326), (178, 334), (168, 340), (154, 339), (145, 333), (141, 326)]),
+        bush((20, 420, 74, 470), [(26, 440), (29, 433), (33, 428), (42, 426), (56, 426), (62, 430), (65, 437), (69, 444), (67, 456), (60, 463), (46, 465), (33, 462), (27, 455)]),
+    ]
     r, b = C.round_, C.bole
     oaks = [
         C.tree(p, r(1003, 694, 43, 40), b(1003, 760, 40), (955, 650, 1052, 765), peel=3),
@@ -31,19 +39,28 @@ def kinds(p, stump):
         'props/young_tree': {'pad': 11, 'cuts': [young]},
         'props/sapling': {'pad': 0, 'cuts': [(C.reduced(young[0], 55 / young[0].shape[0]), young[1])]},
         'props/stump': {'pad': 0, 'cuts': [(cut_stump, None)]},
+        'props/dead_tree': {'pad': 8, 'cuts': [C.wood(p, (820, 1195, 920, 1330), (870, 1280))]},
+        'props/bush_berry': {'pad': 0, 'cuts': bushes},
+        'props/bush_empty': {'pad': 0, 'of': 'bush_berry', 'cuts': [(C.picked(a), None) for a, _ in bushes]},
+        'props/reeds': {'pad': 0, 'cuts': [
+            reed((66, 1438, 132, 1512), [[(74, 1489), (80, 1472), (83, 1470), (85, 1459), (89, 1459), (91, 1468), (93, 1451), (97, 1450), (97, 1444), (102, 1444), (103, 1452), (105, 1449), (109, 1449), (108, 1466), (112, 1477), (116, 1478), (116, 1483), (118, 1469), (122, 1469), (122, 1486), (127, 1488), (124, 1495), (121, 1502), (84, 1502), (80, 1500)], [(76, 1471), (81, 1471), (82, 1486), (76, 1484)]]),
+            reed((388, 1645, 456, 1702), [[(396, 1692), (400, 1683), (400, 1671), (403, 1670), (408, 1674), (409, 1664), (413, 1663), (416, 1668), (412, 1650), (416, 1648), (421, 1658), (424, 1668), (424, 1656), (430, 1656), (430, 1672), (438, 1674), (441, 1673), (444, 1667), (449, 1667), (447, 1676), (451, 1680), (450, 1692), (445, 1701), (400, 1701)]], 8),
+            reed((588, 1462, 646, 1530), [[(590, 1489), (596, 1478), (598, 1475), (603, 1488), (606, 1483), (610, 1474), (616, 1474), (617, 1463), (624, 1463), (624, 1478), (629, 1482), (633, 1492), (642, 1500), (641, 1514), (636, 1521), (616, 1521), (613, 1512), (596, 1516), (590, 1500)]]),
+            reed((158, 1545, 206, 1595), [[(163, 1572), (168, 1568), (167, 1555), (172, 1554), (173, 1558), (177, 1557), (177, 1549), (182, 1549), (183, 1558), (185, 1555), (189, 1555), (189, 1571), (195, 1574), (190, 1588), (170, 1588)]]),
+        ]},
     }
 
 ALSO = {'tree_oak-2': [[893, 390]], 'tree_oak-5': [[1015, 597], [1080, 726]], 'tree_oak-8': [[1015, 642]]}
 SHEET_W = 512
 
-def pack(p, stump, out, scene='valley-v1'):
+def pack(p, stump, out, only='', scene='valley-v1'):
     rows, pics = [], []
-    ks = kinds(p, stump)
+    ks = {n: k for n, k in kinds(p, stump).items() if not only or n.split('/')[1] in only.split(',')}
     for kind, k in ks.items():
         for n, (rgba, at) in enumerate(k['cuts']):
             id_ = f"{kind.split('/')[1]}-{n + 1}"; h, w = rgba.shape[:2]; foot = rgba[max(0, h - 4):, :, 3] > 0
             fx = int(round(np.nonzero(foot)[1].mean() + .5))
-            rows.append({'kind': kind, 'id': id_, 'w': w, 'h': h, 'fx': fx, **({'from': [at[0] + fx, at[1] + h]} if at and kind != 'props/sapling' else {}), **({'also': ALSO[id_]} if id_ in ALSO else {})}); pics.append(rgba)
+            rows.append({'kind': kind, 'id': id_, 'w': w, 'h': h, 'fx': fx, **({'from': [at[0] + fx, at[1] + h]} if at and kind != 'props/sapling' else {}), **({'also': ALSO[id_]} if id_ in ALSO else {}), **({'of': f"{k['of']}-{n + 1}"} if 'of' in k else {})}); pics.append(rgba)
     x = y = rowh = 0
     for i in sorted(range(len(rows)), key=lambda i: -rows[i]['h']):
         r = rows[i]
@@ -57,4 +74,4 @@ def pack(p, stump, out, scene='valley-v1'):
     for r in rows: print(r)
 
 if __name__ == '__main__':
-    pack(C.Painting(sys.argv[1]), *sys.argv[2:4])
+    pack(C.Painting(sys.argv[1]), *sys.argv[2:5])

@@ -17,6 +17,8 @@ export interface CutPiece {
   fx: number;
   from?: [number, number];
   also?: [number, number][];
+  /** a stage of a thing (a picked bush): the cut the thing itself wears, so the two keep one outline */
+  of?: string;
 }
 
 export interface CutsData {
@@ -70,10 +72,17 @@ export function cutPicks(data: CutsData, spots: readonly CutSpot[], x0: number, 
   return out;
 }
 
-/** The cut a thing of this kind wears on this tile; one that stands where nothing was placed (it was moved) wears the kind's first. */
+/**
+ * The cut a thing of this kind wears on this tile. A stage goes with the cut its grown thing wears there (`of`); a thing that stands where nothing was placed (it was moved) wears the kind's first.
+ */
 export function cutAt(data: CutsData, picks: ReadonlyMap<string, number>, kind: string, x: number, y: number): number | undefined {
   const had = picks.get(spotKey(kind, x, y));
   if (had !== undefined) return had;
+  const stage = data.pieces.findIndex((p) => {
+    const grown = p.kind === kind && p.of !== undefined ? data.pieces.findIndex((q) => q.id === p.of) : -1;
+    return grown >= 0 && picks.get(spotKey(data.pieces[grown]!.kind, x, y)) === grown;
+  });
+  if (stage >= 0) return stage;
   const first = data.pieces.findIndex((p) => p.kind === kind);
   return first < 0 ? undefined : first;
 }

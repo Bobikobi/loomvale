@@ -125,3 +125,32 @@ def reduced(rgba, k):
     on = pm[..., 3] >= 110; out = np.zeros((*on.shape, 4), np.uint8); out[on, 3] = 255
     out[on, :3] = np.clip(pm[on][:, :3] / (pm[on][:, 3:] / 255), 0, 255).astype(np.uint8)
     return out
+
+def _berries(rgba):
+    L = lab(rgba[..., :3].astype(float)); m = rgba[..., 3] > 0; red = m & (L[..., 1] > -5) & (L[..., 0] > 16)
+    k, s = parts(red)
+    return np.isin(k, [i + 1 for i, n in enumerate(s) if n >= 3]), m, L
+
+def picked(rgba):
+    """A bush with its berries gone, the outline kept. Each berry's px take the px of a leafy patch of the same bush, the patch whose surround is most like the berry's own; where the bush has none that
+    fits, the berry's px keep their rank of lightness and take the leaves' colours."""
+    red, m, L = _berries(rgba); out = rgba.copy()
+    all_ = red | (grown(red) & m & (L[..., 1] > -14) & (L[..., 0] < 30))
+    leaf = L[m & ~grown(all_)]; leaf = leaf[np.argsort(leaf[:, 0], kind='stable')]; v = L[all_][:, 0]
+    q = (np.argsort(np.argsort(v, kind='stable')) / max(1, len(v) - 1) * (len(leaf) - 1)).astype(int)
+    out[all_, :3] = np.round(unlab(leaf[q][None])[0])
+    red = grown(red) & m; k, s = parts(red); h, w = m.shape
+    for i in range(1, len(s) + 1):
+        p = k == i; ys, xs = np.nonzero(p); ry, rx = np.nonzero(grown(grown(p)) & ~p & m); best = None
+        for dy in range(-14, 15):
+            for dx in range(-18, 19):
+                y, x, y2, x2 = ys + dy, xs + dx, ry + dy, rx + dx
+                if min(y.min(), x.min(), y2.min(), x2.min()) < 0 or max(y.max(), y2.max()) >= h or max(x.max(), x2.max()) >= w: continue
+                if red[y, x].any() or not m[y, x].all(): continue
+                c = np.abs(L[y2, x2] - L[ry, rx]).mean() + .15 * np.hypot(dx, dy)
+                if best is None or c < best[0]: best = (c, dy, dx)
+        if best: out[ys, xs] = rgba[ys + best[1], xs + best[2]]
+    return out
+
+# what is no leaf at a berry bush's edge: neither its green nor its red
+BUSH = lambda L: ~((L[..., 1] < -9) & (L[..., 2] < 52) & (L[..., 2] + L[..., 1] * 1.75 < 14) | (L[..., 1] > 22) & (L[..., 2] < 34) | (L[..., 0] < 20) & (L[..., 1] < 2))
