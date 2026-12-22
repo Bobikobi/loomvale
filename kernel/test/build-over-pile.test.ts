@@ -10,7 +10,7 @@ test('a camp part is not built over what lies on its tile; with the tile cleared
   const r = step(bundle, newState(bundle, 5), { t: 'start', race: 'core/human', name: '' }, 0);
   if (!r.ok) throw new Error(r.error);
   const s = r.state;
-  const camp = Object.values(bundle.camps).find((c) => c.requires === undefined || c.requires.length === 0)!;
+  const camp = bundle.camps['core/campfire']!;
   const tile = campTile(bundle, camp.slot)!;
   for (const input of camp.inputs) s.player.bag[input.item] = input.qty;
   const at = bfsNear(bundle, s.player, s.player.at, { x: tile[0], y: tile[1], w: 1, h: 1 })!.find(([x, y], i, path) => i === path.length - 1 && (x !== tile[0] || y !== tile[1]))!;
