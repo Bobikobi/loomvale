@@ -69,10 +69,12 @@ import {
 } from './panels';
 import { showTitle } from './title';
 import { mountTouch } from './touch';
+import { sound, UI_CUE_GAIN } from '../audio';
 
 export interface Layer {
   el: HTMLElement;
   menu?: HTMLElement;
+  windowSound?: boolean;
   /** return true when the layer used the button */
   onButton?: (b: Button) => boolean;
   onClose?: () => void;
@@ -228,6 +230,7 @@ export class UI {
     this.layers.push(layer);
     this.holdCheer();
     this.root.append(layer.el);
+    if (layer.windowSound) sound.sfx('ui', { gain: UI_CUE_GAIN });
     this.closeMinimap();
     app.session?.pause();
     this.setPrompt('');
@@ -235,11 +238,12 @@ export class UI {
     if (layer.holdsToasts) this.runBand();
   }
 
-  pop(layer: Layer): void {
+  pop(layer: Layer, playClose = true): void {
     const i = this.layers.indexOf(layer);
     if (i < 0) return;
     this.layers.splice(i, 1);
     layer.el.remove();
+    if (playClose && layer.windowSound) sound.sfx('back', { gain: UI_CUE_GAIN });
     const menu = this.layers.at(-1)?.menu;
     if (menu) menu.hidden = false;
     app.session?.resume();
