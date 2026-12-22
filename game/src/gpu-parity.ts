@@ -1,8 +1,9 @@
 /**
  * The GPU body light's parity check (gpu-body-light.ts against the CPU fill, pool-casters.ts bodyTexels): made-up bodies lit both ways, texel by texel. A figure under a held
  * lantern and a lamp, with her shade's keep, without and with the evening's grade; a lamp's post with its own light, a flame's pixels and its lit glass; a painted house with
- * a window's own light and its rim. Run by the browser test `game/e2e/gpu-parity.ts` (`window.__gpuParity()`, main.ts); no scene, no Phaser.
+ * a window's own light and its rim. The lights' boxes and her shadow's patch drawn on the card (box-parity.ts), at bar 0. Run by the browser test `game/e2e/gpu-parity.ts` (`window.__gpuParity()`, main.ts); no scene, no Phaser.
  */
+import { runBoxParity } from './box-parity';
 import { type GradeRow, gradeAt, gradeTopOf } from './grade-shader';
 import { GpuBodyLight, compareTexels } from './gpu-body-light';
 import { CASTER_LIGHT, PAINTED_POOL } from './light';
@@ -25,6 +26,8 @@ export interface ParityCase {
   gpuOnly: number;
   /** what the case lit, so the test knows each part was read: a body's own light, a window's (with its ground floor), lit glass texels, flame texels, rim texels, kept shade, a grade */
   uses: string[];
+  /** the most levels a texel may differ by; 1 when left out */
+  bar?: 0;
 }
 
 /** A seeded run of numbers in 0..1 (mulberry32). */
@@ -171,6 +174,7 @@ export function runParity(): ParityCase[] {
     const win: CasterLight = { x: 312 * ART, y: 84 * ART, R: 120, held: false, high: 40, of: 5, glass: [4, 5, 2, 0] };
     out.push(one(gpu, 'house, its window and a lamp, rim', house, hv, [win, { ...lamp, x: 330 * ART, y: 82 * ART }], { piece: 5, built: true }));
     out.push(one(gpu, 'house, the 05:45 grade', house, hv, [win], { piece: 5, grade: dawn, built: true }));
+    out.push(...runBoxParity());
     return out;
   } finally {
     // its context let go: a check run again opens one of its own and never crowds out the game's
