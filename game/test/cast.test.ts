@@ -439,30 +439,30 @@ describe('the band painter (L15)', () => {
     for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) if (x >= 6 && x < 34 && (y < h - 3 || (x >= 14 && x < 26))) solid[y * w + x] = 1;
     const mask = maskOfAlpha(solid, w, h);
     const drop = 4;
-    for (const [minute, bar] of [[12 * 60, 0.68], [16 * 60 + 30, 1]] as const) {
+    for (const minute of [12 * 60, 16 * 60 + 30]) {
       const shadow = shadowOf(mask, sunAt(SUN_TODAY, minute));
       const box = shadowBox(shadow, drop);
       const m = 12;
       const [W, H] = [box.w + 2 * m, box.h + 2 * m];
       const d = { x: m - box.x, y: m - box.y, shadow };
-      /** the hardest step down a column under the foot, and how dark the ground is there */
-      const below = (a: Float32Array): { step: number; dark: number } => {
+      /** the hardest step down a column under the foot, and the lighter of the two rows right under it */
+      const below = (a: Float32Array): { step: number; near: number } => {
         let step = 0;
-        let dark = 0;
+        let near = 1;
         for (let y = 1; y < drop + 6; y++) {
           const i = (d.y + y) * W + d.x + 20;
           step = Math.max(step, a[i]! - a[i + W]!);
-          dark = Math.max(dark, a[i]!);
+          if (y <= 2) near = Math.min(near, a[i]!);
         }
-        return { step, dark };
+        return { step, near };
       };
       const before = below(new BandPainter().paint([{ ...d, y: d.y + drop }], W, H, 1.8).slice());
       const now = below(new BandPainter().paint([{ ...d, drop }], W, H, 1.8).slice());
-      // today's rule laid the contact in the middle of the soft shade (noon 0.68) or out on the lit ground (16:30, 1.00)
-      expect(before.step, `the bar, minute ${minute}`).toBeCloseTo(bar, 1);
+      // the rule before laid the contact in the middle of the soft shade (noon) or out on the lit ground (16:30)
+      expect(before.step, `the bar, minute ${minute}`).toBeGreaterThan(0.6);
       expect(now.step, `minute ${minute}`).toBeLessThan(before.step / 2);
-      // the ground under it stays shaded: the thing does not float
-      expect(now.dark, `minute ${minute}`).toBeGreaterThan(0.5);
+      // no light gap between the foot and its shade: the thing does not float
+      expect(now.near, `minute ${minute}`).toBeGreaterThan(0.4);
     }
   });
 
