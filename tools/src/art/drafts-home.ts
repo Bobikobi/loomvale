@@ -48,11 +48,12 @@ export function saveAtExit(home: IndexHome): void {
   process.once('exit', () => { process.stderr.write(`drafts: ${record === null ? `no private record on this machine (LOOMVALE_RECORD_DIR or its usual folder); the rows are kept in ${home.write}` : saveRecord(record)}\n`); });
 }
 
-export function saveRecord(record: string): string {
+/** `message` is the commit's, `file` the one to name when the save does not go through. */
+export function saveRecord(record: string, message = 'Drafts: new rows', file = PRIVATE_INDEX): string {
   const script = join(record, 'tools/save.sh');
-  const kept = `the rows are kept in ${join(record, PRIVATE_INDEX)} and go with the next save`;
+  const kept = `the rows are kept in ${join(record, file)} and go with the next save`;
   if (!existsSync(script)) return `no ${script}; ${kept}`;
-  const run = spawnSync('bash', [script, 'Drafts: new rows'], { cwd: dirname(script), encoding: 'utf8', timeout: 180_000, env: { ...process.env, LOOMVALE_RECORD_DIR: record } });
+  const run = spawnSync('bash', [script, message], { cwd: dirname(script), encoding: 'utf8', timeout: 180_000, env: { ...process.env, LOOMVALE_RECORD_DIR: record } });
   const said = run.stdout.trim().split('\n').at(-1) ?? '';
   return run.status === 0 ? said : `${said === '' ? `the save did not end (${run.error?.message ?? run.signal ?? run.status})` : said}; ${kept}`;
 }

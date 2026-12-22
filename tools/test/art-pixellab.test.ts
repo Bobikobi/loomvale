@@ -349,8 +349,8 @@ describe('the pool', () => {
     expect(() => parsePoolConfig(JSON.stringify({ accounts: [{ file: 'a.txt', plan: 'pro' }] }))).toThrow(/expected "free" or "paid"/);
   });
 
-  test('the config of the repo marks the paid account as paid and keeps it out of the nightly set', () => {
-    const config = parsePoolConfig(readFileSync(join(REPO_ROOT, 'tools/kit-gen/pixellab/pool.json'), 'utf8'));
+  test('a config of one paid account and three free ones keeps the paid one out of the nightly set', () => {
+    const config = parsePoolConfig(readFileSync(join(REPO_ROOT, 'tools/test/fixtures/pixellab/pool.json'), 'utf8'));
     const paid = config.accounts.filter((a) => a.plan === 'paid');
     expect(paid.map((a) => a.label)).toEqual(['trial1']);
     expect(paid[0]?.slots).toBe(10);

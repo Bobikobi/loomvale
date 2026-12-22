@@ -34,9 +34,9 @@ import { readReviews } from './library-reviews.js';
 import { type Choice, type PickClose, type PixelFacts, type Plan, type PruneInput, type RetiredEntry, RULES, type Verdict, ERA_END, YOUNG_DAYS, assetsOf, byRule, bytesOf, factsWanted, isThreeD, planPrune, sampleFor } from './prune.js';
 import { imageSize, measureLeak, smallPng } from './prune-pixels.js';
 import { coldCopy, deleteFromStore, expectedHashes, markRemoved, parseList, rowsThatFail, sha256OfText, writeManifest } from './prune-apply.js';
+import { CLOSES, jobsFile } from './jobs-home.js';
 import { ROOT } from './queue.js';
 
-export const CLOSES_PATH = 'tools/kit-gen/prune/pick-closes.json';
 const POOLS_DIR = 'tools/kit-gen/pools';
 export const DEFAULT_SEED = 812;
 const SHEET_COLS = 8;
@@ -49,12 +49,12 @@ const libraryDir = (): string => resolve(process.env['ART_LIBRARY_OUT'] ?? join(
 const hubDir = (): string => resolve(process.env['HUB_ANSWERS'] ?? join(homedir(), 'Projects/GAME/.scratch/hub/answers'));
 
 export function readCloses(root = ROOT): PickClose[] {
-  const path = join(root, CLOSES_PATH);
+  const path = jobsFile(root, CLOSES);
   if (!existsSync(path)) return [];
   const parsed = JSON.parse(readFileSync(path, 'utf8')) as { closes?: PickClose[] };
-  if (!Array.isArray(parsed.closes)) throw new Error(`${CLOSES_PATH}: "closes" must be a list`);
+  if (!Array.isArray(parsed.closes)) throw new Error(`${CLOSES}: "closes" must be a list`);
   for (const c of parsed.closes) {
-    if (typeof c.id !== 'string' || typeof c.closed !== 'string' || typeof c.decision !== 'string' || !Array.isArray(c.lost)) throw new Error(`${CLOSES_PATH}: a close needs id, closed, decision and lost`);
+    if (typeof c.id !== 'string' || typeof c.closed !== 'string' || typeof c.decision !== 'string' || !Array.isArray(c.lost)) throw new Error(`${CLOSES}: a close needs id, closed, decision and lost`);
   }
   return parsed.closes;
 }
@@ -369,7 +369,7 @@ export function gather(opts: DryOptions): Gathered {
 
   const closes = readCloses(root);
   const hub = hubCheck();
-  inputs.push(`pick closes (${CLOSES_PATH}): ${closes.length}; hub answers folder ${existsSync(hubDir()) ? 'found' : 'not found'}`);
+  inputs.push(`pick closes (${jobsFile(root, CLOSES)}): ${closes.length}; hub answers folder ${existsSync(hubDir()) ? 'found' : 'not found'}`);
   const retired = readRetired(root);
   inputs.push(`retired pool entries: ${retired.length}`);
   opts.say('scanning the repo for uses...');
