@@ -3,14 +3,14 @@
  * viewport and a desktop one, against a local build or a deployed page, best of N. It MEASURES; it is not a gate (it is slow, and a
  * headless browser on software GL inflates ordinary frames, so only the freezes compare between builds). Not part of CI's e2e.
  *
- *   [E2E_GPU=1] pnpm perf:valley [--runs 2] [--url https://loomvale.vercel.app/play/] [--viewport phone|desktop|all] [--secs 40] [--cpu 4]
+ *   E2E_GPU=1|E2E_SOFT=1 pnpm perf:valley [--runs 2] [--url https://loomvale.vercel.app/play/] [--viewport phone|desktop|all] [--secs 40] [--cpu 4]
  *                    [--preset auto|low|medium|high[,..]] [--counters on|off] [--sky clear|rain|fog] [--reduced] [--query '&k=v'] [--dist game/dist] [--out dir] [--label name]
  *
  * --preset writes the player's quality setting before the page loads (a headless browser is never "mid" for Auto, so Auto is high there; `medium` is what
  * Auto gives the named phone); a comma list (`--preset low,medium,high`) walks each preset in turn and ends with one table of them (p50, p95 and max of the frame,
  * and the page's counters of the same run: lights, particles in view and full-screen layers, charter B14 to B16). --counters off leaves the counters out of the page
  * (the pair of a run for their own cost; they are on by default here). --sky holds the day's weather (?sky=, the debug door). --reduced sets the player's own reduced-motion setting.
- * E2E_GPU=1 draws on this machine's real GPU (cdp.ts) and the run refuses a software renderer; without it the run is SwiftShader and says so.
+ * E2E_GPU=1 draws on this machine's real GPU (cdp.ts) and the run refuses a software renderer; with E2E_SOFT=1 (or on CI) the run is SwiftShader and says so.
  * Every run also samples the particles alive every 250 ms (charter B15): all the world's emitters, and those whose particle lies in the camera's view.
  *
  * One cold browser per run (a fresh profile: nothing cached). The save is fixed: the west-bank wake (seed 6), the name cut, the bridge whole from
