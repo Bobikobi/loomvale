@@ -17,7 +17,7 @@ const { EffectLayer } = await import('../src/effect-layer');
 const { BURST_FLIGHT, MOMENTS } = await import('../src/effects');
 const { burstLook, flightOf, landsAt } = await import('../src/painted-bursts');
 const { cutFromPainted } = await import('../src/idle-air');
-const { RAMPS } = await import('../src/light');
+const { BODY, RAMPS } = await import('../src/light');
 type BurstTexture = import('../src/effects').BurstTexture;
 type BurstStyle = import('../src/effects').BurstStyle;
 
@@ -122,8 +122,16 @@ describe('the looks', () => {
       for (const [x, y, w, h] of look.spec.cuts) {
         expect(w <= look.spec.cell[0] && h <= look.spec.cell[1] && x + w <= png.width && y + h <= png.height, t).toBe(true);
         let solid = 0;
-        for (let j = y; j < y + h; j++) for (let i = x; i < x + w; i++) if (png.data[(j * png.width + i) * 4 + 3]! > 127) solid++;
-        expect(solid, `${t} ${x},${y}`).toBeGreaterThanOrEqual(6);
+        let ink = 0;
+        for (let j = y; j < y + h; j++) for (let i = x; i < x + w; i++) {
+          const at = (j * png.width + i) * 4;
+          if (png.data[at + 3]! <= 127) continue;
+          solid++;
+          if (((png.data[at]! << 16) | (png.data[at + 1]! << 8) | png.data[at + 2]!) === BODY.ink) ink++;
+        }
+        expect(solid, `${t} ${x},${y}`).toBeGreaterThanOrEqual(4);
+        // the grove's leaf is a whole drawing with its edge; a bit this small with an ink edge reads as a dark fleck
+        if (t !== 'fx-leaf') expect([solid, ink], `${t} ${x},${y}`).toEqual([w * h, 0]);
       }
     }
   });
