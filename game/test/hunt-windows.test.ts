@@ -3,7 +3,7 @@ import type { Bundle } from '@game/kernel';
 import { afterEach, beforeAll, beforeEach, expect, it, vi } from 'vitest';
 import { loadBundle } from '../../tools/test/helpers/world';
 import { app } from '../src/app';
-import { openOpeningReview, reviewAsked } from '../src/ui/panels';
+import { openFeedback, openOpeningReview, reviewAsked } from '../src/ui/panels';
 import { openGame, openPage, page } from './helpers/hunt-page';
 
 vi.mock('../src/ui/title', () => ({ showTitle: async () => {} }));
@@ -26,4 +26,17 @@ it.each(['Escape', 'KeyJ'])('the opening review closed with %s is a skip: it is 
   expect(page.buttons()).not.toContain('Skip');
   expect(over).toHaveBeenCalled();
   expect(reviewAsked()).toBe(true);
+});
+
+it('text selected with a drag that ends outside the window does not close it and lose the words', () => {
+  const { ui } = openGame(bundle);
+  openFeedback(ui);
+  const layer = page.root.querySelector('.panel-layer')!;
+  const text = page.root.querySelector('textarea')!;
+  text.fire('pointerdown');
+  layer.fire('click'); // the browser sends the click of such a drag to what holds both ends
+  expect(text.isConnected).toBe(true);
+  layer.fire('pointerdown');
+  layer.fire('click');
+  expect(text.isConnected).toBe(false);
 });
