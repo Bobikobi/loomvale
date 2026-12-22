@@ -3,7 +3,8 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { loadBundle } from '../../tools/test/helpers/world';
 import { app } from '../src/app';
 import { say } from '../src/ui/dialog';
-import { openGame, openPage, page } from './helpers/hunt-page';
+import { openFeedback } from '../src/ui/panels';
+import { openGame, openPage, page, type PageElement } from './helpers/hunt-page';
 
 vi.mock('../src/ui/title', () => ({ showTitle: async () => {} }));
 vi.mock('../src/ui/touch', () => ({ mountTouch: () => {} }));
@@ -87,4 +88,15 @@ it('with a choice on the screen a press beside the box does nothing', async () =
   page.press('No');
   await vi.advanceTimersByTimeAsync(0);
   expect(over).toHaveBeenCalledWith('no');
+});
+
+it('over a window that is up, a press beside the box goes on with the box and leaves the window', async () => {
+  const { ui } = openGame(bundle);
+  await vi.advanceTimersByTimeAsync(0);
+  page.root.append(Object.assign(document.createElement('div') as unknown as PageElement, { className: 'touch' }));
+  openFeedback(ui);
+  void say(ui, null, [FIRST]);
+  const order = page.root.children;
+  expect(order.indexOf(beside())).toBeGreaterThan(order.indexOf(last('.panel-layer')));
+  expect(order.indexOf(beside())).toBeLessThan(order.indexOf(last('.dialog-layer')));
 });

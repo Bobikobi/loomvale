@@ -246,7 +246,8 @@ export class UI {
     this.layers.push(layer);
     this.holdCheer();
     if (layer.behind) {
-      const controls = this.root.querySelector('.touch');
+      // over a window that is already up it stands right behind the box: that window covers the on-screen buttons anyway
+      const controls = this.layers.length > 1 ? null : this.root.querySelector('.touch');
       if (controls) controls.before(layer.behind);
       else this.root.append(layer.behind);
     }
