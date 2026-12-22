@@ -40,7 +40,7 @@ Five scenes took 15 minutes of drawing, 24 from start to end; the first of a pag
 | Woods, her lantern | 2.6% | 28.4 33.3 18.3 and 28.1 33.1 18.2 |
 | Town, rain | 5.6% | 82.6 77.8 36.8 and 82.6 77.8 36.8 |
 
-What differs is where the grass blades stand, her breath and the flicker of a flame: two software runs of one build differ as much (noon: 6.8%). So:
+What differs is where the grass blades stand, her breath and the flicker of a flame: two software runs of one build differ as much (noon: 6.8%). One difference is open: beside her lantern in the woods a tree's crown was lit on the GPU and dark in software. Until a second GPU run says whether that is chance, look twice at which crowns a light reaches. So:
 
 - **Good for** what stands where, depth and overlap, a seam, a shadow's place and shape, colour and light, what reads at night, a composition for the owner.
 - **Not good for** speed, anything that moves, the exact place of a blade or a flame, and a claim that two builds draw the same picture (that is `pnpm pixel:compare`).
