@@ -75,6 +75,8 @@ def main(argv=None):
     ap.add_argument("--src-cells", dest="src_cells", default="", help="gate (h) holes: a folder of the SOURCE cells (the picture's own pixels, aligned to the frames, f*.png, with plate.json = {\"plate\": [r, g, b]}); the keyed frames may not be see-through where the source has paint")
     ap.add_argument("--head-check", action="store_true", help="gate (h) also counts any dot of ground the hair encloses in the head (the key eats hair that is the plate's own colour): for a standing, idle, walking figure, where the head is the top and nothing is lifted or carried by it")
     ap.add_argument("--meta", default="{}", help="json: job ids, seeds, generations, effects, notes"); ap.add_argument("--tile", default="")
+    ap.add_argument("--crouch", default="", help="a move that never stands (a sneak): the packed sheet of the same move in another view; gate (c) reads the height against that crouch, not the stance")
+    ap.add_argument("--own-ramps", action="store_true", help="a figure packed on ramps of its own: gate (i) here compares hair of other colours and is wrong, so it is left to headsize.py after the pack")
     a = ap.parse_args(argv)
     std = load_standard()
     ref = gates.Reference(a.kept, a.race, a.view, a.size)
@@ -97,6 +99,12 @@ def main(argv=None):
     if sfiles:
         src = ([gates.load(f) for f in sfiles], json.loads((Path(a.src_cells) / "plate.json").read_text())["plate"])
     fr, m = gates.run(frames, ref, air=ints(a.air), bend=ints(a.bend), effect=ints(a.effect), loop=a.loop, loop_from=a.loop_from, no_resnap=a.no_resnap, anchor_x=a.anchor_x, key_range=kr, gait=a.gait, fit=a.fit, ends_low=a.ends_low, src=src, head_check=a.head_check)
+    if a.crouch:
+        import headsize
+        mine, theirs, m["gate_c"] = gates.crouch_height(fr, headsize.cells(a.crouch))
+        m["c_against"] = f"the crouch {Path(a.crouch).name}, not the stance: {mine:g} against {theirs:g}"
+    if a.own_ramps:
+        m["gate_i"] = "after the pack: headsize.py"
     name = f"{a.motion}-{a.view}" + (f"-{a.variant}" if a.variant else "")
     d = Path(a.out) / a.race / name
     d.mkdir(parents=True, exist_ok=True)
@@ -114,7 +122,7 @@ def main(argv=None):
                 m[k] = prev[k]
     old.write_text(json.dumps(m, indent=1))
     preview(fr, d / "preview.gif", a.ms, a.tile or None)
-    brief = {k: m[k] for k in ("frames", "a_raw_spread", "a_spread_after", "a_bob_px", "gate_a", "b_identity_max", "gate_b", "c_heights", "c_upright_dev_max", "c_lowest_height", "gate_c", "e_close", "e_step_max", "gate_e", "gate_g", "h_holes_max", "gate_h", "i_head_median", "gate_i", "f_flags")}
+    brief = {k: m[k] for k in ("frames", "a_raw_spread", "a_spread_after", "a_bob_px", "gate_a", "b_identity_max", "gate_b", "c_heights", "c_upright_dev_max", "c_lowest_height", "c_against", "gate_c", "e_close", "e_step_max", "gate_e", "gate_g", "h_holes_max", "gate_h", "i_head_median", "gate_i", "f_flags") if k in m}
     print(name, json.dumps(brief), f"standard clip-gates: {len(std['liked'])} liked, {len(std['must_fail'])} must-fail, threshold {std['threshold']}")
     return m
 

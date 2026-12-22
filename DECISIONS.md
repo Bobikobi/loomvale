@@ -7508,3 +7508,9 @@ The cottage room draws a writing desk and a wall map only where the character's 
 
 `home.bed` (optional boolean, left out: no bed) says a house has a bed the player may sleep in (the cellar Maru gives, DECISIONS 2026-12-21). Split from the sleep action's pull request because `schema/src/index.ts` is a shared file (AGENTS.md: its own small pull request first, the manager's ruling, as for `home.note`). Nothing reads the field yet and no content sets it; the kernel's `sleep` action and its tests land in the next pull request.
 **Retry when:** a home needs more than one bed or a bed that is not a cellar: then a list or a piece keyed by room, not more flags. Model: claude-sonnet-5-5. Link: this pull request.
+
+## 2026-12-22 ✅ The woman's side sneak goes at 2.6 steps a second with 22 poses, not 3; her slow walk at 4.2 with 14 (track #62)
+**What:** the side sneak and slow walk are drawn from the doll with the ground leg solved. A held pose slides 2/N of a step, and the game shows at most 30 poses a second, so a faster cadence leaves fewer poses.
+**Result:** simulated slip of the planted foot (the sheet's pixels under the game's pose rule, 8 starting phases, median, share of a step). Sneak at 3 steps a second, 20 poses: .105 at 30 fps, over the bar of .10. At 2.6 steps, 22 poses: .066 at 30 fps, .101 at 60. Slow walk: .057 at 30 fps, .124 at 60; the shipped man's slow walk by the same reader: .121 and .310.
+**Also:** the back sneak was redrawn once from a lower guide (hips .078 of her height under standing, then .134); words for a lower gait did not work on 21.12, a lower guide picture did. The height gate reads a sneak against the same move in another view (`--crouch`), not the stance.
+**Why:** proven by arithmetic and the simulation; not yet recorded in the running game. **Retry when:** the limit of 30 poses a second is raised. **Model:** Claude Opus 5.6 (the woman-moves lane). **Link:** branch `feat/woman-moves`, `tools/anim/woman-trial/`.
