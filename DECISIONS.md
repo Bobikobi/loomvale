@@ -7383,6 +7383,12 @@ The owner approved exact-tile contact on 07.12 at 14:3x. A report settles time i
 - B: `high` 1.5, new `mean` 0.5 (CPU and GPU). By the lamp at 22:00 person over ground x1.30 -> 1.14, head over body 1.35 -> 1.25; noon 0 px.
 - C' (`BODY_NIGHT.on`): an additive twin of the sprite at `lift - 1`, faded by the pool's level at his feet. A flat 1.3 read x1.32 at the lamp; faded 1.15. Skin in the dark 34 -> 44.
 - The owner's pick, hub card body-night-light-1221, 21.12 17:43: C'. His note: he sees no difference, but the lamp itself does not glow. Chosen for its form; the frame gate's draws (328) and binds (628) read equal. The size 1.3 stays his.
+## 2026-12-22 ✅ Townspeople stroll at 4.3 steps a second: the first paces (2.62, 2.32, 1.77 H/s) are withdrawn (townsfolk lane, public #1523)
+- **Tried:** paces set by the shortest drawn step and a speed target, recorded and gated 22.12 (`townsfolk-walk-clip.ts`).
+- **Result:** the six-pose cuts then step 8.05, 7.78 and 7.21 times a second against the measured 4.3 (MOTION_TARGETS_1220 A); read at 1:1 as scurrying. The drawn step is fixed (0.25-0.33 H), so pace follows step rate.
+- **Chosen:** pace = 4.3 steps a second x 3 x the drawn step: Wenna 65.8, Corin 64.0, Pell 51.9 art px a second (1.40, 1.28, 1.06 H/s). The planted foot stays locked.
+- **Not fixed by pace:** foot-drift stays 0.106, 0.244, 0.336 against 0.1: a recut matter.
+- **Retry when:** a drawn step of 0.5 H or more exists. **Model:** Sonnet 5.5. **Link:** PR #1643.
 ## 2026-12-21 ✅ Maru stands one tile west of his door's step, so the step is free for his door (public #1521)
 
 His place was the centre of `core/elder-house`, (13, 2): the tile his painted door is drawn at, where a player must stand to use it. The slot now starts at x 11, so he stands at (12, 2) and the step is free; the house tile above it stays solid.
