@@ -18,7 +18,7 @@
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { parseArgs } from 'node:util';
-import { Browser, type Page, type Viewport } from '../../game/e2e/cdp';
+import { Browser, sleep, type Page, type Viewport } from '../../game/e2e/cdp';
 import { closeBoxes, serve, wake } from '../../game/e2e/frame-probe';
 import { DESKTOP_1080, PHONE } from '../../game/e2e/viewports';
 import { GO, SETTLED, STOP } from './painted-gate';
@@ -57,7 +57,14 @@ export function notTaken(s: Still, f: Facts): string | undefined {
 /** Without a GPU the first frames of a page take minutes, so the limit is the land's own. */
 async function frames(page: Page, n: number): Promise<void> {
   const from = await page.eval<number>('window.__game.world.game.loop.frame');
-  await page.waitFor(`window.__game.world.game.loop.frame >= ${from + n}`, `${n} frames`, SETTLE_MS, false);
+  const end = Date.now() + SETTLE_MS;
+  const errors = page.errors.length;
+  while ((await page.eval<number>('window.__game.world.game.loop.frame')) < from + n) {
+    // the game's loop ends for good at the first exception inside a frame, so waiting on would only hide it
+    if (page.errors.length > errors) throw new Error(`the page broke: ${page.errors.slice(errors).join(' | ').slice(0, 2000)}`);
+    if (Date.now() > end) throw new Error(`${n} frames were not drawn in ${SETTLE_MS / 1000} s; the page's errors: ${page.errors.join(' | ').slice(0, 2000) || 'none'}`);
+    await sleep(250);
+  }
 }
 
 async function shot(page: Page): Promise<Buffer> {
