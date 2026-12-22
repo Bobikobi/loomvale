@@ -4,7 +4,7 @@ import { CONTENT_DIR } from '../../tools/src/load';
 import { readPng } from '../../tools/src/pngcache';
 import { loadBundle } from '../../tools/test/helpers/world';
 import { BODY_ART_PX } from '../src/contact';
-import { WALK_POSE_STRETCH } from '../src/clips';
+import { WALK_POSE_STRETCH, type ClipSprite } from '../src/clips';
 import { FEEL, jogBobAt } from '../src/feel';
 
 /**
@@ -13,9 +13,10 @@ import { FEEL, jogBobAt } from '../src/feel';
  * the bob was added whole to any sheet under 3 art px.
  */
 test('the head travel of every shipped jog sheet, own plus the bob, stays in 0.06-0.10 of the body height, or is the sheet\'s own when higher', () => {
-  const bundle = loadBundle();
+  // the assembler lets the clip and the scale ride on a sprite's entry; the kernel's own type names neither
+  const sprites = loadBundle().sprites as Readonly<Record<string, ClipSprite & { scale?: number }>>;
   let seen = 0;
-  for (const [ref, info] of Object.entries(bundle.sprites)) {
+  for (const [ref, info] of Object.entries(sprites)) {
     const c = info.clip;
     if (!c || c.verb !== 'jog' || !c.travel_mpx || info.frames < 2) continue;
     const [, creator, , ...file] = info.url.split('/');
