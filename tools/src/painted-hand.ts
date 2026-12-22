@@ -26,6 +26,7 @@ export const JUDGED: Readonly<Record<string, { twin: string; on: string }>> = {
   'core/base-kit:props/lantern_post_stone_b': { twin: 'the painted columns and the ring of stones at the arch, by day and at 22:00', on: '2026-12-22' },
   'core/base-kit:props/dead_tree': { twin: "the living trunks at the wood's edge (35,3), by day and at 22:00; its dark wood is the owner's pick of 06.12, and the painting's own bare tree is paler than they are", on: '2026-12-22' },
   'core/base-kit:props/town_fire_low_cold': { twin: "the town's painted wall and paving, by day and at 22:00; the drawing is the owner's answer of 21.12", on: '2026-12-22' },
+  'core/base-kit:props/wolf_den': { twin: "the painting's own bare earth and grey stones round it on the bank, by day, at dusk and at 22:00", on: '2026-12-22' },
 };
 
 /** Waiting for the painting's own drawing, each with why it still waits. All of 2026-12-22; no name may be added. */
