@@ -7485,3 +7485,17 @@ The cottage room draws a writing desk and a wall map only where the character's 
 
 `home.bed` (optional boolean, left out: no bed) says a house has a bed the player may sleep in (the cellar Maru gives, DECISIONS 2026-12-21). Split from the sleep action's pull request because `schema/src/index.ts` is a shared file (AGENTS.md: its own small pull request first, the manager's ruling, as for `home.note`). Nothing reads the field yet and no content sets it; the kernel's `sleep` action and its tests land in the next pull request.
 **Retry when:** a home needs more than one bed or a bed that is not a cellar: then a list or a piece keyed by room, not more flags. Model: claude-sonnet-5-5. Link: this pull request.
+
+## 2026-12-22 ❌ Holding the drawn figure on its planted foot while a picture of the side jog is held is not built: slip falls under the bar, the body moves in jumps (track #1196, on paper only)
+- **Tried, in simulation only (no build, no film):** the drawn body stands still while one picture of the woman's long-stride side jog is held and moves on with the next picture. Reckoned at 60 fps on the recorded route of the 22-picture cut (the body's place in each frame, the picture the game would show, no picture under 33 ms). Without a hold, the same simulation gave the slip measured on two real 30 fps takes. A held body has no take to compare with.
+
+| pictures a cycle | worst slip, share of the drawn step (bar 10%) | `clip:gate` foot-drift (bar 0.10) | drawn body off its true place, art px: usual most / worst | largest frame step over the walk's own |
+|---|---|---|---|---|
+| 11, no hold | 16.9% | 1.02 | 0 | 1.0x |
+| 11, held | 3.2% | 0.21 | 4.2 / 6.5 | 2.9x |
+| 16, no hold | 8.6% | 1.02 | 0 | 1.0x |
+| 16, held | 2.6% | 0.09 | 2.9 / 5.3 | 2.0x |
+
+- **Why not:** the 16 is under the slip bar without a hold, and a figure that moves 2.0 times its walk's step in one frame breaks the owner's no-jerk rule (2026-12-08). This is another case than the planted-foot advance of 2026-12-14, which held the body through a whole step and needed catch-ups of 4x and 5x.
+- **Foot-drift without a hold stays a FAIL:** a stance that falls inside one held picture moves with the body, so it reads about the full ground speed at 60 fps.
+- **Retry when:** the drawing can move by less than one held picture. Model: Claude Opus 5.6 · decided by the manager · branch `feat/race-stride`; the simulation's scripts are lane scratch and are not committed.
