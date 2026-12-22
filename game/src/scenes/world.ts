@@ -529,7 +529,6 @@ export class WorldScene extends Phaser.Scene {
   private frameLook = { strength: 0.3, radius: 0.8 };
   private frameKey = '';
   /** the zoom the screen's size asks for, and whether the camera is held close on the returners' stone instead */
-  private baseZoom = 2;
   private stoneHeld = false;
   /** The clock time until which the camera's follow eases in after the stone's release (0 = not easing). */
   private followEaseUntil = 0;
@@ -6928,9 +6927,6 @@ export class WorldScene extends Phaser.Scene {
   private fit(): void {
     const w = this.scale.width;
     const h = this.scale.height;
-    // 4j canvas pixels per unit, j whole (view.ts): the whole step at or above 1.5 times the screen's own
-    const zoom = cameraZoom(Math.min(w, h));
-    this.baseZoom = zoom;
     // a hold on the stone keeps its own zoom through a resize
     this.wheelGlide?.stop();
     this.cameras.main.setZoom(this.stoneHeld ? this.heldZoom() : this.placeZoom());
