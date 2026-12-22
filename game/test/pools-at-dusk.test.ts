@@ -92,3 +92,19 @@ test('her lantern is only her own light: lighting it makes no pools', () => {
   (w as unknown as { lightLantern(): void }).lightLantern();
   expect(made).toHaveLength(0);
 });
+
+test('a full fire lights the ground while the camp-fire loop stands in for its own sprite, at the same place and share', () => {
+  const { w, at } = town();
+  const fire = (visible: boolean, pvOn: boolean) => ({ spr: { visible, x: 100, y: 120 }, pvOn, stage: 'full' });
+  const lit = (f: object): unknown[] => {
+    w['fires'] = new Map([['core/a-fire', f]]);
+    at(1350);
+    return made[0]!.lights.filter((l) => l.kind === 'fire');
+  };
+  const own = lit(fire(true, false));
+  expect(own).toHaveLength(1);
+  expect(lit(fire(false, true))).toEqual(own);
+  // hidden with nothing in its place, or burnt out: no light
+  expect(lit(fire(false, false))).toEqual([]);
+  expect(lit({ ...fire(false, true), stage: 'out' })).toEqual([]);
+});
