@@ -89,7 +89,7 @@ import { StillWater, type StillBaked } from './waterstill-layers';
 import { type WaterReach, reachOf, unitRects } from './water-rects';
 import { inflateBlob } from './baked';
 import { BROWSER_EARLY, EarlyImages } from './early-fetch';
-import { PaintedStream, STREAM, layerKey, type StreamLayerMeta, type StreamUnitMeta, type WindSheets } from './painted-stream';
+import { PaintedStream, STREAM, decodeLayer, layerKey, type StreamLayerMeta, type StreamUnitMeta, type WindSheets } from './painted-stream';
 import { CLUMP_BLEED, clumpCountOf, clumpLeanNow, clumpMasks, cutClumps, isLeafy, type ClumpBush } from './painted-clumps';
 import { type PartClump, clumpSpans, easePush, enterable, partTarget } from './painted-bush-part';
 import { BushMesh, type MeshLike, MESH_SHEET_MAX, blankRelief, layoutMesh, meshGeometry, paintMesh } from './painted-clump-mesh';
@@ -1830,7 +1830,7 @@ export class PaintedMount {
           return key && early.has(key) ? early.get(key)! : BROWSER_EARLY.fetch(url);
         },
         // an ImageBitmap, made off the main thread: the texture upload of a decoded <img> copied it again on the main thread (17 to 46 ms a layer, twice per texture, on this laptop's GPU),
-        // from a bitmap it is 2 to 3 ms (the stutter bars of the preview, private #44). Decoded both ways (decodeBoth): the flipped one is what the texture is uploaded from, the
+        // from a bitmap it is 2 to 3 ms (the stutter bars of the preview, private #44). Decoded both ways (decodeLayer): the flipped one is what the texture is uploaded from, the
         // plain one is its image (public #1013: uploaded from the plain bitmap, every unit showed turned over in place)
         decode: (b, layer, unit) => this.decodeUnit(b, layer, unit),
         upload: (key, img, layer, unit) => this.uploadUnit(key, img, layer, unit),
@@ -1869,7 +1869,7 @@ export class PaintedMount {
   private uploadUnit(key: string, pair: [ImageBitmap, ImageBitmap], layer: StreamLayerMeta, unit: StreamUnitMeta): void | 'bands' {
     return timed(`up.${layer.name}`, () => {
       if (this.litSince !== undefined && !this.hold.has('nobands') && this.startBands(key, pair, layer, unit)) return 'bands';
-      // the upload is of the flipped bitmap (decodeBoth); the plain one stays as the image the CPU readers draw from
+      // the upload is of the flipped bitmap (decodeLayer); the plain one stays as the image the CPU readers draw from
       const t = this.world.textures.exists(key) ? null : this.world.textures.addImage(key, pair[0] as unknown as HTMLImageElement);
       if (t) t.source[0]!.image = pair[1] as unknown as HTMLImageElement;
       if (!this.keepsFlipped()) pair[0].close();
@@ -3997,19 +3997,20 @@ export class PaintedMount {
     return Promise.all([createImageBitmap(b, { imageOrientation: 'flipY' }), createImageBitmap(b)]);
   }
 
-  /** A unit's layer decoded both ways; the sheet of its pieces, and their relief, with the land's own cuts laid over the pieces that wear one (painted-cuts.ts platedSheet). */
+  /** A unit's layer decoded both ways at its index size (decodeLayer); the sheet of its pieces, and their relief, with the land's own cuts laid over the pieces that wear one (painted-cuts.ts platedSheet). */
   private async decodeUnit(b: Blob | HTMLImageElement, layer: StreamLayerMeta, unit: StreamUnitMeta): Promise<[ImageBitmap, ImageBitmap]> {
     const { cutsLoad, tiles } = this;
+    const pair = (src: ImageBitmapSource): Promise<[ImageBitmap, ImageBitmap]> => decodeLayer(src, layer, (from, x, y, w, h, o) => createImageBitmap(from, x, y, w, h, o));
     const relief = layer.name === 'objects-n';
-    if (!cutsLoad || !tiles || !(relief || layer.name === 'objects')) return this.decodeBoth(b);
+    if (!cutsLoad || !tiles || !(relief || layer.name === 'objects')) return pair(b);
     this.plated ??= platedUnits(cutsLoad, this.scene.objects, tiles.pieces);
     const swaps = this.plated.get(tiles.units.findIndex((u) => u.ux === unit.ux && u.uy === unit.uy));
-    if (!swaps) return this.decodeBoth(b);
+    if (!swaps) return pair(b);
     // the picture is decoded once for the canvas, never uploaded itself; the pair is made of what was laid
     const bare = await createImageBitmap(b);
     const laid = timed('cuts.plate', () => platedSheet(cutsLoad, swaps, tiles.pieces, bare, relief));
     bare.close();
-    return this.decodeBoth(laid);
+    return pair(laid);
   }
 
   /** Whether a unit layer's flipped bitmap outlives its upload: only where the relief is uploaded a second time as its colour's own copy (`hold=nobands`, `hold=copyrelief`). */
