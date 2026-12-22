@@ -410,14 +410,14 @@ const grown = <T extends Int32Array | Float64Array>(a: T, to: number): T => {
  * Where the threads cut a body standing at (ax, ay) with half feet `hw`: per art column from `x0`, the first hidden row, Infinity where no grass stands. The line is the threads' own: per column
  * the middle height of the threads that stand beside the feet there (a short thread counts for three quarters of its height: the short grass hides about 4 px, the tall about 11). A creature's
  * hide goes no higher than `capH`. The line is ragged by the world's own teeth. A column no thread stands beside takes the height of the columns on its two sides (a field has holes, and a leg must
- * not show through one); with grass on one side only, as at a path's rim, it stays bare. undefined where no thread stands by the feet. `clear`: the threads that stand in front of a wall or a
- * tree: behind a cut there lies the piece, not grass, so no column beside one is cut, whatever stands to its sides.
+ * not show through one); with grass on one side only, as at a path's rim, it stays bare. undefined where no thread stands by the feet. `stood`: the threads that stand in front of a wall or a
+ * tree, each with that piece's ground row: over that row the piece lies behind a cut, not grass, so beside such a thread no cut reaches over it, whatever stands to its sides.
  */
 export function threadEdge(
   threads: Iterable<Seed>,
   body: { ax: number; ay: number; hw: number },
   capH?: number,
-  clear: readonly Seed[] = [],
+  stood: readonly (readonly [Seed, number])[] = [],
 ): { x0: number; tips: Float32Array; high: number } | undefined {
   const reach = Math.ceil(body.hw) + EDGE.reach;
   const x0 = Math.floor(body.ax) - reach;
@@ -478,15 +478,17 @@ export function threadEdge(
     }
     last = c;
   }
-  for (const t of clear) {
+  const ground = stood.length ? new Float32Array(w).fill(-Infinity) : undefined;
+  for (const [t, row] of stood) {
     if (Math.abs(t.y - body.ay) > EDGE.band) continue;
     const at = t.x + tipDx(t.shape) - x0;
-    for (let c = Math.max(0, at - EDGE.side); c <= Math.min(w - 1, at + EDGE.side); c++) hides[c] = NaN;
+    for (let c = Math.max(0, at - EDGE.side); c <= Math.min(w - 1, at + EDGE.side); c++) ground![c] = Math.max(ground![c]!, row + 1);
   }
   for (let c = 0; c < w; c++) {
     const hidden = hides[c]!;
-    if (Number.isNaN(hidden)) continue;
+    if (Number.isNaN(hidden) || (ground && ground[c]! >= body.ay)) continue;
     tips[c] = Math.max(body.ay - hidden, ceiling) + tooth(x0 + c, amp) - 1;
+    if (ground) tips[c] = Math.max(tips[c]!, ground[c]!);
     high = Math.min(high, tips[c]!);
   }
   return Number.isFinite(high) ? { x0, tips, high } : undefined;

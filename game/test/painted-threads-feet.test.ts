@@ -29,41 +29,43 @@ const wall = (id: string, x: number, y: number, w: number, h: number, ground: nu
 function meadow(threads: Thread[]) {
   const i = Math.floor(FEET.ax / CHUNK.w);
   const j = Math.floor(FEET.ay / CHUNK.h);
-  const chunk = { key: `${i},${j}`, i, j, threads: threads.sort((a, b) => a.y - b.y), tints: threads.map(() => [0, 0]), lit: 0, near: '', hits: new Map(), wins: [] as [number, number, number][], before: new Set(), front: [], low: '', under: new Map(), gone: new Set() };
+  const chunk = { key: `${i},${j}`, i, j, threads: threads.sort((a, b) => a.y - b.y), tints: threads.map(() => [0, 0]), lit: 0, near: '', hits: new Map(), wins: [] as [number, number, number][], before: new Map(), front: [], low: '', under: new Map(), gone: new Set() };
   const grass = Object.assign(Object.create(PaintedThreads.prototype) as object, { slots: [chunk], edges: new Map(), covers: new Map(), statics: [] as unknown[], lies: [], art: ART, x: CORNER, y: CORNER, cost: { frame: 0 } }) as unknown as {
     statics: unknown[]; place(c: unknown): boolean; edge(b: typeof FEET, capH?: number): { x0: number; tips: Float32Array } | undefined;
   };
   return {
     chunk, grass,
     stand: (...pieces: unknown[]) => { grass.statics = pieces; grass.place(chunk); },
-    cutOnLeg: () => { const e = grass.edge(FEET); return e ? [...e.tips].filter((v, c) => Number.isFinite(v) && e.x0 + c >= LEG[0] && e.x0 + c <= LEG[1]).length : 0; },
+    /** the highest row the leg is cut at: everything of it from there down is hidden */
+    legCut: () => { const e = grass.edge(FEET); return e ? Math.min(...[...e.tips].filter((v, c) => Number.isFinite(v) && e.x0 + c >= LEG[0] && e.x0 + c <= LEG[1])) : Infinity; },
   };
 }
 
 describe('the grass that cuts a body at its feet', () => {
-  it('cuts no leg before a wall: the threads there stand in front of the stone (tile 20,8)', () => {
+  it('cuts a leg before a wall no higher than the ground of the stone (tile 20,8)', () => {
     const m = meadow(TALL.map(([x, y, h]) => thread(x, y, h)));
     m.stand(wall('177', 1198, 477, 81, 53, 518));
     expect(m.chunk.wins).toHaveLength(3); // still drawn in front of the wall, and so over the foot
-    expect(m.cutOnLeg()).toBe(0);
+    expect(m.legCut()).toBeGreaterThanOrEqual(519);
+    expect(m.legCut()).toBeLessThan(FEET.ay);
   });
 
   it('cuts the leg in the open meadow as before', () => {
     const m = meadow(TALL.map(([x, y, h]) => thread(x, y, h)));
     m.stand();
-    expect(m.cutOnLeg()).toBe(LEG[1] - LEG[0] + 1);
+    expect(m.legCut()).toBeLessThan(519);
     expect(m.grass.edge(FEET)).toEqual(threadEdge(m.chunk.threads, FEET));
   });
 
-  it('cuts no leg before a narrow post with grass on both its sides', () => {
+  it('cuts a leg before a narrow post no higher than its ground, with grass on both its sides', () => {
     const m = meadow([1244, 1246, 1253, 1259, 1261].map((x) => thread(x, 527, 12)));
     m.stand(wall('post', 1251, 480, 6, 40, 520));
     expect(m.chunk.wins).toHaveLength(1);
     const e = m.grass.edge(FEET)!;
     const cut = [...e.tips].flatMap((v, c) => (Number.isFinite(v) ? [e.x0 + c] : []));
-    expect(cut.filter((x) => x >= 1251 && x < 1257)).toEqual([]);
-    expect(cut).toContain(1244);
-    expect(cut).toContain(1261);
+    const at = (x: number): number => e.tips[x - e.x0]!;
+    expect(cut.filter((x) => x >= 1251 && x < 1257 && at(x) < 521)).toEqual([]);
+    expect(at(1244)).toBeLessThan(521); // the tuft beside it cuts as in the open
   });
 
   it('cuts a creature before a wall as in the open: no thread is drawn over its feet', () => {
@@ -82,7 +84,8 @@ describe('the grass that cuts a body at its feet', () => {
     expect(m.chunk.wins).toHaveLength(3);
     expect(m.grass.edge(FEET)).toBe(open); // not even worked out again
     m.stand(wall('painted:walls@1,0:1198,477', 1198, 477, 81, 53, 518), wall('177', 1198, 477, 81, 53, 518));
-    expect(m.cutOnLeg()).toBe(0);
+    expect(m.legCut()).toBeGreaterThanOrEqual(519);
+    expect(m.legCut()).toBeLessThan(FEET.ay);
   });
 
   it('finds the edge again when a piece comes or goes, and keeps it when nothing in front changed', () => {
@@ -92,7 +95,8 @@ describe('the grass that cuts a body at its feet', () => {
     m.stand(wall('far', 1198, 540, 20, 5, 545));
     expect(m.grass.edge(FEET)).toBe(open);
     m.stand(wall('177', 1198, 477, 81, 53, 518));
-    expect(m.cutOnLeg()).toBe(0);
+    expect(m.legCut()).toBeGreaterThanOrEqual(519);
+    expect(m.legCut()).toBeLessThan(FEET.ay);
     m.stand();
     expect(m.grass.edge(FEET)).toEqual(open);
   });
