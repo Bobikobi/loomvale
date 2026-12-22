@@ -106,7 +106,7 @@ async function take(page: Page, s: Still): Promise<{ png: Buffer; facts: Facts }
   await page.eval(`(() => { const g = window.__game, s = g.session, w = g.world;
     w.skyForce = ${JSON.stringify(s.sky)};
     s.pos = [${s.at[0]}, ${s.at[1]}]; s.report(s.pos, false, 'walk');
-    s.state.player.own = undefined;
+    s.state.player.own = null;
     return 1; })()`);
   await page.eval(stillSceneWrite({ minute: minuteOf(s.hour), ...(s.fire ? { fire: { at: s.fire, lit: true } } : {}) }));
   await page.eval(s.light === 'none' ? '(window.__game.world.lanternFor = undefined, 1)' : '(window.__game.world.lightLantern(), 1)');
