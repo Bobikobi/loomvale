@@ -109,7 +109,7 @@ export const B6_CLOCKS = (rows: readonly Row[] = B6_ROWS, timer: GpuTimer = 'ste
     }
   };
   // FEEL_GPU=draw or render: the timer sits on the renderer's own calls and the step opens none (timer queries do not nest); a call outside the game's step is not a frame's and is not timed
-  // `by` names who opened it: a target drawn inside the drawing half lies in that half's query and must not close it
+  // by: who opened it: a target drawn inside the drawing half lies in that half's query and must not close it
   const start = (by) => { if (calls && !open) try { const q = gBegin(); open = q && { q, by }; } catch (e) { open = null; } };
   const finish = (by) => { if (!open || (by && open.by !== by)) return; const { q } = open; open = null; try { gEnd(q); if (calls) calls.push(q); } catch (e) { /* a timer that throws is no timer */ } };
   const around = (o, first, last) => {
