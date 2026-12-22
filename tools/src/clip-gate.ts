@@ -28,7 +28,8 @@
  *
  * The render meta (a field a check needs and does not find fails it):
  *   body                         a creature's id or name on the map (`core/bank-wolf`, `bank-wolf`, `wolf`), a figure's
- *                                gait (`figure-walk`, `figure-run`, `figure-sneak`, `figure-slow_walk`), or `none` for a
+ *                                gait (`figure-walk`, `figure-run`, `figure-sneak`, `figure-slow_walk`), a townsperson on their own stroll
+ *                                (`townsperson-<person>`: pace and ground speed held to WALK_PACE in game/src/townwalk.ts, steps a second to the measured walk band), or `none` for a
  *                                clip in which no body walks. If neither the meta nor `--body` names it, the comparison
  *                                still requires the measured block for a body clip.
  *   elev_deg, art_px_scale       the render's camera pitch; art pixels per sheet pixel
@@ -68,6 +69,7 @@ import { PNG } from 'pngjs';
 
 import { FIGURE_ART_H, KIT_ART_PX } from '../../game/src/contact';
 import { SQUASH } from '../../game/src/ring';
+import { WALK_PACE } from '../../game/src/townwalk';
 import { FULL_PX, TILE_PX } from './fauna-count.js';
 import { REPO_ROOT } from './load.js';
 import { checkFeel } from './clip-gate-feel.js';
@@ -270,6 +272,15 @@ const FLIGHT_SOURCE = 'the clip gate flight case of 2026-12-15 (DECISIONS), trac
 /** The game places a picture on the art grid, a quarter of a world unit: the one art px a drawn place can differ from a sampled one by. */
 const ART_GRID = 1;
 
+/** A body named `townsperson-<person>` is a townsperson on their own stroll (WALK_PACE in game/src/townwalk.ts). */
+export const TOWNSPERSON = 'townsperson-';
+
+/**
+ * The cadence a walking townsperson is held to, steps a second: the measured walk band (3.3 to 4.3, MOTION_TARGETS_1220 section A, kept in the private research repo), within the pace
+ * tolerance. A clip whose legs take more steps a second than that reads as scurrying (the first townsfolk walks, 7.2-8.1 steps a second, did: DECISIONS 2026-12-22).
+ */
+export const TOWNSPERSON_STEPS_PER_S = { min: 3.3, max: 4.3 } as const;
+
 /** The game's pace for a body, ms per tile, with where it came from; or why none can be named. */
 export function gamePace(body: string | undefined): { ms: number; source: string } | { why: string } {
   if (!body) return { why: 'no body named (meta "body" or --body)' };
@@ -279,6 +290,13 @@ export function gamePace(body: string | undefined): { ms: number; source: string
     'figure-sneak': CLIP_LIMITS.PACE_SNEAK,
     'figure-slow_walk': CLIP_LIMITS.PACE_SLOW_WALK,
   };
+  // a townsperson strolls at their own pace, declared once in game/src/townwalk.ts: `townsperson-<person>` is held to that, not to the player's walk
+  const stroller = body.startsWith(TOWNSPERSON) && Object.hasOwn(WALK_PACE, body.slice(TOWNSPERSON.length)) ? WALK_PACE[body.slice(TOWNSPERSON.length)] : undefined;
+  if (body.startsWith(TOWNSPERSON)) {
+    return stroller
+      ? { ms: (TILE_PX * 1000) / stroller.paceArtPxS, source: `${at('game/src/townwalk.ts', 'export const WALK_PACE')}, the person's own stroll` }
+      : { why: `no townsperson "${body.slice(TOWNSPERSON.length)}" in ${at('game/src/townwalk.ts', 'export const WALK_PACE')}` };
+  }
   const gait = gaits[body];
   if (gait !== undefined) return { ms: (TILE_PX * 1000) / gait, source: `content/core/params.json, read as ${at('tools/src/standards/clip-score.ts', 'function pacesFromParams')}` };
   const all = creatures();
@@ -357,6 +375,13 @@ export function checkMeta(meta: ClipMeta | undefined, body = meta?.body, viewFla
   const posesPerS = positive(poses) && positive(cycle) ? (poses * 1000) / cycle : undefined;
   add('poses-per-second', posesPerS !== undefined && posesPerS <= CLIP_LIMITS.POSES_PER_S_MAX + 1e-9, posesPerS === undefined ? undefined : Number(posesPerS.toFixed(2)),
     `at most ${CLIP_LIMITS.POSES_PER_S_MAX}`, at('tools/src/standards/clip-score.ts', 'POSES_PER_S_MAX:'));
+
+  if (body?.startsWith(TOWNSPERSON)) {
+    const steps = positive(cycle) ? ((positive(meta.steps_per_cycle) ? meta.steps_per_cycle : 2) * 1000) / cycle : undefined;
+    const { min, max } = TOWNSPERSON_STEPS_PER_S;
+    add('steps-per-second', steps !== undefined && steps >= min * (1 - PACE_TOLERANCE) && steps <= max * (1 + PACE_TOLERANCE), steps === undefined ? undefined : Number(steps.toFixed(2)),
+      `${min} to ${max} steps a second (two steps a cycle unless the meta says otherwise), within ${PACE_TOLERANCE * 100}%`, 'the measured walk band, MOTION_TARGETS_1220 section A (private research repo); the order of 2026-12-22');
+  }
 
   const strides: [string, unknown][] = typeof meta.stride_art_px === 'object' && meta.stride_art_px !== null ? Object.entries(meta.stride_art_px) : [['stride', meta.stride_art_px]];
   const slips = strides.map(([foot, s]) => [foot, num(s) && positive(cycle) && positive(ground) ? Math.abs((s * 1000) / cycle - ground) / ground : undefined] as const);

@@ -659,6 +659,11 @@ export function poolAt(minute: Minute, kind: LightKind): number {
   return 0;
 }
 
+/** Whether any of the night's own lights (GATES) has its hour now: from the fires' 16:30 to their 07:30. */
+export function poolHour(minute: Minute): boolean {
+  return (Object.keys(GATES) as LightKind[]).some((kind) => poolAt(minute, kind) > 0);
+}
+
 /**
  * A house's windows by night (track #1204, the owner's light note L13 of 15.11 and his word of 29.11): every house lights from sunset, then each goes dark at its own minute through
  * the night, some light again for a spell after midnight, and all are dark by the land's dawn. Each house's minutes come from its
