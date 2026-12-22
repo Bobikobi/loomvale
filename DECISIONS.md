@@ -7546,11 +7546,6 @@ The cottage room draws a writing desk and a wall map only where the character's 
 
 `home.bed` (optional boolean, left out: no bed) says a house has a bed the player may sleep in (the cellar Maru gives, DECISIONS 2026-12-21). Split from the sleep action's pull request because `schema/src/index.ts` is a shared file (AGENTS.md: its own small pull request first, the manager's ruling, as for `home.note`). Nothing reads the field yet and no content sets it; the kernel's `sleep` action and its tests land in the next pull request.
 **Retry when:** a home needs more than one bed or a bed that is not a cellar: then a list or a piece keyed by room, not more flags. Model: claude-sonnet-5-5. Link: this pull request.
-## 2026-12-22 ✅ The opening e2e plans by the feet, so a wall drawn through the middle of a tile is walked round (track #1661)
-
-The painted nightly's first runs were red in the opening on a phone: the tile planner led through the ruined hall's drawn wall (26,8), and then down a 12 px gap beside the dead tree at 18,8, where the held key slid from side to side until the walk's 10 s ended it. The page's planner now reads every tile at 16 x 16 points by the walker's own rule. It asks for a lane a quarter of a tile wide all along; only where none leads there does it use tighter ground, each such step priced dear. With no way at all it answers by tiles and says so.
-Evidence: `game/test/height-walk.test.ts` replays both red walks on the painted map.
-**Retry when:** the game gets its own walk to a point: plan by that. Model: Claude Opus 5.6.
 
 ## 2026-12-22 ✅ The night's pools are made at dusk, not by the lantern: a lamp, a window and a fire light the painted ground in every night (track #1204)
 
