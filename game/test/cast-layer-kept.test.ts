@@ -19,7 +19,7 @@ const chain = (): unknown => {
 };
 
 type Name = 'under' | 'standing';
-interface Drawn { x: number; y: number; shadow: Shadow }
+interface Drawn { x: number; y: number; drop: number; shadow: Shadow }
 interface Rig {
   casters: Caster[];
   multiply: { tint: number; blur: number } | undefined;
@@ -62,7 +62,7 @@ function rig(casters: Caster[]): Rig {
       const [x, y] = [i % f.cutWidth, Math.floor(i / f.cutWidth)];
       return f.name !== 'empty' && y < f.cutHeight - 3 && Math.abs(x - f.cutWidth / 2) < 4 + ((y + Number(f.name) * 5) % 9) ? 1 : 0;
     }),
-    paint: (p: { name: Name }, draws: readonly Drawn[]) => paints.push({ name: p.name, draws: draws.map((d) => ({ x: d.x, y: d.y, shadow: d.shadow })) }),
+    paint: (p: { name: Name }, draws: readonly Drawn[]) => paints.push({ name: p.name, draws: draws.map((d) => ({ x: d.x, y: d.y, drop: d.drop, shadow: d.shadow })) }),
   });
   return l;
 }
@@ -105,9 +105,10 @@ function oldRule(l: Rig, minute: number): Record<Name, { sig: string; draws: Dra
     const shadow = l.shadowFor(maskKey, f, DENSITY, img.flipX, sun, `${own}${shear}`, rest);
     if (!shadow || (shadow.spans.length === 0 && shadow.contact.length === 0)) continue;
     const x = Math.round((left - ox) * DENSITY);
-    const y = footRows(Math.round((feet - oy) * DENSITY), shadow).shadow + (l.multiply && rest === 'standing' ? Math.trunc(h * DENSITY * 0.03) : 0);
-    out[c.layer].draws.push({ x, y, shadow });
-    out[c.layer].sig += `|${maskKey}${img.flipX ? '~' : ''}${own}${rest === 'standing' ? '' : `:${rest}`}@${x},${y}`;
+    const y = footRows(Math.round((feet - oy) * DENSITY), shadow).shadow;
+    const drop = l.multiply && rest === 'standing' ? Math.trunc(h * DENSITY * 0.03) : 0;
+    out[c.layer].draws.push({ x, y, drop, shadow });
+    out[c.layer].sig += `|${maskKey}${img.flipX ? '~' : ''}${own}${rest === 'standing' ? '' : `:${rest}`}@${x},${y}+${drop}`;
   }
   return out;
 }
