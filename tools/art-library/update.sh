@@ -7,7 +7,7 @@
 # when it changes so that the baked page is current.
 set -euo pipefail
 
-REPO_URL=${ART_LIBRARY_REPO:-https://github.com/Bobikobi/GAME.git}
+REPO_URL=${ART_LIBRARY_REPO:-https://github.com/Bobikobi/loomvale.git}
 BRANCH=${ART_LIBRARY_BRANCH:-develop}
 CHECKOUT=${ART_LIBRARY_CHECKOUT:-$HOME/.cache/art-library/checkout}
 OUT=${ART_LIBRARY_OUT:-$HOME/Projects/GAME/.scratch/art-library}
@@ -20,6 +20,7 @@ flock -n 9 || { echo "art-library: another update is running"; exit 0; }
 if [ ! -d "$CHECKOUT/.git" ]; then
   git clone --quiet --depth 1 --no-tags --branch "$BRANCH" "$REPO_URL" "$CHECKOUT"
 fi
+git -C "$CHECKOUT" remote set-url origin "$REPO_URL" # a checkout made under an older address follows
 cd "$CHECKOUT"
 git fetch --quiet --depth 1 --no-tags origin "$BRANCH"
 git reset --quiet --hard FETCH_HEAD

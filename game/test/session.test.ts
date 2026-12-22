@@ -280,13 +280,23 @@ describe('session persistence', () => {
     session.save();
     expect(told).not.toHaveBeenCalled();
     expect(session.unsaved).toBe(false);
-    vi.spyOn(storage, 'setItem').mockImplementation(() => {
+    const full = vi.spyOn(storage, 'setItem').mockImplementation(() => {
       throw new Error('quota exceeded');
     });
     session.save();
     session.save();
     expect(told).toHaveBeenCalledTimes(1);
     expect(session.unsaved).toBe(true);
+    // room again: the game is kept, and a later failure is not told a second time
+    full.mockRestore();
+    session.save();
+    expect(session.unsaved).toBe(false);
+    vi.spyOn(storage, 'setItem').mockImplementation(() => {
+      throw new Error('quota exceeded');
+    });
+    session.save();
+    expect(session.unsaved).toBe(true);
+    expect(told).toHaveBeenCalledTimes(1);
   });
 
   test('loads a save from before worn things and craft tries', () => {

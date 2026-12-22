@@ -1,6 +1,6 @@
 /**
  * The logic of POST /api/feedback (the route is web/src/pages/api/feedback.ts): a message
- * sent inside the game becomes a GitHub issue in Bobikobi/GAME labelled
+ * sent inside the game becomes a GitHub issue in Bobikobi/loomvale labelled
  * `feedback`. Needs FEEDBACK_GITHUB_TOKEN, else HUB_GITHUB_TOKEN when the owner
  * gave the hub's token Issues write (a token that may create issues in that
  * repo); without either the answer is 503 and the game keeps the player's
@@ -8,7 +8,7 @@
  * are not routes on Vercel.
  */
 
-export const REPO = 'Bobikobi/GAME';
+export const REPO = 'Bobikobi/loomvale';
 const MAX_BODY_BYTES = 8_000;
 const TEXT_MAX = 1200;
 const CHIP_MAX = 40;
