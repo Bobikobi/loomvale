@@ -241,11 +241,13 @@ from three blind seeds. Two small pieces close the loop, and neither adds a seco
   (`picked`, `drawer`, `seed`, `model_key`, `round`). `kit:gen` reads it (`--picks <manifest.jsonl>`, default that
   file; `--no-picks` ignores it) and draws an entry that has a pick again from the picked draw's **seed** (kaggle and
   local) and, on kaggle, its **recipe** (`model_key`: `sdxl`, `flux`, `qwen`). A recipe set by `KAGGLE_MODEL` or
-  `KAGGLE_RECIPE` wins over the picked one; the seed still carries. A seed means something only on the route that
+  `KAGGLE_RECIPE` wins over the picked one; the seed still carries. A picked line's `prompt`, `seed` and `note` are not in the manifest but in
+  `picks.jsonl` of the job files ("Where the job files are"): without it the entry is drawn from a new seed, and `kit:gen` says so in one line. A seed means something only on the route that
   drew it, so a pick from another route changes nothing. An entry with no pick is drawn as before, and entries
   that pick different recipes go up in separate kernel runs (a kernel loads one model). `--dry` prints a
   `pick of <date>: seed, recipe` line for each entry that carries one. The manifest itself is never written by
-  tools: `content/kit/core/kit.json` cites its lines by number.
+  `kit:gen`: `content/kit/core/kit.json` cites its lines by number. A line you add by hand from a run's manifest goes through
+  `pnpm art:picks move`, which takes the three fields of your branch's new lines over; `pnpm check` refuses a new line that still has them.
 - **One run with the pick, one with a new seed.** Run the wave once as it is (the picked seed is drawn again, a
   safe baseline), then once with `--no-picks` and a new `KAGGLE_SEED`, and compare the two in the gallery: two
   draws replace three blind seeds. A new winner is recorded in the picks manifest the way the earlier ones were.
@@ -324,7 +326,7 @@ Flags: `--dry-run`, `--max-generations N` (a hard cap for the run), `--only id,i
 
 ### Where the job files are
 
-The account pool, the ledger, the job specs, the night's queue and log, the list of who may pick (`pickers/owner.json`) and the picks that closed (`prune/pick-closes.json`) are in `jobs/` of the private record repo. On a machine without it they are looked for in `.scratch/art-jobs/` of the checkout, under the same names: write your own `pixellab/pool.json` there (the shape is in `tools/test/fixtures/pixellab/pool.json`) and the route works with your account. Code: `tools/src/art/jobs-home.ts`. A spec may be anywhere; write yours in `.scratch/`, and in the team keep it in the record once it has run.
+The account pool, the ledger, the job specs, the night's queue and log, the list of who may pick (`pickers/owner.json`) and the picks that closed (`prune/pick-closes.json`), and how each picked draw was made (`picks.jsonl`), are in `jobs/` of the private record repo. On a machine without it they are looked for in `.scratch/art-jobs/` of the checkout, under the same names: write your own `pixellab/pool.json` there (the shape is in `tools/test/fixtures/pixellab/pool.json`) and the route works with your account. Code: `tools/src/art/jobs-home.ts`. A spec may be anywhere; write yours in `.scratch/`, and in the team keep it in the record once it has run.
 
 ### The spec
 

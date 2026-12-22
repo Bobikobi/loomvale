@@ -46,12 +46,23 @@ describe('the record guard', () => {
     expect(found()).toEqual(['docs/art/calls.json b: a new row with words_en', 'docs/art/calls.jsonl chat:a: a new row with words']);
   });
 
-  it('refuses a new record with a prompt, but not a spec, nor a file whose tool still writes prompts', () => {
+  it('refuses a new record with a prompt, but not a spec', () => {
     const made = `${JSON.stringify({ id: 'p1', prompt: 'an old oak' })}\n`;
     put('docs/art/draws.jsonl', made);
-    put('tools/kit-gen/oak-picks.manifest.jsonl', made);
     put('tools/kit-gen/oak.json', JSON.stringify({ items: [{ id: 'oak', prompt: 'an old oak' }] }));
     expect(found()).toEqual(['docs/art/draws.jsonl p1: a new row with prompt']);
+  });
+
+  it('refuses a new picks line that says how it was drawn, names the command, and leaves the old lines and the public part alone', () => {
+    const file = 'tools/kit-gen/oak-picks.manifest.jsonl';
+    const line = (name: string, more: object = {}): string => `${JSON.stringify({ name, picked: 'the owner, by eye', ...more })}\n`;
+    put(file, line('old', { prompt: 'an old oak', seed: 3 }));
+    git('add', file);
+    git('commit', '-qm', 'picks');
+    put(file, line('new') + line('old', { prompt: 'an old oak', seed: 3 }) + line('scripted', { seed: null, note: '' }));
+    expect(found()).toEqual([]);
+    put(file, line('old', { prompt: 'an old oak', seed: 3 }) + line('a', { seed: 0 }) + line('b', { prompt: 'p', note: 'n' }));
+    expect(recordIssues('HEAD', dir).map((i) => [i.where, i.message.slice(0, i.message.indexOf('): '))])).toEqual([['a', 'a new row with seed (run `pnpm art:picks move`'], ['b', 'a new row with prompt, note (run `pnpm art:picks move`']]);
   });
 
   it('takes no new row in the public drafts index, and names the command that moves them', () => {

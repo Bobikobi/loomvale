@@ -6,12 +6,14 @@
  * - the picks manifest (`tools/kit-gen/rich-wave.manifest.jsonl`, one line per picked image, `picked` set by the
  *   owner) already says which seed and recipe drew each winner. `kit:gen` reads it and draws an entry again from
  *   the picked seed (kaggle, local) and recipe (kaggle), so one run with the pick plus one new seed replaces three
- *   blind seeds. The manifest is never written here.
+ *   blind seeds. The manifest is never written here, and a line's seed is in the job files (`art/picks-home.ts`).
  * - `kit:notes` (notes.ts) reads the run manifests of earlier rounds and copies a warning that came back on two or
  *   more draws of one entry into the spec entry's `notes`, which the prompt builders append after the detail.
  */
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
+import { relative } from 'node:path';
 
+import { readHeld, withHeld } from '../art/picks-home.js';
 import { type DrawerId, type KaggleRecipe, KAGGLE_RECIPE_NAMES } from './drawers.js';
 
 /** The curated record of picks the spec's wave wrote (rounds 1-6 of the rich wave). */
@@ -40,8 +42,13 @@ export function parsePickLines(text: string): PickLine[] {
   });
 }
 
-export function readPicks(path: string): PickLine[] {
-  return existsSync(path) ? parsePickLines(readFileSync(path, 'utf8')) : [];
+/** With `root`, the lines get back what the job files hold of them. */
+export function readPicks(path: string, root?: string): PickLine[] {
+  if (!existsSync(path)) return [];
+  const lines = parsePickLines(readFileSync(path, 'utf8'));
+  if (root === undefined) return lines;
+  const held = readHeld(root);
+  return lines.map((l, i) => withHeld(l, relative(root, path), i + 1, held));
 }
 
 export interface PickPlan {
@@ -51,6 +58,8 @@ export interface PickPlan {
   recipe?: KaggleRecipe;
   /** Where the pick came from, for `--dry`. */
   from: string;
+  /** The picked draw had a seed and this machine does not hold it: the entry is drawn from a new one. */
+  seedAway?: true;
 }
 
 export interface PickContext {
@@ -76,15 +85,22 @@ export function pickPlan(name: string, picks: readonly PickLine[], ctx: PickCont
   if (line === undefined) return null;
   const plan: PickPlan = { from: line.picked ?? '' };
   const sameRoute = line.drawer === undefined || line.drawer === ctx.drawer;
-  if (sameRoute && (ctx.drawer === 'kaggle' || ctx.drawer === 'local') && typeof line.seed === 'number' && Number.isInteger(line.seed)) plan.seed = line.seed;
+  const takesSeed = sameRoute && (ctx.drawer === 'kaggle' || ctx.drawer === 'local');
+  if (takesSeed && typeof line.seed === 'number' && Number.isInteger(line.seed)) plan.seed = line.seed;
+  if (takesSeed && line.drawer !== undefined && line.seed === undefined) plan.seedAway = true; // these routes always have one; a line that never had says null
   if (ctx.drawer === 'kaggle' && sameRoute && !recipeIsExplicit(ctx.env) && line.model_key !== undefined
     && (KAGGLE_RECIPE_NAMES as readonly string[]).includes(line.model_key)) plan.recipe = line.model_key as KaggleRecipe;
-  return plan.seed === undefined && plan.recipe === undefined ? null : plan;
+  return plan.seed === undefined && plan.recipe === undefined && plan.seedAway === undefined ? null : plan;
+}
+
+/** The one line that says the old pictures do not come back, or null when every picked seed is here. */
+export function awayText(names: readonly string[]): string | null {
+  return names.length === 0 ? null : `NEW SEED, not the picked picture again, for ${names.join(', ')}: the picked seeds are in the private record, which is not on this machine or lacks them (docs/art/DRAWERS.md, "The pick feeds the next round")`;
 }
 
 /** One `--dry` line: which entry carries a pick, with its seed and recipe. */
 export function describePick(name: string, plan: PickPlan): string {
-  return `${name}: pick of ${plan.from.replace(/^the owner, by eye, /, '')}: ${[plan.seed === undefined ? null : `seed ${plan.seed}`, plan.recipe === undefined ? null : `recipe ${plan.recipe}`].filter((x) => x !== null).join(', ')}`;
+  return `${name}: pick of ${plan.from.replace(/^the owner, by eye, /, '')}: ${[plan.seed === undefined ? (plan.seedAway ? 'a new seed' : null) : `seed ${plan.seed}`, plan.recipe === undefined ? null : `recipe ${plan.recipe}`].filter((x) => x !== null).join(', ')}`;
 }
 
 /* ---- notes: warnings that came back twice ---- */
