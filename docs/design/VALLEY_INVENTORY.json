@@ -6465,9 +6465,9 @@
       "where": "22,11",
       "state": "rich",
       "frames": null,
-      "note": "core/base-kit:props/lantern_post",
+      "note": "core/base-kit:props/lantern_post_stone_b",
       "source": "content/core/map.json",
-      "sheet": "content/kit/core/props/lantern_post.png"
+      "sheet": "content/kit/core/props/lantern_post_stone_b.png"
     },
     {
       "id": "core/arch-bowl-west",
@@ -6475,9 +6475,9 @@
       "where": "20,11",
       "state": "rich",
       "frames": null,
-      "note": "core/base-kit:props/lantern_post",
+      "note": "core/base-kit:props/lantern_post_stone",
       "source": "content/core/map.json",
-      "sheet": "content/kit/core/props/lantern_post.png"
+      "sheet": "content/kit/core/props/lantern_post_stone.png"
     },
     {
       "id": "core/arch-stone",
@@ -6565,9 +6565,9 @@
       "where": "29,14",
       "state": "rich",
       "frames": null,
-      "note": "note; core/base-kit:props/lantern_post",
+      "note": "note; core/base-kit:props/lantern_post_stone_c",
       "source": "content/core/map.json",
-      "sheet": "content/kit/core/props/lantern_post.png"
+      "sheet": "content/kit/core/props/lantern_post_stone_c.png"
     },
     {
       "id": "core/hollow-log",

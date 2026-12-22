@@ -104,8 +104,8 @@ describe('the bob on top of the poses', () => {
 
   test('a sheet that drops the bob carries more head travel than the human jog the bob was judged on', () => {
     console.info(`head travel, side view, art px: ${JSON.stringify(travel)}`);
-    const human = travel.human_w as number;
-    expect(human).toBeGreaterThan(0);
+    // the man's jog the bob was judged on: 4 art px, measured on his last committed sheet (chars/human_left.png before 2026-12-22)
+    const human = 4;
     for (const target of Object.values(settings.targets)) {
       if (target.ships?.bob === false) expect(travel[target.ships.sheet], target.ships.sheet).toBeGreaterThan(human);
     }

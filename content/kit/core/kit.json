@@ -468,7 +468,7 @@
         "frames": 8,
         "density": 4,
         "ramps": ["fire"],
-        "scale": 0.22
+        "scale": 0.16
       },
       "props/torch_flame_13": {
         "file": "props/torch_flame_13.png",
@@ -946,6 +946,87 @@
           "manifest": "tools/kit-gen/rich-wave.manifest.jsonl:150"
         },
         "scale": 2.87
+      },
+      "props/lantern_post_stone": {
+        "file": "props/lantern_post_stone.png",
+        "emitters": [
+          {
+            "row": "lamp",
+            "at": [
+              32,
+              65
+            ],
+            "foot": 192
+          }
+        ],
+        "w": 64,
+        "h": 192,
+        "density": 4,
+        "ramps": [
+          "bone",
+          "linen",
+          "fire",
+          "wood"
+        ],
+        "source": {
+          "spec": "tools/kit-gen/stone-fire-bowls.json",
+          "manifest": "tools/kit-gen/rich-wave.manifest.jsonl:185"
+        },
+        "scale": 2.18
+      },
+      "props/lantern_post_stone_b": {
+        "file": "props/lantern_post_stone_b.png",
+        "emitters": [
+          {
+            "row": "lamp",
+            "at": [
+              32,
+              80
+            ],
+            "foot": 192
+          }
+        ],
+        "w": 64,
+        "h": 192,
+        "density": 4,
+        "ramps": [
+          "bone",
+          "linen",
+          "fire",
+          "wood"
+        ],
+        "source": {
+          "spec": "tools/kit-gen/stone-fire-bowls.json",
+          "manifest": "tools/kit-gen/rich-wave.manifest.jsonl:186"
+        },
+        "scale": 1.93
+      },
+      "props/lantern_post_stone_c": {
+        "file": "props/lantern_post_stone_c.png",
+        "emitters": [
+          {
+            "row": "lamp",
+            "at": [
+              33,
+              78
+            ],
+            "foot": 192
+          }
+        ],
+        "w": 64,
+        "h": 192,
+        "density": 4,
+        "ramps": [
+          "bone",
+          "linen",
+          "fire",
+          "wood"
+        ],
+        "source": {
+          "spec": "tools/kit-gen/stone-fire-bowls.json",
+          "manifest": "tools/kit-gen/rich-wave.manifest.jsonl:187"
+        },
+        "scale": 1.9
       },
       "props/log_fallen": {
         "file": "props/log_fallen.png",
@@ -2219,7 +2300,7 @@
         "frames": 6,
         "density": 4,
         "ramps": ["woman-top", "woman-shorts", "woman-hair", "woman-skin"],
-        "clip": {"race": "core/human", "view": "back", "verb": "fish", "frame_ms": 100, "anchor": [64, 106], "fit_permille": 1000},
+        "clip": {"race": "core/human", "view": "back", "verb": "fish", "frame_ms": 130, "anchor": [64, 106], "fit_permille": 1000},
         "scale": 0.99
       },
       "chars/human_fish_left": {
@@ -3584,7 +3665,7 @@
         "frames": 9,
         "density": 4,
         "ramps": ["woman-top", "woman-shorts", "woman-hair", "woman-skin"],
-        "clip": {"race": "core/human", "view": "back", "verb": "push", "frame_ms": 78, "anchor": [64, 108], "fit_permille": 1000, "hand": [[64, 53], [64, 64], [64, 66]]},
+        "clip": {"race": "core/human", "view": "back", "verb": "push", "frame_ms": 78, "anchor": [64, 108], "fit_permille": 1000, "hand": [[62, 38], [64, 64], [64, 66]]},
         "scale": 1
       },
       "chars/human_push_front": {
@@ -3594,7 +3675,7 @@
         "frames": 9,
         "density": 4,
         "ramps": ["woman-top", "woman-shorts", "woman-hair", "woman-skin"],
-        "clip": {"race": "core/human", "view": "front", "verb": "push", "frame_ms": 78, "anchor": [64, 107], "fit_permille": 1000, "hand": [[64, 53], [64, 82], [64, 89]]},
+        "clip": {"race": "core/human", "view": "front", "verb": "push", "frame_ms": 78, "anchor": [64, 107], "fit_permille": 1000, "hand": [[62, 39], [64, 82], [64, 89]]},
         "scale": 1
       },
       "chars/human_push_left": {
