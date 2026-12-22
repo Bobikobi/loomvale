@@ -4,8 +4,14 @@
   "private": true,
   "license": "AGPL-3.0-only",
   "type": "module",
-  "exports": { ".": "./src/index.ts" },
+  "exports": {
+    ".": "./src/index.ts"
+  },
   "dependencies": {
-    "@game/kernel": "workspace:*"
+    "@game/kernel": "workspace:*",
+    "ws": "8.23.4"
+  },
+  "devDependencies": {
+    "@types/ws": "8.18.2"
   }
 }
