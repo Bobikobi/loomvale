@@ -7569,6 +7569,13 @@ The cottage room draws a writing desk and a wall map only where the character's 
 **Chosen:** the label `batch-ok` after the present head, ten members at most, a red batch split in halves (up to 40 jobs). Workflows, server, e2e, title and opening keep their own full run. The required check is met by the batch.
 **Not chosen:** dropping the browser tests from the batch.
 **Retry when:** more than one batch in five goes red. Model: claude-opus-5-6. Link: docs/team/PARALLEL.md.
+## 2026-12-22 ✅ The arch and the hill get three stone fire bowls from the drafts store; the kit's further oaks stay out
+
+- **Chosen:** three stone bowls for `lantern_post` at the arch and on the hill, the bowl the entry of 2026-10-23 waits for. Lantern pairs 3 -> 0.
+- **Colour, ink:** the pillars are warmed to the ruins by `town-fire/warm.py` H (look lead, 22.12). `outline: false` for the flame takes the bowls out of the ink check; `ink.ts` inked the stone.
+- **Taken out:** three more kit oaks through `sprite_more` (oak pairs within 11.5 tiles 54 -> 6, in one frame 33 -> 2). The manager, 22.12: painted oaks take their place in a pull request of their own, picked by tile. Kept at tag `attempt/2026-12-oak-second-drawings` and in the drafts store.
+- **Retry when:** the painted oaks are not taken. Model: claude-opus-5-6. Link: #1711.
+
 ## 2026-12-22 ✅ The night's pools are made at dusk, not by the lantern: a lamp, a window and a fire light the painted ground in every night (track #1204)
 
 - **Found:** only `lightLantern()` made the pools, and only the warning outside a safe place calls it: a town night stayed dark. A full fire laid none even then: `fireLights` skipped the sprite the camp-fire loop hides.

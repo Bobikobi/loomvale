@@ -1,6 +1,6 @@
 {
  "generated_by": "pnpm valley:angles",
- "summary": "valley angles: 56 sprites, 3 measured (3 of 272 placements), 1 outside 24-36 degrees, 0 unclassified",
+ "summary": "valley angles: 59 sprites, 3 measured (3 of 272 placements), 1 outside 24-36 degrees, 0 unclassified",
  "range": {
   "lo": 24,
   "hi": 36,
@@ -11,7 +11,7 @@
   "placed": 3
  },
  "total": {
-  "sprites": 56,
+  "sprites": 59,
   "placed": 272
  },
  "by_class": {
@@ -32,7 +32,7 @@
    "placed": 72
   },
   "upright-solid": {
-   "sprites": 7,
+   "sprites": 10,
    "placed": 14
   },
   "flat-round": {
@@ -572,7 +572,7 @@
    "kinds": [
     "prop"
    ],
-   "placed": 4,
+   "placed": 1,
    "class": "upright-solid",
    "pitch": null,
    "band": null,
@@ -580,6 +580,51 @@
    "warn": [],
    "verdict": "not measured",
    "drawn_by": "props.json"
+  },
+  {
+   "sprite": "core/props/lantern_post_stone",
+   "sheet": "content/kit/core/props/lantern_post_stone.png",
+   "kinds": [
+    "prop"
+   ],
+   "placed": 1,
+   "class": "upright-solid",
+   "pitch": null,
+   "band": null,
+   "fit": null,
+   "warn": [],
+   "verdict": "not measured",
+   "drawn_by": "stone-fire-bowls.json"
+  },
+  {
+   "sprite": "core/props/lantern_post_stone_b",
+   "sheet": "content/kit/core/props/lantern_post_stone_b.png",
+   "kinds": [
+    "prop"
+   ],
+   "placed": 1,
+   "class": "upright-solid",
+   "pitch": null,
+   "band": null,
+   "fit": null,
+   "warn": [],
+   "verdict": "not measured",
+   "drawn_by": "stone-fire-bowls.json"
+  },
+  {
+   "sprite": "core/props/lantern_post_stone_c",
+   "sheet": "content/kit/core/props/lantern_post_stone_c.png",
+   "kinds": [
+    "prop"
+   ],
+   "placed": 1,
+   "class": "upright-solid",
+   "pitch": null,
+   "band": null,
+   "fit": null,
+   "warn": [],
+   "verdict": "not measured",
+   "drawn_by": "stone-fire-bowls.json"
   },
   {
    "sprite": "core/props/log_fallen",

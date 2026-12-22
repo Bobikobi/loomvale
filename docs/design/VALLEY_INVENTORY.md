@@ -679,8 +679,8 @@ Taken under a painted base: the painting covers every tile, so the ground's tile
 | core/elder:blink | npc clip | 12,2 | rich, 2 frames | core/base-kit:chars/elder_blink | content/core/npcs/elder.json |
 | core/trader:blink | npc clip | 18,1 | rich, 2 frames | core/base-kit:chars/trader_blink | content/core/npcs/trader.json |
 | core/bay-crossing | passage | - | n/a | by sea from core/ferry, 8 segments | content/core/passages/bay-crossing.json |
-| core/arch-bowl-east | prop | 22,11 | rich | core/base-kit:props/lantern_post | content/core/map.json |
-| core/arch-bowl-west | prop | 20,11 | rich | core/base-kit:props/lantern_post | content/core/map.json |
+| core/arch-bowl-east | prop | 22,11 | rich | core/base-kit:props/lantern_post_stone_b | content/core/map.json |
+| core/arch-bowl-west | prop | 20,11 | rich | core/base-kit:props/lantern_post_stone | content/core/map.json |
 | core/arch-stone | prop | 22,6 | rich | note; core/base-kit:props/standing_stone | content/core/map.json |
 | core/bank-wolf | prop | 11,23 | drawn clip, 13 frames | hazard predator; core/base-kit:props/hazard_wolf; drawn from 7 sheets of core/wolf, this still is the fallback | content/core/map.json |
 | core/branch-heap | prop | 35,14 | rich | core/base-kit:props/fallen_branches | content/core/map.json |
@@ -689,7 +689,7 @@ Taken under a painted base: the painting covers every tile, so the ground's tile
 | core/doorstep-pit | prop | 23,11 | rich | hazard pit; core/base-kit:props/hazard_pit | content/core/map.json |
 | core/ember-camp | prop | 18,15 | rich | core/base-kit:props/campfire_unlit | content/core/map.json |
 | core/founder | prop | 19,6 | rich | core/base-kit:props/broken_statue | content/core/map.json |
-| core/hill-lantern | prop | 29,14 | rich | note; core/base-kit:props/lantern_post | content/core/map.json |
+| core/hill-lantern | prop | 29,14 | rich | note; core/base-kit:props/lantern_post_stone_c | content/core/map.json |
 | core/hollow-log | prop | 36,6 | rich | core/base-kit:props/log_mossy | content/core/map.json |
 | core/hollow-tree | prop | 34,2 2x1 | rich | core/base-kit:props/dead_tree | content/core/map.json |
 | core/knight | prop | 19,12 2x1 | rich | core/base-kit:props/rubble | content/core/map.json |
