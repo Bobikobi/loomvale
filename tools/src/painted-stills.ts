@@ -27,9 +27,10 @@ import { byPage, minuteOf, readSize, readStills, type Still } from './still-list
 import { stillSceneWrite } from './still-scene';
 
 const SETTLE_MS = Number(process.env.STILLS_SETTLE_MS) > 0 ? Number(process.env.STILLS_SETTLE_MS) : 900_000;
-/** frames between two looks at the picture, and the most its mean may move between them (of 255), twice in a row: a light that still eases in moves it */
+/** frames between two looks at the picture, and how far its mean (of 255) may lie outside what the last looks saw, twice in a row */
 const CALM_FRAMES = 10;
 const CALM_MEAN = 0.1;
+const CALM_LOOKS = 4;
 
 const RENDERER = `(() => { const g = document.createElement('canvas').getContext('webgl'); const e = g && g.getExtension('WEBGL_debug_renderer_info'); return e ? String(g.getParameter(e.UNMASKED_RENDERER_WEBGL)) : 'no webgl'; })()`;
 const FACTS = `(() => { const g = window.__game, w = g.world, p = window.__painted; return { minute: p.minuteNow(), lit: p.litMinute, night: w.night, rain: w.rainNow, light: w.lanternFor !== undefined, lightings: window.__lightings, pools: w.pool ? w.pool.lastLights.map((l) => l.kind).sort() : null, camp: g.session.state.player.camp, at: g.session.pos, zoom: w.cameras.main.zoom }; })()`;
@@ -98,13 +99,19 @@ export function meanOf(data: Uint8Array): number {
   return sum / n;
 }
 
+/** Whether a picture's light holds: a light that eases in moves its mean on and on, a fire's flicker moves it to and fro inside what was seen before. */
+export function holds(seen: readonly number[], mean: number): boolean {
+  const last = seen.slice(-CALM_LOOKS);
+  return last.length > 0 && mean > Math.min(...last) - CALM_MEAN && mean < Math.max(...last) + CALM_MEAN;
+}
+
 /** Waits until the land is lit, nothing is on its way and the picture's light holds. */
 async function settle(page: Page, { name: what, light }: Still, before: number): Promise<void> {
   const end = Date.now() + SETTLE_MS;
   let calm = 0;
-  let last = NaN;
+  let seen: number[] = [];
   while (calm < 2) {
-    if (Date.now() > end) throw new Error(`${what}: the picture did not settle in ${SETTLE_MS / 1000} s`);
+    if (Date.now() > end) throw new Error(`${what}: the picture did not settle in ${SETTLE_MS / 1000} s; its last means: ${seen.slice(-8).map((m) => m.toFixed(2)).join(' ') || 'none, the land was still at work'}`);
     await frames(page, CALM_FRAMES, before);
     await closeBoxes(page);
     // the game lights her lantern by itself when dark finds her out of the town, some time after the scene began: a scene without her light puts it out again
@@ -114,11 +121,12 @@ async function settle(page: Page, { name: what, light }: Still, before: number):
     }
     if (!(await page.eval<boolean>(SETTLED)) || (await page.eval<number>(BUSY)) > 0) {
       calm = 0;
+      seen = [];
       continue;
     }
     const mean = meanOf(rgba(await shot(page)).data);
-    calm = Math.abs(mean - last) < CALM_MEAN ? calm + 1 : 0;
-    last = mean;
+    calm = holds(seen, mean) ? calm + 1 : 0;
+    seen.push(mean);
   }
 }
 

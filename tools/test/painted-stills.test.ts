@@ -1,7 +1,7 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { meanOf, notTaken } from '../src/painted-stills';
+import { holds, meanOf, notTaken } from '../src/painted-stills';
 import { knownHolds } from '../src/pixel-compare';
 import { byPage, MAX_STILLS, minuteOf, pageQuery, readSize, readStills } from '../src/still-list';
 
@@ -52,6 +52,16 @@ describe('the pages', () => {
     expect(minuteOf('22:30')).toBe(1350);
     expect(readSize('1920x1080')).toEqual({ width: 1920, height: 1080 });
     expect(readSize('1920')).toBeUndefined();
+  });
+});
+
+describe('a light that holds', () => {
+  const calmAt = (means: number[]) => means.findIndex((m, i) => i > 1 && holds(means.slice(0, i), m) && holds(means.slice(0, i - 1), means[i - 1]!));
+  it('is one that stands or flickers, and not one that eases in', () => {
+    expect(holds([], 20)).toBe(false);
+    expect(calmAt([20, 20.02, 20.01])).toBe(2);
+    expect(calmAt([20, 20.6, 20.2, 20.4])).toBe(3);
+    expect(calmAt([20, 21, 22, 23, 24, 25])).toBe(-1);
   });
 });
 
