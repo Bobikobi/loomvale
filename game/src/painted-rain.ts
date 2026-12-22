@@ -33,15 +33,13 @@ const HEAD_RGB = RAMPS[3]![4]!;
 const NIGHT_ALPHA = 0.67;
 
 /**
- * By day the streak takes the pale tone of the night's, with a slight cool lean and no saturated blue (the manager, 19.12, after the 1:1 read: a mid blue had almost the cobbles' own
- * brightness, so only its colour differed). Eight steps from the day's tint to white at night.
+ * By day the streak's own blue is lifted toward white by `RAIN_LOOK.dayLight` (a screen tint: 1 - (1 - texture) x (1 - tint)), a light core with a slight cool lean at its tail: over pale stone and lit
+ * grass a mid blue has almost the ground's own brightness (the manager, 19.12; the owner, 22.12). Eight steps from the day's lift to none at night, where the texture is drawn as baked.
  */
-const DAY_TINT = [0xe4, 0xf1, 0xff] as const;
 const TINT_STEPS = 8;
-export function tintOf(night: number): number {
-  const k = Math.round(night * TINT_STEPS) / TINT_STEPS;
-  const c = (v: number): number => Math.round(v + (255 - v) * k);
-  return (c(DAY_TINT[0]) << 16) | (c(DAY_TINT[1]) << 8) | c(DAY_TINT[2]);
+export function liftOf(night: number): number {
+  const v = Math.round(255 * RAIN_LOOK.dayLight * (1 - Math.round(night * TINT_STEPS) / TINT_STEPS));
+  return (v << 16) | (v << 8) | v;
 }
 
 const channel = (c: number, shift: number): number => (c >> shift) & 255;
@@ -204,7 +202,7 @@ export class PaintedRain {
     if (at < 0) {
       at = this.spare.pop() ?? -1;
       if (at < 0) {
-        const img = this.scene.add.image(0, 0, STREAK_KEY).setOrigin(0.5, 1).setDepth(STREAK_DEPTH);
+        const img = this.scene.add.image(0, 0, STREAK_KEY).setOrigin(0.5, 1).setDepth(STREAK_DEPTH).setTintMode(Phaser.TintModes.SCREEN);
         // a medium moves by the screen's pixels: never rounded to a coarser grid
         img.vertexRoundMode = 'off';
         at = this.streaks.push(img) - 1;
@@ -235,12 +233,12 @@ export class PaintedRain {
       bakeMarks(this.scene);
     }
     if (!this.scene.textures.exists(STREAK_KEY) || !this.scene.textures.exists(MARKS_KEY)) return;
-    const f = this.field;
-    f.step({ now: time, view, zoom, target: rain * this.share, windX, gust });
     const night = Math.min(1, Math.max(0, (darkness - 0.15) / 0.35));
+    const f = this.field;
+    f.step({ now: time, view, zoom, target: rain * this.share, windX, gust, more: 1 + (RAIN_LOOK.dayDrops - 1) * (1 - night) });
     const dim = 1 + (NIGHT_ALPHA - 1) * night;
-    const tint = tintOf(night);
-    // by day the streak is wider and stronger and the marks stronger, fading to the band's own look as the night comes (rain-core.ts RAIN_LOOK)
+    const lift = liftOf(night);
+    // by day the streak is wider, stronger and lighter, the drops more and the marks stronger, fading to the band's own look as the night comes (rain-core.ts RAIN_LOOK)
     const day = 1 - night;
     const wideK = 1 + (RAIN_LOOK.dayWidth - 1) * day;
     const alphaK = 1 + (RAIN_LOOK.dayAlpha - 1) * day;
@@ -264,7 +262,7 @@ export class PaintedRain {
       const img = this.hold(i);
       let lit = 0;
       if (night > 0) for (let k = 0; k < lights.length; k++) lit = Math.max(lit, litBy(lights[k]!, n.x, n.y));
-      if (img.tintTopLeft !== tint) img.setTint(tint);
+      if (img.tintTopLeft !== lift) img.setTint(lift);
       img
         .setPosition(n.x, n.y)
         // the streak's long axis along its own (lean, 1): a rotation that turns it clockwise from straight down
@@ -283,12 +281,16 @@ export class PaintedRain {
         img?.setVisible(false);
         continue;
       }
-      img ??= this.marks[i] = this.scene.add.image(0, 0, MARKS_KEY, 0).setDepth(MARK_DEPTH);
+      img ??= this.marks[i] = this.scene.add.image(0, 0, MARKS_KEY, 0).setDepth(MARK_DEPTH).setTintMode(Phaser.TintModes.SCREEN);
       img.vertexRoundMode = 'off';
       let lit = 0;
       if (night > 0) for (let k = 0; k < lights.length; k++) lit = Math.max(lit, litBy(lights[k]!, m.x, m.y));
+      const frame = markFrame(m.kind, m.size, m.variant, u);
+      // the spray is lifted as the streak is, so it holds over pale stone; a ring keeps its blue and a damp spot its dark
+      const markLift = MARK_FRAMES[frame]!.shape.t === 'spray' ? lift : 0;
+      if (img.tintTopLeft !== markLift) img.setTint(markLift);
       img
-        .setFrame(markFrame(m.kind, m.size, m.variant, u))
+        .setFrame(frame)
         .setFlipX(m.flip)
         // a medium, drawn at the screen's pixels: the landing point itself (no rounding to the art grid) and a scale that follows the age smoothly
         .setPosition(m.x, m.y)

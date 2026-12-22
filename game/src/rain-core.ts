@@ -57,12 +57,16 @@ export const RAIN_LOOK = {
   alphaMax: 0.62,
   farAlpha: 0.8,
   /**
-   * By day (night 0) the streak is wider and stronger than the band above (the lead, 22.12: by day the finer rain was hardly seen over the conifers and the water): the streak's width scale is
-   * multiplied by `dayWidth` (the core 1.35 to 1.5 px), its opacity by `dayAlpha` (head at most 0.55) and the ground marks' by `dayMark`; at night they are 1 and the band holds.
+   * By day (night 0) the rain is stronger than the band above, and at night every one of these is 1 or 0 and the band holds (the owner, 22.12: "yes, but stronger by day", "too gentle"). By day the
+   * ground has two to three times the texture it has at night, so the streak needs a larger step in lightness to be told from it. The means are contrast and the number of drops, never the speed or
+   * the length (the owner, 21.12: too fast, too coarse): the streak's opacity times `dayAlpha` (held at 1 on its texture), its colour lifted toward white by `dayLight` (a light core that holds over
+   * pale stone), the drops times `dayDrops`, the ground marks' opacity times `dayMark`; the width scale times `dayWidth` keeps the whole streak inside 3 px.
    */
   dayWidth: 1.5,
-  dayAlpha: 1.22,
-  dayMark: 1.35,
+  dayAlpha: 2.6,
+  dayLight: 0.8,
+  dayDrops: 1.4,
+  dayMark: 2.3,
 } as const;
 
 /** the drop's own size, mm, from a draw (0 to 1): a truncated exponential, many small and few large */
@@ -95,9 +99,9 @@ function meanLife(): number {
 export const MEAN_LIFE = meanLife();
 /** how long the streak takes to run into its landing point after its head is there, ms */
 export const TAIL_MS = RAIN_LOOK.streakMs;
-/** the drops alive at most (a screen holds about 600 and the landings spread past its sides), the marks alive at most */
-export const DROPS_MAX = 1300;
-export const MARKS_MAX = 320;
+/** the drops alive at most (a screen holds about 600, by day `dayDrops` times that, and the landings spread past its sides), the marks alive at most */
+export const DROPS_MAX = 1800;
+export const MARKS_MAX = 450;
 export const SCREEN_DROPS = RAIN_LOOK.screenDrops;
 /** the landings a second inside a full screen at full strength */
 export const LANDINGS_PER_S = (SCREEN_DROPS / (MEAN_LIFE + TAIL_MS)) * 1000;
@@ -182,6 +186,8 @@ export interface RainFrame {
   windX: number;
   /** the gust's strength now (wind.ts gustStrengthAt, the value the grass bends by); the valley's mean when left out */
   gust?: number;
+  /** the hour's share of drops over the count the strength asks for (`dayDrops` by day, 1 at night and when left out): not part of the strength, so the rain's sound and the air's wetness do not follow it */
+  more?: number;
 }
 
 /** The lean a wind's x gives: the valley's own wind at the classic's slant, none in no wind, the other way against it, and never more than a lean of 1 to 3. Smooth in `windX`. */
@@ -308,7 +314,7 @@ export class RainField {
     this.padFoot = Math.max(this.padSide, (RAIN_LOOK.fallMax * RAIN_LOOK.pxPerMetre) / REF_ZOOM);
     const pad = this.padSide;
     const inside = (f.view.width / (f.view.width + 2 * pad)) * (f.view.height / (f.view.height + this.padFoot));
-    const alive = dropsFor((f.view.width * f.view.height * f.zoom * f.zoom) / inside, this.level);
+    const alive = dropsFor((f.view.width * f.view.height * f.zoom * f.zoom) / inside, this.level * (f.more ?? 1));
     if (alive <= 0) {
       this.nextBirth = -1;
       return;
