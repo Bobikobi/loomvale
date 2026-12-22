@@ -205,3 +205,17 @@ it('the HUD shows a unit\'s level and its things once the work lands, and never 
   expect(hud()[0]).not.toBe(before[0]);
   expect(hud()[1]).not.toBe(before[1]);
 });
+
+it('what no step away takes back shows at once: the logs of a fire are gone from the bag as it is built', async () => {
+  const { session } = await setup();
+  const p = session.state.player;
+  p.bag['core/log'] = 2;
+  const spots = Array.from({ length: bundle.map.width * bundle.map.height }, (_, i) => [i % bundle.map.width, Math.floor(i / bundle.map.width)] as [number, number]);
+  const action = spots.map(([x, y]) => ({ t: 'kindle' as const, fire: [x, y + 1] as [number, number], at: [x, y] as [number, number] }))
+    .find((a) => { p.at = a.at; return session.check(a) === undefined; })!;
+  session.pos = [...action.at];
+  expect(session.act(action).ok).toBe(true);
+  expect(session.busy).toBe(true);
+  expect(session.shown).toBe(session.state);
+  expect(session.shown.player.bag['core/log'] ?? 0).toBe(0);
+});
