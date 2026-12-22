@@ -57,7 +57,7 @@ export function notTaken(s: Still, f: Facts): string | undefined {
   const off = (m: number) => Math.min(Math.abs(m - minuteOf(s.hour)), 1440 - Math.abs(m - minuteOf(s.hour)));
   if (off(f.minute) > 6 || off(f.lit) > 6) return `the hour is minute ${Math.round(f.minute)} and the light minute ${Math.round(f.lit)}, not ${s.hour}`;
   if (s.sky === 'rain' ? !(f.rain > 0.9) : f.rain > 0.01) return `the rain is at ${f.rain}`;
-  if (s.light === 'never-lit' && f.lightings > 0) return 'her lantern was lit in this page (dark on open ground lights it: the town, a camp or a burning fire keeps it out)';
+  if (s.light === 'never-lit' && f.lightings > 0) return 'her lantern was lit in this page (dark on open ground lights it; the town, a camp or a burning fire one tile away keeps it out)';
   if (burns(s) !== f.light) return f.light ? 'her light burns' : 'her light does not burn';
   if (f.at[0] !== s.at[0] || f.at[1] !== s.at[1]) return `she stands at ${f.at.join(',')}`;
   return undefined;
