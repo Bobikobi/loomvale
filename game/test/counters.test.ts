@@ -1,3 +1,4 @@
+import { EventEmitter } from 'node:events';
 import { describe, expect, it } from 'vitest';
 import { COUNTS, FrameCounters, LAYER_COVER, ancestry, countersWanted, coverOf, resetCounts, summaryOf, type Counts, type LayerLike, type ViewLike } from '../src/counters';
 
@@ -7,14 +8,9 @@ const layer = (o: Partial<LayerLike> = {}): LayerLike => ({ visible: true, alpha
 
 /** A scene's three parts the counters read, as plain objects. */
 function fakeScene(view: ViewLike = VIEW) {
-  const handlers = new Map<string, ((...a: unknown[]) => void)[]>();
-  const events = {
-    on: (e: string, fn: (...a: unknown[]) => void) => void handlers.set(e, [...(handlers.get(e) ?? []), fn]),
-    off: (e: string, fn: (...a: unknown[]) => void) => void handlers.set(e, (handlers.get(e) ?? []).filter((f) => f !== fn)),
-    once: (e: string, fn: (...a: unknown[]) => void) => void handlers.set(e, [...(handlers.get(e) ?? []), fn]),
-    emit: (e: string, ...a: unknown[]) => (handlers.get(e) ?? []).forEach((f) => f(...a)),
-  };
-  return { events, children: { list: [] as unknown[] }, cameras: { main: { worldView: view } } };
+  const events = new EventEmitter<Record<string, [payload?: unknown]>>();
+  const list: unknown[] = [];
+  return { events, children: { list }, cameras: { main: { worldView: view } } };
 }
 
 const counts = (): Counts => ({ ...COUNTS, stat: { lights: { n: 0, sum: 0, max: 0 }, particles: { n: 0, sum: 0, max: 0 }, particlesInView: { n: 0, sum: 0, max: 0 }, layers: { n: 0, sum: 0, max: 0 }, cover: { n: 0, sum: 0, max: 0 }, self: { n: 0, sum: 0, max: 0 } } });

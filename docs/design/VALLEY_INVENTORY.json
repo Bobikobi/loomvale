@@ -1,9 +1,9 @@
 {
   "generated_by": "pnpm valley:inventory",
-  "summary": "772 rows (712 with art, 60 n/a): 1 16px, 306 rich, 302 drawn clip, 103 code-drawn, 0 missing",
+  "summary": "771 rows (711 with art, 60 n/a): 1 16px, 305 rich, 302 drawn clip, 103 code-drawn, 0 missing",
   "counts": {
     "16px": 1,
-    "rich": 306,
+    "rich": 305,
     "drawn clip": 302,
     "code-drawn": 103,
     "missing": 0,
@@ -116,7 +116,7 @@
     },
     "prop": {
       "16px": 0,
-      "rich": 59,
+      "rich": 58,
       "drawn clip": 3,
       "code-drawn": 0,
       "missing": 0,
@@ -6465,9 +6465,9 @@
       "where": "22,11",
       "state": "rich",
       "frames": null,
-      "note": "core/base-kit:props/lantern_post",
+      "note": "core/base-kit:props/lantern_post_stone_b",
       "source": "content/core/map.json",
-      "sheet": "content/kit/core/props/lantern_post.png"
+      "sheet": "content/kit/core/props/lantern_post_stone_b.png"
     },
     {
       "id": "core/arch-bowl-west",
@@ -6475,9 +6475,9 @@
       "where": "21,11",
       "state": "rich",
       "frames": null,
-      "note": "core/base-kit:props/lantern_post",
+      "note": "core/base-kit:props/lantern_post_stone",
       "source": "content/core/map.json",
-      "sheet": "content/kit/core/props/lantern_post.png"
+      "sheet": "content/kit/core/props/lantern_post_stone.png"
     },
     {
       "id": "core/arch-stone",
@@ -6565,9 +6565,9 @@
       "where": "29,14",
       "state": "rich",
       "frames": null,
-      "note": "note; core/base-kit:props/lantern_post",
+      "note": "note; core/base-kit:props/lantern_post_stone_c",
       "source": "content/core/map.json",
-      "sheet": "content/kit/core/props/lantern_post.png"
+      "sheet": "content/kit/core/props/lantern_post_stone_c.png"
     },
     {
       "id": "core/hollow-log",
@@ -7043,16 +7043,6 @@
       "id": "props/rock_mossy@2,22",
       "kind": "prop",
       "where": "2,22",
-      "state": "rich",
-      "frames": null,
-      "note": "core/base-kit:props/rock_mossy",
-      "source": "content/core/map.json",
-      "sheet": "content/kit/core/props/rock_mossy.png"
-    },
-    {
-      "id": "props/rock_mossy@23,17",
-      "kind": "prop",
-      "where": "23,17",
       "state": "rich",
       "frames": null,
       "note": "core/base-kit:props/rock_mossy",

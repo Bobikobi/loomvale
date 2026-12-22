@@ -8,7 +8,7 @@
  * "Height" is the rows the drawing covers on the screen, so a thing seen from above (a fire ring, a pit, a heap) counts the depth of its top as the picture draws it.
  * A drawn variant (`_b`, `_c`, `_d`) takes its base's row, and a node's further drawing (`sprite_more`) its first one's: the callers ask nodedrawing.ts `familyOf` for that name. Read by the cast step (cast-scale.ts), which turns each height into the sprite's density.
  */
-import { BODY_ART_PX, FIGURE_ART_H, KIT_ART_PX } from '../../../game/src/contact';
+import { BODY_ART_PX, FIGURE_ART_H, KIT_ART_PX, TOWN_PERSON_HANDLES } from '../../../game/src/contact';
 
 /** The figure's height in metres: the person every real height is measured against. */
 export const FIGURE_M = 1.75;
@@ -48,6 +48,7 @@ export const OBJECT_SIZES: Readonly<Record<string, ObjectSize>> = {
   'props/sapling': { m: 1.9, art: 55, source: "a sapling at a person's height" },
   // built and raised things
   'props/lantern_post': { m: 2.7, art: 78, pick: '2026-11-29', source: "a lane's lamp post; the owner's own cut" },
+  'props/lantern_post_stone': { m: 2.7, art: 78, source: "a stone pillar with its fire bowl, as tall as the lane's lamp post (DECISIONS 2026-10-23: about 1.6 characters)" },
   'props/sign': { m: 1.2, art: 32, pick: '2026-11-29', source: "a low signboard on a post; the owner's own cut, kept for a creator's slot sign (SIGN_SPRITE in world.ts)" },
   'props/sign_town': { m: 1.7, art: 48, source: 'the town sign at the entrance, post and arm, drawn as cut (1 sheet px = 1 art px; the same size it had before this table)' },
   'props/sign_town_board': { m: 0.6, art: 17, source: "the town sign's board on its two hooks, on the post's own frame (1 sheet px = 1 art px)" },
@@ -96,6 +97,27 @@ export const OBJECT_SIZES: Readonly<Record<string, ObjectSize>> = {
 
 /** A town person's height: picked on 07.12 at a kit factor of 3/4 (hub card people-town-0712b), carried by the kit's factor and the body's (`BODY_ART_PX`, 16.12) so the person keeps their size beside the figure. */
 const townPerson = (pickedAtThreeQuarters: number): number => (pickedAtThreeQuarters * KIT_ART_PX * BODY_ART_PX) / (3 / 4);
+
+/**
+ * The people who play sheets of their own (game/src/townsfolk.ts) stand at the height they were picked at, through ONE factor each: that height over the rows of their idle drawing
+ * (soles to crown, the standing frame of their idle front, measured on the packed sheets), so an arm raised in an action does not shrink them the way a height cut to the tallest drawing of its
+ * sheet would. Maru stands as the elder he replaces (46, through `townPerson`) and Pell as the trader (50); Wenna is 47 art px (the owner's pick of look C, DECISIONS 2026-12-20) and Ketil 50
+ * (the player's own height: no still of his to match, so open for the owner). Without a row here a sheet of the kit shows one sheet px as one art px, a 65 row person 65 art px tall, a quarter
+ * above the player (50). Each sheet's cell has the soles on its bottom row. The handles are contact.ts `TOWN_PERSON_HANDLES`.
+ */
+export const TOWN_PEOPLE: Readonly<Record<(typeof TOWN_PERSON_HANDLES)[number], { height: number; rows: number }>> = {
+  maru: { height: townPerson(46), rows: 65 },
+  wenna: { height: 47, rows: 65 },
+  ketil: { height: 50, rows: 65 },
+  pell: { height: townPerson(50), rows: 66 },
+};
+
+/** Art px a sheet px of a town person's own sheet stands at, or undefined for any other path. */
+export function townPersonFactor(path: string): number | undefined {
+  const who = /^chars\/([a-z]+)_/.exec(path)?.[1];
+  const row = who === undefined ? undefined : (TOWN_PEOPLE as Readonly<Record<string, { height: number; rows: number } | undefined>>)[who];
+  return row === undefined ? undefined : row.height / row.rows;
+}
 
 /**
  * The height in art pixels the opaque drawing of each hand-set object stands at, by its path in the kit; a path left out follows the kit's factor. The painting is not reduced, so these do not
