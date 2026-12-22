@@ -1,4 +1,6 @@
 // What a player reads when the valley's files do not come, and when a save cannot be written (public #1672).
+import { readFileSync } from 'node:fs';
+
 import type { Bundle } from '@game/kernel';
 import { afterEach, beforeAll, beforeEach, expect, test, vi } from 'vitest';
 import { loadBundle } from '../../tools/test/helpers/world';
@@ -71,4 +73,11 @@ test.each(['before', 'after'])('a save that fails %s the valley opens is told on
   if (when === 'before') ui.begin(session);
   session.save();
   expect(toast.mock.calls.filter(([text]) => text === UNSAVED)).toEqual([[UNSAVED, 'bad']]);
+});
+
+test('a tap goes through the loading strip to the title button under it, and the failed line takes its own', () => {
+  const css = readFileSync(new URL('../src/style.css', import.meta.url), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
+  // `#ui > *` turns taps on for every child of the page: only a rule that names #ui too can turn them off again
+  const strip = [...css.matchAll(/([^{}]+)\{([^{}]*)\}/g)].filter(([, sel, body]) => sel!.includes('.loading') && body!.includes('pointer-events'));
+  expect(strip.map(([, sel, body]) => [sel!.trim(), body!.trim()])).toEqual([['#ui > .loading.behind:not(.failed)', 'pointer-events: none;']]);
 });

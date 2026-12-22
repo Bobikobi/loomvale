@@ -112,6 +112,11 @@ body {
   pointer-events: none;
 }
 
+/* the loading strip lies over the title's lower buttons on a phone: a tap goes through it (once it says the load failed, its own button is pressed) */
+#ui > .loading.behind:not(.failed) {
+  pointer-events: none;
+}
+
 #ui > .touch .pad,
 #ui > .touch .tbtns,
 #ui > .dialog-layer .dialog {
@@ -246,7 +251,6 @@ body {
   background: none;
   font-size: 16px;
   z-index: 2;
-  pointer-events: none;
 }
 
 .loading.behind .loading-bar {
@@ -269,7 +273,6 @@ body {
   margin: 0 auto;
   padding: 4px 4px 4px 16px;
   background: var(--ink);
-  pointer-events: auto;
 }
 
 .loading.behind.failed .actions {
