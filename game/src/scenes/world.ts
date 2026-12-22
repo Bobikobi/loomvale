@@ -4855,9 +4855,9 @@ export class WorldScene extends Phaser.Scene {
       const x = inst.x * T + T / 2;
       const y = inst.y * T + T / 2;
       if (x < view.x - T || x > view.right + T || y < view.y - T || y > view.bottom + T) continue;
-      // the map's water tile may be sand in the painting: the fish and the float go to the painted water beside it, and show nowhere without any
-      const at = app.painted?.baseMode ? app.painted.fishAt(inst.x, inst.y) : { x, y };
-      if (at && (this.ready(s, id) || this.auto?.node === id)) spots.push({ id, at });
+      if (!this.ready(s, id) && this.auto?.node !== id) continue;
+      // the map's water tile may be sand in the painting: the fish and the float go to the painted water beside it; the tile's middle stands in while that water is unread
+      spots.push({ id, at: (app.painted?.baseMode ? app.painted.fishAt(inst.x, inst.y) : undefined) ?? { x, y } });
     }
     const node = this.auto?.kind === 'fish' ? placedAt(this.b, this.auto.node) : undefined;
     const toward = node && node.x * T + T / 2 < this.player.x ? -1 : 1;
