@@ -1,4 +1,4 @@
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { unzipSync } from 'node:zlib';
 
 import { describe, expect, test } from 'vitest';
@@ -203,8 +203,8 @@ describe('a ruin whose stone ends higher than its frontmost row does not cover a
     return n / (49 * 15);
   }
 
-  // the piece, a spot in front of its stone, one behind it
-  test.each([
+  // the piece, a spot in front of its stone, one behind it: read off today's pictures, so a repaint of one of these ruins reads its spots again. The pictures are fetched, not in git
+  test.skipIf(!existsSync(new URL(`../${LAND}/scene.json`, import.meta.url))).each([
     ['the low temple wall (tile 20,8): weeds hang below its stone', '66e2d0f99684', [1248, 524], [1248, 510]],
     ['the rubble by the long wall', '64f30154408a', [1684, 862], [1684, 846]],
     ['the slanting stones at the south road', '0dd395507a18', [1712, 1456], [1712, 1448]],
