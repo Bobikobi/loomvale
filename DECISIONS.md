@@ -7254,6 +7254,11 @@ Retry when: the owner picks another stone height. Model: sonnet. Branch fix/plac
 - **Not changed:** the flint and stone trowels (wave 5) and the garments (on hold) keep their pictures.
 - **Retry when:** a picture reads wrong in the live bag. Model: Sonnet 5.5 · Tree: none.
 
+## 2026-12-20 ✅ Maru and Pell play sheets of their own where they stand; the still stays until the pictures are packed (public #1523, step 1)
+- **Chosen:** `game/src/townsfolk.ts` (pure): idle from the front, a turn to the player who comes within 4 tiles (left sheet, mirrored for the right, back), an action when spoken to and every 14 to 30 s alone, 120 ms a frame. A person whose `idle_front` sheet is not in the kit keeps today's still, breath and blink; one that has it gets neither over its own sheet.
+- **Size:** one factor a person (`townPersonFactor`: the elder's 46 and Pell's 49 at the picked 3/4, over their idle rows 65 and 66), so a raised arm does not shrink them. Cell 128 x 128, soles on the bottom row; own ramps `maru-*`, `pell-*`.
+- **Why:** the townspeople do not walk yet; the walk with a mover by the day's hours is step 2, after this lands.
+- **Retry when:** a sheet's height reads wrong beside the elder's still at 1:1. Model: Sonnet 5.5 · Tree: none.
 ## 2026-12-20 ✅ A flame hurts on its own tile (campfire-alive d, G30 and G32)
 The owner approved exact-tile contact on 07.12 at 14:3x. A report settles time in the flame up to departure or embers; skipped time costs nothing, the camp ring stays safe from hunting hazards, and zero health follows G33. One report settles at most 5 s (`FLAME_GAP_MS`).
 **Rate (the owner, 21.12: "less than 20"):** a full bar in 15 s, the manager's value inside his bound (`fire.touch_full_ms` 15000); a 400 ms crossing takes about 2.7%. The first proposal was 20 s. Existing `hurt` feedback carries it. Tree: survival/camp_quick.
@@ -7412,8 +7417,13 @@ The route is the lane's `pack.py` (it runs `inkperson.sh`); `pnpm check` is unch
 - **Tried:** 14 slow-walk takes of the skeleton and the elf (front, back, left; Flow Omni 1.2 Flash, 5 s, from the approved idle cells), the prompt asking for "an easy pace, about four short quick steps a second", measured against MOTION_TARGETS_1220.md section A.
 - **Result:** cycles 1.12-2.0 s against 0.47-0.57 (about 3 times too long); head travel 0-0.04 H against 0.05-0.08. Every take's numbers are on its drafts line; stride was not measured. With the woman's sneaks (cycles 1.9-2.3 s) it is a pattern: Flow's gait is a calm walk whatever the pace words say.
 - **Why:** measured; the model's reason is a hypothesis.
-- **Sped (21.12, measured):** the six left-view takes sped by dropping frames to a 0.52 s cycle (NF21SKSLL1-3, NF21ELSLL1-3) keep about 4 steps a second, but the planted foot sweeps only 0.15-0.21 H a step where the slow walk at 2.46 H/s needs about 0.6 H: in the game the feet would skate about 70%; head travel 0.011-0.022 H. A code bob would lift the head only, so none is built and no trial sheets are cut.
-- **Retry when:** a prompt route or model draws a cycle under 0.8 s and a planted foot sweeping at least 0.5 H a step in a test take. Model: Sonnet 5.5. Link: drafts NF21SKSLL1 to NF21ELSLB3.
+- **Retry when:** a prompt route or model draws a cycle under 0.8 s in a test take. Model: Sonnet 5.5. Link: drafts NF21SKSLL1 to NF21ELSLB3.
+
+## 2026-12-21 ❌ A longer stride asked for in the walk prompt does not lengthen the drawn step (townsfolk lane, public #1523)
+Tried: take 2 of four walks, the prompt asking for feet half a body height apart at each step's widest point. Gate g median art px a pose, take 1 to 2: Maru 0.80 to 2.01, Corin 2.95 to 1.34, Wenna 1.61 to 1.21; all still FAIL step and spread.
+Sped (21.12): six left takes sped by dropping frames keep about 4 steps a second, but the planted foot sweeps 0.15-0.21 H a step where about 0.6 H is needed: the feet would skate about 70%.
+Cause is a hypothesis: the drawer adds poses where the foot creeps, it does not widen the stride.
+Retry when: a cycle under 0.8 s with a foot sweeping at least 0.5 H a step in a test take, or a pose reference fixes the stride, or the walk is cut at 6 to 8 poses by foot contact. Model: Sonnet 5.5.
 
 ## 2026-12-21 ✅ A body's night light: head cap 1.5, mean 0.5, and a person's lift by a twin that fades out in the pool; the owner picked C' (track #1204, #1618)
 - B: `high` 1.5, new `mean` 0.5 (CPU and GPU). By the lamp at 22:00 person over ground x1.30 -> 1.14, head over body 1.35 -> 1.25; noon 0 px.
@@ -7546,6 +7556,20 @@ The cottage room draws a writing desk and a wall map only where the character's 
 
 `home.bed` (optional boolean, left out: no bed) says a house has a bed the player may sleep in (the cellar Maru gives, DECISIONS 2026-12-21). Split from the sleep action's pull request because `schema/src/index.ts` is a shared file (AGENTS.md: its own small pull request first, the manager's ruling, as for `home.note`). Nothing reads the field yet and no content sets it; the kernel's `sleep` action and its tests land in the next pull request.
 **Retry when:** a home needs more than one bed or a bed that is not a cellar: then a list or a piece keyed by room, not more flags. Model: claude-sonnet-5-5. Link: this pull request.
+
+## 2026-12-22 ✅ An accepted change lands from a draft with a green light run; the batch runs the browser tests once for all (track #1661)
+
+**Why:** 115 of 175 queued jobs belonged to ready pull requests, and each change was played twice: alone, and in its batch.
+**Measured:** a ready change costs 20 jobs (62 machine minutes), a draft 10 (22). On batches #1710, #1724 and #1730 the rule saves 100 of the members' 290 jobs. Of 332 runs that ended green or red, 6 were red only in the browser: about one batch in ten.
+**Chosen:** the label `batch-ok` after the present head, ten members at most, a red batch split in halves (up to 40 jobs). Workflows, server, e2e, title and opening keep their own full run. The required check is met by the batch.
+**Not chosen:** dropping the browser tests from the batch.
+**Retry when:** more than one batch in five goes red. Model: claude-opus-5-6. Link: docs/team/PARALLEL.md.
+## 2026-12-22 ✅ The arch and the hill get three stone fire bowls from the drafts store; the kit's further oaks stay out
+
+- **Chosen:** three stone bowls for `lantern_post` at the arch and on the hill, the bowl the entry of 2026-10-23 waits for. Lantern pairs 3 -> 0.
+- **Colour, ink:** the pillars are warmed to the ruins by `town-fire/warm.py` H (look lead, 22.12). `outline: false` for the flame takes the bowls out of the ink check; `ink.ts` inked the stone.
+- **Taken out:** three more kit oaks through `sprite_more` (oak pairs within 11.5 tiles 54 -> 6, in one frame 33 -> 2). The manager, 22.12: painted oaks take their place in a pull request of their own, picked by tile. Kept at tag `attempt/2026-12-oak-second-drawings` and in the drafts store.
+- **Retry when:** the painted oaks are not taken. Model: claude-opus-5-6. Link: #1711.
 
 ## 2026-12-22 ✅ The night's pools are made at dusk, not by the lantern: a lamp, a window and a fire light the painted ground in every night (track #1204)
 

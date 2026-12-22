@@ -133,6 +133,7 @@ import { BITE_EYE, BITE_FRAMES, LAND_HOLD_MS, LEAP_COVERS_MS, TRAIL_MS, airborne
 import { FightOn, facingStep } from '../fight-on';
 import { blowOf, crouchHeld, lightest, sheetPoint, sinking, streakAlpha, streakRuns, strikeOf, windingUp } from '../fight-feel';
 import { hitstopMs } from '../feel';
+import { aliveWith, newMind, personOf, sheetPath, step as stepPerson, type Mind, type PersonSpec, type Sheets, type View } from '../townsfolk';
 import { WALK_PACE, walkerAt, type WalkPace } from '../townwalk';
 import { SensesFind, makeTextures as makeSensesTextures } from '../senses';
 import { huntingAt, questTargets } from '../targets';
@@ -378,6 +379,19 @@ interface Blink {
   spr: Phaser.GameObjects.Sprite;
   id: string;
   closed: boolean;
+}
+
+/** A town person with sheets of their own (townsfolk.ts): the sprite that shows them, what they are doing, and what is on screen now so a tick that changes nothing sets nothing. */
+interface Alive {
+  img: Standing;
+  cut: Phaser.GameObjects.Image | undefined;
+  spec: PersonSpec;
+  mind: Mind;
+  prefix: string;
+  /** the tile centre in px and the feet's y */
+  x: number;
+  y: number;
+  shown: { ref: string; frame: number; flip: boolean };
 }
 
 /** A standing figure's chest (feel.ts): its images (the fire's cut-out copy too), its id, its height in art px and the lift now showing. */
@@ -652,6 +666,10 @@ export class WorldScene extends Phaser.Scene {
   private litBy = new Map<string, string>();
   private tops = new Map<string, number>();
   private npcAt = new Map<string, string>();
+  /** the town's people who play sheets of their own (townsfolk.ts), and the scene time each was last spoken to */
+  private alive: Alive[] = [];
+  private spokenAt = new Map<string, number>();
+  private clockMs = 0;
   /** The images of the people standing in the world (not the keepers inside a shop): a painted land draws the figure's edge round each (painted.ts). */
   readonly people: Standing[] = [];
   /** the keepers who trade inside, by the door tile that leads to them */
@@ -2280,6 +2298,42 @@ export class WorldScene extends Phaser.Scene {
     }
   }
 
+  /** What the kit holds of one person's sheets (townsfolk.ts `Sheets`): a sheet counts when the bundle names it and the loader brought it in. */
+  private sheetsOf(spec: PersonSpec, prefix: string): Sheets {
+    const ref = (move: string, view: View) => `${prefix}${sheetPath(spec.person, move, view)}`;
+    return {
+      has: (move, view) => this.has(ref(move, view)),
+      frames: (move, view) => this.b.sprites[ref(move, view)]?.frames ?? 1,
+    };
+  }
+
+  /** One tick of the people who play their own sheets: decide, then change the picture only when it is another one. */
+  private livePeople(time: number): void {
+    const p = this.player;
+    for (const a of this.alive) {
+      stepPerson(a.spec, a.mind, {
+        now: time,
+        dx: (p.x - a.x) / T,
+        dy: (p.y - (a.y - T / 2)) / T,
+        spokenAt: this.spokenAt.get(a.mind.id),
+        motion: RICH.motion,
+        sheets: this.sheetsOf(a.spec, a.prefix),
+      });
+      const ref = `${a.prefix}${sheetPath(a.spec.person, a.mind.move, a.mind.view)}`;
+      const sh = a.shown;
+      if (ref === sh.ref && a.mind.frame === sh.frame && a.mind.flip === sh.flip) continue;
+      const spr = a.img as Phaser.GameObjects.Sprite;
+      if (ref !== sh.ref) retex(spr, ref, a.mind.frame);
+      else spr.setFrame(a.mind.frame);
+      spr.setFlipX(a.mind.flip);
+      if (a.cut) {
+        a.cut.setTexture(ref, a.mind.frame);
+        a.cut.setFlipX(a.mind.flip);
+      }
+      a.shown = { ref, frame: a.mind.frame, flip: a.mind.flip };
+    }
+  }
+
   /** The recording trial (`?debug&walker=<person>[&walkerat=x,y,len][&walkerdir=ns]`): one person from townwalk.ts walks a straight stretch out and back at their own pace. Not part of the game: no NPC, no route. */
   private buildWalker(): void {
     this.walker?.img.destroy();
@@ -2319,6 +2373,8 @@ export class WorldScene extends Phaser.Scene {
 
   private buildNpcs(): void {
     this.people.length = 0;
+    this.alive.length = 0;
+    this.spokenAt.clear(); // the clock starts again with the scene: an old word would read as a new one (review of #1573)
     this.doors = doorsOf(this.b, (id) => npcTile(this.b, id));
     for (const [id, npc] of Object.entries(this.b.npcs)) {
       const t = npcTile(this.b, id);
@@ -2332,8 +2388,14 @@ export class WorldScene extends Phaser.Scene {
       const cx = t[0] * T + T / 2;
       // a blink sheet (frame 0 = the plain sprite, frame 1 = eyes closed) replaces the image when it exists
       const blinkRef = `${npc.sprite}_blink`;
+      const spec = personOf(npc.sprite);
+      const prefix = npc.sprite.slice(0, npc.sprite.indexOf(':') + 1);
+      const own = spec !== undefined && aliveWith(this.sheetsOf(spec, prefix));
       let img: Standing;
-      if (RICH.motion && this.has(blinkRef) && (this.b.sprites[blinkRef]?.frames ?? 1) > 1) {
+      if (own) {
+        // a person with sheets of their own plays them: the still's breath and blink are not laid over a sheet that breathes and blinks itself
+        img = kitSprite(this, cx, bottom, `${prefix}${sheetPath(spec.person, 'idle', 'front')}`, 0);
+      } else if (RICH.motion && this.has(blinkRef) && (this.b.sprites[blinkRef]?.frames ?? 1) > 1) {
         const spr = kitSprite(this, cx, bottom, blinkRef, 0);
         this.blinks.push({ spr, id, closed: false });
         img = spr;
@@ -2346,7 +2408,8 @@ export class WorldScene extends Phaser.Scene {
       if (cut && fire?.id !== undefined) this.fireSide.push({ img, cut, fire: fire.id });
       // a breath so people read as alive: the chest lifts one art px for half a period (feel.ts), and not at all under reduced motion
       const drawn = (unitOf(npc.sprite)?.h ?? 24) * fitOf(npc.sprite);
-      if (RICH.motion) this.breathers.push({ imgs: cut ? [img, cut] : [img], id, height: drawn * (ART_PX / T), dh: 0 });
+      if (own) this.alive.push({ img, cut, spec, mind: newMind(id, this.time.now), prefix, x: cx, y: bottom, shown: { ref: img.texture.key, frame: 0, flip: false } });
+      else if (RICH.motion) this.breathers.push({ imgs: cut ? [img, cut] : [img], id, height: drawn * (ART_PX / T), dh: 0 });
       this.npcAt.set(key(t[0], t[1]), id);
       this.people.push(img);
       this.tops.set(key(t[0], t[1]), drawn);
@@ -3951,6 +4014,8 @@ export class WorldScene extends Phaser.Scene {
       c.frame = (c.frame + 1) % frames;
       c.spr.setFrame(c.frame);
     }
+    this.clockMs = time;
+    this.livePeople(time);
     for (const b of this.blinks) {
       const closed = blinking(RICH.motion, b.id, time);
       if (closed !== b.closed) {
@@ -7116,7 +7181,7 @@ export class WorldScene extends Phaser.Scene {
       return { label: `Enter ${shop?.title ?? 'the shop'}`, run: () => this.enter(door), tile };
     }
     const npc = this.npcAt.get(k);
-    if (npc) return { label: `Talk to ${b.npcs[npc]?.name ?? npc}`, run: () => app.ui.talk(npc), tile };
+    if (npc) return { label: `Talk to ${b.npcs[npc]?.name ?? npc}`, run: () => { this.spokenAt.set(npc, this.clockMs); app.ui.talk(npc); }, tile };
     const nodeId = this.nodeAt.get(k);
     if (nodeId) {
       const inst = placedAt(b, nodeId)!;
