@@ -68,6 +68,10 @@ export function appearPictures(slots: Iterable<{ id: string; def: { sprite: stri
   return out;
 }
 
+/** Which way a picture's light falls, as the lists above have it; undefined for one they do not name. */
+export const litSide = (name: string): 'left' | 'right' | 'none' | undefined =>
+  LIT_LEFT.includes(name) ? 'left' : LIT_RIGHT.includes(name) ? 'right' : MIRRORED.includes(name) ? 'none' : undefined;
+
 /** Whether the thing of this name on this tile is drawn mirrored, fixed by the tile: the same for every player and every reload. Only the drawing changes. */
 export function mirroredAt(name: string, x: number, y: number): boolean {
   if (LIT_LEFT.includes(name)) return false;
