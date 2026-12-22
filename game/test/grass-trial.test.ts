@@ -1,0 +1,143 @@
+import { afterEach, describe, expect, it } from 'vitest';
+import { DEEP_H, DEEP_PLACES, WAVE, WAVE_OWN, WAVE_REST, deepAt, grassTrialOf, setDeep, waveRows } from '../src/grass-trial';
+import { GUST_WAVES } from '../src/look';
+import { CELL, TALL_H, atlasLayout, chunkThreads, seedAt, shapes, softShape, threadEdge, topH, type Thread } from '../src/painted-threads-core';
+
+afterEach(() => setDeep('off'));
+
+const field = { meadow: () => true, bare: () => false, colour: (): Pick<Thread, 'mean' | 'span'> => ({ mean: [90, 120, 40], span: [20, 20, 10] }) };
+
+describe('the deep grass and the wave are off unless the address asks', () => {
+  it('reads the address, and nothing else turns them on', () => {
+    expect(grassTrialOf('')).toEqual({ deep: 'off' });
+    expect(grassTrialOf('?deepgrass=0&grasswave=0&grasstone=0.1')).toEqual({ deep: 'off' });
+    expect(grassTrialOf('?deepgrass=1&grasswave=1')).toEqual({ deep: 'places', wave: { rest: 0, tone: 0 } });
+    expect(grassTrialOf('?deepgrass=all&grasswave=rest&grasstone=0.06')).toEqual({ deep: 'all', wave: { rest: WAVE_REST, tone: 0.06 } });
+    expect(grassTrialOf('?grasswave=1&grasstone=nonsense').wave?.tone).toBe(0);
+  });
+
+  it('off, no blade is taller than the tall grass and no place is deep', () => {
+    expect(topH()).toBe(TALL_H[1]);
+    expect(DEEP_PLACES.some((p) => deepAt(p.x, p.y))).toBe(false);
+  });
+});
+
+describe('the deep patches', () => {
+  it('grow the same blades at the same feet, only higher, and leave every blade outside them as it was', () => {
+    const p = DEEP_PLACES[1]!;
+    const cells: [number, number][] = [];
+    for (let cy = Math.floor((p.y - 90) / CELL.h); cy < (p.y + 90) / CELL.h; cy++) for (let cx = Math.floor((p.x - 130) / CELL.w); cx < (p.x + 130) / CELL.w; cx++) cells.push([cx, cy]);
+    const before = cells.map(([cx, cy]) => seedAt(cx, cy));
+    setDeep('places');
+    let inside = 0;
+    cells.forEach(([cx, cy], k) => {
+      const now = seedAt(cx, cy);
+      const was = before[k];
+      expect(now && [now.x, now.y]).toEqual(was && [was.x, was.y]);
+      if (!now) return;
+      if (deepAt(now.x, now.y)) {
+        inside++;
+        expect(DEEP_H).toContain(now.h);
+      } else expect(now).toEqual(was);
+    });
+    expect(inside).toBeGreaterThan(300);
+  });
+
+  it('add their shapes at the end of the list, so a shape of today keeps its number and its picture', () => {
+    const today = shapes().list;
+    const sheet = atlasLayout(1024);
+    setDeep('places');
+    const now = shapes().list;
+    const deep = atlasLayout(1024);
+    expect(now.slice(0, today.length)).toEqual(today);
+    expect(now.length).toBeGreaterThan(today.length);
+    console.info(`the blade sheet: ${today.length} shapes, ${sheet.w} x ${sheet.h} px; with the deep blades ${now.length} shapes, ${deep.w} x ${deep.h} px`);
+    for (const h of DEEP_H) for (let bend = -5; bend <= 5; bend += 0.5) for (const base of [0.7, 1.6, 2.4]) expect(now[softShape(h, bend, base, 'body')]!.dx.length).toBe(h);
+  });
+
+  it('hide 12 to 14 px of a figure in the middle of a patch, and never up to the knee', () => {
+    setDeep('all');
+    const threads = [0, 1].flatMap((i) => [0, 1].flatMap((j) => chunkThreads(i, j, field)));
+    const hides: number[] = [];
+    for (let ax = 40; ax < 210; ax += 9) {
+      for (let ay = 40; ay < 150; ay += 11) {
+        const e = threadEdge(threads, { ax, ay, hw: 6 })!;
+        for (const tip of e.tips) if (Number.isFinite(tip)) hides.push(ay - tip);
+      }
+    }
+    hides.sort((a, b) => a - b);
+    const mean = hides.reduce((a, b) => a + b, 0) / hides.length;
+    console.info(`deep grass hides ${mean.toFixed(1)} px on average, 5% ${hides[Math.floor(hides.length * 0.05)]!.toFixed(1)}, 95% ${hides[Math.floor(hides.length * 0.95)]!.toFixed(1)}, most ${hides.at(-1)!.toFixed(1)}`);
+    expect(mean).toBeGreaterThan(11);
+    expect(mean).toBeLessThan(14);
+    expect(hides.at(-1)!).toBeLessThan(18);
+  });
+});
+
+/** The shader's sum of rows (VERT_LEAN) for a blade at (x, y) with its own number, in lean steps; then how well the meadow's lean, averaged over patches of 8 px as the clip was read, is one plane wave. */
+function steps(rows: readonly (readonly [number, number, number])[], speed: number, way: { x: number; y: number }, lag: number, sway: number, x: number, y: number, own: number, t: number): number {
+  const u = (x * way.x + y * way.y) / speed;
+  const g = rows.reduce((a, [amp, period, phase]) => a + amp * Math.sin((2 * Math.PI * (t - u - own * lag)) / period + phase), 0);
+  return Math.floor(Math.max(-2, Math.min(2, 2 * (0.3 + 0.62 * g + sway * Math.sin((2.1 + own) * t + own * 6.283)))) + 0.5);
+}
+
+function planeFit(of: (x: number, y: number, own: number, t: number) => number, period: number): number {
+  const N = 60;
+  const own = (k: number): number => { const v = Math.sin(k * 12.9898) * 43758.5453; return v - Math.floor(v); };
+  const phases: { x: number; y: number; re: number; im: number }[] = [];
+  for (let y = 0; y < 200; y += 10) {
+    for (let x = 0; x < 400; x += 10) {
+      let re = 0;
+      let im = 0;
+      for (let s = 0; s < N; s++) {
+        const t = (s / N) * period * 2;
+        let lean = 0;
+        for (let k = 0; k < 6; k++) lean += of(x + (k % 3) * 3, y + (k >> 1) * 3, own(x * 7 + y * 131 + k + 1), t);
+        re += lean * Math.cos((2 * Math.PI * t) / period);
+        im += lean * Math.sin((2 * Math.PI * t) / period);
+      }
+      const size = Math.hypot(re, im) || 1;
+      phases.push({ x, y, re: re / size, im: im / size });
+    }
+  }
+  let best = 0;
+  for (let kx = -40; kx <= 40; kx++) {
+    for (let ky = -40; ky <= 40; ky += 2) {
+      let re = 0;
+      let im = 0;
+      for (const p of phases) {
+        const a = (kx * p.x + ky * p.y) / 1000;
+        re += p.re * Math.cos(a) + p.im * Math.sin(a);
+        im += p.im * Math.cos(a) - p.re * Math.sin(a);
+      }
+      best = Math.max(best, Math.hypot(re, im) / phases.length);
+    }
+  }
+  return best;
+}
+
+describe('the wave of wind', () => {
+  const speed = WAVE.length / WAVE.period;
+
+  it('goes over the meadow as one wave, and still leaves each blade some of its own', () => {
+    const fit = planeFit((x, y, own, t) => steps(waveRows(0), speed, WAVE, WAVE_OWN.lag, WAVE_OWN.sway, x, y, own, t), WAVE.period);
+    console.info(`the wave's lean fits one plane wave by ${fit.toFixed(2)} (1 = all of it)`);
+    expect(fit).toBeGreaterThan(0.8);
+    const beside = Array.from({ length: 40 }, (_, k) => steps(waveRows(0), speed, WAVE, WAVE_OWN.lag, WAVE_OWN.sway, 100, 100, k / 40, 1.3));
+    expect(new Set(beside).size).toBeGreaterThan(1);
+  });
+
+  it('with a rest, dies away to nothing between two gusts and comes back every WAVE_REST seconds, wherever it is read', () => {
+    const rows = waveRows(WAVE_REST);
+    const g = (t: number): number => rows.reduce((a, [amp, period, phase]) => a + amp * Math.sin((2 * Math.PI * t) / period + phase), 0);
+    const most = (from: number, to: number): number => Math.max(...Array.from({ length: 200 }, (_, k) => Math.abs(g(from + ((to - from) * k) / 199))));
+    expect(most(-1.1, 1.1)).toBeGreaterThan(WAVE.amp * 0.8);
+    expect(most(WAVE_REST / 2 - 0.6, WAVE_REST / 2 + 0.6)).toBeLessThan(WAVE.amp * 0.08);
+    expect(most(WAVE_REST - 1.1, WAVE_REST + 1.1)).toBeGreaterThan(WAVE.amp * 0.8);
+  });
+
+  it('keeps to the three rows the shader sums', () => {
+    expect(waveRows(0)).toHaveLength(GUST_WAVES.length);
+    expect(waveRows(WAVE_REST)).toHaveLength(GUST_WAVES.length);
+  });
+});

@@ -35,6 +35,7 @@ import { FOG_FLAT_LEVER, FootRows, ROWS_LEVER, WATER_STALE_LEVER, flatFog, groun
 import type { CasterCover } from './pool-casters';
 import { dryTiles, openWater } from './painted-wild';
 import { PaintedBlades, readBlades, type BladesLoad } from './painted-blades';
+import { deepNow, grassTrialOf, setDeep, type GrassTrial } from './grass-trial';
 import { PaintedThreads } from './painted-threads';
 import { ShadeCopies, bladeShade, maskRows } from './painted-blades-core';
 import type { CoverBakeAsk, CoverBaked, CoverMasksAsk, ShadeAsk, ShadeRead } from './shade-worker';
@@ -1307,6 +1308,8 @@ export class PaintedMount {
 
   /** the land's blades (painted-blades.ts: the plate's own leaf sprouts as tall clumps and short tufts over the meadow), read beside the scene; absent for a land that has none or with `?noblades` */
   private bladesLoad?: BladesLoad;
+  /** the wave of wind one can see over the meadow (grass-trial.ts, a trial): absent unless the address asks */
+  grassWave?: GrassTrial['wave'];
   private blades?: PaintedBlades;
   /** the meadow masks of the streamed units, read by the CPU (scene px of each unit's corner, size, and the mask's px per scene px) */
   private meadowUnits: { x: number; y: number; w: number; h: number; k: number; W: number; d: Uint8ClampedArray }[] = [];
@@ -1442,7 +1445,7 @@ export class PaintedMount {
       this.bakeHer = this.herPlace();
       this.bakeWorker.postMessage({
         unit: key, x: unit.x, y: unit.y, w: unit.w, h: unit.h, her: this.bakeHer, units,
-        plants: this.plantList, flowers: this.bladesLoad!.data.keep ?? [],
+        plants: this.plantList, flowers: this.bladesLoad!.data.keep ?? [], deep: deepNow(),
       } satisfies GrassGroundAsk);
       if (!this.bakeWatch) this.bakeSilence.word(performance.now());
       this.bakeEnded(undefined);
@@ -1517,6 +1520,7 @@ export class PaintedMount {
       shade: (sx, sy) => this.bladeShadeOf(sx, sy),
       shadeVersion: () => (this.shadeReader ? this.shadeArrived : this.shadeCopied),
       wind: () => this.wind,
+      wave: this.grassWave,
       people: () => this.world.people ?? [],
       mask: (frame) => this.blades?.maskOf(frame) ?? null,
     });
@@ -6792,6 +6796,10 @@ export async function mountPainted(raw: Bundle, search: string): Promise<Painted
   mount.setEmitters(await pieces, await emitters, await openings);
   mount.setStand(await stand);
   mount.setWalls(await walls);
+  // a blade's height is asked from here on: the trial's patches are set before the first one is made
+  const trial = grassTrialOf(search);
+  setDeep(trial.deep);
+  mount.grassWave = trial.wave;
   mount.setBlades(await blades);
   mount.setWoods(await woods);
   if (tiles && !q.has('late')) mount.early.want(earlyUnits(mount, tiles, base));

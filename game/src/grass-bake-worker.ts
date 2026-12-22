@@ -5,6 +5,7 @@
  *
  * One queue for every unit asked: the chunks nearest her go first, whichever unit they are of, and are sent a few at a time; a unit's shade comes last, from the marks of all its chunks.
  */
+import { setDeep, type Deep } from './grass-trial';
 import { CHUNK } from './painted-threads-core';
 import { FIELD_MARGIN, chunkAway, chunkGrass, flowerTest, groundShade, packChunk, plantsOf, shadeReads, type Flowers, type Mark, type PackedChunk, type PaintedPlant } from './painted-grass-edge';
 
@@ -27,6 +28,8 @@ export interface GrassGroundAsk extends Pick<GrassUnit, 'x' | 'y' | 'w' | 'h'> {
   units: readonly GrassUnit[];
   plants: readonly PaintedPlant[];
   flowers: Flowers;
+  /** where deep grass grows (a trial, `off` by default) */
+  deep: Deep;
 }
 
 /** She walked while a bake was out. */
@@ -212,6 +215,7 @@ self.onmessage = (e: MessageEvent<GrassGroundAsk | GrassHer>): void => {
   her = e.data.her;
   if (!('unit' in e.data)) return;
   const ask = e.data;
+  setDeep(ask.deep);
   const area = shadeReads(ask.x, ask.y, ask.w, ask.h);
   const todo: Job['todo'] = [];
   for (let j = area.j[0]; j <= area.j[1]; j++) for (let i = area.i[0]; i <= area.i[1]; i++) todo.push([i, j]);

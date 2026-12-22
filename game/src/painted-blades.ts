@@ -7,6 +7,7 @@
  */
 import * as Phaser from 'phaser';
 import { app } from './app';
+import { deepAt } from './grass-trial';
 import type { CasterCover } from './pool-casters';
 
 import { offTheGround } from './idle-air';
@@ -160,9 +161,12 @@ const STANDS_KIND = new Set(['bush', 'oak', 'pine', 'rock', 'snag']);
 const STANDS_KIT = /^core\/base-kit:props\/(sign|sign_hanging|sign_town|standing_stone|broken_statue|lantern_post|dead_tree)$/;
 export const PROP_SHARE = 0.4;
 
+/** Whether tall grass grows at a scene px: a tall patch of the field, or a deep one (a trial). */
+const isTall = (ax: number, ay: number): boolean => deepAt(ax, ay) || fieldAt(ax + ORIGIN, ay + ORIGIN) >= NE;
+
 /** The grass's own height at a scene px: the tall clump's where the field is tall, the tuft's elsewhere. */
 function grassHeightAt(ax: number, ay: number): number {
-  return fieldAt(ax + ORIGIN, ay + ORIGIN) >= NE ? GRASS_H.tall : GRASS_H.short;
+  return isTall(ax, ay) ? GRASS_H.tall : GRASS_H.short;
 }
 
 /** What is placed on the ground: the kit's props and items and the plate's own objects and trees. A blade never covers one above its foot band (painted-blades-core.ts `occluderOf`). */
@@ -1027,7 +1031,7 @@ export class PaintedBlades {
   /** The field's value under the walker now (tall grass or short), for the bars and the stealth rule. */
   tallUnderFoot(): boolean {
     const f = this.fig;
-    return !!f && fieldAt(f.ax + ORIGIN, f.ay + ORIGIN) >= NE;
+    return !!f && isTall(f.ax, f.ay);
   }
 
   /** Blades alive and the ones kept off, for a measure. */

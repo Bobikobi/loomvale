@@ -5,6 +5,7 @@
  * shader's, so a swaying meadow costs the CPU nothing. One atlas of thread shapes is drawn once at load.
  */
 import Phaser from 'phaser';
+import { WAVE, WAVE_OWN, waveRows, type GrassTrial } from './grass-trial';
 import { GUST_WAVES } from './look';
 import { TILE_PX, type Wind } from './wind';
 import { FOOT_BAND, restFrame } from './painted-blades-core';
@@ -17,7 +18,7 @@ import {
   LIES,
   SLOT,
   STANDING,
-  TALL_H,
+  topH,
   Trail,
   atlasLayout,
   atlasPixels,
@@ -70,8 +71,6 @@ const SCAN_MS = 0.4;
 const SCAN_STRIDE = 16;
 /** a layer's member, in 32-bit words (Phaser's layout: eight animated values of four, four tints, origin, tint mode, birth, scroll) */
 const WORDS = 42;
-/** the tallest thread of all: how far above its foot's chunk a thread can reach */
-const TOP = TALL_H[1];
 
 export interface ThreadsHost {
   /** whether grass grows at an art px */
@@ -89,6 +88,8 @@ export interface ThreadsHost {
   /** moves when the shadows were drawn again */
   shadeVersion(): number;
   wind(): Wind;
+  /** the wave one can see (a trial, absent by default) */
+  wave?: GrassTrial['wave'];
   /** the other people of the land */
   people(): readonly Phaser.GameObjects.GameObject[];
   /** a frame's alpha as a mask */
@@ -295,6 +296,14 @@ const VERT_LEAN = `float frame = animate(inFrame);
   frame += floor(clamp(2.0 * signal + push, -2.0, 2.0) + 0.5);
 }`;
 
+/** The trial's wave in the same three rows: the blade's own sway and the tone's share come from outside, and the tone moves with the front. The shader is today's own, word for word, without it. */
+const waved = (lean: string): string =>
+  lean
+    .replace('float frame = animate(inFrame);', 'float frame = animate(inFrame);\nfloat front = 0.0;')
+    .replace('+ 0.2 * sin(', '+ uOwnWave.x * sin(')
+    .replace('  float push = 0.0;', '  front = g * uWind.x;\n  float push = 0.0;');
+const VERT_TINT = 'outTint = mix(vec4(1.0, 1.0, 1.0, tint.a), tint, tintBlend);';
+
 const VERT_CUT = `gl_Position = uProjectionMatrix * vec4(position.xy, 1.0, 1.0);
 {
   vec2 root = vec2(positionX, positionY);
@@ -338,7 +347,7 @@ const sameLook = (l: Look, a: Phaser.GameObjects.Sprite, logs: number): boolean 
 
 /** Whether any thread of a patch can show in a view given in art px. */
 const inView = (i: number, j: number, vx: number, vy: number, vw: number, vh: number): boolean =>
-  (i + 1) * CHUNK.w > vx && i * CHUNK.w < vx + vw && (j + 1) * CHUNK.h + TOP > vy && j * CHUNK.h - TOP < vy + vh;
+  (i + 1) * CHUNK.w > vx && i * CHUNK.w < vx + vw && (j + 1) * CHUNK.h + topH() > vy && j * CHUNK.h - topH() < vy + vh;
 
 export class PaintedThreads {
   private world?: World;
@@ -396,6 +405,9 @@ export class PaintedThreads {
   private readonly waves = new Float32Array(12);
   private readonly own = new Float32Array(3);
   private readonly windNow = new Float32Array(2);
+  /** the trial's wave: its rows, and each blade's own sway and the tone's share */
+  private readonly rows: readonly (readonly [number, number, number])[];
+  private readonly ownWave = new Float32Array(2);
   private readonly land = new Float32Array(3);
   private readonly reach: Float32Array;
   /** this layer's own CPU time, ms (a rig reads it): `frame` is the frame now being made (the step, the feet's cuts and the draws), the rest sum the finished frames */
@@ -403,6 +415,8 @@ export class PaintedThreads {
 
   constructor(private readonly art: number, private readonly host: ThreadsHost) {
     this.reach = new Float32Array([BEND.rx / art, BEND.ry / art]);
+    this.rows = host.wave ? waveRows(host.wave.rest) : GUST_WAVES;
+    if (host.wave) this.ownWave.set([WAVE_OWN.sway, host.wave.tone]);
   }
 
   /** (x, y) is the land's origin in world px. */
@@ -456,7 +470,7 @@ export class PaintedThreads {
     let alpha: Uint8Array | undefined;
     let hash = 0;
     for (const c of this.slots) {
-      if (!c || (c.i + 1) * CHUNK.w + HALF < x0 || c.i * CHUNK.w - HALF > x0 + w || (c.j + 1) * CHUNK.h < y0 || c.j * CHUNK.h - TOP > y0 + h) continue;
+      if (!c || (c.i + 1) * CHUNK.w + HALF < x0 || c.i * CHUNK.w - HALF > x0 + w || (c.j + 1) * CHUNK.h < y0 || c.j * CHUNK.h - topH() > y0 + h) continue;
       for (const { t, lb } of c.front) {
         if (lb < from - 1e-4 || t.x + HALF < x0 || t.x - HALF >= x0 + w || t.y < y0 || t.y - t.h >= y0 + h) continue;
         for (const p of shapes().list[t.shape]!.px) {
@@ -498,8 +512,10 @@ export class PaintedThreads {
       if (!vs.includes(from)) throw new Error(`threads: the layer's shader has no ${from}`);
       vs = vs.replace(from, to);
     };
-    swap('void main ()', VERT_HEAD);
-    swap('float frame = animate(inFrame);', VERT_LEAN);
+    const wave = this.host.wave;
+    swap('void main ()', wave ? `uniform vec2 uOwnWave;\n${VERT_HEAD}` : VERT_HEAD);
+    swap('float frame = animate(inFrame);', wave ? waved(VERT_LEAN) : VERT_LEAN);
+    if (wave) swap(VERT_TINT, `${VERT_TINT}\n    outTint.rgb *= 1.0 + uOwnWave.y * front;`);
     swap('gl_Position = uProjectionMatrix * vec4(position.xy, 1.0, 1.0);', VERT_CUT);
     node.programManager.setBaseShader('SpriteGPULayerThreads', vs, base.fragmentShader);
     const setup = node.setupUniforms;
@@ -515,6 +531,7 @@ export class PaintedThreads {
       p.setUniform('uOwn', this.own);
       p.setUniform('uLand', this.land);
       p.setUniform('uWind', this.windNow);
+      if (wave) p.setUniform('uOwnWave', this.ownWave);
     };
     this.lean(layer, out);
     // own CPU time: what others have batched is flushed first, untimed, then this layer's draw is clocked
@@ -695,7 +712,7 @@ export class PaintedThreads {
       else hi = mid;
     }
     const out: number[] = [];
-    for (let k = lo; k < threads.length && threads[k]!.y - TOP < s.y + s.h; k++) {
+    for (let k = lo; k < threads.length && threads[k]!.y - topH() < s.y + s.h; k++) {
       const t = threads[k]!;
       const [l, r] = spanOf(t.shape);
       if (t.x + r > s.x && t.x + l < s.x + s.w && t.y - t.h < s.y + s.h && s.hits(t.x + l, t.y - t.h + 1, t.x + r, t.y + 1)) out.push(k);
@@ -708,8 +725,8 @@ export class PaintedThreads {
     this.covers.clear();
     const cleared = this.clear(chunk);
     const x0 = chunk.i * CHUNK.w - HALF;
-    const y0 = chunk.j * CHUNK.h - TOP;
-    const near = this.statics.filter((s) => s.x < x0 + CHUNK.w + 2 * HALF && s.x + s.w > x0 && s.y < y0 + CHUNK.h + TOP && s.y + s.h > y0);
+    const y0 = chunk.j * CHUNK.h - topH();
+    const near = this.statics.filter((s) => s.x < x0 + CHUNK.w + 2 * HALF && s.x + s.w > x0 && s.y < y0 + CHUNK.h + topH() && s.y + s.h > y0);
     const ids = near.map((s) => s.id).join(';');
     if (ids === chunk.near) {
       if (cleared) this.fronts(chunk);
@@ -743,8 +760,8 @@ export class PaintedThreads {
   /** The threads that stand over a lying thing, which are not drawn; says whether that set changed. */
   private clear(chunk: Chunk): boolean {
     const x0 = chunk.i * CHUNK.w - HALF;
-    const y0 = chunk.j * CHUNK.h - TOP;
-    const near = this.lies.filter((s) => s.x < x0 + CHUNK.w + 2 * HALF && s.x + s.w > x0 && s.y < y0 + CHUNK.h + TOP && s.y + s.h > y0);
+    const y0 = chunk.j * CHUNK.h - topH();
+    const near = this.lies.filter((s) => s.x < x0 + CHUNK.w + 2 * HALF && s.x + s.w > x0 && s.y < y0 + CHUNK.h + topH() && s.y + s.h > y0);
     const ids = near.map((s) => s.id).join(';');
     if (ids === chunk.low) return false;
     chunk.low = ids;
@@ -1011,7 +1028,7 @@ export class PaintedThreads {
   private catchUp(frame: ThreadFrame): boolean {
     const { vx, vy, vw, vh } = this.view();
     let made = false;
-    for (let j = Math.floor((vy - TOP) / CHUNK.h); j <= Math.floor((vy + vh + TOP) / CHUNK.h); j++) {
+    for (let j = Math.floor((vy - topH()) / CHUNK.h); j <= Math.floor((vy + vh + topH()) / CHUNK.h); j++) {
       for (let i = Math.floor(vx / CHUNK.w); i <= Math.floor((vx + vw) / CHUNK.w); i++) {
         if (!inView(i, j, vx, vy, vw, vh) || this.slots[this.slotOf(i, j)]?.key === `${i},${j}`) continue;
         if (this.need(i, j, frame.flowers)) made = true;
@@ -1176,12 +1193,16 @@ export class PaintedThreads {
     const t = frame.time / 1000;
     const w = this.host.wind();
     const on = w.k !== 0 && w.speed > 0;
-    GUST_WAVES.forEach(([amp, period, phase], i) => {
+    const wave = this.host.wave;
+    const speed = wave ? WAVE.length / WAVE.period : w.speed * TILE_PX;
+    const way = wave ? WAVE : w;
+    // each thread takes the front up to 0.35 s later than its place says, so no two neighbours move as one
+    const late = wave ? WAVE_OWN.lag : 0.35;
+    this.rows.forEach(([amp, period, phase], i) => {
       const per = (2 * Math.PI) / period;
-      const px = on ? per / (w.speed * TILE_PX) : 0;
-      this.waves.set([amp, ((t / period) % 1) * 2 * Math.PI + phase, px * w.x, px * w.y], i * 4);
-      // each thread takes the front up to 0.35 s later than its place says, so no two neighbours move as one
-      this.own[i] = per * 0.35;
+      const px = on ? per / speed : 0;
+      this.waves.set([amp, ((t / period) % 1) * 2 * Math.PI + phase, px * way.x, px * way.y], i * 4);
+      this.own[i] = per * late;
     });
     this.windNow.set([on ? w.k : 0, t % 3600]);
     this.bend.fill(0);

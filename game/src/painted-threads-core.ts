@@ -3,6 +3,7 @@
  * blade, wide at the foot and one art px at the tip, 4 to 14 px tall, in the mean colour of the painting's ground under its foot. Every thread is fixed in the world: it is made from its cell alone, so any part of the meadow can be
  * made on its own and always comes out the same. Units are art px from the picture's corner unless a name says world.
  */
+import { DEEP_H, DEEP_HIDE, deepAt, deepNow } from './grass-trial';
 import { NE, ORIGIN, fieldAt, hash, tooth, vnoise } from './painted-blades-core';
 
 /** members to a chunk's slot: more than any chunk of the field grows (the test walks the land) */
@@ -130,7 +131,18 @@ export function bladePx(h: number, bend: number, base = baseOf(h)): Px[] {
   return out;
 }
 
-let made: { list: Shape[]; of: Map<number, number> } | undefined;
+/** the tallest blade there is now, px */
+export const topH = (): number => (deepNow() === 'off' ? TALL_H[1] : DEEP_H[DEEP_H.length - 1]!);
+
+/** The height of the blade a cell grows at a place: the field's tall patches, the short grass outside them, or a deep patch (a trial, off by default). */
+export function heightAt(x: number, y: number, cx: number, cy: number): number {
+  const lot = hash(cx, cy, 103);
+  if (deepAt(x, y)) return DEEP_H[Math.floor(lot * DEEP_H.length)]!;
+  const [lo, hi] = fieldAt(x + ORIGIN, y + ORIGIN) >= NE ? TALL_H : SHORT_H;
+  return Math.round(lo + lot * (hi - lo));
+}
+
+let made: { list: Shape[]; of: Map<number, number>; top: number } | undefined;
 /** the shortest a sprout stands, px */
 export const SPROUT_LOW = 2;
 /** the widths a foot comes in: a whole blade's two, its two at the painted line, and the sprouts' (`Kind`) */
@@ -161,7 +173,8 @@ function softPx(h: number, bend: number, base: number, kind: Kind): Px[] {
 
 /** Every shape a thread can take (each distinct one once) and the table from what it is to its place in the list. */
 export function shapes(): { list: Shape[]; of: Map<number, number> } {
-  if (made) return made;
+  const top = topH();
+  if (made?.top === top) return made;
   const list: Shape[] = [];
   const of = new Map<number, number>();
   const seen = new Map<string, number>();
@@ -191,14 +204,17 @@ export function shapes(): { list: Shape[]; of: Map<number, number> } {
     }
     if (h <= SPROUT_HIGH) for (const base of SPROUT_BASES) steps(Math.min(BEND_MOST, softBend(h)), (step) => add(h, step, true, base, 'sprout'));
   }
-  made = { list, of };
+  // the deep blades come last, so every other shape keeps its place in the list: whole soft blades only, at the few heights they stand
+  if (top > TALL_H[1]) for (const h of DEEP_H) if (h > TALL_H[1]) steps(softBend(h), (step) => add(h, step, true, BASES.indexOf(baseOf(h)), 'body'));
+  made = { list, of, top };
   return made;
 }
 
 /** The place in the list of a soft shape: `base` is taken to the nearest width there is, `bend` to the nearest step a shape of that height has. */
 export function softShape(h: number, bend: number, base: number, kind: Kind): number {
   let at = 0;
-  if (kind === 'body') at = BASES.indexOf(base <= (LINE_BASES[h >= TALL_H[0] ? 1 : 0] + baseOf(h)) / 2 ? LINE_BASES[h >= TALL_H[0] ? 1 : 0] : baseOf(h));
+  if (h > TALL_H[1]) at = BASES.indexOf(baseOf(h));
+  else if (kind === 'body') at = BASES.indexOf(base <= (LINE_BASES[h >= TALL_H[0] ? 1 : 0] + baseOf(h)) / 2 ? LINE_BASES[h >= TALL_H[0] ? 1 : 0] : baseOf(h));
   else for (const k of SPROUT_BASES) if (Math.abs(BASES[k]! - base) < Math.abs(BASES[at]! - base)) at = k;
   const most = Math.round((kind === 'body' ? softBend(h) : Math.min(BEND_MOST, softBend(h))) / BEND_STEP);
   return shapes().of.get(bendKey(h, Math.max(-most, Math.min(most, Math.round(bend / BEND_STEP))), true, at, kind))!;
@@ -224,8 +240,7 @@ export function seedAt(cx: number, cy: number, curved: typeof curvedAt = curvedA
   const x = cx * CELL.w + Math.floor(hash(cx, cy, 101) * CELL.w);
   const y = cy * CELL.h + Math.floor(hash(cx, cy, 102) * CELL.h);
   if (hash(cx, cy, 104) > DENSITY * (0.5 + vnoise(x / 17, y / 17, 9))) return undefined;
-  const [lo, hi] = fieldAt(x + ORIGIN, y + ORIGIN) >= NE ? TALL_H : SHORT_H;
-  const h = Math.round(lo + hash(cx, cy, 103) * (hi - lo));
+  const h = heightAt(x, y, cx, cy);
   const curve = (hash(cx, cy, 105) * 2 - 1) * CURVE;
   const rest = hash(cx, cy, 106) * 2 - 1;
   const own = curve * (h / 6) + rest * (h / 14);
@@ -579,7 +594,7 @@ export function threadEdge(
       edgeHid = grown(edgeHid, n * 2);
     }
     edgeAt[n] = at;
-    edgeHid[n++] = t.h * (t.h <= SHORT_H[1] ? EDGE.short : 1);
+    edgeHid[n++] = t.h * (t.h <= SHORT_H[1] ? EDGE.short : t.h > TALL_H[1] ? DEEP_HIDE : 1);
   }
   if (edgeStart.length < w + 1) edgeStart = new Int32Array(w + 1);
   const start = edgeStart;

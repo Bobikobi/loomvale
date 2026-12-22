@@ -3,8 +3,9 @@
  * half a tile (and a few onto path earth), and the soft shade the ground takes round every blade's foot. All of it is made from the meadow mask, the painted ground and the cell alone, so
  * the thread grass (on the main thread) and the ground's shade (in the worker) come out of one code. Units are art px from the picture's corner.
  */
-import { CHUNK, SLOT, TALL_H, SHORT_H, SPROUT_LOW, SPROUT_HIGH, baseFactor, baseOf, bareMask, chunkThreads, footColour, isHead, isPetal, midOf, shapes, softShape, CONTRAST, type Patch, type Thread } from './painted-threads-core';
-import { NE, ORIGIN, fieldAt, hash, vnoise } from './painted-blades-core';
+import { CHUNK, SLOT, TALL_H, SPROUT_LOW, SPROUT_HIGH, baseFactor, baseOf, bareMask, chunkThreads, footColour, heightAt, isHead, isPetal, midOf, shapes, softShape, CONTRAST, type Patch, type Thread } from './painted-threads-core';
+import { deepHeight } from './grass-trial';
+import { hash, vnoise } from './painted-blades-core';
 
 /** how far past the painted line a sprout stands, art px (half a tile) */
 export const REACH = 32;
@@ -194,8 +195,7 @@ function meanSpan(foot: readonly number[], tip: readonly number[], h: number, sh
 function donor(p: Patch, x: number, y: number): { h: number; lean: number; foot: number[]; tip: number[] } {
   const cx = Math.floor(x / 4);
   const cy = Math.floor(y / 3);
-  const [lo, hi] = fieldAt(x + ORIGIN, y + ORIGIN) >= NE ? TALL_H : SHORT_H;
-  const h = Math.round(lo + hash(cx, cy, 103) * (hi - lo));
+  const h = heightAt(x, y, cx, cy);
   const own = (hash(cx, cy, 105) * 2 - 1) * 1.6 * (h / 6) + (hash(cx, cy, 106) * 2 - 1) * (h / 14);
   const lean = Math.min(4.5, Math.max(Math.abs(own) * 1.4, h * (0.26 + 0.2 * hash(cx, cy, 107))));
   const c = footColour(p, x, y);
@@ -285,7 +285,8 @@ export function edgeGrass(i: number, j: number, body: readonly Thread[], reads: 
     let now = t;
     if (s < 0.999) {
       const h0 = 2 + (lot(t.x, t.y, 21) > 0.5 ? 1 : 0);
-      const h = Math.round(h0 + (t.h - h0) * s);
+      const less = Math.round(h0 + (t.h - h0) * s);
+      const h = less > TALL_H[1] ? deepHeight(less) : less;
       const bw = baseOf(t.h);
       const shape = softShape(h, (list[t.shape]!.bend * h) / t.h, 0.7 + (bw - 0.7) * s, 'body');
       now = { ...t, h, shape };

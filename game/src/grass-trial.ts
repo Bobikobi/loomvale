@@ -1,0 +1,89 @@
+/**
+ * Two trials of the valley's thread grass, both off unless the address asks (the owner judges them on stills and a clip; no look here is decided): patches of deep grass that hide a figure's feet
+ * (`?deepgrass=1`, or `all` for the whole meadow, a measure's), and a wave of wind one can see roll over the meadow (`?grasswave=1`, or `=rest` for gusts with a rest between them; `&grasstone=0.06`
+ * lets the blades lighten by that share as it passes). Pure: no Phaser, no browser. The grass's worker is told the same choice, so a blade is the same whichever thread makes it.
+ */
+import { vnoise } from './painted-blades-core';
+
+/** A patch of deep grass: its middle and its reach, art px from the picture's corner (a tile is 64, the picture starts one tile in). */
+export interface DeepPlace {
+  x: number;
+  y: number;
+  rx: number;
+  ry: number;
+}
+
+export type Deep = 'off' | 'places' | 'all';
+
+export interface GrassTrial {
+  deep: Deep;
+  wave?: { rest: number; tone: number };
+}
+
+/** On the way of the first quests, in open meadow, clear of the road, the camp's slot and every item's tile: from the axe to the west glade, from the road down to the camp, from the camp to the herbs and logs in the south. */
+export const DEEP_PLACES: readonly DeepPlace[] = [
+  { x: 166, y: 572, rx: 78, ry: 46 },
+  { x: 945, y: 512, rx: 84, ry: 50 },
+  { x: 1186, y: 886, rx: 80, ry: 46 },
+];
+
+/** the heights a deep blade stands, px: a few, for every height is a row of shapes on the sheet */
+export const DEEP_H: readonly number[] = [13, 15, 17, 19];
+/** the share of a deep blade's height that hides a body: its tips stand over the line, as they do elsewhere, and a leg is not hidden to the knee */
+export const DEEP_HIDE = 0.75;
+
+let deep: Deep = 'off';
+
+/** Set once, before the first blade is made, on the main thread and in the worker alike. */
+export function setDeep(to: Deep): void {
+  deep = to;
+}
+
+export const deepNow = (): Deep => deep;
+
+/** Whether deep grass grows at a place: inside a patch, whose rim wanders by about a sixth of its reach. */
+export function deepAt(x: number, y: number): boolean {
+  if (deep === 'off') return false;
+  if (deep === 'all') return true;
+  for (const p of DEEP_PLACES) {
+    const d = Math.hypot((x - p.x) / p.rx, (y - p.y) / p.ry);
+    if (d < 0.8 || (d < 1.2 && d < 1 + (vnoise(x / 17, y / 12, 61) - 0.5) * 0.34)) return true;
+  }
+  return false;
+}
+
+/** The nearest height a deep blade may have. */
+export const deepHeight = (h: number): number => DEEP_H.reduce((a, b) => (Math.abs(b - h) < Math.abs(a - h) ? b : a));
+
+/** The wave: its length (4.1 times the figure's 50 px) and its time from crest to crest, which make its speed, and the way it goes, 24 degrees under the screen's right. */
+export const WAVE = { length: 205, period: 2.05, x: 0.914, y: 0.407, amp: 0.8, phase: 0 } as const;
+/** a blade takes the front up to this much later than its place says, s (0.35 of a wave today), and keeps this much of its own sway (0.2 today): enough that the meadow is not one sheet */
+export const WAVE_OWN = { lag: 0.09, sway: 0.09 } as const;
+/** from one gust to the next where they rest, s */
+export const WAVE_REST = 8;
+
+/**
+ * The three waves the shader sums, as rows of size, period and phase: one alone, or the same one with a neighbour on each side. The three go over the ground at one speed, so together they are a
+ * train of gusts that swells and dies away every `rest` seconds and keeps its form as it travels.
+ */
+export function waveRows(rest: number): readonly (readonly [number, number, number])[] {
+  if (!(rest > 0)) return [[WAVE.amp, WAVE.period, WAVE.phase], [0, WAVE.period, 0], [0, WAVE.period, 0]];
+  const turns = 1 / WAVE.period;
+  return [
+    [WAVE.amp / 2, WAVE.period, WAVE.phase],
+    [WAVE.amp / 4, 1 / (turns - 1 / rest), WAVE.phase],
+    [WAVE.amp / 4, 1 / (turns + 1 / rest), WAVE.phase],
+  ];
+}
+
+/** What the address asks. */
+export function grassTrialOf(search: string): GrassTrial {
+  const q = new URLSearchParams(search);
+  const d = q.get('deepgrass');
+  const w = q.get('grasswave');
+  const tone = Number(q.get('grasstone') ?? 0);
+  return {
+    deep: d === '1' ? 'places' : d === 'all' ? 'all' : 'off',
+    ...(w === '1' || w === 'rest' ? { wave: { rest: w === 'rest' ? WAVE_REST : 0, tone: Number.isFinite(tone) ? Math.max(0, Math.min(0.3, tone)) : 0 } } : {}),
+  };
+}
