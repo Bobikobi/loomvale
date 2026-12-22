@@ -1,17 +1,17 @@
 /** The run's own temp folder (tools/test/setup/run-tmp.ts): what a test leaves behind goes with the run, and a killed run's folder goes with the next. */
 import { spawnSync } from 'node:child_process';
-import { existsSync, lstatSync, mkdirSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, lstatSync, mkdirSync, mkdtempSync, readdirSync, rmSync, utimesSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { basename, join } from 'node:path';
 import { afterAll, describe, expect, test } from 'vitest';
-import { openRunTmp, sweepDeadRuns } from './setup/run-tmp';
+import { NAMESPACE, openRunTmp, sweepDeadRuns } from './setup/run-tmp';
 
 const base = mkdtempSync(join(tmpdir(), 'run-tmp-'));
 afterAll(() => rmSync(base, { recursive: true, force: true }));
 
 describe('the temp folder of a test run', () => {
   test('this very run works in one, and so does what it starts', () => {
-    expect(basename(tmpdir())).toMatch(/^loomvale-run-\d+-/);
+    expect(basename(tmpdir())).toMatch(/^loomvale-run-\d+-\d+-/);
     const child = spawnSync(process.execPath, ['-p', 'require("node:os").tmpdir()'], { encoding: 'utf8' });
     expect(child.stdout.trim()).toBe(tmpdir());
   });
@@ -32,11 +32,13 @@ describe('the temp folder of a test run', () => {
     expect(process.env.TMPDIR).toBe(was);
   });
 
-  test("a dead run's folder is swept; a living run's and anybody else's stay", () => {
+  test("a dead run's folder is swept; a living run's, a sandbox's of today and anybody else's stay", () => {
     const dead = spawnSync(process.execPath, ['-e', '']).pid;
-    const names = [`loomvale-run-${dead}-a`, `loomvale-run-${process.pid}-b`, 'ink-c'];
+    const names = [`loomvale-run-${NAMESPACE}-${dead}-a`, `loomvale-run-1-${dead}-old`, `loomvale-run-${NAMESPACE}-${process.pid}-b`, `loomvale-run-1-${dead}-new`, 'ink-c'];
     for (const n of names) mkdirSync(join(base, n));
-    expect(sweepDeadRuns(base)).toEqual([names[0]]);
-    expect(names.map((n) => existsSync(join(base, n)))).toEqual([false, true, true]);
+    const longAgo = Date.now() / 1000 - 2 * 86_400;
+    utimesSync(join(base, names[1]!), longAgo, longAgo);
+    expect(sweepDeadRuns(base).sort()).toEqual([names[0], names[1]].sort());
+    expect(names.map((n) => existsSync(join(base, n)))).toEqual([false, false, true, true, true]);
   });
 });
