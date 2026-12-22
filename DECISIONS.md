@@ -7405,3 +7405,8 @@ The desk in Maru's room is a searchable with `place: { home: "<npc id>" }` inste
 
 The map on the wall of Maru's room opens to a line. The line is data on `npc.home.note` (the same meaning as a map prop's `note`, schema `Text`), so no code names the map and a later picture can reuse the field. The build refuses a note past 80 characters (one box, G14); the schema keeps the shared 240, so the 80 lives in the build only. Split from the pictures' pull request because `schema/src/index.ts` is a shared file (AGENTS.md: its own small pull request first, the manager's ruling). Nothing reads the field yet; the room that shows it lands with the map.
 **Retry when:** a home needs several lines (one per piece): then a list keyed by piece, not more fields. Model: claude-sonnet-5-5. Link: this pull request.
+
+## 2026-12-22 ✅ A home may hold a bed: `sleep` is a kernel action of the sleeper's own night (public #1521, PR 3a)
+
+`home.bed` (optional) makes a house a place to sleep; Maru's cellar lands on it later. `sleep` is taken from the door's step while `home.when` holds (the key), from 19:00 to dawn, on safe ground: health full, `busyUntil` the next 05:00 (G16, G32), kernel 0.56.0. The night is the sleeper's own: the step writes only their health, busy time and hunt clock (paused by the night, so a catch or snare does not spoil, G28); fires burn on (G48). The server moves only that player's clock anchor by the night; no other record or world clock moves. Residual: one night of allowance on the sleeper's own clock, and a move while asleep is not refused yet.
+**Retry when:** the world's hour is the server's clock (PRESENCE section 0): then `until` is waited for, not jumped to. Model: claude-sonnet-5-5. Link: this pull request.

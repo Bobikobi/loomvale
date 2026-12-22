@@ -1130,3 +1130,63 @@ describe('loose stones on the wire (DECISIONS 2026-11-22)', () => {
     expect(store.actionLog.at(-1)!.books.action).toEqual({ t: 'throw', at, aim });
   });
 });
+
+describe('a night in a bed over /action (public #1521, PR 3a)', () => {
+  const KEY = 'core/maru-house-key';
+  const HOUR = (): number => bundle.params.day_length_ms / 24;
+  /** the tick of an hour, counted from the noon start: 5 is the dawn before it, 29 the dawn after the first night */
+  const at = (hour: number): number => (hour - 12) * HOUR();
+
+  function houseWithBed(): Bundle {
+    const elder = bundle.npcs['core/elder']!;
+    return { ...bundle, npcs: { ...bundle.npcs, 'core/elder': { ...elder, home: { ...elder.home!, bed: true } } } };
+  }
+
+  /** a player on the step of Maru's door at 21:00 with the key, whose clock is as late as the wall clock says */
+  function atTheDoor(world: Bundle): State {
+    const door = world.npcs['core/elder']!.home!.door;
+    const base = started();
+    return { ...base, tick: at(21), player: { ...base.player, at: [door[0], door[1] + 1], bag: { ...base.player.bag, [KEY]: 1 } } };
+  }
+
+  test('the wire accepts the sleep action and nothing else shaped like it', () => {
+    const tile = [2, 3];
+    expect(isAction({ t: 'sleep', place: 'core/elder', at: tile })).toBe(true);
+    expect(isAction({ t: 'sleep', place: 'core/elder' })).toBe(false);
+    expect(isAction({ t: 'sleep', place: 5, at: tile })).toBe(false);
+    expect(isAction({ t: 'sleep', place: 'core/elder', at: tile, until: 1 })).toBe(false);
+  });
+
+  test('the night counts as time elapsed for the sleeper\'s clock check, and only theirs: the next action may stand at dawn', async () => {
+    const world = houseWithBed();
+    const state = atTheDoor(world);
+    const { base, store } = await api(state, 1_000_000, world);
+    const anchor = store.record.acceptedAt;
+    const slept = await post(base, '/action', { version: 1, tick: at(21), action: { t: 'sleep', place: 'core/elder', at: state.player.at } });
+    expect(slept.status, await slept.clone().text()).toBe(200);
+    const body = (await slept.json()) as { events: { e: string; until?: number }[] };
+    expect(body.events).toEqual([{ e: 'sleep', place: 'core/elder', until: at(29) }]);
+    const night = at(29) - at(21);
+    // the record's anchor moves back by the night: the clock check will take the night as elapsed
+    expect(store.record.acceptedAt).toBe(anchor - night);
+    expect(store.record.state.player.busyUntil).toBe(at(21) + night);
+    // an action at dawn passes the check with no wall time spent; one a night later does not
+    const dawn = store.record.state.player.busyUntil;
+    const early = await post(base, '/action', { version: 2, tick: dawn + 2_001, action: { t: 'sort' } });
+    expect(early.status).toBe(409);
+    expect(await early.json()).toMatchObject({ reason: 'clock-ahead' });
+    const woke = await post(base, '/action', { version: 2, tick: dawn, action: { t: 'sort' } });
+    expect(woke.status, await woke.clone().text()).toBe(200);
+  });
+
+  test('without a bed in the house the same request is refused and the record is left as it was', async () => {
+    const world = bundle;
+    const state = atTheDoor(world);
+    const { base, store } = await api(state, 1_000_000, world);
+    const before = serialize(store.record.state);
+    const refusedSleep = await post(base, '/action', { version: 1, tick: at(21), action: { t: 'sleep', place: 'core/elder', at: state.player.at } });
+    expect(refusedSleep.status).toBe(409);
+    expect(serialize(store.record.state)).toBe(before);
+    expect(store.record.version).toBe(1);
+  });
+});
