@@ -101,6 +101,8 @@ export function say(ui: UI, speaker: string | null, pages: string[], options: Op
       if (options.length === 0) return finish(null);
       const focused = document.activeElement as HTMLElement | null;
       if (focused && optionsEl.contains(focused)) focused.click();
+      // a tap beside the options took the focus away: A shows the choice again before it picks
+      else (optionsEl.firstElementChild as HTMLElement | null)?.focus();
     };
 
     const moveFocus = (step: number) => {
