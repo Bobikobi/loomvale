@@ -39,18 +39,19 @@ MODES={
       STONE[0]:'#3d2618',STONE[1]:'#4e4942',STONE[2]:BONE[3],STONE[3]:BONE[4],STONE[4]:LIN[3],STONE[5]:LIN[4]},
 
  # J: a stone pillar beside the painted pillars of the ruins: every mid step in linen, so the shaded face is warm too (H's bone shade reads blue there:
- # green 15 under red on the west pillar of the arch at noon, the painted pillars 30 to 37)
+ # green 15 under red on the west pillar of the arch at noon, the painted pillars 30 to 37). Two pairs of light steps meet in one linen step (grey 3 and 4, stone 4 and 5): the ramp has no more between its light and its top
  'J':{GREY[0]:'#3d2618',GREY[1]:LIN[1],GREY[2]:LIN[3],GREY[3]:LIN[4],GREY[4]:LIN[4],GREY[5]:LIN[5],
       STONE[0]:'#3d2618',STONE[1]:LIN[1],STONE[2]:LIN[2],STONE[3]:LIN[3],STONE[4]:LIN[4],STONE[5]:LIN[4]},
 }
 def swap(mode):
     m={h(k):h(v) for k,v in MODES[mode].items()}; m[h('#172a52')]=h('#3d2618'); m[h('#0f1c3b')]=h('#2a1810')
     return m
-def run(src,dst,mode,below=None,row=0):
+def run(src,dst,mode,below=None,row=None):
+    if (below is None)!=(row is None): raise SystemExit('BELOW and ROW come together: without ROW the whole picture would take BELOW, its iron bowl too')
     top=swap(mode); low=swap(below) if below else top
     im=Image.open(src).convert('RGBA'); px=im.load(); n=0
     for y in range(im.height):
-        m=low if y>=int(row) else top
+        m=low if row is not None and y>=int(row) else top
         for x in range(im.width):
             r,g,b,a=px[x,y]
             if a and (r,g,b) in m: px[x,y]=m[(r,g,b)]+(a,); n+=1
