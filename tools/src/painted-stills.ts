@@ -281,7 +281,7 @@ export async function main(argv: readonly string[]): Promise<number> {
               };
               if (s.name === 'temple-wall') {
                 await page.eval("(Object.defineProperty(__painted.hidden, 'now', { configurable: true, get: () => false, set() {} }), 1)");
-                await turn(12);
+                await turn(40);
                 writeFileSync(join(out, build.id, 'temple-wall-shut.json'), await page.eval<string>('(() => { const f = __painted.blades.fig; let gone = 0, all = 0; for (const c of __painted.blades.threads.slots) if (c) c.threads.forEach((t, k) => { if (Math.abs(t.x - f.ax) <= 60 && Math.abs(t.y - f.ay) <= 60) { all++; if (c.gone.has(k)) gone++; } }); return JSON.stringify({ see: __painted.seeAmount, all, gone }); })()'));
                 writeFileSync(join(out, build.id, 'temple-wall-shut.png'), await shot(page));
                 await page.eval('(delete __painted.hidden.now, 1)');
