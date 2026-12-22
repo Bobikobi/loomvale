@@ -33,6 +33,8 @@ const CALM_MEAN = 0.1;
 
 const RENDERER = `(() => { const g = document.createElement('canvas').getContext('webgl'); const e = g && g.getExtension('WEBGL_debug_renderer_info'); return e ? String(g.getParameter(e.UNMASKED_RENDERER_WEBGL)) : 'no webgl'; })()`;
 const FACTS = `(() => { const g = window.__game, w = g.world, p = window.__painted; return { minute: p.minuteNow(), lit: p.litMinute, night: w.night, rain: w.rainNow, light: w.lanternFor !== undefined, at: g.session.pos, zoom: w.cameras.main.zoom }; })()`;
+/** Puts her light out, and says whether it burned. */
+const PUT_OUT = `(() => { const w = window.__game.world, burned = w.lanternFor !== undefined; w.lanternFor = undefined; return burned; })()`;
 
 interface Facts {
   minute: number;
@@ -87,7 +89,7 @@ export function meanOf(data: Uint8Array): number {
 }
 
 /** Waits until the land is lit, nothing is on its way and the picture's light holds. */
-async function settle(page: Page, what: string, before: number): Promise<void> {
+async function settle(page: Page, { name: what, light }: Still, before: number): Promise<void> {
   const end = Date.now() + SETTLE_MS;
   let calm = 0;
   let last = NaN;
@@ -95,6 +97,11 @@ async function settle(page: Page, what: string, before: number): Promise<void> {
     if (Date.now() > end) throw new Error(`${what}: the picture did not settle in ${SETTLE_MS / 1000} s`);
     await frames(page, CALM_FRAMES, before);
     await closeBoxes(page);
+    // the game lights her lantern by itself when dark finds her out of the town, some time after the scene began: a scene without her light puts it out again
+    if (light === 'none' && (await page.eval<boolean>(PUT_OUT))) {
+      calm = 0;
+      continue;
+    }
     if (!(await page.eval<boolean>(SETTLED)) || (await page.eval<number>(BUSY)) > 0) {
       calm = 0;
       continue;
@@ -113,9 +120,9 @@ async function take(page: Page, s: Still): Promise<{ png: Buffer; facts: Facts }
     s.state.player.own = null;
     return 1; })()`);
   await page.eval(stillSceneWrite({ minute: minuteOf(s.hour), ...(s.fire ? { fire: { at: s.fire, lit: true } } : {}) }));
-  await page.eval(s.light === 'none' ? '(window.__game.world.lanternFor = undefined, 1)' : '(window.__game.world.lightLantern(), 1)');
+  await page.eval(s.light === 'none' ? PUT_OUT : '(window.__game.world.lightLantern(), 1)');
   if (s.light !== 'none' && !(await page.eval<boolean>('window.__game.world.lanternFor !== undefined'))) throw new Error(`${s.name} did not take: no light of hers burns at ${s.at.join(',')} at ${s.hour} (never by day, in the town or in a camp's safe round)`);
-  await settle(page, s.name, before);
+  await settle(page, s, before);
   await page.eval(STOP);
   try {
     const facts = await page.eval<Facts>(FACTS);
