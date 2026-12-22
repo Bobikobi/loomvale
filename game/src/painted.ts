@@ -2847,8 +2847,7 @@ export class PaintedMount {
     if (w.textures.exists(key)) w.textures.remove(key);
     const tex = w.textures.createCanvas(key, m.w, m.h);
     if (!tex) throw new Error('painted: the cover shade was refused');
-    // baked at half size: drawn up smooth, so its edge is a soft step and no 2 art px block
-    tex.setFilter(Phaser.Textures.FilterMode.LINEAR);
+    tex.setFilter(Phaser.Textures.FilterMode.NEAREST);
     this.coverTex = tex;
     const tmp = document.createElement('canvas');
     tmp.width = m.w;
