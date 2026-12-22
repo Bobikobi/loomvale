@@ -68,6 +68,23 @@ describe('the grass that cuts a body at its feet', () => {
     expect(at(1244)).toBeLessThan(521); // the tuft beside it cuts as in the open
   });
 
+  it('holds the cut in the bridged hole between two threads before a wall too', () => {
+    const m = meadow([1246, 1258].map((x) => thread(x, 527, 13)));
+    m.stand(wall('177', 1198, 477, 81, 53, 518));
+    const e = m.grass.edge(FEET)!;
+    for (let x = 1243; x <= 1261; x++) expect(e.tips[x - e.x0], `column ${x}`).toBeGreaterThanOrEqual(519);
+    expect(e.tips[1252 - e.x0]).toBeLessThan(FEET.ay);
+  });
+
+  it('cuts as in the open beside a piece whose ground is at the feet or below them', () => {
+    const m = meadow(TALL.map(([x, y, h]) => thread(x, y, h)));
+    m.stand();
+    const open = m.grass.edge(FEET);
+    m.stand(wall('post', 1250, 500, 6, 26, 526));
+    expect(m.chunk.before.size).toBeGreaterThan(0);
+    expect(m.grass.edge(FEET)).toEqual(open);
+  });
+
   it('cuts a creature before a wall as in the open: no thread is drawn over its feet', () => {
     const m = meadow(TALL.map(([x, y, h]) => thread(x, y, h)));
     m.stand();
