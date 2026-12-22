@@ -68,7 +68,7 @@ describe('every scene has a free start on the shipped map', () => {
     }
   });
 
-  test('from the tile she stopped on in the refused run (18,2) the old way found nothing, from the anchor it finds the free band', () => {
+  test('town-noon: from the fixed tile the band is free (the tile 18,3 of every good run), which is what the refused run did not have from 18,2', () => {
     const noon = SCENES['town-noon'];
     expect(bestStart(noon, SQUARE_ANCHOR, open).blocked).toBeLessThanOrEqual(noon.max_blocked);
   });
