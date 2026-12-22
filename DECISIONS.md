@@ -7379,12 +7379,12 @@ The owner approved exact-tile contact on 07.12 at 14:3x. A report settles time i
 - **Sped (21.12, measured):** the six left-view takes sped by dropping frames to a 0.52 s cycle (NF21SKSLL1-3, NF21ELSLL1-3) keep about 4 steps a second, but the planted foot sweeps only 0.15-0.21 H a step where the slow walk at 2.46 H/s needs about 0.6 H: in the game the feet would skate about 70%; head travel 0.011-0.022 H. A code bob would lift the head only, so none is built and no trial sheets are cut.
 - **Retry when:** a prompt route or model draws a cycle under 0.8 s and a planted foot sweeping at least 0.5 H a step in a test take. Model: Sonnet 5.5. Link: drafts NF21SKSLL1 to NF21ELSLB3.
 
-## 2026-12-22 ✅ Townspeople stroll at 4.3 steps a second: the first paces (2.62, 2.32 and 1.77 body heights a second) are withdrawn (townsfolk lane, public #1523)
-- **Tried:** the first walk paces were set by the shortest drawn step (0.9 x step x 30 poses a second) and a speed target: Wenna 2.62, Corin 2.32, Pell 1.77 H/s. Recorded and gated 22.12 (`townsfolk-walk-clip.ts`, four clips, 12 s, 1920 x 1080).
-- **Result:** the six-pose cuts then take 8.05, 7.78 and 7.21 steps a second against the measured 4.3 (MOTION_TARGETS_1220 section A); the manager read it at 1:1 as scurrying. The drawn step is fixed (0.25-0.33 H), so the pace follows the step rate.
-- **Chosen:** every pace is 4.3 steps a second x 3 x the person's drawn step (a pose lasts a step, a cycle is two): Wenna 65.8, Corin 64.0, Pell 51.9 art px a second = 1.40, 1.28 and 1.06 H/s. The planted foot stays locked to the ground; the player's 3.52 H/s stays the player's. Corin and Pell sit 0.02-0.04 H/s under the ranges the manager named (1.3-1.5, 1.1-1.25).
-- **Not fixed by a slower pace:** foot-drift is the cut's own step spread over the pace, so its share stays 0.106 (Wenna), 0.244 (Corin), 0.336 (Pell) against the bar of 0.1: that is a recut matter.
-- **Retry when:** a redraw gives a longer drawn step (0.5 H or more), which would allow a faster stroll at the same cadence. **Model:** Sonnet 5.5. **Link:** PR #1643.
+## 2026-12-22 ✅ Townspeople stroll at 4.3 steps a second: the first paces (2.62, 2.32, 1.77 H/s) are withdrawn (townsfolk lane, public #1523)
+- **Tried:** paces set by the shortest drawn step and a speed target, recorded and gated 22.12 (`townsfolk-walk-clip.ts`).
+- **Result:** the six-pose cuts then step 8.05, 7.78 and 7.21 times a second against the measured 4.3 (MOTION_TARGETS_1220 A); read at 1:1 as scurrying. The drawn step is fixed (0.25-0.33 H), so pace follows step rate.
+- **Chosen:** pace = 4.3 steps a second x 3 x the drawn step: Wenna 65.8, Corin 64.0, Pell 51.9 art px a second (1.40, 1.28, 1.06 H/s). The planted foot stays locked.
+- **Not fixed by pace:** foot-drift stays 0.106, 0.244, 0.336 against 0.1: a recut matter.
+- **Retry when:** a drawn step of 0.5 H or more exists. **Model:** Sonnet 5.5. **Link:** PR #1643.
 ## 2026-12-21 ✅ Maru stands one tile west of his door's step, so the step is free for his door (public #1521)
 
 His place was the centre of `core/elder-house`, (13, 2): the tile his painted door is drawn at, where a player must stand to use it. The slot now starts at x 11, so he stands at (12, 2) and the step is free; the house tile above it stays solid.
