@@ -68,6 +68,7 @@ import { SignBoards } from '../sign-boards';
 import { FAR_BELL, SMOKE_PUFFS, farBellDue, nearestChimney, smokeAlpha, smokeAt } from '../hookbridge';
 import { castsShadow, kitRest, sunAt, sunTableOf } from '../cast';
 import { CastLayer, type Caster } from '../cast-layer';
+import { campMarkers } from '../camp-markers';
 import { restoreArtShown, slotCovered } from '../restore-art';
 import { TORCH_FLAME_FRAMES, TORCH_FLAME_MS, TORCH_PREFIX, torchAhead, torchCopy, torchFlameAt, torchPump, torchWork, untorched } from '../held-torch';
 import { FrameAlpha, NormalMaps, sheetKeyOf } from '../normal-maps';
@@ -3346,12 +3347,13 @@ export class WorldScene extends Phaser.Scene {
       }
     }
     app.painted?.hearthBuilt(p.camp.some((id) => this.b.camps[id]?.slot === 'fire'));
+    const markers = campMarkers(this.b.camps, p.camp);
     for (const [id, img] of this.campArt) {
       const built = p.camp.includes(id);
-      const taken = !built && p.camp.some((c) => this.b.camps[c]?.slot === this.b.camps[id]?.slot);
+      const hidden = !built && !markers.has(id);
       this.tweens.killTweensOf(img);
       if (built) img.setAlpha(1);
-      else if (taken) img.setAlpha(0);
+      else if (hidden) img.setAlpha(0);
       else {
         img.setAlpha(0.3);
         this.tweens.add({ targets: img, alpha: 0.6, duration: 800, yoyo: true, repeat: -1 });
@@ -6768,7 +6770,7 @@ export class WorldScene extends Phaser.Scene {
       }
       // the kernel refuses to build under the player's feet, so offer it only from beside the spot
       const underfoot = x === s.pos[0] && y === s.pos[1];
-      if (!underfoot && !p.camp.some((o) => b.camps[o]?.slot === c.slot)) return { label: `Build: ${c.title}`, run: () => app.ui.build(id), tile };
+      if (!underfoot && campMarkers(b.camps, p.camp).has(id)) return { label: `Build: ${c.title}`, run: () => app.ui.build(id), tile };
     }
     for (const [id, r] of Object.entries(b.restores)) {
       const slot = findSlot(b.map, r.place.slot);
