@@ -92,7 +92,7 @@ window.__e2e = (() => {
   // into (x, y) is open; every step is asked from the tile the search leaves, and a goal tile on its own (from = itself). The walk ends where
   // the last turn can be made (FreeWalk.turnTo): into a closed tile the held input only turns the body, onto an open one (a dig spot is one)
   // the body steps back and returns, which takes the tile behind. A goal with neither would throw, so it is taken only when no walk reaches another.
-  // Each of "lands" (footPieces) also asks that the feet can pass between two tiles; when no such walk is found the tiles alone answer, as before.
+  // Each of "lands" (footLands) also asks that the feet can pass between two tiles, and prices a tight way; when no such walk is found the tiles alone answer, as before.
   const search = (rect, pos, canWalk, lands = []) => {
     const goals = new Map(), turns = new Map();
     for (let x = rect.x; x < rect.x + rect.w; x++) for (let y = rect.y; y < rect.y + rect.h; y++) {
@@ -105,52 +105,75 @@ window.__e2e = (() => {
         if (!canWalk(x, y, [sx, sy]) || canWalk(sx - dx, sy - dy, [sx, sy])) turns.set(sx + ',' + sy, d);
       }
     }
+    // the cheapest walk: a step costs 1, and more where the way is tight; at equal price the first found, so without a land it is the shortest walk
     const reach = (ends, land) => {
-      const first = land ? land.start(pos) : 0;
-      const start = pos[0] + ',' + pos[1] + ',' + first;
-      const prev = new Map([[start, null]]);
-      const queue = [[pos[0], pos[1], first]];
-      while (queue.length) {
-        const [x, y, piece] = queue.shift();
+      const prev = new Map(), price = new Map(), rows = [];
+      const offer = (x, y, piece, cost, from) => {
+        const k = x + ',' + y + ',' + piece;
+        if (price.has(k) && price.get(k) <= cost) return;
+        price.set(k, cost);
+        prev.set(k, from);
+        (rows[cost] = rows[cost] || []).push([x, y, piece]);
+      };
+      for (const [piece, cost] of land ? land.start(pos) : [[0, 0]]) offer(pos[0], pos[1], piece, cost, null);
+      for (let cost = 0; cost < rows.length; cost++) for (const [x, y, piece] of rows[cost] || []) {
         const k = x + ',' + y + ',' + piece, tile = x + ',' + y;
+        if (price.get(k) < cost) continue;
         if (ends.has(tile)) {
           const path = [];
-          for (let cur = k; prev.get(cur); cur = prev.get(cur)[0]) path.unshift(prev.get(cur)[1]);
+          for (let cur = prev.get(k); cur; cur = prev.get(cur[0])) if (cur[1]) path.unshift(cur[1]);
           return { path, face: ends.get(tile), goal: [x, y] };
         }
         for (const [d, [dx, dy]] of Object.entries(DIRS)) {
           const nx = x + dx, ny = y + dy;
           if (!canWalk(nx, ny, [x, y])) continue;
-          for (const np of land ? land.next(x, y, piece, dx, dy) : [0]) {
-            const nk = nx + ',' + ny + ',' + np;
-            if (prev.has(nk)) continue;
-            prev.set(nk, [k, d]);
-            queue.push([nx, ny, np]);
-          }
+          for (const [np, more] of land ? land.next(x, y, piece, dx, dy) : [[0, 1]]) offer(nx, ny, np, cost + more, [k, d]);
         }
+        if (land) for (const [np, more] of land.within(x, y, piece)) offer(x, y, np, cost + more, [k, null]);
       }
       return null;
     };
-    for (const read of lands) {
-      const land = read();
-      // the feet stand in no piece of this reading: it says nothing about their way
-      if (land.start(pos) < 0) continue;
+    for (const land of lands) {
       const found = reach(turns, land) || reach(goals, land);
       if (found) return found;
     }
-    const found = reach(turns) || reach(goals);
+    const tiles = reach(turns) || reach(goals);
     // the walk may lead through a drawn wall: said, so a red run shows it
-    if (found && lands.length) found.byTiles = true;
-    return found;
+    if (tiles && lands.length) tiles.byTiles = true;
+    return tiles;
   };
   // Where the painted land's foot lines let the feet stand. A wall drawn on the plate stops the feet and shuts no tile, and one that runs through
   // the middle of a tile leaves it in two pieces (the ruined hall's north wall in row 8: the plan went from 26,8 straight down to 26,9, through it). Each tile is
   // read at 16 x 16 points, by the walker's own rule (walking.ts boxFree: a round foot against the lines, the body's box against closed tiles), and its joined points are one piece.
-  // "spare" is the room (art px) the feet must have on every side: a slit they only just fit is no way for a held key. Two readings, the roomy one first;
-  // none in a shop and on the pixel ground, which have no such lines.
+  // "spare" is the room (art px) the feet must have on every side. A held key has no aim finer than a tile, so the way asked for first is a lane a quarter of a tile wide all along (8 on each side):
+  // at 18,8 the dead tree leaves 12 px beside it, the plan went down there, and the held key slid from one side of the tree to the other for ten seconds (the night walk to the threshold, 22.12).
+  // Where no such lane leads all the way, the second land has the tighter readings too, each step in them dear, so the walk is tight only where it must be.
+  // None in a shop and on the pixel ground, which have no such lines.
   const footLands = () => {
     const painted = g().painted;
-    return room() || !painted || typeof g().world.kitFeet !== 'function' ? [] : [() => footPieces(2), () => footPieces(0)];
+    if (room() || !painted || typeof g().world.kitFeet !== 'function') return [];
+    const wide = footPieces(8);
+    return [priced([wide], [0]), priced([wide, footPieces(2), footPieces(0)], [0, 6, 60])];
+  };
+  // One land of several readings of the same ground, the roomiest first: "dear" is what a step in each costs over the 1 of any step.
+  const priced = (reads, dear) => {
+    // a piece is named by its reading and its number in it
+    const name = (level, piece) => level * 1000 + piece;
+    return {
+      start: (pos) => reads.map((r, l) => [name(l, r.start(pos)), dear[l], r.start(pos)]).filter((q) => q[2] >= 0),
+      next: (x, y, id, dx, dy) => {
+        const l = Math.floor(id / 1000);
+        return reads[l].next(x, y, id % 1000, dx, dy).map((p) => [name(l, p), 1 + dear[l]]);
+      },
+      // the same ground read with more room, or with less, on the tile she stands on
+      within: (x, y, id) => {
+        const l = Math.floor(id / 1000), mine = reads[l].piecesOf(x, y), found = new Map();
+        reads.forEach((r, m) => {
+          if (m !== l) r.piecesOf(x, y).forEach((p, i) => { if (p >= 0 && mine[i] === id % 1000) found.set(name(m, p), m > l ? dear[m] : 0); });
+        });
+        return [...found];
+      },
+    };
   };
   const footPieces = (spare) => {
     const w = g().world, painted = g().painted;
@@ -218,10 +241,11 @@ window.__e2e = (() => {
       return of;
     };
     return {
+      piecesOf,
       // the piece the feet stand in: the free point nearest to them, no further than a wall is thick to the round foot (its far side is 26 px away); -1 for none
       start(pos) {
         const of = piecesOf(pos[0], pos[1]), fx = w.body.x - pos[0] * ${ART_PX}, fy = w.body.y - pos[1] * ${ART_PX};
-        let best = -1, least = 12;
+        let best = -1, least = 12 + spare;
         of.forEach((p, i) => {
           const d = Math.hypot((i % N + 0.5) * STEP - fx, (Math.floor(i / N) + 0.5) * STEP - fy);
           if (p >= 0 && d < least) { least = d; best = p; }
@@ -1685,7 +1709,8 @@ async function play(browser: Browser, url: string, run: Run): Promise<void> {
       // 12. the threshold is safe and the night hunts one step past it (P-5c): the pit, then the wolf, then a fall.
       // The safe threshold has just closed the outing, so the fall takes nothing back: the bag and the quests stay.
       const kept = await page.eval<string>('JSON.stringify({ bag: __e2e.player().bag, quests: __e2e.player().quests })');
-      if ((await me.state()).pos[0] !== 36) await me.step('left');
+      // the pit lies under one of the threshold's two tiles
+      if ((await me.state()).pos[0] !== (await page.eval<Rect>(`__e2e.prop('core/doorstep-pit')`)).x) await me.step('left');
       if (!(await me.step('down'))) throw new Error('no step past the threshold');
       await page.waitFor('__e2e.player().falls > 0', 'the fall in the night ruins', 15_000);
       await page.waitFor('!!__e2e.dialog()', 'the fall box', 5000);

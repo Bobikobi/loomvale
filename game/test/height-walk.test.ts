@@ -17,7 +17,7 @@ import { firstStep } from '../src/predator';
 import type { GameSession } from '../src/session-surface';
 import { type BlocksFile, blockFeet } from '../src/painted-blocks';
 import { ART_PX, BODY_BOX, type Disc, FACE_DISC_RADIUS, FOOT_RADIUS, type Open, Walker, boxRoute, canEnter, trunkDiscsOf } from '../src/walking';
-import { loadPixelBundle, mulberry32 } from '../../tools/test/helpers/world';
+import { loadBundle, loadPixelBundle, mulberry32 } from '../../tools/test/helpers/world';
 
 /** About sixty frames a second, as the scene runs. */
 const FRAME = 16;
@@ -431,38 +431,50 @@ describe('the opening e2e plans its walks by the same rule, as its page runs it'
     return !page.open(goal[0] + dx, goal[1] + dy, goal) || page.open(goal[0] - dx, goal[1] - dy, goal);
   }
 
-  test('round a wall the plate draws through the middle of a tile, which shuts no tile (the ruined hall, the nightly run of 22.12)', () => {
-    const r = mended();
+  /** The painted valley as its walk reads it: the map of today, closed by its ground alone, the feet stopped by round feet and foot lines (`makeWalkable`, kitFeet). Restored: the broken arch. */
+  function paintedValley(): { r: Rig; discs: readonly Disc[] } {
+    const b = loadBundle();
+    const state = started();
     const blocks = JSON.parse(readFileSync(fileURLToPath(new URL('../painted/valley-v1.blocks.json', import.meta.url)), 'utf8')) as BlocksFile;
-    const discs = trunkDiscsOf(blockFeet(blocks), 1, 1);
+    // the feet of the dead tree in tile 18,8 and of the felled oak above it, as the running game gives them (kit-feet.ts reads them from the pictures)
+    const trees: Disc[] = [[1175, 535], [1182.5, 535], [1190, 535], [1181, 480], [1187, 480]].map(([x, y]) => ({ x: x!, y: y!, r: 8 }));
+    return {
+      r: { b, walkable: makeWalkable(b, true), nodeAt: new Map(), state: { ...state, player: { ...state.player, restored: [...state.player.restored, 'core/arch-way'] } } },
+      discs: [...trunkDiscsOf(blockFeet(blocks), 1, 1), ...trees],
+    };
+  }
+
+  /** The steps of a path the feet cannot walk as a short walk: further round than the tile beside it, or no way at all. */
+  function crossed(r: Rig, discs: readonly Disc[], feet: readonly [number, number], path: string[]): string[] {
+    const shut: string[] = [];
+    let at: Tile = [Math.floor(feet[0] / ART_PX), Math.floor(feet[1] / ART_PX)];
+    let body = feet;
+    for (const d of path) {
+      const next: Tile = [at[0] + DELTA[d]![0], at[1] + DELTA[d]![1]];
+      const route = boxRoute(body, { tile: next }, (x, y, f) => asks(r, [0, 0], x, y, f), discs, 4);
+      let long = 0;
+      let was = body;
+      for (const p of route ?? []) {
+        long += Math.hypot(p.x - was[0], p.y - was[1]);
+        was = [p.x, p.y];
+      }
+      if (!route || long > 3 * ART_PX) shut.push(`${at} > ${next}: ${route ? Math.round(long) : 'no way'}`);
+      body = was;
+      at = next;
+    }
+    return shut;
+  }
+
+  test('round a wall the plate draws through the middle of a tile, which shuts no tile (the ruined hall, the nightly run of 22.12)', () => {
+    const { r, discs } = paintedValley();
     // where the feet stood when the walk timed out: north of the wall, in the upper piece of tile 26,8
     const feet = [1683, 522] as const;
     const from: Tile = [26, 8];
-    const rect = { x: 26, y: 10, w: 1, h: 1 };
-    const crosses = (path: string[]): string[] => {
-      const shut: string[] = [];
-      let at = from;
-      let body: readonly [number, number] = feet;
-      for (const d of path) {
-        const next: Tile = [at[0] + DELTA[d]![0], at[1] + DELTA[d]![1]];
-        // a step is a short walk of the feet: no further round than the tile beside it
-        const route = boxRoute(body, { tile: next }, (x, y, f) => asks(r, [0, 0], x, y, f), discs, 4);
-        let long = 0;
-        let was = body;
-        for (const p of route ?? []) {
-          long += Math.hypot(p.x - was[0], p.y - was[1]);
-          was = [p.x, p.y];
-        }
-        if (!route || long > 3 * ART_PX) shut.push(`${at} > ${next}: ${route ? Math.round(long) : 'no way'}`);
-        body = was;
-        at = next;
-      }
-      return shut;
-    };
+    const rect = named(r.b.map.slots.find((x) => x.id === 'core/ruins-hall'), 'ruined hall');
     const blind = openingPage(r, from).plan(rect)!;
-    expect(crosses(blind.path)[0]).toMatch(/^26,8 > 26,9/);
+    expect(crossed(r, discs, feet, blind.path)[0]).toMatch(/^26,8 > 26,9/);
     const seen = openingPage(r, from, { discs, feet }).plan(rect)!;
-    expect(crosses(seen.path)).toEqual([]);
+    expect(crossed(r, discs, feet, seen.path)).toEqual([]);
     expect(replay(r, from, seen.path)).toMatchObject({ end: seen.goal, refused: [] });
     expect(seen.byTiles).toBeUndefined();
     // shut in on every side, the lines leave no way: the tiles answer, and the plan says so
@@ -470,6 +482,25 @@ describe('the opening e2e plans its walks by the same rule, as its page runs it'
     expect(openingPage(r, from, { discs: ring, feet }).plan(rect)).toEqual({ ...blind, byTiles: true });
     // and with the feet inside a line's own foot too: no piece is theirs
     expect(openingPage(r, from, { discs: [{ x: feet[0], y: feet[1], r: 20 }], feet }).plan(rect)).toEqual({ ...blind, byTiles: true });
+  });
+
+  test('by the wide way where a tree leaves only a tight one: from the arch to the threshold of the night ruins (the GPU run of 22.12)', () => {
+    const { r, discs } = paintedValley();
+    const threshold = named(r.b.map.slots.find((x) => x.id === 'core/night-threshold'), 'night threshold');
+    const from: Tile = [23, 5];
+    const feet = [1504, 352] as const;
+    const tiles = (path: string[]): string[] => {
+      let at = from;
+      return path.map((d) => (at = [at[0] + DELTA[d]![0], at[1] + DELTA[d]![1]]).join(','));
+    };
+    const { path, goal, byTiles } = openingPage(r, from, { discs, feet }).plan(threshold)!;
+    // the dead tree stands in 18,8 with 12 px beside it: a held key slides there from side to side
+    expect(tiles(path)).not.toContain('18,8');
+    expect(tiles(path)).toContain('17,8');
+    expect(path.length).toBeLessThanOrEqual(22);
+    expect(crossed(r, discs, feet, path)).toEqual([]);
+    expect(replay(r, from, path)).toMatchObject({ end: goal, refused: [] });
+    expect(byTiles).toBeUndefined();
   });
 
   /** What the content names, found by its id: a missing one says which. */
