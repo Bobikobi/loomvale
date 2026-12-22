@@ -6,6 +6,8 @@
  * place moves with the body, so a stance cut inside a held picture reads the body's own speed (1.0), planted or not. The distance the foot moves over a whole stance does not depend on
  * where the stance is cut, and the step is the length it is seen against.
  *
+ * The sheet is one cycle of the gait: two steps, or the meta's `steps_per_cycle`.
+ *
  * The log is `{ rows: [...] }`, one row a frame: `tex` and `frame` (sheet and picture), `flip`, `x` (the body's place, world units), `dw` (the cell's drawn width in the same units), `ox` (the
  * anchor's share of the cell), `bpx`, `bpy` and `speed` (the body's place in art px, art px a second), `moving`, `take`.
  */
@@ -43,7 +45,7 @@ interface Cell { width: number; shadow: number; bottom: number; runs: Run[]; pla
 export function readCells(png: PNG, size = png.height): Cell[] {
   const count = png.width / size;
   if (!Number.isInteger(count) || count < 1) throw new Error(`the sheet is ${png.width} x ${png.height}: one row of cells ${size} px wide is wanted (--cell-width)`);
-  const k = size / 128;
+  const k = png.height / 128;
   const thick = Math.max(1, Math.floor(SHADOW.thick * k));
   const cells = Array.from({ length: count }, (_, n): Cell => {
     const opaque = (x: number, y: number): boolean => y >= 0 && png.data[(y * png.width + n * size + x) * 4 + 3]! > ALPHA;
@@ -137,7 +139,8 @@ const middle = (values: readonly number[]): number => {
 export interface StepSlip { fps: number; speed: number; steps: number; stances: number; slip: { median: number; worst: number }; held: { median: number; worst: number }; slid: { median: number; worst: number } }
 
 /** Reads every planted foot of the take's steady sideways stretches. Throws when the log or the sheet cannot be read together. */
-export function readSteps(rows: readonly Row[], cells: readonly Cell[]): StepSlip {
+export function readSteps(rows: readonly Row[], cells: readonly Cell[], stepsPerCycle = 2): StepSlip {
+  if (!Array.isArray(rows) || rows.some((r) => typeof r?.tex !== 'string')) throw new Error('the log is not { rows: [{ tex, frame, x, ... }] }, one object a frame');
   const side = rows.filter((r) => r.moving && /_(left|right)$/.test(r.tex) && !/_(up|down)_(left|right)$/.test(r.tex) && !r.tex.includes('_idle_'));
   const seen = new Map<string, number>();
   for (const r of side) seen.set(r.tex, (seen.get(r.tex) ?? 0) + 1);
@@ -149,7 +152,8 @@ export function readSteps(rows: readonly Row[], cells: readonly Cell[]): StepSli
   for (const r of rows) {
     const steady = r.moving && r.tex === tex && r.speed >= 0.98 * top;
     const last = open[open.length - 1];
-    if (last && (!steady || last.flip !== r.flip || last.take !== r.take || Math.abs(last.bpy - r.bpy) > 0.5)) {
+    const back = open.length > 1 && Math.sign(r.x - last!.x) === -Math.sign(open[1]!.x - open[0]!.x) && r.x !== last!.x;
+    if (last && (!steady || back || last.flip !== r.flip || last.take !== r.take || Math.abs(last.bpy - r.bpy) > 0.5)) {
       stretches.push(open);
       open = [];
     }
@@ -173,7 +177,7 @@ export function readSteps(rows: readonly Row[], cells: readonly Cell[]): StepSli
     }
   }
   if (!(ground > 0) || pictures === 0) throw new Error(`the log has no steady stretch of ${tex}`);
-  const steps = (pictures * 2) / cells.length;
+  const steps = (pictures * stepsPerCycle) / cells.length;
   const step = ground / steps;
 
   const stances: Foot[][] = [];
@@ -214,7 +218,7 @@ const why = (error: unknown): string => (error as Error).message;
 /** What the command line gives: the sheet's pixels (or why there are none) and the log's text. */
 export interface StepInputs { sheet?: PNG; cellWidth?: number; log?: string }
 /** What the clip's meta says of the same body: a log or a sheet that disagrees belongs to another take. */
-export interface StepMeta { poses?: unknown; ground_speed_art_px_per_s?: unknown }
+export interface StepMeta { steps_per_cycle?: unknown; poses?: unknown; ground_speed_art_px_per_s?: unknown }
 
 /** The two lines. A missing or unreadable input fails: a clip whose feet were not read has not passed. */
 export function checkSteps({ sheet, cellWidth, log }: StepInputs, { slip = true, meta = {} }: { slip?: boolean; meta?: StepMeta } = {}): Check[] {
@@ -237,7 +241,7 @@ export function checkSteps({ sheet, cellWidth, log }: StepInputs, { slip = true,
     else if (log === undefined) add('step-slip', false, 'no --steps: the log of a 60 frames a second take', slipBar);
     else {
       try {
-        const read = readSteps((JSON.parse(log) as { rows: Row[] }).rows, cells);
+        const read = readSteps((JSON.parse(log) as { rows: Row[] }).rows, cells, typeof meta.steps_per_cycle === 'number' && meta.steps_per_cycle > 0 ? meta.steps_per_cycle : 2);
         const perStep = read.stances / read.steps;
         const stranger = typeof meta.poses === 'number' && meta.poses !== cells.length ? `the meta names ${meta.poses} poses, the sheet has ${cells.length} pictures`
           : typeof meta.ground_speed_art_px_per_s === 'number' && Math.abs(meta.ground_speed_art_px_per_s - read.speed) > 0.02 * read.speed ? `the meta walks at ${meta.ground_speed_art_px_per_s} art px a second, the log at ${read.speed}` : undefined;

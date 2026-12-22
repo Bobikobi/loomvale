@@ -8,7 +8,8 @@
  * Exit 0 pass, 1 fail, 2 usage.
  * `--sheet <cells.png> --steps <log.json>` (a figure's clip): the drawn cells of the gait and the log of a 60 frames a second take of the built game. The planted feet are read from them
  * (`step-slip`: the slip in a stance as a share of the step, the median foot and the worst; seen from the side only) and the cells are searched for a video's drop shadow (`sheet-shadow`).
- * `--cell-width <px>` when a cell is not square. See `clip-gate-steps.ts`; a figure's clip without them fails those lines.
+ * `--cell-width <px>` when a cell is not square. See `clip-gate-steps.ts`; a figure's clip without them fails those lines
+ * (front and back views owe the sheet too: their cells come from the same videos).
  * `--feel <feel-log.json>` adds the game-feel lines of a real-time recording (frame time, set-off and stop, ...) to the record: see `clip-gate-feel.ts`.
  *
  * A walk drawn in place and seen from the front or the back (meta `view`, or `--view front|back`) slides by construction, so

@@ -94,12 +94,25 @@ describe('step-slip: a planted foot against the step', () => {
     expect(line({})).toMatchObject({ pass: false, value: expect.stringContaining('no --sheet') });
     expect(line({ sheet: run })).toMatchObject({ pass: false, value: expect.stringContaining('no --steps') });
     expect(line({ sheet: run, log: '{' }).pass).toBe(false);
+    for (const foreign of ['{}', '[]', '{"columns":[],"rows":[[1]]}']) expect(line({ sheet: run, log: foreign })).toMatchObject({ pass: false, value: expect.stringContaining('one object a frame') });
     expect(line({ sheet: run, log: '{"rows":[]}' })).toMatchObject({ pass: false, value: expect.stringContaining('no frame') });
     expect(line({ sheet: sheetOf(8, () => [[60, 100, 10, 22, 'lit']]), log })).toMatchObject({ pass: false, value: expect.stringContaining('not the sheet of this take') });
     expect(line({ sheet: run, cellWidth: 100, log })).toMatchObject({ pass: false, value: expect.stringContaining('--cell-width') });
     expect(line({ sheet: run, log }, { poses: 16, ground_speed_art_px_per_s: 120 }).pass).toBe(true);
     expect(line({ sheet: run, log }, { poses: 12 })).toMatchObject({ pass: false, value: { unread: expect.stringContaining('12 poses') } });
     expect(line({ sheet: run, log }, { ground_speed_art_px_per_s: 176 })).toMatchObject({ pass: false, value: { unread: expect.stringContaining('176') } });
+  });
+
+  test('a turn at full speed in one stretch is read as two ways, not as a foot that never moved', () => {
+    const there = take({ slide: 0.5, frames: 200 });
+    const end = there[there.length - 1]!;
+    const back = there.map((r, i) => ({ ...r, flip: false, x: end.x - (i + 1) * 0.75, bpx: end.bpx - (i + 1) * 3 }));
+    expect(slipLine([...there, ...back]).pass).toBe(false);
+  });
+
+  test('the sheet is one cycle of two steps, or as many as the meta says', () => {
+    const line = (steps_per_cycle?: number): Check => checkSteps({ sheet: run, log: JSON.stringify({ rows: take() }) }, { meta: { steps_per_cycle } }).find((c) => c.id === 'step-slip')!;
+    expect((line().value as { steps: number }).steps * 2).toBeCloseTo((line(4).value as { steps: number }).steps, 0);
   });
 
   test('front and back views read the cells only', () => {
@@ -123,6 +136,9 @@ describe('sheet-shadow: a video\'s drop shadow left in the cells', () => {
   test('the bar scales with the cell, and a cell that is not square is named', () => {
     const big = sheetOf(2, () => [[120, 180, 24, 60, 'lit'], [80, 240, 6, 3, 'dark']], 256);
     expect(line(big)).toMatchObject({ pass: true, value: { widest: 3 } });
+    const narrow = new PNG({ width: 96, height: 128 });
+    for (const [y, w] of [[118, 12], [119, 40], [120, 40], [121, 40]] as const) for (let x = 20; x < 20 + w; x++) narrow.data.set(y === 118 ? [0, 0, 0, 0] : [20, 20, 20, 255], (y * 96 + x) * 4);
+    expect(line(narrow, 96)).toMatchObject({ pass: false });
     expect(line(run, 0).pass).toBe(false);
     expect(line(run, Number.NaN).pass).toBe(false);
   });

@@ -644,6 +644,26 @@ describe.skipIf(!ffmpeg)('on a real clip (skipped when ffmpeg or ffprobe is not 
     expect(existsSync(`${broken}.gate.json`)).toBe(false);
   });
 
+  test('a figure owes its cells in every view, and the log of a take only from the side; a wolf owes neither', () => {
+    const meta = join(dir, 'figure.json');
+    writeFileSync(meta, JSON.stringify(R7.A));
+    const cells = join(import.meta.dirname, 'fixtures/clip-steps/shadow-cells.png');
+    const lines = (...flags: string[]): Record<string, boolean> => {
+      const log = vi.spyOn(console, 'log').mockImplementation(() => undefined);
+      try {
+        main([clip, '--meta', meta, ...flags]);
+      } finally {
+        log.mockRestore();
+      }
+      const { checks } = JSON.parse(readFileSync(gatePath(clip), 'utf8')) as { checks: { id: string; pass: boolean }[] };
+      return Object.fromEntries(checks.filter((c) => ['step-slip', 'sheet-shadow', 'foot-drift'].includes(c.id)).map((c) => [c.id, c.pass]));
+    };
+    expect(lines('--view', 'side')).toEqual({ 'step-slip': false, 'sheet-shadow': false });
+    expect(lines('--view', 'front')).toEqual({ 'foot-drift': true, 'sheet-shadow': false });
+    expect(lines('--view', 'front', '--sheet', cells)).toEqual({ 'foot-drift': true, 'sheet-shadow': false });
+    expect(lines('--body', 'wolf')).toEqual({ 'foot-drift': false });
+  }, 60_000);
+
   test('--no-reference leaves a failed comparison in the record for the CLI body', () => {
     const meta = join(dir, 'no-refs.json');
     writeFileSync(meta, JSON.stringify({ ...wolf(), body: 'none', subject_feet_px: [{ frame: 0, x: 80, y: 45 }] }));
