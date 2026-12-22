@@ -7522,3 +7522,10 @@ The cottage room draws a writing desk and a wall map only where the character's 
 **Result:** pairs within 5 tiles 13 -> 0; within 11.5 tiles 24 -> 24, out of reach by swapping (all 21 stand that near, about 15 whole trees to cut from). `game/test/painted-woods.test.ts` holds it between set trees. Open: whether the wood still reads as rich, with several yellow-green crowns now greener.
 **Retry when:** the far pairs are seen as twins on the live site: new drawings or fewer trees.
 **Model:** Opus 5.6, lane twins. **Link:** public #1703.
+
+## 2026-12-22 ❌ The cover's shade drawn as rectangles of itself is not landed: taking the whole shade away saves nothing that can be measured (track #1204, S2)
+- **Tried:** the woods' dappled shade is one image the size of the land, blended over the ground; #1605 drew only the 11.5% of it where shade can lie. Same picture by construction, tests green.
+- **Result:** its own bar was 1 Mcycle a frame in one scene, the runs apart. The quiet run of 21.12 00:45 (load 2.2, 3 + 3 runs a scene) took the shade away whole, the most this could save: 0.32 at the meadow (base spread 0.80), -0.05 at the town at noon (spread 0.58).
+- **Why:** measured. The deep woods and a phone's GPU were not.
+- **Retry when:** `hold=nocovershade` saves 1 Mcycle or more, outside the base's spread, in a scene in the woods or on a phone.
+- Model: claude-opus-5-6. Link: #1605, tag `attempt/2026-12-cover-rects`.
