@@ -7567,7 +7567,7 @@ Two lines of the pull request's body, asked by `tools/src/pr-rules.ts`. `Ceiling
 
 ## 2026-12-22 ✅ A thing the plate draws can stand until a place is restored: its foot line names the restore and its painted piece
 - **Tried:** the arch way opened in the kernel, while the painted rubble and its foot line stayed (#1568): from 23,11 she stopped at row 9.6 for good.
-- **Chosen:** a line in `valley-v1.blocks.json` may carry `until` (a restore's id) and `pieces` (picture ids). Once restored, line and drawing go in one step; no pixel is filled by code, the ground under the piece is the painting's own. In that file because it is written by hand and no exporter rewrites it.
-- **Result:** shut she stops at row 11.1; open she walks through to the arch mouth, from both columns (`painted-blocks.test.ts`). The slab beside the heap is another piece, has its own line and stays.
+- **Chosen:** a line in `valley-v1.blocks.json` may carry `until` (a restore's id) and `pieces` (picture ids). Once restored, line and drawing go together; the ground under the piece is the painting's own. That file is hand-written; no exporter rewrites it.
+- **Result:** shut she stops at row 11.1; open she walks through to the arch mouth, from both columns (`painted-blocks.test.ts`). The slab beside it is another piece and stays.
 - **Gap:** the 3D game does not read it (paused).
-- **Retry when:** a restore must change a drawing, not only take one away. Model: Claude Opus 5.6.
+- **Retry when:** a restore must change a drawing, not only take one away. Model: Claude Opus 5.6. PR #1744.
