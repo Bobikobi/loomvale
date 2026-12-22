@@ -7,6 +7,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { CastLayer, type Caster } from '../src/cast-layer';
 import { SUN_TODAY, footRows, sunAt, sunKey, type Shadow, type Sun } from '../src/cast';
 import { daySun } from '../src/day-light';
+import { wearsBodyLight } from '../src/light';
 
 vi.mock('phaser', () => {
   const any: unknown = new Proxy(class {}, { get: (t, k) => (k === 'then' ? undefined : k === 'prototype' ? t.prototype : any), apply: () => any });
@@ -210,5 +211,35 @@ describe('a standing caster\'s draw is kept while its numbers stand', () => {
     expect(b.w).toBeLessThan(a.w * 0.7);
     expect(b.w).toBeGreaterThan(a.w * 0.3);
     expect(Math.abs(a.foot - b.foot)).toBeLessThanOrEqual(3);
+  });
+});
+
+/** STYLE 4's body light is a flat copy of a person that takes no light: right in the pixel world, a daylight edge round a night-dark body on a painted land (Maru at 22:00) */
+describe('a townsperson\'s body light', () => {
+  it.each([['noon', 720, 0], ['17:00', 1020, 1], ['22:00, in reach of the rig\'s lamp', 1320, 1]] as const)('at %s: laid in the pixel world as the sun or lamp stands, never made on a painted land', (_name, minute, laid) => {
+    const made: string[] = [];
+    const px = { data: new Uint8ClampedArray(40 * 64 * 4).fill(255), width: 40, height: 64 };
+    const ctx = { drawImage: () => undefined, createImageData: () => ({ data: new Uint8ClampedArray(40 * 64 * 4) }), getImageData: () => px };
+    vi.stubGlobal('document', { createElement: () => ({ getContext: () => ctx }) });
+    try {
+      for (const painted of [false, true]) {
+        made.length = 0;
+        const texture = { key: 'core/base-kit:chars/maru_idle_front', get: () => frames[0], has: () => false, getSourceImage: () => ({ width: 40, height: 64 }), getFrameNames: () => ['0'] };
+        const image = { visible: true, alpha: 1, x: 60, y: 60, originX: 0.5, originY: 1, scaleX: 1, scaleY: 1, angle: 0, depth: 60, flipX: false, isTinted: false, texture, frame: frames[0], getData: () => undefined };
+        const l = rig([{ image, layer: 'standing', mode: 'rest', enabled: true, body: wearsBodyLight(true, painted), rest: 'standing' } as unknown as Caster]);
+        // the painted land's shadow tint and blur, which the pixel world has none of
+        if (!painted) l.multiply = undefined;
+        Object.assign(l, {
+          bodyTex: new Set(),
+          scene: { cameras: { main: { worldView: l.view } }, game: chain(), add: { image: () => chain() }, textures: { get: () => texture, exists: () => false, createCanvas: (key: string) => (made.push(key), chain()) } },
+        });
+        l.update(minute);
+        expect(made.filter((k) => k.startsWith('body:'))).toHaveLength(painted ? 0 : laid);
+        // its shadow is laid all the same
+        expect(l.paints.flatMap((p) => p.draws)).toHaveLength(1);
+      }
+    } finally {
+      vi.unstubAllGlobals();
+    }
   });
 });

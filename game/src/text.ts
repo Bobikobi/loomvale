@@ -18,6 +18,7 @@ import {
   minuteOfDay,
   nightEnds,
   nightFalls,
+  nodeVerb,
   offeredTo,
   questShut,
   powerCap,
@@ -30,6 +31,7 @@ import {
   hpCap,
   slotsFor,
   treeNode,
+  verbLevel,
   workSpeedPermille, type PublicState } from '@game/kernel';
 import type { WORN_EFFECTS } from '@game/schema';
 import { feedTooLate, fireName, tendLine } from './fires';
@@ -52,6 +54,28 @@ export function nodeAction(b: Bundle, r: Bundle['resources'][string]): string {
   if (r.tool === 'axe') return 'Fell tree';
   if (r.tool === 'rod') return 'Fish';
   return r.work === 'mine' ? `Mine ${itemName(b, r.output)}` : `Gather ${itemName(b, r.output)}`;
+}
+
+/** What each node above the first level says to the player of this session, and the xp it was worked out for: the prompt asks on every frame. */
+const locks = new Map<string, { xp: number; label: string | undefined }>();
+
+/** Another session's xp can read the same under other rules: begin with nothing kept. */
+export function forgetLocks(): void {
+  locks.clear();
+}
+
+/** The prompt on a node above the player's level ("Forest mushroom: Foraging level 2"), by the kernel's own rule; undefined when the level is met. */
+export function nodeLock(b: Bundle, s: PublicState, r: Bundle['resources'][string]): string | undefined {
+  if (r.level <= 1) return undefined;
+  const verb = nodeVerb(r);
+  const xp = s.player.xp[b.verbs[verb]] ?? 0;
+  let kept = locks.get(r.id);
+  if (kept?.xp !== xp) {
+    const met = verbLevel(b, s, verb) >= r.level;
+    kept = { xp, label: met ? undefined : `${itemName(b, r.output)}: ${b.professions[b.verbs[verb]]?.name ?? 'gathering'} level ${r.level}` };
+    locks.set(r.id, kept);
+  }
+  return kept.label;
 }
 
 /** milli-gold as whole coins, rounded down, for what is held or got: 2500 -> "2" (the owner, 08.12: no decimals) */

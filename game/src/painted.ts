@@ -38,7 +38,7 @@ import { PaintedBlades, readBlades, type BladesLoad } from './painted-blades';
 import { PaintedThreads } from './painted-threads';
 import { ShadeCopies, bladeShade, maskRows } from './painted-blades-core';
 import type { CoverBakeAsk, CoverBaked, CoverMasksAsk, ShadeAsk, ShadeRead } from './shade-worker';
-import { PaintedCuts, platedSheet, platedUnits, readCuts, type CutsLoad } from './painted-cuts';
+import { PaintedCuts, platedSheet, platedUnits, readCuts, wearsCut, type CutsLoad } from './painted-cuts';
 import { PaintedWoods, WOODS_KEY, readWoods, woodsFeet, type WoodsLoad } from './painted-woods';
 import * as Phaser from 'phaser';
 import { cutFromPainted, idleEmitter, keptInPainted } from './idle-air';
@@ -117,8 +117,11 @@ const ART = 4;
 /** the depths of what stands and walks on a land: a foot's row in world px. Under it lie the ground's own layers and the flat decals (2 to 3.5); from 4000 on, the sky's effects; the fog lies over the night's pool (light.ts NIGHT_LAYERS) */
 const STRIP_DEPTH_MIN = 8;
 const STRIP_DEPTH_MAX = 4000;
-/** what is the painting's own and keeps the painting's order: its pieces (and their wind copies and see-through windows), its layers, its fog, water and halo. The figure (`painted:figure`), her contact patch and the world's sprites are actors */
-const PIECE_KEY = /^painted:(objects|wind|front|cover|ground|walls|fog|still|water|wall-shade|halo)/;
+/**
+ * what is the painting's own and keeps the painting's order: its pieces (and their wind copies, bush meshes and see-through windows), its layers, its fog, water and halo. The figure
+ * (`painted:figure`), her contact patch and the world's sprites are actors, and each asks for the walls' strips over it: a new kind of piece is named here, or it draws hundreds of them (#1767)
+ */
+const PIECE_KEY = /^painted:(objects|wind|clumpmesh|front|cover|ground|walls|fog|still|water|wall-shade|halo)/;
 /** the fog's noise tile, texels a side (the cap on its density is in fogform.ts) */
 const NOISE_SIZE = FOG_NOISE.size;
 /** the longest a streamed land holds her step at an unlit unit's edge, ms (the maze peek's hold) */
@@ -3544,7 +3547,8 @@ export class PaintedMount {
     const textures = this.world.textures;
     const mine = this.scene.objects.flatMap((o, i) => {
       const at = tiles.pieces[i];
-      return at && at[0] === ui && pieceLean(o) > 0 ? [{ i, o, at }] : [];
+      // a piece that wears a cut stands still, on the unit's own sheet where the cut is laid: the wind's sheets come drawn from the exporter, with the painting's old picture of it
+      return at && at[0] === ui && pieceLean(o) > 0 && !wearsCut(this.plated, ui, i) ? [{ i, o, at }] : [];
     });
     if (!mine.length) return;
     const keys: Record<'tall' | 'low', string> = { tall: `painted:wind@${u.ux},${u.uy}`, low: `painted:wind-low@${u.ux},${u.uy}` };

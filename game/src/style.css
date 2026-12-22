@@ -112,6 +112,31 @@ body {
   pointer-events: none;
 }
 
+/* the presses beside a dialogue: over the HUD and the world, under the on-screen buttons (ui.ts puts it before them) */
+#ui > .dialog-behind {
+  position: fixed;
+  inset: 0;
+}
+
+/* a valley that did not load says so under the waking box: its Try again is pressed through this */
+#ui:has(> .loading.failed) > .dialog-behind {
+  pointer-events: none;
+}
+
+/* the banner of a place lifts the HUD's parts over it, and so over this: they let the press through */
+#ui:has(> .dialog-behind) > .top * {
+  pointer-events: none;
+}
+
+/* the gaps between the buttons are beside the dialogue too */
+#ui:has(> .dialog-behind) > .touch .tbtns {
+  pointer-events: none;
+}
+
+#ui:has(> .dialog-behind) > .touch .tbtn {
+  pointer-events: auto;
+}
+
 /* the loading strip lies over the title's lower buttons on a phone: a tap goes through it (once it says the load failed, its own button is pressed) */
 #ui > .loading.behind:not(.failed) {
   pointer-events: none;
