@@ -14,7 +14,7 @@ import { loadBundle } from './helpers/world';
  *   art places  - the tile is made in the page from the painted land's origin (x0, y0), which the kernel's map does not have;
  *   cross       - the walk across the valley has no band and no start to choose.
  */
-const UNREAD_HERE: Record<string, string> = { 'camp-night': 'art place', 'meadow-wind': 'art place', 'cross-valley': 'the walk across the valley' };
+const UNREAD_HERE: Record<string, string> = { 'camp-night': 'art place', 'camp-fire-night': 'art place', 'meadow-wind': 'art place', 'cross-valley': 'the walk across the valley' };
 
 function openTiles(): (x: number, y: number) => boolean {
   const b = loadBundle();
