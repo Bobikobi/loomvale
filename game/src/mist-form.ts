@@ -1,6 +1,6 @@
 import { fogSkyOf } from './fogform';
 import { type GradeRow, LUMA, applyGrade, gradeAt, isIdentity } from './grade-shader';
-import { fogColour } from './look';
+import { fogColour, lightOnFog } from './look';
 import type { LightRow } from './painted';
 import { litAt } from './painted-table';
 
@@ -69,6 +69,11 @@ export const MIST = {
   thin: [10, 70],
   /** how much of the chroma of the hour's light, as the grade shows it, the mist takes (none reads as smoke over a warm evening, all of it as dust) */
   keep: 0.22,
+  /**
+   * The night takes the mist's light, never its thickness (the look lead, 22.12): the fog's floor (look.ts FOG_FLOOR) keeps a thin fog pale, and this mist, which hides the land, read under it as a
+   * grey day. While the hour's light on it falls from `from` to `to`, its brightness on the screen falls to `left` of what the floor gives; at 19:30 all of it is there, from 20:30 it is `left`.
+   */
+  night: { from: 0.32, to: 0.12, left: 0.6 },
 } as const;
 
 /**
@@ -97,13 +102,13 @@ const luma = (c: readonly number[]): number => c[0]! * LUMA[0] + c[1]! * LUMA[1]
 
 /**
  * The mist's two tones at an hour, as colours to draw before the grade: a bank's lit side is as bright as the hour's sky (fogSkyOf), its shade as bright as the hour's light on the fog (fogColour), and
- * both take their hue from that light as the screen shows it, with `keep` of its chroma. Once at an hour's step, never in a frame.
+ * both take their hue from that light as the screen shows it, with `keep` of its chroma and `dim` of its brightness. Once at an hour's step, never in a frame.
  */
-export function mistTones(light: readonly [number, number, number], sky: readonly [number, number, number], g: GradeRow, keep: number = MIST.keep): { light: [number, number, number]; shade: [number, number, number] } {
+export function mistTones(light: readonly [number, number, number], sky: readonly [number, number, number], g: GradeRow, keep: number = MIST.keep, dim = 1): { light: [number, number, number]; shade: [number, number, number] } {
   const shown = applyGrade(light, g);
   const y = luma(shown);
   const tone = (at: number): [number, number, number] =>
-    throughGrade(shown.map((v) => Math.min(1, Math.max(0, at * (1 + (keep * (v - y)) / Math.max(y, 1e-3))))) as [number, number, number], g);
+    throughGrade(shown.map((v) => Math.min(1, Math.max(0, at * dim * (1 + (keep * (v - y)) / Math.max(y, 1e-3))))) as [number, number, number], g);
   return { light: tone(luma(applyGrade(sky, g))), shade: tone(y) };
 }
 
@@ -112,8 +117,11 @@ export function mistTones(light: readonly [number, number, number], sky: readonl
  * deep, and a mist under that light was a fifth darker at noon than at 10:00 and read as smoke.
  */
 export function mistTonesAt(rows: readonly LightRow[], minute: number, twohours = false): ReturnType<typeof mistTones> {
-  const light = fogColour(litAt(rows, minute, twohours));
-  return mistTones(light, fogSkyOf(light), gradeAt(rows, minute));
+  const hour = litAt(rows, minute, twohours);
+  const light = fogColour(hour);
+  const { from, to, left } = MIST.night;
+  const day = Math.min(1, Math.max(0, (luma(lightOnFog(hour)) - to) / (from - to)));
+  return mistTones(light, fogSkyOf(light), gradeAt(rows, minute), MIST.keep, left + (1 - left) * day);
 }
 
 const n = (v: number, d = 6): string => {
@@ -165,7 +173,7 @@ uniform vec4 uUnit;
 uniform vec2 uWalker;
 uniform float uTime;
 uniform float uShow;
-uniform float uIn; // 0 to 1 as it gathers over a land that has just opened
+uniform float uRise; // 0 to 1 as the trees of a land that has just opened rise out of it
 uniform vec3 uLight; // the mist's lit side
 uniform vec3 uShade; // its shaded side
 varying vec2 outTexCoord;
@@ -186,13 +194,11 @@ void main () {
   vec2 p = (uUnit.xy + outTexCoord * uUnit.zw) * uSize;
   p.y = uSize.y - p.y;
   // the painting's trees are cut up to 3 px short of the land's edge: the strip outside them reads the height just inside, or it stands as a straight grey line
-  float high = texture2D(uHigh, clamp(p, vec2(3.5), uSize - 3.5) / uSize).r * 255.0;
+  float high = texture2D(uHigh, clamp(p, vec2(3.5), uSize - 3.5) / uSize).r * 255.0 * uRise;
   float thin = smoothstep(${n(MIST.thin[0], 1)}, ${n(MIST.thin[1], 1)}, high);
   float a = ${n(MIST.haze.peak)} * smoothstep(${n(MIST.haze.from)}, ${n(MIST.haze.to)}, away(p));
   float t = a * ${n(MIST.haze.tone)};
   ${MIST.sheets.map((l) => sheet(l, wind, texels)).join('\n  ')}
-  a *= uIn;
-  t *= uIn;
   if (uShow > 0.5) { gl_FragColor = vec4(vec3(a), 1.0); return; }
   gl_FragColor = vec4(clamp(uShade * (a - t) + uLight * t, 0.0, a), a);
 }`;

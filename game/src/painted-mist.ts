@@ -1,6 +1,6 @@
 import * as Phaser from 'phaser';
 import { paintedFogDepth } from './light';
-import { mistShader } from './mist-form';
+import { MIST, mistShader } from './mist-form';
 import { HeightScratch, MARGIN, PLANTS, type StandingPiece, TALL, TILE, groundLines, heightSteps } from './mist-heights';
 import { bandRenderer, type BandStorage } from './tex-bands';
 import { DEFAULT_WIND } from './wind';
@@ -14,11 +14,15 @@ import { DEFAULT_WIND } from './wind';
 /** One byte a scene px: the only texture the mist holds beside its noise. The lit fog's four masks and its wall field (four bytes a px) are not loaded under it. */
 const HIGH_KEY = 'painted:mist-high';
 const NOISE_KEY = 'painted:mist-noise';
-/** how long it gathers over a land that has just opened, ms */
-const GATHER_MS = 1200;
-/** It begins to gather once the trees in her view have their heights (tiles within this many scene px of her), or a crown would stand under it whole and clear a tile at a time; and it waits no longer than this, ms. */
+/** The mist stands from the land's first frame. The trees rise out of it together, over this long, ms. */
+const RISE_MS = 1200;
+/** They begin once all in her view have their heights (tiles within this many scene px of her), or a crown would come out of it a tile at a time; after this long, ms, those that have theirs begin. */
 const NEAR = 400;
-const WAIT_MS = 4000;
+const WAIT_MS = 8000;
+/** She did not walk this far in a frame, scene px: she woke or was carried there, so the trees round her rise anew if theirs are still to come. */
+const JUMP = 256;
+/** The noise tile until its picture is in: one grey, the three mists' mean, so the land is under an even mist and never bare. */
+const EVEN = `rgb(${Array(3).fill(Math.round(MIST.sheets[1]!.mean * 255)).join(',')})`;
 
 /** What the mist needs from the land it lies on, read as it draws. */
 export interface MistLand {
@@ -29,7 +33,8 @@ export interface MistLand {
   time(): number;
   /** her tile's corner, scene px, y down */
   walker(): readonly [number, number];
-  /** whether pieces of the land's sheet are still on their way (piece) */
+  /** whether the land where she stands is in and lit, so its pieces begin to come (piece), and whether some are still on their way */
+  lit(): boolean;
   coming(): boolean;
   hold: ReadonlySet<string>;
 }
@@ -63,9 +68,12 @@ export class PaintedMist {
   private readonly rows: number;
   private scratch?: HeightScratch;
   private store?: BandStorage;
-  private bornAt = -1;
-  /** its first drawn frame, by the same clock */
-  private laidAt = -1;
+  /** when the land was first seen lit, and when the trees began to rise, by the scene's clock */
+  private litAt = -1;
+  private roseAt = -1;
+  private was: readonly [number, number] = [0, 0];
+  /** the hour's tones are known: before that it is not drawn */
+  private toned = false;
   /** the kit's trees as they were last read, and each picture's alpha by its key */
   private readonly kits = new Map<Kit, { id: string; was: string }>();
   private readonly kitAlpha = new Map<string, { w: number; h: number; a: Uint8Array }>();
@@ -77,16 +85,16 @@ export class PaintedMist {
     groundLines(plants.map((o) => ({ x: o.x0, y: o.y0, w: o.w, h: o.h }))).forEach((g, k) => this.grounds.set(plants[k]!.i, g));
   }
 
-  /** Lays the mist's quad: `noise` is the fog's noise tile, `texels` its side, (x, y) the land's origin in world px and `art` its scene px a world px. */
-  open(noise: CanvasImageSource, texels: number, x: number, y: number, art: number): void {
+  /** Lays the mist's quad, before the land's first frame: `texels` is the side of the fog's noise tile (noise), (x, y) the land's origin in world px and `art` its scene px a world px. */
+  open(texels: number, x: number, y: number, art: number): void {
     if (this.quad) return;
     const { textures } = this.world;
     const tile = textures.exists(NOISE_KEY) ? undefined : textures.createCanvas(NOISE_KEY, texels, texels);
     if (tile) {
-      tile.getContext().drawImage(noise, 0, 0);
-      tile.refresh();
-      // a noise is one read between its cells, so the tile is the one texture here that is smoothed
-      tile.setFilter(Phaser.Textures.FilterMode.LINEAR);
+      const ctx = tile.getContext();
+      ctx.fillStyle = EVEN;
+      ctx.fillRect(0, 0, texels, texels);
+      this.smooth(tile);
     }
     this.layHeights();
     const { land } = this;
@@ -103,7 +111,7 @@ export class PaintedMist {
           set('uWalker', [wx, land.height - wy]);
           set('uTime', land.time());
           set('uShow', land.hold.has('fogmap') ? 1 : 0);
-          set('uIn', this.gathered());
+          set('uRise', this.risen());
           set('uLight', this.tones.light);
           set('uShade', this.tones.shade);
         },
@@ -118,27 +126,55 @@ export class PaintedMist {
     this.readLevers();
   }
 
+  /** The fog's noise, drawn into its tile when its picture is in. */
+  noise(img: CanvasImageSource): void {
+    const tile = this.world.textures.get(NOISE_KEY) as Phaser.Textures.CanvasTexture;
+    tile.getContext().drawImage(img, 0, 0);
+    this.smooth(tile);
+  }
+
+  /** Sends the noise tile up. A noise is one read between its cells, so it is the one texture here that is smoothed. */
+  private smooth(tile: Phaser.Textures.CanvasTexture): void {
+    tile.refresh();
+    tile.setFilter(Phaser.Textures.FilterMode.LINEAR);
+  }
+
   /** The measuring lever `nofog`, read again when the levers change. */
   readLevers(): void {
-    this.quad?.setVisible(!this.land.hold.has('nofog'));
+    this.quad?.setVisible(this.toned && !this.land.hold.has('nofog'));
   }
 
   /** The hour's two tones (mist-form.ts mistTones). */
   light(tones: { light: [number, number, number]; shade: [number, number, number] }): void {
     this.tones = tones;
+    this.toned = true;
   }
 
-  /** How much of it has gathered: all of it where the fog's clock is held, so a measure's first frame is its last. */
-  private gathered(): number {
+  /** How far the trees have risen out of it: all the way where the fog's clock is held, so a measure's first frame is its last. */
+  private risen(): number {
     if (this.land.hold.has('fog')) return 1;
-    if (this.bornAt < 0) {
-      const now = this.world.time.now;
-      if (this.laidAt < 0) this.laidAt = now;
-      if (now - this.laidAt < WAIT_MS && (this.land.coming() || (this.making && this.far(this.making.k) < NEAR) || [...this.stale].some((k) => this.far(k) < NEAR))) return 0;
-      this.bornAt = now;
+    const { now } = this.world.time;
+    const at = this.land.walker();
+    if (Math.hypot(at[0] - this.was[0], at[1] - this.was[1]) > JUMP) {
+      this.litAt = -1;
+      if (!this.land.lit() || this.waits()) this.roseAt = -1;
     }
-    const k = Math.min(1, (this.world.time.now - this.bornAt) / GATHER_MS);
+    this.was = at;
+    if (this.roseAt < 0) {
+      if (!this.land.lit()) return 0;
+      if (this.litAt < 0) this.litAt = now;
+      if (this.waits() && now - this.litAt < WAIT_MS) return 0;
+      this.roseAt = now;
+    }
+    const k = Math.min(1, (now - this.roseAt) / RISE_MS);
     return k * k * (3 - 2 * k);
+  }
+
+  /** Whether a tree in her view may still be without its height. */
+  private waits(): boolean {
+    if (this.land.coming() || (this.making && this.far(this.making.k) < NEAR)) return true;
+    for (const k of this.stale) if (this.far(k) < NEAR) return true;
+    return false;
   }
 
   /** Whether the mist is laid and every height it knows of is in it. */

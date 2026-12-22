@@ -32,6 +32,24 @@ describe('the valley\'s mist (public #1307)', () => {
     }
   });
 
+  it('is a night\'s mist by night: under the fog\'s own floor the whole frame read as a grey day with a lamp in it (the look lead, 22.12)', () => {
+    const luma = (c: number[]) => 0.3 * c[0]! + 0.59 * c[1]! + 0.11 * c[2]!;
+    const bank = (minute: number) => luma(shownAt(minute).light);
+    // under half of 19:30's light, yet still a bank over the dark ground, not a black veil
+    for (const minute of [1230, 1290, 1350, 1410, 120, 300]) {
+      expect(bank(minute), `the bank at ${minute}`).toBeLessThan(90);
+      expect(bank(minute), `the bank at ${minute}`).toBeGreaterThan(55);
+    }
+    // it goes down with the evening's light, no ten minutes of the clock take a third of it
+    for (let minute = 1170; minute < 1350; minute += 10) {
+      expect(bank(minute + 10), `after ${minute}`).toBeLessThan(bank(minute) + 0.5);
+      expect(bank(minute + 10), `after ${minute}`).toBeGreaterThan(bank(minute) * 0.67);
+    }
+    // and it turns blue: more blue than red once it is dark
+    const late = shownAt(1410).light;
+    expect(late[2]! - late[0]!).toBeGreaterThan(10);
+  });
+
   it('a row with no grade draws the colour as it is wanted', () => {
     expect(throughGrade([0.2, 0.4, 0.6], IDENTITY_GRADE)).toEqual([0.2, 0.4, 0.6]);
   });

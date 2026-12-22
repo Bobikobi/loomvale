@@ -1207,9 +1207,9 @@ export class PaintedMount {
   /** a streamed land's lit fog: 'off' until settled, then 'loading', 'on' or 'none'; per unit its quad (made once its mask is in) */
   private fogState: 'off' | 'loading' | 'on' | 'none' = 'off';
   private fogUnits = new Map<string, { unit: StreamUnitMeta; quad?: Phaser.GameObjects.Shader }>();
-  /** the valley's mist (painted-mist.ts), in place of every fog program on a land that wears it; its noise asked for once, its trees of the kit looked at twice a second */
+  /** the valley's mist (painted-mist.ts), in place of every fog program on a land that wears it; its trees of the kit looked at twice a second; `mistFed`: a land laid whole has given it its pieces */
   private mist?: PaintedMist;
-  private mistAsked = false;
+  private mistFed = false;
   private mistKitAt = -Infinity;
   /** the kit's trees at every stage they can stand at: a stump grows into an oak again */
   private readonly mistKit: (Phaser.GameObjects.Image | Phaser.GameObjects.Sprite)[] = [];
@@ -1680,7 +1680,8 @@ export class PaintedMount {
       this.woods.shadePlate(scene.objects, x, y);
     }
     if (mistOver(scene.id, this.hold)) {
-      this.mist = new PaintedMist(w, { width: scene.width, height: scene.height, time: () => this.fogTime, walker: () => [w.body.x - this.x0 * 64, w.body.y - this.y0 * 64], coming: () => this.alphaQueue.length > 0 || !!this.alphaJob, hold: this.hold }, scene.objects);
+      this.mist = new PaintedMist(w, { width: scene.width, height: scene.height, time: () => this.fogTime, walker: () => [w.body.x - this.x0 * 64, w.body.y - this.y0 * 64], lit: () => !this.tiles || (this.settled() && !!(this.stream?.standingLit() || this.stream?.nearLit())), coming: () => this.alphaQueue.length > 0 || !!this.alphaJob, hold: this.hold }, scene.objects);
+      this.layMist(this.mist);
       this.woods?.boxes().forEach((b, k) => this.mist!.tree(`woods:${k}`, b, b.a));
     }
     if (!this.hold.has('cloud')) this.cloudShade = new CloudShade(w, w.noCast, { x, y, w: scene.width / ART, h: scene.height / ART });
@@ -4989,37 +4990,38 @@ export class PaintedMount {
     return true;
   }
 
-  /**
-   * The valley's mist, once first light settles: its noise tile asked for once and its quad laid (one over the whole land, no unit's texture is in it), then the trees' heights where something
-   * changed. The kit's trees are looked at twice a second, as their seats are.
-   */
+  /** The valley's mist, laid with the land and before its first frame (one quad over the whole land, no unit's texture is in it); its noise tile is asked for at once and drawn in when it comes. */
+  private layMist(mist: PaintedMist): void {
+    mist.open(NOISE_SIZE, this.x0 * T, this.y0 * T, ART);
+    const made = (): void => {
+      const c = document.createElement('canvas');
+      c.width = NOISE_SIZE;
+      c.height = NOISE_SIZE;
+      c.getContext('2d')!.putImageData(new ImageData(fogNoise(NOISE_SIZE, FOG_NOISE.seed) as unknown as Uint8ClampedArray<ArrayBuffer>, NOISE_SIZE, NOISE_SIZE), 0, 0);
+      mist.noise(c);
+    };
+    const file = this.tiles?.fog?.noise;
+    if (!file) {
+      made();
+      return;
+    }
+    BROWSER_EARLY.fetch(`${this.base}/${file}`)
+      .then((b) => BROWSER_EARLY.decode(b))
+      .then((img) => this.later('mist', () => mist.noise(img)))
+      .catch((e: unknown) => {
+        // the tile is this same noise, made once and kept in a file: without the file it is made here, or the mist would stay one even grey
+        console.warn(`painted: the mist's noise did not load, it is made here (${String(e)})`);
+        this.later('mist', made);
+      });
+  }
+
+  /** The trees' heights in the mist, once first light settles and then where something changed. The kit's trees are looked at twice a second, as their seats are. */
   private stepMist(walking: boolean): boolean {
     const mist = this.mist;
-    if (!mist) return false;
-    if (!this.mistAsked) {
-      if (this.tiles && !this.settled()) return false;
-      this.mistAsked = true;
-      const open = (img: CanvasImageSource): void => mist.open(img, NOISE_SIZE, this.x0 * T, this.y0 * T, ART);
-      const made = (): void => {
-        const c = document.createElement('canvas');
-        c.width = NOISE_SIZE;
-        c.height = NOISE_SIZE;
-        c.getContext('2d')!.putImageData(new ImageData(fogNoise(NOISE_SIZE, FOG_NOISE.seed) as unknown as Uint8ClampedArray<ArrayBuffer>, NOISE_SIZE, NOISE_SIZE), 0, 0);
-        open(c);
-      };
-      const file = this.tiles?.fog?.noise;
-      if (file) {
-        BROWSER_EARLY.fetch(`${this.base}/${file}`)
-          .then((b) => BROWSER_EARLY.decode(b))
-          .then((img) => this.later('mist', () => open(img)))
-          .catch((e: unknown) => {
-            // the tile is this same noise, made once and kept in a file: without the file it is made here, so the valley is never left bare
-            console.warn(`painted: the mist's noise did not load, it is made here (${String(e)})`);
-            this.later('mist', made);
-          });
-      } else made();
+    if (!mist || (this.tiles && !this.settled())) return false;
+    if (!this.mistFed) {
+      this.mistFed = true;
       if (!this.tiles) for (const o of this.scene.objects) mist.piece(o, this.sheetAlphaOf(o));
-      return true;
     }
     const now = this.world.time.now;
     if (now - this.mistKitAt >= 500) {
