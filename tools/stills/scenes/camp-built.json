@@ -1,4 +1,0 @@
-[
-  { "name": "ring-built-never-lit", "at": [14, 13], "hour": "22:30", "light": "never-lit", "camp": ["core/campfire"] },
-  { "name": "ring-built-lit-once", "at": [14, 13], "hour": "22:30", "camp": ["core/campfire"] }
-]

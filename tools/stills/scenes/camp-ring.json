@@ -1,5 +1,0 @@
-[
-  { "name": "fire-never-lit", "at": [14, 13], "hour": "22:30", "light": "never-lit", "fire": [15, 13] },
-  { "name": "ring-marker-alone", "at": [14, 13], "hour": "22:30", "light": "never-lit" },
-  { "name": "fire-lit-once", "at": [14, 13], "hour": "22:30", "fire": [15, 13] }
-]

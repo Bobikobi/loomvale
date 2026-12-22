@@ -33,17 +33,14 @@ const CALM_MEAN = 0.1;
 const CALM_LOOKS = 4;
 
 const RENDERER = `(() => { const g = document.createElement('canvas').getContext('webgl'); const e = g && g.getExtension('WEBGL_debug_renderer_info'); return e ? String(g.getParameter(e.UNMASKED_RENDERER_WEBGL)) : 'no webgl'; })()`;
-const FACTS = `(() => { const g = window.__game, w = g.world, p = window.__painted; return { minute: p.minuteNow(), lit: p.litMinute, night: w.night, rain: w.rainNow, light: w.lanternFor !== undefined, lightings: window.__lightings, pools: w.pool ? w.pool.lastLights.map((l) => l.kind).sort() : null, camp: g.session.state.player.camp, at: g.session.pos, zoom: w.cameras.main.zoom }; })()`;
+const FACTS = `(() => { const g = window.__game, w = g.world, p = window.__painted; return { minute: p.minuteNow(), lit: p.litMinute, night: w.night, rain: w.rainNow, light: w.lanternFor !== undefined, pools: w.pool ? w.pool.lastLights.map((l) => l.kind).sort() : null, camp: g.session.state.player.camp, at: g.session.pos, zoom: w.cameras.main.zoom }; })()`;
 /** Puts her light out, and says whether it burned. */
 const PUT_OUT = `(() => { const w = window.__game.world, burned = w.lanternFor !== undefined; w.lanternFor = undefined; return burned; })()`;
 
-/**
- * Whether the camera was away from her own view: a built camp ends a task, whose reward glides the camera to a stone and closer, and lets it go at a zoom that is not the painted land's.
- * The game's own fit() brings back the zoom the page began with.
- * Workaround for a bug of the game (22.12.2026): world.ts stoneRelease() sets the pixel land's zoom on the painted land. When that is mended, keep the wait for the hold and take the fit() out,
- * so that a zoom that does not come back ends the run instead of being hidden.
- */
-const VIEW_LOST = `(() => { const w = window.__game.world; if (w.stoneHeld) return true; if (w.cameras.main.zoom === window.__zoom) return false; w.fit(); return true; })()`;
+/** A reward of the story holds the camera at a stone, closer than her own view: true while it does. */
+const VIEW_HELD = `window.__game.world.stoneHeld === true`;
+/** The page's own zoom did not come back. */
+const ZOOM_LOST = `window.__game.world.cameras.main.zoom !== window.__zoom`;
 
 interface Facts {
   minute: number;
@@ -51,8 +48,6 @@ interface Facts {
   night: number;
   rain: number;
   light: boolean;
-  /** how often her lantern was lit since the page was loaded */
-  lightings: number;
   /** the lights whose pools lie on the ground now, by kind; null while the page has made no pools */
   pools: string[] | null;
   /** the camp's pieces that stand */
@@ -68,7 +63,6 @@ export function notTaken(s: Still, f: Facts): string | undefined {
   const off = (m: number) => Math.min(Math.abs(m - minuteOf(s.hour)), 1440 - Math.abs(m - minuteOf(s.hour)));
   if (off(f.minute) > 6 || off(f.lit) > 6) return `the hour is minute ${Math.round(f.minute)} and the light minute ${Math.round(f.lit)}, not ${s.hour}`;
   if (s.sky === 'rain' ? !(f.rain > 0.9) : f.rain > 0.01) return `the rain is at ${f.rain}`;
-  if (s.light === 'never-lit' && f.lightings > 0) return 'her lantern was lit in this page';
   if ([...f.camp].sort().join() !== [...s.camp].sort().join()) return `the camp holds ${f.camp.join(', ') || 'nothing'}`;
   if (burns(s) !== f.light) return f.light ? 'her light burns' : 'her light does not burn';
   if (f.at[0] !== s.at[0] || f.at[1] !== s.at[1]) return `she stands at ${f.at.join(',')}`;
@@ -114,7 +108,9 @@ export function holds(seen: readonly number[], mean: number): boolean {
 }
 
 /** Waits until the land is lit, nothing is on its way and the picture's light holds. */
-async function settle(page: Page, { name: what, light }: Still, before: number): Promise<void> {
+async function settle(page: Page, s: Still, before: number): Promise<void> {
+  const what = s.name;
+  const lit = burns(s);
   const end = Date.now() + SETTLE_MS;
   let calm = 0;
   let seen: number[] = [];
@@ -123,11 +119,11 @@ async function settle(page: Page, { name: what, light }: Still, before: number):
     await frames(page, CALM_FRAMES, before);
     await closeBoxes(page);
     // the game lights her lantern by itself when dark finds her out of the town, some time after the scene began: a scene without her light puts it out again
-    if (light === 'none' && (await page.eval<boolean>(PUT_OUT))) {
+    if (!lit && (await page.eval<boolean>(PUT_OUT))) {
       calm = 0;
       continue;
     }
-    if ((await page.eval<boolean>(VIEW_LOST)) || !(await page.eval<boolean>(SETTLED)) || (await page.eval<number>(BUSY)) > 0) {
+    if ((await page.eval<boolean>(VIEW_HELD)) || !(await page.eval<boolean>(SETTLED)) || (await page.eval<number>(BUSY)) > 0) {
       calm = 0;
       seen = [];
       continue;
@@ -144,8 +140,6 @@ async function take(page: Page, s: Still): Promise<{ png: Buffer; facts: Facts }
   if (strange) throw new Error(`${s.name}: the camp has no piece called ${strange}`);
   const cold = await page.eval<string | null>(`${JSON.stringify(s.hearths)}.find((id) => !window.__game.world.fires.has(id)) ?? null`);
   if (cold) throw new Error(`${s.name}: the map has no fire called ${cold}`);
-  // dark on open ground makes the game light her lantern and say so; in a scene of a lantern never lit it is not asked
-  await page.eval(`(() => { const ui = window.__game.ui; ${s.light === 'never-lit' ? 'ui.warnAtNight = () => {};' : 'delete ui.warnAtNight;'} return 1; })()`);
   // one write: dark on open ground with no fire yet would light her lantern by itself (ui.ts warnAtNight)
   await page.eval(`(() => { const g = window.__game, s = g.session, w = g.world;
     w.skyForce = ${JSON.stringify(s.sky)};
@@ -158,17 +152,14 @@ async function take(page: Page, s: Still): Promise<{ png: Buffer; facts: Facts }
     for (const id of ${JSON.stringify(s.hearths)}) s.state.player.fires[id] = { lit: s.tick - 1000, until: s.tick + 10 * g.bundle.params.day_length_ms };
     w.refresh();
     return 1; })()`);
-  // Workaround for a bug of the game (22.12.2026): world.ts makes the painted land's pools of light (`this.pool`, for lamps, windows and fires too) only in lightLantern(),
-  // so the ground under a lamp stays dark until her lantern has once been lit in the page. Every scene but a `never-lit` one lights it, and one without her light puts it out.
-  // When the game makes the pools by itself, light it only for the scenes that ask for her light.
-  if (s.light !== 'never-lit') await page.eval('(window.__game.world.lightLantern(), 1)');
-  if (s.light === 'none') await page.eval(PUT_OUT);
+  // the game lights her lantern by itself once, at dark on open ground; a scene that asks for her light does not wait for it
+  await page.eval(burns(s) ? '(window.__game.world.lightLantern(), 1)' : PUT_OUT);
   if (burns(s) && !(await page.eval<boolean>('window.__game.world.lanternFor !== undefined'))) throw new Error(`${s.name} did not take: no light of hers burns at ${s.at.join(',')} at ${s.hour} (never by day, in the town or in a camp's safe round)`);
   await settle(page, s, before);
   await page.eval(STOP);
   try {
     const facts = await page.eval<Facts>(FACTS);
-    const why = notTaken(s, facts) ?? ((await page.eval<boolean>(VIEW_LOST)) ? `the zoom is ${facts.zoom}` : undefined) ?? (await page.eval<string | null>(VIEW_AWAY)) ?? undefined;
+    const why = notTaken(s, facts) ?? ((await page.eval<boolean>(ZOOM_LOST)) ? `the zoom is ${facts.zoom}` : undefined) ?? (await page.eval<string | null>(VIEW_AWAY)) ?? undefined;
     if (why) throw new Error(`${s.name} did not take: ${why}`);
     return { png: await shot(page), facts };
   } finally {
@@ -217,7 +208,7 @@ export async function main(argv: readonly string[]): Promise<number> {
           if (process.env.E2E_GPU === '1' && /swiftshader|llvmpipe|no webgl/i.test(renderer)) throw new Error(`E2E_GPU=1 asked for a real GPU and the renderer is ${renderer}`);
           if (!(await page.eval<boolean>('!!(window.__painted && window.__painted.stream)'))) throw new Error('this build has no painted land: it was built with the pixel ground');
           await page.eval(`(() => { document.getElementById('ui').style.visibility = 'hidden'; return 1; })()`);
-          await page.eval(`(() => { const w = window.__game.world, light = w.lightLantern; window.__lightings = 0; window.__zoom = w.cameras.main.zoom; w.lightLantern = function () { window.__lightings++; return light.call(this); }; return 1; })()`);
+          await page.eval('(window.__zoom = window.__game.world.cameras.main.zoom, 1)');
           for (const s of group) {
             const { png, facts } = await take(page, s);
             writeFileSync(join(out, build.id, `${s.name}.png`), png);

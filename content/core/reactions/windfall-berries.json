@@ -16,7 +16,7 @@
         "respawn_ms": 240000,
         "level": 1,
         "game": "pick",
-        "sprite": "core/base-kit:items/berry",
+        "sprite": "core/base-kit:props/berries_fallen",
         "at": "below"
       }
     }
