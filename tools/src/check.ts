@@ -38,11 +38,14 @@ import { CORE_KIT, richProblem, staleLeft } from './kit/rich';
 import { HELD_WAIVERS, heldProblems, heldRows } from './kit/held';
 import { scaleProblems } from './kit/scale';
 import { checkColors } from './colors';
-import { strayArt, strayIssue } from './art/stray';
+import { ownStrays, strayIssue } from './art/stray';
 import { tagIssues } from './art/tags-check';
 import { angleOutsideIssues } from './angles/outside';
 import { ruleValueIssues } from './decisions/rule-values';
+import { nodeCrownIssues } from './node-crowns';
 import { valleyOverlapIssues } from './valley-overlap';
+import { checkOccluders } from './occluder-gate';
+import { checkWildNumbers, checkWildParams } from './wild-numbers';
 import { raceHeightIssues } from './art/race-height';
 import { checkInk } from './ink-check';
 import { checkSideReach } from './side-reach-check';
@@ -72,11 +75,12 @@ import { checkSea } from './sea';
 import { checkStarts } from './starts';
 import { checkLock } from './lock';
 import { checkBalance } from './balance/check';
-import { mergedPullRequests, gitReader, resolveBase } from './decisions/base';
+import { gitFolderTexts, gitReader, mergedPullRequests, resolveBase } from './decisions/base';
 import { NEXT_FILE, checkNext } from './decisions/next';
 import { checkOtherGames, formatOtherGameIssue } from './other-games';
 import { RATCHETS, checkRatchets } from './decisions/ratchets';
-import { DECISIONS_FILE, checkDecisionsCap } from './decisions/entry-cap';
+import { DECISIONS_DIR, DECISIONS_FILE, checkDecisionsCap, checkDecisionsPlace } from './decisions/entry-cap';
+import { checkDecisionFiles, decisionFiles } from './decisions/files';
 
 export interface CheckResult {
   issues: Issue[];
@@ -167,12 +171,22 @@ export function runRepoCheck(opts: { root?: string; repo?: string; env?: Readonl
   const atBase = base.ref ? gitReader(base.ref, RATCHETS.map((r) => r.file), repo) : null;
   issues.push(...checkRatchets(readHead, atBase ? (file) => atBase.get(file) ?? null : null));
   const capBase = base.ref ? gitReader(base.ref, [DECISIONS_FILE], repo) : null;
-  issues.push(...checkDecisionsCap(readHead(DECISIONS_FILE), capBase ? (capBase.get(DECISIONS_FILE) ?? null) : null));
-  issues.push(...strayIssue(strayArt(repo)));
+  const log = readHead(DECISIONS_FILE);
+  const baseLog = capBase?.get(DECISIONS_FILE) ?? null;
+  issues.push(...checkDecisionsCap(log, baseLog));
+  issues.push(...checkDecisionsPlace(log, baseLog, base.ref ? gitFolderTexts(base.ref, DECISIONS_DIR, repo) : []));
+  issues.push(...checkDecisionFiles(decisionFiles(repo)));
+  issues.push(...strayIssue(ownStrays(repo)));
   issues.push(...tagIssues(repo));
   issues.push(...angleOutsideIssues(result.assembled, base.ref, repo));
   issues.push(...ruleValueIssues(repo));
   issues.push(...valleyOverlapIssues(repo));
+  issues.push(...checkOccluders(repo, opts.root));
+  if (result.assembled.bundle) {
+    const { map, params } = result.assembled.bundle;
+    issues.push(...nodeCrownIssues(result.assembled.bundle, repo));
+    issues.push(...checkWildNumbers(map.creatures, result.assembled.origin[map.id] ?? 'content/core/map.json', repo), ...checkWildParams(params, repo));
+  }
   issues.push(...raceHeightIssues(repo));
   const otherGames = checkOtherGames(repo, env);
   issues.push(...otherGames.issues);

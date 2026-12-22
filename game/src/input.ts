@@ -33,7 +33,7 @@ export function stickFrom(dx: number, dy: number, width: number): [number, numbe
   return [(dx / r) * speed, (dy / r) * speed];
 }
 
-const KEY_DIR: Record<string, Dir> = {
+export const KEY_DIR: Record<string, Dir> = {
   ArrowUp: 'up',
   KeyW: 'up',
   ArrowDown: 'down',
@@ -44,7 +44,7 @@ const KEY_DIR: Record<string, Dir> = {
   KeyD: 'right',
 };
 
-const KEY_BUTTON: Record<string, Button> = {
+export const KEY_BUTTON: Record<string, Button> = {
   Space: 'a',
   Enter: 'a',
   KeyE: 'a',
@@ -224,6 +224,8 @@ export class Controls {
 
   private typing(e: KeyboardEvent): boolean {
     const t = e.target as HTMLElement | null;
+    // a slider takes the arrows and no letter: every other key still reaches the game, so Escape closes the window it is in
+    if (t?.tagName === 'INPUT' && (t as HTMLInputElement).type === 'range') return e.code.startsWith('Arrow');
     return !!t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.isContentEditable);
   }
 

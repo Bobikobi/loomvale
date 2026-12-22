@@ -32,6 +32,7 @@ Also:
 - **A visual layer names its row.** A pull request that adds or changes a visual layer, or a per-frame system, names its B6 row and shows that row's cost before and after.
 - **Background budgets are slices of 16.7 ms.** A background-work budget (a `*_BUDGET_MS` constant) is a slice of a 16.7 ms frame, never of a 33 ms one.
 - **The speed lane owns the sum.** Each new pass, filter or canvas texture is listed in its pull request, and the speed lane reviews the total.
+- **A new system declares its budget row before it lands.** Clothes, hunting, skills, moves and animations are all still to come, and each adds work to a frame that already carries the valley. The pull request names the row it spends (B6.1 to B6.8, or a new one it asks for), the ms it expects there, and the counters it will move (draws, binds, uploads, bytes allocated a frame). The counter gate (`pnpm counter:gate`, nightly on the laptop's GPU) then checks the counters against the baseline, and `pnpm speed:lines` checks the sum against two bars: the 60 line (main and GPU p90 under 16.7 ms, red when missed) and the 120 line (both under 8.3 ms, a warning until met), on every scene including `future-load`, the measuring scene that already carries a crowd of dressed people, wild creatures, the skill and fire effects and rain. A system whose row is missing is not read as free: the scene is where it is priced.
 
 ## 3. Proof
 
@@ -55,6 +56,7 @@ Also:
 
 - **Structural items go first.** A mend worth under 0.3 ms waits while a structural item worth 1 ms or more is open.
 - **Name the function before the cause.** A cause is named from a profile's function-level split, never from a label: on 17.12 "pool key 19.8 ms" turned out to be 1 to 3 ms of keying and 13.4 ms of lighting.
+- **The ceiling before the build.** What a frame saves when the part is removed whole is read first (`pnpm feel:split`, a profile, an entry of `DECISIONS.md`) and stands in the pull request as `Ceiling: <ms> <scene> from <where>`. No mend can save more than that.
 - **The measured cost decides.** Before a speed mend is chosen, its row in the budget table and the largest open structural item are compared. The larger measured cost goes first.
 
 ## 5. Hot files
