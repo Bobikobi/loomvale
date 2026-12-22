@@ -68,12 +68,10 @@ describe('the A button', () => {
   });
 
   test('reads a character\'s home as a searchable by the character\'s id, and a prop is not a home', () => {
-    const desk = { ...b.searchables[LOG]!, id: 'test/desk', place: { home: 'core/elder' } };
-    const withDesk = { ...b, searchables: { ...b.searchables, [desk.id]: desk } };
-    expect(searchableInHome(withDesk, 'core/elder')).toBe(desk.id);
-    expect(searchableInHome(withDesk, 'core/trader')).toBeUndefined();
-    expect(searchableInHome(b, 'core/elder')).toBeUndefined();
-    expect(searchableOn(withDesk, 'core/elder')).toBeUndefined();
+    expect(searchableInHome(b, 'core/elder')).toBe('core/maru-desk');
+    expect(searchableInHome(b, 'core/trader')).toBeUndefined();
+    expect(searchableOn(b, 'core/elder')).toBeUndefined();
+    expect(searchableOn(b, 'core/maru-desk')).toBeUndefined();
   });
 
   test('a search itself raises no toast: the window is the answer', () => {
