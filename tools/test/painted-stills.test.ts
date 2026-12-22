@@ -9,7 +9,7 @@ const one = { name: 'noon', at: [18, 3], hour: '13:00' };
 
 describe('the list of scenes', () => {
   it('fills in a clear, still day', () => {
-    expect(readStills([one])).toEqual([{ ...one, sky: 'clear', cloud: 0, light: 'none', fire: undefined, hold: [], moving: false }]);
+    expect(readStills([one])).toEqual([{ ...one, sky: 'clear', cloud: 0, light: 'none', fire: undefined, camp: [], hold: [], moving: false }]);
   });
   it.each([
     ['no list', {}, /array/],
@@ -21,6 +21,7 @@ describe('the list of scenes', () => {
     ['an hour past midnight', [{ ...one, hour: '24:00' }], /HH:MM/],
     ['a sky the game has not', [{ ...one, sky: 'snow' }], /sky/],
     ['a misspelt field', [{ ...one, lihgt: 'torch' }], /lihgt/],
+    ['a camp piece with no owner', [{ ...one, camp: ['campfire'] }], /camp/],
     ['a lever with a query in it', [{ ...one, hold: ['a&b'] }], /levers/],
   ])('refuses %s', (_, list, why) => {
     expect(() => readStills(list)).toThrow(why);
@@ -56,13 +57,14 @@ describe('the pages', () => {
 
 describe('what a page shows', () => {
   const scene = readStills([{ ...one, sky: 'rain', light: 'lantern' }])[0]!;
-  const facts = { minute: 780, lit: 779, night: 0, rain: 1, light: true, lightings: 1, pools: ['lamp'], at: [18, 3] as [number, number], zoom: 4 };
+  const facts = { minute: 780, lit: 779, night: 0, rain: 1, light: true, lightings: 1, pools: ['lamp'], camp: [], at: [18, 3] as [number, number], zoom: 4 };
   it('is the scene, or the reason it is not', () => {
     expect(notTaken(scene, facts)).toBeUndefined();
     expect(notTaken(scene, { ...facts, lit: 700 })).toMatch(/light minute/);
     expect(notTaken(scene, { ...facts, rain: 0.4 })).toMatch(/rain/);
     expect(notTaken(scene, { ...facts, light: false })).toMatch(/does not burn/);
     expect(notTaken(scene, { ...facts, at: [17, 3] })).toMatch(/17,3/);
+    expect(notTaken(scene, { ...facts, camp: ['core/campfire'] })).toMatch(/core\/campfire/);
   });
   it('is no scene of a lantern never lit once it was lit, though it is out', () => {
     const never = readStills([{ ...one, light: 'never-lit' }])[0]!;

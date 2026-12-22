@@ -4,7 +4,7 @@
  *   pnpm stills --dist DIR [--beside DIR] --scenes FILE.json --out DIR [--size 1920x1080 | --phone]
  *
  * The list is an array of scenes (`Still`): a name, the tile she stands on and the hour, and whatever differs from a clear, still day: the sky, the clouds,
- * her light, a fire, `hold=` levers, and `moving` to leave the wind, the water, the air and the fog running. Example: tools/stills/scenes/proof.json.
+ * her light, a fire, the camp's built pieces, `hold=` levers, and `moving` to leave the wind, the water, the air and the fog running. Example: tools/stills/scenes/proof.json.
  * With --beside the same scenes are taken from a second build in the same browser, and the report says how many pixels differ: two pictures are compared only
  * when one machine drew both, because a software renderer and a GPU do not draw the same pixels.
  *
@@ -32,7 +32,7 @@ const CALM_FRAMES = 10;
 const CALM_MEAN = 0.1;
 
 const RENDERER = `(() => { const g = document.createElement('canvas').getContext('webgl'); const e = g && g.getExtension('WEBGL_debug_renderer_info'); return e ? String(g.getParameter(e.UNMASKED_RENDERER_WEBGL)) : 'no webgl'; })()`;
-const FACTS = `(() => { const g = window.__game, w = g.world, p = window.__painted; return { minute: p.minuteNow(), lit: p.litMinute, night: w.night, rain: w.rainNow, light: w.lanternFor !== undefined, lightings: window.__lightings, pools: w.pool ? w.pool.lastLights.map((l) => l.kind).sort() : null, at: g.session.pos, zoom: w.cameras.main.zoom }; })()`;
+const FACTS = `(() => { const g = window.__game, w = g.world, p = window.__painted; return { minute: p.minuteNow(), lit: p.litMinute, night: w.night, rain: w.rainNow, light: w.lanternFor !== undefined, lightings: window.__lightings, pools: w.pool ? w.pool.lastLights.map((l) => l.kind).sort() : null, camp: g.session.state.player.camp, at: g.session.pos, zoom: w.cameras.main.zoom }; })()`;
 /** Puts her light out, and says whether it burned. */
 const PUT_OUT = `(() => { const w = window.__game.world, burned = w.lanternFor !== undefined; w.lanternFor = undefined; return burned; })()`;
 
@@ -46,6 +46,8 @@ interface Facts {
   lightings: number;
   /** the lights whose pools lie on the ground now, by kind; null while the page has made no pools */
   pools: string[] | null;
+  /** the camp's pieces that stand */
+  camp: string[];
   at: [number, number];
   zoom: number;
 }
@@ -57,7 +59,8 @@ export function notTaken(s: Still, f: Facts): string | undefined {
   const off = (m: number) => Math.min(Math.abs(m - minuteOf(s.hour)), 1440 - Math.abs(m - minuteOf(s.hour)));
   if (off(f.minute) > 6 || off(f.lit) > 6) return `the hour is minute ${Math.round(f.minute)} and the light minute ${Math.round(f.lit)}, not ${s.hour}`;
   if (s.sky === 'rain' ? !(f.rain > 0.9) : f.rain > 0.01) return `the rain is at ${f.rain}`;
-  if (s.light === 'never-lit' && f.lightings > 0) return 'her lantern was lit in this page (dark on open ground lights it; the town, a camp or a burning fire one tile away keeps it out)';
+  if (s.light === 'never-lit' && f.lightings > 0) return 'her lantern was lit in this page';
+  if ([...f.camp].sort().join() !== [...s.camp].sort().join()) return `the camp holds ${f.camp.join(', ') || 'nothing'}`;
   if (burns(s) !== f.light) return f.light ? 'her light burns' : 'her light does not burn';
   if (f.at[0] !== s.at[0] || f.at[1] !== s.at[1]) return `she stands at ${f.at.join(',')}`;
   return undefined;
@@ -121,12 +124,19 @@ async function settle(page: Page, { name: what, light }: Still, before: number):
 
 async function take(page: Page, s: Still): Promise<{ png: Buffer; facts: Facts }> {
   const before = page.errors.length;
+  const strange = await page.eval<string | null>(`${JSON.stringify(s.camp)}.find((id) => !window.__game.bundle.camps[id]) ?? null`);
+  if (strange) throw new Error(`${s.name}: the camp has no piece called ${strange}`);
+  // dark on open ground makes the game light her lantern and say so; in a scene of a lantern never lit it is not asked
+  await page.eval(`(() => { const ui = window.__game.ui; ${s.light === 'never-lit' ? 'ui.warnAtNight = () => {};' : 'delete ui.warnAtNight;'} return 1; })()`);
   // one write: dark on open ground with no fire yet would light her lantern by itself (ui.ts warnAtNight)
   await page.eval(`(() => { const g = window.__game, s = g.session, w = g.world;
     w.skyForce = ${JSON.stringify(s.sky)};
     s.pos = [${s.at[0]}, ${s.at[1]}]; s.report(s.pos, false, 'walk');
     s.state.player.own = null;
-    return ${stillSceneWrite({ minute: minuteOf(s.hour), ...(s.fire ? { fire: { at: s.fire, lit: true } } : {}) })}; })()`);
+    s.state.player.camp = ${JSON.stringify(s.camp)};
+    ${stillSceneWrite({ minute: minuteOf(s.hour), ...(s.fire ? { fire: { at: s.fire, lit: true } } : {}) })};
+    w.refresh();
+    return 1; })()`);
   // Workaround for a bug of the game (22.12.2026): world.ts makes the painted land's pools of light (`this.pool`, for lamps, windows and fires too) only in lightLantern(),
   // so the ground under a lamp stays dark until her lantern has once been lit in the page. Every scene but a `never-lit` one lights it, and one without her light puts it out.
   // When the game makes the pools by itself, light it only for the scenes that ask for her light.
