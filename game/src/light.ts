@@ -293,7 +293,7 @@ export function poolTexelValue(f: number, cap = true): number {
  * paler), its `reach` (a share of the table's full radius), its `strength` (a share of the night's depth) and its `flicker`: `strength` and `radius` the shares the flame moves them by, together,
  * and `every` the milliseconds of the game clock one step of the flame lasts (0 = steady). There is no second code path per kind.
  */
-export type PaintedLightKind = 'lantern' | 'torch' | 'lamp' | 'fire' | 'window';
+export type PaintedLightKind = 'lantern' | 'torch' | 'lamp' | 'fire' | 'window' | 'moment';
 export interface PaintedLightRow {
   lamp: readonly [number, number, number];
   reach: number;
@@ -311,6 +311,8 @@ export const PAINTED_LIGHTS: Readonly<Record<PaintedLightKind, PaintedLightRow>>
   // a lit window (track #1204): its pool on the ground in front of its wall, a tile across as the light layer's was (POOL_RADIUS.window), and like every night pool at the camera's
   // slant; the colour its lit glass shows (WINDOW.lit), steady, and weaker than a lamp's open glass
   window: { lamp: [0.93, 0.66, 0.23], reach: POOL_WINDOW_REACH, strength: 0.3, flicker: { strength: 0, radius: 0, every: 0 } },
+  // a new level, a finished quest, a safe place (moment-light.ts): gold on the ground for under a second. Over the lantern's, or its core would hide it (the brighter of two lights shows)
+  moment: { lamp: [0.95, 0.75, 0.2], reach: 0.8, strength: 1.15, flicker: { strength: 0, radius: 0, every: 0 } },
 };
 /**
  * The lamp colour of the torch she holds: redder than a painted torch's row (blue 0.04 against 0.1) so its ground reads at least 1.5 times redder than the lantern's (track #1204, DECISIONS 2026-12-15).

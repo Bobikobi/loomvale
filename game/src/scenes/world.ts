@@ -75,7 +75,8 @@ import { campMarkers } from '../camp-markers';
 import { restoreArtShown, slotCovered } from '../restore-art';
 import { TORCH_FLAME_FRAMES, TORCH_FLAME_MS, TORCH_PREFIX, torchAhead, torchCopy, torchFlameAt, torchPump, torchWork, untorched } from '../held-torch';
 import { FrameAlpha, NormalMaps, sheetKeyOf } from '../normal-maps';
-import { POOL_ART, PaintedPool, type PoolCaster, type PoolLight } from '../painted-pool';
+import { MomentLight, momentPicture, momentPool } from '../moment-light';
+import { POOL_ART, PaintedPool, type PoolCaster, type PoolLight, type UnlitBody } from '../painted-pool';
 import { FlameOver, type FlameSplit } from '../flame-over';
 import { bandRows, bendShifts } from '../flame-bend';
 import { type CasterBody, type CasterCover, LYING_PIECES, type SheetMaps, bodiesInReach, poolLevelAt, steadyCoverKey } from '../pool-casters';
@@ -97,7 +98,7 @@ import { AIR_DENSITY, BANK_AT, BANK_DRIFT, BANK_PERIOD, BANK_TILE, BANK_WEIGHT, 
 import { DIRS, type Dir } from '../input';
 import { ECHOES, WHISPERS, pickOf } from '../lore';
 import { EffectLayer } from '../effect-layer';
-import { CAMPFIRE_SPLIT, EFFECTS, LAY, LAY_PAINTED, groundBits, isEarned, landingDust, largerEarned, momentsOf, spawnsOf, type BurstTexture, type Earned, type MomentAt, type MomentId, type MomentSpawn } from '../effects';
+import { CAMPFIRE_SPLIT, EFFECTS, LAY, LAY_PAINTED, MOMENTS, groundBits, isEarned, landingDust, largerEarned, momentsOf, spawnsOf, type BurstTexture, type Earned, type MomentAt, type MomentId, type MomentSpawn } from '../effects';
 import { FIRE_ANSWER_LOOK, fireAnswer, newFireAnswer, type FireAnswer } from '../fire-answer';
 import { FightWordLayer, type FightWordPoint } from '../fight-word-layer';
 import { FoeBarLayer, type FoeBarPoint } from '../foe-bar-layer';
@@ -952,6 +953,12 @@ export class WorldScene extends Phaser.Scene {
       const key = madeLight(this);
       // the span is the disc's at the doubled size a thing just made is given
       return key ? { key, scale: MADE_LIGHT_SPAN / 2 / this.textures.get(key).getSourceImage().width, depth: this.overBodies(foot) } : undefined;
+    };
+    // at night the moment lights the ground through the pool and its picture is not laid (moment-light.ts); with no pool made the picture stays
+    if (app.painted) this.effects.momentLight = (x, foot, scale) => {
+      if (!this.pool || !(this.night > 0)) return 1;
+      this.momentGlow.start(x, foot, scale);
+      return momentPicture(this.night);
     };
     yield;
     const read = this.b.params.light?.read;
@@ -4559,6 +4566,9 @@ export class WorldScene extends Phaser.Scene {
     return Math.max(foot + feetBelow(this.player), this.player.depth) + OVER_BODY;
   }
 
+  /** the light of a moment on the ground at night */
+  private readonly momentGlow = new MomentLight();
+
   /** what was earned in the window now open, waiting for it to close */
   private earned: Earned | undefined;
 
@@ -5847,6 +5857,22 @@ export class WorldScene extends Phaser.Scene {
    * The sprites the night's pool lights by their own normal maps (the depth track, #1204): the player, the animals and the town's people a light reaches, each once its sheet's
    * map is here (`askNormals`), back to front.
    */
+  /** The sprites a moment's light would reach and no lasting light does: they stay as the night draws them (PaintedPool `unlit`). A body a lasting light reaches is a caster and keeps its own light. */
+  private unlitBodies(brief: PoolLight, lasting: readonly PoolLight[]): UnlitBody[] {
+    const near = [this.player, ...(this.wild?.sprites() ?? []), ...this.townCasters(), ...this.kitCasters(), ...(app.painted?.woodsCasters()?.sprites ?? [])]
+      .filter((spr) => spr.active && spr.visible && spr.alpha > 0)
+      .map((spr) => {
+        const b = spr.getBounds();
+        return { x: b.x, y: b.y, w: b.width, h: b.height, depth: spr.depth, spr };
+      });
+    const reached = bodiesInReach(near, [brief], POOL_ART);
+    const lit = new Set(bodiesInReach(reached, lasting, POOL_ART));
+    return reached
+      .filter((b) => !lit.has(b))
+      // a flip turns the frame about its middle, a negative scale about the origin
+      .map(({ spr: p }) => ({ key: p.texture.key, frame: p.frame.name, x: p.x, y: p.y, originX: p.flipX ? 1 - p.originX : p.originX, originY: p.originY, scaleX: p.flipX ? -p.scaleX : p.scaleX, scaleY: p.scaleY, rotation: p.rotation }));
+  }
+
   private poolCasters(lights: readonly PoolLight[]): PoolCaster[] {
     this.beginCovers();
     try {
@@ -6242,6 +6268,9 @@ export class WorldScene extends Phaser.Scene {
       // a painted land's own houses: each window at its house's share of the night (light.ts houseWindowLights)
       lights.push(...houseWindowLights(painted.windowLamps(), minuteOfDay(this.b, s.tick), this.cameras.main.worldView, painted.houseSeed(), painted.houseDawn()));
       const given = poolLightsUnder(painted.hold, lights);
+      // a moment's light, after every other: `testmoment=level` holds one at her feet for a still
+      const still = MOMENTS[q.get('testmoment') as MomentId]?.parts.find((p) => p.fx === 'light');
+      const brief = still && this.night > 0 ? momentPool(...painted.standingSole(this.player), still.scale) : this.momentGlow.at(this.time.now);
       // the people's night lift: a twin of the figure and of the town's people, each at the lift of this hour faded out by the pool's level at his feet (BODY_NIGHT, off: none made)
       const ground = painted.groundLight();
       const noonLight = painted.noonLight();
@@ -6260,7 +6289,7 @@ export class WorldScene extends Phaser.Scene {
       // the twins are drawn from these in PRE_RENDER (syncTwins), after every move and frame of this update
       // none by day: no light has its hour, and the pools outlive the night they were made in
       const casters = q.get('normals') === '0' || !poolHour(minuteOfDay(this.b, s.tick)) ? [] : this.poolCasters(given);
-      this.pool.update(this.cameras.main.worldView, given, { base: painted.groundLight(), night: this.night, noon: painted.noonLight(), clock: (window as unknown as { __clock?: number }).__clock ?? this.time.now, standing: painted.standing(), casters, grade: this.grade?.active ? this.grade.grade : undefined, bodyTop: painted.bodyLight(), shadowBlur: this.cast?.multiply?.blur });
+      this.pool.update(this.cameras.main.worldView, brief ? [...given, brief] : given, { unlit: brief ? this.unlitBodies(brief, given) : undefined, base: painted.groundLight(), night: this.night, noon: painted.noonLight(), clock: (window as unknown as { __clock?: number }).__clock ?? this.time.now, standing: painted.standing(), casters, grade: this.grade?.active ? this.grade.grade : undefined, bodyTop: painted.bodyLight(), shadowBlur: this.cast?.multiply?.blur });
       if (!given.length) this.preparePools(this.pool, painted, minuteOfDay(this.b, s.tick));
       return;
     }

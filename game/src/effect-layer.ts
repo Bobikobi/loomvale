@@ -77,6 +77,8 @@ export class EffectLayer {
   thrower?: (texture: BurstTexture, style: BurstStyle, x: number, y: number, ground: number, n: number) => boolean;
   /** Set by a painted land: the smooth light it lays in place of the stepped `fx-glow` (hidden there), its scale for one of that disc's, and its depth over what has its foot at `foot`. */
   softLight?: (foot: number) => { key: string; scale: number; depth: number } | undefined;
+  /** Set by a painted land: a moment's light begins at a foot; it answers how much of the added picture is still laid (0 at night, when the pool lights the ground instead). */
+  momentLight?: (x: number, foot: number, scale: number) => number;
   /** every moment played, oldest first, with the parts it could lay (for a test and the e2e); cleared with the layer */
   readonly played: { id: MomentId; at: number; parts: Part['fx'][] }[] = [];
 
@@ -180,8 +182,8 @@ export class EffectLayer {
     }
   }
 
-  /** The soft light on a thing just made or a body that rose: it rises, holds and fades within `SUCCESS_LIGHT_MS`, then is gone. `foot` is the lowest edge of what it lies on. */
-  light(x: number, y: number, scale: number, foot: number): Phaser.GameObjects.Image | undefined {
+  /** The soft light on a thing just made or a body that rose: it rises, holds and fades within `SUCCESS_LIGHT_MS`, then is gone. `foot` is the lowest edge of what it lies on, `weight` a share of its strength. */
+  light(x: number, y: number, scale: number, foot: number, weight = 1): Phaser.GameObjects.Image | undefined {
     const soft = this.softLight?.(foot);
     const key = soft?.key ?? 'fx-glow';
     if (!this.scene.textures.exists(key)) return undefined;
@@ -189,8 +191,8 @@ export class EffectLayer {
     this.scene.tweens.chain({
       targets: img,
       tweens: [
-        { alpha: SUCCESS_LIGHT.alpha, duration: SUCCESS_LIGHT.rise },
-        { alpha: SUCCESS_LIGHT.alpha, duration: SUCCESS_LIGHT.hold },
+        { alpha: SUCCESS_LIGHT.alpha * weight, duration: SUCCESS_LIGHT.rise },
+        { alpha: SUCCESS_LIGHT.alpha * weight, duration: SUCCESS_LIGHT.hold },
         { alpha: 0, duration: SUCCESS_LIGHT.fade },
       ],
       onComplete: () => img.destroy(),
@@ -251,7 +253,8 @@ export class EffectLayer {
         this.ring(spot.x, spot.y, now);
         laid.push('ring');
       } else if (part.fx === 'light') {
-        if (this.light(spot.x, spot.y - part.up, part.scale, spot.y)) laid.push('light');
+        const weight = this.momentLight?.(spot.x, spot.y, part.scale) ?? 1;
+        if (weight <= 0 || this.light(spot.x, spot.y - part.up, part.scale, spot.y, weight)) laid.push('light');
       } else if (spot.body) {
         this.flash(spot.body, part.ms, now);
         laid.push('flash');
