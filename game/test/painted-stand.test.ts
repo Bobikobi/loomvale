@@ -177,3 +177,21 @@ describe("the land's own readings", () => {
     expect(near).toEqual([]);
   });
 });
+
+describe("the well yard's fence and the rubble by the long wall (the land cut whole, 22.12)", () => {
+  const pieces = (JSON.parse(readFileSync(new URL('../painted/valley-v1.stand.json', import.meta.url), 'utf8')) as Stands).pieces;
+  // the piece's id, its number and corner in the land, its foot row there, a pixel of it (land px), and a body's feet in front of what that pixel draws and behind it
+  const CASES: [name: string, id: string, corner: [number, number], foot: number, px: [number, number], front: number, behind: number][] = [
+    ['657, the middle post', '2b793c977061', [1908, 1191], 1241, [1946, 1215], 1240, 1222],
+    ['656, the left post', 'ec6e23acb1cc', [1849, 1194], 1232, [1854, 1220], 1231, 1218],
+    ['658, the right post', 'c6f5af3d967d', [1963, 1220], 1269, [1991, 1245], 1268, 1250],
+    ['314, the stones right of the broken column', '64f30154408a', [1556, 720], 878, [1674, 850], 862, 846],
+  ];
+  test.each(CASES)('%s covers a body behind it and not one in front', (_name, id, [x0, y0], foot, [x, y], front, behind) => {
+    const row = y0 + groundAt(pieces[id], foot - y0, x - x0, y - y0)!;
+    expect(row).toBeGreaterThan(behind);
+    expect(row).toBeLessThanOrEqual(front);
+    // one row for the whole piece, as these were before, draws it over the body in front
+    expect(foot).toBeGreaterThan(front);
+  });
+});
