@@ -82,6 +82,18 @@ export interface Expect {
   js: string;
 }
 
+/**
+ * The tile the town square's start tiles are counted from. The walk to the square stops on the tile she happens to reach: 18,3 on every run of 20.12 and the first of 22.12, 18,2 on the
+ * painted nightly's busy run, and from 18,2 none of the start tiles has the band open ("no free ground for the route near the town-noon place", 39-53% blocked). The map and the circles
+ * of the ground were the same on both (a kernel read of the two maps and the recorder's own count): only where she stood moved. The squares' scenes count from this tile, wherever she
+ * stands; she walks to the start tile chosen from it.
+ */
+export const SQUARE_ANCHOR: readonly [number, number] = [18, 3];
+
+/** The tile a scene's start tiles are counted from: the fixed anchor for a scene on the town square while that tile is open on the map (a map change that closes it falls back to where she stands, so the anchor never points into a wall), else where she stands after the walk to its place (the walk across the valley has no band: it starts where she stands). */
+export const anchorOf = (scene: Pick<Scene, 'place' | 'route'>, standing: readonly [number, number], open: (tx: number, ty: number) => boolean = () => true): [number, number] =>
+  scene.place.kind === 'square' && scene.route === 'band' && open(SQUARE_ANCHOR[0], SQUARE_ANCHOR[1]) ? [SQUARE_ANCHOR[0], SQUARE_ANCHOR[1]] : [standing[0], standing[1]];
+
 /** Today's start tiles: the walk's own tile, then eastward along the town square's open band. */
 export const SQUARE_STARTS: readonly [number, number][] = [[0, 0], [2, 0], [3, 0], [2, 1], [4, 0], [1, 1]];
 

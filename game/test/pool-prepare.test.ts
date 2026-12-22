@@ -73,14 +73,14 @@ const normal = new Uint8ClampedArray(W * H * 4).map((_, i) => 100 + ((i * 7) % 9
 const maps = { aw: W, ah: H, nw: W, nh: H, alpha, normal };
 const viewAt = (x: number, y: number) => ({ bx: x, by: y, bw: W / 4, bh: H / 4, cutX: 0, cutY: 0, cutW: W, cutH: H, flipX: false, footY: y + H / 4 });
 
-/** The square: three lamps at `share` (none: before their hour) over six standing pieces and a log. */
+/** The square: three lamps at `share` (none: before their hour) over six pieces, one of them round, and a log. */
 function evening(share?: number): unknown[] {
   const piece = (key: string, x: number, y: number, rest = 'standing') => ({ key, maps, view: viewAt(x, y), steady: true, rest });
   const lamps = [[92, 84], [150, 70], [40, 90]].map(([x, y]) => ({ kind: 'lamp', x, y, share, high: 14 }));
   return [
     { x: 0, y: 0, width: 240, height: 135 },
     share === undefined ? [] : lamps,
-    { base: [0.6, 0.5, 0.4], night: 0, clock: 0, noon: [0.9, 0.9, 0.85], shadowBlur: 1.8, casters: [piece('a', 70, 55), piece('b', 84, 57), piece('c', 100, 52), piece('d', 140, 40), piece('e', 24, 66), piece('f', 160, 60), piece('log', 120, 70, 'lying')] },
+    { base: [0.6, 0.5, 0.4], night: 0, clock: 0, noon: [0.9, 0.9, 0.85], shadowBlur: 1.8, casters: [piece('a', 70, 55), piece('b', 84, 57), piece('c', 100, 52), piece('d', 140, 40), piece('e', 24, 66, 'round'), piece('f', 160, 60), piece('log', 120, 70, 'lying')] },
   ];
 }
 /** The same evening as `prepare` takes it: the view, the lights and the world, without its time. */

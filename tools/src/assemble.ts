@@ -23,9 +23,12 @@ import {
   canonical,
   computeValues,
   hashText,
+  inRect,
   layoutInstances,
   minChargeFor,
   npcTile,
+  staticSolid,
+  tagAt,
 } from '@game/kernel';
 import { BASE_CLASSES, CORE_ONLY_TYPES, type ChunkFile, type ClipInfo, type CreatureClipInfo, type CreatorProfile, SHOP_PRICE_MAX_MG, type ParamsBody, type Shop, type Template, type WhenDef } from '@game/schema';
 import { chunkProblems, levelsProblems } from './chunks';
@@ -1040,6 +1043,23 @@ function checkMap(b: Bundle, origin: Record<string, string>, issues: Issue[]): v
     if (movedSeen.has(key)) err(`map.moved_nodes.${i}`, `the old tile ${r.x},${r.y} of "${r.id}" is listed twice`);
     movedSeen.add(key);
     if (r.x >= m.width || r.y >= m.height) err(`map.moved_nodes.${i}`, 'lies past the edge of the map');
+  });
+  // the tiles a slot names for its dig spots: open ground of its own, one for each
+  const shut = staticSolid(m);
+  m.slots.forEach((slot, n) => {
+    if (!slot.tiles) return;
+    const at = `map.slots.${n}.tiles`;
+    const t = Object.values(b.treasures).find((o) => o.place.slot === slot.id);
+    if (!t) return err(at, `"${slot.id}" names tiles for dig spots, and no treasure fills it`);
+    if (slot.tiles.length !== t.count) err(at, `names ${slot.tiles.length} tiles for the ${t.count} spots of ${t.id}: one tile for each of its "count"`);
+    slot.tiles.forEach((p, i) => {
+      const where = `${at}.${i}`;
+      if (!inRect(p.x, p.y, slot)) err(where, `the tile ${p.x},${p.y} lies outside the slot "${slot.id}"`);
+      else if (shut[p.y * m.width + p.x] || tagAt(m, p.x, p.y) === 'path') err(where, `the tile ${p.x},${p.y} is a path or shut ground: a spot lies on open ground beside the road`);
+      if (slot.tiles!.findIndex((o) => o.x === p.x && o.y === p.y) < i) err(where, `the tile ${p.x},${p.y} is named twice`);
+      const other = Object.entries(b.instances).find(([, o]) => o.source !== t.id && o.x === p.x && o.y === p.y);
+      if (other) err(where, `the tile ${p.x},${p.y} already holds ${other[0]}`);
+    });
   });
   const seen = new Set<string>();
   m.slots.forEach((s, i) => {
