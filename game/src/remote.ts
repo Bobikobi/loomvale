@@ -460,6 +460,8 @@ export class RemoteSession implements GameSession {
     this.land(reply);
     this.tail.push({ a: action, tick: this.tick });
     if (this.tail.length > TAIL) this.tail.splice(0, this.tail.length - TAIL);
+    // a night in a bed: the server moved this player's anchor by the night, so the clock goes on to dawn at once
+    for (const e of reply.events) if (e.e === 'sleep') this.tick = Math.max(this.tick, e.until);
     if (action.t === 'start') this.pos = [this.state.player.at[0], this.state.player.at[1]];
     this.wake(reply.events);
     const busy = reply.events.find((e) => e.e === 'busy');

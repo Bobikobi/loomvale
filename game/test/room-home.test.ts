@@ -5,7 +5,7 @@
 import { beforeAll, describe, expect, test } from 'vitest';
 
 import type { Bundle } from '@game/kernel';
-import { DESK, HOME_BACK_ROWS, WALL_PIECE, homeFaces } from '../src/room-home';
+import { BARREL, BED, DESK, HOME_BACK_ROWS, HOME_COLS, HOME_DOOR, HOME_ROWS, SHELF, STAIRS, STAIRS_TOP, WALL_PIECE, homeBlocked, homeFaces, reachable, standingTiles } from '../src/room-home';
 import { HOME_PROPS } from '../src/room-native';
 import { loadBundle } from '../../tools/test/helpers/world';
 
@@ -24,7 +24,8 @@ describe("Maru's room", () => {
       expect(f.label).toBe('Look at the map');
       expect(f.act).toEqual({ kind: 'note', text: b.npcs['core/elder']!.home!.note, by: 'Elder Maru' });
     }
-    expect(faces.size).toBe(DESK.tiles.length + WALL_PIECE.tiles.length);
+    expect(faces.get(`${STAIRS.tile[0]},${STAIRS.tile[1]}`)).toEqual({ label: 'Go down to the cellar', act: { kind: 'stairs', to: 'cellar' } });
+    expect(faces.size).toBe(DESK.tiles.length + WALL_PIECE.tiles.length + 1);
   });
 
   test('the desk stands on the first floor row and the map on the wall, clear of the window and each other', () => {
@@ -49,7 +50,57 @@ describe("Maru's room", () => {
   test("the map's line is Maru's, one box, and the room loads the pieces' sheets", () => {
     const note = b.npcs['core/elder']!.home!.note!;
     expect(note.length).toBeLessThanOrEqual(80);
-    expect(HOME_PROPS).toEqual(['maru_desk', 'maru_map']);
+    expect(HOME_PROPS).toEqual(['maru_desk', 'maru_map', 'shelf', 'pear_barrel']);
+  });
+});
+
+describe("Maru's room: the way through it", () => {
+  const house = () => homeBlocked(b, 'core/elder');
+  const cellar = () => homeBlocked(b, 'core/elder', true);
+
+  test('the shelf and the barrel stand on the floor of the room, apart from every other piece', () => {
+    const taken = new Set<string>([...DESK.tiles, ...WALL_PIECE.tiles, STAIRS.tile].map(([x, y]) => `${x},${y}`));
+    for (const [x, y] of [SHELF.tile, BARREL.tile]) {
+      expect(y).toBeGreaterThanOrEqual(HOME_BACK_ROWS);
+      expect(x).toBeLessThan(HOME_COLS);
+      expect(taken.has(`${x},${y}`)).toBe(false);
+      expect(house().has(`${x},${y}`)).toBe(true);
+    }
+  });
+
+  test('the door, the runner and the mat are never blocked, and the door is the way out', () => {
+    for (let y = HOME_BACK_ROWS; y < HOME_ROWS; y++) expect(house().has(`${HOME_DOOR},${y}`)).toBe(y === HOME_BACK_ROWS);
+    expect(reachable(house(), [HOME_DOOR, HOME_ROWS - 1])).toBe(true);
+  });
+
+  test('from the door the player can stand facing the desk, the map and the stairs', () => {
+    const blocked = house();
+    for (const piece of [...DESK.tiles, ...WALL_PIECE.tiles, STAIRS.tile]) {
+      const spots = standingTiles(blocked, piece).filter((t) => reachable(blocked, t));
+      expect(spots.length, `no way to face ${piece}`).toBeGreaterThan(0);
+    }
+    expect(reachable(blocked, STAIRS_TOP)).toBe(true);
+  });
+
+  test('every floor tile that is not a body is reachable from the door: nothing is walled in', () => {
+    const blocked = house();
+    for (let y = HOME_BACK_ROWS; y < HOME_ROWS; y++) for (let x = 0; x < HOME_COLS; x++) if (!blocked.has(`${x},${y}`)) expect(reachable(blocked, [x, y]), `${x},${y}`).toBe(true);
+  });
+
+  test("the cellar: the bed is faced from the floor below it, reachable from the foot of the stairs, and the way back up is the door", () => {
+    const faces = homeFaces(b, 'core/elder', true);
+    for (const [x, y] of BED.tiles) expect(faces.get(`${x},${y}`)).toEqual({ label: 'Sleep', act: { kind: 'sleep', place: 'core/elder' } });
+    expect(faces.size).toBe(BED.tiles.length);
+    const blocked = cellar();
+    for (const piece of BED.tiles) expect(standingTiles(blocked, piece).filter((t) => reachable(blocked, t)).length).toBeGreaterThan(0);
+    expect(blocked.has(`${HOME_DOOR},${HOME_ROWS - 1}`)).toBe(false);
+  });
+
+  test('a home without a bed has no stairs and no cellar bed', () => {
+    const elder = b.npcs['core/elder']!;
+    const plain = { ...b, npcs: { ...b.npcs, 'core/elder': { ...elder, home: { ...elder.home!, bed: undefined } } } } as Bundle;
+    expect([...homeFaces(plain, 'core/elder').values()].some((f) => f.act.kind === 'stairs')).toBe(false);
+    expect(homeFaces(plain, 'core/elder', true).size).toBe(0);
   });
 });
 

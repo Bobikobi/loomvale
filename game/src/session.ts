@@ -540,6 +540,7 @@ export class Session implements GameSession {
     }
     this.tail.push({ a: action, tick: this.tick });
     if (this.tail.length > TAIL) this.tail.splice(0, this.tail.length - TAIL);
+    this.sleepThrough(r.events);
     this.tell(action, r.events);
     const busy = r.events.find((e) => e.e === 'busy');
     if (busy && busy.e === 'busy') {
@@ -552,6 +553,11 @@ export class Session implements GameSession {
     }
     this.save();
     return { ok: true, events: r.events };
+  }
+
+  /** A night in a bed (the kernel's `sleep` event): the clock goes on to dawn at once, as the kernel's `busyUntil` says, and the player is not busy any more. */
+  private sleepThrough(events: readonly GameEvent[]): void {
+    for (const e of events) if (e.e === 'sleep') this.tick = Math.max(this.tick, e.until);
   }
 
   /** The stage-1 service hears of what the action did (GRUNT 18); it never changes what happens. */
