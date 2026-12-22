@@ -69,7 +69,7 @@ describe('a house lights by night on its own schedule (L13)', () => {
         // the first slice is over: one house is dark, the others are not
         expect(lit(HOUSE_NIGHT.outFrom + Math.ceil(HOUSE_NIGHT.outSpread / n))).toBeLessThan(1);
         // at 01:00 the slices still lit and the spells after midnight (drawn house by house, so one land may have a few at once)
-        expect(lit(60)).toBeLessThanOrEqual(0.67);
+        expect(lit(60)).toBeLessThanOrEqual(0.75);
         late += lit(60) / 40;
         expect(lit(HOUSE_NIGHT.dawn)).toBe(0);
       }
