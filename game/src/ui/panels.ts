@@ -31,8 +31,8 @@ import { CONTROLS } from './controls-list';
 import { loadChipFor } from './load';
 import { SettingsApplier } from '../settings-apply';
 import { settingsStorage } from '../settings';
-import { settingsBody } from './settings-window';
-import { sound } from '../audio';
+import { settingsBody, volumeSlider } from './settings-window';
+import { sound, UI_CUE_GAIN } from '../audio';
 import { GAME_TITLE, REPO_URL, REVIEW_KEY } from '../config';
 import {
   type FeedbackContext,
@@ -81,7 +81,7 @@ function panel(ui: UI, title: string, cls = '', options: { subtitle?: string; ac
   el.addEventListener('click', (e) => {
     if (e.target === el) ui.pop(layer);
   });
-  const layer: Layer = { el };
+  const layer: Layer = { el, windowSound: active !== undefined };
   if (app.session?.started) {
     const entries = [
       ['Gear', openBag, 'I'], ['Skills', openSkills], ['Journal', openJournal, 'J'],
@@ -95,7 +95,7 @@ function panel(ui: UI, title: string, cls = '', options: { subtitle?: string; ac
         'aria-keyshortcuts': key,
         disabled: name === 'Settings' && !app.perf,
         onclick: () => {
-          ui.pop(layer);
+          ui.pop(layer, active === name);
           if (active !== name) open(ui);
         },
       }, name),
@@ -122,7 +122,10 @@ function tabs(names: string[], active: string, onPick: (name: string) => void): 
   return h(
     'nav',
     { class: 'tabs' },
-    names.map((n) => button(n[0]!.toUpperCase() + n.slice(1), () => onPick(n), n === active ? 'tab on' : 'tab')),
+    names.map((n) => button(n[0]!.toUpperCase() + n.slice(1), () => {
+      if (n !== active) sound.sfx('ui', { gain: UI_CUE_GAIN });
+      onPick(n);
+    }, n === active ? 'tab on' : 'tab')),
   );
 }
 
@@ -1245,10 +1248,13 @@ export function openMenu(ui: UI): void {
         { class: 'menu-list' },
         button('Map', go(() => openMap(ui))),
         button('Your stall', go(() => openStall(ui))),
-        button(`Sound: ${sound.muted ? 'Off' : 'On'}`, () => {
-          sound.setMuted(!sound.muted);
-          render();
-        }),
+        h('div', { class: 'set-sound-controls' },
+          button(`Sound: ${sound.muted ? 'Off' : 'On'}`, () => {
+            sound.setMuted(!sound.muted);
+            render();
+          }),
+          volumeSlider(sound),
+        ),
         ...(app.perf ? [button('Settings', go(() => openSettings(ui)))] : []),
         button('Controls', go(() => openControls(ui))),
         button('Creators', go(() => openCreators(ui))),
@@ -1523,7 +1529,7 @@ function openCredits(ui: UI): void {
       h(
         'div',
         { class: 'muted' },
-        'Engine: Phaser (MIT). Font: Pixelify Sans by Stefie Justprince (SIL Open Font License). The age limit of an account uses the country file ',
+        'Engine: Phaser (MIT). Font: Pixelify Sans by Stefie Justprince (SIL Open Font License). Music: our own tunes played on the FluidR3_GM soundfont by Frank Wen (CC BY 3.0). The age limit of an account uses the country file ',
         h('a', { href: 'https://db-ip.com', target: '_blank', rel: 'noopener' }, 'IP Geolocation by DB-IP'),
         ' (CC BY 4.0).',
       ),

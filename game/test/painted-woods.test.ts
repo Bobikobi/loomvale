@@ -52,6 +52,14 @@ describe('the valley\'s woods file', () => {
     }
   });
 
+  it('sets no tree within 5 tiles of its own copy (half the view; the owner\'s rule of 07.12: no recognisable object twice close together)', () => {
+    const near: string[] = [];
+    data.trees.forEach((a, i) => {
+      for (const b of data.trees.slice(i + 1)) if (a.src === b.src && Math.hypot(a.x - b.x, a.y - b.y) <= 5 * 64) near.push(`${a.id} ${b.id}: plate piece ${a.src}`);
+    });
+    expect(near).toEqual([]);
+  });
+
   it('is a thinned wood of every age, not a wall: young trees most, a few mid, an old one or two', () => {
     const by = (a: string): number => data.trees.filter((t) => t.age === a).length;
     expect(by('young')).toBeGreaterThan(by('mid'));

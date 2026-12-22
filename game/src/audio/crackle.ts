@@ -69,6 +69,37 @@ export function crackleBuffers(context: BaseAudioContext): AudioBuffer[] {
   return buffers;
 }
 
+/** The rain's hiss on a fire: a soft bright noise with no pops, two loops that never line up; rendered once per context like the crackle. */
+const HISS_LOOPS = [{ seconds: 2.3, seed: 0x7a1d }, { seconds: 3.1, seed: 0x3c95 }] as const;
+const hissRendered = new WeakMap<BaseAudioContext, AudioBuffer[]>();
+
+function renderHiss(context: BaseAudioContext, seconds: number, seed: number): AudioBuffer {
+  const rate = context.sampleRate;
+  const length = Math.round(seconds * rate);
+  const join = Math.round(0.05 * rate);
+  const rand = rng(seed);
+  const raw = new Float32Array(length + join);
+  let last = 0;
+  for (let i = 0; i < raw.length; i++) {
+    const white = rand() * 2 - 1;
+    raw[i] = (white - last) * 0.35; // a first difference: the low end out, a hiss and not a rumble
+    last = white;
+  }
+  const buffer = context.createBuffer(1, length, rate);
+  const out = buffer.getChannelData(0);
+  for (let i = 0; i < length; i++) out[i] = i < join ? raw[i]! * (i / join) + raw[length + i]! * (1 - i / join) : raw[i]!;
+  return buffer;
+}
+
+export function hissBuffers(context: BaseAudioContext): AudioBuffer[] {
+  let buffers = hissRendered.get(context);
+  if (!buffers) {
+    buffers = HISS_LOOPS.map((l) => renderHiss(context, l.seconds, l.seed));
+    hissRendered.set(context, buffers);
+  }
+  return buffers;
+}
+
 interface Voice {
   sources: AudioBufferSourceNode[];
   gain: GainNode;
@@ -78,9 +109,12 @@ interface Voice {
 export class Crackle {
   private voice: Voice | null = null;
 
+  /** `buffers` and `top` default to the crackle's; the rain's hiss is the same voice machinery over its own loops, a little quieter. */
   constructor(
     private readonly context: BaseAudioContext,
     private readonly destination: AudioNode,
+    private readonly buffers: (context: BaseAudioContext) => AudioBuffer[] = crackleBuffers,
+    private readonly top = TOP,
   ) {}
 
   /** The crackle at a level 0..1 and a pan -1..1: above 0 it starts if silent and glides there; 0 lets it fade and go. */
@@ -92,7 +126,7 @@ export class Crackle {
     }
     const now = this.context.currentTime;
     const voice = this.voice ?? this.start(now);
-    voice.gain.gain.setTargetAtTime(clamped * TOP, now, GLIDE);
+    voice.gain.gain.setTargetAtTime(clamped * this.top, now, GLIDE);
     voice.pan.pan.setTargetAtTime(Math.max(-1, Math.min(1, pan)), now, GLIDE);
   }
 
@@ -102,7 +136,7 @@ export class Crackle {
     gain.gain.value = 0;
     gain.connect(pan).connect(this.destination);
     let left = 0;
-    const sources = crackleBuffers(this.context).map((buffer) => {
+    const sources = this.buffers(this.context).map((buffer) => {
       const source = this.context.createBufferSource();
       source.buffer = buffer;
       source.loop = true;

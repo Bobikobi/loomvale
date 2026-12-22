@@ -18,8 +18,6 @@ export interface FoeBar {
   dead: boolean;
 }
 
-/** CSS pixels the track spans. */
-export const FOE_BAR_WIDTH = 24;
 /** CSS pixels the track is tall. */
 export const FOE_BAR_HEIGHT = 5;
 /** Gap in CSS pixels between the creature's feet line and the top of the bar. */

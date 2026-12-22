@@ -5,6 +5,8 @@
  */
 import { existsSync } from 'node:fs';
 import { dirname, join } from 'node:path';
+import { drawingsOf } from '../../game/src/nodedrawing';
+import { litSide } from '../../game/src/plantlook';
 import {
   type BoardEntry,
   type Bundle,
@@ -762,6 +764,21 @@ function checkReferences(b: Bundle, origin: Record<string, string>, issues: Issu
   for (const [id, res] of Object.entries(b.resources)) {
     item(id, 'node.output', res.output);
     sprite(id, 'node.sprite', res.sprite);
+    res.sprite_more?.forEach((d, i) => {
+      const where = `node.sprite_more.${i}`;
+      sprite(id, where, d);
+      if (d === res.sprite || res.sprite_more!.indexOf(d) < i) return err(id, where, `"${d}" is already a drawing of this node: name each picture once, "sprite" is the first of them`);
+      // a picture is known by its node (nodedrawing.ts): one that is also a stage, another node's look, a camp part or a mended thing would answer for two
+      const other = [
+        ...Object.values(b.resources).map((o) => ({ id: o.id, looks: [o.sprite_empty, ...(o.growth ?? []), ...(o.sprite === res.sprite ? [] : drawingsOf(o))] })),
+        ...Object.values(b.camps).map((c) => ({ id: c.id, looks: [c.sprite] })),
+        ...Object.values(b.restores).map((r) => ({ id: r.id, looks: [r.before, r.after] })),
+      ].find((o) => o.looks.includes(d));
+      if (other) return err(id, where, `"${d}" is already the look of "${other.id}": a further drawing belongs to one node, and is no stump or young stage`);
+      // a node is turned by its first drawing's rule, so a picture lit another way would stand with its light on the wrong side
+      const [own, first] = [d, res.sprite].map((ref) => litSide(ref.split('/').pop()!));
+      if (own !== undefined && first !== undefined && own !== first) err(id, where, `"${d}" is lit another way than "${res.sprite}" (game/src/plantlook.ts): a further drawing takes its light from the same side as the first`);
+    });
     if (res.sprite_empty) sprite(id, 'node.sprite_empty', res.sprite_empty);
     res.growth?.forEach((g, i) => sprite(id, `node.growth.${i}`, g));
     if (res.growth && !res.sprite_empty) err(id, 'node.growth', 'growth stages come after "sprite_empty": name the stump or the bare ground first');
