@@ -4394,15 +4394,16 @@ export class WorldScene extends Phaser.Scene {
       stepMs = this.paceMs;
     } else {
       const ask = control ? app.controls.ask() : { dir: [0, 0] as const, share: 0, gait: 'walk' as Gait };
-      const label: Gait = ask.gait === 'run' && carrying ? 'walk' : ask.gait;
-      // the ramp is counted in the walk's pace at this load; the thumb's share is of the pace of the gait it picked
-      const unit = (ART_PX * 1000) / gaitStepMs(this.b, s.state, 'walk');
-      const slow = (ART_PX * 1000) / gaitStepMs(this.b, s.state, 'slow_walk');
-      const sneak = (ART_PX * 1000) / gaitStepMs(this.b, s.state, 'sneak');
       if (!control || moved) {
         this.ramp.reset();
         this.turnPace.reset();
       }
+      // let go of a slow walk or a sneak, she comes to rest in it: the picture, and what the animals hear
+      const label: Gait = this.ramp.gaitFor(ask.dir, ask.gait === 'run' && carrying ? 'walk' : ask.gait);
+      // the ramp is counted in the walk's pace at this load; the thumb's share is of the pace of the gait it picked
+      const unit = (ART_PX * 1000) / gaitStepMs(this.b, s.state, 'walk');
+      const slow = (ART_PX * 1000) / gaitStepMs(this.b, s.state, 'slow_walk');
+      const sneak = (ART_PX * 1000) / gaitStepMs(this.b, s.state, 'sneak');
       // the drawn facing turns toward the thumb one 45-degree step at a time (TURN_STEP_MS, twice as fast from rest, and a press is finished after release); while it turns the body walks the way it is drawn facing, and
       // from rest it waits until the facing has arrived (30 ms a step, 60 ms for a quarter turn), so the first step is drawn in the way it goes and never sets off the wrong way
       const held = ask.dir[0] !== 0 || ask.dir[1] !== 0;
@@ -4418,6 +4419,7 @@ export class WorldScene extends Phaser.Scene {
       // a stop that began this frame, for the pose to end on a contact (`walkFrame`); a stop that was under way and a hand back on the stick end it
       this.stopV0 = !held && speed > 0 ? this.stopV0 || v0 * this.turnPace.groundShare : 0;
       gait = reportedGait(label, speed, unit, slow, sneak);
+      if (held) this.ramp.walked(gait);
       this.paceMs = gaitStepMs(this.b, s.state, gait);
       input = [ask.dir[0], ask.dir[1]];
       stepMs = groundSpeed > 0 ? (ART_PX * 1000) / groundSpeed : this.paceMs;
