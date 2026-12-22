@@ -30,7 +30,8 @@ const crossed = props.filter((p) => !p.solid);
 /** A tuft is drawn a few units off its tile's foot (plantlook.ts), and that is its foot. */
 const footOf = (p: (typeof props)[number]): number => (p.y + p.h) * T + (TUFTS.includes(nameOf(p.sprite)) ? plantLook(p.x, p.y).dy : 0);
 const depthOf = (p: (typeof props)[number]): number => propDepth(nameOf(p.sprite), p.solid, footOf(p), FLAT);
-const bodyOn = (row: number, feet: number): number => figureDepth(row * T + T / 2, feet, Infinity);
+/** A body on a tile stands on its lower edge (world.ts sortPlayer). */
+const bodyOn = (row: number, feet: number): number => figureDepth((row + 1) * T, feet, Infinity);
 
 describe('the valley\'s props a body can cross', () => {
   test('each has a class, by name', () => {
