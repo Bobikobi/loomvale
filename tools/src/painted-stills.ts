@@ -286,9 +286,9 @@ export async function main(argv: readonly string[]): Promise<number> {
                 writeFileSync(join(out, build.id, 'temple-wall-shut.png'), await shot(page));
                 await page.eval('(delete __painted.hidden.now, 1)');
               }
-              const walk = /^walk-([\d.]+)-([\d.]+)-([\d.]+)/.exec(s.name);
+              const walk = /^walk-(\d+)-(\d+)-(\d+)/.exec(s.name);
               if (walk) {
-                const [x0, x1, y] = walk.slice(1).map(Number) as [number, number, number];
+                const [x0, x1, y] = walk.slice(1).map((v) => Number(v) / 100) as [number, number, number];
                 const rows: unknown[] = [];
                 for (let x = x0; x <= x1; x += 0.0625) {
                   await page.eval('(() => { const w = __game.world; w.body.x = ' + x * ART_PX + '; w.body.y = ' + y * ART_PX + '; w.drawBody(); return 1; })()');
