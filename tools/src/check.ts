@@ -82,6 +82,7 @@ import { checkOtherGames, formatOtherGameIssue } from './other-games';
 import { RATCHETS, checkRatchets } from './decisions/ratchets';
 import { DECISIONS_DIR, DECISIONS_FILE, checkDecisionsCap, checkDecisionsPlace } from './decisions/entry-cap';
 import { checkDecisionFiles, decisionFiles } from './decisions/files';
+import { recordIssues } from './record-guard';
 
 export interface CheckResult {
   issues: Issue[];
@@ -190,6 +191,7 @@ export function runRepoCheck(opts: { root?: string; repo?: string; env?: Readonl
     issues.push(...checkWildNumbers(map.creatures, result.assembled.origin[map.id] ?? 'content/core/map.json', repo), ...checkWildParams(params, repo));
   }
   issues.push(...raceHeightIssues(repo));
+  issues.push(...recordIssues(base.ref, repo));
   const otherGames = checkOtherGames(repo, env);
   issues.push(...otherGames.issues);
   return { ...result, issues: dedupe(issues), otherGamesSummary: otherGames.summary };

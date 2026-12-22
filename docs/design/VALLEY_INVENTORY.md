@@ -284,18 +284,18 @@ Taken under a painted base: the painting covers every tile, so the ground's tile
 | core/lantern-foot#0 | dig spot | 29,15 | rich | dug with trowel; core/base-kit:props/dig_spot | content/core/treasures/lantern-foot.json |
 | core/meadow-staff#0 | dig spot | 3,7 | rich | found by hand; core/base-kit:items/walking-staff | content/core/treasures/meadow-staff.json |
 | core/ruins-deep#0 | dig spot | 27,11 | rich | dug with trowel; core/base-kit:props/dig_spot | content/core/treasures/ruins-deep.json |
-| core/ruins-deep#1 | dig spot | 27,13 | rich | dug with trowel; core/base-kit:props/dig_spot | content/core/treasures/ruins-deep.json |
+| core/ruins-deep#1 | dig spot | 29,9 | rich | dug with trowel; core/base-kit:props/dig_spot | content/core/treasures/ruins-deep.json |
 | core/ruins-gate#0 | dig spot | 22,12 | rich | dug with trowel; core/base-kit:props/dig_spot | content/core/treasures/ruins-gate.json |
 | core/ruins-gate#1 | dig spot | 20,14 | rich | dug with trowel; core/base-kit:props/dig_spot | content/core/treasures/ruins-gate.json |
-| core/ruins-gate#2 | dig spot | 22,10 | rich | dug with trowel; core/base-kit:props/dig_spot | content/core/treasures/ruins-gate.json |
-| core/ruins-hall#0 | dig spot | 26,16 | rich | dug with trowel; core/base-kit:props/dig_spot | content/core/treasures/ruins-hall.json |
-| core/ruins-hall#1 | dig spot | 24,16 | rich | dug with trowel; core/base-kit:props/dig_spot | content/core/treasures/ruins-hall.json |
+| core/ruins-gate#2 | dig spot | 24,12 | rich | dug with trowel; core/base-kit:props/dig_spot | content/core/treasures/ruins-gate.json |
+| core/ruins-hall#0 | dig spot | 27,16 | rich | dug with trowel; core/base-kit:props/dig_spot | content/core/treasures/ruins-hall.json |
+| core/ruins-hall#1 | dig spot | 25,14 | rich | dug with trowel; core/base-kit:props/dig_spot | content/core/treasures/ruins-hall.json |
 | core/ruins-hall#2 | dig spot | 28,16 | rich | dug with trowel; core/base-kit:props/dig_spot | content/core/treasures/ruins-hall.json |
-| core/ruins-hall#3 | dig spot | 25,15 | rich | dug with trowel; core/base-kit:props/dig_spot | content/core/treasures/ruins-hall.json |
-| core/ruins-hall#4 | dig spot | 27,15 | rich | dug with trowel; core/base-kit:props/dig_spot | content/core/treasures/ruins-hall.json |
-| core/ruins-hall#5 | dig spot | 25,17 | rich | dug with trowel; core/base-kit:props/dig_spot | content/core/treasures/ruins-hall.json |
+| core/ruins-hall#3 | dig spot | 27,17 | rich | dug with trowel; core/base-kit:props/dig_spot | content/core/treasures/ruins-hall.json |
+| core/ruins-hall#4 | dig spot | 27,14 | rich | dug with trowel; core/base-kit:props/dig_spot | content/core/treasures/ruins-hall.json |
+| core/ruins-hall#5 | dig spot | 28,14 | rich | dug with trowel; core/base-kit:props/dig_spot | content/core/treasures/ruins-hall.json |
 | core/slid-bank-dig#0 | dig spot | 6,14 | rich | dug with trowel; core/base-kit:props/dig_spot | content/core/treasures/slid-bank-dig.json |
-| core/slid-trowel#0 | dig spot | 4,14 | rich | found by hand; core/base-kit:items/trowel | content/core/treasures/slid-trowel.json |
+| core/slid-trowel#0 | dig spot | 5,14 | rich | found by hand; core/base-kit:items/trowel | content/core/treasures/slid-trowel.json |
 | core/elf:carry:back | figure clip | - | drawn clip, 9 frames | core/base-kit:chars/elf_carry_back | content/core/races/elf.json |
 | core/elf:carry:front | figure clip | - | drawn clip, 9 frames | core/base-kit:chars/elf_carry_front | content/core/races/elf.json |
 | core/elf:carry:left | figure clip | - | drawn clip, 9 frames | core/base-kit:chars/elf_carry_left | content/core/races/elf.json |
@@ -625,7 +625,7 @@ Taken under a painted base: the painting covers every tile, so the ground's tile
 | core/fallen-logs#3 | node | 21,8 | rich | gives core/log; core/base-kit:props/log_fallen | content/core/resources/fallen-logs.json |
 | core/fallen-logs#4 | node | 17,10 | rich | gives core/log; core/base-kit:props/log_fallen | content/core/resources/fallen-logs.json |
 | core/forest-mushrooms#0 | node | 18,24 | rich | gives core/mushroom; core/base-kit:props/mushroom_patch | content/core/resources/forest-mushrooms.json |
-| core/forest-mushrooms#1 | node | 18,26 | rich | gives core/mushroom; core/base-kit:props/mushroom_patch | content/core/resources/forest-mushrooms.json |
+| core/forest-mushrooms#1 | node | 19,27 | rich | gives core/mushroom; core/base-kit:props/mushroom_patch | content/core/resources/forest-mushrooms.json |
 | core/forest-mushrooms#10 | node | 30,23 | rich | gives core/mushroom; core/base-kit:props/mushroom_patch | content/core/resources/forest-mushrooms.json |
 | core/forest-mushrooms#11 | node | 13,25 | rich | gives core/mushroom; core/base-kit:props/mushroom_patch | content/core/resources/forest-mushrooms.json |
 | core/forest-mushrooms#2 | node | 17,27 | rich | gives core/mushroom; core/base-kit:props/mushroom_patch | content/core/resources/forest-mushrooms.json |
@@ -680,11 +680,11 @@ Taken under a painted base: the painting covers every tile, so the ground's tile
 | core/trader:blink | npc clip | 18,1 | rich, 2 frames | core/base-kit:chars/trader_blink | content/core/npcs/trader.json |
 | core/bay-crossing | passage | - | n/a | by sea from core/ferry, 8 segments | content/core/passages/bay-crossing.json |
 | core/arch-bowl-east | prop | 22,11 | rich | core/base-kit:props/lantern_post_stone_b | content/core/map.json |
-| core/arch-bowl-west | prop | 20,11 | rich | core/base-kit:props/lantern_post_stone | content/core/map.json |
+| core/arch-bowl-west | prop | 21,11 | rich | core/base-kit:props/lantern_post_stone | content/core/map.json |
 | core/arch-stone | prop | 22,6 | rich | note; core/base-kit:props/standing_stone | content/core/map.json |
 | core/bank-wolf | prop | 11,23 | drawn clip, 13 frames | hazard predator; core/base-kit:props/hazard_wolf; drawn from 7 sheets of core/wolf, this still is the fallback | content/core/map.json |
 | core/branch-heap | prop | 35,14 | rich | core/base-kit:props/fallen_branches | content/core/map.json |
-| core/camp-wolf | prop | 31,3 | drawn clip, 13 frames | hazard predator; core/base-kit:props/hazard_wolf; drawn from 7 sheets of core/wolf, this still is the fallback | content/core/map.json |
+| core/camp-wolf | prop | 14,16 | drawn clip, 13 frames | hazard predator; core/base-kit:props/hazard_wolf; drawn from 7 sheets of core/wolf, this still is the fallback | content/core/map.json |
 | core/cutting-stone | prop | 27,20 | rich | core/base-kit:props/standing_stone | content/core/map.json |
 | core/doorstep-pit | prop | 23,11 | rich | hazard pit; core/base-kit:props/hazard_pit | content/core/map.json |
 | core/ember-camp | prop | 18,15 | rich | core/base-kit:props/campfire_unlit | content/core/map.json |
@@ -694,12 +694,12 @@ Taken under a painted base: the painting covers every tile, so the ground's tile
 | core/hollow-tree | prop | 34,2 2x1 | rich | core/base-kit:props/dead_tree | content/core/map.json |
 | core/knight | prop | 19,12 2x1 | rich | core/base-kit:props/rubble | content/core/map.json |
 | core/marked-stone | prop | 5,10 | rich | note; core/base-kit:props/standing_stone | content/core/map.json |
-| core/ruins-wolf | prop | 21,12 | drawn clip, 13 frames | hazard predator; core/base-kit:props/hazard_wolf; drawn from 7 sheets of core/wolf, this still is the fallback | content/core/map.json |
+| core/ruins-wolf | prop | 26,23 | drawn clip, 13 frames | hazard predator; core/base-kit:props/hazard_wolf; drawn from 7 sheets of core/wolf, this still is the fallback | content/core/map.json |
 | core/stag | prop | 17,15 | rich | core/base-kit:props/broken_statue | content/core/map.json |
 | core/town-fire | prop | 17,3 | rich | fire; core/base-kit:props/town_fire_low_cold | content/core/map.json |
 | core/town-lantern | prop | 21,4 | rich | note; core/base-kit:props/lantern_post | content/core/map.json |
-| core/town-sign | prop | 23,4 | rich | sign; core/base-kit:props/sign_town | content/core/map.json |
-| core/town-sign-board | prop | 23,4 | rich | core/base-kit:props/sign_town_board | content/core/map.json |
+| core/town-sign | prop | 25,4 | rich | sign; core/base-kit:props/sign_town | content/core/map.json |
+| core/town-sign-board | prop | 25,4 | rich | core/base-kit:props/sign_town_board | content/core/map.json |
 | core/valley-steps-12-22 | prop | 12,22 | rich | crossing; core/base-kit:props/crossing_mark | content/core/map.json |
 | core/valley-steps-12-23 | prop | 12,23 | rich | crossing; core/base-kit:props/crossing_mark | content/core/map.json |
 | core/valley-steps-13-21 | prop | 13,21 | rich | crossing; core/base-kit:props/crossing_mark | content/core/map.json |
@@ -731,7 +731,7 @@ Taken under a painted base: the painting covers every tile, so the ground's tile
 | props/dead_tree@13,6 | prop | 13,6 | rich | core/base-kit:props/dead_tree | content/core/map.json |
 | props/dead_tree@18,8 | prop | 18,8 | rich | core/base-kit:props/dead_tree | content/core/map.json |
 | props/dead_tree@25,10 | prop | 25,10 | rich | core/base-kit:props/dead_tree | content/core/map.json |
-| props/dead_tree@27,3 | prop | 27,3 | rich | core/base-kit:props/dead_tree | content/core/map.json |
+| props/dead_tree@26,5 | prop | 26,5 | rich | core/base-kit:props/dead_tree | content/core/map.json |
 | props/grass_tall@10,26 | prop | 10,26 | rich | core/base-kit:props/grass_tall | content/core/map.json |
 | props/grass_tall@10,27 | prop | 10,27 | rich | core/base-kit:props/grass_tall | content/core/map.json |
 | props/grass_tall@11,27 | prop | 11,27 | rich | core/base-kit:props/grass_tall | content/core/map.json |
