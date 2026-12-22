@@ -458,6 +458,16 @@ checks job still runs, and the gate accepts exactly that skip and no other, so
 "Check, test, build and play" still reports on every pull request. A diff that
 cannot be read counts as code.
 
+A draft skips the browser jobs too, whatever it changes (since 2026-12-22): it
+will be pushed again, and those jobs are two thirds of a run's machine time.
+Its gate reports as "Draft - check, test and build (not played)", never under the
+required name, so a draft's green cannot stand in for the full one: once the
+draft is lifted, `ready_for_review` starts the full run on the same head and the
+branch rule waits for the check that only this run reports. The label `full-ci`
+on a draft plays the browser jobs early (`.github/workflows/full-ci.yml`), and
+while it stays every later push of that draft runs in full. A preview deploy
+(the label `preview`) of a draft follows its light run.
+
 `pnpm verify` gains `pnpm --filter web build` and the `web/` tests once the
 package exists (GRUNT item 4).
 
