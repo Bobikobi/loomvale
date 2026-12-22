@@ -93,7 +93,9 @@ export function offerSignup(ui: UI): void {
       button('Continue with Discord', () => (window.location.href = `${server}/auth/discord/start`), 'big'),
       h('label', { class: 'name-row' }, 'Or by email ', email),
       button('Send me a link', () => {
-        void post(server, '/auth/email/start', { email: email.value.trim() }).then(() => (note.textContent = 'If that address can sign in, a link is on its way.'));
+        void post(server, '/auth/email/start', { email: email.value.trim() })
+          .then(() => (note.textContent = 'If that address can sign in, a link is on its way.'))
+          .catch(() => (note.textContent = 'Waiting for the connection.'));
       }),
       note,
       button('Not now', close, 'small'),

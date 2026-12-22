@@ -4,6 +4,7 @@ import { afterEach, beforeAll, beforeEach, expect, it, vi } from 'vitest';
 import { loadBundle } from '../../tools/test/helpers/world';
 import { app } from '../src/app';
 import { say } from '../src/ui/dialog';
+import { offerSignup } from '../src/ui/signup';
 import { openFeedback, openOpeningReview, reviewAsked } from '../src/ui/panels';
 import { openGame, openPage, page } from './helpers/hunt-page';
 
@@ -70,4 +71,14 @@ it('a name the stone would not take is not said to be cut', async () => {
   expect(page.root.textContent).toContain('Waiting for the connection');
   expect(page.root.textContent).not.toContain('You cut');
   expect(released).toHaveBeenCalled();
+});
+
+it('a sign-in link asked for with the line down says that it waits', async () => {
+  vi.stubEnv('VITE_GAME_SERVER', 'http://server');
+  vi.stubGlobal('fetch', async () => { throw new TypeError('Failed to fetch'); });
+  const { ui } = openGame(bundle);
+  offerSignup(ui);
+  page.press('Send me a link');
+  await tick();
+  expect(page.root.querySelector('.signup .error')!.textContent).toBe('Waiting for the connection.');
 });
