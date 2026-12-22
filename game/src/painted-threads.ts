@@ -406,7 +406,7 @@ export class PaintedThreads {
   private readonly own = new Float32Array(3);
   private readonly windNow = new Float32Array(2);
   /** the trial's wave: its rows, and each blade's own sway and the tone's share */
-  private readonly rows: readonly (readonly [number, number, number])[];
+  private readonly gusts: readonly (readonly [number, number, number])[];
   private readonly ownWave = new Float32Array(2);
   private readonly land = new Float32Array(3);
   private readonly reach: Float32Array;
@@ -415,7 +415,7 @@ export class PaintedThreads {
 
   constructor(private readonly art: number, private readonly host: ThreadsHost) {
     this.reach = new Float32Array([BEND.rx / art, BEND.ry / art]);
-    this.rows = host.wave ? waveRows(host.wave.rest) : GUST_WAVES;
+    this.gusts = host.wave ? waveRows(host.wave.rest) : GUST_WAVES;
     if (host.wave) this.ownWave.set([WAVE_OWN.sway, host.wave.tone]);
   }
 
@@ -1190,15 +1190,16 @@ export class PaintedThreads {
   }
 
   private uniforms(frame: ThreadFrame): void {
-    const t = frame.time / 1000;
     const w = this.host.wind();
     const on = w.k !== 0 && w.speed > 0;
     const wave = this.host.wave;
+    const now = frame.time / 1000;
+    const t = wave?.at ?? now;
     const speed = wave ? WAVE.length / WAVE.period : w.speed * TILE_PX;
     const way = wave ? WAVE : w;
     // each thread takes the front up to 0.35 s later than its place says, so no two neighbours move as one
     const late = wave ? WAVE_OWN.lag : 0.35;
-    this.rows.forEach(([amp, period, phase], i) => {
+    this.gusts.forEach(([amp, period, phase], i) => {
       const per = (2 * Math.PI) / period;
       const px = on ? per / speed : 0;
       this.waves.set([amp, ((t / period) % 1) * 2 * Math.PI + phase, px * way.x, px * way.y], i * 4);
@@ -1211,7 +1212,7 @@ export class PaintedThreads {
       if (n < MAX_BENDS) this.bend.set([this.x + ax / this.art, this.y + ay / this.art, k, 0], 4 * n++);
     };
     for (const b of frame.bodies) put(b.ax, b.ay, 1);
-    if (frame.figure) for (const s of this.trail.step(frame.figure.ax, frame.figure.ay, t)) put(s.x, s.y, s.k);
+    if (frame.figure) for (const s of this.trail.step(frame.figure.ax, frame.figure.ay, now)) put(s.x, s.y, s.k);
   }
 
   /** Who is drawn over which layer, and the marks on the ground each layer must leave whole. */

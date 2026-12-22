@@ -14,6 +14,7 @@ describe('the deep grass and the wave are off unless the address asks', () => {
     expect(grassTrialOf('?deepgrass=1&grasswave=1')).toEqual({ deep: 'places', wave: { rest: 0, tone: 0 } });
     expect(grassTrialOf('?deepgrass=all&grasswave=rest&grasstone=0.06')).toEqual({ deep: 'all', wave: { rest: WAVE_REST, tone: 0.06 } });
     expect(grassTrialOf('?grasswave=1&grasstone=nonsense').wave?.tone).toBe(0);
+    expect(grassTrialOf('?grasswave=1&grassat=20').wave?.at).toBe(20);
   });
 
   it('off, no blade is taller than the tall grass and no place is deep', () => {

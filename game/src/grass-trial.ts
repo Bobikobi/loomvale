@@ -1,7 +1,7 @@
 /**
  * Two trials of the valley's thread grass, both off unless the address asks (the owner judges them on stills and a clip; no look here is decided): patches of deep grass that hide a figure's feet
  * (`?deepgrass=1`, or `all` for the whole meadow, a measure's), and a wave of wind one can see roll over the meadow (`?grasswave=1`, or `=rest` for gusts with a rest between them; `&grasstone=0.06`
- * lets the blades lighten by that share as it passes). Pure: no Phaser, no browser. The grass's worker is told the same choice, so a blade is the same whichever thread makes it.
+ * lets the blades lighten by that share as it passes, `&grassat=20` stops the wave at that second, for a still). Pure: no Phaser, no browser. The grass's worker is told the same choice, so a blade is the same whichever thread makes it.
  */
 import { vnoise } from './painted-blades-core';
 
@@ -17,7 +17,7 @@ export type Deep = 'off' | 'places' | 'all';
 
 export interface GrassTrial {
   deep: Deep;
-  wave?: { rest: number; tone: number };
+  wave?: { rest: number; tone: number; at?: number };
 }
 
 /** On the way of the first quests, in open meadow, clear of the road, the camp's slot and every item's tile: from the axe to the west glade, from the road down to the camp, from the camp to the herbs and logs in the south. */
@@ -57,8 +57,11 @@ export const deepHeight = (h: number): number => DEEP_H.reduce((a, b) => (Math.a
 
 /** The wave: its length (4.1 times the figure's 50 px) and its time from crest to crest, which make its speed, and the way it goes, 24 degrees under the screen's right. */
 export const WAVE = { length: 205, period: 2.05, x: 0.914, y: 0.407, amp: 0.8, phase: 0 } as const;
-/** a blade takes the front up to this much later than its place says, s (0.35 of a wave today), and keeps this much of its own sway (0.2 today): enough that the meadow is not one sheet */
-export const WAVE_OWN = { lag: 0.09, sway: 0.09 } as const;
+/**
+ * A blade takes the front up to `lag` s later than its place says (0.35 today) and keeps `sway` of its own movement (0.2 today). Of two neighbours 27 in 100 then stand at different lean steps at a
+ * moment, against 35 today and 21 at 0.09 and 0.09: the front reads as one, and the meadow is not one sheet.
+ */
+export const WAVE_OWN = { lag: 0.15, sway: 0.12 } as const;
 /** from one gust to the next where they rest, s */
 export const WAVE_REST = 8;
 
@@ -82,8 +85,9 @@ export function grassTrialOf(search: string): GrassTrial {
   const d = q.get('deepgrass');
   const w = q.get('grasswave');
   const tone = Number(q.get('grasstone') ?? 0);
+  const at = Number(q.get('grassat') ?? NaN);
   return {
     deep: d === '1' ? 'places' : d === 'all' ? 'all' : 'off',
-    ...(w === '1' || w === 'rest' ? { wave: { rest: w === 'rest' ? WAVE_REST : 0, tone: Number.isFinite(tone) ? Math.max(0, Math.min(0.3, tone)) : 0 } } : {}),
+    ...(w === '1' || w === 'rest' ? { wave: { rest: w === 'rest' ? WAVE_REST : 0, tone: Number.isFinite(tone) ? Math.max(0, Math.min(0.3, tone)) : 0, ...(Number.isFinite(at) ? { at } : {}) } } : {}),
   };
 }
