@@ -4,7 +4,7 @@
  "from": {
   "scene.json": "1474ba15bcb534e4219251d67a0faa561b3004ad01f6faa94712dd98183a1f7b",
   "tiles/index.json": "976fa2f7cf52e6e9ed829a26dc1208442bee9633cf3f6532047d70a543faef91",
-  "tiles/objects-0-0.webp": "41712a1b10849315a0bb47aa3504ed2c29eed1c81ff7482e2fca20c4e7146860",
+  "tiles/objects-0-0.webp": "0201855754ae807e66a1d60efaeba755eaadc06b4052e62d601dabb8f93d3f4c",
   "tiles/objects-1-0.webp": "36a5d5c6291ac05e97c74bac782d49a634d1f22a7673ce432f6c5f034139de64",
   "tiles/objects-0-1.webp": "92619feecbf46aff41504d518691acc43996f34fa69d57dbc62aeaea34747d08",
   "tiles/objects-1-1.webp": "f0c2aa1604992e684d2440f7f78ab4af0c5899ecd81ab6981d986a0551fef044"
@@ -79,7 +79,7 @@
   ["bush #66",2468,144,13,8,151,"Zw=="],
   ["house #67",1521,1,140,162,162,"AMB/AAAA/wcAAPx/AADw/wcAwP9/AAD//w8A/P9/APD//wfg//8/gP///wP8//8f4P///4D///8H/P//P+D///+B////D/z//3/g////A////w/8////4P///z///////f////////////////////9//////////////////////////////////3//////6////w////9/+P//f8D9/z8AwP8/AAD+/wAA8P8HAAAYFgAA"],
   ["oak #68",2,21,165,144,164,"AQAAAAA8AAAAAPADAAAAwH8AAAAA/wcAAAD8/wAAAPD/DwAAwP//AAAA/v8fAADg///hAwD///8/APj///8DgP///x8A/P///wDg////AwD+//8PAPD//38AgP///wEA+P//BwDA//9/AAD+//8DAOD//wcAAP//BwAA+P8/AADA//8BAAD+/wMAAOD/BwAAAMYPAAAAALMAAAAA2AMAAADgBgAAAIADAAAAAA4AAAAAeAAAAADgAQAAAAAE"],
-  ["well #69",1033,103,52,64,166,"/+/////////8n//7/////////////T//wz8="],
+  ["well #69",1033,103,52,64,166,"AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA="],
   ["rock #70",535,144,39,25,168,"CPDn3////wMA"],
   ["bush #71",2213,136,38,33,168,"IIAxxj///e8PP2AA"],
   ["barrel #72",1608,147,20,24,170,"0P//Pw=="],
