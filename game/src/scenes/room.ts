@@ -45,6 +45,8 @@ export const COUNTER_ROW = 4;
 const RIM = 4;
 /** The stove's glow, in world units across. */
 const GLOW_SPAN = 40;
+/** By day it lies on the stove, behind the keeper; at night it follows the shade. */
+const STOVE_GLOW_DAY = 2.1;
 /** The lantern's own, smaller: a candle behind glass. */
 const LAMP_SPAN = 24;
 /** The darkness a room's lamp is lit from. */
@@ -285,8 +287,9 @@ export class RoomScene extends Phaser.Scene {
     if (RICH.light) {
       this.light = this.add.graphics().setDepth(1.3).setBlendMode(Phaser.BlendModes.ADD);
       const soft = this.lamp ? madeLight(this) : undefined;
+      // a room goes dark only around a light it has
+      if (this.lamp) this.darken('home', { x: LAMP.x, y: LAMP.flame, reach: LAMP.reach });
       if (soft) this.lampGlow = this.add.image(LAMP.x, LAMP.flame, soft).setBlendMode(Phaser.BlendModes.ADD).setDepth(GLOW_DEPTH).setDisplaySize(LAMP_SPAN, LAMP_SPAN).setVisible(false);
-      this.darken('home', { x: LAMP.x, y: LAMP.flame, reach: LAMP.reach });
     }
     if (RICH.motion && this.textures.exists('fx-mote')) {
       this.motes = this.add
@@ -373,7 +376,7 @@ export class RoomScene extends Phaser.Scene {
       this.light = this.add.graphics().setDepth(1.3).setBlendMode(Phaser.BlendModes.ADD);
       // one smooth fall around the fire: the stepped discs of `fx-glow` read as squares on the bricks at the room's size
       const soft = madeLight(this);
-      if (soft) this.glow = this.add.image(24 + 25, 38, soft).setBlendMode(Phaser.BlendModes.ADD).setDepth(GLOW_DEPTH).setDisplaySize(GLOW_SPAN, GLOW_SPAN);
+      if (soft) this.glow = this.add.image(24 + 25, 38, soft).setBlendMode(Phaser.BlendModes.ADD).setDepth(STOVE_GLOW_DAY).setDisplaySize(GLOW_SPAN, GLOW_SPAN);
       this.darken('food', STOVE_LIGHT);
     }
     if (RICH.motion && this.textures.exists('fx-mote')) {
@@ -435,7 +438,10 @@ export class RoomScene extends Phaser.Scene {
     }
     // the night over the room moves by hundredths, so no step shows at dusk; by day it is not drawn at all
     const dark = Math.round(night * 100) / 100;
-    if (this.shade && (this.shade.visible ? this.shade.alpha : 0) !== dark) this.shade.setAlpha(dark).setVisible(dark > 0);
+    if (this.shade && (this.shade.visible ? this.shade.alpha : 0) !== dark) {
+      this.shade.setAlpha(dark).setVisible(dark > 0);
+      this.glow?.setDepth(dark > 0 ? GLOW_DEPTH : STOVE_GLOW_DAY);
+    }
     const lit = night > LAMP_LIT;
     this.lamp?.setFrame(lit ? 1 : 0);
     const flicker = 0.5 + 0.5 * Math.sin(time / 170) * Math.sin(time / 430);
