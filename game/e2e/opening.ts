@@ -127,6 +127,8 @@ window.__e2e = (() => {
         for (const [d, [dx, dy]] of Object.entries(DIRS)) {
           const nx = x + dx, ny = y + dy;
           if (!canWalk(nx, ny, [x, y])) continue;
+          // a walk to a place does not lead through it: the place would answer on the way
+          if (land && inRect(nx, ny, rect) && !inRect(x, y, rect)) continue;
           for (const [np, more] of land ? land.next(x, y, piece, dx, dy) : [[0, 1]]) offer(nx, ny, np, cost + more, [k, d]);
         }
         if (land) for (const [np, more] of land.within(x, y, piece)) offer(x, y, np, cost + more, [k, null]);
@@ -145,14 +147,15 @@ window.__e2e = (() => {
   // Where the painted land's foot lines let the feet stand. A wall drawn on the plate stops the feet and shuts no tile, and one that runs through
   // the middle of a tile leaves it in two pieces (the ruined hall's north wall in row 8: the plan went from 26,8 straight down to 26,9, through it). Each tile is
   // read at 16 x 16 points, by the walker's own rule (walking.ts boxFree: a round foot against the lines, the body's box against closed tiles), and its joined points are one piece.
-  // "spare" is the room (art px) the feet must have on every side. A held key has no aim finer than a tile, so the way asked for first is a lane a quarter of a tile wide all along (8 on each side):
-  // at 18,8 the dead tree leaves 12 px beside it, the plan went down there, and the held key slid from one side of the tree to the other for ten seconds (the night walk to the threshold, 22.12).
+  // "spare" is the room (art px) the feet must have on every side, "room" how many points a side the free ground must be broad inside one tile. A held key has no aim finer than a tile, so the way
+  // asked for first is 6 px clear on each side and 3 points (12 px) broad all along: at 18,8 the dead tree leaves only a thread along the tile's edge, the plan went down there, and the held key
+  // slid from one side of the tree to the other for ten seconds (the night walk to the threshold, 22.12).
   // Where no such lane leads all the way, the second land has the tighter readings too, each step in them dear, so the walk is tight only where it must be.
   // None in a shop and on the pixel ground, which have no such lines.
   const footLands = () => {
     const painted = g().painted;
     if (room() || !painted || typeof g().world.kitFeet !== 'function') return [];
-    const wide = footPieces(8);
+    const wide = footPieces(6, 3);
     return [priced([wide], [0]), priced([wide, footPieces(2), footPieces(0)], [0, 6, 60])];
   };
   // One land of several readings of the same ground, the roomiest first: "dear" is what a step in each costs over the 1 of any step.
@@ -175,7 +178,7 @@ window.__e2e = (() => {
       },
     };
   };
-  const footPieces = (spare) => {
+  const footPieces = (spare, room = 1) => {
     const w = g().world, painted = g().painted;
     const N = 16, STEP = ${ART_PX} / N, near = new Map(), tiles = new Map();
     for (const q of w.kitFeet(g().session, painted.trunkDiscs) || []) {
@@ -218,10 +221,18 @@ window.__e2e = (() => {
         tiles.set(k, of.fill(0));
         return of;
       }
-      const free = of.map((_, i) => {
+      const stands = of.map((_, i) => {
         const px = x * ${ART_PX} + (i % N + 0.5) * STEP, py = y * ${ART_PX} + (Math.floor(i / N) + 0.5) * STEP;
         return boxOpen(px, py) && !discs.some((q) => hits(px, py, q));
       });
+      // only what lies in a free square of "room" points a side, all of it in this tile: a held key cannot follow a thread of ground along a tile's edge
+      const free = room === 1 || stands.every(Boolean) ? stands : new Array(N * N).fill(false);
+      if (free !== stands) for (let i = 0; i < N * N; i++) {
+        if (i % N > N - room || i >= N * (N - room + 1)) continue;
+        let whole = true;
+        for (let k = 0; whole && k < room * room; k++) whole = stands[i + Math.floor(k / room) * N + k % room];
+        for (let k = 0; whole && k < room * room; k++) free[i + Math.floor(k / room) * N + k % room] = true;
+      }
       let count = 0;
       for (let i = 0; i < N * N; i++) {
         if (!free[i] || of[i] >= 0) continue;

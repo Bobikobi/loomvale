@@ -436,8 +436,17 @@ describe('the opening e2e plans its walks by the same rule, as its page runs it'
     const b = loadBundle();
     const state = started();
     const blocks = JSON.parse(readFileSync(fileURLToPath(new URL('../painted/valley-v1.blocks.json', import.meta.url)), 'utf8')) as BlocksFile;
-    // the feet of the dead tree in tile 18,8 and of the felled oak above it, as the running game gives them (kit-feet.ts reads them from the pictures)
-    const trees: Disc[] = [[1175, 535], [1182.5, 535], [1190, 535], [1181, 480], [1187, 480]].map(([x, y]) => ({ x: x!, y: y!, r: 8 }));
+    // the round feet of the trees, stones and props between the arch and the threshold, read from the running game on the GPU run's build (22.12): the dead tree of tile 18,8 is x 1176 to 1189
+    const trees = (
+      [
+        [1018, 605, 9], [1035, 696, 9], [1065, 790, 9], [1030, 421, 8], [1073, 493, 5], [1109, 570, 6], [1157, 604, 3], [1325, 614, 3],
+        [1079, 628, 3], [1186, 650, 4], [1079, 673, 4], [1276, 673, 4], [1261, 732, 4], [1009, 750, 5], [1144, 757, 7], [1492.5, 288, 3.5],
+        [1376, 288, 6.9], [1435.3, 416, 8], [1439.4, 416, 8], [1443.5, 416, 8], [1244, 416, 8], [1252, 416, 8], [1267.2, 799.4, 8], [1273.7, 799.4, 8],
+        [1280.2, 799.4, 8], [1286.7, 799.4, 8], [1293.2, 799.4, 8], [1299.7, 799.4, 8], [1176.6, 535.9, 8], [1182.6, 535.9, 8], [1188.7, 535.9, 8], [1365.6, 544, 8],
+        [1371.2, 544, 8], [1376.7, 544, 8], [1382.3, 544, 8], [1109.6, 672, 8], [1115.2, 672, 8], [1120.7, 672, 8], [1126.3, 672, 8], [1308, 469, 8],
+        [1314.5, 469, 8], [1321, 469, 8], [1180, 469, 8], [1186.5, 469, 8], [1193, 469, 8],
+      ] as [number, number, number][]
+    ).map(([x, y, r]): Disc => ({ x, y, r }));
     return {
       r: { b, walkable: makeWalkable(b, true), nodeAt: new Map(), state: { ...state, player: { ...state.player, restored: [...state.player.restored, 'core/arch-way'] } } },
       discs: [...trunkDiscsOf(blockFeet(blocks), 1, 1), ...trees],
