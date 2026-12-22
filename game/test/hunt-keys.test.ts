@@ -16,7 +16,7 @@ beforeEach(() => { vi.useFakeTimers(); openPage(); });
 afterEach(() => { delete app.session; delete app.world; vi.useRealTimers(); vi.unstubAllGlobals(); });
 
 /** A control inside an open window, in focus, and how often it was clicked. */
-function inWindow(tag: string, clicked = vi.fn()) {
+function inWindow(tag: keyof HTMLElementTagNameMap, clicked = vi.fn()) {
   const { ui } = openGame(bundle);
   const control = h(tag, { onclick: clicked });
   const layer = { el: h('div', { class: 'layer' }, control), onClose: vi.fn() };

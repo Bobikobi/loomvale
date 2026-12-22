@@ -161,7 +161,7 @@ export function openPage(): typeof page {
   });
   Object.defineProperty(doc, 'activeElement', { get: () => page.activeElement });
   page = {
-    body, root, win, doc, storage, activeElement: body,
+    body, root, win: win as unknown as typeof page.win, doc, storage, activeElement: body,
     key(code, type = 'keydown', repeat = false) {
       const event = Object.assign(new Event(type, { cancelable: true }), { code, key: code, repeat });
       const at = page.activeElement;
@@ -208,7 +208,7 @@ export function openGame(bundle: Bundle, playing = true): { ui: UI; session: Ses
   app.controls.onButton((b) => ui.handle(b));
   app.controls.onButtonUp((b) => ui.handleUp(b));
   const session = Session.fresh(bundle, 0);
-  const start = session.act({ t: 'start', race: 'core/elf' });
+  const start = session.act({ t: 'start', race: 'core/elf', name: '' });
   if (!start.ok) throw new Error(start.error);
   if (playing) {
     ui.worldReady();

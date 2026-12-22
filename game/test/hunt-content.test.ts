@@ -28,9 +28,9 @@ it('an item that left the content while it lay on the ground or in a pack cannot
   session.save();
   const back = Session.restore(bundle)!;
   app.session = back;
-  back.act({ t: 'pickup', item: GONE });
+  back.act({ t: 'pickup', item: GONE, at: back.pos });
   back.act({ t: 'takepack', pack: 1, at: back.pos });
-  expect(back.act({ t: 'pickup', item: 'core/berry' }).ok).toBe(true);
+  expect(back.act({ t: 'pickup', item: 'core/berry', at: back.pos }).ok).toBe(true);
   expect(() => openBag(ui)).not.toThrow();
   expect(page.root.querySelector('.panel')).not.toBeNull();
   expect(JSON.stringify(back.state.player)).not.toContain(GONE);

@@ -88,7 +88,7 @@ it('leave no listener and no texture more than the first pass did', async () => 
     b: bundle, session, entering: false, rings: { hide() {} }, labels: { style: {} }, placePlayer() {}, faceFrame() {},
     playerFrame: () => ({ key: 'core/base-kit:chars/none', flip: false }),
     scene: { get: () => room, stop, launch: (_key: string, data: Parameters<RoomScene['init']>[0]) => { open = true; room.init(data); room.create(); } },
-  }) as unknown as WorldScene & { enter(npc: string): void };
+  }) as unknown as { enter(npc: string): void };
   Object.defineProperty(world, 'darkness', { value: 0 });
 
   const pageListeners = vi.spyOn(page.win, 'addEventListener');
