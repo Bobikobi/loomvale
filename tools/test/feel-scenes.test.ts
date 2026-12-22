@@ -30,7 +30,7 @@ describe('the scene table', () => {
     expect(Math.max(...ROUTE.map((e) => e.at_ms))).toBeLessThan(s.leg_ms);
   });
 
-  test('seven scenes, each under its own name, and the queue knows exactly these', () => {
+  test('eight scenes, each under its own name, and the queue knows exactly these', () => {
     expect([...SCENE_NAMES]).toEqual(['town-noon', 'town-night', 'woods-torch-night', 'camp-night', 'camp-fire-night', 'meadow-wind', 'cross-valley', 'town-rain']);
     for (const n of SCENE_NAMES) expect(SCENES[n].name).toBe(n);
     expect([...KNOWN_SCENES]).toEqual([...SCENE_NAMES]);
