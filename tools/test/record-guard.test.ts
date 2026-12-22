@@ -29,6 +29,8 @@ describe('the record guard', () => {
     expect(found()).toEqual([]);
     put(LEDGER, row('chat:old-2') + row('chat:old-1'));
     expect(found()).toEqual([]);
+    put(LEDGER, row('chat:old-1').replace('}', ',"score":3}') + row('chat:old-2')); // an old row that gains a number is no new record
+    expect(found()).toEqual([]);
     put(LEDGER, row('chat:old-1') + row('chat:old-2') + row('chat:new'));
     expect(found()).toEqual([`${LEDGER} chat:new: a new row with words`]);
   });

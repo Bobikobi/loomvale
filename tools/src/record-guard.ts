@@ -26,7 +26,7 @@ function* objects(v: unknown): Generator<Obj> {
   for (const x of Object.values(v)) yield* objects(x);
 }
 
-/** The records of a file: what each one holds that is private, keyed by its whole text so that a moved row reads the same. */
+/** The records of a file: what each one holds that is private, keyed by its id and what is private in it: a row that moved or gained a number reads the same. */
 export function privateRows(file: string, text: string): Map<string, { where: string; field: string }> {
   const out = new Map<string, { where: string; field: string }>();
   if (!MAY_HOLD.test(text)) return out;
@@ -44,7 +44,7 @@ export function privateRows(file: string, text: string): Map<string, { where: st
     for (const o of objects(value)) {
       const field = WORDS.find((k) => said(o[k])) ?? (prompts && said(o['prompt']) ? 'prompt' : said(o['verdict']) && (Array.isArray(o['shown']) || said(o['en'])) ? 'a verdict' : undefined);
       if (field === undefined) continue;
-      out.set(JSON.stringify(o), { where: typeof o['id'] === 'string' ? o['id'] : lines ? `line ${i + 1}` : '', field });
+      out.set(JSON.stringify([o['id'], o['words'], o['words_en'], o['prompt'], o['verdict'], o['en'], o['shown']]), { where: typeof o['id'] === 'string' ? o['id'] : lines ? `line ${i + 1}` : '', field });
     }
   });
   return out;

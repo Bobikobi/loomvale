@@ -9,7 +9,7 @@
  * `SCORER MISS <tool> <row id>`. Exit 0: every standard is built and holds. Exit 3: a new verdict the scorer cannot hold (the standard is written all
  * the same, with the rejection in its must-fail set). Exit 2: a bad flag, a tool with no standard, or no record on this machine.
  */
-import { orStop } from '../record-home';
+import { RecordMissing, orStop } from '../record-home';
 import { STANDARD_TOOLS, loadClipCtx, loadGradeCtx, recomputeTool } from './adapters';
 import { publicNumbers, publicProblems, readPublic, writePublic, type PublicStandard } from './public-numbers';
 import { writeStandard } from './standard';
@@ -40,6 +40,7 @@ function check(): number {
 function rebuild(): number {
   let code = 0;
   const rows = readLedger();
+  if (rows.length === 0) throw new RecordMissing('the verdict ledger, with a row in it,'); // never write empty standards over good ones
   // one folder for both (a test's own): the whole standard stays the one that is read back
   const apart = process.env['VERDICT_STANDARDS_DIR'] === undefined;
   for (const tool of tools) {

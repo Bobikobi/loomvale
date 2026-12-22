@@ -27,7 +27,9 @@ export class RecordMissing extends Error {
 export function inRecord(what: string, ...parts: string[]): string {
   const home = recordHome();
   if (home === null) throw new RecordMissing(what);
-  return join(home, ...parts);
+  const path = join(home, ...parts);
+  if (!existsSync(path)) throw new RecordMissing(`${what} (${path} is not there)`); // a mistyped folder must not read as an empty record
+  return path;
 }
 
 /** For a command: run it, or stop with that one line and exit 2. */

@@ -73,16 +73,18 @@ export function publicNumbers(s: Standard, src: NumberSources): PublicStandard {
     if (id.startsWith('eye:')) return src.clips.eye_fails[id.slice(4)];
     return src.clips.clips[id.split('#')[1] ?? ''];
   };
-  const examples = (list: readonly { id: string; score: number }[]): PublicExample[] => list.map((e) => {
+  // a known miss the scorer reads right by now is a miss no more
+  const examples = (list: readonly { id: string; score: number }[], right: (n: number) => boolean): PublicExample[] => list.map((e) => {
     const from = find(e.id);
     if (from === undefined) throw new Error(`${s.tool}: no numbers for ${e.id}`);
-    return { score: e.score, numbers: only(keys, from), ...(known.has(e.id) ? { miss: true as const } : {}) };
+    return { score: e.score, numbers: only(keys, from), ...(known.has(e.id) && !right(e.score) ? { miss: true as const } : {}) };
   // by the numbers, so the order says nothing of what each one was
   }).sort((a, b) => a.score - b.score || (JSON.stringify(a) < JSON.stringify(b) ? -1 : 1));
+  const passes = (n: number): boolean => n <= s.threshold;
   const recipe = s.default_recipe === null ? null : only(['blur'], s.default_recipe);
   return {
     tool: s.tool, version: 2, scorer: name, pass: 'score<=threshold', threshold: s.threshold, separates: s.separation.separates, default_recipe: recipe,
-    liked: examples(s.liked), must_fail: examples(s.must_fail), blind_spots: examples(s.blind_spots),
+    liked: examples(s.liked, passes), must_fail: examples(s.must_fail, (n) => !passes(n)), blind_spots: examples(s.blind_spots, passes),
   };
 }
 
@@ -97,6 +99,7 @@ export function publicProblems(tool: ToolId, value: unknown): string[] {
   if (s.scorer !== name) p.push(`scorer is not ${name}`);
   if (tool === 'clip-gates' && s.threshold !== CLIP_THRESHOLD) p.push(`threshold ${s.threshold} is not the gates' own ${CLIP_THRESHOLD}`);
   if (s.default_recipe !== null && Object.entries(s.default_recipe).some(([k, v]) => k !== 'blur' || typeof v !== 'number')) p.push('default_recipe holds more than the blur');
+  if (s.liked.length === 0 && s.must_fail.length === 0) p.push('holds nothing: no liked and no must-fail example');
   const side = (set: 'liked' | 'must_fail' | 'blind_spots', right: (n: number) => boolean): void => s[set].forEach((e, i) => {
     const at = `${set}[${i}]`;
     const odd = [...Object.keys(e).filter((k) => !['score', 'numbers', 'miss'].includes(k)), ...Object.entries(e.numbers).filter(([k, v]) => !keys.includes(k) || typeof v !== 'number').map(([k]) => k)];

@@ -150,6 +150,10 @@ describe('the public standards: numbers alone, checked with no record', () => {
       tool: 'grade', version: 2, scorer: s.scorer, pass: 'score<=threshold', threshold: 23, separates: false, default_recipe: { blur: 6 },
       liked: [{ score: 6, numbers: { score: 6 } }], must_fail: [{ score: 2, numbers: { score: 2 }, miss: true }, { score: 40, numbers: { score: 40 } }], blind_spots: [],
     });
+    // a miss the scorer reads right by now is written as none
+    const mended = publicNumbers({ ...whole, known_misses: [...whole.known_misses, { id: 'chat:b', why: 'was one' }] }, { rows, grade: { fixtures: {} }, clips: { clips: {}, gate_fails: {}, eye_fails: {} } });
+    expect(publicProblems('grade', mended)).toEqual([]);
+    expect(publicProblems('grade', { ...s, liked: [], must_fail: [] })[0]).toContain('holds nothing');
   });
 
   test('with no record on the machine the check passes, and a rebuild stops with one line', () => {
@@ -161,6 +165,9 @@ describe('the public standards: numbers alone, checked with no record', () => {
     const rebuild = run();
     expect(rebuild.status).toBe(2);
     expect(rebuild.stderr).toMatch(/^the verdict ledger is kept in the private production record[^\n]*LOOMVALE_RECORD_DIR[^\n]*\n$/);
+    // a mistyped folder is no record: it must never write empty standards over the good ones
+    env['LOOMVALE_RECORD_DIR'] = '/nowhere/loomvale-record';
+    expect(run().status).toBe(2);
   }, 20_000);
 });
 
