@@ -46,6 +46,7 @@ it('a jump whose asking already ended in a fall wakes the player in town, and do
 
 it.each([
   ['the painted land', 12, 0, 12],
+  ['the painted land, two wheel steps in', 12, 2, 16],
   ['the pixel valley, one wheel step in', undefined, 1, 12],
 ])('the camera let go by the stone comes back to the view it had: %s', (_where, painted, wheel, before) => {
   vi.stubGlobal('window', { innerWidth: 1600, innerHeight: 900, devicePixelRatio: 1 });

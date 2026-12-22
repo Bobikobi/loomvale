@@ -7297,10 +7297,10 @@ export class WorldScene extends Phaser.Scene {
     });
   }
 
-  /** The zoom while nothing holds the camera: the painted land's own, or the pixel valley's at the player's wheel step. */
+  /** The zoom while nothing holds the camera: the player's wheel step (onWheel), or the painted land's own view before the wheel was turned. */
   private freeZoom(): number {
     const { width: w, height: h } = this.scale;
-    return app.painted ? app.painted.zoom({ cssHeight: h / pixelRatio(), deviceRatio: deviceRatio() }) : wheelZoom(Math.min(w, h), this.wheel);
+    return app.painted && this.wheel === 0 ? app.painted.zoom({ cssHeight: h / pixelRatio(), deviceRatio: deviceRatio() }) : wheelZoom(Math.min(w, h), this.wheel);
   }
 
   /** The stone's zoom: the world's own, STONE_STEPS whole camera steps closer, so its art pixels stay whole device pixels. */
