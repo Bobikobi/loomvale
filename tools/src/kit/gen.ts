@@ -65,7 +65,7 @@ import { wrapTile } from './wrap.js';
 import { type DrawerId, type Drawn, type KaggleRecipe, detailWithNotes, drawWaveWithKaggle, drawWithGemini, drawWithGeminiWeb, drawWithKaggle, drawWithLocal, kagglePrompt, kaggleSettings, kaggleSubject, localPrompt, parseDrawer } from './drawers.js';
 import { importSprite, nearestPaletteIndex } from './import.js';
 import { applyInk } from './ink.js';
-import { CORE_PALETTE, CORE_RAMPS, type Rgb, hexToRgb, paletteWithRamps } from './palette.js';
+import { CORE_PALETTE, CORE_RAMPS, type Rgb, coreRamp, hexToRgb, paletteWithRamps } from './palette.js';
 import { DEFAULT_PICKS, type PickContext, type PickLine, type PickPlan, describePick, pickPlan, readPicks } from './picks.js';
 import {
   type Motif, type ScatterEntry, motifPrompt, motifWarnings, parseMotif, renderMotif, scatterProblem, scatterTile, tileWarnings, variantsOf,
@@ -111,6 +111,10 @@ export interface GenEntry extends ScatterEntry {
   style_refs?: string[];
   /** `true` when `ref` is our own plain grey render of the object at the game's camera (`tools/kit-gen/angle-ref/solids.py`): the prompt asks to paint over it and leave its view alone, instead of describing a view (docs/art/ANGLE_RULER.md). */
   solid?: boolean;
+  /** `false` imports without the dither between neighbouring palette colours: for a small piece whose surfaces are broad steps, where the pattern reads as a checker (the pit, 22.12). */
+  dither?: boolean;
+  /** `true` imports in the steps of the entry's own `ramps` alone, without the 32 core colours: a near-black that is the ramp's own dark never turns to the core navy (the pit, 22.12). The ink edge is drawn after, as always. */
+  own_colours?: boolean;
   /** `false` for a sprite drawn with no dark outline, a flame or another piece that gives light (the owner, 21.12: a flame has no dark outline); left out, a sprite is drawn with one. A tile never has one. */
   outline?: boolean;
   /** What the picture shows, recorded on its draft (docs/art/REUSE.md, "Tags"): a body (`human`, `elf`, a creature id) or an object id; with `verb` (`walk`, `still`...) and `view` (`front`, `back`, `side`, `three-quarter`, `top`, `none`). Left out, the tagger reads what the name says. */
@@ -223,6 +227,9 @@ export function parseSpec(text: string): GenEntry[] {
     if (entry.style_refs !== undefined && (!Array.isArray(entry.style_refs) || entry.style_refs.some((p) => typeof p !== 'string' || extname(p) !== '.png'))) throw new Error(`${where}.style_refs must be PNG paths`);
     if (entry.outline !== undefined && typeof entry.outline !== 'boolean') throw new Error(`${where}.outline must be true or false`);
     if (entry.outline !== undefined && entry.kind === 'tile') throw new Error(`${where}.outline is for sprites: a tile never has one`);
+    if (entry.dither !== undefined && typeof entry.dither !== 'boolean') throw new Error(`${where}.dither must be true or false`);
+    if (entry.own_colours !== undefined && typeof entry.own_colours !== 'boolean') throw new Error(`${where}.own_colours must be true or false`);
+    if (entry.own_colours === true && (entry.ramps ?? []).length === 0) throw new Error(`${where}.own_colours needs the ramps it names`);
     if (entry.solid !== undefined && typeof entry.solid !== 'boolean') throw new Error(`${where}.solid must be true or false`);
     if (entry.solid === true && (!entry.ref.startsWith(SOLID_DIR) || entry.kind === 'tile' || (entry.route ?? 'image') !== 'image')) throw new Error(`${where}.solid is for a sprite drawn over our own grey render: ref is a PNG under ${SOLID_DIR}`);
     if (isOutsideReference(entry.ref) && entry.solid !== true) {
@@ -700,7 +707,7 @@ function generateOne(entry: GenEntry, options: Options, version: string, earlier
     } else {
       const result = importSprite(raw, {
         width: entry.width, height: entry.height, anchor: entry.anchor ?? 'center',
-        palette: importPalette(entry), dither: true, glows: entry.solid !== true,
+        palette: importPalette(entry), dither: entry.dither !== false, glows: entry.solid !== true,
       });
       // the owner's decision of 23.10 (PR #305): every rich sprite carries the one-pixel ink edge, but a flame (outline false) none (the owner, 21.12)
       writeFileSync(outPath, inkEdged(entry) ? applyInk(result.png, entry.width) : result.png);
@@ -732,8 +739,9 @@ export function importRamps(entry: Pick<GenEntry, 'ramps' | 'kind'>): readonly s
   return entry.kind === 'tile' ? [] : CORE_RAMPS.map((r) => r.id);
 }
 
-/** The colours the importer may snap onto for an entry: the 32, plus the steps of the ramps it imports in. */
-export function importPalette(entry: Pick<GenEntry, 'ramps' | 'kind'>): readonly string[] {
+/** The colours the importer may snap onto for an entry: the 32, plus the steps of the ramps it imports in; with `own_colours` those steps alone. */
+export function importPalette(entry: Pick<GenEntry, 'ramps' | 'kind' | 'own_colours'>): readonly string[] {
+  if (entry.own_colours === true) return [...new Set(importRamps(entry).flatMap((id) => coreRamp(id)?.steps ?? []))];
   return paletteWithRamps(importRamps(entry));
 }
 

@@ -163,6 +163,9 @@ describe('the prompt', () => {
     expect(importRamps({})).toEqual(CORE_RAMPS.map((r) => r.id));
     expect(importRamps({ kind: 'tile' })).toEqual([]);
     expect(importPalette({ kind: 'tile' })).toEqual(CORE_PALETTE);
+    // its own ramps alone: the bark's six steps and no core navy
+    expect(importPalette({ ramps: ['bark'], own_colours: true })).toHaveLength(6);
+    expect(importPalette({ ramps: ['bark'], own_colours: true })).not.toContain('#1b1a2e');
     expect(buildPrompt(tub, { width: 75, height: 69, data: Buffer.alloc(0) }, 'tub.png')).toContain('its plum, wood ramps');
     expect(() => parseSpec(spec([{ ...tub, ramps: ['neon'] }]))).toThrow(/not a shared ramp/);
     expect(() => parseSpec(spec([{ ...tub, ramps: ['plum', 'plum'] }]))).toThrow(/twice/);
