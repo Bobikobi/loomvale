@@ -8,9 +8,12 @@ import { join } from 'node:path';
 import type { Bundle } from '@game/kernel';
 import { drawingsOf } from '../../game/src/nodedrawing';
 import type { CutsData } from '../../game/src/painted-cuts-core';
+import type { Rests } from '../../game/src/painted-rests';
 import { REPO_ROOT, type Issue } from './load';
 
 const CUTS = 'game/painted/valley-v1.cuts.json';
+/** the map's props the painting draws itself (`stands`): no kit picture is drawn for one (game/src/painted-rests.ts) */
+const RESTS = 'game/painted/valley-v1.rests.json';
 const BASE = 'core/base-kit:';
 
 /** Kept as they are: the twin each was judged beside, and the day. */
@@ -27,7 +30,7 @@ export const WAITING: Readonly<Record<string, string>> = {
   'core/base-kit:props/sapling': 'a stage of the oak, goes with it',
   'core/base-kit:props/stump': 'a stage of the oak, goes with it',
   'core/base-kit:props/broken_statue': 'foreign, and the painting holds no statue',
-  'core/base-kit:props/lantern_post': 'foreign: a black ring, coarse steps',
+  'core/base-kit:props/lantern_post': 'foreign: a black ring, coarse steps; the town\'s is the painting\'s own lamp already, the hill\'s and the arch\'s become stone bowls in #1711',
   'core/base-kit:props/log_fallen': 'foreign: a black ring, flat planks',
   'core/base-kit:props/rock_stones': 'foreign: flat grey, a dark ring',
   'core/base-kit:props/hazard_pit': 'foreign, and the painting holds no pit',
@@ -45,11 +48,13 @@ export const WAITING: Readonly<Record<string, string>> = {
   'ceosisrael/kit:props/fig_bush_empty': 'not judged yet',
 };
 
-/** Every kit picture that stands on the land, with where the first one stands: the props, and each node in all its stages. */
-export function placedRefs(b: Pick<Bundle, 'map' | 'instances' | 'resources'>): Map<string, string> {
+/** Every kit picture that stands on the land, with where the first one stands: the props but the ones the painting holds itself (`held`, by id), and each node in all its stages. */
+export function placedRefs(b: Pick<Bundle, 'map' | 'instances' | 'resources'>, held: ReadonlySet<string> = new Set()): Map<string, string> {
   const out = new Map<string, string>();
   const add = (ref: string | undefined, at: string): void => void (ref !== undefined && !out.has(ref) && out.set(ref, at));
-  b.map.props.forEach((p, i) => add(p.sprite, `map.props.${i} at (${p.x}, ${p.y})`));
+  b.map.props.forEach((p, i) => {
+    if (p.id === undefined || !held.has(p.id)) add(p.sprite, `map.props.${i} at (${p.x}, ${p.y})`);
+  });
   for (const [id, i] of Object.entries(b.instances)) {
     const r = i.kind === 'resource' ? b.resources[i.source] : undefined;
     if (r) for (const ref of [...drawingsOf(r), r.sprite_empty, ...(r.growth ?? [])]) add(ref, `${id} at (${i.x}, ${i.y})`);
@@ -79,4 +84,11 @@ export function cutRefs(root = REPO_ROOT): Set<string> {
   return new Set(Object.keys((JSON.parse(readFileSync(file, 'utf8')) as CutsData).kinds).map((k) => BASE + k));
 }
 
-export const checkPaintedHand = (b: Bundle): Issue[] => handIssues(placedRefs(b), cutRefs());
+/** The ids of the map's props the valley's painting holds itself. */
+export function heldProps(root = REPO_ROOT): Set<string> {
+  const file = join(root, RESTS);
+  if (!existsSync(file)) return new Set();
+  return new Set(Object.keys((JSON.parse(readFileSync(file, 'utf8')) as Pick<Rests, 'stands'>).stands ?? {}));
+}
+
+export const checkPaintedHand = (b: Bundle): Issue[] => handIssues(placedRefs(b, heldProps()), cutRefs());

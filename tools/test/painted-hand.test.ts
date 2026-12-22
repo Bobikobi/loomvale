@@ -1,6 +1,6 @@
 /** A kit piece on the painted valley is the painting's own, or was judged beside its painted twin, or waits in a list that only shrinks. */
 import { describe, expect, it } from 'vitest';
-import { JUDGED, WAITING, cutRefs, handIssues, placedRefs } from '../src/painted-hand';
+import { JUDGED, WAITING, cutRefs, handIssues, heldProps, placedRefs } from '../src/painted-hand';
 import { loadBundle } from './helpers/world';
 
 const b = loadBundle();
@@ -8,12 +8,20 @@ const NEW = 'core/base-kit:props/chest';
 
 describe('one hand on the painted valley', () => {
   it('every piece placed today is accounted for, and no name waits for nothing', () => {
-    expect(handIssues(placedRefs(b), cutRefs())).toEqual([]);
+    expect(handIssues(placedRefs(b, heldProps()), cutRefs())).toEqual([]);
   });
 
   // lower it with every piece that is drawn from the painting; it never goes up
   it('the waiting list only shrinks', () => {
     expect(Object.keys(WAITING).length).toBeLessThanOrEqual(21);
+  });
+
+  it('a prop the painting holds itself is no kit piece: the town lantern is the painted lamp', () => {
+    expect([...heldProps()]).toContain('core/town-lantern');
+    const { map } = b;
+    const town = { map: { ...map, props: map.props.filter((p) => p.id === 'core/town-lantern') }, instances: {}, resources: {} };
+    expect([...placedRefs(town).keys()]).toEqual(['core/base-kit:props/lantern_post']);
+    expect(placedRefs(town, heldProps()).size).toBe(0);
   });
 
   it('every judged row names its twin and the day', () => {
