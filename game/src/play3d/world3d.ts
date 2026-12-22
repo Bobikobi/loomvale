@@ -61,7 +61,7 @@ import { boxesMeet, figureBox, labelBox, type Box } from '../signature';
 import { heightOf, huntingAt, huntingNearby, packAt, questTargets } from '../targets';
 import { nodeLook } from '../growth';
 import { drawingAt, familyOf } from '../nodedrawing';
-import { hintDistance, lanternNight, nodeAction, searchableOn } from '../text';
+import { hintDistance, lanternNight, nodeAction, nodeLock, searchableOn } from '../text';
 import { beatAt, blowsDue, nextUnit } from '../work';
 import { ART_PX, StandingReports, Walker, canEnter, facedTile, facingFor, landStep } from '../walking';
 
@@ -82,6 +82,8 @@ export interface Target {
   /** the tile the marker points at, and how tall the thing standing there is, in metres */
   tile: [number, number];
   top: number;
+  /** a node above her level: anything else she can do from here is offered before it */
+  locked?: boolean;
 }
 
 interface Hero {
@@ -1343,10 +1345,13 @@ export class World3D implements WorldView {
       if (dx === fx && dy === fy) continue;
       order.push([x + dx, y + dy]);
     }
+    let locked: Target | undefined;
     for (const [tx, ty] of order) {
       const t = this.targetAt(s, tx, ty);
-      if (t) return t;
+      if (t && !t.locked) return t;
+      locked ??= t;
     }
+    if (locked) return locked;
     const prey = huntingNearby(this.b, s.state, s.tick, s.pos);
     if (prey) return { ...prey, run: () => void app.ui.hunt(prey.action), top: 0.4 };
   }
@@ -1374,7 +1379,8 @@ export class World3D implements WorldView {
         const r = b.resources[inst.source]!;
         // a gathered node is only ground until it grows back
         if (this.ready(s, nodeId)) {
-          return { label: nodeAction(b, r), run: () => app.ui.gather(nodeId), tile, top: heightOf(b, r.sprite, 16) / 16 };
+          const lock = nodeLock(b, s.state, r);
+          return { label: lock ?? nodeAction(b, r), run: () => app.ui.gather(nodeId), tile, top: heightOf(b, r.sprite, 16) / 16, locked: lock !== undefined };
         }
       } else {
         const view = this.nodes.get(nodeId);

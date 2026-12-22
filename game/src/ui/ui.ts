@@ -34,6 +34,7 @@ import {
   visibleSteps,
   clock,
   digRiddleOpen,
+  forgetLocks,
   gold,
   hudUnlocks,
   itemName,
@@ -420,6 +421,7 @@ export class UI {
       return;
     }
     app.session = session;
+    forgetLocks();
     // a window opened while the start waited for the world (the waking box) holds this game's clock from its first frame
     for (let i = 0; i < this.layers.length; i++) session.pause();
     if (this.turned) session.pause();
