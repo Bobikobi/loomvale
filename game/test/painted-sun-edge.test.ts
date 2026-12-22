@@ -24,6 +24,7 @@ describe('the edge by day', () => {
 
   test('it is dark on every ground, and stands off it by three quarters of the ground\'s own lightness', () => {
     for (const l of [0.18, 0.25, 0.29, 0.31, 0.42, 0.5]) expect(l - luma(unpack(edgeTint(grass(l), NOON, 0))), `ground ${l}`).toBeCloseTo(l * 0.75, 2);
+    for (const l of [0.05, 0.18, 0.29]) unpack(edgeTint(grass(l), NOON, 0)).forEach((v, c) => expect(v, `ground ${l}, channel ${c}`).toBeLessThan(grass(l)[c]!));
   });
 
   test('the light on the ground does not touch it before the night', () => {

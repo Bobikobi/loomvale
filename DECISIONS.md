@@ -7415,5 +7415,5 @@ The quest-designer, the story-keeper and the player eye had no word for "I could
 - **Tried:** the edge took a pale rim where the ground under her feet read under 0.3 (#1033 gave it the sun's colour). On a walk past tile 16,10 the ground reads 0.42, 0.26, 0.42, so the line jumped to white for a few steps.
 - **Result:** read from the valley's ground pictures, 799 tiles a body can stand on: 103 were pale, and 149 of 1339 neighbour pairs changed between pale and dark; now none. The largest step between two neighbours falls from 0.61 to 0.12 in lightness.
 - **Cost:** on the darkest tile (12,20, ground 0.18) the line stands 0.14 off the ground, where the pale rim stood 0.45. Whether the darkest tiles want a slightly lighter dark is OPEN, for the look lead.
-- **Why:** the owner's pick of 07.12 shows a dark line at noon (the manager's ruling, 22.12). The sun's side of the edge went with the pale rim: it only ever showed there.
+- **Why:** the owner's pick of 07.12 shows a dark line at noon (the manager's ruling, 22.12). The sun's side of the edge went with the pale rim: it only ever showed there. The townspeople wear the figure's own edge (the owner's pick of 07.12), so theirs changes with it.
 - **Retry when:** the look lead or the owner finds her lost on dark ground. Model: Claude Opus 5.6. Branch fix/edge-always-dark.
