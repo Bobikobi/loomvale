@@ -189,6 +189,8 @@ export function isAction(value: unknown): value is Action {
         && isTile(value.at);
     case 'search':
       return hasOnlyKeys(value, ['t', 'spot', 'at']) && typeof value.spot === 'string' && isTile(value.at);
+    case 'sleep':
+      return hasOnlyKeys(value, ['t', 'place', 'at']) && typeof value.place === 'string' && isTile(value.at);
     case 'take':
       if ('prey' in value) {
         return hasOnlyKeys(value, ['t', 'prey', 'at'])
@@ -599,10 +601,14 @@ async function route(request: IncomingMessage, response: ServerResponse, options
     booked = { kind: 'moves', moves: reports };
   }
 
+  // a night in a bed is the sleeper's own and passes at once (the kernel's `sleep`): their clock runs on from the dawn they wake at, so the night
+  // counts as time elapsed for their clock check and for nobody else's: the anchor moved is this record's only
+  const slept = events.find((e) => e.e === 'sleep');
+  const night = slept?.e === 'sleep' ? slept.until - state.tick : 0;
   const next: PlayerRecord = {
     state,
     version: record.version + 1,
-    acceptedAt: record.acceptedAt + state.tick - record.state.tick,
+    acceptedAt: record.acceptedAt + state.tick - record.state.tick - night,
     movementAt,
     movementCreditMs,
   };
