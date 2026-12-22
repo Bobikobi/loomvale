@@ -7,7 +7,7 @@
  *
  * `--plan layers1` and `layers2`: the layers that cover the view or a band of it, each taken off alone (LAYERS1, LAYERS2 say which, and where). Part 1 first: it holds the numbers that decide a build.
  * `--plan checks`: camp-night, the base with `noframe` and `nohourshade`: both are off on the painted land already, so each must read as the base (run it with `--runs 1`).
- * `--plan future`: town-rain with no crowd, and future-load as layered outfits and as baked ones (tools/src/future-load.ts): what a crowd costs a frame and what layered outfits cost against baked.
+ * `--plan future`: town-rain with no crowd, and future-load as layered outfits and as baked ones (tools/src/future-load.ts): what a crowd costs a frame and what layered outfits cost against baked, and the layered crowd with 300 stand-in plants (`plants-300`): the speed desk's gate for anything that stands on the ground in numbers is draws within +5 of `layered`.
  * `--plan kept`: camp-night and meadow-wind, the base with `groundflat`, `waterstale` and `nowater`: the ceilings of the ground lit once and kept and of a bake of the still water's shader (hold-rows.ts says what each saves).
  * `--plan split`: the GPU split. Each scene is recorded as it is (`base`), with the canvas at half size (`half-canvas`: the whole canvas, same world area, the fill falls to a quarter and
  * what does not shrink is not bound by fill), and with one layer held off by a `hold=` lever that REMOVES it (`LEVERS`: the levers that only freeze a layer, wind or a clock, are not
@@ -100,6 +100,7 @@ export const FUTURE: Readonly<Record<string, readonly Variant[]>> = {
   'future-load': [
     { id: 'layered', note: '50 people with 3 outfit layers each, 20 creatures, effects and fires firing' },
     { id: 'baked', query: '&crowd=baked', note: 'the same crowd with each person\'s outfit baked into one picture (no overlay sprites)' },
+    { id: 'plants-300', query: '&plants=300', note: 'the layered crowd with 300 stand-in plants over the view: the speed desk\'s gate is draws within +5 of `layered` (docs/team/PERFORMANCE.md)' },
   ],
 };
 

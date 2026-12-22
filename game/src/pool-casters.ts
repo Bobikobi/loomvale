@@ -11,7 +11,7 @@ import { type CastBox, FALLOFF, type Sun, bandOf, maskOfAlpha, shadowOf } from '
 import type { GradeTop } from './grade-shader';
 import { SHARE_STEPS, composeShadows } from './her-shadow';
 import { SQUASH } from './ring';
-import { CASTER_LIGHT, FLAME_LEVELS, bodyMean, GLASS, type Hand, OWN_LIGHT, PAINTED_LIGHTS, type PaintedLightKind, lampOf, lightDepth, lightNow, noonBound, poolGain, poolSmoothLevel, poolTexelValue } from './light';
+import { CASTER_LIGHT, FLAME_LEVELS, bodyHigh, bodyMean, GLASS, type Hand, OWN_LIGHT, PAINTED_LIGHTS, type PaintedLightKind, lampOf, lightDepth, lightNow, noonBound, poolGain, poolSmoothLevel, poolTexelValue } from './light';
 import { type SheetColours, coloursOf } from './sheet-colours';
 
 export { type SheetColours, coloursOf, coloursSteps } from './sheet-colours';
@@ -502,17 +502,17 @@ export function readyLights(r: CasterRaster, lights: readonly CasterLight[], pos
 }
 
 /** The brightest light's level `top` times 1 + gain x (the pixel's shade over the body's mean, each light weighted by its level: `ssum` / `wsum`, less 1), clamped (lightCaster). */
-function liftOf(top: number, wsum: number, ssum: number): number {
+function liftOf(top: number, wsum: number, ssum: number, high: number): number {
   const T = CASTER_LIGHT;
-  return wsum <= 1e-6 ? top : top * Math.max(T.low, Math.min(T.high, 1 + T.gain * (ssum / wsum - 1)));
+  return wsum <= 1e-6 ? top : top * Math.max(T.low, Math.min(high, 1 + T.gain * (ssum / wsum - 1)));
 }
 
 /**
  * The share of the core's light the opaque pixel `k` of a caster takes from all the lights (0 where none reaches it), and in `levels` each light's smooth level there (the
  * pool colours the share by the lights that reach the pixel). `lights` from readyLights for this caster: the brightest light's smooth level times 1 + gain x (the pixel's
- * shade over the body's mean shade, each light weighted by its level there, less 1), clamped to CASTER_LIGHT.low..high.
+ * shade over the body's mean shade, each light weighted by its level there, less 1), clamped to CASTER_LIGHT.low..`high` (light.ts bodyHigh).
  */
-export function lightCaster(r: CasterRaster, k: number, lights: readonly ReadyLight[], levels: Float32Array, plain?: { top: number; share: number }): number {
+export function lightCaster(r: CasterRaster, k: number, lights: readonly ReadyLight[], levels: Float32Array, plain?: { top: number; share: number }, high = bodyHigh()): number {
   const sx = r.x + (k % r.w);
   const sy = r.y + Math.floor(k / r.w);
   reliefOf(r, k, NORMAL);
@@ -578,9 +578,9 @@ export function lightCaster(r: CasterRaster, k: number, lights: readonly ReadyLi
   }
   if (plain) {
     plain.top = top0;
-    plain.share = liftOf(top0, wsum0, ssum0);
+    plain.share = liftOf(top0, wsum0, ssum0, high);
   }
-  return liftOf(top, wsum, ssum);
+  return liftOf(top, wsum, ssum, high);
 }
 
 /**
@@ -780,10 +780,11 @@ export interface BodyLight {
  * Lights every opaque pixel of a caster (`lightCaster`) and scales the shares so the whole body's mean share is `bodyMean()` (CASTER_LIGHT.mean, 0.5) of the mean pool level under it: the body takes the pool's
  * light on the whole at that share, however wide it is (measured against the ground's, 22:00 beside a lamp: person x1.03, a bush x1.01; fires and the held light unmeasured). Without it a long body close to a light (a wolf beside the fire) lost up to a fifth of its light, because the fall-off across it
  * compounds with the pool's own slope and the clamps cut its bright side more than its dark one (4a stills, #1204). Read before what stands in front is taken out
- * (`coverCaster`), so a body half behind a log keeps its whole body's shading. `into` is reused when large enough.
+ * (`coverCaster`), so a body half behind a log keeps its whole body's shading. `built`: a house, a post, a log of the painting takes the pool whole (CASTER_LIGHT.built). `into` is reused when large enough.
  */
-export function lightBody(r: CasterRaster, lights: readonly ReadyLight[], into?: BodyLight, twin = 1): BodyLight {
+export function lightBody(r: CasterRaster, lights: readonly ReadyLight[], into?: BodyLight, twin = 1, built = false): BodyLight {
   const n = lights.length;
+  const high = bodyHigh(built);
   const size = r.w * r.h;
   const share = into && into.share.length >= size ? into.share : new Float32Array(size);
   const levels = into && into.levels.length >= size * n ? into.levels : new Float32Array(size * Math.max(1, n));
@@ -794,7 +795,7 @@ export function lightBody(r: CasterRaster, lights: readonly ReadyLight[], into?:
   const plain = { top: 0, share: 0 };
   for (let k = 0; k < size; k++) {
     if (!r.mask[k]) continue;
-    const v = lightCaster(r, k, lights, lv, plain);
+    const v = lightCaster(r, k, lights, lv, plain, high);
     for (let l = 0; l < n; l++) levels[k * n + l] = lv[l]!;
     share[k] = v;
     sumTop += plain.top;
@@ -802,7 +803,7 @@ export function lightBody(r: CasterRaster, lights: readonly ReadyLight[], into?:
   }
   // a body's mean takes `mean` (CASTER_LIGHT) of the plain levels: 1 holds it to the ground's pool as develop's did
   if (sumShare > 1e-6) {
-    const f = (sumTop / sumShare) * bodyMean(twin);
+    const f = (sumTop / sumShare) * bodyMean(twin, built);
     if (Math.abs(f - 1) > 1e-9) for (let k = 0; k < size; k++) if (r.mask[k]) share[k] = share[k]! * f;
   }
   return { share, levels, n };

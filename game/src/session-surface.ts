@@ -36,6 +36,8 @@ export interface GameSession {
   readonly bundle: Bundle;
   /** what a screen reads: the state without the seed */
   readonly state: PublicState;
+  /** What the HUD shows: while work is under way that a step away takes back, the state from before it. A session on the server takes none back and offers none. */
+  readonly shown?: PublicState;
   /** game time in ms; it runs while the world is on screen */
   tick: number;
   pos: [number, number];

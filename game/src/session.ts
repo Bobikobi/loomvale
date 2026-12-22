@@ -145,7 +145,7 @@ export class Session implements GameSession {
   private pauses = 0;
   private deferred: GameEvent[] = [];
   /** the state and log from before the action that keeps the player busy now, so work walked away from can be taken back */
-  private undo: { state: State; tail: LogEntry[]; opening: number } | null = null;
+  private undo: { state: State; tail: LogEntry[]; opening: number; unit: boolean } | null = null;
   /** the record of a gather under way: counted as a pickup when the work lands, dropped when it is walked away from */
   private pickup: string | null = null;
   private listeners = new Map<keyof SessionEvents, Set<Listener>>();
@@ -399,6 +399,11 @@ export class Session implements GameSession {
     return this.tick < this.state.player.busyUntil;
   }
 
+  /** The kernel books a unit's yield and xp as its work begins, and a step away takes them back (`cancelWork`): until a gathered or dug unit lands, what is the player's is the state before it. Anything else (a fare, a craft) counts at once. */
+  get shown(): State {
+    return this.busy && this.undo?.unit ? this.undo.state : this.state;
+  }
+
   get paused(): boolean {
     return this.pauses > 0;
   }
@@ -549,7 +554,7 @@ export class Session implements GameSession {
   act(action: Action): ActResult {
     const r = step(this.bundle, this.state, action, this.tick);
     if (!r.ok) return r;
-    const before = { state: this.state, tail: this.tail.slice(), opening: this.opening?.log.length ?? 0 };
+    const before = { state: this.state, tail: this.tail.slice(), opening: this.opening?.log.length ?? 0, unit: action.t === 'gather' || action.t === 'dig' };
     this.keep(action, this.tick, this.state.seed);
     this.state = r.state;
     this.undo = null;
