@@ -21,6 +21,7 @@ import {
   Trail,
   atlasLayout,
   bareMask,
+  baseFactor,
   chunkThreads,
   footColour,
   meet,
@@ -39,6 +40,7 @@ import {
   type Thread,
   type Window,
 } from './painted-threads-core';
+import { FIELD_MARGIN, edgeField, edgeGrass, flowerTest } from './painted-grass-edge';
 
 export const THREADS_KEY = 'painted:threads';
 /** the ground's threads: over the cast shadows' planes and what lies flat, under everything that stands */
@@ -47,12 +49,6 @@ const GROUND_DEPTH = 3.6;
 const SKY_DEPTH = 8000;
 /** the margin round the view, art px, that threads are made in */
 const MARGIN = 48;
-/** a tall thread's tint before the shadows: a lit tip is no brighter than the ground it stands on */
-const BASE = 0.88;
-/** the short meadow threads' own brightness: at BASE they sat farther from the ground than the blades they replace */
-const SHORT_BASE = 0.96;
-/** what a soft blade is lighter by: it covers twice the ground a straight thread does, and the meadow keeps its tone, so a strip of both kinds has no step */
-const SOFT_LIFT = 1.05;
 /** the log skirt's own brightness */
 const SKIRT_BASE = 0.88;
 const SHADE_K = 0.5;
@@ -80,6 +76,8 @@ const TOP = TALL_H[1];
 export interface ThreadsHost {
   /** whether grass grows at an art px */
   meadow(x: number, y: number): boolean;
+  /** whether a painted plant stands there: no thread does */
+  plant(x: number, y: number): boolean;
   /** whether the ground and its meadow mask are in over a rectangle of art px */
   ready(x: number, y: number, w: number, h: number): boolean;
   /** the painting's ground over a rectangle of art px */
@@ -390,7 +388,7 @@ export class PaintedThreads {
   /** coverOver's answers, a standing thing's place each: it is asked every frame of the night, and only a chunk placed or filled changes it */
   private readonly covers = new Map<string, (CasterCover & { key: string }) | undefined>();
   private stale: number[] = [];
-  private flowers?: Uint32Array;
+  private flowers?: (x: number, y: number) => boolean;
   private readonly trail = new Trail();
   private readonly bend = new Float32Array(MAX_BENDS * 4);
   private readonly waves = new Float32Array(12);
@@ -590,33 +588,12 @@ export class PaintedThreads {
     layer.setSegmentNeedsUpdate(at);
   }
 
-  private tint(t: Thread, base = (t.h < TALL_H[0] ? SHORT_BASE : BASE) * (shapes().list[t.shape]!.soft ? SOFT_LIFT : 1)): [number, number] {
+  private tint(t: Thread, base = baseFactor(t.h, shapes().list[t.shape]!.soft)): [number, number] {
     return tints(t, base * (1 - SHADE_K * Math.max(0, this.host.shade(t.x, t.y))));
   }
 
-  /** The painted flower clumps' px, as keys. */
-  private flowerAt(flowers: ThreadFrame['flowers']): (x: number, y: number) => boolean {
-    if (!this.flowers) {
-      const keys: number[] = [];
-      for (const [y0, rows] of flowers) rows.forEach((r, j) => { if (r) for (let x = r[0]; x <= r[1]; x++) keys.push((y0 + j) * 65536 + x); });
-      this.flowers = Uint32Array.from(keys).sort();
-    }
-    const k = this.flowers;
-    return (x, y) => {
-      const want = y * 65536 + x;
-      let lo = 0;
-      let hi = k.length;
-      while (lo < hi) {
-        const mid = (lo + hi) >> 1;
-        if (k[mid]! < want) lo = mid + 1;
-        else hi = mid;
-      }
-      return k[lo] === want;
-    };
-  }
-
   private ready(i: number, j: number): boolean {
-    return this.host.ready(i * CHUNK.w - HALF - 2, j * CHUNK.h - TOP - 2, CHUNK.w + 2 * (HALF + 2), CHUNK.h + TOP + 6);
+    return this.host.ready(i * CHUNK.w - FIELD_MARGIN, j * CHUNK.h - FIELD_MARGIN, CHUNK.w + 2 * FIELD_MARGIN, CHUNK.h + 2 * FIELD_MARGIN);
   }
 
   /** A chunk, in stages: the ground is read, its bare px are found, the threads are sown, lit and placed. */
@@ -629,13 +606,22 @@ export class PaintedThreads {
     const patch = this.host.ground(x, y, w, h);
     yield;
     const bare = bareMask(patch);
-    const flower = this.flowerAt(flowers);
+    const flower = (this.flowers ??= flowerTest(flowers));
     yield;
-    const threads = chunkThreads(i, j, {
-      meadow: (ax, ay) => this.host.meadow(ax, ay),
-      bare: (ax, ay) => bare[(ay - y) * w + (ax - x)] === 1 || flower(ax, ay),
-      colour: (ax, ay) => footColour(patch, ax, ay),
-    }).slice(0, SLOT);
+    const reads = {
+      meadow: (ax: number, ay: number): boolean => this.host.meadow(ax, ay),
+      bare: (ax: number, ay: number): boolean => bare[(ay - y) * w + (ax - x)] === 1 || flower(ax, ay),
+      colour: (ax: number, ay: number) => footColour(patch, ax, ay),
+    };
+    const body = chunkThreads(i, j, reads);
+    yield;
+    const fx = i * CHUNK.w - FIELD_MARGIN;
+    const fy = j * CHUNK.h - FIELD_MARGIN;
+    const field = edgeField(reads.meadow, fx, fy, CHUNK.w + 2 * FIELD_MARGIN, CHUNK.h + 2 * FIELD_MARGIN);
+    yield;
+    // the wider ground is read only where the painted line passes: a chunk all inside the meadow has no sprout to colour
+    const wide = field.inside > 0 && field.inside < field.w * field.h ? this.host.ground(fx, fy, field.w, field.h) : patch;
+    const threads = edgeGrass(i, j, body, { meadow: reads.meadow, bare: reads.bare, plant: (ax, ay) => this.host.plant(ax, ay), patch: wide }, field).threads.slice(0, SLOT);
     yield;
     const chunk: Chunk = { key, i, j, threads, lit: this.passes, tints: threads.map((t) => this.tint(t)), near: '', hits: new Map(), wins: [], front: [], low: '', under: new Map(), gone: new Set() };
     yield;
@@ -918,7 +904,7 @@ export class PaintedThreads {
     this.waiting = false;
     const was = this.skirt;
     this.skirt = [];
-    const flower = this.flowerAt(frame.flowers);
+    const flower = (this.flowers ??= flowerTest(frame.flowers));
     for (const [a, feet] of logs) {
       const along = `${feet.length}@${feet[0]?.[0]},${feet[0]?.[1]}`;
       let threads = this.skirtThreads.get(along);

@@ -47,6 +47,8 @@ export interface Px {
 export interface Shape {
   /** rows, foot first: the column offset of each row's middle from the foot */
   dx: readonly number[];
+  /** where the tip was asked to stand, px (dx rounds it) */
+  bend: number;
   /** every px it lights, a row after a row, foot first */
   px: readonly Px[];
   /** the curved soft blade (wide at the foot), or the straight thread one px wide: the two kinds a place chooses between (`curvedAt`) */
@@ -105,9 +107,11 @@ const BEND_MORE = 0.2;
 const straightBend = (h: number): number => (CURVE * h) / 6 + h / 14;
 const softBend = (h: number): number => Math.min(BEND_MOST, Math.max(straightBend(h) * BEND_WIDEN, h * (BEND_LEAST + BEND_MORE)));
 
-/** A blade's px: wide at the foot, one px at the tip, its middle on the curve of `offsets`. A px it covers most of is full, one it only touches in part is drawn see-through. */
-export function bladePx(h: number, bend: number): Px[] {
-  const base = h >= TALL_H[0] ? 2.4 : 1.8;
+/** the width of a blade's foot, px */
+export const baseOf = (h: number): number => (h >= TALL_H[0] ? 2.4 : 1.8);
+
+/** A blade's px: wide at the foot (`base`), one px at the tip, its middle on the curve of `offsets`. A px it covers most of is full, one it only touches in part is drawn see-through. */
+export function bladePx(h: number, bend: number, base = baseOf(h)): Px[] {
   const out: Px[] = [];
   for (let r = 0; r < h; r++) {
     const u = r / Math.max(1, h - 1);
@@ -127,42 +131,89 @@ export function bladePx(h: number, bend: number): Px[] {
 }
 
 let made: { list: Shape[]; of: Map<number, number> } | undefined;
-const bendKey = (h: number, step: number, soft: boolean): number => (h * 64 + step + 32) * 2 + (soft ? 1 : 0);
+/** the shortest a sprout stands, px */
+export const SPROUT_LOW = 2;
+/** the widths a foot comes in: a whole blade's two, its two at the painted line, and the sprouts' (`Kind`) */
+export const BASES = [0.7, 1, 1.3, 1.6, 1.8, 2.1, 2.4] as const;
+const LINE_BASES = [1.6, 2.1] as const;
+/**
+ * What a soft shape is: a blade of the patch (its lowest rows half see-through, so it grows out of the ground) or a sprout past the painted line (its bottom row full: the sprout's own
+ * dark foot, with one half px beside it while it is 3 px or less).
+ */
+export type Kind = 'body' | 'sprout';
+const bendKey = (h: number, step: number, soft: boolean, base: number, kind: Kind): number => ((((h * 64 + step + 32) * 8 + base) * 2 + (kind === 'sprout' ? 1 : 0)) * 2 + (soft ? 1 : 0));
 
-/** Every shape a thread can take (each distinct one once) and the table from a height and a bend to its place in the list. */
+/** a soft shape's px: a blade's, with its foot as its kind has it */
+function softPx(h: number, bend: number, base: number, kind: Kind): Px[] {
+  const px = bladePx(h, bend, base);
+  if (kind === 'sprout' && h <= 3) {
+    const side = bend > 0 ? -1 : 1;
+    const out = px.map((p) => (p.r === 0 ? { ...p, a: 1 } : p));
+    if (!out.some((p) => p.r === 0 && p.d === side)) out.push({ d: side, r: 0, a: 0.5 });
+    return out;
+  }
+  const half = h >= TALL_H[0] ? 2 : 1;
+  return px.map((p) => (p.r < half ? { ...p, a: p.a * 0.5 } : p));
+}
+
+/** Every shape a thread can take (each distinct one once) and the table from what it is to its place in the list. */
 export function shapes(): { list: Shape[]; of: Map<number, number> } {
   if (made) return made;
   const list: Shape[] = [];
   const of = new Map<number, number>();
   const seen = new Map<string, number>();
-  for (const soft of [false, true]) {
-    for (let h = SHORT_H[0]; h <= TALL_H[1]; h++) {
-      const n = Math.round((soft ? softBend(h) : straightBend(h)) / BEND_STEP);
-      for (let step = -n; step <= n; step++) {
-        const bend = step * BEND_STEP;
-        const dx = offsets(h, bend, soft ? SOFT_POWER : 2);
-        const px = soft ? bladePx(h, bend) : dx.map((d, r) => ({ d, r, a: 1 }));
-        const id = `${soft}:${h}:${px.map((p) => `${p.d}.${p.r}.${p.a}`).join(',')}`;
-        let at = seen.get(id);
-        if (at === undefined) {
-          at = list.length;
-          seen.set(id, at);
-          list.push({ dx, px, soft });
-        }
-        of.set(bendKey(h, step, soft), at);
-      }
+  const add = (h: number, step: number, soft: boolean, base: number, kind: Kind): void => {
+    const bend = step * BEND_STEP;
+    const dx = offsets(h, bend, soft ? SOFT_POWER : 2);
+    const px = soft ? softPx(h, bend, BASES[base]!, kind) : dx.map((d, r) => ({ d, r, a: 1 }));
+    const id = `${soft}:${h}:${px.map((p) => `${p.d}.${p.r}.${p.a}`).join(',')}`;
+    let at = seen.get(id);
+    if (at === undefined) {
+      at = list.length;
+      seen.set(id, at);
+      list.push({ dx, bend, px, soft });
     }
+    of.set(bendKey(h, step, soft, base, kind), at);
+  };
+  const steps = (most: number, each: (step: number) => void): void => {
+    const n = Math.round(most / BEND_STEP);
+    for (let step = -n; step <= n; step++) each(step);
+  };
+  for (let h = SPROUT_LOW; h <= TALL_H[1]; h++) {
+    if (h >= SHORT_H[0]) {
+      steps(straightBend(h), (step) => add(h, step, false, 0, 'body'));
+      // a whole blade, and one at the painted line: a little shorter and narrower
+      const whole = BASES.indexOf(baseOf(h));
+      for (const base of [whole, BASES.indexOf(LINE_BASES[h >= TALL_H[0] ? 1 : 0])]) steps(softBend(h), (step) => add(h, step, true, base, 'body'));
+    }
+    BASES.forEach((_, base) => steps(Math.min(BEND_MOST, softBend(h)), (step) => add(h, step, true, base, 'sprout')));
   }
   made = { list, of };
   return made;
 }
+
+/** The place in the list of a soft shape: `base` is taken to the nearest width there is, `bend` to the nearest step a shape of that height has. */
+export function softShape(h: number, bend: number, base: number, kind: Kind): number {
+  let at = 0;
+  if (kind === 'body') at = BASES.indexOf(base <= (LINE_BASES[h >= TALL_H[0] ? 1 : 0] + baseOf(h)) / 2 ? LINE_BASES[h >= TALL_H[0] ? 1 : 0] : baseOf(h));
+  else for (let k = 1; k < BASES.length; k++) if (Math.abs(BASES[k]! - base) < Math.abs(BASES[at]! - base)) at = k;
+  const most = Math.round((kind === 'body' ? softBend(h) : Math.min(BEND_MOST, softBend(h))) / BEND_STEP);
+  return shapes().of.get(bendKey(h, Math.max(-most, Math.min(most, Math.round(bend / BEND_STEP))), true, at, kind))!;
+}
+
+/** how far a blade's foot and tip are from its ground's own colour, as a factor: darker for a tall blade than a short one, a soft one lifted */
+const BASE = 0.88;
+const SHORT_BASE = 0.96;
+const SOFT_LIFT = 1.05;
+export const baseFactor = (h: number, soft: boolean): number => (h < TALL_H[0] ? SHORT_BASE : BASE) * (soft ? SOFT_LIFT : 1);
 
 /** The shape of a blade of height `h` rooted at (x, y) that leans `own` px of itself. Where the place's share takes it (`lot`, 0 to 1), it is the soft blade: that bends along its whole length, to its own side, never less than a share of its height (`more`, 0 to 1). */
 function shapeOf(x: number, y: number, h: number, own: number, lot: number, more: number, curved: typeof curvedAt): number {
   const soft = lot < curved(x, y);
   const side = own > 0 ? 1 : own < 0 ? -1 : more > 0.5 ? 1 : -1;
   const bend = soft ? side * Math.min(BEND_MOST, Math.max(Math.abs(own) * BEND_WIDEN, h * (BEND_LEAST + BEND_MORE * more))) : own;
-  return shapes().of.get(bendKey(h, Math.round(bend / BEND_STEP), soft))!;
+  if (soft) return softShape(h, bend, baseOf(h), 'body');
+  return shapes().of.get(bendKey(h, Math.round(bend / BEND_STEP), false, 0, 'body'))!;
 }
 
 /** The thread a cell grows, before the ground is asked anything; undefined for an empty cell. */
@@ -345,7 +396,7 @@ export function chunkThreads(i: number, j: number, ground: GroundReads): Thread[
 
 /** the middle of a shape's rows, as `tints` reads it; a shape's own number, kept */
 const mids: number[] = [];
-function midOf(shape: number): number {
+export function midOf(shape: number): number {
   let mid = mids[shape];
   if (mid === undefined) {
     const dx = shapes().list[shape]!.dx;

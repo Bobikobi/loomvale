@@ -7,6 +7,7 @@
  * frame, one in about every 30 frames; here it is the same function on the same bytes (the main thread's own sliced bake stays as the fallback when there is no worker).
  */
 import { CoverBaker, type CoverMasks } from './painted-cover';
+import { bakeGrassGround, type GrassGroundAsk, type GrassGroundBaked } from './grass-ground-bake';
 
 export interface CoverMasksAsk extends CoverMasks {
   t: 'cover-masks';
@@ -59,8 +60,19 @@ function bakeCover(ask: CoverBakeAsk): void {
   self.postMessage({ t: 'cover', id: ask.id, bitmap } satisfies CoverBaked, { transfer: [bitmap] });
 }
 
-self.onmessage = (e: MessageEvent<ShadeAsk | CoverMasksAsk | CoverBakeAsk>): void => {
+self.onmessage = (e: MessageEvent<ShadeAsk | CoverMasksAsk | CoverBakeAsk | GrassGroundAsk>): void => {
   if ('t' in e.data) {
+    if (e.data.t === 'grass-ground') {
+      const { unit } = e.data;
+      void bakeGrassGround(e.data).then(
+        (out) => self.postMessage(out, { transfer: out.bitmap ? [out.bitmap] : [] }),
+        (err: unknown) => {
+          console.warn(`painted: the grass's ground shade of ${unit} was not baked (${String(err)})`);
+          self.postMessage({ t: 'grass-ground', unit, ms: 0 } satisfies GrassGroundBaked);
+        },
+      );
+      return;
+    }
     if (e.data.t === 'cover-masks') {
       baker.set(e.data);
       coverCanvas = new OffscreenCanvas(e.data.w, e.data.h);

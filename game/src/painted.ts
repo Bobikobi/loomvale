@@ -54,6 +54,8 @@ import type { Bundle, MapDef } from '@game/kernel';
 import { DEFAULT_WIND, TILE_PX, leanNow, leanSignal, leanSignalAt, type Wind } from './wind';
 import { groundLightOf, waterLook, FOAM, gust, FOG_CLEAR, FOG_LAYERS, fogColour, fogLetThrough, FOG_NOISE, fogNoise, fogNoiseSteps, sparkleOf, warmthOf, type FogData } from './look';
 import { installMeadow, meadowUnits, type MeadowUnit } from './painted-meadow';
+import { plantsOf, type PaintedPlant } from './painted-grass-edge';
+import type { GrassGroundAsk, GrassGroundBaked } from './grass-ground-bake';
 import { CloudShade } from './painted-cloud-shade';
 import { PaintedShine } from './painted-shine';
 import { PaintedWindows } from './painted-windows';
@@ -1329,6 +1331,65 @@ export class PaintedMount {
     return n >= 13;
   }
 
+  /** where a painted plant stands (plants.json, read once; a land without it has none) */
+  private plantAt: (x: number, y: number) => boolean = () => false;
+  private plantList: readonly PaintedPlant[] = [];
+
+  setPlants(list: readonly PaintedPlant[] | undefined): void {
+    this.plantList = list ?? [];
+    this.plantAt = plantsOf(this.plantList);
+  }
+
+  /** the ground pictures back from the worker with the grass's shade in them, waiting to be laid; and the one being laid */
+  private groundBaked: GrassGroundBaked[] = [];
+  private groundLay?: { gen: Generator<void, boolean, void>; bitmap: ImageBitmap };
+  /** what each unit's bake took in the worker, ms (the trial's report) */
+  readonly groundBakes: { unit: string; ms: number }[] = [];
+
+  /** Asks the worker for a unit's ground with the thread grass's shade in it. */
+  private askGroundShade(unit: StreamUnitMeta): void {
+    const tiles = this.tiles;
+    const masks = tiles?.grass?.mask;
+    if (!tiles || !masks || !this.bladesLoad || this.hold.has('noblades')) return;
+    this.startShadeReader();
+    if (!this.shadeReader) return;
+    const url = (f: string): string => new URL(`${this.base}/${f}`, document.baseURI).href;
+    const units = tiles.units.flatMap((u, i) => {
+      const ground = u.layers.find((l) => l.name === 'ground');
+      const mask = masks[i];
+      return ground && mask ? [{ x: u.x, y: u.y, w: u.w, h: u.h, ground: url(ground.file), mask: url(mask) }] : [];
+    });
+    const own = units.find((u) => u.x === unit.x && u.y === unit.y);
+    if (!own) return;
+    this.shadeReader.postMessage({
+      t: 'grass-ground', unit: layerKey(unit, 'ground'), x: unit.x, y: unit.y, w: unit.w, h: unit.h, ground: own.ground, units,
+      plants: this.plantList, flowers: this.bladesLoad.data.keep ?? [],
+    } satisfies GrassGroundAsk);
+  }
+
+  /** One band of one baked ground picture a frame, over the ground's own texture. */
+  private stepGroundShade(): void {
+    if (this.groundLay) {
+      if (!this.groundLay.gen.next().done) return;
+      this.groundLay.bitmap.close();
+      this.groundLay = undefined;
+      return;
+    }
+    const next = this.groundBaked.shift();
+    if (!next) return;
+    this.groundBakes.push({ unit: next.unit, ms: next.ms });
+    const { unit: key, bitmap } = next;
+    if (!bitmap) return;
+    const textures = this.world.textures;
+    const tex = textures.exists(key) ? (textures.get(key).source[0]!.glTexture as unknown as BandTex) : undefined;
+    if (!tex) {
+      bitmap.close();
+      return;
+    }
+    const alive = (): boolean => textures.exists(key) && (textures.get(key).source[0]!.glTexture as unknown) === tex;
+    this.groundLay = { gen: this.laidByBands(tex, bitmap, 'band.ground-shade', alive), bitmap };
+  }
+
   private maskAt(sx: number, sy: number): boolean {
     for (const u of this.meadowUnits) {
       if (sx < u.x || sy < u.y || sx >= u.x + u.w || sy >= u.y + u.h) continue;
@@ -1346,6 +1407,7 @@ export class PaintedMount {
     const ctx = canvas.getContext('2d', { willReadFrequently: true })!;
     return new PaintedThreads(ART, {
       meadow: (sx, sy) => this.maskAt(sx, sy),
+      plant: (sx, sy) => this.plantAt(sx, sy),
       ready: (x, y, w, h) => unitsOver(x, y, w, h).every((u) => this.world.textures.exists(layerKey(u, 'ground')) && this.meadowUnits.some((m) => m.x === u.x && m.y === u.y)),
       ground: (x, y, w, h) => {
         if (canvas.width < w) canvas.width = w;
@@ -1394,7 +1456,11 @@ export class PaintedMount {
     if (this.shadeReader || this.shadeReaderFailed || this.hold.has('noshadeworker') || typeof Worker === 'undefined' || typeof createImageBitmap === 'undefined' || typeof OffscreenCanvas === 'undefined') return;
     try {
       const reader = new Worker(new URL('./shade-worker.ts', import.meta.url), { type: 'module' });
-      reader.onmessage = (e: MessageEvent<ShadeRead | CoverBaked>): void => {
+      reader.onmessage = (e: MessageEvent<ShadeRead | CoverBaked | GrassGroundBaked>): void => {
+        if ('t' in e.data && e.data.t === 'grass-ground') {
+          this.groundBaked.push(e.data);
+          return;
+        }
         if ('t' in e.data) {
           this.coverBaked(e.data);
           return;
@@ -2526,6 +2592,7 @@ export class PaintedMount {
           return;
         }
         this.readMeadow(unit, img[1]);
+        this.askGroundShade(unit);
         const tex = this.bitmapTex(mk, img); // nearest from its making (a mask is read pixel for pixel, never blended)
         const plate = im.frame.source.glTexture;
         entry.plate = plate;
@@ -4993,6 +5060,7 @@ export class PaintedMount {
     this.stepWind(time);
     this.stepCover(time, delta);
     this.stepGrass(time, delta);
+    this.stepGroundShade();
     this.cloudShade?.step(delta, this.wind, this.lit?.elev ?? 0);
     this.stepShine();
     this.woods?.fade(this.cloudShade?.active && !this.hold.has('nosun') ? this.lift.at : null);
@@ -6606,6 +6674,7 @@ export async function mountPainted(raw: Bundle, search: string): Promise<Painted
     });
   const stand = sideFile('stand.json', 'houses cover by their one foot row');
   const walls = sideFile('walls.json', 'the walls are drawn a whole unit at a time');
+  const plants = sideFile<{ items: PaintedPlant[] }>('plants.json', 'grass may stand in a painted plant');
   // the painted lamps and panes come from these three
   const lampFile = (name: string): Promise<unknown> => sideFile(name, 'no painted lamps or panes');
   const pieces = lampFile('pieces.json');
@@ -6625,6 +6694,7 @@ export async function mountPainted(raw: Bundle, search: string): Promise<Painted
   mount.setEmitters(await pieces, await emitters, await openings);
   mount.setStand(await stand);
   mount.setWalls(await walls);
+  mount.setPlants((await plants)?.items);
   mount.setBlades(await blades);
   mount.setWoods(await woods);
   if (tiles && !q.has('late')) mount.early.want(earlyUnits(mount, tiles, base));
