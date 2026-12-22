@@ -1,17 +1,17 @@
 /**
  * The still water of a painted land grown to its painted shore: the field and the depth ramp made again from the land's own tiles.
  *
- *   tsx tools/src/painted-still.ts <scene dir> <out dir>     writes tiles/still-field.png and tiles/still-ramp.png (the brightness and the seam band's tone stay as they are)
+ *   tsx tools/src/painted-still.ts <scene dir> <out dir>     writes tiles/still-field.png, still-ramp.png and the still-tone-*.png it changes (the brightness stays as it is)
  *
  * The bed the first bake read is not in the store, so the stored field's own alpha stands for it, and what stands in the water keeps its footprint (a wet texel at distance 0). The ramp keeps every
- * value it has and hands the new water its nearest neighbour's, so the depth that was agreed on does not move.
+ * value it has and hands the new water its nearest neighbour's, so the depth that was agreed on does not move. The seam band's tone is let go toward the shore (waterseam.ts fadeTone).
  */
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { PNG } from 'pngjs';
 import { fieldPixels, waterFieldOf } from '../../game/src/waterfield';
-import { growToShore } from '../../game/src/waterseam';
+import { fadeTone, growToShore } from '../../game/src/waterseam';
 import type { StreamUnitMeta } from '../../game/src/painted-stream';
 import { readLayer } from './painted-plate';
 
@@ -20,12 +20,12 @@ const TEXEL = 4;
 /** texels a new piece of water looks for its neighbour's depth: the growth's own reach */
 const REACH = 10;
 
-/** The ground picture alone, whole, as RGBA. */
-export async function groundOf(dir: string, units: readonly StreamUnitMeta[], width: number, height: number): Promise<Uint8ClampedArray> {
+/** One picture per unit laid into the whole land, RGBA. A unit's file may be wider than the unit (the last column is padded), so a row is read at the file's own width. */
+export async function wholeOf(units: readonly StreamUnitMeta[], width: number, height: number, read: (u: StreamUnitMeta) => Promise<Pixels> | Pixels): Promise<Uint8ClampedArray> {
   const out = new Uint8ClampedArray(width * height * 4);
   for (const u of units) {
-    const img = await readLayer(async (f) => readFileSync(join(dir, f)), u.layers.find((l) => l.name === 'ground')!);
-    for (let y = 0; y < u.h; y++) out.set(img.data.subarray(y * u.w * 4, (y + 1) * u.w * 4), ((u.y + y) * width + u.x) * 4);
+    const img = await read(u);
+    for (let y = 0; y < u.h; y++) out.set(img.data.subarray(y * img.width * 4, (y * img.width + u.w) * 4), ((u.y + y) * width + u.x) * 4);
   }
   return out;
 }
@@ -43,7 +43,7 @@ export interface Pixels {
 }
 
 /** The stored field and ramp with the water grown to the shore the ground picture (`plate`, RGBA, `sw` x `sh`) paints. */
-export function regrow(old: Pixels, ramp: Pixels, plate: Uint8ClampedArray, sw: number, sh: number): { added: number; field: Uint8ClampedArray; ramp: Uint8ClampedArray } {
+export function regrow(old: Pixels, ramp: Pixels, plate: Uint8ClampedArray, sw: number, sh: number): { added: number; field: Uint8ClampedArray; ramp: Uint8ClampedArray; water: Uint8Array } {
   const mask = new Uint8Array(sw * sh);
   const stands = new Uint8Array(sw * sh);
   for (let y = 0; y < sh; y++) {
@@ -69,7 +69,7 @@ export function regrow(old: Pixels, ramp: Pixels, plate: Uint8ClampedArray, sw: 
       deep[i * 4 + 3] = 255;
     }
   }
-  return { added, field: fieldPixels(f), ramp: deep };
+  return { added, field: fieldPixels(f), ramp: deep, water: f.water };
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
@@ -80,13 +80,25 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
   }
   const dir = resolve(src);
   const scene = JSON.parse(readFileSync(join(dir, 'scene.json'), 'utf8')) as { width: number; height: number };
-  const index = JSON.parse(readFileSync(join(dir, 'tiles', 'index.json'), 'utf8')) as { units: StreamUnitMeta[] };
+  const index = JSON.parse(readFileSync(join(dir, 'tiles', 'index.json'), 'utf8')) as { units: StreamUnitMeta[]; still?: { tone?: string[] } };
   const read = (k: string): PNG => PNG.sync.read(readFileSync(join(dir, 'tiles', `still-${k}.png`)));
   const field = read('field');
   const ramp = read('ramp');
-  const r = regrow(field, ramp, await groundOf(dir, index.units, scene.width, scene.height), scene.width, scene.height);
+  const plate = await wholeOf(index.units, scene.width, scene.height, (u) => readLayer(async (f) => readFileSync(join(dir, f)), u.layers.find((l) => l.name === 'ground')!));
+  const r = regrow(field, ramp, plate, scene.width, scene.height);
   mkdirSync(join(resolve(out), 'tiles'), { recursive: true });
   writeFileSync(join(resolve(out), 'tiles', 'still-field.png'), png(r.field, field.width, field.height));
   writeFileSync(join(resolve(out), 'tiles', 'still-ramp.png'), png(r.ramp, ramp.width, ramp.height));
+  const files = index.still?.tone ?? [];
+  const old = files.map((f) => PNG.sync.read(readFileSync(join(dir, f))));
+  if (old.length) {
+    const tone = await wholeOf(index.units, scene.width, scene.height, (u) => old[index.units.indexOf(u)]!);
+    fadeTone(tone, r.water, field.width, TEXEL, scene.width, scene.height);
+    for (const [k, u] of index.units.entries()) {
+      const was = Buffer.from(old[k]!.data);
+      for (let y = 0; y < u.h; y++) old[k]!.data.set(tone.subarray(((u.y + y) * scene.width + u.x) * 4, ((u.y + y) * scene.width + u.x + u.w) * 4), y * old[k]!.width * 4);
+      if (!was.equals(old[k]!.data)) writeFileSync(join(resolve(out), files[k]!), PNG.sync.write(old[k]!, { deflateLevel: 9 }));
+    }
+  }
   console.log(`${r.added} scene pixels of painted shallows joined the water`);
 }

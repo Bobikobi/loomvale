@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vitest';
-import { regrow } from '../src/painted-still';
+import { regrow, wholeOf } from '../src/painted-still';
 
 describe('the stored still water grown to the painted shore', () => {
   // 10 x 6 texels of 4 scene px: water in the four left columns, the plate's shallows two texels wider, sand after them
@@ -30,5 +30,13 @@ describe('the stored still water grown to the painted shore', () => {
     expect(at(r.ramp, 2, 3)).toEqual([120, 180, 0, 255]);
     expect(at(r.ramp, 5, 3)).toEqual([80, 180, 0, 255]);
     expect(at(r.field, 1, 2)[1]).toBe(0);
+  });
+
+  test('a unit whose file is wider than the unit is laid row by row at the file\'s own width', async () => {
+    // two units side by side, 4 and 2 wide; the second one's file is padded to 4
+    const file = (w: number, base: number): { width: number; height: number; data: Uint8ClampedArray } => ({ width: w, height: 2, data: new Uint8ClampedArray(w * 2 * 4).map((_, i) => base + (i >> 2)) });
+    const units = [{ x: 0, y: 0, w: 4, h: 2 }, { x: 4, y: 0, w: 2, h: 2 }] as unknown as Parameters<typeof wholeOf>[0];
+    const out = await wholeOf(units, 6, 2, (u) => file(4, u.x ? 100 : 0));
+    expect([...out].filter((_, i) => i % 4 === 0)).toEqual([0, 1, 2, 3, 100, 101, 4, 5, 6, 7, 104, 105]);
   });
 });

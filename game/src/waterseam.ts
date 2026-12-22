@@ -241,8 +241,11 @@ export function seamPixels(plate: Uint8ClampedArray, sw: number, sh: number, art
   return { rgba, seam, fixed };
 }
 
-/** what joins the bed up to the painted shore: blue over red and green in the plate, and how far from the bed's own water (scene px) */
-export const SHALLOWS = { blueOverRed: 30, blueUnderGreen: 6, reach: 40 } as const;
+/**
+ * What joins the bed up to the painted shore, and how far from the bed's own water (scene px). First the clear shallows: blue over red and green in the plate. Then the murky ones past them, where the sand
+ * shows through: blue near red and green, green over red (a stone is neutral, sand and heather are red over green) and not dark (grass in shade). A painted foam line leaves a hole up to `hole` px: it is water.
+ */
+export const SHALLOWS = { blueOverRed: 30, blueUnderGreen: 6, reach: 40, murky: { blueUnderRed: 10, blueUnderGreen: 26, greenOverRed: 6, green: 85 }, hole: 150 } as const;
 
 /**
  * The painted shallows the bed left out. The bed is the walk map's water, coarse and short of the shore; the painting's pale shallows between the two were no water to the layer, so its foam, its hue and
@@ -250,25 +253,68 @@ export const SHALLOWS = { blueOverRed: 30, blueUnderGreen: 6, reach: 40 } as con
  * `mask` (1 = water) is changed in place; returns how many pixels were added.
  */
 export function growToShore(mask: Uint8Array, plate: Uint8ClampedArray, sw: number, sh: number): number {
-  let ring: number[] = [];
-  for (let i = 0; i < mask.length; i++) if (mask[i]) ring.push(i);
+  const M = SHALLOWS.murky;
+  const clear = (r: number, g: number, b: number): boolean => b - r >= SHALLOWS.blueOverRed && b >= g - SHALLOWS.blueUnderGreen;
+  const murky = (r: number, g: number, b: number): boolean => clear(r, g, b) || (b >= r - M.blueUnderRed && b >= g - M.blueUnderGreen && g - r >= M.greenOverRed && g >= M.green);
   let added = 0;
-  for (let step = 0; step < SHALLOWS.reach && ring.length; step++) {
-    const next: number[] = [];
-    for (const i of ring) {
-      const x = i % sw;
-      for (const j of [x > 0 ? i - 1 : -1, x < sw - 1 ? i + 1 : -1, i - sw, i + sw]) {
-        if (j < 0 || j >= sw * sh || mask[j]) continue;
-        const b = plate[j * 4 + 2]!;
-        if (b - plate[j * 4]! < SHALLOWS.blueOverRed || b < plate[j * 4 + 1]! - SHALLOWS.blueUnderGreen) continue;
-        mask[j] = 1;
-        next.push(j);
+  for (const joins of [clear, murky]) {
+    let ring: number[] = [];
+    for (let i = 0; i < mask.length; i++) if (mask[i]) ring.push(i);
+    for (let step = 0; step < SHALLOWS.reach && ring.length; step++) {
+      const next: number[] = [];
+      for (const i of ring) {
+        for (const j of around(i, sw, sh)) {
+          if (mask[j] || !joins(plate[j * 4]!, plate[j * 4 + 1]!, plate[j * 4 + 2]!)) continue;
+          mask[j] = 1;
+          next.push(j);
+        }
       }
+      added += next.length;
+      ring = next;
     }
-    added += next.length;
-    ring = next;
+  }
+  if (!added) return 0;
+  // the holes a painted foam line leaves
+  const seen = new Uint8Array(mask);
+  for (let s = 0; s < mask.length; s++) {
+    if (seen[s]) continue;
+    seen[s] = 1;
+    const run = [s];
+    for (let k = 0; k < run.length; k++) for (const j of around(run[k]!, sw, sh)) if (!seen[j]) { seen[j] = 1; run.push(j); }
+    if (run.length > SHALLOWS.hole) continue;
+    for (const i of run) mask[i] = 1;
+    added += run.length;
   }
   return added;
+}
+
+/** the four neighbours of a pixel that lie in the picture */
+const around = (i: number, w: number, h: number): number[] => {
+  const x = i % w;
+  const out: number[] = [];
+  if (x > 0) out.push(i - 1);
+  if (x < w - 1) out.push(i + 1);
+  if (i >= w) out.push(i - w);
+  if (i + w < w * h) out.push(i + w);
+  return out;
+};
+
+/** the seam band's tone near a bank: none up to `from` scene px off the shore, whole from `to` */
+export const TONE_SHORE = { from: 8, to: 56 } as const;
+
+/**
+ * The seam band let go toward the shore. The band draws light water down to the dark tone beside a cut; a painted shallow is light water too, so the band turned it dark right up to the mask's edge, where it
+ * ended on a stair (the lake's east shore, the whole beach pool). `tone` is RGBA at scene size and is changed in place; `water` is the field's mask at `art` scene px to a texel, `w` wide.
+ */
+export function fadeTone(tone: Uint8ClampedArray, water: Uint8Array, w: number, art: number, sw: number, sh: number): void {
+  const land = new Uint8Array(sw * sh);
+  const h = water.length / w;
+  for (let y = 0; y < sh; y++) for (let x = 0; x < sw; x++) land[y * sw + x] = water[Math.min(h - 1, Math.floor(y / art)) * w + Math.min(w - 1, Math.floor(x / art))] ? 0 : 1;
+  const off = distanceTo(land, sw, sh);
+  for (let i = 0; i < off.length; i++) {
+    const k = smooth(TONE_SHORE.from, TONE_SHORE.to, off[i]!);
+    if (k < 1) for (let c = 0; c < 3; c++) tone[i * 4 + c] = Math.round(255 + k * (tone[i * 4 + c]! - 255));
+  }
 }
 
 /** what counts as a patch of painted water the bed missed: its blue, its least size and how much of its rim must lie on bed water */

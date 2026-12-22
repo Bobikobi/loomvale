@@ -14,7 +14,7 @@ import { groundLightOf, waterHold, waterHoldTwilight, sparkleOf, warmthOf, type 
 import { burnOf } from './fogform';
 import { SWEEP } from './painted-shine-core';
 import { baseLumaPixels, fieldPixels, fillEdge, rampPixels, waterFieldOf, type Footprint, type WaterField } from './waterfield';
-import { addMissedWater, growToShore, seamPixels, toneAtScene } from './waterseam';
+import { addMissedWater, fadeTone, growToShore, seamPixels, toneAtScene } from './waterseam';
 
 /**
  * The side of one effect cell in scene px: one pixel of the plate, which is one art pixel of the painting. The screen's own number
@@ -473,6 +473,7 @@ export function stillBake(scene: StillScene, bedRgba: Uint8ClampedArray, alphaOf
   // the seam band (waterseam.ts): the multiplier is white where no two painted tones meet on a hard cut, so a land without one draws as before
   const toned = seamPixels(plate, scene.width, scene.height, art, field.water, field.w, field.h);
   const tone = toned.seam ? toneAtScene(toned.rgba, toned.fixed, field.w, plate, scene.width, scene.height, art, STILL.grid) : undefined;
+  if (tone) fadeTone(tone, field.water, field.w, art, scene.width, scene.height);
   return { field, any, fieldRgba, baseRgba, rampRgba, seam: toned.seam, tone };
 }
 

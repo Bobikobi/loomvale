@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'vitest';
 
-import { addMissedWater, growToShore, MISSED, SEAM, SHALLOWS, seamPixels, toneAtScene } from '../src/waterseam.js';
+import { addMissedWater, fadeTone, growToShore, MISSED, SEAM, SHALLOWS, seamPixels, toneAtScene, TONE_SHORE } from '../src/waterseam.js';
 
 /** a plate of `w` x `h` art pixels at art 1: the top `cut` rows `top`, the rest `bottom` (RGB) */
 function plateOf(w: number, h: number, cut: number, top: number[], bottom: number[]): Uint8ClampedArray {
@@ -156,6 +156,33 @@ describe('the painted shallows between the bed and the shore', () => {
     const gap = at((x) => (x < 30 || x > 40 ? PALE : SAND));
     expect(growToShore(gap.mask, gap.plate, w, h)).toBe(0);
     const wide = at(() => PALE);
-    expect(growToShore(wide.mask, wide.plate, w, h)).toBe(SHALLOWS.reach * h);
+    expect(growToShore(wide.mask, wide.plate, w, h)).toBe(2 * SHALLOWS.reach * h); // a reach for the clear shallows, one more for the murky
+  });
+
+  test('the murky shallows past the clear ones join too, a stone, heather and grass in shade do not', () => {
+    const MURKY = [126, 146, 133] as const; // the beach pool's rim: the sand shows through
+    for (const land of [[150, 150, 152], [120, 95, 130], [60, 82, 56], SAND] as const) {
+      const { mask, plate } = at((x) => (x < 36 ? PALE : x < 50 ? MURKY : land));
+      expect(growToShore(mask, plate, w, h)).toBe(20 * h);
+    }
+  });
+
+  test('a painted foam line in the shallows leaves no hole', () => {
+    const { mask, plate } = at((x) => (x < 44 ? PALE : SAND));
+    for (let y = 4; y < 14; y++) plate.set([225, 228, 222, 255], (y * w + 36) * 4);
+    expect(growToShore(mask, plate, w, h)).toBe(14 * h);
+    expect(mask[8 * w + 36]).toBe(1);
+  });
+
+  test('the seam band lets go toward the shore and is whole far from it', () => {
+    const tw = 40; // 160 x 8 scene px, water in the left 30 texels
+    const water = new Uint8Array(tw * 2).map((_, i) => (i % tw < 30 ? 1 : 0));
+    const tone = new Uint8ClampedArray(160 * 8 * 4).fill(80);
+    fadeTone(tone, water, tw, 4, 160, 8);
+    const px = (x: number): number => tone[(4 * 160 + x) * 4]!;
+    expect(px(119)).toBe(255);
+    expect(px(120 - TONE_SHORE.from)).toBe(255);
+    expect(px(120 - TONE_SHORE.to)).toBe(80);
+    for (let x = 60; x < 119; x++) expect(px(x + 1) - px(x)).toBeLessThanOrEqual(8); // no step a player can see
   });
 });
