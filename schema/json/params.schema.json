@@ -1910,6 +1910,34 @@
               },
               "description": "How much faster a log of the player's own fire burns for each step of the area's danger d, in percent (G30, G48)."
             },
+            "touch_full_ms": {
+              "additionalProperties": false,
+              "type": "object",
+              "required": [
+                "value",
+                "min",
+                "max",
+                "step"
+              ],
+              "properties": {
+                "value": {
+                  "minimum": 1,
+                  "type": "integer"
+                },
+                "min": {
+                  "type": "integer"
+                },
+                "max": {
+                  "type": "integer"
+                },
+                "step": {
+                  "minimum": 0,
+                  "description": "Largest change one decision may make.",
+                  "type": "integer"
+                }
+              },
+              "description": "Game milliseconds of continuous contact with a flame that take a full health bar (G32)."
+            },
             "flicker": {
               "additionalProperties": false,
               "description": "A living fire (GRUNT CR-110): how a burning fire moves, flickers and crackles. Read by the client only; the kernel decides every burn.",

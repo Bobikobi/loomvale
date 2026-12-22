@@ -8,7 +8,7 @@ Written 2026-10-11 when the first round of sessions closed. Each section is the 
 - Branch off `origin/develop`, worktree under `<repo>.worktrees/<branch-with-dashes>`, one pull request into `develop` per item. Never stack on another branch.
 - No integration session runs now. Each session lands its own pull request: squash merge into `develop` after local proof, and the owner approves the merge at the permission prompt. Nothing goes to `main`; a release is the owner's call.
 - CI proves a pull request: `pnpm verify` and the opening e2e on a phone and a desktop screen, with one retry, on every pull request into `develop` or `main` (the repository is public, so Actions costs nothing), and the landing waits for it green. The local proof before a push is `pnpm verify` exit 0, written in the pull request body; "`pnpm e2e` green" in a measurable means green in CI (owner's manager, 18.10).
-- An e2e runs on the machine only to debug a red CI run or a new e2e file, the single file and one at a time: `flock /tmp/game-e2e.lock pnpm e2e > <file> 2>&1`. Two at once starve the machine and time out.
+- An e2e runs on the machine only to debug a red CI run or a new e2e file, the single file and one at a time: `E2E_GPU=1 flock /tmp/game-e2e.lock pnpm e2e > <file> 2>&1`. Two at once starve the machine and time out.
 - Saving tokens:
   - Long output (verify, e2e, logs, `gh run view`) goes to a file, and only the tail or the failure lines are shown.
   - Read files by range or by grep.
@@ -442,6 +442,8 @@ Count: 4 + 52 + 55 + 19 = **130 images**. At one retry in two (the Codex measure
 ## 16. The opening's hook: the receding mist, the bridge's moment, the returners' stone
 
 Status: built (#157, #160, #172, #182, #206)
+
+Amended 21.12 (DECISIONS 2026-12-21): the mist no longer draws back after the fire or from a mend, so d) (the bridge's clearing of 13 to 14 tiles) is superseded; the mist stays over the valley until its quests end.
 
 Stage 1 of the order (DECISIONS 2026-10-17, "The order from here"). Read first: DECISIONS 2026-10-10 "The hook is the receding mist", 2026-10-17 "The opening's renewal: the owner's three answers", 2026-10-18 "The hook's stills: the glint, the close stop, the mist drawn back 13 tiles"; `docs/design/OPENING_REVIEW.md` sections 3 to 5; the frames `docs/design/frames/2026-10-17-hook-*` and their note; `docs/design/GAME_RULES.md` (G12, G14, G21, G30, G31, G59 and section 6); `docs/design/STORY.md` S1 to S6. The stream is `hook` in `streams.json`.
 

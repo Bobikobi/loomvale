@@ -38,11 +38,14 @@ import { CORE_KIT, richProblem, staleLeft } from './kit/rich';
 import { HELD_WAIVERS, heldProblems, heldRows } from './kit/held';
 import { scaleProblems } from './kit/scale';
 import { checkColors } from './colors';
-import { strayArt, strayIssue } from './art/stray';
+import { ownStrays, strayIssue } from './art/stray';
 import { tagIssues } from './art/tags-check';
 import { angleOutsideIssues } from './angles/outside';
 import { ruleValueIssues } from './decisions/rule-values';
+import { nodeCrownIssues } from './node-crowns';
 import { valleyOverlapIssues } from './valley-overlap';
+import { checkOccluders } from './occluder-gate';
+import { checkWildNumbers, checkWildParams } from './wild-numbers';
 import { raceHeightIssues } from './art/race-height';
 import { checkInk } from './ink-check';
 import { checkSideReach } from './side-reach-check';
@@ -168,11 +171,17 @@ export function runRepoCheck(opts: { root?: string; repo?: string; env?: Readonl
   issues.push(...checkRatchets(readHead, atBase ? (file) => atBase.get(file) ?? null : null));
   const capBase = base.ref ? gitReader(base.ref, [DECISIONS_FILE], repo) : null;
   issues.push(...checkDecisionsCap(readHead(DECISIONS_FILE), capBase ? (capBase.get(DECISIONS_FILE) ?? null) : null));
-  issues.push(...strayIssue(strayArt(repo)));
+  issues.push(...strayIssue(ownStrays(repo)));
   issues.push(...tagIssues(repo));
   issues.push(...angleOutsideIssues(result.assembled, base.ref, repo));
   issues.push(...ruleValueIssues(repo));
   issues.push(...valleyOverlapIssues(repo));
+  issues.push(...checkOccluders(repo, opts.root));
+  if (result.assembled.bundle) {
+    const { map, params } = result.assembled.bundle;
+    issues.push(...nodeCrownIssues(result.assembled.bundle, repo));
+    issues.push(...checkWildNumbers(map.creatures, result.assembled.origin[map.id] ?? 'content/core/map.json', repo), ...checkWildParams(params, repo));
+  }
   issues.push(...raceHeightIssues(repo));
   const otherGames = checkOtherGames(repo, env);
   issues.push(...otherGames.issues);

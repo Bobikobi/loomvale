@@ -6,7 +6,7 @@
  * still reads. The only way out of the band is the owner's own pick, named by its date. `checkObjectSizes` (in `pnpm check`) refuses a placed prop with no row, or a row outside its band with no pick.
  *
  * "Height" is the rows the drawing covers on the screen, so a thing seen from above (a fire ring, a pit, a heap) counts the depth of its top as the picture draws it.
- * A drawn variant (`_b`, `_c`, `_d`) takes its base's row. Read by the cast step (cast-scale.ts), which turns each height into the sprite's density.
+ * A drawn variant (`_b`, `_c`, `_d`) takes its base's row, and a node's further drawing (`sprite_more`) its first one's: the callers ask nodedrawing.ts `familyOf` for that name. Read by the cast step (cast-scale.ts), which turns each height into the sprite's density.
  */
 import { BODY_ART_PX, FIGURE_ART_H, KIT_ART_PX, TOWN_PERSON_HANDLES } from '../../../game/src/contact';
 

@@ -9,8 +9,8 @@
 import { join } from 'node:path';
 
 import type { Assembled } from './assemble';
-import type { Issue } from './load';
-import { INK_HEX, inkShareOf } from './kit/ink';
+import { REPO_ROOT, type Issue } from './load';
+import { INK_HEX, inkShareOf, outlineReader } from './kit/ink';
 import { derivedOf, readPng } from './pngcache';
 
 /** The least share of a rich sprite's edge pixels that must be ink (decision of 23.10, PR #305). */
@@ -20,9 +20,15 @@ export function checkInk(a: Assembled): Issue[] {
   const issues: Issue[] = [];
   let thin = 0;
   let thinUnder = 0;
+  // a copy of content/ made elsewhere (a test world, a trial folder) carries no tools/kit-gen, where a sprite's `source` points
+  const inRepo = outlineReader(REPO_ROOT);
   for (const [kitId, kit] of Object.entries(a.kits)) {
+    // the repository root, from the kit's folder and its path inside the repository
+    const noOutline = outlineReader(kit.dir.endsWith(kit.rel) ? kit.dir.slice(0, kit.dir.length - kit.rel.length) : undefined);
     for (const [name, s] of Object.entries(kit.sprites)) {
       if (name.startsWith('tiles/') || name.startsWith('creatures/')) continue; // ground is seamless; animals wear no outline (pick C, 31.10)
+      const asked = noOutline(s.source) ?? inRepo(s.source);
+      if (asked === true) continue; // its spec entry asked for no outline: a flame (the owner, 21.12)
       let share: number;
       try {
         const png = readPng(join(kit.dir, s.file));
@@ -36,7 +42,7 @@ export function checkInk(a: Assembled): Issue[] {
           issues.push({
             file: `content/kit/${kitId}/${s.file}`,
             where: `art.ink.${kitId}:${name}`,
-            message: `only ${(share * 100).toFixed(0)}% of its edge pixels are ink ${INK_HEX}, at least ${INK_MIN_SHARE * 100}% is needed. Run "pnpm kit:ink".`,
+            message: `only ${(share * 100).toFixed(0)}% of its edge pixels are ink ${INK_HEX}, at least ${INK_MIN_SHARE * 100}% is needed. Run "pnpm kit:ink".${asked === null ? ` Its source (${s.source?.spec}, ${s.source?.manifest}) does not lead to its spec entry, so an "outline": false there is not seen.` : ''}`,
             level: 'error',
           });
         }

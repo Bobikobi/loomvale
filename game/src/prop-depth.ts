@@ -1,0 +1,26 @@
+import { variantBase } from './cast';
+
+/**
+ * Where a map's prop sorts against the figure. `solid` says whether a body can cross the tile; it says nothing of how a thing sorts. What stands up, a tree or a post she
+ * can walk past too, sorts by its foot row (the bottom of its tile): a body behind it is covered and a body before it covers it. Only what lies flat on the ground stays
+ * under every body.
+ */
+
+/** The figure wins a tie by a quarter of a world unit (one art px): a part whose foot row is her feet's row lies under her, one a row further forward covers her. */
+export const FEET_TIE = 0.25;
+
+/** The figure's depth: her row and how far her drawn feet reach below it, held under `cap` against a trunk before her. World units. */
+export function figureDepth(y: number, feetBelow: number, cap: number): number {
+  return Math.min(y + feetBelow, cap) + FEET_TIE;
+}
+
+/**
+ * The kit's props that lie flat on the ground, by name; every other prop stands up. The classes `flat-round` and `flat-ground` of tools/src/angles/classes.json, which
+ * the game does not carry: test/prop-depth.test.ts holds the two together.
+ */
+export const LIES_FLAT: ReadonlySet<string> = new Set(['crossing_mark', 'hazard_pit', 'campfire_lit', 'campfire_unlit']);
+
+/** A prop's depth by its picture's name: `bottom` (its foot row, world units), or `flat` when it lies on the ground and a body can cross it. */
+export function propDepth(name: string, solid: boolean, bottom: number, flat: number): number {
+  return !solid && LIES_FLAT.has(variantBase(name)) ? flat : bottom;
+}

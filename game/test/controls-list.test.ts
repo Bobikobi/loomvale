@@ -1,0 +1,40 @@
+/** The menu's Controls page names every key the game listens to for a player action. */
+import { readdirSync, readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+import { describe, expect, test } from 'vitest';
+
+import { KEY_BUTTON, KEY_DIR, WALK_TOGGLE_KEY, type Button } from '../src/input';
+import { CONTROLS } from '../src/ui/controls-list';
+
+const SRC = fileURLToPath(new URL('../src', import.meta.url));
+
+/** How the page writes a key; a letter key is its letter. */
+const WRITTEN: Record<string, string> = { Escape: 'Esc', ShiftLeft: 'Shift', ShiftRight: 'Shift' };
+const written = (code: string): string => WRITTEN[code] ?? code.replace(/^Key/, '');
+/** The row a button's key belongs in. */
+const ROW: Partial<Record<Button, string>> = { a: 'Act (A)', b: 'Back (B)', bag: 'Bag', journal: 'Journal', menu: 'Menu', jump: 'Jump' };
+
+const says = (text: string, word: string): boolean => new RegExp(`\\b${word}\\b`).test(text);
+const row = (name: string): string => CONTROLS.find(([k]) => k === name)?.[1] ?? '';
+
+describe('the Controls page', () => {
+  test('names the key of every button in the row of what it does, the jump too', () => {
+    const missing = Object.entries(KEY_BUTTON).filter(([code, button]) => !says(row(ROW[button] ?? ''), written(code)));
+    expect(missing).toEqual([]);
+  });
+
+  test('names the keys that walk', () => {
+    for (const code of Object.keys(KEY_DIR)) expect(row('Move'), code).toContain(code.startsWith('Arrow') ? 'Arrows' : written(code));
+    expect(says(row('Slow walk'), WALK_TOGGLE_KEY)).toBe(true);
+  });
+
+  test('names every key a file of the game compares by its code, in the tables or outside them', () => {
+    const files = readdirSync(SRC, { recursive: true, encoding: 'utf8' }).filter((f) => f.endsWith('.ts'));
+    const codes = new Set(files.flatMap((f) => [...readFileSync(join(SRC, f), 'utf8').matchAll(/\.code\s*[!=]==?\s*'(\w+)'/g)].map((m) => m[1]!)));
+    expect([...codes], 'the read finds the keys outside the tables').toEqual(expect.arrayContaining(['KeyP', 'Escape', 'ShiftLeft']));
+    const all = CONTROLS.map(([, keys]) => keys).join('\n');
+    expect([...codes].filter((c) => !says(all, written(c)))).toEqual([]);
+  });
+});
