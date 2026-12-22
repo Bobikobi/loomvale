@@ -7412,3 +7412,7 @@ The map on the wall of Maru's room opens to a line. The line is data on `npc.hom
 - **Measure:** darkest L* within 2 px of the edge, on the uncut painting: 8 land boulders median 31 (25-39), 20 bushes 24 above and 21 below.
 - **Done:** `Kind.inkFloor` lifts the ranks under the middle: stone 0.10 (rim 28-30), bush 0.17 (24-25). #1619's 0.35 put the bush at 32 and flattened its lobes. The statue stays grey. `tools/test/painted-bark-ink.test.ts` holds both and names each stone left out.
 - **Retry when:** the ramps are harvested again. Model: claude-opus-5-6. Replaces #1619.
+## 2026-12-22 ✅ A review skill that lacks an input says NOT ASSESSED, and CI warns on it; a one-page form for human playtests; a root REVIEW.md
+
+The quest-designer, the story-keeper and the player eye had no word for "I could not judge": a review with a missing file ended as a pass or an unsure. Each now lists its inputs as FOUND or ABSENT and answers `NOT ASSESSED: <what is missing>`. `tools/src/pr-rules.ts` lets the line through with a warning, since a failure would push a session to write a pass it did not earn; a line with no reason is refused on the quest and story lines. `docs/team/HUMAN_PLAYTEST.md` records what a first-time player understood. `REVIEW.md` holds only rules this repo already states and a diff can show.
+**Retry when:** a merged pull request's body still says NOT ASSESSED (found by hand, no check looks): then the line fails the check. Model: claude-opus-5-6. Link: this pull request.
