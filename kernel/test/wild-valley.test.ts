@@ -335,4 +335,25 @@ describe('the old bridge and the painted land\'s walls are no ground for a walki
     expect(tags.has('meadow')).toBe(true);
     expect(tags.has('riverbank')).toBe(true);
   });
+
+  test('a swimmer never enters a water tile the land draws dry, and with every tile dry it stays at its anchor', () => {
+    const places = (dry?: number[]): Set<string> => {
+      const s = started();
+      s.player.at = [7, 9];
+      const w = wildWorld(bundle, undefined, dry);
+      const seen = new Set<string>();
+      for (let ms = HOUR; ms < HOUR + 40 * 60_000; ms += bundle.params.wild.tick_ms) {
+        wildStep(bundle, w, s, { ...STILL, asleep: true }, ms);
+        for (const a of w.animals) if (a.stepped && a.kind === 'core/trout') for (const t of [a.from, ...a.path]) seen.add(`${t[0]},${t[1]}`);
+      }
+      return seen;
+    };
+    const homes = new Set(bundle.map.creatures!.spots.filter((sp) => sp.kind === 'core/trout').map((sp) => `${sp.x},${sp.y}`));
+    const free = [...places()].filter((t) => !homes.has(t));
+    expect(free.length).toBeGreaterThan(0);
+    const index = (t: string) => { const [x, y] = t.split(',').map(Number) as [number, number]; return y * bundle.map.width + x; };
+    expect([...places(free.map(index))].filter((t) => free.includes(t))).toEqual([]);
+    const all = Array.from({ length: bundle.map.width * bundle.map.height }, (_, i) => i);
+    expect([...places(all)].filter((t) => !homes.has(t))).toEqual([]);
+  });
 });

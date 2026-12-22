@@ -27,7 +27,7 @@
     "yield": 2,
     "active_ms": 3500,
     "respawn_ms": 90000,
-    "count": 3,
+    "count": 2,
     "sprite": "core/base-kit:props/mushroom_patch",
     "tool": "basket",
     "level": 2,
@@ -39,6 +39,7 @@
     "place": {
       "slot": "core/forest-mushrooms",
       "scatter": [
+        "core/lone-mushrooms-0",
         "core/lone-mushrooms-1",
         "core/lone-mushrooms-2",
         "core/lone-mushrooms-3",

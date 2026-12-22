@@ -31,7 +31,7 @@ describe('the core searchables', () => {
     for (const p of Object.values(core.pockets)) expect(nearOpening({ x: p.wake.x, y: p.wake.y, w: 1, h: 1 }, area)).toBe(true);
     const bridge = core.map.slots.find((s) => s.id === core.restores['core/old-bridge']!.place.slot)!;
     expect(nearOpening(bridge, area)).toBe(true);
-    for (const sr of Object.values(core.searchables)) {
+    for (const sr of Object.values(core.searchables).filter((x) => x.place.prop !== undefined)) {
       const prop = core.map.props.find((p) => p.id === sr.place.prop)!;
       expect(nearOpening(prop, area), sr.id).toBe(false);
     }
@@ -71,6 +71,8 @@ describe('a content folder that breaks a rule', () => {
   afterAll(() => rmSync(root, { recursive: true, force: true }));
   cpSync(join(CONTENT_DIR, 'core'), join(root, 'core'), { recursive: true });
   cpSync(join(CONTENT_DIR, 'kit'), join(root, 'kit'), { recursive: true });
+  // Maru's real desk holds his home: the fixtures below put their own desks on it, one to a home
+  rmSync(join(root, 'core', 'treasures', 'search-maru-desk.json'));
 
   const mapPath = join(root, 'core', 'map.json');
   const map = JSON.parse(readFileSync(mapPath, 'utf8')) as { map: { props: Record<string, unknown>[] } };
