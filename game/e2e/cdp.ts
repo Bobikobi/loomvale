@@ -327,6 +327,9 @@ export class Page {
     const loaded = this.once('Page.loadEventFired');
     await this.send('Page.navigate', { url });
     await loaded;
+    // a 404 page loads like any other, and every later wait would run to its end (a login page's 401 is a page to play on)
+    const status = await this.eval<number | undefined>(`performance.getEntriesByType('navigation')[0]?.responseStatus`);
+    if (status === 404) throw new Error(`the server answered 404 for ${url}: is the build folder it serves (DIST) the right one, with an index.html?`);
     // the title is up before the valley is built (DECISIONS 2026-11-27); a script plays on a built world, as a player who waits for the bar does.
     // A page with no `?debug` has no `__game` and is not waited for.
     await this.waitFor('(() => { const g = window.__game; return !g || !!g.world; })()', 'the valley to be built', 120_000, false);
