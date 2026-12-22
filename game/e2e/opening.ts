@@ -1578,7 +1578,7 @@ async function play(browser: Browser, url: string, run: Run): Promise<void> {
         await page.waitFor(`__e2e.player().hp < ${hp}`, 'the pit to hurt one step past the threshold', 5000);
         if (!(await me.step('up'))) throw new Error('no step back to the threshold');
       }
-      await page.waitFor('__e2e.player().falls > 0', 'the fall in the night ruins', 15_000);
+      await page.waitFor('__e2e.player().falls > 0', `the fall in the pit after ${crossings} steps into it`, 15_000);
       await page.waitFor('!!__e2e.dialog()', 'the fall box', 5000);
       const fell = await me.talkThrough();
       await me.idle('the fall');

@@ -25,6 +25,7 @@ import {
   npcTile,
   step,
   watchOf,
+  windowOpen,
 } from '@game/kernel';
 
 import { type Tile, loadBundle } from './helpers/world.js';
@@ -175,6 +176,10 @@ describe('the first night on the shipped map', () => {
     const wolf = hazardsOf(b).find((h) => h.id === 'core/camp-wolf')!;
     const camp = b.map.slots.find((s) => s.kind === 'camp')!;
     const stands = [Object.keys(b.camps)[0]!];
+    // it lies in its den and wakes at dark: no round to learn and nothing by day
+    expect(wolf.round).toBeUndefined();
+    expect(windowOpen(b, wolf, dusk())).toBe(true);
+    expect(windowOpen(b, wolf, 0)).toBe(false);
     const exits: [Tile, Tile][] = [];
     for (let y = camp.y; y < camp.y + camp.h; y++) {
       for (let x = camp.x; x < camp.x + camp.w; x++) {
