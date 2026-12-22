@@ -60,6 +60,24 @@ Cross-cutting means everyone builds on it: a rename, a reshaped schema type, a m
 It goes first, in a quiet window the owner calls, and then every stream merges `develop`
 once. Mark its stream `"cross_cutting": true` in `streams.json` so the order puts it first.
 
+## Keep the draft: the batch runs the browser tests
+
+A change lands in a batch: one pull request that merges up to ten accepted ones and runs everything, the browser tests too.
+That run guards `develop`, so a full run of your own before it tests the same thing twice.
+
+1. Keep the pull request a draft. Its CI runs all but the browser tests ("Draft - check, test and build (not played)").
+2. When it is ready to be read, say so to the manager. The body is complete, the review lines too.
+3. The manager reads it and sets the label `batch-ok`; nobody labels their own. The tool refuses a label set by another
+   account, but every session here writes as the same one, so between sessions this rests on you. The next batch takes it if that light run is green on the present head.
+4. A push after the label takes the change out of the batch until it is read and labelled again.
+
+**Lift the draft and wait for the full green first** when the change touches one of these, or when you or the manager want it
+(a line `Full run: yes` in the body): the workflows and `deploy/`, `server/` (its `*.test.ts` files alone may stay: the light run runs them), `game/e2e/` and the tools that run it or build
+the site, the title screen, the start of the game (`game/src/main.ts`, `scenes/boot.ts`) and its opening.
+
+When a batch goes red on its check, the manager splits it in two halves, each a batch of its own. The green half lands
+without waiting; the red one is split again until one change is left, and that change goes back to its lane.
+
 ## Merge order
 
 `pnpm streams` only proposes. The session that made a pull request merges it into `develop` once the owner has approved it (the owner's rule of 23.10). A release to the public, `develop` into `main`, stays the owner's alone. The proposal follows four rules:
