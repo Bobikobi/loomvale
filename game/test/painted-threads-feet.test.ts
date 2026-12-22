@@ -31,7 +31,7 @@ function meadow(threads: Thread[]) {
   const j = Math.floor(FEET.ay / CHUNK.h);
   const chunk = { key: `${i},${j}`, i, j, threads: threads.sort((a, b) => a.y - b.y), tints: threads.map(() => [0, 0]), lit: 0, near: '', hits: new Map(), wins: [] as [number, number, number][], before: new Set(), front: [], low: '', under: new Map(), gone: new Set() };
   const grass = Object.assign(Object.create(PaintedThreads.prototype) as object, { slots: [chunk], edges: new Map(), covers: new Map(), statics: [] as unknown[], lies: [], art: ART, x: CORNER, y: CORNER, cost: { frame: 0 } }) as unknown as {
-    statics: unknown[]; place(c: unknown): boolean; edge(b: typeof FEET): { x0: number; tips: Float32Array } | undefined;
+    statics: unknown[]; place(c: unknown): boolean; edge(b: typeof FEET, capH?: number): { x0: number; tips: Float32Array } | undefined;
   };
   return {
     chunk, grass,
@@ -53,6 +53,25 @@ describe('the grass that cuts a body at its feet', () => {
     m.stand();
     expect(m.cutOnLeg()).toBe(LEG[1] - LEG[0] + 1);
     expect(m.grass.edge(FEET)).toEqual(threadEdge(m.chunk.threads, FEET));
+  });
+
+  it('cuts no leg before a narrow post with grass on both its sides', () => {
+    const m = meadow([1244, 1246, 1253, 1259, 1261].map((x) => thread(x, 527, 12)));
+    m.stand(wall('post', 1251, 480, 6, 40, 520));
+    expect(m.chunk.wins).toHaveLength(1);
+    const e = m.grass.edge(FEET)!;
+    const cut = [...e.tips].flatMap((v, c) => (Number.isFinite(v) ? [e.x0 + c] : []));
+    expect(cut.filter((x) => x >= 1251 && x < 1257)).toEqual([]);
+    expect(cut).toContain(1244);
+    expect(cut).toContain(1261);
+  });
+
+  it('cuts a creature before a wall as in the open: no thread is drawn over its feet', () => {
+    const m = meadow(TALL.map(([x, y, h]) => thread(x, y, h)));
+    m.stand();
+    const open = m.grass.edge(FEET, 8);
+    m.stand(wall('177', 1198, 477, 81, 53, 518));
+    expect(m.grass.edge(FEET, 8)).toEqual(open);
   });
 
   it('finds the edge again when a piece comes or goes, and keeps it when nothing in front changed', () => {
