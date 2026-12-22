@@ -684,7 +684,7 @@ Taken under a painted base: the painting covers every tile, so the ground's tile
 | core/arch-stone | prop | 22,6 | rich | note; core/base-kit:props/standing_stone | content/core/map.json |
 | core/bank-wolf | prop | 11,23 | drawn clip, 13 frames | hazard predator; core/base-kit:props/hazard_wolf; drawn from 7 sheets of core/wolf, this still is the fallback | content/core/map.json |
 | core/branch-heap | prop | 35,14 | rich | core/base-kit:props/fallen_branches | content/core/map.json |
-| core/camp-wolf | prop | 31,3 | drawn clip, 13 frames | hazard predator; core/base-kit:props/hazard_wolf; drawn from 7 sheets of core/wolf, this still is the fallback | content/core/map.json |
+| core/camp-wolf | prop | 14,16 | drawn clip, 13 frames | hazard predator; core/base-kit:props/hazard_wolf; drawn from 7 sheets of core/wolf, this still is the fallback | content/core/map.json |
 | core/cutting-stone | prop | 27,20 | rich | core/base-kit:props/standing_stone | content/core/map.json |
 | core/doorstep-pit | prop | 23,11 | rich | hazard pit; core/base-kit:props/hazard_pit | content/core/map.json |
 | core/ember-camp | prop | 18,15 | rich | core/base-kit:props/campfire_unlit | content/core/map.json |
@@ -694,12 +694,12 @@ Taken under a painted base: the painting covers every tile, so the ground's tile
 | core/hollow-tree | prop | 34,2 2x1 | rich | core/base-kit:props/dead_tree | content/core/map.json |
 | core/knight | prop | 19,12 2x1 | rich | core/base-kit:props/rubble | content/core/map.json |
 | core/marked-stone | prop | 5,10 | rich | note; core/base-kit:props/standing_stone | content/core/map.json |
-| core/ruins-wolf | prop | 21,12 | drawn clip, 13 frames | hazard predator; core/base-kit:props/hazard_wolf; drawn from 7 sheets of core/wolf, this still is the fallback | content/core/map.json |
+| core/ruins-wolf | prop | 26,23 | drawn clip, 13 frames | hazard predator; core/base-kit:props/hazard_wolf; drawn from 7 sheets of core/wolf, this still is the fallback | content/core/map.json |
 | core/stag | prop | 17,15 | rich | core/base-kit:props/broken_statue | content/core/map.json |
 | core/town-fire | prop | 17,3 | rich | fire; core/base-kit:props/town_fire_low_cold | content/core/map.json |
 | core/town-lantern | prop | 21,4 | rich | note; core/base-kit:props/lantern_post | content/core/map.json |
-| core/town-sign | prop | 23,4 | rich | sign; core/base-kit:props/sign_town | content/core/map.json |
-| core/town-sign-board | prop | 23,4 | rich | core/base-kit:props/sign_town_board | content/core/map.json |
+| core/town-sign | prop | 25,4 | rich | sign; core/base-kit:props/sign_town | content/core/map.json |
+| core/town-sign-board | prop | 25,4 | rich | core/base-kit:props/sign_town_board | content/core/map.json |
 | core/valley-steps-12-22 | prop | 12,22 | rich | crossing; core/base-kit:props/crossing_mark | content/core/map.json |
 | core/valley-steps-12-23 | prop | 12,23 | rich | crossing; core/base-kit:props/crossing_mark | content/core/map.json |
 | core/valley-steps-13-21 | prop | 13,21 | rich | crossing; core/base-kit:props/crossing_mark | content/core/map.json |
@@ -731,7 +731,7 @@ Taken under a painted base: the painting covers every tile, so the ground's tile
 | props/dead_tree@13,6 | prop | 13,6 | rich | core/base-kit:props/dead_tree | content/core/map.json |
 | props/dead_tree@18,8 | prop | 18,8 | rich | core/base-kit:props/dead_tree | content/core/map.json |
 | props/dead_tree@25,10 | prop | 25,10 | rich | core/base-kit:props/dead_tree | content/core/map.json |
-| props/dead_tree@27,3 | prop | 27,3 | rich | core/base-kit:props/dead_tree | content/core/map.json |
+| props/dead_tree@26,5 | prop | 26,5 | rich | core/base-kit:props/dead_tree | content/core/map.json |
 | props/grass_tall@10,26 | prop | 10,26 | rich | core/base-kit:props/grass_tall | content/core/map.json |
 | props/grass_tall@10,27 | prop | 10,27 | rich | core/base-kit:props/grass_tall | content/core/map.json |
 | props/grass_tall@11,26 | prop | 11,26 | rich | core/base-kit:props/grass_tall | content/core/map.json |

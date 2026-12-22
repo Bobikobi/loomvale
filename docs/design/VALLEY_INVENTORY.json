@@ -6512,7 +6512,7 @@
     {
       "id": "core/camp-wolf",
       "kind": "prop",
-      "where": "31,3",
+      "where": "14,16",
       "state": "drawn clip",
       "frames": 13,
       "note": "hazard predator; core/base-kit:props/hazard_wolf; drawn from 7 sheets of core/wolf, this still is the fallback",
@@ -6612,7 +6612,7 @@
     {
       "id": "core/ruins-wolf",
       "kind": "prop",
-      "where": "21,12",
+      "where": "26,23",
       "state": "drawn clip",
       "frames": 13,
       "note": "hazard predator; core/base-kit:props/hazard_wolf; drawn from 7 sheets of core/wolf, this still is the fallback",
@@ -6652,7 +6652,7 @@
     {
       "id": "core/town-sign",
       "kind": "prop",
-      "where": "23,4",
+      "where": "25,4",
       "state": "rich",
       "frames": null,
       "note": "sign; core/base-kit:props/sign_town",
@@ -6662,7 +6662,7 @@
     {
       "id": "core/town-sign-board",
       "kind": "prop",
-      "where": "23,4",
+      "where": "25,4",
       "state": "rich",
       "frames": null,
       "note": "core/base-kit:props/sign_town_board",
@@ -6980,9 +6980,9 @@
       "sheet": "content/kit/core/props/dead_tree.png"
     },
     {
-      "id": "props/dead_tree@27,3",
+      "id": "props/dead_tree@26,5",
       "kind": "prop",
-      "where": "27,3",
+      "where": "26,5",
       "state": "rich",
       "frames": null,
       "note": "core/base-kit:props/dead_tree",

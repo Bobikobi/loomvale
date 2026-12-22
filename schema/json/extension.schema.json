@@ -28989,6 +28989,27 @@
                         "maximum": 12,
                         "description": "A predator on a round only: how many tiles ahead it sees. The params hold the default.",
                         "type": "integer"
+                      },
+                      "facing": {
+                        "description": "A predator with no round only: which way it looks as it rests in its den. Drawing only: what it notices does not change. Absent: left.",
+                        "anyOf": [
+                          {
+                            "const": "left",
+                            "type": "string"
+                          },
+                          {
+                            "const": "right",
+                            "type": "string"
+                          },
+                          {
+                            "const": "up",
+                            "type": "string"
+                          },
+                          {
+                            "const": "down",
+                            "type": "string"
+                          }
+                        ]
                       }
                     }
                   }
