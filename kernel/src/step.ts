@@ -25,6 +25,7 @@ import { arrangeEntry, sortGrid, unplacedCount } from './grid';
 import { bitesAfter, dangerAt, distanceTo, fireArea, harmOf, hazardsOf, isSafe, isTownTile, reappearTile, sees, townAt, watchedAt, windowOpen, windowShuts } from './danger';
 import { bellTicks, inside as insideExpedition, lastBellAt, visitNight, windowOpen as expeditionWindowOpen } from './expedition';
 import { rollDay, tallyStep } from './day';
+import { fireEmbersAt, flameAt } from './fires';
 import { clamp, idiv, idivUp, mulDiv, mulDivUp } from './num';
 import { appearSlot, cuesOnStep, placedAt, reactionHolds, resourceOf, waitPermille } from './reactions';
 import { GAITS, type Gait, foodFillPermille, gaitStepMs, itemWeight, loadMax, loadWeight, weightRoom } from './load';
@@ -76,6 +77,7 @@ import {
   logMsOf,
   nextLogAt,
   nightEnds,
+  nightFalls,
   nodeVerb,
   powerCap,
   professionLevel,
@@ -92,6 +94,7 @@ import {
   valleyDay,
   type PublicState,
 } from './state';
+import { holds } from './story';
 import { rarityRank, payFor } from './values';
 import { campTile, findSlot, inRect, levelAt, makeStepRule, makeWalkable, near, npcTile, placesAt, tagAt, type Rect } from './world';
 import { exitRect, passageOpen, seaEventIndex, seaNow, seaWindow } from './sea';
@@ -111,6 +114,8 @@ export type Action =
   | { t: 'dig'; spot: string; grade?: number; at: Tile }
   /** look inside a searchable (docs/design/SEARCH.md): its contents are drawn once a day and kept */
   | { t: 'search'; spot: string; at: Tile }
+  /** lie down in a character's bed (`home.bed`, a house the player may sleep in), from the step of its door, from 19:00 to dawn: the night passes and the player wakes at 05:00 with full health (G16, G32) */
+  | { t: 'sleep'; place: string; at: Tile }
   /** move one row of a searched searchable (`row`, a place in its list) or all its rows into the bag */
   | { t: 'take'; spot: string; row?: number; at: Tile }
   | { t: 'set_snare' | 'check_snare'; tile: Tile; at: Tile }
@@ -208,6 +213,8 @@ export type GameEvent =
   | { e: 'nothing'; verb: string }
   /** a searchable was looked into: what it holds now, one item per row (empty: nothing here) */
   | { e: 'search'; spot: string; rows: string[] }
+  /** the player lay down in a bed: the night passes for them alone and they wake at `until`, the next 05:00 with full health; the caller's own clock goes on from there */
+  | { e: 'sleep'; place: string; until: number }
   | { e: 'tool_broke'; item: string }
   | { e: 'visit'; slot: string }
   /** a valley day began (G16): the first step past a dawn tells it, with how many nodes the player worked out in the day that ended are ready; the day that ended is in `player.day.prev` */
@@ -258,9 +265,9 @@ export type StepResult = { ok: true; state: State; events: GameEvent[] } | { ok:
 export interface StepOptions {
   /** Enforce server-side four-way reachability for reported and action tiles (G56). */
   validateTravel?: boolean;
-  /** Game milliseconds skipped at this step by the caller, e.g. when sleeping until dawn. */
+  /** Game milliseconds skipped before active play in this step, e.g. when sleeping until dawn. */
   inactiveMs?: number;
-  /** The step is a logged action played again (a replay of an opening or an account): a `feed` on a fire the map retired (`map.retired_fires`) plays as it did then. A live step never sets it. */
+  /** The step is a logged action played again (a replay of an opening or an account): a `feed` on a fire the map retired (`map.retired_fires`), and a `gather` where a node stood before it moved (`map.moved_nodes`), play as they did then. A live step never sets it. */
   replay?: boolean;
 }
 
@@ -455,6 +462,8 @@ interface Ctx {
   hurt: boolean;
   /** the player fell in this step (G33) */
   fell: boolean;
+  /** Start of active time to settle for the tile the player last reported. */
+  fireSince?: number;
   /** the expedition visit whose last bell rang since the step before, and that bell: the world acts on the player as it stood at that bell (G49) */
   walkOut?: { expedition: string; bell: number };
 }
@@ -473,6 +482,7 @@ export function step(bundle: Bundle, state: State, action: Action, tick: number,
   if (!Number.isSafeInteger(inactive) || inactive < 0 || inactive > tick - state.tick) {
     return { ok: false, error: 'Invalid inactive time.' };
   }
+  ctx.fireSince = state.tick + inactive;
   if (inactive > 0) ctx.s.player.huntPausedMs = (ctx.s.player.huntPausedMs ?? 0) + inactive;
   // a save from before kernel 0.17 has searched nothing
   ctx.s.searched ??= {};
@@ -487,6 +497,14 @@ export function step(bundle: Bundle, state: State, action: Action, tick: number,
     apply(ctx, action, options);
     autoQuests(ctx);
     expeditions(ctx);
+    const p = ctx.s.player;
+    if (p.race !== '' && flameAt(bundle, ctx.s, p.at, tick) !== undefined) {
+      if (p.at[0] !== state.player.at[0] || p.at[1] !== state.player.at[1] || ctx.fell) { p.fireTouchRemainder = 0; delete p.fireTouchTold; }
+      else p.fireTouchRemainder ??= 0;
+    } else if (p.fireTouchRemainder !== undefined) {
+      delete p.fireTouchRemainder;
+      delete p.fireTouchTold;
+    }
     tallyStep(bundle, state, ctx.s);
     if (ctx.s.player.race !== '') ctx.s.player.layout = bagLayout(bundle, ctx.s).layout;
     return { ok: true, state: ctx.s, events: ctx.events };
@@ -500,14 +518,14 @@ export function step(bundle: Bundle, state: State, action: Action, tick: number,
 export function replay(
   bundle: Bundle,
   start: State,
-  log: readonly { a: Action; tick: number }[],
+  log: readonly { a: Action; tick: number; inactiveMs?: number }[],
   options: Pick<StepOptions, 'validateTravel'> = {},
 ): { state: State; events: GameEvent[]; error?: string; at?: number } {
   let state = start;
   const events: GameEvent[] = [];
   for (let i = 0; i < log.length; i++) {
     const entry = log[i]!;
-    const r = step(bundle, state, entry.a, entry.tick, options);
+    const r = step(bundle, state, entry.a, entry.tick, { ...options, inactiveMs: entry.inactiveMs });
     if (!r.ok) return { state, events, error: r.error, at: i };
     state = r.state;
     events.push(...r.events);
@@ -530,6 +548,8 @@ function apply(ctx: Ctx, a: Action, options: StepOptions): void {
     return perform(ctx, a);
   }
   if (a.t === 'sail' || a.t === 'answer') refuse('You are not on a boat.');
+  // a sleeper does nothing before dawn, a position report included: nothing else may clear this, so a night is begun once and its allowance on the server's clock is spent once
+  if (s.player.asleepUntil !== undefined && ctx.tick < s.player.asleepUntil && a.t !== 'carve') refuse('You are asleep.');
   // a position report and a carved name are not work: they go through while the player is busy
   if (a.t !== 'move' && a.t !== 'carve' && ctx.tick < s.player.busyUntil) refuse('You are still busy.');
   // both hands are occupied: nothing is done but walking, setting it down and throwing it
@@ -580,6 +600,8 @@ function act(ctx: Ctx, a: Action): void {
       return dig(ctx, ctx.b.instances[a.spot] ? a.spot : legacyNodeId(a.spot), a.at);
     case 'search':
       return search(ctx, a.spot, a.at);
+    case 'sleep':
+      return sleep(ctx, a.place, a.at);
     case 'take':
       return takeRows(ctx, a.spot, a.row, a.at);
     case 'set_snare':
@@ -746,7 +768,9 @@ function gather(ctx: Ctx, nodeId: string, at: Tile): void {
   const inst = placedAt(b, nodeId);
   if (!inst || inst.kind !== 'resource') refuse('There is nothing to gather here.');
   const r = resourceOf(b, nodeId)!;
-  checkAt(ctx, at, { x: inst.x, y: inst.y, w: 1, h: 1 });
+  // a node the map moved stands on its old tiles too, for a logged gather only (`map.moved_nodes`): a live one reaches it where it stands now
+  const was = ctx.replay === true && Array.isArray(at) ? b.map.moved_nodes?.find((m) => m.id === nodeId && near(at, { x: m.x, y: m.y, w: 1, h: 1 })) : undefined;
+  checkAt(ctx, at, { x: (was ?? inst).x, y: (was ?? inst).y, w: 1, h: 1 });
   const waits = nodeWait(b, s, r);
   if (waits !== undefined) refuse(waits);
   const appear = appearSlot(b, nodeId);
@@ -856,13 +880,58 @@ function dig(ctx: Ctx, spotId: string, at: Tile): void {
   solveRiddles(ctx, { kind: 'dig', treasure: inst.source });
 }
 
-/** The searchable an id names and the prop it hangs on; the player must stand beside the prop. */
+/**
+ * The searchable an id names and where it hangs; the player must stand beside it. A prop's is searched beside the prop. A home's (a desk in a
+ * character's room, DECISIONS 2026-12-21) is searched from the step of that home's door, and only while the home's `when` holds (the key a
+ * quest gave): the room is a client scene and the session keeps her on the doorstep, so the step is the one place she can be.
+ */
 function searchableAt(ctx: Ctx, spotId: string, at: Tile): SearchDef {
   const def = ctx.b.searchables[spotId];
-  const prop = def === undefined ? undefined : ctx.b.map.props.find((p) => p.id === def.place.prop);
-  if (!def || !prop) refuse('There is nothing to search here.');
-  checkAt(ctx, at, prop);
+  if (!def) refuse('There is nothing to search here.');
+  const { prop: propId, home: homeId } = def.place;
+  if (propId !== undefined) {
+    const prop = ctx.b.map.props.find((p) => p.id === propId);
+    if (!prop) refuse('There is nothing to search here.');
+    checkAt(ctx, at, prop);
+    return def;
+  }
+  const home = homeId === undefined ? undefined : ctx.b.npcs[homeId]?.home;
+  if (!home) refuse('There is nothing to search here.');
+  if (home.when && !holds(ctx.b, ctx.s, home.when, ctx.tick)) refuse(home.locked ?? 'It is locked.');
+  checkAt(ctx, at, { x: home.door[0], y: home.door[1], w: 1, h: 1 });
   return def;
+}
+
+/** The hour a bed takes a sleeper from: the dusk ramp, an hour before the dark (G16). */
+export const BED_FROM_HOUR = 19;
+
+/** When a sleeper who lies down at `tick` wakes: the next 05:00 (the night's dawn), or undefined by day, when no bed is given. */
+export function sleepUntil(bundle: Bundle, tick: number): number | undefined {
+  if (!isNight(bundle, tick) && hourOf(bundle, tick) < BED_FROM_HOUR) return undefined;
+  return nightEnds(bundle, nightFalls(bundle, tick));
+}
+
+/**
+ * A night in a character's bed (G16: a valley's day ends when the player sleeps; G32: a night's sleep gives health back). The night is the
+ * sleeper's own: the step sets nothing but their health, `busyUntil`, `asleepUntil` and their hunt clock, so no other player's time moves with it.
+ * It is not skipped for the world: a fire left burning eats its wood (G48) and hunger runs (G32). The one clock paused is the hunt clock, by the
+ * whole night at once: a catch or a snare does not spoil asleep (DECISIONS 2026-10-10, G28). Every action but a carved name is refused until dawn
+ * (`asleepUntil`), so no step reads the hunt clock while it stands the night behind.
+ */
+function sleep(ctx: Ctx, placeId: string, at: Tile): void {
+  const { b, s } = ctx;
+  const home = b.npcs[placeId]?.home;
+  if (!home?.bed) refuse('There is no bed here.');
+  if (home.when && !holds(b, s, home.when, ctx.tick)) refuse(home.locked ?? 'It is locked.');
+  checkAt(ctx, at, { x: home.door[0], y: home.door[1], w: 1, h: 1 });
+  const until = sleepUntil(b, ctx.tick);
+  if (until === undefined) refuse('The bed is for the night. Come back at dusk.');
+  if (!isSafe(b, s, s.player.at)) refuse('Nobody sleeps here: it is not safe.');
+  s.player.hp = hpCap(b, s);
+  s.player.busyUntil = until;
+  s.player.asleepUntil = until;
+  s.player.huntPausedMs = (s.player.huntPausedMs ?? 0) + (until - ctx.tick);
+  ctx.events.push({ e: 'sleep', place: placeId, until });
 }
 
 /**
@@ -1446,14 +1515,6 @@ export function questShut(q: { shut_until?: string }): boolean {
   return q.shut_until !== undefined;
 }
 
-/**
- * A node with `opens_after` waits for the quest offered to this character, one per wake pocket: another
- * start strikes it as ever.
- */
-export function nodeLocked(bundle: Bundle, state: State, node: { opens_after?: { quest: string; line?: string }[] }): boolean {
-  return nodeWait(bundle, state, node) !== undefined;
-}
-
 /** The refusal's line when a node still waits for a quest this character was offered: its own, or a plain default. */
 export function nodeWait(bundle: Bundle, state: State, node: { opens_after?: { quest: string; line?: string }[] }): string | undefined {
   for (const w of node.opens_after ?? []) {
@@ -1804,6 +1865,8 @@ function jump(ctx: Ctx, at: Tile): void {
   if (!walkableFor(b)(at[0], at[1], p)) refuse('You cannot land there.');
   const left = breathLeft(b, s, tick);
   if (left < b.params.jump.breath_cost) refuse('You are out of breath.');
+  touchFlame(ctx);
+  if (fallIfDown(ctx)) return;
   const from: Tile = [p.at[0], p.at[1]];
   const levels = Math.max(0, hop.drop);
   const harm = fallHarm(b, s, levels);
@@ -1854,6 +1917,8 @@ function arrive(ctx: Ctx, at: Tile, gait: Gait = 'walk'): boolean {
   const { b, s, tick } = ctx;
   const p = s.player;
   const before = p.at;
+  touchFlame(ctx);
+  if (fallIfDown(ctx)) return true;
   chaseBites(ctx);
   // a bite that took the last of the health lands where the player stood, before they reach any safe tile
   if (fallIfDown(ctx)) return true;
@@ -1995,10 +2060,40 @@ function reachSafety(ctx: Ctx): void {
   ctx.events.push({ e: 'safe', id: chase.hazard, bitten: chase.bites > 0 });
 }
 
-function hurt(ctx: Ctx, amount: number, by: string, id?: string): void {
+/** The most flame time one report settles, in game milliseconds: the client reports every second while she stands in a flame. */
+export const FLAME_GAP_MS = 5000;
+
+/** G32 contact accrues up to departure, flame loss or a forced walk-out, whichever comes first. */
+function touchFlame(ctx: Ctx): void {
+  const { b, s, fireSince } = ctx;
+  const p = s.player;
+  const fullMs = b.params.fire.touch_full_ms;
+  if (fireSince === undefined || p.fireTouchRemainder === undefined || !fullMs) return;
+  ctx.fireSince = undefined; // A jump can also call arrive, but settles its departure only once.
+  // A gap with no report (a closed tab, a hidden page) is not time spent in the flame: one settle charges at most FLAME_GAP_MS,
+  // counted forward from the last time she was known to stand in it (not back from this report, when the flame may be long out).
+  const end = Math.min(ctx.tick, ctx.walkOut?.bell ?? ctx.tick, fireSince + FLAME_GAP_MS);
+  const since = fireSince;
+  if (end <= since) return;
+  const id = flameAt(b, s, p.at, end, since);
+  if (id === undefined) return;
+  const fire = fireOf(s, id)!;
+  const ms = Math.min(end, fireEmbersAt(b, s, id, fire)) - Math.max(since, fire.lit);
+  if (ms <= 0) return;
+  const scaled = ms * hpCap(b, s) + p.fireTouchRemainder;
+  const damage = idiv(scaled, fullMs);
+  p.fireTouchRemainder = scaled % fullMs;
+  if (damage <= 0) return;
+  // one hurt line when she steps on the flame, then the bar alone while she stays (the owner's night order, 20.12)
+  hurt(ctx, damage, 'fire', id, p.fireTouchTold === true);
+  p.fireTouchTold = true;
+}
+
+function hurt(ctx: Ctx, amount: number, by: string, id?: string, quiet = false): void {
   const p = ctx.s.player;
   p.hp = Math.max(0, p.hp - amount);
   ctx.hurt = true;
+  if (quiet && p.hp > 0) return;
   ctx.events.push(id === undefined ? { e: 'hurt', by, hp: p.hp } : { e: 'hurt', by, id, hp: p.hp });
 }
 

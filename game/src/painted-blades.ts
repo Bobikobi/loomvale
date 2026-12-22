@@ -6,9 +6,11 @@
  * nothing, `FLAT_PROPS`, so it stood over the ground).
  */
 import * as Phaser from 'phaser';
+import { app } from './app';
 import type { CasterCover } from './pool-casters';
 
 import { offTheGround } from './idle-air';
+import { familyOf } from './nodedrawing';
 import { leanSignalAt, type Wind } from './wind';
 import {
   LEAN,
@@ -312,7 +314,8 @@ export class PaintedBlades {
   /** Whether a placed sprite stands in the grass and gets the grass's own height as its foot band: a plate bush, tree, rock or snag, or a kit prop (not a log, which lies). */
   private stands(a: Phaser.GameObjects.Sprite | Phaser.GameObjects.Image): boolean {
     const tk = a.texture.key;
-    if (STANDS_KIT.test(tk)) return !LYING.test(tk);
+    const kit = familyOf(app.bundle, tk);
+    if (STANDS_KIT.test(kit)) return !LYING.test(kit);
     if (!/^painted:(objects|wind)/.test(tk)) return false;
     return STANDS_KIND.has(a.getData('kind') as string) && !this.lying(a);
   }
@@ -320,7 +323,7 @@ export class PaintedBlades {
   /** Whether a placed thing lies on the ground like a log: a kit log, or one of the painting's pieces drawn in dead wood's brown (a stone or a snag in the painting is kind 'rock' or 'snag'). Read once per drawing. */
   private lying(a: Phaser.GameObjects.Sprite | Phaser.GameObjects.Image): boolean {
     const tk = a.texture.key;
-    if (LYING.test(tk)) return true;
+    if (LYING.test(familyOf(app.bundle, tk))) return true;
     if (!/^painted:(objects|wind)/.test(tk)) return false;
     const kind = a.getData('kind') as string | undefined;
     if (kind !== 'rock' && kind !== 'snag') return false;
@@ -742,7 +745,7 @@ export class PaintedBlades {
     for (const a of world.children.list as Phaser.GameObjects.Sprite[]) {
       const key = a.texture?.key;
       // a row of a piece drawn row by row ('rectOf', painted-stand-draw.ts) is no thing that stands: its own sprite is listed, whole
-      if (!key || !a.visible || a.alpha < 0.02 || !PLACED.test(key) || (key.includes('items/') && a.depth > 10) || a.data?.get('rectOf')) continue;
+      if (!key || !a.visible || a.alpha < 0.02 || !PLACED.test(familyOf(app.bundle, key)) || (key.includes('items/') && a.depth > 10) || a.data?.get('rectOf')) continue;
       const b = this.box;
       if (!flatBounds(a, b)) a.getBounds(b);
       if (b.right < v.x - pad || b.x > v.right + pad || b.bottom < v.y - pad || b.y > v.bottom + pad) continue;

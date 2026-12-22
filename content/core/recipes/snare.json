@@ -14,7 +14,7 @@
       "rarity": "common",
       "class": "fibre",
       "tier": 1,
-      "sprite": "core/base-kit:items/branch",
+      "sprite": "core/base-kit:items/snare",
       "weight": 1
     }
   ],

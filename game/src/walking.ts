@@ -4,7 +4,7 @@
  * or a hunt runs (P-5b). The 2D scene and the 3D door both walk by them. Pure apart from the GameSession it is handed, so the walk
  * can be played on the real map without a renderer (game/test/stealth-flow.test.ts).
  */
-import { type Bundle, type Gait, type Hazard, type PublicState, type Tile, type makeWalkable, jumpRule, sees, setComplete, setPieces, stepRuleFor, windowOpen } from '@game/kernel';
+import { type Bundle, type Gait, type Hazard, type PublicState, type Tile, type makeWalkable, flameAt, jumpRule, sees, setComplete, setPieces, stepRuleFor, windowOpen } from '@game/kernel';
 
 import { FIGURE_ART_H, FOOT_DIAMETER_PER_HEIGHT } from './contact';
 import { DIRS, type Dir } from './input';
@@ -105,8 +105,11 @@ export function jumpTarget(
 
 /** The last frame of a step: the tile is the player's, and the kernel hears of it. A hazard there may hurt, and a fall moves the player to town. */
 export function landStep(s: GameSession, to: Tile, gait: Gait = 'walk'): void {
+  const since = s.state.tick;
+  const fire = flameAt(s.bundle, s.state, s.pos, s.tick, since) ?? flameAt(s.bundle, s.state, to, s.tick);
   s.pos = [to[0], to[1]];
-  s.report(s.pos, false, gait);
+  if (fire !== undefined) s.report(s.pos, false, gait, true);
+  else s.report(s.pos, false, gait);
 }
 
 /** The facing turns to the other axis only once the motion leads on it by this much, so a walk near 45 degrees does not flicker. */
@@ -888,9 +891,8 @@ export class Walker {
 }
 
 /**
- * The kernel strikes only on a move report. When moving eyes first acquire a player who is standing
- * still, that tile is reported once; a hunt then owns the reports until it ends, and while it runs a
- * player standing still is reported again twice a second, so its bites land on time.
+ * Standing players report when moving eyes first see them, while a hunt runs, or while their feet
+ * are in a flame. The kernel settles the harm on the same reports the walk uses.
  */
 export class StandingReports {
   /** whether each walking predator saw the standing tile last frame, for a single report on the false-to-true edge */
@@ -898,11 +900,13 @@ export class StandingReports {
   private sightTick = -1;
   /** the tick of the last report while a hunt runs */
   private chaseTick = 0;
+  private fireTick = 0;
 
   /** A new session is bound: no predator has seen it yet. */
   reset(): void {
     this.saw.clear();
     this.sightTick = -1;
+    this.fireTick = 0;
   }
 
   /**
@@ -933,6 +937,11 @@ export class StandingReports {
     if (chase && still && (s.tick - this.chaseTick >= 500 || (s.tick >= due && this.chaseTick < due))) {
       this.chaseTick = s.tick;
       s.report(s.pos, true);
+    }
+    // A standing player keeps reporting to the kernel while there is flame time to settle.
+    if (still && !blocked && !s.paused && !s.waiting && s.tick - Math.max(s.state.tick, this.fireTick) >= 1000) {
+      this.fireTick = s.tick;
+      if (flameAt(b, s.state, s.pos, s.tick, s.state.tick) !== undefined) s.report(s.pos, true, 'walk', true);
     }
   }
 }

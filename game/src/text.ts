@@ -10,7 +10,6 @@ import {
   type WearSlot,
   loadLimit,
   campBuilt,
-  campTile,
   findSlot,
   hazardsOf,
   hintReach,
@@ -307,11 +306,6 @@ export function hintDistance(b: Bundle, s: PublicState): number {
   return hintReach(b, s);
 }
 
-export function campSpotOf(b: Bundle, campId: string): [number, number] | undefined {
-  const c = b.camps[campId];
-  return c ? campTile(b, c.slot) : undefined;
-}
-
 /** What a trader buys from the bag, by name, at the kernel's price for one unit: a worn tool that is the last unit pays less, and what pays nothing stays out. */
 export function sellable(b: Bundle, s: PublicState): { item: string; each: number }[] {
   return Object.keys(s.player.bag)
@@ -429,6 +423,7 @@ const HURT_TEXT: Readonly<Record<string, string>> = {
   deep_water: 'The deep water dragged at you',
   food: 'That did not agree with you',
   fall: 'You hit the ground hard',
+  fire: 'The flame burns you',
 };
 
 /** The Eat button's label: what a food gives, and what it takes when it hurts. */
@@ -468,6 +463,11 @@ export function lanternNight(b: Bundle, s: PublicState, at: readonly [number, nu
 /** The searchable that hangs on a map prop, by the prop's id (docs/design/SEARCH.md). */
 export function searchableOn(b: Bundle, propId: string): string | undefined {
   return Object.values(b.searchables).find((sr) => sr.place.prop === propId)?.id;
+}
+
+/** The searchable that hangs in a character's home (a desk in the room), by the character's id. */
+export function searchableInHome(b: Bundle, npcId: string): string | undefined {
+  return Object.values(b.searchables).find((sr) => sr.place.home === npcId)?.id;
 }
 
 /** What an empty searchable's window says: one line (G14). */
