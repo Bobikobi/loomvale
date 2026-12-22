@@ -7187,6 +7187,18 @@ Measured, town, order A B B A: fill ms a frame 4.64, 2.61, 3.08, 7.05 (the last 
 - **Done:** `--ends-low`: the last frame must be the lowest within 2 px, lower than the stance by more than the bar, on the sole line; no frame taller than the stance plus the bar. Five selftest cases, a standing clip fails.
 - **Result:** die back, left and front pass c; the front only kneels (53), which the rule cannot tell from lying: redraw owed. Down stays on `--bend`. Model: Claude Sonnet 5.5 · Tree: none.
 
+## 2026-12-19 ⏸ A leafy bush sways in leaf clumps cut from its own pixels: one sprite, a frame per combination of leans (track #1310, step 1b)
+- **Was:** a bush swayed as one sheared block. **Now:** 25 two-clump and 7 three-clump bushes, each clump on the one gust with a lag of 0.25 to 0.6 s; `hold=noclumps` is today's.
+- **Evidence:** rest frame and all-clumps-at-+1/-1 equal today's wind-sheet frames, 0 px (control 0); neighbour phase correlation 0.46 to 0.59 (bar 0.30 to 0.85); 9.2 MB of sheets for 24 bushes; a unit test finds no gap pixel in any combination.
+- **Limit:** a change is 1 art px = 3 screen px; a bush of lean 2 today leans 1 per clump. Whether it reads as alive is the owner's to judge.
+- **Superseded 2026-12-20** by the entry below (the spike passed; the clumps stay as the cut, the baked frames leave). Was: retry when the mesh spike (branch `spike/valley-bush-mesh`) passes its three numbers: lean goes by the screen pixel and the baked frames leave. Model: Claude Sonnet 5.5 · PR #1543.
+
+## 2026-12-20 ✅ A leafy bush is drawn as a mesh of its clumps: the lean goes by the screen pixel and no frame of the bush is baked (track #1310, step 1b, PR #1543)
+- **Chosen:** the manager, 20.12. The cut of #1543 stays; one `Mesh2D` a bush draws it (`painted-clump-mesh.ts`), each row shifted by its clump's continuous lean by the rule of `leanCopy`; no frame baked.
+- **Numbers** (spike, 7 bushes, loaded laptop): draw calls 829 / 830 baked / mesh; a clump's top moves 0.086 screen px a frame at most, against 3 px a step baked; sheets 0.8 MB against 9.2 MB (arithmetic).
+- **Rest:** the spike read 4230 px: no tint on a bush standing in a shadow (0.92). The mesh now follows the sprite's tint, alpha, depth, visibility; tests hold it.
+- **Limits:** behind a bush the sprite is drawn whole (a lean pop); no mesh on the canvas renderer; pool and grass read the rest frame; `frame:gate` owed.
+- **Retry when:** Mesh2D gets a filter. Model: Claude Sonnet 5.5 · PR #1543.
 ## 2026-12-19 ✅ The bag's cells are halved: a coin no longer takes a whole cell (track #1255)
 - **Chosen:** the owner, 19.12 in chat, from three stills: (b) halved cells. Frame: `docs/design/frames/bag-small-cells-2026-12-19/grid-desk-sheet.png`. Bare bag 8 x 6, satchel 12 x 8, frame pack 12 x 12, human +2 columns, chest +2 rows.
 - **Stack rule:** a footprint that fits in 2 x 2 stacks, ten to a footprint: the same things as before (`stacks` in `grid.ts`). No size written means 2 x 2 (`DEFAULT_ITEM_SIZE`); a new footprint fits inside the old one doubled (branch and roe-bone are 2 x 2, not 1 x 3).
@@ -7406,6 +7418,11 @@ Built: `npc.home` (room, door tile, `when`, locked line); the door opens while t
 - **Not built here:** the old bridge's `mist: 14`, the lit fog as the mist round her, the end clearing (own pull requests).
 - **Retry when:** the owner wants a draw-back again. Model: Sonnet 5.5. Link: this pull request.
 
+## 2026-12-21 ✅ The town fire's basket is warmed to the cobbles (the owner, 21.12; public #1602, #1553)
+- **Owner, 21.12 15:52**, on the three stills: "Close, but warm the cold basket to the cobbles first" ("הצבע שלו ביחס לסביבה קצת לא תואם בעין אבל יפה בגדול": its colour against its surroundings is a little off, but beautiful overall).
+- **Chosen:** `town_fire_low_cold`, `town_fire_low_base` (coal bed, emissive) and three same-size flame frames `flame_licking_a/b/c` (#1636). The cool grey and stone steps were swapped for linen, bone and wood by `tools/kit-gen/town-fire/warm.py`; nothing redrawn or painted. The flames' navy outline was erased by exact colour (`cutflame.py`).
+- **Not here:** the fire's place, the well's removal (own pull request), the night smoke square. **Retry when:** the stone reads too light or dark at noon. Model: Sonnet 5.5 · Tree: none.
+
 ## 2026-12-21 ✅ A searchable may hang on a character's home: searched from the step of the door, only with the key (public #1521, PR 2a)
 
 The desk in Maru's room is a searchable with `place: { home: "<npc id>" }` instead of `{ prop }`; exactly one of the two (assemble check), the shape leaves room for a later `room` or `floor` beside `home`. The kernel refuses it with the home's locked line while the home's `when` fails, and "too far away" unless she stands next to the door tile (the step); the room is a client scene and the session keeps her on the doorstep. One searchable to a home; the state is the player's own. Kernel 0.55.0 (a rule changes, no replay break: no content holds a home searchable yet).
@@ -7448,6 +7465,12 @@ The quest-designer, the story-keeper and the player eye had no word for "I could
 - **Judged:** the look lead kept the three numbers on stills, 22.12.
 - **Retry when:** a player loses her behind a cover that hides less than half. Model: Claude Opus 5.6. PR #1691.
 
+## 2026-12-22 ✅ A draft's CI leaves out the browser tests, and its gate has another name than the required check (track #1661)
+
+**Why:** 18 CI runs waited at 03:26, most of them drafts. A full run is about 60 job-minutes, 39 of them browser groups; a draft's push now costs about 21.
+**Chosen:** the draft's gate reports as "Draft - check, test and build (not played)". The required name first appears on a head from a full run, so the light green can never land, not even in the moment after the draft is lifted.
+**Not chosen:** the same name with a red or neutral result: every draft would look broken, and GitHub counts neutral and skipped as passed. The type `labeled` in ci.yml: every label would cancel and restart the run.
+**Retry when:** runs still wait with no draft among them: then fewer or shorter browser groups. Model: claude-opus-5-6. Link: docs/team/PLATFORM.md 9.2.
 ## 2026-12-22 ✅ A swimmer keeps to the water the painting draws, not to the map's water tiles (public #1660)
 
 **Seen:** a trout half over the sand. The map calls a river tile water from bank to bank; the painted river is about one tile wide north of the lake.
