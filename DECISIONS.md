@@ -7609,3 +7609,10 @@ Two lines of the pull request's body, asked by `tools/src/pr-rules.ts`. `Ceiling
 - **Her ten-pose slow side walk (#1337):** a thin trailing leg and little arm swing. `attempt/2026-12-side-walk-ten-poses`.
 - **The hare and the crow as rigged bodies (#433):** the valley has drawn ones (2026-12-15) and 3D is paused. The three bodies and six sheets are in the drafts store, label `hare-crow-bodies`; the code is `attempt/2026-10-hare-crow-bodies`.
 - **Retry when:** #664 is built (reduce again at 35 degrees, in the painted valley's colours), #1418 wants a slow side walk, or 3D reopens. Model: claude-opus-5-6. Link: #664, #1418, #1309, #613.
+
+## 2026-12-22 ✅ A left sheet is held to face left: its head against the race's standing head, as drawn and mirrored
+- **Broken:** `skeleton_jog_left` (07.12, #1199) and `elf_dig_left` (#1046) faced right, and the right side is the left sheet flipped, so both moved backwards both ways. Every check passed.
+- **Mended:** each cell mirrored in place, anchor 64 to 63, normal maps again. The skull's light now sits on the same side as the standing one's.
+- **Check:** `tools/src/facing-check.ts`, distance as drawn over mirrored, under 1. The two faulty sheets: 1.37 and 1.57; the worst of the rest 0.92 (`elf_jog_left`).
+- **Not judged:** carry clips (the stone covers the head) and sheets without a clip (another drawing's heads, near neither).
+- **Retry when:** a left sheet wears a hat or a hood that hides the face. Model: Claude Opus 5.6.
