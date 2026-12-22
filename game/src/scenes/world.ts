@@ -128,6 +128,7 @@ import { BITE_EYE, BITE_FRAMES, LAND_HOLD_MS, LEAP_COVERS_MS, TRAIL_MS, airborne
 import { FightOn, facingStep } from '../fight-on';
 import { blowOf, crouchHeld, lightest, sheetPoint, sinking, streakAlpha, streakRuns, strikeOf, windingUp } from '../fight-feel';
 import { hitstopMs } from '../feel';
+import { WALK_PACE, walkerAt, type WalkPace } from '../townwalk';
 import { SensesFind, makeTextures as makeSensesTextures } from '../senses';
 import { huntingAt, questTargets } from '../targets';
 import { CarcassLayer } from './carcasses';
@@ -583,6 +584,8 @@ export class WorldScene extends Phaser.Scene {
   private crackleAt = 0;
   private blinks: Blink[] = [];
   private breathers: Breather[] = [];
+  /** the recording trial's walker (townwalk.ts, `?debug&walker=<person>`): FOR RECORDING ONLY, off by default, no NPC and no route use it */
+  private walker: { img: Phaser.GameObjects.Sprite; pace: WalkPace; ax: number; y: number; len: number; north: boolean; t0: number; ref: string; refBack: string | undefined; shown: { frame: number; flip: boolean } } | undefined;
   private glows: Glow[] = [];
   private locals: Local[] = [];
   /** the drift driver's pieces (drift.ts), moved every frame; only behind `?drift=sheet` */
@@ -893,6 +896,7 @@ export class WorldScene extends Phaser.Scene {
     this.kitFeet = app.painted ? kitFeetOf(this.b, (ref) => this.readKitFoot(ref)) : undefined;
     yield;
     this.buildNpcs();
+    this.buildWalker();
     yield;
     this.buildRestores();
     yield;
@@ -2157,6 +2161,43 @@ export class WorldScene extends Phaser.Scene {
       this.appearing.add(slot.id);
       this.nodeAt.set(key(slot.x, slot.y), slot.id);
     }
+  }
+
+  /** The recording trial (`?debug&walker=<person>[&walkerat=x,y,len][&walkerdir=ns]`): one person from townwalk.ts walks a straight stretch out and back at their own pace. Not part of the game: no NPC, no route. */
+  private buildWalker(): void {
+    this.walker?.img.destroy();
+    this.walker = undefined;
+    const q = new URLSearchParams(window.location.search);
+    const who = q.get('walker');
+    if (!q.has('debug') || !who) return;
+    const pace = WALK_PACE[who];
+    const ref = Object.keys(this.b.sprites).find((k) => k.endsWith(`chars/${who}_walk_left`));
+    if (!pace || !ref || !this.has(ref)) return void console.warn(`walker: no pace or walk sheet for "${who}" (people: ${Object.keys(WALK_PACE).join(', ')})`);
+    // x,y,len by position: a value that is not a whole number (or a len under 1) falls back to its own default and never shifts the others
+    const given = (q.get('walkerat') ?? '').split(',').filter((v) => v !== '').map(Number);
+    const pick = (i: number, fallback: number, min: number): number => (Number.isInteger(given[i]) && given[i]! >= min ? given[i]! : fallback);
+    const ax = pick(0, 12, 0), y = pick(1, 3, 0), len = pick(2, 6, 1);
+    const img = kitSprite(this, (ax + 0.5) * T, (y + 1) * T, ref, 0).setOrigin(0.5, 1).setDepth((y + 1) * T);
+    const north = q.get('walkerdir') === 'ns';
+    const back = Object.keys(this.b.sprites).find((k) => k.endsWith(`chars/${who}_walk_back`));
+    if (north && (!back || !this.has(back))) {
+      console.warn(`walker: "${who}" has no back sheet for walkerdir=ns`);
+      return img.destroy();
+    }
+    this.walker = { img, pace, ax, y, len, north, t0: this.time.now, ref, refBack: north ? back : undefined, shown: { frame: 0, flip: false } };
+    if (north && back) retex(img, back, 0);
+    this.people.push(img);
+  }
+
+  private liveWalker(time: number): void {
+    const w = this.walker;
+    if (!w) return;
+    const at = walkerAt(w.pace, time - w.t0, w.len, w.north);
+    w.img.setX((w.ax + at.x + 0.5) * T);
+    if (w.north) w.img.setY((w.y + at.y + 1) * T).setDepth((w.y + at.y + 1) * T);
+    if (at.frame !== w.shown.frame) w.img.setFrame(at.frame);
+    if (at.east !== w.shown.flip) w.img.setFlipX(at.east);
+    w.shown = { frame: at.frame, flip: at.east };
   }
 
   private buildNpcs(): void {
@@ -3653,6 +3694,7 @@ export class WorldScene extends Phaser.Scene {
     app.painted?.update(time, delta);
     this.stepGrade();
     this.effects.update(time);
+    this.liveWalker(time);
     for (const f of this.fires.values()) if (f.pv && f.pvOn && RICH.motion) this.effects.loop(f.pv, 'campfire', time, f.phase * 1000);
     for (const d of this.drifting) d.update(time);
     if (RICH.motion && !app.painted?.hold.has('wind')) this.maskSway.update(time, this.cameras.main.worldView, this.windNow());
