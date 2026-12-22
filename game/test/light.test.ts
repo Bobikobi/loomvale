@@ -256,6 +256,14 @@ describe('the lighting ladder (LIGHTING.md, C)', () => {
     expect(wearsBodyLight(false, false)).toBe(false);
   });
 
+  test('body light: the scene asks this rule for everyone it registers, the figure and the people', () => {
+    const src = readFileSync(join(__dirname, '../src/scenes/world.ts'), 'utf8');
+    const from = src.indexOf('private buildCasters(): void {');
+    const calls = src.slice(from, src.indexOf('\n  }\n', from)).split('\n').filter((line) => line.includes('this.cast.add('));
+    expect(calls).toHaveLength(2);
+    for (const call of calls) expect(call).toMatch(/wearsBodyLight\(.+, !!app\.painted\)/);
+  });
+
   test('by night a body in a pool casts away from the light; outside it nothing casts', () => {
     const s = poolSun(0, -10, 24, 0.3, 1)!;
     expect(s.sy).toBeLessThan(0);
