@@ -1,16 +1,13 @@
 import { describe, expect, it } from 'vitest';
-import { fogSkyOf } from '../src/fogform';
 import { applyGrade, gradeAt, IDENTITY_GRADE } from '../src/grade-shader';
-import { fogColour } from '../src/look';
-import { MIST, MIST_CLEAR, mistOver, mistShader, mistTones, throughGrade } from '../src/mist-form';
-import { lightRowsOf, litAt } from '../src/painted-table';
+import { MIST, MIST_CLEAR, mistOver, mistShader, mistTonesAt, throughGrade } from '../src/mist-form';
+import { lightRowsOf } from '../src/painted-table';
 import { DEFAULT_WIND } from '../src/wind';
 
 const rows = lightRowsOf({ id: 'valley-v1', hourset: 'river' });
 const shownAt = (minute: number) => {
   const g = gradeAt(rows, minute);
-  const light = fogColour(litAt(rows, minute));
-  const t = mistTones(light, fogSkyOf(light), g);
+  const t = mistTonesAt(rows, minute);
   return { light: applyGrade(t.light, g).map((v) => v * 255), shade: applyGrade(t.shade, g).map((v) => v * 255) };
 };
 
@@ -23,6 +20,16 @@ describe('the valley\'s mist (public #1307)', () => {
     const dusk = shownAt(1170);
     near(dusk.light, [196, 176, 156]);
     near(dusk.shade, [108, 97, 86]);
+  });
+
+  it('is as light through the middle of the day as in the morning: under the ground\'s own noon light it read as smoke (the look lead, 22.12)', () => {
+    const luma = (c: number[]) => 0.3 * c[0]! + 0.59 * c[1]! + 0.11 * c[2]!;
+    const morning = shownAt(600);
+    for (const minute of [660, 720, 780]) {
+      const now = shownAt(minute);
+      expect(luma(morning.light) - luma(now.light), `the bank at ${minute}`).toBeLessThan(10);
+      expect(luma(morning.shade) - luma(now.shade), `its shade at ${minute}`).toBeLessThan(10);
+    }
   });
 
   it('a row with no grade draws the colour as it is wanted', () => {

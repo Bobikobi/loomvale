@@ -1,4 +1,8 @@
-import { type GradeRow, LUMA, applyGrade, isIdentity } from './grade-shader';
+import { fogSkyOf } from './fogform';
+import { type GradeRow, LUMA, applyGrade, gradeAt, isIdentity } from './grade-shader';
+import { fogColour } from './look';
+import type { LightRow } from './painted';
+import { litAt } from './painted-table';
 
 /**
  * The valley's mist (public #1307; the owner's pick of 22.12.2026, decisions/2026-12-22-valley-mist-level-3.md): it lies over the whole land and only a circle round her stays clear.
@@ -103,6 +107,15 @@ export function mistTones(light: readonly [number, number, number], sky: readonl
   return { light: tone(luma(applyGrade(sky, g))), shade: tone(y) };
 }
 
+/**
+ * The tones at a minute of a land's day. The light is the hour's own row, not the ground's by day: the day's look on the ground (day-light.ts) takes near half of the ambient away so its shades are
+ * deep, and a mist under that light was a fifth darker at noon than at 10:00 and read as smoke.
+ */
+export function mistTonesAt(rows: readonly LightRow[], minute: number, twohours = false): ReturnType<typeof mistTones> {
+  const light = fogColour(litAt(rows, minute, twohours));
+  return mistTones(light, fogSkyOf(light), gradeAt(rows, minute));
+}
+
 const n = (v: number, d = 6): string => {
   const s = v.toFixed(d);
   return s.startsWith('-') ? `(${s})` : s;
@@ -172,7 +185,8 @@ void main () {
   // the point in scene px, y down the screen (the quad's own y runs up)
   vec2 p = (uUnit.xy + outTexCoord * uUnit.zw) * uSize;
   p.y = uSize.y - p.y;
-  float high = texture2D(uHigh, p / uSize).r * 255.0;
+  // the painting's trees are cut up to 3 px short of the land's edge: the strip outside them reads the height just inside, or it stands as a straight grey line
+  float high = texture2D(uHigh, clamp(p, vec2(3.5), uSize - 3.5) / uSize).r * 255.0;
   float thin = smoothstep(${n(MIST.thin[0], 1)}, ${n(MIST.thin[1], 1)}, high);
   float a = ${n(MIST.haze.peak)} * smoothstep(${n(MIST.haze.from)}, ${n(MIST.haze.to)}, away(p));
   float t = a * ${n(MIST.haze.tone)};

@@ -32,8 +32,7 @@ import { type BlocksFile, blockFeet, closedRings, insidePolygon } from './painte
 import { ART_PX, type Disc, FOOT_DRAWN, FOOT_RADIUS, trunkDiscsOf } from './walking';
 import { PaintedBark, barkSetOf } from './painted-bark';
 import { whereItShows } from './fog-skip';
-import { gradeAt } from './grade-shader';
-import { mistOver, mistTones } from './mist-form';
+import { mistOver, mistTonesAt } from './mist-form';
 import { PaintedMist } from './painted-mist';
 import { FOG_FLAT_LEVER, FootRows, ROWS_LEVER, WATER_STALE_LEVER, flatFog, groundLit } from './hold-rows';
 import type { CasterCover } from './pool-casters';
@@ -4750,7 +4749,7 @@ export class PaintedMount {
     this.fogRgb = fogColour(l);
     this.fogLight = { flat: groundLightOf(l).flat };
     this.fogSky = fogSkyOf(this.fogRgb);
-    this.mist?.light(mistTones(this.fogRgb, this.fogSky, gradeAt(this.rows, minute)));
+    this.mist?.light(mistTonesAt(this.rows, minute, this.hold.has('twohours')));
     this.mist?.readLevers();
     this.fogBurn = this.hold.has('noburn') ? 0 : burnOf(l.elev);
     const lit = !this.hold.has('oldfog');
