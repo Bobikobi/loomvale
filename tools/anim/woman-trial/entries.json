@@ -22,14 +22,14 @@
       "view": "left",
       "verb": "sneak",
       "frame_ms": 33,
-      "travel_mpx": 3902,
+      "travel_mpx": 3949,
       "anchor": [
         64,
         121
       ],
       "fit_permille": 1000
     },
-    "note": "2.7 steps a second at 728 ms a tile, a step of .66 of her height; simulated slip .050 of a step at 30 fps. 22 poses because a held pose slides 2/N of a step"
+    "note": "2.6 steps a second at 728 ms a tile, a step of .67 of her height; simulated slip .066 of a step at 30 fps. Three steps a second allows 20 poses at most (30 poses a second), and a held pose then slides .10 of a step by itself: measured .105"
   },
   "human_sneak-front": {
     "frames": 8,
@@ -38,7 +38,7 @@
       "view": "front",
       "verb": "sneak",
       "frame_ms": 90,
-      "travel_mpx": 10730,
+      "travel_mpx": 10860,
       "anchor": [
         64,
         121
@@ -54,7 +54,7 @@
       "view": "back",
       "verb": "sneak",
       "frame_ms": 90,
-      "travel_mpx": 10730,
+      "travel_mpx": 10860,
       "anchor": [
         64,
         121
