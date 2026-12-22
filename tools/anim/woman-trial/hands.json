@@ -1,0 +1,13 @@
+{
+  "note": "clip.hand of her push and throw, read off her sheets (sheet px): the stone's middle at the start of each frame, from overhead (the carry) to the release (push 156 ms = frame 2, throw 312 ms = frame 4)",
+  "push": {
+    "left": [[64, 53], [42, 73], [35, 75]],
+    "front": [[64, 53], [64, 82], [64, 89]],
+    "back": [[64, 53], [64, 64], [64, 66]]
+  },
+  "throw": {
+    "left": [[73, 90], [87, 67], [87, 65], [81, 60], [41, 62]],
+    "front": [[52, 94], [56, 92], [54, 62], [59, 58], [58, 57]],
+    "back": [[77, 95], [85, 91], [75, 70], [75, 63], [71, 60]]
+  }
+}

@@ -242,7 +242,21 @@
         64,
         108
       ],
-      "fit_permille": 1000
+      "fit_permille": 1000,
+      "hand": [
+        [
+          64,
+          53
+        ],
+        [
+          64,
+          64
+        ],
+        [
+          64,
+          66
+        ]
+      ]
     },
     "note": "702 ms against 702 today"
   },
@@ -317,7 +331,21 @@
         64,
         107
       ],
-      "fit_permille": 1000
+      "fit_permille": 1000,
+      "hand": [
+        [
+          64,
+          53
+        ],
+        [
+          64,
+          82
+        ],
+        [
+          64,
+          89
+        ]
+      ]
     },
     "note": "702 ms against 702 today"
   },
@@ -332,7 +360,29 @@
         64,
         107
       ],
-      "fit_permille": 1000
+      "fit_permille": 1000,
+      "hand": [
+        [
+          52,
+          94
+        ],
+        [
+          56,
+          92
+        ],
+        [
+          54,
+          62
+        ],
+        [
+          59,
+          58
+        ],
+        [
+          58,
+          57
+        ]
+      ]
     },
     "note": "702 ms against 702 today"
   },
@@ -395,5 +445,20 @@
       "fit_permille": 1000
     },
     "note": "900 ms against 900 today"
+  },
+  "human_dodge-back": {
+    "frames": 12,
+    "density": 4,
+    "clip": {
+      "view": "back",
+      "verb": "dodge",
+      "frame_ms": 82,
+      "anchor": [
+        64,
+        108
+      ],
+      "fit_permille": 1000
+    },
+    "note": "984 ms against 990 today"
   }
 }
