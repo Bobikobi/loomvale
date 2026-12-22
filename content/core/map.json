@@ -206,6 +206,12 @@
         "last_content": "0.1.22"
       },
       {
+        "id": "core/meadow-staff#0",
+        "x": 3,
+        "y": 7,
+        "last_content": "0.1.22"
+      },
+      {
         "id": "core/slid-trowel#0",
         "x": 4,
         "y": 14,
@@ -3213,11 +3219,17 @@
       {
         "id": "core/meadow-staff",
         "kind": "ruin",
-        "tag": "meadow",
+        "tag": "grove",
         "x": 3,
-        "y": 7,
+        "y": 4,
         "w": 1,
-        "h": 1
+        "h": 1,
+        "tiles": [
+          {
+            "x": 3,
+            "y": 4
+          }
+        ]
       },
       {
         "id": "core/bank-basket",
