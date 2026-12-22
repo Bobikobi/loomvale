@@ -114,6 +114,7 @@ async function take(page: Page, s: Still): Promise<{ png: Buffer; facts: Facts }
     return 1; })()`);
   await page.eval(stillSceneWrite({ minute: minuteOf(s.hour), ...(s.fire ? { fire: { at: s.fire, lit: true } } : {}) }));
   await page.eval(s.light === 'none' ? '(window.__game.world.lanternFor = undefined, 1)' : '(window.__game.world.lightLantern(), 1)');
+  if (s.light !== 'none' && !(await page.eval<boolean>('window.__game.world.lanternFor !== undefined'))) throw new Error(`${s.name} did not take: no light of hers burns at ${s.at.join(',')} at ${s.hour} (never by day, in the town or in a camp's safe round)`);
   await settle(page, s.name, before);
   await page.eval(STOP);
   try {
