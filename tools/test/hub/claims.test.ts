@@ -7,11 +7,11 @@ import type { HubFeedItem, HubGap } from '@game/schema/hub';
 import { CLAIM_DAYS, clockOf, holds, linkOf, progressOf, type Claim } from '../../src/hub/claims';
 import { gapItem, prItem } from '../../src/hub/items';
 
-const GAP: HubGap = { rule: 'no_picture', id: 'core/elder', file: 'content/core/npcs/elder.json', url: 'https://github.com/Bobikobi/GAME/blob/develop/content/core/npcs/elder.json', line: 'only the old 16 px picture' };
+const GAP: HubGap = { rule: 'no_picture', id: 'core/elder', file: 'content/core/npcs/elder.json', url: 'https://github.com/Bobikobi/loomvale/blob/develop/content/core/npcs/elder.json', line: 'only the old 16 px picture' };
 const pull = (number: number, pushed_at: string, missing: HubGap[] = [], updated_at: string = pushed_at): HubFeedItem => ({
   number,
   title: `PR ${number}`,
-  url: `https://github.com/Bobikobi/GAME/pull/${number}`,
+  url: `https://github.com/Bobikobi/loomvale/pull/${number}`,
   author: 'someone',
   maker: 'person',
   state: 'review',
