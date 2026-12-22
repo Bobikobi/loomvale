@@ -87,7 +87,7 @@ export function readRetired(root = ROOT): RetiredEntry[] {
 const TEXT_EXT = ['.json', '.md', '.ts', '.js', '.jsonl', '.txt', '.yml', '.yaml', '.html'];
 const IMAGE_EXT = ['.png', '.jpg', '.webp', '.glb'];
 /** A file that only lists the drafts (the agents' triage legend) does not use them. */
-const CATALOGUES = [/^docs\/art\/triage-/, /^tools\/kit-gen\/drafts\.jsonl$/, /^tools\/kit-gen\/pick-closes\.json$/];
+const CATALOGUES = [/^docs\/art\/triage-/, /^tools\/kit-gen\/drafts\.jsonl$/, /^tools\/kit-gen\/in-game\.jsonl$/, /^tools\/kit-gen\/pick-closes\.json$/];
 
 function trackedFiles(root: string): string[] {
   const run = spawnSync('git', ['ls-files'], { cwd: root, encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 });
