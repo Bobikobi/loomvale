@@ -192,6 +192,8 @@ interface Static {
   h: number;
   /** a lying thing's foot row by column: a thread is in front of it only when rooted on or below that row */
   foot?: Map<number, number>;
+  /** a rectangle of a plant whose foot is a skirt of ferns (painted-stand-draw.ts): a thread rooted on it stays under it */
+  skirt?: boolean;
   /** whether any of the sprite's px lie in a rectangle of art px */
   hits(x0: number, y0: number, x1: number, y1: number): boolean;
 }
@@ -729,7 +731,7 @@ export class PaintedThreads {
         if (!win) wins.set(k, (win = { lb: -Infinity, ub: Infinity }));
         const row = s.foot?.get(t.x);
         const before = row === undefined ? s.depth < this.y + (t.y + 1) / this.art + s.slack : t.y >= row;
-        meet(win, s.depth, before, () => s.hits(t.x, t.y, t.x + 1, t.y + 1));
+        meet(win, s.depth, before, () => s.hits(t.x, t.y, t.x + 1, t.y + 1), s.skirt);
       }
     }
     chunk.hits = hits;
@@ -829,7 +831,7 @@ export class PaintedThreads {
           }
           return false;
         };
-    return { id: look.full, depth: a.depth, slack: rowSlack(a.texture.key), ...rect, ...(log ? { foot: new Map(log.map(([x, y]) => [x, y])) } : {}), hits };
+    return { id: look.full, depth: a.depth, slack: rowSlack(a.texture.key), ...rect, ...(log ? { foot: new Map(log.map(([x, y]) => [x, y])) } : {}), ...(a.data?.get('skirt') ? { skirt: true } : {}), hits };
   }
 
   /** The sprites standing in and round the view; a change replaces the chunks' windows. What a look starts from (the view, the people, the logs, the list) is copied, for it runs over several frames. */

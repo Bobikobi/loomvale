@@ -2109,7 +2109,7 @@ export class PaintedMount {
     this.sprites.forEach((spr, k) => {
       const o = this.spriteObj[k]!;
       const st = this.readingOf(o.i);
-      if (st && !isMassPiece(o, this.scene)) stand.add(o, spr, st);
+      if (st && !isMassPiece(o, this.scene)) stand.add(o, spr, st, pieceLean(o) > 0);
     });
     this.stand = stand;
   }
