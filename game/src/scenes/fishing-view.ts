@@ -26,15 +26,11 @@ interface Cast {
   ringAt: number;
 }
 
-/** `dark`: the fish is its own shape in ink under the surface; `coloured`: its drawing as the wild trout shows it. */
-export type FishLook = 'dark' | 'coloured';
-
 /** Fish shapes sit just over the water; the line and float over every figure. */
 export class FishingView {
   private readonly fish: Phaser.GameObjects.Sprite[] = [];
   private readonly over: Phaser.GameObjects.Graphics;
   private cast: Cast | null = null;
-  look: FishLook = 'dark';
 
   constructor(
     private readonly scene: Phaser.Scene,
@@ -116,7 +112,6 @@ export class FishingView {
     // it turns about the middle of its body: the sheets lay it across the middle row, and their anchor's row is only the tail's end
     const ox = found.anchor[0] / found.w;
     spr.setFrame(creatureFrame(now + i * 170, found)).setFlipX(found.flip).setOrigin(found.flip ? 1 - ox : ox, 0.5).setPosition(f.x, f.y).setRotation(turn).setVisible(true);
-    if (this.look === 'dark') spr.setTint(this.colours.ink).setTintMode(Phaser.TintModes.FILL).setAlpha(0.38).setLighting(false); // a shape under the surface takes no lamp
-    else spr.clearTint().setTintMode(Phaser.TintModes.MULTIPLY).setAlpha(1);
+    spr.setTint(this.colours.ink).setTintMode(Phaser.TintModes.FILL).setAlpha(0.38).setLighting(false); // a dark shape under the surface: it takes no lamp
   }
 }
