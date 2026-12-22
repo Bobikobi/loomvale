@@ -9,7 +9,6 @@
  * wet stone: a lit top rim and a bright waterline) - drawn over the piece with ADD, in the sun's colour, at the class's gain for the hour times S. No new art and no pass: a glint is the piece's own texels made brighter.
  * This file is the numbers and the mask; no Phaser here.
  */
-import { OVERCAST } from './painted-sun';
 
 export type ShineClass = 'glass' | 'metal' | 'wet';
 
@@ -83,9 +82,6 @@ export function afternoonLift(elev: number): number {
 export function glintAlpha(cls: ShineClass, elev: number, sun: readonly number[], s: number): number {
   return PEAK_ADD[cls] * classGain(cls, elev, sun) * clamp(s) * afternoonLift(elev);
 }
-
-/** What the shine of a piece looks like at S: the share left under an overcast sky is the floor, and it is `OVERCAST` of the clear value. */
-export const SHINE_FLOOR = OVERCAST;
 
 export interface Rect {
   x: number;
