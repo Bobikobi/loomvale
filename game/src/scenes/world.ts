@@ -3123,6 +3123,7 @@ export class WorldScene extends Phaser.Scene {
     this.player.setVisible(true);
     app.painted?.bind(session);
     this.placePlayer(session.pos[0], session.pos[1]);
+    app.painted?.placesRestored(session.state.player.restored);
     this.stepOutOfBlocks(session);
     this.faceFrame();
     this.idleSince = this.time.now;
@@ -3610,6 +3611,7 @@ export class WorldScene extends Phaser.Scene {
         img.setVisible(restoreArtShown(img.getData('covered') === true));
       }
     }
+    app.painted?.placesRestored(p.restored);
     app.painted?.hearthBuilt(p.camp.some((id) => this.b.camps[id]?.slot === 'fire'));
     const markers = campMarkers(this.b.camps, p.camp);
     for (const [id, img] of this.campArt) {
