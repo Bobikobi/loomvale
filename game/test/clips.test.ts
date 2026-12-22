@@ -343,7 +343,8 @@ describe('the packed kit', () => {
           const sprite = real[hit!.key]!;
           // a take plays about a second whatever its frame count (the 45-frame ones show each frame 14 to 33 ms, the 9 to 16 frame ones about 80 to 160)
           expect(sprite.clip!.frame_ms).toBeGreaterThanOrEqual(10);
-          expect(sprite.clip!.frame_ms).toBeLessThanOrEqual(170);
+          // only the woman's 9-frame takes hold a frame longer than 130 ms
+          expect(sprite.clip!.frame_ms, hit!.key).toBeLessThanOrEqual(race === 'core/human' && sprite.frames === 9 ? 170 : 130);
           expect(sprite.frames * sprite.clip!.frame_ms, hit!.key).toBeGreaterThanOrEqual(700);
           expect(sprite.frames * sprite.clip!.frame_ms, hit!.key).toBeLessThanOrEqual(1500);
           // no sheet is wider or taller than 4096 px, which practically every phone's graphics card takes (WebGL 2 only guarantees 2048)
