@@ -106,6 +106,8 @@ export interface Throw {
   at: Tile | null;
   /** the whole flight and landing, in ms */
   ms: number;
+  /** the turn it must lie in at rest, radians: it turns once in the air and on to this along the ground (a torch); left out, it tumbles as a stone does */
+  restTurn?: number;
 }
 
 /** The stone at one moment of its flight. Positions are tile coordinates (the tile's middle is +0.5); `lift` is the height above the ground in tiles. */
@@ -151,7 +153,7 @@ const arch = (v: number): number => 4 * v * (1 - v);
  * Never flat: even a stone that rests where it touched bounces in place. Pure and fixed by the throw, so every client draws the same.
  */
 export function stoneMotion(throwEv: Throw): Motion {
-  const { size, from, touch, at, ms, hand } = throwEv;
+  const { size, from, touch, at, ms, hand, restTurn } = throwEv;
   const sx = hand?.x ?? from[0] + 0.5;
   const sy = hand?.y ?? from[1] + 0.5;
   const share = hand?.share ?? 1;
@@ -160,7 +162,7 @@ export function stoneMotion(throwEv: Throw): Motion {
   const rest = at ?? touch;
   const dist = Math.hypot(touch[0] - from[0], touch[1] - from[1]);
   const peak = 0.5 + 0.13 * dist;
-  const turns = TURNS[size];
+  const turns = restTurn === undefined ? TURNS[size] : { air: 1, roll: 0 };
   const [h1, h2] = BOUNCE[size];
   const rolled = Math.hypot(rest[0] - touch[0], rest[1] - touch[1]);
   return {
@@ -186,7 +188,7 @@ export function stoneMotion(throwEv: Throw): Motion {
       const e = 1 - (1 - w) * (1 - w);
       const x = touch[0] + 0.5 + (rest[0] - touch[0]) * e;
       const y = touch[1] + 0.5 + (rest[1] - touch[1]) * e;
-      const spin = 2 * Math.PI * (turns.air + turns.roll * rolled * e);
+      const spin = 2 * Math.PI * (turns.air + turns.roll * rolled * e) + (restTurn ?? 0) * e;
       if (!at) {
         // it drops into the water: it goes under, smaller and fainter
         return { x, y, lift: 0, spin, alpha: 1 - w, shrink: 1 - 0.4 * w, touched: true, done: w >= 1, phase: 1 };

@@ -9,7 +9,7 @@ import type * as Phaser from 'phaser';
 import { type Bundle, type PublicState, type Tile, isTorch, lyingAt, settled, stoneSpots } from '@game/kernel';
 import { T } from '../config';
 import { baseOf, kitImage } from '../kitart';
-import { torchImage } from './lying-torches';
+import { type AirTorch, LYING_TURN, torchImage } from './lying-torches';
 import { ARMS_STONE_KIND, HAND_STONE_KIND, SMALL_STONE_SCALE, STONE_CENTRE, STONE_SCALE, type Throw, pileLayout, stoneMotion } from '../stone-art';
 
 /** The ink of every shadow in the world (the cast layer's own). */
@@ -29,6 +29,7 @@ export interface Held {
 interface Flying {
   image: Phaser.GameObjects.Image;
   shadow: Phaser.GameObjects.Ellipse;
+  torch: boolean;
   throwEv: Throw;
   motion: ReturnType<typeof stoneMotion>;
   start: number;
@@ -123,7 +124,7 @@ export class StoneLayer {
   }
 
   /** The stone in the hand before it is thrown, if any: the picture and its size's share of the flying one. */
-  private inHand?: { image: Phaser.GameObjects.Image; scale: number };
+  private inHand?: { image: Phaser.GameObjects.Image; scale: number; torch: boolean; footY: number };
 
   /**
    * Puts a stone in the figure's hand: drawn at `share` of its flying size, moved with `moveInHand` every frame until `letGo`
@@ -135,11 +136,11 @@ export class StoneLayer {
     const scale = baseOf(image) * (kind === ARMS_STONE_KIND ? STONE_SCALE.large : SMALL_STONE_SCALE) * share;
     image.setScale(scale);
     image.setVisible(false);
-    this.inHand = { image, scale };
+    this.inHand = { image, scale, torch: isTorch(this.b, kind), footY: 0 };
   }
 
   private throwImage(kind: string): Phaser.GameObjects.Image {
-    if (isTorch(this.b, kind)) return torchImage(this.scene, this.b, kind, this.last?.state.player.race.split('/').pop() ?? 'human');
+    if (isTorch(this.b, kind)) return torchImage(this.scene);
     const image = kitImage(this.scene, 0, 0, this.b.params.liftables[kind]!.sprite);
     if (kind === ARMS_STONE_KIND) return image.setOrigin(...STONE_CENTRE.large);
     if (kind === HAND_STONE_KIND) return image.setOrigin(...STONE_CENTRE.small);
@@ -150,6 +151,7 @@ export class StoneLayer {
   moveInHand(x: number, y: number, footY: number): void {
     const h = this.inHand;
     if (!h) return;
+    h.footY = footY;
     h.image.setPosition(x, y).setVisible(true).setDepth(Math.round(footY + T / 2) + 2);
   }
 
@@ -164,13 +166,23 @@ export class StoneLayer {
     this.inHand = undefined;
   }
 
+  /** The burning torches in the throwing hand and in the air now: their flame and light go with them (lying-torches.ts). */
+  inAir(): AirTorch[] {
+    const out: AirTorch[] = [];
+    const h = this.inHand;
+    if (h?.torch && h.image.visible) out.push({ x: h.image.x, y: h.image.y, turn: h.image.rotation, ground: h.footY, share: 1 });
+    for (const f of this.flying) if (f.torch) out.push({ x: f.image.x, y: f.image.y, turn: f.image.rotation, ground: f.shadow.y, share: f.image.alpha });
+    return out;
+  }
+
   /** Starts the flight of a thrown stone from the hand; `onTouch` is told once, where it first comes down (a puff, a splash). */
   fly(throwEv: Throw & { kind: string }, now: number, onTouch: (tile: Tile, sank: boolean) => void): void {
-    const motion = stoneMotion(throwEv);
+    const torch = isTorch(this.b, throwEv.kind);
+    const motion = stoneMotion(torch ? { ...throwEv, restTurn: LYING_TURN } : throwEv);
     const image = this.throwImage(throwEv.kind);
     image.setData('scale', baseOf(image) * (throwEv.size === 'large' ? STONE_SCALE.large : SMALL_STONE_SCALE));
     const shadow = this.scene.add.ellipse(0, 0, 8, 4, INK, 0.35);
-    this.flying.push({ image, shadow, throwEv, motion, start: now, touched: false, onTouch });
+    this.flying.push({ image, shadow, torch, throwEv, motion, start: now, touched: false, onTouch });
     this.frame(now);
   }
 

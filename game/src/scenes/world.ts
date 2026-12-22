@@ -3850,8 +3850,8 @@ export class WorldScene extends Phaser.Scene {
     this.gripFrame(this.time.now);
     this.placeFlame(time);
     if (this.torchWas) torchPump(TORCH_PUMP_MS);
-    (this.lyingTorches ??= new LyingTorches(this, this.b, DEPTH.dig, this.light, app.painted !== undefined))
-      .frame(s.state, s.tick, time, this.fireNightDepth() + 1, (torch) => !this.stones?.holds(key(torch.at[0], torch.at[1]), torch.item));
+    (this.lyingTorches ??= new LyingTorches(this, DEPTH.dig, this.light, app.painted !== undefined))
+      .frame(s.state, s.tick, time, this.fireNightDepth() + 1, (torch) => !this.stones?.holds(key(torch.at[0], torch.at[1]), torch.item), this.stones?.inAir());
     this.updatePrompt(s);
     this.haunt(s, time);
   }
