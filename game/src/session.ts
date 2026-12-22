@@ -379,6 +379,11 @@ export class Session implements GameSession {
     return this.tick < this.state.player.busyUntil;
   }
 
+  /** The kernel books a unit's yield and xp as its work begins, and `cancelWork` takes them back: until the work lands, what is the player's is the state before it. */
+  get shown(): State {
+    return this.busy && this.undo ? this.undo.state : this.state;
+  }
+
   get paused(): boolean {
     return this.pauses > 0;
   }

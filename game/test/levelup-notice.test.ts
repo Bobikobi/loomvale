@@ -182,3 +182,26 @@ it('a level\'s word that had most of its time is not said again after the window
   await vi.advanceTimersByTimeAsync(10);
   expect(word(game)).toHaveLength(0);
 });
+
+it('the HUD shows a unit\'s level and its things once the work lands, and never takes them back', async () => {
+  const { root, session } = await setup();
+  const p = session.state.player;
+  for (const [id, profession] of Object.entries(bundle.professions)) p.xp[id] = profession.xp_levels[0]! * 1000 - 1;
+  const hud = () => [root.elements().find((el) => el.attributes.title === 'Character level')!, root.querySelector('.load-count')!].map((el) => el.textContent);
+  const action = Object.entries(bundle.instances).filter(([, i]) => i.kind === 'resource').flatMap(([node, i]) => [[0, 1], [0, -1], [1, 0], [-1, 0]].map(([dx, dy]) => ({ t: 'gather' as const, node, at: [i.x + dx!, i.y + dy!] as [number, number] })))
+    .find((a) => { p.at = a.at; return session.check(a) === undefined; })!;
+  session.pos = [...action.at];
+  await vi.advanceTimersByTimeAsync(600); // the HUD's own clock redraws it twice a second
+  const before = hud();
+  expect(session.act(action).ok).toBe(true);
+  await vi.advanceTimersByTimeAsync(600);
+  expect(session.busy).toBe(true);
+  expect(hud()).toEqual(before);
+  session.cancelWork();
+  expect(hud()).toEqual(before);
+  expect(session.act(action).ok).toBe(true);
+  while (session.busy) session.advance(100);
+  session.advance(100);
+  expect(hud()[0]).not.toBe(before[0]);
+  expect(hud()[1]).not.toBe(before[1]);
+});
