@@ -23,12 +23,13 @@ function rig() {
     createCanvas: (_key: string, w: number, h: number) => Object.assign(canvas, { width: w, height: h }),
   };
   const mk = () => ({
-    originX: 0, originY: 0, x: 0, y: 0, scaleX: 1, scaleY: 1, rotation: 0, visible: false, crop: undefined as number[] | undefined, depth: 0,
+    originX: 0, originY: 0, x: 0, y: 0, scaleX: 1, scaleY: 1, rotation: 0, visible: false, crop: undefined as number[] | undefined, depth: 0, alpha: 1,
     setOrigin(x: number, y: number) { this.originX = x; this.originY = y; return this; },
     setPosition(x: number, y: number) { this.x = x; this.y = y; return this; },
     setScale(x: number, y: number) { this.scaleX = x; this.scaleY = y; return this; },
     setRotation(r: number) { this.rotation = r; return this; },
     setDepth(d: number) { this.depth = d; return this; },
+    setAlpha(a: number) { this.alpha = a; return this; },
     setVisible(v: boolean) { this.visible = v; return this; },
     setTexture() { return this; },
     setCrop(...c: number[]) { this.crop = c.length ? c : undefined; return this; },
@@ -44,7 +45,7 @@ function rig() {
 
 /** A loop sprite 10 x 14 world px at its frame, origin on the foot (0.5, 0.9), answered by scale (sx, sy) and a turn. */
 function loop(sx: number, sy: number, rotation = 0, originY = 0.9) {
-  return { x: 100, y: 50, originX: 0.5, originY, displayWidth: 10 * sx, displayHeight: 14 * sy, rotation, frame: { name: '3', source: { image: {} }, cutX: 0, cutY: 0, cutWidth: 40, cutHeight: 56 } };
+  return { x: 100, y: 50, originX: 0.5, originY, displayWidth: 10 * sx, displayHeight: 14 * sy, rotation, alpha: 1, frame: { name: '3', source: { image: {} }, cutX: 0, cutY: 0, cutWidth: 40, cutHeight: 56 } };
 }
 
 describe('the night copy of a fire answers by transform, not by a new cut', () => {
@@ -70,6 +71,15 @@ describe('the night copy of a fire answers by transform, not by a new cut', () =
     expect(img.scaleY).toBeCloseTo(0.62 / ART, 10);
     expect(img.rotation).toBe(-0.3);
     expect(img.visible).toBe(true);
+  });
+
+  it('a pulsing marker\'s copy is as clear as the marker, and its pulse cuts nothing again', () => {
+    const { over, put, img } = rig();
+    over.show({ ...loop(1, 1), alpha: 0.3 } as never, [], ART);
+    expect(img.alpha).toBe(0.3);
+    over.show({ ...loop(1, 1), alpha: 0.6 } as never, [], ART);
+    expect(img.alpha).toBe(0.6);
+    expect(put).toHaveBeenCalledTimes(1);
   });
 
   it('a changed cover list still cuts again', () => {

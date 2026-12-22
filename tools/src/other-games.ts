@@ -21,7 +21,7 @@ interface AllowEntry {
 
 type Baseline = Readonly<Record<string, number>>;
 
-const roots = /^(?:(?:docs|content|game|kernel|tools|web|\.github)\/|schema\/src\/)/;
+const roots = /^(?:(?:docs|decisions|content|game|kernel|tools|web|\.github)\/|schema\/src\/)/;
 const extensions = new Set(['.md', '.html', '.txt', '.yml', '.yaml', '.json', '.jsonl', '.ts', '.tsx', '.py', '.css',
   '.astro', '.js', '.mjs', '.mts', '.sh', '.svg', '.toml']);
 const prose = new Set(['.md', '.html', '.txt']);

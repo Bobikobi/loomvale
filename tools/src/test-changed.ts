@@ -6,6 +6,7 @@ import ts from 'typescript';
 import { JSON_PATH as ANGLES_JSON, MD_PATH as ANGLES_MD } from './angles/valley-angles.js';
 import { INDEX_PATH } from './art/drafts.js';
 import { ANIM_JSON, ANIM_MD, GAPS_MD, SUMMARY_MD } from './art/tags-pages.js';
+import { DECISIONS_DIR, DECISIONS_FILE } from './decisions/entry-cap.js';
 import { REPO_ROOT } from './load.js';
 import { JSON_PATH as INV_JSON, MD_PATH as INV_MD } from './valley-inventory.js';
 
@@ -144,7 +145,9 @@ function docScanFolders(path: string, source: string): { folders: Set<string>; u
 
 function testsReadingDocs(paths: string[], readTests: ReadTestSources): string[] {
   if (paths.length === 0) return [];
-  const names = unique(paths.flatMap((path) => {
+  // an entry in decisions/ is part of the log: a test that reads the log reads it too
+  const named = paths.some((path) => path.startsWith(`${DECISIONS_DIR}/`)) ? [...paths, DECISIONS_FILE] : paths;
+  const names = unique(named.flatMap((path) => {
     const parts = path.split('/');
     return parts.map((_, start) => parts.slice(start).join('/'));
   }));

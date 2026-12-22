@@ -698,7 +698,7 @@ export function shadowBox(shadow: Shadow): { x: number; y: number; w: number; h:
  * ground-level volume wave 1 lacked, DECISIONS 2026-10-30).
  */
 export const FLAT_PROPS: ReadonlySet<string> = new Set([
-  'glow_mushrooms', 'mushrooms_small', 'mushroom_patch', 'rubble', 'pebbles',
+  'glow_mushrooms', 'mushrooms_small', 'mushroom_patch', 'berries_fallen', 'rubble', 'pebbles',
   'dig_spot', 'fog', 'fence', 'fence_post', 'campfire_lit', 'campfire_unlit',
 ]);
 
