@@ -123,7 +123,7 @@ import { LANDING, LANDINGS, MARK_LIFE, RAIN_FALL, RAIN_LIFE, RAIN_MAX, RAIN_SLAN
 import { ambientOf } from '../ambient';
 import { FrameCounters, countersWanted } from '../counters';
 import { DRAWN_EYE, DRAWN_EYE_AT, headLowAt, GLOW_SUB, type Run, type Spot, WOLF_EYES, bangAt, denFacing, denHeading, denMarks, flareAt, glowPixels, huntGround, wolfDrawn, wolfDrawnAt, wolfGlowShown } from '../predator';
-import { edgeAlpha, joltOf, shakeIntensity } from '../jolt';
+import { SUCCESS_LIGHT, edgeAlpha, joltOf, shakeIntensity } from '../jolt';
 import { CHIMNEY_SMOKE, DRIFT_TEXTURE, Drifters, driftOn } from '../drift';
 import { FireFlicker, FlameClock, emberEvery, seedOf, seeded, sparkGap } from '../flicker';
 import { campAir, campSmokeCap, fireAir, glintAir, type AirSource } from '../air-core';
@@ -4568,6 +4568,8 @@ export class WorldScene extends Phaser.Scene {
 
   /** the light of a moment on the ground at night */
   private readonly momentGlow = new MomentLight();
+  /** `testmoment`'s picture, held for a still */
+  private stillGlow: Phaser.GameObjects.Image | undefined;
 
   /** what was earned in the window now open, waiting for it to close */
   private earned: Earned | undefined;
@@ -6270,6 +6272,8 @@ export class WorldScene extends Phaser.Scene {
       const given = poolLightsUnder(painted.hold, lights);
       // a moment's light, after every other: `testmoment=level` holds one at her feet for a still
       const still = MOMENTS[q.get('testmoment') as MomentId]?.parts.find((p) => p.fx === 'light');
+      // and what is left of its picture at this hour
+      if (still) (this.stillGlow ??= this.effects.glow(this.player.x, this.player.y - still.up, still.scale, this.player.y))?.setPosition(this.player.x, this.player.y - still.up).setAlpha(SUCCESS_LIGHT.alpha * momentPicture(this.night));
       const brief = still && this.night > 0 ? momentPool(...painted.standingSole(this.player), still.scale) : this.momentGlow.at(this.time.now);
       // the people's night lift: a twin of the figure and of the town's people, each at the lift of this hour faded out by the pool's level at his feet (BODY_NIGHT, off: none made)
       const ground = painted.groundLight();

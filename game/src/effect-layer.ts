@@ -184,10 +184,8 @@ export class EffectLayer {
 
   /** The soft light on a thing just made or a body that rose: it rises, holds and fades within `SUCCESS_LIGHT_MS`, then is gone. `foot` is the lowest edge of what it lies on, `weight` a share of its strength. */
   light(x: number, y: number, scale: number, foot: number, weight = 1): Phaser.GameObjects.Image | undefined {
-    const soft = this.softLight?.(foot);
-    const key = soft?.key ?? 'fx-glow';
-    if (!this.scene.textures.exists(key)) return undefined;
-    const img = this.scene.add.image(x, y, key).setBlendMode(Phaser.BlendModes.ADD).setDepth(soft?.depth ?? this.depth).setAlpha(0).setScale(scale * (soft?.scale ?? 1));
+    const img = this.glow(x, y, scale, foot);
+    if (!img) return undefined;
     this.scene.tweens.chain({
       targets: img,
       tweens: [
@@ -198,6 +196,14 @@ export class EffectLayer {
       onComplete: () => img.destroy(),
     });
     return img;
+  }
+
+  /** The picture of `light`, not yet seen (alpha 0). undefined when its texture is not made. */
+  glow(x: number, y: number, scale: number, foot: number): Phaser.GameObjects.Image | undefined {
+    const soft = this.softLight?.(foot);
+    const key = soft?.key ?? 'fx-glow';
+    if (!this.scene.textures.exists(key)) return undefined;
+    return this.scene.add.image(x, y, key).setBlendMode(Phaser.BlendModes.ADD).setDepth(soft?.depth ?? this.depth).setAlpha(0).setScale(scale * (soft?.scale ?? 1));
   }
 
   /** A struck body shows white for `ms`: a white copy follows its frame and place over it, fading, and goes (the body's own tint is untouched). */
