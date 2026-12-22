@@ -5762,7 +5762,7 @@
     {
       "id": "ceosisrael/glade-figs#0",
       "kind": "node",
-      "where": "2,12",
+      "where": "3,13",
       "state": "rich",
       "frames": null,
       "note": "gives ceosisrael/fig; ceosisrael/kit:props/fig_bush",
@@ -5772,7 +5772,7 @@
     {
       "id": "ceosisrael/glade-figs#1",
       "kind": "node",
-      "where": "4,12",
+      "where": "2,12",
       "state": "rich",
       "frames": null,
       "note": "gives ceosisrael/fig; ceosisrael/kit:props/fig_bush",
@@ -5782,7 +5782,7 @@
     {
       "id": "ceosisrael/glade-figs#2",
       "kind": "node",
-      "where": "1,11",
+      "where": "4,12",
       "state": "rich",
       "frames": null,
       "note": "gives ceosisrael/fig; ceosisrael/kit:props/fig_bush",
