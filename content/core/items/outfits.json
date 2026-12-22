@@ -36,7 +36,7 @@
       "rarity": "common",
       "class": "tool",
       "tier": 1,
-      "sprite": "core/base-kit:items/axe",
+      "sprite": "core/base-kit:items/work-hammer",
       "weight": 1,
       "size": [2, 4],
       "tool": {
@@ -114,7 +114,7 @@
       "rarity": "common",
       "class": "jewelry",
       "tier": 1,
-      "sprite": "core/base-kit:items/herb",
+      "sprite": "core/base-kit:items/herb-pouch",
       "weight": 1,
       "size": [1, 2],
       "wear": {
@@ -135,7 +135,7 @@
       "rarity": "common",
       "class": "tool",
       "tier": 1,
-      "sprite": "core/base-kit:items/trowel",
+      "sprite": "core/base-kit:items/rust-pick",
       "weight": 1,
       "size": [2, 6],
       "tool": {
@@ -160,7 +160,7 @@
       "rarity": "common",
       "class": "jewelry",
       "tier": 1,
-      "sprite": "core/base-kit:items/old-coin",
+      "sprite": "core/base-kit:items/remnant-amulet",
       "weight": 1,
       "size": [1, 1],
       "wear": {

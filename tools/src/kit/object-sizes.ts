@@ -6,7 +6,7 @@
  * still reads. The only way out of the band is the owner's own pick, named by its date. `checkObjectSizes` (in `pnpm check`) refuses a placed prop with no row, or a row outside its band with no pick.
  *
  * "Height" is the rows the drawing covers on the screen, so a thing seen from above (a fire ring, a pit, a heap) counts the depth of its top as the picture draws it.
- * A drawn variant (`_b`, `_c`, `_d`) takes its base's row. Read by the cast step (cast-scale.ts), which turns each height into the sprite's density.
+ * A drawn variant (`_b`, `_c`, `_d`) takes its base's row, and a node's further drawing (`sprite_more`) its first one's: the callers ask nodedrawing.ts `familyOf` for that name. Read by the cast step (cast-scale.ts), which turns each height into the sprite's density.
  */
 import { BODY_ART_PX, FIGURE_ART_H, KIT_ART_PX } from '../../../game/src/contact';
 
@@ -86,6 +86,9 @@ export const OBJECT_SIZES: Readonly<Record<string, ObjectSize>> = {
   'props/flowers': { m: 0.4, art: 19, source: 'meadow flowers' },
   'props/flowers_white': { m: 0.4, art: 22, source: 'meadow flowers; placed nowhere, so it keeps its old picture (the manager, 19.12)' },
   'props/flowers_blue': { m: 0.4, art: 22, source: 'meadow flowers' },
+  // four berries 12 across and 11 deep, three 11 by 10: each stands at one art px a sheet pixel, so the variant has its own row
+  'props/berries_fallen': { m: 0.2, art: 11, source: 'a handful of berries fallen under a bush, the depth of the scatter as seen from above' },
+  'props/berries_fallen_b': { m: 0.2, art: 10, source: 'the same, three berries' },
   'props/mushroom_patch': { m: 0.16, art: 8, source: 'a patch of forest mushrooms, at most 9 (the manager, 19.12)' },
   'props/mushrooms_small': { m: 0.15, art: 8, source: 'a single forest mushroom and its small one' },
   'props/glow_mushrooms': { m: 0.16, art: 9, source: 'a cluster of forest mushrooms' },
