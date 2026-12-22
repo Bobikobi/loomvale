@@ -3,7 +3,7 @@ import { join } from 'node:path';
 
 import { describe, expect, test } from 'vitest';
 
-import { STONE_WINDOW, rowHeight, windowLeft, windowSort } from '../src/see-waist';
+import { STONE_WINDOW, rowHeight, windowLeft, windowReach, windowSort } from '../src/see-waist';
 
 /** drawn heights, art px: the skeleton's, the human's and the elf's sheets differ, and a scene may draw them at another size */
 const BODIES = [37, 46, 50, 52, 67, 93];
@@ -53,6 +53,15 @@ describe('the window behind stone, by the height on the body', () => {
   test('the picture\'s middle row is the middle of the body, and its rows are art pixels', () => {
     expect((rowHeight(35, 72, 50) + rowHeight(36, 72, 50)) / 2).toBeCloseTo(0.5, 9);
     expect(rowHeight(10, 72, 50) - rowHeight(11, 72, 50)).toBeCloseTo(1 / 50, 9);
+  });
+  test('reaches down to the last row it thins and no lower, so what lies wholly under it needs no mask', () => {
+    for (const body of BODIES) {
+      const rows = rowsFor(body);
+      const reach = windowReach('waist', body, rows / 2);
+      for (let y = 0; y < rows; y++) if (windowLeft('waist', rowHeight(y, rows, body)) > 0) expect(y + 0.5 - rows / 2).toBeLessThan(reach);
+      expect(reach).toBeLessThan(body / 2);
+      expect(windowReach('body', body, rows / 2)).toBe(rows / 2);
+    }
   });
   test('behind anything else it is as it was', () => {
     for (const up of [-1, 0, 0.3, 0.58, 1]) expect(windowLeft('body', up)).toBe(1);

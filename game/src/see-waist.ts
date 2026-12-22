@@ -32,3 +32,10 @@ export function windowLeft(sort: WindowSort, up: number): number {
 export function rowHeight(y: number, rows: number, body: number): number {
   return 0.5 - (y + 0.5 - rows / 2) / body;
 }
+
+/**
+ * How far under the body's middle the window still thins anything, art px: to where the stone is whole, or to the picture's own end (`half`). A thing wholly lower needs no mask.
+ */
+export function windowReach(sort: WindowSort, body: number, half: number): number {
+  return sort === 'body' ? half : Math.min(half, (0.5 - STONE_WINDOW.whole) * body);
+}
