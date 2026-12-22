@@ -110,5 +110,155 @@
       "fit_permille": 1000
     },
     "note": "2043 ms against 2040 today (17 x 120)"
+  },
+  "human_die-back": {
+    "frames": 9,
+    "density": 4,
+    "clip": {
+      "view": "back",
+      "verb": "die",
+      "frame_ms": 100,
+      "anchor": [
+        64,
+        121
+      ],
+      "fit_permille": 1000
+    },
+    "note": "900 ms against 900 today"
+  },
+  "human_die-front": {
+    "frames": 9,
+    "density": 4,
+    "clip": {
+      "view": "front",
+      "verb": "die",
+      "frame_ms": 127,
+      "anchor": [
+        64,
+        121
+      ],
+      "fit_permille": 1000
+    },
+    "note": "1143 ms against 1140 today"
+  },
+  "human_die-left": {
+    "frames": 9,
+    "density": 4,
+    "clip": {
+      "view": "left",
+      "verb": "die",
+      "frame_ms": 100,
+      "anchor": [
+        64,
+        121
+      ],
+      "fit_permille": 1000
+    },
+    "note": "900 ms against 900 today"
+  },
+  "human_down-back": {
+    "frames": 25,
+    "density": 4,
+    "clip": {
+      "view": "back",
+      "verb": "down",
+      "frame_ms": 60,
+      "anchor": [
+        64,
+        121
+      ],
+      "fit_permille": 1000
+    },
+    "note": "1500 ms against 1500 today"
+  },
+  "human_down-front": {
+    "frames": 12,
+    "density": 4,
+    "clip": {
+      "view": "front",
+      "verb": "down",
+      "frame_ms": 115,
+      "anchor": [
+        64,
+        121
+      ],
+      "fit_permille": 1000
+    },
+    "note": "1380 ms against 1380 today"
+  },
+  "human_land_hard-back": {
+    "frames": 9,
+    "density": 4,
+    "clip": {
+      "view": "back",
+      "verb": "land_hard",
+      "frame_ms": 113,
+      "anchor": [
+        64,
+        121
+      ],
+      "fit_permille": 1000
+    },
+    "note": "1017 ms against 1020 today"
+  },
+  "human_land_hard-front": {
+    "frames": 9,
+    "density": 4,
+    "clip": {
+      "view": "front",
+      "verb": "land_hard",
+      "frame_ms": 93,
+      "anchor": [
+        64,
+        121
+      ],
+      "fit_permille": 1000
+    },
+    "note": "837 ms against 840 today"
+  },
+  "human_land_hard-left": {
+    "frames": 9,
+    "density": 4,
+    "clip": {
+      "view": "left",
+      "verb": "land_hard",
+      "frame_ms": 93,
+      "anchor": [
+        64,
+        121
+      ],
+      "fit_permille": 1000
+    },
+    "note": "837 ms against 840 today"
+  },
+  "human_push-back": {
+    "frames": 9,
+    "density": 4,
+    "clip": {
+      "view": "back",
+      "verb": "push",
+      "frame_ms": 78,
+      "anchor": [
+        64,
+        121
+      ],
+      "fit_permille": 1000
+    },
+    "note": "702 ms against 702 today"
+  },
+  "human_strike-left": {
+    "frames": 12,
+    "density": 4,
+    "clip": {
+      "view": "left",
+      "verb": "strike",
+      "frame_ms": 75,
+      "anchor": [
+        64,
+        121
+      ],
+      "fit_permille": 1000
+    },
+    "note": "900 ms against 900 today"
   }
 }
