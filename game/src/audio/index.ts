@@ -242,9 +242,11 @@ function installVisibility(): void {
 
 /**
  * The music is asked for (and its file fetched) once the first gesture made the graph, even while the context is
- * still waking. A muted game plays no piece, so it fetches none.
+ * still waking. A muted game plays no piece, so it fetches none. Nor does a tab in the background: what it asks
+ * for is played when it comes to the front.
  */
 function syncMusic(): void {
+  if (globalThis.document?.hidden) return;
   const source: MusicSource = filesAllowed ? musicSource : 'synth';
   const song = isMuted ? null : requestedSong;
   if (!graph || (appliedSong === song && appliedSource === source)) return;
