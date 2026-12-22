@@ -17,6 +17,12 @@ export interface Still {
   hearths: string[];
   /** the camp's pieces that stand, by id; none when left out */
   camp: string[];
+  /** the places that are restored, by id, like "core/arch-way"; none when left out */
+  restored: string[];
+  /** who she is */
+  race: 'human' | 'elf' | 'skeleton';
+  /** a trial's own words in the page's address, like "racefx=2" */
+  switches: string[];
   hold: string[];
   moving: boolean;
 }
@@ -25,7 +31,10 @@ export interface Still {
 export const STILL_HOLDS: readonly string[] = ['wind', 'water', 'air', 'fog'];
 const SKIES = ['clear', 'rain', 'fog'];
 const LIGHTS = ['none', 'lantern', 'torch'];
-const KEYS = ['name', 'at', 'hour', 'sky', 'cloud', 'light', 'fire', 'hearths', 'camp', 'hold', 'moving'];
+const KEYS = ['name', 'at', 'hour', 'sky', 'cloud', 'light', 'fire', 'hearths', 'camp', 'restored', 'race', 'switches', 'hold', 'moving'];
+const RACES = ['human', 'elf', 'skeleton'];
+/** the words of the address this tool writes itself */
+const OWN_WORDS = ['debug', 'seed', 'sky', 'cloud', 'hold', 'held'];
 export const MAX_STILLS = 60;
 
 /** The scenes of a list, with what was left out filled in; throws with the reason when a scene cannot be read. */
@@ -56,25 +65,36 @@ export function readStills(list: unknown, known?: ReadonlySet<string>): Still[] 
     if (!ids(hearths)) throw bad('`hearths` is a list of the map\'s fires, like "core/town-fire"');
     const camp = s.camp ?? [];
     if (!ids(camp)) throw bad('`camp` is a list of camp pieces, like "core/campfire"');
+    const restored = s.restored ?? [];
+    if (!ids(restored)) throw bad('`restored` is a list of restored places, like "core/arch-way"');
+    const race = s.race ?? 'human';
+    if (!RACES.includes(race as string)) throw bad(`\`race\` is ${RACES.join(', ')}`);
+    const switches = s.switches ?? [];
+    if (!Array.isArray(switches) || switches.some((w) => typeof w !== 'string' || !/^[a-z0-9]+=[a-z0-9.-]+$/.test(w))) throw bad('`switches` is a list of words for the page, like "racefx=2"');
+    const own = (switches as string[]).find((w) => OWN_WORDS.includes(w.split('=')[0]!));
+    if (own) throw bad(`${own} is not a trial's switch: the scene has a field for it, or the tool sets it itself`);
     const hold = s.hold ?? [];
     if (!Array.isArray(hold) || hold.some((h) => typeof h !== 'string' || !/^[a-z0-9]+$/.test(h))) throw bad('`hold` is a list of levers');
     const unknown = known && (hold as string[]).find((h) => !known.has(h));
     if (unknown) throw bad(`no such hold= lever: ${unknown}`);
     if (s.moving !== undefined && typeof s.moving !== 'boolean') throw bad('`moving` is true or false');
-    return { name: s.name, at: s.at, hour: s.hour, sky, cloud, light, fire: s.fire, hearths, camp, hold, moving: s.moving ?? false } as Still;
+    return { name: s.name, at: s.at, hour: s.hour, sky, cloud, light, fire: s.fire, hearths, camp, restored, race, switches, hold, moving: s.moving ?? false } as Still;
   });
 }
 
 /** What a page is loaded with for a scene. Scenes with the same words share a page; the hour, the place, the sky, the lantern and the fire change inside it. */
 export function pageQuery(s: Still): string {
   const holds = [...new Set(['clock', ...(s.moving ? [] : STILL_HOLDS), ...s.hold])].sort();
-  return `&sky=clear&cloud=${s.cloud}&hold=${holds.join(',')}${s.light === 'torch' ? '&held=torch' : ''}`;
+  return `&sky=clear&cloud=${s.cloud}&hold=${holds.join(',')}${s.light === 'torch' ? '&held=torch' : ''}${[...s.switches].sort().map((w) => `&${w}`).join('')}`;
 }
 
-/** The scenes by the page they share, in the list's order. */
+/** The scenes by the page they share (who she is and the page's words), in the list's order. */
 export function byPage(stills: readonly Still[]): Map<string, Still[]> {
   const pages = new Map<string, Still[]>();
-  for (const s of stills) pages.set(pageQuery(s), [...(pages.get(pageQuery(s)) ?? []), s]);
+  for (const s of stills) {
+    const key = `${s.race} ${pageQuery(s)}`;
+    pages.set(key, [...(pages.get(key) ?? []), s]);
+  }
   return pages;
 }
 

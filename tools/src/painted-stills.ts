@@ -4,12 +4,12 @@
  *   pnpm stills --dist DIR [--beside DIR] --scenes FILE.json --out DIR [--size 1920x1080 | --phone]
  *
  * The list is an array of scenes (`Still`): a name, the tile she stands on and the hour, and whatever differs from a clear, still day: the sky, the clouds,
- * her light, a fire of hers, the map's fires that burn, the camp's built pieces, `hold=` levers, and `moving` to leave the wind, the water, the air and the fog running. Example: tools/stills/scenes/proof.json.
+ * her light, a fire of hers, the map's fires that burn, the camp's built pieces, restored places, who she is, a trial's switches in the address, `hold=` levers, and `moving` to leave the wind, the water, the air and the fog running. Example: tools/stills/scenes/proof.json.
  * With --beside the same scenes are taken from a second build in the same browser, and the report says how many pixels differ: two pictures are compared only
  * when one machine drew both, because a software renderer and a GPU do not draw the same pixels.
  *
  * It works without a GPU, which is what `pnpm remote stills` uses. There the first scene of a page costs minutes and the next ones little, so scenes that need the
- * same page (the same levers, clouds and torch) are taken from one page, whatever their order in the list. The clock of the day is held at the scene's hour.
+ * same page (the same race, switches, levers, clouds and torch) are taken from one page, whatever their order in the list. The clock of the day is held at the scene's hour.
  * A scene that did not take (the hour, the weather, a fire, her light, her in the view) ends the run: no picture is kept under a name it does not show.
  *
  * DIR/<a|b>/<name>.png, or DIR/<name>.png without --beside, and DIR/stills.json: the renderer, each scene's facts and time, and the differing pixels.
@@ -24,7 +24,7 @@ import { closeBoxes, serve, wake } from '../../game/e2e/frame-probe';
 import { DESKTOP_1080, PHONE } from '../../game/e2e/viewports';
 import { GO, SETTLED, STOP } from './painted-gate';
 import { BUSY, knownHolds, rgba, SEEDED_RANDOM, spotLine, spotsOf, VIEW_AWAY, diffPixels } from './pixel-compare';
-import { byPage, minuteOf, readSize, readStills, type Still } from './still-list';
+import { byPage, minuteOf, pageQuery, readSize, readStills, type Still } from './still-list';
 import { stillSceneWrite } from './still-scene';
 
 const SETTLE_MS = Number(process.env.STILLS_SETTLE_MS) > 0 ? Number(process.env.STILLS_SETTLE_MS) : 900_000;
@@ -34,7 +34,7 @@ const CALM_MEAN = 0.1;
 const CALM_LOOKS = 4;
 
 const RENDERER = `(() => { const g = document.createElement('canvas').getContext('webgl'); const e = g && g.getExtension('WEBGL_debug_renderer_info'); return e ? String(g.getParameter(e.UNMASKED_RENDERER_WEBGL)) : 'no webgl'; })()`;
-const FACTS = `(() => { const g = window.__game, w = g.world, p = window.__painted; return { minute: p.minuteNow(), lit: p.litMinute, night: w.night, rain: w.rainNow, light: w.lanternFor !== undefined, pools: w.pool ? w.pool.lastLights.map((l) => l.kind).sort() : null, camp: g.session.state.player.camp, overcast: p.sunWeather < 1 || p.hold.has('nosun'), cloud: w.cloudDay, fires: [...w.fires].filter(([, f]) => f.spr.texture.key === f.lit).map(([id]) => id), at: g.session.pos, zoom: w.cameras.main.zoom }; })()`;
+const FACTS = `(() => { const g = window.__game, w = g.world, p = window.__painted; return { minute: p.minuteNow(), lit: p.litMinute, night: w.night, rain: w.rainNow, light: w.lanternFor !== undefined, pools: w.pool ? w.pool.lastLights.map((l) => l.kind).sort() : null, camp: g.session.state.player.camp, restored: g.session.state.player.restored, race: g.session.state.player.race, overcast: p.sunWeather < 1 || p.hold.has('nosun'), cloud: w.cloudDay, fires: [...w.fires].filter(([, f]) => f.spr.texture.key === f.lit).map(([id]) => id), at: g.session.pos, zoom: w.cameras.main.zoom }; })()`;
 /** Puts her light out, and says whether it burned. */
 const PUT_OUT = `(() => { const w = window.__game.world, burned = w.lanternFor !== undefined; w.lanternFor = undefined; return burned; })()`;
 
@@ -53,6 +53,8 @@ interface Facts {
   pools: string[] | null;
   /** the camp's pieces that stand */
   camp: string[];
+  restored: string[];
+  race: string;
   /** the weather lies over the sun (rain, fog), and the day's weight of cloud */
   overcast: boolean;
   cloud: number;
@@ -74,6 +76,8 @@ export function notTaken(s: Still, f: Facts): string | undefined {
   const dead = [...s.hearths, ...(s.fire ? [OWN_FIRE] : [])].filter((id) => !f.fires.includes(id));
   if (dead.length > 0) return `no fire burns at ${dead.join(', ')}`;
   if ([...f.camp].sort().join() !== [...s.camp].sort().join()) return `the camp holds ${f.camp.join(', ') || 'nothing'}`;
+  if ([...f.restored].sort().join() !== [...s.restored].sort().join()) return `restored is ${f.restored.join(', ') || 'nothing'}`;
+  if (f.race !== `core/${s.race}`) return `she is ${f.race}`;
   if (burns(s) !== f.light) return f.light ? 'her light burns' : 'her light does not burn';
   if (f.at[0] !== s.at[0] || f.at[1] !== s.at[1]) return `she stands at ${f.at.join(',')}`;
   return undefined;
@@ -148,6 +152,8 @@ async function take(page: Page, s: Still): Promise<{ png: Buffer; facts: Facts }
   const before = page.errors.length;
   const strange = await page.eval<string | null>(`${JSON.stringify(s.camp)}.find((id) => !window.__game.bundle.camps[id]) ?? null`);
   if (strange) throw new Error(`${s.name}: the camp has no piece called ${strange}`);
+  const nowhere = await page.eval<string | null>(`${JSON.stringify(s.restored)}.find((id) => !window.__game.bundle.restores[id]) ?? null`);
+  if (nowhere) throw new Error(`${s.name}: no place to restore is called ${nowhere}`);
   const cold = await page.eval<string | null>(`${JSON.stringify(s.hearths)}.find((id) => !window.__game.world.fires.has(id)) ?? null`);
   if (cold) throw new Error(`${s.name}: the map has no fire called ${cold}`);
   // one write: dark on open ground with no fire yet would light her lantern by itself (ui.ts warnAtNight)
@@ -156,6 +162,7 @@ async function take(page: Page, s: Still): Promise<{ png: Buffer; facts: Facts }
     s.pos = [${s.at[0]}, ${s.at[1]}]; s.report(s.pos, false, 'walk');
     s.state.player.own = null;
     s.state.player.camp = ${JSON.stringify(s.camp)};
+    s.state.player.restored = ${JSON.stringify(s.restored)};
     ${stillSceneWrite({ minute: minuteOf(s.hour), ...(s.fire ? { fire: { at: s.fire, lit: true } } : {}) })};
     window.__fires ??= { ...s.state.player.fires };
     s.state.player.fires = { ...window.__fires };
@@ -209,11 +216,12 @@ export async function main(argv: readonly string[]): Promise<number> {
     for (const build of builds) {
       const local = await serve(resolve(build.dist));
       try {
-        for (const [query, group] of byPage(stills)) {
+        for (const group of byPage(stills).values()) {
           let t0 = Date.now();
           const page = await browser.newPage(view);
           await page.send('Page.addScriptToEvaluateOnNewDocument', { source: SEEDED_RANDOM });
-          await wake(page, local.url, 'core/west-bank', query);
+          const { race } = group[0]!;
+          await wake(page, local.url, 'core/west-bank', pageQuery(group[0]!), race[0]!.toUpperCase() + race.slice(1));
           renderer = await page.eval<string>(RENDERER);
           if (process.env.E2E_GPU === '1' && /swiftshader|llvmpipe|no webgl/i.test(renderer)) throw new Error(`E2E_GPU=1 asked for a real GPU and the renderer is ${renderer}`);
           if (!(await page.eval<boolean>('!!(window.__painted && window.__painted.stream)'))) throw new Error('this build has no painted land: it was built with the pixel ground');

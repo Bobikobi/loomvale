@@ -9,7 +9,7 @@ const one = { name: 'noon', at: [18, 3], hour: '13:00' };
 
 describe('the list of scenes', () => {
   it('fills in a clear, still day', () => {
-    expect(readStills([one])).toEqual([{ ...one, sky: 'clear', cloud: 0, light: 'none', fire: undefined, hearths: [], camp: [], hold: [], moving: false }]);
+    expect(readStills([one])).toEqual([{ ...one, sky: 'clear', cloud: 0, light: 'none', fire: undefined, hearths: [], camp: [], restored: [], race: 'human', switches: [], hold: [], moving: false }]);
   });
   it.each([
     ['no list', {}, /array/],
@@ -22,6 +22,9 @@ describe('the list of scenes', () => {
     ['a sky the game has not', [{ ...one, sky: 'snow' }], /sky/],
     ['a misspelt field', [{ ...one, lihgt: 'torch' }], /lihgt/],
     ['a camp piece with no owner', [{ ...one, camp: ['campfire'] }], /camp/],
+    ['a word the tool sets itself', [{ ...one, switches: ['sky=rain'] }], /not a trial's switch/],
+    ['a switch that smuggles a second word', [{ ...one, switches: ['racefx=2&hold=fog'] }], /switches/],
+    ['a race nobody is', [{ ...one, race: 'dwarf' }], /race/],
     ['a fire of the map with no owner', [{ ...one, hearths: ['town-fire'] }], /hearths/],
     ['a lever with a query in it', [{ ...one, hold: ['a&b'] }], /levers/],
   ])('refuses %s', (_, list, why) => {
@@ -64,13 +67,15 @@ describe('a light that holds', () => {
 
 describe('what a page shows', () => {
   const scene = readStills([{ ...one, sky: 'rain', light: 'lantern' }])[0]!;
-  const facts = { minute: 780, lit: 779, night: 0, rain: 1, light: true, pools: ['lamp'], camp: [], overcast: true, cloud: 0, fires: ['own'], at: [18, 3] as [number, number], zoom: 4 };
+  const facts = { minute: 780, lit: 779, night: 0, rain: 1, light: true, pools: ['lamp'], camp: [], restored: [], race: 'core/human', overcast: true, cloud: 0, fires: ['own'], at: [18, 3] as [number, number], zoom: 4 };
   it('is the scene, or the reason it is not', () => {
     expect(notTaken(scene, facts)).toBeUndefined();
     expect(notTaken(scene, { ...facts, lit: 700 })).toMatch(/light minute/);
     expect(notTaken(scene, { ...facts, rain: 0.4 })).toMatch(/rain/);
     expect(notTaken(scene, { ...facts, light: false })).toMatch(/does not burn/);
     expect(notTaken(scene, { ...facts, at: [17, 3] })).toMatch(/17,3/);
+    expect(notTaken(scene, { ...facts, restored: ['core/arch-way'] })).toMatch(/restored is core\/arch-way/);
+    expect(notTaken(scene, { ...facts, race: 'core/elf' })).toBe('she is core/elf');
     expect(notTaken(scene, { ...facts, cloud: 2 })).toMatch(/clouds weigh 2/);
     const fog = readStills([{ ...one, sky: 'fog', light: 'lantern' }])[0]!;
     expect(notTaken(fog, { ...facts, rain: 0 })).toBeUndefined();
