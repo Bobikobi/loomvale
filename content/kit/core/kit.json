@@ -507,7 +507,7 @@
           "bark",
           "wood"
         ],
-        "scale": 0.39,
+        "scale": 0.37,
         "source": {
           "spec": "tools/kit-gen/torch.json",
           "manifest": "tools/kit-gen/torch.manifest.jsonl:1"
