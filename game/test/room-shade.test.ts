@@ -2,11 +2,11 @@ import type Phaser from 'phaser';
 import { describe, expect, test } from 'vitest';
 
 import { DESK, LAMP } from '../src/room-home';
-import { GLOW_DEPTH, SHADE_DEPTH, SHADE_FAR, STOVE_LIGHT, roomShade, shadeAt } from '../src/room-shade';
+import { GLOW_DEPTH, SHADE_DEPTH, SHADE_FAR, STOVE_LIGHT, glowCrop, nightBox, roomShade, shadeAt } from '../src/room-shade';
 
 const lamp = { x: LAMP.x, y: LAMP.flame, heart: LAMP.heart, reach: LAMP.reach };
-/** the room and its outer wall (scenes/room.ts: 7 x 9 tiles of 16, a wall of 4) */
-const BOX = { x: -4, y: -4, w: 120, h: 152 };
+/** the room up to its beams' outer edge (scenes/room.ts: 7 x 9 tiles of 16, a wall of 4 whose last unit is ink) */
+const BOX = nightBox(112, 144, 4);
 /** the drawn boards' own colour, and its lightness */
 const lightness = ([r, g, b]: readonly number[]) => 0.299 * 158 * r! + 0.587 * 107 * g! + 0.114 * 60 * b!;
 const noon = lightness([1, 1, 1]);
@@ -38,6 +38,17 @@ describe('a room at night', () => {
     expect(GLOW_DEPTH).toBeLessThan(5001);
   });
 
+  test('outside the beams the night changes nothing: the shade and the lamp both end at their outer edge', () => {
+    expect(BOX).toEqual({ x: -3, y: -3, w: 118, h: 150 });
+    const span = 72;
+    const part = glowCrop(lamp, span, 144, BOX);
+    // back to room units: the lamp hangs high, so its light is cut at the top beam and whole on the other sides
+    expect(lamp.y - span / 2 + part.y / 2).toBeCloseTo(-3, 6);
+    expect([part.x, part.w]).toEqual([0, 144]);
+    expect(part.y + part.h).toBeCloseTo(144, 6);
+    expect(glowCrop(STOVE_LIGHT, 40, 80, BOX)).toEqual({ x: 0, y: 0, w: 80, h: 80 });
+  });
+
   test('ten visits make one picture a room, the size of the room and not of the screen', () => {
     const made: [string, number, number][] = [];
     let puts = 0;
@@ -53,7 +64,7 @@ describe('a room at night', () => {
       expect(roomShade(scene, 'room-shade:food', STOVE_LIGHT, BOX)).toBe('room-shade:food');
       expect(roomShade(scene, 'room-shade:home', lamp, BOX)).toBe('room-shade:home');
     }
-    expect(made).toEqual([['room-shade:food', 120, 152], ['room-shade:home', 120, 152]]);
+    expect(made).toEqual([['room-shade:food', 118, 150], ['room-shade:home', 118, 150]]);
     expect(puts).toBe(2);
   });
 });

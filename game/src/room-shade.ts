@@ -34,8 +34,32 @@ export function shadeAt(l: RoomLight, x: number, y: number): [number, number, nu
   return [0, 1, 2].map((c) => SHADE_FAR[c]! + (SHADE_NEAR[c]! - SHADE_FAR[c]!) * near) as [number, number, number];
 }
 
+/** A box in room units. */
+export interface RoomBox {
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+}
+
+/** What the night may touch of a room `w` x `h` with an outer wall `rim` thick: up to the beams' outer edge. The wall's last unit is ink in the page's own colour and stays as it is by day. */
+export function nightBox(w: number, h: number, rim: number): RoomBox {
+  const beam = rim - 1;
+  return { x: -beam, y: -beam, w: w + 2 * beam, h: h + 2 * beam };
+}
+
+/** The part of a glow's square picture (`size` texels, laid `span` units across around x, y) that falls inside the box, in its own texels: no light past the beams. */
+export function glowCrop(at: { x: number; y: number }, span: number, size: number, box: RoomBox): RoomBox {
+  const k = size / span;
+  const left = Math.max(at.x - span / 2, box.x);
+  const top = Math.max(at.y - span / 2, box.y);
+  const right = Math.min(at.x + span / 2, box.x + box.w);
+  const bottom = Math.min(at.y + span / 2, box.y + box.h);
+  return { x: (left - at.x + span / 2) * k, y: (top - at.y + span / 2) * k, w: (right - left) * k, h: (bottom - top) * k };
+}
+
 /** The room's shade at one texel a unit over the box (x, y, w, h), under `key`; made on the first visit, used again on every later one. */
-export function roomShade(scene: Phaser.Scene, key: string, l: RoomLight, box: { x: number; y: number; w: number; h: number }): string | undefined {
+export function roomShade(scene: Phaser.Scene, key: string, l: RoomLight, box: RoomBox): string | undefined {
   if (scene.textures.exists(key)) return key;
   const tex = scene.textures.createCanvas(key, box.w, box.h);
   if (!tex) return undefined;

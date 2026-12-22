@@ -16,7 +16,7 @@ import { app } from '../app';
 import { sound } from '../audio';
 import { uiOriginals } from '../cast-scale-ui';
 import { FOOD_PROPS, HOME_PROPS, NATIVE, keeperScale, nativeEntries } from '../room-native';
-import { GLOW_DEPTH, type RoomLight, SHADE_DEPTH, STOVE_LIGHT, roomShade } from '../room-shade';
+import { GLOW_DEPTH, type RoomLight, SHADE_DEPTH, STOVE_LIGHT, glowCrop, nightBox, roomShade } from '../room-shade';
 import { roomCentreY, roomZoom } from '../room-view';
 import { DESK, HOME_BACK_ROWS, type HomeFace, LAMP, WALL_PIECE, homeFaces } from '../room-home';
 import { RICH, T } from '../config';
@@ -43,6 +43,8 @@ export const DOOR = 3;
 export const COUNTER_ROW = 4;
 /** The rim of the outer wall around the room, in world units. */
 const RIM = 4;
+/** The room up to its beams' outer edge: the night's shade and the lamp's light end there. */
+const NIGHT = nightBox(COLS * T, ROWS * T, RIM);
 /** The stove's glow, in world units across. */
 const GLOW_SPAN = 40;
 /** By day it lies on the stove, behind the keeper; at night it follows the shade. */
@@ -290,6 +292,10 @@ export class RoomScene extends Phaser.Scene {
       // a room goes dark only around a light it has
       if (this.lamp) this.darken('home', { x: LAMP.x, y: LAMP.flame, heart: LAMP.heart, reach: LAMP.reach });
       if (soft) this.lampGlow = this.add.image(LAMP.x, LAMP.flame, soft).setBlendMode(Phaser.BlendModes.ADD).setDepth(GLOW_DEPTH).setDisplaySize(LAMP_SPAN, LAMP_SPAN).setVisible(false);
+      if (this.lampGlow) {
+        const part = glowCrop({ x: LAMP.x, y: LAMP.flame }, LAMP_SPAN, this.lampGlow.width, NIGHT);
+        this.lampGlow.setCrop(part.x, part.y, part.w, part.h);
+      }
     }
     if (RICH.motion && this.textures.exists('fx-mote')) {
       this.motes = this.add
@@ -397,7 +403,7 @@ export class RoomScene extends Phaser.Scene {
 
   /** The night's shade over the room and its outer wall, unseen until dusk (`daylight`). */
   private darken(look: string, light: RoomLight): void {
-    const box = { x: -RIM, y: -RIM, w: COLS * T + 2 * RIM, h: ROWS * T + 2 * RIM };
+    const box = NIGHT;
     const key = roomShade(this, `room-shade:${look}`, light, box);
     if (key) this.shade = this.add.image(box.x, box.y, key).setOrigin(0).setDepth(SHADE_DEPTH).setBlendMode(Phaser.BlendModes.MULTIPLY).setVisible(false);
   }
