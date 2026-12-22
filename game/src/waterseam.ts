@@ -22,6 +22,8 @@ export const SEAM = {
   near: 6,
   /** the dark water must differ from the light water's hue by this many degrees: a dark tone of the same hue is the body's depth (a stream's, a shadow's), not a second painting */
   hue: 12,
+  /** the second tone is a body of water of its own, at least this many art pixels: the shade under a river stone is dark and of another hue too (76 at most in the valley, its lake's deep 12,242), and a band from it tinted the stones */
+  body: 600,
   /** the band's width in art pixels: the light water is fully the dark tone at the cut and untouched this far from it */
   band: 64,
   /** the box radius (art px) the cut's distance field is smoothed over, so the band's lines are round and not the cut's saw */
@@ -145,6 +147,10 @@ export function seamPixels(plate: Uint8ClampedArray, sw: number, sh: number, art
     if (!isDark[i]) continue;
     if (!apart(hue[i]!)) isDark[i] = 0;
   }
+  const bodies = labelComponents(isDark, w, h);
+  const area = new Uint32Array(bodies.count + 1);
+  for (let i = 0; i < n; i++) if (isDark[i]) area[bodies.label[i]!]!++;
+  for (let i = 0; i < n; i++) if (isDark[i] && area[bodies.label[i]!]! < SEAM.body) isDark[i] = 0;
   if (!isDark.some((v) => v === 1)) return { rgba, seam: 0, fixed };
   const toLight = distanceTo(isLight, w, h);
   const edge = new Uint8Array(n);

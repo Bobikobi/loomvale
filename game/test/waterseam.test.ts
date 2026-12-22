@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { describe, expect, test } from 'vitest';
 
 import { addMissedWater, fadeTone, growToShore, MISSED, SEAM, SHALLOWS, seamPixels, toneAtScene, TONE_SHORE } from '../src/waterseam.js';
@@ -184,5 +185,34 @@ describe('the painted shallows between the bed and the shore', () => {
     expect(px(120 - TONE_SHORE.from)).toBe(255);
     expect(px(120 - TONE_SHORE.to)).toBe(80);
     for (let x = 60; x < 119; x++) expect(px(x + 1) - px(x)).toBeLessThanOrEqual(8); // no step a player can see
+  });
+});
+
+describe('the seam band held to the lake', () => {
+  // the ground of the valley's upper river with its stones, a gap of land wider than the band under it, then a lake painted in two tones
+  const river = JSON.parse(readFileSync(new URL('fixtures/valley-upper-river.json', import.meta.url), 'utf8')) as { w: number; h: number; rgb: string; bed: string };
+  const gap = SEAM.band + 20;
+  const lake = river.h + gap;
+  const h = lake + 80;
+  const rgb = Buffer.from(river.rgb, 'base64');
+  const bits = Buffer.from(river.bed, 'base64');
+  const plate = plateOf(river.w, h, lake + 40, BLUE, TEAL);
+  const bed = new Uint8Array(river.w * h).fill(1, river.w * lake);
+  for (let i = 0; i < river.w * river.h; i++) {
+    plate.set(rgb.subarray(i * 3, i * 3 + 3), i * 4);
+    bed[i] = (bits[i >> 3]! >> (i & 7)) & 1;
+  }
+
+  test('the shade under the river stones is no second tone: nothing is toned there, and the lake keeps its band', () => {
+    const r = seamPixels(plate, river.w, h, 1, bed, river.w, h);
+    expect(r.rgba.subarray(0, river.w * river.h * 4).every((v) => v === 255)).toBe(true);
+    expect(r.rgba[((lake + 38) * river.w + 30) * 4]).toBeLessThan(0.75 * 255);
+  });
+
+  test('a dark body smaller than a second painting makes no band', () => {
+    const p = plateOf(W, H, H, BLUE, TEAL);
+    for (let y = 100; y < 120; y++) for (let x = 10; x < 30; x++) p.set(TEAL, (y * W + x) * 4);
+    expect(20 * 20).toBeLessThan(SEAM.body);
+    expect(seamPixels(p, W, H, 1, water, W, H).seam).toBe(0);
   });
 });

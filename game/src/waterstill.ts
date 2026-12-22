@@ -440,12 +440,12 @@ export function sheetAlphaOf(scene: Pick<StillScene, 'objects' | 'sheet'>, sheet
   };
 }
 
-export function stillFieldOf(scene: StillScene, bedRgba: Uint8ClampedArray, alphaOf: PieceAlpha, art: number, plate?: Uint8ClampedArray): WaterField {
+export function stillFieldOf(scene: StillScene, bedRgba: Uint8ClampedArray, alphaOf: PieceAlpha, art: number, plate?: Uint8ClampedArray, shore = true): WaterField {
   const mask = new Uint8Array(scene.width * scene.height);
   for (let i = 0; i < mask.length; i++) mask[i] = bedRgba[i * 4 + 1]! >= 128 ? 1 : 0;
   if (plate) {
     addMissedWater(mask, plate, scene.width, scene.height); // a flat patch of painted water the bed left out (waterseam.ts)
-    growToShore(mask, plate, scene.width, scene.height); // and the shallows up to the painted shore
+    if (shore) growToShore(mask, plate, scene.width, scene.height); // and the shallows up to the painted shore
   }
   fillEdge(mask, scene.width, scene.height, BED_EDGE);
   const things: Footprint[] = [];
@@ -484,7 +484,9 @@ export function stillBake(scene: StillScene, bedRgba: Uint8ClampedArray, alphaOf
   const baseRgba = baseLumaPixels(plate, scene.width, scene.height, art, field.w, field.h);
   const rampRgba = rampPixels(field, scene.water?.slope ?? 1);
   // the seam band (waterseam.ts): the multiplier is white where no two painted tones meet on a hard cut, so a land without one draws as before
-  const toned = seamPixels(plate, scene.width, scene.height, art, field.water, field.w, field.h);
+  // looked for in the bed's own water: against the pale shallows of the painted shore the whole bank reads as a cut
+  const own = stillFieldOf(scene, bedRgba, alphaOf, art, plate, false).water;
+  const toned = seamPixels(plate, scene.width, scene.height, art, own, field.w, field.h);
   const tone = toned.seam ? toneAtScene(toned.rgba, toned.fixed, field.w, plate, scene.width, scene.height, art, STILL.grid) : undefined;
   if (tone) fadeTone(tone, field.water, field.w, art, scene.width, scene.height);
   return { field, any, fieldRgba, baseRgba, rampRgba, seam: toned.seam, tone };
