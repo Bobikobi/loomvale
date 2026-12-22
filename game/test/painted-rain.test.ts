@@ -61,7 +61,9 @@ function scene() {
   const made: string[] = [];
   const images: ReturnType<typeof image>[] = [];
   const baked = new Set<string>();
-  const canvas = { getContext: () => ({ set fillStyle(_: string) {}, fillRect: () => undefined }), refresh: () => undefined, setFilter: () => undefined, add: () => undefined };
+  // a drawing context that takes every call and answers a gradient with its stop call
+  const ctx: Record<string, unknown> = new Proxy({}, { get: (_t, k) => (k === 'createRadialGradient' ? () => ({ addColorStop: () => undefined }) : () => undefined), set: () => true });
+  const canvas = { getContext: () => ctx, refresh: () => undefined, setFilter: () => undefined, add: () => undefined };
   const s = {
     cameras: { main: { zoom: 12 } },
     textures: {
@@ -218,7 +220,7 @@ describe('the mends of the 1:1 read (19.12)', () => {
     expect(marksTop(lit.images)).toBeGreaterThan(marksTop(night.images));
   });
 
-  test('a stone mark is a pale flick and then a dark damp spot, never a ring: the frames the stone shows are of those two kinds', () => {
+  test('a stone mark is a pale spray and then a dark damp spot, never a ring: the frames the stone shows are of those two kinds', () => {
     const { s, images } = scene();
     const rain = new PaintedRain(s as never, kindAt, () => false);
     const seen = new Set<number>();
@@ -227,8 +229,8 @@ describe('the mends of the 1:1 read (19.12)', () => {
       rain.step({ time: t, view: VIEW, rain: 1, windX: 0.97, darkness: 0, lights: [] });
       for (const i of images) if (i.key === MARKS_KEY && i.visible && i.x < 80) seen.add(i.frame);
     }
-    const crown = [...seen].filter((f) => MARK_FRAMES[f]!.px.some((p) => p.rgb === 0xc4ecf8));
-    const spot = [...seen].filter((f) => MARK_FRAMES[f]!.px.every((p) => p.rgb === 0x1b1a2e));
+    const crown = [...seen].filter((f) => MARK_FRAMES[f]!.shape.t === 'spray');
+    const spot = [...seen].filter((f) => MARK_FRAMES[f]!.shape.t === 'damp');
     expect(crown.length).toBeGreaterThan(0);
     expect(spot.length).toBeGreaterThan(0);
     expect(crown.length + spot.length).toBe(seen.size);

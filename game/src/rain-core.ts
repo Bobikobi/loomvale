@@ -53,8 +53,8 @@ export const RAIN_LOOK = {
   widthMin: 0.35,
   widthMax: 0.5,
   /** the streak's opacity (a share of the texture's own) for the smallest and the largest drop, and the far edge's share of the near's */
-  alphaMin: 0.35,
-  alphaMax: 0.6,
+  alphaMin: 0.45,
+  alphaMax: 0.62,
   farAlpha: 0.8,
 } as const;
 

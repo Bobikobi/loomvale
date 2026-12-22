@@ -8,7 +8,7 @@ import { ambientOf } from './ambient';
 import { RICH } from './config';
 import { NIGHT_LAYERS, RAMPS } from './light';
 import { DROPS_MAX, dropInto, newDropNow, ownLean, RainField, type KindAt } from './rain-core';
-import { MARK_FRAMES, markFade, markFrame } from './painted-rain-marks';
+import { GROUND_SQUASH, MARK_FRAMES, MARK_HALF, MARK_INK, markAlpha, markFrame, markScale, type MarkShape } from './painted-rain-marks';
 import { RAIN_HEAD, RAIN_TAIL } from './rain';
 import { poolGroundLevel } from './light';
 import { seeded } from './flicker';
@@ -67,26 +67,77 @@ function bakeStreak(scene: Phaser.Scene): void {
   tex.setFilter(Phaser.Textures.FilterMode.LINEAR);
 }
 
-/** The marks side by side in one sheet, a frame each in the order of `MARK_FRAMES` (painted-rain-marks.ts), one art px a texel, each centred in its cell. */
+/** texels an art px in the marks' sheet: the screen's pixel at the reference view (3 screen px an art px), so a mark is drawn at the screen's resolution and never stepped to the art grid */
+export const MARK_TEXELS = 3;
+const MARK_COLS = 8;
+const CELL_W = 2 * MARK_HALF * MARK_TEXELS;
+const CELL_H = Math.ceil(2 * MARK_HALF * GROUND_SQUASH * MARK_TEXELS) + 4;
+const css = (rgb: number, a: number): string => `rgba(${channel(rgb, 16)}, ${channel(rgb, 8)}, ${channel(rgb, 0)}, ${a})`;
+
+/** a soft round speck (a radial fall from `a` at the middle to 0 at the edge) of half-width `rx` texels, squashed to the ground's ellipse when `flat` */
+function speck(g: CanvasRenderingContext2D, x: number, y: number, rx: number, rgb: number, a: number, flat = GROUND_SQUASH): void {
+  g.save();
+  g.translate(x, y);
+  g.scale(1, flat);
+  const grad = g.createRadialGradient(0, 0, 0, 0, 0, rx);
+  grad.addColorStop(0, css(rgb, a));
+  grad.addColorStop(0.5, css(rgb, a * 0.55));
+  grad.addColorStop(1, css(rgb, 0));
+  g.fillStyle = grad;
+  g.beginPath();
+  g.arc(0, 0, rx, 0, Math.PI * 2);
+  g.fill();
+  g.restore();
+}
+
+/** one ring of half-width `r` art px on the ground's ellipse: a soft wide stroke under a fine bright one, so its edge is a gradient and not a step */
+function ringAt(g: CanvasRenderingContext2D, cx: number, cy: number, r: number, a: number): void {
+  const rx = r * MARK_TEXELS;
+  for (const [w, k] of [[MARK_TEXELS * 1.5, 0.3], [MARK_TEXELS * 0.75, 1]] as const) {
+    g.strokeStyle = css(MARK_INK.ring, a * k);
+    g.lineWidth = w;
+    g.beginPath();
+    g.ellipse(cx, cy, rx, rx * GROUND_SQUASH, 0, 0, Math.PI * 2);
+    g.stroke();
+  }
+}
+
+/** One frame of the marks' sheet drawn at the cell's middle. */
+export function drawMark(g: CanvasRenderingContext2D, shape: MarkShape, cx: number, cy: number): void {
+  const T = MARK_TEXELS;
+  if (shape.t === 'ring') {
+    ringAt(g, cx, cy, shape.r, 0.6);
+    if (shape.inner > 0) ringAt(g, cx, cy, shape.inner, 0.38);
+  } else if (shape.t === 'spray') {
+    // droplets at uneven angles and reach about the landing point, each its own size: no ring of equal dots
+    const rnd = seeded(shape.seed);
+    const turn = rnd() * Math.PI * 2;
+    for (let j = 0; j < shape.n; j++) {
+      const t = turn + ((j + (rnd() - 0.5) * 0.7) / shape.n) * Math.PI * 2;
+      const reach = shape.r * (0.55 + 0.45 * rnd()) * T;
+      speck(g, cx + reach * Math.cos(t), cy + reach * Math.sin(t) * GROUND_SQUASH, T * (0.38 + 0.3 * rnd()), MARK_INK.pale, 0.85, 1);
+    }
+    speck(g, cx, cy, T * 0.9, MARK_INK.pale, 0.35);
+  } else if (shape.t === 'damp') {
+    speck(g, cx, cy, shape.r * T, MARK_INK.dark, 0.34);
+  } else {
+    // the leaf's flick: one to three pale specks side by side
+    for (let j = 0; j < shape.n; j++) speck(g, cx + (j - (shape.n - 1) / 2) * T * 1.5, cy - (j % 2) * T * 0.4, T * 0.55, MARK_INK.ring, 0.8, 1);
+  }
+}
+
+/** The marks side by side in a grid, a frame each in the order of `MARK_FRAMES` (painted-rain-marks.ts), each centred in its cell, drawn smooth and filtered linear. */
 function bakeMarks(scene: Phaser.Scene): void {
   if (scene.textures.exists(MARKS_KEY)) return;
   const cells = MARK_FRAMES;
-  const cw = Math.max(...cells.map((c) => c.w));
-  const ch = Math.max(...cells.map((c) => c.h));
-  const tex = scene.textures.createCanvas(MARKS_KEY, cw * cells.length, ch);
+  const rows = Math.ceil(cells.length / MARK_COLS);
+  const tex = scene.textures.createCanvas(MARKS_KEY, CELL_W * MARK_COLS, CELL_H * rows);
   if (!tex) return;
   const g = tex.getContext();
-  cells.forEach((cell, i) => {
-    const ox = (cw - cell.w) / 2;
-    const oy = (ch - cell.h) / 2;
-    for (const p of cell.px) {
-      g.fillStyle = `rgba(${channel(p.rgb, 16)}, ${channel(p.rgb, 8)}, ${channel(p.rgb, 0)}, ${p.a})`;
-      g.fillRect(i * cw + ox + p.x, oy + p.y, 1, 1);
-    }
-  });
+  cells.forEach((cell, i) => drawMark(g, cell.shape, (i % MARK_COLS) * CELL_W + CELL_W / 2, Math.floor(i / MARK_COLS) * CELL_H + CELL_H / 2));
   tex.refresh();
-  for (let i = 0; i < cells.length; i++) tex.add(i, 0, i * cw, 0, cw, ch);
-  tex.setFilter(Phaser.Textures.FilterMode.NEAREST);
+  for (let i = 0; i < cells.length; i++) tex.add(i, 0, (i % MARK_COLS) * CELL_W, Math.floor(i / MARK_COLS) * CELL_H, CELL_W, CELL_H);
+  tex.setFilter(Phaser.Textures.FilterMode.LINEAR);
 }
 
 /** A light of the night's pool as the pool laid it last frame: where (world px), how far (art px) and how hard (a share of the night's depth). */
@@ -227,16 +278,18 @@ export class PaintedRain {
         img?.setVisible(false);
         continue;
       }
-      img ??= this.marks[i] = this.scene.add.image(0, 0, MARKS_KEY, 0).setDepth(MARK_DEPTH).setScale(1 / ART);
+      img ??= this.marks[i] = this.scene.add.image(0, 0, MARKS_KEY, 0).setDepth(MARK_DEPTH);
+      img.vertexRoundMode = 'off';
       let lit = 0;
       if (night > 0) for (let k = 0; k < lights.length; k++) lit = Math.max(lit, litBy(lights[k]!, m.x, m.y));
       img
         .setFrame(markFrame(m.kind, m.size, m.variant, u))
         .setFlipX(m.flip)
-        // a mark is a thing drawn in art px, set on the art grid; every frame is odd, so its middle pixel is the one the landing point's art pixel names
-        .setPosition(Math.round(m.x * ART) / ART + 0.5 / ART, Math.round(m.y * ART) / ART + 0.5 / ART)
+        // a medium, drawn at the screen's pixels: the landing point itself (no rounding to the art grid) and a scale that follows the age smoothly
+        .setPosition(m.x, m.y)
+        .setScale(markScale(m.kind, m.size, u) / (ART * MARK_TEXELS))
         // the streaks' night factor and the pool's light, so a splash is not the brightest thing on a dark square
-        .setAlpha(markFade(u) * (dim + (1 - dim) * lit))
+        .setAlpha(markAlpha(m.kind, u) * (dim + (1 - dim) * lit))
         .setVisible(true);
     }
   }
