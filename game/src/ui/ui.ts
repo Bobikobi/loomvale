@@ -151,6 +151,8 @@ export class UI {
   private morning: { day: DayLog & { n: number }; dawn: GameEvent } | undefined;
   private morningOpen = false;
   private stoneOpen = false;
+  /** the phone is held upright and its card is up: the game waits under it */
+  private turned = false;
   /** the night (its end tick) whose lantern warning was shown, so it opens once per night */
   private warnedNight: number | undefined;
   /** the burns (fire and lit tick) whose running-low warning was shown, so it opens once per burn */
@@ -185,7 +187,7 @@ export class UI {
     );
     this.loadingEl = h('div', { class: 'loading' }, h('div', { class: 'loading-title' }, 'Loading the valley'), h('div', { class: 'loading-bar' }, h('i')));
     root.append(h('div', { class: 'top' }, this.hud, this.levelUpNotice, this.tracker, this.toasts), this.promptEl, this.seaEl, this.loadingEl);
-    mountTouch(root);
+    mountTouch(root, (on) => this.holdForTurn(on));
     window.addEventListener('resize', () => this.clearTouchControls());
     // the keyboard's Escape closes an open pocket chart as it closes any panel; caught first so it is not also B (the throw)
     window.addEventListener(
@@ -245,6 +247,14 @@ export class UI {
     this.renderHud();
     // toasts held by a box go up once it closes, unless the next box of the same beat opens at once
     this.runBandSoon();
+  }
+
+  /** The card that asks for the phone's side went up or came down: it says the valley waits, so the clock does. */
+  private holdForTurn(on: boolean): void {
+    if (this.turned === on) return;
+    this.turned = on;
+    if (on) app.session?.pause();
+    else app.session?.resume();
   }
 
   closeAll(): void {
@@ -333,6 +343,7 @@ export class UI {
     app.session = session;
     // a window opened while the start waited for the world (the waking box) holds this game's clock from its first frame
     for (let i = 0; i < this.layers.length; i++) session.pause();
+    if (this.turned) session.pause();
     this.levelUpProfession = undefined;
     // a new session is a new walk: the night's warning and its lantern come again (the world's bind clears its lantern)
     this.warnedNight = undefined;
