@@ -281,6 +281,8 @@ interface WorldShape extends Phaser.Scene {
   people?: readonly (Phaser.GameObjects.Image | Phaser.GameObjects.Sprite)[];
   /** true from a fall's first frame to the wake in town: the fall crops the figure itself (world.ts fallDown). Typed from the scene's own private field, so a rename there fails the type check here. */
   falling?: WorldScene['falling'];
+  /** the race effects' trial strength (race-fx.ts): on, the old oval is not drawn */
+  raceFx?: WorldScene['raceFx'];
   veil?: Phaser.GameObjects.Container;
   /** the hour's dark, 0 by day to 1 (world.ts) */
   readonly darkness: number;
@@ -5544,7 +5546,8 @@ export class PaintedMount {
     const race = this.raceOverride || this.session?.state?.player?.race || 'core/elf';
     const spec = (haloData.races as Record<string, { colour: number[]; day: number; dim: number; night: number; window: number; blend: string } | null>)[race];
     const l = this.lit;
-    if (!spec || !l) {
+    // the race effects' trial (race-fx.ts) stands in its place
+    if (!spec || !l || w.raceFx) {
       this.halo?.setVisible(false);
       return;
     }

@@ -1,0 +1,107 @@
+import { describe, expect, test } from 'vitest';
+
+import { ELF_LIGHT, SMOKE, SMOKE_RULES, SmokeFlight, birthPoints, puffFade, raceFxOf, smokeHour } from '../src/race-fx';
+import { FLAME_LEVELS, PAINTED_LIGHTS, lightDepth, lightNow } from '../src/light';
+
+/** Two bones with a gap between them, 16 x 32. */
+const W = 16;
+const H = 32;
+const body = Uint8Array.from({ length: W * H }, (_, k) => {
+  const x = k % W;
+  return (x >= 3 && x <= 5) || (x >= 10 && x <= 12) ? 255 : 0;
+});
+const FRAME = 1000 / 60;
+/** world px a frame at the approved pace, 364 ms a tile of 16 world px */
+const PACE = (16 * FRAME) / 364;
+
+describe('the trial is off unless it is asked for', () => {
+  test('two strengths by the query, nothing else', () => {
+    expect([raceFxOf(''), raceFxOf('?racefx=1'), raceFxOf('?debug&racefx=2'), raceFxOf('?racefx=3')]).toEqual([0, 1, 2, 0]);
+    expect(ELF_LIGHT[0]).toBe(0);
+    expect(SMOKE[0].puffs).toBe(0);
+  });
+});
+
+describe('the elf light', () => {
+  test('is steady: its radius and strength are the same at every flame level', () => {
+    for (let l = -FLAME_LEVELS; l <= FLAME_LEVELS; l++) expect(lightNow(PAINTED_LIGHTS.elf, l)).toEqual(lightNow(PAINTED_LIGHTS.elf, 0));
+  });
+  test('is nothing by day and its own share at night', () => {
+    expect(lightDepth({ kind: 'elf', held: true, share: ELF_LIGHT[1] }, 0)).toBe(0);
+    expect(lightDepth({ kind: 'elf', held: true, share: ELF_LIGHT[1] }, 1)).toBeCloseTo(ELF_LIGHT[1], 9);
+  });
+});
+
+describe('the skeleton smoke', () => {
+  const points = birthPoints(body, W, H);
+
+  test('is born on the body, at its edges and so in the gap between the bones', () => {
+    expect(points.xs.length).toBeGreaterThan(0);
+    for (let i = 0; i < points.xs.length; i++) expect(body[points.ys[i]! * W + points.xs[i]!]).toBe(255);
+    expect([...points.xs]).toEqual(expect.arrayContaining([5, 10]));
+    expect([...points.xs]).not.toContain(4 + 7);
+  });
+
+  for (const flip of [false, true]) {
+    test(`starts inside the outline in every frame of a walk${flip ? ', mirrored' : ''}`, () => {
+      const f = new SmokeFlight(SMOKE[2].puffs);
+      const s = 0.25;
+      for (let k = 0; k < 600; k++) {
+        f.step(k * FRAME, k * PACE, 0, points, 8, 32, flip ? -s : s, s, 4);
+        for (let i = 0; i < f.puffs; i++) {
+          const px = Math.floor(f.bornX[i]! / (flip ? -s : s) + 8);
+          const py = Math.floor(f.bornY[i]! / s + 32);
+          expect(body[py * W + px]).toBe(255);
+        }
+      }
+    });
+  }
+
+  test('trails the body by 2 to 6 frames on a walk, and not at all at rest', () => {
+    const centre = (pace: number): number => {
+      const f = new SmokeFlight(SMOKE[1].puffs);
+      let sum = 0;
+      let n = 0;
+      for (let k = 0; k < 1200; k++) {
+        f.step(k * FRAME, k * pace, 0, points, 8, 32, 0.25, 0.25, 4);
+        if (k < 120) continue;
+        let w = 0;
+        let x = 0;
+        for (let i = 0; i < f.puffs; i++) {
+          const a = puffFade(f.age[i]!);
+          w += a;
+          x += a * (f.x[i]! - f.bornX[i]!);
+        }
+        sum += x / w;
+        n++;
+      }
+      return sum / n;
+    };
+    const lag = (centre(0) - centre(PACE)) / PACE;
+    expect(lag).toBeGreaterThanOrEqual(2);
+    expect(lag).toBeLessThanOrEqual(6);
+    expect(Math.abs(centre(0))).toBeLessThan(0.05);
+  });
+
+  test('covers the whole body: each third of its rows gives puffs', () => {
+    const f = new SmokeFlight(SMOKE[1].puffs);
+    f.step(0, 0, 0, points, 8, 32, 0.25, 0.25, 4);
+    const rows = [0, 0, 0];
+    for (const y of f.bornY) rows[Math.min(2, Math.floor(((y / 0.25 + 32) / H) * 3))]!++;
+    for (const n of rows) expect(n).toBeGreaterThanOrEqual(SMOKE[1].puffs / 6);
+  });
+
+  test('starts over after a jump, and leaves no trail across the land', () => {
+    const f = new SmokeFlight(24);
+    f.step(0, 0, 0, points, 8, 32, 0.25, 0.25, 4);
+    f.step(FRAME, SMOKE_RULES.jump * 4, 0, points, 8, 32, 0.25, 0.25, 4);
+    for (const x of f.x) expect(Math.abs(x)).toBeLessThan(4);
+  });
+
+  test('is whole at night and a share of it by day', () => {
+    expect(smokeHour(1)).toBe(1);
+    expect(smokeHour(0)).toBe(SMOKE_RULES.day);
+    expect(puffFade(0)).toBe(0);
+    expect(puffFade(1)).toBe(0);
+  });
+});

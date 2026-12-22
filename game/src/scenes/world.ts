@@ -81,6 +81,8 @@ import { shutTiles } from '../painted-wild';
 import { herSuns } from '../her-shadow';
 import { PAINTED_LIGHT_KINDS, type PaintedLightKind, twinLift } from '../light';
 import { BodyTwins } from '../body-twins';
+import { ELF_LIGHT, SMOKE, raceFxOf } from '../race-fx';
+import { RaceSmoke, type SmokeSource } from '../race-smoke';
 import { HOLE, NIGHT_LAYERS, LIGHT_POOL, READ, heldLight, poolAt, houseWindowLights, lampLights, windowLights, type Lamp, SHAFT, bankAt, cloudAt, dappleAt, frameAlpha, frameAt, nightAt, shadeAt, shaftAt, tableOf } from '../light';
 import { LightLayer, litWindow, type Light } from '../light-layer';
 import { frameShown, removed, turnSetting } from '../hold-levers';
@@ -932,6 +934,7 @@ export class WorldScene extends Phaser.Scene {
     });
     const syncTwins = (): void => {
       if (this.built) this.syncTwins();
+      if (this.built) this.syncSmoke();
     };
     this.events.on(Phaser.Scenes.Events.PRE_RENDER, syncTwins);
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => {
@@ -939,6 +942,8 @@ export class WorldScene extends Phaser.Scene {
       this.twins?.clear();
       this.twins = undefined;
       this.twinLifts = undefined;
+      this.smoke?.destroy();
+      this.smoke = undefined;
     });
     this.veil = this.add.container(0, 0, [this.mist, ...this.banks.map((b) => b.img), ...this.fogs, ...this.fogMotes]).setDepth(DEPTH.mist);
     this.bar = this.add.graphics().setDepth(DEPTH.fx);
@@ -5686,6 +5691,21 @@ export class WorldScene extends Phaser.Scene {
     return out;
   }
 
+  /** the race effects' trial strength (`racefx=1|2`), 0 off */
+  readonly raceFx = raceFxOf(window.location.search);
+  private smoke?: RaceSmoke;
+  /** a rig's lever: more bodies that smoke, beside hers */
+  smokers: SmokeSource[] = [];
+
+  /** The skeleton's smoke, laid once the frame's moves and sheets are set (PRE_RENDER), so it is born on the frame that is drawn. */
+  private syncSmoke(): void {
+    if (!SMOKE[this.raceFx].puffs || !app.painted || !this.session) return;
+    const hers = this.session.state.player.race === 'core/skeleton' && !this.falling;
+    if (!hers && !this.smokers.length && !this.smoke) return;
+    const alphas = (this.frameAlpha ??= new FrameAlpha((k) => this.normals?.alphaOf(k)));
+    (this.smoke ??= new RaceSmoke(this, this.raceFx, (f) => alphas.of(f))).update(hers ? [this.player, ...this.smokers] : this.smokers, this.time.now, this.night);
+  }
+
   /** The people's twins, drawn from this frame's lifts once the frame's moves and sheets are set (PRE_RENDER), so none trails its person by a frame. */
   private syncTwins(): void {
     const lifts = this.twinLifts;
@@ -5764,6 +5784,9 @@ export class WorldScene extends Phaser.Scene {
           lights.push({ x: (painted.x0 + d.c + 0.5) * 16, y: (painted.y0 + d.r + 0.5) * 16, kind, seed: 11 + i });
         }
       }
+      // the elf's own white light lies where a light she holds does; two pools keep the brighter of the two, so it shows where no stronger light is
+      const own = ELF_LIGHT[this.raceFx];
+      if (own > 0 && !this.falling && s.state.player.race === 'core/elf') lights.push({ ...heldLight(false, s.facing, ...painted.standingSole(this.player), gr, s.state.player.race), kind: 'elf', seed: 0, share: own });
       // every fire that burns lights the ground and what stands there, the lantern lit or not (a built camp is safe and puts the lantern out); so does every lamp in its hours
       lights.push(...this.fireLights(s));
       lights.push(...lampLights(this.lamps, minuteOfDay(this.b, s.tick), this.cameras.main.worldView));
