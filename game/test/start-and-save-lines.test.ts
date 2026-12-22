@@ -80,8 +80,8 @@ test('a tap goes through the loading strip to the title button under it, and the
   // `#ui > *` turns taps on for every child of the page: only a rule that names #ui too can turn them off again
   const taps = [...css.matchAll(/([^{}]+)\{([^{}]*)\}/g)].filter(([, sel, body]) => sel!.includes('.loading') && body!.includes('pointer-events'));
   expect(taps.map(([, sel, body]) => [sel!.trim(), body!.trim()])).toEqual([
-    ['#ui > .loading.behind:not(.failed)', 'pointer-events: none;'],
     // the waking box's own layer lies over a failed line: it lets the press on Try again through
     ['#ui:has(> .loading.failed) > .dialog-behind', 'pointer-events: none;'],
+    ['#ui > .loading.behind:not(.failed)', 'pointer-events: none;'],
   ]);
 });
