@@ -803,6 +803,8 @@ export class UI {
     const s = app.session;
     const m = this.morning;
     if (!m || !s?.started || this.morningOpen || this.layers.length > 0 || this.titleOpen) return;
+    // a night in a bed passes behind the dark first: the summary opens on the lit room
+    if (app.world?.room?.sleeping) return;
     if (!isSafe(app.bundle, s.state, s.state.player.at)) return;
     this.morning = undefined;
     this.morningOpen = true;

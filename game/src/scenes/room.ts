@@ -23,7 +23,7 @@ import { adopt, densityOf, footOrigin, kitImage, kitSprite, retex } from '../kit
 import { ART_PX, Walker, agrees, facing8For, facingFor, type Facing8 } from '../walking';
 import { DIRS, type Dir } from '../input';
 import type { GameSession } from '../session-surface';
-import { strideFrame } from '../work';
+import { poseFrame, standingFrame, strideFrame } from '../work';
 import { madeLight } from '../made-light';
 import { RING, type RingAt, TargetRings } from '../target-ring';
 import type { WorldScene } from './world';
@@ -98,8 +98,8 @@ export class RoomScene extends Phaser.Scene {
   private home = false;
   /** the room is the cellar under a home: a bed, and the stairs up where the door is */
   private cellar = false;
-  /** the night in the bed is passing: the room is dark and takes no input */
-  private sleeping = false;
+  /** the night in the bed is passing: the room is dark, takes no input, and the day's summary waits for the light (ui.ts, tellMorning) */
+  sleeping = false;
   /** the player came up the stairs, so they start beside them */
   private came: 'door' | 'stairs' = 'door';
   private onLeave: () => void = () => undefined;
@@ -504,9 +504,10 @@ export class RoomScene extends Phaser.Scene {
     if (!frame8.key) return;
     const key = this.sheet(frame8.key);
     const flip = frame8.flip;
-    const frames = this.b.sprites[key]?.frames ?? 1;
+    const info = this.b.sprites[key];
+    const frames = info?.frames ?? 1;
     if (frames === 1) retex(this.player, key);
-    else retex(this.player, key, Math.min(frames - 1, frame ?? (frames >= 3 ? 1 : 0)));
+    else retex(this.player, key, Math.min(frames - 1, frame ?? standingFrame(info, frames >= 3 ? 1 : 0)));
     this.player.setFlipX(flip);
   }
 
@@ -546,10 +547,11 @@ export class RoomScene extends Phaser.Scene {
     }
     if (!this.body.moving && !was && !turned) return;
     this.drawBody();
+    if (!this.body.moving) return this.faceFrame();
+    // a stride sheet's poses are locked to the ground walked, as in the valley (world.ts, walkFrame); an older sheet moves one leg a tile
+    const info = this.b.sprites[this.sheet(this.world.playerFrame(this.facing, 'walk', this.look).key)];
     const walked = this.body.walked / ART_PX;
-    const frames = this.b.sprites[this.sheet(this.world.playerFrame(this.facing, 'walk', this.look).key)]?.frames ?? 1;
-    if (this.body.moving) this.faceFrame(strideFrame(walked % 1, Math.floor(walked), frames));
-    else this.faceFrame();
+    this.faceFrame(info?.stride ? poseFrame(this.body.walked, info.stride.travel_mpx / 1000, info.frames, walkStepMs(this.b, s.state)) : strideFrame(walked % 1, Math.floor(walked), info?.frames ?? 1));
   }
 
   /** The tile in front of the player. */
