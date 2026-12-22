@@ -1,34 +1,48 @@
 /**
- * The thrown torches that burn on the ground (DECISIONS.md, 2026-11-12): each is the torch cut from the held patch
- * (held-torch.ts), laid on its side, with the held torch's own flame sheet at its head. Their light goes where the camp
- * fire's goes: a painted land's pool lights (world.ts fireLights), the light layer's lights on the pixel land. A torch still
- * in the air is not drawn on the ground and gives no light there yet (`landed`).
+ * The thrown torch from the hand to the ground (DECISIONS.md, 2026-11-12): one picture of a torch alone (props/torch), turned by
+ * code, with the held torch's own flame sheet at its head. It burns the whole way: in the throwing hand and in the air
+ * (stones.ts moves the stick, `inAir`) and where it lies. The light goes where the camp fire's goes: a painted land's pool
+ * lights (world.ts fireLights), the light layer's lights on the pixel land.
  */
 import type * as Phaser from 'phaser';
-import { type Bundle, type LyingTorch, type PublicState, lyingTorches } from '@game/kernel';
+import { type LyingTorch, type PublicState, lyingTorches } from '@game/kernel';
 import { T } from '../config';
 import { TORCH_FLAME_FRAMES, TORCH_FLAME_MS, flameSheetOf } from '../held-torch';
 import { baseOf, kitImage, kitSprite } from '../kitart';
 import type { Light, LightLayer } from '../light-layer';
 import type { PoolLight } from '../painted-pool';
-import { PIECES } from '../torch-compose';
 
 const KIT = 'core/base-kit:';
+/** a torch on the ground lies on its side, its head to the right (the flight ends in the same turn, stones.ts) */
+export const LYING_TURN = Math.PI / 2;
+/** from the picture's middle to the middle of the torch's head along the stick, and from there up to the flame's foot, art px */
+const HEAD = 8;
+const SEAT = 2;
 
-/** The torch alone, cut from the race's held patch, turned about its middle; the item's own picture where the patch is not here. */
-export function torchImage(scene: Phaser.Scene, b: Bundle, item: string, race: string): Phaser.GameObjects.Image {
-  const patch = `${KIT}chars/${race}_torch_front`;
-  const piece = PIECES[`${race}_front`];
-  if (!piece || !scene.textures.exists(patch)) return kitImage(scene, 0, 0, b.items[item]!.sprite).setOrigin(0.5);
-  const [x0, y0, x1, y1] = piece.box;
-  const image = kitImage(scene, 0, 0, patch);
-  return image.setCrop(x0, y0, x1! - x0!, y1! - y0!).setOrigin((x0! + x1!) / 2 / image.width, (y0! + y1!) / 2 / image.height);
+/** The torch alone, unlit, upright, held about its middle. */
+export const torchImage = (scene: Phaser.Scene): Phaser.GameObjects.Image => kitImage(scene, 0, 0, `${KIT}props/torch`).setOrigin(0.5);
+
+/** Where the foot of the flame stands for a torch whose middle is at x, y, turned by `turn`: over the head whichever way it points, for a flame always rises. */
+export function flameFoot(x: number, y: number, turn: number, scale: number): { x: number; y: number } {
+  return { x: x + Math.sin(turn) * HEAD * scale, y: y - (Math.cos(turn) * HEAD + SEAT) * scale };
+}
+
+/** A burning torch that is not on the ground: in the throwing hand, or flying. World px. */
+export interface AirTorch {
+  x: number;
+  y: number;
+  turn: number;
+  /** the ground line under it */
+  ground: number;
+  /** 1 while it burns, falling to 0 as it goes under water */
+  share: number;
 }
 
 interface Shown {
-  stick: Phaser.GameObjects.Image;
+  stick?: Phaser.GameObjects.Image;
   flame?: Phaser.GameObjects.Sprite;
   light?: Light;
+  pool: PoolLight;
 }
 
 export class LyingTorches {
@@ -38,51 +52,68 @@ export class LyingTorches {
 
   constructor(
     private readonly scene: Phaser.Scene,
-    private readonly b: Bundle,
     private readonly depth: number,
     private readonly layer: LightLayer | undefined,
     private readonly painted: boolean,
   ) {}
 
-  private place(torch: LyingTorch, race: string): Shown {
-    const x = (torch.at[0] + 0.5) * T;
-    const y = (torch.at[1] + 0.5) * T;
-    const stick = torchImage(this.scene, this.b, torch.item, race).setPosition(x, y).setAngle(90).setDepth(this.depth);
-    // the head points right once it lies: the flame's seat on the upright patch, turned with it
-    const piece = PIECES[`${race}_front`];
-    const across = piece ? (piece.box[1]! + piece.box[3]!) / 2 - piece.flame[1]! : 0;
-    const down = piece ? piece.flame[0]! - (piece.box[0]! + piece.box[2]!) / 2 : 0;
+  /** The flame and the light of a torch, with its stick where nobody else draws it (the ground). */
+  private burn(race: string, seed: number, stick?: Phaser.GameObjects.Image): Shown {
     const sheet = `${KIT}props/${flameSheetOf(race)}`;
-    const flame = this.scene.textures.exists(sheet)
-      ? kitSprite(this.scene, x + across * baseOf(stick), y + down * baseOf(stick), sheet, 0).setOrigin(0.5, 1)
-      : undefined;
-    const at = { kind: 'fire' as const, x: flame?.x ?? x, y: flame?.y ?? y };
+    const flame = this.scene.textures.exists(sheet) ? kitSprite(this.scene, 0, 0, sheet, 0).setOrigin(0.5, 1) : undefined;
+    const at = { kind: 'fire' as const, x: 0, y: 0 };
     const spare = this.spare.pop();
     const light = spare ? Object.assign(spare, at, { on: true }) : this.layer?.add({ ...at, ...(this.painted && { ground: false }) });
-    return { stick, flame, light };
+    return { stick, flame, light, pool: { x: 0, y: 0, kind: 'torch', seed } };
   }
 
-  /** One frame: what burns at `tick` and has landed is drawn, the rest is gone. `flameDepth` is where a fire's flame stands now. */
-  frame(state: PublicState, tick: number, time: number, flameDepth: number, landed: (torch: LyingTorch) => boolean): void {
-    if (state.player.torches === undefined && this.shown.size === 0) return;
-    const burning = lyingTorches(state, tick).filter(landed);
-    const ids = new Set(burning.map((torch) => torch.id));
-    for (const [id, v] of this.shown) if (!ids.has(id)) this.remove(id, v);
+  /** Lays a torch's flame and light at the foot of its flame; `ground` is the line its pool lies on. */
+  private lay(v: Shown, foot: { x: number; y: number }, ground: number, share: number): void {
+    v.flame?.setPosition(foot.x, foot.y).setAlpha(share);
+    if (v.light) Object.assign(v.light, foot);
+    Object.assign(v.pool, { x: foot.x, y: ground, share, high: ground > foot.y ? ground - foot.y : undefined });
+  }
+
+  /** One frame: what burns at `tick` and has landed is drawn on the ground, what `air` tells burns in the hand or in the air, the rest is gone. `flameDepth` is where a fire's flame stands now. */
+  frame(state: PublicState, tick: number, time: number, flameDepth: number, landed: (torch: LyingTorch) => boolean, air: readonly AirTorch[] = []): void {
+    if (state.player.torches === undefined && this.shown.size === 0 && air.length === 0) return;
     const race = state.player.race.split('/').pop()!;
+    const burning = lyingTorches(state, tick);
+    const flying = burning.filter((torch) => !landed(torch));
+    const want = new Set<string>();
     for (const torch of burning) {
-      let v = this.shown.get(torch.id);
-      if (!v) this.shown.set(torch.id, (v = this.place(torch, race)));
-      v.flame?.setFrame(Math.floor((time + torch.lit) / TORCH_FLAME_MS) % TORCH_FLAME_FRAMES).setDepth(flameDepth);
+      if (flying.includes(torch)) continue;
+      want.add(torch.id);
+      if (this.shown.has(torch.id)) continue;
+      const x = (torch.at[0] + 0.5) * T;
+      const y = (torch.at[1] + 0.5) * T;
+      const stick = torchImage(this.scene).setPosition(x, y).setRotation(LYING_TURN).setDepth(this.depth);
+      const v = this.burn(race, seedOf(torch), stick);
+      const foot = flameFoot(x, y, LYING_TURN, baseOf(stick));
+      this.lay(v, foot, foot.y, 1);
+      this.shown.set(torch.id, v);
+    }
+    air.forEach((at, i) => {
+      const id = `air:${i}`;
+      want.add(id);
+      let v = this.shown.get(id);
+      // the flicker of the one it will be on the ground, so its light does not jump as it lands
+      if (!v) this.shown.set(id, (v = this.burn(race, flying[i] ? seedOf(flying[i]!) : 101)));
+      this.lay(v, flameFoot(at.x, at.y, at.turn, T / 64), at.ground, at.share);
+    });
+    for (const [id, v] of this.shown) {
+      if (!want.has(id)) this.remove(id, v);
+      else v.flame?.setFrame(Math.floor(time / TORCH_FLAME_MS + v.pool.seed!) % TORCH_FLAME_FRAMES).setDepth(flameDepth);
     }
   }
 
-  /** Their lights for a painted land's pool: the torch's own row, which follows the night by itself. */
+  /** Their lights for a painted land's pool: the torch's own row, which follows the night by itself. Copies: the pool compares this frame's with the last's. */
   poolLights(): PoolLight[] {
-    return [...this.shown].map(([id, { stick, flame }]) => ({ x: flame?.x ?? stick.x, y: flame?.y ?? stick.y, kind: 'torch', seed: 101 + (Number(id.split('@').pop()) % 97) }));
+    return [...this.shown.values()].map((v) => ({ ...v.pool }));
   }
 
   private remove(id: string, v: Shown): void {
-    v.stick.destroy();
+    v.stick?.destroy();
     v.flame?.destroy();
     if (v.light) {
       v.light.on = false;
@@ -95,3 +126,5 @@ export class LyingTorches {
     for (const [id, v] of this.shown) this.remove(id, v);
   }
 }
+
+const seedOf = (torch: LyingTorch): number => 101 + (torch.lit % 97);

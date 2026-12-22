@@ -7,7 +7,8 @@ import { type Action, type Bundle, type State, type Tile, newState, step } from 
 import { loadPixelBundle } from '../../tools/test/helpers/world';
 import { flameSheetOf } from '../src/held-torch';
 import type { Light, LightLayer } from '../src/light-layer';
-import { LyingTorches } from '../src/scenes/lying-torches';
+import { LYING_TURN, LyingTorches, flameFoot } from '../src/scenes/lying-torches';
+import { stoneMotion } from '../src/stone-art';
 import { torchTargetAt } from '../src/torch-target';
 import { describe as eventText } from '../src/text';
 
@@ -17,7 +18,7 @@ vi.mock('../src/kitart', async (original) => {
   const real = await original<typeof import('../src/kitart')>();
   const piece = (_scene: unknown, x: number, y: number) => {
     const o: Record<string, unknown> = { alive: true, x, y, width: 128, height: 128 };
-    for (const m of ['setOrigin', 'setDepth', 'setAngle', 'setCrop', 'setFrame']) o[m] = () => o;
+    for (const m of ['setOrigin', 'setDepth', 'setRotation', 'setAlpha', 'setFrame']) o[m] = () => o;
     o.setPosition = (px: number, py: number) => Object.assign(o, { x: px, y: py });
     o.destroy = () => { o.alive = false; };
     made.push(o as unknown as Piece);
@@ -102,7 +103,7 @@ describe('the torch on the ground', () => {
     const lights: Light[] = [];
     const light = { add: (l: Light) => { const kept = { ...l, on: true }; lights.push(kept); return kept; } } as unknown as LightLayer;
     const scene = { textures: { exists: () => true } } as never;
-    return { lights, torches: new LyingTorches(scene, b, 1, light, true) };
+    return { lights, torches: new LyingTorches(scene, 1, light, true) };
   }
 
   test('it is drawn and lights exactly while it burns, and its light is used again for the next one', () => {
@@ -130,6 +131,40 @@ describe('the torch on the ground', () => {
     torches.frame(s, s.tick, 0, 5, () => false);
     expect(made).toHaveLength(0);
     expect(torches.poolLights()).toEqual([]);
+  });
+
+  test('in the hand and in the air it burns: one flame at its head, one light on the ground under it, both gone as it lies down', () => {
+    const { lights, torches } = layer();
+    const s = thrown();
+    const air = { x: 40, y: 20, turn: 0, ground: 36, share: 1 };
+    torches.frame(s, s.tick, 0, 5, () => false, [air]);
+    // the stick in the air is the stones' own picture (stones.ts); here only its flame is made
+    expect(made.filter((o) => o.alive)).toEqual([expect.objectContaining({ x: 40, y: 17.5 })]);
+    expect(torches.poolLights()).toEqual([expect.objectContaining({ kind: 'torch', x: 40, y: 36, high: 18.5, share: 1 })]);
+    const seed = torches.poolLights()[0]!.seed;
+    torches.frame(s, s.tick, 0, 5, () => true, []);
+    expect(made.filter((o) => o.alive)).toHaveLength(2);
+    expect(torches.poolLights()).toHaveLength(1);
+    expect(torches.poolLights()[0]!.seed).toBe(seed);
+    expect(lights).toHaveLength(2);
+    expect(lights.filter((l) => l.on)).toHaveLength(1);
+  });
+
+  test('one that sinks fades with its light', () => {
+    const { torches } = layer();
+    const s = holding();
+    torches.frame(s, s.tick, 0, 5, () => true, [{ x: 40, y: 20, turn: 1, ground: 20, share: 0.4 }]);
+    expect(torches.poolLights()[0]).toMatchObject({ share: 0.4 });
+    torches.frame(s, s.tick, 0, 5, () => true, []);
+    expect(torches.poolLights()).toEqual([]);
+  });
+
+  test('its flight ends in the turn it lies in, and the flame stands over the head whichever way it points', () => {
+    const flight = stoneMotion({ size: 'small', from: [2, 2], touch: [6, 2], at: [7, 2], ms: 900, restTurn: LYING_TURN });
+    expect(Math.cos(flight.at(900).spin - LYING_TURN)).toBeCloseTo(1);
+    expect(flameFoot(0, 0, 0, 1)).toEqual({ x: 0, y: -10 });
+    expect(flameFoot(0, 0, LYING_TURN, 1).x).toBeCloseTo(8);
+    expect(flameFoot(0, 0, LYING_TURN, 1).y).toBeCloseTo(-2);
   });
 
   test('every race has a flame sheet in the kit', () => {

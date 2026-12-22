@@ -1,0 +1,26 @@
+{
+  "note": "The torch alone (public #1715, DECISIONS 2026-11-12 and 2026-12-14, 2026-12-15): it leaves the hand, flies and lies on the ground. Until now both showed the held patch, which has the fist and forearm in it. Searched first: the 43 torch drafts are all in a hand or the 16 px loop (22.12), the kit has no torch without a hand. The reference is our own held torch's head with the bit of stick over the fist (content/kit/core/chars/human_torch_front.png). Size: 25 art px long at 64 a tile, as in the hand. No flame in the picture: the kit's flame sheet stands at its head.",
+  "entries": [
+    {
+      "name": "torch",
+      "ref": "tools/kit-gen/bases/torch-head.png",
+      "what": "a short wooden torch, unlit, standing upright by itself",
+      "seen": "the dark burnt head of our own hand torch, a rounded wad bound with cord, on the top of a thin brown stick; the lower stick is cut off because a hand covers it",
+      "confirmed_by": "Look and air lead, seat 4, 2026-12-22 (the torch held in the game today)",
+      "palette": "ramp-added",
+      "width": 32,
+      "height": 32,
+      "anchor": "center",
+      "style": "rich",
+      "ramps": [
+        "bark",
+        "wood"
+      ],
+      "style_refs": [
+        "content/kit/core/items/branch.png"
+      ],
+      "canvas": 1280,
+      "detail": "the whole torch, nothing else: a rounded wad of dark charred cloth at the top, about 7 art pixels wide and 9 tall, bound with two or three turns of cord that catch a little light, and below it one straight thin wooden stick, 4 art pixels wide with its outline, ending in a plain cut end. The torch stands exactly upright in the middle of the picture, straight, about 25 art pixels tall in all. The head is dark brown to near black, the stick a warm mid brown with one lighter edge on the upper left. No flame, no fire, no glow, no smoke, no hand, no fingers, no arm, no ground and no shadow. Few big clear shapes"
+    }
+  ]
+}
