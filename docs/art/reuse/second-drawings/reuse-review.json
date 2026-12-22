@@ -148,7 +148,7 @@
       ],
       "status": "keep",
       "suggestedBy": "agent (lane twins)",
-      "reason": "a different kind of light: an open flame that would stand still in a game whose fires move, or a hanging lamp off the post's axis"
+      "reason": "taken as props/lantern_post_stone_b at core/arch-bowl-east: the owner asked for a stone fire bowl on the hill (DECISIONS 2026-10-23) and the arch posts are named bowls; its flame is one still picture"
     },
     {
       "id": "9c138e9aeffeae3e",
@@ -162,7 +162,7 @@
       ],
       "status": "keep",
       "suggestedBy": "agent (lane twins)",
-      "reason": "a different kind of light: an open flame that would stand still in a game whose fires move, or a hanging lamp off the post's axis"
+      "reason": "taken as props/lantern_post_stone at core/arch-bowl-west: the owner asked for a stone fire bowl on the hill (DECISIONS 2026-10-23) and the arch posts are named bowls; its flame is one still picture"
     },
     {
       "id": "d00b3d1f22e63efb",
@@ -191,6 +191,20 @@
       "status": "keep",
       "suggestedBy": "agent (lane twins)",
       "reason": "a different kind of light: an open flame that would stand still in a game whose fires move, or a hanging lamp off the post's axis"
+    },
+    {
+      "id": "2d648fc52737be53",
+      "source": "drafts store, run-20261028-149477",
+      "provenance": "tools/kit-gen/drafts.jsonl",
+      "family": "valley-lantern-post",
+      "intendedSubject": "lantern_post_stone",
+      "depicts": "a broad worn stone pillar with a carved collar, a low iron bowl with an open fire",
+      "reuse": [
+        "whole piece"
+      ],
+      "status": "keep",
+      "suggestedBy": "agent (lane twins)",
+      "reason": "taken as props/lantern_post_stone_c at core/hill-lantern: the owner asked for a stone fire bowl on the hill (DECISIONS 2026-10-23) and the arch posts are named bowls; its flame is one still picture"
     }
   ]
 }

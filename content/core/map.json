@@ -1193,7 +1193,7 @@
       },
       {
         "id": "core/hill-lantern",
-        "sprite": "core/base-kit:props/lantern_post",
+        "sprite": "core/base-kit:props/lantern_post_stone_c",
         "w": 1,
         "h": 1,
         "solid": true,
@@ -1229,7 +1229,7 @@
         "y": 12
       },
       {
-        "sprite": "core/base-kit:props/lantern_post",
+        "sprite": "core/base-kit:props/lantern_post_stone",
         "w": 1,
         "h": 1,
         "solid": false,
@@ -1238,7 +1238,7 @@
         "y": 11
       },
       {
-        "sprite": "core/base-kit:props/lantern_post",
+        "sprite": "core/base-kit:props/lantern_post_stone_b",
         "w": 1,
         "h": 1,
         "solid": false,
