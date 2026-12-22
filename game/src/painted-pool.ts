@@ -563,6 +563,11 @@ export class PaintedPool {
       if (this.boxGlOff || !this.boxGl) return;
       try {
         if (this.boxGl.fill((b.tex as Phaser.Textures.DynamicTexture).drawingContext!, b.card, p, b.share, b.shareBox)) this.counters.boxCard++;
+        else {
+          // the context is lost: nothing was drawn, so it is asked for again
+          b.shown = '';
+          this.drawn = '';
+        }
       } catch (e) {
         this.leaveCard(e);
       }
@@ -1221,7 +1226,13 @@ export class PaintedPool {
         } else {
           try {
             const target = (t.tex as Phaser.Textures.DynamicTexture).drawingContext!;
-            if (this.boxGl!.patch(target, t.w, t.h, boxes.map((b) => ({ card: b.card!, at: b.at })), own)) this.counters.patchCard++;
+            if (!this.boxGl!.patch(target, t.w, t.h, boxes.map((b) => ({ card: b.card!, at: b.at })), own)) {
+              // the context is lost: nothing was drawn, so it is asked for again
+              t.shown = '';
+              this.drawn = '';
+              return;
+            }
+            this.counters.patchCard++;
           } catch (e) {
             this.leaveCard(e);
             return;

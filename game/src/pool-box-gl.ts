@@ -176,11 +176,11 @@ export function colourTable(lut: Uint8Array): Uint8Array {
   return out;
 }
 
-/** One tile of the land's standing field as the shader reads it: the mask, then the outward way with 128 added; empty off the land. */
-export function landTile(st: Standing, tx: number, ty: number, into: Uint8Array): void {
+/** One tile of the land's standing field as the shader reads it: the mask, then the outward way with 128 added; empty off the land. `ox`, `oy` where the field's corner lies on the land (a box's own copy). */
+export function landTile(st: Standing, tx: number, ty: number, into: Uint8Array, ox = 0, oy = 0): void {
   into.fill(0);
-  const x0 = tx * LAND_TILE;
-  const y0 = ty * LAND_TILE;
+  const x0 = tx * LAND_TILE - ox;
+  const y0 = ty * LAND_TILE - oy;
   for (let y = Math.max(0, -y0); y < Math.min(LAND_TILE, st.h - y0); y++) {
     for (let x = Math.max(0, -x0); x < Math.min(LAND_TILE, st.w - x0); x++) {
       const s = (y0 + y) * st.w + x0 + x;
@@ -251,6 +251,8 @@ export interface BoxCard<T> {
   hasShare: boolean;
   stamp?: Uint8Array;
   st?: Standing;
+  /** the land under the box as it was filled, its own copy from (x0, y0): the game writes a field's planes again two fields later, and a steady lamp's box is not filled again then */
+  held?: Standing;
   x0: number;
   y0: number;
 }
@@ -349,8 +351,8 @@ export class BoxGl<T, Target> {
     return t;
   }
 
-  /** The land's tiles under a box, sent where the picture holds another tile or another field's. */
-  private landUnder(st: Standing, x0: number, y0: number): void {
+  /** The land's tiles under a box, sent where the picture holds another tile or another field's: from the box's own copy (`held`) when it was filled before, and the picture's tile of `st` serves too. */
+  private landUnder(st: Standing, x0: number, y0: number, held?: Standing): void {
     const side = LAND_SIDE / LAND_TILE;
     for (let ty = Math.floor(y0 / LAND_TILE); ty * LAND_TILE < y0 + this.size; ty++) {
       for (let tx = Math.floor(x0 / LAND_TILE); tx * LAND_TILE < x0 + this.size; tx++) {
@@ -358,18 +360,40 @@ export class BoxGl<T, Target> {
         const sy = ty & (side - 1);
         const slot = sy * side + sx;
         const had = this.tiles.get(slot);
-        if (had && had.st === st && had.tx === tx && had.ty === ty) continue;
-        landTile(st, tx, ty, this.tile);
+        if (had && (had.st === st || had.st === held) && had.tx === tx && had.ty === ty) continue;
+        if (held) landTile(held, tx, ty, this.tile, x0, y0);
+        else landTile(st, tx, ty, this.tile);
         this.send(this.land!, sx * LAND_TILE, sy * LAND_TILE, LAND_TILE, LAND_TILE, this.tile);
         this.sent.tiles++;
-        this.tiles.set(slot, { st, tx, ty });
+        this.tiles.set(slot, { st: held ?? st, tx, ty });
       }
     }
   }
 
+  /** The land under a box, copied row by row into the box's own planes (a new object each time: a tile sent from an older copy is told apart). */
+  private hold(c: BoxCard<T>, st: Standing, x0: number, y0: number): void {
+    const size = this.size;
+    const n = size * size;
+    const h: Standing = c.held ? { ...c.held } : { w: size, h: size, mask: new Uint8Array(n), nx: new Int8Array(n), ny: new Int8Array(n) };
+    const xa = Math.max(0, -x0);
+    const xb = Math.min(size, st.w - x0);
+    const ya = Math.max(0, -y0);
+    const yb = Math.min(size, st.h - y0);
+    if (xa > 0 || ya > 0 || xb < size || yb < size) h.mask.fill(0);
+    if (xb > xa) {
+      for (let y = ya; y < yb; y++) {
+        const from = (y0 + y) * st.w + x0;
+        const to = y * size + xa;
+        h.mask.set(st.mask.subarray(from + xa, from + xb), to);
+        h.nx.set(st.nx.subarray(from + xa, from + xb), to);
+        h.ny.set(st.ny.subarray(from + xa, from + xb), to);
+      }
+    }
+    c.held = h;
+  }
+
   private lay(target: Target, c: BoxCard<T> | undefined, u: BoxUniforms, most: boolean, clear: boolean): void {
     const none = this.shade!;
-    if (c?.st) this.landUnder(c.st, c.x0, c.y0);
     this.d.draw(target, [c ? this.stampOf(c.stamp!) : none, this.toward!, c?.colour ?? none, none, this.land!, (c?.hasShare ? c.share : undefined) ?? none, this.her?.t ?? none], u, most, clear);
     this.sent.draws++;
   }
@@ -409,6 +433,10 @@ export class BoxGl<T, Target> {
     c.st = p.st;
     c.x0 = p.x0;
     c.y0 = p.y0;
+    if (p.st) {
+      this.landUnder(p.st, p.x0, p.y0);
+      this.hold(c, p.st, p.x0, p.y0);
+    }
     this.lay(target, c, this.uniforms(c, [size, size], [0, 0, size, size], [0, 0], [0, 0, 0, 0]), false, true);
     return true;
   }
@@ -444,6 +472,7 @@ export class BoxGl<T, Target> {
       const x1 = Math.min(g.w, bx + this.size);
       const y1 = Math.min(g.h, by + this.size);
       if (x1 <= x0 || y1 <= y0) continue;
+      if (b.card.st) this.landUnder(b.card.st, b.card.x0, b.card.y0, b.card.held);
       this.lay(target, b.card, this.uniforms(b.card, [w, h], [x0, y0, x1 - x0, y1 - y0], [bx, by], [1, g.w, g.h, g.layer[k] ?? 0]), true, false);
     }
     return { x: g.x, y: g.y, w: g.w, h: g.h };

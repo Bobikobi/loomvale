@@ -319,6 +319,27 @@ describe("the card's boxes are the processor's (hold=boxgl)", () => {
     expect(differ(out.px, cpu.u32)).toBe('0 differ');
   });
 
+  it('her patch reads the land a box was filled from, though its field was written over since', () => {
+    const d = memory();
+    const card = new BoxGl(d, SIZE, SHADE, [ux, uy]);
+    const [x, y] = at(14, 10);
+    const old: Standing = { ...land.st, mask: land.st.mask.slice(), nx: land.st.nx.slice(), ny: land.st.ny.slice() };
+    const p = inputs(old, { kind: 'lamp', x, y }, 0);
+    const b = { card: card.card(), at: [p.x0 + C, p.y0 + C] as [number, number], t: { u32: new Uint32Array(N) } as BoxTexels };
+    fillBoxAll(b.t, p);
+    card.fill(target(SIZE, SIZE), b.card, p);
+    // another light is filled from the next field over the same ground, then the first field's planes take a third
+    card.fill(target(SIZE, SIZE), card.card(), inputs({ ...land.st }, { kind: 'lantern', x, y }, 0));
+    old.mask.fill(1);
+    old.nx.fill(127);
+    old.ny.fill(-127);
+    const her = [{ x: b.at[0] - 90, y: b.at[1] - 60, w: 180, h: 120, s: new Uint8Array(180 * 120).fill(5), k: 0 }];
+    const cpu = shadePatch([{ ...b.t, at: b.at }], SIZE, her, SHADE)!;
+    const out = target(180, 120);
+    card.patch(out, 180, 120, [b], her);
+    expect(differ(out.px, cpu.u32)).toBe('0 differ');
+  });
+
   it('a lost context draws nothing, and one that came back starts from empty pictures', () => {
     const d = memory();
     const card = new BoxGl(d, SIZE, SHADE, [ux, uy]);
