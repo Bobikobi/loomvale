@@ -7488,8 +7488,8 @@ The cottage room draws a writing desk and a wall map only where the character's 
 
 ## 2026-12-22 ✅ An opening is kept under the account's name when the name it was played with is taken (found in #1712)
 
-**Seen:** names are unique and the stone writes one default for everyone, so each player after the first who took it lost the opening at the sign-up. This replaces "an opening that carved another name is not kept" in the entry of 2026-10-27, "One name".
-**Chosen:** once the phone's copy is proven under its own name, `takeOpening` writes the account's name into the one step that named the character (the `start` or the `carve`), in its gold row and in the state. The stored row replays to the stored state, so the proof has no new rule and an old row proves as before. The name played under is kept nowhere.
-**Not chosen:** a field beside the log (`name`) that the replay applies last. The old name would stay in a log that is never deleted (PRIVACY_FINDINGS F3), and the proof, the crossing's reader of names and the gold rows would each need to know the field.
-**Cost:** the stored row no longer says that a name was changed.
-**Retry when:** accounts may change their name later: that needs a row of its own. Model: Claude Opus 5.6. Link: this pull request.
+**Seen:** names are unique and the stone writes one default, so each player after the first who took it lost the opening at sign-up. Replaces "an opening that carved another name is not kept" (2026-10-27, "One name").
+**Chosen:** once the phone's copy is proven, `takeOpening` writes the account's name into the step that named the character, its gold row and the state. The row replays to the stored state, so the proof has no new rule and old rows prove as before.
+**Not chosen:** a `name` field beside the log: the old name would stay in a log that is never deleted (PRIVACY_FINDINGS F3).
+**Cost:** the stored row does not say that a name was changed.
+**Retry when:** accounts may change their name later: that needs a row of its own. Model: Claude Opus 5.6. Link: #1718.
