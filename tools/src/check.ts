@@ -49,6 +49,7 @@ import { checkWildNumbers, checkWildParams } from './wild-numbers';
 import { raceHeightIssues } from './art/race-height';
 import { checkInk } from './ink-check';
 import { checkSideReach } from './side-reach-check';
+import { checkFacing } from './facing-check';
 import { checkObjectSizes } from './object-sizes-check';
 import { emissiveFileOf, emitterProblem, maskProblem } from './kit/emissive';
 import { mapClash, normalFileOf, normalProblem, normalsCover, paintedMapProblem, paintedSheetsOf, readNormalsLock, partnerOf } from './kit/normals';
@@ -61,6 +62,7 @@ import { checkReactions } from './reactions';
 import { checkPlay, rewardItems } from './play';
 import { checkDeadProps } from './deadprops';
 import { checkTwins } from './twins';
+import { checkPaintedHand } from './painted-hand';
 import { checkReach } from './reach';
 import { checkPayGap } from './paygap';
 import { checkMapPlan } from './mapplan';
@@ -81,6 +83,7 @@ import { checkOtherGames, formatOtherGameIssue } from './other-games';
 import { RATCHETS, checkRatchets } from './decisions/ratchets';
 import { DECISIONS_DIR, DECISIONS_FILE, checkDecisionsCap, checkDecisionsPlace } from './decisions/entry-cap';
 import { checkDecisionFiles, decisionFiles } from './decisions/files';
+import { recordIssues } from './record-guard';
 
 export interface CheckResult {
   issues: Issue[];
@@ -119,6 +122,7 @@ export function runCheck(root?: string): CheckResult {
     issues.push(...checkColors(assembled));
     issues.push(...checkInk(assembled));
     issues.push(...checkSideReach(assembled));
+    issues.push(...checkFacing(assembled));
     issues.push(...checkObjectSizes(b, assembled.origin));
     issues.push(...checkPlay(b, assembled.origin));
     issues.push(...checkRaces(b, assembled.origin));
@@ -185,9 +189,12 @@ export function runRepoCheck(opts: { root?: string; repo?: string; env?: Readonl
   if (result.assembled.bundle) {
     const { map, params } = result.assembled.bundle;
     issues.push(...nodeCrownIssues(result.assembled.bundle, repo));
+    // the shipped valley whole: a world of parts (a test's, a creator's folder alone) lacks pieces the list names
+    if (opts.root === undefined) issues.push(...checkPaintedHand(result.assembled.bundle));
     issues.push(...checkWildNumbers(map.creatures, result.assembled.origin[map.id] ?? 'content/core/map.json', repo), ...checkWildParams(params, repo));
   }
   issues.push(...raceHeightIssues(repo));
+  issues.push(...recordIssues(base.ref, repo));
   const otherGames = checkOtherGames(repo, env);
   issues.push(...otherGames.issues);
   return { ...result, issues: dedupe(issues), otherGamesSummary: otherGames.summary };

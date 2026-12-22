@@ -85,12 +85,31 @@ describe('a unit narrower than its padded file', () => {
     for (const p of pair) expect(columnAt(p)).toBe(572);
   });
 
+  // read off the lands' own files: [index w, h, file w, h] of all 24 layers (the index is scene.json's `tiles`, the one the game reads; tiles/index.json still holds older sheet heights), how far the standing pieces reach on each sheet, and the size of each unit's masks (grass, tone, fog), which are decoded whole: the land of 22.12.2026 and the 50 files that follow it, whose files are not padded
+  const lands = JSON.parse(readFileSync(new URL('fixtures/valley-unit-sizes.json', import.meta.url), 'utf8')) as Record<'today' | 'new', { masks: Record<string, [number, number]>; reach: Record<string, [number, number]>; layers: Record<string, [number, number, number, number]> }>;
+  test.each([['today', 4], ['new', 0]] as const)('on the land "%s" (%i padded files) every layer comes out at its index size with nothing it needs cut off', async (name, padded) => {
+    const { masks, reach, layers } = lands[name];
+    expect(Object.keys(masks)).toHaveLength(12);
+    for (const [key, size] of Object.entries(masks)) expect([key, ...size]).toEqual([key, key.includes('@1,') ? 1203 : 1280, 896]);
+    expect(Object.values(layers).filter(([w, h, fw, fh]) => fw !== w || fh !== h)).toHaveLength(padded);
+    for (const [key, [w, h, fw, fh]] of Object.entries(layers)) {
+      const [layerName, at] = key.split('@') as [string, string];
+      for (const p of await decodeLayer({ width: fw, height: fh }, { w, h }, make)) expect([key, p.width, p.height]).toEqual([key, w, h]);
+      expect(w <= fw && h <= fh, `${key}: the file is smaller than its index`).toBe(true);
+      // a picture of the whole unit is the unit's size (the right column is 1203 px of the land's 2483); a sheet holds its pieces inside the index size
+      if (layerName.startsWith('objects')) expect(w >= reach[at]![0] && h >= reach[at]![1], key).toBe(true);
+      else expect([key, w, h]).toEqual([key, at.startsWith('1,') ? 1203 : 1280, 896]);
+    }
+  });
+
   test('the scene decodes every layer of every unit that way, the only door the water, the mist and the meadow get their ground through', () => {
     const scene = readFileSync(new URL('../src/painted.ts', import.meta.url), 'utf8');
     const from = scene.indexOf('this.stream = new PaintedStream<');
     const port = scene.slice(from, scene.indexOf('upload:', from));
-    expect(port).toMatch(/decode: \(b, layer\) => decodeLayer\(b, layer, /);
-    expect(port).not.toContain('decodeBoth(');
+    expect(port).toMatch(/decode: \(b, layer, unit\) => this\.decodeUnit\(b, layer, unit\),/);
+    const unit = scene.slice(scene.indexOf('private async decodeUnit('), scene.indexOf('/** Whether a unit layer\'s flipped bitmap outlives'));
+    expect(unit).toContain('decodeLayer(src, layer, ');
+    expect(unit).not.toContain('decodeBoth(');
   });
 });
 

@@ -83,6 +83,30 @@ describe('the wood a Feed sends', () => {
   });
 });
 
+describe('the logs of an open campfire task', () => {
+  const asked = (bag: Record<string, number>) => {
+    const s = withFire(undefined, 'none');
+    s.player.quests['core/first-fire'] = 'active';
+    s.player.bag = bag;
+    return s;
+  };
+
+  test('neither Build a fire nor Feed is offered for them, only for logs above them', () => {
+    expect(holdsKindling(bundle, asked({ [LOG_ITEM]: 3 }))).toBe(false);
+    expect(holdsKindling(bundle, asked({ [LOG_ITEM]: 4 }))).toBe(true);
+    expect(woodToFeed(bundle, asked({ [LOG_ITEM]: 2 }))).toBeUndefined();
+    expect(woodToFeed(bundle, asked({ [LOG_ITEM]: 2, 'core/branch': 1 }))).toBe('core/branch');
+    expect(woodToFeed(bundle, asked({ [LOG_ITEM]: 3 }))).toBe(LOG_ITEM);
+  });
+
+  test('the campfire once built, they are the player\'s again', () => {
+    const s = asked({ [LOG_ITEM]: 2 });
+    s.player.camp.push('core/campfire');
+    expect(holdsKindling(bundle, s)).toBe(true);
+    expect(woodToFeed(bundle, s)).toBe(LOG_ITEM);
+  });
+});
+
 describe('the journal line of a tend step', () => {
   const line = (s: State, tick: number) => questSteps(bundle, s, HEARTH_QUEST, tick)[0];
 
