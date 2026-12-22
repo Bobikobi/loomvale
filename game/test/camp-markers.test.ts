@@ -22,7 +22,7 @@ beforeAll(() => {
   b = loadBundle();
 });
 
-const session = (camp: string[]) => ({ state: { player: { camp, restored: [] } } });
+const session = (camp: string[]) => ({ state: { player: { camp, restored: [], worn: {} } } });
 
 /** The pictures the pixel scene leaves on the ground after a refresh: the built ones, and the ones that pulse. */
 function pixelDoor(camp: string[]): { built: string[]; pulsing: string[] } {
@@ -100,7 +100,7 @@ describe('the "Build:" action', () => {
   /** What each door offers from beside a slot of this bundle. */
   function offers(bundle: Bundle, slot: 'shelf' | 'workshop', camp: string[]): (string | undefined)[] {
     const [x, y] = campTile(bundle, slot)!;
-    const player = { camp, restored: [], bag: {}, quests: {} };
+    const player = { camp, restored: [], bag: {}, quests: {}, worn: {} };
     const s = { pos: [x, y + 1], facing: 'up', tick: 0, state: { player, nodes: {} } };
     return [WorldScene, World3D].map((door) => {
       const world = Object.assign(Object.create(door.prototype) as { targetAt(s: object, x: number, y: number): { label: string } | undefined }, {

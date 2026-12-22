@@ -31,6 +31,8 @@ export const EVENT_SOUNDS = {
   eat: { sfx: 'pluck', detune: -400 },
   fire: { sfx: 'sizzle', detune: -200 },
   fire_out: { sfx: 'douse' },
+  torch_lit: { sfx: 'sizzle', detune: 200 },
+  torch_out: { sfx: 'douse', gain: 0.65 },
   nothing: { sfx: 'miss' },
   miss: { sfx: 'miss' },
   tool_broke: { sfx: 'crack' },

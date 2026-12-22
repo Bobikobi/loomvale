@@ -7461,10 +7461,10 @@ The cottage room draws a writing desk and a wall map only where the character's 
 
 `home.bed` (optional boolean, left out: no bed) says a house has a bed the player may sleep in (the cellar Maru gives, DECISIONS 2026-12-21). Split from the sleep action's pull request because `schema/src/index.ts` is a shared file (AGENTS.md: its own small pull request first, the manager's ruling, as for `home.note`). Nothing reads the field yet and no content sets it; the kernel's `sleep` action and its tests land in the next pull request.
 **Retry when:** a home needs more than one bed or a bed that is not a cellar: then a list or a piece keyed by room, not more flags. Model: claude-sonnet-5-5. Link: this pull request.
-## 2026-12-22 ✅ A torch is lit, thrown and burns where it fell (the owner's picks of 2026-11-12 and 22.11; kernel 0.56.0)
+## 2026-12-22 ✅ A torch is lit, thrown and burns where it fell (the owner, 2026-11-12 and 22.11; kernel 0.56.0)
 
-**What:** `core/torch` (one branch, two reeds) is a tool worn in the hand, so it takes one hand and no bag cell. The `feed` action lights it at any burning fire. Lit, it is thrown by the charged throw on the stone's own flight (`params.torch.flies_as`) and burns 100,000 ticks where it rests (`params.torch.burn_ms`). Water puts it out. Its flame hurts through `flameAt`, like every fire. A `pickup` names a burning torch by its fire id, so it is never mistaken for an unlit one in the pile underfoot.
-**Chosen:** a burnt torch is nothing, not a burnt stick: a stick would be a new item with a value and no use. Lying torches are a list of their own in the state, not entries of `ground`, because each has its own end. A torch may not come to rest in the town or on safe ground: `whyNoFireOn`, the rule `kindle` reads, answers there. `isSafe` never reads a torch (G30).
+**What:** `core/torch` is worn in the hand, so it takes no bag cell. `feed` lights it at any burning fire. It flies as `params.torch.flies_as` (the stone) and burns `burn_ms` (100,000 ticks) where it rests; water puts it out. Its flame hurts through `flameAt`; `isSafe` never reads it (G30).
+**Chosen:** burnt, it is nothing: a burnt stick would be an item with no use. The town and safe ground refuse it by the rule `kindle` reads (`whyNoFireOn`). A `pickup` names it by its fire id, so an unlit one underfoot is never mistaken for it.
 **Not built:** any spread (the owner, 22.11).
-**Not chosen:** a torch that burns down in the hand. The decision gives the time on the ground only, so a held flame lasts, and a torch picked up and thrown again burns its full time.
-**Retry when:** the owner gives the held flame a time, or the spreading fire's rules are written. Link: this pull request.
+**Not chosen:** a flame that burns down in the hand: the decision times the ground only.
+**Retry when:** the owner gives the held flame a time, or writes the spreading fire's rules. Link: this pull request.

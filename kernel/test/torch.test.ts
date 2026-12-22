@@ -124,7 +124,7 @@ describe('the torch in the hand', () => {
     expect(r.state.player.torchLit).toBe(TORCH);
     expect(r.state.player.fires).toEqual(burning.player.fires);
     expect(r.state.player.bag).toEqual(burning.player.bag);
-    expect(r.events).toContainEqual({ e: 'torch', item: TORCH, lit: true });
+    expect(r.events).toContainEqual({ e: 'torch_lit', item: TORCH });
     const until = burning.player.fires[HEARTH]!.until;
     expect(refusal(b, burning, light(HEARTH), until)).toBe('The fire is out.');
     expect(refusal(b, r.state, light(HEARTH))).toBe('The torch burns already.');
@@ -161,7 +161,7 @@ describe('the torch in the hand', () => {
     const s = lit(b);
     const away = apply(b, s, { t: 'unwear', slot: 'hand' });
     expect(away.state.player.torchLit).toBeUndefined();
-    expect(away.events).toContainEqual({ e: 'torch', item: TORCH, lit: false });
+    expect(away.events).toContainEqual({ e: 'torch_out', item: TORCH });
     expect(refusal(b, away.state, light(HEARTH))).toBe('Take the torch in your hand first.');
   });
 
@@ -224,6 +224,7 @@ describe('the thrown torch', () => {
     const b = world({ ground: ['............', '............', '....~~~~....', '............', '............', '............'] });
     const r = apply(b, lit(b), throwTo([11, 2]));
     expect(r.events).toContainEqual(expect.objectContaining({ e: 'stone_thrown', kind: TORCH, at: null }));
+    expect(r.events).toContainEqual({ e: 'torch_out', item: TORCH });
     expect(r.state.player.torches).toBeUndefined();
     expect(r.state.player.torchLit).toBeUndefined();
     expect(r.state.player.bag[TORCH] ?? 0).toBe(0);

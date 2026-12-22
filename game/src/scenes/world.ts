@@ -3110,6 +3110,8 @@ export class WorldScene extends Phaser.Scene {
   }
   /** she owned a torch at the last refresh, so the first one is seen once */
   private torchWas = false;
+  /** she held one at the last refresh */
+  private torchShown = false;
   /** the thrown torches that burn on the ground (scenes/lying-torches.ts) */
   private lyingTorches?: LyingTorches;
   /** The longest step the torch copies' pump ran and how many ran (held-torch.ts torchWork): read by the proof rig, `__game.world.torchWork`, for the <= 8 ms bar of a step. */
@@ -3460,7 +3462,10 @@ export class WorldScene extends Phaser.Scene {
     const owns = this.torchOwned;
     if (owns && !this.torchWas) this.warmTorch();
     this.torchWas = owns;
-    this.torchDress();
+    // the sheet she stands in changes the moment the torch comes to her hand or leaves it
+    const holds = this.torchHeld;
+    if (holds || this.torchShown) this.torchDress();
+    this.torchShown = holds;
     (this.carcasses ??= new CarcassLayer(this, this.b)).refresh(s.state, s.tick);
     (this.packs ??= new PackLayer(this, this.b)).refresh(s.state, s.tick, this.fellAfterHop?.pack);
     if (RICH.motion) this.refreshGlints(s);

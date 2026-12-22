@@ -188,8 +188,10 @@ export type GameEvent =
   | { e: 'bag_full'; item: string; qty: number }
   | { e: 'drop'; item: string; qty: number; at: Tile }
   | { e: 'lift'; kind: string; qty: number; at: Tile }
-  /** the torch in the hand caught (`lit`), or went out as it left the hand unthrown or its bearer fell */
-  | { e: 'torch'; item: string; lit: boolean }
+  /** the torch in the hand burns: lit at a fire, or picked up burning */
+  | { e: 'torch_lit'; item: string }
+  /** it went out: it left the hand unthrown, its bearer fell, or the throw ended in water */
+  | { e: 'torch_out'; item: string }
   | { e: 'setdown'; kind: string; at: Tile; count: number }
   | { e: 'push'; kind: string; from: Tile; at: Tile }
   /** First touch and rest of a throw. A null rest means it sank. */
@@ -1123,7 +1125,7 @@ function lightTorch(ctx: Ctx, fireId: string, itemId: string, at: Tile): void {
   if (held.lit) refuse('The torch burns already.');
   if (!fire.burns) refuse('The fire is out.');
   s.player.torchLit = itemId;
-  ctx.events.push({ e: 'torch', item: itemId, lit: true });
+  ctx.events.push({ e: 'torch_lit', item: itemId });
 }
 
 /** The torch leaves the hand burning: it lies where the flight ends for `torch.burn_ms`, and water puts it out for good. */
@@ -1140,6 +1142,7 @@ function throwTorch(ctx: Ctx, kind: string, flight: Flight, prey?: number): void
   removeItem(ctx, kind, 1, true);
   if (rest) (p.torches ??= []).push({ id: torchFireId(rest, tick), item: kind, at: [rest[0], rest[1]], lit: tick, until: tick + b.params.torch!.burn_ms });
   ctx.events.push({ e: 'stone_thrown', kind, from: flight.from, touch: flight.touch, at: rest ?? null, ms: b.params.stones.throw_ms });
+  if (!rest) ctx.events.push({ e: 'torch_out', item: kind });
   busy(ctx, 'throw', b.params.stones.throw_ms);
 }
 
@@ -1156,7 +1159,7 @@ function pickUpTorch(ctx: Ctx, fireId: string): void {
   addItem(ctx, torch.item, 1, false, false);
   if (p.worn.hand !== torch.item) wear(ctx, torch.item, 'hand');
   p.torchLit = torch.item;
-  ctx.events.push({ e: 'torch', item: torch.item, lit: true });
+  ctx.events.push({ e: 'torch_lit', item: torch.item });
 }
 
 /**
@@ -1166,7 +1169,7 @@ function pickUpTorch(ctx: Ctx, fireId: string): void {
 function settleTorches(ctx: Ctx): void {
   const p = ctx.s.player;
   if (p.torchLit !== undefined && (ctx.fell || p.worn.hand !== p.torchLit)) {
-    ctx.events.push({ e: 'torch', item: p.torchLit, lit: false });
+    ctx.events.push({ e: 'torch_out', item: p.torchLit });
     delete p.torchLit;
   }
   if (!p.torches) return;

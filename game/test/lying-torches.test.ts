@@ -91,8 +91,8 @@ describe('what A offers for a torch', () => {
 
   test('its lighting and its going out are said', () => {
     const s = holding();
-    expect(eventText(b, s, { e: 'torch', item: TORCH, lit: true })?.text).toBe('The torch burns.');
-    expect(eventText(b, s, { e: 'torch', item: TORCH, lit: false })?.text).toBe('The torch is out.');
+    expect(eventText(b, s, { e: 'torch_lit', item: TORCH })?.text).toBe('The torch burns.');
+    expect(eventText(b, s, { e: 'torch_out', item: TORCH })?.text).toBe('The torch is out.');
   });
 });
 
