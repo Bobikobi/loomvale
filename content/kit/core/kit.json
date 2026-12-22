@@ -7112,7 +7112,7 @@
           "verb": "dig",
           "frame_ms": 70,
           "anchor": [
-            64,
+            63,
             103
           ],
           "fit_permille": 840
@@ -10404,7 +10404,7 @@
           "verb": "jog",
           "frame_ms": 120,
           "anchor": [
-            64,
+            63,
             103
           ],
           "fit_permille": 562,

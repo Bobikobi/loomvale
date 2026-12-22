@@ -5,6 +5,7 @@
  * every input is the kernel's state and clock, and nothing here decides a sight, a bite or a safe place.
  */
 import { type Bundle, type Chase, type Hazard, type WorldView, headingOf, isSafe, lastDusk, predatorAt, stepRuleFor, windowOpen, type PublicState } from '@game/kernel';
+import type { Dir } from './input';
 import { catchPace, nextBiteAt } from './telegraph';
 
 export type Spot = readonly [number, number];
@@ -387,6 +388,11 @@ export function runHeading(run: Run, toward: Spot): [number, number] {
  */
 export function wolfDrawnAt(awake: boolean, hunting: boolean, running: boolean): boolean {
   return awake || hunting || running;
+}
+
+/** Which way a predator that keeps its den looks as it rests: as its place on the map says, or left, the way its still was drawn. */
+export function denFacing(hazard: { facing?: Dir }): Dir {
+  return hazard.facing ?? 'left';
 }
 
 /** One paw print along a round: where it lies (tiles, centre of the tile) and which way the wolf was going. */
