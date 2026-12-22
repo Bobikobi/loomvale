@@ -28,6 +28,8 @@ export interface SessionEvents {
   change: undefined;
   /** the server brought the state to newer content while the game was open (a session on the server only) */
   updated: undefined;
+  /** the save could not be written, told once a session (a session on this device only) */
+  unsaved: undefined;
 }
 
 export interface GameSession {
@@ -49,6 +51,8 @@ export interface GameSession {
   readonly waiting: boolean;
   /** True when a save from other content had to be fitted to this one. */
   readonly adapted: boolean;
+  /** True once a save could not be written on this device; a session on the server writes none. */
+  readonly unsaved?: boolean;
   /** Remember an NPC before dialogue opens. Returns true only the first time. */
   meet(npcId: string): boolean;
   /** Remember a remark said or a topic asked, so it steps back next time. */
