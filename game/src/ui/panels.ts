@@ -1575,7 +1575,9 @@ function startOver(ui: UI): void {
     { label: 'Keep playing', value: 'no' },
   ]).then((pick) => {
     if (pick !== 'yes') return;
-    Session.erase();
+    // the reload saves the game on the page as it leaves (page-life.ts): the game itself must know it is gone
+    if (app.session instanceof Session) app.session.forget();
+    else Session.erase();
     location.reload();
   });
 }

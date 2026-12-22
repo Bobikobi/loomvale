@@ -146,6 +146,8 @@ export class Session implements GameSession {
   private pickup: string | null = null;
   private listeners = new Map<keyof SessionEvents, Set<Listener>>();
   private sinceSave = 0;
+  /** the player erased this game (Start over): nothing writes it back, not even the page's own save as it reloads */
+  private forgotten = false;
   /** the tick up to which burns that ran out were asked about (`tellOuts`) */
   private outSeen = 0;
   /** the valley day the kernel was last asked about (`tellDawn`) */
@@ -367,6 +369,12 @@ export class Session implements GameSession {
     } catch {
       // storage may be blocked; nothing to erase then
     }
+  }
+
+  /** Start over: the save goes, and this game writes no other. */
+  forget(): void {
+    this.forgotten = true;
+    Session.erase();
   }
 
   get started(): boolean {
@@ -608,7 +616,7 @@ export class Session implements GameSession {
 
   save(): void {
     this.sinceSave = 0;
-    if (!this.started) return;
+    if (!this.started || this.forgotten) return;
     const file: SaveFile = {
       v: SAVE_VERSION,
       kernel: KERNEL_VERSION,
