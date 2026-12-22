@@ -7280,7 +7280,8 @@
         "source": {
           "spec": "tools/kit-gen/maru-cellar.json",
           "manifest": "tools/kit-gen/maru-cellar.manifest.jsonl:1"
-        }
+        },
+        "scale": 1.43
       },
       "props/maru_stairs": {
         "file": "props/maru_stairs.png",
@@ -7294,7 +7295,8 @@
         "source": {
           "spec": "tools/kit-gen/maru-cellar.json",
           "manifest": "tools/kit-gen/maru-cellar.manifest.jsonl:2"
-        }
+        },
+        "scale": 0.78
       },
       "props/counter": {
         "file": "props/counter.png",
