@@ -90,7 +90,7 @@ import { BROWSER_EARLY, EarlyImages } from './early-fetch';
 import { PaintedStream, STREAM, layerKey, type StreamLayerMeta, type StreamUnitMeta, type WindSheets } from './painted-stream';
 import { CLUMP_BLEED, clumpCountOf, clumpLeanNow, clumpMasks, cutClumps, isLeafy, type ClumpBush } from './painted-clumps';
 import { BushMesh, type MeshLike, MESH_SHEET_MAX, blankRelief, layoutMesh, meshGeometry, paintMesh } from './painted-clump-mesh';
-import { GROUND_COVER, castPad, flatNormals, inReach, leanBoxOf, leanCopy, leanOf, fogUp, pieceLean, risesOutOfFog, windLayout, type LeanBox } from './painted-wind';
+import { GROUND_COVER, GROWN, castPad, flatNormals, inReach, leanBoxOf, leanCopy, leanOf, fogUp, pieceLean, risesOutOfFog, windLayout, type LeanBox } from './painted-wind';
 
 export { GROUND_COVER, leanOf };
 import { FOG_BURN, FOG_EVEN, FOG_FORM, FOG_HOLLOW, burnOf, fogSkyOf, lownessOf } from './fogform';
@@ -2255,6 +2255,12 @@ export class PaintedMount {
     if (this.hold.has('nowoodspool')) return undefined;
     const maps = this.woods?.maps();
     return this.woods && maps ? { sprites: this.woods.sprites, maps } : undefined;
+  }
+
+  /** Whether a piece of the land is built or lies there, no plant (painted-wind.ts GROWN): the night's pool lights it whole. */
+  pieceIsBuilt(i: number): boolean {
+    const o = this.spriteObj[i];
+    return o !== undefined && !GROWN.has(o.kind);
   }
 
   pieceIsLamp(i: number): boolean {

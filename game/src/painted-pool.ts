@@ -112,6 +112,8 @@ export interface PoolCaster {
   rest?: string;
   /** a lamp's post: its own lamp lights it bounded, from the flame and by how pale each pixel is drawn (pool-casters.ts readyLights, light.ts OWN_LIGHT) */
   post?: boolean;
+  /** a thing of the painting that is built or lies there, no plant: it takes the pool's light whole, as the ground and the walls do (light.ts CASTER_LIGHT.built); left out, a living body's share */
+  built?: boolean;
   /** a painted piece's scene index when the lights it draws (its lit windows, light `of`) light it as their own, bounded (pool-casters.ts readyLights); left out, none does */
   piece?: number;
   /** the figure: while the pool gives her a contact shade, her day's contact patch is off (painted.ts stepContact; the manager's ruling of 12.12, one pipeline at night) */
@@ -255,7 +257,7 @@ function shareOutside(b: Box): boolean {
 }
 
 /** The colour a share `f` of a light's core takes in the box, per channel: poolTexelValue(f) x the light's gain on that channel, 1/255 steps of f up to the most a facing pixel or a caster's lit side takes (FACE_SHARE, CASTER_LIGHT). */
-const LUT_MAX = Math.max(FACE_SHARE[2], CASTER_LIGHT.high);
+const LUT_MAX = Math.max(FACE_SHARE[2], CASTER_LIGHT.high, CASTER_LIGHT.built.high);
 const LUT_N = Math.ceil(255 * LUT_MAX) + 1;
 /** The steady pieces (PoolCaster.steady) lit again in one frame at most: a safety net for nightfall or a land coming into view, not a pace (a flame's flicker lights none of them). */
 const STEADY_FILLS = 2;
@@ -1164,7 +1166,7 @@ export class PaintedPool {
       ct.tex.refresh();
       return ct;
     }
-    const body = (this.bodyLight = lightBody(r, ready, this.bodyLight, cs.lift));
+    const body = (this.bodyLight = lightBody(r, ready, this.bodyLight, cs.lift, cs.built));
     // a lamp's lit glass shows at its own light's colour while that light burns (glassTexel): only on its own post, so no other light colours it
     const ownAt = r.glass && r.c && !this.noGlass ? ready.findIndex((l) => l.own && !l.base) : -1;
     const lit = ownAt >= 0 ? this.glassLit[ownAt] : undefined;
@@ -1249,6 +1251,7 @@ export class PaintedPool {
       const t0 = performance.now();
       const px = this.gpuBody.light(cs.view, cs.maps, r, ready, luts, LUT_MAX, cs.drawn ? WHITE : liftedBase(base, cs.lift), PAINTED_POOL.passes, ART, landOx, landOy, grade, {
         twin: cs.lift,
+        built: cs.built,
         rim: cs.maps.full === true && !this.noRim,
         glass: ownAt >= 0 ? this.glassLit[ownAt] : undefined,
         poolBase: base,

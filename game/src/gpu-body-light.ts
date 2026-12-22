@@ -5,7 +5,7 @@
  * GPU, about 4-5 ms a body), so the pool takes it only under `hold=gpubody` (DECISIONS 2026-12-18); the speed comes when it draws in the game's own context with no
  * readback. The CPU fill stays the oracle (`compareTexels`, the browser test e2e/gpu-parity.ts) and the fallback (no WebGL2, no float targets, a lost context, a failed check).
  */
-import { CASTER_LIGHT, GLASS, bodyMean } from './light';
+import { CASTER_LIGHT, GLASS, bodyHigh, bodyMean } from './light';
 import type { CasterRaster, CasterView, ReadyLight, SheetMaps } from './pool-casters';
 import { KNEE, glowTexel } from './pool-casters';
 import { SQUASH } from './ring';
@@ -367,6 +367,8 @@ export interface BodyMore {
   keep?: Float32Array;
   /** the body's night lift by its twin (light.ts twinLift): the pool's light takes over it, and the knee holds the body under white from the base times it */
   twin?: number;
+  /** built or lying in the painting: it takes the pool whole (light.ts bodyMean, bodyHigh) */
+  built?: boolean;
 }
 
 /** The GPU's texels against the CPU's: how many both lit, the most any channel differs and how many differ by more than 2 levels; texels only the GPU lit (what stands in front, which the pool's mask takes out) and only the CPU lit (a fault). */
@@ -629,8 +631,8 @@ export class GpuBodyLight {
       gl.uniform1f(this.loc(m, 'uLutMax'), lutMax);
       gl.uniform3f(this.loc(m, 'uBase'), base[0]!, base[1]!, base[2]!);
       gl.uniform1f(this.loc(m, 'uPasses'), passes);
-      gl.uniform4f(this.loc(m, 'uT'), T.relief, T.gain, T.low, T.high);
-      gl.uniform1f(this.loc(m, 'uMean'), bodyMean(more.twin ?? 1));
+      gl.uniform4f(this.loc(m, 'uT'), T.relief, T.gain, T.low, bodyHigh(more.built));
+      gl.uniform1f(this.loc(m, 'uMean'), bodyMean(more.twin ?? 1, more.built));
       gl.uniform2f(this.loc(m, 'uFo'), T.foLow, T.foHigh);
       gl.uniform1i(this.loc(m, 'uGOn'), grade ? 1 : 0);
       if (grade) {
