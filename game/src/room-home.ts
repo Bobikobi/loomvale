@@ -15,8 +15,8 @@ export const DESK = { x: 32, bottom: 64, tiles: [[2, 3], [3, 3]] as ReadonlyArra
 /** Where the wall piece hangs: on the back wall right of the window, in room units; the wall tiles under it (row 2) are what the player faces from row 3. */
 export const WALL_PIECE = { x: 80, y: 12, tiles: [[5, 2], [6, 2]] as ReadonlyArray<readonly [number, number]> };
 
-/** Where the lantern hangs, in room units: its chain's top on the beam's lower edge, over the desk; the height of its flame, and how far its light reaches at night (room-shade.ts). */
-export const LAMP = { x: 48, top: 4, flame: 10.5, reach: 92 } as const;
+/** Where the lantern hangs, in room units: its chain's top on the beam, over the desk; the height of its flame, and its light at night (room-shade.ts), full down the wall to near the desk. */
+export const LAMP = { x: 48, top: 3, flame: 9.5, heart: 24, reach: 104 } as const;
 
 /** What pressing A on a faced piece does: look inside a searchable, or read a line in the character's voice. */
 export type HomeAct = { kind: 'search'; spot: string } | { kind: 'note'; text: string; by: string };

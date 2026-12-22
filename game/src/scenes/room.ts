@@ -47,8 +47,8 @@ const RIM = 4;
 const GLOW_SPAN = 40;
 /** By day it lies on the stove, behind the keeper; at night it follows the shade. */
 const STOVE_GLOW_DAY = 2.1;
-/** The lantern's own, smaller: a candle behind glass. */
-const LAMP_SPAN = 24;
+/** The lantern's own, wide and faint: it lies on the wall around it. */
+const LAMP_SPAN = 72;
 /** The darkness a room's lamp is lit from. */
 const LAMP_LIT = 0.3;
 const INK = 0x1b1a2e;
@@ -288,7 +288,7 @@ export class RoomScene extends Phaser.Scene {
       this.light = this.add.graphics().setDepth(1.3).setBlendMode(Phaser.BlendModes.ADD);
       const soft = this.lamp ? madeLight(this) : undefined;
       // a room goes dark only around a light it has
-      if (this.lamp) this.darken('home', { x: LAMP.x, y: LAMP.flame, reach: LAMP.reach });
+      if (this.lamp) this.darken('home', { x: LAMP.x, y: LAMP.flame, heart: LAMP.heart, reach: LAMP.reach });
       if (soft) this.lampGlow = this.add.image(LAMP.x, LAMP.flame, soft).setBlendMode(Phaser.BlendModes.ADD).setDepth(GLOW_DEPTH).setDisplaySize(LAMP_SPAN, LAMP_SPAN).setVisible(false);
     }
     if (RICH.motion && this.textures.exists('fx-mote')) {
@@ -445,7 +445,7 @@ export class RoomScene extends Phaser.Scene {
     const lit = night > LAMP_LIT;
     this.lamp?.setFrame(lit ? 1 : 0);
     const flicker = 0.5 + 0.5 * Math.sin(time / 170) * Math.sin(time / 430);
-    this.lampGlow?.setVisible(lit).setAlpha(0.6 * night * (0.92 + 0.08 * flicker));
+    this.lampGlow?.setVisible(lit).setAlpha(0.42 * night * (0.92 + 0.08 * flicker));
     if (this.glow) {
       // faint enough that the stove's dark iron stays dark behind it
       this.glow.setAlpha((0.18 + 0.22 * night) * (0.85 + 0.15 * flicker));

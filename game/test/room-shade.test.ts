@@ -4,7 +4,7 @@ import { describe, expect, test } from 'vitest';
 import { DESK, LAMP } from '../src/room-home';
 import { GLOW_DEPTH, SHADE_DEPTH, SHADE_FAR, STOVE_LIGHT, roomShade, shadeAt } from '../src/room-shade';
 
-const lamp = { x: LAMP.x, y: LAMP.flame, reach: LAMP.reach };
+const lamp = { x: LAMP.x, y: LAMP.flame, heart: LAMP.heart, reach: LAMP.reach };
 /** the room and its outer wall (scenes/room.ts: 7 x 9 tiles of 16, a wall of 4) */
 const BOX = { x: -4, y: -4, w: 120, h: 152 };
 /** the drawn boards' own colour, and its lightness */

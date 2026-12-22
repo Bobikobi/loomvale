@@ -16,19 +16,20 @@ export const SHADE_NEAR = [1, 0.92, 0.76] as const;
 /** The floor is seen from above and the wall from the front: the light's reach down the room is a quarter longer than across it. */
 const DOWN = 0.8;
 
-/** Where a room's light stands and how far it reaches, in room units. */
+/** Where a room's light stands, how far from it the full light holds (`heart`) and how far it reaches, in room units. */
 export interface RoomLight {
   x: number;
   y: number;
+  heart: number;
   reach: number;
 }
 
 /** The shop's: the fire in the stove's mouth. */
-export const STOVE_LIGHT: RoomLight = { x: 49, y: 38, reach: 92 };
+export const STOVE_LIGHT: RoomLight = { x: 49, y: 38, heart: 0, reach: 92 };
 
 /** The share of its own colour a thing at (x, y) keeps at full night, by channel. */
 export function shadeAt(l: RoomLight, x: number, y: number): [number, number, number] {
-  const t = Math.min(1, Math.hypot(x - l.x, (y - l.y) * DOWN) / l.reach);
+  const t = Math.min(1, Math.max(0, (Math.hypot(x - l.x, (y - l.y) * DOWN) - l.heart) / (l.reach - l.heart)));
   const near = 1 - t * t * (3 - 2 * t);
   return [0, 1, 2].map((c) => SHADE_FAR[c]! + (SHADE_NEAR[c]! - SHADE_FAR[c]!) * near) as [number, number, number];
 }
