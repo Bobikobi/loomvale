@@ -282,8 +282,22 @@ def head_size(frames, stance):
     if ref == 0.0:
         return [], None, "n/a"
     ratios = [round(head_px(f, cols) / ref, 2) for f in frames]
+    return _head_verdict(ratios)
+
+
+def _head_verdict(ratios):
     med = float(np.median(ratios))
     return ratios, round(med, 2), "PASS" if abs(med - 1.0) <= HEAD_SIZE_TOL else "FAIL"
+
+
+def head_size_packed(frames, idle, hair):
+    """Gate (i) on a PACKED sheet, against the figure's own packed idle of the same view: the pixels in the hair ramp's steps `hair` (r, g, b), the reference being the median idle cell.
+    `head_size` finds the hair by the colours the still has nowhere below the head. A figure repacked on ramps of her own shares none of the still's exact colours, so it read six good
+    moves of seven as a wrong size (22.12); with one ramp on both sides the same seven read 0.94 to 1.01. The command is headsize.py."""
+    ref = float(np.median([head_px(f, hair) for f in idle])) if idle else 0.0
+    if ref == 0.0:
+        return [], None, "n/a"
+    return _head_verdict([round(head_px(f, hair) / ref, 2) for f in frames])
 
 
 

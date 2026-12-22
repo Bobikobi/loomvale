@@ -53,5 +53,27 @@ class HeadSize(unittest.TestCase):
         self.assertEqual(gates.head_size([figure(1)], flat)[2], "n/a")
 
 
+class HeadSizePacked(unittest.TestCase):
+    """The packed sheet against the packed idle: the hair is told by its ramp, also when a step of it is found below the head."""
+
+    @staticmethod
+    def packed(k, lying=False):
+        f = figure(k, lying)
+        f[119, 62:64, :3] = HAIR   # a hair step on the body: the still's own rule drops this colour
+        return f
+
+    def test_a_shared_step_blinds_the_still_rule_and_not_the_ramp(self):
+        self.assertEqual(gates.head_size([self.packed(1)], self.packed(1))[2], "n/a")
+        self.assertEqual(gates.head_size_packed([self.packed(1), self.packed(1, True)], [self.packed(1)], {HAIR})[2], "PASS")
+
+    def test_too_large_and_too_small_fail(self):
+        for k in (1.6, 0.7):
+            r, med, v = gates.head_size_packed([self.packed(k)] * 3, [self.packed(1)] * 2, {HAIR})
+            self.assertEqual(v, "FAIL", (r, med))
+
+    def test_an_idle_without_the_ramp_is_not_judged(self):
+        self.assertEqual(gates.head_size_packed([figure(1)], [figure(1)], {(1, 2, 3)})[2], "n/a")
+
+
 if __name__ == "__main__":
     unittest.main()
