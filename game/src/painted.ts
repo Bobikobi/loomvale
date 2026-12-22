@@ -1625,6 +1625,7 @@ export class PaintedMount {
       this.stepSeeThrough(this.lastDelta);
       this.stepLow();
       this.stepFront();
+      this.hidden.settle(this.figPts);   // the pieces and the front windows have both marked what they cover
       this.stepStrips();
       this.stepFooting();
       this.blades?.step(time, delta);
@@ -5677,7 +5678,6 @@ export class PaintedMount {
       this.seeMaskAt(m, lx + m.padX, ly + m.padY, this.seeFade * m.k);
     }
     this.stepSeeStand(step, pts, mx, my);
-    this.hidden.settle(this.figPts);
   }
 
   /**
