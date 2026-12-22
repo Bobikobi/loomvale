@@ -131,11 +131,17 @@ window.__e2e = (() => {
       }
       return null;
     };
-    for (const land of [...lands, null]) {
+    for (const read of lands) {
+      const land = read();
+      // the feet stand in no piece of this reading: it says nothing about their way
+      if (land.start(pos) < 0) continue;
       const found = reach(turns, land) || reach(goals, land);
       if (found) return found;
     }
-    return null;
+    const found = reach(turns) || reach(goals);
+    // the walk may lead through a drawn wall: said, so a red run shows it
+    if (found && lands.length) found.byTiles = true;
+    return found;
   };
   // Where the painted land's foot lines let the feet stand. A wall drawn on the plate stops the feet and shuts no tile, and one that runs through
   // the middle of a tile leaves it in two pieces (the ruined hall's north wall in row 8: the plan went from 26,8 straight down to 26,9, through it). Each tile is
@@ -144,7 +150,7 @@ window.__e2e = (() => {
   // none in a shop and on the pixel ground, which have no such lines.
   const footLands = () => {
     const painted = g().painted;
-    return room() || !painted || typeof g().world.kitFeet !== 'function' ? [] : [footPieces(2), footPieces(0)];
+    return room() || !painted || typeof g().world.kitFeet !== 'function' ? [] : [() => footPieces(2), () => footPieces(0)];
   };
   const footPieces = (spare) => {
     const w = g().world, painted = g().painted;
@@ -173,11 +179,22 @@ window.__e2e = (() => {
       }
       return true;
     };
+    // open ground all round, no step refused: the body's box meets nothing anywhere on the tile, so its points need no look each
+    const plain = (x, y) => {
+      for (let i = x - 1; i <= x + 1; i++) for (let j = y - 1; j <= y + 1; j++) {
+        if (!open(i, j, i, j) || (i >= x && !open(i, j, i - 1, j)) || (j >= y && !open(i, j, i, j - 1))) return false;
+      }
+      return true;
+    };
     // the piece of each point of a tile: -1 where the feet cannot stand
     const piecesOf = (x, y) => {
       const k = x + ',' + y;
       if (tiles.has(k)) return tiles.get(k);
       const discs = near.get(k) || [], of = new Array(N * N).fill(-1);
+      if (discs.length === 0 && plain(x, y)) {
+        tiles.set(k, of.fill(0));
+        return of;
+      }
       const free = of.map((_, i) => {
         const px = x * ${ART_PX} + (i % N + 0.5) * STEP, py = y * ${ART_PX} + (Math.floor(i / N) + 0.5) * STEP;
         return boxOpen(px, py) && !discs.some((q) => hits(px, py, q));
@@ -201,10 +218,10 @@ window.__e2e = (() => {
       return of;
     };
     return {
-      // the piece the feet stand in: the free point nearest to them
+      // the piece the feet stand in: the free point nearest to them, no further than a wall is thick to the round foot (its far side is 26 px away); -1 for none
       start(pos) {
         const of = piecesOf(pos[0], pos[1]), fx = w.body.x - pos[0] * ${ART_PX}, fy = w.body.y - pos[1] * ${ART_PX};
-        let best = -1, least = Infinity;
+        let best = -1, least = 12;
         of.forEach((p, i) => {
           const d = Math.hypot((i % N + 0.5) * STEP - fx, (Math.floor(i / N) + 0.5) * STEP - fy);
           if (p >= 0 && d < least) { least = d; best = p; }
@@ -406,6 +423,8 @@ interface Plan {
   path: Dir[];
   face: Dir;
   goal: [number, number];
+  /** the painted land's foot lines leave no way, so the tiles alone gave this one */
+  byTiles?: boolean;
 }
 /** A ready plant, stone or log that shuts the way (__e2e.blocker). */
 interface Blocker {
@@ -562,6 +581,7 @@ class Player {
   private async planTo(rect: Rect, what: string): Promise<Plan> {
     for (let cleared = 0; ; cleared++) {
       const plan = await this.page.eval<Plan | null>(`__e2e.plan(${JSON.stringify(rect)})`);
+      if (plan?.byTiles) console.log(`[${this.name}] the way to ${what} is planned by tiles: the foot lines leave none`);
       if (plan) return plan;
       // a ready plant, stone or log stands in the way as a wall does and opens its tile once it is taken (the road to the collapsed hall
       // runs down the east side of the night ruins past the lone log at 45,25): the player takes what shuts the road, as a player does

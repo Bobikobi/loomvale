@@ -359,7 +359,7 @@ describe('the valley', () => {
 
 /** What the page of the opening e2e answers: its planner, the node that shuts a way and its probe of a step, as game/e2e/opening.ts ships them. */
 interface OpeningPage {
-  plan(rect: Rect): { path: string[]; face: string; goal: Tile } | null;
+  plan(rect: Rect): { path: string[]; face: string; goal: Tile; byTiles?: boolean } | null;
   blocker(rect: Rect): { id: string; source: string; x: number; y: number } | null;
   open(x: number, y: number, from?: Tile): boolean;
 }
@@ -464,6 +464,12 @@ describe('the opening e2e plans its walks by the same rule, as its page runs it'
     const seen = openingPage(r, from, { discs, feet }).plan(rect)!;
     expect(crosses(seen.path)).toEqual([]);
     expect(replay(r, from, seen.path)).toMatchObject({ end: seen.goal, refused: [] });
+    expect(seen.byTiles).toBeUndefined();
+    // shut in on every side, the lines leave no way: the tiles answer, and the plan says so
+    const ring = Array.from({ length: 24 }, (_, i): Disc => ({ x: feet[0] + 40 * Math.cos((i * Math.PI) / 12), y: feet[1] + 40 * Math.sin((i * Math.PI) / 12), r: 7 }));
+    expect(openingPage(r, from, { discs: ring, feet }).plan(rect)).toEqual({ ...blind, byTiles: true });
+    // and with the feet inside a line's own foot too: no piece is theirs
+    expect(openingPage(r, from, { discs: [{ x: feet[0], y: feet[1], r: 20 }], feet }).plan(rect)).toEqual({ ...blind, byTiles: true });
   });
 
   /** What the content names, found by its id: a missing one says which. */
