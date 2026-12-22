@@ -106,6 +106,21 @@ describe('the spawn pool', () => {
   });
 });
 
+it('warns once per plan region with a missing quest', () => {
+  const region = { purpose: 'passage' as const, cells: [[0, 0, 1, 1] as [number, number, number, number]] };
+  const b = withMap({ plan: { regions: [
+    { ...region, id: 'core/early', opens_by: 'wake' },
+    { ...region, id: 'core/known', opens_by: Object.keys(bundle.quests)[0]! },
+    { ...region, id: 'core/optional' },
+    { ...region, id: 'core/first', opens_by: 'core/missing' },
+    { ...region, id: 'core/second', opens_by: 'core/missing' },
+  ] } });
+  expect(checkMapPlan(b, {}).filter((issue) => issue.where.endsWith('.opens_by'))).toEqual([
+    { file: 'content/core/map.json', where: 'map.plan.regions.3.opens_by', message: 'region "core/first" names missing quest "core/missing"', level: 'warning' },
+    { file: 'content/core/map.json', where: 'map.plan.regions.4.opens_by', message: 'region "core/second" names missing quest "core/missing"', level: 'warning' },
+  ]);
+});
+
 describe('G71: the first night is held by size', () => {
   it('measures daylight from waking at noon to the first dusk with the params clock', () => {
     // tick 0 is noon; night begins at 20:00, eight game hours of a day later

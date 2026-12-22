@@ -43,6 +43,8 @@ import { tagIssues } from './art/tags-check';
 import { angleOutsideIssues } from './angles/outside';
 import { ruleValueIssues } from './decisions/rule-values';
 import { valleyOverlapIssues } from './valley-overlap';
+import { checkOccluders } from './occluder-gate';
+import { checkWildNumbers, checkWildParams } from './wild-numbers';
 import { raceHeightIssues } from './art/race-height';
 import { checkInk } from './ink-check';
 import { checkSideReach } from './side-reach-check';
@@ -173,6 +175,11 @@ export function runRepoCheck(opts: { root?: string; repo?: string; env?: Readonl
   issues.push(...angleOutsideIssues(result.assembled, base.ref, repo));
   issues.push(...ruleValueIssues(repo));
   issues.push(...valleyOverlapIssues(repo));
+  issues.push(...checkOccluders(repo, opts.root));
+  if (result.assembled.bundle) {
+    const { map, params } = result.assembled.bundle;
+    issues.push(...checkWildNumbers(map.creatures, result.assembled.origin[map.id] ?? 'content/core/map.json', repo), ...checkWildParams(params, repo));
+  }
   issues.push(...raceHeightIssues(repo));
   const otherGames = checkOtherGames(repo, env);
   issues.push(...otherGames.issues);

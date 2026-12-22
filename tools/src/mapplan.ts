@@ -319,7 +319,10 @@ export function checkMapPlan(b: Bundle, origin: Record<string, string>): Issue[]
     r.cells.forEach(([x, y, w, h], k) => {
       if (x + w > m.width || y + h > m.height) err(`${where}.cells.${k}`, 'reaches past the edge of the map');
     });
-    // a region quest named before it is written is the plan's to-do, not a fault: its gate stays shut ground until then
+    // a region may name its quest before it is written: its gate stays shut ground until then, and the check says so
+    if (r.opens_by !== undefined && r.opens_by !== 'wake' && !Object.hasOwn(b.quests, r.opens_by)) {
+      warn(`${where}.opens_by`, `region "${r.id}" names missing quest "${r.opens_by}"`);
+    }
   });
 
   checkPaths(b, plan, err, warn);
