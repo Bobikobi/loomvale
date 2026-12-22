@@ -1180,7 +1180,7 @@ function answer(ctx: Ctx, choice: number | undefined): void {
     s.ledger.minted += reward.gold_mg;
     ctx.events.push({ e: 'gold', delta: reward.gold_mg });
   }
-  applyReward(ctx, { items: reward.items });
+  applyReward(ctx, { items: reward.items }, false);
   ctx.events.push({ e: 'sea', passage: aboard.passage, event: now.event.id, outcome: 'met' });
 }
 
@@ -1453,15 +1453,24 @@ function turnIn(ctx: Ctx, questId: string, at: Tile | undefined, explicit: boole
     s.ledger.minted += reward.gold_mg;
     ctx.events.push({ e: 'gold', delta: reward.gold_mg });
   }
-  applyReward(ctx, reward);
+  applyReward(ctx, reward, q.giver !== undefined);
   s.player.quests[questId] = 'done';
   ctx.events.push({ e: 'quest', quest: questId, state: 'done' });
 }
 
-/** The non-currency part shared by quest and expedition rewards. */
-function applyReward(ctx: Ctx, reward: Pick<QuestDef['reward'], 'items' | 'recipes' | 'opens'>): void {
+/**
+ * The non-currency part shared by quest, sea and expedition rewards. A reward that finds no room is never lost: one a giver
+ * hands over waits with them (`waits`: the hand-in is refused whole; DECISIONS.md, 2026-10-10, "A full bag"), any other lies on
+ * the player's tile, as what a dressed animal gives does.
+ */
+function applyReward(ctx: Ctx, reward: Pick<QuestDef['reward'], 'items' | 'recipes' | 'opens'>, waits: boolean): void {
   const { b, s } = ctx;
-  for (const stack of reward.items ?? []) addItem(ctx, rewardItem(b, s.player.pocket, stack), stack.qty);
+  for (const stack of reward.items ?? []) {
+    const item = rewardItem(b, s.player.pocket, stack);
+    const rest = stack.qty - addItem(ctx, item, stack.qty, true);
+    if (rest > 0 && waits) refuse(placeRoom(b, s, item) < 1 ? 'Your bag is full.' : TOO_HEAVY);
+    if (rest > 0) layRest(ctx, item, rest);
+  }
   for (const recipe of reward.recipes ?? []) learnRecipe(ctx, recipe);
   for (const place of reward.opens ?? []) {
     if (s.player.restored.includes(place)) continue;
@@ -1607,7 +1616,7 @@ function expeditions(ctx: Ctx): void {
     ) {
       progress.climax = true;
       ctx.events.push({ e: 'climax', expedition: x.id });
-      applyReward(ctx, x.reward);
+      applyReward(ctx, x.reward, false);
     }
   }
 }
@@ -2385,6 +2394,12 @@ function dropItem(ctx: Ctx, itemId: string, qty: number, batches: HuntBatch[]): 
   ctx.events.push({ e: 'drop', item: itemId, qty, at });
 }
 
+/** What was given and found no room in the bag: it lies on the player's tile, its spoilage clock started. */
+function layRest(ctx: Ctx, itemId: string, qty: number): void {
+  const until = huntGoodsExpiry(ctx.b, itemId, awakeHuntTick(ctx.s));
+  dropItem(ctx, itemId, qty, until === undefined ? [] : [{ qty, until }]);
+}
+
 /** Pick up a dropped thing from the tile the player stands on: as much as the places and the weight take. */
 function pickUp(ctx: Ctx, itemId: string, qty?: number): void {
   const { b, s } = ctx;
@@ -2562,11 +2577,7 @@ function dress(ctx: Ctx, carcassId: number, at: Tile): void {
   for (const g of goods) {
     // quiet: the drop event below says where the rest went
     const kept = take(ctx, g.item, g.qty, true);
-    const surplus = g.qty - kept;
-    if (surplus > 0) {
-      const until = huntGoodsExpiry(b, g.item, awakeHuntTick(s));
-      dropItem(ctx, g.item, surplus, until === undefined ? [] : [{ qty: surplus, until }]);
-    }
+    if (kept < g.qty) layRest(ctx, g.item, g.qty - kept);
   }
   p.carcasses = list.filter((x) => x.id !== carcassId);
   busy(ctx, 'dress', ms);
