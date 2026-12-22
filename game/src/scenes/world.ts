@@ -228,7 +228,7 @@ export interface Target {
   /** the tile the ground ring marks, or `ground` (world px) where the thing lies elsewhere than on its tile's foot */
   tile: [number, number];
   ground?: { x: number; y: number };
-  /** a node above her level: anything else she can do from here is offered before it */
+  /** a node above her level: a thing she can use on any tile in reach is offered before it */
   locked?: boolean;
 }
 

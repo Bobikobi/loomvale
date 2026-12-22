@@ -82,7 +82,7 @@ export interface Target {
   /** the tile the marker points at, and how tall the thing standing there is, in metres */
   tile: [number, number];
   top: number;
-  /** a node above her level: anything else she can do from here is offered before it */
+  /** a node above her level: a thing she can use on any tile in reach is offered before it */
   locked?: boolean;
 }
 
