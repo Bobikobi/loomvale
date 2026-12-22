@@ -35,7 +35,7 @@ export function stripDepth(originY: number, foot: number, art: number): number {
 /** What a strip covers of a body the night lights (pool-casters.ts CasterCover): its own rectangle in the world and the plate's alpha in it. */
 export function stripCover(id: number, r: OccRect, alpha: Uint8Array, originX: number, originY: number, art: number): CasterCover & { key: string } {
   const [x, y, w, h] = r;
-  return { key: `strip#${id}`, view: { bx: originX + x / art, by: originY + y / art, bw: w / art, bh: h / art, cutX: 0, cutY: 0, cutW: w, cutH: h, flipX: false }, alpha, aw: w, ah: h };
+  return { key: `w${id}`, view: { bx: originX + x / art, by: originY + y / art, bw: w / art, bh: h / art, cutX: 0, cutY: 0, cutW: w, cutH: h, flipX: false }, alpha, aw: w, ah: h };
 }
 
 /** Whether the plate pixel (x, y) is drawn over an actor whose foot is on land art row `actorFoot`: it lies in a strip and the strip's depth is above the actor's. */

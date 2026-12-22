@@ -1246,8 +1246,9 @@ export class PaintedMount {
   /** the strips showing now, by rectangle: a crop of its unit's own walls texture at the depth of its foot, taken from the unit's pool and given back when no actor behind it needs it */
   private stripImgs = new Map<number, { im: Phaser.GameObjects.Image; key: string }>();
   private stripPool = new Map<string, Phaser.GameObjects.Image[]>();
-  /** what each strip covers of a lit body (stripCovers), read from its unit's walls texture once and dropped with the unit; null when unreadable */
-  private readonly stripAlphas = new Map<number, { key: string; cover: (CasterCover & { key: string }) | null }>();
+  /** each rectangle as a cover of a lit body (stripCovers), made once and dropped with its unit */
+  private readonly stripRecs = new Map<number, { key: string; cover: CasterCover & { key: string } }>();
+  private readonly strips = new WeakSet<object>();
   /** per `texture|frame`, the box of the frame's opaque pixels (opaqueBox); null when unreadable */
   private boxes = new Map<Phaser.Textures.Frame, Box | null>();
   private boxCanvas?: HTMLCanvasElement;
@@ -2544,48 +2545,42 @@ export class PaintedMount {
   private newStrip(key: string, unit: StreamUnitMeta): Phaser.GameObjects.Image {
     const w = this.world;
     const [x, y] = this.origin;
-    // 'wallStrip': it stands at its unit's corner with the whole unit's box, so a scan of the scene for what is near leaves it out and asks stripCovers
-    const im = w.add.image(x + unit.x / ART, y + unit.y / ART, key).setOrigin(0).setScale(1 / ART).setLighting(true).setData('wallStrip', true);
+    const im = w.add.image(x + unit.x / ART, y + unit.y / ART, key).setOrigin(0).setScale(1 / ART).setLighting(true);
     w.noCast.add(im);
+    this.strips.add(im);
     return im;
   }
 
   /**
-   * The strips showing now that are drawn over a body: over its box `b` (world px) and at a depth past `depth`. The night's light leaves their pixels to the wall (world.ts coversOf); without
-   * them a wall's stones before hidden legs took the body's light, and the legs showed on the wall as a dull shape. Asked by the land's own index, so it costs the cells under the box.
+   * The walls before body `p`, as covers of the night's light on it (world.ts coversOf): their pixels keep the wall's light. Without them a wall's stones before hidden legs took the
+   * body's light, and the legs showed on the wall as a dull shape. Read from the list stepStrips made for this body the frame before (its box and depth are asked there), so a piece of
+   * the painting, which asks for none, gets none.
    */
-  stripCovers(b: { x: number; y: number; right: number; bottom: number }, depth: number, out: (CasterCover & { key: string })[]): void {
-    if (!this.occ || this.stripImgs.size === 0) return;
-    const [ox, oy] = this.origin;
-    this.stripAsk.clear();
-    this.occ.query((b.x - ox) * ART, (b.y - oy) * ART, (b.right - ox) * ART, (b.bottom - oy) * ART, depth - oy, ART, this.stripAsk);
-    for (const id of this.stripAsk) {
+  stripCovers(p: object, out: (CasterCover & { key: string })[]): void {
+    const ids = this.actorAsks.get(p)?.ids;
+    if (!ids) return;
+    for (const id of ids) {
       const st = this.stripImgs.get(id);
       if (!st) continue;
-      let a = this.stripAlphas.get(id);
-      if (!a) this.stripAlphas.set(id, (a = { key: st.key, cover: this.readStrip(id, st.im) }));
-      if (a.cover) out.push(a.cover);
+      let c = this.stripRecs.get(id);
+      if (!c) this.stripRecs.set(id, (c = { key: st.key, cover: this.readStrip(id, st.key) }));
+      out.push(c.cover);
     }
   }
 
-  /** Strip `id`'s cover, its alpha cut from its unit's walls picture; null when the picture cannot be read. */
-  private readStrip(id: number, im: Phaser.GameObjects.Image): (CasterCover & { key: string }) | null {
+  /** Rectangle `id` as a cover, its alpha read out of its unit's walls picture. */
+  private readStrip(id: number, key: string): CasterCover & { key: string } {
     const r = this.occ!.rects[id]!;
     const unit = this.occ!.unitOf(id);
-    const c = document.createElement('canvas');
-    c.width = r[2];
-    c.height = r[3];
-    const ctx = c.getContext('2d', { willReadFrequently: true });
-    if (!ctx) return null;
-    try {
-      ctx.drawImage(im.frame.source.image as CanvasImageSource, r[0] - unit.x, r[1] - unit.y, r[2], r[3], 0, 0, r[2], r[3]);
-      const d = ctx.getImageData(0, 0, r[2], r[3]).data;
-      const alpha = new Uint8Array(r[2] * r[3]);
-      for (let i = 0; i < alpha.length; i++) alpha[i] = d[i * 4 + 3]!;
-      return stripCover(id, r, alpha, this.origin[0], this.origin[1], ART);
-    } catch {
-      return null;
-    }
+    const [x, y, w, h] = r;
+    const alpha = new Uint8Array(w * h);
+    for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) alpha[j * w + i] = this.wallAlpha(key, x - unit.x + i, y - unit.y + j);
+    return stripCover(id, r, alpha, this.origin[0], this.origin[1], ART);
+  }
+
+  /** Whether `o` is a wall's strip: it stands at its unit's corner with the whole unit's box, so what looks for near things by their place leaves it out. */
+  isStrip(o: object): boolean {
+    return this.strips.has(o);
   }
 
   /** A unit's strips go with it. */
@@ -2593,7 +2588,7 @@ export class PaintedMount {
     for (const [id, st] of this.stripImgs) if (st.key === key) { this.world.noCast.delete(st.im); st.im.destroy(); this.stripImgs.delete(id); }
     for (const im of this.stripPool.get(key) ?? []) { this.world.noCast.delete(im); im.destroy(); }
     this.stripPool.delete(key);
-    for (const [id, a] of this.stripAlphas) if (a.key === key) this.stripAlphas.delete(id);
+    for (const [id, c] of this.stripRecs) if (c.key === key) this.stripRecs.delete(id);
   }
 
   /** The meadow's pass on a ground unit's image, once its mask is in: a land with no mask for it leaves the unit as it was. */
