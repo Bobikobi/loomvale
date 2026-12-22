@@ -111,6 +111,7 @@ import { deepTile } from '../waterbody';
 import { appearPictures, mirroredAt, plantLook, TUFTS } from '../plantlook';
 import { figureDepth, propDepth } from '../prop-depth';
 import { canopyGroups, gustAt, hash, remapTone, swayOn, toneField, type Tone } from '../richground';
+import { type WildTurn, wildTurnDir } from '../wild-view';
 import { DEFAULT_WIND, leanSignalAt, type Wind } from '../wind';
 import { MASKED, MaskSway } from '../swaymask';
 import { gpuName } from '../device';
@@ -120,7 +121,7 @@ import type { WeatherName } from '@game/schema';
 import { LANDING, LANDINGS, MARK_LIFE, RAIN_FALL, RAIN_LIFE, RAIN_MAX, RAIN_SLANT, type Landing, bankFog, dropsAlive, landingsPerSecond, markPixels, skyLook, streakPixels, washRgb } from '../rain';
 import { ambientOf } from '../ambient';
 import { FrameCounters, countersWanted } from '../counters';
-import { DRAWN_EYE, DRAWN_EYE_AT, headLowAt, GLOW_SUB, type Run, WOLF_EYES, bangAt, denFacing, denMarks, flareAt, glowPixels, huntGround, wolfDrawn, wolfDrawnAt, wolfGlowShown } from '../predator';
+import { DRAWN_EYE, DRAWN_EYE_AT, headLowAt, GLOW_SUB, type Run, type Spot, WOLF_EYES, bangAt, denFacing, denHeading, denMarks, flareAt, glowPixels, huntGround, wolfDrawn, wolfDrawnAt, wolfGlowShown } from '../predator';
 import { edgeAlpha, joltOf, shakeIntensity } from '../jolt';
 import { CHIMNEY_SMOKE, DRIFT_TEXTURE, Drifters, driftOn } from '../drift';
 import { FireFlicker, FlameClock, emberEvery, seedOf, seeded, sparkGap } from '../flicker';
@@ -790,7 +791,10 @@ export class WorldScene extends Phaser.Scene {
     creature?: string;
     home?: { x: number; y: number };
     art?: {
-      watch: WalkWatch; dir: Dir; verb: 'walk' | 'idle'; start: number; stride?: Stride; key?: string; found?: FoundCreature; foot?: { x: number; y: number };
+      watch: WalkWatch; dir: Dir;
+      /** the way it looks when nothing calls it, and the turn its picture is in: a half turn goes through the front (`wildTurnDir`) */
+      rest: Dir; turn?: WildTurn;
+      verb: 'walk' | 'idle'; start: number; stride?: Stride; key?: string; found?: FoundCreature; foot?: { x: number; y: number };
       /** the bite playing now (its sheet and when it began), and the root shift it left in world units, held until it backs off at `freed` */
       bite?: { found: FoundCreature; start: number; plan: BitePlan; stop: number; warn?: boolean; contact?: boolean; landed?: boolean };
       /** a feint under way before the leap: its crouch, its wait and its circle (bite-plan.ts) */
@@ -1663,7 +1667,7 @@ export class WorldScene extends Phaser.Scene {
         if (p.hazard.kind !== 'predator') this.noCast.add(spr);
         this.hazards.push({
           spr, kind: p.hazard.kind, rule, eyes, gaze, halo, flare, marks,
-          ...(creature ? { creature, home: { x: cx, y: bottom }, art: { watch: new WalkWatch(), dir: denFacing(p.hazard), verb: 'idle' as const, start: 0 } } : {}),
+          ...(creature ? { creature, home: { x: cx, y: bottom }, art: { watch: new WalkWatch(), dir: denFacing(p.hazard), rest: denFacing(p.hazard), verb: 'idle' as const, start: 0 } } : {}),
         });
         continue;
       }
@@ -4789,6 +4793,7 @@ export class WorldScene extends Phaser.Scene {
     const found = creatureClipFor(this.b.sprites as CreatureSprites, h.creature, 'bite', dir);
     if (!found) return false;
     art.dir = dir;
+    delete art.turn;
     const timing = timingOf(found);
     const shape = plan ?? { ...planFor(h.rule?.id ?? '', 0, timing), tell: sinkMs(timing) };
     art.bite = { found, start: now, plan: shape, stop: hitstopMs(RICH.motion, true), warn: plan !== undefined };
@@ -5349,8 +5354,11 @@ export class WorldScene extends Phaser.Scene {
       // a wolf that keeps its den, or any wolf with motion reduced, draws no crouch: it holds the pose on the kernel's own clock
       if (h.art) h.art.held = hunting && (!rule?.round || !RICH.motion) && crouchHeld(nextBiteAt(this.b, chase) - s.tick);
       if (!rule?.round) {
-        // a wolf that keeps its den stands where it was put, in its idle, looking the way its place says (`denFacing`)
-        if (h.art && h.home) this.dressWolf(h, now, [rule?.rect.x ?? 0, rule?.rect.y ?? 0], [0, 0], h.home.x, h.home.y);
+        // a wolf that keeps its den stands where it was put, in its idle, looking the way its place says, and at her while it hunts her (`denHeading`)
+        if (h.art && h.home) {
+          const den: Spot = [rule?.rect.x ?? 0, rule?.rect.y ?? 0];
+          this.dressWolf(h, now, den, denHeading(den, h.art.rest, hunting ? s.state.player.at : undefined), h.home.x, h.home.y);
+        }
         this.snarl(h);
         continue;
       }
@@ -5540,7 +5548,10 @@ export class WorldScene extends Phaser.Scene {
         }
       }
     }
-    if (face && !leap && !crouch) art.dir = face.dir;
+    if (face && !leap && !crouch) {
+      if (art.turn?.to !== face.dir) art.turn = { from: art.dir, to: face.dir, start: now };
+      art.dir = wildTurnDir(art.turn, now);
+    }
     const found = leap ? leap.found : crouch ? crouch.found : creatureClipFor(this.b.sprites as CreatureSprites, h.creature, verb, art.dir);
     if (!found) return undefined;
     if (verb !== art.verb) {

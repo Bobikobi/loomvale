@@ -592,7 +592,7 @@ describe('the wrong-draws library is a view of the index', () => {
 
 describe('the committed index', () => {
   const path = join(root, 'tools/kit-gen/drafts.jsonl');
-  const drafts = existsSync(path) ? [...DraftIndex.open(path).drafts.values()] : [];
+  const drafts = existsSync(path) ? [...foldIndex(parseIndex(readFileSync(path, 'utf8'))).values()] : []; // the public file alone: a machine's own rows are not committed
 
   test('every line reads, every id is its raw hash, every stored draft names the drafts repo', () => {
     const lines = existsSync(path) ? parseIndex(readFileSync(path, 'utf8')) : [];
