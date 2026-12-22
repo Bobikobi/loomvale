@@ -100,6 +100,7 @@ import { distanceTo } from './waterfield';
 import { SHADE_REACH, type PxRect, type WallRects, parseWalls, wallCuts } from './wall-rects';
 import { linkOf, piecesOf, walkableCell } from './painted-link';
 import { CANOPY, COVER, CoverLink, coverAt, coverBake, coverBakeSteps, coverDeep, coverKey, coverMasks, isMassPiece, type CoverMasks, type CoverPost } from './painted-cover';
+import { uploadCover } from './cover-upload';
 import { CONTACT_AIM_L, FIGURE_ART_H, PAINTED_SCREEN_PX_PER_ART_PX, SOLE_BELOW_BOTTOM, standSole, aimAlpha, paintedCameraZoom, phoneCameraZoom, bottomRow, easeAlpha, feetOffset, lstar, median } from './contact.js';
 import { frameNow } from './view';
 import { opaqueBoxOf, unionRect, type Box } from './opaque-box';
@@ -2851,7 +2852,8 @@ export class PaintedMount {
     if (w.textures.exists(key)) w.textures.remove(key);
     const tex = w.textures.createCanvas(key, m.w, m.h);
     if (!tex) throw new Error('painted: the cover shade was refused');
-    tex.setFilter(Phaser.Textures.FilterMode.NEAREST);
+    // baked at half size: read linear, so its edge is a soft step (uploadCover keeps it so at every bake)
+    tex.setFilter(Phaser.Textures.FilterMode.LINEAR);
     this.coverTex = tex;
     const tmp = document.createElement('canvas');
     tmp.width = m.w;
@@ -2894,7 +2896,7 @@ export class PaintedMount {
     t.putImageData(new ImageData(data as unknown as Uint8ClampedArray<ArrayBuffer>, m.w, m.h), 0, 0);
     ctx.clearRect(0, 0, m.w, m.h);
     ctx.drawImage(tmp, 0, 0);
-    tex.refresh();
+    uploadCover(tex);
   }
 
   /** Hands the shade worker a sun to bake the cover at; one job is out at a time and the newest ask waits behind it (a bake that was waiting is dropped). False where there is no worker. */
@@ -2924,7 +2926,7 @@ export class PaintedMount {
         const ctx = tex.getContext();
         ctx.clearRect(0, 0, m.w, m.h);
         ctx.drawImage(r.bitmap, 0, 0);
-        tex.refresh();
+        uploadCover(tex);
       }
       r.bitmap?.close();
       if (this.shadeReader) this.postCover(this.shadeReader, post);
@@ -4968,7 +4970,7 @@ export class PaintedMount {
     const ctx = job.tex.getContext();
     ctx.clearRect(0, 0, job.m.w, job.m.h);
     ctx.drawImage(job.tmp, 0, 0);
-    job.tex.refresh();
+    uploadCover(job.tex);
     return true;
   }
 
