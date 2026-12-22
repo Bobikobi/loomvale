@@ -51,7 +51,7 @@ export const MIST = {
     { size: 0.49, pace: 1.35, share: 0.29, grain: -31, turn: 9 },
     { size: 0.21, pace: 1.8, share: 0.16, grain: 52, turn: -11 },
   ],
-  /** the hole round her: how many spreads it pulls a field down, from where it lets go to where it is gone (tiles), how much shorter it is up and down, and her middle above her tile's (scene px) */
+  /** the hole round her: how many spreads it pulls a field down, from where it lets go to where it is gone (tiles), how much shorter it is up and down, and how far her middle lies below the middle of her tile (scene px) */
   hole: { deep: 4, from: 1.2, to: 3, tall: 1.25, middle: 20 },
   /** a bank's thin skirt and thick heart: their edges in spreads from the cut, and the skirt's share */
   skirt: [-0.75, -0.15],
