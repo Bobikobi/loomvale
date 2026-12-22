@@ -1,9 +1,9 @@
 {
   "generated_by": "pnpm valley:inventory",
-  "summary": "772 rows (712 with art, 60 n/a): 1 16px, 306 rich, 302 drawn clip, 103 code-drawn, 0 missing",
+  "summary": "773 rows (713 with art, 60 n/a): 1 16px, 307 rich, 302 drawn clip, 103 code-drawn, 0 missing",
   "counts": {
     "16px": 1,
-    "rich": 306,
+    "rich": 307,
     "drawn clip": 302,
     "code-drawn": 103,
     "missing": 0,
@@ -116,7 +116,7 @@
     },
     "prop": {
       "16px": 0,
-      "rich": 59,
+      "rich": 60,
       "drawn clip": 3,
       "code-drawn": 0,
       "missing": 0,
@@ -6628,6 +6628,16 @@
       "note": "core/base-kit:props/broken_statue",
       "source": "content/core/map.json",
       "sheet": "content/kit/core/props/broken_statue.png"
+    },
+    {
+      "id": "core/town-fire",
+      "kind": "prop",
+      "where": "17,3",
+      "state": "rich",
+      "frames": null,
+      "note": "fire; core/base-kit:props/town_fire_low_cold",
+      "source": "content/core/map.json",
+      "sheet": "content/kit/core/props/town_fire_low_cold.png"
     },
     {
       "id": "core/town-lantern",
