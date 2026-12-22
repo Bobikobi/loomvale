@@ -3,8 +3,8 @@
  * build the map"). A land's `feet` list holds one trunk disc per tree; a piece of `objects` that is not the wood's mass and
  * holds two of those feet is two trees left as one piece with one foot. Pure: a land's scene in, the pieces that break it out.
  */
-import { isMassPiece } from './painted-cover';
-import type { PaintedScene } from './painted';
+import { isMassPiece } from '../../game/src/painted-cover';
+import type { PaintedScene } from '../../game/src/painted';
 
 /** A trunk stands in the lower part of its piece; a neighbour's foot under the canopy's upper part is not this piece's. */
 const TRUNK_BAND = 0.6;

@@ -1,4 +1,5 @@
-import { readFileSync } from 'node:fs';
+import { spawnSync } from 'node:child_process';
+import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { listGroups } from '../../game/e2e/run';
@@ -52,8 +53,47 @@ describe('CI coverage', () => {
   });
 
   it('requires every other job from the required gate', () => {
-    expect(jobs['verify']).toMatch(/^ {4}name: Check, test, build and play$/m);
     const needs = /^ {4}needs: \[([^\]]+)\]$/m.exec(jobs['verify']!)?.[1]?.split(',').map((name) => name.trim());
     expect(needs?.sort()).toEqual(Object.keys(jobs).filter((name) => name !== 'verify').sort());
+  });
+
+  describe('a draft runs without the browser tests', () => {
+    const REQUIRED = 'Check, test, build and play';
+    const name = /^ {4}name: \$\{\{ (.+) && '([^']+)' \|\| '([^']+)' \}\}$/m.exec(jobs['verify']!)!;
+    const light = /^ {6}light: \$\{\{ (.+) \}\}$/m.exec(jobs['e2e-groups']!)?.[1];
+
+    it("never reports a draft's light run under the required check's name", () => {
+      expect(name[3]).toBe(REQUIRED);
+      expect(name[2]).not.toBe(REQUIRED);
+      // what skips the groups and what renames the gate are one condition: a light run cannot carry the required name
+      expect(name[1]).toBe(light);
+      expect(light).toBe("github.event_name == 'pull_request' && github.event.pull_request.draft && !contains(github.event.pull_request.labels.*.name, 'full-ci')");
+      // the required name belongs to one job of one workflow file (a second one would answer for it)
+      const others = readdirSync(join(ROOT, '.github/workflows')).filter((f) => f !== 'ci.yml')
+        .filter((f) => new RegExp(`^ +name: .*${REQUIRED}`, 'm').test(readFileSync(join(ROOT, '.github/workflows', f), 'utf8')));
+      expect(others).toEqual([]);
+    });
+
+    it('starts the full run when the draft is lifted, and not on every label', () => {
+      expect(/^ {4}types: \[(.+)\]$/m.exec(workflow)?.[1]).toBe('opened, synchronize, reopened, ready_for_review');
+    });
+
+    it('accepts exactly the skip each kind of run must have', () => {
+      const filter = /jq -e '\n([\s\S]+?)\n {10}'/.exec(jobs['verify']!)![1]!;
+      const gate = (docs: string, lightRun: string, e2e: string, unit = 'success'): boolean =>
+        spawnSync('jq', ['-e', filter], {
+          input: JSON.stringify({ 'e2e-groups': { result: 'success', outputs: { docs_only: docs, light: lightRun } }, unit: { result: unit, outputs: {} }, e2e: { result: e2e, outputs: {} } }),
+        }).status === 0;
+      expect(gate('false', 'false', 'success')).toBe(true);
+      expect(gate('false', 'false', 'skipped')).toBe(false);
+      expect(gate('false', 'true', 'skipped')).toBe(true);
+      expect(gate('true', 'false', 'skipped')).toBe(true);
+      expect(gate('true', 'true', 'skipped')).toBe(true);
+      expect(gate('false', 'true', 'failure')).toBe(false);
+      expect(gate('false', 'true', 'skipped', 'failure')).toBe(false);
+      // an answer that is missing is no answer
+      expect(gate('', 'false', 'skipped')).toBe(false);
+      expect(gate('false', '', 'skipped')).toBe(false);
+    });
   });
 });
