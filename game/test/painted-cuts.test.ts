@@ -92,32 +92,38 @@ describe('which drawing a thing wears', () => {
   });
 });
 
-describe('the painting\'s own berry bushes stand picked', () => {
+describe('a thing of the painting can wear a cut too', () => {
+  /** No piece asks for it yet: the picked twin of each painted berry bush, laid over the place the bush was cut from. */
+  const over: CutsData = {
+    ...data,
+    pieces: data.pieces.map((p) => {
+      const full = data.pieces.find((q) => q.id === p.of);
+      return full?.from ? { ...p, over: [full.from[0] - full.fx, full.from[1] - full.h] } : p;
+    }),
+  };
   const box = (id: string): { x0: number; y0: number; w: number; h: number } => {
-    const p = data.pieces.find((q) => q.id === id)!;
+    const p = over.pieces.find((q) => q.id === id)!;
     return { x0: p.over![0], y0: p.over![1], w: p.w, h: p.h };
   };
-  const all = data.pieces.filter((p) => p.over).map((p) => box(p.id));
+  const all = over.pieces.filter((p) => p.over).map((p) => box(p.id));
 
-  test('every berry bush cut from the painting has its picked twin laid over the place it came from', () => {
-    for (const p of data.pieces.filter((q) => q.kind === 'props/bush_berry')) {
-      const bare = data.pieces.find((q) => q.of === p.id)!;
-      expect([bare.over![0] + bare.fx, bare.over![1] + bare.h]).toEqual(p.from);
-    }
+  test('today no piece of the painting wears one, so no unit is touched', () => {
+    expect(data.pieces.filter((p) => p.over)).toEqual([]);
+    expect(plateSwaps(data, all)).toEqual([]);
     expect(all).toHaveLength(3);
   });
 
   test('a plate piece wears the cut of its place, clipped to its box; a neighbour and a big crown over it do not', () => {
     const [a] = all;
     const loose = { x0: a!.x0 - 4, y0: a!.y0 + 2, w: a!.w + 6, h: a!.h + 3 };
-    const swaps = plateSwaps(data, [{ x0: a!.x0 - 90, y0: a!.y0 - 90, w: 200, h: 200 }, { x0: a!.x0 + a!.w, y0: a!.y0, w: 40, h: 40 }, loose]);
-    expect(swaps).toEqual([{ piece: 2, cut: data.pieces.findIndex((p) => p.id === 'bush_empty-1'), from: { x: 0, y: 2, w: a!.w, h: a!.h - 2 }, at: { x: 4, y: 0 } }]);
-    expect(plateSwaps(data, [])).toEqual([]);
+    const swaps = plateSwaps(over, [{ x0: a!.x0 - 90, y0: a!.y0 - 90, w: 200, h: 200 }, { x0: a!.x0 + a!.w, y0: a!.y0, w: 40, h: 40 }, loose]);
+    expect(swaps).toEqual([{ piece: 2, cut: over.pieces.findIndex((p) => p.id === 'bush_empty-1'), from: { x: 0, y: 2, w: a!.w, h: a!.h - 2 }, at: { x: 4, y: 0 } }]);
+    expect(plateSwaps(over, [])).toEqual([]);
   });
 
   test('a unit that holds no such piece has nothing to lay, one that holds two lays both', () => {
-    const load = { data, sheet: {} as HTMLCanvasElement };
-    const boxes = data.pieces.filter((p) => p.over).map((p) => ({ x0: p.over![0], y0: p.over![1], w: p.w, h: p.h }));
+    const load = { data: over, sheet: {} as HTMLCanvasElement };
+    const boxes = over.pieces.filter((p) => p.over).map((p) => ({ x0: p.over![0], y0: p.over![1], w: p.w, h: p.h }));
     const units = platedUnits(load, boxes, [[0, 0, 0], [2, 0, 0], [2, 60, 0]]);
     expect([...units].map(([u, s]) => [u, s.map((x) => x.piece)]).sort()).toEqual([[0, [0]], [2, [1, 2]]]);
     // a piece no unit's sheet holds is left out
@@ -127,7 +133,7 @@ describe('the painting\'s own berry bushes stand picked', () => {
   // the plate itself is a store file, so a machine without it has nothing to hold
   const scene = join(__dirname, '..', 'public', 'painted', 'valley-v1', 'scene.json');
   test.skipIf(!existsSync(scene))('today\'s plate has a piece for each', () => {
-    expect(plateSwaps(data, (JSON.parse(readFileSync(scene, 'utf8')) as { objects: [] }).objects)).toHaveLength(3);
+    expect(plateSwaps(over, (JSON.parse(readFileSync(scene, 'utf8')) as { objects: [] }).objects)).toHaveLength(3);
   });
 });
 
@@ -137,9 +143,11 @@ describe('the frame and the key', () => {
     expect(cutFrame({ w: 80, h: 103, fx: 50 }, 0)).toEqual({ w: 100, h: 103, x: 0 });
   });
 
-  test('only the game\'s own kit gives way: a creator\'s tree keeps its own hand', () => {
-    expect(cutKindOf(data, TREE)).toBe('props/dead_tree');
-    expect(cutKindOf(data, 'someone/kit:props/dead_tree')).toBeUndefined();
+  test('only the game\'s own kit gives way: a creator\'s bush keeps its own hand', () => {
+    expect(cutKindOf(data, BUSH)).toBe('props/bush_berry');
+    expect(cutKindOf(data, 'someone/kit:props/bush_berry')).toBeUndefined();
+    // the dead tree keeps the kit's dark wood, the owner's pick of 06.12
+    expect(cutKindOf(data, TREE)).toBeUndefined();
     expect(cutKindOf(data, 'core/base-kit:props/constructor')).toBeUndefined();
   });
 
