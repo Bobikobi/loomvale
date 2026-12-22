@@ -7,7 +7,7 @@ import { openingReason, takeOpening } from '../handover';
 import { ageGate, parseBirthDate } from './age';
 import { AGE_COOKIE, clearCookie, cookie, FLOW_COOKIE, readCookie, SESSION_COOKIE, SIGNUP_COOKIE } from './cookies';
 import { NOT_A_PLACE, type CountryLookup } from './country';
-import { inboxOf, RateLimit } from './limits';
+import { clientOf, inboxOf, RateLimit } from './limits';
 import type { Mailer } from './mailer';
 import { PROVES_ADDRESS, SignInRefusal, WEAKER_WAYS, type OAuthProvider, type ProvenIdentity, type ProviderId } from './provider';
 import { CLOSED_ACCOUNT_GRACE_MS, type AuthStore } from './store';
@@ -298,7 +298,7 @@ export function createSignIn(options: SignInOptions): SignIn {
     const email = normalEmail(body.email);
     const at = now();
     // a client asking for many links is told to wait: that says nothing about any address
-    if (!emailStartsByClient.take(clientAddress(request), at)) throw slowDown();
+    if (!emailStartsByClient.take(clientOf(clientAddress(request)), at)) throw slowDown();
     // the answer is the same whether a link went out, was held back, or the address has no account,
     // so the endpoint tells no one which addresses play here; the links counted are the ones still alive
     const send = linksByInbox.take(inboxOf(email), at) && (await store.countEmailLinks(email, at - LINK_TTL_MS + 1)) < LINKS_PER_ADDRESS;
@@ -511,7 +511,7 @@ export function createSignIn(options: SignInOptions): SignIn {
     const closed: Route = () => Promise.reject(new SignInRefusal(`Sign-in with ${provider === 'google' ? 'Google' : 'Discord'} is not open yet.`, 'not-open', 501));
     // every start writes a flow row, so one client address starts only so many (finding 6 of the 27.10 review)
     const start: Route = async (request, response, url) => {
-      if (!oauthStartsByClient.take(clientAddress(request), now())) throw slowDown();
+      if (!oauthStartsByClient.take(clientOf(clientAddress(request)), now())) throw slowDown();
       await (open ? oauthStart(response, open) : closed(request, response, url));
     };
     if (!open) return { start, callback: closed };

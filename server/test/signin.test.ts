@@ -1065,6 +1065,17 @@ describe('the limits, the sweep and the retried sign-up (the 27.10 review)', () 
     expect((await start(w, 'p12@example.com', '203.0.113.7')).status).toBe(202);
   });
 
+  test('the addresses of one IPv6 network count as one client; another network, and an IPv4 address, each on its own', async () => {
+    const w = await ready({ addressHeader: 'x-real-ip' });
+    const same = ['2001:db8:0:7::1', '2001:DB8:0:7::2', '2001:db8::7:0:0:0:3', '2001:0db8:0000:0007:1:2:3:4'];
+    for (let n = 0; n < 10; n++) expect((await start(w, `p${n}@example.com`, same[n % same.length])).status).toBe(202);
+    expect((await start(w, 'p10@example.com', '2001:db8:0:7:ffff::9')).status).toBe(429);
+    expect((await start(w, 'p11@example.com', '2001:db8:0:8::1')).status).toBe(202);
+    for (let n = 0; n < 10; n++) expect((await start(w, `q${n}@example.com`, n % 2 ? '192.0.2.7' : '::ffff:192.0.2.7')).status).toBe(202);
+    expect((await start(w, 'q10@example.com', '192.0.2.7')).status).toBe(429);
+    expect((await start(w, 'q11@example.com', '192.0.2.8')).status).toBe(202);
+  });
+
   test('without the proxy\'s header named, an address header the client writes is not read', async () => {
     const w = await ready();
     for (let n = 0; n < 10; n++) expect((await start(w, `p${n}@example.com`, `192.0.2.${n}`)).status).toBe(202);
