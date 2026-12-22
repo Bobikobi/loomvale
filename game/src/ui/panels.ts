@@ -78,8 +78,11 @@ function panel(ui: UI, title: string, cls = '', options: { subtitle?: string; ac
   const closeBtn = button('Close', () => ui.pop(layer), 'close small');
   const box = h('div', { class: `panel ui-window ${cls}`.trim(), role: 'dialog', 'aria-label': title, tabindex: '-1' }, header ? h('header', null, titleEl, closeBtn) : null, body);
   const el = h('div', { class: 'layer panel-layer' }, box);
+  // a press that began inside and ended outside (text selected with a drag) is no click outside
+  let pressed: EventTarget | null = el;
+  el.addEventListener('pointerdown', (e) => { pressed = e.target; });
   el.addEventListener('click', (e) => {
-    if (e.target === el) ui.pop(layer);
+    if (e.target === el && pressed === el) ui.pop(layer);
   });
   const layer: Layer = { el, windowSound: active !== undefined };
   if (app.session?.started) {
@@ -1454,12 +1457,8 @@ export function openOpeningReview(ui: UI): Promise<void> {
       note,
       h('div', { class: 'actions' }, send, skip),
     );
-    // closing with the Close button or a click outside counts as a skip
-    p.layer.el.addEventListener('click', () => {
-      if (!p.layer.el.isConnected) finish();
-    });
-    const closeBtn = p.layer.el.querySelector('.close');
-    closeBtn?.addEventListener('click', () => finish());
+    // closed in any way, by its cross, a click outside, B or another window's key, it counts as a skip
+    p.layer.onClose = finish;
   });
 }
 
@@ -1577,7 +1576,9 @@ function startOver(ui: UI): void {
     { label: 'Keep playing', value: 'no' },
   ]).then((pick) => {
     if (pick !== 'yes') return;
-    Session.erase();
+    // the reload saves the game on the page as it leaves (page-life.ts): the game itself must know it is gone
+    if (app.session instanceof Session) app.session.forget();
+    else Session.erase();
     location.reload();
   });
 }
