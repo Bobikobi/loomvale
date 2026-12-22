@@ -1452,12 +1452,8 @@ export function openOpeningReview(ui: UI): Promise<void> {
       note,
       h('div', { class: 'actions' }, send, skip),
     );
-    // closing with the Close button or a click outside counts as a skip
-    p.layer.el.addEventListener('click', () => {
-      if (!p.layer.el.isConnected) finish();
-    });
-    const closeBtn = p.layer.el.querySelector('.close');
-    closeBtn?.addEventListener('click', () => finish());
+    // closed in any way, by its cross, a click outside, B or another window's key, it counts as a skip
+    p.layer.onClose = finish;
   });
 }
 
