@@ -7163,6 +7163,11 @@ export class WorldScene extends Phaser.Scene {
     // on the jetty a passage leaves from, once the opening has reached it, the boat is offered (SEA_CROSSING.md); its hours and fare are the kernel's to refuse
     const passage = passageAt(this.b, s.state, s.pos);
     if (passage) return { label: `Board: ${this.b.passages[passage]!.title}`, run: () => void app.ui.board(passage), tile: [s.pos[0], s.pos[1]] };
+    // the maker's card answers on every tile of its place, so it waits until each tile near her was asked for a thing (a find lay unoffered behind it)
+    for (const [tx, ty] of order) {
+      const t = this.creditAt(tx, ty);
+      if (t) return t;
+    }
     // no button takes a hare here (#923): a held B throws a stone at it, and where the stone comes down decides
     // nothing else to do here: with two logs and outside the town, the ground ahead takes a fire (NEXT 21b).
     // It comes after every other target, so a fire never hides a thing the player already faces.
@@ -7305,11 +7310,15 @@ export class WorldScene extends Phaser.Scene {
     const house = this.named.filter((bd) => inRect(x, y, bd)).sort((a, b) => a.w * a.h - b.w * b.h)[0];
     const houseCard = house && buildingCard(b, house.slot);
     if (house && houseCard) return { label: `Look at the ${house.name}`, run: () => app.ui.building(houseCard), tile };
-    // a resource, camp or area a creator made keeps its credit: the same card on a press, nothing on the ground
-    for (const slot of b.map.slots) {
+    return undefined;
+  }
+
+  /** A resource, camp or area a creator made keeps its credit: the same card on a press, nothing on the ground. */
+  private creditAt(x: number, y: number): Target | undefined {
+    for (const slot of this.b.map.slots) {
       if (!inRect(x, y, slot)) continue;
-      const credit = creditCard(b, slot.id);
-      if (credit) return { label: `Look at the ${credit.title}`, run: () => app.ui.building(credit), tile };
+      const credit = creditCard(this.b, slot.id);
+      if (credit) return { label: `Look at the ${credit.title}`, run: () => app.ui.building(credit), tile: [x, y] };
     }
     return undefined;
   }
