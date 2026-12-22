@@ -23,6 +23,7 @@ import { untorched } from './held-torch';
 import { OFFVIEW_CULL_LEVER, drawn } from './hold-levers';
 import { installPaintedOffview, paintedPieceBounds } from './painted-offview';
 import { boxReaches, pointBox } from './see-box';
+import { HiddenBody } from './see-hidden';
 import { bucketCamera } from './filter-bucket';
 import { PREVIEW_QUERY, baseOf, presenceOf, zoomOf } from './painted-presence';
 import { type GroundCircleLook, circleDepth, circleKey, circleOf, insideCircle } from './ground-circle';
@@ -1459,6 +1460,8 @@ export class PaintedMount {
   private figK = 0;
   /** her silhouette sampled every SEE_SAMPLE art px (the idle sheet's first frame facing down): [across from the frame's middle, up from the sole], art px as drawn */
   private figPts: [number, number][] = [];
+  /** whether what stands before her hides her: the see-through window opens only then (see-hidden.ts) */
+  private readonly hidden = new HiddenBody();
   /** the scene object each sprite of `sprites` was cut from, by index */
   private spriteObj: PaintedObject[] = [];
   private edge: Phaser.GameObjects.Sprite[] = [];
@@ -3078,13 +3081,17 @@ export class PaintedMount {
       const [ox, oy] = this.origin;
       this.figScale(this.world.player);   // reads her silhouette points (figPts) the first time
       let n = 0;
-      for (const [dx, dy] of this.figPts) {
+      for (let k = 0; k < this.figPts.length; k++) {
+        const [dx, dy] = this.figPts[k]!;
         const X = Math.floor((sx - ox) * ART + dx * flip);
         const Y = Math.floor((foot - oy) * ART - dy);
         if (X < o.x0 || Y < o.y0 || X >= o.x0 + o.w || Y >= o.y0 + o.h || X < 0 || Y < 0 || X >= fl.w || Y >= fl.h) continue;
-        if (fl.data[Y * fl.w + X]! > row && this.alphaAt(o, Y - o.y0, X - o.x0) > 0) n++;
+        if (fl.data[Y * fl.w + X]! > row && this.alphaAt(o, Y - o.y0, X - o.x0) > 0) {
+          n++;
+          this.hidden.mark(k);
+        }
       }
-      if (n >= SEE_THROUGH.cover) want = 1;
+      if (n >= SEE_THROUGH.cover && this.hidden.now) want = 1;
     }
     const step = this.lastDelta * SEE_LOCAL.perMs;
     const now = this.seeFront.get(o.i) ?? 0;
@@ -5588,7 +5595,7 @@ export class PaintedMount {
   /**
    * See-through: an object drawn in front of the figure (deeper than it) whose own opaque pixels cover at least `SEE_THROUGH.cover` of the
    * points sampled on the figure's drawn silhouette is thinned round the figure's middle only (SEE_LOCAL: a soft round mask on the sprite), and comes back whole when
-   * the figure leaves. One way for every object; read from the objects' own sheet, so a crown's empty corner never thins it.
+   * the figure leaves. It opens only while what stands before her hides her (see-hidden.ts): a crown over her legs stays whole. One way for every object; read from the objects' own sheet, so a crown's empty corner never thins it.
    */
   /** The woods' trees show once the ground under their foot is in (a streamed land's unit comes in as the player nears it). */
   private stepWoods(): void {
@@ -5637,14 +5644,18 @@ export class PaintedMount {
       const touches = boxReaches(box, left, top, ow, oh, ART);
       if (touches && s.visible && s.depth > p.depth) {
         let n = 0;
-        for (const [px, py] of pts) {
+        for (let q = 0; q < pts.length; q++) {
+          const [px, py] = pts[q]!;
           let lx = Math.floor((px - left) * ART);
           const ly = Math.floor((py - top) * ART);
           if (lx < 0 || ly < 0 || lx >= ow || ly >= oh) continue;
           if (s.flipX) lx = ow - 1 - lx;
-          if ((o ? this.alphaAt(o, ly, lx) : this.woods!.alphaAt(s, ly, lx)) > 0) n++;
+          if ((o ? this.alphaAt(o, ly, lx) : this.woods!.alphaAt(s, ly, lx)) > 0) {
+            n++;
+            this.hidden.mark(q);
+          }
         }
-        if (n >= SEE_THROUGH.cover) want = 1;
+        if (n >= SEE_THROUGH.cover && this.hidden.now) want = 1;
       }
       let m = this.seeMasks.get(s);
       if (!m) {
@@ -5666,6 +5677,7 @@ export class PaintedMount {
       this.seeMaskAt(m, lx + m.padX, ly + m.padY, this.seeFade * m.k);
     }
     this.stepSeeStand(step, pts, mx, my);
+    this.hidden.settle(this.figPts);
   }
 
   /**
@@ -5680,7 +5692,7 @@ export class PaintedMount {
     const land = pts.map(([x, y]) => [(x - ox) * ART, (y - oy) * ART] as const);
     const dims = this.seeDims();
     for (const { o, spr, imgs } of stand.shown()) {
-      const want = spr.visible && p.visible && stand.covered(o.i, land, p.depth) >= SEE_THROUGH.cover ? 1 : 0;
+      const want = spr.visible && p.visible && stand.covered(o.i, land, p.depth, this.hidden) >= SEE_THROUGH.cover && this.hidden.now ? 1 : 0;
       const had = this.standSee.get(o.i) ?? 0;
       const k = want > had ? Math.min(want, had + step) : Math.max(want, had - step);
       if (had === 0 && k === 0) continue;

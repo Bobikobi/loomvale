@@ -7410,3 +7410,10 @@ The map on the wall of Maru's room opens to a line. The line is data on `npc.hom
 
 The quest-designer, the story-keeper and the player eye had no word for "I could not judge": a review with a missing file ended as a pass or an unsure. Each now lists its inputs as FOUND or ABSENT and answers `NOT ASSESSED: <what is missing>`. `tools/src/pr-rules.ts` lets the line through with a warning, since a failure would push a session to write a pass it did not earn; a line with no reason is refused on the quest and story lines. `docs/team/HUMAN_PLAYTEST.md` records what a first-time player understood. `REVIEW.md` holds only rules this repo already states and a diff can show.
 **Retry when:** a merged pull request's body still says NOT ASSESSED (found by hand, no check looks): then the line fails the check. Model: claude-opus-5-6. Link: this pull request.
+
+## 2026-12-22 ✅ The see-through window opens only when what stands before her hides her: her head, or half of her body
+- **Tried:** the window opened as soon as 2 of her sampled points lay under a thing before her. At tile 6,12 a small crown covers her legs alone, the window thinned it there, and she read as standing on the tree.
+- **Chosen:** her points are marked by everything before her together (`game/src/see-hidden.ts`). The window opens when half of her head's points (the top 30 percent) or half of all of them are covered, and shuts when both fall under 0.4. No new pass: the points are the ones tested already, and the next frame reads the answer.
+- **Why:** the owner's two rules together: the figure is never drawn over a tree (13.11), and the window he liked finds a body that is hidden (12.11). The manager's ruling, 22.12.
+- **OPEN:** the half is the manager's number, the 0.4 and the 30 percent are the builder's; the look lead judges stills at 6,12 and in the deep wood.
+- **Retry when:** a player loses her behind a cover that hides less than half. Model: Claude Opus 5.6. Branch fix/window-when-hidden.
