@@ -70,9 +70,10 @@ describe('the record guard', () => {
 
   it('refuses a moved file by its path, whatever it holds', () => {
     put('tools/standards/verdicts.jsonl', '');
+    put('docs/art/wrong-draws/new.png', 'x');
     put('tools/standards/clip-numbers.json', '{}');
     put('tools/src/standards/pick-verdicts.json', '{}');
-    expect(found().map((l) => l.split(' ')[0])).toEqual(['tools/src/standards/pick-verdicts.json', 'tools/standards/clip-numbers.json', 'tools/standards/verdicts.jsonl']);
+    expect(found().map((l) => l.split(' ')[0])).toEqual(['docs/art/wrong-draws/new.png', 'tools/src/standards/pick-verdicts.json', 'tools/standards/clip-numbers.json', 'tools/standards/verdicts.jsonl']);
   });
 
   it('refuses the other form a verdict table has, keyed notes with the words in English', () => {
