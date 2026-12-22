@@ -74,6 +74,13 @@ class HeadSizePacked(unittest.TestCase):
     def test_an_idle_without_the_ramp_is_not_judged(self):
         self.assertEqual(gates.head_size_packed([figure(1)], [figure(1)], {(1, 2, 3)})[2], "n/a")
 
+    def test_a_crouch_is_held_to_the_other_views_crouch(self):
+        low, tall = figure(1).copy(), figure(1).copy()
+        top = np.nonzero(low[..., 3].any(1))[0][0]
+        low[top:top + 10] = 0
+        self.assertEqual(gates.crouch_height([low], [low])[2], "PASS")
+        self.assertEqual(gates.crouch_height([tall], [low])[2], "FAIL")
+
 
 if __name__ == "__main__":
     unittest.main()

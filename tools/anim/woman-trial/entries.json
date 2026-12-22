@@ -62,5 +62,53 @@
       "fit_permille": 1000
     },
     "note": "the side sneak's cycle over 8 poses, so the cadence is the same in every view"
+  },
+  "human_idle-front-v2": {
+    "frames": 9,
+    "density": 4,
+    "clip": {
+      "view": "front",
+      "verb": "idle",
+      "take": 2,
+      "frame_ms": 227,
+      "anchor": [
+        64,
+        121
+      ],
+      "fit_permille": 1000
+    },
+    "note": "2043 ms against 2040 today (17 x 120)"
+  },
+  "human_idle-back-v2": {
+    "frames": 9,
+    "density": 4,
+    "clip": {
+      "view": "back",
+      "verb": "idle",
+      "take": 2,
+      "frame_ms": 227,
+      "anchor": [
+        64,
+        121
+      ],
+      "fit_permille": 1000
+    },
+    "note": "2043 ms against 2040 today (17 x 120)"
+  },
+  "human_idle-left-v2": {
+    "frames": 9,
+    "density": 4,
+    "clip": {
+      "view": "left",
+      "verb": "idle",
+      "take": 2,
+      "frame_ms": 227,
+      "anchor": [
+        64,
+        121
+      ],
+      "fit_permille": 1000
+    },
+    "note": "2043 ms against 2040 today (17 x 120)"
   }
 }

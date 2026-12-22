@@ -25,13 +25,19 @@ def main(argv=None):
     ap.add_argument("sheets", nargs="+")
     ap.add_argument("--idle", required=True, help="the packed idle sheet of the same figure and view")
     ap.add_argument("--hair", required=True, help="the hair ramp's steps, #rrggbb,#rrggbb,...")
+    ap.add_argument("--crouch", help="the packed sheet of the same crouched move in another view: the height (gate c) of a move that never stands is read against it, not the stance")
     a = ap.parse_args(argv)
     hair = {tuple(bytes.fromhex(h.strip().lstrip("#"))) for h in a.hair.split(",")}
     idle, bad = cells(a.idle), 0
+    low = cells(a.crouch) if a.crouch else None
     for s in a.sheets:
         ratios, med, verdict = gates.head_size_packed(cells(s), idle, hair)
         bad += verdict != "PASS"
         print(Path(s).name, "head", med, verdict, ratios)
+        if low:
+            mine, theirs, vc = gates.crouch_height(cells(s), low)
+            bad += vc != "PASS"
+            print(Path(s).name, f"against the crouch {Path(a.crouch).name}, not the stance: gate c height {mine:g} against {theirs:g} {vc} (the head stays read against her own view's idle: a crouch does not change its size)")
     return 1 if bad else 0
 
 

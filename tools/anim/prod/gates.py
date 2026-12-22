@@ -301,6 +301,15 @@ def head_size_packed(frames, idle, hair):
 
 
 
+def crouch_height(frames, low):
+    """Gate (c) for a move that never stands (a sneak), against the same move in another view: (median height, the reference's, verdict), the bar HEIGHT_DEV_MAX as on the stance."""
+    def height(fs):
+        rows = [np.nonzero((f[..., 3] > 127).any(1))[0] for f in fs]
+        return float(np.median([r[-1] + 1 - r[0] for r in rows]))
+    mine, theirs = height(frames), height(low)
+    return mine, theirs, "PASS" if abs(mine - theirs) <= HEIGHT_DEV_MAX else "FAIL"
+
+
 def head_pockets(frame):
     """Transparent pixels the head's hair ENCLOSES (not 4-connected to the frame's border), inside the head window: never ground, whatever the source's colour says
     (the flood key takes grey or white hair, which is the plate's own colour, for ground, and leaves 1-3 px dots and bands in the middle of it; gate (h) called them
