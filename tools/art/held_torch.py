@@ -35,7 +35,7 @@ INK = (27, 26, 46, 255)
 # the flame sprite's foot lies this far under its anchor on the torch's head (held-torch.ts FLAME_SEAT)
 FLAME_SEAT = 4
 LOOSE = 220
-VIEWS = {'human': ['front', 'left', 'back'], 'elf': ['front', 'back'], 'skeleton': ['front']}
+VIEWS = {'human': ['front', 'left', 'back'], 'elf': ['front', 'left', 'back'], 'skeleton': ['front', 'left', 'back']}
 
 
 def frames(path):
@@ -170,7 +170,7 @@ def build(out_root, cuts=True):
                     p = os.path.join(ROOT, CHARS, f'{name}.png')
                     if suf == '_v2' and verb != 'idle':
                         continue
-                    if not os.path.exists(p):
+                    if not os.path.exists(p) or name in src.get('skip', {}):
                         continue
                     if suf == '_v2':
                         data['sheets'][name] = None  # a fidget that turns the body: she holds the stand

@@ -100,6 +100,18 @@
         ],
         "scale": 1.49
       },
+      "chars/elf_torch_left": {
+        "file": "chars/elf_torch_left.png",
+        "w": 128,
+        "h": 128,
+        "density": 4,
+        "ramps": [
+          "wood",
+          "moss",
+          "skin"
+        ],
+        "scale": 1.49
+      },
       "chars/elf_torch_back": {
         "file": "chars/elf_torch_back.png",
         "w": 128,
@@ -114,6 +126,30 @@
       },
       "chars/skeleton_torch_front": {
         "file": "chars/skeleton_torch_front.png",
+        "w": 128,
+        "h": 128,
+        "density": 4,
+        "ramps": [
+          "wood",
+          "stone",
+          "bark"
+        ],
+        "scale": 1.43
+      },
+      "chars/skeleton_torch_left": {
+        "file": "chars/skeleton_torch_left.png",
+        "w": 128,
+        "h": 128,
+        "density": 4,
+        "ramps": [
+          "wood",
+          "stone",
+          "bark"
+        ],
+        "scale": 1.43
+      },
+      "chars/skeleton_torch_back": {
+        "file": "chars/skeleton_torch_back.png",
         "w": 128,
         "h": 128,
         "density": 4,

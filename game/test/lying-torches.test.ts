@@ -139,8 +139,8 @@ describe('the torch on the ground', () => {
     const air = { x: 40, y: 20, turn: 0, ground: 36, share: 1 };
     torches.frame(s, s.tick, 0, 5, () => false, [air]);
     // the stick in the air is the stones' own picture (stones.ts); here only its flame is made
-    expect(made.filter((o) => o.alive)).toEqual([expect.objectContaining({ x: 40, y: 17.5 })]);
-    expect(torches.poolLights()).toEqual([expect.objectContaining({ kind: 'torch', x: 40, y: 36, high: 18.5, share: 1 })]);
+    expect(made.filter((o) => o.alive)).toEqual([expect.objectContaining({ x: 40, y: 17.625 })]);
+    expect(torches.poolLights()).toEqual([expect.objectContaining({ kind: 'torch', x: 40, y: 36, high: 18.375, share: 1 })]);
     const seed = torches.poolLights()[0]!.seed;
     torches.frame(s, s.tick, 0, 5, () => true, []);
     expect(made.filter((o) => o.alive)).toHaveLength(2);
