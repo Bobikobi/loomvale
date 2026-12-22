@@ -7405,3 +7405,10 @@ The desk in Maru's room is a searchable with `place: { home: "<npc id>" }` inste
 
 The map on the wall of Maru's room opens to a line. The line is data on `npc.home.note` (the same meaning as a map prop's `note`, schema `Text`), so no code names the map and a later picture can reuse the field. The build refuses a note past 80 characters (one box, G14); the schema keeps the shared 240, so the 80 lives in the build only. Split from the pictures' pull request because `schema/src/index.ts` is a shared file (AGENTS.md: its own small pull request first, the manager's ruling). Nothing reads the field yet; the room that shows it lands with the map.
 **Retry when:** a home needs several lines (one per piece): then a list keyed by piece, not more fields. Model: claude-sonnet-5-5. Link: this pull request.
+
+## 2026-12-22 ⏸ The charter's "sampled audio is not part of the valley" is superseded: the owner's sampled score ships
+
+The line of VALLEY_CHARTER section 6 (G7, ruled 28.11 by the manager under the owner's signature) said the synth is the only source and B17 is 0 bytes of audio files. It contradicted the owner's own pick of 30.10 16:25 ("put the real one as the default and the other as an option"), which is older and higher.
+Now: the sampled set by default, the synth by the player's switch; 0 bytes of audio before the wake; after it the routine streams (1,299,841 bytes) and each state's loop is fetched when its state first comes (all five: 2,418,101 bytes). The -3 dBFS and no-click bars stay.
+The 1 MB of B17 was about the first download, so a routine streamed after the wake does not break it. Draft #464 (832 commits behind) was carried over file by file; as written it asked for `routine.ogg` at the first tap, before the wake, so the files are now held until the session starts.
+**Retry when:** the sampled set cannot load within a minute on a mid-range phone on a slow line, or the first download's budget changes. Model: claude-sonnet-5-6 (the manager's ruling). Link: this pull request.

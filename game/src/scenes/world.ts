@@ -61,8 +61,9 @@ import { aimLine, assistAim, chargeAt, preyOf, trembleAt } from '../throw-charge
 import { Piles, pileAt } from './piles';
 import { StoneLayer } from './stones';
 import { ARMS_STONE_KIND, HAND_STONE_KIND } from '../stone-art';
-import { sound, type Heard, type Owner, type SongId } from '../audio';
+import { sound, type Heard, type Owner } from '../audio';
 import { BLOW_GAIN } from '../audio/heard';
+import { SONG_OF, crossfadeMs, musicState, signalsOf, type MusicState } from '../audio/state';
 import { DIG_SPOT_SPRITE, FOG_SPRITE, RICH, T } from '../config';
 import { SignBoards } from '../sign-boards';
 import { FAR_BELL, SMOKE_PUFFS, farBellDue, nearestChimney, smokeAlpha, smokeAt } from '../hookbridge';
@@ -112,7 +113,7 @@ import type { WeatherName } from '@game/schema';
 import { LANDING, LANDINGS, MARK_LIFE, RAIN_FALL, RAIN_LIFE, RAIN_MAX, RAIN_SLANT, type Landing, bankFog, dropsAlive, landingsPerSecond, markPixels, skyLook, streakPixels, washRgb } from '../rain';
 import { ambientOf } from '../ambient';
 import { FrameCounters, countersWanted } from '../counters';
-import { DRAWN_EYE, DRAWN_EYE_AT, headLowAt, GLOW_SUB, type Run, WOLF_EYES, bangAt, denMarks, flareAt, glowPixels, huntGround, huntSong, songFade, wolfDrawn, wolfDrawnAt, wolfGlowShown } from '../predator';
+import { DRAWN_EYE, DRAWN_EYE_AT, headLowAt, GLOW_SUB, type Run, WOLF_EYES, bangAt, denMarks, flareAt, glowPixels, huntGround, wolfDrawn, wolfDrawnAt, wolfGlowShown } from '../predator';
 import { edgeAlpha, joltOf, shakeIntensity } from '../jolt';
 import { CHIMNEY_SMOKE, DRIFT_TEXTURE, Drifters, driftOn } from '../drift';
 import { FireFlicker, FlameClock, emberEvery, seedOf, seeded, sparkGap } from '../flicker';
@@ -800,8 +801,8 @@ export class WorldScene extends Phaser.Scene {
   private readonly fists = new Map<string, number>();
   /** the ground a drawn wolf runs on, and the mends and camp it was worked out for */
   private wolfGround: { key: string; walk: (x: number, y: number) => boolean } | undefined;
-  /** the song asked for last */
-  private song: SongId | undefined;
+  /** the music's state asked for last (audio/state.ts) */
+  private musicNow: MusicState | undefined;
 
   constructor() {
     super('world');
@@ -2809,7 +2810,7 @@ export class WorldScene extends Phaser.Scene {
     for (const h of this.hazards) h.run = undefined;
     this.wild?.reset();
     this.wolfGround = undefined;
-    this.song = undefined;
+    this.musicNow = undefined;
     this.lanternFor = undefined;
     this.hinted.clear();
     this.inside.clear();
@@ -5182,16 +5183,21 @@ export class WorldScene extends Phaser.Scene {
   }
 
   /**
-   * The music follows the hunt and the hour (`huntSong`): the hunt's own the moment the kernel's
-   * hunt begins, and back when it ends, however it ends. The hour is the shade's, so the song waits
-   * for the shade's first look at this session's hour.
+   * The music follows the state (audio/state.ts): near death, a fight, a hunt, night outside the town, else
+   * the routine, crossfaded within two seconds and back to the routine when a state ends. The hour is the
+   * shade's, so the music waits for the shade's first look at this session's hour. Called only in a started
+   * session, so this is also where the music's files may first be asked for.
    */
   private playSong(s: GameSession): void {
     if (this.wasNight === undefined) return;
-    const song = huntSong(s.state.player.chase !== null, this.wasNight);
-    if (song === this.song) return;
-    sound.music(song, songFade(this.song, song));
-    this.song = song;
+    const state = musicState(signalsOf(this.b, s.state, this.wasNight));
+    if (state !== this.musicNow) {
+      const from = this.musicNow;
+      this.musicNow = state;
+      sound.music(SONG_OF[state], crossfadeMs(from, state));
+    }
+    // after the state is asked for, so a save that wakes into the night fetches the night's file, not the routine's
+    sound.playBegan();
   }
 
   /** Reeds and tall grass marked as cover soften the player, then release them at the next tile. */
