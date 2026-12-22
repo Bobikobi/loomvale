@@ -34,9 +34,9 @@ export function wheelStep(step: number, deltaY: number): number {
   return step;
 }
 
-/** The zoom at a wheel step: the default view's own plus 4 per step, so every art pixel stays a whole block of device pixels. Step 0 is the view every player has. */
-export function wheelZoom(shortSide: number, step: number): number {
-  return cameraZoom(shortSide) + 4 * Math.min(WHEEL_STEPS, Math.max(0, Math.round(step)));
+/** A place's own zoom at a wheel step: 4 per step closer, so every art pixel stays a whole block of device pixels. Step 0 is the view every player has. */
+export function zoomAtStep(own: number, step: number): number {
+  return own + 4 * Math.min(WHEEL_STEPS, Math.max(0, Math.round(step)));
 }
 
 /** A world point as a CSS-pixel point on the page, for what the page lays over the world: the camera's zoom is in canvas pixels. */

@@ -41,7 +41,7 @@ export class FlameOver {
   /**
    * The copy of `spr`'s frame where it stands, without what `covers` stand before; redrawn only when the frame, its place or a cover changes.
    * `spr` may be answered (scaled `sx` x `sy` against its own frame, and turned about its origin: a fire's flare, lean and breath): the cut is keyed to the
-   * unanswered frame, so a changed size or lean cuts and uploads nothing, and the copy is drawn with the same scale and turn on the image.
+   * unanswered frame, so a changed size or lean cuts and uploads nothing, and the copy is drawn with the same scale and turn on the image. It is as clear as `spr` is.
    */
   show(spr: Phaser.GameObjects.Sprite, covers: readonly (CasterCover & { key: string })[], art: number, sx = 1, sy = 1, split?: FlameSplit, shifts?: readonly number[]): void {
     const dw = spr.displayWidth / sx;
@@ -90,6 +90,7 @@ export class FlameOver {
       .setScale(sx / art, sy / art)
       .setRotation(spr.rotation)
       .setDepth(this.depth)
+      .setAlpha(spr.alpha)
       .setVisible(true);
     if (!split) {
       img.setCrop();
@@ -115,6 +116,7 @@ export class FlameOver {
         .setRotation(0)
         .setCrop(0, rowAt(from), w, Math.max(1, rowAt(to) - rowAt(from)))
         .setDepth(this.depth)
+        .setAlpha(spr.alpha)
         .setVisible(true);
     }
     const logs = (this.logs ??= this.scene.add.image(0, 0, this.key));
@@ -125,6 +127,7 @@ export class FlameOver {
       .setRotation(0)
       .setCrop(0, cut, w, h - cut)
       .setDepth(this.depth + 0.01)
+      .setAlpha(spr.alpha)
       .setVisible(true);
   }
 
