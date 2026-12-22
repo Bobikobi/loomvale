@@ -89,8 +89,8 @@ describe('the shipped kits', () => {
   });
 
   test('a clip sheet is measured at its fit: a take drawn larger than the walk reads as tall as the walk', () => {
-    const walk = rows.find((r) => r.name === 'chars/human_left')!;
-    const clip = rows.find((r) => r.name === 'chars/human_strike_left')!;
+    const walk = rows.find((r) => r.name === 'chars/elf_left')!;
+    const clip = rows.find((r) => r.name === 'chars/elf_strike_left')!;
     expect(clip.px).toBeGreaterThan(walk.px);
     expect(Math.abs(clip.chars - walk.chars)).toBeLessThan(0.1);
   });

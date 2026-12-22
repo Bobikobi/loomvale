@@ -65,6 +65,8 @@ export interface Target {
   body?: string;
   /** the sheet this body is shipped as in content/kit (`chars/<sheet>_down|left|up`), once picked */
   ships?: { sheet: string; /** the walk clip the sheet is made of; `jog` when left out */ clip?: string; /** false: the clip carries its own head travel and the game drops the code bob for this sheet */ bob?: boolean };
+  /** the sheet this body was shipped as until another drawing took its place: nothing is rendered for it, and its credit stays while drawings made from it are in the kit */
+  shipped?: string;
   /** native only: the body's own actions and their lengths in frames at `fps` */
   actions?: Record<string, number>;
   /** native only: the frames a second of those actions */
@@ -105,7 +107,7 @@ export interface Settings {
   paces: Record<Pace, string>;
   limits: Limits;
   /** the clothed-width rule: in `pairs` the first sheet's walk (the median widest row of its poses, down view) is at most `max_pct` of the second's; the human man is the reference of both elves, as in the picks */
-  clothed_width: { max_pct: number; pairs: [string, string][] };
+  clothed_width: { max_pct: number; pairs: [string, string][]; /** and each of these sheets, in its view, is never wider than this (the same measure): what it was when its pair was set aside */ max_px?: Record<string, number> };
   targets: Record<string, Target>;
 }
 

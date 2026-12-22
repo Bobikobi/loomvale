@@ -6,7 +6,7 @@
   "supersample": 4,
   "paces": { "light": "load.light_step_ms", "steady": "walk_step_ms", "heavy": "load.heavy_step_ms" },
   "limits": { "palette_pct": 100, "foot_slide_px": 1, "silhouette_dev_pct": 10, "poses_per_s_max": 30 },
-  "clothed_width": { "max_pct": 80, "pairs": [["elf", "human"], ["elf_w", "human"]] },
+  "clothed_width": { "max_pct": 80, "pairs": [], "max_px": { "elf_down": 31, "elf_up": 31, "elf_left": 65, "elf_w_down": 29, "elf_w_up": 29, "elf_w_left": 61 } },
   "targets": {
     "forager": {
       "about": "The forager, the man (character-forager-m.glb), as the 3D game uses him (Mixamo bone names), lit and snapped to his ramps.",
@@ -18,7 +18,7 @@
       "ramps": ["wood", "red", "skin"],
       "metal": "grey",
       "leaf": "green",
-      "ships": { "sheet": "human", "clip": "jog_human" },
+      "shipped": "human",
       "credit": "Forager, generated with Meshy (meshy.ai), CC BY 4.0, https://creativecommons.org/licenses/by/4.0/ (game/public3d/models/README.md); modified: posed with library motion and rendered to pixels by tools/anim"
     },
     "forager-f": {

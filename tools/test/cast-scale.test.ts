@@ -163,13 +163,15 @@ describe('a find on the ground is no more than half the berry bush wide (contact
 });
 
 describe('the adult the kit draws', () => {
-  test('is the 67 FIGURE_NATIVE_ART_H says at the sheet\'s own pixels (the human idle front clip, 96 rows at fit 0.698) and the 50 FIGURE_DRAWN_ART_H says on a painted land', () => {
+  test('is the 67 FIGURE_NATIVE_ART_H says at the sheet\'s own pixels (the human idle front clip at its fit) and the 50 FIGURE_DRAWN_ART_H says on a painted land', () => {
     const png = readPng(fileURLToPath(new URL('../../content/kit/core/chars/human_idle_front.png', import.meta.url)));
+    const kit = JSON.parse(readFileSync(fileURLToPath(new URL('../../content/kit/core/kit.json', import.meta.url)), 'utf8')) as { kit: { sprites: Record<string, { clip?: { fit_permille?: number } }> } };
+    const fit = (kit.kit.sprites['chars/human_idle_front']!.clip!.fit_permille ?? 1000) / 1000;
     let lo = 128;
     let hi = -1;
     for (let y = 0; y < 128; y++) for (let x = 0; x < 128; x++) if (png.data[(y * png.width + x) * 4 + 3]! > 0) { lo = Math.min(lo, y); hi = Math.max(hi, y); }
-    expect(Math.round((hi - lo + 1) * 0.698)).toBe(FIGURE_NATIVE_ART_H);
-    expect(Math.round((hi - lo + 1) * 0.698 * BODY_ART_PX)).toBe(FIGURE_DRAWN_ART_H);
+    expect(Math.round((hi - lo + 1) * fit)).toBe(FIGURE_NATIVE_ART_H);
+    expect(Math.round((hi - lo + 1) * fit * BODY_ART_PX)).toBe(FIGURE_DRAWN_ART_H);
   });
 });
 

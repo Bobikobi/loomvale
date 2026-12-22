@@ -187,8 +187,10 @@ class PaletteTests(unittest.TestCase):
         self.assertLess(common.on_palette(rgb, np.ones((20, 20), bool), pal), 0.2)
 
     def test_the_clips_are_the_kit_rows(self):
-        self.assertEqual(len(common.load_clip('human_hit_front')), 45)
-        self.assertEqual(len(common.load_clip('human_jump_front')), 13)
+        for name in ('human_hit_front', 'human_jump_front', 'elf_hit_front'):
+            clip = common.load_clip(name)
+            self.assertEqual(len(clip), common.kit_row(name)['frames'])
+            self.assertTrue(all(f[:, :, 3].any() for f in clip), name)
 
 
 if __name__ == '__main__':

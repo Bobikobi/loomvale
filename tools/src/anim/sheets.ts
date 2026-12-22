@@ -168,7 +168,7 @@ export function headTravel(path: string, w: number): number {
   return Math.max(...tops) - Math.min(...tops);
 }
 
-/** The clothed-width rule over the cycle widths: each pair's first sheet at most `max_pct` of the second's. */
+/** The clothed-width rule over the cycle widths: each pair's first sheet at most `max_pct` of the second's, and no sheet of `max_px` past its own width. */
 export function widthProblems(widths: Record<string, number>, rule: Settings['clothed_width']): string[] {
   const out: string[] = [];
   for (const [narrow, wide] of rule.pairs) {
@@ -176,6 +176,10 @@ export function widthProblems(widths: Record<string, number>, rule: Settings['cl
     const b = widths[`${wide}_down`];
     if (a === undefined || b === undefined) continue;
     if (a * 100 > b * rule.max_pct) out.push(`${narrow} is ${a} px wide through its walk, ${Math.round((100 * a) / b)}% of ${wide} (${b} px); the rule is at most ${rule.max_pct}%`);
+  }
+  for (const [name, most] of Object.entries(rule.max_px ?? {})) {
+    const px = widths[name];
+    if (px !== undefined && px > most) out.push(`${name} is ${px} px wide through its walk; it may not grow past ${most} px`);
   }
   return out;
 }
@@ -266,9 +270,10 @@ export function buildSheets(settings: Settings, write = true): SheetsResult {
 export function characterCredits(settings: Settings): string[] {
   const byRace = new Map<string, Set<string>>();
   for (const target of Object.values(settings.targets)) {
-    if (target.ships === undefined) continue;
-    const race = target.ships.sheet.replace(/_w$/, '');
-    if (target.credit === undefined) throw new Error(`the target of the sheet ${target.ships.sheet} ships without a credit in anim.json`);
+    const sheet = target.ships?.sheet ?? target.shipped;
+    if (sheet === undefined) continue;
+    const race = sheet.replace(/_w$/, '');
+    if (target.credit === undefined) throw new Error(`the target of the sheet ${sheet} ships without a credit in anim.json`);
     byRace.set(race, (byRace.get(race) ?? new Set()).add(target.credit));
   }
   return [...byRace.entries()].sort(([a], [b]) => a.localeCompare(b)).flatMap(([race, credits]) => [...credits].map((c) => `- ${race[0]!.toUpperCase()}${race.slice(1)}: ${c}.`));

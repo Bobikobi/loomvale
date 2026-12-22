@@ -31,10 +31,11 @@ describe('the clothed width of the races', () => {
     }
   });
 
-  test('the elf, man and woman, is at most 80 percent as wide as the human man through the walk', () => {
+  test('no elf walk sheet, man or woman, is wider in any view than it was when the pair with the human was set aside', () => {
+    // decisions/2026-12-22-elf-width-waits.md: the pairs [elf, human] and [elf_w, human] come back with the new elf's walk
     const widths: Record<string, number> = {};
-    for (const sheet of sheets) widths[`${sheet}_down`] = sheetWidth(join(SHEET_DIR, `${sheet}_down.png`), settings.frame.size[0]);
-    expect(settings.clothed_width.pairs.length).toBeGreaterThan(0);
+    for (const sheet of sheets) for (const view of ['down', 'up', 'left']) widths[`${sheet}_${view}`] = sheetWidth(join(SHEET_DIR, `${sheet}_${view}.png`), settings.frame.size[0]);
+    expect(Object.keys(settings.clothed_width.max_px ?? {}).sort()).toEqual(['elf', 'elf_w'].flatMap((s) => ['down', 'left', 'up'].map((v) => `${s}_${v}`)).sort());
     expect(widthProblems(widths, settings.clothed_width)).toEqual([]);
     // the skeleton is the smallest of the three
     expect(widths.skeleton_down).toBeLessThan(widths.elf_down as number);
@@ -44,6 +45,9 @@ describe('the clothed width of the races', () => {
     const rule = { max_pct: 80, pairs: [['elf', 'human']] as [string, string][] };
     expect(widthProblems({ elf_down: 30, human_down: 36 }, rule)).toHaveLength(1);
     expect(widthProblems({ elf_down: 28, human_down: 36 }, rule)).toEqual([]);
+    const own = { max_pct: 80, pairs: [], max_px: { elf_left: 65 } };
+    expect(widthProblems({ elf_left: 66 }, own)).toHaveLength(1);
+    expect(widthProblems({ elf_left: 65 }, own)).toEqual([]);
   });
 
   test('the widest row counts from the first to the last solid pixel of a row', () => {
@@ -100,7 +104,7 @@ describe('the bob on top of the poses', () => {
 
   test('a sheet that drops the bob carries more head travel than the human jog the bob was judged on', () => {
     console.info(`head travel, side view, art px: ${JSON.stringify(travel)}`);
-    const human = travel.human as number;
+    const human = travel.human_w as number;
     expect(human).toBeGreaterThan(0);
     for (const target of Object.values(settings.targets)) {
       if (target.ships?.bob === false) expect(travel[target.ships.sheet], target.ships.sheet).toBeGreaterThan(human);

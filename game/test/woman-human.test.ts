@@ -1,8 +1,9 @@
 /** The human is the woman in every sheet the game can show (DECISIONS 2026-12-22), and her soles stand on one screen row whether she stands or moves. */
 import { readFileSync } from 'node:fs';
-import { PNG } from 'pngjs';
+import { fileURLToPath } from 'node:url';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import type { Bundle } from '@game/kernel';
+import { readPng } from '../../tools/src/pngcache';
 import { app } from '../src/app';
 import { type ClipSprite, type ClipVerb, DEFERRED_CLIPS } from '../src/clips';
 import { SOLE_BELOW_BOTTOM, bottomRow } from '../src/contact';
@@ -32,13 +33,17 @@ describe('every human sheet the game can reach is the woman', () => {
   });
 });
 
+describe('the walk sheet of the race\'s sprite', () => {
+  test.each([['down', 'front'], ['left', 'left'], ['up', 'back']])('%s is her jog and then her stand, laid by the jog\'s own distance', (dir, view) => {
+    const walk = kit.sprites[`chars/human_${dir}`]! as Entry & { stride: { travel_mpx: number } };
+    const jog = kit.sprites[`chars/human_jog_${view}`]!;
+    expect(walk.stride.travel_mpx).toBe(jog.clip!.travel_mpx);
+    expect(walk.frames).toBe(jog.frames + 1);
+  });
+});
+
 describe('her soles stay on one row of the screen', () => {
-  const pages = new Map<string, PNG>();
-  const read = (key: string): PNG => {
-    let p = pages.get(key);
-    if (!p) pages.set(key, (p = PNG.sync.read(readFileSync(new URL(kit.sprites[key]!.file, DIR)))));
-    return p;
-  };
+  const read = (key: string) => readPng(fileURLToPath(new URL(kit.sprites[key]!.file, DIR)));
   const lowest = (key: string, frame: number): number => {
     const { w, h, cols } = kit.sprites[key]! as Entry & { cols?: number };
     const p = read(key);

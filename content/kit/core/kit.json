@@ -2180,7 +2180,7 @@
         "density": 4,
         "ramps": ["woman-top", "woman-shorts", "woman-hair", "woman-skin"],
         "clip": {"race": "core/human", "view": "back", "verb": "fell", "frame_ms": 100, "anchor": [64, 106], "fit_permille": 1000},
-        "scale": 1
+        "scale": 0.99
       },
       "chars/human_fell_front": {
         "file": "chars/human_fell_front.png",
@@ -2200,7 +2200,7 @@
         "density": 4,
         "ramps": ["woman-top", "woman-shorts", "woman-hair", "woman-skin"],
         "clip": {"race": "core/human", "view": "left", "verb": "fell", "frame_ms": 160, "anchor": [64, 107], "fit_permille": 1000},
-        "scale": 1
+        "scale": 1.01
       },
       "chars/human_fish_front": {
         "file": "chars/human_fish_front.png",
@@ -2210,7 +2210,7 @@
         "density": 4,
         "ramps": ["woman-top", "woman-shorts", "woman-hair", "woman-skin"],
         "clip": {"race": "core/human", "view": "front", "verb": "fish", "frame_ms": 100, "anchor": [64, 106], "fit_permille": 1000},
-        "scale": 1
+        "scale": 0.99
       },
       "chars/human_fish_back": {
         "file": "chars/human_fish_back.png",
@@ -2220,7 +2220,7 @@
         "density": 4,
         "ramps": ["woman-top", "woman-shorts", "woman-hair", "woman-skin"],
         "clip": {"race": "core/human", "view": "back", "verb": "fish", "frame_ms": 100, "anchor": [64, 106], "fit_permille": 1000},
-        "scale": 1
+        "scale": 0.99
       },
       "chars/human_fish_left": {
         "file": "chars/human_fish_left.png",
@@ -2230,7 +2230,7 @@
         "density": 4,
         "ramps": ["woman-top", "woman-shorts", "woman-hair", "woman-skin"],
         "clip": {"race": "core/human", "view": "left", "verb": "fish", "frame_ms": 160, "anchor": [64, 106], "fit_permille": 1000},
-        "scale": 1
+        "scale": 1.01
       },
       "chars/human_guard_back": {
         "file": "chars/human_guard_back.png",
@@ -2270,7 +2270,7 @@
         "density": 4,
         "ramps": ["woman-top", "woman-shorts", "woman-hair", "woman-skin"],
         "clip": {"race": "core/human", "view": "back", "verb": "hit", "frame_ms": 82, "anchor": [64, 108], "fit_permille": 1000},
-        "scale": 1
+        "scale": 1.01
       },
       "chars/human_hit_front": {
         "file": "chars/human_hit_front.png",
@@ -2280,7 +2280,7 @@
         "density": 4,
         "ramps": ["woman-top", "woman-shorts", "woman-hair", "woman-skin"],
         "clip": {"race": "core/human", "view": "front", "verb": "hit", "frame_ms": 82, "anchor": [64, 107], "fit_permille": 1000},
-        "scale": 1
+        "scale": 1.03
       },
       "chars/human_hit_left": {
         "file": "chars/human_hit_left.png",
@@ -2330,7 +2330,7 @@
         "density": 4,
         "ramps": ["woman-top", "woman-shorts", "woman-hair", "woman-skin"],
         "clip": {"race": "core/human", "view": "back", "verb": "quarry", "frame_ms": 100, "anchor": [64, 105], "fit_permille": 1000},
-        "scale": 1
+        "scale": 1.01
       },
       "chars/human_quarry_front": {
         "file": "chars/human_quarry_front.png",
@@ -2340,7 +2340,7 @@
         "density": 4,
         "ramps": ["woman-top", "woman-shorts", "woman-hair", "woman-skin"],
         "clip": {"race": "core/human", "view": "front", "verb": "quarry", "frame_ms": 100, "anchor": [64, 106], "fit_permille": 1000},
-        "scale": 1
+        "scale": 1.06
       },
       "chars/human_quarry_left": {
         "file": "chars/human_quarry_left.png",
@@ -2350,7 +2350,7 @@
         "density": 4,
         "ramps": ["woman-top", "woman-shorts", "woman-hair", "woman-skin"],
         "clip": {"race": "core/human", "view": "left", "verb": "quarry", "frame_ms": 120, "anchor": [64, 107], "fit_permille": 1000},
-        "scale": 1
+        "scale": 1.09
       },
       "chars/human_strike_back": {
         "file": "chars/human_strike_back.png",
@@ -3555,7 +3555,7 @@
         "density": 4,
         "ramps": ["woman-top", "woman-shorts", "woman-hair", "woman-skin", "grey", "stone"],
         "clip": {"race": "core/human", "view": "back", "verb": "carry", "frame_ms": 100, "anchor": [96, 169], "fit_permille": 1000, "hand": [[95, 100], [94, 101], [94, 100], [94, 100], [94, 100], [94, 100], [94, 99], [94, 99], [94, 99]]},
-        "scale": 1
+        "scale": 1.45
       },
       "chars/human_carry_front": {
         "file": "chars/human_carry_front.png",
@@ -3565,7 +3565,7 @@
         "density": 4,
         "ramps": ["woman-top", "woman-shorts", "woman-hair", "woman-skin", "grey", "stone"],
         "clip": {"race": "core/human", "view": "front", "verb": "carry", "frame_ms": 100, "anchor": [96, 170], "fit_permille": 1000, "hand": [[94, 102], [94, 102], [94, 102], [94, 103], [94, 101], [94, 102], [95, 102], [94, 102], [94, 102]]},
-        "scale": 1
+        "scale": 1.43
       },
       "chars/human_carry_left": {
         "file": "chars/human_carry_left.png",
@@ -3575,7 +3575,7 @@
         "density": 4,
         "ramps": ["woman-top", "woman-shorts", "woman-hair", "woman-skin", "grey", "stone"],
         "clip": {"race": "core/human", "view": "left", "verb": "carry", "frame_ms": 100, "anchor": [96, 171], "fit_permille": 1000, "hand": [[95, 102], [94, 101], [94, 103], [95, 102], [95, 101], [94, 102], [94, 102], [94, 101], [95, 102]]},
-        "scale": 1
+        "scale": 1.45
       },
       "chars/human_push_back": {
         "file": "chars/human_push_back.png",
@@ -3604,8 +3604,8 @@
         "frames": 9,
         "density": 4,
         "ramps": ["woman-top", "woman-shorts", "woman-hair", "woman-skin"],
-        "clip": {"race": "core/human", "view": "left", "verb": "push", "frame_ms": 78, "anchor": [64, 107], "fit_permille": 1000, "hand": [[64, 53], [42, 73], [35, 75]]},
-        "scale": 1
+        "clip": {"race": "core/human", "view": "left", "verb": "push", "frame_ms": 78, "anchor": [64, 107], "fit_permille": 1000, "hand": [[63, 38], [42, 73], [35, 75]]},
+        "scale": 1.01
       },
       "chars/human_throw_back": {
         "file": "chars/human_throw_back.png",
@@ -4524,7 +4524,7 @@
         "density": 4,
         "ramps": ["woman-top", "woman-shorts", "woman-hair", "woman-skin", "grey", "stone"],
         "clip": {"race": "core/human", "view": "back", "verb": "lift", "frame_ms": 67, "anchor": [96, 169], "fit_permille": 1000, "hand": [[105, 159], [93, 180], [102, 179], [82, 145], [105, 134], [95, 123], [94, 107], [94, 100], [93, 100]]},
-        "scale": 1
+        "scale": 1.45
       },
       "chars/human_lift_front": {
         "file": "chars/human_lift_front.png",
@@ -4534,7 +4534,7 @@
         "density": 4,
         "ramps": ["woman-top", "woman-shorts", "woman-hair", "woman-skin", "grey", "stone"],
         "clip": {"race": "core/human", "view": "front", "verb": "lift", "frame_ms": 67, "anchor": [96, 169], "fit_permille": 1000, "hand": [[94, 170], [93, 171], [94, 169], [95, 163], [94, 152], [94, 141], [94, 111], [94, 110], [94, 111]]},
-        "scale": 1
+        "scale": 1.28
       },
       "chars/human_lift_left": {
         "file": "chars/human_lift_left.png",
@@ -4544,7 +4544,7 @@
         "density": 4,
         "ramps": ["woman-top", "woman-shorts", "woman-hair", "woman-skin", "grey", "stone"],
         "clip": {"race": "core/human", "view": "left", "verb": "lift", "frame_ms": 67, "anchor": [96, 171], "fit_permille": 1000, "hand": [[82, 148], [85, 166], [86, 155], [88, 147], [87, 135], [89, 117], [94, 106], [95, 101], [94, 101]]},
-        "scale": 1
+        "scale": 1.45
       },
       "chars/elf_lift_back": {
         "file": "chars/elf_lift_back.png",
@@ -4923,7 +4923,7 @@
         "density": 4,
         "ramps": ["woman-top", "woman-shorts", "woman-hair", "woman-skin"],
         "clip": {"race": "core/human", "view": "left", "verb": "jump", "frame_ms": 44, "anchor": [64, 107], "fit_permille": 1000},
-        "scale": 1
+        "scale": 1.01
       },
       "chars/human_jump_front": {
         "file": "chars/human_jump_front.png",
@@ -4933,7 +4933,7 @@
         "density": 4,
         "ramps": ["woman-top", "woman-shorts", "woman-hair", "woman-skin"],
         "clip": {"race": "core/human", "view": "front", "verb": "jump", "frame_ms": 48, "anchor": [64, 107], "fit_permille": 1000},
-        "scale": 1
+        "scale": 1.04
       },
       "chars/human_jump_back": {
         "file": "chars/human_jump_back.png",
@@ -4943,7 +4943,7 @@
         "density": 4,
         "ramps": ["woman-top", "woman-shorts", "woman-hair", "woman-skin"],
         "clip": {"race": "core/human", "view": "back", "verb": "jump", "frame_ms": 48, "anchor": [64, 107], "fit_permille": 1000},
-        "scale": 1
+        "scale": 1.01
       },
       "chars/human_land_left": {
         "file": "chars/human_land_left.png",
@@ -4953,7 +4953,7 @@
         "density": 4,
         "ramps": ["woman-top", "woman-shorts", "woman-hair", "woman-skin"],
         "clip": {"race": "core/human", "view": "left", "verb": "land", "frame_ms": 56, "anchor": [64, 107], "fit_permille": 1000},
-        "scale": 1
+        "scale": 1.03
       },
       "chars/human_land_front": {
         "file": "chars/human_land_front.png",
@@ -4963,7 +4963,7 @@
         "density": 4,
         "ramps": ["woman-top", "woman-shorts", "woman-hair", "woman-skin"],
         "clip": {"race": "core/human", "view": "front", "verb": "land", "frame_ms": 56, "anchor": [64, 107], "fit_permille": 1000},
-        "scale": 1
+        "scale": 1.01
       },
       "chars/human_land_back": {
         "file": "chars/human_land_back.png",
@@ -4973,7 +4973,7 @@
         "density": 4,
         "ramps": ["woman-top", "woman-shorts", "woman-hair", "woman-skin"],
         "clip": {"race": "core/human", "view": "back", "verb": "land", "frame_ms": 56, "anchor": [64, 107], "fit_permille": 1000},
-        "scale": 1
+        "scale": 1.01
       },
       "chars/human_land_hard_left": {
         "file": "chars/human_land_hard_left.png",
@@ -5067,7 +5067,7 @@
         "density": 4,
         "ramps": ["woman-top", "woman-shorts", "woman-hair", "woman-skin"],
         "clip": {"race": "core/human", "view": "front", "verb": "run", "frame_ms": 100, "anchor": [64, 107], "fit_permille": 1000},
-        "scale": 1
+        "scale": 1.01
       },
       "chars/human_run_back": {
         "file": "chars/human_run_back.png",
@@ -5077,7 +5077,7 @@
         "density": 4,
         "ramps": ["woman-top", "woman-shorts", "woman-hair", "woman-skin"],
         "clip": {"race": "core/human", "view": "back", "verb": "run", "frame_ms": 100, "anchor": [64, 107], "fit_permille": 1000},
-        "scale": 1
+        "scale": 1.01
       },
       "chars/human_hit_heavy_left": {
         "file": "chars/human_hit_heavy_left.png",
@@ -5159,7 +5159,7 @@
         "density": 4,
         "ramps": ["woman-top", "woman-shorts", "woman-hair", "woman-skin"],
         "clip": {"race": "core/human", "view": "left", "verb": "down", "frame_ms": 188, "anchor": [64, 108], "fit_permille": 1000},
-        "scale": 1
+        "scale": 1.15
       },
       "chars/human_down_front": {
         "file": "chars/human_down_front.png",
@@ -5261,7 +5261,7 @@
         "density": 4,
         "ramps": ["woman-top", "woman-shorts", "woman-hair", "woman-skin"],
         "clip": {"race": "core/human", "view": "left", "verb": "sneak", "frame_ms": 33, "travel_mpx": 3949, "anchor": [64, 107], "fit_permille": 1000},
-        "scale": 1
+        "scale": 0.84
       },
       "chars/human_sneak_front": {
         "file": "chars/human_sneak_front.png",
@@ -5271,7 +5271,7 @@
         "density": 4,
         "ramps": ["woman-top", "woman-shorts", "woman-hair", "woman-skin"],
         "clip": {"race": "core/human", "view": "front", "verb": "sneak", "frame_ms": 90, "travel_mpx": 10860, "anchor": [64, 107], "fit_permille": 1000},
-        "scale": 1
+        "scale": 0.84
       },
       "chars/human_sneak_back": {
         "file": "chars/human_sneak_back.png",
@@ -5281,7 +5281,7 @@
         "density": 4,
         "ramps": ["woman-top", "woman-shorts", "woman-hair", "woman-skin"],
         "clip": {"race": "core/human", "view": "back", "verb": "sneak", "frame_ms": 90, "travel_mpx": 10860, "anchor": [64, 108], "fit_permille": 1000},
-        "scale": 1
+        "scale": 0.84
       },
       "chars/human_idle_left": {
         "file": "chars/human_idle_left.png",
@@ -5351,7 +5351,7 @@
         "density": 4,
         "ramps": ["woman-top", "woman-shorts", "woman-hair", "woman-skin"],
         "clip": {"race": "core/human", "view": "left", "verb": "dig", "frame_ms": 194, "anchor": [64, 107], "fit_permille": 1000},
-        "scale": 1
+        "scale": 1.01
       },
       "chars/human_dig_front": {
         "file": "chars/human_dig_front.png",
@@ -5361,7 +5361,7 @@
         "density": 4,
         "ramps": ["woman-top", "woman-shorts", "woman-hair", "woman-skin"],
         "clip": {"race": "core/human", "view": "front", "verb": "dig", "frame_ms": 194, "anchor": [64, 107], "fit_permille": 1000},
-        "scale": 1
+        "scale": 1.01
       },
       "chars/human_dig_back": {
         "file": "chars/human_dig_back.png",
@@ -5371,7 +5371,7 @@
         "density": 4,
         "ramps": ["woman-top", "woman-shorts", "woman-hair", "woman-skin"],
         "clip": {"race": "core/human", "view": "back", "verb": "dig", "frame_ms": 194, "anchor": [64, 107], "fit_permille": 1000},
-        "scale": 1
+        "scale": 1.01
       },
       "chars/elf_die_left": {
         "file": "chars/elf_die_left.png",
@@ -8735,7 +8735,7 @@
         "density": 4,
         "ramps": ["woman-top", "woman-shorts", "woman-hair", "woman-skin"],
         "clip": {"race": "core/human", "view": "left", "verb": "jog", "frame_ms": 120, "travel_mpx": 7090, "anchor": [64, 108], "fit_permille": 1000},
-        "scale": 1
+        "scale": 0.96
       },
       "chars/human_jog_front": {
         "file": "chars/human_jog_front.png",
@@ -8765,7 +8765,7 @@
         "density": 4,
         "ramps": ["woman-top", "woman-shorts", "woman-hair", "woman-skin"],
         "clip": {"race": "core/human", "view": "left", "verb": "slow_walk", "frame_ms": 34, "travel_mpx": 5533, "anchor": [64, 107], "fit_permille": 1000},
-        "scale": 1
+        "scale": 0.97
       },
       "chars/human_slow_walk_front": {
         "file": "chars/human_slow_walk_front.png",

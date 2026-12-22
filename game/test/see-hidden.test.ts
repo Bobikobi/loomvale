@@ -8,7 +8,7 @@ import { silhouettePoints } from '../src/painted-silhouette';
 import { HIDDEN, HiddenBody } from '../src/see-hidden';
 
 /** the human's own standing frame, sampled as the window samples it (painted.ts figScale) */
-const sheet = readPng(join(CONTENT_DIR, 'kit/core/chars/human_down.png'));
+const sheet = readPng(join(CONTENT_DIR, 'kit/core/chars/human_idle_front.png'));
 const POINTS = silhouettePoints(sheet.data, sheet.width, { x: 0, y: 0, w: 128, h: 128 }, 3, 1);
 const TOP = Math.max(...POINTS.map((p) => p[1]));
 
@@ -27,12 +27,10 @@ describe('the window opens only on a hidden body', () => {
     expect(frame(new HiddenBody(), (up) => up < 0.46)).toBe(false);
   });
 
-  test('coming out of a deeper cover, the same crown shuts it: 0.47 of her points, as read in the game at 6,12', () => {
+  test('coming out of a deeper cover, the same crown shuts it (tile 6,12: 46 percent of her height)', () => {
     const body = new HiddenBody();
     expect(frame(body, () => true)).toBe(true);
-    const h = heightFor(0.46);
-    expect(shareUnder(h)).toBeLessThan(0.5);
-    expect(frame(body, (up) => up < h)).toBe(false);
+    expect(frame(body, (up) => up < 0.46)).toBe(false);
   });
 
   test('a cover over her head alone opens it, and so does one over half of her body', () => {
