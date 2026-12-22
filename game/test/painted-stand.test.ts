@@ -204,12 +204,13 @@ describe('a ruin whose stone ends higher than its frontmost row does not cover a
   }
 
   // the piece, a spot in front of its stone, one behind it: read off today's pictures, so a repaint of one of these ruins reads its spots again. The pictures are fetched, not in git
-  test.skipIf(!existsSync(new URL(`../${LAND}/scene.json`, import.meta.url))).each([
+  const SPOTS: [name: string, id: string, front: [number, number], behind: [number, number]][] = [
     ['the low temple wall (tile 20,8): weeds hang below its stone', '66e2d0f99684', [1248, 524], [1248, 510]],
     ['the rubble by the long wall', '64f30154408a', [1684, 862], [1684, 846]],
     ['the slanting stones at the south road', '0dd395507a18', [1712, 1456], [1712, 1448]],
     ['the back of the broken well', '4ccd47cacfe1', [1236, 724], [1236, 714]],
-  ] as const)('%s', (_name, id, front, behind) => {
+  ];
+  test.skipIf(!existsSync(new URL(`../${LAND}/scene.json`, import.meta.url))).each(SPOTS)('%s', (_name, id, front, behind) => {
     expect(covered(id, ...front)).toBeLessThan(0.1);   // a column that does stand in front may still touch it
     expect(covered(id, ...behind)).toBeGreaterThan(0.14);
   });
