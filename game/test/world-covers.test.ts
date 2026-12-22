@@ -200,3 +200,11 @@ describe('a gather reads each near thing once, for all its bodies, and gives the
     expect(w.coverCounts.wrong).toBe(1);
   });
 });
+
+describe('a painted wall strip', () => {
+  it('is not taken for a cover by its map unit\'s box: painted.ts stripCovers gives the ones over a body', () => {
+    const body = sprite(20, 20, { depth: 2 });
+    const strip = sprite(24, 40, { depth: 6, data: { get: (k: string) => k === 'wallStrip' } });
+    expect(scene([body, strip]).coversOf(body, { x: 0, y: 0, right: 64, bottom: 64 })).toHaveLength(0);
+  });
+});
