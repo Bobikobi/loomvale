@@ -5,12 +5,64 @@ import { HeightScratch, MARGIN, type StandingPiece, TILE, heightSteps, heightTil
  * handing a piece over and for laying a tile's 9 KB; where there is no worker the same tiles are made here, a slice at a time. Pure: no page, no Phaser (tested in mist-map.test.ts).
  */
 
-/** What the worker is told: a piece that came, changed or went (no `piece`), or a tile to make. It answers in the order it was asked, so the newest tile is the last one back. */
-export type MapAsk = { t: 'piece'; id: string; piece?: StandingPiece } | { t: 'tile'; k: number; x: number; y: number };
-/** A tile made; none where no tall plant reaches it. */
+/** A piece as the land's files give it, with where its picture lies in its unit's sheet. */
+export type SheetSlot = Omit<StandingPiece, 'alpha'> & { id: string; sx: number; sy: number };
+/** A unit of the land whose pieces the worker reads by itself, from the file that holds the alpha of the unit's sheet (`w` x `h` bytes, deflated). */
+export interface UnitFile {
+  url: string;
+  w: number;
+  h: number;
+  pieces: readonly SheetSlot[];
+}
+
+/** What the worker is told: a unit to read, a piece that came, changed or went (no `piece`), a tile to make. A tile asked for later is answered later, so the newest is the last one back. */
+export type MapAsk = { t: 'unit'; u: number; file: UnitFile } | { t: 'piece'; id: string; piece?: StandingPiece } | { t: 'tile'; k: number; x: number; y: number };
+/** A tile made; no `px` where no tall plant reaches it. */
 export interface MapMade {
   k: number;
   px?: Uint8Array;
+}
+/** One of the kit's pictures to read, at the size it is drawn, and its alpha read (alphaCut). */
+export interface PictureAsk {
+  t: 'picture';
+  key: string;
+  bitmap: ImageBitmap;
+  w: number;
+  h: number;
+  flip: boolean;
+}
+export interface PictureRead {
+  key: string;
+  cut: AlphaCut;
+}
+export interface AlphaCut {
+  w: number;
+  h: number;
+  a: Uint8Array;
+}
+
+/** Draws a picture at the size it stands in the land, a pixel a pixel, and reads its alpha, cut under its lowest pixel (its picture has room under the root). */
+export function alphaCut(ctx: CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D, w: number, h: number, flip: boolean, draw: () => void): AlphaCut {
+  ctx.imageSmoothingEnabled = false;
+  if (flip) {
+    ctx.translate(w, 0);
+    ctx.scale(-1, 1);
+  }
+  draw();
+  const d = ctx.getImageData(0, 0, w, h).data;
+  const a = new Uint8Array(w * h);
+  let last = 0;
+  for (let i = 0; i < a.length; i++) {
+    a[i] = d[i * 4 + 3]!;
+    if (a[i]! >= 128) last = Math.floor(i / w) + 1;
+  }
+  return { w, h: last, a: a.slice(0, w * last) };
+}
+
+/** Whether the worker has the pieces of unit `u`. */
+export interface UnitRead {
+  u: number;
+  ok: boolean;
 }
 
 /** so many tiles are with the worker at once: two frames' worth fill her view, and a piece that comes in after them waits for no more than these */
@@ -22,12 +74,25 @@ export class HeightMaker {
   private list?: StandingPiece[];
   private readonly scratch = new HeightScratch();
 
-  take(ask: MapAsk): MapMade | undefined {
-    if (ask.t === 'tile') return { k: ask.k, px: heightTile((this.list ??= [...this.pieces.values()]), ask.x, ask.y, this.scratch) };
-    if (ask.piece) this.pieces.set(ask.id, ask.piece);
-    else this.pieces.delete(ask.id);
+  tile(k: number, x: number, y: number): MapMade {
+    return { k, px: heightTile((this.list ??= [...this.pieces.values()]), x, y, this.scratch) };
+  }
+
+  piece(id: string, piece: StandingPiece | undefined): void {
+    if (piece) this.pieces.set(id, piece);
+    else this.pieces.delete(id);
     this.list = undefined;
-    return undefined;
+  }
+
+  /** The pieces of a unit cut from its sheet's alpha; false when these are not the sheet's bytes. */
+  unit(file: UnitFile, alpha: Uint8Array): boolean {
+    if (alpha.length !== file.w * file.h) return false;
+    for (const { id, sx, sy, ...box } of file.pieces) {
+      const cut = new Uint8Array(box.w * box.h);
+      for (let r = 0; r < box.h; r++) cut.set(alpha.subarray((sy + r) * file.w + sx, (sy + r) * file.w + sx + box.w), r * box.w);
+      this.piece(id, { ...box, alpha: cut });
+    }
+    return true;
   }
 }
 
@@ -40,6 +105,9 @@ export class HeightMap {
   private readonly out = new Set<number>();
   private readonly back: MapMade[] = [];
   private readonly held = new Set<number>();
+  /** the units the worker reads or has read by itself, and their pieces it holds: what the page has of those is only for the day the worker is lost */
+  private readonly units = new Map<number, { file: UnitFile; read: boolean }>();
+  private readonly theirs = new Set<string>();
   /** without a worker: the tile being made, a slice a frame, the pieces as a list and the arrays it is made in */
   private making?: { k: number; steps: ReturnType<typeof heightSteps> };
   private list?: StandingPiece[];
@@ -51,8 +119,43 @@ export class HeightMap {
     this.rows = Math.ceil(height / TILE);
   }
 
+  /** Lets the worker read the land's units itself. Without a worker, or for a file that does not read, the page hands the pieces over as their pictures come in (set). */
+  read(files: readonly (UnitFile | undefined)[]): void {
+    if (this.post)
+      for (const [u, file] of files.entries()) {
+        if (!file) continue;
+        this.units.set(u, { file, read: false });
+        this.post({ t: 'unit', u, file });
+      }
+  }
+
+  /** Whether unit `u` is still with the worker, is in, or is the page's to hand over. */
+  unit(u: number): 'out' | 'in' | 'none' {
+    const at = this.units.get(u);
+    return at ? (at.read ? 'in' : 'out') : 'none';
+  }
+
+  /** The worker's word on a unit: its pieces change the map as if they came now. */
+  unitRead({ u, ok }: UnitRead): void {
+    const at = this.units.get(u);
+    if (!this.post || !at) return;
+    if (!ok) {
+      this.units.delete(u);
+      return;
+    }
+    at.read = true;
+    for (const p of at.file.pieces) {
+      this.theirs.add(p.id);
+      this.mark(p);
+    }
+  }
+
   /** A piece that came or changed, or went. */
   set(id: string, p: StandingPiece | undefined): void {
+    if (this.theirs.has(id)) {
+      if (p) this.pieces.set(id, p);
+      return;
+    }
     const was = this.pieces.get(id);
     if (!was && !p) return;
     this.keep(id, p);
@@ -61,7 +164,8 @@ export class HeightMap {
 
   /** A piece whose unit has gone: its heights stay in the map (the land under them has not changed), its alpha is let go. */
   forget(id: string): void {
-    if (this.pieces.has(id)) this.keep(id, undefined);
+    if (this.theirs.has(id)) this.pieces.delete(id);
+    else if (this.pieces.has(id)) this.keep(id, undefined);
   }
 
   private keep(id: string, p: StandingPiece | undefined): void {
@@ -94,6 +198,9 @@ export class HeightMap {
   /** The worker is gone: what was with it is made here. */
   lost(): void {
     this.post = undefined;
+    this.units.clear();
+    this.theirs.clear();
+    this.list = undefined;
     for (const k of this.out) this.stale.add(k);
     this.out.clear();
     this.back.length = 0;
@@ -101,7 +208,7 @@ export class HeightMap {
 
   /** Lays what is back and asks for the next tiles, the nearest to (x, y) first, for `ms` at most; without a worker the tiles are made here for that long. False when there was nothing to do. */
   step(ms: number, x: number, y: number): boolean {
-    if (this.done) return false;
+    if (this.settled) return false;
     const t0 = performance.now();
     if (!this.post) {
       this.make(t0 + ms, x, y);
@@ -172,8 +279,12 @@ export class HeightMap {
     return n;
   }
 
-  /** Every height it knows of is in the texture. */
-  get done(): boolean {
+  private get settled(): boolean {
     return this.stale.size === 0 && this.out.size === 0 && !this.making;
+  }
+
+  /** Every height it knows of is in the texture, and no unit is still being read. */
+  get done(): boolean {
+    return this.settled && ![...this.units.values()].some((u) => !u.read);
   }
 }

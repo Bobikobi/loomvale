@@ -1,8 +1,8 @@
 import * as Phaser from 'phaser';
 import { paintedFogDepth } from './light';
 import { MIST, mistShader } from './mist-form';
-import { PLANTS, TALL, TILE, groundLines } from './mist-heights';
-import { HeightMap, type MapAsk, type MapMade } from './mist-map';
+import { PLANTS, type StandingPiece, TALL, TILE, groundLines } from './mist-heights';
+import { type AlphaCut, HeightMap, type MapAsk, type MapMade, type PictureAsk, type PictureRead, type UnitRead, alphaCut } from './mist-map';
 import { bandRenderer, type BandStorage } from './tex-bands';
 import { DEFAULT_WIND } from './wind';
 
@@ -35,9 +35,9 @@ export interface MistLand {
   time(): number;
   /** her tile's corner, scene px, y down */
   walker(): readonly [number, number];
-  /** whether the land where she stands is in and lit, so its pieces begin to come (piece), and the parts of the land whose pieces are still on their way, scene px */
+  /** whether the land where she stands is in and lit, and the units (by their place in `units`) whose pieces the page is still to hand over (piece) */
   lit(): boolean;
-  coming(): readonly { x: number; y: number; w: number; h: number }[];
+  coming(): readonly number[];
   hold: ReadonlySet<string>;
 }
 
@@ -51,6 +51,20 @@ interface SheetPiece {
   h: number;
 }
 
+interface Box {
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+}
+
+/** A unit of a land that streams: the box its pieces reach over, scene px, the file with its sheet's alpha if it has one, and its pieces with their place in that sheet. */
+export interface MistUnit {
+  reach: Box;
+  file?: { url: string; w: number; h: number };
+  pieces: readonly { o: SheetPiece; sx: number; sy: number }[];
+}
+
 type Kit = Phaser.GameObjects.Image | Phaser.GameObjects.Sprite;
 
 export class PaintedMist {
@@ -58,6 +72,8 @@ export class PaintedMist {
   private tones: { light: [number, number, number]; shade: [number, number, number] } = { light: [1, 1, 1], shade: [0.5, 0.5, 0.5] };
   /** the heights' tiles: which are to be made, with the worker and laid */
   private readonly map: HeightMap;
+  private worker?: Worker;
+  private reaches: readonly Box[] = [];
   /** the plants' ground rows, by the piece's index: of the sheet alone, so found once */
   private readonly grounds = new Map<number, { foot: number; tall: boolean }>();
   private store?: BandStorage;
@@ -69,7 +85,10 @@ export class PaintedMist {
   private toned = false;
   /** the kit's trees as they were last read, and each picture's alpha by its key */
   private readonly kits = new Map<Kit, { id: string; was: string }>();
-  private readonly kitAlpha = new Map<string, { w: number; h: number; a: Uint8Array }>();
+  private readonly kitAlpha = new Map<string, AlphaCut | 'reading' | 'here'>();
+  /** a picture of the kit has been read since the last look at its trees; `looked`: they have all been seen once */
+  fresh = false;
+  private looked = false;
 
   constructor(private readonly world: Phaser.Scene, private readonly land: MistLand, objects: readonly SheetPiece[]) {
     this.map = new HeightMap(land.width, land.height, (px, x, y) => this.lay(px, x, y), this.startWorker());
@@ -164,8 +183,14 @@ export class PaintedMist {
 
   /** Whether a tree in her view may still be without its height. */
   private waits(): boolean {
+    if (!this.looked) return true;
     const [wx, wy] = this.land.walker();
-    if (this.land.coming().some((u) => Math.hypot(Math.max(u.x - wx, 0, wx - u.x - u.w), Math.max(u.y - wy, 0, wy - u.y - u.h)) < NEAR)) return true;
+    const coming = this.land.coming();
+    for (const [u, { x, y, w, h }] of this.reaches.entries()) {
+      const at = this.map.unit(u);
+      if (at === 'in' || (at === 'none' && !coming.includes(u))) continue;
+      if (Math.hypot(Math.max(x - wx, 0, wx - x - w), Math.max(y - wy, 0, wy - y - h)) < NEAR) return true;
+    }
     return this.map.left(NEAR, wx, wy) > 0;
   }
 
@@ -174,10 +199,20 @@ export class PaintedMist {
     return !!this.quad && this.map.done;
   }
 
+  /** The land's units, told once: the worker reads their pieces from the land's files at once, so the heights do not wait for the pictures. */
+  units(units: readonly MistUnit[]): void {
+    this.reaches = units.map((u) => u.reach);
+    this.map.read(units.map(({ file, pieces }) => file && { ...file, pieces: pieces.map(({ o, sx, sy }) => ({ id: `sheet:${o.i}`, sx, sy, ...this.stands(o) })) }));
+  }
+
   /** A piece of the land's sheet that has come in, with its alpha. */
   piece(o: SheetPiece, alpha: Uint8Array): void {
+    this.map.set(`sheet:${o.i}`, { ...this.stands(o), alpha });
+  }
+
+  private stands(o: SheetPiece): Omit<StandingPiece, 'alpha'> {
     const g = this.grounds.get(o.i);
-    this.map.set(`sheet:${o.i}`, { x: o.x0, y: o.y0, w: o.w, h: o.h, foot: g?.foot ?? o.y0 + o.h, plant: !!g, tall: g?.tall ?? false, alpha });
+    return { x: o.x0, y: o.y0, w: o.w, h: o.h, foot: g?.foot ?? o.y0 + o.h, plant: !!g, tall: g?.tall ?? false };
   }
 
   /** A piece whose unit has gone: its heights stay in the map (the land under them has not changed), its alpha is let go. */
@@ -194,16 +229,23 @@ export class PaintedMist {
    * The kit's trees, looked at now: one that was felled, grew or was drawn from another picture since the last look changes the map where it stands. `at` gives a world point in scene px.
    */
   kit(trees: readonly Kit[], art: number, at: (x: number, y: number) => readonly [number, number]): void {
+    this.fresh = false;
+    let all = true;
     for (const o of trees) {
       const stands = o.active && o.visible && Math.abs(o.angle) < 10 && !!o.frame && o.texture.key !== '__DEFAULT';
       const now = stands ? `${o.texture.key}|${o.frame.name}|${o.x}|${o.y}|${o.flipX}` : '';
       let known = this.kits.get(o);
       if (!known) this.kits.set(o, (known = { id: `kit:${this.kits.size}`, was: '' }));
       if (known.was === now) continue;
-      known.was = now;
       const w = Math.round(o.displayWidth * art);
       const h = Math.round(o.displayHeight * art);
       const px = stands && h >= TALL ? this.alphaOf(o, w, h) : undefined;
+      if (px === 'reading') {
+        // looked at again when its picture is read; until then the map keeps what stood here
+        all = false;
+        continue;
+      }
+      known.was = now;
       if (!px) {
         this.map.set(known.id, undefined);
         continue;
@@ -211,33 +253,31 @@ export class PaintedMist {
       const [x, y] = at(o.x - o.displayWidth * o.originX, o.y - o.displayHeight * o.originY);
       this.tree(known.id, { x: Math.round(x), y: Math.round(y), w, h: px.h }, px.a);
     }
+    if (all) this.looked = true;
   }
 
-  /** A kit picture's alpha at the size it is drawn, cut under its lowest pixel (its picture has room under the root), read once a picture. */
-  private alphaOf(o: Kit, w: number, h: number): { w: number; h: number; a: Uint8Array } | undefined {
-    const key = `${o.texture.key}|${o.frame.name}|${w}|${h}|${o.flipX}`;
-    const had = this.kitAlpha.get(key);
-    if (had) return had;
+  /** A kit picture's alpha at the size it is drawn, read once a picture: by the worker (`reading` until it is back), or here without one. */
+  private alphaOf(o: Kit, w: number, h: number): AlphaCut | 'reading' | undefined {
     const f = o.frame;
+    const key = `${o.texture.key}|${f.name}|${w}|${h}|${o.flipX}`;
+    const had = this.kitAlpha.get(key);
+    if (had && had !== 'here' && (had !== 'reading' || this.worker)) return had;
+    const img = f.source.image as CanvasImageSource & ImageBitmapSource;
+    const { worker } = this;
+    if (worker && had !== 'here' && typeof createImageBitmap !== 'undefined' && typeof OffscreenCanvas !== 'undefined') {
+      this.kitAlpha.set(key, 'reading');
+      createImageBitmap(img, f.cutX, f.cutY, f.cutWidth, f.cutHeight).then(
+        (bitmap) => worker.postMessage({ t: 'picture', key, bitmap, w, h, flip: o.flipX } satisfies PictureAsk, [bitmap]),
+        () => this.kitAlpha.set(key, 'here'),
+      );
+      return 'reading';
+    }
     const c = document.createElement('canvas');
     c.width = w;
     c.height = h;
     const ctx = c.getContext('2d', { willReadFrequently: true });
     if (!ctx) return undefined;
-    ctx.imageSmoothingEnabled = false;
-    if (o.flipX) {
-      ctx.translate(w, 0);
-      ctx.scale(-1, 1);
-    }
-    ctx.drawImage(f.source.image as CanvasImageSource, f.cutX, f.cutY, f.cutWidth, f.cutHeight, 0, 0, w, h);
-    const d = ctx.getImageData(0, 0, w, h).data;
-    const a = new Uint8Array(w * h);
-    let last = 0;
-    for (let i = 0; i < a.length; i++) {
-      a[i] = d[i * 4 + 3]!;
-      if (a[i]! >= 128) last = Math.floor(i / w) + 1;
-    }
-    const cut = { w, h: last, a: a.subarray(0, w * last) };
+    const cut = alphaCut(ctx, w, h, o.flipX, () => ctx.drawImage(img, f.cutX, f.cutY, f.cutWidth, f.cutHeight, 0, 0, w, h));
     this.kitAlpha.set(key, cut);
     return cut;
   }
@@ -254,11 +294,20 @@ export class PaintedMist {
       const worker = new Worker(new URL('./mist-worker.ts', import.meta.url), { type: 'module' });
       const stop = (): void => {
         worker.terminate();
+        this.worker = undefined;
         this.map.lost();
       };
-      worker.onmessage = (e: MessageEvent<MapMade>) => this.map.made(e.data);
+      worker.onmessage = ({ data }: MessageEvent<MapMade | UnitRead | PictureRead>) => {
+        if ('k' in data) this.map.made(data);
+        else if ('u' in data) this.map.unitRead(data);
+        else {
+          this.kitAlpha.set(data.key, data.cut);
+          this.fresh = true;
+        }
+      };
       worker.onerror = stop;
       this.world.events.once(Phaser.Scenes.Events.SHUTDOWN, stop);
+      this.worker = worker;
       return (ask) => worker.postMessage(ask, ask.t === 'piece' && ask.piece ? [ask.piece.alpha.buffer] : []);
     } catch (e) {
       console.warn(`painted: no worker for the mist's heights, they are made here (${String(e)})`);

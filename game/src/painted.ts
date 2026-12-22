@@ -33,7 +33,7 @@ import { ART_PX, type Disc, FOOT_DRAWN, FOOT_RADIUS, trunkDiscsOf } from './walk
 import { PaintedBark, barkSetOf } from './painted-bark';
 import { whereItShows } from './fog-skip';
 import { mistOver, mistTonesAt } from './mist-form';
-import { PaintedMist } from './painted-mist';
+import { type MistUnit, PaintedMist } from './painted-mist';
 import { FOG_FLAT_LEVER, FootRows, ROWS_LEVER, WATER_STALE_LEVER, flatFog, groundLit } from './hold-rows';
 import type { CasterCover } from './pool-casters';
 import { dryTiles, openWater } from './painted-wild';
@@ -1680,7 +1680,8 @@ export class PaintedMount {
       this.woods.shadePlate(scene.objects, x, y);
     }
     if (mistOver(scene.id, this.hold)) {
-      this.mist = new PaintedMist(w, { width: scene.width, height: scene.height, time: () => this.fogTime, walker: () => [w.body.x - this.x0 * 64, w.body.y - this.y0 * 64], lit: () => !this.tiles || (this.settled() && !!(this.stream?.standingLit() || this.stream?.nearLit())), coming: () => (this.alphaUnit ? [this.alphaUnit, ...this.alphaQueue] : this.alphaQueue).map((u) => u.reach ?? u), hold: this.hold }, scene.objects);
+      this.mist = new PaintedMist(w, { width: scene.width, height: scene.height, time: () => this.fogTime, walker: () => [w.body.x - this.x0 * 64, w.body.y - this.y0 * 64], lit: () => !this.tiles || (this.settled() && !!(this.stream?.standingLit() || this.stream?.nearLit())), coming: () => (this.alphaUnit ? [this.alphaUnit, ...this.alphaQueue] : this.alphaQueue).map((u) => this.tiles!.units.findIndex((v) => v.ux === u.ux && v.uy === u.uy)), hold: this.hold }, scene.objects);
+      if (this.tiles) this.mist.units(this.mistUnits(this.tiles));
       this.layMist(this.mist);
       this.woods?.boxes().forEach((b, k) => this.mist!.tree(`woods:${k}`, b, b.a));
     }
@@ -4860,7 +4861,7 @@ export class PaintedMount {
    * The per-frame budget over a landing unit's work (private #44, the preview walk's stutter). Design:
    *  1. A streamed unit's ground and walls show the frame their texture lands (stepStream's one upload a tick); everything else a unit brings is added after, in a fixed order.
    *  2. Each frame starts a clock; the stream goes first, then the items below, each only while less than the budget is spent (FRAME_BUDGET_MS, 25 ms, while the camera stands; WALK_BUDGET_MS, 8 ms, while it moves, so a walk's frames keep room for the figure); an item that did work and went over stops the others for that frame, the light excepted (it runs every frame).
-   *  3. The order: work out of a fetch (later: the water's, the fog's and the cover's textures and quads), the mist's heights that are back from their worker, the pieces' alpha, the wall shade, the wind, the cover's bake, the water, the cover's load, the fog, the light.
+   *  3. The order: the mist's heights that are back from their worker, work out of a fetch (later: the water's, the fog's and the cover's textures and quads), the pieces' alpha, the wall shade, the wind, the cover's bake, the water, the cover's load, the fog, the light.
    *  4. Every item is a slice that fits the budget (the alpha in bands of rows, the wind in its stages, the cover's bake and the fog's noise as generators), or a single call that took under 20 ms measured.
    *  5. What is deferred waits in its own queue (laterQ, alphaQueue, shadeQueue, the jobs) and goes on next frame, nothing is dropped; the light runs last, on the data of that frame.
    *  6. Until an item is done the unit looks as it did without it: flat light, still pieces, the old shade; nothing half-made is shown (a job writes its result in one step at its end).
@@ -4875,8 +4876,8 @@ export class PaintedMount {
     BUDGET.frames++;
     let cut = false;
     const items: [string, () => unknown][] = [
-      ['later', () => this.runLater()],
       ['mist', () => this.stepMist(walking)],
+      ['later', () => this.runLater()],
       ['alpha', () => this.readUnitAlpha()],
       ['standing', () => this.stepStanding()],
       ['shade', () => this.stepWallShade()],
@@ -5019,16 +5020,25 @@ export class PaintedMount {
       });
   }
 
-  /** The trees' heights in the mist, once first light settles and then where something changed. The kit's trees are looked at twice a second, as their seats are. */
+  /** The land's units as the mist reads them: each one's pieces with their place in its sheet, and the file with that sheet's alpha. */
+  private mistUnits(tiles: NonNullable<PaintedMount['tiles']>): MistUnit[] {
+    return tiles.units.map((u, k) => {
+      const sheet = u.layers.find((l) => l.name === 'objects');
+      const pieces = tiles.pieces.flatMap((at, i) => (at && at[0] === k ? [{ o: this.scene.objects[i]!, sx: at[1], sy: at[2] }] : []));
+      return { reach: u.reach ?? u, file: u.alpha && sheet ? { url: new URL(`${this.base}/${u.alpha}`, location.href).href, w: sheet.w, h: sheet.h } : undefined, pieces };
+    });
+  }
+
+  /** The trees' heights in the mist: those the worker has made are laid at once; the kit's trees are looked at once first light settles, then twice a second, as their seats are, or when a picture of theirs is read. */
   private stepMist(walking: boolean): boolean {
     const mist = this.mist;
-    if (!mist || (this.tiles && !this.settled())) return false;
+    if (!mist) return false;
     if (!this.mistFed) {
       this.mistFed = true;
       if (!this.tiles) for (const o of this.scene.objects) mist.piece(o, this.sheetAlphaOf(o));
     }
     const now = this.world.time.now;
-    if (now - this.mistKitAt >= 500) {
+    if ((!this.tiles || this.settled()) && (mist.fresh || now - this.mistKitAt >= 500)) {
       this.mistKitAt = now;
       mist.kit(this.mistKit, ART, (wx, wy) => [(wx - this.x0 * T) * ART, (wy - this.y0 * T) * ART]);
     }

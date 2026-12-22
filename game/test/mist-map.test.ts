@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { type StandingPiece, TILE } from '../src/mist-heights';
-import { HeightMaker, HeightMap, type MapAsk, type MapMade } from '../src/mist-map';
+import { HeightMaker, HeightMap, type MapAsk, type SheetSlot, type UnitFile } from '../src/mist-map';
 
 const W = TILE * 12;
 const H = TILE * 9;
@@ -8,7 +8,7 @@ const tree = (x: number, y: number, w = 40, h = 120): StandingPiece => ({ x, y, 
 const wood = (): [string, StandingPiece][] => Array.from({ length: 14 }, (_, i) => [`t${i}`, tree((i * 211) % (W - 60), (i * 137) % (H - 130), 30 + ((i * 7) % 50), 60 + ((i * 29) % 90))]);
 
 /** A land's heights as the texture would hold them, with a worker that answers when told to (or none). */
-function land(withWorker: boolean) {
+function land(withWorker: boolean, files: Record<string, Uint8Array> = {}) {
   const px = new Uint8Array(W * H);
   let laid = 0;
   const asks: MapAsk[] = [];
@@ -19,8 +19,9 @@ function land(withWorker: boolean) {
   }, withWorker ? (a) => asks.push(a) : undefined);
   const answer = (): void => {
     for (const a of asks.splice(0)) {
-      const m: MapMade | undefined = maker.take(a);
-      if (m) map.made(m);
+      if (a.t === 'tile') map.made(maker.tile(a.k, a.x, a.y));
+      else if (a.t === 'piece') maker.piece(a.id, a.piece);
+      else map.unitRead({ u: a.u, ok: !!files[a.file.url] && maker.unit(a.file, files[a.file.url]!) });
     }
   };
   const all = (): void => {
@@ -86,6 +87,53 @@ describe('the map of the mist\'s heights', () => {
     const sent = l.asks[0];
     expect(sent?.t === 'piece' && sent.piece?.alpha).toEqual(p.alpha);
     expect(sent?.t === 'piece' && sent.piece?.alpha.buffer).not.toBe(p.alpha.buffer);
+  });
+
+  /** the wood as a unit of the land: its pieces' alpha side by side in one sheet */
+  const sheet = (): { file: UnitFile; alpha: Uint8Array } => {
+    const all = wood();
+    const w = all.reduce((n, [, p]) => n + p.w, 0);
+    const alpha = new Uint8Array(w * 160);
+    let sx = 0;
+    const pieces = all.map(([id, { alpha: own, ...box }]): SheetSlot => {
+      for (let r = 0; r < box.h; r++) alpha.set(own.subarray(r * box.w, (r + 1) * box.w), (4 + r) * w + sx);
+      const at = { ...box, id, sx, sy: 4 };
+      sx += box.w;
+      return at;
+    });
+    return { file: { url: 'wood', w, h: 160, pieces }, alpha };
+  };
+
+  it('a unit the worker reads from the land\'s file gives the heights its pieces give one by one, and the page\'s pieces add no work', () => {
+    const { file, alpha } = sheet();
+    const [a, b] = [land(true, { wood: alpha }), land(false)];
+    a.map.read([file]);
+    expect(a.map.unit(0)).toBe('out');
+    expect(a.map.done).toBe(false);
+    a.answer();
+    expect(a.map.unit(0)).toBe('in');
+    a.all();
+    wood().forEach(([id, p]) => b.map.set(id, p));
+    b.all();
+    expect(a.px.some((v) => v > 60)).toBe(true);
+    expect(a.px).toEqual(b.px);
+    wood().forEach(([id, p]) => a.map.set(id, p));
+    wood().forEach(([id]) => a.map.forget(id));
+    expect(a.map.done).toBe(true);
+    expect(a.asks).toHaveLength(0);
+  });
+
+  it('a file that does not read leaves its pieces to the page', () => {
+    const { file } = sheet();
+    const [a, b] = [land(true, { wood: new Uint8Array(3) }), land(false)];
+    a.map.read([file]);
+    a.answer();
+    expect(a.map.unit(0)).toBe('none');
+    for (const l of [a, b]) {
+      wood().forEach(([id, p]) => l.map.set(id, p));
+      l.all();
+    }
+    expect(a.px).toEqual(b.px);
   });
 
   it('a unit that has gone lets its alpha go and keeps the heights of its land', () => {
