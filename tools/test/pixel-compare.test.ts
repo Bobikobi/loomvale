@@ -372,7 +372,7 @@ describe('the walk scenes', () => {
     const free = walkableFor(b);
     const way = { ArrowRight: [1, 0], ArrowLeft: [-1, 0], ArrowDown: [0, 1], ArrowUp: [0, -1] } as const;
     const walks = EXTRA_SCENES.filter((s) => s.walk);
-    expect(walks.map((s) => s.id)).toEqual(['mx', 'my']);
+    expect(walks.map((s) => s.id)).toEqual(['mx', 'my', 'we']);
     for (const s of walks) {
       const [dx, dy] = way[s.walk!.key];
       for (let k = 0; k <= WALK_MIN_TILES + 2; k++) expect(free(s.tile[0] + k * dx, s.tile[1] + k * dy, r.state.player)).toBe(true);

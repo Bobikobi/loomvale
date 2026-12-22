@@ -4100,7 +4100,8 @@ export class PaintedMount {
     return tex;
   }
 
-  /** A streamed land's copies of the shadows on the water, per unit: the cast shadows' canvas and the walls' shade at the hour's offset, re-drawn only when one moved. */
+  /** A streamed land's copies of the shadows on the water, per unit: the cast shadows' canvas and the walls' shade at the hour's offset, re-drawn only when one moved.
+   * The blades and the covers read the canvas; only the still water reads its picture on the card, so the water uploads it, for the units it shows (waterstill-layers.ts shadeUploads). */
   private copyShadeUnits(): void {
     const cast = this.world.cast;
     if (!cast || !this.waterUnits.size) return;
@@ -4121,8 +4122,10 @@ export class PaintedMount {
           const c = this.shadeCanvas.get(`painted:wall-shade@${u.ux},${u.uy}`);
           if (c) ctx.drawImage(c, u.x - unit.x + k.dx, u.y - unit.y + k.dy);
         }
-      shade.refresh();
+      // without the cell route (`hold=nocellwater`) no hook knows the view before the water draws: every unit is uploaded here
+      if (!this.still?.cell) shade.refresh();
     }
+    this.still?.shadeDrawn();
   }
 
   /**

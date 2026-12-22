@@ -22,10 +22,10 @@
  * the same on every run, so a change to how an animal moves, or to what it does, is not covered by a frozen run: it needs its own clip or test.
  * Every frame that differs prints where: each clump of pixels the controls do not explain, its box and how many levels it is off, the faint ones (5 levels or fewer) apart; `--out`
  * keeps the two sides of the worst such frame, of the first and of the last differing one.
- * The walk scenes mx and my take `hold=nothreads` on every side: the grass's blades are grown and looked over in small time slices, and on a walk they differ between two runs of one
+ * The walk scenes mx, my and we take `hold=nothreads` on every side: the grass's blades are grown and looked over in small time slices, and on a walk they differ between two runs of one
  * build (19.12: on 2 to 44 of 75 frames, up to 3307 px, nearly all of it single blades in the frames that were kept), so the blades of a moving view are NOT covered by this tool.
  * With the blades off a walk still has one noise: a patch beside her where she passes a bush or the stone arch (19 of 75 frames on mx, 35 on my, up to 14328 px). It comes or
- * stays away as a whole from run to run, so a few controls can all miss it. RULE: a walk scene (mx, my) is judged with six controls, `--controls 6`. Why (20.12, #1497, mx): with
+ * stays away as a whole from run to run, so a few controls can all miss it. RULE: a walk scene (mx, my, we) is judged with six controls, `--controls 6`. Why (20.12, #1497, mx): with
  * three controls all of them read 0 and B was called DIFFERENT on 19 frames, up to 6970 px; with six, four of them showed those same counts on the same 19 frames and B read 0.
  * The still scenes keep three.
  * `--bisect` runs the control alone, level by level, and prints what is still moving at each (and where in the frame): the first level at 0 shows what the one before it left moving.
@@ -38,7 +38,8 @@
  * (x 135-174, y 516-545 of the frame) between two runs of one build.
  *
  * Scenes (the speed sweep's, #1397): a = town square at noon; b = the same at night with the lantern lit; c = the camp at night with a built fire.
- * By name only: w and n (the lake at noon and at night), mx and my (a walk to the right and a walk down below the town's walls: a moving view).
+ * By name only: w and n (the lake at noon and at night), mx and my (a walk to the right and a walk down below the town's walls: a moving view), we (a walk that brings two
+ * units' water into view after the hour has moved: a picture on the card that was left behind while its water was out of view shows here, and in no still scene).
  * Exit codes: 0 equal, 1 differs, 2 bad use, 3 the browser, the load or a scene failed.
  */
 import { mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
@@ -63,6 +64,8 @@ export interface SceneDef {
   lantern: boolean;
   /** this arrow key is held from the first picture on, and a picture is taken every `every` steps: the view moves with her, by the game's own walk and camera */
   walk?: { key: 'ArrowRight' | 'ArrowLeft' | 'ArrowUp' | 'ArrowDown'; every: number };
+  /** once the picture has settled, the hour moves to this minute and is given MINUTE_STEPS to land before the first picture: what the walk then brings into view must show the new hour's shadows */
+  minuteThen?: number;
   /** `hold=` levers this scene always takes, on every side (A, B and the controls): a layer its pictures cannot hold still */
   holds?: readonly string[];
 }
@@ -80,7 +83,10 @@ export const EXTRA_SCENES: readonly SceneDef[] = [
   { id: 'n', what: 'the lake, east shore, night, no lantern', minute: 1350, tile: [12, 17], lantern: false },
   { id: 'mx', what: 'a walk to the right below the walls, noon', minute: 780, tile: [22, 7], lantern: false, walk: { key: 'ArrowRight', every: 2 }, holds: ['nothreads'] },
   { id: 'my', what: 'a walk down, the walls leaving the view, noon', minute: 780, tile: [33, 8], lantern: false, walk: { key: 'ArrowDown', every: 2 }, holds: ['nothreads'] },
+  { id: 'we', what: 'a walk to the lake, its water coming into view after the hour has moved', minute: 780, minuteThen: 960, tile: [21, 17], lantern: false, walk: { key: 'ArrowLeft', every: 2 }, holds: ['nothreads'] },
 ];
+/** the steps an hour that moved gets (`minuteThen`): the light, the cast shadows and their copies are laid within a second; the same count on every run */
+export const MINUTE_STEPS = 240;
 /** In a walk scene she must have gone at least this far by the last picture, else the run is refused: a walk against a post proves nothing about a moving view. */
 export const WALK_MIN_TILES = 3;
 /** the fewest pictures a walk scene is asked for with: 75 cover 6.5 tiles, so the default 30 fall short of WALK_MIN_TILES after the whole recording */
@@ -496,6 +502,12 @@ export async function captureScene(dist: string, scene: SceneDef, frames: number
         await page.eval(TWEEN_PIN);
       }
       await page.eval(`window.__step(${dt})`);
+    }
+    if (scene.minuteThen !== undefined) {
+      await page.eval(stillSceneWrite({ minute: scene.minuteThen }));
+      for (let i = 0; i < MINUTE_STEPS; i++) await page.eval(`window.__step(${dt})`);
+      const lit = await page.eval<number>('window.__painted.litMinute');
+      if (Math.abs(lit - scene.minuteThen) > 6) throw new PixelRunError(`scene ${scene.id}: the light stands at minute ${lit}, not at ${scene.minuteThen}, after ${MINUTE_STEPS} steps`);
     }
     // her standing loop counts from the real moment she stopped: it starts again from the (virtual) now, the same on every run
     if (freeze?.clock) await page.eval(`(() => { const w = window.__game.world; if (w.restLoop) w.restLoop.from = w.time.now; return 1; })()`);
