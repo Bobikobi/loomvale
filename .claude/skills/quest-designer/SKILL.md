@@ -16,7 +16,7 @@ it, and the owner decides what moves (the review below).
 2. `docs/design/STORY.md` S1-S6 before any line about the past: the narrator never states
    it, every claim has a speaker, every clue fits two readings.
 3. `docs/design/QUEST_PATTERNS.md`: the pattern cards. Every pitch names the card it uses.
-4. `DECISIONS.md` entries whose heading names a quest, a type or the opening.
+4. The entries of `DECISIONS.md` and `decisions/` whose heading names a quest, a type or the opening.
 5. The story-keeper skill (`.claude/skills/story-keeper`): its questions run on every pitch
    and on the built file, from the start, not after.
 6. The skill tree (AGENTS.md, "Tree first, both ways"): the schools and nodes in
@@ -162,7 +162,7 @@ two answers, step back to the whole day.
    strengthens the world and stays, five at most. To the owner in plain words, in the
    owner's language, the decision first, with yes or no questions.
 5. **Record.** The review goes into the design document of what it reviewed; the owner's
-   answers go into `DECISIONS.md` the same day; the agent's wording fixes go in one content
+   answers go into a new file of `decisions/` the same day; the agent's wording fixes go in one content
    pull request together with the answers, so the opening is tested once.
 
 ## Before the verdict: what was there to judge
