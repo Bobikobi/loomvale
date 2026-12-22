@@ -92,14 +92,34 @@ try {
   const after = await page.eval<string>(LIVE);
   judge('she goes on in the same place with the same bag', after === before, after);
   await page.screenshot(join(OUT, '2-after.png'));
-  if ((await page.eval<number>('performance.now()')) < 28_000) {
+  if ((await page.eval<number>('performance.now()')) < 25_000) {
+    await page.eval(`(() => { const s = __game.session; s.state.player.bag['core/log'] = 5; const save = s.save.bind(s); s.save = () => { save(); navigator.sendBeacon('/told/save'); }; return 1; })()`);
+    const young = await page.eval<string>(LIVE);
+    const first = loads();
+    told.length = 0;
     say('taken again on the young page', await lose(page));
-    await sleep(5000);
-    judge('one load again, no circle', loads() === 2, `${loads() - 1} load(s) after the first`);
+    await page.waitFor(`document.querySelector('body > .loading.over')?.textContent === 'Loading the valley'`, 'the loading line', 3_000);
+    const held = await page.eval<number>('__game.session.tick');
     await page.screenshot(join(OUT, '3-young.png'));
+    // graphics that go a second time while the page waits change nothing
+    say('and once more', await lose(page));
+    await sleep(1500);
+    const tick = await page.eval<number>('__game.session.tick'), at = await page.eval<number>('Math.round(performance.now())');
+    judge('the clock is held under the line', tick === held, `tick ${held} then ${tick}, the page ${at} ms old`);
+    judge('nothing loads again before 30 s', loads() === 0 && at < 30_000, `${loads()} load(s)`);
+    for (let i = 0; i < 200 && loads() < 1; i++) await sleep(200);
+    await page.waitFor(`!!window.__game?.world && !!document.querySelector('.title-screen button')`, 'the title and the valley a third time', 120_000);
+    await sleep(3000);
+    judge('one load again at 30 s, no circle', first === 2 && loads() === 1 && told.indexOf('save') >= 0 && told.indexOf('save') < told.indexOf('load'), told.join(' > '));
+    await page.tap('.title-screen button', 'Continue');
+    await page.waitFor('!!__game.session && __game.session.started', 'the game to go on', 30_000);
+    await sleep(1500);
+    const again = await page.eval<string>(LIVE);
+    judge('the same place and bag after the young page', again === young, again);
+    await page.screenshot(join(OUT, '4-young-after.png'));
   } else {
-    judge('one load again', loads() === 2, `${loads() - 1} load(s) after the first`);
     say('NOT TRIED: the young page, it took too long to come up');
+    code = 1;
   }
 } catch (error) {
   console.error(error);
