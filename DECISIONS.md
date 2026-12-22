@@ -7461,3 +7461,12 @@ The cottage room draws a writing desk and a wall map only where the character's 
 
 `home.bed` (optional boolean, left out: no bed) says a house has a bed the player may sleep in (the cellar Maru gives, DECISIONS 2026-12-21). Split from the sleep action's pull request because `schema/src/index.ts` is a shared file (AGENTS.md: its own small pull request first, the manager's ruling, as for `home.note`). Nothing reads the field yet and no content sets it; the kernel's `sleep` action and its tests land in the next pull request.
 **Retry when:** a home needs more than one bed or a bed that is not a cellar: then a list or a piece keyed by room, not more flags. Model: claude-sonnet-5-5. Link: this pull request.
+## 2026-12-22 ✅ The sunset keeps the water's colour: a band of its own in the grade pass, read from the colour before the grade
+
+The sunset rows were fitted to a town door with no water in it (2026-11-29), so their matrix turned the river and the lake dark green and the foam lime. A row now carries `water` [share, turn, gain, middle]: inside that hue band a pixel keeps the grade's own light and takes its hue and chroma from the colour before the grade; foam goes to neutral. Same pass, no new texture.
+- **Why before the grade:** after it the water (hue 148 to 177) stands beside the trees' dark greens (121 to 124); before it the water (165 to 197) is far from leaves (99 at most) and sand (60 at most).
+- **Numbers, 19:30, engine stills:** river hue 140 to 170 (noon 178), lake 161 to 191 (noon 191); luma .23 and .18, under noon's .27 and .20. Foam's blue over its red and green, median: .57 to .97 and .62 to 1.00. The door's fit error: 18:30 unchanged, 19:30 unchanged, 20:30 14.97 to 15.21.
+- **Rows:** 06:30, 07:30, 17:30, 18:30, 19:30, 20:30, 21:30; without 17:30 and 21:30 the water would swing green, blue, green.
+- **What else moves:** skin, blue cloth and greys 0; a teal door .08 at 19:30, toward teal; at 20:30 about 3% of the land (firs) and the elf's cloth turn a little bluer (.11 to .15).
+- **Left:** a quarter of the bright flecks stay sun-coloured: before the grade they are the colour of sand. **Retry when:** the water's shader can mark its own pixels for the grade at no cost.
+- Model: Claude Opus 5.6. Link: this pull request.
