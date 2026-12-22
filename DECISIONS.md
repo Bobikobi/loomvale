@@ -7410,3 +7410,13 @@ The map on the wall of Maru's room opens to a line. The line is data on `npc.hom
 - **Tried:** 10 brisk-walk takes (woman left x3, front x2; elf left x2, front; skeleton left, front), four quick steps a second asked in the prompt, from the owner's new figure sheets.
 - **Result:** cycles 0.58-1.46 s, head travel 0.031-0.041 H, below the bar in every take; with the 21.12 takes, 24 walk takes in two days miss. The feet of NF22 were not measured; the reason is the 21.12 number: a planted foot sweeps 0.15-0.21 H a step where 0.6 is needed, and dropped frames change the time, never the step. One finding: NF22TWL3, 26 frames cut to 12 poses at 0.5 s, reads as a continuous walk by eye.
 - **Retry when:** a test take shows a planted foot sweeping at least 0.5 H a step (the 21.12 entry). Model: Sonnet 5.5. Link: drafts NF22TWL1 to NF22SKTWF1.
+## 2026-12-22 ✅ A lane's heavy work runs on GitHub's machines, started by a pushed branch that carries the job as data (track #1661)
+
+**Chosen:** `pnpm remote` pushes `run/<slot>/<job>`: one commit without history holding the workflow, the runner and `job.json`; the machine checks out the lane's commit beside it. The job sees exactly the lane's commit, and an old branch needs none of these files.
+**Not chosen:** `workflow_dispatch` works only once its file is on `main`, and each change to it would wait for a release; a job file committed on the lane's branch would be a changed path of the tests it runs.
+**Bounds:** read token only; a separate job that runs no lane code deletes the branch. Ten slots of the Free plan's 20 machines, so pull requests go first. No answer is exit 90, never a pass.
+**Retry when:** the plan's number of machines changes, or GitHub reads a dispatched workflow from any branch. Model: claude-opus-5-6. Link: docs/team/REMOTE_RUNS.md.
+## 2026-12-22 ✅ A review skill that lacks an input says NOT ASSESSED, and CI warns on it; a one-page form for human playtests; a root REVIEW.md
+
+The quest-designer, the story-keeper and the player eye had no word for "I could not judge": a review with a missing file ended as a pass or an unsure. Each now lists its inputs as FOUND or ABSENT and answers `NOT ASSESSED: <what is missing>`. `tools/src/pr-rules.ts` lets the line through with a warning, since a failure would push a session to write a pass it did not earn; a line with no reason is refused on the quest and story lines. `docs/team/HUMAN_PLAYTEST.md` records what a first-time player understood. `REVIEW.md` holds only rules this repo already states and a diff can show.
+**Retry when:** a merged pull request's body still says NOT ASSESSED (found by hand, no check looks): then the line fails the check. Model: claude-opus-5-6. Link: this pull request.

@@ -251,6 +251,12 @@ export function routeChangedTests(changedPaths: readonly string[], stage: Stage,
   return runs;
 }
 
+/** One worker is the laptop's share; a machine with nothing else to do names its own number in TEST_WORKERS (.github/workflows/remote.yml). */
+export function withWorkers(runs: readonly TestRun[], workers: string | undefined): TestRun[] {
+  if (!workers || !/^[1-9]\d*$/.test(workers)) return [...runs];
+  return runs.map((run) => ({ ...run, args: run.args.map((arg) => (arg === '--maxWorkers=1' ? `--maxWorkers=${workers}` : arg)) }));
+}
+
 export function parseStage(argv: readonly string[]): { stage: Stage; planOnly: boolean } {
   let stage: Stage = 'build';
   let planOnly = false;
@@ -280,7 +286,7 @@ function show(run: TestRun): string {
 export function main(argv = process.argv.slice(2), root = process.cwd()): number {
   const { stage, planOnly } = parseStage(argv);
   const paths = changedPaths(root);
-  const runs = routeChangedTests(paths, stage, () => readTestSources(root));
+  const runs = withWorkers(routeChangedTests(paths, stage, () => readTestSources(root)), process.env.TEST_WORKERS);
   if (runs.length === 0) {
     const reason = paths.length === 0 ? 'no changed paths' : 'only documentation paths changed';
     const outcome = stage === 'handover' && paths.length > 0 ? 'no test names these docs' : 'No test suites selected';
