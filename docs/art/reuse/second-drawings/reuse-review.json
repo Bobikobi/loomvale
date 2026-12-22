@@ -110,7 +110,7 @@
     },
     {
       "id": "c95b19672469f753",
-      "source": "drafts index only: the raw is not in the store; its 64x192 import is 1cafaac2e4989780 in run-undated-unknown",
+      "source": "drafts store, run-20261031-gemini-web",
       "provenance": "tools/kit-gen/drafts.jsonl",
       "family": "valley-lantern-post",
       "intendedSubject": "lantern_post_2c_b",
@@ -124,7 +124,7 @@
     },
     {
       "id": "22537d7633796d9b",
-      "source": "drafts index only: the raw is not in the store; its 64x192 import is 0aa0ee5484ea2de6 in run-undated-unknown",
+      "source": "drafts store, run-20261031-gemini-web",
       "provenance": "tools/kit-gen/drafts.jsonl",
       "family": "valley-lantern-post",
       "intendedSubject": "lantern_post_2c_c",
