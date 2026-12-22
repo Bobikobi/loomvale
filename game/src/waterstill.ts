@@ -28,6 +28,8 @@ export type StillNumbers = {
   depth: { drop: number; from: number; to: number; deep: number; lift: number; liftTo: number; turn: number; bands: number; pull: { to: number; k: number; max: number }; glare: { from: number; k: number; max: number } };
   /** `clear`: the plate's blue over its red (0 to 1) from which the foam shows at all, and from which it is whole: on murky shallows it stood as white crumbs in the middle of the sand's own colour */
   foam: { lo: number; hi: number; period: number; wave: number; cut: number; add: number; clear: readonly [number, number] };
+  /** a small body (a pool, a stream) has no swell and no open light: the foam and the dashes fade in over these strengths of the body (the ramp's green, 0 to 1: the valley's pool .10, its stream .13, its river and lake .70) */
+  small: readonly [number, number];
   wet: { width: number; mul: number; thing: number; thingMul: number };
   /** the light's dashes: cell length along the gust, share of cells lit, length range, drift in art px a second, strength, life period in seconds */
   dash: { cell: number; prob: number; minLen: number; maxLen: number; speed: number; add: number; period: number };
@@ -61,6 +63,7 @@ export const STILL: StillNumbers = {
     glare: { from: 42, k: 0.3, max: 3 } },
   /** the foam: width (breathing between lo and hi), the period of the breath, coverage noise cut, strength of the light it adds */
   foam: { lo: 0.9, hi: 2.1, period: 3.2, wave: 0.011, cut: 0.64, add: 0.4, clear: [0.02, 0.18] as const },
+  small: [0.2, 0.5],
   /** the wet band: its width behind the foam and round things, and what it leaves of the light */
   wet: { width: 2.2, mul: 0.93, thing: 2, thingMul: 0.93 },
   dash: { cell: 9, prob: 0.09, minLen: 2, maxLen: 6, speed: 1.2, add: 0.22, period: 6 },
@@ -261,6 +264,8 @@ void main () {
   float nf = 0.6 * vnoise(a * 0.42 + vec2(0.0, t * 0.11) + 5.1) + 0.4 * vnoise(a * 0.95 + vec2(31.0, t * 0.17));
   float foam = (1.0 - smoothstep(width - 0.2, width + 1.0, dS)) * smoothstep(${S.foam.cut.toFixed(2)} - 0.08, ${S.foam.cut.toFixed(2)} + 0.08, nf + 0.1 * (swell - 0.5));
   foam = floor(foam * 3.0 + 0.5) / 3.0;
+  float open = uRamp > 0.5 ? smoothstep(${S.small[0].toFixed(2)}, ${S.small[1].toFixed(2)}, texture2D(uBody, uvA).g) : 1.0; // a pool or a stream carries neither foam nor dashes: on their narrow banks both read as crumbs
+  foam *= open;
   float wetS = (dS > width && dS <= width + ${S.wet.width.toFixed(1)}) ? 1.0 : 0.0;
   float wetT = 1.0 - smoothstep(${(S.wet.thing - 1).toFixed(1)}, ${(S.wet.thing + 1.5).toFixed(1)}, dT); // round 16: the wet band round a thing fades over 2.5 art px instead of ending on a step
   // patches: slow broad noise cut into steps, carried by the gust; the deeper part takes a little light off, the shallower part gives a little back
@@ -288,7 +293,7 @@ void main () {
   float doff = floor(hash(vec2(dcx, dq.y) + 17.3) * (${S.dash.cell.toFixed(1)} - dlen + 1.0));
   float dpos = dq.x - dcx * ${S.dash.cell.toFixed(1)};
   float dlife = sin(TAU * (t / ${S.dash.period.toFixed(1)} + hash(vec2(dcx, dq.y) + 5.5)));
-  float dash = (dh < ${S.dash.prob.toFixed(3)} * laneK * markK && dpos >= doff && dpos < doff + dlen && dlife > 0.2 ? 1.0 : 0.0) * sMid;
+  float dash = (dh < ${S.dash.prob.toFixed(3)} * laneK * markK && dpos >= doff && dpos < doff + dlen && dlife > 0.2 ? 1.0 : 0.0) * sMid * open;
   float shade = texture2D(uShade, uvCell).a; // the quad's own copy of the shadows (a unit's, or the whole land's)
   float dim = 1.0 - 0.8 * uFade / 0.45 * shade;
   float rip = ripple(a, t, W) * uDark * sMid * (1.0 - smoothstep(0.30, 0.40, litD)); // round 14: only on water darker than about L* 35
@@ -391,7 +396,7 @@ ${DARK}
   vec2 into = vec2(texture2D(uField, uvA + vec2(near.x, 0.0)).r - texture2D(uField, uvA - vec2(near.x, 0.0)).r, texture2D(uField, uvA + vec2(0.0, near.y)).r - texture2D(uField, uvA - vec2(0.0, near.y)).r);
   float faces = smoothstep(0.0, 0.5, -dot(normalize(into + 1e-5), normalize(vec2(uL.x, -uL.y))));
   add += foam * faces * uDash * dim * room * 0.25 * glint / max(max(glint.x, glint.y), max(glint.z, 0.001));
-  add += streak * step(hash(dc * 1.9 + turn), 0.48) * sin(3.14159 * life) * uDash * dim * sMid * room * 0.7 * glint / max(max(glint.x, glint.y), max(glint.z, 0.001));
+  add += streak * step(hash(dc * 1.9 + turn), 0.48) * sin(3.14159 * life) * uDash * dim * sMid * open * room * 0.7 * glint / max(max(glint.x, glint.y), max(glint.z, 0.001));
   gl_FragColor = vec4(add, 1.0);
 }`;
 }
