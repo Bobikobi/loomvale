@@ -6,6 +6,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it, vi } from 'vitest';
 import { cutFromPainted, glowsInPainted, keptInPainted, litInPainted } from '../src/idle-air';
+import { LAY_PAINTED } from '../src/effects';
 import { MADE_LIGHT, madeLightAt } from '../src/made-light';
 
 vi.mock('phaser', () => ({ default: {} }));
@@ -33,6 +34,18 @@ describe('an effect a painted land shows', () => {
     expect(body('private dustAt(')).toContain('if (app.painted) litInPainted(');
     expect(body('private successLight(')).toContain('app.painted ? madeLight(this)');
     expect(world).toContain('if (app.painted) litInPainted(dust)');
+  });
+  it('lies on the body as the painted land draws it: dust at the soles, a blow between the soles and the top of the head', () => {
+    // read in the running game (22.12): a body on tile row 3 has its soles at 67.3 world units and stands 9.4 tall
+    const soles = 67.3 / 16 - 3;
+    const top = soles - 9.4 / 16;
+    expect(Math.abs(LAY_PAINTED['landing-dust'][1] - soles)).toBeLessThan(0.05);
+    for (const id of ['hit-spark', 'crit-hit'] as const) {
+      expect(LAY_PAINTED[id][1]).toBeGreaterThan(top + 0.2);
+      expect(LAY_PAINTED[id][1]).toBeLessThan(soles - 0.2);
+    }
+    const world = readFileSync(join(__dirname, '..', 'src', 'scenes', 'world.ts'), 'utf8');
+    expect(world.match(/app\.painted \? LAY_PAINTED : LAY\)/g)).toHaveLength(2);
   });
   it('the light on a thing just made is not cut, and falls smoothly to nothing: no step of the discs is left', () => {
     expect(cutFromPainted(MADE_LIGHT)).toBe(false);

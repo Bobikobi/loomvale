@@ -98,8 +98,8 @@ export class EffectLayer {
   }
 
   /** The effect an event started, laid by its own spot on its tile. */
-  playSpawn(spawn: Spawn, now: number, depth = this.depth): Phaser.GameObjects.Sprite | undefined {
-    const [lx, ly] = LAY[spawn.id];
+  playSpawn(spawn: Spawn, now: number, depth = this.depth, lay = LAY): Phaser.GameObjects.Sprite | undefined {
+    const [lx, ly] = lay[spawn.id];
     return this.play(spawn.id, (spawn.tile[0] + lx) * this.tile, (spawn.tile[1] + ly) * this.tile, now, depth);
   }
 

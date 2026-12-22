@@ -130,6 +130,12 @@ export const LAY: Readonly<Record<EffectId, readonly [number, number]>> = {
   campfire: [0.5, 1],
 };
 
+/**
+ * The same on a painted land. The figure's soles are drawn 1.2 tiles under her tile's top there and she stands 0.6 of a tile tall, so at the pixel world's spots the dust rose at
+ * her chest and a blow burst over her head: the dust lies at the soles, a blow at the middle of the body.
+ */
+export const LAY_PAINTED: typeof LAY = { ...LAY, 'hit-spark': [0.5, 0.9], 'crit-hit': [0.5, 0.9], 'landing-dust': [0.5, 1.2] };
+
 // ------------------------------------------------------------ moments: the code-drawn effects (VALLEY_EFFECTS.md)
 
 /** The scene's own pixel textures a burst may throw (world.ts `makeFx`): no picture beyond them. */
