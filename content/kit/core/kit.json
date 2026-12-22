@@ -7195,7 +7195,8 @@
         "density": 4,
         "ramps": [
           "wood",
-          "bark"
+          "bark",
+          "linen"
         ]
       },
       "tiles/planks_1": {
@@ -7205,7 +7206,8 @@
         "density": 4,
         "ramps": [
           "wood",
-          "bark"
+          "bark",
+          "linen"
         ]
       },
       "tiles/planks_2": {
@@ -7215,7 +7217,8 @@
         "density": 4,
         "ramps": [
           "wood",
-          "bark"
+          "bark",
+          "linen"
         ]
       },
       "props/hearth": {
@@ -7405,8 +7408,13 @@
         "density": 4,
         "ramps": [
           "wood",
-          "bark"
+          "bark",
+          "linen"
         ],
+        "source": {
+          "spec": "tools/kit-gen/rooms.json",
+          "manifest": "tools/kit-gen/rooms.manifest.jsonl:1"
+        },
         "scale": 2.82
       },
       "props/room_wall_right": {
@@ -7416,8 +7424,13 @@
         "density": 4,
         "ramps": [
           "wood",
-          "bark"
+          "bark",
+          "linen"
         ],
+        "source": {
+          "spec": "tools/kit-gen/rooms.json",
+          "manifest": "tools/kit-gen/rooms.manifest.jsonl:2"
+        },
         "scale": 2.82
       },
       "tiles/worn_n": {

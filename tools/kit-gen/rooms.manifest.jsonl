@@ -1,0 +1,2 @@
+{"name": "room_wall_left", "spec": "tools/kit-gen/rooms.json", "kind": "sprite", "route": "laid", "width": 224, "height": 192, "from": ["e930fb1cf15b903b"], "recipe": "docs/art/reuse/rooms/lay.py", "at": "2026-12-22T11:05:50"}
+{"name": "room_wall_right", "spec": "tools/kit-gen/rooms.json", "kind": "sprite", "route": "laid", "width": 224, "height": 192, "from": ["e930fb1cf15b903b"], "recipe": "docs/art/reuse/rooms/lay.py", "at": "2026-12-22T11:05:50"}

@@ -402,14 +402,19 @@ export class RoomScene extends Phaser.Scene {
     const look = `${hour}:${Math.round(night * 10)}`;
     if (this.light && look !== this.lastLight) {
       this.lastLight = look;
-      // morning light falls steep and long to the right, evening light short; two panes of the window
-      const lean = 6 + Math.max(0, Math.min(14, 18 - hour));
+      // morning light falls steep and long to the right, evening light short; the window's four panes, each soft at its edge: the same shape laid five times, a little smaller each time
+      const lean = (6 + Math.max(0, Math.min(14, 18 - hour))) / 38;
       const g = this.light.clear();
-      const alpha = 0.32 * (1 - night);
-      if (alpha > 0.01) {
+      const alpha = 0.04 * (1 - night);
+      if (alpha > 0.001) {
         g.fillStyle(CREAM, alpha);
-        for (const ox of [4, 13]) {
-          g.fillPoints([new Phaser.Math.Vector2(ox, 3 * T + 2), new Phaser.Math.Vector2(ox + 7, 3 * T + 2), new Phaser.Math.Vector2(ox + 7 + lean, 3 * T + 40), new Phaser.Math.Vector2(ox + lean, 3 * T + 40)], true);
+        const at = (x: number, y: number) => new Phaser.Math.Vector2(x + lean * (y - 3 * T - 2), y);
+        for (const grow of [1.5, 0.9, 0.3, -0.3, -0.9]) {
+          for (const x of [6, 14.5]) {
+            for (const y of [3 * T + 3.5, 3 * T + 16.5]) {
+              g.fillPoints([at(x - grow, y - grow), at(x + 7 + grow, y - grow), at(x + 7 + grow, y + 11 + grow), at(x - grow, y + 11 + grow)], true);
+            }
+          }
         }
       }
     }
