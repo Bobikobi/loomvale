@@ -38,8 +38,8 @@ describe('the skeleton smoke', () => {
   test('is born on the body, at its edges and so in the gap between the bones', () => {
     expect(points.xs.length).toBeGreaterThan(0);
     for (let i = 0; i < points.xs.length; i++) expect(body[points.ys[i]! * W + points.xs[i]!]).toBe(255);
-    expect([...points.xs]).toEqual(expect.arrayContaining([5, 10]));
-    expect([...points.xs]).not.toContain(4 + 7);
+    // halfway down, each bone's two sides and not its middle: the gap's own sides, 5 and 10, among them
+    expect([...points.xs].filter((_, i) => points.ys[i] === H / 2)).toEqual([3, 5, 10, 12]);
   });
 
   for (const flip of [false, true]) {

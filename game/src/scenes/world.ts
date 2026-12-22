@@ -942,8 +942,8 @@ export class WorldScene extends Phaser.Scene {
       this.twins?.clear();
       this.twins = undefined;
       this.twinLifts = undefined;
-      this.smoke?.destroy();
-      this.smoke = undefined;
+      this.raceSmoke?.destroy();
+      this.raceSmoke = undefined;
     });
     this.veil = this.add.container(0, 0, [this.mist, ...this.banks.map((b) => b.img), ...this.fogs, ...this.fogMotes]).setDepth(DEPTH.mist);
     this.bar = this.add.graphics().setDepth(DEPTH.fx);
@@ -5693,7 +5693,7 @@ export class WorldScene extends Phaser.Scene {
 
   /** the race effects' trial strength (`racefx=1|2`), 0 off */
   readonly raceFx = raceFxOf(window.location.search);
-  private smoke?: RaceSmoke;
+  private raceSmoke?: RaceSmoke;
   /** a rig's lever: more bodies that smoke, beside hers */
   smokers: SmokeSource[] = [];
 
@@ -5701,9 +5701,9 @@ export class WorldScene extends Phaser.Scene {
   private syncSmoke(): void {
     if (!SMOKE[this.raceFx].puffs || !app.painted || !this.session) return;
     const hers = this.session.state.player.race === 'core/skeleton' && !this.falling;
-    if (!hers && !this.smokers.length && !this.smoke) return;
+    if (!hers && !this.smokers.length && !this.raceSmoke) return;
     const alphas = (this.frameAlpha ??= new FrameAlpha((k) => this.normals?.alphaOf(k)));
-    (this.smoke ??= new RaceSmoke(this, this.raceFx, (f) => alphas.of(f))).update(hers ? [this.player, ...this.smokers] : this.smokers, this.time.now, this.night);
+    (this.raceSmoke ??= new RaceSmoke(this, this.raceFx, (f) => alphas.of(f))).update(hers ? [this.player, ...this.smokers] : this.smokers, this.time.now, this.night);
   }
 
   /** The people's twins, drawn from this frame's lifts once the frame's moves and sheets are set (PRE_RENDER), so none trails its person by a frame. */
