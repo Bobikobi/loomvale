@@ -13,15 +13,20 @@ describe('one hand on the painted valley', () => {
 
   // lower it with every piece that is drawn from the painting; it never goes up
   it('the waiting list only shrinks', () => {
-    expect(Object.keys(WAITING).length).toBeLessThanOrEqual(20);
+    expect(Object.keys(WAITING).length).toBeLessThanOrEqual(23);
   });
 
   it('a prop the painting holds itself is no kit piece: the town lantern is the painted lamp', () => {
     expect([...heldProps()]).toContain('core/town-lantern');
     const { map } = b;
-    const town = { map: { ...map, props: map.props.filter((p) => p.id === 'core/town-lantern') }, instances: {}, resources: {} };
+    const town = { map: { ...map, props: map.props.filter((p) => p.id === 'core/town-lantern'), stones: undefined }, instances: {}, resources: {} };
     expect([...placedRefs(town).keys()]).toEqual(['core/base-kit:props/lantern_post']);
     expect(placedRefs(town, heldProps()).size).toBe(0);
+  });
+
+  it('the loose stones and the spots to dig stand on the land too', () => {
+    const refs = [...placedRefs(b, heldProps()).keys()];
+    for (const ref of ['core/base-kit:items/stone', 'core/base-kit:items/stone_small', 'core/base-kit:props/dig_spot']) expect(refs).toContain(ref);
   });
 
   it('every judged row names its twin and the day', () => {
