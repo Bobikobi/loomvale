@@ -1,6 +1,7 @@
 import { describe, expect, test } from 'vitest';
 import { SCENES } from '../src/feel-scenes';
-import { FUTURE_CREATURES, FUTURE_EFFECT_EVERY, FUTURE_FIRES, FUTURE_OUTFIT_LAYERS, FUTURE_PEOPLE, FUTURE_READY, futureLoadSetup } from '../src/future-load';
+import { FUTURE } from '../src/feel-split';
+import { FUTURE_PLANTS, FUTURE_PLANT_KINDS, FUTURE_CREATURES, FUTURE_EFFECT_EVERY, FUTURE_FIRES, FUTURE_OUTFIT_LAYERS, FUTURE_PEOPLE, FUTURE_READY, futureLoadSetup } from '../src/future-load';
 
 describe('the future-load measuring scene', () => {
   test('is the rain day on the town square, flagged as a crowd, and asks for the crowd to stand before the leg', () => {
@@ -30,5 +31,15 @@ describe('the future-load measuring scene', () => {
   });
   test('a smaller crowd for a unit run is the same code with other counts', () => {
     expect(futureLoadSetup({ people: 4, creatures: 2, layers: 1 })).toContain('"people":4');
+  });
+  test('the plants variant: 300 stand-in plants of a few kit pictures by `&plants=N`, none unless asked, and the gate rows exist', () => {
+    expect([FUTURE_PLANTS, FUTURE_PLANT_KINDS]).toEqual([300, 4]);
+    const js = futureLoadSetup();
+    expect(() => new Function(`return ${js}`)).not.toThrow();
+    expect(js).toContain("get('plants')");
+    expect(js).toContain('plantsWanted');
+    const ids = FUTURE['future-load']!.map((v) => v.id);
+    expect(ids).toEqual(['layered', 'baked', 'plants-300']);
+    expect(FUTURE['future-load']!.find((v) => v.id === 'plants-300')!.query).toBe('&plants=300');
   });
 });
