@@ -3,7 +3,7 @@ import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { runCheck } from '../src/check';
 import { REPO_ROOT } from '../src/load';
-import { GRAIN, KNOWN_HIDDEN, hiddenNodes, hiddenShare, nodeCrownIssues, pieceCover, shapeOf, standingNodes, type Cover, type Standing } from '../src/node-crowns';
+import { GRAIN, HIDDEN_PCT, hiddenNodes, hiddenShare, nodeCrownIssues, pieceCover, shapeOf, standingNodes, type Cover, type Standing } from '../src/node-crowns';
 
 // a thing 16 px wide and 8 high on tile 5,5: its foot is scene y 320
 const full = () => true;
@@ -73,6 +73,10 @@ describe('the valley', () => {
     const blind = { ...bundle, resources: { ...bundle.resources, [r.id]: { ...r, sprite: 'core/base-kit:props/no_such' } } };
     expect(nodeCrownIssues(blind)[0]).toMatchObject({ level: 'error', message: expect.stringContaining('core/forest-mushrooms#0 (core/base-kit:props/no_such) has no picture') });
   });
+  it('fails on a prop whose picture it cannot read: what stands behind it would pass unseen', () => {
+    const props = bundle.map.props.map((p) => (p.id === 'core/hill-lantern' ? { ...p, sprite: 'core/base-kit:props/no_such' } : p));
+    expect(nodeCrownIssues({ ...bundle, map: { ...bundle.map, props } })[0]).toMatchObject({ level: 'error', message: expect.stringMatching(/^prop core\/hill-lantern .*no_such\) has no picture/) });
+  });
   it('shows the whole of the mushrooms beside the stone heap and of the mound outside the ruin\'s east wall', () => {
     expect(share['core/forest-mushrooms#1']).toMatchObject({ tile: [19, 27], pct: 0 });
     expect(share['core/ruins-deep#1']).toMatchObject({ tile: [29, 9], pct: 0 });
@@ -87,8 +91,11 @@ describe('the valley', () => {
     expect(nodeCrownIssues(moved({ 'core/lantern-foot#0': [29, 13] }))[0]?.message).toMatch(/core\/lantern-foot#0 .*behind prop core\/hill-lantern/);
   });
   it('lets a bush behind a tree be, as a wood looks: under half covered', () => {
-    const covered = Object.values(share).filter((n) => n.pct >= 25 && !KNOWN_HIDDEN[n.id]).map((n) => n.id).sort();
-    expect(covered).toEqual(['ceosisrael/glade-figs#0', 'core/lantern-foot#0', 'core/oak-trees#13']);
+    // the core's own, so a creator's node set down in a wood does not fail here
+    for (const id of ['core/lantern-foot#0', 'core/oak-trees#13']) {
+      expect(share[id]!.pct, id).toBeGreaterThan(25);
+      expect(share[id]!.pct, id).toBeLessThan(HIDDEN_PCT);
+    }
   });
   it('gives every moved kind its whole number of nodes: a slot too small for its count would drop one in silence', () => {
     for (const id of ['berry-bushes', 'wild-herbs', 'forest-mushrooms', 'fallen-logs', 'river-stones'].map((x) => `core/${x}`)) {

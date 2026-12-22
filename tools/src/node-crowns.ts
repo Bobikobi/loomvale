@@ -7,7 +7,8 @@
  * map or another standing node. A node is covered by what has its foot lower on the screen. A find (picked up by hand or dug) lies on the ground, under everything that
  * stands, whatever its foot. Under half covered passes, from half up fails (`HIDDEN_PCT`). A thing taller than a tile is judged on its lowest tile, the part a player walks up to and presses.
  * A node a reaction makes appear is held to it as well, unless its reaction can never hold where it hangs.
- * Not covered: the plate's flat walls layer, which is drawn under every find and node.
+ * Not covered: the plate's flat walls layer, which is drawn under every find and node, a stroke of a painted piece thinner than about 2 px (its cell is under half filled),
+ * and what a reaction makes appear, which hides other things only while its condition holds.
  *
  * The plate's pictures are store files CI's check does not fetch, so the shapes of its pieces are kept beside its manifest (`valley-v1.crowns.json`), in cells of `GRAIN` px and
  * named by the checksums of the files they were read from: a new plate without new shapes fails here. `pnpm painted:crowns` writes the file.
@@ -154,8 +155,8 @@ export function standingNodes(b: Bundle, repo = REPO_ROOT, unread: string[] = []
   return out;
 }
 
-/** What stands over the plate: the woods, the map's props that stand up (a beast walks, so a hazard is none) and the standing nodes themselves. */
-export function setCovers(b: Bundle, repo = REPO_ROOT): Cover[] {
+/** What stands over the plate: the woods, the map's props that stand up (a beast walks, so a hazard is none) and the standing nodes themselves. A prop whose picture cannot be read is named in `unread`. */
+export function setCovers(b: Bundle, repo = REPO_ROOT, unread: string[] = []): Cover[] {
   const out: Cover[] = [];
   const sheet = readPng(join(repo, WOODS_SHEET));
   for (const t of (JSON.parse(readFileSync(join(repo, WOODS), 'utf8')) as WoodsFile).trees) {
@@ -166,16 +167,18 @@ export function setCovers(b: Bundle, repo = REPO_ROOT): Cover[] {
     if (p.hazard || propDepth(name, p.solid, 1, 0) === 0) continue;
     const foot = footOf(p.x, p.y, p.w, p.h);
     const drawn = kitDrawn(b, repo, p.sprite, foot);
-    if (drawn) out.push({ who: `prop ${p.id ?? name} (${p.x},${p.y})`, foot: foot[1], ...drawn });
+    const who = `prop ${p.id ?? name} (${p.x},${p.y})`;
+    if (drawn) out.push({ who, foot: foot[1], ...drawn });
+    else unread.push(`${who} (${p.sprite})`);
   }
   for (const n of standingNodes(b, repo)) if (!n.lies && b.instances[n.id]) out.push({ who: `node ${n.id}`, ...n });
   return out;
 }
 
 /** What stands in the way of every node and find, the most hidden first. */
-export function hiddenNodes(b: Bundle, pieces: readonly Piece[], repo = REPO_ROOT): { id: string; tile: readonly [number, number]; pct: number; by?: string }[] {
-  const covers = [...pieces.map(pieceCover), ...setCovers(b, repo)];
-  return standingNodes(b, repo).map((n) => ({ id: n.id, tile: n.tile, ...hiddenShare(n, covers) })).sort((a, z) => z.pct - a.pct);
+export function hiddenNodes(b: Bundle, pieces: readonly Piece[], repo = REPO_ROOT, unread: string[] = []): { id: string; tile: readonly [number, number]; pct: number; by?: string }[] {
+  const covers = [...pieces.map(pieceCover), ...setCovers(b, repo, unread)];
+  return standingNodes(b, repo, unread).map((n) => ({ id: n.id, tile: n.tile, ...hiddenShare(n, covers) })).sort((a, z) => z.pct - a.pct);
 }
 
 export function nodeCrownIssues(b: Bundle, repo = REPO_ROOT): Issue[] {
@@ -190,12 +193,11 @@ export function nodeCrownIssues(b: Bundle, repo = REPO_ROOT): Issue[] {
   const stale = Object.entries(kept.from).find(([path, sha]) => now.get(path) !== sha);
   if (stale) return [{ file: CROWNS, where: 'from', level: 'error', message: `the shapes were read from another ${stale[0]} than the manifest names: run "pnpm painted:crowns"` }];
   const unread: string[] = [];
-  standingNodes(b, repo, unread);
   const known = (n: { id: string; tile: readonly [number, number] }): boolean => KNOWN_HIDDEN[n.id]?.join() === n.tile.join();
-  const shares = hiddenNodes(b, kept.pieces, repo);
+  const shares = hiddenNodes(b, kept.pieces, repo, unread);
   const done = Object.keys(KNOWN_HIDDEN).filter((id) => b.instances[id] && !shares.some((n) => n.id === id && known(n) && n.pct >= HIDDEN_PCT));
   return [
-    ...unread.map((who): Issue => ({ file: 'content/core/map.json', where: 'node.crown', level: 'error', message: `${who} has no picture in the kit, so whether something hides it cannot be told` })),
+    ...unread.map((who): Issue => ({ file: 'content/core/map.json', where: 'node.crown', level: 'error', message: `${who} has no picture in the kit, so what hides it, or what it hides, cannot be told` })),
     ...done.map((id): Issue => ({ file: 'tools/src/node-crowns.ts', where: `KNOWN_HIDDEN.${id}`, level: 'warning', message: `${id} is in sight now: take its line off the list` })),
     ...shares.filter((n) => n.pct >= HIDDEN_PCT && !known(n)).map((n): Issue => ({
       file: 'content/core/map.json', where: `node.crown:${n.id}`, level: 'error',
