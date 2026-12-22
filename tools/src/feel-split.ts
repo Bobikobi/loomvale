@@ -18,6 +18,8 @@
  * Each run is one json in `--out` (`{ sum, log }`); a run that exists is skipped, so a plan can be resumed and a refused run (load) is retaken by running it again. The recorder refuses a
  * run whose 1-minute load is over 3 (its milliseconds are no proof there): that run is void, never reported. The GPU's clock is read from sysfs (no sudo) every 250 ms: the governor lowers
  * it when the load falls, so a GPU's ms alone mislead; the tables give Mcycles (ms x GHz of the p50 clock over the leg, an ESTIMATE good to about +-15%) beside the ms. With `--clock MHZ` (the clock held by the owner: gt_min and gt_max of card1) a run whose clock samples leave it by more than 2% is void and retaken by running again, and the ms compare directly.
+ * The json also keeps the leg's clock samples with their times (`clock`: the leg's start on the wall clock, and each sample in ms from it, the same zero as the frames' `t_ms`), so a slow second
+ * can be read against the clock of that second. `FEEL_GPU=render` puts the GPU's timer around the render alone in place of the whole step (b6-rows.ts); a folder holds runs of one timer only.
  * `--report` prints the plan's table and, for a split, each lever's saving in ms, in Mcycles and in main-thread ms, ranked by cycles, and what no lever covers.
  *
  * Exit codes: 0 done, 2 bad use, 3 a run failed that was not a refusal (the browser).
@@ -26,6 +28,7 @@ import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 
 import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { buildFault } from '../../game/e2e/frame-probe';
+import { gpuTimerOf, type GpuTimer } from './b6-rows';
 import type { FeelLog } from './clip-gate-feel';
 import { FeelRunError, LoadRefused, recordFeel } from './feel-record';
 
@@ -140,6 +143,24 @@ export interface Sum {
   gpu_mhz_p50: number; gpu_mhz_min: number; gpu_mhz_max: number;
   draws_p50: number; int_p50: number; int_p90: number;
   effective?: unknown;
+  /** the GPU's timer sat around the render alone (FEEL_GPU=render); absent: around the whole step */
+  gpu_timer?: 'render';
+}
+
+export interface ClockSample { t: number; mhz: number }
+export interface ClockSeries { leg_start_epoch_ms: number; samples: { t_ms: number; mhz: number }[] }
+
+/** The GPU clock over one leg: the samples from a second before its start to a second after its last frame, each timed in ms from the start (the frames' own zero). A 0 is no reading and is left out. */
+export function clockSeries(samples: readonly ClockSample[], legStart: number, legMs: number): ClockSeries {
+  return { leg_start_epoch_ms: legStart, samples: samples.filter((s) => s.mhz > 0 && s.t >= legStart - 1000 && s.t <= legStart + legMs + 1000).map((s) => ({ t_ms: s.t - legStart, mhz: s.mhz })) };
+}
+
+/** Why a run already in the folder cannot stand in for the one asked for, or undefined: it was taken on another build, or with the GPU's timer in another place. */
+export function staleRun(was: { dist?: unknown; gpu_timer?: unknown } | undefined, dist: string, timer: GpuTimer): string | undefined {
+  if (!was) return undefined;
+  if (was.dist && was.dist !== dist) return `was taken on ${String(was.dist)}, not on ${dist}`;
+  const had = was.gpu_timer === 'render' ? 'render' : 'step';
+  return had === timer ? undefined : `was taken with the GPU timer around the ${had}, not the ${timer}`;
 }
 
 export function pct(xs: readonly number[], p: number): number {
@@ -163,7 +184,7 @@ export function sumOf(job: Job, log: FeelLog & { meta?: Record<string, unknown> 
     scene: job.scene, variant: job.variant.id, run: job.run, note: job.variant.note, load: log.load_avg, frames: dt.length,
     main_p50: pct(total, 50), main_p90: pct(total, 90), gpu_n: gpu.length, gpu_p50: pct(gpu, 50), gpu_p90: pct(gpu, 90),
     gpu_mhz_p50: pct(mhz, 50), gpu_mhz_min: mhz.length ? Math.min(...mhz) : NaN, gpu_mhz_max: mhz.length ? Math.max(...mhz) : NaN,
-    draws_p50: pct(log.draw_calls ?? [], 50), int_p50: pct(dt, 50), int_p90: pct(dt, 90), effective: log.meta?.effective,
+    draws_p50: pct(log.draw_calls ?? [], 50), int_p50: pct(dt, 50), int_p90: pct(dt, 90), effective: log.meta?.effective, ...(log.meta?.gpu_timer === 'render' ? { gpu_timer: 'render' as const } : {}),
   };
 }
 
@@ -230,6 +251,8 @@ export function reportLines(dir: string): string[] {
     const l = layersOf(rows, scene);
     if (l && l.rows.length) lines.push('', ...layerLines(l));
   }
+  const alone = rows.filter((r) => r.gpu_timer === 'render').length;
+  if (alone > 0) lines.push('', alone === rows.length ? 'GPU ms: the timer around the render alone (FEEL_GPU=render).' : `GPU ms: ${alone} of ${rows.length} runs timed the render alone and the rest the whole step: do not compare them.`);
   lines.push('', `loads at the end of each run (the run's own browser is in them): ${rows.map((r) => r.load.toFixed(1)).join(' ')}`);
   return lines;
 }
@@ -267,21 +290,23 @@ export async function main(argv: readonly string[]): Promise<number> {
   if (a.report) { for (const l of reportLines(a.report)) console.log(l); return 0; }
   const fault = buildFault(resolve(a.dist));
   if (fault) { console.error(`bad use: ${fault}`); return 2; }
+  let timer: GpuTimer;
+  try { timer = gpuTimerOf(process.env); } catch (err) { console.error(`bad use: ${(err as Error).message}`); return 2; }
   const out = resolve(a.out);
   mkdirSync(out, { recursive: true });
   const jobs = jobsOf(a.plan, a.runs, a.scenes, a.variants);
   console.log(`plan ${a.plan}: ${jobs.length} runs into ${out}`);
   const clock = GPU_CLOCK.find((f) => existsSync(f));
-  const samples: { t: number; mhz: number }[] = [];
+  const samples: ClockSample[] = [];
   if (clock) setInterval(() => { try { samples.push({ t: Date.now(), mhz: Number(readFileSync(clock, 'utf8')) }); if (samples.length > 4000) samples.shift(); } catch { /* no reading */ } }, 250).unref();
   let code = 0;
   for (const j of jobs) {
     const tag = `${j.scene}__${j.variant.id.replace(/[^a-z0-9.=-]/gi, '_')}__r${j.run}`;
     const file = join(out, `${tag}.json`);
     if (existsSync(file)) {
-      // a run of another build must not stand in for this one: its json names the dist it was taken on
-      const was = (JSON.parse(readFileSync(file, 'utf8')) as { log?: { meta?: { dist?: string } } }).log?.meta?.dist;
-      if (was && was !== resolve(a.dist)) { console.error(`bad use: ${tag} was taken on ${was}, not on ${resolve(a.dist)}: use a new --out`); return 2; }
+      // a run of another build, or of the other timer, must not stand in for this one: its json names both
+      const stale = staleRun((JSON.parse(readFileSync(file, 'utf8')) as { log?: { meta?: { dist?: string; gpu_timer?: string } } }).log?.meta, resolve(a.dist), timer);
+      if (stale) { console.error(`bad use: ${tag} ${stale}: use a new --out`); return 2; }
       continue;
     }
     if (a.until && Date.now() / 1000 > a.until) { console.log(`not started, past --until: ${tag}`); continue; }
@@ -293,7 +318,7 @@ export async function main(argv: readonly string[]): Promise<number> {
       const sum = sumOf(j, log, mhz);
       const off = clockFault(sum, a.clock);
       if (off) { console.log(`VOID ${tag}: ${off}`); continue; }
-      writeFileSync(file, JSON.stringify({ sum, log }));
+      writeFileSync(file, JSON.stringify({ sum, clock: clockSeries(samples, log.meta.leg_start_epoch_ms as number, log.frames.at(-1)?.t_ms ?? 0), log }));
       console.log(`[${tag}] ${JSON.stringify(sum)}`);
     } catch (err) {
       if (!(err instanceof FeelRunError)) throw err;

@@ -34,7 +34,7 @@ import { T } from '../../game/src/config';
 import { LIGHT_STEP_MS } from '../../game/src/route-run';
 import { boxFree, type Disc } from '../../game/src/walking';
 import { checkFeel, type FeelFrame, type FeelInput, type FeelLog } from './clip-gate-feel';
-import { B6_CLOCKS, B6_READ } from './b6-rows';
+import { B6_CLOCKS, B6_READ, gpuTimerOf, type GpuTimer } from './b6-rows';
 import { counterText, countersOf, msProof, MS_PROOF_LOAD, powerSource, withheld } from './feel-counters';
 import { anchorOf, CROSS_STOPS, DEFAULT_SCENE, SCENE_NAMES, SCENES, SceneFault, SKY_QUERY, SQUARE_STARTS, crossFault, logName, placeTile, sceneOf, settleScene, underClouds, type Scene } from './feel-scenes';
 
@@ -475,7 +475,9 @@ export async function recordFeel(o: RecordOptions): Promise<FeelLog & { meta: Re
   const limit = o.maxLoad ?? MS_PROOF_LOAD;
   const label = o.label ?? 'feel';
   let scene: Scene;
+  let timer: GpuTimer;
   try {
+    timer = gpuTimerOf(process.env);
     scene = sceneOf(o.scene ?? DEFAULT_SCENE);
     if (o.clouds) scene = underClouds(scene);
   } catch (err) {
@@ -585,7 +587,7 @@ export async function recordFeel(o: RecordOptions): Promise<FeelLog & { meta: Re
     let clocked = false;
     if (o.b6) {
       try {
-        console.log(`[${label}] B6 clocks: ${await page.eval<string>(B6_CLOCKS())}`);
+        console.log(`[${label}] B6 clocks: ${await page.eval<string>(B6_CLOCKS(undefined, timer))}${timer === 'render' ? ', the GPU timer around the render alone (FEEL_GPU=render)' : ''}`);
         clocked = true;
       } catch (err) {
         console.log(`[${label}] B6 clocks not installed (the table is left out): ${(err as Error).message}`);
@@ -594,7 +596,7 @@ export async function recordFeel(o: RecordOptions): Promise<FeelLog & { meta: Re
     await page.eval(RECORDER);
     // the clocks hold the steps since they were put on: the recorder's frames start here, so the clocks' do too
     if (clocked) await page.eval('(window.__b6 && (window.__b6.frames.length = 0, window.__b6.gpu && (window.__b6.gpu.length = 0)), 1)');
-    const t0 = await page.eval<number>('window.__feel.t0');
+    const [t0, pageNow] = await page.eval<[number, number]>('[window.__feel.t0, performance.now()]');
     const begin = Date.now();
     const crossLegs: string[] = [];
     if (scene.route === 'cross') {
@@ -655,7 +657,7 @@ export async function recordFeel(o: RecordOptions): Promise<FeelLog & { meta: Re
     if (fault) throw new FeelRunError(`${fault} (the page: ${JSON.stringify(await page.eval('window.__walk.now()'))}; start tile ${start.join(',')}${crossLegs.length ? `; legs ${crossLegs.join(' ')}` : ''})`);
     // the figure's size is the build's own, read off its sprite: said beside the repo's pick so a base build at another size shows it
     console.log(`[${label}] her standing height as this build draws her: ${typeof cap.stand === 'number' ? `${cap.stand.toFixed(1)} art px` : 'unread (the share and the lines that need it will say so)'}`);
-    return { ...log, meta: { effective, renderer, software, dist: resolve(o.dist), scene: logName(scene), seed_query: scene.query, start_tile: start, mirrored: { x: pick.x, y: pick.y }, blocked_share: pick.blocked, minute_at_start: minuteAtStart, minute_at_end: minuteAtEnd, leg_ms: scene.leg_ms, warmup_ms: WARMUP_MS, ...(crossLegs.length ? { legs: crossLegs } : {}), recorded: new Date().toISOString(), unit: unitLine(unit) } };
+    return { ...log, meta: { effective, renderer, software, dist: resolve(o.dist), scene: logName(scene), seed_query: scene.query, start_tile: start, mirrored: { x: pick.x, y: pick.y }, blocked_share: pick.blocked, minute_at_start: minuteAtStart, minute_at_end: minuteAtEnd, leg_ms: scene.leg_ms, leg_start_epoch_ms: Math.round(begin - (pageNow - t0)), ...(clocked && timer === 'render' ? { gpu_timer: timer } : {}), warmup_ms: WARMUP_MS, ...(crossLegs.length ? { legs: crossLegs } : {}), recorded: new Date().toISOString(), unit: unitLine(unit) } };
   } catch (err) {
     if (err instanceof FeelRunError) throw err;
     if (err instanceof SceneFault) throw new FeelRunError(err.message);
