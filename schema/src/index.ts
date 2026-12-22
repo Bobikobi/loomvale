@@ -407,6 +407,14 @@ export const ResourceBody = Type.Object(
     respawn_ms: Ms('Time before the same plant gives again. Waiting is never paid.'),
     count: Int(1, 12, 'How many of these nodes the slot holds.'),
     sprite: SpriteRef,
+    sprite_more: Type.Optional(
+      Type.Array(SpriteRef, {
+        minItems: 1,
+        maxItems: 7,
+        description:
+          'More drawings of the same node, beside `sprite`, which stays the first of them. Each place wears one, picked by its tile and kept away from its copies; the same for every player. Only the picture changes: on the painted land it takes the size and the recolour of `sprite`, in the 3D game its model. Left out: every place wears `sprite`.',
+      }),
+    ),
     sprite_empty: Type.Optional(SpriteRef),
     growth: Type.Optional(
       Type.Array(SpriteRef, {
@@ -520,11 +528,18 @@ export const SearchBody = Type.Object(
   {
     rows: Type.Array(SearchRow, { minItems: 1, maxItems: 8 }),
     place: Type.Object(
-      { prop: Id },
+      {
+        prop: Type.Optional({ ...Id, description: 'The map prop (its `id`) that can be searched. Exactly one of `prop` and `home` is given.' }),
+        home: Type.Optional({
+          ...Id,
+          description:
+            'The character (an npc id) whose home holds the searchable, a desk inside the room: it is searched from the step of that home\'s door while the home\'s `when` holds, never from outside or without the key. Exactly one of `prop` and `home` is given. A later `room` or `floor` beside it says which room of the home (DECISIONS 2026-12-21).',
+        }),
+      },
       {
         additionalProperties: false,
         description:
-          'The map prop (its `id`) that can be searched: pressing A beside it opens a window of what is inside. Nothing is put into it; it refills once a day at dawn (docs/design/SEARCH.md).',
+          'Where it hangs: a map prop (its `id`) or a character\'s home. Pressing A beside the prop, or at the thing inside the home, opens a window of what is inside. Nothing is put into it; it refills once a day at dawn (docs/design/SEARCH.md).',
       },
     ),
   },
@@ -701,6 +716,17 @@ export const NpcBody = Type.Object(
           }),
           when: Type.Optional(When),
           locked: Type.Optional(Type.String({ minLength: 1, maxLength: 60, description: 'The one line told at the door while `when` does not hold. Left out: "It is locked."' })),
+          bed: Type.Optional(
+            Type.Boolean({
+              description:
+                'The house has a bed the player may sleep in (DECISIONS 2026-12-21, the cellar Maru gives): lying down in it is the `sleep` action, taken from the step of the door while `when` holds, from 19:00 to dawn, in a safe place; the night passes, health comes back to full and the player wakes at 05:00. Left out: no bed.',
+            }),
+          ),
+          note: Type.Optional({
+            ...Text,
+            description:
+              'A line shown when the player looks at the thing hung in the room, such as a map or a picture, in the character\'s own voice and never the narrator\'s (STORY.md S1-S6): the same meaning as a map prop\'s `note`. At most 80 characters (G14, checked in the build). The room draws the piece and shows the line; a room with no such piece shows nothing.',
+          }),
         },
         {
           additionalProperties: false,
@@ -2936,6 +2962,24 @@ export const MapBody = Type.Object(
           maxItems: 50,
           description:
             'Fire props that left the map (DECISIONS.md, 2026-12-20): a logged `feed` on one of these ids is played again as it was, with the same wood spent and the same burn, so an opening or an account that fed it still replays. A live `feed` on it is refused (there is no fire there), and a retired id is never given to a new prop.',
+        },
+      ),
+    ),
+    moved_nodes: Type.Optional(
+      Type.Array(
+        Type.Object(
+          {
+            id: Type.String({ minLength: 1, maxLength: 160, description: 'The node: a laid one, e.g. "core/berry-bushes#0", or one a reaction makes appear.' }),
+            x: Int(0, 1023),
+            y: Int(0, 1023),
+            last_content: Type.String({ minLength: 1, maxLength: 40, description: 'The last release whose map had the node on this tile, e.g. "0.1.22". Display only: the kernel never reads it.' }),
+          },
+          { additionalProperties: false },
+        ),
+        {
+          maxItems: 400,
+          description:
+            'Tiles a node to gather stood on before it moved (DECISIONS.md, 2026-12-22): a logged `gather` beside one of them is played again as it was, so an opening or an account that gathered there still replays. A live `gather` there is refused as too far away. A node that moves twice has a row for each tile.',
         },
       ),
     ),

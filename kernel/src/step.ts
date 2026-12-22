@@ -93,6 +93,7 @@ import {
   valleyDay,
   type PublicState,
 } from './state';
+import { holds } from './story';
 import { rarityRank, payFor } from './values';
 import { campTile, findSlot, inRect, levelAt, makeStepRule, makeWalkable, near, npcTile, placesAt, tagAt, type Rect } from './world';
 import { exitRect, passageOpen, seaEventIndex, seaNow, seaWindow } from './sea';
@@ -261,7 +262,7 @@ export interface StepOptions {
   validateTravel?: boolean;
   /** Game milliseconds skipped before active play in this step, e.g. when sleeping until dawn. */
   inactiveMs?: number;
-  /** The step is a logged action played again (a replay of an opening or an account): a `feed` on a fire the map retired (`map.retired_fires`) plays as it did then. A live step never sets it. */
+  /** The step is a logged action played again (a replay of an opening or an account): a `feed` on a fire the map retired (`map.retired_fires`), and a `gather` where a node stood before it moved (`map.moved_nodes`), play as they did then. A live step never sets it. */
   replay?: boolean;
 }
 
@@ -758,7 +759,9 @@ function gather(ctx: Ctx, nodeId: string, at: Tile): void {
   const inst = placedAt(b, nodeId);
   if (!inst || inst.kind !== 'resource') refuse('There is nothing to gather here.');
   const r = resourceOf(b, nodeId)!;
-  checkAt(ctx, at, { x: inst.x, y: inst.y, w: 1, h: 1 });
+  // a node the map moved stands on its old tiles too, for a logged gather only (`map.moved_nodes`): a live one reaches it where it stands now
+  const was = ctx.replay === true && Array.isArray(at) ? b.map.moved_nodes?.find((m) => m.id === nodeId && near(at, { x: m.x, y: m.y, w: 1, h: 1 })) : undefined;
+  checkAt(ctx, at, { x: (was ?? inst).x, y: (was ?? inst).y, w: 1, h: 1 });
   const waits = nodeWait(b, s, r);
   if (waits !== undefined) refuse(waits);
   const appear = appearSlot(b, nodeId);
@@ -868,12 +871,25 @@ function dig(ctx: Ctx, spotId: string, at: Tile): void {
   solveRiddles(ctx, { kind: 'dig', treasure: inst.source });
 }
 
-/** The searchable an id names and the prop it hangs on; the player must stand beside the prop. */
+/**
+ * The searchable an id names and where it hangs; the player must stand beside it. A prop's is searched beside the prop. A home's (a desk in a
+ * character's room, DECISIONS 2026-12-21) is searched from the step of that home's door, and only while the home's `when` holds (the key a
+ * quest gave): the room is a client scene and the session keeps her on the doorstep, so the step is the one place she can be.
+ */
 function searchableAt(ctx: Ctx, spotId: string, at: Tile): SearchDef {
   const def = ctx.b.searchables[spotId];
-  const prop = def === undefined ? undefined : ctx.b.map.props.find((p) => p.id === def.place.prop);
-  if (!def || !prop) refuse('There is nothing to search here.');
-  checkAt(ctx, at, prop);
+  if (!def) refuse('There is nothing to search here.');
+  const { prop: propId, home: homeId } = def.place;
+  if (propId !== undefined) {
+    const prop = ctx.b.map.props.find((p) => p.id === propId);
+    if (!prop) refuse('There is nothing to search here.');
+    checkAt(ctx, at, prop);
+    return def;
+  }
+  const home = homeId === undefined ? undefined : ctx.b.npcs[homeId]?.home;
+  if (!home) refuse('There is nothing to search here.');
+  if (home.when && !holds(ctx.b, ctx.s, home.when, ctx.tick)) refuse(home.locked ?? 'It is locked.');
+  checkAt(ctx, at, { x: home.door[0], y: home.door[1], w: 1, h: 1 });
   return def;
 }
 

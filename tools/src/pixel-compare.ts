@@ -1,7 +1,7 @@
 /**
  * Pixel compare of two game builds (a general tool; first use: a speed mend that "draws the same picture" must show 0 wrong pixels).
  *
- *   [E2E_GPU=1] pnpm pixel:compare --a <dist> --b <dist> [--frames 30] [--scenes a,b,c] [--control | --controls N] [--out DIR] [--max-load N]
+ *   E2E_GPU=1|E2E_SOFT=1 pnpm pixel:compare --a <dist> --b <dist> [--frames 30] [--scenes a,b,c] [--control | --controls N] [--out DIR] [--max-load N]
  *
  * Each scene is booted in a cold headless browser per build (1920 x 1080, device ratio 1) on the same seed, the same hour and the same standing place, with the
  * page's Math.random replaced by a seeded one before the game loads. After a warm-up the game's frame clock is ours (game/e2e/stepwalk.ts's own recipe:
@@ -47,9 +47,10 @@ import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { PNG } from 'pngjs';
 import { Browser, sleep, type Page } from '../../game/e2e/cdp';
-import { closeBoxes, serve, wake } from '../../game/e2e/frame-probe';
+import { buildFault, closeBoxes, serve, wake } from '../../game/e2e/frame-probe';
 import { DESKTOP_1080 } from '../../game/e2e/viewports';
 import { ART_PX } from '../../game/src/walking';
+import { stillSceneWrite } from './still-scene';
 
 export interface SceneDef {
   id: string;
@@ -136,11 +137,12 @@ export const WILD_PIN = `(() => { const l = window.__game.world.wild; if (!l) re
  * stayed where the laptop's time had left it. The camp's unbuilt parts swing between 0.3 and 0.6 of full on one: that is the bench and the stall where scene c differed.
  * The manager's own clock is set to the frozen now, so a fade left half way ends in the warm-up. A tween keeps its own start and end; only its place in the loop is set. Returns
  * how many endless tweens were set; a manager without the fields written here throws, so a Phaser update cannot switch the pin off quietly.
+ * A tween destroyed since the manager's last step is still on its list with its data gone (`destroy()` nulls it): there is nothing to set, so it is passed over.
  */
 export const TWEEN_PIN = `(() => { const m = window.__game.world.tweens; let n = 0;
   for (const k of ['startTime', 'prevTime', 'time', 'nextTime', 'gap']) if (typeof m[k] !== 'number') throw new Error('the tween manager has no ' + k + ': TWEEN_PIN of tools/src/pixel-compare.ts needs the new name');
   m.startTime = m.prevTime = Date.now(); m.time = 0; m.nextTime = m.gap;
-  for (const tw of m.getTweens()) if (tw.isInfinite) { n++;
+  for (const tw of m.getTweens()) if (tw.isInfinite && Array.isArray(tw.data)) { n++;
     for (const d of tw.data) if (d.isPlayingForward() || d.isPlayingBackward()) { d.setPlayingForwardState(); d.elapsed = 0; d.progress = 0; } } return n; })()`;
 
 /** What `--freeze` holds in the page besides the clock: the `hold=` levers of painted.ts that stop a moving layer (wind, water, the air's specks, the day's clock, the fog's clock, the cloud shade). */
@@ -469,7 +471,7 @@ export async function captureScene(dist: string, scene: SceneDef, frames: number
     const holdClock = clockHoldScript(freeze);
     if (holdClock) await page.eval(holdClock);
     await stand(scene.tile);
-    await page.eval(`(window.__painted.setMinute(${scene.minute}), 1)`);
+    await page.eval(stillSceneWrite({ minute: scene.minute }));
     if (scene.lantern) await page.eval(`(window.__game.world.lightLantern(), window.__game.ui && window.__game.ui.closeAll && window.__game.ui.closeAll(), 1)`);
     await page.waitFor(`Math.abs(window.__painted.litMinute - ${scene.minute}) <= 6`, `the light at minute ${scene.minute}`, 60_000);
     await closeBoxes(page);
@@ -563,6 +565,13 @@ export async function main(argv: readonly string[]): Promise<number> {
   if (typeof args === 'string') {
     console.error(args);
     return 2;
+  }
+  for (const dir of [args.a, args.b]) {
+    const fault = dir ? buildFault(resolve(dir)) : undefined;
+    if (fault) {
+      console.error(`bad use: ${fault}`);
+      return 2;
+    }
   }
   const cores = cpus().length;
   const out = args.out ? resolve(args.out) : undefined;

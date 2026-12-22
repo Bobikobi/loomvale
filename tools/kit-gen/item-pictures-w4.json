@@ -262,6 +262,27 @@
    ],
    "subject": "reed-cord",
    "canvas": 1024
+  },
+  {
+   "name": "stone_blade2",
+   "ref": "items/roe-leather-leggings",
+   "what": "a long thin flaked stone blade with a point",
+   "width": 64,
+   "height": 64,
+   "style": "rich",
+   "ramps": [
+    "grey"
+   ],
+   "detail": "a single long thin leaf-shaped flint blade with a sharp point at one end and a flat base at the other, a chipped flaked edge, lying diagonally corner to corner, pale grey-tan flint with darker flake scars, a bold simple silhouette that reads as a blade (a cutting tool) and NOT as a lump of rock, no handle, light from the upper left",
+   "style_refs": [
+    "content/kit/core/items/satchel.png",
+    "content/kit/core/items/reed-sandals.png"
+   ],
+   "notes": [
+    "the attached first reference gives only the size, the light and the amount of detail: do not draw its object, draw the one named here"
+   ],
+   "subject": "stone-blade",
+   "canvas": 1024
   }
  ]
 }

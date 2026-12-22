@@ -910,6 +910,18 @@
               "description": "A frame of an art kit: \"<kit id>:<frame name>\", for example \"core/base-kit:items/berry\".",
               "type": "string"
             },
+            "sprite_more": {
+              "minItems": 1,
+              "maxItems": 7,
+              "description": "More drawings of the same node, beside `sprite`, which stays the first of them. Each place wears one, picked by its tile and kept away from its copies; the same for every player. Only the picture changes: on the painted land it takes the size and the recolour of `sprite`, in the 3D game its model. Left out: every place wears `sprite`.",
+              "type": "array",
+              "items": {
+                "pattern": "^[a-z0-9_-]+/[a-z0-9_-]+:[a-z0-9_/-]+$",
+                "maxLength": 120,
+                "description": "A frame of an art kit: \"<kit id>:<frame name>\", for example \"core/base-kit:items/berry\".",
+                "type": "string"
+              }
+            },
             "sprite_empty": {
               "pattern": "^[a-z0-9_-]+/[a-z0-9_-]+:[a-z0-9_/-]+$",
               "maxLength": 120,
@@ -2111,16 +2123,19 @@
             },
             "place": {
               "additionalProperties": false,
-              "description": "The map prop (its `id`) that can be searched: pressing A beside it opens a window of what is inside. Nothing is put into it; it refills once a day at dawn (docs/design/SEARCH.md).",
+              "description": "Where it hangs: a map prop (its `id`) or a character's home. Pressing A beside the prop, or at the thing inside the home, opens a window of what is inside. Nothing is put into it; it refills once a day at dawn (docs/design/SEARCH.md).",
               "type": "object",
-              "required": [
-                "prop"
-              ],
               "properties": {
                 "prop": {
                   "pattern": "^[a-z0-9_-]+/[a-z0-9_-]+$",
                   "maxLength": 80,
-                  "description": "Stable id \"creator/name\": lowercase letters, digits, \"_\" and \"-\". Never reused once merged.",
+                  "description": "The map prop (its `id`) that can be searched. Exactly one of `prop` and `home` is given.",
+                  "type": "string"
+                },
+                "home": {
+                  "pattern": "^[a-z0-9_-]+/[a-z0-9_-]+$",
+                  "maxLength": 80,
+                  "description": "The character (an npc id) whose home holds the searchable, a desk inside the room: it is searched from the step of that home's door while the home's `when` holds, never from outside or without the key. Exactly one of `prop` and `home` is given. A later `room` or `floor` beside it says which room of the home (DECISIONS 2026-12-21).",
                   "type": "string"
                 }
               }
@@ -5644,6 +5659,16 @@
                   "maxLength": 60,
                   "description": "The one line told at the door while `when` does not hold. Left out: \"It is locked.\"",
                   "type": "string"
+                },
+                "bed": {
+                  "description": "The house has a bed the player may sleep in (DECISIONS 2026-12-21, the cellar Maru gives): lying down in it is the `sleep` action, taken from the step of the door while `when` holds, from 19:00 to dawn, in a safe place; the night passes, health comes back to full and the player wakes at 05:00. Left out: no bed.",
+                  "type": "boolean"
+                },
+                "note": {
+                  "minLength": 1,
+                  "maxLength": 240,
+                  "type": "string",
+                  "description": "A line shown when the player looks at the thing hung in the room, such as a map or a picture, in the character's own voice and never the narrator's (STORY.md S1-S6): the same meaning as a map prop's `note`. At most 80 characters (G14, checked in the build). The room draws the piece and shows the line; a room with no such piece shows nothing."
                 }
               }
             }
@@ -28256,6 +28281,45 @@
                     "minLength": 1,
                     "maxLength": 40,
                     "description": "The last release whose map had the fire as a prop, e.g. \"0.1.22\". Display only: the kernel never reads it.",
+                    "type": "string"
+                  }
+                }
+              }
+            },
+            "moved_nodes": {
+              "maxItems": 400,
+              "description": "Tiles a node to gather stood on before it moved (DECISIONS.md, 2026-12-22): a logged `gather` beside one of them is played again as it was, so an opening or an account that gathered there still replays. A live `gather` there is refused as too far away. A node that moves twice has a row for each tile.",
+              "type": "array",
+              "items": {
+                "additionalProperties": false,
+                "type": "object",
+                "required": [
+                  "id",
+                  "x",
+                  "y",
+                  "last_content"
+                ],
+                "properties": {
+                  "id": {
+                    "minLength": 1,
+                    "maxLength": 160,
+                    "description": "The node: a laid one, e.g. \"core/berry-bushes#0\", or one a reaction makes appear.",
+                    "type": "string"
+                  },
+                  "x": {
+                    "minimum": 0,
+                    "maximum": 1023,
+                    "type": "integer"
+                  },
+                  "y": {
+                    "minimum": 0,
+                    "maximum": 1023,
+                    "type": "integer"
+                  },
+                  "last_content": {
+                    "minLength": 1,
+                    "maxLength": 40,
+                    "description": "The last release whose map had the node on this tile, e.g. \"0.1.22\". Display only: the kernel never reads it.",
                     "type": "string"
                   }
                 }
