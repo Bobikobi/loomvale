@@ -65,7 +65,7 @@ test.each(['before', 'after'])('a save that fails %s the valley opens is told on
   const toast = vi.spyOn(ui, 'toast');
   const session = Session.fresh(bundle, 0);
   if (when === 'after') ui.begin(session);
-  const start = session.act({ t: 'start', race: 'core/elf' });
+  const start = session.act({ t: 'start', race: 'core/elf', name: '' });
   if (!start.ok) throw new Error(start.error);
   session.save();
   if (when === 'before') ui.begin(session);
