@@ -25,6 +25,7 @@
 import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { buildFault } from '../../game/e2e/frame-probe';
 import type { FeelLog } from './clip-gate-feel';
 import { FeelRunError, LoadRefused, recordFeel } from './feel-record';
 
@@ -259,10 +260,12 @@ export function parseArgs(argv: readonly string[]): Args | string {
   return a;
 }
 
-async function main(argv: readonly string[]): Promise<number> {
+export async function main(argv: readonly string[]): Promise<number> {
   const a = parseArgs(argv);
   if (typeof a === 'string') { console.error(a); return 2; }
   if (a.report) { for (const l of reportLines(a.report)) console.log(l); return 0; }
+  const fault = buildFault(resolve(a.dist));
+  if (fault) { console.error(`bad use: ${fault}`); return 2; }
   const out = resolve(a.out);
   mkdirSync(out, { recursive: true });
   const jobs = jobsOf(a.plan, a.runs, a.scenes, a.variants);

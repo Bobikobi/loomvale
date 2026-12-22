@@ -75,8 +75,8 @@ function seedWith(min: number, tick = 0): number {
 }
 
 describe('the schema and the bundle', () => {
-  test('the three searchables are core content apart from the dig spots, each on a plain prop with no rare row yet', () => {
-    expect(Object.keys(b.searchables).sort()).toEqual(['core/branch-heap', 'core/hollow-log', 'core/hollow-tree']);
+  test("the searchables are core content apart from the dig spots: three on a plain prop and Maru's desk on his home, none with a rare row yet", () => {
+    expect(Object.keys(b.searchables).sort()).toEqual(['core/branch-heap', 'core/hollow-log', 'core/hollow-tree', 'core/maru-desk']);
     for (const sr of Object.values(b.searchables)) {
       expect(b.treasures[sr.id]).toBeUndefined();
       // the whole bowl stays the collapsed hall's prize and the stone idol the tangle's keepsake
