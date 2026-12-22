@@ -7460,6 +7460,10 @@ The map on the wall of Maru's room opens to a line. The line is data on `npc.hom
 The night is the sleeper's own: the step writes only their health, busy time and hunt clock (paused by the night: a catch or snare does not spoil, G28); fires burn on (G48).
 The server moves only that player's clock anchor by the night. `asleepUntil` refuses every action before dawn, so a night is begun once and its allowance spent once (the security review's two findings).
 **Retry when:** the world's hour is the server's clock (PRESENCE section 0): then `until` is waited for, not jumped to. Model: claude-sonnet-5-5. Link: this pull request.
+## 2026-12-22 ❌ The player's walk is closed from Flow: 10 brisk takes on the new figures, none inside the bars, and the step is too short (track #62)
+- **Tried:** 10 brisk-walk takes (woman left x3, front x2; elf left x2, front; skeleton left, front), four quick steps a second asked in the prompt, from the owner's new figure sheets.
+- **Result:** cycles 0.58-1.46 s, head travel 0.031-0.041 H, below the bar in every take; with the 21.12 takes, 24 walk takes in two days miss. The feet of NF22 were not measured; the reason is the 21.12 number: a planted foot sweeps 0.15-0.21 H a step where 0.6 is needed, and dropped frames change the time, never the step. One finding: NF22TWL3, 26 frames cut to 12 poses at 0.5 s, reads as a continuous walk by eye.
+- **Retry when:** a test take shows a planted foot sweeping at least 0.5 H a step (the 21.12 entry). Model: Sonnet 5.5. Link: drafts NF22TWL1 to NF22SKTWF1.
 ## 2026-12-22 ⏸ The charter's "sampled audio is not part of the valley" is superseded: the owner's sampled score ships
 
 VALLEY_CHARTER section 6 (G7, the manager, 28.11) made the synth the only source. It contradicted the owner's older, higher pick of 30.10: real instruments by default.
@@ -7485,6 +7489,17 @@ The 1 MB of B17 was about the first download, so this keeps it.
 The quest-designer, the story-keeper and the player eye had no word for "I could not judge": a review with a missing file ended as a pass or an unsure. Each now lists its inputs as FOUND or ABSENT and answers `NOT ASSESSED: <what is missing>`. `tools/src/pr-rules.ts` lets the line through with a warning, since a failure would push a session to write a pass it did not earn; a line with no reason is refused on the quest and story lines. `docs/team/HUMAN_PLAYTEST.md` records what a first-time player understood. `REVIEW.md` holds only rules this repo already states and a diff can show.
 **Retry when:** a merged pull request's body still says NOT ASSESSED (found by hand, no check looks): then the line fails the check. Model: claude-opus-5-6. Link: this pull request.
 
+## 2026-12-22 ✅ The see-through window opens only when what stands before her hides her: her head, or half of her body
+- **Tried:** the window opened as soon as 2 of her sampled points were covered. At tile 6,12 a small crown over her legs was thinned, and she read as standing on the tree.
+- **Chosen:** everything before her marks her points together (`game/src/see-hidden.ts`). It opens when 0.55 of her head's points (the top 30 percent) or of all are covered, and shuts under half. At 6,12 the crown covers 0.47, so a lower shutting share kept it open. No new pass.
+- **Why:** the owner's two rules: the figure is never drawn over a tree (13.11), and the window finds a hidden body (12.11). The manager's ruling, 22.12.
+- **Judged:** the look lead kept the three numbers on stills, 22.12.
+- **Retry when:** a player loses her behind a cover that hides less than half. Model: Claude Opus 5.6. PR #1691.
+
+## 2026-12-22 ✅ A node a reaction lays on the ground has a picture of its own: the windfall is fallen berries, never the bag's icon (public #1660)
+The windfall under a full bush was drawn with `items/berry`, the bag's icon: one berry as wide as a head, the same drawing four times. It is now `props/berries_fallen` and `_b`, two small scatters cut whole out of a draft of ours (e233fb087754b547) at one art px a sheet pixel, 12 and 11 art px wide; no draw. The drawn variants of an appearing node are dealt in turn over its places (`appearPictures`), so two neighbours differ.
+Guard: `pnpm check` refuses an appear node whose `sprite` points into `items/`, and holds what a reaction lays down to its row in OBJECT_SIZES like any placed prop.
+**Retry when:** the look lead or the owner judges the width on stills in the game. Model: claude-opus-5-6. Record: docs/art/reuse/fallen-berries/reuse-review.json.
 ## 2026-12-22 ✅ A draft's CI leaves out the browser tests, and its gate has another name than the required check (track #1661)
 
 **Why:** 18 CI runs waited at 03:26, most of them drafts. A full run is about 60 job-minutes, 39 of them browser groups; a draft's push now costs about 21.
@@ -7518,3 +7533,44 @@ The cottage room draws a writing desk and a wall map only where the character's 
 
 `home.bed` (optional boolean, left out: no bed) says a house has a bed the player may sleep in (the cellar Maru gives, DECISIONS 2026-12-21). Split from the sleep action's pull request because `schema/src/index.ts` is a shared file (AGENTS.md: its own small pull request first, the manager's ruling, as for `home.note`). Nothing reads the field yet and no content sets it; the kernel's `sleep` action and its tests land in the next pull request.
 **Retry when:** a home needs more than one bed or a bed that is not a cellar: then a list or a piece keyed by room, not more flags. Model: claude-sonnet-5-5. Link: this pull request.
+## 2026-12-22 ✅ The ground wets patch by patch and dries the same way: the pure rule (the owner, 07.12)
+
+`game/src/wet-core.ts` gives each half-tile patch a wetness and a puddle level, 0 to 255 in 15 steps. Nothing draws it yet.
+- **How:** a patch is a tank; its start, spare and drying speed are separate draws from its place, so the drying order is not the wetting order. Puddles stand on stone and earth only.
+- **Nothing is stored:** the state comes from the unbroken run of rain days, since a dry day empties everything (569 s at most). ❌ Not taken: a value stepped each frame, which a reload or a clock jump would change.
+- **Result:** in full rain stone is half wet at 34 s, grass at 162 s; a full or dry screen costs no work.
+- **Retry when:** the owner judges the pace on a clip, or rain starts and stops inside a day. Model: Claude Opus 5.6.
+
+## 2026-12-22 ✅ No set tree of the valley's woods stands within 5 tiles of its own copy (amends 2026-12-06, the valley's woods)
+**Why:** the owner's rule of 07.12, no recognisable object twice close together; the manager set 5 tiles, half the view.
+**What:** `docs/art/reuse/painted-woods/apart.py` gives 14 of the 21 places another whole tree of the plate, at the height the place had. No tree moves, nothing is drawn.
+**Result:** pairs within 5 tiles 13 -> 0; within 11.5 tiles 24 -> 24, out of reach by swapping (all 21 stand that near, about 15 whole trees to cut from). `game/test/painted-woods.test.ts` holds it between set trees. Open: whether the wood still reads as rich, with several yellow-green crowns now greener.
+**Retry when:** the far pairs are seen as twins on the live site: new drawings or fewer trees.
+**Model:** Opus 5.6, lane twins. **Link:** public #1703.
+
+## 2026-12-22 ❌ The cover's shade drawn as rectangles of itself is not landed: taking the whole shade away saves nothing that can be measured (track #1204, S2)
+- **Tried:** the woods' dappled shade is one image the size of the land, blended over the ground; #1605 drew only the 11.5% of it where shade can lie. Same picture by construction, tests green.
+- **Result:** its own bar was 1 Mcycle a frame in one scene, the runs apart. The quiet run of 21.12 00:45 (load 2.2, 3 + 3 runs a scene) took the shade away whole, the most this could save: 0.32 at the meadow (base spread 0.80), -0.05 at the town at noon (spread 0.58).
+- **Why:** measured. The deep woods and a phone's GPU were not.
+- **Retry when:** `hold=nocovershade` saves 1 Mcycle or more, outside the base's spread, in a scene in the woods or on a phone.
+- Model: claude-opus-5-6. Link: #1605, tag `attempt/2026-12-cover-rects`.
+
+## 2026-12-22 ✅ The camera asks one function for the place's zoom: after the stone's hold a painted land gets its own view back
+- **Seen:** at 1920 x 1080 the zoom was 12 before the first fire's hold and 8 after it, for every new player, until a resize. `fit()` asked the painted land; the hold, its release and the wheel asked the pixel land's rule.
+- **Chosen:** `placeZoom()` in `game/src/scenes/world.ts`: the land's own zoom at the player's wheel step. `fit()`, the wheel and the release take it, and the hold is `STONE_STEPS` whole steps closer than it, so it is always closer than the view before.
+- **Follows:** on a painted land the wheel now comes two steps in from the land's own zoom (20 at 1080, was 16) and goes back out to it, not past it.
+- **Retry when:** a third land has its own camera rule: then it answers `zoom`, as the painted one does. Model: Claude Opus 5.6. PR #1728.
+
+## 2026-12-22 ✅ An opening is kept under the account's name when the name it was played with is taken (found in #1712)
+
+**Seen:** names are unique and the stone writes one default, so each player after the first who took it lost the opening at sign-up. Replaces "an opening that carved another name is not kept" (2026-10-27, "One name").
+**Chosen:** once the phone's copy is proven, `takeOpening` writes the account's name into the step that named the character, its gold row and the state. The row replays to the stored state, so the proof has no new rule and old rows prove as before.
+**Not chosen:** a `name` field beside the log: the old name would stay in a log that is never deleted (PRIVACY_FINDINGS F3).
+**Cost:** the stored row does not say that a name was changed.
+**Retry when:** accounts may change their name later: that needs a row of its own. Model: Claude Opus 5.6. Link: #1718.
+## 2026-12-22 ✅ Speed work states its ceiling and a new check names the case it fails on, both as notices
+
+Two lines of the pull request's body, asked by `tools/src/pr-rules.ts`. `Ceiling:` because seven speed mends (2,311 lines) were built and did not land, and one of them could save 0.25 ms at best by numbers already on record. `Fails on:` and `Passes on:` because checks have passed work that was then refused.
+**Measured:** on 700 pull requests (27.11 to 22.12) speed work is 40 of the 303 that change `game/src`; 17 add a file named like a check.
+**Limit:** a wrong number is not caught (`pnpm frame:gate` still judges the result), nor a check added to an older file.
+**Retry when:** two weeks of notices show who leaves the lines out: then a failure, or drop them. Model: Claude Opus 5.6. Link: this pull request.

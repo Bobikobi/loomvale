@@ -55,6 +55,7 @@ Also:
 
 - **Structural items go first.** A mend worth under 0.3 ms waits while a structural item worth 1 ms or more is open.
 - **Name the function before the cause.** A cause is named from a profile's function-level split, never from a label: on 17.12 "pool key 19.8 ms" turned out to be 1 to 3 ms of keying and 13.4 ms of lighting.
+- **The ceiling before the build.** What a frame saves when the part is removed whole is read first (`pnpm feel:split`, a profile, an entry of `DECISIONS.md`) and stands in the pull request as `Ceiling: <ms> <scene> from <where>`. No mend can save more than that.
 - **The measured cost decides.** Before a speed mend is chosen, its row in the budget table and the largest open structural item are compared. The larger measured cost goes first.
 
 ## 5. Hot files
