@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { COULD_NOT_RUN, freeSlot, isRemoteRun, jobId, parseArgs, queueLine, refusal, repoOf, SLOTS, verdict } from '../src/remote/cli';
+import { asWorked, COULD_NOT_RUN, freeSlot, isRemoteRun, jobId, parseArgs, queueLine, refusal, repoOf, SLOTS, verdict, WORK_JOB } from '../src/remote/cli';
 import { commandsFor, exitOf, type Result, type StepResult } from '../src/remote/runner';
 import { withWorkers } from '../src/test-changed';
 
@@ -134,6 +134,17 @@ describe('the slots', () => {
     const known = [...workflow.matchAll(/'run\/(\d+)\/'\) && '(\d+)'/g)].map(([, a, b]) => (a === b ? Number(a) : NaN));
     expect([1, ...known]).toEqual(Array.from({ length: SLOTS }, (_, i) => i + 1));
     expect(workflow).toContain('queue: max');
+  });
+});
+
+describe('the wait', () => {
+  const run = { status: 'in_progress', conclusion: null, updated_at: 'then' };
+  const job = (name: string, status: string, conclusion: string | null = null) => ({ name, status, conclusion, completed_at: status === 'completed' ? 'now' : null });
+  it("ends with the work, not with the job that deletes the branch", () => {
+    expect(asWorked(run, [job(WORK_JOB, 'completed', 'failure'), job("Delete the run's branch", 'queued')])).toEqual({ status: 'completed', conclusion: 'failure', updated_at: 'now' });
+    expect(asWorked(run, [job(WORK_JOB, 'in_progress')])).toBe(run);
+    expect(asWorked(run, [])).toBe(run);
+    expect(workflow).toContain(`\n    name: ${WORK_JOB}\n`);
   });
 });
 
