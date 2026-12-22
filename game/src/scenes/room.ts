@@ -259,7 +259,8 @@ export class RoomScene extends Phaser.Scene {
     this.at('props/room_wall_right', 56, 0, 1);
     this.add.rectangle(0, HOME_BACK_ROWS * T, COLS * T, 3, INK, 0.35).setOrigin(0).setDepth(1.2);
     if (this.has('props/shop_window')) this.window = adopt(this.add.sprite(1, 12, this.ref('props/shop_window'), 0)).setOrigin(0).setDepth(2);
-    this.at('props/runner', DOOR * T + T / 2 - 12, 5 * T, 1);
+    // the runner ends a strip of floor before the mat, so the two read as two cloths
+    this.at('props/runner', DOOR * T + T / 2 - 12, 5 * T - 12, 1);
     this.at('props/door_mat', DOOR * T, ROWS * T - 8, 1.1);
     // the pieces its character's content gives it: a desk to search, a map to read (room-home.ts); a piece is drawn and faced only where the data says so
     this.faces = homeFaces(this.b, this.npcId);
@@ -309,9 +310,9 @@ export class RoomScene extends Phaser.Scene {
     if (this.has('props/shop_window')) this.window = adopt(this.add.sprite(1, 12, this.ref('props/shop_window'), 0)).setOrigin(0).setDepth(2);
     this.at('props/jar_shelf', 89, 20, 2);
 
-    // the runner from the door to the counter, and the mat inside the door
+    // the runner from the door to the counter, and the mat inside the door with a strip of floor between them
     const rx = DOOR * T + T / 2 - 12;
-    this.at('props/runner', rx, 5 * T, 1);
+    this.at('props/runner', rx, 5 * T - 12, 1);
     this.at('props/door_mat', DOOR * T, ROWS * T - 8, 1.1);
 
     // the keeper behind the counter, then the counter in front of them

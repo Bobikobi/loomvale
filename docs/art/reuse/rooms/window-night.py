@@ -4,7 +4,7 @@ import sys
 S=sys.argv[1].rstrip('/')+'/'
 im=Image.open(S+'fit/shop_window.out.png').convert('RGBA');w,h=im.size
 R=[['#1b1a2e','#3a3554','#5d6177','#8f94a8','#c6cad6','#f5f4ef'],['#2a1810','#3d2618','#6e4226','#9e6b3c','#c99a5e','#ebd3a2'],['#1f1210','#3f1e17','#5e2e20','#7f452a','#a3633a','#cc8e55'],['#44301f','#644a2e','#7e5d3c','#a8834f','#d6ae62','#ece0b4'],['#15301f','#1f3d2b','#2e6b3b','#4c9a3f','#84c450','#c8e88a']]
-D={r[i]:r[i-1] for r in R for i in range(1,6)}
+D={r[i]:r[i-1] for r in R for i in range(1,6)};D['#f3c7a0']='#d6ae62'  # the curtain's lightest cells go down with the rest of the cloth
 # the glass is found by place: inside the frame, not wood, not curtain, not pot
 n=im.copy();p=n.load();sky={'#7cc4ec':'#172a52','#c4ecf8':'#172a52','#c6cad6':'#172a52','#f5f4ef':'#172a52'}
 for y in range(h):
