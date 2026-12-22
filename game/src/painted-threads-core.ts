@@ -410,12 +410,14 @@ const grown = <T extends Int32Array | Float64Array>(a: T, to: number): T => {
  * Where the threads cut a body standing at (ax, ay) with half feet `hw`: per art column from `x0`, the first hidden row, Infinity where no grass stands. The line is the threads' own: per column
  * the middle height of the threads that stand beside the feet there (a short thread counts for three quarters of its height: the short grass hides about 4 px, the tall about 11). A creature's
  * hide goes no higher than `capH`. The line is ragged by the world's own teeth. A column no thread stands beside takes the height of the columns on its two sides (a field has holes, and a leg must
- * not show through one); with grass on one side only, as at a path's rim, it stays bare. undefined where no thread stands by the feet.
+ * not show through one); with grass on one side only, as at a path's rim, it stays bare. undefined where no thread stands by the feet. `clear`: the threads that stand in front of a wall or a
+ * tree: behind a cut there lies the piece, not grass, so no column beside one is cut, whatever stands to its sides.
  */
 export function threadEdge(
   threads: Iterable<Seed>,
   body: { ax: number; ay: number; hw: number },
   capH?: number,
+  clear: readonly Seed[] = [],
 ): { x0: number; tips: Float32Array; high: number } | undefined {
   const reach = Math.ceil(body.hw) + EDGE.reach;
   const x0 = Math.floor(body.ax) - reach;
@@ -475,6 +477,11 @@ export function threadEdge(
       for (let k = 1; k <= wide; k++) hides[last + k] = left + ((right - left) * k) / (wide + 1);
     }
     last = c;
+  }
+  for (const t of clear) {
+    if (Math.abs(t.y - body.ay) > EDGE.band) continue;
+    const at = t.x + tipDx(t.shape) - x0;
+    for (let c = Math.max(0, at - EDGE.side); c <= Math.min(w - 1, at + EDGE.side); c++) hides[c] = NaN;
   }
   for (let c = 0; c < w; c++) {
     const hidden = hides[c]!;
