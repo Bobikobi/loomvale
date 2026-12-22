@@ -7408,14 +7408,8 @@ The map on the wall of Maru's room opens to a line. The line is data on `npc.hom
 
 ## 2026-12-22 ✅ A node may wear one of several drawings (`node.sprite_more`), picked by its tile and kept away from its copies
 
-- **Field:** `sprite_more`, up to 7 further drawings; `sprite` stays the first, so no file changes. Not `sprites`: it would read as the whole list, and the bundle's picture table has that name.
-- **Pick:** `game/src/nodedrawing.ts`, outside the kernel: whole numbers, no state. North to south, each place takes the drawing with the fewest copies within 11.5 tiles, one within 6 tiles counting as 100; the tile's hash breaks ties. The set of places decides, never their order; a place added can change the places after it.
-- **Why not the plain hash:** pairs of equal oaks within 11.5 tiles, on the 17 oaks that stand (the camp's slot holds 2 of its 4):
-
-| drawings | 1 | 2 | 3 | 4 | 5 |
-|---|---|---|---|---|---|
-| plain hash | 54 | 36 | 13 | 16 | 12 |
-| chosen | 54 | 23 | 12 | 6 | 3 |
-
-- **Family:** whatever knows a piece by name asks `familyOf` first, so a further drawing takes the first one's recolour, size, seat, facing and 3D model. The check refuses a picture that is already another look.
-- **Retry when:** five oaks still leave a twin in view: the last pairs need a move. Model: Claude. Link: this pull request.
+- **Field:** `sprite_more`, up to 7 further drawings; `sprite` stays the first. Not `sprites`: it reads as the whole list, and the bundle's picture table has that name.
+- **Pick:** `game/src/nodedrawing.ts`, outside the kernel. North to south, each place takes the drawing with the fewest copies within 11.5 tiles (one within 6 counts as 100); the tile's hash breaks ties. The set of places decides, never their order.
+- **Result:** twin pairs on the 17 standing oaks with 1 to 5 drawings: 54, 23, 12, 6, 3; the plain hash leaves 54, 36, 13, 16, 12.
+- **Family:** what knows a piece by name asks `familyOf` first, so a further drawing takes the first one's recolour, size, seat, facing and 3D model.
+- **Retry when:** five oaks still leave a twin in view. Model: Claude. Link: this pull request.
