@@ -6487,7 +6487,13 @@ export class WorldScene extends Phaser.Scene {
         return;
       }
       const lands = r.events.find((e) => e.e === 'jump');
-      if (lands?.e !== 'jump') return;
+      if (lands?.e !== 'jump') {
+        // the flame she stood in took the last of her health first: no hop will land, so the fall that waited for one begins here
+        const fell = this.fellAfterHop;
+        this.fellAfterHop = null;
+        if (fell) this.fallDown(fell.from, fell.to, fell.pack);
+        return;
+      }
       sound.sfx('step');
       // the figure's own jump clip, stretched over the time in the air; without one it holds its standing frame. A longer way over a gap rises a little higher
       if (!this.playClip('jump', this.b.params.jump.air_ms, true)) this.faceFrame();
