@@ -68,7 +68,7 @@ import { LIFT, edgeBlur, weatherStrength } from './painted-sun';
 import { FootShade, Kept } from './painted-foot-shade';
 import { dawnOf, litAt, lightRowsOf, shadeTint, shearOf, worldOf } from './painted-table';
 export { litAt, lightRowsOf };
-import { GLASS, HOUSE_NIGHT, houseHash, nightAt, paintedFogDepth, paintedLamps, poolAt, type Lamp } from './light';
+import { GATES, GLASS, HOUSE_NIGHT, houseHash, nightAt, paintedFogDepth, paintedLamps, poolAt, type Lamp } from './light';
 import { edgeTint } from './painted-sun-edge';
 import { fadeBase, isStone, rootBand, seatsOnStone } from './tree-seat-core';
 import haloData from './painted-halo.json';
@@ -1039,6 +1039,7 @@ export class PaintedMount {
   private footShade?: FootShade;
   private readonly sunKept = new Kept<Sun>();
   private readonly noonKept = new Kept<readonly [number, number, number]>();
+  private readonly lampsOnKept = new Kept<readonly [number, number, number]>();
   private tintOfWater: [number, number, number] = [1, 1, 1];
   private reflTint: [number, number, number] = [1, 1, 1];
   private sunOfWater: [number, number, number] = [1, 1, 1];
@@ -4488,8 +4489,15 @@ export class PaintedMount {
   }
   /** The light on a flat patch of ground at noon (12:00, the table's row as applyLight reads it): no night pool lights the ground past it (light.ts poolGain, the owner's bar of 20.12). */
   noonLight(): readonly [number, number, number] {
+    return this.flatAt(this.noonKept, NOON_MINUTE);
+  }
+  /** The light on a flat patch of ground at the minute the lamps come on, as groundLight will give it then: what their boxes are filled from ahead (PaintedPool.prepare). */
+  lampsOnLight(): readonly [number, number, number] {
+    return this.flatAt(this.lampsOnKept, GATES.lamp.on);
+  }
+  private flatAt(kept: Kept<readonly [number, number, number]>, minute: number): readonly [number, number, number] {
     const twohours = this.hold.has('twohours');
-    return this.noonKept.get([this.rows, twohours, this.dayAt(NOON_MINUTE), this.bundle.params.light?.sun], () => groundLightOf(dayLit(litAt(this.rows, NOON_MINUTE, twohours), sunAt(sunTableOf(this.bundle.params.light?.sun as never), NOON_MINUTE), this.dayAt(NOON_MINUTE))).flat);
+    return kept.get([this.rows, twohours, this.dayAt(minute), this.bundle.params.light?.sun], () => groundLightOf(dayLit(litAt(this.rows, minute, twohours), sunAt(sunTableOf(this.bundle.params.light?.sun as never), minute), this.dayAt(minute))).flat);
   }
   /** The most light the renderer gives a body lit by its normal map at the minute: the ambient and the whole sun (set by applyLight). */
   private bodyTop: [number, number, number] = [1, 1, 1];

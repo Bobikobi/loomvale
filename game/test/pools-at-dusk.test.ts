@@ -19,6 +19,8 @@ vi.mock('../src/painted-pool', async (real) => ({
   ...(await real<object>()),
   PaintedPool: class {
     lights: { kind: string }[] = [];
+    ahead: { kind: string; share?: number }[][] = [];
+    prepare(_view: unknown, lights: { kind: string }[]): boolean { this.ahead.push([...lights]); return this.ahead.length > 2; }
     constructor() { made.push(this); }
     update(_view: unknown, lights: { kind: string }[]): void { this.lights = [...lights]; }
   },
@@ -60,7 +62,7 @@ beforeEach(() => {
   shown.clear();
   vi.stubGlobal('window', { location: { search: '' } });
   app.painted = {
-    hold: new Set<string>(['norim']), windowLamps: () => [], houseSeed: () => 1, houseDawn: () => 390, groundLight: () => undefined, noonLight: () => undefined, standing: () => undefined, bodyLight: () => undefined,
+    hold: new Set<string>(['norim']), windowLamps: () => [], houseSeed: () => 1, houseDawn: () => 390, groundLight: () => undefined, noonLight: () => undefined, lampsOnLight: () => undefined, standing: () => undefined, bodyLight: () => undefined,
   } as never;
 });
 afterEach(() => {
@@ -83,6 +85,18 @@ test('the pools are made once, at the first dusk, and none by day', () => {
   expect(made).toHaveLength(0);
   for (const m of [990, 1020, 1200, 1439, 0, 300, 449, 720, 1350]) at(m);
   expect(made).toHaveLength(1);
+});
+
+test('from 16:30 to 17:00 the lamps in reach are made ahead at the strength they come on with, laid by none, and the finished work rests', () => {
+  const { at } = town();
+  for (let i = 0; i < 40; i++) at(1000);
+  const pool = made[0] as unknown as { lights: unknown[]; ahead: { kind: string; share?: number }[][] };
+  expect(pool.lights).toEqual([]);
+  expect(pool.ahead[0]!.map((l) => [l.kind, l.share])).toEqual([['lamp', 0.5]]);
+  // three frames to the end of the work, then one look each 16 frames
+  expect(pool.ahead).toHaveLength(5);
+  for (const m of [1020, 1200, 60, 450, 900]) at(m);
+  expect(pool.ahead).toHaveLength(5);
 });
 
 test('every minute of the night, and every minute her lantern can burn, has the pools', () => {

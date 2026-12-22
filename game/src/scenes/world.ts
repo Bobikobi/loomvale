@@ -84,7 +84,7 @@ import { shutTiles } from '../painted-wild';
 import { herSuns } from '../her-shadow';
 import { PAINTED_LIGHT_KINDS, type PaintedLightKind, twinLift } from '../light';
 import { BodyTwins } from '../body-twins';
-import { HOLE, NIGHT_LAYERS, LIGHT_POOL, READ, heldLight, poolAt, poolHour, houseWindowLights, lampLights, windowLights, type Lamp, SHAFT, bankAt, cloudAt, dappleAt, frameAlpha, frameAt, nightAt, shadeAt, shaftAt, tableOf } from '../light';
+import { GATES, HOLE, NIGHT_LAYERS, LIGHT_POOL, READ, heldLight, poolAt, poolHour, houseWindowLights, lampLights, windowLights, type Lamp, SHAFT, bankAt, cloudAt, dappleAt, frameAlpha, frameAt, nightAt, shadeAt, shaftAt, tableOf } from '../light';
 import { LightLayer, litWindow, type Light } from '../light-layer';
 import { frameShown, holdOf, removed, turnSetting } from '../hold-levers';
 import { Flame, Sway, installMotion } from '../motion';
@@ -176,6 +176,8 @@ import { doorOpensFor, doorTileOf, doorsOf } from '../room-doors';
 
 /** px from the view's edge that the smoke marker keeps, so its column fits above the base. */
 const SMOKE_INSET = 30;
+/** How many frames the lamps' prepared step rests before the view is read again (preparePools). */
+const PREPARE_EVERY = 15;
 const DEPTH = { ground: 0, restore: 1, flat: 2, shadow: 2.5, dig: 3, puff: 3.5, mist: 8000, fog: 9000, motes: 9100, shade: 9500, glow: NIGHT_LAYERS.pool, fx: 9800 };
 /** the lantern's pool, now held with the rest of the light; LIGHT stays as the name world.ts reads */
 const LIGHT = LIGHT_POOL;
@@ -5558,6 +5560,27 @@ export class WorldScene extends Phaser.Scene {
     pool.wholeMap = hold.has('wholelights');
   }
 
+  /** frames until the lamps' first step is looked at again (preparePools): 0 while something of it is still to be made */
+  private prepareIn = 0;
+
+  /**
+   * From the hour the pools are made until the lamps come on, what their first frame will need is made ahead, a few milliseconds a frame (PaintedPool.prepare): the lamps and the windows
+   * whose pools reach the view, as they will burn at that minute, and the pieces they light. Looked at again every PREPARE_EVERY frames, for a view that moved. Nothing of it is drawn.
+   */
+  private preparePools(pool: PaintedPool, painted: NonNullable<typeof app.painted>, minute: number): void {
+    const on = GATES.lamp.on;
+    if (minute < GATES.fire.on || minute >= on || painted.hold.has('noprepare')) return;
+    if (this.prepareIn > 0) {
+      this.prepareIn--;
+      return;
+    }
+    const view = this.cameras.main.worldView;
+    const lights = poolLightsUnder(painted.hold, [...lampLights(this.lamps, on, view), ...windowLights(this.windows, on, view), ...houseWindowLights(painted.windowLamps(), on, view, painted.houseSeed(), painted.houseDawn())]);
+    if (!lights.length) return;
+    const done = pool.prepare(view, lights, { base: painted.lampsOnLight(), night: this.night, noon: painted.noonLight(), clock: 0, standing: painted.standing(), casters: this.poolCasters(lights), shadowBlur: this.cast?.multiply?.blur });
+    if (done) this.prepareIn = PREPARE_EVERY;
+  }
+
   /** A lamp, painted or a lantern post: on a painted land its pool is the night pool's and the light layer adds its head's glow alone; elsewhere the layer draws both. */
   private addLamp(l: Lamp): void {
     this.lamps.push(l);
@@ -6060,6 +6083,7 @@ export class WorldScene extends Phaser.Scene {
       // none by day: no light has its hour, and the pools outlive the night they were made in
       const casters = q.get('normals') === '0' || !poolHour(minuteOfDay(this.b, s.tick)) ? [] : this.poolCasters(given);
       this.pool.update(this.cameras.main.worldView, given, { base: painted.groundLight(), night: this.night, noon: painted.noonLight(), clock: (window as unknown as { __clock?: number }).__clock ?? this.time.now, standing: painted.standing(), casters, grade: this.grade?.active ? this.grade.grade : undefined, bodyTop: painted.bodyLight(), shadowBlur: this.cast?.multiply?.blur });
+      if (!given.length) this.preparePools(this.pool, painted, minuteOfDay(this.b, s.tick));
       return;
     }
     if (lit && this.lantern) {
