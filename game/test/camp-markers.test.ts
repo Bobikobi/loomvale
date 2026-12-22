@@ -1,6 +1,6 @@
 /** One build marker a camp slot: three pieces share the workshop's tile, and only the one a player can build on it now shows. */
 import { beforeAll, describe, expect, test, vi } from 'vitest';
-import type { Bundle } from '@game/kernel';
+import { type Bundle, campTile } from '@game/kernel';
 import { loadBundle } from '../../tools/test/helpers/world';
 import { campMarkers } from '../src/camp-markers';
 import { World3D } from '../src/play3d/world3d';
@@ -94,4 +94,30 @@ test('of two first pieces in a slot the lower tier shows, then the lower id; an 
   const camps = (list: Record<string, object>) => Object.fromEntries(Object.entries(list).map(([id, c]) => [id, { slot: 'shelf', ...c }])) as unknown as Bundle['camps'];
   expect([...campMarkers(camps({ 'x/a': { tier: 2 }, 'x/c': {}, 'x/b': { tier: 1 } }), [])]).toEqual(['x/b']);
   expect([...campMarkers(camps({ 'x/up': { upgrades: 'x/gone' } }), [])]).toEqual([]);
+});
+
+describe('the "Build:" action', () => {
+  /** What each door offers from beside a slot of this bundle. */
+  function offers(bundle: Bundle, slot: 'shelf' | 'workshop', camp: string[]): (string | undefined)[] {
+    const [x, y] = campTile(bundle, slot)!;
+    const player = { camp, restored: [], bag: {}, quests: {} };
+    const s = { pos: [x, y + 1], facing: 'up', tick: 0, state: { player, nodes: {} } };
+    return [WorldScene, World3D].map((door) => {
+      const world = Object.assign(Object.create(door.prototype) as { targetAt(s: object, x: number, y: number): { label: string } | undefined }, {
+        b: bundle, stoneTarget() {}, doors: new Map(), npcAt: new Map(), nodeAt: new Map(), tops: new Map(), signs: new Map(),
+      });
+      return world.targetAt(s, x, y)?.label;
+    });
+  }
+
+  test('offers the work stone on the empty workshop slot, in both doors', () => {
+    expect(offers(b, 'workshop', [])).toEqual(['Build: Work stone', 'Build: Work stone']);
+  });
+
+  test('names the piece whose marker shows, whatever the order of the ids', () => {
+    const piece = (title: string, rest: object) => ({ ...b.camps['core/work-stone']!, title, slot: 'shelf', ...rest });
+    const camps = { ...b.camps, 'x/a': piece('Upgrade', { tier: 3, upgrades: 'x/c' }), 'x/b': piece('Second', { tier: 2 }), 'x/c': piece('First', { tier: 1 }) } as Bundle['camps'];
+    expect([...campMarkers(camps, [])]).toContain('x/c');
+    expect(offers({ ...b, camps }, 'shelf', [])).toEqual(['Build: First', 'Build: First']);
+  });
 });

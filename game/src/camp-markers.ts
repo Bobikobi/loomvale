@@ -3,7 +3,7 @@
  *
  * Several pieces may share a slot: a first piece and the upgrades built over it, one after the other. They stand on one
  * tile, so a slot shows one marker at most: the piece a player can build on the empty slot now, which is the one that
- * upgrades nothing. A slot with any piece built shows none. Both doors read this (scenes/world.ts, play3d/world3d.ts).
+ * upgrades nothing. A slot with any piece built shows none. The "Build:" action offers the same piece, so the picture and the words never name two. Both doors read this (scenes/world.ts, play3d/world3d.ts).
  */
 import type { Bundle } from '@game/kernel';
 
