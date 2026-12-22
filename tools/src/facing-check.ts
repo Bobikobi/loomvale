@@ -35,6 +35,8 @@ const VIEW_HEAD = 0.24;
 const VIEW_HALF = 0.55;
 const NEAREST = 3;
 export const VIEW_BAR = 1.2;
+/** Right sheets the measure reads wrong, `<kit>:<name>`, each looked at beside the race's other sheets by the owner or the manager; none today. */
+const VIEW_SEEN: ReadonlySet<string> = new Set<string>();
 const N = 24;
 /** What a pixel outside the figure reads as, in spreads of the head's own light. */
 const EMPTY = -2;
@@ -126,8 +128,11 @@ export function viewHeads(a: Pick<Assembled, 'kits'>): ViewHead[] {
 
 /** Mean distance to the nearest heads of its own view over that of the other view; undefined while the race has too few sheets of either. */
 export function viewRatio(q: ViewHead, all: readonly ViewHead[]): number | undefined {
+  // the core's own sheets are the measure where it has the race: another kit's clip is judged by them, never the other way round
+  const core = all.filter((o) => o.race === q.race && o.kitId.startsWith('core/'));
+  const refs = core.length ? core : all.filter((o) => o.race === q.race);
   const near = (own: boolean): number | undefined => {
-    const d = all.filter((o) => o.race === q.race && (o.view === q.view) === own && !(o.kitId === q.kitId && o.name === q.name)).map((o) => distance(q.head, o.head)).sort((x, y) => x - y);
+    const d = refs.filter((o) => (o.view === q.view) === own && !(o.kitId === q.kitId && o.name === q.name)).map((o) => distance(q.head, o.head)).sort((x, y) => x - y);
     return d.length < NEAREST ? undefined : d.slice(0, NEAREST).reduce((u, v) => u + v, 0) / NEAREST;
   };
   const own = near(true), other = near(false);
@@ -138,10 +143,10 @@ function checkViews(a: Pick<Assembled, 'kits'>): Issue[] {
   const all = viewHeads(a);
   return all.flatMap((q) => {
     const ratio = viewRatio(q, all);
-    return ratio === undefined || ratio < VIEW_BAR ? [] : [{
+    return ratio === undefined || ratio < VIEW_BAR || VIEW_SEEN.has(`${q.kitId}:${q.name}`) ? [] : [{
       file: `content/kit/${q.kitId}/${q.file}`,
       where: `art.facing.${q.kitId}:${q.name}`,
-      message: `a ${q.view} sheet must show the figure's ${q.view}, and this head lies nearer to the race's ${q.view === 'front' ? 'back' : 'front'} heads (${ratio.toFixed(2)}, must be under ${VIEW_BAR}). Look at it beside the race's other ${q.view} sheets; if it shows the other side, take the sheet and its row out of the kit (a gait with no sheet plays the jog's poses) and keep the drawing in the drafts store.`,
+      message: `a ${q.view} sheet must show the figure's ${q.view}, and this head lies nearer to the race's ${q.view === 'front' ? 'back' : 'front'} heads (${ratio.toFixed(2)}, must be under ${VIEW_BAR}). Look at it beside the race's other ${q.view} sheets; if it shows the other side, take the sheet and its row out of the kit and keep the drawing in the drafts store (a gait with no sheet plays the jog's poses; another verb needs a right sheet or its code-drawn motion). If it is right (a crouch, a hood), name it in VIEW_SEEN in tools/src/facing-check.ts once it was looked at.`,
       level: 'error' as const,
     }];
   });
