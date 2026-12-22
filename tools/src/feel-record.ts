@@ -541,7 +541,7 @@ export async function recordFeel(o: RecordOptions): Promise<FeelLog & { meta: Re
       // the leg on free ground, in the turning of the route with the least blocked ground. It is read from the map alone (the tile middles), so every build and every run picks
       // the same start and the same turning; she then walks there and settles on the tile's middle.
       const standing = (await page.eval<[number, number]>('__e2e.state().pos')).slice() as [number, number];
-      const first = anchorOf(scene, standing);
+      const first = anchorOf(scene, standing, open);
       // the cross-valley scene has no band: the planner walks its stops for the whole leg, from where she stands (a fixed start and no turning, so two builds compare)
       pick = scene.route === 'cross' ? { x: false, y: false, route: [], blocked: 0 } : undefined;
       start = first;

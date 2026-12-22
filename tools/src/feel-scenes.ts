@@ -82,8 +82,9 @@ export interface Expect {
  */
 export const SQUARE_ANCHOR: readonly [number, number] = [18, 3];
 
-/** The tile a scene's start tiles are counted from: the fixed anchor for a scene on the town square, else where she stands after the walk to its place (the walk across the valley has no band: it starts where she stands). */
-export const anchorOf = (scene: Pick<Scene, 'place' | 'route'>, standing: readonly [number, number]): [number, number] => (scene.place.kind === 'square' && scene.route === 'band' ? [SQUARE_ANCHOR[0], SQUARE_ANCHOR[1]] : [standing[0], standing[1]]);
+/** The tile a scene's start tiles are counted from: the fixed anchor for a scene on the town square while that tile is open on the map (a map change that closes it falls back to where she stands, so the anchor never points into a wall), else where she stands after the walk to its place (the walk across the valley has no band: it starts where she stands). */
+export const anchorOf = (scene: Pick<Scene, 'place' | 'route'>, standing: readonly [number, number], open: (tx: number, ty: number) => boolean = () => true): [number, number] =>
+  scene.place.kind === 'square' && scene.route === 'band' && open(SQUARE_ANCHOR[0], SQUARE_ANCHOR[1]) ? [SQUARE_ANCHOR[0], SQUARE_ANCHOR[1]] : [standing[0], standing[1]];
 
 /** Today's start tiles: the walk's own tile, then eastward along the town square's open band. */
 export const SQUARE_STARTS: readonly [number, number][] = [[0, 0], [2, 0], [3, 0], [2, 1], [4, 0], [1, 1]];
