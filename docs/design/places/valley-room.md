@@ -28,6 +28,7 @@ The card of [PLACE_LOOK.md](../../art/PLACE_LOOK.md) section 1 for the inside of
 | Jar shelf | `core/props/jar_shelf` | drawn 22.12, from the kit shelf's own drawing |
 | Barrel | `core/props/pear_barrel` | drawn 22.12 |
 | Crate, sack, potted herb | `core/props/mushroom_crate`, `flour_sack`, `potted_herb` | drawn 22.12 |
+| Stew bowl and tea mug on the counter | `core/props/counter_stew`, `counter_tea` | fitted 22.12 from their items' own drawings |
 | Food sign, outside the door | `core/props/shop_sign_food` | to draw |
 | Desk and wall map | `core/props/maru_desk`, `maru_map` | exists (#1654), kept as drawn |
 

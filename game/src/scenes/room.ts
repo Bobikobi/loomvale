@@ -15,15 +15,16 @@ import { type Bundle, type SpriteInfo, minuteOfDay, walkStepMs } from '@game/ker
 import { app } from '../app';
 import { sound } from '../audio';
 import { uiOriginals } from '../cast-scale-ui';
-import { FOOD_PROPS, HOME_PROPS, NATIVE, nativeEntries } from '../room-native';
+import { FOOD_PROPS, HOME_PROPS, KEEPER_SCALE, NATIVE, nativeEntries } from '../room-native';
 import { roomCentreY, roomZoom } from '../room-view';
 import { DESK, HOME_BACK_ROWS, type HomeFace, WALL_PIECE, homeFaces } from '../room-home';
 import { RICH, T } from '../config';
-import { adopt, densityOf, footOrigin, kitImage, kitSprite, retex } from '../kitart';
+import { adopt, footOrigin, kitImage, kitSprite, retex } from '../kitart';
 import { ART_PX, Walker, agrees, facing8For, facingFor, type Facing8 } from '../walking';
 import { DIRS, type Dir } from '../input';
 import type { GameSession } from '../session-surface';
 import { strideFrame } from '../work';
+import { madeLight } from '../made-light';
 import { RING, type RingAt, TargetRings } from '../target-ring';
 import type { WorldScene } from './world';
 
@@ -41,6 +42,8 @@ export const DOOR = 3;
 export const COUNTER_ROW = 4;
 /** The rim of the outer wall around the room, in world units. */
 const RIM = 4;
+/** The stove's glow, in world units across. */
+const GLOW_SPAN = 40;
 const INK = 0x1b1a2e;
 const WOOD = 0x6e4226;
 const DARK_WOOD = 0x3d2618;
@@ -52,7 +55,7 @@ export type Look = 'food';
 /**
  * The room is laid out in whole tiles for the sheets as the kit draws them: the counter spans five, the wall two runs of three and a half, the figure stands about
  * one tile tall. A painted land shows its cast at the reduced size (painted-scale.ts), which left the pieces three quarters of their place and the player the smallest
- * thing in the room. So the room reads the native sheet of every piece it draws, the player's own walk sheets and the goods on the counter, under their own names
+ * thing in the room. So the room reads the native sheet of every piece it draws, and the player's own walk sheets, under their own names
  * (`room:` + ref); on the pixel ground nothing was reduced and nothing is loaded. The world scene calls this as the player steps in, so the sheets come in during the
  * fade and the room is built whole: true when something was queued (the caller starts the loader and waits for it).
  */
@@ -61,10 +64,6 @@ export function queueRoomSheets(scene: Phaser.Scene, b: Bundle, playerFrame: (di
   // the cottage room's own pieces come in only where a character has a home
   if (Object.values(b.npcs).some((n) => n.home)) for (const n of HOME_PROPS) refs.add(`core/base-kit:props/${n}`);
   for (const dir of FACINGS) for (const look of LOOKS) refs.add(playerFrame(dir, 'walk', look).key);
-  for (const item of ['core/herb-stew', 'core/herb-tea']) {
-    const ref = b.items[item]?.sprite;
-    if (ref) refs.add(ref);
-  }
   let queued = false;
   for (const [key, info] of nativeEntries(refs, uiOriginals)) {
     // the entry is written every time: the bundle's table is what the density and the fit are read from
@@ -325,9 +324,8 @@ export class RoomScene extends Phaser.Scene {
         ? kitSprite(this, kx, ky, blink, 0)
         : kitImage(this, kx, ky, npc.sprite);
     this.keeper.setOrigin(0.5, 1).setDepth(3);
-    // behind the counter the keeper keeps the sheet's own size: the room is laid out for it, and the smaller size a painted land names for the town (painted-scale.ts) sinks them behind the counter
-    const own = 1 / densityOf(this.keeper.texture.key);
-    this.keeper.setData('base', own).setScale(own);
+    // as tall as the player across the counter: the smaller size a painted land names for the town (painted-scale.ts) is for the valley's view, not the room's
+    this.keeper.setData('base', KEEPER_SCALE).setScale(KEEPER_SCALE);
     if (RICH.motion) this.tweens.add({ targets: this.keeper, scaleY: this.keeper.scaleY * 1.03, duration: 1000, yoyo: true, repeat: -1, ease: 'Sine.inOut' });
     this.add.rectangle(T, (COUNTER_ROW + 1) * T + 2, 5 * T, 3, INK, 0.3).setOrigin(0).setDepth(1.2);
     this.at('props/counter', T, COUNTER_ROW * T - 2, 4);
@@ -337,9 +335,9 @@ export class RoomScene extends Phaser.Scene {
     }
     // on the counter: the scale, the stew and the tea it sells, the cat asleep at the end
     this.at('props/scale', 18, COUNTER_ROW * T - 8, 4.1);
-    for (const [item, cx] of [['core/herb-stew', 38], ['core/herb-tea', 74]] as const) {
-      const ref = this.b.items[item]?.sprite;
-      if (ref && this.textures.exists(ref)) kitImage(this, cx, COUNTER_ROW * T + 4, this.sheet(ref)).setOrigin(0.5, 1).setDepth(4.1);
+    // the stew and the tea at the size a bowl and a mug have beside a person: their items' own drawings, fitted for the counter (the items' pictures fill a bag's slot)
+    for (const [name, cx] of [['props/counter_stew', 38], ['props/counter_tea', 74]] as const) {
+      if (this.has(name)) kitImage(this, cx, COUNTER_ROW * T + 3, this.ref(name)).setOrigin(0.5, 1).setDepth(4.1);
     }
     if (this.has('props/shop_cat')) this.cat = adopt(this.add.sprite(88, COUNTER_ROW * T + 1, this.ref('props/shop_cat'), 0)).setOrigin(0.5, 1).setDepth(4.1);
     // asleep: it breathes, slower than the keeper
@@ -354,9 +352,9 @@ export class RoomScene extends Phaser.Scene {
     // the light: a patch from the window that follows the sun, the stove's glow, dust in the beam
     if (RICH.light) {
       this.light = this.add.graphics().setDepth(1.3).setBlendMode(Phaser.BlendModes.ADD);
-      if (this.textures.exists('fx-glow')) {
-        this.glow = this.add.image(24 + 25, 38, 'fx-glow').setBlendMode(Phaser.BlendModes.ADD).setDepth(2.1).setScale(1.6);
-      }
+      // one smooth fall around the fire: the stepped discs of `fx-glow` read as squares on the bricks at the room's size
+      const soft = madeLight(this);
+      if (soft) this.glow = this.add.image(24 + 25, 38, soft).setBlendMode(Phaser.BlendModes.ADD).setDepth(2.1).setDisplaySize(GLOW_SPAN, GLOW_SPAN);
     }
     if (RICH.motion && this.textures.exists('fx-mote')) {
       this.motes = this.add
@@ -371,19 +369,6 @@ export class RoomScene extends Phaser.Scene {
           maxAliveParticles: 8,
         })
         .setDepth(1.4);
-    }
-    if (RICH.motion && this.textures.exists('fx-smoke')) {
-      // steam from the kettle on the stove
-      this.add
-        .particles(24 + 21, 19, 'fx-smoke', {
-          speedY: { min: -6, max: -3 },
-          speedX: { min: -1, max: 2 },
-          lifespan: { min: 1200, max: 2000 },
-          alpha: { values: [0.6, 0.3, 0] },
-          frequency: 600,
-          maxAliveParticles: 4,
-        })
-        .setDepth(2.2);
     }
   }
 

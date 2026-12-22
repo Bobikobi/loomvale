@@ -1,11 +1,15 @@
 """The rooms' draws of 22.12 brought to their pieces' sizes. Args: a folder with gen/raw/<name>-*.png, then names (none: all).
 The object is cut from the magenta, area-reduced to the art grid, its cloth and sky set to their own ramps by lightness, and
-written at 8 px a cell to fit/<name>.png; importSprite (dither off, ink edge on) takes it from there. window-night.py adds the night."""
+written at 8 px a cell to fit/<name>.png; importSprite (dither off, ink edge on) takes it from there. window-night.py adds the night.
+The stew and the tea on the counter come from the drawings their items were made from, read from the drafts cache beside the folder
+(pnpm art:drafts fetch bddd4fc3f140b854 77c2d43ddd02722c): the same drawing at the size a bowl and a mug have beside a person."""
 from PIL import Image
 import numpy as np,glob,sys,os
 S=sys.argv.pop(1).rstrip('/')+'/';os.makedirs(S+'fit',exist_ok=True)
-P={'shop_window':(88,80,False),'runner':(96,256,False),'door_mat':(64,32,False),'pear_barrel':(56,68,True),
-   'counter':(320,80,False),'hearth':(256,192,False),'mushroom_crate':(72,64,True),'flour_sack':(52,60,True),'potted_herb':(48,52,True),'scale':(44,40,True)}
+P={'shop_window':(88,80,False),'runner':(96,256,False),'door_mat':(64,32,False),'pear_barrel':(40,50,True),
+   'counter':(320,80,False),'hearth':(256,192,False),'mushroom_crate':(48,40,True),'flour_sack':(36,40,True),'potted_herb':(32,40,True),'scale':(44,40,True),
+   'counter_stew':(32,28,True),'counter_tea':(32,28,True)}
+LIB={'counter_stew':'bddd4fc3f140b854','counter_tea':'77c2d43ddd02722c'}
 RED=['#5e1c28','#a8302f'];LINEN=['#7e5d3c','#a8834f','#d6ae62'];BLUE=['#1e2230','#333b4c','#4a5668'];SKY=['#7cc4ec','#c4ecf8']
 hx=lambda c:np.array([int(c[i:i+2],16) for i in(1,3,5)],float)
 def swap(px,mask,steps,cuts):
@@ -21,9 +25,12 @@ def cloth(n,px,on):
     if n=='shop_window': swap(px,sky,SKY,[62])
 for n,(w,h,keep) in P.items():
     if len(sys.argv)>1 and n not in sys.argv[1:]: continue
-    f=sorted(glob.glob(S+f'gen/raw/{n}-*'))[-1]
+    f=S+f'../art-drafts/{LIB[n]}.png' if n in LIB else sorted(glob.glob(S+f'gen/raw/{n}-*'))[-1]
     a=np.asarray(Image.open(f).convert('RGB')).astype(float);r,g,b=a[...,0],a[...,1],a[...,2]
     m=~((r>150)&(b>150)&(g<110)&(np.abs(r-b)<90))
+    if n=='counter_tea':                            # this one lies on grey with a lilac shadow under it: both are ground
+        L=a@np.array([.299,.587,.114]);m=~((L>195)&(a.max(-1)-a.min(-1)<30)|(r>g+8)&(b>g+8)&(L>75))
+    if n=='counter_stew': m[:270]&=b[:270]<110      # its two curls of steam are a few loose cells at this size: the bowl alone
     cols=np.where(m.sum(0)>4)[0];rows=np.where(m.sum(1)>4)[0];x0,x1,y0,y1=cols[0],cols[-1]+1,rows[0],rows[-1]+1
     iw,ih=w-2,h-2                                   # one art pixel all round for the ink edge
     if keep:

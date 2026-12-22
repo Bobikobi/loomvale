@@ -963,16 +963,7 @@
       },
       "props/lantern_post_stone": {
         "file": "props/lantern_post_stone.png",
-        "emitters": [
-          {
-            "row": "lamp",
-            "at": [
-              32,
-              65
-            ],
-            "foot": 192
-          }
-        ],
+        "emitters": [{ "row": "lamp", "at": [32, 65], "foot": 192 }],
         "w": 64,
         "h": 192,
         "density": 4,
@@ -990,16 +981,7 @@
       },
       "props/lantern_post_stone_b": {
         "file": "props/lantern_post_stone_b.png",
-        "emitters": [
-          {
-            "row": "lamp",
-            "at": [
-              32,
-              80
-            ],
-            "foot": 192
-          }
-        ],
+        "emitters": [{ "row": "lamp", "at": [32, 80], "foot": 192 }],
         "w": 64,
         "h": 192,
         "density": 4,
@@ -1017,16 +999,7 @@
       },
       "props/lantern_post_stone_c": {
         "file": "props/lantern_post_stone_c.png",
-        "emitters": [
-          {
-            "row": "lamp",
-            "at": [
-              33,
-              78
-            ],
-            "foot": 192
-          }
-        ],
+        "emitters": [{ "row": "lamp", "at": [33, 78], "foot": 192 }],
         "w": 64,
         "h": 192,
         "density": 4,
@@ -7466,10 +7439,42 @@
         },
         "scale": 0.48
       },
+      "props/counter_stew": {
+        "file": "props/counter_stew.png",
+        "w": 32,
+        "h": 28,
+        "density": 4,
+        "ramps": [
+          "rust",
+          "bark",
+          "moss",
+          "green"
+        ],
+        "source": {
+          "spec": "tools/kit-gen/rooms.json",
+          "manifest": "tools/kit-gen/rooms.manifest.jsonl:15"
+        },
+        "scale": 0.39
+      },
+      "props/counter_tea": {
+        "file": "props/counter_tea.png",
+        "w": 32,
+        "h": 28,
+        "density": 4,
+        "ramps": [
+          "green",
+          "moss"
+        ],
+        "source": {
+          "spec": "tools/kit-gen/rooms.json",
+          "manifest": "tools/kit-gen/rooms.manifest.jsonl:16"
+        },
+        "scale": 0.4
+      },
       "props/pear_barrel": {
         "file": "props/pear_barrel.png",
-        "w": 56,
-        "h": 68,
+        "w": 40,
+        "h": 50,
         "density": 4,
         "ramps": [
           "wood",
@@ -7481,12 +7486,12 @@
           "spec": "tools/kit-gen/rooms.json",
           "manifest": "tools/kit-gen/rooms.manifest.jsonl:6"
         },
-        "scale": 1
+        "scale": 0.73
       },
       "props/mushroom_crate": {
         "file": "props/mushroom_crate.png",
-        "w": 72,
-        "h": 64,
+        "w": 48,
+        "h": 40,
         "density": 4,
         "ramps": [
           "wood",
@@ -7497,12 +7502,12 @@
           "spec": "tools/kit-gen/rooms.json",
           "manifest": "tools/kit-gen/rooms.manifest.jsonl:12"
         },
-        "scale": 0.91
+        "scale": 0.58
       },
       "props/flour_sack": {
         "file": "props/flour_sack.png",
-        "w": 52,
-        "h": 60,
+        "w": 36,
+        "h": 40,
         "density": 4,
         "ramps": [
           "linen",
@@ -7513,12 +7518,12 @@
           "spec": "tools/kit-gen/rooms.json",
           "manifest": "tools/kit-gen/rooms.manifest.jsonl:11"
         },
-        "scale": 0.82
+        "scale": 0.57
       },
       "props/potted_herb": {
         "file": "props/potted_herb.png",
-        "w": 48,
-        "h": 52,
+        "w": 32,
+        "h": 40,
         "density": 4,
         "ramps": [
           "green",
@@ -7530,7 +7535,7 @@
           "spec": "tools/kit-gen/rooms.json",
           "manifest": "tools/kit-gen/rooms.manifest.jsonl:13"
         },
-        "scale": 0.76
+        "scale": 0.57
       },
       "props/shop_sign_food": {
         "file": "props/shop_sign_food.png",

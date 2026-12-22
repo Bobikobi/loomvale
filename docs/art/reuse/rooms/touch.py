@@ -27,7 +27,7 @@ for y in range(7,25):
         if '#%02x%02x%02x'%p[x,y][:3] not in RED: p[x,y]=rgb('#5e1c28')+(255,);n+=1
 im.save(f);print('door_mat',n,'cells')
 # the sack's lit cloth came out in the skin colours: to the linen ramp by lightness; the magenta's bleed in an ink edge goes to the ink
-for n in ('flour_sack','mushroom_crate','potted_herb','scale'):
+for n in ('flour_sack','mushroom_crate','potted_herb','scale','counter_stew'):
     f=S+n+'.out.png'
     if not os.path.exists(f): continue
     im=Image.open(f).convert('RGBA');p=im.load();k=0
@@ -37,6 +37,7 @@ for n in ('flour_sack','mushroom_crate','potted_herb','scale'):
             if not p[x,y][3]: continue
             if n=='flour_sack' and c in {'#f3c7a0','#d38c66','#fae3c8'}: v='#d6ae62' if c!='#fae3c8' else '#ece0b4'
             elif n=='scale' and c in RED: v='#44301f'      # the ground's bleed inside the pans' cords
+            elif n=='counter_stew' and c in {'#e2533f','#f6a07f','#a8302f'}: v='#cf6a23' if c!='#a8302f' else '#a9481a'   # red flecks in the clay
             elif c in VIOLET or c in {'#3d1220','#172a52','#0f1c3b','#241238','#43204a'}: v='#1b1a2e'
             else: continue
             p[x,y]=rgb(v)+(255,);k+=1
@@ -66,3 +67,13 @@ if os.path.exists(f):
     k=[(x,y) for x in range(w) for y in range(h) if not p[x,y][3] and (x,y) not in seen]
     for q in k: p[q]=rgb('#44301f')+(255,)
     im.save(f);print('scale',len(k),'cells closed')
+# at the smaller sizes a few dark edge cells mixed with the ink outline: those go to the ink itself
+for n in ('flour_sack','pear_barrel','counter_stew'):
+    f=S+n+'.out.png'
+    if not os.path.exists(f): continue
+    im=Image.open(f).convert('RGBA');p=im.load();w,h=im.size;k=0
+    out=lambda x,y:not(0<=x<w and 0<=y<h) or not p[x,y][3]
+    edge=[(x,y) for y in range(h) for x in range(w) if p[x,y][3] and any(out(x+a,y+b) for a,b in((1,0),(-1,0),(0,1),(0,-1)))]
+    for q in edge:
+        if p[q][:3]!=rgb('#1b1a2e') and lum(p[q])<90: p[q]=rgb('#1b1a2e')+(255,);k+=1
+    im.save(f);print(n,k,'of',len(edge),'edge cells, left',sum(p[q][:3]!=rgb('#1b1a2e') for q in edge))
