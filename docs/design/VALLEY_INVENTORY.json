@@ -5445,7 +5445,7 @@
       "where": "carried",
       "state": "rich",
       "frames": null,
-      "note": "gathered; core/base-kit:items/reed",
+      "note": "gathered, searched; core/base-kit:items/reed",
       "source": "content/core/resources/reed-bank.json",
       "sheet": "content/kit/core/items/reed.png"
     },
