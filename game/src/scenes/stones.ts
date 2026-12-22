@@ -8,6 +8,8 @@
 import type * as Phaser from 'phaser';
 import { type Bundle, type PublicState, type Tile, lyingAt, settled, stoneSpots } from '@game/kernel';
 import { T } from '../config';
+import type { CastLayer } from '../cast-layer';
+import { kitRest } from '../cast';
 import { baseOf, kitImage } from '../kitart';
 import { ARMS_STONE_KIND, HAND_STONE_KIND, SMALL_STONE_SCALE, STONE_CENTRE, STONE_SCALE, type Throw, pileLayout, stoneMotion } from '../stone-art';
 
@@ -45,7 +47,12 @@ export class StoneLayer {
     private readonly scene: Phaser.Scene,
     private readonly b: Bundle,
     private readonly depth: number,
+    /** the day and night shadow layer, when the scene has one: a stone on its tile casts from its round foot at the size it is shown (a heap of small ones sits in the ground, as the kit's rubble does) */
+    private readonly cast?: CastLayer,
   ) {}
+
+  /** How many casters were added or taken out since the layer was made (a stone's picture is made again only when its tile's pile changes: never per frame). */
+  castChanges = 0;
 
   /** The tiles with a stone on them: the spots that still have theirs, and every tile where stones were set down or fell. */
   private tiles(state: PublicState): Set<string> {
@@ -75,7 +82,7 @@ export class StoneLayer {
     }
     for (const [k, v] of this.shown) {
       if (v.sig === want.get(k)?.join(',')) continue;
-      for (const img of v.images) img.destroy();
+      for (const img of v.images) this.drop(img);
       this.shown.delete(k);
     }
     for (const [k, kinds] of want) {
@@ -88,10 +95,23 @@ export class StoneLayer {
         const img = kitImage(this.scene, (x + 0.5 + slot.dx) * T, (y + 1 - slot.dy) * T - 2, ref).setOrigin(0.5, 1).setDepth(this.depth);
         const scale = slot.size === 'large' && kind !== ARMS_STONE_KIND ? slot.scale / STONE_SCALE.large : slot.scale;
         img.setScale(baseOf(img) * scale);
+        if (this.cast) {
+          this.cast.add(img, 'standing', 'drawn', false, slot.picture === 'heap' ? kitRest(ref) : 'round', scale);
+          this.castChanges++;
+        }
         return img;
       });
       this.shown.set(k, { sig: kinds.join(','), images });
     }
+  }
+
+  /** Destroys a resting stone's picture and takes its shadow out of the cast layer first. */
+  private drop(img: Phaser.GameObjects.Image): void {
+    if (this.cast) {
+      this.cast.remove(img);
+      this.castChanges++;
+    }
+    img.destroy();
   }
 
   /**
@@ -213,7 +233,7 @@ export class StoneLayer {
 
   destroy(): void {
     this.letGo();
-    for (const v of this.shown.values()) for (const img of v.images) img.destroy();
+    for (const v of this.shown.values()) for (const img of v.images) this.drop(img);
     this.shown.clear();
     for (const f of this.flying) {
       f.image.destroy();
