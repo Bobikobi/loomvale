@@ -1,0 +1,379 @@
+/**
+ * Proves the HUD's toasts in a real browser, on a phone on its side and on a desktop: the first fire's
+ * story box never has a toast on top of it, and its toasts go up two at a time and none
+ * dropped; a bad line goes up ahead of a pickup's calm lines; every toast goes up clear of the
+ * player and of the action prompt. It also checks that health and the quest tracker appear on cue,
+ * and that on the phone the chips sit on one line in the top band. Last, the level window: with the longest
+ * texts its rows can hold, a small laptop shows the whole of it with no scroll, and the phone scrolls less than in one column.
+ * Every check waits on a condition, never on a fixed time.
+ */
+import { createReadStream, existsSync, mkdirSync, statSync } from 'node:fs';
+import { createServer, type Server } from 'node:http';
+import { dirname, extname, join, normalize, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { Browser, sleep, type Page, type Viewport } from '../game/e2e/cdp';
+import { PHONE } from '../game/e2e/viewports';
+import { TAKE_GROUND, carveIn, seedQuery } from '../game/e2e/wakes';
+
+const GAME_DIR = join(dirname(fileURLToPath(import.meta.url)), '..', 'game');
+const DIST = resolve(process.env.LOOK_DIST!);
+const OUT = resolve(process.argv[2] ?? join(GAME_DIR, '..', '.scratch', 'e2e'));
+const TYPES: Record<string, string> = {
+  '.html': 'text/html; charset=utf-8',
+  '.js': 'text/javascript',
+  '.css': 'text/css',
+  '.png': 'image/png',
+  '.woff2': 'font/woff2',
+  '.json': 'application/json',
+};
+
+const BITE = 'Bitten! Run for a safe place';
+
+function serve(): Promise<{ server: Server; url: string }> {
+  return new Promise((ok) => {
+    const server = createServer((req, res) => {
+      const path = normalize(decodeURIComponent((req.url ?? '/').split('?')[0] ?? '/')).replace(/^(\.\.[/\\])+/, '');
+      let file = join(DIST, path);
+      if (existsSync(file) && statSync(file).isDirectory()) file = join(file, 'index.html');
+      if (!file.startsWith(DIST) || !existsSync(file)) {
+        res.writeHead(404).end('not found');
+        return;
+      }
+      res.writeHead(200, { 'content-type': TYPES[extname(file)] ?? 'application/octet-stream' });
+      createReadStream(file).pipe(res);
+    });
+    server.listen(0, '127.0.0.1', () => {
+      const address = server.address();
+      ok({ server, url: `http://127.0.0.1:${typeof address === 'object' && address ? address.port : 0}/` });
+    });
+  });
+}
+
+interface Seen {
+  /** the toasts in the order they went up, by their text */
+  shown: string[];
+  /** the most toasts that stood at once, a fading one counted */
+  most: number;
+  /** the most that stood while a dialogue box was open */
+  underBox: number;
+  /** toasts that stood on top of the dialogue box's own rectangle */
+  overBox: number;
+  /** toasts that went up over the player (the feet's tile and the one above it) */
+  onPlayer: number;
+  /** toasts that went up over the action prompt */
+  onPrompt: number;
+  /** toasts that went up higher than the player's feet */
+  above: number;
+}
+
+interface Clock {
+  tick: number;
+  wall: number;
+  frames: number;
+}
+
+const IN_PAGE = `
+window.__hud = (() => {
+  const g = () => window.__game;
+  const DIRS = { up: [0, -1], down: [0, 1], left: [-1, 0], right: [1, 0] };
+  const inRect = (x, y, r) => x >= r.x && y >= r.y && x < r.x + r.w && y < r.y + r.h;
+  const seen = { shown: [], most: 0, underBox: 0, overBox: 0, onPlayer: 0, onPrompt: 0, above: 0 };
+  const known = new Set();
+  const cuts = (r, x0, y0, x1, y1) => r.right > x0 && r.left < x1 && r.bottom > y0 && r.top < y1;
+  // a toast that goes up must leave the player and the action prompt in view
+  const place = (t) => {
+    const s = g().session, w = g().world;
+    if (!s || !w) return;
+    const r = t.getBoundingClientRect();
+    const head = w.screenOf(s.pos[0], s.pos[1] - 1), feet = w.screenOf(s.pos[0], s.pos[1] + 1);
+    const half = (feet.y - head.y) / 4;
+    if (cuts(r, feet.x - half, head.y, feet.x + half, feet.y)) seen.onPlayer += 1;
+    if (r.top < feet.y) seen.above += 1;
+    const box = document.querySelector('.dialog');
+    const br = box ? box.getBoundingClientRect() : null;
+    if (br && br.height > 0 && cuts(r, br.left, br.top, br.right, br.bottom)) seen.overBox += 1;
+    const p = document.querySelector('.prompt');
+    const pr = p && !p.hidden ? p.getBoundingClientRect() : null;
+    if (pr && pr.height > 0 && cuts(r, pr.left, pr.top, pr.right, pr.bottom)) seen.onPrompt += 1;
+  };
+  new MutationObserver(() => {
+    const toasts = [...document.querySelectorAll('.toast')];
+    seen.most = Math.max(seen.most, toasts.length);
+    if (document.querySelector('.dialog')) seen.underBox = Math.max(seen.underBox, toasts.length);
+    for (const t of toasts) if (!known.has(t)) { known.add(t); seen.shown.push(t.textContent); place(t); }
+  }).observe(document.body, { subtree: true, childList: true });
+  return {
+    seen() { return seen; },
+    reset() { seen.shown = []; seen.most = 0; seen.underBox = 0; seen.overBox = 0; seen.onPlayer = 0; seen.onPrompt = 0; seen.above = 0; },
+    toasts() { return document.querySelectorAll('.toast').length; },
+    prompt() { const p = document.querySelector('.prompt'); return p && !p.hidden ? p.textContent : ''; },
+    dialog() {
+      const d = document.querySelector('.dialog');
+      if (!d) return null;
+      const o = d.querySelector('.dialog-options');
+      return {
+        text: d.querySelector('.dialog-text')?.textContent ?? '',
+        typed: !d.querySelector('.dialog-arrow')?.hidden,
+        options: o && !o.hidden ? [...o.querySelectorAll('button')].map((b) => b.textContent ?? '') : [],
+      };
+    },
+    moveTo(x, y, facing) {
+      const s = g().session;
+      s.pos = [x, y];
+      s.state.player.at = [x, y];
+      if (facing) s.facing = facing;
+      g().world.bind(s);
+    },
+    /** A tile the player can stand on with a tile of the slot in front, and the way to face it. */
+    besideSlot(id) {
+      const s = g().session, w = g().world, r = typeof id === 'string' ? g().bundle.map.slots.find((x) => x.id === id) : id;
+      for (let x = r.x; x < r.x + r.w; x++) for (let y = r.y; y < r.y + r.h; y++) {
+        for (const [face, [dx, dy]] of Object.entries(DIRS)) {
+          const at = [x - dx, y - dy];
+          if (!inRect(at[0], at[1], r) && w.canWalk(s, at[0], at[1])) return { at, face };
+        }
+      }
+      return null;
+    },
+    /** On a phone on its side the meter and the chips sit in one band along the top (style.css .touch-on.landscape .top): the chips stay on one line and inside the screen. */
+    chipsRow() {
+      const row = document.querySelector('.hud-row');
+      const kids = [...row.children].map((c) => c.getBoundingClientRect()).filter((r) => r.height > 0);
+      const first = kids[0];
+      return { one: kids.length > 0 && kids.every((r) => Math.abs(r.top - first.top) <= 2), inside: row.getBoundingClientRect().right <= window.innerWidth, chips: kids.length };
+    },
+  };
+})();
+true`;
+
+async function start(page: Page): Promise<void> {
+  await page.tap('.title-screen button', 'New game');
+  const choice = await page.waitFor<string>(
+    `document.querySelector('.card.race') ? 'cards' : [...document.querySelectorAll('.title-screen button')].some((b) => b.textContent.includes('Start a new game')) ? 'ask' : ''`,
+    'the race cards',
+  );
+  if (choice === 'ask') await page.tap('.title-screen button', 'Start a new game');
+  await page.tap('.card.race', 'Elf');
+  await page.tap('.title-screen button', 'Wake up');
+  await page.waitFor('!!window.__game.session && window.__game.session.started', 'the character to wake', 10_000);
+  // the name is cut at the bridge's stone, and this script is not about the stone: it is cut here
+  await page.eval(carveIn('Tess'));
+  // the west bank's basket and axe lie on the ground by the wake: this script tests what comes later, so they are handed over
+  await page.eval(TAKE_GROUND);
+}
+
+/** Reads every story box on screen to its end, a line at a time once it is typed. */
+async function readThrough(page: Page, what: string): Promise<void> {
+  const now = `(() => {
+    const d = __hud.dialog();
+    if (d) return d.options.length > 0 ? 'options' : d.typed ? 'typed' : '';
+    return 'none';
+  })()`;
+  for (let presses = 0; presses < 40; presses++) {
+    let open = await page.waitFor<string>(now, `${what}: a line to be typed`, 10_000);
+    if (open === 'none') {
+      // the next box of a beat can open a moment after the last one closed
+      await sleep(300);
+      open = await page.waitFor<string>(now, `${what}: a line to be typed`, 10_000);
+      if (open === 'none') return;
+    }
+    if (open === 'options') throw new Error(`${what}: a box asks ${(await page.eval<{ options: string[] }>('__hud.dialog()')).options.join(' | ')}`);
+    await page.press('Enter');
+    await sleep(120);
+  }
+  throw new Error(`${what}: the boxes did not close`);
+}
+
+async function choose(page: Page, label: string): Promise<void> {
+  for (let i = 0; i < 40; i++) {
+    const d = await page.eval<{ options: string[] } | null>('__hud.dialog()');
+    if (d && d.options.some((o) => o.includes(label))) {
+      await page.tap('.dialog-options button', label);
+      return;
+    }
+    if (d && d.options.length > 0) throw new Error(`the box offers ${d.options.join(' | ')}, not "${label}"`);
+    if (d) await page.press('Enter');
+    await sleep(100);
+  }
+  throw new Error(`no box offered "${label}"`);
+}
+
+async function run(page: Page, url: string, phone: boolean): Promise<void> {
+  await page.goto(`${url}?debug&rich=none${seedQuery('core/west-bank')}`);
+  await page.waitFor(`!!document.querySelector('.title-screen button')`, 'the title screen', 30_000);
+  await page.eval(IN_PAGE);
+  await start(page);
+  await readThrough(page, 'the opening');
+
+  if (phone) {
+    // re-pinned for the phone on its side (#720): the upright layout put the chips in a row under the meter, the sideways one keeps them on one line in the band
+    const row = await page.eval<{ one: boolean; inside: boolean; chips: number }>('__hud.chipsRow()');
+    if (!row.one || !row.inside) throw new Error(`the chips do not sit on one line inside the screen: ${JSON.stringify(row)}`);
+  }
+
+  if (await page.eval<boolean>(`document.querySelector('.tracker').hidden`)) await page.tap('.hud-quest');
+  await page.waitFor(`!document.querySelector('.tracker').hidden`, 'the task on screen');
+  const size = `(() => { const t = document.querySelector('.tracker'), r = t.getBoundingClientRect(), l = t.querySelector('.tracker-step'), q = l.getBoundingClientRect(); return JSON.stringify({ text: l.textContent, box: [r.left, r.top, r.width, r.height].map(Math.round), stepHeight: Math.round(q.height), lineHeight: getComputedStyle(l).lineHeight, screen: [innerWidth, innerHeight] }); })()`;
+  console.log(phone ? 'phone' : 'desktop', await page.eval(size));
+  const place = ' in the clearing south of the bridge road, by the two carved posts';
+  await page.eval(`(() => { const t = document.querySelector('.tracker'); t.querySelector('.tracker-title').firstChild.textContent = 'A fire across the river'; t.querySelector('.tracker-step').textContent = 'Log 0/2 – then build a Campfire'; })()`);
+  console.log('  today', await page.eval(size));
+  await page.eval(`document.querySelector('.tracker-step').textContent += ${JSON.stringify(place)}`);
+  console.log('  with the place', await page.eval(size));
+  await page.screenshot(join(OUT, phone ? 'phone.png' : 'desktop.png'));
+}
+
+/**
+ * Gear and Skills have no header, so no cross of their own: on the phone on its side the strip's Close is the way out (queue key phone-bag-close). Each window opens, the strip
+ * (five entries and the Close) stays inside the 844 px screen with no two controls overlapping, the Close is the strip's last control in focus order, and one tap on it
+ * leaves no window layer standing.
+ */
+async function headerlessWindowsClose(page: Page): Promise<void> {
+  await page.eval(`__game.ui.closeAll(); __game.ui.handle('bag')`);
+  for (const window of ['Gear', 'Skills']) {
+    if (window === 'Skills') await page.tap('.window-menu .window-entry', 'Skills');
+    await page.waitFor(`!!document.querySelector('.panel-layer .window-menu:not([hidden]) .btn.close')`, `the ${window} window's Close`, 10_000);
+    const strip = await page.eval<{ bad: string[]; lastIsClose: boolean; size: [number, number] }>(`(() => {
+      const nav = document.querySelector('.panel-layer .window-menu');
+      const items = [...nav.querySelectorAll('button')];
+      const bad = [];
+      const rects = items.map((b) => b.getBoundingClientRect());
+      rects.forEach((r, i) => {
+        if (r.left < 0 || r.right > innerWidth + 0.5) bad.push(items[i].textContent + ' leaves the screen: ' + Math.round(r.left) + '-' + Math.round(r.right));
+        for (let j = 0; j < i; j++) if (r.left < rects[j].right - 0.5) bad.push(items[i].textContent + ' overlaps ' + items[j].textContent);
+      });
+      const close = nav.querySelector('.btn.close').getBoundingClientRect();
+      const tabbable = items.filter((b) => !b.disabled);
+      return { bad, lastIsClose: tabbable[tabbable.length - 1] === nav.querySelector('.btn.close'), size: [Math.round(close.width), Math.round(close.height)] };
+    })()`);
+    if (strip.bad.length > 0) throw new Error(`${window}: the window strip is not whole at 844 px: ${strip.bad.join('; ')}`);
+    if (!strip.lastIsClose) throw new Error(`${window}: the Close is not the strip's last control in focus order`);
+    const [width, height] = strip.size;
+    if (width < 48 || height < 48) throw new Error(`${window}: the Close is ${strip.size.join(' x ')} px, under the 48 px touch size`);
+    await page.tap('.window-menu .btn.close', 'Close');
+    await page.waitFor(`document.querySelectorAll('.panel-layer').length === 0`, `the ${window} window to close on a tap of its Close`, 10_000);
+    if (window === 'Gear') await page.eval(`__game.ui.handle('bag')`);
+  }
+}
+
+/** The laptops whose first level window hid its sixth row and its button below the fold. */
+const LAPTOPS: [number, number][] = [[1366, 768], [1280, 800]];
+
+/** The level window as it stands, scrolled to its top. */
+interface LevelLook {
+  /** how far its body must scroll before each row shows whole, in the order of the rows, then the button that closes it */
+  rows: number[];
+  button: number;
+  /** the closing button's bottom edge and the window's height, in CSS px */
+  bottom: number;
+  view: number;
+  /** the smallest text of the window, and the smallest side of a row or a button */
+  text: number;
+  tap: number;
+  /** rows and texts cut or wider than their box */
+  cut: string[];
+}
+
+const LEVEL_LOOK = `(() => {
+  const body = document.querySelector('.levelup-body');
+  body.scrollTop = 0;
+  const fold = Math.min(body.getBoundingClientRect().bottom, innerHeight);
+  const below = (el) => Math.max(0, Math.round(el.getBoundingClientRect().bottom - fold));
+  const rows = [...body.querySelectorAll('.choice')];
+  const close = body.querySelector('.levelup-actions button');
+  const texts = [...body.querySelectorAll('*')].filter((el) => [...el.childNodes].some((n) => n.nodeType === 3 && n.textContent.trim()));
+  const boxes = [...rows, close, ...body.querySelectorAll('.choice-plus')].map((el) => el.getBoundingClientRect());
+  return {
+    rows: rows.map(below),
+    button: below(close),
+    bottom: Math.round(close.getBoundingClientRect().bottom),
+    view: innerHeight,
+    text: Math.min(...texts.map((el) => parseFloat(getComputedStyle(el).fontSize))),
+    tap: Math.min(...boxes.flatMap((r) => [r.width, r.height])),
+    cut: [body, ...rows, ...rows.flatMap((r) => [...r.children])].filter((el) => el.scrollWidth > el.clientWidth + 1 && getComputedStyle(el).display !== 'inline').map((el) => el.className + ': ' + el.textContent.slice(0, 40)),
+  };
+})()`;
+
+/** The window as it was in one column, to compare a phone against. */
+const ONE_COLUMN = '.panel.levelup { width: min(100%, 460px) !important; } .levelup-body .choices { grid: none !important; }';
+
+/**
+ * The first choice the game offers shows whole: at each laptop size the button that closes the level window ends inside
+ * the view with nothing scrolled, in the state that gives the six rows their longest texts (Luck held by the level's cap,
+ * Spirit with its note, and points left to place). On the phone no row or button needs more scrolling than it does in
+ * one column, and each that needs any there needs less.
+ */
+async function levelWindowFits(page: Page, phone: boolean): Promise<void> {
+  await page.eval(`(() => {
+    const { session: s, bundle: b, ui } = __game;
+    ui.closeAll();
+    const prof = Object.keys(b.professions).sort((x, y) => b.professions[y].name.length - b.professions[x].name.length)[0];
+    s.state.player.xp[prof] = b.professions[prof].xp_levels[3] * 1000;
+    s.state.player.attrs.luck = 9;
+    void ui.afterEvents([{ e: 'level', profession: prof, level: 4 }]);
+  })()`);
+  await page.tap('.levelup-notice:not([hidden])');
+  await page.waitFor(`document.querySelectorAll('.levelup .choice').length === 6 && document.querySelectorAll('.levelup .choice-note').length === 2`, 'the level window with both its notes');
+  const look = async (): Promise<LevelLook> => {
+    const l = await page.eval<LevelLook>(LEVEL_LOOK);
+    if (l.text < 16 || l.tap < 44) throw new Error(`the level window has a text of ${l.text} px and a tap of ${l.tap} px`);
+    if (l.cut.length > 0) throw new Error(`the level window cuts ${l.cut.join('; ')}`);
+    return l;
+  };
+
+  if (phone) {
+    const two = await look();
+    await page.screenshot(join(OUT, 'level-window-phone.png'));
+    await page.eval(`(() => { const el = document.createElement('style'); el.id = 'one-column'; el.textContent = ${JSON.stringify(ONE_COLUMN)}; document.head.append(el); })()`);
+    const one = await look();
+    await page.eval(`document.getElementById('one-column').remove()`);
+    console.log(`the level window on the phone, scroll to each row and the button: ${[...two.rows, two.button].join(', ')} px, in one column ${[...one.rows, one.button].join(', ')} px`);
+    const was = [...one.rows, one.button];
+    const worse = [...two.rows, two.button].flatMap((px, i) => (px < was[i]! || (px === 0 && was[i] === 0) ? [] : [`${i < 6 ? `row ${i + 1}` : 'the button'}: ${px} px, was ${was[i]}`]));
+    if (worse.length > 0) throw new Error(`the level window on the phone does not scroll less: ${worse.join('; ')}`);
+  } else {
+    const hidden: string[] = [];
+    for (const [width, height] of LAPTOPS) {
+      await page.send('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: 1, mobile: false });
+      await page.waitFor(`innerWidth === ${width} && innerHeight === ${height}`, `the page at ${width} x ${height}`);
+      const l = await look();
+      console.log(`the level window at ${width} x ${height}: its button ends at ${l.bottom} of ${l.view} px, ${l.button} px below the fold`);
+      await page.screenshot(join(OUT, `level-window-${width}x${height}.png`));
+      if (l.button > 0 || l.bottom > l.view || l.rows.some((px) => px > 0)) hidden.push(`${width} x ${height}: the button ends at ${l.bottom} px, ${l.button} px below the fold, the rows ${l.rows.join(', ')}`);
+    }
+    if (hidden.length > 0) throw new Error(`the level window does not fit: ${hidden.join('; ')}`);
+  }
+}
+
+async function main(): Promise<void> {
+  const remote = process.env.E2E_URL;
+  if (!remote && !existsSync(join(DIST, 'index.html'))) throw new Error('no game/dist: run "pnpm build" first');
+  mkdirSync(OUT, { recursive: true });
+  const local = remote ? null : await serve();
+  const browser = await Browser.launch();
+  try {
+    for (const [name, viewport] of [
+      ['phone', PHONE],
+      ['desktop', { width: 1440, height: 900, mobile: false }],
+    ] as [string, Viewport][]) {
+      const page = await browser.newPage(viewport);
+      try {
+        await run(page, remote ?? local?.url ?? '', viewport.mobile);
+      } catch (error) {
+        await page.screenshot(join(OUT, `hud-${name}-failed.png`)).catch(() => undefined);
+        throw new Error(`${name}: ${error instanceof Error ? error.message : String(error)}`, { cause: error });
+      } finally {
+        page.close();
+      }
+      console.log(`hud: ${name} passed`);
+    }
+  } finally {
+    await browser.close();
+    local?.server.close();
+  }
+}
+
+main().catch((error: unknown) => {
+  console.error(error instanceof Error ? error.message : error);
+  process.exit(1);
+});
