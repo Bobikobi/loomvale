@@ -576,7 +576,9 @@ describe('sign-in by an email link (NEXT 18 e)', () => {
 
   test('the request refuses a body with anything but the address, and an address that is not one', async () => {
     const w = await ready();
-    for (const json of [{ email: 'player@example.com', name: 'Tess' }, { email: 'not-an-address' }, { email: 42 }, {}]) {
+    for (const json of [{ email: 'player@example.com', name: 'Tess' }, { email: 'not-an-address' }, { email: 42 }, {},
+      // a NUL is no text the database holds, and a name beside an address reaches that address past its inbox's count
+      { email: 'pla\u0000yer@example.com' }, { email: 'x<player@example.com>' }, { email: 'x,player@example.com' }]) {
       const response = await w.browser.request('/auth/email/start', { method: 'POST', json });
       expect(response.status, JSON.stringify(json)).toBe(400);
     }

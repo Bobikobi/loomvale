@@ -36,7 +36,8 @@ const BODY_LIMIT = 4 * 1024;
 const SIGNUP_BODY_LIMIT = 512 * 1024;
 /** the kernel's rule for a name (kernel/src/step.ts, checkName): the world shows the same name it played with */
 const NAME = /^[A-Za-z0-9 _-]{1,16}$/;
-const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+/** no space, no control character and none of the marks a mail header gives a meaning (RFC 5322 `specials`): `x<tess@site>` is a name beside an address */
+const EMAIL = /^[^\s@\p{Cc}<>()[\]\\,;:"]+@[^\s@\p{Cc}<>()[\]\\,;:"]+\.[^\s@\p{Cc}<>()[\]\\,;:"]+$/u;
 const COUNTRY = /^[A-Z]{2}$/;
 
 export interface SignInOptions {
