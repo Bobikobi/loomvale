@@ -299,6 +299,26 @@ export interface Occluder {
   m: Uint8Array;
 }
 
+/**
+ * The foot of an earth heap, one entry per scene px column as a lying log's: the column, the row under its lowest drawn px, the rows drawn in it. `open` are the picture's columns, first and last,
+ * that stay bare (a burrow's mouth). The box is the drawing's place in scene px.
+ */
+export function heapFeet(m: { w: number; h: number; d: ArrayLike<number> }, box: { x: number; y: number; w: number; h: number }, open: readonly [number, number], flip = false): [number, number, number][] {
+  const out: [number, number, number][] = [];
+  for (let x = Math.ceil(box.x - 0.5); x + 0.5 < box.x + box.w; x++) {
+    let u = Math.floor(((x + 0.5 - box.x) / box.w) * m.w);
+    if (flip) u = m.w - 1 - u;
+    if (u >= open[0] && u <= open[1]) continue;
+    let low = m.h - 1;
+    while (low >= 0 && !m.d[low * m.w + u]) low--;
+    if (low < 0) continue;
+    let top = 0;
+    while (!m.d[top * m.w + u]) top++;
+    out.push([x, Math.round(box.y + ((low + 1) / m.h) * box.h), Math.round(((low + 1 - top) / m.h) * box.h)]);
+  }
+  return out;
+}
+
 /** The silhouette above the foot band from a per-px test `solid(i, j)` over a w x h grid at (x, y), or null when nothing is solid. The band is the bottom FOOT_BAND of the rows the silhouette spans, rounded down, or what `band(first and last column of the lowest row, that row, rows spanned)` says (and then only in the columns `bandCol(column, its bottom row)` allows); with `lower` it is, per column, that many rows up from the column's own bottom. */
 export function occluderOf(x: number, y: number, w: number, h: number, solid: (i: number, j: number) => boolean, lower?: (i: number, bottom: number, span: number) => number, band?: (left: number, right: number, bottom: number, span: number) => number, bandCol?: (column: number, bottom: number) => boolean): Occluder | null {
   const m = new Uint8Array(w * h);

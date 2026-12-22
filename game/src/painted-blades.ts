@@ -35,6 +35,7 @@ import {
   keepOut,
   lean,
   meets,
+  heapFeet,
   occluderOf,
   pieceRgba,
   anySet,
@@ -150,6 +151,8 @@ interface Blade {
 /** What lies on the grass rather than stands in it: the grass reaches up its lower edge by its own height (short 9, tall 16 art px), up to LYING_SHARE of the column's rows (the owner's one rule, 05.12; see occluderOf's `lower`). */
 const LYING = /props\/log_(fallen|mossy)$/;
 const LYING_SHARE = 0.45;
+/** An earth heap in the grass: its flat foot gets a log's seat and a log's short threads, but for the picture's columns that stay open (the den's mouth and the stones before it). */
+const HEAPS = new Map<string, readonly [number, number]>([['core/base-kit:props/wolf_den', [13, 51]]]);
 /** the blades stood along a lying thing's lower edge: a foot every LOG_STEP art px of its length, a hair of depth over the thing */
 const LOG_STEP = 9;
 /** a lying thing thinner than this (rows in a column, art px) gets no blades: the tuft would bury it */
@@ -756,6 +759,15 @@ export class PaintedBlades {
         this.stand_log(a);
         const e = this.edgeOf.get(a);
         if (e) this.logFeet.set(a, e.feet);
+      }
+      const open = HEAPS.get(familyOf(app.bundle, key));
+      if (open && !this.logFeet.has(a)) {
+        const m = this.maskOf(a.frame);
+        if (!m) continue;
+        if (!this.seats.has(a)) this.seat(a);
+        // once for the heap: the threads tell a new foot from an old one by its numbers
+        const box = { x: (b.x - this.x) * this.art, y: (b.y - this.y) * this.art, w: b.width * this.art, h: b.height * this.art };
+        this.logFeet.set(a, heapFeet(m, box, open, a.flipX));
       }
     }
     for (const [a, im] of this.seats) {
