@@ -1,5 +1,5 @@
 {
-  "note": "Track #1658: what stays of a wolf by day, drawn for the painted land: the mouth of its den and one paw print. No print or burrow exists in the kit or the drafts (searched 22.12.2026). 1 sheet px = 1 art px; both lie flat on the ground, so neither has an outline ring or a ground mat. pnpm kit:gen tools/kit-gen/wolf-marks.json --drawer codex",
+  "note": "Track #1658: the bank wolf's den, drawn for the painted land. No burrow exists in the kit or the drafts (searched 22.12.2026). 1 sheet px = 1 art px. pnpm kit:gen tools/kit-gen/wolf-den.json --drawer codex. The kit's picture is the second draw, its bark ramp then moved step for step onto the wood ramp (the manager, 22.12.2026: the valley's own earth), which is why the manifest line names bark.",
   "entries": [
     {
       "name": "wolf_den",
