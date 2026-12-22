@@ -1,5 +1,5 @@
 /**
- * One hand on a painted land (the owner, 22.12: "something is still not polished in how the objects are cut and pasted"). A kit piece is another hand's work beside the painting: every one that is
+ * One hand on a painted land. A kit piece is another hand's work beside the painting: every one that is
  * placed on the valley is either drawn from the painting itself (`game/painted/valley-v1.cuts.json`, or cut into the kit from it), or was judged by eye at 1:1 beside its painted twin and named here.
  * What was found foreign, or was never judged, waits in `WAITING`. That list only shrinks: a piece whose painted drawing lands takes its name off, and a new piece may not join it.
  */
