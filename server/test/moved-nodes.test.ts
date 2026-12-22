@@ -199,13 +199,13 @@ describe('a find the map moved', () => {
   });
 });
 
-describe('the west bank\'s figs and the oak before the marked stone', () => {
+describe('the west bank\'s figs and its two oaks', () => {
   const FIGS = ['ceosisrael/glade-figs#0', 'ceosisrael/glade-figs#1', 'ceosisrael/glade-figs#2'];
-  const OAK = 'core/oak-trees#4';
+  const OAKS = ['core/oak-trees#4', 'core/oak-trees#2'];
 
   test('a save that picked and felled them on their old tiles keeps what they gave and what is left of them, and its opening is kept', async () => {
     const before = structuredClone(now);
-    for (const id of [...FIGS, OAK]) {
+    for (const id of [...FIGS, ...OAKS]) {
       const was = now.map.moved_nodes!.find((m) => m.id === id)!;
       before.instances[id] = { ...before.instances[id]!, x: was.x, y: was.y };
     }
@@ -213,9 +213,9 @@ describe('the west bank\'s figs and the oak before the marked stone', () => {
     before.tag = `${now.tag}+before`;
     const phone = new LocalPhone(before, SEED);
     await phone.act({ t: 'start', starter: STARTS[0].starter, name: 'Tess' }, 0);
-    for (const id of [...FIGS, OAK]) await phone.gather(id);
+    for (const id of [...FIGS, ...OAKS]) await phone.gather(id);
     const carried = adaptState(now, phone.state)!;
-    for (const id of [...FIGS, OAK]) {
+    for (const id of [...FIGS, ...OAKS]) {
       expect(phone.state.nodes[id], id).toBeDefined();
       expect(carried.nodes[id], id).toEqual(phone.state.nodes[id]);
     }
@@ -224,5 +224,13 @@ describe('the west bank\'s figs and the oak before the marked stone', () => {
     const taken = takeOpening(now, { ...phone.upload(), state: serialize(carried) }, SEED, 0);
     expect(taken.kept, taken.kept ? '' : taken.problem).toBe(true);
     expect(taken.record.state.player.bag).toEqual(phone.state.player.bag);
+  });
+
+  test('a new game walks to each where it stands now and works it', async () => {
+    const phone = new LocalPhone(now, SEED);
+    await phone.act({ t: 'start', starter: STARTS[0].starter, name: 'Tess' }, 0);
+    for (const id of [...FIGS, ...OAKS]) await phone.gather(id);
+    expect(phone.state.player.bag['ceosisrael/fig']).toBe(6);
+    expect(phone.state.player.bag['core/log']).toBeGreaterThan(0);
   });
 });
