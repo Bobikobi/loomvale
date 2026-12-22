@@ -202,6 +202,15 @@ function pushRun(job: Job, branch: string): string {
   return commit;
 }
 
+/** How full GitHub is now, so a lane can choose between waiting there and a smaller job. The number informs: without it the job goes all the same. */
+export function queueLine(count: (status: 'queued' | 'in_progress') => number): string {
+  try {
+    return `GitHub now: ${count('queued')} runs wait for a machine, ${count('in_progress')} run`;
+  } catch {
+    return 'GitHub now: the queue could not be read';
+  }
+}
+
 async function send(ask: Extract<Ask, { do: 'send' }>, repo: string): Promise<Run> {
   const current = git(['branch', '--show-current']);
   const ref = ask.ref ?? current;
@@ -217,6 +226,7 @@ async function send(ask: Extract<Ask, { do: 'send' }>, repo: string): Promise<Ru
     if (missing.length > 0) throw new Refused(`not in ${ref} at ${sha.slice(0, 8)}: ${missing.join(', ')}`);
   }
 
+  console.log(queueLine((status) => api<{ total_count: number }>(`repos/${repo}/actions/runs?status=${status}&per_page=1`).total_count));
   const runs = await again(3, 5000, () => api<{ workflow_runs: Run[] }>(`repos/${repo}/actions/runs?event=push&per_page=100`));
   const id = jobId(ref, new Date(), randomBytes(2).toString('hex'));
   const branch = `run/${freeSlot(runs.workflow_runs)}/${id}`;
