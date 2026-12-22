@@ -12,7 +12,9 @@ const src = readFileSync(join(__dirname, '..', 'src', 'painted.ts'), 'utf8');
 
 describe('a bitmap that feeds a texture is decoded flipped', () => {
   test('the stream decodes a unit both ways, never to one plain bitmap', () => {
-    expect(src).toMatch(/decode: \(b\) => this\.decodeBoth\(b\),/);
+    expect(src).toMatch(/decode: \(b, layer\) => decodeLayer\(b, layer, \(src, x, y, w, h, o\) => createImageBitmap\(src, x, y, w, h, o\)\),/);
+    // decodeLayer (painted-stream.ts) gives the flipped picture first and the plain one second, both cut to the layer's index size
+    expect(readFileSync(join(__dirname, '..', 'src', 'painted-stream.ts'), 'utf8')).toMatch(/Promise\.all\(\[make\(b, 0, 0, l\.w, l\.h, \{ imageOrientation: 'flipY' \}\), make\(b, 0, 0, l\.w, l\.h\)\]\);/);
     expect(src).not.toMatch(/decode: \(b\) => createImageBitmap\(b\)/);
   });
 
