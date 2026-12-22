@@ -63,6 +63,22 @@ Ask each of them of every line a player reads. A line fails the first question i
    the hundredth player: if the first takes a dead returner's axe, what does the next one find,
    and where did the axe go? A trace that one player keeps cannot also wait for the next.
 
+## Before the verdict: what was there to judge
+
+List each input as FOUND (with its path) or ABSENT, before judging:
+
+- the full text of every line the change touches, not a summary of it
+- `docs/design/STORY.md`, and the `DECISIONS.md` entries on the character, the place or the race
+- the giver's file, and the quests that come before and beside it (`pnpm quests`)
+
+If one is ABSENT and you cannot get it, the verdict is the line below, never `clear`: a line whose
+neighbours you have not read may contradict them. Findings you did make still go in the report. CI lets
+the line through with a warning; the text waits until the input is there and the review has run.
+
+```text
+Story review: NOT ASSESSED: <what is missing>
+```
+
 ## Report
 
 One row per finding, worst first:
@@ -76,7 +92,7 @@ Who decides: the agent (wording inside a decided fact) | the manager | the owner
 ```
 
 Then the verdict in one line, the line the pull request carries:
-`Story review: <clear | n findings, all fixed | n open, sent to the manager>`.
+`Story review: <clear | n findings, all fixed | n open, sent to the manager | NOT ASSESSED: what is missing>`.
 
 ## Route, then fix
 
