@@ -81,6 +81,11 @@ describe('changed-test routing', () => {
     expect(runs[0]!.args).toEqual(['exec', 'vitest', 'run', 'kernel/test/docs.test.ts', 'tools/test/docs.test.ts', '--maxWorkers=1']);
   });
 
+  it('runs the tests that name DECISIONS.md for a new entry in decisions/', () => {
+    const runs = routeChangedTests(['decisions/2026-12-22-a.md'], 'handover', readDocTests);
+    expect(runs[0]!.args).toEqual(['exec', 'vitest', 'run', 'kernel/test/docs.test.ts', 'tools/test/docs.test.ts', '--maxWorkers=1']);
+  });
+
   it('selects tests that scan a containing docs folder', () => {
     const runs = routeChangedTests(['docs/legal/sub/terms.md'], 'handover', () => new Map([
       ['tools/test/readdir.test.ts', "readdirSync(join(ROOT, 'docs', 'legal'));"],

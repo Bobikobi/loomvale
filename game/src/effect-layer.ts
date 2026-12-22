@@ -106,8 +106,8 @@ export class EffectLayer {
   }
 
   /** The effect an event started, laid by its own spot on its tile. */
-  playSpawn(spawn: Spawn, now: number, depth = this.depth): Phaser.GameObjects.Sprite | undefined {
-    const [lx, ly] = LAY[spawn.id];
+  playSpawn(spawn: Spawn, now: number, depth = this.depth, lay = LAY): Phaser.GameObjects.Sprite | undefined {
+    const [lx, ly] = lay[spawn.id];
     return this.play(spawn.id, (spawn.tile[0] + lx) * this.tile, (spawn.tile[1] + ly) * this.tile, now, depth);
   }
 
@@ -177,9 +177,9 @@ export class EffectLayer {
   }
 
   /** The soft light on a thing just made or a body that rose: it rises, holds and fades within `SUCCESS_LIGHT_MS`, then is gone. */
-  light(x: number, y: number, scale = 2): Phaser.GameObjects.Image | undefined {
-    if (!this.scene.textures.exists('fx-glow')) return undefined;
-    const img = this.scene.add.image(x, y, 'fx-glow').setBlendMode(Phaser.BlendModes.ADD).setDepth(this.depth).setAlpha(0).setScale(scale);
+  light(x: number, y: number, scale = 2, key = 'fx-glow'): Phaser.GameObjects.Image | undefined {
+    if (!this.scene.textures.exists(key)) return undefined;
+    const img = this.scene.add.image(x, y, key).setBlendMode(Phaser.BlendModes.ADD).setDepth(this.depth).setAlpha(0).setScale(scale);
     this.scene.tweens.chain({
       targets: img,
       tweens: [

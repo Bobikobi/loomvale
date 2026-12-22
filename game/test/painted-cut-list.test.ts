@@ -42,7 +42,10 @@ const CUT: Record<string, Fate> = {
   // drawn at the screen's or the rich pixel size, and kept by hand
   'fx-hurt-edge': kept('scenes/world.ts', 'the wound at the screen edge, a gradient at the screen resolution'),
   'fx-pvfx-campfire': kept('effect-layer.ts', 'a tended fire\'s flame loop, rich pixels (`make`)'),
-  'fx-pvfx-landing-dust': kept('scenes/world.ts', 'the wolf\'s landing keeps its dust; a landing of the player does not (open, with the two hits below)'),
+  'fx-pvfx-hit-spark': kept('scenes/world.ts', 'a landed hit, rich pixels'),
+  'fx-pvfx-crit-hit': kept('scenes/world.ts', 'a critical hit and a bite, rich pixels'),
+  'fx-glow': open('the stepped light of a new level, a finished quest and a safe place; a thing just made has its own smooth light (made-light.ts), and the lantern and lamps have the pool'),
+  'fx-pvfx-landing-dust': kept('scenes/world.ts', 'the dust of a landing, the wolf\'s and the player\'s, rich pixels'),
   'fx-ring-*-through*-*x*': kept('target-ring.ts', 'the target ring\'s line over plants'),
   'fx-ring-*-*-*': kept('target-ring.ts', 'the target ring'),
   // shown again each frame
@@ -94,9 +97,6 @@ const CUT: Record<string, Fate> = {
   'fx-drift': hidden('a trial behind `?drift=sheet`'),
   'fx-frame': hidden('the classic dark frame; hold-levers.ts records that it reads zero on a painted land'),
   // hidden, and no ruling says so
-  'fx-pvfx-hit-spark': open('a landed hit, drawn at rich pixels'),
-  'fx-pvfx-crit-hit': open('a critical hit and a bite, drawn at rich pixels'),
-  'fx-glow': open('the soft light on a thing just made (`EffectLayer.light`), a smooth light; the lantern and lamps have the pool'),
   // 16 px drawings, not particles: they would show as squares, but the ruling on the air does not name them and nothing stands in their place
   'fx-bird-0': open('the birds that lift from a find (the cue `birds_lift`)'),
   'fx-bird-1': open('the birds that lift from a find (the cue `birds_lift`)'),
@@ -147,7 +147,7 @@ describe('every effect the painted page hides is answered for', () => {
 
   test('a key listed as kept is kept by the file it names', () => {
     for (const [key, fate] of Object.entries(CUT)) {
-      if (fate.how === 'kept') expect(readFileSync(join(SRC, fate.by), 'utf8'), key).toMatch(/keptInPainted\.add\(/);
+      if (fate.how === 'kept') expect(readFileSync(join(SRC, fate.by), 'utf8'), key).toMatch(/keptInPainted\.add\(|litInPainted\(|glowsInPainted\(/);
     }
   });
 

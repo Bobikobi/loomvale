@@ -165,7 +165,7 @@ test('a footfall entering water starts a water contact', async () => {
   const { sound, context } = await page();
   sound.unlock();
   const makeBuffer = vi.spyOn(context, 'createBuffer');
-  const ground = { map: { ground: ['.w'], legend: { '.': { tag: 'meadow' }, w: { tag: 'water' } } }, restores: {} } as StepGround;
+  const ground = { map: { ground: ['.w'], legend: { '.': { tag: 'meadow' }, w: { tag: 'water' } } }, restores: {} } as unknown as StepGround;
   sound.footsteps(ground, [], { x: 58, y: 32, walked: 26 }, { x: 72, y: 32, walked: 40 }, 64, false, { id: 'player', race: 'core/human' });
   expect(makeBuffer).toHaveBeenCalledExactlyOnceWith(1, Math.ceil(stepSeconds('water') * context.sampleRate), context.sampleRate);
 });
