@@ -312,6 +312,23 @@ describe('the old walk (?walk=old)', () => {
     expect(c.ask()).toEqual({ dir: [0, 0], share: 0, gait: 'walk' });
   });
 
+  test('a slider in focus keeps the arrows and gives the game every other key', () => {
+    const on = new Map<string, (e: unknown) => void>();
+    vi.stubGlobal('window', { addEventListener: (type: string, fn: (e: unknown) => void) => on.set(type, fn) });
+    vi.stubGlobal('document', { activeElement: null, querySelector: () => null, querySelectorAll: () => [] });
+    const c = new Controls('standard');
+    const pressed: string[] = [];
+    c.onButton((button) => void pressed.push(button));
+    const press = (code: string, type: string) =>
+      on.get('keydown')!({ code, target: { tagName: 'INPUT', type }, ctrlKey: false, metaKey: false, altKey: false, repeat: false, preventDefault: () => undefined });
+    press('ArrowRight', 'range');
+    expect(c.ask().dir).toEqual([0, 0]);
+    press('Escape', 'range');
+    expect(pressed).toEqual(['b']);
+    press('Escape', 'text');
+    expect(pressed).toEqual(['b']);
+  });
+
   test('T toggles slow keyboard walking, with Shift and sneak taking priority', () => {
     const on = new Map<string, (e: unknown) => void>();
     vi.stubGlobal('window', { addEventListener: (type: string, fn: (e: unknown) => void) => on.set(type, fn) });
