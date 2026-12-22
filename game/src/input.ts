@@ -59,10 +59,10 @@ export const KEY_BUTTON: Record<string, Button> = {
   KeyC: 'jump',
 };
 
-/** The dialogue, menu or title screen that has the player's attention. */
+/** The dialogue, menu or title screen that has the player's attention, or the crossing's card while only the sea lies under it. */
 function topWindow(): Element | null {
   const layers = document.querySelectorAll('#ui > .layer');
-  return layers[layers.length - 1] ?? document.querySelector('#ui > .title-screen');
+  return layers[layers.length - 1] ?? document.querySelector('#ui > .title-screen') ?? document.querySelector('#ui > .sea-card');
 }
 
 /** Whether the key is this control's own: the browser clicks a button or a summary on Enter and Space, a link on Enter. */

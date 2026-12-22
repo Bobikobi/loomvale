@@ -1,5 +1,5 @@
 /** Keys where two parts meet: a window's own controls, a key held down across a window or across the page losing focus. */
-import type { Bundle } from '@game/kernel';
+import { type Bundle, seaWindow } from '@game/kernel';
 import { afterEach, beforeAll, beforeEach, expect, it, vi } from 'vitest';
 import { loadBundle } from '../../tools/test/helpers/world';
 import { app } from '../src/app';
@@ -39,4 +39,18 @@ it('Enter follows a link in a window, and Enter or Space opens a summary in it',
   page.key('Enter');
   page.key('Space');
   expect(summary.clicked).toHaveBeenCalledTimes(2);
+});
+
+it('Enter on an answer of the crossing card gives the answer, and does not sail on instead', async () => {
+  const { ui, session } = openGame(bundle);
+  const passage = bundle.passages['core/bay-crossing']!;
+  const event = passage.events.findIndex((e) => e.id === 'core/drifting-crate');
+  session.state.player.aboard = { passage: 'core/bay-crossing', segment: seaWindow(passage, passage.events[event]!).first, event, answers: 0, answeredAt: -1, outcome: 'open' };
+  ui.renderHud();
+  await vi.advanceTimersByTimeAsync(0); // the title is closed
+  const acted = vi.spyOn(session, 'act');
+  page.root.querySelector('.sea-answer')!.focus();
+  page.key('Enter');
+  await vi.advanceTimersByTimeAsync(0);
+  expect(acted.mock.calls.map(([a]) => a.t)).toEqual(['answer']);
 });
