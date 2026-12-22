@@ -174,7 +174,8 @@ async function shadeOf(job: Job): Promise<void> {
       d[q + 2] = d[q + 2]! * k;
     }
   }
-  const bitmap = await createImageBitmap(image, { imageOrientation: 'flipY' });
+  // as wide as the unit: the land's last column is narrower than its files, and the texture it is laid on may have the padding cut off
+  const bitmap = await createImageBitmap(image, 0, 0, Math.min(ask.w, image.width), Math.min(ask.h, image.height), { imageOrientation: 'flipY' });
   answer({ unit: ask.unit, chunks: [], done: true, bitmap, ms: job.ms + performance.now() - from });
 }
 
