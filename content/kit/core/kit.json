@@ -7239,11 +7239,36 @@
         "w": 88,
         "h": 80,
         "density": 4,
-        "ramps": ["wood", "linen", "bark"], "source": { "spec": "tools/kit-gen/rooms.json", "manifest": "tools/kit-gen/rooms.manifest.jsonl:3" },
+        "ramps": [
+          "wood",
+          "linen",
+          "bark"
+        ],
+        "source": {
+          "spec": "tools/kit-gen/rooms.json",
+          "manifest": "tools/kit-gen/rooms.manifest.jsonl:3"
+        },
         "frames": 2,
-        "scale": 1.1
+        "scale": 1.19
       },
-      "props/jar_shelf": {"file": "props/jar_shelf.png", "w": 76, "h": 72, "density": 4, "ramps": ["wood", "bark", "plum", "green", "linen"], "scale": 1.51, "source": {"spec": "tools/kit-gen/rooms.json", "manifest": "tools/kit-gen/rooms.manifest.jsonl:7"}},
+      "props/jar_shelf": {
+        "file": "props/jar_shelf.png",
+        "w": 76,
+        "h": 72,
+        "density": 4,
+        "ramps": [
+          "wood",
+          "bark",
+          "plum",
+          "green",
+          "linen"
+        ],
+        "scale": 1.04,
+        "source": {
+          "spec": "tools/kit-gen/rooms.json",
+          "manifest": "tools/kit-gen/rooms.manifest.jsonl:7"
+        }
+      },
       "props/maru_desk": {
         "file": "props/maru_desk.png",
         "w": 128,
@@ -7298,13 +7323,35 @@
         ],
         "scale": 0.51
       },
-      "props/shop_cat": {"file": "props/shop_cat.png", "w": 48, "h": 42, "density": 4, "ramps": ["fire", "rust"], "scale": 0.45, "source": {"spec": "tools/kit-gen/rooms.json", "manifest": "tools/kit-gen/rooms.manifest.jsonl:8"}},
+      "props/shop_cat": {
+        "file": "props/shop_cat.png",
+        "w": 48,
+        "h": 42,
+        "density": 4,
+        "ramps": [
+          "fire",
+          "rust"
+        ],
+        "scale": 0.58,
+        "source": {
+          "spec": "tools/kit-gen/rooms.json",
+          "manifest": "tools/kit-gen/rooms.manifest.jsonl:8"
+        }
+      },
       "props/runner": {
         "file": "props/runner.png",
         "w": 96,
         "h": 256,
         "density": 4,
-        "ramps": ["red", "stone", "linen"], "source": { "spec": "tools/kit-gen/rooms.json", "manifest": "tools/kit-gen/rooms.manifest.jsonl:4" },
+        "ramps": [
+          "red",
+          "stone",
+          "linen"
+        ],
+        "source": {
+          "spec": "tools/kit-gen/rooms.json",
+          "manifest": "tools/kit-gen/rooms.manifest.jsonl:4"
+        },
         "scale": 3.82
       },
       "props/door_mat": {
@@ -7312,16 +7359,32 @@
         "w": 64,
         "h": 32,
         "density": 4,
-        "ramps": ["red", "linen"], "source": { "spec": "tools/kit-gen/rooms.json", "manifest": "tools/kit-gen/rooms.manifest.jsonl:5" },
-        "scale": 0.39
+        "ramps": [
+          "red",
+          "linen"
+        ],
+        "source": {
+          "spec": "tools/kit-gen/rooms.json",
+          "manifest": "tools/kit-gen/rooms.manifest.jsonl:5"
+        },
+        "scale": 0.48
       },
       "props/pear_barrel": {
         "file": "props/pear_barrel.png",
         "w": 56,
         "h": 68,
         "density": 4,
-        "ramps": ["wood", "bark", "stone", "linen"], "source": { "spec": "tools/kit-gen/rooms.json", "manifest": "tools/kit-gen/rooms.manifest.jsonl:6" },
-        "scale": 0.97
+        "ramps": [
+          "wood",
+          "bark",
+          "stone",
+          "linen"
+        ],
+        "source": {
+          "spec": "tools/kit-gen/rooms.json",
+          "manifest": "tools/kit-gen/rooms.manifest.jsonl:6"
+        },
+        "scale": 1
       },
       "props/mushroom_crate": {
         "file": "props/mushroom_crate.png",
@@ -7381,7 +7444,7 @@
           "spec": "tools/kit-gen/rooms.json",
           "manifest": "tools/kit-gen/rooms.manifest.jsonl:1"
         },
-        "scale": 2.82
+        "scale": 2.87
       },
       "props/room_wall_right": {
         "file": "props/room_wall_right.png",
@@ -7397,7 +7460,7 @@
           "spec": "tools/kit-gen/rooms.json",
           "manifest": "tools/kit-gen/rooms.manifest.jsonl:2"
         },
-        "scale": 2.82
+        "scale": 2.87
       },
       "tiles/worn_n": {
         "file": "tiles/worn_n.png",
