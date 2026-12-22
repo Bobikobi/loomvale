@@ -1,10 +1,11 @@
-"""The rooms' four draws of 22.12 brought to their pieces' sizes. Args: a folder with gen/raw/<name>-*.png, then names (none: all).
+"""The rooms' draws of 22.12 brought to their pieces' sizes. Args: a folder with gen/raw/<name>-*.png, then names (none: all).
 The object is cut from the magenta, area-reduced to the art grid, its cloth and sky set to their own ramps by lightness, and
 written at 8 px a cell to fit/<name>.png; importSprite (dither off, ink edge on) takes it from there. window-night.py adds the night."""
 from PIL import Image
 import numpy as np,glob,sys,os
 S=sys.argv.pop(1).rstrip('/')+'/';os.makedirs(S+'fit',exist_ok=True)
-P={'shop_window':(88,80,False),'runner':(96,256,False),'door_mat':(64,32,False),'pear_barrel':(56,68,True)}
+P={'shop_window':(88,80,False),'runner':(96,256,False),'door_mat':(64,32,False),'pear_barrel':(56,68,True),
+   'counter':(320,80,False),'hearth':(256,192,False),'mushroom_crate':(72,64,True),'flour_sack':(52,60,True),'potted_herb':(48,52,True),'scale':(44,40,True)}
 RED=['#5e1c28','#a8302f'];BLUE=['#1e2230','#333b4c','#4a5668'];SKY=['#7cc4ec','#c4ecf8']
 hx=lambda c:np.array([int(c[i:i+2],16) for i in(1,3,5)],float)
 def swap(px,mask,steps,cuts):
