@@ -644,10 +644,10 @@
           "bark"
         ],
         "source": {
-          "spec": "tools/kit-gen/small-props-r4.json",
-          "manifest": "tools/kit-gen/small-props.manifest.jsonl:24"
+          "spec": "tools/kit-gen/angle-ref.json",
+          "manifest": "tools/kit-gen/angle-ref.manifest.jsonl:2"
         },
-        "scale": 0.28
+        "scale": 0.42
       },
       "props/canopy_1": {
         "file": "props/canopy_1.png",

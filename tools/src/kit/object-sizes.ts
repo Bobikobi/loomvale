@@ -76,7 +76,7 @@ export const OBJECT_SIZES: Readonly<Record<string, ObjectSize>> = {
   // what is dug or burnt
   // a fire ring lies flat: measured by its width, which is the painting's own ring (51 art px, 1.8 m), so the built fire covers the painted one (the manager, 19.12 23:05)
   'props/campfire_lit': { m: 0.9, art: 25, flat: { m: 1.8, art: 51 }, source: 'a ring of stones 1.8 m across with its wood and flame, as wide as the painted ring' },
-  'props/campfire_unlit': { m: 0.7, art: 19, flat: { m: 1.8, art: 51 }, source: 'the same ring with no flame: as wide as the burning one' },
+  'props/campfire_unlit': { m: 0.7, art: 28, flat: { m: 1.8, art: 51 }, source: 'the same ring with no flame: as wide as the burning one' },
   'props/dig_spot': { m: 0.3, art: 11, source: 'a low mound of turned earth' },
   'props/hazard_pit': { m: 0.8, art: 23, flat: { m: 1.4, art: 45 }, source: 'a pit a person falls into, its mouth 1.4 m across' },
   // plants
