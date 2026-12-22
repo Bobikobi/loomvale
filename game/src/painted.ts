@@ -1680,7 +1680,7 @@ export class PaintedMount {
       this.woods.shadePlate(scene.objects, x, y);
     }
     if (mistOver(scene.id, this.hold)) {
-      this.mist = new PaintedMist(w, { width: scene.width, height: scene.height, time: () => this.fogTime, walker: () => [w.body.x - this.x0 * 64, w.body.y - this.y0 * 64], lit: () => !this.tiles || (this.settled() && !!(this.stream?.standingLit() || this.stream?.nearLit())), coming: () => this.alphaQueue.length > 0 || !!this.alphaJob, hold: this.hold }, scene.objects);
+      this.mist = new PaintedMist(w, { width: scene.width, height: scene.height, time: () => this.fogTime, walker: () => [w.body.x - this.x0 * 64, w.body.y - this.y0 * 64], lit: () => !this.tiles || (this.settled() && !!(this.stream?.standingLit() || this.stream?.nearLit())), coming: () => (this.alphaUnit ? [this.alphaUnit, ...this.alphaQueue] : this.alphaQueue).map((u) => u.reach ?? u), hold: this.hold }, scene.objects);
       this.layMist(this.mist);
       this.woods?.boxes().forEach((b, k) => this.mist!.tree(`woods:${k}`, b, b.a));
     }
@@ -4008,6 +4008,7 @@ export class PaintedMount {
    */
   /** the alpha read of the unit being read: a generator that does one slice of it a frame (readUnitAlpha) */
   private alphaJob?: Generator<void, void, void>;
+  private alphaUnit?: StreamUnitMeta;
 
   private readUnitAlpha(): boolean {
     if (!this.settled()) return false;
@@ -4015,8 +4016,9 @@ export class PaintedMount {
       const unit = this.alphaQueue.shift();
       if (!unit) return false;
       this.alphaJob = this.alphaSlices(unit);
+      this.alphaUnit = unit;
     }
-    if (this.alphaJob.next().done) this.alphaJob = undefined;
+    if (this.alphaJob.next().done) this.alphaJob = this.alphaUnit = undefined;
     return true;
   }
 

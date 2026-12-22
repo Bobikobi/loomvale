@@ -33,9 +33,9 @@ export interface MistLand {
   time(): number;
   /** her tile's corner, scene px, y down */
   walker(): readonly [number, number];
-  /** whether the land where she stands is in and lit, so its pieces begin to come (piece), and whether some are still on their way */
+  /** whether the land where she stands is in and lit, so its pieces begin to come (piece), and the parts of the land whose pieces are still on their way, scene px */
   lit(): boolean;
-  coming(): boolean;
+  coming(): readonly { x: number; y: number; w: number; h: number }[];
   hold: ReadonlySet<string>;
 }
 
@@ -172,7 +172,9 @@ export class PaintedMist {
 
   /** Whether a tree in her view may still be without its height. */
   private waits(): boolean {
-    if (this.land.coming() || (this.making && this.far(this.making.k) < NEAR)) return true;
+    const [wx, wy] = this.land.walker();
+    if (this.land.coming().some((u) => Math.hypot(Math.max(u.x - wx, 0, wx - u.x - u.w), Math.max(u.y - wy, 0, wy - u.y - u.h)) < NEAR)) return true;
+    if (this.making && this.far(this.making.k) < NEAR) return true;
     for (const k of this.stale) if (this.far(k) < NEAR) return true;
     return false;
   }
