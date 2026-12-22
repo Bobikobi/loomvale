@@ -2380,7 +2380,7 @@ export class WorldScene extends Phaser.Scene {
     // x,y,len by position: a value that is not a whole number (or a len under 1) falls back to its own default and never shifts the others
     const given = (q.get('walkerat') ?? '').split(',').filter((v) => v !== '').map(Number);
     const pick = (i: number, fallback: number, min: number): number => (Number.isInteger(given[i]) && given[i]! >= min ? given[i]! : fallback);
-    const ax = pick(0, 12, 0), y = pick(1, 3, 0), len = pick(2, 6, 1);
+    const ax = pick(0, 13, 0), y = pick(1, 2, 0), len = pick(2, 1, 1);
     const img = kitSprite(this, (ax + 0.5) * T, (y + 1) * T, ref, 0).setOrigin(0.5, 1).setDepth((y + 1) * T);
     const north = q.get('walkerdir') === 'ns';
     const back = Object.keys(this.b.sprites).find((k) => k.endsWith(`chars/${who}_walk_back`));
@@ -2396,7 +2396,7 @@ export class WorldScene extends Phaser.Scene {
   private liveWalker(time: number): void {
     const w = this.walker;
     if (!w) return;
-    const at = walkerAt(w.pace, time - w.t0, w.len, w.north);
+    const at = walkerAt(w.pace, 0, w.len, w.north);
     w.img.setX((w.ax + at.x + 0.5) * T);
     if (w.north) w.img.setY((w.y + at.y + 1) * T).setDepth((w.y + at.y + 1) * T);
     if (at.frame !== w.shown.frame) w.img.setFrame(at.frame);
@@ -2441,8 +2441,8 @@ export class WorldScene extends Phaser.Scene {
       if (cut && fire?.id !== undefined) this.fireSide.push({ img, cut, fire: fire.id });
       // a breath so people read as alive: the chest lifts one art px for half a period (feel.ts), and not at all under reduced motion
       const drawn = (unitOf(npc.sprite)?.h ?? 24) * fitOf(npc.sprite);
-      if (own) this.alive.push({ img, cut, spec, mind: newMind(id, this.time.now), prefix, x: cx, y: bottom, shown: { ref: img.texture.key, frame: 0, flip: false } });
-      else if (RICH.motion) this.breathers.push({ imgs: cut ? [img, cut] : [img], id, height: drawn * (ART_PX / T), dh: 0 });
+      if (own && !new URLSearchParams(window.location.search).has('walker')) this.alive.push({ img, cut, spec, mind: newMind(id, this.time.now), prefix, x: cx, y: bottom, shown: { ref: img.texture.key, frame: 0, flip: false } });
+      else if (RICH.motion && !own) this.breathers.push({ imgs: cut ? [img, cut] : [img], id, height: drawn * (ART_PX / T), dh: 0 });
       this.npcAt.set(key(t[0], t[1]), id);
       this.people.push(img);
       this.tops.set(key(t[0], t[1]), drawn);
