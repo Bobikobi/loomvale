@@ -48,8 +48,8 @@ export function groundLines(plants: readonly PlantBox[]): { foot: number; tall: 
   return plants.map((p, i) => ({ foot: foot[i]!, tall: plants.some((q, j) => foot[j] === foot[i] && foot[j]! - q.y >= TALL && over(p, q) > 0) }));
 }
 
-/** The side of a tile, and how far past it the easing of the ground lines reads, scene px. */
-export const TILE = 192;
+/** The side of a tile, and how far past it the easing of the ground lines reads, scene px. One tile is the least a frame makes while she walks, so it is small enough for a slow machine. */
+export const TILE = 96;
 const RADII = [5, 6, 5] as const;
 export const MARGIN = RADII.reduce((s, r) => s + r, 0);
 /** how much of the eased ground must be a tall plant's for a low one beside it to stand on the same ground */
