@@ -5032,7 +5032,7 @@
     {
       "id": "core/base-kit:props/fog",
       "kind": "fog",
-      "where": "38 slots",
+      "where": "39 slots",
       "state": "16px",
       "frames": null,
       "note": "baked into a soft patch over each slot nothing fills; core/base-kit:props/fog",
@@ -5832,7 +5832,7 @@
     {
       "id": "core/berry-bushes#1",
       "kind": "node",
-      "where": "12,8",
+      "where": "13,8",
       "state": "rich",
       "frames": null,
       "note": "gives core/berry; core/base-kit:props/bush_berry",

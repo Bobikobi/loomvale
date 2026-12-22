@@ -536,7 +536,7 @@ Taken under a painted base: the painting covers every tile, so the ground's tile
 | core/skeleton:walk:back | figure clip | - | drawn clip, 13 frames | core/base-kit:chars/skeleton_up | content/core/races/skeleton.json |
 | core/skeleton:walk:front | figure clip | - | drawn clip, 13 frames | core/base-kit:chars/skeleton_down | content/core/races/skeleton.json |
 | core/skeleton:walk:left | figure clip | - | drawn clip, 13 frames | core/base-kit:chars/skeleton_left | content/core/races/skeleton.json |
-| core/base-kit:props/fog | fog | 38 slots | 16px | baked into a soft patch over each slot nothing fills; core/base-kit:props/fog | content/core/map.json |
+| core/base-kit:props/fog | fog | 39 slots | 16px | baked into a soft patch over each slot nothing fills; core/base-kit:props/fog | content/core/map.json |
 | ceosisrael/dried-herbs | item | carried | rich | made; ceosisrael/kit:items/dried_herbs | content/extensions/ceosisrael/templates/dried-herbs.json |
 | ceosisrael/fig | item | carried | rich | gathered; ceosisrael/kit:items/fig | content/extensions/ceosisrael/resources/glade-figs.json |
 | ceosisrael/sunleaf-mushrooms | item | carried | rich | made; ceosisrael/kit:items/sunleaf_mushrooms | content/extensions/ceosisrael/recipes/sunleaf-mushrooms.json |
@@ -616,7 +616,7 @@ Taken under a painted base: the painting covers every tile, so the ground's tile
 | core/bell-bushes#0 | node | 27,9 | rich | gives core/bellberry; core/base-kit:props/bush_berry | content/core/resources/bell-bushes.json |
 | core/bell-bushes#1 | node | 26,10 | rich | gives core/bellberry; core/base-kit:props/bush_berry | content/core/resources/bell-bushes.json |
 | core/berry-bushes#0 | node | 10,8 | rich | gives core/berry; core/base-kit:props/bush_berry | content/core/resources/berry-bushes.json |
-| core/berry-bushes#1 | node | 12,8 | rich | gives core/berry; core/base-kit:props/bush_berry | content/core/resources/berry-bushes.json |
+| core/berry-bushes#1 | node | 13,8 | rich | gives core/berry; core/base-kit:props/bush_berry | content/core/resources/berry-bushes.json |
 | core/berry-bushes#2 | node | 11,7 | rich | gives core/berry; core/base-kit:props/bush_berry | content/core/resources/berry-bushes.json |
 | core/berry-bushes#3 | node | 11,11 | rich | gives core/berry; core/base-kit:props/bush_berry | content/core/resources/berry-bushes.json |
 | core/fallen-logs#0 | node | 20,16 | rich | gives core/log; core/base-kit:props/log_fallen | content/core/resources/fallen-logs.json |
