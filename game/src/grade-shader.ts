@@ -56,6 +56,7 @@ export const SECOND_HALF_DEG = 20;
  * window of its own beside it (`near`, the near greys on the green side of the sand), light ones by `foam`. A low sun turns the painted shallows round a stone the same way, so with the row's `sun` the
  * window opens for the dark near greys too (`shallow`), and the foam takes a share of the sunset (`warm`, a third of the sand's own warmth, at the sand's angle): at pure neutral it read as cold noise
  * beside the sun's glints. The gate is the secondary's: a grey takes none of either.
+ * With no sun the mist lays the night's blue over the leaves and turns them to the water's angle too, but thin: there the band asks for a strong colour, the chroma over the luma (`strong`).
  */
 export const WATER_BAND = {
   fullDeg: 20,
@@ -65,6 +66,7 @@ export const WATER_BAND = {
   foam: { luma: [0.3, 0.42], chroma: [0.22, 0.3] },
   shallow: { luma: [0.12, 0.18], chroma: [0.14, 0.2] },
   warm: { deg: 78, share: 0.35 },
+  strong: [0.45, 0.8],
 } as const;
 
 /** The pool's reach round the figure, in screen heights (the figure is about a seventh of one), and how its light falls off. */
@@ -180,7 +182,8 @@ export function waterWeight(c: readonly number[], centreDeg: number, sun: number
   const b = (l - c[2]!) / 0.587;
   const ch2 = a * a + b * b;
   const n = Math.sqrt(Math.max(ch2, 1e-7));
-  const water = smooth(cosDeg(WATER_BAND.halfDeg), cosDeg(WATER_BAND.fullDeg), (a * cosDeg(centreDeg) + b * sinDeg(centreDeg)) / n);
+  const strong = smooth(WATER_BAND.strong[0] ** 2, WATER_BAND.strong[1] ** 2, ch2 / Math.max(l * l, 1e-5));
+  const water = smooth(cosDeg(WATER_BAND.halfDeg), cosDeg(WATER_BAND.fullDeg), (a * cosDeg(centreDeg) + b * sinDeg(centreDeg)) / n) * mix(strong, 1, sun);
   const near = smooth(cosDeg(NEAR.halfDeg), cosDeg(NEAR.fullDeg), (a * cosDeg(NEAR.centreDeg) + b * sinDeg(NEAR.centreDeg)) / n);
   const foam = smooth(FOAM.luma[0], FOAM.luma[1], l) * (1 - smooth(FOAM.chroma[0] ** 2, FOAM.chroma[1] ** 2, ch2));
   const shallow = sun * smooth(SHALLOW.luma[0], SHALLOW.luma[1], l) * (1 - smooth(SHALLOW.chroma[0] ** 2, SHALLOW.chroma[1] ** 2, ch2));
@@ -374,7 +377,8 @@ void main () {
     float nearK = smoothstep(${cosDeg(NEAR.halfDeg).toFixed(6)}, ${cosDeg(NEAR.fullDeg).toFixed(6)}, dot(wd, NEAR_DIR));
     float foam = smoothstep(${FOAM.luma[0].toFixed(3)}, ${FOAM.luma[1].toFixed(3)}, wl) * (1.0 - smoothstep(${(FOAM.chroma[0] ** 2).toFixed(6)}, ${(FOAM.chroma[1] ** 2).toFixed(6)}, wc2));
     float shallow = uWaterDir.z * smoothstep(${SHALLOW.luma[0].toFixed(3)}, ${SHALLOW.luma[1].toFixed(3)}, wl) * (1.0 - smoothstep(${(SHALLOW.chroma[0] ** 2).toFixed(6)}, ${(SHALLOW.chroma[1] ** 2).toFixed(6)}, wc2));
-    float ww = uWater.x * max(smoothstep(${cosDeg(WATER_BAND.halfDeg).toFixed(6)}, ${cosDeg(WATER_BAND.fullDeg).toFixed(6)}, dot(wd, uWaterDir.xy)), nearK * max(foam, shallow)) * smoothstep(0.000225, 0.0036, wc2);
+    float strong = smoothstep(${(WATER_BAND.strong[0] ** 2).toFixed(6)}, ${(WATER_BAND.strong[1] ** 2).toFixed(6)}, wc2 / max(wl * wl, 1e-5));
+    float ww = uWater.x * max(smoothstep(${cosDeg(WATER_BAND.halfDeg).toFixed(6)}, ${cosDeg(WATER_BAND.fullDeg).toFixed(6)}, dot(wd, uWaterDir.xy)) * mix(strong, 1.0, uWaterDir.z), nearK * max(foam, shallow)) * smoothstep(0.000225, 0.0036, wc2);
     float gl = dot(v, LUMA);
     float pale = smoothstep(${WATER_BAND.pale[0].toFixed(3)}, ${WATER_BAND.pale[1].toFixed(3)}, gl);
     vec2 wt = (1.0 - pale) * vec2(uWater.y * wab.x - uWater.z * wab.y, uWater.z * wab.x + uWater.y * wab.y);

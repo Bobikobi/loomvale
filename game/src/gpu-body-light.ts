@@ -125,6 +125,8 @@ vec3 gwater(vec3 c, vec3 v) {
   float ch2 = a * a + b * b;
   float n = sqrt(max(ch2, 1e-7));
   float water = smoothJ(${COS(WATER_BAND.halfDeg)}, ${COS(WATER_BAND.fullDeg)}, (a * uGWaterDir.x + b * uGWaterDir.y) / n);
+  float strong = smoothJ(${(WATER_BAND.strong[0] ** 2).toFixed(6)}, ${(WATER_BAND.strong[1] ** 2).toFixed(6)}, ch2 / max(lc * lc, 1e-5));
+  water *= strong + (1.0 - strong) * uGWaterDir.z;
   float nearK = smoothJ(${COS(NEAR.halfDeg)}, ${COS(NEAR.fullDeg)}, (a * (${COS(NEAR.centreDeg)}) + b * (${COS(NEAR.centreDeg - 90)})) / n);
   float foam = smoothJ(${FOAM.luma[0].toFixed(3)}, ${FOAM.luma[1].toFixed(3)}, lc) * (1.0 - smoothJ(${(FOAM.chroma[0] ** 2).toFixed(6)}, ${(FOAM.chroma[1] ** 2).toFixed(6)}, ch2));
   float shallow = uGWaterDir.z * smoothJ(${SHALLOW.luma[0].toFixed(3)}, ${SHALLOW.luma[1].toFixed(3)}, lc) * (1.0 - smoothJ(${(SHALLOW.chroma[0] ** 2).toFixed(6)}, ${(SHALLOW.chroma[1] ** 2).toFixed(6)}, ch2));

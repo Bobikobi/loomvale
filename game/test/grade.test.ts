@@ -289,6 +289,12 @@ describe("the water's band", () => {
     expect(waterWeight(shallow, 197, 1)).toBeGreaterThan(0.9);
     expect(waterWeight(shallow, 212, 0)).toBeLessThan(0.05);
   });
+  test('at night a leaf the mist lays its thin blue on takes none of it, the night water takes it whole', () => {
+    for (const m of [1230, 1290]) {
+      expect(waterWeight([0.112, 0.144, 0.139], at(m).water[3], at(m).water[4]), `leaf at ${m}`).toBeLessThan(0.02);
+      expect(waterWeight([0.031, 0.09, 0.122], at(m).water[3], at(m).water[4]), `water at ${m}`).toBeGreaterThan(0.9);
+    }
+  });
   test('every evening and morning row that the sun or the twilight turns green carries the band (a refit that drops it fails here)', () => {
     for (const m of [390, 450, 1050, 1110, 1170, 1230, 1290]) expect(at(m).water[0], `at ${m}`).toBe(1);
   });
