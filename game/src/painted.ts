@@ -3406,12 +3406,13 @@ export class PaintedMount {
         wu.tone = 'in';
         return;
       }
+      const ground = u.layers.find((l) => l.name === 'ground');
       const toneFile = still.tone?.[ui];
       const toneKey = toneFile ? `painted:still-tone@${k}` : 'painted:still-white';
       const lay = (): void => {
         if (this.waterUnits.get(k) !== wu) return;
         wu.tone = 'in';
-        this.still?.addUnit(k, { x: u.x, y: u.y, w: u.w, h: u.h, plateKey: layerKey(u, 'ground'), toneKey, shadeKey: shade.key, rects });
+        this.still?.addUnit(k, { x: u.x, y: u.y, w: u.w, h: u.h, plateKey: layerKey(u, 'ground'), plate: ground && [ground.w, ground.h], toneKey, shadeKey: shade.key, rects });
       };
       if (!toneFile) {
         if (!textures.exists(toneKey)) {

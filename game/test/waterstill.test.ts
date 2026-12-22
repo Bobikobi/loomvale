@@ -35,6 +35,30 @@ test('both streamed painted water passes draw one effect cell on each pixel of t
   }
 });
 
+test('a unit narrower than its padded ground file reads the ground at its own pixels', () => {
+  type ShaderConfig = { setupUniforms: (set: (name: string, value: unknown) => void) => void };
+  const quad = { setOrigin: () => quad, setDepth: () => quad, setBlendMode: () => quad, setVisible: () => quad };
+  const shader = vi.fn((_config: ShaderConfig, _x: number, _y: number, _w: number, _h: number) => quad);
+  // the valley's own numbers: the land is 2483 px wide, its right unit 1203, that unit's file 1280
+  const scene = { width: 2483, height: 1792, objects: [], sheet: { w: 1, h: 1 } };
+  const baked = { grid: { w: 620, h: 448 }, seam: 0, fieldKey: 'field', baseKey: 'base', rampKey: 'ramp' };
+  const water = new StillWater({ add: { shader } } as never, 0, 0, scene, 4, () => 0, '', 2.6, undefined, undefined, undefined, undefined, baked);
+  const shareOf = (u: { w: number; plate?: readonly [number, number] }): number[] => {
+    shader.mockClear();
+    water.addUnit('u', { x: 1280, y: 0, h: 896, plateKey: 'plate', toneKey: 'tone', shadeKey: 'shade', ...u });
+    const uniforms = new Map<string, unknown>();
+    shader.mock.calls[0]![0].setupUniforms((name, value) => uniforms.set(name, value));
+    return uniforms.get('uPlateOf') as number[];
+  };
+  const [sx, sy] = shareOf({ w: 1203, plate: [1280, 896] });
+  // the stream at scene x 1852 is column 572 of the unit and of its file (read over the whole file it was column 609)
+  expect(((572.5 / 1203) * sx!) * 1280).toBeCloseTo(572.5, 6);
+  expect(sy).toBe(1);
+  expect(shareOf({ w: 1203 })).toEqual([1, 1]);
+  // every read of the ground goes through the one function that takes the share
+  expect(STILL_FS.match(/texture2D\(uPlate/g)).toHaveLength(1);
+});
+
 describe('the still water numbers (v10)', () => {
   test('the darks can only take light off, and never more than a fixed share: no black middle', () => {
     const worst = (1 - STILL.depth.drop) * STILL.streak.darkMul * STILL.patch.mul * Math.min(STILL.wet.mul, 1) * STILL.wet.thingMul;
