@@ -506,6 +506,25 @@ describe('the rubble before the broken arch goes when the arch way opens', () =>
     expect(up([ARCH], [], tx)).toBeGreaterThan(9);
   });
 
+  // the open way is five rows of free tiles as wide as the whole arch, so its pillars stand on free tiles and only their own feet can stop her (#1744: she walked through both)
+  test.each([['west', 1430, 540], ['east', 1514, 528]] as const)('the %s pillar stops a walk through its foot, from the north and from the south, and the way between the two stays open', (_, x, y) => {
+    for (const [from, dy] of [[y - 40, 1], [y + 40, -1]] as const) {
+      const w = new Walker();
+      [w.x, w.y] = bodyAt(x, from);
+      const path: P[] = [feetOf(w)];
+      for (let f = 0; f < 120; f++) {
+        w.frame([0, dy], DT, LIGHT_STEP_MS, enter([ARCH]), lines([ARCH]));
+        path.push(feetOf(w));
+      }
+      expect(Math.min(...path.map((p) => Math.hypot(p[0] - x, p[1] - y))), `from ${dy > 0 ? 'the north' : 'the south'}`).toBeGreaterThan(8);
+    }
+    const mid = new Walker();
+    [mid.x, mid.y] = bodyAt(1470, 620);
+    for (let f = 0; f < 72; f++) mid.frame([0, -1], DT, LIGHT_STEP_MS, enter([ARCH]), lines([ARCH]));
+    expect(feetOf(mid)[1]).toBeLessThan(420); // north of the arch, and never pushed aside
+    expect(feetOf(mid)[0]).toBeCloseTo(1470, 0);
+  });
+
   test('its line and its drawing go by the one restore, and the slab beside it stays', () => {
     const pieces = (JSON.parse(readFileSync(join(HERE, '..', 'painted', 'valley-v1.pieces.json'), 'utf8')) as { pieces: Record<string, string> }).pieces;
     for (const l of blocks.lines) {
