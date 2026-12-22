@@ -42,6 +42,7 @@ import { strayArt, strayIssue } from './art/stray';
 import { tagIssues } from './art/tags-check';
 import { angleOutsideIssues } from './angles/outside';
 import { ruleValueIssues } from './decisions/rule-values';
+import { nodeCrownIssues } from './node-crowns';
 import { valleyOverlapIssues } from './valley-overlap';
 import { raceHeightIssues } from './art/race-height';
 import { checkInk } from './ink-check';
@@ -173,6 +174,7 @@ export function runRepoCheck(opts: { root?: string; repo?: string; env?: Readonl
   issues.push(...angleOutsideIssues(result.assembled, base.ref, repo));
   issues.push(...ruleValueIssues(repo));
   issues.push(...valleyOverlapIssues(repo));
+  if (result.assembled.bundle) issues.push(...nodeCrownIssues(result.assembled.bundle, repo));
   issues.push(...raceHeightIssues(repo));
   const otherGames = checkOtherGames(repo, env);
   issues.push(...otherGames.issues);

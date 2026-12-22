@@ -910,6 +910,18 @@
               "description": "A frame of an art kit: \"<kit id>:<frame name>\", for example \"core/base-kit:items/berry\".",
               "type": "string"
             },
+            "sprite_more": {
+              "minItems": 1,
+              "maxItems": 7,
+              "description": "More drawings of the same node, beside `sprite`, which stays the first of them. Each place wears one, picked by its tile and kept away from its copies; the same for every player. Only the picture changes: on the painted land it takes the size and the recolour of `sprite`, in the 3D game its model. Left out: every place wears `sprite`.",
+              "type": "array",
+              "items": {
+                "pattern": "^[a-z0-9_-]+/[a-z0-9_-]+:[a-z0-9_/-]+$",
+                "maxLength": 120,
+                "description": "A frame of an art kit: \"<kit id>:<frame name>\", for example \"core/base-kit:items/berry\".",
+                "type": "string"
+              }
+            },
             "sprite_empty": {
               "pattern": "^[a-z0-9_-]+/[a-z0-9_-]+:[a-z0-9_/-]+$",
               "maxLength": 120,
@@ -5647,6 +5659,10 @@
                   "maxLength": 60,
                   "description": "The one line told at the door while `when` does not hold. Left out: \"It is locked.\"",
                   "type": "string"
+                },
+                "bed": {
+                  "description": "The house has a bed the player may sleep in (DECISIONS 2026-12-21, the cellar Maru gives): lying down in it is the `sleep` action, taken from the step of the door while `when` holds, from 19:00 to dawn, in a safe place; the night passes, health comes back to full and the player wakes at 05:00. Left out: no bed.",
+                  "type": "boolean"
                 },
                 "note": {
                   "minLength": 1,
@@ -28265,6 +28281,45 @@
                     "minLength": 1,
                     "maxLength": 40,
                     "description": "The last release whose map had the fire as a prop, e.g. \"0.1.22\". Display only: the kernel never reads it.",
+                    "type": "string"
+                  }
+                }
+              }
+            },
+            "moved_nodes": {
+              "maxItems": 400,
+              "description": "Tiles a node to gather stood on before it moved (DECISIONS.md, 2026-12-22): a logged `gather` beside one of them is played again as it was, so an opening or an account that gathered there still replays. A live `gather` there is refused as too far away. A node that moves twice has a row for each tile.",
+              "type": "array",
+              "items": {
+                "additionalProperties": false,
+                "type": "object",
+                "required": [
+                  "id",
+                  "x",
+                  "y",
+                  "last_content"
+                ],
+                "properties": {
+                  "id": {
+                    "minLength": 1,
+                    "maxLength": 160,
+                    "description": "The node: a laid one, e.g. \"core/berry-bushes#0\", or one a reaction makes appear.",
+                    "type": "string"
+                  },
+                  "x": {
+                    "minimum": 0,
+                    "maximum": 1023,
+                    "type": "integer"
+                  },
+                  "y": {
+                    "minimum": 0,
+                    "maximum": 1023,
+                    "type": "integer"
+                  },
+                  "last_content": {
+                    "minLength": 1,
+                    "maxLength": 40,
+                    "description": "The last release whose map had the node on this tile, e.g. \"0.1.22\". Display only: the kernel never reads it.",
                     "type": "string"
                   }
                 }
