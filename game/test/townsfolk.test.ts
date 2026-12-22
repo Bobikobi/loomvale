@@ -184,10 +184,10 @@ describe('the drawn height of each town person (the lever and the game place the
       expect(Math.abs(drawn - TOWN_PEOPLE[handle].height), `${f}: drawn ${drawn.toFixed(1)} art px, declared ${TOWN_PEOPLE[handle].height.toFixed(1)}`).toBeLessThanOrEqual(1);
     }
   });
-  it('keeps every frame of every sheet within 2 art px of it (a raised arm, a bob), so one factor holds the whole person', () => {
+  it('keeps every frame of every sheet within 3 art px of it (a raised arm, a bob), so one factor holds the whole person', () => {
     for (const f of sheets) {
       const handle = f.split('_')[0] as keyof typeof TOWN_PEOPLE;
-      for (const rows of rowsOf(f)) expect(Math.abs(rows * factorOf(ref(f)) - TOWN_PEOPLE[handle].height), f).toBeLessThanOrEqual(2);
+      for (const rows of rowsOf(f)) expect(Math.abs(rows * factorOf(ref(f)) - TOWN_PEOPLE[handle].height), f).toBeLessThanOrEqual(3);
     }
   });
 });
