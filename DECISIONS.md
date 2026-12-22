@@ -7508,3 +7508,10 @@ The cottage room draws a writing desk and a wall map only where the character's 
 
 `home.bed` (optional boolean, left out: no bed) says a house has a bed the player may sleep in (the cellar Maru gives, DECISIONS 2026-12-21). Split from the sleep action's pull request because `schema/src/index.ts` is a shared file (AGENTS.md: its own small pull request first, the manager's ruling, as for `home.note`). Nothing reads the field yet and no content sets it; the kernel's `sleep` action and its tests land in the next pull request.
 **Retry when:** a home needs more than one bed or a bed that is not a cellar: then a list or a piece keyed by room, not more flags. Model: claude-sonnet-5-5. Link: this pull request.
+## 2026-12-22 ✅ The ground wets patch by patch and dries the same way: the pure rule (the owner, 07.12)
+
+`game/src/wet-core.ts` gives each half-tile patch a wetness and a puddle level, 0 to 255 in 15 steps. Nothing draws it yet.
+- **How:** a patch is a tank; its start, spare and drying speed are separate draws from its place, so the drying order is not the wetting order. Puddles stand on stone and earth only.
+- **Nothing is stored:** the state comes from the unbroken run of rain days, since a dry day empties everything (569 s at most). ❌ Not taken: a value stepped each frame, which a reload or a clock jump would change.
+- **Result:** in full rain stone is half wet at 34 s, grass at 162 s; a full or dry screen costs no work.
+- **Retry when:** the owner judges the pace on a clip, or rain starts and stops inside a day. Model: Claude Opus 5.6.
