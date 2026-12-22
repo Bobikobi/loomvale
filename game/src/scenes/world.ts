@@ -155,7 +155,7 @@ import { lightRowsOf } from '../painted-table';
 import { FishingView } from './fishing-view';
 import { WorkToolView } from './work-tool';
 import { FISH_CAST_MS, FISH_REEL_MS } from '../fishing';
-import { hintDistance, lanternNight, nodeAction, searchableOn } from '../text';
+import { hintDistance, lanternNight, nodeAction, nodeLock, searchableOn } from '../text';
 import { ClipPlayer, DEFERRED_CLIPS, PLANTED_STEP, type Stride, VERB_OF_AUTO, WalkWatch, creatureFrame, strideOn, biteStand, easeBack, clipFor, clipFrame, creatureClipFor, creatureOf, creaturePoint, creatureSheets, creatureX, gaitPose, holdPose, WALK_POSE_STRETCH, type PoseSeen, handAt, handWorld, leapSide, loopFrame, raceClips, ROOT_EASE_MS, rootHeld, rootShift, verbOfOutcome, viewOfHeading, type ClipSprite, type ClipSprites, type ClipVerb, type CreatureSprites, type Found, type FoundCreature } from '../clips';
 import { STRIDE, POSES, beatAt, blowsDue, nextUnit, poseFrame, standingFrame, strideFrame } from '../work';
 import { blinking, bob, breath, jogBobAt, walkBob } from '../feel';
@@ -229,6 +229,8 @@ export interface Target {
   /** the tile the ground ring marks, or `ground` (world px) where the thing lies elsewhere than on its tile's foot */
   tile: [number, number];
   ground?: { x: number; y: number };
+  /** a node above her level: a thing she can use on any tile in reach is offered before it */
+  locked?: boolean;
 }
 
 /** Work that runs on after one press: a tree being felled, a spot being dug, a bush picked, a river fished (game/src/work.ts). */
@@ -7191,13 +7193,16 @@ export class WorldScene extends Phaser.Scene {
       if (dx === fx && dy === fy) continue;
       order.push([x + dx, y + dy]);
     }
+    let locked: Target | undefined;
     for (const [tx, ty] of order) {
       const t = this.targetAt(s, tx, ty);
-      if (t) return t;
+      if (t && !t.locked) return t;
+      locked ??= t;
     }
     // on the jetty a passage leaves from, once the opening has reached it, the boat is offered (SEA_CROSSING.md); its hours and fare are the kernel's to refuse
     const passage = passageAt(this.b, s.state, s.pos);
     if (passage) return { label: `Board: ${this.b.passages[passage]!.title}`, run: () => void app.ui.board(passage), tile: [s.pos[0], s.pos[1]] };
+    if (locked) return locked;
     // the maker's card answers on every tile of its place, so it waits until each tile near her was asked for a thing (a find lay unoffered behind it)
     for (const [tx, ty] of order) {
       const t = this.creditAt(tx, ty);
@@ -7287,7 +7292,8 @@ export class WorldScene extends Phaser.Scene {
         const r = resourceOf(b, nodeId)!;
         // a gathered node is only ground until it grows back
         if (this.ready(s, nodeId)) {
-          return { label: nodeAction(b, r), run: () => app.ui.gather(nodeId), tile };
+          const lock = nodeLock(b, s.state, r);
+          return { label: lock ?? nodeAction(b, r), run: () => app.ui.gather(nodeId), tile, locked: lock !== undefined };
         }
       } else {
         const img = this.digs.get(nodeId);
