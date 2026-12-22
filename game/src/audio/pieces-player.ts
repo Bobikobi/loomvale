@@ -194,7 +194,6 @@ export class PiecePlayer {
       ready,
       start: () => {
         level.connect(gain);
-        this.context.addEventListener('statechange', follow);
         follow();
       },
       stop: (at) => {
@@ -216,6 +215,8 @@ export class PiecePlayer {
     };
     // Asked to play at once, though nothing is heard until start() connects it: some browsers load a media element
     // only when it is played, so it would never say `canplay`; and a tap that leads here counts for the element.
+    // The first tap leads here before the context has woken, so the element follows it from now on, not from start().
+    this.context.addEventListener('statechange', follow);
     follow();
     return track;
   }

@@ -281,6 +281,28 @@ describe('the files and play', () => {
     await settle();
     expect(player.now()).toEqual({ state: 'routine', source: 'real' });
   });
+
+  test('the routine asked for while the sound still sleeps plays once it wakes, in a browser that loads only what it plays', async () => {
+    const { context } = fakeContext();
+    const woken = new Set<() => void>();
+    Object.assign(context, {
+      state: 'suspended',
+      addEventListener: (_type: string, listener: () => void) => woken.add(listener),
+      removeEventListener: (_type: string, listener: () => void) => woken.delete(listener),
+    });
+    const player = new PiecePlayer(context, new FakeNode() as unknown as AudioNode);
+    player.play('routine', 'real', 2_000);
+    await settle();
+    expect(FakeAudio.made[0]!.playing).toBe(false);
+    Object.assign(context, { state: 'running' });
+    for (const listener of woken) listener();
+    await settle();
+    expect(FakeAudio.made[0]!.playing).toBe(true);
+    // and a routine that is over listens no more
+    player.play(null, 'real', 500);
+    await settle(3_000);
+    expect(woken.size).toBe(0);
+  });
 });
 
 describe('a change of music', () => {
