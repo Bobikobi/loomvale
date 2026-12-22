@@ -885,7 +885,8 @@ export class PaintedThreads {
 
   /** The short threads along a lying thing's lower edge, with the ground's colour under each. */
   private skirtOf(feet: readonly (readonly [number, number, number])[], flower: (x: number, y: number) => boolean): Thread[] | undefined {
-    const seeds = skirtSeeds(feet.map(([x, y]) => [x, y] as const));
+    const heap = feet.some(([, y]) => y === Infinity);
+    const seeds = skirtSeeds(feet.filter(([, y]) => y !== Infinity).map(([x, y]) => [x, y] as const));
     if (!seeds.length) return [];
     const xs = seeds.map((s) => s.x);
     const ys = seeds.map((s) => s.y);
@@ -895,7 +896,8 @@ export class PaintedThreads {
     const h = Math.max(...ys) + 3 - y;
     if (!this.host.ready(x, y, w, h)) return undefined;
     const patch = this.host.ground(x, y, w, h);
-    return seeds.filter((s) => this.host.meadow(s.x, s.y) && !flower(s.x, s.y)).map((s) => ({ ...s, ...footColour(patch, s.x, s.y) }));
+    // an earth heap's own ground is part bare: its foot is grown over all along
+    return seeds.filter((s) => (heap || this.host.meadow(s.x, s.y)) && !flower(s.x, s.y)).map((s) => ({ ...s, ...footColour(patch, s.x, s.y) }));
   }
 
   /** The short threads along the lying things' lower edges, each in a layer just over its log. */

@@ -301,14 +301,17 @@ export interface Occluder {
 
 /**
  * The foot of an earth heap, one entry per scene px column as a lying log's: the column, the row under its lowest drawn px, the rows drawn in it. `open` are the picture's columns, first and last,
- * that stay bare (a burrow's mouth). The box is the drawing's place in scene px.
+ * that stay bare (a burrow's mouth): their row is Infinity, so no thread seeds there and none of the field's stands before them. The box is the drawing's place in scene px.
  */
 export function heapFeet(m: { w: number; h: number; d: ArrayLike<number> }, box: { x: number; y: number; w: number; h: number }, open: readonly [number, number], flip = false): [number, number, number][] {
   const out: [number, number, number][] = [];
   for (let x = Math.ceil(box.x - 0.5); x + 0.5 < box.x + box.w; x++) {
     let u = Math.floor(((x + 0.5 - box.x) / box.w) * m.w);
     if (flip) u = m.w - 1 - u;
-    if (u >= open[0] && u <= open[1]) continue;
+    if (u >= open[0] && u <= open[1]) {
+      out.push([x, Infinity, 0]);
+      continue;
+    }
     let low = m.h - 1;
     while (low >= 0 && !m.d[low * m.w + u]) low--;
     if (low < 0) continue;

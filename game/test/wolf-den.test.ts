@@ -4,6 +4,7 @@ import { beforeAll, describe, expect, test } from 'vitest';
 import { type Bundle, coverAt, type Hazard, hazardsOf, nightEnds, nightFalls, sees, type Tile } from '@game/kernel';
 import { kitRest } from '../src/cast';
 import { heapFeet } from '../src/painted-blades-core';
+import { plantLook, tuftLook, TUFTS } from '../src/plantlook';
 import { readPng } from '../../tools/src/pngcache';
 import { loadBundle } from '../../tools/test/helpers/world';
 
@@ -40,11 +41,21 @@ describe('the bank wolf\'s den', () => {
     const png = readPng(new URL('../../content/kit/core/props/wolf_den.png', import.meta.url).pathname);
     const m = { w: png.width, h: png.height, d: Array.from({ length: png.width * png.height }, (_, q) => (png.data[q * 4 + 3]! > 16 ? 1 : 0)) };
     const feet = heapFeet(m, { x: 1000, y: 500, w: m.w, h: m.h }, [13, 51]);
-    const cols = feet.map(([x]) => x - 1000);
+    expect(feet.filter(([, y]) => y === Infinity).map(([x]) => x - 1000)).toEqual(Array.from({ length: 39 }, (_, i) => 13 + i));
+    const grown = feet.filter(([, y]) => y !== Infinity);
+    const cols = grown.map(([x]) => x - 1000);
     expect(cols).toEqual([...Array.from({ length: 13 }, (_, i) => i), ...Array.from({ length: 28 }, (_, i) => 52 + i)]);
     // the straight line of earth, not the crumbs that spill lower before the mouth
-    expect(new Set(feet.map(([, y]) => y))).toEqual(new Set([547]));
+    expect(new Set(grown.map(([, y]) => y))).toEqual(new Set([547]));
     // mirrored, the open side goes over with the mouth
-    expect(heapFeet(m, { x: 1000, y: 0, w: m.w, h: m.h }, [13, 51], true).map(([x]) => x - 1000)).toEqual(cols.map((c) => 79 - c).reverse());
+    expect(heapFeet(m, { x: 1000, y: 0, w: m.w, h: m.h }, [13, 51], true).filter(([, y]) => y !== Infinity).map(([x]) => x - 1000)).toEqual(cols.map((c) => 79 - c).reverse());
+  });
+
+  test('hides no cover: the tuft on the next tile is drawn on its far side', () => {
+    const solid = (x: number, y: number): boolean => b.map.props.some((q) => q.solid && x >= q.x && x < q.x + q.w && y >= q.y && y < q.y + q.h);
+    expect(plantLook(10, 26).dx).toBe(10);
+    expect(tuftLook(10, 26, solid).dx).toBe(-10);
+    const turned = b.map.props.filter((p) => !p.solid && TUFTS.includes(p.sprite.split('/').at(-1)!) && tuftLook(p.x, p.y, solid).dx !== plantLook(p.x, p.y).dx).map((p) => `${p.x},${p.y}`);
+    expect(turned).toEqual(['10,26']);
   });
 });

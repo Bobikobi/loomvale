@@ -31,6 +31,12 @@ export function plantLook(x: number, y: number): PlantLook {
   };
 }
 
+/** A tuft's look beside solid things: a shift toward one goes the other way, so the thing's picture never hides the tuft (a cover the player could not see). */
+export function tuftLook(x: number, y: number, solid: (x: number, y: number) => boolean): PlantLook {
+  const look = plantLook(x, y);
+  return look.dx !== 0 && solid(x + Math.sign(look.dx), y) ? { ...look, dx: -look.dx } : look;
+}
+
 /**
  * The natural things that may stand either way round: their art has no lit side (the left half and the right half of the drawn sprite differ by less than
  * 7.5 of 255 in mean luminance). Signs, buildings and anything with text or a meaningful side are not here.

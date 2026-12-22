@@ -108,7 +108,7 @@ import { buildingCard, creditCard, makerName, namedBuildings, nameShownAt, type 
 import { EDGE_PX } from '../pathedge';
 import { groundBlender, isOpenWater, type TileBlend } from '../groundblend';
 import { deepTile } from '../waterbody';
-import { appearPictures, mirroredAt, plantLook, TUFTS } from '../plantlook';
+import { appearPictures, mirroredAt, tuftLook, TUFTS } from '../plantlook';
 import { figureDepth, propDepth } from '../prop-depth';
 import { canopyGroups, gustAt, hash, remapTone, swayOn, toneField, type Tone } from '../richground';
 import { type WildTurn, wildTurnDir } from '../wild-view';
@@ -1677,7 +1677,7 @@ export class WorldScene extends Phaser.Scene {
         this.buildFire(p.id, p, cx, bottom);
       } else if (!app.painted?.paints(p.id)) {
         // (a prop the painting holds keeps its tile, its words and its id below; only the drawing and its light are the picture's)
-        const look = !p.solid && p.w === 1 && p.h === 1 && TUFTS.includes(name) ? plantLook(p.x, p.y) : undefined;
+        const look = !p.solid && p.w === 1 && p.h === 1 && TUFTS.includes(name) ? tuftLook(p.x, p.y, (x, y) => this.b.map.props.some((q) => q.solid && x >= q.x && x < q.x + q.w && y >= q.y && y < q.y + q.h)) : undefined;
         // a tuft stands a little off its tile's foot, and sorts by where it is drawn
         const foot = look ? bottom + look.dy : bottom;
         const img = this.standing(p.sprite, look ? cx + look.dx : cx, foot, hash(p.x, p.y));
