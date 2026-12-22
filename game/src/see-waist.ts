@@ -4,6 +4,8 @@
  * Heights are shares of the drawn body, 0 at the sole and 1 at the top of the head, so they hold for every race and size. painted.ts bakes the result into the window's own picture
  * (seeTexture): nothing here is read per frame. Pure, no Phaser.
  */
+import { type Pieces, pieceOf } from './painted-pieces';
+
 export const STONE_WINDOW = {
   /** the piece kinds (scene.json `kind`) that are stone; a crown, a bush, a house, a stall or wood keeps the whole window */
   kinds: new Set(['arch', 'pillar', 'ruin', 'rock']) as ReadonlySet<string>,
@@ -16,9 +18,25 @@ export const STONE_WINDOW = {
 /** The sorts of window: round the whole body, or down to the waist. */
 export type WindowSort = 'body' | 'waist';
 
-/** The window a piece of this kind opens; a thing with no kind (a wood's tree) opens the whole one. */
-export function windowSort(kind: string | undefined): WindowSort {
-  return kind !== undefined && STONE_WINDOW.kinds.has(kind) ? 'waist' : 'body';
+/** The window a piece of this kind opens; a thing with no kind (a wood's tree) opens the whole one, and so does a "rock" whose picture is no stone. */
+export function windowSort(kind: string | undefined, notStone = false): WindowSort {
+  return kind !== undefined && !notStone && STONE_WINDOW.kinds.has(kind) ? 'waist' : 'body';
+}
+
+/** A land's file of the "rock" pieces that are no stone (`game/painted/<scene>.notstone.json`): picture id to the word for what it is. A bridge until the land's own kinds are right. */
+export interface NotStone {
+  format: 1;
+  scene: string;
+  pieces: Record<string, string>;
+}
+
+/** The scene numbers of the pieces the file names; none when it is missing or not this land's. */
+export function notStoneOf(raw: unknown, pieces: Pieces | undefined, scene: string): ReadonlySet<number> {
+  const f = raw as Partial<NotStone> | null | undefined;
+  const out = new Set<number>();
+  if (!f || f.format !== 1 || f.scene !== scene || !f.pieces || typeof f.pieces !== 'object') return out;
+  for (const i of Object.keys(pieces?.pieces ?? {})) if (Object.hasOwn(f.pieces, pieceOf(pieces, Number(i))!)) out.add(Number(i));
+  return out;
 }
 
 /** How much of the window is left at height `up` of the drawn body: 1 from the waist up, 0 where the stone is whole and under the sole, one smooth step between. */

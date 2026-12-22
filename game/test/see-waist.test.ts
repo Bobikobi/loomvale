@@ -3,7 +3,8 @@ import { join } from 'node:path';
 
 import { describe, expect, test } from 'vitest';
 
-import { STONE_WINDOW, rowHeight, windowLeft, windowReach, windowSort } from '../src/see-waist';
+import { parsePieces } from '../src/painted-pieces';
+import { type NotStone, STONE_WINDOW, notStoneOf, rowHeight, windowLeft, windowReach, windowSort } from '../src/see-waist';
 
 /** drawn heights, art px: the skeleton's, the human's and the elf's sheets differ, and a scene may draw them at another size */
 const BODIES = [37, 46, 50, 52, 67, 93];
@@ -18,6 +19,31 @@ describe('which things are stone', () => {
   test('painted.ts names no kind and no height of its own for it', () => {
     const src = readFileSync(join(__dirname, '../src/painted.ts'), 'utf8');
     expect(src).not.toMatch(/STONE_WINDOW|'waist'/);
+  });
+});
+
+describe('the "rock" pieces that are no stone (a bridge until the land\'s own kinds are right)', () => {
+  const PAINTED = join(__dirname, '../painted');
+  const read = (path: string): unknown => JSON.parse(readFileSync(path, 'utf8'));
+  const file = read(join(PAINTED, 'valley-v1.notstone.json')) as NotStone;
+  const pieces = parsePieces(read(join(PAINTED, 'valley-v1.pieces.json')), 'valley-v1')!;
+  const { objects } = read(join(__dirname, '../public/painted/valley-v1/scene.json')) as { objects: { i: number; kind: string }[] };
+  const named = notStoneOf(file, pieces, 'valley-v1');
+
+  test('every id named is a piece of the land that is still called "rock": one that is not has its right kind now, so take it out of the file (and the file with the last one)', () => {
+    const kinds = new Map(objects.map((o) => [pieces.pieces[String(o.i)], o.kind]));
+    expect(Object.keys(file.pieces).filter((id) => kinds.get(id) !== 'rock')).toEqual([]);
+    expect(named.size).toBeGreaterThanOrEqual(Object.keys(file.pieces).length);
+  });
+  test('they keep the whole window, and the real rocks end it at the waist', () => {
+    const sort = (o: { i: number; kind: string }): string => windowSort(o.kind, named.has(o.i));
+    const rocks = objects.filter((o) => o.kind === 'rock');
+    expect(rocks.filter((o) => sort(o) === 'body').map((o) => o.i).sort((a, b) => a - b)).toEqual([...named].sort((a, b) => a - b));
+    expect(rocks.some((o) => sort(o) === 'waist')).toBe(true);
+  });
+  test('a file that is missing, of another land or of another format names nothing', () => {
+    for (const raw of [undefined, null, { ...file, scene: 'x' }, { ...file, format: 2 }, { ...file, pieces: undefined }]) expect(notStoneOf(raw, pieces, 'valley-v1').size).toBe(0);
+    expect(notStoneOf(file, undefined, 'valley-v1').size).toBe(0);
   });
 });
 
