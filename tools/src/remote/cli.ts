@@ -30,6 +30,8 @@ const POLL_MS = 30_000;
 /** GitHub's own bad minutes: this many asks in a row may fail before the wait gives up. */
 const POLL_FAILURES = 20;
 const WORKFLOW = '.github/workflows/remote.yml';
+/** The job of the workflow that does the lane's work and keeps its files. */
+export const WORK_JOB = 'Run the job';
 const RUNNER = 'tools/src/remote/runner.ts';
 const USAGE = `usage: pnpm remote test [--ref BRANCH] [--files A B ...] [--stage ${STAGES.join('|')}] [--steps ${TEST_STEPS.join(',')}] [--wait] [--max-minutes N] [--out DIR]
        pnpm remote get <run id> [--wait] [--max-minutes N] [--out DIR]`;
@@ -151,6 +153,20 @@ export function verdict(run: { conclusion: string | null; head_branch: string | 
 export const isRemoteRun = (run: { event: string; path: string; head_branch: string | null }): boolean =>
   run.event === 'push' && run.path.split('@')[0] === WORKFLOW && /^run\/\d+\/./.test(run.head_branch ?? '');
 
+interface RunJob {
+  name: string;
+  status: string;
+  conclusion: string | null;
+  completed_at: string | null;
+}
+
+/** The run as its own job tells it. The job that deletes the branch waits for a machine of its own (50 minutes on 22.12.2026) and holds no answer: once the work is done, the run is. */
+export function asWorked<T extends { status: string; conclusion: string | null; updated_at: string }>(run: T, jobs: readonly RunJob[]): T {
+  const work = jobs.find((j) => j.name === WORK_JOB);
+  if (run.status === 'completed' || work?.status !== 'completed') return run;
+  return { ...run, status: 'completed', conclusion: work.conclusion, updated_at: work.completed_at ?? run.updated_at };
+}
+
 interface Run {
   id: number;
   event: string;
@@ -244,13 +260,19 @@ async function send(ask: Extract<Ask, { do: 'send' }>, repo: string): Promise<Ru
   throw new Error(`GitHub started no run for ${branch} in three minutes. If one shows up later at https://github.com/${repo}/actions, bring it with \`pnpm remote get <run id>\``);
 }
 
+/** Asks GitHub for the run, and for its jobs while it has not ended. */
+function look(repo: string, id: number): Run {
+  const run = api<Run>(`repos/${repo}/actions/runs/${id}`);
+  return run.status === 'completed' || !isRemoteRun(run) ? run : asWorked(run, api<{ jobs: RunJob[] }>(`repos/${repo}/actions/runs/${id}/jobs`).jobs);
+}
+
 async function waitFor(repo: string, id: number, maxMinutes: number): Promise<Run> {
   const until = Date.now() + maxMinutes * 60_000;
   let failures = 0;
   let last = '';
   for (;;) {
     try {
-      const run = api<Run>(`repos/${repo}/actions/runs/${id}`);
+      const run = look(repo, id);
       failures = 0;
       if (run.status !== last) console.log(`${new Date().toTimeString().slice(0, 8)} ${run.status}`);
       last = run.status;
@@ -317,7 +339,7 @@ export async function main(argv: readonly string[]): Promise<number> {
     process.chdir(git(['rev-parse', '--show-toplevel']));
     const repo = repoOf(git(['remote', 'get-url', 'origin']));
     if (!repo) throw new Refused('origin is not a repository on GitHub');
-    let run = ask.do === 'send' ? await send(ask, repo) : await again(3, 5000, () => api<Run>(`repos/${repo}/actions/runs/${ask.run}`));
+    let run = ask.do === 'send' ? await send(ask, repo) : await again(3, 5000, () => look(repo, ask.run));
     if (!isRemoteRun(run)) throw new Refused(`${run.html_url} is not a run of pnpm remote`);
     console.log(run.html_url);
     if (ask.do === 'send' && !ask.wait) {
