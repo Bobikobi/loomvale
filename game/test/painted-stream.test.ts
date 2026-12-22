@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'vitest';
 
-import { PaintedStream, STREAM, layerKey, type StreamConfig, type StreamLayerMeta, type StreamPort, type StreamUnitMeta } from '../src/painted-stream.js';
+import { PaintedStream, RETRY_MS, STREAM, layerKey, type StreamConfig, type StreamLayerMeta, type StreamPort, type StreamUnitMeta } from '../src/painted-stream.js';
 
 /** a land of `cols` x `rows` units of 1280 x 896 (20 x 14 cells), six layers each of the unit's size */
 function land(cols: number, rows: number, uw = 1280, uh = 896): StreamUnitMeta[] {
@@ -209,6 +209,36 @@ describe('the painted stream (V5b)', () => {
     expect(r.s.state(layerKey({ ux: 0, uy: 0 }, 'ground'))).toBe('absent');
     await r.settle(at(600, 450), 100);
     expect(r.s.complete()).toBe(true);
+  });
+
+  test('a fetch that keeps failing waits longer each time, and one that lands clears the wait', async () => {
+    const r = rig(land(1, 1), { fetches: 1 });
+    const view = at(600, 450);
+    const failNext = async () => {
+      r.pending.shift()!.fail();
+      await r.flush();
+    };
+    const key = layerKey({ ux: 0, uy: 0 }, 'ground');
+    const asks = () => r.pending.filter((p) => p.url.includes('ground-0-0')).length;
+    r.s.tick(view);
+    await failNext();
+    // the next tick asks for another layer, not for the failed one at once
+    r.s.tick(view);
+    expect(asks()).toBe(0);
+    expect(r.s.state(key)).toBe('absent');
+    r.pending.shift()!.done();
+    await r.flush();
+    r.advance(RETRY_MS);
+    r.s.tick(view);
+    expect(asks()).toBe(1);
+    await failNext();
+    // twice the wait after the second failure
+    r.pending.length = 0;
+    r.advance(RETRY_MS);
+    r.s.tick(view);
+    expect(asks()).toBe(0);
+    await r.settle(view, 200);
+    expect(r.s.state(key)).toBe('resident');
   });
 
   test('a fetch that lands after its unit was evicted is dropped, not uploaded', async () => {
