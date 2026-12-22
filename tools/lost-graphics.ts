@@ -64,7 +64,7 @@ try {
   await page.waitFor('!!__game.session && __game.session.started', 'the wake', 30_000);
   await closeBoxes(page);
   const from = await page.eval<string>('__game.session.pos.join()');
-  for (const key of ['KeyD', 'KeyS', 'KeyW', 'KeyA']) {
+  for (const key of ['ArrowRight', 'ArrowDown', 'ArrowUp', 'ArrowLeft']) {
     await page.key(key, 'keyDown');
     await sleep(2500);
     await page.key(key, 'keyUp');
@@ -81,6 +81,7 @@ try {
   say('she stood at', from, 'and now', before);
   say('the graphics go and come back', await lose(page));
   for (let i = 0; i < 150 && loads() < 2; i++) await sleep(200);
+  await sleep(2000);
   await page.waitFor(`!!window.__game?.world && !!document.querySelector('.title-screen button')`, 'the title and the valley again', 120_000);
   judge('the game is saved before the page goes', told.indexOf('save') > 0 && told.indexOf('save') < told.lastIndexOf('load') && (told.indexOf('leaves') < 0 || told.indexOf('save') < told.indexOf('leaves')), told.join(' > '));
   const saved = await page.eval<string>(SAVED);
