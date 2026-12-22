@@ -237,7 +237,8 @@ export async function main(argv: readonly string[]): Promise<number> {
     for (const build of builds) {
       const local = await serve(resolve(build.dist));
       try {
-        for (const group of byPage(stills).values()) {
+        const groups = [...byPage(stills).values()];
+        for (let group = groups.shift(); group; group = groups.shift()) {
           let t0 = Date.now();
           const page = await browser.newPage(view);
           await page.send('Page.addScriptToEvaluateOnNewDocument', { source: SEEDED_RANDOM });
@@ -248,16 +249,19 @@ export async function main(argv: readonly string[]): Promise<number> {
           if (!(await page.eval<boolean>('!!(window.__painted && window.__painted.stream)'))) throw new Error('this build has no painted land: it was built with the pixel ground');
           await page.eval(`(() => { document.getElementById('ui').style.visibility = 'hidden'; return 1; })()`);
           await page.eval('(window.__zoom = window.__game.world.cameras.main.zoom, 1)');
-          for (const s of group) {
+          for (const [i, s] of group.entries()) {
             let got: Awaited<ReturnType<typeof take>>;
             try {
               got = await take(page, s);
             } catch (e) {
-              if (!(e instanceof NotTaken)) throw e;
-              missed.push(join(build.id, e.message));
+              const why = e instanceof Error ? e.message : String(e);
+              missed.push(`${build.id ? `${build.id}/` : ''}${why.startsWith(s.name) ? why : `${s.name}: ${why}`}`);
               console.log(`MISSED ${missed.at(-1)}`);
               t0 = Date.now();
-              continue;
+              if (e instanceof NotTaken) continue;
+              // the page itself may be broken: the rest of its scenes get a new one
+              if (i + 1 < group.length) groups.unshift(group.slice(i + 1));
+              break;
             }
             const { png, facts } = got;
             writeFileSync(join(out, build.id, `${s.name}.png`), png);
