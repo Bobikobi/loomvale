@@ -708,6 +708,12 @@ export const NpcBody = Type.Object(
           }),
           when: Type.Optional(When),
           locked: Type.Optional(Type.String({ minLength: 1, maxLength: 60, description: 'The one line told at the door while `when` does not hold. Left out: "It is locked."' })),
+          bed: Type.Optional(
+            Type.Boolean({
+              description:
+                'The house has a bed the player may sleep in (DECISIONS 2026-12-21, the cellar Maru gives): lying down in it is the `sleep` action, taken from the step of the door while `when` holds, from 19:00 to dawn, in a safe place; the night passes, health comes back to full and the player wakes at 05:00. Left out: no bed.',
+            }),
+          ),
           note: Type.Optional({
             ...Text,
             description:
