@@ -1,10 +1,10 @@
 /**
  * Where the still water's shader can write (#1204 speed, "the still water is drawn only where there is water"). STILL_FS (waterstill.ts) returns the identity (1 for the
- * darks pass, 0 for the lights pass) at every pixel whose water texel is dry, and inside the smooth box at every pixel whose 4 x 4 texels round it hold less than half a
- * coverage; so the two quads of a unit need cover only the pixels that can leave that rule. This file is the pure reading of that: from the baked field's alpha it makes,
+ * darks pass, 0 for the lights pass) at every pixel with no water in the four texels nearest it, and near the bank at every pixel whose 4 x 4 texels round it hold less than
+ * half a coverage; so the two quads of a unit need cover only the pixels that can leave that rule. This file is the pure reading of that: from the baked field's alpha it makes,
  * once when the field loads, the few tight rectangles of each unit, and nothing else (no engine, no texture).
  */
-import { STILL, STILL_CELL, type StillScene, smoothBoxOf } from './waterstill';
+import { STILL, STILL_CELL, type StillScene } from './waterstill';
 
 /** A rectangle in scene px, the rows counted from the top as the pictures are. */
 export interface PxRect {
@@ -14,7 +14,7 @@ export interface PxRect {
   h: number;
 }
 
-/** What the reading needs of the land: the field's alpha (a texel is water from 128), its grid, the scene pixels a texel spans, the scene's size and the smooth box. */
+/** What the reading needs of the land: the field's alpha (a texel is water from 128), its grid, the scene pixels a texel spans and the scene's size. */
 export interface WaterReach {
   /** the field's alpha a texel, rows from the top as the picture is */
   alpha: ArrayLike<number>;
@@ -27,13 +27,11 @@ export interface WaterReach {
   /** scene pixels per effect cell (uArt) and where the cells start against the plate's pixels (STILL.grid): the shader takes a pixel's cell, and the field at that cell's centre */
   art: number;
   offset: readonly [number, number];
-  /** scene.json water.smooth as the shader reads it (smoothBoxOf: x0, y0, x1, y1 in scene px, the rows counted from the bottom); all zero is nowhere */
-  smooth: readonly [number, number, number, number];
 }
 
 /** The reach of a land from its scene data and the field's alpha. */
-export function reachOf(scene: Pick<StillScene, 'width' | 'height' | 'water'>, alpha: ArrayLike<number>, gw: number, gh: number, cell: number): WaterReach {
-  return { alpha, gw, gh, cell, art: STILL_CELL, offset: [STILL.grid.x, STILL.grid.y], width: scene.width, height: scene.height, smooth: smoothBoxOf(scene) };
+export function reachOf(scene: Pick<StillScene, 'width' | 'height'>, alpha: ArrayLike<number>, gw: number, gh: number, cell: number): WaterReach {
+  return { alpha, gw, gh, cell, art: STILL_CELL, offset: [STILL.grid.x, STILL.grid.y], width: scene.width, height: scene.height };
 }
 
 /** A rectangle's part of its unit's own pictures (plate, tone, shadows) in their texture coordinate, which runs up from the unit's bottom: (x, y, w, h) shares, (0, 0, 1, 1) for the whole unit. */
@@ -62,21 +60,12 @@ export function texelRowOf(r: WaterReach, py: number): number {
   return r.gh - 1 - up;
 }
 
-/** Whether the shader's smooth box holds the cell centre of this pixel (scene px, rows from the bottom). */
-export function inSmoothBox(r: WaterReach, px: number, py: number): boolean {
-  const [x0, y0, x1, y1] = r.smooth;
-  const [cx, cy] = cellCentre(r, px, py);
-  return cx >= x0 && cx < x1 && cy >= y0 && cy < y1;
-}
-
 const wet = (r: WaterReach, tx: number, ty: number): boolean => tx >= 0 && ty >= 0 && tx < r.gw && ty < r.gh && r.alpha[ty * r.gw + tx]! >= 128;
 
-/** Whether the shader can write a non-identity colour at this scene pixel: its texel is water, or, inside the smooth box, one of the texels the spline reaches is. */
+/** Whether the shader can write a non-identity colour at this scene pixel: one of the texels the spline reaches is water. */
 export function canWrite(r: WaterReach, px: number, py: number): boolean {
   const tx = texelColOf(r, px);
   const ty = texelRowOf(r, py);
-  if (wet(r, tx, ty)) return true;
-  if (!inSmoothBox(r, px, py)) return false;
   for (let dy = -SMOOTH_REACH; dy <= SMOOTH_REACH; dy++) for (let dx = -SMOOTH_REACH; dx <= SMOOTH_REACH; dx++) if (wet(r, tx + dx, ty + dy)) return true;
   return false;
 }
@@ -106,7 +95,7 @@ export const DRAW_COST_PX = 8000;
 export function unitRects(r: WaterReach, unit: PxRect, maxRects = 6, drawCost = DRAW_COST_PX): PxRect[] {
   const ux1 = unit.x + unit.w;
   const uy1 = unit.y + unit.h;
-  // the texels the unit's pixels read, and whether each can matter (its own water, or water within reach inside the smooth box)
+  // the texels the unit's pixels read, and whether each can matter (water within reach)
   const cols: number[] = [];
   for (let px = unit.x; px < ux1; px++) {
     const t = texelColOf(r, px);
@@ -120,32 +109,12 @@ export function unitRects(r: WaterReach, unit: PxRect, maxRects = 6, drawCost = 
   const cw = cols.length;
   const rh = rows.length;
   const mark = new Uint8Array(cw * rh);
-  // a texel matters when a pixel on it can be written: its own water everywhere, the reach of water only where the smooth box lies over it (the box's texels are found by their pixels)
+  // a texel matters when a pixel on it can be written: water within the spline's reach
   for (let j = 0; j < rh; j++) {
     for (let i = 0; i < cw; i++) {
-      const tx = cols[i]!;
-      const ty = rows[j]!;
-      if (wet(r, tx, ty)) mark[j * cw + i] = 1;
-    }
-  }
-  const [bx0, by0, bx1, by1] = r.smooth;
-  if (bx1 > bx0 && by1 > by0) {
-    for (let j = 0; j < rh; j++) {
-      for (let i = 0; i < cw; i++) {
-        if (mark[j * cw + i]) continue;
-        const tx = cols[i]!;
-        const ty = rows[j]!;
-        // a texel whose pixels may lie in the box (the box's edges are kept whole texels or not, so the test is by the texel's own pixel span, widened by a pixel)
-        const slack = r.cell + r.art + Math.abs(r.offset[0]) + Math.abs(r.offset[1]);
-        const x0 = tx * r.cell - slack;
-        const x1 = (tx + 1) * r.cell + slack;
-        const yUp1 = (r.gh - ty) * r.cell + slack;
-        const yUp0 = (r.gh - 1 - ty) * r.cell - slack;
-        if (x1 <= bx0 || x0 >= bx1 || yUp1 <= by0 || yUp0 >= by1) continue;
-        let near = false;
-        for (let dy = -SMOOTH_REACH; dy <= SMOOTH_REACH && !near; dy++) for (let dx = -SMOOTH_REACH; dx <= SMOOTH_REACH && !near; dx++) near = wet(r, tx + dx, ty + dy);
-        if (near) mark[j * cw + i] = 1;
-      }
+      let near = false;
+      for (let dy = -SMOOTH_REACH; dy <= SMOOTH_REACH && !near; dy++) for (let dx = -SMOOTH_REACH; dx <= SMOOTH_REACH && !near; dx++) near = wet(r, cols[i]! + dx, rows[j]! + dy);
+      if (near) mark[j * cw + i] = 1;
     }
   }
   // the box of every texel that matters, then cut where a cut saves the most: a box is cut along a row or a column into two tight boxes while that takes off more than a draw is worth

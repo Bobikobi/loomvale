@@ -1,6 +1,6 @@
 import { describe, expect, test, vi } from 'vitest';
 
-import { STILL, STILL_CELL, STILL_FS, smoothBoxOf, stillFs, type StillNumbers } from '../src/waterstill.js';
+import { STILL, STILL_CELL, STILL_FS, RIM, stillFs, type StillNumbers } from '../src/waterstill.js';
 import { StillWater } from '../src/waterstill-layers.js';
 
 vi.mock('phaser', () => ({ BlendModes: { MULTIPLY: 1, ADD: 2 } }));
@@ -83,9 +83,9 @@ describe('the shader source', () => {
   test('takes its numbers from the object it is built from', () => {
     const other: StillNumbers = { ...STILL, foam: { ...STILL.foam, cut: 0.31 }, grid: { x: 0.5, y: 0.25 } };
     const fs = stillFs(other);
-    expect(fs).toContain('nf > 0.31 -');
+    expect(fs).toContain('smoothstep(0.31 - 0.08, 0.31 + 0.08, nf');
     expect(fs).toContain('vec2(0.500, 0.250)');
-    expect(STILL_FS).toContain(`nf > ${STILL.foam.cut.toFixed(2)} -`);
+    expect(STILL_FS).toContain(`smoothstep(${STILL.foam.cut.toFixed(2)} - 0.08`);
     expect(fs).not.toBe(STILL_FS);
   });
 
@@ -127,19 +127,24 @@ describe('the water hue family and the midday glare (order v11b)', () => {
   });
 });
 
-describe('the smoothed outline of a land\'s box (scene.json water.smooth)', () => {
-  test('the box reaches the shader in scene px with its rows counted from the bottom, and a land without one gets nowhere', () => {
-    expect(smoothBoxOf({ height: 1792, water: { smooth: [544, 520, 736, 1640] } })).toEqual([544, 152, 736, 1272]);
-    expect(smoothBoxOf({ height: 1792, water: { slope: 1 } })).toEqual([0, 0, 0, 0]);
-    expect(smoothBoxOf({ height: 1792 })).toEqual([0, 0, 0, 0]);
-  });
-
-  test('the shader takes the water\'s coverage smoothly inside the box only, and keeps the texel\'s own test everywhere else', () => {
-    expect(STILL_FS).toContain('uniform vec4 uSmooth;');
-    expect(STILL_FS).toContain('if (centre.x >= uSmooth.x && centre.x < uSmooth.z && centre.y >= uSmooth.y && centre.y < uSmooth.w) {');
+describe('the outline at the waterline', () => {
+  test('the shader takes the water\'s coverage smoothly near the bank, on wet and dry texels alike, and a texel speaks for itself away from it', () => {
+    expect(RIM).toBeGreaterThanOrEqual(STILL.foam.hi + 2); // the foam's widest reach, and the spline's
+    expect(STILL_FS).toContain(`bool rim = fd.a >= 0.5 ? fd.b * 255.0 / 4.0 < ${RIM.toFixed(1)}`);
+    expect(STILL_FS).toContain('if (rim) {');
     expect(STILL_FS).toContain('float wk = bspline(kx, ff.x) * bspline(ky, ff.y);');
     expect(STILL_FS).toContain('if (cov < 0.5) { gl_FragColor = vec4(vec3(ident), 1.0); return; }');
     expect(STILL_FS).toContain('} else if (fd.a < 0.5) { gl_FragColor = vec4(vec3(ident), 1.0); return; }');
+  });
+
+  test('the layer fades to the painting\'s own colour at the bank, and the foam and the dashes give back less light in the dark', () => {
+    expect(STILL.edge[0]).toBeLessThan(1);
+    expect(STILL.edge[1]).toBeLessThanOrEqual(3);
+    expect(STILL_FS).toContain('darkOut = mix(vec3(1.0), darkOut, soft);');
+    expect(STILL.night.k).toBeLessThan(0.5);
+    expect(STILL.night.k).toBeGreaterThan(0);
+    expect(STILL_FS).toContain('* hour * foam) * dim;');
+    expect(STILL_FS).toContain('* hour * dash');
   });
 
   test('the cubic B-spline weights of the four texels sum to one', () => {

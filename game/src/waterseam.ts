@@ -241,6 +241,36 @@ export function seamPixels(plate: Uint8ClampedArray, sw: number, sh: number, art
   return { rgba, seam, fixed };
 }
 
+/** what joins the bed up to the painted shore: blue over red and green in the plate, and how far from the bed's own water (scene px) */
+export const SHALLOWS = { blueOverRed: 30, blueUnderGreen: 6, reach: 40 } as const;
+
+/**
+ * The painted shallows the bed left out. The bed is the walk map's water, coarse and short of the shore; the painting's pale shallows between the two were no water to the layer, so its foam, its hue and
+ * its dark ended on a stair of straight steps in the middle of the painted water, by day and more so by night. The bed floods outward through water-blue plate pixels joined to it, `reach` steps at most.
+ * `mask` (1 = water) is changed in place; returns how many pixels were added.
+ */
+export function growToShore(mask: Uint8Array, plate: Uint8ClampedArray, sw: number, sh: number): number {
+  let ring: number[] = [];
+  for (let i = 0; i < mask.length; i++) if (mask[i]) ring.push(i);
+  let added = 0;
+  for (let step = 0; step < SHALLOWS.reach && ring.length; step++) {
+    const next: number[] = [];
+    for (const i of ring) {
+      const x = i % sw;
+      for (const j of [x > 0 ? i - 1 : -1, x < sw - 1 ? i + 1 : -1, i - sw, i + sw]) {
+        if (j < 0 || j >= sw * sh || mask[j]) continue;
+        const b = plate[j * 4 + 2]!;
+        if (b - plate[j * 4]! < SHALLOWS.blueOverRed || b < plate[j * 4 + 1]! - SHALLOWS.blueUnderGreen) continue;
+        mask[j] = 1;
+        next.push(j);
+      }
+    }
+    added += next.length;
+    ring = next;
+  }
+  return added;
+}
+
 /** what counts as a patch of painted water the bed missed: its blue, its least size and how much of its rim must lie on bed water */
 export const MISSED = { blueOverRed: 80, blueOverGreen: 28, luma: 0.3, area: 900, rim: 0.2, grow: 3 } as const;
 

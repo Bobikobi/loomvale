@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'vitest';
 
-import { addMissedWater, MISSED, SEAM, seamPixels, toneAtScene } from '../src/waterseam.js';
+import { addMissedWater, growToShore, MISSED, SEAM, SHALLOWS, seamPixels, toneAtScene } from '../src/waterseam.js';
 
 /** a plate of `w` x `h` art pixels at art 1: the top `cut` rows `top`, the rest `bottom` (RGB) */
 function plateOf(w: number, h: number, cut: number, top: number[], bottom: number[]): Uint8ClampedArray {
@@ -127,5 +127,35 @@ describe('the seam multiplier at scene resolution', () => {
     const fixed = toneAtScene(art, new Uint8Array([1]), 1, plate, sw, sh, 4, { x: 0, y: 0 });
     expect(plain[0]).toBeGreaterThan(240);
     expect(fixed[0]).toBeLessThan(110);
+  });
+});
+
+describe('the painted shallows between the bed and the shore', () => {
+  const w = 120;
+  const h = 20;
+  const at = (colour: (x: number) => readonly [number, number, number]): { mask: Uint8Array; plate: Uint8ClampedArray } => {
+    const mask = new Uint8Array(w * h);
+    const plate = new Uint8ClampedArray(w * h * 4);
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { mask[y * w + x] = x < 30 ? 1 : 0; plate.set([...colour(x), 255], (y * w + x) * 4); }
+    return { mask, plate };
+  };
+  const PALE = [110, 150, 175] as const; // the pale shallows
+  const SAND = [226, 190, 120] as const;
+  const GRASS = [90, 120, 60] as const;
+
+  test('the bed floods through them and stops at the sand and at the grass', () => {
+    for (const land of [SAND, GRASS]) {
+      const { mask, plate } = at((x) => (x < 44 ? PALE : land));
+      expect(growToShore(mask, plate, w, h)).toBe(14 * h);
+      expect(mask[10 * w + 43]).toBe(1);
+      expect(mask[10 * w + 44]).toBe(0);
+    }
+  });
+
+  test('blue that is not joined to the bed is not water, and the flood has a reach', () => {
+    const gap = at((x) => (x < 30 || x > 40 ? PALE : SAND));
+    expect(growToShore(gap.mask, gap.plate, w, h)).toBe(0);
+    const wide = at(() => PALE);
+    expect(growToShore(wide.mask, wide.plate, w, h)).toBe(SHALLOWS.reach * h);
   });
 });
