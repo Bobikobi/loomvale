@@ -6,6 +6,8 @@
  * safe side at night, and no den stops a stone thrown from its spot.
  * The same promise was once held on the frozen pixel map alone, and the redrawn valley broke it unseen.
  */
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { beforeAll, describe, expect, test } from 'vitest';
 
 import {
@@ -30,6 +32,9 @@ import {
   windowOpen,
 } from '@game/kernel';
 
+import { REPO_ROOT } from '../src/load.js';
+import { crownOver, setCrowns } from '../src/node-crowns.js';
+import { CELL } from '../src/valley-overlap.js';
 import { type Tile, loadBundle } from './helpers/world.js';
 
 let b: Bundle;
@@ -205,12 +210,12 @@ describe('the first night on the shipped map', () => {
     }
   });
 
-  test('off the opening, every wolf is still met by night on the roads out of the valley', () => {
+  test('off the opening, every other wolf is still met by night on the roads out of the valley (the camp\'s is met at the camp, above)', () => {
     const view = { restored: ['core/old-bridge', 'core/arch-way'], camp: [Object.keys(b.camps)[0]!] };
     const ground = [...reachFrom([b.pockets['core/north-meadow']!.wake].map((w): Tile => [w.x, w.y]), view).keys()].map((k) => k.split(',').map(Number) as Tile);
     const [x, y] = campTile(b, 'fire')!;
     const met = new Set<string>();
-    for (const [from, to] of [[into('core/town-square'), into('core/descent-gate')], [beside('the campfire', { x, y, w: 1, h: 1 }), into('core/shore-gate')]] as const) {
+    for (const [from, to] of [[into('core/night-threshold'), into('core/descent-gate')], [beside('the campfire', { x, y, w: 1, h: 1 }), into('core/shore-gate')]] as const) {
       const start = ground.filter(from.done);
       const l = leg(start, to, view);
       const out = reachFrom(start, view);
@@ -221,7 +226,15 @@ describe('the first night on the shipped map', () => {
         if (sure) met.add(h.id);
       }
     }
-    expect([...met].sort()).toEqual(hazardsOf(b).filter((h) => h.kind === 'predator').map((h) => h.id).sort());
+    expect([...met, 'core/camp-wolf'].sort()).toEqual(hazardsOf(b).filter((h) => h.kind === 'predator').map((h) => h.id).sort());
+  });
+
+  test('a wolf in its den is seen: no painted tree stands in front of its middle', () => {
+    const read = (f: string) => JSON.parse(readFileSync(join(REPO_ROOT, 'game', 'painted', f), 'utf8'));
+    const crowns = [...read('valley-v1.crowns.json').crowns, ...setCrowns(read('valley-v1.woods.json'), b.map.props, b.map.slots)];
+    const dens = b.map.props.filter((p) => p.hazard?.kind === 'predator' && !p.hazard.round);
+    expect(dens.length).toBeGreaterThan(0);
+    for (const p of dens) expect(crownOver({ id: p.id!, x: p.x, y: p.y, art: CELL / 2 }, crowns)?.[0], p.id).toBeUndefined();
   });
 
   test('no den takes the herbs or a throw: a safe side at every herb bush, and two tiles between a den and a stone spot', () => {

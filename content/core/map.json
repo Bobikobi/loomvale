@@ -1337,8 +1337,8 @@
       {
         "id": "core/camp-wolf",
         "sprite": "core/base-kit:props/hazard_wolf",
-        "x": 14,
-        "y": 17,
+        "x": 18,
+        "y": 14,
         "w": 1,
         "h": 1,
         "solid": true,

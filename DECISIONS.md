@@ -7556,15 +7556,6 @@ The cottage room draws a writing desk and a wall map only where the character's 
 
 `home.bed` (optional boolean, left out: no bed) says a house has a bed the player may sleep in (the cellar Maru gives, DECISIONS 2026-12-21). Split from the sleep action's pull request because `schema/src/index.ts` is a shared file (AGENTS.md: its own small pull request first, the manager's ruling, as for `home.note`). Nothing reads the field yet and no content sets it; the kernel's `sleep` action and its tests land in the next pull request.
 **Retry when:** a home needs more than one bed or a bed that is not a cellar: then a list or a piece keyed by room, not more flags. Model: claude-sonnet-5-5. Link: this pull request.
-## 2026-12-22 ✅ The opening's night road is out of every wolf's sight again, and a test holds it on the shipped map
-
-**Found:** at dusk 19 of the opening's 97 tiles killed; at night, 120 deaths of 120. The town sign shut the second stair, so the last walk met pit and wolf. The tests read a frozen map.
-**What:** the sign to (25,4); the ruins wolf to (26,23); the camp wolf to (14,17), reach 1; a dead tree to (26,5). Of P-5c (2026-10-11) only the pit stays.
-**Result:** 0 of 105 tiles, 0 deaths, the last walk 16 steps for 29; the coin's leg 54 to 50 (G59 exception). `tools/test/first-night.test.ts` holds it, and every wolf is met.
-**Tried and undone:** the camp wolf at (18,17) shut two herb bushes, at (12,18) it blocked the walk to the reeds; the ruins wolf at (28,21) stopped a stone's throw.
-**Not chosen:** the road made safe by rule: 7 tiles still kill.
-**Retry when:** the painted tangle lands (#944). Model: claude-opus-5-6. Link: #1722.
-
 
 ## 2026-12-22 ✅ An accepted change lands from a draft with a green light run; the batch runs the browser tests once for all (track #1661)
 
