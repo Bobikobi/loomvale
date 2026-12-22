@@ -439,7 +439,7 @@ describe('the band painter (L15)', () => {
     for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) if (x >= 6 && x < 34 && (y < h - 3 || (x >= 14 && x < 26))) solid[y * w + x] = 1;
     const mask = maskOfAlpha(solid, w, h);
     const drop = 4;
-    for (const [minute, soft] of [[12 * 60, 0.5], [16 * 60 + 30, 0.5]] as const) {
+    for (const [minute, bar] of [[12 * 60, 0.68], [16 * 60 + 30, 1]] as const) {
       const shadow = shadowOf(mask, sunAt(SUN_TODAY, minute));
       const box = shadowBox(shadow, drop);
       const m = 12;
@@ -458,8 +458,9 @@ describe('the band painter (L15)', () => {
       };
       const before = below(new BandPainter().paint([{ ...d, y: d.y + drop }], W, H, 1.8).slice());
       const now = below(new BandPainter().paint([{ ...d, drop }], W, H, 1.8).slice());
-      expect(before.step, `the bar, minute ${minute}`).toBeCloseTo(1, 1);
-      expect(now.step, `minute ${minute}`).toBeLessThan(soft);
+      // today's rule laid the contact in the middle of the soft shade (noon 0.68) or out on the lit ground (16:30, 1.00)
+      expect(before.step, `the bar, minute ${minute}`).toBeCloseTo(bar, 1);
+      expect(now.step, `minute ${minute}`).toBeLessThan(before.step / 2);
       // the ground under it stays shaded: the thing does not float
       expect(now.dark, `minute ${minute}`).toBeGreaterThan(0.5);
     }
