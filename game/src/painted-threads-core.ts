@@ -432,8 +432,19 @@ export interface AtlasFrame {
   y: number;
   w: number;
   h: number;
-  /** the frame's lit px: column in the frame, row from the foot, cover */
-  px: { x: number; r: number; a: number }[];
+  /** the shape it draws, and its lean */
+  shape: number;
+  lean: number;
+}
+
+/** How far a frame of lean `k` moves a shape's rows to a side, foot row first. */
+const leans = (k: number, h: number): number[] => Array.from({ length: h }, (_, r) => Math.round(k * (r / Math.max(1, h - 1)) ** 2) || 0);
+const inFrame = (d: number): number => HALF + Math.max(-HALF, Math.min(HALF, d));
+
+/** A frame's lit px: column in the frame, row from the foot, cover. */
+export function framePx(f: AtlasFrame): { x: number; r: number; a: number }[] {
+  const to = leans(f.lean, f.h);
+  return shapes().list[f.shape]!.px.map(({ d, r, a }) => ({ x: inFrame(d + to[r]!), r, a }));
 }
 
 /** The name of a shape's frame at rest; its lean frames stand around it in the order -LEAN to LEAN, so the frame `k` places on is the lean `k`. */
@@ -454,13 +465,25 @@ export function atlasLayout(width: number): { w: number; h: number; frames: Atla
         y += shelf + 1;
         shelf = 0;
       }
-      const px = s.px.map(({ d, r, a }) => ({ x: HALF + Math.max(-HALF, Math.min(HALF, d + (Math.round(k * (r / Math.max(1, h - 1)) ** 2) || 0))), r, a }));
-      frames.push({ name: `${id}:${k}`, x, y, w: fw, h, px });
+      frames.push({ name: `${id}:${k}`, x, y, w: fw, h, shape: id, lean: k });
       x += fw + 1;
       shelf = Math.max(shelf, h);
     }
   });
   return { w: width, h: y + shelf, frames };
+}
+
+/** The sheet's px, RGBA: white, as see-through as the blade's cover there. The px of a frame never share a place, and frames never touch, so each is written once. */
+export function atlasPixels(a: ReturnType<typeof atlasLayout>): Uint8ClampedArray<ArrayBuffer> {
+  // a px as one word: white, its cover the highest byte (the bytes of a word lie lowest first on everything a browser runs on)
+  const d = new Uint32Array(a.w * a.h);
+  const list = shapes().list;
+  for (const f of a.frames) {
+    const to = leans(f.lean, f.h);
+    const foot = (f.y + f.h - 1) * a.w + f.x;
+    for (const p of list[f.shape]!.px) d[foot - p.r * a.w + inFrame(p.d + to[p.r]!)] = ((Math.round(p.a * 255) << 24) | 0xffffff) >>> 0;
+  }
+  return new Uint8ClampedArray(d.buffer);
 }
 
 /** A thread that stands in front of some sprites it overlaps (the nearest of them at depth `lb`) and behind others (the farthest at `ub`): its layer's depth lies strictly between. */

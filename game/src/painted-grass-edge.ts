@@ -49,7 +49,7 @@ export interface EdgeReads {
   meadow(x: number, y: number): boolean;
   /** whether a px is a pebble, bare earth or a flower, over the chunk and a few px round it */
   bare(x: number, y: number): boolean;
-  /** whether a painted plant stands there: no blade and no shade */
+  /** whether a painted plant or a wall stands there: no blade and no shade */
   plant(x: number, y: number): boolean;
   /** the painted ground over the chunk and `FIELD_MARGIN` round it */
   patch: Patch;
@@ -73,43 +73,46 @@ export interface Field {
 
 const FAR = 1 << 28;
 
-/** A chamfer distance (3 a step, 4 a diagonal) from every px of `from` that is set, and which px it came from. */
-function chamfer(from: Uint8Array, w: number, h: number): { d: Int32Array; at: Int32Array } {
-  const d = new Int32Array(w * h).fill(FAR);
-  const at = new Int32Array(w * h).fill(-1);
-  for (let i = 0; i < w * h; i++) if (from[i]) {
-    d[i] = 0;
-    at[i] = i;
-  }
-  const take = (i: number, j: number, step: number): void => {
-    if (d[j]! + step < d[i]!) {
-      d[i] = d[j]! + step;
-      at[i] = at[j]!;
-    }
-  };
+/** A chamfer distance (3 a step, 4 a diagonal) from every px to the nearest that is set (`to` 1) or not (0), and which px it came from. Written out plain on a copy with a px of border: it runs three times a chunk. */
+function chamfer(set: Uint8Array, to: 0 | 1, w: number, h: number): { d: Int32Array; at: Int32Array } {
+  const W = w + 2;
+  const d = new Int32Array(W * (h + 2)).fill(FAR);
+  const at = new Int32Array(W * (h + 2)).fill(-1);
   for (let y = 0; y < h; y++) {
     for (let x = 0; x < w; x++) {
-      const i = y * w + x;
-      if (x > 0) take(i, i - 1, 3);
-      if (y > 0) {
-        take(i, i - w, 3);
-        if (x > 0) take(i, i - w - 1, 4);
-        if (x < w - 1) take(i, i - w + 1, 4);
+      if (set[y * w + x] !== to) continue;
+      const i = (y + 1) * W + x + 1;
+      d[i] = 0;
+      at[i] = y * w + x;
+    }
+  }
+  for (const s of [1, -1]) {
+    for (let row = 0, start = s > 0 ? W + 1 : h * W + w; row < h; row++, start += s * W) {
+      for (let k = 0, i = start; k < w; k++, i += s) {
+        let best = d[i]!;
+        if (best === 0) continue;
+        let from = -1;
+        let v = d[i - s]! + 3;
+        if (v < best) { best = v; from = i - s; }
+        v = d[i - s * W]! + 3;
+        if (v < best) { best = v; from = i - s * W; }
+        v = d[i - s * W - 1]! + 4;
+        if (v < best) { best = v; from = i - s * W - 1; }
+        v = d[i - s * W + 1]! + 4;
+        if (v < best) { best = v; from = i - s * W + 1; }
+        if (from < 0) continue;
+        d[i] = best;
+        at[i] = at[from]!;
       }
     }
   }
-  for (let y = h - 1; y >= 0; y--) {
-    for (let x = w - 1; x >= 0; x--) {
-      const i = y * w + x;
-      if (x < w - 1) take(i, i + 1, 3);
-      if (y < h - 1) {
-        take(i, i + w, 3);
-        if (x > 0) take(i, i + w - 1, 4);
-        if (x < w - 1) take(i, i + w + 1, 4);
-      }
-    }
+  const out = { d: new Int32Array(w * h), at: new Int32Array(w * h) };
+  for (let y = 0; y < h; y++) {
+    const i = (y + 1) * W + 1;
+    out.d.set(d.subarray(i, i + w), y * w);
+    out.at.set(at.subarray(i, i + w), y * w);
   }
-  return { d, at };
+  return out;
 }
 
 /** The greatest value within `r` px either way, along one axis: a running window (`stride` between two of a line's px, `n` px in it). */
@@ -130,13 +133,11 @@ function slide(src: Float32Array, out: Float32Array, start: number, stride: numb
 
 export function edgeField(meadow: EdgeReads['meadow'], x: number, y: number, w: number, h: number): Field {
   const set = new Uint8Array(w * h);
-  const unset = new Uint8Array(w * h);
   let inside = 0;
   for (let j = 0; j < h; j++) {
     for (let i = 0; i < w; i++) {
       const on = meadow(x + i, y + j) ? 1 : 0;
       set[j * w + i] = on;
-      unset[j * w + i] = 1 - on;
       inside += on;
     }
   }
@@ -150,8 +151,8 @@ export function edgeField(meadow: EdgeReads['meadow'], x: number, y: number, w: 
     if (inside) for (let i = 0; i < w * h; i++) green[i] = i;
     return out;
   }
-  const out_ = chamfer(set, w, h);
-  const in_ = chamfer(unset, w, h);
+  const out_ = chamfer(set, 1, w, h);
+  const in_ = chamfer(set, 0, w, h);
   for (let i = 0; i < w * h; i++) sd[i] = set[i] ? in_.d[i]! / 3 : -out_.d[i]! / 3;
   const capped = new Float32Array(w * h);
   for (let i = 0; i < w * h; i++) capped[i] = Math.min(DEEP_CAP, Math.max(0, sd[i]!));
@@ -161,7 +162,7 @@ export function edgeField(meadow: EdgeReads['meadow'], x: number, y: number, w: 
   for (let i = 0; i < w; i++) slide(across, deep, i, w, h, DEEP_R, queue);
   const well = new Uint8Array(w * h);
   for (let i = 0; i < w * h; i++) well[i] = set[i] && sd[i]! >= Math.min(6, 0.5 * deep[i]!) ? 1 : 0;
-  green.set(chamfer(well, w, h).at);
+  green.set(chamfer(well, 1, w, h).at);
   return out;
 }
 
@@ -232,16 +233,31 @@ const waterAt = (p: Patch, x: number, y: number): boolean => {
   return b > r && b >= g;
 };
 
-/** path earth: warm light px on most of the 7 x 7 round it */
-function earthAt(p: Patch, x: number, y: number): boolean {
+/** the most blue to a red in path earth, and the luma past which warm ground is sand and no longer earth */
+const EARTH_BLUE = 0.4;
+const SAND_LUMA = 175;
+
+/**
+ * Warm light ground on most of the 7 x 7 round a px (path earth, sand, paving, a tan wall): no shade falls on it, and no sprout stands on it but path earth's. `earth` is path earth: the
+ * valley's paths hold 0.27 to 0.38 blue to a red and are 157 light at most; its sand, paving, heather and painted walls hold 0.44 to 0.6, and sand is 200 light and more.
+ */
+function warmAt(p: Patch, x: number, y: number): '' | 'warm' | 'earth' {
   let n = 0;
+  let red = 0;
+  let blue = 0;
+  let sand = 0;
   for (let j = -3; j <= 3; j++) {
     for (let i = -3; i <= 3; i++) {
       const [r, g, b] = rgbAt(p, x + i, y + j);
-      if (r > g * 1.08 && lumaOf(r, g, b) > 95) n++;
+      const l = lumaOf(r, g, b);
+      if (r <= g * 1.08 || l <= 95) continue;
+      n++;
+      red += r;
+      blue += b;
+      if (l > SAND_LUMA) sand++;
     }
   }
-  return n > 19;
+  return n <= 19 ? '' : blue < red * EARTH_BLUE && sand < 3 ? 'earth' : 'warm';
 }
 
 /** A chunk's grass as it goes into the ground: its blades (the ones near the line made smaller), the sprouts past the line, and the marks their feet leave on the ground. */
@@ -301,7 +317,7 @@ export function edgeGrass(i: number, j: number, body: readonly Thread[], reads: 
         if (out > REACH * 1.25) continue;
         const k = Math.max(0, out - wander(x, y) * 0.35 * REACH) / REACH;
         if (k >= 1 || lot(gx, gy, 43) >= (1 - k) ** 0.7 * Math.max(0.05, Math.min(1.5, 0.85 + 2.2 * clump(x, y)))) continue;
-        if (reads.bare(x, y) || reads.plant(x, y) || waterAt(p, x, y) || stoneAt(p, reads.meadow, x, y) || earthAt(p, x, y)) continue;
+        if (reads.bare(x, y) || reads.plant(x, y) || waterAt(p, x, y) || stoneAt(p, reads.meadow, x, y) || warmAt(p, x, y)) continue;
         const g = greenAt(x, y);
         if (!g) continue;
         const d = donor(p, g[0], g[1]);
@@ -326,7 +342,7 @@ export function edgeGrass(i: number, j: number, body: readonly Thread[], reads: 
         const out = Math.max(0, -sd(x, y));
         const k = Math.max(0, out - wander(x, y) * 3) / EARTH_REACH;
         if (k >= 1 || lot(gx, gy, 53) >= (1 - k) * Math.max(0.05, Math.min(1.5, 0.85 + 2.2 * clump(x, y)))) continue;
-        if (!earthAt(p, x, y) || reads.plant(x, y) || waterAt(p, x, y) || stoneAt(p, reads.meadow, x, y)) continue;
+        if (warmAt(p, x, y) !== 'earth' || reads.plant(x, y) || waterAt(p, x, y) || stoneAt(p, reads.meadow, x, y)) continue;
         const g = greenAt(x, y);
         if (!g) continue;
         const d = donor(p, g[0], g[1]);
@@ -418,7 +434,7 @@ export function groundShade(x: number, y: number, w: number, h: number, ground: 
       if (s < 1 / 255) continue;
       const px = x + i;
       const py = y + j;
-      if (plant(px, py) || waterAt(ground, px, py) || stoneAt(ground, meadow, px, py) || earthAt(ground, px, py) || head(px, py)) continue;
+      if (plant(px, py) || waterAt(ground, px, py) || stoneAt(ground, meadow, px, py) || warmAt(ground, px, py) || head(px, py)) continue;
       out[at] = Math.round(s * 255);
     }
   }
@@ -484,7 +500,7 @@ export function flowerTest(flowers: Flowers): (x: number, y: number) => boolean 
 /** how far past a ground unit a blade's mark can reach into it, art px */
 const MARK_REACH = 8;
 
-/** The rectangle of ground `unitShade` reads for a unit: every chunk whose marks can reach it, and `FIELD_MARGIN` round them. */
+/** The rectangle of ground a unit's grass is made from: every chunk whose marks can reach it, and `FIELD_MARGIN` round them. */
 export function shadeReads(x: number, y: number, w: number, h: number): { x: number; y: number; w: number; h: number; i: [number, number]; j: [number, number] } {
   const i: [number, number] = [Math.floor((x - MARK_REACH) / CHUNK.w), Math.floor((x + w - 1 + MARK_REACH) / CHUNK.w)];
   const j: [number, number] = [Math.floor((y - MARK_REACH) / CHUNK.h), Math.floor((y + h - 1 + MARK_REACH) / CHUNK.h)];
@@ -522,27 +538,35 @@ export function unpackChunk({ at, colour }: PackedChunk): Thread[] {
   }));
 }
 
-/**
- * A ground unit's shade, 0 to 255 a px of its rectangle (the marks of every blade and sprout that can reach it), and the threads of every chunk it was made from, which are the thread
- * grass's own: the main thread places them and makes none itself. `ground` covers `shadeReads`. It yields after each chunk, so its worker answers between them.
- */
-export function* unitShade(x: number, y: number, w: number, h: number, ground: Patch, meadow: EdgeReads['meadow'], plant: EdgeReads['plant'], flower: (x: number, y: number) => boolean): Generator<void, { shade: Uint8Array; chunks: PackedChunk[] }> {
-  const read = shadeReads(x, y, w, h);
-  const solid = bareMask(ground);
-  const bare = (ax: number, ay: number): boolean => solid[(ay - ground.y) * ground.w + (ax - ground.x)] === 1 || flower(ax, ay);
-  const colour = (ax: number, ay: number): ReturnType<typeof footColour> => footColour(ground, ax, ay);
-  const marks: Mark[] = [];
-  const chunks: PackedChunk[] = [];
-  for (let j = read.j[0]; j <= read.j[1]; j++) {
-    for (let i = read.i[0]; i <= read.i[1]; i++) {
-      const body = chunkThreads(i, j, { meadow, bare, colour });
-      const grass = edgeGrass(i, j, body, { meadow, bare, plant, patch: ground });
-      for (const m of grass.marks) {
-        if (m.x + m.rx >= x && m.x - m.rx < x + w && m.y + m.ry >= y && m.y - m.ry < y + h) marks.push(m);
-      }
-      chunks.push(packChunk(i, j, grass.threads));
-      yield;
-    }
+/** how far round a chunk its blades ask whether the ground is bare: the tallest and the widest of them, and the px `bareMask` itself looks round */
+const BARE_MARGIN = 22;
+
+/** A chunk's own part of a wider patch, with the px round it that `bareMask` is asked about. */
+export function barePatch(p: Patch, i: number, j: number): Patch {
+  const x = i * CHUNK.w - BARE_MARGIN;
+  const y = j * CHUNK.h - BARE_MARGIN;
+  const w = CHUNK.w + 2 * BARE_MARGIN;
+  const h = CHUNK.h + 2 * BARE_MARGIN;
+  const data = new Uint8ClampedArray(w * h * 4);
+  for (let row = 0; row < h; row++) {
+    const at = ((y + row - p.y) * p.w + (x - p.x)) * 4;
+    for (let k = 0; k < w * 4; k++) data[row * w * 4 + k] = p.data[at + k]!;
   }
-  return { shade: groundShade(x, y, w, h, ground, marks, meadow, plant), chunks };
+  return { x, y, w, h, data };
 }
+
+/** Whether a px is bare (`bareMask` over a patch) or a flower's. */
+export function bareTest(p: Patch, flower: (x: number, y: number) => boolean): EdgeReads['bare'] {
+  const solid = bareMask(p);
+  return (x, y) => solid[(y - p.y) * p.w + (x - p.x)] === 1 || flower(x, y);
+}
+
+/** A chunk's grass, whole: its threads and the marks of their feet. `ground` covers the chunk and `FIELD_MARGIN` round it. */
+export function chunkGrass(i: number, j: number, ground: Patch, reads: Pick<EdgeReads, 'meadow' | 'plant'>, flower: (x: number, y: number) => boolean): { threads: Thread[]; marks: Mark[] } {
+  const bare = bareTest(barePatch(ground, i, j), flower);
+  const body = chunkThreads(i, j, { meadow: reads.meadow, bare, colour: (x, y) => footColour(ground, x, y) });
+  return edgeGrass(i, j, body, { ...reads, bare, patch: ground });
+}
+
+/** How far a chunk's middle is from a place, art px. */
+export const chunkAway = (i: number, j: number, x: number, y: number): number => Math.hypot((i + 0.5) * CHUNK.w - x, (j + 0.5) * CHUNK.h - y);

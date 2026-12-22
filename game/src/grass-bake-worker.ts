@@ -1,81 +1,170 @@
 /**
- * The thread grass of a map unit, made off the main thread (its own worker: the shadows' reads and the cover's bakes wait behind nothing): the threads of every chunk that reaches the unit,
- * and the soft shade under them (painted-grass-edge.ts `unitShade`) baked into a copy of the unit's painted ground. The main thread places the threads and lays the picture over the one it
- * has, so the ground's shader does no work more; the picture the main thread reads (the blades' colours) stays the painted one.
+ * The thread grass of the land's units, made off the main thread (a worker of its own: the shadows' reads and the cover's bakes wait behind nothing): the threads of every chunk that reaches a
+ * unit, and the soft shade under them (painted-grass-edge.ts `groundShade`) baked into a copy of the unit's painted ground. The main thread places the threads and lays the picture over the
+ * one it has, so the ground's shader does no work more; the picture the main thread reads (the blades' colours) stays the painted one.
+ *
+ * One queue for every unit asked: the chunks nearest her go first, whichever unit they are of, and are sent a few at a time; a unit's shade comes last, from the marks of all its chunks.
  */
-import { flowerTest, plantsOf, shadeReads, unitShade, type Flowers, type PackedChunk, type PaintedPlant } from './painted-grass-edge';
+import { CHUNK } from './painted-threads-core';
+import { FIELD_MARGIN, chunkAway, chunkGrass, flowerTest, groundShade, packChunk, plantsOf, shadeReads, type Flowers, type Mark, type PackedChunk, type PaintedPlant } from './painted-grass-edge';
 
-export interface GrassGroundAsk {
-  unit: string;
+/** A unit of the land: its rectangle and the files of its ground, its walls and its meadow mask. */
+export interface GrassUnit {
   x: number;
   y: number;
   w: number;
   h: number;
-  /** the unit's own ground picture */
   ground: string;
-  /** every unit of the land, with its ground and its meadow mask */
-  units: readonly { x: number; y: number; w: number; h: number; ground: string; mask: string }[];
+  walls?: string;
+  mask: string;
+}
+
+export interface GrassGroundAsk extends Pick<GrassUnit, 'x' | 'y' | 'w' | 'h'> {
+  unit: string;
+  /** where she stands, art px */
+  her: readonly [number, number];
+  /** every unit of the land */
+  units: readonly GrassUnit[];
   plants: readonly PaintedPlant[];
   flowers: Flowers;
 }
 
+/** She walked while a bake was out. */
+export interface GrassHer {
+  her: readonly [number, number];
+}
+
 export interface GrassGroundBaked {
   unit: string;
+  /** the chunks made since the last answer */
   chunks: PackedChunk[];
+  /** the unit's last answer: the bake is over */
+  done: boolean;
   /** the unit's ground with its shade, stored bottom row first as the upload takes it; none when the bake failed */
   bitmap?: ImageBitmap;
+  /** what the unit's bake took the worker, ms; less than 0 when it failed */
   ms: number;
 }
 
-const picture = async (url: string): Promise<ImageBitmap> => {
+/** how many chunks go in one answer */
+const GROUP = 10;
+/** a unit's shade waits while a chunk nearer her than this is still to be made, art px (a little past the far corner of a wide view) */
+const SEEN = 420;
+
+interface Pictures {
+  unit: GrassUnit;
+  /** the ground's own px, as wide as its picture (which may be wider than the unit) */
+  ground: ImageData;
+  /** 1 where grass grows, 2 where a wall stands, a byte a px of the unit */
+  marks: Uint8Array;
+}
+
+interface Job {
+  ask: GrassGroundAsk;
+  todo: [number, number][];
+  /** the feet's marks by chunk: the shade takes them in the chunks' own order, whatever order they were made in */
+  marks: Map<string, Mark[]>;
+  plant: (x: number, y: number) => boolean;
+  flower: (x: number, y: number) => boolean;
+  ms: number;
+}
+
+let her: readonly [number, number] = [0, 0];
+const jobs: Job[] = [];
+/** the units' pictures, each decoded once and kept until the queue is empty */
+const pictures = new Map<string, Promise<Pictures>>();
+
+async function read(url: string): Promise<ImageData> {
   const res = await fetch(url);
   if (!res.ok) throw new Error(`${url} answered ${res.status}`);
-  return createImageBitmap(await res.blob());
-};
-
-const surface = (w: number, h: number): OffscreenCanvasRenderingContext2D => {
-  const c = new OffscreenCanvas(w, h).getContext('2d', { willReadFrequently: true });
+  const b = await createImageBitmap(await res.blob());
+  const c = new OffscreenCanvas(b.width, b.height).getContext('2d', { willReadFrequently: true });
   if (!c) throw new Error('no 2d context');
-  return c;
-};
+  c.drawImage(b, 0, 0);
+  b.close();
+  return c.getImageData(0, 0, c.canvas.width, c.canvas.height);
+}
 
-async function bakeGrassGround(ask: GrassGroundAsk): Promise<GrassGroundBaked> {
-  const from = performance.now();
-  const read = shadeReads(ask.x, ask.y, ask.w, ask.h);
-  const ground = surface(read.w, read.h);
-  const mask = surface(read.w, read.h);
-  const over = ask.units.filter((u) => u.x < read.x + read.w && u.x + u.w > read.x && u.y < read.y + read.h && u.y + u.h > read.y);
-  let own: ImageBitmap | undefined;
-  await Promise.all(
-    over.map(async (u) => {
-      const [g, m] = await Promise.all([picture(u.ground), picture(u.mask)]);
-      // the unit's own width: a picture may be wider than its unit
-      ground.drawImage(g, 0, 0, u.w, u.h, u.x - read.x, u.y - read.y, u.w, u.h);
-      mask.drawImage(m, u.x - read.x, u.y - read.y);
-      m.close();
-      if (u.ground === ask.ground) own = g;
-      else g.close();
-    }),
-  );
-  if (!own) throw new Error(`the unit ${ask.unit} is not among the land's`);
-  const set = mask.getImageData(0, 0, read.w, read.h).data;
-  const meadow = (x: number, y: number): boolean => {
-    const i = x - read.x;
-    const j = y - read.y;
-    return i >= 0 && j >= 0 && i < read.w && j < read.h && set[(j * read.w + i) * 4]! > 127 && set[(j * read.w + i) * 4 + 3]! > 127;
+function picturesOf(unit: GrassUnit): Promise<Pictures> {
+  let p = pictures.get(unit.ground);
+  if (!p) {
+    p = Promise.all([read(unit.ground), read(unit.mask), unit.walls ? read(unit.walls) : undefined]).then(([ground, mask, walls]) => {
+      const marks = new Uint8Array(unit.w * unit.h);
+      for (let j = 0; j < unit.h; j++) {
+        for (let i = 0; i < unit.w; i++) {
+          const q = (j * mask.width + i) * 4;
+          const wall = walls && i < walls.width && j < walls.height && walls.data[(j * walls.width + i) * 4 + 3]! > 127;
+          marks[j * unit.w + i] = (i < mask.width && j < mask.height && mask.data[q]! > 127 && mask.data[q + 3]! > 127 ? 1 : 0) | (wall ? 2 : 0);
+        }
+      }
+      return { unit, ground, marks };
+    });
+    p.catch(() => undefined); // the chunk that needs it answers for it
+    pictures.set(unit.ground, p);
+  }
+  return p;
+}
+
+/** The ground, the grass and the walls over a rectangle, put together from the units under it. */
+async function landOver(units: readonly GrassUnit[], x: number, y: number, w: number, h: number) {
+  const data = new Uint8ClampedArray(w * h * 4);
+  const marks = new Uint8Array(w * h);
+  const over = units.filter((u) => u.x < x + w && u.x + u.w > x && u.y < y + h && u.y + u.h > y);
+  for (const { unit: u, ground, marks: m } of await Promise.all(over.map(picturesOf))) {
+    const x0 = Math.max(x, u.x);
+    const x1 = Math.min(x + w, u.x + Math.min(u.w, ground.width));
+    if (x1 <= x0) continue;
+    for (let gy = Math.max(y, u.y); gy < Math.min(y + h, u.y + Math.min(u.h, ground.height)); gy++) {
+      const from = (gy - u.y) * ground.width + x0 - u.x;
+      const to = (gy - y) * w + x0 - x;
+      data.set(ground.data.subarray(from * 4, (from + x1 - x0) * 4), to * 4);
+      const mf = (gy - u.y) * u.w + x0 - u.x;
+      marks.set(m.subarray(mf, mf + x1 - x0), to);
+    }
+  }
+  const is = (bit: number) => (px: number, py: number): boolean => {
+    const i = px - x;
+    const j = py - y;
+    return i >= 0 && j >= 0 && i < w && j < h && (marks[j * w + i]! & bit) !== 0;
   };
-  const patch = { x: read.x, y: read.y, w: read.w, h: read.h, data: ground.getImageData(0, 0, read.w, read.h).data };
-  const steps = unitShade(ask.x, ask.y, ask.w, ask.h, patch, meadow, plantsOf(ask.plants), flowerTest(ask.flowers));
-  let step = steps.next();
-  while (!step.done) step = steps.next();
-  const { shade, chunks } = step.value;
-  const copy = surface(own.width, own.height);
-  copy.drawImage(own, 0, 0);
-  own.close();
-  const image = copy.getImageData(0, 0, copy.canvas.width, copy.canvas.height);
+  return { patch: { x, y, w, h, data }, meadow: is(1), wall: is(2) };
+}
+
+const answer = (out: GrassGroundBaked): void =>
+  self.postMessage(out, { transfer: [...out.chunks.flatMap((c) => [c.at.buffer, c.colour.buffer]), ...(out.bitmap ? [out.bitmap] : [])] });
+
+/** The next few chunks of a unit, nearest her first. */
+async function someChunks(job: Job): Promise<void> {
+  const { ask } = job;
+  job.todo.sort((a, b) => chunkAway(a[0], a[1], ...her) - chunkAway(b[0], b[1], ...her));
+  const chunks: PackedChunk[] = [];
+  for (const [i, j] of job.todo.splice(0, GROUP)) {
+    const land = await landOver(ask.units, i * CHUNK.w - FIELD_MARGIN, j * CHUNK.h - FIELD_MARGIN, CHUNK.w + 2 * FIELD_MARGIN, CHUNK.h + 2 * FIELD_MARGIN);
+    const from = performance.now();
+    const grass = chunkGrass(i, j, land.patch, { meadow: land.meadow, plant: (x, y) => land.wall(x, y) || job.plant(x, y) }, job.flower);
+    job.marks.set(`${i},${j}`, grass.marks);
+    chunks.push(packChunk(i, j, grass.threads));
+    job.ms += performance.now() - from;
+  }
+  answer({ unit: ask.unit, chunks, done: false, ms: job.ms });
+}
+
+/** The unit's ground with the shade of every blade that reaches it: its last answer. */
+async function shadeOf(job: Job): Promise<void> {
+  const { ask } = job;
+  const area = shadeReads(ask.x, ask.y, ask.w, ask.h);
+  const own = ask.units.find((u) => u.x === ask.x && u.y === ask.y);
+  if (!own) throw new Error('it is not among the land\'s units');
+  const { ground } = await picturesOf(own);
+  const land = await landOver(ask.units, area.x, area.y, area.w, area.h);
+  const from = performance.now();
+  const marks: Mark[] = [];
+  for (let j = area.j[0]; j <= area.j[1]; j++) for (let i = area.i[0]; i <= area.i[1]; i++) for (const m of job.marks.get(`${i},${j}`) ?? []) marks.push(m);
+  const shade = groundShade(ask.x, ask.y, ask.w, ask.h, land.patch, marks, land.meadow, (x, y) => land.wall(x, y) || job.plant(x, y));
+  const image = new ImageData(new Uint8ClampedArray(ground.data), ground.width, ground.height);
   const d = image.data;
-  for (let j = 0; j < ask.h; j++) {
-    for (let i = 0; i < ask.w; i++) {
+  for (let j = 0; j < Math.min(ask.h, image.height); j++) {
+    for (let i = 0; i < Math.min(ask.w, image.width); i++) {
       const s = shade[j * ask.w + i]!;
       if (!s) continue;
       const q = (j * image.width + i) * 4;
@@ -86,16 +175,46 @@ async function bakeGrassGround(ask: GrassGroundAsk): Promise<GrassGroundBaked> {
     }
   }
   const bitmap = await createImageBitmap(image, { imageOrientation: 'flipY' });
-  return { unit: ask.unit, chunks, bitmap, ms: performance.now() - from };
+  answer({ unit: ask.unit, chunks: [], done: true, bitmap, ms: job.ms + performance.now() - from });
 }
 
-self.onmessage = (e: MessageEvent<GrassGroundAsk>): void => {
-  const { unit } = e.data;
-  void bakeGrassGround(e.data).then(
-    (out) => self.postMessage(out, { transfer: [...out.chunks.flatMap((c) => [c.at.buffer, c.colour.buffer]), ...(out.bitmap ? [out.bitmap] : [])] }),
-    (err: unknown) => {
-      console.warn(`painted: the grass of ${unit} was not made off the main thread (${String(err)})`);
-      self.postMessage({ unit, chunks: [], ms: -1 } satisfies GrassGroundBaked);
-    },
-  );
+/** The job to go on with: the one with the chunk nearest her. */
+function nextJob(): Job {
+  const away = (job: Job): number => job.todo.reduce((least, [i, j]) => Math.min(least, chunkAway(i, j, ...her)), job.todo.length ? Infinity : SEEN);
+  return jobs.reduce((a, b) => (away(b) < away(a) ? b : a));
+}
+
+let running = false;
+async function run(): Promise<void> {
+  if (running) return;
+  running = true;
+  while (jobs.length) {
+    const job = nextJob();
+    try {
+      if (job.todo.length) await someChunks(job);
+      else {
+        await shadeOf(job);
+        jobs.splice(jobs.indexOf(job), 1);
+      }
+    } catch (err) {
+      console.warn(`painted: the grass of ${job.ask.unit} was not made off the main thread (${String(err)})`);
+      jobs.splice(jobs.indexOf(job), 1);
+      answer({ unit: job.ask.unit, chunks: [], done: true, ms: -1 });
+    }
+    // what was sent meanwhile (another unit, a step of hers) is heard before the next few
+    await new Promise((go) => setTimeout(go));
+  }
+  pictures.clear();
+  running = false;
+}
+
+self.onmessage = (e: MessageEvent<GrassGroundAsk | GrassHer>): void => {
+  her = e.data.her;
+  if (!('unit' in e.data)) return;
+  const ask = e.data;
+  const area = shadeReads(ask.x, ask.y, ask.w, ask.h);
+  const todo: Job['todo'] = [];
+  for (let j = area.j[0]; j <= area.j[1]; j++) for (let i = area.i[0]; i <= area.i[1]; i++) todo.push([i, j]);
+  jobs.push({ ask, todo, marks: new Map(), plant: plantsOf(ask.plants), flower: flowerTest(ask.flowers), ms: 0 });
+  void run();
 };

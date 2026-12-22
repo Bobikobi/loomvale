@@ -14,10 +14,12 @@ import {
   TALL_H,
   Trail,
   atlasLayout,
+  atlasPixels,
   bareMask,
   bladePx,
   chunkThreads,
   footColour,
+  framePx,
   restName,
   seedAt,
   shapes,
@@ -182,10 +184,27 @@ describe('the atlas', () => {
         }
       }
       // the foot stands on the frame's middle column
-      expect(f.px.some((p) => p.r === 0 && p.x === HALF && p.a > 0)).toBe(true);
-      for (const p of f.px) expect(p.x >= 0 && p.x < f.w && p.r >= 0 && p.r < f.h).toBe(true);
+      expect(framePx(f).some((p) => p.r === 0 && p.x === HALF && p.a > 0)).toBe(true);
+      for (const p of framePx(f)) expect(p.x >= 0 && p.x < f.w && p.r >= 0 && p.r < f.h).toBe(true);
     }
     expect(a.h).toBeLessThanOrEqual(1024);
+  });
+
+  it('is written px by px in one go: each frame its own px and cover, white, and nothing else', () => {
+    const a = atlasLayout(1024);
+    const d = atlasPixels(a);
+    let n = 0;
+    for (const f of a.frames) {
+      for (const p of framePx(f)) {
+        const at = ((f.y + f.h - 1 - p.r) * a.w + f.x + p.x) * 4;
+        if (d[at] !== 255 || d[at + 3] !== Math.round(p.a * 255)) throw new Error(`${f.name} ${p.x},${p.r}`);
+        n++;
+      }
+    }
+    // no two px share a place, so writing them is the same as drawing them one after another
+    let lit = 0;
+    for (let i = 3; i < d.length; i += 4) if (d[i]) lit++;
+    expect(lit).toBe(n);
   });
 });
 

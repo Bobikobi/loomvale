@@ -20,7 +20,7 @@ import {
   TALL_H,
   Trail,
   atlasLayout,
-  bareMask,
+  atlasPixels,
   baseFactor,
   chunkThreads,
   footColour,
@@ -40,7 +40,7 @@ import {
   type Thread,
   type Window,
 } from './painted-threads-core';
-import { FIELD_MARGIN, edgeField, edgeGrass, flowerTest, unpackChunk, type PackedChunk } from './painted-grass-edge';
+import { FIELD_MARGIN, barePatch, bareTest, edgeField, edgeGrass, flowerTest, unpackChunk, type PackedChunk } from './painted-grass-edge';
 
 export const THREADS_KEY = 'painted:threads';
 /** the ground's threads: over the cast shadows' planes and what lies flat, under everything that stands */
@@ -78,8 +78,8 @@ export interface ThreadsHost {
   meadow(x: number, y: number): boolean;
   /** a chunk as the grass's worker made it; `own` to make it here, `wait` while the worker has not sent it */
   made(i: number, j: number): PackedChunk | 'own' | 'wait';
-  /** whether a painted plant stands there: no thread does */
-  plant(x: number, y: number): boolean;
+  /** where a painted plant or a wall stands in a rectangle of art px: no thread does */
+  plants(x: number, y: number, w: number, h: number): (x: number, y: number) => boolean;
   /** whether the ground and its meadow mask are in over a rectangle of art px */
   ready(x: number, y: number, w: number, h: number): boolean;
   /** the painting's ground over a rectangle of art px */
@@ -432,13 +432,8 @@ export class PaintedThreads {
     c.height = a.h;
     const g = c.getContext('2d');
     if (!g) return false;
-    g.fillStyle = '#fff';
-    for (const f of a.frames) {
-      for (const p of f.px) {
-        g.globalAlpha = p.a;
-        g.fillRect(f.x + p.x, f.y + f.h - 1 - p.r, 1, 1);
-      }
-    }
+    // written in one go: a fill a px was 78,595 calls at load
+    g.putImageData(new ImageData(atlasPixels(a), a.w, a.h), 0, 0);
     const tex = world.textures.addCanvas(THREADS_KEY, c);
     if (!tex) return false;
     tex.setFilter(Phaser.Textures.FilterMode.NEAREST);
@@ -602,10 +597,6 @@ export class PaintedThreads {
 
   /** A chunk, in stages: the ground is read, its bare px are found, the threads are sown, lit and placed. */
   private *grow(i: number, j: number, key: string, flowers: ThreadFrame['flowers']): Generator<void, Chunk | undefined> {
-    const x = i * CHUNK.w - HALF - 2;
-    const y = j * CHUNK.h - TOP - 2;
-    const w = CHUNK.w + 2 * (HALF + 2);
-    const h = CHUNK.h + TOP + 6;
     if (!this.ready(i, j)) return undefined;
     const made = this.host.made(i, j);
     if (made !== 'own' && made !== 'wait') {
@@ -614,25 +605,20 @@ export class PaintedThreads {
       this.place(chunk);
       return chunk;
     }
-    const patch = this.host.ground(x, y, w, h);
+    const x = i * CHUNK.w - FIELD_MARGIN;
+    const y = j * CHUNK.h - FIELD_MARGIN;
+    const patch = this.host.ground(x, y, CHUNK.w + 2 * FIELD_MARGIN, CHUNK.h + 2 * FIELD_MARGIN);
     yield;
-    const bare = bareMask(patch);
-    const flower = (this.flowers ??= flowerTest(flowers));
+    const plant = this.host.plants(x, y, patch.w, patch.h);
     yield;
-    const reads = {
-      meadow: (ax: number, ay: number): boolean => this.host.meadow(ax, ay),
-      bare: (ax: number, ay: number): boolean => bare[(ay - y) * w + (ax - x)] === 1 || flower(ax, ay),
-      colour: (ax: number, ay: number) => footColour(patch, ax, ay),
-    };
-    const body = chunkThreads(i, j, reads);
+    const bare = bareTest(barePatch(patch, i, j), (this.flowers ??= flowerTest(flowers)));
     yield;
-    const fx = i * CHUNK.w - FIELD_MARGIN;
-    const fy = j * CHUNK.h - FIELD_MARGIN;
-    const field = edgeField(reads.meadow, fx, fy, CHUNK.w + 2 * FIELD_MARGIN, CHUNK.h + 2 * FIELD_MARGIN);
+    const meadow = (ax: number, ay: number): boolean => this.host.meadow(ax, ay);
+    const body = chunkThreads(i, j, { meadow, bare, colour: (ax, ay) => footColour(patch, ax, ay) });
     yield;
-    // the wider ground is read only where the painted line passes: a chunk all inside the meadow has no sprout to colour
-    const wide = field.inside > 0 && field.inside < field.w * field.h ? this.host.ground(fx, fy, field.w, field.h) : patch;
-    const threads = edgeGrass(i, j, body, { meadow: reads.meadow, bare: reads.bare, plant: (ax, ay) => this.host.plant(ax, ay), patch: wide }, field).threads.slice(0, SLOT);
+    const field = edgeField(meadow, x, y, patch.w, patch.h);
+    yield;
+    const threads = edgeGrass(i, j, body, { meadow, bare, plant, patch }, field).threads.slice(0, SLOT);
     yield;
     const chunk = this.lay(i, j, key, threads);
     yield;

@@ -55,8 +55,8 @@ import { DEFAULT_WIND, TILE_PX, leanNow, leanSignal, leanSignalAt, type Wind } f
 import { groundLightOf, waterLook, FOAM, gust, FOG_CLEAR, FOG_LAYERS, fogColour, fogLetThrough, FOG_NOISE, fogNoise, fogNoiseSteps, sparkleOf, warmthOf, type FogData } from './look';
 import { installMeadow, meadowUnits, type MeadowUnit } from './painted-meadow';
 import { plantsOf, type PackedChunk, type PaintedPlant } from './painted-grass-edge';
-import type { GrassGroundAsk, GrassGroundBaked } from './grass-bake-worker';
-import { CHUNK as THREAD_CHUNK } from './painted-threads-core';
+import type { GrassGroundAsk, GrassGroundBaked, GrassHer } from './grass-bake-worker';
+import { CHUNK as THREAD_CHUNK, type Patch } from './painted-threads-core';
 import { CloudShade } from './painted-cloud-shade';
 import { PaintedShine } from './painted-shine';
 import { PaintedWindows } from './painted-windows';
@@ -890,6 +890,8 @@ function timed<R>(name: string, fn: () => R): R {
 const FRAME_BUDGET_MS = 25;
 /** the same while the camera moves (the walk): 8 ms, as the long frames of a seam were the last item that fitted under 25; the figure's own frame needs the rest */
 const WALK_BUDGET_MS = 8;
+/** how long the grass's worker may say nothing with a bake out before the blades are made on the main thread, ms (its longest single step, a unit's shade, takes well under a second here) */
+const GRASS_SILENCE_MS = 20_000;
 /**
  * The small budgets of `hold=smallbudget` (standing 4 ms, walking 2 ms: what is left of a 16.7 ms frame after the draw), for an A/B. Measured on a cross-valley walk (18.12):
  * no p99 gain, and a fresh unit's wind took 0.2 to 1.0 s longer from start to end, so it is not the default; the work has to leave the main thread before the budget can drop.
@@ -1345,6 +1347,10 @@ export class PaintedMount {
   private bakeWorker?: Worker;
   private bakeFailed = false;
   private readonly baking = new Set<string>();
+  /** rings when the worker has been silent for GRASS_SILENCE_MS with a bake out */
+  private bakeWatch?: ReturnType<typeof setTimeout>;
+  /** where she stood when the worker was last told, art px */
+  private bakeHer: readonly [number, number] = [0, 0];
   /** every chunk the worker sent, by `i,j` */
   private readonly bakedChunks = new Map<string, PackedChunk>();
   /** the ground pictures back with the grass's shade in them, waiting to be laid; and the one being laid */
@@ -1360,9 +1366,9 @@ export class PaintedMount {
 
   /** A chunk of the grass as the worker made it; `own` when the main thread is to make it, `wait` while its unit's bake is not in. */
   private bakedChunk(i: number, j: number): PackedChunk | 'own' | 'wait' {
-    if (!this.bakes()) return 'own';
     const at = this.bakedChunks.get(`${i},${j}`);
     if (at) return at;
+    if (!this.bakes()) return 'own';
     // a chunk no unit reaches has no meadow: there is nothing to wait for
     const x = i * THREAD_CHUNK.w;
     const y = j * THREAD_CHUNK.h;
@@ -1374,11 +1380,21 @@ export class PaintedMount {
       this.bakeFailed = true;
       console.warn(`painted: the grass is made here, without its ground shade (${String(failed)})`);
     }
+    clearTimeout(this.bakeWatch);
     if (this.bakeFailed || !this.baking.size) {
       this.baking.clear();
       this.bakeWorker?.terminate();
       this.bakeWorker = undefined;
+      return;
     }
+    // a worker that says nothing leaves the meadow bare: past this the blades are made here
+    this.bakeWatch = setTimeout(() => this.bakeEnded(`no answer in ${GRASS_SILENCE_MS / 1000} s`), GRASS_SILENCE_MS);
+  }
+
+  /** Where her feet stand, art px. */
+  private herPlace(): [number, number] {
+    const { x, y } = this.world.player;
+    return [(x - this.x0 * T) * ART, (y - this.y0 * T) * ART];
   }
 
   /** Asks the worker for a unit's grass: its chunks' threads, and its ground with their shade in it. */
@@ -1388,20 +1404,22 @@ export class PaintedMount {
     const url = (f: string): string => new URL(`${this.base}/${f}`, document.baseURI).href;
     const units = this.tiles!.units.flatMap((u, i) => {
       const ground = u.layers.find((l) => l.name === 'ground');
+      const walls = u.layers.find((l) => l.name === 'walls');
       const mask = masks[i];
-      return ground && mask ? [{ x: u.x, y: u.y, w: u.w, h: u.h, ground: url(ground.file), mask: url(mask) }] : [];
+      return ground && mask ? [{ x: u.x, y: u.y, w: u.w, h: u.h, ground: url(ground.file), walls: walls && url(walls.file), mask: url(mask) }] : [];
     });
-    const own = units.find((u) => u.x === unit.x && u.y === unit.y);
-    if (!own) return;
+    if (!units.some((u) => u.x === unit.x && u.y === unit.y)) return;
     const key = layerKey(unit, 'ground');
     try {
       if (!this.bakeWorker) {
         const worker = new Worker(new URL('./grass-bake-worker.ts', import.meta.url), { type: 'module' });
         worker.onmessage = (e: MessageEvent<GrassGroundBaked>): void => {
-          const { unit: from, chunks, bitmap, ms } = e.data;
-          this.baking.delete(from);
+          const { unit: from, chunks, done, bitmap, ms } = e.data;
           for (const c of chunks) this.bakedChunks.set(`${c.i},${c.j}`, c);
-          this.groundBakes.push({ unit: from, ms });
+          if (done) {
+            this.baking.delete(from);
+            this.groundBakes.push({ unit: from, ms });
+          }
           if (bitmap) this.groundBaked.push({ unit: from, bitmap });
           this.bakeEnded(ms < 0 ? `the bake of ${from} failed` : undefined);
         };
@@ -1409,34 +1427,44 @@ export class PaintedMount {
         this.bakeWorker = worker;
       }
       this.baking.add(key);
+      this.bakeHer = this.herPlace();
       this.bakeWorker.postMessage({
-        unit: key, x: unit.x, y: unit.y, w: unit.w, h: unit.h, ground: own.ground, units,
+        unit: key, x: unit.x, y: unit.y, w: unit.w, h: unit.h, her: this.bakeHer, units,
         plants: this.plantList, flowers: this.bladesLoad!.data.keep ?? [],
       } satisfies GrassGroundAsk);
+      this.bakeEnded(undefined);
     } catch (e) {
       this.bakeEnded(e);
     }
   }
 
-  /** One band of one baked ground picture a frame, over the ground's own texture. */
-  private stepGroundShade(): void {
+  /** One band of one baked ground picture a frame, over the ground's own texture; while a bake is out, the worker hears where she walked. */
+  private stepGroundShade(): boolean {
+    if (this.baking.size) {
+      const her = this.herPlace();
+      if (Math.abs(her[0] - this.bakeHer[0]) >= THREAD_CHUNK.w || Math.abs(her[1] - this.bakeHer[1]) >= THREAD_CHUNK.h) {
+        this.bakeHer = her;
+        this.bakeWorker?.postMessage({ her } satisfies GrassHer);
+      }
+    }
     if (this.groundLay) {
-      if (!this.groundLay.gen.next().done) return;
+      if (!this.groundLay.gen.next().done) return true;
       this.groundLay.bitmap.close();
       this.groundLay = undefined;
-      return;
+      return true;
     }
     const next = this.groundBaked.shift();
-    if (!next) return;
+    if (!next) return false;
     const { unit: key, bitmap } = next;
     const textures = this.world.textures;
     const tex = textures.exists(key) ? (textures.get(key).source[0]!.glTexture as unknown as BandTex) : undefined;
     if (!tex) {
       bitmap.close();
-      return;
+      return false;
     }
     const alive = (): boolean => textures.exists(key) && (textures.get(key).source[0]!.glTexture as unknown) === tex;
     this.groundLay = { gen: this.laidByBands(tex, bitmap, 'band.ground-shade', alive), bitmap };
+    return true;
   }
 
   private maskAt(sx: number, sy: number): boolean {
@@ -1454,18 +1482,25 @@ export class PaintedMount {
     const unitsOver = (x: number, y: number, w: number, h: number): StreamUnitMeta[] => (this.tiles?.units ?? []).filter((u) => u.x < x + w && u.x + u.w > x && u.y < y + h && u.y + u.h > y);
     const canvas = document.createElement('canvas');
     const ctx = canvas.getContext('2d', { willReadFrequently: true })!;
+    const drawnOver = (layer: 'ground' | 'walls', x: number, y: number, w: number, h: number): Patch => {
+      if (canvas.width < w) canvas.width = w;
+      if (canvas.height < h) canvas.height = h;
+      ctx.clearRect(0, 0, w, h);
+      for (const u of unitsOver(x, y, w, h)) {
+        const key = layerKey(u, layer);
+        if (this.world.textures.exists(key)) ctx.drawImage(this.world.textures.get(key).getSourceImage() as CanvasImageSource, u.x - x, u.y - y);
+      }
+      return { x, y, w, h, data: ctx.getImageData(0, 0, w, h).data };
+    };
     return new PaintedThreads(ART, {
       meadow: (sx, sy) => this.maskAt(sx, sy),
-      plant: (sx, sy) => this.plantAt(sx, sy),
-      made: (i, j) => this.bakedChunk(i, j),
-      ready: (x, y, w, h) => unitsOver(x, y, w, h).every((u) => this.world.textures.exists(layerKey(u, 'ground')) && this.meadowUnits.some((m) => m.x === u.x && m.y === u.y)),
-      ground: (x, y, w, h) => {
-        if (canvas.width < w) canvas.width = w;
-        if (canvas.height < h) canvas.height = h;
-        ctx.clearRect(0, 0, w, h);
-        for (const u of unitsOver(x, y, w, h)) ctx.drawImage(this.world.textures.get(layerKey(u, 'ground')).getSourceImage() as CanvasImageSource, u.x - x, u.y - y);
-        return { x, y, w, h, data: ctx.getImageData(0, 0, w, h).data };
+      plants: (x, y, w, h) => {
+        const d = drawnOver('walls', x, y, w, h).data;
+        return (sx, sy) => this.plantAt(sx, sy) || (sx >= x && sy >= y && sx < x + w && sy < y + h && d[((sy - y) * w + sx - x) * 4 + 3]! > 127);
       },
+      made: (i, j) => this.bakedChunk(i, j),
+      ready: (x, y, w, h) => unitsOver(x, y, w, h).every((u) => this.world.textures.exists(layerKey(u, 'ground')) && (this.world.textures.exists(layerKey(u, 'walls')) || !u.layers.some((l) => l.name === 'walls')) && this.meadowUnits.some((m) => m.x === u.x && m.y === u.y)),
+      ground: (x, y, w, h) => drawnOver('ground', x, y, w, h),
       shade: (sx, sy) => this.bladeShadeOf(sx, sy),
       shadeVersion: () => (this.shadeReader ? this.shadeArrived : this.shadeCopied),
       wind: () => this.wind,
@@ -4953,7 +4988,7 @@ export class PaintedMount {
    * The per-frame budget over a landing unit's work (private #44, the preview walk's stutter). Design:
    *  1. A streamed unit's ground and walls show the frame their texture lands (stepStream's one upload a tick); everything else a unit brings is added after, in a fixed order.
    *  2. Each frame starts a clock; the stream goes first, then the items below, each only while less than the budget is spent (FRAME_BUDGET_MS, 25 ms, while the camera stands; WALK_BUDGET_MS, 8 ms, while it moves, so a walk's frames keep room for the figure); an item that did work and went over stops the others for that frame, the light excepted (it runs every frame).
-   *  3. The order: work out of a fetch (later: the water's, the fog's and the cover's textures and quads), the pieces' alpha, the wall shade, the wind, the cover's bake, the water, the cover's load, the fog, the light.
+   *  3. The order: work out of a fetch (later: the water's, the fog's and the cover's textures and quads), the grass's shade on the ground (a band a frame), the pieces' alpha, the wall shade, the wind, the cover's bake, the water, the cover's load, the fog, the light.
    *  4. Every item is a slice that fits the budget (the alpha in bands of rows, the wind in its stages, the cover's bake and the fog's noise as generators), or a single call that took under 20 ms measured.
    *  5. What is deferred waits in its own queue (laterQ, alphaQueue, shadeQueue, the jobs) and goes on next frame, nothing is dropped; the light runs last, on the data of that frame.
    *  6. Until an item is done the unit looks as it did without it: flat light, still pieces, the old shade; nothing half-made is shown (a job writes its result in one step at its end).
@@ -4969,6 +5004,7 @@ export class PaintedMount {
     let cut = false;
     const items: [string, () => unknown][] = [
       ['later', () => this.runLater()],
+      ['groundshade', () => this.stepGroundShade()],
       ['alpha', () => this.readUnitAlpha()],
       ['standing', () => this.stepStanding()],
       ['shade', () => this.stepWallShade()],
@@ -5111,7 +5147,6 @@ export class PaintedMount {
     this.stepWind(time);
     this.stepCover(time, delta);
     this.stepGrass(time, delta);
-    this.stepGroundShade();
     this.cloudShade?.step(delta, this.wind, this.lit?.elev ?? 0);
     this.stepShine();
     this.woods?.fade(this.cloudShade?.active && !this.hold.has('nosun') ? this.lift.at : null);

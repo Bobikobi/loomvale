@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { EARTH_REACH, FIELD_MARGIN, LINE_SIZE, REACH, edgeField, edgeGrass, lineSize, packChunk, plantsOf, shadeReads, unitShade, unpackChunk, type EdgeReads } from '../src/painted-grass-edge';
+import { EARTH_REACH, FIELD_MARGIN, LINE_SIZE, REACH, chunkAway, chunkGrass, edgeField, edgeGrass, groundShade, lineSize, packChunk, plantsOf, shadeReads, unpackChunk, type EdgeReads, type Mark } from '../src/painted-grass-edge';
 import { CHUNK, SLOT, bareMask, chunkThreads, footColour, shapes, type Patch } from '../src/painted-threads-core';
 
 /** a flat green ground over a rectangle, with a little light and dark in it */
@@ -67,15 +67,50 @@ describe('the grass goes into the ground', () => {
   it('darkens the ground under the blades and leaves the ground far from them', () => {
     const read = shadeReads(0, 0, 192, 96);
     const ground = green(read.x, read.y, read.w, read.h);
-    const steps = unitShade(0, 0, 192, 96, ground, westOf(64), none, none);
-    let step = steps.next();
-    while (!step.done) step = steps.next();
-    const { shade, chunks } = step.value;
-    // the chunk the worker sends is the chunk the thread grass would make
-    const first = chunks.find((c) => c.i === 0 && c.j === 0)!;
-    expect(unpackChunk(first).map((t) => [t.x, t.y, t.h, t.shape])).toEqual(unpackChunk(packChunk(0, 0, grass(westOf(64)).threads)).map((t) => [t.x, t.y, t.h, t.shape]));
+    const marks: Mark[] = [];
+    for (let j = read.j[0]; j <= read.j[1]; j++) for (let i = read.i[0]; i <= read.i[1]; i++) marks.push(...chunkGrass(i, j, ground, { meadow: westOf(64), plant: none }, none).marks);
+    const shade = groundShade(0, 0, 192, 96, ground, marks, westOf(64), none);
     const dark = (x0: number, x1: number): number => shade.filter((v, i) => v > 0 && i % 192 >= x0 && i % 192 < x1).length;
     expect(dark(0, 48)).toBeGreaterThan(100);
     expect(dark(64 + REACH + 16, 192)).toBe(0);
+  });
+
+  it('makes a chunk the same from a patch of its own and from a wider one, and packs it whole', () => {
+    const place = (t: { x: number; y: number; h: number; shape: number }) => [t.x, t.y, t.h, t.shape];
+    const speckled = (x: number, y: number, w: number, h: number): Patch => {
+      const p = green(x, y, w, h);
+      const data = p.data as Uint8ClampedArray;
+      // pebbles set by their place in the land
+      for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) if (((x + i) >> 2) % 7 === 3 && ((y + j) >> 2) % 5 === 1) data.set([150, 150, 148], (j * w + i) * 4);
+      return p;
+    };
+    const F = FIELD_MARGIN;
+    const own = chunkGrass(1, 1, speckled(CHUNK.w - F, CHUNK.h - F, CHUNK.w + 2 * F, CHUNK.h + 2 * F), { meadow: westOf(180), plant: none }, none);
+    const wide = chunkGrass(1, 1, speckled(-F, -F, 3 * CHUNK.w + 2 * F, 3 * CHUNK.h + 2 * F), { meadow: westOf(180), plant: none }, none);
+    expect(own.threads.length).toBeGreaterThan(50);
+    expect(own).toEqual(wide);
+    expect(unpackChunk(packChunk(1, 1, own.threads)).map(place)).toEqual(own.threads.map(place));
+  });
+
+  it('stands sprouts on path earth, and none on sand or on a wall', () => {
+    const line = 40;
+    const beside = (r: number, g: number, b: number, plant: EdgeReads['plant'] = none): number => {
+      const p = green(patch.x, patch.y, patch.w, patch.h);
+      const data = p.data as Uint8ClampedArray;
+      for (let k = 0; k < p.w * p.h; k++) if ((k % p.w) + p.x >= line) data.set([r, g, b], k * 4);
+      return chunkGrass(0, 0, p, { meadow: westOf(line), plant }, none).threads.filter((t) => t.x >= line).length;
+    };
+    // the valley's own colours: its path, its sand, a terrace's wall
+    expect(beside(176, 125, 55)).toBeGreaterThan(5);
+    expect(beside(250, 212, 129)).toBe(0);
+    expect(beside(157, 126, 84)).toBe(0);
+    // green ground with a wall's picture over it
+    expect(beside(70, 100, 36)).toBeGreaterThan(5);
+    expect(beside(70, 100, 36, (x) => x >= line)).toBe(0);
+  });
+
+  it('counts how far a chunk is from her, from its middle', () => {
+    expect(chunkAway(0, 0, CHUNK.w / 2, CHUNK.h / 2)).toBe(0);
+    expect(chunkAway(2, 0, CHUNK.w / 2, CHUNK.h / 2)).toBe(2 * CHUNK.w);
   });
 });
