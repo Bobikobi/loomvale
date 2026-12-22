@@ -8,7 +8,7 @@ import fixture from '../../../schema/test/fixtures/hub-data.json';
 import { playDoor } from '../../../tools/src/site/door';
 
 /** The repository on GitHub; the game's own copy is REPO_URL in game/src/config.ts. */
-export const REPO = 'https://github.com/Bobikobi/GAME';
+export const REPO = 'https://github.com/Bobikobi/loomvale';
 export const repoFile = (path: string): string => `${REPO}/blob/develop/${path}`;
 export const repoTree = (path: string): string => `${REPO}/tree/develop/${path}`;
 
