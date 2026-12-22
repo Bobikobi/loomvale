@@ -316,8 +316,8 @@ describe('the thrown torch', () => {
 
   test('picked up while it burns, from its tile or beside it, it is lit in the hand, and a new throw burns its full time', () => {
     const b = world();
-    const { state, at, tick } = thrown(b);
-    const pick = (from: Tile): Action => ({ t: 'pickup', item: TORCH, at: from });
+    const { state, at, tick, id } = thrown(b);
+    const pick = (from: Tile): Action => ({ t: 'pickup', item: id, at: from });
     const beside: Tile = [at[0] - 1, at[1]];
     expect(refusal(b, { ...state, player: { ...state.player, at: START } }, pick(START))).toBe('There is nothing like that here.');
     const near = apply(b, state, { t: 'move', at: beside }, tick + 10_000).state;
@@ -329,6 +329,30 @@ describe('the thrown torch', () => {
     const again = apply(b, r.state, throwTo([0, at[1]], FULL_POWER, beside)).state;
     expect(again.player.torches![0]!.until).toBe(again.tick + BURN);
     expect(refusal(b, near, pick(beside), tick + BURN)).toBe('There is nothing like that here.');
+    const full = structuredClone(near);
+    full.player.bag[TORCH] = 1;
+    full.player.worn.hand = TORCH;
+    full.player.torchLit = TORCH;
+    expect(refusal(b, full, pick(beside))).toBe('A torch burns in your hand already.');
+  });
+
+  test('an unlit torch in the pile underfoot is taken as asked, not the burning one beside it', () => {
+    const b = world();
+    const { state, at, tick } = thrown(b);
+    const beside: Tile = [at[0] - 1, at[1]];
+    const near = apply(b, state, { t: 'move', at: beside }, tick + 10_000).state;
+    near.player.ground = { [beside.join()]: { [TORCH]: 1 } };
+    const after = apply(b, near, { t: 'pickup', item: TORCH, at: beside }).state;
+    expect(after.player.torches).toEqual(near.player.torches);
+    expect(after.player.torchLit).toBeUndefined();
+    expect(after.player.bag[TORCH]).toBe(1);
+  });
+
+  test('one that something stops at once is not dropped burning on her own tile: the throw is refused', () => {
+    const b = world();
+    const s = lit(b);
+    s.player.at = [0, 2];
+    expect(refusal(b, s, throwTo([-3, 2], FULL_POWER, [0, 2]))).toBe('There is no room to throw it there.');
   });
 
   test('a new map moves the lying torch with everything else, and a torch the content dropped is gone', () => {

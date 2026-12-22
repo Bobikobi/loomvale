@@ -56,6 +56,7 @@ import {
   lyingAt,
   settled,
   heldTorch,
+  isTorch,
 } from '@game/kernel';
 import { app } from '../app';
 import { aimLine, assistAim, chargeAt, preyOf, trembleAt } from '../throw-charge';
@@ -3099,6 +3100,16 @@ export class WorldScene extends Phaser.Scene {
   private get torchLit(): boolean {
     return this.torchAsked || (this.session !== undefined && heldTorch(this.b, this.session.state)?.lit === true);
   }
+  /** Her torch sheets are queued as soon as she owns a torch, so none is made in the frame it first shows; the pump runs them a few steps a frame (held-torch.ts torchAhead). */
+  private warmTorch(): void {
+    const race = this.session?.state.player.race;
+    if (race && this.torchOwned) torchAhead(this.textures, this.b.sprites, (this.normals ??= new NormalMaps(this.textures, this.b.sprites)), race.split('/').pop()!);
+  }
+  private get torchOwned(): boolean {
+    return this.torchAsked || Object.keys(this.session?.state.player.bag ?? {}).some((id) => isTorch(this.b, id));
+  }
+  /** she owned a torch at the last refresh, so the first one is seen once */
+  private torchWas = false;
   /** the thrown torches that burn on the ground (scenes/lying-torches.ts) */
   private lyingTorches?: LyingTorches;
   /** The longest step the torch copies' pump ran and how many ran (held-torch.ts torchWork): read by the proof rig, `__game.world.torchWork`, for the <= 8 ms bar of a step. */
@@ -3281,7 +3292,7 @@ export class WorldScene extends Phaser.Scene {
     if (queued === 0) return;
     // a sheet that arrives after her torch was lit is queued for its torch copy then (held-torch.ts copyOf makes none from a sheet not here yet)
     this.load.once(Phaser.Loader.Events.COMPLETE, () => {
-      if (this.torchHeld && this.lanternFor && this.session) torchAhead(this.textures, this.b.sprites, (this.normals ??= new NormalMaps(this.textures, this.b.sprites)), String(this.session.state.player.race).split('/').pop()!);
+      this.warmTorch();
     });
     if (!this.load.isLoading()) this.load.start();
   }
@@ -3446,6 +3457,9 @@ export class WorldScene extends Phaser.Scene {
     this.refreshFires(s);
     (this.piles ??= new Piles(this, this.b, DEPTH.dig, DIG_SPOT_SPRITE)).refresh(s.state);
     (this.stones ??= new StoneLayer(this, this.b, DEPTH.dig)).refresh(s.state, s.tick);
+    const owns = this.torchOwned;
+    if (owns && !this.torchWas) this.warmTorch();
+    this.torchWas = owns;
     this.torchDress();
     (this.carcasses ??= new CarcassLayer(this, this.b)).refresh(s.state, s.tick);
     (this.packs ??= new PackLayer(this, this.b)).refresh(s.state, s.tick, this.fellAfterHop?.pack);
@@ -3685,7 +3699,7 @@ export class WorldScene extends Phaser.Scene {
     this.drawStreak(time);
     this.gripFrame(this.time.now);
     this.placeFlame(time);
-    if (this.torchHeld) torchPump(TORCH_PUMP_MS);
+    if (this.torchWas) torchPump(TORCH_PUMP_MS);
     (this.lyingTorches ??= new LyingTorches(this, this.b, DEPTH.dig, this.light, app.painted !== undefined))
       .frame(s.state, s.tick, time, this.fireNightDepth() + 1, (torch) => !this.stones?.holds(key(torch.at[0], torch.at[1]), torch.item));
     this.updatePrompt(s);
@@ -5314,7 +5328,7 @@ export class WorldScene extends Phaser.Scene {
     if (!s) return;
     this.lanternFor = lanternNight(this.b, s.state, s.pos, s.tick);
     // her torch sheets are drawn ahead, a few steps a frame, so none is made in the frame it first shows (held-torch.ts torchAhead)
-    if (this.torchHeld) torchAhead(this.textures, this.b.sprites, (this.normals ??= new NormalMaps(this.textures, this.b.sprites)), String(s.state.player.race).split('/').pop()!);
+    this.warmTorch();
     if (app.painted) {
       this.pool ??= new PaintedPool(this, DEPTH.glow);
       this.pool.noContact = app.painted.hold.has('nocontact');

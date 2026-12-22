@@ -27,11 +27,9 @@ export function lyingTorches(state: PublicState, tick: number): LyingTorch[] {
   return (state.player.torches ?? []).filter((torch) => torch.until > tick);
 }
 
-/** The burning torch a hand reaches from `at`: one on the tile itself first, then one beside it, so nobody must stand in the flame to take it. */
-export function torchInReach(state: PublicState, at: readonly [number, number], tick: number, item?: string): LyingTorch | undefined {
-  const away = (torch: LyingTorch): number => Math.max(Math.abs(torch.at[0] - at[0]), Math.abs(torch.at[1] - at[1]));
-  const near = lyingTorches(state, tick).filter((torch) => (item === undefined || torch.item === item) && away(torch) <= 1);
-  return near.find((torch) => away(torch) === 0) ?? near[0];
+/** The burning torches a hand reaches from `at`, on the tile itself or beside it, so nobody must stand in the flame to take one. */
+export function torchesInReach(state: PublicState, at: readonly [number, number], tick: number): LyingTorch[] {
+  return lyingTorches(state, tick).filter((torch) => Math.max(Math.abs(torch.at[0] - at[0]), Math.abs(torch.at[1] - at[1])) <= 1);
 }
 
 /** Where a fire that can light a torch stands, and whether it burns: a map fire, the player's own, a built campfire (it always burns) or a lying torch. */

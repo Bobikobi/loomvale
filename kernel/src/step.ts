@@ -38,7 +38,7 @@ import { refillMs } from './refill';
 import { drawSeat, seatOf } from './wild/seat';
 import { breathLeft, fallHarm, jumpRule } from './jump';
 import { FULL_POWER, carriedKind, lendStone, lyingAt, placeLoose, removeLoose, settleStones, standingAt, stoneBook, throwFlight, throwKind, unloan, whyNoRoom, type Flight } from './stones';
-import { heldTorch, isTorch, lightingFire, lyingTorches, torchInReach, whyNoFireOn, whyNoTorchOn } from './torches';
+import { heldTorch, isTorch, lightingFire, lyingTorches, torchesInReach, whyNoFireOn, whyNoTorchOn } from './torches';
 import { drawBasisPoints, type Seed } from './rng';
 import {
   ATTRIBUTES,
@@ -48,7 +48,6 @@ import {
   type Pack,
   type HuntStock,
   LEGACY_STARTERS,
-  type LyingTorch,
   legacyNodeId,
   legacyStoneKind,
   OWN_FIRE,
@@ -73,6 +72,7 @@ import {
   fireBurns,
   fireOf,
   torchFireId,
+  isTorchFire,
   gradeShift,
   hourOf,
   isNight,
@@ -146,6 +146,7 @@ export type Action =
   /** repack the bag: the largest area first, then the taller, then by item id, each at the first free spot */
   | { t: 'sort' }
   /** pick a dropped thing up again from the tile the player stands on; `qty` takes part of a pile (left out: all of it) */
+  /** `item` is a thing of the pile here, or the fire id of a burning torch here or beside her (`torchFireId`) */
   | { t: 'pickup'; item: string; at: Tile; qty?: number }
   /** take the pack a fall left (G33, G81): `pack` is its number (`player.packs[].id`), `at` where the player stands, on its tile or next to it */
   | { t: 'takepack'; pack: number; at: Tile }
@@ -1131,6 +1132,8 @@ function throwTorch(ctx: Ctx, kind: string, flight: Flight, prey?: number): void
   const p = s.player;
   if (prey !== undefined) refuse('A torch takes no small game.');
   const rest = flight.rest;
+  // stopped at once by a wall or a tree it would burn her where she stands: refused, as `kindle` refuses her own tile
+  if (rest && rest[0] === p.at[0] && rest[1] === p.at[1]) refuse('There is no room to throw it there.');
   const why = rest && whyNoTorchOn(b, s, rest);
   if (why) refuse(why);
   delete p.torchLit;
@@ -1140,10 +1143,13 @@ function throwTorch(ctx: Ctx, kind: string, flight: Flight, prey?: number): void
   busy(ctx, 'throw', b.params.stones.throw_ms);
 }
 
-/** Take a lying torch up while it burns: it comes to the hand, still lit. */
-function pickUpTorch(ctx: Ctx, torch: LyingTorch): void {
+/** Take a lying torch up while it burns, from its tile or beside it: it comes to the hand, still lit. */
+function pickUpTorch(ctx: Ctx, fireId: string): void {
   const { b, s } = ctx;
   const p = s.player;
+  const torch = torchesInReach(s, p.at, ctx.tick).find((t) => t.id === fireId);
+  if (!torch) refuse('There is nothing like that here.');
+  if (p.torchLit !== undefined) refuse('A torch burns in your hand already.');
   if (placeRoom(b, s, torch.item) < 1) refuse('Your bag is full.');
   if (weightRoom(b, s, torch.item) < 1) refuse(TOO_HEAVY);
   p.torches = p.torches!.filter((other) => other !== torch);
@@ -2452,9 +2458,8 @@ function dropItem(ctx: Ctx, itemId: string, qty: number, batches: HuntBatch[]): 
 function pickUp(ctx: Ctx, itemId: string, qty?: number): void {
   const { b, s } = ctx;
   const p = s.player;
-  // a torch that burns here or beside her comes first, unless one already burns in the hand
-  const torch = p.torchLit === undefined && isTorch(b, itemId) ? torchInReach(s, p.at, ctx.tick, itemId) : undefined;
-  if (torch) return pickUpTorch(ctx, torch);
+  // a burning torch is named by its fire, so it is never taken for an unlit one lying in the pile here
+  if (isTorchFire(itemId)) return pickUpTorch(ctx, itemId);
   const key = groundKey(p.at);
   const pile = p.ground?.[key];
   const n = pile?.[itemId] ?? 0;
