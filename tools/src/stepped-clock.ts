@@ -14,7 +14,7 @@ export const STEP_MS = 1000 / 60;
 
 /**
  * The `hold=` levers of the painted page that stop a layer that moves on its own (wind, water, the fog's clock, the cloud shade); the day's clock is held after the setup.
- * `air` is not one of them: it takes the rain, the fireflies and the specks away whole, and their counts repeat with them running (22.12: town rain 553 and 553 draws, camp night 441 and 441).
+ * `air` is not one of them: it takes the rain, the fireflies and the specks away whole, and their counts repeat with them running (three runs on the mended build, 22.12: town rain 462 to 467 draws, camp night 359 to 362).
  */
 export const MOVING_HOLDS: readonly string[] = ['wind', 'water', 'fog', 'cloud'];
 
