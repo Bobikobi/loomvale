@@ -2259,7 +2259,8 @@ export class WorldScene extends Phaser.Scene {
       if (!(obj instanceof Phaser.GameObjects.Image) && !(obj instanceof Phaser.GameObjects.Sprite)) continue;
       if (obj === this.player || obj === this.cutout) continue;
       if (obj instanceof Phaser.GameObjects.RenderTexture) continue;
-      if (!obj.visible || this.noCast.has(obj)) continue;
+      // what stands in for someone who is at home is hidden until they go in, and casts from then on
+      if ((!obj.visible && !this.homes.some((h) => h.left === obj)) || this.noCast.has(obj)) continue;
       const key = obj.texture.key;
       if (!key || key.startsWith('fx-') || key.startsWith('senses-') || key.startsWith('cast-') || key.startsWith('cast:')) continue;
       if (key === '__DEFAULT' || key === '__WHITE' || key.startsWith('ground-')) continue;
@@ -2534,6 +2535,7 @@ export class WorldScene extends Phaser.Scene {
         this.homeDoor = h.door;
         this.npcAt.delete(h.tile);
         if (h.alive) h.alive.walking = true;
+        this.castAs(h.img, 'moving');
       }
     }
   }
@@ -2581,9 +2583,22 @@ export class WorldScene extends Phaser.Scene {
   /** In the valley or not: the sprite, and with it the figure's edge, its circle and its light at night (`people`). */
   private showHome(h: Homebody, shown: boolean): void {
     h.img.setVisible(shown);
+    if (!shown) {
+      for (const n of this.fireSide) {
+        if (n.img !== h.img) continue;
+        n.cut.setVisible(false);
+        n.img.clearTint();
+      }
+    }
     const i = this.people.indexOf(h.img);
     if (shown && i < 0) this.people.push(h.img);
     else if (!shown && i >= 0) this.people.splice(i, 1);
+  }
+
+  /** How a person's shadow is laid: through its own image while they walk, so the layer of the standing shadows is not painted again each frame, and in that layer where they stand. */
+  private castAs(img: Standing, mode: 'moving' | 'drawn'): void {
+    const caster = this.cast?.of(img);
+    if (caster) caster.mode = mode;
   }
 
   /** At home, or back at their place, at once. */
@@ -2598,6 +2613,7 @@ export class WorldScene extends Phaser.Scene {
     else this.npcAt.set(h.tile, h.id);
     if (h.alive) {
       h.alive.walking = false;
+      this.castAs(h.img, 'drawn');
       // their own life sets its picture again on the next frame
       h.alive.shown = { ref: '', frame: -1, flip: false };
     }
