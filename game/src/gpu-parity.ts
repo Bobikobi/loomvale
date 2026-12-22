@@ -40,11 +40,12 @@ function seeded(seed: number): () => number {
 }
 
 /** A made-up sheet of `aw` x `ah`: an upright body (an ellipse with a notch), a relief normal that leans with the place, a few colours; a flame and a glass where asked. */
-function sheet(aw: number, ah: number, seed: number, o: { full?: boolean; glow?: boolean; glass?: boolean }): SheetMaps {
+function sheet(aw: number, ah: number, seed: number, o: { full?: boolean; glow?: boolean; glass?: boolean; water?: boolean }): SheetMaps {
   const rnd = seeded(seed);
   const alpha = new Uint8Array(aw * ah);
   const rgba = new Uint8Array(aw * ah * 4);
-  const pal = [
+  // `water`: the river's teals, the shallows and the foam, the colours the grade's water band reads (grade-shader.ts WATER_BAND)
+  const pal = o.water ? [[32, 75, 65], [43, 61, 48], [18, 64, 68], [105, 135, 107], [150, 158, 120], [190, 214, 196]] : [
     [92, 64, 51],
     [181, 140, 96],
     [60, 80, 110],
@@ -143,6 +144,7 @@ export function runParity(): ParityCase[] {
     const rows = lightRowsOf({ id: 'gpu-parity' });
     const night = gradeAt(rows, 1350);
     const dawn = gradeAt(rows, 345);
+    const sunset = gradeAt(rows, 1170);
     // a figure 12 x 16 world px standing at (100, 120), lit by a held lantern at her feet and a lamp to her right
     const fig = sheet(48, 64, 1, {});
     const fv: CasterView = { bx: 94, by: 104, bw: 12, bh: 16, cutX: 0, cutY: 0, cutW: 48, cutH: 64, flipX: false, footY: 120 };
@@ -153,6 +155,8 @@ export function runParity(): ParityCase[] {
     out.push(one(gpu, 'figure flipped, her shade kept', fig, { ...fv, flipX: true }, [held, lamp], { keep: true }));
     out.push(one(gpu, 'figure, the 22:30 grade', fig, fv, [held, lamp], { grade: night }));
     out.push(one(gpu, 'figure, the 05:45 grade', fig, fv, [lamp], { grade: dawn }));
+    // the water's band at its fullest: both sides carry its maths
+    out.push(one(gpu, 'the water colours, the 19:30 grade', sheet(48, 64, 4, { water: true }), fv, [held, lamp], { grade: sunset }));
     // a person with a night lift by its twin (BODY_NIGHT, light.ts twinLift): the pool's mean over the lift, the knee from the lifted base
     out.push(one(gpu, 'figure, a twin at 1.3, the 22:30 grade', fig, fv, [held, lamp], { grade: night, twin: 1.3 }));
     // a lamp's post: its own light from the flame over its foot, the flame's pixels as drawn, its glass lit

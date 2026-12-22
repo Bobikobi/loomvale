@@ -7463,9 +7463,9 @@ The cottage room draws a writing desk and a wall map only where the character's 
 **Retry when:** a home needs more than one bed or a bed that is not a cellar: then a list or a piece keyed by room, not more flags. Model: claude-sonnet-5-5. Link: this pull request.
 ## 2026-12-22 ✅ The sunset keeps the water's colour: a band of its own in the grade pass, read from the colour before the grade
 
-The sunset rows, fitted to a door with no water in sight (2026-11-29), turned the river green. A row now carries `water` [share, turn, gain, middle]: there a pixel keeps the grade's light and takes its hue from the colour before the grade; foam goes neutral. Same pass.
+The sunset rows, fitted to a door with no water in sight (2026-11-29), turned the river green. A row now carries `water`: there a pixel keeps the grade's light and takes its hue from the colour before the grade; foam takes a third of the sand's warmth. Same pass.
 - **Why before the grade:** after it the water (hue 148 to 177) stands beside the dark greens (121 to 124); before it, 165 to 197 against 99 at most.
-- **19:30:** river hue 140 to 170 (noon 178), lake 161 to 191 (noon 191); foam's blue over red and green .57 to .97. The door's fit error: unchanged.
+- **19:30:** river hue 140 to 170 (noon 178), lake 161 to 191 (noon 191); the door's fit error unchanged.
 - **Also moves:** skin and blue cloth 0; at 20:30 firs and the elf's cloth, .11 to .15.
 - **Retry when:** the water's shader can mark its pixels: a quarter of the flecks still read as sand.
 - Model: Claude Opus 5.6. Link: this pull request.

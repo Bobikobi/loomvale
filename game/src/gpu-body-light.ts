@@ -9,10 +9,10 @@ import { CASTER_LIGHT, GLASS, bodyMean } from './light';
 import type { CasterRaster, CasterView, ReadyLight, SheetMaps } from './pool-casters';
 import { KNEE, glowTexel } from './pool-casters';
 import { SQUASH } from './ring';
-import { type GradeRow, type GradeTop, LUMA, SECOND_CENTRES_DEG, SECOND_HALF_DEG, WATER_BAND } from './grade-shader';
+import { type GradeRow, type GradeTop, FOAM_WARM, LUMA, SECOND_CENTRES_DEG, SECOND_HALF_DEG, WATER_BAND } from './grade-shader';
 
 const MAX_LIGHTS = 32;
-const FOAM = WATER_BAND.foam;
+const { near: NEAR, foam: FOAM, shallow: SHALLOW } = WATER_BAND;
 const COS = (deg: number): string => Math.cos((deg * Math.PI) / 180).toFixed(9);
 /** the GPU timings kept for a measure (a run's first fills): the list never grows past it */
 const GPU_MS_KEPT = 5000;
@@ -69,7 +69,7 @@ uniform bool uGTurned;
 uniform vec3 uGHue;
 uniform vec3 uGChroma;
 uniform vec3 uGWater;       // the water's band: its share, the turn's cosine and sine times the gain
-uniform vec2 uGWaterDir;    // its middle's direction
+uniform vec3 uGWaterDir;    // its middle's direction, and the low sun on the water
 uniform vec4 uL3[${MAX_LIGHTS}];  // own kind (0, 1 post, 2 window), fy, base length, glass top
 uniform vec4 uL4[${MAX_LIGHTS}];  // glass half w, half h, mid row, mid column
 uniform vec4 uL5[${MAX_LIGHTS}];  // sideways fall-off
@@ -125,12 +125,15 @@ vec3 gwater(vec3 c, vec3 v) {
   float ch2 = a * a + b * b;
   float n = sqrt(max(ch2, 1e-7));
   float water = smoothJ(${COS(WATER_BAND.halfDeg)}, ${COS(WATER_BAND.fullDeg)}, (a * uGWaterDir.x + b * uGWaterDir.y) / n);
-  float foam = smoothJ(${COS(FOAM.halfDeg)}, ${COS(FOAM.fullDeg)}, (a * (${COS(FOAM.centreDeg)}) + b * (${COS(FOAM.centreDeg - 90)})) / n) * smoothJ(${FOAM.luma[0].toFixed(3)}, ${FOAM.luma[1].toFixed(3)}, lc) * (1.0 - smoothJ(${(FOAM.chroma[0] ** 2).toFixed(6)}, ${(FOAM.chroma[1] ** 2).toFixed(6)}, ch2));
-  float w = uGWater.x * max(water, foam) * smoothJ(0.000225, 0.0036, ch2);
+  float nearK = smoothJ(${COS(NEAR.halfDeg)}, ${COS(NEAR.fullDeg)}, (a * (${COS(NEAR.centreDeg)}) + b * (${COS(NEAR.centreDeg - 90)})) / n);
+  float foam = smoothJ(${FOAM.luma[0].toFixed(3)}, ${FOAM.luma[1].toFixed(3)}, lc) * (1.0 - smoothJ(${(FOAM.chroma[0] ** 2).toFixed(6)}, ${(FOAM.chroma[1] ** 2).toFixed(6)}, ch2));
+  float shallow = uGWaterDir.z * smoothJ(${SHALLOW.luma[0].toFixed(3)}, ${SHALLOW.luma[1].toFixed(3)}, lc) * (1.0 - smoothJ(${(SHALLOW.chroma[0] ** 2).toFixed(6)}, ${(SHALLOW.chroma[1] ** 2).toFixed(6)}, ch2));
+  float w = uGWater.x * max(water, nearK * max(foam, shallow)) * smoothJ(0.000225, 0.0036, ch2);
   float l = dot(v, LUMA);
-  float pale = 1.0 - smoothJ(${WATER_BAND.pale[0].toFixed(3)}, ${WATER_BAND.pale[1].toFixed(3)}, l);
-  float r = l + 0.587 * pale * (uGWater.y * a - uGWater.z * b);
-  float bl = l - 0.587 * pale * (uGWater.z * a + uGWater.y * b);
+  float pale = smoothJ(${WATER_BAND.pale[0].toFixed(3)}, ${WATER_BAND.pale[1].toFixed(3)}, l);
+  float warm = uGWaterDir.z * pale * l;
+  float r = l + 0.587 * (1.0 - pale) * (uGWater.y * a - uGWater.z * b) + warm * ${FOAM_WARM[0].toFixed(9)};
+  float bl = l - 0.587 * (1.0 - pale) * (uGWater.z * a + uGWater.y * b) - warm * ${FOAM_WARM[1].toFixed(9)};
   vec3 t = vec3(c01(r), c01((l - LUMA.r * r - LUMA.b * bl) / LUMA.g), c01(bl));
   return v + (t - v) * w;
 }
@@ -672,7 +675,7 @@ export class GpuBodyLight {
         gl.uniform3f(this.loc(m, 'uGChroma'), g.chroma[0]!, g.chroma[1]!, g.chroma[2]!);
         const turn = (g.water[1] * Math.PI) / 180;
         gl.uniform3f(this.loc(m, 'uGWater'), g.water[0], Math.cos(turn) * g.water[2], Math.sin(turn) * g.water[2]);
-        gl.uniform2f(this.loc(m, 'uGWaterDir'), Math.cos((g.water[3] * Math.PI) / 180), Math.sin((g.water[3] * Math.PI) / 180));
+        gl.uniform3f(this.loc(m, 'uGWaterDir'), Math.cos((g.water[3] * Math.PI) / 180), Math.sin((g.water[3] * Math.PI) / 180), g.water[4]);
       }
       gl.viewport(0, 0, w, h);
       // pass 1: each texel's top and share
