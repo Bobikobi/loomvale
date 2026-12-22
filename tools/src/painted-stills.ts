@@ -192,7 +192,12 @@ async function take(page: Page, s: Still): Promise<{ png: Buffer; facts: Facts }
   // the game lights her lantern by itself once, at dark on open ground; a scene that asks for her light does not wait for it
   await page.eval(burns(s) ? '(window.__game.world.lightLantern(), 1)' : PUT_OUT);
   if (burns(s) && !(await page.eval<boolean>('window.__game.world.lanternFor !== undefined'))) throw new NotTaken(`${s.name} did not take: no light of hers burns at ${s.at.join(',')} at ${s.hour} (never by day, in the town or in a camp's safe round)`);
+  // trial of the worker-made grass: it lands after the ground, so no shot sooner than 8 s after the teleport, and not while a bake is still out
+  await sleep(8000);
+  const GRASS_OUT = '(() => { const p = window.__painted; return (p.baking?.size ?? 0) + (p.groundBaked?.length ?? 0) + (p.groundLay ? 1 : 0); })()';
+  for (const end = Date.now() + SETTLE_MS; (await page.eval<number>(GRASS_OUT)) > 0 && Date.now() < end; ) await sleep(500);
   await settle(page, s, before);
+  console.log(`GRASS ${s.name}: ${await page.eval<string>("(() => { const p = window.__painted; return `bakes ${p.groundBakes?.length ?? 'none'}, out ${(p.baking?.size ?? 0) + (p.groundBaked?.length ?? 0)}, failed ${p.bakeFailed ?? 'no worker'}`; })()")}`);
   await page.eval(STOP);
   try {
     const facts = await page.eval<Facts>(FACTS);
@@ -241,6 +246,10 @@ export async function main(argv: readonly string[]): Promise<number> {
         for (let group = groups.shift(); group; group = groups.shift()) {
           let t0 = Date.now();
           const page = await browser.newPage(view);
+          page.on('Runtime.consoleAPICalled', (p) => {
+            const text = ((p.args as { value?: unknown }[]) ?? []).map((a) => String(a.value ?? '')).join(' ');
+            if (text.includes('painted: the grass')) console.log(`PAGE-GRASS-FAULT ${build.id}: ${text}`);
+          });
           await page.send('Page.addScriptToEvaluateOnNewDocument', { source: SEEDED_RANDOM });
           const { race, wake: pocket } = group[0]!;
           await wake(page, local.url, `core/${pocket}`, pageQuery(group[0]!), race[0]!.toUpperCase() + race.slice(1));
