@@ -7412,6 +7412,12 @@ The map on the wall of Maru's room opens to a line. The line is data on `npc.hom
 - **Measure:** darkest L* within 2 px of the edge, on the uncut painting: 8 land boulders median 31 (25-39), 20 bushes 24 above and 21 below.
 - **Done:** `Kind.inkFloor` lifts the ranks under the middle: stone 0.10 (rim 28-30), bush 0.17 (24-25). #1619's 0.35 put the bush at 32 and flattened its lobes. The statue stays grey. `tools/test/painted-bark-ink.test.ts` holds both and names each stone left out.
 - **Retry when:** the ramps are harvested again. Model: claude-opus-5-6. Replaces #1619.
+## 2026-12-22 ✅ A lane's heavy work runs on GitHub's machines, started by a pushed branch that carries the job as data (track #1661)
+
+**Chosen:** `pnpm remote` pushes `run/<slot>/<job>`: one commit without history holding the workflow, the runner and `job.json`; the machine checks out the lane's commit beside it. The job sees exactly the lane's commit, and an old branch needs none of these files.
+**Not chosen:** `workflow_dispatch` works only once its file is on `main`, and each change to it would wait for a release; a job file committed on the lane's branch would be a changed path of the tests it runs.
+**Bounds:** read token only; a separate job that runs no lane code deletes the branch. Ten slots of the Free plan's 20 machines, so pull requests go first. No answer is exit 90, never a pass.
+**Retry when:** the plan's number of machines changes, or GitHub reads a dispatched workflow from any branch. Model: claude-opus-5-6. Link: docs/team/REMOTE_RUNS.md.
 ## 2026-12-22 ✅ A review skill that lacks an input says NOT ASSESSED, and CI warns on it; a one-page form for human playtests; a root REVIEW.md
 
 The quest-designer, the story-keeper and the player eye had no word for "I could not judge": a review with a missing file ended as a pass or an unsure. Each now lists its inputs as FOUND or ABSENT and answers `NOT ASSESSED: <what is missing>`. `tools/src/pr-rules.ts` lets the line through with a warning, since a failure would push a session to write a pass it did not earn; a line with no reason is refused on the quest and story lines. `docs/team/HUMAN_PLAYTEST.md` records what a first-time player understood. `REVIEW.md` holds only rules this repo already states and a diff can show.
