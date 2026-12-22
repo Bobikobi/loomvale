@@ -58,6 +58,7 @@ import { stoneView } from '../stone';
 import { boxesMeet, figureBox, labelBox, type Box } from '../signature';
 import { heightOf, huntingAt, huntingNearby, packAt, questTargets } from '../targets';
 import { nodeLook } from '../growth';
+import { drawingAt, familyOf } from '../nodedrawing';
 import { hintDistance, lanternNight, nodeAction, searchableOn } from '../text';
 import { beatAt, blowsDue, nextUnit } from '../work';
 import { ART_PX, StandingReports, Walker, canEnter, facedTile, facingFor, landStep } from '../walking';
@@ -736,7 +737,7 @@ export class World3D implements WorldView {
       const r = this.b.resources[inst.source]!;
       const ready = this.ready(s, id);
       const inHours = !r.hours || (r.hours[0] < r.hours[1] ? hour >= r.hours[0] && hour < r.hours[1] : hour >= r.hours[0] || hour < r.hours[1]);
-      const look = nodeLook(r, (s.state.nodes[id]?.readyAt ?? 0) - s.tick);
+      const look = nodeLook(r, (s.state.nodes[id]?.readyAt ?? 0) - s.tick, drawingAt(this.b, id));
       const alpha = look.flat ? look.alpha : ready && !inHours ? 0.55 : look.alpha;
       if (view.sprite !== look.sprite) {
         const gen = ++view.gen;
@@ -749,7 +750,7 @@ export class World3D implements WorldView {
         view.art = null;
         const x = inst.x + 0.5;
         const z = inst.y + 0.5;
-        const m = look.flat ? undefined : nodeModel(look.sprite);
+        const m = look.flat ? undefined : nodeModel(familyOf(this.b, look.sprite));
         const art = m ? standalone(await modelOf(m.model), x, z, m.height, pickLook(inst.x, inst.y) * Math.PI * 2) : ((await this.picture(look.sprite, look.flat, x, z)) ?? null);
         // the stage changed again while this one was loading: the later draw owns the node
         if (view.gen !== gen) {
@@ -1360,7 +1361,7 @@ export class World3D implements WorldView {
         const r = b.resources[inst.source]!;
         // a gathered node is only ground until it grows back
         if (this.ready(s, nodeId)) {
-          return { label: nodeAction(b, r), run: () => app.ui.gather(nodeId), tile, top: heightOf(b, r.sprite, 16) / 16 };
+          return { label: nodeAction(b, r), run: () => app.ui.gather(nodeId), tile, top: heightOf(b, drawingAt(b, nodeId), 16) / 16 };
         }
       } else {
         const view = this.nodes.get(nodeId);

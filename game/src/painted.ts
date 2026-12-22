@@ -45,6 +45,7 @@ import { chimneyAir, FIREFLY_DARKNESS, pieceColumn, type AirSource } from './air
 import { ambientOf } from './ambient';
 import { RICH } from './config';
 import { feetBelow, takesHour } from './kitart';
+import { familyOf } from './nodedrawing';
 import { castScaled } from './painted-scale';
 import { silhouettePoints } from './painted-silhouette';
 import type { Bundle, MapDef } from '@game/kernel';
@@ -68,7 +69,7 @@ import { dawnOf, litAt, lightRowsOf, shadeTint, shearOf, worldOf } from './paint
 export { litAt, lightRowsOf };
 import { GLASS, HOUSE_NIGHT, houseHash, nightAt, paintedFogDepth, paintedLamps, poolAt, type Lamp } from './light';
 import { edgeTintsFromHour, nightEdge } from './painted-sun-edge';
-import { fadeBase, isStone, rootBand } from './tree-seat-core';
+import { fadeBase, isStone, rootBand, seatsOnStone } from './tree-seat-core';
 import haloData from './painted-halo.json';
 import { FALLOFF, sunAt, sunTableOf, type Sun } from './cast';
 import { DAY_LIGHT, dayLit, daySun, dayWeight, wallOffset } from './day-light';
@@ -4099,9 +4100,10 @@ export class PaintedMount {
       if (o === this.world.player || !takesHour(o.texture.key)) continue;
       o.setLighting(true);
       this.bark?.dress(o);
-      if (o.texture.key.endsWith('props/tree_oak')) this.woods?.shadeKit(o);
+      const family = familyOf(this.bundle, o.texture.key);
+      if (family.endsWith('props/tree_oak')) this.woods?.shadeKit(o);
       else if (/props\/standing_stone$/.test(o.texture.key.replace(/^(?:stone:|bark\d+:)+/, ''))) this.woods?.shadeStone(o);
-      if (/props\/(tree_oak|dead_tree)$/.test(o.texture.key)) this.kitTrees.push(o);
+      if (seatsOnStone(family)) this.kitTrees.push(o);
     }
     this.stepSeats(true);
   }
@@ -4110,7 +4112,7 @@ export class PaintedMount {
   private stepSeats(now = false): void {
     if (!now && this.world.time.now - this.seatsAt < 500) return;
     this.seatsAt = this.world.time.now;
-    for (const o of this.kitTrees) if (o.active && /props\/(tree_oak|dead_tree)$/.test(o.texture.key)) this.seatOnStone(o);
+    for (const o of this.kitTrees) if (o.active && seatsOnStone(familyOf(this.bundle, o.texture.key))) this.seatOnStone(o);
   }
 
   /**
@@ -4118,7 +4120,7 @@ export class PaintedMount {
    * root flare. The faded drawing is a copy under a key of its own, as the bark's recolour is; no px is drawn. This gives the key, and where the shade may fall, or undefined off the stone.
    */
   private stoneSkin(key: string, x: number, y: number): { key: string; from: number; open: number[] } | undefined {
-    if (this.hold.has('noseat') || !(key.endsWith('props/tree_oak') || key.endsWith('props/dead_tree'))) return undefined;
+    if (this.hold.has('noseat') || !seatsOnStone(familyOf(this.bundle, key))) return undefined;
     if (!this.onStone(x, y)) return undefined;
     const plain = key.replace(/^stone:/, '');
     const nk = `stone:${plain}`;

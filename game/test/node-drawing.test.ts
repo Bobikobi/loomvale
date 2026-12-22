@@ -1,0 +1,141 @@
+/** A node may wear one of several drawings, picked by its tile; what knows the first drawing by name knows the others too (nodedrawing.ts). The fixture lists pictures the kit already has. */
+import type { Bundle, State } from '@game/kernel';
+import type * as PhaserNS from 'phaser';
+import { afterAll, describe, expect, test, vi } from 'vitest';
+import { loadBundle } from '../../tools/test/helpers/world';
+import { app } from '../src/app';
+import { kitRest } from '../src/cast';
+import { nodeLook } from '../src/growth';
+import { kitFeetOf } from '../src/kit-feet';
+import { TWIN_TILES2, drawingAt, drawingsOf, familyOf, pickDrawings } from '../src/nodedrawing';
+import { nodeModel } from '../src/play3d/art';
+import { seatsOnStone } from '../src/tree-seat-core';
+import { TWIN_DIAGONAL } from '../../tools/src/twins';
+
+vi.mock('phaser', () => ({ BlendModes: { ADD: 1 }, Textures: { FilterMode: { LINEAR: 0, NEAREST: 1 } } }));
+const { PaintedBark, barkSetOf } = await import('../src/painted-bark');
+const { plantOf } = await import('../src/target-ring');
+
+const base = loadBundle();
+const OAK = 'core/oak-trees';
+const FIRST = 'core/base-kit:props/tree_oak';
+// rock_small on its own is drawn mirrored (LIT_RIGHT) and a totem is no tree by name: neither may show through
+const MORE = ['core/base-kit:props/totem', 'core/base-kit:props/rock_small', 'core/base-kit:props/ruin_pillar'];
+
+const withMore = (b: Bundle, more: string[] | undefined): Bundle => ({ ...b, resources: { ...b.resources, [OAK]: { ...b.resources[OAK]!, sprite_more: more } } });
+const oaks = (b: Bundle) => Object.entries(b.instances).filter(([, i]) => i.source === OAK);
+const wornOf = (b: Bundle) => Object.fromEntries(oaks(b).map(([id]) => [id, drawingAt(b, id)]));
+const twins = (spots: readonly { x: number; y: number }[], picked: readonly unknown[]): number =>
+  spots.reduce((n, p, i) => n + spots.slice(i + 1).filter((q, j) => picked[i] === picked[i + 1 + j] && (p.x - q.x) ** 2 + (p.y - q.y) ** 2 <= TWIN_TILES2).length, 0);
+
+const b = withMore(base, MORE);
+const before = app.bundle;
+app.bundle = b;
+afterAll(() => {
+  app.bundle = before;
+});
+
+describe('the pick', () => {
+  test('a node with no list wears its sprite everywhere, and the valley of today is that', () => {
+    for (const [id, i] of Object.entries(base.instances)) if (i.kind === 'resource') expect(drawingAt(base, id)).toBe(base.resources[i.source]!.sprite);
+    expect(Object.values(base.resources).some((r) => r.sprite_more)).toBe(false);
+    expect(familyOf(base, MORE[0]!)).toBe(MORE[0]);
+  });
+
+  test('each place wears one of the node\'s own drawings, and every drawing is used', () => {
+    expect(new Set(Object.values(wornOf(b)))).toEqual(new Set(drawingsOf(b.resources[OAK]!)));
+  });
+
+  test('a dig spot and an unknown id wear none', () => {
+    const dig = Object.entries(b.instances).find(([, i]) => i.kind !== 'resource')![0];
+    expect(drawingAt(b, dig)).toBeUndefined();
+    expect(drawingAt(b, 'no/such#1')).toBeUndefined();
+  });
+
+  test('is the same on two calls and for any order of the same places', () => {
+    const turned = { ...b, instances: Object.fromEntries(Object.entries(b.instances).reverse()) };
+    expect(wornOf(withMore(base, MORE))).toEqual(wornOf(b));
+    expect(wornOf(turned)).toEqual(wornOf(b));
+    const spots = oaks(b).map(([, i]) => i);
+    const mixed = spots.map((_, i) => (i * 7) % spots.length);
+    expect(pickDrawings(mixed.map((i) => spots[i]!), 4)).toEqual(mixed.map((i) => pickDrawings(spots, 4)[i]));
+  });
+
+  test('two places within 11.5 tiles never wear one drawing when the list is long enough', () => {
+    expect(TWIN_TILES2).toBe(Math.floor(TWIN_DIAGONAL ** 2));
+    const spots = oaks(b).map(([, i]) => i);
+    const most = Math.max(...spots.map((p) => spots.filter((q) => (p.x - q.x) ** 2 + (p.y - q.y) ** 2 <= TWIN_TILES2).length));
+    expect(twins(spots, pickDrawings(spots, most))).toBe(0);
+    const pair = [{ x: 3, y: 3 }, { x: 14, y: 3 }];
+    for (let x = 0; x < 40; x++) expect(new Set(pickDrawings(pair.map((p) => ({ x: p.x + x, y: p.y })), 2)).size).toBe(2);
+  });
+
+  test('on the valley\'s oaks the twins fall with every drawing added (the table of DECISIONS 2026-12-22)', () => {
+    const spots = oaks(b).map(([, i]) => i);
+    expect([1, 2, 3, 4, 5].map((n) => twins(spots, pickDrawings(spots, n)))).toEqual([54, 23, 12, 6, 3]);
+  });
+});
+
+describe('a further drawing is known by its family', () => {
+  test('through the copies a painted land makes, and only for a drawing of a node', () => {
+    for (const ref of MORE) {
+      expect(familyOf(b, ref)).toBe(FIRST);
+      expect(familyOf(b, `stone:bark7:${ref}`)).toBe(`stone:bark7:${FIRST}`);
+    }
+    for (const key of [FIRST, `bark2:${FIRST}`, 'core/base-kit:props/stump', 'painted:objects@3', '']) expect(familyOf(b, key)).toBe(key);
+    expect(familyOf(undefined, MORE[0]!)).toBe(MORE[0]);
+  });
+
+  test('it takes the painted land\'s recolour, a copy of its own picture', () => {
+    const made: string[] = [];
+    // every texture a recolour could need is already there, so the skin only has to name it
+    const textures = { exists: (key: string) => (made.push(key), true) } as unknown as PhaserNS.Textures.TextureManager;
+    const bark = new PaintedBark(textures, barkSetOf('valley-v1')!);
+    const own = bark.skin(FIRST, 100, 100).slice(0, 'bark0:'.length);
+    for (const ref of MORE) expect(bark.skin(ref, 100, 100)).toBe(own + ref);
+    app.bundle = base;
+    expect(bark.skin(MORE[0]!, 100, 100)).toBe(MORE[0]);
+    app.bundle = b;
+  });
+
+  test('it takes the seat of a tree on stone, before and after the recolour', () => {
+    for (const ref of MORE) for (const key of [ref, `bark3:${ref}`, `stone:bark3:${ref}`]) {
+      expect(seatsOnStone(familyOf(b, key))).toBe(true);
+      expect(seatsOnStone(familyOf(base, key))).toBe(false);
+    }
+    expect(seatsOnStone(familyOf(b, 'bark3:core/base-kit:props/stump'))).toBe(false);
+  });
+
+  test('it lies or stands, and covers a ring, as its family does', () => {
+    const log = 'core/fallen-logs';
+    const logs = { ...base, resources: { ...base.resources, [log]: { ...base.resources[log]!, sprite_more: [MORE[0]!] } } };
+    expect(kitRest(familyOf(logs, MORE[0]!))).toBe('lying');
+    const at = (key: string) => plantOf({ texture: { key }, visible: true, alpha: 1, displayHeight: 40, depth: 3, getBounds: () => ({ x: 0, y: 0, width: 9, height: 40 }) } as unknown as PhaserNS.GameObjects.Image);
+    expect(at(MORE[0]!)).toBeDefined();
+    expect(at('core/base-kit:props/fence')).toBeUndefined();
+  });
+
+  test('the 3D door draws the family\'s model', () => {
+    for (const ref of MORE) expect(nodeModel(familyOf(b, ref))).toEqual(nodeModel(FIRST));
+  });
+
+  test('its foot is its own picture\'s, turned the way its family stands', () => {
+    const foot = { left: -2, right: 6, below: 0 };
+    const asked = new Set<string>();
+    const discs = (bundle: Bundle) => kitFeetOf({ ...bundle, map: { ...bundle.map, props: [] } }, (ref) => (asked.add(ref), foot))({ tick: 0, state: { nodes: {} } as unknown as State });
+    expect(discs(b)).toEqual(discs(base));
+    for (const ref of MORE) expect(asked).toContain(ref);
+  });
+});
+
+test('a felled node goes through the same stump and young stages, whatever it wears', () => {
+  const r = b.resources[OAK]!;
+  for (const standing of drawingsOf(r)) {
+    expect(nodeLook(r, 0, standing)).toEqual({ sprite: standing, alpha: 1, flat: false });
+    const stages = [1, 0.5, 0.1].map((share) => nodeLook(r, Math.round(r.respawn_ms * share), standing).sprite);
+    expect(stages).toEqual([r.sprite_empty, ...r.growth!]);
+  }
+  // a node with no bare picture fades in the drawing it wears
+  const stones = b.resources['core/river-stones']!;
+  expect(nodeLook(stones, 1000, MORE[0]).sprite).toBe(MORE[0]);
+});

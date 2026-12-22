@@ -7405,3 +7405,17 @@ The desk in Maru's room is a searchable with `place: { home: "<npc id>" }` inste
 
 The map on the wall of Maru's room opens to a line. The line is data on `npc.home.note` (the same meaning as a map prop's `note`, schema `Text`), so no code names the map and a later picture can reuse the field. The build refuses a note past 80 characters (one box, G14); the schema keeps the shared 240, so the 80 lives in the build only. Split from the pictures' pull request because `schema/src/index.ts` is a shared file (AGENTS.md: its own small pull request first, the manager's ruling). Nothing reads the field yet; the room that shows it lands with the map.
 **Retry when:** a home needs several lines (one per piece): then a list keyed by piece, not more fields. Model: claude-sonnet-5-5. Link: this pull request.
+
+## 2026-12-22 ✅ A node may wear one of several drawings (`node.sprite_more`), picked by its tile and kept away from its copies
+
+- **Field:** `sprite_more`, up to 7 further drawings; `sprite` stays the first, so no file changes. Not `sprites`: it would read as the whole list, and the bundle's picture table has that name.
+- **Pick:** `game/src/nodedrawing.ts`, outside the kernel: whole numbers, no state. North to south, each place takes the drawing with the fewest copies within 11.5 tiles, one within 6 tiles counting as 100; the tile's hash breaks ties. The set of places decides, never their order; a place added can change the places after it.
+- **Why not the plain hash:** pairs of equal oaks within 11.5 tiles, on the 17 oaks that stand (the camp's slot holds 2 of its 4):
+
+| drawings | 1 | 2 | 3 | 4 | 5 |
+|---|---|---|---|---|---|
+| plain hash | 54 | 36 | 13 | 16 | 12 |
+| chosen | 54 | 23 | 12 | 6 | 3 |
+
+- **Family:** whatever knows a piece by name asks `familyOf` first, so a further drawing takes the first one's recolour, size, seat, facing and 3D model. The check refuses a picture that is already another look.
+- **Retry when:** five oaks still leave a twin in view: the last pairs need a move. Model: Claude. Link: this pull request.
