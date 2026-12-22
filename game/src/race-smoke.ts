@@ -94,7 +94,7 @@ export class RaceSmoke {
     const n = SMOKE[this.fx].puffs;
     const imgs: Phaser.GameObjects.Image[] = [];
     // made loose, then put into a layer: the scene's list gains the two layers only
-    for (let i = 0; i < n; i++) imgs.push(this.scene.make.image({ x: 0, y: 0, key: KEY }, false).setTint(0x000000));
+    for (let i = 0; i < n; i++) imgs.push(new Phaser.GameObjects.Image(this.scene, 0, 0, KEY).setTint(0x000000));
     const front = (i: number): boolean => i % SMOKE_RULES.front === 0;
     return {
       flight: new SmokeFlight(n, this.made++),
