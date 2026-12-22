@@ -47,10 +47,14 @@ const GROUND_DEPTH = 3.6;
 const SKY_DEPTH = 8000;
 /** the margin round the view, art px, that threads are made in */
 const MARGIN = 48;
-/** a thread's tint before the shadows: a lit tip is no brighter than the ground it stands on */
+/** a tall thread's tint before the shadows: a lit tip is no brighter than the ground it stands on */
 const BASE = 0.88;
-/** the short meadow threads' own brightness: at BASE they sat farther from the ground than the blades they replace; the log skirt keeps BASE */
+/** the short meadow threads' own brightness: at BASE they sat farther from the ground than the blades they replace */
 const SHORT_BASE = 0.96;
+/** what a soft blade is lighter by: it covers twice the ground a straight thread does, and the meadow keeps its tone, so a strip of both kinds has no step */
+const SOFT_LIFT = 1.05;
+/** the log skirt's own brightness */
+const SKIRT_BASE = 0.88;
 const SHADE_K = 0.5;
 /** a shadows' copy may be this much older than the version it is read under (ShadeCopies), ms */
 const SHADE_SETTLE = 3100;
@@ -429,7 +433,12 @@ export class PaintedThreads {
     const g = c.getContext('2d');
     if (!g) return false;
     g.fillStyle = '#fff';
-    for (const f of a.frames) f.cols.forEach((col, r) => g.fillRect(f.x + col, f.y + f.h - 1 - r, 1, 1));
+    for (const f of a.frames) {
+      for (const p of f.px) {
+        g.globalAlpha = p.a;
+        g.fillRect(f.x + p.x, f.y + f.h - 1 - p.r, 1, 1);
+      }
+    }
     const tex = world.textures.addCanvas(THREADS_KEY, c);
     if (!tex) return false;
     tex.setFilter(Phaser.Textures.FilterMode.NEAREST);
@@ -455,11 +464,13 @@ export class PaintedThreads {
       if (!c || (c.i + 1) * CHUNK.w + HALF < x0 || c.i * CHUNK.w - HALF > x0 + w || (c.j + 1) * CHUNK.h < y0 || c.j * CHUNK.h - TOP > y0 + h) continue;
       for (const { t, lb } of c.front) {
         if (lb < from - 1e-4 || t.x + HALF < x0 || t.x - HALF >= x0 + w || t.y < y0 || t.y - t.h >= y0 + h) continue;
-        const dx = shapes().list[t.shape]!.dx;
-        for (let r = 0; r < dx.length; r++) {
-          const px = t.x + dx[r]! - x0;
-          const py = t.y - r - y0;
-          if (px >= 0 && px < w && py >= 0 && py < h) (alpha ??= new Uint8Array(w * h))[py * w + px] = 255;
+        for (const p of shapes().list[t.shape]!.px) {
+          const px = t.x + p.d - x0;
+          const py = t.y - p.r - y0;
+          if (px >= 0 && px < w && py >= 0 && py < h) {
+            alpha ??= new Uint8Array(w * h);
+            alpha[py * w + px] = Math.max(alpha[py * w + px]!, Math.round(p.a * 255));
+          }
         }
         hash = (Math.imul(hash, 31) + t.x * 65536 + t.y) | 0;
       }
@@ -579,7 +590,7 @@ export class PaintedThreads {
     layer.setSegmentNeedsUpdate(at);
   }
 
-  private tint(t: Thread, base = t.h < TALL_H[0] ? SHORT_BASE : BASE): [number, number] {
+  private tint(t: Thread, base = (t.h < TALL_H[0] ? SHORT_BASE : BASE) * (shapes().list[t.shape]!.soft ? SOFT_LIFT : 1)): [number, number] {
     return tints(t, base * (1 - SHADE_K * Math.max(0, this.host.shade(t.x, t.y))));
   }
 
@@ -933,7 +944,7 @@ export class PaintedThreads {
         y1 = Math.max(y1, t.y + 1);
       }
       const others = this.statics.filter((o) => o.depth !== a.depth && x1 > o.x && x0 < o.x + o.w && y1 > o.y && y0 < o.y + o.h);
-      for (const t of threads) this.skirt.push({ ...this.window(t, others, a.depth), t, tint: this.tint(t, BASE) });
+      for (const t of threads) this.skirt.push({ ...this.window(t, others, a.depth), t, tint: this.tint(t, SKIRT_BASE) });
     }
     const placed = this.skirt.map((p) => `${p.t.x},${p.t.y},${p.lb},${p.ub},${p.tint[0]}`).join(';');
     if (placed !== this.skirtSig) this.dirty = true;
@@ -1139,7 +1150,7 @@ export class PaintedThreads {
       this.passes++;
       this.stale = this.slots.map((c, n) => (c ? n : -1)).filter((n) => n >= 0);
       for (const s of this.skirt) {
-        const tint = this.tint(s.t as Thread, BASE);
+        const tint = this.tint(s.t as Thread, SKIRT_BASE);
         if (tint[0] === s.tint[0] && tint[1] === s.tint[1]) continue;
         s.tint = tint;
         this.relit(s);

@@ -1,6 +1,6 @@
 /**
- * The valley's thread grass, the pure part (no Phaser, no browser): where a thread stands, its shape and colour, which drawing layer it belongs to and where it cuts a body's feet. A thread is one
- * art px wide, 4 to 14 px tall, in the mean colour of the painting's ground under its foot. Every thread is fixed in the world: it is made from its cell alone, so any part of the meadow can be
+ * The valley's thread grass, the pure part (no Phaser, no browser): where a thread stands, its shape and colour, which drawing layer it belongs to and where it cuts a body's feet. A thread is a soft
+ * blade, wide at the foot and one art px at the tip, 4 to 14 px tall, in the mean colour of the painting's ground under its foot. Every thread is fixed in the world: it is made from its cell alone, so any part of the meadow can be
  * made on its own and always comes out the same. Units are art px from the picture's corner unless a name says world.
  */
 import { NE, ORIGIN, fieldAt, hash, tooth, vnoise } from './painted-blades-core';
@@ -22,10 +22,12 @@ export const TALL_H: readonly [number, number] = [8, 14];
 export const SHORT_H: readonly [number, number] = [4, 7];
 /** the most a thread's tip stands to a side by its own curve, at height 6 */
 export const CURVE = 1.6;
+/** the most a thread's tip stands to a side, px */
+export const BEND_MOST = 4.5;
 /** the share of cells that grow a thread, before the clumping noise (0.5 to 1.5 times this) */
 export const DENSITY = 0.6;
 /** how much of the ground's own light and dark a thread carries from its foot to its tip, as a factor */
-export const CONTRAST = 2.2;
+export const CONTRAST = 1.2;
 /** the lean frames either way (the blades' own count) */
 export const LEAN = 2;
 /** half the width of a thread's frame: the widest curve, rest lean and lean frame together */
@@ -33,9 +35,27 @@ export const HALF = 7;
 /** tip offsets are made in steps of this, px: the shapes are a small fixed set */
 const BEND_STEP = 0.5;
 
+export interface Px {
+  /** column offset from the foot */
+  d: number;
+  /** row, 0 at the foot */
+  r: number;
+  /** how much of the px the blade covers: all of it, or part (drawn see-through) */
+  a: number;
+}
+
 export interface Shape {
-  /** rows, foot first: the column offset of each from the foot */
+  /** rows, foot first: the column offset of each row's middle from the foot */
   dx: readonly number[];
+  /** every px it lights, a row after a row, foot first */
+  px: readonly Px[];
+  /** the curved soft blade (wide at the foot), or the straight thread one px wide: the two kinds a place chooses between (`curvedAt`) */
+  soft: boolean;
+}
+
+/** The share of a place's blades that are the curved soft kind, the rest straight: one value by area, so a border is a strip where the share goes from one to the other. Every place answers 1 for now; x, y in art px. */
+export function curvedAt(_x: number, _y: number): number {
+  return 1;
 }
 
 export interface Seed {
@@ -63,24 +83,51 @@ const SWAY = 2;
 
 /** The columns a thread's drawing takes, from its root (the right one excluded): two each side for the sway, more where it curves farther. */
 export function spanOf(shape: number): readonly [number, number] {
-  spans ??= shapes().list.map(({ dx }) => [Math.min(...dx) - SWAY, Math.max(...dx) + SWAY + 1] as const);
+  spans ??= shapes().list.map(({ px }) => [Math.min(...px.map((p) => p.d)) - SWAY, Math.max(...px.map((p) => p.d)) + SWAY + 1] as const);
   return spans[shape]!;
 }
 
-/** A thread's columns by row: it rises straight and curves to `bend` px at the tip. */
-export function offsets(h: number, bend: number): number[] {
+/** A thread's columns by row, to `bend` px at the tip: a straight thread rises and then curves (`power` 2), a soft blade curves along its whole length (`SOFT_POWER`). */
+export function offsets(h: number, bend: number, power = 2): number[] {
   const out = new Array<number>(h);
   for (let r = 0; r < h; r++) {
     const u = r / Math.max(1, h - 1);
-    out[r] = Math.round(bend * u * u) || 0;
+    out[r] = Math.round(bend * u ** power) || 0;
   }
   return out;
 }
 
-const maxBend = (h: number): number => (CURVE * h) / 6 + h / 14;
+/** how far a seed's own curve and rest lean are widened into a blade's bend, and the least share of its height a blade bends by (plus its own share of `BEND_MORE`) */
+const SOFT_POWER = 1.8;
+const BEND_WIDEN = 1.4;
+const BEND_LEAST = 0.26;
+const BEND_MORE = 0.2;
+const straightBend = (h: number): number => (CURVE * h) / 6 + h / 14;
+const softBend = (h: number): number => Math.min(BEND_MOST, Math.max(straightBend(h) * BEND_WIDEN, h * (BEND_LEAST + BEND_MORE)));
+
+/** A blade's px: wide at the foot, one px at the tip, its middle on the curve of `offsets`. A px it covers most of is full, one it only touches in part is drawn see-through. */
+export function bladePx(h: number, bend: number): Px[] {
+  const base = h >= TALL_H[0] ? 2.4 : 1.8;
+  const out: Px[] = [];
+  for (let r = 0; r < h; r++) {
+    const u = r / Math.max(1, h - 1);
+    const mid = 0.5 + bend * u ** SOFT_POWER;
+    const wide = Math.max(0.6, base * (1 - u) ** 0.75 + 0.45);
+    const lo = mid - wide / 2;
+    const hi = mid + wide / 2;
+    const before = out.length;
+    for (let d = Math.floor(lo); d < Math.ceil(hi); d++) {
+      const cover = Math.min(hi, d + 1) - Math.max(lo, d);
+      if (cover >= 0.75) out.push({ d, r, a: 1 });
+      else if (cover >= 0.3) out.push({ d, r, a: 0.5 });
+    }
+    if (out.length === before) out.push({ d: Math.floor(mid), r, a: 0.6 });
+  }
+  return out;
+}
 
 let made: { list: Shape[]; of: Map<number, number> } | undefined;
-const bendKey = (h: number, step: number): number => h * 64 + step + 32;
+const bendKey = (h: number, step: number, soft: boolean): number => (h * 64 + step + 32) * 2 + (soft ? 1 : 0);
 
 /** Every shape a thread can take (each distinct one once) and the table from a height and a bend to its place in the list. */
 export function shapes(): { list: Shape[]; of: Map<number, number> } {
@@ -88,26 +135,38 @@ export function shapes(): { list: Shape[]; of: Map<number, number> } {
   const list: Shape[] = [];
   const of = new Map<number, number>();
   const seen = new Map<string, number>();
-  for (let h = SHORT_H[0]; h <= TALL_H[1]; h++) {
-    const n = Math.round(maxBend(h) / BEND_STEP);
-    for (let step = -n; step <= n; step++) {
-      const dx = offsets(h, step * BEND_STEP);
-      const id = dx.join(',');
-      let at = seen.get(id);
-      if (at === undefined) {
-        at = list.length;
-        seen.set(id, at);
-        list.push({ dx });
+  for (const soft of [false, true]) {
+    for (let h = SHORT_H[0]; h <= TALL_H[1]; h++) {
+      const n = Math.round((soft ? softBend(h) : straightBend(h)) / BEND_STEP);
+      for (let step = -n; step <= n; step++) {
+        const bend = step * BEND_STEP;
+        const dx = offsets(h, bend, soft ? SOFT_POWER : 2);
+        const px = soft ? bladePx(h, bend) : dx.map((d, r) => ({ d, r, a: 1 }));
+        const id = `${soft}:${h}:${px.map((p) => `${p.d}.${p.r}.${p.a}`).join(',')}`;
+        let at = seen.get(id);
+        if (at === undefined) {
+          at = list.length;
+          seen.set(id, at);
+          list.push({ dx, px, soft });
+        }
+        of.set(bendKey(h, step, soft), at);
       }
-      of.set(bendKey(h, step), at);
     }
   }
   made = { list, of };
   return made;
 }
 
+/** The shape of a blade of height `h` rooted at (x, y) that leans `own` px of itself. Where the place's share takes it (`lot`, 0 to 1), it is the soft blade: that bends along its whole length, to its own side, never less than a share of its height (`more`, 0 to 1). */
+function shapeOf(x: number, y: number, h: number, own: number, lot: number, more: number, curved: typeof curvedAt): number {
+  const soft = lot < curved(x, y);
+  const side = own > 0 ? 1 : own < 0 ? -1 : more > 0.5 ? 1 : -1;
+  const bend = soft ? side * Math.min(BEND_MOST, Math.max(Math.abs(own) * BEND_WIDEN, h * (BEND_LEAST + BEND_MORE * more))) : own;
+  return shapes().of.get(bendKey(h, Math.round(bend / BEND_STEP), soft))!;
+}
+
 /** The thread a cell grows, before the ground is asked anything; undefined for an empty cell. */
-export function seedAt(cx: number, cy: number): Seed | undefined {
+export function seedAt(cx: number, cy: number, curved: typeof curvedAt = curvedAt): Seed | undefined {
   const x = cx * CELL.w + Math.floor(hash(cx, cy, 101) * CELL.w);
   const y = cy * CELL.h + Math.floor(hash(cx, cy, 102) * CELL.h);
   if (hash(cx, cy, 104) > DENSITY * (0.5 + vnoise(x / 17, y / 17, 9))) return undefined;
@@ -115,8 +174,8 @@ export function seedAt(cx: number, cy: number): Seed | undefined {
   const h = Math.round(lo + hash(cx, cy, 103) * (hi - lo));
   const curve = (hash(cx, cy, 105) * 2 - 1) * CURVE;
   const rest = hash(cx, cy, 106) * 2 - 1;
-  const bend = curve * (h / 6) + rest * (h / 14);
-  return { x, y, h, shape: shapes().of.get(bendKey(h, Math.round(bend / BEND_STEP)))! };
+  const own = curve * (h / 6) + rest * (h / 14);
+  return { x, y, h, shape: shapeOf(x, y, h, own, hash(cx, cy, 109), hash(cx, cy, 107), curved) };
 }
 
 /** A read of the painting's ground: RGBA bytes of a rectangle whose corner is (x, y). */
@@ -165,6 +224,11 @@ function bareColour(r: number, g: number, b: number): number {
   return v === 2 ? 1 : 0;
 }
 
+/** Whether a ground colour is a flower's head the petal test misses: a bright cream or yellow. One such px alone is a glint of the grass; two that touch are a head. */
+export function isHead(r: number, g: number, b: number): boolean {
+  return (r > 185 && g > 175 && b > 85) || (r > 215 && g > 180);
+}
+
 /** Whether a ground colour is a daisy's petal: pale and near to white, never a warm tan. */
 export function isPetal(r: number, g: number, b: number): boolean {
   return Math.min(r, g, b) > 95 && Math.max(r, g, b) - Math.min(r, g, b) < 60 && g >= r - 10;
@@ -187,11 +251,18 @@ export function bareMask(p: Patch): Uint8Array {
       if (n >= 4) solid[y * w + x] = 1;
     }
   }
+  const heads = new Uint8Array(w * h);
+  for (let i = 0; i < w * h; i++) heads[i] = isHead(data[i * 4] ?? 0, data[i * 4 + 1] ?? 0, data[i * 4 + 2] ?? 0) ? 1 : 0;
+  const inHead = (x: number, y: number): boolean => {
+    if (!heads[y * w + x]) return false;
+    for (let j = Math.max(0, y - 1); j <= Math.min(h - 1, y + 1); j++) for (let i = Math.max(0, x - 1); i <= Math.min(w - 1, x + 1); i++) if ((i !== x || j !== y) && heads[j * w + i]) return true;
+    return false;
+  };
   const out = new Uint8Array(w * h);
   for (let y = 0; y < h; y++) {
     for (let x = 0; x < w; x++) {
       const at = (y * w + x) * 4;
-      if (isPetal(data[at] ?? 0, data[at + 1] ?? 0, data[at + 2] ?? 0)) out.fill(1, y * w + Math.max(0, x - SWAY), y * w + Math.min(w, x + SWAY + 1));
+      if (inHead(x, y) || isPetal(data[at] ?? 0, data[at + 1] ?? 0, data[at + 2] ?? 0)) out.fill(1, y * w + Math.max(0, x - SWAY), y * w + Math.min(w, x + SWAY + 1));
       if (!solid[y * w + x]) continue;
       for (let j = -1; j <= 1; j++) for (let i = -1; i <= 1; i++) {
         const xx = x + i;
@@ -265,7 +336,7 @@ export function chunkThreads(i: number, j: number, ground: GroundReads): Thread[
     for (let cx = i * cw; cx < (i + 1) * cw; cx++) {
       const s = seedAt(cx, cy);
       if (!s || !ground.meadow(s.x, s.y)) continue;
-      if (list[s.shape]!.dx.some((d, r) => ground.bare(s.x + d, s.y - r))) continue;
+      if (list[s.shape]!.px.some(({ d, r }) => ground.bare(s.x + d, s.y - r))) continue;
       out.push({ ...s, ...ground.colour(s.x, s.y) });
     }
   }
@@ -307,8 +378,8 @@ export interface AtlasFrame {
   y: number;
   w: number;
   h: number;
-  /** the frame's lit columns, foot row first */
-  cols: number[];
+  /** the frame's lit px: column in the frame, row from the foot, cover */
+  px: { x: number; r: number; a: number }[];
 }
 
 /** The name of a shape's frame at rest; its lean frames stand around it in the order -LEAN to LEAN, so the frame `k` places on is the lean `k`. */
@@ -329,8 +400,8 @@ export function atlasLayout(width: number): { w: number; h: number; frames: Atla
         y += shelf + 1;
         shelf = 0;
       }
-      const cols = s.dx.map((d, r) => HALF + Math.max(-HALF, Math.min(HALF, d + (Math.round(k * (r / Math.max(1, h - 1)) ** 2) || 0))));
-      frames.push({ name: `${id}:${k}`, x, y, w: fw, h, cols });
+      const px = s.px.map(({ d, r, a }) => ({ x: HALF + Math.max(-HALF, Math.min(HALF, d + (Math.round(k * (r / Math.max(1, h - 1)) ** 2) || 0))), r, a }));
+      frames.push({ name: `${id}:${k}`, x, y, w: fw, h, px });
       x += fw + 1;
       shelf = Math.max(shelf, h);
     }
@@ -496,7 +567,7 @@ export function skirtSeeds(feet: readonly (readonly [number, number])[]): Seed[]
     if (hash(x, y, 111) * LOG_STEP >= 1) continue;
     const h = Math.round(SHORT_H[0] + hash(x, y, 112) * (SHORT_H[1] - SHORT_H[0]));
     const bend = (hash(x, y, 113) * 2 - 1) * CURVE * (h / 6);
-    out.push({ x, y: y + Math.floor(hash(x, y, 114) * 2), h, shape: shapes().of.get(bendKey(h, Math.round(bend / BEND_STEP)))! });
+    out.push({ x, y: y + Math.floor(hash(x, y, 114) * 2), h, shape: shapeOf(x, y, h, bend, hash(x, y, 115), hash(x, y, 116), curvedAt) });
   }
   return out;
 }
