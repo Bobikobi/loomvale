@@ -1,4 +1,4 @@
-import type { ClientBase, Pool } from 'pg';
+import { Pool, type ClientBase } from 'pg';
 import { seedBytes, seedFromBytes, type Seed, type State } from '@game/kernel';
 
 import type { Books, PlayerRecord, PlayerStore } from './api';
@@ -62,6 +62,16 @@ export async function insertPlayer(pool: Pool | ClientBase, playerId: string, re
  * The store of NEXT 18 b over postgres: one row per player, the seed in its own column, and the version
  * as an optimistic lock, so a write lands only when the row still stands at the version it was read at.
  */
+/**
+ * The process's connections. An idle one the database drops (a restart, a fail-over) tells the pool with an `error` event, and node
+ * ends a process whose `error` event nobody hears: it is a log line here, and the pool opens a new connection for the next request.
+ */
+export function openPool(connectionString: string): Pool {
+  const pool = new Pool({ connectionString });
+  pool.on('error', (error) => console.error('the database dropped an idle connection', error.message));
+  return pool;
+}
+
 export function createPgStore(pool: Pool): PlayerStore {
   return {
     async load(playerId: string): Promise<PlayerRecord | undefined> {
