@@ -277,7 +277,7 @@ describe('the second line of a gain toast: the profession and what the kernel ga
 
   test('no experience, no second line; a batch with no gain carries none', () => {
     expect(eventToasts(bundle, s(), [gain], {})[0]!.lines).toEqual(['+1 Log']);
-    expect(eventToasts(bundle, s(), [{ e: 'drop', item: 'core/log', qty: 1 }], { 'core/woodcutting': 1000 })[0]!.lines).toHaveLength(1);
+    expect(eventToasts(bundle, s(), [{ e: 'drop', item: 'core/log', qty: 1, at: [0, 0] }], { 'core/woodcutting': 1000 })[0]!.lines).toHaveLength(1);
   });
 
   test('two gains in one batch tell it once, on the first; two professions tell the bigger', () => {
