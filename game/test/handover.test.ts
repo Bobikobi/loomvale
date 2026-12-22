@@ -272,7 +272,7 @@ describe('the sign-up box (the neutral age screen)', () => {
   test('the body carries the name, the date, the agreement and the opening, and nothing else', () => {
     const form = { name: 'Tess', day: '7', month: '5', year: '2000', oneAccount: true };
     expect(signupBody(form, undefined)).toEqual({ name: 'Tess', birthDate: '2000-05-07', oneAccount: true });
-    const upload = { seed: 1, log: [], state: '' };
+    const upload = { seed: widenSeed(1), log: [], state: '' };
     expect(signupBody(form, upload)).toEqual({ name: 'Tess', birthDate: '2000-05-07', oneAccount: true, opening: upload });
     expect(signupBody({ ...form, day: '' }, upload)).toBeUndefined();
   });

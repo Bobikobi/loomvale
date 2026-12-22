@@ -2,7 +2,7 @@
  * The recorder of the frame-time gate (queue frame-time-gate, step 2): the built game in headless Chromium on a fixed valley route, written as the
  * real-time game-feel log that `pnpm clip:gate <clip.mp4> --feel <log>` reads (tools/src/clip-gate-feel.ts has the format and the bars).
  *
- *   [E2E_GPU=1] pnpm feel:record [--out FILE] [--dist DIR] [--runs N] [--scene town-noon|town-night|woods-torch-night|camp-night|meadow-wind|cross-valley|town-rain] [--clouds]
+ *   E2E_GPU=1|E2E_SOFT=1 pnpm feel:record [--out FILE] [--dist DIR] [--runs N] [--scene town-noon|town-night|woods-torch-night|camp-night|meadow-wind|cross-valley|town-rain] [--clouds]
  *
  * `--scene` names the place and hour (tools/src/feel-scenes.ts has them, and what each one measures); the default `town-noon` is the route the gate has always walked, unchanged. The log names its
  * scene, and her standing height in it is read off the build's own sprite, not from the repo's constant, so a build at another size reads its own share.
@@ -13,7 +13,7 @@
  * keys, a stop, and the same again the other way. The route is fixed in code (the keys and their times); it starts where the walk to the town square ends, in whichever of its four turnings (`chooseRoute`) has the least blocked ground, so two runs walk the same ground.
  *
  * Frames come from the page's own requestAnimationFrame time and the key events from the page's own listeners (one clock), so no round trip to the
- * browser sits inside the timed window. E2E_GPU=1 draws on this machine's real GPU and the run refuses a software renderer; without it the run is
+ * browser sits inside the timed window. E2E_GPU=1 draws on this machine's real GPU and the run refuses a software renderer; with E2E_SOFT=1 (or on CI) the run is
  * SwiftShader, says so, and its frame time is no measure of a player's.
  *
  * A route that did not move (a blocked tile, a box that opened) is a failed run, never a silent log of a standing valley (`routeFault`). A millisecond figure counts only at a
@@ -36,7 +36,7 @@ import { boxFree, type Disc } from '../../game/src/walking';
 import { checkFeel, type FeelFrame, type FeelInput, type FeelLog } from './clip-gate-feel';
 import { B6_CLOCKS, B6_READ } from './b6-rows';
 import { counterText, countersOf, msProof, MS_PROOF_LOAD, powerSource, withheld } from './feel-counters';
-import { CROSS_STOPS, DEFAULT_SCENE, SCENE_NAMES, SCENES, SceneFault, SKY_QUERY, SQUARE_STARTS, crossFault, logName, placeTile, sceneOf, settleScene, underClouds, type Scene } from './feel-scenes';
+import { anchorOf, CROSS_STOPS, DEFAULT_SCENE, SCENE_NAMES, SCENES, SceneFault, SKY_QUERY, SQUARE_STARTS, crossFault, logName, placeTile, sceneOf, settleScene, underClouds, type Scene } from './feel-scenes';
 
 export type Key = 'ArrowUp' | 'ArrowDown' | 'ArrowLeft' | 'ArrowRight';
 export interface RouteEvent {
@@ -540,7 +540,8 @@ export async function recordFeel(o: RecordOptions): Promise<FeelLog & { meta: Re
       // the leg starts on the first of a few tiles from where the town square's walk ended (the walk's own tile first, then eastward along the open band) whose middle leaves
       // the leg on free ground, in the turning of the route with the least blocked ground. It is read from the map alone (the tile middles), so every build and every run picks
       // the same start and the same turning; she then walks there and settles on the tile's middle.
-      const first = (await page.eval<[number, number]>('__e2e.state().pos')).slice() as [number, number];
+      const standing = (await page.eval<[number, number]>('__e2e.state().pos')).slice() as [number, number];
+      const first = anchorOf(scene, standing, open);
       // the cross-valley scene has no band: the planner walks its stops for the whole leg, from where she stands (a fixed start and no turning, so two builds compare)
       pick = scene.route === 'cross' ? { x: false, y: false, route: [], blocked: 0 } : undefined;
       start = first;
@@ -556,6 +557,7 @@ export async function recordFeel(o: RecordOptions): Promise<FeelLog & { meta: Re
         }
         if (c.blocked <= scene.max_blocked) break;
       }
+      console.log(`[${label}] ground: she stands on tile ${standing.join(',')}, start tiles counted from ${first.join(',')}; ${map.discs.length} discs; blocked share by start tile:${tried || ' none open'}`);
       if (!pick || pick.blocked > scene.max_blocked) throw new FeelRunError(`no free ground for the route near the ${scene.name} place (blocked share of the leg, by start tile:${tried})\n${groundAround(await walk.feet(), open, map.discs)}`);
       // a box or a panel that opened under the walk (the word in town) ends it where it stands: closed, and the walk goes on
       for (let attempt = 0; scene.route === 'band'; attempt++) {

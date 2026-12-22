@@ -1,5 +1,6 @@
 /** The title screen and the choice of character. */
 import { app, joinRemote } from '../app';
+import { sound, UI_CUE_GAIN } from '../audio';
 import { GAME_TITLE, RICH } from '../config';
 import { WireGap, WireRefusal, type RemoteSession } from '../remote';
 import { Session, debugSeed } from '../session';
@@ -62,6 +63,11 @@ export function showTitle(ui: UI, kitFeet = false): Promise<void> {
     let dropped = Session.dropOld();
     const server = gameServer();
     const el = h('div', { class: 'title-screen' });
+    sound.installUnlock();
+    // Capture the press before the button replaces the screen. The audio graph gates playback until a gesture unlocks it.
+    el.addEventListener('click', (event) => {
+      if (event.target instanceof Element && event.target.closest('button:not(:disabled)')) sound.sfx('ui', { gain: UI_CUE_GAIN });
+    }, true);
     ui.root.append(el);
     const done = () => {
       el.remove();

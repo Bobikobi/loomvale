@@ -1,0 +1,123 @@
+/** One build marker a camp slot: three pieces share the workshop's tile, and only the one a player can build on it now shows. */
+import { beforeAll, describe, expect, test, vi } from 'vitest';
+import { type Bundle, campTile } from '@game/kernel';
+import { loadBundle } from '../../tools/test/helpers/world';
+import { campMarkers } from '../src/camp-markers';
+import { World3D } from '../src/play3d/world3d';
+import { WorldScene } from '../src/scenes/world';
+
+vi.mock('phaser', () => {
+  const stub: unknown = new Proxy(class {}, {
+    get: (target, key) => key === 'then' ? undefined : key === 'prototype' ? target.prototype : stub,
+    apply: () => stub,
+  });
+  return new Proxy({ default: stub } as Record<string | symbol, unknown>, {
+    get: (target, key) => key === 'then' ? undefined : (target[key] ?? stub),
+    has: () => true,
+  });
+});
+
+let b: Bundle;
+beforeAll(() => {
+  b = loadBundle();
+});
+
+const session = (camp: string[]) => ({ state: { player: { camp, restored: [] } } });
+
+/** The pictures the pixel scene leaves on the ground after a refresh: the built ones, and the ones that pulse. */
+function pixelDoor(camp: string[]): { built: string[]; pulsing: string[] } {
+  const alpha = new Map<string, number>();
+  const pulsing: string[] = [];
+  const art = new Map(Object.keys(b.camps).map((id) => [id, { id, setAlpha: (a: number) => alpha.set(id, a), setFrame() {} }]));
+  const world = Object.assign(Object.create(WorldScene.prototype) as { refresh(): void }, {
+    b, session: session(camp), restoreArt: new Map(), campArt: art, campCycles: new Map(), embers: new Map(), campLit: new Set(), campGlows: new Map(), campLights: new Map(),
+    tweens: {
+      killTweensOf() {},
+      add: (t: { targets: { id: string }; alpha: number }) => {
+        expect([alpha.get(t.targets.id), t.alpha], 'the look of the marker').toEqual([0.3, 0.6]);
+        pulsing.push(t.targets.id);
+      },
+    },
+    refreshNodes() {}, refreshFires() {}, refreshGlints() {},
+    piles: { refresh() {} }, stones: { refresh() {} }, carcasses: { refresh() {} }, packs: { refresh() {} },
+  });
+  world.refresh();
+  return { built: [...alpha].filter(([, a]) => a === 1).map(([id]) => id), pulsing: pulsing.sort() };
+}
+
+/** The pieces the 3D door draws after a refresh. */
+async function door3d(camp: string[]): Promise<{ built: string[]; marked: string[] }> {
+  const out = { built: [] as string[], marked: [] as string[] };
+  const art = new Map(Object.keys(b.camps).map((id) => [id, { art: { children: [], clear() {} }, built: false, hidden: false }]));
+  const world = Object.assign(Object.create(World3D.prototype) as { refresh(): Promise<void> }, {
+    b, session: session(camp), restoreArt: new Map(), campArt: art,
+    drawCamp: async (id: string, _: unknown, built: boolean, hidden: boolean) => void (hidden || out[built ? 'built' : 'marked'].push(id)),
+    refreshNodes: async () => {}, refreshGlints() {},
+  });
+  await world.refresh();
+  out.marked.sort();
+  return out;
+}
+
+const WORKSHOP = ['core/work-stone', 'core/workbench', 'core/workshop'];
+const inWorkshop = (ids: Iterable<string>) => [...ids].filter((id) => b.camps[id]?.slot === 'workshop');
+
+describe('the workshop slot', () => {
+  test('holds the three pieces this is about', () => {
+    expect(inWorkshop(Object.keys(b.camps)).sort()).toEqual(WORKSHOP);
+  });
+
+  test('shows the work stone and neither of the other two while nothing is built, in both doors', async () => {
+    expect(inWorkshop(campMarkers(b.camps, []))).toEqual(['core/work-stone']);
+    expect(inWorkshop(pixelDoor([]).pulsing)).toEqual(['core/work-stone']);
+    expect(inWorkshop((await door3d([])).marked)).toEqual(['core/work-stone']);
+  });
+
+  test.each(WORKSHOP)('shows no marker with %s built, only the piece itself', async (id) => {
+    expect(inWorkshop(campMarkers(b.camps, [id]))).toEqual([]);
+    const flat = pixelDoor([id]);
+    expect([flat.built, inWorkshop(flat.pulsing)]).toEqual([[id], []]);
+    const deep = await door3d([id]);
+    expect([deep.built, inWorkshop(deep.marked)]).toEqual([[id], []]);
+  });
+});
+
+test('every slot of the bundle shows one marker while it is empty, the fire among them', async () => {
+  const slots = [...new Set(Object.values(b.camps).map((c) => c.slot))].sort();
+  expect(slots).toContain('fire');
+  for (const ids of [[...campMarkers(b.camps, [])], pixelDoor([]).pulsing, (await door3d([])).marked]) {
+    expect(ids.map((id) => b.camps[id]!.slot).sort()).toEqual(slots);
+  }
+});
+
+test('of two first pieces in a slot the lower tier shows, then the lower id; an upgrade alone shows nothing', () => {
+  const camps = (list: Record<string, object>) => Object.fromEntries(Object.entries(list).map(([id, c]) => [id, { slot: 'shelf', ...c }])) as unknown as Bundle['camps'];
+  expect([...campMarkers(camps({ 'x/a': { tier: 2 }, 'x/c': {}, 'x/b': { tier: 1 } }), [])]).toEqual(['x/b']);
+  expect([...campMarkers(camps({ 'x/up': { upgrades: 'x/gone' } }), [])]).toEqual([]);
+});
+
+describe('the "Build:" action', () => {
+  /** What each door offers from beside a slot of this bundle. */
+  function offers(bundle: Bundle, slot: 'shelf' | 'workshop', camp: string[]): (string | undefined)[] {
+    const [x, y] = campTile(bundle, slot)!;
+    const player = { camp, restored: [], bag: {}, quests: {} };
+    const s = { pos: [x, y + 1], facing: 'up', tick: 0, state: { player, nodes: {} } };
+    return [WorldScene, World3D].map((door) => {
+      const world = Object.assign(Object.create(door.prototype) as { targetAt(s: object, x: number, y: number): { label: string } | undefined }, {
+        b: bundle, stoneTarget() {}, doors: new Map(), npcAt: new Map(), nodeAt: new Map(), tops: new Map(), signs: new Map(),
+      });
+      return world.targetAt(s, x, y)?.label;
+    });
+  }
+
+  test('offers the work stone on the empty workshop slot, in both doors', () => {
+    expect(offers(b, 'workshop', [])).toEqual(['Build: Work stone', 'Build: Work stone']);
+  });
+
+  test('names the piece whose marker shows, whatever the order of the ids', () => {
+    const piece = (title: string, rest: object) => ({ ...b.camps['core/work-stone']!, title, slot: 'shelf', ...rest });
+    const camps = { ...b.camps, 'x/a': piece('Upgrade', { tier: 3, upgrades: 'x/c' }), 'x/b': piece('Second', { tier: 2 }), 'x/c': piece('First', { tier: 1 }) } as Bundle['camps'];
+    expect([...campMarkers(camps, [])]).toContain('x/c');
+    expect(offers({ ...b, camps }, 'shelf', [])).toEqual(['Build: First', 'Build: First']);
+  });
+});

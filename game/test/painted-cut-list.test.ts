@@ -42,7 +42,10 @@ const CUT: Record<string, Fate> = {
   // drawn at the screen's or the rich pixel size, and kept by hand
   'fx-hurt-edge': kept('scenes/world.ts', 'the wound at the screen edge, a gradient at the screen resolution'),
   'fx-pvfx-campfire': kept('effect-layer.ts', 'a tended fire\'s flame loop, rich pixels (`make`)'),
-  'fx-pvfx-landing-dust': kept('scenes/world.ts', 'the wolf\'s landing keeps its dust; a landing of the player does not (open, with the two hits below)'),
+  'fx-pvfx-hit-spark': kept('scenes/world.ts', 'a landed hit, rich pixels'),
+  'fx-pvfx-crit-hit': kept('scenes/world.ts', 'a critical hit and a bite, rich pixels'),
+  'fx-glow': open('the stepped light of a new level, a finished quest and a safe place; a thing just made has its own smooth light (made-light.ts), and the lantern and lamps have the pool'),
+  'fx-pvfx-landing-dust': kept('scenes/world.ts', 'the dust of a landing, the wolf\'s and the player\'s, rich pixels'),
   'fx-ring-*-through*-*x*': kept('target-ring.ts', 'the target ring\'s line over plants'),
   'fx-ring-*-*-*': kept('target-ring.ts', 'the target ring'),
   // shown again each frame
@@ -63,9 +66,9 @@ const CUT: Record<string, Fate> = {
   'fx-bank-thin': apart('inside the veil, as the mist'),
   'fx-bank-low': apart('inside the veil, as the mist'),
   // the painted page draws its own in their place
-  'fx-mote': hidden('the painted air\'s MOTE and DUST'),
+  'fx-mote': hidden('the painted air\'s MOTE and DUST, and its bursts (painted-bursts.ts)'),
   'fx-fly': hidden('the painted air\'s FLY'),
-  'fx-smoke': hidden('the painted air\'s SMOKE'),
+  'fx-smoke': hidden('the painted air\'s SMOKE, and its bursts (painted-bursts.ts)'),
   'fx-butterfly': hidden('the painted air\'s BUTTERFLY'),
   'fx-leaf-fall': hidden('the painted air\'s LEAF'),
   'fx-rain': hidden('the painted rain (`stepRain`)'),
@@ -74,15 +77,15 @@ const CUT: Record<string, Fate> = {
   'fx-flame': hidden('the flame loop `fx-pvfx-campfire`'),
   'fx-firelight': hidden('the night pool lights the ground of every fire'),
   'fx-smoke-mark': hidden('the chimney marker is not placed on a painted land (#1656)'),
-  'fx-spark': hidden(`the painted air's EMBER, POP and GLINT; its bursts are ${PIXEL_AIR}`),
+  'fx-spark': hidden('the painted air\'s EMBER, POP and GLINT, and its bursts (painted-bursts.ts)'),
   // 16 px bits with no painted twin
-  'fx-dust': hidden(PIXEL_AIR),
-  'fx-leaf': hidden(PIXEL_AIR),
-  'fx-chip': hidden(PIXEL_AIR),
-  'fx-dirt': hidden(PIXEL_AIR),
-  'fx-drop': hidden(PIXEL_AIR),
-  'fx-puff': hidden(PIXEL_AIR),
-  'fx-grit': hidden(PIXEL_AIR),
+  'fx-dust': hidden('the painted air throws it (painted-bursts.ts): a smooth grey dust'),
+  'fx-leaf': hidden('the painted air throws it (painted-bursts.ts): the leaf in art px'),
+  'fx-chip': hidden('the painted air throws it (painted-bursts.ts): a splinter in art px'),
+  'fx-dirt': hidden('the painted air throws it (painted-bursts.ts): a clod in art px'),
+  'fx-drop': hidden('the painted air throws it (painted-bursts.ts): a smooth drop'),
+  'fx-puff': hidden('the painted air throws it (painted-bursts.ts): a smooth puff'),
+  'fx-grit': hidden('the painted air throws it (painted-bursts.ts): small stones in art px'),
   'fx-dapple': hidden(PIXEL_AIR),
   'fx-wolf-eyes': hidden(`only a wolf with no drawn sheets wears it; ${PIXEL_AIR}`),
   'fx-wolf-halo': hidden('only a wolf with no drawn sheets wears it'),
@@ -94,9 +97,6 @@ const CUT: Record<string, Fate> = {
   'fx-drift': hidden('a trial behind `?drift=sheet`'),
   'fx-frame': hidden('the classic dark frame; hold-levers.ts records that it reads zero on a painted land'),
   // hidden, and no ruling says so
-  'fx-pvfx-hit-spark': open('a landed hit, drawn at rich pixels'),
-  'fx-pvfx-crit-hit': open('a critical hit and a bite, drawn at rich pixels'),
-  'fx-glow': open('the soft light on a thing just made (`EffectLayer.light`), a smooth light; the lantern and lamps have the pool'),
   // 16 px drawings, not particles: they would show as squares, but the ruling on the air does not name them and nothing stands in their place
   'fx-bird-0': open('the birds that lift from a find (the cue `birds_lift`)'),
   'fx-bird-1': open('the birds that lift from a find (the cue `birds_lift`)'),
@@ -147,7 +147,7 @@ describe('every effect the painted page hides is answered for', () => {
 
   test('a key listed as kept is kept by the file it names', () => {
     for (const [key, fate] of Object.entries(CUT)) {
-      if (fate.how === 'kept') expect(readFileSync(join(SRC, fate.by), 'utf8'), key).toMatch(/keptInPainted\.add\(/);
+      if (fate.how === 'kept') expect(readFileSync(join(SRC, fate.by), 'utf8'), key).toMatch(/keptInPainted\.add\(|litInPainted\(|glowsInPainted\(/);
     }
   });
 
