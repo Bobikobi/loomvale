@@ -47,7 +47,8 @@ export const GATE_FRAMES = 90;
 /**
  * The smallest rise of the framebuffers made that counts, per 1000 frames. They come a few at a time and not the same number in every run: three runs of one build read 76, 174 and 185 at town-night, and
  * camp-night reads 0 or 11 (about 15 runs a scene on the laptop's GPU, 22.12): 10% of a baseline is one framebuffer, less than chance gives. What the row is for is a framebuffer made again
- * and again: one every tenth frame is 100, one a frame 1000.
+ * and again: one every tenth frame is 100, one a frame 1000. The floor holds for medians of three runs (130 to 174 there), as the night (tools/nightly-speed.sh) and the baseline take
+ * them: a single run can read low by more than the floor, so never `--update` with fewer than `--runs 3`.
  */
 export const FBO_FLOOR = 60;
 

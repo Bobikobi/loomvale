@@ -59,8 +59,8 @@ describe('the counter gate: a counter that rose by more than its tolerance (10%,
 
   test('framebuffers made: what one build reads by chance passes, one made every tenth frame more fails', () => {
     const at = (was: number, is: number): number => judge(baseline({ ...BASE_ROW, fbo_per_kframe: was }), now({ fbo_per_kframe: is })).code;
-    // the lowest and the highest median of three runs at town-night, and the camp's one framebuffer (22.12)
-    expect(at(130.43, 184.78)).toBe(0);
+    // town-night: the lowest and the highest median of three runs, then a median against the highest single run; and the camp's one framebuffer (22.12)
+    expect(at(130.43, 173.91)).toBe(0);
     expect(at(141.3, 195.65)).toBe(0);
     expect(at(0, 10.87)).toBe(0);
     expect(at(0, 100)).toBe(1);
