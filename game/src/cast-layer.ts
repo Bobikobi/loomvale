@@ -25,7 +25,7 @@ import * as Phaser from 'phaser';
 import { shadowAtLift } from './bite-plan';
 
 import { ownShadowAt } from './free-place';
-import { type CastBox, type Mask, type Rest, type Shadow, type Sun, type SunTable, BandPainter, FALLOFF, SHADOW, bandOf, clipCastless, cutOfSolid, downsampleAlpha, footRows, maskOfAlpha, mirrorMask, shadowBox, shadowOf, solidOfRgba, sunAt, sunKey } from './cast';
+import { type CastBox, type Mask, type Rest, type Shadow, type Sun, type SunTable, type BandDraw, BandPainter, FALLOFF, SHADOW, bandOf, clipCastless, cutOfSolid, downsampleAlpha, dropOf, footRows, maskOfAlpha, mirrorMask, shadowBox, shadowOf, solidOfRgba, sunAt, sunKey } from './cast';
 import { bodyLight, litSide } from './light';
 import { followKit } from './kit-smooth';
 import { daySun, warmEdge, warmPixel } from './day-light';
@@ -143,6 +143,8 @@ interface Draw {
   /** the frame's left edge and the feet row (the sprite's lowest solid row, footRows), in layer pixels from the layer's corner */
   x: number;
   y: number;
+  /** how many rows under the feet everything but the contact is laid (cast.ts dropOf) */
+  drop: number;
 }
 
 /** A caster's draw in a plane, what it was made from, and its part of the plane's key. Never written to once made: a caster whose numbers move gets a new one. */
@@ -499,11 +501,12 @@ export class CastLayer {
     const painted = !!this.multiply;
     const x = Math.round((left - ox) * this.density);
     // the shadow's row 0 on the sprite's lowest row, not on the frame's edge under it (footRows)
-    // the standard's shadow starts a little under the feet, by 3% of the piece's height (in the layer's rows: the frame's height at its density); a lying or sunk
-    // thing's shadow keeps its rows where the thing lies, so it is not moved
-    const y = footRows(Math.round((feet - oy) * this.density), shadow).shadow + (painted && rest === 'standing' ? Math.trunc(height * this.density * 0.03) : 0);
-    const key = `${maskKey}${flip ? '~' : ''}${own}${rest === 'standing' ? '' : `:${rest}`}@${x},${y}`;
-    return { layer: caster.layer, shadow, x, y, tex, frame, density, flip, rest, shear, own, left, feet, height, ox, oy, painted, key };
+    const y = footRows(Math.round((feet - oy) * this.density), shadow).shadow;
+    // the standard's shadow starts a little under the feet, by 3% of the piece's height (in the layer's rows: the frame's height at its density), all but its contact, which
+    // stays on the feet (cast.ts dropOf); a lying or sunk thing's shadow keeps its rows where the thing lies, so it is not moved
+    const drop = painted && rest === 'standing' ? Math.trunc(height * this.density * 0.03) : 0;
+    const key = `${maskKey}${flip ? '~' : ''}${own}${rest === 'standing' ? '' : `:${rest}`}@${x},${y}${drop ? `+${drop}` : ''}`;
+    return { layer: caster.layer, shadow, x, y, drop, tex, frame, density, flip, rest, shear, own, left, feet, height, ox, oy, painted, key };
   }
 
   /** The shadow a caster lays, under its one sun or its own several; undefined when it lays nothing. */
@@ -730,7 +733,7 @@ export class CastLayer {
     // a blurred band reaches past its runs: the squares take its soft edge too
     const m = this.multiply ? bandMargin(this.multiply.blur) : 0;
     for (const d of draws) {
-      const box = shadowBox(d.shadow);
+      const box = shadowBox(d.shadow, d.drop, this.flat);
       const x0 = Math.max(0, Math.floor((d.x + box.x - m) / cell));
       const x1 = Math.min(cols - 1, Math.floor((d.x + box.x + box.w - 1 + m) / cell));
       const y0 = Math.max(0, Math.floor((d.y + box.y - m) / cell));
@@ -760,7 +763,7 @@ export class CastLayer {
    * `blur`, then laid at the band's strength. The farthest band goes first and each nearer one takes the place of what lies under it (cut out, then laid), so where two
    * bands or two casters meet the ground holds the nearer, stronger one: overlaps stay one shadow, as with the one flat cast before.
    */
-  private paintBands(ctx: CanvasRenderingContext2D, draws: readonly { x: number; y: number; shadow: Shadow }[], w: number, h: number, blur: number): void {
+  private paintBands(ctx: CanvasRenderingContext2D, draws: readonly BandDraw[], w: number, h: number, blur: number): void {
     const bands = FALLOFF.bands;
     const nb = this.flat ? 1 : bands.length;
     const runs: number[][] = [];
@@ -777,7 +780,7 @@ export class CastLayer {
         const sp = spans[i]!;
         const b = this.flat ? 0 : bandOf(zs?.[i] ?? 0);
         const x = d.x + sp.x;
-        const y = d.y + sp.y;
+        const y = d.y + sp.y + dropOf(b, d.drop ?? 0, this.flat);
         runs[b]!.push(x, y, sp.w, as?.[i] ?? 1);
         const bx = box[b]!;
         if (x < bx.x0) bx.x0 = x;

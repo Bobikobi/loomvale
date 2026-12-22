@@ -2512,7 +2512,7 @@
     {
       "id": "core/ruins-deep#1",
       "kind": "dig spot",
-      "where": "27,13",
+      "where": "29,9",
       "state": "rich",
       "frames": null,
       "note": "dug with trowel; core/base-kit:props/dig_spot",
@@ -5922,7 +5922,7 @@
     {
       "id": "core/forest-mushrooms#1",
       "kind": "node",
-      "where": "18,26",
+      "where": "19,27",
       "state": "rich",
       "frames": null,
       "note": "gives core/mushroom; core/base-kit:props/mushroom_patch",
