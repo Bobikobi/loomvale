@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'vitest';
 
-import { ELF_LIGHT, SMOKE, SMOKE_RULES, SmokeFlight, birthPoints, puffFade, raceFxOf, smokeHour } from '../src/race-fx';
+import { ELF_LIGHT, SMOKE, SMOKE_RULES, SmokeFlight, birthPoints, elfShare, puffFade, raceFxOf, smokeHour } from '../src/race-fx';
 import { FLAME_LEVELS, PAINTED_LIGHTS, lightDepth, lightNow } from '../src/light';
 
 /** Two bones with a gap between them, 16 x 32. */
@@ -29,6 +29,12 @@ describe('the elf light', () => {
   test('is nothing by day and its own share at night', () => {
     expect(lightDepth({ kind: 'elf', held: true, share: ELF_LIGHT[1] }, 0)).toBe(0);
     expect(lightDepth({ kind: 'elf', held: true, share: ELF_LIGHT[1] }, 1)).toBeCloseTo(ELF_LIGHT[1], 9);
+  });
+});
+
+describe('the elf light by another light', () => {
+  test('is whole away from any, gone inside a full one, and falls evenly between', () => {
+    expect([0, 0.5, 1, 1.4].map((l) => elfShare(0.4, l))).toEqual([0.4, 0.2, 0, 0]);
   });
 });
 
@@ -109,6 +115,29 @@ describe('the skeleton smoke', () => {
     const left = [...f.bornX].filter((x) => x < 0).length / f.puffs;
     expect(left).toBeGreaterThan(0.25);
     expect(left).toBeLessThan(0.75);
+  });
+
+  test('shows past the outline on both sides of the head, the middle and the legs, standing still', () => {
+    // the outline hides the first 3 art px off the body; each side's darkness there, over many moments, as light a puff takes (its fade)
+    const f = new SmokeFlight(SMOKE[2].puffs);
+    const sum = [0, 0, 0, 0, 0, 0];
+    for (let k = 0; k < 600; k++) {
+      f.step(k * FRAME, 0, 0, points, 8, 32, 0.25, 0.25, 4);
+      if (k < 60) continue;
+      const now = [0, 0];
+      for (let i = 0; i < f.puffs; i++) {
+        // the bones' ends lie 5 px either way of the middle, a px being one art px here
+        const off = Math.abs(f.x[i]! * 4) - 5;
+        if (off <= 3) continue;
+        const side = f.x[i]! < 0 ? 0 : 1;
+        const third = Math.min(2, Math.floor((f.bornY[i]! / 0.25 + 32) / (H / 3)));
+        sum[third * 2 + side]! += puffFade(f.age[i]!);
+        now[side]! += puffFade(f.age[i]!);
+      }
+      expect(Math.min(...now)).toBeGreaterThan(0);
+    }
+    const mean = sum.reduce((a, b) => a + b, 0) / sum.length;
+    for (const v of sum) expect(Math.abs(v / mean - 1)).toBeLessThan(0.25);
   });
 
   test('starts over after a jump, and leaves no trail across the land', () => {

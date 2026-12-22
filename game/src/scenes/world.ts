@@ -75,7 +75,7 @@ import { campMarkers } from '../camp-markers';
 import { restoreArtShown, slotCovered } from '../restore-art';
 import { TORCH_FLAME_FRAMES, TORCH_FLAME_MS, TORCH_PREFIX, torchAhead, torchCopy, torchFlameAt, torchPump, torchWork, untorched } from '../held-torch';
 import { FrameAlpha, NormalMaps, sheetKeyOf } from '../normal-maps';
-import { ELF_LIGHT, SMOKE, raceFxOf } from '../race-fx';
+import { ELF_LIGHT, SMOKE, elfShare, raceFxOf } from '../race-fx';
 import { RaceSmoke, type SmokeSource } from '../race-smoke';
 import { POOL_ART, PaintedPool, type PoolCaster, type PoolLight } from '../painted-pool';
 import { FlameOver, type FlameSplit } from '../flame-over';
@@ -6068,15 +6068,18 @@ export class WorldScene extends Phaser.Scene {
           lights.push({ x: (painted.x0 + d.c + 0.5) * 16, y: (painted.y0 + d.r + 0.5) * 16, kind, seed: 11 + i });
         }
       }
-      // the elf's own white light lies where a light she holds does; two pools keep the brighter of the two, so it shows where no stronger light is
-      const own = ELF_LIGHT[this.raceFx];
-      if (own > 0 && !this.falling && s.state.player.race === 'core/elf') lights.push({ ...heldLight(false, s.facing, ...painted.standingSole(this.player), gr, s.state.player.race), kind: 'elf', seed: 0, share: own });
       // every fire that burns lights the ground and what stands there, the lantern lit or not (a built camp is safe and puts the lantern out); so does every lamp in its hours
       lights.push(...this.fireLights(s));
       lights.push(...lampLights(this.lamps, minuteOfDay(this.b, s.tick), this.cameras.main.worldView));
       lights.push(...windowLights(this.windows, minuteOfDay(this.b, s.tick), this.cameras.main.worldView));
       // a painted land's own houses: each window at its house's share of the night (light.ts houseWindowLights)
       lights.push(...houseWindowLights(painted.windowLamps(), minuteOfDay(this.b, s.tick), this.cameras.main.worldView, painted.houseSeed(), painted.houseDawn()));
+      // the elf's own white light lies where a light she holds does, and goes out inside a stronger one: a lantern of hers, a lamp or a fire she stands by
+      const own = ELF_LIGHT[this.raceFx];
+      if (own > 0 && !this.falling && s.state.player.race === 'core/elf') {
+        const share = elfShare(own, poolLevelAt(this.player.x, this.player.y, lights, this.night, POOL_ART));
+        if (share > 0) lights.push({ ...heldLight(false, s.facing, ...painted.standingSole(this.player), gr, s.state.player.race), kind: 'elf', seed: 0, share });
+      }
       const given = poolLightsUnder(painted.hold, lights);
       // the people's night lift: a twin of the figure and of the town's people, each at the lift of this hour faded out by the pool's level at his feet (BODY_NIGHT, off: none made)
       const ground = painted.groundLight();

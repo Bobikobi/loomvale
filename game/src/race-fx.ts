@@ -17,8 +17,16 @@ export function raceFxOf(search: string): RaceFx {
 /** The elf's light: the share of its row's strength at each trial strength (the lantern's is 1). */
 export const ELF_LIGHT: Readonly<Record<RaceFx, number>> = { 0: 0, 1: 0.28, 2: 0.46 };
 
+/**
+ * The elf's light where other lights lie on her at `level` (0 to 1, pool-casters.ts poolLevelAt): it goes out as they come up. Two pools keep the brighter of the two colour by colour,
+ * so a white light left at its strength inside a lantern's gave it only blue, and the ground and her skin turned pink.
+ */
+export function elfShare(own: number, level: number): number {
+  return own * (1 - Math.max(0, Math.min(1, level)));
+}
+
 /** The smoke at each trial strength: how many puffs a body gives, and the darkest a puff gets. */
-export const SMOKE: Readonly<Record<RaceFx, { puffs: number; alpha: number }>> = { 0: { puffs: 0, alpha: 0 }, 1: { puffs: 48, alpha: 0.4 }, 2: { puffs: 56, alpha: 0.65 } };
+export const SMOKE: Readonly<Record<RaceFx, { puffs: number; alpha: number }>> = { 0: { puffs: 0, alpha: 0 }, 1: { puffs: 56, alpha: 0.33 }, 2: { puffs: 56, alpha: 0.55 } };
 
 export const SMOKE_RULES = {
   /** ms a puff lives */
@@ -26,7 +34,9 @@ export const SMOKE_RULES = {
   /** the share of the body's move a puff goes along with: the rest leaves it behind, so the whole trails the body by about (1 - follow) x life / 2 */
   follow: 0.75,
   /** art px a puff rises over its life */
-  rise: 12,
+  rise: 7,
+  /** art px a puff born on a side of the body moves out from it over its life: past the outline, which would hide it */
+  out: 6,
   /** art px a puff is across when it is born and when it goes */
   across: [13, 20],
   /** the share of its life a puff takes to come in */
@@ -105,6 +115,8 @@ export class SmokeFlight {
   readonly bornY: Float32Array;
   private readonly left: Float32Array;
   private readonly down: Float32Array;
+  /** the way it moves out: -1 left, 1 right, 0 for one from between the bones */
+  private readonly side: Int8Array;
   private readonly cycle: Int32Array;
   private atX = NaN;
   private atY = NaN;
@@ -117,6 +129,7 @@ export class SmokeFlight {
     this.bornY = new Float32Array(puffs);
     this.left = new Float32Array(puffs);
     this.down = new Float32Array(puffs);
+    this.side = new Int8Array(puffs);
     this.cycle = new Int32Array(puffs).fill(-1);
   }
 
@@ -148,16 +161,18 @@ export class SmokeFlight {
       if (cycle !== this.cycle[i] && rows > 0) {
         this.cycle[i] = cycle;
         // The births of a life step over the body's height by the golden ratio, one after the other in time, so at every moment the smoke stands round the whole of it; by its height and
-        // not by its edges, or the ribs would take most of them and the legs none. Across the row, the edge
-        // nearest a spot drawn evenly between its two ends: a side with more gaps gives no more smoke than the other.
+        // not by its edges, or the ribs would take most of them and the legs none. The puffs in front rise from between the bones: the edge nearest a spot drawn evenly across the row.
+        // The ones behind start on the row's two ends in turn and move out, so both sides carry the same smoke and it clings to the legs as to the head.
         const nth = i - cycle * this.puffs;
         const row = Math.min(rows - 1, Math.floor(((((nth % GOLDEN_TURN) * 0.6180339887) % 1) + 1) % 1 * rows));
         const last = points.rows[row + 1]! - 1;
         let k = points.rows[row]!;
-        const spot = points.xs[k]! + draw(i + this.seed * 977, cycle) * (points.xs[last]! - points.xs[k]!);
+        const side = i % R.front === 0 ? 0 : (((nth % 2) + 2) % 2) * 2 - 1;
+        const spot = points.xs[k]! + (side === 0 ? draw(i + this.seed * 977, cycle) : (side + 1) / 2) * (points.xs[last]! - points.xs[k]!);
         while (k < last && Math.abs(points.xs[k + 1]! - spot) <= Math.abs(points.xs[k]! - spot)) k++;
         this.bornX[i] = (points.xs[k]! + 0.5 - ox) * sx;
         this.bornY[i] = (points.ys[k]! + 0.5 - oy) * sy;
+        this.side[i] = side * Math.sign(sx);
         this.left[i] = 0;
         this.down[i] = 0;
       } else {
@@ -165,7 +180,7 @@ export class SmokeFlight {
         this.down[i] = this.down[i]! - my * (1 - R.follow);
       }
       this.age[i] = age;
-      this.x[i] = this.bornX[i]! + this.left[i]! + (Math.sin((age + i * 0.37) * Math.PI * 2) - Math.sin(i * 0.37 * Math.PI * 2)) * (R.sway / 2 / art);
+      this.x[i] = this.bornX[i]! + this.left[i]! + (this.side[i]! * R.out * age) / art + (Math.sin((age + i * 0.37) * Math.PI * 2) - Math.sin(i * 0.37 * Math.PI * 2)) * (R.sway / 2 / art);
       this.y[i] = this.bornY[i]! + this.down[i]! - (R.rise / art) * age;
     }
   }
