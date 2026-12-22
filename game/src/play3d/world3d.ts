@@ -34,6 +34,7 @@ import {
 } from '@game/kernel';
 import { pileAt } from '../scenes/piles';
 import { app, type WorldView } from '../app';
+import { campMarkers } from '../camp-markers';
 import type { Effective } from '../settings';
 import { sound, type Heard } from '../audio';
 import { BLOW_GAIN } from '../audio/heard';
@@ -240,7 +241,7 @@ export class World3D implements WorldView {
   private readonly signSpots: { slot: string; x: number; y: number; label: HTMLElement }[] = [];
   private readonly restoreArt = new Map<string, THREE.Group>();
   private readonly restoreShown = new Map<string, boolean>();
-  private readonly campArt = new Map<string, { art: THREE.Group; built: boolean; taken: boolean }>();
+  private readonly campArt = new Map<string, { art: THREE.Group; built: boolean; hidden: boolean }>();
   private readonly glints: THREE.Sprite[] = [];
   private glintKey = '';
   private readonly marker: THREE.Mesh;
@@ -480,7 +481,7 @@ export class World3D implements WorldView {
       const art = new THREE.Group();
       art.position.set(t[0] + 0.5, groundY(t[0] + 0.5, t[1] + 0.5), t[1] + 0.5);
       this.scene.add(art);
-      this.campArt.set(id, { art, built: false, taken: false });
+      this.campArt.set(id, { art, built: false, hidden: false });
     }
   }
 
@@ -651,14 +652,15 @@ export class World3D implements WorldView {
       clearGroup(art);
       await this.drawRestore(id, art, done);
     }
+    const markers = campMarkers(this.b.camps, p.camp);
     for (const [id, c] of this.campArt) {
       const built = p.camp.includes(id);
-      const taken = !built && p.camp.some((o) => this.b.camps[o]?.slot === this.b.camps[id]?.slot);
-      if (c.built === built && c.taken === taken && c.art.children.length > 0) continue;
+      const hidden = !built && !markers.has(id);
+      if (c.built === built && c.hidden === hidden && c.art.children.length > 0) continue;
       c.built = built;
-      c.taken = taken;
+      c.hidden = hidden;
       clearGroup(c.art);
-      await this.drawCamp(id, c.art, built, taken);
+      await this.drawCamp(id, c.art, built, hidden);
     }
     await this.refreshNodes();
     this.refreshGlints(s);
@@ -697,8 +699,8 @@ export class World3D implements WorldView {
     }
   }
 
-  private async drawCamp(id: string, art: THREE.Group, built: boolean, taken: boolean): Promise<void> {
-    if (taken) return;
+  private async drawCamp(id: string, art: THREE.Group, built: boolean, hidden: boolean): Promise<void> {
+    if (hidden) return;
     const c = this.b.camps[id]!;
     if (built && id === 'core/campfire') {
       const stones = await modelOf('campfire_stones');
@@ -1387,7 +1389,7 @@ export class World3D implements WorldView {
       }
       // the kernel refuses to build under the player's feet, so offer it only from beside the spot
       const underfoot = x === s.pos[0] && y === s.pos[1];
-      if (!underfoot && !p.camp.some((o) => b.camps[o]?.slot === c.slot)) return { label: `Build: ${c.title}`, run: () => app.ui.build(id), tile, top: 0.6 };
+      if (!underfoot && campMarkers(b.camps, p.camp).has(id)) return { label: `Build: ${c.title}`, run: () => app.ui.build(id), tile, top: 0.6 };
     }
     for (const [id, r] of Object.entries(b.restores)) {
       const slot = findSlot(b.map, r.place.slot);
