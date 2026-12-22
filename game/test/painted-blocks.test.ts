@@ -507,22 +507,34 @@ describe('the rubble before the broken arch goes when the arch way opens', () =>
   });
 
   // the open way is five rows of free tiles as wide as the whole arch, so its pillars stand on free tiles and only their own feet can stop her (#1744: she walked through both)
-  test.each([['west', 1430, 540], ['east', 1514, 528]] as const)('the %s pillar stops a walk through its foot, from the north and from the south, and the way between the two stays open', (_, x, y) => {
-    for (const [from, dy] of [[y - 40, 1], [y + 40, -1]] as const) {
-      const w = new Walker();
-      [w.x, w.y] = bodyAt(x, from);
-      const path: P[] = [feetOf(w)];
-      for (let f = 0; f < 120; f++) {
-        w.frame([0, dy], DT, LIGHT_STEP_MS, enter([ARCH]), lines([ARCH]));
-        path.push(feetOf(w));
-      }
-      expect(Math.min(...path.map((p) => Math.hypot(p[0] - x, p[1] - y))), `from ${dy > 0 ? 'the north' : 'the south'}`).toBeGreaterThan(8);
+  /** One walk due north or south with the way open: every spot her drawn feet took. */
+  const walk = (x: number, y: number, dy: 1 | -1, frames: number): P[] => {
+    const w = new Walker();
+    [w.x, w.y] = bodyAt(x, y);
+    const path: P[] = [feetOf(w)];
+    for (let f = 0; f < frames; f++) {
+      w.frame([0, dy], DT, LIGHT_STEP_MS, enter([ARCH]), lines([ARCH]));
+      path.push(feetOf(w));
     }
-    const mid = new Walker();
-    [mid.x, mid.y] = bodyAt(1470, 620);
-    for (let f = 0; f < 72; f++) mid.frame([0, -1], DT, LIGHT_STEP_MS, enter([ARCH]), lines([ARCH]));
-    expect(feetOf(mid)[1]).toBeLessThan(420); // north of the arch, and never pushed aside
-    expect(feetOf(mid)[0]).toBeCloseTo(1470, 0);
+    return path;
+  };
+  // the drawn width of each pillar, and its foot row
+  test.each([['west', 1419, 1441, 538], ['east', 1500, 1527, 527]] as const)('no walk crosses the foot of the %s pillar, over its whole drawn width', (_, x0, x1, y) => {
+    for (let x = x0; x <= x1; x += 2) {
+      for (const dy of [1, -1] as const) {
+        const path = walk(x, y - 40 * dy, dy, 120);
+        const through = path.filter((p, k) => k > 0 && (path[k - 1]![1] - y) * (p[1] - y) <= 0 && p[0] >= x0 && p[0] <= x1);
+        expect(through, `from ${dy > 0 ? 'the north' : 'the south'} at x ${x}`).toEqual([]);
+      }
+    }
+  });
+
+  test('the way between the two pillars stays open: straight through, 24 px wide', () => {
+    for (const x of [1458, 1470, 1482]) {
+      const end = walk(x, 620, -1, 72).pop()!;
+      expect(end[1], `x ${x}`).toBeLessThan(420); // north of the arch
+      expect(end[0], `x ${x}`).toBeCloseTo(x, 0); // and never pushed aside
+    }
   });
 
   test('its line and its drawing go by the one restore, and the slab beside it stays', () => {
