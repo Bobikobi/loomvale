@@ -3385,9 +3385,9 @@ export class PaintedMount {
     return now - this.litSince >= SETTLE_MS;
   }
 
-  /** Whether a unit's grass is still on its way: asked of the worker, or its ground picture not yet laid. The rigs wait for it (deferredDone, painted-gate, stepped-clock); the game's own work does not. */
+  /** Whether a unit's grass is still on its way: asked of the worker, its ground picture not yet laid, or its chunks still landing. The rigs wait for it (deferredDone, painted-gate, stepped-clock); the game's own work does not. */
   private grassArriving(): boolean {
-    return this.baking.size > 0 || this.groundBaked.length > 0 || !!this.groundLay;
+    return this.baking.size > 0 || this.groundBaked.length > 0 || !!this.groundLay || !!this.blades?.landing();
   }
 
   /**

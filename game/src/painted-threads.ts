@@ -35,6 +35,7 @@ import {
   tints,
   runFor,
   trimKept,
+  landSome,
   type Patch,
   type Seed,
   type Thread,
@@ -351,6 +352,13 @@ export class PaintedThreads {
   private readonly pieces: Sheet[] = [];
   /** chunks not in a slot: made ahead of the view, or pushed out of their slot and kept for the walk back (the oldest go first) */
   private readonly made = new Map<string, Chunk>();
+  /** the view's chunks that were not in when the view first held them: they land a few a frame (`LANDING`), where one that comes into view with a step of hers is there at once */
+  private owed = new Set<string>();
+  /** how many of them were in and still to land after the last frame */
+  private due = 0;
+  /** the grass has not taken its first frame yet: whatever the view lacks then is owed, for no step of hers brought it in */
+  private fresh = true;
+  private seenAt: readonly [number, number] = [0, 0];
   private job?: Job;
   private readonly heading = { x: 0, y: 0, atX: 0, atY: 0, time: 0, dt: 16 };
   /** each standing sprite as last read */
@@ -412,6 +420,9 @@ export class PaintedThreads {
     this.sweep = undefined;
     this.swept = false;
     this.scannedAt = -1e9;
+    this.owed.clear();
+    this.due = 0;
+    this.fresh = true;
     const cam = world.cameras.main;
     cam.off(Phaser.Cameras.Scene2D.Events.FOLLOW_UPDATE, this.follow);
     cam.on(Phaser.Cameras.Scene2D.Events.FOLLOW_UPDATE, this.follow);
@@ -946,7 +957,8 @@ export class PaintedThreads {
 
   /** The layers of the threads that stand in front of something. */
   private layers(): void {
-    if (!this.dirty) return;
+    // while chunks still land they are not made again each frame for the whole view, but once, with the last of them
+    if (!this.dirty || this.due > 0) return;
     this.dirty = false;
     const items: Placed[] = [...this.skirt];
     for (const c of this.slots) if (c) items.push(...c.front);
@@ -1007,20 +1019,26 @@ export class PaintedThreads {
     return true;
   }
 
-  /** The patches the view lacks, made at once; says whether there were any. */
+  /** The patches this move brought into view, made at once (one that is not in yet is owed); says whether there were any. */
   private catchUp(frame: ThreadFrame): boolean {
     const { vx, vy, vw, vh } = this.view();
     let made = false;
     for (let j = Math.floor((vy - TOP) / CHUNK.h); j <= Math.floor((vy + vh + TOP) / CHUNK.h); j++) {
       for (let i = Math.floor(vx / CHUNK.w); i <= Math.floor((vx + vw) / CHUNK.w); i++) {
         if (!inView(i, j, vx, vy, vw, vh) || this.slots[this.slotOf(i, j)]?.key === `${i},${j}`) continue;
+        const key = `${i},${j}`;
+        if (this.owed.has(key)) continue;
         if (this.need(i, j, frame.flowers)) made = true;
+        else this.owed.add(key);
       }
     }
     return made;
   }
 
-  /** The chunks the view needs, each in its own slot: all that the view itself lacks at once, the margin's one a frame. */
+  /**
+   * The chunks the view needs, each in its own slot. One that comes into view with a step of hers is made at once, so it is never seen missing; those the view waited for land a few a
+   * frame, the nearest her first; the margin's one a frame, before the others while she walks towards it.
+   */
   private manage(frame: ThreadFrame): void {
     const { vx, vy, vw, vh } = this.view();
     const cols = Math.ceil((vw + 2 * MARGIN) / CHUNK.w) + 1;
@@ -1040,21 +1058,36 @@ export class PaintedThreads {
     const i1 = Math.floor((vx + vw + MARGIN) / CHUNK.w);
     const j0 = Math.floor((vy - MARGIN) / CHUNK.h);
     const j1 = Math.floor((vy + vh + MARGIN) / CHUNK.h);
-    let spare = 1;
+    const walks = vx !== this.seenAt[0] || vy !== this.seenAt[1];
+    this.seenAt = [vx, vy];
+    const owed = new Set<string>();
+    const due: [number, number][] = [];
+    const edge: [number, number][] = [];
     for (let j = j0; j <= j1; j++) {
       for (let i = i0; i <= i1; i++) {
         const slot = this.slotOf(i, j);
         const key = `${i},${j}`;
         if (this.slots[slot]?.key === key) continue;
-        // in view and still missing: made at once. In the margin: taken when it is ready, one a frame
-        if (inView(i, j, vx, vy, vw, vh)) this.need(i, j, frame.flowers);
-        else if (spare > 0 && this.made.has(key)) {
-          spare--;
-          this.fill(slot, this.take(key));
+        if (!inView(i, j, vx, vy, vw, vh)) {
+          if (this.made.has(key)) edge.push([i, j]);
+        } else if (this.fresh || this.owed.has(key) || !this.need(i, j, frame.flowers)) {
+          owed.add(key);
+          if (this.made.has(key) || this.job?.key === key || this.ready(i, j)) due.push([i, j]);
         }
         if (this.job && this.slots[slot]?.key === this.job.key) this.job = undefined;
       }
     }
+    this.owed = owed;
+    this.fresh = false;
+    const hx = frame.figure?.ax ?? vx + vw / 2;
+    const hy = frame.figure?.ay ?? vy + vh / 2;
+    const away = ([i, j]: readonly [number, number]): number => ((i + 0.5) * CHUNK.w - hx) ** 2 + ((j + 0.5) * CHUNK.h - hy) ** 2;
+    const next = edge.length && (walks || !due.length) ? edge.reduce((a, b) => (away(b) < away(a) ? b : a)) : undefined;
+    const landed = landSome(due.length ? (next ? [next, ...due] : due) : next ? [next] : [], (c) => (c === next ? -1 : away(c)), (c) => {
+      this.need(c[0], c[1], frame.flowers);
+      this.owed.delete(`${c[0]},${c[1]}`);
+    }, () => performance.now());
+    this.due = Math.max(0, due.length - (next ? landed - 1 : landed));
     this.ahead(frame, { i0: i0 - 1, i1: i1 + 1, j0: j0 - 1, j1: j1 + 1, x: (vx + vw / 2) / CHUNK.w, y: (vy + vh / 2) / CHUNK.h });
   }
 
@@ -1314,6 +1347,11 @@ export class PaintedThreads {
     this.ground?.layer.setVisible(on);
     this.front?.layer.setVisible(on);
     for (let n = 0; n < this.pieces.length; n++) this.pieces[n]!.layer.setVisible(on && n < this.used);
+  }
+
+  /** Whether chunks of the view that are in are still to land. */
+  landing(): boolean {
+    return this.due > 0;
   }
 
   /** What is on the GPU, for a measure. */

@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { tooth } from '../src/painted-blades-core';
 import {
+  LANDING,
+  landSome,
   BEND_MOST,
   CELL,
   CHUNK,
@@ -398,6 +400,40 @@ describe('a job run a share at a time', () => {
     const job = five();
     expect(runFor(job, 0, () => t++)).toBe(false);
     expect(runFor(job, Infinity, () => t++)).toBe(true);
+  });
+});
+
+describe('the chunks that come in late', () => {
+  const chunks = Array.from({ length: 20 }, (_, k) => (k * 7) % 20);
+  const frames = (clock: () => number): number[][] => {
+    let due = [...chunks];
+    const out: number[][] = [];
+    while (due.length && out.length < 100) {
+      const now: number[] = [];
+      const n = landSome(due, (c) => c, (c) => now.push(c), clock);
+      expect(n).toBe(now.length);
+      due = due.filter((c) => !now.includes(c));
+      out.push(now);
+    }
+    return out;
+  };
+
+  it('20 in at once land over 10 frames, the nearest first, none lost and none twice', () => {
+    const out = frames(() => 0);
+    expect(out).toHaveLength(10);
+    expect(out.every((f) => f.length === LANDING.most)).toBe(true);
+    expect(out.flat()).toEqual(Array.from({ length: 20 }, (_, k) => k));
+  });
+
+  it('one a frame where the first has used the time, still the nearest first and none lost', () => {
+    let t = 0;
+    const out = frames(() => (t += LANDING.ms));
+    expect(out).toHaveLength(20);
+    expect(out.flat()).toEqual(Array.from({ length: 20 }, (_, k) => k));
+  });
+
+  it('lands nothing when nothing is due', () => {
+    expect(landSome([], () => 0, () => { throw new Error('landed'); }, () => 0)).toBe(0);
   });
 });
 

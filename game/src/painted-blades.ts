@@ -236,6 +236,11 @@ export class PaintedBlades {
     return true;
   }
 
+  /** Whether grass of the view that is made is still to be laid (a few chunks a frame). */
+  landing(): boolean {
+    return this.sown && !!this.threads?.landing();
+  }
+
   /** Threads or blades (the stills and a measure switch to compare). */
   grow(threads: boolean): void {
     if (!this.threads) return;

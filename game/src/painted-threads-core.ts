@@ -695,6 +695,22 @@ export function trimKept<K, V>(kept: Map<K, V>, cap: number, keep: (v: V) => boo
   }
 }
 
+/** How many of the view's chunks that came in late land in one frame, and the time they may take: after the first, none begins past it. */
+export const LANDING = { most: 2, ms: 4 } as const;
+
+/** Lands what is due, the nearest first, within a frame's share: at least one, at most `most`, and none begun once `ms` of the clock are used. Says how many landed; the rest are still due. */
+export function landSome<T>(due: readonly T[], away: (t: T) => number, land: (t: T) => void, now: () => number, most: number = LANDING.most, ms: number = LANDING.ms): number {
+  const end = now() + ms;
+  const near = due.map((t) => ({ t, d: away(t) })).sort((a, b) => a.d - b.d);
+  let n = 0;
+  for (const { t } of near.slice(0, most)) {
+    if (n && now() >= end) break;
+    land(t);
+    n++;
+  }
+  return n;
+}
+
 /** Runs a job made of yields for `ms` of the clock and at least one step of it; true when it is finished. */
 export function runFor(job: Iterator<unknown>, ms: number, now: () => number): boolean {
   const end = now() + ms;
