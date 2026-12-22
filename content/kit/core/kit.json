@@ -884,10 +884,10 @@
           "bark"
         ],
         "source": {
-          "spec": "tools/kit-gen/rich-props-small.json",
-          "manifest": "tools/kit-gen/rich-wave.manifest.jsonl:12"
+          "spec": "tools/kit-gen/angle-ref.json",
+          "manifest": "tools/kit-gen/angle-ref.manifest.jsonl:1"
         },
-        "scale": 0.81
+        "scale": 0.34
       },
       "props/hazard_trap": {
         "file": "props/hazard_trap.png",

@@ -14,6 +14,9 @@ b = a.reshape(64, ss, 64, ss, 4)
 alpha = b[..., 3].mean(axis=(1, 3))
 grey = (b[..., :3] * b[..., 3:]).sum(axis=(1, 3)) / np.maximum(b[..., 3].sum(axis=(1, 3)), 1)[..., None]
 on = alpha >= 128
+# a tip one pixel high at the left or right end of the shape: the drawer keeps it as a nib of ink (the pit, 22.12)
+n = np.pad(on, 1)
+on &= n[:-2, 1:-1] | n[2:, 1:-1]
 ys, xs = np.where(on)
 on, grey = on[ys.min():ys.max() + 1, xs.min():xs.max() + 1], grey[ys.min():ys.max() + 1, xs.min():xs.max() + 1]
 if on.shape[1] > w or on.shape[0] > h:
