@@ -1,0 +1,196 @@
+{
+  "task": "second drawings of the valley's oak and lantern post (the owner's line of 07.12, twins-apart-in-placing)",
+  "searched": {
+    "index": "tools/kit-gen/drafts.jsonl, by subject, name and source label",
+    "opened": "122 tree drafts and 21 lamp drafts, on contact sheets, 2026-12-22",
+    "live_kit": "content/kit/core/props"
+  },
+  "missed": "the other tree drafts opened are another style (flat clumps, a thick navy outline), another size, or stand on a disc of grass; none was changed or removed",
+  "assets": [
+    {
+      "id": "b447db95cd9030e3",
+      "source": "drafts store, run-20261127-pixellab",
+      "provenance": "tools/kit-gen/drafts.jsonl",
+      "family": "valley-oak",
+      "intendedSubject": "tree_oak-00",
+      "depicts": "a wide closed crown over a twisted trunk",
+      "reuse": [
+        "whole tree"
+      ],
+      "status": "keep",
+      "suggestedBy": "agent (lane twins)",
+      "reason": "today's props/tree_oak"
+    },
+    {
+      "id": "210a056656546799",
+      "source": "drafts store, run-20261127-pixellab",
+      "provenance": "tools/kit-gen/drafts.jsonl",
+      "family": "valley-oak",
+      "intendedSubject": "tree_oak-01",
+      "depicts": "an open crown of round clumps on a wide, many-rooted trunk",
+      "reuse": [
+        "whole tree"
+      ],
+      "status": "keep",
+      "suggestedBy": "agent (lane twins)",
+      "reason": "taken as props/tree_oak_b: the same draw, size, camera and light as today's oak"
+    },
+    {
+      "id": "68b8a78dce8bcb10",
+      "source": "drafts store, run-20261127-pixellab",
+      "provenance": "tools/kit-gen/drafts.jsonl",
+      "family": "valley-oak",
+      "intendedSubject": "tree_oak-02",
+      "depicts": "a broad full crown low over a short trunk",
+      "reuse": [
+        "whole tree"
+      ],
+      "status": "keep",
+      "suggestedBy": "agent (lane twins)",
+      "reason": "taken as props/tree_oak_c, for the same reasons"
+    },
+    {
+      "id": "1f8abf1c9c581cec",
+      "source": "drafts store, run-20261127-pixellab",
+      "provenance": "tools/kit-gen/drafts.jsonl",
+      "family": "valley-oak",
+      "intendedSubject": "tree_oak-03",
+      "depicts": "a loose uneven crown on a forked trunk with one long limb to the right",
+      "reuse": [
+        "whole tree"
+      ],
+      "status": "keep",
+      "suggestedBy": "agent (lane twins)",
+      "reason": "taken as props/tree_oak_d, for the same reasons"
+    },
+    {
+      "id": "35e416eac727160c",
+      "source": "drafts store, run-20261102-pixellab-2",
+      "provenance": "tools/kit-gen/drafts.jsonl",
+      "family": "valley-oak",
+      "intendedSubject": "pro-oak-01",
+      "depicts": "a sparse old oak, grey trunk",
+      "reuse": [
+        "whole tree on a land with grey bark",
+        "crown"
+      ],
+      "status": "reuse-parts",
+      "suggestedBy": "agent (lane twins)",
+      "reason": "the grey trunk is read as leaf by the painted land's recolour and comes out green; loose pixels under the roots"
+    },
+    {
+      "id": "17be65634f2837d4",
+      "source": "drafts store, run-20261102-pixellab-2",
+      "provenance": "tools/kit-gen/drafts.jsonl",
+      "family": "valley-oak",
+      "intendedSubject": "pro-oak-02",
+      "depicts": "a wide old oak on a patch of ground",
+      "reuse": [
+        "whole tree on a land with grey bark",
+        "crown"
+      ],
+      "status": "reuse-parts",
+      "suggestedBy": "agent (lane twins)",
+      "reason": "the grey trunk is read as leaf by the painted land's recolour and comes out green; loose pixels under the roots"
+    },
+    {
+      "id": "91b69d8623a08ed3",
+      "source": "drafts store, run-20261102-pixellab-2",
+      "provenance": "tools/kit-gen/drafts.jsonl",
+      "family": "valley-oak",
+      "intendedSubject": "pro-oak-03",
+      "depicts": "a spreading old oak, grey roots",
+      "reuse": [
+        "whole tree on a land with grey bark",
+        "crown"
+      ],
+      "status": "reuse-parts",
+      "suggestedBy": "agent (lane twins)",
+      "reason": "the grey trunk is read as leaf by the painted land's recolour and comes out green; loose pixels under the roots"
+    },
+    {
+      "id": "c95b19672469f753",
+      "source": "drafts index only: the raw is not in the store; its 64x192 import is 1cafaac2e4989780 in run-undated-unknown",
+      "provenance": "tools/kit-gen/drafts.jsonl",
+      "family": "valley-lantern-post",
+      "intendedSubject": "lantern_post_2c_b",
+      "depicts": "a wooden post, a shingled lamp cap, a stepped foot",
+      "reuse": [
+        "post, cap and foot"
+      ],
+      "status": "rework",
+      "suggestedBy": "agent (lane twins)",
+      "reason": "fits the size and the camera, but its glass came out magenta; the shape is what the new spec asks for"
+    },
+    {
+      "id": "22537d7633796d9b",
+      "source": "drafts index only: the raw is not in the store; its 64x192 import is 0aa0ee5484ea2de6 in run-undated-unknown",
+      "provenance": "tools/kit-gen/drafts.jsonl",
+      "family": "valley-lantern-post",
+      "intendedSubject": "lantern_post_2c_c",
+      "depicts": "a wooden post, an iron lamp cap, a round stone foot",
+      "reuse": [
+        "post, cap and foot"
+      ],
+      "status": "rework",
+      "suggestedBy": "agent (lane twins)",
+      "reason": "fits the size and the camera, but its glass came out magenta; the shape is what the new spec asks for"
+    },
+    {
+      "id": "dd69bd23b8836060",
+      "source": "drafts store, run-backfill-props-wave-1-runs",
+      "provenance": "tools/kit-gen/drafts.jsonl",
+      "family": "valley-lantern-post",
+      "intendedSubject": "lantern_stone_brazier",
+      "depicts": "a round stone column with an open fire bowl",
+      "reuse": [
+        "whole piece at another place"
+      ],
+      "status": "keep",
+      "suggestedBy": "agent (lane twins)",
+      "reason": "a different kind of light: an open flame that would stand still in a game whose fires move, or a hanging lamp off the post's axis"
+    },
+    {
+      "id": "9c138e9aeffeae3e",
+      "source": "drafts store, run-backfill-props-wave-1-runs",
+      "provenance": "tools/kit-gen/drafts.jsonl",
+      "family": "valley-lantern-post",
+      "intendedSubject": "lantern_post",
+      "depicts": "a square stone pedestal with an open fire bowl",
+      "reuse": [
+        "whole piece at another place"
+      ],
+      "status": "keep",
+      "suggestedBy": "agent (lane twins)",
+      "reason": "a different kind of light: an open flame that would stand still in a game whose fires move, or a hanging lamp off the post's axis"
+    },
+    {
+      "id": "d00b3d1f22e63efb",
+      "source": "drafts store, run-backfill-props-wave-1-runs",
+      "provenance": "tools/kit-gen/drafts.jsonl",
+      "family": "valley-lantern-post",
+      "intendedSubject": "lantern_wood_crooked",
+      "depicts": "a crooked wooden post with a round paper lantern",
+      "reuse": [
+        "whole piece at another place"
+      ],
+      "status": "keep",
+      "suggestedBy": "agent (lane twins)",
+      "reason": "a different kind of light: an open flame that would stand still in a game whose fires move, or a hanging lamp off the post's axis"
+    },
+    {
+      "id": "c6f4f8f118a9c582",
+      "source": "drafts store, run-backfill-props-wave-1-runs",
+      "provenance": "tools/kit-gen/drafts.jsonl",
+      "family": "valley-lantern-post",
+      "intendedSubject": "lantern_iron_hook",
+      "depicts": "an iron hook with a hanging lamp",
+      "reuse": [
+        "whole piece at another place"
+      ],
+      "status": "keep",
+      "suggestedBy": "agent (lane twins)",
+      "reason": "a different kind of light: an open flame that would stand still in a game whose fires move, or a hanging lamp off the post's axis"
+    }
+  ]
+}
