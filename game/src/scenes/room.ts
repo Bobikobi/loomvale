@@ -15,11 +15,11 @@ import { type Bundle, type SpriteInfo, minuteOfDay, walkStepMs } from '@game/ker
 import { app } from '../app';
 import { sound } from '../audio';
 import { uiOriginals } from '../cast-scale-ui';
-import { FOOD_PROPS, HOME_PROPS, KEEPER_SCALE, NATIVE, nativeEntries } from '../room-native';
+import { FOOD_PROPS, HOME_PROPS, NATIVE, keeperScale, nativeEntries } from '../room-native';
 import { roomCentreY, roomZoom } from '../room-view';
 import { DESK, HOME_BACK_ROWS, type HomeFace, WALL_PIECE, homeFaces } from '../room-home';
 import { RICH, T } from '../config';
-import { adopt, footOrigin, kitImage, kitSprite, retex } from '../kitart';
+import { adopt, densityOf, footOrigin, kitImage, kitSprite, retex } from '../kitart';
 import { ART_PX, Walker, agrees, facing8For, facingFor, type Facing8 } from '../walking';
 import { DIRS, type Dir } from '../input';
 import type { GameSession } from '../session-surface';
@@ -325,7 +325,8 @@ export class RoomScene extends Phaser.Scene {
         : kitImage(this, kx, ky, npc.sprite);
     this.keeper.setOrigin(0.5, 1).setDepth(3);
     // as tall as the player across the counter: the smaller size a painted land names for the town (painted-scale.ts) is for the valley's view, not the room's
-    this.keeper.setData('base', KEEPER_SCALE).setScale(KEEPER_SCALE);
+    const own = keeperScale(this.keeper.texture.key, densityOf(this.keeper.texture.key));
+    this.keeper.setData('base', own).setScale(own);
     if (RICH.motion) this.tweens.add({ targets: this.keeper, scaleY: this.keeper.scaleY * 1.03, duration: 1000, yoyo: true, repeat: -1, ease: 'Sine.inOut' });
     this.add.rectangle(T, (COUNTER_ROW + 1) * T + 2, 5 * T, 3, INK, 0.3).setOrigin(0).setDepth(1.2);
     this.at('props/counter', T, COUNTER_ROW * T - 2, 4);

@@ -18,11 +18,17 @@ export const HOME_PROPS: readonly string[] = ['maru_desk', 'maru_map'];
 /** How tall the player stands in a room, in art pixels: the native walk sheet in its clothes (the head's top to the soles, 140 screen pixels at 1080). */
 export const PLAYER_ROOM_ART_H = 70;
 
-/** The rows the keeper's drawing covers in its sheet (`chars/trader`, 128 px a side). */
-export const KEEPER_ROWS = 96;
+/** The rows a keeper's drawing covers in its sheet (both 128 px a side at density 4), by ref. */
+export const KEEPER_ROWS: Readonly<Record<string, number>> = { 'core/base-kit:chars/trader': 96, 'core/base-kit:chars/trader_blink': 96 };
 
-/** World units a sheet pixel of the keeper stands at in a room: as tall as the player, as they are in the valley, on every ground (a painted land's own size for the town left a doll behind the counter). */
-export const KEEPER_SCALE = PLAYER_ROOM_ART_H / KEEPER_ROWS / 4;
+/**
+ * World units a sheet pixel of the keeper stands at in a room: as tall as the player, as they are in the valley, on every ground (a painted land's own size for the town left a doll
+ * behind the counter). A keeper whose rows are not written here (a creator's own) stands at the size their sheet is drawn for.
+ */
+export function keeperScale(ref: string, density: number): number {
+  const rows = KEEPER_ROWS[ref];
+  return rows === undefined ? 1 / density : PLAYER_ROOM_ART_H / rows / 4;
+}
 
 /** The native entry of each ref a painted land reduced, under its room name; a ref nothing reduced (the pixel ground, a 16 px sheet) has none. */
 export function nativeEntries(refs: Iterable<string>, originals: ReadonlyMap<string, SpriteInfo>): Map<string, SpriteInfo> {

@@ -6,7 +6,7 @@ import type { SpriteInfo } from '@game/kernel';
 import bundle from '../src/generated/bundle.json';
 import { uiOriginals } from '../src/cast-scale-ui';
 import { castScaled } from '../src/painted-scale';
-import { FOOD_PROPS, HOME_PROPS, KEEPER_ROWS, KEEPER_SCALE, NATIVE, PLAYER_ROOM_ART_H, nativeEntries } from '../src/room-native';
+import { FOOD_PROPS, HOME_PROPS, KEEPER_ROWS, NATIVE, PLAYER_ROOM_ART_H, keeperScale, nativeEntries } from '../src/room-native';
 import { readPng } from '../../tools/src/pngcache';
 
 const T = 16;
@@ -48,14 +48,23 @@ describe('the shop room is laid out for the sheets as drawn', () => {
   });
 
   test('the keeper stands as tall as the player across the counter: the scale is read from the rows the sheet really covers', () => {
-    for (const sheet of ['trader', 'trader_blink']) {
-      const png = readPng(fileURLToPath(new URL(`../../content/kit/core/chars/${sheet}.png`, import.meta.url)));
+    for (const [ref, drawn] of Object.entries(KEEPER_ROWS)) {
+      const png = readPng(fileURLToPath(new URL(`../../content/kit/core/${ref.split(':')[1]}.png`, import.meta.url)));
       const solid = (y: number) => Array.from({ length: 128 }, (_, x) => png.data[(y * png.width + x) * 4 + 3]!).some((a) => a > 0);
       const rows = Array.from({ length: png.height }, (_, y) => y).filter(solid);
-      expect(rows.at(-1)! - rows[0]! + 1, sheet).toBe(KEEPER_ROWS);
-      expect(rows.at(-1), `${sheet}: the soles on the last row`).toBe(png.height - 1);
+      expect(rows.at(-1)! - rows[0]! + 1, ref).toBe(drawn);
+      expect(rows.at(-1), `${ref}: the soles on the last row`).toBe(png.height - 1);
+      // whatever density the ground names, the height is the player's
+      for (const density of [4, 7.68]) expect(drawn * keeperScale(ref, density) * 4).toBeCloseTo(PLAYER_ROOM_ART_H, 6);
     }
-    expect(KEEPER_ROWS * KEEPER_SCALE * 4).toBeCloseTo(PLAYER_ROOM_ART_H, 6);
+    expect(keeperScale('someone/kit:chars/keeper', 1), "a creator's keeper keeps their sheet's own size").toBe(1);
+  });
+
+  test('every core shop with a room has a keeper whose rows are written down', () => {
+    const shops = bundle.shops as unknown as Record<string, { interior?: string }>;
+    const keepers = Object.values(bundle.npcs as unknown as Record<string, { shop?: string; sprite: string }>).filter((n) => n.shop && shops[n.shop]?.interior);
+    expect(keepers.length).toBeGreaterThan(0);
+    for (const n of keepers) expect(Object.keys(KEEPER_ROWS)).toContain(n.sprite);
   });
 
   test('on the pixel ground nothing was reduced and nothing is loaded', () => {
