@@ -4195,9 +4195,12 @@ export class WorldScene extends Phaser.Scene {
     }
   }
 
-  /** On a painted land, the depth over whatever has its foot at `foot` and over the player, and still under a crown whose foot is lower on the screen than both. */
+  /**
+   * On a painted land, the depth over whatever has its foot at `foot` and over the player, and still under a crown whose foot is lower on the screen than both. A body sorts by its
+   * drawn feet (sortPlayer), which hang under its tile's edge: by that edge alone a blow on her was drawn behind her.
+   */
   private overBodies(foot: number): number {
-    return Math.max(foot, this.player.y) + OVER_BODY;
+    return Math.max(foot + feetBelow(this.player), this.player.depth) + OVER_BODY;
   }
 
   /** The code-drawn moments a batch of the kernel's events starts (effects.ts `momentsOf`); the hurt of a landing waits for the feet. */

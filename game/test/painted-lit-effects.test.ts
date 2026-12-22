@@ -8,8 +8,13 @@ import { describe, expect, it, vi } from 'vitest';
 import { cutFromPainted, glowsInPainted, keptInPainted, litInPainted } from '../src/idle-air';
 import { LAY_PAINTED } from '../src/effects';
 import { MADE_LIGHT, madeLightAt } from '../src/made-light';
+import { WorldScene } from '../src/scenes/world';
 
-vi.mock('phaser', () => ({ default: {} }));
+vi.mock('phaser', () => {
+  const any: unknown = new Proxy(class {}, { get: (t, k) => (k === 'then' ? undefined : k === 'prototype' ? t.prototype : any), apply: () => any });
+  return new Proxy({ default: any } as Record<string | symbol, unknown>, { get: (t, k) => (k === 'then' ? undefined : (t[k] ?? any)), has: () => true });
+});
+vi.mock('../src/kitart', async (original) => ({ ...(await original<object>()), feetBelow: () => 3.26 }));
 
 describe('an effect a painted land shows', () => {
   it('is kept from the cut and takes the hour\'s light', () => {
@@ -46,6 +51,13 @@ describe('an effect a painted land shows', () => {
     }
     const world = readFileSync(join(__dirname, '..', 'src', 'scenes', 'world.ts'), 'utf8');
     expect(world.match(/app\.painted \? LAY_PAINTED : LAY\)/g)).toHaveLength(2);
+  });
+  it('lies over the body it lands on: over her drawn feet, where she sorts, and not only over her tile\'s edge', () => {
+    // read in the running game (22.12): on tile row 3 she sorts at 67.5, her sheet's feet 3.26 under the tile's edge at 64
+    const player = { y: 64, depth: 67.5 };
+    const scene = Object.assign(Object.create(WorldScene.prototype) as object, { player }) as unknown as { overBodies(foot: number): number };
+    expect(scene.overBodies(64)).toBeGreaterThan(67.5 + 1.5);   // her rim lies 1.5 over her
+    expect(scene.overBodies(80)).toBeGreaterThan(80 + 3.26 + 1.5);   // a body one row nearer the eye, its feet as far under its edge
   });
   it('the light on a thing just made is not cut, and falls smoothly to nothing: no step of the discs is left', () => {
     expect(cutFromPainted(MADE_LIGHT)).toBe(false);
