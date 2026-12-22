@@ -1,48 +1,82 @@
 import { type GradeRow, LUMA, applyGrade, isIdentity } from './grade-shader';
 
 /**
- * The valley's mist (public #1307): the form of a mist that covers the land round her, with banks that have a body and an edge and gaps between them. Drawn by the lit fog's own quad
- * (painted.ts fogLitQuad), in place of that program's maths: no second layer, no pass, no texture of its own.
+ * The valley's mist (public #1307; the owner's pick of 22.12.2026, decisions/2026-12-22-valley-mist-level-3.md): it lies over the whole land and only a circle round her stays clear.
+ * Three mists over each other, back to front, over a haze that grows with the distance from her: a low one along the ground, a bank at mid height and a high veil. Each has its own way, pace, size
+ * and tone, so they slide past each other and the depth is felt. All three are drawn by the lit fog's own quad (painted.ts fogLitQuad) in one program, in place of that fog's maths: no second layer
+ * and no pass.
  *
- * Everything that shapes the mist goes into ONE field before it is cut, never as a factor after the cut: the noise in units of its own spread (so a cut is a share of the land, the same
- * everywhere and at every fog time), and the hole round her, which pulls the field down. A bank therefore ends at the clearing the way it ends at a gap, with its own edge.
- * The noise is small against the view (a bank is some 190 by 100 scene px, the view 640 x 360), flattened (it lies on the ground, seen at the game's angle), each layer turned by its own angle (no
- * bank keeps the noise's square cells) and the largest bent by the two others.
- * Two depths of one bank: a thin skirt that reaches out and a thick heart inside it, over a thin haze that grows with the distance from her.
+ * What shapes a mist goes into ONE field before it is cut, never as a factor after the cut: its noise in units of its own spread (so a cut is a share of the land, the same everywhere and at every
+ * fog time) and the hole round her, which pulls the field down. A bank therefore ends at the clearing the way it ends at a gap, with its own edge.
+ * A tree stands IN the mist: its pixels read each mist lower down, toward the ground the tree stands on, and the mist thins with the height over that ground (mist-heights.ts), the low one most.
  */
+export interface MistSheet {
+  /** a bank's size in scene px, and how much wider than tall it is (the mist lies on the ground, seen at the game's angle) */
+  size: number;
+  flat: number;
+  /** its way, degrees from the wind's (y down the screen), and its pace, scene px a second */
+  turn: number;
+  speed: number;
+  /** its grain's own turn in degrees and its place in the noise tile in texels, so no two mists show the same shapes */
+  grain: number;
+  off: readonly [number, number];
+  /** how far its small noises bend the large one, scene px */
+  warp: number;
+  /** its field's mean and spread over the valley and twenty minutes of drift, and the cut in spreads from that mean: what lies over it is mist */
+  mean: number;
+  spread: number;
+  cut: number;
+  /** its highest density */
+  peak: number;
+  /** its shade and its light, as shares of the way from the hour's light on the fog to the hour's sky (mistTones) */
+  tone: readonly [number, number];
+  /** a tree's pixel reads it this share of the way down to the tree's ground, and this much of it is left on a tall crown */
+  down: number;
+  left: number;
+}
+
 export const MIST = {
-  /** the noise's layers, largest first: a feature's size in scene px, its share, its turn in degrees, its speed along the wind (scene px a second) and the share of that across it */
-  layers: [
-    { size: 170, share: 0.55, turn: 14, speed: 4.5, across: 0 },
-    { size: 84, share: 0.29, turn: -31, speed: 6.5, across: 0.18 },
-    { size: 36, share: 0.16, turn: 52, speed: 9, across: -0.22 },
+  /**
+   * Back to front. The ways are the wind's: air near the ground is turned and held back by it, and the higher the mist, the faster it goes and the more it turns the other way.
+   * The middle one goes the way the trees lean.
+   */
+  sheets: [
+    { size: 190, flat: 2, turn: 24, speed: 3.2, grain: 0, off: [0, 0], warp: 30, mean: 0.449152, spread: 0.0934229, cut: -0.6505, peak: 0.75, tone: [0.18, 0.6], down: 0.6, left: 0.3 },
+    { size: 150, flat: 1.75, turn: 0, speed: 5.6, grain: 25, off: [57, 23], warp: 30, mean: 0.449106, spread: 0.0931072, cut: -0.0373, peak: 0.8, tone: [0.42, 0.92], down: 0.45, left: 0.5 },
+    { size: 185, flat: 1.5, turn: -20, speed: 8.5, grain: -20, off: [23, 91], warp: 34, mean: 0.449167, spread: 0.0930967, cut: 0.7427, peak: 0.78, tone: [0.85, 1.1], down: 0.15, left: 0.9 },
+  ] as readonly MistSheet[],
+  /** the three noises of one mist, largest first: size and pace against the mist's own, share, turn of the grain, and turn of the way in degrees: the small ones run ahead, so a bank changes as it goes */
+  noises: [
+    { size: 1, pace: 1, share: 0.55, grain: 14, turn: 0 },
+    { size: 0.49, pace: 1.35, share: 0.29, grain: -31, turn: 9 },
+    { size: 0.21, pace: 1.8, share: 0.16, grain: 52, turn: -11 },
   ],
-  /** how much wider than tall a bank is, and how far the small layers bend the large one, scene px */
-  flat: 1.75,
-  warp: 30,
-  /** the field's mean and spread over the valley and twenty minutes of drift (the cut is counted in spreads from the mean) */
-  mean: 0.449087,
-  spread: 0.0932413,
-  /** the hole round her: how many spreads it pulls the field down, from where it lets go to where it is gone (tiles), how much shorter it is up and down, and her middle above her tile's (scene px) */
+  /** the hole round her: how many spreads it pulls a field down, from where it lets go to where it is gone (tiles), how much shorter it is up and down, and her middle above her tile's (scene px) */
   hole: { deep: 4, from: 1.2, to: 3, tall: 1.25, middle: 20 },
-  /** the skirt's and the heart's edges in spreads from the cut, and the skirt's share of the bank */
+  /** a bank's thin skirt and thick heart: their edges in spreads from the cut, and the skirt's share */
   skirt: [-0.75, -0.15],
   heart: [-0.1, 1.1],
   share: 0.45,
-  /** where the haze between the banks begins and is whole, tiles from her */
-  haze: [1.4, 4.6],
-  /** the shade inside a bank: the darkest tone kept, and the spreads it runs between (absolute, so a thick mist keeps its billows) */
-  tone: [0.4, -1.1, 1.0],
+  /** the haze under them: its density, its tone, and where it begins and is whole, tiles from her */
+  haze: { peak: 0.36, tone: 0.55, from: 1.4, to: 4.6 },
+  /** the spreads a mist's shade and light run between */
+  shade: [-1.1, 1],
+  /** the height over a tree's ground where a mist begins to thin and where it is down to `left`, scene px */
+  thin: [10, 70],
   /** how much of the chroma of the hour's light, as the grade shows it, the mist takes (none reads as smoke over a warm evening, all of it as dust) */
   keep: 0.22,
 } as const;
 
-/** How thick the mist lies: the cut in spreads from the field's mean (lower, more of the land under a bank), the bank's highest density, the haze between banks. */
-export interface MistLevel {
-  cut: number;
-  peak: number;
-  haze: number;
-}
+/**
+ * The painted lands under the mist, by id. The valley wears it from the first minute until its quests end (the owner, 21.12.2026, DECISIONS "The mist stays over the valley until its quests end");
+ * what ends it, and the world's opening that goes with it, are not built yet: this is the one place that says a land wears it.
+ */
+const MIST_LANDS: ReadonlySet<string> = new Set(['valley-v1']);
+/** `hold=nomist` puts the lit fog back, for a measure of one against the other. */
+export const mistOver = (land: string, hold: ReadonlySet<string>): boolean => MIST_LANDS.has(land) && !hold.has('nomist');
+
+/** How far from her a thing on the ground is clear of the mist, tiles: half way up the hole's edge. */
+export const MIST_CLEAR = (MIST.hole.from + MIST.hole.to) / 2;
 
 /** The colour to draw before the grade so that `want` is what shows after it. Found by walking toward it through the grade itself (applyGrade), so it holds for any row. */
 export function throughGrade(want: readonly [number, number, number], g: GradeRow): [number, number, number] {
@@ -61,12 +95,12 @@ const luma = (c: readonly number[]): number => c[0]! * LUMA[0] + c[1]! * LUMA[1]
  * The mist's two tones at an hour, as colours to draw before the grade: a bank's lit side is as bright as the hour's sky (fogSkyOf), its shade as bright as the hour's light on the fog (fogColour), and
  * both take their hue from that light as the screen shows it, with `keep` of its chroma. Once at an hour's step, never in a frame.
  */
-export function mistTones(light: readonly [number, number, number], sky: readonly [number, number, number], g: GradeRow, keep: number = MIST.keep): { heart: [number, number, number]; rim: [number, number, number] } {
+export function mistTones(light: readonly [number, number, number], sky: readonly [number, number, number], g: GradeRow, keep: number = MIST.keep): { light: [number, number, number]; shade: [number, number, number] } {
   const shown = applyGrade(light, g);
   const y = luma(shown);
   const tone = (at: number): [number, number, number] =>
     throughGrade(shown.map((v) => Math.min(1, Math.max(0, at * (1 + (keep * (v - y)) / Math.max(y, 1e-3))))) as [number, number, number], g);
-  return { heart: tone(luma(applyGrade(sky, g))), rim: tone(y) };
+  return { light: tone(luma(applyGrade(sky, g))), shade: tone(y) };
 }
 
 const n = (v: number, d = 6): string => {
@@ -75,64 +109,76 @@ const n = (v: number, d = 6): string => {
 };
 const rad = (deg: number): number => (deg * Math.PI) / 180;
 
-/** One layer's place in the noise tile: the point less its drift, flattened, turned, in texels, with an offset of its own so two layers never meet at one seam. `bend` is added before the turn. */
-const place = (i: 0 | 1 | 2, wind: { x: number; y: number }, texels: number, bend = ''): string => {
-  const l = MIST.layers[i];
-  const vx = l.speed * (wind.x - l.across * wind.y);
-  const vy = l.speed * (wind.y + l.across * wind.x);
-  const c = Math.cos(rad(l.turn));
-  const s = Math.sin(rad(l.turn));
-  const k = texels / 4 / l.size;
-  return `mat2(${n(c * k, 8)}, ${n(s * k, 8)}, ${n(-s * k, 8)}, ${n(c * k, 8)}) * (vec2(p.x - ${n(vx)} * uTime, (p.y - ${n(vy)} * uTime) * ${n(MIST.flat)})${bend}) + vec2(${n(17.3 * i)}, ${n(41.7 * i)})`;
+/** One noise of one mist at the point `q`: the point less its drift, flattened, turned, in texels. `bend` is added after the flattening. A noise's cell is a texel, 64 texels a size. */
+const place = (l: MistSheet, i: 0 | 1 | 2, wind: { x: number; y: number }, texels: number, bend = ''): string => {
+  const o = MIST.noises[i];
+  const way = Math.atan2(wind.y, wind.x) + rad(l.turn + o.turn);
+  const v = l.speed * o.pace;
+  const a = rad(o.grain + l.grain);
+  const k = texels / 4 / (l.size * o.size);
+  const c = Math.cos(a) * k;
+  const s = Math.sin(a) * k;
+  return `mat2(${n(c, 8)}, ${n(s, 8)}, ${n(-s, 8)}, ${n(c, 8)}) * (vec2(q.x - ${n(Math.cos(way) * v)} * uTime, (q.y - ${n(Math.sin(way) * v)} * uTime) * ${n(l.flat)})${bend}) + vec2(${n(17.3 * i + l.off[0])}, ${n(41.7 * i + l.off[1])})`;
+};
+
+/** One mist: its field at the point, the hole round her, the cut, and its density laid over what is behind it (`a` the density so far, `t` the tone weighted by it). */
+const sheet = (l: MistSheet, wind: { x: number; y: number }, texels: number): string => {
+  const [big, mid, small] = MIST.noises;
+  return `{
+    vec2 q = vec2(p.x, p.y + ${n(l.down)} * high);
+    float n3 = noiseN(vec3(0.0, 0.0, 1.0), ${place(l, 2, wind, texels)});
+    float n2 = noiseN(vec3(0.0, 1.0, 0.0), ${place(l, 1, wind, texels)});
+    vec2 bend = vec2((n2 - 0.435) * 3.0 + n3 - 0.467, (n3 - 0.467) * 2.0 - (n2 - 0.435) * 1.5) * ${n(l.warp)};
+    float n1 = noiseN(vec3(1.0, 0.0, 0.0), ${place(l, 0, wind, texels, ' + bend')});
+    float raw = (${n(big.share)} * n1 + ${n(mid.share)} * n2 + ${n(small.share)} * n3 - ${n(l.mean)}) / ${n(l.spread)};
+    float f = raw - ${n(MIST.hole.deep)} * (1.0 - smoothstep(${n(MIST.hole.from)}, ${n(MIST.hole.to)}, away(q))) - ${n(l.cut)};
+    float b = ${n(l.peak)} * (${n(MIST.share)} * smoothstep(${n(MIST.skirt[0])}, ${n(MIST.skirt[1])}, f) + ${n(1 - MIST.share)} * smoothstep(${n(MIST.heart[0])}, ${n(MIST.heart[1])}, f)) * mix(1.0, ${n(l.left)}, thin);
+    t = b * (${n(l.tone[0])} + ${n(l.tone[1] - l.tone[0])} * smoothstep(${n(MIST.shade[0])}, ${n(MIST.shade[1])}, raw)) + t * (1.0 - b);
+    a = b + a * (1.0 - b);
+  }`;
 };
 
 /**
- * The mist's fragment shader. `wind` is the wind the trees lean with (x right, y down the screen), `texels` the side of the noise tile. It reads the same uniforms as the lit fog where it needs them.
- * Twelve reads of the noise tile and nothing else: the tall pieces' mask, the wall field and the ground plate are not read (the mask's cells are cut to the piece's box, which showed as straight cuts on a crown).
+ * The mist's fragment shader. `wind` is the wind the trees lean with (x right, y down the screen), `texels` the side of the noise tile, whose filter must be LINEAR: a noise is one read, smoothed
+ * between its cells by where in the texel it is read. Ten reads in all, nine of the noise and one of the trees' heights; the lit fog's mask, wall field and ground plate are not read.
  */
 export const mistShader = (wind: { x: number; y: number }, texels: number): string => `
 #pragma phaserTemplate(shaderName)
 precision highp float;
 uniform sampler2D uNoise;
+uniform sampler2D uHigh; // the height over the ground of a tree's pixel, scene px, 0 elsewhere (mist-heights.ts), its first row the land's top
 uniform vec2 uSize;
 uniform vec4 uUnit;
 uniform vec2 uWalker;
 uniform float uTime;
-uniform vec3 uMist;      // the cut, the peak, the haze (MistLevel)
 uniform float uShow;
-uniform vec3 uVeilHeart; // the bank's lit side
-uniform vec3 uVeilRim;   // its shaded side
+uniform float uIn; // 0 to 1 as it gathers over a land that has just opened
+uniform vec3 uLight; // the mist's lit side
+uniform vec3 uShade; // its shaded side
 varying vec2 outTexCoord;
 const float NS = ${n(texels, 1)};
-float fetchN(vec3 ch, vec2 i) {
-  vec2 b = vec2(abs(mod(i.x, 2.0 * NS - 2.0) - (NS - 1.0)), abs(mod(i.y, 2.0 * NS - 2.0) - (NS - 1.0)));
-  return dot(texture2D(uNoise, (b + 0.5) / NS).rgb, ch);
-}
 float noiseN(vec3 ch, vec2 q) {
   vec2 i = floor(q);
-  vec2 f = fract(q);
-  f = f * f * (3.0 - 2.0 * f);
-  return mix(mix(fetchN(ch, i), fetchN(ch, i + vec2(1.0, 0.0)), f.x), mix(fetchN(ch, i + vec2(0.0, 1.0)), fetchN(ch, i + vec2(1.0, 1.0)), f.x), f.y);
+  vec2 f = q - i;
+  vec2 b = abs(mod(i + f * f * (3.0 - 2.0 * f), 2.0 * NS - 2.0) - (NS - 1.0)); // the tile turns back at its sides, so it has no seam
+  return dot(texture2D(uNoise, (b + 0.5) / NS).rgb, ch);
+}
+// how far from her middle, tiles
+float away(vec2 q) {
+  vec2 off = q - vec2(uWalker.x, uSize.y - uWalker.y + ${n(MIST.hole.middle)});
+  return length(vec2(off.x, off.y * ${n(MIST.hole.tall)})) / 64.0;
 }
 void main () {
   // the point in scene px, y down the screen (the quad's own y runs up)
   vec2 p = (uUnit.xy + outTexCoord * uUnit.zw) * uSize;
   p.y = uSize.y - p.y;
-  float n3 = noiseN(vec3(0.0, 0.0, 1.0), ${place(2, wind, texels)}) - 0.467;
-  float n2 = noiseN(vec3(0.0, 1.0, 0.0), ${place(1, wind, texels)}) - 0.435;
-  vec2 bend = vec2(n2 * 3.0 + n3, n3 * 2.0 - n2 * 1.5) * ${n(MIST.warp)};
-  float n1 = noiseN(vec3(1.0, 0.0, 0.0), ${place(0, wind, texels, ' + bend')});
-  float raw = (${n(MIST.layers[0].share)} * n1 + ${n(MIST.layers[1].share)} * (n2 + 0.435) + ${n(MIST.layers[2].share)} * (n3 + 0.467) - ${n(MIST.mean)}) / ${n(MIST.spread)};
-  // the hole round her pulls the field down before the cut, so the clearing's edge is a bank's own edge
-  vec2 off = p - vec2(uWalker.x, uSize.y - uWalker.y + ${n(MIST.hole.middle)});
-  float dist = length(vec2(off.x, off.y * ${n(MIST.hole.tall)})) / 64.0;
-  float f = raw - ${n(MIST.hole.deep)} * (1.0 - smoothstep(${n(MIST.hole.from)}, ${n(MIST.hole.to)}, dist)) - uMist.x;
-  float skirt = smoothstep(${n(MIST.skirt[0])}, ${n(MIST.skirt[1])}, f);
-  float heart = smoothstep(${n(MIST.heart[0])}, ${n(MIST.heart[1])}, f);
-  float bank = uMist.y * (${n(MIST.share)} * skirt + ${n(1 - MIST.share)} * heart);
-  float haze = uMist.z * smoothstep(${n(MIST.haze[0])}, ${n(MIST.haze[1])}, dist);
-  float a = 1.0 - (1.0 - haze) * (1.0 - bank);
-  float tone = ${n(MIST.tone[0])} + ${n(1 - MIST.tone[0])} * smoothstep(${n(MIST.tone[1])}, ${n(MIST.tone[2])}, raw);
+  float high = texture2D(uHigh, p / uSize).r * 255.0;
+  float thin = smoothstep(${n(MIST.thin[0], 1)}, ${n(MIST.thin[1], 1)}, high);
+  float a = ${n(MIST.haze.peak)} * smoothstep(${n(MIST.haze.from)}, ${n(MIST.haze.to)}, away(p));
+  float t = a * ${n(MIST.haze.tone)};
+  ${MIST.sheets.map((l) => sheet(l, wind, texels)).join('\n  ')}
+  a *= uIn;
+  t *= uIn;
   if (uShow > 0.5) { gl_FragColor = vec4(vec3(a), 1.0); return; }
-  gl_FragColor = vec4(mix(uVeilRim, uVeilHeart, tone) * a, a);
+  gl_FragColor = vec4(clamp(uShade * (a - t) + uLight * t, 0.0, a), a);
 }`;

@@ -1,9 +1,8 @@
 import { describe, expect, it } from 'vitest';
+import { fogSkyOf } from '../src/fogform';
 import { applyGrade, gradeAt, IDENTITY_GRADE } from '../src/grade-shader';
 import { fogColour } from '../src/look';
-import { fogSkyOf } from '../src/fogform';
-import { fogLeversOf } from '../src/fog-levers';
-import { MIST, mistShader, mistTones, throughGrade } from '../src/mist-form';
+import { MIST, MIST_CLEAR, mistOver, mistShader, mistTones, throughGrade } from '../src/mist-form';
 import { lightRowsOf, litAt } from '../src/painted-table';
 import { DEFAULT_WIND } from '../src/wind';
 
@@ -12,37 +11,56 @@ const shownAt = (minute: number) => {
   const g = gradeAt(rows, minute);
   const light = fogColour(litAt(rows, minute));
   const t = mistTones(light, fogSkyOf(light), g);
-  return { heart: applyGrade(t.heart, g).map((v) => v * 255), rim: applyGrade(t.rim, g).map((v) => v * 255) };
+  return { light: applyGrade(t.light, g).map((v) => v * 255), shade: applyGrade(t.shade, g).map((v) => v * 255) };
 };
 
 describe('the valley\'s mist (public #1307)', () => {
-  it('its two tones show on the screen as the hour\'s own: cream at 10:00, a dim warm grey at 19:30, never cooler than the light', () => {
+  it('its two tones show on the screen as the hour\'s own: cream at 10:00, a dim warm grey at 19:30', () => {
     const near = (got: number[], want: number[]) => got.forEach((v, i) => expect(Math.abs(v - want[i]!), `${got} against ${want}`).toBeLessThan(3));
     const day = shownAt(600);
-    near(day.heart, [237, 232, 227]);
-    near(day.rim, [163, 160, 157]);
+    near(day.light, [237, 232, 227]);
+    near(day.shade, [163, 160, 157]);
     const dusk = shownAt(1170);
-    near(dusk.heart, [196, 176, 156]);
-    near(dusk.rim, [108, 97, 86]);
+    near(dusk.light, [196, 176, 156]);
+    near(dusk.shade, [108, 97, 86]);
   });
 
   it('a row with no grade draws the colour as it is wanted', () => {
     expect(throughGrade([0.2, 0.4, 0.6], IDENTITY_GRADE)).toEqual([0.2, 0.4, 0.6]);
   });
 
-  it('shapes everything before the cut: the hole round her is taken from the field, twelve reads of the noise tile, nothing else read and no block rounding', () => {
-    const src = mistShader(DEFAULT_WIND, 256);
-    expect(src.indexOf('smoothstep(1.200000, 3.000000, dist)')).toBeGreaterThan(0);
-    expect(src.indexOf('- uMist.x')).toBeLessThan(src.indexOf('float skirt'));
-    expect(src.match(/= noiseN\(vec3/g)).toHaveLength(3); // four taps each
-    for (const gone of ['uMask', 'uWall', 'uPlate', 'floor(p']) expect(src).not.toContain(gone);
-    expect(MIST.layers.reduce((s, l) => s + l.share, 0)).toBeCloseTo(1, 6);
+  it('is three mists, each with a way, a pace, a size and a tone of its own (the owner, 22.12)', () => {
+    expect(MIST.sheets).toHaveLength(3);
+    for (const of of [(l: (typeof MIST.sheets)[number]) => l.turn, (l: (typeof MIST.sheets)[number]) => l.speed, (l: (typeof MIST.sheets)[number]) => l.size]) expect(new Set(MIST.sheets.map(of)).size).toBe(3);
+    // the higher, the faster, the brighter, and the more of it is left on a crown; none is faster than a walk (a tile in 364 ms: 176 px a second)
+    for (const of of [(l: (typeof MIST.sheets)[number]) => l.speed, (l: (typeof MIST.sheets)[number]) => l.tone[1], (l: (typeof MIST.sheets)[number]) => l.left]) expect(MIST.sheets.map(of)).toEqual(MIST.sheets.map(of).sort((a, b) => a - b));
+    for (const l of MIST.sheets) expect(l.speed).toBeLessThan(176 / 10);
+    expect(MIST.noises.reduce((s, n) => s + n.share, 0)).toBeCloseTo(1, 6);
   });
 
-  it('is a lever, off by default', () => {
-    expect(fogLeversOf(new Set(['noburn'])).mist).toBeUndefined();
-    expect(fogLeversOf(new Set(['fogmist=-0.4105:0.74:0.2'])).mist).toEqual({ cut: -0.4105, peak: 0.74, haze: 0.2 });
-    expect(fogLeversOf(new Set(['fogmist=9:7:7'])).mist).toEqual({ cut: 3, peak: 1, haze: 1 });
-    expect(fogLeversOf(new Set(['fogmist=0.1:0.5'])).mist).toBeUndefined();
+  it('leaves the circle round her clear and nothing beyond it: the hole is taken from each field before its cut', () => {
+    for (const l of MIST.sheets) {
+      // a field of four spreads and more is one point in thirty thousand: in the hole it is under the skirt, so there is no mist
+      expect(3 - MIST.hole.deep - l.cut).toBeLessThan(MIST.skirt[0] + 1.2);
+    }
+    // where the hole lets go the haze alone is a third of the way to a veil, so no gap between banks is open land
+    expect(MIST.haze.to).toBeGreaterThan(MIST.hole.to);
+    expect(MIST.haze.peak).toBeGreaterThan(0.3);
+    expect(MIST_CLEAR).toBeCloseTo(2.1, 6);
+  });
+
+  it('reads the noise nine times and the heights once, and none of the lit fog\'s textures', () => {
+    const src = mistShader(DEFAULT_WIND, 256);
+    expect(src.match(/= noiseN\(/g)).toHaveLength(9);
+    expect(src.match(/texture2D\(/g)).toHaveLength(2);
+    for (const gone of ['uMask', 'uWall', 'uPlate']) expect(src).not.toContain(gone);
+    // each mist's hole and cut stand before its density
+    for (const part of src.split('float raw').slice(1)) expect(part.indexOf('away(q)')).toBeLessThan(part.indexOf('float b ='));
+  });
+
+  it('lies over the valley alone, and a measure can take it off', () => {
+    expect(mistOver('valley-v1', new Set())).toBe(true);
+    expect(mistOver('valley-v1', new Set(['nomist']))).toBe(false);
+    for (const land of ['dry-1', 'bone-1', '']) expect(mistOver(land, new Set())).toBe(false);
   });
 });

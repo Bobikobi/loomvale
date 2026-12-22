@@ -181,6 +181,14 @@ export class PaintedWoods {
     }
   }
 
+  /** Each tree's box in scene px and its alpha, for what lies round them (the valley's mist). */
+  boxes(): { x: number; y: number; w: number; h: number; a: Uint8Array }[] {
+    return this.sprites.map((s, k) => {
+      const t = this.feetOf[k]!;
+      return { x: Math.round(t.x - t.fx), y: Math.round(t.y - t.fy), w: t.w, h: t.h, a: this.alphas.get(s)!.a };
+    });
+  }
+
   /** The plate's own trees that take the shade under their crowns too (the scene's objects, by index). */
   shadePlate(objects: readonly { i: number; fx: number; fy: number; w: number }[], x: number, y: number): void {
     const world = this.world;
