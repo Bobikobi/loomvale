@@ -122,10 +122,12 @@ test('rain follows the visible rain level and gets quieter and duller inside', a
   expect(outside.value).toBeGreaterThan(0);
   expect(outside.at).toBe(context.currentTime);
   expect(outside.constant * 3).toBeGreaterThanOrEqual(1);
-  const bright = rainCutoff.frequency.targets.at(-1)!.value;
+  // outside, the filter stands where it was made: a change of the level alone asks it for nothing
+  const bright = rainCutoff.frequency.value;
 
   context.currentTime += 0.25;
   sound.weather(1, 0, false);
+  expect(rainCutoff.frequency.targets).toHaveLength(0);
   expect(rainOut.gain.targets.at(-1)!.value).toBeCloseTo(outside.value * 2);
   sound.weather(1, 0, true);
   expect(rainOut.gain.targets.at(-1)!.value).toBeLessThan(outside.value);

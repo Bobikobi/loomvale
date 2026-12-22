@@ -122,7 +122,8 @@ export class BedPlayer {
   private applyRain(rain: number, sheltered: boolean, glide: number, now: number): void {
     if (rain !== this.rainLevel || sheltered !== this.sheltered) {
       this.rainGain.setTargetAtTime(rainGainOf(rain, sheltered), now, glide);
-      this.rainCutoff.setTargetAtTime(sheltered ? 900 : 3_800, now, WEATHER_GLIDE);
+      // the cutoff is the roof's alone: the level's own change, every frame while the drops ease, leaves it
+      if (sheltered !== this.sheltered) this.rainCutoff.setTargetAtTime(sheltered ? 900 : 3_800, now, WEATHER_GLIDE);
       this.rainLevel = rain;
       this.sheltered = sheltered;
     }

@@ -246,9 +246,6 @@ export function dropInto(out: DropNow, d: Drop, now: number, zoom: number): bool
 /** The ground kind at a world point, if a drop leaves a mark there. */
 export type KindAt = (x: number, y: number) => Landing | undefined;
 
-/** A mark's life in ms. */
-export const markDuration = (m: Mark): number => m.life;
-
 /**
  * The rain over a view: drops in reused slots, born as a Poisson stream at the rate that keeps the count the strength asks for, a mark made where a drop lands on a ground that takes one
  * and that nothing stands over (a roof, a wall face, a crown: `covered`), the strength and the lean easing toward the day's.
