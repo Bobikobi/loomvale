@@ -1135,10 +1135,3 @@ export function minuteOfDay(bundle: Bundle, tick: number): number {
   const t = (tick + idiv(day, 2)) % day;
   return mulDiv(t, 24 * 60, day);
 }
-
-export function repTier(points: number): 'stranger' | 'acquaintance' | 'friend' | 'family' {
-  if (points >= 60) return 'family';
-  if (points >= 30) return 'friend';
-  if (points >= 10) return 'acquaintance';
-  return 'stranger';
-}
