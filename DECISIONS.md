@@ -7515,11 +7515,12 @@ The cottage room draws a writing desk and a wall map only where the character's 
 ## 2026-12-22 ✅ The opening's night road is out of every wolf's sight again, and a test holds it on the shipped map
 
 **Found:** at dusk 19 of the opening's 97 tiles killed; walked at night, 120 deaths of 120. The town sign shut the second stair, so the last walk met the pit and a wolf. The tests read a frozen map.
-**What:** the sign to (25,4); the ruins wolf to (28,21); the camp wolf to (18,17), reach 2; a dead tree to (26,5). Of P-5c (2026-10-11) only the pit stays.
-**Result:** 0 of 105 tiles, 0 deaths, the last walk 16 steps for 29. The coin's leg goes 54 to 50 (G59 exception). `tools/test/first-night.test.ts` holds it.
-**Price:** at night, mushrooms beside a deadly tile go from 7 to 9 of 12, herbs 1 to 3 of 3.
-**Not chosen:** the road made safe by rule: 7 tiles still kill, and its edge is invisible.
-**Retry when:** the painted tangle lands (#944). Model: claude-opus-5-6. Link: this pull request.
+**What:** the sign to (25,4); the ruins wolf to (26,23); the camp wolf to (12,18), reach 2; a dead tree to (26,5). Of P-5c (2026-10-11) only the pit stays.
+**Result:** 0 of 105 tiles, 0 deaths, the last walk 16 steps for 29; the coin's leg 54 to 50 (G59 exception). `tools/test/first-night.test.ts` holds it, and that every wolf is still met.
+**Tried and undone:** the camp wolf at (18,17) shut two of three herb bushes at night; the ruins wolf at (28,21) stopped a stone's throw.
+**Not chosen:** the road made safe by rule: 7 tiles still kill, unseen.
+**Retry when:** the painted tangle lands (#944). Model: claude-opus-5-6. Link: #1722.
+
 ## 2026-12-22 ✅ The ground wets patch by patch and dries the same way: the pure rule (the owner, 07.12)
 
 `game/src/wet-core.ts` gives each half-tile patch a wetness and a puddle level, 0 to 255 in 15 steps. Nothing draws it yet.

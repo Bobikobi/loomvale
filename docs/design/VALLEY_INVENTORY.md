@@ -684,7 +684,7 @@ Taken under a painted base: the painting covers every tile, so the ground's tile
 | core/arch-stone | prop | 22,6 | rich | note; core/base-kit:props/standing_stone | content/core/map.json |
 | core/bank-wolf | prop | 11,23 | drawn clip, 13 frames | hazard predator; core/base-kit:props/hazard_wolf; drawn from 7 sheets of core/wolf, this still is the fallback | content/core/map.json |
 | core/branch-heap | prop | 35,14 | rich | core/base-kit:props/fallen_branches | content/core/map.json |
-| core/camp-wolf | prop | 18,17 | drawn clip, 13 frames | hazard predator; core/base-kit:props/hazard_wolf; drawn from 7 sheets of core/wolf, this still is the fallback | content/core/map.json |
+| core/camp-wolf | prop | 12,18 | drawn clip, 13 frames | hazard predator; core/base-kit:props/hazard_wolf; drawn from 7 sheets of core/wolf, this still is the fallback | content/core/map.json |
 | core/cutting-stone | prop | 27,20 | rich | core/base-kit:props/standing_stone | content/core/map.json |
 | core/doorstep-pit | prop | 23,11 | rich | hazard pit; core/base-kit:props/hazard_pit | content/core/map.json |
 | core/ember-camp | prop | 18,15 | rich | core/base-kit:props/campfire_unlit | content/core/map.json |
@@ -694,7 +694,7 @@ Taken under a painted base: the painting covers every tile, so the ground's tile
 | core/hollow-tree | prop | 34,2 2x1 | rich | core/base-kit:props/dead_tree | content/core/map.json |
 | core/knight | prop | 19,12 2x1 | rich | core/base-kit:props/rubble | content/core/map.json |
 | core/marked-stone | prop | 5,10 | rich | note; core/base-kit:props/standing_stone | content/core/map.json |
-| core/ruins-wolf | prop | 28,21 | drawn clip, 13 frames | hazard predator; core/base-kit:props/hazard_wolf; drawn from 7 sheets of core/wolf, this still is the fallback | content/core/map.json |
+| core/ruins-wolf | prop | 26,23 | drawn clip, 13 frames | hazard predator; core/base-kit:props/hazard_wolf; drawn from 7 sheets of core/wolf, this still is the fallback | content/core/map.json |
 | core/stag | prop | 17,15 | rich | core/base-kit:props/broken_statue | content/core/map.json |
 | core/town-lantern | prop | 21,4 | rich | note; core/base-kit:props/lantern_post | content/core/map.json |
 | core/town-sign | prop | 25,4 | rich | sign; core/base-kit:props/sign_town | content/core/map.json |

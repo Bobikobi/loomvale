@@ -2,6 +2,8 @@
  * The first night on the SHIPPED map (GAME_RULES section 2, the 8-10 minute rung: never something that hunts; the
  * owner, 2026-10-10: the danger starts one step inside the arch). The opening ends with a walk after dark, so its road
  * stays out of every predator's sight, its last walk also out of the pit, and the camp's edge is where a wolf is met.
+ * The wolves still hunt off that road, and none of them lies where it takes something else away: every herb bush keeps a
+ * safe side at night, and no den stops a stone thrown from its spot.
  * The same promise was once held on the frozen pixel map alone, and the redrawn valley broke it unseen.
  */
 import { beforeAll, describe, expect, test } from 'vitest';
@@ -119,7 +121,7 @@ function road(pocket: string, first: 'elder' | 'trader'): Leg[] {
 const sighted = (h: Hazard, at: Tile): boolean => h.round
   ? watchOf(b, h).some((t) => key(t) === key(at))
   : Math.max(h.rect.x - at[0], 0, at[0] - (h.rect.x + h.rect.w - 1), h.rect.y - at[1], at[1] - (h.rect.y + h.rect.h - 1)) <= h.reach;
-const hunted = (at: Tile): string[] => isSafeGround(b, at, false)
+const hunted = (at: Tile, camped = false): string[] => isSafeGround(b, at, camped)
   ? []
   : hazardsOf(b).filter((h) => h.kind === 'predator' && sighted(h, at)).map((h) => `${h.id} at ${key(at)}`);
 
@@ -200,6 +202,37 @@ describe('the first night on the shipped map', () => {
       if (!back.ok) throw new Error(back.error);
       expect(back.events.some((e) => e.e === 'safe' && e.id === wolf.id && e.bitten === false)).toBe(true);
       expect(back.state.player.hp).toBe(s.player.hp);
+    }
+  });
+
+  test('off the opening, every wolf is still met by night on the roads out of the valley', () => {
+    const view = { restored: ['core/old-bridge', 'core/arch-way'], camp: [Object.keys(b.camps)[0]!] };
+    const ground = [...reachFrom([b.pockets['core/north-meadow']!.wake].map((w): Tile => [w.x, w.y]), view).keys()].map((k) => k.split(',').map(Number) as Tile);
+    const [x, y] = campTile(b, 'fire')!;
+    const met = new Set<string>();
+    for (const [from, to] of [[into('core/town-square'), into('core/descent-gate')], [beside('the campfire', { x, y, w: 1, h: 1 }), into('core/shore-gate')]] as const) {
+      const start = ground.filter(from.done);
+      const l = leg(start, to, view);
+      const out = reachFrom(start, view);
+      for (const h of hazardsOf(b).filter((z) => z.kind === 'predator')) {
+        // met for sure: at one step of the walk, every equal shortest walk stands in its sight
+        const sure = Array.from({ length: l.steps + 1 }, (_, i) => l.tiles.filter((t) => out.get(key(t)) === i))
+          .some((at) => at.length > 0 && at.every((t) => !isSafeGround(b, t, true) && sighted(h, t)));
+        if (sure) met.add(h.id);
+      }
+    }
+    expect([...met].sort()).toEqual(hazardsOf(b).filter((h) => h.kind === 'predator').map((h) => h.id).sort());
+  });
+
+  test('no den takes the herbs or a throw: a safe side at every herb bush, and two tiles between a den and a stone spot', () => {
+    for (const [id, i] of Object.entries(b.instances).filter(([, i]) => i.source === 'core/wild-herbs')) {
+      const sides = around([i.x, i.y]).filter(([x, y]) => walkable(x, y, SHUT));
+      expect(sides.filter((t) => hunted(t).length === 0), id).not.toEqual([]);
+    }
+    const dens = hazardsOf(b).filter((h) => h.kind === 'predator' && !h.round);
+    expect(dens.length).toBeGreaterThan(0);
+    for (const h of dens) for (const s of b.map.stones!.spots) {
+      expect(Math.max(Math.abs(s.x - h.rect.x), Math.abs(s.y - h.rect.y)), `${h.id} and the stone at ${s.x},${s.y}`).toBeGreaterThanOrEqual(2);
     }
   });
 });
