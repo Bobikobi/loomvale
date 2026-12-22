@@ -548,6 +548,8 @@ function apply(ctx: Ctx, a: Action, options: StepOptions): void {
     return perform(ctx, a);
   }
   if (a.t === 'sail' || a.t === 'answer') refuse('You are not on a boat.');
+  // a sleeper does nothing before dawn, a position report included: nothing else may clear this, so a night is begun once and its allowance on the server's clock is spent once
+  if (s.player.asleepUntil !== undefined && ctx.tick < s.player.asleepUntil && a.t !== 'carve') refuse('You are asleep.');
   // a position report and a carved name are not work: they go through while the player is busy
   if (a.t !== 'move' && a.t !== 'carve' && ctx.tick < s.player.busyUntil) refuse('You are still busy.');
   // both hands are occupied: nothing is done but walking, setting it down and throwing it
@@ -909,9 +911,10 @@ export function sleepUntil(bundle: Bundle, tick: number): number | undefined {
 
 /**
  * A night in a character's bed (G16: a valley's day ends when the player sleeps; G32: a night's sleep gives health back). The night is the
- * sleeper's own: the step sets nothing but their health, their `busyUntil` and their hunt clock, so no other player's time moves with it. It is
- * not skipped for the world: a fire left burning eats its wood (G48), hunger runs (G32), and the time asleep is not counted against a catch or a
- * snare (the hunt clock pauses by the night, as for any time away, DECISIONS 2026-10-10) or any timer the player holds (G28).
+ * sleeper's own: the step sets nothing but their health, `busyUntil`, `asleepUntil` and their hunt clock, so no other player's time moves with it.
+ * It is not skipped for the world: a fire left burning eats its wood (G48) and hunger runs (G32). The one clock paused is the hunt clock, by the
+ * whole night at once: a catch or a snare does not spoil asleep (DECISIONS 2026-10-10, G28). Every action but a carved name is refused until dawn
+ * (`asleepUntil`), so no step reads the hunt clock while it stands the night behind.
  */
 function sleep(ctx: Ctx, placeId: string, at: Tile): void {
   const { b, s } = ctx;
@@ -924,6 +927,7 @@ function sleep(ctx: Ctx, placeId: string, at: Tile): void {
   if (!isSafe(b, s, s.player.at)) refuse('Nobody sleeps here: it is not safe.');
   s.player.hp = hpCap(b, s);
   s.player.busyUntil = until;
+  s.player.asleepUntil = until;
   s.player.huntPausedMs = (s.player.huntPausedMs ?? 0) + (until - ctx.tick);
   ctx.events.push({ e: 'sleep', place: placeId, until });
 }

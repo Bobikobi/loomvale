@@ -1170,6 +1170,12 @@ describe('a night in a bed over /action (public #1521, PR 3a)', () => {
     // the record's anchor moves back by the night: the clock check will take the night as elapsed
     expect(store.record.acceptedAt).toBe(anchor - night);
     expect(store.record.state.player.busyUntil).toBe(at(21) + night);
+    // a second night cannot be begun before dawn (the allowance is spent once), and the refusal leaves the record as it was
+    const keep = serialize(store.record.state);
+    const again = await post(base, '/action', { version: 2, tick: at(22), action: { t: 'sleep', place: 'core/elder', at: state.player.at } });
+    expect(again.status).toBe(409);
+    expect(serialize(store.record.state)).toBe(keep);
+    expect(store.record.acceptedAt).toBe(anchor - night);
     // an action at dawn passes the check with no wall time spent; one a night later does not
     const dawn = store.record.state.player.busyUntil;
     const early = await post(base, '/action', { version: 2, tick: dawn + 2_001, action: { t: 'sort' } });

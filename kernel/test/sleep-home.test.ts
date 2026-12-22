@@ -66,7 +66,9 @@ describe('lying down in a home bed', () => {
 
   test('by day it is refused and changes nothing', () => {
     const s = ready();
+    const input = JSON.stringify(s);
     expect(error(lie(s, at(14)))).toBe('The bed is for the night. Come back at dusk.');
+    expect(JSON.stringify(s)).toBe(input);
   });
 
   test('without the key the door says why, as at the door', () => {
@@ -88,8 +90,19 @@ describe('lying down in a home bed', () => {
 
   test('asleep, the player is busy until dawn and may act at it', () => {
     const slept = ok(lie(ready(), at(21))).state;
-    expect(error(step(b, slept, { t: 'sort' }, at(23)))).toBe('You are still busy.');
+    expect(error(step(b, slept, { t: 'sort' }, at(23)))).toBe('You are asleep.');
     ok(step(b, slept, { t: 'sort' }, at(5)));
+  });
+
+  test('asleep, not even a position report goes through, and nothing that clears the busy time lets a second night begin', () => {
+    const slept = ok(lie(ready(), at(21))).state;
+    const next: [number, number] = [stepTile[0] + 1, stepTile[1]];
+    expect(error(step(b, slept, { t: 'move', at: next }, at(22)))).toBe('You are asleep.');
+    // the busy time cleared by anything else (a fall does it): the sleeper is still asleep, and a second night is refused
+    const cleared = { ...slept, player: { ...slept.player, busyUntil: 0 } };
+    expect(error(lie(cleared, at(22)))).toBe('You are asleep.');
+    // at dawn the sleeper may lie down again only when it is night again
+    expect(error(lie(cleared, at(5)))).toBe('The bed is for the night. Come back at dusk.');
   });
 
   test('a night begun late is short: at 02:00 the bed lasts to 05:00', () => {
@@ -110,7 +123,12 @@ describe('the night belongs to the sleeper alone', () => {
     const first = ready();
     const second = ready();
     const frozen = JSON.stringify(second);
+    const world = JSON.stringify([started, b.npcs[ELDER]]);
+    const input = JSON.stringify(first);
     ok(lie(first, at(21)));
+    // the sleeper's input state, the shared start both were made from and the bundle are all as they were: the step wrote a copy of the sleeper's own state and nothing else
+    expect(JSON.stringify(first)).toBe(input);
+    expect(JSON.stringify([started, b.npcs[ELDER]])).toBe(world);
     expect(JSON.stringify(second)).toBe(frozen);
     // the second, stepping at the same world tick, sees the same clock as before: nothing a sleeper does moves it
     const other = ok(step(b, second, { t: 'sort' }, at(21)));
