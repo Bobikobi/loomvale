@@ -1,8 +1,7 @@
 /**
  * A character clip is played by name (#742): the kit lists its sheets by verb, race, view and optional look.
- * Nothing here draws and nothing here is the kernel's: a clip is display only, so the kernel still decides when
- * a strike lands and how long an action takes, and a clip's length never changes an outcome, a duration or a reward. Pure,
- * so the lookup and the frame rule can be tested without a scene (game/test/clips.test.ts).
+ * Nothing here draws. The kernel decides when a strike lands and how long an action takes, and a clip's length never
+ * changes an outcome, a duration or a reward. The lookup and frame rules can be tested without a scene (game/test/clips.test.ts).
  *
  * One rule for every verb: a clip starts at its first frame, shows each frame for its own `frame_ms`, and
  *  - while an action that has a length (felling, quarrying, digging: the kernel's `busy` ms) is under way it loops, and the
@@ -16,6 +15,15 @@ import type { Dir } from './input';
 
 export type ClipVerb = ClipInfo['verb'];
 export type ClipView = ClipInfo['view'];
+
+/** Remove a verb when its first playback path is wired. The full kit is still assembled and checked. */
+export const DEFERRED_CLIPS: ReadonlyMap<ClipVerb, string> = new Map([
+  ['hit_heavy', 'Start on a heavy blow that lands on the player.'],
+  ['hit_behind', 'Start on a blow that lands from behind the player.'],
+  ['down', 'Start on a knockdown when the player falls and can get back up.'],
+]);
+
+const warnedDeferredClips = new Set<ClipVerb>();
 
 /** The kernel's sprite entry with the clip the assembler lets ride on it (tools/src/assemble.ts); the kernel's own type does not name it. */
 export type ClipSprite = SpriteInfo & { clip?: ClipInfo };
@@ -80,26 +88,38 @@ function indexOf(sprites: ClipSprites): ReadonlyMap<string, readonly string[]> {
 }
 
 /**
- * The sprites the game loads before it starts: every sheet but the clips'. A clip sheet is big (a 45-frame take is a 2048 x 384 picture,
- * the clips of one race about 1.1 to 2.1 MB) and only the player's own figure plays one, so the world loads the clips of the player's
- * race once it knows the race (`raceClips`), and the other races' are never fetched.
+ * The sprites the game loads before it starts: every sheet but the clips'. The world loads the playable clips of the player's race
+ * once it knows the race (`raceClips`).
  */
 export function bootSprites(sprites: ClipSprites): [string, ClipSprite][] {
   return Object.entries(sprites).filter(([, info]) => info.clip === undefined);
 }
 
-/** The clip sheets of one race, by key: what the world fetches when a character of that race wakes. */
+/** The playable clip sheets of one race, by key: what the world fetches when a character of that race wakes. */
 export function raceClips(sprites: ClipSprites, race: string): [string, ClipSprite][] {
-  return Object.entries(sprites).filter(([, info]) => info.clip?.race === race);
+  return Object.entries(sprites).filter(([, { clip }]) => clip?.race === race && !DEFERRED_CLIPS.has(clip.verb));
+}
+
+/** Resolve a clip for playback. A deferred verb has no texture, even if the kit describes its sheet. */
+export function clipFor(sprites: ClipSprites, verb: ClipVerb, race: string, dir: Dir, roll = 0, lookSprite?: string): Found | undefined {
+  const when = DEFERRED_CLIPS.get(verb);
+  if (when === undefined) return kitClipFor(sprites, verb, race, dir, roll, lookSprite);
+  const message = `Cannot play deferred figure clip "${verb}". ${when} Remove it from DEFERRED_CLIPS when wiring its caller.`;
+  if (import.meta.env.MODE === 'test') throw new Error(message);
+  if (!warnedDeferredClips.has(verb)) {
+    warnedDeferredClips.add(verb);
+    console.warn(message);
+  }
+  return undefined;
 }
 
 /**
- * The clip for a verb, a race and a facing, or nothing: then the figure keeps today's walk sheet or code-drawn motion. A clip may have
+ * Look up kit metadata, including deferred clips, for tests that check the art. A clip may have
  * several takes (near-identical drawings kept for variety, `take` on the kit's clip); `roll`, a number from 0 up to 1 (not 1), picks
  * among them, so a caller that plays a clip once asks with `Math.random()` and a caller that draws a clip's frames every frame keeps the
  * default 0, the first take, and never flickers between takes. The look matches exactly, including when left out.
  */
-export function clipFor(sprites: ClipSprites, verb: ClipVerb, race: string, dir: Dir, roll = 0, lookSprite?: string): Found | undefined {
+export function kitClipFor(sprites: ClipSprites, verb: ClipVerb, race: string, dir: Dir, roll = 0, lookSprite?: string): Found | undefined {
   const { view, flip } = viewOf(dir);
   const keys = indexOf(sprites).get(lookup(verb, race, view, lookSprite));
   if (!keys || keys.length === 0) return undefined;

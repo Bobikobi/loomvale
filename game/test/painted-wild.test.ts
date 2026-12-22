@@ -7,11 +7,14 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { beforeAll, describe, expect, test } from 'vitest';
 
-import { type State, newState, step, tagAt, wildStep, wildWorld } from '@game/kernel';
+import { type State, newState, step, tagAt, wildKindOf, wildStep, wildWorld } from '@game/kernel';
 
+import { readPng } from '../../tools/src/pngcache';
 import { loadBundle } from '../../tools/test/helpers/world.js';
-import { shutTiles } from '../src/painted-wild';
+import { type DrawnWater, SWIM_BODY, dryTiles, shutTiles } from '../src/painted-wild';
 
+/** scene px a texel of the water field (painted.ts ART) */
+const ART = 4;
 const LAND = join(dirname(fileURLToPath(import.meta.url)), '..', 'public', 'painted', 'valley-v1');
 const scene = JSON.parse(readFileSync(join(LAND, 'scene.json'), 'utf8'));
 let bundle: ReturnType<typeof loadBundle>;
@@ -61,5 +64,69 @@ describe('the painted valley shuts its walls and stone faces to the animals', ()
     const tags = new Set([...entered].map((i) => tagAt(bundle.map, i % bundle.map.width, Math.floor(i / bundle.map.width))));
     expect(tags.has('meadow')).toBe(true);
     expect(tags.has('riverbank')).toBe(true);
+  });
+});
+
+describe('a swimmer stays in the water the painting draws', () => {
+  const field = readPng(join(LAND, 'tiles', 'still-field.png'));
+  const water: DrawnWater = { alpha: Array.from({ length: field.width * field.height }, (_, i) => field.data[i * 4 + 3]!), gw: field.width, gh: field.height, cell: ART };
+  const w = scene.cols + 2;
+  const h = scene.rows + 2;
+  const swimmers = () => bundle.map.creatures!.spots.filter((s) => wildKindOf(bundle, s.kind)?.flight === 'swim');
+
+  test('every swimmer of the map lives on a tile whose drawn water holds its body', () => {
+    const dry = new Set(dryTiles(water, scene.cell, 1, 1, w, h));
+    expect(swimmers().length).toBeGreaterThan(0);
+    expect(swimmers().filter((s) => dry.has(s.y * w + s.x))).toEqual([]);
+  });
+
+  test('no swimmer is drawn past the water\'s edge, standing or between two tiles, while it grazes and while it flees', () => {
+    const dry = dryTiles(water, scene.cell, 1, 1, w, h);
+    const steps = new Set<string>();
+    const moved = new Set<number>();
+    for (const [at, asleep] of [[[7, 9], true], [[9, 13], false]] as [[number, number], boolean][]) {
+      const r = step(bundle, newState(bundle, 916), { t: 'start', race: 'core/human', name: 'Watcher' }, 0);
+      if (!r.ok) throw new Error(r.error);
+      const s: State = r.state;
+      s.player.at = at;
+      const world = wildWorld(bundle, undefined, dry);
+      for (let ms = 50_000; ms < 50_000 + 8 * 60_000; ms += bundle.params.wild.tick_ms) {
+        wildStep(bundle, world, s, { face: [0, 1], gait: 'still', asleep }, ms);
+        for (const a of world.animals) {
+          if (!a.stepped || wildKindOf(bundle, a.kind)?.flight !== 'swim') continue;
+          if (a.path.length) moved.add(a.spot);
+          [a.from, ...a.path].forEach((to, i, line) => steps.add([...line[Math.max(0, i - 1)]!, ...to].join()));
+        }
+      }
+    }
+    const wetAt = (px: number, py: number) => water.alpha[Math.floor(py / water.cell) * water.gw + Math.floor(px / water.cell)]! >= 128;
+    const past = [...steps].filter((key) => {
+      const [ax, ay, bx, by] = key.split(',').map(Number) as [number, number, number, number];
+      for (let k = 0; k <= 16; k++) {
+        const foot = [(ax + ((bx - ax) * k) / 16 - 0.5) * scene.cell, (ay + ((by - ay) * k) / 16) * scene.cell] as const;
+        for (let dy = 1; dy <= SWIM_BODY.length; dy++) for (let dx = -SWIM_BODY.half; dx < SWIM_BODY.half; dx++) if (!wetAt(foot[0] + dx, foot[1] - dy)) return true;
+      }
+      return false;
+    });
+    expect(past).toEqual([]);
+    expect(moved.size).toBeGreaterThan(1);
+  });
+
+  test('the drawn swimmers fit the body the tiles are read for', () => {
+    const dir = join(dirname(fileURLToPath(import.meta.url)), '..', '..', 'content', 'kit', 'core', 'creatures');
+    for (const kind of new Set(swimmers().map((s) => s.kind.slice('core/'.length)))) for (const verb of ['walk', 'idle']) for (const view of ['left', 'front', 'back']) {
+      const img = readPng(join(dir, `${kind}_${verb}_${view}.png`));
+      const size = img.height;
+      for (let f = 0; f < img.width / size; f++) {
+        let [x0, x1, y0, y1] = [size, -1, size, -1];
+        for (let y = 0; y < size; y++) for (let x = 0; x < size; x++) if (img.data[(y * img.width + f * size + x) * 4 + 3]! > 0) { x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y); }
+        expect(x1 - x0 + 1, `${kind} ${verb} ${view} ${f} wide`).toBeLessThanOrEqual(SWIM_BODY.half * 2);
+        expect(y1 - y0 + 1, `${kind} ${verb} ${view} ${f} long`).toBeLessThanOrEqual(SWIM_BODY.length);
+      }
+    }
+  });
+
+  test('until the water is read every tile is shut, and a swimmer keeps its place', () => {
+    expect(dryTiles(undefined, scene.cell, 1, 1, w, h).length).toBe(w * h);
   });
 });

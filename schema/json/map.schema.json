@@ -2020,6 +2020,84 @@
             }
           }
         },
+        "retired_fires": {
+          "maxItems": 50,
+          "description": "Fire props that left the map (DECISIONS.md, 2026-12-20): a logged `feed` on one of these ids is played again as it was, with the same wood spent and the same burn, so an opening or an account that fed it still replays. A live `feed` on it is refused (there is no fire there), and a retired id is never given to a new prop.",
+          "type": "array",
+          "items": {
+            "additionalProperties": false,
+            "type": "object",
+            "required": [
+              "id",
+              "x",
+              "y",
+              "last_content"
+            ],
+            "properties": {
+              "id": {
+                "pattern": "^[a-z0-9_-]+/[a-z0-9_-]+$",
+                "maxLength": 80,
+                "description": "Stable id \"creator/name\": lowercase letters, digits, \"_\" and \"-\". Never reused once merged.",
+                "type": "string"
+              },
+              "x": {
+                "minimum": 0,
+                "maximum": 1023,
+                "type": "integer"
+              },
+              "y": {
+                "minimum": 0,
+                "maximum": 1023,
+                "type": "integer"
+              },
+              "last_content": {
+                "minLength": 1,
+                "maxLength": 40,
+                "description": "The last release whose map had the fire as a prop, e.g. \"0.1.22\". Display only: the kernel never reads it.",
+                "type": "string"
+              }
+            }
+          }
+        },
+        "moved_nodes": {
+          "maxItems": 400,
+          "description": "Tiles a node to gather stood on before it moved (DECISIONS.md, 2026-12-22): a logged `gather` beside one of them is played again as it was, so an opening or an account that gathered there still replays. A live `gather` there is refused as too far away. A node that moves twice has a row for each tile.",
+          "type": "array",
+          "items": {
+            "additionalProperties": false,
+            "type": "object",
+            "required": [
+              "id",
+              "x",
+              "y",
+              "last_content"
+            ],
+            "properties": {
+              "id": {
+                "minLength": 1,
+                "maxLength": 160,
+                "description": "The node: a laid one, e.g. \"core/berry-bushes#0\", or one a reaction makes appear.",
+                "type": "string"
+              },
+              "x": {
+                "minimum": 0,
+                "maximum": 1023,
+                "type": "integer"
+              },
+              "y": {
+                "minimum": 0,
+                "maximum": 1023,
+                "type": "integer"
+              },
+              "last_content": {
+                "minLength": 1,
+                "maxLength": 40,
+                "description": "The last release whose map had the node on this tile, e.g. \"0.1.22\". Display only: the kernel never reads it.",
+                "type": "string"
+              }
+            }
+          }
+        },
         "stones": {
           "additionalProperties": false,
           "description": "Loose stones lying in the world (DECISIONS.md, 2026-11-22): where each lies until a player lifts it. A thrown stone goes back to the first spot a player has emptied. Absent: none. Spots are never props: a stone never changes the walk map.",

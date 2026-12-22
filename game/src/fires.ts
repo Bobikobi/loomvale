@@ -8,8 +8,9 @@ import {
   type Bundle,
   burnsAsWood,
   fireBurns,
+  fireEmbersAt,
   fireOf,
-  idiv,
+  fireWarnMs,
   idivUp,
   isNight,
   lastDusk,
@@ -22,7 +23,7 @@ import {
   type PublicState,
 } from '@game/kernel';
 
-/** A fire's name as the player reads it: its id after the namespace, hyphens as spaces ("core/elder-hearth" is "elder hearth"), and "fire" for the one the player kindles, which has no place to name. */
+/** A fire's name as the player reads it: its id after the namespace, hyphens as spaces ("ext/old-camp-fire" is "old camp fire"), and "fire" for the one the player kindles, which has no place to name. */
 export function fireName(id: string): string {
   if (id === OWN_FIRE) return 'fire';
   return id.slice(id.indexOf('/') + 1).replaceAll('-', ' ');
@@ -51,7 +52,7 @@ export function fireStage(b: Bundle, s: PublicState, id: string, tick: number): 
   const log = logMsOf(b, s, id);
   if (left * 4 > log * 3) return 'full';
   if (left * 2 > log) return 'steady';
-  return left > warnTicks(b) ? 'low' : 'embers';
+  return tick < fireEmbersAt(b, s, id, fire) ? 'low' : 'embers';
 }
 
 /** The wood a Feed sends: a log when the bag holds one, else the first wood item in the bag; undefined with no wood. */
@@ -63,7 +64,7 @@ export function woodToFeed(b: Bundle, s: PublicState): string | undefined {
 
 /** The game ticks of `fire.warn_min` game minutes: how long before a fire goes out its warning opens and its flame dims. */
 export function warnTicks(b: Bundle): number {
-  return idiv(b.params.fire.warn_min * b.params.day_length_ms, 24 * 60);
+  return fireWarnMs(b);
 }
 
 /** A burning fire within its last `fire.warn_min` game minutes: the embers run down. */

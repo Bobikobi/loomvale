@@ -1,7 +1,7 @@
 import { PNG } from 'pngjs';
 import { describe, expect, test } from 'vitest';
 
-import { INK_HEX, applyInk, inkShare, inkSprites } from '../src/kit/ink.js';
+import { INK_HEX, applyInk, inkShare, inkSprites, outlineReader } from '../src/kit/ink.js';
 import { CORE_PALETTE, hexToRgb } from '../src/kit/palette.js';
 import { INK_MIN_SHARE, checkInk } from '../src/ink-check.js';
 import type { Assembled } from '../src/assemble.js';
@@ -92,6 +92,34 @@ describe('the ink check', () => {
   test('animals wear no outline: the creatures group is not measured, and kit:ink leaves it alone', () => {
     expect(checkInk(kitWith(sprite(), 4, 'creatures/roe'))).toEqual([]);
     expect(inkSprites({ 'creatures/roe': { file: 'x.png', w: 5, density: 4 }, 'props/x': { file: 'y.png', w: 5, density: 4 } }).map(([n]) => n)).toEqual(['props/x']);
+  });
+
+  test('a sprite whose spec entry asks for no outline (a flame, the owner 21.12) is not measured; one without the flag still fails', () => {
+    const at = (outline?: boolean): Assembled => {
+      const kit = kitWith(sprite(), 4, 'props/flame');
+      const { dir } = kit.kits.core!;
+      writeFileSync(join(dir, 'spec.json'), JSON.stringify({ entries: [{ name: 'flame', ...(outline === undefined ? {} : { outline }) }] }));
+      writeFileSync(join(dir, 'run.manifest.jsonl'), `${JSON.stringify({ name: 'other' })}\n${JSON.stringify({ sprite: 'props/flame', name: 'flame' })}\n`);
+      (kit.kits.core!.sprites['props/flame'] as { source?: unknown }).source = { spec: 'spec.json', manifest: 'run.manifest.jsonl:2' };
+      return kit;
+    };
+    expect(checkInk(at(false))).toEqual([]);
+    expect(checkInk(at())).toHaveLength(1);
+    expect(checkInk(at(true))).toHaveLength(1);
+    // kit:ink reads the same flag, and a sprite with no source keeps its edge
+    const flame = at(false);
+    const read = outlineReader(flame.kits.core!.dir);
+    const source = (flame.kits.core!.sprites['props/flame'] as { source?: { spec: string; manifest: string } }).source;
+    expect(inkSprites({ 'props/flame': { file: 'x.png', w: 5, density: 4, source }, 'props/x': { file: 'y.png', w: 5, density: 4 } }, read).map(([n]) => n)).toEqual(['props/x']);
+    // a source that does not lead to the entry is told apart, and the check says so on the sprite it fails
+    expect(read(undefined)).toBe(false);
+    expect(read({ spec: 'spec.json', manifest: 'run.manifest.jsonl:1' })).toBeNull();
+    expect(read({ spec: 'missing.json', manifest: 'run.manifest.jsonl:2' })).toBeNull();
+    const lost = at(false);
+    (lost.kits.core!.sprites['props/flame'] as { source?: unknown }).source = { spec: 'spec.json', manifest: 'run.manifest.jsonl:1' };
+    const told = checkInk(lost);
+    expect(told).toHaveLength(1);
+    expect(told[0]!.message).toContain('does not lead to its spec entry');
   });
 
   test('ground tiles are not measured, and 16 px sprites give one warning', () => {

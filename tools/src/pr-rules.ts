@@ -23,6 +23,8 @@
  *   `Security review: <outcome>`  the /security-review run, owed when the change touches the server, the API routes, the dev pages, the
  *                   feedback code, the workflows or deploy/; a failure from the start.
  * Exempt from both: a pull request from a fork (the manager reviews those by hand), a release (handled by the CLI), and the ledger bot's branch.
+ * Painted code (PAINTED_PATHS) is also asked for the status `e2e on a GPU` on its head (a notice, never a failure): no other test before a release plays the
+ * painted valley, which is the ground every player plays.
  * A seventh, `Kernel: no bump: <why>`, is owed only to a pull request that changes the kernel's State or Action types and leaves KERNEL_VERSION
  * where it was (tools/src/kernel-bump.ts, run beside this by pr-rules-cli.ts, because it reads the two versions of two files).
  * The decision is a pure function of the changed paths and the body; the workflow only feeds it.
@@ -82,7 +84,7 @@ export const PRIVACY_PATHS = new RegExp(
       '\\.github/workflows/(?:cla|loop|deploy)\\.yml',
       'content/extensions/[^/]+/profile\\.json',
       'tools/src/hub/(?:feed|github|claims)\\.ts',
-      'tools/src/loop/(?:vote|claims)\\.ts',
+      'tools/src/loop/(?:vote|claims|take)\\.ts',
       'docs/legal/(?:DATA_INVENTORY|LAW_MAP|privacy-accounts-draft)\\.md',
     ].join('|') +
     ')$',
@@ -93,6 +95,12 @@ export const CODE_PATHS = /^(?:game|kernel|server|web|tools)\/src\/.+\.(?:ts|tsx
 
 /** The paths that owe a `Security review:` line: the server, the API routes, the dev pages, the feedback code, the workflows and deploy. */
 export const SECURITY_PATHS = /^(?:server\/src\/|web\/src\/dev\/|web\/src\/pages\/api\/|web\/src\/feedback\/|\.github\/workflows\/|deploy\/)/;
+
+/**
+ * The painted valley: its pictures' lists and the code that draws it. CI plays the browser tests on the pixel ground, so a change here is played by no test
+ * until `pnpm e2e:local <pr> --post` plays it on a GPU (CONTRIBUTING.md).
+ */
+export const PAINTED_PATHS = /^game\/(?:painted\/.+|src\/(?:painted|pool-|water)[^/]*\.(?:ts|json))$/;
 
 /** From this day (UTC) a missing `Code review:` line fails the check; before it, the line is only asked for as a warning (the manager's order, track #1385). */
 export const CODE_REVIEW_ENFORCED_FROM = '2026-12-22';
@@ -117,6 +125,8 @@ export interface ReviewContext {
   now?: Date;
   /** a fork, or the ledger bot's branch: no review line is asked and none is ever a problem */
   exempt?: boolean;
+  /** the head commit's status `e2e on a GPU` (success, failure, pending), 'none' when it has none; undefined when it was not read, and then nothing is said */
+  gpuStatus?: string;
 }
 
 /** A pull request from a fork (the manager reviews those by hand) or from the ledger bot's branch owes no review line. */
@@ -130,6 +140,19 @@ const PRIVACY_VERDICT = /^(?:pass|fail|unsure)\b/i;
 
 /** A verdict of the player-eye skill: pass, fail or unsure, free words after it. */
 const PLAYER_EYE_VERDICT = /^(?:pass|fail|unsure)\b/i;
+
+/** A skill that lacked an input it needs says so instead of judging: the line is accepted, and always warned on, because it is no pass. */
+const NOT_ASSESSED = /^not assessed\b/i;
+
+/** The reason a NOT ASSESSED line must carry: words after a colon, not the skill's own `<what is missing>`. */
+const NOT_ASSESSED_REASON = /^not assessed:[ \t]*(?!<)[^\s<]/i;
+
+function notAssessed(label: string, value: string, skill: string): string {
+  if (!NOT_ASSESSED_REASON.test(value)) {
+    return `The body says "${label}: ${value}" without what was missing. Write "${label}: NOT ASSESSED: <what is missing>" with the input the ${skill} skill lacked, or run the skill and give its verdict.`;
+  }
+  return `The body says "${label}: ${value}": the ${skill} skill did not judge this change, and that is not a pass. Give it what is missing, run it again and replace the line before this lands. (A notice: it does not fail the check.)`;
+}
 
 /** The text of a labelled line of the body, with comments and the template's untouched placeholder read as missing. */
 export function labelled(body: string, label: string): string | undefined {
@@ -167,7 +190,7 @@ export function treeForm(value: string | undefined): TreeForm {
 export interface Verdict {
   /** the plain messages to fail the run with; empty when the pull request is in order */
   problems: string[];
-  /** notices that never fail the run: the player eye line is warn-only until the judge has proved itself (DECISIONS, 2026-11-26) */
+  /** notices that never fail the run: a skill's NOT ASSESSED line, and the player eye line, which is warn-only until the judge has proved itself (DECISIONS, 2026-11-26) */
   warnings: string[];
   quests: string[];
   stories: string[];
@@ -180,6 +203,8 @@ export interface Verdict {
   code: string[];
   /** the files that owe a `Security review:` line (none when the pull request is exempt) */
   security: string[];
+  /** the painted valley's files that changed: they ask for the status `e2e on a GPU` */
+  painted: string[];
   tree: TreeForm;
 }
 
@@ -209,6 +234,8 @@ export function decide(changes: readonly Change[], body: string, context: Review
       );
     } else if (NONE.test(review)) {
       problems.push(`The body says "Quest review: ${review}", but this pull request changes ${list.length} quest file${list.length === 1 ? '' : 's'}. Run the quest-designer skill and give its verdict.`);
+    } else if (NOT_ASSESSED.test(review)) {
+      (NOT_ASSESSED_REASON.test(review) ? warnings : problems).push(notAssessed('Quest review', review, 'quest-designer'));
     }
   }
 
@@ -220,6 +247,8 @@ export function decide(changes: readonly Change[], body: string, context: Review
       );
     } else if (NONE.test(story)) {
       problems.push(`The body says "Story review: ${story}", but this pull request changes ${stories.length} story file${stories.length === 1 ? '' : 's'}. Run the story-keeper skill and give its verdict.`);
+    } else if (NOT_ASSESSED.test(story)) {
+      (NOT_ASSESSED_REASON.test(story) ? warnings : problems).push(notAssessed('Story review', story, 'story-keeper'));
     }
   }
 
@@ -244,6 +273,8 @@ export function decide(changes: readonly Change[], body: string, context: Review
       );
     } else if (NONE.test(playerLine) || /^no\b/i.test(playerLine)) {
       warnings.push(`The body says "Player eye: ${playerLine}", but this pull request adds or changes ${playerEye.length} picture${playerEye.length === 1 ? '' : 's'} that owe it (${list}). Run the player-eye skill and give its verdict. (A notice for now: it does not fail the check.)`);
+    } else if (NOT_ASSESSED.test(playerLine)) {
+      warnings.push(notAssessed('Player eye', playerLine, 'player-eye'));
     } else if (!PLAYER_EYE_VERDICT.test(playerLine)) {
       warnings.push(`The body says "Player eye: ${playerLine}", which is not a verdict (pass, fail or unsure) of the player-eye skill. Write "Player eye: pass", "Player eye: fail - <the question and why>" or "Player eye: unsure - <what to ask the owner>". (A notice for now: it does not fail the check.)`);
     }
@@ -299,6 +330,15 @@ export function decide(changes: readonly Change[], body: string, context: Review
     }
   }
 
+  // Warn-only (the manager's ruling, 22.12.2026): the run needs a GPU, which only one machine has, and a push makes the head a new commit without its status.
+  const painted = changes.filter((c) => PAINTED_PATHS.test(c.path)).map((c) => c.path);
+  if (painted.length > 0 && context.gpuStatus !== undefined && context.gpuStatus !== 'success') {
+    const state = context.gpuStatus === 'none' ? 'has no status "e2e on a GPU"' : `has the status "e2e on a GPU" at ${context.gpuStatus}`;
+    warnings.push(
+      `This pull request changes the painted valley (${painted.slice(0, 3).join(', ')}${painted.length > 3 ? ', ...' : ''}) and its head ${state}. CI plays the pixel ground, so nothing has played this change yet: run \`pnpm e2e:local ${context.prNumber ?? '<this pull request>'} --post\` on a machine with a GPU before it lands. (A notice as of this check's run, which a status posted later does not re-run. It does not fail the check.)`,
+    );
+  }
+
   const treeLine = labelled(body, 'Tree');
   const tree = treeForm(treeLine);
   const forms = '"Tree: <school>/<node ids>" for the nodes it builds or serves, "Tree: extends the tree: <path of the proposal>" for a new branch or node group, or "Tree: none: <why nothing a player can grow in changes>"';
@@ -307,7 +347,7 @@ export function decide(changes: readonly Change[], body: string, context: Review
   } else if (tree === 'unreadable') {
     problems.push(`The body says "Tree: ${treeLine}", which is none of the three forms. Write ${forms}.`);
   }
-  return { problems, warnings, quests, stories, pictures, playerEye, privacy, code, security, tree };
+  return { problems, warnings, quests, stories, pictures, playerEye, privacy, code, security, painted, tree };
 }
 
 /** `git diff --name-status` output (tab separated; a rename lists both paths) as changes. */

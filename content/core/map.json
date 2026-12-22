@@ -10,6 +10,172 @@
     "width": 41,
     "height": 30,
     "frame": 2,
+    "retired_fires": [
+      {
+        "id": "core/elder-hearth",
+        "x": 13,
+        "y": 3,
+        "last_content": "0.1.22"
+      }
+    ],
+    "moved_nodes": [
+      {
+        "id": "core/berry-bushes#0",
+        "x": 12,
+        "y": 10,
+        "last_content": "0.1.22"
+      },
+      {
+        "id": "core/berry-bushes#1",
+        "x": 10,
+        "y": 8,
+        "last_content": "0.1.22"
+      },
+      {
+        "id": "core/berry-bushes#2",
+        "x": 12,
+        "y": 8,
+        "last_content": "0.1.22"
+      },
+      {
+        "id": "core/fallen-logs#0",
+        "x": 14,
+        "y": 16,
+        "last_content": "0.1.22"
+      },
+      {
+        "id": "core/fallen-logs#1",
+        "x": 17,
+        "y": 16,
+        "last_content": "0.1.22"
+      },
+      {
+        "id": "core/fallen-logs#2",
+        "x": 19,
+        "y": 19,
+        "last_content": "0.1.22"
+      },
+      {
+        "id": "core/forest-mushrooms#0",
+        "x": 18,
+        "y": 22,
+        "last_content": "0.1.22"
+      },
+      {
+        "id": "core/forest-mushrooms#1",
+        "x": 16,
+        "y": 22,
+        "last_content": "0.1.22"
+      },
+      {
+        "id": "core/forest-mushrooms#11",
+        "x": 13,
+        "y": 23,
+        "last_content": "0.1.22"
+      },
+      {
+        "id": "core/forest-mushrooms#2",
+        "x": 17,
+        "y": 21,
+        "last_content": "0.1.22"
+      },
+      {
+        "id": "core/forest-mushrooms#4",
+        "x": 23,
+        "y": 16,
+        "last_content": "0.1.22"
+      },
+      {
+        "id": "core/forest-mushrooms#5",
+        "x": 12,
+        "y": 22,
+        "last_content": "0.1.22"
+      },
+      {
+        "id": "core/forest-mushrooms#6",
+        "x": 14,
+        "y": 19,
+        "last_content": "0.1.22"
+      },
+      {
+        "id": "core/forest-mushrooms#9",
+        "x": 17,
+        "y": 23,
+        "last_content": "0.1.22"
+      },
+      {
+        "id": "core/mushrooms-after-rain@core/fallen-logs#0",
+        "x": 14,
+        "y": 17,
+        "last_content": "0.1.22"
+      },
+      {
+        "id": "core/mushrooms-after-rain@core/fallen-logs#1",
+        "x": 17,
+        "y": 17,
+        "last_content": "0.1.22"
+      },
+      {
+        "id": "core/mushrooms-after-rain@core/fallen-logs#2",
+        "x": 19,
+        "y": 20,
+        "last_content": "0.1.22"
+      },
+      {
+        "id": "core/river-stones#0",
+        "x": 6,
+        "y": 2,
+        "last_content": "0.1.22"
+      },
+      {
+        "id": "core/river-stones#1",
+        "x": 6,
+        "y": 4,
+        "last_content": "0.1.22"
+      },
+      {
+        "id": "core/river-stones#2",
+        "x": 7,
+        "y": 1,
+        "last_content": "0.1.22"
+      },
+      {
+        "id": "core/wild-herbs#0",
+        "x": 14,
+        "y": 18,
+        "last_content": "0.1.22"
+      },
+      {
+        "id": "core/wild-herbs#1",
+        "x": 12,
+        "y": 18,
+        "last_content": "0.1.22"
+      },
+      {
+        "id": "core/wild-herbs#2",
+        "x": 13,
+        "y": 17,
+        "last_content": "0.1.22"
+      },
+      {
+        "id": "core/windfall-berries@core/berry-bushes#0",
+        "x": 12,
+        "y": 11,
+        "last_content": "0.1.22"
+      },
+      {
+        "id": "core/windfall-berries@core/berry-bushes#1",
+        "x": 10,
+        "y": 9,
+        "last_content": "0.1.22"
+      },
+      {
+        "id": "core/windfall-berries@core/berry-bushes#2",
+        "x": 12,
+        "y": 9,
+        "last_content": "0.1.22"
+      }
+    ],
     "legend": {
       ".": {
         "sprite": "core/base-kit:tiles/grass",
@@ -1070,16 +1236,6 @@
         "note": "An iron lantern post, turned to the town. Paving stones at its feet.",
         "x": 21,
         "y": 4
-      },
-      {
-        "id": "core/elder-hearth",
-        "sprite": "core/base-kit:props/campfire_unlit",
-        "w": 1,
-        "h": 1,
-        "solid": true,
-        "fire": true,
-        "x": 13,
-        "y": 3
       },
       {
         "id": "core/arch-stone",
@@ -2200,8 +2356,8 @@
         },
         {
           "kind": "core/trout",
-          "x": 9,
-          "y": 5
+          "x": 8,
+          "y": 4
         },
         {
           "kind": "core/trout",
@@ -2210,8 +2366,8 @@
         },
         {
           "kind": "core/trout",
-          "x": 9,
-          "y": 10
+          "x": 8,
+          "y": 8
         },
         {
           "kind": "core/trout",
@@ -2316,11 +2472,11 @@
         {
           "kind": "core/trout",
           "x": 9,
-          "y": 8
+          "y": 16
         },
         {
           "kind": "core/trout",
-          "x": 10,
+          "x": 9,
           "y": 2
         },
         {
@@ -2589,9 +2745,9 @@
         "kind": "resource",
         "tag": "meadow",
         "x": 6,
-        "y": 1,
+        "y": 2,
         "w": 2,
-        "h": 4
+        "h": 3
       },
       {
         "id": "core/river-fishing",
@@ -2661,7 +2817,25 @@
         "x": 10,
         "y": 8,
         "w": 3,
-        "h": 4
+        "h": 2
+      },
+      {
+        "id": "core/lone-berries-1",
+        "kind": "resource",
+        "tag": "riverbank",
+        "x": 11,
+        "y": 7,
+        "w": 1,
+        "h": 1
+      },
+      {
+        "id": "core/lone-berries-2",
+        "kind": "resource",
+        "tag": "riverbank",
+        "x": 11,
+        "y": 11,
+        "w": 1,
+        "h": 1
       },
       {
         "id": "core/camp-oaks",
@@ -2676,19 +2850,46 @@
         "id": "core/wild-herbs",
         "kind": "resource",
         "tag": "grove",
-        "x": 12,
-        "y": 17,
-        "w": 4,
-        "h": 3
+        "x": 16,
+        "y": 18,
+        "w": 1,
+        "h": 1
+      },
+      {
+        "id": "core/lone-herbs-1",
+        "kind": "resource",
+        "tag": "grove",
+        "x": 15,
+        "y": 16,
+        "w": 1,
+        "h": 1
+      },
+      {
+        "id": "core/lone-herbs-2",
+        "kind": "resource",
+        "tag": "grove",
+        "x": 19,
+        "y": 16,
+        "w": 1,
+        "h": 1
       },
       {
         "id": "core/forest-mushrooms",
         "kind": "resource",
         "tag": "ruin",
-        "x": 16,
-        "y": 21,
-        "w": 4,
+        "x": 18,
+        "y": 24,
+        "w": 1,
         "h": 3
+      },
+      {
+        "id": "core/lone-mushrooms-0",
+        "kind": "resource",
+        "tag": "ruin",
+        "x": 17,
+        "y": 27,
+        "w": 1,
+        "h": 1
       },
       {
         "id": "core/lone-mushrooms-1",
@@ -2703,16 +2904,16 @@
         "id": "core/lone-mushrooms-2",
         "kind": "resource",
         "tag": "grove",
-        "x": 23,
-        "y": 16,
+        "x": 20,
+        "y": 20,
         "w": 1,
         "h": 1
       },
       {
         "id": "core/lone-mushrooms-3",
         "kind": "resource",
-        "tag": "grove",
-        "x": 12,
+        "tag": "riverbank",
+        "x": 10,
         "y": 22,
         "w": 1,
         "h": 1
@@ -2721,8 +2922,8 @@
         "id": "core/lone-mushrooms-4",
         "kind": "resource",
         "tag": "grove",
-        "x": 14,
-        "y": 19,
+        "x": 12,
+        "y": 21,
         "w": 1,
         "h": 1
       },
@@ -2748,7 +2949,7 @@
         "id": "core/lone-mushrooms-7",
         "kind": "resource",
         "tag": "ruin",
-        "x": 17,
+        "x": 20,
         "y": 23,
         "w": 1,
         "h": 1
@@ -2767,7 +2968,7 @@
         "kind": "resource",
         "tag": "ruin",
         "x": 13,
-        "y": 23,
+        "y": 25,
         "w": 1,
         "h": 1
       },
@@ -2781,18 +2982,18 @@
         "y": 1,
         "w": 2,
         "h": 2,
-        "description": "The town. Elder Maru lives in the house at its west end, and Pell's shop buys what you find."
+        "description": "The town. Elder Maru's house stands at its west end, and Pell's shop buys what you find."
       },
       {
         "id": "core/elder-house",
         "kind": "npc",
         "tag": "town",
-        "x": 12,
+        "x": 11,
         "y": 1,
         "w": 3,
         "h": 3,
         "label": "Elder Maru's house",
-        "description": "Elder Maru lives here."
+        "description": "Elder Maru's house."
       },
       {
         "id": "core/trader-stall",
@@ -3147,17 +3348,17 @@
         "id": "core/fallen-logs",
         "kind": "resource",
         "tag": "grove",
-        "x": 14,
+        "x": 20,
         "y": 16,
-        "w": 2,
-        "h": 2
+        "w": 1,
+        "h": 1
       },
       {
         "id": "core/lone-log-1",
         "kind": "resource",
         "tag": "grove",
-        "x": 17,
-        "y": 16,
+        "x": 20,
+        "y": 18,
         "w": 1,
         "h": 1
       },
@@ -3165,8 +3366,8 @@
         "id": "core/lone-log-2",
         "kind": "resource",
         "tag": "grove",
-        "x": 19,
-        "y": 19,
+        "x": 5,
+        "y": 12,
         "w": 1,
         "h": 1
       },

@@ -407,6 +407,14 @@ export const ResourceBody = Type.Object(
     respawn_ms: Ms('Time before the same plant gives again. Waiting is never paid.'),
     count: Int(1, 12, 'How many of these nodes the slot holds.'),
     sprite: SpriteRef,
+    sprite_more: Type.Optional(
+      Type.Array(SpriteRef, {
+        minItems: 1,
+        maxItems: 7,
+        description:
+          'More drawings of the same node, beside `sprite`, which stays the first of them. Each place wears one, picked by its tile and kept away from its copies; the same for every player. Only the picture changes: on the painted land it takes the size and the recolour of `sprite`, in the 3D game its model. Left out: every place wears `sprite`.',
+      }),
+    ),
     sprite_empty: Type.Optional(SpriteRef),
     growth: Type.Optional(
       Type.Array(SpriteRef, {
@@ -520,11 +528,18 @@ export const SearchBody = Type.Object(
   {
     rows: Type.Array(SearchRow, { minItems: 1, maxItems: 8 }),
     place: Type.Object(
-      { prop: Id },
+      {
+        prop: Type.Optional({ ...Id, description: 'The map prop (its `id`) that can be searched. Exactly one of `prop` and `home` is given.' }),
+        home: Type.Optional({
+          ...Id,
+          description:
+            'The character (an npc id) whose home holds the searchable, a desk inside the room: it is searched from the step of that home\'s door while the home\'s `when` holds, never from outside or without the key. Exactly one of `prop` and `home` is given. A later `room` or `floor` beside it says which room of the home (DECISIONS 2026-12-21).',
+        }),
+      },
       {
         additionalProperties: false,
         description:
-          'The map prop (its `id`) that can be searched: pressing A beside it opens a window of what is inside. Nothing is put into it; it refills once a day at dawn (docs/design/SEARCH.md).',
+          'Where it hangs: a map prop (its `id`) or a character\'s home. Pressing A beside the prop, or at the thing inside the home, opens a window of what is inside. Nothing is put into it; it refills once a day at dawn (docs/design/SEARCH.md).',
       },
     ),
   },
@@ -650,6 +665,9 @@ export const Remark = Type.Object(
   },
 );
 
+/** The rooms a home door leads to (DECISIONS 2026-12-21, the owner on Maru's house): one per size and look of a house; `cottage` is the first. */
+export const HOME_ROOMS = ['cottage'] as const;
+
 export const NpcBody = Type.Object(
   {
     name: Name,
@@ -686,6 +704,37 @@ export const NpcBody = Type.Object(
       ),
     ),
     shop: Type.Optional(Id),
+    home: Type.Optional(
+      Type.Object(
+        {
+          room: Type.Union(
+            HOME_ROOMS.map((r) => Type.Literal(r)),
+            { description: 'The room behind the door: one room per size and look of a house, shared by every house of that size and look.' },
+          ),
+          door: Type.Tuple([Int(0, 1023), Int(0, 1023)], {
+            description: 'The tile of the door, [x, y]: a solid house tile, entered from the tile below it (the step) by pushing up. It is the house\'s door and not the character\'s place: the character stands beside the step.',
+          }),
+          when: Type.Optional(When),
+          locked: Type.Optional(Type.String({ minLength: 1, maxLength: 60, description: 'The one line told at the door while `when` does not hold. Left out: "It is locked."' })),
+          bed: Type.Optional(
+            Type.Boolean({
+              description:
+                'The house has a bed the player may sleep in (DECISIONS 2026-12-21, the cellar Maru gives): lying down in it is the `sleep` action, taken from the step of the door while `when` holds, from 19:00 to dawn, in a safe place; the night passes, health comes back to full and the player wakes at 05:00. Left out: no bed.',
+            }),
+          ),
+          note: Type.Optional({
+            ...Text,
+            description:
+              'A line shown when the player looks at the thing hung in the room, such as a map or a picture, in the character\'s own voice and never the narrator\'s (STORY.md S1-S6): the same meaning as a map prop\'s `note`. At most 80 characters (G14, checked in the build). The room draws the piece and shows the line; a room with no such piece shows nothing.',
+          }),
+        },
+        {
+          additionalProperties: false,
+          description:
+            'The character\'s house, a room the player walks into (DECISIONS 2026-12-21). The door opens while `when` holds (left out: always), by the key a quest gave, for one. It has no keeper behind a counter: the room is the player\'s.',
+        },
+      ),
+    ),
   },
   { additionalProperties: false },
 );
@@ -1746,6 +1795,11 @@ export const ParamsBody = Type.Object(
         warn_min: { ...Bounded, description: 'Game minutes before a burning fire goes out when its warning is shown.' },
         safe_tiles: { ...Bounded, description: "How far from the player's own fire, in tiles, the ground is safe while it burns: 1 is its tile and the ring around it (G30)." },
         burn_pct_per_d: { ...Bounded, description: "How much faster a log of the player's own fire burns for each step of the area's danger d, in percent (G30, G48)." },
+        touch_full_ms: Type.Optional({
+          ...Bounded,
+          properties: { ...Bounded.properties, value: Type.Integer({ minimum: 1 }) },
+          description: 'Game milliseconds of continuous contact with a flame that take a full health bar (G32).',
+        }),
         flicker: Type.Optional(
           Type.Object(
             {
@@ -2890,6 +2944,42 @@ export const MapBody = Type.Object(
         {
           additionalProperties: false,
           description: 'Ambient life for the client to draw behind ?rich= motion (no client draws it yet): kinds, and the spots where each sits until the player comes close. A spot may carry a rank, a shape, a count, affixes, a leader and a route (the generator\'s axes, DECISIONS 2026-11-08); left out, it is a regular spot of the kind\'s own group class. A kind with "hunt" is the kernel\'s too: it dresses its carcasses and the value table prices its goods, with its spots as the source\'s capacity (HUNTING sections 5-9). A kind with "behaviour" carries its character as content, the fields the wild reads (CREATURE_BEHAVIOUR sections 1 and 5.1); its spots are its anchors, a den\'s mouth for a kind that sleeps in a den (HUNT_FAMILIES section 3.1).',
+        },
+      ),
+    ),
+    retired_fires: Type.Optional(
+      Type.Array(
+        Type.Object(
+          {
+            id: Id,
+            x: Int(0, 1023),
+            y: Int(0, 1023),
+            last_content: Type.String({ minLength: 1, maxLength: 40, description: 'The last release whose map had the fire as a prop, e.g. "0.1.22". Display only: the kernel never reads it.' }),
+          },
+          { additionalProperties: false },
+        ),
+        {
+          maxItems: 50,
+          description:
+            'Fire props that left the map (DECISIONS.md, 2026-12-20): a logged `feed` on one of these ids is played again as it was, with the same wood spent and the same burn, so an opening or an account that fed it still replays. A live `feed` on it is refused (there is no fire there), and a retired id is never given to a new prop.',
+        },
+      ),
+    ),
+    moved_nodes: Type.Optional(
+      Type.Array(
+        Type.Object(
+          {
+            id: Type.String({ minLength: 1, maxLength: 160, description: 'The node: a laid one, e.g. "core/berry-bushes#0", or one a reaction makes appear.' }),
+            x: Int(0, 1023),
+            y: Int(0, 1023),
+            last_content: Type.String({ minLength: 1, maxLength: 40, description: 'The last release whose map had the node on this tile, e.g. "0.1.22". Display only: the kernel never reads it.' }),
+          },
+          { additionalProperties: false },
+        ),
+        {
+          maxItems: 400,
+          description:
+            'Tiles a node to gather stood on before it moved (DECISIONS.md, 2026-12-22): a logged `gather` beside one of them is played again as it was, so an opening or an account that gathered there still replays. A live `gather` there is refused as too far away. A node that moves twice has a row for each tile.',
         },
       ),
     ),

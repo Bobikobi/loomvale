@@ -32,7 +32,7 @@
  * Only the server writes the row (no request can name an `adapt`), from the state it already holds. Everything
  * after the row is played and compared as before, token for token.
  */
-import { GAITS, SMALL_CELLS_KERNEL, adaptState, isSeed, kernelBefore, newState, serialize, step, type Action, type Bundle, type Gait, type GameEvent, type Seed, type State, type Tile } from '@game/kernel';
+import { FLAME_TOUCH_KERNEL, GAITS, SMALL_CELLS_KERNEL, adaptState, isSeed, kernelBefore, newState, serialize, step, type Action, type Bundle, type Gait, type GameEvent, type Seed, type State, type Tile } from '@game/kernel';
 
 /**
  * The step a movement report stands for: its tile, and its gait when the report named one. The server
@@ -200,11 +200,12 @@ function openingOf(action: unknown): { seed: Seed | number; steps: { action: Act
 
 /**
  * The kernels a replay cannot cross: under each of them a step played before it does not play the same way after it (kernel 0.53.0: the bag's
- * cells were halved, so a bag full in the old cells took less than it takes now). A state saved before one of them, brought to a kernel that has
+ * cells were halved, so a bag full in the old cells took less than it takes now; kernel 0.54.0: a flame hurts on its own tile, so a stay on a lit tile
+ * that cost nothing then costs health now). A state saved before one of them, brought to a kernel that has
  * reached it, is written to the log as a crossing row that holds the state, and the proof restarts from the last such row. A kernel that breaks
  * replay again adds one entry here, in the release that makes the break.
  */
-export const REPLAY_BREAKS: readonly string[] = [SMALL_CELLS_KERNEL];
+export const REPLAY_BREAKS: readonly string[] = [SMALL_CELLS_KERNEL, FLAME_TOUCH_KERNEL];
 
 /** `major.minor.patch`, three whole numbers: the only text that reads as a kernel version. */
 export function readsAsKernel(version: unknown): version is string {
@@ -291,7 +292,7 @@ export function replayAccount(bundle: Bundle, seed: Seed, log: readonly LoggedAc
       // the opening played under the phone's seed; the account plays on under its own, as the sign-up set it
       state = newState(bundle, opening.seed);
       for (const one of opening.steps) {
-        const result = step(bundle, state, one.action, one.tick, { validateTravel: true });
+        const result = step(bundle, state, one.action, one.tick, { validateTravel: true, replay: true });
         if (!result.ok) return { ok: false, problem: `seq ${row.seq} does not play again: ${result.error}` };
         ledger.push(...goldRowsOf(bundle, [{ action: one.action, tick: one.tick, events: result.events }]));
         state = result.state;
@@ -308,7 +309,7 @@ export function replayAccount(bundle: Bundle, seed: Seed, log: readonly LoggedAc
     const steps = stepsOf(row.action, row.tick);
     if (typeof steps === 'string') return { ok: false, problem: `seq ${row.seq}: ${steps}` };
     for (const one of steps) {
-      const result = step(bundle, state, one.action, one.tick, { validateTravel: true });
+      const result = step(bundle, state, one.action, one.tick, { validateTravel: true, replay: true });
       if (!result.ok) return { ok: false, problem: `seq ${row.seq} does not play again: ${result.error}` };
       // the same rule the server books with, on the step rather than on the request (NEXT 18 f)
       ledger.push(...goldRowsOf(bundle, [{ action: one.action, tick: one.tick, events: result.events }]));

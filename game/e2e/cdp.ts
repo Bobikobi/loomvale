@@ -141,6 +141,17 @@ export interface Viewport {
   scale?: number;
 }
 
+/**
+ * Chrome's flags for what draws the page. E2E_GPU=1 asks for this machine's real GPU (the only flags that give one in headless Chrome here; others
+ * break WebGL without an error): a rig that sets it must read the renderer's name and refuse a software one. CI has no GPU and draws in software.
+ * Anywhere else software is a choice, E2E_SOFT=1: taken in silence, a forgotten E2E_GPU=1 drew on five cores for 14 minutes and held up every other job.
+ */
+export function drawFlags(env: Readonly<Record<string, string | undefined>>): string[] {
+  if (env.E2E_GPU === '1') return ['--use-gl=angle', '--use-angle=vulkan'];
+  if ((env.CI && env.CI !== 'false' && env.CI !== '0') || env.E2E_SOFT === '1') return ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'];
+  throw new Error("No browser started: set E2E_GPU=1 to draw on this machine's GPU, or E2E_SOFT=1 to draw in software on its processor (slow, several cores).");
+}
+
 export class Browser {
   private constructor(
     private readonly proc: ChildProcess,
@@ -149,6 +160,7 @@ export class Browser {
   ) {}
 
   static async launch(): Promise<Browser> {
+    const draw = drawFlags(process.env);
     const profile = mkdtempSync(join(tmpdir(), 'loomvale-e2e-'));
     const args = [
       '--headless=new',
@@ -159,9 +171,7 @@ export class Browser {
       '--mute-audio',
       // the JS heap read exact, not rounded: the recorders count the bytes a frame allocates from it
       '--enable-precise-memory-info',
-      // WebGL without a GPU, so the real renderer is what gets tested; E2E_GPU=1 asks for this laptop's real GPU instead (the only flags that
-      // give one in headless Chrome here; others break WebGL without an error): a rig that sets it must read the renderer's name and refuse a software one
-      ...(process.env.E2E_GPU === '1' ? ['--use-gl=angle', '--use-angle=vulkan'] : ['--use-angle=swiftshader', '--enable-unsafe-swiftshader']),
+      ...draw,
       // E2E_UNCAPPED=1: no vsync and no frame-rate limit, so a frame's interval is its own work and not a step of the 60 Hz clock (a rig that sets it reads intervals below 16.7 ms)
       ...(process.env.E2E_UNCAPPED === '1' ? ['--disable-gpu-vsync', '--disable-frame-rate-limit'] : []),
       'about:blank',
@@ -188,9 +198,13 @@ export class Browser {
   }
 
   async newPage(viewport: Viewport): Promise<Page> {
+    // a page closed a moment ago is gone before the next one opens: its tab does not draw beside the new page's
+    await Promise.allSettled(Page.closing);
     const res = await fetch(`http://127.0.0.1:${this.port}/json/new?about:blank`, { method: 'PUT' });
-    const target = (await res.json()) as { webSocketDebuggerUrl: string };
-    const page = await Page.connect(target.webSocketDebuggerUrl);
+    const target = (await res.json()) as { id?: string; webSocketDebuggerUrl: string };
+    // the id is the last part of the socket's address when the answer carries none
+    const id = target.id ?? target.webSocketDebuggerUrl.split('/').pop();
+    const page = await Page.connect(target.webSocketDebuggerUrl, id ? `http://127.0.0.1:${this.port}/json/close/${id}` : undefined);
     await page.init(viewport);
     return page;
   }
@@ -241,11 +255,17 @@ export class Page {
   private readonly listeners = new Map<string, ((params: Record<string, unknown>) => void)[]>();
   /** uncaught exceptions and console errors from the page */
   readonly errors: string[] = [];
+  /** the tab closes in flight: `newPage` waits for them */
+  static readonly closing = new Set<Promise<unknown>>();
   private mobile = false;
   /** the warp's gain in this page's clock so far, ms (WARP) */
   private gainSeen = 0;
 
-  private constructor(private readonly ws: WebSocket) {
+  private constructor(
+    private readonly ws: WebSocket,
+    /** Chrome's address that closes this page's tab: a tab left open keeps drawing its game and shares the runner with the next page (public #1608). */
+    private readonly closeUrl?: string,
+  ) {
     ws.addEventListener('message', (ev) => {
       const msg = JSON.parse(String(ev.data)) as { id?: number; method?: string; params?: Record<string, unknown>; result?: unknown; error?: { message: string } };
       if (msg.id !== undefined) {
@@ -259,10 +279,10 @@ export class Page {
     });
   }
 
-  static connect(url: string): Promise<Page> {
+  static connect(url: string, closeUrl?: string): Promise<Page> {
     const ws = new WebSocket(url);
     return new Promise((resolve, reject) => {
-      ws.addEventListener('open', () => resolve(new Page(ws)));
+      ws.addEventListener('open', () => resolve(new Page(ws, closeUrl)));
       ws.addEventListener('error', () => reject(new Error(`could not connect to ${url}`)));
     });
   }
@@ -317,6 +337,9 @@ export class Page {
     const loaded = this.once('Page.loadEventFired');
     await this.send('Page.navigate', { url });
     await loaded;
+    // a 404 page loads like any other, and every later wait would run to its end (a login page's 401 is a page to play on)
+    const status = await this.eval<number | undefined>(`performance.getEntriesByType('navigation')[0]?.responseStatus`);
+    if (status === 404) throw new Error(`the server answered 404 for ${url}: is the build folder it serves (DIST) the right one, with an index.html?`);
     // the title is up before the valley is built (DECISIONS 2026-11-27); a script plays on a built world, as a player who waits for the bar does.
     // A page with no `?debug` has no `__game` and is not waited for.
     await this.waitFor('(() => { const g = window.__game; return !g || !!g.world; })()', 'the valley to be built', 120_000, false);
@@ -494,7 +517,13 @@ export class Page {
     return `data:image/png;base64,${r.data}`;
   }
 
+  /** Ends the page: the socket and the tab, so the next page of the run is the only game Chrome draws. The blank tab Chrome starts with stays, so Chrome stays up. */
   close(): void {
     this.ws.close();
+    if (this.closeUrl === undefined) return;
+    const done: Promise<unknown> = fetch(this.closeUrl)
+      .catch(() => undefined)
+      .finally(() => Page.closing.delete(done));
+    Page.closing.add(done);
   }
 }

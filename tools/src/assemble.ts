@@ -5,6 +5,8 @@
  */
 import { existsSync } from 'node:fs';
 import { dirname, join } from 'node:path';
+import { drawingsOf } from '../../game/src/nodedrawing';
+import { litSide } from '../../game/src/plantlook';
 import {
   type BoardEntry,
   type Bundle,
@@ -23,6 +25,7 @@ import {
   hashText,
   layoutInstances,
   minChargeFor,
+  npcTile,
 } from '@game/kernel';
 import { BASE_CLASSES, CORE_ONLY_TYPES, type ChunkFile, type ClipInfo, type CreatureClipInfo, type CreatorProfile, SHOP_PRICE_MAX_MG, type ParamsBody, type Shop, type Template, type WhenDef } from '@game/schema';
 import { chunkProblems, levelsProblems } from './chunks';
@@ -67,6 +70,9 @@ type RecordKey =
   | 'schools'
   | 'shops'
   | 'reactions';
+/** The longest note a home may carry, in characters: one box of two short lines (GAME_RULES G14). */
+export const HOME_NOTE_MAX = 80;
+
 const KEY_OF: Record<string, RecordKey | undefined> = {
   resource: 'resources',
   treasure: 'treasures',
@@ -157,6 +163,7 @@ export function flattenParams(p: ParamsBody): Params {
       warn_min: p.fire.warn_min.value,
       safe_tiles: p.fire.safe_tiles.value,
       burn_pct_per_d: p.fire.burn_pct_per_d.value,
+      ...(p.fire.touch_full_ms ? { touch_full_ms: p.fire.touch_full_ms.value } : {}),
       ...(p.fire.flicker ? { flicker: Object.fromEntries(Object.entries(p.fire.flicker).map(([k, v]) => [k, v.value])) as unknown as Flicker } : {}),
     },
     hazard: {
@@ -757,6 +764,21 @@ function checkReferences(b: Bundle, origin: Record<string, string>, issues: Issu
   for (const [id, res] of Object.entries(b.resources)) {
     item(id, 'node.output', res.output);
     sprite(id, 'node.sprite', res.sprite);
+    res.sprite_more?.forEach((d, i) => {
+      const where = `node.sprite_more.${i}`;
+      sprite(id, where, d);
+      if (d === res.sprite || res.sprite_more!.indexOf(d) < i) return err(id, where, `"${d}" is already a drawing of this node: name each picture once, "sprite" is the first of them`);
+      // a picture is known by its node (nodedrawing.ts): one that is also a stage, another node's look, a camp part or a mended thing would answer for two
+      const other = [
+        ...Object.values(b.resources).map((o) => ({ id: o.id, looks: [o.sprite_empty, ...(o.growth ?? []), ...(o.sprite === res.sprite ? [] : drawingsOf(o))] })),
+        ...Object.values(b.camps).map((c) => ({ id: c.id, looks: [c.sprite] })),
+        ...Object.values(b.restores).map((r) => ({ id: r.id, looks: [r.before, r.after] })),
+      ].find((o) => o.looks.includes(d));
+      if (other) return err(id, where, `"${d}" is already the look of "${other.id}": a further drawing belongs to one node, and is no stump or young stage`);
+      // a node is turned by its first drawing's rule, so a picture lit another way would stand with its light on the wrong side
+      const [own, first] = [d, res.sprite].map((ref) => litSide(ref.split('/').pop()!));
+      if (own !== undefined && first !== undefined && own !== first) err(id, where, `"${d}" is lit another way than "${res.sprite}" (game/src/plantlook.ts): a further drawing takes its light from the same side as the first`);
+    });
     if (res.sprite_empty) sprite(id, 'node.sprite_empty', res.sprite_empty);
     res.growth?.forEach((g, i) => sprite(id, `node.growth.${i}`, g));
     if (res.growth && !res.sprite_empty) err(id, 'node.growth', 'growth stages come after "sprite_empty": name the stump or the bare ground first');
@@ -785,11 +807,20 @@ function checkReferences(b: Bundle, origin: Record<string, string>, issues: Issu
     sr.rows.forEach((row, i) => item(id, `search.rows.${i}.item`, row.item));
     const dup = sr.rows.find((row, i) => sr.rows.findIndex((o) => o.item === row.item) !== i);
     if (dup) err(id, 'search.rows', `"${dup.item}" is in the table twice: one row per item`);
-    const prop = b.map.props.find((p) => p.id === sr.place.prop);
-    if (!prop) err(id, 'search.place.prop', `no prop "${sr.place.prop}" on the map: give a map prop that id`);
-    else if (prop.hazard || prop.fire || prop.sign || prop.note !== undefined) err(id, 'search.place.prop', `"${sr.place.prop}" already does something else (hazard, fire, sign or note): search a plain prop`);
-    const other = Object.values(b.searchables).find((o) => o.id < id && o.place.prop === sr.place.prop);
-    if (other) err(id, 'search.place.prop', `"${sr.place.prop}" is already searched through ${other.id}`);
+    const { prop: propId, home: homeId } = sr.place;
+    if ((propId === undefined) === (homeId === undefined)) {
+      err(id, 'search.place', 'a searchable hangs on a map prop ("prop") or on a character\'s home ("home"), one of them');
+    } else if (propId !== undefined) {
+      const prop = b.map.props.find((p) => p.id === propId);
+      if (!prop) err(id, 'search.place.prop', `no prop "${propId}" on the map: give a map prop that id`);
+      else if (prop.hazard || prop.fire || prop.sign || prop.note !== undefined) err(id, 'search.place.prop', `"${propId}" already does something else (hazard, fire, sign or note): search a plain prop`);
+      const other = Object.values(b.searchables).find((o) => o.id < id && o.place.prop === propId);
+      if (other) err(id, 'search.place.prop', `"${propId}" is already searched through ${other.id}`);
+    } else {
+      if (!b.npcs[homeId!]?.home) err(id, 'search.place.home', `"${homeId}" is not a character with a home: give the id of an npc whose file has "home"`);
+      const other = Object.values(b.searchables).find((o) => o.id < id && o.place.home === homeId);
+      if (other) err(id, 'search.place.home', `the home of "${homeId}" already holds ${other.id}: one searchable to a home`);
+    }
   }
   for (const [id, c] of Object.entries(b.recipes)) {
     c.inputs.forEach((s, i) => item(id, `recipe.inputs.${i}.item`, s.item));
@@ -820,6 +851,20 @@ function checkReferences(b: Bundle, origin: Record<string, string>, issues: Issu
     sprite(id, 'npc.sprite', n.sprite);
     place(id, 'npc', n.place.slot);
     if (n.shop && !b.shops[n.shop]) err(id, 'npc.shop', `no shop "${n.shop}"`);
+    if (n.home) {
+      if (n.home.when) when(id, 'npc.home.when', n.home.when);
+      // the line fits one box (G14)
+      if (n.home.note !== undefined && [...n.home.note].length > HOME_NOTE_MAX) err(id, 'npc.home.note', `the note is ${[...n.home.note].length} characters: at most ${HOME_NOTE_MAX} (one box, G14)`);
+      const [hx, hy] = n.home.door;
+      if (hx >= b.map.width || hy + 1 >= b.map.height) err(id, 'npc.home.door', `the door (${hx}, ${hy}) and the step below it must lie on the map`);
+      if (n.shop && b.shops[n.shop]?.interior) err(id, 'npc.home', 'a character with a shop to walk into has the shop for a room; a home is a second room: not built');
+      // one door, one room: no two doors on a tile (a shop keeper's place is their door, a home's door is its own tile)
+      for (const [other, o] of Object.entries(b.npcs)) {
+        if (other === id) continue;
+        const at = o.home ? o.home.door : o.shop && b.shops[o.shop]?.interior ? npcTile(b, other) : undefined;
+        if (at && at[0] === hx && at[1] === hy) err(id, 'npc.home.door', `the tile (${hx}, ${hy}) is already the door of "${other}"`);
+      }
+    }
     (n.remarks ?? []).forEach((r, i) => when(id, `npc.remarks.${i}.when`, r.when));
     (n.topics ?? []).forEach((t, i) => {
       if (t.when) when(id, `npc.topics.${i}.when`, t.when);
@@ -980,7 +1025,21 @@ function checkMap(b: Bundle, origin: Record<string, string>, issues: Issue[]): v
     if (p.id !== undefined) {
       if (propIds.has(p.id)) err(`map.props.${i}.id`, `prop id "${p.id}" is used twice`);
       propIds.add(p.id);
+      if ((m.retired_fires ?? []).some((r) => r.id === p.id)) err(`map.props.${i}.id`, `"${p.id}" is a retired fire: a replay of an old log feeds it where it stood, so a prop never takes its id again`);
     }
+  });
+  const retiredSeen = new Set<string>();
+  (m.retired_fires ?? []).forEach((r, i) => {
+    if (retiredSeen.has(r.id)) err(`map.retired_fires.${i}.id`, `retired fire id "${r.id}" is listed twice`);
+    retiredSeen.add(r.id);
+    if (r.x >= m.width || r.y >= m.height) err(`map.retired_fires.${i}`, 'lies past the edge of the map');
+  });
+  const movedSeen = new Set<string>();
+  (m.moved_nodes ?? []).forEach((r, i) => {
+    const key = `${r.id} ${r.x},${r.y}`;
+    if (movedSeen.has(key)) err(`map.moved_nodes.${i}`, `the old tile ${r.x},${r.y} of "${r.id}" is listed twice`);
+    movedSeen.add(key);
+    if (r.x >= m.width || r.y >= m.height) err(`map.moved_nodes.${i}`, 'lies past the edge of the map');
   });
   const seen = new Set<string>();
   m.slots.forEach((s, i) => {

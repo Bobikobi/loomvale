@@ -319,6 +319,10 @@ describe('the valley doors', () => {
     const rooms = out.filter((d) => d.room);
     expect(rooms.map((d) => d.house)).toEqual(['c5cffaa0109c']);
     expect(rooms[0]!.tile).toEqual([18, 1]);
+    // with Maru's house door (13, 1) listed beside Pell's, his drawn door answers to it too, and the other two houses stay shut
+    const both = closedDoors(file.openings, (i) => objects[i]?.id, objects, [16, 16], [[18, 1], [13, 1]]).filter((d) => d.room);
+    expect(both.map((d) => d.house).sort()).toEqual(['6d8881128304', 'c5cffaa0109c']);
+    expect(both.find((d) => d.house === '6d8881128304')!.tile).toEqual([13, 1]);
     // a room with no door drawn within a tile marks none
     expect(closedDoors(file.openings, (i) => objects[i]?.id, objects, [16, 16], [[3, 20]]).some((d) => d.room)).toBe(false);
   });

@@ -12,7 +12,7 @@ import { anchorId } from './wild/den';
 import { relocationOf } from './relocate';
 import { inRect, placeName } from './world';
 import { scaleLayout } from './grid';
-import { KERNEL_VERSION, SMALL_CELLS_KERNEL, fitWorn, groundKey, kernelBefore, mapFrame, migrateStoneState, type HuntStock, type State } from './state';
+import { FLAME_TOUCH_KERNEL, KERNEL_VERSION, SMALL_CELLS_KERNEL, fitWorn, groundKey, kernelBefore, mapFrame, migrateStoneState, type HuntStock, type State } from './state';
 import { startRecipes } from './step';
 
 /**
@@ -23,6 +23,7 @@ import { startRecipes } from './step';
 export function adaptState(bundle: Bundle, saved: State): State | undefined {
   const state = structuredClone(saved);
   const p = state.player;
+  if (kernelBefore(state.kernel, FLAME_TOUCH_KERNEL)) { delete p.fireTouchRemainder; delete p.fireTouchTold; } // A save from before the flame rule starts contact afresh.
   // kernel 0.53.0: the bag's cells were halved. A save from before holds its layout in the old cells: each thing keeps its top left corner, doubled,
   // and a footprint of today fits inside its old one doubled, so every thing keeps its place. The version stamped below makes it happen once.
   if (p.layout && kernelBefore(state.kernel, SMALL_CELLS_KERNEL)) p.layout = scaleLayout(p.layout, 2);

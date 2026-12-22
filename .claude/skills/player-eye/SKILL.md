@@ -35,7 +35,7 @@ One picture (a sheet is one picture: lay a clip's frames left to right, in time 
 what each thing is meant to be: liftable by hand, carried in arms, a quarry rock, food, a door, a weapon, a tree
 you cannot walk through. Where size matters, a figure at game scale stands beside the object in the same picture:
 a game still, a clip sheet (the figure is in it), or `python3 tools/player-eye/compose.py props/rock_small out.png`,
-which sets a kit sprite beside the standing human at its declared scale (needs Pillow). An object with no figure
+which sets a kit sprite beside a reference human at its declared scale (needs Pillow): a standing sheet (`chars/..idle..`) beside a standing adult facing the same way, anything else beside the action figure (`--ref standing|action` forces one). An object with no figure
 beside it cannot answer a question about size: say `unsure` and ask for the figure.
 
 ## The questions
@@ -94,6 +94,7 @@ DECISIONS.md (2026-12-07, the whole screen).
   counts. That is `pnpm check`; never fail a picture on a pixel count.
 - "Is it fun?" You never judge it: models are weak judges of engagement (arXiv 2603.18480). You say what a player would
   not understand or would not believe, not whether it is enjoyable.
+  People answer that one: `docs/team/HUMAN_PLAYTEST.md`.
 - Hard breaks that a game can check by itself: walking through an object, draw order, a figure standing where the map
   forbids. Those belong to game-state checks (the map's walkable cells, the engine's order), not to the eye. You may
   still say "I would frown at this" when you see one, but a clean verdict from you proves none of them absent: a picture
@@ -116,6 +117,22 @@ DECISIONS.md (2026-12-07, the whole screen).
    prints the exact request. Look at the picture yourself as the player described above, answer the four questions
    in the prompt's own JSON shape, and write the verdict line. The skill works the same by eye.
 3. One call per picture. Do not loop a call until it says pass. A fail is fixed in the picture or sent up, then judged again.
+
+## Before the verdict: what was there to judge
+
+List each input as FOUND (with its path) or ABSENT, before judging:
+
+- the picture itself, opened and looked at (a clip: all its frames, in time order)
+- what each thing in it is meant to be
+- a figure at game scale beside an object whose size matters
+
+With no picture, or no word on what the thing is meant to be, the verdict is the line below, never a pass.
+A picture you have that cannot answer one question (no figure, a part cut off) stays `unsure` on that
+question, as above. CI warns on the line; the picture waits until the input is there and the eye has run.
+
+```text
+Player eye: NOT ASSESSED: <what is missing>
+```
 
 ## Verdict, the line the pull request carries
 
