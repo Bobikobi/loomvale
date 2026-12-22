@@ -1148,6 +1148,13 @@ describe('a night in a bed over /action (public #1521, PR 3a)', () => {
     return { ...valley, npcs: { ...valley.npcs, 'core/elder': { ...elder, home: { ...elder.home!, bed: true } } } };
   }
 
+  /** the same house with its bed taken away: the content now gives Maru's house one, so a refusal needs this one */
+  function houseWithoutBed(): Bundle {
+    const elder = valley.npcs['core/elder']!;
+    const { bed: _bed, ...home } = elder.home!;
+    return { ...valley, npcs: { ...valley.npcs, 'core/elder': { ...elder, home } } };
+  }
+
   /** a player on the step of Maru's door at 21:00 with the key, whose clock is as late as the wall clock says */
   function atTheDoor(world: Bundle): State {
     const door = world.npcs['core/elder']!.home!.door;
@@ -1194,7 +1201,7 @@ describe('a night in a bed over /action (public #1521, PR 3a)', () => {
   });
 
   test('without a bed in the house the same request is refused and the record is left as it was', async () => {
-    const world = valley;
+    const world = houseWithoutBed();
     const state = atTheDoor(world);
     const { base, store } = await api(state, 1_000_000, world);
     const before = serialize(store.record.state);

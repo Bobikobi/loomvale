@@ -608,7 +608,10 @@ export class RoomScene extends Phaser.Scene {
     else if (piece?.act.kind === 'note') app.ui.note(piece.act.text, piece.act.by);
     else if (piece?.act.kind === 'stairs') this.stairs(true);
     else if (piece?.act.kind === 'sleep') void app.ui.sleep(piece.act.place);
-    else if (this.atDoor()) (this.cellar ? this.stairs(false) : this.leave());
+    else if (this.atDoor()) {
+      if (this.cellar) this.stairs(false);
+      else this.leave();
+    }
   }
 
   /** Down to the cellar or back up: the same scene again, the other room, through a short fade (the descent's own clip is drawn later). */
