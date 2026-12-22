@@ -199,4 +199,13 @@ describe('rings on a painted land\'s water', () => {
       expect(spec.glow.across * spec.size! * spec.grow!).toBeLessThanOrEqual(64);
     }
   });
+
+  test('a ring is born no brighter than 0.6 of its ink and only fades from there', () => {
+    for (const spec of Object.values(WATER_RINGS)) {
+      const a: readonly number[] = spec.alpha;
+      expect(a[0]).toBeLessThanOrEqual(0.6);
+      expect(a.every((v, i) => i === 0 || v <= a[i - 1]!)).toBe(true);
+      expect(a.at(-1)).toBe(0);
+    }
+  });
 });

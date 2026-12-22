@@ -80,10 +80,11 @@ const drops = (style: BurstStyle): AirSpec => ({
 /**
  * A ring on the water: one soft line, twice as wide as high as the camera sees a flat ring, opening and fading where it was born. Two spreads: a thing
  * that breaks the water (a catch, a sunk stone, a float) and a fish that only touches it, slower. With motion off the ring keeps its size and fades.
+ * It is brightest as it is born and well short of the paper's white even then: brighter, the first small oval reads as a drawn outline.
  */
 const RING: AirSpec = {
   key: 'fx-air-ring', glow: { across: 44, core: 0.3, ink: [PAPER, WATER_PALE], add: false, ring: SQUASH }, life: [900, 900], vx: [0, 0], vy: [0, 0], lift: [0, 0],
-  alpha: [0.85, 0.6, 0.3, 0], lit: false, size: 0.2, grow: 5, dusk: { tint: WATER, alpha: 0.6 },
+  alpha: [0.6, 0.5, 0.28, 0], lit: false, size: 0.2, grow: 5, dusk: { tint: WATER, alpha: 0.6 },
 };
 export const WATER_RINGS = {
   splash: RING,
