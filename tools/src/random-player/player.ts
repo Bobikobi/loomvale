@@ -356,7 +356,7 @@ function toward(bundle: Bundle, s: State, random: () => number): Want | undefine
   const cell = (t: readonly [number, number]): Rect => ({ x: t[0], y: t[1], w: 1, h: 1 });
   const instances = Object.entries(bundle.instances).sort(([a], [b]) => a.localeCompare(b));
   const held = Object.keys(p.bag).sort();
-  switch (int(22)) {
+  switch (int(23)) {
     case 0:
     case 1:
     case 2:
@@ -409,6 +409,10 @@ function toward(bundle: Bundle, s: State, random: () => number): Want | undefine
       const q = pick(open);
       const at = q && npcTile(bundle, q.giver!);
       return q && at ? { by: cell(at), a: (t) => (p.quests[q.id] === 'active' ? { t: 'turnin', quest: q.id, at: t } : { t: 'accept', quest: q.id, at: t }) } : undefined;
+    }
+    case 22: {
+      const home = pick(Object.entries(bundle.npcs).filter(([, n]) => n.home?.bed).sort(([a], [b]) => a.localeCompare(b)));
+      return home ? { by: cell(home[1].home!.door), a: (at) => ({ t: 'sleep', place: home[0], at }) } : undefined;
     }
     case 16: {
       const slot = pick(bundle.map.slots);

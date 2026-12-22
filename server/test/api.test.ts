@@ -33,6 +33,7 @@ const WHOLE: { [K in Exclude<Action['t'], 'start' | 'take' | 'set_snare' | 'chec
   gather: { t: 'gather', node: 'a', grade: 0, at },
   dig: { t: 'dig', spot: 'a', grade: 0, at },
   search: { t: 'search', spot: 'a', at },
+  sleep: { t: 'sleep', place: 'a', at },
   craft: { t: 'craft', recipe: 'a', at },
   eat: { t: 'eat', item: 'a' },
   feed: { t: 'feed', fire: 'a', item: 'a', at },
