@@ -931,6 +931,26 @@
         },
         "scale": 2.61
       },
+      "props/berries_fallen": {
+        "file": "props/berries_fallen.png",
+        "w": 16,
+        "h": 16,
+        "density": 4,
+        "ramps": [
+          "red"
+        ],
+        "scale": 0.16
+      },
+      "props/berries_fallen_b": {
+        "file": "props/berries_fallen_b.png",
+        "w": 16,
+        "h": 16,
+        "density": 4,
+        "ramps": [
+          "red"
+        ],
+        "scale": 0.15
+      },
       "props/mushroom_patch": {
         "file": "props/mushroom_patch.png",
         "w": 16,
