@@ -32,6 +32,7 @@ Also:
 - **A visual layer names its row.** A pull request that adds or changes a visual layer, or a per-frame system, names its B6 row and shows that row's cost before and after.
 - **Background budgets are slices of 16.7 ms.** A background-work budget (a `*_BUDGET_MS` constant) is a slice of a 16.7 ms frame, never of a 33 ms one.
 - **The speed lane owns the sum.** Each new pass, filter or canvas texture is listed in its pull request, and the speed lane reviews the total.
+- **A new system declares its budget row before it lands.** Clothes, hunting, skills, moves and animations are all still to come, and each adds work to a frame that already carries the valley. The pull request names the row it spends (B6.1 to B6.8, or a new one it asks for), the ms it expects there, and the counters it will move (draws, binds, uploads, bytes allocated a frame). The counter gate (`pnpm counter:gate`, nightly on the laptop's GPU) then checks the counters against the baseline, and `pnpm speed:lines` checks the sum against two bars: the 60 line (main and GPU p90 under 16.7 ms, red when missed) and the 120 line (both under 8.3 ms, a warning until met), on every scene including `future-load`, the measuring scene that already carries a crowd of dressed people, wild creatures, the skill and fire effects and rain. A system whose row is missing is not read as free: the scene is where it is priced.
 
 ## 3. Proof
 

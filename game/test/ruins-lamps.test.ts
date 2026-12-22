@@ -36,7 +36,14 @@ const maps = {
   alpha: Uint8Array.from(glow, (_, i) => picture.data[i * 4 + 3]!), aw: art.w, ah: art.h,
   colours: coloursOf(picture.data, glow.length), glow,
 };
-const view = { x: 150, y: 80, width: 250, height: 180, right: 400, bottom: 260 };
+// The pool and lamp placement read only the camera view's dimensions and edges.
+function fixedView(): Phaser.Geom.Rectangle {
+  const bounds: Pick<Phaser.Geom.Rectangle, 'x' | 'y' | 'width' | 'height' | 'right' | 'bottom'> = {
+    x: 150, y: 80, width: 250, height: 180, right: 400, bottom: 260,
+  };
+  return bounds as Phaser.Geom.Rectangle;
+}
+const view = fixedView();
 const minute = 1350;
 
 function renderRig() {

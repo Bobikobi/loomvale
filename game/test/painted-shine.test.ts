@@ -1,3 +1,6 @@
+import { readFileSync } from 'node:fs';
+import { dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { describe, expect, test } from 'vitest';
 import emittersFile from '../painted/valley-v1.emitters.json';
 import openingsFile from '../painted/valley-v1.openings.json';
@@ -7,7 +10,7 @@ import { parsePieces } from '../src/painted-pieces';
 import { parseOpenings, shinePanes } from '../src/painted-openings';
 import { PLACED, PLACED_HOUSES } from './valley-lamps';
 import { OVERCAST, sunStrength } from '../src/painted-sun';
-import { STAND_CAP, ironEdge, STAND_ALPHA, STAND_TOP, standShape, sunAcross, underStand, BAND_ADD, FLECK, HEADROOM_TOP, SWEEP, bandShape, bandTexels, fleckAt, leafSpots, sweepAt, phaseOf, peakOffset, viewStep, aheadStep, lampGlintGain, streakShape, FIGURE_WIDTH, WATERLINE_FLOOR, wetGains, PEAK_ADD, afternoonLift, PEAK_LSTAR, classGain, faceGain, glassShape, glintAlpha, glintColour, glintLift, metalShape, piecesOf, shapeOf, sideOf, wetShape, type ShineData, type ShineObject } from '../src/painted-shine-core';
+import { STAND_CAP, stoneOf, ironEdge, STAND_ALPHA, STAND_TOP, standShape, sunAcross, underStand, BAND_ADD, FLECK, HEADROOM_TOP, SWEEP, bandShape, bandTexels, fleckAt, leafSpots, sweepAt, phaseOf, peakOffset, viewStep, aheadStep, lampGlintGain, streakShape, FIGURE_WIDTH, WATERLINE_FLOOR, wetGains, PEAK_ADD, afternoonLift, PEAK_LSTAR, classGain, faceGain, glassShape, glintAlpha, glintColour, glintLift, metalShape, piecesOf, shapeOf, sideOf, wetShape, type ShineData, type ShineObject } from '../src/painted-shine-core';
 import { poolAt } from '../src/light';
 
 const NOON = { elev: 0.88, sun: [0.9, 0.85, 0.75] };
@@ -167,8 +170,8 @@ describe('what shines on the valley: the four classes only', () => {
     const p = piecesOf(objects, d);
     expect(p.filter((q) => q.cls === 'glass').map((q) => q.obj).sort()).toEqual([0, 1]);
     expect(p.filter((q) => q.cls === 'metal').map((q) => q.obj)).toEqual([1]);
-    expect(p.filter((q) => q.cls === 'wet').map((q) => q.obj).sort()).toEqual([2, 3, 7]);
-    for (const q of p) expect([4, 5, 6]).not.toContain(q.obj);
+    expect(p.filter((q) => q.cls === 'wet').map((q) => q.obj).sort()).toEqual([2, 3]);
+    for (const q of p) expect([4, 5, 6, 7]).not.toContain(q.obj);
     // the window's rectangle is in its house's own frame, inside it
     const win = p.find((q) => q.obj === 0)!;
     expect(win.rect).toEqual({ x: 6, y: 10, w: 12, h: 11 });
@@ -178,6 +181,43 @@ describe('what shines on the valley: the four classes only', () => {
       expect(q.rect.x + q.rect.w).toBeLessThanOrEqual(ob.w);
       expect(q.rect.y + q.rect.h).toBeLessThanOrEqual(ob.h);
     }
+  });
+});
+
+describe('a well is wet at its stone, not at its wood (public #1660)', () => {
+  // the picked colours of the two wells of the valley: roof boards, a post, the bucket, grass; and their stone in the light and in the shade
+  const WOOD = [[196, 121, 58], [150, 88, 47], [214, 138, 60], [120, 112, 26]];
+  const STONE = [[222, 190, 166], [150, 126, 116], [92, 76, 84]];
+  const texels = (rows: number[][]): number[] => rows.flatMap(([r, g, b]) => [r!, g!, b!, 255]);
+  test('its wood and the grass at its foot are taken out, its stone stays, and the picture it was given is not changed', () => {
+    const given = texels([...WOOD, ...STONE]);
+    const got = stoneOf(given, 7, 1);
+    expect([...WOOD, ...STONE].map((_, i) => got[i * 4 + 3])).toEqual([0, 0, 0, 0, 255, 255, 255]);
+    expect(given.every((v, i) => i % 4 !== 3 || v === 255)).toBe(true);
+  });
+  test('a roof over a ring takes no gloss and no lit rim; the ring under it does', () => {
+    const [w, h] = [6, 20];
+    const px = stoneOf(Array.from({ length: h }, (_, y) => Array.from({ length: w }, () => [...(y < 10 ? WOOD[0]! : STONE[1]!), 255])).flat(2), w, h);
+    const lit = (m: ArrayLike<number>, y0: number, y1: number): number => Array.from(m).filter((v, i) => v && i >= y0 * w && i < y1 * w).length;
+    const t = bandTexels('wet', px, w, h);
+    for (const m of [t, wetShape(px, w, h, -1), standShape('wet', w, h, t, 0.5, px)]) expect([lit(m, 0, 10), lit(m, 10, h) > 0]).toEqual([0, true]);
+  });
+  test('a grey board of the roof with wood between it and the ring is no stone', () => {
+    const rows = [STONE[0]!, STONE[0]!, WOOD[1]!, STONE[1]!, STONE[1]!, STONE[2]!];
+    expect(Array.from(stoneOf(texels(rows), 1, 6)).filter((_, i) => i % 4 === 3)).toEqual([0, 0, 0, 255, 255, 255]);
+  });
+  test('no piece of the valley of wood or leaves is wet stone: river rocks and the wells only', () => {
+    const scene = JSON.parse(readFileSync(join(dirname(fileURLToPath(import.meta.url)), '..', 'public', 'painted', 'valley-v1', 'scene.json'), 'utf8')) as { objects: ShineObject[] };
+    const wet = piecesOf(scene.objects, undefined);
+    expect(wet.length).toBeGreaterThan(10);
+    for (const q of wet) {
+      const ob = scene.objects[q.obj]!;
+      expect(ob.kind === 'well' ? q.stone : ob.kind === 'rock' && ob.river && !q.stone, `piece ${ob.i}, ${ob.kind}`).toBe(true);
+    }
+  });
+  test('only a well is read that way: a river rock is wet all over', () => {
+    const p = piecesOf([{ i: 0, kind: 'well', x0: 0, y0: 0, w: 9, h: 9, river: false }, { i: 1, kind: 'rock', x0: 20, y0: 0, w: 9, h: 9, river: true }], undefined);
+    expect(p.map((q) => q.stone)).toEqual([true, undefined]);
   });
 });
 
