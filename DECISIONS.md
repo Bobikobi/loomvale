@@ -7492,8 +7492,9 @@ The cottage room draws a writing desk and a wall map only where the character's 
 - **Why:** PixelLab's own guide says view changes are not what the model was trained for. The trial aimed at 50 degrees; the camera is at 35 now and body B is the base (DECISIONS 2026-11-28).
 - **Retry when:** PixelLab ships a camera angle setting. Its 55 drafts are in the index. Model: claude-sonnet-5-5. Link: #677.
 
-## 2026-12-22 ⏸ Four old pull requests are closed unmerged, each kept as a tag
+## 2026-12-22 ⏸ Five old pull requests are closed unmerged, each kept as a tag
 - **Grass tufts (#510):** replaced by threads (2026-12-14). `attempt/2026-12-grass-tufts`.
 - **Three shared ramps and the promote pipeline (#675, #676):** judged at 50 degrees, before the valley was painted. `attempt/2026-12-shared-ramps`, `attempt/2026-12-promote-pipeline`.
 - **Her ten-pose slow side walk (#1337):** a thin trailing leg and little arm swing. `attempt/2026-12-side-walk-ten-poses`.
-- **Retry when:** #664 is built (reduce again at 35 degrees, in the painted valley's colours), or #1418 wants a slow side walk. Model: claude-opus-5-6. Link: #664, #1418, #1309.
+- **The hare and the crow as rigged bodies (#433):** the valley has drawn ones (2026-12-15) and 3D is paused. The three bodies and six sheets are in the drafts store, label `hare-crow-bodies`; the code is `attempt/2026-10-hare-crow-bodies`.
+- **Retry when:** #664 is built (reduce again at 35 degrees, in the painted valley's colours), #1418 wants a slow side walk, or 3D reopens. Model: claude-opus-5-6. Link: #664, #1418, #1309, #613.
