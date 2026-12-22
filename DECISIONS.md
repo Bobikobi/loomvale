@@ -7497,6 +7497,12 @@ The 1 MB of B17 was about the first download, so this keeps it.
 - **Result:** twin pairs on the 17 standing oaks with 1 to 5 drawings: 54, 23, 12, 6, 3; the plain hash leaves 54, 36, 13, 16, 12.
 - **Family:** what knows a piece by name asks `familyOf` first, so a further drawing takes the first one's recolour, size, seat, facing and 3D model.
 - **Retry when:** five oaks still leave a twin in view. Model: Claude. Link: this pull request.
+## 2026-12-22 ✅ The valley's kit stones and the picked berry bush take the painting's colours, and their ink is lifted to the painted edge (public #1660)
+- **Seen:** the owner's two meadow boulders with a heavy dark line; the berry bush with a dark ring.
+- **Cause:** the two boulders are loose large stones (`items/stone`, drawn by scenes/stones.ts); the 20 loose stones and 8 kit props (rock_mossy, rock_stones, rubble) were never recoloured: rim L* 10. A carry clip keeps its own stone. The recolour alone leaves ink too dark: stones 21-23, bush 17.
+- **Measure:** darkest L* within 2 px of the edge, on the uncut painting: 8 land boulders median 31 (25-39), 20 bushes 24 above and 21 below.
+- **Done:** `Kind.inkFloor` lifts the ranks under the middle: stone 0.10 (rim 28-30), bush 0.17 (24-25). #1619's 0.35 put the bush at 32 and flattened its lobes. The statue stays grey. `tools/test/painted-bark-ink.test.ts` holds both and names each stone left out.
+- **Retry when:** the ramps are harvested again. Model: claude-opus-5-6. Replaces #1619.
 ## 2026-12-22 ✅ A lane's heavy work runs on GitHub's machines, started by a pushed branch that carries the job as data (track #1661)
 
 **Chosen:** `pnpm remote` pushes `run/<slot>/<job>`: one commit without history holding the workflow, the runner and `job.json`; the machine checks out the lane's commit beside it. The job sees exactly the lane's commit, and an old branch needs none of these files.

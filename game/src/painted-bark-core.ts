@@ -2,7 +2,7 @@
  * The kit's bark and leaf on a painted land, pure (no Phaser, no browser). The owner's pick of 06.12 22:12 (S2b, "Take 2"): the kit's oaks, logs, dead tree and berry bush stand in the
  * painting's own colours. Each pixel of a kit piece is ranked by its own lightness (blended with its neighbours') among the pixels of its class, and drawn in the plate's colour at the
  * same rank (`painted-bark.json`: the plate's own leaf and wood ramps, harvested by docs/art/reuse/painted-bark/ramps.py). Alpha is never touched, so the piece's silhouette, and the
- * shadow it casts, stay what they were. The statue keeps its own grey (the manager's ruling of 06.12 22:09); the standing stone took the plate's own stone colours from the owner's note of 19.12 (public #1553), ranked the same way from the `stone` ramp (the colours of the plate's boulders); no kit piece is changed on a land with no ramps.
+ * shadow it casts, stay what they were. The statue keeps its own grey (the manager's ruling of 06.12 22:09); the standing stone took the plate's own stone colours from the owner's note of 19.12 (public #1553), ranked the same way from the `stone` ramp (the colours of the plate's boulders); the boulders, the stone heap and the rubble followed on 22.12 (public #1660); no kit piece is changed on a land with no ramps.
  *
  * The owner's notes on that pick (06.12 22:12 and 22:4x): "an oak trunk has a colour slightly different from other trees; it needs variety, not full uniformity, and no extreme gaps" and "it is
  * part of the geography that tree kinds have their own tones: not realism, a difference between the kinds". So a place names its tree kinds (`painted-bark.json`, `kinds`: each one's bark
@@ -42,6 +42,12 @@ export interface Kind {
   spread: number;
   /** the plate's own kind this one stands beside and is drawn to match (a kit oak among the painting's oaks): the one kind it need not sit apart from */
   plate?: string;
+  /**
+   * The share of the leaf or stone ramp (0 to 1) below which no pixel of this kind is drawn; absent is 0, the ramp whole; more than `INK_KNEE` is read as `INK_KNEE`. The kit's ink line and its
+   * creases are a piece's darkest pixels, so the ranking sends them to the ramp's first steps and the piece keeps a near-black ring the painting's own bushes and boulders do not have. Only the
+   * ranks under the knee are lifted, in their order; the body above it is as the ranking gave it (public #1553, #1660).
+   */
+  inkFloor?: number;
 }
 /** A place's bark data: its ramps, its tree kinds, which kit piece is which kind, and the trunks the painting itself shows (a record, measured by ramps.py: L*, hue, chroma of each plate kind's trunk). */
 export interface BarkSet {
@@ -51,6 +57,16 @@ export interface BarkSet {
   plate?: Record<string, { L: number; hue: number; C: number }>;
 }
 export type BarkClass = 'leaf' | 'wood' | 'stone';
+/** The rank (share of the class, 0 to 1) under which a kind's `inkFloor` lifts its pixels, and the largest floor a kind may ask for. */
+export const INK_KNEE = 0.5;
+/** The lowest rank `recolour` gives (it keeps off the ramp's two ends). */
+const RANK_MIN = 0.03;
+
+/** A rank with the ink lifted: the lowest starts at the floor and the rest rise to meet the ranking at the knee; from the knee up nothing moves. */
+export function liftInk(q: number, floor: number): number {
+  const f = Math.min(INK_KNEE, Math.max(0, floor));
+  return f <= RANK_MIN || q >= INK_KNEE ? q : f + ((q - RANK_MIN) / (INK_KNEE - RANK_MIN)) * (INK_KNEE - f);
+}
 
 const lin = (c: number): number => (c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4);
 const delin = (c: number): number => (c <= 0.0031308 ? c * 12.92 : 1.055 * c ** (1 / 2.4) - 0.055);
@@ -94,6 +110,8 @@ type Pick = (cls: ReturnType<typeof classOf>, L: number, y: number) => BarkClass
 
 /** Which pixels of a kit piece are leaf and which are wood (the plate's reading); the kind's signature (`Kind`) says where in the ramps they land. */
 const oakPick: Pick = (k, L, y) => (k === 'leaf' ? 'leaf' : k === 'wood' || (L < 14 && y > 0.68) ? 'wood' : 'leaf');
+/** the stone only: its moss and grass tufts (leaf green) keep their own colours (manager 20.12) */
+const stonePick: Pick = (k) => (k === 'leaf' || k === 'red' ? null : 'stone');
 export const BARK_PLANS: Readonly<Record<string, Pick>> = {
   tree_oak: oakPick,
   young_tree: oakPick,
@@ -102,9 +120,18 @@ export const BARK_PLANS: Readonly<Record<string, Pick>> = {
   log_fallen: () => 'wood',
   dead_tree: () => 'wood',
   bush_berry: (k) => (k === 'red' ? null : 'leaf'),
-  // the grey of the stone only: its moss and grass tufts (leaf green) keep their own colours (manager 20.12)
-  standing_stone: (k) => (k === 'leaf' || k === 'red' ? null : 'stone'),
+  // the berry bush once it is picked: the same bush, so it does not turn back to the kit's colours until it bears again
+  bush_empty: (k) => (k === 'red' ? null : 'leaf'),
+  standing_stone: stonePick,
+  rock_mossy: stonePick,
+  rock_stones: stonePick,
+  rubble: stonePick,
+  // the loose stones on the ground, a large one and a small one: item pictures that lie in the land as its boulders do
+  stone: stonePick,
+  stone_small: stonePick,
 };
+/** The plans that are item pictures: every other plan is a prop, and an item of a prop's name keeps its own colours. */
+export const ITEM_PLANS: ReadonlySet<string> = new Set(['stone', 'stone_small']);
 
 /** A place's bark data from the file's own form. */
 export function readBarkSet(raw: RawBarkSet): BarkSet {
@@ -114,7 +141,7 @@ export function readBarkSet(raw: RawBarkSet): BarkSet {
 /** The plan's name for a texture key ("core/base-kit:props/tree_oak" -> "tree_oak"), or undefined for a piece that keeps its own colours. */
 export function barkNameOf(key: string): string | undefined {
   const name = key.slice(key.lastIndexOf('/') + 1);
-  return Object.prototype.hasOwnProperty.call(BARK_PLANS, name) && key.includes('props/') ? name : undefined;
+  return Object.prototype.hasOwnProperty.call(BARK_PLANS, name) && key.includes(ITEM_PLANS.has(name) ? 'items/' : 'props/') ? name : undefined;
 }
 
 /** The kind a kit piece is in a place, with its signature; undefined where the place names none (the piece keeps its own colours). */
@@ -206,7 +233,8 @@ export function recolour(data: Uint8ClampedArray, w: number, h: number, piece: s
     while (i < g.length) {
       let j = i;
       while (j < g.length && g[j]![0] - g[i]![0] < 0.01) j++;
-      let q = 0.03 + (0.94 * (i + j)) / 2 / g.length;
+      let q = RANK_MIN + (0.94 * (i + j)) / 2 / g.length;
+      if (k !== 'wood') q = liftInk(q, kind.inkFloor ?? 0);
       if (k === 'leaf') q *= 0.88;
       else if (k === 'wood') q *= kind.scale;
       const m = ramp[Math.min(ramp.length - 1, Math.floor(q * ramp.length))]!;
