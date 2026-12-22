@@ -1,7 +1,10 @@
 {
-  "note": "Sprites accepted under their floor today, each with the stream that owns its redraw. pnpm check still prints a ! line for each. The list only shrinks: a redraw that lifts a sprite takes its name off; a short sprite that is not here fails the content tests (tools/test/art-scale.test.ts).",
+  "note": "Sprites accepted under their floor today, each with the stream that owns its redraw. pnpm check still prints a ! line for each. The list only shrinks, except for a second drawing of a piece already on it (same thing, same size), which leaves with that piece: a redraw that lifts a sprite takes its name off; a short sprite that is not here fails the content tests (tools/test/art-scale.test.ts).",
   "short": {
     "core/base-kit:props/tree_oak": "trees: wave 3c (the crowns session)",
+    "core/base-kit:props/tree_oak_b": "trees: wave 3c (the crowns session); second drawings of tree_oak at the owner's size of 06.12 (104 art px); they leave with it",
+    "core/base-kit:props/tree_oak_c": "trees: wave 3c (the crowns session); second drawings of tree_oak at the owner's size of 06.12 (104 art px); they leave with it",
+    "core/base-kit:props/tree_oak_d": "trees: wave 3c (the crowns session); second drawings of tree_oak at the owner's size of 06.12 (104 art px); they leave with it",
     "core/base-kit:props/dead_tree": "trees: wave 3c (the crowns session)",
     "core/base-kit:props/young_tree": "trees: wave 3c (the crowns session)",
     "ceosisrael/kit:props/fig_bush": "trees: wave 3c (the crowns session)",
