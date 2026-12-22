@@ -193,18 +193,22 @@ async function desktop(page: Page, url: string): Promise<void> {
   await open(page, `${url}&full`);
   await until(page, `!document.querySelector('.loading')`, 'the valley to be built', 60_000);
   await page.eval(`(() => { const set = Storage.prototype.setItem; Storage.prototype.setItem = function (k, v) { if (k.includes('save')) throw new Error('quota'); return set.call(this, k, v); }; })()`);
+  // every toast as it goes up: the word stands about 3 s from the waking, and a slow machine can come to look after that
+  await page.eval(`(() => {
+    window.__said = [];
+    new MutationObserver((all) => { for (const m of all) for (const el of m.addedNodes) window.__said.push(el.textContent); }).observe(document.querySelector('.toasts'), { childList: true });
+  })()`);
+  const told = `window.__said.filter((t) => t.includes('could not save the game')).length`;
   await cards(page);
   await wakeOnce(page);
-  console.log(`start: ${await readBeside(page)} clicks beside the waking box read it to its end`);
-  // the waking lines may hold the words back until they are read
-  for (let i = 0; i < 12 && await page.eval<boolean>(`!!document.querySelector('#ui > .layer') && !document.querySelector('.toasts').textContent.includes('could not save')`); i++) {
-    await page.press('Enter');
-    await page.waitFor('true', 'a frame');
-  }
-  await until(page, `document.querySelector('.toasts')?.textContent.includes('could not save the game')`, 'the word that the game is not saved');
-  const said = await page.eval<number>(`(window.__game.session.save(), window.__game.session.save(), document.querySelector('.toasts').textContent.split('could not save the game').length - 1)`);
-  if (said !== 1) throw new Error(`the word that the game is not saved stands ${said} times`);
+  await until(page, told, 'the word that the game is not saved');
   await page.screenshot(join(OUT, 'start-unsaved.png'));
+  console.log(`start: ${await readBeside(page)} clicks beside the waking box read it to its end`);
+  await page.eval(`(window.__game.session.save(), window.__game.session.save())`);
+  // a second word would wait for a place among the toasts: it goes ahead of a calm one, which takes half a second to fade
+  await new Promise<void>((ok) => setTimeout(ok, 1500));
+  const said = await page.eval<number>(told);
+  if (said !== 1) throw new Error(`the word that the game is not saved was said ${said} times`);
   console.log('start: a browser that keeps no save says so once');
 }
 
