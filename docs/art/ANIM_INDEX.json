@@ -441,7 +441,7 @@
      "view": "side",
      "state": "in game",
      "asked": true,
-     "frames": 13,
+     "frames": 17,
      "file": "content/kit/core/chars/human_left.png",
      "takes": 58,
      "groups": [
@@ -3554,7 +3554,7 @@
      "view": "side",
      "state": "in game",
      "asked": true,
-     "frames": 12,
+     "frames": 16,
      "file": "content/kit/core/chars/human_jog_left.png",
      "takes": 7,
      "groups": [

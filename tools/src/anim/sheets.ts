@@ -187,7 +187,7 @@ const SOLE_ROWS = 3;
 
 /**
  * The planted feet of a side walk sheet that is drawn and not rendered, read off the picture: a pose whose lowest row is the
- * cycle's lowest has a foot on the ground, at the middle of its last `SOLE_ROWS` rows; poses in a row are one plant. In sheet px,
+ * lowest of its half of the cycle (one half a foot) has a foot on the ground, at the middle of its last `SOLE_ROWS` rows; poses in a row are one plant. In sheet px,
  * the measure of the kit's own `travel_mpx` (the build carries both down to the painted size, kit/cast-scale.ts). The front and back views are not read:
  * a drawn sole holds one row there while the ground passes, so there is no sweep to measure.
  */
@@ -201,15 +201,17 @@ export function drawnFeet(path: string, w: number, travel: number): NonNullable<
     while (y > 0 && !across.some((x) => solid(f, x, y))) y -= 1;
     return y;
   });
-  const ground = Math.max(...lows);
+  // the camera looks down: the far foot stands on a higher row than the near one, so each half of the cycle has its own ground
+  const half = Math.ceil(poses / 2);
+  const ground = lows.map((_, f) => Math.max(...(f < half ? lows.slice(0, half) : lows.slice(half))));
   const r3 = (n: number) => Math.round(n * 1000) / 1000;
   const plants: { foot: string; poses: number[]; ys: number[]; icpt: number }[] = [];
   for (let f = 0; f < poses; f += 1) {
-    if (lows[f] !== ground) continue;
-    const cols = across.filter((x) => [...Array(SOLE_ROWS).keys()].some((k) => solid(f, x, ground - k)));
+    if (lows[f] !== ground[f]) continue;
+    const cols = across.filter((x) => [...Array(SOLE_ROWS).keys()].some((k) => solid(f, x, ground[f]! - k)));
     const at = (cols[0]! + cols.at(-1)!) / 2;
     const run = plants.at(-1);
-    if (run && run.poses.at(-1) === f - 1) {
+    if (run && run.poses.at(-1) === f - 1 && f !== half) {
       run.poses.push(f);
       run.ys.push(at);
     } else plants.push({ foot: plants.length === 0 ? 'first' : 'second', poses: [f], ys: [at], icpt: 0 });

@@ -3824,7 +3824,7 @@
       "kind": "figure clip",
       "where": "-",
       "state": "drawn clip",
-      "frames": 12,
+      "frames": 16,
       "note": "core/base-kit:chars/human_jog_left",
       "source": "content/core/races/human.json",
       "sheet": "content/kit/core/chars/human_jog_left.png"
@@ -4244,7 +4244,7 @@
       "kind": "figure clip",
       "where": "-",
       "state": "drawn clip",
-      "frames": 13,
+      "frames": 17,
       "note": "core/base-kit:chars/human_left",
       "source": "content/core/races/human.json",
       "sheet": "content/kit/core/chars/human_left.png"

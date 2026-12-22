@@ -3,37 +3,41 @@
  "sheets": {
   "human": {
    "left": {
-    "poses": 12,
-    "travel": 9.5,
-    "slope": 9.5,
+    "poses": 16,
+    "travel": 7.854,
+    "slope": 7.854,
     "plants": [
      {
       "foot": "first",
       "poses": [
        0,
        1,
-       2
+       2,
+       3
       ],
       "ys": [
-       53.5,
-       64,
-       72.5
+       54.5,
+       61.5,
+       69.5,
+       78.5
       ],
-      "icpt": 53.833
+      "icpt": 54.219
      },
      {
       "foot": "second",
       "poses": [
-       6,
-       7,
-       8
+       8,
+       9,
+       10,
+       11
       ],
       "ys": [
-       53,
-       64,
-       72.5
+       58,
+       66.5,
+       73.5,
+       82.5
       ],
-      "icpt": 53.667
+      "icpt": 58.344
      }
     ]
    }
@@ -472,14 +476,14 @@
   "human_jog_front": {
    "poses": 4,
    "of": 12,
-   "travel": 7.09,
-   "slide": 21.3
+   "travel": 7.236,
+   "slide": 21.7
   },
   "human_jog_back": {
    "poses": 5,
    "of": 16,
-   "travel": 5.317,
-   "slide": 21.3
+   "travel": 5.427,
+   "slide": 21.7
   },
   "elf_jog_front": {
    "poses": 2,
