@@ -9,7 +9,7 @@ const one = { name: 'noon', at: [18, 3], hour: '13:00' };
 
 describe('the list of scenes', () => {
   it('fills in a clear, still day', () => {
-    expect(readStills([one])).toEqual([{ ...one, sky: 'clear', cloud: 0, light: 'none', fire: undefined, camp: [], hold: [], moving: false }]);
+    expect(readStills([one])).toEqual([{ ...one, sky: 'clear', cloud: 0, light: 'none', fire: undefined, hearths: [], camp: [], hold: [], moving: false }]);
   });
   it.each([
     ['no list', {}, /array/],
@@ -22,6 +22,7 @@ describe('the list of scenes', () => {
     ['a sky the game has not', [{ ...one, sky: 'snow' }], /sky/],
     ['a misspelt field', [{ ...one, lihgt: 'torch' }], /lihgt/],
     ['a camp piece with no owner', [{ ...one, camp: ['campfire'] }], /camp/],
+    ['a fire of the map with no owner', [{ ...one, hearths: ['town-fire'] }], /hearths/],
     ['a lever with a query in it', [{ ...one, hold: ['a&b'] }], /levers/],
   ])('refuses %s', (_, list, why) => {
     expect(() => readStills(list)).toThrow(why);

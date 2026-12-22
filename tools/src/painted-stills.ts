@@ -4,7 +4,7 @@
  *   pnpm stills --dist DIR [--beside DIR] --scenes FILE.json --out DIR [--size 1920x1080 | --phone]
  *
  * The list is an array of scenes (`Still`): a name, the tile she stands on and the hour, and whatever differs from a clear, still day: the sky, the clouds,
- * her light, a fire, the camp's built pieces, `hold=` levers, and `moving` to leave the wind, the water, the air and the fog running. Example: tools/stills/scenes/proof.json.
+ * her light, a fire of hers, the map's fires that burn, the camp's built pieces, `hold=` levers, and `moving` to leave the wind, the water, the air and the fog running. Example: tools/stills/scenes/proof.json.
  * With --beside the same scenes are taken from a second build in the same browser, and the report says how many pixels differ: two pictures are compared only
  * when one machine drew both, because a software renderer and a GPU do not draw the same pixels.
  *
@@ -142,6 +142,8 @@ async function take(page: Page, s: Still): Promise<{ png: Buffer; facts: Facts }
   const before = page.errors.length;
   const strange = await page.eval<string | null>(`${JSON.stringify(s.camp)}.find((id) => !window.__game.bundle.camps[id]) ?? null`);
   if (strange) throw new Error(`${s.name}: the camp has no piece called ${strange}`);
+  const cold = await page.eval<string | null>(`${JSON.stringify(s.hearths)}.find((id) => !window.__game.world.fires.has(id)) ?? null`);
+  if (cold) throw new Error(`${s.name}: the map has no fire called ${cold}`);
   // dark on open ground makes the game light her lantern and say so; in a scene of a lantern never lit it is not asked
   await page.eval(`(() => { const ui = window.__game.ui; ${s.light === 'never-lit' ? 'ui.warnAtNight = () => {};' : 'delete ui.warnAtNight;'} return 1; })()`);
   // one write: dark on open ground with no fire yet would light her lantern by itself (ui.ts warnAtNight)
@@ -151,6 +153,9 @@ async function take(page: Page, s: Still): Promise<{ png: Buffer; facts: Facts }
     s.state.player.own = null;
     s.state.player.camp = ${JSON.stringify(s.camp)};
     ${stillSceneWrite({ minute: minuteOf(s.hour), ...(s.fire ? { fire: { at: s.fire, lit: true } } : {}) })};
+    window.__fires ??= { ...s.state.player.fires };
+    s.state.player.fires = { ...window.__fires };
+    for (const id of ${JSON.stringify(s.hearths)}) s.state.player.fires[id] = { lit: s.tick - 1000, until: s.tick + 10 * g.bundle.params.day_length_ms };
     w.refresh();
     return 1; })()`);
   // Workaround for a bug of the game (22.12.2026): world.ts makes the painted land's pools of light (`this.pool`, for lamps, windows and fires too) only in lightLantern(),

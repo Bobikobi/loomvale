@@ -13,6 +13,8 @@ export interface Still {
   light: 'none' | 'never-lit' | 'lantern' | 'torch';
   /** her own fire on this tile, burning */
   fire?: [number, number];
+  /** the map's own fires that burn, by the prop's id (a town's fire, an elder's hearth); the others stay as a new game has them */
+  hearths: string[];
   /** the camp's pieces that stand, by id; none when left out */
   camp: string[];
   hold: string[];
@@ -23,7 +25,7 @@ export interface Still {
 export const STILL_HOLDS: readonly string[] = ['wind', 'water', 'air', 'fog'];
 const SKIES = ['clear', 'rain', 'fog'];
 const LIGHTS = ['none', 'never-lit', 'lantern', 'torch'];
-const KEYS = ['name', 'at', 'hour', 'sky', 'cloud', 'light', 'fire', 'camp', 'hold', 'moving'];
+const KEYS = ['name', 'at', 'hour', 'sky', 'cloud', 'light', 'fire', 'hearths', 'camp', 'hold', 'moving'];
 export const MAX_STILLS = 60;
 
 /** The scenes of a list, with what was left out filled in; throws with the reason when a scene cannot be read. */
@@ -49,14 +51,17 @@ export function readStills(list: unknown, known?: ReadonlySet<string>): Still[] 
     const light = s.light ?? 'none';
     if (!LIGHTS.includes(light as string)) throw bad(`\`light\` is ${LIGHTS.join(', ')}`);
     if (s.fire !== undefined && !tile(s.fire)) throw bad('`fire` is a tile, [x, y]');
+    const ids = (v: unknown): v is string[] => Array.isArray(v) && v.every((c) => typeof c === 'string' && /^[a-z0-9-]+\/[a-z0-9-]+$/.test(c));
+    const hearths = s.hearths ?? [];
+    if (!ids(hearths)) throw bad('`hearths` is a list of the map\'s fires, like "core/town-fire"');
     const camp = s.camp ?? [];
-    if (!Array.isArray(camp) || camp.some((c) => typeof c !== 'string' || !/^[a-z0-9-]+\/[a-z0-9-]+$/.test(c))) throw bad('`camp` is a list of camp pieces, like "core/campfire"');
+    if (!ids(camp)) throw bad('`camp` is a list of camp pieces, like "core/campfire"');
     const hold = s.hold ?? [];
     if (!Array.isArray(hold) || hold.some((h) => typeof h !== 'string' || !/^[a-z0-9]+$/.test(h))) throw bad('`hold` is a list of levers');
     const unknown = known && (hold as string[]).find((h) => !known.has(h));
     if (unknown) throw bad(`no such hold= lever: ${unknown}`);
     if (s.moving !== undefined && typeof s.moving !== 'boolean') throw bad('`moving` is true or false');
-    return { name: s.name, at: s.at, hour: s.hour, sky, cloud, light, fire: s.fire, camp, hold, moving: s.moving ?? false } as Still;
+    return { name: s.name, at: s.at, hour: s.hour, sky, cloud, light, fire: s.fire, hearths, camp, hold, moving: s.moving ?? false } as Still;
   });
 }
 
