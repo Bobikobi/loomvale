@@ -34,10 +34,10 @@ export function isNormalFile(file: string): boolean {
 }
 
 /**
- * The pieces of `props/` that lie flat on the ground or are no object at all, and so carry no normal map: a leaf canopy seen from above, a rug, a mat, a crossing's
+ * The pieces of `props/` that lie flat on the ground or are no object at all, and so carry no normal map: a leaf canopy seen from above, a rug, a mat, a paw's print, a crossing's
  * marker, the fog, the map's hazard markers. Every other prop stands (a tree, a rock, a bush, a plant, a house, a wall, a fence, a lamp, a sign, the camp fire's ring).
  */
-export const FLAT_PROPS = /^props\/(canopy_\d+|crossing_mark|door_mat|runner|fog|hazard_\w+)$/;
+export const FLAT_PROPS = /^props\/(canopy_\d+|crossing_mark|door_mat|runner|paw_print|fog|hazard_\w+)$/;
 
 /** The old bridge's pieces (tools/src/art/bridge.ts): the one kind of ground tile the maps cover. */
 export const BRIDGE_PIECES = /^tiles\/bridge(_broken)?(_north|_south)?$/;

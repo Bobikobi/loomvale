@@ -108,7 +108,9 @@ describe('the wolf by day', () => {
     expect(Math.abs(a.y - b2.y)).toBeCloseTo(2 * TRACK.aside);
     expect(b2.x - a.x).toBeCloseTo(1 / TRACK.perTile);
     expect(trackOf(rules.find((r) => !r.round)!)).toEqual([]);
-    // the picture world.ts lays there is in the shipped kit
-    expect(loadBundle().sprites['core/base-kit:props/paw_print']).toBeDefined();
+    // the picture world.ts lays there is in the shipped kit, and carries no normal map: with one, the night's pool would light each turned print as a standing body
+    const print = loadBundle().sprites['core/base-kit:props/paw_print'];
+    expect(print).toBeDefined();
+    expect(print!.normal).toBeUndefined();
   });
 });
