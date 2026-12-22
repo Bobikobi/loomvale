@@ -15,6 +15,7 @@ interface Case {
 /** What happened, in order, once the context went and came back on a page; the list goes on filling. */
 async function told({ hidden = false, game, whenWritten = (go) => go(), age = 60_000 }: Case): Promise<string[]> {
   const seen: string[] = [];
+  const start = Date.now();
   const canvas = new EventTarget();
   const session = game && {
     unsaved: game.unsaved ?? false,
@@ -24,7 +25,7 @@ async function told({ hidden = false, game, whenWritten = (go) => go(), age = 60
     },
     ...(game.walk && { flushMoves: game.walk }),
   };
-  reloadOnContextBack(canvas, { hidden }, () => session, whenWritten, () => seen.push('reload'), () => age);
+  reloadOnContextBack(canvas, { hidden }, () => session, whenWritten, () => seen.push('reload'), () => { seen.push('cover'); return () => seen.push('uncover'); }, () => age + Date.now() - start);
   canvas.dispatchEvent(new Event('webglcontextlost'));
   expect(seen).toEqual([]);
   canvas.dispatchEvent(new Event('webglcontextrestored'));
@@ -79,6 +80,41 @@ test('the walk owed to the server goes first, and a server that does not answer 
   expect(await told({ game: { walk: () => Promise.reject(new Error('gone')) } })).toEqual(['save', 'reload']);
 });
 
-test('a page just loaded is not loaded again, so graphics that keep going cannot turn it in circles', async () => {
-  expect(await told({ game: {}, age: 5_000 })).toEqual([]);
+test('a page just loaded is covered until it is 30 s old, then saved and loaded again once', async () => {
+  const seen = await told({ game: {}, age: 5_000 });
+  expect(seen).toEqual(['cover']);
+  await vi.advanceTimersByTimeAsync(24_900);
+  expect(seen).toEqual(['cover']);
+  await vi.advanceTimersByTimeAsync(200);
+  expect(seen).toEqual(['cover', 'save', 'reload']);
+});
+
+test('graphics that go again while the page waits do not load it twice', async () => {
+  const canvas = new EventTarget();
+  const seen: string[] = [];
+  const start = Date.now();
+  reloadOnContextBack(canvas, { hidden: false }, () => undefined, (go) => go(), () => seen.push('reload'), () => { seen.push('cover'); return () => undefined; }, () => Date.now() - start);
+  for (let i = 0; i < 3; i++) {
+    canvas.dispatchEvent(new Event('webglcontextrestored'));
+    await vi.advanceTimersByTimeAsync(5_000);
+  }
+  await vi.advanceTimersByTimeAsync(60_000);
+  expect(seen).toEqual(['cover', 'reload']);
+});
+
+test('a young page whose game cannot be saved gets its view and its clock back', async () => {
+  const seen = await told({ game: { full: true }, age: 5_000 });
+  await vi.advanceTimersByTimeAsync(26_000);
+  expect(seen).toEqual(['cover', 'save', 'uncover']);
+});
+
+test('the cover waits for the words being typed, and the page still goes at 30 s', async () => {
+  let go = (): void => undefined;
+  const seen = await told({ game: {}, age: 5_000, whenWritten: (then) => { go = then; } });
+  await vi.advanceTimersByTimeAsync(10_000);
+  expect(seen).toEqual([]);
+  go();
+  expect(seen).toEqual(['cover']);
+  await vi.advanceTimersByTimeAsync(15_100);
+  expect(seen).toEqual(['cover', 'save', 'reload']);
 });
