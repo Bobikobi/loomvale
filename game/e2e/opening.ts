@@ -32,7 +32,7 @@ const DIST = join(GAME_DIR, 'dist');
 const OUT = resolve(process.argv[2] ?? join(GAME_DIR, '..', '.scratch', 'e2e'));
 /** In a shop's room (scenes/room.ts): the tile of the counter the keeper stands behind, and the door in the bottom row. */
 const COUNTER: readonly [number, number] = [3, 4];
-const DOOR_TILE: readonly [number, number] = [3, 8];
+const DOOR_TILE: readonly [number, number] = [2, 8];
 
 const TYPES: Record<string, string> = {
   '.html': 'text/html; charset=utf-8',
