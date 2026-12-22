@@ -60,7 +60,7 @@ describe('step-slip: a planted foot against the step', () => {
   });
 
   test('a picture held three frames is printed and holds no bar: the screen makes it, not the drawing', () => {
-    expect(slipLine(take({ held: 3 }))).toMatchObject({ pass: true, value: { slid_art_px: { worst: expect.closeTo(0, 1) }, of_it_held: { median: expect.closeTo(1 / 12, 2) }, of_it_slid: { worst: expect.closeTo(0, 2) } } });
+    expect(slipLine(take({ held: 3, frames: 400 }))).toMatchObject({ pass: true, value: { slid_art_px: { worst: expect.closeTo(0, 1) }, of_it_held: { median: expect.closeTo(1 / 12, 2) }, of_it_slid: { worst: expect.closeTo(0, 2) } } });
   });
 
   test.each([[1, true], [3, false]] as const)('one foot of the cycle drawn %d art px off its place passes: %s, though the median foot is still', (off, pass) => {
