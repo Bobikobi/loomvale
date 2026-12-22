@@ -26,7 +26,8 @@ export const STILL_CELL = 1;
 export type StillNumbers = {
   streak: { along: number; across: number; speed: number; dark: number; light: number; darkMul: number; lightAdd: number; fromShore: readonly [number, number] };
   depth: { drop: number; from: number; to: number; deep: number; lift: number; liftTo: number; turn: number; bands: number; pull: { to: number; k: number; max: number }; glare: { from: number; k: number; max: number } };
-  foam: { lo: number; hi: number; period: number; wave: number; cut: number; add: number };
+  /** `clear`: the plate's blue over its red (0 to 1) from which the foam shows at all, and from which it is whole: on murky shallows it stood as white crumbs in the middle of the sand's own colour */
+  foam: { lo: number; hi: number; period: number; wave: number; cut: number; add: number; clear: readonly [number, number] };
   wet: { width: number; mul: number; thing: number; thingMul: number };
   /** the light's dashes: cell length along the gust, share of cells lit, length range, drift in art px a second, strength, life period in seconds */
   dash: { cell: number; prob: number; minLen: number; maxLen: number; speed: number; add: number; period: number };
@@ -59,14 +60,14 @@ export const STILL: StillNumbers = {
      * One shift for the whole body, so the depth ramp's shore-to-deep step (bar D1) does not move. */
     glare: { from: 42, k: 0.3, max: 3 } },
   /** the foam: width (breathing between lo and hi), the period of the breath, coverage noise cut, strength of the light it adds */
-  foam: { lo: 0.9, hi: 2.1, period: 3.2, wave: 0.011, cut: 0.64, add: 0.4 },
+  foam: { lo: 0.9, hi: 2.1, period: 3.2, wave: 0.011, cut: 0.64, add: 0.4, clear: [0.02, 0.18] as const },
   /** the wet band: its width behind the foam and round things, and what it leaves of the light */
   wet: { width: 2.2, mul: 0.93, thing: 2, thingMul: 0.93 },
   dash: { cell: 9, prob: 0.09, minLen: 2, maxLen: 6, speed: 1.2, add: 0.22, period: 6 },
   patch: { scale: 22, speed: 0.5, cut: 0.5, mul: 0.98, lift: 0.03, soft: 0.1 },
   grid: { x: 0, y: 0 },
   edge: [0.5, 2],
-  night: { k: 0.35, from: 0.3, to: 0.6 },
+  night: { k: 0.22, from: 0.3, to: 0.6 },
   /** encoded brightness 0.126 is L* 12; the margin is for the light the estimate leaves out (normal map, a cast shadow) */
   floor: 0.19,
   maxStep: 11,
@@ -334,13 +335,15 @@ ${DARK}
   vec3 glint = vec3(mean3) + (uSun - vec3(mean3)) * mix(0.25, 0.9, uMarks);
   // a dash is lighter than the water it lies on by about the same share on dark water as on bright: what it adds follows the painting's brightness here (on the dark bone-moor water the flat add read as snow)
   float keep = clamp(0.15 + 1.4 * texture2D(uBase, uvA).r * toneY * (uLight.x + uLight.y + uLight.z) / 3.0, 0.0, 1.0);
+  vec3 pf0 = texture2D(uPlate, uvCell).rgb;
+  foam *= smoothstep(${S.foam.clear[0].toFixed(2)}, ${S.foam.clear[1].toFixed(2)}, pf0.b - pf0.r);
   vec3 add = uLight * (${S.streak.lightAdd.toFixed(3)} * lightS + (${S.dash.add.toFixed(3)} * hour * dash + ${S.patch.lift.toFixed(3)} * liftP) * keep + ${S.foam.add.toFixed(3)} * hour * foam) * dim;
   // the lane's dashes take the hour's sun colour by half (a dash on the sun's road is the sun's light)
   add += uLight * (uSun / max(mean3, 0.001) - 1.0) * 0.5 * ${S.dash.add.toFixed(3)} * dash * keep * dim * uLane;
   add += uLight * (uSun / max(mean3, 0.001) - 1.0) * 0.9 * ${S.dash.add.toFixed(3)} * dash * keep * dim * uMarks; // darkmarks: the dash is the sun's colour
-  if (rip > 0.0) add += texture2D(uPlate, uvCell).rgb * texture2D(uTone, utc).rgb * uLight * (pow(1.0 + rip / lcR, 3.0 / 2.2) - 1.0) * dim; // lighter ripples: the water's own colour, brighter by rip L*
+  if (rip > 0.0) add += pf0 * texture2D(uTone, utc).rgb * uLight * (pow(1.0 + rip / lcR, 3.0 / 2.2) - 1.0) * dim; // lighter ripples: the water's own colour, brighter by rip L*
   // order v11: the shallows are the lightest part of a body: the bank's own distance (not what stands in the water, round 16's ring) lifts the water's own colour by lift L* x the body's strength, fading out over the first liftTo art px
-  if (uRamp > 0.5) add += texture2D(uPlate, uvCell).rgb * texture2D(uTone, utc).rgb * uLight * (pow(1.0 + ${S.depth.lift.toFixed(2)} * (0.5 + texture2D(uBody, uvA).g) * (1.0 - smoothstep(1.0, ${S.depth.liftTo.toFixed(1)}, dS)) / lcR, 3.0 / 2.2) - 1.0) * dim * soft;
+  if (uRamp > 0.5) add += pf0 * texture2D(uTone, utc).rgb * uLight * (pow(1.0 + ${S.depth.lift.toFixed(2)} * (0.5 + texture2D(uBody, uvA).g) * (1.0 - smoothstep(1.0, ${S.depth.liftTo.toFixed(1)}, dS)) / lcR, 3.0 / 2.2) - 1.0) * dim * soft;
   // the cut's own dark outline (see OUTLINE_LIFT): a pixel of the painting darker than the outline's luma is lifted to the water round it, as the band leaves that water. The darks can only take light off, so the lift is an addend, lit as the ripples are
   {
     vec3 p0 = texture2D(uPlate, utc).rgb;

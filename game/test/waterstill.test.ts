@@ -144,6 +144,10 @@ describe('the outline at the waterline', () => {
     expect(STILL.night.k).toBeLessThan(0.5);
     expect(STILL.night.k).toBeGreaterThan(0);
     expect(STILL_FS).toContain('* hour * foam) * dim;');
+    // the murky shallows (blue about red in the plate) carry no foam, the clear ones all of it
+    expect(STILL.foam.clear[0]).toBeGreaterThan(0);
+    expect(STILL.foam.clear[1]).toBeLessThan((175 - 110) / 255);
+    expect(STILL_FS).toContain('pf0.b - pf0.r');
     expect(STILL_FS).toContain('* hour * dash');
   });
 
