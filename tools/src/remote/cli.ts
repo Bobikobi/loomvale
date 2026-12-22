@@ -261,7 +261,7 @@ async function send(ask: Extract<Ask, { do: 'send' }>, repo: string): Promise<Ru
 }
 
 /** Asks GitHub for the run, and for its jobs while it has not ended. */
-function look(repo: string, id: number): Run {
+function look(repo: string, id: number | string): Run {
   const run = api<Run>(`repos/${repo}/actions/runs/${id}`);
   return run.status === 'completed' || !isRemoteRun(run) ? run : asWorked(run, api<{ jobs: RunJob[] }>(`repos/${repo}/actions/runs/${id}/jobs`).jobs);
 }
