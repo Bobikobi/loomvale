@@ -3,7 +3,7 @@ import { describe, expect, test } from 'vitest';
 
 import { checkFeel, hitchesOf, type FeelLog } from '../src/clip-gate-feel';
 import { buildLog, LEG_MS, MAX_BLOCKED, MINUTE, parseArgs as parseFeelArgs, RECORDER, routeFault, ROUTE, SEED_QUERY, standFault, START_OFFSETS, type Capture } from '../src/feel-record';
-import { CROSS_STOPS, DEFAULT_SCENE, SCENE_NAMES, SCENES, SceneFault, crossFault, logName, parseScenes, placeTile, sceneOf, settleScene, startsAround, tileOfArt, underClouds, type Scene } from '../src/feel-scenes';
+import { CROSS_STOPS, DEFAULT_SCENE, SCENE_NAMES, SCENES, SceneFault, crossFault, FIRE_STAND, logName, parseScenes, placeTile, sceneOf, settleScene, startsAround, tileOfArt, underClouds, type Scene } from '../src/feel-scenes';
 import { hitchLine, parseArgs, type Hitch } from '../src/frame-gate';
 import { KNOWN_SCENES, recordOptionsOf } from '../src/measure-queue';
 
@@ -30,14 +30,14 @@ describe('the scene table', () => {
     expect(Math.max(...ROUTE.map((e) => e.at_ms))).toBeLessThan(s.leg_ms);
   });
 
-  test('eight scenes, each under its own name, and the queue knows exactly these', () => {
-    expect([...SCENE_NAMES]).toEqual(['town-noon', 'town-night', 'woods-torch-night', 'camp-night', 'meadow-wind', 'cross-valley', 'town-rain', 'future-load']);
+  test('nine scenes, each under its own name, and the queue knows exactly these', () => {
+    expect([...SCENE_NAMES]).toEqual(['town-noon', 'town-night', 'woods-torch-night', 'camp-night', 'camp-fire-night', 'meadow-wind', 'cross-valley', 'town-rain', 'future-load']);
     for (const n of SCENE_NAMES) expect(SCENES[n].name).toBe(n);
     expect([...KNOWN_SCENES]).toEqual([...SCENE_NAMES]);
   });
 
   test('the night scenes are at night (the town with its lamps, no lantern: she is safe there; the woods with her light lit), the torch scene holds a torch, the meadow wants the wind, the cross walk is a minute of planner legs', () => {
-    for (const n of ['town-night', 'woods-torch-night', 'camp-night'] as const) expect(SCENES[n].minute).toBe(1350);
+    for (const n of ['town-night', 'woods-torch-night', 'camp-night', 'camp-fire-night'] as const) expect(SCENES[n].minute).toBe(1350);
     expect(SCENES['town-night'].lantern).toBe(false);
     expect(SCENES['town-night'].expects.map((e) => e.what).join('|')).toMatch(/night.*lamps/);
     expect(SCENES['woods-torch-night'].lantern).toBe(true);
@@ -146,6 +146,32 @@ describe('a scene that did not take is a failed run, never another scene under i
     await settleScene(t.page, SCENES['town-night']);
     expect(t.calls.join('|')).not.toContain('lightLantern');
     expect(t.calls).toEqual(SCENES['town-night'].expects.map((e) => `wait town-night: ${e.what}`));
+  });
+
+  test('the camp fire night kindles first; refused where she stands, she steps west of the slot, kindles there and comes back; refused there too, the fault tells why', async () => {
+    const calls: string[] = [];
+    const page = (...answers: unknown[]) => ({
+      eval: async <T>(js: string): Promise<T> => {
+        compiles(js);
+        if (js.includes("t: 'kindle'")) {
+          calls.push('kindle');
+          return answers.shift() as T;
+        }
+        calls.push('eval');
+        return [14, 13] as T; // her place, read back as the home to return to
+      },
+      waitFor: async <T>(_js: string, what: string): Promise<T> => (calls.push(`wait ${what}`), true as T),
+    });
+    const put = async (x: number, y: number): Promise<void> => void calls.push(`put ${x},${y}`);
+    const waits = SCENES['camp-fire-night'].expects.map((e) => `wait camp-fire-night: ${e.what}`);
+    await settleScene(page(true), SCENES['camp-fire-night'], 10, put);
+    expect(calls).toEqual(['kindle', ...waits]);
+    calls.length = 0;
+    await settleScene(page('she stands on 14,13: A fire has no place here.', true), SCENES['camp-fire-night'], 10, put);
+    expect(calls).toEqual(['kindle', 'eval', `put ${FIRE_STAND.join(',')}`, 'kindle', 'put 14,13', ...waits]);
+    const err = await settleScene(page('she stands on 14,13: no place', 'she stands on 11,13: no place either'), SCENES['camp-fire-night'], 10, put).then(() => undefined, (e: unknown) => e);
+    expect(err).toBeInstanceOf(SceneFault);
+    expect((err as Error).message).toMatch(/refused a fire of her own.*she stands on 14,13: no place.*from 11,13: she stands on 11,13: no place either/);
   });
 
   test('the noon scene asks nothing of the page', async () => {
