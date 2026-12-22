@@ -108,7 +108,7 @@ import { buildingCard, creditCard, makerName, namedBuildings, nameShownAt, type 
 import { EDGE_PX } from '../pathedge';
 import { groundBlender, isOpenWater, type TileBlend } from '../groundblend';
 import { deepTile } from '../waterbody';
-import { mirroredAt, plantLook, TUFTS } from '../plantlook';
+import { appearPictures, mirroredAt, plantLook, TUFTS } from '../plantlook';
 import { figureDepth, propDepth } from '../prop-depth';
 import { canopyGroups, gustAt, hash, remapTone, swayOn, toneField, type Tone } from '../richground';
 import { DEFAULT_WIND, leanSignalAt, type Wind } from '../wind';
@@ -2261,9 +2261,11 @@ export class WorldScene extends Phaser.Scene {
       this.nodeAt.set(key(inst.x, inst.y), id);
     }
     // a node a reaction makes appear stands hidden on its own tile until the condition holds
+    const pictures = appearPictures(appearSlots(this.b).values(), (ref) => this.b.sprites[ref] !== undefined);
     for (const slot of appearSlots(this.b).values()) {
+      const picture = pictures.get(slot.id) ?? slot.def.sprite;
       const bottom = (slot.y + 1) * T;
-      const spr = kitSprite(this, slot.x * T + T / 2, bottom, slot.def.sprite).setOrigin(0.5, 1).setDepth(bottom).setFlipX(mirroredAt(baseName(slot.def.sprite), slot.x, slot.y)).setAlpha(0);
+      const spr = kitSprite(this, slot.x * T + T / 2, bottom, picture).setOrigin(0.5, 1).setDepth(bottom).setFlipX(mirroredAt(baseName(picture), slot.x, slot.y)).setAlpha(0);
       layOnGround(spr);
       this.nodes.set(slot.id, spr);
       this.appearing.add(slot.id);
