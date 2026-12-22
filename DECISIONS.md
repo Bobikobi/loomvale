@@ -7485,3 +7485,9 @@ The cottage room draws a writing desk and a wall map only where the character's 
 
 `home.bed` (optional boolean, left out: no bed) says a house has a bed the player may sleep in (the cellar Maru gives, DECISIONS 2026-12-21). Split from the sleep action's pull request because `schema/src/index.ts` is a shared file (AGENTS.md: its own small pull request first, the manager's ruling, as for `home.note`). Nothing reads the field yet and no content sets it; the kernel's `sleep` action and its tests land in the next pull request.
 **Retry when:** a home needs more than one bed or a bed that is not a cellar: then a list or a piece keyed by room, not more flags. Model: claude-sonnet-5-5. Link: this pull request.
+## 2026-12-22 ✅ Speed work states its ceiling and a new check names the case it fails on, both as notices
+
+Two lines of the pull request's body, asked by `tools/src/pr-rules.ts`. `Ceiling:` because seven speed mends (2,311 lines) were built and did not land, and one of them could save 0.25 ms at best by numbers already on record. `Fails on:` and `Passes on:` because checks have passed work that was then refused.
+**Measured:** on 700 pull requests (27.11 to 22.12) speed work is 40 of the 303 that change `game/src`; 17 add a file named like a check.
+**Limit:** a wrong number is not caught (`pnpm frame:gate` still judges the result), nor a check added to an older file.
+**Retry when:** two weeks of notices show who leaves the lines out: then a failure, or drop them. Model: Claude Opus 5.6. Link: this pull request.

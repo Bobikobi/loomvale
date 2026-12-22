@@ -16,6 +16,9 @@ Player eye: <verdict of the player-eye skill in one line (pass | fail - ... | un
 Privacy review: <verdict of the privacy-keeper skill in one line (pass | fail - ... | unsure - ...), or "no data flow changed">
 Code review: <low | medium | high | xhigh> #<this pull request's number> - <outcome of /code-review on it, or delete the line when no code file under game/src, kernel/src, server/src, web/src or tools/src changed>
 Security review: <outcome of /security-review in a line, or delete the line when the change leaves server/src, web/src/dev, web/src/pages/api, web/src/feedback, .github/workflows and deploy/ alone>
+Ceiling: <speed work only: <ms> <scene> from <feel:split variant, profile or DECISIONS entry>, what is saved when the part is removed whole; else delete the line>
+Fails on: <a new check under tools/ only: the refused frame, clip or build - its number; else delete both lines>
+Passes on: <the approved one - its number, from the same run>
 Tree: <school>/<node ids> | extends the tree: <path of the proposal> | none: <why nothing a player can grow in changes>
 <!-- Kernel: only a pull request that changes the kernel's State or Action types (kernel/src/state.ts, step.ts) and leaves KERNEL_VERSION as it was adds the line "Kernel: no bump: <why this change needs no new version>"; otherwise move KERNEL_VERSION by a minor step. -->
 

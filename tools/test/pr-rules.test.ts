@@ -5,7 +5,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { afterAll, describe, expect, it } from 'vitest';
-import { decide, labelled, parseNameStatus, reviewExempt, treeForm, CODE_PATHS, CODE_REVIEW_ENFORCED_FROM, PAINTED_PATHS, PLAYER_EYE_CLIPS, PRIVACY_PATHS, SECURITY_PATHS } from '../src/pr-rules';
+import { decide, labelled, parseNameStatus, reviewExempt, treeForm, CODE_PATHS, CODE_REVIEW_ENFORCED_FROM, NEW_GATE_PATHS, PAINTED_PATHS, PLAYER_EYE_CLIPS, PRIVACY_PATHS, SECURITY_PATHS } from '../src/pr-rules';
 
 const quest = { status: 'M', path: 'content/core/quests/first-fire.json' };
 const sprite = { status: 'A', path: 'content/kit/core/props/stool.png' };
@@ -621,5 +621,77 @@ describe('the status "e2e on a GPU" of a painted change', () => {
   it('knows the pictures and the draw code', () => {
     for (const path of ['game/painted/valley-v1.json', 'game/src/painted.ts', 'game/src/painted-light.json', 'game/src/pool-box.ts', 'game/src/waterstill.ts']) expect(PAINTED_PATHS.test(path), path).toBe(true);
     for (const path of ['game/test/painted-rest.test.ts', 'docs/art/PLACE_LOOK.md', 'game/src/scenes/world.ts']) expect(PAINTED_PATHS.test(path), path).toBe(false);
+  });
+});
+
+describe('the ceiling of speed work', () => {
+  const air = { status: 'M', path: 'game/src/painted-air.ts' };
+  const ceiling = (body: string, context = {}) =>
+    decide([air], `${body}\n${tree}\nCode review: high #7 - nothing found`, { prNumber: 7, branch: 'perf/lit-pairs', ...context }).warnings.filter((w) => w.includes('Ceiling'));
+
+  // three speed pull requests that were built, measured and dropped: their real titles and branches, and a body with no ceiling
+  it.each([
+    ['perf/lit-pairs', 'Speed: lit painted pieces from up to four sheet pairs share one draw', '#1599'],
+    ['perf/night-cast-cost', 'Night light: a shadow is cast for less work, and more of the made ones are kept', '#1520'],
+    ['perf/day-cells', 'Speed: a day shadow plane is drawn in the squares its runs reach (track #1204, S1)', '#1600'],
+    ['feat/valley-grass-frame', "The valley's grass asks the engine for no bounds (track #1310, frame cost)", '#1440'],
+  ])('asks %s "%s" (%s) for it, as a notice', (branch, title) => {
+    const verdict = decide([air], `An estimate, not a timed number: about 1.5 ms a frame.\n${tree}\nCode review: high #7 - nothing found`, { prNumber: 7, branch, title });
+    expect(verdict.problems).toEqual([]);
+    expect(verdict.warnings).toHaveLength(1);
+    expect(verdict.warnings[0]).toMatch(/what is saved when the part is removed whole/);
+  });
+  it.each([
+    'Ceiling: 2.4 ms camp-night from nowater',
+    'Ceiling: 1.1-3.1 ms town noon from groundflat, DECISIONS 2026-12-21',
+    'Ceiling: about 1 ms town-noon from a profile of 17.12',
+    'Ceiling: 0.1 ms meadow from nowind, opens the kept ground (3 ms)',
+    'Ceiling: n/a - adds two measuring levers, saves nothing itself',
+  ])('is quiet with "%s"', (line) => expect(ceiling(line)).toEqual([]));
+  it.each(['Ceiling: 1.5 ms', 'Ceiling: large, from the profile', 'Ceiling: 512 draws town noon from a replay', 'Ceiling: n/a', 'Ceiling: none', 'Ceiling: <ms> <scene> from <variant>'])('does not take "%s" for one', (line) => expect(ceiling(line)).toHaveLength(1));
+  it('says that a part worth under 0.3 ms waits, unless it opens a structural item', () => {
+    expect(ceiling('Ceiling: 0.25 ms town noon from 130 draws x 1.9 us')[0]).toMatch(/0\.25 ms.*under 0\.3 ms/);
+    expect(ceiling('Ceiling: 0.3 ms town noon from nowalls')).toEqual([]);
+  });
+  it('is not asked of other work, of a speed change outside the game, of a fork or without a branch and title', () => {
+    expect(ceiling('', { branch: 'feat/rain-feel', title: 'Rain: each drop its own size, speed and landing' })).toEqual([]);
+    expect(ceiling('', { branch: 'feat/walk-feel-mends', title: 'Walk feel mends 3-5: pose spacing, 4 px jog bounce, 33 ms pose hold' })).toEqual([]);
+    expect(decide([{ status: 'M', path: 'DECISIONS.md' }], tree, { branch: 'perf/kept-verdict' }).warnings).toEqual([]);
+    expect(ceiling('', { exempt: true })).toEqual([]);
+    expect(ceiling('', { branch: undefined })).toEqual([]);
+  });
+});
+
+describe('a new check names the case it fails on', () => {
+  const gate = { status: 'A', path: 'tools/src/side-reach-check.ts' };
+  const asked = (body: string, change = gate, context = {}) =>
+    decide([change], `${body}\n${tree}\nCode review: high #7 - nothing found`, { prNumber: 7, ...context }).warnings;
+  const fails = 'Fails on: the side jog of 20.12, no leg pushing off - 0.31 H behind her';
+  const passes = 'Passes on: the side jog the owner approved - 0.62 H behind her';
+
+  it('asks for both lines, as a notice', () => {
+    expect(asked('')).toHaveLength(1);
+    expect(asked('')[0]).toMatch(/"Fails on:.*"Passes on:/);
+    expect(asked(`${fails}\n${passes}`)).toEqual([]);
+  });
+  it('a gate with only a passing example is still asked for the case it fails on', () => {
+    expect(asked(passes)).toHaveLength(1);
+    expect(asked(passes)[0]).not.toContain('"Passes on:');
+    expect(asked(fails)[0]).toContain('"Passes on:');
+  });
+  it('a line without the measured number is no case', () => {
+    expect(asked(`Fails on: a bad jog\n${passes}`)).toHaveLength(1);
+    expect(asked(`Fails on: n/a\n${passes}`)).toHaveLength(1);
+  });
+  it('one reasoned "n/a" answers for a file that judges nothing', () => {
+    expect(asked('Fails on: n/a - the list of scenes the gate reads')).toEqual([]);
+  });
+  it('is not asked of a changed check, a fork, or another file', () => {
+    expect(asked('', { ...gate, status: 'M' })).toEqual([]);
+    expect(decide([gate], tree, { exempt: true }).warnings).toEqual([]);
+  });
+  it('knows a check by its file name', () => {
+    for (const path of ['tools/src/clip-gate.ts', 'tools/src/art/tags-check.ts', 'tools/src/cla/check.ts', 'tools/anim/creature/bars.py', 'tools/art/clothing/lookup/bars2.py', 'tools/src/clip-gate-feel.ts']) expect(NEW_GATE_PATHS.test(path), path).toBe(true);
+    for (const path of ['tools/test/clip-gate.test.ts', 'tools/anim/creature/test_bars.py', 'tools/src/navigate.ts', 'tools/src/checkout.ts', 'tools/src/gate-data.json', 'game/src/gate.ts', 'docs/gate.md']) expect(NEW_GATE_PATHS.test(path), path).toBe(false);
   });
 });
