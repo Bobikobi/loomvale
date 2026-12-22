@@ -42,6 +42,8 @@ export interface MomentSpot {
   y: number;
   /** the bits the ground under the spot throws (effects.ts `groundBits`), none on water */
   ground?: BurstTexture;
+  /** the foot line its bits sort by, when a body in front of the spot must not hide them; the spot's own when left out */
+  row?: number;
   /** the figure standing on the spot, for a `flash` */
   body?: Phaser.GameObjects.Sprite;
 }
@@ -56,6 +58,9 @@ export interface LayerDepths {
 /** How far out from the feet, in tiles, a moment throws what rises off the ground. */
 const FEET_SPREAD = 0.35;
 
+/** How far under a thrown bit's spot, in tiles, its ground row lies when the caller says none: the work's spots stand 0.6 down their tile, so it is just past the tile's foot, in front of the thing struck. */
+const BITS_DROP = 0.45;
+
 /** The ring's colour (the core palette's paper, as `splashAt` drew it). */
 const RING_RGB = 0xf5f4ef;
 
@@ -65,6 +70,11 @@ export class EffectLayer {
   private readonly flashes = new Set<Flash>();
   private readonly emitters = new Map<string, Phaser.GameObjects.Particles.ParticleEmitter>();
   private readonly depths: LayerDepths;
+  /**
+   * Set by a painted land (painted.ts): its own air throws every burst there, over the ground row the bits come down on, for the layer's
+   * emitters are 16 px air and stay cut. False when it could not, and nothing is thrown.
+   */
+  thrower?: (texture: BurstTexture, style: BurstStyle, x: number, y: number, ground: number, n: number) => boolean;
   /** every moment played, oldest first, with the parts it could lay (for a test and the e2e); cleared with the layer */
   readonly played: { id: MomentId; at: number; parts: Part['fx'][] }[] = [];
 
@@ -98,8 +108,8 @@ export class EffectLayer {
   }
 
   /** The effect an event started, laid by its own spot on its tile. */
-  playSpawn(spawn: Spawn, now: number, depth = this.depth): Phaser.GameObjects.Sprite | undefined {
-    const [lx, ly] = LAY[spawn.id];
+  playSpawn(spawn: Spawn, now: number, depth = this.depth, lay = LAY): Phaser.GameObjects.Sprite | undefined {
+    const [lx, ly] = lay[spawn.id];
     return this.play(spawn.id, (spawn.tile[0] + lx) * this.tile, (spawn.tile[1] + ly) * this.tile, now, depth);
   }
 
@@ -124,10 +134,13 @@ export class EffectLayer {
 
   /**
    * `n` bits of one of the scene's pixel textures thrown from a spot, by a flight (`BURST_FLIGHT`); a texture the scene did not make
-   * throws nothing. The sparks of a fan do not fall: they are light, not matter.
+   * throws nothing. The sparks of a fan do not fall: they are light, not matter. `ground` is the row the bits come down on and sort by where
+   * the land sorts them (`thrower`): unless said, the foot of the tile a blow's spot stands in. A moment's spot is its feet line already, so it
+   * says that line.
    */
-  burst(texture: BurstTexture, x: number, y: number, n: number, style: BurstStyle = 'fan', depth = this.depth): boolean {
+  burst(texture: BurstTexture, x: number, y: number, n: number, style: BurstStyle = 'fan', depth = this.depth, ground = y + BITS_DROP * this.tile): boolean {
     if (!this.scene.textures.exists(texture)) return false;
+    if (this.thrower) return this.thrower(texture, style, x, y, ground, n);
     const k = `${texture}|${style}|${depth}`;
     let emitter = this.emitters.get(k);
     if (!emitter) {
@@ -166,9 +179,9 @@ export class EffectLayer {
   }
 
   /** The soft light on a thing just made or a body that rose: it rises, holds and fades within `SUCCESS_LIGHT_MS`, then is gone. */
-  light(x: number, y: number, scale = 2): Phaser.GameObjects.Image | undefined {
-    if (!this.scene.textures.exists('fx-glow')) return undefined;
-    const img = this.scene.add.image(x, y, 'fx-glow').setBlendMode(Phaser.BlendModes.ADD).setDepth(this.depth).setAlpha(0).setScale(scale);
+  light(x: number, y: number, scale = 2, key = 'fx-glow'): Phaser.GameObjects.Image | undefined {
+    if (!this.scene.textures.exists(key)) return undefined;
+    const img = this.scene.add.image(x, y, key).setBlendMode(Phaser.BlendModes.ADD).setDepth(this.depth).setAlpha(0).setScale(scale);
     this.scene.tweens.chain({
       targets: img,
       tweens: [
@@ -211,12 +224,12 @@ export class EffectLayer {
    * A burst as a moment throws it. What rises off the ground (the `ground` flight) is thrown from both sides of the feet, a third of a tile
    * out, the larger half to the left: a body standing on the spot would hide it behind the legs (player eye on the clips, 27.11).
    */
-  private thrown(texture: BurstTexture, x: number, y: number, n: number, style: BurstStyle, depth: number): boolean {
-    if (style !== 'ground') return this.burst(texture, x, y, n, style, depth);
+  private thrown(texture: BurstTexture, x: number, y: number, n: number, style: BurstStyle, depth: number, ground: number): boolean {
+    if (style !== 'ground') return this.burst(texture, x, y, n, style, depth, ground);
     const out = FEET_SPREAD * this.tile;
     const left = Math.ceil(n / 2);
-    if (!this.burst(texture, x - out, y, left, style, depth)) return false;
-    if (n - left > 0) this.burst(texture, x + out, y, n - left, style, depth);
+    if (!this.burst(texture, x - out, y, left, style, depth, ground)) return false;
+    if (n - left > 0) this.burst(texture, x + out, y, n - left, style, depth, ground);
     return true;
   }
 
@@ -227,9 +240,9 @@ export class EffectLayer {
       // a burst and a ring are motion: with the motion group off only the light and the flash play
       if (!motion && (part.fx === 'burst' || part.fx === 'ground' || part.fx === 'ring')) continue;
       if (part.fx === 'burst') {
-        if (this.thrown(part.texture, spot.x, spot.y - part.up, part.n, part.style, this.depth)) laid.push('burst');
+        if (this.thrown(part.texture, spot.x, spot.y - part.up, part.n, part.style, this.depth, (spot.row ?? spot.y) + 0.5)) laid.push('burst');
       } else if (part.fx === 'ground') {
-        if (spot.ground && this.thrown(spot.ground, spot.x, spot.y, part.n, part.style, this.depth)) laid.push('ground');
+        if (spot.ground && this.thrown(spot.ground, spot.x, spot.y, part.n, part.style, this.depth, spot.y + 0.5)) laid.push('ground');
       } else if (part.fx === 'ring') {
         this.ring(spot.x, spot.y, now);
         laid.push('ring');

@@ -2,7 +2,7 @@ import { createHash, randomBytes } from 'node:crypto';
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import { SEED_BYTES, seedFromBytes, type Bundle, type Seed } from '@game/kernel';
 
-import { openingReason, takeOpening } from '../handover';
+import { isSignupName, openingReason, takeOpening } from '../handover';
 
 import { ageGate, parseBirthDate } from './age';
 import { AGE_COOKIE, clearCookie, cookie, FLOW_COOKIE, readCookie, SESSION_COOKIE, SIGNUP_COOKIE } from './cookies';
@@ -34,8 +34,6 @@ export const SWEEP_EVERY_MS = MINUTE;
 const BODY_LIMIT = 4 * 1024;
 /** the sign-up carries the opening the phone played: up to 2000 steps and the state they end on (NEXT 18 d) */
 const SIGNUP_BODY_LIMIT = 512 * 1024;
-/** the kernel's rule for a name (kernel/src/step.ts, checkName): the world shows the same name it played with */
-const NAME = /^[A-Za-z0-9 _-]{1,16}$/;
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const COUNTRY = /^[A-Z]{2}$/;
 
@@ -427,7 +425,7 @@ export function createSignIn(options: SignInOptions): SignIn {
     if (body.oneAccount !== true) {
       throw new SignInRefusal('One person, one account in a world: agree to it to make your account.', 'request');
     }
-    if (typeof body.name !== 'string' || !NAME.test(body.name) || body.name.trim() === '') {
+    if (!isSignupName(body.name)) {
       throw new SignInRefusal('A name is 1 to 16 letters, digits, spaces, "_" or "-".', 'request');
     }
     const name = body.name.trim();
@@ -441,7 +439,7 @@ export function createSignIn(options: SignInOptions): SignIn {
     const nameTaken = () => new SignInRefusal('That name is taken in this world. Choose another.', 'name-taken', 409);
     if (await store.nameTaken(name)) throw nameTaken();
     // the opening the phone played comes with the account, replayed and proven, or the game starts fresh (NEXT 18 d)
-    // the account's name is its character's name: an opening that carved another one is not kept (finding 11)
+    // the account's name is its character's name: an opening that carved another one is kept under this one (finding 11)
     const handover = takeOpening(options.bundle, body.opening, newSeed(), at, undefined, name);
     // counted once accounts are open: the compare that kept an opening, or why it was not (no name, no address)
     if (body.opening !== undefined) console.info(`sign-up: ${openingReason(handover)}`);

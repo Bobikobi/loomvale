@@ -84,7 +84,7 @@ import { shutTiles } from '../painted-wild';
 import { herSuns } from '../her-shadow';
 import { PAINTED_LIGHT_KINDS, type PaintedLightKind, twinLift } from '../light';
 import { BodyTwins } from '../body-twins';
-import { HOLE, NIGHT_LAYERS, LIGHT_POOL, READ, heldLight, poolAt, houseWindowLights, lampLights, windowLights, type Lamp, SHAFT, bankAt, cloudAt, dappleAt, frameAlpha, frameAt, nightAt, shadeAt, shaftAt, tableOf } from '../light';
+import { GATES, HOLE, NIGHT_LAYERS, LIGHT_POOL, READ, heldLight, poolAt, poolHour, houseWindowLights, lampLights, windowLights, type Lamp, SHAFT, bankAt, cloudAt, dappleAt, frameAlpha, frameAt, nightAt, shadeAt, shaftAt, tableOf, wearsBodyLight } from '../light';
 import { LightLayer, litWindow, type Light } from '../light-layer';
 import { frameShown, holdOf, removed, turnSetting } from '../hold-levers';
 import { Flame, Sway, installMotion } from '../motion';
@@ -97,20 +97,21 @@ import { AIR_DENSITY, BANK_AT, BANK_DRIFT, BANK_PERIOD, BANK_TILE, BANK_WEIGHT, 
 import { DIRS, type Dir } from '../input';
 import { ECHOES, WHISPERS, pickOf } from '../lore';
 import { EffectLayer } from '../effect-layer';
-import { CAMPFIRE_SPLIT, EFFECTS, groundBits, landingDust, momentsOf, spawnsOf, type BurstTexture, type MomentAt, type MomentId, type MomentSpawn } from '../effects';
+import { CAMPFIRE_SPLIT, EFFECTS, LAY, LAY_PAINTED, groundBits, isEarned, landingDust, largerEarned, momentsOf, spawnsOf, type BurstTexture, type Earned, type MomentAt, type MomentId, type MomentSpawn } from '../effects';
 import { FIRE_ANSWER_LOOK, fireAnswer, newFireAnswer, type FireAnswer } from '../fire-answer';
 import { FightWordLayer, type FightWordPoint } from '../fight-word-layer';
 import { FoeBarLayer, type FoeBarPoint } from '../foe-bar-layer';
-import { FIRE_RISE, FIRE_SHARE, TOO_DARK, type FireStage, feedTooLate, fireName, fireSpot, fireStage, holdsKindling, readable, woodToFeed } from '../fires';
+import { FIRE_LOOKS, FIRE_RISE, FIRE_SHARE, TOO_DARK, type FireStage, feedTooLate, fireName, fireSpot, fireStage, holdsKindling, readable, woodToFeed, type FireLook } from '../fires';
 import { BASE_FRAME, bareSheet, isBaseFigure, restSheet, walkLookSheet } from '../figure-base';
 import { emptySlots, slotContent } from '../places';
 import { buildingCard, creditCard, makerName, namedBuildings, nameShownAt, type NamedBuilding } from '../building-names';
 import { EDGE_PX } from '../pathedge';
 import { groundBlender, isOpenWater, type TileBlend } from '../groundblend';
 import { deepTile } from '../waterbody';
-import { mirroredAt, plantLook, TUFTS } from '../plantlook';
+import { appearPictures, mirroredAt, plantLook, TUFTS } from '../plantlook';
 import { figureDepth, propDepth } from '../prop-depth';
 import { canopyGroups, gustAt, hash, remapTone, swayOn, toneField, type Tone } from '../richground';
+import { type WildTurn, wildTurnDir } from '../wild-view';
 import { DEFAULT_WIND, leanSignalAt, type Wind } from '../wind';
 import { MASKED, MaskSway } from '../swaymask';
 import { gpuName } from '../device';
@@ -120,7 +121,7 @@ import type { WeatherName } from '@game/schema';
 import { LANDING, LANDINGS, MARK_LIFE, RAIN_FALL, RAIN_LIFE, RAIN_MAX, RAIN_SLANT, type Landing, bankFog, dropsAlive, landingsPerSecond, markPixels, skyLook, streakPixels, washRgb } from '../rain';
 import { ambientOf } from '../ambient';
 import { FrameCounters, countersWanted } from '../counters';
-import { DRAWN_EYE, DRAWN_EYE_AT, headLowAt, GLOW_SUB, type Run, WOLF_EYES, bangAt, denMarks, flareAt, glowPixels, huntGround, wolfDrawn, wolfDrawnAt, wolfGlowShown } from '../predator';
+import { DRAWN_EYE, DRAWN_EYE_AT, headLowAt, GLOW_SUB, type Run, type Spot, WOLF_EYES, bangAt, denFacing, denHeading, denMarks, flareAt, glowPixels, huntGround, wolfDrawn, wolfDrawnAt, wolfGlowShown } from '../predator';
 import { edgeAlpha, joltOf, shakeIntensity } from '../jolt';
 import { CHIMNEY_SMOKE, DRIFT_TEXTURE, Drifters, driftOn } from '../drift';
 import { FireFlicker, FlameClock, emberEvery, seedOf, seeded, sparkGap } from '../flicker';
@@ -133,10 +134,12 @@ import { BITE_EYE, BITE_FRAMES, LAND_HOLD_MS, LEAP_COVERS_MS, TRAIL_MS, airborne
 import { FightOn, facingStep } from '../fight-on';
 import { blowOf, crouchHeld, lightest, sheetPoint, sinking, streakAlpha, streakRuns, strikeOf, windingUp } from '../fight-feel';
 import { hitstopMs } from '../feel';
+import { aliveWith, newMind, personOf, sheetPath, step as stepPerson, type Mind, type PersonSpec, type Sheets, type View } from '../townsfolk';
 import { WALK_PACE, walkerAt, type WalkPace } from '../townwalk';
 import { SensesFind, makeTextures as makeSensesTextures } from '../senses';
 import { huntingAt, questTargets } from '../targets';
 import { CarcassLayer } from './carcasses';
+import { SnareLayer } from './snares';
 import { PackLayer, pickup as pickPackDrop } from './packs';
 import { WildLife } from './wildlife';
 import { passageAt } from '../sea';
@@ -152,7 +155,7 @@ import { lightRowsOf } from '../painted-table';
 import { FishingView } from './fishing-view';
 import { WorkToolView } from './work-tool';
 import { FISH_CAST_MS, FISH_REEL_MS } from '../fishing';
-import { hintDistance, lanternNight, nodeAction, searchableOn } from '../text';
+import { hintDistance, lanternNight, nodeAction, nodeLock, searchableOn } from '../text';
 import { ClipPlayer, DEFERRED_CLIPS, PLANTED_STEP, type Stride, VERB_OF_AUTO, WalkWatch, creatureFrame, strideOn, biteStand, easeBack, clipFor, clipFrame, creatureClipFor, creatureOf, creaturePoint, creatureSheets, creatureX, gaitPose, holdPose, WALK_POSE_STRETCH, type PoseSeen, handAt, handWorld, leapSide, loopFrame, raceClips, ROOT_EASE_MS, rootHeld, rootShift, verbOfOutcome, viewOfHeading, type ClipSprite, type ClipSprites, type ClipVerb, type CreatureSprites, type Found, type FoundCreature } from '../clips';
 import { STRIDE, POSES, beatAt, blowsDue, nextUnit, poseFrame, standingFrame, strideFrame } from '../work';
 import { blinking, bob, breath, jogBobAt, walkBob } from '../feel';
@@ -164,9 +167,10 @@ import { GroundChunks } from '../groundchunks';
 import { ChunkStream, WORLD_CHUNK, idleSlice } from '../stream';
 import { adopt, baseOf, densityOf, drawnDensity, drawScaled, feetBelow, fitOf, footOrigin, kitImage, kitSprite, lampPoint, lampsOf, layOnGround, rel, retex, selfLit, setRel, takesHour, unitOf } from '../kitart';
 import { footOf, kitFeetOf, type Foot } from '../kit-feet';
-import { cameraZoom, deviceRatio, pixelRatio, wheelStep, wheelZoom, worldToPage } from '../view';
+import { cameraZoom, deviceRatio, pixelRatio, wheelStep, worldToPage, zoomAtStep } from '../view';
 import { frameBoxShare } from '../painted-scale';
-import { AIR_PREFIX, keptInPainted, offTheGround } from '../idle-air';
+import { AIR_PREFIX, glowsInPainted, keptInPainted, litInPainted, offTheGround } from '../idle-air';
+import { MADE_LIGHT_SPAN, madeLight } from '../made-light';
 import { FIGURE_ART_H, behindTrunk } from '../contact';
 import { boxesMeet, figureBox, labelBox, type Box } from '../signature';
 import { LabelLayer, pageScale } from '../label-layer';
@@ -176,7 +180,11 @@ import { doorOpensFor, doorTileOf, doorsOf } from '../room-doors';
 
 /** px from the view's edge that the smoke marker keeps, so its column fits above the base. */
 const SMOKE_INSET = 30;
+/** How many frames the lamps' prepared step rests before the view is read again (preparePools). */
+const PREPARE_EVERY = 15;
 const DEPTH = { ground: 0, restore: 1, flat: 2, shadow: 2.5, dig: 3, puff: 3.5, mist: 8000, fog: 9000, motes: 9100, shade: 9500, glow: NIGHT_LAYERS.pool, fx: 9800 };
+/** How far over a body's foot an effect on it lies (units): the painted land's rim of a figure lies 1.5 over her. */
+const OVER_BODY = 2;
 /** the lantern's pool, now held with the rest of the light; LIGHT stays as the name world.ts reads */
 const LIGHT = LIGHT_POOL;
 const NEIGHBOURS: readonly [number, number][] = [
@@ -221,6 +229,8 @@ export interface Target {
   /** the tile the ground ring marks, or `ground` (world px) where the thing lies elsewhere than on its tile's foot */
   tile: [number, number];
   ground?: { x: number; y: number };
+  /** a node above her level: a thing she can use on any tile in reach is offered before it */
+  locked?: boolean;
 }
 
 /** Work that runs on after one press: a tree being felled, a spot being dug, a bush picked, a river fished (game/src/work.ts). */
@@ -261,6 +271,10 @@ interface SignSpot {
 
 /** A tended fire on the map (NEXT 13): its flame and glow follow the kernel's burn, never a clock of the client's. */
 interface Fire {
+  /** how far over its foot each part starts */
+  rise: FireLook['rise'];
+  /** a fire drawn as its own piece (FIRE_LOOKS): its flame's sprite and clock */
+  own?: { look: FireLook; tongue: Phaser.GameObjects.Sprite; clock?: FlameClock };
   /** the logs and stones, cold when the fire is out, and the kit's own burning look while it is full */
   spr: Phaser.GameObjects.Sprite;
   /** the kit's flame frames, stepping only while the fire is full or steady (with motion on) */
@@ -375,6 +389,19 @@ interface Blink {
   spr: Phaser.GameObjects.Sprite;
   id: string;
   closed: boolean;
+}
+
+/** A town person with sheets of their own (townsfolk.ts): the sprite that shows them, what they are doing, and what is on screen now so a tick that changes nothing sets nothing. */
+interface Alive {
+  img: Standing;
+  cut: Phaser.GameObjects.Image | undefined;
+  spec: PersonSpec;
+  mind: Mind;
+  prefix: string;
+  /** the tile centre in px and the feet's y */
+  x: number;
+  y: number;
+  shown: { ref: string; frame: number; flip: boolean };
 }
 
 /** A standing figure's chest (feel.ts): its images (the fire's cut-out copy too), its id, its height in art px and the lift now showing. */
@@ -545,7 +572,7 @@ export class WorldScene extends Phaser.Scene {
   private butterflies: Emitter | undefined;
   private leaves: Emitter | undefined;
   /** the pack's effects (effects.ts): a spark on a hit, a starburst on a bite, dust on a landing, the camp fire's flame */
-  private effects!: EffectLayer;
+  effects!: EffectLayer;
   private fightWords!: FightWordLayer;
   /** the small health bar under each fighting creature, with its number (#866) */
   private foeBars!: FoeBarLayer;
@@ -559,7 +586,6 @@ export class WorldScene extends Phaser.Scene {
   private frameLook = { strength: 0.3, radius: 0.8 };
   private frameKey = '';
   /** the zoom the screen's size asks for, and whether the camera is held close on the returners' stone instead */
-  private baseZoom = 2;
   private stoneHeld = false;
   /** The clock time until which the camera's follow eases in after the stone's release (0 = not easing). */
   private followEaseUntil = 0;
@@ -602,6 +628,9 @@ export class WorldScene extends Phaser.Scene {
   private rainTiles = new Map<Landing, number[]>();
   private rainWash: Phaser.GameObjects.Rectangle | undefined;
   private rainNow = -1;
+  /** the live intensity of the painted rain's drops, 0..1, this frame's (painted.ts stepRain), or -1 when nothing feeds it: the rain's sound follows it */
+  private rainHeard = -1;
+  private rainHeardAt = -1e9;
   /** the ambience bed the player's region card asks now; unset so the next shade asks again */
   private bedNow: string | undefined;
   private banks: { img: Phaser.GameObjects.Image; key: string; tile: number; seed: number; drift: number; at: number; periods: number; moved: number }[] = [];
@@ -650,6 +679,10 @@ export class WorldScene extends Phaser.Scene {
   private litBy = new Map<string, string>();
   private tops = new Map<string, number>();
   private npcAt = new Map<string, string>();
+  /** the town's people who play sheets of their own (townsfolk.ts), and the scene time each was last spoken to */
+  private alive: Alive[] = [];
+  private spokenAt = new Map<string, number>();
+  private clockMs = 0;
   /** The images of the people standing in the world (not the keepers inside a shop): a painted land draws the figure's edge round each (painted.ts). */
   readonly people: Standing[] = [];
   /** the keepers who trade inside, by the door tile that leads to them */
@@ -700,6 +733,7 @@ export class WorldScene extends Phaser.Scene {
   /** the valley's animals, stepped by the kernel and drawn from their sheets (public #916) */
   private wild: WildLife | undefined;
   private carcasses: CarcassLayer | undefined;
+  private snares: SnareLayer | undefined;
   /** The finds a fall scattered around its tile. */
   private packs: PackLayer | undefined;
   private busyFrom = 0;
@@ -762,7 +796,10 @@ export class WorldScene extends Phaser.Scene {
     creature?: string;
     home?: { x: number; y: number };
     art?: {
-      watch: WalkWatch; dir: Dir; verb: 'walk' | 'idle'; start: number; stride?: Stride; key?: string; found?: FoundCreature; foot?: { x: number; y: number };
+      watch: WalkWatch; dir: Dir;
+      /** the way it looks when nothing calls it, and the turn its picture is in: a half turn goes through the front (`wildTurnDir`) */
+      rest: Dir; turn?: WildTurn;
+      verb: 'walk' | 'idle'; start: number; stride?: Stride; key?: string; found?: FoundCreature; foot?: { x: number; y: number };
       /** the bite playing now (its sheet and when it began), and the root shift it left in world units, held until it backs off at `freed` */
       bite?: { found: FoundCreature; start: number; plan: BitePlan; stop: number; warn?: boolean; contact?: boolean; landed?: boolean };
       /** a feint under way before the leap: its crouch, its wait and its circle (bite-plan.ts) */
@@ -977,7 +1014,7 @@ export class WorldScene extends Phaser.Scene {
     });
     this.veil = this.add.container(0, 0, [this.mist, ...this.banks.map((b) => b.img), ...this.fogs, ...this.fogMotes]).setDepth(DEPTH.mist);
     this.bar = this.add.graphics().setDepth(DEPTH.fx);
-    this.fishing = new FishingView(this, { under: DEPTH.flat + 0.1, over: DEPTH.fx - 1 }, { ink: PALETTE.ink, paper: PALETTE.paper, red: PALETTE.red2, wood: PALETTE.wood });
+    this.fishing = new FishingView(this, { under: DEPTH.flat + 0.1, over: DEPTH.fx - 1 }, this.b.sprites as CreatureSprites, { ink: PALETTE.ink, paper: PALETTE.paper, red: PALETTE.red2, wood: PALETTE.wood });
     this.rings.reset();
     this.bang = this.add.image(0, 0, 'fx-bang').setOrigin(0.5, 1).setDepth(DEPTH.fx).setVisible(false);
     this.shade = this.add.rectangle(0, 0, 10, 10, 0x172a52, 0).setOrigin(0).setScrollFactor(0).setDepth(DEPTH.shade);
@@ -1031,6 +1068,7 @@ export class WorldScene extends Phaser.Scene {
       const tile = this.pointerTile(pointer);
       if (tile) this.throwAimTo(tile);
     });
+    this.listenOutside();
     this.input.on('pointerup', (pointer: Phaser.Input.Pointer) => {
       if (pointer.event instanceof MouseEvent) {
         if (!pointer.leftButtonReleased()) return;
@@ -1634,7 +1672,7 @@ export class WorldScene extends Phaser.Scene {
         if (p.hazard.kind !== 'predator') this.noCast.add(spr);
         this.hazards.push({
           spr, kind: p.hazard.kind, rule, eyes, gaze, halo, flare, marks,
-          ...(creature ? { creature, home: { x: cx, y: bottom }, art: { watch: new WalkWatch(), dir: 'left' as Dir, verb: 'idle' as const, start: 0 } } : {}),
+          ...(creature ? { creature, home: { x: cx, y: bottom }, art: { watch: new WalkWatch(), dir: denFacing(p.hazard), rest: denFacing(p.hazard), verb: 'idle' as const, start: 0 } } : {}),
         });
         continue;
       }
@@ -1703,16 +1741,21 @@ export class WorldScene extends Phaser.Scene {
    */
   private buildFire(id: string, p: { w: number; solid: boolean; sprite: string }, cx: number, bottom: number): void {
     const depth = propDepth(baseName(p.sprite), p.solid, bottom, DEPTH.flat);
-    const spr = kitSprite(this, cx, bottom, p.sprite, 0).setOrigin(0.5, 1).setDepth(depth);
-    this.fires.set(id, this.fireAtTile(spr, p.sprite, depth, id));
+    const look = FIRE_LOOKS[p.sprite];
+    const foot = bottom + (look?.dy ?? 0);
+    const at = look ? propDepth(baseName(p.sprite), p.solid, foot, DEPTH.flat) : depth;
+    const spr = kitSprite(this, cx + (look?.dx ?? 0), foot, p.sprite, 0).setOrigin(0.5, 1).setDepth(at);
+    this.fires.set(id, this.fireAtTile(spr, p.sprite, at, id));
   }
 
   /** The kit's burning look, the drawn low flame, the glow and the burn stage over a sprite already on its tile. A fire's light covers its safe ring. */
   private fireAtTile(spr: Phaser.GameObjects.Sprite, unlit: string, depth: number, id: string): Fire {
     const seed = seedOf(id);
+    const look = FIRE_LOOKS[unlit];
+    const rise = look?.rise ?? FIRE_RISE;
     const answer = newFireAnswer();
     let cycle: Cycle | undefined;
-    if (RICH.motion) {
+    if (RICH.motion && !look) {
       cycle = this.flameCycle(spr, seed, false);
       this.cycles.push(cycle);
     }
@@ -1725,7 +1768,7 @@ export class WorldScene extends Phaser.Scene {
     // three tiles wide: the safe ring, and no bigger
     const ring = ((this.b.params.fire.safe_tiles * 2 + 1) * T) / 48;
     const nightLight = this.add
-      .image(spr.x, spr.y - FIRE_RISE.light, 'fx-firelight')
+      .image(spr.x, spr.y - rise.light, 'fx-firelight')
       .setBlendMode(Phaser.BlendModes.NORMAL)
       .setScale(ring)
       .setDepth(DEPTH.shade + 0.5)
@@ -1733,9 +1776,9 @@ export class WorldScene extends Phaser.Scene {
     let glow: Glow | undefined;
     // the light pools on the ground around the fire, not over the flame: in the light layer, or as a glow in a valley without it. A painted land's night
     // pool lights every fire's ground itself (`fireLights`), and the layer's disc would lie over the flame, which stands at its own row there
-    const light = this.light?.add({ kind: 'fire', x: spr.x, y: spr.y - FIRE_RISE.light, on: false, ...(app.painted && { ground: false }) });
+    const light = this.light?.add({ kind: 'fire', x: spr.x, y: spr.y - rise.light, on: false, ...(app.painted && { ground: false }) });
     if (RICH.light && !light) {
-      glow = this.glow(spr.x, spr.y - FIRE_RISE.light, false, 'fx-firelight', ring * 0.72);
+      glow = this.glow(spr.x, spr.y - rise.light, false, 'fx-firelight', ring * 0.72);
       this.glows.push(glow);
     }
     let sparks: Emitter | undefined;
@@ -1743,7 +1786,7 @@ export class WorldScene extends Phaser.Scene {
     let pop: Emitter | undefined;
     if (RICH.motion) {
       sparks = this.add
-        .particles(spr.x, spr.y - FIRE_RISE.sparks, 'fx-spark', {
+        .particles(spr.x, spr.y - rise.sparks, 'fx-spark', {
           speedY: { min: -16, max: -6 },
           speedX: { min: -4, max: 4 },
           lifespan: { min: 450, max: 900 },
@@ -1771,7 +1814,7 @@ export class WorldScene extends Phaser.Scene {
         });
         // and now and then a spark pops, quick and bright
         pop = this.add
-          .particles(spr.x, spr.y - FIRE_RISE.pop, 'fx-spark', {
+          .particles(spr.x, spr.y - rise.pop, 'fx-spark', {
             speedY: { min: -46, max: -26 },
             speedX: { min: -18, max: 18 },
             gravityY: 40,
@@ -1783,7 +1826,7 @@ export class WorldScene extends Phaser.Scene {
           })
           .setDepth(depth + 0.03);
       }
-      smoke = this.smokePuffs(spr.x, spr.y - FIRE_RISE.smoke, depth + 0.005, {
+      smoke = this.smokePuffs(spr.x, spr.y - rise.smoke, depth + 0.005, {
         speedY: { min: -9, max: -4 },
         speedX: { min: -3, max: 3 },
         lifespan: { min: 2200, max: 3800 },
@@ -1803,7 +1846,13 @@ export class WorldScene extends Phaser.Scene {
       spr,
       cycle,
       unlit,
-      lit: this.has(FIRE_LIT_SPRITE) ? FIRE_LIT_SPRITE : unlit,
+      lit: look?.base ?? (this.has(FIRE_LIT_SPRITE) ? FIRE_LIT_SPRITE : unlit),
+      rise,
+      own: look && {
+        look,
+        tongue: kitSprite(this, spr.x, spr.y - look.flame, look.flames[0]!, 0).setOrigin(0.5, 1).setVisible(false),
+        clock: this.flicker ? new FlameClock(seed, look.flames.length, this.flicker, FLAME_MS) : undefined,
+      },
       flame,
       nightLight,
       glow,
@@ -1823,7 +1872,7 @@ export class WorldScene extends Phaser.Scene {
       emberEvery: 0,
       breath: this.flicker ? new FireFlicker(seed, this.flicker) : undefined,
       rng: seeded(seed ^ 0x5bd1e995),
-      air: fireAir({ id, x: spr.x, y: spr.y, smokes: false, sparks: false, emberEvery: 0, lean: 0, popSeq: 0, popN: 0 }, { fireSmoke: amb.fireSmoke, fireEmbers: this.flicker ? amb.fireEmbers : amb.fireSparks }),
+      air: fireAir({ id, x: spr.x, y: spr.y, rise, smokes: false, sparks: false, emberEvery: 0, lean: 0, popSeq: 0, popN: 0 }, { fireSmoke: amb.fireSmoke, fireEmbers: this.flicker ? amb.fireEmbers : amb.fireSparks }),
       answer,
       answerAt: -Infinity,
       fedAt: -Infinity,
@@ -1995,8 +2044,12 @@ export class WorldScene extends Phaser.Scene {
     const nightOver = this.night > 0.15 && over !== DEPTH.shade;
     for (const [id, spr] of this.campArt) {
       if (this.b.camps[id]?.slot !== 'fire') continue;
-      const casts = this.fireCasts(spr, this.night > 0.15);
-      spr.setDepth(nightOver && !casts ? over + 0.8 : spr.y);
+      // a marker of a fire nobody has built is no body and no light: it keeps its row, and by night its copy shows it (flamesOverPool)
+      const built = this.campLit.has(id);
+      // built by night, its marker was hidden under the copy: shown first, or the pool would not take it as a body until the next refresh
+      if (built) spr.setVisible(true);
+      const casts = this.fireCasts(spr, built && this.night > 0.15);
+      spr.setDepth(built && nightOver && !casts ? over + 0.8 : spr.y);
     }
     for (const [id, f] of this.fires) {
       const stage = fireStage(this.b, s.state, id, s.tick);
@@ -2007,8 +2060,8 @@ export class WorldScene extends Phaser.Scene {
       const night = this.night > 0.15;
       // the pack's camp-fire loop stands in for the kit's burning look while the wood is full or steady, by day and by night, so
       // the drawn tongue is not laid over it too
-      const pvOn = full && this.effects.has('campfire');
-      const drawn = !pvOn && (stage === 'low' || stage === 'embers' || (night && full));
+      const pvOn = !f.own && full && this.effects.has('campfire');
+      const drawn = !f.own && !pvOn && (stage === 'low' || stage === 'embers' || (night && full));
       const look = full ? f.lit : f.unlit;
       if (f.spr.texture.key !== look) {
         retex(f.spr, look, 0);
@@ -2030,7 +2083,14 @@ export class WorldScene extends Phaser.Scene {
       f.flame.setAlpha(l.alpha).setScale(sx, sy);
       f.baseX = sx;
       f.baseY = sy;
-      f.spr.setDepth(!this.fireCasts(f.spr, night) && night ? over + 0.8 : f.baseDepth);
+      // (a basket that is out takes the hour like any piece; the ring's cold look is drawn over the shade)
+      f.spr.setDepth(!this.fireCasts(f.spr, night) && night && !(f.own && stage === 'out') ? over + 0.8 : f.baseDepth);
+      if (f.own) {
+        const t = f.own.tongue.setVisible(stage !== 'out').setAlpha(l.alpha).setDepth(night ? over + 1 : f.baseDepth + 0.01);
+        setRel(t, l.scale);
+        if (l.tint === undefined) t.clearTint();
+        else t.setTint(l.tint);
+      }
       this.campfireFlame(f, pvOn, stage, night, id === OWN_FIRE && s.state.player.own === null);
       f.flame.setDepth(night && !(paintedTongue && app.painted) ? over + 1 : f.baseDepth + 0.01);
       f.sparks?.setDepth(night ? over + 0.9 : f.baseDepth + 0.02);
@@ -2096,11 +2156,12 @@ export class WorldScene extends Phaser.Scene {
     const f = this.fires.get(id);
     if (!f) return undefined;
     const drawn = f.flame.visible;
+    const own = f.own?.tongue.visible ? f.own.tongue : undefined;
     return {
       sprite: f.spr.texture.key,
       burning: f.stage !== 'out',
-      alpha: drawn ? f.flame.alpha : f.spr.alpha,
-      scale: drawn ? f.baseY / FIRE_SHARE : f.spr.scaleX / baseOf(f.spr),
+      alpha: own ? own.alpha : drawn ? f.flame.alpha : f.spr.alpha,
+      scale: own ? own.scaleY / baseOf(own) : drawn ? f.baseY / FIRE_SHARE : f.spr.scaleX / baseOf(f.spr),
       stage: f.stage,
     };
   }
@@ -2150,6 +2211,11 @@ export class WorldScene extends Phaser.Scene {
     return { spr, min: period, max: period, next: this.time.now + (seed % period), frame: 0, active: true };
   }
 
+  /** The loose stones, made the first time something asks for them; they always cast through the scene's shadow layer (none on Low). */
+  private stoneLayer(): StoneLayer {
+    return (this.stones ??= new StoneLayer(this, this.b, DEPTH.dig, this.cast));
+  }
+
   /**
    * Registers every thing the scene drew as a caster of the decided shadow (STYLE 4), from its
    * own alpha, so a kind of thing added later casts without a second list. The ground, the flat
@@ -2178,14 +2244,14 @@ export class WorldScene extends Phaser.Scene {
       if (depth < DEPTH.flat || depth > 1000) continue;
       // a dig spot and a puff lie at 3 and 3.5; the props and the people stand at their own feet
       if (depth > DEPTH.flat && depth <= DEPTH.puff) continue;
-      // the people carry STYLE 4's body light, as the player does
+      // the people carry STYLE 4's body light where the player does: in the pixel world, not on a painted land
       // a fallen log lies along the ground and a mossy rock sits sunk in it (cast.ts KIT_RESTS): their shadows hug them (L15, L16)
-      const caster = this.cast.add(obj, depth === DEPTH.flat ? 'under' : 'standing', walks.has(obj) ? 'moving' : beats.has(obj) ? 'rest' : 'drawn', key.includes(':chars/'), kitRest(family));
+      const caster = this.cast.add(obj, depth === DEPTH.flat ? 'under' : 'standing', walks.has(obj) ? 'moving' : beats.has(obj) ? 'rest' : 'drawn', wearsBodyLight(key.includes(':chars/'), !!app.painted), kitRest(family));
       const restAt = this.signBoards.restAt.get(obj);
       if (restAt) caster.restAt = restAt;
       if (walks.has(obj)) this.wolfCast.set(obj, caster);
     }
-    const her = this.cast.add(this.player, 'standing', 'moving', !app.painted);
+    const her = this.cast.add(this.player, 'standing', 'moving', wearsBodyLight(true, !!app.painted));
     // on a painted land, by night, every standing light whose pool reaches her casts her shadow away from it (her-shadow.ts); the one she holds casts none
     if (app.painted) {
       // while the pool lays them in its own light (ruling A of 12.12, painted-pool.ts layHer) the cast layer lays none of its own
@@ -2262,13 +2328,51 @@ export class WorldScene extends Phaser.Scene {
       this.nodeAt.set(key(inst.x, inst.y), id);
     }
     // a node a reaction makes appear stands hidden on its own tile until the condition holds
+    const pictures = appearPictures(appearSlots(this.b).values(), (ref) => this.b.sprites[ref] !== undefined);
     for (const slot of appearSlots(this.b).values()) {
+      const picture = pictures.get(slot.id) ?? slot.def.sprite;
       const bottom = (slot.y + 1) * T;
-      const spr = kitSprite(this, slot.x * T + T / 2, bottom, slot.def.sprite).setOrigin(0.5, 1).setDepth(bottom).setFlipX(mirroredAt(baseName(slot.def.sprite), slot.x, slot.y)).setAlpha(0);
+      const spr = kitSprite(this, slot.x * T + T / 2, bottom, picture).setOrigin(0.5, 1).setDepth(bottom).setFlipX(mirroredAt(baseName(picture), slot.x, slot.y)).setAlpha(0);
       layOnGround(spr);
       this.nodes.set(slot.id, spr);
       this.appearing.add(slot.id);
       this.nodeAt.set(key(slot.x, slot.y), slot.id);
+    }
+  }
+
+  /** What the kit holds of one person's sheets (townsfolk.ts `Sheets`): a sheet counts when the bundle names it and the loader brought it in. */
+  private sheetsOf(spec: PersonSpec, prefix: string): Sheets {
+    const ref = (move: string, view: View) => `${prefix}${sheetPath(spec.person, move, view)}`;
+    return {
+      has: (move, view) => this.has(ref(move, view)),
+      frames: (move, view) => this.b.sprites[ref(move, view)]?.frames ?? 1,
+    };
+  }
+
+  /** One tick of the people who play their own sheets: decide, then change the picture only when it is another one. */
+  private livePeople(time: number): void {
+    const p = this.player;
+    for (const a of this.alive) {
+      stepPerson(a.spec, a.mind, {
+        now: time,
+        dx: (p.x - a.x) / T,
+        dy: (p.y - (a.y - T / 2)) / T,
+        spokenAt: this.spokenAt.get(a.mind.id),
+        motion: RICH.motion,
+        sheets: this.sheetsOf(a.spec, a.prefix),
+      });
+      const ref = `${a.prefix}${sheetPath(a.spec.person, a.mind.move, a.mind.view)}`;
+      const sh = a.shown;
+      if (ref === sh.ref && a.mind.frame === sh.frame && a.mind.flip === sh.flip) continue;
+      const spr = a.img as Phaser.GameObjects.Sprite;
+      if (ref !== sh.ref) retex(spr, ref, a.mind.frame);
+      else spr.setFrame(a.mind.frame);
+      spr.setFlipX(a.mind.flip);
+      if (a.cut) {
+        a.cut.setTexture(ref, a.mind.frame);
+        a.cut.setFlipX(a.mind.flip);
+      }
+      a.shown = { ref, frame: a.mind.frame, flip: a.mind.flip };
     }
   }
 
@@ -2311,6 +2415,8 @@ export class WorldScene extends Phaser.Scene {
 
   private buildNpcs(): void {
     this.people.length = 0;
+    this.alive.length = 0;
+    this.spokenAt.clear(); // the clock starts again with the scene: an old word would read as a new one (review of #1573)
     this.doors = doorsOf(this.b, (id) => npcTile(this.b, id));
     for (const [id, npc] of Object.entries(this.b.npcs)) {
       const t = npcTile(this.b, id);
@@ -2324,8 +2430,14 @@ export class WorldScene extends Phaser.Scene {
       const cx = t[0] * T + T / 2;
       // a blink sheet (frame 0 = the plain sprite, frame 1 = eyes closed) replaces the image when it exists
       const blinkRef = `${npc.sprite}_blink`;
+      const spec = personOf(npc.sprite);
+      const prefix = npc.sprite.slice(0, npc.sprite.indexOf(':') + 1);
+      const own = spec !== undefined && aliveWith(this.sheetsOf(spec, prefix));
       let img: Standing;
-      if (RICH.motion && this.has(blinkRef) && (this.b.sprites[blinkRef]?.frames ?? 1) > 1) {
+      if (own) {
+        // a person with sheets of their own plays them: the still's breath and blink are not laid over a sheet that breathes and blinks itself
+        img = kitSprite(this, cx, bottom, `${prefix}${sheetPath(spec.person, 'idle', 'front')}`, 0);
+      } else if (RICH.motion && this.has(blinkRef) && (this.b.sprites[blinkRef]?.frames ?? 1) > 1) {
         const spr = kitSprite(this, cx, bottom, blinkRef, 0);
         this.blinks.push({ spr, id, closed: false });
         img = spr;
@@ -2338,7 +2450,8 @@ export class WorldScene extends Phaser.Scene {
       if (cut && fire?.id !== undefined) this.fireSide.push({ img, cut, fire: fire.id });
       // a breath so people read as alive: the chest lifts one art px for half a period (feel.ts), and not at all under reduced motion
       const drawn = (unitOf(npc.sprite)?.h ?? 24) * fitOf(npc.sprite);
-      if (RICH.motion) this.breathers.push({ imgs: cut ? [img, cut] : [img], id, height: drawn * (ART_PX / T), dh: 0 });
+      if (own) this.alive.push({ img, cut, spec, mind: newMind(id, this.time.now), prefix, x: cx, y: bottom, shown: { ref: img.texture.key, frame: 0, flip: false } });
+      else if (RICH.motion) this.breathers.push({ imgs: cut ? [img, cut] : [img], id, height: drawn * (ART_PX / T), dh: 0 });
       this.npcAt.set(key(t[0], t[1]), id);
       this.people.push(img);
       this.tops.set(key(t[0], t[1]), drawn);
@@ -2962,6 +3075,7 @@ export class WorldScene extends Phaser.Scene {
     if (!session.started) sound.weather(0, 0, false);
     this.loadClips(session.state.player.race);
     this.auto = null;
+    this.earned = undefined;
     this.held.clear();
     this.look = session.facing;
     this.turnPace.reset();
@@ -2981,6 +3095,8 @@ export class WorldScene extends Phaser.Scene {
     this.stones = undefined;
     this.carcasses?.destroy();
     this.carcasses = undefined;
+    this.snares?.destroy();
+    this.snares = undefined;
     this.packs?.destroy();
     this.packs = undefined;
     this.effects.clear();
@@ -3019,6 +3135,7 @@ export class WorldScene extends Phaser.Scene {
     this.player.setVisible(true);
     app.painted?.bind(session);
     this.placePlayer(session.pos[0], session.pos[1]);
+    app.painted?.placesRestored(session.state.player.restored);
     this.stepOutOfBlocks(session);
     this.faceFrame();
     this.idleSince = this.time.now;
@@ -3506,6 +3623,7 @@ export class WorldScene extends Phaser.Scene {
         img.setVisible(restoreArtShown(img.getData('covered') === true));
       }
     }
+    app.painted?.placesRestored(p.restored);
     app.painted?.hearthBuilt(p.camp.some((id) => this.b.camps[id]?.slot === 'fire'));
     const markers = campMarkers(this.b.camps, p.camp);
     for (const [id, img] of this.campArt) {
@@ -3538,8 +3656,9 @@ export class WorldScene extends Phaser.Scene {
     this.refreshNodes();
     this.refreshFires(s);
     (this.piles ??= new Piles(this, this.b, DEPTH.dig, DIG_SPOT_SPRITE)).refresh(s.state);
-    (this.stones ??= new StoneLayer(this, this.b, DEPTH.dig)).refresh(s.state, s.tick);
+    this.stoneLayer().refresh(s.state, s.tick);
     (this.carcasses ??= new CarcassLayer(this, this.b)).refresh(s.state, s.tick);
+    (this.snares ??= new SnareLayer(this, DEPTH.flat + 0.2, this.noCast)).refresh(s.state);
     (this.packs ??= new PackLayer(this, this.b)).refresh(s.state, s.tick, this.fellAfterHop?.pack);
     if (RICH.motion) this.refreshGlints(s);
   }
@@ -3592,6 +3711,17 @@ export class WorldScene extends Phaser.Scene {
   /** Where the painted page's air births its leaves and butterflies: the grove's and the meadow's tiles in view (the classic door's emit zones, refreshed with them). */
   airZones(): AirNow['zones'] {
     return this.meadowZone && this.groveZone ? { meadow: this.meadowZone, grove: this.groveZone } : undefined;
+  }
+
+  /**
+   * The painted page tells the level of its drops each frame (-1: none, the day's level is heard): the rain bed follows the same eased level the drops are drawn by,
+   * so the sound and the drops rise and fall together. A level not told for half a second (the page stopped stepping) is dropped.
+   */
+  hearRain(level: number): void {
+    this.rainHeard = level;
+    this.rainHeardAt = this.time.now;
+    if (level >= 0) sound.rain(level, this.room !== undefined);
+    else sound.rainOff(this.rainNow);
   }
 
   /**
@@ -3674,14 +3804,13 @@ export class WorldScene extends Phaser.Scene {
       const r = this.b.resources[this.b.instances[id]!.source]!;
       const ready = this.ready(s, id);
       const inHours = !r.hours || (r.hours[0] < r.hours[1] ? hour >= r.hours[0] && hour < r.hours[1] : hour >= r.hours[0] || hour < r.hours[1]);
-      // a gathered node lies flat and faded, the way over it open; a tree is a stump, a sapling and a young tree on its way back, upright
+      // a gathered node is faded, the way over it open, and still stands: at every stage it sorts as a prop does (prop-depth.ts), so a body behind it is covered
       const look = nodeLook(r, (s.state.nodes[id]?.readyAt ?? 0) - s.tick, drawingAt(this.b, id));
       // the texture is set only when it changes, so a frame the sway picked stays
       // on a painted land the tree kinds stand in the painting's own colours (painted-bark.ts): the picture the state asks for, in the tree's own tone
       const ref = app.painted?.skinOf(look.sprite, img.x, img.y) ?? look.sprite;
       if (img.texture.key !== ref) retex(img, ref);
-      if (look.flat) img.setAlpha(look.alpha).setDepth(DEPTH.flat);
-      else img.setAlpha(ready && !inHours ? 0.55 : look.alpha).setDepth(img.y);
+      img.setAlpha(!look.flat && ready && !inHours ? 0.55 : look.alpha).setDepth(propDepth(baseName(look.sprite), r.solid === true, img.y, DEPTH.flat));
       const caster = this.cast?.of(img);
       if (caster) caster.enabled = ready;
     }
@@ -3755,7 +3884,7 @@ export class WorldScene extends Phaser.Scene {
       this.shadeFor(s);
       const wind = app.painted?.gustAtPlayer(time) ?? gustAt(this.body.x, this.body.y, time / 1000) / 2;
       const nature = natureAt(this.b, s.tick, this.body.x / ART_PX, this.body.y / ART_PX, CLOUD_BUCKETS[this.cloudDay] ?? 1, app.painted?.houseDawn());
-      sound.weather(this.rainNow, wind, this.room !== undefined, nature);
+      sound.weather(this.rainHeard >= 0 && this.time.now - this.rainHeardAt < 500 ? this.rainHeard : this.rainNow, wind, this.room !== undefined, nature);
       this.showSignatures(s);
       this.hearPlace(s);
     }
@@ -3792,7 +3921,7 @@ export class WorldScene extends Phaser.Scene {
     this.dimInCover(s);
     this.stillReports.frame(this.b, s, this.hazards, !this.body.moving && !this.falling, app.ui.blocking);
     this.playSong(s);
-    // her sheet's map is asked for every frame, the pool made or not: the day's sun reads it too (normal-maps.ts), and by day no lantern has made a pool
+    // her sheet's map is asked for every frame, the pool made or not: the day's sun reads it too (normal-maps.ts), and the day has none until its first dusk
     this.askNormals();
     this.placeLantern(s);
     this.flamesOverPool();
@@ -3943,6 +4072,8 @@ export class WorldScene extends Phaser.Scene {
       c.frame = (c.frame + 1) % frames;
       c.spr.setFrame(c.frame);
     }
+    this.clockMs = time;
+    this.livePeople(time);
     for (const b of this.blinks) {
       const closed = blinking(RICH.motion, b.id, time);
       if (closed !== b.closed) {
@@ -3980,8 +4111,15 @@ export class WorldScene extends Phaser.Scene {
         );
         f.flame.x = f.spr.x + 0.6 * Math.sin(time / 210 + f.phase) + wind * 1.6;
         // new smoke and embers leave the fire a little downwind, so the flame's lean and the drift agree
-        f.smoke?.setPosition(f.spr.x + wind * 1.5, f.spr.y - FIRE_RISE.smoke);
-        f.sparks?.setPosition(f.spr.x + wind * 1.2, f.spr.y - FIRE_RISE.sparks);
+        f.smoke?.setPosition(f.spr.x + wind * 1.5, f.spr.y - f.rise.smoke);
+        f.sparks?.setPosition(f.spr.x + wind * 1.2, f.spr.y - f.rise.sparks);
+      }
+    }
+    if (RICH.motion) {
+      for (const f of this.fires.values()) {
+        if (!f.own?.clock || !f.own.tongue.visible) continue;
+        const ref = f.own.look.flames[f.own.clock.frame(time)]!;
+        if (f.own.tongue.texture.key !== ref) retex(f.own.tongue, ref, 0);
       }
     }
     this.breatheFires(time);
@@ -4322,15 +4460,16 @@ export class WorldScene extends Phaser.Scene {
       stepMs = this.paceMs;
     } else {
       const ask = control ? app.controls.ask() : { dir: [0, 0] as const, share: 0, gait: 'walk' as Gait };
-      const label: Gait = ask.gait === 'run' && carrying ? 'walk' : ask.gait;
-      // the ramp is counted in the walk's pace at this load; the thumb's share is of the pace of the gait it picked
-      const unit = (ART_PX * 1000) / gaitStepMs(this.b, s.state, 'walk');
-      const slow = (ART_PX * 1000) / gaitStepMs(this.b, s.state, 'slow_walk');
-      const sneak = (ART_PX * 1000) / gaitStepMs(this.b, s.state, 'sneak');
       if (!control || moved) {
         this.ramp.reset();
         this.turnPace.reset();
       }
+      // let go of a slow walk or a sneak, she comes to rest in it: the picture, and what the animals hear
+      const label: Gait = this.ramp.gaitFor(ask.dir, ask.gait === 'run' && carrying ? 'walk' : ask.gait);
+      // the ramp is counted in the walk's pace at this load; the thumb's share is of the pace of the gait it picked
+      const unit = (ART_PX * 1000) / gaitStepMs(this.b, s.state, 'walk');
+      const slow = (ART_PX * 1000) / gaitStepMs(this.b, s.state, 'slow_walk');
+      const sneak = (ART_PX * 1000) / gaitStepMs(this.b, s.state, 'sneak');
       // the drawn facing turns toward the thumb one 45-degree step at a time (TURN_STEP_MS, twice as fast from rest, and a press is finished after release); while it turns the body walks the way it is drawn facing, and
       // from rest it waits until the facing has arrived (30 ms a step, 60 ms for a quarter turn), so the first step is drawn in the way it goes and never sets off the wrong way
       const held = ask.dir[0] !== 0 || ask.dir[1] !== 0;
@@ -4346,6 +4485,7 @@ export class WorldScene extends Phaser.Scene {
       // a stop that began this frame, for the pose to end on a contact (`walkFrame`); a stop that was under way and a hand back on the stick end it
       this.stopV0 = !held && speed > 0 ? this.stopV0 || v0 * this.turnPace.groundShare : 0;
       gait = reportedGait(label, speed, unit, slow, sneak);
+      if (held) this.ramp.walked(gait);
       this.paceMs = gaitStepMs(this.b, s.state, gait);
       input = [ask.dir[0], ask.dir[1]];
       stepMs = groundSpeed > 0 ? (ART_PX * 1000) / groundSpeed : this.paceMs;
@@ -4400,17 +4540,42 @@ export class WorldScene extends Phaser.Scene {
   /** The effects a batch of the kernel's events starts (effects.ts `spawnsOf`): a spark on a landed hit, a starburst on a bite or a critical blow. Motion only. */
   private fightEffects(events: readonly GameEvent[]): void {
     if (!RICH.motion || !this.session) return;
-    for (const spawn of spawnsOf(events, this.session.pos)) this.effects.playSpawn(spawn, this.time.now);
+    for (const spawn of spawnsOf(events, this.session.pos)) {
+      const spr = this.effects.playSpawn(spawn, this.time.now, app.painted ? this.overBodies((spawn.tile[1] + 1) * T) : undefined, app.painted ? LAY_PAINTED : LAY);
+      if (app.painted) glowsInPainted(spr);
+    }
   }
+
+  /**
+   * On a painted land, the depth over whatever has its foot at `foot` and over the player, and still under a crown whose foot is lower on the screen than both. A body sorts by its
+   * drawn feet (sortPlayer), which hang under its tile's edge: by that edge alone a blow on her was drawn behind her.
+   */
+  private overBodies(foot: number): number {
+    return Math.max(foot + feetBelow(this.player), this.player.depth) + OVER_BODY;
+  }
+
+  /** what was earned in the window now open, waiting for it to close */
+  private earned: Earned | undefined;
 
   /** The code-drawn moments a batch of the kernel's events starts (effects.ts `momentsOf`); the hurt of a landing waits for the feet. */
   private momentEffects(events: readonly GameEvent[]): void {
     if (!this.session) return;
     for (const m of momentsOf(events)) {
+      // earned in a window: seen when it closes, one burst for all of it (the largest kind)
+      if (isEarned(m.id)) {
+        this.earned = largerEarned(this.earned, m.id);
+        continue;
+      }
       const landsIn = m.landing ? this.hopLeft() : 0;
       if (landsIn > 0) this.time.delayedCall(landsIn, () => this.playMoment(m));
       else this.playMoment(m);
     }
+    if (!this.earned) return;
+    app.ui.whenClear('earned', () => {
+      const id = this.earned;
+      this.earned = undefined;
+      if (id) this.playMoment({ id, at: { on: 'player' } });
+    });
   }
 
   /** Lays one moment where it belongs: on the player's body, on a tile's ground, on a hearth, or on a foe's figure. */
@@ -4421,8 +4586,11 @@ export class WorldScene extends Phaser.Scene {
     const groundAt = (x: number, y: number): BurstTexture | undefined => groundBits(this.b.map.legend[this.b.map.ground[y]?.[x] ?? '']?.tag);
     // a tile's spot is its feet line, where a body standing in it stands (`drawBody`): the ground's bits rise beside the feet, not off the thighs
     const onTile = (t: readonly [number, number]) => ({ x: (t[0] + 0.5) * T, y: (t[1] + 1) * T, ground: groundAt(t[0], t[1]) });
-    let spot: { x: number; y: number; ground?: BurstTexture; body?: Phaser.GameObjects.Sprite } | undefined;
-    if (at.on === 'player') spot = { x: this.player.x, y: this.player.y, ground: groundAt(s.pos[0], s.pos[1]), body: this.player };
+    let spot: { x: number; y: number; ground?: BurstTexture; row?: number; body?: Phaser.GameObjects.Sprite } | undefined;
+    const lay = at.on === 'carcass' ? this.carcasses?.justGone(s.state) : undefined;
+    // she stands beside it, and before it from the south: her body does not hide its answer
+    if (lay) spot = { ...lay, row: Math.max(lay.y, this.player.y) };
+    else if (at.on === 'player' || at.on === 'carcass') spot = { x: this.player.x, y: this.player.y, ground: groundAt(s.pos[0], s.pos[1]), body: this.player };
     else if (at.on === 'tile') spot = onTile(at.tile);
     else if (at.on === 'fire') {
       const f = this.fires.get(at.id);
@@ -4475,15 +4643,17 @@ export class WorldScene extends Phaser.Scene {
    */
   private dustAt(x: number, y: number): void {
     const tag = this.b.map.legend[this.b.map.ground[y]?.[x] ?? '']?.tag;
-    if (landingDust(tag) && this.effects.has('landing-dust')) this.effects.playSpawn({ id: 'landing-dust', tile: [x, y] }, this.time.now, DEPTH.puff);
-    else this.puffAt(x, y);
+    if (landingDust(tag) && this.effects.has('landing-dust')) {
+      const spr = this.effects.playSpawn({ id: 'landing-dust', tile: [x, y] }, this.time.now, DEPTH.puff, app.painted ? LAY_PAINTED : LAY);
+      if (app.painted) litInPainted(spr);
+    } else this.puffAt(x, y);
   }
 
   /** A little dust at the feet as a step starts, in the colour of the ground left behind. */
   private puffAt(x: number, y: number): void {
     const texture = groundBits(this.b.map.legend[this.b.map.ground[y]?.[x] ?? '']?.tag);
     if (!texture) return;
-    this.effects.burst(texture, this.player.x, this.player.y - 1, texture === 'fx-leaf' ? 1 : 2 + Math.floor(Math.random() * 2), 'step', DEPTH.puff);
+    this.effects.burst(texture, this.player.x, this.player.y - 1, texture === 'fx-leaf' ? 1 : 2 + Math.floor(Math.random() * 2), 'step', DEPTH.puff, this.player.y - 0.5);
   }
 
   /** The walk's open tiles. The painted walk checks kit feet after this, in the same pass as the painted trunks. */
@@ -4560,7 +4730,7 @@ export class WorldScene extends Phaser.Scene {
       if (time < f.nextPop) continue;
       f.popN = 1 + Math.floor(f.rng() * 3);
       f.popSeq++;
-      f.pop.setPosition(f.spr.x, f.spr.y - FIRE_RISE.pop).explode(f.popN);
+      f.pop.setPosition(f.spr.x, f.spr.y - f.rise.pop).explode(f.popN);
       f.nextPop = time + sparkGap(this.flicker, f.rng);
     }
     // the crackle breathes on a short beat, not every frame
@@ -4639,6 +4809,7 @@ export class WorldScene extends Phaser.Scene {
     const found = creatureClipFor(this.b.sprites as CreatureSprites, h.creature, 'bite', dir);
     if (!found) return false;
     art.dir = dir;
+    delete art.turn;
     const timing = timingOf(found);
     const shape = plan ?? { ...planFor(h.rule?.id ?? '', 0, timing), tell: sinkMs(timing) };
     art.bite = { found, start: now, plan: shape, stop: hitstopMs(RICH.motion, true), warn: plan !== undefined };
@@ -5058,7 +5229,7 @@ export class WorldScene extends Phaser.Scene {
 
   // ------------------------------------------------------------ working
 
-  /** The dark shapes under every fishing spot that has fish, and the line while a cast is on. */
+  /** The fish under every fishing spot that has fish, and the line while a cast is on. */
   private drawFishing(s: GameSession, time: number): void {
     if (!this.fishing) return;
     this.fishSpots ??= Object.keys(this.b.instances).filter((id) => {
@@ -5072,7 +5243,9 @@ export class WorldScene extends Phaser.Scene {
       const x = inst.x * T + T / 2;
       const y = inst.y * T + T / 2;
       if (x < view.x - T || x > view.right + T || y < view.y - T || y > view.bottom + T) continue;
-      if (this.ready(s, id) || this.auto?.node === id) spots.push({ id, at: { x, y } });
+      if (!this.ready(s, id) && this.auto?.node !== id) continue;
+      // the map's water tile may be sand in the painting: the fish and the float go to the painted water beside it; the tile's middle stands in while that water is unread
+      spots.push({ id, at: (app.painted?.baseMode ? app.painted.fishAt(inst.x, inst.y) : undefined) ?? { x, y } });
     }
     const node = this.auto?.kind === 'fish' ? placedAt(this.b, this.auto.node) : undefined;
     const toward = node && node.x * T + T / 2 < this.player.x ? -1 : 1;
@@ -5090,8 +5263,8 @@ export class WorldScene extends Phaser.Scene {
   }
 
   /** The work's bits, thrown up and out from a spot: one of the layer's bursts (effect-layer.ts). */
-  private burst(texture: BurstTexture, x: number, y: number, n: number): void {
-    this.effects.burst(texture, x, y, n);
+  private burst(texture: BurstTexture, x: number, y: number, n: number, ground?: number): void {
+    this.effects.burst(texture, x, y, n, undefined, undefined, ground);
   }
 
   private startBusy(verb: string, ms: number, tick: number): void {
@@ -5197,8 +5370,11 @@ export class WorldScene extends Phaser.Scene {
       // a wolf that keeps its den, or any wolf with motion reduced, draws no crouch: it holds the pose on the kernel's own clock
       if (h.art) h.art.held = hunting && (!rule?.round || !RICH.motion) && crouchHeld(nextBiteAt(this.b, chase) - s.tick);
       if (!rule?.round) {
-        // a wolf that keeps its den stands where it was put, in its idle (it faces the way its still did: left)
-        if (h.art && h.home) this.dressWolf(h, now, [rule?.rect.x ?? 0, rule?.rect.y ?? 0], [0, 0], h.home.x, h.home.y);
+        // a wolf that keeps its den stands where it was put, in its idle, looking the way its place says, and at her while it hunts her (`denHeading`)
+        if (h.art && h.home) {
+          const den: Spot = [rule?.rect.x ?? 0, rule?.rect.y ?? 0];
+          this.dressWolf(h, now, den, denHeading(den, h.art.rest, hunting ? s.state.player.at : undefined), h.home.x, h.home.y);
+        }
         this.snarl(h);
         continue;
       }
@@ -5384,15 +5560,14 @@ export class WorldScene extends Phaser.Scene {
           const { ms, frame: size, pivot } = EFFECTS['landing-dust'];
           const dust = this.effects.play('landing-dust', x + rootShift(leap.found, baseOf(h.spr)), y, now - DUST_FROM * ms, y + 0.5);
           dust?.setFrame(DUST_FROM).setCrop(0, 0, size[0], pivot[1]).setAlpha(0.9);
-          // in a painted land it takes the hour's light from its first frame: unlit it glowed in the night
-          if (dust && app.painted) {
-            keptInPainted.add(dust);
-            dust.setLighting(true);
-          }
+          if (app.painted) litInPainted(dust);
         }
       }
     }
-    if (face && !leap && !crouch) art.dir = face.dir;
+    if (face && !leap && !crouch) {
+      if (art.turn?.to !== face.dir) art.turn = { from: art.dir, to: face.dir, start: now };
+      art.dir = wildTurnDir(art.turn, now);
+    }
     const found = leap ? leap.found : crouch ? crouch.found : creatureClipFor(this.b.sprites as CreatureSprites, h.creature, verb, art.dir);
     if (!found) return undefined;
     if (verb !== art.verb) {
@@ -5530,22 +5705,49 @@ export class WorldScene extends Phaser.Scene {
     this.lanternFor = lanternNight(this.b, s.state, s.pos, s.tick);
     // her torch sheets are drawn ahead, a few steps a frame, so none is made in the frame it first shows (held-torch.ts torchAhead)
     if (this.torchHeld) torchAhead(this.textures, this.b.sprites, (this.normals ??= new NormalMaps(this.textures, this.b.sprites)), String(s.state.player.race).split('/').pop()!);
-    if (app.painted) {
-      this.pool ??= new PaintedPool(this, DEPTH.glow);
-      this.pool.noContact = app.painted.hold.has('nocontact');
-      this.pool.oldBox = app.painted.hold.has('oldbox');
-      this.pool.oldContact = app.painted.hold.has('oldcontact');
-      this.pool.noHerShade = app.painted.hold.has('noherpool');
-      this.pool.noPieceShade = app.painted.hold.has('nopiecepool');
-      this.pool.noRim = app.painted.hold.has('norim');
-      this.pool.noGlass = app.painted.hold.has('noglass');
-      this.pool.gpuBodyOn = app.painted.hold.has('gpubody');
-      this.pool.gpuCheckAll = app.painted.hold.has('gpucheck');
-      this.pool.artMap = app.painted.hold.has('poolart');
-      this.pool.noPasses = removed(app.painted.hold, 'poolPasses');
-      this.pool.wholeMap = app.painted.hold.has('wholelights');
+    if (!app.painted) this.lantern ??= this.add.image(0, 0, 'fx-glow').setBlendMode(Phaser.BlendModes.ADD).setDepth(DEPTH.glow).setScale(2);
+  }
+
+  /**
+   * The night's pools of a painted land, made once, at the first hour a light of the night has (light.ts poolHour, which holds the whole night), so a lamp, a window and a fire light
+   * the ground whether her lantern was ever lit or not. Until 22.12 only `lightLantern` made them, and a night spent in town had none.
+   */
+  private makePools(hold: ReadonlySet<string>, minute: number): void {
+    if (this.pool || !poolHour(minute)) return;
+    const pool = (this.pool = new PaintedPool(this, DEPTH.glow));
+    pool.noContact = hold.has('nocontact');
+    pool.oldBox = hold.has('oldbox');
+    pool.oldContact = hold.has('oldcontact');
+    pool.noHerShade = hold.has('noherpool');
+    pool.noPieceShade = hold.has('nopiecepool');
+    pool.noRim = hold.has('norim');
+    pool.noGlass = hold.has('noglass');
+    pool.gpuBodyOn = hold.has('gpubody');
+    pool.gpuCheckAll = hold.has('gpucheck');
+    pool.artMap = hold.has('poolart');
+    pool.noPasses = removed(hold, 'poolPasses');
+    pool.wholeMap = hold.has('wholelights');
+  }
+
+  /** frames until the lamps' first step is looked at again (preparePools): 0 while something of it is still to be made */
+  private prepareIn = 0;
+
+  /**
+   * From the hour the pools are made until the lamps come on, what their first frame will need is made ahead, a few milliseconds a frame (PaintedPool.prepare): the lamps and the windows
+   * whose pools reach the view, as they will burn at that minute, and the pieces they light. Looked at again every PREPARE_EVERY frames, for a view that moved. Nothing of it is drawn.
+   */
+  private preparePools(pool: PaintedPool, painted: NonNullable<typeof app.painted>, minute: number): void {
+    const on = GATES.lamp.on;
+    if (minute < GATES.fire.on || minute >= on || painted.hold.has('noprepare')) return;
+    if (this.prepareIn > 0) {
+      this.prepareIn--;
+      return;
     }
-    else this.lantern ??= this.add.image(0, 0, 'fx-glow').setBlendMode(Phaser.BlendModes.ADD).setDepth(DEPTH.glow).setScale(2);
+    const view = this.cameras.main.worldView;
+    const lights = poolLightsUnder(painted.hold, [...lampLights(this.lamps, on, view), ...windowLights(this.windows, on, view), ...houseWindowLights(painted.windowLamps(), on, view, painted.houseSeed(), painted.houseDawn())]);
+    if (!lights.length) return;
+    const done = pool.prepare(view, lights, { base: painted.lampsOnLight(), night: this.night, noon: painted.noonLight(), clock: 0, standing: painted.standing(), casters: this.poolCasters(lights), shadowBlur: this.cast?.multiply?.blur });
+    if (done) this.prepareIn = PREPARE_EVERY;
   }
 
   /** A lamp, painted or a lantern post: on a painted land its pool is the night pool's and the light layer adds its head's glow alone; elsewhere the layer draws both. */
@@ -5566,9 +5768,10 @@ export class WorldScene extends Phaser.Scene {
     const hours = poolAt(minuteOfDay(this.b, s.tick), 'fire');
     let seed = 21;
     for (const f of this.fires.values()) {
-      if (!f.spr.visible || f.stage === 'out') continue;
+      // the pack's camp fire stands in for a full or steady fire's own sprite and hides it (campfireFlame): the light is the fire's, whichever picture shows it
+      if ((!f.spr.visible && !f.pvOn) || f.stage === 'out') continue;
       const share = (STAGE_LOOK[f.stage].glow / STAGE_LOOK.full.glow) * hours;
-      if (share > 0) out.push({ x: f.spr.x, y: f.spr.y - FIRE_RISE.light, kind: 'fire', seed: seed++, share });
+      if (share > 0) out.push({ x: f.spr.x, y: f.spr.y - (f.own?.look.rise ?? FIRE_RISE).light, kind: 'fire', seed: seed++, share });
     }
     for (const [id, spr] of this.campArt) {
       if (hours <= 0 || this.b.camps[id]?.slot !== 'fire' || !s.state.player.camp.includes(id)) continue;
@@ -5579,7 +5782,7 @@ export class WorldScene extends Phaser.Scene {
 
   /**
    * Asks for the maps of the sheets she, the animals, the kit's pieces and the town's people show (the first ask of a sheet fetches it, normal-maps.ts) and gives hers once it has come. Called every frame from
-   * update, not only from the night's pool: the day's sun reads the same maps, and a day with no lantern lit has no pool (review of #1213).
+   * update, not only from the night's pool: the day's sun reads the same maps, and a day has no pool until its first dusk (makePools; review of #1213).
    */
   private askNormals(): SheetMaps | undefined {
     const n = (this.normals ??= new NormalMaps(this.textures, this.b.sprites));
@@ -5697,7 +5900,7 @@ export class WorldScene extends Phaser.Scene {
       // light.ts OWN_LIGHT), as the kit's lanterns. No other piece is a post: a house's window light stands at its foot too. `hold=noplatepost` is a measure's lever: the before of the lamp line's pairs
       // a house that draws lit windows takes their light as its own, bounded, from the glass (`piece`, queue 413); `hold=nowinpost` is a measure's lever, the before of its pairs
       const owns = painted.pieceHasWindows(p.i) && !painted.hold.has('nowinpost');
-      out.push({ key: `painted#${p.i}`, view: p.view, maps, covers, depth: p.spr.depth, steady: true, by: p.spr, post: painted.pieceIsLamp(p.i) && !painted.hold.has('noplatepost'), ...(owns ? { piece: p.i } : {}) });
+      out.push({ key: `painted#${p.i}`, view: p.view, maps, covers, depth: p.spr.depth, steady: true, by: p.spr, built: painted.pieceIsBuilt(p.i), post: painted.pieceIsLamp(p.i) && !painted.hold.has('noplatepost'), ...(owns ? { piece: p.i } : {}) });
     }
     return out;
   }
@@ -5957,13 +6160,31 @@ export class WorldScene extends Phaser.Scene {
       box.setTo(f.pv.x - f.pv.originX * f.pv.displayWidth / w, f.pv.y - f.pv.originY * f.pv.displayHeight / h, f.pv.displayWidth / w, f.pv.displayHeight / h);
       over.show(f.pv, this.coversOf(f.pv, box), POOL_ART, w, h, CAMPFIRE_CUT, f.bendShifts);
     }
+    // the marker of a camp fire not built yet (camp-markers.ts) wears the burning ring's picture, half clear: shaded by the night as a body its stones went dark and only the
+    // flame's own pixels stayed bright, in a light's reach, so it read as a fire gone wrong. It is a sign: shown over the pool at its drawn colours, as before any pool was made
+    const night = !!app.painted?.baseMode && !!this.pool && this.night > 0.15;
+    const view = this.cameras.main.worldView;
+    for (const [id, spr] of this.campArt) {
+      if (this.b.camps[id]?.slot !== 'fire') continue;
+      let over = this.flamesOver.get(spr);
+      const inView = spr.x > view.x - 4 * T && spr.x < view.right + 4 * T && spr.y > view.y - 4 * T && spr.y < view.bottom + 4 * T;
+      const marks = night && inView && !this.campLit.has(id) && spr.alpha > 0;
+      spr.setVisible(!marks);
+      if (!marks) {
+        over?.hide();
+        continue;
+      }
+      if (!over) this.flamesOver.set(spr, (over = new FlameOver(this, `flame-over-${++this.flameCount}`, NIGHT_LAYERS.pool + 0.4)));
+      over.show(spr, this.coversOf(spr, spr.getBounds()), POOL_ART);
+    }
   }
 
-  private readonly flamesOver = new WeakMap<Fire, FlameOver>();
+  private readonly flamesOver = new WeakMap<object, FlameOver>();
   private flameCount = 0;
 
   private placeLantern(s: GameSession): void {
     const painted = app.painted;
+    if (painted) this.makePools(painted.hold, minuteOfDay(this.b, s.tick));
     if (!this.lantern && !this.pool) return;
     const lit = !this.falling && this.lanternFor !== undefined && lanternNight(this.b, s.state, s.pos, s.tick) === this.lanternFor;
     this.lantern?.setVisible(lit);
@@ -6028,8 +6249,10 @@ export class WorldScene extends Phaser.Scene {
         for (const p of this.townCasters()) lift(p);
       }
       // the twins are drawn from these in PRE_RENDER (syncTwins), after every move and frame of this update
-      const casters = q.get('normals') === '0' ? [] : this.poolCasters(given);
+      // none by day: no light has its hour, and the pools outlive the night they were made in
+      const casters = q.get('normals') === '0' || !poolHour(minuteOfDay(this.b, s.tick)) ? [] : this.poolCasters(given);
       this.pool.update(this.cameras.main.worldView, given, { base: painted.groundLight(), night: this.night, noon: painted.noonLight(), clock: (window as unknown as { __clock?: number }).__clock ?? this.time.now, standing: painted.standing(), casters, grade: this.grade?.active ? this.grade.grade : undefined, bodyTop: painted.bodyLight(), shadowBlur: this.cast?.multiply?.blur });
+      if (!given.length) this.preparePools(this.pool, painted, minuteOfDay(this.b, s.tick));
       return;
     }
     if (lit && this.lantern) {
@@ -6298,14 +6521,14 @@ export class WorldScene extends Phaser.Scene {
       if (progress > 0.5) sound.sfx('crack', { pan, gain: 0.25 + 0.5 * progress });
       else sound.sfx('thud', { pan, gain: BLOW_GAIN.thud });
       this.burst('fx-chip', x, y, 6);
-      if (progress > 0.4 && img) this.burst('fx-leaf', x, y - img.displayHeight * 0.6, 2 + Math.round(progress * 4));
+      if (progress > 0.4 && img) this.burst('fx-leaf', x, y - img.displayHeight * 0.6, 2 + Math.round(progress * 4), y + T * 0.45);
     } else if (w.kind === 'mine') {
       // the stone starts to give as the wood does: a crack under the blows past the middle, more chips each time
       if (progress > 0.5) sound.sfx('crack', { pan, gain: 0.2 + 0.4 * progress });
       else sound.sfx('strike', { pan, gain: BLOW_GAIN.strike });
       this.burst('fx-dust', x, y, 5);
       this.burst('fx-spark', x, y - 4, 3);
-      this.burst('fx-chip', x, y - 2, 2 + Math.round(progress * 4));
+      this.burst('fx-grit', x, y - 2, 2 + Math.round(progress * 4));
     } else if (w.kind === 'pick') {
       sound.sfx('pluck', { pan, gain: 0.7 });
       this.burst('fx-leaf', x, y - 2, 4);
@@ -6329,7 +6552,7 @@ export class WorldScene extends Phaser.Scene {
     const x = (inst.x + 0.5) * T;
     const y = (inst.y + 0.6) * T;
     sound.sfx('crack', { gain: 0.8 });
-    this.burst('fx-chip', x, y - 2, 10);
+    this.burst('fx-grit', x, y - 2, 10);
     this.burst('fx-dust', x, y, 10);
     this.burst('fx-spark', x, y - 4, 4);
     this.shakeCamera(90, 0.002);
@@ -6373,9 +6596,11 @@ export class WorldScene extends Phaser.Scene {
     }
   }
 
-  /** A soft light on the thing just made: it rises, holds and fades within `SUCCESS_LIGHT_MS`, then is gone (the layer's `light`). */
-  private successLight(x: number, y: number): void {
-    this.effects.light(x, y, 2);
+  /** A soft light on the thing just made: it rises, holds and fades within `SUCCESS_LIGHT_MS`, then is gone (the layer's `light`). `foot` is the thing's lowest edge. */
+  private successLight(x: number, y: number, foot: number): void {
+    const soft = app.painted ? madeLight(this) : undefined;
+    if (soft) this.effects.light(x, y, MADE_LIGHT_SPAN / this.textures.get(soft).getSourceImage().width, soft)?.setDepth(this.overBodies(foot));
+    else this.effects.light(x, y, 2);
   }
 
   /** A little lift of every new item over the player's head, and a cloud when something is built. */
@@ -6402,7 +6627,7 @@ export class WorldScene extends Phaser.Scene {
         const cy = slot ? (slot.y + slot.h / 2) * T : camp ? camp[1] * T + T / 2 : this.player.y;
         this.burst('fx-dust', cx, cy, 18);
         this.burst('fx-spark', cx, cy - 6, 12);
-        this.successLight(cx, cy);
+        this.successLight(cx, cy, slot ? (slot.y + slot.h) * T : camp ? (camp[1] + 1) * T : cy);
       }
       // the far bell, once: after the first mend a save has ever had, never before it and never on a reload
       if (e.e === 'restore' && this.session && farBellDue(this.session.state.player.restored, e.restore)) {
@@ -6419,7 +6644,7 @@ export class WorldScene extends Phaser.Scene {
           if (burn?.until === e.until) f.fedAt = burn.lit < e.until - logMsOf(this.b, s.state, e.id) ? s.tick : -Infinity;
         }
         // lit after its night was lost: no sparks of cheer
-        if (f && !(s && feedTooLate(this.b, s.state, e.id, s.state.tick))) this.burst('fx-spark', f.spr.x, f.spr.y - 8, 10);
+        if (f && !(s && feedTooLate(this.b, s.state, e.id, s.state.tick))) this.burst('fx-spark', f.spr.x, f.spr.y - 8, 10, f.spr.y + 0.5);
       }
       if (e.e !== 'gain') continue;
       const ref = this.b.items[e.item]?.sprite;
@@ -6487,7 +6712,13 @@ export class WorldScene extends Phaser.Scene {
         return;
       }
       const lands = r.events.find((e) => e.e === 'jump');
-      if (lands?.e !== 'jump') return;
+      if (lands?.e !== 'jump') {
+        // the flame she stood in took the last of her health first: no hop will land, so the fall that waited for one begins here
+        const fell = this.fellAfterHop;
+        this.fellAfterHop = null;
+        if (fell) this.fallDown(fell.from, fell.to, fell.pack);
+        return;
+      }
       sound.sfx('step');
       // the figure's own jump clip, stretched over the time in the air; without one it holds its standing frame. A longer way over a gap rises a little higher
       if (!this.playClip('jump', this.b.params.jump.air_ms, true)) this.faceFrame();
@@ -6614,7 +6845,7 @@ export class WorldScene extends Phaser.Scene {
   /** Draws the loose stones as the state has them now: every accepted act on a stone calls it, so the layer never waits for the timer. */
   private redrawStones(): void {
     const s = this.session;
-    if (s) (this.stones ??= new StoneLayer(this, this.b, DEPTH.dig)).refresh(s.state, s.tick);
+    if (s) this.stoneLayer().refresh(s.state, s.tick);
   }
 
   /**
@@ -6701,6 +6932,13 @@ export class WorldScene extends Phaser.Scene {
     this.throwNow(c.aim, c.kind, chargeAt(this.b, Math.floor(this.time.now - c.start)).power, c.assist);
   }
 
+  /** A throw held on the mouse and let go over the page's own windows, or off the page, leaves as one let go on the canvas does. */
+  private listenOutside(): void {
+    this.input.on('pointerupoutside', (pointer: Phaser.Input.Pointer) => {
+      if (pointer.event instanceof MouseEvent && pointer.leftButtonReleased()) this.releaseCharge('mouse');
+    });
+  }
+
   /** One frame of a held throw: draw the aim line at the power reached, and let a charge held past full go on its own. */
   private chargeFrame(s: GameSession): void {
     const c = this.charge;
@@ -6749,7 +6987,7 @@ export class WorldScene extends Phaser.Scene {
       }
       const thrown = r.events.find((e) => e.e === 'stone_thrown');
       if (thrown?.e !== 'stone_thrown') return;
-      const layer = (this.stones ??= new StoneLayer(this, this.b, DEPTH.dig));
+      const layer = this.stoneLayer();
       // the figure throws overhand (a small stone) or pushes with both hands (a large one); the stone leaves the hand at the clip's release
       const size = thrown.kind === ARMS_STONE_KIND ? 'large' : 'small';
       const struck = r.events.some((e) => e.e === 'take_prey') ? strike?.stands : undefined;
@@ -6969,13 +7207,21 @@ export class WorldScene extends Phaser.Scene {
       if (dx === fx && dy === fy) continue;
       order.push([x + dx, y + dy]);
     }
+    let locked: Target | undefined;
     for (const [tx, ty] of order) {
       const t = this.targetAt(s, tx, ty);
-      if (t) return t;
+      if (t && !t.locked) return t;
+      locked ??= t;
     }
     // on the jetty a passage leaves from, once the opening has reached it, the boat is offered (SEA_CROSSING.md); its hours and fare are the kernel's to refuse
     const passage = passageAt(this.b, s.state, s.pos);
     if (passage) return { label: `Board: ${this.b.passages[passage]!.title}`, run: () => void app.ui.board(passage), tile: [s.pos[0], s.pos[1]] };
+    if (locked) return locked;
+    // the maker's card answers on every tile of its place, so it waits until each tile near her was asked for a thing (a find lay unoffered behind it)
+    for (const [tx, ty] of order) {
+      const t = this.creditAt(tx, ty);
+      if (t) return t;
+    }
     // no button takes a hare here (#923): a held B throws a stone at it, and where the stone comes down decides
     // nothing else to do here: with two logs and outside the town, the ground ahead takes a fire (NEXT 21b).
     // It comes after every other target, so a fire never hides a thing the player already faces.
@@ -7052,7 +7298,7 @@ export class WorldScene extends Phaser.Scene {
       return { label: `Enter ${shop?.title ?? 'the shop'}`, run: () => this.enter(door), tile };
     }
     const npc = this.npcAt.get(k);
-    if (npc) return { label: `Talk to ${b.npcs[npc]?.name ?? npc}`, run: () => app.ui.talk(npc), tile };
+    if (npc) return { label: `Talk to ${b.npcs[npc]?.name ?? npc}`, run: () => { this.spokenAt.set(npc, this.clockMs); app.ui.talk(npc); }, tile };
     const nodeId = this.nodeAt.get(k);
     if (nodeId) {
       const inst = placedAt(b, nodeId)!;
@@ -7060,7 +7306,8 @@ export class WorldScene extends Phaser.Scene {
         const r = resourceOf(b, nodeId)!;
         // a gathered node is only ground until it grows back
         if (this.ready(s, nodeId)) {
-          return { label: nodeAction(b, r), run: () => app.ui.gather(nodeId), tile };
+          const lock = nodeLock(b, s.state, r);
+          return { label: lock ?? nodeAction(b, r), run: () => app.ui.gather(nodeId), tile, locked: lock !== undefined };
         }
       } else {
         const img = this.digs.get(nodeId);
@@ -7118,11 +7365,15 @@ export class WorldScene extends Phaser.Scene {
     const house = this.named.filter((bd) => inRect(x, y, bd)).sort((a, b) => a.w * a.h - b.w * b.h)[0];
     const houseCard = house && buildingCard(b, house.slot);
     if (house && houseCard) return { label: `Look at the ${house.name}`, run: () => app.ui.building(houseCard), tile };
-    // a resource, camp or area a creator made keeps its credit: the same card on a press, nothing on the ground
-    for (const slot of b.map.slots) {
+    return undefined;
+  }
+
+  /** A resource, camp or area a creator made keeps its credit: the same card on a press, nothing on the ground. */
+  private creditAt(x: number, y: number): Target | undefined {
+    for (const slot of this.b.map.slots) {
       if (!inRect(x, y, slot)) continue;
-      const credit = creditCard(b, slot.id);
-      if (credit) return { label: `Look at the ${credit.title}`, run: () => app.ui.building(credit), tile };
+      const credit = creditCard(this.b, slot.id);
+      if (credit) return { label: `Look at the ${credit.title}`, run: () => app.ui.building(credit), tile: [x, y] };
     }
     return undefined;
   }
@@ -7179,12 +7430,9 @@ export class WorldScene extends Phaser.Scene {
   private fit(): void {
     const w = this.scale.width;
     const h = this.scale.height;
-    // 4j canvas pixels per unit, j whole (view.ts): the whole step at or above 1.5 times the screen's own
-    const zoom = cameraZoom(Math.min(w, h));
-    this.baseZoom = zoom;
     // a hold on the stone keeps its own zoom through a resize
     this.wheelGlide?.stop();
-    this.cameras.main.setZoom(app.painted ? app.painted.zoom({ cssHeight: h / pixelRatio(), deviceRatio: deviceRatio() }) : this.stoneHeld ? this.heldZoom() : wheelZoom(Math.min(w, h), this.wheel));
+    this.cameras.main.setZoom(this.stoneHeld ? this.heldZoom() : this.placeZoom());
     this.shade.setSize(w, h);
     this.frameKey = '';
     this.drawFrame();
@@ -7202,7 +7450,7 @@ export class WorldScene extends Phaser.Scene {
     this.wheelAt = now;
     this.wheel = next;
     const cam = this.cameras.main;
-    const to = wheelZoom(Math.min(this.scale.width, this.scale.height), next);
+    const to = this.placeZoom();
     const sizeFrame = () => this.vignette?.setDisplaySize(this.scale.width / cam.zoom, this.scale.height / cam.zoom);
     this.wheelGlide?.stop();
     if (!RICH.motion) {
@@ -7283,9 +7531,18 @@ export class WorldScene extends Phaser.Scene {
     });
   }
 
-  /** The stone's zoom: the world's own, STONE_STEPS whole camera steps closer, so its art pixels stay whole device pixels. */
+  /**
+   * The zoom this place has now, for whatever sets or gives back the camera's: the land's own (a painted land has its own rule, painted.ts `zoom`), at the player's wheel step.
+   * Asked by the pixel land's rule alone, the end of the stone's hold left a painted land a third too far out.
+   */
+  private placeZoom(): number {
+    const { width: w, height: h } = this.scale;
+    return zoomAtStep(app.painted ? app.painted.zoom({ cssHeight: h / pixelRatio(), deviceRatio: deviceRatio() }) : cameraZoom(Math.min(w, h)), this.wheel);
+  }
+
+  /** The stone's zoom: STONE_STEPS whole camera steps closer than the view the player has, so its art pixels stay whole device pixels. */
   private heldZoom(): number {
-    return cameraZoom(Math.min(this.scale.width, this.scale.height)) + 4 * STONE_STEPS;
+    return this.placeZoom() + 4 * STONE_STEPS;
   }
 
   /** The hold is over: the zoom comes back to the world's own and the camera follows the player again. */
@@ -7293,7 +7550,7 @@ export class WorldScene extends Phaser.Scene {
     if (!this.stoneHeld) return;
     this.stoneHeld = false;
     const cam = this.cameras.main;
-    cam.setZoom(wheelZoom(Math.min(this.scale.width, this.scale.height), this.wheel)); // the player's own step comes back
+    cam.setZoom(this.placeZoom()); // the player's own step comes back
     this.vignette?.setDisplaySize(this.scale.width / cam.zoom, this.scale.height / cam.zoom);
     // frame-rate free: update() sets the lerp from the frame's dt for these 1200 ms (followLerp), then 1 again
     cam.startFollow(this.player, true, FOLLOW_PER_FRAME_60, FOLLOW_PER_FRAME_60);

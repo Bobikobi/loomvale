@@ -165,7 +165,7 @@ test('a footfall entering water starts a water contact', async () => {
   const { sound, context } = await page();
   sound.unlock();
   const makeBuffer = vi.spyOn(context, 'createBuffer');
-  const ground = { map: { ground: ['.w'], legend: { '.': { tag: 'meadow' }, w: { tag: 'water' } } }, restores: {} } as StepGround;
+  const ground = { map: { ground: ['.w'], legend: { '.': { tag: 'meadow' }, w: { tag: 'water' } } }, restores: {} } as unknown as StepGround;
   sound.footsteps(ground, [], { x: 58, y: 32, walked: 26 }, { x: 72, y: 32, walked: 40 }, 64, false, { id: 'player', race: 'core/human' });
   expect(makeBuffer).toHaveBeenCalledExactlyOnceWith(1, Math.ceil(stepSeconds('water') * context.sampleRate), context.sampleRate);
 });
@@ -280,6 +280,39 @@ describe('the files and play', () => {
     for (const tap of taps.splice(0)) tap();
     await settle();
     expect(player.now()).toEqual({ state: 'routine', source: 'real' });
+  });
+
+  test('a routine whose line drops while the next piece loads is not taken for one that still sounds', async () => {
+    const player = new PiecePlayer(fakeContext().context, new FakeNode() as unknown as AudioNode, { fetcher: (() => new Promise(() => undefined)) as unknown as typeof fetch });
+    player.play('routine', 'real', 2_000);
+    await settle();
+    player.play('night', 'real', 2_000);
+    FakeAudio.made[0]!.emit('error');
+    player.play('routine', 'real', 2_000);
+    await settle();
+    expect(player.now()).toEqual({ state: 'routine', source: 'synth' });
+  });
+
+  test('the routine asked for while the sound still sleeps plays once it wakes, in a browser that loads only what it plays', async () => {
+    const { context } = fakeContext();
+    const woken = new Set<() => void>();
+    Object.assign(context, {
+      state: 'suspended',
+      addEventListener: (_type: string, listener: () => void) => woken.add(listener),
+      removeEventListener: (_type: string, listener: () => void) => woken.delete(listener),
+    });
+    const player = new PiecePlayer(context, new FakeNode() as unknown as AudioNode);
+    player.play('routine', 'real', 2_000);
+    await settle();
+    expect(FakeAudio.made[0]!.playing).toBe(false);
+    Object.assign(context, { state: 'running' });
+    for (const listener of woken) listener();
+    await settle();
+    expect(FakeAudio.made[0]!.playing).toBe(true);
+    // and a routine that is over listens no more
+    player.play(null, 'real', 500);
+    await settle(3_000);
+    expect(woken.size).toBe(0);
   });
 });
 
