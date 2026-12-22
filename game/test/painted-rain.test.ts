@@ -190,7 +190,7 @@ describe('a rain day', () => {
     let t = play(rain, 0, 2000, 1);
     const right = images.find((i) => i.key === STREAK_KEY && i.visible)!.rotation;
     expect(right).toBeLessThan(0);
-    for (; t < 8000; t += 16) rain.step({ time: t, view: VIEW, rain: 1, windX: -0.97, darkness: 0, lights: [] });
+    for (; t < 8000; t += 16) rain.step({ time: t, view: VIEW, rain: 1, windX: -0.97, gust: 0.61, darkness: 0, lights: [] });
     expect(images.find((i) => i.key === STREAK_KEY && i.visible)!.rotation).toBeGreaterThan(0);
   });
 
@@ -230,7 +230,7 @@ describe('the mends of the 1:1 read (19.12)', () => {
     const seen = new Set<number>();
     let t = 0;
     for (; t < 10_000; t += 16) {
-      rain.step({ time: t, view: VIEW, rain: 1, windX: 0.97, darkness: 0, lights: [] });
+      rain.step({ time: t, view: VIEW, rain: 1, windX: 0.97, gust: 0.61, darkness: 0, lights: [] });
       for (const i of images) if (i.key === MARKS_KEY && i.visible && i.x < 80) seen.add(i.frame);
     }
     const crown = [...seen].filter((f) => MARK_FRAMES[f]!.shape.t === 'spray');
