@@ -297,6 +297,11 @@ export class DraftIndex {
     return new DraftIndex(path, home, drafts);
   }
 
+  /** Save what stands beside the rows as this process ends, as a new row is. */
+  save(): void {
+    if (this.writes !== this.path) saveAtExit(this.home);
+  }
+
   /** The file a new row is appended to. */
   get writes(): string {
     return this.home.write;
@@ -307,7 +312,7 @@ export class DraftIndex {
     const lead = endsWithoutNewline(this.writes) ? '\n' : '';
     appendFileSync(this.writes, `${lead}${JSON.stringify(line)}\n`);
     foldLine(this.drafts, line);
-    if (this.writes !== this.path) saveAtExit(this.home);
+    this.save();
   }
 
   /** The drafts whose files are still in the store. A reader that lists, counts, fetches or draws drafts uses this; `drafts` also keeps the removed ones, so an id stays known. */
@@ -1262,7 +1267,12 @@ export function runCli(argv: readonly string[]): number {
     case 'view': {
       if (positional[0] !== 'wrong-draws') throw new Error('Usage: art:drafts view wrong-draws [--write]');
       const text = wrongDrawsText(index.live());
-      if (flags.has('write')) writeFileSync(WRONG_DRAWS_LIBRARY, text);
+      if (flags.has('write')) { // beside the rows it is made of: it holds their prompts
+        const file = join(dirname(index.writes), 'wrong-draws.jsonl');
+        writeFileSync(file, text);
+        index.save();
+        say(`wrote ${file}`);
+      }
       else process.stdout.write(text);
       return 0;
     }
