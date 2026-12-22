@@ -2,6 +2,7 @@
  * A painted land's night pools are there because it is night, not because her lantern was lit (track #1204): until 22.12 only `lightLantern` made them, so a night spent in town,
  * where no lantern is ever lit, had no light on the ground under its lamps, its windows and its fires.
  */
+import { isNight } from '@game/kernel';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import { loadBundle } from '../../tools/test/helpers/world';
 import { app } from '../src/app';
@@ -34,7 +35,7 @@ function town() {
   Object.assign(w, {
     b: bundle, falling: false, lanternFor: undefined, dark: { setVisible() {} }, player: { x: 200, y: 150 },
     lamps: [{ x: 210, y: 150, head: 30 }], windows: [], fires: new Map(), campArt: new Map(), cameras: { main: { worldView: view, zoom: 4 } }, time: { now: 0 },
-    poolCasters: () => [], townCasters: () => [],
+    poolCasters: vi.fn(() => []), townCasters: () => [],
   });
   const at = (minute: number): void => {
     w['night'] = nightAt(minute);
@@ -72,8 +73,17 @@ test('the pools are made once, at the first dusk, and none by day', () => {
   expect(made).toHaveLength(1);
 });
 
-test('no light of the night has an hour outside the pools', () => {
-  for (let m = 0; m < 1440; m++) if (nightAt(m) > 0) expect(poolHour(m), `minute ${m}`).toBe(true);
+test('every minute of the night, and every minute her lantern can burn, has the pools', () => {
+  for (let m = 0; m < 1440; m++) if (nightAt(m) > 0 || isNight(bundle, tickOf(m))) expect(poolHour(m), `minute ${m}`).toBe(true);
+});
+
+test('the day after a night gathers no bodies for the pools', () => {
+  const { w, at } = town();
+  at(1350);
+  expect(w['poolCasters']).toHaveBeenCalledTimes(1);
+  at(720);
+  expect(w['poolCasters']).toHaveBeenCalledTimes(1);
+  expect(made[0]!.lights).toEqual([]);
 });
 
 test('her lantern is only her own light: lighting it makes no pools', () => {

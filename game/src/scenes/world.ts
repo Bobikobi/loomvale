@@ -5246,11 +5246,11 @@ export class WorldScene extends Phaser.Scene {
   }
 
   /**
-   * The night's pools of a painted land, made once: when the night is down or the first of its lights has its hour (light.ts poolHour), so a lamp, a window and a fire light the
-   * ground whether her lantern was ever lit or not. Until 22.12 only `lightLantern` made them, and a night spent in town had none.
+   * The night's pools of a painted land, made once, at the first hour a light of the night has (light.ts poolHour, which holds the whole night), so a lamp, a window and a fire light
+   * the ground whether her lantern was ever lit or not. Until 22.12 only `lightLantern` made them, and a night spent in town had none.
    */
   private makePools(hold: ReadonlySet<string>, minute: number): void {
-    if (this.pool || (this.night <= 0 && !poolHour(minute))) return;
+    if (this.pool || !poolHour(minute)) return;
     const pool = (this.pool = new PaintedPool(this, DEPTH.glow));
     pool.noContact = hold.has('nocontact');
     pool.oldBox = hold.has('oldbox');
@@ -5742,7 +5742,8 @@ export class WorldScene extends Phaser.Scene {
         for (const p of this.townCasters()) lift(p);
       }
       // the twins are drawn from these in PRE_RENDER (syncTwins), after every move and frame of this update
-      const casters = q.get('normals') === '0' ? [] : this.poolCasters(given);
+      // none by day: no light has its hour, and the pools outlive the night they were made in
+      const casters = q.get('normals') === '0' || !poolHour(minuteOfDay(this.b, s.tick)) ? [] : this.poolCasters(given);
       this.pool.update(this.cameras.main.worldView, given, { base: painted.groundLight(), night: this.night, noon: painted.noonLight(), clock: (window as unknown as { __clock?: number }).__clock ?? this.time.now, standing: painted.standing(), casters, grade: this.grade?.active ? this.grade.grade : undefined, bodyTop: painted.bodyLight(), shadowBlur: this.cast?.multiply?.blur });
       return;
     }
