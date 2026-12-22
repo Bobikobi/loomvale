@@ -323,15 +323,18 @@ export class UI {
 
   /**
    * The picture was lost on a page too young to load again at once (context-back.ts): the loading line covers the black view, and
-   * the clock and the buttons wait under it. Gives back how to take it off.
+   * the clock and the buttons wait under it. It lies beside the page's own windows and those are inert, so a window that opens late, or
+   * a button or a box in focus, takes no tap, key or word. Gives back how to take it off.
    */
   coverView(): () => void {
-    this.covered = h('div', { class: 'loading', role: 'status' }, h('div', { class: 'loading-title' }, 'Loading the valley'));
-    this.root.append(this.covered);
+    this.covered = h('div', { class: 'loading over', role: 'status' }, h('div', { class: 'loading-title' }, 'Loading the valley'));
+    document.body.append(this.covered);
+    this.root.inert = true;
     app.session?.pause();
     return () => {
       this.covered?.remove();
       this.covered = undefined;
+      this.root.inert = false;
       app.session?.resume();
     };
   }

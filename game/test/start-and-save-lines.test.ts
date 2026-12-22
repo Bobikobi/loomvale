@@ -90,7 +90,11 @@ test('a view whose picture was lost says the valley loads, and the clock and the
   const start = session.act({ t: 'start', race: 'core/elf', name: '' });
   if (!start.ok) throw new Error(start.error);
   const uncover = ui.coverView();
-  expect(loading().textContent).toBe('Loading the valley');
+  // beside the page's own windows, not among them: whatever opens in there later is inert too
+  const line = (document.body as unknown as MiniElement).querySelector('.loading');
+  expect(line?.textContent).toBe('Loading the valley');
+  expect(loading()).toBeUndefined();
+  expect((root as unknown as HTMLElement).inert).toBe(true);
   expect(session.paused).toBe(true);
   const interact = vi.fn();
   app.world = { interact } as unknown as NonNullable<typeof app.world>;
@@ -102,6 +106,7 @@ test('a view whose picture was lost says the valley loads, and the clock and the
   ui.begin(other);
   expect(other.paused).toBe(true);
   uncover();
-  expect(root.querySelector('.loading')).toBeNull();
+  expect(line?.isConnected).toBe(false);
+  expect((root as unknown as HTMLElement).inert).toBe(false);
   expect(other.paused).toBe(false);
 });
