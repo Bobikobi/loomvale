@@ -5,6 +5,10 @@
  * (animals wear no outline: the owner's pick C of 31.10) must
  * carry ink on at least INK_MIN_SHARE of its edge pixels, else an error names it. The 16 px (density 1)
  * sprites got their outline from the 18.10 rule: they are reported as one summary warning, never failed.
+ *
+ * The townspeople are held by name (owner's pick, 20.12.2026 20:27, public #1523): every sheet of a townsperson, every pose and
+ * view, is a 64 px (density 4) sprite and so is measured above; a townsperson's sheet declared at another density would slip to
+ * the 16 px warning, so it is an error. A new townsperson's handle is added to TOWNSFOLK.
  */
 import { join } from 'node:path';
 
@@ -15,6 +19,10 @@ import { derivedOf, readPng } from './pngcache';
 
 /** The least share of a rich sprite's edge pixels that must be ink (decision of 23.10, PR #305). */
 export const INK_MIN_SHARE = 0.95;
+
+/** Handles of the town's people: their sheets are `chars/<handle>_<pose>_<view>`. */
+export const TOWNSFOLK: readonly string[] = ['maru', 'pell', 'wenna'];
+const townsperson = (name: string): boolean => TOWNSFOLK.some((h) => name.startsWith(`chars/${h}_`));
 
 export function checkInk(a: Assembled): Issue[] {
   const issues: Issue[] = [];
@@ -36,6 +44,14 @@ export function checkInk(a: Assembled): Issue[] {
         share = derivedOf(png, `ink:${s.w},${frameHeight}`, () => inkShareOf(png, s.w, frameHeight));
       } catch {
         continue; // a missing or unreadable PNG is checkKits' error to report
+      }
+      if (townsperson(name) && s.density !== 4) {
+        issues.push({
+          file: `content/kit/${kitId}/${s.file}`,
+          where: `art.ink.${kitId}:${name}`,
+          message: `a townsperson's sheet must be a 64 px (density 4) sprite so the ink edge is measured on it (the owner's pick of 20.12.2026)`,
+          level: 'error',
+        });
       }
       if (s.density === 4) {
         if (share < INK_MIN_SHARE) {

@@ -10,6 +10,7 @@
  *   meadow-wind        the meadow's tall grass at noon, the hour's wind blowing
  *   cross-valley       a minute's walk across several painted units, for the hitch when a unit is first drawn
  *   town-rain          the town square at noon in the rain: the streaks, the marks on the ground and the wet air
+ *   future-load        the same rain day with the load the game has not got yet on the square: 50 people walking (each with 3 outfit layers, or baked), 20 wild creatures, the skill and fire effects firing (tools/src/future-load.ts); a measuring scene only
  *
  * The places and hours come from the two measuring rigs of the lanes that own those costs (the depth-light lane's `walkcost2.ts` scenes `woods:1350:..:14.5,10.9` and
  * `town:1350:..:12.6,4.6`; the plants lane's `proto3.ts` spots `meadow` (925, 724 art px of the painted land) and `camp` (800, 860) at minute 720): read there, not changed.
@@ -19,8 +20,9 @@
  */
 import type { Page } from '../../game/e2e/cdp';
 import { teleport } from '../../game/e2e/teleport';
+import { FUTURE_READY, futureLoadSetup } from './future-load';
 
-export const SCENE_NAMES = ['town-noon', 'town-night', 'town-dusk', 'woods-torch-night', 'camp-night', 'camp-fire-night', 'meadow-wind', 'cross-valley', 'town-rain'] as const;
+export const SCENE_NAMES = ['town-noon', 'town-night', 'town-dusk', 'woods-torch-night', 'camp-night', 'camp-fire-night', 'meadow-wind', 'cross-valley', 'town-rain', 'future-load'] as const;
 export type SceneName = (typeof SCENE_NAMES)[number];
 export const DEFAULT_SCENE: SceneName = 'town-noon';
 
@@ -69,6 +71,8 @@ export interface Scene {
   lantern: boolean;
   /** what must hold in the page before the leg, each named for the refusal */
   expects: readonly Expect[];
+  /** a measuring scene that stands a crowd on the place before the leg (tools/src/future-load.ts), run by `settleScene` before the expects are read: never part of the live game */
+  crowd?: true;
 }
 
 export interface Expect {
@@ -242,6 +246,20 @@ export const SCENES: Record<SceneName, Scene> = {
     lantern: false,
     expects: RAINING,
   },
+  'future-load': {
+    name: 'future-load',
+    about: 'the rain day on the town square with the load still to come: 50 people walking (3 outfit layers each, or baked with `&crowd=baked`), 20 wild creatures, the skill and fire effects firing (a measuring scene only)',
+    minute: 720,
+    query: RAIN_QUERY,
+    place: { kind: 'square' },
+    route: 'band',
+    leg_ms: 20_000,
+    starts: SQUARE_STARTS,
+    max_blocked: 0.2,
+    lantern: false,
+    crowd: true,
+    expects: [...RAINING, { what: 'the crowd (50 people, their outfit layers, 20 creatures and the fires did not all stand: see __futureLoad.missing)', js: FUTURE_READY }],
+  },
 };
 
 /** The stops of the cross-valley walk, in order, as the opening e2e's own slots (game/e2e/valley-walk.ts walks the same ones): the far ones first, so the units not yet drawn come early. */
@@ -300,6 +318,7 @@ export async function settleScene(page: Pick<Page, 'eval' | 'waitFor'>, scene: S
     }
     if (lit !== true) throw new SceneFault(`the scene ${scene.name} did not take: the kernel refused a fire of her own on every tile beside her (${lit})`);
   }
+  if (scene.crowd) await page.eval(`(${futureLoadSetup()}, 1)`);
   for (const e of scene.expects) {
     try {
       await page.waitFor(e.js, `${scene.name}: ${e.what}`, waitMs);

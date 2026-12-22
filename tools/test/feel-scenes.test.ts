@@ -30,8 +30,8 @@ describe('the scene table', () => {
     expect(Math.max(...ROUTE.map((e) => e.at_ms))).toBeLessThan(s.leg_ms);
   });
 
-  test('nine scenes, each under its own name, and the queue knows exactly these', () => {
-    expect([...SCENE_NAMES]).toEqual(['town-noon', 'town-night', 'town-dusk', 'woods-torch-night', 'camp-night', 'camp-fire-night', 'meadow-wind', 'cross-valley', 'town-rain']);
+  test('ten scenes, each under its own name, and the queue knows exactly these', () => {
+    expect([...SCENE_NAMES]).toEqual(['town-noon', 'town-night', 'town-dusk', 'woods-torch-night', 'camp-night', 'camp-fire-night', 'meadow-wind', 'cross-valley', 'town-rain', 'future-load']);
     for (const n of SCENE_NAMES) expect(SCENES[n].name).toBe(n);
     expect([...KNOWN_SCENES]).toEqual([...SCENE_NAMES]);
   });
@@ -54,7 +54,7 @@ describe('the scene table', () => {
     expect(SCENES['cross-valley'].leg_ms).toBe(60_000);
     expect(CROSS_STOPS.length).toBeGreaterThanOrEqual(4);
     // every scene holds the same weather: the clear sky, the rain scene's own rain day, the clouds off in both
-    for (const n of SCENE_NAMES) expect(SCENES[n].query.startsWith(n === 'town-rain' ? '&sky=rain&cloud=0' : '&sky=clear&cloud=0')).toBe(true);
+    for (const n of SCENE_NAMES) expect(SCENES[n].query.startsWith(n === 'town-rain' || n === 'future-load' ? '&sky=rain&cloud=0' : '&sky=clear&cloud=0')).toBe(true);
     expect(SCENES['town-rain'].minute).toBe(720);
     expect(SCENES['town-rain'].place).toEqual({ kind: 'square' });
     expect(SCENES['town-rain'].route).toBe('band');
@@ -77,7 +77,8 @@ describe('the scene table', () => {
     expect(parseFeelArgs(['--clouds', '--scene', 'meadow-wind'])).toMatchObject({ clouds: true, scene: 'meadow-wind' });
     // the rain day has its own sky and is not put under the clear sky's clouds
     expect(() => underClouds(SCENES['town-rain'])).toThrow(SceneFault);
-    for (const n of SCENE_NAMES.filter((x) => x !== 'town-rain')) {
+    expect(() => underClouds(SCENES['future-load'])).toThrow(SceneFault);
+    for (const n of SCENE_NAMES.filter((x) => x !== 'town-rain' && x !== 'future-load')) {
       const { query, ...rest } = underClouds(SCENES[n]);
       expect(query).toBe(SCENES[n].query.replace('cloud=0', 'cloud=2'));
       expect(rest).toEqual((({ query: _q, ...r }) => r)(SCENES[n]));

@@ -461,8 +461,8 @@ describe('a night pool\'s soft sun leaves the contact to the pool (#1204 contact
 
 describe('where two casters\' runs meet, the stronger holds (#1204, review of #1299)', () => {
   // one solid run and one laid at a quarter (her fading shadow's tip) over the same pixels, in either order
-  const solid: Shadow = { spans: [{ x: 0, y: 0, w: 6 }], minX: 0, maxX: 5, height: 1, contact: [], z: [0] };
-  const faint: Shadow = { spans: [{ x: 0, y: 0, w: 6 }], minX: 0, maxX: 5, height: 1, contact: [], z: [0], a: [0.25] };
+  const solid: Shadow = { spans: [{ x: 0, y: 0, w: 6 }], minX: 0, maxX: 5, height: 1, contact: [], base: -1, z: [0] };
+  const faint: Shadow = { spans: [{ x: 0, y: 0, w: 6 }], minX: 0, maxX: 5, height: 1, contact: [], base: -1, z: [0], a: [0.25] };
   test('a run laid at a share never lightens a solid one under it', () => {
     for (const order of [[solid, faint], [faint, solid]]) {
       const out = new BandPainter().paint(order.map((shadow) => ({ x: 2, y: 2, shadow })), 10, 5, 0, true);

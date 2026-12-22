@@ -97,7 +97,7 @@ import { AIR_DENSITY, BANK_AT, BANK_DRIFT, BANK_PERIOD, BANK_TILE, BANK_WEIGHT, 
 import { DIRS, type Dir } from '../input';
 import { ECHOES, WHISPERS, pickOf } from '../lore';
 import { EffectLayer } from '../effect-layer';
-import { CAMPFIRE_SPLIT, EFFECTS, groundBits, landingDust, momentsOf, spawnsOf, type BurstTexture, type MomentAt, type MomentId, type MomentSpawn } from '../effects';
+import { CAMPFIRE_SPLIT, EFFECTS, LAY, LAY_PAINTED, groundBits, landingDust, momentsOf, spawnsOf, type BurstTexture, type MomentAt, type MomentId, type MomentSpawn } from '../effects';
 import { FIRE_ANSWER_LOOK, fireAnswer, newFireAnswer, type FireAnswer } from '../fire-answer';
 import { FightWordLayer, type FightWordPoint } from '../fight-word-layer';
 import { FoeBarLayer, type FoeBarPoint } from '../foe-bar-layer';
@@ -108,7 +108,7 @@ import { buildingCard, creditCard, makerName, namedBuildings, nameShownAt, type 
 import { EDGE_PX } from '../pathedge';
 import { groundBlender, isOpenWater, type TileBlend } from '../groundblend';
 import { deepTile } from '../waterbody';
-import { mirroredAt, plantLook, TUFTS } from '../plantlook';
+import { appearPictures, mirroredAt, plantLook, TUFTS } from '../plantlook';
 import { figureDepth, propDepth } from '../prop-depth';
 import { canopyGroups, gustAt, hash, remapTone, swayOn, toneField, type Tone } from '../richground';
 import { DEFAULT_WIND, leanSignalAt, type Wind } from '../wind';
@@ -164,9 +164,10 @@ import { GroundChunks } from '../groundchunks';
 import { ChunkStream, WORLD_CHUNK, idleSlice } from '../stream';
 import { adopt, baseOf, densityOf, drawnDensity, drawScaled, feetBelow, fitOf, footOrigin, kitImage, kitSprite, lampPoint, lampsOf, layOnGround, rel, retex, selfLit, setRel, takesHour, unitOf } from '../kitart';
 import { footOf, kitFeetOf, type Foot } from '../kit-feet';
-import { cameraZoom, deviceRatio, pixelRatio, wheelStep, wheelZoom, worldToPage } from '../view';
+import { cameraZoom, deviceRatio, pixelRatio, wheelStep, worldToPage, zoomAtStep } from '../view';
 import { frameBoxShare } from '../painted-scale';
-import { AIR_PREFIX, keptInPainted, offTheGround } from '../idle-air';
+import { AIR_PREFIX, glowsInPainted, keptInPainted, litInPainted, offTheGround } from '../idle-air';
+import { MADE_LIGHT_SPAN, madeLight } from '../made-light';
 import { FIGURE_ART_H, behindTrunk } from '../contact';
 import { boxesMeet, figureBox, labelBox, type Box } from '../signature';
 import { LabelLayer, pageScale } from '../label-layer';
@@ -179,6 +180,8 @@ const SMOKE_INSET = 30;
 /** How many frames the lamps' prepared step rests before the view is read again (preparePools). */
 const PREPARE_EVERY = 15;
 const DEPTH = { ground: 0, restore: 1, flat: 2, shadow: 2.5, dig: 3, puff: 3.5, mist: 8000, fog: 9000, motes: 9100, shade: 9500, glow: NIGHT_LAYERS.pool, fx: 9800 };
+/** How far over a body's foot an effect on it lies (units): the painted land's rim of a figure lies 1.5 over her. */
+const OVER_BODY = 2;
 /** the lantern's pool, now held with the rest of the light; LIGHT stays as the name world.ts reads */
 const LIGHT = LIGHT_POOL;
 const NEIGHBOURS: readonly [number, number][] = [
@@ -561,7 +564,6 @@ export class WorldScene extends Phaser.Scene {
   private frameLook = { strength: 0.3, radius: 0.8 };
   private frameKey = '';
   /** the zoom the screen's size asks for, and whether the camera is held close on the returners' stone instead */
-  private baseZoom = 2;
   private stoneHeld = false;
   /** The clock time until which the camera's follow eases in after the stone's release (0 = not easing). */
   private followEaseUntil = 0;
@@ -979,7 +981,7 @@ export class WorldScene extends Phaser.Scene {
     });
     this.veil = this.add.container(0, 0, [this.mist, ...this.banks.map((b) => b.img), ...this.fogs, ...this.fogMotes]).setDepth(DEPTH.mist);
     this.bar = this.add.graphics().setDepth(DEPTH.fx);
-    this.fishing = new FishingView(this, { under: DEPTH.flat + 0.1, over: DEPTH.fx - 1 }, { ink: PALETTE.ink, paper: PALETTE.paper, red: PALETTE.red2, wood: PALETTE.wood });
+    this.fishing = new FishingView(this, { under: DEPTH.flat + 0.1, over: DEPTH.fx - 1 }, this.b.sprites as CreatureSprites, { ink: PALETTE.ink, paper: PALETTE.paper, red: PALETTE.red2, wood: PALETTE.wood });
     this.rings.reset();
     this.bang = this.add.image(0, 0, 'fx-bang').setOrigin(0.5, 1).setDepth(DEPTH.fx).setVisible(false);
     this.shade = this.add.rectangle(0, 0, 10, 10, 0x172a52, 0).setOrigin(0).setScrollFactor(0).setDepth(DEPTH.shade);
@@ -2268,9 +2270,11 @@ export class WorldScene extends Phaser.Scene {
       this.nodeAt.set(key(inst.x, inst.y), id);
     }
     // a node a reaction makes appear stands hidden on its own tile until the condition holds
+    const pictures = appearPictures(appearSlots(this.b).values(), (ref) => this.b.sprites[ref] !== undefined);
     for (const slot of appearSlots(this.b).values()) {
+      const picture = pictures.get(slot.id) ?? slot.def.sprite;
       const bottom = (slot.y + 1) * T;
-      const spr = kitSprite(this, slot.x * T + T / 2, bottom, slot.def.sprite).setOrigin(0.5, 1).setDepth(bottom).setFlipX(mirroredAt(baseName(slot.def.sprite), slot.x, slot.y)).setAlpha(0);
+      const spr = kitSprite(this, slot.x * T + T / 2, bottom, picture).setOrigin(0.5, 1).setDepth(bottom).setFlipX(mirroredAt(baseName(picture), slot.x, slot.y)).setAlpha(0);
       layOnGround(spr);
       this.nodes.set(slot.id, spr);
       this.appearing.add(slot.id);
@@ -3680,14 +3684,13 @@ export class WorldScene extends Phaser.Scene {
       const r = this.b.resources[this.b.instances[id]!.source]!;
       const ready = this.ready(s, id);
       const inHours = !r.hours || (r.hours[0] < r.hours[1] ? hour >= r.hours[0] && hour < r.hours[1] : hour >= r.hours[0] || hour < r.hours[1]);
-      // a gathered node lies flat and faded, the way over it open; a tree is a stump, a sapling and a young tree on its way back, upright
+      // a gathered node is faded, the way over it open, and still stands: at every stage it sorts as a prop does (prop-depth.ts), so a body behind it is covered
       const look = nodeLook(r, (s.state.nodes[id]?.readyAt ?? 0) - s.tick, drawingAt(this.b, id));
       // the texture is set only when it changes, so a frame the sway picked stays
       // on a painted land the tree kinds stand in the painting's own colours (painted-bark.ts): the picture the state asks for, in the tree's own tone
       const ref = app.painted?.skinOf(look.sprite, img.x, img.y) ?? look.sprite;
       if (img.texture.key !== ref) retex(img, ref);
-      if (look.flat) img.setAlpha(look.alpha).setDepth(DEPTH.flat);
-      else img.setAlpha(ready && !inHours ? 0.55 : look.alpha).setDepth(img.y);
+      img.setAlpha(!look.flat && ready && !inHours ? 0.55 : look.alpha).setDepth(propDepth(baseName(look.sprite), r.solid === true, img.y, DEPTH.flat));
       const caster = this.cast?.of(img);
       if (caster) caster.enabled = ready;
     }
@@ -4406,7 +4409,18 @@ export class WorldScene extends Phaser.Scene {
   /** The effects a batch of the kernel's events starts (effects.ts `spawnsOf`): a spark on a landed hit, a starburst on a bite or a critical blow. Motion only. */
   private fightEffects(events: readonly GameEvent[]): void {
     if (!RICH.motion || !this.session) return;
-    for (const spawn of spawnsOf(events, this.session.pos)) this.effects.playSpawn(spawn, this.time.now);
+    for (const spawn of spawnsOf(events, this.session.pos)) {
+      const spr = this.effects.playSpawn(spawn, this.time.now, app.painted ? this.overBodies((spawn.tile[1] + 1) * T) : undefined, app.painted ? LAY_PAINTED : LAY);
+      if (app.painted) glowsInPainted(spr);
+    }
+  }
+
+  /**
+   * On a painted land, the depth over whatever has its foot at `foot` and over the player, and still under a crown whose foot is lower on the screen than both. A body sorts by its
+   * drawn feet (sortPlayer), which hang under its tile's edge: by that edge alone a blow on her was drawn behind her.
+   */
+  private overBodies(foot: number): number {
+    return Math.max(foot + feetBelow(this.player), this.player.depth) + OVER_BODY;
   }
 
   /** The code-drawn moments a batch of the kernel's events starts (effects.ts `momentsOf`); the hurt of a landing waits for the feet. */
@@ -4481,8 +4495,10 @@ export class WorldScene extends Phaser.Scene {
    */
   private dustAt(x: number, y: number): void {
     const tag = this.b.map.legend[this.b.map.ground[y]?.[x] ?? '']?.tag;
-    if (landingDust(tag) && this.effects.has('landing-dust')) this.effects.playSpawn({ id: 'landing-dust', tile: [x, y] }, this.time.now, DEPTH.puff);
-    else this.puffAt(x, y);
+    if (landingDust(tag) && this.effects.has('landing-dust')) {
+      const spr = this.effects.playSpawn({ id: 'landing-dust', tile: [x, y] }, this.time.now, DEPTH.puff, app.painted ? LAY_PAINTED : LAY);
+      if (app.painted) litInPainted(spr);
+    } else this.puffAt(x, y);
   }
 
   /** A little dust at the feet as a step starts, in the colour of the ground left behind. */
@@ -5064,7 +5080,7 @@ export class WorldScene extends Phaser.Scene {
 
   // ------------------------------------------------------------ working
 
-  /** The dark shapes under every fishing spot that has fish, and the line while a cast is on. */
+  /** The fish under every fishing spot that has fish, and the line while a cast is on. */
   private drawFishing(s: GameSession, time: number): void {
     if (!this.fishing) return;
     this.fishSpots ??= Object.keys(this.b.instances).filter((id) => {
@@ -5078,7 +5094,9 @@ export class WorldScene extends Phaser.Scene {
       const x = inst.x * T + T / 2;
       const y = inst.y * T + T / 2;
       if (x < view.x - T || x > view.right + T || y < view.y - T || y > view.bottom + T) continue;
-      if (this.ready(s, id) || this.auto?.node === id) spots.push({ id, at: { x, y } });
+      if (!this.ready(s, id) && this.auto?.node !== id) continue;
+      // the map's water tile may be sand in the painting: the fish and the float go to the painted water beside it; the tile's middle stands in while that water is unread
+      spots.push({ id, at: (app.painted?.baseMode ? app.painted.fishAt(inst.x, inst.y) : undefined) ?? { x, y } });
     }
     const node = this.auto?.kind === 'fish' ? placedAt(this.b, this.auto.node) : undefined;
     const toward = node && node.x * T + T / 2 < this.player.x ? -1 : 1;
@@ -5390,11 +5408,7 @@ export class WorldScene extends Phaser.Scene {
           const { ms, frame: size, pivot } = EFFECTS['landing-dust'];
           const dust = this.effects.play('landing-dust', x + rootShift(leap.found, baseOf(h.spr)), y, now - DUST_FROM * ms, y + 0.5);
           dust?.setFrame(DUST_FROM).setCrop(0, 0, size[0], pivot[1]).setAlpha(0.9);
-          // in a painted land it takes the hour's light from its first frame: unlit it glowed in the night
-          if (dust && app.painted) {
-            keptInPainted.add(dust);
-            dust.setLighting(true);
-          }
+          if (app.painted) litInPainted(dust);
         }
       }
     }
@@ -6427,9 +6441,11 @@ export class WorldScene extends Phaser.Scene {
     }
   }
 
-  /** A soft light on the thing just made: it rises, holds and fades within `SUCCESS_LIGHT_MS`, then is gone (the layer's `light`). */
-  private successLight(x: number, y: number): void {
-    this.effects.light(x, y, 2);
+  /** A soft light on the thing just made: it rises, holds and fades within `SUCCESS_LIGHT_MS`, then is gone (the layer's `light`). `foot` is the thing's lowest edge. */
+  private successLight(x: number, y: number, foot: number): void {
+    const soft = app.painted ? madeLight(this) : undefined;
+    if (soft) this.effects.light(x, y, MADE_LIGHT_SPAN / this.textures.get(soft).getSourceImage().width, soft)?.setDepth(this.overBodies(foot));
+    else this.effects.light(x, y, 2);
   }
 
   /** A little lift of every new item over the player's head, and a cloud when something is built. */
@@ -6456,7 +6472,7 @@ export class WorldScene extends Phaser.Scene {
         const cy = slot ? (slot.y + slot.h / 2) * T : camp ? camp[1] * T + T / 2 : this.player.y;
         this.burst('fx-dust', cx, cy, 18);
         this.burst('fx-spark', cx, cy - 6, 12);
-        this.successLight(cx, cy);
+        this.successLight(cx, cy, slot ? (slot.y + slot.h) * T : camp ? (camp[1] + 1) * T : cy);
       }
       // the far bell, once: after the first mend a save has ever had, never before it and never on a reload
       if (e.e === 'restore' && this.session && farBellDue(this.session.state.player.restored, e.restore)) {
@@ -7233,12 +7249,9 @@ export class WorldScene extends Phaser.Scene {
   private fit(): void {
     const w = this.scale.width;
     const h = this.scale.height;
-    // 4j canvas pixels per unit, j whole (view.ts): the whole step at or above 1.5 times the screen's own
-    const zoom = cameraZoom(Math.min(w, h));
-    this.baseZoom = zoom;
     // a hold on the stone keeps its own zoom through a resize
     this.wheelGlide?.stop();
-    this.cameras.main.setZoom(app.painted ? app.painted.zoom({ cssHeight: h / pixelRatio(), deviceRatio: deviceRatio() }) : this.stoneHeld ? this.heldZoom() : wheelZoom(Math.min(w, h), this.wheel));
+    this.cameras.main.setZoom(this.stoneHeld ? this.heldZoom() : this.placeZoom());
     this.shade.setSize(w, h);
     this.frameKey = '';
     this.drawFrame();
@@ -7256,7 +7269,7 @@ export class WorldScene extends Phaser.Scene {
     this.wheelAt = now;
     this.wheel = next;
     const cam = this.cameras.main;
-    const to = wheelZoom(Math.min(this.scale.width, this.scale.height), next);
+    const to = this.placeZoom();
     const sizeFrame = () => this.vignette?.setDisplaySize(this.scale.width / cam.zoom, this.scale.height / cam.zoom);
     this.wheelGlide?.stop();
     if (!RICH.motion) {
@@ -7337,9 +7350,18 @@ export class WorldScene extends Phaser.Scene {
     });
   }
 
-  /** The stone's zoom: the world's own, STONE_STEPS whole camera steps closer, so its art pixels stay whole device pixels. */
+  /**
+   * The zoom this place has now, for whatever sets or gives back the camera's: the land's own (a painted land has its own rule, painted.ts `zoom`), at the player's wheel step.
+   * Asked by the pixel land's rule alone, the end of the stone's hold left a painted land a third too far out.
+   */
+  private placeZoom(): number {
+    const { width: w, height: h } = this.scale;
+    return zoomAtStep(app.painted ? app.painted.zoom({ cssHeight: h / pixelRatio(), deviceRatio: deviceRatio() }) : cameraZoom(Math.min(w, h)), this.wheel);
+  }
+
+  /** The stone's zoom: STONE_STEPS whole camera steps closer than the view the player has, so its art pixels stay whole device pixels. */
   private heldZoom(): number {
-    return cameraZoom(Math.min(this.scale.width, this.scale.height)) + 4 * STONE_STEPS;
+    return this.placeZoom() + 4 * STONE_STEPS;
   }
 
   /** The hold is over: the zoom comes back to the world's own and the camera follows the player again. */
@@ -7347,7 +7369,7 @@ export class WorldScene extends Phaser.Scene {
     if (!this.stoneHeld) return;
     this.stoneHeld = false;
     const cam = this.cameras.main;
-    cam.setZoom(wheelZoom(Math.min(this.scale.width, this.scale.height), this.wheel)); // the player's own step comes back
+    cam.setZoom(this.placeZoom()); // the player's own step comes back
     this.vignette?.setDisplaySize(this.scale.width / cam.zoom, this.scale.height / cam.zoom);
     // frame-rate free: update() sets the lerp from the frame's dt for these 1200 ms (followLerp), then 1 again
     cam.startFollow(this.player, true, FOLLOW_PER_FRAME_60, FOLLOW_PER_FRAME_60);
