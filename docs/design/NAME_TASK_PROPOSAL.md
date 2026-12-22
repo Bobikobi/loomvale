@@ -43,7 +43,7 @@ The owner, 21.12: no carving; a small task in the first task sets the name, and 
 | `game/src/ui/ui.ts`, `carve.ts`, `game/src/stone.ts` | The name box, at the stone | Ask at the fire; "Later"; drop the two carve boxes and the empty line | small |
 | `content/core/map.json`, `game/src/scenes/world.ts`, `game/src/play3d/world3d.ts` | The camp sign's words in both doors, and a drawn sign in the town | A sign at the camp that opens those words; with no name they read "Your's camp" | small |
 | `kernel/src/step.ts` | `carve` sets an empty name once | Nothing: the action keeps its old name so logs replay | none |
-| `server/src/handover.ts` | Keeps an opening only if the names match | Keep it under a new name | medium |
+| `server/src/handover.ts`, `ledger.ts` | Keeps an opening only if the names match; the proof replays the log and compares the name too | Keep it under a new name, with the new name written in the opening's log row and used on replay; else the proof fails and the player gets no board row | medium |
 | `server/src/boards.ts` | Proof, four scores, weekly rows | Nothing calls it outside tests: run it at sign-up and daily; shared places (ties split by account id today); one standing board | medium |
 | `server/src/api.ts` | `/stats` | A signed-in read of the board: name, race, place | medium |
 | `server/migrations/`, `server/src/auth/`, `game/src/ui/signup.ts` | Unique names; closing an account clears its rows | The listing choice, stored and changeable | medium |
