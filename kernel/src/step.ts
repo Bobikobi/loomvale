@@ -364,7 +364,10 @@ function refuseRoom({ b, s }: Ctx, items: readonly string[]): never {
   if (bagUsed(b, s) >= bagCapacity(b, s)) refuse('Your bag is full.');
   const name = new Set(items).size === 1 ? (b.items[items[0]!]?.name ?? items[0]!) : undefined;
   if (name === undefined) refuse('No room for what is here.');
-  refuse(`No room for ${name.includes("'s ") ? name : `the ${name.charAt(0).toLowerCase()}${name.slice(1)}`}.`);
+  // "Maru's coin" is a person's and stands as it is; "Wayfarer's scarf" is a kind of scarf
+  const whose = name.includes("'s ") ? name.slice(0, name.indexOf("'s ")) : undefined;
+  const person = whose !== undefined && Object.values(b.npcs).some((n) => n.name.split(' ').includes(whose));
+  refuse(`No room for ${person ? name : `the ${name.charAt(0).toLowerCase()}${name.slice(1)}`}.`);
 }
 
 const walkableCache = new WeakMap<Bundle, ReturnType<typeof makeWalkable>>();
