@@ -18,7 +18,7 @@ export function roomZoom(w: number, h: number, roomW: number, roomH: number): nu
 const AHEAD = 0.24;
 
 /**
- * The world y the camera is centred on for a player whose feet are at `feet`: ahead of them by `AHEAD`, in whole units so nothing falls between two pixels, and held so that no more is
+ * The world y the camera is centred on for a player whose feet are at `feet`: ahead of them by `AHEAD` (rounded up to a whole unit), and held so that no more is
  * shown past the room's `top` and `bottom` than there must be; the room's middle when all of it shows.
  */
 export function roomCentreY(feet: number, viewH: number, top: number, bottom: number): number {
