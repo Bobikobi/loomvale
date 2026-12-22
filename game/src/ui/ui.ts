@@ -252,8 +252,10 @@ export class UI {
     // toasts held by a box go up once it closes, unless the next box of the same beat opens at once
     this.runBandSoon();
     // the same for what waits on a clear screen: the next box of the beat may open at once
-    window.clearTimeout(this.clearTimer);
-    this.clearTimer = window.setTimeout(() => this.runWaiting(), 0);
+    if (this.waiting.size > 0) {
+      window.clearTimeout(this.clearTimer);
+      this.clearTimer = window.setTimeout(() => this.runWaiting(), 0);
+    }
   }
 
   /** Runs `show` now, or once no window is open: one of each `kind` waits, the last told. */
