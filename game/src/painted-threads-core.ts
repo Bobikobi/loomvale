@@ -238,7 +238,7 @@ export interface Patch {
   y: number;
   w: number;
   h: number;
-  data: ArrayLike<number>;
+  data: Uint8ClampedArray;
 }
 
 /** the sRGB curve of every byte: a chunk asks for it some fifty thousand times */

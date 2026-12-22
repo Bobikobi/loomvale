@@ -233,13 +233,16 @@ const waterAt = (p: Patch, x: number, y: number): boolean => {
   return b > r && b >= g;
 };
 
-/** the most blue to a red in path earth, and the luma past which warm ground is sand and no longer earth */
+/** the most blue to a red in path earth, and in a pale path with light px in it (the heath's); the luma from which a warm px is a light one, and the share of the warm px that is light in sand */
 const EARTH_BLUE = 0.4;
+const PALE_BLUE = 0.42;
 const SAND_LUMA = 175;
+const SAND_SHARE = 0.2;
 
 /**
  * Warm light ground on most of the 7 x 7 round a px (path earth, sand, paving, a tan wall): no shade falls on it, and no sprout stands on it but path earth's. `earth` is path earth: the
- * valley's paths hold 0.27 to 0.38 blue to a red and are 157 light at most; its sand, paving, heather and painted walls hold 0.44 to 0.6, and sand is 200 light and more.
+ * valley's paths hold 0.24 to 0.38 blue to a red and hardly a light px, the heath's pale one 0.35 to 0.42 with some light px; its sand, paving, heather and painted walls hold 0.44 to 0.6,
+ * and nearly every px of sand is a light one.
  */
 function warmAt(p: Patch, x: number, y: number): '' | 'warm' | 'earth' {
   let n = 0;
@@ -257,7 +260,8 @@ function warmAt(p: Patch, x: number, y: number): '' | 'warm' | 'earth' {
       if (l > SAND_LUMA) sand++;
     }
   }
-  return n <= 19 ? '' : blue < red * EARTH_BLUE && sand < 3 ? 'earth' : 'warm';
+  if (n <= 19) return '';
+  return sand < 3 ? (blue < red * EARTH_BLUE ? 'earth' : 'warm') : blue < red * PALE_BLUE && sand < n * SAND_SHARE ? 'earth' : 'warm';
 }
 
 /** A chunk's grass as it goes into the ground: its blades (the ones near the line made smaller), the sprouts past the line, and the marks their feet leave on the ground. */
@@ -550,7 +554,7 @@ export function barePatch(p: Patch, i: number, j: number): Patch {
   const data = new Uint8ClampedArray(w * h * 4);
   for (let row = 0; row < h; row++) {
     const at = ((y + row - p.y) * p.w + (x - p.x)) * 4;
-    for (let k = 0; k < w * 4; k++) data[row * w * 4 + k] = p.data[at + k]!;
+    data.set(p.data.subarray(at, at + w * 4), row * w * 4);
   }
   return { x, y, w, h, data };
 }

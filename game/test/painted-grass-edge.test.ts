@@ -79,7 +79,7 @@ describe('the grass goes into the ground', () => {
     const place = (t: { x: number; y: number; h: number; shape: number }) => [t.x, t.y, t.h, t.shape];
     const speckled = (x: number, y: number, w: number, h: number): Patch => {
       const p = green(x, y, w, h);
-      const data = p.data as Uint8ClampedArray;
+      const data = p.data;
       // pebbles set by their place in the land
       for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) if (((x + i) >> 2) % 7 === 3 && ((y + j) >> 2) % 5 === 1) data.set([150, 150, 148], (j * w + i) * 4);
       return p;
@@ -94,15 +94,17 @@ describe('the grass goes into the ground', () => {
 
   it('stands sprouts on path earth, and none on sand or on a wall', () => {
     const line = 40;
-    const beside = (r: number, g: number, b: number, plant: EdgeReads['plant'] = none): number => {
+    const beside = (r: number, g: number, b: number, plant: EdgeReads['plant'] = none, light = 0): number => {
       const p = green(patch.x, patch.y, patch.w, patch.h);
-      const data = p.data as Uint8ClampedArray;
-      for (let k = 0; k < p.w * p.h; k++) if ((k % p.w) + p.x >= line) data.set([r, g, b], k * 4);
+      const data = p.data;
+      for (let k = 0; k < p.w * p.h; k++) if ((k % p.w) + p.x >= line) data.set(light && k % light === 0 ? [240, 190, 98] : [r, g, b], k * 4);
       return chunkGrass(0, 0, p, { meadow: westOf(line), plant }, none).threads.filter((t) => t.x >= line).length;
     };
     // the valley's own colours: its path, its sand, a terrace's wall
     expect(beside(176, 125, 55)).toBeGreaterThan(5);
     expect(beside(250, 212, 129)).toBe(0);
+    // the heath's pale path: a light px in every eight
+    expect(beside(186, 140, 75, none, 8)).toBeGreaterThan(5);
     expect(beside(157, 126, 84)).toBe(0);
     // green ground with a wall's picture over it
     expect(beside(70, 100, 36)).toBeGreaterThan(5);
