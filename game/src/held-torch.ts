@@ -9,6 +9,7 @@
  */
 import type * as Phaser from 'phaser';
 
+import { standVerb } from './figure-base';
 import { type NormalMaps, workStage } from './normal-maps';
 import { type Band, adoptStorage, bandRenderer, bandStorage, layBand } from './tex-bands';
 import { PIECES, type Picture, cleanCells, composeStage, paint, torchOffset, torchSheetOf, whole } from './torch-compose';
@@ -24,7 +25,7 @@ export const TORCH_FLAME_FRAMES = 8;
 export const FLAME_SEAT = 4;
 
 /** each race's flame sheet, by its drawn height in art px (content: props/torch_flame_<h>) */
-const FLAMES: Readonly<Record<string, number>> = { human: 14, elf: 13, skeleton: 18 };
+const FLAMES: Readonly<Record<string, number>> = { human: 10, elf: 13, skeleton: 18 };
 
 /** The sheet a key shows, its torch copy or itself. */
 export const untorched = (key: string): string => (key.startsWith(TORCH_PREFIX) ? key.slice(TORCH_PREFIX.length) : key);
@@ -76,7 +77,7 @@ function partsOf({ textures, sprites }: Where, key: string) {
   const s = torchSheetOf(key);
   if (!s) return undefined;
   const info = sprites[key];
-  const standKey = `${s.kit}${s.race}_hit_${s.view}`;
+  const standKey = `${s.kit}${s.race}_${standVerb(s.race)}_${s.view}`;
   const patchKey = `${s.kit}${s.race}_torch_${s.view}`;
   if (!info || !textures.exists(key) || !textures.exists(standKey) || !textures.exists(patchKey)) return undefined;
   const picture = (k: string) => textures.get(k).getSourceImage() as unknown as Picture;

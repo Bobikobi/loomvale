@@ -265,13 +265,11 @@ describe('which verb answers what', () => {
 
 /**
  * #742 stage 2: the kit the game ships holds the approved clips. Every race, view and verb of the 15.11 set resolves to its
- * packed sheet, in both facings of the left view; the one parked cell (the human's fish from behind) resolves to nothing, so the
- * engine falls back as before.
+ * packed sheet, in both facings of the left view.
  */
 describe('the packed kit', () => {
   const RACES = ['core/human', 'core/elf', 'core/skeleton'];
   const VERBS = ['strike', 'guard', 'dodge', 'hit', 'fell', 'quarry', 'fish', 'pickup'] as const;
-  const PARKED = 'core/human|fish|back';
   let real: ClipSprites;
 
   beforeAll(() => {
@@ -280,7 +278,7 @@ describe('the packed kit', () => {
     real = a.bundle!.sprites as ClipSprites;
   });
 
-  test.each([['walk', 'jog', 19.75], ['slow_walk', 'slow_walk', 12.5]] as const)(
+  test.each([['walk', 'jog', 7.09], ['slow_walk', 'slow_walk', 5.533]] as const)(
     '%s draws the B body %s in each view and advances by distance',
     (gait, verb, rawTravel) => {
       for (const view of CLIP_VIEWS) {
@@ -333,16 +331,12 @@ describe('the packed kit', () => {
     expect(gaitPose(real, 'sneak', 'core/skeleton', 'left', 0)!.key).toBe('core/base-kit:chars/skeleton_sneak_left');
   });
 
-  test('71 sheets: each (race, view, verb) finds its own sheet, with a frame time, a feet anchor and a display fit', () => {
+  test('72 sheets: each (race, view, verb) finds its own sheet, with a frame time, a feet anchor and a display fit', () => {
     let found = 0;
     for (const race of RACES) {
       for (const view of CLIP_VIEWS) {
         for (const verb of VERBS) {
           const hit = clipFor(real, verb, race, FACING[view]);
-          if (`${race}|${verb}|${view}` === PARKED) {
-            expect(hit, PARKED).toBeUndefined();
-            continue;
-          }
           expect(hit, `${race} ${verb} ${view}`).toBeDefined();
           expect(hit!.key).toBe(`core/base-kit:chars/${race.slice(5)}_${verb}_${view}`);
           const sprite = real[hit!.key]!;
@@ -360,8 +354,8 @@ describe('the packed kit', () => {
         }
       }
     }
-    expect(found).toBe(71);
-    expect(Object.values(real).filter((s) => s.clip && RACES.includes(s.clip.race) && (VERBS as readonly string[]).includes(s.clip.verb))).toHaveLength(71);
+    expect(found).toBe(72);
+    expect(Object.values(real).filter((s) => s.clip && RACES.includes(s.clip.race) && (VERBS as readonly string[]).includes(s.clip.verb))).toHaveLength(72);
   });
 
   test('the stones\' 27 clips (DECISIONS 2026-11-23): carry on 192 px frames, throw and push on 128 px, each about 0.7 to 0.9 s, the feet on one anchor row', () => {
@@ -400,7 +394,7 @@ describe('the packed kit', () => {
         expect(loaded, `${race} ${verb}`).toContain(found!.key);
       }
     }
-    expect(Object.values(real).filter((s) => s.clip)).toHaveLength(181);
+    expect(Object.values(real).filter((s) => s.clip)).toHaveLength(182);
     expect(raceClips(real, 'core/dragon')).toEqual([]);
   });
 
