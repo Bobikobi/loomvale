@@ -173,7 +173,8 @@ async function quarry() {
     setLighting: () => picture, setTint: () => picture,
   });
   Object.assign(world, { add: { sprite: () => { children.push(picture); return picture; } } });
-  const ui = Object.assign(Object.create(UI.prototype) as UI, { layers: [], titleOpen: false });
+  const ui = Object.create(UI.prototype) as UI;
+  Object.assign(ui, { layers: [], titleOpen: false });
   Object.assign(app, { bundle: fixture, controls: { direction: () => null }, session: s, world, ui });
   await world.startWork(node);
   expect(s.facing).toBe('right');

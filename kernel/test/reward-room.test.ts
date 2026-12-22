@@ -4,7 +4,7 @@
  */
 import { beforeAll, describe, expect, test } from 'vitest';
 
-import { type Bundle, type State, type Tile, loadMax, loadWeight, newState, npcTile, placeRoom, seaWindow, serialize, step } from '@game/kernel';
+import { type Bundle, type State, type Tile, bagCapacity, bagUsed, loadMax, loadWeight, newState, npcTile, placeRoom, seaWindow, serialize, step } from '@game/kernel';
 
 import { bfsNear, loadBundle } from '../../tools/test/helpers/world.js';
 
@@ -60,6 +60,18 @@ describe('a quest reward with no room', () => {
     fillCells(s);
     expect(placeRoom(bundle, s, 'core/branch')).toBe(0);
     expect(step(bundle, s, { t: 'turnin', quest, at }, 0)).toEqual({ ok: false, error: 'Your bag is full.' });
+  });
+
+  test('a bag with a free cell the reward does not fit names the reward, as every other gain does', () => {
+    const quest = 'core/something-warm';
+    const { s, at } = atGiver(quest);
+    s.player.made['core/herb-stew'] = 1;
+    fillCells(s);
+    for (let n = s.player.bag['core/sunleaf']!; bagUsed(bundle, s) >= bagCapacity(bundle, s) && n > 0; n--) s.player.bag['core/sunleaf']! -= 1;
+    // a log takes more than the cells one leaf gives back
+    const def = bundle.quests[quest]!;
+    const logs: Bundle = { ...bundle, quests: { ...bundle.quests, [quest]: { ...def, reward: { ...def.reward, items: [{ item: 'core/log', qty: 1 }] } } } };
+    expect(step(logs, s, { t: 'turnin', quest, at }, 0)).toEqual({ ok: false, error: 'No room for the log.' });
   });
 
   test('the room the brought thing leaves counts', () => {

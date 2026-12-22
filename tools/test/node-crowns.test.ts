@@ -3,40 +3,95 @@ import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { runCheck } from '../src/check';
 import { REPO_ROOT } from '../src/load';
-import { crownOver, nodeCrownIssues, plateCrowns, setCrowns, standingNodes, type Crown } from '../src/node-crowns';
+import { GRAIN, HIDDEN_PCT, hiddenNodes, hiddenShare, nodeCrownIssues, pieceCover, shapeOf, standingNodes, type Cover, type Standing } from '../src/node-crowns';
 
-// tile 5,5: its middle column is scene x 288, its bottom edge scene y 320
-const mushrooms = { id: 'm', x: 5, y: 5, art: 8 };
-const oak = (foot: number, x = 240): Crown => ['oak #1', x, foot - 120, 100, 120, foot];
+// a thing 16 px wide and 8 high on tile 5,5: its foot is scene y 320
+const full = () => true;
+const mushrooms: Standing = { id: 'm', tile: [5, 5], foot: 320, x: 280, y: 312, w: 16, h: 8, opaque: full };
+const wall = (foot: number, x = 240, w = 100): Cover => ({ who: 'ruin #1', foot, x, y: foot - 120, w, h: 120, opaque: full });
 
-describe('a node behind a painted crown', () => {
-  it('is named when the tree stands lower on the screen and its picture covers the middle of the drawing', () => {
-    expect(crownOver(mushrooms, [oak(380)])?.[0]).toBe('oak #1');
+describe('how much of a node something stands before', () => {
+  it('is all of it when the piece stands lower on the screen and covers it, and names the piece', () => {
+    expect(hiddenShare(mushrooms, [wall(380)])).toEqual({ pct: 100, by: 'ruin #1' });
   });
-  it('is let be before the tree, beside it, or below its crown', () => {
-    expect(crownOver(mushrooms, [oak(300)])).toBeUndefined();
-    expect(crownOver(mushrooms, [oak(380, 300)])).toBeUndefined();
-    expect(crownOver(mushrooms, [oak(440)])).toBeUndefined();
+  it('is none before the piece, beside it, or below its picture', () => {
+    expect(hiddenShare(mushrooms, [wall(300)])).toEqual({ pct: 0 });
+    expect(hiddenShare(mushrooms, [wall(380, 300)])).toEqual({ pct: 0 });
+    expect(hiddenShare(mushrooms, [wall(440)])).toEqual({ pct: 0 });
   });
-  it('is let be when it is an oak itself: taller than a tile, it shows over what stands before it', () => {
-    expect(crownOver({ ...mushrooms, art: 104 }, [oak(380)])).toBeUndefined();
+  it('counts the pixels, and a pixel under two pieces once', () => {
+    expect(hiddenShare(mushrooms, [wall(380, 284), wall(400, 288)]).pct).toBe(75);
   });
-  it('takes the trees and bushes of the plate and no rock', () => {
-    const o = { i: 3, x0: 1, y0: 2, w: 3, h: 4, fy: 6 };
-    expect(plateCrowns([{ ...o, kind: 'oak' }, { ...o, kind: 'rock' }])).toEqual([['oak #3', 1, 2, 3, 4, 6]]);
+  it('sees through the clear pixels of a piece', () => {
+    expect(hiddenShare(mushrooms, [{ ...wall(380), opaque: (x) => x < 44 }]).pct).toBe(25);
   });
-  it('takes the woods and the kit trees set over the plate', () => {
-    const crowns = setCrowns({ trees: [{ id: 'w', x: 100, y: 200, w: 40, h: 80 }] }, [{ sprite: 'core/base-kit:props/tree_oak', x: 5, y: 6 }], []);
-    expect(crowns[0]).toEqual(['woods tree w', 80, 120, 40, 80, 200]);
-    expect(crownOver({ ...mushrooms, art: 64 }, crowns.slice(1))?.[0]).toContain('tree_oak');
+  it('is read on the lowest tile of a thing taller than one', () => {
+    const oak: Standing = { ...mushrooms, y: 192, h: 128 };
+    // a wall over the upper tile only, and one over half of the lower tile
+    expect(hiddenShare(oak, [{ ...wall(380), y: 150, h: 106 }]).pct).toBe(0);
+    expect(hiddenShare(oak, [{ ...wall(380), y: 288, h: 90 }]).pct).toBe(50);
+  });
+  it('counts a piece that stands higher on the screen when it is a find: a find lies on the ground, under everything', () => {
+    const behind = { ...wall(316), h: 124 };
+    expect(hiddenShare(mushrooms, [behind]).pct).toBe(0);
+    expect(hiddenShare({ ...mushrooms, lies: true }, [behind]).pct).toBe(100);
+  });
+  it('leaves a node out of its own way', () => {
+    expect(hiddenShare(mushrooms, [{ ...wall(380), id: 'm' }]).pct).toBe(0);
+  });
+});
+
+describe('a piece of the plate as it is kept', () => {
+  it('has the shape it was read from, cell by cell, in a width that is no whole number of cells', () => {
+    const opaque = (x: number, y: number) => x >= 8 && y < 4;
+    const kept = pieceCover(['rock #1', 10, 20, 18, 9, 29, shapeOf(18, 9, opaque)]);
+    for (let y = 0; y < 9; y++) for (let x = 0; x < 18; x++) expect(kept.opaque(x, y), `${x},${y}`).toBe(opaque(x, y));
+    expect(18 % GRAIN).not.toBe(0);
   });
 });
 
 describe('the valley', () => {
   const bundle = runCheck().assembled.bundle!;
+  const { pieces } = JSON.parse(readFileSync(join(REPO_ROOT, 'game', 'painted', 'valley-v1.crowns.json'), 'utf8'));
+  const share = Object.fromEntries(hiddenNodes(bundle, pieces).map((n) => [n.id, n]));
+  /** the world with these put on other tiles */
+  const moved = (to: Record<string, [number, number]>) => {
+    const instances = { ...bundle.instances };
+    for (const [id, [x, y]] of Object.entries(to)) instances[id] = { ...instances[id]!, x, y };
+    return { ...bundle, instances };
+  };
 
-  it('has no node behind a crown', () => {
+  it('has no hidden node', () => {
     expect(nodeCrownIssues(bundle).map((i) => i.where)).toEqual([]);
+  });
+  it('fails on a node whose picture it cannot read, and does not pass it by', () => {
+    const r = bundle.resources['core/forest-mushrooms']!;
+    const blind = { ...bundle, resources: { ...bundle.resources, [r.id]: { ...r, sprite: 'core/base-kit:props/no_such' } } };
+    expect(nodeCrownIssues(blind)[0]).toMatchObject({ level: 'error', message: expect.stringContaining('core/forest-mushrooms#0 (core/base-kit:props/no_such) has no picture') });
+  });
+  it('fails on a prop whose picture it cannot read: what stands behind it would pass unseen', () => {
+    const props = bundle.map.props.map((p) => (p.id === 'core/hill-lantern' ? { ...p, sprite: 'core/base-kit:props/no_such' } : p));
+    expect(nodeCrownIssues({ ...bundle, map: { ...bundle.map, props } })[0]).toMatchObject({ level: 'error', message: expect.stringMatching(/^prop core\/hill-lantern .*no_such\) has no picture/) });
+  });
+  it('shows the whole of the mushrooms beside the stone heap and of the mound outside the ruin\'s east wall', () => {
+    expect(share['core/forest-mushrooms#1']).toMatchObject({ tile: [19, 27], pct: 0 });
+    expect(share['core/ruins-deep#1']).toMatchObject({ tile: [29, 9], pct: 0 });
+  });
+  it('fails the check when they are put back: the heap hides the mushrooms, the ruin\'s wall most of the mound', () => {
+    const issues = nodeCrownIssues(moved({ 'core/forest-mushrooms#1': [18, 26], 'core/ruins-deep#1': [27, 13] }));
+    expect(issues.map((i) => [i.level, i.where])).toEqual([['error', 'node.crown:core/forest-mushrooms#1'], ['error', 'node.crown:core/ruins-deep#1']]);
+    expect(issues[0]!.message).toMatch(/100% hidden.*behind rock #/);
+    expect(issues[1]!.message).toMatch(/behind ruin #/);
+  });
+  it('fails on a prop of the map too: the lantern post of the hill, on a mound right behind it', () => {
+    expect(nodeCrownIssues(moved({ 'core/lantern-foot#0': [29, 13] }))[0]?.message).toMatch(/core\/lantern-foot#0 .*behind prop core\/hill-lantern/);
+  });
+  it('lets a bush behind a tree be, as a wood looks: under half covered', () => {
+    // the core's own, so a creator's node set down in a wood does not fail here
+    for (const id of ['core/lantern-foot#0', 'core/oak-trees#13']) {
+      expect(share[id]!.pct, id).toBeGreaterThan(25);
+      expect(share[id]!.pct, id).toBeLessThan(HIDDEN_PCT);
+    }
   });
   it('gives every moved kind its whole number of nodes: a slot too small for its count would drop one in silence', () => {
     for (const id of ['berry-bushes', 'wild-herbs', 'forest-mushrooms', 'fallen-logs', 'river-stones'].map((x) => `core/${x}`)) {
@@ -46,17 +101,20 @@ describe('the valley', () => {
     }
   });
   it('stands no node on a loose stone\'s spot, nor right of a large one, where the figure faces it to lift it', () => {
-    const taken = new Set(standingNodes(bundle).map((n) => `${n.x},${n.y}`));
+    const taken = new Set(standingNodes(bundle).filter((n) => !n.lies).map((n) => n.tile.join()));
     const spots = bundle.map.stones?.spots ?? [];
     expect(spots.length).toBeGreaterThan(0);
     expect(spots.filter((s) => taken.has(`${s.x},${s.y}`))).toEqual([]);
     expect(spots.filter((s) => s.kind === 'core/large-stone' && taken.has(`${s.x + 1},${s.y}`))).toEqual([]);
   });
   it('fails the check when one is put back where a crown hid it', () => {
-    const at = bundle.instances['core/forest-mushrooms#6']!;
-    const back = { ...bundle, instances: { ...bundle.instances, 'core/forest-mushrooms#6': { ...at, x: 14, y: 19 } } };
-    const issues = nodeCrownIssues(back);
-    expect(issues.map((i) => [i.level, i.where])).toEqual([['error', 'node.crown:core/forest-mushrooms#6']]);
+    expect(nodeCrownIssues(moved({ 'core/forest-mushrooms#6': [14, 19] })).map((i) => i.where)).toEqual(['node.crown:core/forest-mushrooms#6']);
+  });
+  it('fails the check when a find is put back where a crown hid it: the opening\'s trowel at 4,14 and four spots of the hall', () => {
+    const back = bundle.map.moved_nodes!.filter((m) => /slid-trowel|ruins-hall/.test(m.id)).map((m): [string, [number, number]] => [m.id, [m.x, m.y]]);
+    expect(nodeCrownIssues(moved(Object.fromEntries(back))).map((i) => i.where.slice('node.crown:'.length)).sort()).toEqual([
+      'core/ruins-hall#0', 'core/ruins-hall#1', 'core/ruins-hall#4', 'core/ruins-hall#5', 'core/slid-trowel#0',
+    ]);
   });
   it('holds the nodes a reaction makes appear, but not one whose reaction can never hold there', () => {
     const ids = standingNodes(bundle).map((n) => n.id);
@@ -64,9 +122,11 @@ describe('the valley', () => {
     // the log on the meadow: the rain's mushrooms ask for grove ground
     expect(ids).not.toContain('core/mushrooms-after-rain@core/fallen-logs#4');
   });
-  it('reads the crowns of the scene the manifest names', () => {
+  it('reads the shapes of the plate the manifest names', () => {
     const read = (f: string) => JSON.parse(readFileSync(join(REPO_ROOT, 'game', 'painted', f), 'utf8'));
-    const scene = read('valley-v1.json').files.find((f: { path: string }) => f.path === 'scene.json');
-    expect(read('valley-v1.crowns.json').scene_sha256).toBe(scene.sha256);
+    const files = Object.fromEntries(read('valley-v1.json').files.map((f: { path: string; sha256: string }) => [f.path, f.sha256]));
+    const { from } = read('valley-v1.crowns.json');
+    expect(Object.keys(from)).toHaveLength(6);
+    for (const [path, sha] of Object.entries(from)) expect(files[path], path).toBe(sha);
   });
 });

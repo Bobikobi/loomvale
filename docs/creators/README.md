@@ -35,9 +35,9 @@ This guide walks through adding someone to the valley: a named character who sta
 Fork the repository on GitHub, then:
 
 ```bash
-git clone https://github.com/<you>/GAME
-cd GAME
-git remote add upstream https://github.com/Bobikobi/GAME
+git clone https://github.com/<you>/loomvale
+cd loomvale
+git remote add upstream https://github.com/Bobikobi/loomvale
 git fetch upstream
 git switch -c feat/my-townsperson upstream/develop   # cloned the main repository itself? use origin/develop
 pnpm install

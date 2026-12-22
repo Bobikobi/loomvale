@@ -83,6 +83,7 @@ export function checkHazards(b: Bundle, origin: Record<string, string>): Issue[]
     if (p.id === undefined) mapErr(where, 'a hazard needs an id: the world keeps each hunt by the id of its prop');
     if (p.hazard.reach !== undefined && p.hazard.kind !== 'predator') mapErr(`${where}.reach`, `only a predator has a reach, not a ${p.hazard.kind}`);
     if (p.hazard.kind !== 'predator' && p.solid) mapErr(where, `a ${p.hazard.kind} is stepped on: its prop must not be solid, or nobody can reach it`);
+    if (p.hazard.facing !== undefined && (p.hazard.kind !== 'predator' || p.hazard.round)) mapErr(`${where}.facing`, 'only a predator that keeps its den has a facing: one on a round looks the way it walks');
     const safe = touchesSafe(b, { x: p.x, y: p.y, w: p.w, h: p.h });
     if (safe) {
       mapErr(where, `${rule('G30', 'The town and the camp are safe')}: the ${p.hazard.kind}${p.id ? ` "${p.id}"` : ''} stands on safe ground at (${safe[0]}, ${safe[1]}); no hazard acts there`);

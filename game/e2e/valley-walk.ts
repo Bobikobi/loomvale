@@ -29,7 +29,7 @@ import { loadavg, cpus } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { Browser, sleep, type Page, type Viewport } from './cdp';
-import { boxRoute } from '../src/walking';
+import { ART_PX, boxRoute } from '../src/walking';
 import { bestOf, bootBytes, countersText, presetTable, summarize, type CountersRead, type FrameLog, type FrameSummary, type PresetRow } from './frame-stats';
 import { paceOf, paceText, type Pace } from './frame-pace';
 import { START, closeBoxes, serve, wake } from './frame-probe';
@@ -220,7 +220,10 @@ export async function leg(page: Page, walk: FreeWalk, rect: object, deadline: nu
   const dirs = [[1, 0], [-1, 0], [0, 1], [0, -1]] as const;
   for (let attempt = 0; attempt < 3; attempt++) {
     const plan = await page.eval<Plan | null>(`__e2e.plan(${JSON.stringify(rect)})`);
-    if (!plan) return 'no-route';
+    if (!plan) {
+      console.log(`[leg] no-route (line: no plan): the opening's planner gave no plan for ${JSON.stringify(rect)}`);
+      return 'no-route';
+    }
     const world = await page.eval<{ rows: string[]; edges: string[]; discs: [number, number, number][] }>(`(() => {
       const m = window.__game.bundle.map, rows = [], edges = [], dirs = ${JSON.stringify(dirs)};
       for (let y = 0; y < m.height; y++) {
@@ -249,7 +252,12 @@ export async function leg(page: Page, walk: FreeWalk, rect: object, deadline: nu
     };
     const from = await walk.feet();
     const route = boxRoute(from, { tile: plan.goal }, open, discs, 8);
-    if (!route) return 'no-route';
+    if (!route) {
+      // which of the two refusals it was, and what stood round her feet, so a stop that does not repeat can be told from a closed goal (the recorder's and the frame walk's own legs)
+      const near = discs.filter((d) => Math.hypot(d.x - from[0], d.y - from[1]) <= d.r + 24).map((d) => `${d.x.toFixed(0)},${d.y.toFixed(0)} r${d.r.toFixed(0)}`);
+      console.log(`[leg] no-route (line: no box route, margin 8): feet ${from[0].toFixed(1)},${from[1].toFixed(1)}, goal tile ${plan.goal.join(',')}, goal open ${world.rows[plan.goal[1]]?.[plan.goal[0]] === '1'}, feet tile open ${world.rows[Math.floor(from[1] / ART_PX)]?.[Math.floor(from[0] / ART_PX)] === '1'}, ${near.length} feet round hers: ${near.slice(0, 6).join(' | ')}`);
+      return 'no-route';
+    }
     for (const run of route) {
       if (Date.now() >= deadline) return 'time';
       await walk.holdRun(run.dir, [run.x, run.y]);

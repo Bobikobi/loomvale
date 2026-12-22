@@ -45,26 +45,21 @@ export function adaptState(bundle: Bundle, saved: State): State | undefined {
     Object.fromEntries(Object.entries(record).filter(([k]) => k in known));
   p.bag = keepKeys(p.bag, bundle.items);
   if (p.huntStock) p.huntStock.bag = keepKeys(p.huntStock.bag, p.bag);
-  p.wear = keepKeys(p.wear, bundle.items);
-  // what lies on the ground or in a pack a fall left is the bag's kind of thing: an item that left the content leaves these too
-  const keepPiles = <T>(piles: Record<string, Record<string, T>>): Record<string, Record<string, T>> =>
-    Object.fromEntries(Object.entries(piles).flatMap(([key, pile]) => {
-      const kept = keepKeys(pile, bundle.items);
-      return Object.keys(kept).length > 0 ? [[key, kept]] : [];
-    }));
-  if (p.ground) p.ground = keepPiles(p.ground);
-  if (p.groundWear) p.groundWear = keepPiles(p.groundWear);
-  if (p.huntStock) p.huntStock.ground = keepPiles(p.huntStock.ground);
+  // what lies dropped, and in the packs a fall left, goes as what was carried does: picked up, it would be a thing with no name and no picture
+  if (p.ground) p.ground = Object.fromEntries(Object.entries(p.ground).map(([key, pile]) => [key, keepKeys(pile, bundle.items)] as const).filter(([, pile]) => Object.keys(pile).length > 0));
+  if (p.huntStock) p.huntStock.ground = Object.fromEntries(Object.entries(p.huntStock.ground).filter(([key]) => p.ground?.[key]).map(([key, stock]) => [key, keepKeys(stock, bundle.items)]));
   if (p.packs) {
     for (const pack of p.packs) {
       pack.items = keepKeys(pack.items, bundle.items);
-      if (pack.wear) pack.wear = keepKeys(pack.wear, bundle.items);
-      if (pack.batches) pack.batches = keepKeys(pack.batches, bundle.items);
       if (pack.drops) pack.drops = pack.drops.map((item) => (item !== null && item in bundle.items ? item : null));
+      if (pack.batches) pack.batches = keepKeys(pack.batches, bundle.items);
+      if (pack.wear) pack.wear = keepKeys(pack.wear, bundle.items);
     }
     p.packs = p.packs.filter((pack) => Object.keys(pack.items).length > 0);
     if (p.packs.length === 0) delete p.packs;
   }
+  p.wear = keepKeys(p.wear, bundle.items);
+  if (p.groundWear) p.groundWear = Object.fromEntries(Object.entries(p.groundWear).map(([key, worn]) => [key, keepKeys(worn, bundle.items)] as const).filter(([, worn]) => Object.keys(worn).length > 0));
   // a tool whose uses the content lowered under what is already taken has one use left, wherever it lies: never a count past its end
   for (const book of [p.wear, ...Object.values(p.groundWear ?? {}), ...(p.packs ?? []).map((pack) => pack.wear ?? {})]) {
     for (const item of Object.keys(book)) {

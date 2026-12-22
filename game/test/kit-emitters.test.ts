@@ -3,7 +3,6 @@
  */
 import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
-import type { PNG } from 'pngjs';
 import { beforeAll, describe, expect, test } from 'vitest';
 
 import { assemble } from '../../tools/src/assemble';
@@ -15,8 +14,8 @@ import { app } from '../src/app';
 import { lampPoint, lampsOf, selfLit } from '../src/kitart';
 import { maskBits } from '../src/normal-maps';
 
-/** The camp fire's three frames, the lamp post, and the three races' torch flames (human 14, elf 13, skeleton 18: the flame a held torch shows, its own mask beside it; track #1204). */
-const LIT = ['props/campfire_lit', 'props/campfire_lit_b', 'props/campfire_lit_c', 'props/flame_licking_a', 'props/flame_licking_b', 'props/flame_licking_c', 'props/lantern_post', 'props/torch_flame_13', 'props/torch_flame_14', 'props/torch_flame_18', 'props/town_fire_low_base'];
+/** The camp fire's three frames, the lamp post, the three stone fire bowls, the three races' torch flames (human 14, elf 13, skeleton 18: the flame a held torch shows, its own mask beside it; track #1204), and the town fire's base and flames. */
+const LIT = ['props/campfire_lit', 'props/campfire_lit_b', 'props/campfire_lit_c', 'props/flame_licking_a', 'props/flame_licking_b', 'props/flame_licking_c', 'props/lantern_post', 'props/lantern_post_stone', 'props/lantern_post_stone_b', 'props/lantern_post_stone_c', 'props/torch_flame_13', 'props/torch_flame_14', 'props/torch_flame_18', 'props/town_fire_low_base'];
 const ref = (name: string) => `core/base-kit:${name}`;
 /** The core kit's own: a creator's kit may add lamps and masks of its own, which `pnpm check` holds to the same rules. */
 const core = (r: string) => r.startsWith('core/base-kit:');
@@ -34,7 +33,7 @@ beforeAll(() => {
 });
 
 describe('the emissive masks', () => {
-  test('the camp fire\'s three frames, the lamp post, the torch flames and the town fire\'s base and flames have one', () => {
+  test('the camp fire\'s three frames, the lamp post, the three stone bowls, the torch flames and the town fire\'s base and flames have one', () => {
     expect(masked.filter((m) => m.kit === 'core/base-kit').map((m) => m.name).sort()).toEqual(LIT);
   });
 
@@ -69,7 +68,8 @@ describe('pnpm check holds a creator\'s light to the same rules', () => {
     const stale = emissiveMask(src);
     stale.data.fill(255, 0, 4);
     expect(maskProblem(src, stale, 'props/torch', true)).toContain('pnpm kit:emissive props/torch');
-    const dark = { width: src.width, height: src.height, data: Buffer.alloc(src.width * src.height * 4) } as PNG;
+    const dark = emissiveMask(src);
+    dark.data.fill(0);
     expect(maskProblem(dark, emissiveMask(dark), 'props/torch', true)).toContain('no pixel in the fire ramp');
   });
 
@@ -81,13 +81,13 @@ describe('pnpm check holds a creator\'s light to the same rules', () => {
 });
 
 describe('the game reads the data', () => {
-  test('the bundle marks those seven emissive and no other sprite', () => {
+  test('the bundle marks those emissive and no other sprite', () => {
     expect(Object.keys(app.bundle!.sprites).filter((r) => core(r) && selfLit(r)).sort()).toEqual(LIT.map(ref));
     expect(selfLit(`${ref('props/lantern_post')}~mask`)).toBe(true);
   });
 
-  test('the lamp post alone draws a lamp: its foot on the ground, its light in the middle of the lit glass', () => {
-    expect(Object.keys(app.bundle!.sprites).filter((r) => core(r) && lampsOf(r).length > 0)).toEqual([ref('props/lantern_post')]);
+  test('the lamp post and the stone bowls alone draw a lamp: its foot on the ground, its light in the middle of the lit glass', () => {
+    expect(Object.keys(app.bundle!.sprites).filter((r) => core(r) && lampsOf(r).length > 0).sort()).toEqual(['props/lantern_post', 'props/lantern_post_stone', 'props/lantern_post_stone_b', 'props/lantern_post_stone_c'].map(ref));
     const lamp = lampsOf(ref('props/lantern_post'))[0]!;
     const frame = app.bundle!.sprites[ref('props/lantern_post')]!;
     expect(lampPoint(lamp, frame, 100, 200)).toEqual({ x: 100, y: 200, head: (192 - 39) / 4 });

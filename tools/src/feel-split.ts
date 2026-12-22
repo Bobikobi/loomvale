@@ -2,11 +2,12 @@
  * Where the frame's time goes, on this machine's GPU (the speed work's measuring seat, 18-19.12): the recorder (feel-record.ts) run over a plan of variants of the same scene and place,
  * three runs each, and the tables read from the logs.
  *
- *   E2E_GPU=1 pnpm feel:split --plan split|auto|layers1|layers2|checks|kept [--dist DIR] [--out DIR] [--runs 3] [--scenes a,b] [--variants x,y] [--until EPOCH_S] [--clock MHZ]
+ *   E2E_GPU=1 pnpm feel:split --plan split|auto|layers1|layers2|checks|kept|future [--dist DIR] [--out DIR] [--runs 3] [--scenes a,b] [--variants x,y] [--until EPOCH_S] [--clock MHZ]
  *   pnpm feel:split --report DIR
  *
  * `--plan layers1` and `layers2`: the layers that cover the view or a band of it, each taken off alone (LAYERS1, LAYERS2 say which, and where). Part 1 first: it holds the numbers that decide a build.
  * `--plan checks`: camp-night, the base with `noframe` and `nohourshade`: both are off on the painted land already, so each must read as the base (run it with `--runs 1`).
+ * `--plan future`: town-rain with no crowd, and future-load as layered outfits and as baked ones (tools/src/future-load.ts): what a crowd costs a frame and what layered outfits cost against baked, and the layered crowd with 300 stand-in plants (`plants-300`): the speed desk's gate for anything that stands on the ground in numbers is draws within +5 of `layered`.
  * `--plan kept`: camp-night and meadow-wind, the base with `groundflat`, `waterstale` and `nowater`: the ceilings of the ground lit once and kept and of a bake of the still water's shader (hold-rows.ts says what each saves).
  * `--plan split`: the GPU split. Each scene is recorded as it is (`base`), with the canvas at half size (`half-canvas`: the whole canvas, same world area, the fill falls to a quarter and
  * what does not shrink is not bound by fill), and with one layer held off by a `hold=` lever that REMOVES it (`LEVERS`: the levers that only freeze a layer, wind or a clock, are not
@@ -89,6 +90,20 @@ export const LAYERS2: Readonly<Record<string, readonly Variant[]>> = Object.from
 /** The ceilings of the two designs (the ground kept, the water's shader baked): each lever beside `nowater`, at the camp's night and the meadow, where the water is. */
 export const KEPT: Readonly<Record<string, readonly Variant[]>> = Object.fromEntries(['camp-night', 'meadow-wind'].map((s) => [s, [BASE, ...['groundflat', 'waterstale', 'nowater'].map(lever)]]));
 
+/**
+ * The future-load scene (tools/src/future-load.ts) with its outfits as layers (3 overlay sprites a person, the default) against the same crowd with the outfit baked into one picture a person
+ * (`&crowd=baked`), and the same rain day without any crowd (`town-rain`) as the floor: what layered outfits cost a frame against baked ones, and what the crowd costs at all.
+ * The bake itself is a one-off at load and is not in either leg.
+ */
+export const FUTURE: Readonly<Record<string, readonly Variant[]>> = {
+  'town-rain': [{ id: 'no-crowd', note: 'the rain day with no crowd: the floor' }],
+  'future-load': [
+    { id: 'layered', note: '50 people with 3 outfit layers each, 20 creatures, effects and fires firing' },
+    { id: 'baked', query: '&crowd=baked', note: 'the same crowd with each person\'s outfit baked into one picture (no overlay sprites)' },
+    { id: 'plants-300', query: '&plants=300', note: 'the layered crowd with 300 stand-in plants over the view: the speed desk\'s gate is draws within +5 of `layered` (docs/team/PERFORMANCE.md)' },
+  ],
+};
+
 /** The check of two readings: `noframe` and `nohourshade` are off on the painted land already, so each must read as the base on one run. */
 export const CHECKS: Readonly<Record<string, readonly Variant[]>> = { 'camp-night': [BASE, ...['noframe', 'nohourshade'].map(lever)] };
 
@@ -100,13 +115,13 @@ export const AUTO: readonly Variant[] = [
 ];
 export const AUTO_SCENES: readonly string[] = ['town-noon', 'town-night', 'woods-torch-night', 'meadow-wind', 'cross-valley', 'camp-night'];
 
-export type Plan = 'split' | 'auto' | 'layers1' | 'layers2' | 'checks' | 'kept';
+export type Plan = 'split' | 'auto' | 'layers1' | 'layers2' | 'checks' | 'kept' | 'future';
 export interface Job { scene: string; variant: Variant; run: number }
 
 /** The runs of a plan, round by round; `scenes` and `variants` narrow it (an empty list is all). */
 export function jobsOf(plan: Plan, runs: number, scenes: readonly string[] = [], variants: readonly string[] = []): Job[] {
   const out: Job[] = [];
-  const table: [string, readonly Variant[]][] = plan === 'split' ? Object.entries(SPLIT) : plan === 'layers1' ? Object.entries(LAYERS1) : plan === 'layers2' ? Object.entries(LAYERS2) : plan === 'checks' ? Object.entries(CHECKS) : plan === 'kept' ? Object.entries(KEPT) : AUTO_SCENES.map((s) => [s, AUTO]);
+  const table: [string, readonly Variant[]][] = plan === 'split' ? Object.entries(SPLIT) : plan === 'layers1' ? Object.entries(LAYERS1) : plan === 'layers2' ? Object.entries(LAYERS2) : plan === 'checks' ? Object.entries(CHECKS) : plan === 'kept' ? Object.entries(KEPT) : plan === 'future' ? Object.entries(FUTURE) : AUTO_SCENES.map((s) => [s, AUTO]);
   for (let run = 1; run <= runs; run++) for (const [scene, vs] of table) for (const v of vs) {
     if (scenes.length && !scenes.includes(scene)) continue;
     if (variants.length && !variants.includes(v.id)) continue;
@@ -222,14 +237,14 @@ export function reportLines(dir: string): string[] {
 const GPU_CLOCK = ['/sys/class/drm/card1/gt_cur_freq_mhz', '/sys/class/drm/card0/gt_cur_freq_mhz'];
 
 interface Args { clock: number; plan: Plan; dist: string; out: string; runs: number; scenes: string[]; variants: string[]; until: number; report?: string }
-const USAGE = 'usage: pnpm feel:split --plan split|auto|layers1|layers2|checks|kept [--dist DIR] [--out DIR] [--runs 3] [--scenes a,b] [--variants x,y] [--until EPOCH_S] [--clock MHZ] | --report DIR';
+const USAGE = 'usage: pnpm feel:split --plan split|auto|layers1|layers2|checks|kept|future [--dist DIR] [--out DIR] [--runs 3] [--scenes a,b] [--variants x,y] [--until EPOCH_S] [--clock MHZ] | --report DIR';
 
 export function parseArgs(argv: readonly string[]): Args | string {
   const a: Args = { clock: 0, plan: 'split', dist: 'game/dist', out: '.scratch/feel-split', runs: 3, scenes: [], variants: [], until: 0 };
   for (let i = 0; i < argv.length; i++) {
     const k = argv[i]!;
     const v = (): string => argv[++i] ?? '';
-    if (k === '--plan') { const p = v(); if (p !== 'split' && p !== 'auto' && p !== 'layers1' && p !== 'layers2' && p !== 'checks' && p !== 'kept') return `bad use: --plan is split, auto, layers1, layers2, checks or kept\n${USAGE}`; a.plan = p; }
+    if (k === '--plan') { const p = v(); if (p !== 'split' && p !== 'auto' && p !== 'layers1' && p !== 'layers2' && p !== 'checks' && p !== 'kept' && p !== 'future') return `bad use: --plan is split, auto, layers1, layers2, checks, kept or future\n${USAGE}`; a.plan = p; }
     else if (k === '--dist') a.dist = v();
     else if (k === '--out') a.out = v();
     else if (k === '--runs') a.runs = Number(v());

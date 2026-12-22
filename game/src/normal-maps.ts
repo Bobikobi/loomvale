@@ -77,10 +77,19 @@ function* pixelsSteps(src: CanvasImageSource & { width: number; height: number }
 
 /**
  * The bundle's key of a sheet a texture was copied from: a kit piece on the painted land may show a recoloured copy (its bark in the painting's colours, `bark0:`; its
- * roots faded into stone, `stone:`), whose silhouette is its sheet's, so its sheet's normal map serves it.
+ * roots faded into stone, `stone:`), whose silhouette is its sheet's, so its sheet's normal map serves it. A piece that wears the painting's own drawing (`cut0:`) has another
+ * silhouette: that key is a sheet of its own.
  */
 export function sheetKeyOf(key: string): string {
   return key.replace(/^(?:stone:|bark\d+:)+/, '');
+}
+
+/** Maps made in the page for sheets made in the page (painted-cuts.ts), each made when a light first asks for it. */
+const offered = new Map<string, () => HTMLCanvasElement>();
+
+/** A sheet made in the page says how its normal map is made: nothing is fetched for it. */
+export function offerMap(key: string, make: () => HTMLCanvasElement): void {
+  offered.set(key, make);
 }
 
 export class NormalMaps {
@@ -124,6 +133,11 @@ export class NormalMaps {
     this.asked.add(key);
     const info = this.sprites[key];
     if (!info?.normal) return undefined;
+    const make = offered.get(key);
+    if (make) {
+      this.give(key, make());
+      return this.ready.get(key);
+    }
     this.counts.asked++;
     // a sheet that is a light itself waits for its mask too: it is never lit by the pool without knowing which of its pixels are the flame
     const img = new Image();

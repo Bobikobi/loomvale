@@ -1,7 +1,8 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { OccIndex, coversPixel, footDepth, footingRow, rowsAbove, stripDepth, stripsOf, type Footings, type Occluders } from '../src/painted-occlude';
+import { OccIndex, coversPixel, footDepth, footingRow, rowsAbove, stripCover, stripDepth, stripsOf, type Footings, type Occluders } from '../src/painted-occlude';
+import { type CasterRaster, coverCaster } from '../src/pool-casters';
 
 // a wall face on land art rows 100..150 (foot 150), columns 20..259: one strip, and the plate's pixels at (100, 130) and above its top at (100, 90) are the cases
 const wall: Occluders = { format: 1, scene: 't', rects: [[20, 100, 240, 51, 150]] };
@@ -88,5 +89,22 @@ describe('a footing: the figure behind a wall\'s ragged base is not drawn from i
     const file = JSON.parse(readFileSync(join(__dirname, '..', 'painted', 'valley-v1.footings.json'), 'utf8')) as Footings;
     expect(file.format).toBe(1);
     expect(footingRow(file, 864, 283)).toBe(282);
+  });
+});
+
+describe('a wall before a lit body keeps its own light', () => {
+  // a body of 20 x 60 art px at land (100, 80), its lower 30 rows behind a wall whose top is at row 110, with a gap in the wall's pixels at its columns 105 to 109
+  const rect = [90, 110, 40, 40, 150] as const;
+  const alpha = Uint8Array.from({ length: 40 * 40 }, (_, k) => { const x = 90 + (k % 40); return x >= 105 && x < 110 ? 0 : 255; });
+  const origin = [32, 48] as const;
+  it('the body loses exactly the wall\'s opaque pixels, wherever the wall\'s map unit begins', () => {
+    const body = { x: 100, y: 80, w: 20, h: 60, mask: new Uint8Array(20 * 60).fill(1) } as unknown as CasterRaster;
+    const cover = stripCover(7, rect, alpha, origin[0], origin[1], 4);
+    expect(coverCaster(body, [cover], 4, origin[0], origin[1])).toBe(30 * 15);
+    const at = (x: number, y: number): number => body.mask[(y - 80) * 20 + (x - 100)]!;
+    expect([at(100, 109), at(100, 110), at(105, 110), at(109, 139), at(110, 139)]).toEqual([1, 0, 1, 1, 0]);
+  });
+  it('names each rectangle by its own number, so a new wall before the body is a new cover', () => {
+    expect(stripCover(7, rect, alpha, 0, 0, 4).key).not.toBe(stripCover(8, rect, alpha, 0, 0, 4).key);
   });
 });
