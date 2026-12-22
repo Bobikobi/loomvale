@@ -51,7 +51,8 @@ describe('the opening the site tells is the one the content has', () => {
 
   it('the first quest open to every start builds the fire, out of that tree, across the river', () => {
     const { quest } = record('quests', FIRST_FIRE.quest);
-    expect(quest?.steps).toEqual([{ kind: 'build', camp: FIRST_FIRE.camp }]);
+    // what the step asks, not how the journal words it: a hint such as `where` may come and go
+    expect(quest?.steps.map(({ kind, camp }) => ({ kind, camp }))).toEqual([{ kind: 'build', camp: FIRST_FIRE.camp }]);
     expect(quest?.requires ?? []).toEqual([]);
     expect(quest?.giver).toBeUndefined();
     expect(quest?.pocket).toBeUndefined();
