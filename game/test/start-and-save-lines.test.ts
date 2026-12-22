@@ -78,6 +78,10 @@ test.each(['before', 'after'])('a save that fails %s the valley opens is told on
 test('a tap goes through the loading strip to the title button under it, and the failed line takes its own', () => {
   const css = readFileSync(new URL('../src/style.css', import.meta.url), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
   // `#ui > *` turns taps on for every child of the page: only a rule that names #ui too can turn them off again
-  const strip = [...css.matchAll(/([^{}]+)\{([^{}]*)\}/g)].filter(([, sel, body]) => sel!.includes('.loading') && body!.includes('pointer-events'));
-  expect(strip.map(([, sel, body]) => [sel!.trim(), body!.trim()])).toEqual([['#ui > .loading.behind:not(.failed)', 'pointer-events: none;']]);
+  const taps = [...css.matchAll(/([^{}]+)\{([^{}]*)\}/g)].filter(([, sel, body]) => sel!.includes('.loading') && body!.includes('pointer-events'));
+  expect(taps.map(([, sel, body]) => [sel!.trim(), body!.trim()])).toEqual([
+    ['#ui > .loading.behind:not(.failed)', 'pointer-events: none;'],
+    // the waking box's own layer lies over a failed line: it lets the press on Try again through
+    ['#ui:has(> .loading.failed) > .dialog-behind', 'pointer-events: none;'],
+  ]);
 });
