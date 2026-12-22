@@ -778,10 +778,9 @@ export class CastLayer {
       const as = d.shadow.a;
       for (let i = 0; i < spans.length; i++) {
         const sp = spans[i]!;
-        const z = zs?.[i] ?? 0;
-        const b = this.flat ? 0 : bandOf(z);
+        const b = this.flat ? 0 : bandOf(zs?.[i] ?? 0);
         const x = d.x + sp.x;
-        const y = d.y + sp.y + dropOf(z, d.drop ?? 0, this.flat);
+        const y = d.y + sp.y + dropOf(b, d.drop ?? 0, this.flat);
         runs[b]!.push(x, y, sp.w, as?.[i] ?? 1);
         const bx = box[b]!;
         if (x < bx.x0) bx.x0 = x;

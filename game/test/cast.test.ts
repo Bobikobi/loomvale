@@ -467,7 +467,7 @@ describe('the band painter (L15)', () => {
 
   test('the drop moves every run but the contact, the box follows them, and the flat cast goes down whole', () => {
     const c = FALLOFF.bands[0].to;
-    expect([dropOf(0, 4), dropOf(c, 4), dropOf(c + 1, 4), dropOf(0, 4, true), dropOf(c + 1, 0)]).toEqual([0, 0, 4, 4, 0]);
+    expect([dropOf(bandOf(c), 4), dropOf(bandOf(c + 1), 4), dropOf(0, 4, true), dropOf(1, 0)]).toEqual([0, 4, 4, 0]);
     const shadow: Shadow = { spans: [{ x: 0, y: 0, w: 5 }, { x: 1, y: -2, w: 5 }], z: [0, c + 1], minX: 0, maxX: 5, height: 1, contact: [], base: 0 };
     expect(shadowBox(shadow)).toEqual({ x: 0, y: -2, w: 6, h: 3 });
     expect(shadowBox(shadow, 4)).toEqual({ x: 0, y: 0, w: 6, h: 3 });

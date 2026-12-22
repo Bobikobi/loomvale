@@ -141,11 +141,11 @@ export function bandOf(z: number): number {
 }
 
 /**
- * How far down a run thrown from height `z` is laid on a painted land, where a standing thing's shadow starts `drop` rows under its feet (cast-layer.ts lay): the contact (band 0) stays on
+ * How far down a run of band `b` (bandOf) is laid on a painted land, where a standing thing's shadow starts `drop` rows under its feet (cast-layer.ts lay): the contact (band 0) stays on
  * the feet, so its sharp edge is never a dark bar on the ground under the thing (22.12). `flat`, the cast of 20.10: every run goes down.
  */
-export function dropOf(z: number, drop: number, flat = false): number {
-  return drop > 0 && (flat || bandOf(z) > 0) ? drop : 0;
+export function dropOf(b: number, drop: number, flat = false): number {
+  return flat || b > 0 ? drop : 0;
 }
 
 /** The radii of `n` box blurs in a row that together come close to a gaussian of `sigma` (the usual box-for-gauss split); a radius 0 pass is no pass. */
@@ -211,13 +211,12 @@ export class BandPainter {
       const as = d.shadow.a;
       for (let i = 0; i < spans.length; i++) {
         const sp = spans[i]!;
-        const z = zs?.[i] ?? 0;
-        const y = d.y + sp.y + dropOf(z, d.drop ?? 0, flat);
+        const b = flat ? 0 : bandOf(zs?.[i] ?? 0);
+        const y = d.y + sp.y + dropOf(b, d.drop ?? 0, flat);
         if (y < 0 || y >= h) continue;
         const xa = Math.max(0, d.x + sp.x);
         const xb = Math.min(w, d.x + sp.x + sp.w);
         if (xb <= xa) continue;
-        const b = flat ? 0 : bandOf(z);
         runs[b]!.push(y * w + xa, xb - xa, as?.[i] ?? 1);
         const bx = box[b]!;
         if (xa < bx.x0) bx.x0 = xa;
@@ -695,8 +694,9 @@ export function shadowBox(shadow: Shadow, drop = 0, flat = false): { x: number; 
   let x1 = -Infinity;
   let y0 = Infinity;
   let y1 = -Infinity;
-  for (const [i, s] of shadow.spans.entries()) {
-    const y = s.y + dropOf(shadow.z?.[i] ?? 0, drop, flat);
+  for (let i = 0; i < shadow.spans.length; i++) {
+    const s = shadow.spans[i]!;
+    const y = drop > 0 ? s.y + dropOf(bandOf(shadow.z?.[i] ?? 0), drop, flat) : s.y;
     x0 = Math.min(x0, s.x);
     x1 = Math.max(x1, s.x + s.w);
     y0 = Math.min(y0, y);
