@@ -424,6 +424,14 @@
       "pts": [[863, 1309], [866, 1300], [873, 1300], [877, 1308], [874, 1311]]
     },
     {
+      "id": "log-143",
+      "kind": "log",
+      "height": 14,
+      "r": 5,
+      "why": "Lying log, piece 143 (scene x769-838, y523-548): a line along its underside, narrow, like its sisters; its tile 13,9 was shut whole over bare earth and is open now (fresh eye 22.12, find 3).",
+      "pts": [[769, 536], [776, 540], [782, 541], [793, 541], [808, 537], [824, 533], [836, 530]]
+    },
+    {
       "id": "log-166",
       "kind": "log",
       "height": 13,
