@@ -31,6 +31,8 @@ import { ART_PX, type Disc, FOOT_DRAWN, FOOT_RADIUS, trunkDiscsOf } from './walk
 import { PaintedBark, barkSetOf } from './painted-bark';
 import { whereItShows } from './fog-skip';
 import { fogLeversOf, fogNumbers, veilAtHour, type FogLevers } from './fog-levers';
+import { gradeAt } from './grade-shader';
+import { mistShader, mistTones } from './mist-form';
 import { FOG_FLAT_LEVER, FootRows, ROWS_LEVER, WATER_STALE_LEVER, flatFog, groundLit } from './hold-rows';
 import type { CasterCover } from './pool-casters';
 import { PaintedBlades, readBlades, type BladesLoad } from './painted-blades';
@@ -2752,15 +2754,25 @@ export class PaintedMount {
     const form = FOG_FORM;
     const flat = this.hold.has(FOG_FLAT_LEVER);
     const full = this.hold.has('fullnoise');
-    const source = fogLitShader(full);
+    const mist = this.fogLevers.mist;
+    const source = mist ? mistShader(DEFAULT_WIND, NOISE_SIZE) : fogLitShader(full);
     return (w.add.shader(
       {
-        name: `painted-fog-lit${flat ? '-flat' : ''}${full ? '-full' : ''}`,
-        fragmentSource: flat ? flatFog(source, FOG_LIT_NOISE) : source,
+        name: mist ? 'painted-mist' : `painted-fog-lit${flat ? '-flat' : ''}${full ? '-full' : ''}`,
+        fragmentSource: flat && !mist ? flatFog(source, FOG_LIT_NOISE) : source,
         setupUniforms: (set: (name: string, value: unknown) => void) => {
-          ['uNoise', 'uMask', 'uWall', 'uPlate'].forEach((u, i) => set(u, i));
+          ['uNoise', 'uMask', 'uWall', 'uPlate'].forEach((u, i) => { if (!mist || i === 0) set(u, i); });
           set('uSize', [width, height]);
           set('uUnit', unit);
+          if (mist) {
+            set('uTime', this.fogTime);
+            set('uWalker', [w.body.x - this.x0 * 64, height - (w.body.y - this.y0 * 64)]);
+            set('uMist', [mist.cut, mist.peak, mist.haze]);
+            set('uShow', this.hold.has('fogmap') ? 1 : 0);
+            set('uVeilHeart', this.fogVeil?.heart ?? this.fogSky);
+            set('uVeilRim', this.fogVeil?.rim ?? this.fogRgb);
+            return;
+          }
           const d = this.fogOf;
           set('uDensity', d ? [d.bottom, d.top] : [0, 0]);
           set('uTime', this.fogTime);
@@ -2794,7 +2806,7 @@ export class PaintedMount {
     ) as Phaser.GameObjects.Shader)
       .setOrigin(0)
       .setDepth(paintedFogDepth())
-      .setBlendMode(this.hold.has('fogmap') || this.fogLevers.veil ? Phaser.BlendModes.NORMAL : Phaser.BlendModes.SCREEN);
+      .setBlendMode(this.hold.has('fogmap') || this.fogLevers.veil || this.fogLevers.mist ? Phaser.BlendModes.NORMAL : Phaser.BlendModes.SCREEN);
   }
 
   /**
@@ -4578,11 +4590,12 @@ export class PaintedMount {
     this.sparkleOfWater = sparkleOf(l) * this.sunWeather;
     this.warmOfWater = warmthOf(l);
     this.sunDir = [l.L3[0], l.L3[1]];
-    this.fogOf = fogNumbers(this.fogLevers, l.fog, (m) => litAt(this.rows, m, this.hold.has('twohours')).fog) ?? (this.hold.has('fogland') ? (this.scene.fogland ?? { bottom: 0.14, top: 0.46 }) : undefined);
+    this.fogOf = fogNumbers(this.fogLevers, l.fog, (m) => litAt(this.rows, m, this.hold.has('twohours')).fog) ?? (this.hold.has('fogland') ? (this.scene.fogland ?? { bottom: 0.14, top: 0.46 }) : this.fogLevers.mist ? { bottom: 0, top: 0 } : undefined); // the mist lies at every hour, a row with no fog of its own included
     this.fogRgb = fogColour(l);
     this.fogLight = { flat: groundLightOf(l).flat };
     this.fogSky = fogSkyOf(this.fogRgb);
-    if (this.fogLevers.veil?.hour) this.fogVeil = { heart: this.fogLevers.veil.hour === 'sky' ? this.fogSky : this.fogRgb, rim: this.fogLevers.veil.hour === 'sky' ? this.fogSky : this.fogRgb };
+    if (this.fogLevers.mist) this.fogVeil = mistTones(this.fogRgb, this.fogSky, gradeAt(this.rows, minute));
+    else if (this.fogLevers.veil?.hour) this.fogVeil = { heart: this.fogLevers.veil.hour === 'sky' ? this.fogSky : this.fogRgb, rim: this.fogLevers.veil.hour === 'sky' ? this.fogSky : this.fogRgb };
     else if (this.fogLevers.veil) this.fogVeil = veilAtHour(this.fogLevers.veil, this.fogSky, fogSkyOf(fogColour(litAt(this.rows, NOON, this.hold.has('twohours')))));
     this.fogBurn = this.hold.has('noburn') ? 0 : burnOf(l.elev);
     const lit = !this.hold.has('oldfog');
@@ -4591,9 +4604,9 @@ export class PaintedMount {
     this.fogLit?.setVisible(!!this.fogOf && !this.hold.has('nofog') && lit);
     for (const q of this.fogUnits.values()) q.quad?.setVisible(!!this.fogOf && !this.hold.has('nofog'));
     // `fogmap` draws the density as grey over the frame (the measures read it); in play the layer only adds light
-    this.fog?.setBlendMode(this.hold.has('fogmap') || this.fogLevers.veil ? Phaser.BlendModes.NORMAL : Phaser.BlendModes.SCREEN);
-    this.fogLit?.setBlendMode(this.hold.has('fogmap') || this.fogLevers.veil ? Phaser.BlendModes.NORMAL : Phaser.BlendModes.SCREEN);
-    for (const q of this.fogUnits.values()) q.quad?.setBlendMode(this.hold.has('fogmap') || this.fogLevers.veil ? Phaser.BlendModes.NORMAL : Phaser.BlendModes.SCREEN);
+    this.fog?.setBlendMode(this.hold.has('fogmap') || this.fogLevers.veil || this.fogLevers.mist ? Phaser.BlendModes.NORMAL : Phaser.BlendModes.SCREEN);
+    this.fogLit?.setBlendMode(this.hold.has('fogmap') || this.fogLevers.veil || this.fogLevers.mist ? Phaser.BlendModes.NORMAL : Phaser.BlendModes.SCREEN);
+    for (const q of this.fogUnits.values()) q.quad?.setBlendMode(this.hold.has('fogmap') || this.fogLevers.veil || this.fogLevers.mist ? Phaser.BlendModes.NORMAL : Phaser.BlendModes.SCREEN);
     this.sunOfWater = [l.sun[0], l.sun[1], l.sun[2]];
     this.reflTint = look.refl;
     this.shadeAt = -1;

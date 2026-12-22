@@ -1,4 +1,5 @@
 import type { FogData } from './look';
+import type { MistLevel } from './mist-form';
 
 /**
  * The measuring levers of the painted land's lit fog (public #1307, the valley's mist), off by default: a page that sets none draws what it drew before they existed, and a player never sets them.
@@ -15,6 +16,8 @@ import type { FogData } from './look';
  *   coming from its density. `fogmix=hourraw` is the same colour before fogSkyOf brightens it (fogColour: the light that falls on the fog, darker).
  * - `fogcap=<0 to 1>`: the highest density a bank reaches (as built: FOG_FORM.cap, 0.64). `fogbank=<lo>:<hi>`: where the noise turns into a bank (as built, the river world: 0.38:0.5; lower numbers, more of the land under a bank).
  *   `fogridge=<0 to 1>`: how much of the density a dry ridge keeps (as built: FOG_HOLLOW.ridge, 0.65).
+ * - `fogmist=<cut>:<peak>:<haze>`: the valley's mist in its own form (mist-form.ts MistLevel) in place of the lit fog's maths, on the same quad: the cut in spreads from the noise's mean (-3 to 3, lower is more mist), the
+ *   highest density of a bank and the haze between banks (0 to 1). Its colours are the hour's (mistTones); none of the other levers acts on it.
  * The veil of `fogmix=veil` follows the hour: its colours are the pair at noon, times the hour's own sky over the noon sky per channel, squared (`veilAtHour`).
  * `hold=noburn` (painted.ts) is the other lever the stills use: the high sun's burning off of the fog.
  */
@@ -29,6 +32,7 @@ export interface FogLevers {
   cap?: number;
   bank?: [number, number];
   ridge?: number;
+  mist?: MistLevel;
 }
 
 /** The owner's veil of 20.10 (DECISIONS 2026-10-20): `#f5f4ef` at its heart over a `#c6cad6` rim. */
@@ -51,6 +55,7 @@ const MIX = /^fogmix=(?:veil(?::#?([0-9a-fA-F]{6}))?|(hour|hourraw))$/;
 const CAP = new RegExp(`^fogcap=${NUM}$`);
 const BANK = new RegExp(`^fogbank=${NUM}:${NUM}$`);
 const RIDGE = new RegExp(`^fogridge=${NUM}$`);
+const MISTY = new RegExp(`^fogmist=(-?)${NUM}:${NUM}:${NUM}$`);
 
 const clamp = (v: number, lo: number, hi: number): number => Math.min(hi, Math.max(lo, v));
 
@@ -80,6 +85,8 @@ export function fogLeversOf(hold: ReadonlySet<string>): FogLevers {
     }
     const ridge = RIDGE.exec(token);
     if (ridge) out.ridge = clamp(Number(ridge[1]), 0, 1);
+    const mist = MISTY.exec(token);
+    if (mist) out.mist = { cut: clamp(Number(mist[2]) * (mist[1] ? -1 : 1), -3, 3), peak: clamp(Number(mist[3]), 0, 1), haze: clamp(Number(mist[4]), 0, 1) };
   }
   return out;
 }
