@@ -151,13 +151,14 @@ export class RoomScene extends Phaser.Scene {
     this.world = data.world;
     this.npcId = data.npc;
     this.onLeave = data.onLeave;
-    this.facing = 'up';
-    this.look = 'up';
     this.leaving = false;
     this.ready = false;
     this.home = false;
     this.cellar = data.cellar === true;
     this.came = data.up ? 'stairs' : 'door';
+    // coming up, the body stands beside the stairs and looks back at them (they are on its left)
+    this.facing = this.came === 'stairs' ? 'left' : 'up';
+    this.look = this.facing;
     this.prompt = '';
     this.lastLight = '';
     this.solid.clear();
@@ -548,7 +549,9 @@ export class RoomScene extends Phaser.Scene {
     const was = this.body.moving;
     this.body.frame(input, delta, walkStepMs(this.b, s.state), (x, y) => this.canWalk(x, y));
     if (input[1] > 0 && this.atDoor()) {
-      this.leave();
+      // the cellar's door tile is the foot of the stairs up: it takes the player back to the house, not to the street
+      if (this.cellar) this.stairs(false);
+      else this.leave();
       return;
     }
     if (!this.body.moving && !was && !turned) return;
