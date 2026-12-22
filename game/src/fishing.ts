@@ -87,7 +87,7 @@ export function fishPose(heading: number): { dir: 'left' | 'right' | 'up' | 'dow
 }
 
 /**
- * The dark shapes under a fishing spot: `count` fish circling slowly, each on its own loop. Once a fish has the
+ * The fish under a fishing spot: `count` fish circling slowly, each on its own loop. Once a fish has the
  * hook it leaves the loop and holds under the float.
  */
 export function silhouettes(time: number, spot: Pt, count: number, seed: number, hooked?: Pt): Silhouette[] {
