@@ -460,5 +460,35 @@
       "fit_permille": 1000
     },
     "note": "984 ms against 990 today"
+  },
+  "human_guard-back": {
+    "frames": 9,
+    "density": 4,
+    "clip": {
+      "view": "back",
+      "verb": "guard",
+      "frame_ms": 120,
+      "anchor": [
+        64,
+        108
+      ],
+      "fit_permille": 1000
+    },
+    "note": "1080 ms against 1080 today"
+  },
+  "human_guard-front": {
+    "frames": 9,
+    "density": 4,
+    "clip": {
+      "view": "front",
+      "verb": "guard",
+      "frame_ms": 110,
+      "anchor": [
+        64,
+        107
+      ],
+      "fit_permille": 1000
+    },
+    "note": "990 ms against 990 today"
   }
 }
