@@ -77,7 +77,7 @@ import { FALLOFF, sunAt, sunTableOf, type Sun } from './cast';
 import { DAY_LIGHT, dayLit, daySun, dayWeight, wallOffset } from './day-light';
 import { type Rests, cutLip, hearthAlpha, hearthSpot, lostRests, parseRests, restOf, paintsProp, sunkPieces } from './painted-rests';
 import { clusterRects, standingReach, standingRegionSteps, type Rect, type RegionBuffers, type Standing } from './standing';
-import { type Stands, castlessBoxes, parseStands } from './painted-stand';
+import { type PieceStand, type Stands, castlessBoxes, parseStands } from './painted-stand';
 import { PaintedStand } from './painted-stand-draw';
 import { decodeFootLine, footLineOk, type FootLine, type SheetPixels } from './painted-depth';
 import { coloursNear, type CasterView, type SheetMaps } from './pool-casters';
@@ -1718,7 +1718,7 @@ export class PaintedMount {
     this.origin = [x, y];
     this.buildCover(x, y);
     for (const o of scene.objects) {
-      const lean = pieceLean(o);   // a part of the mass is cut at ground-line bands: neighbours must not sway out of phase, so none leans (the whole mass leaned 3 px as one)
+      const lean = this.leanFor(o);   // a part of the mass is cut at ground-line bands: neighbours must not sway out of phase, so none leans (the whole mass leaned 3 px as one)
       const name = `${o.i}:0`;
       if (!lean) sheet.add(name, 0, o.sx, o.sy, o.w, o.h);
       const cx = x + (o.x0 + o.w / 2) / ART;
@@ -2078,6 +2078,17 @@ export class PaintedMount {
     if (raw && !this.stands) console.warn(`painted: ${this.scene.id}'s stand file was refused, its pieces are drawn whole`);
   }
 
+  /** the land's reading of a piece's ground rows, or none: the file does not name it, or `nostand` holds the rows off (every piece is then whole and sways as its kind does) */
+  private readingOf(pic: number): PieceStand | undefined {
+    const id = this.hold.has('nostand') ? undefined : pieceOf(this.pictureIds, pic);
+    return id === undefined ? undefined : this.stands?.pieces[id];
+  }
+
+  /** how far a piece of this land may lean: 0 for one the stand file reads, its kind's lean for every other */
+  private leanFor(o: PaintedObject): number {
+    return pieceLean(o, this.readingOf(o.i) !== undefined);
+  }
+
   /** the boxes of a piece's parts that cast nothing (painted-stand.ts castlessBoxes), by picture; read once, none for a leaning piece (its frame is a sheared copy) */
   private castlessKept = new Map<number, { castless?: [number, number, number, number][] }>();
   private castlessOf(pic: number): { castless?: [number, number, number, number][] } {
@@ -2091,15 +2102,14 @@ export class PaintedMount {
     return got;
   }
 
-  /** The pieces the stand file names (by id, through the pieces file) drawn row by row; a swaying piece is left whole. Once the pieces' sprites exist. */
+  /** The pieces the stand file names (by id, through the pieces file) drawn row by row; none of them sways (painted-wind.ts pieceLean). Once the pieces' sprites exist. */
   private buildStand(y: number, cull: ReturnType<typeof installPaintedOffview>): void {
     if (!this.stands || this.hold.has('nostand')) return;
     const stand = new PaintedStand(this.world, this.origin, ART, Math.max(y + 0.5, 3.6), (im) => this.dropSeeMask(im), (im, spr) => cull.addPart(im, spr));
     this.sprites.forEach((spr, k) => {
       const o = this.spriteObj[k]!;
-      const id = pieceOf(this.pictureIds, o.i);
-      const st = id === undefined ? undefined : this.stands!.pieces[id];
-      if (st && pieceLean(o) === 0 && !isMassPiece(o, this.scene)) stand.add(o, spr, st);
+      const st = this.readingOf(o.i);
+      if (st && !isMassPiece(o, this.scene)) stand.add(o, spr, st);
     });
     this.stand = stand;
   }
@@ -3528,7 +3538,7 @@ export class PaintedMount {
     const textures = this.world.textures;
     const mine = this.scene.objects.flatMap((o, i) => {
       const at = tiles.pieces[i];
-      return at && at[0] === ui && pieceLean(o) > 0 ? [{ i, o, at }] : [];
+      return at && at[0] === ui && this.leanFor(o) > 0 ? [{ i, o, at }] : [];
     });
     if (!mine.length) return;
     const keys: Record<'tall' | 'low', string> = { tall: `painted:wind@${u.ux},${u.uy}`, low: `painted:wind-low@${u.ux},${u.uy}` };
@@ -3546,7 +3556,7 @@ export class PaintedMount {
       }
       const spr = this.sprites[i];
       if (!spr) continue;
-      const lean = pieceLean(o);
+      const lean = this.leanFor(o);
       const key = castPad(o.kind, o.h) > 0 ? keys.tall : keys.low;
       if (!textures.exists(key)) continue;
       spr.setTexture(key, `${o.i}:0`).setData('rest', `${o.i}:r`);
@@ -4280,7 +4290,7 @@ export class PaintedMount {
         if (this.massOf(this.spriteObj[k]!)) return;
         // a fallen log lies along the ground and a half-buried stone is sunk in it (the land's rests): their shadows hug them (L15, L16)
         const made = cast.add(spr, 'standing', leaning.has(spr) ? 'rest' : 'drawn', false, restOf(this.rests, this.pictureIds, this.spriteObj[k]!.i));
-        const less = pieceLean(this.spriteObj[k]!) === 0 ? this.castlessOf(this.spriteObj[k]!.i).castless : undefined;
+        const less = this.leanFor(this.spriteObj[k]!) === 0 ? this.castlessOf(this.spriteObj[k]!.i).castless : undefined;
         if (less) made.castless = less;
       });
       this.woods?.sprites.forEach((spr) => cast.add(spr, 'standing', 'drawn'));

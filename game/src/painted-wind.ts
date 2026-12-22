@@ -52,8 +52,11 @@ export interface LeanPiece {
   masspart?: boolean;
 }
 
-/** a piece's lean, 0 for a part of the mass: neighbours cut at ground-line bands must not sway out of phase, so none leans (the whole mass leaned 3 px as one) */
-export const pieceLean = (o: LeanPiece): number => (o.masspart ? 0 : leanOf(o.kind, o.h));
+/**
+ * a piece's lean, 0 for a part of the mass: neighbours cut at ground-line bands must not sway out of phase, so none leans (the whole mass leaned 3 px as one).
+ * `read`: the land's stand file reads its ground rows. It is then drawn row by row (painted-stand.ts), which a sheared frame cannot be, so it stands still: a trunk's end in a skirt of ferns.
+ */
+export const pieceLean = (o: LeanPiece, read = false): number => (o.masspart || read ? 0 : leanOf(o.kind, o.h));
 
 /** whether a leaning piece goes to the low sheet (no cast pad) or the tall one */
 export const isLowLean = (o: LeanPiece): boolean => castPad(o.kind, o.h) === 0;
