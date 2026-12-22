@@ -1,5 +1,6 @@
 import { spawnSync } from 'node:child_process';
-import { readdirSync, readFileSync } from 'node:fs';
+import { chmodSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { listGroups } from '../../game/e2e/run';
@@ -66,12 +67,33 @@ describe('CI coverage', () => {
       expect(name[3]).toBe(REQUIRED);
       expect(name[2]).not.toBe(REQUIRED);
       // what skips the groups and what renames the gate are one condition: a light run cannot carry the required name
-      expect(name[1]).toBe(light);
-      expect(light).toBe("github.event_name == 'pull_request' && github.event.pull_request.draft && !contains(github.event.pull_request.labels.*.name, 'full-ci')");
+      expect(light).toBe('steps.draft.outputs.light');
+      expect(name[1]).toBe("needs.e2e-groups.outputs.light == 'true'");
+      expect(jobs['e2e']).toContain("needs.e2e-groups.outputs.light != 'true'");
       // the required name belongs to one job of one workflow file (a second one would answer for it)
       const others = readdirSync(join(ROOT, '.github/workflows')).filter((f) => f !== 'ci.yml')
         .filter((f) => new RegExp(`^ +name: .*${REQUIRED}`, 'm').test(readFileSync(join(ROOT, '.github/workflows', f), 'utf8')));
       expect(others).toEqual([]);
+    });
+
+    it('asks what the pull request is now: a draft lifted since the event was sent gets the full run', () => {
+      const step = jobs['e2e-groups']!.slice(jobs['e2e-groups']!.indexOf('- id: draft'));
+      expect(/^ {10}DRAFT: \$\{\{ (.+) \}\}$/m.exec(step)?.[1]).toBe("github.event_name == 'pull_request' && github.event.pull_request.draft && !contains(github.event.pull_request.labels.*.name, 'full-ci')");
+      const script = /^ {8}run: \|\n((?: {10}.*\n)+)/m.exec(step)![1]!;
+      const dir = mkdtempSync(join(tmpdir(), 'ci-draft-'));
+      const light = (event: string, now: string): string => {
+        writeFileSync(join(dir, 'gh'), `#!/bin/sh\n${now}\n`);
+        chmodSync(join(dir, 'gh'), 0o755);
+        const run = spawnSync('bash', ['-eo', 'pipefail', '-c', script], { encoding: 'utf8', env: { PATH: `${dir}:${process.env.PATH}`, DRAFT: event, PR: '7', GITHUB_REPOSITORY: 'o/r', GITHUB_OUTPUT: join(dir, 'out') } });
+        expect(run.status, run.stderr).toBe(0);
+        return run.stdout.trim();
+      };
+      expect(light('true', 'echo true')).toBe('light=true');
+      expect(light('true', 'echo false')).toBe('light=false');
+      // no answer leaves the event's word, and a run that is no draft's never asks
+      expect(light('true', 'exit 1')).toBe('light=true');
+      expect(light('false', 'echo true')).toBe('light=false');
+      rmSync(dir, { recursive: true, force: true });
     });
 
     it('starts the full run when the draft is lifted, and not on every label', () => {
