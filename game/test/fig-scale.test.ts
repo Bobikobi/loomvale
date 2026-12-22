@@ -11,7 +11,7 @@ vi.mock('phaser', () => {
 });
 
 const OWN = 'kit:chars/human_down';
-const SLOW = 'kit:chars/human_slow_walk_front';
+const WALK = 'kit:chars/human_jog_front';
 const DENSITY = 5.36;
 /** one 128 px frame, opaque from row 20 to row 89: 70 rows */
 const px = new Uint8ClampedArray(128 * 128 * 4);
@@ -21,7 +21,7 @@ const texture = (key: string) => ({ key, getFrameNames: () => ['0'], get: () => 
 
 /** The scale and the sampled points read while she plays `playing`, shown at `fit` of its density. */
 function read(playing: string, fit: number): { k: number; pts: number[][] } {
-  (app as { bundle?: unknown }).bundle = { sprites: { [OWN]: { density: DENSITY }, [SLOW]: { density: DENSITY, clip: { fit_permille: 698 } } } };
+  (app as { bundle?: unknown }).bundle = { sprites: { [OWN]: { density: DENSITY }, [WALK]: { density: DENSITY, clip: { fit_permille: 698 } } } };
   vi.stubGlobal('document', { createElement: () => ({ getContext: () => ({ drawImage: () => {}, getImageData: () => ({ data: px }) }) }) });
   const mount = Object.assign(Object.create(PaintedMount.prototype) as object, {
     figK: 0, figPts: [], bundle: { races: { r: { sprite: OWN } } }, session: { state: { player: { race: 'r' } } },
@@ -37,9 +37,9 @@ describe("the figure's drawn height", () => {
   test('is the standing figure at the scale she stands at: 70 rows of a sheet at density 5.36 are 52 art px', () => {
     expect(read(OWN, 1).k).toBeCloseTo((70 / DENSITY) * 4 / 52, 5);
   });
-  test('is the same when it is first read in the middle of a slow walk, whose sheet is shown smaller', () => {
+  test('is the same when it is first read in the middle of a walk, whose sheet is shown smaller', () => {
     const still = read(OWN, 1);
-    const walking = read(SLOW, 0.698);
+    const walking = read(WALK, 0.698);
     expect(walking.k).toBe(still.k);
     expect(still.pts.length).toBeGreaterThan(0);
     expect(walking.pts).toEqual(still.pts);

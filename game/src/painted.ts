@@ -5597,7 +5597,7 @@ export class PaintedMount {
   /**
    * The scale of the figure as this scene draws it against FIG_REF_ROWS: the median over the race's facing-down walk sheet's frames of the rows from the
    * highest to the lowest opaque pixel, in art pixels, read once a session (not the current texture, so a turn or a step never resizes the window). The rows are taken at that
-   * sheet's own scale: at the scale of the sheet she happened to play at the first read, a slow walk (shown at 0.698) made the window two thirds of her, from her knees to her chin.
+   * sheet's own scale: at the scale of the sheet she happened to play at the first read, a walk (the human's is shown at 0.698) made the window two thirds of her, from her knees to her chin.
    */
   private figScale(p: Phaser.GameObjects.Sprite): number {
     if (this.figK > 0) return this.figK;
