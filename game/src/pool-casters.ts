@@ -1117,14 +1117,14 @@ export interface HerShade {
   s: Uint8Array;
 }
 
-export function herShade(r: Pick<CasterRaster, 'x' | 'y' | 'w' | 'h' | 'count' | 'lying'>, sun: Sun, mask: Uint8Array, blur = 0, groundFoot?: number): HerShade | undefined {
+export function herShade(r: Pick<CasterRaster, 'x' | 'y' | 'w' | 'h' | 'count' | 'lying'>, sun: Sun, mask: Uint8Array, blur = 0, groundFoot?: number, round = false): HerShade | undefined {
   if (r.lying || !r.count) return undefined;
   const m = maskOfAlpha(mask, r.w, r.h);
   if (m.feet < 0) return undefined;
   // her shadow meets her feet: the contact band's rows cast too (a soft sun leaves them out of the cast layer's shadows, where the pool's contact stood in for them), laid one band
   // softer below, so no sharp slab of her own lies at her feet (#1277)
   const hard: Sun = { ...sun, up: true, soft: false };
-  const one = shadowOf(m, hard, 'standing');
+  const one = shadowOf(m, hard, round ? 'round' : 'standing');
   if (!one.spans.length) return undefined;
   const sh = composeShadows([one], [sun.alpha], [hard]);
   if (!sh.spans.length) return undefined;

@@ -215,3 +215,11 @@ describe("a sunk piece's ground lip (L16)", () => {
     }
   });
 });
+
+describe('a round piece sits on its ground (#1204, the green bush of the square)', () => {
+  test("the land names the green bush by its picture, and it is on the land", () => {
+    const [rests, pieces] = [valleyRests(), valleyPieces()];
+    expect(restOf(rests, pieces, 64)).toBe('round');
+    expect(lostRests(rests, pieces)).toEqual([]);
+  });
+});
