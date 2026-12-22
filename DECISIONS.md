@@ -7552,6 +7552,15 @@ The cottage room draws a writing desk and a wall map only where the character's 
 - **Result:** the ruler reads 29.5 to 31.7, fit 0.96 or more, on a pit (5 draws) and a fire ring (2). Words alone never landed on 30 in 37. The valley's pit went from 67 to 29.5. Codex paints the richer picture; SDXL needs the shape tinted in the sprite's ramps.
 - **Why:** proven for flat round things, a hypothesis for what stands: Codex lost our render's angle on the wolf (2026-11-22).
 - **Retry when:** a standing object needs its angle: model it the same way, over a flat disc the ruler can read. Model: claude-opus-5-6. Link: docs/art/ANGLE_RULER.md, this pull request.
+
+## 2026-12-22 ✅ The night's pools are made at dusk, not by the lantern: a lamp, a window and a fire light the painted ground in every night (track #1204)
+
+- **Found:** only `lightLantern()` made the pools, and only the warning outside a safe place calls it: a town night stayed dark. A full fire laid none even then: `fireLights` skipped the sprite the camp-fire loop hides.
+- **Why missed:** measuring scenes and stills light the lantern first.
+- **What:** `makePools` makes them once, at the first hour a night light has (`poolHour`, 16:30). A burning fire lights the ground whichever picture shows it. The marker of a camp fire not built is a sign: a copy shows it over the pools at its drawn colours, and it lays no light. No light's colour, strength or size changed.
+- **Held by:** `game/test/pools-at-dusk.test.ts`.
+- **Retry when:** the dusk frame is mended: at 17:00 the first lamps cost one step of 244 to 336 ms (173 to 184 on develop after a lantern), once a page.
+- Model: Claude Opus 5.6.
 ## 2026-12-22 ✅ The ground wets patch by patch and dries the same way: the pure rule (the owner, 07.12)
 
 `game/src/wet-core.ts` gives each half-tile patch a wetness and a puddle level, 0 to 255 in 15 steps. Nothing draws it yet.
