@@ -852,6 +852,12 @@ export const RAMPS: readonly (readonly number[])[] = [
 /** STYLE 4: 4 art px on each side of a body; none when the sun stands within this share of a height of noon. */
 export const BODY = { px: 4, noon: 0.15, ink: 0x1b1a2e, dark: 0.85, light: 1.12 } as const;
 
+/**
+ * Whether a body wears this light: the figure and the town's people in the pixel world, nobody on a painted land. There a body takes the hour's light from the renderer and the lamps' from the
+ * night pool, and this one is a flat copy that takes neither: at 22:00 it stood round Maru's night-dark front at its daylight strength.
+ */
+export const wearsBodyLight = (person: boolean, painted: boolean): boolean => person && !painted;
+
 /** The side of a body the light comes from: the sun's shear leans the shadow away from it. */
 export function litSide(sx: number): 'left' | 'right' | undefined {
   if (Math.abs(sx) < BODY.noon) return undefined;

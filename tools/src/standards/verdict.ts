@@ -15,7 +15,7 @@ import { appendFileSync, existsSync, readFileSync } from 'node:fs';
 import { basename, join } from 'node:path';
 import { inRecord } from '../record-home';
 import { PRIVATE_RULES } from '../private-strings';
-import { INDEX_PATH, foldIndex, parseIndex, type Draft } from '../art/drafts';
+import { DraftIndex, INDEX_PATH, type Draft } from '../art/drafts';
 
 /** The ledger's file, in the private production record (`record-home.ts`); a machine without the record gets one line. */
 export const ledgerPath = (): string => join(process.env['VERDICT_STANDARDS_DIR'] ?? inRecord('the verdict ledger', 'standards'), 'verdicts.jsonl');
@@ -203,7 +203,7 @@ export interface DraftLookup {
 }
 
 export function loadDrafts(indexPath: string = INDEX_PATH): DraftLookup {
-  const byId = foldIndex(parseIndex(readFileSync(indexPath, 'utf8')));
+  const byId = DraftIndex.open(indexPath).drafts;
   const bySha = new Map<string, string>();
   for (const d of byId.values()) for (const f of Object.values(d.files ?? {})) if (f) bySha.set(f.sha256, d.id);
   return { byId, bySha };
