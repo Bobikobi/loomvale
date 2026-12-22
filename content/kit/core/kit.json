@@ -7243,18 +7243,7 @@
         "frames": 2,
         "scale": 1.1
       },
-      "props/jar_shelf": {
-        "file": "props/jar_shelf.png",
-        "w": 88,
-        "h": 104,
-        "density": 4,
-        "ramps": [
-          "wood",
-          "plum",
-          "fire"
-        ],
-        "scale": 1.51
-      },
+      "props/jar_shelf": {"file": "props/jar_shelf.png", "w": 76, "h": 72, "density": 4, "ramps": ["wood", "bark", "plum", "green", "linen"], "scale": 1.51, "source": {"spec": "tools/kit-gen/rooms.json", "manifest": "tools/kit-gen/rooms.manifest.jsonl:7"}},
       "props/maru_desk": {
         "file": "props/maru_desk.png",
         "w": 128,
@@ -7309,18 +7298,7 @@
         ],
         "scale": 0.51
       },
-      "props/shop_cat": {
-        "file": "props/shop_cat.png",
-        "w": 56,
-        "h": 36,
-        "density": 4,
-        "ramps": [
-          "fire",
-          "wood"
-        ],
-        "frames": 3,
-        "scale": 0.45
-      },
+      "props/shop_cat": {"file": "props/shop_cat.png", "w": 48, "h": 42, "density": 4, "ramps": ["fire", "rust"], "scale": 0.45, "source": {"spec": "tools/kit-gen/rooms.json", "manifest": "tools/kit-gen/rooms.manifest.jsonl:8"}},
       "props/runner": {
         "file": "props/runner.png",
         "w": 96,
