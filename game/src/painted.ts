@@ -24,6 +24,7 @@ import { OFFVIEW_CULL_LEVER, drawn } from './hold-levers';
 import { installPaintedOffview, paintedPieceBounds } from './painted-offview';
 import { boxReaches, pointBox } from './see-box';
 import { HiddenBody } from './see-hidden';
+import { type WindowSort, rowHeight, windowLeft, windowSort } from './see-waist';
 import { bucketCamera } from './filter-bucket';
 import { PREVIEW_QUERY, baseOf, presenceOf, zoomOf } from './painted-presence';
 import { type GroundCircleLook, circleDepth, circleKey, circleOf, insideCircle } from './ground-circle';
@@ -1104,7 +1105,7 @@ export class PaintedMount {
   private lowList: { spr: Phaser.GameObjects.Sprite; o: PaintedObject; depth: number; under: boolean }[] = [];
   /** how far open the see-through window is in each of her front windows (by mass piece), and the capsule's pixels read once from its texture */
   private seeFront = new Map<number, number>();
-  private seeCap?: { key: string; data: Uint8ClampedArray; w: number; h: number };
+  private seeCaps = new Map<WindowSort, { key: string; data: Uint8ClampedArray; w: number; h: number }>();
   lowPieces = 0;
   /** the depth pass's counters: windows made and frames run (a rig reads them) */
   readonly depthCounters = { cuts: 0, frames: 0 };
@@ -3134,7 +3135,7 @@ export class PaintedMount {
         }
         cut.spr.setDepth(p.depth + 0.9);
         const k = this.stepSeeFront(o, row, sx, foot, p.flipX ? -1 : 1, fl);
-        const cap = k > 0 ? this.seeCapsule() : undefined;
+        const cap = k > 0 ? this.seeCapsule(windowSort(o.kind)) : undefined;
         const [cx, cy] = [(sx - ox) * ART, (foot - oy) * ART - (SEE_LOCAL.figH * this.figScale(p)) / 2];
         if (this.herStill && cut.made > 0) { used.add(o.i); continue; }
         cut.show({ x: bx, y: by, w: bw, h: bh }, FRONT_BOX.slack, row, fl, cap ? (x, y) => this.capsuleAt(cap, x - cx, y - cy) * this.seeFade * k : undefined, cap ? `a${k.toFixed(3)}@${Math.floor(cx)},${Math.floor(cy)}` : `a${k.toFixed(3)}`);
@@ -3183,14 +3184,16 @@ export class PaintedMount {
   }
 
   /** the see-through capsule's alpha pixels (the texture of the pieces' masks), read once */
-  private seeCapsule(): { data: Uint8ClampedArray; w: number; h: number } | undefined {
-    if (!this.seeTexture()) return undefined;
-    const key = this.seeKey();
-    if (this.seeCap?.key === key) return this.seeCap;
+  private seeCapsule(sort: WindowSort): { data: Uint8ClampedArray; w: number; h: number } | undefined {
+    if (!this.seeTexture(sort)) return undefined;
+    const key = this.seeKey(sort);
+    const had = this.seeCaps.get(sort);
+    if (had?.key === key) return had;
     const src = this.world.textures.get(key).getSourceImage() as HTMLCanvasElement;
     const data = src.getContext('2d')!.getImageData(0, 0, src.width, src.height).data;
-    this.seeCap = { key, data, w: src.width, h: src.height };
-    return this.seeCap;
+    const cap = { key, data, w: src.width, h: src.height };
+    this.seeCaps.set(sort, cap);
+    return cap;
   }
 
   /** the capsule's alpha (0..1) at an offset in art px from its middle */
@@ -5943,7 +5946,7 @@ export class PaintedMount {
       let m = this.seeMasks.get(s);
       if (!m) {
         if (want === 0) continue;
-        m = this.addSeeMask(s);
+        m = this.addSeeMask(s, windowSort(o?.kind));
         if (!m) continue;
       }
       m.k = want > m.k ? Math.min(want, m.k + step) : Math.max(want, m.k - step);
@@ -5981,6 +5984,7 @@ export class PaintedMount {
       this.standSee.set(o.i, k);
       stand.see(o.i, k > 0);
       this.seeAmount = Math.max(this.seeAmount, k);
+      const sort = windowSort(spr.getData('kind') as string | undefined);
       for (const im of imgs) {
         const reached = k > 0 && im.depth > p.depth
           && Math.abs(im.x + im.displayWidth / 2 - mx) * ART < (im.width + dims.w) / 2 && Math.abs(im.y + im.displayHeight / 2 - my) * ART < (im.height + dims.h) / 2;
@@ -5989,7 +5993,7 @@ export class PaintedMount {
           if (m) this.dropSeeMask(im);
           continue;
         }
-        m ??= this.addSeeMask(im);
+        m ??= this.addSeeMask(im, sort);
         if (!m) continue;
         m.k = k;
         this.seeMaskAt(m, (mx - im.x) * ART + m.padX, (my - im.y) * ART + m.padY, this.seeFade * k);
@@ -5997,11 +6001,11 @@ export class PaintedMount {
     }
   }
 
-  private seeKey(): string {
-    return `painted:seemask:${this.seeGrow}:${this.seeEdge}:${(this.figK || 1).toFixed(3)}`;
+  private seeKey(sort: WindowSort): string {
+    return `painted:seemask:${sort}:${this.seeGrow}:${this.seeEdge}:${(this.figK || 1).toFixed(3)}`;
   }
 
-  /** The mask's capsule as a texture of the sheet's pixels (made once): white, alpha 1 inside the figure grown by `seeGrow`, a straight ramp `seeEdge` wide to 0. */
+  /** The mask's capsule as a texture of the sheet's pixels (made once a sort; behind stone it ends at the waist, see-waist.ts): white, alpha 1 inside the figure grown by `seeGrow`, a straight ramp `seeEdge` wide to 0. */
   private seeDims(): { r: number; half: number; w: number; h: number } {
     const k = this.figK || 1;
     const r = (SEE_LOCAL.figW * k) / 2 + this.seeGrow;
@@ -6009,16 +6013,18 @@ export class PaintedMount {
     return { r, half, w: 2 * Math.ceil(r + this.seeEdge) + 2, h: 2 * Math.ceil(half + this.seeEdge) + 2 };
   }
 
-  private seeTexture(): boolean {
+  private seeTexture(sort: WindowSort): boolean {
     const w = this.world;
-    if (w.textures.exists(this.seeKey())) return true;
+    if (w.textures.exists(this.seeKey(sort))) return true;
     const { r, half, w: tw, h: th } = this.seeDims();
-    const tex = w.textures.createCanvas(this.seeKey(), tw, th);
+    const tex = w.textures.createCanvas(this.seeKey(sort), tw, th);
     if (!tex) return false;
     const ctx = tex.getContext();
     const im = ctx.createImageData(tw, th);
     const seg = half - r;
+    const body = SEE_LOCAL.figH * (this.figK || 1);
     for (let y = 0; y < th; y++) {
+      const left = windowLeft(sort, rowHeight(y, th, body));
       for (let x = 0; x < tw; x++) {
         const dx = x + 0.5 - tw / 2;
         const dy = Math.max(0, Math.abs(y + 0.5 - th / 2) - seg);
@@ -6026,7 +6032,7 @@ export class PaintedMount {
         const a = d <= 0 ? 1 : d >= this.seeEdge ? 0 : 1 - d / this.seeEdge;
         const i = (y * tw + x) * 4;
         im.data[i] = im.data[i + 1] = im.data[i + 2] = 255;
-        im.data[i + 3] = Math.round(a * 255);
+        im.data[i + 3] = Math.round(a * left * 255);
       }
     }
     ctx.putImageData(im, 0, 0);
@@ -6036,8 +6042,8 @@ export class PaintedMount {
 
   /** The share of an object the mask takes, one art pixel apart from the figure's middle out to the edge of the round, read from the mask's own pixels (a rig's check of S2). */
   seeProfile(): number[] {
-    if (!this.seeTexture()) return [];
-    const src = this.world.textures.get(this.seeKey()).getSourceImage() as HTMLCanvasElement;
+    if (!this.seeTexture('body')) return [];
+    const src = this.world.textures.get(this.seeKey('body')).getSourceImage() as HTMLCanvasElement;
     const d = src.width;
     const row = src.getContext('2d')!.getImageData(0, Math.floor(src.height / 2), d, 1).data;
     const out: number[] = [];
@@ -6046,11 +6052,11 @@ export class PaintedMount {
   }
 
   /** A mask for one sprite: a soft round of the sheet's pixels, the filter that multiplies the sprite by what the round does not cover. */
-  private addSeeMask(s: Phaser.GameObjects.Sprite | Phaser.GameObjects.Image): { img: Phaser.GameObjects.Image; ctrl: unknown; k: number; padX: number; padY: number; x: number; y: number; a: number } | undefined {
+  private addSeeMask(s: Phaser.GameObjects.Sprite | Phaser.GameObjects.Image, sort: WindowSort): { img: Phaser.GameObjects.Image; ctrl: unknown; k: number; padX: number; padY: number; x: number; y: number; a: number } | undefined {
     const w = this.world;
-    if (!this.seeTexture()) return undefined;
+    if (!this.seeTexture(sort)) return undefined;
     // not on the display list: the filter draws it into its own texture and nothing else shows it
-    const img = new Phaser.GameObjects.Image(w, 0, 0, this.seeKey());
+    const img = new Phaser.GameObjects.Image(w, 0, 0, this.seeKey(sort));
     s.enableFilters();
     const list = s.filters?.internal;
     if (!list) return undefined;
