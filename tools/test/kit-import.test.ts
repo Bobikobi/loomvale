@@ -371,6 +371,11 @@ describe('the background key and the glows the model paints on it', () => {
     expect(glowed.logical).toEqual(plain.logical);
   });
 
+  test('with glows off an open, evenly coloured patch stays drawing: the rim of a pit drawn over our own solid', () => {
+    const wedge = withWedge(upscale(originalSprite()));
+    expect(importSprite(wedge, { ...options, glows: false }).png.equals(importSprite(wedge, options).png)).toBe(false);
+  });
+
   test('a sprite with no glow is untouched by the key', () => {
     const noisy = noisyUpscale([originalSprite()], 12, 12, GRID, SIZE, SIZE, [AT], true);
     expect(importSprite(upscale(originalSprite()), options).logical).toEqual([12, 12]);

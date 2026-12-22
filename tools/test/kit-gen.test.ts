@@ -132,6 +132,20 @@ describe('the prompt', () => {
     expect(parseSpec(spec({ canvas: 1024 }))[0]?.canvas).toBe(1024);
   });
 
+  test('a solid is our own render: only from its folder, and the prompt says to paint over it and names no view', () => {
+    const pit: GenEntry = { name: 'pit', ref: 'tools/kit-gen/angle-ref/pit.png', solid: true, what: 'deep pit', width: 45, height: 26, ramps: ['stone', 'bark'], style_refs: ['refs/a.png'] };
+    expect(parseSpec(spec([pit]))).toHaveLength(1);
+    expect(() => parseSpec(spec([{ ...pit, ref: 'refs/tub.png' }]))).toThrow(/solid/);
+    expect(() => parseSpec(spec([{ ...pit, ramps: undefined, solid: 'yes' }]))).toThrow(/solid/);
+    const model = new PNG({ width: 6, height: 4 });
+    for (const [x, y] of [[1, 1], [4, 2]] as const) model.data[(y * 6 + x) * 4 + 3] = 255;
+    const prompt = buildPrompt(pit, model, 'pit.png');
+    expect(prompt).toContain('4 blocks wide, 2 blocks tall');
+    expect(prompt).toContain('Paint over that model');
+    expect(prompt).toContain('the grey model wins');
+    expect(prompt).not.toContain('three-quarter');
+  });
+
   test('an outside reference asks for our style, not a copy, and carries what was seen', () => {
     const tub: GenEntry = { ...elder, name: 'tub', ref: 'refs/tub.png', what: 'round wooden tub', seen: 'a round plum tub', confirmed_by: 'owner', palette: 'restyle' };
     const prompt = buildPrompt(tub, { width: 75, height: 69, data: Buffer.alloc(0) }, 'tub.png');
