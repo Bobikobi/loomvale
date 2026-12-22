@@ -40,7 +40,7 @@ import {
   type Thread,
   type Window,
 } from './painted-threads-core';
-import { FIELD_MARGIN, edgeField, edgeGrass, flowerTest } from './painted-grass-edge';
+import { FIELD_MARGIN, edgeField, edgeGrass, flowerTest, unpackChunk, type PackedChunk } from './painted-grass-edge';
 
 export const THREADS_KEY = 'painted:threads';
 /** the ground's threads: over the cast shadows' planes and what lies flat, under everything that stands */
@@ -76,6 +76,8 @@ const TOP = TALL_H[1];
 export interface ThreadsHost {
   /** whether grass grows at an art px */
   meadow(x: number, y: number): boolean;
+  /** a chunk as the grass's worker made it; `own` to make it here, `wait` while the worker has not sent it */
+  made(i: number, j: number): PackedChunk | 'own' | 'wait';
   /** whether a painted plant stands there: no thread does */
   plant(x: number, y: number): boolean;
   /** whether the ground and its meadow mask are in over a rectangle of art px */
@@ -593,6 +595,8 @@ export class PaintedThreads {
   }
 
   private ready(i: number, j: number): boolean {
+    const made = this.host.made(i, j);
+    if (made !== 'own') return made !== 'wait';
     return this.host.ready(i * CHUNK.w - FIELD_MARGIN, j * CHUNK.h - FIELD_MARGIN, CHUNK.w + 2 * FIELD_MARGIN, CHUNK.h + 2 * FIELD_MARGIN);
   }
 
@@ -603,6 +607,13 @@ export class PaintedThreads {
     const w = CHUNK.w + 2 * (HALF + 2);
     const h = CHUNK.h + TOP + 6;
     if (!this.ready(i, j)) return undefined;
+    const made = this.host.made(i, j);
+    if (made !== 'own' && made !== 'wait') {
+      const chunk = this.lay(i, j, key, unpackChunk(made).slice(0, SLOT));
+      yield;
+      this.place(chunk);
+      return chunk;
+    }
     const patch = this.host.ground(x, y, w, h);
     yield;
     const bare = bareMask(patch);
@@ -623,10 +634,14 @@ export class PaintedThreads {
     const wide = field.inside > 0 && field.inside < field.w * field.h ? this.host.ground(fx, fy, field.w, field.h) : patch;
     const threads = edgeGrass(i, j, body, { meadow: reads.meadow, bare: reads.bare, plant: (ax, ay) => this.host.plant(ax, ay), patch: wide }, field).threads.slice(0, SLOT);
     yield;
-    const chunk: Chunk = { key, i, j, threads, lit: this.passes, tints: threads.map((t) => this.tint(t)), near: '', hits: new Map(), wins: [], front: [], low: '', under: new Map(), gone: new Set() };
+    const chunk = this.lay(i, j, key, threads);
     yield;
     this.place(chunk);
     return chunk;
+  }
+
+  private lay(i: number, j: number, key: string, threads: Thread[]): Chunk {
+    return { key, i, j, threads, lit: this.passes, tints: threads.map((t) => this.tint(t)), near: '', hits: new Map(), wins: [], front: [], low: '', under: new Map(), gone: new Set() };
   }
 
   private finish(steps: Job['steps']): Chunk | undefined {

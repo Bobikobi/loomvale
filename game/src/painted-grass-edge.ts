@@ -492,20 +492,56 @@ export function shadeReads(x: number, y: number, w: number, h: number): { x: num
   return { x: x0, y: y0, w: (i[1] + 1) * CHUNK.w + FIELD_MARGIN - x0, h: (j[1] + 1) * CHUNK.h + FIELD_MARGIN - y0, i, j };
 }
 
-/** A ground unit's shade, 0 to 255 a px of its rectangle: the marks of every blade and sprout that can reach it, made as the thread grass makes them. `ground` covers `shadeReads`. */
-export function unitShade(x: number, y: number, w: number, h: number, ground: Patch, meadow: EdgeReads['meadow'], plant: EdgeReads['plant'], flower: (x: number, y: number) => boolean): Uint8Array {
+/** A chunk's threads packed to cross from a worker: x, y, h and shape of each, and its mean and span. */
+export interface PackedChunk {
+  i: number;
+  j: number;
+  at: Int32Array;
+  colour: Float32Array;
+}
+
+export function packChunk(i: number, j: number, threads: readonly Thread[]): PackedChunk {
+  const at = new Int32Array(threads.length * 4);
+  const colour = new Float32Array(threads.length * 6);
+  threads.forEach((t, k) => {
+    at.set([t.x, t.y, t.h, t.shape], k * 4);
+    colour.set([...t.mean, ...t.span], k * 6);
+  });
+  return { i, j, at, colour };
+}
+
+export function unpackChunk({ at, colour }: PackedChunk): Thread[] {
+  return Array.from({ length: at.length / 4 }, (_, k): Thread => ({
+    x: at[k * 4]!,
+    y: at[k * 4 + 1]!,
+    h: at[k * 4 + 2]!,
+    shape: at[k * 4 + 3]!,
+    mean: [colour[k * 6]!, colour[k * 6 + 1]!, colour[k * 6 + 2]!],
+    span: [colour[k * 6 + 3]!, colour[k * 6 + 4]!, colour[k * 6 + 5]!],
+  }));
+}
+
+/**
+ * A ground unit's shade, 0 to 255 a px of its rectangle (the marks of every blade and sprout that can reach it), and the threads of every chunk it was made from, which are the thread
+ * grass's own: the main thread places them and makes none itself. `ground` covers `shadeReads`. It yields after each chunk, so its worker answers between them.
+ */
+export function* unitShade(x: number, y: number, w: number, h: number, ground: Patch, meadow: EdgeReads['meadow'], plant: EdgeReads['plant'], flower: (x: number, y: number) => boolean): Generator<void, { shade: Uint8Array; chunks: PackedChunk[] }> {
   const read = shadeReads(x, y, w, h);
   const solid = bareMask(ground);
   const bare = (ax: number, ay: number): boolean => solid[(ay - ground.y) * ground.w + (ax - ground.x)] === 1 || flower(ax, ay);
   const colour = (ax: number, ay: number): ReturnType<typeof footColour> => footColour(ground, ax, ay);
   const marks: Mark[] = [];
+  const chunks: PackedChunk[] = [];
   for (let j = read.j[0]; j <= read.j[1]; j++) {
     for (let i = read.i[0]; i <= read.i[1]; i++) {
       const body = chunkThreads(i, j, { meadow, bare, colour });
-      for (const m of edgeGrass(i, j, body, { meadow, bare, plant, patch: ground }).marks) {
+      const grass = edgeGrass(i, j, body, { meadow, bare, plant, patch: ground });
+      for (const m of grass.marks) {
         if (m.x + m.rx >= x && m.x - m.rx < x + w && m.y + m.ry >= y && m.y - m.ry < y + h) marks.push(m);
       }
+      chunks.push(packChunk(i, j, grass.threads));
+      yield;
     }
   }
-  return groundShade(x, y, w, h, ground, marks, meadow, plant);
+  return { shade: groundShade(x, y, w, h, ground, marks, meadow, plant), chunks };
 }

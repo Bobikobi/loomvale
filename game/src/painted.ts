@@ -54,8 +54,9 @@ import type { Bundle, MapDef } from '@game/kernel';
 import { DEFAULT_WIND, TILE_PX, leanNow, leanSignal, leanSignalAt, type Wind } from './wind';
 import { groundLightOf, waterLook, FOAM, gust, FOG_CLEAR, FOG_LAYERS, fogColour, fogLetThrough, FOG_NOISE, fogNoise, fogNoiseSteps, sparkleOf, warmthOf, type FogData } from './look';
 import { installMeadow, meadowUnits, type MeadowUnit } from './painted-meadow';
-import { plantsOf, type PaintedPlant } from './painted-grass-edge';
-import type { GrassGroundAsk, GrassGroundBaked } from './grass-ground-bake';
+import { plantsOf, type PackedChunk, type PaintedPlant } from './painted-grass-edge';
+import type { GrassGroundAsk, GrassGroundBaked } from './grass-bake-worker';
+import { CHUNK as THREAD_CHUNK } from './painted-threads-core';
 import { CloudShade } from './painted-cloud-shade';
 import { PaintedShine } from './painted-shine';
 import { PaintedWindows } from './painted-windows';
@@ -1340,31 +1341,81 @@ export class PaintedMount {
     this.plantAt = plantsOf(this.plantList);
   }
 
-  /** the ground pictures back from the worker with the grass's shade in them, waiting to be laid; and the one being laid */
-  private groundBaked: GrassGroundBaked[] = [];
+  /** the grass of the units, made in its own worker (grass-bake-worker.ts): it is closed when the last unit asked is in */
+  private bakeWorker?: Worker;
+  private bakeFailed = false;
+  private readonly baking = new Set<string>();
+  /** every chunk the worker sent, by `i,j` */
+  private readonly bakedChunks = new Map<string, PackedChunk>();
+  /** the ground pictures back with the grass's shade in them, waiting to be laid; and the one being laid */
+  private groundBaked: { unit: string; bitmap: ImageBitmap }[] = [];
   private groundLay?: { gen: Generator<void, boolean, void>; bitmap: ImageBitmap };
   /** what each unit's bake took in the worker, ms (the trial's report) */
   readonly groundBakes: { unit: string; ms: number }[] = [];
 
-  /** Asks the worker for a unit's ground with the thread grass's shade in it. */
-  private askGroundShade(unit: StreamUnitMeta): void {
-    const tiles = this.tiles;
-    const masks = tiles?.grass?.mask;
-    if (!tiles || !masks || !this.bladesLoad || this.hold.has('noblades')) return;
-    this.startShadeReader();
-    if (!this.shadeReader) return;
+  /** whether the grass's chunks are the worker's to make: without one the main thread makes its own, and the ground has no shade */
+  private bakes(): boolean {
+    return !this.bakeFailed && !!this.tiles?.grass?.mask && !!this.bladesLoad && !this.hold.has('noblades') && !this.hold.has('noshadeworker') && typeof Worker !== 'undefined' && typeof OffscreenCanvas !== 'undefined' && typeof createImageBitmap !== 'undefined';
+  }
+
+  /** A chunk of the grass as the worker made it; `own` when the main thread is to make it, `wait` while its unit's bake is not in. */
+  private bakedChunk(i: number, j: number): PackedChunk | 'own' | 'wait' {
+    if (!this.bakes()) return 'own';
+    const at = this.bakedChunks.get(`${i},${j}`);
+    if (at) return at;
+    // a chunk no unit reaches has no meadow: there is nothing to wait for
+    const x = i * THREAD_CHUNK.w;
+    const y = j * THREAD_CHUNK.h;
+    return this.tiles!.units.some((u) => u.x < x + THREAD_CHUNK.w && u.x + u.w > x && u.y < y + THREAD_CHUNK.h && u.y + u.h > y) ? 'wait' : 'own';
+  }
+
+  private bakeEnded(failed: unknown): void {
+    if (failed !== undefined) {
+      this.bakeFailed = true;
+      console.warn(`painted: the grass is made here, without its ground shade (${String(failed)})`);
+    }
+    if (this.bakeFailed || !this.baking.size) {
+      this.baking.clear();
+      this.bakeWorker?.terminate();
+      this.bakeWorker = undefined;
+    }
+  }
+
+  /** Asks the worker for a unit's grass: its chunks' threads, and its ground with their shade in it. */
+  private askGrassBake(unit: StreamUnitMeta): void {
+    const masks = this.tiles?.grass?.mask;
+    if (!this.bakes() || !masks) return;
     const url = (f: string): string => new URL(`${this.base}/${f}`, document.baseURI).href;
-    const units = tiles.units.flatMap((u, i) => {
+    const units = this.tiles!.units.flatMap((u, i) => {
       const ground = u.layers.find((l) => l.name === 'ground');
       const mask = masks[i];
       return ground && mask ? [{ x: u.x, y: u.y, w: u.w, h: u.h, ground: url(ground.file), mask: url(mask) }] : [];
     });
     const own = units.find((u) => u.x === unit.x && u.y === unit.y);
     if (!own) return;
-    this.shadeReader.postMessage({
-      t: 'grass-ground', unit: layerKey(unit, 'ground'), x: unit.x, y: unit.y, w: unit.w, h: unit.h, ground: own.ground, units,
-      plants: this.plantList, flowers: this.bladesLoad.data.keep ?? [],
-    } satisfies GrassGroundAsk);
+    const key = layerKey(unit, 'ground');
+    try {
+      if (!this.bakeWorker) {
+        const worker = new Worker(new URL('./grass-bake-worker.ts', import.meta.url), { type: 'module' });
+        worker.onmessage = (e: MessageEvent<GrassGroundBaked>): void => {
+          const { unit: from, chunks, bitmap, ms } = e.data;
+          this.baking.delete(from);
+          for (const c of chunks) this.bakedChunks.set(`${c.i},${c.j}`, c);
+          this.groundBakes.push({ unit: from, ms });
+          if (bitmap) this.groundBaked.push({ unit: from, bitmap });
+          this.bakeEnded(ms < 0 ? `the bake of ${from} failed` : undefined);
+        };
+        worker.onerror = (e) => this.bakeEnded(e.message);
+        this.bakeWorker = worker;
+      }
+      this.baking.add(key);
+      this.bakeWorker.postMessage({
+        unit: key, x: unit.x, y: unit.y, w: unit.w, h: unit.h, ground: own.ground, units,
+        plants: this.plantList, flowers: this.bladesLoad!.data.keep ?? [],
+      } satisfies GrassGroundAsk);
+    } catch (e) {
+      this.bakeEnded(e);
+    }
   }
 
   /** One band of one baked ground picture a frame, over the ground's own texture. */
@@ -1377,9 +1428,7 @@ export class PaintedMount {
     }
     const next = this.groundBaked.shift();
     if (!next) return;
-    this.groundBakes.push({ unit: next.unit, ms: next.ms });
     const { unit: key, bitmap } = next;
-    if (!bitmap) return;
     const textures = this.world.textures;
     const tex = textures.exists(key) ? (textures.get(key).source[0]!.glTexture as unknown as BandTex) : undefined;
     if (!tex) {
@@ -1408,6 +1457,7 @@ export class PaintedMount {
     return new PaintedThreads(ART, {
       meadow: (sx, sy) => this.maskAt(sx, sy),
       plant: (sx, sy) => this.plantAt(sx, sy),
+      made: (i, j) => this.bakedChunk(i, j),
       ready: (x, y, w, h) => unitsOver(x, y, w, h).every((u) => this.world.textures.exists(layerKey(u, 'ground')) && this.meadowUnits.some((m) => m.x === u.x && m.y === u.y)),
       ground: (x, y, w, h) => {
         if (canvas.width < w) canvas.width = w;
@@ -1456,11 +1506,7 @@ export class PaintedMount {
     if (this.shadeReader || this.shadeReaderFailed || this.hold.has('noshadeworker') || typeof Worker === 'undefined' || typeof createImageBitmap === 'undefined' || typeof OffscreenCanvas === 'undefined') return;
     try {
       const reader = new Worker(new URL('./shade-worker.ts', import.meta.url), { type: 'module' });
-      reader.onmessage = (e: MessageEvent<ShadeRead | CoverBaked | GrassGroundBaked>): void => {
-        if ('t' in e.data && e.data.t === 'grass-ground') {
-          this.groundBaked.push(e.data);
-          return;
-        }
+      reader.onmessage = (e: MessageEvent<ShadeRead | CoverBaked>): void => {
         if ('t' in e.data) {
           this.coverBaked(e.data);
           return;
@@ -2592,7 +2638,7 @@ export class PaintedMount {
           return;
         }
         this.readMeadow(unit, img[1]);
-        this.askGroundShade(unit);
+        this.askGrassBake(unit);
         const tex = this.bitmapTex(mk, img); // nearest from its making (a mask is read pixel for pixel, never blended)
         const plate = im.frame.source.glTexture;
         entry.plate = plate;

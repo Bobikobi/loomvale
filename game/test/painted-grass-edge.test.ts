@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { EARTH_REACH, FIELD_MARGIN, LINE_SIZE, REACH, edgeField, edgeGrass, lineSize, plantsOf, shadeReads, unitShade, type EdgeReads } from '../src/painted-grass-edge';
+import { EARTH_REACH, FIELD_MARGIN, LINE_SIZE, REACH, edgeField, edgeGrass, lineSize, packChunk, plantsOf, shadeReads, unitShade, unpackChunk, type EdgeReads } from '../src/painted-grass-edge';
 import { CHUNK, SLOT, bareMask, chunkThreads, footColour, shapes, type Patch } from '../src/painted-threads-core';
 
 /** a flat green ground over a rectangle, with a little light and dark in it */
@@ -67,7 +67,13 @@ describe('the grass goes into the ground', () => {
   it('darkens the ground under the blades and leaves the ground far from them', () => {
     const read = shadeReads(0, 0, 192, 96);
     const ground = green(read.x, read.y, read.w, read.h);
-    const shade = unitShade(0, 0, 192, 96, ground, westOf(64), none, none);
+    const steps = unitShade(0, 0, 192, 96, ground, westOf(64), none, none);
+    let step = steps.next();
+    while (!step.done) step = steps.next();
+    const { shade, chunks } = step.value;
+    // the chunk the worker sends is the chunk the thread grass would make
+    const first = chunks.find((c) => c.i === 0 && c.j === 0)!;
+    expect(unpackChunk(first).map((t) => [t.x, t.y, t.h, t.shape])).toEqual(unpackChunk(packChunk(0, 0, grass(westOf(64)).threads)).map((t) => [t.x, t.y, t.h, t.shape]));
     const dark = (x0: number, x1: number): number => shade.filter((v, i) => v > 0 && i % 192 >= x0 && i % 192 < x1).length;
     expect(dark(0, 48)).toBeGreaterThan(100);
     expect(dark(64 + REACH + 16, 192)).toBe(0);

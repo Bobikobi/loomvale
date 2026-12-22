@@ -1,11 +1,11 @@
 /**
- * The ground's shade under the thread grass (painted-grass-edge.ts `unitShade`), baked into a copy of a unit's painted ground in the shade worker: the main thread gets back the picture to lay
- * over the one it has, so the ground's shader does no work more. The picture the main thread reads (the blades' colours) stays the painted one.
+ * The thread grass of a map unit, made off the main thread (its own worker: the shadows' reads and the cover's bakes wait behind nothing): the threads of every chunk that reaches the unit,
+ * and the soft shade under them (painted-grass-edge.ts `unitShade`) baked into a copy of the unit's painted ground. The main thread places the threads and lays the picture over the one it
+ * has, so the ground's shader does no work more; the picture the main thread reads (the blades' colours) stays the painted one.
  */
-import { flowerTest, plantsOf, shadeReads, unitShade, type Flowers, type PaintedPlant } from './painted-grass-edge';
+import { flowerTest, plantsOf, shadeReads, unitShade, type Flowers, type PackedChunk, type PaintedPlant } from './painted-grass-edge';
 
 export interface GrassGroundAsk {
-  t: 'grass-ground';
   unit: string;
   x: number;
   y: number;
@@ -20,8 +20,8 @@ export interface GrassGroundAsk {
 }
 
 export interface GrassGroundBaked {
-  t: 'grass-ground';
   unit: string;
+  chunks: PackedChunk[];
   /** the unit's ground with its shade, stored bottom row first as the upload takes it; none when the bake failed */
   bitmap?: ImageBitmap;
   ms: number;
@@ -39,7 +39,7 @@ const surface = (w: number, h: number): OffscreenCanvasRenderingContext2D => {
   return c;
 };
 
-export async function bakeGrassGround(ask: GrassGroundAsk): Promise<GrassGroundBaked> {
+async function bakeGrassGround(ask: GrassGroundAsk): Promise<GrassGroundBaked> {
   const from = performance.now();
   const read = shadeReads(ask.x, ask.y, ask.w, ask.h);
   const ground = surface(read.w, read.h);
@@ -65,7 +65,10 @@ export async function bakeGrassGround(ask: GrassGroundAsk): Promise<GrassGroundB
     return i >= 0 && j >= 0 && i < read.w && j < read.h && set[(j * read.w + i) * 4]! > 127 && set[(j * read.w + i) * 4 + 3]! > 127;
   };
   const patch = { x: read.x, y: read.y, w: read.w, h: read.h, data: ground.getImageData(0, 0, read.w, read.h).data };
-  const shade = unitShade(ask.x, ask.y, ask.w, ask.h, patch, meadow, plantsOf(ask.plants), flowerTest(ask.flowers));
+  const steps = unitShade(ask.x, ask.y, ask.w, ask.h, patch, meadow, plantsOf(ask.plants), flowerTest(ask.flowers));
+  let step = steps.next();
+  while (!step.done) step = steps.next();
+  const { shade, chunks } = step.value;
   const copy = surface(own.width, own.height);
   copy.drawImage(own, 0, 0);
   own.close();
@@ -83,5 +86,16 @@ export async function bakeGrassGround(ask: GrassGroundAsk): Promise<GrassGroundB
     }
   }
   const bitmap = await createImageBitmap(image, { imageOrientation: 'flipY' });
-  return { t: 'grass-ground', unit: ask.unit, bitmap, ms: performance.now() - from };
+  return { unit: ask.unit, chunks, bitmap, ms: performance.now() - from };
 }
+
+self.onmessage = (e: MessageEvent<GrassGroundAsk>): void => {
+  const { unit } = e.data;
+  void bakeGrassGround(e.data).then(
+    (out) => self.postMessage(out, { transfer: [...out.chunks.flatMap((c) => [c.at.buffer, c.colour.buffer]), ...(out.bitmap ? [out.bitmap] : [])] }),
+    (err: unknown) => {
+      console.warn(`painted: the grass of ${unit} was not made off the main thread (${String(err)})`);
+      self.postMessage({ unit, chunks: [], ms: -1 } satisfies GrassGroundBaked);
+    },
+  );
+};
