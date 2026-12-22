@@ -5,7 +5,7 @@ import valleyPieces from '../painted/valley-v1.pieces.json';
 import { dawnOf, lightRowsOf } from '../src/painted-table';
 import { PaintedWindows } from '../src/painted-windows';
 import { paintedWindows } from '../src/window-glow';
-import { HOUSE_NIGHT, houseHash, houseLit, houseMinutes, houseRanks, houseWindowLights } from '../src/light';
+import { HOUSE_NIGHT, houseHash, houseLit, houseMinutes, houseRanks, houseWindowLights, poolAt } from '../src/light';
 
 // fake piece ids: 12 hex, as the land's pieces are named
 const ids = Array.from({ length: 600 }, (_, i) => ((i * 2654435761) >>> 0).toString(16).padStart(12, '0').slice(-12));
@@ -17,12 +17,10 @@ describe('a house lights by night on its own schedule (L13)', () => {
     expect(ids.some((id) => JSON.stringify(houseMinutes(id, 7)) !== JSON.stringify(houseMinutes(id, 8)))).toBe(true);
   });
 
-  it('keeps a village profile: about two houses in three lit at 22:30, about one in four at 01:00', () => {
-    expect(share(22 * 60 + 30)).toBeGreaterThan(0.6);
-    expect(share(22 * 60 + 30)).toBeLessThan(0.78);
-    expect(share(60)).toBeGreaterThan(0.15);
-    expect(share(60)).toBeLessThan(0.35);
-    expect(share(20 * 60)).toBe(1);
+  it('keeps a village profile: every house lit until 22:27, about three in ten at 01:00', () => {
+    for (const m of [18 * 60 + 2, 20 * 60, 22 * 60 + 27]) expect(share(m)).toBe(1);
+    expect(share(60)).toBeGreaterThan(0.22);
+    expect(share(60)).toBeLessThan(0.4);
   });
 
   it('lights every house from sunset within the hour, and none by day', () => {
@@ -67,25 +65,26 @@ describe('a house lights by night on its own schedule (L13)', () => {
         const land = ids.slice(seed * 7, seed * 7 + n);
         const ranks = houseRanks(land, seed);
         const lit = (m: number): number => land.filter((id) => houseLit(id, m, seed, ranks.get(id)) === 1).length / n;
-        expect(lit(22 * 60 + 30)).toBeGreaterThanOrEqual(0.5);
-        expect(lit(22 * 60 + 30)).toBeLessThanOrEqual(0.84);
+        expect(lit(22 * 60 + 27)).toBe(1);
+        // the first slice is over: one house is dark, the others are not
+        expect(lit(HOUSE_NIGHT.outFrom + Math.ceil(HOUSE_NIGHT.outSpread / n))).toBeLessThan(1);
         // at 01:00 the slices still lit and the spells after midnight (drawn house by house, so one land may have a few at once)
         expect(lit(60)).toBeLessThanOrEqual(0.67);
         late += lit(60) / 40;
         expect(lit(HOUSE_NIGHT.dawn)).toBe(0);
       }
-      expect(late).toBeGreaterThanOrEqual(0.15);
-      expect(late).toBeLessThanOrEqual(0.35);
+      expect(late).toBeGreaterThanOrEqual(0.22);
+      expect(late).toBeLessThanOrEqual(0.4);
     }
   });
 
-  it("gives the valley's 8 houses about 2 in 3 lit at 22:30 and 1 in 4 at 01:00", () => {
+  it("gives the valley's 8 houses all lit at 22:27 and 3 of them at 01:00", () => {
     const valley = ['6a15227aab4d', '6d8881128304', '6ea03173f25e', '90b2a96f0fb8', '9d202702e029', 'a7d128923c96', 'b57970513831', 'c5cffaa0109c'];
     const seed = houseHash('valley-v1', 0);
     const ranks = houseRanks(valley, seed);
     const lit = (m: number): number => valley.filter((id) => houseLit(id, m, seed, ranks.get(id)) === 1).length;
-    expect(lit(22 * 60 + 30)).toBe(6);
-    expect(lit(60)).toBe(2);
+    expect(lit(22 * 60 + 27)).toBe(8);
+    expect(lit(60)).toBe(3);
     expect(valley.some((id) => houseMinutes(id, seed, ranks.get(id)).again)).toBe(true);
   });
 
@@ -185,7 +184,29 @@ describe("the valley's windows light one by one at dusk and go out one by one at
     const out = turns(20 * 60, 26 * 60 + 5, false);
     oneByOne(out);
     expect(out[0]![1]).toBeGreaterThanOrEqual(HOUSE_NIGHT.outFrom);
-    expect(out.at(-1)![1] - out[0]![1]).toBeGreaterThan(3 * 60);
+    expect(out.at(-1)![1] - out[0]![1]).toBeGreaterThan(2.5 * 60);
+  });
+
+  it('has a long evening with every house fully lit, 18:02 to 22:27, whatever the seed', () => {
+    const at = land();
+    for (let m = 18 * 60 + 2; m <= 22 * 60 + 27; m += 1) for (const [h, alphas] of at(m)) for (const a of alphas) expect(a, `${h} at ${clock(m)}`).toBeCloseTo(poolAt(m, 'window'), 9);
+    const short: string[] = [];
+    for (let seed = 0; seed < 200; seed += 1) {
+      const ranks = houseRanks(houses, seed);
+      for (let m = 18 * 60 + 2; m <= 22 * 60 + 27; m += 5) for (const h of houses) if (houseLit(h, m, seed, ranks.get(h)) !== 1) short.push(`seed ${seed}: ${h} at ${clock(m)}`);
+      for (const h of houses) if (houseLit(h, 22 * 60 + 27, seed, ranks.get(h)) !== 1) short.push(`seed ${seed}: ${h} at 22:27`);
+    }
+    expect(short).toEqual([]);
+  });
+
+  it('never lights more than 8 houses and 12 windows at once, the spells after midnight included: the load the speed guard knows', () => {
+    const at = land();
+    let most = [0, 0];
+    for (let m = 17 * 60; m < 41 * 60; m += 1) {
+      const lit = [...at(m).values()].map((alphas) => alphas.filter((a) => a > 0).length).filter((n) => n > 0);
+      most = [Math.max(most[0]!, lit.length), Math.max(most[1]!, lit.reduce((a, n) => a + n, 0))];
+    }
+    expect(most).toEqual([8, 12]);
   });
 
   it('keeps the same order every night and for every player', () => {
