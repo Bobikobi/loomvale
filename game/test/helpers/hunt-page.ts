@@ -107,6 +107,10 @@ export class PageElement extends PageNode {
         && [...last.matchAll(/\[([\w-]+)(?:="?([^"\]]*)"?)?\]/g)].every((m) => m[1]! in this.attributes && (m[2] === undefined || this.attributes[m[1]!] === m[2]));
     });
   }
+  closest(selector: string): PageElement | null {
+    for (let n: PageNode | null = this; n; n = n.parentNode) if (n instanceof PageElement && n.matches(selector)) return n;
+    return null;
+  }
   querySelectorAll(selector: string): PageElement[] { return this.all().filter((e) => e.matches(selector)); }
   querySelector(selector: string): PageElement | null { return this.querySelectorAll(selector)[0] ?? null; }
 }
@@ -172,6 +176,7 @@ export function openPage(): typeof page {
   };
   vi.stubGlobal('Node', PageNode);
   vi.stubGlobal('HTMLElement', PageElement);
+  vi.stubGlobal('Image', class { decode() { return Promise.resolve(); } addEventListener() {} });
   vi.stubGlobal('MutationObserver', class { observe() {} disconnect() {} });
   vi.stubGlobal('window', win);
   vi.stubGlobal('document', doc);
