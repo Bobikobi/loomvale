@@ -6,8 +6,9 @@ import type { Bundle } from '@game/kernel';
 import { app } from '../app';
 import { sound } from '../audio';
 import { Controls } from '../input';
-import { saveOnLeave } from '../page-life';
+import { giveWayOnReturn, saveOnLeave } from '../page-life';
 import { startPerf } from '../perf';
+import { Session } from '../session';
 import { applyDisplay } from '../settings-apply';
 import { settingsStorage } from '../settings';
 import { UI } from '../ui/ui';
@@ -46,3 +47,4 @@ World3D.create(app.bundle, canvas)
   });
 
 saveOnLeave(document, window, () => app.session?.save());
+giveWayOnReturn(document, () => (app.session instanceof Session ? app.session : undefined), (go) => app.ui.whenWritten(go), () => location.reload());

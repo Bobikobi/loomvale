@@ -59,6 +59,7 @@ export class PageElement extends PageNode {
   attributes: Record<string, string> = {};
   className = '';
   value = '';
+  get defaultValue(): string { return this.attributes.value ?? ''; }
   scrollTop = 0;
   innerHTML = '';
   offsetWidth = 0;

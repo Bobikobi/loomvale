@@ -1,4 +1,4 @@
-/** When the page goes away, the game on it is saved. */
+/** When the page goes away, the game on it is saved; when it comes back to a newer save, it gives way to it. */
 type Page = Pick<Document, 'hidden' | 'addEventListener'>;
 
 /**
@@ -13,5 +13,15 @@ export function saveOnLeave(page: Page, win: Pick<Window, 'addEventListener'>, s
   });
   win.addEventListener('pagehide', () => {
     if (!kept) save();
+  });
+}
+
+/**
+ * A tab shown again whose save was played on in another tab loads the page again, and with it the newer game: a whole page, since
+ * the other tab may have run a newer build. `whenWritten` runs what it is given at once, or when no window holds words the player typed.
+ */
+export function giveWayOnReturn(page: Page, game: () => { giveWay(): boolean } | undefined, whenWritten: (go: () => void) => void, reload: () => void): void {
+  page.addEventListener('visibilitychange', () => {
+    if (!page.hidden && game()?.giveWay()) whenWritten(reload);
   });
 }

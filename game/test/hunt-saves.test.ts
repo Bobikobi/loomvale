@@ -1,10 +1,10 @@
 import type { Bundle } from '@game/kernel';
-import { afterEach, beforeAll, beforeEach, expect, it, vi } from 'vitest';
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { loadBundle } from '../../tools/test/helpers/world';
 import { app } from '../src/app';
-import { saveOnLeave } from '../src/page-life';
+import { giveWayOnReturn, saveOnLeave } from '../src/page-life';
 import { Session } from '../src/session';
-import { openMenu } from '../src/ui/panels';
+import { openFeedback, openMenu } from '../src/ui/panels';
 import { openGame, openPage, page } from './helpers/hunt-page';
 
 vi.mock('../src/ui/title', () => ({ showTitle: async () => {} }));
@@ -59,4 +59,69 @@ it('a page left while it shows, or shown again after it was hidden, still saves'
   hide(false);
   leave();
   expect(saves).toBe(3);
+});
+
+describe('a tab shown again', () => {
+  const reload = vi.fn();
+  /** The game's page, hidden while the same save may be played on in another tab. */
+  const hidden = () => {
+    const game = openGame(bundle);
+    saveOnLeave(page.doc as unknown as Document, page.win as unknown as Window, () => app.session?.save());
+    giveWayOnReturn(page.doc as unknown as Document, () => app.session as Session, (go) => game.ui.whenWritten(go), reload);
+    return { ...game, hide: () => hide(true) };
+  };
+  const playOn = () => {
+    page.doc.hidden = false;
+    const other = Session.restore(bundle)!;
+    other.advance(200);
+    other.save();
+    page.doc.hidden = true;
+    return other;
+  };
+  beforeEach(() => reload.mockClear());
+
+  it('loads the newer save another tab wrote, and never writes over it', () => {
+    const { session: old, hide: away } = hidden();
+    away();
+    const other = playOn();
+    hide(false);
+    expect(reload).toHaveBeenCalledTimes(1);
+    for (let i = 0; i < 60; i++) old.advance(100); // the frames until the page is gone
+    leave();
+    expect(Session.restore(bundle)!.tick).toBe(other.tick);
+  });
+
+  it('goes on with its own game when nothing else wrote', () => {
+    const { session, hide: away } = hidden();
+    away();
+    hide(false);
+    expect(reload).not.toHaveBeenCalled();
+    const before = session.tick;
+    for (let i = 0; i < 60; i++) session.advance(100);
+    expect(session.tick).toBeGreaterThan(before);
+    expect(Session.restore(bundle)!.tick).toBeGreaterThan(before);
+  });
+
+  it('keeps a window with typed words, and loads the newer save as it closes', () => {
+    const { ui, hide: away } = hidden();
+    openFeedback(ui);
+    page.root.querySelector('textarea')!.value = 'The bridge is';
+    away();
+    const other = playOn();
+    hide(false);
+    expect(reload).not.toHaveBeenCalled();
+    leave();
+    expect(Session.restore(bundle)!.tick).toBe(other.tick);
+    page.press('Close');
+    expect(reload).toHaveBeenCalledTimes(1);
+  });
+
+  it('does not wait for a window with no words in it', () => {
+    const { ui, hide: away } = hidden();
+    openFeedback(ui);
+    away();
+    playOn();
+    hide(false);
+    expect(reload).toHaveBeenCalledTimes(1);
+  });
 });

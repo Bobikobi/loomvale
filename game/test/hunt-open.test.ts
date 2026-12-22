@@ -8,7 +8,6 @@ import { loadBundle } from '../../tools/test/helpers/world';
 import { app } from '../src/app';
 import { PaintedMount } from '../src/painted';
 import { RemoteSession, WireGap, type Wire } from '../src/remote';
-import { Session } from '../src/session';
 import { openGame, openPage, page } from './helpers/hunt-page';
 
 vi.mock('phaser', () => {
@@ -26,16 +25,6 @@ let bundle: Bundle;
 beforeAll(() => { bundle = loadBundle(); });
 beforeEach(() => { vi.useFakeTimers(); openPage(); });
 afterEach(() => { delete app.session; delete app.world; delete app.painted; vi.useRealTimers(); vi.unstubAllGlobals(); vi.unstubAllEnvs(); });
-
-it.fails('a tab shown again does not write its old game over the one played on in another tab', () => {
-  const { session: old } = openGame(bundle);
-  old.save();
-  const other = Session.restore(bundle)!;
-  for (let i = 0; i < 600; i++) other.advance(100);
-  other.save();
-  for (let i = 0; i < 60; i++) old.advance(100); // the first tab, looked at for six seconds
-  expect(Session.restore(bundle)!.tick).toBeGreaterThanOrEqual(other.tick);
-});
 
 it.fails('a dropped line says so on the screen', async () => {
   const { ui, session } = openGame(bundle, false);

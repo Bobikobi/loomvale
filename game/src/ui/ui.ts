@@ -137,6 +137,8 @@ export class UI {
   /** what waits for the last window to close, one of a kind (`whenClear`) */
   private waiting = new Map<string, () => void>();
   private clearTimer = 0;
+  /** what waits for the words the player is writing in a window (`whenWritten`) */
+  private afterWords: (() => void) | undefined;
   /** the level's word now on the screen */
   private cheer: { el: HTMLElement; text: string; up: number } | undefined;
   private loadingEl: HTMLElement | undefined;
@@ -259,6 +261,7 @@ export class UI {
     if (menu) menu.hidden = false;
     app.session?.resume();
     layer.onClose?.();
+    if (this.afterWords) this.whenWritten(this.afterWords);
     this.renderHud();
     // toasts held by a box go up once it closes, unless the next box of the same beat opens at once
     this.runBandSoon();
@@ -273,6 +276,13 @@ export class UI {
   whenClear(kind: string, show: () => void): void {
     if (this.layers.length === 0) return show();
     this.waiting.set(kind, show);
+  }
+
+  /** Runs `go` now, or once the window with words the player typed is closed: what takes the page away would take them too. */
+  whenWritten(go: () => void): void {
+    const typed = this.layers.some((layer) => [...layer.el.querySelectorAll<HTMLInputElement>('input, textarea')].some((el) => el.type !== 'range' && el.value !== el.defaultValue));
+    this.afterWords = typed ? go : undefined;
+    if (!typed) go();
   }
 
   private runWaiting(): void {

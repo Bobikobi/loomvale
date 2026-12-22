@@ -10,7 +10,8 @@ import { applyDisplay } from './settings-apply';
 import { settingsStorage } from './settings';
 import { Controls } from './input';
 import { kitAtlasOf } from './kit-atlas';
-import { saveOnLeave } from './page-life';
+import { giveWayOnReturn, saveOnLeave } from './page-life';
+import { Session } from './session';
 import { paintedOff, paintedQuery } from './trial';
 import { UI } from './ui/ui';
 import './style.css';
@@ -68,6 +69,7 @@ requestAnimationFrame(() =>
 );
 
 saveOnLeave(document, window, () => app.session?.save());
+giveWayOnReturn(document, () => (app.session instanceof Session ? app.session : undefined), (go) => app.ui.whenWritten(go), () => location.reload());
 
 // test and support hook: ?debug exposes the running game to the console, with the ?rich= groups it drew
 if (new URLSearchParams(location.search).has('debug')) {
