@@ -7515,3 +7515,10 @@ The cottage room draws a writing desk and a wall map only where the character's 
 - **Nothing is stored:** the state comes from the unbroken run of rain days, since a dry day empties everything (569 s at most). ❌ Not taken: a value stepped each frame, which a reload or a clock jump would change.
 - **Result:** in full rain stone is half wet at 34 s, grass at 162 s; a full or dry screen costs no work.
 - **Retry when:** the owner judges the pace on a clip, or rain starts and stops inside a day. Model: Claude Opus 5.6.
+
+## 2026-12-22 ✅ No set tree of the valley's woods stands within 5 tiles of its own copy (amends 2026-12-06, the valley's woods)
+**Why:** the owner's rule of 07.12, no recognisable object twice close together; the manager set 5 tiles, half the view.
+**What:** `docs/art/reuse/painted-woods/apart.py` gives 14 of the 21 places another whole tree of the plate, at the height the place had. No tree moves, nothing is drawn.
+**Result:** pairs within 5 tiles 13 -> 0; within 11.5 tiles 24 -> 24, out of reach by swapping (all 21 stand that near, about 15 whole trees to cut from). `game/test/painted-woods.test.ts` holds it between set trees. Open: whether the wood still reads as rich, with several yellow-green crowns now greener.
+**Retry when:** the far pairs are seen as twins on the live site: new drawings or fewer trees.
+**Model:** Opus 5.6, lane twins. **Link:** public #1703.
