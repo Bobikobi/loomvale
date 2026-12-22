@@ -166,9 +166,9 @@ export class EffectLayer {
   }
 
   /** The soft light on a thing just made or a body that rose: it rises, holds and fades within `SUCCESS_LIGHT_MS`, then is gone. */
-  light(x: number, y: number, scale = 2): Phaser.GameObjects.Image | undefined {
-    if (!this.scene.textures.exists('fx-glow')) return undefined;
-    const img = this.scene.add.image(x, y, 'fx-glow').setBlendMode(Phaser.BlendModes.ADD).setDepth(this.depth).setAlpha(0).setScale(scale);
+  light(x: number, y: number, scale = 2, key = 'fx-glow'): Phaser.GameObjects.Image | undefined {
+    if (!this.scene.textures.exists(key)) return undefined;
+    const img = this.scene.add.image(x, y, key).setBlendMode(Phaser.BlendModes.ADD).setDepth(this.depth).setAlpha(0).setScale(scale);
     this.scene.tweens.chain({
       targets: img,
       tweens: [

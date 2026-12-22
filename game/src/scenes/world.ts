@@ -155,7 +155,8 @@ import { adopt, baseOf, densityOf, drawnDensity, drawScaled, feetBelow, fitOf, f
 import { footOf, kitFeetOf, type Foot } from '../kit-feet';
 import { cameraZoom, deviceRatio, pixelRatio, wheelStep, wheelZoom, worldToPage } from '../view';
 import { frameBoxShare } from '../painted-scale';
-import { AIR_PREFIX, keptInPainted, litInPainted, offTheGround } from '../idle-air';
+import { AIR_PREFIX, glowsInPainted, keptInPainted, litInPainted, offTheGround } from '../idle-air';
+import { MADE_LIGHT_SPAN, madeLight } from '../made-light';
 import { FIGURE_ART_H, behindTrunk } from '../contact';
 import { boxesMeet, figureBox, labelBox, type Box } from '../signature';
 import { LabelLayer, pageScale } from '../label-layer';
@@ -4117,7 +4118,7 @@ export class WorldScene extends Phaser.Scene {
     if (!RICH.motion || !this.session) return;
     for (const spawn of spawnsOf(events, this.session.pos)) {
       const spr = this.effects.playSpawn(spawn, this.time.now, app.painted ? this.overBodies((spawn.tile[1] + 1) * T) : undefined);
-      if (app.painted) litInPainted(spr);
+      if (app.painted) glowsInPainted(spr);
     }
   }
 
@@ -6035,8 +6036,9 @@ export class WorldScene extends Phaser.Scene {
 
   /** A soft light on the thing just made: it rises, holds and fades within `SUCCESS_LIGHT_MS`, then is gone (the layer's `light`). `foot` is the thing's lowest edge. */
   private successLight(x: number, y: number, foot: number): void {
-    const img = this.effects.light(x, y, 2);
-    if (app.painted) litInPainted(img)?.setDepth(this.overBodies(foot));
+    const soft = app.painted ? madeLight(this) : undefined;
+    if (soft) this.effects.light(x, y, MADE_LIGHT_SPAN / this.textures.get(soft).getSourceImage().width, soft)?.setDepth(this.overBodies(foot));
+    else this.effects.light(x, y, 2);
   }
 
   /** A little lift of every new item over the player's head, and a cloud when something is built. */

@@ -44,7 +44,7 @@ const CUT: Record<string, Fate> = {
   'fx-pvfx-campfire': kept('effect-layer.ts', 'a tended fire\'s flame loop, rich pixels (`make`)'),
   'fx-pvfx-hit-spark': kept('scenes/world.ts', 'a landed hit, rich pixels'),
   'fx-pvfx-crit-hit': kept('scenes/world.ts', 'a critical hit and a bite, rich pixels'),
-  'fx-glow': kept('scenes/world.ts', 'the soft light on a thing just made (`successLight`), smooth; the lights of a new level, a finished quest and a safe place are still hidden (open), and the lantern and lamps have the pool'),
+  'fx-glow': open('the stepped light of a new level, a finished quest and a safe place; a thing just made has its own smooth light (made-light.ts), and the lantern and lamps have the pool'),
   'fx-pvfx-landing-dust': kept('scenes/world.ts', 'the dust of a landing, the wolf\'s and the player\'s, rich pixels'),
   'fx-ring-*-through*-*x*': kept('target-ring.ts', 'the target ring\'s line over plants'),
   'fx-ring-*-*-*': kept('target-ring.ts', 'the target ring'),
@@ -147,7 +147,7 @@ describe('every effect the painted page hides is answered for', () => {
 
   test('a key listed as kept is kept by the file it names', () => {
     for (const [key, fate] of Object.entries(CUT)) {
-      if (fate.how === 'kept') expect(readFileSync(join(SRC, fate.by), 'utf8'), key).toMatch(/keptInPainted\.add\(|litInPainted\(/);
+      if (fate.how === 'kept') expect(readFileSync(join(SRC, fate.by), 'utf8'), key).toMatch(/keptInPainted\.add\(|litInPainted\(|glowsInPainted\(/);
     }
   });
 
