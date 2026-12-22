@@ -3334,20 +3334,13 @@ export class PaintedMount {
     if (!st || !(st.standingLit() || (!this.hold.has('nonear4c') && st.nearLit())) || this.litMinute < 0) return false;
     const now = performance.now();
     this.litSince ??= now;
-    if (now - this.litSince < SETTLE_MS) return false;
-    // the first land's grass is waited for once, so the recorders start on a land that has it; a unit streamed in later must not stop the work of the others
-    if (!this.grassWasIn) {
-      if (this.grassArriving()) return false;
-      this.grassWasIn = this.groundBakes.length > 0;
-    }
-    return true;
+    return now - this.litSince >= SETTLE_MS;
   }
 
-  /** Whether a unit's grass is still on its way: asked of the worker, or its ground picture not yet laid. */
+  /** Whether a unit's grass is still on its way: asked of the worker, or its ground picture not yet laid. The rigs wait for it (deferredDone, painted-gate, stepped-clock); the game's own work does not. */
   private grassArriving(): boolean {
     return this.baking.size > 0 || this.groundBaked.length > 0 || !!this.groundLay;
   }
-  private grassWasIn = false;
 
   /**
    * A streamed land's wall shade, one unit a frame after first light: per unit an image of its size, the walls blurred 2.4 px and made white with their alpha (as
