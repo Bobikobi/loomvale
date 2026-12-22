@@ -56,6 +56,29 @@ describe('the body rule script', () => {
   });
 });
 
+describe('a review that could not judge', () => {
+  it.each([
+    ['Quest review', quest, `Story review: clear\n${tree}`],
+    ['Story review', { status: 'M', path: 'content/core/npcs/maru.json' }, tree],
+    ['Player eye', lift, tree],
+  ])('%s: NOT ASSESSED is let through with one warning that says it is no pass', (label, change, rest) => {
+    const verdict = decide([change], `${label}: NOT ASSESSED: the output of pnpm quests\n${rest}`);
+    expect(verdict.problems).toEqual([]);
+    expect(verdict.warnings).toHaveLength(1);
+    expect(verdict.warnings[0]).toMatch(/did not judge this change, and that is not a pass/);
+  });
+  it.each(['NOT ASSESSED', 'NOT ASSESSED:', 'NOT ASSESSED: <what is missing>'])('"%s" names no reason: it fails the quest and story lines, and stays a warning for the player eye', (line) => {
+    expect(decide([quest], `Quest review: ${line}\n${story}`).problems[0]).toMatch(/without what was missing/);
+    expect(decide([quest], `Quest review: fine\nStory review: ${line}\n${tree}`).problems[0]).toMatch(/without what was missing/);
+    const eye = decide([lift], `Player eye: ${line}\n${tree}`);
+    expect(eye.problems).toEqual([]);
+    expect(eye.warnings[0]).toMatch(/without what was missing/);
+  });
+  it('says nothing when the line is not owed', () => {
+    expect(decide([docs], `Quest review: NOT ASSESSED: x\nStory review: NOT ASSESSED: x\nPlayer eye: NOT ASSESSED: x\n${tree}`).warnings).toEqual([]);
+  });
+});
+
 describe('the quest review line', () => {
   it('is owed when a quest file changes, core or extension', () => {
     expect(decide([quest], '').problems[0]).toMatch(/quest-designer skill/);
