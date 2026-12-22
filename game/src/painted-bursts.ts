@@ -88,6 +88,8 @@ const RING: AirSpec = {
 export const WATER_RINGS = {
   splash: RING,
   rise: { ...RING, life: [1200, 1200], size: 0.15, grow: 5 },
+  /** an animal's muzzle comes down to drink: small and faint, one for each time it does */
+  drink: { ...RING, size: 0.1, grow: 3.4, alpha: [0.5, 0.4, 0.2, 0] },
   still: { ...RING, life: [1200, 1200], size: 0.5, grow: 1, alpha: [0.6, 0.6, 0.6, 0] },
 } as const satisfies Readonly<Record<string, AirSpec>>;
 export type WaterRing = keyof typeof WATER_RINGS;

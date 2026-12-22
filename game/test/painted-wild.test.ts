@@ -11,7 +11,8 @@ import { type State, newState, step, tagAt, wildKindOf, wildStep, wildWorld } fr
 
 import { readPng } from '../../tools/src/pngcache';
 import { loadBundle } from '../../tools/test/helpers/world.js';
-import { type DrawnWater, FISH_REACH, FISH_ROOM, SWIM_BODY, dryTiles, openWater, shutTiles } from '../src/painted-wild';
+import { DRINK_MUZZLE } from '../src/clips';
+import { type DrawnWater, FISH_REACH, FISH_ROOM, SWIM_BODY, dryTiles, openWater, shutTiles, waterAtMuzzle } from '../src/painted-wild';
 
 /** scene px a texel of the water field (painted.ts ART) */
 const ART = 4;
@@ -146,5 +147,37 @@ describe('a swimmer stays in the water the painting draws', () => {
 
   test('until the water is read every tile is shut, and a swimmer keeps its place', () => {
     expect(dryTiles(undefined, scene.cell, 1, 1, w, h).length).toBe(w * h);
+  });
+});
+
+describe('a drinking animal\'s ring', () => {
+  // two texels of water beside eight of sand, 4 scene px each: water from 32 on
+  const strip: DrawnWater = { alpha: [0, 0, 0, 0, 0, 0, 0, 0, 255, 255], gw: 10, gh: 1, cell: ART };
+
+  test('lies at the muzzle over water, or just past it the way the animal faces, and nowhere else', () => {
+    expect(waterAtMuzzle(strip, 35, 2, 1)).toEqual([35, 2]);
+    expect(waterAtMuzzle(strip, 26, 2, 1)).toEqual([32, 2]);
+    expect(waterAtMuzzle(strip, 26, 2, -1)).toBeUndefined();
+    expect(waterAtMuzzle(strip, 10, 2, 1)).toBeUndefined();
+    expect(waterAtMuzzle(undefined, 35, 2, 1)).toBeUndefined();
+  });
+
+  test('a roe on the painted land has such water at some of the banks it drinks from', () => {
+    const field = readPng(join(LAND, 'tiles', 'still-field.png'));
+    const water: DrawnWater = { alpha: Array.from({ length: field.width * field.height }, (_, i) => field.data[i * 4 + 3]!), gw: field.width, gh: field.height, cell: ART };
+    const clip = bundle.sprites['core/base-kit:creatures/roe_drink_left'] as { scale: number; creature_clip: { anchor: [number, number] } };
+    const [mx, my] = DRINK_MUZZLE['core/roe']!;
+    const out = (clip.creature_clip.anchor[0] - mx) * clip.scale;
+    const up = (clip.creature_clip.anchor[1] - my) * clip.scale;
+    let wet = 0;
+    for (let y = 0; y < scene.rows; y++) {
+      for (let x = 0; x < scene.cols; x++) {
+        if (scene.cells[y][x] !== '.') continue;
+        for (const to of [-1, 1]) {
+          if (scene.cells[y][x + to] === '~' && waterAtMuzzle(water, (x + 0.5) * scene.cell + to * out, (y + 1) * scene.cell - up, to)) wet++;
+        }
+      }
+    }
+    expect(wet).toBeGreaterThan(5);
   });
 });
