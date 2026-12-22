@@ -7410,6 +7410,13 @@ The desk in Maru's room is a searchable with `place: { home: "<npc id>" }` inste
 The map on the wall of Maru's room opens to a line. The line is data on `npc.home.note` (the same meaning as a map prop's `note`, schema `Text`), so no code names the map and a later picture can reuse the field. The build refuses a note past 80 characters (one box, G14); the schema keeps the shared 240, so the 80 lives in the build only. Split from the pictures' pull request because `schema/src/index.ts` is a shared file (AGENTS.md: its own small pull request first, the manager's ruling). Nothing reads the field yet; the room that shows it lands with the map.
 **Retry when:** a home needs several lines (one per piece): then a list keyed by piece, not more fields. Model: claude-sonnet-5-5. Link: this pull request.
 
+## 2026-12-22 ⏸ The charter's "sampled audio is not part of the valley" is superseded: the owner's sampled score ships
+
+VALLEY_CHARTER section 6 (G7, the manager, 28.11) made the synth the only source. It contradicted the owner's older, higher pick of 30.10: real instruments by default.
+Now: the sampled set by default, the synth by the player's switch. 0 bytes of audio before the wake; then the routine streams (1,299,841 bytes), each loop comes with its state (all five 2,418,101).
+The 1 MB of B17 was about the first download, so this keeps it.
+**Retry when:** the set cannot load within a minute on a mid-range phone on a slow line. Model: claude-sonnet-5-6. Link: PR #1682.
+
 ## 2026-12-22 ✅ A lane's heavy work runs on GitHub's machines, started by a pushed branch that carries the job as data (track #1661)
 
 **Chosen:** `pnpm remote` pushes `run/<slot>/<job>`: one commit without history holding the workflow, the runner and `job.json`; the machine checks out the lane's commit beside it. The job sees exactly the lane's commit, and an old branch needs none of these files.
