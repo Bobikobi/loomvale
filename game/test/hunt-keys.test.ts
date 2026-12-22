@@ -70,3 +70,14 @@ it('a held Enter that turns the last page does not also pick the option that com
   await vi.advanceTimersByTimeAsync(0);
   expect(picked).toHaveBeenCalledWith('yes');
 });
+
+it('B held as the page loses focus is let go: the throw does not charge on to its full power by itself', () => {
+  openGame(bundle);
+  const ups: string[] = [];
+  app.controls.onButtonUp((b) => ups.push(b));
+  page.key('KeyX');
+  page.win.dispatchEvent(new Event('blur'));
+  expect(ups).toEqual(['b']);
+  page.win.dispatchEvent(new Event('blur'));
+  expect(ups).toEqual(['b']);
+});

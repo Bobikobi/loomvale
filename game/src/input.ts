@@ -77,6 +77,8 @@ export const RUN_HOLD_MS = 400;
 export class Controls {
   private paused = false;
   private held: Dir[] = [];
+  /** the buttons whose keys are down */
+  private down = new Set<Button>();
   /** the phone's stick, with a length of 0 to 1; null while no finger is on it */
   private stick: readonly [number, number] | null = null;
   /** when the thumb began pushing the stick, in ms of the page clock; null while it rests */
@@ -105,6 +107,10 @@ export class Controls {
       this.pushedAt = null;
       this.running = false;
       this.shift = false;
+      // the page hears no key rise while it is away: a button held is let go here, as a touch the phone takes away is
+      const down = [...this.down];
+      this.down.clear();
+      for (const button of down) this.release(button);
     });
   }
 
@@ -269,10 +275,13 @@ export class Controls {
       focused.blur();
     }
     e.preventDefault();
+    this.down.add(button);
     this.press(button);
   }
 
   private keyUp(e: KeyboardEvent): void {
+    const button = KEY_BUTTON[e.code];
+    if (button) this.down.delete(button);
     if (this.paused) return;
     if (e.code === 'ShiftLeft' || e.code === 'ShiftRight') this.shift = false;
     const dir = KEY_DIR[e.code];
@@ -280,7 +289,6 @@ export class Controls {
       this.held = this.held.filter((d) => d !== dir);
       return;
     }
-    const button = KEY_BUTTON[e.code];
     if (button) this.release(button);
   }
 }
