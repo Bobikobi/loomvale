@@ -3,7 +3,7 @@
  * where the piece stands (the weather's share and the cloud's shade over it, painted-sun.ts). The piece's own sprite is the source, so a streamed land's piece shines once its picture is there and stops when it goes.
  */
 import * as Phaser from 'phaser';
-import { IRON_WARM, STAND_TOP, SWEEP, bandAlpha, bandShape, bandTexels, standAlpha, standShape, sunAcross, sweepAt, phaseOf, peakOffset, viewStep, aheadStep, lampGlintGain, streakShape, STREAK_ALPHA, classGain, underStand, wetGains, glintAlpha, glintColour, glintLift, piecesOf, shapeOf, sideOf, type Side, type ShineData, type ShineObject, type ShinePiece } from './painted-shine-core';
+import { IRON_WARM, STAND_TOP, SWEEP, bandAlpha, bandShape, bandTexels, standAlpha, standShape, stoneOf, sunAcross, sweepAt, phaseOf, peakOffset, viewStep, aheadStep, lampGlintGain, streakShape, STREAK_ALPHA, classGain, underStand, wetGains, glintAlpha, glintColour, glintLift, piecesOf, shapeOf, sideOf, type Side, type ShineData, type ShineObject, type ShinePiece } from './painted-shine-core';
 
 const ART = 4;
 
@@ -142,7 +142,8 @@ export class PaintedShine {
       c.height = rect.h;
       const ctx = c.getContext('2d', { willReadFrequently: true })!;
       ctx.drawImage(src, frame.cutX + rect.x, frame.cutY + rect.y, rect.w, rect.h, 0, 0, rect.w, rect.h);
-      const px = ctx.getImageData(0, 0, rect.w, rect.h).data;
+      const cut = ctx.getImageData(0, 0, rect.w, rect.h).data;
+      const px = e.piece.stone ? stoneOf(cut, rect.w, rect.h) : cut;
       const skip = hole ? (x: number, y: number): boolean => x + rect.x >= hole.x && x + rect.x < hole.x + hole.w && y + rect.y >= hole.y && y + rect.y < hole.y + hole.h : undefined;
       const m = shapeOf(e.piece.cls, px, rect.w, rect.h, side, { lit: e.piece.lit, skip, topScale: rim });
       const o = e.spr;
