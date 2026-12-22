@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'vitest';
 
-import { BandPainter, type Shadow, FALLOFF, ROUND, SUN_TODAY, bandOf, boxRadii, castsShadow, kitRest, cutOfSolid, downsampleAlpha, footRows, maskOfAlpha, mirrorMask, shadowBox, shadowOf, solidOfRgba, sunAt, sunKey, sunTableOf, variantBase } from '../src/cast.js';
+import { BandPainter, type Shadow, FALLOFF, ROUND, SUN_TODAY, bandOf, boxRadii, castsShadow, kitRest, cutOfSolid, downsampleAlpha, dropOf, footRows, maskOfAlpha, mirrorMask, shadowBox, shadowOf, solidOfRgba, sunAt, sunKey, sunTableOf, variantBase } from '../src/cast.js';
 
 /**
  * STYLE section 4, the shadow the owner picked on 18.10: the caster's silhouette laid on
@@ -429,6 +429,49 @@ describe('the band painter (L15)', () => {
     };
     expect(ramp(0, 0)).toBeLessThanOrEqual(3);
     expect(ramp(far.y, far.x)).toBeGreaterThanOrEqual(5);
+  });
+
+  test('a shadow laid a little under the feet keeps its contact on them: no sharp dark bar lies on the ground below (22.12)', () => {
+    // a pillar with a stepped foot, as the standing stone's: only the middle reaches the lowest row
+    const w = 40;
+    const h = 120;
+    const solid = new Uint8Array(w * h);
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) if (x >= 6 && x < 34 && (y < h - 3 || (x >= 14 && x < 26))) solid[y * w + x] = 1;
+    const mask = maskOfAlpha(solid, w, h);
+    const drop = 4;
+    for (const [minute, soft] of [[12 * 60, 0.5], [16 * 60 + 30, 0.5]] as const) {
+      const shadow = shadowOf(mask, sunAt(SUN_TODAY, minute));
+      const box = shadowBox(shadow, drop);
+      const m = 12;
+      const [W, H] = [box.w + 2 * m, box.h + 2 * m];
+      const d = { x: m - box.x, y: m - box.y, shadow };
+      /** the hardest step down a column under the foot, and how dark the ground is there */
+      const below = (a: Float32Array): { step: number; dark: number } => {
+        let step = 0;
+        let dark = 0;
+        for (let y = 1; y < drop + 6; y++) {
+          const i = (d.y + y) * W + d.x + 20;
+          step = Math.max(step, a[i]! - a[i + W]!);
+          dark = Math.max(dark, a[i]!);
+        }
+        return { step, dark };
+      };
+      const before = below(new BandPainter().paint([{ ...d, y: d.y + drop }], W, H, 1.8).slice());
+      const now = below(new BandPainter().paint([{ ...d, drop }], W, H, 1.8).slice());
+      expect(before.step, `the bar, minute ${minute}`).toBeCloseTo(1, 1);
+      expect(now.step, `minute ${minute}`).toBeLessThan(soft);
+      // the ground under it stays shaded: the thing does not float
+      expect(now.dark, `minute ${minute}`).toBeGreaterThan(0.5);
+    }
+  });
+
+  test('the drop moves every run but the contact, the box follows them, and the flat cast goes down whole', () => {
+    const c = FALLOFF.bands[0].to;
+    expect([dropOf(0, 4), dropOf(c, 4), dropOf(c + 1, 4), dropOf(0, 4, true), dropOf(c + 1, 0)]).toEqual([0, 0, 4, 4, 0]);
+    const shadow: Shadow = { spans: [{ x: 0, y: 0, w: 5 }, { x: 1, y: -2, w: 5 }], z: [0, c + 1], minX: 0, maxX: 5, height: 1, contact: [], base: 0 };
+    expect(shadowBox(shadow)).toEqual({ x: 0, y: -2, w: 6, h: 3 });
+    expect(shadowBox(shadow, 4)).toEqual({ x: 0, y: 0, w: 6, h: 3 });
+    expect(shadowBox(shadow, 4, true)).toEqual({ x: 0, y: 2, w: 6, h: 3 });
   });
 
   test('flat keeps one band at the full depth (the measure before)', () => {

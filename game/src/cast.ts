@@ -140,6 +140,14 @@ export function bandOf(z: number): number {
   return bands.length - 1;
 }
 
+/**
+ * How far down a run thrown from height `z` is laid on a painted land, where a standing thing's shadow starts `drop` rows under its feet (cast-layer.ts lay): the contact (band 0) stays on
+ * the feet, so its sharp edge is never a dark bar on the ground under the thing (22.12). `flat`, the cast of 20.10: every run goes down.
+ */
+export function dropOf(z: number, drop: number, flat = false): number {
+  return drop > 0 && (flat || bandOf(z) > 0) ? drop : 0;
+}
+
 /** The radii of `n` box blurs in a row that together come close to a gaussian of `sigma` (the usual box-for-gauss split); a radius 0 pass is no pass. */
 export function boxRadii(sigma: number, n = 3): number[] {
   if (sigma <= 0) return [];
@@ -161,6 +169,8 @@ export interface BandDraw {
   x: number;
   y: number;
   shadow: Shadow;
+  /** how many rows under the feet everything but the contact is laid (dropOf); left out, none */
+  drop?: number;
 }
 
 /**
@@ -201,12 +211,13 @@ export class BandPainter {
       const as = d.shadow.a;
       for (let i = 0; i < spans.length; i++) {
         const sp = spans[i]!;
-        const y = d.y + sp.y;
+        const z = zs?.[i] ?? 0;
+        const y = d.y + sp.y + dropOf(z, d.drop ?? 0, flat);
         if (y < 0 || y >= h) continue;
         const xa = Math.max(0, d.x + sp.x);
         const xb = Math.min(w, d.x + sp.x + sp.w);
         if (xb <= xa) continue;
-        const b = flat ? 0 : bandOf(zs?.[i] ?? 0);
+        const b = flat ? 0 : bandOf(z);
         runs[b]!.push(y * w + xa, xb - xa, as?.[i] ?? 1);
         const bx = box[b]!;
         if (xa < bx.x0) bx.x0 = xa;
@@ -676,18 +687,20 @@ export function mirrorMask(mask: Mask): Mask {
 /**
  * The box a shadow's runs fill, counted like the runs from the frame's left edge and the feet: the corner a
  * moving caster's own texture is laid at, and the texture's size. An empty shadow is one clear pixel.
+ * `drop` and `flat`: the rows as dropOf lays them.
  */
-export function shadowBox(shadow: Shadow): { x: number; y: number; w: number; h: number } {
+export function shadowBox(shadow: Shadow, drop = 0, flat = false): { x: number; y: number; w: number; h: number } {
   if (shadow.spans.length === 0) return { x: 0, y: 0, w: 1, h: 1 };
   let x0 = Infinity;
   let x1 = -Infinity;
   let y0 = Infinity;
   let y1 = -Infinity;
-  for (const s of shadow.spans) {
+  for (const [i, s] of shadow.spans.entries()) {
+    const y = s.y + dropOf(shadow.z?.[i] ?? 0, drop, flat);
     x0 = Math.min(x0, s.x);
     x1 = Math.max(x1, s.x + s.w);
-    y0 = Math.min(y0, s.y);
-    y1 = Math.max(y1, s.y + 1);
+    y0 = Math.min(y0, y);
+    y1 = Math.max(y1, y + 1);
   }
   return { x: x0, y: y0, w: x1 - x0, h: y1 - y0 };
 }
