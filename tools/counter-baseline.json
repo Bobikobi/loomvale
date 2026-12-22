@@ -1,49 +1,49 @@
 {
-  "note": "taken 2026-12-22 on build of 29dba65de (#1767), 3 runs a scene, median",
+  "note": "taken 2026-12-22 on build b2299fb24, 3 runs a scene, median",
   "scenes": {
     "town-noon": {
-      "draws_p50": 466,
-      "draws_p90": 468,
-      "binds_p50": 827,
-      "binds_p90": 833,
+      "draws_p50": 462,
+      "draws_p90": 464,
+      "binds_p50": 824,
+      "binds_p90": 830,
       "fbo_per_kframe": 282.61,
-      "uploads_per_kframe": 4891.3,
-      "upload_kb_per_frame": 255.92,
-      "alloc_kb_p50": 1729.64,
-      "alloc_kb_mean": 1678.41
+      "uploads_per_kframe": 4760.87,
+      "upload_kb_per_frame": 200.06,
+      "alloc_kb_p50": 1713.35,
+      "alloc_kb_mean": 1648.09
     },
     "town-night": {
-      "draws_p50": 364,
-      "draws_p90": 365,
+      "draws_p50": 365,
+      "draws_p90": 366,
       "binds_p50": 657,
-      "binds_p90": 659,
-      "fbo_per_kframe": 173.91,
-      "uploads_per_kframe": 1521.74,
-      "upload_kb_per_frame": 158.26,
-      "alloc_kb_p50": 1260.96,
-      "alloc_kb_mean": 1244.09
+      "binds_p90": 658,
+      "fbo_per_kframe": 141.3,
+      "uploads_per_kframe": 1423.91,
+      "upload_kb_per_frame": 133.21,
+      "alloc_kb_p50": 1296.24,
+      "alloc_kb_mean": 1294.17
     },
     "camp-night": {
-      "draws_p50": 360,
-      "draws_p90": 364,
-      "binds_p50": 651,
-      "binds_p90": 658,
+      "draws_p50": 361,
+      "draws_p90": 365,
+      "binds_p50": 650,
+      "binds_p90": 655,
       "fbo_per_kframe": 0,
-      "uploads_per_kframe": 1554.35,
-      "upload_kb_per_frame": 91.72,
-      "alloc_kb_p50": 1279.18,
-      "alloc_kb_mean": 1291.61
+      "uploads_per_kframe": 1576.09,
+      "upload_kb_per_frame": 92.05,
+      "alloc_kb_p50": 1262.16,
+      "alloc_kb_mean": 1294.26
     },
     "town-rain": {
-      "draws_p50": 465,
-      "draws_p90": 466,
-      "binds_p50": 836,
-      "binds_p90": 840,
-      "fbo_per_kframe": 282.61,
-      "uploads_per_kframe": 3358.7,
-      "upload_kb_per_frame": 196.61,
-      "alloc_kb_p50": 1978.09,
-      "alloc_kb_mean": 1887.65
+      "draws_p50": 463,
+      "draws_p90": 464,
+      "binds_p50": 833,
+      "binds_p90": 837,
+      "fbo_per_kframe": 293.48,
+      "uploads_per_kframe": 2728.26,
+      "upload_kb_per_frame": 201.17,
+      "alloc_kb_p50": 1961.38,
+      "alloc_kb_mean": 1887.28
     }
   }
 }
