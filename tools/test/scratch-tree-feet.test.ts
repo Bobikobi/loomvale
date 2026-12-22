@@ -3,7 +3,6 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { PNG } from 'pngjs';
 import { test } from 'vitest';
-import { isStone } from '../../game/src/tree-seat-core';
 import { readLayer } from '../src/painted-plate';
 import { openPaintedScene } from '../src/painted-store';
 import { REPO_ROOT } from '../src/load';
@@ -30,7 +29,8 @@ test('tree feet', async () => {
       if (!l) continue;
       const p = await readLayer(read, l);
       for (let y = 0; y < u.h; y++) for (let x = 0; x < u.w; x++) {
-        const i = (y * u.w + x) * 4, a = p.data[i + 3]! / 255, X = u.x + x, Y = u.y + y;
+        if (x >= p.width || y >= p.height) continue;
+        const i = (y * p.width + x) * 4, a = p.data[i + 3]! / 255, X = u.x + x, Y = u.y + y;
         if (!a || X >= W || Y >= H) continue;
         for (let c = 0; c < 3; c++) bare[(Y * W + X) * 3 + c] = Math.round(p.data[i + c]! * a + bare[(Y * W + X) * 3 + c]! * (1 - a));
       }
@@ -59,19 +59,20 @@ test('tree feet', async () => {
       if (a > 0.5) top[Y * W + X] = n;
     }
   });
+  const pale = (c: Rgb): boolean => { const m = Math.max(...c); return m > 105 && (m - Math.min(...c)) / m < 0.5; };
   const at = (buf: Uint8Array, x: number, y: number): Rgb => { const i = (Math.min(H - 1, Math.max(0, y)) * W + Math.min(W - 1, Math.max(0, x))) * 3; return [buf[i]!, buf[i + 1]!, buf[i + 2]!]; };
   const kit = [['oak5', 27, 6], ['oak6', 20, 7], ['oak7', 29, 6], ['oak8', 18, 7], ['oak9', 29, 4], ['oak11', 20, 22], ['oak12', 15, 23], ['oak13', 19, 18], ['oak14', 21, 24], ['hollow', 34.5, 2]] as const;
   const ground = (fx: number, fy: number, half: number, up: number, down: number) => {
     const px: Rgb[] = [];
     for (let y = fy - up; y <= fy + down; y++) for (let x = fx - half; x <= fx + half; x++) px.push(at(bare, x, y));
-    return { stone: Math.round(100 * px.filter(isStone).length / px.length), rgb: [0, 1, 2].map((c) => med(px.map((p) => p[c]!))) };
+    return { stone: Math.round(100 * px.filter(pale).length / px.length), rgb: [0, 1, 2].map((c) => med(px.map((p) => p[c]!))) };
   };
-  const rows: { t: T; stone: number; wide: number; rgb: number[]; seen: number; step: number; hard: number; line: string }[] = [];
+  const rows: { t: T; score: number; stone: number; wide: number; rgb: number[]; seen: number; step: number; hard: number; line: string }[] = [];
   all.forEach((t, n) => {
     if (!/oak|pine|tree|snag|woods/.test(t.kind)) return;
     const g = ground(t.fx, t.fy, 10, 1, 6), g2 = ground(t.fx, t.fy, 26, 6, 14);
-    if (g2.stone < 25 && g.stone < 25) return;
-    let own = 0, shown = 0; const steps: number[] = [];
+    if (g2.stone < 20 && g.stone < 20) return;
+    let own = 0, shown = 0, open = 0, onto = 0; const steps: number[] = [];
     for (let x = t.fx - 14; x <= t.fx + 14; x++) {
       const cx = x - t.x;
       if (cx < 0 || cx >= t.w) continue;
@@ -82,15 +83,19 @@ test('tree feet', async () => {
       const Y = t.y + low;
       if (top[Y * W + x] !== n) continue;
       shown++;
+      if ([2, 3, 4].some((d) => top[(Y + d) * W + x] !== -1)) continue;
+      open++;
+      if (pale(at(bare, x, Y + 3))) onto++;
       steps.push(L(at(bare, x, Y + 2)) - L(at(full, x, Y)));
     }
     const seen = own ? Math.round(100 * shown / own) : 0, step = Math.round(med(steps)), hard = steps.length ? Math.round(100 * steps.filter((s) => Math.abs(s) > 20).length / steps.length) : 0;
-    rows.push({ t, stone: g.stone, wide: g2.stone, rgb: g.rgb, seen, step, hard, line: `${t.id} ${t.kind} tile ${(t.fx / 64 + 1).toFixed(1)},${(t.fy / 64 + 1).toFixed(1)} size ${t.w}x${t.h} stone ${g.stone}% wide ${g2.stone}% ground ${g.rgb} footSeen ${seen}% step ${step} hard ${hard}%` });
+    if (onto < 4) return;
+    rows.push({ t, score: onto * hard, stone: g.stone, wide: g2.stone, rgb: g.rgb, seen, step, hard, line: `${t.id} ${t.kind} tile ${(t.fx / 64 + 1).toFixed(1)},${(t.fy / 64 + 1).toFixed(1)} size ${t.w}x${t.h} stone ${g.stone}% wide ${g2.stone}% ground ${g.rgb} open ${open} onto stone ${onto} of ${own} px step ${step} hard ${hard}%` });
   });
-  rows.sort((a, b) => b.stone * b.seen - a.stone * a.seen || b.wide - a.wide);
+  rows.sort((a, b) => b.score - a.score);
   console.log(`ROWS ${rows.length} of ${all.filter((t) => /oak|pine|tree|snag|woods/.test(t.kind)).length}\n${rows.map((r) => r.line).join('\n')}`);
-  console.log(kit.map(([n, x, y]) => { const fx = Math.round((x - 1) * 64 + 32), fy = (y - 1) * 64 + 60, g = ground(fx, fy, 10, 1, 6), g2 = ground(fx, fy, 26, 6, 14); return `KIT ${n} tile ${x},${y} stone ${g.stone}% wide ${g2.stone}% ground ${g.rgb}`; }).join('\n'));
-  const pick = [...rows.slice(0, 30)], cw = 120, ch = 90, cols = 5;
+  console.log(kit.map(([n, x, y]) => { const fx = Math.round((x - 1) * 64 + 32), fy = (y - 1) * 64 + 47, g = ground(fx, fy, 10, 1, 6), g2 = ground(fx, fy, 26, 6, 14); return `KIT ${n} tile ${x},${y} stone ${g.stone}% wide ${g2.stone}% ground ${g.rgb}`; }).join('\n'));
+  const pick = [...rows.slice(0, 40)], cw = 120, ch = 90, cols = 5;
   const out = new PNG({ width: cols * 2 * (cw + 2), height: Math.ceil(pick.length / cols) * (ch + 2) });
   out.data.fill(255);
   pick.forEach((r, k) => {
