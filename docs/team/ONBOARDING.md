@@ -136,9 +136,9 @@ Open an issue first and wait for the owner's answer before a pull request that:
 - **edits a generated file by hand.** `schema/json/`, `content/values.lock.json`, `CREDITS.md` and `content/board.json` are written by commands (`pnpm schemas`, `pnpm values`, `pnpm credits`, `pnpm board`), never by hand. If one conflicts, take the `develop` copy and run its command again.
 - **collides with a rule** in [GAME_RULES.md](../design/GAME_RULES.md). It goes to the owner before any code (its section 6).
 
-## A design choice owes a DECISIONS.md entry
+## A design choice owes an entry
 
-When your pull request makes a real design choice, abandons an approach, or finds that something `DECISIONS.md` reported as working is broken, add an entry at the end of [DECISIONS.md](../../DECISIONS.md) in the same pull request. Earlier entries are history: do not edit them.
+When your pull request makes a real design choice, abandons an approach, or finds that something `DECISIONS.md` reported as working is broken, add a file `decisions/YYYY-MM-DD-<slug>.md` in the same pull request (the slug is lowercase words joined by hyphens). One file is one entry, and its text is exactly this:
 
 ```markdown
 ## YYYY-MM-DD ✅ <the choice, in one line>
@@ -147,6 +147,8 @@ What was tried, and the result with its evidence (a number, an output). Why: pro
 **Retry when:** what would have to change. Model: <the AI model, if one did the work>. Link: <the pull request>.
 ```
 
-The status is ✅ chosen, ❌ failed, ⏸ superseded or postponed, or 🔁 worth retrying.
+The status is ✅ chosen, ❌ failed, ⏸ superseded or postponed, or 🔁 worth retrying. The name and the heading give the same date, and the body has at most 6 lines and 150 words; `pnpm check` holds all of it. Start a link to a file of the repository with `/` (`/docs/team/WORKFLOW.md`), so it works in both places.
 
-An ordinary bug fix owes no entry. It owes one only when it reverses something `DECISIONS.md` already records: a choice it made, or a result it reported as working. Then add an entry that says what the fix reverses, and link the earlier entry by its heading.
+Do not add it to [DECISIONS.md](../../DECISIONS.md) itself: two pull requests that both add at its end conflict, and a conflicting pull request gets no CI. Each release's prep pull request folds the files into it (`pnpm decisions:fold`), so the whole log is `DECISIONS.md`, then the files of `decisions/` by name. Earlier entries are history: do not edit them.
+
+An ordinary bug fix owes no entry. It owes one only when it reverses something the log already records: a choice it made, or a result it reported as working. Then add an entry that says what the fix reverses, and link the earlier entry by its heading.

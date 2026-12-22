@@ -25,7 +25,7 @@ Tree: <school>/<node ids> | extends the tree: <path of the proposal> | none: <wh
 - [ ] I played it, locally with `pnpm dev` or in this pull request's preview
 - [ ] Every AI tool I used is credited: in `ai_tools` for a kit or an extension (content), in a `Co-Authored-By:` line of the commit for code (docs/team/ONBOARDING.md, step 7)
 - [ ] My files are only under `content/extensions/<my-handle>/` and `content/kit/<my-handle>/` (a code pull request: n/a - code change)
-- [ ] A design choice, an abandoned approach or a recorded result found broken has its entry at the end of `DECISIONS.md` (or: none made; an ordinary bug fix owes none)
+- [ ] A design choice, an abandoned approach or a recorded result found broken has its entry in a new file `decisions/YYYY-MM-DD-<slug>.md` (or: none made; an ordinary bug fix owes none)
 
 ## Reviewer checklist
 
