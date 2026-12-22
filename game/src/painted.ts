@@ -33,7 +33,7 @@ import { PaintedBark, barkSetOf } from './painted-bark';
 import { whereItShows } from './fog-skip';
 import { FOG_FLAT_LEVER, FootRows, ROWS_LEVER, WATER_STALE_LEVER, flatFog, groundLit } from './hold-rows';
 import type { CasterCover } from './pool-casters';
-import { dryTiles } from './painted-wild';
+import { dryTiles, openWater } from './painted-wild';
 import { PaintedBlades, readBlades, type BladesLoad } from './painted-blades';
 import { PaintedThreads } from './painted-threads';
 import { ShadeCopies, bladeShade, maskRows } from './painted-blades-core';
@@ -1188,6 +1188,8 @@ export class PaintedMount {
   private waterReach?: WaterReach;
   /** the swimmers' dry tiles and the field they were read from (dryTiles) */
   private dryFor?: { of: WaterReach | undefined; tiles: number[] };
+  /** where each fishing tile's fish are drawn, by the field they were read from (fishAt) */
+  private fishFor?: { of: WaterReach; at: Map<string, { x: number; y: number } | undefined> };
   /** per unit (`ux,uy`): its shadow copy for the water (canvas texture) and whether its tone is in */
   private waterUnits = new Map<string, { unit: StreamUnitMeta; shade: Phaser.Textures.CanvasTexture; tone: 'loading' | 'in' }>();
   private waterShadeAt = -1;
@@ -3300,6 +3302,19 @@ export class PaintedMount {
   dryTiles(width: number, height: number): readonly number[] {
     if (!this.dryFor || this.dryFor.of !== this.waterReach) this.dryFor = { of: this.waterReach, tiles: dryTiles(this.waterReach, this.scene.cell, this.x0, this.y0, width, height) };
     return this.dryFor.tiles;
+  }
+
+  /** Where the fish and the float of a fishing spot on map tile (x, y) are drawn, world px: the nearest drawn water with room for them (painted-wild.ts openWater); undefined while the water is unread or none is near. */
+  fishAt(x: number, y: number): { x: number; y: number } | undefined {
+    if (!this.waterReach) return undefined;
+    if (this.fishFor?.of !== this.waterReach) this.fishFor = { of: this.waterReach, at: new Map() };
+    const key = `${x},${y}`;
+    if (!this.fishFor.at.has(key)) {
+      const cell = this.scene.cell;
+      const p = openWater(this.waterReach, (x - this.x0 + 0.5) * cell, (y - this.y0 + 0.5) * cell);
+      this.fishFor.at.set(key, p && { x: (p[0] / cell + this.x0) * T, y: (p[1] / cell + this.y0) * T });
+    }
+    return this.fishFor.at.get(key);
   }
 
   /** The baked field's alpha read once, as the reach of the shader (water-rects.ts); undefined where the read fails, which leaves every unit its whole rectangle. */
