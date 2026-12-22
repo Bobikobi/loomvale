@@ -7539,3 +7539,11 @@ The cottage room draws a writing desk and a wall map only where the character's 
 - **Chosen:** `placeZoom()` in `game/src/scenes/world.ts`: the land's own zoom at the player's wheel step. `fit()`, the wheel and the release take it, and the hold is `STONE_STEPS` whole steps closer than it, so it is always closer than the view before.
 - **Follows:** on a painted land the wheel now comes two steps in from the land's own zoom (20 at 1080, was 16) and goes back out to it, not past it.
 - **Retry when:** a third land has its own camera rule: then it answers `zoom`, as the painted one does. Model: Claude Opus 5.6. PR #1728.
+
+## 2026-12-22 ✅ An opening is kept under the account's name when the name it was played with is taken (found in #1712)
+
+**Seen:** names are unique and the stone writes one default, so each player after the first who took it lost the opening at sign-up. Replaces "an opening that carved another name is not kept" (2026-10-27, "One name").
+**Chosen:** once the phone's copy is proven, `takeOpening` writes the account's name into the step that named the character, its gold row and the state. The row replays to the stored state, so the proof has no new rule and old rows prove as before.
+**Not chosen:** a `name` field beside the log: the old name would stay in a log that is never deleted (PRIVACY_FINDINGS F3).
+**Cost:** the stored row does not say that a name was changed.
+**Retry when:** accounts may change their name later: that needs a row of its own. Model: Claude Opus 5.6. Link: #1718.
