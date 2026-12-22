@@ -1,0 +1,29 @@
+{
+  "task": "public #1521, 2b: the writing desk and the wall map in Maru's room",
+  "date": "2026-12-21",
+  "searched": [
+    "content/kit/core/props (kit.json): no desk, table, bench, map, scroll or picture prop; nearest same-maker pieces are props/counter (a shop counter, 5 tiles wide) and props/shop_sign_food (a board sign)",
+    "tools/kit-gen/drafts.jsonl (408 hits for desk/parchment/scroll words, all 'desktop' screenshots and 'stew_scrap'): no draft of a desk or a map",
+    "docs/art/DRAFTS_SUMMARY.md, docs/art/reuse/*: no desk or map",
+    "local branches by name (desk, map, furniture, interior, room): feat/map-generator and feat/map-palace-maze are world generators, fix/desk is a perf-walk fix: no art",
+    "open and free assets (REUSE step 4): not searched on the web; the game's look is its own 64 px rich pixel style and a desk or map would be redrawn anyway; the drawer route (codex) draws both from the kit's own references"
+  ],
+  "assets": [
+    {
+      "id": "maru_desk",
+      "intendedSubject": "a writing desk for Maru's room",
+      "reuse": [],
+      "status": "unreviewed",
+      "suggestedBy": "agent",
+      "reason": "no fitting piece in the kit or the drafts; drawn new from props/counter as the wood reference"
+    },
+    {
+      "id": "maru_map",
+      "intendedSubject": "a map hung on the wall of Maru's room",
+      "reuse": [],
+      "status": "unreviewed",
+      "suggestedBy": "agent",
+      "reason": "no fitting piece; drawn new from props/shop_sign_food as the board reference"
+    }
+  ]
+}

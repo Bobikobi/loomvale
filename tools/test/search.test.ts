@@ -31,7 +31,7 @@ describe('the core searchables', () => {
     for (const p of Object.values(core.pockets)) expect(nearOpening({ x: p.wake.x, y: p.wake.y, w: 1, h: 1 }, area)).toBe(true);
     const bridge = core.map.slots.find((s) => s.id === core.restores['core/old-bridge']!.place.slot)!;
     expect(nearOpening(bridge, area)).toBe(true);
-    for (const sr of Object.values(core.searchables)) {
+    for (const sr of Object.values(core.searchables).filter((x) => x.place.prop !== undefined)) {
       const prop = core.map.props.find((p) => p.id === sr.place.prop)!;
       expect(nearOpening(prop, area), sr.id).toBe(false);
     }
@@ -44,6 +44,14 @@ describe('a searchable that breaks a rule', () => {
     b.items['x/odd'] = { ...b.items['core/stone']!, id: 'x/odd' };
     b.searchables['core/hollow-log']!.rows.push({ item: 'x/odd', chance_pct: 5 });
     expect(messages(b)).toContainEqual(expect.stringContaining('search.rows.4.item: x/odd has no value'));
+  });
+
+  it('a home searchable whose door is always open (no "when") has no key between it and the opening', () => {
+    const b = structuredClone(core);
+    b.searchables['test/desk'] = { ...b.searchables['core/hollow-log']!, id: 'test/desk', place: { home: 'core/elder' } };
+    expect(messages(b)).toEqual([]);
+    delete b.npcs['core/elder']!.home!.when;
+    expect(messages(b)).toContainEqual(expect.stringContaining('search.place.home: core/elder\'s door has no "when"'));
   });
 
   it('a prop within the margin of the road or of a wake tile', () => {
@@ -63,6 +71,8 @@ describe('a content folder that breaks a rule', () => {
   afterAll(() => rmSync(root, { recursive: true, force: true }));
   cpSync(join(CONTENT_DIR, 'core'), join(root, 'core'), { recursive: true });
   cpSync(join(CONTENT_DIR, 'kit'), join(root, 'kit'), { recursive: true });
+  // Maru's real desk holds his home: the fixtures below put their own desks on it, one to a home
+  rmSync(join(root, 'core', 'treasures', 'search-maru-desk.json'));
 
   const mapPath = join(root, 'core', 'map.json');
   const map = JSON.parse(readFileSync(mapPath, 'utf8')) as { map: { props: Record<string, unknown>[] } };
@@ -83,6 +93,13 @@ describe('a content folder that breaks a rule', () => {
   file('no-prop', { search: search('core/nowhere') });
   file('sign', { search: search('core/test-sign') });
   file('no-item', { search: search('core/test-a', 'core/nothing') });
+  const home = (id: string, item = 'core/berry') => ({ rows: [{ item, chance_pct: 10 }], place: { home: id } });
+  file('desk', { search: home('core/elder') });
+  file('desk-twice', { search: home('core/elder') });
+  file('desk-nobody', { search: home('core/nobody') });
+  file('desk-no-home', { search: home('core/trader') });
+  file('desk-both', { search: { rows: [{ item: 'core/berry', chance_pct: 10 }], place: { prop: 'core/nowhere', home: 'core/elder' } } });
+  file('desk-neither', { search: { rows: [{ item: 'core/berry', chance_pct: 10 }], place: {} } });
 
   const issues = runCheck(root).issues;
   const about = (name: string) => issues.filter((i) => i.file.includes(`${name}.json`)).map((i) => `${i.where}: ${i.message}`);
@@ -92,6 +109,15 @@ describe('a content folder that breaks a rule', () => {
     expect(about('twice')).toContainEqual(expect.stringContaining('already searched through tester/good'));
     expect(about('no-prop')).toContainEqual(expect.stringContaining('no prop "core/nowhere" on the map'));
     expect(about('no-item')).toContainEqual(expect.stringContaining('no item "core/nothing" exists'));
+  });
+
+  it('a searchable on a home: one for a character with a home, none for a stranger, a character without a home or a second one; exactly one of prop and home', () => {
+    expect(about('desk')).toEqual([]);
+    expect(about('desk-twice')).toContainEqual(expect.stringContaining('already holds tester/desk'));
+    expect(about('desk-nobody')).toContainEqual(expect.stringContaining('"core/nobody" is not a character with a home'));
+    expect(about('desk-no-home')).toContainEqual(expect.stringContaining('"core/trader" is not a character with a home'));
+    expect(about('desk-both')).toContainEqual(expect.stringContaining('one of them'));
+    expect(about('desk-neither')).toContainEqual(expect.stringContaining('one of them'));
   });
 
   it('a prop that already does something else (a sign) is refused', () => {

@@ -11,7 +11,7 @@ import { type CastBox, FALLOFF, type Sun, bandOf, maskOfAlpha, shadowOf } from '
 import type { GradeTop } from './grade-shader';
 import { SHARE_STEPS, composeShadows } from './her-shadow';
 import { SQUASH } from './ring';
-import { CASTER_LIGHT, FLAME_LEVELS, GLASS, type Hand, OWN_LIGHT, PAINTED_LIGHTS, type PaintedLightKind, lampOf, lightNow, poolGain, poolSmoothLevel, poolTexelValue } from './light';
+import { CASTER_LIGHT, FLAME_LEVELS, bodyMean, GLASS, type Hand, OWN_LIGHT, PAINTED_LIGHTS, type PaintedLightKind, lampOf, lightDepth, lightNow, noonBound, poolGain, poolSmoothLevel, poolTexelValue } from './light';
 import { type SheetColours, coloursOf } from './sheet-colours';
 
 export { type SheetColours, coloursOf, coloursSteps } from './sheet-colours';
@@ -731,6 +731,24 @@ export interface CasterBody {
 }
 
 /**
+ * How much the night pool lights a person standing with his feet at (`x`, `y`) world px: the strongest light's smooth level at his ground distance (the pool lies at the camera's
+ * slant, SQUASH), times how far that light burns now (`night`, its own hours) and its strength, at most 1; 0 away from every pool. The pool's flame is read at its steady level so
+ * a flicker does not move it. `art` the pool's art pixels a world px. A person's twin lift fades out by this (world.ts: the lamp adds its own light once, the 15% bar of 20.12).
+ */
+export function poolLevelAt(x: number, y: number, lights: readonly { x: number; y: number; kind: PaintedLightKind; held?: boolean; share?: number }[], night: number, art: number): number {
+  let best = 0;
+  for (const l of lights) {
+    const row = PAINTED_LIGHTS[l.kind];
+    const R = lightNow(row, 0).radius;
+    const d = Math.hypot(x - l.x, (y - l.y) / SQUASH) * art;
+    if (d >= R) continue;
+    const burn = Math.min(1, lightDepth(l, night) * row.strength);
+    best = Math.max(best, poolSmoothLevel(d, R) * burn);
+  }
+  return best;
+}
+
+/**
  * The bodies some light's pool reaches (its widest flicker included), back to front by depth, so a nearer body is laid over a farther one where they overlap. A body no pool
  * reaches takes the night's darkness as a flat card does and costs the pool nothing. `art` is the pool's art pixels a world px.
  */
@@ -759,12 +777,12 @@ export interface BodyLight {
 }
 
 /**
- * Lights every opaque pixel of a caster (`lightCaster`) and scales the shares so the whole body's mean share is the mean pool level under it: the body keeps the pool's
- * light on the whole, however wide it is. Without it a long body close to a light (a wolf beside the fire) lost up to a fifth of its light, because the fall-off across it
+ * Lights every opaque pixel of a caster (`lightCaster`) and scales the shares so the whole body's mean share is `bodyMean()` (CASTER_LIGHT.mean, 0.5) of the mean pool level under it: the body takes the pool's
+ * light on the whole at that share, however wide it is (measured against the ground's, 22:00 beside a lamp: person x1.03, a bush x1.01; fires and the held light unmeasured). Without it a long body close to a light (a wolf beside the fire) lost up to a fifth of its light, because the fall-off across it
  * compounds with the pool's own slope and the clamps cut its bright side more than its dark one (4a stills, #1204). Read before what stands in front is taken out
  * (`coverCaster`), so a body half behind a log keeps its whole body's shading. `into` is reused when large enough.
  */
-export function lightBody(r: CasterRaster, lights: readonly ReadyLight[], into?: BodyLight): BodyLight {
+export function lightBody(r: CasterRaster, lights: readonly ReadyLight[], into?: BodyLight, twin = 1): BodyLight {
   const n = lights.length;
   const size = r.w * r.h;
   const share = into && into.share.length >= size ? into.share : new Float32Array(size);
@@ -782,9 +800,10 @@ export function lightBody(r: CasterRaster, lights: readonly ReadyLight[], into?:
     sumTop += plain.top;
     sumShare += plain.share;
   }
-  if (sumShare > 1e-6 && Math.abs(sumTop - sumShare) > 1e-9) {
-    const f = sumTop / sumShare;
-    for (let k = 0; k < size; k++) if (r.mask[k]) share[k] = share[k]! * f;
+  // a body's mean takes `mean` (CASTER_LIGHT) of the plain levels: 1 holds it to the ground's pool as develop's did
+  if (sumShare > 1e-6) {
+    const f = (sumTop / sumShare) * bodyMean(twin);
+    if (Math.abs(f - 1) > 1e-9) for (let k = 0; k < size; k++) if (r.mask[k]) share[k] = share[k]! * f;
   }
   return { share, levels, n };
 }
@@ -872,16 +891,16 @@ export interface SteadyLightIn {
 /**
  * The lights a piece that never moves (a plate piece, `PoolCaster.steady`) is lit by: each light at its steady level (flame level 0), so a flame's flicker never lights the piece
  * again; the flicker stays on the ground's pool (#1204 step 4c, the manager's ruling of 12.12). `key` changes only when a light comes or goes, moves an art pixel, its burn stage
- * (share) or the hour's light (`base`, `night`) moves the gain a step of 255, or the tail (the grade, the body's top) changes.
+ * (share) or the hour's light (`base`, `night` for the lights she holds, light.ts lightDepth; `noon` bounds the gain) moves the gain a step of 255, or the tail (the grade, the body's top) changes.
  */
-export function steadyLights(lights: readonly SteadyLightIn[], base: readonly number[], night: number, tail: string): { all: CasterLight[]; gains: [number, number, number][]; key: string; parts: string[]; tail: string } {
+export function steadyLights(lights: readonly SteadyLightIn[], base: readonly number[], night: number, tail: string, noon?: readonly number[]): { all: CasterLight[]; gains: [number, number, number][]; key: string; parts: string[]; tail: string } {
   const all: CasterLight[] = [];
   const gains: [number, number, number][] = [];
   const parts: string[] = [];
   for (const l of lights) {
     const row = PAINTED_LIGHTS[l.kind];
     const now = lightNow(row, 0);
-    const g = poolGain(base, night * now.strength * (l.share ?? 1), lampOf(l.kind, l.held));
+    const g = poolGain(base, lightDepth(l, night) * now.strength, lampOf(l.kind, l.held), noonBound(l.kind) ? noon : undefined);
     all.push({ x: l.x, y: l.y, R: now.radius, held: l.held === true, ...(l.hand === undefined ? {} : { hand: l.hand }), ...(l.high === undefined ? {} : { high: l.high }), ...(l.of === undefined ? {} : { of: l.of }), ...(l.glass === undefined ? {} : { glass: l.glass }) });
     gains.push(g);
     parts.push(`${l.kind}${l.held ? '!' : ''}${l.hand ? `h${l.hand.high}.${l.hand.ahead}` : ''},${l.x},${l.y}${l.high === undefined ? '' : `^${l.high}`}${l.of === undefined ? '' : `@${l.of}`}${l.glass === undefined ? '' : `[${l.glass.join('x')}]`},${now.radius},${g.map((v) => Math.round(v * 255)).join('.')}`);

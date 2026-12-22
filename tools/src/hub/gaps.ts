@@ -82,7 +82,7 @@ export function viewOf(bundle: Bundle): GapView {
   const things: PictureThing[] = [
     ...Object.values(bundle.items).map((i) => ({ id: i.id, file: i.file, sprites: [i.sprite] })),
     ...Object.values(bundle.npcs).map((n) => ({ id: n.id, file: n.file, sprites: [n.sprite] })),
-    ...Object.values(bundle.resources).map((r) => ({ id: r.id, file: r.file, sprites: [r.sprite, ...(r.sprite_empty ? [r.sprite_empty] : [])] })),
+    ...Object.values(bundle.resources).map((r) => ({ id: r.id, file: r.file, sprites: [r.sprite, ...(r.sprite_more ?? []), ...(r.sprite_empty ? [r.sprite_empty] : [])] })),
   ];
   return {
     sprites: bundle.sprites,

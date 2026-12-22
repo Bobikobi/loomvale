@@ -8,7 +8,7 @@ import { afterAll, describe, expect, test } from 'vitest';
 
 import {
   codexArgs,
-  type GenEntry, type ManifestLine, buildPrompt, enlargeOnMagenta, findOutput, galleryHtml, gridWarnings,
+  type GenEntry, type ManifestLine, buildPrompt, enlargeOnMagenta, inkEdged, findOutput, galleryHtml, gridWarnings,
   importPalette, importRamps, importTile, loadReference, parseArgs, parseSpec, parseTokens,
 } from '../src/kit/gen.js';
 import { CORE_PALETTE, CORE_RAMPS, hexToRgb } from '../src/kit/palette.js';
@@ -169,6 +169,23 @@ describe('the prompt', () => {
     expect(() => parseSpec(spec([{ ...rich, style: 'kit' }]))).toThrow(/retired.*2026-10-23/);
     expect(() => parseSpec(spec([{ ...rich, style: 'fancy' }]))).toThrow(/style/);
     expect(() => parseSpec(spec([{ ...rich, style_refs: ['refs/a.jpg'] }]))).toThrow(/style_refs/);
+  });
+
+  test('a sprite with outline false is asked for no dark outline (a flame, the owner 21.12)', () => {
+    const flame: GenEntry = { ...elder, name: 'flame', what: 'licking campfire flame', outline: false, style_refs: ['refs/a.png'] };
+    const prompt = buildPrompt(flame, { width: 16, height: 24, data: Buffer.alloc(0) }, 'flame.png');
+    expect(prompt).toContain('No outline');
+    expect(prompt).not.toContain('navy');
+    expect(prompt).not.toContain('an outline whose colour');
+    expect(prompt).not.toContain('outline treatment');
+    expect(buildPrompt(elder, { width: 16, height: 24, data: Buffer.alloc(0) }, 'elder.png')).toContain('Thick dark navy outline');
+    expect(parseSpec(spec([flame]))[0]?.outline).toBe(false);
+    expect(prompt).toContain('but not their outline');
+    expect(() => parseSpec(spec([{ ...flame, outline: 'no' }]))).toThrow(/outline must be true or false/);
+    expect(() => parseSpec(spec([{ ...flame, kind: 'tile' }]))).toThrow(/outline is for sprites/);
+    // and the import leaves its edge as drawn: no ink line round it
+    expect(inkEdged({ style: 'rich', outline: false })).toBe(false);
+    expect(inkEdged({ style: 'rich' })).toBe(true);
   });
 
   test('a tile fills its square, repeats and has no outline', () => {

@@ -52,6 +52,10 @@ export const LIT_LEFT: readonly string[] = [
 /** The natural things drawn lit from the right (by 8.3): they always stand mirrored, so their light is on the left too. */
 export const LIT_RIGHT: readonly string[] = ['rock_small'];
 
+/** Which way a picture's light falls, as the lists above have it; undefined for one they do not name. */
+export const litSide = (name: string): 'left' | 'right' | 'none' | undefined =>
+  LIT_LEFT.includes(name) ? 'left' : LIT_RIGHT.includes(name) ? 'right' : MIRRORED.includes(name) ? 'none' : undefined;
+
 /** Whether the thing of this name on this tile is drawn mirrored, fixed by the tile: the same for every player and every reload. Only the drawing changes. */
 export function mirroredAt(name: string, x: number, y: number): boolean {
   if (LIT_LEFT.includes(name)) return false;

@@ -1,9 +1,9 @@
 /**
- * `pnpm clip:gate <clip.mp4> [--meta <render-meta.json>] [--body <creature or figure-gait>] [--compare <what>]`
+ * `pnpm clip:gate <clip.mp4> [--meta <render-meta.json>] [--body <creature|figure-gait|none>] [--compare <what>] [--no-reference "<why>"]`
  *
  * Refuses a motion clip that breaks what can be measured, before a person is asked to judge it: the camera, where the subject stands in the frame, the art
  * pixel scale and the pace against the game's own code, the planted foot against the ground speed and for sliding any way, the facing against
- * the heading, a comparison with today's game, and the clip's size and length. Writes `<clip>.gate.json` (the full file
+ * the heading, a comparison with today's game and measured references, and the clip's size and length. Writes `<clip>.gate.json` (the full file
  * name with its extension, then `.gate.json`) and `<clip>.sheet.png`, twelve frames at one to one.
  * Exit 0 pass, 1 fail, 2 usage.
  * `--feel <feel-log.json>` adds the game-feel lines of a real-time recording (frame time, set-off and stop, ...) to the record: see `clip-gate-feel.ts`.
@@ -25,7 +25,8 @@
  * The render meta (a field a check needs and does not find fails it):
  *   body                         a creature's id or name on the map (`core/bank-wolf`, `bank-wolf`, `wolf`), a figure's
  *                                gait (`figure-walk`, `figure-run`, `figure-sneak`, `figure-slow_walk`), or `none` for a
- *                                clip in which no body walks
+ *                                clip in which no body walks. If neither the meta nor `--body` names it, the comparison
+ *                                still requires the measured block for a body clip.
  *   elev_deg, art_px_scale       the render's camera pitch; art pixels per sheet pixel
  *   pace_ms_per_tile             the pace the clip walks at
  *   poses, cycle_ms              the walk cycle
@@ -35,7 +36,14 @@
  *                                the ground plane, as the ground speed is (a squashed screen distance hides depth)
  *   ground_speed_art_px_per_s    how fast the body crosses the ground in the clip
  *   facings, heading_samples[]   the sheet's facings; { heading_deg, facing_deg } through the clip
- *   compare                      what the clip stands beside (or `--compare`)
+ *   compare                      for a figure or creature, { today, refs: [{ label, ...measures }], ours: { ...measures },
+ *                                outside?: [{ measure, why }] }. today names the in-game version. The measures are steps_per_s,
+ *                                bounce_share (head travel / standing height), speed_h_per_s and stride_h (H = standing height).
+ *                                Use finite positive numbers. A ref may give null with a reason in missing[measure]. Each measure
+ *                                needs two or more numeric refs. Values within 1e-9 relative to either bound count as in range.
+ *                                Give an outside reason for each departure from the range. Reasons for in-range measures fail.
+ *                                A non-empty string or `--compare` is only for body none. For a body clip,
+ *                                `--no-reference "<why>"` always records the reason and fails the check.
  *   subject_feet_px[]            { frame, x, y }: the subject's feet point in clip pixels at the sampled frames; every point must lie in the
  *                                middle 60% of the frame (the clip's own size), or the subject walks out of the picture. Absent: the line
  *                                passes as `unchecked` (no recorder writes it yet); `none` and a flight pass as `n/a`. An empty list or a
@@ -107,6 +115,16 @@ export interface Check {
   note?: string;
 }
 
+const COMPARE_MEASURES = ['steps_per_s', 'bounce_share', 'speed_h_per_s', 'stride_h'] as const;
+type CompareMeasure = (typeof COMPARE_MEASURES)[number];
+
+interface MotionComparison {
+  today: string;
+  refs: (Record<CompareMeasure, number | null> & { label: string; missing?: Partial<Record<CompareMeasure, string>> })[];
+  ours: Record<CompareMeasure, number>;
+  outside?: { measure: CompareMeasure; why: string }[];
+}
+
 export interface ClipMeta {
   /** the page's query string or whole URL the clip was recorded on (`?hold=` levers are read from it), and the levers by name */
   query?: string;
@@ -125,7 +143,7 @@ export interface ClipMeta {
   ground_speed_art_px_per_s?: number;
   facings?: number;
   heading_samples?: { heading_deg: number; facing_deg: number }[];
-  compare?: string;
+  compare?: string | MotionComparison;
   /** Where the clip looks from: `front` or `back` (in place, slides by construction), or `side`. Absent keeps the strict bar. */
   view?: string;
   /** Steps in one cycle; two (left and right) when absent. */
@@ -448,9 +466,73 @@ export function checkFlight(f: FlightMeta): Check[] {
   return out;
 }
 
-export function checkCompare(meta: ClipMeta | undefined, compare: string | undefined): Check {
-  const said: unknown = compare ?? meta?.compare;
-  const what = typeof said === 'string' ? said.trim() : '';
+const COMPARE_BAR = "today's in-game version, labelled refs and at least two finite positive ref values per measure, a reason for each null, and a finite positive value for ours within the range or with a named reason";
+const COMPARE_RANGE_TOLERANCE = 1e-9;
+const nonBlank = (v: unknown): v is string => typeof v === 'string' && v.trim().length > 0;
+const isRecord = (v: unknown): v is Record<string, unknown> => v !== null && typeof v === 'object' && !Array.isArray(v);
+
+export function checkCompare(meta: ClipMeta | undefined, compare: string | undefined, body = meta?.body, noReference?: string): Check {
+  const block: unknown = meta?.compare;
+  const measured = { id: 'compare', bar: COMPARE_BAR, source: "the owner's order of 2026-12-20" };
+  if (body !== 'none' && nonBlank(noReference)) {
+    return { ...measured, pass: false, value: `not compared: ${noReference.trim()}` };
+  }
+  if (body !== 'none' && (typeof block === 'string' || compare !== undefined)) {
+    return { ...measured, pass: false, value: 'A comparison line no longer counts for a figure or creature. Provide a measured compare block (today, refs, ours).' };
+  }
+  if (isRecord(block)) {
+    const refs = block.refs;
+    const problems: string[] = [];
+    if (!nonBlank(block.today)) problems.push('compare.today must name the in-game version');
+    if (!Array.isArray(refs) || refs.length < 2) problems.push('compare.refs must contain at least two references');
+    const references: unknown[] = Array.isArray(refs) ? refs : [];
+    references.forEach((ref, i) => {
+      if (!isRecord(ref) || !nonBlank(ref.label)) problems.push(`compare.refs[${i}] must have a label`);
+    });
+
+    const reasons = new Map<string, string>();
+    if (block.outside !== undefined) {
+      if (!Array.isArray(block.outside)) problems.push('compare.outside must be a list of measures and reasons');
+      else for (const entry of block.outside) {
+        const measure = isRecord(entry) && COMPARE_MEASURES.find((name) => name === entry.measure);
+        if (measure && nonBlank(entry.why)) reasons.set(measure, entry.why.trim());
+        else problems.push('each compare.outside entry must name a measure and give a reason');
+      }
+    }
+
+    const ours = isRecord(block.ours) ? block.ours : {};
+    const rows = COMPARE_MEASURES.map((measure) => {
+      const own = ours[measure];
+      if (!positive(own)) problems.push(`compare.ours.${measure} must be a finite positive number`);
+      let count = 0;
+      let min = Infinity;
+      let max = -Infinity;
+      references.forEach((ref, i) => {
+        if (!isRecord(ref)) return;
+        const value = ref[measure];
+        if (positive(value)) {
+          count++;
+          min = Math.min(min, value);
+          max = Math.max(max, value);
+        } else if (value !== null || !isRecord(ref.missing) || !nonBlank(ref.missing[measure])) {
+          problems.push(`compare.refs[${i}].${measure} must be a finite positive number or null with a missing reason`);
+        }
+      });
+      const why = reasons.get(measure);
+      const inRange = positive(own) && own >= min * (1 - COMPARE_RANGE_TOLERANCE) && own <= max * (1 + COMPARE_RANGE_TOLERANCE);
+      const status = count < 2 || !positive(own) ? null : inRange ? 'in' : why ? 'named' : 'outside';
+      if (count < 2) problems.push(`${measure} needs at least two numeric references`);
+      if (status === 'outside') problems.push(`${measure} is outside the ref range and needs a reason`);
+      if (status === 'in' && why) problems.push(`compare.outside has a stray reason for ${measure}, which is in range`);
+      return { measure, ours: positive(own) ? own : null, refs: count === 0 ? null : { min, max }, status, ...(status === 'named' ? { why } : {}) };
+    });
+    return { ...measured, pass: problems.length === 0, value: { today: block.today, rows, ...(problems.length > 0 ? { problems } : {}) } };
+  }
+  if (body !== 'none') {
+    return { ...measured, pass: false, value: 'missing measured compare block (today, refs and ours)' };
+  }
+  const said: unknown = compare ?? block;
+  const what = nonBlank(said) ? said.trim() : '';
   return { id: 'compare', pass: Boolean(what), value: what || 'no comparison', bar: "beside today's in-game version, in the real place", source: ORDER };
 }
 
@@ -757,7 +839,7 @@ const boxOf = (text: string | undefined, name: string): Box => {
 };
 
 const USAGE = [
-  'usage: pnpm clip:gate <clip.mp4> [--meta <render-meta.json>] [--body <creature|figure-gait|none>] [--view <front|back|side>] [--compare <what it is compared with>] [--feel <feel-log.json>]',
+  'usage: pnpm clip:gate <clip.mp4> [--meta <render-meta.json>] [--body <creature|figure-gait|none>] [--view <front|back|side>] [--compare <what it is compared with>] [--no-reference "<why>"] [--feel <feel-log.json>]',
   '       pnpm clip:gate <cut.mp4> --derived-from <parent.mp4> --crop x,y,w,h [--scale k] [--at x,y] [--derived-from <other.mp4> --crop ...] [--start s] [--ignore x,y,w,h]...',
 ].join('\n');
 
@@ -767,13 +849,14 @@ function parseArgs(argv: string[]): { clip: string; flags: Record<string, string
   const rest: string[] = [];
   const parts: { parent: string; crop?: Box; scale: number; at: { x: number; y: number } }[] = [];
   const ignore: Box[] = [];
-  const valued = ['--meta', '--body', '--compare', '--view', '--derived-from', '--crop', '--scale', '--at', '--start', '--ignore', '--feel'];
+  const valued = ['--meta', '--body', '--compare', '--no-reference', '--view', '--derived-from', '--crop', '--scale', '--at', '--start', '--ignore', '--feel'];
   const from = process.env.INIT_CWD ?? process.cwd();
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i]!;
     if (valued.includes(a)) {
       const v = argv[++i];
       if (v === undefined) throw new Error(`${a} wants a value`);
+      if (a === '--no-reference' && (!nonBlank(v) || v.startsWith('--'))) throw new Error('--no-reference wants a reason');
       const last = parts[parts.length - 1];
       if (a === '--derived-from') parts.push({ parent: resolve(from, v), scale: 1, at: { x: 0, y: 0 } });
       else if (a === '--ignore') ignore.push(boxOf(v, a));
@@ -800,6 +883,7 @@ function parseArgs(argv: string[]): { clip: string; flags: Record<string, string
     return { clip, flags };
   }
   if (flags.feel !== undefined) throw new Error('--feel belongs to a clip of its own: a cut takes its verdict from its parents');
+  if (flags['no-reference'] !== undefined) throw new Error('--no-reference belongs to a clip of its own: a cut takes its verdict from its parents');
   if (['meta', 'body', 'compare', 'view'].some((f) => flags[f] !== undefined)) throw new Error('a cut takes its verdict from its parents: --meta, --body, --compare and --view belong to a clip of its own');
   const start = flags.start === undefined ? 0 : Number(flags.start);
   if (!Number.isFinite(start) || start < 0) throw new Error(`--start wants seconds (got "${flags.start}")`);
@@ -838,7 +922,11 @@ export function main(argv: string[]): number {
     return console.error(`clip:gate could not read the clip or its meta: ${(error as Error).message}`), 2;
   }
   const feel = feelText === undefined ? undefined : checkFeel(feelText);
-  const checks = derived ? derived.checks : [...checkMeta(meta, flags.body ?? meta?.body, flags.view), ...checkTickHold(meta), checkFraming(meta, info, flags.body ?? meta?.body), checkCompare(meta, flags.compare), ...checkClip(info), ...(feel?.checks ?? [])];
+  const body = flags.body ?? meta?.body;
+  const checks = derived ? derived.checks : [
+    ...checkMeta(meta, body, flags.view), ...checkTickHold(meta), checkFraming(meta, info, body),
+    checkCompare(meta, flags.compare, body, flags['no-reference']), ...checkClip(info), ...(feel?.checks ?? []),
+  ];
   const pass = checks.every((c) => c.pass);
   const record = {
     pass,

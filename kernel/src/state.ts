@@ -10,7 +10,7 @@ import { clamp, idiv, idivUp, mulDiv } from './num';
 import { widenSeed, type Seed } from './rng';
 import { tagAt, worldAt } from './world';
 
-export const KERNEL_VERSION = '0.53.0';
+export const KERNEL_VERSION = '0.55.0';
 
 /** Whether a saved kernel version is older than `than`, both `major.minor.patch`; a version that does not read counts as older (`adaptState` doubles a layout once). */
 export function kernelBefore(saved: string | undefined, than: string): boolean {
@@ -24,6 +24,9 @@ export function kernelBefore(saved: string | undefined, than: string): boolean {
 
 /** The first kernel whose bag has small cells (DECISIONS.md, 2026-12-19): a save from before it holds its layout in the old, coarser cells (`adaptState`). */
 export const SMALL_CELLS_KERNEL = '0.53.0';
+
+/** The first kernel where a flame hurts on its own tile (G32): a log with a stay on a lit tile replays differently from before it (a replay break). */
+export const FLAME_TOUCH_KERNEL = '0.54.0';
 
 /** Same list as the schema's ATTRIBUTES (a test keeps them equal); kept here so the kernel needs no runtime import. */
 export const ATTRIBUTES = ['might', 'senses', 'agility', 'luck', 'stamina', 'spirit'] as const;
@@ -278,6 +281,10 @@ export interface Player {
   bitten: string[];
   /** tended fires by map prop id */
   fires: Record<string, FireState>;
+  /** The remainder after dividing flame damage by fire.touch_full_ms. Absent before contact is reported. */
+  fireTouchRemainder?: number;
+  /** The flame's hurt line was told for this stay; the bar alone shows the rest of it. */
+  fireTouchTold?: true;
   /** what the player dropped, by tile (`groundKey`): it stays there until picked up again (DECISIONS.md, 2026-10-23) */
   ground?: Record<string, Record<string, number>>;
   /** animals taken and not yet dressed, oldest first; absent in a save from before the hunt */
@@ -1127,11 +1134,4 @@ export function minuteOfDay(bundle: Bundle, tick: number): number {
   const day = bundle.params.day_length_ms;
   const t = (tick + idiv(day, 2)) % day;
   return mulDiv(t, 24 * 60, day);
-}
-
-export function repTier(points: number): 'stranger' | 'acquaintance' | 'friend' | 'family' {
-  if (points >= 60) return 'family';
-  if (points >= 30) return 'friend';
-  if (points >= 10) return 'acquaintance';
-  return 'stranger';
 }
