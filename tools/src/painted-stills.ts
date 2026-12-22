@@ -269,6 +269,37 @@ export async function main(argv: readonly string[]): Promise<number> {
               break;
             }
             const { png, facts } = got;
+            {
+              const dump = await page.eval<string>(`(() => { const P=__painted,w=__game.world,B=P.blades,T=B.threads,p=w.player; const o=P.origin,f=B.fig;
+                const near=w.children.list.filter(a=>a.texture&&a.visible&&a.depth>0&&a.depth<4000&&a.getBounds).map(a=>{const b=a.getBounds();return {k:a.texture.key,f:String(a.frame&&a.frame.name),d:a.depth,a:a.alpha,b:[(b.x-o[0])*4,(b.y-o[1])*4,b.width*4,b.height*4].map(Math.round)}}).filter(q=>q.b[0]<1275&&q.b[0]+q.b[2]>1230&&q.b[1]<530&&q.b[1]+q.b[3]>500);
+                const th=[]; for(const c of T.slots) if(c) c.threads.forEach((t,k)=>{ if(Math.abs(t.x-f.ax)<=24&&Math.abs(t.y-f.ay)<=16) th.push([t.x,t.y,t.h,c.gone.has(k)?1:0,(c.wins.find(q=>q[0]===k)||[]).slice(1)]); });
+                return JSON.stringify({origin:o,pd:p.depth,py:p.y,vis:p.visible,alpha:p.alpha,crop:p.isCropped,tex:p.texture.key,falling:!!w.falling,fig:f,run:B.run,stable:B.stable,rule:B.rule,see:P.seeAmount,edge:B.edge&&{x0:B.edge.x0,high:B.edge.high,tips:[...B.edge.tips].map(v=>isFinite(v)?Math.round(v*10)/10:null)},mask:!!P.grassMask,filters:p.filters&&p.filters.internal&&p.filters.internal.list.length,meadow:f&&[[-f.hw/2,0],[f.hw/2,0],[0,0],[0,-3],[0,2]].map(([x,y])=>B.host.meadow(f.ax+x,f.ay+y)),threads:th,sheets:T.pieces.slice(0,T.used).map(s=>[s.layer.depth,s.layer.visible]),front:T.front&&[T.front.layer.depth,T.front.layer.visible,[...T.front.box]],near},(k,v)=>v===Infinity?'inf':v===-Infinity?'-inf':v); })()`);
+              writeFileSync(join(out, build.id, s.name + '.json'), dump);
+              const turn = async (n: number): Promise<void> => {
+                const f0 = await page.eval<number>('window.__game.world.game.loop.frame');
+                for (let q = 0; q < 600 && (await page.eval<number>('window.__game.world.game.loop.frame')) < f0 + n; q++) await new Promise((ok) => setTimeout(ok, 100));
+              };
+              if (s.name === 'temple-wall') {
+                await page.eval("(Object.defineProperty(__painted.hidden, 'now', { configurable: true, get: () => false, set() {} }), 1)");
+                await turn(12);
+                writeFileSync(join(out, build.id, 'temple-wall-shut.json'), await page.eval<string>('(() => { const f = __painted.blades.fig; let gone = 0, all = 0; for (const c of __painted.blades.threads.slots) if (c) c.threads.forEach((t, k) => { if (Math.abs(t.x - f.ax) <= 60 && Math.abs(t.y - f.ay) <= 60) { all++; if (c.gone.has(k)) gone++; } }); return JSON.stringify({ see: __painted.seeAmount, all, gone }); })()'));
+                writeFileSync(join(out, build.id, 'temple-wall-shut.png'), await shot(page));
+                await page.eval('(delete __painted.hidden.now, 1)');
+              }
+              const walk = /^walk-([\d.]+)-([\d.]+)-([\d.]+)/.exec(s.name);
+              if (walk) {
+                const [x0, x1, y] = walk.slice(1).map(Number) as [number, number, number];
+                const rows: unknown[] = [];
+                for (let x = x0; x <= x1; x += 0.0625) {
+                  await page.eval('(() => { const w = __game.world; w.body.x = ' + x * ART_PX + '; w.body.y = ' + y * ART_PX + '; w.drawBody(); return 1; })()');
+                  for (const n of [1, 3]) {
+                    await turn(n);
+                    rows.push(JSON.parse(await page.eval<string>("(() => { const P = __painted, B = P.blades, T = B.threads, f = B.fig, near = T.statics.filter((q) => q.x < f.ax + 30 && q.x + q.w > f.ax - 30 && q.y < f.ay + 6 && q.y + q.h > f.ay - 20); return JSON.stringify({ x: " + x + ", ax: f.ax, ay: f.ay, on: f.on, strips: near.filter((q) => q.id.includes('walls@')).length, near: near.length, before: T.slots.reduce((n, c) => n + (c ? c.before.size : 0), 0), stripThreads: T.slots.reduce((n, c) => { if (c) c.threads.forEach((t, k) => { if (c.before.has(k) && Math.abs(t.x - f.ax) <= 24 && Math.abs(t.y - f.ay) <= 3) n++; }); return n; }, 0), edge: B.edge ? [...B.edge.tips].map((v) => (isFinite(v) ? Math.round((f.ay - v) * 10) / 10 : null)) : null }); })()")));
+                  }
+                }
+                writeFileSync(join(out, build.id, s.name + '-rows.json'), JSON.stringify(rows));
+              }
+            }
             writeFileSync(join(out, build.id, `${s.name}.png`), png);
             kept.set(`${build.id}/${s.name}`, png);
             const seconds = Math.round((Date.now() - t0) / 1000);
