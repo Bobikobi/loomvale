@@ -50,7 +50,7 @@ export const RAIN_LOOK = {
   /** each drop's own lean is the wind's times 1 plus or minus this */
   leanSpread: 0.12,
   /** the streak's width scale on its 4 px texture, for the smallest and the largest drop (a 1 px core to a 1.4 px one) */
-  widthMin: 0.35,
+  widthMin: 0.45,
   widthMax: 0.5,
   /** the streak's opacity (a share of the texture's own) for the smallest and the largest drop, and the far edge's share of the near's */
   alphaMin: 0.45,
