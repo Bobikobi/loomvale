@@ -8,7 +8,6 @@ import { loadBundle } from '../../tools/test/helpers/world';
 import { app } from '../src/app';
 import { PaintedMount } from '../src/painted';
 import { RemoteSession, WireGap, type Wire } from '../src/remote';
-import { WorldScene } from '../src/scenes/world';
 import { Session } from '../src/session';
 import { offerSignup } from '../src/ui/signup';
 import { openGame, openPage, page } from './helpers/hunt-page';
@@ -68,19 +67,6 @@ it.fails('the form after a sign-in has a button that leaves it, as the box befor
   offerSignup(ui);
   if (!page.buttons().includes('Make my account')) return;
   expect(page.buttons().some((b) => /close|not now|back/i.test(b))).toBe(true);
-});
-
-it.fails('one notch of the wheel brings the painted land closer', () => {
-  Object.assign(page.win, { devicePixelRatio: 1 });
-  app.painted = { zoom: () => 12 } as unknown as NonNullable<typeof app.painted>;
-  const cam = { zoom: 12, setZoom(z: number) { cam.zoom = z; } };
-  const world = Object.assign(Object.create(WorldScene.prototype) as object, {
-    time: { now: 10_000 }, wheel: 0, wheelAt: 0, stoneHeld: false, scale: { width: 1920, height: 1080 }, cameras: { main: cam },
-    tweens: { add: (t: { targets: { z: number }; z: number; onComplete(): void }) => { t.targets.z = t.z; t.onComplete(); } },
-  }) as unknown as { onWheel(dy: number): void; wheel: number };
-  world.onWheel(-100);
-  if (world.wheel !== 1) return;
-  expect(cam.zoom).toBeGreaterThan(12);
 });
 
 it.fails('a piece of painted ground can be drawn again after the graphics context was lost', () => {

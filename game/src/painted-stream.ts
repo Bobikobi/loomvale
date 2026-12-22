@@ -69,6 +69,10 @@ export interface StreamConfig {
 /** 64 px a tile; the phone's cap of 120 MB (V5b note) */
 export const STREAM: StreamConfig = { pad: 3 * 64, inside: 2 * 64, ring: 12 * 64, cap: 120 * 1024 * 1024, linger: 5000, edge: 2 * 64, fetches: 2 };
 
+/** ms a key waits after its first failure before it is asked again; each failure in a row doubles it, up to RETRY_MOST_MS */
+export const RETRY_MS = 500;
+export const RETRY_MOST_MS = 8000;
+
 /** the layers that light a unit; the rest are its relief */
 export const FIRST_LAYERS: ReadonlySet<string> = new Set(['ground', 'walls', 'objects']);
 
@@ -132,6 +136,8 @@ export class PaintedStream<Blob = unknown, Bitmap = unknown> {
   private readonly base: string;
   private readonly now: () => number;
   private readonly keys = new Map<string, KeyRec<Blob, Bitmap>>();
+  /** the keys that failed: how often in a row, and when they may be asked again (ms) */
+  private readonly failures = new Map<string, { n: number; until: number }>();
   private readonly layerOf = new Map<string, { unit: StreamUnitMeta; layer: StreamLayerMeta }>();
   private standingU: StreamUnitMeta | undefined;
   private pinned = new Set<string>();
@@ -295,6 +301,7 @@ export class PaintedStream<Blob = unknown, Bitmap = unknown> {
     for (const { key, pinned } of this.wanted(p)) {
       if (this.fetchingNow >= this.cfg.fetches) break;
       if (this.state(key) !== 'absent') continue;
+      if ((this.failures.get(key)?.until ?? 0) > this.now()) continue;
       // the cap: a pinned unit is always fetched; a prefetch only when it fits
       if (!pinned && !this.all && this.committed() + this.bytesOf(key) > this.cfg.cap) continue;
       this.start(key);
@@ -320,9 +327,16 @@ export class PaintedStream<Blob = unknown, Bitmap = unknown> {
         this.fetchingNow--;
         const r = this.keys.get(key);
         if (r && r.gen === gen) this.keys.delete(key);
-        this.port.failed?.(key, e);
+        this.fail(key, e);
       },
     );
+  }
+
+  /** a fetch or a decode failed: the key waits before it is asked again, longer each time */
+  private fail(key: string, e: unknown): void {
+    const n = (this.failures.get(key)?.n ?? 0) + 1;
+    this.failures.set(key, { n, until: this.now() + Math.min(RETRY_MOST_MS, RETRY_MS * 2 ** (n - 1)) });
+    this.port.failed?.(key, e);
   }
 
   /** one decode at a time, the most wanted first */
@@ -343,13 +357,14 @@ export class PaintedStream<Blob = unknown, Bitmap = unknown> {
         const r = this.keys.get(next.key);
         if (!r || r.gen !== gen || r.state !== 'decoding') return;
         r.state = 'decoded';
+        this.failures.delete(next.key);
         r.bitmap = bitmap;
       },
       (e: unknown) => {
         this.decodingNow--;
         const r = this.keys.get(next.key);
         if (r && r.gen === gen) this.keys.delete(next.key);
-        this.port.failed?.(next.key, e);
+        this.fail(next.key, e);
       },
     );
   }

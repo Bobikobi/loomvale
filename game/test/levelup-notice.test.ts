@@ -5,61 +5,10 @@ import { app } from '../src/app';
 import { Controls, WALK_TOGGLE_KEY } from '../src/input';
 import { Session } from '../src/session';
 import { UI } from '../src/ui/ui';
+import { MiniElement, MiniNode } from './helpers/mini-dom';
 
 vi.mock('../src/ui/title', () => ({ showTitle: async () => {} }));
 vi.mock('../src/ui/touch', () => ({ mountTouch: () => {} }));
-
-// A small DOM like the settings window tests use, with the element tree and event handlers kept intact.
-class MiniNode extends EventTarget {
-  children: MiniNode[] = [];
-  parent?: MiniNode;
-  constructor(private ownText = '') { super(); }
-  get textContent(): string { return this.ownText + this.children.map((node) => node.textContent).join(''); }
-  set textContent(text: string) { this.ownText = text; this.replaceChildren(); }
-  append(...nodes: (MiniNode | string)[]): void {
-    for (const child of nodes) {
-      const node = typeof child === 'string' ? new MiniNode(child) : child;
-      node.remove();
-      node.parent = this;
-      this.children.push(node);
-    }
-  }
-  replaceChildren(...nodes: (MiniNode | string)[]): void {
-    for (const node of [...this.children]) node.remove();
-    this.append(...nodes);
-  }
-  remove(): void {
-    const parent = this.parent;
-    if (!parent) return;
-    parent.children.splice(parent.children.indexOf(this), 1);
-    this.parent = undefined;
-  }
-  elements(): MiniElement[] {
-    return this.children.flatMap((node) => node instanceof MiniElement ? [node, ...node.elements()] : node.elements());
-  }
-}
-
-class MiniElement extends MiniNode {
-  className = '';
-  style = {};
-  dataset = {};
-  attributes: Record<string, string> = {};
-  get hidden(): boolean { return 'hidden' in this.attributes; }
-  set hidden(value: boolean) { if (value) this.setAttribute('hidden', ''); else delete this.attributes.hidden; }
-  classList = {
-    contains: (name: string) => this.className.split(' ').includes(name),
-    add: (name: string) => { if (!this.classList.contains(name)) this.className = `${this.className} ${name}`.trim(); },
-    remove: (name: string) => { this.className = this.className.split(' ').filter((part) => part !== name).join(' '); },
-    toggle: (name: string, on: boolean) => { if (on) this.classList.add(name); else this.classList.remove(name); },
-  };
-  setAttribute(name: string, value: string): void { this.attributes[name] = value; }
-  querySelector(selector: string): MiniElement | undefined {
-    const classes = selector.match(/\.[\w-]+/g) ?? [];
-    return this.elements().find((el) => classes.every((name) => el.classList.contains(name.slice(1))));
-  }
-  focus(): void {}
-  click(): void { this.dispatchEvent(new Event('click')); }
-}
 
 let bundle: Bundle;
 beforeAll(() => { bundle = loadBundle(); });
@@ -89,7 +38,7 @@ async function setup() {
   ui.worldReady();
   await Promise.resolve();
   const session = Session.fresh(bundle, 0);
-  const start = session.act({ t: 'start', race: 'core/elf' });
+  const start = session.act({ t: 'start', race: 'core/elf', name: '' });
   if (!start.ok) throw new Error(start.error);
   ui.begin(session);
 
@@ -167,4 +116,69 @@ it('shows the slow walk HUD chip only while the keyboard toggle is on', async ()
   app.controls.setPaused(false);
   game.key(`Key${WALK_TOGGLE_KEY}`);
   expect(cue.hidden).toBe(true);
+});
+
+const word = (game: Awaited<ReturnType<typeof setup>>) => game.root.elements().filter((el) => el.classList.contains('banner') && el.classList.contains('level'));
+const box = () => ({ el: new MiniElement() as unknown as HTMLElement });
+
+it('a level\'s word never stands over a window: it steps aside when one opens and stands again when it closes', async () => {
+  const game = await setup();
+  game.levelUp(2);
+  expect(word(game)).toHaveLength(1);
+  const layer = box();
+  game.ui.push(layer);
+  expect(word(game)).toHaveLength(0);
+  await vi.advanceTimersByTimeAsync(5000);
+  expect(word(game)).toHaveLength(0);
+  game.ui.pop(layer);
+  await vi.advanceTimersByTimeAsync(1);
+  expect(word(game)).toHaveLength(1);
+  expect(word(game)[0]?.textContent).toContain('2!');
+  // it is shown once more, not for ever
+  await vi.advanceTimersByTimeAsync(5000);
+  expect(word(game)).toHaveLength(0);
+});
+
+it('two levels in one beat show one word, the last, and a window clears it', async () => {
+  const game = await setup();
+  game.levelUp(2);
+  game.levelUp(3);
+  expect(word(game)).toHaveLength(1);
+  expect(word(game)[0]?.textContent).toContain('3!');
+  game.ui.push(box());
+  expect(word(game)).toHaveLength(0);
+});
+
+it('what is earned in a window waits for the last window to close, one of a kind', async () => {
+  const game = await setup();
+  const [first, second] = [box(), box()];
+  const shown: string[] = [];
+  game.ui.push(first);
+  game.ui.whenClear('earned', () => shown.push('a'));
+  game.ui.whenClear('earned', () => shown.push('b'));
+  game.levelUp(2);
+  expect(word(game)).toHaveLength(0);
+  // the next box of the same beat opens at once
+  game.ui.pop(first);
+  game.ui.push(second);
+  await vi.advanceTimersByTimeAsync(10);
+  expect(shown).toEqual([]);
+  game.ui.pop(second);
+  await vi.advanceTimersByTimeAsync(1);
+  expect(shown).toEqual(['b']);
+  expect(word(game)).toHaveLength(1);
+  game.ui.whenClear('earned', () => shown.push('now'));
+  expect(shown).toEqual(['b', 'now']);
+});
+
+it('a level\'s word that had most of its time is not said again after the window', async () => {
+  const game = await setup();
+  game.levelUp(2);
+  await vi.advanceTimersByTimeAsync(2000);
+  const layer = box();
+  game.ui.push(layer);
+  expect(word(game)).toHaveLength(0);
+  game.ui.pop(layer);
+  await vi.advanceTimersByTimeAsync(10);
+  expect(word(game)).toHaveLength(0);
 });

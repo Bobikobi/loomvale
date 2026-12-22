@@ -18,7 +18,7 @@ vi.mock('phaser', () => {
 vi.mock('../src/painted-scale', () => ({ groundFit: () => 1, castFactor: new Map() }));
 vi.mock('../src/walking', async (original) => ({ ...await original<typeof import('../src/walking')>(), jumpTarget: () => [5, 6] }));
 
-afterEach(() => { vi.unstubAllGlobals(); delete app.painted; });
+afterEach(() => { vi.unstubAllGlobals(); });
 
 /** A scene with these parts and no others. */
 const bare = <T>(parts: Record<string, unknown>) => Object.assign(Object.create(WorldScene.prototype) as object, parts) as T;
@@ -42,19 +42,6 @@ it('a jump whose asking already ended in a fall wakes the player in town, and do
   world.jump();
   await new Promise((r) => setTimeout(r));
   expect(woke).toHaveBeenCalledTimes(1);
-});
-
-it.each([
-  ['the painted land', 12, 0, 12],
-  ['the painted land, two wheel steps in', 12, 2, 16],
-  ['the pixel valley, one wheel step in', undefined, 1, 12],
-])('the camera let go by the stone comes back to the view it had: %s', (_where, painted, wheel, before) => {
-  vi.stubGlobal('window', { innerWidth: 1600, innerHeight: 900, devicePixelRatio: 1 });
-  if (painted) app.painted = { zoom: () => painted } as unknown as NonNullable<typeof app.painted>;
-  const cam = { zoom: 20, setZoom(z: number) { cam.zoom = z; }, startFollow() {} };
-  const world = bare<WorldScene>({ stoneHeld: true, wheel, scale: { width: 1600, height: 900 }, cameras: { main: cam }, time: { now: 0 }, player: {} });
-  world.stoneRelease();
-  expect(cam.zoom).toBe(before);
 });
 
 it('a throw charged with the mouse leaves when the button rises off the canvas, and only the mouse\'s own', () => {

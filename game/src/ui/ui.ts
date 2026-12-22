@@ -51,7 +51,7 @@ import { STONE_RESTORE, STONE_SPEAKER } from '../stone';
 import { carveName } from './carve';
 import { button, h, sprite } from './dom';
 import { miniMapSvg } from './map';
-import { feedback } from './feedback';
+import { BANNER_MS, banner, feedback } from './feedback';
 import { openLevelUp } from './levelup';
 import { FULL_BAG, HEAVY_LINE, flashFull, loadChip, loadView, paintLoad, turnedHeavy } from './load';
 import {
@@ -83,6 +83,11 @@ export interface Layer {
   /** a dialogue box: where it covers the toasts (a phone's low band) they wait while it is open */
   holdsToasts?: boolean;
 }
+
+/** what the bar's place says once the valley's files did not come after the last try */
+export const LOAD_FAILED = 'The valley did not load.';
+/** said once, when this browser keeps no save (private mode, or its storage is full) */
+export const UNSAVED = 'This browser could not save the game. What you do now may be lost when you close the page.';
 
 const HEALTH_HOLD_MS = 3000;
 const TRACKER_HOLD_MS = 6000;
@@ -129,7 +134,14 @@ export class UI {
   private seaEl: HTMLElement;
   private seaKey = '';
   private layers: Layer[] = [];
+  /** what waits for the last window to close, one of a kind (`whenClear`) */
+  private waiting = new Map<string, () => void>();
+  private clearTimer = 0;
+  /** the level's word now on the screen */
+  private cheer: { el: HTMLElement; text: string; up: number } | undefined;
   private loadingEl: HTMLElement | undefined;
+  /** the valley's files did not load: the bar's place says so */
+  private failed = false;
   private titleOpen = false;
   private titleShown = false;
   /** the world is built and can take a session */
@@ -227,6 +239,7 @@ export class UI {
     const menu = this.layers.at(-1)?.menu;
     if (menu) menu.hidden = true;
     this.layers.push(layer);
+    this.holdCheer();
     this.root.append(layer.el);
     if (layer.windowSound) sound.sfx('ui', { gain: UI_CUE_GAIN });
     this.closeMinimap();
@@ -249,6 +262,43 @@ export class UI {
     this.renderHud();
     // toasts held by a box go up once it closes, unless the next box of the same beat opens at once
     this.runBandSoon();
+    // the same for what waits on a clear screen: the next box of the beat may open at once
+    if (this.waiting.size > 0) {
+      window.clearTimeout(this.clearTimer);
+      this.clearTimer = window.setTimeout(() => this.runWaiting(), 0);
+    }
+  }
+
+  /** Runs `show` now, or once no window is open: one of each `kind` waits, the last told. */
+  whenClear(kind: string, show: () => void): void {
+    if (this.layers.length === 0) return show();
+    this.waiting.set(kind, show);
+  }
+
+  private runWaiting(): void {
+    if (this.layers.length > 0) return;
+    const shows = [...this.waiting.values()];
+    this.waiting.clear();
+    for (const show of shows) show();
+  }
+
+  /** A level's word across the screen: never over an open window, whose text it would cover. */
+  private levelBanner(text: string): void {
+    this.whenClear('level', () => {
+      // two levels in one beat: the last one's word, not one over the other
+      this.cheer?.el.remove();
+      this.cheer = { el: banner(this.root, text, 'level'), text, up: Date.now() };
+    });
+  }
+
+  /** A window opens on a level's word still standing: the word steps aside, and stands again when the window closes unless it had its time. */
+  private holdCheer(): void {
+    const up = this.cheer;
+    this.cheer = undefined;
+    if (!up?.el.isConnected) return;
+    up.el.remove();
+    // more than half its time up, it has been read: it does not come back
+    if (Date.now() - up.up < BANNER_MS.level / 2) this.levelBanner(up.text);
   }
 
   /** The card that asks for the phone's side went up or came down: it says the valley waits, so the clock does. */
@@ -332,13 +382,22 @@ export class UI {
     for (const go of this.afterReady.splice(0)) go();
   }
 
+  /** The valley's files did not come after the last try (boot-load.ts): the bar says so, with a way to try again. A whole new page, since a browser may keep a failed script. */
+  loadFailed(): void {
+    const el = this.loadingEl;
+    if (!el) return;
+    this.failed = true;
+    el.classList.add('failed');
+    el.replaceChildren(h('div', { class: 'loading-title', role: 'alert' }, LOAD_FAILED), h('div', { class: 'actions' }, button('Try again', () => location.reload())));
+  }
+
   /** A session is ready (new or loaded): show it, once the world is built (a start that comes first waits on "preparing the valley"). */
   begin(session: GameSession): void {
     if (!this.ready) {
       const bar = this.loadingEl;
       bar?.classList.remove('behind');
       const label = bar?.querySelector('.loading-title');
-      if (label) label.textContent = 'Preparing the valley';
+      if (label && !this.failed) label.textContent = 'Preparing the valley';
       this.afterReady.push(() => this.begin(session));
       return;
     }
@@ -359,6 +418,8 @@ export class UI {
     if (this.hudParts) delete this.hudParts.meter.dataset.hit;
     app.world?.bind(session);
     this.xpSeen = { ...session.state.player.xp };
+    this.waiting.clear();
+    this.cheer = undefined;
     session.on('events', (events) => {
       // a fall says it all in its one box: the calls to run from a hunt that has ended come down
       if (events.some((e) => e.e === 'fall')) this.clearToasts();
@@ -371,7 +432,7 @@ export class UI {
       const ended = session.state.player.day?.prev;
       if (dawn && ended) this.morning = { day: ended, dawn };
       for (const t of eventToasts(app.bundle, session.state, events.filter((e) => e.e !== 'dawn'), earned)) this.queueToast(t);
-      feedback(this.root, events);
+      feedback(this.root, events, (text) => this.levelBanner(text));
       void this.afterEvents(events);
       // after the story beats begin: on a phone a box they opened holds this batch's toasts until it closes
       this.runBand();
@@ -383,6 +444,8 @@ export class UI {
     window.clearInterval(this.hudTimer);
     this.hudTimer = window.setInterval(() => this.renderHud(), 500);
     if (session.adapted) this.toast('The valley was updated since your last visit.', 'info');
+    session.on('unsaved', () => this.toast(UNSAVED, 'bad'));
+    if (session.unsaved) this.toast(UNSAVED, 'bad');
     // the stone opened with no name cut (the page closed before the carve): the stone asks again
     const p = session.state.player;
     if (p.race !== '' && p.name === '' && p.restored.includes(STONE_RESTORE)) {

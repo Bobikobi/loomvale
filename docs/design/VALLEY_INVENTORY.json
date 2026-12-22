@@ -6465,9 +6465,9 @@
       "where": "22,11",
       "state": "rich",
       "frames": null,
-      "note": "core/base-kit:props/lantern_post",
+      "note": "core/base-kit:props/lantern_post_stone_b",
       "source": "content/core/map.json",
-      "sheet": "content/kit/core/props/lantern_post.png"
+      "sheet": "content/kit/core/props/lantern_post_stone_b.png"
     },
     {
       "id": "core/arch-bowl-west",
@@ -6475,9 +6475,9 @@
       "where": "20,11",
       "state": "rich",
       "frames": null,
-      "note": "core/base-kit:props/lantern_post",
+      "note": "core/base-kit:props/lantern_post_stone",
       "source": "content/core/map.json",
-      "sheet": "content/kit/core/props/lantern_post.png"
+      "sheet": "content/kit/core/props/lantern_post_stone.png"
     },
     {
       "id": "core/arch-stone",
@@ -6565,9 +6565,9 @@
       "where": "29,14",
       "state": "rich",
       "frames": null,
-      "note": "note; core/base-kit:props/lantern_post",
+      "note": "note; core/base-kit:props/lantern_post_stone_c",
       "source": "content/core/map.json",
-      "sheet": "content/kit/core/props/lantern_post.png"
+      "sheet": "content/kit/core/props/lantern_post_stone_c.png"
     },
     {
       "id": "core/hollow-log",
@@ -6628,6 +6628,16 @@
       "note": "core/base-kit:props/broken_statue",
       "source": "content/core/map.json",
       "sheet": "content/kit/core/props/broken_statue.png"
+    },
+    {
+      "id": "core/town-fire",
+      "kind": "prop",
+      "where": "17,3",
+      "state": "rich",
+      "frames": null,
+      "note": "fire; core/base-kit:props/town_fire_low_cold",
+      "source": "content/core/map.json",
+      "sheet": "content/kit/core/props/town_fire_low_cold.png"
     },
     {
       "id": "core/town-lantern",
@@ -7043,16 +7053,6 @@
       "id": "props/rock_mossy@2,22",
       "kind": "prop",
       "where": "2,22",
-      "state": "rich",
-      "frames": null,
-      "note": "core/base-kit:props/rock_mossy",
-      "source": "content/core/map.json",
-      "sheet": "content/kit/core/props/rock_mossy.png"
-    },
-    {
-      "id": "props/rock_mossy@23,17",
-      "kind": "prop",
-      "where": "23,17",
       "state": "rich",
       "frames": null,
       "note": "core/base-kit:props/rock_mossy",

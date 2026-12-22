@@ -49,6 +49,7 @@ import { checkWildNumbers, checkWildParams } from './wild-numbers';
 import { raceHeightIssues } from './art/race-height';
 import { checkInk } from './ink-check';
 import { checkSideReach } from './side-reach-check';
+import { checkFacing } from './facing-check';
 import { checkObjectSizes } from './object-sizes-check';
 import { emissiveFileOf, emitterProblem, maskProblem } from './kit/emissive';
 import { mapClash, normalFileOf, normalProblem, normalsCover, paintedMapProblem, paintedSheetsOf, readNormalsLock, partnerOf } from './kit/normals';
@@ -75,11 +76,12 @@ import { checkSea } from './sea';
 import { checkStarts } from './starts';
 import { checkLock } from './lock';
 import { checkBalance } from './balance/check';
-import { mergedPullRequests, gitReader, resolveBase } from './decisions/base';
+import { gitFolderTexts, gitReader, mergedPullRequests, resolveBase } from './decisions/base';
 import { NEXT_FILE, checkNext } from './decisions/next';
 import { checkOtherGames, formatOtherGameIssue } from './other-games';
 import { RATCHETS, checkRatchets } from './decisions/ratchets';
-import { DECISIONS_FILE, checkDecisionsCap } from './decisions/entry-cap';
+import { DECISIONS_DIR, DECISIONS_FILE, checkDecisionsCap, checkDecisionsPlace } from './decisions/entry-cap';
+import { checkDecisionFiles, decisionFiles } from './decisions/files';
 
 export interface CheckResult {
   issues: Issue[];
@@ -118,6 +120,7 @@ export function runCheck(root?: string): CheckResult {
     issues.push(...checkColors(assembled));
     issues.push(...checkInk(assembled));
     issues.push(...checkSideReach(assembled));
+    issues.push(...checkFacing(assembled));
     issues.push(...checkObjectSizes(b, assembled.origin));
     issues.push(...checkPlay(b, assembled.origin));
     issues.push(...checkRaces(b, assembled.origin));
@@ -170,7 +173,11 @@ export function runRepoCheck(opts: { root?: string; repo?: string; env?: Readonl
   const atBase = base.ref ? gitReader(base.ref, RATCHETS.map((r) => r.file), repo) : null;
   issues.push(...checkRatchets(readHead, atBase ? (file) => atBase.get(file) ?? null : null));
   const capBase = base.ref ? gitReader(base.ref, [DECISIONS_FILE], repo) : null;
-  issues.push(...checkDecisionsCap(readHead(DECISIONS_FILE), capBase ? (capBase.get(DECISIONS_FILE) ?? null) : null));
+  const log = readHead(DECISIONS_FILE);
+  const baseLog = capBase?.get(DECISIONS_FILE) ?? null;
+  issues.push(...checkDecisionsCap(log, baseLog));
+  issues.push(...checkDecisionsPlace(log, baseLog, base.ref ? gitFolderTexts(base.ref, DECISIONS_DIR, repo) : []));
+  issues.push(...checkDecisionFiles(decisionFiles(repo)));
   issues.push(...strayIssue(ownStrays(repo)));
   issues.push(...tagIssues(repo));
   issues.push(...angleOutsideIssues(result.assembled, base.ref, repo));

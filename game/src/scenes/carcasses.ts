@@ -69,6 +69,13 @@ export class CarcassLayer {
     }
   }
 
+  /** The foot line and middle of the one drawn here that the state no longer has: the animal just dressed whole, until the next `refresh` takes its picture off. */
+  justGone(state: PublicState): { x: number; y: number } | undefined {
+    const left = new Set((state.player.carcasses ?? []).map((c) => c.id));
+    for (const [id, img] of this.shown) if (!left.has(id)) return { x: img.x, y: img.depth };
+    return undefined;
+  }
+
   /** Lays the carcasses of the state on their tiles; one that has been dressed or has spoiled away is taken off. */
   refresh(state: PublicState, tick: number): void {
     const looks = new Map(carcassLooks(this.b, state, tick).map((l) => [l.id, l]));
