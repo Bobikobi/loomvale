@@ -820,7 +820,16 @@ export const QuestStep = Type.Union([
   Type.Object({ kind: Type.Literal('bring'), item: Id, qty: Int(1, 99) }, { additionalProperties: false }),
   Type.Object({ kind: Type.Literal('make'), recipe: Id }, { additionalProperties: false }),
   Type.Object({ kind: Type.Literal('restore'), restore: Id }, { additionalProperties: false }),
-  Type.Object({ kind: Type.Literal('build'), camp: Id }, { additionalProperties: false }),
+  Type.Object(
+    {
+      kind: Type.Literal('build'),
+      camp: Id,
+      where: Type.Optional(
+        Type.String({ minLength: 1, maxLength: 80, description: 'Where the camp part is built, in the words after "build a Campfire": "by the mill, south of the road". What a player can see from there, no name nobody told them.' }),
+      ),
+    },
+    { additionalProperties: false },
+  ),
   Type.Object({ kind: Type.Literal('visit'), slot: Id }, { additionalProperties: false }),
   Type.Object(
     { kind: Type.Literal('tend'), fire: Type.Union([Id, Type.Literal('own')]) },
