@@ -55,3 +55,27 @@ it.each([
   world.stoneRelease();
   expect(cam.zoom).toBe(before);
 });
+
+it('a throw charged with the mouse leaves when the button rises off the canvas, and only the mouse\'s own', () => {
+  class Mouse extends Event {}
+  vi.stubGlobal('MouseEvent', Mouse);
+  const heard: Record<string, (p: unknown) => void> = {};
+  const thrown = vi.fn();
+  const world = bare<{ build(): unknown; listenOutside?(): void; charge?: unknown }>({
+    input: { on: (name: string, fn: (p: unknown) => void) => { heard[name] = fn; } },
+    b: { params: { stones: { throw_min_power: 300, throw_charge_ms: 600, throw_hold_ms: 1000 } } }, time: { now: 0 }, throwNow: thrown,
+  });
+  world.listenOutside?.();
+  const up = (event: Event) => heard.pointerupoutside?.({ event, leftButtonReleased: () => true });
+  up(new Mouse('mouseup'));
+  world.charge = { source: 'key', start: 0, aim: [1, 1], kind: 'core/stone' };
+  up(new Mouse('mouseup'));
+  expect(thrown).not.toHaveBeenCalled();
+  world.charge = { source: 'mouse', start: 0, aim: [1, 1], kind: 'core/stone' };
+  up(new Event('touchend'));
+  expect(thrown).not.toHaveBeenCalled();
+  up(new Mouse('mouseup'));
+  expect(thrown).toHaveBeenCalledTimes(1);
+  // and the scene is built with it, beside the listeners of the canvas
+  expect(String(world.build)).toContain('listenOutside()');
+});

@@ -1031,6 +1031,7 @@ export class WorldScene extends Phaser.Scene {
       const tile = this.pointerTile(pointer);
       if (tile) this.throwAimTo(tile);
     });
+    this.listenOutside();
     this.input.on('pointerup', (pointer: Phaser.Input.Pointer) => {
       if (pointer.event instanceof MouseEvent) {
         if (!pointer.leftButtonReleased()) return;
@@ -6705,6 +6706,13 @@ export class WorldScene extends Phaser.Scene {
     this.charge = undefined;
     this.aimLineGfx?.setVisible(false);
     this.throwNow(c.aim, c.kind, chargeAt(this.b, Math.floor(this.time.now - c.start)).power, c.assist);
+  }
+
+  /** A throw held on the mouse and let go over the page's own windows, or off the page, leaves as one let go on the canvas does. */
+  private listenOutside(): void {
+    this.input.on('pointerupoutside', (pointer: Phaser.Input.Pointer) => {
+      if (pointer.event instanceof MouseEvent && pointer.leftButtonReleased()) this.releaseCharge('mouse');
+    });
   }
 
   /** One frame of a held throw: draw the aim line at the power reached, and let a charge held past full go on its own. */
