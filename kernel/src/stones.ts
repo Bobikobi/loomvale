@@ -183,11 +183,6 @@ export function settled<T extends PublicState>(bundle: Bundle, state: T, tick: n
   return copy;
 }
 
-/** The tick the next thrown stone goes home, or undefined with none on its way. */
-export function nextStoneReturn(state: PublicState): number | undefined {
-  return state.player.stones?.returns[0]?.at;
-}
-
 // ------------------------------------------------------------------ the throw
 
 /** The most a throw's power may be (a thousandth part each): a full throw. */

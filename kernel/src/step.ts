@@ -80,6 +80,7 @@ import {
   logMsOf,
   nextLogAt,
   nightEnds,
+  nightFalls,
   nodeVerb,
   powerCap,
   professionLevel,
@@ -116,6 +117,8 @@ export type Action =
   | { t: 'dig'; spot: string; grade?: number; at: Tile }
   /** look inside a searchable (docs/design/SEARCH.md): its contents are drawn once a day and kept */
   | { t: 'search'; spot: string; at: Tile }
+  /** lie down in a character's bed (`home.bed`, a house the player may sleep in), from the step of its door, from 19:00 to dawn: the night passes and the player wakes at 05:00 with full health (G16, G32) */
+  | { t: 'sleep'; place: string; at: Tile }
   /** move one row of a searched searchable (`row`, a place in its list) or all its rows into the bag */
   | { t: 'take'; spot: string; row?: number; at: Tile }
   | { t: 'set_snare' | 'check_snare'; tile: Tile; at: Tile }
@@ -218,6 +221,8 @@ export type GameEvent =
   | { e: 'nothing'; verb: string }
   /** a searchable was looked into: what it holds now, one item per row (empty: nothing here) */
   | { e: 'search'; spot: string; rows: string[] }
+  /** the player lay down in a bed: the night passes for them alone and they wake at `until`, the next 05:00 with full health; the caller's own clock goes on from there */
+  | { e: 'sleep'; place: string; until: number }
   | { e: 'tool_broke'; item: string }
   | { e: 'visit'; slot: string }
   /** a valley day began (G16): the first step past a dawn tells it, with how many nodes the player worked out in the day that ended are ready; the day that ended is in `player.day.prev` */
@@ -552,6 +557,8 @@ function apply(ctx: Ctx, a: Action, options: StepOptions): void {
     return perform(ctx, a);
   }
   if (a.t === 'sail' || a.t === 'answer') refuse('You are not on a boat.');
+  // a sleeper does nothing before dawn, a position report included: nothing else may clear this, so a night is begun once and its allowance on the server's clock is spent once
+  if (s.player.asleepUntil !== undefined && ctx.tick < s.player.asleepUntil && a.t !== 'carve') refuse('You are asleep.');
   // a position report and a carved name are not work: they go through while the player is busy
   if (a.t !== 'move' && a.t !== 'carve' && ctx.tick < s.player.busyUntil) refuse('You are still busy.');
   // both hands are occupied: nothing is done but walking, setting it down and throwing it
@@ -602,6 +609,8 @@ function act(ctx: Ctx, a: Action): void {
       return dig(ctx, ctx.b.instances[a.spot] ? a.spot : legacyNodeId(a.spot), a.at);
     case 'search':
       return search(ctx, a.spot, a.at);
+    case 'sleep':
+      return sleep(ctx, a.place, a.at);
     case 'take':
       return takeRows(ctx, a.spot, a.row, a.at);
     case 'set_snare':
@@ -900,6 +909,38 @@ function searchableAt(ctx: Ctx, spotId: string, at: Tile): SearchDef {
   if (home.when && !holds(ctx.b, ctx.s, home.when, ctx.tick)) refuse(home.locked ?? 'It is locked.');
   checkAt(ctx, at, { x: home.door[0], y: home.door[1], w: 1, h: 1 });
   return def;
+}
+
+/** The hour a bed takes a sleeper from: the dusk ramp, an hour before the dark (G16). */
+export const BED_FROM_HOUR = 19;
+
+/** When a sleeper who lies down at `tick` wakes: the next 05:00 (the night's dawn), or undefined by day, when no bed is given. */
+export function sleepUntil(bundle: Bundle, tick: number): number | undefined {
+  if (!isNight(bundle, tick) && hourOf(bundle, tick) < BED_FROM_HOUR) return undefined;
+  return nightEnds(bundle, nightFalls(bundle, tick));
+}
+
+/**
+ * A night in a character's bed (G16: a valley's day ends when the player sleeps; G32: a night's sleep gives health back). The night is the
+ * sleeper's own: the step sets nothing but their health, `busyUntil`, `asleepUntil` and their hunt clock, so no other player's time moves with it.
+ * It is not skipped for the world: a fire left burning eats its wood (G48) and hunger runs (G32). The one clock paused is the hunt clock, by the
+ * whole night at once: a catch or a snare does not spoil asleep (DECISIONS 2026-10-10, G28). Every action but a carved name is refused until dawn
+ * (`asleepUntil`), so no step reads the hunt clock while it stands the night behind.
+ */
+function sleep(ctx: Ctx, placeId: string, at: Tile): void {
+  const { b, s } = ctx;
+  const home = b.npcs[placeId]?.home;
+  if (!home?.bed) refuse('There is no bed here.');
+  if (home.when && !holds(b, s, home.when, ctx.tick)) refuse(home.locked ?? 'It is locked.');
+  checkAt(ctx, at, { x: home.door[0], y: home.door[1], w: 1, h: 1 });
+  const until = sleepUntil(b, ctx.tick);
+  if (until === undefined) refuse('The bed is for the night. Come back at dusk.');
+  if (!isSafe(b, s, s.player.at)) refuse('Nobody sleeps here: it is not safe.');
+  s.player.hp = hpCap(b, s);
+  s.player.busyUntil = until;
+  s.player.asleepUntil = until;
+  s.player.huntPausedMs = (s.player.huntPausedMs ?? 0) + (until - ctx.tick);
+  ctx.events.push({ e: 'sleep', place: placeId, until });
 }
 
 /**
@@ -1545,14 +1586,6 @@ export function offeredTo(q: { pocket?: string }, s: PublicState): boolean {
  */
 export function questShut(q: { shut_until?: string }): boolean {
   return q.shut_until !== undefined;
-}
-
-/**
- * A node with `opens_after` waits for the quest offered to this character, one per wake pocket: another
- * start strikes it as ever.
- */
-export function nodeLocked(bundle: Bundle, state: State, node: { opens_after?: { quest: string; line?: string }[] }): boolean {
-  return nodeWait(bundle, state, node) !== undefined;
 }
 
 /** The refusal's line when a node still waits for a quest this character was offered: its own, or a plain default. */

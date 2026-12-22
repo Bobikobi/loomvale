@@ -1,0 +1,56 @@
+import { describe, expect, it } from 'vitest';
+import { CAMPFIRE_SPLIT } from '../src/effects';
+import { FIRE_ANSWER_LOOK } from '../src/fire-answer';
+import { bandRows, bendShifts } from '../src/flame-bend';
+
+const UNIT = 3.4;
+const RISE = CAMPFIRE_SPLIT.row * UNIT;
+const shifts = (lean: number, rise = RISE) => bendShifts([], CAMPFIRE_SPLIT.bands, lean, rise, UNIT, FIRE_ANSWER_LOOK.bendPower);
+
+describe('the flame bends from its logs instead of turning on them', () => {
+  it('cuts the flame part into whole rows of level bands that tile it down to the seam', () => {
+    const { row, seam, bands } = CAMPFIRE_SPLIT;
+    expect(Number.isInteger(row / bands)).toBe(true);
+    let at = 0;
+    for (let i = 0; i < bands; i++) {
+      const [from, to] = bandRows(CAMPFIRE_SPLIT, i);
+      expect(from).toBe(at);
+      at = to - (i === bands - 1 ? seam : 0);
+    }
+    expect(at).toBe(row);
+  });
+
+  it('never moves the band on the logs: its place at lean 0 and at the peak is the same, at any lean and any height', () => {
+    const low = CAMPFIRE_SPLIT.bands - 1;
+    for (const lean of [0, 0.1, FIRE_ANSWER_LOOK.flameLean, -FIRE_ANSWER_LOOK.flameLean]) for (const rise of [RISE * 0.6, RISE, RISE * 1.8]) expect(shifts(lean, rise)[low]).toBe(0);
+    expect(shifts(0).every((shift) => shift === 0)).toBe(true);
+  });
+
+  it('shifts by whole flame pixels, further the higher the band, east for a lean to the east and mirrored to the west', () => {
+    const east = shifts(FIRE_ANSWER_LOOK.flameLean);
+    const west = shifts(-FIRE_ANSWER_LOOK.flameLean);
+    for (let i = 0; i < east.length; i++) {
+      expect(Math.abs(east[i]! / UNIT - Math.round(east[i]! / UNIT))).toBeLessThan(1e-9);
+      expect(west[i]).toBe(-east[i]! + 0);
+      if (i > 0) expect(Math.abs(east[i - 1]!)).toBeGreaterThanOrEqual(Math.abs(east[i]!));
+    }
+    expect(east[0]).toBeGreaterThan(0);
+  });
+
+  it('reaches as far where a tip usually stands as the old turn about the log line did: height x sin(lean), to within a flame pixel', () => {
+    const lean = FIRE_ANSWER_LOOK.flameLean;
+    const out = shifts(lean);
+    // the band whose middle stands nearest 0.7 of the rise (a flame's usual tip)
+    const i = out.findIndex((_, k) => Math.abs((CAMPFIRE_SPLIT.bands - k - 0.5) / CAMPFIRE_SPLIT.bands - 0.7) <= 0.5 / CAMPFIRE_SPLIT.bands);
+    const d = ((CAMPFIRE_SPLIT.bands - i - 0.5) / CAMPFIRE_SPLIT.bands) * RISE;
+    expect(Math.abs(out[i]! - d * Math.sin(lean))).toBeLessThanOrEqual(UNIT);
+    // and the top band reaches a little further than the turn did at its own height
+    expect(out[0]).toBeGreaterThanOrEqual(0.95 * RISE * Math.sin(lean) - UNIT);
+  });
+
+  it('bends, not leans: the body curves, with the lower half moving less than half of the tip', () => {
+    const lean = shifts(FIRE_ANSWER_LOOK.flameLean);
+    const half = lean[Math.floor(lean.length / 2)]!;
+    expect(half).toBeLessThan(lean[0]! / 2);
+  });
+});

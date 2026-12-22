@@ -131,6 +131,22 @@ describe('the torch in the hand', () => {
     expect(refusal(b, burning, light(HEARTH, [6, 2]))).not.toBe('');
   });
 
+  test('it lights at a fire that was fed again while it burned, by no feeding of its own: the burn keeps its clock and no `fire` event is told', () => {
+    const b = world();
+    const once = apply(b, holding(b), { t: 'feed', fire: HEARTH, item: LOG, at: START }).state;
+    const fed = apply(b, once, { t: 'feed', fire: HEARTH, item: LOG, at: START }, once.player.busyUntil + 20_000).state;
+    const burn = fed.player.fires[HEARTH]!;
+    expect(burn.lit).toBe(once.player.fires[HEARTH]!.lit);
+    expect(burn.until).toBeGreaterThan(once.player.fires[HEARTH]!.until);
+    // past the first log's end, so only the second one still burns
+    const r = apply(b, fed, light(HEARTH), once.player.fires[HEARTH]!.until);
+    expect(r.state.player.torchLit).toBe(TORCH);
+    expect(r.state.player.fires[HEARTH]).toEqual(burn);
+    expect(r.state.player.bag[LOG]).toBe(fed.player.bag[LOG]);
+    // a `fire` event is what the client's flare for a fed log answers
+    expect(r.events.filter((e) => e.e === 'fire')).toEqual([]);
+  });
+
   test("the player's own fire, the built campfire and a lying torch light it too", () => {
     const camp = Object.values(base.camps).find((c) => c.provides === 'fire')!;
     const b = world({ slots: [{ id: 'test/camp', kind: 'camp', x: 6, y: 1, w: 5, h: 4 }] as unknown as Bundle['map']['slots'] });
