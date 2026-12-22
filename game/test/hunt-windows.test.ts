@@ -3,6 +3,7 @@ import type { Bundle } from '@game/kernel';
 import { afterEach, beforeAll, beforeEach, expect, it, vi } from 'vitest';
 import { loadBundle } from '../../tools/test/helpers/world';
 import { app } from '../src/app';
+import { say } from '../src/ui/dialog';
 import { openFeedback, openOpeningReview, reviewAsked } from '../src/ui/panels';
 import { openGame, openPage, page } from './helpers/hunt-page';
 
@@ -39,4 +40,18 @@ it('text selected with a drag that ends outside the window does not close it and
   layer.fire('pointerdown');
   layer.fire('click');
   expect(text.isConnected).toBe(false);
+});
+
+it('A still answers a dialogue whose options lost the focus to a tap beside them', async () => {
+  const { ui } = openGame(bundle);
+  await tick();
+  const picked = vi.fn();
+  void say(ui, null, ['Well?'], [{ label: 'Yes', value: 'yes' }, { label: 'No', value: 'no' }]).then(picked);
+  app.controls.press('a'); // the whole line
+  page.activeElement.blur();
+  app.controls.press('a');
+  expect(page.activeElement.textContent).toBe('Yes');
+  app.controls.press('a');
+  await tick();
+  expect(picked).toHaveBeenCalledWith('yes');
 });
