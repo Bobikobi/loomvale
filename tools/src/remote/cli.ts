@@ -205,7 +205,7 @@ function pushRun(job: Job, branch: string): string {
 /** How full GitHub is now, so a lane can choose between waiting there and a smaller job. The number informs: without it the job goes all the same. */
 export function queueLine(count: (status: 'queued' | 'in_progress') => number): string {
   try {
-    return `GitHub now: ${count('queued')} runs wait for a machine, ${count('in_progress')} run`;
+    return `GitHub now: ${count('queued')} runs wait for a machine, ${count('in_progress')} are under way`;
   } catch {
     return 'GitHub now: the queue could not be read';
   }

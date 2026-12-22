@@ -162,7 +162,7 @@ describe('the workflow', () => {
 
 describe('how full GitHub is', () => {
   it('says how many runs wait, and never stops a job when it cannot', () => {
-    expect(queueLine((s) => (s === 'queued' ? 18 : 9))).toBe('GitHub now: 18 runs wait for a machine, 9 run');
+    expect(queueLine((s) => (s === 'queued' ? 18 : 9))).toBe('GitHub now: 18 runs wait for a machine, 9 are under way');
     expect(queueLine(() => { throw new Error('gh: no route'); })).toBe('GitHub now: the queue could not be read');
   });
 });
