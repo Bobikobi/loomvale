@@ -1,0 +1,26 @@
+{
+  "id": "kit-hand",
+  "what": "The painting's own things in place of the kit's on the valley (game/painted/valley-v1.cuts.png + .cuts.json): the berry bush, full and picked, the reeds and the stones by the lake land here; the oaks, the young tree, the sapling and the stump are cut by the same tool and wait for the owner",
+  "decided_by": "ruling:2026-12-22:7886f1a56a",
+  "route": "reuse of our own material (docs/art/REUSE.md, step 3): no outside source, no image model called",
+  "source": {
+    "scene": "the valley's whole painting at its own size (2483 x 1792), before it was cut into pieces",
+    "oaks": "eight that stand free in it, at the feet the data's `from` names (plate objects 239, 356, 388, 232, 248, 349, 426, 455)",
+    "young_tree": "the small oak at (909, 1264)",
+    "sapling": "the young tree reduced to the kit sapling's 55 rows (premultiplied Lanczos, alpha cut at 110/255), as the valley's young woods are",
+    "stump": "our own draft stump-80215528e8fc (Gemini, 2026-11-20), for the painting has no cut stump: reduced to the kit stump's 19 rows, each px given the colour the painted trunks' wood has at its rank of lightness",
+    "bush_berry": "the painting's three red-berry bushes, at the feet the data's `from` names",
+    "bush_empty": "the same three bushes: each berry's px take the px of a leafy patch of the same bush whose surround is most alike (cutlib.py, picked); no picked bush is in the painting",
+    "reeds": "four stands of cattails from the south-west marsh and the lake's shore",
+    "rubble": "three grey stones that lie together on the meadow by the town path, foot at (1133, 376), 36 x 32 art px (the kit's heap is drawn 34 tall); the plaza's pale heap was tried first and was the brightest thing on the shore by day"
+  },
+  "left_out": [
+    "the bare tree at (872, 1319), plate object 469, for the dead tree: paler than the living trunks (at noon a mean of 103 against 73 to 76), and the owner's pick of 06.12 is dark wood; kept for another place",
+    "two oaks at (1959, 239) and (2013, 180): neighbours cross their crowns, so the cut edge ran straight",
+    "plate object 499, a rotten stump 44 rows tall: it does not read as felled",
+    "a heap for core/knight (19, 12): the painting already holds a stonework there and the kit's heap lay over it, so the painting's own shows (valley-v1.rests.json, stands)"
+  ],
+  "tools": "cutlib.py (masks), pack.py (cut and pack)",
+  "palette": "the painting's own colours",
+  "status": "keep"
+}
