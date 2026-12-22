@@ -87,6 +87,8 @@
     "clip:gate": "tsx tools/src/clip-gate.ts",
     "feel:record": "tsx tools/src/feel-record.ts",
     "frame:gate": "tsx tools/src/frame-gate.ts",
+    "counter:gate": "tsx tools/src/counter-gate.ts",
+    "speed:lines": "tsx tools/src/speed-lines.ts",
     "feel:split": "tsx tools/src/feel-split.ts",
     "pixel:compare": "tsx tools/src/pixel-compare.ts",
     "remote": "tsx tools/src/remote/cli.ts",
