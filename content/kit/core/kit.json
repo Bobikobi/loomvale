@@ -10553,29 +10553,6 @@
         },
         "scale": 0.81
       },
-      "chars/skeleton_run_front": {
-        "file": "chars/skeleton_run_front.png",
-        "w": 128,
-        "h": 128,
-        "frames": 4,
-        "density": 4,
-        "ramps": [
-          "stone",
-          "bark"
-        ],
-        "clip": {
-          "race": "core/skeleton",
-          "view": "front",
-          "verb": "run",
-          "frame_ms": 120,
-          "anchor": [
-            64,
-            103
-          ],
-          "fit_permille": 562
-        },
-        "scale": 0.81
-      },
       "chars/skeleton_run_back": {
         "file": "chars/skeleton_run_back.png",
         "w": 128,
