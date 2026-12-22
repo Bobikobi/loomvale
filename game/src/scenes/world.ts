@@ -4454,8 +4454,11 @@ export class WorldScene extends Phaser.Scene {
     const groundAt = (x: number, y: number): BurstTexture | undefined => groundBits(this.b.map.legend[this.b.map.ground[y]?.[x] ?? '']?.tag);
     // a tile's spot is its feet line, where a body standing in it stands (`drawBody`): the ground's bits rise beside the feet, not off the thighs
     const onTile = (t: readonly [number, number]) => ({ x: (t[0] + 0.5) * T, y: (t[1] + 1) * T, ground: groundAt(t[0], t[1]) });
-    let spot: { x: number; y: number; ground?: BurstTexture; body?: Phaser.GameObjects.Sprite } | undefined;
-    if (at.on === 'player') spot = { x: this.player.x, y: this.player.y, ground: groundAt(s.pos[0], s.pos[1]), body: this.player };
+    let spot: { x: number; y: number; ground?: BurstTexture; row?: number; body?: Phaser.GameObjects.Sprite } | undefined;
+    const lay = at.on === 'carcass' ? this.carcasses?.justGone(s.state) : undefined;
+    // she stands beside it, and before it from the south: her body does not hide its answer
+    if (lay) spot = { ...lay, row: Math.max(lay.y, this.player.y) };
+    else if (at.on === 'player' || at.on === 'carcass') spot = { x: this.player.x, y: this.player.y, ground: groundAt(s.pos[0], s.pos[1]), body: this.player };
     else if (at.on === 'tile') spot = onTile(at.tile);
     else if (at.on === 'fire') {
       const f = this.fires.get(at.id);

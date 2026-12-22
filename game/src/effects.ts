@@ -152,9 +152,9 @@ export type BurstTexture = 'fx-dust' | 'fx-spark' | 'fx-chip' | 'fx-leaf' | 'fx-
 /**
  * How a burst's bits fly: `fan` up and out and falling back (the work's chips), `ground` low and sideways along the ground (a stone
  * set down, a body landing), `rise` slowly up and fading (a light's motes, smoke), `step` a little at the feet as a step starts, `part`
- * together at first and then drifting apart (a few motes that must read as one thing).
+ * together at first and then drifting apart (a few motes that must read as one thing), in gold; `part-pale` the same in the motes' own white.
  */
-export type BurstStyle = 'fan' | 'ground' | 'rise' | 'step' | 'part';
+export type BurstStyle = 'fan' | 'ground' | 'rise' | 'step' | 'part' | 'part-pale';
 
 /**
  * One part of a moment, laid on the moment's spot:
@@ -231,9 +231,9 @@ export const MOMENTS: Readonly<Record<MomentId, Moment>> = {
   'node-learned': { parts: [burst('fx-spark', 4, 'rise', 10), burst('fx-mote', 6, 'rise', 14)], danger: false },
   // a point placed on an attribute: four motes that leave from one place over the head, the smallest of the three
   'point-placed': { parts: [burst('fx-mote', 4, 'part', 11)], danger: false },
-  // an animal dressed whole at a fine grade, and at a true one: motes off the one who did it, and sparks for the best
-  'dress-fine': { parts: [burst('fx-mote', 4, 'rise', 8)], danger: false },
-  'dress-true': { parts: [burst('fx-spark', 3, 'rise', 8), burst('fx-mote', 5, 'rise', 8)], danger: false },
+  // an animal dressed whole at a fine grade, and at a true one: motes that leave together from where it lay, and sparks for the best
+  'dress-fine': { parts: [burst('fx-mote', 4, 'part-pale', 6)], danger: false },
+  'dress-true': { parts: [burst('fx-spark', 3, 'part-pale', 6), burst('fx-mote', 5, 'part-pale', 6)], danger: false },
   // a fire goes out: a little smoke from the hearth
   'fire-out': { parts: [burst('fx-smoke', 7, 'rise', 4)], danger: false },
   // a hunt ends in a safe place: a small light, a breath out
@@ -268,6 +268,8 @@ export type MomentAt =
   | { on: 'player' }
   | { on: 'tile'; tile: readonly [number, number] }
   | { on: 'fire'; id: string }
+  /** where the animal just dressed whole lay (the event names no tile; the scene still has its picture) */
+  | { on: 'carcass' }
   | { on: 'foe'; id: string; tile: readonly [number, number] };
 
 export interface MomentSpawn {
@@ -325,7 +327,7 @@ export function momentsOf(events: readonly GameEvent[]): MomentSpawn[] {
         break;
       case 'dress':
         // the last part gives the goods at their grade; a plain one is its toast alone
-        if (e.left === 0 && e.grade >= 2) add({ id: e.grade >= 3 ? 'dress-true' : 'dress-fine', at: { on: 'player' } }, 'dress');
+        if (e.left === 0 && e.grade >= 2) add({ id: e.grade >= 3 ? 'dress-true' : 'dress-fine', at: { on: 'carcass' } }, 'dress');
         break;
       case 'fire_out':
         add({ id: 'fire-out', at: { on: 'fire', id: e.id } }, `fire:${e.id}`);
@@ -368,6 +370,7 @@ export const BURST_FLIGHT: Readonly<Record<BurstStyle, { lifespan: [number, numb
   ground: { lifespan: [220, 420], speed: [10, 26], angle: [185, 355], gravityY: 40, scaleEnd: 0.6 },
   rise: { lifespan: [600, 1000], speed: [6, 16], angle: [250, 290], gravityY: -8, scaleEnd: 0.8 },
   part: { lifespan: [750, 950], speed: [6, 11], angle: [205, 335], gravityY: -4, scaleEnd: 0.8 },
+  'part-pale': { lifespan: [750, 950], speed: [6, 11], angle: [205, 335], gravityY: -4, scaleEnd: 0.8 },
   // the walk's own puff, as world.ts `puffAt` threw it before
   step: { lifespan: [240, 400], speed: [5, 12], angle: [230, 310], gravityY: 0, scaleEnd: 1 },
 };

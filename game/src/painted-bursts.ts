@@ -74,8 +74,9 @@ const spark = (style: BurstStyle): AirSpec => ({
 });
 const motes = (style: BurstStyle): AirSpec => ({
   ...spark(style), key: 'fx-air-lift', glow: { ...SPARK_GLOW, across: 3.5 }, grow: 0.8,
-  // motes that part are the sparks' gold and start as one cluster; scattered and white, so few of them read as fireflies
-  ...(style === 'part' ? { tints: [YELLOW, GOLD], spread: [0.9, 0.6] } : { tints: [PAPER, CREAM] }),
+  // motes that part start as one cluster, a point's in the sparks' gold; scattered and white, so few of them read as fireflies
+  tints: style === 'part' ? [YELLOW, GOLD] : [PAPER, CREAM],
+  ...(style.startsWith('part') && { spread: [0.9, 0.6] }),
 });
 const drops = (style: BurstStyle): AirSpec => ({
   ...flightOf(style), key: 'fx-air-drop', glow: { across: 3, core: 0.55, ink: [WATER_PALE, WATER], add: false, heart: { across: 0.7, ink: PAPER } }, alpha: [1, 1, 0.6], lit: false, spread: [2, 0.5],

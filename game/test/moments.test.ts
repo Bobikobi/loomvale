@@ -57,8 +57,8 @@ describe('which event starts which moment (momentsOf)', () => {
   it('an animal dressed whole answers at a fine and a true grade; a plain one, and a part still to do, do not', () => {
     const dress = (grade: number, left = 0): GameEvent => ({ e: 'dress', kind: 'core/hare', grade, goods: [], left });
     expect(one(dress(1))).toEqual([]);
-    expect(one(dress(2))).toEqual([{ id: 'dress-fine', at: { on: 'player' } }]);
-    expect(one(dress(3))).toEqual([{ id: 'dress-true', at: { on: 'player' } }]);
+    expect(one(dress(2))).toEqual([{ id: 'dress-fine', at: { on: 'carcass' } }]);
+    expect(one(dress(3))).toEqual([{ id: 'dress-true', at: { on: 'carcass' } }]);
     expect(one(dress(3, 1))).toEqual([]);
   });
 
