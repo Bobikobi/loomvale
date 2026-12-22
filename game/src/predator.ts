@@ -5,7 +5,6 @@
  * every input is the kernel's state and clock, and nothing here decides a sight, a bite or a safe place.
  */
 import { type Bundle, type Chase, type Hazard, type WorldView, headingOf, isSafe, lastDusk, predatorAt, stepRuleFor, windowOpen, type PublicState } from '@game/kernel';
-import type { SongId } from './audio';
 import { catchPace, nextBiteAt } from './telegraph';
 
 export type Spot = readonly [number, number];
@@ -378,18 +377,6 @@ export function runHeading(run: Run, toward: Spot): [number, number] {
   const dy = ty - run.at[1];
   if (Math.abs(dx) < 1e-9 && Math.abs(dy) < 1e-9) return [0, 1];
   return Math.abs(dx) >= Math.abs(dy) ? [Math.sign(dx), 0] : [0, Math.sign(dy)];
-}
-
-/** The music for the hunt and the hour: the hunt's own from the moment one begins, then the night's or the day's. */
-export function huntSong(chased: boolean, night: boolean): SongId {
-  return chased ? 'chase' : night ? 'night' : 'valley';
-}
-
-/** How long a song takes to give way to the next, in ms: a hunt cuts in at once, its end eases back, dusk and dawn take their time. */
-export function songFade(from: SongId | undefined, to: SongId): number {
-  if (to === 'chase') return 250;
-  if (from === 'chase') return 2500;
-  return 4000;
 }
 
 /**

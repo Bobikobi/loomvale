@@ -2,7 +2,7 @@
 import { hashText } from '@game/kernel';
 import { AmbiencePlayer } from './ambience';
 import { BED_IDS, BedPlayer } from './beds';
-import { Crackle } from './crackle';
+import { Crackle, hissBuffers } from './crackle';
 import type { BedId } from './beds';
 import type { AmbienceKind } from './ambience';
 import { MusicPlayer, renderSong } from './player';
@@ -16,19 +16,34 @@ import { footfallsBetween, playStep, stepVoiceAt, type StepEmitter, type StepGro
 import { gapAllows, hearing } from './heard';
 import type { Heard } from './heard';
 import type { SfxId, SfxOptions } from './sfx';
-import { readMuted, writeMuted } from './storage';
+import { readSoundPreference, soundVolume, writeSoundPreference } from './storage';
+import { PiecePlayer } from './pieces-player';
+import { readSource, writeSource, type MusicSource } from './source';
+import { SONG_OF, type MusicState } from './state';
 import type { SoundStorage } from './storage';
 
-export type SongId = 'valley' | 'night' | 'chase';
+/** The music by state's pieces, by their song ids: the valley's tune is the routine, the chase is a fight (state.ts). */
+export type SongId = 'valley' | 'night' | 'hunting' | 'chase' | 'near-death';
 export type { JingleId, Heard, Owner } from './heard';
 import type { JingleId } from './heard';
+export type { MusicSource } from './source';
+export type { MusicState } from './state';
+
+const STATE_OF = Object.fromEntries(Object.entries(SONG_OF).map(([state, song]) => [song, state])) as Record<SongId, MusicState>;
 export type { SfxId } from './sfx';
 export type { BedId } from './beds';
+export const UI_CUE_GAIN = 0.3;
 
 export interface SoundState {
   unlocked: boolean;
   muted: boolean;
+  volume: number;
   song: SongId | null;
+  /** which instruments play the music, the player's choice, and what plays now (its source after any fallback) */
+  source: MusicSource;
+  playing: { state: MusicState; source: MusicSource } | null;
+  /** every music file fetched so far, in order */
+  fetched: string[];
   ambience: AmbienceKind | null;
   sfxCount: number;
   lastSfx: string | null;
@@ -41,6 +56,8 @@ export interface SoundState {
   beds: Record<BedId | 'rain' | 'wind', number>;
   /** the crackle of the burning fire the player stands near, 0 to 1 */
   crackle: number;
+  /** the rain's hiss on that fire, 0 to 1 */
+  hiss: number;
 }
 
 interface AudioGraph {
@@ -49,9 +66,11 @@ interface AudioGraph {
   effects: GainNode;
   ambience: GainNode;
   player: MusicPlayer;
+  pieces: PiecePlayer;
   ambiencePlayer: AmbiencePlayer;
   beds: BedPlayer;
   crackle: Crackle;
+  hiss: Crackle;
   nature: NaturePlayer;
   analyser: AnalyserNode;
 }
@@ -60,6 +79,11 @@ export interface SoundApi {
   unlock(): void;
   installUnlock(target?: EventTarget): void;
   music(id: SongId | null, fadeMs?: number): void;
+  /** Play has begun (the session started): from now on a music file may be fetched; before it the synth plays. */
+  playBegan(): void;
+  /** Which instruments play the music: kept on the device, and a change crossfades without a reload. */
+  readonly source: MusicSource;
+  setSource(source: MusicSource): void;
   jingle(id: JingleId): void;
   /** Plays an effect; `heard` says whose cause it is and how far, and the level follows (SOUND.md section 1.4). */
   sfx(id: SfxId, opts?: SfxOptions & { heard?: Heard }): void;
@@ -76,12 +100,16 @@ export interface SoundApi {
   storm(seed: number, tick: number, rain: number, sheltered: boolean, settings?: Settings): number;
   /** Sets a burning fire's crackle to a level 0..1 and a pan -1..1; at 0 it stops and holds no node. */
   crackle(level: number, pan?: number): void;
+  /** Sets the hiss of rain on a burning fire to a level 0..1 and a pan -1..1; at 0 it stops and holds no node. */
+  hiss(level: number, pan?: number): void;
   /** The loudness (RMS, 0..1) of what is leaving the speakers right now; 0 when muted or locked. */
   level(): number;
   readonly muted: boolean;
   setMuted(muted: boolean): void;
+  readonly volume: number;
+  setVolume(volume: number): void;
   state(): SoundState;
-  measure(id: SongId, seconds: number): Promise<{ rms: number; peak: number }>;
+  measure(id: keyof typeof songs, seconds: number): Promise<{ rms: number; peak: number }>;
 }
 
 let context: ReturnType<typeof createContext> | null = null;
@@ -92,11 +120,17 @@ const lightning = new LightningClock();
 const THUNDER_BUFFER_LEAD_MS = 2_500;
 let preferenceLoaded = false;
 let isMuted = false;
+let volume = 1;
+const MASTER_GAIN = 0.8;
 let wasUnlocked = false;
 let visibilityInstalled = false;
 let requestedSong: SongId | null = null;
 let requestedFade = 1_000;
 let appliedSong: SongId | null = null;
+let musicSource: MusicSource = 'real';
+let appliedSource: MusicSource | null = null;
+/** false until the session starts: no music file is asked for on the title screen or the race cards */
+let filesAllowed = false;
 let requestedAmbience: AmbienceKind | null = null;
 let appliedAmbience: AmbienceKind | null = null;
 let playedCount = 0;
@@ -115,6 +149,7 @@ let rainRequest = 0;
 let windRequest = 0;
 let shelterRequest = false;
 let crackleRequest = { level: 0, pan: 0 };
+let hissRequest = { level: 0, pan: 0 };
 let lastPlayed: string | null = null;
 const unlockTargets = new WeakSet<EventTarget>();
 
@@ -138,7 +173,9 @@ function storage(): SoundStorage | undefined {
 
 function loadPreference(): void {
   if (preferenceLoaded) return;
-  isMuted = readMuted(storage());
+  const saved = storage();
+  ({ muted: isMuted, volume } = readSoundPreference(saved));
+  musicSource = readSource(saved);
   preferenceLoaded = true;
 }
 
@@ -151,7 +188,7 @@ function ensureGraph(): AudioGraph {
   const music = audio.createGain();
   const effects = audio.createGain();
   const ambience = audio.createGain();
-  master.gain.value = isMuted ? 0 : 0.8;
+  master.gain.value = audibleGain();
   music.gain.value = 0.45;
   effects.gain.value = 0.8;
   ambience.gain.value = 0.5;
@@ -160,6 +197,7 @@ function ensureGraph(): AudioGraph {
   music.connect(master);
   effects.connect(master);
   ambience.connect(master);
+  const player = new MusicPlayer(audio, music, effects);
   const analyser = audio.createAnalyser();
   analyser.fftSize = 2048;
   master.connect(compressor).connect(audio.destination);
@@ -169,10 +207,12 @@ function ensureGraph(): AudioGraph {
     music,
     effects,
     ambience,
-    player: new MusicPlayer(audio, music, effects),
+    player,
+    pieces: new PiecePlayer(audio, player.input),
     ambiencePlayer: new AmbiencePlayer(audio, ambience),
     beds: new BedPlayer(audio, ambience),
     crackle: new Crackle(audio, ambience),
+    hiss: new Crackle(audio, ambience, hissBuffers, 0.5),
     nature: new NaturePlayer(audio, ambience),
     analyser,
   };
@@ -196,13 +236,28 @@ function installVisibility(): void {
   });
 }
 
+/**
+ * The music is asked for (and its file fetched) once the first gesture made the graph, even while the context is
+ * still waking. A muted game plays no piece, so it fetches none.
+ */
+function syncMusic(): void {
+  const source: MusicSource = filesAllowed ? musicSource : 'synth';
+  const song = isMuted ? null : requestedSong;
+  if (!graph || (appliedSong === song && appliedSource === source)) return;
+  appliedSong = song;
+  appliedSource = source;
+  try {
+    graph.pieces.play(song ? STATE_OF[song] : null, source, requestedFade);
+  } catch (error) {
+    // the music is never worth a frame: a browser that refuses it plays on without it (G27)
+    console.warn('the music could not start', error);
+  }
+}
+
 function syncRequests(): void {
+  syncMusic();
   if (!context || context.state !== 'running') return;
   const audio = ensureGraph();
-  if (appliedSong !== requestedSong) {
-    audio.player.play(requestedSong ? songs[requestedSong] : null, requestedFade);
-    appliedSong = requestedSong;
-  }
   if (appliedAmbience !== requestedAmbience) {
     audio.ambiencePlayer.play(requestedAmbience);
     appliedAmbience = requestedAmbience;
@@ -210,12 +265,14 @@ function syncRequests(): void {
   for (const id of BED_IDS) audio.beds.set(id, bedRequests[id].level, bedRequests[id].pan);
   audio.beds.setWeather(rainRequest, windRequest, shelterRequest);
   audio.crackle.set(crackleRequest.level, crackleRequest.pan);
+  audio.hiss.set(hissRequest.level, hissRequest.pan);
 }
 
 function unlock(): void {
   loadPreference();
   ensureGraph();
   wasUnlocked = true;
+  syncMusic();
   const page = typeof document === 'undefined' ? undefined : document;
   if (page?.hidden) {
     if (context?.state === 'running') void context.suspend();
@@ -234,7 +291,26 @@ function installUnlock(target?: EventTarget): void {
   if (!actual || unlockTargets.has(actual)) return;
   unlockTargets.add(actual);
   actual.addEventListener('pointerdown', unlock, { once: true });
+  // A touch can grant activation on release.
+  actual.addEventListener('pointerup', unlock, { once: true });
   actual.addEventListener('keydown', unlock, { once: true });
+}
+
+function playBegan(): void {
+  if (filesAllowed) return;
+  filesAllowed = true;
+  // the synth that played behind the title gives way to the player's own instruments, over a full crossfade
+  requestedFade = 2_000;
+  syncRequests();
+}
+
+function setSource(source: MusicSource): void {
+  loadPreference();
+  musicSource = source;
+  writeSource(storage(), source);
+  // the same piece from the other instruments, crossfaded over the longest a change of music takes
+  requestedFade = 2_000;
+  syncRequests();
 }
 
 function music(id: SongId | null, fadeMs = 1_000): void {
@@ -348,6 +424,12 @@ function crackle(level: number, pan = 0): void {
   if (graph && context?.state === 'running') graph.crackle.set(crackleRequest.level, pan);
 }
 
+function hiss(level: number, pan = 0): void {
+  loadPreference();
+  hissRequest = { level: Math.max(0, Math.min(1, level)), pan };
+  if (graph && context?.state === 'running') graph.hiss.set(hissRequest.level, pan);
+}
+
 function level(): number {
   if (!context || context.state !== 'running' || !graph) return 0;
   const samples = new Float32Array(graph.analyser.fftSize);
@@ -368,13 +450,29 @@ function setMuted(muted: boolean): void {
   loadPreference();
   isMuted = muted;
   if (muted) lightning.silence();
-  writeMuted(storage(), muted);
+  writeSoundPreference(storage(), { muted, volume });
+  syncMusic();
+  if (muted) graph?.nature.reset();
+  updateMasterGain();
+}
+
+function setVolume(value: number): void {
+  loadPreference();
+  volume = soundVolume(value);
+  writeSoundPreference(storage(), { muted: isMuted, volume });
+  updateMasterGain();
+}
+
+function audibleGain(): number {
+  return isMuted ? 0 : MASTER_GAIN * volume;
+}
+
+function updateMasterGain(): void {
   if (!context || !graph) return;
-  if (muted) graph.nature.reset();
   const now = context.currentTime;
   graph.master.gain.cancelScheduledValues(now);
   graph.master.gain.setValueAtTime(graph.master.gain.value, now);
-  graph.master.gain.linearRampToValueAtTime(muted ? 0 : 0.8, now + 0.05);
+  graph.master.gain.linearRampToValueAtTime(audibleGain(), now + 0.05);
 }
 
 function state(): SoundState {
@@ -382,7 +480,11 @@ function state(): SoundState {
   return {
     unlocked: context?.state === 'running',
     muted: isMuted,
+    volume,
     song: requestedSong,
+    source: musicSource,
+    playing: graph?.pieces.now() ?? null,
+    fetched: graph ? [...graph.pieces.fetched] : [],
     ambience: requestedAmbience,
     sfxCount: playedCount,
     lastSfx: lastPlayed,
@@ -391,10 +493,11 @@ function state(): SoundState {
     counts: { ...played },
     beds: { fire: bedRequests.fire.level, stream: bedRequests.stream.level, dread: bedRequests.dread.level, prowl: bedRequests.prowl.level, rain: rainRequest, wind: windRequest },
     crackle: crackleRequest.level,
+    hiss: hissRequest.level,
   };
 }
 
-async function measure(id: SongId, seconds: number): Promise<{ rms: number; peak: number }> {
+async function measure(id: keyof typeof songs, seconds: number): Promise<{ rms: number; peak: number }> {
   if (!Number.isFinite(seconds) || seconds <= 0) throw new Error('seconds must be positive');
   const browser = globalThis as unknown as {
     OfflineAudioContext?: new (channels: number, length: number, sampleRate: number) => OfflineAudioContext;
@@ -428,6 +531,12 @@ export const sound: SoundApi = {
   unlock,
   installUnlock,
   music,
+  playBegan,
+  get source() {
+    loadPreference();
+    return musicSource;
+  },
+  setSource,
   jingle,
   sfx,
   prepareSignCreaks,
@@ -438,12 +547,18 @@ export const sound: SoundApi = {
   weather,
   storm,
   crackle,
+  hiss,
   level,
   get muted() {
     loadPreference();
     return isMuted;
   },
   setMuted,
+  get volume() {
+    loadPreference();
+    return volume;
+  },
+  setVolume,
   state,
   measure,
 };

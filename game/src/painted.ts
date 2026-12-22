@@ -23,6 +23,7 @@ import { untorched } from './held-torch';
 import { OFFVIEW_CULL_LEVER, drawn } from './hold-levers';
 import { installPaintedOffview, paintedPieceBounds } from './painted-offview';
 import { boxReaches, pointBox } from './see-box';
+import { HiddenBody } from './see-hidden';
 import { bucketCamera } from './filter-bucket';
 import { PREVIEW_QUERY, baseOf, presenceOf, zoomOf } from './painted-presence';
 import { type GroundCircleLook, circleDepth, circleKey, circleOf, insideCircle } from './ground-circle';
@@ -32,6 +33,7 @@ import { PaintedBark, barkSetOf } from './painted-bark';
 import { whereItShows } from './fog-skip';
 import { FOG_FLAT_LEVER, FootRows, ROWS_LEVER, WATER_STALE_LEVER, flatFog, groundLit } from './hold-rows';
 import type { CasterCover } from './pool-casters';
+import { dryTiles, openWater } from './painted-wild';
 import { PaintedBlades, readBlades, type BladesLoad } from './painted-blades';
 import { PaintedThreads } from './painted-threads';
 import { ShadeCopies, bladeShade, maskRows } from './painted-blades-core';
@@ -45,6 +47,7 @@ import { chimneyAir, FIREFLY_DARKNESS, pieceColumn, type AirSource } from './air
 import { ambientOf } from './ambient';
 import { RICH } from './config';
 import { feetBelow, takesHour } from './kitart';
+import { familyOf } from './nodedrawing';
 import { castScaled } from './painted-scale';
 import { silhouettePoints } from './painted-silhouette';
 import type { Bundle, MapDef } from '@game/kernel';
@@ -67,8 +70,8 @@ import { FootShade, Kept } from './painted-foot-shade';
 import { dawnOf, litAt, lightRowsOf, shadeTint, shearOf, worldOf } from './painted-table';
 export { litAt, lightRowsOf };
 import { GLASS, HOUSE_NIGHT, houseHash, nightAt, paintedFogDepth, paintedLamps, poolAt, type Lamp } from './light';
-import { edgeTintsFromHour, nightEdge } from './painted-sun-edge';
-import { fadeBase, isStone, rootBand } from './tree-seat-core';
+import { edgeTint } from './painted-sun-edge';
+import { fadeBase, isStone, rootBand, seatsOnStone } from './tree-seat-core';
 import haloData from './painted-halo.json';
 import { FALLOFF, sunAt, sunTableOf, type Sun } from './cast';
 import { DAY_LIGHT, dayLit, daySun, dayWeight, wallOffset } from './day-light';
@@ -86,6 +89,9 @@ import { type WaterReach, reachOf, unitRects } from './water-rects';
 import { inflateBlob } from './baked';
 import { BROWSER_EARLY, EarlyImages } from './early-fetch';
 import { PaintedStream, STREAM, layerKey, type StreamLayerMeta, type StreamUnitMeta, type WindSheets } from './painted-stream';
+import { CLUMP_BLEED, clumpCountOf, clumpLeanNow, clumpMasks, cutClumps, isLeafy, type ClumpBush } from './painted-clumps';
+import { type PartClump, clumpSpans, easePush, enterable, partTarget } from './painted-bush-part';
+import { BushMesh, type MeshLike, MESH_SHEET_MAX, blankRelief, layoutMesh, meshGeometry, paintMesh } from './painted-clump-mesh';
 import { GROUND_COVER, castPad, flatNormals, inReach, leanBoxOf, leanCopy, leanOf, fogUp, pieceLean, risesOutOfFog, windLayout, type LeanBox } from './painted-wind';
 
 export { GROUND_COVER, leanOf };
@@ -286,6 +292,8 @@ interface WorldShape extends Phaser.Scene {
   readonly airShaft?: Phaser.Geom.Line;
   /** what the air rises from in the world: fires, the camp fire and quest targets (world.ts) */
   airSources(): AirSource[];
+  /** the one layer the moments play through (world.ts); absent on a scene without it */
+  effects?: Pick<import('./effect-layer').EffectLayer, 'thrower'>;
   /** where leaves and butterflies are born: the grove's and the meadow's tiles in view (world.ts) */
   airZones(): AirNow['zones'];
   /** the rain's strength now, 0 on a dry day, in a room or with motion off, and the mark a drop leaves at a world point (world.ts) */
@@ -340,6 +348,9 @@ const CONTACT = { rx: 6, ry: 1, alpha: 0.75, tint: 0x1b1a2e, dy: 1.5, adapt: 1, 
 const CONTACT_RING = FIGURE_ART_H;
 /** An object drawn in front of the figure counts as covering it when this many of her silhouette's sample points (SEE_SAMPLE) lie on its opaque pixels (see-through) */
 const SEE_THROUGH = { cover: 2 } as const;
+/** A bush parts for her while her feet are within this many world px of its foot row, and she is about this many world px wide (half of it, each side). */
+const PART_BAND = 5;
+const PART_FIG_HALF = 2;
 /**
  * See-through follows the figure (figure presence, S1-S4, M1): an object in front of the figure is thinned only inside a capsule that is the
  * figure's own size (`figW` x `figH` art px) grown by `grow` art px (3 first; 1 is the widest that keeps M1 under 20,000: 22.7k, 21.0k, 19.3k at old wood 6-10) on every side, taking `fade` of the object there, then falling off on a
@@ -823,6 +834,11 @@ interface Leaner {
   spr: Phaser.GameObjects.Sprite;
   lean: number;
   shown: number;
+  /** a leafy bush drawn in clumps (painted-clumps.ts): how many, and the mesh that draws them (painted-clump-mesh.ts) while the see-through does not need the sprite */
+  clump?: { n: number };
+  mesh?: BushMesh;
+  /** a bush she can walk into: its clumps' middles and half widths (world px) and the push each has now (painted-bush-part.ts) */
+  part?: { clumps: PartClump[]; push: number[] };
   /** where it stands in world px: the wind is worked out only for a piece near the view (stepWind) */
   box: LeanBox;
   /** ground cover only: 0 where the foot stands on a wall or in water, how much of the sun is on it (1 to 1 - SHADE_SWAY), and its bend from the walker now (frames, signed) */
@@ -954,7 +970,7 @@ export class PaintedMount {
   private sprites: Phaser.GameObjects.Sprite[] = [];
   private leaners: Leaner[] = [];
   /** what the wind step did (a counter for the rigs, `__painted.windWork`): frames stepped, leaners listed, those near the view, those whose frame was asked of the gust */
-  readonly windWork = { frames: 0, listed: 0, near: 0 };
+  readonly windWork = { frames: 0, listed: 0, near: 0, clumps: 0 };
   /** Main camera's latest render counts, for the rigs. */
   readonly offviewWork = { full: 0, walked: 0, submitted: 0, rebuilt: 0 };
   private covers: Leaner[] = [];
@@ -1178,6 +1194,10 @@ export class PaintedMount {
   private stillState: 'off' | 'loading' | 'on' | 'none' = 'off';
   /** what the still water's shader can write, read once from the baked field when it loads (water-rects.ts): the units' quads are cut to it. Undefined while the field is not read, or under `hold=fullwater`: a unit then gets its whole rectangle as before */
   private waterReach?: WaterReach;
+  /** the swimmers' dry tiles and the field they were read from (dryTiles) */
+  private dryFor?: { of: WaterReach | undefined; tiles: number[] };
+  /** where each fishing tile's fish are drawn, by the field they were read from (fishAt) */
+  private fishFor?: { of: WaterReach; at: Map<string, { x: number; y: number } | undefined> };
   /** per unit (`ux,uy`): its shadow copy for the water (canvas texture) and whether its tone is in */
   private waterUnits = new Map<string, { unit: StreamUnitMeta; shade: Phaser.Textures.CanvasTexture; tone: 'loading' | 'in' }>();
   private waterShadeAt = -1;
@@ -1195,6 +1215,11 @@ export class PaintedMount {
   private fogNoiseJob?: { gen: Generator<void, void, void>; done: () => void };
   /** a streamed land's units whose wind is baked (stepUnitWind), by `ux,uy` */
   private windDone = new Set<string>();
+  /** the leans of the bush being stepped (kept so the step makes none a frame) */
+  private clumpLeans: number[] = [];
+  private partAt: number | undefined;
+  /** the bushes drawn as meshes, by their sprite: where the sprite's own setters (tint, alpha, visibility, depth) and the see-through reach the mesh */
+  private meshes = new Map<Phaser.GameObjects.Sprite, BushMesh>();
   /** the unit whose wind is being baked (UNIT_LOG) */
   private windKey = '';
   /** the wall shade's offset (scene px) and tint at the hour laid last (applyLight) */
@@ -1459,6 +1484,8 @@ export class PaintedMount {
   private figK = 0;
   /** her silhouette sampled every SEE_SAMPLE art px (the idle sheet's first frame facing down): [across from the frame's middle, up from the sole], art px as drawn */
   private figPts: [number, number][] = [];
+  /** whether what stands before her hides her: the see-through window opens only then (see-hidden.ts) */
+  private readonly hidden = new HiddenBody();
   /** the scene object each sprite of `sprites` was cut from, by index */
   private spriteObj: PaintedObject[] = [];
   private edge: Phaser.GameObjects.Sprite[] = [];
@@ -1592,6 +1619,8 @@ export class PaintedMount {
     const rowsHeld = this.hold.has(ROWS_LEVER);
     const cull = installPaintedOffview(w, () => rowsHeld || this.hold.has(OFFVIEW_CULL_LEVER), this.offviewWork);
     this.air = undefined;   // its images were the last scene's
+    // what a moment throws (a step, a blow, a catch) is this land's own air; held, the air throws nothing
+    if (w.effects) w.effects.thrower = (texture, style, x, y, ground, n) => !this.hold.has('air') && this.airOf().throwBits(texture, style, x, y, ground, n);
     this.chimneyRising = undefined;
     // an emitter the scene adds later (a burst's) is idle from the moment it is added: it would otherwise draw one frame before hideAir
     // (the scene's event fires after the object's own, which put it on the update list, so the removal takes)
@@ -1622,6 +1651,7 @@ export class PaintedMount {
       this.stepSeeThrough(this.lastDelta);
       this.stepLow();
       this.stepFront();
+      this.hidden.settle(this.figPts);   // the pieces and the front windows have both marked what they cover
       this.stepStrips();
       this.stepFooting();
       this.blades?.step(time, delta);
@@ -2009,7 +2039,10 @@ export class PaintedMount {
       const name = `${o.i}:0`;
       if (!tex.has(name)) tex.add(name, 0, at[1], at[2], o.w, o.h);
       const spr = this.sprites[i];
-      if (spr) spr.setTexture(key, name).setVisible(true);
+      if (spr) {
+        spr.setTexture(key, name).setVisible(true);
+        this.meshes.get(spr)?.setVisible(true);
+      }
     });
     this.lipUnit(unit);
     this.alphaQueue.push(unit);
@@ -2264,7 +2297,11 @@ export class PaintedMount {
   /** The painted fire ring shows while no fire stands on it. Alpha, not visibility: the streaming shows and hides pieces, and the cast shadow and the grass leave out what is not seen. */
   hearthBuilt(built: boolean): void {
     if (!this.baseMode) return;
-    this.sprites.forEach((spr, k) => spr.setAlpha(hearthAlpha(this.rests, this.pictureIds, this.spriteObj[k]!.i, built)));
+    this.sprites.forEach((spr, k) => {
+      const a = hearthAlpha(this.rests, this.pictureIds, this.spriteObj[k]!.i, built);
+      spr.setAlpha(a);
+      this.meshes.get(spr)?.setAlpha(a);
+    });
   }
 
   /**
@@ -2983,7 +3020,7 @@ export class PaintedMount {
         const o = this.spriteObj[k]!;
         if (isMassPiece(o, this.scene) || o.h >= half || this.stand?.has(o.i)) return;
         const depth = (o.y0 + o.h + 1) / ART + y - 0.01;   // a hair under her at the same row: the figure's rim copies sit half a pixel under her and a tie would put the bush over them
-        spr.setDepth(depth);
+        this.setPieceDepth(spr, depth);
         this.lowList.push({ spr, o, depth, under: false });
         this.lowPieces++;
       });
@@ -3006,7 +3043,7 @@ export class PaintedMount {
       if (!sunk && !l.under) continue;
       l.under = sunk;
       const d = beside ? under : front ? stack : l.depth;
-      if (l.spr.depth !== d) l.spr.setDepth(d);
+      if (l.spr.depth !== d) this.setPieceDepth(l.spr, d);
     }
   }
 
@@ -3078,13 +3115,17 @@ export class PaintedMount {
       const [ox, oy] = this.origin;
       this.figScale(this.world.player);   // reads her silhouette points (figPts) the first time
       let n = 0;
-      for (const [dx, dy] of this.figPts) {
+      for (let k = 0; k < this.figPts.length; k++) {
+        const [dx, dy] = this.figPts[k]!;
         const X = Math.floor((sx - ox) * ART + dx * flip);
         const Y = Math.floor((foot - oy) * ART - dy);
         if (X < o.x0 || Y < o.y0 || X >= o.x0 + o.w || Y >= o.y0 + o.h || X < 0 || Y < 0 || X >= fl.w || Y >= fl.h) continue;
-        if (fl.data[Y * fl.w + X]! > row && this.alphaAt(o, Y - o.y0, X - o.x0) > 0) n++;
+        if (fl.data[Y * fl.w + X]! > row && this.alphaAt(o, Y - o.y0, X - o.x0) > 0) {
+          n++;
+          this.hidden.mark(k);
+        }
       }
-      if (n >= SEE_THROUGH.cover) want = 1;
+      if (n >= SEE_THROUGH.cover && this.hidden.now) want = 1;
     }
     const step = this.lastDelta * SEE_LOCAL.perMs;
     const now = this.seeFront.get(o.i) ?? 0;
@@ -3263,6 +3304,28 @@ export class PaintedMount {
       if (this.shadeImgs.has(`painted:wall-shade@${u.ux},${u.uy}`)) this.shadeQueue.push({ unit: u, on: true });
     }
     return true;
+  }
+
+  /**
+   * The water tiles of the map a swimmer never enters (painted-wild.ts dryTiles), the same list until the field is read: until then, and on a land whose field is not read, every tile, so a
+   * swimmer keeps to its place. `width` and `height` are the map's.
+   */
+  dryTiles(width: number, height: number): readonly number[] {
+    if (!this.dryFor || this.dryFor.of !== this.waterReach) this.dryFor = { of: this.waterReach, tiles: dryTiles(this.waterReach, this.scene.cell, this.x0, this.y0, width, height) };
+    return this.dryFor.tiles;
+  }
+
+  /** Where the fish and the float of a fishing spot on map tile (x, y) are drawn, world px: the nearest drawn water with room for them (painted-wild.ts openWater); undefined while the water is unread or none is near. */
+  fishAt(x: number, y: number): { x: number; y: number } | undefined {
+    if (!this.waterReach) return undefined;
+    if (this.fishFor?.of !== this.waterReach) this.fishFor = { of: this.waterReach, at: new Map() };
+    const key = `${x},${y}`;
+    if (!this.fishFor.at.has(key)) {
+      const cell = this.scene.cell;
+      const p = openWater(this.waterReach, (x - this.x0 + 0.5) * cell, (y - this.y0 + 0.5) * cell);
+      this.fishFor.at.set(key, p && { x: (p[0] / cell + this.x0) * T, y: (p[1] / cell + this.y0) * T });
+    }
+    return this.fishFor.at.get(key);
   }
 
   /** The baked field's alpha read once, as the reach of the shader (water-rects.ts); undefined where the read fails, which leaves every unit its whole rectangle. */
@@ -3457,6 +3520,99 @@ export class PaintedMount {
       }
       this.leaners.push(l);
     }
+    if (!this.hold.has('noclumps')) yield* this.bakeUnitClumps(u, ui, ck, nk);
+  }
+
+  /**
+   * A unit's leafy bushes as meshes (track #1310): each wide enough bush is cut from its own painted pixels into 2 or 3 leaf clumps, the clumps of all of them are laid as strips in one sheet
+   * a unit, and each bush gets a mesh whose rows lean by its clumps' own lean (painted-clump-mesh.ts). The sprite stays as it is, on the wind sheet at its drawn frame, for everything that
+   * reads it; it is kept off the camera while the mesh shows. Nothing is made under the canvas renderer (Mesh2D has no canvas draw): there the bush leans as one sprite, as with `hold=noclumps`.
+   */
+  private *bakeUnitClumps(u: StreamUnitMeta, ui: number, ck: string, nk: string): Generator<void, void, void> {
+    if (!(this.world.renderer as { gl?: unknown }).gl) return;
+    const wk = `${u.ux},${u.uy}`;
+    const tiles = this.tiles!;
+    const textures = this.world.textures;
+    const want = this.leaners.filter((l) => !l.cover && l.o.kind === 'bush' && !l.mesh && tiles.pieces[this.scene.objects.indexOf(l.o)]?.[0] === ui && clumpCountOf(l.o.w) > 1);
+    if (!want.length || !textures.exists(ck) || !textures.exists(nk)) return;
+    const read = (key: string, sx: number, sy: number, w: number, h: number): Uint8ClampedArray => {
+      const c = document.createElement('canvas');
+      c.width = w;
+      c.height = h;
+      const ctx = c.getContext('2d', { willReadFrequently: true });
+      if (!ctx) throw new Error('no 2d context');
+      ctx.drawImage(textures.get(key).getSourceImage() as CanvasImageSource, sx, sy, w, h, 0, 0, w, h);
+      return ctx.getImageData(0, 0, w, h).data;
+    };
+    const bushes: ClumpBush[] = [];
+    const owner: Leaner[] = [];
+    for (const l of want) {
+      yield;
+      if (!this.windDone.has(wk) || !textures.exists(ck) || !textures.exists(nk)) return;
+      const at = tiles.pieces[this.scene.objects.indexOf(l.o)]!;
+      const colour = read(ck, at[1]!, at[2]!, l.o.w, l.o.h);
+      if (!isLeafy(colour, l.o.w, l.o.h)) continue;
+      const cut = cutClumps(colour, l.o.w, l.o.h, clumpCountOf(l.o.w));
+      if (cut.n < 2) continue;
+      bushes.push({ i: l.o.i, w: l.o.w, h: l.o.h, colour, normal: read(nk, at[1]!, at[2]!, l.o.w, l.o.h), masks: clumpMasks(cut, l.o.w, l.o.h, CLUMP_BLEED) });
+      owner.push(l);
+    }
+    if (!bushes.length) return;
+    const WIDE = 2048;
+    const { at, high } = layoutMesh(bushes, WIDE);
+    if (high > MESH_SHEET_MAX) return;
+    const outC = new Uint8ClampedArray(WIDE * high * 4);
+    const outN = blankRelief(WIDE, high);
+    for (const [b, bush] of bushes.entries()) {
+      paintMesh(bush, at[b]!, outC, outN, WIDE);
+      if (b % 6 === 5) yield;
+    }
+    yield;
+    if (!this.windDone.has(wk)) return;
+    const canvasOf = (data: Uint8ClampedArray): HTMLCanvasElement => {
+      const c = document.createElement('canvas');
+      c.width = WIDE;
+      c.height = high;
+      c.getContext('2d')?.putImageData(new ImageData(data as Uint8ClampedArray<ArrayBuffer>, WIDE, high), 0, 0);
+      return c;
+    };
+    const key = `painted:clumpmesh@${wk}`;
+    if (textures.exists(key)) textures.remove(key);
+    const tex = textures.addCanvas(key, canvasOf(outC));
+    if (!tex) return;
+    // a unit dropped from here on has already had its sheet looked for (dropUnitWind), so the one just added is removed here
+    yield;
+    if (!this.windDone.has(wk)) {
+      textures.remove(key);
+      return;
+    }
+    tex.setDataSource(canvasOf(outN));
+    const w = this.world;
+    const cam = w.cameras.main;
+    for (const [b, bush] of bushes.entries()) {
+      const l = owner[b]!;
+      const g = meshGeometry(bush, at[b]!, WIDE, high);
+      const mesh = new Phaser.GameObjects.Mesh2D(w, l.spr.x, l.spr.y, key, g.vertices, [], false);
+      mesh.indicesOrdered = g.indices;
+      mesh.useOrderedIndices = true;
+      mesh.setScale(1 / ART).setLighting(true);
+      w.add.existing(mesh);
+      // the mesh takes the sprite's place in the display list, so a depth tie against a piece beside it breaks as it did
+      w.children.moveTo(mesh, w.children.getIndex(l.spr));
+      // Phaser 4.2.1's Mesh2D has `tint` at runtime (Mesh2D.js:225) but not in its .d.ts
+      const m = new BushMesh(mesh as unknown as MeshLike, l.spr, cam.id, g, bush.w, bush.h);
+      m.setDepth(l.spr.depth);
+      m.setAlpha(l.spr.alpha);
+      m.setTint(l.spr.tintTopLeft);
+      m.setReach(inReach(l.box, cam.worldView));
+      l.mesh = m;
+      l.clump = { n: bush.masks.length };
+      if (enterable(bush.w, bush.h, false) && !this.hold.has('nopart')) l.part = { clumps: clumpSpans(bush.masks, bush.w, bush.h, l.spr.x, ART), push: bush.masks.map(() => 0) };
+      this.meshes.set(l.spr, m);
+      // the sprite is the drawn bush (its shadow reads the rest frame): for the see-through it is drawn at the lean the wind step finds
+      l.spr.setFrame(`${l.o.i}:0`);
+      l.shown = 0;
+    }
   }
 
   /** the frames of a wind sheet, from its places: each piece at each lean, and the rest frame its shadow is read from */
@@ -3604,11 +3760,16 @@ export class PaintedMount {
     for (const l of this.leaners) if (gone(l)) {
       const c = cast?.of(l.spr);
       if (c) c.mode = 'drawn';
+      if (l.mesh) {
+        l.mesh.destroy();
+        this.meshes.delete(l.spr);
+        l.mesh = undefined;
+      }
     }
     this.leaners = this.leaners.filter((l) => !gone(l));
     this.covers = this.covers.filter((l) => !gone(l));
     const textures = this.world.textures;
-    for (const key of [`painted:wind@${k}`, `painted:wind-low@${k}`]) if (textures.exists(key)) textures.remove(key);
+    for (const key of [`painted:wind@${k}`, `painted:wind-low@${k}`, `painted:clumpmesh@${k}`]) if (textures.exists(key)) textures.remove(key);
   }
 
   /** For a rig: the camera stops following and centres on (x, y) in scene px; the stream brings in what it shows. */
@@ -4063,22 +4224,29 @@ export class PaintedMount {
     return !this.hold.has('nocover') && isMassPiece(o, this.scene);
   }
 
+  /**
+   * After the world's bodies are made: the land's pieces go to the cast layer, when there is one, and the figure and the kit's pieces go into the lights pipeline, ALWAYS.
+   * The cast layer is made only on a tier with detail (world.ts buildCasters, RICH.detail); until 21.12 a land without it (Low, `?rich=none`) returned before the lights,
+   * so the figure, the town's people and the kit's props stood outside them: their drawn colours by day, and at night not darkened by the night's light as the ground is,
+   * then lifted by the pool as if they were (the elder at 22:00 x2.3 the ground before any lamp; the owner's eye on Maru by the lamp, 20.12).
+   */
   afterCasters(): void {
     const cast = this.world.cast;
-    if (!cast) return;
-    cast.flat = this.hold.has('flatcast');
-    const leaning = new Set<Phaser.GameObjects.GameObject>(this.leaners.map((l) => l.spr));
-    // a piece that fills the picture is the painting's whole wood: it has no foot of its own to throw a shadow from, and a wood shades its floor by its cover (lightCover)
-    this.sprites.forEach((spr, k) => {
-      if (this.massOf(this.spriteObj[k]!)) return;
-      // a fallen log lies along the ground and a half-buried stone is sunk in it (the land's rests): their shadows hug them (L15, L16)
-      const made = cast.add(spr, 'standing', leaning.has(spr) ? 'rest' : 'drawn', false, restOf(this.rests, this.pictureIds, this.spriteObj[k]!.i));
-      const less = pieceLean(this.spriteObj[k]!) === 0 ? this.castlessOf(this.spriteObj[k]!.i).castless : undefined;
-      if (less) made.castless = less;
-    });
-    this.woods?.sprites.forEach((spr) => cast.add(spr, 'standing', 'drawn'));
-    if (this.animal) cast.add(this.animal, 'standing', 'moving');
-    cast.weaken = (wx, wy) => this.coverShadeOf((wx - this.x0 * T) * ART, (wy - this.y0 * T) * ART);
+    if (cast) {
+      cast.flat = this.hold.has('flatcast');
+      const leaning = new Set<Phaser.GameObjects.GameObject>(this.leaners.map((l) => l.spr));
+      // a piece that fills the picture is the painting's whole wood: it has no foot of its own to throw a shadow from, and a wood shades its floor by its cover (lightCover)
+      this.sprites.forEach((spr, k) => {
+        if (this.massOf(this.spriteObj[k]!)) return;
+        // a fallen log lies along the ground and a half-buried stone is sunk in it (the land's rests): their shadows hug them (L15, L16)
+        const made = cast.add(spr, 'standing', leaning.has(spr) ? 'rest' : 'drawn', false, restOf(this.rests, this.pictureIds, this.spriteObj[k]!.i));
+        const less = pieceLean(this.spriteObj[k]!) === 0 ? this.castlessOf(this.spriteObj[k]!.i).castless : undefined;
+        if (less) made.castless = less;
+      });
+      this.woods?.sprites.forEach((spr) => cast.add(spr, 'standing', 'drawn'));
+      if (this.animal) cast.add(this.animal, 'standing', 'moving');
+      cast.weaken = (wx, wy) => this.coverShadeOf((wx - this.x0 * T) * ART, (wy - this.y0 * T) * ART);
+    }
     this.world.player.setLighting(true);
     if (this.baseMode) this.lightKit();
     this.applyLight(true);
@@ -4099,9 +4267,10 @@ export class PaintedMount {
       if (o === this.world.player || !takesHour(o.texture.key)) continue;
       o.setLighting(true);
       this.bark?.dress(o);
-      if (o.texture.key.endsWith('props/tree_oak')) this.woods?.shadeKit(o);
+      const family = familyOf(this.bundle, o.texture.key);
+      if (family.endsWith('props/tree_oak')) this.woods?.shadeKit(o);
       else if (/props\/standing_stone$/.test(o.texture.key.replace(/^(?:stone:|bark\d+:)+/, ''))) this.woods?.shadeStone(o);
-      if (/props\/(tree_oak|dead_tree)$/.test(o.texture.key)) this.kitTrees.push(o);
+      if (seatsOnStone(family)) this.kitTrees.push(o);
     }
     this.stepSeats(true);
   }
@@ -4110,7 +4279,7 @@ export class PaintedMount {
   private stepSeats(now = false): void {
     if (!now && this.world.time.now - this.seatsAt < 500) return;
     this.seatsAt = this.world.time.now;
-    for (const o of this.kitTrees) if (o.active && /props\/(tree_oak|dead_tree)$/.test(o.texture.key)) this.seatOnStone(o);
+    for (const o of this.kitTrees) if (o.active && seatsOnStone(familyOf(this.bundle, o.texture.key))) this.seatOnStone(o);
   }
 
   /**
@@ -4118,7 +4287,7 @@ export class PaintedMount {
    * root flare. The faded drawing is a copy under a key of its own, as the bark's recolour is; no px is drawn. This gives the key, and where the shade may fall, or undefined off the stone.
    */
   private stoneSkin(key: string, x: number, y: number): { key: string; from: number; open: number[] } | undefined {
-    if (this.hold.has('noseat') || !(key.endsWith('props/tree_oak') || key.endsWith('props/dead_tree'))) return undefined;
+    if (this.hold.has('noseat') || !seatsOnStone(familyOf(this.bundle, key))) return undefined;
     if (!this.onStone(x, y)) return undefined;
     const plain = key.replace(/^stone:/, '');
     const nk = `stone:${plain}`;
@@ -4605,7 +4774,12 @@ export class PaintedMount {
         if (c > 0) v = v * (1 - c) + Math.min(v, Math.max(0, 1 - l.al * this.sunWeather * this.coverDepthOf(l))) * c;
       }
       const spr = this.sprites[i];
-      if (spr) spr.setTint(packRgb(shadeTint(l, v)));
+      if (spr) {
+        const rgb = packRgb(shadeTint(l, v));
+        spr.setTint(rgb);
+        // a bush drawn as a mesh takes the same tint, whenever the sprite's is set (the hour, a caster that moved)
+        this.meshes.get(spr)?.setTint(rgb);
+      }
     });
   }
 
@@ -4831,6 +5005,10 @@ export class PaintedMount {
     this.stepAnimal(delta);
     // the air's 16 px particles are squares at this camera, so they stay off here; what the air shows is drawn smooth (painted-air.ts)
     this.hideAir();
+  }
+
+  /** Read the fire sources after the world has answered the frame's weather. */
+  stepAirAndRain(time: number): void {
     this.stepAir(time);
     this.stepRain(time);
   }
@@ -4853,13 +5031,17 @@ export class PaintedMount {
   private readonly airFrames = new WeakMap<Phaser.Textures.Frame, Uint8Array>();
   private readonly airWalls = new WeakMap<Phaser.Textures.Frame, Map<number, Uint8Array>>();
 
+  /** this land's air, made at its first frame or at the first thing a moment throws */
+  private airOf(): PaintedAir {
+    return (this.air ??= new PaintedAir(this.world, (x, y, ground) => this.standsOver(x, y, ground)));
+  }
+
   private stepAir(time: number): void {
     // held, it is off and not only still: a still taken then is the land's without it (the stills tool sets the hold in the page)
     if (this.hold.has('air')) return this.air?.hide();
     const w = this.world;
-    this.air ??= new PaintedAir(w, (x, y, ground) => this.standsOver(x, y, ground));
     this.chimneyRising ??= RICH.motion ? this.chimneys().map((c) => chimneyAir(c.x, c.y, c.ground, ambientOf(RICH).chimney)) : [];
-    this.air.step({
+    this.airOf().step({
       time,
       view: w.cameras.main.worldView,
       night: w.darkness >= FIREFLY_DARKNESS,
@@ -5026,8 +5208,14 @@ export class PaintedMount {
   }
 
   private stepWind(time: number): void {
-    if (this.hold.has('wind')) return;
+    if (this.hold.has('wind')) {
+      // a held wind stands every bush at rest; a mesh is drawn wherever it is (the reach is not worked out)
+      for (const m of this.meshes.values()) m.setReach(true);
+      return;
+    }
     const t = time / 1000;
+    const dt = this.partAt === undefined ? 0 : Math.min(100, time - this.partAt);
+    this.partAt = time;
     const view = this.world.cameras.main.worldView;
     const work = this.windWork;
     work.frames++;
@@ -5037,13 +5225,56 @@ export class PaintedMount {
       if (l.cover) continue;
       work.listed++;
       // nothing is worked out for a piece out of view: it is set again the frame it comes within the margin of it
-      if (!inReach(l.box, view)) continue;
+      if (!inReach(l.box, view)) {
+        l.mesh?.setReach(false);
+        if (l.part) l.part.push.fill(0);
+        continue;
+      }
       work.near++;
+      if (l.mesh) {
+        l.mesh.setReach(true);
+        // the see-through mask is a filter of the sprite: while it lasts the sprite is drawn, and leans as one piece below
+        if (!l.mesh.see) {
+          work.clumps++;
+          this.stepClumps(l, t, dt);
+          continue;
+        }
+        // the sprite is drawn at the plain lean: a push left over would come back stale when the mesh does
+        if (l.part) l.part.push.fill(0);
+      }
       const k = leanNow(l.o, l.lean, t, this.wind);
       if (k === l.shown) continue;
       l.shown = k;
       l.spr.setFrame(`${l.o.i}:${k}`);
     }
+  }
+
+  /**
+   * A bush she walks into parts (painted-bush-part.ts): while her feet stand in the bush's foot band each clump eases away from her along the across axis, and back when she leaves.
+   * The push (world px) is added to the clump's lean in art px; at rest it is 0, so the picture is the wind's alone. Held off by `nopart`.
+   */
+  private stepPart(l: Leaner, ks: number[], dt: number): void {
+    const part = l.part!;
+    const p = this.world.player;
+    const spr = l.spr;
+    const inBand = p.visible && Math.abs(p.y - spr.y) <= PART_BAND;
+    for (let j = 0; j < part.push.length; j++) {
+      const target = inBand ? partTarget(part.clumps[j]!, p.x, PART_FIG_HALF) : 0;
+      const now = part.push[j]!;
+      if (target === 0 && now === 0) continue;
+      const next = easePush(now, target, dt);
+      part.push[j] = next;
+      ks[j] = ks[j]! + next * ART;
+    }
+  }
+
+  /** a bush in clumps: each clump's lean now (the one gust with a lag of its own), set on the mesh's rows */
+  private stepClumps(l: Leaner, t: number, dt: number): void {
+    const ks = this.clumpLeans;
+    ks.length = l.clump!.n;
+    for (let j = 0; j < ks.length; j++) ks[j] = clumpLeanNow(l.o.i, j, l.o.fx, l.o.fy, t, this.wind);
+    if (l.part) this.stepPart(l, ks, dt);
+    l.mesh!.lean(ks);
   }
 
   /**
@@ -5149,9 +5380,8 @@ export class PaintedMount {
   }
 
   /**
-   * The figure's edge: one art pixel all round, in the ground's own colour pushed away in lightness, so the figure stands off the ground on any land
-   * (dark ground gets a lifted rim, light ground a dark line). The ground under the feet is read from the painting's own ground plate. The edge is the
-   * figure's frame drawn eight times, flat, behind it; it never touches the sprite's pixels and it is never lit by the engine.
+   * The figure's edge: one art pixel all round, a dark line in the ground's own colour (painted-sun-edge.ts), so the figure stands off the ground on any land.
+   * The ground under the feet is read from the painting's own ground plate. The edge is the figure's frame drawn eight times, flat, behind it; it never touches the sprite's pixels and it is never lit by the engine.
    */
   private stepEdge(): void {
     this.stepFolkEdge();
@@ -5178,20 +5408,20 @@ export class PaintedMount {
     this.layEdge(p, this.edge, this.edgeNow(this.edgeRgb));
   }
 
-  /** The eight tints of an edge over this ground now: the hour's by day, the dark outline in the night's light after dark. */
-  private edgeNow(ground: [number, number, number]): number[] {
-    return nightEdge(edgeTintsFromHour(this.lit, ground, null), ground, this.groundLight(), nightAt(Math.floor(this.minuteNow())));
+  /** The tint of an edge over this ground now: the dark line, in the night's light after dark. */
+  private edgeNow(ground: [number, number, number]): number {
+    return edgeTint(ground, this.groundLight(), nightAt(Math.floor(this.minuteNow())));
   }
 
-  /** The eight copies of `p` one art pixel out, each in its tint (the figure's edge, and the town people's). */
-  private layEdge(p: Phaser.GameObjects.Image | Phaser.GameObjects.Sprite, copies: readonly (Phaser.GameObjects.Image | Phaser.GameObjects.Sprite)[], tints: readonly number[]): void {
+  /** The eight copies of `p` one art pixel out, in one tint (the figure's edge, and the town people's). */
+  private layEdge(p: Phaser.GameObjects.Image | Phaser.GameObjects.Sprite, copies: readonly (Phaser.GameObjects.Image | Phaser.GameObjects.Sprite)[], tint: number): void {
     const d = 0.25;
     const offs: [number, number][] = [[-d, 0], [d, 0], [0, -d], [0, d], [-d, -d], [d, -d], [-d, d], [d, d]];
     copies.forEach((e, i) => {
       const [ox, oy] = offs[i]!;
       if (e.texture.key !== p.texture.key || e.frame.name !== p.frame.name) e.setTexture(p.texture.key, p.frame.name);
       e.setOrigin(p.originX, p.originY).setScale(p.scaleX, p.scaleY).setFlipX(p.flipX).setPosition(p.x + ox, p.y + oy);
-      e.setDepth(p.depth - 0.5).setVisible(p.visible).setTint(tints[i]!);
+      e.setDepth(p.depth - 0.5).setVisible(p.visible).setTint(tint);
     });
   }
 
@@ -5588,7 +5818,7 @@ export class PaintedMount {
   /**
    * See-through: an object drawn in front of the figure (deeper than it) whose own opaque pixels cover at least `SEE_THROUGH.cover` of the
    * points sampled on the figure's drawn silhouette is thinned round the figure's middle only (SEE_LOCAL: a soft round mask on the sprite), and comes back whole when
-   * the figure leaves. One way for every object; read from the objects' own sheet, so a crown's empty corner never thins it.
+   * the figure leaves. It opens only while what stands before her hides her (see-hidden.ts): a crown over her legs stays whole. One way for every object; read from the objects' own sheet, so a crown's empty corner never thins it.
    */
   /** The woods' trees show once the ground under their foot is in (a streamed land's unit comes in as the player nears it). */
   private stepWoods(): void {
@@ -5598,6 +5828,12 @@ export class PaintedMount {
       const u = stream.unitAt([sx, sy]);
       return !!u && stream.isLit(u);
     });
+  }
+
+  /** A piece's depth, and its mesh's (a bush sinks under her and comes back: the sprite and the mesh sort the same). */
+  private setPieceDepth(spr: Phaser.GameObjects.Sprite, d: number): void {
+    spr.setDepth(d);
+    this.meshes.get(spr)?.setDepth(d);
   }
 
   private stepSeeThrough(delta: number): void {
@@ -5637,14 +5873,18 @@ export class PaintedMount {
       const touches = boxReaches(box, left, top, ow, oh, ART);
       if (touches && s.visible && s.depth > p.depth) {
         let n = 0;
-        for (const [px, py] of pts) {
+        for (let q = 0; q < pts.length; q++) {
+          const [px, py] = pts[q]!;
           let lx = Math.floor((px - left) * ART);
           const ly = Math.floor((py - top) * ART);
           if (lx < 0 || ly < 0 || lx >= ow || ly >= oh) continue;
           if (s.flipX) lx = ow - 1 - lx;
-          if ((o ? this.alphaAt(o, ly, lx) : this.woods!.alphaAt(s, ly, lx)) > 0) n++;
+          if ((o ? this.alphaAt(o, ly, lx) : this.woods!.alphaAt(s, ly, lx)) > 0) {
+            n++;
+            this.hidden.mark(q);
+          }
         }
-        if (n >= SEE_THROUGH.cover) want = 1;
+        if (n >= SEE_THROUGH.cover && this.hidden.now) want = 1;
       }
       let m = this.seeMasks.get(s);
       if (!m) {
@@ -5680,7 +5920,7 @@ export class PaintedMount {
     const land = pts.map(([x, y]) => [(x - ox) * ART, (y - oy) * ART] as const);
     const dims = this.seeDims();
     for (const { o, spr, imgs } of stand.shown()) {
-      const want = spr.visible && p.visible && stand.covered(o.i, land, p.depth) >= SEE_THROUGH.cover ? 1 : 0;
+      const want = spr.visible && p.visible && stand.covered(o.i, land, p.depth, this.hidden) >= SEE_THROUGH.cover && this.hidden.now ? 1 : 0;
       const had = this.standSee.get(o.i) ?? 0;
       const k = want > had ? Math.min(want, had + step) : Math.max(want, had - step);
       if (had === 0 && k === 0) continue;
@@ -5769,6 +6009,7 @@ export class PaintedMount {
     this.seeCtlFit(ctrl, s);
     const m = { img, ctrl, k: 0, padX, padY, x: Number.NaN, y: Number.NaN, a: Number.NaN };
     this.seeMasks.set(s, m);
+    this.meshes.get(s as Phaser.GameObjects.Sprite)?.setSee(true);
     return m;
   }
 
@@ -5970,6 +6211,16 @@ export class PaintedMount {
     if (list) list.remove(m.ctrl as Parameters<typeof list.remove>[0]);
     m.img.destroy();
     this.seeMasks.delete(s);
+    const bm = this.meshes.get(s as Phaser.GameObjects.Sprite);
+    if (bm) {
+      bm.setSee(false);
+      // the hidden sprite goes back to the rest frame its shadow, the night's pool and the grass read (it was drawn on a lean frame while the mask lasted)
+      const l = this.leaners.find((q) => q.spr === s);
+      if (l && l.shown !== 0) {
+        l.shown = 0;
+        l.spr.setFrame(`${l.o.i}:0`);
+      }
+    }
     if (tex) this.seeTexPark(tex);
   }
 
@@ -6166,6 +6417,7 @@ export class PaintedMount {
     for (const l of this.leaners) {
       if (l.cover ? !this.hold.has('grass') : !this.hold.has('wind')) continue;
       l.shown = 0;
+      l.mesh?.lean(new Array<number>(l.clump!.n).fill(0));
       if (l.cover) l.cover.push = 0;
       l.spr.setFrame(`${l.o.i}:0`);
     }
@@ -6222,14 +6474,25 @@ export class PaintedMount {
     return { key: obj.texture.key, frame: String(obj.frame.name), flip: obj.flipX, sx: obj.scaleX, sy: obj.scaleY, moving: who === 'player' ? this.world.body.moving : this.roeBusy };
   }
 
+  /** For a rig: every bush in clumps, its foot in world px, how many clumps it has and whether the mesh is what shows. */
+  clumpList(): { i: number; x: number; y: number; w: number; h: number; n: number; drawn: boolean }[] {
+    return this.leaners.flatMap((l) => (l.clump ? [{ i: l.o.i, x: l.spr.x, y: l.spr.y, w: l.o.w, h: l.o.h, n: l.clump.n, drawn: l.mesh?.drawn ?? false }] : []));
+  }
+
   /** Shows or hides every piece. */
   objectsShown(on: boolean): void {
-    for (const s of this.sprites) s.setVisible(on);
+    for (const s of this.sprites) {
+      s.setVisible(on);
+      this.meshes.get(s)?.setVisible(on);
+    }
   }
 
   /** Shows one piece alone (by its place in the scene's list); -1 hides them all. */
   objectAlone(index: number): void {
-    this.sprites.forEach((s, i) => s.setVisible(i === index));
+    this.sprites.forEach((s, i) => {
+      s.setVisible(i === index);
+      this.meshes.get(s)?.setVisible(i === index);
+    });
   }
 
   /** Every piece: its index, its foot on the screen, its kind and whether it leans. */
@@ -6335,16 +6598,20 @@ export async function mountPainted(raw: Bundle, search: string): Promise<Painted
     if (!res.ok) throw new Error(`painted: ${base}/${name} answered ${res.status}`);
     return (await res.json()) as V;
   };
+  // a land with no such file answers 404; any other failure says what it costs, or the lamps would go out with no word
+  const sideFile = <V = unknown>(name: string, lost: string): Promise<V | undefined> =>
+    read<V>(name).catch((e: unknown) => {
+      if (!String(e).endsWith('answered 404')) console.warn(`painted: ${name} did not load, ${lost} (${String(e)})`);
+      return undefined;
+    });
   // the small side files at once: each is a round trip, 170 ms on a phone's 4G
-  const occ = q.has('noocc') ? Promise.resolve(undefined) : read<Occluders>('occluders.json').catch(() => undefined);
-  const footings = q.has('noocc') ? Promise.resolve(undefined) : read<Footings>('footings.json').catch(() => undefined);
-  const rests = read<unknown>('rests.json').catch(() => undefined);
+  const occ = q.has('noocc') ? Promise.resolve(undefined) : sideFile<Occluders>('occluders.json', 'nothing covers who stands behind a wall');
+  const footings = q.has('noocc') ? Promise.resolve(undefined) : sideFile<Footings>('footings.json', 'every figure is drawn whole');
+  const rests = sideFile('rests.json', 'every piece stands');
   const blocks = read<BlocksFile>('blocks.json').catch((e: unknown) => {
       if (!String(e).includes('404')) console.warn('painted blocks.json not read; fences will not stop her', e);
       return undefined;
     });
-  // a land with no such file answers 404; any other failure says what it costs, or the lamps would go out with no word
-  const sideFile = (name: string, lost: string): Promise<unknown> => read<unknown>(name).catch((e: unknown) => void (String(e).endsWith('answered 404') || console.warn(`painted: ${name} did not load, ${lost} (${String(e)})`)));
   const stand = sideFile('stand.json', 'houses cover by their one foot row');
   const walls = sideFile('walls.json', 'the walls are drawn a whole unit at a time');
   // the painted lamps and panes come from these three
