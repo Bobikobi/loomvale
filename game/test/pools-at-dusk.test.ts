@@ -142,7 +142,7 @@ test('the marker of a camp fire not built is no body of the night: its copy show
   const seen: boolean[] = [];
   const casts = vi.fn((s: { visible: boolean }, _night: boolean) => (seen.push(s.visible), false));
   const campLit = new Set<string>();
-  Object.assign(w, { campArt: new Map([[id, spr]]), campLit, flamesOver: new WeakMap(), flameCount: 0, coversOf: () => [], beginCovers() {}, endCovers() {}, fireCasts: casts, lampPosts: [], ensureOwnFire() {}, fireSide: [] });
+  Object.assign(w, { campArt: new Map([[id, spr]]), ringFires: new Map(), campLit, flamesOver: new WeakMap(), flameCount: 0, coversOf: () => [], beginCovers() {}, endCovers() {}, fireCasts: casts, lampPosts: [], ensureOwnFire() {}, fireSide: [] });
   Object.assign(app.painted!, { baseMode: 'table' });
   const frame = (minute: number): void => {
     at(minute);
@@ -164,6 +164,44 @@ test('the marker of a camp fire not built is no body of the night: its copy show
   expect([shown.has(spr), spr.visible]).toEqual([false, true]);
   expect(casts).toHaveBeenLastCalledWith(spr, true);
   expect(seen.at(-1), 'shown when the pool is asked to take it').toBe(true);
+});
+
+test('a camp fire in the painted ring is no body of the night: the mark, then the burning loop, stand over the pools as copies, and only in view', () => {
+  const [id] = Object.entries(bundle.camps).find(([, c]) => c.slot === 'fire' && c.upgrades === undefined)!;
+  const { w, at } = town();
+  const pic = (x = 219, y = 223) => ({
+    x, y, depth: 0, alpha: 0, visible: true, scaleX: 1, scaleY: 1, originX: 0.5, originY: 0.7, displayWidth: 10, displayHeight: 14, getBounds: () => ({}),
+    setVisible(v: boolean) { this.visible = v; return this; }, setDepth(d: number) { this.depth = d; return this; }, setPosition() { return this; }, setLighting() { return this; },
+    setOrigin() { return this; }, setCrop() { return this; }, setRotation() { return this; }, setFrame() { return this; }, setScale(s: number) { this.scaleX = this.scaleY = s; return this; },
+  });
+  const kit = pic();
+  const mark = { ...pic(), alpha: 0.3 };
+  const ring = { spr: mark, baseDepth: 223, phase: 0, fit: 1, flameBox: { setTo() {} } } as { spr: typeof mark; flameBox: object; pv?: ReturnType<typeof pic> };
+  const casts = vi.fn((_s: object, _night: boolean) => false);
+  const campLit = new Set<string>();
+  Object.assign(w, { campArt: new Map([[id, kit]]), ringFires: new Map([[id, ring]]), campLit, flamesOver: new WeakMap(), flameCount: 0, coversOf: () => [], beginCovers() {}, endCovers() {}, fireCasts: casts, lampPosts: [], ensureOwnFire() {}, fireSide: [], effects: { scale: 1, make: () => pic() } });
+  Object.assign(app.painted!, { baseMode: 'table' });
+  const frame = (minute: number): void => {
+    at(minute);
+    const scene = w as unknown as { refreshFires(s: unknown): void; flamesOverPool(): void };
+    scene.refreshFires({ state: { player: { camp: [...campLit] } } });
+    scene.flamesOverPool();
+  };
+  frame(1350);
+  expect([shown.has(mark), mark.visible, shown.has(kit)]).toEqual([true, false, false]);
+  expect(casts).toHaveBeenLastCalledWith(kit, false);
+  // built: the pools are never asked to take the kit's fire, whose stones nobody sees
+  mark.alpha = 0;
+  campLit.add(id);
+  frame(1350);
+  expect(casts).toHaveBeenLastCalledWith(kit, false);
+  expect([shown.has(mark), shown.has(ring.pv!), ring.pv!.depth]).toEqual([false, true, 223]);
+  frame(720);
+  expect([shown.has(ring.pv!), ring.pv!.visible]).toEqual([false, true]);
+  // out of view the copy goes too
+  mark.x = kit.x = 9000;
+  frame(1350);
+  expect(shown.has(ring.pv!)).toBe(false);
 });
 
 /** The painting's own pieces a lamp reaches, as the scene hands them to the pool: a front, a post (the split calls a lamp post, a log and a low wall `rock`), a crown and a bush. */

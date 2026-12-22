@@ -75,7 +75,7 @@ import { fadeBase, isStone, rootBand, seatsOnStone } from './tree-seat-core';
 import haloData from './painted-halo.json';
 import { FALLOFF, sunAt, sunTableOf, type Sun } from './cast';
 import { DAY_LIGHT, dayLit, daySun, dayWeight, wallOffset } from './day-light';
-import { type Rests, cutLip, hearthAlpha, hearthSpot, lostRests, parseRests, restOf, paintsProp, sunkPieces } from './painted-rests';
+import { type Rests, cutLip, hearthAlpha, hearthSpot, lostRests, parseRests, restOf, paintsProp, ringFireSpot, sunkPieces } from './painted-rests';
 import { clusterRects, standingReach, standingRegionSteps, type Rect, type RegionBuffers, type Standing } from './standing';
 import { type Stands, castlessBoxes, parseStands } from './painted-stand';
 import { PaintedStand } from './painted-stand-draw';
@@ -2309,6 +2309,12 @@ export class PaintedMount {
     return this.baseMode && foot ? [this.x0 * T + foot[0] / ART, this.y0 * T + foot[1] / ART] : undefined;
   }
 
+  /** Where the logs and the flame stand inside the painted ring, in world units, on a land that holds the ring whole; undefined on any other, where the kit's fire brings its own stones. */
+  ringFire(): [number, number] | undefined {
+    const at = this.baseMode ? ringFireSpot(this.rests, this.pictureIds, this.scene.objects) : undefined;
+    return at && [this.x0 * T + at[0] / ART, this.y0 * T + at[1] / ART];
+  }
+
   /** Whether the painting holds a map prop itself (the town lantern is its painted lamp): the game then draws no sprite and hangs no second light there. */
   paints(id: string | undefined): boolean {
     return this.baseMode && paintsProp(this.rests, id);
@@ -2334,7 +2340,7 @@ export class PaintedMount {
     return id !== undefined && this.cleared.has(id);
   }
 
-  /** The painted fire ring shows while no fire stands on it. */
+  /** The painted fire ring shows while no fire with stones of its own stands on it. */
   hearthBuilt(built: boolean): void {
     this.fireStands = built;
     this.showPieces();
