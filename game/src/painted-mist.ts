@@ -16,6 +16,9 @@ const HIGH_KEY = 'painted:mist-high';
 const NOISE_KEY = 'painted:mist-noise';
 /** how long it gathers over a land that has just opened, ms */
 const GATHER_MS = 1200;
+/** It begins to gather once the trees in her view have their heights (tiles within this many scene px of her), or a crown would stand under it whole and clear a tile at a time; and it waits no longer than this, ms. */
+const NEAR = 400;
+const WAIT_MS = 4000;
 
 /** What the mist needs from the land it lies on, read as it draws. */
 export interface MistLand {
@@ -26,6 +29,8 @@ export interface MistLand {
   time(): number;
   /** her tile's corner, scene px, y down */
   walker(): readonly [number, number];
+  /** whether pieces of the land's sheet are still on their way (piece) */
+  coming(): boolean;
   hold: ReadonlySet<string>;
 }
 
@@ -59,6 +64,8 @@ export class PaintedMist {
   private scratch?: HeightScratch;
   private store?: BandStorage;
   private bornAt = -1;
+  /** its first drawn frame, by the same clock */
+  private laidAt = -1;
   /** the kit's trees as they were last read, and each picture's alpha by its key */
   private readonly kits = new Map<Kit, { id: string; was: string }>();
   private readonly kitAlpha = new Map<string, { w: number; h: number; a: Uint8Array }>();
@@ -124,7 +131,12 @@ export class PaintedMist {
   /** How much of it has gathered: all of it where the fog's clock is held, so a measure's first frame is its last. */
   private gathered(): number {
     if (this.land.hold.has('fog')) return 1;
-    if (this.bornAt < 0) this.bornAt = this.world.time.now;
+    if (this.bornAt < 0) {
+      const now = this.world.time.now;
+      if (this.laidAt < 0) this.laidAt = now;
+      if (now - this.laidAt < WAIT_MS && (this.land.coming() || (this.making && this.far(this.making.k) < NEAR) || [...this.stale].some((k) => this.far(k) < NEAR))) return 0;
+      this.bornAt = now;
+    }
     const k = Math.min(1, (this.world.time.now - this.bornAt) / GATHER_MS);
     return k * k * (3 - 2 * k);
   }
@@ -239,13 +251,18 @@ export class PaintedMist {
     return true;
   }
 
+  /** How far the middle of a tile lies from her, scene px. */
+  private far(k: number): number {
+    const [wx, wy] = this.land.walker();
+    return Math.hypot(((k % this.cols) + 0.5) * TILE - wx, (Math.floor(k / this.cols) + 0.5) * TILE - wy);
+  }
+
   /** The stale tile nearest to her, begun; a piece that changes while it is made puts it back among the stale. */
   private next(): { k: number; steps: ReturnType<typeof heightSteps> } | undefined {
-    const [wx, wy] = this.land.walker();
     let k = -1;
     let near = Infinity;
     for (const s of this.stale) {
-      const d = Math.hypot(((s % this.cols) + 0.5) * TILE - wx, (Math.floor(s / this.cols) + 0.5) * TILE - wy);
+      const d = this.far(s);
       if (d < near) {
         near = d;
         k = s;

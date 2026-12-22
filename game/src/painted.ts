@@ -1680,7 +1680,7 @@ export class PaintedMount {
       this.woods.shadePlate(scene.objects, x, y);
     }
     if (mistOver(scene.id, this.hold)) {
-      this.mist = new PaintedMist(w, { width: scene.width, height: scene.height, time: () => this.fogTime, walker: () => [w.body.x - this.x0 * 64, w.body.y - this.y0 * 64], hold: this.hold }, scene.objects);
+      this.mist = new PaintedMist(w, { width: scene.width, height: scene.height, time: () => this.fogTime, walker: () => [w.body.x - this.x0 * 64, w.body.y - this.y0 * 64], coming: () => this.alphaQueue.length > 0 || !!this.alphaJob, hold: this.hold }, scene.objects);
       this.woods?.boxes().forEach((b, k) => this.mist!.tree(`woods:${k}`, b, b.a));
     }
     if (!this.hold.has('cloud')) this.cloudShade = new CloudShade(w, w.noCast, { x, y, w: scene.width / ART, h: scene.height / ART });
@@ -5026,7 +5026,7 @@ export class PaintedMount {
       this.mistKitAt = now;
       mist.kit(this.mistKit, ART, (wx, wy) => [(wx - this.x0 * T) * ART, (wy - this.y0 * T) * ART]);
     }
-    return mist.step(walking ? 2 : 8);
+    return mist.step(walking ? 2 : 3); // ms a frame; the speed guard's bar (22.12): under 4 on a machine four times slower, the first tiles too
   }
 
   /** a piece's alpha cut from the whole land's sheet */
