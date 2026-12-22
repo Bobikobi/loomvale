@@ -7566,23 +7566,23 @@ Two lines of the pull request's body, asked by `tools/src/pr-rules.ts`. `Ceiling
 **Retry when:** two weeks of notices show who leaves the lines out: then a failure, or drop them. Model: Claude Opus 5.6. Link: this pull request.
 ## 2026-12-22 ✅ clip:gate reads a figure's planted feet from the frames as a share of the step; the drift speed is dropped for a side view, and a video's shadow in the cells fails
 
-**Seen:** `foot-drift` (a planted foot's speed over the ground, bar 0.1 of the body's) read 1.02 for every jog taken at 60 frames a second. A picture stays up for two frames or more while the body moves on, so a stance cut inside one held picture reads the body's own speed.
+**Seen:** `foot-drift` (a planted foot's speed over the ground, bar 0.1 of the body's) read 1.02 for the jog of 16 pictures at 60 frames a second, and 0.51 for a foot solved to stay on its spot. A picture stays up for two frames or more while the body moves on, so a stance cut inside one held picture reads the body's own speed.
 **Tried:** the body of a real 60 frames a second take was made to outrun its feet by 0, 5, 10, 15, 20, 30 and 50%. The drift speed read 1.024 each time: it cannot tell a sliding foot from a held picture. The stride line of the meta read 0.017 to 0.027 over the same slides; it stays, but it proves little.
 **Chosen:** for a figure seen from the side, `step-slip` (`tools/src/clip-gate-steps.ts`, `--sheet` and `--steps`): how far a planted foot moves over the ground in one stance, over the step. Bar 0.1, the same number, for the median foot and for the worst. It prints the two causes apart: `held` (mend the spacing or the number of pictures) and `slid` (mend the feet). A log under 55 frames a second is refused, because it hides the hold; so is a log or a sheet that does not match the meta. A foot that rolls from heel to toe is not a slide. Four-legged bodies, birds, and front and back views keep their lines.
 **Also:** `sheet-shadow`: a flat dark band over 3 px wide (128 px cell) with air above it, in the lowest rows of a cell.
 
-| Side jog | foot-drift before | step-slip now, median / worst | shadow now |
-|---|---|---|---|
-| a foot solved to stay on its spot, two frames a picture (computed) | 1.02 at 60 fps | 0.066 / 0.080 pass | pass |
-| the same, its feet covering 1.3 times too much ground (computed) | 1.02 at 60 fps | 0.147 / 0.203 fail | pass |
-| 16 pictures, travel 7289 (real 60 fps take) | 0.263 fail | 0.088 / 0.136 fail | fail, 9 of 16 pictures |
-| the same mended, travel 7271 and shadow cleaned (computed) | not read | 0.073 / 0.079 pass | pass |
-| 22 pictures (computed) | not read | 0.109 / 0.138 fail | fail, 13 of 22 |
-| 11 pictures (computed) | not read | 0.128 / 0.142 fail | fail, 6 of 11 |
-| the jointed doll's run, travel 7361 (computed) | 0.387 fail | 0.072 / 0.123 fail | pass |
-| today's jog, 5 pictures (computed) | 1.024 fail | 0.317 / 0.709 fail | pass |
+| Side jog | foot-drift on its gate record | foot-drift at 60 fps | step-slip now, median / worst | shadow now |
+|---|---|---|---|---|
+| a foot solved to stay on its spot, two frames a picture (computed) | - | 0.514 fail | 0.066 / 0.080 pass | pass |
+| the same foot made to slide: the body covers 1.3 times what its feet do (computed) | - | 1.024 fail | 0.147 / 0.203 fail | pass |
+| 16 pictures, travel 7289 (real 60 fps take) | 0.263 fail | 1.024 fail | 0.088 / 0.136 fail | fail, 9 of 16 pictures |
+| the same mended, travel 7271 and shadow cleaned (computed) | not read | 1.024 fail | 0.073 / 0.079 pass | pass |
+| 22 pictures (computed) | not read | 1.024 fail | 0.109 / 0.138 fail | fail, 13 of 22 |
+| 11 pictures (computed) | not read | 1.024 fail | 0.128 / 0.142 fail | fail, 6 of 11 |
+| the jointed doll's run, travel 7361 (computed) | 0.387 fail | 0.514 fail | 0.072 / 0.123 fail | pass |
+| today's jog, 5 pictures (computed) | 1.024 fail | 1.066 fail | 0.317 / 0.709 fail | pass |
 
 "Computed": the game's picture rule at 60 frames a second over the body of a recorded take; the rule gives back 97 to 99% of the pictures of the recorded takes.
-**No candidate that failed before passes now.** The mended 16 pictures were never judged by the old line.
+**No candidate that had failed passes now.** The mended 16 pictures had no gate record; they pass the new line and would have failed the old one, as the solved foot does.
 **Limits:** on the real 16 pictures a made slide is caught by the median foot from about 25% of the ground speed forward and 10% backward (the heel and toe trade places as the foot rolls); on a foot that stands flat from 10%. Only movement along the path is read. A shadow lighter than luma 60 is not seen. Running references filmed from life slide about a third of a step while a picture is held, so they are no pass case for this line: the solved foot is. A clip whose meta says `body: none` skips every foot line.
 **Retry when:** screens faster than 60 Hz are judged (a 33 ms hold beats against 75 and 144 Hz), or a real take disagrees with a computed row. Model: Claude Opus 5.6. Link: this pull request.

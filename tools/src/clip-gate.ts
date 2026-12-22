@@ -405,7 +405,7 @@ export function checkMeta(meta: ClipMeta | undefined, body = meta?.body, viewFla
   else if (noFoot !== undefined) unread('foot-drift', 'not applicable', noFoot);
   else if (unmeasured !== undefined && !('planted_drift_art_px_per_s' in meta)) unread('foot-drift', 'not measured', unmeasured);
   else if (quadruped && holdsFor(drifts)) quadrupedFoot('foot-drift', drifts, `at most ${SLIP_MAX} of the ground speed, any direction`, 'the ruling of 2026-12-08 (DECISIONS), quadruped chains: the ruling of 2026-12-15');
-  // a figure seen from the side is read from its frames: this speed is 1.0 for any stance cut inside a held picture, planted or not (DECISIONS 2026-12-22)
+  // a figure seen from the side is read from its frames: the drift speed reads up to 1.0 for a stance cut inside a held picture, planted or not (DECISIONS 2026-12-22)
   else if (!readsSteps(meta, body, view)) addFoot('foot-drift', drifts.length > 0 && drifts.every(([, d]) => d !== undefined && d <= SLIP_MAX + 1e-9),
     drifts.length > 0 && drifts.every(([, d]) => d !== undefined) ? Object.fromEntries(drifts.map(([f, d]) => [f, Number(d!.toFixed(3))])) : undefined,
     `at most ${SLIP_MAX} of the ground speed, any direction, every foot`, 'the ruling of 2026-12-08 (DECISIONS), and its drift any way the same day');
