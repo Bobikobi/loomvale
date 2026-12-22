@@ -7405,3 +7405,8 @@ The desk in Maru's room is a searchable with `place: { home: "<npc id>" }` inste
 
 The map on the wall of Maru's room opens to a line. The line is data on `npc.home.note` (the same meaning as a map prop's `note`, schema `Text`), so no code names the map and a later picture can reuse the field. The build refuses a note past 80 characters (one box, G14); the schema keeps the shared 240, so the 80 lives in the build only. Split from the pictures' pull request because `schema/src/index.ts` is a shared file (AGENTS.md: its own small pull request first, the manager's ruling). Nothing reads the field yet; the room that shows it lands with the map.
 **Retry when:** a home needs several lines (one per piece): then a list keyed by piece, not more fields. Model: claude-sonnet-5-5. Link: this pull request.
+
+## 2026-12-22 ✅ A review skill that lacks an input says NOT ASSESSED, and CI warns on it; a one-page form for human playtests; a root REVIEW.md
+
+The quest-designer, the story-keeper and the player eye had no word for "I could not judge": a review with a missing file ended as a pass or an unsure. Each now lists its inputs as FOUND or ABSENT and answers `NOT ASSESSED: <what is missing>`. `tools/src/pr-rules.ts` lets the line through with a warning, since a failure would push a session to write a pass it did not earn; a line with no reason is refused on the quest and story lines. `docs/team/HUMAN_PLAYTEST.md` records what a first-time player understood. `REVIEW.md` holds only rules this repo already states and a diff can show.
+**Retry when:** a merged pull request's body still says NOT ASSESSED (found by hand, no check looks): then the line fails the check. Model: claude-opus-5-6. Link: this pull request.
