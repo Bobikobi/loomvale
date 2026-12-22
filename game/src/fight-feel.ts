@@ -93,7 +93,7 @@ export const STRIKES: Readonly<Record<string, { contact: number; path: readonly 
   'chars/elf_strike_back': { contact: 21, path: [[33, 62], [24, 52], [20, 46]] },
   'chars/human_strike_left': { contact: 6, path: [[50, 76], [47, 73], [43, 71]] },
   'chars/human_strike_front': { contact: 6, path: [[54, 80], [51, 77], [47, 77]] },
-  'chars/human_strike_back': { contact: 6, path: [[75, 70], [73, 63], [73, 62]] },
+  'chars/human_strike_back': { contact: 6, path: [[42, 78], [40, 74], [38, 71]] },
   'chars/skeleton_strike_left': { contact: 23, path: [[40, 66], [26, 58], [20, 55]] },
   'chars/skeleton_strike_front': { contact: 24, path: [[37, 58], [29, 51], [25, 50]] },
   'chars/skeleton_strike_back': { contact: 24, path: [[47, 55], [28, 45], [21, 42]] },
