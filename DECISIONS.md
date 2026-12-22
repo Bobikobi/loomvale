@@ -7546,12 +7546,6 @@ The cottage room draws a writing desk and a wall map only where the character's 
 
 `home.bed` (optional boolean, left out: no bed) says a house has a bed the player may sleep in (the cellar Maru gives, DECISIONS 2026-12-21). Split from the sleep action's pull request because `schema/src/index.ts` is a shared file (AGENTS.md: its own small pull request first, the manager's ruling, as for `home.note`). Nothing reads the field yet and no content sets it; the kernel's `sleep` action and its tests land in the next pull request.
 **Retry when:** a home needs more than one bed or a bed that is not a cellar: then a list or a piece keyed by room, not more flags. Model: claude-sonnet-5-5. Link: this pull request.
-## 2026-12-22 ✅ A drawer holds the game's camera when it paints over our own render at 30 degrees: 7 of 7 draws (SDXL 4 of 4, Codex 3 of 3)
-
-- **What was tried:** the "retry when" of 2026-12-07: a plain 3D shape rendered at 30 degrees is the picture the drawer paints over, with no words about a view (`"solid": true` in `kit:gen`).
-- **Result:** the ruler reads 29.5 to 31.7, fit 0.96 or more, on a pit (5 draws) and a fire ring (2). Words alone never landed on 30 in 37. The valley's pit went from 67 to 29.5. Codex paints the richer picture; SDXL needs the shape tinted in the sprite's ramps.
-- **Why:** proven for flat round things, a hypothesis for what stands: Codex lost our render's angle on the wolf (2026-11-22).
-- **Retry when:** a standing object needs its angle: model it the same way, over a flat disc the ruler can read. Model: claude-opus-5-6. Link: docs/art/ANGLE_RULER.md, this pull request.
 
 ## 2026-12-22 ✅ The night's pools are made at dusk, not by the lantern: a lamp, a window and a fire light the painted ground in every night (track #1204)
 
