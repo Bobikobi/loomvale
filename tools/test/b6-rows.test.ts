@@ -112,9 +112,11 @@ describe('the page\'s clocks', () => {
     };
     const run = (timer?: GpuTimer): { gpu: number[]; total: number[] } => {
       let clock = 0;
+      class Target { draw(): void { /* queued */ } render(): void { work += 0.125; } }
+      const target = new Target();
       const renderer = { gl, preRender: () => { work += 0.5; }, render: (ms: number) => { work += ms; clock += 1; }, postRender: () => { work += 0.25; } };
-      // a step: an update that costs the timer 5, then the drawing: 2 drawn before the render calls (the water's cells), two cameras of 3 and 1
-      const G = { renderer, loop: { callback: () => { work += 5; clock += 2; renderer.preRender(); work += 2; renderer.render(3); renderer.render(1); renderer.postRender(); } } };
+      // a step: an update that costs the timer 5 and draws one off-screen target (0.125), then the drawing: another target and 2 more before the render calls (the water's cells), two cameras of 3 and 1
+      const G = { renderer, textures: { list: { map: target } }, loop: { callback: () => { work += 5; target.render(); clock += 2; renderer.preRender(); target.render(); work += 2; renderer.render(3); renderer.render(1); renderer.postRender(); } } };
       const ctx: Record<string, unknown> = { performance: { now: () => clock }, __game: { world: { children: { list: [] } }, game: G } };
       ctx.window = ctx;
       vm.createContext(ctx);
@@ -125,9 +127,9 @@ describe('the page\'s clocks', () => {
       return vm.runInContext(B6_READ, ctx) as { gpu: number[]; total: number[] };
     };
     expect([...run('render').gpu]).toEqual([4, 4]);
-    expect([...run('draw').gpu]).toEqual([6.75, 6.75]);
-    expect([...run('step').gpu]).toEqual([11.75, 11.75]);
-    expect([...run().gpu]).toEqual([11.75, 11.75]);
+    expect([...run('draw').gpu]).toEqual([7, 7]);
+    expect([...run('step').gpu]).toEqual([12, 12]);
+    expect([...run().gpu]).toEqual([12, 12]);
     for (const t of ['render', 'draw'] as const) expect([...run(t).total]).toEqual([...run().total]);
   });
 

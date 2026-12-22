@@ -56,9 +56,10 @@ export type GpuTimer = 'step' | 'draw' | 'render';
 /**
  * The timer the environment asks for with `FEEL_GPU`; any other word is refused, so a slip never measures the wrong thing quietly.
  * `step` (the default, the bars rest on it): the whole game step. It also counts main-thread time once the update has uploaded something.
- * `draw`: the engine's drawing half, from its pre-render to its post-render: all that is drawn, and none of the update.
- * `render`: the engine's render calls alone, as the night of 21.12 timed them (camp standing 17.6 ms around the step and 12.1 around the render). It MISSES what is drawn just before them: the still
- * water works its cells out into its targets when the camera has moved (waterstill-layers.ts, the scene's pre-render or the camera's follow), so a verdict on the water needs `draw`.
+ * `draw`: the engine's drawing half, from its pre-render to its post-render, and with it every off-screen target the update draws (the light layer's, the night pool's map: a dynamic texture's
+ * `render`). Left out: the rest of the update, so also the canvas uploads made there.
+ * `render`: the engine's render calls alone, as the night of 21.12 timed them (camp standing 17.6 ms around the step and 12.1 around the render). It MISSES what is drawn before them: the
+ * still water's cells (waterstill-layers.ts, at the scene's pre-render or the camera's follow) and the update's off-screen targets, so a verdict on the water, the light or the pools needs `draw`.
  */
 export function gpuTimerOf(env: Readonly<Record<string, string | undefined>>): GpuTimer {
   const v = env.FEEL_GPU || 'step';
@@ -108,16 +109,23 @@ export const B6_CLOCKS = (rows: readonly Row[] = B6_ROWS, timer: GpuTimer = 'ste
     }
   };
   // FEEL_GPU=draw or render: the timer sits on the renderer's own calls and the step opens none (timer queries do not nest); a call outside the game's step is not a frame's and is not timed
-  const start = () => { if (calls && !open) try { open = gBegin(); } catch (e) { open = null; } };
-  const finish = () => { const q = open; open = null; if (q) try { gEnd(q); if (calls) calls.push(q); } catch (e) { /* a timer that throws is no timer */ } };
+  // `by` names who opened it: a target drawn inside the drawing half lies in that half's query and must not close it
+  const start = (by) => { if (calls && !open) try { const q = gBegin(); open = q && { q, by }; } catch (e) { open = null; } };
+  const finish = (by) => { if (!open || (by && open.by !== by)) return; const { q } = open; open = null; try { gEnd(q); if (calls) calls.push(q); } catch (e) { /* a timer that throws is no timer */ } };
+  const around = (o, first, last) => {
+    const from = o[first];
+    o[first] = function (...a) { start(first); return from.apply(this, a); };
+    const to = o[last];
+    o[last] = function (...a) { try { return to.apply(this, a); } finally { finish(first); } };
+  };
   if (timer !== 'step') {
     const R = G.renderer;
     const [first, last] = timer === 'draw' ? ['preRender', 'postRender'] : ['render', 'render'];
-    if (R && typeof R[first] === 'function' && typeof R[last] === 'function') {
-      const from = R[first];
-      R[first] = function (...a) { start(); return from.apply(this, a); };
-      const to = R[last];
-      R[last] = function (...a) { try { return to.apply(this, a); } finally { finish(); } };
+    // a dynamic texture's own render, on the prototype every one shares, found on one that is there
+    const target = timer === 'draw' && Object.values((G.textures && G.textures.list) || {}).find((t) => t && typeof t.render === 'function' && typeof t.draw === 'function');
+    if (R && typeof R[first] === 'function' && typeof R[last] === 'function' && (timer === 'render' || target)) {
+      around(R, first, last);
+      if (target) around(Object.getPrototypeOf(target), 'render', 'render');
     } else S.missing.push('GPU ' + timer + ' timer');
   }
   const closing = (step) => function (...a) {

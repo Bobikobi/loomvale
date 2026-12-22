@@ -246,14 +246,14 @@ export function readSums(dir: string): Sum[] {
 
 export function reportLines(dir: string): string[] {
   const rows = readSums(dir);
+  const timers = [...new Set(rows.map((r) => r.gpu_timer ?? 'step'))];
+  if (timers.length > 1) return [`the runs in ${dir} timed the GPU in different places (FEEL_GPU ${timers.join(', ')}): nothing is compared, give each its own folder`];
   const lines = tableOf(rows);
   for (const scene of ['camp-night', 'meadow-wind', 'town-noon']) {
     const l = layersOf(rows, scene);
     if (l && l.rows.length) lines.push('', ...layerLines(l));
   }
-  const timers = [...new Set(rows.map((r) => r.gpu_timer ?? 'step'))];
-  if (timers.length > 1) lines.push('', `GPU ms: these runs timed the GPU in different places (FEEL_GPU ${timers.join(', ')}): do not compare them.`);
-  else if (timers[0] && timers[0] !== 'step') lines.push('', `GPU ms: the timer at FEEL_GPU=${timers[0]}, not around the whole step.`);
+  if (timers[0] && timers[0] !== 'step') lines.push('', `GPU ms: the timer at FEEL_GPU=${timers[0]}, not around the whole step.`);
   lines.push('', `loads at the end of each run (the run's own browser is in them): ${rows.map((r) => r.load.toFixed(1)).join(' ')}`);
   return lines;
 }
@@ -295,6 +295,12 @@ export async function main(argv: readonly string[]): Promise<number> {
   try { timer = gpuTimerOf(process.env); } catch (err) { console.error(`bad use: ${(err as Error).message}`); return 2; }
   const out = resolve(a.out);
   mkdirSync(out, { recursive: true });
+  // the report subtracts the folder's runs from one another, so every run in it has the one timer, whatever plan it came from
+  for (const f of readdirSync(out).filter((x) => x.endsWith('.json'))) {
+    const had = (JSON.parse(readFileSync(join(out, f), 'utf8')) as { sum?: Sum }).sum;
+    const stale = had && staleRun({ gpu_timer: had.gpu_timer }, '', timer);
+    if (stale) { console.error(`bad use: ${f} ${stale}: use a new --out`); return 2; }
+  }
   const jobs = jobsOf(a.plan, a.runs, a.scenes, a.variants);
   console.log(`plan ${a.plan}: ${jobs.length} runs into ${out}`);
   const clock = GPU_CLOCK.find((f) => existsSync(f));
@@ -314,7 +320,7 @@ export async function main(argv: readonly string[]): Promise<number> {
     delete process.env.E2E_UNCAPPED;
     if (j.variant.uncapped) process.env.E2E_UNCAPPED = '1';
     try {
-      const log = await recordFeel({ dist: a.dist, scene: j.scene, label: tag, loadWaitMs: 10 * 60_000, b6: true, ...(j.variant.query ? { query: j.variant.query } : {}), ...(j.variant.scale ? { scale: j.variant.scale } : {}), ...(j.variant.settings ? { settings: j.variant.settings } : {}) });
+      const log = await recordFeel({ dist: a.dist, scene: j.scene, label: tag, loadWaitMs: 10 * 60_000, b6: true, gpuTimer: timer, ...(j.variant.query ? { query: j.variant.query } : {}), ...(j.variant.scale ? { scale: j.variant.scale } : {}), ...(j.variant.settings ? { settings: j.variant.settings } : {}) });
       const mhz = samples.filter((s) => s.t > Date.now() - 22_000 && s.mhz > 0).map((s) => s.mhz); // gt_cur_freq_mhz is the requested clock (gt_act_freq_mhz falls to 0 while the chip sleeps between frames and is not read); a 0 is no reading
       const sum = sumOf(j, log, mhz);
       const off = clockFault(sum, a.clock);
