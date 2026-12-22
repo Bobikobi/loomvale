@@ -38,7 +38,7 @@ import { CORE_KIT, richProblem, staleLeft } from './kit/rich';
 import { HELD_WAIVERS, heldProblems, heldRows } from './kit/held';
 import { scaleProblems } from './kit/scale';
 import { checkColors } from './colors';
-import { strayArt, strayIssue } from './art/stray';
+import { ownStrays, strayIssue } from './art/stray';
 import { tagIssues } from './art/tags-check';
 import { angleOutsideIssues } from './angles/outside';
 import { ruleValueIssues } from './decisions/rule-values';
@@ -169,7 +169,7 @@ export function runRepoCheck(opts: { root?: string; repo?: string; env?: Readonl
   issues.push(...checkRatchets(readHead, atBase ? (file) => atBase.get(file) ?? null : null));
   const capBase = base.ref ? gitReader(base.ref, [DECISIONS_FILE], repo) : null;
   issues.push(...checkDecisionsCap(readHead(DECISIONS_FILE), capBase ? (capBase.get(DECISIONS_FILE) ?? null) : null));
-  issues.push(...strayIssue(strayArt(repo)));
+  issues.push(...strayIssue(ownStrays(repo)));
   issues.push(...tagIssues(repo));
   issues.push(...angleOutsideIssues(result.assembled, base.ref, repo));
   issues.push(...ruleValueIssues(repo));
