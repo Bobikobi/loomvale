@@ -217,7 +217,7 @@ interface Chunk {
   hits: Map<string, number[]>;
   /** the threads that stand in front of a sprite they overlap: their index and window */
   wins: [number, number, number][];
-  /** the same threads, by index: none of them cuts the walker at the feet (`edge`) */
+  /** those of them in front of more than a wall's strip, by index: none of them cuts the walker at the feet (`edge`) */
   before: ReadonlySet<number>;
   front: Placed[];
   /** the lying things round it (their ids), by thing which of its threads stand over it, and all of those: not drawn */
@@ -722,7 +722,10 @@ export class PaintedThreads {
     chunk.near = ids;
     const hits = new Map<string, number[]>();
     const wins = new Map<number, Window & { buried?: boolean }>();
+    // a wall's strip is there only while somebody stands behind that wall, and comes and goes as they walk: it says nothing of what lies behind the walker's feet
+    const solid = new Set<number>();
     for (const s of near) {
+      const strip = s.id.includes('painted:walls@');
       const list = chunk.hits.get(s.id) ?? this.overlaps(chunk, s);
       hits.set(s.id, list);
       for (const k of list) {
@@ -731,12 +734,13 @@ export class PaintedThreads {
         if (!win) wins.set(k, (win = { lb: -Infinity, ub: Infinity }));
         const row = s.foot?.get(t.x);
         const before = row === undefined ? s.depth < this.y + (t.y + 1) / this.art + s.slack : t.y >= row;
+        if (before && !strip) solid.add(k);
         meet(win, s.depth, before, () => s.hits(t.x, t.y, t.x + 1, t.y + 1));
       }
     }
     chunk.hits = hits;
     chunk.wins = [...wins].filter(([, w]) => w.lb > -Infinity && !w.buried).sort((a, b) => a[0] - b[0]).map(([k, w]) => [k, w.lb, w.ub]);
-    const before = new Set(chunk.wins.map(([k]) => k));
+    const before = new Set(chunk.wins.flatMap(([k]) => (solid.has(k) ? [k] : [])));
     if (before.size !== chunk.before.size || [...before].some((k) => !chunk.before.has(k))) {
       chunk.before = before;
       this.edges.clear();

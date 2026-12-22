@@ -74,6 +74,17 @@ describe('the grass that cuts a body at its feet', () => {
     expect(m.grass.edge(FEET, 8)).toEqual(open);
   });
 
+  it('keeps the cut steady while the strips of a wall come and go with who stands behind it', () => {
+    const m = meadow(TALL.map(([x, y, h]) => thread(x, y, h)));
+    m.stand();
+    const open = m.grass.edge(FEET);
+    m.stand(wall('painted:walls@1,0:1198,477', 1198, 477, 81, 53, 518));
+    expect(m.chunk.wins).toHaveLength(3);
+    expect(m.grass.edge(FEET)).toBe(open); // not even worked out again
+    m.stand(wall('painted:walls@1,0:1198,477', 1198, 477, 81, 53, 518), wall('177', 1198, 477, 81, 53, 518));
+    expect(m.cutOnLeg()).toBe(0);
+  });
+
   it('finds the edge again when a piece comes or goes, and keeps it when nothing in front changed', () => {
     const m = meadow(TALL.map(([x, y, h]) => thread(x, y, h)));
     m.stand();
