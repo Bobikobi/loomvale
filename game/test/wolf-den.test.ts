@@ -1,12 +1,12 @@
 /** The bank wolf's den: a solid mound beside its round, on a tile that was one of six covers; the crawl past it stays hidden all night. */
 import { beforeAll, describe, expect, test } from 'vitest';
 
-import { type Bundle, coverAt, type Hazard, hazardsOf, nightEnds, nightFalls, sees } from '@game/kernel';
+import { type Bundle, coverAt, type Hazard, hazardsOf, nightEnds, nightFalls, sees, type Tile } from '@game/kernel';
 import { kitRest } from '../src/cast';
 import { loadBundle } from '../../tools/test/helpers/world';
 
 const DEN = 'core/base-kit:props/wolf_den';
-const CRAWL = [[9, 27], [10, 27], [11, 27]] as const;
+const CRAWL: readonly Tile[] = [[9, 27], [10, 27], [11, 27]];
 
 describe('the bank wolf\'s den', () => {
   let b: Bundle;

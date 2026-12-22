@@ -7010,16 +7010,6 @@
       "sheet": "content/kit/core/props/grass_tall.png"
     },
     {
-      "id": "props/grass_tall@11,26",
-      "kind": "prop",
-      "where": "11,26",
-      "state": "rich",
-      "frames": null,
-      "note": "core/base-kit:props/grass_tall",
-      "source": "content/core/map.json",
-      "sheet": "content/kit/core/props/grass_tall.png"
-    },
-    {
       "id": "props/grass_tall@11,27",
       "kind": "prop",
       "where": "11,27",
@@ -7078,6 +7068,16 @@
       "note": "core/base-kit:props/rubble",
       "source": "content/core/map.json",
       "sheet": "content/kit/core/props/rubble.png"
+    },
+    {
+      "id": "props/wolf_den@11,26",
+      "kind": "prop",
+      "where": "11,26",
+      "state": "rich",
+      "frames": null,
+      "note": "core/base-kit:props/wolf_den",
+      "source": "content/core/map.json",
+      "sheet": "content/kit/core/props/wolf_den.png"
     },
     {
       "id": "core/a-coin-for-maru",

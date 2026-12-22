@@ -734,13 +734,13 @@ Taken under a painted base: the painting covers every tile, so the ground's tile
 | props/dead_tree@27,3 | prop | 27,3 | rich | core/base-kit:props/dead_tree | content/core/map.json |
 | props/grass_tall@10,26 | prop | 10,26 | rich | core/base-kit:props/grass_tall | content/core/map.json |
 | props/grass_tall@10,27 | prop | 10,27 | rich | core/base-kit:props/grass_tall | content/core/map.json |
-| props/grass_tall@11,26 | prop | 11,26 | rich | core/base-kit:props/grass_tall | content/core/map.json |
 | props/grass_tall@11,27 | prop | 11,27 | rich | core/base-kit:props/grass_tall | content/core/map.json |
 | props/grass_tall@14,26 | prop | 14,26 | rich | core/base-kit:props/grass_tall | content/core/map.json |
 | props/grass_tall@9,27 | prop | 9,27 | rich | core/base-kit:props/grass_tall | content/core/map.json |
 | props/rock_mossy@2,22 | prop | 2,22 | rich | core/base-kit:props/rock_mossy | content/core/map.json |
 | props/rock_mossy@28,19 | prop | 28,19 | rich | core/base-kit:props/rock_mossy | content/core/map.json |
 | props/rubble@3,22 | prop | 3,22 | rich | core/base-kit:props/rubble | content/core/map.json |
+| props/wolf_den@11,26 | prop | 11,26 | rich | core/base-kit:props/wolf_den | content/core/map.json |
 | core/a-coin-for-maru | quest | 12,2 | n/a | riddle, given by core/elder | content/core/quests/a-coin-for-maru.json |
 | core/a-whole-one | quest | 18,1 | n/a | gamble, given by core/trader | content/core/quests/a-whole-one.json |
 | core/buried-axe | quest | 5,13 | n/a | discovery, wake pocket core/slid-bank | content/core/quests/buried-axe.json |

@@ -55,6 +55,7 @@
   "core/props/rock_small": "lump",
   "core/props/pebbles": "lump",
   "core/props/rubble": "lump",
+  "core/props/wolf_den": "lump",
   "core/tiles/rubble": "lump",
   "core/props/fallen_branches": "lump",
   "core/props/log_mossy": "lump",
