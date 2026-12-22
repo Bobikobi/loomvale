@@ -1022,7 +1022,7 @@ export class UI {
       await glide;
       if (s.state.player.name === '') {
         const r = await s.act({ t: 'carve', name: await carveName(this, def.stone.default_name) });
-        if (!r.ok) this.toast(r.error, 'bad');
+        if (!r.ok) return this.toast(r.error, 'bad');
       }
       await say(this, null, [`You cut ${s.state.player.name} into the last line.`]);
     } finally {

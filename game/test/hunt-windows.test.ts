@@ -55,3 +55,19 @@ it('A still answers a dialogue whose options lost the focus to a tap beside them
   await tick();
   expect(picked).toHaveBeenCalledWith('yes');
 });
+
+it('a name the stone would not take is not said to be cut', async () => {
+  const { ui, session } = openGame(bundle);
+  await tick();
+  const act = session.act.bind(session);
+  vi.spyOn(session, 'act').mockImplementation((a) => (a.t === 'carve' ? { ok: false, error: 'Waiting for the connection' } : act(a)));
+  const released = vi.fn();
+  app.world = { stoneStop: async () => {}, stoneRelease: released, dropWork() {}, screenOf: () => ({ x: 0, y: 0 }) } as unknown as NonNullable<typeof app.world>;
+  void (ui as unknown as { stoneBeat(id: string, pay: boolean): Promise<void> }).stoneBeat('core/old-bridge', false);
+  await tick();
+  page.press('Leave it to the stone');
+  await vi.advanceTimersByTimeAsync(1000);
+  expect(page.root.textContent).toContain('Waiting for the connection');
+  expect(page.root.textContent).not.toContain('You cut');
+  expect(released).toHaveBeenCalled();
+});
