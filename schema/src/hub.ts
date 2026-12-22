@@ -18,9 +18,9 @@
  *   never appear, only the display the loop already publishes.
  * - A section whose source is missing is empty or null, never guessed.
  */
-import { S1_GPU_CLASSES } from './s1';
 import { Type, type Static } from '@sinclair/typebox';
 import { Value } from '@sinclair/typebox/value';
+import { S1_GPU_CLASSES } from './s1';
 import {
   CORE_ONLY_TYPES,
   CREATOR_TYPES,

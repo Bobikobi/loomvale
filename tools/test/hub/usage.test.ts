@@ -94,3 +94,17 @@ it('tells the late frames by week and by chip class, sessions in full tens and s
     ],
   });
 });
+
+it('keeps the other counts when the frame counts cannot be read', async () => {
+  const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+  const reader: UsageReader = {
+    counts: async (keys) => (keys.some((k) => k.includes(':frames:')) ? Promise.reject(new Error('timeout')) : keys.map(() => 3)),
+    members: async () => [],
+    reportCounts: async (ids) => ids.map(() => 0),
+  };
+  const { usage } = await readUsage(reader, [ID], NOW);
+  expect(usage.extensions[ID]?.visits).toBe(12);
+  expect(usage.frames).toBeUndefined();
+  expect(warn).toHaveBeenCalledOnce();
+  warn.mockRestore();
+});

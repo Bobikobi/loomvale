@@ -90,7 +90,11 @@ export async function readUsage(reader: UsageReader, ids: readonly string[], now
   const steps = [...new Set(stepSets.flat())].filter((s) => /^[a-z0-9_./:-]{1,80}$/.test(s)).sort().slice(0, MAX_STEPS);
   const stops = await Promise.all(windows.map((w) => reader.counts(steps.map((s) => s1Keys.stops(w, s)))));
 
-  const frames = await readFrames(reader, windows);
+  // the frame rows are an extra: a read of them that fails leaves them out and keeps the rest
+  const frames = await readFrames(reader, windows).catch((error: unknown) => {
+    console.warn(`warning: the frame counts could not be read, so the hub shows none: ${error instanceof Error ? error.message : String(error)}`);
+    return undefined;
+  });
 
   const extensions: HubUsage['extensions'] = {};
   ids.forEach((id, i) => {
@@ -104,7 +108,7 @@ export async function readUsage(reader: UsageReader, ids: readonly string[], now
       until: now.toISOString(),
       extensions,
       stops: steps.map((step, i) => ({ step, players: sum(stops, i) })).filter((s) => s.players > 0),
-      frames,
+      ...(frames ? { frames } : {}),
     },
   };
 }
