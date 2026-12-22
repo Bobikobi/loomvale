@@ -51,7 +51,7 @@ export interface GameSession {
   readonly waiting: boolean;
   /** True when a save from other content had to be fitted to this one. */
   readonly adapted: boolean;
-  /** True once a save could not be written on this device; a session on the server writes none. */
+  /** True while the last save could not be written on this device; a session on the server writes none. */
   readonly unsaved?: boolean;
   /** Remember an NPC before dialogue opens. Returns true only the first time. */
   meet(npcId: string): boolean;
@@ -75,6 +75,8 @@ export interface GameSession {
   cancelWork(): boolean;
   /** Write what is owed: the save on the phone, the pending walk on the wire. */
   save(): void;
+  /** The walk still owed to the server, sent; the game on the phone owes none. */
+  flushMoves?(): Promise<void>;
 }
 
 /**

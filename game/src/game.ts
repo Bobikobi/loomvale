@@ -67,7 +67,7 @@ export function startGame(perf: Perf, query: string): void {
   });
   // before the first frame is drawn (READY comes before the loop starts); `?trim=off` leaves Phaser's own batch untouched, for an A/B in one build
   game.events.once(Phaser.Core.Events.READY, () => {
-    reloadOnContextBack(game.canvas, document, () => app.session, () => location.reload());
+    reloadOnContextBack(game.canvas, document, () => app.session, (go) => app.ui.whenWritten(go), () => location.reload());
     app.trim = trimRenderer(Phaser.VERSION, (game.renderer as unknown as { renderNodes?: Parameters<typeof trimRenderer>[1] }).renderNodes, new URLSearchParams(query).get('trim') === 'off');
   });
   app.perf = perf;
