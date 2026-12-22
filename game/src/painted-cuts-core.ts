@@ -27,8 +27,11 @@ export interface CutsData {
   format: 1;
   scene: string;
   sheet: { w: number; h: number };
-  /** by kit name: `pad`, the empty rows the kit's own sheet leaves under its foot, so a cut stands on the kit's own row */
-  kinds: Record<string, { pad: number }>;
+  /**
+   * by kit name: `pad`, the empty rows the kit's own sheet leaves under its foot, so a cut stands on the kit's own row; `keep`, where a thing of this kind keeps the kit's drawing (its foot, scene px):
+   * the ground under it is not whole and the kit's covers more of it
+   */
+  kinds: Record<string, { pad: number; keep?: [number, number][] }>;
   pieces: CutPiece[];
 }
 
@@ -50,6 +53,9 @@ export interface CutSpot extends Spot {
   kind: string;
 }
 
+/** a pick that is no cut: the thing keeps the kit's drawing */
+const KEPT = -1;
+
 const spotKey = (kind: string, x: number, y: number): string => `${kind}@${x},${y}`;
 
 /**
@@ -59,6 +65,7 @@ const spotKey = (kind: string, x: number, y: number): string => `${kind}@${x},${
 export function cutPicks(data: CutsData, spots: readonly CutSpot[], x0: number, y0: number, art: number): Map<string, number> {
   const out = new Map<string, number>();
   for (const kind of Object.keys(data.kinds)) {
+    const tile = ([px, py]: [number, number]): { x: number; y: number } => ({ x: Math.floor(px / art) + x0, y: Math.floor((py - 1) / art) + y0 });
     const own = data.pieces.flatMap((p, i) => (p.kind === kind ? [i] : []));
     if (own.length === 0) continue;
     const here = spots.filter((s) => s.kind === kind);
@@ -66,10 +73,11 @@ export function cutPicks(data: CutsData, spots: readonly CutSpot[], x0: number, 
     const places: Place[] = here.map(({ x, y }) => ({ x, y, drawings }));
     for (const i of own) {
       const p = data.pieces[i]!;
-      for (const [px, py] of [...(p.from ? [p.from] : []), ...(p.also ?? [])]) places.push({ x: Math.floor(px / art) + x0, y: Math.floor((py - 1) / art) + y0, drawings: [String(i)] });
+      for (const [px, py] of [...(p.from ? [p.from] : []), ...(p.also ?? [])]) places.push({ ...tile([px, py]), drawings: [String(i)] });
     }
     const picked = pickDrawings(places);
     here.forEach((s, k) => out.set(spotKey(kind, s.x, s.y), Number(picked[k])));
+    for (const { x, y } of (data.kinds[kind]!.keep ?? []).map(tile)) out.set(spotKey(kind, x, y), KEPT);
   }
   return out;
 }
@@ -79,7 +87,7 @@ export function cutPicks(data: CutsData, spots: readonly CutSpot[], x0: number, 
  */
 export function cutAt(data: CutsData, picks: ReadonlyMap<string, number>, kind: string, x: number, y: number): number | undefined {
   const had = picks.get(spotKey(kind, x, y));
-  if (had !== undefined) return had;
+  if (had !== undefined) return had === KEPT ? undefined : had;
   const stage = data.pieces.findIndex((p) => {
     const grown = p.kind === kind && p.of !== undefined ? data.pieces.findIndex((q) => q.id === p.of) : -1;
     return grown >= 0 && picks.get(spotKey(data.pieces[grown]!.kind, x, y)) === grown;

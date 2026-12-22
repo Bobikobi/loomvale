@@ -50,8 +50,11 @@ describe('the valley\'s cuts', () => {
 });
 
 describe('which drawing a thing wears', () => {
-  const spots = cutSpots(b, data);
-  const picks = cutPicks(data, spots, X0, Y0, 64);
+  const placed = cutSpots(b, data);
+  const picks = cutPicks(data, placed, X0, Y0, 64);
+  /** the moon reeds keep the kit's drawing until the plate under them is whole */
+  const kept = (s: { kind: string; x: number; y: number }): boolean => s.kind === 'props/reeds' && s.x === 10 && s.y === 24;
+  const spots = placed.filter((s) => !kept(s));
   const many = Object.keys(data.kinds).filter((k) => data.pieces.filter((p) => p.kind === k).length > 1 && !data.pieces.some((p) => p.kind === k && p.of));
 
   test('a kind with several drawings shows every one, and no two alike stand side by side', () => {
@@ -64,6 +67,15 @@ describe('which drawing a thing wears', () => {
     }
   });
 
+  test('a place on the keep list shows the kit\'s own, and only that place', () => {
+    expect(placed.filter(kept)).toHaveLength(1);
+    expect(Object.values(data.kinds).flatMap((k) => k.keep ?? [])).toHaveLength(1);
+    expect(cutAt(data, picks, 'props/reeds', 10, 24)).toBeUndefined();
+    const cuts = new PaintedCuts({ exists: () => true } as unknown as PhaserNS.Textures.TextureManager, b, { data, sheet: {} as HTMLCanvasElement }, X0, Y0);
+    expect(cuts.skin('core/base-kit:props/reeds', 10.5 * 16, 25 * 16)).toBeUndefined();
+    expect(cuts.skin('core/base-kit:props/reeds', 4.5 * 16, 27 * 16)).toMatch(/^cut\d+:/);
+  });
+
   test('a picked bush keeps the outline of the bush it was', () => {
     for (const s of spots.filter((q) => q.kind === 'props/bush_berry')) {
       const full = data.pieces[cutAt(data, picks, s.kind, s.x, s.y)!]!;
@@ -73,7 +85,7 @@ describe('which drawing a thing wears', () => {
   });
 
   test('the pick is the tile\'s, not the list\'s order, and a thing moved off its tile still has a drawing', () => {
-    const back = cutPicks(data, [...spots].reverse(), X0, Y0, 64);
+    const back = cutPicks(data, [...placed].reverse(), X0, Y0, 64);
     for (const s of spots) expect(cutAt(data, back, s.kind, s.x, s.y)).toBe(cutAt(data, picks, s.kind, s.x, s.y));
     expect(data.pieces[cutAt(data, picks, 'props/bush_berry', -5, -5)!]!.kind).toBe('props/bush_berry');
     expect(cutAt(data, picks, 'props/nothing', 1, 1)).toBeUndefined();

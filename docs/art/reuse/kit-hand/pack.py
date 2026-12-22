@@ -54,6 +54,8 @@ def kinds(p, stump):
     }
 
 ALSO = {'tree_oak-2': [[893, 390]], 'tree_oak-5': [[1015, 597], [1080, 726]], 'tree_oak-8': [[1015, 642]]}
+# where a thing keeps the kit's drawing (its foot, scene px): the moon reeds at map tile 10,24 cover a smeared hole in today's plate; goes when the plate is whole there
+KEEP = {'props/reeds': [[608, 1536]]}
 SHEET_W = 512
 
 def pack(p, stump, out, only='', scene='valley-v1'):
@@ -72,7 +74,7 @@ def pack(p, stump, out, only='', scene='valley-v1'):
     sheet = np.zeros((y + rowh, SHEET_W, 4), np.uint8)
     for r, a in zip(rows, pics): sheet[r['sy']:r['sy'] + r['h'], r['sx']:r['sx'] + r['w']] = a
     Image.fromarray(sheet).save(f'{out}/{scene}.cuts.png', optimize=True)
-    data = {'format': 1, 'scene': scene, 'sheet': {'w': SHEET_W, 'h': int(sheet.shape[0])}, 'kinds': {n: {'pad': k['pad']} for n, k in ks.items()}, 'pieces': rows}
+    data = {'format': 1, 'scene': scene, 'sheet': {'w': SHEET_W, 'h': int(sheet.shape[0])}, 'kinds': {n: {'pad': k['pad'], **({'keep': KEEP[n]} if n in KEEP else {})} for n, k in ks.items()}, 'pieces': rows}
     with open(f'{out}/{scene}.cuts.json', 'w') as f: json.dump(data, f, separators=(',', ':')); f.write('\n')
     for r in rows: print(r)
 
