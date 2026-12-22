@@ -7,7 +7,7 @@ import * as Phaser from 'phaser';
 import { ambientOf } from './ambient';
 import { RICH } from './config';
 import { NIGHT_LAYERS, RAMPS } from './light';
-import { DROPS_MAX, dropInto, newDropNow, ownLean, RainField, type KindAt } from './rain-core';
+import { DROPS_MAX, dropInto, newDropNow, ownLean, RAIN_LOOK, RainField, type KindAt } from './rain-core';
 import { GROUND_SQUASH, MARK_FRAMES, MARK_HALF, MARK_INK, markAlpha, markFrame, markScale, type MarkShape } from './painted-rain-marks';
 import { RAIN_HEAD, RAIN_TAIL } from './rain';
 import { poolGroundLevel } from './light';
@@ -240,6 +240,11 @@ export class PaintedRain {
     const night = Math.min(1, Math.max(0, (darkness - 0.15) / 0.35));
     const dim = 1 + (NIGHT_ALPHA - 1) * night;
     const tint = tintOf(night);
+    // by day the streak is wider and stronger and the marks stronger, fading to the band's own look as the night comes (rain-core.ts RAIN_LOOK)
+    const day = 1 - night;
+    const wideK = 1 + (RAIN_LOOK.dayWidth - 1) * day;
+    const alphaK = 1 + (RAIN_LOOK.dayAlpha - 1) * day;
+    const markK = 1 + (RAIN_LOOK.dayMark - 1) * day;
     const drops = f.drops;
     for (let i = 0; i < drops.length; i++) {
       const d = drops[i]!;
@@ -265,8 +270,8 @@ export class PaintedRain {
         // the streak's long axis along its own (lean, 1): a rotation that turns it clockwise from straight down
         .setRotation(Math.atan2(-own, 1))
         // the length is the reference length grown with the zoom (in `step`); the width stays a screen width of 1 to 2 px at any zoom, as a drop's trail is a line, not a body
-        .setScale(n.width / zoom, (n.length * n.cut) / STREAK_PX / zoom)
-        .setAlpha(n.alpha * (dim + (1 - dim) * lit))
+        .setScale((n.width * wideK) / zoom, (n.length * n.cut) / STREAK_PX / zoom)
+        .setAlpha(Math.min(1, n.alpha * alphaK) * (dim + (1 - dim) * lit))
         .setVisible(true);
     }
     const marks = f.marks;
@@ -289,7 +294,7 @@ export class PaintedRain {
         .setPosition(m.x, m.y)
         .setScale(markScale(m.kind, m.size, u) / (ART * MARK_TEXELS))
         // the streaks' night factor and the pool's light, so a splash is not the brightest thing on a dark square
-        .setAlpha(markAlpha(m.kind, u) * (dim + (1 - dim) * lit))
+        .setAlpha(Math.min(1, markAlpha(m.kind, u) * markK) * (dim + (1 - dim) * lit))
         .setVisible(true);
     }
   }

@@ -56,6 +56,13 @@ export const RAIN_LOOK = {
   alphaMin: 0.45,
   alphaMax: 0.62,
   farAlpha: 0.8,
+  /**
+   * By day (night 0) the streak is wider and stronger than the band above (the lead, 22.12: by day the finer rain was hardly seen over the conifers and the water): the streak's width scale is
+   * multiplied by `dayWidth` (the core 1.35 to 1.5 px), its opacity by `dayAlpha` (head at most 0.55) and the ground marks' by `dayMark`; at night they are 1 and the band holds.
+   */
+  dayWidth: 1.5,
+  dayAlpha: 1.22,
+  dayMark: 1.35,
 } as const;
 
 /** the drop's own size, mm, from a draw (0 to 1): a truncated exponential, many small and few large */

@@ -22,6 +22,7 @@ interface Fake {
   visible: boolean;
   depth: number;
   alpha: number;
+  sx: number;
   frame: number;
   x: number;
   y: number;
@@ -41,12 +42,13 @@ function image(key: string, frame = 0): Fake & Record<string, unknown> {
     x: 0,
     y: 0,
     rotation: 0,
+    sx: 0,
     sy: 0,
     tintTopLeft: 0xffffff,
     setTint: (t: number) => ((img.tintTopLeft = t), img),
     setOrigin: () => img,
     setDepth: (d: number) => ((img.depth = d), img),
-    setScale: (_x: number, y?: number) => ((img.sy = y ?? 0), img),
+    setScale: (x: number, y?: number) => ((img.sx = x), (img.sy = y ?? 0), img),
     setPosition: (x: number, y: number) => ((img.x = x), (img.y = y), img),
     setRotation: (r: number) => ((img.rotation = r), img),
     setAlpha: (a: number) => ((img.alpha = a), img),
@@ -146,9 +148,10 @@ describe('a rain day', () => {
     const top = (imgs: Fake[]) => Math.max(...imgs.filter((i) => i.key === STREAK_KEY && i.visible).map((i) => i.alpha));
     expect(top(night.images)).toBeLessThan(top(day.images));
     expect(top(night.images)).toBeGreaterThan(0.3);
-    // about a third down away from a light (the manager, 19.12)
-    expect(top(night.images) / top(day.images)).toBeGreaterThan(0.62);
-    expect(top(night.images) / top(day.images)).toBeLessThan(0.72);
+    // away from a light the night keeps two thirds of the band's own strength (the manager, 19.12); the day's is the band's times RAIN_LOOK.dayAlpha (the lead, 22.12)
+    const ratio = top(night.images) / top(day.images);
+    expect(ratio).toBeGreaterThan(0.67 / RAIN_LOOK.dayAlpha - 0.04);
+    expect(ratio).toBeLessThan(0.67 / RAIN_LOOK.dayAlpha + 0.04);
   });
 
   test('a streak that falls near a light is lit by it: back to the day\'s strength at its core, the night\'s a long way off', () => {
@@ -250,13 +253,30 @@ describe('the mends of the 1:1 read (19.12)', () => {
     expect(day.images.filter((i) => i.key === STREAK_KEY && i.visible).every((i) => i.tintTopLeft === tintOf(0))).toBe(true);
   });
 
-  test('the strongest streak at the day is under the card\'s 0.45 at its head (the texture\'s own head is 0.72)', () => {
+  test('by day the streak is wider by RAIN_LOOK.dayWidth than at night, the marks stronger, and a dusk is between', () => {
+    const widest = (darkness: number): number => {
+      const { s, images } = scene();
+      play(new PaintedRain(s as never, kindAt, () => false), 0, 6000, 1, darkness);
+      return Math.max(...images.filter((i) => i.key === STREAK_KEY && i.visible).map((i) => i.sx));
+    };
+    const [d, dusk, n] = [widest(0), widest(0.32), widest(1)];
+    expect(d / n).toBeCloseTo(RAIN_LOOK.dayWidth, 1);
+    expect(dusk).toBeLessThan(d);
+    expect(dusk).toBeGreaterThan(n);
+  });
+
+  test('the strongest streak at the day is under 0.55 at its head (the texture\'s own head is 0.72), and at night under the band\'s 0.45 and below the day\'s', () => {
     const { s, images } = scene();
     play(new PaintedRain(s as never, kindAt, () => false), 0, 6000, 1, 0);
     const top = Math.max(...images.filter((i) => i.key === STREAK_KEY && i.visible).map((i) => i.alpha));
-    expect(top * 0.72).toBeLessThan(0.45);
-    expect(top).toBeLessThanOrEqual(RAIN_LOOK.alphaMax);
-    expect(top).toBeGreaterThan(0.4);
+    expect(top * 0.72).toBeLessThanOrEqual(0.55 + 1e-9);
+    expect(top).toBeLessThanOrEqual(RAIN_LOOK.alphaMax * RAIN_LOOK.dayAlpha + 1e-9);
+    expect(top).toBeGreaterThan(0.5);
+    const dark = scene();
+    play(new PaintedRain(dark.s as never, kindAt, () => false), 0, 6000, 1, 1);
+    const topNight = Math.max(...dark.images.filter((i) => i.key === STREAK_KEY && i.visible).map((i) => i.alpha));
+    expect(topNight * 0.72).toBeLessThan(0.45);
+    expect(topNight).toBeLessThan(top);
   });
 });
 
