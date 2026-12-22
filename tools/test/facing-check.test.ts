@@ -10,11 +10,11 @@ import { readPng } from '../src/pngcache';
 const assembled = assemble(loadAll().files);
 const all = facings(assembled);
 
-/** The first cell mirrored in place. */
-function turned(file: string, w: number, h: number): PNG {
+/** One cell mirrored in place. */
+function turned(file: string, w: number, h: number, cell: number): PNG {
   const src = readPng(file);
   const out = new PNG({ width: w, height: h });
-  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) src.data.copy(out.data, (y * w + x) * 4, (y * src.width + (w - 1 - x)) * 4, (y * src.width + (w - 1 - x)) * 4 + 4);
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) src.data.copy(out.data, (y * w + x) * 4, (y * src.width + cell * w + (w - 1 - x)) * 4, (y * src.width + cell * w + (w - 1 - x)) * 4 + 4);
   return out;
 }
 
@@ -32,7 +32,7 @@ describe('the way a left sheet faces', () => {
       const s = kit.sprites[f.name]!;
       const core = assembled.kits['core/base-kit']!;
       const r = Object.values(core.sprites).find((g) => g.clip?.view === 'left' && g.clip.verb === 'hit' && g.clip.race === s.clip!.race)!;
-      const ratio = facingRatio(headOf(turned(join(kit.dir, s.file), s.w, s.h), s.w, s.h)!, headOf(readPng(join(core.dir, r.file)), r.w, r.h)!);
+      const ratio = facingRatio(headOf(turned(join(kit.dir, s.file), s.w, s.h, f.cell), s.w, s.h)!, headOf(readPng(join(core.dir, r.file)), r.w, r.h)!);
       if (ratio < 1) kept.push(`${f.name} ${ratio.toFixed(2)}`);
     }
     expect(kept).toEqual([]);

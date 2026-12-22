@@ -108,6 +108,17 @@ const writePng = (path: string, p: Picture) => {
 export interface FeetFile {
   about: string;
   sheets: Record<string, Partial<Record<View, { poses: number; travel: number; slope: number; plants: { foot: string; poses: number[]; ys: number[]; icpt: number }[] }>>>;
+  held_about: string;
+  /** the front and back jogs excused from the 1 px bar, by sheet: the slide measured, which no redraw may pass */
+  held: Record<string, HeldSole>;
+}
+
+/** A jog whose planted sole holds one row while the ground passes: the longest plant, in poses of the cycle, and how far the ground slides under it. */
+export interface HeldSole {
+  poses: number;
+  of: number;
+  travel: number;
+  slide: number;
 }
 
 export interface SheetsResult {
@@ -169,6 +180,8 @@ export function headTravel(path: string, w: number): number {
   return Math.max(...tops) - Math.min(...tops);
 }
 
+export const HELD_ABOUT = 'Excused by name from the 1 px bar: the front and back jog of the three races. The planted sole stays on one row of the picture while the ground passes, so the foot slides; `slide` is how far under the longest plant, art px, read off the picture. It is a ceiling: a redraw that slides further fails tools/test/anim-sheets.test.ts. Retry when: the front and back jog are redrawn for the three races.';
+
 /** The rows of a drawn figure's lowest part that are its sole. */
 const SOLE_ROWS = 3;
 
@@ -205,6 +218,61 @@ export function drawnFeet(path: string, w: number, travel: number): NonNullable<
   return { poses, travel, slope: travel, plants };
 }
 
+/** The jogs excused from the planted-foot bar: the front and back view of the three races. */
+export const HELD_JOGS = ['human', 'elf', 'skeleton'].flatMap((race) => ['front', 'back'].map((view) => `${race}_jog_${view}`));
+/** Two soles this near across the sheet in poses that follow each other are one foot, still down. */
+const SAME_FOOT_PX = 4;
+
+/**
+ * The slide of a front or back jog, read off the picture. A sole on the cycle's lowest row is on the ground; the same sole there in
+ * the next pose has not moved with the ground, so a plant of n poses slides n - 1 poses' travel. A sole that never leaves the row
+ * slides the whole cycle. `travel` is the ground a pose covers in the game, art px.
+ */
+export function heldSole(path: string, w: number, travel: number): HeldSole {
+  const strip = readPng(path);
+  const of = strip.width / w;
+  const solid = (f: number, x: number, y: number) => strip.data[(y * strip.width + f * w + x) * 4 + 3]! > 127;
+  let ground = strip.height - 1;
+  while (ground > 0 && !Array.from({ length: strip.width }, (_, x) => x).some((x) => solid(0, x, ground))) ground -= 1;
+  // the middles of the soles on the ground in each pose; a gap of more than one column parts two soles
+  const soles = Array.from({ length: of }, (_, f) => {
+    const runs: [number, number][] = [];
+    if (!Array.from({ length: w }, (_, x) => x).some((x) => solid(f, x, ground))) return [];
+    for (let x = 0; x < w; x += 1) {
+      if (![...Array(SOLE_ROWS).keys()].some((k) => solid(f, x, ground - k))) continue;
+      const run = runs.at(-1);
+      if (run && x - run[1] <= 2) run[1] = x;
+      else runs.push([x, x]);
+    }
+    return runs.map(([a, b]) => (a + b) / 2);
+  });
+  let poses = 0;
+  let round = false;
+  for (let f = 0; f < of; f += 1) {
+    for (const from of soles[f]!) {
+      let at: number | undefined = from;
+      let n = 0;
+      while (at !== undefined && n < of) {
+        n += 1;
+        const here: number = at;
+        at = soles[(f + n) % of]!.filter((x) => Math.abs(x - here) <= SAME_FOOT_PX).sort((a, b) => Math.abs(a - here) - Math.abs(b - here))[0];
+      }
+      poses = Math.max(poses, n);
+      round ||= n === of && at !== undefined;
+    }
+  }
+  return { poses, of, travel, slide: Math.round((round ? of : Math.max(0, poses - 1)) * travel * 10) / 10 };
+}
+
+/** The held jogs of the kit as they are drawn now. */
+export function heldJogs(kit: { kit: { sprites: Record<string, Record<string, unknown>> } }, w: number): FeetFile['held'] {
+  return Object.fromEntries(HELD_JOGS.map((name) => {
+    const clip = kit.kit.sprites[`chars/${name}`]?.clip as { travel_mpx: number; fit_permille?: number };
+    const travel = Math.round((clip.travel_mpx * (clip.fit_permille ?? 1000)) / 1000) / 1000;
+    return [name, heldSole(join(SHEET_DIR, `${name}.png`), w, travel)];
+  }));
+}
+
 /** The clothed-width rule over the cycle widths: each pair's first sheet at most `max_pct` of the second's, and no sheet of `max_px` past its own width. */
 export function widthProblems(widths: Record<string, number>, rule: Settings['clothed_width']): string[] {
   const out: string[] = [];
@@ -228,6 +296,8 @@ export function buildSheets(settings: Settings, write = true): SheetsResult {
   const feet: FeetFile = {
     about: 'The planted feet of every walk sheet in content/kit/core/chars, written by `pnpm anim sheets` from the render, or read off the picture for a sheet that is drawn (never by hand). The game test plays the real walker and the real pose rule against it and measures how far a planted foot is from the ground.',
     sheets: {},
+    held_about: HELD_ABOUT,
+    held: {},
   };
   const [fw, fh] = settings.frame.size;
   const pending: [string, Picture][] = [];
@@ -295,6 +365,12 @@ export function buildSheets(settings: Settings, write = true): SheetsResult {
       feet.sheets[sheet]![view] = { poses: info.poses, travel: v.travel, slope: v.slope, plants: v.plants };
       result.widths[name] = cycleWidth(v.strip, v.frames, fw);
     }
+  }
+  // the number written is a ceiling: a worse drawing never raises it
+  const before = existsSync(FEET_FILE) ? (JSON.parse(readFileSync(FEET_FILE, 'utf8')) as Partial<FeetFile>).held : undefined;
+  for (const [name, now] of Object.entries(heldJogs(kit, fw))) {
+    const was = before?.[name];
+    feet.held[name] = was !== undefined && was.slide < now.slide ? was : now;
   }
   result.problems.push(...widthProblems(result.widths, settings.clothed_width));
   if (write && result.problems.length === 0) {

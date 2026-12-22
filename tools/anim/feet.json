@@ -466,5 +466,44 @@
     ]
    }
   }
+ },
+ "held_about": "Excused by name from the 1 px bar: the front and back jog of the three races. The planted sole stays on one row of the picture while the ground passes, so the foot slides; `slide` is how far under the longest plant, art px, read off the picture. It is a ceiling: a redraw that slides further fails tools/test/anim-sheets.test.ts. Retry when: the front and back jog are redrawn for the three races.",
+ "held": {
+  "human_jog_front": {
+   "poses": 4,
+   "of": 12,
+   "travel": 7.088,
+   "slide": 21.3
+  },
+  "human_jog_back": {
+   "poses": 5,
+   "of": 16,
+   "travel": 5.316,
+   "slide": 21.3
+  },
+  "elf_jog_front": {
+   "poses": 2,
+   "of": 4,
+   "travel": 11.258,
+   "slide": 11.3
+  },
+  "elf_jog_back": {
+   "poses": 2,
+   "of": 4,
+   "travel": 11.97,
+   "slide": 12
+  },
+  "skeleton_jog_front": {
+   "poses": 4,
+   "of": 4,
+   "travel": 9.273,
+   "slide": 37.1
+  },
+  "skeleton_jog_back": {
+   "poses": 4,
+   "of": 4,
+   "travel": 9.273,
+   "slide": 37.1
+  }
  }
 }

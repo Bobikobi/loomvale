@@ -11,7 +11,7 @@ import { GUST, MOVES } from '../../game/src/richground';
 
 import { readSettings } from '../src/anim/clip';
 import { plantSlide, widestRow } from '../src/anim/measure';
-import { characterCredits, drawnFeet, FEET_FILE, type FeetFile, headTravel, KIT_FILE, SHEET_DIR, sheetWidth, widthProblems } from '../src/anim/sheets';
+import { characterCredits, drawnFeet, FEET_FILE, type FeetFile, headTravel, HELD_JOGS, heldJogs, KIT_FILE, SHEET_DIR, sheetWidth, widthProblems } from '../src/anim/sheets';
 import { strideProblem } from '../src/check';
 
 const settings = readSettings();
@@ -96,6 +96,20 @@ describe('the planted foot of a walk that is drawn', () => {
     const read = drawnFeet(join(SHEET_DIR, 'human_left.png'), settings.frame.size[0], kit.kit.sprites['chars/human_left']!.stride!.travel_mpx / 1000);
     expect(feet.sheets.human).toEqual({ left: read });
     expect(read.plants.map((p) => p.poses)).toEqual([[0, 1, 2], [6, 7, 8]]);
+  });
+});
+
+describe('the front and back jogs, excused from the planted-foot bar', () => {
+  test('all six are named with their slide, and none slides further than its number', () => {
+    const kit = JSON.parse(readFileSync(KIT_FILE, 'utf8')) as { kit: { sprites: Record<string, Record<string, unknown>> } };
+    const { held } = JSON.parse(readFileSync(FEET_FILE, 'utf8')) as FeetFile;
+    expect(Object.keys(held).sort()).toEqual([...HELD_JOGS].sort());
+    const now = heldJogs(kit, settings.frame.size[0]);
+    console.info(`EXCUSED, the planted foot slides (art px under the longest plant, now / ceiling):\n${HELD_JOGS.map((n) => `${n}: ${now[n]!.slide} / ${held[n]!.slide} (${now[n]!.poses} of ${now[n]!.of} poses, ${now[n]!.travel} px a pose)`).join('\n')}`);
+    for (const name of HELD_JOGS) {
+      expect(now[name]!.poses, `${name}: a foot on the ground`).toBeGreaterThan(0);
+      expect(now[name]!.slide, name).toBeLessThanOrEqual(held[name]!.slide);
+    }
   });
 });
 
