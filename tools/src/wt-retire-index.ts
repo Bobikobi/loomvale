@@ -1,7 +1,8 @@
 import { existsSync, readFileSync, realpathSync } from 'node:fs';
 import { isAbsolute, join, relative, sep } from 'node:path';
 
-import { foldIndex, parseIndex, sha256Hex } from './art/drafts.js';
+import { foldIndex, isAmendment, parseIndex, sha256Hex } from './art/drafts.js';
+import { PUBLIC_INDEX, indexHome } from './art/drafts-home.js';
 
 function isWithin(root: string, path: string): boolean {
   const child = relative(root, path);
@@ -26,6 +27,13 @@ export function indexedHashes(worktrees: readonly string[], retiring: readonly s
     seen.add(hash);
     for (const draft of foldIndex(parseIndex(bytes.toString('utf8'))).values()) {
       for (const ref of Object.values(draft.files)) if (ref) hashes.add(ref.sha256);
+    }
+  }
+  // the private rows belong to no worktree, so they still answer for the pictures of one that goes
+  const { record, write } = indexHome(join(worktrees[0] ?? '/', PUBLIC_INDEX));
+  if (record !== null && existsSync(write)) {
+    for (const line of parseIndex(readFileSync(write, 'utf8'))) {
+      if (!isAmendment(line)) for (const ref of Object.values(line.files)) if (ref) hashes.add(ref.sha256);
     }
   }
   return hashes;

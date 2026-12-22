@@ -49,9 +49,16 @@ describe('the record guard', () => {
   it('refuses a new record with a prompt, but not a spec, nor a file whose tool still writes prompts', () => {
     const made = `${JSON.stringify({ id: 'p1', prompt: 'an old oak' })}\n`;
     put('docs/art/draws.jsonl', made);
-    put('tools/kit-gen/drafts.jsonl', made);
+    put('tools/kit-gen/oak-picks.manifest.jsonl', made);
     put('tools/kit-gen/oak.json', JSON.stringify({ items: [{ id: 'oak', prompt: 'an old oak' }] }));
     expect(found()).toEqual(['docs/art/draws.jsonl p1: a new row with prompt']);
+  });
+
+  it('takes no new row in the public drafts index, and names the command that moves them', () => {
+    put('tools/kit-gen/drafts.jsonl', `${JSON.stringify({ id: 'a', prompt: null })}\n`);
+    const [issue, ...rest] = recordIssues('HEAD', dir);
+    expect(rest).toEqual([]);
+    expect(issue?.message).toContain('1 new row: this file takes none any more, run `pnpm art:drafts move`');
   });
 
   it('passes numbers alone, an empty field, and the public standards as they stand', () => {

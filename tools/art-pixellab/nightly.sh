@@ -85,20 +85,20 @@ if [ "$code" -eq 1 ]; then alert "$(echo "$result" | cut -c1-400)"; fi
 pieces=$(grep -o '"made":[0-9]*' <<<"$result" | head -1 | cut -d: -f2 || true)
 pieces=${pieces:-0}
 if [ "$pieces" -gt 0 ] && ! grep -q '"pushFailed":true' <<<"$result"; then
-  git add "$KIT/nightly-log.jsonl" tools/kit-gen/drafts.jsonl
+  git add "$KIT/nightly-log.jsonl"
   git commit --quiet -m "chore(art): the nightly PixelLab pieces of $DATE, unreviewed
 
-$pieces small pieces from $KIT/daily-queue.json, one generation each on the free accounts. The pictures are in the drafts store under pixellab-nightly-$DATE; this adds their index rows and the night's line in the log.
+$pieces small pieces from $KIT/daily-queue.json, one generation each on the free accounts. The pictures are in the drafts store under pixellab-nightly-$DATE; their index rows are in the private record; this adds the night's line in the log.
 
 Issue: #659"
   git push --quiet origin "$BRANCH"
   body=$(cat <<BODY
-The nightly PixelLab job of $DATE made $pieces small pieces the game names and does not yet draw (the queue is $KIT/daily-queue.json), one generation each on the free accounts, and stored them in the drafts store as unreviewed under pixellab-nightly-$DATE. This adds their index rows and the night's line in $KIT/nightly-log.jsonl (what each account gave, so the real allowance is measured). No picture enters the game with this change.
+The nightly PixelLab job of $DATE made $pieces small pieces the game names and does not yet draw (the queue is $KIT/daily-queue.json), one generation each on the free accounts, and stored them in the drafts store as unreviewed under pixellab-nightly-$DATE. Their index rows are in the private record repo. This adds the night's line in $KIT/nightly-log.jsonl (what each account gave, so the real allowance is measured). No picture enters the game with this change.
 
-Tree: none: drafts index only, nothing in the game changes
+Tree: none: the night's log line only, nothing in the game changes
 Quest review: not needed, no quest or content change
 Story review: not needed, no lore or line change
-Source: PixelLab pixflux text to image, prompts and seeds in the drafts store
+Source: PixelLab pixflux text to image; no picture in this change
 Issue: #659
 
 Made by the nightly job (tools/art-pixellab/), not by a session.

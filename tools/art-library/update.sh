@@ -1,6 +1,6 @@
 #!/bin/bash
 # Keeps the image library page current (docs/art/REUSE.md, "The image library").
-# Fetches origin/develop into a clean checkout of its own, compares the drafts index's blob (and the generator's) with
+# Fetches origin/develop into a clean checkout of its own, compares the drafts index, public file and private rows (and the generator's blob) with
 # the last build (the generators are tools/src/art as a whole), rebuilds only when one changed, and leaves the page at $ART_LIBRARY_OUT. Safe to run any time and from
 # any directory: it never touches the working copy the owner switches branches in. It never touches $OUT/reviews.jsonl either:
 # that file is the owner's hand sort (serve.py appends to it), the build lays it over the index, and a rebuild is also made
@@ -26,7 +26,9 @@ git reset --quiet --hard FETCH_HEAD
 
 reviews=none
 [ -f "$OUT/reviews.jsonl" ] && reviews=$(sha256sum "$OUT/reviews.jsonl" | cut -c1-16)
-now=$(git rev-parse HEAD:tools/kit-gen/drafts.jsonl)+$(git rev-parse HEAD:tools/src/art)+$reviews
+rows=none; private=${LOOMVALE_RECORD_DIR:-$HOME/Projects/loomvale-record}/drafts/drafts.jsonl  # where new rows go (tools/src/art/drafts-home.ts)
+[ -f "$private" ] && rows=$(sha256sum "$private" | cut -c1-16)
+now=$(git rev-parse HEAD:tools/kit-gen/drafts.jsonl)+$rows+$(git rev-parse HEAD:tools/src/art)+$reviews
 if [ -f "$STAMP" ] && [ "$(cat "$STAMP")" = "$now" ] && [ -f "$OUT/index.html" ]; then
   echo "art-library: unchanged ($now)"
   exit 0

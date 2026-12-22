@@ -21,8 +21,8 @@ job itself ran only against a fake API. **Nothing here has spent a real generati
 ## What runs
 
 - `nightly.sh` works in a clean checkout of its own (`~/.cache/art-pixellab/checkout`), never the working copy the owner
-  switches branches in. It fetches `origin/develop`, runs `pnpm art:nightly`, and when pieces were made it commits their
-  index rows (`tools/kit-gen/drafts.jsonl`) and the night's line in `tools/kit-gen/pixellab/nightly-log.jsonl` on the branch
+  switches branches in. It fetches `origin/develop`, runs `pnpm art:nightly`, and when pieces were made their index rows go
+  to the private index and it commits the night's line in `tools/kit-gen/pixellab/nightly-log.jsonl` on the branch
   `art/pixellab-nightly-YYYY-MM-DD` and opens a pull request into `develop` with the body gates (`Tree:`, `Quest review:`,
   `Story review:`, `Source:`, `Issue:`). The manager lands it.
 - `art-pixellab-nightly.timer` fires at **02:30 Asia/Jerusalem** with `Persistent=true` (a night the laptop was off runs when
