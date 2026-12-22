@@ -251,9 +251,11 @@ describe('the scene’s fire response', () => {
     world.rainNow = 1;
     world.windAtFire = () => 1;
     world.answerFires(2000, 600);
-    // at night over the pool too: the answer is a transform of the loop (FlameOver keys its cut to the unanswered frame, flamesOverIn undoes it), so the loop leans and
-    // grows lower and narrower in rain, whatever the hour
-    expect(fire.pv.rotation).toBeGreaterThan(0);
+    // at night over the pool too: the answer is a transform of the loop (FlameOver keys its cut to the unanswered frame, flamesOverIn undoes it), so the loop bends from
+    // its logs (the bands above them move, the one on the logs never does, and nothing is turned) and grows lower and narrower in rain, whatever the hour
+    expect(fire.pv.rotation).toBe(0);
+    expect(fire.bendShifts[0]).toBeGreaterThan(0);
+    expect(fire.bendShifts.at(-1)).toBe(0);
     expect(fire.pv.scaleY).toBeLessThan(fire.pv.scaleX);
   });
 

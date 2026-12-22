@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
+import { CAMPFIRE_SPLIT } from '../src/effects';
 import { FlameOver } from '../src/flame-over';
 
 vi.mock('phaser', () => {
@@ -33,10 +34,12 @@ function rig() {
     setCrop(...c: number[]) { this.crop = c.length ? c : undefined; return this; },
   });
   const img = mk();
+  const bands = Array.from({ length: CAMPFIRE_SPLIT.bands - 1 }, mk);
   const logs = mk();
-  const made = [img, logs];
+  // made in the order the copy asks: the lowest band, the upper bands (top first), the logs
+  const made = [img, ...bands, logs];
   const scene = { textures, add: { image: () => made.shift() } };
-  return { over: new FlameOver(scene as never, 'flame-over-test', 1), put, img, logs };
+  return { over: new FlameOver(scene as never, 'flame-over-test', 1), put, img, bands, logs };
 }
 
 /** A loop sprite 10 x 14 world px at its frame, origin on the foot (0.5, 0.9), answered by scale (sx, sy) and a turn. */
@@ -76,21 +79,31 @@ describe('the night copy of a fire answers by transform, not by a new cut', () =
     expect(put).toHaveBeenCalledTimes(2);
   });
 
-  it('a split frame is drawn twice from one cut: the flame about the cut line, the logs unanswered at the foot', () => {
-    const { over, put, img, logs } = rig();
+  it('a split frame is drawn in pieces from one cut: the flame in level bands bent from the cut line, the logs unanswered at the foot', () => {
+    const { over, put, img, bands, logs } = rig();
     // the flame sprite's origin is the cut line (row 40 of 56), the foot is row 50
-    const split = { row: 40, seam: 1, foot: 50 };
-    const flame = (sx: number, sy: number, rot: number) => ({ ...loop(sx, sy, rot, 40 / 56), x: 100, y: 50 });
-    over.show(flame(1, 1, 0) as never, [], ART, 1, 1, split);
-    over.show(flame(1.25, 1.6, 0.3) as never, [], ART, 1.25, 1.6, split);
-    over.show(flame(0.88, 0.62, -0.3) as never, [], ART, 0.88, 0.62, split);
+    const split = { ...CAMPFIRE_SPLIT, foot: 50 };
+    const flame = (sx: number, sy: number) => ({ ...loop(sx, sy, 0, 40 / 56), x: 100, y: 50 });
+    const none = new Array(CAMPFIRE_SPLIT.bands).fill(0) as number[];
+    over.show(flame(1, 1) as never, [], ART, 1, 1, split, none);
+    const bend = none.map((_, i, all) => (i === all.length - 1 ? 0 : (all.length - 1 - i) * 0.5));
+    over.show(flame(1.25, 1.6) as never, [], ART, 1.25, 1.6, split, bend);
+    over.show(flame(0.88, 0.62) as never, [], ART, 0.88, 0.62, split, bend);
     // one cut, one upload, however the answer moves
     expect(put).toHaveBeenCalledTimes(1);
-    // the flame: scaled and turned, cropped down to the cut line and one seam row, origin on the cut line
-    expect([img.scaleX, img.scaleY, img.rotation]).toEqual([0.88 / ART, 0.62 / ART, -0.3]);
-    expect(img.originY).toBeCloseTo(40 / 56, 10);
-    expect(img.crop?.[1]).toBe(0);
-    expect(img.crop?.[3]).toBeGreaterThan(0);
+    // every band: the flame's scale, no turn, origin on the cut line, its own level rows, moved by its own shift; the one on the logs stays where it is
+    expect(bands.length).toBe(CAMPFIRE_SPLIT.bands - 1);
+    for (const [i, band] of bands.entries()) {
+      expect([band.scaleX, band.scaleY, band.rotation]).toEqual([0.88 / ART, 0.62 / ART, 0]);
+      expect(band.originY).toBeCloseTo(40 / 56, 10);
+      expect(band.visible).toBe(true);
+      expect(band.x - img.x).toBeCloseTo(bend[i]!, 10);
+      expect(band.crop?.[1] ?? -1).toBeGreaterThanOrEqual(0);
+    }
+    // the bands tile the flame part without a gap or an overlap, down to the lowest, which also reaches one seam row under the logs
+    const rows = [...bands, img].map((band) => [band.crop![1]!, band.crop![1]! + band.crop![3]!]);
+    for (let i = 1; i < rows.length; i++) expect(rows[i]![0]).toBe(rows[i - 1]![1]);
+    expect([img.scaleX, img.scaleY, img.rotation]).toEqual([0.88 / ART, 0.62 / ART, 0]);
     // the logs: the frame's own size, level and no turn, origin on the foot, cropped from the cut line down
     expect([logs.scaleX, logs.scaleY, logs.rotation]).toEqual([1 / ART, 1 / ART, 0]);
     expect(logs.originY).toBeCloseTo(50 / 56, 10);
@@ -98,9 +111,9 @@ describe('the night copy of a fire answers by transform, not by a new cut', () =
     expect(logs.depth).toBeGreaterThan(img.depth);
     const cut = logs.crop?.[1] ?? 0;
     expect(cut).toBeGreaterThan(0);
-    // the flame's crop reaches the cut line, so no crack opens between the two
-    expect((img.crop?.[3] ?? 0)).toBeGreaterThanOrEqual(cut);
+    // the lowest band reaches the cut line, so no crack opens between the flame and the logs
+    expect(img.crop![1]! + img.crop![3]!).toBeGreaterThanOrEqual(cut);
     over.hide();
-    expect([img.visible, logs.visible]).toEqual([false, false]);
+    expect([img, logs, ...bands].map((o) => o.visible)).toEqual(new Array(CAMPFIRE_SPLIT.bands + 1).fill(false));
   });
 });

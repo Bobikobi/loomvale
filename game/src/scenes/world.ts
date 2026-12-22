@@ -75,6 +75,7 @@ import { TORCH_FLAME_FRAMES, TORCH_FLAME_MS, TORCH_PREFIX, torchAhead, torchCopy
 import { FrameAlpha, NormalMaps, sheetKeyOf } from '../normal-maps';
 import { POOL_ART, PaintedPool, type PoolCaster, type PoolLight } from '../painted-pool';
 import { FlameOver, type FlameSplit } from '../flame-over';
+import { bandRows, bendShifts } from '../flame-bend';
 import { type CasterBody, type CasterCover, LYING_PIECES, type SheetMaps, bodiesInReach, steadyCoverKey } from '../pool-casters';
 import { frontCutOf } from '../painted-front';
 import { shutTiles } from '../painted-wild';
@@ -299,6 +300,9 @@ interface Fire {
   pv?: Phaser.GameObjects.Sprite;
   /** the same loop's logs, from the split row down: drawn at the frame's own size and level, never answered (the flame above them is `pv`) */
   logs?: Phaser.GameObjects.Sprite;
+  /** the flame part's upper bands, top first (`pv` is the lowest, on the logs), each moved sideways by `bendShifts` so a lean bends from the logs (flame-bend.ts) */
+  bands?: Phaser.GameObjects.Sprite[];
+  bendShifts?: number[];
   /** the loop's unanswered box in world px, reused each frame for the night copy's cover list */
   flameBox?: Phaser.Geom.Rectangle;
   pvOn?: boolean;
@@ -1822,27 +1826,54 @@ export class WorldScene extends Phaser.Scene {
       const [fw, fh] = EFFECTS.campfire.frame;
       const depth = night && !(app.painted && this.pool) ? this.fireNightDepth() + 0.8 : f.baseDepth;
       // the flame is turned and scaled about the line the logs begin on, so the wood does not swell or tilt with it (the answer is a transform of this sprite alone)
-      f.pv.setOrigin(EFFECTS.campfire.pivot[0] / fw, CAMPFIRE_CUT.row / fh).setCrop(0, 0, fw, CAMPFIRE_CUT.row + CAMPFIRE_CUT.seam);
+      // (the lowest band, on the logs, is this sprite; the bands above it are `f.bands`, level pieces of the same frame that a lean moves sideways)
+      const nb = CAMPFIRE_CUT.bands - 1;
+      const bands = (f.bands ??= []);
+      while (bands.length < nb) {
+        const band = this.effects.make('campfire', f.spr.x, f.spr.y, f.baseDepth);
+        if (!band) break;
+        bands.push(band);
+      }
+      const [lowFrom, lowTo] = bandRows(CAMPFIRE_CUT, nb);
+      f.pv.setOrigin(EFFECTS.campfire.pivot[0] / fw, CAMPFIRE_CUT.row / fh).setCrop(0, lowFrom, fw, lowTo - lowFrom);
+      bands.forEach((band, i) => {
+        const [from, to] = bandRows(CAMPFIRE_CUT, i);
+        band.setOrigin(EFFECTS.campfire.pivot[0] / fw, CAMPFIRE_CUT.row / fh).setCrop(0, from, fw, to - from);
+      });
       // on a painted land it stands at its own row at every hour, like the painting's pieces: lifted over the night it lay over the house in front of the hearth
       f.pv.setPosition(f.spr.x, f.spr.y - 1 - (CAMPFIRE_CUT.foot - CAMPFIRE_CUT.row) * base).setScale(base).setDepth(depth).setVisible(true);
       f.logs?.setCrop(0, CAMPFIRE_CUT.row, fw, fh - CAMPFIRE_CUT.row).setPosition(f.spr.x, f.spr.y - 1).setScale(base).setDepth(depth + 0.01).setVisible(true);
       if (!RICH.motion) {
         f.pv.setFrame(0);
         f.logs?.setFrame(0);
+        for (const band of bands) band.setFrame(0);
       }
       // darkened with a painted night like the land: what the copy over the pool leaves out (flamesOverPool) then takes the ground's light, never the drawn colour lifted again
       const dark = night && !!app.painted?.baseMode && !!this.pool;
       f.pv.setLighting(dark);
       f.logs?.setLighting(dark);
+      for (const band of bands) band.setLighting(dark);
+      this.placeBands(f);
       f.spr.setVisible(false);
       f.pvOn = true;
     } else if (f.pvOn) {
       f.pv?.setVisible(false);
       f.logs?.setVisible(false);
+      for (const band of f.bands ?? []) band.setVisible(false);
       // (the fire the player kindled and then lost has no look to give back)
       if (!gone) f.spr.setVisible(true);
       f.pvOn = false;
     }
+  }
+
+  /** The bands above the flame's lowest one stand where it stands, each moved sideways by its own bend shift (zero when the fire is not answering). */
+  private placeBands(f: Fire): void {
+    const pv = f.pv;
+    if (!pv || !f.bands) return;
+    f.bands.forEach((band, i) => {
+      band.setVisible(pv.visible);
+      if (pv.visible) band.setPosition(pv.x + (f.bendShifts?.[i] ?? 0), pv.y).setScale(pv.scaleX, pv.scaleY).setRotation(0).setDepth(pv.depth);
+    });
   }
 
   /**
@@ -3754,11 +3785,13 @@ export class WorldScene extends Phaser.Scene {
       const flared = 1 + FIRE_ANSWER_LOOK.feedHeight * a.flare;
       const height = (a.flameHeight / FIRE_ANSWER_LOOK.height[f.stage]) * flared;
       if (f.pv?.visible) {
-        // The answer is a transform of the drawn loop and of its night copy, about the flame's foot: FlameOver keeps its cut keyed to the unanswered frame
-        // (flamesOverIn gives it the answer to undo for the key), so nothing is cut or uploaded again when the flame grows, leans or breathes.
+        // The answer is a transform of the drawn loop and of its night copy: a scale about the line the logs begin on and a bend rooted there (flame-bend.ts). FlameOver keeps its cut
+        // keyed to the unanswered frame (flamesOverIn gives it the answer to undo for the key), so nothing is cut or uploaded again when the flame grows, leans or breathes.
         const base = this.effects.scale * campfireFit(f.stage);
         const breath = 1 + FIRE_ANSWER_LOOK.breath * Math.sin((seconds * FIRE_ANSWER_LOOK.breathHz + f.phase) * Math.PI * 2);
-        f.pv.setScale(base * a.flameWidth * (1 + FIRE_ANSWER_LOOK.feedWidth * a.flare), base * height * breath).setRotation(a.flameLean);
+        f.pv.setScale(base * a.flameWidth * (1 + FIRE_ANSWER_LOOK.feedWidth * a.flare), base * height * breath).setRotation(0);
+        bendShifts((f.bendShifts ??= []), CAMPFIRE_CUT.bands, a.flameLean, CAMPFIRE_CUT.row * f.pv.scaleY, f.pv.scaleX, FIRE_ANSWER_LOOK.bendPower);
+        this.placeBands(f);
       }
       if (f.flame.visible && (!painted || f.stage === 'low') && this.fireInView(x, y, FIRE_SPRITE_PAD)) {
         f.flame.setScale(f.flame.scaleX, f.baseY * tongueBreath(time, f.phase) * height).setRotation(a.flameLean);
@@ -3809,6 +3842,7 @@ export class WorldScene extends Phaser.Scene {
     for (const f of this.fires.values()) if (f.pv && f.pvOn && RICH.motion && (!this.fireAnswers || this.fireInView(f.spr.x, f.spr.y, T * 2))) {
       this.effects.loop(f.pv, 'campfire', time, f.phase * 1000);
       if (f.logs) this.effects.loop(f.logs, 'campfire', time, f.phase * 1000);
+      for (const band of f.bands ?? []) this.effects.loop(band, 'campfire', time, f.phase * 1000);
     }
     for (const d of this.drifting) d.update(time);
     if (RICH.motion && !app.painted?.hold.has('wind')) this.maskSway.update(time, this.cameras.main.worldView, this.windNow());
@@ -5817,7 +5851,7 @@ export class WorldScene extends Phaser.Scene {
       const h = f.pv.scaleY / base;
       const box = (f.flameBox ??= new Phaser.Geom.Rectangle());
       box.setTo(f.pv.x - f.pv.originX * f.pv.displayWidth / w, f.pv.y - f.pv.originY * f.pv.displayHeight / h, f.pv.displayWidth / w, f.pv.displayHeight / h);
-      over.show(f.pv, this.coversOf(f.pv, box), POOL_ART, w, h, CAMPFIRE_CUT);
+      over.show(f.pv, this.coversOf(f.pv, box), POOL_ART, w, h, CAMPFIRE_CUT, f.bendShifts);
     }
   }
 
