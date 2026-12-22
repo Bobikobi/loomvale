@@ -312,6 +312,9 @@ export function checkMapPlan(b: Bundle, origin: Record<string, string>): Issue[]
   const plan = m.plan;
   if (!plan) return issues;
   const seen = new Set<string>();
+  // The quests that open the regions the exits lead to. What this lets through: a typo in the quest of a region an exit leads to is not caught.
+  const exitTo = new Set((plan.exits ?? []).map((e) => e.to));
+  const beyond = new Set((plan.regions ?? []).filter((r) => exitTo.has(r.id)).map((r) => r.opens_by));
   (plan.regions ?? []).forEach((r, i) => {
     const where = `map.plan.regions.${i}`;
     if (seen.has(r.id)) err(where, `region "${r.id}" is named twice`);
@@ -319,8 +322,8 @@ export function checkMapPlan(b: Bundle, origin: Record<string, string>): Issue[]
     r.cells.forEach(([x, y, w, h], k) => {
       if (x + w > m.width || y + h > m.height) err(`${where}.cells.${k}`, 'reaches past the edge of the map');
     });
-    // a region may name its quest before it is written: its gate stays shut ground until then, and the check says so
-    if (r.opens_by !== undefined && r.opens_by !== 'wake' && !Object.hasOwn(b.quests, r.opens_by)) {
+    // a region of this land that names a quest nobody wrote is told; one an exit leads to waits for its own land, and its quest with it
+    if (r.opens_by !== undefined && r.opens_by !== 'wake' && !Object.hasOwn(b.quests, r.opens_by) && !beyond.has(r.opens_by)) {
       warn(`${where}.opens_by`, `region "${r.id}" names missing quest "${r.opens_by}"`);
     }
   });

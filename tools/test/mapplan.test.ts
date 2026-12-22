@@ -121,6 +121,23 @@ it('warns once per plan region with a missing quest', () => {
   ]);
 });
 
+it('stays silent on a missing quest that opens a region an exit leads to, and warns on any other', () => {
+  const region = { purpose: 'stop' as const, cells: [[0, 0, 1, 1]] as [number, number, number, number][] };
+  const regions = [
+    { ...region, id: 'core/next-land', opens_by: 'core/later' },
+    // the ground behind it, opened by the same quest
+    { ...region, id: 'core/next-land-beyond', opens_by: 'core/later' },
+    { ...region, id: 'core/here', opens_by: 'core/missing' },
+  ];
+  const exits = [{ id: 'core/way-out', at: [0, 0] as [number, number], to: 'core/next-land', min_road_steps: 1 }];
+  const lines = (plan: Bundle['map']['plan']) =>
+    checkMapPlan({ ...bundle, map: { ...bundle.map, plan } }, {}).filter((issue) => issue.where.endsWith('.opens_by')).map((issue) => issue.message);
+  const here = 'region "core/here" names missing quest "core/missing"';
+  expect(lines({ regions, exits })).toEqual([here]);
+  // with no exit to it, the same region is told
+  expect(lines({ regions })).toEqual(['region "core/next-land" names missing quest "core/later"', 'region "core/next-land-beyond" names missing quest "core/later"', here]);
+});
+
 describe('G71: the first night is held by size', () => {
   it('measures daylight from waking at noon to the first dusk with the params clock', () => {
     // tick 0 is noon; night begins at 20:00, eight game hours of a day later
