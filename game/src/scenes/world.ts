@@ -628,6 +628,9 @@ export class WorldScene extends Phaser.Scene {
   private rainTiles = new Map<Landing, number[]>();
   private rainWash: Phaser.GameObjects.Rectangle | undefined;
   private rainNow = -1;
+  /** the live intensity of the painted rain's drops, 0..1, this frame's (painted.ts stepRain), or -1 when nothing feeds it: the rain's sound follows it */
+  private rainHeard = -1;
+  private rainHeardAt = -1e9;
   /** the ambience bed the player's region card asks now; unset so the next shade asks again */
   private bedNow: string | undefined;
   private banks: { img: Phaser.GameObjects.Image; key: string; tile: number; seed: number; drift: number; at: number; periods: number; moved: number }[] = [];
@@ -3711,6 +3714,17 @@ export class WorldScene extends Phaser.Scene {
   }
 
   /**
+   * The painted page tells the level of its drops each frame (-1: none, the day's level is heard): the rain bed follows the same eased level the drops are drawn by,
+   * so the sound and the drops rise and fall together. A level not told for half a second (the page stopped stepping) is dropped.
+   */
+  hearRain(level: number): void {
+    this.rainHeard = level;
+    this.rainHeardAt = this.time.now;
+    if (level >= 0) sound.rain(level, this.room !== undefined);
+    else sound.rainOff(this.rainNow);
+  }
+
+  /**
    * The rain the painted page draws smooth (painted-rain.ts): the day's share of the decided look, 0 on a dry day, in a room and with motion off (as the classic
    * door's emitters, `buildRain`, which stay cut on that page).
    */
@@ -3870,7 +3884,7 @@ export class WorldScene extends Phaser.Scene {
       this.shadeFor(s);
       const wind = app.painted?.gustAtPlayer(time) ?? gustAt(this.body.x, this.body.y, time / 1000) / 2;
       const nature = natureAt(this.b, s.tick, this.body.x / ART_PX, this.body.y / ART_PX, CLOUD_BUCKETS[this.cloudDay] ?? 1, app.painted?.houseDawn());
-      sound.weather(this.rainNow, wind, this.room !== undefined, nature);
+      sound.weather(this.rainHeard >= 0 && this.time.now - this.rainHeardAt < 500 ? this.rainHeard : this.rainNow, wind, this.room !== undefined, nature);
       this.showSignatures(s);
       this.hearPlace(s);
     }
@@ -5928,6 +5942,8 @@ export class WorldScene extends Phaser.Scene {
     const list: (Phaser.GameObjects.Image | Phaser.GameObjects.Sprite)[] = [];
     for (const g of this.children.list) {
       if (g === p || this.workTool?.isPicture(g) || !(g instanceof Phaser.GameObjects.Image || g instanceof Phaser.GameObjects.Sprite)) continue;
+      // a painted wall's strip stands at its unit's corner: painted.ts stripCovers gives the ones over a body
+      if (app.painted?.isStrip(g)) continue;
       // a rectangle of a piece drawn row by row is as near as its piece: its own y is its top, not its feet
       const at = app.painted?.stand?.spriteOf(g) ?? g;
       if (nearBy(at.x, at.y, p.x, p.y)) list.push(g);
@@ -6093,6 +6109,8 @@ export class WorldScene extends Phaser.Scene {
         if (long.length !== out.length || long.some((x, i) => x.key !== out[i]!.key)) this.coverCounts.wrong++;
       }
     }
+    // the painted walls before this body, each by its own rectangle; the painting's own pieces and trees get none
+    app.painted?.stripCovers(p, out);
     // the thread grass is drawn by layers, not sprites: what it hides of this body, or stands of it in front of this piece, keeps the ground's light too
     const grass = app.painted?.grassCover(p, pb, from);
     if (grass) out.push(grass);
