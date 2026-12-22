@@ -8,7 +8,7 @@ import { ageGate, parseBirthDate } from './age';
 import { AGE_COOKIE, clearCookie, cookie, FLOW_COOKIE, readCookie, SESSION_COOKIE, SIGNUP_COOKIE } from './cookies';
 import { NOT_A_PLACE, type CountryLookup } from './country';
 import { clientOf, inboxOf, RateLimit } from './limits';
-import type { Mailer } from './mailer';
+import { MailRefused, type Mailer } from './mailer';
 import { PROVES_ADDRESS, SignInRefusal, WEAKER_WAYS, type OAuthProvider, type ProvenIdentity, type ProviderId } from './provider';
 import { CLOSED_ACCOUNT_GRACE_MS, type AuthStore } from './store';
 import { isToken, newToken, pkceChallenge, sameSecret, tokenHash } from './tokens';
@@ -314,9 +314,12 @@ export function createSignIn(options: SignInOptions): SignIn {
       try {
         await mailer.send(mail);
       } catch (error) {
-        // no mail went out, so none is counted: else three failures answer "sent" for the rest of a link's life with nothing sent
-        linksByInbox.giveBack(inboxOf(email), at);
-        await store.dropEmailLink(tokenHash(token));
+        // no mail went out, so none is counted: else three failures answer "sent" for the rest of a link's life with nothing sent.
+        // With no answer the mail may still arrive: its link stays good, and counted
+        if (error instanceof MailRefused) {
+          linksByInbox.giveBack(inboxOf(email), at);
+          await store.dropEmailLink(tokenHash(token));
+        }
         throw error;
       }
     }

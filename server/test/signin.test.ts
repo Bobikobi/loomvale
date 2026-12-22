@@ -6,6 +6,7 @@ import { createGameApi, createPlayerRecord, createSignIn, discordProvider, googl
 import { countryLookup, type CountryLookup } from '../src/auth/country';
 import { ageGate, ageOn, consentAge, parseBirthDate, UNKNOWN_COUNTRY_AGE } from '../src/auth/age';
 import { takeOpening } from '../src/handover';
+import { MailRefused } from '../src/auth/mailer';
 import { LINK_SCRIPT } from '../src/auth/signin';
 import { pkceChallenge, tokenHash } from '../src/auth/tokens';
 import { loadBundle } from '../../tools/test/helpers/world.js';
@@ -66,7 +67,7 @@ async function ready(options: { google?: boolean; discord?: boolean; discordTime
   const discord = new FakeDiscord();
   const outbox: Mail[] = [];
   /** while on, no mail goes out */
-  const mailFault = { on: false };
+  const mailFault = { on: false, answered: true };
   // the redirect is built on the port, so the sign-in is made once the server listens
   const late: { signIn?: SignIn } = {};
   server = createGameApi({
@@ -83,7 +84,7 @@ async function ready(options: { google?: boolean; discord?: boolean; discordTime
     bundle,
     // `ownKeys` leaves the key to the sign-in's own source, as the API runs it
     ...(options.ownKeys ? {} : { newSeed: () => SECRET_SEED }),
-    mailer: { name: 'test', send: (mail) => (mailFault.on ? Promise.reject(new Error('the mail provider is down')) : Promise.resolve(void outbox.push(mail))) },
+    mailer: { name: 'test', send: (mail) => (mailFault.on ? Promise.reject(mailFault.answered ? new MailRefused('the mail provider refused') : new Error('no answer in time')) : Promise.resolve(void outbox.push(mail))) },
     google: options.google === false ? undefined : googleProvider({ clientId: CLIENT_ID, clientSecret: CLIENT_SECRET, fetch: google.fetch, timeoutMs: options.googleTimeoutMs }),
     discord: options.discord === false ? undefined : discordProvider({ clientId: DISCORD_CLIENT_ID, clientSecret: DISCORD_CLIENT_SECRET, fetch: discord.fetch, timeoutMs: options.discordTimeoutMs }),
     publicOrigin: base,
@@ -592,6 +593,20 @@ describe('sign-in by an email link (NEXT 18 e)', () => {
     w.mailFault.on = false;
     for (let n = 0; n < 4; n++) expect((await ask()).status).toBe(202);
     expect(w.outbox).toHaveLength(3);
+  });
+
+  test('a mail provider that gave no answer may have sent the mail: its link stays good and is counted', async () => {
+    const w = await ready();
+    const noise = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    const ask = () => w.browser.request('/auth/email/start', { method: 'POST', json: { email: 'player@example.com' } });
+    w.mailFault.on = true;
+    w.mailFault.answered = false;
+    for (let n = 0; n < 3; n++) expect((await ask()).status).toBe(500);
+    noise.mockRestore();
+    expect(w.store.links.size).toBe(3);
+    w.mailFault.on = false;
+    expect((await ask()).status).toBe(202);
+    expect(w.outbox).toHaveLength(0);
   });
 
   test('an address that already has an account signs in to it, whichever way it was proven first', async () => {
