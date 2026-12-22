@@ -495,18 +495,38 @@ export function outOfReach(r: CasterRaster, L: CasterLight): boolean {
   return !withinReach(L, { x0: r.x, x1: r.x + r.w, y0: r.y, y1: r.y + r.h, foot: r.foot, rows: r.rows }, r.lying === true, L.R + REACH_EDGE);
 }
 
-/** How near a texel in the box x0..x1, y0..y1 standing over the ground rows f0..f1 can lie to light `L`: sideways to the box, down by the ground distance (lying: all ground). */
-function nearestIn(L: { x: number; y: number }, x0: number, x1: number, y0: number, y1: number, f0: number, f1: number, lying: boolean): number {
+/**
+ * Whether a body's texels take their height over the ground at a right angle to the ground's distance: a piece whose parts stand on rows of their own. Added onto it, as every other body's is,
+ * a wall standing behind a light went dark an art px a px up. The one place that says which sum is read: the fill on either side (gpu-body-light.ts reads it as uHasFeet) and the reach
+ * both the fill and the keys test.
+ */
+function squareHeight(rows: Reach | undefined, lying: boolean | undefined): boolean {
+  return rows !== undefined && lying !== true;
+}
+
+/** How near a texel in the box x0..x1, y0..y1 of a body standing on the row `foot` can lie to light `L`: sideways to the box, down by the ground distance (lying: all ground). */
+function nearestIn(L: { x: number; y: number }, x0: number, x1: number, y0: number, y1: number, foot: number, lying: boolean): number {
   const dx = Math.max(0, x0 - 1 - L.x, L.x - (x1 + 1));
-  const g0 = lying ? (y0 - L.y) / SQUASH : (f0 - L.y) / SQUASH + (y0 - f0);
-  const g1 = lying ? (y1 + 1 - L.y) / SQUASH : (f1 - L.y) / SQUASH + (y1 + 1 - f1);
+  const g0 = lying ? (y0 - L.y) / SQUASH : (foot - L.y) / SQUASH + (y0 - foot);
+  const g1 = lying ? (y1 + 1 - L.y) / SQUASH : (foot - L.y) / SQUASH + (y1 + 1 - foot);
   const dy = g0 <= 0 && g1 >= 0 ? 0 : Math.min(Math.abs(g0), Math.abs(g1)) - 1;
   return Math.hypot(dx, Math.max(0, dy));
 }
 
-/** `nearestIn` for one part of a piece at `b`: a texel past the piece's last column or row reads the pixel beside it (EDGE_TAPS), so its box ends a texel later. */
+/** How far 0 lies from the range a..b. */
+function off0(a: number, b: number): number {
+  return a > 0 ? a : b < 0 ? -b : 0;
+}
+
+/**
+ * `nearestIn` for one part of a piece at `b` (squareHeight): the least it can lie sideways, down the ground and over it, each on its own, so never more than its nearest texel's. A texel past
+ * the piece's last column or row reads the pixel beside it (EDGE_TAPS), so the part's box ends a texel later.
+ */
 function partWithin(L: { x: number; y: number }, b: SteadyBounds, p: RowReach, R: number): boolean {
-  return nearestIn(L, b.x0 + p.x0, b.x0 + p.x1 + 2, b.y0 + p.y0, b.y0 + p.y1 + 2, b.foot + p.g0, b.foot + p.g1, false) < R;
+  const dx = off0(b.x0 + p.x0 - 1 - L.x, b.x0 + p.x1 + 3 - L.x);
+  const ground = off0(b.foot + p.g0 - L.y, b.foot + p.g1 - L.y) / SQUASH;
+  const height = Math.max(0, off0(b.y0 + p.y0 - (b.foot + p.g1), b.y0 + p.y1 + 3 - (b.foot + p.g0)) - 1);
+  return Math.sqrt(dx * dx + ground * ground + height * height) < R;
 }
 
 /**
@@ -514,8 +534,8 @@ function partWithin(L: { x: number; y: number }, b: SteadyBounds, p: RowReach, R
  * of their own (`b.rows`) is within when one of its parts is; a light past the bounds of them all is past each, so most lights cost one test. Read every frame: it makes nothing.
  */
 export function withinReach(L: { x: number; y: number }, b: SteadyBounds, lying: boolean, R: number): boolean {
-  const rows = lying ? undefined : b.rows;
-  if (!rows) return nearestIn(L, b.x0, b.x1, b.y0, b.y1, b.foot, b.foot, lying) < R;
+  const rows = b.rows;
+  if (!rows || !squareHeight(rows, lying)) return nearestIn(L, b.x0, b.x1, b.y0, b.y1, b.foot, lying) < R;
   if (!partWithin(L, b, rows.all, R)) return false;
   for (const p of rows.reach) if (partWithin(L, b, p, R)) return true;
   return false;
@@ -594,6 +614,7 @@ export function lightCaster(r: CasterRaster, k: number, lights: readonly ReadyLi
   const sy = r.y + Math.floor(k / r.w);
   const foot = r.feet?.[k] ?? r.foot;
   const own = r.body?.[k];
+  const square = squareHeight(r.rows, r.lying);
   reliefOf(r, k, NORMAL);
   let top = 0;
   let wsum = 0;
@@ -621,12 +642,14 @@ export function lightCaster(r: CasterRaster, k: number, lights: readonly ReadyLi
     // height over its foot does not lie on the ground and counts as it is, so a body drawn r x SQUASH above the light is lit as one r to its side; a lying one is all ground
     // its own light runs from the flame, its height over the foot, across the body as drawn (OWN_LIGHT)
     const ground = r.lying ? (sy + 0.5 - L.y) / SQUASH : (foot - L.y) / SQUASH + (sy + 0.5 - foot);
+    // a piece on rows of its own: its height at a right angle to the ground's distance (squareHeight), so its wall keeps the light its foot has
+    const far = square ? ((foot - L.y) / SQUASH) ** 2 + (sy + 0.5 - foot) ** 2 : ground * ground;
     let lev: number;
     let lev0: number;
     if (L.own && L.base) {
       // a window's own light on its house (readyLights): the ground pool's level, or the window's where it is more; the window's falls off from one art px outside the glass
       // (the glass and its frame's ring keep the ground's: no even, bright ring round the glass), `sx` times faster sideways, and fades in from the glass's top down to its middle
-      const qb = Math.round(Math.sqrt(px * px + ground * ground) * 4);
+      const qb = Math.round(Math.sqrt(px * px + far) * 4);
       const below = qb < L.base.length ? L.base[qb]! : 0;
       const py = sy + 0.5 - L.fy!;
       const [hw, hh] = L.half!;
@@ -638,8 +661,8 @@ export function lightCaster(r: CasterRaster, k: number, lights: readonly ReadyLi
       lev = Math.max(mine, below);
       lev0 = below;
     } else {
-      const py = L.own ? sy + 0.5 - L.fy! : ground;
-      const q = Math.round(Math.sqrt(px * px + py * py) * 4);
+      const py = sy + 0.5 - (L.fy ?? 0);
+      const q = Math.round(Math.sqrt(px * px + (L.own ? py * py : far)) * 4);
       lev = q < L.table.length ? L.table[q]! : 0;
       lev0 = lev;
     }

@@ -1219,16 +1219,96 @@ describe('a piece whose parts stand on rows of their own is lit from each part\'
     expect(lightRows(undefined, H - 1, W, H)).toBeUndefined();
     expect(lightRows({ base: [[0, H - 1], [W - 1, H - 1]] }, H - 1, W, H)).toBeUndefined();
   });
-  test('one body standing on the foot, given rows, is lit as it is with none: the rows add no light of their own', () => {
+  test('one body standing on the foot, given rows, takes at its foot what it takes with none: the rows change how its height counts and nothing else', () => {
     const whole1 = { x0: 0, y0: 0, x1: W - 1, y1: H - 1, g0: 0, g1: 0 };
     const zero = rasterCaster(at, { ...whole, rows: { d: new Int16Array(W * H), body: new Uint8Array(W * H).fill(1), bodies: 2, all: whole1, reach: [whole1] } }, 4, 0, 0);
     const none = rasterCaster(at, whole, 4, 0, 0);
     const L = [lamp(none.cx, none.foot - 20), lamp(none.cx + 70, none.foot + 10, { held: true })];
-    const a = lightBody(zero, readyLights(zero, L)).share;
-    const b = lightBody(none, readyLights(none, L)).share;
+    const a = lightBody(zero, readyLights(zero, L)).levels;
+    const b = lightBody(none, readyLights(none, L)).levels;
     let most = 0;
-    for (let k = 0; k < none.w * none.h; k++) if (none.mask[k]) most = Math.max(most, Math.abs(a[k]! - b[k]!));
-    expect(most).toBeLessThan(1e-6);
+    let lit = 0;
+    for (let i = 0; i < none.w; i++) {
+      const k = (H - 1) * none.w + i;
+      if (!none.mask[k]) continue;
+      for (let l = 0; l < 2; l++) {
+        lit += b[k * 2 + l]!;
+        // half an art px of height is all the two sums differ by there: a quarter step of the table
+        most = Math.max(most, Math.abs(a[k * 2 + l]! - b[k * 2 + l]!));
+      }
+    }
+    expect(lit).toBeGreaterThan(20);
+    expect(most).toBeLessThan(0.02);
+  });
+  test('a body without rows is lit by the sum it always was, to the bit: its height added onto the ground\'s distance', () => {
+    const r = rasterCaster(at, whole, 4, 0, 0);
+    let wrong = 0;
+    let lit = 0;
+    for (const [dx, dy] of [[0, -50], [40, -10], [-70, 20], [10, 45]] as const) {
+      const L = lamp(r.x + 60 + dx, r.foot + dy);
+      const got = lightBody(r, readyLights(r, [L])).levels;
+      for (let k = 0; k < r.w * r.h; k++) if (r.mask[k]) {
+        const px = r.x + (k % r.w) + 0.5 - L.x;
+        const ground = (r.foot - L.y) / SQUASH + (r.y + Math.floor(k / r.w) + 0.5 - r.foot);
+        const want = Math.fround(poolSmoothLevel(Math.round(Math.sqrt(px * px + ground * ground) * 4) / 4, L.R));
+        if (want > 0) lit++;
+        if (got[k] !== want) wrong++;
+      }
+    }
+    expect(wrong).toBe(0);
+    expect(lit).toBeGreaterThan(5000);
+  });
+  test('a wall keeps its foot\'s light 30 art px up, whether the light stands before it or behind it', () => {
+    const r = rasterCaster(at, maps(), 4, 0, 0);
+    // the wall's row is 40: from 30 px in front of it to 20 px behind it
+    for (const y of [70, 60, 50, 41, 30, 20]) {
+      const L = lamp(r.x + 80, r.y + y);
+      const got = lightBody(r, readyLights(r, [L]), undefined, 1, true).levels;
+      let most = 0;
+      for (let i = 10; i < W - 10; i += 5) {
+        const ground = poolSmoothLevel(Math.hypot(r.x + i + 0.5 - L.x, (r.y + 41 - L.y) / SQUASH), L.R);
+        let sum = 0;
+        for (let up = 0; up < 30; up++) sum += got[(40 - up) * r.w + i]!;
+        most = Math.max(most, Math.abs(sum / 30 - ground));
+      }
+      expect(most).toBeLessThan(0.1);
+    }
+  });
+  test('the reach of a piece on rows of its own never lies past its nearest texel, for random parts and lights', () => {
+    let seed = 7;
+    const rnd = (n: number) => {
+      seed = (seed * 1103515245 + 12345) & 0x7fffffff;
+      return Math.floor((seed / 0x7fffffff) * n);
+    };
+    let wrong = 0;
+    let within = 0;
+    let past = 0;
+    for (let n = 0; n < 24; n++) {
+      const box = (): NonNullable<PieceStand['parts']>[number] => {
+        const x = rnd(90);
+        const y = rnd(110);
+        const y1 = y + 5 + rnd(40);
+        return { box: [x, y, x + 5 + rnd(24), y1], ground: y1 + rnd(20) - 5 };
+      };
+      const rows = lightRows({ base: [[0, 30 + rnd(60)], [119, 30 + rnd(60)]], parts: [box(), box()], flat: [[[60, 100], [119, 100], [119, 159], [60, 159]]] }, H - 1, W, H)!;
+      // drawn in patches, so the nearest texel is not always a box's corner
+      const holes = sheet(W, H, up, (x, y) => (x * 7 + y * 13 + n) % 17 < 5);
+      const r = rasterCaster(at, { ...holes, rows }, 4, 0, 0);
+      const b = { x0: r.x, x1: r.x + r.w, y0: r.y, y1: r.y + r.h, foot: r.foot, rows: r.rows };
+      for (let m = 0; m < 12; m++) {
+        const L = { x: r.x - 150 + rnd(W + 300), y: r.y - 100 + rnd(H + 200) };
+        let near = Infinity;
+        for (let k = 0; k < r.w * r.h; k++) if (r.mask[k]) {
+          const foot = r.feet![k]!;
+          near = Math.min(near, Math.hypot(r.x + (k % r.w) + 0.5 - L.x, (foot - L.y) / SQUASH, r.y + Math.floor(k / r.w) + 0.5 - foot));
+        }
+        if (!withinReach(L, b, false, near + 0.01)) wrong++;
+        if (withinReach(L, b, false, 125)) within++;
+        else past++;
+      }
+    }
+    expect(wrong).toBe(0);
+    expect(Math.min(within, past)).toBeGreaterThan(20);
   });
   test('each part is a body of its own: the part a lamp stands by takes the ground\'s light there on the whole, whatever the wall behind it takes, and baked ground takes the level straight', () => {
     const r = rasterCaster(at, maps(), 4, 0, 0);
