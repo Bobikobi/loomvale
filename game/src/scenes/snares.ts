@@ -1,11 +1,11 @@
 /**
- * The snares the player has set (`player.snares`), each lying on its tile as the kit's own snare picture: the noose with its peg, drawn
- * flat, so it is under whoever walks by. Drawn when the state changes and never a frame between. Display only.
+ * The snares the player has set (`player.snares`), each lying on its tile as the kit's own snare picture: the noose with its peg, at a find's
+ * size on the ground and flat, so it is under whoever walks by. Drawn when the state changes and never a frame between. Display only.
  */
 import type * as Phaser from 'phaser';
 import type { PublicState } from '@game/kernel';
 import { T } from '../config';
-import { kitImage } from '../kitart';
+import { kitImage, layOnGround } from '../kitart';
 
 export const SNARE_REF = 'core/base-kit:items/snare';
 
@@ -25,7 +25,7 @@ export class SnareLayer {
     if (lying.size === 0 || !this.scene.textures.exists(SNARE_REF)) return;
     for (const [key, at] of lying) {
       if (this.shown.has(key)) continue;
-      const img = kitImage(this.scene, (at[0] + 0.5) * T, (at[1] + 0.5) * T, SNARE_REF).setOrigin(0.5).setDepth(this.depth);
+      const img = layOnGround(kitImage(this.scene, (at[0] + 0.5) * T, (at[1] + 0.5) * T, SNARE_REF)).setOrigin(0.5).setDepth(this.depth);
       this.shown.set(key, img);
       this.added(img);
     }
