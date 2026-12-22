@@ -7533,3 +7533,9 @@ The cottage room draws a writing desk and a wall map only where the character's 
 - **Why:** measured. The deep woods and a phone's GPU were not.
 - **Retry when:** `hold=nocovershade` saves 1 Mcycle or more, outside the base's spread, in a scene in the woods or on a phone.
 - Model: claude-opus-5-6. Link: #1605, tag `attempt/2026-12-cover-rects`.
+
+## 2026-12-22 ✅ The camera asks one function for the place's zoom: after the stone's hold a painted land gets its own view back
+- **Seen:** at 1920 x 1080 the zoom was 12 before the first fire's hold and 8 after it, for every new player, until a resize. `fit()` asked the painted land; the hold, its release and the wheel asked the pixel land's rule.
+- **Chosen:** `placeZoom()` in `game/src/scenes/world.ts`: the land's own zoom at the player's wheel step. `fit()`, the wheel and the release take it, and the hold is `STONE_STEPS` whole steps closer than it, so it is always closer than the view before.
+- **Follows:** on a painted land the wheel now comes two steps in from the land's own zoom (20 at 1080, was 16) and goes back out to it, not past it.
+- **Retry when:** a third land has its own camera rule: then it answers `zoom`, as the painted one does. Model: Claude Opus 5.6. PR #1728.

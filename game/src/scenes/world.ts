@@ -164,7 +164,7 @@ import { GroundChunks } from '../groundchunks';
 import { ChunkStream, WORLD_CHUNK, idleSlice } from '../stream';
 import { adopt, baseOf, densityOf, drawnDensity, drawScaled, feetBelow, fitOf, footOrigin, kitImage, kitSprite, lampPoint, lampsOf, layOnGround, rel, retex, selfLit, setRel, takesHour, unitOf } from '../kitart';
 import { footOf, kitFeetOf, type Foot } from '../kit-feet';
-import { cameraZoom, deviceRatio, pixelRatio, wheelStep, wheelZoom, worldToPage } from '../view';
+import { cameraZoom, deviceRatio, pixelRatio, wheelStep, worldToPage, zoomAtStep } from '../view';
 import { frameBoxShare } from '../painted-scale';
 import { AIR_PREFIX, keptInPainted, offTheGround } from '../idle-air';
 import { FIGURE_ART_H, behindTrunk } from '../contact';
@@ -559,7 +559,6 @@ export class WorldScene extends Phaser.Scene {
   private frameLook = { strength: 0.3, radius: 0.8 };
   private frameKey = '';
   /** the zoom the screen's size asks for, and whether the camera is held close on the returners' stone instead */
-  private baseZoom = 2;
   private stoneHeld = false;
   /** The clock time until which the camera's follow eases in after the stone's release (0 = not easing). */
   private followEaseUntil = 0;
@@ -7179,12 +7178,9 @@ export class WorldScene extends Phaser.Scene {
   private fit(): void {
     const w = this.scale.width;
     const h = this.scale.height;
-    // 4j canvas pixels per unit, j whole (view.ts): the whole step at or above 1.5 times the screen's own
-    const zoom = cameraZoom(Math.min(w, h));
-    this.baseZoom = zoom;
     // a hold on the stone keeps its own zoom through a resize
     this.wheelGlide?.stop();
-    this.cameras.main.setZoom(app.painted ? app.painted.zoom({ cssHeight: h / pixelRatio(), deviceRatio: deviceRatio() }) : this.stoneHeld ? this.heldZoom() : wheelZoom(Math.min(w, h), this.wheel));
+    this.cameras.main.setZoom(this.stoneHeld ? this.heldZoom() : this.placeZoom());
     this.shade.setSize(w, h);
     this.frameKey = '';
     this.drawFrame();
@@ -7202,7 +7198,7 @@ export class WorldScene extends Phaser.Scene {
     this.wheelAt = now;
     this.wheel = next;
     const cam = this.cameras.main;
-    const to = wheelZoom(Math.min(this.scale.width, this.scale.height), next);
+    const to = this.placeZoom();
     const sizeFrame = () => this.vignette?.setDisplaySize(this.scale.width / cam.zoom, this.scale.height / cam.zoom);
     this.wheelGlide?.stop();
     if (!RICH.motion) {
@@ -7283,9 +7279,18 @@ export class WorldScene extends Phaser.Scene {
     });
   }
 
-  /** The stone's zoom: the world's own, STONE_STEPS whole camera steps closer, so its art pixels stay whole device pixels. */
+  /**
+   * The zoom this place has now, for whatever sets or gives back the camera's: the land's own (a painted land has its own rule, painted.ts `zoom`), at the player's wheel step.
+   * Asked by the pixel land's rule alone, the end of the stone's hold left a painted land a third too far out.
+   */
+  private placeZoom(): number {
+    const { width: w, height: h } = this.scale;
+    return zoomAtStep(app.painted ? app.painted.zoom({ cssHeight: h / pixelRatio(), deviceRatio: deviceRatio() }) : cameraZoom(Math.min(w, h)), this.wheel);
+  }
+
+  /** The stone's zoom: STONE_STEPS whole camera steps closer than the view the player has, so its art pixels stay whole device pixels. */
   private heldZoom(): number {
-    return cameraZoom(Math.min(this.scale.width, this.scale.height)) + 4 * STONE_STEPS;
+    return this.placeZoom() + 4 * STONE_STEPS;
   }
 
   /** The hold is over: the zoom comes back to the world's own and the camera follows the player again. */
@@ -7293,7 +7298,7 @@ export class WorldScene extends Phaser.Scene {
     if (!this.stoneHeld) return;
     this.stoneHeld = false;
     const cam = this.cameras.main;
-    cam.setZoom(wheelZoom(Math.min(this.scale.width, this.scale.height), this.wheel)); // the player's own step comes back
+    cam.setZoom(this.placeZoom()); // the player's own step comes back
     this.vignette?.setDisplaySize(this.scale.width / cam.zoom, this.scale.height / cam.zoom);
     // frame-rate free: update() sets the lerp from the frame's dt for these 1200 ms (followLerp), then 1 again
     cam.startFollow(this.player, true, FOLLOW_PER_FRAME_60, FOLLOW_PER_FRAME_60);
