@@ -7448,3 +7448,12 @@ The cottage room draws a writing desk and a wall map only where the character's 
 
 `home.bed` (optional boolean, left out: no bed) says a house has a bed the player may sleep in (the cellar Maru gives, DECISIONS 2026-12-21). Split from the sleep action's pull request because `schema/src/index.ts` is a shared file (AGENTS.md: its own small pull request first, the manager's ruling, as for `home.note`). Nothing reads the field yet and no content sets it; the kernel's `sleep` action and its tests land in the next pull request.
 **Retry when:** a home needs more than one bed or a bed that is not a cellar: then a list or a piece keyed by room, not more flags. Model: claude-sonnet-5-5. Link: this pull request.
+
+## 2026-12-22 ✅ The night's pools are made at dusk, not by the lantern: a lamp, a window and a fire light the painted ground in every night (track #1204)
+
+- **Found:** on a fresh page the ground under the town's lamps stayed dark all night. `lightLantern()` was the only maker of the pools, and its one caller is the warning outside a safe place, so a player who stayed in town never had them.
+- **Why it was missed:** the measuring scenes and the stills light the lantern first.
+- **What:** `WorldScene.makePools` makes them once, when the night is down or the first night light has its hour (`poolHour`: fires 16:30, lamps and windows 17:00). The lantern keeps only its own light. No colour, strength or size changed.
+- **Held by:** `game/test/pools-at-dusk.test.ts` (3 of its 4 tests fail on the code before).
+- **Retry when:** the dusk frame hitches: make them at the load instead.
+- Model: Claude Opus 5.6.
