@@ -32,7 +32,7 @@ const CALM_FRAMES = 10;
 const CALM_MEAN = 0.1;
 
 const RENDERER = `(() => { const g = document.createElement('canvas').getContext('webgl'); const e = g && g.getExtension('WEBGL_debug_renderer_info'); return e ? String(g.getParameter(e.UNMASKED_RENDERER_WEBGL)) : 'no webgl'; })()`;
-const FACTS = `(() => { const g = window.__game, w = g.world, p = window.__painted; return { minute: p.minuteNow(), lit: p.litMinute, night: w.night, rain: w.rainNow, light: w.lanternFor !== undefined, lightings: window.__lightings, at: g.session.pos, zoom: w.cameras.main.zoom }; })()`;
+const FACTS = `(() => { const g = window.__game, w = g.world, p = window.__painted; return { minute: p.minuteNow(), lit: p.litMinute, night: w.night, rain: w.rainNow, light: w.lanternFor !== undefined, lightings: window.__lightings, pools: w.pool ? w.pool.lastLights.map((l) => l.kind).sort() : null, at: g.session.pos, zoom: w.cameras.main.zoom }; })()`;
 /** Puts her light out, and says whether it burned. */
 const PUT_OUT = `(() => { const w = window.__game.world, burned = w.lanternFor !== undefined; w.lanternFor = undefined; return burned; })()`;
 
@@ -44,6 +44,8 @@ interface Facts {
   light: boolean;
   /** how often her lantern was lit since the page was loaded */
   lightings: number;
+  /** the lights whose pools lie on the ground now, by kind; null while the page has made no pools */
+  pools: string[] | null;
   at: [number, number];
   zoom: number;
 }
