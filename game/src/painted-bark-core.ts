@@ -126,7 +126,12 @@ export const BARK_PLANS: Readonly<Record<string, Pick>> = {
   rock_mossy: stonePick,
   rock_stones: stonePick,
   rubble: stonePick,
+  // the loose stones on the ground, a large one and a small one: item pictures that lie in the land as its boulders do
+  stone: stonePick,
+  stone_small: stonePick,
 };
+/** The plans that are item pictures: every other plan is a prop, and an item of a prop's name keeps its own colours. */
+const ITEM_PLANS: ReadonlySet<string> = new Set(['stone', 'stone_small']);
 
 /** A place's bark data from the file's own form. */
 export function readBarkSet(raw: RawBarkSet): BarkSet {
@@ -136,7 +141,7 @@ export function readBarkSet(raw: RawBarkSet): BarkSet {
 /** The plan's name for a texture key ("core/base-kit:props/tree_oak" -> "tree_oak"), or undefined for a piece that keeps its own colours. */
 export function barkNameOf(key: string): string | undefined {
   const name = key.slice(key.lastIndexOf('/') + 1);
-  return Object.prototype.hasOwnProperty.call(BARK_PLANS, name) && key.includes('props/') ? name : undefined;
+  return Object.prototype.hasOwnProperty.call(BARK_PLANS, name) && key.includes(ITEM_PLANS.has(name) ? 'items/' : 'props/') ? name : undefined;
 }
 
 /** The kind a kit piece is in a place, with its signature; undefined where the place names none (the piece keeps its own colours). */

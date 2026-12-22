@@ -5,7 +5,7 @@ import { join } from 'node:path';
 import { PNG } from 'pngjs';
 import { describe, expect, it } from 'vitest';
 import barkData from '../../game/src/painted-bark.json';
-import { kindOf, labOf, readBarkSet, recolour, type RawBarkSet } from '../../game/src/painted-bark-core';
+import { barkNameOf, kindOf, labOf, readBarkSet, recolour, type RawBarkSet } from '../../game/src/painted-bark-core';
 
 const ROOT = join(import.meta.dirname, '..', '..');
 const set = readBarkSet((barkData as unknown as Record<string, RawBarkSet>)['valley-v1']!);
@@ -38,7 +38,7 @@ const KEEPS: Readonly<Record<string, string>> = {
 describe('the outline of a kit piece in the painting\'s colours', () => {
   for (const [piece, kind] of Object.entries(set.pieces).filter(([, k]) => BAND[k])) {
     it(`${piece}: its rim is as dark as the painted ${kind}'s, and the kit's own is not`, () => {
-      const png = PNG.sync.read(readFileSync(join(ROOT, 'content', 'kit', 'core', 'props', `${piece}.png`)));
+      const png = PNG.sync.read(readFileSync(join(ROOT, 'content', 'kit', 'core', barkNameOf(`items/${piece}`) ? 'items' : 'props', `${piece}.png`)));
       const px = new Uint8ClampedArray(png.data);
       const dressed = recolour(px, png.width, png.height, piece, set).data;
       const [low, high] = BAND[kind]!;
@@ -60,5 +60,16 @@ describe('the kit stones of the valley', () => {
     const stones = [...placed].filter((s) => s.startsWith('core/base-kit:props/') && sprites[s.slice('core/base-kit:'.length)]?.ramps?.includes('stone')).map((s) => s.slice(s.lastIndexOf('/') + 1));
     expect(stones.length).toBeGreaterThanOrEqual(4);
     expect(stones.filter((s) => !kindOf(set, s) && !KEEPS[s])).toEqual([]);
+  });
+
+  it('each loose stone that lies in the valley or is thrown takes them too, by the picture the stone layer draws', () => {
+    const { params } = JSON.parse(read('content/core/params.json')) as { params: { liftables: Record<string, { sprite: string }> } };
+    const map = (JSON.parse(read('content/core/map.json')) as { map: { stones: { spots: { kind: string }[] } } }).map;
+    const lying = [...new Set(map.stones.spots.map((s) => params.liftables[s.kind]!.sprite))];
+    expect(lying.length).toBeGreaterThanOrEqual(2);
+    expect(lying.filter((s) => !kindOf(set, barkNameOf(s) ?? ''))).toEqual([]);
+    // the layer asks the painted land for the picture wherever it makes one: a direct kitImage of a ref would be the kit's grey again
+    const layer = read('game/src/scenes/stones.ts');
+    expect(layer.match(/kitImage\(this\.scene/g)!.length).toBe(layer.match(/kitImage\(this\.scene[^;]*skinAt\(/g)!.length);
   });
 });
