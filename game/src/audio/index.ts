@@ -16,7 +16,7 @@ import { footfallsBetween, playStep, stepVoiceAt, type StepEmitter, type StepGro
 import { gapAllows, hearing } from './heard';
 import type { Heard } from './heard';
 import type { SfxId, SfxOptions } from './sfx';
-import { readMuted, writeMuted } from './storage';
+import { readSoundPreference, soundVolume, writeSoundPreference } from './storage';
 import { PiecePlayer } from './pieces-player';
 import { readSource, writeSource, type MusicSource } from './source';
 import { SONG_OF, type MusicState } from './state';
@@ -32,10 +32,12 @@ export type { MusicState } from './state';
 const STATE_OF = Object.fromEntries(Object.entries(SONG_OF).map(([state, song]) => [song, state])) as Record<SongId, MusicState>;
 export type { SfxId } from './sfx';
 export type { BedId } from './beds';
+export const UI_CUE_GAIN = 0.3;
 
 export interface SoundState {
   unlocked: boolean;
   muted: boolean;
+  volume: number;
   song: SongId | null;
   /** which instruments play the music, the player's choice, and what plays now (its source after any fallback) */
   source: MusicSource;
@@ -99,6 +101,8 @@ export interface SoundApi {
   level(): number;
   readonly muted: boolean;
   setMuted(muted: boolean): void;
+  readonly volume: number;
+  setVolume(volume: number): void;
   state(): SoundState;
   measure(id: keyof typeof songs, seconds: number): Promise<{ rms: number; peak: number }>;
 }
@@ -111,6 +115,8 @@ const lightning = new LightningClock();
 const THUNDER_BUFFER_LEAD_MS = 2_500;
 let preferenceLoaded = false;
 let isMuted = false;
+let volume = 1;
+const MASTER_GAIN = 0.8;
 let wasUnlocked = false;
 let visibilityInstalled = false;
 let requestedSong: SongId | null = null;
@@ -161,8 +167,9 @@ function storage(): SoundStorage | undefined {
 
 function loadPreference(): void {
   if (preferenceLoaded) return;
-  isMuted = readMuted(storage());
-  musicSource = readSource(storage());
+  const saved = storage();
+  ({ muted: isMuted, volume } = readSoundPreference(saved));
+  musicSource = readSource(saved);
   preferenceLoaded = true;
 }
 
@@ -175,7 +182,7 @@ function ensureGraph(): AudioGraph {
   const music = audio.createGain();
   const effects = audio.createGain();
   const ambience = audio.createGain();
-  master.gain.value = isMuted ? 0 : 0.8;
+  master.gain.value = audibleGain();
   music.gain.value = 0.45;
   effects.gain.value = 0.8;
   ambience.gain.value = 0.5;
@@ -276,6 +283,8 @@ function installUnlock(target?: EventTarget): void {
   if (!actual || unlockTargets.has(actual)) return;
   unlockTargets.add(actual);
   actual.addEventListener('pointerdown', unlock, { once: true });
+  // A touch can grant activation on release.
+  actual.addEventListener('pointerup', unlock, { once: true });
   actual.addEventListener('keydown', unlock, { once: true });
 }
 
@@ -427,14 +436,29 @@ function setMuted(muted: boolean): void {
   loadPreference();
   isMuted = muted;
   if (muted) lightning.silence();
-  writeMuted(storage(), muted);
-  if (!context || !graph) return;
+  writeSoundPreference(storage(), { muted, volume });
   syncMusic();
-  if (muted) graph.nature.reset();
+  if (muted) graph?.nature.reset();
+  updateMasterGain();
+}
+
+function setVolume(value: number): void {
+  loadPreference();
+  volume = soundVolume(value);
+  writeSoundPreference(storage(), { muted: isMuted, volume });
+  updateMasterGain();
+}
+
+function audibleGain(): number {
+  return isMuted ? 0 : MASTER_GAIN * volume;
+}
+
+function updateMasterGain(): void {
+  if (!context || !graph) return;
   const now = context.currentTime;
   graph.master.gain.cancelScheduledValues(now);
   graph.master.gain.setValueAtTime(graph.master.gain.value, now);
-  graph.master.gain.linearRampToValueAtTime(muted ? 0 : 0.8, now + 0.05);
+  graph.master.gain.linearRampToValueAtTime(audibleGain(), now + 0.05);
 }
 
 function state(): SoundState {
@@ -442,6 +466,7 @@ function state(): SoundState {
   return {
     unlocked: context?.state === 'running',
     muted: isMuted,
+    volume,
     song: requestedSong,
     source: musicSource,
     playing: graph?.pieces.now() ?? null,
@@ -513,6 +538,11 @@ export const sound: SoundApi = {
     return isMuted;
   },
   setMuted,
+  get volume() {
+    loadPreference();
+    return volume;
+  },
+  setVolume,
   state,
   measure,
 };
