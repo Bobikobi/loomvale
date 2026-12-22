@@ -11,7 +11,7 @@
  *     on a fixed rhythm, and three camp fire loops lit.
  *   - with `&plants=N` in the page query (default 0, so every other run is as it was), N standing plants: stand-in pieces, each a copy of one of a few small kit pictures the game already
  *     holds, drawn as ordinary lit sprites at their foot depth. They stand for the plants the valley will get (bushes, heather, tufts, flower clusters): the gate of the speed desk is that
- *     300 of them add at most 5 draws a frame to the same scene without them (`&plants=300` against none). A lane that builds the real thing is held to the same number.
+ *     300 of them add at most 5 draws a frame to the same scene without them (`&plants=300` against none). A lane that builds the real thing is held to the same number, on its own build against develop's where its plants stand: this scene prices the stand-ins only.
  * The BAKED variant draws the same figures with the outfit baked into one picture per figure: no overlay sprites (a baked sheet is one quad a person). The bake itself is a one-off at
  * load, off the frame, and is not in this scene; what the variants price against each other is the layers a frame draws. `?crowd=baked` in the page query picks it (feel-split's
  * variants carry a `query`); the default is layered.
@@ -83,6 +83,8 @@ export function futureLoadSetup(o: { people?: number; creatures?: number; layers
     const s = w.add.sprite(x, y, src.texture.key, src.frame.name);
     s.setOrigin(src.originX, src.originY).setScale(src.scaleX, src.scaleY).setDepth(y + depthPlus);
     if (src.flipX) s.setFlipX(true);
+    // lit as the one it copies is: a lit piece beside an unlit one ends the batch, which the game's own crowd does not do
+    if (s.setLighting) s.setLighting(!!src.lighting);
     return s;
   };
   let overlays = 0;
@@ -93,17 +95,24 @@ export function futureLoadSetup(o: { people?: number; creatures?: number; layers
     if (!baked) for (let k = 0; k < cfg.layers; k++) { f.layers.push(place(src, home.x, home.y, 0.001 * (k + 1))); overlays++; }
     figures.push(f);
   }
-  // stand-in plants: pieces of the kit's own pictures (a few kinds, plant-like names first, then the smallest), standing on the ground over the view, lit, at their foot depth
+  // stand-in plants: pieces of the kit's own pictures, standing on the ground over the view, lit, at their foot depth. The kinds: one picture of each plant family by name (bush, flowers),
+  // then more pictures of those families, then the kit's smallest pieces. They draw from a generator of their own, so the crowd and the creatures walk the same circuits with and without them.
   const plantKeys = [];
   if (plantsWanted > 0) {
-    const small = w.textures.getTextureKeys().filter((k) => k.startsWith('core/base-kit:props/') && !/flame|fire|cold|base$/.test(k)).map((k) => ({ k, h: w.textures.get(k).getSourceImage().height })).filter((e) => e.h >= 6 && e.h <= 96);
-    const named = small.filter((e) => /bush|shrub|tuft|flower|heather|grass|plant|weed|fern|herb/.test(e.k));
-    const pool = (named.length >= ${FUTURE_PLANT_KINDS} ? named : [...named, ...small.filter((e) => !named.includes(e)).sort((a, b) => a.h - b.h || (a.k < b.k ? -1 : 1))]).sort((a, b) => (a.k < b.k ? -1 : 1));
-    for (const e of pool) { if (plantKeys.length >= ${FUTURE_PLANT_KINDS}) break; plantKeys.push(e.k); }
+    let plantSeed = 20261222;
+    const prnd = () => ((plantSeed = (Math.imul(plantSeed, 1664525) + 1013904223) >>> 0) / 4294967296);
+    const byKey = (a, b) => (a.k < b.k ? -1 : 1);
+    const small = w.textures.getTextureKeys().filter((k) => k.startsWith('core/base-kit:props/') && !/flame|fire|cold|base$|_n$/.test(k)).map((k) => ({ k, h: w.textures.get(k).getSourceImage().height })).filter((e) => e.h >= 6 && e.h <= 96);
+    const isPlant = (e) => /bush|shrub|tuft|flower|heather|grass|plant|weed|fern|herb/.test(e.k);
+    const named = small.filter(isPlant).sort(byKey);
+    const family = (e) => e.k.split('props/')[1].split('_')[0];
+    const first = named.filter((e, i) => named.findIndex((o) => family(o) === family(e)) === i);
+    const rest = small.filter((e) => !isPlant(e)).sort((a, b) => a.h - b.h || byKey(a, b));
+    for (const e of [...first, ...named.filter((o) => !first.includes(o)), ...rest].slice(0, ${FUTURE_PLANT_KINDS})) plantKeys.push(e.k);
     if (plantKeys.length === 0) missing.push('no small kit picture to stand in for a plant');
     for (let i = 0; plantKeys.length > 0 && i < plantsWanted; i++) {
       const key = plantKeys[i % plantKeys.length];
-      const x = cx + (rnd() - 0.5) * unit * 16, y = cy + (rnd() - 0.5) * unit * 9;
+      const x = cx + (prnd() - 0.5) * unit * 16, y = cy + (prnd() - 0.5) * unit * 9;
       const sp = w.add.sprite(x, y, key).setOrigin(0.5, 1).setDepth(y);
       sp.setScale((unit * 0.5) / Math.max(1, sp.height));
       if (sp.setLighting) sp.setLighting(true);
@@ -118,6 +127,7 @@ export function futureLoadSetup(o: { people?: number; creatures?: number; layers
     const sc = (unit * 0.55) / Math.max(1, fr.height);
     const home = { x: cx + (rnd() - 0.5) * unit * 16, y: cy + (rnd() - 0.5) * unit * 9 };
     const s = w.add.sprite(home.x, home.y, key, frame).setOrigin(0.5, 1).setScale(sc).setDepth(home.y);
+    if (s.setLighting) s.setLighting(!!hero.lighting);
     animals.push({ kind: 'animal', home, r: unit * (1 + rnd() * 2.2), w: 0.7 + rnd() * 1.1, ph: rnd() * 6.283, body: s, frames: tex.getFrameNames ? tex.getFrameNames() : [0], key });
   }
   // camp fire loops (the effect layer's own loop, the way the world keeps a lit fire)
