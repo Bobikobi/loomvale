@@ -412,7 +412,7 @@ const grown = <T extends Int32Array | Float64Array>(a: T, to: number): T => {
  * the middle height of the threads that stand beside the feet there (a short thread counts for three quarters of its height: the short grass hides about 4 px, the tall about 11). A creature's
  * hide goes no higher than `capH`. The line is ragged by the world's own teeth. A column no thread stands beside takes the height of the columns on its two sides (a field has holes, and a leg must
  * not show through one); with grass on one side only, as at a path's rim, it stays bare. undefined where no thread stands by the feet. `stood`: the threads that stand in front of a wall or a
- * tree, each with that piece's ground row: over that row the piece lies behind a cut, not grass, so beside such a thread no cut reaches over it, whatever stands to its sides.
+ * tree, each with that piece's ground row: over that row the piece lies behind a cut, not grass, so beside such a thread no cut reaches over it, whatever stands to its sides, nor higher than the short grass's.
  */
 export function threadEdge(
   threads: Iterable<Seed>,
@@ -491,8 +491,9 @@ export function threadEdge(
     last = c;
   }
   for (let c = 0; c < w; c++) {
-    const hidden = hides[c]!;
-    if (Number.isNaN(hidden)) continue;
+    if (Number.isNaN(hides[c]!)) continue;
+    // at the foot of a wall or a tree a tall thread stands alone, not in a field: it hides no more than the short grass does
+    const hidden = ground[c]! > -Infinity ? Math.min(hides[c]!, SHORT_H[1] * EDGE.short) : hides[c]!;
     tips[c] = Math.max(body.ay - hidden, ceiling) + tooth(x0 + c, amp) - 1;
     tips[c] = Math.max(tips[c]!, ground[c]!);
     high = Math.min(high, tips[c]!);
