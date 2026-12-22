@@ -1,0 +1,31 @@
+{
+  "$schema": "../../../schema/json/treasure.schema.json",
+  "format": 1,
+  "type": "treasure",
+  "id": "core/maru-desk",
+  "title": "Maru's desk",
+  "creator": "core",
+  "search": {
+    "rows": [
+      {
+        "item": "core/reed",
+        "chance_pct": 30
+      },
+      {
+        "item": "core/herb",
+        "chance_pct": 25
+      },
+      {
+        "item": "core/pottery-shard",
+        "chance_pct": 15
+      },
+      {
+        "item": "core/old-coin",
+        "chance_pct": 8
+      }
+    ],
+    "place": {
+      "home": "core/elder"
+    }
+  }
+}
