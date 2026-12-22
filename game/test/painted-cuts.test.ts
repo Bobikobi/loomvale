@@ -1,5 +1,5 @@
 /** The painting's own things in place of the kit's (painted-cuts.ts): the valley's sheet, which drawing each tree wears, and what reads a piece by its key. */
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type * as PhaserNS from 'phaser';
 import { afterAll, afterEach, describe, expect, test, vi } from 'vitest';
@@ -7,7 +7,7 @@ import { loadBundle } from '../../tools/test/helpers/world';
 import { app } from '../src/app';
 import { familyOf } from '../src/nodedrawing';
 import { sheetKeyOf } from '../src/normal-maps';
-import { cutAt, cutFrame, cutKindOf, cutPicks, type CutsData } from '../src/painted-cuts-core';
+import { cutAt, cutFrame, cutKindOf, cutPicks, plateSwaps, type CutsData } from '../src/painted-cuts-core';
 import { LIES, STANDING } from '../src/painted-threads-core';
 import { seatsOnStone } from '../src/tree-seat-core';
 
@@ -77,6 +77,36 @@ describe('which drawing a thing wears', () => {
     for (const s of spots) expect(cutAt(data, back, s.kind, s.x, s.y)).toBe(cutAt(data, picks, s.kind, s.x, s.y));
     expect(data.pieces[cutAt(data, picks, 'props/bush_berry', -5, -5)!]!.kind).toBe('props/bush_berry');
     expect(cutAt(data, picks, 'props/nothing', 1, 1)).toBeUndefined();
+  });
+});
+
+describe('the painting\'s own berry bushes stand picked', () => {
+  const box = (id: string): { x0: number; y0: number; w: number; h: number } => {
+    const p = data.pieces.find((q) => q.id === id)!;
+    return { x0: p.over![0], y0: p.over![1], w: p.w, h: p.h };
+  };
+  const all = data.pieces.filter((p) => p.over).map((p) => box(p.id));
+
+  test('every berry bush cut from the painting has its picked twin laid over the place it came from', () => {
+    for (const p of data.pieces.filter((q) => q.kind === 'props/bush_berry')) {
+      const bare = data.pieces.find((q) => q.of === p.id)!;
+      expect([bare.over![0] + bare.fx, bare.over![1] + bare.h]).toEqual(p.from);
+    }
+    expect(all).toHaveLength(3);
+  });
+
+  test('a plate piece wears the cut of its place, clipped to its box; a neighbour and a big crown over it do not', () => {
+    const [a] = all;
+    const loose = { x0: a!.x0 - 4, y0: a!.y0 + 2, w: a!.w + 6, h: a!.h + 3 };
+    const swaps = plateSwaps(data, [{ x0: a!.x0 - 90, y0: a!.y0 - 90, w: 200, h: 200 }, { x0: a!.x0 + a!.w, y0: a!.y0, w: 40, h: 40 }, loose]);
+    expect(swaps).toEqual([{ piece: 2, cut: data.pieces.findIndex((p) => p.id === 'bush_empty-1'), from: { x: 0, y: 2, w: a!.w, h: a!.h - 2 }, at: { x: 4, y: 0 } }]);
+    expect(plateSwaps(data, [])).toEqual([]);
+  });
+
+  // the plate itself is a store file, so a machine without it has nothing to hold
+  const scene = join(__dirname, '..', 'public', 'painted', 'valley-v1', 'scene.json');
+  test.skipIf(!existsSync(scene))('today\'s plate has a piece for each', () => {
+    expect(plateSwaps(data, (JSON.parse(readFileSync(scene, 'utf8')) as { objects: [] }).objects)).toHaveLength(3);
   });
 });
 

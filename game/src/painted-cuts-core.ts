@@ -19,6 +19,8 @@ export interface CutPiece {
   also?: [number, number][];
   /** a stage of a thing (a picked bush): the cut the thing itself wears, so the two keep one outline */
   of?: string;
+  /** where its left top corner lies in the painting (scene px) when the painting's own thing there wears it too: its berry bushes, which nobody can pick, stand picked (DECISIONS 2026-10-10, no dead props) */
+  over?: [number, number];
 }
 
 export interface CutsData {
@@ -91,4 +93,45 @@ export function cutAt(data: CutsData, picks: ReadonlyMap<string, number>, kind: 
 export function cutFrame(p: Pick<CutPiece, 'w' | 'h' | 'fx'>, pad: number): { w: number; h: number; x: number } {
   const half = Math.max(p.fx, p.w - p.fx);
   return { w: half * 2, h: p.h + pad, x: half - p.fx };
+}
+
+/** A piece of the plate: its box in the painting (scene px). */
+export interface PlateBox {
+  x0: number;
+  y0: number;
+  w: number;
+  h: number;
+}
+
+/** A cut laid over a piece of the plate: the piece, the part of the cut that fits the piece's box, and where in the box that part lies. */
+export interface PlateSwap {
+  piece: number;
+  cut: number;
+  from: { x: number; y: number; w: number; h: number };
+  at: { x: number; y: number };
+}
+
+/** How much of the two boxes together a cut and a piece must share to be the same thing: a plate cut again keeps the match, a neighbour's crown never makes one. */
+const SAME = 0.5;
+
+/** Which pieces of the plate wear a cut (`over`). A cut whose thing the plate has no piece of is left out. */
+export function plateSwaps(data: CutsData, objects: readonly PlateBox[]): PlateSwap[] {
+  return data.pieces.flatMap((p, cut) => {
+    if (!p.over) return [];
+    const [x, y] = p.over;
+    let best: PlateSwap | undefined;
+    let most = SAME;
+    objects.forEach((o, piece) => {
+      const l = Math.max(x, o.x0);
+      const t = Math.max(y, o.y0);
+      const w = Math.min(x + p.w, o.x0 + o.w) - l;
+      const h = Math.min(y + p.h, o.y0 + o.h) - t;
+      if (w <= 0 || h <= 0) return;
+      const share = (w * h) / (p.w * p.h + o.w * o.h - w * h);
+      if (share <= most) return;
+      most = share;
+      best = { piece, cut, from: { x: l - x, y: t - y, w, h }, at: { x: l - o.x0, y: t - o.y0 } };
+    });
+    return best ? [best] : [];
+  });
 }

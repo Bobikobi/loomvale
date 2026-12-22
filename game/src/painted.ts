@@ -37,7 +37,7 @@ import { PaintedBlades, readBlades, type BladesLoad } from './painted-blades';
 import { PaintedThreads } from './painted-threads';
 import { ShadeCopies, bladeShade, maskRows } from './painted-blades-core';
 import type { CoverBakeAsk, CoverBaked, CoverMasksAsk, ShadeAsk, ShadeRead } from './shade-worker';
-import { PaintedCuts, readCuts, type CutsLoad } from './painted-cuts';
+import { PaintedCuts, platedSheet, readCuts, type CutsLoad } from './painted-cuts';
 import { PaintedWoods, WOODS_KEY, readWoods, woodsFeet, type WoodsLoad } from './painted-woods';
 import * as Phaser from 'phaser';
 import { cutFromPainted, idleEmitter, keptInPainted } from './idle-air';
@@ -1796,7 +1796,7 @@ export class PaintedMount {
         // an ImageBitmap, made off the main thread: the texture upload of a decoded <img> copied it again on the main thread (17 to 46 ms a layer, twice per texture, on this laptop's GPU),
         // from a bitmap it is 2 to 3 ms (the stutter bars of the preview, private #44). Decoded both ways (decodeBoth): the flipped one is what the texture is uploaded from, the
         // plain one is its image (public #1013: uploaded from the plain bitmap, every unit showed turned over in place)
-        decode: (b) => this.decodeBoth(b),
+        decode: (b, layer, unit) => this.decodeUnit(b, layer, unit),
         upload: (key, img, layer, unit) => this.uploadUnit(key, img, layer, unit),
         band: (key) => this.bandUnit(key),
         drop: (key, layer, unit, was) => this.dropUnit(key, layer, unit, was),
@@ -3905,6 +3905,17 @@ export class PaintedMount {
    */
   private decodeBoth(b: Blob | HTMLImageElement): Promise<[ImageBitmap, ImageBitmap]> {
     return Promise.all([createImageBitmap(b, { imageOrientation: 'flipY' }), createImageBitmap(b)]);
+  }
+
+  /** A unit's layer decoded both ways; the sheet of its pieces, and their relief, with the land's own cuts laid over the pieces that wear one (painted-cuts.ts platedSheet). */
+  private async decodeUnit(b: Blob | HTMLImageElement, layer: StreamLayerMeta, unit: StreamUnitMeta): Promise<[ImageBitmap, ImageBitmap]> {
+    const both = await this.decodeBoth(b);
+    const relief = layer.name === 'objects-n';
+    if (!this.cutsLoad || !this.tiles || !(relief || layer.name === 'objects')) return both;
+    const laid = platedSheet(this.cutsLoad, this.scene.objects, this.tiles.pieces, this.tiles.units.findIndex((u) => u.ux === unit.ux && u.uy === unit.uy), both[1], relief);
+    if (!laid) return both;
+    both.forEach((i) => i.close());
+    return Promise.all([createImageBitmap(laid, { imageOrientation: 'flipY' }), createImageBitmap(laid)]);
   }
 
   /** Whether a unit layer's flipped bitmap outlives its upload: only where the relief is uploaded a second time as its colour's own copy (`hold=nobands`, `hold=copyrelief`). */

@@ -4,6 +4,7 @@ PAINTING: the whole painting at its own size, 2483 x 1792. STUMP: our own draft 
 The painting's own pixels, one to one; the sapling is the painted young tree reduced, as the valley's young woods are; the stump is reduced to the kit stump's height and takes the painted trunks' colours. `pad`: the empty rows the kit's own sheet leaves under its foot, in art px, so a cut's foot stands on the kit's row
 and meets the foot disc the walker already goes round. `ALSO`: where the painted woods
 (game/painted/valley-v1.woods.json) set the same tree again, in the painting's px, so the game keeps its copies apart from those too.
+`over`: the painting's own thing there wears this cut too (its three berry bushes, which nobody can pick, stand picked).
 `of`: a stage's cut goes with the grown thing's cut of that number. KIND,KIND packs those kinds alone."""
 import json, sys
 import numpy as np
@@ -41,7 +42,7 @@ def kinds(p, stump):
         'props/stump': {'pad': 0, 'cuts': [(cut_stump, None)]},
         'props/dead_tree': {'pad': 8, 'cuts': [C.wood(p, (820, 1195, 920, 1330), (870, 1280))]},
         'props/bush_berry': {'pad': 0, 'cuts': bushes},
-        'props/bush_empty': {'pad': 0, 'of': 'bush_berry', 'cuts': [(C.picked(a), None) for a, _ in bushes]},
+        'props/bush_empty': {'pad': 0, 'of': 'bush_berry', 'over': True, 'cuts': [(C.picked(a), at) for a, at in bushes]},
         'props/reeds': {'pad': 0, 'cuts': [
             reed((66, 1438, 132, 1512), [[(74, 1489), (80, 1472), (83, 1470), (85, 1459), (89, 1459), (91, 1468), (93, 1451), (97, 1450), (97, 1444), (102, 1444), (103, 1452), (105, 1449), (109, 1449), (108, 1466), (112, 1477), (116, 1478), (116, 1483), (118, 1469), (122, 1469), (122, 1486), (127, 1488), (124, 1495), (121, 1502), (84, 1502), (80, 1500)], [(76, 1471), (81, 1471), (82, 1486), (76, 1484)]]),
             reed((388, 1645, 456, 1702), [[(396, 1692), (400, 1683), (400, 1671), (403, 1670), (408, 1674), (409, 1664), (413, 1663), (416, 1668), (412, 1650), (416, 1648), (421, 1658), (424, 1668), (424, 1656), (430, 1656), (430, 1672), (438, 1674), (441, 1673), (444, 1667), (449, 1667), (447, 1676), (451, 1680), (450, 1692), (445, 1701), (400, 1701)]], 8),
@@ -60,7 +61,7 @@ def pack(p, stump, out, only='', scene='valley-v1'):
         for n, (rgba, at) in enumerate(k['cuts']):
             id_ = f"{kind.split('/')[1]}-{n + 1}"; h, w = rgba.shape[:2]; foot = rgba[max(0, h - 4):, :, 3] > 0
             fx = int(round(np.nonzero(foot)[1].mean() + .5))
-            rows.append({'kind': kind, 'id': id_, 'w': w, 'h': h, 'fx': fx, **({'from': [at[0] + fx, at[1] + h]} if at and kind != 'props/sapling' else {}), **({'also': ALSO[id_]} if id_ in ALSO else {}), **({'of': f"{k['of']}-{n + 1}"} if 'of' in k else {})}); pics.append(rgba)
+            rows.append({'kind': kind, 'id': id_, 'w': w, 'h': h, 'fx': fx, **({'from': [at[0] + fx, at[1] + h]} if at and kind != 'props/sapling' and 'over' not in k else {}), **({'over': [int(at[0]), int(at[1])]} if 'over' in k else {}), **({'also': ALSO[id_]} if id_ in ALSO else {}), **({'of': f"{k['of']}-{n + 1}"} if 'of' in k else {})}); pics.append(rgba)
     x = y = rowh = 0
     for i in sorted(range(len(rows)), key=lambda i: -rows[i]['h']):
         r = rows[i]

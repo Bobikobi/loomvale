@@ -9,7 +9,7 @@ import { ART_PX } from './walking';
 import { retex } from './kitart';
 import { drawingAt, familyOf } from './nodedrawing';
 import { offerMap } from './normal-maps';
-import { CUT_DENSITY, CUT_KEY, cutAt, cutFrame, cutKindOf, cutPicks, type CutSpot, type CutsData } from './painted-cuts-core';
+import { CUT_DENSITY, CUT_KEY, cutAt, cutFrame, cutKindOf, cutPicks, plateSwaps, type CutSpot, type CutsData, type PlateBox } from './painted-cuts-core';
 import { canvasOf } from './painted-woods';
 
 /** world units to a tile */
@@ -49,6 +49,29 @@ export function cutSpots(b: Pick<Bundle, 'map' | 'instances' | 'resources'>, dat
   for (const p of b.map.props) add(p.sprite, Math.floor(p.x + p.w / 2), p.y + p.h - 1);
   for (const [id, i] of Object.entries(b.instances)) add(drawingAt(b, id), i.x, i.y);
   return out;
+}
+
+/**
+ * A unit's sheet of the plate's pieces with the cuts laid over the pieces that wear one (`plateSwaps`), or undefined when none of its pieces does. `slots`: each piece's unit and its corner on that
+ * unit's sheet; `relief`: the sheet is the pieces' normal maps, and takes the cuts' own.
+ */
+export function platedSheet(load: CutsLoad, objects: readonly PlateBox[], slots: readonly (readonly [number, number, number] | null)[], unit: number, picture: CanvasImageSource & { width: number; height: number }, relief: boolean): HTMLCanvasElement | undefined {
+  const from = relief ? load.normal : load.sheet;
+  const swaps = from ? plateSwaps(load.data, objects).filter((s) => slots[s.piece]?.[0] === unit) : [];
+  if (!from || !swaps.length) return undefined;
+  const c = document.createElement('canvas');
+  c.width = picture.width;
+  c.height = picture.height;
+  const ctx = c.getContext('2d')!;
+  ctx.drawImage(picture, 0, 0);
+  for (const s of swaps) {
+    const o = objects[s.piece]!;
+    const [, sx, sy] = slots[s.piece]!;
+    const p = load.data.pieces[s.cut]!;
+    ctx.clearRect(sx, sy, o.w, o.h);
+    ctx.drawImage(from, p.sx + s.from.x, p.sy + s.from.y, s.from.w, s.from.h, sx + s.at.x, sy + s.at.y, s.from.w, s.from.h);
+  }
+  return c;
 }
 
 export class PaintedCuts {
