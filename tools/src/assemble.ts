@@ -1054,7 +1054,10 @@ function checkMap(b: Bundle, origin: Record<string, string>, issues: Issue[]): v
     if (r.x >= m.width || r.y >= m.height) err(where, 'lies past the edge of the map');
   };
   const movedProps = new Set<string>();
-  (m.moved_props ?? []).forEach((r, i) => movedThing(`map.moved_props.${i}`, movedProps, `prop "${r.id}"`, m.props.find((p) => p.id === r.id), r));
+  (m.moved_props ?? []).forEach((r, i) => {
+    movedThing(`map.moved_props.${i}`, movedProps, `prop "${r.id}"`, m.props.find((p) => p.id === r.id), r);
+    if (!Object.values(b.searchables).some((s) => s.place.prop === r.id)) err(`map.moved_props.${i}.id`, `nothing is searched at "${r.id}": the row speaks to a logged search only`);
+  });
   const movedStones = new Set<string>();
   (m.moved_stones ?? []).forEach((r, i) => movedThing(`map.moved_stones.${i}`, movedStones, `stone spot ${r.spot}`, m.stones?.spots[r.spot], r));
   // the tiles a slot names for its nodes or dig spots: open ground of its own, one for each

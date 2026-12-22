@@ -58,8 +58,6 @@ describe('the hollow log', () => {
       for (let x = logWas.x - 1; x <= logWas.x + 1; x++) {
         const state = started(old, [x, y]);
         if (!walkableFor(old, true)(x, y, state.player)) continue;
-        // the tile the log lies on now
-        if (!walkableFor(now, true)(x, y, state.player)) continue;
         const search: Action = { t: 'search', spot: LOG, at: [x, y] };
         const then = step(old, state, search, 1000);
         if (!then.ok) throw new Error(`${x},${y}: ${then.error}`);
