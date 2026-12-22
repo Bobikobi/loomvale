@@ -8,6 +8,7 @@ import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import { PiecePlayer } from '../../src/audio/pieces-player';
 import { MUSIC_PREF_NAME } from '../../src/audio/source';
 import type { MusicState } from '../../src/audio/state';
+import { stepSeconds, type StepGround } from '../../src/audio/steps';
 
 /** Every value an AudioParam was sent to, with the time it gets there. */
 class FakeParam {
@@ -122,7 +123,7 @@ afterEach(() => {
 async function page(kept: Record<string, string> = {}) {
   const store = new Map(Object.entries(kept));
   const fetched = vi.fn((_url: string) => Promise.resolve(answer()));
-  const { context } = fakeContext();
+  const { context, gains } = fakeContext();
   vi.stubGlobal('AudioContext', function AudioContextStandIn() { return context; });
   vi.stubGlobal('fetch', fetched);
   vi.stubGlobal('localStorage', {
@@ -131,8 +132,43 @@ async function page(kept: Record<string, string> = {}) {
     removeItem: (key: string) => void store.delete(key),
   });
   const { sound } = await import('../../src/audio');
-  return { sound, store, fetched };
+  return { sound, store, fetched, gains, context };
 }
+
+test.each(['pointerdown', 'pointerup', 'keydown'])('a cue stays silent until %s unlocks the context', async (gesture) => {
+  const { sound } = await page();
+  const target = new EventTarget();
+  sound.installUnlock(target);
+  sound.sfx('ui');
+  expect(sound.state().counts.ui).toBeUndefined();
+  target.dispatchEvent(new Event(gesture));
+  sound.sfx('ui');
+  expect(sound.state().counts.ui).toBe(1);
+});
+
+test('volume adjusts the master and survives a mute change, including an explicit zero', async () => {
+  const { sound, store, gains } = await page({ 'openfold.sound.1': '{"muted":true}' });
+  expect(sound.volume).toBe(1);
+  sound.unlock();
+  expect(gains[0]!.gain.value).toBe(0);
+  sound.setVolume(0.25);
+  expect(gains[0]!.gain.ramps.at(-1)?.value).toBe(0);
+  expect(JSON.parse(store.get('openfold.sound.1')!)).toEqual({ muted: true, volume: 0.25 });
+  sound.setMuted(false);
+  expect(gains[0]!.gain.ramps.at(-1)?.value).toBeCloseTo(0.2);
+  sound.setVolume(0);
+  expect(gains[0]!.gain.ramps.at(-1)?.value).toBe(0);
+  expect(JSON.parse(store.get('openfold.sound.1')!)).toEqual({ muted: false, volume: 0 });
+});
+
+test('a footfall entering water starts a water contact', async () => {
+  const { sound, context } = await page();
+  sound.unlock();
+  const makeBuffer = vi.spyOn(context, 'createBuffer');
+  const ground = { map: { ground: ['.w'], legend: { '.': { tag: 'meadow' }, w: { tag: 'water' } } }, restores: {} } as StepGround;
+  sound.footsteps(ground, [], { x: 58, y: 32, walked: 26 }, { x: 72, y: 32, walked: 40 }, 64, false, { id: 'player', race: 'core/human' });
+  expect(makeBuffer).toHaveBeenCalledExactlyOnceWith(1, Math.ceil(stepSeconds('water') * context.sampleRate), context.sampleRate);
+});
 
 describe('the files and play', () => {
   test('no music file is asked for before play begins, and the synth plays the routine until then', async () => {
