@@ -38,7 +38,7 @@ import { PaintedBlades, readBlades, type BladesLoad } from './painted-blades';
 import { PaintedThreads } from './painted-threads';
 import { ShadeCopies, bladeShade, maskRows } from './painted-blades-core';
 import type { CoverBakeAsk, CoverBaked, CoverMasksAsk, ShadeAsk, ShadeRead } from './shade-worker';
-import { PaintedCuts, platedSheet, platedUnits, readCuts, type CutsLoad } from './painted-cuts';
+import { PaintedCuts, platedSheet, platedUnits, readCuts, wearsCut, type CutsLoad } from './painted-cuts';
 import { PaintedWoods, WOODS_KEY, readWoods, woodsFeet, type WoodsLoad } from './painted-woods';
 import * as Phaser from 'phaser';
 import { cutFromPainted, idleEmitter, keptInPainted } from './idle-air';
@@ -3547,7 +3547,8 @@ export class PaintedMount {
     const textures = this.world.textures;
     const mine = this.scene.objects.flatMap((o, i) => {
       const at = tiles.pieces[i];
-      return at && at[0] === ui && pieceLean(o) > 0 ? [{ i, o, at }] : [];
+      // a piece that wears a cut stands still, on the unit's own sheet where the cut is laid: the wind's sheets come drawn from the exporter, with the painting's old picture of it
+      return at && at[0] === ui && pieceLean(o) > 0 && !wearsCut(this.plated, ui, i) ? [{ i, o, at }] : [];
     });
     if (!mine.length) return;
     const keys: Record<'tall' | 'low', string> = { tall: `painted:wind@${u.ux},${u.uy}`, low: `painted:wind-low@${u.ux},${u.uy}` };
