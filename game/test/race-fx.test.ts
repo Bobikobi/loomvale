@@ -91,6 +91,26 @@ describe('the skeleton smoke', () => {
     for (const n of rows) expect(n).toBeGreaterThanOrEqual(SMOKE[1].puffs / 6);
   });
 
+  test('stands as thick round plain legs as round a chest full of gaps, on both sides', () => {
+    // ribs on the upper half's right side, two plain legs below
+    const ribs = Uint8Array.from({ length: W * H }, (_, k) => {
+      const x = k % W;
+      const y = Math.floor(k / W);
+      return y < H / 2 ? (x === 3 || (x >= 7 && x <= 12 && x % 2 === 0) || x === 12 ? 255 : 0) : (x >= 3 && x <= 5) || (x >= 10 && x <= 12) ? 255 : 0;
+    });
+    const f = new SmokeFlight(SMOKE[1].puffs);
+    for (let k = 0; k < 300; k++) {
+      f.step(k * FRAME, 0, 0, birthPoints(ribs, W, H), 8, 32, 0.25, 0.25, 4);
+      if (k < 60) continue;
+      const low = [...f.bornY].filter((y) => y / 0.25 + 32 >= H / 2).length / f.puffs;
+      expect(low).toBeGreaterThan(0.4);
+      expect(low).toBeLessThan(0.6);
+    }
+    const left = [...f.bornX].filter((x) => x < 0).length / f.puffs;
+    expect(left).toBeGreaterThan(0.25);
+    expect(left).toBeLessThan(0.75);
+  });
+
   test('starts over after a jump, and leaves no trail across the land', () => {
     const f = new SmokeFlight(24);
     f.step(0, 0, 0, points, 8, 32, 0.25, 0.25, 4);

@@ -15,10 +15,10 @@ export function raceFxOf(search: string): RaceFx {
 }
 
 /** The elf's light: the share of its row's strength at each trial strength (the lantern's is 1). */
-export const ELF_LIGHT: Readonly<Record<RaceFx, number>> = { 0: 0, 1: 0.18, 2: 0.32 };
+export const ELF_LIGHT: Readonly<Record<RaceFx, number>> = { 0: 0, 1: 0.28, 2: 0.46 };
 
 /** The smoke at each trial strength: how many puffs a body gives, and the darkest a puff gets. */
-export const SMOKE: Readonly<Record<RaceFx, { puffs: number; alpha: number }>> = { 0: { puffs: 0, alpha: 0 }, 1: { puffs: 24, alpha: 0.16 }, 2: { puffs: 36, alpha: 0.28 } };
+export const SMOKE: Readonly<Record<RaceFx, { puffs: number; alpha: number }>> = { 0: { puffs: 0, alpha: 0 }, 1: { puffs: 48, alpha: 0.4 }, 2: { puffs: 56, alpha: 0.65 } };
 
 export const SMOKE_RULES = {
   /** ms a puff lives */
@@ -28,7 +28,7 @@ export const SMOKE_RULES = {
   /** art px a puff rises over its life */
   rise: 12,
   /** art px a puff is across when it is born and when it goes */
-  across: [8, 15],
+  across: [13, 20],
   /** the share of its life a puff takes to come in */
   come: 0.2,
   /** art px it leans to a side and back */
@@ -38,7 +38,7 @@ export const SMOKE_RULES = {
   /** one puff in this many stands in front of the body, the rest behind it */
   front: 3,
   /** the share of its darkness a puff in front keeps: the bones stay readable */
-  frontShare: 0.6,
+  frontShare: 0.35,
   /** a move longer than this in one frame (world px) is a jump, not a walk: the smoke starts over at the new place */
   jump: 32,
 } as const;
@@ -52,23 +52,31 @@ export function smokeHour(night: number): number {
 export interface BirthPoints {
   xs: Uint16Array;
   ys: Uint16Array;
+  /** where each row that has any begins in the two lists, and their whole length last */
+  rows: Uint32Array;
 }
 
 /** The body's pixels that touch a clear one: the edges of the bones, the gaps between them included, so the smoke comes from between them and always starts on the body. */
 export function birthPoints(alpha: ArrayLike<number>, w: number, h: number): BirthPoints {
   const xs: number[] = [];
   const ys: number[] = [];
+  const rows: number[] = [];
   const at = (x: number, y: number): boolean => x >= 0 && y >= 0 && x < w && y < h && alpha[y * w + x]! >= 128;
   for (let y = 0; y < h; y++) {
     for (let x = 0; x < w; x++) {
       if (at(x, y) && !(at(x - 1, y) && at(x + 1, y) && at(x, y - 1) && at(x, y + 1))) {
+        if (ys[ys.length - 1] !== y) rows.push(xs.length);
         xs.push(x);
         ys.push(y);
       }
     }
   }
-  return { xs: Uint16Array.from(xs), ys: Uint16Array.from(ys) };
+  rows.push(xs.length);
+  return { xs: Uint16Array.from(xs), ys: Uint16Array.from(ys), rows: Uint32Array.from(rows) };
 }
+
+/** births after which the golden steps are counted anew (a Fibonacci number: the steps close on themselves there), so the count stays small however long the page is open */
+const GOLDEN_TURN = 6765;
 
 /** 0 to 1 from two whole numbers, always the same for the same two. */
 function draw(a: number, b: number): number {
@@ -132,15 +140,22 @@ export class SmokeFlight {
     }
     this.atX = bx;
     this.atY = by;
-    const n = points.xs.length;
+    const rows = points.rows.length - 1;
     for (let i = 0; i < this.puffs; i++) {
       const t = now / R.life + i / this.puffs;
       const cycle = Math.floor(t);
       const age = t - cycle;
-      if (cycle !== this.cycle[i] && n > 0) {
+      if (cycle !== this.cycle[i] && rows > 0) {
         this.cycle[i] = cycle;
-        // spread over the body's rows by the puff's own number (the golden ratio's steps), moved a little each time it is born
-        const k = Math.min(n - 1, Math.floor(((i * 0.6180339887 + draw(i + this.seed * 977, cycle)) % 1) * n));
+        // The births of a life step over the body's height by the golden ratio, one after the other in time, so at every moment the smoke stands round the whole of it; by its height and
+        // not by its edges, or the ribs would take most of them and the legs none. Across the row, the edge
+        // nearest a spot drawn evenly between its two ends: a side with more gaps gives no more smoke than the other.
+        const nth = i - cycle * this.puffs;
+        const row = Math.min(rows - 1, Math.floor(((((nth % GOLDEN_TURN) * 0.6180339887) % 1) + 1) % 1 * rows));
+        const last = points.rows[row + 1]! - 1;
+        let k = points.rows[row]!;
+        const spot = points.xs[k]! + draw(i + this.seed * 977, cycle) * (points.xs[last]! - points.xs[k]!);
+        while (k < last && Math.abs(points.xs[k + 1]! - spot) <= Math.abs(points.xs[k]! - spot)) k++;
         this.bornX[i] = (points.xs[k]! + 0.5 - ox) * sx;
         this.bornY[i] = (points.ys[k]! + 0.5 - oy) * sy;
         this.left[i] = 0;
