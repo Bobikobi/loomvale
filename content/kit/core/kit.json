@@ -7179,6 +7179,38 @@
         ],
         "scale": 1.51
       },
+      "props/maru_desk": {
+        "file": "props/maru_desk.png",
+        "w": 128,
+        "h": 80,
+        "density": 4,
+        "ramps": [
+          "wood",
+          "bark",
+          "linen"
+        ],
+        "source": {
+          "spec": "tools/kit-gen/maru-desk.json",
+          "manifest": "tools/kit-gen/maru-desk.manifest.jsonl:1"
+        },
+        "scale": 1.18
+      },
+      "props/maru_map": {
+        "file": "props/maru_map.png",
+        "w": 80,
+        "h": 64,
+        "density": 4,
+        "ramps": [
+          "wood",
+          "linen",
+          "bark"
+        ],
+        "source": {
+          "spec": "tools/kit-gen/maru-desk.json",
+          "manifest": "tools/kit-gen/maru-desk.manifest.jsonl:2"
+        },
+        "scale": 0.96
+      },
       "props/counter": {
         "file": "props/counter.png",
         "w": 320,
