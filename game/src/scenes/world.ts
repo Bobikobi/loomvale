@@ -997,7 +997,7 @@ export class WorldScene extends Phaser.Scene {
     });
     this.veil = this.add.container(0, 0, [this.mist, ...this.banks.map((b) => b.img), ...this.fogs, ...this.fogMotes]).setDepth(DEPTH.mist);
     this.bar = this.add.graphics().setDepth(DEPTH.fx);
-    this.fishing = new FishingView(this, { under: DEPTH.flat + 0.1, over: DEPTH.fx - 1 }, this.b.sprites as CreatureSprites, { ink: PALETTE.ink, paper: PALETTE.paper, red: PALETTE.red2, wood: PALETTE.wood });
+    this.fishing = new FishingView(this, { under: DEPTH.flat + 0.1, over: DEPTH.fx - 1 }, this.b.sprites as CreatureSprites, { ink: PALETTE.ink, paper: PALETTE.paper, red: PALETTE.red2, wood: PALETTE.wood }, app.painted ? (x, y) => this.effects.ring(x, y, this.time.now, RICH.motion ? 'splash' : 'still') : undefined);
     this.rings.reset();
     this.bang = this.add.image(0, 0, 'fx-bang').setOrigin(0.5, 1).setDepth(DEPTH.fx).setVisible(false);
     this.shade = this.add.rectangle(0, 0, 10, 10, 0x172a52, 0).setOrigin(0).setScrollFactor(0).setDepth(DEPTH.shade);
@@ -4301,6 +4301,7 @@ export class WorldScene extends Phaser.Scene {
 
   /** A fish rises: a ring on the water that widens and fades; with the motion group off, one ring that fades where it is. */
   private ripple(x: number, y: number, ms: number, depth: number): void {
+    if (app.painted) return this.effects.ring(x, y, this.time.now, RICH.motion ? 'rise' : 'still');
     const ring = this.add.image(x, y, 'fx-ripple').setDepth(depth).setAlpha(0.9);
     if (!RICH.motion) {
       this.tweens.add({ targets: ring, alpha: 0, delay: ms * 0.6, duration: ms * 0.4, onComplete: () => ring.destroy() });

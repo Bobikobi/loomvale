@@ -15,6 +15,7 @@ import {
 } from './effects';
 import { keptInPainted } from './idle-air';
 import { SUCCESS_LIGHT } from './jolt';
+import type { WaterRing } from './painted-bursts';
 import { RING_TOTAL_MS, ringPixels, ringsAt } from './ring';
 
 interface Live {
@@ -73,6 +74,8 @@ export class EffectLayer {
    * emitters are 16 px air and stay cut. False when it could not, and nothing is thrown.
    */
   thrower?: (texture: BurstTexture, style: BurstStyle, x: number, y: number, ground: number, n: number) => boolean;
+  /** Set by a painted land with the thrower: `n` rings of a kind on its water, smooth, for the layer's are squares of the 16 px grid. */
+  ringer?: (kind: WaterRing, x: number, y: number, n: number) => void;
   /** every moment played, oldest first, with the parts it could lay (for a test and the e2e); cleared with the layer */
   readonly played: { id: MomentId; at: number; parts: Part['fx'][] }[] = [];
 
@@ -161,7 +164,8 @@ export class EffectLayer {
   }
 
   /** The rings of `ring.ts` spreading on water from a spot (world units), drawn on the pixel grid, stepped by `update`. */
-  ring(x: number, y: number, now: number): void {
+  ring(x: number, y: number, now: number, kind: WaterRing = 'splash'): void {
+    if (this.ringer) return this.ringer(kind, x, y, kind === 'splash' ? 2 : 1);
     const g = this.scene.add.graphics().setPosition(x, y).setDepth(this.depths.water);
     const r = { g, born: now };
     this.rings.add(r);

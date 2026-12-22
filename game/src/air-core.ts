@@ -36,6 +36,8 @@ export interface Glow {
   rays?: number;
   /** a few uneven lobes instead of one disc, so smoke does not read as a ball */
   lobes?: boolean;
+  /** one thin soft line round an ellipse `ring` times as high as it is wide, instead of a disc: a ring lying on water */
+  ring?: number;
 }
 
 /** What a flight needs of a kind: how long, how fast, where from and how it fades. Glows (`AirSpec`) and bodies (`BodySpec`) both fly on it. */
@@ -483,11 +485,11 @@ export class AirFlight {
     this.put(this.free_, now, spot(), drift, riseScale);
   }
 
-  /** `n` pieces at once, past the rate and the cap. */
-  burst(now: number, n: number, spot: () => readonly [number, number, number?]): void {
+  /** `n` pieces at once, past the rate and the cap; with a `gap` (ms) each is born that much after the one before it. */
+  burst(now: number, n: number, spot: () => readonly [number, number, number?], gap = 0): void {
     for (let i = 0; i < n; i++) {
       this.sweep(now);
-      this.put(this.free_, now, spot());
+      this.put(this.free_, now + i * gap, spot());
     }
   }
 
