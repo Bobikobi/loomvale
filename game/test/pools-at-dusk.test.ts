@@ -7,6 +7,7 @@ import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import { loadBundle } from '../../tools/test/helpers/world';
 import { app } from '../src/app';
 import { nightAt, poolHour } from '../src/light';
+import { PaintedMount } from '../src/painted';
 import { WorldScene } from '../src/scenes/world';
 
 const made = vi.hoisted(() => [] as { lights: { kind: string }[] }[]);
@@ -18,6 +19,8 @@ vi.mock('../src/painted-pool', async (real) => ({
   ...(await real<object>()),
   PaintedPool: class {
     lights: { kind: string }[] = [];
+    ahead: { kind: string; share?: number }[][] = [];
+    prepare(_view: unknown, lights: { kind: string }[]): boolean { this.ahead.push([...lights]); return this.ahead.length > 2; }
     constructor() { made.push(this); }
     update(_view: unknown, lights: { kind: string }[]): void { this.lights = [...lights]; }
   },
@@ -59,7 +62,7 @@ beforeEach(() => {
   shown.clear();
   vi.stubGlobal('window', { location: { search: '' } });
   app.painted = {
-    hold: new Set<string>(['norim']), windowLamps: () => [], houseSeed: () => 1, houseDawn: () => 390, groundLight: () => undefined, noonLight: () => undefined, standing: () => undefined, bodyLight: () => undefined,
+    hold: new Set<string>(['norim']), windowLamps: () => [], houseSeed: () => 1, houseDawn: () => 390, groundLight: () => undefined, noonLight: () => undefined, lampsOnLight: () => undefined, standing: () => undefined, bodyLight: () => undefined,
   } as never;
 });
 afterEach(() => {
@@ -82,6 +85,18 @@ test('the pools are made once, at the first dusk, and none by day', () => {
   expect(made).toHaveLength(0);
   for (const m of [990, 1020, 1200, 1439, 0, 300, 449, 720, 1350]) at(m);
   expect(made).toHaveLength(1);
+});
+
+test('from 16:30 to 17:00 the lamps in reach are made ahead at the strength they come on with, laid by none, and the finished work rests', () => {
+  const { at } = town();
+  for (let i = 0; i < 40; i++) at(1000);
+  const pool = made[0] as unknown as { lights: unknown[]; ahead: { kind: string; share?: number }[][] };
+  expect(pool.lights).toEqual([]);
+  expect(pool.ahead[0]!.map((l) => [l.kind, l.share])).toEqual([['lamp', 0.5]]);
+  // three frames to the end of the work, then one look each 16 frames
+  expect(pool.ahead).toHaveLength(5);
+  for (const m of [1020, 1200, 60, 450, 900]) at(m);
+  expect(pool.ahead).toHaveLength(5);
 });
 
 test('every minute of the night, and every minute her lantern can burn, has the pools', () => {
@@ -149,4 +164,23 @@ test('the marker of a camp fire not built is no body of the night: its copy show
   expect([shown.has(spr), spr.visible]).toEqual([false, true]);
   expect(casts).toHaveBeenLastCalledWith(spr, true);
   expect(seen.at(-1), 'shown when the pool is asked to take it').toBe(true);
+});
+
+/** The painting's own pieces a lamp reaches, as the scene hands them to the pool: a front, a post (the split calls a lamp post, a log and a low wall `rock`), a crown and a bush. */
+test('a house front, a stall and a post of the painting take the lamp whole; a painted crown and a bush take it as a living body does', () => {
+  const kinds = ['house', 'stall', 'rock', 'snag', 'oak', 'pine', 'bush', 'dead-tree', 'fir', 'tree', 'fern'];
+  const land = Object.create(PaintedMount.prototype) as Record<string, unknown>;
+  Object.assign(land, { spriteObj: kinds.map((kind) => ({ kind })) });
+  const built = kinds.filter((_, i) => PaintedMount.prototype.pieceIsBuilt.call(land as never, i));
+  expect(built).toEqual(['house', 'stall', 'rock', 'snag']);
+  const painted = {
+    hold: new Set<string>(), pieceMaps: () => ({}), pieceHasWindows: () => false, pieceIsLamp: () => false, pieceIsBuilt: (i: number) => built.includes(kinds[i]!),
+    pieceCasters: () => kinds.map((_, i) => ({ spr: { depth: i }, i, view: { bx: 200, by: 140, bw: 20, bh: 20 }, coverFrom: 0 })),
+  };
+  app.painted = painted as never;
+  const { w } = town();
+  Object.assign(w, { steadyCovers: () => [], coversOf: () => [] });
+  const plate = (w as unknown as { plateCasters(l: unknown): { key: string; built?: boolean }[] }).plateCasters([{ x: 210, y: 150, kind: 'lamp', share: 1 }]);
+  expect(plate.filter((c) => c.built).map((c) => kinds[Number(c.key.split('#')[1])])).toEqual(['house', 'stall', 'rock', 'snag']);
+  expect(plate).toHaveLength(kinds.length);
 });

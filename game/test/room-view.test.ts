@@ -41,7 +41,7 @@ describe('the view follows the player up and down, and looks ahead', () => {
     expect(roomCentreY(DOOR, view, top, bottom) + view / 2).toBe(bottom);
   });
 
-  test.each([[844, 390], [640, 360]])('on %i x %i the feet at the counter stay clear of the "Talk to" button', (w, h) => {
+  test.each([[844, 390], [812, 375], [667, 375], [640, 360]])('on %i x %i the feet at the counter stay clear of the "Talk to" button', (w, h) => {
     const zoom = roomZoom(w, h, W, H);
     const feet = h / 2 + (COUNTER - roomCentreY(COUNTER, h / zoom, top, bottom)) * zoom;
     // the button's top edge is 56 px above the screen's foot (the still of 22.12 at 844 x 390)

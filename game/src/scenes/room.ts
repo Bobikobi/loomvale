@@ -423,7 +423,8 @@ export class RoomScene extends Phaser.Scene {
     }
     if (this.glow) {
       const flicker = 0.5 + 0.5 * Math.sin(time / 170) * Math.sin(time / 430);
-      this.glow.setAlpha((0.35 + 0.45 * night) * (0.85 + 0.15 * flicker));
+      // faint enough that the stove's dark iron stays dark behind it
+      this.glow.setAlpha((0.18 + 0.22 * night) * (0.85 + 0.15 * flicker));
     }
     if (this.motes) this.motes.emitting = night < 0.5;
   }

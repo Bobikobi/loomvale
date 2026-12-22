@@ -42,6 +42,14 @@ describe('hazard rules', () => {
     expect(issues.map((i) => i.message).join('\n')).toContain('only a predator has a reach');
   });
 
+  it('a facing belongs to a predator that keeps its den', () => {
+    const round: [number, number][] = [[8, 8], [9, 8], [9, 9], [8, 9]];
+    const says = (hazard: Prop['hazard']) => checkHazards(withProps([prop('t/den', 8, 8, hazard)]), {}).filter((i) => i.message.includes('only a predator that keeps its den')).length;
+    expect(says({ kind: 'pit', window: ['night'], facing: 'right' })).toBe(1);
+    expect(says({ kind: 'predator', window: ['night'], round, facing: 'right' })).toBe(1);
+    expect(says({ kind: 'predator', window: ['night'], facing: 'right' })).toBe(0);
+  });
+
   it('a solid pit cannot be stepped on', () => {
     const issues = checkHazards(withProps([prop('t/pit', 8, 8, { kind: 'pit', window: ['night'] }, true)]), {});
     expect(issues.map((i) => i.message).join('\n')).toContain('must not be solid');
