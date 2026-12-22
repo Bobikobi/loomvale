@@ -68,8 +68,14 @@ function parts(textures: Set<string>, scale: Emitter) {
     start: () => void setTimeout(() => { for (const key of queued.splice(0)) textures.add(key); load.emit('complete'); }, 50),
   });
   let made = 0;
+  // a picture the game makes itself (the stove's light) joins the shared textures, so one made again on every pass would show
+  const createCanvas = (key: string, w: number, h: number) => {
+    if (textures.has(key)) throw new Error(`the texture ${key} is made twice`);
+    textures.add(key);
+    return { getContext: () => ({ createImageData: () => ({ data: new Uint8ClampedArray(w * h * 4) }), putImageData() {} }), refresh() {}, setFilter() {} };
+  };
   const add = new Proxy({}, { get: () => (_x: number, _y: number, key?: string) => { made++; return thing(typeof key === 'string' ? key : ''); } });
-  return { cam, load, made: () => made, on: { cameras: { main: cam }, load, add, events: new Emitter(), scale, textures: { exists: (key: string) => textures.has(key) }, tweens: { add() {} }, time: { now: 0 }, children: { list: [] } } };
+  return { cam, load, made: () => made, on: { cameras: { main: cam }, load, add, events: new Emitter(), scale, textures: { exists: (key: string) => textures.has(key), createCanvas }, tweens: { add() {} }, time: { now: 0 }, children: { list: [] } } };
 }
 
 it('leave no listener and no texture more than the first pass did', async () => {

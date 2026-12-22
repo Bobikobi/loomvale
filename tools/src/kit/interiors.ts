@@ -734,6 +734,9 @@ export const PIECES: readonly Piece[] = [
   sketch('props/shop_sign_food', ['wood', 'red'], foodSign()),
 ];
 
+/** The sketches that still stand in the kit. Every other piece has a real drawing under its name (22.12, tools/kit-gen/rooms.json), and a run must not write over it. */
+const STILL_SKETCHED: readonly string[] = ['props/shop_sign_food'];
+
 /** Frames side by side, as the kit expects a sheet. */
 function sheet(piece: Piece): PNG {
   const { w, h } = piece.frames[0]!;
@@ -749,7 +752,7 @@ export function writeInteriors(kitDir = join(dirname(fileURLToPath(import.meta.u
   const kitPath = join(kitDir, 'kit.json');
   const kit = JSON.parse(readFileSync(kitPath, 'utf8')) as { kit: { sprites: Record<string, { file: string; w: number; h: number; frames?: number; density?: number; ramps?: string[] }> } };
   const written: string[] = [];
-  for (const piece of PIECES) {
+  for (const piece of PIECES.filter((p) => STILL_SKETCHED.includes(p.name))) {
     const file = `${piece.name}.png`;
     // the ink edge (owner, 23.10): every edge pixel of a sprite is ink, ground tiles excepted
     const png = PNG.sync.write(sheet(piece));
