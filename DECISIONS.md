@@ -7447,6 +7447,7 @@ The quest-designer, the story-keeper and the player eye had no word for "I could
 - **Why:** the owner's two rules: the figure is never drawn over a tree (13.11), and the window finds a hidden body (12.11). The manager's ruling, 22.12.
 - **OPEN:** the look lead judges the 0.55, the half and the 30 percent on stills.
 - **Retry when:** a player loses her behind a cover that hides less than half. Model: Claude Opus 5.6. PR #1691.
+
 ## 2026-12-22 ✅ A swimmer keeps to the water the painting draws, not to the map's water tiles (public #1660)
 
 **Seen:** a trout half over the sand. The map calls a river tile water from bank to bank; the painted river is about one tile wide north of the lake.
