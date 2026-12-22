@@ -979,7 +979,7 @@ export class WorldScene extends Phaser.Scene {
     });
     this.veil = this.add.container(0, 0, [this.mist, ...this.banks.map((b) => b.img), ...this.fogs, ...this.fogMotes]).setDepth(DEPTH.mist);
     this.bar = this.add.graphics().setDepth(DEPTH.fx);
-    this.fishing = new FishingView(this, { under: DEPTH.flat + 0.1, over: DEPTH.fx - 1 }, { ink: PALETTE.ink, paper: PALETTE.paper, red: PALETTE.red2, wood: PALETTE.wood });
+    this.fishing = new FishingView(this, { under: DEPTH.flat + 0.1, over: DEPTH.fx - 1 }, this.b.sprites as CreatureSprites, { ink: PALETTE.ink, paper: PALETTE.paper, red: PALETTE.red2, wood: PALETTE.wood });
     this.rings.reset();
     this.bang = this.add.image(0, 0, 'fx-bang').setOrigin(0.5, 1).setDepth(DEPTH.fx).setVisible(false);
     this.shade = this.add.rectangle(0, 0, 10, 10, 0x172a52, 0).setOrigin(0).setScrollFactor(0).setDepth(DEPTH.shade);
@@ -5075,7 +5075,7 @@ export class WorldScene extends Phaser.Scene {
 
   // ------------------------------------------------------------ working
 
-  /** The dark shapes under every fishing spot that has fish, and the line while a cast is on. */
+  /** The fish under every fishing spot that has fish, and the line while a cast is on. */
   private drawFishing(s: GameSession, time: number): void {
     if (!this.fishing) return;
     this.fishSpots ??= Object.keys(this.b.instances).filter((id) => {
@@ -5089,7 +5089,9 @@ export class WorldScene extends Phaser.Scene {
       const x = inst.x * T + T / 2;
       const y = inst.y * T + T / 2;
       if (x < view.x - T || x > view.right + T || y < view.y - T || y > view.bottom + T) continue;
-      if (this.ready(s, id) || this.auto?.node === id) spots.push({ id, at: { x, y } });
+      if (!this.ready(s, id) && this.auto?.node !== id) continue;
+      // the map's water tile may be sand in the painting: the fish and the float go to the painted water beside it; the tile's middle stands in while that water is unread
+      spots.push({ id, at: (app.painted?.baseMode ? app.painted.fishAt(inst.x, inst.y) : undefined) ?? { x, y } });
     }
     const node = this.auto?.kind === 'fish' ? placedAt(this.b, this.auto.node) : undefined;
     const toward = node && node.x * T + T / 2 < this.player.x ? -1 : 1;

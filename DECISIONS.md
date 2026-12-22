@@ -7490,6 +7490,10 @@ The quest-designer, the story-keeper and the player eye had no word for "I could
 The windfall under a full bush was drawn with `items/berry`, the bag's icon: one berry as wide as a head, the same drawing four times. It is now `props/berries_fallen` and `_b`, two small scatters cut whole out of a draft of ours (e233fb087754b547) at one art px a sheet pixel, 12 and 11 art px wide; no draw. The drawn variants of an appearing node are dealt in turn over its places (`appearPictures`), so two neighbours differ.
 Guard: `pnpm check` refuses an appear node whose `sprite` points into `items/`, and holds what a reaction lays down to its row in OBJECT_SIZES like any placed prop.
 **Retry when:** the look lead or the owner judges the width on stills in the game. Model: claude-opus-5-6. Record: docs/art/reuse/fallen-berries/reuse-review.json.
+## 2026-12-22 ✅ The trout is drawn from above in every view, and the same fish circles under a fishing spot (public #1660)
+The 27.11 trout was the fish's side in every view, so in the river it lay on its side. Two stills from above (Codex, `tools/kit-gen/trout-above.json`) and two eight-frame swim grids by the same free drawer replace it; swimming down the screen is the back view upside down. Imported by the kit's own importer into the trout's own ramps, the head held still; about 33 art px long, longer than before in the up and down views; idle plays at 220 ms a frame.
+The fish under a fishing spot were an ellipse and a triangle in ink; they are now the same sheets, turned to the way each one swims (`fishPose`), in the same motion.
+**Retry when:** the look lead picks between the dark shape and the coloured fish under a spot. Model: claude-opus-5-6. The frames are drafts of Bobikobi/GAME-art-drafts by the ids in `tools/anim/creature/trout-pack.json`.
 ## 2026-12-22 ✅ A draft's CI leaves out the browser tests, and its gate has another name than the required check (track #1661)
 
 **Why:** 18 CI runs waited at 03:26, most of them drafts. A full run is about 60 job-minutes, 39 of them browser groups; a draft's push now costs about 21.

@@ -8269,16 +8269,16 @@
           "verb": "walk",
           "frame_ms": 90,
           "anchor": [
-            63,
-            101
+            56,
+            68
           ],
           "fit_permille": 1000,
           "head": [
-            63,
-            97
+            56,
+            67
           ]
         },
-        "scale": 0.19
+        "scale": 0.15
       },
       "creatures/trout_idle_left": {
         "file": "creatures/trout_idle_left.png",
@@ -8296,18 +8296,18 @@
           "creature": "core/trout",
           "view": "left",
           "verb": "idle",
-          "frame_ms": 150,
+          "frame_ms": 220,
           "anchor": [
-            63,
-            101
+            56,
+            68
           ],
           "fit_permille": 1000,
           "head": [
-            63,
-            97
+            56,
+            67
           ]
         },
-        "scale": 0.19
+        "scale": 0.15
       },
       "creatures/trout_walk_front": {
         "file": "creatures/trout_walk_front.png",
@@ -8327,16 +8327,16 @@
           "verb": "walk",
           "frame_ms": 90,
           "anchor": [
-            66,
-            110
+            63,
+            80
           ],
-          "fit_permille": 975,
+          "fit_permille": 1000,
           "head": [
-            66,
-            89
+            63,
+            55
           ]
         },
-        "scale": 0.44
+        "scale": 0.51
       },
       "creatures/trout_idle_front": {
         "file": "creatures/trout_idle_front.png",
@@ -8354,18 +8354,18 @@
           "creature": "core/trout",
           "view": "front",
           "verb": "idle",
-          "frame_ms": 150,
+          "frame_ms": 220,
           "anchor": [
-            66,
-            110
+            63,
+            80
           ],
-          "fit_permille": 975,
+          "fit_permille": 1000,
           "head": [
-            66,
-            89
+            63,
+            55
           ]
         },
-        "scale": 0.44
+        "scale": 0.51
       },
       "creatures/trout_walk_back": {
         "file": "creatures/trout_walk_back.png",
@@ -8385,16 +8385,16 @@
           "verb": "walk",
           "frame_ms": 90,
           "anchor": [
-            65,
-            110
+            63,
+            80
           ],
-          "fit_permille": 961,
+          "fit_permille": 1000,
           "head": [
-            65,
-            89
+            63,
+            55
           ]
         },
-        "scale": 0.43
+        "scale": 0.51
       },
       "creatures/trout_idle_back": {
         "file": "creatures/trout_idle_back.png",
@@ -8412,18 +8412,18 @@
           "creature": "core/trout",
           "view": "back",
           "verb": "idle",
-          "frame_ms": 150,
+          "frame_ms": 220,
           "anchor": [
-            65,
-            110
+            63,
+            80
           ],
-          "fit_permille": 961,
+          "fit_permille": 1000,
           "head": [
-            65,
-            89
+            63,
+            55
           ]
         },
-        "scale": 0.43
+        "scale": 0.51
       },
       "creatures/hare_walk_left": {
         "file": "creatures/hare_walk_left.png",

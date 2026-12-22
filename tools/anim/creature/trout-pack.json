@@ -1,16 +1,16 @@
 {
-  "about": "The drawn trout (valley animals, 27.11): side, front and back views as eight frames of walk and idle each, from PixelLab's PixMiniMax on the stills of the same day (DECISIONS 2026-11-27 'The valley's small animals at the game's angle'). Frames are drafts of the store Bobikobi/GAME-art-drafts, named by id; packcreature.py reads them from .scratch/art-drafts (pnpm art:drafts fetch <ids>) and checks each against its id.",
+  "about": "The trout seen from above (public #1660; the 27.11 trout was the fish's side in every view). Two stills by Codex (tools/kit-gen/trout-above.json), then the free drawer's swim grids, eight frames a view, brought onto the grid by the kit's importer in this trout's own ramps; the head stands still, the tail swings. Swimming down the screen is the back view turned upside down. Frames are drafts of the store Bobikobi/GAME-art-drafts, named by id; packcreature.py reads them from .scratch/art-drafts (pnpm art:drafts fetch <ids>) and checks each against its id.",
   "creature": "core/trout",
   "name": "trout",
   "fit_permille": {
     "left": 1000,
-    "front": 975,
-    "back": 961
+    "front": 1000,
+    "back": 1000
   },
   "which": {
-    "left": "take and variant: idle side-idle-s301 B; walk side-walk-s301 B",
-    "front": "take and variant (fix 27.11, redrawn still): idle front-idle-s301 B; walk front-walk-s301 A",
-    "back": "take and variant (fix 27.11, redrawn still): idle back-idle-s301 B; walk back-walk-s302-last A"
+    "left": "swim grid left of 22.12.2026; walk frames [0, 1, 2, 1, 4, 5, 6, 5], idle frames [0, 1, 1, 0, 4, 5, 5, 4]",
+    "front": "swim grid back, flipped of 22.12.2026; walk frames [0, 3, 2, 3, 4, 5, 6, 7], idle frames [0, 3, 3, 0, 4, 7, 7, 4]",
+    "back": "swim grid back of 22.12.2026; walk frames [0, 3, 2, 3, 4, 5, 6, 7], idle frames [0, 3, 3, 0, 4, 7, 7, 4]"
   },
   "ramps": [
     {
@@ -64,29 +64,29 @@
       "verb": "walk",
       "frame_ms": 90,
       "frames": [
-        "103775b57b3d8d06",
-        "daccf84558895f25",
-        "46e66afcc126feba",
-        "40f71122ffbd8e23",
-        "d8bd004691ac4907",
-        "99492bfa34efbb9a",
-        "8426e2e4dd68aab0",
-        "fe1ab9a4fe8ceea2"
+        "9d64a64581b793d6",
+        "1ea616edd4975104",
+        "8aa2458f773469ac",
+        "1ea616edd4975104",
+        "9ee73c8f11d1b645",
+        "9aea3f806e90b510",
+        "0e994c1bd858c7e2",
+        "9aea3f806e90b510"
       ]
     },
     {
       "view": "left",
       "verb": "idle",
-      "frame_ms": 150,
+      "frame_ms": 220,
       "frames": [
-        "e7a2eef4f7da750e",
-        "abca13d5c7d60cf2",
-        "6f2aa1e0c60b67de",
-        "605a42fbf4582306",
-        "bd95c64c7b2ed5d9",
-        "7ffd8d0eb2ad3a72",
-        "1f9d770d9ba59127",
-        "272f9b27654f4489"
+        "9d64a64581b793d6",
+        "1ea616edd4975104",
+        "1ea616edd4975104",
+        "9d64a64581b793d6",
+        "9ee73c8f11d1b645",
+        "9aea3f806e90b510",
+        "9aea3f806e90b510",
+        "9ee73c8f11d1b645"
       ]
     },
     {
@@ -94,29 +94,29 @@
       "verb": "walk",
       "frame_ms": 90,
       "frames": [
-        "232f60aa58fd9c69",
-        "dfef13d556638874",
-        "4623779b5e126b99",
-        "0e010723b84c2922",
-        "2edda4ad00b5d3c7",
-        "1a383bf15fea2b6c",
-        "9b76450aad946588",
-        "e0c6a5876012eec3"
+        "a330f3795450f549",
+        "2cf96b050d9b9ca3",
+        "4c7f4f7cd18ad8eb",
+        "2cf96b050d9b9ca3",
+        "721a5604b5e1a1fb",
+        "f201e7233fb91653",
+        "e253d702f513323a",
+        "13e4a74bf43af67b"
       ]
     },
     {
       "view": "front",
       "verb": "idle",
-      "frame_ms": 150,
+      "frame_ms": 220,
       "frames": [
-        "ca5ae34596782031",
-        "07ac9fc3a6167574",
-        "923536e59a1c324d",
-        "d0e4645d14c7725f",
-        "3b8666a32e156536",
-        "e374d475f9b0f067",
-        "26d1a0152b026a95",
-        "e14caf4acb267700"
+        "a330f3795450f549",
+        "2cf96b050d9b9ca3",
+        "2cf96b050d9b9ca3",
+        "a330f3795450f549",
+        "721a5604b5e1a1fb",
+        "13e4a74bf43af67b",
+        "13e4a74bf43af67b",
+        "721a5604b5e1a1fb"
       ]
     },
     {
@@ -124,29 +124,29 @@
       "verb": "walk",
       "frame_ms": 90,
       "frames": [
-        "db01999614935525",
-        "f43135464fa2b955",
-        "e9eac7deb98b595a",
-        "a86371cef56a7654",
-        "d09fad6c54b2cb21",
-        "6072414dff3c5da5",
-        "677b4b1481f00eda",
-        "a5e41b52ae8686ec"
+        "a02e135295c0ce12",
+        "568e36a4a523e32f",
+        "ab458325eb27008f",
+        "568e36a4a523e32f",
+        "5dc92f9fdc317d13",
+        "0344e374ee5eb853",
+        "4711fae0a42705e9",
+        "bfb616b140d4901b"
       ]
     },
     {
       "view": "back",
       "verb": "idle",
-      "frame_ms": 150,
+      "frame_ms": 220,
       "frames": [
-        "d8187412fff1b167",
-        "64ac898c22f2b759",
-        "3b7b9dfbe7e95b19",
-        "114228b10e5187e7",
-        "6a82b186a9d2d1d7",
-        "62f8de469fbad619",
-        "f5cbd7c7091336b7",
-        "cd9f155ec44bb963"
+        "a02e135295c0ce12",
+        "568e36a4a523e32f",
+        "568e36a4a523e32f",
+        "a02e135295c0ce12",
+        "5dc92f9fdc317d13",
+        "bfb616b140d4901b",
+        "bfb616b140d4901b",
+        "5dc92f9fdc317d13"
       ]
     }
   ]
