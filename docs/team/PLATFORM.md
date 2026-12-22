@@ -503,7 +503,7 @@ too.
 
 ### 9.5 Handoffs
 
-`docs/team/HANDOFF_TEMPLATE.md` (this branch): one goal in a sentence, the
+A handoff has one shape: one goal in a sentence, the
 exact files, the proving command, the decision it implements, the model and
 effort to run it. `docs/team/GRUNT.md` is a list of handoffs in that shape.
 
