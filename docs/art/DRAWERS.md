@@ -318,7 +318,7 @@ pnpm art:pixellab <spec.json> --dry-run     # balances only; prints the estimate
 pnpm art:pixellab <spec.json> --max-generations 6 --only faithful          # a live run, capped, one job
 ```
 
-Flags: `--dry-run`, `--max-generations N` (a hard cap for the run), `--only id,id` (a job reads the pictures its inputs already made in the ledger), `--no-push` (pictures stay on disk, nothing goes to the drafts store), `--retry-paid` (run again a job that failed after it was charged: it is charged again).
+Flags: `--dry-run`, `--max-generations N` (a hard cap for the run), `--only id,id` (a job reads the pictures its inputs already made in the ledger), `--no-push` (pictures stay on disk, nothing goes to the drafts store), `--retry-paid` (run again a job that failed after it was charged, or one that is done and whose pictures are not in this folder: it is charged again).
 
 **A generation is the owner's money.** The route spends subscription generations only; the USD credit on an account is shown and never spent, and a response that reports `usage.usd` over 0 stops the run. The only call a dry run makes is `GET /balance`.
 
@@ -365,7 +365,7 @@ The pool reads each balance once, then gives a job to the account with the fewes
 
 `pixellab-ledger.jsonl` is append-only and a write-ahead log: a line `started` before a job is posted, `submitted` when the server has taken it (with its ids), `done` when its pictures are on disk, `failed` or `ambiguous` otherwise. A line carries the job's key (`<spec>/<job>#<hash>`, the hash covering the recipe, the inputs with a picture by its bytes, the seed, the pin and what the job reads, so an edited job is a new job), the account's index and label, the balance before and after, generations spent, seconds, files, and the key structure of the first answer of each recipe (`shape`, no picture data). Never a token.
 
-- `done` is skipped; its pictures are read from disk for the jobs that follow.
+- `done` is skipped; its pictures are read from disk for the jobs that follow. The ledger is one for every work folder, so a job done in another folder stops here and says so: copy its pictures over, or pay again with `--retry-paid`.
 - `submitted` is never posted again: the run polls the job and collects it. A motion charged and then lost on a download that kept resetting is collected on the next run from `/characters/{id}`, by its animation group, and nothing is paid twice. Any trouble after the server took the job (a timeout, a failed download, an answer that could not be read) leaves it `submitted`; only a job the server itself reports failed ends as `failed`.
 - A post that may or may not have been accepted (the network dropped, a 5xx) is checked against the balance: charged means the line is `ambiguous` and the run stops that job; not charged means it is tried again, twice. A later run that finds `started` with no `submitted` and a balance that fell since stops and says so; it never posts blind.
 - `spent` is before minus after and exact only when one job was in flight on the account; otherwise it is recorded as shared (`exact: false`, `spent: null`) and not used as a measurement.

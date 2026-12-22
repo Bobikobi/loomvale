@@ -312,7 +312,7 @@ describe('the command', () => {
         return 0;
       },
       say: (t) => said.push(t),
-      save: (m) => { saves.push(m); return 'pushed'; },
+      save: (m) => { saves.push(m); return { ok: true, said: 'pushed' }; },
       today: () => '2026-11-03',
     };
     return { root, state, io, night, said, saves, pushed };
@@ -351,7 +351,10 @@ describe('the command', () => {
     expect(r.said.at(-1)).toMatch(/^RESULT \{"date":"2026-11-03","made":3,"failures":\[\],"pushFailed":false\}$/);
 
     r.night.gives.set('tk-FAKE-current-0001', 1);
-    await nightlyMain(['--state', r.state, '--date', '2026-11-04'], r.io);
+    // a line that did not reach the private record is a failure somebody hears of
+    r.io.save = () => ({ ok: false, said: 'save: committed, the push failed' });
+    expect(await nightlyMain(['--state', r.state, '--date', '2026-11-04'], r.io)).toBe(1);
+    expect(r.said.at(-1)).toContain('did not reach the private record');
     expect(doneIds(r.root, r.state).has(QUEUE.pieces[3]!.id)).toBe(true);
     expect(doneIds(r.root, r.state).size).toBe(4);
     expect(r.night.calls.some((c) => c.token === PAID)).toBe(false);

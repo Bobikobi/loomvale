@@ -517,6 +517,19 @@ describe('a live run', () => {
     expect(r.api.balances.get(TOKENS[0] as string)).toBe(4);
   });
 
+  test('a job paid for in another work folder is not posted again without --retry-paid', async () => {
+    const r = rig([5]);
+    const out = join(r.dir, 'folders-out');
+    const spec = r.spec('folders', [fill()], { out });
+    const first = await runSpec(spec, r.deps, OPTIONS);
+    for (const f of first.outcomes[0]?.files ?? []) rmSync(join(out, f));
+    const again = await runSpec(spec, r.deps, OPTIONS);
+    expect(again.outcomes[0]).toMatchObject({ status: 'blocked', message: expect.stringMatching(/done and paid for on .*--retry-paid/) as string });
+    expect(r.api.posts()).toHaveLength(1);
+    expect((await runSpec(spec, r.deps, { ...OPTIONS, retryPaidFailures: true })).outcomes[0]?.status).toBe('done');
+    expect(r.api.posts()).toHaveLength(2);
+  });
+
   test('an edited job is a new job: its old ledger line does not stand in for it', async () => {
     const r = rig([5]);
     await runSpec(r.spec('edit', [fill('f', { description: 'one' })]), r.deps, OPTIONS);

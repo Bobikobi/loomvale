@@ -34,7 +34,7 @@ export interface NightlyIo {
   push: (folder: string, label: string, provenance: string) => number;
   say: (text: string) => void;
   /** Commit and push the night's line: what the save said, or null when there is no private record here. */
-  save: (message: string) => string | null;
+  save: (message: string) => { ok: boolean; said: string } | null;
   /** Today in Israel, `YYYY-MM-DD`. */
   today: () => string;
 }
@@ -146,7 +146,8 @@ export async function nightlyMain(argv: readonly string[], io: NightlyIo = realI
   mkdirSync(dirname(log), { recursive: true });
   appendFileSync(log, `${logLine(result)}\n`);
   const saved = io.save(`Jobs: the night of ${date}`);
-  if (saved !== null) io.say(`record: ${saved}`);
+  if (saved !== null) io.say(`record: ${saved.said}`);
+  if (saved?.ok === false) result.failures.push('the night\'s line did not reach the private record');
   io.say(`night ${date}: ${result.made.length} made; ${result.accounts.map((a) => `${a.label} ${a.given} (${a.outcome})`).join(', ')}`);
   io.say(`RESULT ${JSON.stringify({ date, made: result.made.length, failures: result.failures, pushFailed })}`);
   return result.failures.length > 0 ? 1 : 0;

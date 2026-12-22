@@ -50,10 +50,16 @@ export function saveAtExit(home: IndexHome): void {
 
 /** `message` is the commit's, `file` the one to name when the save does not go through. */
 export function saveRecord(record: string, message = 'Drafts: new rows', file = PRIVATE_INDEX): string {
+  return trySave(record, message, file).said;
+}
+
+/** The same, with whether the rows reached the private repo. */
+export function trySave(record: string, message: string, file: string): { ok: boolean; said: string } {
   const script = join(record, 'tools/save.sh');
   const kept = `the rows are kept in ${join(record, file)} and go with the next save`;
-  if (!existsSync(script)) return `no ${script}; ${kept}`;
+  if (!existsSync(script)) return { ok: false, said: `no ${script}; ${kept}` };
   const run = spawnSync('bash', [script, message], { cwd: dirname(script), encoding: 'utf8', timeout: 180_000, env: { ...process.env, LOOMVALE_RECORD_DIR: record } });
   const said = run.stdout.trim().split('\n').at(-1) ?? '';
-  return run.status === 0 ? said : `${said === '' ? `the save did not end (${run.error?.message ?? run.signal ?? run.status})` : said}; ${kept}`;
+  if (run.status === 0) return { ok: true, said };
+  return { ok: false, said: `${said === '' ? `the save did not end (${run.error?.message ?? run.signal ?? run.status})` : said}; ${kept}` };
 }

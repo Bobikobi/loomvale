@@ -58,7 +58,7 @@ async function main(argv: readonly string[]): Promise<number> {
     only: values.get('--only')?.split(',').filter((x) => x !== '') ?? null,
     retryPaidFailures: flags.has('--retry-paid'),
   }).finally(() => { // a run that stopped half way has written ledger lines too
-    const said = flags.has('--dry-run') ? null : saveJobs(`Jobs: ${basename(spec)}`);
+    const said = flags.has('--dry-run') ? null : (saveJobs(`Jobs: ${basename(spec)}`)?.said ?? null);
     if (said !== null) process.stderr.write(`ledger: ${said}\n`);
   });
   if (report.aborted !== null) process.stderr.write(`aborted: ${report.aborted}\n`);

@@ -7,7 +7,7 @@ import { existsSync } from 'node:fs';
 import { join } from 'node:path';
 
 import { recordHome } from '../record-home.js';
-import { saveRecord } from './drafts-home.js';
+import { trySave } from './drafts-home.js';
 
 export const LEDGER = 'pixellab-ledger.jsonl';
 export const POOL = 'pixellab/pool.json';
@@ -22,6 +22,12 @@ function record(): string | null {
   return named !== null && existsSync(join(named, 'tools/save.sh')) ? named : null;
 }
 
+/** The folders of the record whose files count as the repo's own when a draft's uses are looked for: the job files, and `public/`, the files that moved from here. */
+export function recordFolders(): string[] {
+  const home = record();
+  return home === null ? [] : [join(home, 'jobs'), join(home, 'public')];
+}
+
 export function jobsFile(root: string, name: string): string {
   const home = record();
   return home === null ? join(root, '.scratch/art-jobs', name) : join(home, 'jobs', name);
@@ -34,8 +40,8 @@ export function neededJobsFile(root: string, name: string, what: string): string
   return path;
 }
 
-/** Commit and push what a job wrote; the line to print. Without a record there is nothing to save. */
-export function saveJobs(message: string): string | null {
+/** Commit and push what a job wrote: whether it got there, and the line to print. Without a record there is nothing to save. */
+export function saveJobs(message: string): { ok: boolean; said: string } | null {
   const home = record();
-  return home === null ? null : saveRecord(home, message, 'jobs/');
+  return home === null ? null : trySave(home, message, 'jobs/');
 }
