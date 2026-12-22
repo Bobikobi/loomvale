@@ -73,6 +73,8 @@ import { campMarkers } from '../camp-markers';
 import { restoreArtShown, slotCovered } from '../restore-art';
 import { TORCH_FLAME_FRAMES, TORCH_FLAME_MS, TORCH_PREFIX, torchAhead, torchCopy, torchFlameAt, torchPump, torchWork, untorched } from '../held-torch';
 import { FrameAlpha, NormalMaps, sheetKeyOf } from '../normal-maps';
+import { ELF_LIGHT, SMOKE, raceFxOf } from '../race-fx';
+import { RaceSmoke, type SmokeSource } from '../race-smoke';
 import { POOL_ART, PaintedPool, type PoolCaster, type PoolLight } from '../painted-pool';
 import { FlameOver } from '../flame-over';
 import { type CasterBody, type CasterCover, LYING_PIECES, type SheetMaps, bodiesInReach, poolLevelAt, steadyCoverKey } from '../pool-casters';
@@ -81,13 +83,7 @@ import { shutTiles } from '../painted-wild';
 import { herSuns } from '../her-shadow';
 import { PAINTED_LIGHT_KINDS, type PaintedLightKind, twinLift } from '../light';
 import { BodyTwins } from '../body-twins';
-<<<<<<< HEAD
-import { ELF_LIGHT, SMOKE, raceFxOf } from '../race-fx';
-import { RaceSmoke, type SmokeSource } from '../race-smoke';
-import { HOLE, NIGHT_LAYERS, LIGHT_POOL, READ, heldLight, poolAt, houseWindowLights, lampLights, windowLights, type Lamp, SHAFT, bankAt, cloudAt, dappleAt, frameAlpha, frameAt, nightAt, shadeAt, shaftAt, tableOf } from '../light';
-=======
 import { HOLE, NIGHT_LAYERS, LIGHT_POOL, READ, heldLight, poolAt, poolHour, houseWindowLights, lampLights, windowLights, type Lamp, SHAFT, bankAt, cloudAt, dappleAt, frameAlpha, frameAt, nightAt, shadeAt, shaftAt, tableOf } from '../light';
->>>>>>> origin/fix/pools-at-dusk
 import { LightLayer, litWindow, type Light } from '../light-layer';
 import { frameShown, removed, turnSetting } from '../hold-levers';
 import { Flame, Sway, installMotion } from '../motion';
