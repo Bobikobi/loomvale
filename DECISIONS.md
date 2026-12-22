@@ -7461,3 +7461,10 @@ The cottage room draws a writing desk and a wall map only where the character's 
 
 `home.bed` (optional boolean, left out: no bed) says a house has a bed the player may sleep in (the cellar Maru gives, DECISIONS 2026-12-21). Split from the sleep action's pull request because `schema/src/index.ts` is a shared file (AGENTS.md: its own small pull request first, the manager's ruling, as for `home.note`). Nothing reads the field yet and no content sets it; the kernel's `sleep` action and its tests land in the next pull request.
 **Retry when:** a home needs more than one bed or a bed that is not a cellar: then a list or a piece keyed by room, not more flags. Model: claude-sonnet-5-5. Link: this pull request.
+## 2026-12-22 ✅ A torch is lit, thrown and burns where it fell (the owner's picks of 2026-11-12 and 22.11; kernel 0.56.0)
+
+**What:** `core/torch` (one branch, two reeds) is a tool worn in the hand, so it takes one hand and no bag cell. The `feed` action lights it at any burning fire. Lit, it is thrown by the charged throw on the stone's own flight (`params.torch.flies_as`) and burns 100,000 ticks where it rests (`params.torch.burn_ms`). Water puts it out. Its flame hurts through `flameAt`, like every fire.
+**Chosen:** a burnt torch is nothing, not a burnt stick: a stick would be a new item with a value and no use. Lying torches are a list of their own in the state, not entries of `ground`, because each has its own end. A torch may not come to rest in the town or on safe ground: `whyNoFireOn`, the rule `kindle` reads, answers there. `isSafe` never reads a torch (G30).
+**Not built:** any spread (the owner, 22.11).
+**Not chosen:** a torch that burns down in the hand. The decision gives the time on the ground only, so a held flame lasts, and a torch picked up and thrown again burns its full time.
+**Retry when:** the owner gives the held flame a time, or the spreading fire's rules are written. Link: this pull request.

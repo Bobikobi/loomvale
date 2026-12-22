@@ -55,11 +55,14 @@ import {
   throwKind,
   lyingAt,
   settled,
+  heldTorch,
 } from '@game/kernel';
 import { app } from '../app';
 import { aimLine, assistAim, chargeAt, preyOf, trembleAt } from '../throw-charge';
 import { Piles, pileAt } from './piles';
 import { StoneLayer } from './stones';
+import { LyingTorches } from './lying-torches';
+import { torchTargetAt } from '../torch-target';
 import { ARMS_STONE_KIND, HAND_STONE_KIND } from '../stone-art';
 import { sound, type Heard, type Owner } from '../audio';
 import { BLOW_GAIN } from '../audio/heard';
@@ -2865,6 +2868,7 @@ export class WorldScene extends Phaser.Scene {
     this.aimLineGfx?.setVisible(false);
     this.stones?.destroy();
     this.stones = undefined;
+    this.lyingTorches?.destroy();
     this.carcasses?.destroy();
     this.carcasses = undefined;
     this.packs?.destroy();
@@ -3085,15 +3089,29 @@ export class WorldScene extends Phaser.Scene {
     this.torchDress();
   }
 
-  /** dev: `?held=torch` puts the torch in her hand, its light and its picture (#1204) */
-  private readonly torchHeld = new URLSearchParams(window.location.search).get('held') === 'torch';
+  /** dev: `?held=torch` puts a lit torch in her hand, its light and its picture (#1204) */
+  private readonly torchAsked = new URLSearchParams(window.location.search).get('held') === 'torch';
+  /** A torch is in her hand: the kernel's (torches.ts), or the dev query's. */
+  private get torchHeld(): boolean {
+    return this.torchAsked || (this.session !== undefined && heldTorch(this.b, this.session.state) !== undefined);
+  }
+  /** The torch in her hand burns: it has its flame, and its light at night. */
+  private get torchLit(): boolean {
+    return this.torchAsked || (this.session !== undefined && heldTorch(this.b, this.session.state)?.lit === true);
+  }
+  /** the thrown torches that burn on the ground (scenes/lying-torches.ts) */
+  private lyingTorches?: LyingTorches;
   /** The longest step the torch copies' pump ran and how many ran (held-torch.ts torchWork): read by the proof rig, `__game.world.torchWork`, for the <= 8 ms bar of a step. */
   readonly torchWork = torchWork;
   private torchFlame: Phaser.GameObjects.Sprite | undefined;
 
-  /** With the torch held, the sheet she shows gives way to its torch copy (held-torch.ts), where it has one. */
+  /** With the torch held, the sheet she shows gives way to its torch copy (held-torch.ts), where it has one; once it has left her hand, the copy to the sheet. */
   torchDress(): void {
-    if (!this.torchHeld) return;
+    if (!this.torchHeld) {
+      const own = untorched(this.player.texture.key);
+      if (own !== this.player.texture.key) this.player.setTexture(own, this.player.frame.name);
+      return;
+    }
     const normals = (this.normals ??= new NormalMaps(this.textures, this.b.sprites));
     const copy = torchCopy(this.textures, this.b.sprites, normals, this.player.texture.key);
     if (copy) this.player.setTexture(copy, this.player.frame.name);
@@ -3102,7 +3120,7 @@ export class WorldScene extends Phaser.Scene {
   /** The flame on the torch's head, a sprite of its own that keeps its drawn colours; none while she shows a sheet with no torch. */
   private placeFlame(time: number): void {
     const p = this.player;
-    const at = p.texture.key.startsWith(TORCH_PREFIX) && p.visible ? torchFlameAt(p.texture.key, Number(p.frame.name)) : undefined;
+    const at = this.torchLit && p.texture.key.startsWith(TORCH_PREFIX) && p.visible ? torchFlameAt(p.texture.key, Number(p.frame.name)) : undefined;
     if (!at || !this.textures.exists(at.flame)) {
       this.torchFlame?.setVisible(false);
       return;
@@ -3428,6 +3446,7 @@ export class WorldScene extends Phaser.Scene {
     this.refreshFires(s);
     (this.piles ??= new Piles(this, this.b, DEPTH.dig, DIG_SPOT_SPRITE)).refresh(s.state);
     (this.stones ??= new StoneLayer(this, this.b, DEPTH.dig)).refresh(s.state, s.tick);
+    this.torchDress();
     (this.carcasses ??= new CarcassLayer(this, this.b)).refresh(s.state, s.tick);
     (this.packs ??= new PackLayer(this, this.b)).refresh(s.state, s.tick, this.fellAfterHop?.pack);
     if (RICH.motion) this.refreshGlints(s);
@@ -3667,6 +3686,8 @@ export class WorldScene extends Phaser.Scene {
     this.gripFrame(this.time.now);
     this.placeFlame(time);
     if (this.torchHeld) torchPump(TORCH_PUMP_MS);
+    (this.lyingTorches ??= new LyingTorches(this, this.b, DEPTH.dig, this.light, app.painted !== undefined))
+      .frame(s.state, s.tick, time, this.fireNightDepth() + 1, (torch) => !this.stones?.holds(key(torch.at[0], torch.at[1]), torch.item));
     this.updatePrompt(s);
     this.haunt(s, time);
   }
@@ -5338,6 +5359,7 @@ export class WorldScene extends Phaser.Scene {
       if (hours <= 0 || this.b.camps[id]?.slot !== 'fire' || !s.state.player.camp.includes(id)) continue;
       out.push({ x: spr.x, y: spr.y - FIRE_RISE.light, kind: 'fire', seed: seed++, share: hours });
     }
+    out.push(...(this.lyingTorches?.poolLights() ?? []));
     return out;
   }
 
@@ -5744,7 +5766,7 @@ export class WorldScene extends Phaser.Scene {
       const q = new URLSearchParams(window.location.search);
       if (lit) {
         // the one she holds is a torch when the dev query says so, no light with held=none, else the lantern (one table, PAINTED_LIGHTS); window.__clock pins the flames' clock for a measure
-        const held = q.get('held');
+        const held = this.torchLit ? 'torch' : q.get('held');
         // its pool lies on the ground under it, from her feet as the sheet stands them, held while she walks: the torch out in her right hand (heldLight)
         if (held !== 'none') lights.push({ ...heldLight(held === 'torch', s.facing, ...painted.standingSole(this.player), gr, s.state.player.race), kind: held === 'torch' ? 'torch' : 'lantern', seed: 0 });
         // dev lights standing on the ground: `testlight=cx,cy` (a tile), more of them with `;`, their kinds in `testkind` (a list, the last one repeats)
@@ -6376,7 +6398,7 @@ export class WorldScene extends Phaser.Scene {
     if (!s || this.room || this.falling || this.hop || this.hopAsked || !this.canControl(s)) return;
     const kind = throwKind(this.b, s.state);
     if (kind === undefined) {
-      app.ui.toast('You have no stone to throw.', 'info');
+      app.ui.toast(heldTorch(this.b, s.state) ? 'Light the torch before you throw it.' : 'You have no stone to throw.', 'info');
       return;
     }
     // a hare a stone could take in the half the figure faces: the line points at it, and the player's part is the charge (#923)
@@ -6772,6 +6794,9 @@ export class WorldScene extends Phaser.Scene {
     const p = s.state.player;
     const k = key(x, y);
     const tile: [number, number] = [x, y];
+    // a torch in the hand takes its flame before a fire takes wood; one that burns on the ground is taken up before it is gone
+    const torch = torchTargetAt(b, s.state, s.tick, s.pos, tile);
+    if (torch) return { label: torch.label, run: () => void app.ui.hunt(torch.action), tile };
     // Lift from underfoot or push an object on a neighboring tile.
     const stone = this.stoneTarget(s, tile);
     if (stone) return stone;

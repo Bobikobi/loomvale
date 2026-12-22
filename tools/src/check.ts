@@ -883,6 +883,13 @@ function checkStones(b: Bundle, origin: Record<string, string>): Issue[] {
     }
   }
   if (entries[b.params.hunt.throw_item]?.class !== 'hand') err(PARAMS_FILE, 'params.hunt.throw_item', 'the hunt throw item must name a hand liftable');
+  const torch = b.params.torch;
+  if (torch && entries[torch.flies_as]?.class !== 'hand') err(PARAMS_FILE, 'params.torch.flies_as', 'a thrown torch flies as a hand liftable');
+  for (const [id, item] of Object.entries(b.items)) {
+    if (item.tool?.kind !== 'torch') continue;
+    if (!torch) err(item.file, `items.${id}.tool.kind`, 'a torch needs the numbers of `params.torch`');
+    if (item.wear?.slot !== 'hand') err(item.file, `items.${id}.wear`, 'a torch is held: give it "wear" with the slot "hand"');
+  }
   if (c.pile_max > c.area_cap) err(PARAMS_FILE, 'params.stones.pile_max', 'a pile never holds more than an area does: pile_max <= area_cap');
   // The original stones keep their specific range, roll and starting-might balance.
   const small = entries['core/stone'];

@@ -1419,6 +1419,10 @@
         "sprite": "core/base-kit:items/stone"
       }
     },
+    "torch": {
+      "burn_ms": { "value": 100000, "min": 25000, "max": 600000, "step": 25000 },
+      "flies_as": "core/stone"
+    },
     "stones": {
       "area_tiles": {
         "value": 16,

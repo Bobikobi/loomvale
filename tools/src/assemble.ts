@@ -219,6 +219,7 @@ export function flattenParams(p: ParamsBody): Params {
       throw_range: entry.throw_range.value,
       roll: entry.roll.value,
     }])),
+    ...(p.torch ? { torch: { burn_ms: p.torch.burn_ms.value, flies_as: p.torch.flies_as } } : {}),
     stones: {
       area_tiles: p.stones.area_tiles.value,
       area_cap: p.stones.area_cap.value,

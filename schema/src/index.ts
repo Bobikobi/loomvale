@@ -50,8 +50,9 @@ export const Rarity = Type.Union(RARITIES.map((r) => Type.Literal(r)), {
  * A staff, a hammer and a pick are worn in the hand for what they help. No work asks for a staff; a mined node
  * (`work: "mine"`) may require a hammer or a pick, a dig spot never (QUARRYING 2).
  * The hammer and the pick are the human's and the skeleton's outfit tools (DECISIONS.md, 2026-10-22).
+ * A torch does no work: it is lit at a fire, held for its light and thrown (`params.torch`; DECISIONS.md, 2026-11-12).
  */
-export const TOOL_KINDS = ['basket', 'trowel', 'axe', 'staff', 'hammer', 'pick', 'rod'] as const;
+export const TOOL_KINDS = ['basket', 'trowel', 'axe', 'staff', 'hammer', 'pick', 'rod', 'torch'] as const;
 export const ToolKind = Type.Union(TOOL_KINDS.map((k) => Type.Literal(k)));
 
 export const STATIONS = ['fire', 'workshop'] as const;
@@ -1942,6 +1943,22 @@ export const ParamsBody = Type.Object(
         { additionalProperties: false },
       ),
       { additionalProperties: false, description: 'Loose object kinds by stable id. Hand goes in the bag, arms occupies both hands, push moves along the ground and fixed stays in place.' },
+    ),
+    torch: Type.Optional(
+      Type.Object(
+        {
+          burn_ms: {
+            ...Bounded,
+            properties: { ...Bounded.properties, value: Type.Integer({ minimum: 1 }) },
+            description: 'Game milliseconds a thrown torch burns where it fell; then nothing is left of it.',
+          },
+          flies_as: { ...Id, description: 'The hand liftable whose range, roll and flight a thrown torch takes, so the two land on the same tile.' },
+        },
+        {
+          additionalProperties: false,
+          description: 'The torch (DECISIONS.md, 2026-11-12): an item whose tool kind is `torch` lights at any burning fire, is held in one hand and burns where it is thrown.',
+        },
+      ),
     ),
     stones: Type.Object(
       {

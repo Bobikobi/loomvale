@@ -6,9 +6,10 @@
  * resting tile until its flight ends, so the landing is seen and not announced.
  */
 import type * as Phaser from 'phaser';
-import { type Bundle, type PublicState, type Tile, lyingAt, settled, stoneSpots } from '@game/kernel';
+import { type Bundle, type PublicState, type Tile, isTorch, lyingAt, settled, stoneSpots } from '@game/kernel';
 import { T } from '../config';
 import { baseOf, kitImage } from '../kitart';
+import { torchImage } from './lying-torches';
 import { ARMS_STONE_KIND, HAND_STONE_KIND, SMALL_STONE_SCALE, STONE_CENTRE, STONE_SCALE, type Throw, pileLayout, stoneMotion } from '../stone-art';
 
 /** The ink of every shadow in the world (the cast layer's own). */
@@ -105,6 +106,11 @@ export class StoneLayer {
     return h;
   }
 
+  /** Whether something of `kind` is still on its way to the tile `key`. */
+  holds(key: string, kind: string): boolean {
+    return this.held.some((h) => h.key === key && h.kind === kind);
+  }
+
   /** Sets when a hold ends, once the flight it waits for has begun (`hold` with an endless time): the flight's start is the one clock. */
   holdUntil(h: Held, until: number): void {
     h.until = until;
@@ -133,6 +139,7 @@ export class StoneLayer {
   }
 
   private throwImage(kind: string): Phaser.GameObjects.Image {
+    if (isTorch(this.b, kind)) return torchImage(this.scene, this.b, kind, this.last?.state.player.race.split('/').pop() ?? 'human');
     const image = kitImage(this.scene, 0, 0, this.b.params.liftables[kind]!.sprite);
     if (kind === ARMS_STONE_KIND) return image.setOrigin(...STONE_CENTRE.large);
     if (kind === HAND_STONE_KIND) return image.setOrigin(...STONE_CENTRE.small);

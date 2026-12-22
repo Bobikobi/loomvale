@@ -258,7 +258,7 @@ Worn items are work clothes. They help the work and never protect you from a haz
 
 `content/core/recipes/flint-trowel.json` makes a trowel that wears out, and `stone-trowel.json` one that lasts. A tool is an item of kind `tool` and class `tool`, with `tool`:
 
-- `tool.kind` - `basket`, `trowel`, `axe` or `rod`, the kinds the world uses today; `fishing-rod.json` makes the rod.
+- `tool.kind` - `basket`, `trowel`, `axe` or `rod`, the kinds the world uses today; `fishing-rod.json` makes the rod. A `torch` does no work: give it `wear` with the slot `hand`; it is lit at a burning fire, thrown while it burns, and burns where it fell for `torch.burn_ms` (`content/core/params.json`). `torch.json` makes the core's.
 - `tool.tier` - the same as the item's `tier`. Each tier above 1 adds 15 percent to the speed of the work, and the best tool of its kind in your bag does it.
 - `tool.uses` - optional: the tool breaks after this many uses. Leave it out and the tool lasts. The core's tier 2 tools wear out and its tier 3 tools last.
 
@@ -336,7 +336,7 @@ Then point your item at it: `"sprite": "<your-handle>/kit:items/plum"`.
 
 ## Tools and the first morning
 
-A tool is an item with a `tool` block: its `kind` (`basket`, `trowel`, `axe`, `staff`, `hammer` or `pick`), a `tier` and the `uses` it has before it wears out. Tools have no value of their own, so a shop prices them: Pell sells the basket, the trowel, the axe and the staff. A staff asks for no work: it is worn in the hand for what its `wear` block helps. A hammer and a pick are worn the same way, and in the bag they also break a mined node (`node.work`) faster; a mined node may also require one (`node.tool` with `node.work: "mine"`), but a dig spot never does.
+A tool is an item with a `tool` block: its `kind` (`basket`, `trowel`, `axe`, `staff`, `hammer`, `pick`, `rod` or `torch`), a `tier` and the `uses` it has before it wears out. Tools have no value of their own, so a shop prices them: Pell sells the basket, the trowel, the axe and the staff. A staff asks for no work: it is worn in the hand for what its `wear` block helps. A hammer and a pick are worn the same way, and in the bag they also break a mined node (`node.work`) faster; a mined node may also require one (`node.tool` with `node.work: "mine"`), but a dig spot never does.
 
 A new game starts with two things. The player chooses a race; the world's seed draws the wake pocket, the same draw for every race. Every character meets the others at the bridge and the first fire.
 

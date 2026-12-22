@@ -1,0 +1,38 @@
+{
+  "$schema": "../../../schema/json/recipe.schema.json",
+  "format": 1,
+  "type": "recipe",
+  "id": "core/torch",
+  "title": "Torch",
+  "creator": "core",
+  "items": [
+    {
+      "id": "core/torch",
+      "name": "Torch",
+      "description": "A dry branch with reed bound round its head. It lights at any burning fire.",
+      "kind": "tool",
+      "rarity": "common",
+      "class": "tool",
+      "tier": 1,
+      "sprite": "core/base-kit:items/branch",
+      "weight": 1,
+      "size": [2, 4],
+      "tool": { "kind": "torch", "tier": 1 },
+      "wear": { "slot": "hand" }
+    }
+  ],
+  "recipe": {
+    "station": "workshop",
+    "active_ms": 3000,
+    "level": 1,
+    "inputs": [
+      { "item": "core/branch", "qty": 1 },
+      { "item": "core/reed", "qty": 2 }
+    ],
+    "outputs": [
+      { "item": "core/torch", "qty": 1, "share_pct": 100 }
+    ],
+    "known": "start",
+    "family": "tools"
+  }
+}

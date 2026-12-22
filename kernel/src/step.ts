@@ -25,7 +25,7 @@ import { arrangeEntry, sortGrid, unplacedCount } from './grid';
 import { bitesAfter, dangerAt, distanceTo, fireArea, harmOf, hazardsOf, isSafe, isTownTile, reappearTile, sees, townAt, watchedAt, windowOpen, windowShuts } from './danger';
 import { bellTicks, inside as insideExpedition, lastBellAt, visitNight, windowOpen as expeditionWindowOpen } from './expedition';
 import { rollDay, tallyStep } from './day';
-import { fireEmbersAt, flameAt } from './fires';
+import { fireEmbersAt, flameAt, mapFire } from './fires';
 import { clamp, idiv, idivUp, mulDiv, mulDivUp } from './num';
 import { appearSlot, cuesOnStep, placedAt, reactionHolds, resourceOf, waitPermille } from './reactions';
 import { GAITS, type Gait, foodFillPermille, gaitStepMs, itemWeight, loadMax, loadWeight, weightRoom } from './load';
@@ -37,7 +37,8 @@ import {
 import { refillMs } from './refill';
 import { drawSeat, seatOf } from './wild/seat';
 import { breathLeft, fallHarm, jumpRule } from './jump';
-import { FULL_POWER, carriedKind, lendStone, lyingAt, placeLoose, removeLoose, settleStones, standingAt, stoneBook, throwFlight, throwKind, unloan, whyNoRoom } from './stones';
+import { FULL_POWER, carriedKind, lendStone, lyingAt, placeLoose, removeLoose, settleStones, standingAt, stoneBook, throwFlight, throwKind, unloan, whyNoRoom, type Flight } from './stones';
+import { heldTorch, isTorch, lightingFire, lyingTorches, torchInReach, whyNoFireOn, whyNoTorchOn } from './torches';
 import { drawBasisPoints, type Seed } from './rng';
 import {
   ATTRIBUTES,
@@ -47,6 +48,7 @@ import {
   type Pack,
   type HuntStock,
   LEGACY_STARTERS,
+  type LyingTorch,
   legacyNodeId,
   legacyStoneKind,
   OWN_FIRE,
@@ -70,6 +72,7 @@ import {
   gateOpen,
   fireBurns,
   fireOf,
+  torchFireId,
   gradeShift,
   hourOf,
   isNight,
@@ -184,6 +187,8 @@ export type GameEvent =
   | { e: 'bag_full'; item: string; qty: number }
   | { e: 'drop'; item: string; qty: number; at: Tile }
   | { e: 'lift'; kind: string; qty: number; at: Tile }
+  /** the torch in the hand caught (`lit`), or went out as it left the hand unthrown or its bearer fell */
+  | { e: 'torch'; item: string; lit: boolean }
   | { e: 'setdown'; kind: string; at: Tile; count: number }
   | { e: 'push'; kind: string; from: Tile; at: Tile }
   /** First touch and rest of a throw. A null rest means it sank. */
@@ -500,6 +505,7 @@ export function step(bundle: Bundle, state: State, action: Action, tick: number,
       delete p.fireTouchRemainder;
       delete p.fireTouchTold;
     }
+    settleTorches(ctx);
     tallyStep(bundle, state, ctx.s);
     if (ctx.s.player.race !== '') ctx.s.player.layout = bagLayout(bundle, ctx.s).layout;
     return { ok: true, state: ctx.s, events: ctx.events };
@@ -1041,10 +1047,9 @@ function eat(ctx: Ctx, itemId: string): void {
 
 function feed(ctx: Ctx, fireId: string, itemId: string, at: Tile): void {
   const { b, s, tick } = ctx;
+  if (isTorch(b, itemId)) return lightTorch(ctx, fireId, itemId, at);
   const own = fireId === OWN_FIRE ? s.player.own : null;
-  // a fire the map retired stands where it stood, for a logged feed only (`map.retired_fires`): a live feed finds no fire there
-  const retired = ctx.replay === true && fireId !== OWN_FIRE ? b.map.retired_fires?.find((r) => r.id === fireId) : undefined;
-  const prop = fireId === OWN_FIRE ? undefined : b.map.props.find((p) => p.id === fireId && p.fire === true) ?? (retired && { x: retired.x, y: retired.y, w: 1, h: 1 });
+  const prop = fireId === OWN_FIRE ? undefined : mapFire(b, fireId, ctx.replay === true);
   if (own === null && !prop) refuse('There is no fire there.');
   checkAt(ctx, at, own === null ? prop! : { x: own.at[0], y: own.at[1], w: 1, h: 1 });
   if (!burnsAsWood(b, itemId)) refuse('That is not wood.');
@@ -1084,8 +1089,8 @@ function kindle(ctx: Ctx, fire: Tile, at: Tile): void {
   if (at[0] === fire[0] && at[1] === fire[1]) refuse('Step off that spot first.');
   if (s.player.chase !== null) refuse('Not with the wolf at your heels.');
   if (!walkableFor(b)(fire[0], fire[1], s.player)) refuse('Nothing here will hold a fire.');
-  if (isTownTile(b, fire)) refuse('The town has its own fires.');
-  if (b.map.slots.some((slot) => inRect(fire[0], fire[1], slot))) refuse('A fire has no place here.');
+  const ground = whyNoFireOn(b, fire);
+  if (ground) refuse(ground);
   if (Object.values(b.instances).some((inst) => inst.x === fire[0] && inst.y === fire[1]) || b.map.props.some((p) => p.fire === true && inRect(fire[0], fire[1], p))) {
     refuse('Something is already there.');
   }
@@ -1102,6 +1107,65 @@ function kindle(ctx: Ctx, fire: Tile, at: Tile): void {
   s.player.own = next;
   ctx.events.push({ e: 'fire', id: OWN_FIRE, until: next.until });
   busy(ctx, 'kindle', ms);
+}
+
+// ------------------------------------------------------------------ the torch
+
+/** The torch in the hand held to a burning fire: the fire gives its flame and loses nothing. */
+function lightTorch(ctx: Ctx, fireId: string, itemId: string, at: Tile): void {
+  const { b, s } = ctx;
+  const fire = lightingFire(b, s, fireId, ctx.tick, ctx.replay === true);
+  if (!fire) refuse('There is no fire there.');
+  checkAt(ctx, at, fire.rect);
+  const held = heldTorch(b, s);
+  if (held?.item !== itemId) refuse('Take the torch in your hand first.');
+  if (held.lit) refuse('The torch burns already.');
+  if (!fire.burns) refuse('The fire is out.');
+  s.player.torchLit = itemId;
+  ctx.events.push({ e: 'torch', item: itemId, lit: true });
+}
+
+/** The torch leaves the hand burning: it lies where the flight ends for `torch.burn_ms`, and water puts it out for good. */
+function throwTorch(ctx: Ctx, kind: string, flight: Flight, prey?: number): void {
+  const { b, s, tick } = ctx;
+  const p = s.player;
+  if (prey !== undefined) refuse('A torch takes no small game.');
+  const rest = flight.rest;
+  const why = rest && whyNoTorchOn(b, s, rest);
+  if (why) refuse(why);
+  delete p.torchLit;
+  removeItem(ctx, kind, 1, true);
+  if (rest) (p.torches ??= []).push({ id: torchFireId(rest, tick), item: kind, at: [rest[0], rest[1]], lit: tick, until: tick + b.params.torch!.burn_ms });
+  ctx.events.push({ e: 'stone_thrown', kind, from: flight.from, touch: flight.touch, at: rest ?? null, ms: b.params.stones.throw_ms });
+  busy(ctx, 'throw', b.params.stones.throw_ms);
+}
+
+/** Take a lying torch up while it burns: it comes to the hand, still lit. */
+function pickUpTorch(ctx: Ctx, torch: LyingTorch): void {
+  const { b, s } = ctx;
+  const p = s.player;
+  if (placeRoom(b, s, torch.item) < 1) refuse('Your bag is full.');
+  if (weightRoom(b, s, torch.item) < 1) refuse(TOO_HEAVY);
+  p.torches = p.torches!.filter((other) => other !== torch);
+  addItem(ctx, torch.item, 1, false, false);
+  if (p.worn.hand !== torch.item) wear(ctx, torch.item, 'hand');
+  p.torchLit = torch.item;
+  ctx.events.push({ e: 'torch', item: torch.item, lit: true });
+}
+
+/**
+ * The end of every step: a torch that left the hand unthrown, or whose bearer fell, is out, and a lying one whose time is up
+ * leaves the world. It runs last, so the flame's last moments on its tile are settled first (`touchFlame`).
+ */
+function settleTorches(ctx: Ctx): void {
+  const p = ctx.s.player;
+  if (p.torchLit !== undefined && (ctx.fell || p.worn.hand !== p.torchLit)) {
+    ctx.events.push({ e: 'torch', item: p.torchLit, lit: false });
+    delete p.torchLit;
+  }
+  if (!p.torches) return;
+  p.torches = lyingTorches(ctx.s, ctx.tick);
+  if (p.torches.length === 0) delete p.torches;
 }
 
 // ------------------------------------------------------------------ the sea crossing
@@ -2388,6 +2452,9 @@ function dropItem(ctx: Ctx, itemId: string, qty: number, batches: HuntBatch[]): 
 function pickUp(ctx: Ctx, itemId: string, qty?: number): void {
   const { b, s } = ctx;
   const p = s.player;
+  // a torch that burns here or beside her comes first, unless one already burns in the hand
+  const torch = p.torchLit === undefined && isTorch(b, itemId) ? torchInReach(s, p.at, ctx.tick, itemId) : undefined;
+  if (torch) return pickUpTorch(ctx, torch);
   const key = groundKey(p.at);
   const pile = p.ground?.[key];
   const n = pile?.[itemId] ?? 0;
@@ -2428,6 +2495,7 @@ function lift(ctx: Ctx, kind: string, qty = 1): void {
   const book = stoneBook(p);
   let lifted = 1;
   if (entry.class === 'arms') {
+    if (heldTorch(b, s)) refuse('One hand holds the torch, and this takes both.');
     if (loadWeight(b, s) + entry.weight > loadMax(b, s)) refuse('That stone is too heavy for you.');
     if (removeLoose(b, p, key, kind)) unloan(p, key, kind, 1);
     else book.taken[String(spotIndex)] = true;
@@ -2497,9 +2565,10 @@ function throwLoose(ctx: Ctx, aim: Tile, requested?: string, power: number = FUL
   if (!Number.isSafeInteger(power) || power < b.params.stones.throw_min_power || power > FULL_POWER) refuse('That is not a throw.');
   if (p.fight != null) refuse('Not during a fight.');
   const kind = throwKind(b, s, requested);
-  if (kind === undefined) refuse('You have no stone to throw.');
+  if (kind === undefined) refuse(requested !== undefined && isTorch(b, requested) ? 'Only a torch burning in your hand is thrown.' : 'You have no stone to throw.');
   const flight = throwFlight(b, s, kind, aim, power);
   if ('error' in flight) refuse(flight.error);
+  if (isTorch(b, kind)) return throwTorch(ctx, kind, flight, prey);
   const game = prey === undefined ? undefined : stonePrey(b, s, tick, prey, p.at, stands);
   if (prey !== undefined && !game) refuse('No small game in reach.');
   if (game && b.params.liftables[kind]?.class !== 'hand') refuse('That is too heavy to take small game.');

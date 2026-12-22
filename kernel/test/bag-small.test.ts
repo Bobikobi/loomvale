@@ -46,6 +46,7 @@ const TABLE: readonly (readonly [string, string, string])[] = [
   ['core/roe-sinew', '1x1', '1x2'],
   ['core/sandals', '2x2', '4x4'],
   ['core/snare', '1x1', '2x2'],
+  ['core/torch', '1x2', '2x4'],
   ['core/work-boots', '2x2', '4x4'],
   ['core/work-clothes', '2x2', '4x4'],
   ['core/first-aid-kit', '1x1', '2x2'],
