@@ -977,9 +977,10 @@
         "h": 192,
         "density": 4,
         "ramps": [
-          "stone",
-          "grey",
-          "fire"
+          "bone",
+          "linen",
+          "fire",
+          "wood"
         ],
         "source": {
           "spec": "tools/kit-gen/stone-fire-bowls.json",
@@ -1003,9 +1004,10 @@
         "h": 192,
         "density": 4,
         "ramps": [
-          "stone",
-          "grey",
-          "fire"
+          "bone",
+          "linen",
+          "fire",
+          "wood"
         ],
         "source": {
           "spec": "tools/kit-gen/stone-fire-bowls.json",
@@ -1029,9 +1031,10 @@
         "h": 192,
         "density": 4,
         "ramps": [
-          "stone",
-          "grey",
-          "fire"
+          "bone",
+          "linen",
+          "fire",
+          "wood"
         ],
         "source": {
           "spec": "tools/kit-gen/stone-fire-bowls.json",

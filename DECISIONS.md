@@ -7490,5 +7490,5 @@ The cottage room draws a writing desk and a wall map only where the character's 
 - **Chosen:** three oaks of the same draw as today's (`tree_oak_b`, `_c`, `_d`) through `sprite_more`; three stone bowls for `lantern_post` at the arch and on the hill, the bowl the entry of 2026-10-23 waits for.
 - **Result:** oak pairs within 11.5 tiles 54 -> 6, in one 1920 x 1080 frame 33 -> 2 (19,15 with 14,10; 27,6 with 20,7); lantern pairs 3 -> 0.
 - **Not taken:** another hash (28 tried, the best leaves 1 in a frame); three finer oaks whose trunk turns to leaf in the recolour.
-- **Ink:** the bowls say `outline: false` for the flame, so the ink check skips them whole; `ink.ts` inked the stone.
+- **Colour, ink:** the pillars are warmed to the ruins by `town-fire/warm.py` H (look lead, 22.12). `outline: false` for the flame takes the bowls out of the ink check; `ink.ts` inked the stone.
 - **Retry when:** a player still sees a twin: move 20,7 to 21,6 first (5 and 0). Model: claude-opus-5-6. Link: this pull request.
