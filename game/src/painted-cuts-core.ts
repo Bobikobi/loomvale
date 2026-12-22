@@ -19,7 +19,7 @@ export interface CutPiece {
   also?: [number, number][];
   /** a stage of a thing (a picked bush): the cut the thing itself wears, so the two keep one outline */
   of?: string;
-  /** where its left top corner lies in the painting (scene px) when the painting's own thing there wears it too (no piece asks for it yet: the painting's berry bushes, which nobody can pick, are to stand picked, DECISIONS 2026-10-10, no dead props) */
+  /** where its left top corner lies in the painting (scene px) when the painting's own thing there wears it too: its berry bushes, which nobody can pick, stand picked (DECISIONS 2026-10-10, no dead props) */
   over?: [number, number];
 }
 
