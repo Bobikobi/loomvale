@@ -13,3 +13,12 @@ no player's data is in them. Their `madeBy` field says the same.
 To make them again: check out `ae0059a55` in a worktree, copy `make-old-opening.ts.txt` and `make-old-steps.ts.txt`
 there as `.scratch/make-fixture.ts` and `.scratch/make-steps.ts`, and run
 `pnpm exec tsx .scratch/make-fixture.ts <out.json>`, then `pnpm exec tsx .scratch/make-steps.ts <out.json> <the opening json>`.
+
+# Openings played on the real v0.1.22 (the readiness reading of 0.1.23)
+
+`openings-0.1.22.json` was played by kernel 0.53.0 on the content of the tag `v0.1.22` (commit `5548c612`), never by today's kernel and
+never by hand: seven openings of a guest, each with the seed, the opening log and the state the phone ended on. The seeds and the
+name ("Tess") are made up; no player's data is in them. `at` lists the tiles each talk with Maru was made from.
+
+To make it again: check out `v0.1.22` in a worktree, `pnpm install`, copy `make-openings-0.1.22.ts.txt` there as `.scratch/make.ts`,
+and run `pnpm exec tsx .scratch/make.ts <out.json>`.
