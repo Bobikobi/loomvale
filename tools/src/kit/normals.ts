@@ -53,8 +53,8 @@ export function normalsCover(kitId: string, name: string): boolean {
   if (kitId !== 'core/base-kit') return false;
   // the old bridge, whole and broken, and its two-row halves: a deck with rails and posts that stands over the water (its halves are `_north` and `_south`, so `_n` is its map, #1260)
   if (BRIDGE_PIECES.test(name)) return true;
-  // the town's people (the elder, the trader, and their blink sheets): lit as a body by the night's pool like the figure (#1204, night-face-backlit)
-  return /^(chars\/(human|elf|skeleton)_|chars\/(elder|trader)(_blink)?$|creatures\/)/.test(name);
+  // the town's people (the elder, the trader, and their blink sheets) and the sheets Maru and Pell play on their own (townsfolk.ts): lit as a body by the night's pool like the figure (#1204, night-face-backlit)
+  return /^(chars\/(human|elf|skeleton)_|chars\/(elder|trader)(_blink)?$|chars\/(maru|pell)_|creatures\/)/.test(name);
 }
 
 /**
@@ -423,12 +423,12 @@ export function normalRects(src: PNG, rects: readonly { sx: number; sy: number; 
   return out;
 }
 
-/** The painted lands' sheets of plate pieces that carry a map: `<scene>.woods.png` beside its `<scene>.woods.json` in game/painted/. Key `painted:<scene>.woods` in the lock. */
+/** The painted lands' sheets of plate pieces that carry a map: `<scene>.woods.png` and `<scene>.cuts.png`, each beside its `.json`, in game/painted/. Keys `painted:<scene>.woods` and `painted:<scene>.cuts` in the lock. */
 export function paintedSheetsOf(root: string): { key: string; sheet: string; data: string; map: string }[] {
   const dir = join(root, 'game', 'painted');
   if (!existsSync(dir)) return [];
   return readdirSync(dir)
-    .filter((f) => f.endsWith('.woods.json') && existsSync(join(dir, f.replace(/\.json$/, '.png'))))
+    .filter((f) => /\.(woods|cuts)\.json$/.test(f) && existsSync(join(dir, f.replace(/\.json$/, '.png'))))
     .map((f) => {
       const base = f.replace(/\.json$/, '');
       return { key: `painted:${base}`, sheet: join(dir, `${base}.png`), data: join(dir, f), map: join(dir, `${base}_n.png`) };
