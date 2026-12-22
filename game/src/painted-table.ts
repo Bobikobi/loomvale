@@ -22,7 +22,7 @@ export function shadeTint(l: Lit, v: number): [number, number, number] {
   const s = Math.min(1, Math.max(0, 1 - v));
   const f = (c: 0 | 1 | 2): number => (l.amb[c] + l.sun[c] * n * v) / (l.amb[c] + l.sun[c] * n);
   const g = f(1);
-  // the sun takes mostly red away, which turns pale stone green under a shadow: the shade keeps at least the green's share of red (SHADE_RED), as the painter's own shaded stones do. Its green, and so
+  // the sun takes mostly red away, which turns pale stone green under a shadow: the shade keeps a little more red than green (SHADE_RED), as the painter's own shaded stones do. Its green, and so
   // its depth, is the light table's; a lit surface and the night (no sun to take) come out as before
   // the step over green fades out as the shade itself does (under a quarter of depth), so a faint shade near white does not swing its hue from one minute to the next
   const red = Math.max(f(0), g * (1 + (SHADE_RED - 1) * Math.min(1, 4 * (1 - g))));

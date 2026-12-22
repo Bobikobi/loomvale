@@ -1,14 +1,20 @@
 import { expect, test } from 'vitest';
 
-import { SHADE_RED, litAt, lightRowsOf, shadeTint } from '../src/painted-table.js';
+import tables from '../src/painted-light.json';
+import { litAt, lightRowsOf, shadeTint } from '../src/painted-table.js';
 
 const river = lightRowsOf({ id: 'valley', hourset: 'river' });
 
-test('a shadow takes no more red than green at any hour, so pale stone does not turn green under it', () => {
-  for (let m = 0; m < 1440; m += 10) {
-    const l = litAt(river, m);
-    const [r, g] = shadeTint({ ...l, warm: [1, 1, 1] }, 1 - l.al);
-    expect(r).toBeGreaterThanOrEqual(Math.min(1, g * (1 + (SHADE_RED - 1) * Math.min(1, 4 * (1 - g)))) - 1e-9);
+const worlds = Object.keys((tables as unknown as { worlds: Record<string, unknown> }).worlds);
+
+test('a shade deeper than a quarter is never greener than it is red, in every world and with its warmth, so pale stone does not turn green under it', () => {
+  for (const hourset of worlds) {
+    const rows = lightRowsOf({ id: hourset, hourset });
+    for (let m = 0; m < 1440; m += 10) {
+      const l = litAt(rows, m);
+      const [r, g] = shadeTint(l, 1 - l.al);
+      if (g <= 0.75) expect(r, `${hourset} at ${m}`).toBeGreaterThan(g);
+    }
   }
 });
 
