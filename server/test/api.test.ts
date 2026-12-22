@@ -6,7 +6,7 @@ import type { IncomingMessage, Server } from 'node:http';
 import { createGameApi, createPlayerRecord, isAction, listen, replayAccount, type Books, type PlayerRecord, type PlayerStore } from '../src';
 import { newerKernel } from '../src/api';
 import { applyStatePatch, publicState } from '../src/patch';
-import { bfsNear, bfsToTile, loadPixelBundle } from '../../tools/test/helpers/world.js';
+import { bfsNear, bfsToTile, loadBundle, loadPixelBundle } from '../../tools/test/helpers/world.js';
 import { type Open, Walker, canEnter } from '../../game/src/walking';
 
 const PLAYER = 'player-1';
@@ -1133,19 +1133,27 @@ describe('loose stones on the wire (DECISIONS 2026-11-22)', () => {
 
 describe('a night in a bed over /action (public #1521, PR 3a)', () => {
   const KEY = 'core/maru-house-key';
-  const HOUR = (): number => bundle.params.day_length_ms / 24;
+  const HOUR = (): number => valley.params.day_length_ms / 24;
   /** the tick of an hour, counted from the noon start: 5 is the dawn before it, 29 the dawn after the first night */
   const at = (hour: number): number => (hour - 12) * HOUR();
 
+  /** the valley as it is played (the painted map): Maru's door and its step are drawn there, and the pixel map this file otherwise reads has no such step */
+  let valley: Bundle;
+  beforeAll(() => {
+    valley = loadBundle();
+  });
+
   function houseWithBed(): Bundle {
-    const elder = bundle.npcs['core/elder']!;
-    return { ...bundle, npcs: { ...bundle.npcs, 'core/elder': { ...elder, home: { ...elder.home!, bed: true } } } };
+    const elder = valley.npcs['core/elder']!;
+    return { ...valley, npcs: { ...valley.npcs, 'core/elder': { ...elder, home: { ...elder.home!, bed: true } } } };
   }
 
   /** a player on the step of Maru's door at 21:00 with the key, whose clock is as late as the wall clock says */
   function atTheDoor(world: Bundle): State {
     const door = world.npcs['core/elder']!.home!.door;
-    const base = started();
+    const first = step(world, newState(world, 11), { t: 'start', race: 'core/human', name: 'Sleeper' }, 0);
+    if (!first.ok) throw new Error(first.error);
+    const base = first.state;
     return { ...base, tick: at(21), player: { ...base.player, at: [door[0], door[1] + 1], bag: { ...base.player.bag, [KEY]: 1 } } };
   }
 
@@ -1186,7 +1194,7 @@ describe('a night in a bed over /action (public #1521, PR 3a)', () => {
   });
 
   test('without a bed in the house the same request is refused and the record is left as it was', async () => {
-    const world = bundle;
+    const world = valley;
     const state = atTheDoor(world);
     const { base, store } = await api(state, 1_000_000, world);
     const before = serialize(store.record.state);
