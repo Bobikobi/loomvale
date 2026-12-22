@@ -7361,6 +7361,16 @@ The owner approved exact-tile contact on 07.12 at 14:3x. A report settles time i
 - **Result:** skipWrong 0 at both scenes (exact). Town noon: 1745 squares drawn of the 1745 the boxes draw (0% fewer). Camp night: 659 of 715 (7.8% fewer). The bar was 30% at town noon.
 - **Why (proven at noon):** noon shadows are short, so the blur's reach already covers their whole box. A low sun, where a box is long and mostly empty, was not measured.
 - **Retry when:** a scene at a low sun (morning or evening) shows the squares falling by 30% or more. Model: Opus 5.5. Link: #1600, tag attempt/2026-12-cast-cells.
+
+## 2026-12-20 ✅ Wenna's look is version C: middle height (47 art px), ordinary build, deep brown skin, black curly hair with a cloth band (owner's pick, public #1523 step 3)
+Three stills, each testing one named difference, shown 1:1 beside Maru and Pell: A short and broad (41 art px), B tall and strong (54), C deep brown skin, middle height (47). Elad picked C on 20.12.2026 20:20. Frame: draft `wenna-look-c-t1` (id 40e6bb89a0505fe6, drafts store `Bobikobi/GAME-art-drafts`).
+A (`wenna-look-a-t1`, 94d6b0467d06e47f) and B (`wenna-look-b-t2`, 3de07a9d408eacfb; first draw `wenna-look-b-t1`, eccd9e2e38270429) stay in the store for other townspeople. Who she is and where she comes from is not written: that question is with the story-keeper and the manager.
+Her moves wait for the motion study's targets. Retry when the owner wants another look. Model: sonnet. Link: branch feat/townsfolk-wenna.
+
+## 2026-12-20 ✅ Every townsperson carries the kit's dark ink edge (#1b1a2e); the soft edge is not used (owner's pick, public #1523)
+Shown to Elad, Maru, Pell and Wenna in three views at game height (x3): the kit's ink ring against the production cut's soft edge. Elad picked ink on 20.12.2026 20:27. Frame: draft `townsfolk-edge-row_ink-vs-soft_maru-pell-wenna_x3` (id 44d834cc85ce60a7).
+Rule: a packed sheet is cut, hole-filled from the person's own parts, gaps closed by `closeSpecks`, then inked by the kit's `applyInk`; the soft copy is kept beside it. Maru and Pell stay as packed (#1573).
+The route is the lane's `pack.py` (it runs `inkperson.sh`); `pnpm check` is unchanged. Model: sonnet. Link: branch feat/townsfolk-wenna.
 ## 2026-12-21 ✅ The camp fire's answer to wind, rain and a fed log moves to a transform on the fixed cut (corrects the 2026-12-20 ⏸ entry; #1592, track #1593)
 - **Chosen:** the night copy's cut stays keyed to the unanswered frame (`game/src/flame-over.ts`); the answer is a GPU scale and a bend, no recut, no upload. The frame splits at the log line: the flame answers, the logs keep held size. A lean is ten level bands of the flame, moved by whole flame pixels and none at the logs (`flame-bend.ts`): a turn lifted the foot off the wood (look lead, 22.12).
 - **First trial, OPEN (six clips, then the owner):** fed log +60% tall, +25% wide; wind tip reach height x sin 0.42 (0.30 about the foot reached 40 px); rain -38% tall, -12% wide, plus a hiss; breath +-4% at 0.8 Hz.
