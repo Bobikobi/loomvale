@@ -21,7 +21,7 @@ export interface StandingPiece {
 }
 
 /** The kinds of the painted land that are plants (scene.json `kind`). A rock given a height looked cut out of the mist, so stones stay out. */
-export const PLANTS: ReadonlySet<string> = new Set(['oak', 'pine', 'bush']);
+export const PLANTS: ReadonlySet<string> = new Set(['oak', 'pine', 'bush', 'dead-tree', 'snag']);
 /** a tree is this tall, scene px; lower growth keeps the plain mist */
 export const TALL = 80;
 /** a tree's parts are pieces of their own (the sheet's split): a part hangs on the one below it when that one is this tall, is not further down than this, and covers this share of the part's width */

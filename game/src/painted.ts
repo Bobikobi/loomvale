@@ -4751,6 +4751,7 @@ export class PaintedMount {
     this.fogLight = { flat: groundLightOf(l).flat };
     this.fogSky = fogSkyOf(this.fogRgb);
     this.mist?.light(mistTones(this.fogRgb, this.fogSky, gradeAt(this.rows, minute)));
+    this.mist?.held();
     this.fogBurn = this.hold.has('noburn') ? 0 : burnOf(l.elev);
     const lit = !this.hold.has('oldfog');
     if (lit && this.fogOf) this.buildFogLit();
@@ -5000,19 +5001,24 @@ export class PaintedMount {
       if (this.tiles && !this.settled()) return false;
       this.mistAsked = true;
       const open = (img: CanvasImageSource): void => mist.open(img, NOISE_SIZE, this.x0 * T, this.y0 * T, ART);
-      const file = this.tiles?.fog?.noise;
-      if (file) {
-        BROWSER_EARLY.fetch(`${this.base}/${file}`)
-          .then((b) => BROWSER_EARLY.decode(b))
-          .then((img) => this.later('mist', () => open(img)))
-          .catch((e: unknown) => console.warn(`painted: the mist's noise did not load (${String(e)})`));
-      } else {
+      const made = (): void => {
         const c = document.createElement('canvas');
         c.width = NOISE_SIZE;
         c.height = NOISE_SIZE;
         c.getContext('2d')!.putImageData(new ImageData(fogNoise(NOISE_SIZE, FOG_NOISE.seed) as unknown as Uint8ClampedArray<ArrayBuffer>, NOISE_SIZE, NOISE_SIZE), 0, 0);
         open(c);
-      }
+      };
+      const file = this.tiles?.fog?.noise;
+      if (file) {
+        BROWSER_EARLY.fetch(`${this.base}/${file}`)
+          .then((b) => BROWSER_EARLY.decode(b))
+          .then((img) => this.later('mist', () => open(img)))
+          .catch((e: unknown) => {
+            // the tile is this same noise, made once and kept in a file: without the file it is made here, so the valley is never left bare
+            console.warn(`painted: the mist's noise did not load, it is made here (${String(e)})`);
+            this.later('mist', made);
+          });
+      } else made();
       if (!this.tiles) for (const o of this.scene.objects) mist.piece(o, this.sheetAlphaOf(o));
       return true;
     }

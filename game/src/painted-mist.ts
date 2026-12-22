@@ -79,7 +79,6 @@ export class PaintedMist {
     }
     this.layHeights();
     const { land } = this;
-    const show = land.hold.has('fogmap') ? 1 : 0;
     this.quad = this.world.add.shader(
       {
         name: 'painted-mist',
@@ -92,7 +91,7 @@ export class PaintedMist {
           set('uUnit', [0, 0, 1, 1]);
           set('uWalker', [wx, land.height - wy]);
           set('uTime', land.time());
-          set('uShow', show);
+          set('uShow', land.hold.has('fogmap') ? 1 : 0);
           set('uIn', this.gathered());
           set('uLight', this.tones.light);
           set('uShade', this.tones.shade);
@@ -104,7 +103,13 @@ export class PaintedMist {
       land.height / art,
       [NOISE_KEY, HIGH_KEY],
     ) as Phaser.GameObjects.Shader;
-    this.quad.setOrigin(0).setDepth(paintedFogDepth()).setBlendMode(Phaser.BlendModes.NORMAL).setVisible(!land.hold.has('nofog'));
+    this.quad.setOrigin(0).setDepth(paintedFogDepth()).setBlendMode(Phaser.BlendModes.NORMAL);
+    this.held();
+  }
+
+  /** The measuring lever `nofog`, read again when the levers change. */
+  held(): void {
+    this.quad?.setVisible(!this.land.hold.has('nofog'));
   }
 
   /** The hour's two tones (mist-form.ts mistTones). */
