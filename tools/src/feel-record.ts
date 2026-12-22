@@ -587,7 +587,7 @@ export async function recordFeel(o: RecordOptions): Promise<FeelLog & { meta: Re
     let clocked = false;
     if (o.b6) {
       try {
-        console.log(`[${label}] B6 clocks: ${await page.eval<string>(B6_CLOCKS(undefined, timer))}${timer === 'render' ? ', the GPU timer around the render alone (FEEL_GPU=render)' : ''}`);
+        console.log(`[${label}] B6 clocks: ${await page.eval<string>(B6_CLOCKS(undefined, timer))}${timer === 'step' ? '' : `, the GPU timer at FEEL_GPU=${timer}`}`);
         clocked = true;
       } catch (err) {
         console.log(`[${label}] B6 clocks not installed (the table is left out): ${(err as Error).message}`);
@@ -657,7 +657,7 @@ export async function recordFeel(o: RecordOptions): Promise<FeelLog & { meta: Re
     if (fault) throw new FeelRunError(`${fault} (the page: ${JSON.stringify(await page.eval('window.__walk.now()'))}; start tile ${start.join(',')}${crossLegs.length ? `; legs ${crossLegs.join(' ')}` : ''})`);
     // the figure's size is the build's own, read off its sprite: said beside the repo's pick so a base build at another size shows it
     console.log(`[${label}] her standing height as this build draws her: ${typeof cap.stand === 'number' ? `${cap.stand.toFixed(1)} art px` : 'unread (the share and the lines that need it will say so)'}`);
-    return { ...log, meta: { effective, renderer, software, dist: resolve(o.dist), scene: logName(scene), seed_query: scene.query, start_tile: start, mirrored: { x: pick.x, y: pick.y }, blocked_share: pick.blocked, minute_at_start: minuteAtStart, minute_at_end: minuteAtEnd, leg_ms: scene.leg_ms, leg_start_epoch_ms: Math.round(begin - (pageNow - t0)), ...(clocked && timer === 'render' ? { gpu_timer: timer } : {}), warmup_ms: WARMUP_MS, ...(crossLegs.length ? { legs: crossLegs } : {}), recorded: new Date().toISOString(), unit: unitLine(unit) } };
+    return { ...log, meta: { effective, renderer, software, dist: resolve(o.dist), scene: logName(scene), seed_query: scene.query, start_tile: start, mirrored: { x: pick.x, y: pick.y }, blocked_share: pick.blocked, minute_at_start: minuteAtStart, minute_at_end: minuteAtEnd, leg_ms: scene.leg_ms, leg_start_epoch_ms: Math.round(begin - (pageNow - t0)), ...(clocked && timer !== 'step' ? { gpu_timer: timer } : {}), warmup_ms: WARMUP_MS, ...(crossLegs.length ? { legs: crossLegs } : {}), recorded: new Date().toISOString(), unit: unitLine(unit) } };
   } catch (err) {
     if (err instanceof FeelRunError) throw err;
     if (err instanceof SceneFault) throw new FeelRunError(err.message);

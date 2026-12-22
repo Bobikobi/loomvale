@@ -19,7 +19,7 @@
  * run whose 1-minute load is over 3 (its milliseconds are no proof there): that run is void, never reported. The GPU's clock is read from sysfs (no sudo) every 250 ms: the governor lowers
  * it when the load falls, so a GPU's ms alone mislead; the tables give Mcycles (ms x GHz of the p50 clock over the leg, an ESTIMATE good to about +-15%) beside the ms. With `--clock MHZ` (the clock held by the owner: gt_min and gt_max of card1) a run whose clock samples leave it by more than 2% is void and retaken by running again, and the ms compare directly.
  * The json also keeps the leg's clock samples with their times (`clock`: the leg's start on the wall clock, and each sample in ms from it, the same zero as the frames' `t_ms`), so a slow second
- * can be read against the clock of that second. `FEEL_GPU=render` puts the GPU's timer around the render alone in place of the whole step (b6-rows.ts); a folder holds runs of one timer only.
+ * can be read against the clock of that second. `FEEL_GPU=draw` puts the GPU's timer around the frame's drawing alone in place of the whole step, `FEEL_GPU=render` around the engine's render calls (b6-rows.ts `gpuTimerOf`); a folder holds runs of one timer only.
  * `--report` prints the plan's table and, for a split, each lever's saving in ms, in Mcycles and in main-thread ms, ranked by cycles, and what no lever covers.
  *
  * Exit codes: 0 done, 2 bad use, 3 a run failed that was not a refusal (the browser).
@@ -143,8 +143,8 @@ export interface Sum {
   gpu_mhz_p50: number; gpu_mhz_min: number; gpu_mhz_max: number;
   draws_p50: number; int_p50: number; int_p90: number;
   effective?: unknown;
-  /** the GPU's timer sat around the render alone (FEEL_GPU=render); absent: around the whole step */
-  gpu_timer?: 'render';
+  /** where the GPU's timer sat (FEEL_GPU, b6-rows.ts); absent: around the whole step */
+  gpu_timer?: Exclude<GpuTimer, 'step'>;
 }
 
 export interface ClockSample { t: number; mhz: number }
@@ -159,8 +159,8 @@ export function clockSeries(samples: readonly ClockSample[], legStart: number, l
 export function staleRun(was: { dist?: unknown; gpu_timer?: unknown } | undefined, dist: string, timer: GpuTimer): string | undefined {
   if (!was) return undefined;
   if (was.dist && was.dist !== dist) return `was taken on ${String(was.dist)}, not on ${dist}`;
-  const had = was.gpu_timer === 'render' ? 'render' : 'step';
-  return had === timer ? undefined : `was taken with the GPU timer around the ${had}, not the ${timer}`;
+  const had = was.gpu_timer ?? 'step';
+  return had === timer ? undefined : `was taken with the GPU timer at ${String(had)}, not at ${timer}`;
 }
 
 export function pct(xs: readonly number[], p: number): number {
@@ -184,7 +184,7 @@ export function sumOf(job: Job, log: FeelLog & { meta?: Record<string, unknown> 
     scene: job.scene, variant: job.variant.id, run: job.run, note: job.variant.note, load: log.load_avg, frames: dt.length,
     main_p50: pct(total, 50), main_p90: pct(total, 90), gpu_n: gpu.length, gpu_p50: pct(gpu, 50), gpu_p90: pct(gpu, 90),
     gpu_mhz_p50: pct(mhz, 50), gpu_mhz_min: mhz.length ? Math.min(...mhz) : NaN, gpu_mhz_max: mhz.length ? Math.max(...mhz) : NaN,
-    draws_p50: pct(log.draw_calls ?? [], 50), int_p50: pct(dt, 50), int_p90: pct(dt, 90), effective: log.meta?.effective, ...(log.meta?.gpu_timer === 'render' ? { gpu_timer: 'render' as const } : {}),
+    draws_p50: pct(log.draw_calls ?? [], 50), int_p50: pct(dt, 50), int_p90: pct(dt, 90), effective: log.meta?.effective, ...(log.meta?.gpu_timer ? { gpu_timer: log.meta.gpu_timer as Exclude<GpuTimer, 'step'> } : {}),
   };
 }
 
@@ -251,8 +251,9 @@ export function reportLines(dir: string): string[] {
     const l = layersOf(rows, scene);
     if (l && l.rows.length) lines.push('', ...layerLines(l));
   }
-  const alone = rows.filter((r) => r.gpu_timer === 'render').length;
-  if (alone > 0) lines.push('', alone === rows.length ? 'GPU ms: the timer around the render alone (FEEL_GPU=render).' : `GPU ms: ${alone} of ${rows.length} runs timed the render alone and the rest the whole step: do not compare them.`);
+  const timers = [...new Set(rows.map((r) => r.gpu_timer ?? 'step'))];
+  if (timers.length > 1) lines.push('', `GPU ms: these runs timed the GPU in different places (FEEL_GPU ${timers.join(', ')}): do not compare them.`);
+  else if (timers[0] && timers[0] !== 'step') lines.push('', `GPU ms: the timer at FEEL_GPU=${timers[0]}, not around the whole step.`);
   lines.push('', `loads at the end of each run (the run's own browser is in them): ${rows.map((r) => r.load.toFixed(1)).join(' ')}`);
   return lines;
 }

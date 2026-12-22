@@ -96,9 +96,9 @@ describe('feel:split figures', () => {
     expect(staleRun(undefined, '/d', 'step')).toBeUndefined();
     expect(staleRun({ dist: '/d' }, '/d', 'step')).toBeUndefined();
     expect(staleRun({ dist: '/e' }, '/d', 'step')).toContain('/e');
-    expect(staleRun({ dist: '/d' }, '/d', 'render')).toContain('around the step');
+    expect(staleRun({ dist: '/d' }, '/d', 'render')).toContain('at step');
     expect(staleRun({ dist: '/d', gpu_timer: 'render' }, '/d', 'render')).toBeUndefined();
-    expect(staleRun({ dist: '/d', gpu_timer: 'render' }, '/d', 'step')).toContain('around the render');
+    expect(staleRun({ dist: '/d', gpu_timer: 'render' }, '/d', 'step')).toContain('at render');
   });
   it('layersOf ranks levers by cycles, flags a saving inside the base spread, and leaves the rest as not covered', () => {
     const rows: Sum[] = [];

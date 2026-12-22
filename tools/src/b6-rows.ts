@@ -50,19 +50,20 @@ export const B6_RESERVE_MS = 4.7;
 /** The rows that fail the gate when over their budget: none yet, a row is switched on when it goes green on the night's quiet run. */
 export const B6_ROW_FAILS: Record<RowId | 'B6.8', boolean> = { 'B6.1': false, 'B6.2': false, 'B6.3': false, 'B6.4': false, 'B6.5': false, 'B6.8': false };
 
-/** Where the GPU's timer sits: around the whole game step (every log until now), or around the render alone. */
-export type GpuTimer = 'step' | 'render';
+/** Where the GPU's timer sits in a frame (`gpuTimerOf`). */
+export type GpuTimer = 'step' | 'draw' | 'render';
 
 /**
- * The timer the environment asks for: `FEEL_GPU=render`, or the whole step when it is not set. The step's timer also counts main-thread time once the update has uploaded something; the render's
- * leaves the update out (the night of 21.12: camp standing 17.6 ms around the step and 12.1 around the render). The whole step stays the default: the bars rest on it.
- * What the engine does after its render call (one copy to the screen, on a camera whose last filter cannot draw there itself) falls outside the render's timer. Any other word is refused, so a slip never measures the wrong thing quietly.
+ * The timer the environment asks for with `FEEL_GPU`; any other word is refused, so a slip never measures the wrong thing quietly.
+ * `step` (the default, the bars rest on it): the whole game step. It also counts main-thread time once the update has uploaded something.
+ * `draw`: the engine's drawing half, from its pre-render to its post-render: all that is drawn, and none of the update.
+ * `render`: the engine's render calls alone, as the night of 21.12 timed them (camp standing 17.6 ms around the step and 12.1 around the render). It MISSES what is drawn just before them: the still
+ * water works its cells out into its targets when the camera has moved (waterstill-layers.ts, the scene's pre-render or the camera's follow), so a verdict on the water needs `draw`.
  */
 export function gpuTimerOf(env: Readonly<Record<string, string | undefined>>): GpuTimer {
-  const v = env.FEEL_GPU;
-  if (v === undefined || v === '' || v === 'step') return 'step';
-  if (v === 'render') return 'render';
-  throw new Error(`FEEL_GPU is step or render, not ${v}`);
+  const v = env.FEEL_GPU || 'step';
+  if (v === 'step' || v === 'draw' || v === 'render') return v;
+  throw new Error(`FEEL_GPU is step, draw or render, not ${v}`);
 }
 
 /** In the page, installed before the leg: wraps each clock, sums the frame's rows, closes a record when the game's step ends. Read back with `window.__b6`. */
@@ -89,8 +90,8 @@ export const B6_CLOCKS = (rows: readonly Row[] = B6_ROWS, timer: GpuTimer = 'ste
   S.gpu = [];
   // one entry a frame: the step's one query, or every render call's of that step (a camera each), read as their sum once all are ready
   const pend = [];
-  const atRender = ${JSON.stringify(timer === 'render')};
-  let calls = null, timing = false;
+  const timer = ${JSON.stringify(timer)};
+  let calls = null, open = null;
   const gBegin = () => { if (!S.stop && e2) { const q = gl.createQuery(); gl.beginQuery(e2.TIME_ELAPSED_EXT, q); return q; } if (!S.stop && e1) { const q = e1.createQueryEXT(); e1.beginQueryEXT(e1.TIME_ELAPSED_EXT, q); return q; } return null; };
   const gEnd = (q) => { if (!q) return; if (e2) gl.endQuery(e2.TIME_ELAPSED_EXT); else e1.endQueryEXT(e1.TIME_ELAPSED_EXT); };
   const gPoll = () => {
@@ -106,31 +107,27 @@ export const B6_CLOCKS = (rows: readonly Row[] = B6_ROWS, timer: GpuTimer = 'ste
       for (const q of qs) if (e2) gl.deleteQuery(q); else e1.deleteQueryEXT(q);
     }
   };
-  // FEEL_GPU=render: the timer sits on the renderer's own render call and the step opens none (timer queries do not nest); a render outside the game's step is not a frame's and is not timed
-  if (atRender) {
+  // FEEL_GPU=draw or render: the timer sits on the renderer's own calls and the step opens none (timer queries do not nest); a call outside the game's step is not a frame's and is not timed
+  const start = () => { if (calls && !open) try { open = gBegin(); } catch (e) { open = null; } };
+  const finish = () => { const q = open; open = null; if (q) try { gEnd(q); if (calls) calls.push(q); } catch (e) { /* a timer that throws is no timer */ } };
+  if (timer !== 'step') {
     const R = G.renderer;
-    if (R && typeof R.render === 'function') {
-      const render = R.render;
-      R.render = function (...a) {
-        let q = null;
-        if (calls && !timing) try { q = gBegin(); } catch (e) { q = null; }
-        if (!q) return render.apply(this, a);
-        timing = true;
-        try { return render.apply(this, a); } finally {
-          timing = false;
-          try { gEnd(q); calls.push(q); } catch (e) { /* a timer that throws is no timer */ }
-        }
-      };
-    } else S.missing.push('GPU render timer');
+    const [first, last] = timer === 'draw' ? ['preRender', 'postRender'] : ['render', 'render'];
+    if (R && typeof R[first] === 'function' && typeof R[last] === 'function') {
+      const from = R[first];
+      R[first] = function (...a) { start(); return from.apply(this, a); };
+      const to = R[last];
+      R[last] = function (...a) { try { return to.apply(this, a); } finally { finish(); } };
+    } else S.missing.push('GPU ' + timer + ' timer');
   }
   const closing = (step) => function (...a) {
     const t = performance.now();
     let q = null;
-    if (atRender) calls = [];
+    if (timer !== 'step') calls = [];
     else try { q = gBegin(); } catch (e) { q = null; }
     try { return step.apply(this, a); } finally {
       cur.total = performance.now() - t;
-      try { gEnd(q); const qs = atRender ? calls : q ? [q] : []; calls = null; if (qs.length > 0) pend.push(qs); gPoll(); } catch (e) { /* a timer that throws is no timer */ }
+      try { finish(); gEnd(q); const qs = calls || (q ? [q] : []); calls = null; if (qs.length > 0) pend.push(qs); gPoll(); } catch (e) { /* a timer that throws is no timer */ }
       if (!S.stop) S.frames.push(cur);
       cur = {};
     }
