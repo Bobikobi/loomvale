@@ -113,9 +113,10 @@ export class FishingView {
     if (!found || !this.scene.textures.exists(found.key)) return void this.fish[i]?.setVisible(false);
     const spr = (this.fish[i] ??= kitSprite(this.scene, f.x, f.y, found.key).setDepth(this.depths.under));
     if (spr.texture.key !== found.key) retex(spr, found.key, 0);
+    // it turns about the middle of its body: the sheets lay it across the middle row, and their anchor's row is only the tail's end
     const ox = found.anchor[0] / found.w;
     spr.setFrame(creatureFrame(now + i * 170, found)).setFlipX(found.flip).setOrigin(found.flip ? 1 - ox : ox, 0.5).setPosition(f.x, f.y).setRotation(turn).setVisible(true);
-    if (this.look === 'dark') spr.setTint(this.colours.ink).setTintMode(Phaser.TintModes.FILL).setAlpha(0.38);
+    if (this.look === 'dark') spr.setTint(this.colours.ink).setTintMode(Phaser.TintModes.FILL).setAlpha(0.38).setLighting(false); // a shape under the surface takes no lamp
     else spr.clearTint().setTintMode(Phaser.TintModes.MULTIPLY).setAlpha(1);
   }
 }

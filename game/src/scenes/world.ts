@@ -4768,7 +4768,7 @@ export class WorldScene extends Phaser.Scene {
 
   // ------------------------------------------------------------ working
 
-  /** The dark shapes under every fishing spot that has fish, and the line while a cast is on. */
+  /** The fish under every fishing spot that has fish, and the line while a cast is on. */
   private drawFishing(s: GameSession, time: number): void {
     if (!this.fishing) return;
     this.fishSpots ??= Object.keys(this.b.instances).filter((id) => {
