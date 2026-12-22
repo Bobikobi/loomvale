@@ -5,6 +5,7 @@
 import type { Bundle } from '@game/kernel';
 import { app } from '../app';
 import { sound } from '../audio';
+import { reloadOnContextBack } from '../context-back';
 import { Controls } from '../input';
 import { startPerf } from '../perf';
 import { applyDisplay } from '../settings-apply';
@@ -25,6 +26,7 @@ applyDisplay(document.documentElement, perf.settings);
 
 const canvas = document.getElementById('valley') as HTMLCanvasElement | null;
 if (!canvas) throw new Error('no canvas');
+reloadOnContextBack(canvas, document, () => app.session, () => location.reload());
 
 World3D.create(app.bundle, canvas)
   .then((world) => {
