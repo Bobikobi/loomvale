@@ -8,7 +8,7 @@ import { type Pieces, pieceOf } from './painted-pieces';
 
 export const STONE_WINDOW = {
   /** the piece kinds (scene.json `kind`) that are stone; a crown, a bush, a house, a stall or wood keeps the whole window */
-  kinds: new Set(['arch', 'pillar', 'ruin', 'rock']) as ReadonlySet<string>,
+  kinds: new Set(['arch', 'pillar', 'ruin', 'rock', 'house', 'hut', 'stall']) as ReadonlySet<string>,
   /** from here up the window is as behind anything else */
   waist: 0.58,
   /** from here down the stone is whole */
