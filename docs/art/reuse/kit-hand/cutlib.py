@@ -42,7 +42,7 @@ def taken(c, mask, box):
 # ripple and foam at a reed's foot: blue or white, never a blade
 WATER = lambda L: (L[..., 2] < 2) & (L[..., 1] < 4)
 
-def cut(p, box, polys, t=9, drop=None, r=5):
+def cut(p, box, polys, t=9, drop=None, r=5, keep=()):
     x0, y0, x1, y1 = box; c = p.px[y0:y1, x0:x1]; L = lab(c); m = np.zeros(c.shape[:2], bool)
     for q in polys: m |= outline(box, q)
     h, w = m.shape; bg = ~m; like = np.zeros_like(m)
@@ -61,6 +61,7 @@ def cut(p, box, polys, t=9, drop=None, r=5):
             a, b = y + i, x + j
             if 0 <= a < h and 0 <= b < w and out[a, b] and like[a, b]: out[a, b] = False; st.append((a, b))
     k, s = parts(out); out &= k == int(np.argmax(s)) + 1
+    for x, y in keep: out[y - y0, x - x0] = True   # the thing's own px at its rim that read as ground (scene px, seen by eye)
     return taken(c, out, box)
 
 def wood(p, box, seed, lo=6):
@@ -129,7 +130,7 @@ def reduced(rgba, k):
 def _berries(rgba):
     L = lab(rgba[..., :3].astype(float)); m = rgba[..., 3] > 0; red = m & (L[..., 1] > -5) & (L[..., 0] > 16)
     k, s = parts(red)
-    return np.isin(k, [i + 1 for i, n in enumerate(s) if n >= 3]), m, L
+    return np.isin(k, [i + 1 for i, n in enumerate(s) if n >= 2]), m, L
 
 def picked(rgba):
     """A bush with its berries gone, the outline kept. Each berry's px take the px of a leafy patch of the same bush, the patch whose surround is most like the berry's own; where the bush has none that

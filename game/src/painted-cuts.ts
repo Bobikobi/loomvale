@@ -53,7 +53,7 @@ export function cutSpots(b: Pick<Bundle, 'map' | 'instances' | 'resources'>, dat
 
 /**
  * A unit's sheet of the plate's pieces with the cuts laid over the pieces that wear one (`plateSwaps`), or undefined when none of its pieces does. `slots`: each piece's unit and its corner on that
- * unit's sheet; `relief`: the sheet is the pieces' normal maps, and takes the cuts' own.
+ * unit's sheet; what the piece holds beside its bush (the bank behind it) stays; `relief`: the sheet is the pieces' normal maps, and takes the cuts' own.
  */
 export function platedSheet(load: CutsLoad, objects: readonly PlateBox[], slots: readonly (readonly [number, number, number] | null)[], unit: number, picture: CanvasImageSource & { width: number; height: number }, relief: boolean): HTMLCanvasElement | undefined {
   const from = relief ? load.normal : load.sheet;
@@ -65,10 +65,8 @@ export function platedSheet(load: CutsLoad, objects: readonly PlateBox[], slots:
   const ctx = c.getContext('2d')!;
   ctx.drawImage(picture, 0, 0);
   for (const s of swaps) {
-    const o = objects[s.piece]!;
     const [, sx, sy] = slots[s.piece]!;
     const p = load.data.pieces[s.cut]!;
-    ctx.clearRect(sx, sy, o.w, o.h);
     ctx.drawImage(from, p.sx + s.from.x, p.sy + s.from.y, s.from.w, s.from.h, sx + s.at.x, sy + s.at.y, s.from.w, s.from.h);
   }
   return c;
