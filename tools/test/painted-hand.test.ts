@@ -13,7 +13,7 @@ describe('one hand on the painted valley', () => {
 
   // lower it with every piece that is drawn from the painting; it never goes up
   it('the waiting list only shrinks', () => {
-    expect(Object.keys(WAITING).length).toBeLessThanOrEqual(21);
+    expect(Object.keys(WAITING).length).toBeLessThanOrEqual(20);
   });
 
   it('a prop the painting holds itself is no kit piece: the town lantern is the painted lamp', () => {
