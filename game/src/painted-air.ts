@@ -257,7 +257,9 @@ function bakeBits(scene: Phaser.Scene, spec: BitSpec): boolean {
   if (!tex) return false;
   const from = scene.textures.getFrame(spec.ref);
   spec.cuts.forEach(([x, y, w, h], i) => {
-    tex.getContext().drawImage(from.source.image as CanvasImageSource, from.cutX + x, from.cutY + y, w, h, i * cw + ((cw - w) >> 1), (ch - h) >> 1, w, h);
+    const [left, top] = [i * cw + ((cw - w) >> 1), (ch - h) >> 1];
+    tex.getContext().drawImage(from.source.image as CanvasImageSource, from.cutX + x, from.cutY + y, w, h, left, top, w, h);
+    spec.shapes?.[i]?.forEach((row, j) => [...row].forEach((c, k) => c === '.' && tex.getContext().clearRect(left + k, top + j, 1, 1)));
     tex.add(i, 0, i * cw, 0, cw, ch);
   });
   tex.refresh();

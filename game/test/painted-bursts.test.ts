@@ -115,23 +115,28 @@ describe('the looks', () => {
   });
 
   test('every cut of a body lies inside its cell and holds a drawn piece of its kit sprite', () => {
-    for (const t of BODIES) {
-      const look = burstLook(t, 'fan');
+    for (const [t, style] of BODIES.flatMap((b) => STYLES.map((st) => [b, st] as const))) {
+      const look = burstLook(t, style);
       if (look.kind !== 'body') throw new Error(t);
+      const whole = look.spec.key === 'fx-air-leaf'; // a drawing with its own edge, thrown one at a time
       const png = readPng(join(__dirname, '../../content/kit/core', `${look.spec.ref.split(':')[1]}.png`));
-      for (const [x, y, w, h] of look.spec.cuts) {
+      for (const [n, [x, y, w, h]] of look.spec.cuts.entries()) {
+        const shape = look.spec.shapes?.[n];
+        if (shape) expect([shape.length, ...shape.map((r) => r.length)], `${t} ${n}`).toEqual([h, ...shape.map(() => w)]);
         expect(w <= look.spec.cell[0] && h <= look.spec.cell[1] && x + w <= png.width && y + h <= png.height, t).toBe(true);
         let solid = 0;
         let ink = 0;
         for (let j = y; j < y + h; j++) for (let i = x; i < x + w; i++) {
+          if (shape && shape[j - y]![i - x] !== 'x') continue;
           const at = (j * png.width + i) * 4;
           if (png.data[at + 3]! <= 127) continue;
           solid++;
           if (((png.data[at]! << 16) | (png.data[at + 1]! << 8) | png.data[at + 2]!) === BODY.ink) ink++;
         }
-        expect(solid, `${t} ${x},${y}`).toBeGreaterThanOrEqual(4);
-        // the grove's leaf is a whole drawing with its edge; a bit this small with an ink edge reads as a dark fleck
-        if (t !== 'fx-leaf') expect([solid, ink], `${t} ${x},${y}`).toEqual([w * h, 0]);
+        expect(solid, `${t} ${x},${y}`).toBeGreaterThanOrEqual(3);
+        // at this size an ink edge reads as a dark fleck and a square cut as a tile
+        if (!whole) expect([solid, ink], `${t} ${x},${y}`).toEqual([shape ? [...shape.join('')].filter((c) => c === 'x').length : w * h, 0]);
+        if (t === 'fx-grit') expect(solid, `${t} is no rectangle`).toBeLessThan(w * h);
       }
     }
   });

@@ -271,7 +271,7 @@ async function main(): Promise<void> {
     // on a painted land the layer's own bits are hidden, so what a player sees is the painted air's: each kind is thrown and must show (`pnpm e2e:local`; CI plays the pixel ground)
     if (await page.eval<boolean>(`!!window.__painted`)) {
       const BITS: [string, string][] = [
-        ['fx-puff', 'fx-air-puff'], ['fx-dust', 'fx-air-stone-dust'], ['fx-leaf', 'fx-air-leaf'], ['fx-grit', 'fx-air-grit'], ['fx-chip', 'fx-air-splinter'], ['fx-dirt', 'fx-air-clod'],
+        ['fx-puff', 'fx-air-puff'], ['fx-dust', 'fx-air-rock-dust'], ['fx-leaf', 'fx-air-blade'], ['fx-grit', 'fx-air-stone-chip'], ['fx-chip', 'fx-air-splinter'], ['fx-dirt', 'fx-air-clod'],
         ['fx-spark', 'fx-air-spark'], ['fx-drop', 'fx-air-drop'], ['fx-mote', 'fx-air-lift'], ['fx-smoke', 'fx-air-smoke'],
       ];
       for (const [bits, drawn] of BITS) {
