@@ -64,8 +64,6 @@ export interface StillUnit {
   w: number;
   h: number;
   plateKey: string;
-  /** the size of the ground's file in px, when it is padded past the unit; absent = the unit's own */
-  plate?: readonly [number, number];
   toneKey: string;
   shadeKey: string;
   /** the parts of the unit the shader can write (water-rects.ts), in scene px inside the unit and disjoint; none = the whole unit (the land laid whole, or the `fullwater` hold) */
@@ -223,7 +221,6 @@ export class StillWater {
         set('uFade', this.fade);
         set('uUnit', unit);
         set('uRect', part());
-        set('uPlateOf', [u.w / (u.plate?.[0] ?? u.w), u.h / (u.plate?.[1] ?? u.h)]);
       },
     } as unknown as Phaser.Types.GameObjects.Shader.ShaderQuadConfig;
   }

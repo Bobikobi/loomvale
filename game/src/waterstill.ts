@@ -110,7 +110,7 @@ export function stillFs(S: StillNumbers): string {
       vec4 bd = texture2D(uBody, uvA);
       float dk = floor(bd.r * ${S.depth.bands.toFixed(1)} + 0.5 + (fract(52.9829189 * fract(dot(a, vec2(0.06711056, 0.00583715)))) - 0.5) * 0.5) / ${S.depth.bands.toFixed(1)};
       float deepL = ${S.depth.deep.toFixed(2)} * (0.5 + bd.g) * dk;
-      vec3 p0 = plateAt(utc); // the pixel's own colour, not its art cell's centre: a cell on a cut holds two tones, and the one tone's turn laid on the other draws a line
+      vec3 p0 = texture2D(uPlate, utc).rgb; // the pixel's own colour, not its art cell's centre: a cell on a cut holds two tones, and the one tone's turn laid on the other draws a line
       vec3 pc = p0 * texture2D(uTone, utc).rgb; // the seam band (waterseam.ts): the light water takes the dark tone's colour toward the cut (it can only take light off); the depth's turn and drop then run on that colour, as they do on the dark water beside it
       vec3 tc = pc;
       float hh = degrees(atan(1.7320508 * (pc.g - pc.b), 2.0 * pc.r - pc.g - pc.b));
@@ -161,10 +161,8 @@ uniform float uFade;
 uniform vec4 uUnit; // the quad's share of the scene in the shader's uv (x, y, w, h; y counted up from the scene's bottom edge): (0, 0, 1, 1) for the whole scene; a streamed land draws one quad per unit (V5b), its plate and tone the unit's own
 varying vec2 outTexCoord;
 uniform vec4 uRect; // the quad's own part of its unit in the unit's texture coordinate (x, y, w, h, y up): (0, 0, 1, 1) for a quad over the whole unit; a unit's water is drawn as a few tight rectangles of it (water-rects.ts), each reading the unit's plate, tone and shadows at its own place
-uniform vec2 uPlateOf; // the unit's share of its ground's file: a unit at the land's right edge is narrower than its file, which is padded to the full unit; read over the whole file, its ground lay stretched under the water
 const float TAU = 6.2831853;
 vec2 unitUv(vec2 s) { return clamp((s - uUnit.xy) / uUnit.zw, 0.0, 1.0); }
-vec3 plateAt(vec2 s) { s = clamp(s, 0.0, 1.0); return texture2D(uPlate, vec2(s.x * uPlateOf.x, 1.0 - (1.0 - s.y) * uPlateOf.y)).rgb; } // the unit's own ground at its texture coordinate
 float hash(vec2 p) { vec3 p3 = fract(vec3(p.xyx) * 0.1031); p3 += dot(p3, p3.yzx + 33.33); return fract((p3.x + p3.y) * p3.z); }
 // round 14 (switch darkmarks): ripples on dark water, signed L* step (asked 4 to 10, about 3 to 7 comes out on the dark water) of horizontal bands 1 to 3 rows thick; about one row in seven starts one, cut into pieces 15 to 54 long that drift with the gust
 // round 15: a piece is 2 to 4 segments (gaps 2 to 6 art px), each fading in and out over its outer third; three in ten pieces step one row up or down once or twice along their length; three neighbouring tones, dithered by art pixel; strength asked 10 to 19 (was 4 to 10: the fades and gaps take about half the marked pixels), short segments (under 9 px) held to 11 so they do not read as specks
@@ -306,7 +304,7 @@ void main () {
 ${DARK}
     // the bright pixels the outline's painter left beside it (a pale rim 2 to 3 px off the dark line) are drawn down to the mean of the water round them, so the lift of the dark line does not leave a light seam in its place
     {
-      float yo = dot(plateAt(utc), vec3(0.2126, 0.7152, 0.0722));
+      float yo = dot(texture2D(uPlate, utc).rgb, vec3(0.2126, 0.7152, 0.0722));
       float sumY = 0.0;
       float nY = 0.0;
       float darkN = 1.0;
@@ -316,7 +314,7 @@ ${DARK}
         vec2 st = rr / (uSize * uUnit.zw);
         for (int k = 0; k < 4; k++) {
           vec2 o = st * (k == 0 ? vec2(1.0, 0.0) : k == 1 ? vec2(-1.0, 0.0) : k == 2 ? vec2(0.0, 1.0) : vec2(0.0, -1.0));
-          float yn = dot(plateAt(utc + o), vec3(0.2126, 0.7152, 0.0722));
+          float yn = dot(texture2D(uPlate, utc + o).rgb, vec3(0.2126, 0.7152, 0.0722));
           if (r == 0) darkN = min(darkN, yn);
           if (r == 2) { vec3 tn = texture2D(uTone, utc + o).rgb; bandN = min(bandN, min(tn.r, min(tn.g, tn.b))); }
           sumY += yn;
@@ -342,7 +340,7 @@ ${DARK}
   vec3 glint = vec3(mean3) + (uSun - vec3(mean3)) * mix(0.25, 0.9, uMarks);
   // a dash is lighter than the water it lies on by about the same share on dark water as on bright: what it adds follows the painting's brightness here (on the dark bone-moor water the flat add read as snow)
   float keep = clamp(0.15 + 1.4 * texture2D(uBase, uvA).r * toneY * (uLight.x + uLight.y + uLight.z) / 3.0, 0.0, 1.0);
-  vec3 pf0 = plateAt(uvCell);
+  vec3 pf0 = texture2D(uPlate, uvCell).rgb;
   foam *= smoothstep(${S.foam.clear[0].toFixed(2)}, ${S.foam.clear[1].toFixed(2)}, pf0.b - pf0.r);
   vec3 add = uLight * (${S.streak.lightAdd.toFixed(3)} * lightS + (${S.dash.add.toFixed(3)} * hour * dash + ${S.patch.lift.toFixed(3)} * liftP) * keep + ${S.foam.add.toFixed(3)} * hour * foam) * dim;
   // the lane's dashes take the hour's sun colour by half (a dash on the sun's road is the sun's light)
@@ -353,7 +351,7 @@ ${DARK}
   if (uRamp > 0.5) add += pf0 * texture2D(uTone, utc).rgb * uLight * (pow(1.0 + ${S.depth.lift.toFixed(2)} * (0.5 + texture2D(uBody, uvA).g) * (1.0 - smoothstep(1.0, ${S.depth.liftTo.toFixed(1)}, dS)) / lcR, 3.0 / 2.2) - 1.0) * dim * soft;
   // the cut's own dark outline (see OUTLINE_LIFT): a pixel of the painting darker than the outline's luma is lifted to the water round it, as the band leaves that water. The darks can only take light off, so the lift is an addend, lit as the ripples are
   {
-    vec3 p0 = plateAt(utc);
+    vec3 p0 = texture2D(uPlate, utc).rgb;
     float wl = 1.0 - smoothstep(${OUTLINE_LIFT.lo.toFixed(2)}, ${OUTLINE_LIFT.hi.toFixed(2)}, dot(p0, vec3(0.2126, 0.7152, 0.0722)));
     if (wl > 0.0) {
       vec3 sum = vec3(0.0);
@@ -366,7 +364,7 @@ ${DARK}
           vec2 o = st * (k == 0 ? vec2(1.0, 0.0) : k == 1 ? vec2(-1.0, 0.0) : k == 2 ? vec2(0.0, 1.0) : vec2(0.0, -1.0));
           vec3 tn = texture2D(uTone, utc + o).rgb;
           if (r > 0) band = min(band, min(tn.r, min(tn.g, tn.b)));
-          vec3 pn = plateAt(utc + o);
+          vec3 pn = texture2D(uPlate, utc + o).rgb;
           float w = step(${OUTLINE_LIFT.hi.toFixed(2)}, dot(pn, vec3(0.2126, 0.7152, 0.0722))); // a neighbour on the outline itself does not count
           sum += pn * tn * w;
           n += w;
