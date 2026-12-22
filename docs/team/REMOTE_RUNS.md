@@ -14,7 +14,7 @@ pnpm remote stills --scenes list.json --beside develop --wait   the same scenes 
 pnpm remote get <run id> --wait                           the result of a run sent without --wait
 ```
 
-Commit and push first: the job runs the commit that is on `origin`. With `--wait` run it in the background; it asks GitHub every 30 seconds. The files land in `.scratch/remote/<job>` (`--out DIR` for another, new folder): `result.json`, one log a step, and the game's build with the painted ground in `game-dist/`, ready for any tool that takes a `<dist>`. The build is about 50 MB to bring: a run that needs only the answer says `--steps typecheck,test`.
+The first line says how many runs wait on GitHub now: remote jobs and pull requests share its machines. Commit and push first: the job runs the commit that is on `origin`. With `--wait` run it in the background; it asks GitHub every 30 seconds. The files land in `.scratch/remote/<job>` (`--out DIR` for another, new folder): `result.json`, one log a step, and the game's build with the painted ground in `game-dist/`, ready for any tool that takes a `<dist>`. The build is about 50 MB to bring: a run that needs only the answer says `--steps typecheck,test`.
 
 Measured on 2026-12-22: 38 seconds from the machine's start to the first step, a minute for the bundle, the typecheck and the builds, and 17 minutes for every test of the repository, the widest `test:changed` there is (CI spreads the same tests over four machines).
 
@@ -26,7 +26,7 @@ Measured on 2026-12-22: 38 seconds from the machine's start to the first step, a
 
 ## Stills
 
-`pnpm remote stills` takes a list of scenes (a tile, an hour, and what differs from a clear still day: the sky, her light, a fire, levers); the header of `tools/src/painted-stills.ts` and `tools/stills/scenes/proof.json` show the form. `--phone` or `--size` sets another frame than 1920 x 1080. The branch needs `pnpm stills` in it: merge develop first. The pictures come into `<out>/stills`, with `stills.json`: the renderer and each scene's facts. A scene that did not take (the hour, the rain, a light that cannot burn there) ends the run red.
+`pnpm remote stills` takes a list of scenes (a tile, an hour, and what differs from a clear still day: the sky, her light, a fire, a built camp, levers); the header of `tools/src/painted-stills.ts` and `tools/stills/scenes/proof.json` show the form. `--phone` or `--size` sets another frame than 1920 x 1080. The branch needs `pnpm stills` in it: merge develop first. The pictures come into `<out>/stills`, with `stills.json`: the renderer and each scene's facts. A scene that did not take (the hour, the rain, a light that cannot burn there) ends the run red. A scene asked for as `never-lit` on open ground at night holds back the warning a player would see there: it shows a fault, it is not a picture of the game.
 
 Five scenes took 15 minutes of drawing, 24 from start to end; the first of a page costs 6 to 9 minutes and each next one 1 to 3, so send one long list and not many short ones. The laptop's GPU draws the same five in under a minute, once the heavy door opens.
 
@@ -34,17 +34,17 @@ Five scenes took 15 minutes of drawing, 24 from start to end; the first of a pag
 
 | Scene | Pixels that differ by more than 16 of 255 | Mean colour, GPU and software |
 |---|---|---|
-| Town, noon | 4.1% | 129.2 116.9 51.0 and 129.2 116.9 51.0 |
-| Town, night | 1.0% | 29.8 29.1 25.7 and 29.8 29.1 25.6 |
-| Fire at night | 0.9% | 22.8 29.5 18.4 and 22.7 29.4 18.4 |
-| Woods, her lantern | 2.1% | 28.4 33.3 18.3 and 28.5 33.3 18.3 |
-| Town, rain | 3.2% | 82.6 77.8 36.8 and 82.6 77.8 36.8 |
+| Town, noon | 7.3% | 129.2 116.9 51.0 and 129.2 116.9 51.0 |
+| Town, night | 1.5% | 56.5 44.9 29.6 and 56.4 44.8 29.5 |
+| Fire at night | 1.1% | 22.8 29.5 18.5 and 22.7 29.4 18.4 |
+| Woods, her lantern | 2.6% | 28.4 33.3 18.3 and 28.1 33.1 18.2 |
+| Town, rain | 5.6% | 82.6 77.8 36.8 and 82.6 77.8 36.8 |
 
 What differs is where the grass blades stand, her breath and the flicker of a flame: two software runs of one build differ as much (noon: 6.8%). So:
 
 - **Good for** what stands where, depth and overlap, a seam, a shadow's place and shape, colour and light, what reads at night, a composition for the owner.
 - **Not good for** speed, anything that moves, the exact place of a blade or a flame, and a claim that two builds draw the same picture (that is `pnpm pixel:compare`).
-- **Two pictures that are compared come from one machine**: `--beside`. The share of differing pixels it prints includes that tenth of moving grass, so look at the pictures.
+- **Two pictures that are compared come from one machine**: `--beside`. The share of differing pixels it prints includes the moving grass, so look at the pictures.
 
 ## What runs where
 

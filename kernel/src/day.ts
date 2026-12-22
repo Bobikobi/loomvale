@@ -8,7 +8,7 @@
  * kernel: the tally is ids in the state, so a save keeps it and a replay rebuilds it.
  */
 import type { Bundle } from './bundle';
-import { type DayLog, type PublicState, type State, lastDawn, valleyDay } from './state';
+import { type PublicState, type State, lastDawn, valleyDay } from './state';
 
 /** The most dawns one step tells: a step that crosses more (a tick jumped by a test or a replay) tells the last of them. */
 export const MAX_DAWNS = 8;
@@ -18,11 +18,6 @@ export interface Dawn {
   day: number;
   /** nodes whose wait ran out in the day that ended (after the dawn before it, up to this one): what the player worked is ready; carried by the last dawn a step tells */
   renewed: number;
-}
-
-/** How many things a day's lists hold in all. */
-export function dayHolds(log: DayLog): number {
-  return log.found.length + log.built.length + log.learned.length;
 }
 
 /**
