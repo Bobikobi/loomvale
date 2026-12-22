@@ -41,4 +41,14 @@ describe('the tiles a treasure names', () => {
     expect(lines[1]).toContain('24,14 is a path or shut ground');
     expect(lines[2]).toContain('28,16 is named twice');
   });
+  it('are refused on a tile where another node stands', () => {
+    const b = runCheck().assembled.bundle!;
+    const hall = b.map.slots.find((s) => s.id === 'core/ruins-hall')!;
+    const map = JSON.parse(readFileSync(join(root, 'core', 'map.json'), 'utf8'));
+    // the hill lantern's one-tile slot laid over the hall's first spot
+    const lantern = map.map.slots.find((s: { id: string }) => s.id === 'core/lantern-foot');
+    [lantern.x, lantern.y] = [hall.x + 2, hall.y];
+    writeFileSync(join(root, 'core', 'map.json'), JSON.stringify(map));
+    expect(said(good)).toEqual([expect.stringContaining('26,14 already holds core/lantern-foot#0')]);
+  });
 });

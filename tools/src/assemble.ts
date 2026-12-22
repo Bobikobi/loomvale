@@ -814,6 +814,8 @@ function checkReferences(b: Bundle, origin: Record<string, string>, issues: Issu
         if (p.x < inSlot.x || p.x >= inSlot.x + inSlot.w || p.y < inSlot.y || p.y >= inSlot.y + inSlot.h) err(id, where, `the tile ${p.x},${p.y} lies outside the slot "${inSlot.id}"`);
         else if (open[p.y * b.map.width + p.x] || tagAt(b.map, p.x, p.y) === 'path') err(id, where, `the tile ${p.x},${p.y} is a path or shut ground: a spot lies on open ground beside the road`);
         if (tiles.findIndex((o) => o.x === p.x && o.y === p.y) < i) err(id, where, `the tile ${p.x},${p.y} is named twice`);
+        const other = Object.entries(b.instances).find(([, n]) => n.source !== id && n.x === p.x && n.y === p.y);
+        if (other) err(id, where, `the tile ${p.x},${p.y} already holds ${other[0]}`);
       });
     }
   }
