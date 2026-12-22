@@ -27,18 +27,33 @@ describe('the size of a room (the owner, 22.12: twice the size)', () => {
   );
 });
 
-describe('the view follows the player up and down', () => {
+describe('the view follows the player up and down, and looks ahead', () => {
   const top = -4;
   const bottom = 148;
   const view = 1080 / 8;
+  /** the feet at the foot of the row before Pell's counter, the farthest from the wall one can stand and still talk to Pell; at the door */
+  const COUNTER = 6 * 16;
+  const DOOR = 9 * 16 - 8;
 
-  test('at the door it shows the room\'s foot, at the back wall its top, and nothing past either', () => {
-    expect(roomCentreY(144 - 8, view, top, bottom) + view / 2).toBe(bottom);
+  test('on 1920 x 1080 the back wall shows to its top from the counter, the room\'s foot at the door, and nothing past either', () => {
+    expect(roomCentreY(COUNTER - 0.25, view, top, bottom) - view / 2).toBe(top);
     expect(roomCentreY(3 * 16, view, top, bottom) - view / 2).toBe(top);
+    expect(roomCentreY(DOOR, view, top, bottom) + view / 2).toBe(bottom);
   });
 
-  test('between them the player is in the middle', () => {
-    expect(roomCentreY(72, view, top, bottom)).toBe(72);
+  test.each([[844, 390], [640, 360]])('on %i x %i the feet at the counter stay clear of the "Talk to" button', (w, h) => {
+    const zoom = roomZoom(w, h, W, H);
+    const feet = h / 2 + (COUNTER - roomCentreY(COUNTER, h / zoom, top, bottom)) * zoom;
+    // the button's top edge is 56 px above the screen's foot (the still of 22.12 at 844 x 390)
+    expect(h - 56 - feet).toBeGreaterThanOrEqual(24);
+  });
+
+  test.each([1080 / 8, 390 / 4, 360 / 4])('the view moves with the walk and never jumps (a view %d units high)', (viewH) => {
+    for (let y = 3 * 16; y < 9 * 16; y += 0.25) {
+      const step = roomCentreY(y + 0.25, viewH, top, bottom) - roomCentreY(y, viewH, top, bottom);
+      expect(step).toBeGreaterThanOrEqual(0);
+      expect(step).toBeLessThanOrEqual(0.25);
+    }
   });
 
   test('a room that shows whole stands still in the middle, wherever the player is', () => {
