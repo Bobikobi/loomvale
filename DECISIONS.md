@@ -7410,3 +7410,10 @@ The map on the wall of Maru's room opens to a line. The line is data on `npc.hom
 
 The quest-designer, the story-keeper and the player eye had no word for "I could not judge": a review with a missing file ended as a pass or an unsure. Each now lists its inputs as FOUND or ABSENT and answers `NOT ASSESSED: <what is missing>`. `tools/src/pr-rules.ts` lets the line through with a warning, since a failure would push a session to write a pass it did not earn; a line with no reason is refused on the quest and story lines. `docs/team/HUMAN_PLAYTEST.md` records what a first-time player understood. `REVIEW.md` holds only rules this repo already states and a diff can show.
 **Retry when:** a merged pull request's body still says NOT ASSESSED (found by hand, no check looks): then the line fails the check. Model: claude-opus-5-6. Link: this pull request.
+
+## 2026-12-22 ✅ The figure's edge is the dark line by day on dark ground too: the switch to a pale rim at a lightness of 0.3 is gone
+- **Tried:** the edge took a pale rim where the ground under her feet read under 0.3 (#1033 gave it the sun's colour). On a walk past tile 16,10 the ground reads 0.42, 0.26, 0.42, so the line jumped to white for a few steps.
+- **Result:** read from the valley's ground pictures, 799 tiles a body can stand on: 103 were pale, and 149 of 1339 neighbour pairs changed between pale and dark; now none. The largest step between two neighbours falls from 0.61 to 0.12 in lightness.
+- **Cost:** on the darkest tile (12,20, ground 0.18) the line stands 0.14 off the ground, where the pale rim stood 0.45. Whether the darkest tiles want a slightly lighter dark is OPEN, for the look lead.
+- **Why:** the owner's pick of 07.12 shows a dark line at noon (the manager's ruling, 22.12). The sun's side of the edge went with the pale rim: it only ever showed there.
+- **Retry when:** the look lead or the owner finds her lost on dark ground. Model: Claude Opus 5.6. Branch fix/edge-always-dark.
