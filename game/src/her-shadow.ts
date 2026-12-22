@@ -142,7 +142,7 @@ export function fadeAlong(t: number, left: number): number {
 export function composeShadows(shadows: readonly Shadow[], alphas: readonly number[], suns?: readonly Pick<Sun, 'sx' | 'sy' | 'soft'>[]): Shadow {
   const first = shadows[0];
   if (!first) return { spans: [], minX: 0, maxX: -1, height: 0, contact: [], base: 0, z: [] };
-  const boxes = shadows.map(shadowBox);
+  const boxes = shadows.map((s) => shadowBox(s));
   const x0 = Math.min(...boxes.map((b) => b.x));
   const y0 = Math.min(...boxes.map((b) => b.y));
   const x1 = Math.max(...boxes.map((b) => b.x + b.w));
