@@ -394,6 +394,9 @@ export const ClassDef = Type.Object(
 
 // ---------------------------------------------------------------- record bodies
 
+const Tile = (description: string) =>
+  Type.Object({ x: Int(0, 1023), y: Int(0, 1023) }, { additionalProperties: false, description });
+
 const Place = Type.Object(
   { slot: Id },
   { additionalProperties: false, description: 'An empty slot from the ruins map. Only one extension is active per slot.' },
@@ -506,7 +509,19 @@ export const TreasureBody = Type.Object(
     }),
     level: Int(1, 20, 'Digging level required.'),
     finds: Type.Array(Find, { minItems: 1, maxItems: 8 }),
-    place: Place,
+    place: Type.Object(
+      {
+        slot: Id,
+        tiles: Type.Optional(
+          Type.Array(Tile('A tile inside the slot, in map tiles.'), {
+            minItems: 1,
+            maxItems: 8,
+            description: 'The tiles the spots stand on, one for each of `count`, in the order of their numbers: for a slot whose picture hides some of its ground. Left out, the spots are laid over the slot by themselves.',
+          }),
+        ),
+      },
+      { additionalProperties: false, description: 'An empty slot from the ruins map. Only one extension is active per slot.' },
+    ),
     pocket: Type.Optional({
       ...Id,
       description:
@@ -1130,9 +1145,6 @@ export const CampBody = Type.Object(
   },
   { additionalProperties: false },
 );
-
-const Tile = (description: string) =>
-  Type.Object({ x: Int(0, 1023), y: Int(0, 1023) }, { additionalProperties: false, description });
 
 /** Six attribute points, each 0 to 5. */
 const AttributeSet = Type.Object(
@@ -2969,7 +2981,7 @@ export const MapBody = Type.Object(
       Type.Array(
         Type.Object(
           {
-            id: Type.String({ minLength: 1, maxLength: 160, description: 'The node: a laid one, e.g. "core/berry-bushes#0", or one a reaction makes appear.' }),
+            id: Type.String({ minLength: 1, maxLength: 160, description: 'The node or the dig spot: a laid one, e.g. "core/berry-bushes#0", or one a reaction makes appear.' }),
             x: Int(0, 1023),
             y: Int(0, 1023),
             last_content: Type.String({ minLength: 1, maxLength: 40, description: 'The last release whose map had the node on this tile, e.g. "0.1.22". Display only: the kernel never reads it.' }),
@@ -2979,7 +2991,7 @@ export const MapBody = Type.Object(
         {
           maxItems: 400,
           description:
-            'Tiles a node to gather stood on before it moved (DECISIONS.md, 2026-12-22): a logged `gather` beside one of them is played again as it was, so an opening or an account that gathered there still replays. A live `gather` there is refused as too far away. A node that moves twice has a row for each tile.',
+            'Tiles a node to gather or a spot to dig stood on before it moved (DECISIONS.md, 2026-12-22): a logged `gather` or `dig` beside one of them is played again as it was, so an opening or an account that worked there still replays. A live one there is refused as too far away. A node that moves twice has a row for each tile.',
         },
       ),
     ),

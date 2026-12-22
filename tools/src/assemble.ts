@@ -26,6 +26,8 @@ import {
   layoutInstances,
   minChargeFor,
   npcTile,
+  staticSolid,
+  tagAt,
 } from '@game/kernel';
 import { BASE_CLASSES, CORE_ONLY_TYPES, type ChunkFile, type ClipInfo, type CreatureClipInfo, type CreatorProfile, SHOP_PRICE_MAX_MG, type ParamsBody, type Shop, type Template, type WhenDef } from '@game/schema';
 import { chunkProblems, levelsProblems } from './chunks';
@@ -802,6 +804,18 @@ function checkReferences(b: Bundle, origin: Record<string, string>, issues: Issu
     if (chance > 100) err(id, 'dig.finds', `chances add up to ${chance}%, at most 100%`);
     if (t.pocket !== undefined && !b.pockets[t.pocket]) err(id, 'dig.pocket', `no wake pocket "${t.pocket}"`);
     place(id, 'treasure', t.place.slot);
+    const { tiles } = t.place;
+    const inSlot = b.map.slots.find((s) => s.id === t.place.slot);
+    if (tiles && inSlot) {
+      const open = staticSolid(b.map);
+      if (tiles.length !== t.count) err(id, 'dig.place.tiles', `names ${tiles.length} tiles for ${t.count} spots: one tile for each of "count"`);
+      tiles.forEach((p, i) => {
+        const where = `dig.place.tiles.${i}`;
+        if (p.x < inSlot.x || p.x >= inSlot.x + inSlot.w || p.y < inSlot.y || p.y >= inSlot.y + inSlot.h) err(id, where, `the tile ${p.x},${p.y} lies outside the slot "${inSlot.id}"`);
+        else if (open[p.y * b.map.width + p.x] || tagAt(b.map, p.x, p.y) === 'path') err(id, where, `the tile ${p.x},${p.y} is a path or shut ground: a spot lies on open ground beside the road`);
+        if (tiles.findIndex((o) => o.x === p.x && o.y === p.y) < i) err(id, where, `the tile ${p.x},${p.y} is named twice`);
+      });
+    }
   }
   for (const [id, sr] of Object.entries(b.searchables)) {
     sr.rows.forEach((row, i) => item(id, `search.rows.${i}.item`, row.item));

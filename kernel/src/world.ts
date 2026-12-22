@@ -118,7 +118,8 @@ export function tagAt(map: MapDef, x: number, y: number): string | undefined {
  * Places every resource node and dig spot inside its slot. Deterministic:
  * candidates are open, non-path tiles on a checkerboard (so nodes never wall
  * each other in); the first is the one nearest the slot's center, and each
- * next one is the candidate farthest from those already placed.
+ * next one is the candidate farthest from those already placed. A treasure that
+ * names its tiles (`place.tiles`) stands on them instead, in their order.
  */
 export function layoutInstances(
   map: MapDef,
@@ -128,7 +129,7 @@ export function layoutInstances(
   const solid = staticSolid(map);
   const used = new Set<number>();
   const instances: Record<string, Instance> = {};
-  const sources: { id: string; kind: Instance['kind']; slot: string; count: number; scattered?: boolean; water?: boolean }[] = [
+  const sources: { id: string; kind: Instance['kind']; slot: string; count: number; scattered?: boolean; water?: boolean; tiles?: { x: number; y: number }[] }[] = [
     ...Object.keys(resources)
       .sort()
       .flatMap((id) => [
@@ -137,12 +138,19 @@ export function layoutInstances(
       ]),
     ...Object.keys(treasures)
       .sort()
-      .map((id) => ({ id, kind: 'treasure' as const, slot: treasures[id]!.place.slot, count: treasures[id]!.count })),
+      .map((id) => ({ id, kind: 'treasure' as const, slot: treasures[id]!.place.slot, count: treasures[id]!.count, tiles: treasures[id]!.place.tiles })),
   ];
   const made: Record<string, number> = {};
   for (const source of sources) {
     const slot = findSlot(map, source.slot);
     if (!slot) continue;
+    if (source.tiles) {
+      source.tiles.slice(0, source.count).forEach(({ x, y }, n) => {
+        used.add(y * map.width + x);
+        instances[`${source.id}#${n}`] = { source: source.id, kind: source.kind, x, y };
+      });
+      continue;
+    }
     const candidates: [number, number][] = [];
     for (let y = slot.y; y < slot.y + slot.h; y++) {
       for (let x = slot.x; x < slot.x + slot.w; x++) {
