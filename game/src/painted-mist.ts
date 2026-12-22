@@ -81,8 +81,9 @@ export class PaintedMist {
   private litAt = -1;
   private roseAt = -1;
   private was: readonly [number, number] = [0, 0];
-  /** the hour's tones are known: before that it is not drawn */
+  /** the hour's tones are known: before that it is not drawn; `drawn`: a frame has shown it with the trees still under it */
   private toned = false;
+  private drawn = false;
   /** the kit's trees as they were last read, and each picture's alpha by its key */
   private readonly kits = new Map<Kit, { id: string; was: string }>();
   private readonly kitAlpha = new Map<string, AlphaCut | 'reading' | 'here'>();
@@ -168,14 +169,17 @@ export class PaintedMist {
     const at = this.land.walker();
     if (Math.hypot(at[0] - this.was[0], at[1] - this.was[1]) > JUMP) {
       this.litAt = -1;
-      if (!this.land.lit() || this.waits()) this.roseAt = -1;
+      if (this.waits()) this.roseAt = -1;
     }
     this.was = at;
     if (this.roseAt < 0) {
-      if (!this.land.lit()) return 0;
-      if (this.litAt < 0) this.litAt = now;
-      if (this.waits() && now - this.litAt < WAIT_MS) return 0;
-      this.roseAt = now;
+      if (this.litAt < 0 && this.land.lit()) this.litAt = now;
+      if (this.waits() && (this.litAt < 0 || now - this.litAt < WAIT_MS)) {
+        this.drawn ||= this.toned;
+        return 0;
+      }
+      // heights that are in before its first frame stand in it from the start
+      this.roseAt = this.drawn ? now : now - RISE_MS;
     }
     const k = Math.min(1, (now - this.roseAt) / RISE_MS);
     return k * k * (3 - 2 * k);
@@ -186,9 +190,11 @@ export class PaintedMist {
     if (!this.looked) return true;
     const [wx, wy] = this.land.walker();
     const coming = this.land.coming();
+    const lit = this.land.lit();
     for (const [u, { x, y, w, h }] of this.reaches.entries()) {
       const at = this.map.unit(u);
-      if (at === 'in' || (at === 'none' && !coming.includes(u))) continue;
+      // the page hands a unit's pieces over once the land is lit
+      if (at === 'in' || (at === 'none' && lit && !coming.includes(u))) continue;
       if (Math.hypot(Math.max(x - wx, 0, wx - x - w), Math.max(y - wy, 0, wy - y - h)) < NEAR) return true;
     }
     return this.map.left(NEAR, wx, wy) > 0;

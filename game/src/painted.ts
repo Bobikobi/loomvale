@@ -5029,7 +5029,7 @@ export class PaintedMount {
     });
   }
 
-  /** The trees' heights in the mist: those the worker has made are laid at once; the kit's trees are looked at once first light settles, then twice a second, as their seats are, or when a picture of theirs is read. */
+  /** The trees' heights in the mist: those the worker has made are laid at once; the kit's trees are looked at twice a second, as their seats are, and when a picture of theirs has been read. */
   private stepMist(walking: boolean): boolean {
     const mist = this.mist;
     if (!mist) return false;
@@ -5038,7 +5038,7 @@ export class PaintedMount {
       if (!this.tiles) for (const o of this.scene.objects) mist.piece(o, this.sheetAlphaOf(o));
     }
     const now = this.world.time.now;
-    if ((!this.tiles || this.settled()) && (mist.fresh || now - this.mistKitAt >= 500)) {
+    if ((!this.tiles || this.mistKit.length > 0 || this.settled()) && (mist.fresh || now - this.mistKitAt >= 500)) {
       this.mistKitAt = now;
       mist.kit(this.mistKit, ART, (wx, wy) => [(wx - this.x0 * T) * ART, (wy - this.y0 * T) * ART]);
     }
