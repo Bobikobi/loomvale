@@ -231,7 +231,7 @@ export function parseSpec(text: string): GenEntry[] {
     if (entry.own_colours !== undefined && typeof entry.own_colours !== 'boolean') throw new Error(`${where}.own_colours must be true or false`);
     if (entry.own_colours === true && (entry.ramps ?? []).length === 0) throw new Error(`${where}.own_colours needs the ramps it names`);
     if (entry.solid !== undefined && typeof entry.solid !== 'boolean') throw new Error(`${where}.solid must be true or false`);
-    if (entry.solid === true && (!entry.ref.startsWith(SOLID_DIR) || entry.kind === 'tile' || (entry.route ?? 'image') !== 'image')) throw new Error(`${where}.solid is for a sprite drawn over our own grey render: ref is a PNG under ${SOLID_DIR}`);
+    if (entry.solid === true && (!entry.ref.startsWith(SOLID_DIR) || entry.ref.includes('..') || entry.kind === 'tile' || (entry.route ?? 'image') !== 'image')) throw new Error(`${where}.solid is for a sprite drawn over our own grey render: ref is a PNG under ${SOLID_DIR}`);
     if (isOutsideReference(entry.ref) && entry.solid !== true) {
       if (typeof entry.seen !== 'string' || entry.seen.trim() === '') throw new Error(`${where}.seen must say what the eye saw in the outside reference, confirmed before any name (docs/art/PROP_FROM_REF.md step 0a)`);
       if (typeof entry.confirmed_by !== 'string' || entry.confirmed_by.trim() === '') throw new Error(`${where}.confirmed_by must name who confirmed "seen" against the picture (step 0a)`);

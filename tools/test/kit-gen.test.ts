@@ -136,6 +136,7 @@ describe('the prompt', () => {
     const pit: GenEntry = { name: 'pit', ref: 'tools/kit-gen/angle-ref/pit.png', solid: true, what: 'deep pit', width: 45, height: 26, ramps: ['stone', 'bark'], style_refs: ['refs/a.png'] };
     expect(parseSpec(spec([pit]))).toHaveLength(1);
     expect(() => parseSpec(spec([{ ...pit, ref: 'refs/tub.png' }]))).toThrow(/solid/);
+    expect(() => parseSpec(spec([{ ...pit, ref: 'tools/kit-gen/angle-ref/../../../refs/tub.png' }]))).toThrow(/solid/);
     expect(() => parseSpec(spec([{ ...pit, ramps: undefined, solid: 'yes' }]))).toThrow(/solid/);
     const model = new PNG({ width: 6, height: 4 });
     for (const [x, y] of [[1, 1], [4, 2]] as const) model.data[(y * 6 + x) * 4 + 3] = 255;

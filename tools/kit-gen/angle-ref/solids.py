@@ -1,6 +1,6 @@
 """The grey solids a drawer paints over: an object as plain grey 3D, seen by the game's camera, at its final size in art pixels.
 
-  blender -b --factory-startup --offline-mode -P tools/kit-gen/angle-ref/solids.py -- <pit|ring|ring_lit> <out.png> [pitch] [tint]
+  blender -b --factory-startup --offline-mode -P tools/kit-gen/angle-ref/solids.py -- <pit|ring> <out.png> [pitch] [tint]
 
 `tint` gives each material one flat colour of the sprite's own ramps instead of grey, for a drawer that starts from the picture's own
 pixels (image to image) and so keeps the grey as well as the shape.
@@ -16,7 +16,7 @@ from mathutils import Vector
 
 kind, out = sys.argv[sys.argv.index("--") + 1:][:2]
 rest = sys.argv[sys.argv.index("--") + 3:]
-PITCH = math.radians(float(rest[0]) if rest else 30.0)
+PITCH = math.radians(next((float(r) for r in rest if r != "tint"), 30.0))
 SIDE, SS = 64, 8
 UP = 1 / math.cos(PITCH)
 rnd = random.Random(7)
@@ -120,7 +120,7 @@ def pit(width):
     ground.is_holdout = True
 
 
-{"pit": lambda: pit(44), "ring": lambda: ring(51), "ring_lit": lambda: ring(51)}[kind]()
+{"pit": lambda: pit(44), "ring": lambda: ring(51)}[kind]()
 
 cam = bpy.data.objects.new("cam", bpy.data.cameras.new("cam"))
 cam.data.type, cam.data.ortho_scale, cam.data.clip_end = "ORTHO", SIDE, 1000
