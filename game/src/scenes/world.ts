@@ -26,6 +26,8 @@ import {
   findSlot,
   OWN_FIRE,
   fireBurns,
+  fireOf,
+  logMsOf,
   hazardsOf,
   lastDusk,
   headingOf,
@@ -74,7 +76,8 @@ import { restoreArtShown, slotCovered } from '../restore-art';
 import { TORCH_FLAME_FRAMES, TORCH_FLAME_MS, TORCH_PREFIX, torchAhead, torchCopy, torchFlameAt, torchPump, torchWork, untorched } from '../held-torch';
 import { FrameAlpha, NormalMaps, sheetKeyOf } from '../normal-maps';
 import { POOL_ART, PaintedPool, type PoolCaster, type PoolLight } from '../painted-pool';
-import { FlameOver } from '../flame-over';
+import { FlameOver, type FlameSplit } from '../flame-over';
+import { bandRows, bendShifts } from '../flame-bend';
 import { type CasterBody, type CasterCover, LYING_PIECES, type SheetMaps, bodiesInReach, poolLevelAt, steadyCoverKey } from '../pool-casters';
 import { frontCutOf } from '../painted-front';
 import { shutTiles } from '../painted-wild';
@@ -83,7 +86,7 @@ import { PAINTED_LIGHT_KINDS, type PaintedLightKind, twinLift } from '../light';
 import { BodyTwins } from '../body-twins';
 import { HOLE, NIGHT_LAYERS, LIGHT_POOL, READ, heldLight, poolAt, poolHour, houseWindowLights, lampLights, windowLights, type Lamp, SHAFT, bankAt, cloudAt, dappleAt, frameAlpha, frameAt, nightAt, shadeAt, shaftAt, tableOf } from '../light';
 import { LightLayer, litWindow, type Light } from '../light-layer';
-import { frameShown, removed, turnSetting } from '../hold-levers';
+import { frameShown, holdOf, removed, turnSetting } from '../hold-levers';
 import { Flame, Sway, installMotion } from '../motion';
 import { deviceAt, FOLLOW_PER_FRAME_60, followLerp } from '../free-place';
 import { poolLightsUnder } from '../hold-rows';
@@ -94,7 +97,8 @@ import { AIR_DENSITY, BANK_AT, BANK_DRIFT, BANK_PERIOD, BANK_TILE, BANK_WEIGHT, 
 import { DIRS, type Dir } from '../input';
 import { ECHOES, WHISPERS, pickOf } from '../lore';
 import { EffectLayer } from '../effect-layer';
-import { EFFECTS, groundBits, landingDust, momentsOf, spawnsOf, type BurstTexture, type MomentAt, type MomentId, type MomentSpawn } from '../effects';
+import { CAMPFIRE_SPLIT, EFFECTS, groundBits, landingDust, momentsOf, spawnsOf, type BurstTexture, type MomentAt, type MomentId, type MomentSpawn } from '../effects';
+import { FIRE_ANSWER_LOOK, fireAnswer, newFireAnswer, type FireAnswer } from '../fire-answer';
 import { FightWordLayer, type FightWordPoint } from '../fight-word-layer';
 import { FoeBarLayer, type FoeBarPoint } from '../foe-bar-layer';
 import { FIRE_RISE, FIRE_SHARE, TOO_DARK, type FireStage, feedTooLate, fireName, fireSpot, fireStage, holdsKindling, readable, woodToFeed } from '../fires';
@@ -107,7 +111,7 @@ import { deepTile } from '../waterbody';
 import { mirroredAt, plantLook, TUFTS } from '../plantlook';
 import { figureDepth, propDepth } from '../prop-depth';
 import { canopyGroups, gustAt, hash, remapTone, swayOn, toneField, type Tone } from '../richground';
-import { DEFAULT_WIND, type Wind } from '../wind';
+import { DEFAULT_WIND, leanSignalAt, type Wind } from '../wind';
 import { MASKED, MaskSway } from '../swaymask';
 import { gpuName } from '../device';
 import {LONGEST_FRAME_MS} from '../session';
@@ -120,7 +124,8 @@ import { DRAWN_EYE, DRAWN_EYE_AT, headLowAt, GLOW_SUB, type Run, WOLF_EYES, bang
 import { edgeAlpha, joltOf, shakeIntensity } from '../jolt';
 import { CHIMNEY_SMOKE, DRIFT_TEXTURE, Drifters, driftOn } from '../drift';
 import { FireFlicker, FlameClock, emberEvery, seedOf, seeded, sparkGap } from '../flicker';
-import { campAir, fireAir, glintAir, type AirSource } from '../air-core';
+import { campAir, campSmokeCap, fireAir, glintAir, type AirSource } from '../air-core';
+import { AIR_SOURCE_PAD } from '../painted-air';
 import type { AirNow } from '../painted-air';
 import { natureAt, soundscape } from '../soundscape';
 import { Bites, HOWL_LINE, Telegraph, nextBiteAt, type Threat } from '../telegraph';
@@ -234,6 +239,8 @@ interface Auto {
   pending: boolean;
   /** blows landed so far */
   hits: number;
+  /** the float has dipped for this cast */
+  bitten?: boolean;
   /** the way the player faces the thing; a different direction held is a step away */
   facing: Dir;
   /** the thing is on the player's own tile, so any direction held is a step away */
@@ -297,18 +304,41 @@ interface Fire {
   rng: () => number;
   /** the pack's camp-fire loop (effects.ts), shown in place of the kit's burning look while the wood is full or steady, and whether it is up now */
   pv?: Phaser.GameObjects.Sprite;
+  /** the same loop's logs, from the split row down: drawn at the frame's own size and level, never answered (the flame above them is `pv`) */
+  logs?: Phaser.GameObjects.Sprite;
+  /** the flame part's upper bands, top first (`pv` is the lowest, on the logs), each moved sideways by `bendShifts` so a lean bends from the logs (flame-bend.ts) */
+  bands?: Phaser.GameObjects.Sprite[];
+  bendShifts?: number[];
+  /** the loop's unanswered box in world px, reused each frame for the night copy's cover list */
+  flameBox?: Phaser.Geom.Rectangle;
   pvOn?: boolean;
+  air: ReturnType<typeof fireAir>;
+  answer: FireAnswer;
+  answerAt: number;
+  fedAt: number;
 }
 
 /** The burning look of a fire prop, from the base kit, and the cold look of the fire the player kindles. */
 /** The pack's camp fire is 40 art px wide and the kit's ring 51 (`FIRE_SHARE` of 64): the fit that makes the two stand as wide (effects.ts). */
 const CAMPFIRE_FIT = (64 * FIRE_SHARE) / 40;
+/** The campfire loop's size at a stage, before the fire's answer (the flame is a little smaller when it settles). */
+const campfireFit = (stage: FireStage): number => (stage === 'full' ? 1 : 0.9) * CAMPFIRE_FIT;
+/** The loop's frame split into its flame and its logs (effects.ts CAMPFIRE_SPLIT), the rows of the frame the pivot (the foot) lies on. */
+const CAMPFIRE_CUT: FlameSplit = { ...CAMPFIRE_SPLIT, foot: EFFECTS.campfire.pivot[1] };
 const FIRE_LIT_SPRITE = 'core/base-kit:props/campfire_lit';
 const FIRE_UNLIT_SPRITE = 'core/base-kit:props/campfire_unlit';
 /** A flame's frame time: the kit's three frames while the fire is full. */
 const FLAME_MS = 120;
+const FIRE_SPRITE_PAD = 2 * T;
 /** The wind on a fire's flame and column at a moment: -1 to 1. */
 const fireWind = (time: number): number => Math.sin(time / 1700) * 0.6 + Math.sin(time / 4700 + 1.3) * 0.4;
+const tongueBreath = (time: number, phase: number): number => 1 + 0.05 * Math.sin(time / 170 + phase * 1.3);
+
+/** Keep the classic particle fade, with room to brighten the fading pixels of each particle. */
+function fireParticleAlpha(peak: number, gain: () => number) {
+  const alpha = (t: number) => Math.min(1, peak * (1 - t) * gain());
+  return { onEmit: () => alpha(0), onUpdate: (_particle: unknown, _key: string, t: number) => alpha(t) };
+}
 /** How strongly a fire's warm pool sits over the night's shade, by stage: the safe ring is lit, not merely haloed. */
 const NIGHT_LIGHT: Record<FireStage, number> = { full: 0.9, steady: 0.75, low: 0.52, embers: 0.28, out: 0 };
 /** The ember tint at the burn's end: the flame cools before it goes. */
@@ -546,6 +576,9 @@ export class WorldScene extends Phaser.Scene {
   /** the camp fire's light in the light layer, on a painted land: the night pool lights its ground (fireLights), the layer casts the shadows of what stands in it (nightSun) */
   private campLights = new Map<string, Light>();
   private embers = new Map<string, Emitter>();
+  private readonly campFireAir = new Map<string, { sources: ReturnType<typeof campAir>; answer: FireAnswer; answerAt: number }>();
+  private fireAnswers = false;
+  private fireAnswersPaused = false;
   private fogs: Phaser.GameObjects.Image[] = [];
   /** the cloud shade over the ground by day, one patch repeated, and the fog banks that lie in the valley (sky.ts) */
   private clouds: Phaser.GameObjects.Image[] = [];
@@ -671,6 +704,7 @@ export class WorldScene extends Phaser.Scene {
   private packs: PackLayer | undefined;
   private busyFrom = 0;
   private busyMs = 0;
+  private busyBlows: number | undefined;
   /** the line, float and fish shapes of fishing, drawn in code */
   private fishing?: FishingView;
   /** the fishing spots, found once */
@@ -857,6 +891,7 @@ export class WorldScene extends Phaser.Scene {
   private *build(): Generator<void> {
     performance.mark('boot:world');
     this.b = app.bundle;
+    this.fireAnswers = !holdOf(window.location.search).has('nofireanswer');
     if (countersWanted(window.location.search)) this.counters = this.makeCounters();
     this.lightTable = tableOf(this.b.params.light?.keys ?? []);
     this.walkable = makeWalkable(this.b);
@@ -1013,9 +1048,13 @@ export class WorldScene extends Phaser.Scene {
     this.time.addEvent({ delay: 480, loop: true, callback: () => this.flipWater() });
     sound.installUnlock();
     sound.music('valley', 1500);
+    const pauseFireAnswers = () => { this.fireAnswersPaused = true; };
+    this.game.events.on(Phaser.Core.Events.HIDDEN, pauseFireAnswers);
     // the crackle holds its nodes only while heard: none outlives the world
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => {
+      this.game.events.off(Phaser.Core.Events.HIDDEN, pauseFireAnswers);
       sound.crackle(0);
+      sound.hiss(0);
       sound.weather(0, 0, false);
       this.fightWords.clear();
       this.foeBars.clear();
@@ -1671,6 +1710,7 @@ export class WorldScene extends Phaser.Scene {
   /** The kit's burning look, the drawn low flame, the glow and the burn stage over a sprite already on its tile. A fire's light covers its safe ring. */
   private fireAtTile(spr: Phaser.GameObjects.Sprite, unlit: string, depth: number, id: string): Fire {
     const seed = seedOf(id);
+    const answer = newFireAnswer();
     let cycle: Cycle | undefined;
     if (RICH.motion) {
       cycle = this.flameCycle(spr, seed, false);
@@ -1707,7 +1747,7 @@ export class WorldScene extends Phaser.Scene {
           speedY: { min: -16, max: -6 },
           speedX: { min: -4, max: 4 },
           lifespan: { min: 450, max: 900 },
-          alpha: { start: 1, end: 0 },
+          alpha: this.fireAnswers ? fireParticleAlpha(1, () => answer.embers) : { start: 1, end: 0 },
           frequency: 700,
           maxAliveParticles: ambientOf(RICH).fireSparks,
           blendMode: 'ADD',
@@ -1721,7 +1761,7 @@ export class WorldScene extends Phaser.Scene {
           speedX: { min: -5, max: 5 },
           accelerationX: { min: -6, max: 6 },
           lifespan: { min: 1100, max: 2100 },
-          alpha: { start: 0.95, end: 0 },
+          alpha: this.fireAnswers ? fireParticleAlpha(0.95, () => answer.embers) : { start: 0.95, end: 0 },
           scale: { start: 1, end: 0.5 },
           tint: [0xffc060, 0xff9040, 0xffe080],
           frequency: emberEvery(this.flicker, 1),
@@ -1748,12 +1788,17 @@ export class WorldScene extends Phaser.Scene {
         speedX: { min: -3, max: 3 },
         lifespan: { min: 2200, max: 3800 },
         scale: { start: 1, end: 2.5 },
-        alpha: { values: [0.7, 0.35, 0] },
+        alpha: this.fireAnswers ? fireParticleAlpha(0.7, () => answer.smokeAmount) : { values: [0.7, 0.35, 0] },
         frequency: 900,
         maxAliveParticles: ambientOf(RICH).fireSmoke,
+        ...(this.fireAnswers && {
+          speedY: { onEmit: () => (-9 + Math.random() * 5) * (1 + answer.steam * FIRE_ANSWER_LOOK.steamRise) },
+          speedX: { onEmit: () => -3 + Math.random() * 6 + answer.smokeLean },
+        }),
       });
     }
     spr.setDepth(depth);
+    const amb = ambientOf(RICH);
     return {
       spr,
       cycle,
@@ -1778,6 +1823,10 @@ export class WorldScene extends Phaser.Scene {
       emberEvery: 0,
       breath: this.flicker ? new FireFlicker(seed, this.flicker) : undefined,
       rng: seeded(seed ^ 0x5bd1e995),
+      air: fireAir({ id, x: spr.x, y: spr.y, smokes: false, sparks: false, emberEvery: 0, lean: 0, popSeq: 0, popN: 0 }, { fireSmoke: amb.fireSmoke, fireEmbers: this.flicker ? amb.fireEmbers : amb.fireSparks }),
+      answer,
+      answerAt: -Infinity,
+      fedAt: -Infinity,
     };
   }
 
@@ -1802,20 +1851,60 @@ export class WorldScene extends Phaser.Scene {
     if (on) {
       f.pv ??= this.effects.make('campfire', f.spr.x, f.spr.y, f.baseDepth);
       if (!f.pv) return;
-      const fit = (stage === 'full' ? 1 : 0.9) * CAMPFIRE_FIT;
+      f.logs ??= this.effects.make('campfire', f.spr.x, f.spr.y, f.baseDepth);
+      const fit = campfireFit(stage);
+      const base = this.effects.scale * fit;
+      const [fw, fh] = EFFECTS.campfire.frame;
+      const depth = night && !(app.painted && this.pool) ? this.fireNightDepth() + 0.8 : f.baseDepth;
+      // the flame is turned and scaled about the line the logs begin on, so the wood does not swell or tilt with it (the answer is a transform of this sprite alone)
+      // (the lowest band, on the logs, is this sprite; the bands above it are `f.bands`, level pieces of the same frame that a lean moves sideways)
+      const nb = CAMPFIRE_CUT.bands - 1;
+      const bands = (f.bands ??= []);
+      while (bands.length < nb) {
+        const band = this.effects.make('campfire', f.spr.x, f.spr.y, f.baseDepth);
+        if (!band) break;
+        bands.push(band);
+      }
+      const [lowFrom, lowTo] = bandRows(CAMPFIRE_CUT, nb);
+      f.pv.setOrigin(EFFECTS.campfire.pivot[0] / fw, CAMPFIRE_CUT.row / fh).setCrop(0, lowFrom, fw, lowTo - lowFrom);
+      bands.forEach((band, i) => {
+        const [from, to] = bandRows(CAMPFIRE_CUT, i);
+        band.setOrigin(EFFECTS.campfire.pivot[0] / fw, CAMPFIRE_CUT.row / fh).setCrop(0, from, fw, to - from);
+      });
       // on a painted land it stands at its own row at every hour, like the painting's pieces: lifted over the night it lay over the house in front of the hearth
-      f.pv.setPosition(f.spr.x, f.spr.y - 1).setScale(this.effects.scale * fit).setDepth(night && !(app.painted && this.pool) ? this.fireNightDepth() + 0.8 : f.baseDepth).setVisible(true);
-      if (!RICH.motion) f.pv.setFrame(0);
+      f.pv.setPosition(f.spr.x, f.spr.y - 1 - (CAMPFIRE_CUT.foot - CAMPFIRE_CUT.row) * base).setScale(base).setDepth(depth).setVisible(true);
+      f.logs?.setCrop(0, CAMPFIRE_CUT.row, fw, fh - CAMPFIRE_CUT.row).setPosition(f.spr.x, f.spr.y - 1).setScale(base).setDepth(depth + 0.01).setVisible(true);
+      if (!RICH.motion) {
+        f.pv.setFrame(0);
+        f.logs?.setFrame(0);
+        for (const band of bands) band.setFrame(0);
+      }
       // darkened with a painted night like the land: what the copy over the pool leaves out (flamesOverPool) then takes the ground's light, never the drawn colour lifted again
-      f.pv.setLighting(night && !!app.painted?.baseMode && !!this.pool);
+      const dark = night && !!app.painted?.baseMode && !!this.pool;
+      f.pv.setLighting(dark);
+      f.logs?.setLighting(dark);
+      for (const band of bands) band.setLighting(dark);
+      this.placeBands(f);
       f.spr.setVisible(false);
       f.pvOn = true;
     } else if (f.pvOn) {
       f.pv?.setVisible(false);
+      f.logs?.setVisible(false);
+      for (const band of f.bands ?? []) band.setVisible(false);
       // (the fire the player kindled and then lost has no look to give back)
       if (!gone) f.spr.setVisible(true);
       f.pvOn = false;
     }
+  }
+
+  /** The bands above the flame's lowest one stand where it stands, each moved sideways by its own bend shift (zero when the fire is not answering). */
+  private placeBands(f: Fire): void {
+    const pv = f.pv;
+    if (!pv || !f.bands) return;
+    f.bands.forEach((band, i) => {
+      band.setVisible(pv.visible);
+      if (pv.visible) band.setPosition(pv.x + (f.bendShifts?.[i] ?? 0), pv.y).setScale(pv.scaleX, pv.scaleY).setRotation(0).setDepth(pv.depth);
+    });
   }
 
   /**
@@ -1840,6 +1929,10 @@ export class WorldScene extends Phaser.Scene {
     // a re-kindled fire moves every part with its tile: the depth it falls back to by day and the smoke's column too
     f.baseDepth = at.depth;
     f.spr.setVisible(true).setPosition(at.x, at.bottom).setDepth(at.depth);
+    for (const source of f.air) {
+      source.y += at.bottom - source.ground;
+      source.ground = at.bottom;
+    }
     f.flame.setPosition(at.x, at.flameY).setDepth(at.flameDepth);
     f.nightLight.setPosition(at.x, at.lightY);
     f.glow?.img.setPosition(at.x, at.lightY);
@@ -1933,12 +2026,17 @@ export class WorldScene extends Phaser.Scene {
       const sx = FIRE_SHARE * (nightFull ? (stage === 'full' ? 1.2 : 1.1) : 1);
       const sy = FIRE_SHARE * (nightFull ? (stage === 'full' ? 0.85 : 0.72) : l.scale);
       f.flame.setVisible(drawn);
+      const paintedTongue = this.fireAnswers && RICH.motion && stage === 'low';
+      if (paintedTongue) keptInPainted.add(f.flame);
+      else keptInPainted.delete(f.flame);
+      // the lean is the answer's to give, at the painted tongue's stage only
+      if (!paintedTongue && app.painted && f.flame.rotation !== 0) f.flame.setRotation(0);
       f.flame.setAlpha(l.alpha).setScale(sx, sy);
       f.baseX = sx;
       f.baseY = sy;
       f.spr.setDepth(!this.fireCasts(f.spr, night) && night ? over + 0.8 : f.baseDepth);
       this.campfireFlame(f, pvOn, stage, night, id === OWN_FIRE && s.state.player.own === null);
-      f.flame.setDepth(night ? over + 1 : f.baseDepth + 0.01);
+      f.flame.setDepth(night && !(paintedTongue && app.painted) ? over + 1 : f.baseDepth + 0.01);
       f.sparks?.setDepth(night ? over + 0.9 : f.baseDepth + 0.02);
       // with the light layer on, the fire's pool lights its ring; the old soft disc would light it twice
       f.nightLight.setAlpha(f.light ? 0 : NIGHT_LIGHT[stage] * this.night);
@@ -1966,6 +2064,14 @@ export class WorldScene extends Phaser.Scene {
       if (f.smoke) {
         f.smoke.emitting = stage === 'full' || stage === 'steady' || stage === 'low';
         f.smoke.setDepth(night ? over + 0.7 : f.baseDepth + 0.005);
+      }
+      if (stage === 'out' && f.stage !== 'out') {
+        fireAnswer(f.answer, 'out', 0, 0, 0, 0);
+        f.answerAt = f.fedAt = -Infinity;
+      } else if (f.fedAt !== -Infinity) {
+        const burn = fireOf(s.state, id);
+        // A kindle can replace a fed fire before the busy action delivers its event.
+        if (burn && burn.until - burn.lit === logMsOf(this.b, s.state, id)) f.answerAt = f.fedAt = -Infinity;
       }
       f.stage = stage;
     }
@@ -2302,6 +2408,7 @@ export class WorldScene extends Phaser.Scene {
           })
           .setDepth(DEPTH.glow);
         this.embers.set(id, embers);
+        this.campFireAir.set(id, { sources: campAir(id, cx, bottom, ambientOf(RICH)), answer: newFireAnswer(), answerAt: -Infinity });
       }
       if (RICH.light) {
         const glow = this.glow(cx, bottom - 8 * FIRE_SHARE, false);
@@ -2841,6 +2948,12 @@ export class WorldScene extends Phaser.Scene {
 
   // ------------------------------------------------------------ session
 
+  private resetFireAnswerClocks(): void {
+    for (const f of this.fires.values()) f.answerAt = f.fedAt = -Infinity;
+    for (const camp of this.campFireAir.values()) camp.answerAt = -Infinity;
+    this.fireAnswersPaused = false;
+  }
+
   /** Show this session's world. Called for a new game and for a loaded one. */
   bind(session: GameSession): void {
     for (const off of this.unbind) off();
@@ -2849,6 +2962,7 @@ export class WorldScene extends Phaser.Scene {
       this.outside();
     }
     this.session = session;
+    this.resetFireAnswerClocks();
     if (!session.started) sound.weather(0, 0, false);
     this.loadClips(session.state.player.race);
     this.auto = null;
@@ -2890,12 +3004,9 @@ export class WorldScene extends Phaser.Scene {
     this.bites = new Bites(this.b);
     this.fightOn?.dispose();
     this.fightOn = this.b.params.combat.enabled === 1 ? new FightOn(this.b) : undefined;
+    this.busyBlows = undefined;
     this.unbind = [
-      session.on('busy', ({ verb, ms }) => {
-        this.busyFrom = session.tick;
-        // a stone lifted, set down or thrown is its own motion, not work: no bar and no working frames over it
-        this.busyMs = verb === 'lift' || verb === 'setdown' || verb === 'throw' ? 0 : ms;
-      }),
+      session.on('busy', ({ verb, ms }) => this.startBusy(verb, ms, session.tick)),
       session.on('events', (events) => {
         this.biteDrawn(events);
         this.hitBeat(events);
@@ -3514,16 +3625,39 @@ export class WorldScene extends Phaser.Scene {
   airSources(): AirSource[] {
     if (!RICH.motion) return [];
     const amb = ambientOf(RICH);
-    const caps = { fireSmoke: amb.fireSmoke, fireEmbers: this.flicker ? amb.fireEmbers : amb.fireSparks };
-    const lean = fireWind(this.time.now);
+    const emberCap = this.flicker ? amb.fireEmbers : amb.fireSparks;
+    const campSmoke = campSmokeCap(amb.fireSmoke);
+    const lean = this.fireAnswers ? 0 : fireWind(this.time.now);
     const out: AirSource[] = [];
-    for (const [id, f] of this.fires) {
-      const smokes = f.stage === 'full' || f.stage === 'steady' || f.stage === 'low';
-      out.push(...fireAir({ id, x: f.spr.x, y: f.spr.y, smokes, sparks: f.stage !== 'out' && f.stage !== 'embers', emberEvery: f.emberEvery, lean, popSeq: f.popSeq, popN: f.popN }, caps));
+    for (const f of this.fires.values()) {
+      const { x, y } = f.spr;
+      if (this.fireAnswers && !this.fireInView(x, y, AIR_SOURCE_PAD + T)) continue;
+      const [smoke, ember, pop] = f.air;
+      smoke.rate.cap = amb.fireSmoke;
+      ember.rate.cap = emberCap;
+      smoke.emitting = ember.emitting = f.stage !== 'out' && f.stage !== 'embers';
+      if (this.fireAnswers) {
+        smoke.drift = f.answer.smokeLean;
+        smoke.gain = f.answer.smokeAmount;
+        smoke.steam = f.answer.steam;
+        ember.gain = f.answer.embers;
+      }
+      smoke.x = x + lean * 1.5;
+      ember.x = x + (this.fireAnswers ? f.answer.flameLean / FIRE_ANSWER_LOOK.flameLean : lean) * 1.2;
+      pop.x = x;
+      ember.rate.every = f.emberEvery;
+      pop.burst.seq = f.popSeq;
+      pop.burst.n = f.popN;
+      out.push(smoke, ember, pop);
     }
     for (const id of this.campLit) {
-      const art = this.embers.has(id) ? this.campArt.get(id) : undefined;
-      if (art) out.push(...campAir(id, art.x, art.y, amb));
+      const fire = this.campFireAir.get(id);
+      if (!fire) continue;
+      const [smoke, ember] = fire.sources;
+      if (this.fireAnswers && !this.fireInView(smoke.x, smoke.ground, AIR_SOURCE_PAD + T)) continue;
+      smoke.rate.cap = campSmoke;
+      ember.rate.cap = amb.campEmbers;
+      out.push(smoke, ember);
     }
     for (const g of this.glintSpots) out.push(glintAir(g.x, g.top, g.ground, amb.glints));
     return out;
@@ -3593,7 +3727,9 @@ export class WorldScene extends Phaser.Scene {
     this.placeLabels();
     const s = this.session;
     if (!s || !s.started) {
+      app.painted?.stepAirAndRain?.(time);
       sound.crackle(0);
+      sound.hiss(0);
       this.attract(delta);
       return;
     }
@@ -3644,6 +3780,8 @@ export class WorldScene extends Phaser.Scene {
     this.stones?.frame(this.time.now);
     this.packs?.frame(this.time.now);
     this.chargeFrame(s);
+    if (this.fireAnswers && RICH.motion) this.answerFires(s.tick, time);
+    app.painted?.stepAirAndRain?.(time);
     if (app.painted) this.drawPaintedRest(s, time);
     if (app.painted?.hold.has('shadow')) this.cast?.hide();
     else this.cast?.update(minuteOfDay(this.b, s.tick), this.cameras.main.worldView);
@@ -3685,6 +3823,78 @@ export class WorldScene extends Phaser.Scene {
     return app.painted?.windNow;
   }
 
+  private fireInView(x: number, y: number, pad: number): boolean {
+    const view = this.cameras.main.worldView;
+    return x >= view.x - pad && x <= view.right + pad && y >= view.y - pad && y <= view.bottom + pad;
+  }
+
+  private windAtFire(x: number, y: number, seconds: number): number {
+    const painted = app.painted;
+    if (painted?.hold.has('wind')) return 0;
+    const wind = this.windNow() ?? DEFAULT_WIND;
+    return leanSignalAt(x * (ART_PX / T) - (painted?.x0 ?? 0) * ART_PX, y * (ART_PX / T) - (painted?.y0 ?? 0) * ART_PX, seconds, wind) * wind.x;
+  }
+
+  private answerFires(tick: number, time: number): void {
+    if (this.room || this.session?.paused || app.ui?.blocking || globalThis.document?.hidden) {
+      this.fireAnswersPaused = true;
+      // no rain falls indoors and the answer is not stepped here: the hiss must not play on at its last level (hearPlace reads it)
+      for (const f of this.fires.values()) f.answer.hiss = 0;
+      return;
+    }
+    if (this.fireAnswersPaused) this.resetFireAnswerClocks();
+    const rain = this.rainAir();
+    const seconds = time / 1000;
+    const painted = app.painted;
+    for (const f of this.fires.values()) {
+      const { x, y } = f.spr;
+      const near = this.fireInView(x, y, AIR_SOURCE_PAD + FIRE_SPRITE_PAD);
+      if (!painted && f.smoke && f.smoke.active !== near) {
+        f.smoke.setActive(near);
+        if (!near) f.smoke.killAll();
+      }
+      if (!near || f.stage === 'out') continue;
+      const a = f.answer;
+      fireAnswer(a, f.stage, this.windAtFire(x, y, seconds), rain, tick - f.fedAt, tick - f.answerAt);
+      f.answerAt = tick;
+      // the weather's share of the stage's height, then the fed log's flare on it
+      const flared = 1 + FIRE_ANSWER_LOOK.feedHeight * a.flare;
+      const height = (a.flameHeight / FIRE_ANSWER_LOOK.height[f.stage]) * flared;
+      if (f.pv?.visible) {
+        // The answer is a transform of the drawn loop and of its night copy: a scale about the line the logs begin on and a bend rooted there (flame-bend.ts). FlameOver keeps its cut
+        // keyed to the unanswered frame (flamesOverIn gives it the answer to undo for the key), so nothing is cut or uploaded again when the flame grows, leans or breathes.
+        const base = this.effects.scale * campfireFit(f.stage);
+        const breath = 1 + FIRE_ANSWER_LOOK.breath * Math.sin((seconds * FIRE_ANSWER_LOOK.breathHz + f.phase) * Math.PI * 2);
+        f.pv.setScale(base * a.flameWidth * (1 + FIRE_ANSWER_LOOK.feedWidth * a.flare), base * height * breath).setRotation(0);
+        bendShifts((f.bendShifts ??= []), CAMPFIRE_CUT.bands, a.flameLean, CAMPFIRE_CUT.row * f.pv.scaleY, f.pv.scaleX, FIRE_ANSWER_LOOK.bendPower);
+        this.placeBands(f);
+      }
+      if (f.flame.visible && (!painted || f.stage === 'low') && this.fireInView(x, y, FIRE_SPRITE_PAD)) {
+        f.flame.setScale(f.flame.scaleX, f.baseY * tongueBreath(time, f.phase) * height).setRotation(a.flameLean);
+      }
+      if (!painted) {
+        // Only these soft images can change strength without dirtying the light layer or the painted pool.
+        if (!f.light) f.nightLight.setAlpha(NIGHT_LIGHT[f.stage] * this.night * a.lightStrength);
+        // animate() writes the glow's alpha afresh each frame before this multiply, so it never compounds
+        if (f.glow) f.glow.img.setAlpha(f.glow.img.alpha * a.lightStrength);
+      }
+    }
+    for (const id of this.campLit) {
+      const camp = this.campFireAir.get(id);
+      if (!camp) continue;
+      const [smoke, ember] = camp.sources;
+      if (!this.fireInView(smoke.x, smoke.ground, AIR_SOURCE_PAD + T)) continue;
+      const a = camp.answer;
+      fireAnswer(a, 'full', this.windAtFire(smoke.x, smoke.ground, seconds), rain, Infinity, tick - camp.answerAt);
+      camp.answerAt = tick;
+      smoke.drift = a.smokeLean;
+      smoke.gain = a.smokeAmount;
+      smoke.steam = a.steam;
+      ember.gain = a.embers;
+      if (!painted) this.embers.get(id)?.setAlpha(a.embers);
+    }
+  }
+
   /** the tiles of this land's doors into a room (door-leaf.ts roomDoors reads them to find the door drawn there) */
   roomDoorTiles(): [number, number][] {
     return [...this.doors.keys()].map((k) => k.split(',').map(Number) as [number, number]);
@@ -3706,7 +3916,11 @@ export class WorldScene extends Phaser.Scene {
     this.stepGrade();
     this.effects.update(time);
     this.liveWalker(time);
-    for (const f of this.fires.values()) if (f.pv && f.pvOn && RICH.motion) this.effects.loop(f.pv, 'campfire', time, f.phase * 1000);
+    for (const f of this.fires.values()) if (f.pv && f.pvOn && RICH.motion && (!this.fireAnswers || this.fireInView(f.spr.x, f.spr.y, T * 2))) {
+      this.effects.loop(f.pv, 'campfire', time, f.phase * 1000);
+      if (f.logs) this.effects.loop(f.logs, 'campfire', time, f.phase * 1000);
+      for (const band of f.bands ?? []) this.effects.loop(band, 'campfire', time, f.phase * 1000);
+    }
     for (const d of this.drifting) d.update(time);
     if (RICH.motion && !app.painted?.hold.has('wind')) this.maskSway.update(time, this.cameras.main.worldView, this.windNow());
     if (!this.signBoards.empty) {
@@ -3756,9 +3970,9 @@ export class WorldScene extends Phaser.Scene {
       this.gust.scroll = [cam.worldView.x * cam.zoom, cam.worldView.y * cam.zoom];
     }
     if (RICH.motion) {
-      const wind = fireWind(time);
+      const wind = this.fireAnswers ? 0 : fireWind(time);
       for (const f of this.fires.values()) {
-        if (!f.flame.visible) continue;
+        if (!f.flame.visible || this.fireAnswers && !this.fireInView(f.spr.x, f.spr.y, FIRE_SPRITE_PAD)) continue;
         if (!f.lick && this.gust) this.lickFlame(f);
         if (f.lick) {
           f.lick.time = time / 1000;
@@ -3766,7 +3980,7 @@ export class WorldScene extends Phaser.Scene {
         }
         f.flame.setScale(
           f.baseX * (1 + 0.07 * Math.sin(time / 130 + f.phase)),
-          f.baseY * (1 + 0.05 * Math.sin(time / 170 + f.phase * 1.3)),
+          this.fireAnswers ? f.flame.scaleY : f.baseY * tongueBreath(time, f.phase),
         );
         f.flame.x = f.spr.x + 0.6 * Math.sin(time / 210 + f.phase) + wind * 1.6;
         // new smoke and embers leave the fire a little downwind, so the flame's lean and the drift agree
@@ -4326,6 +4540,9 @@ export class WorldScene extends Phaser.Scene {
     for (const id of ['fire', 'stream', 'dread'] as const) sound.bed(id, scape[id].level, scape[id].pan);
     this.crackle = scape.crackle;
     sound.crackle(scape.crackle.level * this.crackleGain(), scape.crackle.pan);
+    // the rain's hiss on the fire that crackles: the answer's own gain (0.25 x steam in a heavy rain), as near as the crackle is
+    const heard = scape.crackle.id === undefined ? undefined : this.fires.get(scape.crackle.id);
+    sound.hiss(heard && heard.stage !== 'out' ? scape.crackle.level * heard.answer.hiss : 0, scape.crackle.pan);
     this.hearThreats(s);
   }
 
@@ -4881,23 +5098,42 @@ export class WorldScene extends Phaser.Scene {
     this.effects.burst(texture, x, y, n);
   }
 
+  private startBusy(verb: string, ms: number, tick: number): void {
+    this.busyFrom = tick;
+    // Lifting, setting down and throwing have their own motions.
+    this.busyMs = verb === 'lift' || verb === 'setdown' || verb === 'throw' ? 0 : ms;
+    this.busyBlows = verb === 'build' || verb === 'restore' ? 0 : undefined;
+  }
+
   private drawBusy(s: GameSession): void {
     this.bar.clear();
     if (this.auto) return;
     if (!s.busy) {
       if (this.busyMs > 0) {
         this.busyMs = 0;
+        this.busyBlows = undefined;
         this.faceFrame();
       }
       return;
     }
     if (this.busyMs <= 0) return;
-    const k = Math.min(1, (s.tick - this.busyFrom) / this.busyMs);
+    const elapsed = s.tick - this.busyFrom;
+    const k = Math.min(1, elapsed / this.busyMs);
     const x = this.player.x - 9;
     const y = this.player.y - 31;
     this.bar.fillStyle(0x1b1a2e, 1).fillRect(x, y, 18, 4);
     this.bar.fillStyle(0xf8de62, 1).fillRect(x + 1, y + 1, Math.round(16 * k), 2);
-    this.faceFrame(Math.floor(s.tick / 160) % 2 === 0 ? 0 : 2);
+    if (this.busyBlows === undefined) {
+      this.faceFrame(Math.floor(s.tick / 160) % 2 === 0 ? 0 : 2);
+    } else {
+      const beat = beatAt(elapsed, this.busyMs);
+      const blows = blowsDue(beat);
+      this.faceFrame(beat.down ? 2 : 0);
+      if (blows > this.busyBlows) {
+        this.busyBlows = blows;
+        sound.sfx('hammer', { gain: BLOW_GAIN.hammer });
+      }
+    }
   }
 
   // ------------------------------------------------------------ danger
@@ -5556,7 +5792,7 @@ export class WorldScene extends Phaser.Scene {
     c.touched++;
     r.epoch = this.gatherNo;
     r.ok = false;
-    if (!o.visible || !o.active || o.alpha < 0.5 || o.blendMode !== Phaser.BlendModes.NORMAL || o.rotation !== 0 || o.texture.key.startsWith(AIR_PREFIX) || o.texture.key === EFFECTS.campfire.texture || (this.signBoards.restAt.size > 0 && this.signBoards.restAt.has(o))) return;
+    if (!o.visible || !o.active || o.alpha < 0.5 || o.blendMode !== Phaser.BlendModes.NORMAL || o.rotation !== 0 || o.texture.key.startsWith(AIR_PREFIX) || o.texture.key === EFFECTS.campfire.texture || o.texture.key === 'fx-flame' || (this.signBoards.restAt.size > 0 && this.signBoards.restAt.has(o))) return;
     r.d = o.depth;
     r.laidOn = o.data?.get('laidOn');
     r.spr = app.painted?.stand?.spriteOf(o);
@@ -5622,9 +5858,8 @@ export class WorldScene extends Phaser.Scene {
       if ((d <= lo && o.data?.get('laidOn') !== p) || d >= hi || !o.visible || !o.active || app.painted?.stand?.spriteOf(o) === p) continue;
       // a speck in the air is no cover to take her light from her
       if (o.alpha < 0.5 || o.blendMode !== Phaser.BlendModes.NORMAL || o.rotation !== 0 || o.texture.key.startsWith(AIR_PREFIX) || (hasBoards && this.signBoards.restAt.has(o))) continue;
-      // a fire's flame is no cover either: by a painted night it stands over the pool (flamesOverPool). As a cover, its changing frames lit the lamp behind it again and
-      // again, past the steady pieces' budget of a frame, and the lamp blinked
-      if (o.texture.key === EFFECTS.campfire.texture) continue;
+      // A fire's changing frame or bounds would make the pool light the lamp behind it again.
+      if (o.texture.key === EFFECTS.campfire.texture || o.texture.key === 'fx-flame') continue;
       // its bounds as getBounds gives them for a thing not turned and in no container, with nothing made
       const bw = Math.abs(o.displayWidth);
       const bh = Math.abs(o.displayHeight);
@@ -5720,12 +5955,18 @@ export class WorldScene extends Phaser.Scene {
   private flamesOverIn(): void {
     for (const f of this.fires.values()) {
       let over = this.flamesOver.get(f);
-      if (!app.painted?.baseMode || !this.pool || this.night <= 0.15 || !f.pv?.visible) {
+      if (!app.painted?.baseMode || !this.pool || this.night <= 0.15 || !f.pv?.visible || this.fireAnswers && !this.fireInView(f.spr.x, f.spr.y, T * 2)) {
         over?.hide();
         continue;
       }
       if (!over) this.flamesOver.set(f, (over = new FlameOver(this, `flame-over-${++this.flameCount}`, NIGHT_LAYERS.pool + 0.4)));
-      over.show(f.pv, this.coversOf(f.pv, f.pv.getBounds()), POOL_ART);
+      // the cut and its cover list belong to the unanswered frame: the answer (a scale and a lean about the foot) is undone for the key and drawn on the copy
+      const base = this.effects.scale * campfireFit(f.stage);
+      const w = f.pv.scaleX / base;
+      const h = f.pv.scaleY / base;
+      const box = (f.flameBox ??= new Phaser.Geom.Rectangle());
+      box.setTo(f.pv.x - f.pv.originX * f.pv.displayWidth / w, f.pv.y - f.pv.originY * f.pv.displayHeight / h, f.pv.displayWidth / w, f.pv.displayHeight / h);
+      over.show(f.pv, this.coversOf(f.pv, box), POOL_ART, w, h, CAMPFIRE_CUT, f.bendShifts);
     }
     // the marker of a camp fire not built yet (camp-markers.ts) wears the burning ring's picture, half clear: shaded by the night as a body its stones went dark and only the
     // flame's own pixels stayed bright, in a light's reach, so it read as a fire gone wrong. It is a sign: shown over the pool at its drawn colours, as before any pool was made
@@ -5960,6 +6201,7 @@ export class WorldScene extends Phaser.Scene {
     this.workFrame(false);
     // the kernel's `busy` ms is how long the unit lasts: a clip loops until then and is cut there, never the other way round
     this.playClip(VERB_OF_AUTO[w.kind], w.ms, false, tool);
+    w.bitten = false;
     this.fishing?.phase(w.node, 'cast', this.time.now);
   }
 
@@ -5983,9 +6225,13 @@ export class WorldScene extends Phaser.Scene {
     const dir = app.controls.direction();
     if (s.paused || app.ui.blocking || (dir !== null && (w.underfoot || dir !== w.facing))) return this.stopWork(s, w);
     if (w.kind === 'fish') {
-      // no blows on the water: the float rides, and the catch is drawn in at the end of the unit
-      if (w.ms - elapsed <= FISH_REEL_MS) this.fishing?.phase(w.node, 'reel', this.time.now);
-      else if (elapsed > FISH_CAST_MS) this.fishing?.phase(w.node, 'wait', this.time.now);
+      if (w.ms - elapsed <= FISH_REEL_MS) {
+        if (!w.bitten) {
+          w.bitten = true;
+          sound.sfx('tug');
+        }
+        this.fishing?.phase(w.node, 'reel', this.time.now);
+      } else if (elapsed > FISH_CAST_MS) this.fishing?.phase(w.node, 'wait', this.time.now);
       return;
     }
     const beat = beatAt(elapsed, w.ms);
@@ -6197,6 +6443,11 @@ export class WorldScene extends Phaser.Scene {
         if (e.id === OWN_FIRE && this.session) this.ensureOwnFire(this.session);
         const f = this.fires.get(e.id);
         const s = this.session;
+        if (this.fireAnswers && f && s) {
+          const burn = fireOf(s.state, e.id);
+          // Lighting starts with exactly one log. A feed extends wood that was still burning at acceptance.
+          if (burn?.until === e.until) f.fedAt = burn.lit < e.until - logMsOf(this.b, s.state, e.id) ? s.tick : -Infinity;
+        }
         // lit after its night was lost: no sparks of cheer
         if (f && !(s && feedTooLate(this.b, s.state, e.id, s.state.tick))) this.burst('fx-spark', f.spr.x, f.spr.y - 8, 10);
       }
@@ -6623,7 +6874,7 @@ export class WorldScene extends Phaser.Scene {
     this.prompt = '';
     app.ui.setPrompt('');
     this.rings.hide();
-    sound.sfx('step');
+    sound.sfx('latch');
     this.entering = true;
     const at = doorTileOf(this.b, npcId, (id) => npcTile(this.b, id));
     if (at) this.doorOpen = { door: [at[0], at[1]], step: [at[0], at[1] + 1] };
