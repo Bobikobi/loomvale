@@ -3934,7 +3934,7 @@ export class PaintedMount {
    * A picture decoded twice, off the main thread: flipped and plain. A bitmap's upload ignores the flip an image or a canvas gets (the frames' rows are counted by it), so the texture is
    * uploaded from the flipped one and keeps the plain one as its image, which is what the CPU reads (bitmapTex).
    */
-  private decodeBoth(b: Blob | HTMLImageElement): Promise<[ImageBitmap, ImageBitmap]> {
+  private decodeBoth(b: Blob | HTMLImageElement | HTMLCanvasElement): Promise<[ImageBitmap, ImageBitmap]> {
     return Promise.all([createImageBitmap(b, { imageOrientation: 'flipY' }), createImageBitmap(b)]);
   }
 
@@ -3946,7 +3946,7 @@ export class PaintedMount {
     const laid = platedSheet(this.cutsLoad, this.scene.objects, this.tiles.pieces, this.tiles.units.findIndex((u) => u.ux === unit.ux && u.uy === unit.uy), both[1], relief);
     if (!laid) return both;
     both.forEach((i) => i.close());
-    return Promise.all([createImageBitmap(laid, { imageOrientation: 'flipY' }), createImageBitmap(laid)]);
+    return this.decodeBoth(laid);
   }
 
   /** Whether a unit layer's flipped bitmap outlives its upload: only where the relief is uploaded a second time as its colour's own copy (`hold=nobands`, `hold=copyrelief`). */

@@ -12,7 +12,10 @@ const src = readFileSync(join(__dirname, '..', 'src', 'painted.ts'), 'utf8');
 
 describe('a bitmap that feeds a texture is decoded flipped', () => {
   test('the stream decodes a unit both ways, never to one plain bitmap', () => {
-    expect(src).toMatch(/decode: \(b\) => this\.decodeBoth\(b\),/);
+    expect(src).toMatch(/decode: \(b, layer, unit\) => this\.decodeUnit\(b, layer, unit\),/);
+    // a unit laid over with the land's own cuts goes through the same pair again
+    expect(src).toMatch(/private async decodeUnit\([^\n]*\n    const both = await this\.decodeBoth\(b\);/);
+    expect(src).toMatch(/return this\.decodeBoth\(laid\);/);
     expect(src).not.toMatch(/decode: \(b\) => createImageBitmap\(b\)/);
   });
 
