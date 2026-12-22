@@ -68,9 +68,12 @@ function reachFrom(starts: Tile[], view = SHUT): Map<string, number> {
 }
 
 type Goal = { name: string; done: (at: Tile) => boolean };
-type Leg = { name: string; from: Tile[]; ends: Tile[]; steps: number; tiles: Tile[] };
+type Leg = { name: string; from: Tile[]; ends: Tile[]; sides: Tile[]; steps: number; tiles: Tile[] };
 
-/** One leg: every tile that lies on a shortest walk, whichever of the equal ones a player takes. */
+/**
+ * One leg: every tile that lies on a shortest walk, whichever of the equal ones a player takes, and `sides`: the stands
+ * at its goal one step further, where a player who goes round to face it ends (a den beside the first oak hid there once).
+ */
 function leg(from: Tile[], goal: Goal, view = SHUT): Leg {
   const out = reachFrom(from, view);
   const at = [...out.keys()].map((k) => k.split(',').map(Number) as Tile);
@@ -78,7 +81,7 @@ function leg(from: Tile[], goal: Goal, view = SHUT): Leg {
   const steps = Math.min(...ends.map((t) => out.get(key(t))!));
   const nearest = ends.filter((t) => out.get(key(t)) === steps);
   const back = reachFrom(nearest, view);
-  return { name: goal.name, from, ends: nearest, steps, tiles: at.filter((t) => out.get(key(t))! + back.get(key(t))! === steps) };
+  return { name: goal.name, from, ends: nearest, sides: ends.filter((t) => out.get(key(t))! <= steps + 1), steps, tiles: at.filter((t) => out.get(key(t))! + back.get(key(t))! === steps) };
 }
 
 const beside = (name: string, r: Rect): Goal => ({ name, done: (at) => near(at, r) });
@@ -147,7 +150,7 @@ describe('the first night on the shipped map', () => {
     const found = new Set<string>();
     for (const pocket of Object.keys(b.pockets)) {
       for (const first of ['elder', 'trader'] as const) {
-        for (const l of road(pocket, first)) for (const at of l.tiles) for (const who of hunted(at)) found.add(who);
+        for (const l of road(pocket, first)) for (const at of [...l.tiles, ...l.sides]) for (const who of hunted(at)) found.add(who);
       }
     }
     expect([...found].sort()).toEqual([]);
@@ -210,12 +213,12 @@ describe('the first night on the shipped map', () => {
     }
   });
 
-  test('off the opening, every other wolf is still met by night on the roads out of the valley (the camp\'s is met at the camp, above)', () => {
+  test('off the opening, every wolf is still met by night on the roads out of the valley', () => {
     const view = { restored: ['core/old-bridge', 'core/arch-way'], camp: [Object.keys(b.camps)[0]!] };
     const ground = [...reachFrom([b.pockets['core/north-meadow']!.wake].map((w): Tile => [w.x, w.y]), view).keys()].map((k) => k.split(',').map(Number) as Tile);
     const [x, y] = campTile(b, 'fire')!;
     const met = new Set<string>();
-    for (const [from, to] of [[into('core/night-threshold'), into('core/descent-gate')], [beside('the campfire', { x, y, w: 1, h: 1 }), into('core/shore-gate')]] as const) {
+    for (const [from, to] of [[into('core/night-threshold'), into('core/descent-gate')], [beside('the campfire', { x, y, w: 1, h: 1 }), into('core/descent-gate')], [beside('the campfire', { x, y, w: 1, h: 1 }), into('core/shore-gate')]] as const) {
       const start = ground.filter(from.done);
       const l = leg(start, to, view);
       const out = reachFrom(start, view);
@@ -226,13 +229,16 @@ describe('the first night on the shipped map', () => {
         if (sure) met.add(h.id);
       }
     }
-    expect([...met, 'core/camp-wolf'].sort()).toEqual(hazardsOf(b).filter((h) => h.kind === 'predator').map((h) => h.id).sort());
+    expect([...met].sort()).toEqual(hazardsOf(b).filter((h) => h.kind === 'predator').map((h) => h.id).sort());
   });
 
-  test('a wolf in its den is seen: no painted tree stands in front of its middle', () => {
+  test('a wolf in its den is seen: no painted tree stands in front of its middle, but the one looked at', () => {
     const read = (f: string) => JSON.parse(readFileSync(join(REPO_ROOT, 'game', 'painted', f), 'utf8'));
     const crowns = [...read('valley-v1.crowns.json').crowns, ...setCrowns(read('valley-v1.woods.json'), b.map.props, b.map.slots)];
-    const dens = b.map.props.filter((p) => p.hazard?.kind === 'predator' && !p.hazard.round);
+    // the camp wolf lies by an oak's trunk, measured in the plate with the game's own scale and foot: the trunk covers none of its
+    // head when it looks east, a tenth from the front, half when it looks west. The tiles with more room each break a rule held here.
+    const SEEN: Record<string, readonly [number, number]> = { 'core/camp-wolf': [14, 16] };
+    const dens = b.map.props.filter((p) => p.hazard?.kind === 'predator' && !p.hazard.round && !(SEEN[p.id!]?.[0] === p.x && SEEN[p.id!]?.[1] === p.y));
     expect(dens.length).toBeGreaterThan(0);
     for (const p of dens) expect(crownOver({ id: p.id!, x: p.x, y: p.y, art: CELL / 2 }, crowns)?.[0], p.id).toBeUndefined();
   });

@@ -6512,7 +6512,7 @@
     {
       "id": "core/camp-wolf",
       "kind": "prop",
-      "where": "18,14",
+      "where": "14,16",
       "state": "drawn clip",
       "frames": 13,
       "note": "hazard predator; core/base-kit:props/hazard_wolf; drawn from 7 sheets of core/wolf, this still is the fallback",
