@@ -282,7 +282,7 @@ Taken under a painted base: the painting covers every tile, so the ground's tile
 | core/bank-basket#0 | dig spot | 5,7 | rich | found by hand; core/base-kit:items/basket | content/core/treasures/bank-basket.json |
 | core/bridge-glint#0 | dig spot | 6,6 | rich | found by hand; core/base-kit:items/axe | content/core/treasures/bridge-glint.json |
 | core/lantern-foot#0 | dig spot | 29,15 | rich | dug with trowel; core/base-kit:props/dig_spot | content/core/treasures/lantern-foot.json |
-| core/meadow-staff#0 | dig spot | 3,7 | rich | found by hand; core/base-kit:items/walking-staff | content/core/treasures/meadow-staff.json |
+| core/meadow-staff#0 | dig spot | 3,4 | rich | found by hand; core/base-kit:items/walking-staff | content/core/treasures/meadow-staff.json |
 | core/ruins-deep#0 | dig spot | 27,11 | rich | dug with trowel; core/base-kit:props/dig_spot | content/core/treasures/ruins-deep.json |
 | core/ruins-deep#1 | dig spot | 27,13 | rich | dug with trowel; core/base-kit:props/dig_spot | content/core/treasures/ruins-deep.json |
 | core/ruins-gate#0 | dig spot | 22,12 | rich | dug with trowel; core/base-kit:props/dig_spot | content/core/treasures/ruins-gate.json |
