@@ -326,7 +326,7 @@ Flags: `--dry-run`, `--max-generations N` (a hard cap for the run), `--only id,i
 
 ### Where the job files are
 
-The account pool, the ledger, the job specs, the night's queue and log, the list of who may pick (`pickers/owner.json`) and the picks that closed (`prune/pick-closes.json`), and how each picked draw was made (`picks.jsonl`), are in `jobs/` of the private record repo. On a machine without it they are looked for in `.scratch/art-jobs/` of the checkout, under the same names: write your own `pixellab/pool.json` there (the shape is in `tools/test/fixtures/pixellab/pool.json`) and the route works with your account. Code: `tools/src/art/jobs-home.ts`. A spec may be anywhere; write yours in `.scratch/`, and in the team keep it in the record once it has run.
+The account pool, the ledger, the job specs, the night's queue and log, the list of who may pick (`pickers/owner.json`), the picks that closed (`prune/pick-closes.json`) and how each picked draw was made (`picks.jsonl`) are in `jobs/` of the private record repo. On a machine without it they are looked for in `.scratch/art-jobs/` of the checkout, under the same names: write your own `pixellab/pool.json` there (the shape is in `tools/test/fixtures/pixellab/pool.json`) and the route works with your account. Code: `tools/src/art/jobs-home.ts`. A spec may be anywhere; write yours in `.scratch/`, and in the team keep it in the record once it has run.
 
 ### The spec
 
