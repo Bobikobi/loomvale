@@ -124,9 +124,8 @@ body {
 
 /* ------------------------------------------------------------ frames */
 
-/* Windows use the shared theme. The HUD's frame is styled below. */
-.frame,
-.prompt {
+/* Windows use the shared theme. The HUD's frame, the action prompt's with it, is styled below. */
+.frame {
   background: var(--paper);
   border: 3px solid var(--ink);
   border-radius: 0;
@@ -680,7 +679,9 @@ textarea {
 .tracker,
 .meter,
 .chip,
-.hud .btn {
+.hud .btn,
+.prompt,
+.world-labels .signature {
   --hud-ground: var(--ui-black);
   --hud-grain: var(--ui-grain);
   --hud-line: var(--ui-hud-line);
@@ -698,6 +699,32 @@ textarea {
 .tracker,
 .hud .btn {
   --hud-line: var(--ui-hud-line-bevel);
+}
+
+/* a label pinned to the world (a building's name, a builder's signature) is a small piece: the line alone, over the
+   2 px border it always had. A signature's own style (the .sig- rules) colours it on its card; over the sign every
+   label is paper words on the lacquer. */
+.world-labels .signature {
+  border-width: 2px;
+  text-shadow: none;
+}
+
+/* the notch that points down at the sign: the lacquer, with the line on its two outer edges */
+.world-labels .signature::after {
+  border-color: transparent;
+  border-image: var(--hud-line) 3 / 0 var(--hud-edge) var(--hud-edge) 0;
+}
+
+/* a sign that waits for its place: a broken line in place of the gold one, one device pixel too, so it reads by shape. (The
+   source alone is cleared: the build writes `border-image-source: none` out as an empty value, which a browser drops.) */
+.world-labels .signature.empty {
+  border-image-source: none;
+  outline: calc(var(--hud-edge) / 3) dashed var(--ui-paper);
+  outline-offset: calc(var(--hud-edge) / -3);
+}
+
+.world-labels .signature.empty::after {
+  border-image-source: none;
 }
 
 .hud .btn {
@@ -2481,12 +2508,6 @@ body {
   color: var(--green4);
   background: var(--green);
   text-shadow: 1px 1px 0 #1d4527;
-}
-
-.signature.empty {
-  color: var(--grey);
-  background: var(--paper2);
-  border-style: dashed;
 }
 
 /* the glyphs are 8x8 pixel masks, so they take the colour of the words beside them */

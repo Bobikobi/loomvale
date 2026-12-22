@@ -51,6 +51,11 @@ export interface WildWorld {
    * faces, game/src/painted-wild.ts). Absent for a map that holds nothing more. The player's map is not read from it.
    */
   shut?: number[];
+  /**
+   * Water tiles of the map (y * width + x) a swimmer never enters: where the caller's land draws too little water for a body (the painted valley's banks run through the river's tiles,
+   * game/src/painted-wild.ts). It has no exception, the anchor included: a swimmer that lives on one stays put. Absent for a map whose water tiles are all water.
+   */
+  dry?: number[];
 }
 
 /** What the step reads of the player beside its state: how it moves now. */
@@ -100,7 +105,7 @@ export function wildReach(kind: WildKind): number {
 }
 
 /** The world as it is before anything was stepped: an animal at each spot whose kind has a `behaviour`, standing at its anchor. */
-export function wildWorld(bundle: Bundle, shut?: readonly number[]): WildWorld {
+export function wildWorld(bundle: Bundle, shut?: readonly number[], dry?: readonly number[]): WildWorld {
   const animals: WildAnimal[] = [];
   for (const [spot, s] of (bundle.map.creatures?.spots ?? []).entries()) {
     if (!wildKindOf(bundle, s.kind)) continue;
@@ -110,7 +115,7 @@ export function wildWorld(bundle: Bundle, shut?: readonly number[]): WildWorld {
       c: { id: spot + 1, anchor: anchorId(s.kind, s.x, s.y), at, face: [0, 1], state: 'IDLE', since: 0, count: 0, left: 2, credit: 0, grade: 1, draws: 0 },
     });
   }
-  return { pulse: -1, animals, noises: [], ...(shut?.length ? { shut: [...shut] } : {}) };
+  return { pulse: -1, animals, noises: [], ...(shut?.length ? { shut: [...shut] } : {}), ...(dry?.length ? { dry: [...dry] } : {}) };
 }
 
 /** Whether an animal is on the map to be seen: stepped, not gone to ground, not at its night's rest (day kinds leave the map at night). */
@@ -139,14 +144,14 @@ function brokenFootprints(bundle: Bundle, state: PublicState): { x: number; y: n
   return out;
 }
 
-/** The tiles an animal of a flight may stand on: the water for a swimmer, any tile for a bird in flight, else the ground it walks. */
-function openFor(bundle: Bundle, state: PublicState, kind: WildKind, c: Creature, anchor: Tile, shut: ReadonlySet<number> | undefined, broken: readonly { x: number; y: number; w: number; h: number }[]): (x: number, y: number) => boolean {
+/** The tiles an animal of a flight may stand on: the water for a swimmer (less the tiles the land draws dry), any tile for a bird in flight, else the ground it walks. */
+function openFor(bundle: Bundle, state: PublicState, kind: WildKind, c: Creature, anchor: Tile, shut: ReadonlySet<number> | undefined, dry: ReadonlySet<number> | undefined, broken: readonly { x: number; y: number; w: number; h: number }[]): (x: number, y: number) => boolean {
   const map = bundle.map;
   const walk = walkableFor(bundle);
   const k = map.creatures!.kinds[kind.id]!;
   const avoidsTown = k.behaviour?.town === 'avoids';
   const inside = (x: number, y: number) => x >= 0 && y >= 0 && x < map.width && y < map.height;
-  if (kind.flight === 'swim') return (x, y) => inside(x, y) && tagAt(map, x, y) === 'water';
+  if (kind.flight === 'swim') return (x, y) => inside(x, y) && tagAt(map, x, y) === 'water' && !dry?.has(y * map.width + x);
   if (kind.flight === 'fly' && c.state === 'FLEE') return inside;
   const perch = kind.flight === 'fly' && k.perch === 'tree';
   return (x, y) => {
@@ -181,6 +186,7 @@ export function wildStep(bundle: Bundle, world: WildWorld, state: PublicState, s
   if (world.pulse < 0 || target - world.pulse > longest) world.pulse = target - round;
   const events: WildEvent[] = [];
   const shut = world.shut ? new Set(world.shut) : undefined;
+  const dry = world.dry ? new Set(world.dry) : undefined;
   const broken = brokenFootprints(bundle, state);  // the player's restores change only by an action, never inside one step
   const player = state.player.at;
   const noise = noiseRadius(bundle, sense.gait);
@@ -203,7 +209,7 @@ export function wildStep(bundle: Bundle, world: WildWorld, state: PublicState, s
       const view: WildView = {
         tick: now,
         hour,
-        open: openFor(bundle, state, kind, a.c, anchorAt, shut, broken),
+        open: openFor(bundle, state, kind, a.c, anchorAt, shut, dry, broken),
         blocks: (x, y) => {
           const tag = tagAt(bundle.map, x, y);
           return tag === undefined || (tag !== 'water' && !walkableFor(bundle)(x, y, state.player));

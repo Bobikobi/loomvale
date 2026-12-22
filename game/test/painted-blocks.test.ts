@@ -14,6 +14,9 @@ import { fileURLToPath } from 'node:url';
 
 import { describe, expect, test } from 'vitest';
 
+import { appearSlots } from '@game/kernel';
+
+import { loadBundle } from '../../tools/test/helpers/world.js';
 import { type BlocksFile, BLOCK_RADIUS, blockFeet, chainOf } from '../src/painted-blocks';
 import { walkableCell } from '../src/painted-link';
 import { LIGHT_STEP_MS } from '../src/route-run';
@@ -455,5 +458,16 @@ describe('what the walk tests left unjudged', () => {
     expect(inside + narrow + scene).toBeLessThanOrEqual(8);
     expect(corner).toBeLessThanOrEqual(2);
     expect(late).toBeLessThanOrEqual(19);
+  });
+
+  test('no node to gather stands in a closed ring, laid or made to appear', () => {
+    const bundle = loadBundle();
+    const rings = blocks.lines.filter((l) => l.closed);
+    const shut: string[] = [];
+    for (const [id, n] of [...Object.entries(bundle.instances), ...appearSlots(bundle)]) {
+      const ring = rings.find((r) => insidePoly([(n.x - O + 0.5) * ART_PX, (n.y - O + 0.5) * ART_PX], r.pts as P[]));
+      if (ring) shut.push(`${id} at ${n.x},${n.y} in ${ring.id}`);
+    }
+    expect(shut).toEqual([]);
   });
 });
