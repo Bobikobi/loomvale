@@ -41,7 +41,7 @@ import { tmpdir } from 'node:os';
 import { basename, dirname, extname, join, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
-import { IN_GAME_FILE, inGameText, moveRows } from './drafts-move.js';
+import { moveRows, writeInGame } from './drafts-move.js';
 import { type IndexHome, indexHome, saveAtExit } from './drafts-home.js';
 import { type Explicit, tagRecord } from './tags-facts.js';
 
@@ -1282,8 +1282,7 @@ export function runCli(argv: readonly string[]): number {
     case 'move':
       return moveRows(ROOT, say);
     case 'in-game':
-      writeFileSync(join(ROOT, IN_GAME_FILE), inGameText(index.live()));
-      say(`wrote ${IN_GAME_FILE}`);
+      say(writeInGame(ROOT, index));
       return 0;
     default:
       throw new Error('Usage: art:drafts <push|fetch|verify|annotate-wrong-draws|view|stats|move|in-game|tag|find|pages> ...');

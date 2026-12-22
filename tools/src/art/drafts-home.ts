@@ -32,7 +32,8 @@ export interface IndexHome {
 
 export function indexHome(path: string): IndexHome {
   if (!path.endsWith(`/${PUBLIC_INDEX}`)) return { read: [path], write: path, record: null };
-  const record = recordHome();
+  const named = recordHome();
+  const record = named !== null && existsSync(join(named, 'tools/save.sh')) ? named : null; // a mistyped folder is no record: a row put there would be lost
   const local = join(path.slice(0, -PUBLIC_INDEX.length), LOCAL_INDEX);
   return record === null ? { read: [path, local], write: local, record } : { read: [path, join(record, PRIVATE_INDEX), local], write: join(record, PRIVATE_INDEX), record };
 }
@@ -44,7 +45,7 @@ export function saveAtExit(home: IndexHome): void {
   if (waiting.has(home.write)) return;
   waiting.add(home.write);
   const { record } = home;
-  process.once('exit', () => { process.stderr.write(`drafts: ${record === null ? `no private record on this machine; the rows are kept in ${home.write}` : saveRecord(record)}\n`); });
+  process.once('exit', () => { process.stderr.write(`drafts: ${record === null ? `no private record on this machine (LOOMVALE_RECORD_DIR or its usual folder); the rows are kept in ${home.write}` : saveRecord(record)}\n`); });
 }
 
 export function saveRecord(record: string): string {

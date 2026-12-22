@@ -16,9 +16,20 @@ import { LOCAL_INDEX, PUBLIC_INDEX, indexHome, saveRecord } from './drafts-home.
 
 export const IN_GAME_FILE = 'tools/kit-gen/in-game.jsonl';
 
-export function inGameText(live: readonly Draft[]): string {
-  return live.filter((d) => (d.in_game?.length ?? 0) > 0).sort((a, b) => (a.id < b.id ? -1 : 1))
-    .map((d) => `${JSON.stringify({ id: d.id, sha256: d.files.raw.sha256, route: d.route, in_game: d.in_game })}\n`).join('');
+type InGame = Pick<Draft, 'id' | 'route' | 'in_game'> & { sha256: string };
+
+export function inGameText(live: readonly Draft[], kept: readonly InGame[] = []): string {
+  const rows = live.filter((d) => (d.in_game?.length ?? 0) > 0).map((d): InGame => ({ id: d.id, sha256: d.files.raw.sha256, route: d.route, in_game: d.in_game }));
+  return [...rows, ...kept].sort((a, b) => (a.id < b.id ? -1 : 1)).map((r) => `${JSON.stringify(r)}\n`).join('');
+}
+
+/** A row whose draft this machine's index does not hold (no record here, or one that is behind) stays: only a draft that is known can leave the file. */
+export function writeInGame(root: string, index: { drafts: ReadonlyMap<string, Draft>; live: () => Draft[] }): string {
+  const path = join(root, IN_GAME_FILE);
+  const had = existsSync(path) ? linesOf(readFileSync(path, 'utf8')).map((l) => JSON.parse(l) as InGame) : [];
+  const kept = had.filter((r) => !index.drafts.has(r.id));
+  writeFileSync(path, inGameText(index.live(), kept));
+  return `wrote ${IN_GAME_FILE}${kept.length > 0 ? `; ${kept.length} rows of drafts that are not in this machine's index stay as they were` : ''}`;
 }
 
 const linesOf = (text: string): string[] => text.split('\n').filter((l) => l.trim() !== '');

@@ -216,7 +216,7 @@ def main():
 
 
 def tell_manager(new, drafts):
-    """A night that brought something: one line to the manager; the line names the index pull request the commit step opened, or why the lines wait.
+    """A night that brought something: one line to the manager; the line says how many pictures were pushed, and where the rows wait when the record was not reached.
     The channel's file is named by FLOW_PENDING (local, outside git); without it the line goes to ALERT.txt."""
     pushed = re.search(r"drafts pushed (\d+)", drafts)
     if not new and not (pushed and int(pushed[1])):

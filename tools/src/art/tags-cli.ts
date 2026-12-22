@@ -21,7 +21,7 @@ import { readFacts } from './tags-facts.js';
 import { phashesOf } from './tags-group.js';
 import { CUTOVER_FILE, renderPages } from './tags-check.js';
 import { indexHome, saveAtExit } from './drafts-home.js';
-import { IN_GAME_FILE, inGameText } from './drafts-move.js';
+import { writeInGame } from './drafts-move.js';
 import { leftoverGroups } from './tags-pages.js';
 import { keyOf, planTags } from './tags-plan.js';
 import { UNKNOWN, statusOf } from './tags.js';
@@ -38,7 +38,7 @@ function flagsOf(args: readonly string[]): { flags: Map<string, string | true>; 
     const a = args[i]!;
     if (!a.startsWith('--')) { positional.push(a); continue; }
     const next = args[i + 1];
-    if (['--thumbs', '--leftovers', '--subject', '--verb', '--view', '--status', '--group', '--limit', '--sheet', '--base'].includes(a) && next !== undefined && !next.startsWith('--')) {
+    if (['--thumbs', '--leftovers', '--subject', '--verb', '--view', '--status', '--group', '--limit', '--sheet', '--base', '--out'].includes(a) && next !== undefined && !next.startsWith('--')) {
       flags.set(a.slice(2), next);
       i += 1;
     } else flags.set(a.slice(2), true);
@@ -108,8 +108,7 @@ export function tagCommand(args: readonly string[], say: (t: string) => void): n
   for (const patch of plan.amendments) if (index.amend(patch)) written += 1;
   say(`appended ${written} amendment lines to ${index.writes}`);
   if (process.env['ART_DRAFTS_INDEX'] === undefined) {
-    writeFileSync(join(ROOT, IN_GAME_FILE), inGameText(index.live()));
-    say(`wrote ${IN_GAME_FILE}`);
+    say(writeInGame(ROOT, index));
   }
   return 0;
 }
@@ -154,11 +153,14 @@ export function findCommand(args: readonly string[], say: (t: string) => void): 
 /* ---- pages ---- */
 
 export function pagesCommand(args: readonly string[], say: (t: string) => void): number {
-  const out = str(flagsOf(args).flags, 'out');
-  const home = indexHome(INDEX_PATH);
+  const { flags } = flagsOf(args);
+  if (flags.has('check') || (flags.has('out') && str(flags, 'out') === undefined)) throw new Error('Usage: art:drafts pages [--out DIR] (--check is gone: the pages are written beside the private rows)');
+  const out = str(flags, 'out');
+  const path = process.env['ART_DRAFTS_INDEX'] ?? INDEX_PATH;
+  const home = indexHome(path);
   const dir = out ?? join(dirname(home.write), 'pages');
   mkdirSync(dir, { recursive: true });
-  for (const [file, text] of Object.entries(renderPages(DraftIndex.open(process.env['ART_DRAFTS_INDEX'] ?? INDEX_PATH).live()))) {
+  for (const [file, text] of Object.entries(renderPages(DraftIndex.open(path).live()))) {
     writeFileSync(join(dir, basename(file)), text);
     say(`wrote ${join(dir, basename(file))}`);
   }

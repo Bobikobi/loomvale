@@ -7,9 +7,9 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
 import { type Draft, DraftIndex, sha256Hex } from '../src/art/drafts';
 import { LOCAL_INDEX, PRIVATE_INDEX, PUBLIC_INDEX, saveRecord } from '../src/art/drafts-home';
-import { inGameText, moveRows } from '../src/art/drafts-move';
+import { IN_GAME_FILE, inGameText, moveRows, writeInGame } from '../src/art/drafts-move';
 import { indexedHashes as strayHashes } from '../src/art/stray';
-import { indexedHashes as retireHashes } from '../src/wt-retire-index';
+import { indexedHashes as retireHashes, ownRows } from '../src/wt-retire-index';
 
 function draft(name: string, over: Partial<Draft> = {}): Draft {
   const sha256 = sha256Hex(Buffer.from(name));
@@ -31,7 +31,7 @@ describe('the home of the drafts index', () => {
   beforeEach(() => {
     root = mkdtempSync(join(tmpdir(), 'drafts-home-'));
     record = join(root, 'record');
-    mkdirSync(record);
+    put(join(record, 'tools/save.sh'), 'echo "save: pushed"\n');
     open = join(root, 'game', PUBLIC_INDEX);
     put(open, lines(old));
     process.env['LOOMVALE_RECORD_DIR'] = record;
@@ -57,6 +57,32 @@ describe('the home of the drafts index', () => {
     expect(read(open)).toBe(lines(old));
   });
 
+  it('takes a mistyped record folder for no record, so no row goes to a new folder', () => {
+    process.env['LOOMVALE_RECORD_DIR'] = join(root, 'recrod');
+    DraftIndex.open(open).add(fresh);
+    expect(existsSync(join(root, 'recrod'))).toBe(false);
+    expect(read(join(root, 'game', LOCAL_INDEX))).toBe(lines(fresh));
+    expect(() => moveRows(join(root, 'game'), () => undefined)).toThrow('LOOMVALE_RECORD_DIR');
+  });
+
+  it('without a record the rows of a checkout that stays answer for a worktree that goes, and its own rows are counted', () => {
+    process.env['LOOMVALE_RECORD_DIR'] = '';
+    const [game, other] = [join(root, 'game'), join(root, 'other')];
+    put(join(other, LOCAL_INDEX), lines({ id: old.id, amend: true, review: 'keep' }, fresh));
+    expect(retireHashes([game, other], [game])).toEqual(new Set([fresh.files.raw.sha256]));
+    expect(retireHashes([game, other], [other])).toEqual(new Set([old.files.raw.sha256]));
+    expect([ownRows(game), ownRows(other)]).toEqual([0, 2]);
+  });
+
+  it('the public rows of drafts this machine does not know stay, and a known draft that left the game goes', () => {
+    const [oak, far] = [draft('oak', { in_game: ['oak.png'] }), draft('far', { in_game: ['far.png'] })];
+    const file = join(root, 'game', IN_GAME_FILE);
+    put(file, inGameText([far, draft('old', { in_game: ['old.png'] })]));
+    put(open, lines(old, oak));
+    expect(writeInGame(join(root, 'game'), DraftIndex.open(open))).toContain('1 rows of drafts that are not');
+    expect(read(file)).toBe(inGameText([oak, far]));
+  });
+
   it('reads on when a private fact names a draft this checkout does not have yet; the public file alone stays strict', () => {
     put(join(record, PRIVATE_INDEX), lines({ id: fresh.id, amend: true, review: 'keep' }));
     expect(DraftIndex.open(open).drafts.size).toBe(1);
@@ -72,7 +98,7 @@ describe('the home of the drafts index', () => {
   });
 
   it('a save that fails says where the rows are kept', () => {
-    expect(saveRecord(record)).toContain(`the rows are kept in ${join(record, PRIVATE_INDEX)}`);
+    expect(saveRecord(join(root, 'none'))).toContain('the rows are kept in');
     put(join(record, 'tools/save.sh'), 'echo "save: committed, could not reach GitHub"; exit 3\n');
     expect(saveRecord(record)).toBe(`save: committed, could not reach GitHub; the rows are kept in ${join(record, PRIVATE_INDEX)} and go with the next save`);
     put(join(record, 'tools/save.sh'), 'echo "save: pushed abc"\n');

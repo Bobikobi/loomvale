@@ -51,6 +51,8 @@ function flag(args: readonly string[], name: string): string | undefined {
 }
 
 export function main(args: readonly string[]): number {
+  const odd = args.find((a, i) => a !== '--apply' && a !== '--out' && args[i - 1] !== '--out');
+  if (odd !== undefined) throw new Error(`Usage: art:library:land [--apply] [--out DIR]; ${odd} is not one of them (the rows go to the private index, with no pull request)`);
   const out = resolve(flag(args, '--out') ?? process.env.ART_LIBRARY_OUT ?? join(homedir(), 'Projects/GAME/.scratch/art-library'));
   const apply = args.includes('--apply');
   const result = landReviews({ reviewsFile: join(out, REVIEWS_FILE), apply });
