@@ -39,7 +39,6 @@ export const WAITING: Readonly<Record<string, string>> = {
   'core/base-kit:props/rock_mossy': 'not judged yet',
   'core/base-kit:props/log_mossy': 'not judged yet',
   'core/base-kit:props/herb_plant': 'not judged yet',
-  'core/base-kit:props/rubble': 'not judged yet',
   'core/base-kit:props/fallen_branches': 'not judged yet',
   'core/base-kit:props/campfire_unlit': 'not judged yet',
   'core/base-kit:props/crossing_mark': 'not judged yet',

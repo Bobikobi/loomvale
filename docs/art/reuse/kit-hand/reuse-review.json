@@ -1,6 +1,6 @@
 {
   "id": "kit-hand",
-  "what": "The painting's own things in place of the kit's on the valley (game/painted/valley-v1.cuts.png + .cuts.json): the berry bush, full and picked, the reeds and the dead tree land here; the oaks, the young tree, the sapling and the stump are packed by the same tool and wait for the owner",
+  "what": "The painting's own things in place of the kit's on the valley (game/painted/valley-v1.cuts.png + .cuts.json): the berry bush, full and picked, the reeds, the dead tree and the stone heap by the lake land here; the oaks, the young tree, the sapling and the stump are packed by the same tool and wait for the owner",
   "decided_by": "the owner, 22.12: 'something is still not polished in how the objects are cut and pasted'; the manager agreed the first sheet's 15 verdicts and the order the same day",
   "route": "reuse of our own material (docs/art/REUSE.md, step 3): no outside source, no image model called",
   "source": {
@@ -12,11 +12,13 @@
     "bush_berry": "the painting's three red-berry bushes, at the feet the data's `from` names",
     "bush_empty": "the same three bushes: each berry's px take the px of a leafy patch of the same bush whose surround is most alike (cutlib.py, picked); no picked bush is in the painting",
     "reeds": "four stands of cattails from the south-west marsh and the lake's shore",
-    "dead_tree": "the bare tree at (872, 1319), plate object 469, at its own size"
+    "dead_tree": "the bare tree at (872, 1319), plate object 469, at its own size",
+    "rubble": "the front stones of the small heap on the south plaza, foot at (1235, 1629); its three back stones are left out, so it is as tall as the kit's heap is drawn (34 art px)"
   },
   "left_out": [
     "two oaks at (1959, 239) and (2013, 180): neighbours cross their crowns, so the cut edge ran straight",
-    "plate object 499, a rotten stump 44 rows tall: it does not read as felled"
+    "plate object 499, a rotten stump 44 rows tall: it does not read as felled",
+    "a heap for core/knight (19, 12): the painting already holds a stonework there and the kit's heap lay over it, so the painting's own shows (valley-v1.rests.json, stands)"
   ],
   "tools": "cutlib.py (masks), pack.py (cut and pack)",
   "palette": "the painting's own colours",
