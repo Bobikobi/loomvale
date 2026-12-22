@@ -31,10 +31,10 @@ function land() {
     opaqueBox: () => [0, 0, 16, 20],
     newStrip: () => strip,
     wallAlpha: (_key: string, x: number, y: number) => { reads++; return y >= 0 && x + 1024 >= 1290 && x + 1024 < 1294 ? 0 : 255; },
-  }) as unknown as PaintedMount & { stepStrips(): void; dropStrips(key: string): void; stripImgs: Map<number, { im: unknown; key: string }>; strips: WeakSet<object> };
+  }) as unknown as { stepStrips(): void; stripImgs: Map<number, { im: unknown; key: string }>; stripCovers: PaintedMount['stripCovers'] };
   return { mount, player, bush, reads: () => reads };
 }
-const covers = (m: PaintedMount, p: object) => { const out: Parameters<PaintedMount['stripCovers']>[1] = []; m.stripCovers(p, out); return out; };
+const covers = (m: Pick<PaintedMount, 'stripCovers'>, p: object) => { const out: Parameters<PaintedMount['stripCovers']>[1] = []; m.stripCovers(p, out); return out; };
 
 afterEach(() => { delete (app as { painted?: unknown }).painted; });
 
