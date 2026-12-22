@@ -2552,7 +2552,7 @@
     {
       "id": "core/ruins-hall#0",
       "kind": "dig spot",
-      "where": "26,16",
+      "where": "27,16",
       "state": "rich",
       "frames": null,
       "note": "dug with trowel; core/base-kit:props/dig_spot",
@@ -2562,7 +2562,7 @@
     {
       "id": "core/ruins-hall#1",
       "kind": "dig spot",
-      "where": "24,16",
+      "where": "25,14",
       "state": "rich",
       "frames": null,
       "note": "dug with trowel; core/base-kit:props/dig_spot",
@@ -2582,7 +2582,7 @@
     {
       "id": "core/ruins-hall#3",
       "kind": "dig spot",
-      "where": "25,15",
+      "where": "27,17",
       "state": "rich",
       "frames": null,
       "note": "dug with trowel; core/base-kit:props/dig_spot",
@@ -2592,7 +2592,7 @@
     {
       "id": "core/ruins-hall#4",
       "kind": "dig spot",
-      "where": "27,15",
+      "where": "27,14",
       "state": "rich",
       "frames": null,
       "note": "dug with trowel; core/base-kit:props/dig_spot",
@@ -2602,7 +2602,7 @@
     {
       "id": "core/ruins-hall#5",
       "kind": "dig spot",
-      "where": "25,17",
+      "where": "28,14",
       "state": "rich",
       "frames": null,
       "note": "dug with trowel; core/base-kit:props/dig_spot",
@@ -2622,7 +2622,7 @@
     {
       "id": "core/slid-trowel#0",
       "kind": "dig spot",
-      "where": "4,14",
+      "where": "5,14",
       "state": "rich",
       "frames": null,
       "note": "found by hand; core/base-kit:items/trowel",
