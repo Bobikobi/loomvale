@@ -41,6 +41,7 @@ class FakeNode {
   stop(): void {}
   addEventListener(): void {}
   getFloatTimeDomainData(): void {}
+  setPeriodicWave(): void {}
 }
 
 /** A context that runs and never moves its clock; every `create*` gives a node. */

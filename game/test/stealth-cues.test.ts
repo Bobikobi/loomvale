@@ -416,15 +416,15 @@ describe('the music of a hunt', () => {
     expect(only(start.events, 'seen')).toHaveLength(1);
     expect(song(b, start.state)).toBe('chase');
 
-    // outrun to the town
+    // outrun to the town, where the night keeps the routine (the night piece is for outside it)
     const safe = move(b, start.state, TOWN, NIGHT + 1000);
     expect(only(safe.events, 'safe')).toHaveLength(1);
-    expect(song(b, safe.state)).toBe('night');
+    expect(song(b, safe.state)).toBe('valley');
 
     // bitten to a fall on the way
     const fell = move(b, hunted(b, 25), TOWN, NIGHT + 2600);
     expect(only(fell.events, 'fall')).toHaveLength(1);
-    expect(song(b, fell.state)).toBe('night');
+    expect(song(b, fell.state)).toBe('valley');
 
     // still hunted at dawn: the next report after it ends the hunt
     const early = move(b, place(begin(b), OUT, DAWN - 1000), OUT, DAWN - 1000).state;
@@ -436,7 +436,7 @@ describe('the music of a hunt', () => {
     lost.player.chase = { hazard: 'test/gone', since: NIGHT, bites: 1 };
     const gone = move(b, lost, TOWN, NIGHT + 3000);
     expect(gone.state.player.chase).toBeNull();
-    expect(song(b, gone.state)).toBe('night');
+    expect(song(b, gone.state)).toBe('valley');
   });
 });
 

@@ -7408,10 +7408,11 @@ The map on the wall of Maru's room opens to a line. The line is data on `npc.hom
 
 ## 2026-12-22 ⏸ The charter's "sampled audio is not part of the valley" is superseded: the owner's sampled score ships
 
-The line of VALLEY_CHARTER section 6 (G7, ruled 28.11 by the manager under the owner's signature) said the synth is the only source and B17 is 0 bytes of audio files. It contradicted the owner's own pick of 30.10 16:25 ("put the real one as the default and the other as an option"), which is older and higher.
-Now: the sampled set by default, the synth by the player's switch; 0 bytes of audio before the wake; after it the routine streams (1,299,841 bytes) and each state's loop is fetched when its state first comes (all five: 2,418,101 bytes). The -3 dBFS and no-click bars stay.
-The 1 MB of B17 was about the first download, so a routine streamed after the wake does not break it. Draft #464 (832 commits behind) was carried over file by file; as written it asked for `routine.ogg` at the first tap, before the wake, so the files are now held until the session starts.
-**Retry when:** the sampled set cannot load within a minute on a mid-range phone on a slow line, or the first download's budget changes. Model: claude-sonnet-5-6 (the manager's ruling). Link: this pull request.
+VALLEY_CHARTER section 6 (G7, the manager, 28.11) made the synth the only source. It contradicted the owner's older, higher pick of 30.10: real instruments by default.
+Now: the sampled set by default, the synth by the player's switch. 0 bytes of audio before the wake; then the routine streams (1,299,841 bytes), each loop comes with its state (all five 2,418,101).
+The 1 MB of B17 was about the first download, so this keeps it.
+**Retry when:** the set cannot load within a minute on a mid-range phone on a slow line. Model: claude-sonnet-5-6. Link: PR #1682.
+
 ## 2026-12-22 ✅ A review skill that lacks an input says NOT ASSESSED, and CI warns on it; a one-page form for human playtests; a root REVIEW.md
 
 The quest-designer, the story-keeper and the player eye had no word for "I could not judge": a review with a missing file ended as a pass or an unsure. Each now lists its inputs as FOUND or ABSENT and answers `NOT ASSESSED: <what is missing>`. `tools/src/pr-rules.ts` lets the line through with a warning, since a failure would push a session to write a pass it did not earn; a line with no reason is refused on the quest and story lines. `docs/team/HUMAN_PLAYTEST.md` records what a first-time player understood. `REVIEW.md` holds only rules this repo already states and a diff can show.
