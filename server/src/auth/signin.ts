@@ -303,12 +303,20 @@ export function createSignIn(options: SignInOptions): SignIn {
     if (send) {
       const token = newToken();
       await store.saveEmailLink({ tokenHash: tokenHash(token), email, createdAt: at, expiresAt: at + LINK_TTL_MS });
-      await mailer.send({
+      const mail = {
         to: email,
         subject: 'Your Loomvale sign-in link',
         // the token after `#`: a browser never sends the fragment, so no server or proxy log ever holds it
         text: `Open this link to sign in to Loomvale. It works once, for ${LINK_TTL_MS / MINUTE} minutes:\n${options.publicOrigin}/auth/email/link#token=${token}\n\nIf you did not ask for it, ignore this message.`,
-      });
+      };
+      try {
+        await mailer.send(mail);
+      } catch (error) {
+        // no mail went out, so none is counted: else three failures answer "sent" for the rest of a link's life with nothing sent
+        linksByInbox.giveBack(inboxOf(email), at);
+        await store.dropEmailLink(tokenHash(token));
+        throw error;
+      }
     }
     sendJson(response, 202, { sent: true });
   }

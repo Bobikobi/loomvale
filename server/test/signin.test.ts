@@ -65,6 +65,8 @@ async function ready(options: { google?: boolean; discord?: boolean; discordTime
   google.clock = () => clock.now;
   const discord = new FakeDiscord();
   const outbox: Mail[] = [];
+  /** while on, no mail goes out */
+  const mailFault = { on: false };
   // the redirect is built on the port, so the sign-in is made once the server listens
   const late: { signIn?: SignIn } = {};
   server = createGameApi({
@@ -81,7 +83,7 @@ async function ready(options: { google?: boolean; discord?: boolean; discordTime
     bundle,
     // `ownKeys` leaves the key to the sign-in's own source, as the API runs it
     ...(options.ownKeys ? {} : { newSeed: () => SECRET_SEED }),
-    mailer: { name: 'test', send: (mail) => Promise.resolve(void outbox.push(mail)) },
+    mailer: { name: 'test', send: (mail) => (mailFault.on ? Promise.reject(new Error('the mail provider is down')) : Promise.resolve(void outbox.push(mail))) },
     google: options.google === false ? undefined : googleProvider({ clientId: CLIENT_ID, clientSecret: CLIENT_SECRET, fetch: google.fetch, timeoutMs: options.googleTimeoutMs }),
     discord: options.discord === false ? undefined : discordProvider({ clientId: DISCORD_CLIENT_ID, clientSecret: DISCORD_CLIENT_SECRET, fetch: discord.fetch, timeoutMs: options.discordTimeoutMs }),
     publicOrigin: base,
@@ -92,7 +94,7 @@ async function ready(options: { google?: boolean; discord?: boolean; discordTime
     now: () => clock.now,
   });
   // the browser stands on the game's page: its calls carry the game's origin, as a real one's do
-  return { clock, store, players, google, discord, outbox, base, signIn: late.signIn, browser: new Browser(base, APP) };
+  return { clock, store, players, google, discord, outbox, mailFault, base, signIn: late.signIn, browser: new Browser(base, APP) };
 }
 
 /** The game's address with what happened in the fragment, as the browser is sent back. */
@@ -560,6 +562,19 @@ describe('sign-in by an email link (NEXT 18 e)', () => {
     expect(w.outbox.every((mail) => mail.to === 'someone@example.com')).toBe(true);
     w.clock.now += 15 * 60 * 1000;
     await emailLink(w, 'someone@example.com');
+  });
+
+  test('a mail that did not go out is not counted: when the provider is back the next request sends', async () => {
+    const w = await ready();
+    const noise = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    const ask = () => w.browser.request('/auth/email/start', { method: 'POST', json: { email: 'player@example.com' } });
+    w.mailFault.on = true;
+    for (let n = 0; n < 3; n++) expect((await ask()).status).toBe(500);
+    noise.mockRestore();
+    expect(w.store.links.size).toBe(0);
+    w.mailFault.on = false;
+    for (let n = 0; n < 4; n++) expect((await ask()).status).toBe(202);
+    expect(w.outbox).toHaveLength(3);
   });
 
   test('an address that already has an account signs in to it, whichever way it was proven first', async () => {

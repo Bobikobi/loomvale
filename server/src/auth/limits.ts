@@ -24,6 +24,13 @@ export class RateLimit {
     return allowed;
   }
 
+  /** Take back the hit `take` counted for `key` at `now`: what it stood for did not happen. */
+  giveBack(key: string, now: number): void {
+    const list = this.hits.get(key);
+    const i = list?.lastIndexOf(now) ?? -1;
+    if (i >= 0) list!.splice(i, 1);
+  }
+
   /** Forget every key with no hit inside the window. */
   prune(now: number): void {
     for (const [key, list] of this.hits) if (list.every((at) => now - at >= this.windowMs)) this.hits.delete(key);

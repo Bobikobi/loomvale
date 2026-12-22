@@ -61,6 +61,10 @@ export function createPgAuthStore(pool: Pool): AuthStore {
       return Number(rows[0]?.n ?? 0);
     },
 
+    async dropEmailLink(tokenHash) {
+      await pool.query('delete from email_links where token_hash = $1', [tokenHash]);
+    },
+
     async useEmailLink(tokenHash, now): Promise<EmailLink | 'used' | undefined> {
       // one statement decides: of two requests with the same link, only one finds `used_at` still empty
       const { rows } = await pool.query<{ email: string; created_at: Date; expires_at: Date }>(

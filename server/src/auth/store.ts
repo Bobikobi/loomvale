@@ -58,6 +58,8 @@ export interface AuthStore {
   saveEmailLink(link: EmailLink): Promise<void>;
   /** How many links were made for an address since an instant: the send is held back past a few. */
   countEmailLinks(email: string, since: number): Promise<number>;
+  /** A link whose mail did not go out: gone, and no longer counted. */
+  dropEmailLink(tokenHash: string): Promise<void>;
   /** Mark a link used and return it; `used` when an earlier request already did, undefined when it never existed. */
   useEmailLink(tokenHash: string, now: number): Promise<EmailLink | 'used' | undefined>;
 

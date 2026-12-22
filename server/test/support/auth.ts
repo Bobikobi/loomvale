@@ -34,6 +34,9 @@ export class MemoryAuthStore implements AuthStore {
   async countEmailLinks(email: string, since: number) {
     return [...this.links.values()].filter((link) => link.email === email && link.createdAt >= since).length;
   }
+  async dropEmailLink(tokenHash: string) {
+    this.links.delete(tokenHash);
+  }
   async useEmailLink(tokenHash: string, now: number) {
     const link = this.links.get(tokenHash);
     if (!link) return undefined;
