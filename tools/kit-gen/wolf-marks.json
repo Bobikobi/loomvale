@@ -5,25 +5,30 @@
       "name": "wolf_den",
       "ref": "props/hazard_pit",
       "what": "mouth of a wolf's den, a low burrow dug into the ground",
-      "width": 60,
-      "height": 38,
+      "width": 80,
+      "height": 54,
       "anchor": "bottom",
       "outline": false,
       "style": "rich",
-      "ramps": ["bark", "wood", "stone"],
-      "detail": "seen from above and in front: a wide low dark hole, much wider than it is high, its upper lip a rough overhang of dug earth with two or three stones and a few thin roots, the inside almost black; in front of it a worn fan of loose earth scraped out by paws, with claw furrows. The outer edge of the earth is ragged and thins out in separate crumbs, no round rim, no wall, no frame, no grass, no animal"
+      "ramps": [
+        "bark",
+        "stone"
+      ],
+      "detail": "NOT an oval pit: a low mound of bare earth, flat along the bottom and rounded at the top, with one dark arched burrow mouth in its lower front, off the middle to the left, the mouth a half circle about a third of the mound's width, its floor level with the ground. The earth is a dull dark brown in large quiet areas of three browns, lit from the upper left, never orange. Two grey stones lean against the mouth, one big, one small; one thick root crosses its top. Below the mouth a short worn tongue of trodden earth, darker than the mound, thins out in a few crumbs. Few big shapes that stay clear at 80 pixels, no speckle, no lone bright pixels, no red, no blue, no grass, no animal, no wall, no frame"
     },
     {
       "name": "wolf_print",
       "ref": "props/dig_spot",
       "what": "one single paw print of a wolf pressed into soft ground, seen from straight above, toes pointing up",
-      "width": 11,
-      "height": 13,
+      "width": 12,
+      "height": 14,
       "anchor": "center",
       "outline": false,
       "style": "rich",
-      "ramps": ["bark"],
-      "detail": "one broad three-lobed heel pad at the bottom and four separate oval toes in an arc above it, a small claw point over each of the two middle toes; every mark one flat dark brown with a slightly lighter lower rim, clear gaps of magenta between the pads. Very small and simple: only the five pads, big and clear. No soil, no ground, no outline ring, no second print"
+      "ramps": [
+        "bark"
+      ],
+      "detail": "a dent in the ground, not an object: one rounded triangle pad at the bottom and four separate oval toes in an arc above it. Every pad is ONE flat very dark brown, all the same, with no light on top, no shading, no highlight, no claws, no red, no blue, no yellow, no orange. Clear gaps of magenta one pixel wide between the pads. Only these five flat shapes"
     }
   ]
 }
