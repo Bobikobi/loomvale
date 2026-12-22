@@ -31,3 +31,42 @@ export function shutTiles(scene: WildGround, x0: number, y0: number, width: numb
   }
   return [...out].sort((a, b) => a - b);
 }
+
+/** What a swimmer's body needs of a tile, in scene px of a 64 px tile: half its width to each side of the middle, and its length up from the tile's foot, where a body stands (the drawn trout is 29 by 30). */
+export const SWIM_BODY = { half: 16, length: 32 } as const;
+
+/** The drawn water of a land: a texel is water from alpha 128, `cell` scene px wide (the still water's baked field, water-rects.ts). */
+export interface DrawnWater {
+  alpha: ArrayLike<number>;
+  gw: number;
+  gh: number;
+  cell: number;
+}
+
+/**
+ * The tiles (y * mapWidth + x, sorted) a swimmer never enters: the map calls a river tile water from bank to bank, and the painting draws sand over part of it, so a trout lay on the
+ * shore. A tile is open when the body is over drawn water everywhere it can be drawn while it stands there or passes to the next open tile (steps go N, E, S and W): the middle column over
+ * the tile's whole height, for a step up or down, and the lower rows over its whole width, for a step to the side. Without the field (`water` undefined: not read yet) every tile is shut,
+ * so a swimmer keeps to the place it lives at. The scene's first tile is map tile (x0, y0).
+ */
+export function dryTiles(water: DrawnWater | undefined, tile: number, x0: number, y0: number, width: number, height: number): number[] {
+  const out: number[] = [];
+  const wet = (px: number, py: number, w: number, h: number): boolean => {
+    if (!water) return false;
+    for (let ty = Math.floor(py / water.cell); ty * water.cell < py + h; ty++) {
+      for (let tx = Math.floor(px / water.cell); tx * water.cell < px + w; tx++) {
+        if (tx < 0 || ty < 0 || tx >= water.gw || ty >= water.gh || water.alpha[ty * water.gw + tx]! < 128) return false;
+      }
+    }
+    return true;
+  };
+  for (let y = 0; y < height; y++) {
+    for (let x = 0; x < width; x++) {
+      const px = (x - x0) * tile;
+      const py = (y - y0) * tile;
+      const open = wet(px + tile / 2 - SWIM_BODY.half, py, SWIM_BODY.half * 2, tile) && wet(px, py + tile - SWIM_BODY.length, tile, SWIM_BODY.length);
+      if (!open) out.push(y * width + x);
+    }
+  }
+  return out;
+}

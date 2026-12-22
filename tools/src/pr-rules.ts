@@ -23,6 +23,8 @@
  *   `Security review: <outcome>`  the /security-review run, owed when the change touches the server, the API routes, the dev pages, the
  *                   feedback code, the workflows or deploy/; a failure from the start.
  * Exempt from both: a pull request from a fork (the manager reviews those by hand), a release (handled by the CLI), and the ledger bot's branch.
+ * Painted code (PAINTED_PATHS) is also asked for the status `e2e on a GPU` on its head (a notice, never a failure): no other test before a release plays the
+ * painted valley, which is the ground every player plays.
  * A seventh, `Kernel: no bump: <why>`, is owed only to a pull request that changes the kernel's State or Action types and leaves KERNEL_VERSION
  * where it was (tools/src/kernel-bump.ts, run beside this by pr-rules-cli.ts, because it reads the two versions of two files).
  * The decision is a pure function of the changed paths and the body; the workflow only feeds it.
@@ -94,6 +96,12 @@ export const CODE_PATHS = /^(?:game|kernel|server|web|tools)\/src\/.+\.(?:ts|tsx
 /** The paths that owe a `Security review:` line: the server, the API routes, the dev pages, the feedback code, the workflows and deploy. */
 export const SECURITY_PATHS = /^(?:server\/src\/|web\/src\/dev\/|web\/src\/pages\/api\/|web\/src\/feedback\/|\.github\/workflows\/|deploy\/)/;
 
+/**
+ * The painted valley: its pictures' lists and the code that draws it. CI plays the browser tests on the pixel ground, so a change here is played by no test
+ * until `pnpm e2e:local <pr> --post` plays it on a GPU (CONTRIBUTING.md).
+ */
+export const PAINTED_PATHS = /^game\/(?:painted\/.+|src\/(?:painted|pool-|water)[^/]*\.(?:ts|json))$/;
+
 /** From this day (UTC) a missing `Code review:` line fails the check; before it, the line is only asked for as a warning (the manager's order, track #1385). */
 export const CODE_REVIEW_ENFORCED_FROM = '2026-12-22';
 
@@ -117,6 +125,8 @@ export interface ReviewContext {
   now?: Date;
   /** a fork, or the ledger bot's branch: no review line is asked and none is ever a problem */
   exempt?: boolean;
+  /** the head commit's status `e2e on a GPU` (success, failure, pending), 'none' when it has none; undefined when it was not read, and then nothing is said */
+  gpuStatus?: string;
 }
 
 /** A pull request from a fork (the manager reviews those by hand) or from the ledger bot's branch owes no review line. */
@@ -193,6 +203,8 @@ export interface Verdict {
   code: string[];
   /** the files that owe a `Security review:` line (none when the pull request is exempt) */
   security: string[];
+  /** the painted valley's files that changed: they ask for the status `e2e on a GPU` */
+  painted: string[];
   tree: TreeForm;
 }
 
@@ -318,6 +330,15 @@ export function decide(changes: readonly Change[], body: string, context: Review
     }
   }
 
+  // Warn-only (the manager's ruling, 22.12.2026): the run needs a GPU, which only one machine has, and a push makes the head a new commit without its status.
+  const painted = changes.filter((c) => PAINTED_PATHS.test(c.path)).map((c) => c.path);
+  if (painted.length > 0 && context.gpuStatus !== undefined && context.gpuStatus !== 'success') {
+    const state = context.gpuStatus === 'none' ? 'has no status "e2e on a GPU"' : `has the status "e2e on a GPU" at ${context.gpuStatus}`;
+    warnings.push(
+      `This pull request changes the painted valley (${painted.slice(0, 3).join(', ')}${painted.length > 3 ? ', ...' : ''}) and its head ${state}. CI plays the pixel ground, so nothing has played this change yet: run \`pnpm e2e:local ${context.prNumber ?? '<this pull request>'} --post\` on a machine with a GPU before it lands. (A notice as of this check's run, which a status posted later does not re-run. It does not fail the check.)`,
+    );
+  }
+
   const treeLine = labelled(body, 'Tree');
   const tree = treeForm(treeLine);
   const forms = '"Tree: <school>/<node ids>" for the nodes it builds or serves, "Tree: extends the tree: <path of the proposal>" for a new branch or node group, or "Tree: none: <why nothing a player can grow in changes>"';
@@ -326,7 +347,7 @@ export function decide(changes: readonly Change[], body: string, context: Review
   } else if (tree === 'unreadable') {
     problems.push(`The body says "Tree: ${treeLine}", which is none of the three forms. Write ${forms}.`);
   }
-  return { problems, warnings, quests, stories, pictures, playerEye, privacy, code, security, tree };
+  return { problems, warnings, quests, stories, pictures, playerEye, privacy, code, security, painted, tree };
 }
 
 /** `git diff --name-status` output (tab separated; a rename lists both paths) as changes. */

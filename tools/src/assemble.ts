@@ -1034,6 +1034,13 @@ function checkMap(b: Bundle, origin: Record<string, string>, issues: Issue[]): v
     retiredSeen.add(r.id);
     if (r.x >= m.width || r.y >= m.height) err(`map.retired_fires.${i}`, 'lies past the edge of the map');
   });
+  const movedSeen = new Set<string>();
+  (m.moved_nodes ?? []).forEach((r, i) => {
+    const key = `${r.id} ${r.x},${r.y}`;
+    if (movedSeen.has(key)) err(`map.moved_nodes.${i}`, `the old tile ${r.x},${r.y} of "${r.id}" is listed twice`);
+    movedSeen.add(key);
+    if (r.x >= m.width || r.y >= m.height) err(`map.moved_nodes.${i}`, 'lies past the edge of the map');
+  });
   const seen = new Set<string>();
   m.slots.forEach((s, i) => {
     if (seen.has(s.id)) err(`map.slots.${i}`, `slot id "${s.id}" is used twice`);

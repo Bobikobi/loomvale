@@ -147,7 +147,8 @@
           "core/maru-house-key"
         ]
       },
-      "locked": "The door is locked."
+      "locked": "The door is locked.",
+      "note": "My map of the ruins. I marked the arch at the north end. After dark, they say."
     }
   }
 }

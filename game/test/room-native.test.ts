@@ -5,7 +5,7 @@ import type { SpriteInfo } from '@game/kernel';
 import bundle from '../src/generated/bundle.json';
 import { uiOriginals } from '../src/cast-scale-ui';
 import { castScaled } from '../src/painted-scale';
-import { FOOD_PROPS, NATIVE, nativeEntries } from '../src/room-native';
+import { FOOD_PROPS, HOME_PROPS, NATIVE, nativeEntries } from '../src/room-native';
 
 const T = 16;
 /** the room's columns and the counter's span in tiles (scenes/room.ts COLS, and the five counter tiles of furnishFood; the scene itself needs Phaser, which no unit test loads) */
@@ -49,11 +49,11 @@ describe('the shop room is laid out for the sheets as drawn', () => {
     expect(nativeEntries(FOOD_PROPS.map((n) => prop(n)), new Map()).size).toBe(0);
   });
 
-  test('every prop the room draws is in FOOD_PROPS, so none is left on the reduced sheet', () => {
+  test("every prop the room draws is in FOOD_PROPS or HOME_PROPS, so none is left on the reduced sheet", () => {
     const src = readFileSync(new URL('../src/scenes/room.ts', import.meta.url), 'utf8');
     const used = new Set([...src.matchAll(/'props\/([a-z_]+)'/g)].map((m) => m[1]!));
     expect(used.size).toBeGreaterThan(10);
-    expect([...used].filter((n) => !FOOD_PROPS.includes(n))).toEqual([]);
+    expect([...used].filter((n) => !FOOD_PROPS.includes(n) && !HOME_PROPS.includes(n))).toEqual([]);
   });
 
   test('the room asks for the native sheets through the one queue, written every time, and reads every sheet it draws through it', () => {
