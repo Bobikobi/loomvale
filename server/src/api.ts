@@ -470,6 +470,8 @@ async function playerIdFor(request: IncomingMessage, resolve: ApiOptions['resolv
 }
 
 async function route(request: IncomingMessage, response: ServerResponse, options: ApiOptions): Promise<void> {
+  // a path such as `//` reads as an address with no host and throws: no endpoint has it
+  if (!URL.canParse(request.url ?? '/', 'http://localhost')) throw new RequestError('Not found.', 404);
   const url = new URL(request.url ?? '/', 'http://localhost');
   // sign-in reads its own query strings (an OAuth callback, an email link) and answers before the game's rules
   if (options.signIn && (await options.signIn.handle(request, response, url))) return;

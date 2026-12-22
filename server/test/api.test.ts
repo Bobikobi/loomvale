@@ -1082,6 +1082,11 @@ describe('the players counter (GET /stats)', () => {
   });
 });
 
+test('a path that reads as no address is not found, not a server error', async () => {
+  const { base } = await api(started());
+  expect((await fetch(`${base}//`)).status).toBe(404);
+});
+
 describe('the jump on the wire (DECISIONS 2026-11-22, the jump and the fall)', () => {
   /** A pair of real valley tiles a walk cannot cross and a jump can: `drop` levels fallen (negative: climbed). */
   function pair(drop: number): { from: Tile; to: Tile } {
