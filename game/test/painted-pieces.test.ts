@@ -10,9 +10,9 @@ const read = <T>(path: string): T => JSON.parse(readFileSync(new URL(`../../${pa
 describe('the land file that names each object by its picture', () => {
   const file = parsePieces(read('game/painted/valley-v1.pieces.json'), 'valley-v1');
 
-  test("the valley's file is the file: one 12-hex id for every number 0 to 652 (652 the lamp post the mend split from house 403)", () => {
+  test("the valley's file is the file: one 12-hex id for every number 0 to 659 (652 the lamp post the mend split from house 403, 653 to 659 the pieces the whole cuts parted)", () => {
     expect(file).toBeDefined();
-    expect(Object.keys(file!.pieces).map(Number).sort((a, b) => a - b)).toEqual(Array.from({ length: 653 }, (_, i) => i));
+    expect(Object.keys(file!.pieces).map(Number).sort((a, b) => a - b)).toEqual(Array.from({ length: 660 }, (_, i) => i));
   });
 
   test("every number the land's woods name has an id, and every id its rests name is one of the file's", () => {

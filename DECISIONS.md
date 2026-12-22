@@ -7651,3 +7651,10 @@ Two lines of the pull request's body, asked by `tools/src/pr-rules.ts`. `Ceiling
 - **Check:** `tools/src/facing-check.ts`, distance as drawn over mirrored, under 1. The two faulty sheets: 1.37 and 1.57; the worst of the rest 0.92 (`elf_jog_left`).
 - **Not judged:** carry clips (the stone covers the head) and sheets without a clip (another drawing's heads, near neither).
 - **Retry when:** a left sheet wears a hat or a hood that hides the face. Model: Claude Opus 5.6.
+
+## 2026-12-22 ✅ The valley's painted pieces are cut whole: a piece holds every pixel the painting gives it (public #1660)
+**Why:** the owner's photographs: things looked cut out and laid on. The first cuts lost rims, feet and undersides, and a cleanup recoloured the painter's contour.
+**What:** 50 of the land's 74 files, cut again from the painting itself; 7 new pieces (653 to 659), 72 broken ones emptied with their numbers kept. Readings moved with each piece's corner.
+**Result:** the flat land differs from the painting on 0.74 % of its pixels, 9.19 % before.
+**Retry when:** the painting changes. A removed piece keeps its number: files that go by number follow the list.
+**Model:** Opus 5.6, lane object-cuts. **Link:** public #1660.

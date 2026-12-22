@@ -124,7 +124,7 @@ describe('a chimney row (the painted air\'s smoke, #1307)', () => {
 
 describe('the valley\'s chimneys (objlib, the atmosphere step\'s smoke points)', () => {
   // the four houses whose picture draws a stack, placed as the land's scene.json places them: scene number, the piece's corner
-  const STACKS = [{ i: 162, x0: 1940, y0: 523 }, { i: 359, x0: 70, y0: 905 }, { i: 403, x0: 1894, y0: 990 }, { i: 67, x0: 1521, y0: 1 }];
+  const STACKS = [{ i: 162, x0: 1940, y0: 521 }, { i: 359, x0: 69, y0: 902 }, { i: 403, x0: 1894, y0: 988 }, { i: 67, x0: 1518, y0: 0 }];
   const chimneys = Object.entries(emitters.emitters).filter(([, list]) => list.some((e) => e.row === 'chimney'));
 
   test('four houses carry one chimney row each: dark, no light, the smoke point inside the stack\'s box and its own foot row beside', () => {

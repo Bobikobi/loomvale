@@ -8,6 +8,8 @@ import { type SheetMaps, contactFoot, rasterCaster } from '../src/pool-casters.j
 
 const file = <T>(name: string): T => JSON.parse(readFileSync(new URL(`../painted/valley-v1.${name}.json`, import.meta.url), 'utf8')) as T;
 const HUT = 'a7d128923c96';
+/** Piece 561, a course of the terrace wall: the wall below it is in the ground, so a cast from its foot drew a dark streak over the wall's face. */
+const TERRACE = '4262c50fea0f';
 
 /** A sheet of one w x h frame, opaque everywhere `solid` says so. */
 function sheet(w: number, h: number, solid: (x: number, y: number) => boolean): SheetMaps {
@@ -78,10 +80,9 @@ describe("the valley's parts that cast nothing", () => {
   const raw = file<Stands>('stand');
   const stands = parseStands(raw, 'valley-v1')!;
 
-  test('only the hut names any, and the reader keeps the flag', () => {
+  test('only the hut and one stretch of the terrace wall name any, and the reader keeps the flag', () => {
     const named = Object.entries(stands.pieces).filter(([, st]) => castlessBoxes(st).length > 0);
-    // until the hut's fence parts carry the flag (the yard pass) none does
-    expect(named.filter(([id]) => id !== HUT).map(([id]) => id)).toEqual([]);
+    expect(named.filter(([id]) => id !== HUT).map(([id]) => id)).toEqual([TERRACE]);
     expect(castlessBoxes(undefined)).toEqual([]);
     expect(castlessBoxes({ parts: [{ box: [0, 0, 1, 1], ground: 2 }, { box: [3, 3, 4, 4], ground: 5, cast: false }] })).toEqual([[3, 3, 4, 4]]);
   });

@@ -95,20 +95,20 @@ describe("the valley's stand file", () => {
     expect(parseStands(raw, 'valley-v1')!.pieces).toEqual(raw.pieces);
   });
 
-  // The hut's yard fence (the yard pass, step 1 of the mend): its pixels are part of the house piece 403 (the piece's own px, 201 x 150, its foot row 149), so a body walks behind
+  // The hut's yard fence (the yard pass, step 1 of the mend): its pixels are part of the house piece 403 (the piece's own px, 201 x 152, its foot row 151), so a body walks behind
   // and in front of it. A pixel is drawn over a body whose feet are on a row behind the ground row the pixel stands over (the rule at the top of painted-stand.ts).
   describe("the hut's new yard fence (piece 403)", () => {
     const st = raw.pieces['a7d128923c96']!;
-    const FOOT = 149;
+    const FOOT = 151;
     const over = (x: number, y: number, feet: number): boolean => {
       const g = groundAt(st, FOOT, x, y);
       return g !== undefined && g > feet;
     };
     // pixels of the fence as the piece holds them, each with the row its post (or rail) stands on: post 1 (the westmost) and post 4 (the eastmost), a rail between
     const cases: [string, number, number, number][] = [
-      ['post 1', 26, 100, 116],
-      ['post 4', 95, 140, 149],
-      ['the rail between posts 2 and 3', 73, 130, 147],
+      ['post 1', 26, 102, 118],
+      ['post 4', 95, 142, 151],
+      ['the rail between posts 2 and 3', 73, 132, 149],
     ];
 
     test.each(cases)('%s stands over its own foot row, not over baked ground', (_name, x, y, foot) => {
