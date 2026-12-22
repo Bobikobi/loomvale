@@ -87,6 +87,7 @@
     "frame:gate": "tsx tools/src/frame-gate.ts",
     "feel:split": "tsx tools/src/feel-split.ts",
     "pixel:compare": "tsx tools/src/pixel-compare.ts",
+    "remote": "tsx tools/src/remote/cli.ts",
     "measure:queue": "tsx tools/src/measure-queue.ts",
     "valley:deadmap": "tsx tools/src/dead-screens-cli.ts",
     "tree:coverage": "tsx tools/src/tree/cli.ts",
