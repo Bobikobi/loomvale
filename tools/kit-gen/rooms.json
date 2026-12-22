@@ -168,7 +168,6 @@
    "anchor": "bottom",
    "style": "rich",
    "ramps": [
-    "wood",
     "bark",
     "plum",
     "green",
@@ -177,7 +176,10 @@
    "subject": "core/props/jar_shelf",
    "verb": "still",
    "view": "front",
-   "detail": "Not drawn from this spec: the library drawing b134b2452401e718 brought in by docs/art/reuse/rooms/library.py."
+   "detail": "Not drawn from this spec: the library drawing b134b2452401e718 brought in by docs/art/reuse/rooms/library.py.",
+   "seen": "a standing wooden shelf with two boards, five corked bottles in purple, amber and green and one rolled cloth",
+   "confirmed_by": "lane rooms, by eye, on the library drawing itself (22.12)",
+   "palette": "ramp-added"
   },
   {
    "name": "shop_cat",
@@ -194,7 +196,10 @@
    "subject": "core/props/shop_cat",
    "verb": "still",
    "view": "front",
-   "detail": "Not drawn from this spec: the library drawing a6723585527d4929 brought in by docs/art/reuse/rooms/library.py."
+   "detail": "Not drawn from this spec: the library drawing a6723585527d4929 brought in by docs/art/reuse/rooms/library.py.",
+   "seen": "a cat curled asleep, its tail round its body, seen from the front and a little above",
+   "confirmed_by": "lane rooms, by eye, on the library drawing itself (22.12)",
+   "palette": "ramp-added"
   },
   {
    "name": "counter",
@@ -238,9 +243,7 @@
     "stone",
     "red",
     "bark",
-    "wood",
-    "fire",
-    "linen"
+    "fire"
    ],
    "style_refs": [
     "content/kit/core/props/maru_desk.png",
