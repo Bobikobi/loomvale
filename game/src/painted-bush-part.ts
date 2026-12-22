@@ -18,7 +18,7 @@ export interface PartClump {
   readonly half: number;
 }
 
-/** True for a bush she can walk into: a leafy piece of the size, whose foot cell is not a blocker. */
+/** True for a bush she can walk into: a leafy piece of the size, whose foot cell is not a blocker (`blocked`; painted.ts passes false: a clump parts only while her feet are in its foot band, which a blocked foot keeps her out of). */
 export function enterable(w: number, h: number, blocked: boolean): boolean {
   return !blocked && w >= ENTERABLE.w && h >= ENTERABLE.h;
 }

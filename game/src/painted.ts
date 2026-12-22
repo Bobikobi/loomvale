@@ -5192,6 +5192,7 @@ export class PaintedMount {
       // nothing is worked out for a piece out of view: it is set again the frame it comes within the margin of it
       if (!inReach(l.box, view)) {
         l.mesh?.setReach(false);
+        if (l.part) l.part.push.fill(0);
         continue;
       }
       work.near++;
@@ -5203,6 +5204,8 @@ export class PaintedMount {
           this.stepClumps(l, t, dt);
           continue;
         }
+        // the sprite is drawn at the plain lean: a push left over would come back stale when the mesh does
+        if (l.part) l.part.push.fill(0);
       }
       const k = leanNow(l.o, l.lean, t, this.wind);
       if (k === l.shown) continue;
