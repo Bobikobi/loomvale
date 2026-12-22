@@ -1,6 +1,6 @@
 /**
  * The painting's own things in place of the kit's, the pure part (no Phaser, no browser): which drawing a placed kit piece wears on a painted land, and the frame a cut is set in.
- * The owner, 22.12: "something is still not polished in how the objects are cut and pasted". A kit piece came from another hand: a near-black ring, flat steps, a coarser grid. On a land
+ * A kit piece came from another hand: a near-black ring, flat steps, a coarser grid. On a land
  * whose painting holds the same thing, the piece wears that drawing, cut from the painting pixel for pixel (docs/art/reuse/kit-hand/pack.py). It is a picture only: the name, the place,
  * the foot, the work and every rule stay the kit's.
  */
