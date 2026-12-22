@@ -1540,7 +1540,7 @@ export class WorldScene extends Phaser.Scene {
       const name = baseName(p.sprite);
       if (p.hazard) {
         // a hazard steps through no cycle: its frame and its showing follow the hour (shadeFor)
-        const spr = kitSprite(this, cx, bottom, p.sprite, 0).setOrigin(0.5, 1).setDepth(p.solid ? bottom : DEPTH.flat);
+        const spr = kitSprite(this, cx, bottom, p.sprite, 0).setOrigin(0.5, 1).setDepth(propDepth(name, p.solid, bottom, DEPTH.flat));
         const rule = p.id === undefined ? undefined : hazardsOf(this.b).find((h) => h.id === p.id);
         // a walking wolf shows only its eyes at night: the pair over its glow, and the flare as it sees the player
         const glow = (tex: string, depth: number) =>
@@ -1581,7 +1581,7 @@ export class WorldScene extends Phaser.Scene {
         if (look) img.setFlipX(look.flip).setAngle(look.angle);
         else img.setFlipX(mirroredAt(name, p.x, p.y));
         const pivot = this.b.sprites[p.sprite]?.sign_pivot;
-        img.setDepth(propDepth({ name, solid: p.solid, hangs: pivot !== undefined }, bottom, DEPTH.flat));
+        img.setDepth(propDepth(name, p.solid, bottom, DEPTH.flat));
         if (pivot) this.signBoards.add(img, pivot, p.id ?? `${this.b.map.id}:${p.sign ?? p.sprite}@${p.x},${p.y}`);
         // a picture that draws a lamp gives it to the night pool: the pool at its foot, the glow at its glass (the sprite's `emitters`)
         const lamps = lampsOf(p.sprite);
@@ -1634,7 +1634,7 @@ export class WorldScene extends Phaser.Scene {
    * hearth for the burning one; its flames and glow wait for the kernel's burn.
    */
   private buildFire(id: string, p: { w: number; solid: boolean; sprite: string }, cx: number, bottom: number): void {
-    const depth = p.solid ? bottom : DEPTH.flat;
+    const depth = propDepth(baseName(p.sprite), p.solid, bottom, DEPTH.flat);
     const spr = kitSprite(this, cx, bottom, p.sprite, 0).setOrigin(0.5, 1).setDepth(depth);
     this.fires.set(id, this.fireAtTile(spr, p.sprite, depth, id));
   }

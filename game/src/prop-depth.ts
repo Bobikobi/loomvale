@@ -1,7 +1,9 @@
+import { variantBase } from './cast';
+
 /**
- * Where a map's prop sorts against the figure. What stands sorts by its foot row (the bottom of its tile), so a body behind it is covered and a body before it covers it.
- * What lies on the ground (a road's stones, grass to walk through) sorts under every body. `solid` says only whether a foot may cross the tile: a tree she can walk past
- * stands as every tree does (the owner: the figure is never drawn over a tree she stands behind).
+ * Where a map's prop sorts against the figure. `solid` says whether a body can cross the tile; it says nothing of how a thing sorts. What stands up, a tree or a post she
+ * can walk past too, sorts by its foot row (the bottom of its tile): a body behind it is covered and a body before it covers it. Only what lies flat on the ground stays
+ * under every body.
  */
 
 /** The figure wins a tie by a quarter of a world unit (one art px): a part whose foot row is her feet's row lies under her, one a row further forward covers her. */
@@ -12,12 +14,13 @@ export function figureDepth(y: number, feetBelow: number, cap: number): number {
   return Math.min(y + feetBelow, cap) + FEET_TIE;
 }
 
-/** Whether a kit picture is a tree, by its base name: `tree_oak`, `dead_tree`, `young_tree`. */
-export function isTree(name: string): boolean {
-  return /(^|_)tree(_|$)/.test(name);
-}
+/**
+ * The kit's props that lie flat on the ground, by name; every other prop stands up. The classes `flat-round` and `flat-ground` of tools/src/angles/classes.json, which
+ * the game does not carry: test/prop-depth.test.ts holds the two together.
+ */
+export const LIES_FLAT: ReadonlySet<string> = new Set(['crossing_mark', 'hazard_pit', 'campfire_lit', 'campfire_unlit']);
 
-/** A prop's depth: `bottom` (its foot row, world units) when it stands, else `flat`. `hangs`: a board that hangs on a pivot. */
-export function propDepth(p: { name: string; solid: boolean; hangs?: boolean }, bottom: number, flat: number): number {
-  return p.solid || p.hangs === true || isTree(p.name) ? bottom : flat;
+/** A prop's depth by its picture's name: `bottom` (its foot row, world units), or `flat` when it lies on the ground and a body can cross it. */
+export function propDepth(name: string, solid: boolean, bottom: number, flat: number): number {
+  return !solid && LIES_FLAT.has(variantBase(name)) ? flat : bottom;
 }
