@@ -37,6 +37,7 @@ describe('the pool draws its own rectangles into its light map (hold=poolgl)', (
       contextLost: false,
       renderNodes: { startStandAloneRender: () => void log.push('batch out') },
       glVAOWrappers: [] as unknown[],
+      glWrapper: { updateVAO: (s: { vao: null }) => void log.push(`bound ${s.vao}`) },
       createProgram: () => ({ setUniform: (n: string, v: unknown) => void uniforms.push([n, v]) }),
       createVertexBuffer: (data: ArrayBuffer) => ({ data, update: (bytes: number) => void log.push(`send ${bytes}`) }),
       createVAO: (_p: unknown, _i: null, layouts: { layout: { stride: number; instanceDivisor: number; layout: { name: string; offset: number }[] } }[]) => {
@@ -91,7 +92,8 @@ describe('the pool draws its own rectangles into its light map (hold=poolgl)', (
     const gl = new PoolGl(renderer as never);
     log.length = 0;
     gl.destroy();
-    expect(log.sort()).toEqual(['buffer gone', 'program gone', 'vao gone']);
+    // no vertex array is bound when the program goes: the engine's program turns attributes off on the bound one
+    expect(log).toEqual(['bound null', 'vao gone', 'buffer gone', 'program gone']);
     expect(renderer.glVAOWrappers).toHaveLength(0);
   });
 });

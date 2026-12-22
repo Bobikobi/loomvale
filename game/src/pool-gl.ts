@@ -73,6 +73,7 @@ export interface PoolRenderer {
   contextLost: boolean;
   renderNodes: { startStandAloneRender(): void };
   glVAOWrappers: Vao[];
+  glWrapper: { updateVAO(state: { vao: null }): void };
   createProgram(vs: string, fs: string): Program;
   createVertexBuffer(data: ArrayBuffer, usage: number): Buffer;
   createVAO(program: Program, index: null, layouts: unknown[]): Vao;
@@ -133,6 +134,8 @@ export class PoolGl {
   destroy(): void {
     const k = this.r.glVAOWrappers.indexOf(this.vao);
     if (k >= 0) this.r.glVAOWrappers.splice(k, 1);
+    // the engine's program turns attributes off on whatever vertex array is bound as it goes: none is, so no batch of the engine's loses its own
+    this.r.glWrapper.updateVAO({ vao: null });
     this.vao.destroy();
     this.r.deleteBuffer(this.buffer);
     this.r.deleteProgram(this.program);
