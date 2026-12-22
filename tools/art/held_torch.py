@@ -34,6 +34,8 @@ INK = (27, 26, 46, 255)
 # the flame sprite's foot lies this far under its anchor on the torch's head (held-torch.ts FLAME_SEAT)
 FLAME_SEAT = 4
 LOOSE = 220
+# the sheet whose first frame is the race's standing body (game/src/figure-base.ts standSheet)
+STAND = {'human': 'idle', 'elf': 'hit', 'skeleton': 'hit'}
 VIEWS = {'human': ['front', 'left', 'back'], 'elf': ['front', 'back'], 'skeleton': ['front']}
 
 
@@ -113,7 +115,7 @@ def shorten(moved, spec):
 
 def fit_of(kit, race, view):
     """The kit's fit of the race's standing sheet in a view (art px per sheet px), kit.json clip.fit_permille."""
-    return kit['kit']['sprites'][f'chars/{race}_hit_{view}']['clip']['fit_permille'] / 1000
+    return kit['kit']['sprites'][f'chars/{race}_{STAND[race]}_{view}']['clip']['fit_permille'] / 1000
 
 
 def build(out_root, cuts=True):
@@ -128,7 +130,7 @@ def build(out_root, cuts=True):
             key = f'{race}_{view}'
             spec = src['pieces'][key]
             full = frames(os.path.join(SRC, spec['full']))[0]
-            base = frames(os.path.join(ROOT, CHARS, f'{race}_hit_{view}.png'))[0]
+            base = frames(os.path.join(ROOT, CHARS, f'{race}_{STAND[race]}_{view}.png'))[0]
             top = int(np.nonzero(base[:, :, 3] > 127)[0].min())
             hx = np.nonzero(base[top:top + 22, :, 3] > 127)[1]
             ref = base[top:top + 22, hx.min():hx.max() + 1]
@@ -182,6 +184,11 @@ def build(out_root, cuts=True):
                         if f[:, :, 3].max() == 0:
                             break
                         offs.append(list(match(ref, top, x0, f, range(-8, 32), range(-16, 17))))
+                    # a sheet that leans her: the head leads the trunk, so across the hand is laid from the trunk (src.json `trunk_dx`), up and down it rides with the head, less the lean's own drop
+                    lean = src.get('trunk_dx', {}).get(name)
+                    if lean is not None:
+                        drop = min(o[1] for o in offs)
+                        offs = [[lean, o[1] - drop] for o in offs]
                     data['sheets'][name] = offs
     data['rub'] = src['rub']
     data['light'] = light
@@ -214,7 +221,7 @@ def outputs():
     out = [DATA]
     for race, views in VIEWS.items():
         out += [CHARS + f'{race}_torch_{v}.png' for v in views]
-    out += [PROPS + f'torch_flame_{h}{e}.png' for h in (13, 14, 18) for e in ('', '_e')]
+    out += [PROPS + f'torch_flame_{h}{e}.png' for h in (10, 13, 18) for e in ('', '_e')]
     return out
 
 
