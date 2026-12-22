@@ -1657,7 +1657,7 @@ async function play(browser: Browser, url: string, run: Run): Promise<void> {
       await me.step((await me.state()).facing);
       const opened = await me.talkThrough();
       await me.idle('the arch opening');
-      if (!opened.some((l) => l.includes('way runs under it'))) throw new Error(`no word of the way under the arch: ${opened.join(' / ')}`);
+      if (!opened.some((l) => l.includes('way runs under the broken arch'))) throw new Error(`no word of the way under the arch: ${opened.join(' / ')}`);
       if ((await me.quest('core/the-night-arch')) !== 'done') throw new Error('the-night-arch is not done');
       const restored = await page.eval<string[]>('__e2e.player().restored');
       if (!restored.includes('core/arch-way')) throw new Error(`the arch way did not open: [${restored.join(', ')}]`);
