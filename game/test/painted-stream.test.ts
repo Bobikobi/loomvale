@@ -1,6 +1,7 @@
+import { readFileSync } from 'node:fs';
 import { describe, expect, test } from 'vitest';
 
-import { PaintedStream, RETRY_MS, STREAM, layerKey, type StreamConfig, type StreamLayerMeta, type StreamPort, type StreamUnitMeta } from '../src/painted-stream.js';
+import { PaintedStream, RETRY_MS, STREAM, decodeLayer, layerKey, type StreamConfig, type StreamLayerMeta, type StreamPort, type StreamUnitMeta } from '../src/painted-stream.js';
 
 /** a land of `cols` x `rows` units of 1280 x 896 (20 x 14 cells), six layers each of the unit's size */
 function land(cols: number, rows: number, uw = 1280, uh = 896): StreamUnitMeta[] {
@@ -68,6 +69,30 @@ function rig(units: StreamUnitMeta[], cfg: Partial<StreamConfig> = {}, bands = 0
 
 /** the phone's camera (844 x 390) centred on a point */
 const at = (x: number, y: number) => ({ player: [x, y] as const, view: { x: x - 422, y: y - 195, w: 844, h: 390 } });
+
+describe('a unit narrower than its padded file', () => {
+  // the valley's right column: the unit is 1203 px wide, its ground file 1280, the rest black
+  const file = { width: 1280, height: 896 };
+  const layer: StreamLayerMeta = { name: 'ground', file: 'tiles/ground-1-0.webp', w: 1203, h: 896, bytes: 1 };
+  const make = (b: typeof file, x: number, y: number, w: number, h: number, options?: ImageBitmapOptions) => Promise.resolve({ of: b, x, y, width: w, height: h, turned: options?.imageOrientation === 'flipY' });
+
+  test('its picture is cut to the size of the index, turned over and plain, so every reader spreads the unit\'s own pixels over it', async () => {
+    const pair = await decodeLayer(file, layer, make);
+    expect(pair.map((p) => [p.x, p.y, p.width, p.height, p.turned])).toEqual([[0, 0, 1203, 896, true], [0, 0, 1203, 896, false]]);
+    // a shader's 0 to 1 over the unit: the stream at column 572 was read from column 609 of the whole file
+    const columnAt = (picture: { width: number }): number => ((572.5 / layer.w) * picture.width) | 0;
+    expect(columnAt(file)).toBe(609);
+    for (const p of pair) expect(columnAt(p)).toBe(572);
+  });
+
+  test('the scene decodes every layer of every unit that way, the only door the water, the mist and the meadow get their ground through', () => {
+    const scene = readFileSync(new URL('../src/painted.ts', import.meta.url), 'utf8');
+    const from = scene.indexOf('this.stream = new PaintedStream<');
+    const port = scene.slice(from, scene.indexOf('upload:', from));
+    expect(port).toMatch(/decode: \(b, layer\) => decodeLayer\(b, layer, /);
+    expect(port).not.toContain('decodeBoth(');
+  });
+});
 
 describe('the painted stream (V5b)', () => {
   test('the standing unit lights first: its three first layers are the first fetched, two at once, and the relief comes after', async () => {
