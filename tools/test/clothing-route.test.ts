@@ -62,6 +62,7 @@ describe('the clothing route', () => {
     // 47.4 on small cells (19.12, DECISIONS 2026-12-19; 47.5 on the old cells)
     // 21.12, Maru one tile west (public #1521): 45.7 passed
     // 22.12, the nodes behind painted crowns moved (public #1553): 45.4 passed
-    expect(Math.round(set.at / MIN * 10) / 10).toBe(45.4);
+    // 22.12, the third dig spot at the gate moved two tiles, out from behind the arch's bowl: 45.5 passed
+    expect(Math.round(set.at / MIN * 10) / 10).toBe(45.5);
   }, 120_000);
 });

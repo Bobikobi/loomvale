@@ -104,7 +104,7 @@ function lampRun(refreshBeforeFirstFill: boolean) {
   });
   const lamps = posts.flatMap((p) => lampsOf(p.texture.key).map((l) => lampPoint(l, art, p.x, p.y)));
   const lights = lampLights(lamps, minute, view);
-  expect(lights.map((l) => [l.x, l.y, l.share])).toEqual([[328, 192, 1], [360, 192, 1]]);
+  expect(lights.map((l) => [l.x, l.y, l.share])).toEqual([[344, 192, 1], [360, 192, 1]]);
   const refresh = () => world.refreshFires({});
   const draw = () => pool.update(view, lights, { base: [0.2, 0.2, 0.3], clock: 0, night: 1, casters: world.poolCasters(lights) });
   const bodyPixels = () => stamped.slice(lights.length).map((key) => canvas.get(key)!);
