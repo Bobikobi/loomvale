@@ -7,7 +7,7 @@
 # when it changes so that the baked page is current.
 set -euo pipefail
 
-REPO_URL=${ART_LIBRARY_REPO:-https://github.com/Bobikobi/GAME.git}
+REPO_URL=${ART_LIBRARY_REPO:-https://github.com/Bobikobi/loomvale.git}
 BRANCH=${ART_LIBRARY_BRANCH:-develop}
 CHECKOUT=${ART_LIBRARY_CHECKOUT:-$HOME/.cache/art-library/checkout}
 OUT=${ART_LIBRARY_OUT:-$HOME/Projects/GAME/.scratch/art-library}

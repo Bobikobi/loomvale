@@ -5,14 +5,14 @@
 # branches in. It never touches the paid account: only accounts the pool marks "nightly" (all free) are read.
 #
 # Safe to run any time, from any directory, twice a day: a second run on the same date does nothing.
-#   ART_PIXELLAB_REPO      the repository (default: GitHub Bobikobi/GAME)
+#   ART_PIXELLAB_REPO      the repository (default: GitHub Bobikobi/loomvale)
 #   ART_PIXELLAB_CHECKOUT  its own checkout (default ~/.cache/art-pixellab/checkout)
 #   ART_PIXELLAB_STATE     what was made and the log (default ~/.local/state/art-pixellab)
 #   ART_PIXELLAB_ALERT     a command that takes one line of text and tells the manager (the manager's pending channel)
 #   ART_PIXELLAB_GH_USER   the GitHub account that opens the pull request (default Bobikobi)
 set -euo pipefail
 
-REPO_URL=${ART_PIXELLAB_REPO:-https://github.com/Bobikobi/GAME.git}
+REPO_URL=${ART_PIXELLAB_REPO:-https://github.com/Bobikobi/loomvale.git}
 CHECKOUT=${ART_PIXELLAB_CHECKOUT:-$HOME/.cache/art-pixellab/checkout}
 STATE=${ART_PIXELLAB_STATE:-$HOME/.local/state/art-pixellab}
 ALERT=${ART_PIXELLAB_ALERT:-}

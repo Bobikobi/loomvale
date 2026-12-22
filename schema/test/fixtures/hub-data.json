@@ -3,7 +3,7 @@
   "format": 1,
   "built_at": "2026-10-07T15:00:00Z",
   "source": {
-    "repository": "Bobikobi/GAME",
+    "repository": "Bobikobi/loomvale",
     "ref": "develop",
     "sha": "d3318bd",
     "content_tag": "7f3a9c1e2b5d",
@@ -25,7 +25,7 @@
       "records": 33,
       "commits": 212,
       "extensions": ["core/berry", "core/trowel"],
-      "url": "https://github.com/Bobikobi/GAME/tree/develop/content/core"
+      "url": "https://github.com/Bobikobi/loomvale/tree/develop/content/core"
     },
     {
       "handle": "trout-maker",
@@ -35,7 +35,7 @@
       "records": 1,
       "commits": 3,
       "extensions": ["trout-maker/river-trout"],
-      "url": "https://github.com/Bobikobi/GAME/tree/develop/content/extensions/trout-maker"
+      "url": "https://github.com/Bobikobi/loomvale/tree/develop/content/extensions/trout-maker"
     }
   ],
   "reviewers": [
@@ -48,7 +48,7 @@
       "title": "Berry bush",
       "creator": "core",
       "file": "content/core/resources/berry.json",
-      "url": "https://github.com/Bobikobi/GAME/blob/develop/content/core/resources/berry.json",
+      "url": "https://github.com/Bobikobi/loomvale/blob/develop/content/core/resources/berry.json",
       "slot": "core/grove-1",
       "ai_tools": []
     },
@@ -58,7 +58,7 @@
       "title": "Trowel",
       "creator": "core",
       "file": "content/core/recipes/trowel.json",
-      "url": "https://github.com/Bobikobi/GAME/blob/develop/content/core/recipes/trowel.json",
+      "url": "https://github.com/Bobikobi/loomvale/blob/develop/content/core/recipes/trowel.json",
       "ai_tools": []
     },
     {
@@ -67,14 +67,14 @@
       "title": "River trout",
       "creator": "trout-maker",
       "file": "content/extensions/trout-maker/resources/river-trout.json",
-      "url": "https://github.com/Bobikobi/GAME/blob/develop/content/extensions/trout-maker/resources/river-trout.json",
+      "url": "https://github.com/Bobikobi/loomvale/blob/develop/content/extensions/trout-maker/resources/river-trout.json",
       "slot": "core/riverbank-2",
       "ai_tools": ["Claude Code"],
       "merged_at": "2026-10-06T19:40:00Z"
     }
   ],
   "kits": [
-    { "id": "core/base-kit", "title": "Base kit", "creator": "core", "sprites": 118, "url": "https://github.com/Bobikobi/GAME/tree/develop/content/kit/core" }
+    { "id": "core/base-kit", "title": "Base kit", "creator": "core", "sprites": 118, "url": "https://github.com/Bobikobi/loomvale/tree/develop/content/kit/core" }
   ],
   "slots": [
     { "id": "core/grove-1", "kind": "resource", "label": "Grove", "x": 12, "y": 8, "w": 2, "h": 2, "filled_by": "core/berry" },
@@ -85,7 +85,7 @@
     {
       "number": 12,
       "title": "A fish for the riverbank",
-      "url": "https://github.com/Bobikobi/GAME/issues/12",
+      "url": "https://github.com/Bobikobi/loomvale/issues/12",
       "author": "bobikobi",
       "kind": "resource",
       "support": 6,
@@ -97,7 +97,7 @@
     {
       "number": 14,
       "title": "Weather in the valley",
-      "url": "https://github.com/Bobikobi/GAME/issues/14",
+      "url": "https://github.com/Bobikobi/loomvale/issues/14",
       "author": "trout-maker",
       "kind": "other",
       "support": 2,
@@ -111,7 +111,7 @@
     {
       "number": 15,
       "title": "River trout",
-      "url": "https://github.com/Bobikobi/GAME/pull/15",
+      "url": "https://github.com/Bobikobi/loomvale/pull/15",
       "author": "trout-maker",
       "state": "merged",
       "slots": ["core/riverbank-2"],
@@ -133,7 +133,7 @@
     {
       "number": 18,
       "title": "Moss lantern",
-      "url": "https://github.com/Bobikobi/GAME/pull/18",
+      "url": "https://github.com/Bobikobi/loomvale/pull/18",
       "author": "mossy",
       "state": "open",
       "slots": ["core/ruin-east"],
@@ -155,28 +155,28 @@
     {
       "number": 16,
       "title": "Next discovery",
-      "url": "https://github.com/Bobikobi/GAME/issues/16",
+      "url": "https://github.com/Bobikobi/loomvale/issues/16",
       "kind": "discovery",
       "state": "open",
       "opened_at": "2026-10-05T07:10:00Z",
       "closes_at": "2026-10-12T07:10:00Z",
       "options": [
-        { "key": "docs/discovery/harbour.md", "title": "The harbour", "url": "https://github.com/Bobikobi/GAME/blob/develop/docs/discovery/harbour.md", "bar": 100, "percent": null },
-        { "key": "docs/discovery/mine.md", "title": "The old mine", "url": "https://github.com/Bobikobi/GAME/blob/develop/docs/discovery/mine.md", "bar": 60, "percent": null }
+        { "key": "docs/discovery/harbour.md", "title": "The harbour", "url": "https://github.com/Bobikobi/loomvale/blob/develop/docs/discovery/harbour.md", "bar": 100, "percent": null },
+        { "key": "docs/discovery/mine.md", "title": "The old mine", "url": "https://github.com/Bobikobi/loomvale/blob/develop/docs/discovery/mine.md", "bar": 60, "percent": null }
       ]
     }
   ],
-  "summary": { "week": "2026-W41", "number": 17, "url": "https://github.com/Bobikobi/GAME/issues/17", "posted_at": "2026-10-05T07:07:00Z" },
+  "summary": { "week": "2026-W41", "number": 17, "url": "https://github.com/Bobikobi/loomvale/issues/17", "posted_at": "2026-10-05T07:07:00Z" },
   "feed": [
-    { "number": 12, "title": "Glade fig bushes for the Quiet glade", "url": "https://github.com/Bobikobi/GAME/pull/12", "author": "example-builder", "maker": "person", "state": "review", "created_at": "2026-10-06T09:00:00Z", "updated_at": "2026-10-07T08:30:00Z", "missing": [] },
-    { "number": 9, "title": "The fight tick tells the screen each strike's outcome", "url": "https://github.com/Bobikobi/GAME/pull/9", "author": "bobikobi", "maker": "team", "state": "draft", "created_at": "2026-10-05T09:00:00Z", "updated_at": "2026-10-06T12:00:00Z", "missing": [] }
+    { "number": 12, "title": "Glade fig bushes for the Quiet glade", "url": "https://github.com/Bobikobi/loomvale/pull/12", "author": "example-builder", "maker": "person", "state": "review", "created_at": "2026-10-06T09:00:00Z", "updated_at": "2026-10-07T08:30:00Z", "missing": [] },
+    { "number": 9, "title": "The fight tick tells the screen each strike's outcome", "url": "https://github.com/Bobikobi/loomvale/pull/9", "author": "bobikobi", "maker": "team", "state": "draft", "created_at": "2026-10-05T09:00:00Z", "updated_at": "2026-10-06T12:00:00Z", "missing": [] }
   ],
   "gaps": [
-    { "rule": "no_picture", "id": "core/elder", "file": "content/core/npcs/elder.json", "url": "https://github.com/Bobikobi/GAME/blob/develop/content/core/npcs/elder.json", "line": "only the old 16 px picture (core/base-kit:chars/elder), waiting for its redraw" }
+    { "rule": "no_picture", "id": "core/elder", "file": "content/core/npcs/elder.json", "url": "https://github.com/Bobikobi/loomvale/blob/develop/content/core/npcs/elder.json", "line": "only the old 16 px picture (core/base-kit:chars/elder), waiting for its redraw" }
   ],
   "tasks": [
-    { "number": 40, "title": "Draw the well in the town square", "url": "https://github.com/Bobikobi/GAME/issues/40", "state": "free" },
-    { "number": 41, "title": "Name the lane behind the mill", "url": "https://github.com/Bobikobi/GAME/issues/41", "state": "taken", "until": "2026-10-14T09:00:00Z" }
+    { "number": 40, "title": "Draw the well in the town square", "url": "https://github.com/Bobikobi/loomvale/issues/40", "state": "free" },
+    { "number": 41, "title": "Name the lane behind the mill", "url": "https://github.com/Bobikobi/loomvale/issues/41", "state": "taken", "until": "2026-10-14T09:00:00Z" }
   ],
   "world": { "drawn": 15, "whole": 2280, "as_of": "2026-10-07", "next": "The first block walked in the live game" },
   "parameters": {
