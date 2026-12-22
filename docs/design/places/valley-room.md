@@ -22,12 +22,12 @@ The card of [PLACE_LOOK.md](../../art/PLACE_LOOK.md) section 1 for the inside of
 | Back wall, two runs | `core/props/room_wall_left`, `room_wall_right` | drawn 22.12, laid from our own boards |
 | Window, day and night | `core/props/shop_window` | drawn 22.12 |
 | Runner and door mat | `core/props/runner`, `door_mat` | drawn 22.12 |
-| Stove in its brick chimney, three frames | `core/props/hearth` | to draw |
-| Counter, scale | `core/props/counter`, `scale` | to draw |
+| Stove in its brick chimney, three frames | `core/props/hearth` | drawn 22.12 |
+| Counter, scale | `core/props/counter`, `scale` | drawn 22.12 |
 | Sleeping cat | `core/props/shop_cat` | drawn 22.12, from a cat in the drafts store |
 | Jar shelf | `core/props/jar_shelf` | drawn 22.12, from the kit shelf's own drawing |
 | Barrel | `core/props/pear_barrel` | drawn 22.12 |
-| Crate, sack, potted herb | `core/props/mushroom_crate`, `flour_sack`, `potted_herb` | to draw |
+| Crate, sack, potted herb | `core/props/mushroom_crate`, `flour_sack`, `potted_herb` | drawn 22.12 |
 | Food sign, outside the door | `core/props/shop_sign_food` | to draw |
 | Desk and wall map | `core/props/maru_desk`, `maru_map` | exists (#1654), kept as drawn |
 
