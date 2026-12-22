@@ -2295,11 +2295,12 @@ export class PaintedMount {
 
   /** The places restored so far: what stood only until one of them goes, its drawing and its foot line in one step. */
   placesRestored(restored: readonly string[]): void {
-    if (restored.length === this.restored.length && restored.every((id, k) => id === this.restored[k])) return;
+    // a land shown elsewhere than at its own place keeps its whole drawing (showPieces), so it keeps its lines too
+    if (!this.baseMode || (restored.length === this.restored.length && restored.every((id, k) => id === this.restored[k]))) return;
     this.restored = [...restored];
-    const had = this.cleared.size;
+    const had = [...this.cleared].join();
     this.layBlocks();
-    if (this.cleared.size === had) return;
+    if ([...this.cleared].join() === had) return;
     this.showPieces();
     // the lamps' light on standing faces: the whole mask again, without what went (or with it, for a new game)
     this.standingFull = true;
