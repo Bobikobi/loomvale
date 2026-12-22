@@ -4075,22 +4075,29 @@ export class PaintedMount {
     return !this.hold.has('nocover') && isMassPiece(o, this.scene);
   }
 
+  /**
+   * After the world's bodies are made: the land's pieces go to the cast layer, when there is one, and the figure and the kit's pieces go into the lights pipeline, ALWAYS.
+   * The cast layer is made only on a tier with detail (world.ts buildCasters, RICH.detail); until 21.12 a land without it (Low, `?rich=none`) returned before the lights,
+   * so the figure, the town's people and the kit's props stood outside them: their drawn colours by day, and at night not darkened by the night's light as the ground is,
+   * then lifted by the pool as if they were (the elder at 22:00 x2.3 the ground before any lamp; the owner's eye on Maru by the lamp, 20.12).
+   */
   afterCasters(): void {
     const cast = this.world.cast;
-    if (!cast) return;
-    cast.flat = this.hold.has('flatcast');
-    const leaning = new Set<Phaser.GameObjects.GameObject>(this.leaners.map((l) => l.spr));
-    // a piece that fills the picture is the painting's whole wood: it has no foot of its own to throw a shadow from, and a wood shades its floor by its cover (lightCover)
-    this.sprites.forEach((spr, k) => {
-      if (this.massOf(this.spriteObj[k]!)) return;
-      // a fallen log lies along the ground and a half-buried stone is sunk in it (the land's rests): their shadows hug them (L15, L16)
-      const made = cast.add(spr, 'standing', leaning.has(spr) ? 'rest' : 'drawn', false, restOf(this.rests, this.pictureIds, this.spriteObj[k]!.i));
-      const less = pieceLean(this.spriteObj[k]!) === 0 ? this.castlessOf(this.spriteObj[k]!.i).castless : undefined;
-      if (less) made.castless = less;
-    });
-    this.woods?.sprites.forEach((spr) => cast.add(spr, 'standing', 'drawn'));
-    if (this.animal) cast.add(this.animal, 'standing', 'moving');
-    cast.weaken = (wx, wy) => this.coverShadeOf((wx - this.x0 * T) * ART, (wy - this.y0 * T) * ART);
+    if (cast) {
+      cast.flat = this.hold.has('flatcast');
+      const leaning = new Set<Phaser.GameObjects.GameObject>(this.leaners.map((l) => l.spr));
+      // a piece that fills the picture is the painting's whole wood: it has no foot of its own to throw a shadow from, and a wood shades its floor by its cover (lightCover)
+      this.sprites.forEach((spr, k) => {
+        if (this.massOf(this.spriteObj[k]!)) return;
+        // a fallen log lies along the ground and a half-buried stone is sunk in it (the land's rests): their shadows hug them (L15, L16)
+        const made = cast.add(spr, 'standing', leaning.has(spr) ? 'rest' : 'drawn', false, restOf(this.rests, this.pictureIds, this.spriteObj[k]!.i));
+        const less = pieceLean(this.spriteObj[k]!) === 0 ? this.castlessOf(this.spriteObj[k]!.i).castless : undefined;
+        if (less) made.castless = less;
+      });
+      this.woods?.sprites.forEach((spr) => cast.add(spr, 'standing', 'drawn'));
+      if (this.animal) cast.add(this.animal, 'standing', 'moving');
+      cast.weaken = (wx, wy) => this.coverShadeOf((wx - this.x0 * T) * ART, (wy - this.y0 * T) * ART);
+    }
     this.world.player.setLighting(true);
     if (this.baseMode) this.lightKit();
     this.applyLight(true);
