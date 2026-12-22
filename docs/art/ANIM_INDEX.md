@@ -9,7 +9,7 @@ What the game has and what the drafts store holds for each body, by verb and vie
 - **missing**: neither. In bold when the game asks for the clip.
 - A view `side` covers the kit's `left`. Drafts whose subject, verb or view the rules could not read are not here: they are the leftovers in `docs/art/DRAFTS_SUMMARY.md`.
 
-Cells: 497; in game 259, draft only 66, missing 172. Cells the game asks for: 362, of which missing 79. Tagged drafts counted: 17363.
+Cells: 497; in game 259, draft only 66, missing 172. Cells the game asks for: 362, of which missing 79. Tagged drafts counted: 17366.
 
 Required verbs, read from `docs/design/VALLEY_GAPS.md` (section 2.3, rows B4 and B7): 12 verbs, 110 body-views asked for; 30 in game, 10 draft only, 70 with neither. A view counts once; the three-quarter and top views are not counted toward these.
 
@@ -86,7 +86,7 @@ Required verbs, read from `docs/design/VALLEY_GAPS.md` (section 2.3, rows B4 and
 | `dig` | in game (8 frames, core/chars/elf_dig_front.png); 7 draft takes | in game (8 frames, core/chars/elf_dig_back.png); 6 draft takes | in game (8 frames, core/chars/elf_dig_left.png); 7 draft takes |
 | `carry` | in game (9 frames, core/chars/elf_carry_front.png); 5 draft takes | in game (9 frames, core/chars/elf_carry_back.png); 5 draft takes | in game (9 frames, core/chars/elf_carry_left.png); 5 draft takes |
 | `throw` | in game (9 frames, core/chars/elf_throw_front.png); 4 draft takes | in game (9 frames, core/chars/elf_throw_back.png); 4 draft takes | in game (9 frames, core/chars/elf_throw_left.png); 5 draft takes |
-| `push` | in game (9 frames, core/chars/elf_push_front.png); 4 draft takes | in game (9 frames, core/chars/elf_push_back.png); 4 draft takes | in game (9 frames, core/chars/elf_push_left.png); 5 draft takes |
+| `push` | in game (9 frames, core/chars/elf_push_front.png); 4 draft takes | in game (9 frames, core/chars/elf_push_back.png); 4 draft takes | in game (9 frames, core/chars/elf_push_left.png); 6 draft takes |
 | `lift` | in game (9 frames, core/chars/elf_lift_front.png); 3 draft takes | in game (9 frames, core/chars/elf_lift_back.png); 3 draft takes | in game (9 frames, core/chars/elf_lift_left.png); 3 draft takes |
 | `jump` | in game (13 frames, core/chars/elf_jump_front.png); 4 draft takes | in game (13 frames, core/chars/elf_jump_back.png); 6 draft takes | in game (13 frames, core/chars/elf_jump_left.png); 8 draft takes |
 | `land` | in game (8 frames, core/chars/elf_land_front.png); 4 draft takes | in game (11 frames, core/chars/elf_land_back.png); 4 draft takes | in game (10 frames, core/chars/elf_land_left.png); 4 draft takes |
@@ -125,7 +125,7 @@ Required verbs, read from `docs/design/VALLEY_GAPS.md` (section 2.3, rows B4 and
 | `dig` | draft only (6 takes, groups 0bc3b668a121a18e 4281b26d2786a63c 4d3a24b8c1c43d4f +1) | draft only (3 takes) | in game (8 frames, core/chars/skeleton_dig_left.png); 9 draft takes |
 | `carry` | in game (9 frames, core/chars/skeleton_carry_front.png); 6 draft takes | in game (9 frames, core/chars/skeleton_carry_back.png); 6 draft takes | in game (9 frames, core/chars/skeleton_carry_left.png); 6 draft takes |
 | `throw` | in game (9 frames, core/chars/skeleton_throw_front.png); 5 draft takes | in game (9 frames, core/chars/skeleton_throw_back.png); 4 draft takes | in game (9 frames, core/chars/skeleton_throw_left.png); 5 draft takes |
-| `push` | in game (9 frames, core/chars/skeleton_push_front.png); 3 draft takes | in game (9 frames, core/chars/skeleton_push_back.png); 4 draft takes | in game (9 frames, core/chars/skeleton_push_left.png); 5 draft takes |
+| `push` | in game (9 frames, core/chars/skeleton_push_front.png); 3 draft takes | in game (9 frames, core/chars/skeleton_push_back.png); 5 draft takes | in game (9 frames, core/chars/skeleton_push_left.png); 6 draft takes |
 | `lift` | in game (9 frames, core/chars/skeleton_lift_front.png); 4 draft takes | in game (9 frames, core/chars/skeleton_lift_back.png); 4 draft takes | in game (9 frames, core/chars/skeleton_lift_left.png); 4 draft takes |
 | `jump` | draft only (4 takes, groups 0d96a3cde0f101c1 1aaa33de3108123d 1be1071d1a23f726 +15) | draft only (3 takes, groups 1206985853e50d27 1d6bf8f57d2179aa 2d92957a6959d7ea +5) | in game (8 frames, core/chars/skeleton_jump_left.png); 7 draft takes |
 | `land` | **missing** | **missing** | **missing** |

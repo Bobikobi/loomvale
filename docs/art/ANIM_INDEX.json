@@ -8,7 +8,7 @@
   "asked": 362,
   "askedMissing": 79
  },
- "tagged_drafts": 17363,
+ "tagged_drafts": 17366,
  "required": [
   {
    "gap": "B4",
@@ -5013,7 +5013,7 @@
      "asked": true,
      "frames": 9,
      "file": "content/kit/core/chars/elf_push_left.png",
-     "takes": 5,
+     "takes": 6,
      "groups": [
       "03d16061e2d0a12c",
       "0cb192e29bebd8b6",
@@ -7293,7 +7293,7 @@
      "asked": true,
      "frames": 9,
      "file": "content/kit/core/chars/skeleton_push_back.png",
-     "takes": 4,
+     "takes": 5,
      "groups": [
       "1222d6a423412105",
       "3988b98775535f35",
@@ -7312,7 +7312,7 @@
      "asked": true,
      "frames": 9,
      "file": "content/kit/core/chars/skeleton_push_left.png",
-     "takes": 5,
+     "takes": 6,
      "groups": [
       "014b9c403d7773ab",
       "0ecd8fe4384b71b5",
