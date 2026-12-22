@@ -17,7 +17,7 @@ export interface StandingPiece {
   plant: boolean;
   /** a plant that is, or stands on the foot of, one TALL px high or more */
   tall: boolean;
-  alpha: { readonly [k: number]: number };
+  alpha: Uint8Array;
 }
 
 /** The kinds of the painted land that are plants (scene.json `kind`). A rock given a height looked cut out of the mist, so stones stay out. */

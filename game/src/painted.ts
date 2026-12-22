@@ -4006,7 +4006,7 @@ export class PaintedMount {
    * A streamed unit's pieces' alpha, read from its sheet once it is a texture, one unit a frame and never before the standing unit is lit (first light pays nothing for it).
    * What reads the alpha (the standing field, the pieces' shading) is made again with the new pieces.
    */
-  /** the alpha read of the unit being read: a generator that does one slice of it a frame (readUnitAlpha) */
+  /** the alpha read of the unit being read: a generator that does one slice of it a frame (readUnitAlpha), and the unit until its pieces are handed over */
   private alphaJob?: Generator<void, void, void>;
   private alphaUnit?: StreamUnitMeta;
 
@@ -4078,6 +4078,8 @@ export class PaintedMount {
         yield;
       }
     }
+    // the mist has them all: it does not wait for the standing field
+    this.alphaUnit = undefined;
     // the unit's pieces join the mask, and the field is made again over the box they changed (before the first pass has made the mask, that pass takes them all)
     this.standingMask ??= new Uint8Array(this.scene.width * this.scene.height);
     if (!this.standingFull) yield* this.stampStanding(arrived, true);
@@ -4858,7 +4860,7 @@ export class PaintedMount {
    * The per-frame budget over a landing unit's work (private #44, the preview walk's stutter). Design:
    *  1. A streamed unit's ground and walls show the frame their texture lands (stepStream's one upload a tick); everything else a unit brings is added after, in a fixed order.
    *  2. Each frame starts a clock; the stream goes first, then the items below, each only while less than the budget is spent (FRAME_BUDGET_MS, 25 ms, while the camera stands; WALK_BUDGET_MS, 8 ms, while it moves, so a walk's frames keep room for the figure); an item that did work and went over stops the others for that frame, the light excepted (it runs every frame).
-   *  3. The order: work out of a fetch (later: the water's, the fog's and the cover's textures and quads), the pieces' alpha, the wall shade, the wind, the cover's bake, the water, the cover's load, the fog, the light.
+   *  3. The order: work out of a fetch (later: the water's, the fog's and the cover's textures and quads), the mist's heights that are back from their worker, the pieces' alpha, the wall shade, the wind, the cover's bake, the water, the cover's load, the fog, the light.
    *  4. Every item is a slice that fits the budget (the alpha in bands of rows, the wind in its stages, the cover's bake and the fog's noise as generators), or a single call that took under 20 ms measured.
    *  5. What is deferred waits in its own queue (laterQ, alphaQueue, shadeQueue, the jobs) and goes on next frame, nothing is dropped; the light runs last, on the data of that frame.
    *  6. Until an item is done the unit looks as it did without it: flat light, still pieces, the old shade; nothing half-made is shown (a job writes its result in one step at its end).
@@ -4874,6 +4876,7 @@ export class PaintedMount {
     let cut = false;
     const items: [string, () => unknown][] = [
       ['later', () => this.runLater()],
+      ['mist', () => this.stepMist(walking)],
       ['alpha', () => this.readUnitAlpha()],
       ['standing', () => this.stepStanding()],
       ['shade', () => this.stepWallShade()],
@@ -4883,7 +4886,6 @@ export class PaintedMount {
       ['cover', () => this.stepStreamCover()],
       ['fog', () => this.stepStreamFog()],
       ['fognoise', () => this.stepFogNoise()],
-      ['mist', () => this.stepMist(walking)],
       ['light', () => this.applyLight()],
       ['warm', () => this.stepPoolWarm()],
       ['seetex', () => this.stepSeeTexWarm()],
@@ -5030,7 +5032,7 @@ export class PaintedMount {
       this.mistKitAt = now;
       mist.kit(this.mistKit, ART, (wx, wy) => [(wx - this.x0 * T) * ART, (wy - this.y0 * T) * ART]);
     }
-    return mist.step(walking ? 2 : 3); // ms a frame; the speed guard's bar (22.12): under 4 on a machine four times slower, the first tiles too
+    return mist.step(walking ? 2 : 3); // ms a frame; the speed guard's bar (22.12): under 4 on a machine four times slower
   }
 
   /** a piece's alpha cut from the whole land's sheet */

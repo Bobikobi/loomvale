@@ -1,0 +1,179 @@
+import { HeightScratch, MARGIN, type StandingPiece, TILE, heightSteps, heightTile } from './mist-heights';
+
+/**
+ * The book-keeping of the mist's map of heights (mist-heights.ts): which tiles a change touches, which is made next and which has come back. A worker makes them (mist-worker.ts), so a frame pays for
+ * handing a piece over and for laying a tile's 9 KB; where there is no worker the same tiles are made here, a slice at a time. Pure: no page, no Phaser (tested in mist-map.test.ts).
+ */
+
+/** What the worker is told: a piece that came, changed or went (no `piece`), or a tile to make. It answers in the order it was asked, so the newest tile is the last one back. */
+export type MapAsk = { t: 'piece'; id: string; piece?: StandingPiece } | { t: 'tile'; k: number; x: number; y: number };
+/** A tile made; none where no tall plant reaches it. */
+export interface MapMade {
+  k: number;
+  px?: Uint8Array;
+}
+
+/** so many tiles are with the worker at once: two frames' worth fill her view, and a piece that comes in after them waits for no more than these */
+const AHEAD = 24;
+
+/** The worker's side: the pieces as they stand, and a tile when one is asked for. */
+export class HeightMaker {
+  private readonly pieces = new Map<string, StandingPiece>();
+  private list?: StandingPiece[];
+  private readonly scratch = new HeightScratch();
+
+  take(ask: MapAsk): MapMade | undefined {
+    if (ask.t === 'tile') return { k: ask.k, px: heightTile((this.list ??= [...this.pieces.values()]), ask.x, ask.y, this.scratch) };
+    if (ask.piece) this.pieces.set(ask.id, ask.piece);
+    else this.pieces.delete(ask.id);
+    this.list = undefined;
+    return undefined;
+  }
+}
+
+export class HeightMap {
+  readonly cols: number;
+  private readonly rows: number;
+  private readonly pieces = new Map<string, StandingPiece>();
+  /** the tiles to make again, those with the worker, those back from it, and those that hold a height, by column + row * columns */
+  private readonly stale = new Set<number>();
+  private readonly out = new Set<number>();
+  private readonly back: MapMade[] = [];
+  private readonly held = new Set<number>();
+  /** without a worker: the tile being made, a slice a frame, the pieces as a list and the arrays it is made in */
+  private making?: { k: number; steps: ReturnType<typeof heightSteps> };
+  private list?: StandingPiece[];
+  private scratch?: HeightScratch;
+
+  /** `lay` puts a tile's bytes into the texture at (x, y); `post` hands the worker an ask (none: the tiles are made here). */
+  constructor(width: number, height: number, private readonly lay: (px: Uint8Array, x: number, y: number) => void, private post?: (ask: MapAsk) => void) {
+    this.cols = Math.ceil(width / TILE);
+    this.rows = Math.ceil(height / TILE);
+  }
+
+  /** A piece that came or changed, or went. */
+  set(id: string, p: StandingPiece | undefined): void {
+    const was = this.pieces.get(id);
+    if (!was && !p) return;
+    this.keep(id, p);
+    for (const q of [was, p]) if (q) this.mark(q);
+  }
+
+  /** A piece whose unit has gone: its heights stay in the map (the land under them has not changed), its alpha is let go. */
+  forget(id: string): void {
+    if (this.pieces.has(id)) this.keep(id, undefined);
+  }
+
+  private keep(id: string, p: StandingPiece | undefined): void {
+    if (p) this.pieces.set(id, p);
+    else this.pieces.delete(id);
+    this.list = undefined;
+    // the worker gets a copy of its own: the page goes on reading the piece's alpha
+    this.post?.({ t: 'piece', id, piece: p && { ...p, alpha: p.alpha.slice(0, p.w * p.h) } });
+  }
+
+  /** The texture was made anew: all that held a height is laid again. */
+  relay(): void {
+    for (const k of this.held) this.stale.add(k);
+  }
+
+  /** The tiles a piece can change: its box and as far round it as the ground lines are eased. */
+  private mark(p: { x: number; y: number; w: number; h: number }): void {
+    const c0 = Math.max(0, Math.floor((p.x - MARGIN) / TILE));
+    const c1 = Math.min(this.cols - 1, Math.floor((p.x + p.w - 1 + MARGIN) / TILE));
+    const r0 = Math.max(0, Math.floor((p.y - MARGIN) / TILE));
+    const r1 = Math.min(this.rows - 1, Math.floor((p.y + p.h - 1 + MARGIN) / TILE));
+    for (let r = r0; r <= r1; r++) for (let c = c0; c <= c1; c++) this.stale.add(r * this.cols + c);
+  }
+
+  /** The worker's answer: laid by the next frame's step. */
+  made(m: MapMade): void {
+    if (this.post && this.out.has(m.k)) this.back.push(m);
+  }
+
+  /** The worker is gone: what was with it is made here. */
+  lost(): void {
+    this.post = undefined;
+    for (const k of this.out) this.stale.add(k);
+    this.out.clear();
+    this.back.length = 0;
+  }
+
+  /** Lays what is back and asks for the next tiles, the nearest to (x, y) first, for `ms` at most; without a worker the tiles are made here for that long. False when there was nothing to do. */
+  step(ms: number, x: number, y: number): boolean {
+    if (this.done) return false;
+    const t0 = performance.now();
+    if (!this.post) {
+      this.make(t0 + ms, x, y);
+      return true;
+    }
+    for (let m = this.back.shift(); m; m = this.back.shift()) {
+      this.out.delete(m.k);
+      this.put(m);
+      if (performance.now() - t0 >= ms) return true;
+    }
+    // a tile that is with the worker is not asked for again before it is back
+    const room = AHEAD - this.out.size;
+    if (room <= 0 || this.stale.size === 0) return true;
+    const next = [...this.stale].filter((k) => !this.out.has(k)).map((k) => [this.far(k, x, y), k] as const);
+    for (const [, k] of next.sort((a, b) => a[0] - b[0]).slice(0, room)) {
+      this.stale.delete(k);
+      this.out.add(k);
+      this.post({ t: 'tile', k, x: (k % this.cols) * TILE, y: Math.floor(k / this.cols) * TILE });
+    }
+    return true;
+  }
+
+  private make(until: number, x: number, y: number): void {
+    do {
+      const job = (this.making ??= this.next(x, y));
+      if (!job) break;
+      const r = job.steps.next();
+      if (!r.done) continue;
+      this.making = undefined;
+      this.put({ k: job.k, px: r.value });
+    } while (performance.now() < until);
+    if (this.stale.size === 0 && !this.making) this.scratch = undefined;
+  }
+
+  /** The stale tile nearest to (x, y), begun; a piece that changes while it is made puts it back among the stale. */
+  private next(x: number, y: number): { k: number; steps: ReturnType<typeof heightSteps> } | undefined {
+    let k = -1;
+    let near = Infinity;
+    for (const s of this.stale) {
+      const d = this.far(s, x, y);
+      if (d < near) {
+        near = d;
+        k = s;
+      }
+    }
+    if (k < 0) return undefined;
+    this.stale.delete(k);
+    return { k, steps: heightSteps((this.list ??= [...this.pieces.values()]), (k % this.cols) * TILE, Math.floor(k / this.cols) * TILE, (this.scratch ??= new HeightScratch())) };
+  }
+
+  private put({ k, px }: MapMade): void {
+    if (px || this.held.has(k)) this.lay(px ?? new Uint8Array(TILE * TILE), (k % this.cols) * TILE, Math.floor(k / this.cols) * TILE);
+    if (px) this.held.add(k);
+    else this.held.delete(k);
+  }
+
+  /** How far the middle of a tile lies from (x, y), scene px. */
+  private far(k: number, x: number, y: number): number {
+    return Math.hypot(((k % this.cols) + 0.5) * TILE - x, (Math.floor(k / this.cols) + 0.5) * TILE - y);
+  }
+
+  /** How many tiles within `near` scene px of (x, y) are still to be made or laid. */
+  left(near: number, x: number, y: number): number {
+    const all = new Set([...this.stale, ...this.out]);
+    if (this.making) all.add(this.making.k);
+    let n = 0;
+    for (const k of all) if (this.far(k, x, y) < near) n++;
+    return n;
+  }
+
+  /** Every height it knows of is in the texture. */
+  get done(): boolean {
+    return this.stale.size === 0 && this.out.size === 0 && !this.making;
+  }
+}

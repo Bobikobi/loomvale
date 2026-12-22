@@ -1,14 +1,16 @@
 import * as Phaser from 'phaser';
 import { paintedFogDepth } from './light';
 import { MIST, mistShader } from './mist-form';
-import { HeightScratch, MARGIN, PLANTS, type StandingPiece, TALL, TILE, groundLines, heightSteps } from './mist-heights';
+import { PLANTS, TALL, TILE, groundLines } from './mist-heights';
+import { HeightMap, type MapAsk, type MapMade } from './mist-map';
 import { bandRenderer, type BandStorage } from './tex-bands';
 import { DEFAULT_WIND } from './wind';
 
 /**
  * The valley's mist on the painted land (public #1307): its one quad over the whole land, its noise tile and the map of how high the trees stand. The look is mist-form.ts's, the heights are
  * mist-heights.ts's. What it costs (docs/team/PERFORMANCE.md): the GPU draws one quad in the lit fog's place with ten reads a pixel where that one had up to fifteen; the CPU works on change only,
- * a tile of heights at a time inside the land's budget (painted.ts budgeted) when a unit streams in or a tree is felled or grown; in a frame where nothing changed it sets the program's uniforms.
+ * when a unit streams in or a tree is felled or grown: a worker makes the tiles of heights (mist-worker.ts, mist-map.ts) and a frame lays those that are back, inside the land's budget (painted.ts
+ * budgeted); in a frame where nothing changed it sets the program's uniforms.
  */
 
 /** One byte a scene px: the only texture the mist holds beside its noise. The lit fog's four masks and its wall field (four bytes a px) are not loaded under it. */
@@ -54,19 +56,10 @@ type Kit = Phaser.GameObjects.Image | Phaser.GameObjects.Sprite;
 export class PaintedMist {
   quad?: Phaser.GameObjects.Shader;
   private tones: { light: [number, number, number]; shade: [number, number, number] } = { light: [1, 1, 1], shade: [0.5, 0.5, 0.5] };
-  private readonly pieces = new Map<string, StandingPiece>();
+  /** the heights' tiles: which are to be made, with the worker and laid */
+  private readonly map: HeightMap;
   /** the plants' ground rows, by the piece's index: of the sheet alone, so found once */
   private readonly grounds = new Map<number, { foot: number; tall: boolean }>();
-  /** the tiles to make again, and those that hold a height, by column + row * columns */
-  private readonly stale = new Set<number>();
-  private readonly held = new Set<number>();
-  /** the tile being made, a slice a frame */
-  private making?: { k: number; steps: ReturnType<typeof heightSteps> };
-  /** the pieces as a list, made again when one comes or goes */
-  private list?: StandingPiece[];
-  private readonly cols: number;
-  private readonly rows: number;
-  private scratch?: HeightScratch;
   private store?: BandStorage;
   /** when the land was first seen lit, and when the trees began to rise, by the scene's clock */
   private litAt = -1;
@@ -79,8 +72,7 @@ export class PaintedMist {
   private readonly kitAlpha = new Map<string, { w: number; h: number; a: Uint8Array }>();
 
   constructor(private readonly world: Phaser.Scene, private readonly land: MistLand, objects: readonly SheetPiece[]) {
-    this.cols = Math.ceil(land.width / TILE);
-    this.rows = Math.ceil(land.height / TILE);
+    this.map = new HeightMap(land.width, land.height, (px, x, y) => this.lay(px, x, y), this.startWorker());
     const plants = objects.filter((o) => PLANTS.has(o.kind));
     groundLines(plants.map((o) => ({ x: o.x0, y: o.y0, w: o.w, h: o.h }))).forEach((g, k) => this.grounds.set(plants[k]!.i, g));
   }
@@ -174,31 +166,28 @@ export class PaintedMist {
   private waits(): boolean {
     const [wx, wy] = this.land.walker();
     if (this.land.coming().some((u) => Math.hypot(Math.max(u.x - wx, 0, wx - u.x - u.w), Math.max(u.y - wy, 0, wy - u.y - u.h)) < NEAR)) return true;
-    if (this.making && this.far(this.making.k) < NEAR) return true;
-    for (const k of this.stale) if (this.far(k) < NEAR) return true;
-    return false;
+    return this.map.left(NEAR, wx, wy) > 0;
   }
 
   /** Whether the mist is laid and every height it knows of is in it. */
   get done(): boolean {
-    return !!this.quad && this.stale.size === 0 && !this.making;
+    return !!this.quad && this.map.done;
   }
 
   /** A piece of the land's sheet that has come in, with its alpha. */
-  piece(o: SheetPiece, alpha: { readonly [k: number]: number }): void {
+  piece(o: SheetPiece, alpha: Uint8Array): void {
     const g = this.grounds.get(o.i);
-    this.set(`sheet:${o.i}`, { x: o.x0, y: o.y0, w: o.w, h: o.h, foot: g?.foot ?? o.y0 + o.h, plant: !!g, tall: g?.tall ?? false, alpha });
+    this.map.set(`sheet:${o.i}`, { x: o.x0, y: o.y0, w: o.w, h: o.h, foot: g?.foot ?? o.y0 + o.h, plant: !!g, tall: g?.tall ?? false, alpha });
   }
 
   /** A piece whose unit has gone: its heights stay in the map (the land under them has not changed), its alpha is let go. */
   forget(i: number): void {
-    this.pieces.delete(`sheet:${i}`);
-    this.list = undefined;
+    this.map.forget(`sheet:${i}`);
   }
 
   /** A tree drawn over the land by its own picture (painted-woods.ts), its box in scene px. */
-  tree(id: string, box: { x: number; y: number; w: number; h: number }, alpha: { readonly [k: number]: number }): void {
-    this.set(id, { ...box, foot: box.y + box.h, plant: true, tall: box.h >= TALL, alpha });
+  tree(id: string, box: { x: number; y: number; w: number; h: number }, alpha: Uint8Array): void {
+    this.map.set(id, { ...box, foot: box.y + box.h, plant: true, tall: box.h >= TALL, alpha });
   }
 
   /**
@@ -216,7 +205,7 @@ export class PaintedMist {
       const h = Math.round(o.displayHeight * art);
       const px = stands && h >= TALL ? this.alphaOf(o, w, h) : undefined;
       if (!px) {
-        this.set(known.id, undefined);
+        this.map.set(known.id, undefined);
         continue;
       }
       const [x, y] = at(o.x - o.displayWidth * o.originX, o.y - o.displayHeight * o.originY);
@@ -253,62 +242,28 @@ export class PaintedMist {
     return cut;
   }
 
-  private set(id: string, p: StandingPiece | undefined): void {
-    const was = this.pieces.get(id);
-    if (p) this.pieces.set(id, p);
-    else this.pieces.delete(id);
-    this.list = undefined;
-    for (const q of [was, p]) if (q) this.mark(q);
-  }
-
-  /** The tiles a piece can change: its box and as far round it as the ground lines are eased. */
-  private mark(p: { x: number; y: number; w: number; h: number }): void {
-    const c0 = Math.max(0, Math.floor((p.x - MARGIN) / TILE));
-    const c1 = Math.min(this.cols - 1, Math.floor((p.x + p.w - 1 + MARGIN) / TILE));
-    const r0 = Math.max(0, Math.floor((p.y - MARGIN) / TILE));
-    const r1 = Math.min(this.rows - 1, Math.floor((p.y + p.h - 1 + MARGIN) / TILE));
-    for (let r = r0; r <= r1; r++) for (let c = c0; c <= c1; c++) this.stale.add(r * this.cols + c);
-  }
-
-  /** Makes stale tiles again, the nearest to her first, a slice at a time until `ms` is spent. False when there was nothing to do. */
+  /** Lays the heights that are back from the worker and asks for the next, the nearest to her first, for `ms` at most. False when there was nothing to do. */
   step(ms: number): boolean {
-    if (!this.quad || (this.stale.size === 0 && !this.making)) return false;
-    const t0 = performance.now();
-    do {
-      const job = (this.making ??= this.next());
-      if (!job) break;
-      const r = job.steps.next();
-      if (!r.done) continue;
-      this.making = undefined;
-      const { k } = job;
-      if (r.value || this.held.has(k)) this.lay(r.value ?? new Uint8Array(TILE * TILE), (k % this.cols) * TILE, Math.floor(k / this.cols) * TILE);
-      if (r.value) this.held.add(k);
-      else this.held.delete(k);
-    } while (performance.now() - t0 < ms);
-    if (this.stale.size === 0 && !this.making) this.scratch = undefined;
-    return true;
+    return !!this.quad && this.map.step(ms, ...this.land.walker());
   }
 
-  /** How far the middle of a tile lies from her, scene px. */
-  private far(k: number): number {
-    const [wx, wy] = this.land.walker();
-    return Math.hypot(((k % this.cols) + 0.5) * TILE - wx, (Math.floor(k / this.cols) + 0.5) * TILE - wy);
-  }
-
-  /** The stale tile nearest to her, begun; a piece that changes while it is made puts it back among the stale. */
-  private next(): { k: number; steps: ReturnType<typeof heightSteps> } | undefined {
-    let k = -1;
-    let near = Infinity;
-    for (const s of this.stale) {
-      const d = this.far(s);
-      if (d < near) {
-        near = d;
-        k = s;
-      }
+  /** The worker that makes the heights, for the life of this land; none where the browser has none: they are made here, a slice a frame. */
+  private startWorker(): ((ask: MapAsk) => void) | undefined {
+    if (typeof Worker === 'undefined') return undefined;
+    try {
+      const worker = new Worker(new URL('./mist-worker.ts', import.meta.url), { type: 'module' });
+      const stop = (): void => {
+        worker.terminate();
+        this.map.lost();
+      };
+      worker.onmessage = (e: MessageEvent<MapMade>) => this.map.made(e.data);
+      worker.onerror = stop;
+      this.world.events.once(Phaser.Scenes.Events.SHUTDOWN, stop);
+      return (ask) => worker.postMessage(ask, ask.t === 'piece' && ask.piece ? [ask.piece.alpha.buffer] : []);
+    } catch (e) {
+      console.warn(`painted: no worker for the mist's heights, they are made here (${String(e)})`);
+      return undefined;
     }
-    if (k < 0) return undefined;
-    this.stale.delete(k);
-    return { k, steps: heightSteps((this.list ??= [...this.pieces.values()]), (k % this.cols) * TILE, Math.floor(k / this.cols) * TILE, (this.scratch ??= new HeightScratch())) };
   }
 
   /** The heights' texture: one byte a scene px, its first row the land's top. Where the renderer offers no such storage it is one empty pixel, and the mist lies over the trees as over the ground. */
@@ -324,7 +279,7 @@ export class PaintedMist {
     }
     this.store = store;
     this.upload((gl) => gl.texImage2D(gl.TEXTURE_2D, 0, gl.LUMINANCE, this.land.width, this.land.height, 0, gl.LUMINANCE, gl.UNSIGNED_BYTE, new Uint8Array(this.land.width * this.land.height)));
-    for (const k of this.held) this.stale.add(k);
+    this.map.relay();
   }
 
   /** A tile's bytes laid into the map, cut at the land's edge. */
