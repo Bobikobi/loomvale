@@ -3,7 +3,8 @@ import { describe, expect, it } from 'vitest';
 import map from '../../content/core/map.json';
 import kit from '../../content/kit/core/kit.json';
 import { readPng } from '../../tools/src/pngcache';
-import { BOWL_FLAME_SIZE, BOWL_FLAMES, burnBowl, stepBowl } from '../src/bowl-flames';
+import castScale from '../src/generated/cast-scale.json';
+import { BOWL_FLAMES, burnBowl, flameScale, stepBowl } from '../src/bowl-flames';
 import { CAMPFIRE_SPLIT, EFFECTS } from '../src/effects';
 
 const KIT = resolve(__dirname, '../../content/kit/core');
@@ -50,6 +51,8 @@ const lit = (flipX = false, seed = 5) => {
   return { tex, post, flames, b, flame: b.flame as unknown as ReturnType<typeof sprite> };
 };
 
+const density = (ref: string) => (castScale as Record<string, { density: number }>)[ref]!.density;
+
 describe('the fire in a stone fire bowl', () => {
   it('burns in every stone bowl the map stands, and in no other lamp', () => {
     const lamps = new Set(map.map.props.map((p) => p.sprite).filter((s) => s.includes('lantern_post_stone')));
@@ -76,7 +79,7 @@ describe('the fire in a stone fire bowl', () => {
 
   it('stands the loop on the coals: over the bowl at its middle, at the size set for the bowls, in front of it by a hair', () => {
     const { post, flame } = lit();
-    expect(flame.scaleX).toBe(post.scaleX * BOWL_FLAME_SIZE);
+    expect(flame.scaleX).toBe(flameScale(post.scaleX));
     expect(flame.x).toBe(100 + 2 * 0.25);
     expect(flame.y).toBe(200 - (192 - 86) * 0.25);
     expect(flame.depth).toBeGreaterThan(post.depth);
@@ -95,10 +98,16 @@ describe('the fire in a stone fire bowl', () => {
       const { file, w } = entry(ref);
       const pic = readPng(join(KIT, file)).data;
       const row = Array.from({ length: w }, (_, x) => x).filter((x) => pic[(at.foot * w + x) * 4 + 3]);
-      const share = (widest * BOWL_FLAME_SIZE) / (row[row.length - 1]! - row[0]! + 1);
-      expect(share, ref).toBeGreaterThan(0.7);
+      const share = (widest * flameScale(1 / density(ref)) * density(ref)) / (row[row.length - 1]! - row[0]! + 1);
+      expect(share, ref).toBeGreaterThan(0.65);
       expect(share, ref).toBeLessThan(1);
     }
+  });
+
+  it('draws every pixel of the flame two screen pixels wide at the full view, in each bowl of the painted valley', () => {
+    for (const ref of Object.keys(BOWL_FLAMES)) expect(flameScale(1 / density(ref)) * 12, ref).toBeCloseTo(2, 9);
+    // the pixel valley draws the bowls on the world's own grid, and the flame with them
+    expect(flameScale(0.25)).toBe(0.25);
   });
 
   it('shows the flame without the logs, and leaves the picture whole for whoever asks for it next', () => {

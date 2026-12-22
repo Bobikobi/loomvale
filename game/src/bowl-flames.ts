@@ -19,8 +19,14 @@ export const BOWL_FLAMES: Readonly<Record<string, BowlFlame>> = {
   'core/base-kit:props/lantern_post_stone_c': { rim: 75, foot: 86, mid: 34 },
 };
 
-/** The loop's size against the bowl's own pixels: at its widest it fills nine tenths of the east bowl's mouth, as the drawn flame did; at 1 it left both sides of the coals bare (the look lead, 22.12). */
-export const BOWL_FLAME_SIZE = 1.25;
+/** Screen pixels to a world unit at the painted valley's view on a 1920 x 1080 screen. */
+const VIEW = 12;
+
+/**
+ * The loop's scale in a bowl drawn at `post`: a whole number of screen pixels to each of its own at the full view, the one nearest a tenth over the bowl's (a flame of the bowl's own
+ * pixel size left both sides of the coals bare). Between two whole numbers some of its pixels stood wider than their neighbours, and the pattern jumped from frame to frame (the look lead, 22.12).
+ */
+export const flameScale = (post: number): number => Math.max(1, Math.round(post * 1.1 * VIEW)) / VIEW;
 
 /** A post whose bowl burns: the post, the loop's sprite over it and where in the loop it starts. */
 export interface BurningBowl {
@@ -53,7 +59,7 @@ export function burnBowl(post: Phaser.GameObjects.Image, make: () => Phaser.Game
     .setFrame(flameFrame(0))
     .setOrigin(0.5, 1)
     .setFlipX(post.flipX)
-    .setScale(post.scaleX * BOWL_FLAME_SIZE, post.scaleY * BOWL_FLAME_SIZE)
+    .setScale(flameScale(post.scaleX), flameScale(post.scaleY))
     .setPosition(post.x + (post.flipX ? -side : side), post.y - (whole.cutHeight - at.foot) * post.scaleY)
     .setDepth(post.depth + 0.01);
   const bowl = { post, flame, phase: seed % (EFFECTS.campfire.frames * EFFECTS.campfire.ms) };
