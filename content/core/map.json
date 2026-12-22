@@ -1537,14 +1537,6 @@
       },
       {
         "sprite": "core/base-kit:props/rock_mossy",
-        "x": 23,
-        "y": 17,
-        "w": 1,
-        "h": 1,
-        "solid": true
-      },
-      {
-        "sprite": "core/base-kit:props/rock_mossy",
         "x": 28,
         "y": 19,
         "w": 1,
