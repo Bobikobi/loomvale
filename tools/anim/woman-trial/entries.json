@@ -1,0 +1,18 @@
+{
+  "human_slow_walk-left": {
+    "frames": 14,
+    "density": 4,
+    "clip": {
+      "view": "left",
+      "verb": "slow_walk",
+      "frame_ms": 34,
+      "travel_mpx": 5533,
+      "anchor": [
+        64,
+        121
+      ],
+      "fit_permille": 1000
+    },
+    "note": "4.3 steps a second at 520 ms a tile, a step of .58 of her height, sole drift .057 of a step on the sheet"
+  }
+}
