@@ -34,6 +34,11 @@ describe('the list of scenes', () => {
   it('refuses a lever the game does not know, when it is told which it does', () => {
     expect(() => readStills([{ ...one, hold: ['nosuch'] }], new Set(['wind']))).toThrow(/nosuch/);
   });
+  it('takes a body off the middle of its tile, and no other tile', () => {
+    expect(readStills([{ ...one, body: [18.31, 3.81] }])[0]!.body).toEqual([18.31, 3.81]);
+    expect(() => readStills([{ ...one, body: [19.2, 3.5] }])).toThrow(/inside the tile/);
+    expect(() => readStills([{ ...one, body: [18.5] }])).toThrow(/inside the tile/);
+  });
   it('reads every list the repository holds', () => {
     const dir = join(import.meta.dirname, '../stills/scenes');
     for (const f of readdirSync(dir)) expect(readStills(JSON.parse(readFileSync(join(dir, f), 'utf8')), knownHolds()).length).toBeGreaterThan(0);
@@ -68,7 +73,12 @@ describe('a light that holds', () => {
 
 describe('what a page shows', () => {
   const scene = readStills([{ ...one, sky: 'rain', light: 'lantern' }])[0]!;
-  const facts = { minute: 780, lit: 779, night: 0, rain: 1, light: true, pools: ['lamp'], camp: [], gone: [], restored: [], race: 'core/human', facing: 'down', hp: 10, chase: null, overcast: true, cloud: 0, fires: ['own'], at: [18, 3] as [number, number], zoom: 4, corner: [0, 0] as [number, number] };
+  const facts = { minute: 780, lit: 779, night: 0, rain: 1, light: true, pools: ['lamp'], camp: [], gone: [], restored: [], race: 'core/human', facing: 'down', hp: 10, chase: null, overcast: true, cloud: 0, fires: ['own'], at: [18, 3] as [number, number], body: [18.5, 3.5] as [number, number], zoom: 4, corner: [0, 0] as [number, number] };
+  it('says when her body is not where the scene put it', () => {
+    const off = readStills([{ ...one, sky: 'rain', light: 'lantern', body: [18.31, 3.81] }])[0]!;
+    expect(notTaken(off, { ...facts, body: [18.31, 3.81] })).toBeUndefined();
+    expect(notTaken(off, facts)).toMatch(/her body is at/);
+  });
   it('is the scene, or the reason it is not', () => {
     expect(notTaken(scene, facts)).toBeUndefined();
     expect(notTaken(scene, { ...facts, lit: 700 })).toMatch(/light minute/);

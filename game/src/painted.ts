@@ -69,7 +69,7 @@ import { LIFT, edgeBlur, weatherStrength } from './painted-sun';
 import { FootShade, Kept } from './painted-foot-shade';
 import { dawnOf, litAt, lightRowsOf, shadeTint, shearOf, worldOf } from './painted-table';
 export { litAt, lightRowsOf };
-import { GLASS, HOUSE_NIGHT, houseHash, nightAt, paintedFogDepth, paintedLamps, poolAt, type Lamp } from './light';
+import { GATES, GLASS, HOUSE_NIGHT, houseHash, nightAt, paintedFogDepth, paintedLamps, poolAt, type Lamp } from './light';
 import { edgeTint } from './painted-sun-edge';
 import { fadeBase, isStone, rootBand, seatsOnStone } from './tree-seat-core';
 import haloData from './painted-halo.json';
@@ -92,7 +92,7 @@ import { PaintedStream, STREAM, layerKey, type StreamLayerMeta, type StreamUnitM
 import { CLUMP_BLEED, clumpCountOf, clumpLeanNow, clumpMasks, cutClumps, isLeafy, type ClumpBush } from './painted-clumps';
 import { type PartClump, clumpSpans, easePush, enterable, partTarget } from './painted-bush-part';
 import { BushMesh, type MeshLike, MESH_SHEET_MAX, blankRelief, layoutMesh, meshGeometry, paintMesh } from './painted-clump-mesh';
-import { GROUND_COVER, castPad, flatNormals, inReach, leanBoxOf, leanCopy, leanOf, fogUp, pieceLean, risesOutOfFog, windLayout, type LeanBox } from './painted-wind';
+import { GROUND_COVER, GROWN, castPad, flatNormals, inReach, leanBoxOf, leanCopy, leanOf, fogUp, pieceLean, risesOutOfFog, windLayout, type LeanBox } from './painted-wind';
 
 export { GROUND_COVER, leanOf };
 import { FOG_BURN, FOG_EVEN, FOG_FORM, FOG_HOLLOW, burnOf, fogSkyOf, lownessOf } from './fogform';
@@ -100,6 +100,7 @@ import { distanceTo } from './waterfield';
 import { SHADE_REACH, type PxRect, type WallRects, parseWalls, wallCuts } from './wall-rects';
 import { linkOf, piecesOf, walkableCell } from './painted-link';
 import { CANOPY, COVER, CoverLink, coverAt, coverBake, coverBakeSteps, coverDeep, coverKey, coverMasks, isMassPiece, type CoverMasks, type CoverPost } from './painted-cover';
+import { uploadCover } from './cover-upload';
 import { CONTACT_AIM_L, FIGURE_ART_H, PAINTED_SCREEN_PX_PER_ART_PX, SOLE_BELOW_BOTTOM, standSole, aimAlpha, paintedCameraZoom, phoneCameraZoom, bottomRow, easeAlpha, feetOffset, lstar, median } from './contact.js';
 import { frameNow } from './view';
 import { opaqueBoxOf, unionRect, type Box } from './opaque-box';
@@ -1048,6 +1049,7 @@ export class PaintedMount {
   private footShade?: FootShade;
   private readonly sunKept = new Kept<Sun>();
   private readonly noonKept = new Kept<readonly [number, number, number]>();
+  private readonly lampsOnKept = new Kept<readonly [number, number, number]>();
   private tintOfWater: [number, number, number] = [1, 1, 1];
   private reflTint: [number, number, number] = [1, 1, 1];
   private sunOfWater: [number, number, number] = [1, 1, 1];
@@ -2286,6 +2288,12 @@ export class PaintedMount {
     return this.woods && maps ? { sprites: this.woods.sprites, maps } : undefined;
   }
 
+  /** Whether a piece of the land is built or lies there, no plant (painted-wind.ts GROWN): the night's pool lights it whole. */
+  pieceIsBuilt(i: number): boolean {
+    const o = this.spriteObj[i];
+    return o !== undefined && !GROWN.has(o.kind);
+  }
+
   pieceIsLamp(i: number): boolean {
     return drawsLight(this.emitters, this.pictureIds, i);
   }
@@ -2891,7 +2899,8 @@ export class PaintedMount {
     if (w.textures.exists(key)) w.textures.remove(key);
     const tex = w.textures.createCanvas(key, m.w, m.h);
     if (!tex) throw new Error('painted: the cover shade was refused');
-    tex.setFilter(Phaser.Textures.FilterMode.NEAREST);
+    // baked at half size: read linear, so its edge is a soft step (uploadCover keeps it so at every bake)
+    tex.setFilter(Phaser.Textures.FilterMode.LINEAR);
     this.coverTex = tex;
     const tmp = document.createElement('canvas');
     tmp.width = m.w;
@@ -2934,7 +2943,7 @@ export class PaintedMount {
     t.putImageData(new ImageData(data as unknown as Uint8ClampedArray<ArrayBuffer>, m.w, m.h), 0, 0);
     ctx.clearRect(0, 0, m.w, m.h);
     ctx.drawImage(tmp, 0, 0);
-    tex.refresh();
+    uploadCover(tex);
   }
 
   /** Hands the shade worker a sun to bake the cover at; one job is out at a time and the newest ask waits behind it (a bake that was waiting is dropped). False where there is no worker. */
@@ -2964,7 +2973,7 @@ export class PaintedMount {
         const ctx = tex.getContext();
         ctx.clearRect(0, 0, m.w, m.h);
         ctx.drawImage(r.bitmap, 0, 0);
-        tex.refresh();
+        uploadCover(tex);
       }
       r.bitmap?.close();
       if (this.shadeReader) this.postCover(this.shadeReader, post);
@@ -4557,8 +4566,15 @@ export class PaintedMount {
   }
   /** The light on a flat patch of ground at noon (12:00, the table's row as applyLight reads it): no night pool lights the ground past it (light.ts poolGain, the owner's bar of 20.12). */
   noonLight(): readonly [number, number, number] {
+    return this.flatAt(this.noonKept, NOON_MINUTE);
+  }
+  /** The light on a flat patch of ground at the minute the lamps come on, as groundLight will give it then: what their boxes are filled from ahead (PaintedPool.prepare). */
+  lampsOnLight(): readonly [number, number, number] {
+    return this.flatAt(this.lampsOnKept, GATES.lamp.on);
+  }
+  private flatAt(kept: Kept<readonly [number, number, number]>, minute: number): readonly [number, number, number] {
     const twohours = this.hold.has('twohours');
-    return this.noonKept.get([this.rows, twohours, this.dayAt(NOON_MINUTE), this.bundle.params.light?.sun], () => groundLightOf(dayLit(litAt(this.rows, NOON_MINUTE, twohours), sunAt(sunTableOf(this.bundle.params.light?.sun as never), NOON_MINUTE), this.dayAt(NOON_MINUTE))).flat);
+    return kept.get([this.rows, twohours, this.dayAt(minute), this.bundle.params.light?.sun], () => groundLightOf(dayLit(litAt(this.rows, minute, twohours), sunAt(sunTableOf(this.bundle.params.light?.sun as never), minute), this.dayAt(minute))).flat);
   }
   /** The most light the renderer gives a body lit by its normal map at the minute: the ambient and the whole sun (set by applyLight). */
   private bodyTop: [number, number, number] = [1, 1, 1];
@@ -5008,7 +5024,7 @@ export class PaintedMount {
     const ctx = job.tex.getContext();
     ctx.clearRect(0, 0, job.m.w, job.m.h);
     ctx.drawImage(job.tmp, 0, 0);
-    job.tex.refresh();
+    uploadCover(job.tex);
     return true;
   }
 

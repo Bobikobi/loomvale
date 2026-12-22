@@ -1044,21 +1044,28 @@ function checkMap(b: Bundle, origin: Record<string, string>, issues: Issue[]): v
     movedSeen.add(key);
     if (r.x >= m.width || r.y >= m.height) err(`map.moved_nodes.${i}`, 'lies past the edge of the map');
   });
-  // the tiles a slot names for its dig spots: open ground of its own, one for each
+  // the tiles a slot names for its nodes or dig spots: open ground of its own, one for each
   const shut = staticSolid(m);
   m.slots.forEach((slot, n) => {
     if (!slot.tiles) return;
     const at = `map.slots.${n}.tiles`;
-    const t = Object.values(b.treasures).find((o) => o.place.slot === slot.id);
-    if (!t) return err(at, `"${slot.id}" names tiles for dig spots, and no treasure fills it`);
+    // a slot that only takes one of a scattered node has one tile's work to give
+    const fill = [...Object.values(b.resources), ...Object.values(b.treasures)]
+      .flatMap((o) => [...(o.place.slot === slot.id ? [{ id: o.id, count: o.count }] : []), ...('scatter' in o.place ? (o.place.scatter ?? []) : []).filter((x) => x === slot.id).map(() => ({ id: o.id, count: 1 }))]);
+    const t = fill[0];
+    if (!t) return err(at, `"${slot.id}" names tiles, and no node or treasure fills it`);
+    if (fill.length > 1) return err(at, `"${slot.id}" names tiles and is filled by ${fill.map((o) => o.id).join(' and ')}: named tiles belong to one of them`);
     if (slot.tiles.length !== t.count) err(at, `names ${slot.tiles.length} tiles for the ${t.count} spots of ${t.id}: one tile for each of its "count"`);
     slot.tiles.forEach((p, i) => {
       const where = `${at}.${i}`;
       if (!inRect(p.x, p.y, slot)) err(where, `the tile ${p.x},${p.y} lies outside the slot "${slot.id}"`);
       else if (shut[p.y * m.width + p.x] || tagAt(m, p.x, p.y) === 'path') err(where, `the tile ${p.x},${p.y} is a path or shut ground: a spot lies on open ground beside the road`);
-      if (slot.tiles!.findIndex((o) => o.x === p.x && o.y === p.y) < i) err(where, `the tile ${p.x},${p.y} is named twice`);
-      const other = Object.entries(b.instances).find(([, o]) => o.source !== t.id && o.x === p.x && o.y === p.y);
-      if (other) err(where, `the tile ${p.x},${p.y} already holds ${other[0]}`);
+      const twice = slot.tiles!.findIndex((o) => o.x === p.x && o.y === p.y) < i;
+      if (twice) err(where, `the tile ${p.x},${p.y} is named twice`);
+      // the slot puts one of its own there; a second one there came from another slot, of another thing or a scattered one of the same
+      const there = Object.entries(b.instances).filter(([, o]) => o.x === p.x && o.y === p.y);
+      const other = there.find(([, o]) => o.source !== t.id) ?? (slot.tiles!.filter((o) => o.x === p.x && o.y === p.y).length < there.length ? there.at(-1) : undefined);
+      if (other && !twice) err(where, `the tile ${p.x},${p.y} already holds ${other[0]}`);
     });
   });
   const seen = new Set<string>();

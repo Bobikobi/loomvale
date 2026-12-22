@@ -7,6 +7,7 @@ import {
   OWN_FIRE,
   type Bundle,
   burnsAsWood,
+  campBuilt,
   fireBurns,
   fireEmbersAt,
   fireOf,
@@ -32,10 +33,25 @@ export function fireName(id: string): string {
 /** The camp part whose logs and time build the player's own fire: the kernel's `kindle` reads its inputs (NEXT 21 a). */
 const KINDLE_FROM = 'core/campfire';
 
+/**
+ * How many of an item the bag holds that a fire may take: while an open task asks for the campfire, the logs it is built from are the task's,
+ * so neither button offers to burn them (a player who took what was offered fell back to 0/2). The kernel burns them when it is asked to.
+ */
+function spare(b: Bundle, s: PublicState, item: string): number {
+  const held = s.player.bag[item] ?? 0;
+  const need = b.camps[KINDLE_FROM]?.inputs.find((input) => input.item === item)?.qty ?? 0;
+  if (held === 0 || need === 0) return held;
+  for (const id in s.player.quests) {
+    if (s.player.quests[id] !== 'active' || !b.quests[id]?.steps.some((st) => st.kind === 'build' && st.camp === KINDLE_FROM)) continue;
+    return campBuilt(b, s, KINDLE_FROM) ? held : held - need;
+  }
+  return held;
+}
+
 /** Whether the bag holds what kindling takes, so the Build a fire button has a place (the kernel keeps the logs on a refusal). */
 export function holdsKindling(b: Bundle, s: PublicState): boolean {
   const camp = b.camps[KINDLE_FROM];
-  return camp !== undefined && camp.inputs.every((input) => (s.player.bag[input.item] ?? 0) >= input.qty);
+  return camp !== undefined && camp.inputs.every((input) => spare(b, s, input.item) >= input.qty);
 }
 
 /**
@@ -55,11 +71,11 @@ export function fireStage(b: Bundle, s: PublicState, id: string, tick: number): 
   return tick < fireEmbersAt(b, s, id, fire) ? 'low' : 'embers';
 }
 
-/** The wood a Feed sends: a log when the bag holds one, else the first wood item in the bag; undefined with no wood. */
+/** The wood a Feed sends: a log when the bag holds one to spare, else the first wood item in the bag; undefined with no wood. */
 export function woodToFeed(b: Bundle, s: PublicState): string | undefined {
   const bag = s.player.bag;
-  if ((bag['core/log'] ?? 0) > 0 && burnsAsWood(b, 'core/log')) return 'core/log';
-  return Object.keys(bag).find((id) => (bag[id] ?? 0) > 0 && burnsAsWood(b, id));
+  if (spare(b, s, 'core/log') > 0 && burnsAsWood(b, 'core/log')) return 'core/log';
+  return Object.keys(bag).find((id) => spare(b, s, id) > 0 && burnsAsWood(b, id));
 }
 
 /** The game ticks of `fire.warn_min` game minutes: how long before a fire goes out its warning opens and its flame dims. */

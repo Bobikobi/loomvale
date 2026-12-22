@@ -66,6 +66,11 @@ export function installGrade(game: Phaser.Game): boolean {
           const on = g.hue.some((h) => h !== 0) || g.chroma.some((x) => x !== 1);
           p.setUniform('uSecA', [(g.hue[0]! * Math.PI) / 180, (g.hue[1]! * Math.PI) / 180, (g.hue[2]! * Math.PI) / 180, on ? 1 : 0]);
           p.setUniform('uSecB', [g.chroma[0]! - 1, g.chroma[1]! - 1, g.chroma[2]! - 1]);
+          // the water's band: its share, then the turn and the gain as one rotation (the shader skips it at share 0), its middle's direction and the low sun on it
+          const turn = (g.water[1] * Math.PI) / 180;
+          p.setUniform('uWater', [g.water[0], Math.cos(turn) * g.water[2], Math.sin(turn) * g.water[2]]);
+          const mid = (g.water[3] * Math.PI) / 180;
+          p.setUniform('uWaterDir', [Math.cos(mid), Math.sin(mid), g.water[4]]);
         }
       } as unknown as typeof Phaser.Renderer.WebGL.RenderNodes.RenderNode,
     );
