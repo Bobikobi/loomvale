@@ -285,7 +285,7 @@ export function gamePace(body: string | undefined): { ms: number; source: string
     'figure-slow_walk': CLIP_LIMITS.PACE_SLOW_WALK,
   };
   // a townsperson strolls at their own pace, declared once in game/src/townwalk.ts: `townsperson-<person>` is held to that, not to the player's walk
-  const stroller = body.startsWith(TOWNSPERSON) ? WALK_PACE[body.slice(TOWNSPERSON.length)] : undefined;
+  const stroller = body.startsWith(TOWNSPERSON) && Object.hasOwn(WALK_PACE, body.slice(TOWNSPERSON.length)) ? WALK_PACE[body.slice(TOWNSPERSON.length)] : undefined;
   if (body.startsWith(TOWNSPERSON)) {
     return stroller
       ? { ms: (TILE_PX * 1000) / stroller.paceArtPxS, source: `${at('game/src/townwalk.ts', 'export const WALK_PACE')}, the person's own stroll` }

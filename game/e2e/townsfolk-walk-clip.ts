@@ -9,12 +9,12 @@
 import { execFileSync } from 'node:child_process';
 import { createReadStream, existsSync, mkdirSync, statSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:http';
-import { extname, join, normalize } from 'node:path';
+import { extname, join, normalize, resolve } from 'node:path';
 import { Browser, sleep } from './cdp';
 import { moveExpression } from './teleport';
 
 const env = process.env;
-const dist = env.DIST!;
+const dist = env.DIST ? resolve(env.DIST) : '';
 const out = env.OUT!;
 if (!dist || !out) throw new Error('DIST and OUT are needed');
 if (!existsSync(join(dist, 'index.html'))) throw new Error(`DIST has no index.html: ${dist}`); // a wrong build folder says so at once, not after minutes of waiting on a 404
@@ -39,7 +39,7 @@ const dt = 1000 / FPS;
 /** [who, id of the npc in the map] */
 const WHO = env.WHO ?? 'wenna';
 const DIR = env.DIR === 'ns' ? 'ns' : 'ew';
-const AX = Number(env.AX ?? 12), AY = Number(env.AY ?? 4), LEN = Number(env.LEN ?? 4), SECS = Number(env.SECS ?? 12);
+const AX = Number(env.AX ?? 12), AY = Number(env.AY ?? 4), LEN = Math.max(2, Number(env.LEN ?? 4)), SECS = Number(env.SECS ?? 12);
 
 try {
   const page = await browser.newPage({ width: 1920, height: 1080, mobile: false, scale: 1 });
@@ -108,6 +108,7 @@ try {
     const r = await raw.send<{ data: string }>('Page.captureScreenshot', { format: 'jpeg', quality: 95 });
     writeFileSync(join(out, 'frames', `${String(n++).padStart(5, '0')}.jpg`), Buffer.from(r.data, 'base64'));
   }
+  if (PLAYER && held !== undefined) await page.key(held, 'keyUp');
   writeFileSync(join(out, 'take.json'), JSON.stringify({ fps: FPS, dt, renderer: rend, pace_override: env.PACE ? Number(env.PACE) : null, who: WHO, dir: DIR, at: [AX, AY, LEN], frames: n, rows }));
   writeFileSync(join(out, 'feet.json'), JSON.stringify(feet));
   if (PLAYER) writeFileSync(join(out, 'player.json'), JSON.stringify(player));
