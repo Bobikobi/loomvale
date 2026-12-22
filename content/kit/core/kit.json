@@ -5157,7 +5157,7 @@
         "frames": 8,
         "density": 4,
         "ramps": ["woman-top", "woman-shorts", "woman-hair", "woman-skin"],
-        "clip": {"race": "core/human", "view": "back", "verb": "run", "frame_ms": 100, "anchor": [64, 107], "fit_permille": 1000},
+        "clip": {"race": "core/human", "view": "back", "verb": "run", "frame_ms": 100, "anchor": [64, 108], "fit_permille": 1000},
         "scale": 1.01
       },
       "chars/human_hit_heavy_left": {
