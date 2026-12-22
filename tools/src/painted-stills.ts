@@ -120,7 +120,10 @@ async function take(page: Page, s: Still): Promise<{ png: Buffer; facts: Facts }
     s.state.player.own = null;
     return 1; })()`);
   await page.eval(stillSceneWrite({ minute: minuteOf(s.hour), ...(s.fire ? { fire: { at: s.fire, lit: true } } : {}) }));
-  await page.eval(s.light === 'none' ? PUT_OUT : '(window.__game.world.lightLantern(), 1)');
+  // the painted land's pools of light (lamps, windows and fires too) exist only once her lantern has been lit, so every scene lights it, and one without her light puts it out:
+  // else a scene's lamps would light the ground or not by whether an earlier scene of the page had lit it
+  await page.eval('(window.__game.world.lightLantern(), 1)');
+  if (s.light === 'none') await page.eval(PUT_OUT);
   if (s.light !== 'none' && !(await page.eval<boolean>('window.__game.world.lanternFor !== undefined'))) throw new Error(`${s.name} did not take: no light of hers burns at ${s.at.join(',')} at ${s.hour} (never by day, in the town or in a camp's safe round)`);
   await settle(page, s, before);
   await page.eval(STOP);
