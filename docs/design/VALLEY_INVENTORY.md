@@ -287,7 +287,7 @@ Taken under a painted base: the painting covers every tile, so the ground's tile
 | core/ruins-deep#1 | dig spot | 27,13 | rich | dug with trowel; core/base-kit:props/dig_spot | content/core/treasures/ruins-deep.json |
 | core/ruins-gate#0 | dig spot | 22,12 | rich | dug with trowel; core/base-kit:props/dig_spot | content/core/treasures/ruins-gate.json |
 | core/ruins-gate#1 | dig spot | 20,14 | rich | dug with trowel; core/base-kit:props/dig_spot | content/core/treasures/ruins-gate.json |
-| core/ruins-gate#2 | dig spot | 22,10 | rich | dug with trowel; core/base-kit:props/dig_spot | content/core/treasures/ruins-gate.json |
+| core/ruins-gate#2 | dig spot | 24,12 | rich | dug with trowel; core/base-kit:props/dig_spot | content/core/treasures/ruins-gate.json |
 | core/ruins-hall#0 | dig spot | 26,16 | rich | dug with trowel; core/base-kit:props/dig_spot | content/core/treasures/ruins-hall.json |
 | core/ruins-hall#1 | dig spot | 24,16 | rich | dug with trowel; core/base-kit:props/dig_spot | content/core/treasures/ruins-hall.json |
 | core/ruins-hall#2 | dig spot | 28,16 | rich | dug with trowel; core/base-kit:props/dig_spot | content/core/treasures/ruins-hall.json |
@@ -680,7 +680,7 @@ Taken under a painted base: the painting covers every tile, so the ground's tile
 | core/trader:blink | npc clip | 18,1 | rich, 2 frames | core/base-kit:chars/trader_blink | content/core/npcs/trader.json |
 | core/bay-crossing | passage | - | n/a | by sea from core/ferry, 8 segments | content/core/passages/bay-crossing.json |
 | core/arch-bowl-east | prop | 22,11 | rich | core/base-kit:props/lantern_post | content/core/map.json |
-| core/arch-bowl-west | prop | 20,11 | rich | core/base-kit:props/lantern_post | content/core/map.json |
+| core/arch-bowl-west | prop | 21,11 | rich | core/base-kit:props/lantern_post | content/core/map.json |
 | core/arch-stone | prop | 22,6 | rich | note; core/base-kit:props/standing_stone | content/core/map.json |
 | core/bank-wolf | prop | 11,23 | drawn clip, 13 frames | hazard predator; core/base-kit:props/hazard_wolf; drawn from 7 sheets of core/wolf, this still is the fallback | content/core/map.json |
 | core/branch-heap | prop | 35,14 | rich | core/base-kit:props/fallen_branches | content/core/map.json |

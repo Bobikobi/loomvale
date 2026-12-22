@@ -762,15 +762,19 @@ function start(ctx: Ctx, a: Extract<Action, { t: 'start' }>): void {
   }
 }
 
+/** Where a node or a dig spot is reached: one the map moved stands on its old tiles too, for a logged action only (`map.moved_nodes`); a live one reaches it where it stands now. */
+function placeOf(ctx: Ctx, id: string, inst: { x: number; y: number }, at: Tile): Rect {
+  const was = ctx.replay === true && Array.isArray(at) ? ctx.b.map.moved_nodes?.find((m) => m.id === id && near(at, { x: m.x, y: m.y, w: 1, h: 1 })) : undefined;
+  return { x: (was ?? inst).x, y: (was ?? inst).y, w: 1, h: 1 };
+}
+
 function gather(ctx: Ctx, nodeId: string, at: Tile): void {
   const { b, s } = ctx;
   // a placed node, or one a reaction makes appear beside it (docs/design/REACTIONS.md)
   const inst = placedAt(b, nodeId);
   if (!inst || inst.kind !== 'resource') refuse('There is nothing to gather here.');
   const r = resourceOf(b, nodeId)!;
-  // a node the map moved stands on its old tiles too, for a logged gather only (`map.moved_nodes`): a live one reaches it where it stands now
-  const was = ctx.replay === true && Array.isArray(at) ? b.map.moved_nodes?.find((m) => m.id === nodeId && near(at, { x: m.x, y: m.y, w: 1, h: 1 })) : undefined;
-  checkAt(ctx, at, { x: (was ?? inst).x, y: (was ?? inst).y, w: 1, h: 1 });
+  checkAt(ctx, at, placeOf(ctx, nodeId, inst, at));
   const waits = nodeWait(b, s, r);
   if (waits !== undefined) refuse(waits);
   const appear = appearSlot(b, nodeId);
@@ -827,7 +831,7 @@ function dig(ctx: Ctx, spotId: string, at: Tile): void {
   if (!inst || inst.kind !== 'treasure') refuse('There is nothing to dig here.');
   const d = b.treasures[inst.source]!;
   if (d.pocket !== undefined && d.pocket !== s.player.pocket) refuse('There is nothing to dig here.');
-  checkAt(ctx, at, { x: inst.x, y: inst.y, w: 1, h: 1 });
+  checkAt(ctx, at, placeOf(ctx, spotId, inst, at));
   const wait = waitPermille(b, s, spotId, ctx.tick);
   const node = s.nodes[spotId] ?? { readyAt: 0, draws: 0 };
   if (!spotOpen(b, s, spotId)) refuse('There is nothing more here.');
