@@ -5942,6 +5942,8 @@ export class WorldScene extends Phaser.Scene {
     const list: (Phaser.GameObjects.Image | Phaser.GameObjects.Sprite)[] = [];
     for (const g of this.children.list) {
       if (g === p || this.workTool?.isPicture(g) || !(g instanceof Phaser.GameObjects.Image || g instanceof Phaser.GameObjects.Sprite)) continue;
+      // a painted wall's strip stands at its unit's corner: painted.ts stripCovers gives the ones over a body
+      if (app.painted?.isStrip(g)) continue;
       // a rectangle of a piece drawn row by row is as near as its piece: its own y is its top, not its feet
       const at = app.painted?.stand?.spriteOf(g) ?? g;
       if (nearBy(at.x, at.y, p.x, p.y)) list.push(g);
@@ -6107,6 +6109,8 @@ export class WorldScene extends Phaser.Scene {
         if (long.length !== out.length || long.some((x, i) => x.key !== out[i]!.key)) this.coverCounts.wrong++;
       }
     }
+    // the painted walls before this body, each by its own rectangle; the painting's own pieces and trees get none
+    app.painted?.stripCovers(p, out);
     // the thread grass is drawn by layers, not sprites: what it hides of this body, or stands of it in front of this piece, keeps the ground's light too
     const grass = app.painted?.grassCover(p, pb, from);
     if (grass) out.push(grass);
