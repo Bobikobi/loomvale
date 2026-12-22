@@ -72,7 +72,10 @@ function runsZ(v: boolean[], byColumn: boolean): number {
   return (runs - mu) / Math.sqrt(((mu - 1) * (mu - 2)) / (n - 1));
 }
 
-const KINDS: WetKind[] = ['stone', 'earth', 'grass', 'sand'];
+const KINDS = ['stone', 'earth', 'grass', 'sand'] as const;
+/** the four kinds in squares of 8 patches; and the same with a few columns of water */
+const quarters = (x: number, y: number): WetKind => KINDS[(Math.floor(x / 8) + Math.floor(y / 8)) & 3]!;
+const mixed = (x: number, y: number): WetKind => (x % 17 === 0 ? 'water' : quarters(x, y));
 
 describe('one after another', () => {
   test.each(KINDS)('%s: no patch moves more than one step in a second, wetting at the strongest rain and drying', (kind) => {
@@ -95,9 +98,9 @@ describe('one after another', () => {
     expect(Math.max(...last!)).toBe(0);
   });
 
-  test.each(KINDS)('%s: at half-wet and at half-dry 35 to 65 percent of the screen is dark, on five seeds', (kind) => {
+  test.each([...KINDS, 'all four'] as const)('%s: at half-wet and at half-dry 35 to 65 percent of the screen is dark, on five seeds', (kind) => {
     for (const seed of SEEDS) {
-      const ps = screen(kind, seed);
+      const ps = screen(kind === 'all four' ? quarters : kind, seed);
       for (const at of [halfTick(ps, ONE, DAY, true), halfTick(ps, ONE, 2 * DAY, false)]) {
         const s = share(dark(wetAll(ps, ONE, at)));
         expect(s, `seed ${seed} at ${at}`).toBeGreaterThanOrEqual(0.35);
@@ -185,7 +188,13 @@ describe('the rain and the ground', () => {
         }
       }
       expect(behind).toBeGreaterThan(300);
-      // later and less, not never
+      // later: closed cover takes at least three times as long to get as wet as it will
+      const fullAt = (ps: WetPatch[]): number => {
+        const top = mean(wetAll(ps, ONE, 2 * DAY - SEC));
+        for (let t = DAY; ; t += SEC) if (mean(wetAll(ps, ONE, t)) >= top / 2) return t - DAY;
+      };
+      expect(fullAt(covers[3]!)).toBeGreaterThan(3 * fullAt(covers[0]!));
+      // and less, not never
       expect(Math.max(...wetAll(covers[3]!, ONE, 2 * DAY - SEC))).toBeGreaterThan(0);
       expect(Math.max(...wetAll(covers[3]!, ONE, 2 * DAY - SEC))).toBeLessThan(128);
     }
@@ -256,9 +265,6 @@ describe('puddles', () => {
   });
 });
 
-/** the four kinds in squares of 8 patches, and a few of water */
-const mixed = (x: number, y: number): WetKind => (x % 17 === 0 ? 'water' : KINDS[(Math.floor(x / 8) + Math.floor(y / 8)) & 3]!);
-
 describe('the same after a reload', () => {
   const coverAt = (x: number): number => (x % 9 === 0 ? 0.7 : 0);
   const rect = { x: -5, y: 3, w: 40, h: 20 };
@@ -322,9 +328,11 @@ describe('the same after a reload', () => {
 
 describe('the cost of one screen (30 x 17 tiles, 2040 patches)', () => {
   test('a patch is worked out about once a change, nothing runs once the ground is full or dry, and a frame between two beats does nothing', () => {
-    const f = new WetField(7, { x: 0, y: 0, w: W, h: H }, (x, y) => KINDS[(Math.floor(x / 8) + Math.floor(y / 8)) & 3]!, () => 0, ONE);
-    const seen = (from: number, to: number): { visits: number; changes: number; updates: number; busiest: number } => {
+    let reads = 0;
+    const f = new WetField(7, { x: 0, y: 0, w: W, h: H }, quarters, () => 0, { dayMs: DAY, strength: (d) => (reads++, ONE.strength(d)) });
+    const seen = (from: number, to: number): { visits: number; changes: number; updates: number; busiest: number; reads: number } => {
       const v0 = f.visits;
+      reads = 0;
       let [changes, updates, busiest] = [0, 0, 0];
       // 60 frames a second
       for (let t = from; t < to; t += 50 / 3) {
@@ -334,7 +342,7 @@ describe('the cost of one screen (30 x 17 tiles, 2040 patches)', () => {
         if (f.visits > v) updates++;
         busiest = Math.max(busiest, n);
       }
-      return { visits: f.visits - v0, changes, updates, busiest };
+      return { visits: f.visits - v0, changes, updates, busiest, reads };
     };
     const n = W * H;
     f.advance(DAY - SEC);
@@ -343,7 +351,6 @@ describe('the cost of one screen (30 x 17 tiles, 2040 patches)', () => {
     const full = seen(DAY + 450 * SEC, 2 * DAY - SEC);
     const drying = seen(2 * DAY, 2 * DAY + DRY_OUT);
     const dry = seen(2 * DAY + DRY_OUT, 3 * DAY - SEC);
-    console.log('wet-core cost, one screen:', JSON.stringify({ wetting, full, drying, dry }));
     for (const phase of [wetting, drying]) {
       // 15 steps a patch, and the puddles' own
       expect(phase.changes).toBeGreaterThan(n * 14);
@@ -352,9 +359,11 @@ describe('the cost of one screen (30 x 17 tiles, 2040 patches)', () => {
       expect(phase.visits).toBeLessThan(phase.changes + n * 1.2);
       expect(phase.updates).toBeLessThanOrEqual(DRY_OUT / BEAT_MS + 1);
       expect(phase.busiest).toBeLessThan(n / 8);
+      // the sky is read at a beat that has a change due, two days of it at most, and never at a frame in between
+      expect(phase.reads).toBeLessThanOrEqual(2 * (DRY_OUT / BEAT_MS + 1));
     }
-    expect(full).toEqual({ visits: 0, changes: 0, updates: 0, busiest: 0 });
-    expect(dry).toEqual({ visits: 0, changes: 0, updates: 0, busiest: 0 });
+    expect(full).toEqual({ visits: 0, changes: 0, updates: 0, busiest: 0, reads: 0 });
+    expect(dry).toEqual({ visits: 0, changes: 0, updates: 0, busiest: 0, reads: 0 });
   });
 
   test('changedSince names exactly the patches whose value moved since the revision drawn', () => {

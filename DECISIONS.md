@@ -7461,3 +7461,11 @@ The cottage room draws a writing desk and a wall map only where the character's 
 
 `home.bed` (optional boolean, left out: no bed) says a house has a bed the player may sleep in (the cellar Maru gives, DECISIONS 2026-12-21). Split from the sleep action's pull request because `schema/src/index.ts` is a shared file (AGENTS.md: its own small pull request first, the manager's ruling, as for `home.note`). Nothing reads the field yet and no content sets it; the kernel's `sleep` action and its tests land in the next pull request.
 **Retry when:** a home needs more than one bed or a bed that is not a cellar: then a list or a piece keyed by room, not more flags. Model: claude-sonnet-5-5. Link: this pull request.
+## 2026-12-22 ✅ The ground wets patch by patch and dries the same way: the pure rule (the owner, 07.12)
+
+`game/src/wet-core.ts` says how wet each half-tile patch of ground is (0 to 255 in 15 steps) and how much water stands on it, from the days' rain alone; nothing draws it yet.
+- **A patch is a tank with its own three numbers.** The rain it takes before it darkens, the rain it holds past full and its drying speed are separate draws from the hash of its place, so patches turn in a scattered order and dry in another. A puddle is a second tank over a round of patches on stone and earth (NATURE section 4 names path and cobble), filling after the ground under it is full.
+- **Nothing is stored.** The sky is one strength a game day, so the state is worked out from the unbroken run of rain days up to now. The walk back is bounded because a dry day empties everything (at most 10 minutes of drying, the shortest day the schema allows) and past a fixed amount of rain more changes nothing.
+- ❌ **Not taken:** a value stepped each frame and kept in the save: a reload, a sleep or a jump of the clock would then show another ground than the walk did.
+- **Open:** the pace (first dark in seconds on stone, half a minute and more on grass; puddles after about three minutes of full rain) and what a phone online does with yesterday's rain, which the server does not send.
+- **Retry when:** the owner judges the pace on a clip, or a day's rain starts and stops inside the day: then the walk goes over spells, not days. Model: Claude Opus 5.6.
