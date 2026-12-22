@@ -490,5 +490,20 @@
       "fit_permille": 1000
     },
     "note": "990 ms against 990 today"
+  },
+  "human_guard-left": {
+    "frames": 9,
+    "density": 4,
+    "clip": {
+      "view": "left",
+      "verb": "guard",
+      "frame_ms": 86,
+      "anchor": [
+        64,
+        108
+      ],
+      "fit_permille": 1000
+    },
+    "note": "774 ms against 770 today"
   }
 }
