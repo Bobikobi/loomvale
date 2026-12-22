@@ -7400,6 +7400,7 @@ Built: `npc.home` (room, door tile, `when`, locked line); the door opens while t
 - **Owner, 21.12 15:52**, on the three stills: "Close, but warm the cold basket to the cobbles first" ("הצבע שלו ביחס לסביבה קצת לא תואם בעין אבל יפה בגדול": its colour against its surroundings is a little off, but beautiful overall).
 - **Chosen:** `town_fire_low_cold`, `town_fire_low_base` (coal bed, emissive) and three same-size flame frames `flame_licking_a/b/c` (#1636). The cool grey and stone steps were swapped for linen, bone and wood by `tools/kit-gen/town-fire/warm.py`; nothing redrawn or painted. The flames' navy outline was erased by exact colour (`cutflame.py`).
 - **Not here:** the fire's place, the well's removal (own pull request), the night smoke square. **Retry when:** the stone reads too light or dark at noon. Model: Sonnet 5.5 · Tree: none.
+
 ## 2026-12-21 ✅ A searchable may hang on a character's home: searched from the step of the door, only with the key (public #1521, PR 2a)
 
 The desk in Maru's room is a searchable with `place: { home: "<npc id>" }` instead of `{ prop }`; exactly one of the two (assemble check), the shape leaves room for a later `room` or `floor` beside `home`. The kernel refuses it with the home's locked line while the home's `when` fails, and "too far away" unless she stands next to the door tile (the step); the room is a client scene and the session keeps her on the doorstep. One searchable to a home; the state is the player's own. Kernel 0.55.0 (a rule changes, no replay break: no content holds a home searchable yet).

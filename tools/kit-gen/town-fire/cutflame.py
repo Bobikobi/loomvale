@@ -43,5 +43,4 @@ import os
 nsrc=sys.argv[2].replace('.png','_n.png')
 if os.path.exists(nsrc):
     nm=Image.open(nsrc).convert('RGB'); k=nm.width/ W
-    top=nm.height-int(round(body.height*k)) if False else 0
     pad=Image.new('RGB',(nm.width,int(HEAD*k)),nm.getpixel((0,0))); pad.paste(nm.crop((0,0,nm.width,int(round(bb[3]*k)))),(0,pad.height-int(round(bb[3]*k)))); pad.save(f'pieces/{sys.argv[1]}_n.png'); print('normal',pad.size)
