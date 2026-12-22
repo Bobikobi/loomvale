@@ -690,7 +690,7 @@ Taken under a painted base: the painting covers every tile, so the ground's tile
 | core/ember-camp | prop | 18,15 | rich | core/base-kit:props/campfire_unlit | content/core/map.json |
 | core/founder | prop | 19,6 | rich | core/base-kit:props/broken_statue | content/core/map.json |
 | core/hill-lantern | prop | 29,14 | rich | note; core/base-kit:props/lantern_post_stone_c | content/core/map.json |
-| core/hollow-log | prop | 36,6 | rich | core/base-kit:props/log_mossy | content/core/map.json |
+| core/hollow-log | prop | 35,5 | rich | core/base-kit:props/log_mossy | content/core/map.json |
 | core/hollow-tree | prop | 34,2 2x1 | rich | core/base-kit:props/dead_tree | content/core/map.json |
 | core/knight | prop | 19,12 2x1 | rich | core/base-kit:props/rubble | content/core/map.json |
 | core/marked-stone | prop | 5,10 | rich | note; core/base-kit:props/standing_stone | content/core/map.json |
@@ -807,7 +807,7 @@ Taken under a painted base: the painting covers every tile, so the ground's tile
 | core/large-stone@20,15 | stone | 20,15 | rich | core/large-stone; core/base-kit:items/stone | content/core/map.json |
 | core/large-stone@23,22 | stone | 23,22 | rich | core/large-stone; core/base-kit:items/stone | content/core/map.json |
 | core/large-stone@3,8 | stone | 3,8 | rich | core/large-stone; core/base-kit:items/stone | content/core/map.json |
-| core/large-stone@38,12 | stone | 38,12 | rich | core/large-stone; core/base-kit:items/stone | content/core/map.json |
+| core/large-stone@38,11 | stone | 38,11 | rich | core/large-stone; core/base-kit:items/stone | content/core/map.json |
 | core/large-stone@7,28 | stone | 7,28 | rich | core/large-stone; core/base-kit:items/stone | content/core/map.json |
 | core/stone@1,12 | stone | 1,12 | rich | core/stone; core/base-kit:items/stone_small | content/core/map.json |
 | core/stone@11,13 | stone | 11,13 | rich | core/stone; core/base-kit:items/stone_small | content/core/map.json |
