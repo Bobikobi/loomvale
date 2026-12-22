@@ -9,6 +9,8 @@ pnpm remote test --wait                                   this branch: typecheck
 pnpm remote test --files tools/test/remote.test.ts --wait only these test files (with the typecheck and the build)
 pnpm remote test --steps build --wait                     only the painted build
 pnpm remote test --ref develop --steps build --wait       develop's painted build, to put beside yours
+pnpm remote stills --scenes list.json --wait               whole-frame stills of this branch's painted valley
+pnpm remote stills --scenes list.json --beside develop --wait   the same scenes from develop's build too, on the same machine
 pnpm remote get <run id> --wait                           the result of a run sent without --wait
 ```
 
@@ -22,12 +24,35 @@ Measured on 2026-12-22: 38 seconds from the machine's start to the first step, a
 | 90 | could not run: refused, never started, stopped, timed out, or no result came back. Never a pass, never a red test |
 | any other | the code of the first step that failed; the end of its log is printed |
 
+## Stills
+
+`pnpm remote stills` takes a list of scenes (a tile, an hour, and what differs from a clear still day: the sky, her light, a fire of hers, the map's fires that burn, a built camp, restored places, her race and where she wakes and looks, what she carries, every quest done, a trial's switch in the address, levers); the header of `tools/src/painted-stills.ts` and `tools/stills/scenes/proof.json` show the form. `--phone` or `--size` sets another frame than 1920 x 1080. The branch needs `pnpm stills` in it: merge develop first, or stand on a branch that has it and name the other with `--of BRANCH`, which draws that one alone. The pictures come into `<out>/stills`, with `stills.json`: the renderer and each scene's facts. A scene that did not take (the hour, the rain, a light that cannot burn there) has no picture and turns the run red; the others are there.
+
+Five scenes took 15 minutes of drawing, 24 from start to end; the first of a page costs 6 to 9 minutes and each next one 1 to 3, so send one long list and not many short ones, up to about 15 scenes (half of that with `--beside`, which draws each twice). The drawing is stopped in time to bring back what was taken by then; the run then ends with 90. The laptop's GPU draws the same five in under a minute, once the heavy door opens.
+
+**What such a picture is good for.** The machine has no GPU and draws with SwiftShader. One build, five scenes, against the laptop's GPU (2026-12-22):
+
+| Scene | Pixels that differ by more than 16 of 255 | Mean colour, GPU and software |
+|---|---|---|
+| Town, noon | 7.3% | 129.2 116.9 51.0 and 129.2 116.9 51.0 |
+| Town, night | 1.5% | 56.5 44.9 29.6 and 56.4 44.8 29.5 |
+| Fire at night | 1.1% | 22.8 29.5 18.5 and 22.7 29.4 18.4 |
+| Woods, her lantern | 2.6% | 28.4 33.3 18.3 and 28.1 33.1 18.2 |
+| Town, rain | 5.6% | 82.6 77.8 36.8 and 82.6 77.8 36.8 |
+
+What differs is where the grass blades stand, her breath and the flicker of a flame: two software runs of one build differ as much (noon: 6.8%). One difference is open: beside her lantern in the woods a tree's crown was lit on the GPU and dark in software. Until a second GPU run says whether that is chance, look twice at which crowns a light reaches. So:
+
+- **Good for** what stands where, depth and overlap, a seam, a shadow's place and shape, colour and light, what reads at night, a composition for the owner.
+- **Not good for** speed, anything that moves, the exact place of a blade or a flame, and a claim that two builds draw the same picture (that is `pnpm pixel:compare`).
+- **Two pictures that are compared come from one machine**: `--beside`. The share of differing pixels it prints includes the moving grass, so look at the pictures.
+
 ## What runs where
 
 | Work | Where |
 |---|---|
 | Tests, typecheck, the painted build | GitHub: `pnpm remote test` |
 | The whole `pnpm verify` and the opening e2e of a pull request | GitHub: CI, by itself |
+| Whole-frame stills of the painted valley | GitHub: `pnpm remote stills` |
 | Speed: `frame:gate`, `feel:record`, `feel:split` | the laptop only: they measure its GPU |
 | The painted page played in real time (`pnpm e2e:local`) | the laptop only: software GL draws it at about one frame a second |
 

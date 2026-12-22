@@ -3,7 +3,7 @@ import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { runCheck } from '../src/check';
 import { REPO_ROOT } from '../src/load';
-import { crownOver, nodeCrownIssues, plateCrowns, setCrowns, standingNodes, type Crown } from '../src/node-crowns';
+import { SEEN_FINDS, crownOver, nodeCrownIssues, plateCrowns, setCrowns, standingNodes, type Crown } from '../src/node-crowns';
 
 // tile 5,5: its middle column is scene x 288, its bottom edge scene y 320
 const mushrooms = { id: 'm', x: 5, y: 5, art: 8 };
@@ -20,6 +20,10 @@ describe('a node behind a painted crown', () => {
   });
   it('is let be when it is an oak itself: taller than a tile, it shows over what stands before it', () => {
     expect(crownOver({ ...mushrooms, art: 104 }, [oak(380)])).toBeUndefined();
+  });
+  it('is named under a tree that stands higher on the screen when it is a find: a find lies on the ground, under every tree', () => {
+    expect(crownOver({ ...mushrooms, art: 64 }, [oak(300)])).toBeUndefined();
+    expect(crownOver({ ...mushrooms, art: 64, lies: true }, [oak(300)])?.[0]).toBe('oak #1');
   });
   it('takes the trees and bushes of the plate and no rock', () => {
     const o = { i: 3, x0: 1, y0: 2, w: 3, h: 4, fy: 6 };
@@ -46,7 +50,7 @@ describe('the valley', () => {
     }
   });
   it('stands no node on a loose stone\'s spot, nor right of a large one, where the figure faces it to lift it', () => {
-    const taken = new Set(standingNodes(bundle).map((n) => `${n.x},${n.y}`));
+    const taken = new Set(standingNodes(bundle).filter((n) => !n.lies).map((n) => `${n.x},${n.y}`));
     const spots = bundle.map.stones?.spots ?? [];
     expect(spots.length).toBeGreaterThan(0);
     expect(spots.filter((s) => taken.has(`${s.x},${s.y}`))).toEqual([]);
@@ -57,6 +61,24 @@ describe('the valley', () => {
     const back = { ...bundle, instances: { ...bundle.instances, 'core/forest-mushrooms#6': { ...at, x: 14, y: 19 } } };
     const issues = nodeCrownIssues(back);
     expect(issues.map((i) => [i.level, i.where])).toEqual([['error', 'node.crown:core/forest-mushrooms#6']]);
+  });
+  it('fails the check when a find is put back where a crown hid it: the opening\'s trowel at 4,14 and the five spots of the hall', () => {
+    const instances = { ...bundle.instances };
+    for (const m of bundle.map.moved_nodes!) if (instances[m.id]?.kind === 'treasure') instances[m.id] = { ...instances[m.id]!, x: m.x, y: m.y };
+    const issues = nodeCrownIssues({ ...bundle, instances });
+    expect(issues.map((i) => i.where.slice('node.crown:'.length)).sort()).toEqual([
+      'core/ruins-hall#0', 'core/ruins-hall#1', 'core/ruins-hall#3', 'core/ruins-hall#4', 'core/ruins-hall#5', 'core/slid-trowel#0',
+    ]);
+  });
+  it('lets a find the eye sees be only on the tile it was looked at on, and only while the box still names it', () => {
+    for (const [id, [x, y, hidden]] of Object.entries(SEEN_FINDS)) {
+      const at = bundle.instances[id]!;
+      expect([at.x, at.y], id).toEqual([x, y]);
+      expect(hidden, id).toBeLessThan(33);
+    }
+    const hall = bundle.instances['core/ruins-hall#2']!;
+    const moved = { ...bundle, instances: { ...bundle.instances, 'core/ruins-hall#2': { ...hall, x: 27, y: 16 } } };
+    expect(nodeCrownIssues(moved).map((i) => i.where)).toEqual(['node.crown:core/ruins-hall#2']);
   });
   it('holds the nodes a reaction makes appear, but not one whose reaction can never hold there', () => {
     const ids = standingNodes(bundle).map((n) => n.id);

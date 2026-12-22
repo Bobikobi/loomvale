@@ -117,3 +117,68 @@ it('shows the slow walk HUD chip only while the keyboard toggle is on', async ()
   game.key(`Key${WALK_TOGGLE_KEY}`);
   expect(cue.hidden).toBe(true);
 });
+
+const word = (game: Awaited<ReturnType<typeof setup>>) => game.root.elements().filter((el) => el.classList.contains('banner') && el.classList.contains('level'));
+const box = () => ({ el: new MiniElement() as unknown as HTMLElement });
+
+it('a level\'s word never stands over a window: it steps aside when one opens and stands again when it closes', async () => {
+  const game = await setup();
+  game.levelUp(2);
+  expect(word(game)).toHaveLength(1);
+  const layer = box();
+  game.ui.push(layer);
+  expect(word(game)).toHaveLength(0);
+  await vi.advanceTimersByTimeAsync(5000);
+  expect(word(game)).toHaveLength(0);
+  game.ui.pop(layer);
+  await vi.advanceTimersByTimeAsync(1);
+  expect(word(game)).toHaveLength(1);
+  expect(word(game)[0]?.textContent).toContain('2!');
+  // it is shown once more, not for ever
+  await vi.advanceTimersByTimeAsync(5000);
+  expect(word(game)).toHaveLength(0);
+});
+
+it('two levels in one beat show one word, the last, and a window clears it', async () => {
+  const game = await setup();
+  game.levelUp(2);
+  game.levelUp(3);
+  expect(word(game)).toHaveLength(1);
+  expect(word(game)[0]?.textContent).toContain('3!');
+  game.ui.push(box());
+  expect(word(game)).toHaveLength(0);
+});
+
+it('what is earned in a window waits for the last window to close, one of a kind', async () => {
+  const game = await setup();
+  const [first, second] = [box(), box()];
+  const shown: string[] = [];
+  game.ui.push(first);
+  game.ui.whenClear('earned', () => shown.push('a'));
+  game.ui.whenClear('earned', () => shown.push('b'));
+  game.levelUp(2);
+  expect(word(game)).toHaveLength(0);
+  // the next box of the same beat opens at once
+  game.ui.pop(first);
+  game.ui.push(second);
+  await vi.advanceTimersByTimeAsync(10);
+  expect(shown).toEqual([]);
+  game.ui.pop(second);
+  await vi.advanceTimersByTimeAsync(1);
+  expect(shown).toEqual(['b']);
+  expect(word(game)).toHaveLength(1);
+  game.ui.whenClear('earned', () => shown.push('now'));
+  expect(shown).toEqual(['b', 'now']);
+});
+
+it('a level\'s word that had most of its time is not said again after the window', async () => {
+  const game = await setup();
+  game.levelUp(2);
+  await vi.advanceTimersByTimeAsync(2000);
+  const layer = box();
+  game.ui.push(layer);
+  expect(word(game)).toHaveLength(0);
+  game.ui.pop(layer);
+  await vi.advanceTimersByTimeAsync(10);
+  expect(word(game)).toHaveLength(0);
+});

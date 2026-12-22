@@ -178,4 +178,36 @@ describe('a standing caster\'s draw is kept while its numbers stand', () => {
     l.update(600);
     expect(l.paints).toHaveLength(2);
   });
+
+  it('a caster taken out leaves no shadow behind, and only the planes that showed it are painted again', () => {
+    const l = rig(land()) as Rig & { remove(image: unknown): void };
+    l.update(600);
+    const gone = l.casters.find((c) => c.layer === 'standing' && c.laid)!;
+    const before = l.paints.find((p) => p.name === 'standing')!.draws.length;
+    l.paints.length = 0;
+    l.remove(gone.image);
+    l.remove(gone.image);
+    expect(l.casters).not.toContain(gone);
+    l.update(600);
+    expect(l.paints.map((p) => [p.name, p.draws.length])).toEqual([['standing', before - 1]]);
+    l.update(600);
+    expect(l.paints).toHaveLength(1);
+  });
+
+  it('a picture shown at a share of its size casts at that share, from the same foot', () => {
+    const one = land().find((c) => c.layer === 'standing' && c.rest === 'standing')!;
+    Object.assign(one.image, { x: 120, y: 80 });
+    const [whole, small] = [rig([{ ...one }]), rig([{ ...one, share: 0.5 }])];
+    const box = (l: Rig): { w: number; foot: number } => {
+      l.update(600);
+      const d = l.paints.flatMap((p) => p.draws)[0]!;
+      const low = Math.max(...d.shadow.spans.map((s) => s.y));
+      const row = d.shadow.spans.filter((s) => s.y === low);
+      return { w: Math.max(...row.map((s) => s.x + s.w)) - Math.min(...row.map((s) => s.x)), foot: d.y };
+    };
+    const [a, b] = [box(whole), box(small)];
+    expect(b.w).toBeLessThan(a.w * 0.7);
+    expect(b.w).toBeGreaterThan(a.w * 0.3);
+    expect(Math.abs(a.foot - b.foot)).toBeLessThanOrEqual(3);
+  });
 });
