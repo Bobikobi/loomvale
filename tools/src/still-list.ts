@@ -4,6 +4,8 @@ export interface Still {
   name: string;
   /** the tile she stands on */
   at: [number, number];
+  /** where her body stands inside `at`, in tiles with a fraction ([20.31, 11.81]); the tile's middle when left out */
+  body?: [number, number];
   /** "HH:MM" */
   hour: string;
   sky: 'clear' | 'rain' | 'fog';
@@ -38,7 +40,7 @@ export interface Still {
 export const STILL_HOLDS: readonly string[] = ['wind', 'water', 'air', 'fog'];
 const SKIES = ['clear', 'rain', 'fog'];
 const LIGHTS = ['none', 'lantern', 'torch'];
-const KEYS = ['name', 'at', 'hour', 'sky', 'cloud', 'light', 'fire', 'hearths', 'camp', 'restored', 'race', 'wake', 'facing', 'done', 'bag', 'switches', 'hold', 'moving'];
+const KEYS = ['name', 'at', 'body', 'hour', 'sky', 'cloud', 'light', 'fire', 'hearths', 'camp', 'restored', 'race', 'wake', 'facing', 'done', 'bag', 'switches', 'hold', 'moving'];
 const WAKES = ['west-bank', 'north-meadow', 'slid-bank'];
 const FACINGS = ['up', 'down', 'left', 'right'];
 const RACES = ['human', 'elf', 'skeleton'];
@@ -61,6 +63,9 @@ export function readStills(list: unknown, known?: ReadonlySet<string>): Still[] 
     if (names.has(s.name)) throw bad('the name is taken twice');
     names.add(s.name);
     if (!tile(s.at)) throw bad('`at` is the tile she stands on, [x, y]');
+    const at = s.at;
+    const inside = (v: unknown) => Array.isArray(v) && v.length === 2 && v.every((n, k) => typeof n === 'number' && Math.floor(n) === at[k]);
+    if (s.body !== undefined && !inside(s.body)) throw bad('`body` is a point inside the tile of `at`, in tiles, like [20.31, 11.81] for `at` [20, 11]');
     if (typeof s.hour !== 'string' || !/^([01]\d|2[0-3]):[0-5]\d$/.test(s.hour)) throw bad('`hour` is "HH:MM"');
     const sky = s.sky ?? 'clear';
     if (!SKIES.includes(sky as string)) throw bad(`\`sky\` is ${SKIES.join(', ')}`);
@@ -94,7 +99,7 @@ export function readStills(list: unknown, known?: ReadonlySet<string>): Still[] 
     const unknown = known && (hold as string[]).find((h) => !known.has(h));
     if (unknown) throw bad(`no such hold= lever: ${unknown}`);
     if (s.moving !== undefined && typeof s.moving !== 'boolean') throw bad('`moving` is true or false');
-    return { name: s.name, at: s.at, hour: s.hour, sky, cloud, light, fire: s.fire, hearths, camp, restored, race, wake, facing, done: s.done ?? false, bag, switches, hold, moving: s.moving ?? false } as Still;
+    return { name: s.name, at: s.at, body: s.body, hour: s.hour, sky, cloud, light, fire: s.fire, hearths, camp, restored, race, wake, facing, done: s.done ?? false, bag, switches, hold, moving: s.moving ?? false } as Still;
   });
 }
 
