@@ -117,9 +117,10 @@ export interface CastReport {
 
 /**
  * The overlay of every cast sprite of the bundle's table: the kit's factor, or for a hand-cut object the height it is cut to over the tallest drawing of its sheet (read at
- * `publicDir/<url>`). A sheet that is not the size its frames say stops the build. No picture is written.
+ * `publicDir/<url>`). A sheet that is not the size its frames say stops the build. No picture is written. `family` gives the ref whose height a sprite is cut to: a node's
+ * further drawing stands as tall as its first (nodedrawing.ts `familyOf`).
  */
-export function buildCast(sprites: Record<string, CastSprite>, publicDir: string): { overlay: Record<string, CastOverlay>; report: CastReport } {
+export function buildCast(sprites: Record<string, CastSprite>, publicDir: string, family: (ref: string) => string = (ref) => ref): { overlay: Record<string, CastOverlay>; report: CastReport } {
   const overlay: Record<string, CastOverlay> = {};
   const cut: Record<string, number> = {};
   const sheetOf = (s: CastSprite) => ({ png: readPng(join(publicDir, s.url)), cols: s.cols ?? s.frames });
@@ -138,7 +139,7 @@ export function buildCast(sprites: Record<string, CastSprite>, publicDir: string
   }
   for (const [ref, s] of Object.entries(sprites).sort(([a], [b]) => (a < b ? -1 : 1))) {
     if (!inCast(ref, s)) continue;
-    const height = cutHeightOf(ref);
+    const height = cutHeightOf(family(ref));
     let factor = factorOf(ref);
     if (height !== undefined) {
       const png = readPng(join(publicDir, s.url));
