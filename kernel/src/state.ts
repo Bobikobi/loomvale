@@ -297,6 +297,8 @@ export interface Player {
   fallen?: number;
   /** Game time skipped during sleep or absence, excluded from spoilage. */
   huntPausedMs?: number;
+  /** The tick a sleeper wakes at (`sleep`, kernel 0.56.0): until it, nothing is done but a carved name, not even a position report, and no second night is begun, whatever else clears `busyUntil`. */
+  asleepUntil?: number;
   /** When each creature spot can be taken again, by species and tile. */
   preyReturns?: Record<string, number>;
   /**
