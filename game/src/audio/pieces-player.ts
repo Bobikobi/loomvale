@@ -174,6 +174,12 @@ export class PiecePlayer {
         el.pause();
         if (this.stream?.el === el) this.stream = null;
         if (this.active?.source === 'real' && this.active.state === state) this.lost(this.active, CROSSFADE_MS);
+        // it sounded while the next piece loads: silent now, so it is not one to go back to
+        else if (this.sounding?.source === 'real' && this.sounding.state === state) {
+          this.broken.add(state);
+          this.sounding.stop(this.context.currentTime);
+          this.sounding = null;
+        }
       });
       this.stream = { el, level, ready };
     }

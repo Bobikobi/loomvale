@@ -282,6 +282,17 @@ describe('the files and play', () => {
     expect(player.now()).toEqual({ state: 'routine', source: 'real' });
   });
 
+  test('a routine whose line drops while the next piece loads is not taken for one that still sounds', async () => {
+    const player = new PiecePlayer(fakeContext().context, new FakeNode() as unknown as AudioNode, { fetcher: (() => new Promise(() => undefined)) as unknown as typeof fetch });
+    player.play('routine', 'real', 2_000);
+    await settle();
+    player.play('night', 'real', 2_000);
+    FakeAudio.made[0]!.emit('error');
+    player.play('routine', 'real', 2_000);
+    await settle();
+    expect(player.now()).toEqual({ state: 'routine', source: 'synth' });
+  });
+
   test('the routine asked for while the sound still sleeps plays once it wakes, in a browser that loads only what it plays', async () => {
     const { context } = fakeContext();
     const woken = new Set<() => void>();
