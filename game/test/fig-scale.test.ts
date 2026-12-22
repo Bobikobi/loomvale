@@ -34,7 +34,7 @@ function read(playing: string, fit: number): { k: number; pts: number[][] } {
 afterEach(() => { vi.unstubAllGlobals(); delete (app as { bundle?: unknown }).bundle; });
 
 describe("the figure's drawn height", () => {
-  test('is her own sheet's rows at that sheet's scale: 70 rows of a sheet at density 5.36 are 52 art px', () => {
+  test('is the rows of the base sheet at its own scale: 70 rows of a sheet at density 5.36 are 52 art px', () => {
     expect(read(OWN, 1).k).toBeCloseTo((70 / DENSITY) * 4 / 52, 5);
   });
   // the shares the three races' clips from the front, standing and walking alike, are shown at (kit.json clip.fit_permille)
