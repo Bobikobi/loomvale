@@ -7441,11 +7441,6 @@ His place was the centre of `core/elder-house`, (13, 2): the tile his painted do
 Result: two opening legs move one step (three-fruits 17 to 18, the coin 55 to 54, re-anchored legs-only under 22.11); the clothing route reads 4.9 / 21.4 / 26.9 passed and 45.7 found, active minutes unchanged. Ten other slot shapes each moved a leg or blocked the approach.
 **Retry when:** a villager's round is built. Model: claude-sonnet-5-5. #1638.
 
-## 2026-12-21 ✅ The painted valley's rain: each drop its own size, speed and landing time, hits that follow the ground, and one wind and one sound with the grass (the owner, 21.12; track #1641)
-
-The owner: rain "too fast, drops too coarse, hits look like they sit on the screen, no randomness in size, pace or hits, not matching the ground", then "in sync with sound, wind, atmosphere". Built from physics (86 px a metre): drops 0.6-1.8 mm at 265-661 px/s, Poisson births, smooth marks that grow with the drop, water from the still-water mask, other ground from a per-cell list. Drops lean by the grass's gust; the sound follows the drops.
-**Day bar (the lead, 22.12):** by day the streak is 1.5 times wider (core 1.35-1.5 px) and 1.22 times stronger (head 0.55 at most), marks 1.35 times: the research band (1 px, 0.45) was hardly seen. Night keeps it.
-**Open:** the look is the owner's (clip); no footage was measured; x1.25 and 75 ms are art choices; 3D door keeps its rain. **Retry when:** footage is measured. Sonnet 5.5. PR #1650.
 ## 2026-12-21 ✅ Maru's house opens to his key; the room he gives is a private cellar (the owner, public #1521)
 
 The owner: "המפתח פותח את הבית של מארו. אנחנו עוזרים לזקן להיכנס לביתו והוא נותן לנו חדר לישון בו", a part of the valley's task; the room is "מרתף" (stairs down, a bed, a suitcase for gear), private to each player, a one-off event for now; and "B": the key lay buried in the pouch with the coin, so Maru could not get in. Houses of one size and look share a room; others get their own, with rooms and floors.
