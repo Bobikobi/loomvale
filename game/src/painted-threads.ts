@@ -1011,11 +1011,14 @@ export class PaintedThreads {
   }
 
   /** A patch the view needs now, into its slot. */
-  private need(i: number, j: number, flowers: ThreadFrame['flowers']): void {
+  private need(i: number, j: number, flowers: ThreadFrame['flowers']): boolean {
     const slot = this.slotOf(i, j);
     const key = `${i},${j}`;
+    // still to come: nothing is written, so nothing is laid again
+    if (this.job?.key !== key && !this.made.has(key) && !this.ready(i, j)) return false;
     this.fill(slot, this.take(key) ?? this.finish(this.job?.key === key ? this.job.steps : this.grow(i, j, key, flowers)));
     if (this.job && this.slots[slot]?.key === this.job.key) this.job = undefined;
+    return true;
   }
 
   /** The patches the view lacks, made at once; says whether there were any. */
@@ -1025,8 +1028,7 @@ export class PaintedThreads {
     for (let j = Math.floor((vy - TOP) / CHUNK.h); j <= Math.floor((vy + vh + TOP) / CHUNK.h); j++) {
       for (let i = Math.floor(vx / CHUNK.w); i <= Math.floor((vx + vw) / CHUNK.w); i++) {
         if (!inView(i, j, vx, vy, vw, vh) || this.slots[this.slotOf(i, j)]?.key === `${i},${j}`) continue;
-        this.need(i, j, frame.flowers);
-        made = true;
+        if (this.need(i, j, frame.flowers)) made = true;
       }
     }
     return made;

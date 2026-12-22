@@ -1332,7 +1332,7 @@ export class PaintedMount {
     return n >= 13;
   }
 
-  /** where a painted plant stands (plants.json, read once; a land without it has none) */
+  /** where a painted plant stands (`setPlants`, the seam for the list: nothing reads one yet, so no plant keeps the blades off) */
   private plantAt: (x: number, y: number) => boolean = () => false;
   private plantList: readonly PaintedPlant[] = [];
 
@@ -3334,8 +3334,20 @@ export class PaintedMount {
     if (!st || !(st.standingLit() || (!this.hold.has('nonear4c') && st.nearLit())) || this.litMinute < 0) return false;
     const now = performance.now();
     this.litSince ??= now;
-    return now - this.litSince >= SETTLE_MS;
+    if (now - this.litSince < SETTLE_MS) return false;
+    // the first land's grass is waited for once, so the recorders start on a land that has it; a unit streamed in later must not stop the work of the others
+    if (!this.grassWasIn) {
+      if (this.grassArriving()) return false;
+      this.grassWasIn = this.groundBakes.length > 0;
+    }
+    return true;
   }
+
+  /** Whether a unit's grass is still on its way: asked of the worker, or its ground picture not yet laid. */
+  private grassArriving(): boolean {
+    return this.baking.size > 0 || this.groundBaked.length > 0 || !!this.groundLay;
+  }
+  private grassWasIn = false;
 
   /**
    * A streamed land's wall shade, one unit a frame after first light: per unit an image of its size, the walls blurred 2.4 px and made white with their alpha (as
@@ -3892,7 +3904,7 @@ export class PaintedMount {
   deferredDone(): boolean {
     const st = this.stream;
     if (!st) return true;
-    if (!st.standingLit() || !this.settled() || this.alphaQueue.length || this.shadeQueue.length || this.alphaJob || this.standingJob || this.standingStale || this.windJob || this.coverJob || this.coverLink.busy() || this.fogNoiseJob || this.laterQ.length) return false;
+    if (!st.standingLit() || !this.settled() || this.alphaQueue.length || this.shadeQueue.length || this.alphaJob || this.standingJob || this.standingStale || this.windJob || this.coverJob || this.coverLink.busy() || this.fogNoiseJob || this.laterQ.length || this.grassArriving()) return false;
     if (this.stillState === 'off' || this.stillState === 'loading' || this.coverState === 'off' || this.coverState === 'loading' || this.fogState === 'off' || this.fogState === 'loading') return false;
     if (this.fogState === 'on') for (const u of this.tiles!.units) if (st.isLit(u) && !this.fogUnits.get(`${u.ux},${u.uy}`)?.quad) return false;
     if (this.stillState === 'on') for (const u of this.tiles!.units) if (st.isLit(u) && this.waterUnits.get(`${u.ux},${u.uy}`)?.tone !== 'in') return false;
@@ -6720,7 +6732,6 @@ export async function mountPainted(raw: Bundle, search: string): Promise<Painted
     });
   const stand = sideFile('stand.json', 'houses cover by their one foot row');
   const walls = sideFile('walls.json', 'the walls are drawn a whole unit at a time');
-  const plants = sideFile<{ items: PaintedPlant[] }>('plants.json', 'grass may stand in a painted plant');
   // the painted lamps and panes come from these three
   const lampFile = (name: string): Promise<unknown> => sideFile(name, 'no painted lamps or panes');
   const pieces = lampFile('pieces.json');
@@ -6740,7 +6751,6 @@ export async function mountPainted(raw: Bundle, search: string): Promise<Painted
   mount.setEmitters(await pieces, await emitters, await openings);
   mount.setStand(await stand);
   mount.setWalls(await walls);
-  mount.setPlants((await plants)?.items);
   mount.setBlades(await blades);
   mount.setWoods(await woods);
   if (tiles && !q.has('late')) mount.early.want(earlyUnits(mount, tiles, base));
