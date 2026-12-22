@@ -187,8 +187,8 @@ const SOLE_ROWS = 3;
 
 /**
  * The planted feet of a side walk sheet that is drawn and not rendered, read off the picture: a pose whose lowest row is the
- * cycle's lowest has a foot on the ground, at the middle of its last `SOLE_ROWS` rows; poses in a row are one plant. In art px
- * as the game draws the body (`BODY_ART_PX`), the measure of the sheet's own `travel`. The front and back views are not read:
+ * cycle's lowest has a foot on the ground, at the middle of its last `SOLE_ROWS` rows; poses in a row are one plant. In sheet px,
+ * the measure of the kit's own `travel_mpx` (the build carries both down to the painted size, kit/cast-scale.ts). The front and back views are not read:
  * a drawn sole holds one row there while the ground passes, so there is no sweep to measure.
  */
 export function drawnFeet(path: string, w: number, travel: number): NonNullable<FeetFile['sheets'][string]['left']> {
@@ -207,7 +207,7 @@ export function drawnFeet(path: string, w: number, travel: number): NonNullable<
   for (let f = 0; f < poses; f += 1) {
     if (lows[f] !== ground) continue;
     const cols = across.filter((x) => [...Array(SOLE_ROWS).keys()].some((k) => solid(f, x, ground - k)));
-    const at = r3(((cols[0]! + cols.at(-1)!) / 2) * BODY_ART_PX);
+    const at = (cols[0]! + cols.at(-1)!) / 2;
     const run = plants.at(-1);
     if (run && run.poses.at(-1) === f - 1) {
       run.poses.push(f);
@@ -268,7 +268,7 @@ export function heldSole(path: string, w: number, travel: number): HeldSole {
 export function heldJogs(kit: { kit: { sprites: Record<string, Record<string, unknown>> } }, w: number): FeetFile['held'] {
   return Object.fromEntries(HELD_JOGS.map((name) => {
     const clip = kit.kit.sprites[`chars/${name}`]?.clip as { travel_mpx: number; fit_permille?: number };
-    const travel = Math.round((clip.travel_mpx * (clip.fit_permille ?? 1000)) / 1000) / 1000;
+    const travel = Math.round((clip.travel_mpx * (clip.fit_permille ?? 1000) * BODY_ART_PX) / 1000) / 1000;
     return [name, heldSole(join(SHEET_DIR, `${name}.png`), w, travel)];
   }));
 }

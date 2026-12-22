@@ -4,8 +4,8 @@
   "human": {
    "left": {
     "poses": 12,
-    "travel": 7.088,
-    "slope": 7.088,
+    "travel": 9.5,
+    "slope": 9.5,
     "plants": [
      {
       "foot": "first",
@@ -15,11 +15,11 @@
        2
       ],
       "ys": [
-       39.925,
-       47.761,
-       54.104
+       53.5,
+       64,
+       72.5
       ],
-      "icpt": 40.175
+      "icpt": 53.833
      },
      {
       "foot": "second",
@@ -29,11 +29,11 @@
        8
       ],
       "ys": [
-       39.552,
-       47.761,
-       54.104
+       53,
+       64,
+       72.5
       ],
-      "icpt": 40.051
+      "icpt": 53.667
      }
     ]
    }
@@ -472,38 +472,38 @@
   "human_jog_front": {
    "poses": 4,
    "of": 12,
-   "travel": 7.088,
+   "travel": 7.09,
    "slide": 21.3
   },
   "human_jog_back": {
    "poses": 5,
    "of": 16,
-   "travel": 5.316,
+   "travel": 5.317,
    "slide": 21.3
   },
   "elf_jog_front": {
    "poses": 2,
    "of": 4,
-   "travel": 11.258,
-   "slide": 11.3
+   "travel": 8.401,
+   "slide": 8.4
   },
   "elf_jog_back": {
    "poses": 2,
    "of": 4,
-   "travel": 11.97,
-   "slide": 12
+   "travel": 8.933,
+   "slide": 8.9
   },
   "skeleton_jog_front": {
    "poses": 4,
    "of": 4,
-   "travel": 9.273,
-   "slide": 37.1
+   "travel": 6.92,
+   "slide": 27.7
   },
   "skeleton_jog_back": {
    "poses": 4,
    "of": 4,
-   "travel": 9.273,
-   "slide": 37.1
+   "travel": 6.92,
+   "slide": 27.7
   }
  }
 }
