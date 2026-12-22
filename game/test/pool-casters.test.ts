@@ -1253,6 +1253,13 @@ describe('a piece whose parts stand on rows of their own is lit from each part\'
   test('parts that touch on one row are one body, one that stands off is its own', () => {
     const { body, bodies } = lightRows({ parts: [{ box: [0, 0, 9, 20], ground: 20 }, { box: [10, 0, 19, 20], ground: 22 }, { box: [40, 0, 49, 20], ground: 21 }, { box: [20, 0, 29, 20], ground: 60 }] }, H - 1, W, H)!;
     expect([body[5], body[15], body[45], body[25], body[60], bodies]).toEqual([2, 2, 3, 4, 1, 5]);
+    // a part between two others joins both, whatever their order in the file
+    const row = (x: number): NonNullable<PieceStand['parts']>[number] => ({ box: [x, 0, x + 9, 20], ground: 20 });
+    const three = lightRows({ parts: [row(0), row(20), row(10)] }, H - 1, W, H)!.body;
+    expect([three[5], three[15], three[25]]).toEqual([2, 2, 2]);
+    // one that carries the walls on along their row is the walls'
+    const wall = lightRows({ base: [[0, 40], [49, 40]], parts: [{ box: [50, 0, 70, 42], ground: 42 }, { box: [50, 60, 70, 90], ground: 90 }] }, H - 1, W, H)!.body;
+    expect([wall[20], wall[60], wall[70 * W + 60]]).toEqual([1, 1, 2]);
   });
   test('a raster used again for a body without rows reads its one foot', () => {
     const r = rasterCaster(at, maps(), 4, 0, 0);

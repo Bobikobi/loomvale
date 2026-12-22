@@ -166,13 +166,17 @@ const ROW_SLICE = 8;
  */
 export function* lightRowSteps(st: PieceStand, foot: number, w: number, h: number, g?: Int16Array): Generator<void, LightRows | undefined, void> {
   const parts = st.parts ?? [];
-  // each part a body of its own, one that touches an earlier part on its row the same body (a fence cut into its pales)
+  // each part a body of its own; parts that touch on one row are one body (a fence cut into its pales), and one that touches the walls on their row is the walls'
   const of: number[] = [];
   let bodies = 2;
   parts.forEach((p, k) => {
     const [x0, y0, x1, y1] = p.box;
-    const j = parts.findIndex(({ box, ground }, q) => q < k && Math.abs(ground - p.ground) <= SAME_FACE && box[0] <= x1 + 1 && box[2] >= x0 - 1 && box[1] <= y1 + 1 && box[3] >= y0 - 1);
-    of.push(j >= 0 ? of[j]! : bodies++);
+    const near = (row: number | undefined): boolean => row !== undefined && Math.abs(row - p.ground) <= SAME_FACE;
+    const met = new Set(parts.slice(0, k).flatMap(({ box, ground }, q) => (near(ground) && box[0] <= x1 + 1 && box[2] >= x0 - 1 && box[1] <= y1 + 1 && box[3] >= y0 - 1 ? [of[q]!] : [])));
+    if (st.base && (near(baseAt(st.base, x0 - 1)) || near(baseAt(st.base, x1 + 1)))) met.add(1);
+    const to = met.size ? Math.min(...met) : bodies++;
+    for (let q = 0; q < k; q++) if (met.has(of[q]!)) of[q] = to;
+    of.push(to);
   });
   const d = new Int16Array(w * h);
   const body = new Uint8Array(w * h);
