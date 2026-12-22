@@ -24,6 +24,12 @@ describe('the public repository name check', () => {
     expect(scan(`${title}wide`).issues).toEqual([]);
   });
 
+  test('reads a new decision in decisions/ as it reads the log', () => {
+    for (const path of ['DECISIONS.md', 'decisions/2026-12-22-a.md']) {
+      expect(inspectOtherGames([[path, 'We tried Example Quest Online.']], names, [], {}).issues, path).toHaveLength(1);
+    }
+  });
+
   test('preserves case for short names', () => {
     const shortName = 'EQO';
     const shortNames = { ci: [], cs: [hash('sha256', shortName)], firstWord: [hash('sha256', 'eqo')] };
