@@ -7326,6 +7326,11 @@ The owner approved exact-tile contact on 07.12 at 14:3x. A report settles time i
 - **Tried:** her 12-cell `human_jog_left`, redrawn from a pose rig. Gate (g) passed 7/7: it measures foot slip, not where the feet are. The owner saw the clip: "the legs are forward, it looks funny".
 - **Result (feet against the hip, share of body height):** new 0.33 ahead, 0.16 behind, no cell with a clear push-off, cells 1, 2, 7, 8 both feet ahead; shipped human jog 0.16 ahead, 0.22 behind. The elf's new jog cells (not installed) read 0.30 and 0.15.
 - **Why (proven):** the redraw is faithful (the rig itself reads 0.32 / 0.16); `rig2.py` plants the ankle symmetric about the hip and the toe reaches forward. **Retry when:** a pose rig whose stance comes from Jog_Fwd_Loop itself, or a Flow video take of her, passes `tools/src/side-reach-check.ts` (the rig round goes first, manager 20.12). Model: Claude Sonnet 5.5.
+
+## 2026-12-20 ⏸ A burning fire answers wind, rain and a fed log (campfire-alive b/c)
+- Trial. Wind leans the exposed flame, including the painted hearth's low tongue, and carries the smoke. Rain lowers the tongue and turns the painted puffs to steam. A log added to a lit fire raises the exposed flame and brightens smoke and embers within their opacity limit. The painted night's full and steady loop keeps its fixed cover cut and the pool keeps its existing inputs. On return from a room or window, the fire starts from the current weather with the previous flare cleared.
+- **Retry when:** the owner judges the paired `hold=nofireanswer` clip. Height, lean, flare and rain suppression are proposals. Model: GPT-6.2-Sol (high).
+- Tree: none: feedback for existing fires and feeding, with no progression change.
 ## 2026-12-20 ✅ The standing stone stays at 60 rows (the owner, #1566, #1575)
 - **Chosen:** 60 rows. The owner picked it on 20.12.2026 from 75, 60 and 40, shown at 1:1 in the same window round her and the stone (`final5/height-75-60-40.png`, screen heights 364, 291 and 194 px).
 - **Why:** the owner's pick; no other reason was recorded.
@@ -7352,6 +7357,11 @@ The owner approved exact-tile contact on 07.12 at 14:3x. A report settles time i
 - **Result:** skipWrong 0 at both scenes (exact). Town noon: 1745 squares drawn of the 1745 the boxes draw (0% fewer). Camp night: 659 of 715 (7.8% fewer). The bar was 30% at town noon.
 - **Why (proven at noon):** noon shadows are short, so the blur's reach already covers their whole box. A low sun, where a box is long and mostly empty, was not measured.
 - **Retry when:** a scene at a low sun (morning or evening) shows the squares falling by 30% or more. Model: Opus 5.5. Link: #1600, tag attempt/2026-12-cast-cells.
+## 2026-12-21 ✅ The camp fire's answer to wind, rain and a fed log moves to a transform on the fixed cut (corrects the 2026-12-20 ⏸ entry; #1592, track #1593)
+- **Chosen:** the night copy's cut stays keyed to the unanswered frame (`game/src/flame-over.ts`); the answer is a GPU scale and a bend, no recut, no upload. The frame splits at the log line: the flame answers, the logs keep held size. A lean is ten level bands of the flame, moved by whole flame pixels and none at the logs (`flame-bend.ts`): a turn lifted the foot off the wood (look lead, 22.12).
+- **First trial, OPEN (six clips, then the owner):** fed log +60% tall, +25% wide; wind tip reach height x sin 0.42 (0.30 about the foot reached 40 px); rain -38% tall, -12% wide, plus a hiss; breath +-4% at 0.8 Hz.
+- **Out of this round:** tearing tips; `campfire.png` (its loose lick waits for #1636).
+- **Retry when:** a number reads too strong or weak. Model: Sonnet 5.5 (high). Link: #1592, #1593 · Tree: none: feedback on existing fires.
 ## 2026-12-21 ✅ A street lamp's and a lit window's pool keep their own hours and never light the ground past its noon light (track #1204, #1609)
 - **Chosen:** the owner's bar of 20.12, "the ground under a street lamp does not pass its noon brightness" (light.ts `poolGain` `top`, `noonBound`; light.test.ts:449), held by the manager's ruling of 21.12. Lamp, window and fire lay their pool by their own gate (`lightDepth`, `poolAt`).
 - **Measured (default tier, 1:1):** the lamp's core light at 20:00 and 22:00 is 0.97 / 0.82 / 0.80 of the ground's noon light. The patch under the lamp reads +12.9% luma at 20:00 against develop (half a pool there); 22:00 is unchanged.
