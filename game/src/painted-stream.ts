@@ -115,6 +115,15 @@ interface KeyRec<Blob, Bitmap> {
 export const unitKey = (u: { ux: number; uy: number }): string => `${u.ux},${u.uy}`;
 export const layerKey = (u: { ux: number; uy: number }, layer: string): string => `painted:${layer}@${u.ux},${u.uy}`;
 export const layerBytes = (l: StreamLayerMeta): number => l.w * l.h * 4;
+/**
+ * A unit layer's picture decoded at the size its index gives, turned over and plain. The land's last column is narrower than its files, which are padded with black: a shader that spreads
+ * the whole file over the unit read its ground up to 77 px off (the still water, the mist and the meadow, each on its own), so the padding is cut off here, once for every reader.
+ */
+export const decodeLayer = <Source, Picture>(
+  b: Source,
+  l: Pick<StreamLayerMeta, 'w' | 'h'>,
+  make: (b: Source, x: number, y: number, w: number, h: number, options?: ImageBitmapOptions) => Promise<Picture>,
+): Promise<[Picture, Picture]> => Promise.all([make(b, 0, 0, l.w, l.h, { imageOrientation: 'flipY' }), make(b, 0, 0, l.w, l.h)]);
 
 const overlaps = (a: { x: number; y: number; w: number; h: number }, r: { x: number; y: number; w: number; h: number }): boolean => a.x < r.x + r.w && a.x + a.w > r.x && a.y < r.y + r.h && a.y + a.h > r.y;
 /** whether anything the unit shows lies in the rectangle (its reach) */
