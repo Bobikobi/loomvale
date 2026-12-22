@@ -137,9 +137,10 @@ export type BurstTexture = 'fx-dust' | 'fx-spark' | 'fx-chip' | 'fx-leaf' | 'fx-
 
 /**
  * How a burst's bits fly: `fan` up and out and falling back (the work's chips), `ground` low and sideways along the ground (a stone
- * set down, a body landing), `rise` slowly up and fading (a light's motes, smoke), `step` a little at the feet as a step starts.
+ * set down, a body landing), `rise` slowly up and fading (a light's motes, smoke), `step` a little at the feet as a step starts, `part`
+ * together at first and then drifting apart (a few motes that must read as one thing).
  */
-export type BurstStyle = 'fan' | 'ground' | 'rise' | 'step';
+export type BurstStyle = 'fan' | 'ground' | 'rise' | 'step' | 'part';
 
 /**
  * One part of a moment, laid on the moment's spot:
@@ -214,8 +215,8 @@ export const MOMENTS: Readonly<Record<MomentId, Moment>> = {
   'quest-done': { parts: [{ fx: 'light', scale: 2, up: 12 }, burst('fx-spark', 8, 'rise', 10)], danger: false },
   // a node of the tree learned: under a level's, no light
   'node-learned': { parts: [burst('fx-spark', 4, 'rise', 10), burst('fx-mote', 6, 'rise', 14)], danger: false },
-  // a point placed on an attribute: a few motes, the smallest of the three
-  'point-placed': { parts: [burst('fx-mote', 4, 'rise', 14)], danger: false },
+  // a point placed on an attribute: four motes that leave from one place over the head, the smallest of the three
+  'point-placed': { parts: [burst('fx-mote', 4, 'part', 17)], danger: false },
   // an animal dressed whole at a fine grade, and at a true one: motes off the one who did it, and sparks for the best
   'dress-fine': { parts: [burst('fx-mote', 4, 'rise', 8)], danger: false },
   'dress-true': { parts: [burst('fx-spark', 3, 'rise', 8), burst('fx-mote', 5, 'rise', 8)], danger: false },
@@ -352,6 +353,7 @@ export const BURST_FLIGHT: Readonly<Record<BurstStyle, { lifespan: [number, numb
   fan: { lifespan: [300, 600], speed: [14, 42], angle: [200, 340], gravityY: 70, scaleEnd: 0.6 },
   ground: { lifespan: [220, 420], speed: [10, 26], angle: [185, 355], gravityY: 40, scaleEnd: 0.6 },
   rise: { lifespan: [600, 1000], speed: [6, 16], angle: [250, 290], gravityY: -8, scaleEnd: 0.8 },
+  part: { lifespan: [750, 950], speed: [6, 11], angle: [205, 335], gravityY: -4, scaleEnd: 0.8 },
   // the walk's own puff, as world.ts `puffAt` threw it before
   step: { lifespan: [240, 400], speed: [5, 12], angle: [230, 310], gravityY: 0, scaleEnd: 1 },
 };
