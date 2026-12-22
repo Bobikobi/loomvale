@@ -57,27 +57,47 @@ export interface ShadeUp {
   drawn: number;
 }
 
+/** What shadeUploads chose. */
+export interface ShadeWork {
+  readonly now: readonly string[];
+  readonly ahead?: string;
+  readonly inView: number;
+}
+/** the answers with nothing to upload, one for each number of units in view, made once */
+const IDLE: ShadeWork[] = [];
+
+/** Whether any part lies within `by` scene px of the view: visiblePart's own rounding, without making the part. */
+function shows(parts: readonly { r: PxRect }[], v: PxView, by: number): boolean {
+  for (let i = 0; i < parts.length; i++) {
+    const { r } = parts[i]!;
+    if (Math.min(r.x + r.w, Math.ceil(v.x1 + by)) > Math.max(r.x, Math.floor(v.x0 - by)) && Math.min(r.y + r.h, Math.ceil(v.y1 + by)) > Math.max(r.y, Math.floor(v.y0 - by))) return true;
+  }
+  return false;
+}
+
 /**
  * Which units' shadow pictures are uploaded this frame. The canvases are drawn whole for every resident unit whenever a shadow moves (painted.ts copyShadeUnits); only the still water reads
  * them on the card, so only a unit whose water a camera shows has to be there. `now`: every unit with water in `view` whose picture on the card is behind its canvas (`view` undefined: every
  * unit with water), before anything draws with it. `ahead`: when `now` is empty, one unit whose water lies within SHADE_AHEAD of the view and is behind, so that a camera that brings two
  * units in at once does not pay for both in one frame. `inView`: the units with water in view.
  */
-export function shadeUploads(units: Iterable<readonly [string, readonly { r: PxRect }[]]>, view: PxView | undefined, drawn: number, up: ReadonlyMap<string, ShadeUp>, on: (key: string) => unknown): { now: string[]; ahead?: string; inView: number } {
-  const wide = view && { x0: view.x0 - SHADE_AHEAD, y0: view.y0 - SHADE_AHEAD, x1: view.x1 + SHADE_AHEAD, y1: view.y1 + SHADE_AHEAD };
-  const now: string[] = [];
+export function shadeUploads(units: ReadonlyMap<string, readonly { r: PxRect }[]>, view: PxView | undefined, drawn: number, up: ReadonlyMap<string, ShadeUp>, on: (key: string) => unknown): ShadeWork {
+  let now: string[] | undefined;
   let ahead: string | undefined;
   let inView = 0;
-  for (const [key, parts] of units) {
-    const seen = view ? parts.some((c) => visiblePart(c.r, view)) : parts.length > 0;
+  for (const key of units.keys()) {
+    const parts = units.get(key)!;
+    const seen = view ? shows(parts, view, 0) : parts.length > 0;
     if (seen) inView++;
-    else if (ahead !== undefined || !wide || !parts.some((c) => visiblePart(c.r, wide))) continue;
+    else if (ahead !== undefined || !view || !shows(parts, view, SHADE_AHEAD)) continue;
     const was = up.get(key);
     if (was && was.drawn === drawn && was.on === on(key)) continue;
-    if (seen) now.push(key);
+    if (seen) (now ??= []).push(key);
     else ahead = key;
   }
-  return now.length || ahead === undefined ? { now, inView } : { now, ahead, inView };
+  // a frame with nothing to upload makes nothing: it is most frames
+  if (!now && ahead === undefined) return IDLE[inView] ??= { now: [], inView };
+  return now ? { now, inView } : { now: [], ahead, inView };
 }
 
 /** A streamed land's still water baked by the exporter: its field, base and ramp as textures already made, and the field's grid. */
@@ -325,15 +345,20 @@ export class StillWater {
 
   /** Before the water draws: the shadow pictures it is about to read, brought up to their canvases (shadeUploads). `view` undefined: every unit's, for the screen route. */
   private uploadShades(view: PxView | undefined): void {
-    const cardOf = (key: string): unknown => this.shadeTexture(key).source[0]?.glTexture?.webGLTexture;
-    const { now, ahead, inView } = shadeUploads(this.cells, view, this.shadeDraws, this.shadeUp, cardOf);
+    const { now, ahead, inView } = shadeUploads(this.cells, view, this.shadeDraws, this.shadeUp, this.cardOf);
     this.shades.inView = inView;
-    for (const key of ahead === undefined ? now : [ahead]) {
-      this.shadeTexture(key).refresh();
-      this.shadeUp.set(key, { on: cardOf(key), drawn: this.shadeDraws });
-      this.shades.uploads++;
-    }
+    for (const key of now) this.uploadShade(key);
+    if (ahead !== undefined) this.uploadShade(ahead);
   }
+
+  private uploadShade(key: string): void {
+    this.shadeTexture(key).refresh();
+    this.shadeUp.set(key, { on: this.cardOf(key), drawn: this.shadeDraws });
+    this.shades.uploads++;
+  }
+
+  /** The card's own texture under a unit's shadow picture: another object once it is made again. */
+  private readonly cardOf = (key: string): unknown => this.shadeTexture(key).source[0]?.glTexture?.webGLTexture;
 
   private cellPart(u: StillUnit, r: PxRect): CellPart {
     const k = this.scenePxPerWorld;

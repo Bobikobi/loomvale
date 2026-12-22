@@ -156,6 +156,10 @@ describe('the shadows on the water go to the card only for the units whose water
     // and the picture on the card is named to the still water alone
     expect(src.match(/shadeKey: shade\.key/g)).toHaveLength(1);
     expect(src.match(/painted:water-shade@/g)).toHaveLength(1);
+    // the other ways to a unit's texture: a loop over the units (streamWater's drop and copyShadeUnits), another name for it. One more of either is a new reader: it asks for its own upload
+    expect(src.match(/ of this\.waterUnits\b/g)).toHaveLength(2);
+    expect(src.match(/waterUnits\.(values|entries|forEach)\b/g)).toHaveLength(1);
+    expect(src.match(/painted:water-shade\b/g)).toHaveLength(4);
   });
 });
 
