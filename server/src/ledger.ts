@@ -17,6 +17,8 @@
  * An account whose opening was handed over from the phone (NEXT 18 d) starts its log with that opening:
  * one row `{ kind: 'opening', seed, log }`. The replay plays it from `newState(bundle, seed)` under the
  * phone's seed, then gives the state the account's own seed, as the sign-up did, and goes on from there.
+ * The row's log names the character as the account does: where the phone had another name, the sign-up wrote the
+ * account's into the step that set it (`takeOpening`), before the row was stored.
  *
  * A state the server brought to new content (`adaptRecord` in api.ts) is one row `{ kind: 'adapt', from, to }`:
  * the replay adapts the state at that row as the server did. The replay runs under one bundle, today's, so an

@@ -182,7 +182,9 @@ describe.skipIf(!hasDatabase())('the boards over the books (NEXT 18 g)', () => {
     const now = Date.UTC(2026, 9, 21, 12);
     const phone = new LocalPhone(bundle, widenSeed(2034));
     await playOpening(phone, OPENINGS[0]);
-    const handover = takeOpening(bundle, phone.upload(), widenSeed(2035), now);
+    // the phone's name was taken, so the account has another: the books under it go through the database and prove
+    expect(phone.state.player.name).not.toBe('Kept');
+    const handover = takeOpening(bundle, phone.upload(), widenSeed(2035), now, undefined, 'Kept');
     if (!handover.kept) throw new Error(handover.problem);
     const auth = createPgAuthStore(rig.pool!);
     const ticket = { ticketHash: tokenHash(newToken()), provider: 'email' as const, subject: 'kept@example.com', email: 'kept@example.com', createdAt: now, expiresAt: now + 60_000 };
