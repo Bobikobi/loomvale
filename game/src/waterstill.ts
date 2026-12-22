@@ -148,7 +148,7 @@ uniform float uSparkle;
 uniform float uDash;
 uniform float uDashView;
 uniform float uWarm;
-uniform float uSky; // the sunset's pale sky on the water, 0 outside the evening (the table's `sky`)
+uniform float uSky; // the sunset's pale sky on the water, 0 outside the evening (the table's sky)
 uniform vec3 uSkyNear; // its colour toward the sun, before the colour table
 uniform vec3 uSkyFar; // and away from it
 uniform float uLane;
