@@ -4501,7 +4501,6 @@ export class WorldScene extends Phaser.Scene {
     }
   }
 
-  /** Lays one moment where it belongs: on the player's body, on a tile's ground, on a hearth, or on a foe's figure. */
   /**
    * Where a painted land draws the fish of a spot, its float and what its catch throws: the map's water tile may be sand in the painting, so they go to the
    * painted water beside it. Undefined on the pixel land, and while that water is unread: the tile stands in.
@@ -4510,6 +4509,7 @@ export class WorldScene extends Phaser.Scene {
     return app.painted?.baseMode ? app.painted.fishAt(x, y) : undefined;
   }
 
+  /** Lays one moment where it belongs: on the player's body, on a tile's ground, on a hearth, or on a foe's figure. */
   playMoment(m: MomentSpawn | { id: MomentId; at: MomentAt }): void {
     const s = this.session;
     if (!s) return;

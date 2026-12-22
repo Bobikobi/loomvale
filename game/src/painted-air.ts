@@ -8,6 +8,7 @@
 import * as Phaser from 'phaser';
 import { AirFlight, BUTTERFLY, bodyInto, DUST, duskShade, FLY, LEAF, MOTE, newBodyNow, pieceAt, pieceInto, shaftSpot, type AirSource, type AirSpec, type BodySpec } from './air-core';
 import { burstLook, landsAt, WATER_RING_GAP_MS, WATER_RINGS, type BitSpec, type WaterRing } from './painted-bursts';
+import { MARK_DEPTH } from './painted-rain';
 import type { BurstStyle, BurstTexture } from './effects';
 import { ambientOf } from './ambient';
 import { RICH, T } from './config';
@@ -25,7 +26,7 @@ const LIT_DEPTH = NIGHT_LAYERS.pool + 0.3;
 /** a source's own lights (embers, glints) at night: over a fire's flame too, which stands there (world.ts `fireNightDepth`) */
 const LIT_SOURCE_DEPTH = NIGHT_LAYERS.pool + 0.9;
 /** a ring lies on the water: over it (2.6) and the cast shadows, under the first thing that stands (3.6), as the rain's marks (painted-rain.ts `MARK_DEPTH`) */
-const RING_DEPTH = 3.5;
+const RING_DEPTH = MARK_DEPTH;
 /** a source this far out of view (world px) gives nothing off: nothing it sends up would be seen */
 export const AIR_SOURCE_PAD = 64;
 /**
@@ -333,10 +334,12 @@ function bake(scene: Phaser.Scene, spec: AirSpec): void {
   tex.setFilter(Phaser.Textures.FilterMode.LINEAR);
 }
 
-/** The ring of a kind that lies on water: a soft pale line over a wider, fainter one, in a canvas as flat as the ring. */
+/** The ring of a kind that lies on water: a soft pale line over a wider, fainter one. */
 function bakeRing(scene: Phaser.Scene, spec: AirSpec, squash: number): void {
   const wide = Math.round((spec.glow.across * TEXELS) / ART);
-  const high = Math.round(wide * squash);
+  // the widest line is as thick at the top as at the sides, so the canvas keeps the same 5 px clear all round
+  const rim = wide / 2 - 5;
+  const high = Math.ceil(rim * squash) * 2 + 10;
   const tex = scene.textures.createCanvas(spec.key, wide, high);
   if (!tex) return;
   const g = tex.getContext();
@@ -345,7 +348,7 @@ function bakeRing(scene: Phaser.Scene, spec: AirSpec, squash: number): void {
     g.strokeStyle = `rgba(${(ink >> 16) & 255}, ${(ink >> 8) & 255}, ${ink & 255}, ${alpha})`;
     g.lineWidth = width;
     g.beginPath();
-    g.ellipse(wide / 2, high / 2, wide / 2 - 5, (wide / 2 - 5) * squash, 0, 0, Math.PI * 2);
+    g.ellipse(wide / 2, high / 2, rim, rim * squash, 0, 0, Math.PI * 2);
     g.stroke();
   }
   tex.refresh();
