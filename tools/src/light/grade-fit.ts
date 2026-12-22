@@ -185,7 +185,7 @@ function main(): void {
   writeFileSync(join(outDir, `${name}.grade.json`), JSON.stringify(grade, null, 1));
   const grid = cells.map((c) => ({ dE: round(c.dE / Math.max(1, c.n), 2), dL: round(c.dL / Math.max(1, c.n), 2), dC: round(c.dC / Math.max(1, c.n), 2) }));
   writeFileSync(join(outDir, `${name}.report.json`), JSON.stringify({ engine: enginePath, target: targetPath, blur: radius, samples: pairs.length, mse: round(mse, 6), dE_before: round(b0 / n, 2), dE_after: round(a0 / n, 2), pool_radius: GRADE_POOL.radius, grid_8x4_row_major: grid, note: 'dE on the blurred pair; the grid is what the grade could not take, lightness (dL) and colour (dC) apart' }, null, 1));
-  console.log(`grade standard: threshold ${std.threshold} on ${std.scorer}, ${std.liked.length} liked and ${std.must_fail.length} rejected examples, recipe ${std.default_recipe_row ?? 'none'}`);
+  console.log(`grade standard: threshold ${std.threshold} on ${std.scorer}, ${std.liked.length} liked and ${std.must_fail.length} rejected examples, recipe ${std.default_recipe === null ? 'none' : 'set'}`);
   console.log(`${name}: dE ${round(b0 / n, 2)} -> ${round(a0 / n, 2)} on ${n} px (${pairs.length} samples), grade -> ${join(outDir, `${name}.grade.json`)}`);
   void IDENTITY_GRADE;
 }

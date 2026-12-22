@@ -1,5 +1,6 @@
 /**
- * `pnpm verdict:backfill` (public #1066, part 2): the owner's earlier verdicts into `tools/standards/verdicts.jsonl`.
+ * `pnpm verdict:backfill` (public #1066, part 2): the owner's earlier verdicts into the ledger, `standards/verdicts.jsonl` of the
+ * private production record. The tables it reads are there too.
  *
  *   hub     every answer of the hub (`answers/*.json`), joined to what its card showed (`hub/history/<id>/spec.json`, or the inbox);
  *   lands   his notes on the lands page, each classified by eye in `lands-verdicts.json`;
@@ -13,12 +14,12 @@ import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 
 import { homedir } from 'node:os';
 import { basename, dirname, join } from 'node:path';
 import { REPO_ROOT } from '../load';
-import pickVerdicts from './pick-verdicts.json';
+import { recordStandardsDir } from './standard';
 import { gradeFixturesPath, loadClipCtx, type GradeFixture } from './adapters';
 import { buildClipTable, writeClipTable } from './clip-table';
 import { gridOfPng, gridToBase64, scoreGrids } from './grade-score';
 import {
-  LEDGER_PATH, SUBJECTS, appendRows, retiredOr, recipeFor, rowProblems, shownRef,
+  SUBJECTS, appendRows, retiredOr, recipeFor, rowProblems, shownRef,
   type AppendResult, type DraftLookup, type ShownRef, type Subject, type ToolId, type Verdict, type VerdictRow,
 } from './verdict';
 
@@ -72,16 +73,25 @@ const SPEC_SUBJECTS: Readonly<Record<string, Subject>> = {
 
 /* ---- pick words to a verdict ---- */
 
-const LIKED = new Set(pickVerdicts.LIKED);
-const REJECTED = new Set(pickVerdicts.REJECTED);
-const BEST = new Set(pickVerdicts.BEST);
-const ACCEPTED = new Set(pickVerdicts.ACCEPTED);
 type PickDecision = Verdict | { verdict: null; why: string };
 
-// These rulings apply only on the named card.
-const CARD_PICK_VERDICTS = new Map(Object.entries(
-  pickVerdicts.CARD_PICK_VERDICTS as Record<string, PickDecision>,
-));
+/** The wordings of the cards and the verdict each one is: `standards/pick-verdicts.json` of the private production record. */
+export interface PickTable {
+  LIKED: string[];
+  REJECTED: string[];
+  BEST: string[];
+  ACCEPTED: string[];
+  /** `<card>:<pick>`: a ruling that applies only on the named card */
+  CARD_PICK_VERDICTS: Record<string, PickDecision>;
+}
+
+const tables = new Map<string, PickTable>();
+export function readPickTable(dir: string = recordStandardsDir()): PickTable {
+  const path = join(dir, 'pick-verdicts.json');
+  let t = tables.get(path);
+  if (t === undefined) tables.set(path, t = JSON.parse(readFileSync(path, 'utf8')) as PickTable);
+  return t;
+}
 
 export class UnmappedPick extends Error {
   constructor(readonly card: string, readonly key: string, readonly pick: string) {
@@ -90,14 +100,14 @@ export class UnmappedPick extends Error {
 }
 
 /** `siblings` are the ids of the spec's cards: a pick that names another of them ("O3" on a `direction` card) is the owner's pick from several. */
-function decidePick(pick: string | undefined, card: string, key: string, policy: boolean, siblings: readonly string[] = []): PickDecision {
+function decidePick(pick: string | undefined, card: string, key: string, policy: boolean, siblings: readonly string[], table: PickTable): PickDecision {
   if (pick === undefined) return { verdict: null, why: 'free text, no choice' };
-  const cardVerdict = CARD_PICK_VERDICTS.get(`${card}:${pick}`);
+  const cardVerdict = table.CARD_PICK_VERDICTS[`${card}:${pick}`];
   if (cardVerdict !== undefined) return cardVerdict;
-  if (LIKED.has(pick)) return 'liked';
-  if (REJECTED.has(pick)) return 'rejected';
-  if (BEST.has(pick)) return 'best';
-  if (ACCEPTED.has(pick)) return 'accepted';
+  if (table.LIKED.includes(pick)) return 'liked';
+  if (table.REJECTED.includes(pick)) return 'rejected';
+  if (table.BEST.includes(pick)) return 'best';
+  if (table.ACCEPTED.includes(pick)) return 'accepted';
   if (pick !== key && siblings.includes(pick)) return 'best';
   if (policy) return 'accepted';
   throw new UnmappedPick(card, key, pick);
@@ -115,8 +125,8 @@ function ownOptionVerdict(pick: string): Verdict {
 }
 
 /** The verdict of one pick, or null for a skipped answer. */
-export function pickVerdict(pick: string | undefined, card: string, key: string, policy: boolean, siblings: readonly string[] = []): Verdict | null {
-  const decision = decidePick(pick, card, key, policy, siblings);
+export function pickVerdict(pick: string | undefined, card: string, key: string, policy: boolean, siblings: readonly string[] = [], table: PickTable = readPickTable()): Verdict | null {
+  const decision = decidePick(pick, card, key, policy, siblings, table);
   return typeof decision === 'string' ? decision : decision.verdict;
 }
 
@@ -168,21 +178,24 @@ export interface Options {
   /** drop the clip-numbers entries whose source is gone (default: keep them) */
   pruneClipNumbers?: boolean;
   drafts?: DraftLookup;
+  /** the wordings of the cards (`readPickTable`) */
+  picks: PickTable;
 }
 
-export function defaultOptions(hubDir = join(homedir(), 'Projects/GAME/.scratch/hub')): Options {
+export function defaultOptions(hubDir = join(homedir(), 'Projects/GAME/.scratch/hub'), standardsDir = recordStandardsDir()): Options {
   return {
     answersDir: join(hubDir, 'answers'),
     hubDir,
     landsFile: join(REPO_ROOT, '.scratch/verdict-sources/PICKS-final-0911.history.jsonl'),
-    landsTable: join(REPO_ROOT, 'tools/standards/lands-verdicts.json'),
-    chatFile: join(REPO_ROOT, 'tools/standards/chat-verdicts.json'),
+    landsTable: join(standardsDir, 'lands-verdicts.json'),
+    chatFile: join(standardsDir, 'chat-verdicts.json'),
     fitDir: '/mnt/data/GAME.worktrees/feat-valley-grade/.scratch/valley-grade/fit',
     animSet: join(homedir(), 'Projects/GAME/.scratch/anim-set'),
     lanes: '/mnt/data/GAME.worktrees',
-    standardsDir: join(REPO_ROOT, 'tools/standards'),
-    ledger: LEDGER_PATH,
+    standardsDir,
+    ledger: join(standardsDir, 'verdicts.jsonl'),
     dryRun: false,
+    picks: readPickTable(standardsDir),
   };
 }
 
@@ -205,7 +218,7 @@ export function hubRows(o: Options, report: Report['hub']): VerdictRow[] {
       let decision: PickDecision;
       let fromLabel = false;
       try {
-        decision = decidePick(p.pick, answer.id, key, policy, spec?.cards.map((c) => c.id));
+        decision = decidePick(p.pick, answer.id, key, policy, spec?.cards.map((c) => c.id) ?? [], o.picks);
       } catch (e) {
         if (!(e instanceof UnmappedPick)) throw e;
         const own = (card?.options ?? []).some((x) => (typeof x === 'string' ? x : x.label) === e.pick);
@@ -275,7 +288,7 @@ export function writeGradeFixtures(fixtures: Record<string, GradeFixture>, dir: 
   const have = existsSync(path) ? (JSON.parse(readFileSync(path, 'utf8')) as { fixtures: Record<string, GradeFixture> }).fixtures : {};
   const all = Object.fromEntries(Object.entries({ ...have, ...fixtures }).sort(([a], [b]) => (a < b ? -1 : 1)));
   mkdirSync(dirname(path), { recursive: true });
-  writeFileSync(path, `${JSON.stringify({ _why: 'The inputs of the grade standard (tools/src/standards/grade-score.ts): for each grade verdict, the 64 x 36 block-mean grids (one byte a channel, base64) of the picture he saw and of the look it was held to. The target is a Gemini mock-up that never enters git as a picture; this is its thirtieth-width numbers. Written by pnpm verdict:backfill, read by pnpm standards:recompute.', fixtures: all }, null, 1)}\n`);
+  writeFileSync(path, `${JSON.stringify({ _why: 'The inputs of the grade standard (tools/src/standards/grade-score.ts): for each grade verdict, the 64 x 36 block-mean grids (one byte a channel, base64) of the picture he saw and of the look it was held to. The target is a mock-up; this is its thirtieth-width numbers. Written by pnpm verdict:backfill, read by pnpm standards:recompute.', fixtures: all }, null, 1)}\n`);
 }
 
 /* ---- the lands page and the chat ---- */
