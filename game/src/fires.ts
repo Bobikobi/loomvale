@@ -226,6 +226,31 @@ export const FIRE_SHARE = 51 / 64;
 /** How far over the ring's foot each part of a fire starts, in world units (4 art px). */
 export const FIRE_RISE = { flame: 3 * FIRE_SHARE, light: 4 * FIRE_SHARE, sparks: 6 * FIRE_SHARE, pop: 7 * FIRE_SHARE, smoke: 12 * FIRE_SHARE } as const;
 
+/**
+ * A fire drawn as its own piece in place of the ring (#1602), keyed by the map prop's sprite, which is the cold piece: burning, it wears `base` and its drawn `flames` stand in it.
+ * World units. `dx`, `dy` move the piece's foot from the tile's bottom middle; `flame` and `rise` are over that foot.
+ */
+export interface FireLook {
+  base: string;
+  flames: readonly string[];
+  dx: number;
+  dy: number;
+  flame: number;
+  rise: { light: number; sparks: number; pop: number; smoke: number };
+}
+
+export const FIRE_LOOKS: Readonly<Record<string, FireLook>> = {
+  // the town's basket (the owner, 21.12): its foot stands where the painted well's did
+  'core/base-kit:props/town_fire_low_cold': {
+    base: 'core/base-kit:props/town_fire_low_base',
+    flames: ['a', 'b', 'c'].map((n) => `core/base-kit:props/flame_licking_${n}`),
+    dx: 0.75,
+    dy: -6.5,
+    flame: 10.2,
+    rise: { light: 10.5, sparks: 14.8, pop: 15.8, smoke: 17.8 },
+  },
+};
+
 /** Where each part of a fire stands for a tile: the base is the tile's bottom edge, and every part keeps its depth with it. */
 export interface FireSpot {
   x: number;
