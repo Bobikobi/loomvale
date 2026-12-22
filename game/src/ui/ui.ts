@@ -281,6 +281,8 @@ export class UI {
   /** A level's word across the screen: never over an open window, whose text it would cover. */
   private levelBanner(text: string): void {
     this.whenClear('level', () => {
+      // two levels in one beat: the last one's word, not one over the other
+      this.cheer?.el.remove();
       this.cheer = { el: banner(this.root, text, 'level'), text, up: Date.now() };
     });
   }

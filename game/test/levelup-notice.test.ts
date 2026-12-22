@@ -139,6 +139,16 @@ it('a level\'s word never stands over a window: it steps aside when one opens an
   expect(word(game)).toHaveLength(0);
 });
 
+it('two levels in one beat show one word, the last, and a window clears it', async () => {
+  const game = await setup();
+  game.levelUp(2);
+  game.levelUp(3);
+  expect(word(game)).toHaveLength(1);
+  expect(word(game)[0]?.textContent).toContain('3!');
+  game.ui.push(box());
+  expect(word(game)).toHaveLength(0);
+});
+
 it('what is earned in a window waits for the last window to close, one of a kind', async () => {
   const game = await setup();
   const [first, second] = [box(), box()];
