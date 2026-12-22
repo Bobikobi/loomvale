@@ -119,8 +119,8 @@ export let page: {
   doc: EventTarget & { hidden: boolean };
   storage: Map<string, string>;
   activeElement: PageElement;
-  /** a key as the browser sends it: to the element in focus first, then to the window */
-  key: (code: string, type?: 'keydown' | 'keyup') => boolean;
+  /** a key as the browser sends it, repeats of a held one too; a keydown nobody kept from it clicks the button, link or summary in focus */
+  key: (code: string, type?: 'keydown' | 'keyup', repeat?: boolean) => boolean;
   buttons: () => string[];
   press: (label: string) => void;
 };
@@ -154,10 +154,13 @@ export function openPage(): typeof page {
   Object.defineProperty(doc, 'activeElement', { get: () => page.activeElement });
   page = {
     body, root, win, doc, storage, activeElement: body,
-    key(code, type = 'keydown') {
-      const event = Object.assign(new Event(type, { cancelable: true }), { code, key: code });
-      Object.defineProperty(event, 'target', { value: page.activeElement });
+    key(code, type = 'keydown', repeat = false) {
+      const event = Object.assign(new Event(type, { cancelable: true }), { code, key: code, repeat });
+      const at = page.activeElement;
+      Object.defineProperty(event, 'target', { value: at });
       win.dispatchEvent(event);
+      const own = at.tagName === 'A' ? code === 'Enter' : ['BUTTON', 'SUMMARY'].includes(at.tagName) && (code === 'Enter' || code === 'Space');
+      if (type === 'keydown' && own && !event.defaultPrevented) at.click();
       return event.defaultPrevented;
     },
     buttons: () => root.querySelectorAll('button').filter((b) => !b.hidden).map((b) => b.textContent),

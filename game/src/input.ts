@@ -65,6 +65,12 @@ function topWindow(): Element | null {
   return layers[layers.length - 1] ?? document.querySelector('#ui > .title-screen');
 }
 
+/** Whether the key is this control's own: the browser clicks a button or a summary on Enter and Space, a link on Enter. */
+function clicksItself(el: HTMLElement | null, code: string): el is HTMLElement {
+  if (code === 'Enter') return el?.tagName === 'BUTTON' || el?.tagName === 'SUMMARY' || el?.tagName === 'A';
+  return code === 'Space' && (el?.tagName === 'BUTTON' || el?.tagName === 'SUMMARY');
+}
+
 /** How long the thumb holds the stick before the walk becomes a run. */
 export const RUN_HOLD_MS = 400;
 
@@ -226,7 +232,7 @@ export class Controls {
     const t = e.target as HTMLElement | null;
     // a slider takes the arrows and no letter: every other key still reaches the game, so Escape closes the window it is in
     if (t?.tagName === 'INPUT' && (t as HTMLInputElement).type === 'range') return e.code.startsWith('Arrow');
-    return !!t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.isContentEditable);
+    return !!t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.tagName === 'SELECT' || t.isContentEditable);
   }
 
   private keyDown(e: KeyboardEvent): void {
@@ -250,10 +256,10 @@ export class Controls {
     }
     const button = KEY_BUTTON[e.code];
     if (!button || e.repeat) return;
-    // Enter and Space on a focused button are the button's own click, but only
+    // Enter and Space on a focused button (or link, or summary) are its own click, but only
     // in the window on top: a HUD button clicked earlier must not swallow A
     const focused = document.activeElement as HTMLElement | null;
-    if ((e.code === 'Enter' || e.code === 'Space') && focused?.tagName === 'BUTTON') {
+    if (clicksItself(focused, e.code)) {
       if (topWindow()?.contains(focused)) return;
       focused.blur();
     }
