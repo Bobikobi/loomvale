@@ -30,6 +30,8 @@ it('a list in focus keeps its keys: the arrows choose in it and X does not close
   expect(page.key('ArrowDown')).toBe(false);
   expect(page.key('KeyX')).toBe(false);
   expect(closed).not.toHaveBeenCalled();
+  page.key('Escape');
+  expect(closed).toHaveBeenCalledTimes(1);
 });
 
 it('Enter follows a link in a window, and Enter or Space opens a summary in it', () => {

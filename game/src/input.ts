@@ -238,7 +238,9 @@ export class Controls {
     const t = e.target as HTMLElement | null;
     // a slider takes the arrows and no letter: every other key still reaches the game, so Escape closes the window it is in
     if (t?.tagName === 'INPUT' && (t as HTMLInputElement).type === 'range') return e.code.startsWith('Arrow');
-    return !!t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.tagName === 'SELECT' || t.isContentEditable);
+    // so does a list, but for Escape: it chooses by letters, arrows, Enter and Space
+    if (t?.tagName === 'SELECT') return e.code !== 'Escape';
+    return !!t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.isContentEditable);
   }
 
   private keyDown(e: KeyboardEvent): void {
