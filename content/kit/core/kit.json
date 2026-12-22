@@ -961,6 +961,87 @@
         },
         "scale": 2.87
       },
+      "props/lantern_post_stone": {
+        "file": "props/lantern_post_stone.png",
+        "emitters": [
+          {
+            "row": "lamp",
+            "at": [
+              32,
+              65
+            ],
+            "foot": 192
+          }
+        ],
+        "w": 64,
+        "h": 192,
+        "density": 4,
+        "ramps": [
+          "bone",
+          "linen",
+          "fire",
+          "wood"
+        ],
+        "source": {
+          "spec": "tools/kit-gen/stone-fire-bowls.json",
+          "manifest": "tools/kit-gen/rich-wave.manifest.jsonl:185"
+        },
+        "scale": 2.18
+      },
+      "props/lantern_post_stone_b": {
+        "file": "props/lantern_post_stone_b.png",
+        "emitters": [
+          {
+            "row": "lamp",
+            "at": [
+              32,
+              80
+            ],
+            "foot": 192
+          }
+        ],
+        "w": 64,
+        "h": 192,
+        "density": 4,
+        "ramps": [
+          "bone",
+          "linen",
+          "fire",
+          "wood"
+        ],
+        "source": {
+          "spec": "tools/kit-gen/stone-fire-bowls.json",
+          "manifest": "tools/kit-gen/rich-wave.manifest.jsonl:186"
+        },
+        "scale": 1.93
+      },
+      "props/lantern_post_stone_c": {
+        "file": "props/lantern_post_stone_c.png",
+        "emitters": [
+          {
+            "row": "lamp",
+            "at": [
+              33,
+              78
+            ],
+            "foot": 192
+          }
+        ],
+        "w": 64,
+        "h": 192,
+        "density": 4,
+        "ramps": [
+          "bone",
+          "linen",
+          "fire",
+          "wood"
+        ],
+        "source": {
+          "spec": "tools/kit-gen/stone-fire-bowls.json",
+          "manifest": "tools/kit-gen/rich-wave.manifest.jsonl:187"
+        },
+        "scale": 1.9
+      },
       "props/log_fallen": {
         "file": "props/log_fallen.png",
         "w": 64,

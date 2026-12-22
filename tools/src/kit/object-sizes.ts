@@ -48,6 +48,7 @@ export const OBJECT_SIZES: Readonly<Record<string, ObjectSize>> = {
   'props/sapling': { m: 1.9, art: 55, source: "a sapling at a person's height" },
   // built and raised things
   'props/lantern_post': { m: 2.7, art: 78, pick: '2026-11-29', source: "a lane's lamp post; the owner's own cut" },
+  'props/lantern_post_stone': { m: 2.7, art: 78, source: "a stone pillar with its fire bowl, as tall as the lane's lamp post (DECISIONS 2026-10-23: about 1.6 characters)" },
   'props/sign': { m: 1.2, art: 32, pick: '2026-11-29', source: "a low signboard on a post; the owner's own cut, kept for a creator's slot sign (SIGN_SPRITE in world.ts)" },
   'props/sign_town': { m: 1.7, art: 48, source: 'the town sign at the entrance, post and arm, drawn as cut (1 sheet px = 1 art px; the same size it had before this table)' },
   'props/sign_town_board': { m: 0.6, art: 17, source: "the town sign's board on its two hooks, on the post's own frame (1 sheet px = 1 art px)" },
