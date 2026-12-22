@@ -96,7 +96,7 @@ export function futureLoadSetup(o: { people?: number; creatures?: number; layers
   // stand-in plants: pieces of the kit's own pictures (a few kinds, plant-like names first, then the smallest), standing on the ground over the view, lit, at their foot depth
   const plantKeys = [];
   if (plantsWanted > 0) {
-    const small = w.textures.getTextureKeys().filter((k) => /^core\/base-kit:props\//.test(k) && !/flame|fire|cold|base$/.test(k)).map((k) => ({ k, h: w.textures.get(k).getSourceImage().height })).filter((e) => e.h >= 6 && e.h <= 96);
+    const small = w.textures.getTextureKeys().filter((k) => k.startsWith('core/base-kit:props/') && !/flame|fire|cold|base$/.test(k)).map((k) => ({ k, h: w.textures.get(k).getSourceImage().height })).filter((e) => e.h >= 6 && e.h <= 96);
     const named = small.filter((e) => /bush|shrub|tuft|flower|heather|grass|plant|weed|fern|herb/.test(e.k));
     const pool = (named.length >= ${FUTURE_PLANT_KINDS} ? named : [...named, ...small.filter((e) => !named.includes(e)).sort((a, b) => a.h - b.h || (a.k < b.k ? -1 : 1))]).sort((a, b) => (a.k < b.k ? -1 : 1));
     for (const e of pool) { if (plantKeys.length >= ${FUTURE_PLANT_KINDS}) break; plantKeys.push(e.k); }
