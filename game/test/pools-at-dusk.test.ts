@@ -168,7 +168,7 @@ test('the marker of a camp fire not built is no body of the night: its copy show
 
 /** The painting's own pieces a lamp reaches, as the scene hands them to the pool: a front, a post (the split calls a lamp post, a log and a low wall `rock`), a crown and a bush. */
 test('a house front, a stall and a post of the painting take the lamp whole; a painted crown and a bush take it as a living body does', () => {
-  const kinds = ['house', 'stall', 'rock', 'snag', 'oak', 'pine', 'bush', 'dead-tree'];
+  const kinds = ['house', 'stall', 'rock', 'snag', 'oak', 'pine', 'bush', 'dead-tree', 'fir', 'tree', 'fern'];
   const land = Object.create(PaintedMount.prototype) as Record<string, unknown>;
   Object.assign(land, { spriteObj: kinds.map((kind) => ({ kind })) });
   const built = kinds.filter((_, i) => PaintedMount.prototype.pieceIsBuilt.call(land as never, i));

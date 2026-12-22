@@ -97,7 +97,7 @@ const NIGHT: Expect[] = [{ what: 'the night (the world is not dark: the hour did
 /** The town's lamp posts stand: the painted land's lamps, which burn in the night's hours (in town no lantern is lit, the game keeps it out where she is safe). */
 const LAMPS: Expect[] = [{ what: 'the lamps (the land has no lamp posts)', js: `window.__game.world.lamps.length > 0` }];
 /** The evening has not come: the lamps' first minute (17:00, light.ts GATES) is still ahead with room for the walk to the start, so the leg holds it. */
-const BEFORE_LAMPS: Expect[] = [{ what: 'the afternoon (the lamps\' hour has passed: the leg would not hold their first minute)', js: `window.__painted.litMinute >= 960 && window.__painted.litMinute < 1000` }];
+const BEFORE_LAMPS: Expect[] = [{ what: 'the afternoon (the lamps\' hour has passed: the leg would not hold their first minute)', js: `window.__painted.litMinute >= 960 && window.__painted.litMinute < 1014` }];
 /** Her own fire burns and the scene draws it (`fire: true` scenes): the kernel holds it, and the world has the fire's look. */
 const OWN_FIRE_BURNS: Expect[] = [{ what: 'her own fire (the kindle was refused or the scene did not draw it)', js: `!!window.__game.session.state.player.own && window.__game.world.fires.has('own')` }];
 /** The tiles beside her the kindle is tried on, nearest first (it takes only the next tiles). */

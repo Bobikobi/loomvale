@@ -83,6 +83,8 @@ function evening(share?: number): unknown[] {
     { base: [0.6, 0.5, 0.4], night: 0, clock: 0, noon: [0.9, 0.9, 0.85], shadowBlur: 1.8, casters: [piece('a', 70, 55), piece('b', 84, 57), piece('c', 100, 52), piece('d', 140, 40), piece('e', 24, 66), piece('f', 160, 60), piece('log', 120, 70, 'lying')] },
   ];
 }
+/** The same evening as `prepare` takes it: the view, the lights and the world, without its time. */
+const ahead = (share?: number) => evening(share) as Parameters<PaintedPool['update']>;
 const work = (p: PaintedPool) => ({ box: p.counters.fill, shade: p.counters.herCast, contact: p.counters.contactFill, size: p.counters.resize });
 
 describe('the lamps\' first step, made ahead', () => {
@@ -91,7 +93,7 @@ describe('the lamps\' first step, made ahead', () => {
     const plain = rig();
     let frames = 0;
     // no time at all: one thing a frame
-    while (!r.pool.prepare(...(evening(0.5) as Parameters<PaintedPool['prepare']>), 0)) {
+    while (!r.pool.prepare(...ahead(0.5), 0)) {
       expect(r.frame()).toEqual([]);
       if (++frames > 200) throw new Error('never done');
     }
@@ -114,8 +116,8 @@ describe('the lamps\' first step, made ahead', () => {
     const r = rig();
     r.frame(0.5);
     const was = work(r.pool);
-    expect(r.pool.prepare(...(evening(1) as Parameters<PaintedPool['prepare']>), 0)).toBe(true);
+    expect(r.pool.prepare(...ahead(1), 0)).toBe(true);
     expect(work(r.pool)).toEqual(was);
-    expect(rig().pool.prepare(...(evening() as Parameters<PaintedPool['prepare']>), 0)).toBe(true);
+    expect(rig().pool.prepare(...ahead(), 0)).toBe(true);
   });
 });
