@@ -32,6 +32,10 @@ MODES={
  # G: like F (same hue family and iron), the foot's lights one step down (linen instead of the light wood and the core white) so the noon ratio lands near the old well
  'G':{GREY[0]:'#3d2618',GREY[1]:BONE[2],GREY[2]:BONE[4],GREY[3]:LIN[3],GREY[4]:LIN[4],GREY[5]:LIN[5],
       STONE[0]:'#3d2618',STONE[1]:'#4e4942',STONE[2]:BONE[3],STONE[3]:BONE[5],STONE[4]:LIN[3],STONE[5]:LIN[4]},
+
+ # H: G with the stone's main light one step down in bone (measured G 0.797 at noon, above the 0.75-0.79 band)
+ 'H':{GREY[0]:'#3d2618',GREY[1]:BONE[2],GREY[2]:BONE[4],GREY[3]:LIN[3],GREY[4]:LIN[4],GREY[5]:LIN[5],
+      STONE[0]:'#3d2618',STONE[1]:'#4e4942',STONE[2]:BONE[3],STONE[3]:BONE[4],STONE[4]:LIN[3],STONE[5]:LIN[4]},
 }
 def run(src,dst,mode):
     m={h(k):h(v) for k,v in MODES[mode].items()}; m[h('#172a52')]=h('#3d2618'); m[h('#0f1c3b')]=h('#2a1810')
