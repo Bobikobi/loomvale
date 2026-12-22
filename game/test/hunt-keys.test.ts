@@ -3,6 +3,7 @@ import { type Bundle, seaWindow } from '@game/kernel';
 import { afterEach, beforeAll, beforeEach, expect, it, vi } from 'vitest';
 import { loadBundle } from '../../tools/test/helpers/world';
 import { app } from '../src/app';
+import { say } from '../src/ui/dialog';
 import { h } from '../src/ui/dom';
 import { openGame, openPage, page } from './helpers/hunt-page';
 
@@ -53,4 +54,19 @@ it('Enter on an answer of the crossing card gives the answer, and does not sail 
   page.key('Enter');
   await vi.advanceTimersByTimeAsync(0);
   expect(acted.mock.calls.map(([a]) => a.t)).toEqual(['answer']);
+});
+
+it('a held Enter that turns the last page does not also pick the option that comes up', async () => {
+  const { ui } = openGame(bundle);
+  await vi.advanceTimersByTimeAsync(0);
+  const picked = vi.fn();
+  void say(ui, null, ['Erase it?'], [{ label: 'Erase', value: 'yes' }]).then(picked);
+  page.key('Enter'); // the line is finished, and its option is in focus
+  expect(page.activeElement.textContent).toBe('Erase');
+  page.key('Enter', 'keydown', true);
+  await vi.advanceTimersByTimeAsync(0);
+  expect(picked).not.toHaveBeenCalled();
+  page.key('Enter');
+  await vi.advanceTimersByTimeAsync(0);
+  expect(picked).toHaveBeenCalledWith('yes');
 });

@@ -255,7 +255,12 @@ export class Controls {
       return;
     }
     const button = KEY_BUTTON[e.code];
-    if (!button || e.repeat) return;
+    if (!button) return;
+    // a held key is one press: its repeats are kept from the browser too, or they would click the button a new window has just put in focus
+    if (e.repeat) {
+      e.preventDefault();
+      return;
+    }
     // Enter and Space on a focused button (or link, or summary) are its own click, but only
     // in the window on top: a HUD button clicked earlier must not swallow A
     const focused = document.activeElement as HTMLElement | null;
