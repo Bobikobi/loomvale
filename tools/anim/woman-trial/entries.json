@@ -521,5 +521,21 @@
       "fit_permille": 1000
     },
     "note": "3.75 steps a second at the run's pace, a step of 1.9 of her height; simulated slip of the planted foot, median at 30 / 60 fps: .063 / .098 (14 poses .113 / .141, 15 poses .115 / .181)"
+  },
+  "human_jog-left": {
+    "frames": 16,
+    "density": 4,
+    "clip": {
+      "view": "left",
+      "verb": "jog",
+      "frame_ms": 33,
+      "travel_mpx": 7272,
+      "anchor": [
+        64,
+        107
+      ],
+      "fit_permille": 1000
+    },
+    "note": "race-stride's 16-pose side jog (sheet-foot16-s094s, checked by that lane 22.12; its clip gate passes): 7272 is SHEET px, 3.75 steps a second"
   }
 }
