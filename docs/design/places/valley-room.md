@@ -32,6 +32,10 @@ The card of [PLACE_LOOK.md](../../art/PLACE_LOOK.md) section 1 for the inside of
 | Food sign, outside the door | `core/props/shop_sign_food` | to draw |
 | Desk and wall map | `core/props/maru_desk`, `maru_map` | exists (#1654), kept as drawn |
 
+As built (whole frames of 1920x1080): [Pell's shop at noon](../frames/2026-12-22-room-built-pell-noon.png) and [at 22:00](../frames/2026-12-22-room-built-pell-night.png), [Maru's room at noon](../frames/2026-12-22-room-built-maru-noon.png).
+
+Sizes beside a person in a room (the player is 70 art px): the keeper as tall as the player; a barrel 0.65-0.75; a crate, a sack, a potted herb 0.5-0.6; a bowl or a mug on the counter 0.35-0.45 (the look lead, 22.12). A piece is fitted to its size from its drawing, never scaled in the game.
+
 "To draw" means the piece is in the kit as the code-drawn stopgap of 2026-10-28 and is replaced under the same name, at the same size.
 
 ## How one room differs from the next
