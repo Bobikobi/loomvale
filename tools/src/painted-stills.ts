@@ -10,7 +10,7 @@
  *
  * It works without a GPU, which is what `pnpm remote stills` uses. There the first scene of a page costs minutes and the next ones little, so scenes that need the
  * same page (the same levers, clouds and torch) are taken from one page, whatever their order in the list. The clock of the day is held at the scene's hour.
- * A scene that did not take (the hour, the rain, her light, her in the view) ends the run: no picture is kept under a name it does not show.
+ * A scene that did not take (the hour, the weather, a fire, her light, her in the view) ends the run: no picture is kept under a name it does not show.
  *
  * DIR/<a|b>/<name>.png, or DIR/<name>.png without --beside, and DIR/stills.json: the renderer, each scene's facts and time, and the differing pixels.
  * STILLS_SETTLE_MS (900000) is how long the land may take to settle. Exit 0 all taken, 1 the run broke, 2 bad use.
@@ -19,6 +19,7 @@ import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { parseArgs } from 'node:util';
 import { Browser, sleep, type Page, type Viewport } from '../../game/e2e/cdp';
+import { OWN_FIRE } from '@game/kernel';
 import { closeBoxes, serve, wake } from '../../game/e2e/frame-probe';
 import { DESKTOP_1080, PHONE } from '../../game/e2e/viewports';
 import { GO, SETTLED, STOP } from './painted-gate';
@@ -33,7 +34,7 @@ const CALM_MEAN = 0.1;
 const CALM_LOOKS = 4;
 
 const RENDERER = `(() => { const g = document.createElement('canvas').getContext('webgl'); const e = g && g.getExtension('WEBGL_debug_renderer_info'); return e ? String(g.getParameter(e.UNMASKED_RENDERER_WEBGL)) : 'no webgl'; })()`;
-const FACTS = `(() => { const g = window.__game, w = g.world, p = window.__painted; return { minute: p.minuteNow(), lit: p.litMinute, night: w.night, rain: w.rainNow, light: w.lanternFor !== undefined, pools: w.pool ? w.pool.lastLights.map((l) => l.kind).sort() : null, camp: g.session.state.player.camp, at: g.session.pos, zoom: w.cameras.main.zoom }; })()`;
+const FACTS = `(() => { const g = window.__game, w = g.world, p = window.__painted; return { minute: p.minuteNow(), lit: p.litMinute, night: w.night, rain: w.rainNow, light: w.lanternFor !== undefined, pools: w.pool ? w.pool.lastLights.map((l) => l.kind).sort() : null, camp: g.session.state.player.camp, overcast: p.sunWeather < 1 || p.hold.has('nosun'), cloud: w.cloudDay, fires: [...w.fires].filter(([, f]) => f.spr.texture.key === f.lit).map(([id]) => id), at: g.session.pos, zoom: w.cameras.main.zoom }; })()`;
 /** Puts her light out, and says whether it burned. */
 const PUT_OUT = `(() => { const w = window.__game.world, burned = w.lanternFor !== undefined; w.lanternFor = undefined; return burned; })()`;
 
@@ -52,6 +53,11 @@ interface Facts {
   pools: string[] | null;
   /** the camp's pieces that stand */
   camp: string[];
+  /** the weather lies over the sun (rain, fog), and the day's weight of cloud */
+  overcast: boolean;
+  cloud: number;
+  /** the fires that stand in their burning look, the map's and her own */
+  fires: string[];
   at: [number, number];
   zoom: number;
 }
@@ -63,6 +69,10 @@ export function notTaken(s: Still, f: Facts): string | undefined {
   const off = (m: number) => Math.min(Math.abs(m - minuteOf(s.hour)), 1440 - Math.abs(m - minuteOf(s.hour)));
   if (off(f.minute) > 6 || off(f.lit) > 6) return `the hour is minute ${Math.round(f.minute)} and the light minute ${Math.round(f.lit)}, not ${s.hour}`;
   if (s.sky === 'rain' ? !(f.rain > 0.9) : f.rain > 0.01) return `the rain is at ${f.rain}`;
+  if (s.sky === 'fog' && !f.overcast) return 'the sky is not overcast, as fog makes it';
+  if (f.cloud !== s.cloud) return `the clouds weigh ${f.cloud}, not ${s.cloud}`;
+  const dead = [...s.hearths, ...(s.fire ? [OWN_FIRE] : [])].filter((id) => !f.fires.includes(id));
+  if (dead.length > 0) return `no fire burns at ${dead.join(', ')}`;
   if ([...f.camp].sort().join() !== [...s.camp].sort().join()) return `the camp holds ${f.camp.join(', ') || 'nothing'}`;
   if (burns(s) !== f.light) return f.light ? 'her light burns' : 'her light does not burn';
   if (f.at[0] !== s.at[0] || f.at[1] !== s.at[1]) return `she stands at ${f.at.join(',')}`;

@@ -14,6 +14,8 @@ import { join, resolve } from 'node:path';
 const STEP_MINUTES = 10;
 const TEST_MINUTES = 40;
 const STILLS_MINUTES = 48;
+/** What all steps together may take: the job itself is stopped at 60 minutes, with nothing brought back, and it installs before and uploads after. */
+const ALL_MINUTES = 52;
 
 /** What a job does. */
 export const KINDS = ['test', 'stills'] as const;
@@ -74,6 +76,11 @@ export interface Result {
   exit: number | null;
   /** how many painted pictures the build holds, when it built */
   painted?: number;
+}
+
+/** How long a step may take when `spent` minutes are gone, so that what was made by then still comes back. */
+export function minutesLeft(most: number, spent: number): number {
+  return Math.max(1, Math.min(most, Math.round(ALL_MINUTES - spent)));
 }
 
 /** Where the second build's commit is checked out, from the lane's checkout. */
@@ -151,7 +158,9 @@ function main(argv: readonly string[]): void {
   if (job.stills) writeFileSync(join(outDir, 'scenes.json'), `${JSON.stringify(job.stills.scenes, null, 1)}\n`);
   const steps: StepResult[] = [];
   let painted: number | undefined;
-  for (const { name, args, needed, bin = 'pnpm', beside, minutes = STEP_MINUTES } of commandsFor(job, outDir)) {
+  const began = Date.now();
+  for (const { name, args, needed, bin = 'pnpm', beside, minutes: most = STEP_MINUTES } of commandsFor(job, outDir)) {
+    const minutes = minutesLeft(most, (Date.now() - began) / 60_000);
     const command = `${bin} ${args.join(' ')}`;
     const cwd = beside ? join(checkout, BESIDE) : checkout;
     console.log(`::group::${name}: ${command}`);

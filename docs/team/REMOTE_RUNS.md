@@ -28,7 +28,7 @@ Measured on 2026-12-22: 38 seconds from the machine's start to the first step, a
 
 `pnpm remote stills` takes a list of scenes (a tile, an hour, and what differs from a clear still day: the sky, her light, a fire of hers, the map's fires that burn, a built camp, levers); the header of `tools/src/painted-stills.ts` and `tools/stills/scenes/proof.json` show the form. `--phone` or `--size` sets another frame than 1920 x 1080. The branch needs `pnpm stills` in it: merge develop first. The pictures come into `<out>/stills`, with `stills.json`: the renderer and each scene's facts. A scene that did not take (the hour, the rain, a light that cannot burn there) ends the run red.
 
-Five scenes took 15 minutes of drawing, 24 from start to end; the first of a page costs 6 to 9 minutes and each next one 1 to 3, so send one long list and not many short ones. The laptop's GPU draws the same five in under a minute, once the heavy door opens.
+Five scenes took 15 minutes of drawing, 24 from start to end; the first of a page costs 6 to 9 minutes and each next one 1 to 3, so send one long list and not many short ones, up to about 15 scenes (half of that with `--beside`, which draws each twice). The drawing is stopped in time to bring back what was taken by then; the run then ends with 90. The laptop's GPU draws the same five in under a minute, once the heavy door opens.
 
 **What such a picture is good for.** The machine has no GPU and draws with SwiftShader. One build, five scenes, against the laptop's GPU (2026-12-22):
 

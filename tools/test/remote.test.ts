@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { asWorked, COULD_NOT_RUN, freeSlot, isRemoteRun, jobId, parseArgs, queueLine, refusal, repoOf, SLOTS, verdict, WORK_JOB } from '../src/remote/cli';
-import { commandsFor, exitOf, type Result, type StepResult } from '../src/remote/runner';
+import { commandsFor, exitOf, minutesLeft, type Result, type StepResult } from '../src/remote/runner';
 import { withWorkers } from '../src/test-changed';
 
 const workflow = readFileSync(join(import.meta.dirname, '../../.github/workflows/remote.yml'), 'utf8');
@@ -141,6 +141,12 @@ describe('stills', () => {
     expect(c.filter((x) => x.beside).map((x) => x.name)).toEqual(['beside-install', 'beside-bundle', 'beside-build']);
     expect(c.find((x) => x.bin === 'git')!.args).toContain('b'.repeat(40));
     expect(c.at(-1)!.args.join(' ')).toContain('--beside ../beside/game/dist');
+  });
+  it('stops a step before the job itself is stopped, so the pictures taken by then come back', () => {
+    expect(minutesLeft(48, 2)).toBe(48);
+    expect(minutesLeft(48, 20)).toBe(32);
+    expect(minutesLeft(10, 60)).toBe(1);
+    expect(Number(/timeout-minutes: (\d+)/.exec(workflow)![1])).toBeGreaterThanOrEqual(minutesLeft(1000, 0) + 5);
   });
 });
 

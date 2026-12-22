@@ -64,13 +64,20 @@ describe('a light that holds', () => {
 
 describe('what a page shows', () => {
   const scene = readStills([{ ...one, sky: 'rain', light: 'lantern' }])[0]!;
-  const facts = { minute: 780, lit: 779, night: 0, rain: 1, light: true, pools: ['lamp'], camp: [], at: [18, 3] as [number, number], zoom: 4 };
+  const facts = { minute: 780, lit: 779, night: 0, rain: 1, light: true, pools: ['lamp'], camp: [], overcast: true, cloud: 0, fires: ['own'], at: [18, 3] as [number, number], zoom: 4 };
   it('is the scene, or the reason it is not', () => {
     expect(notTaken(scene, facts)).toBeUndefined();
     expect(notTaken(scene, { ...facts, lit: 700 })).toMatch(/light minute/);
     expect(notTaken(scene, { ...facts, rain: 0.4 })).toMatch(/rain/);
     expect(notTaken(scene, { ...facts, light: false })).toMatch(/does not burn/);
     expect(notTaken(scene, { ...facts, at: [17, 3] })).toMatch(/17,3/);
+    expect(notTaken(scene, { ...facts, cloud: 2 })).toMatch(/clouds weigh 2/);
+    const fog = readStills([{ ...one, sky: 'fog', light: 'lantern' }])[0]!;
+    expect(notTaken(fog, { ...facts, rain: 0 })).toBeUndefined();
+    expect(notTaken(fog, { ...facts, rain: 0, overcast: false })).toMatch(/not overcast/);
+    const fires = readStills([{ ...one, sky: 'rain', light: 'lantern', fire: [13, 14], hearths: ['core/town-fire'] }])[0]!;
+    expect(notTaken(fires, facts)).toBe('no fire burns at core/town-fire');
+    expect(notTaken(fires, { ...facts, fires: ['own', 'core/town-fire'] })).toBeUndefined();
     expect(notTaken(scene, { ...facts, camp: ['core/campfire'] })).toMatch(/core\/campfire/);
   });
   it('counts an hour over midnight as near', () => {
