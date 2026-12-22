@@ -54,14 +54,17 @@ export function notTaken(s: Still, f: Facts): string | undefined {
   return undefined;
 }
 
-/** Without a GPU the first frames of a page take minutes, so the limit is the land's own. */
-async function frames(page: Page, n: number): Promise<void> {
+/**
+ * Waits for n frames of the game; without a GPU the first ones of a page take minutes, so the limit is the land's own.
+ * `before`: how many errors the page had when the scene began. One thrown since then ends the wait.
+ */
+async function frames(page: Page, n: number, before: number): Promise<void> {
   const from = await page.eval<number>('window.__game.world.game.loop.frame');
   const end = Date.now() + SETTLE_MS;
-  const errors = page.errors.length;
   while ((await page.eval<number>('window.__game.world.game.loop.frame')) < from + n) {
     // the game's loop ends for good at the first exception inside a frame, so waiting on would only hide it
-    if (page.errors.length > errors) throw new Error(`the page broke: ${page.errors.slice(errors).join(' | ').slice(0, 2000)}`);
+    const thrown = page.errors.slice(before).filter((e) => /\n\s+at /.test(e));
+    if (thrown.length > 0) throw new Error(`the page broke: ${thrown.join(' | ').slice(0, 2000)}`);
     if (Date.now() > end) throw new Error(`${n} frames were not drawn in ${SETTLE_MS / 1000} s; the page's errors: ${page.errors.join(' | ').slice(0, 2000) || 'none'}`);
     await sleep(250);
   }
@@ -84,13 +87,13 @@ export function meanOf(data: Uint8Array): number {
 }
 
 /** Waits until the land is lit, nothing is on its way and the picture's light holds. */
-async function settle(page: Page, what: string): Promise<void> {
+async function settle(page: Page, what: string, before: number): Promise<void> {
   const end = Date.now() + SETTLE_MS;
   let calm = 0;
   let last = NaN;
   while (calm < 2) {
     if (Date.now() > end) throw new Error(`${what}: the picture did not settle in ${SETTLE_MS / 1000} s`);
-    await frames(page, CALM_FRAMES);
+    await frames(page, CALM_FRAMES, before);
     await closeBoxes(page);
     if (!(await page.eval<boolean>(SETTLED)) || (await page.eval<number>(BUSY)) > 0) {
       calm = 0;
@@ -103,6 +106,7 @@ async function settle(page: Page, what: string): Promise<void> {
 }
 
 async function take(page: Page, s: Still): Promise<{ png: Buffer; facts: Facts }> {
+  const before = page.errors.length;
   await page.eval(`(() => { const g = window.__game, s = g.session, w = g.world;
     w.skyForce = ${JSON.stringify(s.sky)};
     s.pos = [${s.at[0]}, ${s.at[1]}]; s.report(s.pos, false, 'walk');
@@ -110,7 +114,7 @@ async function take(page: Page, s: Still): Promise<{ png: Buffer; facts: Facts }
     return 1; })()`);
   await page.eval(stillSceneWrite({ minute: minuteOf(s.hour), ...(s.fire ? { fire: { at: s.fire, lit: true } } : {}) }));
   await page.eval(s.light === 'none' ? '(window.__game.world.lanternFor = undefined, 1)' : '(window.__game.world.lightLantern(), 1)');
-  await settle(page, s.name);
+  await settle(page, s.name, before);
   await page.eval(STOP);
   try {
     const facts = await page.eval<Facts>(FACTS);
