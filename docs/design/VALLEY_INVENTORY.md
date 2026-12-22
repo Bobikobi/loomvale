@@ -140,8 +140,8 @@ Taken under a painted base: the painting covers every tile, so the ground's tile
 | core/sparrow@18,8 | creature | 18,8 | drawn clip, 8 frames | spot 27, bird; core/base-kit:creatures/sparrow_walk_left | content/core/map.json |
 | core/sparrow@19,7 | creature | 19,7 | drawn clip, 8 frames | spot 4, bird; core/base-kit:creatures/sparrow_walk_left | content/core/map.json |
 | core/sparrow@25,4 | creature | 25,4 | drawn clip, 8 frames | spot 3, bird; core/base-kit:creatures/sparrow_walk_left | content/core/map.json |
-| core/sparrow@30,14 | creature | 30,14 | drawn clip, 8 frames | spot 36, bird; core/base-kit:creatures/sparrow_walk_left | content/core/map.json |
 | core/sparrow@30,8 | creature | 30,8 | drawn clip, 8 frames | spot 26, bird; core/base-kit:creatures/sparrow_walk_left | content/core/map.json |
+| core/sparrow@31,13 | creature | 31,13 | drawn clip, 8 frames | spot 36, bird; core/base-kit:creatures/sparrow_walk_left | content/core/map.json |
 | core/sparrow@6,12 | creature | 6,12 | drawn clip, 8 frames | spot 5, bird; core/base-kit:creatures/sparrow_walk_left | content/core/map.json |
 | core/sparrow@7,4 | creature | 7,4 | drawn clip, 8 frames | spot 0, bird; core/base-kit:creatures/sparrow_walk_left | content/core/map.json |
 | core/sparrow@8,13 | creature | 8,13 | drawn clip, 8 frames | spot 28, bird; core/base-kit:creatures/sparrow_walk_left | content/core/map.json |
@@ -281,7 +281,7 @@ Taken under a painted base: the painting covers every tile, so the ground's tile
 | core/bank-axe#0 | dig spot | 4,8 | rich | found by hand; core/base-kit:items/axe | content/core/treasures/bank-axe.json |
 | core/bank-basket#0 | dig spot | 5,7 | rich | found by hand; core/base-kit:items/basket | content/core/treasures/bank-basket.json |
 | core/bridge-glint#0 | dig spot | 6,6 | rich | found by hand; core/base-kit:items/axe | content/core/treasures/bridge-glint.json |
-| core/lantern-foot#0 | dig spot | 29,15 | rich | dug with trowel; core/base-kit:props/dig_spot | content/core/treasures/lantern-foot.json |
+| core/lantern-foot#0 | dig spot | 30,14 | rich | dug with trowel; core/base-kit:props/dig_spot | content/core/treasures/lantern-foot.json |
 | core/meadow-staff#0 | dig spot | 3,7 | rich | found by hand; core/base-kit:items/walking-staff | content/core/treasures/meadow-staff.json |
 | core/ruins-deep#0 | dig spot | 27,11 | rich | dug with trowel; core/base-kit:props/dig_spot | content/core/treasures/ruins-deep.json |
 | core/ruins-deep#1 | dig spot | 29,9 | rich | dug with trowel; core/base-kit:props/dig_spot | content/core/treasures/ruins-deep.json |

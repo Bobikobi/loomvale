@@ -200,6 +200,12 @@
         "last_content": "0.1.22"
       },
       {
+        "id": "core/lantern-foot#0",
+        "x": 29,
+        "y": 15,
+        "last_content": "0.1.22"
+      },
+      {
         "id": "core/ruins-hall#0",
         "x": 26,
         "y": 16,
@@ -2561,8 +2567,8 @@
         },
         {
           "kind": "core/sparrow",
-          "x": 30,
-          "y": 14
+          "x": 31,
+          "y": 13
         },
         {
           "kind": "core/crow",
@@ -3228,8 +3234,8 @@
         "id": "core/lantern-foot",
         "kind": "ruin",
         "tag": "grove",
-        "x": 29,
-        "y": 15,
+        "x": 30,
+        "y": 14,
         "w": 1,
         "h": 1
       },
