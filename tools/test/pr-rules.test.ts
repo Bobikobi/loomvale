@@ -234,6 +234,21 @@ describe('the tree line', () => {
       expect(treeForm(line.slice('Tree: '.length)), line).toBe('unreadable');
     }
   });
+  it('gives a notice, not a failure, for a line that says where the work sits in the wrong form', () => {
+    for (const line of ['Tree: none - CI only, nothing a player grows in', 'Tree: no change a player can grow in', 'Tree: the woodcutting school, felling-line', 'Tree: travel - path-read']) {
+      const v = decide([docs], line);
+      expect(v.tree, line).toBe('loose');
+      expect(v.problems, line).toEqual([]);
+      expect(v.warnings.join(), line).toMatch(/none of the three forms.*A notice/);
+    }
+  });
+  it('still fails a body with no line, a bare none and one word', () => {
+    for (const body of ['', 'What this adds: a fix', 'Tree: none', 'Tree: n/a', 'Tree: none - n/a', 'Tree: yes']) {
+      const v = decide([docs], body);
+      expect(v.problems, body).toHaveLength(1);
+      expect(v.warnings, body).toEqual([]);
+    }
+  });
 });
 
 describe('reading', () => {
@@ -408,9 +423,11 @@ describe('the code review and security review lines (track #1385)', () => {
     });
     it.each([
       ['another number', 'Code review: high #1399 - clean', /ran on #1399 and this pull request is #1400/],
+      ['another number in a loose line', 'Code review: #1399 clean', /ran on #1399 and this pull request is #1400/],
       ['no number', 'Code review: high - clean', /not the form/],
-      ['no level', 'Code review: #1400 - clean', /not the form/],
-      ['a made-up level', 'Code review: maximal #1400 - clean', /not the form/],
+      ['no number and many words', 'Code review: ran it, two findings fixed, none left', /not the form/],
+      ['a number and no outcome but a skip', 'Code review: #1400 n/a', /not the form/],
+      ['a review that did not run', 'Code review: maximal #1400 - not run yet', /not the form/],
       ['no outcome', 'Code review: high #1400', /not the form/],
       ['an empty outcome after the dash', 'Code review: high #1400 -', /not the form/],
       ['the template placeholder', 'Code review: <low | medium | high | xhigh> #<n> - <outcome>', /Run \/code-review/],
@@ -423,6 +440,17 @@ describe('the code review and security review lines (track #1385)', () => {
       const late = run([code], body, onTheDay);
       expect(late.problems).toHaveLength(1);
       expect(late.problems[0]).toMatch(message);
+    });
+    it.each([
+      ['no level', 'Code review: #1400 - clean'],
+      ['a made-up level', 'Code review: maximal #1400 - clean'],
+      ['no dash', 'Code review: high #1400 two findings fixed, none left'],
+      ['the number after the outcome', 'Code review: high, nothing found (#1400)'],
+    ])('gives a notice for %s: the number and the outcome are there, the form is not', (_case, body) => {
+      const v = run([code], body, onTheDay);
+      expect(v.problems).toEqual([]);
+      expect(v.warnings).toHaveLength(1);
+      expect(v.warnings[0]).toMatch(/gives an outcome but is not the form.*A notice/);
     });
     it('is never asked of a pull request that changes no code, and a line written anyway is no problem', () => {
       expect(run([docs], 'Code review: whatever', onTheDay).problems).toEqual([]);
