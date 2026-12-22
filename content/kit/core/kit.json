@@ -7328,10 +7328,16 @@
         "h": 40,
         "density": 4,
         "ramps": [
+          "linen",
+          "wood",
           "fire",
           "grey"
         ],
-        "scale": 0.51
+        "source": {
+          "spec": "tools/kit-gen/rooms.json",
+          "manifest": "tools/kit-gen/rooms.manifest.jsonl:14"
+        },
+        "scale": 0.58
       },
       "props/shop_cat": {
         "file": "props/shop_cat.png",
@@ -7403,9 +7409,14 @@
         "density": 4,
         "ramps": [
           "wood",
-          "bark"
+          "bark",
+          "linen"
         ],
-        "scale": 0.87
+        "source": {
+          "spec": "tools/kit-gen/rooms.json",
+          "manifest": "tools/kit-gen/rooms.manifest.jsonl:12"
+        },
+        "scale": 0.91
       },
       "props/flour_sack": {
         "file": "props/flour_sack.png",
@@ -7430,9 +7441,15 @@
         "density": 4,
         "ramps": [
           "green",
-          "red"
+          "red",
+          "bark",
+          "moss"
         ],
-        "scale": 0.69
+        "source": {
+          "spec": "tools/kit-gen/rooms.json",
+          "manifest": "tools/kit-gen/rooms.manifest.jsonl:13"
+        },
+        "scale": 0.76
       },
       "props/shop_sign_food": {
         "file": "props/shop_sign_food.png",

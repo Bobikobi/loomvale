@@ -36,7 +36,33 @@ for n in ('flour_sack','mushroom_crate','potted_herb','scale'):
             c='#%02x%02x%02x'%p[x,y][:3]
             if not p[x,y][3]: continue
             if n=='flour_sack' and c in {'#f3c7a0','#d38c66','#fae3c8'}: v='#d6ae62' if c!='#fae3c8' else '#ece0b4'
+            elif n=='scale' and c in RED: v='#44301f'      # the ground's bleed inside the pans' cords
             elif c in VIOLET or c in {'#3d1220','#172a52','#0f1c3b','#241238','#43204a'}: v='#1b1a2e'
             else: continue
             p[x,y]=rgb(v)+(255,);k+=1
     im.save(f);print(n,k,'cells')
+# the herb's few grey-violet specks (buds at the draw's size, dots at ours) join the leaves, and its soft edge cells close to the ink
+f=S+'potted_herb.out.png'
+if os.path.exists(f):
+    im=Image.open(f).convert('RGBA');p=im.load();w,h=im.size;k=0
+    out=lambda x,y:not(0<=x<w and 0<=y<h) or not p[x,y][3]
+    edge={(x,y) for y in range(h) for x in range(w) if p[x,y][3] and any(out(x+a,y+b) for a,b in((1,0),(-1,0),(0,1),(0,-1)))}
+    for y in range(h):
+        for x in range(w):
+            c='#%02x%02x%02x'%p[x,y][:3]
+            if (x,y) in edge and c=='#3a3554': v='#1b1a2e'
+            elif (x,y) not in edge and c in {'#8f94a8','#c6cad6','#5d6177'}: v='#84c450' if c!='#5d6177' else '#4c9a3f'
+            else: continue
+            p[x,y]=rgb(v)+(255,);k+=1
+    im.save(f);print('potted_herb',k,'cells')
+# the scale's two small triangles between cords and pan are closed with the pans' own shade: the kit takes no see-through speck under 24 px
+f=S+'scale.out.png'
+if os.path.exists(f):
+    im=Image.open(f).convert('RGBA');p=im.load();w,h=im.size;st=[(x,y) for x in range(w) for y in range(h) if (x in(0,w-1) or y in(0,h-1)) and not p[x,y][3]];seen=set(st)
+    while st:
+        x,y=st.pop()
+        for q in((x+1,y),(x-1,y),(x,y+1),(x,y-1)):
+            if 0<=q[0]<w and 0<=q[1]<h and q not in seen and not p[q][3]: seen.add(q);st.append(q)
+    k=[(x,y) for x in range(w) for y in range(h) if not p[x,y][3] and (x,y) not in seen]
+    for q in k: p[q]=rgb('#44301f')+(255,)
+    im.save(f);print('scale',len(k),'cells closed')
