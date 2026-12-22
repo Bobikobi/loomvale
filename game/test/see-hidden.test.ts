@@ -27,9 +27,17 @@ describe('the window opens only on a hidden body', () => {
     expect(frame(new HiddenBody(), (up) => up < 0.46)).toBe(false);
   });
 
+  test('coming out of a deeper cover, the same crown shuts it: 0.47 of her points, as read in the game at 6,12', () => {
+    const body = new HiddenBody();
+    expect(frame(body, () => true)).toBe(true);
+    const h = heightFor(0.46);
+    expect(shareUnder(h)).toBeLessThan(0.5);
+    expect(frame(body, (up) => up < h)).toBe(false);
+  });
+
   test('a cover over her head alone opens it, and so does one over half of her body', () => {
     expect(frame(new HiddenBody(), (up) => up > 0.7)).toBe(true);
-    expect(frame(new HiddenBody(), (up) => up < heightFor(HIDDEN.open + 0.03))).toBe(true);
+    expect(frame(new HiddenBody(), (up) => up < heightFor(HIDDEN.open + 0.02))).toBe(true);
   });
 
   test('two things that cover a part each count together', () => {
@@ -43,14 +51,18 @@ describe('the window opens only on a hidden body', () => {
   });
 
   test('between the two shares it stays as it was, so a cover that wavers there does not make it flicker', () => {
-    const between = heightFor((HIDDEN.open + HIDDEN.close) / 2);
-    expect(shareUnder(between)).toBeGreaterThan(HIDDEN.close);
-    expect(shareUnder(between)).toBeLessThan(HIDDEN.open);
+    // from the soles up, point by point (a whole row at a time jumps over the band)
+    const lowest = (body: HiddenBody, share: number): boolean => {
+      for (let k = 0; k < Math.round(share * POINTS.length); k++) body.mark(k);
+      body.settle(POINTS);
+      return body.now;
+    };
+    const between = (HIDDEN.open + HIDDEN.close) / 2;
     const body = new HiddenBody();
-    expect(frame(body, (up) => up < between), 'not yet open').toBe(false);
-    expect(frame(body, () => true)).toBe(true);
-    expect(frame(body, (up) => up < between), 'still open').toBe(true);
-    expect(frame(body, (up) => up < heightFor(HIDDEN.close - 0.05)), 'shut again').toBe(false);
+    expect(lowest(body, between), 'not yet open').toBe(false);
+    expect(lowest(body, 1)).toBe(true);
+    expect(lowest(body, between), 'still open').toBe(true);
+    expect(lowest(body, HIDDEN.close - 0.02), 'shut again').toBe(false);
   });
 
   test('a frame\'s marks do not stay for the next, and no points is not hidden', () => {

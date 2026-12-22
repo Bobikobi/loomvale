@@ -7413,7 +7413,7 @@ The quest-designer, the story-keeper and the player eye had no word for "I could
 
 ## 2026-12-22 ✅ The see-through window opens only when what stands before her hides her: her head, or half of her body
 - **Tried:** the window opened as soon as 2 of her sampled points were covered. At tile 6,12 a small crown over her legs was thinned, and she read as standing on the tree.
-- **Chosen:** everything before her marks her points together (`game/src/see-hidden.ts`). It opens when half of her head's points (the top 30 percent) or half of all are covered, and shuts under 0.4. No new pass.
+- **Chosen:** everything before her marks her points together (`game/src/see-hidden.ts`). It opens when 0.55 of her head's points (the top 30 percent) or of all are covered, and shuts under half. At 6,12 the crown covers 0.47, so a lower shutting share kept it open. No new pass.
 - **Why:** the owner's two rules: the figure is never drawn over a tree (13.11), and the window finds a hidden body (12.11). The manager's ruling, 22.12.
-- **OPEN:** the look lead judges the half, the 0.4 and the 30 percent on stills.
+- **OPEN:** the look lead judges the 0.55, the half and the 30 percent on stills.
 - **Retry when:** a player loses her behind a cover that hides less than half. Model: Claude Opus 5.6. PR #1691.

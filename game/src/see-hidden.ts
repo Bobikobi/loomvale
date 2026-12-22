@@ -5,8 +5,9 @@
  * The points are the ones the pieces are tested against already, and the answer is read by the next frame: no second walk over the pieces.
  */
 
-/** She is hidden once this share of her head's points, or of her whole body's, is covered; she is found again when both fall under the lower one, so the window does not flicker at one share. */
-export const HIDDEN = { open: 0.5, close: 0.4 } as const;
+/** She is hidden once this share of her head's points, or of her whole body's, is covered; she is found again when both fall under the lower one, so the window does not flicker at one share. The lower one is the half: a cover of less than
+ * half of her never keeps the window open, however hidden she was a step before (at tile 6,12 the crown covers 0.47 of her points and none of her head's). */
+export const HIDDEN = { open: 0.55, close: 0.5 } as const;
 /** The head and neck: this share of her drawn height, from the top. */
 const HEAD = 0.3;
 
