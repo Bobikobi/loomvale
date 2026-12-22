@@ -131,7 +131,7 @@ export const BARK_PLANS: Readonly<Record<string, Pick>> = {
   stone_small: stonePick,
 };
 /** The plans that are item pictures: every other plan is a prop, and an item of a prop's name keeps its own colours. */
-const ITEM_PLANS: ReadonlySet<string> = new Set(['stone', 'stone_small']);
+export const ITEM_PLANS: ReadonlySet<string> = new Set(['stone', 'stone_small']);
 
 /** A place's bark data from the file's own form. */
 export function readBarkSet(raw: RawBarkSet): BarkSet {

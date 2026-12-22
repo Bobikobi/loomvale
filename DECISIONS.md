@@ -7408,7 +7408,7 @@ The map on the wall of Maru's room opens to a line. The line is data on `npc.hom
 
 ## 2026-12-22 ✅ The valley's kit stones and the picked berry bush take the painting's colours, and their ink is lifted to the painted edge (public #1660)
 - **Seen:** the owner's two meadow boulders with a heavy dark line; the berry bush with a dark ring.
-- **Cause:** the two boulders are loose large stones (`items/stone`, drawn by scenes/stones.ts); the 20 loose stones and 8 kit props (rock_mossy, rock_stones, rubble) were never recoloured: rim L* 10. The first build named only the props; the still showed the boulders unchanged. A stone inside a carry clip keeps the clip's own colours. The recolour alone sends ink to the ramp's darkest steps: stones 21-23, bush 17.
+- **Cause:** the two boulders are loose large stones (`items/stone`, drawn by scenes/stones.ts); the 20 loose stones and 8 kit props (rock_mossy, rock_stones, rubble) were never recoloured: rim L* 10. A carry clip keeps its own stone. The recolour alone leaves ink too dark: stones 21-23, bush 17.
 - **Measure:** darkest L* within 2 px of the edge, on the uncut painting: 8 land boulders median 31 (25-39), 20 bushes 24 above and 21 below.
 - **Done:** `Kind.inkFloor` lifts the ranks under the middle: stone 0.10 (rim 28-30), bush 0.17 (24-25). #1619's 0.35 put the bush at 32 and flattened its lobes. The statue stays grey. `tools/test/painted-bark-ink.test.ts` holds both and names each stone left out.
 - **Retry when:** the ramps are harvested again. Model: claude-opus-5-6. Replaces #1619.
