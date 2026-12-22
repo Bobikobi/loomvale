@@ -104,6 +104,8 @@ export const BARK_PLANS: Readonly<Record<string, Pick>> = {
   bush_berry: (k) => (k === 'red' ? null : 'leaf'),
   // the grey of the stone only: its moss and grass tufts (leaf green) keep their own colours (manager 20.12)
   standing_stone: (k) => (k === 'leaf' || k === 'red' ? null : 'stone'),
+  // the two stones at the den's mouth; its earth is already the painting's
+  wolf_den: (k) => (k === 'stone' ? 'stone' : null),
 };
 
 /** A place's bark data from the file's own form. */

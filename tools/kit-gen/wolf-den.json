@@ -1,5 +1,5 @@
 {
-  "note": "Track #1658: the bank wolf's den, drawn for the painted land. No burrow exists in the kit or the drafts (searched 22.12.2026). 1 sheet px = 1 art px. pnpm kit:gen tools/kit-gen/wolf-den.json --drawer codex. The kit's picture is the second draw, its bark ramp then moved step for step onto the wood ramp (the manager, 22.12.2026: the valley's own earth), which is why the manifest line names bark. Its two stones were drawn in the stone ramp and moved step for step onto the bone ramp, the painting's own warm grey (the look lead, 22.12.2026).",
+  "note": "Track #1658: the bank wolf's den, drawn for the painted land. No burrow exists in the kit or the drafts (searched 22.12.2026). 1 sheet px = 1 art px. pnpm kit:gen tools/kit-gen/wolf-den.json --drawer codex. The kit's picture is the second draw, its bark ramp then moved step for step onto the wood ramp (the manager, 22.12.2026: the valley's own earth), which is why the manifest line names bark.",
   "entries": [
     {
       "name": "wolf_den",

@@ -1,8 +1,10 @@
 /** The bank wolf's den: a solid mound beside its round, on a tile that was one of six covers; the crawl past it stays hidden all night. */
+import { readFileSync } from 'node:fs';
 import { beforeAll, describe, expect, test } from 'vitest';
 
 import { type Bundle, coverAt, type Hazard, hazardsOf, nightEnds, nightFalls, sees, type Tile } from '@game/kernel';
 import { kitRest } from '../src/cast';
+import { type RawBarkSet, readBarkSet, recolour } from '../src/painted-bark-core';
 import { heapFeet } from '../src/painted-blades-core';
 import { plantLook, tuftLook, TUFTS } from '../src/plantlook';
 import { readPng } from '../../tools/src/pngcache';
@@ -57,5 +59,22 @@ describe('the bank wolf\'s den', () => {
     expect(tuftLook(10, 26, solid).dx).toBe(-10);
     const turned = b.map.props.filter((p) => !p.solid && TUFTS.includes(p.sprite.split('/').at(-1)!) && tuftLook(p.x, p.y, solid).dx !== plantLook(p.x, p.y).dx).map((p) => `${p.x},${p.y}`);
     expect(turned).toEqual(['10,26']);
+  });
+
+  test('wears the valley\'s stone colours on its two stones, and only there', () => {
+    const png = readPng(new URL('../../content/kit/core/props/wolf_den.png', import.meta.url).pathname);
+    const raw = JSON.parse(readFileSync(new URL('../src/painted-bark.json', import.meta.url), 'utf8')) as Record<string, RawBarkSet>;
+    const was = new Uint8ClampedArray(png.data);
+    const now = recolour(was, png.width, png.height, 'wolf_den', readBarkSet(raw['valley-v1']!)).data;
+    let moved = 0;
+    for (let q = 0; q < png.width * png.height; q++) {
+      const [x, y] = [q % png.width, Math.floor(q / png.width)];
+      if ([0, 1, 2].every((c) => was[q * 4 + c] === now[q * 4 + c])) continue;
+      moved++;
+      expect(x >= 33 && x <= 50 && y >= 36 && y <= 46, `${x},${y}`).toBe(true);
+      // warm, as the painting's boulders are
+      expect(now[q * 4]!).toBeGreaterThanOrEqual(now[q * 4 + 2]!);
+    }
+    expect(moved).toBeGreaterThan(90);
   });
 });

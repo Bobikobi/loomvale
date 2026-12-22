@@ -736,7 +736,7 @@
         "density": 4,
         "ramps": [
           "wood",
-          "bone"
+          "stone"
         ],
         "source": {
           "spec": "tools/kit-gen/wolf-den.json",
