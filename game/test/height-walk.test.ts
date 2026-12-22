@@ -15,7 +15,8 @@ import { STEP_MS } from '../src/config';
 import { peekOnStep, route } from '../src/peek';
 import { firstStep } from '../src/predator';
 import type { GameSession } from '../src/session-surface';
-import { ART_PX, BODY_BOX, type Open, Walker, canEnter } from '../src/walking';
+import { type BlocksFile, blockFeet } from '../src/painted-blocks';
+import { ART_PX, BODY_BOX, type Disc, FACE_DISC_RADIUS, FOOT_RADIUS, type Open, Walker, boxRoute, canEnter, trunkDiscsOf } from '../src/walking';
 import { loadPixelBundle, mulberry32 } from '../../tools/test/helpers/world';
 
 /** About sixty frames a second, as the scene runs. */
@@ -369,21 +370,22 @@ interface OpeningPage {
  * shipped one drifted, which is how the merge of 29.10 sent both CI openings into the town face: develop's room-aware `walker()` took
  * only (x, y), so every step of the search arrived as a single-tile probe and the plan ran straight over x=21|22.
  */
-function openingPage(r: Rig, at: Tile): OpeningPage {
+function openingPage(r: Rig, at: Tile, lines?: { discs: readonly Disc[]; feet: readonly [number, number] }): OpeningPage {
   const src = readFileSync(fileURLToPath(new URL('../e2e/opening.ts', import.meta.url)), 'utf8');
   const raw = /const IN_PAGE = `([\s\S]*?)`;\n/.exec(src)?.[1];
   if (raw === undefined) throw new Error('game/e2e/opening.ts has no "const IN_PAGE = `...`;" any more: teach this test where the in-page helpers went');
-  // the template as TypeScript reads it, escapes and all; an interpolation in it would throw here, which says the test must learn it
-  const code = runInNewContext('`' + raw + '`', {}) as string;
+  // the template as TypeScript reads it, escapes and all, with the walker's own numbers; another interpolation in it would throw here, which says the test must learn it
+  const code = runInNewContext('`' + raw + '`', { ART_PX, BODY_BOX, FACE_DISC_RADIUS, FOOT_RADIUS }) as string;
   const session = { pos: [at[0], at[1]], facing: 'down', busy: false, tick: 0, state: r.state };
   const world = {
     room: null,
-    body: { moving: false },
+    body: { moving: false, x: lines?.feet[0] ?? 0, y: lines?.feet[1] ?? 0 },
+    kitFeet: (_s: unknown, discs: readonly Disc[]) => discs,
     canWalk: (s: Pick<GameSession, 'pos' | 'tick' | 'state'>, x: number, y: number, from?: readonly [number, number]) => canEnter(r.b, r.walkable, r.nodeAt, s, x, y, from),
   };
   const window: { addEventListener: () => void; __game: unknown; __e2e?: OpeningPage } = {
     addEventListener: () => undefined,
-    __game: { session, world, bundle: r.b, ui: { blocking: false } },
+    __game: { session, world, bundle: r.b, ui: { blocking: false }, painted: lines && { trunkDiscs: lines.discs } },
   };
   runInNewContext(code, { window });
   const page = window.__e2e;
@@ -428,6 +430,41 @@ describe('the opening e2e plans its walks by the same rule, as its page runs it'
     const [dx, dy] = DELTA[face]!;
     return !page.open(goal[0] + dx, goal[1] + dy, goal) || page.open(goal[0] - dx, goal[1] - dy, goal);
   }
+
+  test('round a wall the plate draws through the middle of a tile, which shuts no tile (the ruined hall, the nightly run of 22.12)', () => {
+    const r = mended();
+    const blocks = JSON.parse(readFileSync(fileURLToPath(new URL('../painted/valley-v1.blocks.json', import.meta.url)), 'utf8')) as BlocksFile;
+    const discs = trunkDiscsOf(blockFeet(blocks), 1, 1);
+    // where the feet stood when the walk timed out: north of the wall, in the upper piece of tile 26,8
+    const feet = [1683, 522] as const;
+    const from: Tile = [26, 8];
+    const rect = { x: 26, y: 10, w: 1, h: 1 };
+    const crosses = (path: string[]): string[] => {
+      const shut: string[] = [];
+      let at = from;
+      let body: readonly [number, number] = feet;
+      for (const d of path) {
+        const next: Tile = [at[0] + DELTA[d]![0], at[1] + DELTA[d]![1]];
+        // a step is a short walk of the feet: no further round than the tile beside it
+        const route = boxRoute(body, { tile: next }, (x, y, f) => asks(r, [0, 0], x, y, f), discs, 4);
+        let long = 0;
+        let was = body;
+        for (const p of route ?? []) {
+          long += Math.hypot(p.x - was[0], p.y - was[1]);
+          was = [p.x, p.y];
+        }
+        if (!route || long > 3 * ART_PX) shut.push(`${at} > ${next}: ${route ? Math.round(long) : 'no way'}`);
+        body = was;
+        at = next;
+      }
+      return shut;
+    };
+    const blind = openingPage(r, from).plan(rect)!;
+    expect(crosses(blind.path)[0]).toMatch(/^26,8 > 26,9/);
+    const seen = openingPage(r, from, { discs, feet }).plan(rect)!;
+    expect(crosses(seen.path)).toEqual([]);
+    expect(replay(r, from, seen.path)).toMatchObject({ end: seen.goal, refused: [] });
+  });
 
   /** What the content names, found by its id: a missing one says which. */
   function named<T>(found: T | undefined, what: string): T {

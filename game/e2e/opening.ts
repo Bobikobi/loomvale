@@ -24,6 +24,7 @@ import { fileURLToPath } from 'node:url';
 import { Browser, byText, sleep, type Page, type Viewport } from './cdp';
 import { DESKTOP, PHONE } from './viewports';
 import { openGroundScript } from './open-ground';
+import { ART_PX, BODY_BOX, FACE_DISC_RADIUS, FOOT_RADIUS } from '../src/walking';
 import { FreeWalk, OPPOSITE, VEC, legsFault, legsNote, type Dir, type LegWalk } from './walk';
 import { LUCKY_BOWL, type WakePocket, seedQuery } from './wakes';
 
@@ -91,7 +92,8 @@ window.__e2e = (() => {
   // into (x, y) is open; every step is asked from the tile the search leaves, and a goal tile on its own (from = itself). The walk ends where
   // the last turn can be made (FreeWalk.turnTo): into a closed tile the held input only turns the body, onto an open one (a dig spot is one)
   // the body steps back and returns, which takes the tile behind. A goal with neither would throw, so it is taken only when no walk reaches another.
-  const search = (rect, pos, canWalk) => {
+  // Each of "lands" (footPieces) also asks that the feet can pass between two tiles; when no such walk is found the tiles alone answer, as before.
+  const search = (rect, pos, canWalk, lands = []) => {
     const goals = new Map(), turns = new Map();
     for (let x = rect.x; x < rect.x + rect.w; x++) for (let y = rect.y; y < rect.y + rect.h; y++) {
       for (const [d, [dx, dy]] of Object.entries(DIRS)) {
@@ -103,27 +105,123 @@ window.__e2e = (() => {
         if (!canWalk(x, y, [sx, sy]) || canWalk(sx - dx, sy - dy, [sx, sy])) turns.set(sx + ',' + sy, d);
       }
     }
-    const reach = (ends) => {
-      const prev = new Map([[pos[0] + ',' + pos[1], null]]);
-      const queue = [[pos[0], pos[1]]];
+    const reach = (ends, land) => {
+      const first = land ? land.start(pos) : 0;
+      const start = pos[0] + ',' + pos[1] + ',' + first;
+      const prev = new Map([[start, null]]);
+      const queue = [[pos[0], pos[1], first]];
       while (queue.length) {
-        const [x, y] = queue.shift();
-        const k = x + ',' + y;
-        if (ends.has(k)) {
+        const [x, y, piece] = queue.shift();
+        const k = x + ',' + y + ',' + piece, tile = x + ',' + y;
+        if (ends.has(tile)) {
           const path = [];
           for (let cur = k; prev.get(cur); cur = prev.get(cur)[0]) path.unshift(prev.get(cur)[1]);
-          return { path, face: ends.get(k), goal: [x, y] };
+          return { path, face: ends.get(tile), goal: [x, y] };
         }
         for (const [d, [dx, dy]] of Object.entries(DIRS)) {
-          const nx = x + dx, ny = y + dy, nk = nx + ',' + ny;
-          if (prev.has(nk) || !canWalk(nx, ny, [x, y])) continue;
-          prev.set(nk, [k, d]);
-          queue.push([nx, ny]);
+          const nx = x + dx, ny = y + dy;
+          if (!canWalk(nx, ny, [x, y])) continue;
+          for (const np of land ? land.next(x, y, piece, dx, dy) : [0]) {
+            const nk = nx + ',' + ny + ',' + np;
+            if (prev.has(nk)) continue;
+            prev.set(nk, [k, d]);
+            queue.push([nx, ny, np]);
+          }
         }
       }
       return null;
     };
-    return reach(turns) || reach(goals);
+    for (const land of [...lands, null]) {
+      const found = reach(turns, land) || reach(goals, land);
+      if (found) return found;
+    }
+    return null;
+  };
+  // Where the painted land's foot lines let the feet stand. A wall drawn on the plate stops the feet and shuts no tile, and one that runs through
+  // the middle of a tile leaves it in two pieces (the ruined hall's north wall in row 8: the plan went from 26,8 straight down to 26,9, through it). Each tile is
+  // read at 16 x 16 points, by the walker's own rule (walking.ts boxFree: a round foot against the lines, the body's box against closed tiles), and its joined points are one piece.
+  // "spare" is the room (art px) the feet must have on every side: a slit they only just fit is no way for a held key. Two readings, the roomy one first;
+  // none in a shop and on the pixel ground, which have no such lines.
+  const footLands = () => {
+    const painted = g().painted;
+    return room() || !painted || typeof g().world.kitFeet !== 'function' ? [] : [footPieces(2), footPieces(0)];
+  };
+  const footPieces = (spare) => {
+    const w = g().world, painted = g().painted;
+    const N = 16, STEP = ${ART_PX} / N, near = new Map(), tiles = new Map();
+    for (const q of w.kitFeet(g().session, painted.trunkDiscs) || []) {
+      const far = q.r + ${FOOT_RADIUS} + ${BODY_BOX.w} + spare;
+      for (let x = Math.floor((q.x - far) / ${ART_PX}); x <= Math.floor((q.x + far) / ${ART_PX}); x++) for (let y = Math.floor((q.y - far) / ${ART_PX}); y <= Math.floor((q.y + far) / ${ART_PX}); y++) {
+        const k = x + ',' + y;
+        if (near.has(k)) near.get(k).push(q); else near.set(k, [q]);
+      }
+    }
+    const hits = (px, py, q) => q.r === ${FACE_DISC_RADIUS}
+      ? Math.hypot(Math.max(0, Math.abs(px - q.x) - ${BODY_BOX.w / 2}), Math.max(0, Math.abs(py - q.y) - ${BODY_BOX.h / 2})) < q.r + spare
+      : Math.hypot(px - q.x, py - q.y) < q.r + ${FOOT_RADIUS} + spare;
+    const asked = new Map();
+    const open = (x, y, fx, fy) => {
+      const k = x + ',' + y + ',' + fx + ',' + fy;
+      if (!asked.has(k)) asked.set(k, walker().open(x, y, [fx, fy]));
+      return asked.get(k);
+    };
+    const halfW = ${BODY_BOX.w / 2} + spare, halfH = ${BODY_BOX.h / 2} + spare;
+    const boxOpen = (px, py) => {
+      const left = Math.floor((px - halfW) / ${ART_PX}), top = Math.floor((py - halfH) / ${ART_PX});
+      for (let x = left; x * ${ART_PX} < px + halfW; x++) for (let y = top; y * ${ART_PX} < py + halfH; y++) {
+        if (!open(x, y, x, y) || (x > left && !open(x, y, x - 1, y)) || (y > top && !open(x, y, x, y - 1))) return false;
+      }
+      return true;
+    };
+    // the piece of each point of a tile: -1 where the feet cannot stand
+    const piecesOf = (x, y) => {
+      const k = x + ',' + y;
+      if (tiles.has(k)) return tiles.get(k);
+      const discs = near.get(k) || [], of = new Array(N * N).fill(-1);
+      const free = of.map((_, i) => {
+        const px = x * ${ART_PX} + (i % N + 0.5) * STEP, py = y * ${ART_PX} + (Math.floor(i / N) + 0.5) * STEP;
+        return boxOpen(px, py) && !discs.some((q) => hits(px, py, q));
+      });
+      let count = 0;
+      for (let i = 0; i < N * N; i++) {
+        if (!free[i] || of[i] >= 0) continue;
+        of[i] = count;
+        for (const todo = [i]; todo.length;) {
+          const at = todo.pop(), cx = at % N, cy = Math.floor(at / N);
+          for (const [dx, dy] of Object.values(DIRS)) {
+            const mx = cx + dx, my = cy + dy, to = my * N + mx;
+            if (mx < 0 || my < 0 || mx >= N || my >= N || !free[to] || of[to] >= 0) continue;
+            of[to] = count;
+            todo.push(to);
+          }
+        }
+        count++;
+      }
+      tiles.set(k, of);
+      return of;
+    };
+    return {
+      // the piece the feet stand in: the free point nearest to them
+      start(pos) {
+        const of = piecesOf(pos[0], pos[1]), fx = w.body.x - pos[0] * ${ART_PX}, fy = w.body.y - pos[1] * ${ART_PX};
+        let best = -1, least = Infinity;
+        of.forEach((p, i) => {
+          const d = Math.hypot((i % N + 0.5) * STEP - fx, (Math.floor(i / N) + 0.5) * STEP - fy);
+          if (p >= 0 && d < least) { least = d; best = p; }
+        });
+        return best;
+      },
+      // the pieces of the next tile that touch this one across the edge between them
+      next(x, y, piece, dx, dy) {
+        const a = piecesOf(x, y), b = piecesOf(x + dx, y + dy), found = new Set();
+        for (let i = 0; i < N; i++) {
+          const from = dx ? i * N + (dx > 0 ? N - 1 : 0) : (dy > 0 ? N - 1 : 0) * N + i;
+          const to = dx ? i * N + (dx > 0 ? 0 : N - 1) : (dy > 0 ? 0 : N - 1) * N + i;
+          if (a[from] === piece && b[to] >= 0) found.add(b[to]);
+        }
+        return [...found];
+      },
+    };
   };
   return {
     state() {
@@ -195,7 +293,7 @@ window.__e2e = (() => {
     /** Shortest walk to a tile from which a tile of rect is the one in front; each step is asked from the tile it leaves, so a rock face is crossed only at a crossing (G68). */
     plan(rect) {
       const me = walker();
-      return search(rect, me.pos, (x, y, from) => me.open(x, y, from));
+      return search(rect, me.pos, (x, y, from) => me.open(x, y, from), footLands());
     },
     /** Whether a walk from here can stand on a tile of rect (plan's walk only reaches a tile facing it, which open ground beside a shut place has). */
     reaches(rect) {
