@@ -75,9 +75,10 @@ const bit = (key: BitSpec['key'], ref: string, cell: BitSpec['cell'], cuts: BitS
 });
 /** the grove's own falling leaf (air-core.ts `LEAF`), kicked up instead of falling */
 const leaf = (style: BurstStyle): BitSpec => ({ ...bit(LEAF.key, 'air_leaf', LEAF.cell, [[0, 0, 8, 8], [8, 0, 8, 8], [16, 0, 8, 8]], 4)(style), ay: 22, life: [600, 1000] });
-const chip = bit('fx-air-splinter', 'fallen_branches', [10, 6], [[20, 23, 9, 3], [3, 26, 7, 5]], 8);
-const grit = bit('fx-air-grit', 'rubble', [7, 6], [[30, 52, 5, 5], [23, 47, 7, 6]], 6);
-const clod = bit('fx-air-clod', 'dig_spot', [7, 5], [[4, 26, 7, 5], [21, 26, 6, 4]], 4);
+// cut from inside the sprites, clear of their ink edge: at this size the edge is most of a bit, and it reads as a dark fleck
+const chip = bit('fx-air-splinter', 'fallen_branches', [5, 3], [[13, 24, 5, 2], [8, 26, 3, 2], [17, 25, 4, 1]], 8);
+const grit = bit('fx-air-grit', 'rubble', [4, 3], [[56, 13, 4, 3], [85, 14, 3, 3]], 6);
+const clod = bit('fx-air-clod', 'dig_spot', [4, 3], [[13, 23, 4, 3], [13, 27, 3, 3]], 4);
 
 const LOOKS: Readonly<Record<BurstTexture, (style: BurstStyle) => BurstLook>> = {
   'fx-puff': (s) => ({ kind: 'medium', spec: puff(s, 1) }),
