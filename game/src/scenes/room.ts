@@ -328,7 +328,7 @@ export class RoomScene extends Phaser.Scene {
     const own = 1 / densityOf(this.keeper.texture.key);
     this.keeper.setData('base', own).setScale(own);
     if (RICH.motion) this.tweens.add({ targets: this.keeper, scaleY: this.keeper.scaleY * 1.03, duration: 1000, yoyo: true, repeat: -1, ease: 'Sine.inOut' });
-    this.add.rectangle(T, (COUNTER_ROW + 1) * T, 5 * T, 4, INK, 0.3).setOrigin(0).setDepth(1.2);
+    this.add.rectangle(T, (COUNTER_ROW + 1) * T + 2, 5 * T, 3, INK, 0.3).setOrigin(0).setDepth(1.2);
     this.at('props/counter', T, COUNTER_ROW * T - 2, 4);
     for (let x = 1; x <= 5; x++) {
       this.block(x, COUNTER_ROW);
@@ -354,7 +354,7 @@ export class RoomScene extends Phaser.Scene {
     if (RICH.light) {
       this.light = this.add.graphics().setDepth(1.3).setBlendMode(Phaser.BlendModes.ADD);
       if (this.textures.exists('fx-glow')) {
-        this.glow = this.add.image(24 + 25, 36, 'fx-glow').setBlendMode(Phaser.BlendModes.ADD).setDepth(2.1).setScale(1.6);
+        this.glow = this.add.image(24 + 25, 38, 'fx-glow').setBlendMode(Phaser.BlendModes.ADD).setDepth(2.1).setScale(1.6);
       }
     }
     if (RICH.motion && this.textures.exists('fx-mote')) {

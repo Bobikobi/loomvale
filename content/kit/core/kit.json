@@ -7224,15 +7224,20 @@
       "props/hearth": {
         "file": "props/hearth.png",
         "w": 256,
-        "h": 172,
+        "h": 192,
         "density": 4,
         "ramps": [
           "stone",
-          "fire",
-          "red"
+          "red",
+          "bark",
+          "fire"
         ],
+        "source": {
+          "spec": "tools/kit-gen/rooms.json",
+          "manifest": "tools/kit-gen/rooms.manifest.jsonl:10"
+        },
         "frames": 3,
-        "scale": 2.57
+        "scale": 2.85
       },
       "props/shop_window": {
         "file": "props/shop_window.png",
@@ -7304,13 +7309,18 @@
       "props/counter": {
         "file": "props/counter.png",
         "w": 320,
-        "h": 72,
+        "h": 80,
         "density": 4,
         "ramps": [
           "wood",
-          "bark"
+          "bark",
+          "linen"
         ],
-        "scale": 0.99
+        "source": {
+          "spec": "tools/kit-gen/rooms.json",
+          "manifest": "tools/kit-gen/rooms.manifest.jsonl:9"
+        },
+        "scale": 1.18
       },
       "props/scale": {
         "file": "props/scale.png",
@@ -7403,10 +7413,15 @@
         "h": 60,
         "density": 4,
         "ramps": [
+          "linen",
           "wood",
           "bark"
         ],
-        "scale": 0.81
+        "source": {
+          "spec": "tools/kit-gen/rooms.json",
+          "manifest": "tools/kit-gen/rooms.manifest.jsonl:11"
+        },
+        "scale": 0.82
       },
       "props/potted_herb": {
         "file": "props/potted_herb.png",
