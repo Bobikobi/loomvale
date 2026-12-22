@@ -331,6 +331,8 @@ export class UI {
       return;
     }
     app.session = session;
+    // a window opened while the start waited for the world (the waking box) holds this game's clock from its first frame
+    for (let i = 0; i < this.layers.length; i++) session.pause();
     this.levelUpProfession = undefined;
     // a new session is a new walk: the night's warning and its lantern come again (the world's bind clears its lantern)
     this.warnedNight = undefined;
