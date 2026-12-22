@@ -6,6 +6,7 @@ import type { Bundle } from '@game/kernel';
 import { app } from '../app';
 import { sound } from '../audio';
 import { Controls } from '../input';
+import { saveOnLeave } from '../page-life';
 import { startPerf } from '../perf';
 import { applyDisplay } from '../settings-apply';
 import { settingsStorage } from '../settings';
@@ -44,7 +45,4 @@ World3D.create(app.bundle, canvas)
     console.error(err);
   });
 
-document.addEventListener('visibilitychange', () => {
-  if (document.hidden) app.session?.save();
-});
-window.addEventListener('pagehide', () => app.session?.save());
+saveOnLeave(document, window, () => app.session?.save());
