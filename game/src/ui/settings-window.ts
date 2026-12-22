@@ -1,9 +1,8 @@
 /**
  * The body of the Settings window (theme D): sections with a heading, each row a label and either a segmented
  * control or a switch. Every press goes through SettingsApplier (settings-apply.ts), so it is applied and kept at
- * once; the window only draws the record and what Auto resolved to. Sound is the mute and the music's instruments
- * (the player's own choice, DECISIONS.md 2026-10-30, kept on the device by audio/source.ts): the audio buses keep
- * their levels inside the graph (audio/index.ts) and the sound API offers no gain per bus.
+ * once; the window only draws the record and what Auto resolved to. The sound API keeps the mute, master
+ * volume and the music's instruments on the device.
  * Controls appears with the touch controls and chooses which side the stick uses and how large the controls draw.
  */
 import type { SettingsApplier } from '../settings-apply';
@@ -55,10 +54,25 @@ const BUTTON_SIZES: readonly Choice<ButtonSize>[] = [
 ];
 
 export interface SoundSwitch {
-  muted: boolean;
+  readonly muted: boolean;
   setMuted(muted: boolean): void;
+  readonly volume: number;
+  setVolume(volume: number): void;
   readonly source: MusicSource;
   setSource(source: MusicSource): void;
+}
+
+export function volumeSlider(sound: Pick<SoundSwitch, 'volume' | 'setVolume'>): HTMLElement {
+  const percent = Math.round(sound.volume * 100);
+  const input = h('input', {
+    type: 'range', min: 0, max: 100, value: percent, 'aria-valuetext': `${percent}%`,
+    oninput: (event: Event) => {
+      const slider = event.currentTarget as HTMLInputElement;
+      sound.setVolume(slider.valueAsNumber / 100);
+      slider.setAttribute('aria-valuetext', `${slider.value}%`);
+    },
+  });
+  return h('label', { class: 'set-volume' }, 'Volume', input);
 }
 
 const SOURCES: readonly Choice<MusicSource>[] = (['real', 'synth'] as const).map((value) => ({ value, label: SOURCE_LABEL[value] }));
@@ -82,10 +96,10 @@ export function settingsBody(
       row('Quality', s.quality === 'auto' ? apply.qualityAuto() : null, segmented('Quality', QUALITIES, s.quality, (quality) => change({ quality }))),
       row('Frame rate', s.frameCap === 'auto' ? apply.capAuto() : null, segmented('Frame rate', CAPS, s.frameCap, (frameCap) => change({ frameCap }))),
       ...(sound
-        ? [h('h3', null, 'Sound'), row('Sound', null, toggle('Sound', !sound.muted, (on) => {
+        ? [h('h3', null, 'Sound'), row('Sound', null, h('div', { class: 'set-sound-controls' }, toggle('Sound', !sound.muted, (on) => {
           sound.setMuted(!on);
           draw();
-        })), row('Music', null, segmented('Music', SOURCES, sound.source, (source) => {
+        }), volumeSlider(sound))), row('Music', null, segmented('Music', SOURCES, sound.source, (source) => {
           sound.setSource(source);
           draw();
         }))]

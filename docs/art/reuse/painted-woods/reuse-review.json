@@ -5,14 +5,14 @@
   "route": "reuse of our own material (docs/art/REUSE.md, step 3): no drawing, no image model, no outside source",
   "source": {
     "scene": "valley-v1 (game/painted/valley-v1.json, the painted store)",
-    "pieces": "scene.json objects 106, 184, 212, 248, 255, 288, 356, 421, 455 (oak) and 395, 628 (pine), each by its own alpha, the largest connected part only (no stray bit of a neighbour); place.py also lists 349 and 388, which the chosen placement did not use",
+    "pieces": "scene.json objects 106, 184, 212, 248, 255, 288, 356, 421, 455 (oak) and 395, 628 (pine), each by its own alpha, the largest connected part only (no stray bit of a neighbour); place.py also lists 349 and 388, which the first placement did not use; since 2026-12-22 apart.py sets 14 of the 21 places to another whole tree (106, 239, 287, 288, 349, 356, 388), so that no copy stands within 5 tiles; 287, 349 and 388 lose a patch of ground or a fleck that came along in the piece",
     "left_out": "97, 36, 341, 312, 448 (a cut-off crown, a bush or a barrel or a second tree in the piece)"
   },
   "made": [
     "valley-v1.woods.png: the cuts, reduced by premultiplied Lanczos with the alpha cut at 110/255 (the way the figure is reduced at build time), no recolour, no flip (a lit-left painted tree mirrored turns its sun the wrong way: DECISIONS 2026-12-06 S1b)",
     "valley-v1.woods.json: where each tree stands (scene px, its foot), its place on the sheet, its crown width, its trunk disc"
   ],
-  "tools": "docs/art/reuse/painted-woods/place.py (seeded placement from the plate's own ground, objects and walls), pack.py (cut and pack), woodlib.py",
+  "tools": "docs/art/reuse/painted-woods/place.py (seeded placement from the plate's own ground, objects and walls), pack.py (cut and pack), apart.py (another tree where a copy stood too near), woodlib.py",
   "palette": "the plate's own colours, unchanged",
   "status": "keep",
   "note": "trees stand still (the plate's own trees lean 1 to 3 art px in the wind; these do not)"
