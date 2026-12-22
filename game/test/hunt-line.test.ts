@@ -3,6 +3,7 @@ import { type Bundle, publicState } from '@game/kernel';
 import { afterEach, beforeAll, beforeEach, expect, it, vi } from 'vitest';
 import { loadBundle } from '../../tools/test/helpers/world';
 import { app } from '../src/app';
+import type { RemoteSession } from '../src/remote';
 import { Session } from '../src/session';
 import { UI } from '../src/ui/ui';
 import { openGame, openPage, page } from './helpers/hunt-page';
@@ -48,4 +49,41 @@ it('Continue tapped twice while the server answers begins one game', async () =>
   page.press('Continue');
   await vi.advanceTimersByTimeAsync(300);
   expect(begun).toHaveBeenCalledTimes(1);
+});
+
+/** A game under way whose line has just dropped. */
+async function dropped(): Promise<RemoteSession> {
+  await title();
+  page.press('Continue');
+  await vi.advanceTimersByTimeAsync(200);
+  const session = app.session as RemoteSession;
+  expect(session.paused).toBe(false);
+  line = 'down';
+  void session.act({ t: 'sail' });
+  await vi.advanceTimersByTimeAsync(200);
+  expect(session.paused).toBe(true);
+  asked = [];
+  return session;
+}
+
+it('a line that comes back lets the game go on', async () => {
+  const session = await dropped();
+  await vi.advanceTimersByTimeAsync(60_000);
+  expect(asked.length).toBeGreaterThan(2);
+  expect(asked.length).toBeLessThan(10); // the waits grow
+  line = 'up';
+  page.win.dispatchEvent(new Event('online'));
+  await vi.advanceTimersByTimeAsync(200);
+  expect(session.paused).toBe(false);
+  asked = [];
+  await vi.advanceTimersByTimeAsync(60_000);
+  expect(asked).toEqual([]);
+});
+
+it('a line that comes back to a signed-out player is not asked again and again', async () => {
+  const session = await dropped();
+  line = 'signed out';
+  await vi.advanceTimersByTimeAsync(120_000);
+  expect(asked).toEqual(['/state']);
+  expect(session.paused).toBe(true);
 });

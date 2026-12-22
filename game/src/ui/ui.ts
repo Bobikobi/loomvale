@@ -25,6 +25,8 @@ import {
 } from '@game/kernel';
 import { app } from '../app';
 import type { Button } from '../input';
+import { watchLine } from '../line-watch';
+import type { RemoteSession } from '../remote';
 import { fireWarning, nextLogClock, woodToFeed } from '../fires';
 import type { GameSession } from '../session-surface';
 import {
@@ -344,6 +346,7 @@ export class UI {
     // a window opened while the start waited for the world (the waking box) holds this game's clock from its first frame
     for (let i = 0; i < this.layers.length; i++) session.pause();
     if (this.turned) session.pause();
+    if ('resumeFromServer' in session) watchLine(session as RemoteSession, window);
     this.levelUpProfession = undefined;
     // a new session is a new walk: the night's warning and its lantern come again (the world's bind clears its lantern)
     this.warnedNight = undefined;
