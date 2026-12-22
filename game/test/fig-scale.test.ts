@@ -21,7 +21,7 @@ const texture = (key: string) => ({ key, getFrameNames: () => ['0'], get: () => 
 
 /** The scale and the sampled points read while she plays `playing`, shown at `fit` of its density. */
 function read(playing: string, fit: number): { k: number; pts: number[][] } {
-  (app as { bundle?: unknown }).bundle = { sprites: { [OWN]: { density: DENSITY }, [WALK]: { density: DENSITY, clip: { fit_permille: 698 } } } };
+  (app as { bundle?: unknown }).bundle = { sprites: { [OWN]: { density: DENSITY }, [WALK]: { density: DENSITY, clip: { fit_permille: Math.round(fit * 1000) } } } };
   vi.stubGlobal('document', { createElement: () => ({ getContext: () => ({ drawImage: () => {}, getImageData: () => ({ data: px }) }) }) });
   const mount = Object.assign(Object.create(PaintedMount.prototype) as object, {
     figK: 0, figPts: [], bundle: { races: { r: { sprite: OWN } } }, session: { state: { player: { race: 'r' } } },
@@ -37,9 +37,10 @@ describe("the figure's drawn height", () => {
   test('is the standing figure at the scale she stands at: 70 rows of a sheet at density 5.36 are 52 art px', () => {
     expect(read(OWN, 1).k).toBeCloseTo((70 / DENSITY) * 4 / 52, 5);
   });
-  test('is the same when it is first read in the middle of a walk, whose sheet is shown smaller', () => {
+  // the shares the three races' walking sheets are shown at (generated/cast-scale.json)
+  test.each([['human', 0.698], ['elf', 0.79], ['skeleton', 0.562]])('is the same when it is first read in the middle of a walk, whose sheet is shown smaller: %s', (_race, fit) => {
     const still = read(OWN, 1);
-    const walking = read(WALK, 0.698);
+    const walking = read(WALK, fit);
     expect(walking.k).toBe(still.k);
     expect(still.pts.length).toBeGreaterThan(0);
     expect(walking.pts).toEqual(still.pts);
