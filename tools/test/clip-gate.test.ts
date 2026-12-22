@@ -551,8 +551,9 @@ describe('a flying escape on the clip gate (the manager, 15.12; track #1360)', (
 });
 
 describe('an in-place front or back walk (the manager, 13.12; amends the slip ruling of 2026-12-08)', () => {
-  test.each(['A', 'B', 'C'] as const)('r7 %s with no view still fails the two foot lines: the strict bar is the default', (k) => {
-    expect(failed(R7[k])).toEqual(['foot-slip', 'foot-drift']);
+  test.each(['A', 'B', 'C'] as const)('r7 %s with no view still fails the foot line of the meta: the strict bar is the default', (k) => {
+    expect(failed(R7[k])).toEqual(['foot-slip']);
+    expect(checkMeta(R7[k]).some((c) => c.id === 'foot-drift')).toBe(false); // read from the frames since 2026-12-22 (clip-gate-steps.test.ts)
   });
 
   test.each(['front', 'back'] as const)('r7 A, B and C as a %s view pass, the two foot lines show as INFO with their numbers', (view) => {
@@ -582,7 +583,7 @@ describe('an in-place front or back walk (the manager, 13.12; amends the slip ru
   });
 
   test('a side view keeps the 10% bar, and so does a meta that names no view', () => {
-    expect(failed({ ...R7.A, view: 'side' })).toEqual(['foot-slip', 'foot-drift']);
+    expect(failed({ ...R7.A, view: 'side' })).toEqual(['foot-slip']);
     expect(checkMeta({ ...R7.A, view: 'side' }).some((c) => c.id === 'cadence')).toBe(false);
     expect(checkMeta(wolf()).some((c) => c.id === 'cadence')).toBe(false);
   });

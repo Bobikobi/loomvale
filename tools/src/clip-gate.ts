@@ -1,11 +1,14 @@
 /**
- * `pnpm clip:gate <clip.mp4> [--meta <render-meta.json>] [--body <creature|figure-gait|none>] [--compare <what>] [--no-reference "<why>"]`
+ * `pnpm clip:gate <clip.mp4> [--meta <render-meta.json>] [--body <creature|figure-gait|none>] [--compare <what>] [--no-reference "<why>"] [--sheet <cells.png>] [--steps <log.json>]`
  *
  * Refuses a motion clip that breaks what can be measured, before a person is asked to judge it: the camera, where the subject stands in the frame, the art
  * pixel scale and the pace against the game's own code, the planted foot against the ground speed and for sliding any way, the facing against
  * the heading, a comparison with today's game and measured references, and the clip's size and length. Writes `<clip>.gate.json` (the full file
  * name with its extension, then `.gate.json`) and `<clip>.sheet.png`, twelve frames at one to one.
  * Exit 0 pass, 1 fail, 2 usage.
+ * `--sheet <cells.png> --steps <log.json>` (a figure's clip): the drawn cells of the gait and the log of a 60 frames a second take of the built game. The planted feet are read from them
+ * (`step-slip`: the slip in a stance as a share of the step, the median foot and the worst; seen from the side only) and the cells are searched for a video's drop shadow (`sheet-shadow`).
+ * `--cell-width <px>` when a cell is not square. See `clip-gate-steps.ts`; a figure's clip without them fails those lines.
  * `--feel <feel-log.json>` adds the game-feel lines of a real-time recording (frame time, set-off and stop, ...) to the record: see `clip-gate-feel.ts`.
  *
  * A walk drawn in place and seen from the front or the back (meta `view`, or `--view front|back`) slides by construction, so
@@ -33,7 +36,8 @@
  *   stride_art_px                ground covered by the planted foot in one cycle: a number, or one per foot
  *   planted_drift_art_px_per_s   how fast a planted foot moves over the ground, every direction, sideways included:
  *                                0 for a foot that stays put; the worst foot's number, or one per foot. Measured on
- *                                the ground plane, as the ground speed is (a squashed screen distance hides depth)
+ *                                the ground plane, as the ground speed is (a squashed screen distance hides depth).
+ *                                Not read for a figure seen from the side: there `step-slip` reads the frames
  *   ground_speed_art_px_per_s    how fast the body crosses the ground in the clip
  *   facings, heading_samples[]   the sheet's facings; { heading_deg, facing_deg } through the clip
  *   compare                      for a figure or creature, { today, refs: [{ label, ...measures }], ours: { ...measures },
@@ -66,6 +70,7 @@ import { SQUASH } from '../../game/src/ring';
 import { FULL_PX, TILE_PX } from './fauna-count.js';
 import { REPO_ROOT } from './load.js';
 import { checkFeel } from './clip-gate-feel.js';
+import { checkSteps, type StepInputs } from './clip-gate-steps.js';
 import { CLIP_LIMITS } from './standards/clip-score.js';
 
 /** The camera's pitch the game draws the ground at: a circle on it shows as an ellipse of this height over width. */
@@ -304,6 +309,10 @@ export function checkTickHold(meta: ClipMeta | undefined): Check[] {
   return [{ id: 'tick-hold', pass: false, value: frozen.map((h) => `hold=${h}`).join(', '), bar: 'no hold that freezes the session tick: what eases or burns on the tick never moves in the clip', source: at('game/src/painted.ts', 'afterAdvance(tick: number)') }];
 }
 
+/** A figure whose planted feet are read from the frames (`step-slip`), not from the meta's drift: seen from the side, on the ground. */
+const readsSteps = (meta: ClipMeta | undefined, body: string | undefined, view: string | undefined): boolean =>
+  body?.startsWith('figure-') === true && view !== 'front' && view !== 'back' && meta?.flight === undefined;
+
 /** The checks that read the meta alone. */
 export function checkMeta(meta: ClipMeta | undefined, body = meta?.body, viewFlag?: string): Check[] {
   if (!meta) return [{ id: 'meta', pass: false, value: 'no --meta', bar: 'a render meta: the camera, the scale and the motion cannot be checked without it', source: ORDER }];
@@ -396,7 +405,8 @@ export function checkMeta(meta: ClipMeta | undefined, body = meta?.body, viewFla
   else if (noFoot !== undefined) unread('foot-drift', 'not applicable', noFoot);
   else if (unmeasured !== undefined && !('planted_drift_art_px_per_s' in meta)) unread('foot-drift', 'not measured', unmeasured);
   else if (quadruped && holdsFor(drifts)) quadrupedFoot('foot-drift', drifts, `at most ${SLIP_MAX} of the ground speed, any direction`, 'the ruling of 2026-12-08 (DECISIONS), quadruped chains: the ruling of 2026-12-15');
-  else addFoot('foot-drift', drifts.length > 0 && drifts.every(([, d]) => d !== undefined && d <= SLIP_MAX + 1e-9),
+  // a figure seen from the side is read from its frames: this speed is 1.0 for any stance cut inside a held picture, planted or not (DECISIONS 2026-12-22)
+  else if (!readsSteps(meta, body, view)) addFoot('foot-drift', drifts.length > 0 && drifts.every(([, d]) => d !== undefined && d <= SLIP_MAX + 1e-9),
     drifts.length > 0 && drifts.every(([, d]) => d !== undefined) ? Object.fromEntries(drifts.map(([f, d]) => [f, Number(d!.toFixed(3))])) : undefined,
     `at most ${SLIP_MAX} of the ground speed, any direction, every foot`, 'the ruling of 2026-12-08 (DECISIONS), and its drift any way the same day');
 
@@ -839,7 +849,7 @@ const boxOf = (text: string | undefined, name: string): Box => {
 };
 
 const USAGE = [
-  'usage: pnpm clip:gate <clip.mp4> [--meta <render-meta.json>] [--body <creature|figure-gait|none>] [--view <front|back|side>] [--compare <what it is compared with>] [--no-reference "<why>"] [--feel <feel-log.json>]',
+  'usage: pnpm clip:gate <clip.mp4> [--meta <render-meta.json>] [--body <creature|figure-gait|none>] [--view <front|back|side>] [--compare <what it is compared with>] [--no-reference "<why>"] [--sheet <cells.png> [--cell-width <px>]] [--steps <log.json>] [--feel <feel-log.json>]',
   '       pnpm clip:gate <cut.mp4> --derived-from <parent.mp4> --crop x,y,w,h [--scale k] [--at x,y] [--derived-from <other.mp4> --crop ...] [--start s] [--ignore x,y,w,h]...',
 ].join('\n');
 
@@ -849,7 +859,7 @@ function parseArgs(argv: string[]): { clip: string; flags: Record<string, string
   const rest: string[] = [];
   const parts: { parent: string; crop?: Box; scale: number; at: { x: number; y: number } }[] = [];
   const ignore: Box[] = [];
-  const valued = ['--meta', '--body', '--compare', '--no-reference', '--view', '--derived-from', '--crop', '--scale', '--at', '--start', '--ignore', '--feel'];
+  const valued = ['--meta', '--body', '--compare', '--no-reference', '--view', '--derived-from', '--crop', '--scale', '--at', '--start', '--ignore', '--feel', '--sheet', '--steps', '--cell-width'];
   const from = process.env.INIT_CWD ?? process.cwd();
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i]!;
@@ -884,6 +894,7 @@ function parseArgs(argv: string[]): { clip: string; flags: Record<string, string
   }
   if (flags.feel !== undefined) throw new Error('--feel belongs to a clip of its own: a cut takes its verdict from its parents');
   if (flags['no-reference'] !== undefined) throw new Error('--no-reference belongs to a clip of its own: a cut takes its verdict from its parents');
+  if (['sheet', 'steps', 'cell-width'].some((f) => flags[f] !== undefined)) throw new Error('--sheet, --steps and --cell-width belong to a clip of its own: a cut takes its verdict from its parents');
   if (['meta', 'body', 'compare', 'view'].some((f) => flags[f] !== undefined)) throw new Error('a cut takes its verdict from its parents: --meta, --body, --compare and --view belong to a clip of its own');
   const start = flags.start === undefined ? 0 : Number(flags.start);
   if (!Number.isFinite(start) || start < 0) throw new Error(`--start wants seconds (got "${flags.start}")`);
@@ -905,12 +916,16 @@ export function main(argv: string[]): number {
   let derived: Derived | undefined;
   let view: ReturnType<typeof resolveView> = {};
   let feelText: string | undefined;
+  const steps: StepInputs = {};
   try {
     // a record of an earlier run must not stand for a file this run could not read
     rmSync(gatePath(clip), { force: true });
     rmSync(sheetPath(clip), { force: true });
     if (flags.meta !== undefined) meta = JSON.parse(readFileSync(resolve(from, flags.meta), 'utf8')) as ClipMeta;
     if (flags.feel !== undefined) feelText = readFileSync(resolve(from, flags.feel), 'utf8');
+    if (flags.sheet !== undefined) steps.sheet = PNG.sync.read(readFileSync(resolve(from, flags.sheet)));
+    if (flags.steps !== undefined) steps.log = readFileSync(resolve(from, flags.steps), 'utf8');
+    if (flags['cell-width'] !== undefined) steps.cellWidth = Number(flags['cell-width']);
     info = probe(clip);
     if (spec) derived = checkDerived(clip, spec);
     else {
@@ -923,8 +938,9 @@ export function main(argv: string[]): number {
   }
   const feel = feelText === undefined ? undefined : checkFeel(feelText);
   const body = flags.body ?? meta?.body;
+  const stepped = readsSteps(meta, body, view.view);
   const checks = derived ? derived.checks : [
-    ...checkMeta(meta, body, flags.view), ...checkTickHold(meta), checkFraming(meta, info, body),
+    ...checkMeta(meta, body, flags.view), ...(stepped || steps.sheet || body?.startsWith('figure-') ? checkSteps(steps, { slip: stepped, meta }) : []), ...checkTickHold(meta), checkFraming(meta, info, body),
     checkCompare(meta, flags.compare, body, flags['no-reference']), ...checkClip(info), ...(feel?.checks ?? []),
   ];
   const pass = checks.every((c) => c.pass);
@@ -934,6 +950,7 @@ export function main(argv: string[]): number {
     ...(view.view === undefined ? {} : { view: view.view, view_from: view.from }),
     ...(derived && spec ? { derived: { start_s: spec.start, parts: spec.parts, ignore: spec.ignore, parents: derived.parents } } : {}),
     checks,
+    ...(flags.steps === undefined && flags.sheet === undefined ? {} : { steps: { sheet: flags.sheet, log: flags.steps } }),
     ...(feel ? { feel: feel.feel } : {}),
   };
   writeFileSync(gatePath(clip), `${JSON.stringify(record, null, 2)}\n`);

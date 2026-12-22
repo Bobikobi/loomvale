@@ -1,0 +1,146 @@
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
+
+import { PNG } from 'pngjs';
+import { describe, expect, test } from 'vitest';
+
+import type { Check } from '../src/clip-gate';
+import { STEP_SLIP_MAX, checkSteps, readCells, readSteps } from '../src/clip-gate-steps';
+
+const FIXTURES = join(import.meta.dirname, 'fixtures/clip-steps');
+type Row = Parameters<typeof readSteps>[0][number];
+type Tone = 'lit' | 'dark';
+
+/** A sheet of `count` cells, 128 px each, filled by boxes `[x, y, w, h, tone]`. */
+function sheetOf(count: number, boxes: (cell: number) => [number, number, number, number, Tone][], size = 128): PNG {
+  const png = new PNG({ width: count * size, height: size });
+  for (let n = 0; n < count; n++) for (const [x, y, w, h, tone] of boxes(n)) for (let j = y; j < y + h; j++) for (let i = x; i < x + w; i++) {
+    const at = (j * png.width + n * size + i) * 4;
+    png.data.fill(tone === 'lit' ? 200 : 20, at, at + 3);
+    png.data[at + 3] = 255;
+  }
+  return png;
+}
+
+/** A run of 16 pictures, 64 art px a cycle: each foot stands for 6 pictures and goes back under the body by 4 px a picture, which is what the body covers in one. */
+const PICTURE_PX = 4;
+const run = sheetOf(16, (n) => {
+  const at = n % 8;
+  const leg: [number, number, number, number, Tone] = [56, 60, 8, 40, 'lit'];
+  return at < 6 ? [leg, [70 - at * PICTURE_PX, 100, 14, 22, 'lit']] : [leg, [58, 96, 14, 14, 'lit']];
+});
+
+/** The log of that run: the body covers `1 + slide` of what its feet do, each picture up for `held` frames of `fps`. */
+function take({ slide = 0, held = 2, fps = 60, frames = 260, left = false } = {}): Row[] {
+  const px = (PICTURE_PX / held) * (1 + slide);
+  const way = left ? -1 : 1;
+  return Array.from({ length: frames }, (_, i) => ({ take: left ? 1 : 0, tex: 'core/base-kit:chars/human_jog_left', frame: String(Math.floor(i / held) % 16), flip: false,
+    x: (1000 + way * i * px) / 4, dw: 32, ox: 0.5, bpx: 1000 + way * i * px, bpy: 0, speed: px * fps, moving: true }));
+}
+const slipLine = (rows: readonly object[], sheet = run): Check => checkSteps({ sheet, log: JSON.stringify({ rows }) }).find((c) => c.id === 'step-slip')!;
+const worst = (c: Check): number => (c.value as { slip?: number; worst: number }).worst;
+
+describe('step-slip: a planted foot against the step', () => {
+  test('a foot that keeps its place passes, though each picture is held two frames', () => {
+    const line = slipLine(take());
+    expect(line.value).toMatchObject({ median: expect.closeTo(1 / 16, 2), worst: expect.closeTo(1 / 16, 2), of_it_slid: { median: 0, worst: 0 }, fps: 60 });
+    expect(line.pass).toBe(true);
+  });
+
+  test.each([0.1, 0.2, 0.5, -0.1, -0.2, -0.5])('the same foot made to slide by %d of the ground speed fails', (slide) => {
+    const line = slipLine(take({ slide }));
+    expect(line.pass).toBe(false);
+    expect((line.value as { of_it_slid: { median: number } }).of_it_slid.median).toBeGreaterThan(0.03);
+  });
+
+  test('the slip grows with the slide, which the drift speed it replaces did not', () => {
+    const read = [0, 0.1, 0.2, 0.3].map((slide) => worst(slipLine(take({ slide }))));
+    expect([...read].sort((a, b) => a - b)).toEqual(read);
+    expect(new Set(read).size).toBe(4);
+  });
+
+  test('a picture held three frames fails: the body rides over the foot for an eighth of a step', () => {
+    expect(slipLine(take({ held: 3 }))).toMatchObject({ pass: false, value: { of_it_held: { median: expect.closeTo(1 / 12, 2) }, of_it_slid: { worst: expect.closeTo(0, 2) } } });
+  });
+
+  test('a rolling foot keeps its place: the heel leaves while the toe stays', () => {
+    const rolling = sheetOf(16, (n) => {
+      const at = n % 8;
+      if (at >= 6) return [[58, 96, 14, 14, 'lit']];
+      const lift = Math.max(0, at - 2) * 3;
+      return [[70 - at * PICTURE_PX, 100, 14, 20, 'lit'], [70 - at * PICTURE_PX + lift, 120, 14 - lift, 2, 'lit']];
+    });
+    expect(slipLine(take(), rolling)).toMatchObject({ pass: true, value: { of_it_slid: { worst: 0 } } });
+  });
+
+  test('both ways, and the sheet mirrored', () => {
+    const mirrored = take().map((r) => ({ ...r, flip: true, x: 500 - r.x, bpx: 2000 - r.bpx }));
+    const back = take({ slide: 0 });
+    expect(slipLine([...mirrored, ...back.map((r) => ({ ...r, take: 2 }))])).toMatchObject({ pass: true, value: { worst: expect.closeTo(1 / 16, 2) } });
+  });
+
+  test('a take of 30 frames a second is refused: it shows every picture once and hides the hold', () => {
+    const line = slipLine(take({ held: 1, fps: 30 }));
+    expect(line).toMatchObject({ pass: false, value: { worst: 0, fps: 30, unread: expect.stringContaining('hides') } });
+  });
+
+  test('too few planted feet give no verdict', () => {
+    expect(slipLine(take({ frames: 90 }))).toMatchObject({ pass: false, value: { unread: expect.stringContaining('too few') } });
+  });
+
+  test('a missing or foreign input fails and says which', () => {
+    const line = (inputs: Parameters<typeof checkSteps>[0], meta = {}): Check => checkSteps(inputs, { meta }).find((c) => c.id === 'step-slip')!;
+    const log = JSON.stringify({ rows: take() });
+    expect(line({})).toMatchObject({ pass: false, value: expect.stringContaining('no --sheet') });
+    expect(line({ sheet: run })).toMatchObject({ pass: false, value: expect.stringContaining('no --steps') });
+    expect(line({ sheet: run, log: '{' }).pass).toBe(false);
+    expect(line({ sheet: run, log: '{"rows":[]}' })).toMatchObject({ pass: false, value: expect.stringContaining('no frame') });
+    expect(line({ sheet: sheetOf(8, () => [[60, 100, 10, 22, 'lit']]), log })).toMatchObject({ pass: false, value: expect.stringContaining('not the sheet of this take') });
+    expect(line({ sheet: run, cellWidth: 100, log })).toMatchObject({ pass: false, value: expect.stringContaining('--cell-width') });
+    expect(line({ sheet: run, log }, { poses: 16, ground_speed_art_px_per_s: 120 }).pass).toBe(true);
+    expect(line({ sheet: run, log }, { poses: 12 })).toMatchObject({ pass: false, value: { unread: expect.stringContaining('12 poses') } });
+    expect(line({ sheet: run, log }, { ground_speed_art_px_per_s: 176 })).toMatchObject({ pass: false, value: { unread: expect.stringContaining('176') } });
+  });
+
+  test('front and back views read the cells only', () => {
+    expect(checkSteps({ sheet: run }, { slip: false }).map((c) => c.id)).toEqual(['sheet-shadow']);
+  });
+});
+
+describe('sheet-shadow: a video\'s drop shadow left in the cells', () => {
+  const line = (sheet: PNG, cellWidth?: number): Check => checkSteps({ sheet, cellWidth }).find((c) => c.id === 'sheet-shadow')!;
+
+  test('a flat dark band under a foot fails and names its pictures', () => {
+    const sheet = sheetOf(4, (n) => [[60, 90, 12, 32, 'lit'], ...(n === 2 ? [[48, 122, 30, 2, 'dark'] as [number, number, number, number, Tone]] : [])]);
+    expect(line(sheet)).toMatchObject({ pass: false, value: { pictures_with_a_shadow: [2] } });
+  });
+
+  test('a dark shoe with a leg on it is no shadow, whatever its colour', () => {
+    expect(line(sheetOf(4, () => [[60, 80, 12, 38, 'lit'], [56, 118, 20, 4, 'dark']]))).toMatchObject({ pass: true, value: { widest: 0 } });
+    expect(line(sheetOf(4, () => [[60, 80, 12, 42, 'dark']]))).toMatchObject({ pass: true });
+  });
+
+  test('the bar scales with the cell, and a cell that is not square is named', () => {
+    const big = sheetOf(2, () => [[120, 180, 24, 60, 'lit'], [80, 240, 6, 3, 'dark']], 256);
+    expect(line(big)).toMatchObject({ pass: true, value: { widest: 3 } });
+    expect(line(run, 0).pass).toBe(false);
+    expect(line(run, Number.NaN).pass).toBe(false);
+  });
+});
+
+/** The bad case this gate was made on: a jog of 16 pictures whose spacing sat a hair over two frames, so that one stance in sixteen rode a picture for three, and whose cells kept the video's shadow (silhouettes only). */
+describe('the refused jog of 2026-12-22', () => {
+  const sheet = PNG.sync.read(readFileSync(join(FIXTURES, 'shadow-cells.png')));
+  const { columns, rows } = JSON.parse(readFileSync(join(FIXTURES, 'three-frame-hold.json'), 'utf8')) as { columns: string[]; rows: unknown[][] };
+  const log = rows.map((r) => Object.fromEntries(columns.map((c, i) => [c, r[i]]))) as unknown as Row[];
+
+  test('fails on its worst foot, by the hold and not by a slide', () => {
+    const line = slipLine(log, sheet);
+    expect(line).toMatchObject({ pass: false, value: { median: 0.088, worst: 0.136, of_it_held: { median: 0.063, worst: 0.119 }, of_it_slid: { median: 0.025, worst: 0.038 }, stances: 37 } });
+    expect((line.value as { median: number }).median).toBeLessThan(STEP_SLIP_MAX);
+  });
+
+  test('its shadow is found in the nine pictures that show it', () => {
+    expect(readCells(sheet).flatMap((c, i) => (c.shadow > 3 ? [i] : []))).toEqual([0, 1, 2, 3, 8, 9, 10, 11, 15]);
+  });
+});
