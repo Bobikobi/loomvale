@@ -611,7 +611,7 @@ const inside = (o: ShineObject, x: number, y: number): boolean => x >= o.x0 && x
 
 /**
  * The land's reflective pieces, by the picture's own objects: a window is a rectangle of the house that holds it (glass); a lantern head is a rectangle of the post that holds it (glass, not lit light: the
- * lit pane itself is left out of the metal) and the post and its bracket are metal; a rock or a snag standing in the water (the `river` flag) and the well are wet stone. Nothing else: a plate's
+ * lit pane itself is left out of the metal) and the post and its bracket are metal; a rock standing in the water (the `river` flag) and the well's stone are wet stone. A log in the water (a snag) is wood and takes none. Nothing else: a plate's
  * wooden shutter, a latch built into a wall or a dry rock is none.
  */
 export function piecesOf(objects: readonly ShineObject[], data: ShineData | undefined): ShinePiece[] {
@@ -622,7 +622,7 @@ export function piecesOf(objects: readonly ShineObject[], data: ShineData | unde
     return { x: x0, y: y0, w: Math.min(o.w, x - o.x0 + w) - x0, h: Math.min(o.h, y - o.y0 + h) - y0 };
   };
   for (const o of objects) {
-    if (o.kind === 'well' || ((o.kind === 'rock' || o.kind === 'snag') && o.river)) out.push({ obj: o.i, key: o.i, cls: 'wet', rect: { x: 0, y: 0, w: o.w, h: o.h }, ...(o.kind === 'well' && { stone: true }) });
+    if (o.kind === 'well' || (o.kind === 'rock' && o.river)) out.push({ obj: o.i, key: o.i, cls: 'wet', rect: { x: 0, y: 0, w: o.w, h: o.h }, ...(o.kind === 'well' && { stone: true }) });
   }
   for (const [key, [x, y, w, h]] of (data?.windows ?? []).entries()) {
     const o = smallest(objects.filter((q) => q.kind === 'house' && inside(q, x + w / 2, y + h / 2)));

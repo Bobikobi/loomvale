@@ -1,3 +1,6 @@
+import { readFileSync } from 'node:fs';
+import { dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { describe, expect, test } from 'vitest';
 import emittersFile from '../painted/valley-v1.emitters.json';
 import openingsFile from '../painted/valley-v1.openings.json';
@@ -167,8 +170,8 @@ describe('what shines on the valley: the four classes only', () => {
     const p = piecesOf(objects, d);
     expect(p.filter((q) => q.cls === 'glass').map((q) => q.obj).sort()).toEqual([0, 1]);
     expect(p.filter((q) => q.cls === 'metal').map((q) => q.obj)).toEqual([1]);
-    expect(p.filter((q) => q.cls === 'wet').map((q) => q.obj).sort()).toEqual([2, 3, 7]);
-    for (const q of p) expect([4, 5, 6]).not.toContain(q.obj);
+    expect(p.filter((q) => q.cls === 'wet').map((q) => q.obj).sort()).toEqual([2, 3]);
+    for (const q of p) expect([4, 5, 6, 7]).not.toContain(q.obj);
     // the window's rectangle is in its house's own frame, inside it
     const win = p.find((q) => q.obj === 0)!;
     expect(win.rect).toEqual({ x: 6, y: 10, w: 12, h: 11 });
@@ -202,6 +205,15 @@ describe('a well is wet at its stone, not at its wood (public #1660)', () => {
   test('a grey board of the roof with wood between it and the ring is no stone', () => {
     const rows = [STONE[0]!, STONE[0]!, WOOD[1]!, STONE[1]!, STONE[1]!, STONE[2]!];
     expect(Array.from(stoneOf(texels(rows), 1, 6)).filter((_, i) => i % 4 === 3)).toEqual([0, 0, 0, 255, 255, 255]);
+  });
+  test('no piece of the valley of wood or leaves is wet stone: river rocks and the wells only', () => {
+    const scene = JSON.parse(readFileSync(join(dirname(fileURLToPath(import.meta.url)), '..', 'public', 'painted', 'valley-v1', 'scene.json'), 'utf8')) as { objects: ShineObject[] };
+    const wet = piecesOf(scene.objects, undefined);
+    expect(wet.length).toBeGreaterThan(10);
+    for (const q of wet) {
+      const ob = scene.objects[q.obj]!;
+      expect(ob.kind === 'well' ? q.stone : ob.kind === 'rock' && ob.river && !q.stone, `piece ${ob.i}, ${ob.kind}`).toBe(true);
+    }
   });
   test('only a well is read that way: a river rock is wet all over', () => {
     const p = piecesOf([{ i: 0, kind: 'well', x0: 0, y0: 0, w: 9, h: 9, river: false }, { i: 1, kind: 'rock', x0: 20, y0: 0, w: 9, h: 9, river: true }], undefined);
