@@ -13,6 +13,54 @@
       ],
       "fit_permille": 1000
     },
-    "note": "4.3 steps a second at 520 ms a tile, a step of .58 of her height, sole drift .057 of a step on the sheet"
+    "note": "4.15 steps a second at 520 ms a tile, a step of .59 of her height; simulated slip of the planted foot .057 of a step at 30 fps (median of 8 starting phases)"
+  },
+  "human_sneak-left": {
+    "frames": 22,
+    "density": 4,
+    "clip": {
+      "view": "left",
+      "verb": "sneak",
+      "frame_ms": 33,
+      "travel_mpx": 3902,
+      "anchor": [
+        64,
+        121
+      ],
+      "fit_permille": 1000
+    },
+    "note": "2.7 steps a second at 728 ms a tile, a step of .66 of her height; simulated slip .050 of a step at 30 fps. 22 poses because a held pose slides 2/N of a step"
+  },
+  "human_sneak-front": {
+    "frames": 8,
+    "density": 4,
+    "clip": {
+      "view": "front",
+      "verb": "sneak",
+      "frame_ms": 90,
+      "travel_mpx": 10730,
+      "anchor": [
+        64,
+        121
+      ],
+      "fit_permille": 1000
+    },
+    "note": "the side sneak's cycle over 8 poses, so the cadence is the same in every view"
+  },
+  "human_sneak-back": {
+    "frames": 8,
+    "density": 4,
+    "clip": {
+      "view": "back",
+      "verb": "sneak",
+      "frame_ms": 90,
+      "travel_mpx": 10730,
+      "anchor": [
+        64,
+        121
+      ],
+      "fit_permille": 1000
+    },
+    "note": "the side sneak's cycle over 8 poses, so the cadence is the same in every view"
   }
 }
