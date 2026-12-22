@@ -90,12 +90,12 @@ describe('the credits of the characters', () => {
 });
 
 describe('the planted foot of a walk that is drawn', () => {
-  test('her line in feet.json is what her side sheet shows today: two plants of four poses each, on her own distance', () => {
+  test('her line in feet.json is what her side sheet shows today: two plants of five poses each, on her own distance', () => {
     const kit = JSON.parse(readFileSync(KIT_FILE, 'utf8')) as { kit: { sprites: Record<string, { stride?: { travel_mpx: number } }> } };
     const feet = JSON.parse(readFileSync(FEET_FILE, 'utf8')) as FeetFile;
     const read = drawnFeet(join(SHEET_DIR, 'human_left.png'), settings.frame.size[0], kit.kit.sprites['chars/human_left']!.stride!.travel_mpx / 1000);
     expect(feet.sheets.human).toEqual({ left: read });
-    expect(read.plants.map((p) => p.poses)).toEqual([[0, 1, 2, 3], [8, 9, 10, 11]]);
+    expect(read.plants.map((p) => p.poses)).toEqual([[0, 1, 2, 3, 4], [8, 9, 10, 11, 12]]);
   });
 });
 

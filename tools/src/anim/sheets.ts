@@ -180,7 +180,7 @@ export function headTravel(path: string, w: number): number {
   return Math.max(...tops) - Math.min(...tops);
 }
 
-export const HELD_ABOUT = 'Excused by name from the 1 px bar: the front and back jog of the three races. The planted sole stays on one row of the picture while the ground passes, so the foot slides; `slide` is how far under the longest plant, art px, read off the picture. It is a ceiling: a redraw that slides further fails tools/test/anim-sheets.test.ts. Retry when: the front and back jog are redrawn for the three races.';
+export const HELD_ABOUT = 'Excused by name from the 1 px bar: the front and back jog of the three races. The planted sole stays on one row of the picture while the ground passes, so the foot slides; `slide` is how far under the longest plant, art px, read off the picture. It is a ceiling: a redraw that slides further fails tools/test/anim-sheets.test.ts. Retry when: the front and back jog are redrawn for the three races. Her 21.7 (21.3 before): the same drawings at the side view\'s distance, so her legs do not jump at a turn.';
 
 /** The rows of a drawn figure's lowest part that are its sole. */
 const SOLE_ROWS = 3;
