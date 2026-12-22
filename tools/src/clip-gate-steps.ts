@@ -29,8 +29,10 @@ const SHADOW = {
   /** the band starts within this many rows of the cell's lowest drawn row */ rows: 5,
   /** and is at most this thick */ thick: 3,
   /** and this dark (luma, 0 to 255) */ luma: 60,
-  /** the widest such band allowed: shipped walks and runs read 2 at most, every shipped sheet 5 at most (a heap of dug earth) */ wide: 3,
+  /** the widest such band allowed: the shipped walks and runs read 2 at most; only a clip with a heap of dug earth reads 4 or 5 */ wide: 3,
 } as const;
+/** The widest band allowed in a cell of this width, its own pixels: never under one. */
+const widest = (cell: number): number => Math.max(1, (SHADOW.wide * cell) / 128);
 const ALPHA = 40;
 
 /** One stretch of drawn pixels on the ground, cell pixels, both ends included. */
@@ -72,7 +74,7 @@ export function readCells(png: PNG, size = png.height): Cell[] {
       let end = x;
       while (stacks[end + 1]) end++;
       shadow = Math.max(shadow, end - x + 1);
-      if (end - x + 1 > SHADOW.wide * k) for (let c = x; c <= end; c++) for (let t = 0; t < stacks[c]!.t; t++) band.add((stacks[c]!.y - t) * size + c);
+      if (end - x + 1 > widest(size)) for (let c = x; c <= end; c++) for (let t = 0; t < stacks[c]!.t; t++) band.add((stacks[c]!.y - t) * size + c);
       x = end;
     }
     const bottom = lowest(band);
@@ -251,8 +253,8 @@ export function checkSteps({ sheet, cellWidth, log }: StepInputs, { slip = true,
   }
   if (!cells) add('sheet-shadow', false, unread, shadowBar);
   else {
-    const wide = cells.map((c) => Number(((c.shadow * 128) / c.width).toFixed(1)));
-    add('sheet-shadow', wide.every((v) => v <= SHADOW.wide), { widest: Math.max(...wide), pictures_with_a_shadow: wide.flatMap((v, i) => (v > SHADOW.wide ? [i] : [])) }, shadowBar);
+    const found = cells.flatMap((c, i) => (c.shadow > widest(c.width) ? [i] : []));
+    add('sheet-shadow', found.length === 0, { widest: Number(Math.max(...cells.map((c) => (c.shadow * 128) / c.width)).toFixed(1)), pictures_with_a_shadow: found }, shadowBar);
   }
   return checks;
 }
