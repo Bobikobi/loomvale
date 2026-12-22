@@ -104,11 +104,11 @@ export class PaintedMist {
       [NOISE_KEY, HIGH_KEY],
     ) as Phaser.GameObjects.Shader;
     this.quad.setOrigin(0).setDepth(paintedFogDepth()).setBlendMode(Phaser.BlendModes.NORMAL);
-    this.held();
+    this.readLevers();
   }
 
   /** The measuring lever `nofog`, read again when the levers change. */
-  held(): void {
+  readLevers(): void {
     this.quad?.setVisible(!this.land.hold.has('nofog'));
   }
 
