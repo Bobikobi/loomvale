@@ -91,6 +91,7 @@ import { inflateBlob } from './baked';
 import { BROWSER_EARLY, EarlyImages } from './early-fetch';
 import { PaintedStream, STREAM, layerKey, type StreamLayerMeta, type StreamUnitMeta, type WindSheets } from './painted-stream';
 import { CLUMP_BLEED, clumpCountOf, clumpLeanNow, clumpMasks, cutClumps, isLeafy, type ClumpBush } from './painted-clumps';
+import { type PartClump, clumpSpans, easePush, enterable, partTarget } from './painted-bush-part';
 import { BushMesh, type MeshLike, MESH_SHEET_MAX, blankRelief, layoutMesh, meshGeometry, paintMesh } from './painted-clump-mesh';
 import { GROUND_COVER, castPad, flatNormals, inReach, leanBoxOf, leanCopy, leanOf, fogUp, pieceLean, risesOutOfFog, windLayout, type LeanBox } from './painted-wind';
 
@@ -346,6 +347,9 @@ const CONTACT = { rx: 6, ry: 1, alpha: 0.75, tint: 0x1b1a2e, dy: 1.5, adapt: 1, 
 const CONTACT_RING = FIGURE_ART_H;
 /** An object drawn in front of the figure counts as covering it when this many of her silhouette's sample points (SEE_SAMPLE) lie on its opaque pixels (see-through) */
 const SEE_THROUGH = { cover: 2 } as const;
+/** A bush parts for her while her feet are within this many world px of its foot row, and she is about this many world px wide (half of it, each side). */
+const PART_BAND = 5;
+const PART_FIG_HALF = 2;
 /**
  * See-through follows the figure (figure presence, S1-S4, M1): an object in front of the figure is thinned only inside a capsule that is the
  * figure's own size (`figW` x `figH` art px) grown by `grow` art px (3 first; 1 is the widest that keeps M1 under 20,000: 22.7k, 21.0k, 19.3k at old wood 6-10) on every side, taking `fade` of the object there, then falling off on a
@@ -832,6 +836,8 @@ interface Leaner {
   /** a leafy bush drawn in clumps (painted-clumps.ts): how many, and the mesh that draws them (painted-clump-mesh.ts) while the see-through does not need the sprite */
   clump?: { n: number };
   mesh?: BushMesh;
+  /** a bush she can walk into: its clumps' middles and half widths (world px) and the push each has now (painted-bush-part.ts) */
+  part?: { clumps: PartClump[]; push: number[] };
   /** where it stands in world px: the wind is worked out only for a piece near the view (stepWind) */
   box: LeanBox;
   /** ground cover only: 0 where the foot stands on a wall or in water, how much of the sun is on it (1 to 1 - SHADE_SWAY), and its bend from the walker now (frames, signed) */
@@ -1210,6 +1216,7 @@ export class PaintedMount {
   private windDone = new Set<string>();
   /** the leans of the bush being stepped (kept so the step makes none a frame) */
   private clumpLeans: number[] = [];
+  private partAt: number | undefined;
   /** the bushes drawn as meshes, by their sprite: where the sprite's own setters (tint, alpha, visibility, depth) and the see-through reach the mesh */
   private meshes = new Map<Phaser.GameObjects.Sprite, BushMesh>();
   /** the unit whose wind is being baked (UNIT_LOG) */
@@ -3601,6 +3608,7 @@ export class PaintedMount {
       m.setReach(inReach(l.box, cam.worldView));
       l.mesh = m;
       l.clump = { n: bush.masks.length };
+      if (enterable(bush.w, bush.h, false) && !this.hold.has('nopart')) l.part = { clumps: clumpSpans(bush.masks, bush.w, bush.h, l.spr.x, ART), push: bush.masks.map(() => 0) };
       this.meshes.set(l.spr, m);
       // the sprite is the drawn bush (its shadow reads the rest frame): for the see-through it is drawn at the lean the wind step finds
       l.spr.setFrame(`${l.o.i}:0`);
@@ -5216,6 +5224,8 @@ export class PaintedMount {
       return;
     }
     const t = time / 1000;
+    const dt = this.partAt === undefined ? 0 : Math.min(100, time - this.partAt);
+    this.partAt = time;
     const view = this.world.cameras.main.worldView;
     const work = this.windWork;
     work.frames++;
@@ -5227,6 +5237,7 @@ export class PaintedMount {
       // nothing is worked out for a piece out of view: it is set again the frame it comes within the margin of it
       if (!inReach(l.box, view)) {
         l.mesh?.setReach(false);
+        if (l.part) l.part.push.fill(0);
         continue;
       }
       work.near++;
@@ -5235,9 +5246,11 @@ export class PaintedMount {
         // the see-through mask is a filter of the sprite: while it lasts the sprite is drawn, and leans as one piece below
         if (!l.mesh.see) {
           work.clumps++;
-          this.stepClumps(l, t);
+          this.stepClumps(l, t, dt);
           continue;
         }
+        // the sprite is drawn at the plain lean: a push left over would come back stale when the mesh does
+        if (l.part) l.part.push.fill(0);
       }
       const k = leanNow(l.o, l.lean, t, this.wind);
       if (k === l.shown) continue;
@@ -5246,11 +5259,31 @@ export class PaintedMount {
     }
   }
 
+  /**
+   * A bush she walks into parts (painted-bush-part.ts): while her feet stand in the bush's foot band each clump eases away from her along the across axis, and back when she leaves.
+   * The push (world px) is added to the clump's lean in art px; at rest it is 0, so the picture is the wind's alone. Held off by `nopart`.
+   */
+  private stepPart(l: Leaner, ks: number[], dt: number): void {
+    const part = l.part!;
+    const p = this.world.player;
+    const spr = l.spr;
+    const inBand = p.visible && Math.abs(p.y - spr.y) <= PART_BAND;
+    for (let j = 0; j < part.push.length; j++) {
+      const target = inBand ? partTarget(part.clumps[j]!, p.x, PART_FIG_HALF) : 0;
+      const now = part.push[j]!;
+      if (target === 0 && now === 0) continue;
+      const next = easePush(now, target, dt);
+      part.push[j] = next;
+      ks[j] = ks[j]! + next * ART;
+    }
+  }
+
   /** a bush in clumps: each clump's lean now (the one gust with a lag of its own), set on the mesh's rows */
-  private stepClumps(l: Leaner, t: number): void {
+  private stepClumps(l: Leaner, t: number, dt: number): void {
     const ks = this.clumpLeans;
     ks.length = l.clump!.n;
     for (let j = 0; j < ks.length; j++) ks[j] = clumpLeanNow(l.o.i, j, l.o.fx, l.o.fy, t, this.wind);
+    if (l.part) this.stepPart(l, ks, dt);
     l.mesh!.lean(ks);
   }
 
@@ -6575,16 +6608,20 @@ export async function mountPainted(raw: Bundle, search: string): Promise<Painted
     if (!res.ok) throw new Error(`painted: ${base}/${name} answered ${res.status}`);
     return (await res.json()) as V;
   };
+  // a land with no such file answers 404; any other failure says what it costs, or the lamps would go out with no word
+  const sideFile = <V = unknown>(name: string, lost: string): Promise<V | undefined> =>
+    read<V>(name).catch((e: unknown) => {
+      if (!String(e).endsWith('answered 404')) console.warn(`painted: ${name} did not load, ${lost} (${String(e)})`);
+      return undefined;
+    });
   // the small side files at once: each is a round trip, 170 ms on a phone's 4G
-  const occ = q.has('noocc') ? Promise.resolve(undefined) : read<Occluders>('occluders.json').catch(() => undefined);
-  const footings = q.has('noocc') ? Promise.resolve(undefined) : read<Footings>('footings.json').catch(() => undefined);
-  const rests = read<unknown>('rests.json').catch(() => undefined);
+  const occ = q.has('noocc') ? Promise.resolve(undefined) : sideFile<Occluders>('occluders.json', 'nothing covers who stands behind a wall');
+  const footings = q.has('noocc') ? Promise.resolve(undefined) : sideFile<Footings>('footings.json', 'every figure is drawn whole');
+  const rests = sideFile('rests.json', 'every piece stands');
   const blocks = read<BlocksFile>('blocks.json').catch((e: unknown) => {
       if (!String(e).includes('404')) console.warn('painted blocks.json not read; fences will not stop her', e);
       return undefined;
     });
-  // a land with no such file answers 404; any other failure says what it costs, or the lamps would go out with no word
-  const sideFile = (name: string, lost: string): Promise<unknown> => read<unknown>(name).catch((e: unknown) => void (String(e).endsWith('answered 404') || console.warn(`painted: ${name} did not load, ${lost} (${String(e)})`)));
   const stand = sideFile('stand.json', 'houses cover by their one foot row');
   const walls = sideFile('walls.json', 'the walls are drawn a whole unit at a time');
   // the painted lamps and panes come from these three

@@ -77,6 +77,7 @@
     "cla:check": "tsx tools/src/cla/cli.ts",
     "loop": "tsx tools/src/loop/cli.ts",
     "streams": "tsx tools/src/streams/cli.ts",
+    "ci:free": "tsx tools/src/ci-free.ts",
     "quests": "tsx tools/src/quests/cli.ts",
     "slots": "tsx tools/src/slots.ts",
     "map:difficulty": "tsx tools/src/balance/reckon-cli.ts",
