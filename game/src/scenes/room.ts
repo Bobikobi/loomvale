@@ -259,11 +259,11 @@ export class RoomScene extends Phaser.Scene {
     g.fillStyle(WOOD).fillRect(-RIM + 1, -RIM + 1, w + 2 * RIM - 2, RIM - 1).fillRect(-RIM + 1, h, w + 2 * RIM - 2, RIM - 1);
     g.fillRect(-RIM + 1, 0, RIM - 1, h).fillRect(w, 0, RIM - 1, h);
     g.fillStyle(DARK_WOOD).fillRect(-RIM + 1, -RIM + 1, w + 2 * RIM - 2, 1).fillRect(-RIM + 1, h + RIM - 2, w + 2 * RIM - 2, 1);
-    // the doorway: a gap in the bottom wall with daylight on its sill
+    // the doorway: a gap in the bottom wall with daylight on its sill; a cellar's gap is the foot of its stairs, a wooden step with no daylight
     const dx = DOOR * T - 2;
     g.fillStyle(INK).fillRect(dx, h, T + 4, RIM);
     g.fillStyle(DARK_WOOD).fillRect(dx + 1, h, T + 2, RIM - 1);
-    g.fillStyle(CREAM).fillRect(dx + 1, h + RIM - 2, T + 2, 1);
+    g.fillStyle(this.cellar ? WOOD : CREAM).fillRect(dx + 1, h + RIM - 2, T + 2, 1);
     // the back three rows and the keeper's floor are no place for a customer
     for (let y = 0; y < backRows; y++) for (let x = 0; x < COLS; x++) this.block(x, y);
   }

@@ -31,7 +31,7 @@ export const STAIRS = { prop: 'maru_stairs', tile: [0, 6] as readonly [number, n
 export const BED = { prop: 'maru_bed', x: 32, bottom: 64, tiles: [[2, 3], [3, 3]] as ReadonlyArray<readonly [number, number]> };
 
 /** What the cellar is, said once on the first way down in a page's life (no stored value: a reload says it again), in the character's voice. */
-export const CELLAR_LINE = 'The cellar under it is yours to sleep in.';
+export const CELLAR_LINE = 'This cellar is yours to sleep in.';
 
 /** Where the player stands when they come up the cellar stairs: the floor tile beside them. */
 export const STAIRS_TOP: readonly [number, number] = [1, 6];

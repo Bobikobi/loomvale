@@ -97,7 +97,7 @@ describe("Maru's room: the way through it", () => {
   });
 
   test('the first way down says what the cellar is, in one short line that states nothing of the past', () => {
-    expect(CELLAR_LINE).toBe('The cellar under it is yours to sleep in.');
+    expect(CELLAR_LINE).toBe('This cellar is yours to sleep in.');
     expect(CELLAR_LINE.length).toBeLessThanOrEqual(80);
   });
 
