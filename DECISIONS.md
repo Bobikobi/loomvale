@@ -7461,3 +7461,10 @@ The cottage room draws a writing desk and a wall map only where the character's 
 
 `home.bed` (optional boolean, left out: no bed) says a house has a bed the player may sleep in (the cellar Maru gives, DECISIONS 2026-12-21). Split from the sleep action's pull request because `schema/src/index.ts` is a shared file (AGENTS.md: its own small pull request first, the manager's ruling, as for `home.note`). Nothing reads the field yet and no content sets it; the kernel's `sleep` action and its tests land in the next pull request.
 **Retry when:** a home needs more than one bed or a bed that is not a cellar: then a list or a piece keyed by room, not more flags. Model: claude-sonnet-5-5. Link: this pull request.
+## 2026-12-22 ✅ The oak wears four drawings and the arch and the hill get stone fire bowls, all from the drafts store
+
+- **Chosen:** three oaks of the same draw as today's (`tree_oak_b`, `_c`, `_d`) through `sprite_more`; three stone bowls for `lantern_post` at the arch and on the hill, the bowl the entry of 2026-10-23 waits for.
+- **Result:** oak pairs within 11.5 tiles 54 -> 6, in one 1920 x 1080 frame 33 -> 2 (19,15 with 14,10; 27,6 with 20,7); lantern pairs 3 -> 0.
+- **Not taken:** another hash (28 tried, the best leaves 1 in a frame); three finer oaks whose trunk turns to leaf in the recolour.
+- **Ink:** the bowls say `outline: false` for the flame, so the ink check skips them whole; `ink.ts` inked the stone.
+- **Retry when:** a player still sees a twin: move 20,7 to 21,6 first (5 and 0). Model: claude-opus-5-6. Link: this pull request.
