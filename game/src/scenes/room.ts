@@ -99,6 +99,8 @@ export class RoomScene extends Phaser.Scene {
   private home = false;
   /** the room is the cellar under a home: a bed, and the stairs up where the door is */
   private cellar = false;
+  /** the night in the bed is passing: the room is dark and takes no input */
+  private sleeping = false;
   /** the player came up the stairs, so they start beside them */
   private came: 'door' | 'stairs' = 'door';
   private onLeave: () => void = () => undefined;
@@ -153,6 +155,7 @@ export class RoomScene extends Phaser.Scene {
     this.npcId = data.npc;
     this.onLeave = data.onLeave;
     this.leaving = false;
+    this.sleeping = false;
     this.ready = false;
     this.home = false;
     this.cellar = data.cellar === true;
@@ -528,7 +531,7 @@ export class RoomScene extends Phaser.Scene {
   }
 
   private canControl(s: GameSession): boolean {
-    return !this.leaving && !s.paused && !s.busy && !s.waiting && !app.ui.blocking;
+    return !this.leaving && !this.sleeping && !s.paused && !s.busy && !s.waiting && !app.ui.blocking;
   }
 
   override update(time: number, delta: number): void {
@@ -612,11 +615,32 @@ export class RoomScene extends Phaser.Scene {
     else if (piece?.act.kind === 'search') void app.ui.search(piece.act.spot);
     else if (piece?.act.kind === 'note') app.ui.note(piece.act.text, piece.act.by);
     else if (piece?.act.kind === 'stairs') this.stairs(true);
-    else if (piece?.act.kind === 'sleep') void app.ui.sleep(piece.act.place);
+    else if (piece?.act.kind === 'sleep') void this.sleep(piece.act.place);
     else if (this.atDoor()) {
       if (this.cellar) this.stairs(false);
       else this.leave();
     }
+  }
+
+  /** Lie down: once the kernel gives the night, the room goes dark, stays dark a moment and comes back at dawn; a refusal leaves the room as it is. */
+  private async sleep(place: string): Promise<void> {
+    if (this.sleeping) return;
+    this.sleeping = true;
+    const slept = await app.ui.sleep(place).catch(() => false);
+    // the room may have been left while the answer was on its way
+    if (!this.scene.isActive() || !this.ready || this.leaving) return;
+    if (!slept || !RICH.light) {
+      this.sleeping = false;
+      return;
+    }
+    const cam = this.cameras.main;
+    cam.fadeOut(500, 27, 26, 46);
+    cam.once('camerafadeoutcomplete', () =>
+      this.time.delayedCall(500, () => {
+        cam.fadeIn(900, 27, 26, 46);
+        cam.once('camerafadeincomplete', () => (this.sleeping = false));
+      }),
+    );
   }
 
   /** Down to the cellar or back up: the same scene again, the other room, through a short fade (the descent's own clip is drawn later). */

@@ -1038,14 +1038,18 @@ export class UI {
     openSearch(this, spotId);
   }
 
-  /** Lie down in a home's bed (DECISIONS 2026-12-22): the kernel decides every refusal (the key, the hour, safe ground); on a yes the night passes and the health comes back. */
-  async sleep(placeId: string): Promise<void> {
+  /** Lie down in a home's bed (DECISIONS 2026-12-22): the kernel decides every refusal (the key, the hour, safe ground); on a yes the night passes and the health comes back. True when the night was slept. */
+  async sleep(placeId: string): Promise<boolean> {
     const s = app.session;
-    if (!s) return;
+    if (!s) return false;
     const r = await s.act({ t: 'sleep', place: placeId, at: s.pos });
-    if (!r.ok) return this.toast(r.error, 'bad');
+    if (!r.ok) {
+      this.toast(r.error, 'bad');
+      return false;
+    }
     this.toast('You sleep until morning.', 'info');
     this.renderHud();
+    return true;
   }
 
   /** Board a passage's boat from its jetty (SEA_CROSSING.md): the kernel draws the crossing's event and decides every refusal. */
