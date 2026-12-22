@@ -37,6 +37,12 @@ const FACTS = `(() => { const g = window.__game, w = g.world, p = window.__paint
 /** Puts her light out, and says whether it burned. */
 const PUT_OUT = `(() => { const w = window.__game.world, burned = w.lanternFor !== undefined; w.lanternFor = undefined; return burned; })()`;
 
+/**
+ * Whether the camera was away from her own view: a built camp ends a task, whose reward glides the camera to a stone and closer, and lets it go at a zoom that is not the painted land's.
+ * The game's own fit() brings back the zoom the page began with.
+ */
+const VIEW_LOST = `(() => { const w = window.__game.world; if (w.stoneHeld) return true; if (w.cameras.main.zoom === window.__zoom) return false; w.fit(); return true; })()`;
+
 interface Facts {
   minute: number;
   lit: number;
@@ -119,7 +125,7 @@ async function settle(page: Page, { name: what, light }: Still, before: number):
       calm = 0;
       continue;
     }
-    if (!(await page.eval<boolean>(SETTLED)) || (await page.eval<number>(BUSY)) > 0) {
+    if ((await page.eval<boolean>(VIEW_LOST)) || !(await page.eval<boolean>(SETTLED)) || (await page.eval<number>(BUSY)) > 0) {
       calm = 0;
       seen = [];
       continue;
@@ -155,7 +161,7 @@ async function take(page: Page, s: Still): Promise<{ png: Buffer; facts: Facts }
   await page.eval(STOP);
   try {
     const facts = await page.eval<Facts>(FACTS);
-    const why = notTaken(s, facts) ?? (await page.eval<string | null>(VIEW_AWAY)) ?? undefined;
+    const why = notTaken(s, facts) ?? ((await page.eval<boolean>(VIEW_LOST)) ? `the zoom is ${facts.zoom}` : undefined) ?? (await page.eval<string | null>(VIEW_AWAY)) ?? undefined;
     if (why) throw new Error(`${s.name} did not take: ${why}`);
     return { png: await shot(page), facts };
   } finally {
@@ -204,7 +210,7 @@ export async function main(argv: readonly string[]): Promise<number> {
           if (process.env.E2E_GPU === '1' && /swiftshader|llvmpipe|no webgl/i.test(renderer)) throw new Error(`E2E_GPU=1 asked for a real GPU and the renderer is ${renderer}`);
           if (!(await page.eval<boolean>('!!(window.__painted && window.__painted.stream)'))) throw new Error('this build has no painted land: it was built with the pixel ground');
           await page.eval(`(() => { document.getElementById('ui').style.visibility = 'hidden'; return 1; })()`);
-          await page.eval(`(() => { const w = window.__game.world, light = w.lightLantern; window.__lightings = 0; w.lightLantern = function () { window.__lightings++; return light.call(this); }; return 1; })()`);
+          await page.eval(`(() => { const w = window.__game.world, light = w.lightLantern; window.__lightings = 0; window.__zoom = w.cameras.main.zoom; w.lightLantern = function () { window.__lightings++; return light.call(this); }; return 1; })()`);
           for (const s of group) {
             const { png, facts } = await take(page, s);
             writeFileSync(join(out, build.id, `${s.name}.png`), png);
