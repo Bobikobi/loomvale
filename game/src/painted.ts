@@ -116,8 +116,11 @@ const ART = 4;
 /** the depths of what stands and walks on a land: a foot's row in world px. Under it lie the ground's own layers and the flat decals (2 to 3.5); from 4000 on, the sky's effects; the fog lies over the night's pool (light.ts NIGHT_LAYERS) */
 const STRIP_DEPTH_MIN = 8;
 const STRIP_DEPTH_MAX = 4000;
-/** what is the painting's own and keeps the painting's order: its pieces (and their wind copies and see-through windows), its layers, its fog, water and halo. The figure (`painted:figure`), her contact patch and the world's sprites are actors */
-const PIECE_KEY = /^painted:(objects|wind|front|cover|ground|walls|fog|still|water|wall-shade|halo)/;
+/**
+ * what is the painting's own and keeps the painting's order: its pieces (and their wind copies, bush meshes and see-through windows), its layers, its fog, water and halo. The figure
+ * (`painted:figure`), her contact patch and the world's sprites are actors, and each asks for the walls' strips over it: a new kind of piece is named here, or it draws hundreds of them (#1767)
+ */
+const PIECE_KEY = /^painted:(objects|wind|clumpmesh|front|cover|ground|walls|fog|still|water|wall-shade|halo)/;
 /** the fog's noise tile, texels a side (the cap on its density is in fogform.ts) */
 const NOISE_SIZE = FOG_NOISE.size;
 /** the longest a streamed land holds her step at an unlit unit's edge, ms (the maze peek's hold) */
