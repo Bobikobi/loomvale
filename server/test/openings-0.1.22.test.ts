@@ -9,7 +9,7 @@
 import { readFileSync } from 'node:fs';
 import { beforeAll, describe, expect, test } from 'vitest';
 
-import { KERNEL_VERSION, adaptState, makeWalkable, npcTile, serialize, step, type Action, type Bundle, type OpeningUpload, type Seed, type State, type Tile } from '@game/kernel';
+import { KERNEL_VERSION, adaptState, makeWalkable, npcTile, serialize, step, type Bundle, type OpeningUpload, type Seed, type State, type Tile } from '@game/kernel';
 
 import { crossesReplayBreak, replayAccount, takeOpening, type LoggedAction } from '../src';
 import { loadBundle } from '../../tools/test/helpers/world.js';
@@ -18,7 +18,7 @@ interface Run extends OpeningUpload {
   what: string;
   at?: Tile[];
 }
-type Name = 'plain' | 'maru' | 'maru-west' | 'old-side' | 'camp-fire' | 'own-flame' | 'ring';
+type Name = 'plain' | 'maru' | 'maru-beside' | 'old-side' | 'camp-fire' | 'own-flame' | 'ring';
 
 const { runs, content } = JSON.parse(readFileSync(new URL('./fixtures/openings-0.1.22.json', import.meta.url), 'utf8')) as { runs: Record<Name, Run>; content: string };
 const NAMES = Object.keys(runs) as Name[];
@@ -66,8 +66,10 @@ describe('the saved game of v0.1.22, brought to this version', () => {
 
   test("a save on the tile Maru stands on now is moved off it, one tile away", () => {
     expect(npcTile(now, 'core/elder')).toEqual([12, 2]);
-    expect(saved('old-side').player.at).toEqual([12, 2]);
-    expect(adapted('old-side').player.at).toEqual([12, 1]);
+    for (const name of ['old-side', 'maru-beside'] as const) {
+      expect(saved(name).player.at).toEqual([12, 2]);
+      expect(adapted(name).player.at).toEqual([12, 1]);
+    }
   });
 
   test("the key Maru gave in v0.1.22 opens his desk, and a save without it is told the door is locked", () => {
@@ -88,7 +90,7 @@ describe('the saved game of v0.1.22, brought to this version', () => {
 describe('the opening log of v0.1.22, handed over at a sign-up on this version', () => {
   test.each<[Name, string, string]>([
     ['plain', 'kept: break', 'kept: adapt'],
-    ['maru-west', 'kept: break', 'kept: same'],
+    ['maru', 'kept: break', 'kept: same'],
     ['ring', 'kept: break', 'kept: same'],
   ])('%s is kept', (name, before, after) => {
     expect(answer(name, false)).toBe(before);
@@ -96,10 +98,10 @@ describe('the opening log of v0.1.22, handed over at a sign-up on this version',
   });
 
   // Maru stands at 12,2 since #1638 and stood at 13,2; no list names an NPC that moved, as `map.moved_nodes` names a node
-  test('measured loss: every talk with Maru from the first tile beside him on the shortest walk, 14,3, is too far from his new place', () => {
-    expect(runs.maru.at).toEqual([[14, 3], [14, 3], [14, 3], [14, 3]]);
-    const first = runs.maru.log.findIndex(({ a }) => a.t === 'accept');
-    for (const reloaded of [false, true]) expect(answer('maru', reloaded)).toBe(`step ${first} does not play: That is too far away.`);
+  test('measured loss: Maru met from 12,2, the tile straight beside his old place', () => {
+    expect(runs['maru-beside'].at).toEqual([[12, 2], [12, 2], [12, 2], [12, 2]]);
+    const first = runs['maru-beside'].log.findIndex(({ a }) => a.t === 'move' && a.at.join() === '12,2');
+    for (const reloaded of [false, true]) expect(answer('maru-beside', reloaded)).toBe(`step ${first} does not play: You cannot stand there.`);
   });
 
   test('measured loss: a walk over 12,2, open ground until Maru moved there', () => {
@@ -107,8 +109,8 @@ describe('the opening log of v0.1.22, handed over at a sign-up on this version',
     for (const reloaded of [false, true]) expect(answer('old-side', reloaded)).toBe(`step ${last} does not play: You cannot stand there.`);
   });
 
-  // `map.moved_nodes` is read by `gather` alone: the logs' new place refuses a fire that was lit there
-  test('measured loss: a fire lit on 5,12, where a moved node lies now', () => {
+  // the logs moved to 5,12 with a slot of their own, and `kindle` refuses a fire on any slot; `map.moved_nodes` speaks to `gather` alone
+  test('measured loss: a fire lit on 5,12, where a moved node has its slot now', () => {
     const last = runs['camp-fire'].log.length - 1;
     for (const reloaded of [false, true]) expect(answer('camp-fire', reloaded)).toBe(`step ${last} does not play: A fire has no place here.`);
   });
@@ -139,15 +141,8 @@ describe('an account of v0.1.22 on this version', () => {
   });
 });
 
-describe('a client of v0.1.22 on a server of this version', () => {
-  const live = (action: Action): ReturnType<typeof step> => {
-    const state = adapted('maru');
-    return step(now, state, action, state.tick + 60_000, { validateTravel: true });
-  };
-  test("the old client's reach of Maru is refused in plain words and changes nothing", () => {
-    expect(live({ t: 'move', at: [12, 2] })).toEqual({ ok: false, error: 'You cannot stand there.' });
-    const open = adapted('maru');
-    delete open.player.quests['core/three-fruits'];
-    expect(step(now, open, { t: 'accept', quest: 'core/three-fruits', at: [14, 3] }, open.tick + 60_000)).toEqual({ ok: false, error: 'That is too far away.' });
-  });
+test("a client of v0.1.22 on a server of this version: the step onto Maru's new tile is refused in plain words", () => {
+  const state = adapted('maru');
+  expect(state.player.at).toEqual([12, 3]);
+  expect(step(now, state, { t: 'move', at: [12, 2] }, state.tick + 60_000, { validateTravel: true })).toEqual({ ok: false, error: 'You cannot stand there.' });
 });

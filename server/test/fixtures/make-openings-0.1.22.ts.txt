@@ -4,13 +4,12 @@
 import { execSync } from 'node:child_process';
 import { writeFileSync } from 'node:fs';
 
-import { KERNEL_VERSION, LEGACY_STARTERS, makeStepRule, makeWalkable, near, npcTile, wakePocket, widenSeed, type Action, type GameEvent, type Rect, type Tile } from '../kernel/src/index';
+import { KERNEL_VERSION, LEGACY_STARTERS, makeStepRule, makeWalkable, wakePocket, widenSeed, type Action, type GameEvent, type Tile } from '../kernel/src/index';
 import { LocalPhone, STARTS, playOpening, type Start } from '../server/test/support/phone';
 import { bfsInside, loadBundle } from '../tools/test/helpers/world';
 
 const bundle = loadBundle();
 const first = (source: string): string => Object.keys(bundle.instances).filter((id) => bundle.instances[id]!.source === source).sort()[0]!;
-const npc = (id: string): Rect => { const [x, y] = npcTile(bundle, id)!; return { x, y, w: 1, h: 1 }; };
 const runs: Record<string, { what: string; seed: unknown; log: unknown[]; state: string; at?: Tile[] }> = {};
 
 /** The shortest four-way walk under the rules of the painted valley, the game's own land (`makeWalkable(bundle, true)`: a prop's tile is open). */
@@ -77,11 +76,10 @@ async function logs(phone: LocalPhone, qty: number): Promise<void> {
   }
 }
 
-/** Maru's two tasks from the square to the key, each talk from the tile the shortest walk ends on. */
-async function maru(phone: LocalPhone, at: Tile[], stand?: Tile): Promise<void> {
+/** Maru's two tasks from the square to the key, each talk from the tile `stand`. */
+async function maru(phone: LocalPhone, at: Tile[], stand: Tile): Promise<void> {
   const toMaru = async (t: 'accept' | 'turnin', quest: string): Promise<void> => {
-    if (stand) await toTile(phone, stand);
-    else await painted(phone, (tile) => near(tile, npc('core/elder')));
+    await toTile(phone, stand);
     at.push([...phone.state.player.at] as Tile);
     await phone.act({ t, quest, at: phone.state.player.at });
   };
@@ -96,9 +94,9 @@ async function maru(phone: LocalPhone, at: Tile[], stand?: Tile): Promise<void> 
 }
 
 await make('plain', 'the standard opening, never near Maru', STARTS[0], 2026, async () => {});
-await make('maru', "the opening and Maru's two tasks to his key, every talk from the first tile beside him on the shortest walk", STARTS[0], 2026, (phone, at) => maru(phone, at));
-await make('maru-west', "Maru's two tasks to his key, every talk from 12,3, the tile between his old place and his new one", STARTS[0], 2026, (phone, at) => maru(phone, at, [12, 3]));
-await make('old-side', 'the opening, then a walk that ends on 12,2, the tile west of Maru', STARTS[0], 2026, (phone) => toTile(phone, [12, 2]));
+await make('maru', "the opening and Maru's two tasks to his key, every talk from 12,3, the open tile south-west of him", STARTS[0], 2026, (phone, at) => maru(phone, at, [12, 3]));
+await make('maru-beside', "Maru's two tasks to his key, every talk from 12,2, the tile straight west of him", STARTS[0], 2026, (phone, at) => maru(phone, at, [12, 2]));
+await make('old-side', 'the opening, then a walk that ends on 12,2, no word with Maru', STARTS[0], 2026, (phone) => toTile(phone, [12, 2]));
 await make('camp-fire', 'the opening, then a fire of their own on 5,12, lit from 4,12', STARTS[0], 2026, async (phone) => {
   await logs(phone, 2);
   await toTile(phone, [4, 12]);

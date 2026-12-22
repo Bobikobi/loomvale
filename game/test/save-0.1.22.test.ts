@@ -35,6 +35,6 @@ test.each(Object.keys(runs))('%s: the game goes on with its things and its place
   expect(session.state.player.gold).toBe(was.player.gold);
   expect(session.state.player.quests).toEqual(was.player.quests);
   // only the one who stood where Maru stands now is moved, to the next tile
-  expect(session.pos).toEqual(name === 'old-side' ? [12, 1] : was.player.at);
+  expect(session.pos).toEqual(was.player.at.join() === '12,2' ? [12, 1] : was.player.at);
   expect(session.openingUpload()).toMatchObject({ seed, log });
 });
