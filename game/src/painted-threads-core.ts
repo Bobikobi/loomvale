@@ -400,6 +400,7 @@ let edgeVals = new Float64Array(1024);
 let edgeStart = new Int32Array(64);
 let edgeFill = new Int32Array(64);
 let edgeHides = new Float64Array(64);
+let edgeGround = new Float64Array(0);
 const grown = <T extends Int32Array | Float64Array>(a: T, to: number): T => {
   const out = new (a.constructor as new (n: number) => T)(Math.max(to, a.length * 2));
   out.set(a);
@@ -467,6 +468,15 @@ export function threadEdge(
     }
     hides[c] = edgeVals[lo + ((hi - lo) >> 1)]!;
   }
+  // the highest row a cut may reach at each column: a piece whose ground lies at the feet or below them is not behind the cut and holds nothing
+  if (edgeGround.length < w) edgeGround = new Float64Array(w);
+  const ground = edgeGround;
+  ground.fill(-Infinity, 0, w);
+  for (const [t, row] of stood) {
+    if (Math.abs(t.y - body.ay) > EDGE.band || row + 1 >= body.ay) continue;
+    const at = t.x + tipDx(t.shape) - x0;
+    for (let c = Math.max(0, at - EDGE.side); c <= Math.min(w - 1, at + EDGE.side); c++) ground[c] = Math.max(ground[c]!, row + 1);
+  }
   // a hole of up to `gap` columns with grass on both its sides is bridged, from one side's height to the other's
   for (let c = 1, last = Number.isNaN(hides[0]!) ? -1 : 0; c < w; c++) {
     const right = hides[c]!;
@@ -475,20 +485,16 @@ export function threadEdge(
     if (last >= 0 && wide > 0 && wide <= EDGE.gap) {
       const left = hides[last]!;
       for (let k = 1; k <= wide; k++) hides[last + k] = left + ((right - left) * k) / (wide + 1);
+      const [from, to] = [ground[last]!, ground[c]!];
+      if (from > -Infinity && to > -Infinity) for (let k = 1; k <= wide; k++) ground[last + k] = from + ((to - from) * k) / (wide + 1);
     }
     last = c;
   }
-  const ground = stood.length ? new Float32Array(w).fill(-Infinity) : undefined;
-  for (const [t, row] of stood) {
-    if (Math.abs(t.y - body.ay) > EDGE.band) continue;
-    const at = t.x + tipDx(t.shape) - x0;
-    for (let c = Math.max(0, at - EDGE.side); c <= Math.min(w - 1, at + EDGE.side); c++) ground![c] = Math.max(ground![c]!, row + 1);
-  }
   for (let c = 0; c < w; c++) {
     const hidden = hides[c]!;
-    if (Number.isNaN(hidden) || (ground && ground[c]! >= body.ay)) continue;
+    if (Number.isNaN(hidden)) continue;
     tips[c] = Math.max(body.ay - hidden, ceiling) + tooth(x0 + c, amp) - 1;
-    if (ground) tips[c] = Math.max(tips[c]!, ground[c]!);
+    tips[c] = Math.max(tips[c]!, ground[c]!);
     high = Math.min(high, tips[c]!);
   }
   return Number.isFinite(high) ? { x0, tips, high } : undefined;
