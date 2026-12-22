@@ -1357,6 +1357,8 @@ function build(ctx: Ctx, campId: string, at: Tile): void {
   checkAt(ctx, at, { x: tile[0], y: tile[1], w: 1, h: 1 });
   // a built part blocks its tile, so building under your own feet would strand you
   if (at[0] === tile[0] && at[1] === tile[1]) refuse('Step off that spot first.');
+  // and what lies there would be shut in for good: it is picked up only from its own tile
+  if (walkableFor(b)(tile[0], tile[1], s.player) && s.player.ground?.[groundKey(tile)]) refuse('Something is already there.');
   for (const input of camp.inputs) {
     if ((s.player.bag[input.item] ?? 0) < input.qty) refuse(`You need ${input.qty} ${b.items[input.item]?.name ?? input.item}.`);
   }
