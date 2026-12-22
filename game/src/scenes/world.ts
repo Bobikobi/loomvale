@@ -97,7 +97,7 @@ import { AIR_DENSITY, BANK_AT, BANK_DRIFT, BANK_PERIOD, BANK_TILE, BANK_WEIGHT, 
 import { DIRS, type Dir } from '../input';
 import { ECHOES, WHISPERS, pickOf } from '../lore';
 import { EffectLayer } from '../effect-layer';
-import { CAMPFIRE_SPLIT, EFFECTS, groundBits, landingDust, momentsOf, spawnsOf, type BurstTexture, type MomentAt, type MomentId, type MomentSpawn } from '../effects';
+import { CAMPFIRE_SPLIT, EFFECTS, LAY, LAY_PAINTED, groundBits, landingDust, momentsOf, spawnsOf, type BurstTexture, type MomentAt, type MomentId, type MomentSpawn } from '../effects';
 import { FIRE_ANSWER_LOOK, fireAnswer, newFireAnswer, type FireAnswer } from '../fire-answer';
 import { FightWordLayer, type FightWordPoint } from '../fight-word-layer';
 import { FoeBarLayer, type FoeBarPoint } from '../foe-bar-layer';
@@ -166,7 +166,8 @@ import { adopt, baseOf, densityOf, drawnDensity, drawScaled, feetBelow, fitOf, f
 import { footOf, kitFeetOf, type Foot } from '../kit-feet';
 import { cameraZoom, deviceRatio, pixelRatio, wheelStep, worldToPage, zoomAtStep } from '../view';
 import { frameBoxShare } from '../painted-scale';
-import { AIR_PREFIX, keptInPainted, offTheGround } from '../idle-air';
+import { AIR_PREFIX, glowsInPainted, keptInPainted, litInPainted, offTheGround } from '../idle-air';
+import { MADE_LIGHT_SPAN, madeLight } from '../made-light';
 import { FIGURE_ART_H, behindTrunk } from '../contact';
 import { boxesMeet, figureBox, labelBox, type Box } from '../signature';
 import { LabelLayer, pageScale } from '../label-layer';
@@ -177,6 +178,8 @@ import { doorOpensFor, doorTileOf, doorsOf } from '../room-doors';
 /** px from the view's edge that the smoke marker keeps, so its column fits above the base. */
 const SMOKE_INSET = 30;
 const DEPTH = { ground: 0, restore: 1, flat: 2, shadow: 2.5, dig: 3, puff: 3.5, mist: 8000, fog: 9000, motes: 9100, shade: 9500, glow: NIGHT_LAYERS.pool, fx: 9800 };
+/** How far over a body's foot an effect on it lies (units): the painted land's rim of a figure lies 1.5 over her. */
+const OVER_BODY = 2;
 /** the lantern's pool, now held with the rest of the light; LIGHT stays as the name world.ts reads */
 const LIGHT = LIGHT_POOL;
 const NEIGHBOURS: readonly [number, number][] = [
@@ -4401,7 +4404,18 @@ export class WorldScene extends Phaser.Scene {
   /** The effects a batch of the kernel's events starts (effects.ts `spawnsOf`): a spark on a landed hit, a starburst on a bite or a critical blow. Motion only. */
   private fightEffects(events: readonly GameEvent[]): void {
     if (!RICH.motion || !this.session) return;
-    for (const spawn of spawnsOf(events, this.session.pos)) this.effects.playSpawn(spawn, this.time.now);
+    for (const spawn of spawnsOf(events, this.session.pos)) {
+      const spr = this.effects.playSpawn(spawn, this.time.now, app.painted ? this.overBodies((spawn.tile[1] + 1) * T) : undefined, app.painted ? LAY_PAINTED : LAY);
+      if (app.painted) glowsInPainted(spr);
+    }
+  }
+
+  /**
+   * On a painted land, the depth over whatever has its foot at `foot` and over the player, and still under a crown whose foot is lower on the screen than both. A body sorts by its
+   * drawn feet (sortPlayer), which hang under its tile's edge: by that edge alone a blow on her was drawn behind her.
+   */
+  private overBodies(foot: number): number {
+    return Math.max(foot + feetBelow(this.player), this.player.depth) + OVER_BODY;
   }
 
   /** The code-drawn moments a batch of the kernel's events starts (effects.ts `momentsOf`); the hurt of a landing waits for the feet. */
@@ -4476,8 +4490,10 @@ export class WorldScene extends Phaser.Scene {
    */
   private dustAt(x: number, y: number): void {
     const tag = this.b.map.legend[this.b.map.ground[y]?.[x] ?? '']?.tag;
-    if (landingDust(tag) && this.effects.has('landing-dust')) this.effects.playSpawn({ id: 'landing-dust', tile: [x, y] }, this.time.now, DEPTH.puff);
-    else this.puffAt(x, y);
+    if (landingDust(tag) && this.effects.has('landing-dust')) {
+      const spr = this.effects.playSpawn({ id: 'landing-dust', tile: [x, y] }, this.time.now, DEPTH.puff, app.painted ? LAY_PAINTED : LAY);
+      if (app.painted) litInPainted(spr);
+    } else this.puffAt(x, y);
   }
 
   /** A little dust at the feet as a step starts, in the colour of the ground left behind. */
@@ -5385,11 +5401,7 @@ export class WorldScene extends Phaser.Scene {
           const { ms, frame: size, pivot } = EFFECTS['landing-dust'];
           const dust = this.effects.play('landing-dust', x + rootShift(leap.found, baseOf(h.spr)), y, now - DUST_FROM * ms, y + 0.5);
           dust?.setFrame(DUST_FROM).setCrop(0, 0, size[0], pivot[1]).setAlpha(0.9);
-          // in a painted land it takes the hour's light from its first frame: unlit it glowed in the night
-          if (dust && app.painted) {
-            keptInPainted.add(dust);
-            dust.setLighting(true);
-          }
+          if (app.painted) litInPainted(dust);
         }
       }
     }
@@ -6374,9 +6386,11 @@ export class WorldScene extends Phaser.Scene {
     }
   }
 
-  /** A soft light on the thing just made: it rises, holds and fades within `SUCCESS_LIGHT_MS`, then is gone (the layer's `light`). */
-  private successLight(x: number, y: number): void {
-    this.effects.light(x, y, 2);
+  /** A soft light on the thing just made: it rises, holds and fades within `SUCCESS_LIGHT_MS`, then is gone (the layer's `light`). `foot` is the thing's lowest edge. */
+  private successLight(x: number, y: number, foot: number): void {
+    const soft = app.painted ? madeLight(this) : undefined;
+    if (soft) this.effects.light(x, y, MADE_LIGHT_SPAN / this.textures.get(soft).getSourceImage().width, soft)?.setDepth(this.overBodies(foot));
+    else this.effects.light(x, y, 2);
   }
 
   /** A little lift of every new item over the player's head, and a cloud when something is built. */
@@ -6403,7 +6417,7 @@ export class WorldScene extends Phaser.Scene {
         const cy = slot ? (slot.y + slot.h / 2) * T : camp ? camp[1] * T + T / 2 : this.player.y;
         this.burst('fx-dust', cx, cy, 18);
         this.burst('fx-spark', cx, cy - 6, 12);
-        this.successLight(cx, cy);
+        this.successLight(cx, cy, slot ? (slot.y + slot.h) * T : camp ? (camp[1] + 1) * T : cy);
       }
       // the far bell, once: after the first mend a save has ever had, never before it and never on a reload
       if (e.e === 'restore' && this.session && farBellDue(this.session.state.player.restored, e.restore)) {
