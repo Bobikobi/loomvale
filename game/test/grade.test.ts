@@ -157,7 +157,7 @@ describe('the hue-band secondary (round 2)', () => {
     }
   });
   test('no hue family is crossed: in every row that has a secondary the hue map keeps its order and moves a hue by at most 15 degrees', () => {
-    const rows = (lightTables.worlds as unknown as Record<string, { rows: { minute: number; grade?: Partial<GradeRow> }[] }>).river.rows;
+    const rows = (lightTables.worlds as unknown as Record<string, { rows: { minute: number; grade?: Partial<GradeRow> }[] }>).river!.rows;
     let seen = 0;
     for (const r of rows) {
       const g = gradeOf(r);

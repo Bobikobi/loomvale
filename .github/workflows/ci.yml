@@ -251,9 +251,20 @@ jobs:
     outputs:
       groups: ${{ steps.list.outputs.groups }}
       docs_only: ${{ steps.kind.outputs.docs_only }}
-      # a draft without the label full-ci: the same words as in the gate's name below (tools/test/ci-coverage.test.ts holds them equal)
-      light: ${{ github.event_name == 'pull_request' && github.event.pull_request.draft && !contains(github.event.pull_request.labels.*.name, 'full-ci') }}
+      # true for a draft without the label full-ci; what skips the groups and what names the gate below
+      light: ${{ steps.draft.outputs.light }}
     steps:
+      # The event tells what the pull request was when it was sent. One pushed and lifted within seconds starts two runs, and the push's, which still says
+      # draft, can be the one that stays (#1716): so GitHub is asked what it is now. No answer leaves the event's word: a light run, never a false pass
+      - id: draft
+        env:
+          GH_TOKEN: ${{ github.token }}
+          DRAFT: ${{ github.event_name == 'pull_request' && github.event.pull_request.draft && !contains(github.event.pull_request.labels.*.name, 'full-ci') }}
+          PR: ${{ github.event.pull_request.number }}
+        run: |
+          light=$DRAFT
+          if [ "$DRAFT" = true ] && [ "$(gh api "repos/$GITHUB_REPOSITORY/pulls/$PR" --jq .draft)" = false ]; then light=false; fi
+          echo "light=$light" | tee -a "$GITHUB_OUTPUT"
       # two commits: on a pull request the checkout is the merge commit and HEAD^1 is the tip of the base
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -372,9 +383,9 @@ jobs:
   # scripts read it. Green only when every job above passed; a failed, skipped or cancelled one fails it.
   # The two exceptions: on a docs-only pull request and on a draft the browser jobs must be skipped (and then only they are).
   # A draft's gate has another name, so its green never stands on a head as the required check: once the draft is lifted
-  # GitHub waits for a check that only a full run reports. Read from the event, so the name is right while the job still waits.
+  # GitHub waits for a check that only a full run reports.
   verify:
-    name: ${{ github.event_name == 'pull_request' && github.event.pull_request.draft && !contains(github.event.pull_request.labels.*.name, 'full-ci') && 'Draft - check, test and build (not played)' || 'Check, test, build and play' }}
+    name: ${{ needs.e2e-groups.outputs.light == 'true' && 'Draft - check, test and build (not played)' || 'Check, test, build and play' }}
     needs: [checks, bundle, unit, build, database, e2e-groups, e2e]
     if: always()
     runs-on: ubuntu-24.04
