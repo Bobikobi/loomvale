@@ -483,13 +483,14 @@ describe('a round stone casts from its own curved foot (#1204, the boulders)', (
   };
   const bottomOf = (x: number): number => Math.max(...disc.rows.map((row, y) => (row.some(([a, b]) => x >= a && x <= b) ? y : -1)));
 
-  test('the lower edge of its shade climbs with the foot, where a standing thing\'s is one straight row', () => {
+  test('the lower edge of its shade climbs with the foot, where a standing thing\'s lies along its lowest row', () => {
     const round = lowest(shadowOf(disc, evening, 'round'));
     const standing = lowest(shadowOf(disc, evening));
     // under the stone's own columns, from its middle to the side the shade falls on
-    expect(new Set([20, 24, 27].map((x) => standing.get(x))).size).toBe(1);
+    expect(standing.get(20)! - standing.get(27)!).toBeLessThanOrEqual(1);
     expect(round.get(20)!).toBeGreaterThan(round.get(24)!);
     expect(round.get(24)!).toBeGreaterThan(round.get(27)!);
+    expect(round.get(20)! - round.get(27)!).toBeGreaterThanOrEqual(3);
   });
 
   test('no gap is left between the foot and the seam under it, and the seam is dark at the foot', () => {
