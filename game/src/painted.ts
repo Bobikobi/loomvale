@@ -32,6 +32,7 @@ import { PaintedBark, barkSetOf } from './painted-bark';
 import { whereItShows } from './fog-skip';
 import { FOG_FLAT_LEVER, FootRows, ROWS_LEVER, WATER_STALE_LEVER, flatFog, groundLit } from './hold-rows';
 import type { CasterCover } from './pool-casters';
+import { dryTiles } from './painted-wild';
 import { PaintedBlades, readBlades, type BladesLoad } from './painted-blades';
 import { PaintedThreads } from './painted-threads';
 import { ShadeCopies, bladeShade, maskRows } from './painted-blades-core';
@@ -1178,6 +1179,8 @@ export class PaintedMount {
   private stillState: 'off' | 'loading' | 'on' | 'none' = 'off';
   /** what the still water's shader can write, read once from the baked field when it loads (water-rects.ts): the units' quads are cut to it. Undefined while the field is not read, or under `hold=fullwater`: a unit then gets its whole rectangle as before */
   private waterReach?: WaterReach;
+  /** the swimmers' dry tiles and the field they were read from (dryTiles) */
+  private dryFor?: { of: WaterReach | undefined; tiles: number[] };
   /** per unit (`ux,uy`): its shadow copy for the water (canvas texture) and whether its tone is in */
   private waterUnits = new Map<string, { unit: StreamUnitMeta; shade: Phaser.Textures.CanvasTexture; tone: 'loading' | 'in' }>();
   private waterShadeAt = -1;
@@ -3263,6 +3266,15 @@ export class PaintedMount {
       if (this.shadeImgs.has(`painted:wall-shade@${u.ux},${u.uy}`)) this.shadeQueue.push({ unit: u, on: true });
     }
     return true;
+  }
+
+  /**
+   * The water tiles of the map a swimmer never enters (painted-wild.ts dryTiles), the same list until the field is read: until then, and on a land whose field is not read, every tile, so a
+   * swimmer keeps to its place. `width` and `height` are the map's.
+   */
+  dryTiles(width: number, height: number): readonly number[] {
+    if (!this.dryFor || this.dryFor.of !== this.waterReach) this.dryFor = { of: this.waterReach, tiles: dryTiles(this.waterReach, this.scene.cell, this.x0, this.y0, width, height) };
+    return this.dryFor.tiles;
   }
 
   /** The baked field's alpha read once, as the reach of the shader (water-rects.ts); undefined where the read fails, which leaves every unit its whole rectangle. */

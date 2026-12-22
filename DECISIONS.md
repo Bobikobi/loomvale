@@ -7415,3 +7415,9 @@ The quest-designer, the story-keeper and the player eye had no word for "I could
 The 27.11 trout was the fish's side in every view, so in the river it lay on its side. Two stills from above (Codex, `tools/kit-gen/trout-above.json`) and two swim grids of eight frames by the same free drawer replace it: the back and the left view; swimming down the screen is the back view turned upside down. Imported by the kit's own importer into the trout's own ramps, the head held still over the frames, no recolour; about 33 art px long. No paid generation was used.
 The fish under a fishing spot were an ellipse and a triangle in ink; they are now the same sheets, turned to the way each one swims (`fishPose`), in the same motion.
 Retry when: the look lead picks between the dark shape and the coloured fish under a spot. Model: claude-opus-5-6. The frames are drafts of Bobikobi/GAME-art-drafts by the ids in `tools/anim/creature/trout-pack.json`.
+## 2026-12-22 ✅ A swimmer keeps to the water the painting draws, not to the map's water tiles (public #1660)
+
+**Seen:** a trout half over the sand. The map calls a river tile water from bank to bank; the painted river is about one tile wide north of the lake.
+**Result:** 4 of the trout's 7 anchors had no room for its 29 by 30 px body; they moved to (8,4), (8,8), (9,16), (9,2). `dryTiles` (`game/src/painted-wild.ts`) reads the still water's field and shuts each tile where a `swim` kind could show past the water, standing or between tiles (`WildWorld.dry`). Until the field is read every tile is shut. Tests hold the anchors, 8 minutes of steps and the sheets' size.
+**Not here:** the picture, a trout seen from its side in all three views.
+**Retry when:** a larger swimmer comes (`SWIM_BODY`) or the river is repainted. Model: claude-opus-5-6. Link: #1663.

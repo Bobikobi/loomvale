@@ -1140,22 +1140,42 @@
       "sheet": "content/kit/core/creatures/trout_walk_left.png"
     },
     {
-      "id": "core/trout@10,2",
+      "id": "core/trout@8,4",
       "kind": "creature",
-      "where": "10,2",
+      "where": "8,4",
       "state": "drawn clip",
       "frames": 8,
-      "note": "spot 33, fish; core/base-kit:creatures/trout_walk_left",
+      "note": "spot 9, fish; core/base-kit:creatures/trout_walk_left",
       "source": "content/core/map.json",
       "sheet": "content/kit/core/creatures/trout_walk_left.png"
     },
     {
-      "id": "core/trout@9,10",
+      "id": "core/trout@8,8",
       "kind": "creature",
-      "where": "9,10",
+      "where": "8,8",
       "state": "drawn clip",
       "frames": 8,
       "note": "spot 11, fish; core/base-kit:creatures/trout_walk_left",
+      "source": "content/core/map.json",
+      "sheet": "content/kit/core/creatures/trout_walk_left.png"
+    },
+    {
+      "id": "core/trout@9,16",
+      "kind": "creature",
+      "where": "9,16",
+      "state": "drawn clip",
+      "frames": 8,
+      "note": "spot 32, fish; core/base-kit:creatures/trout_walk_left",
+      "source": "content/core/map.json",
+      "sheet": "content/kit/core/creatures/trout_walk_left.png"
+    },
+    {
+      "id": "core/trout@9,2",
+      "kind": "creature",
+      "where": "9,2",
+      "state": "drawn clip",
+      "frames": 8,
+      "note": "spot 33, fish; core/base-kit:creatures/trout_walk_left",
       "source": "content/core/map.json",
       "sheet": "content/kit/core/creatures/trout_walk_left.png"
     },
@@ -1166,26 +1186,6 @@
       "state": "drawn clip",
       "frames": 8,
       "note": "spot 8, fish; core/base-kit:creatures/trout_walk_left",
-      "source": "content/core/map.json",
-      "sheet": "content/kit/core/creatures/trout_walk_left.png"
-    },
-    {
-      "id": "core/trout@9,5",
-      "kind": "creature",
-      "where": "9,5",
-      "state": "drawn clip",
-      "frames": 8,
-      "note": "spot 9, fish; core/base-kit:creatures/trout_walk_left",
-      "source": "content/core/map.json",
-      "sheet": "content/kit/core/creatures/trout_walk_left.png"
-    },
-    {
-      "id": "core/trout@9,8",
-      "kind": "creature",
-      "where": "9,8",
-      "state": "drawn clip",
-      "frames": 8,
-      "note": "spot 32, fish; core/base-kit:creatures/trout_walk_left",
       "source": "content/core/map.json",
       "sheet": "content/kit/core/creatures/trout_walk_left.png"
     },

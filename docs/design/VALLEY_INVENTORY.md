@@ -147,11 +147,11 @@ Taken under a painted base: the painting covers every tile, so the ground's tile
 | core/sparrow@8,13 | creature | 8,13 | drawn clip, 8 frames | spot 28, bird; core/base-kit:creatures/sparrow_walk_left | content/core/map.json |
 | core/trout@10,12 | creature | 10,12 | drawn clip, 8 frames | spot 10, fish; core/base-kit:creatures/trout_walk_left | content/core/map.json |
 | core/trout@10,13 | creature | 10,13 | drawn clip, 8 frames | spot 12, fish; core/base-kit:creatures/trout_walk_left | content/core/map.json |
-| core/trout@10,2 | creature | 10,2 | drawn clip, 8 frames | spot 33, fish; core/base-kit:creatures/trout_walk_left | content/core/map.json |
-| core/trout@9,10 | creature | 9,10 | drawn clip, 8 frames | spot 11, fish; core/base-kit:creatures/trout_walk_left | content/core/map.json |
+| core/trout@8,4 | creature | 8,4 | drawn clip, 8 frames | spot 9, fish; core/base-kit:creatures/trout_walk_left | content/core/map.json |
+| core/trout@8,8 | creature | 8,8 | drawn clip, 8 frames | spot 11, fish; core/base-kit:creatures/trout_walk_left | content/core/map.json |
+| core/trout@9,16 | creature | 9,16 | drawn clip, 8 frames | spot 32, fish; core/base-kit:creatures/trout_walk_left | content/core/map.json |
+| core/trout@9,2 | creature | 9,2 | drawn clip, 8 frames | spot 33, fish; core/base-kit:creatures/trout_walk_left | content/core/map.json |
 | core/trout@9,3 | creature | 9,3 | drawn clip, 8 frames | spot 8, fish; core/base-kit:creatures/trout_walk_left | content/core/map.json |
-| core/trout@9,5 | creature | 9,5 | drawn clip, 8 frames | spot 9, fish; core/base-kit:creatures/trout_walk_left | content/core/map.json |
-| core/trout@9,8 | creature | 9,8 | drawn clip, 8 frames | spot 32, fish; core/base-kit:creatures/trout_walk_left | content/core/map.json |
 | core/crow:alert:back | creature clip | - | drawn clip, 5 frames | core/base-kit:creatures/crow_alert_back | content/core/map.json |
 | core/crow:alert:front | creature clip | - | code-drawn | no sheet: the creature keeps its idle sheet or still, a lowered head by code | content/core/map.json |
 | core/crow:alert:left | creature clip | - | drawn clip, 5 frames | core/base-kit:creatures/crow_alert_left | content/core/map.json |
