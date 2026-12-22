@@ -22,7 +22,12 @@
  *                   CODE_REVIEW_ENFORCED_FROM, a failure from then on;
  *   `Security review: <outcome>`  the /security-review run, owed when the change touches the server, the API routes, the dev pages, the
  *                   feedback code, the workflows or deploy/; a failure from the start.
- * Exempt from both: a pull request from a fork (the manager reviews those by hand), a release (handled by the CLI), and the ledger bot's branch.
+ * Two notices, never a failure, ask for what was measured before the thing was built (DECISIONS 2026-12-22):
+ *   `Ceiling: <ms> <scene> from <where it was read>`  what a frame saves when the part is removed whole, asked of speed work: code under game/src
+ *                   on a `perf/` or `speed/` branch or under a title that says so (SPEED_BRANCH, SPEED_TITLE);
+ *   `Fails on: <the bad case> - <its number>` and `Passes on: <an approved case> - <its number>`, asked when a file named like a check
+ *                   (NEW_GATE_PATHS) is added under tools/; a check written into an older file is not seen.
+ * Exempt from the review lines and these notices: a pull request from a fork (the manager reviews those by hand), a release (handled by the CLI), and the ledger bot's branch.
  * Painted code (PAINTED_PATHS) is also asked for the status `e2e on a GPU` on its head (a notice, never a failure): no other test before a release plays the
  * painted valley, which is the ground every player plays.
  * A seventh, `Kernel: no bump: <why>`, is owed only to a pull request that changes the kernel's State or Action types and leaves KERNEL_VERSION
@@ -102,6 +107,28 @@ export const SECURITY_PATHS = /^(?:server\/src\/|web\/src\/dev\/|web\/src\/pages
  */
 export const PAINTED_PATHS = /^game\/(?:painted\/.+|src\/(?:painted|pool-|water)[^/]*\.(?:ts|json))$/;
 
+/** Speed work, by its branch or its title. Read on 700 pull requests of 27.11 to 22.12.2026: 40 of the 303 that change game/src match. */
+export const SPEED_BRANCH = /^(?:perf|speed)\//;
+export const SPEED_TITLE = /^(?:speed|perf)\b|\bframe (?:time|cost|rate)\b|\bspeed[- ](?:\d|mend|sweep)|\bfps\b/i;
+
+/** A check, a gate or a set of bars, by its file name (never its test). */
+export const NEW_GATE_PATHS = /^tools\/(?!(?:.*\/)?test[_/])(?:.+[/_-])?(?:check|gates?|bars|guard|judge)(?:[-_][a-z0-9_-]+|\d)?\.(?:ts|mjs|js|py)$/;
+
+/** Under this many ms a frame a part waits, unless it opens a structural item (docs/team/PERFORMANCE.md section 4). */
+export const CEILING_FLOOR_MS = 0.3;
+
+/** `<ms> <scene> from <where>`; of a range the higher end counts, because a ceiling is the most that can be saved. */
+const CEILING_LINE = /^(?:about |up to |~)?(?:\d+(?:\.\d+)?[ \t]*(?:-|\u2013|to)[ \t]*)?(\d+(?:\.\d+)?)[ \t]*ms\b[ \t]+(\S.*?)[ \t]+from[ \t]+(\S.*)$/i;
+
+/** The end of a ceiling line that names the structural item a small part opens. */
+const OPENS_ITEM = /,[ \t]*opens[ \t]+\S/i;
+
+/** A case, a dash, then its number: a digit before the dash may be a date or a pull request, so it does not count. */
+const MEASURED_CASE = /^\S.*[ \t][-\u2013\u2014][ \t].*\d/;
+
+/** `n/a` with a reason of two words or more. */
+const REASONED_NA = /^n\/a\b\W*\w\S*[ \t]+\S/i;
+
 /** From this day (UTC) a missing `Code review:` line fails the check; before it, the line is only asked for as a warning (the manager's order, track #1385). */
 export const CODE_REVIEW_ENFORCED_FROM = '2026-12-22';
 
@@ -127,6 +154,9 @@ export interface ReviewContext {
   exempt?: boolean;
   /** the head commit's status `e2e on a GPU` (success, failure, pending), 'none' when it has none; undefined when it was not read, and then nothing is said */
   gpuStatus?: string;
+  /** the head branch and the title: speed work is known by them, and by neither when both are undefined */
+  branch?: string;
+  title?: string;
 }
 
 /** A pull request from a fork (the manager reviews those by hand) or from the ledger bot's branch owes no review line. */
@@ -337,6 +367,37 @@ export function decide(changes: readonly Change[], body: string, context: Review
     warnings.push(
       `This pull request changes the painted valley (${painted.slice(0, 3).join(', ')}${painted.length > 3 ? ', ...' : ''}) and its head ${state}. CI plays the pixel ground, so nothing has played this change yet: run \`pnpm e2e:local ${context.prNumber ?? '<this pull request>'} --post\` on a machine with a GPU before it lands. (A notice as of this check's run, which a status posted later does not re-run. It does not fail the check.)`,
     );
+  }
+
+  // Warn-only (the manager's ruling, 22.12.2026): seven speed mends, 2,311 lines, were built and did not land; nobody had asked first what removing the part whole would save.
+  const isSpeed = SPEED_BRANCH.test(context.branch ?? '') || SPEED_TITLE.test(context.title ?? '');
+  const speed = isSpeed ? code.filter((path) => path.startsWith('game/src/')) : [];
+  if (speed.length > 0) {
+    const line = labelled(body, 'Ceiling');
+    const form = '"Ceiling: <ms> <scene> from <the feel:split variant, the profile or the DECISIONS entry>", for example "Ceiling: 2.4 ms camp-night from nowater", or "Ceiling: n/a - <why this saves nothing itself>"';
+    const read = line === undefined ? null : CEILING_LINE.exec(line);
+    if (read !== null && Number(read[1]) < CEILING_FLOOR_MS && !OPENS_ITEM.test(read[3] ?? '')) {
+      warnings.push(`"Ceiling: ${line}" is ${read[1]} ms, under ${CEILING_FLOOR_MS} ms: such a part waits while a structural item is open (docs/team/PERFORMANCE.md, section 4). If this one opens a structural item, end the line with ", opens <the item>". (A notice: it does not fail the check.)`);
+    } else if (read === null && !REASONED_NA.test(line ?? '')) {
+      warnings.push(
+        `This pull request is speed work (${speed.slice(0, 3).join(', ')}${speed.length > 3 ? ', ...' : ''}) and ${line === undefined ? 'its body has no ceiling' : `"Ceiling: ${line}" is not the form`}: what is saved when the part is removed whole, read before the mend is built. Write ${form}. \`pnpm feel:split\` measures it. (A notice: it does not fail the check.)`,
+      );
+    }
+  }
+
+  // Warn-only, the same ruling: a check that never met the thing it is for passes everything, and nobody sees it.
+  const gates = exempt ? [] : changes.filter((c) => c.status.startsWith('A') && NEW_GATE_PATHS.test(c.path)).map((c) => c.path);
+  const failsOn = labelled(body, 'Fails on') ?? '';
+  if (gates.length > 0 && !REASONED_NA.test(failsOn)) {
+    const owed = [
+      ...(MEASURED_CASE.test(failsOn) ? [] : ['"Fails on: <the frame, clip or build that was refused> - <its number>"']),
+      ...(MEASURED_CASE.test(labelled(body, 'Passes on') ?? '') ? [] : ['"Passes on: <one that was approved> - <its number>"']),
+    ];
+    if (owed.length > 0) {
+      warnings.push(
+        `This pull request adds a check (${gates.slice(0, 3).join(', ')}${gates.length > 3 ? ', ...' : ''}). Run it on a real bad case and a real good one, and say in the body ${owed.join(' and ')}, both numbers from the same run. A file that judges nothing says "Fails on: n/a - <why>". (A notice: it does not fail the check.)`,
+      );
+    }
   }
 
   const treeLine = labelled(body, 'Tree');

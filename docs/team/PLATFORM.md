@@ -436,7 +436,7 @@ New rows in `docs/team/WORKFLOW.md` and lines in `.github/CODEOWNERS`
 | Creator tools | `mcp/` | Read-only, no token, no GitHub. The major version equals the content format. |
 | Hub data | `tools/src/hub/`, `schema/src/hub.ts` | Every number computed from a named source; a missing source leaves its section empty. |
 | Design | `design/` | Palette colours only; the frame is the signature; changes come with criteria. |
-| Team docs | `docs/team/` | Decisions in `DECISIONS.md` the same day. |
+| Team docs | `docs/team/` | Decisions in `decisions/` the same day. |
 
 ### 9.2 CI
 
@@ -458,6 +458,16 @@ checks job still runs, and the gate accepts exactly that skip and no other, so
 "Check, test, build and play" still reports on every pull request. A diff that
 cannot be read counts as code.
 
+A draft skips the browser jobs too, whatever it changes (since 2026-12-22): it
+will be pushed again, and those jobs are two thirds of a run's machine time.
+Its gate reports as "Draft - check, test and build (not played)", never under the
+required name, so a draft's green cannot stand in for the full one: once the
+draft is lifted, `ready_for_review` starts the full run on the same head and the
+branch rule waits for the check that only this run reports. The label `full-ci`
+on a draft plays the browser jobs early (`.github/workflows/full-ci.yml`), and
+while it stays every later push of that draft runs in full. A preview deploy
+(the label `preview`) of a draft follows its light run.
+
 `pnpm verify` gains `pnpm --filter web build` and the `web/` tests once the
 package exists (GRUNT item 4).
 
@@ -467,7 +477,7 @@ package exists (GRUNT item 4).
 |---|---|---|
 | `GITHUB_TOKEN` | provided by Actions | the loop |
 | `HUB_GITHUB_TOKEN` | Vercel project env (read-only token) | `pnpm hub:data` in Vercel builds |
-| `VERCEL_DEPLOY_HOOK` | repository secret: the address from the Vercel project's Settings > Git > Deploy Hooks (it starts with `https://api.vercel.com/`; the refresh refuses anything else), set with `gh secret set VERCEL_DEPLOY_HOOK --repo Bobikobi/GAME`, pasting the value at the prompt | the hourly refresh |
+| `VERCEL_DEPLOY_HOOK` | repository secret: the address from the Vercel project's Settings > Git > Deploy Hooks (it starts with `https://api.vercel.com/`; the refresh refuses anything else), set with `gh secret set VERCEL_DEPLOY_HOOK --repo Bobikobi/loomvale`, pasting the value at the prompt | the hourly refresh |
 | `KV_REST_API_URL`, `KV_REST_API_READ_ONLY_TOKEN` | repository secrets (read-only: nothing can be written with the token) | the hourly refresh reads the usage counters |
 | `KV_REST_API_URL`, `KV_REST_API_TOKEN` (or `UPSTASH_REDIS_REST_URL`, `UPSTASH_REDIS_REST_TOKEN`) | Vercel project env, set by the Marketplace integration (the `KV_` names) | the S-1 functions |
 

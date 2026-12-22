@@ -13,8 +13,10 @@
 import * as Phaser from 'phaser';
 import { type Bundle, type SpriteInfo, minuteOfDay, walkStepMs } from '@game/kernel';
 import { app } from '../app';
+import { sound } from '../audio';
 import { uiOriginals } from '../cast-scale-ui';
 import { FOOD_PROPS, HOME_PROPS, NATIVE, nativeEntries } from '../room-native';
+import { roomCentreY, roomZoom } from '../room-view';
 import { DESK, HOME_BACK_ROWS, type HomeFace, WALL_PIECE, homeFaces } from '../room-home';
 import { RICH, T } from '../config';
 import { adopt, densityOf, footOrigin, kitImage, kitSprite, retex } from '../kitart';
@@ -461,6 +463,7 @@ export class RoomScene extends Phaser.Scene {
     const y = Math.round(this.body.y) * unit + T / 2;
     this.player.setPosition(x, y);
     this.player.setDepth(Math.round(y) + 1);
+    this.follow();
   }
 
   private faceFrame(frame?: number): void {
@@ -568,6 +571,7 @@ export class RoomScene extends Phaser.Scene {
   leave(): void {
     if (this.leaving) return;
     this.leaving = true;
+    sound.sfx('latch');
     app.ui.setPrompt('');
     const done = () => {
       this.scene.stop();
@@ -581,17 +585,17 @@ export class RoomScene extends Phaser.Scene {
 
   // ------------------------------------------------------------ view
 
-  /** The whole room on screen, in whole device pixels per art pixel (view.ts), as large as the canvas allows. */
+  /** The room at the size of its view (room-view.ts), in whole device pixels per art pixel; where its height does not fit, the view follows the player. */
   private fit(): void {
-    const w = this.scale.width;
-    const h = this.scale.height;
-    const roomW = COLS * T + 2 * RIM;
-    const roomH = ROWS * T + 2 * RIM;
-    const k = Math.max(1, Math.floor(Math.min(w / (roomW * 4), h / (roomH * 4))));
-    const zoom = 4 * k;
     const cam = this.cameras.main;
-    cam.setZoom(zoom);
-    cam.centerOn((COLS * T) / 2, (ROWS * T) / 2);
+    cam.setZoom(roomZoom(this.scale.width, this.scale.height, COLS * T + 2 * RIM, ROWS * T + 2 * RIM));
     cam.setRoundPixels(true);
+    this.follow();
+  }
+
+  /** The camera ahead of the player's feet (`T / 2` above where the sheet is set down), held inside the room's walls. */
+  private follow(): void {
+    const cam = this.cameras.main;
+    cam.centerOn((COLS * T) / 2, roomCentreY(this.player.y - T / 2, this.scale.height / cam.zoom, -RIM, ROWS * T + RIM));
   }
 }

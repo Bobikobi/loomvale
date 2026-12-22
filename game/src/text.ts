@@ -10,7 +10,6 @@ import {
   type WearSlot,
   loadLimit,
   campBuilt,
-  campTile,
   findSlot,
   hazardsOf,
   hintReach,
@@ -225,7 +224,7 @@ export function questSteps(b: Bundle, s: PublicState, questId: string, tick = s.
       case 'build': {
         const c = b.camps[st.camp];
         const done = campBuilt(b, s, st.camp);
-        return { text: done ? `Build a ${c?.title ?? st.camp}` : need(c?.inputs ?? [], `build a ${c?.title ?? st.camp}`), done };
+        return { text: done ? `Build a ${c?.title ?? st.camp}` : need(c?.inputs ?? [], `build a ${c?.title ?? st.camp}${st.where ? ` ${st.where}` : ''}`), done };
       }
       case 'visit': {
         const slot = findSlot(b.map, st.slot);
@@ -305,11 +304,6 @@ export function digRiddleOpen(b: Bundle, s: PublicState, treasure: string): bool
 /** How far a hidden find shows: the kernel's reach, so the birds over a find and the find itself agree. */
 export function hintDistance(b: Bundle, s: PublicState): number {
   return hintReach(b, s);
-}
-
-export function campSpotOf(b: Bundle, campId: string): [number, number] | undefined {
-  const c = b.camps[campId];
-  return c ? campTile(b, c.slot) : undefined;
 }
 
 /** What a trader buys from the bag, by name, at the kernel's price for one unit: a worn tool that is the last unit pays less, and what pays nothing stays out. */

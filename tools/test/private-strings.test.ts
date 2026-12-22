@@ -63,9 +63,11 @@ describe('private strings', () => {
     const root = mkdtempSync(join(tmpdir(), 'private-strings-'));
     try {
       writeFileSync(join(root, 'DECISIONS.md'), `tried ${art('src', 'art', 'gone.ts')}\nunder ${heavy}\n`);
+      mkdirSync(join(root, 'decisions'));
+      writeFileSync(join(root, 'decisions', 'a.md'), `tried ${art('src', 'art', 'gone.ts')}\nunder ${heavy}\n`);
       writeFileSync(join(root, 'note.md'), `tried ${art('src', 'art', 'gone.ts')}\n`);
-      const hits = scanFiles(root, ['DECISIONS.md', 'note.md']);
-      expect(hits.map((h) => `${h.file}:${h.line}`)).toEqual(['DECISIONS.md:2', 'note.md:1']);
+      const hits = scanFiles(root, ['DECISIONS.md', 'decisions/a.md', 'note.md']);
+      expect(hits.map((h) => `${h.file}:${h.line}`)).toEqual(['DECISIONS.md:2', 'decisions/a.md:2', 'note.md:1']);
     } finally {
       rmSync(root, { recursive: true, force: true });
     }

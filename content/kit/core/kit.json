@@ -558,6 +558,82 @@
         },
         "scale": 0.37
       },
+      "props/town_fire_low_cold": {
+        "file": "props/town_fire_low_cold.png",
+        "w": 128,
+        "h": 160,
+        "density": 4,
+        "ramps": [
+          "bone",
+          "linen",
+          "fire",
+          "wood"
+        ],
+        "source": {
+          "spec": "tools/kit-gen/town-fire-stills.json",
+          "manifest": "tools/kit-gen/town-fire.manifest.jsonl:4"
+        },
+        "scale": 1.97
+      },
+      "props/town_fire_low_base": {
+        "file": "props/town_fire_low_base.png",
+        "w": 128,
+        "h": 160,
+        "density": 4,
+        "ramps": [
+          "bone",
+          "linen",
+          "fire",
+          "wood"
+        ],
+        "source": {
+          "spec": "tools/kit-gen/town-fire-stills.json",
+          "manifest": "tools/kit-gen/town-fire.manifest.jsonl:5"
+        },
+        "scale": 1.96
+      },
+      "props/flame_licking_a": {
+        "file": "props/flame_licking_a.png",
+        "w": 80,
+        "h": 120,
+        "density": 4,
+        "ramps": [
+          "fire"
+        ],
+        "source": {
+          "spec": "tools/kit-gen/town-fire-stills.json",
+          "manifest": "tools/kit-gen/town-fire.manifest.jsonl:1"
+        },
+        "scale": 1.4
+      },
+      "props/flame_licking_b": {
+        "file": "props/flame_licking_b.png",
+        "w": 80,
+        "h": 120,
+        "density": 4,
+        "ramps": [
+          "fire"
+        ],
+        "source": {
+          "spec": "tools/kit-gen/town-fire-stills.json",
+          "manifest": "tools/kit-gen/town-fire.manifest.jsonl:2"
+        },
+        "scale": 1.31
+      },
+      "props/flame_licking_c": {
+        "file": "props/flame_licking_c.png",
+        "w": 80,
+        "h": 120,
+        "density": 4,
+        "ramps": [
+          "fire"
+        ],
+        "source": {
+          "spec": "tools/kit-gen/town-fire-stills.json",
+          "manifest": "tools/kit-gen/town-fire.manifest.jsonl:3"
+        },
+        "scale": 1.04
+      },
       "props/campfire_unlit": {
         "file": "props/campfire_unlit.png",
         "w": 64,
@@ -885,6 +961,87 @@
         },
         "scale": 2.87
       },
+      "props/lantern_post_stone": {
+        "file": "props/lantern_post_stone.png",
+        "emitters": [
+          {
+            "row": "lamp",
+            "at": [
+              32,
+              65
+            ],
+            "foot": 192
+          }
+        ],
+        "w": 64,
+        "h": 192,
+        "density": 4,
+        "ramps": [
+          "bone",
+          "linen",
+          "fire",
+          "wood"
+        ],
+        "source": {
+          "spec": "tools/kit-gen/stone-fire-bowls.json",
+          "manifest": "tools/kit-gen/rich-wave.manifest.jsonl:185"
+        },
+        "scale": 2.18
+      },
+      "props/lantern_post_stone_b": {
+        "file": "props/lantern_post_stone_b.png",
+        "emitters": [
+          {
+            "row": "lamp",
+            "at": [
+              32,
+              80
+            ],
+            "foot": 192
+          }
+        ],
+        "w": 64,
+        "h": 192,
+        "density": 4,
+        "ramps": [
+          "bone",
+          "linen",
+          "fire",
+          "wood"
+        ],
+        "source": {
+          "spec": "tools/kit-gen/stone-fire-bowls.json",
+          "manifest": "tools/kit-gen/rich-wave.manifest.jsonl:186"
+        },
+        "scale": 1.93
+      },
+      "props/lantern_post_stone_c": {
+        "file": "props/lantern_post_stone_c.png",
+        "emitters": [
+          {
+            "row": "lamp",
+            "at": [
+              33,
+              78
+            ],
+            "foot": 192
+          }
+        ],
+        "w": 64,
+        "h": 192,
+        "density": 4,
+        "ramps": [
+          "bone",
+          "linen",
+          "fire",
+          "wood"
+        ],
+        "source": {
+          "spec": "tools/kit-gen/stone-fire-bowls.json",
+          "manifest": "tools/kit-gen/rich-wave.manifest.jsonl:187"
+        },
+        "scale": 1.9
+      },
       "props/log_fallen": {
         "file": "props/log_fallen.png",
         "w": 64,
@@ -930,6 +1087,26 @@
           "manifest": "tools/kit-gen/rich-wave.manifest.jsonl:152"
         },
         "scale": 2.61
+      },
+      "props/berries_fallen": {
+        "file": "props/berries_fallen.png",
+        "w": 16,
+        "h": 16,
+        "density": 4,
+        "ramps": [
+          "red"
+        ],
+        "scale": 0.16
+      },
+      "props/berries_fallen_b": {
+        "file": "props/berries_fallen_b.png",
+        "w": 16,
+        "h": 16,
+        "density": 4,
+        "ramps": [
+          "red"
+        ],
+        "scale": 0.15
       },
       "props/mushroom_patch": {
         "file": "props/mushroom_patch.png",
@@ -6922,7 +7099,7 @@
           "verb": "dig",
           "frame_ms": 70,
           "anchor": [
-            64,
+            63,
             103
           ],
           "fit_permille": 840
@@ -8173,16 +8350,16 @@
           "verb": "walk",
           "frame_ms": 90,
           "anchor": [
-            63,
-            101
+            56,
+            68
           ],
           "fit_permille": 1000,
           "head": [
-            63,
-            97
+            56,
+            67
           ]
         },
-        "scale": 0.19
+        "scale": 0.15
       },
       "creatures/trout_idle_left": {
         "file": "creatures/trout_idle_left.png",
@@ -8200,18 +8377,18 @@
           "creature": "core/trout",
           "view": "left",
           "verb": "idle",
-          "frame_ms": 150,
+          "frame_ms": 220,
           "anchor": [
-            63,
-            101
+            56,
+            68
           ],
           "fit_permille": 1000,
           "head": [
-            63,
-            97
+            56,
+            67
           ]
         },
-        "scale": 0.19
+        "scale": 0.15
       },
       "creatures/trout_walk_front": {
         "file": "creatures/trout_walk_front.png",
@@ -8231,16 +8408,16 @@
           "verb": "walk",
           "frame_ms": 90,
           "anchor": [
-            66,
-            110
+            63,
+            80
           ],
-          "fit_permille": 975,
+          "fit_permille": 1000,
           "head": [
-            66,
-            89
+            63,
+            55
           ]
         },
-        "scale": 0.44
+        "scale": 0.51
       },
       "creatures/trout_idle_front": {
         "file": "creatures/trout_idle_front.png",
@@ -8258,18 +8435,18 @@
           "creature": "core/trout",
           "view": "front",
           "verb": "idle",
-          "frame_ms": 150,
+          "frame_ms": 220,
           "anchor": [
-            66,
-            110
+            63,
+            80
           ],
-          "fit_permille": 975,
+          "fit_permille": 1000,
           "head": [
-            66,
-            89
+            63,
+            55
           ]
         },
-        "scale": 0.44
+        "scale": 0.51
       },
       "creatures/trout_walk_back": {
         "file": "creatures/trout_walk_back.png",
@@ -8289,16 +8466,16 @@
           "verb": "walk",
           "frame_ms": 90,
           "anchor": [
-            65,
-            110
+            63,
+            80
           ],
-          "fit_permille": 961,
+          "fit_permille": 1000,
           "head": [
-            65,
-            89
+            63,
+            55
           ]
         },
-        "scale": 0.43
+        "scale": 0.51
       },
       "creatures/trout_idle_back": {
         "file": "creatures/trout_idle_back.png",
@@ -8316,18 +8493,18 @@
           "creature": "core/trout",
           "view": "back",
           "verb": "idle",
-          "frame_ms": 150,
+          "frame_ms": 220,
           "anchor": [
-            65,
-            110
+            63,
+            80
           ],
-          "fit_permille": 961,
+          "fit_permille": 1000,
           "head": [
-            65,
-            89
+            63,
+            55
           ]
         },
-        "scale": 0.43
+        "scale": 0.51
       },
       "creatures/hare_walk_left": {
         "file": "creatures/hare_walk_left.png",
@@ -10214,7 +10391,7 @@
           "verb": "jog",
           "frame_ms": 120,
           "anchor": [
-            64,
+            63,
             103
           ],
           "fit_permille": 562,
@@ -11081,6 +11258,303 @@
           "spec": "tools/kit-gen/item-pictures-w2.json",
           "manifest": "tools/kit-gen/item-pictures.manifest.jsonl:7"
         }
+      },
+      "chars/pell_idle_front": {
+        "file": "chars/pell_idle_front.png",
+        "w": 128,
+        "h": 128,
+        "frames": 16,
+        "density": 4,
+        "ramps": [
+          "pell-coat",
+          "pell-hair",
+          "pell-skin",
+          "pell-shirt",
+          "pell-sash",
+          "pell-trousers",
+          "pell-boots"
+        ],
+        "scale": 0.99
+      },
+      "chars/pell_idle_left": {
+        "file": "chars/pell_idle_left.png",
+        "w": 128,
+        "h": 128,
+        "frames": 16,
+        "density": 4,
+        "ramps": [
+          "pell-coat",
+          "pell-hair",
+          "pell-skin",
+          "pell-shirt",
+          "pell-sash",
+          "pell-trousers",
+          "pell-boots"
+        ],
+        "scale": 1
+      },
+      "chars/pell_idle_back": {
+        "file": "chars/pell_idle_back.png",
+        "w": 128,
+        "h": 128,
+        "frames": 16,
+        "density": 4,
+        "ramps": [
+          "pell-coat",
+          "pell-hair",
+          "pell-skin",
+          "pell-shirt",
+          "pell-sash",
+          "pell-trousers",
+          "pell-boots"
+        ],
+        "scale": 0.97
+      },
+      "chars/pell_walk_left": {
+        "file": "chars/pell_walk_left.png",
+        "w": 128,
+        "h": 128,
+        "frames": 6,
+        "density": 4,
+        "ramps": [
+          "pell-coat",
+          "pell-hair",
+          "pell-skin",
+          "pell-shirt",
+          "pell-sash",
+          "pell-trousers",
+          "pell-boots"
+        ],
+        "scale": 1
+      },
+      "chars/ketil_idle_front": {
+        "file": "chars/ketil_idle_front.png",
+        "w": 128,
+        "h": 128,
+        "frames": 16,
+        "density": 4,
+        "ramps": [
+          "ketil-coat",
+          "ketil-hair",
+          "ketil-skin",
+          "ketil-pot",
+          "ketil-legs",
+          "ketil-boots",
+          "ketil-shirt"
+        ],
+        "scale": 0.99
+      },
+      "chars/ketil_idle_left": {
+        "file": "chars/ketil_idle_left.png",
+        "w": 128,
+        "h": 128,
+        "frames": 12,
+        "density": 4,
+        "ramps": [
+          "ketil-coat",
+          "ketil-hair",
+          "ketil-skin",
+          "ketil-pot",
+          "ketil-legs",
+          "ketil-boots",
+          "ketil-shirt"
+        ],
+        "scale": 0.99
+      },
+      "chars/ketil_idle_back": {
+        "file": "chars/ketil_idle_back.png",
+        "w": 128,
+        "h": 128,
+        "frames": 12,
+        "density": 4,
+        "ramps": [
+          "ketil-coat",
+          "ketil-hair",
+          "ketil-skin",
+          "ketil-pot",
+          "ketil-legs",
+          "ketil-boots",
+          "ketil-shirt"
+        ],
+        "scale": 0.99
+      },
+      "chars/ketil_walk_left": {
+        "file": "chars/ketil_walk_left.png",
+        "w": 128,
+        "h": 128,
+        "frames": 6,
+        "density": 4,
+        "ramps": [
+          "ketil-coat",
+          "ketil-hair",
+          "ketil-skin",
+          "ketil-pot",
+          "ketil-legs",
+          "ketil-boots",
+          "ketil-shirt"
+        ],
+        "scale": 0.99
+      },
+      "chars/ketil_walk_back": {
+        "file": "chars/ketil_walk_back.png",
+        "w": 128,
+        "h": 128,
+        "frames": 6,
+        "density": 4,
+        "ramps": [
+          "ketil-coat",
+          "ketil-hair",
+          "ketil-skin",
+          "ketil-pot",
+          "ketil-legs",
+          "ketil-boots",
+          "ketil-shirt"
+        ],
+        "scale": 0.99
+      },
+      "chars/wenna_idle_front": {
+        "file": "chars/wenna_idle_front.png",
+        "w": 128,
+        "h": 128,
+        "frames": 1,
+        "density": 4,
+        "ramps": [
+          "wenna-dress",
+          "wenna-cloth",
+          "wenna-skin",
+          "wenna-hair",
+          "wenna-shoes"
+        ],
+        "scale": 0.97
+      },
+      "chars/wenna_idle_left": {
+        "file": "chars/wenna_idle_left.png",
+        "w": 128,
+        "h": 128,
+        "frames": 1,
+        "density": 4,
+        "ramps": [
+          "wenna-dress",
+          "wenna-cloth",
+          "wenna-skin",
+          "wenna-hair",
+          "wenna-shoes"
+        ],
+        "scale": 0.99
+      },
+      "chars/wenna_idle_back": {
+        "file": "chars/wenna_idle_back.png",
+        "w": 128,
+        "h": 128,
+        "frames": 1,
+        "density": 4,
+        "ramps": [
+          "wenna-dress",
+          "wenna-cloth",
+          "wenna-skin",
+          "wenna-hair",
+          "wenna-shoes"
+        ],
+        "scale": 0.96
+      },
+      "chars/wenna_walk_left": {
+        "file": "chars/wenna_walk_left.png",
+        "w": 128,
+        "h": 128,
+        "frames": 6,
+        "density": 4,
+        "ramps": [
+          "wenna-dress",
+          "wenna-cloth",
+          "wenna-skin",
+          "wenna-hair",
+          "wenna-shoes"
+        ],
+        "scale": 0.99
+      },
+      "chars/maru_idle_front": {
+        "file": "chars/maru_idle_front.png",
+        "w": 128,
+        "h": 128,
+        "frames": 16,
+        "density": 4,
+        "ramps": [
+          "maru-robe",
+          "maru-staff",
+          "maru-skin",
+          "maru-hair"
+        ],
+        "scale": 0.99
+      },
+      "chars/maru_idle_left": {
+        "file": "chars/maru_idle_left.png",
+        "w": 128,
+        "h": 128,
+        "frames": 16,
+        "density": 4,
+        "ramps": [
+          "maru-robe",
+          "maru-staff",
+          "maru-skin",
+          "maru-hair"
+        ],
+        "scale": 1
+      },
+      "chars/maru_idle_back": {
+        "file": "chars/maru_idle_back.png",
+        "w": 128,
+        "h": 128,
+        "frames": 16,
+        "density": 4,
+        "ramps": [
+          "maru-robe",
+          "maru-staff",
+          "maru-skin",
+          "maru-hair"
+        ],
+        "scale": 0.99
+      },
+      "chars/maru_shift_front": {
+        "file": "chars/maru_shift_front.png",
+        "w": 128,
+        "h": 128,
+        "frames": 9,
+        "density": 4,
+        "ramps": [
+          "maru-robe",
+          "maru-staff",
+          "maru-skin",
+          "maru-hair"
+        ],
+        "scale": 0.99
+      },
+      "chars/maru_beard_front": {
+        "file": "chars/maru_beard_front.png",
+        "w": 128,
+        "h": 128,
+        "frames": 9,
+        "density": 4,
+        "ramps": [
+          "maru-robe",
+          "maru-staff",
+          "maru-skin",
+          "maru-hair"
+        ],
+        "scale": 0.97
+      },
+      "chars/maru_sky_front": {
+        "file": "chars/maru_sky_front.png",
+        "w": 128,
+        "h": 128,
+        "frames": 9,
+        "density": 4,
+        "ramps": [
+          "maru-robe",
+          "maru-staff",
+          "maru-skin",
+          "maru-hair"
+        ],
+        "scale": 0.97
       }
     },
     "ramps": [
@@ -11346,6 +11820,259 @@
           "#b57544",
           "#d7a873",
           "#e3b47c"
+        ]
+      },
+      {
+        "id": "pell-coat",
+        "steps": [
+          "#482c22",
+          "#573728",
+          "#68442d",
+          "#744e33",
+          "#81593c",
+          "#946f5a"
+        ]
+      },
+      {
+        "id": "pell-hair",
+        "steps": [
+          "#472821",
+          "#553327",
+          "#613b2b",
+          "#704530",
+          "#7d4f36",
+          "#875d4c"
+        ]
+      },
+      {
+        "id": "pell-skin",
+        "steps": [
+          "#856855",
+          "#a07465",
+          "#b1806c",
+          "#c49174",
+          "#d7a07d",
+          "#eeb285"
+        ]
+      },
+      {
+        "id": "pell-shirt",
+        "steps": [
+          "#a38e6d",
+          "#b19976",
+          "#beaa86",
+          "#c7b691",
+          "#d2c39f",
+          "#e0d3af"
+        ]
+      },
+      {
+        "id": "pell-sash",
+        "steps": [
+          "#5c1b1e",
+          "#692021",
+          "#7a2625",
+          "#892c28",
+          "#97302b",
+          "#a7382c"
+        ]
+      },
+      {
+        "id": "pell-trousers",
+        "steps": [
+          "#4b3b25",
+          "#534128",
+          "#5a472b",
+          "#634c2e",
+          "#6b5230",
+          "#755b33"
+        ]
+      },
+      {
+        "id": "pell-boots",
+        "steps": [
+          "#412822",
+          "#4e3127",
+          "#59392c",
+          "#664431",
+          "#734c35",
+          "#82583a"
+        ]
+      },
+      {
+        "id": "ketil-coat",
+        "steps": [
+          "#544940",
+          "#5f544b",
+          "#6c6158",
+          "#786e63",
+          "#857c6f",
+          "#8c8578"
+        ]
+      },
+      {
+        "id": "ketil-hair",
+        "steps": [
+          "#38322e",
+          "#423935",
+          "#4a403a",
+          "#534840",
+          "#5b4f44",
+          "#6e5d50"
+        ]
+      },
+      {
+        "id": "ketil-skin",
+        "steps": [
+          "#7c5747",
+          "#8b6551",
+          "#9f765f",
+          "#b1866c",
+          "#c39577",
+          "#d5a685"
+        ]
+      },
+      {
+        "id": "ketil-pot",
+        "steps": [
+          "#77594a",
+          "#8a6553",
+          "#9b725b",
+          "#ac7e62",
+          "#bc8969",
+          "#d69c75"
+        ]
+      },
+      {
+        "id": "ketil-legs",
+        "steps": [
+          "#4c4137",
+          "#584c41",
+          "#66594b",
+          "#736456",
+          "#807264",
+          "#8d8173"
+        ]
+      },
+      {
+        "id": "ketil-boots",
+        "steps": [
+          "#4b3f38",
+          "#56483f",
+          "#625246",
+          "#6f5c4d",
+          "#796653",
+          "#89715b"
+        ]
+      },
+      {
+        "id": "ketil-shirt",
+        "steps": [
+          "#6d5d4e",
+          "#7a6957",
+          "#877764",
+          "#95866f",
+          "#a19077",
+          "#cc9c7f"
+        ]
+      },
+      {
+        "id": "wenna-dress",
+        "steps": [
+          "#5f3a2d",
+          "#6f4733",
+          "#835538",
+          "#94633e",
+          "#a47143",
+          "#a88965"
+        ]
+      },
+      {
+        "id": "wenna-cloth",
+        "steps": [
+          "#b79a74",
+          "#bda17b",
+          "#c3a981",
+          "#c8af88",
+          "#cdb68e",
+          "#d3be99"
+        ]
+      },
+      {
+        "id": "wenna-skin",
+        "steps": [
+          "#522f27",
+          "#5f372c",
+          "#6d3f30",
+          "#7a4734",
+          "#865037",
+          "#96593d"
+        ]
+      },
+      {
+        "id": "wenna-hair",
+        "steps": [
+          "#291e1e",
+          "#312423",
+          "#3a2a28",
+          "#41302b",
+          "#493630",
+          "#513c33"
+        ]
+      },
+      {
+        "id": "wenna-shoes",
+        "steps": [
+          "#4a3027",
+          "#56392d",
+          "#634332",
+          "#6f4d36",
+          "#7e573b",
+          "#8f6441"
+        ]
+      },
+      {
+        "id": "maru-robe",
+        "steps": [
+          "#4c342e",
+          "#593e34",
+          "#66493a",
+          "#74533f",
+          "#846145",
+          "#8f6848"
+        ]
+      },
+      {
+        "id": "maru-staff",
+        "steps": [
+          "#53382d",
+          "#5f4134",
+          "#6c4b39",
+          "#785640",
+          "#856046",
+          "#936e5b"
+        ]
+      },
+      {
+        "id": "maru-skin",
+        "steps": [
+          "#9d715b",
+          "#b17f66",
+          "#c28e72",
+          "#d59d7c",
+          "#e1ad88",
+          "#eabb95"
+        ]
+      },
+      {
+        "id": "maru-hair",
+        "steps": [
+          "#6c534b",
+          "#7d6c62",
+          "#928176",
+          "#a4958a",
+          "#b8ab9d",
+          "#cbc2b3"
         ]
       }
     ]
