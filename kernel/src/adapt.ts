@@ -46,6 +46,25 @@ export function adaptState(bundle: Bundle, saved: State): State | undefined {
   p.bag = keepKeys(p.bag, bundle.items);
   if (p.huntStock) p.huntStock.bag = keepKeys(p.huntStock.bag, p.bag);
   p.wear = keepKeys(p.wear, bundle.items);
+  // what lies on the ground or in a pack a fall left is the bag's kind of thing: an item that left the content leaves these too
+  const keepPiles = <T>(piles: Record<string, Record<string, T>>): Record<string, Record<string, T>> =>
+    Object.fromEntries(Object.entries(piles).flatMap(([key, pile]) => {
+      const kept = keepKeys(pile, bundle.items);
+      return Object.keys(kept).length > 0 ? [[key, kept]] : [];
+    }));
+  if (p.ground) p.ground = keepPiles(p.ground);
+  if (p.groundWear) p.groundWear = keepPiles(p.groundWear);
+  if (p.huntStock) p.huntStock.ground = keepPiles(p.huntStock.ground);
+  if (p.packs) {
+    for (const pack of p.packs) {
+      pack.items = keepKeys(pack.items, bundle.items);
+      if (pack.wear) pack.wear = keepKeys(pack.wear, bundle.items);
+      if (pack.batches) pack.batches = keepKeys(pack.batches, bundle.items);
+      if (pack.drops) pack.drops = pack.drops.map((item) => (item !== null && item in bundle.items ? item : null));
+    }
+    p.packs = p.packs.filter((pack) => Object.keys(pack.items).length > 0);
+    if (p.packs.length === 0) delete p.packs;
+  }
   p.made = keepKeys(p.made, bundle.recipes);
   p.quests = keepKeys(p.quests, bundle.quests);
   p.rep = keepKeys(p.rep, bundle.npcs);
