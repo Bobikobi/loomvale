@@ -12,6 +12,9 @@ export const NATIVE = 'room:';
 /** The furniture of the food room, by name under `props/` (the floor's tiles are 16 px and never reduced). */
 export const FOOD_PROPS: readonly string[] = ['room_wall_left', 'room_wall_right', 'runner', 'door_mat', 'hearth', 'shop_window', 'jar_shelf', 'counter', 'scale', 'shop_cat', 'pear_barrel', 'mushroom_crate', 'potted_herb', 'flour_sack'];
 
+/** The pieces of a character's home, by name under `props/` (the desk and the wall map of the cottage room, DECISIONS 2026-12-21): loaded only when a character has a home. */
+export const HOME_PROPS: readonly string[] = ['maru_desk', 'maru_map'];
+
 /** The native entry of each ref a painted land reduced, under its room name; a ref nothing reduced (the pixel ground, a 16 px sheet) has none. */
 export function nativeEntries(refs: Iterable<string>, originals: ReadonlyMap<string, SpriteInfo>): Map<string, SpriteInfo> {
   const out = new Map<string, SpriteInfo>();

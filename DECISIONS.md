@@ -7379,6 +7379,10 @@ The owner approved exact-tile contact on 07.12 at 14:3x. A report settles time i
 - **Sped (21.12, measured):** the six left-view takes sped by dropping frames to a 0.52 s cycle (NF21SKSLL1-3, NF21ELSLL1-3) keep about 4 steps a second, but the planted foot sweeps only 0.15-0.21 H a step where the slow walk at 2.46 H/s needs about 0.6 H: in the game the feet would skate about 70%; head travel 0.011-0.022 H. A code bob would lift the head only, so none is built and no trial sheets are cut.
 - **Retry when:** a prompt route or model draws a cycle under 0.8 s and a planted foot sweeping at least 0.5 H a step in a test take. Model: Sonnet 5.5. Link: drafts NF21SKSLL1 to NF21ELSLB3.
 
+## 2026-12-21 ✅ A body's night light: head cap 1.5, mean 0.5, and a person's lift by a twin that fades out in the pool; the owner picked C' (track #1204, #1618)
+- B: `high` 1.5, new `mean` 0.5 (CPU and GPU). By the lamp at 22:00 person over ground x1.30 -> 1.14, head over body 1.35 -> 1.25; noon 0 px.
+- C' (`BODY_NIGHT.on`): an additive twin of the sprite at `lift - 1`, faded by the pool's level at his feet. A flat 1.3 read x1.32 at the lamp; faded 1.15. Skin in the dark 34 -> 44.
+- The owner's pick, hub card body-night-light-1221, 21.12 17:43: C'. His note: he sees no difference, but the lamp itself does not glow. Chosen for its form; the frame gate's draws (328) and binds (628) read equal. The size 1.3 stays his.
 ## 2026-12-21 ✅ Maru stands one tile west of his door's step, so the step is free for his door (public #1521)
 
 His place was the centre of `core/elder-house`, (13, 2): the tile his painted door is drawn at, where a player must stand to use it. The slot now starts at x 11, so he stands at (12, 2) and the step is free; the house tile above it stays solid.
@@ -7413,6 +7417,13 @@ The map on the wall of Maru's room opens to a line. The line is data on `npc.hom
 - **Result:** twin pairs on the 17 standing oaks with 1 to 5 drawings: 54, 23, 12, 6, 3; the plain hash leaves 54, 36, 13, 16, 12.
 - **Family:** what knows a piece by name asks `familyOf` first, so a further drawing takes the first one's recolour, size, seat, facing and 3D model.
 - **Retry when:** five oaks still leave a twin in view. Model: Claude. Link: this pull request.
+## 2026-12-22 ⏸ The charter's "sampled audio is not part of the valley" is superseded: the owner's sampled score ships
+
+VALLEY_CHARTER section 6 (G7, the manager, 28.11) made the synth the only source. It contradicted the owner's older, higher pick of 30.10: real instruments by default.
+Now: the sampled set by default, the synth by the player's switch. 0 bytes of audio before the wake; then the routine streams (1,299,841 bytes), each loop comes with its state (all five 2,418,101).
+The 1 MB of B17 was about the first download, so this keeps it.
+**Retry when:** the set cannot load within a minute on a mid-range phone on a slow line. Model: claude-sonnet-5-6. Link: PR #1682.
+
 ## 2026-12-22 ✅ A lane's heavy work runs on GitHub's machines, started by a pushed branch that carries the job as data (track #1661)
 
 **Chosen:** `pnpm remote` pushes `run/<slot>/<job>`: one commit without history holding the workflow, the runner and `job.json`; the machine checks out the lane's commit beside it. The job sees exactly the lane's commit, and an old branch needs none of these files.
@@ -7423,3 +7434,24 @@ The map on the wall of Maru's room opens to a line. The line is data on `npc.hom
 
 The quest-designer, the story-keeper and the player eye had no word for "I could not judge": a review with a missing file ended as a pass or an unsure. Each now lists its inputs as FOUND or ABSENT and answers `NOT ASSESSED: <what is missing>`. `tools/src/pr-rules.ts` lets the line through with a warning, since a failure would push a session to write a pass it did not earn; a line with no reason is refused on the quest and story lines. `docs/team/HUMAN_PLAYTEST.md` records what a first-time player understood. `REVIEW.md` holds only rules this repo already states and a diff can show.
 **Retry when:** a merged pull request's body still says NOT ASSESSED (found by hand, no check looks): then the line fails the check. Model: claude-opus-5-6. Link: this pull request.
+## 2026-12-22 ✅ A swimmer keeps to the water the painting draws, not to the map's water tiles (public #1660)
+
+**Seen:** a trout half over the sand. The map calls a river tile water from bank to bank; the painted river is about one tile wide north of the lake.
+**Result:** 4 of the trout's 7 anchors had no room for its 29 by 30 px body; they moved to (8,4), (8,8), (9,16), (9,2). `dryTiles` (`game/src/painted-wild.ts`) reads the still water's field and shuts each tile where a `swim` kind could show past the water, standing or between tiles (`WildWorld.dry`). Until the field is read every tile is shut. Tests hold the anchors, 8 minutes of steps and the sheets' size.
+**Not here:** the picture, a trout seen from its side in all three views.
+**Retry when:** a larger swimmer comes (`SWIM_BODY`) or the river is repainted. Model: claude-opus-5-6. Link: #1663.
+## 2026-12-22 ✅ No node stands behind a painted crown: the hidden nodes are moved and `pnpm check` holds it (public #1553)
+- **Found:** 21 of 68 nodes had their middle under a painted piece drawn in front.
+- **What:** their slots move to clear tiles; each kind keeps its number. `tools/src/node-crowns.ts` makes a node behind a crown an error.
+- **Old logs:** a moved node broke the replay of an opening that gathered on its old tile. `map.moved_nodes` lists the old tiles: a logged gather plays there, a live one is refused.
+- **Why a crowns file:** CI does not fetch the scene. `valley-v1.crowns.json` carries its checksum: a new scene without `pnpm painted:crowns` fails.
+- **Retry when:** a node must stand in a dense wood: read the pixels, not the box.
+- Model: Claude Opus 5.6.
+## 2026-12-21 ✅ Maru's room gets a desk to search and a map to read, both from the content (public #1521, PR 2b)
+
+The cottage room draws a writing desk and a wall map only where the character's data has them: a searchable on the home (`core/maru-desk`: reed, herb, pottery shard, old coin, all priced) and the home's `note`. Facing the desk shows "Search Maru's desk" and A opens the search window from the doorstep; facing the map shows "Look at the map" and A shows Maru's line under his name: "My map of the ruins. I marked the arch at the north end. After dark, they say." The first wording ("go there after dark") broke his own line "I do not walk the ruins after dark" and was cut (story-keeper). Pieces: `maru_desk` and `maru_map`, drawn by `kit:gen` from the counter and the food shop's board.
+**Retry when:** a second home needs different furniture: then a list of pieces per home, not more fixed tiles. Model: claude-sonnet-5-5. Link: this pull request.
+## 2026-12-22 ✅ A home carries one optional `bed`: the flag that makes its cellar a place to sleep (public #1521, schema for PR 3a)
+
+`home.bed` (optional boolean, left out: no bed) says a house has a bed the player may sleep in (the cellar Maru gives, DECISIONS 2026-12-21). Split from the sleep action's pull request because `schema/src/index.ts` is a shared file (AGENTS.md: its own small pull request first, the manager's ruling, as for `home.note`). Nothing reads the field yet and no content sets it; the kernel's `sleep` action and its tests land in the next pull request.
+**Retry when:** a home needs more than one bed or a bed that is not a cellar: then a list or a piece keyed by room, not more flags. Model: claude-sonnet-5-5. Link: this pull request.

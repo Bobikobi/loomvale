@@ -5,7 +5,7 @@
  * GPU, about 4-5 ms a body), so the pool takes it only under `hold=gpubody` (DECISIONS 2026-12-18); the speed comes when it draws in the game's own context with no
  * readback. The CPU fill stays the oracle (`compareTexels`, the browser test e2e/gpu-parity.ts) and the fallback (no WebGL2, no float targets, a lost context, a failed check).
  */
-import { CASTER_LIGHT, GLASS } from './light';
+import { CASTER_LIGHT, GLASS, bodyMean } from './light';
 import type { CasterRaster, CasterView, ReadyLight, SheetMaps } from './pool-casters';
 import { KNEE, glowTexel } from './pool-casters';
 import { SQUASH } from './ring';
@@ -52,6 +52,7 @@ uniform float uLutMax;
 uniform vec3 uBase;
 uniform float uPasses;
 uniform vec4 uT;            // relief, gain, low, high
+uniform float uMean;        // the body's mean over the plain levels (CASTER_LIGHT.mean)
 uniform vec2 uFo;           // foLow, foHigh
 uniform bool uGOn;          // the evening's grade (grade-shader.ts gradeTopOf at the figure, pool 1)
 uniform vec3 uGM0;
@@ -247,7 +248,7 @@ void main() {
   if (uPass == 1) { o = vec4(top0, wsum0 <= 1e-6 ? top0 : top0 * max(uT.z, min(uT.w, 1.0 + uT.y * (ssum0 / wsum0 - 1.0))), 0.0, 1.0); return; }
   if (uRim && onRim(i, j)) { o = vec4(0.0); return; }
   vec4 sum = texelFetch(uSum, ivec2(0, 0), 0);
-  if (sum.y > 1e-6 && abs(sum.x - sum.y) > 1e-9) share *= sum.x / sum.y;
+  if (sum.y > 1e-6) share *= sum.x / sum.y * uMean;
   uint flags = uHasFlags ? texelFetch(uFlags, ivec2(px, py), 0).r : 0u;
   vec3 t;
   if ((flags & 4u) != 0u) t = uGlow;
@@ -364,6 +365,8 @@ export interface BodyMore {
   glass?: { tint: readonly number[]; burn: number };
   poolBase: readonly number[];
   keep?: Float32Array;
+  /** the body's night lift by its twin (light.ts twinLift): the pool's light takes over it, and the knee holds the body under white from the base times it */
+  twin?: number;
 }
 
 /** The GPU's texels against the CPU's: how many both lit, the most any channel differs and how many differ by more than 2 levels; texels only the GPU lit (what stands in front, which the pool's mask takes out) and only the CPU lit (a fault). */
@@ -627,6 +630,7 @@ export class GpuBodyLight {
       gl.uniform3f(this.loc(m, 'uBase'), base[0]!, base[1]!, base[2]!);
       gl.uniform1f(this.loc(m, 'uPasses'), passes);
       gl.uniform4f(this.loc(m, 'uT'), T.relief, T.gain, T.low, T.high);
+      gl.uniform1f(this.loc(m, 'uMean'), bodyMean(more.twin ?? 1));
       gl.uniform2f(this.loc(m, 'uFo'), T.foLow, T.foHigh);
       gl.uniform1i(this.loc(m, 'uGOn'), grade ? 1 : 0);
       if (grade) {
