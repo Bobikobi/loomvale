@@ -32,3 +32,14 @@ test('while the page is hidden the night makes no sound to fall all at once when
   vi.advanceTimersByTime(20_000);
   expect(a.started()).toBeGreaterThan(heard);
 });
+
+test('a long night does not hold on to every cricket that ever sang', () => {
+  const a = audio();
+  const player = new AmbiencePlayer(a.context, a.node);
+  player.play('night');
+  const held = () => (player as unknown as { active: { sources: unknown[] } }).active.sources.length;
+  const atFirst = held();
+  vi.advanceTimersByTime(3_600_000);
+  expect(a.started()).toBeGreaterThan(1_000);
+  expect(held()).toBe(atFirst);
+});
