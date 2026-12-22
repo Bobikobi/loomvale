@@ -436,7 +436,7 @@ New rows in `docs/team/WORKFLOW.md` and lines in `.github/CODEOWNERS`
 | Creator tools | `mcp/` | Read-only, no token, no GitHub. The major version equals the content format. |
 | Hub data | `tools/src/hub/`, `schema/src/hub.ts` | Every number computed from a named source; a missing source leaves its section empty. |
 | Design | `design/` | Palette colours only; the frame is the signature; changes come with criteria. |
-| Team docs | `docs/team/` | Decisions in `DECISIONS.md` the same day. |
+| Team docs | `docs/team/` | Decisions in `decisions/` the same day. |
 
 ### 9.2 CI
 

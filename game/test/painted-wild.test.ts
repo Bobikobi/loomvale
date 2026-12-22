@@ -11,7 +11,7 @@ import { type State, newState, step, tagAt, wildKindOf, wildStep, wildWorld } fr
 
 import { readPng } from '../../tools/src/pngcache';
 import { loadBundle } from '../../tools/test/helpers/world.js';
-import { type DrawnWater, SWIM_BODY, dryTiles, shutTiles } from '../src/painted-wild';
+import { type DrawnWater, FISH_REACH, FISH_ROOM, SWIM_BODY, dryTiles, openWater, shutTiles } from '../src/painted-wild';
 
 /** scene px a texel of the water field (painted.ts ART) */
 const ART = 4;
@@ -78,6 +78,24 @@ describe('a swimmer stays in the water the painting draws', () => {
     const dry = new Set(dryTiles(water, scene.cell, 1, 1, w, h));
     expect(swimmers().length).toBeGreaterThan(0);
     expect(swimmers().filter((s) => dry.has(s.y * w + s.x))).toEqual([]);
+  });
+
+  test('every fishing tile of the map draws its fish and float on painted water near it', () => {
+    const slots = bundle.map.slots.filter((q) => Object.values(bundle.resources).some((r) => r.game === 'fish' && r.place?.slot === q.id));
+    expect(slots.length).toBeGreaterThan(0);
+    for (const q of slots) {
+      for (let y = q.y; y < q.y + q.h; y++) for (let x = q.x; x < q.x + q.w; x++) {
+        if (tagAt(bundle.map, x, y) !== 'water') continue;
+        const mid = [(x - 0.5) * scene.cell, (y - 0.5) * scene.cell] as const;
+        const at = openWater(water, ...mid);
+        expect(at, `tile ${x},${y}`).toBeDefined();
+        expect(Math.hypot(at![0] - mid[0], at![1] - mid[1])).toBeLessThanOrEqual(FISH_REACH);
+        for (let dy = -FISH_ROOM.y; dy < FISH_ROOM.y; dy++) for (let dx = -FISH_ROOM.x; dx < FISH_ROOM.x; dx++) {
+          expect(water.alpha[Math.floor((at![1] + dy) / ART) * water.gw + Math.floor((at![0] + dx) / ART)]!).toBeGreaterThanOrEqual(128);
+        }
+      }
+    }
+    expect(openWater(undefined, 100, 100)).toBeUndefined();
   });
 
   test('no swimmer is drawn past the water\'s edge, standing or between two tiles, while it grazes and while it flees', () => {
