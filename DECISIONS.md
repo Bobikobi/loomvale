@@ -7325,6 +7325,7 @@ The owner approved exact-tile contact on 07.12 at 14:3x. A report settles time i
 
 ## 2026-12-20 ✅ The jog's bob is topped up to the target by each body's height, not added whole under a 3 px cliff (supersedes the cutoff of 2026-12-16)
 The 2026-12-16 rule added the whole 4 px bob only on a sheet whose own head travelled under `jogBobBelow` 3 art px. The new woman's side jog travels 2.98 art px by itself, so it got 2.98 + 4 = about 7 px = 0.14 H against 0.06-0.10 H in the walk study. The code now adds `round(4 * bodyH / 50 - own)` (zero when negative); `jogBobBelow` is gone. A flat 4 px target failed the band on the old elf side jog (0.058 H) and the skeleton (0.106 H), hence the body-height share. Evidence: `game/test/jog-bob-sheets.test.ts` holds every shipped jog sheet in 0.06-0.10 H. Retry when: the study's band changes. Model: sonnet. PR #1604.
+
 ## 2026-12-20 ✅ No campfire stands in the town: the ring `core/elder-hearth` leaves the map; a retired-fire list keeps old logs replaying (owner's ruling, fix desk)
 - **Ruling:** the owner, 20.12: campfires are outside the town. The unlit ring left of Maru's house (13,3, #120) is gone; a town fire is planned in #1602 under a new id (`pnpm check` refuses a prop that takes a retired id). Maru's line: "This hearth by my door" became "The hearth in my house"; no step changed.
 - **Measured:** a log that fed the ring stopped replaying: the opening was not kept, and the account's proof failed at the feed, so no board post (play lost nothing).
