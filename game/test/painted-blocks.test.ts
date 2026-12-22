@@ -37,7 +37,7 @@ const withLines = trunkDiscsOf([...scene.feet, ...blockFeet(blocks)], O, O);
 const UNTIL = blocks.lines.flatMap((l) => (l.until === undefined ? [] : [l.until]));
 const openedLines = trunkDiscsOf([...scene.feet, ...blockFeet(standingBlocks(blocks, UNTIL))], O, O);
 const openedSlots = map.slots.filter((s) => UNTIL.includes(s.id));
-const openedTiles: Open = (x, y) => open(x, y) || openedSlots.some((s) => x >= s.x && x < s.x + s.w && y >= s.y && y < s.y + s.h);
+const openedTiles: Open = (x, y, from) => open(x, y, from) || openedSlots.some((s) => x >= s.x && x < s.x + s.w && y >= s.y && y < s.y + s.h);
 const DIRS: readonly (readonly [number, number])[] = [[1, 0], [1, 1], [0, 1], [-1, 1], [-1, 0], [-1, -1], [0, -1], [1, -1]];
 const DT = 1000 / 60;
 type P = [number, number];
