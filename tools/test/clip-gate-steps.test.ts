@@ -84,6 +84,10 @@ describe('step-slip: a planted foot against the step', () => {
     expect(line).toMatchObject({ pass: false, value: { worst: 0, fps: 30, unread: expect.stringContaining('hides') } });
   });
 
+  test('a log whose body never moves in art px is refused: its frame rate cannot be read', () => {
+    expect(slipLine(take().map((r) => ({ ...r, bpx: 1000 })))).toMatchObject({ pass: false, value: expect.stringContaining('no steady stretch') });
+  });
+
   test('too few planted feet give no verdict', () => {
     expect(slipLine(take({ frames: 90 }))).toMatchObject({ pass: false, value: { unread: expect.stringContaining('too few') } });
   });

@@ -176,7 +176,7 @@ export function readSteps(rows: readonly Row[], cells: readonly Cell[], stepsPer
       if (i > 0) pictures += (at - Number(s[i - 1]!.frame) + cells.length) % cells.length;
     }
   }
-  if (!(ground > 0) || pictures === 0) throw new Error(`the log has no steady stretch of ${tex}`);
+  if (!(ground > 0) || !(artPx > 0) || pictures === 0) throw new Error(`the log has no steady stretch of ${tex}`);
   const steps = (pictures * stepsPerCycle) / cells.length;
   const step = ground / steps;
 
