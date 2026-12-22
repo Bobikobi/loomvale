@@ -228,6 +228,18 @@
         "x": 4,
         "y": 14,
         "last_content": "0.1.22"
+      },
+      {
+        "id": "ceosisrael/glade-figs#0",
+        "x": 3,
+        "y": 13,
+        "last_content": "0.1.22"
+      },
+      {
+        "id": "core/oak-trees#4",
+        "x": 5,
+        "y": 11,
+        "last_content": "0.1.22"
       }
     ],
     "legend": {
@@ -1494,8 +1506,8 @@
         "w": 1,
         "h": 1,
         "solid": true,
-        "x": 36,
-        "y": 6
+        "x": 35,
+        "y": 5
       },
       {
         "id": "core/branch-heap",
@@ -1579,8 +1591,8 @@
       },
       {
         "sprite": "core/base-kit:props/dead_tree",
-        "x": 26,
-        "y": 5,
+        "x": 25,
+        "y": 6,
         "w": 1,
         "h": 1,
         "solid": true
@@ -1595,8 +1607,8 @@
       },
       {
         "sprite": "core/base-kit:props/dead_tree",
-        "x": 25,
-        "y": 10,
+        "x": 22,
+        "y": 15,
         "w": 1,
         "h": 1,
         "solid": true
@@ -2623,7 +2635,7 @@
         },
         {
           "x": 38,
-          "y": 12,
+          "y": 11,
           "kind": "core/large-stone"
         },
         {
@@ -3197,9 +3209,23 @@
         "tag": "grove",
         "label": "Quiet glade",
         "x": 2,
-        "y": 12,
+        "y": 11,
         "w": 3,
-        "h": 4
+        "h": 5,
+        "tiles": [
+          {
+            "x": 4,
+            "y": 11
+          },
+          {
+            "x": 2,
+            "y": 12
+          },
+          {
+            "x": 4,
+            "y": 12
+          }
+        ]
       },
       {
         "id": "core/grove-clearing",
@@ -3341,8 +3367,8 @@
         "id": "core/lone-oak-3",
         "kind": "resource",
         "tag": "grove",
-        "x": 5,
-        "y": 11,
+        "x": 2,
+        "y": 8,
         "w": 1,
         "h": 1
       },

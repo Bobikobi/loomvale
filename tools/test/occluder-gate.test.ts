@@ -71,11 +71,11 @@ describe('the valley\'s solid props', () => {
   const rows = checkProps(land.props, land.strips, land.standing);
 
   test('the props the baseline names are read, not skipped', () => {
-    for (const name of ['dead_tree@26,5', 'dead_tree@18,8', 'rubble@19,12']) expect(rows.map((r) => r.name), name).toContain(name);
+    for (const name of ['dead_tree@25,6', 'dead_tree@18,8', 'rubble@19,12']) expect(rows.map((r) => r.name), name).toContain(name);
   });
   test('a dead tree set beside the town wall (27, 3) has plate pixels in front of it and the strips cover them', () => {
-    // the valley's own tree stood here until 22.12, when it moved to (26, 5) to mark the opened stair; the wall and its strips are the valley's still
-    const moved = land.props.find((p) => p.sprite.endsWith('props/dead_tree') && p.x === 26 && p.y === 5)!;
+    // the valley's own tree stood here until 22.12, when it moved to mark the opened stair (now at 25, 6); the wall and its strips are the valley's still
+    const moved = land.props.find((p) => p.sprite.endsWith('props/dead_tree') && p.x === 25 && p.y === 6)!;
     const there = [{ ...moved, x: 27, y: 3 }];
     const tree = checkProps(there, land.strips, land.standing)[0]!;
     expect(tree.name).toBe('dead_tree@27,3');

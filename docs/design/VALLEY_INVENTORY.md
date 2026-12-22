@@ -609,7 +609,7 @@ Taken under a painted base: the painting covers every tile, so the ground's tile
 | core/wolf-meat | item | carried | rich | hunted; core/base-kit:items/raw-meat | content/core/items/goods.json |
 | core/woven-mat | item | carried | rich | made; core/base-kit:items/woven-mat | content/core/recipes/woven-mat.json |
 | core/woven-reed-coat | item | carried | rich | made; core/base-kit:items/woven-reed-coat | content/core/recipes/woven-reed-coat.json |
-| ceosisrael/glade-figs#0 | node | 3,13 | rich | gives ceosisrael/fig; ceosisrael/kit:props/fig_bush | content/extensions/ceosisrael/resources/glade-figs.json |
+| ceosisrael/glade-figs#0 | node | 4,11 | rich | gives ceosisrael/fig; ceosisrael/kit:props/fig_bush | content/extensions/ceosisrael/resources/glade-figs.json |
 | ceosisrael/glade-figs#1 | node | 2,12 | rich | gives ceosisrael/fig; ceosisrael/kit:props/fig_bush | content/extensions/ceosisrael/resources/glade-figs.json |
 | ceosisrael/glade-figs#2 | node | 4,12 | rich | gives ceosisrael/fig; ceosisrael/kit:props/fig_bush | content/extensions/ceosisrael/resources/glade-figs.json |
 | core/bank-herbs#0 | node | 6,8 | rich | gives core/herb; core/base-kit:props/herb_plant | content/core/resources/bank-herbs.json |
@@ -648,7 +648,7 @@ Taken under a painted base: the painting covers every tile, so the ground's tile
 | core/oak-trees#16 | node | 28,20 | rich | gives core/log; core/base-kit:props/tree_oak | content/core/resources/oak-trees.json |
 | core/oak-trees#2 | node | 2,10 | rich | gives core/log; core/base-kit:props/tree_oak | content/core/resources/oak-trees.json |
 | core/oak-trees#3 | node | 1,13 | rich | gives core/log; core/base-kit:props/tree_oak | content/core/resources/oak-trees.json |
-| core/oak-trees#4 | node | 5,11 | rich | gives core/log; core/base-kit:props/tree_oak | content/core/resources/oak-trees.json |
+| core/oak-trees#4 | node | 2,8 | rich | gives core/log; core/base-kit:props/tree_oak | content/core/resources/oak-trees.json |
 | core/oak-trees#5 | node | 14,10 | rich | gives core/log; core/base-kit:props/tree_oak | content/core/resources/oak-trees.json |
 | core/oak-trees#6 | node | 27,6 | rich | gives core/log; core/base-kit:props/tree_oak | content/core/resources/oak-trees.json |
 | core/oak-trees#7 | node | 20,7 | rich | gives core/log; core/base-kit:props/tree_oak | content/core/resources/oak-trees.json |
@@ -690,7 +690,7 @@ Taken under a painted base: the painting covers every tile, so the ground's tile
 | core/ember-camp | prop | 18,15 | rich | core/base-kit:props/campfire_unlit | content/core/map.json |
 | core/founder | prop | 19,6 | rich | core/base-kit:props/broken_statue | content/core/map.json |
 | core/hill-lantern | prop | 29,14 | rich | note; core/base-kit:props/lantern_post_stone_c | content/core/map.json |
-| core/hollow-log | prop | 36,6 | rich | core/base-kit:props/log_mossy | content/core/map.json |
+| core/hollow-log | prop | 35,5 | rich | core/base-kit:props/log_mossy | content/core/map.json |
 | core/hollow-tree | prop | 34,2 2x1 | rich | core/base-kit:props/dead_tree | content/core/map.json |
 | core/knight | prop | 19,12 2x1 | rich | core/base-kit:props/rubble | content/core/map.json |
 | core/marked-stone | prop | 5,10 | rich | note; core/base-kit:props/standing_stone | content/core/map.json |
@@ -730,8 +730,8 @@ Taken under a painted base: the painting covers every tile, so the ground's tile
 | props/dead_tree@12,5 | prop | 12,5 | rich | core/base-kit:props/dead_tree | content/core/map.json |
 | props/dead_tree@13,6 | prop | 13,6 | rich | core/base-kit:props/dead_tree | content/core/map.json |
 | props/dead_tree@18,8 | prop | 18,8 | rich | core/base-kit:props/dead_tree | content/core/map.json |
-| props/dead_tree@25,10 | prop | 25,10 | rich | core/base-kit:props/dead_tree | content/core/map.json |
-| props/dead_tree@26,5 | prop | 26,5 | rich | core/base-kit:props/dead_tree | content/core/map.json |
+| props/dead_tree@22,15 | prop | 22,15 | rich | core/base-kit:props/dead_tree | content/core/map.json |
+| props/dead_tree@25,6 | prop | 25,6 | rich | core/base-kit:props/dead_tree | content/core/map.json |
 | props/grass_tall@10,26 | prop | 10,26 | rich | core/base-kit:props/grass_tall | content/core/map.json |
 | props/grass_tall@10,27 | prop | 10,27 | rich | core/base-kit:props/grass_tall | content/core/map.json |
 | props/grass_tall@11,26 | prop | 11,26 | rich | core/base-kit:props/grass_tall | content/core/map.json |
@@ -807,7 +807,7 @@ Taken under a painted base: the painting covers every tile, so the ground's tile
 | core/large-stone@20,15 | stone | 20,15 | rich | core/large-stone; core/base-kit:items/stone | content/core/map.json |
 | core/large-stone@23,22 | stone | 23,22 | rich | core/large-stone; core/base-kit:items/stone | content/core/map.json |
 | core/large-stone@3,8 | stone | 3,8 | rich | core/large-stone; core/base-kit:items/stone | content/core/map.json |
-| core/large-stone@38,12 | stone | 38,12 | rich | core/large-stone; core/base-kit:items/stone | content/core/map.json |
+| core/large-stone@38,11 | stone | 38,11 | rich | core/large-stone; core/base-kit:items/stone | content/core/map.json |
 | core/large-stone@7,28 | stone | 7,28 | rich | core/large-stone; core/base-kit:items/stone | content/core/map.json |
 | core/stone@1,12 | stone | 1,12 | rich | core/stone; core/base-kit:items/stone_small | content/core/map.json |
 | core/stone@11,13 | stone | 11,13 | rich | core/stone; core/base-kit:items/stone_small | content/core/map.json |
