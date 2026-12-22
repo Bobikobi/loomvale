@@ -7239,10 +7239,7 @@
         "w": 88,
         "h": 80,
         "density": 4,
-        "ramps": [
-          "wood",
-          "water"
-        ],
+        "ramps": ["wood", "linen", "bark"], "source": { "spec": "tools/kit-gen/rooms.json", "manifest": "tools/kit-gen/rooms.manifest.jsonl:3" },
         "frames": 2,
         "scale": 1.1
       },
@@ -7329,10 +7326,7 @@
         "w": 96,
         "h": 256,
         "density": 4,
-        "ramps": [
-          "red",
-          "water"
-        ],
+        "ramps": ["red", "stone", "linen"], "source": { "spec": "tools/kit-gen/rooms.json", "manifest": "tools/kit-gen/rooms.manifest.jsonl:4" },
         "scale": 3.82
       },
       "props/door_mat": {
@@ -7340,10 +7334,7 @@
         "w": 64,
         "h": 32,
         "density": 4,
-        "ramps": [
-          "red",
-          "fire"
-        ],
+        "ramps": ["red", "linen"], "source": { "spec": "tools/kit-gen/rooms.json", "manifest": "tools/kit-gen/rooms.manifest.jsonl:5" },
         "scale": 0.39
       },
       "props/pear_barrel": {
@@ -7351,10 +7342,7 @@
         "w": 56,
         "h": 68,
         "density": 4,
-        "ramps": [
-          "wood",
-          "green"
-        ],
+        "ramps": ["wood", "bark", "stone", "linen"], "source": { "spec": "tools/kit-gen/rooms.json", "manifest": "tools/kit-gen/rooms.manifest.jsonl:6" },
         "scale": 0.97
       },
       "props/mushroom_crate": {
