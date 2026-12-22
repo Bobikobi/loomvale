@@ -5673,7 +5673,7 @@ export class WorldScene extends Phaser.Scene {
    */
   private playSong(s: GameSession): void {
     if (this.wasNight === undefined) return;
-    const fighting = this.fightOn?.foe !== undefined;
+    const fighting = this.fightOn?.attacking(s.tick) === true;
     const change = this.musicHold.take(musicState(signalsOf(this.b, s.state, this.wasNight, fighting)), this.time.now);
     if (change) sound.music(SONG_OF[change.to], crossfadeMs(change.from, change.to));
     // after the state is asked for, so a save that wakes into the night fetches the night's file, not the routine's

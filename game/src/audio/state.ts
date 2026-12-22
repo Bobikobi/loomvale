@@ -48,30 +48,27 @@ export const HOLD_MS = 1_000;
  */
 export class MusicHold {
   private now: MusicState | undefined;
-  private next: MusicState | undefined;
-  private since = 0;
+  /** since when another state than the music's has been asked for, whichever it was */
+  private since: number | undefined;
 
   /** Call every frame with the state asked for and the scene's clock in ms: answers only when the music is to change. */
   take(asked: MusicState, ms: number): { from: MusicState | undefined; to: MusicState } | undefined {
     if (asked === this.now) {
-      this.next = undefined;
+      this.since = undefined;
       return undefined;
     }
-    if (asked !== this.next) {
-      this.next = asked;
-      this.since = ms;
-    }
+    this.since ??= ms;
     const from = this.now;
     if (from !== undefined && ms - this.since < HOLD_MS) return undefined;
     this.now = asked;
-    this.next = undefined;
+    this.since = undefined;
     return { from, to: asked };
   }
 
   /** A new session: its first state is taken at once. */
   reset(): void {
     this.now = undefined;
-    this.next = undefined;
+    this.since = undefined;
   }
 }
 
@@ -99,7 +96,7 @@ export const SONG_OF: Readonly<Record<MusicState, SongId>> = {
  * The fight and the hunt, the one place their signals are read. A fight is the predator's hunt of the player
  * (`player.chase`, from its seeing the player to the player's safety), or the valley's fight with it: that one runs
  * on the scene's own copy of the state (fight-on.ts) and can start before the wolf has seen the player, so the scene
- * says so (`fighting`). The game has no state for a hunt of the player's own (a thrown stone, a snare and a carcass
+ * says so (`fighting`: the player is striking at it). The game has no state for a hunt of the player's own (a thrown stone, a snare and a carcass
  * are single acts), so that one is never on.
  */
 export function danger(state: PublicState, fighting = false): { attacked: boolean; hunting: boolean } {

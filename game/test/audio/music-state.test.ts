@@ -107,12 +107,12 @@ describe('the hold before a change', () => {
     expect(hold.take('combat', 9_000)).toBeUndefined();
   });
 
-  test('another state asked for meanwhile starts its own second', () => {
+  test('two states taking turns do not hold the old piece: the latest is taken after the second', () => {
     const hold = started();
-    hold.take('night', 1_000);
+    hold.take('combat', 1_000);
+    expect(hold.take('near-death', 1_500)).toBeUndefined();
     expect(hold.take('combat', 1_900)).toBeUndefined();
-    expect(hold.take('combat', 2_100)).toBeUndefined();
-    expect(hold.take('combat', 2_900)).toEqual({ from: 'routine', to: 'combat' });
+    expect(hold.take('near-death', 2_000)).toEqual({ from: 'routine', to: 'near-death' });
   });
 
   test('a new session takes its first state at once', () => {
