@@ -7626,6 +7626,12 @@ Two lines of the pull request's body, asked by `tools/src/pr-rules.ts`. `Ceiling
 **Limit:** a wrong number is not caught (`pnpm frame:gate` still judges the result), nor a check added to an older file.
 **Retry when:** two weeks of notices show who leaves the lines out: then a failure, or drop them. Model: Claude Opus 5.6. Link: this pull request.
 
+## 2026-12-22 ✅ A thing the plate draws can stand until a place is restored: its foot line names the restore and its painted piece
+- **Tried:** the arch way opened in the kernel, while the painted rubble and its foot line stayed (#1568): from 23,11 she stopped at row 9.6 for good.
+- **Chosen:** a line in `valley-v1.blocks.json` may carry `until` (a restore's id) and `pieces` (picture ids). Once restored, line and drawing go together; the ground under the piece is the painting's own. That file is hand-written; no exporter rewrites it.
+- **Result:** shut she stops at row 11.1; open she walks through to the arch mouth, from both columns (`painted-blocks.test.ts`). The slab beside it is another piece and stays.
+- **Gap:** the 3D game does not read it (paused).
+- **Retry when:** a restore must change a drawing, not only take one away. Model: Claude Opus 5.6. PR #1744.
 ## 2026-12-22 ❌ A front-drawn figure does not reach the game's camera by PixelLab's rotate (trial of 2.11, the slim elf, #634)
 - **Tried:** five runs, 11 generations (specs `elf-slim-4` to `-8`): rotate side to low and high top-down, rotate with both directions south, a text fill, a redraw at 87 px and the same rotate.
 - **Result:** still a front view, slightly foreshortened (78 px tall to 71-75), and the face is coarser after each view change.

@@ -95,8 +95,19 @@
       "height": 20,
       "closed": true,
       "r": 3,
-      "why": "The rubble heap with the leaning slab (x1417-1560, y510-585).",
-      "pts": [[1420, 553], [1445, 545], [1475, 538], [1503, 530], [1520, 520], [1548, 520], [1560, 535], [1557, 558], [1530, 568], [1505, 572], [1475, 573], [1445, 580], [1422, 572]]
+      "until": "core/arch-way",
+      "pieces": ["e7115ae5842c"],
+      "why": "The rubble heap before the broken arch (x1417-1527, y510-585): by day the rubble, by night the way. It goes, drawing and line, when the arch way opens.",
+      "pts": [[1420, 553], [1445, 545], [1475, 538], [1503, 530], [1520, 520], [1527, 520], [1527, 569], [1505, 572], [1475, 573], [1445, 580], [1422, 572]]
+    },
+    {
+      "id": "ruin-heap-slab",
+      "kind": "heap",
+      "height": 20,
+      "closed": true,
+      "r": 3,
+      "why": "The leaning slab and the stones at its foot, east of the heap (x1527-1560, y510-570): another piece, and it stays.",
+      "pts": [[1527, 520], [1548, 520], [1560, 535], [1557, 558], [1530, 568]]
     },
     {
       "id": "ruin-corner-se",

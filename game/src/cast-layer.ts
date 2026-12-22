@@ -66,6 +66,8 @@ export interface Caster {
   readonly body: boolean;
   /** how it meets the ground (cast.ts Rest): standing on its feet, lying along the ground, or sunk into it */
   readonly rest: Rest;
+  /** the size its picture is shown at, as a share of the size its texture is drawn at (a boulder at 0.7 of its item picture): its shadow is cut to it; absent, whole */
+  readonly share?: number;
   /** by night, the shadows this caster casts from the lights near it, at its feet (world px): one thing's own answer, so nothing else casts from a light and no layer repaints when a light moves (her.ts) */
   suns?: (x: number, y: number) => readonly HerSun[];
   /** Frame centre and bottom before a fixed caster's image was re-anchored to a hinge. */
@@ -79,6 +81,9 @@ export interface Caster {
   /** the draw it gave its plane last, with what that draw was made from (CastLayer.lay): the same numbers give the same draw, with nothing worked out again */
   laid?: Laid;
 }
+
+/** A caster's part of its mask's key: the same picture shown at another size has another mask. */
+const shareKey = (c: Caster): string => (c.share === undefined ? '' : `*${c.share}`);
 
 /** A moving caster's own shadow: its image, its contact line, and the texture both show now. */
 interface Own {
@@ -294,10 +299,29 @@ export class CastLayer {
   }
 
   /** Registers one thing that casts; the scene keeps the returned caster to turn it off. */
-  add(image: Phaser.GameObjects.Image | Phaser.GameObjects.Sprite, layer: CastLayerName, mode: CastMode = 'drawn', body = false, rest: Rest = 'standing'): Caster {
-    const caster: Caster = { image, layer, mode, enabled: true, body, rest };
+  add(image: Phaser.GameObjects.Image | Phaser.GameObjects.Sprite, layer: CastLayerName, mode: CastMode = 'drawn', body = false, rest: Rest = 'standing', share = 1): Caster {
+    const caster: Caster = { image, layer, mode, enabled: true, body, rest, ...(share === 1 ? {} : { share }) };
     this.casters.push(caster);
     return caster;
+  }
+
+  /** Takes one caster out for good, for an image the scene is about to destroy (a loose stone that changed): its own shadow pieces go with it, and a plane that showed it is painted again on the next update. Never per frame. */
+  remove(image: Phaser.GameObjects.Image | Phaser.GameObjects.Sprite): void {
+    const at = this.casters.findIndex((c) => c.image === image);
+    if (at < 0) return;
+    const caster = this.casters[at]!;
+    this.casters.splice(at, 1);
+    const own = this.owns.get(caster);
+    if (own) {
+      own.image.destroy();
+      own.contact.destroy();
+      this.owns.delete(caster);
+    }
+    const body = this.bodies.get(caster);
+    if (body) {
+      body.destroy();
+      this.bodies.delete(caster);
+    }
   }
 
   /** The caster an image was registered as, for a node that is ready or taken. */
@@ -412,7 +436,7 @@ export class CastLayer {
       const flip = img.flipX;
       const rest: Rest = this.flat ? 'standing' : caster.rest;
       if (caster.mode === 'moving') {
-        const maskKey = `${tex}#${frame.name}`;
+        const maskKey = `${tex}#${frame.name}${shareKey(caster)}`;
         const shadow = this.shadowUnder(maskKey, frame, density, flip, sun, mine, own, rest);
         if (!shadow) continue;
         // by night the own shadow takes away the light its pool adds (hers per light, a wandering animal's from its pool); by day the plane's tint
@@ -469,7 +493,7 @@ export class CastLayer {
     const tex = caster.image.texture.key;
     const flip = caster.image.flipX;
     const clip = caster.castless;
-    const maskKey = `${tex}#${frame.name}${clip ? '^c' : ''}`;
+    const maskKey = `${tex}#${frame.name}${shareKey(caster)}${clip ? '^c' : ''}`;
     const shadow = this.shadowUnder(maskKey, frame, density, flip, sun, mine, own, rest, clip);
     if (!shadow) return undefined;
     const painted = !!this.multiply;
@@ -913,7 +937,7 @@ export class CastLayer {
     let want = false;
     let same = true;
     if (frame) {
-      const density = this.densityOf(img.texture.key);
+      const density = this.densityOf(img.texture.key) / (caster.share ?? 1);
       const width = frame.cutWidth / density;
       const height = frame.cutHeight / density;
       const left = (caster.restAt?.[0] ?? img.x) - width / 2;
@@ -960,7 +984,7 @@ export class CastLayer {
   private reaches(caster: Caster, img: Caster['image'], area: Phaser.Geom.Rectangle): boolean {
     const frame = this.frameOf(caster, img);
     if (!frame) return false;
-    const density = this.densityOf(img.texture.key);
+    const density = this.densityOf(img.texture.key) / (caster.share ?? 1);
     const width = frame.cutWidth / density;
     const height = frame.cutHeight / density;
     const feet = caster.ground?.[1] ?? caster.restAt?.[1] ?? ((this.multiply ? img.y + (1 - img.originY) * height : img.y) + (caster.lift ?? 0));
