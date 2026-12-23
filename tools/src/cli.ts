@@ -8,6 +8,7 @@
  *   credits  write CREDITS.md from the content (--verify: fail when it is stale)
  *   board    write content/board.json, creator points and commits, from the git history
  */
+import { spawnSync } from 'node:child_process';
 import { cpSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { canonical } from '@game/kernel';
@@ -117,6 +118,10 @@ switch (command) {
     // the painted lands' pictures beside the page, each verified against its manifest (tools/src/painted-store.ts); a byte that does not match stops the bundle
     try {
       for (const line of await fetchAll({ manifestDir: PAINTED_MANIFESTS, cache: PAINTED_CACHE, out: PAINTED_OUT, store: process.env.PAINTED_STORE, required: process.env.PAINTED_REQUIRED === '1' })) console.log(line);
+      // TRIAL (never lands): the tufts round three tree feet, laid into the placed tiles of this build only
+      const tiles = join(PAINTED_OUT, 'valley-v1', 'tiles');
+      const run = spawnSync('python3', [join(REPO_ROOT, 'tools/art/plate_soften.py'), '--tiles', tiles, '--out', tiles, '--feet'], { stdio: 'inherit' });
+      if (run.status !== 0) throw new Error('the tufts were not laid');
     } catch (e) {
       console.error(`\nNot bundling the painted pictures: ${e instanceof Error ? e.message : String(e)}`);
       process.exit(1);
