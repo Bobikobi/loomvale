@@ -77,6 +77,6 @@ describe('pavingShare', () => {
   });
   it('gives no answer while the ground there has not come', () => {
     expect(pavingShare(plate(() => [128, 128, 128]), w, h, 30, 20)).toBeUndefined();
-    expect(pavingShare(plate((x) => (x < 30 ? [128, 128, 128] : stone)), w, h, 30, 20)).toBeUndefined();
+    expect(pavingShare(plate((x) => (x < 18 ? [128, 128, 128] : stone)), w, h, 30, 20)).toBeUndefined();
   });
 });
