@@ -85,8 +85,8 @@ export interface MistMore {
   heart: number;
   lift: number;
 }
-/** OPEN, the owner judges how much on a card (23.12.2026, "thicker" by day). In the first a quarter less of the land shows through outside the circle, in the second half as much. */
-export const MIST_DAY_TRIALS: Readonly<Record<string, MistMore>> = { one: { peak: 0.3, heart: 0.3, lift: 0 }, two: { peak: 0.5, heart: 0.5, lift: 0.1 } };
+/** OPEN, the owner judges how much on a card (23.12.2026, "thicker" by day). In the first a quarter less of the land shows through outside the circle, in the second half as much, in the third a quarter as much. */
+export const MIST_DAY_TRIALS: Readonly<Record<string, MistMore>> = { one: { peak: 0.3, heart: 0.3, lift: 0 }, two: { peak: 0.5, heart: 0.5, lift: 0.1 }, three: { peak: 0.65, heart: 0.6, lift: 0.25 } };
 /** The variant a page's address asks for (`mistday=`), for the card's pictures. */
 export const mistMoreOf = (word: string | null): MistMore | undefined => (word === null ? undefined : MIST_DAY_TRIALS[word]);
 
