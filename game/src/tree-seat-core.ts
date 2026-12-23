@@ -29,12 +29,12 @@ export function rootBand(alpha: ArrayLike<number>, w: number, h: number): { top:
 export const BASE_FADE = [0.1, 0.3, 0.6] as const;
 
 /**
- * Whether a patch of the painting's ground is paving: pale and low in colour. The valley's flagstones under its kit oaks read brightness 183 and 205 with 33 and 39 percent saturation; its grass under
- * the others 48 to 86 percent.
+ * Whether a patch of the painting's ground is paving: pale and low in colour. In front of the roots of the valley's three kit oaks on flagstones it reads brightness 164 to 201 with 36 to 45 percent
+ * saturation; in front of those on grass and dirt 65 to 85 percent.
  */
 export function isStone(rgb: readonly [number, number, number]): boolean {
   const max = Math.max(...rgb);
-  return max > 150 && (max - Math.min(...rgb)) / max < 0.45;
+  return max > 150 && (max - Math.min(...rgb)) / max < 0.5;
 }
 
 /**
