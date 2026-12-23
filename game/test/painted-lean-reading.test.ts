@@ -54,4 +54,10 @@ test('a read trunk end stays in front of the oak that grows on it: a lower row l
     }
   }
   expect(met).toBe(1); // 559 and the oak of tile 15,23
+  // that oak's trunk stands in 559's columns, and its drawing reaches over 556 and 558 beside it: their rows are held to its row by name
+  const oak = oaks.find((s) => s.x === 15 && s.y === 23)!;
+  for (const i of [556, 558, 559]) {
+    const [, , y] = crowns.find(([name]) => name.endsWith(`#${i}`))!;
+    for (const p of stands.pieces[pictureIds.pieces[i]!]!.parts!) expect(y + p.ground, `piece ${i}`).toBeGreaterThanOrEqual(oak.y * 64);
+  }
 });
