@@ -131,6 +131,20 @@ describe('the ground under her does not move while she walks', () => {
     const [low, high] = [lay(made('jog', FLIGHT), made('idle', STAND)), lay(made('jog', FLIGHT), made('idle', STAND), () => 0, 6)];
     expect(low.ring[0]! - high.ring[0]!).toBeCloseTo(6, 6);
   });
+
+  test('her idle arriving in the middle of a walk moves the ground to its own row at once', () => {
+    const [gait, base, idle] = [made('jog', FLIGHT), made('hit', [110]), made('idle', STAND)];
+    app.bundle = { sprites: Object.fromEntries([gait, base, idle].map((s) => [s.key, s.info])) } as never;
+    for (const s of [gait, base, idle]) castFactor.set(s.key, 1);
+    const tex = Object.fromEntries([gait, base, idle].map((s) => [s.key, texOf(s.key, s.png)]));
+    let rest = base.key;
+    const scene = Object.assign(Object.create(WorldScene.prototype), {
+      session: {}, player: { texture: tex[gait.key] }, lift: 0, flinch: [0, 0], textures: { get: (k: string) => tex[k] }, restStand: () => ({ key: rest, flip: false }),
+    }) as { gaitBelow(): number };
+    const before = scene.gaitBelow();
+    rest = idle.key;
+    expect(scene.gaitBelow()).toBeGreaterThan(before + 1);
+  });
 });
 
 describe('every gait sheet of the game', () => {
