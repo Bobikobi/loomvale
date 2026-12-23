@@ -2586,6 +2586,29 @@ export class PaintedMount {
     return box ?? undefined;
   }
 
+  /** her sheet when the figure's sheets were last asked for (herSheetRead) */
+  private herSheetAsked = '';
+
+  /**
+   * Whether the alpha of the sheet she is drawn from is in, for the deep grass's cut (cutStrips); never reads it here. When her sheet changes, it and the walking sheets of the same figure that are
+   * loaded are asked for, one sheet an idle callback, so a sheet is read before she shows it in a patch.
+   */
+  private herSheetRead(p: Phaser.GameObjects.Sprite): boolean {
+    const key = p.texture.key;
+    if (key !== this.herSheetAsked) {
+      this.herSheetAsked = key;
+      this.registerStripAlpha(p.texture);
+      const textures = this.world.textures;
+      const figure = /^(.*\/[^/_]+)_(?:idle|jog|run|sneak|slow_walk|carry)_(?:front|back|left)$/.exec(key)?.[1];
+      if (figure) for (const clip of ['idle', 'jog', 'run', 'sneak', 'slow_walk', 'carry']) for (const view of ['front', 'back', 'left']) {
+        const other = `${figure}_${clip}_${view}`;
+        if (textures.exists(other)) this.registerStripAlpha(textures.get(other));
+      }
+    }
+    const img = p.frame.source?.image as CanvasImageSource | undefined;
+    return !!img && alphaKnown(img);
+  }
+
   /** Registers a strip's alpha request and schedules the sheet once. Each callback takes one sheet. */
   private registerStripAlpha(tex: Phaser.Textures.Texture): void {
     if (this.boxQueued.has(tex)) return;
@@ -6199,7 +6222,7 @@ export class PaintedMount {
       ctx.fillStyle = '#fff';
       const rows = maskRows(e.tips, e.x0, left, sx, top, sy, w, h, p.flipX && !GRASSCUT_FLIP_IN_FRAME);
       const [fx, sole] = this.drawnSole(p);
-      const body = deepAt((fx - ox) * ART, (sole - oy) * ART) ? this.blades?.maskOf(p.frame) : undefined;
+      const body = deepNow() !== 'off' && this.herSheetRead(p) && deepAt((fx - ox) * ART, (sole - oy) * ART) ? this.blades?.maskOf(p.frame) : undefined;
       if (body && body.w === w && body.h === h) cutStrips(rows, body.d, w, h, Math.ceil(DEEP_STRIP / sx), Math.ceil(1 / sx));
       for (let c = 0; c < w; c++) if (rows[c]! < h) ctx.fillRect(c, rows[c]!, 1, h - rows[c]!);
     });
