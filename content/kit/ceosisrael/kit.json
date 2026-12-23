@@ -20,7 +20,11 @@
           "plum",
           "bark"
         ],
-        "scale": 1.19
+        "scale": 1.19,
+        "source": {
+          "spec": "tools/kit-gen/glade-fig-trees.json",
+          "manifest": "tools/kit-gen/glade-fig-trees.manifest.jsonl:1"
+        }
       },
       "props/fig_tree_b": {
         "file": "props/fig_tree_b.png",
@@ -32,7 +36,11 @@
           "plum",
           "bark"
         ],
-        "scale": 1.19
+        "scale": 1.19,
+        "source": {
+          "spec": "tools/kit-gen/glade-fig-trees.json",
+          "manifest": "tools/kit-gen/glade-fig-trees.manifest.jsonl:2"
+        }
       },
       "props/fig_tree_c": {
         "file": "props/fig_tree_c.png",
@@ -44,7 +52,11 @@
           "plum",
           "bark"
         ],
-        "scale": 1.19
+        "scale": 1.19,
+        "source": {
+          "spec": "tools/kit-gen/glade-fig-trees.json",
+          "manifest": "tools/kit-gen/glade-fig-trees.manifest.jsonl:3"
+        }
       },
       "props/fig_tree_empty": {
         "file": "props/fig_tree_empty.png",
@@ -55,7 +67,11 @@
           "green",
           "bark"
         ],
-        "scale": 1.19
+        "scale": 1.19,
+        "source": {
+          "spec": "tools/kit-gen/glade-fig-trees.json",
+          "manifest": "tools/kit-gen/glade-fig-trees.manifest.jsonl:4"
+        }
       },
       "props/fig_tree_empty_b": {
         "file": "props/fig_tree_empty_b.png",
@@ -66,7 +82,11 @@
           "green",
           "bark"
         ],
-        "scale": 1.19
+        "scale": 1.19,
+        "source": {
+          "spec": "tools/kit-gen/glade-fig-trees.json",
+          "manifest": "tools/kit-gen/glade-fig-trees.manifest.jsonl:5"
+        }
       },
       "props/fig_tree_empty_c": {
         "file": "props/fig_tree_empty_c.png",
@@ -77,7 +97,11 @@
           "green",
           "bark"
         ],
-        "scale": 1.19
+        "scale": 1.19,
+        "source": {
+          "spec": "tools/kit-gen/glade-fig-trees.json",
+          "manifest": "tools/kit-gen/glade-fig-trees.manifest.jsonl:6"
+        }
       },
       "items/fig": {
         "file": "items/fig.png",
