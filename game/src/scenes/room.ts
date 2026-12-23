@@ -490,7 +490,7 @@ export class RoomScene extends Phaser.Scene {
       const g = this.light.clear();
       const day = 1 - night;
       if (0.04 * day > 0.001) {
-        const beams = this.renderer.type === Phaser.WEBGL;
+        const beams = (this.renderer as Phaser.Renderer.WebGL.WebGLRenderer | undefined)?.type === Phaser.WEBGL;
         for (const grow of [1.5, 0.9, 0.3, -0.3, -0.9]) {
           const { panes, beam } = windowLight(hour, grow);
           g.fillStyle(CREAM, 0.04 * day);
