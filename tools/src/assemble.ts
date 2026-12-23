@@ -811,7 +811,11 @@ function checkReferences(b: Bundle, origin: Record<string, string>, issues: Issu
     sr.rows.forEach((row, i) => item(id, `search.rows.${i}.item`, row.item));
     const dup = sr.rows.find((row, i) => sr.rows.findIndex((o) => o.item === row.item) !== i);
     if (dup) err(id, 'search.rows', `"${dup.item}" is in the table twice: one row per item`);
-    const { prop: propId, home: homeId } = sr.place;
+    const { prop: propId, home: homeId, piece } = sr.place;
+    if (piece !== undefined && homeId === undefined) err(id, 'search.place.piece', 'a piece belongs to a room: it goes only beside "home"');
+    if (sr.once) sr.rows.forEach((row, i) => {
+      if (row.chance_pct !== 100) err(id, `search.rows.${i}.chance_pct`, 'a find that comes once is drawn once: under 100 some players would look and find nothing for good');
+    });
     if ((propId === undefined) === (homeId === undefined)) {
       err(id, 'search.place', 'a searchable hangs on a map prop ("prop") or on a character\'s home ("home"), one of them');
     } else if (propId !== undefined) {
@@ -822,8 +826,8 @@ function checkReferences(b: Bundle, origin: Record<string, string>, issues: Issu
       if (other) err(id, 'search.place.prop', `"${propId}" is already searched through ${other.id}`);
     } else {
       if (!b.npcs[homeId!]?.home) err(id, 'search.place.home', `"${homeId}" is not a character with a home: give the id of an npc whose file has "home"`);
-      const other = Object.values(b.searchables).find((o) => o.id < id && o.place.home === homeId);
-      if (other) err(id, 'search.place.home', `the home of "${homeId}" already holds ${other.id}: one searchable to a home`);
+      const other = Object.values(b.searchables).find((o) => o.id < id && o.place.home === homeId && o.place.piece === piece);
+      if (other) err(id, 'search.place.home', `the home of "${homeId}" already holds ${other.id}${piece === undefined ? '' : ` at its ${piece}`}: one searchable to a home and piece`);
     }
   }
   for (const [id, c] of Object.entries(b.recipes)) {

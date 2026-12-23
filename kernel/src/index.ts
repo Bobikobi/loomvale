@@ -1,4 +1,5 @@
 export * from './adapt';
+export * from './bonus';
 export * from './bundle';
 export * from './canon';
 export * from './danger';
