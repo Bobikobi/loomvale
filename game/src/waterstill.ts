@@ -141,28 +141,28 @@ export type WaterState = {
   rain: V4;
 };
 export const WATER_STATES: Readonly<Record<string, WaterState>> = {
-  /** the valley's lake on a still day: the tones of the 25.10 frame (DECISIONS 2026-10-31) as today's noon shows them, the bed's drop near the bank as that frame has it, slow patches under a strong grain, a faint ripple net, the marks in tight clusters */
+  /** the valley's lake on a still day: the tones of the 25.10 frame (DECISIONS 2026-10-31) as today's noon shows them, the bed's drop near the bank as that frame has it, flat slow patches of close tones with clean edges, a faint ripple net, the marks in clusters on the light patches */
   calm: {
-    shal: [0.426, 0.584, 0.542, 0.35], mid: [0.256, 0.451, 0.429, 1], deep: [0.127, 0.339, 0.345, 6], depth: [2, 12, 4, 26], ramp: [0.3, 0.66, 5, 2.6],
-    body: [170, 0.22, 0.4, 2.2], patch: [52, 30, 8, 0.28], net: [14, 7, 0.24, 0.08], net2: [0.18, 5, 1.6, 0.11], top: [0.34, 0.6, 0.6, 0],
-    shore: [1, 0, 9, 0], wave: [0, 0, 18, 1], swell: [0, 2, 0, 0], marks: [1.4, 20, 0.86, 3], flow: [0, 0, 0, 1], grain: [0.3, 0.38, 0.7, 1.6], rain: [0, 16, 5, 0.7],
+    shal: [0.426, 0.584, 0.542, 0.35], mid: [0.256, 0.451, 0.429, 1], deep: [0.127, 0.339, 0.345, 7], depth: [2, 8, 4, 11], ramp: [0.42, 0.74, 3, 0.5],
+    body: [170, 0.18, 0.1, 2.2], patch: [52, 30, 8, 0.22], net: [14, 7, 0.24, 0.05], net2: [0.05, 5, 1.6, 0.11], top: [0.34, 0.6, 0.6, 0],
+    shore: [1, 0, 9, 0], wave: [0, 0, 18, 1], swell: [0, 2, 0, 0], marks: [1.6, 10, 0.8, 3], flow: [0, 0, 0, 1], grain: [0.12, 0.38, 0.7, 1.6], rain: [0, 16, 5, 0.7],
   },
   /** the same lake under a wind: a little deeper and bluer, a swell in trains, crests as arcs with foam on some, lines rolling in to the bank */
   waves: {
-    shal: [0.4, 0.57, 0.57, 0.45], mid: [0.23, 0.43, 0.44, 1], deep: [0.115, 0.32, 0.345, 6], depth: [2, 12, 14, 40], ramp: [0.14, 0.62, 9, 1.7],
-    body: [170, 0.14, 0.2, 5], patch: [64, 34, 8, 0.18], net: [16, 8, 0.22, 0.06], net2: [0.06, 5, 1.6, 0.14], top: [0.8, 0.92, 0.92, 0],
-    shore: [1.3, 18, 9, 6], wave: [24, 9, 40, 1.2], swell: [0.4, 0.4, 0.9, 0.18], marks: [1.2, 6, 0.75, 2], flow: [1, 0.25, 0.8, 1], grain: [0.3, 0.38, 0.7, 1.6], rain: [0, 16, 5, 0.7],
+    shal: [0.4, 0.57, 0.57, 0.45], mid: [0.23, 0.43, 0.44, 1], deep: [0.115, 0.32, 0.345, 6], depth: [2, 12, 14, 40], ramp: [0.14, 0.62, 9, 0.7],
+    body: [170, 0.14, 0.1, 5], patch: [64, 34, 8, 0.18], net: [16, 8, 0.22, 0.06], net2: [0.06, 5, 1.6, 0.14], top: [0.8, 0.92, 0.92, 0],
+    shore: [1.3, 18, 9, 6], wave: [24, 9, 40, 1.2], swell: [0.4, 0.4, 0.9, 0.18], marks: [1.2, 6, 0.75, 2], flow: [1, 0.25, 0.8, 1], grain: [0.15, 0.38, 0.7, 1.6], rain: [0, 16, 5, 0.7],
   },
   /** a stormy sea: slate and dark, a heavy swell, long foamed crests, rain rings; few marks (no sun) */
   storm: {
-    shal: [0.4, 0.49, 0.5, 0.6], mid: [0.23, 0.33, 0.35, 1], deep: [0.11, 0.19, 0.22, 6], depth: [2, 10, 10, 30], ramp: [0.2, 0.66, 10, 1.7],
-    body: [150, 0.16, 0.24, 9], patch: [80, 40, 6, 0.2], net: [18, 9, 0.24, 0.06], net2: [0.08, 6, 1.6, 0.2], top: [0.8, 0.86, 0.88, 0],
-    shore: [1.6, 18, 10, 10], wave: [44, 16, 84, 2.4], swell: [0.6, 0.4, 0.9, 0.6], marks: [0.3, 5, 0.7, 1.5], flow: [1, 0.2, 1, 1], grain: [0.2, 0.38, 0.7, 1.6], rain: [0.55, 16, 5, 0.7],
+    shal: [0.4, 0.49, 0.5, 0.6], mid: [0.27, 0.37, 0.38, 1], deep: [0.15, 0.24, 0.26, 6], depth: [2, 10, 10, 30], ramp: [0.2, 0.66, 10, 1],
+    body: [150, 0.16, 0.14, 9], patch: [80, 40, 6, 0.2], net: [18, 9, 0.24, 0.06], net2: [0.08, 6, 1.6, 0.2], top: [0.8, 0.86, 0.88, 0],
+    shore: [1.6, 18, 10, 10], wave: [44, 16, 84, 2.4], swell: [0.6, 0.4, 0.65, 0.6], marks: [0.3, 5, 0.7, 1.5], flow: [1, 0.2, 1, 1], grain: [0.2, 0.38, 0.7, 1.6], rain: [0.55, 16, 5, 0.7],
   },
   /** a swamp: olive murk that hides the bed at once, almost still, ragged mats of scum on the patches' tops, no foam, hardly a mark */
   swamp: {
-    shal: [0.42, 0.4, 0.21, 0.85], mid: [0.3, 0.3, 0.145, 1], deep: [0.18, 0.2, 0.12, 5], depth: [1, 6, 8, 24], ramp: [0.25, 0.62, 5, 1.6],
-    body: [110, 0.2, 0.26, 0.35], patch: [30, 20, 7, 0.14], net: [14, 7, 0.22, 0], net2: [0.1, 5, 1.6, 0.05], top: [0.43, 0.43, 0.22, 0.34],
+    shal: [0.42, 0.4, 0.21, 0.85], mid: [0.3, 0.3, 0.145, 1], deep: [0.18, 0.2, 0.12, 5], depth: [1, 6, 8, 24], ramp: [0.25, 0.62, 5, 0.8],
+    body: [110, 0.1, 0.12, 0.35], patch: [56, 34, 7, 0.1], net: [14, 7, 0.22, 0], net2: [0.1, 5, 1.6, 0.05], top: [0.43, 0.43, 0.22, 0.24],
     shore: [0, 0, 9, 0], wave: [0, 0, 18, 1], swell: [0, 2, 0, 0], marks: [0.15, 5, 0.72, 1], flow: [0, 0, 0, 1], grain: [0.4, 0.38, 0.7, 1.6], rain: [0, 16, 5, 0.7],
   },
   /** two probes of the trial, never a look: the calm ramp and a grey ramp as flat tones by the bank's distance, to read what the hour's light and the grade make of a colour */
