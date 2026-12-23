@@ -198,3 +198,36 @@ describe('a find the map moved', () => {
     expect(takeOpening(bare, upload, SEED, 0).kept).toBe(false);
   });
 });
+
+describe('the west bank\'s two oaks', () => {
+  const OAKS = ['core/oak-trees#4', 'core/oak-trees#2'];
+
+  // one oak a game: its logs fill the bag
+  test.each(OAKS)('a save that felled %s on its old tile keeps what it gave and what is left of it, and its opening is kept', async (oak) => {
+    const before = structuredClone(now);
+    for (const id of OAKS) {
+      const was = now.map.moved_nodes!.find((m) => m.id === id)!;
+      before.instances[id] = { ...before.instances[id]!, x: was.x, y: was.y };
+    }
+    delete before.map.moved_nodes;
+    before.tag = `${now.tag}+before`;
+    const phone = new LocalPhone(before, SEED);
+    await phone.act({ t: 'start', starter: STARTS[0].starter, name: 'Tess' }, 0);
+    await phone.gather(oak);
+    const carried = adaptState(now, phone.state)!;
+    expect(phone.state.nodes[oak]).toBeDefined();
+    expect(carried.nodes[oak]).toEqual(phone.state.nodes[oak]);
+    // the carry-over may add the first morning's clothes; what the oak gave stays as it was
+    expect(carried.player.bag).toMatchObject(phone.state.player.bag);
+    const taken = takeOpening(now, { ...phone.upload(), state: serialize(carried) }, SEED, 0);
+    expect(taken.kept, taken.kept ? '' : taken.problem).toBe(true);
+    expect(taken.record.state.player.bag).toEqual(phone.state.player.bag);
+  });
+
+  test.each(OAKS)('a new game walks to %s where it stands now and fells it', async (oak) => {
+    const phone = new LocalPhone(now, SEED);
+    await phone.act({ t: 'start', starter: STARTS[0].starter, name: 'Tess' }, 0);
+    await phone.gather(oak);
+    expect(phone.state.player.bag['core/log']).toBeGreaterThan(0);
+  });
+});

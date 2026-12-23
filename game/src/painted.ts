@@ -33,7 +33,7 @@ import { PaintedBark, barkSetOf } from './painted-bark';
 import { whereItShows } from './fog-skip';
 import { FOG_FLAT_LEVER, FootRows, ROWS_LEVER, WATER_STALE_LEVER, flatFog, groundLit } from './hold-rows';
 import type { CasterCover } from './pool-casters';
-import { dryTiles, openWater } from './painted-wild';
+import { dryTiles, openWater, waterAtMuzzle } from './painted-wild';
 import { PaintedBlades, readBlades, type BladesLoad } from './painted-blades';
 import { PaintedThreads } from './painted-threads';
 import { ShadeCopies, bladeShade, maskRows } from './painted-blades-core';
@@ -48,7 +48,7 @@ import { type GroundKinds, type WaterMask, kindAt, parseGround } from './painted
 import { chimneyAir, FIREFLY_DARKNESS, pieceColumn, type AirSource } from './air-core';
 import { ambientOf } from './ambient';
 import { RICH } from './config';
-import { feetBelow, takesHour } from './kitart';
+import { baseScale, feetBelow, takesHour } from './kitart';
 import { familyOf } from './nodedrawing';
 import { castScaled } from './painted-scale';
 import { silhouettePoints } from './painted-silhouette';
@@ -73,7 +73,7 @@ import { dawnOf, litAt, lightRowsOf, shadeTint, shearOf, worldOf } from './paint
 export { litAt, lightRowsOf };
 import { GATES, GLASS, HOUSE_NIGHT, houseHash, nightAt, paintedFogDepth, paintedLamps, poolAt, type Lamp } from './light';
 import { edgeTint } from './painted-sun-edge';
-import { fadeBase, isStone, rootBand, seatsOnStone } from './tree-seat-core';
+import { fadeBase, PAVED, pavingShare, rootBand, SEAT_WINDOW, seatsOnStone } from './tree-seat-core';
 import haloData from './painted-halo.json';
 import { FALLOFF, sunAt, sunTableOf, type Sun } from './cast';
 import { DAY_LIGHT, dayLit, daySun, dayWeight, wallOffset } from './day-light';
@@ -84,7 +84,7 @@ import { PaintedStand } from './painted-stand-draw';
 import { decodeFootLine, footLineOk, type FootLine, type SheetPixels } from './painted-depth';
 import { coloursNear, type CasterView, type SheetMaps } from './pool-casters';
 import { FrontCut, frontStats } from './painted-front';
-import { OccIndex, footingRow, rowsAbove, stripDepth, type Footings, type Occluders } from './painted-occlude';
+import { OccIndex, footingRow, rowsAbove, stripCover, stripDepth, type Footings, type Occluders } from './painted-occlude';
 import type { WorldScene } from './scenes/world';
 import { StillWater, type StillBaked } from './waterstill-layers';
 import { type WaterReach, reachOf, unitRects } from './water-rects';
@@ -299,7 +299,7 @@ interface WorldShape extends Phaser.Scene {
   /** what the air rises from in the world: fires, the camp fire and quest targets (world.ts) */
   airSources(): AirSource[];
   /** the one layer the moments play through (world.ts); absent on a scene without it */
-  effects?: Pick<import('./effect-layer').EffectLayer, 'thrower'>;
+  effects?: Pick<import('./effect-layer').EffectLayer, 'thrower' | 'ringer'>;
   /** where leaves and butterflies are born: the grove's and the meadow's tiles in view (world.ts) */
   airZones(): AirNow['zones'];
   /** the rain's strength now, 0 on a dry day, in a room or with motion off, and the mark a drop leaves at a world point (world.ts) */
@@ -1260,6 +1260,9 @@ export class PaintedMount {
   /** the strips showing now, by rectangle: a crop of its unit's own walls texture at the depth of its foot, taken from the unit's pool and given back when no actor behind it needs it */
   private stripImgs = new Map<number, { im: Phaser.GameObjects.Image; key: string }>();
   private stripPool = new Map<string, Phaser.GameObjects.Image[]>();
+  /** each rectangle as a cover of a lit body (stripCovers), made once and dropped with its unit */
+  private readonly stripRecs = new Map<number, { key: string; cover: CasterCover & { key: string } }>();
+  private readonly strips = new WeakSet<object>();
   /** per `texture|frame`, the box of the frame's opaque pixels (opaqueBox); null when unreadable */
   private boxes = new Map<Phaser.Textures.Frame, Box | null>();
   private boxCanvas?: HTMLCanvasElement;
@@ -1654,7 +1657,10 @@ export class PaintedMount {
     const cull = installPaintedOffview(w, () => rowsHeld || this.hold.has(OFFVIEW_CULL_LEVER), this.offviewWork);
     this.air = undefined;   // its images were the last scene's
     // what a moment throws (a step, a blow, a catch) is this land's own air; held, the air throws nothing
-    if (w.effects) w.effects.thrower = (texture, style, x, y, ground, n) => !this.hold.has('air') && this.airOf().throwBits(texture, style, x, y, ground, n);
+    if (w.effects) {
+      w.effects.thrower = (texture, style, x, y, ground, n) => !this.hold.has('air') && this.airOf().throwBits(texture, style, x, y, ground, n);
+      w.effects.ringer = (kind, x, y, n) => void (this.hold.has('air') || this.airOf().throwRings(kind, x, y, n));
+    }
     this.chimneyRising = undefined;
     // an emitter the scene adds later (a burst's) is idle from the moment it is added: it would otherwise draw one frame before hideAir
     // (the scene's event fires after the object's own, which put it on the update list, so the removal takes)
@@ -2576,7 +2582,40 @@ export class PaintedMount {
     const [x, y] = this.origin;
     const im = w.add.image(x + unit.x / ART, y + unit.y / ART, key).setOrigin(0).setScale(1 / ART).setLighting(true);
     w.noCast.add(im);
+    this.strips.add(im);
     return im;
+  }
+
+  /**
+   * The walls before body `p`, as covers of the night's light on it (world.ts coversOf): their pixels keep the wall's light. Without them a wall's stones before hidden legs took the
+   * body's light, and the legs showed on the wall as a dull shape. Read from the list stepStrips made for this body the frame before (its box and depth are asked there), so a piece of
+   * the painting, which asks for none, gets none.
+   */
+  stripCovers(p: object, out: (CasterCover & { key: string })[]): void {
+    const ids = this.actorAsks.get(p)?.ids;
+    if (!ids) return;
+    for (const id of ids) {
+      const st = this.stripImgs.get(id);
+      if (!st) continue;
+      let c = this.stripRecs.get(id);
+      if (!c) this.stripRecs.set(id, (c = { key: st.key, cover: this.readStrip(id, st.key) }));
+      out.push(c.cover);
+    }
+  }
+
+  /** Rectangle `id` as a cover, its alpha read out of its unit's walls picture. */
+  private readStrip(id: number, key: string): CasterCover & { key: string } {
+    const r = this.occ!.rects[id]!;
+    const unit = this.occ!.unitOf(id);
+    const [x, y, w, h] = r;
+    const alpha = new Uint8Array(w * h);
+    for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) alpha[j * w + i] = this.wallAlpha(key, x - unit.x + i, y - unit.y + j);
+    return stripCover(id, r, alpha, this.origin[0], this.origin[1], ART);
+  }
+
+  /** Whether `o` is a wall's strip: it stands at its unit's corner with the whole unit's box, so what looks for near things by their place leaves it out. */
+  isStrip(o: object): boolean {
+    return this.strips.has(o);
   }
 
   /** A unit's strips go with it. */
@@ -2584,6 +2623,7 @@ export class PaintedMount {
     for (const [id, st] of this.stripImgs) if (st.key === key) { this.world.noCast.delete(st.im); st.im.destroy(); this.stripImgs.delete(id); }
     for (const im of this.stripPool.get(key) ?? []) { this.world.noCast.delete(im); im.destroy(); }
     this.stripPool.delete(key);
+    for (const [id, c] of this.stripRecs) if (c.key === key) this.stripRecs.delete(id);
   }
 
   /** The meadow's pass on a ground unit's image, once its mask is in: a land with no mask for it leaves the unit as it was. */
@@ -3394,6 +3434,13 @@ export class PaintedMount {
   dryTiles(width: number, height: number): readonly number[] {
     if (!this.dryFor || this.dryFor.of !== this.waterReach) this.dryFor = { of: this.waterReach, tiles: dryTiles(this.waterReach, this.scene.cell, this.x0, this.y0, width, height) };
     return this.dryFor.tiles;
+  }
+
+  /** Where a drinking animal's ring lies, world px: the drawn water at its muzzle (world px) or just past it; undefined when there is none. */
+  drinkSpot(x: number, y: number, toward: number): { x: number; y: number } | undefined {
+    const k = this.scene.cell / T;
+    const at = waterAtMuzzle(this.waterReach, (x - this.x0 * T) * k, (y - this.y0 * T) * k, toward);
+    return at && { x: at[0] / k + this.x0 * T, y: at[1] / k + this.y0 * T };
   }
 
   /** Where the fish and the float of a fishing spot on map tile (x, y) are drawn, world px: the nearest drawn water with room for them (painted-wild.ts openWater); undefined while the water is unread or none is near. */
@@ -4425,10 +4472,11 @@ export class PaintedMount {
     const at = `${x},${y}`;
     let is = this.stoneAt.get(at);
     if (is === undefined) {
-      const g = this.groundUnder(Math.round((x - this.x0 * T) * ART), Math.round((y - 3 - this.y0 * T) * ART));
-      // a streamed land's plate is flat grey until the unit there has been lit: not an answer yet
-      if (g[0] === 128 && g[1] === 128 && g[2] === 128) return false;
-      is = isStone(g);
+      const { w, h, px } = this.plate();
+      // the root tips lie at y - 3; the window starts there and lies in front of them, where the joint shows (with its middle on the tips, half of it was the ground behind the trunk)
+      const share = pavingShare(px, w, h, Math.round((x - this.x0 * T) * ART), Math.round((y - 3 - this.y0 * T) * ART) + SEAT_WINDOW.up);
+      if (share === undefined) return false;
+      is = share >= PAVED;
       this.stoneAt.set(at, is);
     }
     return is;
@@ -5659,7 +5707,8 @@ export class PaintedMount {
 
   /**
    * The scale of the figure as this scene draws it against FIG_REF_ROWS: the median over the race's facing-down walk sheet's frames of the rows from the
-   * highest to the lowest opaque pixel, in art pixels, read once a session (not the current texture, so a turn or a step never resizes the window).
+   * highest to the lowest opaque pixel, in art pixels, read once a session (not the current texture, so a turn or a step never resizes the window). The rows are taken at that
+   * sheet's own scale: at the scale of the sheet she happened to play at the first read, any standing or walking clip (the human's from the front are shown at 0.698) made the window two thirds of her, ending at her neck.
    */
   private figScale(p: Phaser.GameObjects.Sprite): number {
     if (this.figK > 0) return this.figK;
@@ -5675,8 +5724,8 @@ export class PaintedMount {
     const px = ctx.getImageData(0, 0, c.width, c.height).data;
     const rows: number[] = [];
     const f0 = names.length ? tex.get(names[0]!) : undefined;
+    const apf = baseScale(tex.key) * ART;
     if (f0) {
-      const apf = (p.displayHeight * ART) / 128;
       this.figPts.push(...silhouettePoints(px, c.width, { x: f0.cutX, y: f0.cutY, w: f0.cutWidth, h: f0.cutHeight }, SEE_SAMPLE, apf));
     }
     for (const n of names) {
@@ -5693,8 +5742,7 @@ export class PaintedMount {
       }
       if (top >= 0) rows.push(bot - top + 1);
     }
-    const artPerFrame = (p.displayHeight * ART) / 128;
-    this.figK = rows.length ? (median(rows) * artPerFrame) / FIG_REF_ROWS : 1;
+    this.figK = rows.length ? (median(rows) * apf) / FIG_REF_ROWS : 1;
     return this.figK;
   }
 

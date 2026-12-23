@@ -1,10 +1,13 @@
 /**
  * The lines `pnpm clip:gate` reads from the frames themselves: `step-slip`, how far a planted foot moves over the ground while it stands, and `sheet-shadow`, a video's
- * drop shadow left under the drawn feet. Inputs: the cells of the gait seen from the side (`--sheet`, one row of cells; `--cell-width` when they are not square) and the log of a 60 frames a second take of the built game (`--steps`).
+ * drop shadow left under the drawn feet. Seen from the front or the back the cells alone give `foot-hold`, how far the ground passes under a sole that stays where it is. Inputs: the cells of the gait in the clip's own view (`--sheet`, one row of cells; `--cell-width` when they are not square) and, for `step-slip`, the log of a 60 frames a second take of the built game (`--steps`).
  *
  * Why a share of the step: a drift speed asks how fast the foot's ground place moves between the first and last frame of a stance. While one picture is held the
  * place moves with the body, so a stance cut inside a held picture reads the body's own speed (1.0), planted or not. The distance the foot moves over a whole stance does not depend on
  * where the stance is cut, and the step is the length it is seen against.
+ *
+ * The slip has two parts. `of_it_slid` is the drawing's: the foot's place from picture to picture. It holds the bar, in art px. `of_it_held` is the body riding on while one picture stays up: the
+ * number of poses in a step and the screen's refresh make it, no drawing can change it, so it is printed with no bar.
  *
  * The sheet is one cycle of the gait: two steps, or the meta's `steps_per_cycle`.
  *
@@ -13,10 +16,18 @@
  */
 import type { PNG } from 'pngjs';
 
+import { FIGURE_ART_H } from '../../game/src/contact';
 import type { Check } from './clip-gate.js';
 
-/** The most a planted foot may move over the ground in one stance, as a share of the step: the bar the drift line had (the manager's ruling of 2026-12-08), for the median foot and for the worst. */
-export const STEP_SLIP_MAX = 0.1;
+/** The most the drawing may slide a planted foot over the ground in one stance, art px, the worst foot (the ruling of 2026-12-23; until then the whole slip was held to 0.1 of a step). */
+export const STEP_SLID_MAX_ART_PX = 1;
+/** The most ground that may pass under a sole that stays on its row, art px, front and back views: less than a pose of any gait covers, so a sole may keep its row for one pose only. */
+export const FOOT_HOLD_MAX_ART_PX = 2;
+/** The gaits with a float: a foot need not stay down for the whole step, so it can hold the ground in every view. The others keep a foot down all the time. */
+const FLOATS: readonly string[] = ['figure-walk', 'figure-run'];
+/** How far a leg reaches over the ground from landing to lift, share of the standing height, at the most (a lunge), and what of it the picture shows toward the viewer: the sine of the 35 degrees figures are drawn from. */
+const REACH_SHARE = 0.65;
+const TOWARD_VIEWER = Math.sin((35 * Math.PI) / 180);
 /** Below this a take hides what a held picture does (two frames of 60 a second are one frame of 30), so its slip reads too low. */
 export const STEPS_MIN_FPS = 55;
 /** The fewest planted feet a verdict stands on. */
@@ -100,6 +111,68 @@ export function readCells(png: PNG, size = png.height): Cell[] {
   return cells;
 }
 
+/** Front and back views, in pixels of a 128 px cell: how far above the cycle's lowest row a foot still counts as near the ground, the rows of its lowest part that are its sole, and how far a sole that keeps its row may move up or down. */
+const SOLE = { near: 4, rows: 3, still: 1 } as const;
+/** A sole in one picture: its lowest row, and its first and last column. */
+interface Sole { row: number; from: number; to: number }
+
+/**
+ * Front and back views: the most poses in a row that one sole keeps its row, and the poses whose ground passes under it meanwhile (all of them when it never leaves). The body moves up or down the
+ * screen there, so a foot that holds the ground changes its row by the ground a pose covers; one that keeps its row slides with the body. A sole keeps its row within one pixel; two poses a pixel
+ * apart are no slide, a foot comes down that way in its last pose before it lands. A foot that rises by a part of the ground is not caught: it left the row.
+ */
+export function soleOnItsRow(png: PNG, size = png.height): { poses: number; passes: number } {
+  const count = png.width / size;
+  if (!Number.isInteger(count) || count < 1) throw new Error(`the sheet is ${png.width} x ${png.height}: one row of cells ${size} px wide is wanted (--cell-width)`);
+  const k = png.height / 128;
+  const still = Math.max(1, Math.round(SOLE.still * k));
+  const opaque = (n: number, x: number, y: number): boolean => png.data[(y * png.width + n * size + x) * 4 + 3]! > ALPHA;
+  /** the lowest drawn row of each column, -1 for an empty one */
+  const lows = Array.from({ length: count }, (_, n) => Array.from({ length: size }, (_v, x) => {
+    let y = png.height - 1;
+    while (y >= 0 && !opaque(n, x, y)) y--;
+    return y;
+  }));
+  const ground = Math.max(...lows.flat());
+  if (ground < 0) throw new Error('the sheet has no drawn pixel');
+  const soles = lows.map((low): Sole[] => {
+    const feet: number[][] = [];
+    low.forEach((y, x) => {
+      if (y < ground - SOLE.near * k) return;
+      const last = feet[feet.length - 1];
+      if (last && last[last.length - 1] === x - 1) last.push(x);
+      else feet.push([x]);
+    });
+    return feet.map((xs) => {
+      const row = Math.max(...xs.map((x) => low[x]!));
+      const sole = xs.filter((x) => low[x]! > row - SOLE.rows * k);
+      return { row, from: sole[0]!, to: sole[sole.length - 1]! };
+    });
+  });
+  /** columns two soles share, when they are at least half of the narrower one: the same foot, even when the other foot touches it */
+  const shared = (a: Sole, b: Sole): number => {
+    const both = Math.min(a.to, b.to) - Math.max(a.from, b.from) + 1;
+    return both * 2 >= Math.min(a.to - a.from, b.to - b.from) + 1 ? both : 0;
+  };
+  let best = { poses: 0, passes: 0 };
+  for (let first = 0; first < count; first++) for (const start of soles[first]!) {
+    const kept = [start];
+    let next: Sole | undefined = start;
+    while (kept.length <= count) {
+      const at: Sole = next;
+      const rows = kept.map((s) => s.row);
+      next = soles[(first + kept.length) % count]!.filter((s) => shared(at, s) > 0 && Math.max(...rows, s.row) - Math.min(...rows, s.row) <= still).sort((a, b) => shared(at, b) - shared(at, a))[0];
+      if (!next) break;
+      kept.push(next);
+    }
+    // still there after a whole cycle: the ground of every pose has passed under it, not of all but the first
+    if (kept.length > count) return { poses: count, passes: count };
+    const passes = kept.length === 2 && kept[0]!.row !== kept[1]!.row ? 0 : kept.length - 1;
+    if (passes > best.passes || (passes === best.passes && kept.length > best.poses)) best = { poses: kept.length, passes };
+  }
+  return best;
+}
+
 interface Row { take?: number; tex: string; frame: string | number; flip: boolean; x: number; dw: number; ox: number; bpx: number; bpy: number; speed: number; moving: boolean }
 /** A planted foot in one frame: its heel and toe along the heading (world units) and the picture shown. */
 interface Foot { heel: number; toe: number; picture: number }
@@ -136,7 +209,8 @@ const middle = (values: readonly number[]): number => {
   return (v[(v.length - 1) >> 1]! + v[v.length >> 1]!) / 2;
 };
 
-export interface StepSlip { fps: number; speed: number; steps: number; stances: number; slip: { median: number; worst: number }; held: { median: number; worst: number }; slid: { median: number; worst: number } }
+/** Shares of the step, but for `step`: its length in art px. */
+export interface StepSlip { fps: number; speed: number; steps: number; step: number; stances: number; slip: { median: number; worst: number }; held: { median: number; worst: number }; slid: { median: number; worst: number } }
 
 /** Reads every planted foot of the take's steady sideways stretches. Throws when the log or the sheet cannot be read together. */
 export function readSteps(rows: readonly Row[], cells: readonly Cell[], stepsPerCycle = 2): StepSlip {
@@ -209,7 +283,7 @@ export function readSteps(rows: readonly Row[], cells: readonly Cell[], stepsPer
   if (stances.length === 0) throw new Error('no planted foot was found');
   const read = stances.map(slipOf);
   const both = (key: 'slip' | 'held' | 'slid'): { median: number; worst: number } => ({ median: middle(read.map((v) => v[key])) / step, worst: Math.max(...read.map((v) => v[key])) / step });
-  return { speed: top, fps: (top * frames) / artPx, steps, stances: stances.length, slip: both('slip'), held: both('held'), slid: both('slid') };
+  return { speed: top, fps: (top * frames) / artPx, steps, step: artPx / steps, stances: stances.length, slip: both('slip'), held: both('held'), slid: both('slid') };
 }
 
 const share = (v: { median: number; worst: number }): { median: number; worst: number } => ({ median: Number(v.median.toFixed(3)), worst: Number(v.worst.toFixed(3)) });
@@ -218,15 +292,47 @@ const why = (error: unknown): string => (error as Error).message;
 /** What the command line gives: the sheet's pixels (or why there are none) and the log's text. */
 export interface StepInputs { sheet?: PNG; cellWidth?: number; log?: string }
 /** What the clip's meta says of the same body: a log or a sheet that disagrees belongs to another take. */
-export interface StepMeta { steps_per_cycle?: unknown; poses?: unknown; ground_speed_art_px_per_s?: unknown }
+export interface StepMeta { steps_per_cycle?: unknown; poses?: unknown; cycle_ms?: unknown; ground_speed_art_px_per_s?: unknown; standing_height_art_px?: unknown }
 
-/** The two lines. A missing or unreadable input fails: a clip whose feet were not read has not passed. */
-export function checkSteps({ sheet, cellWidth, log }: StepInputs, { slip = true, meta = {} }: { slip?: boolean; meta?: StepMeta } = {}): Check[] {
-  const source = 'the ruling of 2026-12-22 (DECISIONS), tools/src/clip-gate-steps.ts';
+const over0 = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v) && v > 0;
+
+/**
+ * `foot-hold`, the front and back views of a figure's gait. A gait with a float must hold: the ground that passes under a sole on its row stays under the bar. A gait with a foot always down
+ * cannot at a pace whose step is longer than the leg's reach as the picture shows it: its line prints the share of the step that must slide in any drawing, with no bar, until its pace is ruled on.
+ */
+function footHold(body: string, sheet: PNG | undefined, cellWidth: number | undefined, unread: string, meta: StepMeta): Check {
+  const id = 'foot-hold';
+  const source = 'the ruling of 2026-12-23 (DECISIONS), tools/src/clip-gate-steps.ts';
+  const floats = FLOATS.includes(body);
+  const bar = floats ? `at most ${FOOT_HOLD_MAX_ART_PX} art px of ground under a sole that stays on its row: while a foot is down it rises or falls in the cell by the ground a pose covers`
+    : 'no bar: a gait with a foot always down cannot hold toward or away from the viewer at this pace; must_slide is the least share of a step any drawing slides';
+  const fail = (value: unknown): Check => ({ id, pass: false, value, bar, source });
+  if (!sheet) return fail(unread);
+  const { poses, cycle_ms: cycle, ground_speed_art_px_per_s: speed } = meta;
+  if (!over0(poses) || !over0(cycle) || !over0(speed)) return fail('the meta must give poses, cycle_ms and ground_speed_art_px_per_s');
+  try {
+    const held = soleOnItsRow(sheet, cellWidth);
+    const count = sheet.width / (cellWidth ?? sheet.height);
+    if (count !== poses) return fail(`the meta names ${poses} poses, the sheet has ${count} pictures`);
+    const pose = (speed * cycle) / 1000 / poses;
+    const value = { slides_art_px: Number((held.passes * pose).toFixed(1)), poses_on_one_row: held.poses, pose_art_px: Number(pose.toFixed(2)) };
+    if (held.poses === 0) return fail({ ...value, unread: 'no sole was found' });
+    if (floats) return { id, pass: held.passes * pose <= FOOT_HOLD_MAX_ART_PX + 1e-9, value, bar, source };
+    const step = (pose * poses) / (over0(meta.steps_per_cycle) ? meta.steps_per_cycle : 2);
+    const reach = REACH_SHARE * TOWARD_VIEWER * (over0(meta.standing_height_art_px) ? meta.standing_height_art_px : FIGURE_ART_H);
+    return { id, pass: true, info: true, value: { ...value, step_art_px: Number(step.toFixed(1)), must_slide: Number(Math.max(0, 1 - reach / step).toFixed(2)) }, bar, source };
+  } catch (error) {
+    return fail(why(error));
+  }
+}
+
+/** The lines. A missing or unreadable input fails: a clip whose feet were not read has not passed. `hold` names the gait of a front or back view. */
+export function checkSteps({ sheet, cellWidth, log }: StepInputs, { slip = true, hold, meta = {} }: { slip?: boolean; hold?: string; meta?: StepMeta } = {}): Check[] {
+  const source = 'the rulings of 2026-12-22 and 2026-12-23 (DECISIONS), tools/src/clip-gate-steps.ts';
   const shadowBar = `no flat dark band wider than ${SHADOW.wide} px of a 128 px cell under the feet, any picture (a video's drop shadow left in the cells)`;
-  const slipBar = `at most ${STEP_SLIP_MAX} of a step over the ground in one stance, the median foot and the worst, read from a take of ${STEPS_MIN_FPS} frames a second or more`;
+  const slipBar = `the drawing slides a planted foot at most ${STEP_SLID_MAX_ART_PX} art px in one stance, the worst foot (slid_art_px); of_it_held is the pose count and the screen, no bar; read from a take of ${STEPS_MIN_FPS} frames a second or more`;
   let cells: Cell[] | undefined;
-  let unread = 'no --sheet: the cells of the gait seen from the side';
+  let unread = 'no --sheet: the cells of the gait';
   if (sheet) {
     try {
       cells = readCells(sheet, cellWidth);
@@ -246,15 +352,17 @@ export function checkSteps({ sheet, cellWidth, log }: StepInputs, { slip = true,
         const stranger = typeof meta.poses === 'number' && meta.poses !== cells.length ? `the meta names ${meta.poses} poses, the sheet has ${cells.length} pictures`
           : typeof meta.ground_speed_art_px_per_s === 'number' && Math.abs(meta.ground_speed_art_px_per_s - read.speed) > 0.02 * read.speed ? `the meta walks at ${meta.ground_speed_art_px_per_s} art px a second, the log at ${read.speed}` : undefined;
         const trusted = stranger === undefined && read.fps >= STEPS_MIN_FPS && read.stances >= MIN_STANCES && perStep >= STANCES_PER_STEP.min && perStep <= STANCES_PER_STEP.max;
-        const value = { ...share(read.slip), of_it_held: share(read.held), of_it_slid: share(read.slid), stances: read.stances, steps: Number(read.steps.toFixed(1)), fps: Number(read.fps.toFixed(1)) };
+        const slid = { median: read.slid.median * read.step, worst: read.slid.worst * read.step };
+        const value = { slid_art_px: { median: Number(slid.median.toFixed(2)), worst: Number(slid.worst.toFixed(2)) }, step_art_px: Number(read.step.toFixed(1)), ...share(read.slip), of_it_held: share(read.held), of_it_slid: share(read.slid), stances: read.stances, steps: Number(read.steps.toFixed(1)), fps: Number(read.fps.toFixed(1)) };
         const doubt = stranger ?? (read.fps < STEPS_MIN_FPS ? `a take of ${value.fps} frames a second hides what a held picture does`
           : `${read.stances} planted feet over ${value.steps} steps: too few, or the feet were not told apart`);
-        add('step-slip', trusted && read.slip.median <= STEP_SLIP_MAX + 1e-9 && read.slip.worst <= STEP_SLIP_MAX + 1e-9, trusted ? value : { ...value, unread: doubt }, slipBar);
+        add('step-slip', trusted && slid.worst <= STEP_SLID_MAX_ART_PX + 1e-9, trusted ? value : { ...value, unread: doubt }, slipBar);
       } catch (error) {
         add('step-slip', false, why(error), slipBar);
       }
     }
   }
+  if (hold !== undefined) checks.push(footHold(hold, cells && sheet, cellWidth, unread, meta));
   if (!cells) add('sheet-shadow', false, unread, shadowBar);
   else {
     const found = cells.flatMap((c, i) => (c.shadow > widest(c.width) ? [i] : []));
