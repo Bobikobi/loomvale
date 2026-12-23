@@ -4,7 +4,7 @@
  *   tsx tools/src/painted-still.ts <scene dir> <out dir> [top]     writes tiles/still-field.png, still-ramp.png and the still-tone-*.png it changes (the brightness stays as it is)
  *
  * The bed the first bake read is not in the store, so the stored field's own alpha stands for it, and what stands in the water keeps its footprint (a wet texel at distance 0). The ramp keeps every
- * value it has and hands the new water its nearest neighbour's, so the depth that was agreed on does not move. The seam band's tone is let go toward the shore (waterseam.ts fadeTone),
+ * value it has and hands the new water its nearest neighbour's, so the depth that was agreed on does not move; only a pool that joins a larger water takes that water's strength. The seam band's tone is let go toward the shore (waterseam.ts fadeTone),
  * from the scene row `top` down: the valley's is 430, so the river above its lake keeps the tone it has.
  * It runs on the first bake's tiles only: its own output is refused (GROWN: add the new field's sum when a land is grown).
  */
@@ -13,7 +13,7 @@ import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { PNG } from 'pngjs';
-import { fieldPixels, waterFieldOf } from '../../game/src/waterfield';
+import { fieldPixels, labelComponents, waterFieldOf } from '../../game/src/waterfield';
 import { fadeTone, growToShore, SHALLOWS } from '../../game/src/waterseam';
 import type { StreamUnitMeta } from '../../game/src/painted-stream';
 import { readLayer } from './painted-plate';
@@ -75,6 +75,12 @@ export function regrow(old: Pixels, ramp: Pixels, plate: Uint8ClampedArray, sw: 
       deep[i * 4 + 3] = 255;
     }
   }
+  // a pool the growth joined to a larger water is that water now: one body, one strength (G), the one most of its stored texels have
+  const { label, count } = labelComponents(f.water, f.w, f.h);
+  const votes = Array.from({ length: count + 1 }, () => new Map<number, number>());
+  for (let i = 0; i < label.length; i++) if (label[i] && ramp.data[i * 4 + 3]! >= 128) votes[label[i]!]!.set(ramp.data[i * 4 + 1]!, (votes[label[i]!]!.get(ramp.data[i * 4 + 1]!) ?? 0) + 1);
+  const strength = votes.map((v) => [...v].sort((a, b) => b[1] - a[1])[0]?.[0]);
+  for (let i = 0; i < label.length; i++) if (label[i] && strength[label[i]!] !== undefined) deep[i * 4 + 1] = strength[label[i]!]!;
   return { added, field: fieldPixels(f), ramp: deep, water: f.water };
 }
 

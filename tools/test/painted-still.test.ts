@@ -45,6 +45,18 @@ describe('the stored still water grown to the painted shore', () => {
     expect([...far.ramp.subarray(24 * 4, 24 * 4 + 4)]).toEqual([80, 180, 0, 255]);
   });
 
+  test('a pool the growth joins to a larger water takes its strength, and keeps its depth', () => {
+    // columns 0-3 the lake (strength 180), column 6 a pool (strength 25), painted shallows between and one texel past them, then sand
+    const wet = (x: number): boolean => x < 4 || x === 6;
+    const f = px((x) => (wet(x) ? [16, 40, 16, 255] : [0, 0, 0, 0]));
+    const d = px((x) => (wet(x) ? [x === 6 ? 7 : 80, x === 6 ? 25 : 180, 0, 255] : [0, 0, 0, 0]));
+    const ground = new Uint8ClampedArray(W * H * 16 * 4);
+    for (let y = 0; y < H * 4; y++) for (let x = 0; x < W * 4; x++) ground.set(x < 32 ? [110, 150, 175, 255] : [226, 190, 120, 255], (y * W * 4 + x) * 4);
+    const one = regrow(f, d, ground, W * 4, H * 4);
+    expect(at(one.ramp, 6, 3)).toEqual([7, 180, 0, 255]);
+    expect(at(one.ramp, 7, 3)[1]).toBe(180);
+  });
+
   test('a field that is not this tool\'s own work is taken', () => {
     expect(grownAlready(new Uint8Array([1, 2, 3]))).toBe(false);
   });
