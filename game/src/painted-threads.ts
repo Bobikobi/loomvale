@@ -868,6 +868,8 @@ export class PaintedThreads {
       let kind = this.standing.get(key);
       if (kind === undefined) this.standing.set(key, (kind = (STANDING.test(key) ? 1 : 0) + (LIES.test(key) ? 2 : 0)));
       if (!(kind & (low ? 2 : 1)) || people.has(a)) continue;
+      // a piece drawn row by row that is seen through: its own sprite is sunk under the ground (painted-stand-draw.ts), its rows stand where they stood, and the grass before it stays
+      if (low && a.data?.get('footDepth') !== undefined) continue;
       const log = feet.get(a);
       let look = this.looks.get(a);
       if (!look || !sameLook(look, a, log?.length ?? 0)) this.looks.set(a, (look = this.makeLook(a, low, log?.length ?? 0, look)));
