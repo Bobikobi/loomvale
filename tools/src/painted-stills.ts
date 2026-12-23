@@ -26,6 +26,7 @@ import { ART_PX } from '../../game/src/walking';
 import { DESKTOP_1080, PHONE } from '../../game/e2e/viewports';
 import { GO, SETTLED, STOP } from './painted-gate';
 import { BUSY, knownHolds, rgba, SEEDED_RANDOM, spotLine, spotsOf, VIEW_AWAY, diffPixels } from './pixel-compare';
+import { RECORDER } from './feel-record';
 import { byPage, minuteOf, pageQuery, readSize, readStills, type Still } from './still-list';
 import { stillSceneWrite } from './still-scene';
 
@@ -36,6 +37,22 @@ const CALM_MEAN = 0.1;
 const CALM_LOOKS = 4;
 
 const RENDERER = `(() => { const g = document.createElement('canvas').getContext('webgl'); const e = g && g.getExtension('WEBGL_debug_renderer_info'); return e ? String(g.getParameter(e.UNMASKED_RENDERER_WEBGL)) : 'no webgl'; })()`;
+/**
+ * Trial only: a scene's stage from its name, words split by '-': `tree`, `half`, `wall1`, `wall2`, `open`, `walk` place the bank wolf; `front` turns it to the viewer; `through` leaves
+ * a covered eye shown.
+ */
+const PLACES: Record<string, [number, number]> = { tree: [2, 9], half: [2.55, 9], wall1: [27, 23], wall2: [22, 11], open: [2, 7], walk: [0.5, 9] };
+function stageOf(name: string): object {
+  const words = name.split('-');
+  const at = PLACES[words[0]!];
+  return at ? { wolf: 'core/bank-wolf', at, front: words.includes('front'), through: words.includes('through') } : {};
+}
+/** Trial only: the wolf walks from its place 4 tiles to the right, one art px a frame, and each frame says whether its eye shows, how many boxes were asked and what was drawn. */
+const WALK = `(async () => { const f = window.__feel, w = window.__game.world, o = window.__painted.overWork, h = w.hazards.find((q) => q.rule && q.rule.id === 'core/bank-wolf'); const from = window.__stage.at[0], out = [];
+  for (let k = 0; k <= 256; k++) { window.__stage = { ...window.__stage, at: [from + k / 64, window.__stage.at[1]] }; await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))); o.asks = 0; o.boxes = 0; const again = window.__painted.standsOver(h.gaze.x, h.gaze.y, h.spr.depth, true) ? 1 : 0;
+    out.push([Number((h.gaze.x).toFixed(2)), h.gaze.visible ? 1 : 0, h.over ? (h.over.yes ? 1 : 0) : -1, again, o.boxes, f.draws[f.draws.length - 1], h.spr.texture.key.split('/').pop()]); }
+  return JSON.stringify(out); })()`;
+
 const FACTS = `(() => { const g = window.__game, w = g.world, p = window.__painted; return { minute: p.minuteNow(), lit: p.litMinute, night: w.night, rain: w.rainNow, light: w.lanternFor !== undefined, pools: w.pool ? (w.pool.litCount > 0 ? w.pool.lastLights.map((l) => l.kind).sort() : []) : null, camp: g.session.state.player.camp, gone: p.spriteObj.map((o, k) => (p.sprites[k].alpha === 0 ? o.i : -1)).filter((i) => i >= 0), restored: g.session.state.player.restored, race: g.session.state.player.race, facing: g.session.facing, hp: g.session.state.player.hp, chase: g.session.state.player.chase?.hazard ?? null, overcast: p.sunWeather < 1 || p.hold.has('nosun'), cloud: w.cloudDay, fires: [...w.fires].filter(([, f]) => f.spr.texture.key === f.lit).map(([id]) => id), at: g.session.pos, body: [w.body.x / ${ART_PX}, w.body.y / ${ART_PX}], zoom: w.cameras.main.zoom, corner: [w.cameras.main.worldView.x * ${ART_PX / T}, w.cameras.main.worldView.y * ${ART_PX / T}] }; })()`;
 /** Puts her light out, and says whether it burned. */
 const PUT_OUT = `(() => { const w = window.__game.world, burned = w.lanternFor !== undefined; w.lanternFor = undefined; return burned; })()`;
@@ -178,6 +195,7 @@ async function take(page: Page, s: Still): Promise<{ png: Buffer; facts: Facts }
   // one write: dark on open ground with no fire yet would light her lantern by itself (ui.ts warnAtNight)
   await page.eval(`(() => { const g = window.__game, s = g.session, w = g.world;
     w.skyForce = ${JSON.stringify(s.sky)};
+    window.__stage = ${JSON.stringify(stageOf(s.name))};
     s.pos = [${s.at[0]}, ${s.at[1]}]; s.report(s.pos, false, 'walk'); s.facing = ${JSON.stringify(s.facing)};
     s.state.player.own = null;
     s.state.player.camp = ${JSON.stringify(s.camp)};
@@ -198,6 +216,15 @@ async function take(page: Page, s: Still): Promise<{ png: Buffer; facts: Facts }
   await page.eval(burns(s) ? '(window.__game.world.lightLantern(), 1)' : PUT_OUT);
   if (burns(s) && !(await page.eval<boolean>('window.__game.world.lanternFor !== undefined'))) throw new NotTaken(`${s.name} did not take: no light of hers burns at ${s.at.join(',')} at ${s.hour} (never by day, in the town or in a camp's safe round)`);
   await settle(page, s, before);
+  // trial only: what a frame draws, by the feel recorder's own counters, over 30 frames; each wolf's eye, what it was asked and what the question cost
+  await page.eval(RECORDER);
+  await page.eval('(window.__painted.overWork.asks = 0, window.__painted.overWork.boxes = 0, 1)');
+  await frames(page, 30, before);
+  console.log('count', s.name, await page.eval<string>(`(() => { const f = window.__feel, w = window.__game.world, v = w.cameras.main.worldView; if (${!s.name.startsWith('walk')}) f.stop = true;
+    const mid = (a) => { const b = a.slice(2).sort((p, q) => p - q); return [b[Math.floor(b.length / 2)], b[0], b[b.length - 1]]; };
+    return JSON.stringify({ frames: f.draws.length, draws: mid(f.draws), binds: mid(f.counts.binds), framebuffers: mid(f.counts.fbos), uploads: mid(f.counts.ups), bytes: mid(f.counts.upb), chase: window.__game.session.state.player.chase, over: { ...window.__painted.overWork },
+      view: [v.x, v.y], bodies: window.__painted.airBodies().length, eyes: w.hazards.filter((h) => h.gaze).map((h) => ({ id: h.rule.id, vis: h.gaze.visible, d: h.gaze.depth, at: [Math.round((h.gaze.x - v.x) * 12), Math.round((h.gaze.y - v.y) * 12)], foot: h.spr.depth, over: h.over })) }); })()`));
+  if (s.name.startsWith('walk')) console.log('walk', s.name, await page.eval<string>(WALK));
   await page.eval(STOP);
   try {
     const facts = await page.eval<Facts>(FACTS);

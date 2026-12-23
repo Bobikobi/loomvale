@@ -508,6 +508,13 @@ const GAZE_ASK_MS = 250;
 /** No person has a twin (BodyTwins.update): shared, never written. */
 const NO_TWINS: ReadonlyMap<Standing, number> = new Map();
 
+/**
+ * Trial only: the stage of a still, `window.__stage`: `{ wolf: 'core/bank-wolf', at: [x, y], front }` draws that wolf there (parts of a tile too), looking at her or, with
+ * `front`, at the viewer. Drawn only: the rules keep it where it is. `through` leaves an eye shown behind what covers it.
+ */
+interface Stage { wolf?: string; at?: Spot; front?: boolean; through?: boolean }
+const stage = (): Stage => (window as unknown as { __stage?: Stage }).__stage ?? {};
+
 export class WorldScene extends Phaser.Scene {
   private b!: Bundle;
   private walkable!: ReturnType<typeof makeWalkable>;
@@ -5371,7 +5378,8 @@ export class WorldScene extends Phaser.Scene {
         continue;
       }
       const awake = windowOpen(this.b, rule, s.tick);
-      const drawn = wolfDrawn(this.b, rule, s.state, s.tick, h.run, this.huntWalk(s));
+      const put = stage().wolf === rule.id ? stage().at : undefined;
+      const drawn = put ? { at: put, heading: (stage().front ? [0, 1] : [s.state.player.at[0] < put[0] ? -1 : 1, 0]) as Spot, run: undefined } : wolfDrawn(this.b, rule, s.state, s.tick, h.run, this.huntWalk(s));
       h.run = drawn.run;
       const [x, y] = drawn.at;
       const [hx, hy] = drawn.heading;
@@ -5433,7 +5441,7 @@ export class WorldScene extends Phaser.Scene {
     gaze
       ?.setTexture(`fx-wolf-${awake && seen ? 'seen' : 'eye'}${found.view === 'front' ? 2 : 1}`)
       .setPosition(x, y)
-      .setVisible(!this.gazeCovered(h, x, y));
+      .setVisible(!this.gazeCovered(h, x, y) || stage().through === true);
   }
 
   /**
