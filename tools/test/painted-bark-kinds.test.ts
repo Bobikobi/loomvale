@@ -5,7 +5,7 @@ import { join } from 'node:path';
 import { PNG } from 'pngjs';
 import { describe, expect, it } from 'vitest';
 import barkData from '../../game/src/painted-bark.json';
-import { KIND_GAP_MIN, VARIANTS, kindGap, kindOf, labOf, rampBounds, readBarkSet, recolour, shiftTrunk, trunkMean, trunkShift, type RawBarkSet } from '../../game/src/painted-bark-core';
+import { ITEM_PLANS, KIND_GAP_MIN, VARIANTS, kindGap, kindOf, labOf, rampBounds, readBarkSet, recolour, shiftTrunk, trunkMean, trunkShift, type RawBarkSet } from '../../game/src/painted-bark-core';
 
 const ROOT = join(import.meta.dirname, '..', '..');
 const set = readBarkSet((barkData as unknown as Record<string, RawBarkSet>)['valley-v1']!);
@@ -20,7 +20,7 @@ const OAK_TO_PLATE_OAK_MAX = 12;
 
 /** the mean trunk of every kit piece of a kind, over the nine variants and the kind alone */
 function measure(piece: string): { all: M[]; base: ReturnType<typeof recolour> } {
-  const png = PNG.sync.read(readFileSync(join(ROOT, 'content', 'kit', 'core', 'props', `${piece}.png`)));
+  const png = PNG.sync.read(readFileSync(join(ROOT, 'content', 'kit', 'core', ITEM_PLANS.has(piece) ? 'items' : 'props', `${piece}.png`)));
   const base = recolour(new Uint8ClampedArray(png.data), png.width, png.height, piece, set);
   const kind = kindOf(set, piece)!;
   const all: M[] = [];

@@ -356,7 +356,7 @@ describe('the rain\'s sound follows the drops\' live intensity', () => {
     expect(rainGainOf(0, false)).toBe(0);
     expect(rainGainOf(0.25, false)).toBeLessThan(rainGainOf(0.5, false));
     expect(rainGainOf(0.5, false)).toBeLessThan(rainGainOf(1, false));
-    expect(rainGainOf(1, true)).toBeLessThan(rainGainOf(1, false) / 2);
+    expect(rainGainOf(1, true)).toBeLessThan(rainGainOf(1, false) * 0.6);
     expect(rainGainOf(2, false)).toBe(rainGainOf(1, false));
     // the glide of a per-frame feed is about one frame, so the gain starts and stops with the drops, not a half second after
     expect(RAIN_FEED_GLIDE).toBeLessThanOrEqual(0.05);

@@ -264,7 +264,10 @@ export function isAction(value: unknown): value is Action {
     case 'push':
       return hasOnlyKeys(value, ['t', 'kind', 'at', 'target']) && typeof value.kind === 'string' && isTile(value.at) && isTile(value.target);
     case 'throw':
-      return hasOnlyKeys(value, ['t', 'kind', 'at', 'aim', 'power']) && (value.kind === undefined || typeof value.kind === 'string') && isTile(value.at) && isTile(value.aim) && (value.power === undefined || Number.isSafeInteger(value.power));
+      // `prey` and `stands` name the small game the stone is aimed at (#923); whether it is there and in reach is the kernel's to judge
+      return hasOnlyKeys(value, ['t', 'kind', 'at', 'aim', 'power', 'prey', 'stands']) && (value.kind === undefined || typeof value.kind === 'string') && isTile(value.at) && isTile(value.aim) && (value.power === undefined || Number.isSafeInteger(value.power))
+        && (value.prey === undefined || (Number.isSafeInteger(value.prey) && (value.prey as number) >= 0))
+        && (value.stands === undefined || isTile(value.stands));
     case 'arrange':
       // two spots of the bag grid and nothing else; whether they lie on the bag, and what stands there, is the kernel's to judge (DECISIONS 2026-12-20)
       return hasOnlyKeys(value, ['t', 'from', 'to']) && isTile(value.from) && isTile(value.to);
@@ -351,7 +354,8 @@ function requirePlayer(record: PlayerRecord | undefined): PlayerRecord {
 }
 
 function checkClock(tick: number, record: PlayerRecord, now: number): void {
-  const allowed = now - record.acceptedAt + TICK_SLACK_MS;
+  // a server clock set back leaves the count under zero: what takes no game time is still played, the rest waits for the clock
+  const allowed = Math.max(0, now - record.acceptedAt + TICK_SLACK_MS);
   if (tick - record.state.tick > allowed) throw new RequestError('That game time is ahead of the time elapsed.', 409, 'clock-ahead');
 }
 
@@ -469,6 +473,8 @@ async function playerIdFor(request: IncomingMessage, resolve: ApiOptions['resolv
 }
 
 async function route(request: IncomingMessage, response: ServerResponse, options: ApiOptions): Promise<void> {
+  // a path such as `//` reads as an address with no host and throws: no endpoint has it
+  if (!URL.canParse(request.url ?? '/', 'http://localhost')) throw new RequestError('Not found.', 404);
   const url = new URL(request.url ?? '/', 'http://localhost');
   // sign-in reads its own query strings (an OAuth callback, an email link) and answers before the game's rules
   if (options.signIn && (await options.signIn.handle(request, response, url))) return;

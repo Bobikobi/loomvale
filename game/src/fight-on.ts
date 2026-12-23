@@ -22,6 +22,9 @@ export const FIGHT_PLAYER = 'account/local';
 /** The most pulses one frame catches up, so a long stall does not replay a whole fight. */
 const CATCH_UP = 8;
 
+/** How long after the player's own strike the fight still counts as theirs (`attacking`), in game ms. */
+export const STRUCK_MS = 5_000;
+
 /** What the screen gets of a fight: her strikes at the wolf, the wolf's fall and the engagement. The wolf's attacks on the private copy are dropped. */
 function shown(e: FightWorldEvent): boolean {
   if (e.e === 'hit' || e.e === 'fight_miss') return e.striker.side === 'player';
@@ -33,6 +36,7 @@ export class FightOn {
   /** the state and clock of the last frame: a strike pressed beside a wolf that has not seen her starts the fight from these */
   private last: { pub: PublicState; ms: number } | undefined;
   private pulse = -1;
+  private struckAt: number | undefined;
   private pending: FightInput[] = [];
   /** wolves that fell in this session: their hazards are shut on this copy, so none hunts from where it fell */
   readonly fallen = new Set<string>();
@@ -51,6 +55,15 @@ export class FightOn {
   /** The foe the local player fights now, for the bar's refresh. */
   get foe(): string | undefined {
     return this.world?.players[FIGHT_PLAYER]?.state.player.fight?.foe;
+  }
+
+  /**
+   * Whether the player is striking at a foe: engaged, and their own strike is fresh. For what the wolf's hunt (`player.chase`) does not say: a swing
+   * at a wolf that has not seen them. The copy's engagement alone is no danger: it is taken by distance, and it does not see a fire or a camp made
+   * since the fight began.
+   */
+  attacking(ms: number): boolean {
+    return this.foe !== undefined && this.struckAt !== undefined && ms - this.struckAt < STRUCK_MS;
   }
 
   /** Whether a fight world is held now (a wolf awake within its reach of her). */
@@ -78,6 +91,7 @@ export class FightOn {
     // a wolf that has not seen her is no fight until she swings at it
     if (!this.world) this.begin(pub, wolf.id, wolf.at, ms);
     this.pending.push({ player: FIGHT_PLAYER, v: 'attack', dir: facing, tick: this.pulse + 1 });
+    this.struckAt = ms;
     return true;
   }
 
@@ -180,6 +194,7 @@ export class FightOn {
     this.fallen.clear();
     this.health.clear();
     this.world = undefined;
+    this.struckAt = undefined;
     this.pending = [];
   }
 
@@ -194,6 +209,7 @@ export class FightOn {
     const far = !wolf || Math.max(Math.abs(wolf.at[0] - pub.player.at[0]), Math.abs(wolf.at[1] - pub.player.at[1])) > b.params.combat.leash_tiles;
     if (far || (over && Object.values(w.creatures).every((f) => f.health === 0))) {
       this.world = undefined;
+      this.struckAt = undefined;
       this.pending = [];
       return;
     }
