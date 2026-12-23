@@ -3359,11 +3359,11 @@ export class WorldScene extends Phaser.Scene {
   private poseSeen: PoseSeen | undefined;
 
   /** the rows of the highest opaque pixel of each frame of a sheet (sheet px from the frame's top), read once */
-  private readonly headRows = new Map<string, number[]>();
+  private readonly headRows = new Map<string, { rows: number[]; height: number }>();
 
   /**
-   * The bob of the walk's jog clip, art px (zero or negative, `feelJogBob`): the body lifts as the sheet's own head is highest and `FEEL.jogBob` at most, on a sheet whose head
-   * travels under `FEEL.jogBobBelow` art px by itself. Distance-locked like the pose (the same stretched stride), so it stays in step with the feet; `?walk=old` has none.
+   * The bob of the walk's jog clip, art px (zero or negative, `feelJogBob`): the body lifts as the sheet's own head is highest and `FEEL.jogBob` in all with the sheet's own head travel
+   * (it adds only what the sheet lacks). Distance-locked like the pose (the same stretched stride), so it stays in step with the feet; `?walk=old` has none.
    */
   private jogBob(k: string, info: ClipSprite): number {
     const c = info.clip;
@@ -3372,20 +3372,21 @@ export class WorldScene extends Phaser.Scene {
     if (!travel) return 0;
     // a torch copy's first opaque row is the torch's tip, so the head is read from the sheet it was made from
     const head = untorched(k);
-    let rows = this.headRows.get(head);
-    if (!rows) {
-      rows = this.readHeadRows(head, info);
-      this.headRows.set(head, rows);
+    let read = this.headRows.get(head);
+    if (!read) {
+      read = this.readHeadRows(head, info);
+      this.headRows.set(head, read);
     }
     const art = (Math.abs(this.player.scaleY) * ART_PX) / T;
     const shown = this.poseNow;
     const poseTravel = shown?.travel ?? (travel * (c.fit_permille ?? 1000)) / 1e6 * WALK_POSE_STRETCH;
-    return jogBobAt(RICH.motion, true, shown?.walked ?? this.body.walked, poseTravel, rows, art);
+    return jogBobAt(RICH.motion, true, shown?.walked ?? this.body.walked, poseTravel, read.rows, art, read.height > 0 ? read.height * art : undefined);
   }
 
   /** The first opaque row of each frame of a sheet, sheet px from the frame's top: one read of the frame's pixels each, once per sheet (not a read per pixel in the frame loop). */
-  private readHeadRows(k: string, info: ClipSprite): number[] {
+  private readHeadRows(k: string, info: ClipSprite): { rows: number[]; height: number } {
     const rows: number[] = [];
+    let height = 0;
     const tex = this.textures.get(k);
     const cv = document.createElement('canvas');
     cv.width = info.w;
@@ -3399,10 +3400,13 @@ export class WorldScene extends Phaser.Scene {
         cx.drawImage(fr.source.image as CanvasImageSource, fr.cutX, fr.cutY, fr.cutWidth, fr.cutHeight, 0, 0, info.w, info.h);
         const px = cx.getImageData(0, 0, info.w, info.h).data;
         for (let i = 3; i < px.length && top === info.h; i += 4) if (px[i]! > 0) top = Math.floor(i / 4 / info.w);
+        let bottom = -1;
+        for (let i = px.length - 1; i >= 3 && bottom < 0; i -= 4) if (px[i]! > 0) bottom = Math.floor(i / 4 / info.w);
+        if (bottom >= top) height = Math.max(height, bottom - top + 1);
       }
       rows.push(top);
     }
-    return rows;
+    return { rows, height };
   }
 
   private walkOld(): boolean {

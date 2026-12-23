@@ -215,18 +215,36 @@ describe('jogBobAt (walk-feel-mends)', () => {
   const at = (w: number, r: readonly number[] = rows, art = 0.75) => jogBobAt(true, true, w, PT, r, art);
 
   test('lifts FEEL.jogBob at the middle of the highest pose and again half a cycle later, and is down between', () => {
-    expect(at(2.5 * PT)).toBe(-FEEL.jogBob);
-    expect(at(2.5 * PT + (5 * PT) / 2)).toBe(-FEEL.jogBob);
+    // the sheet's own head travels 1 sheet px = 0.75 art px: the code adds what is lacking (3.25, whole art px: 3)
+    const lift = Math.round(FEEL.jogBob - 0.75);
+    expect(at(2.5 * PT)).toBe(-lift);
+    expect(at(2.5 * PT + (5 * PT) / 2)).toBe(-lift);
     const values = Array.from({ length: 50 }, (_, w) => at(w));
-    expect(Math.min(...values)).toBe(-FEEL.jogBob);
+    expect(Math.min(...values)).toBe(-lift);
     expect(Math.max(...values)).toBe(0);
     expect(values.every(Number.isInteger)).toBe(true);
   });
 
-  test('is none at rest, under reduced motion and on a sheet whose head travels 3 art px or more by itself', () => {
+  test('is none at rest, under reduced motion and on a sheet whose head travels FEEL.jogBob art px or more by itself', () => {
     expect(jogBobAt(true, false, 25, PT, rows, 0.75)).toBe(0);
     expect(jogBobAt(false, true, 25, PT, rows, 0.75)).toBe(0);
     expect(at(25, [40, 34, 36, 40, 38], 0.75)).toBe(0);
     expect(jogBobAt(true, true, 25, PT, [30], 0.75)).toBe(0);
+  });
+});
+
+describe('jogBobAt tops the sheet\'s own head travel up to FEEL.jogBob (20.12)', () => {
+  // a sheet whose head travels `own` art px by itself (art 1 px a sheet px); the peak of the bob over a whole cycle
+  const PT = 10;
+  const peak = (own: number) => {
+    const rows = [30 + own, 30 + own, 30, 30 + own, 30 + own];
+    return Math.abs(Math.min(...Array.from({ length: 100 }, (_, w) => jogBobAt(true, true, w, PT, rows, 1))));
+  };
+  test('adds FEEL.jogBob minus the own travel: 0 -> 4, 2.98 -> about 1, 3.1 -> about 1, 5 -> none; no cliff at 3', () => {
+    expect(peak(0)).toBe(FEEL.jogBob);
+    expect(peak(2.98)).toBe(1);
+    expect(peak(3.1)).toBe(1);
+    expect(peak(5)).toBe(0);
+    for (let own = 0; own <= 4.5; own += 0.1) expect(own + peak(own)).toBeLessThanOrEqual(Math.max(own, FEEL.jogBob) + 1);
   });
 });
