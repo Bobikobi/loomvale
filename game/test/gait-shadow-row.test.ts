@@ -3,7 +3,7 @@
  * (both feet in the air) carried them up with the lifted foot (18 screen px in one frame in a side jog), and the walk's bob carried them up with the body (up to 4 art px).
  */
 import { readFileSync } from 'node:fs';
-import { PNG } from 'pngjs';
+import { fileURLToPath } from 'node:url';
 import { afterAll, beforeAll, describe, expect, test, vi } from 'vitest';
 
 vi.mock('phaser', () => {
@@ -11,9 +11,11 @@ vi.mock('phaser', () => {
   return new Proxy({ default: any } as Record<string | symbol, unknown>, { get: (t, k) => (k === 'then' ? undefined : (t[k] ?? any)), has: () => true });
 });
 
+import { readPng } from '../../tools/src/pngcache';
 import { app } from '../src/app';
 import type { Sun } from '../src/cast';
 import { SOLE_BELOW_BOTTOM, bottomRow } from '../src/contact';
+import { BASE_FRAME, standSheet } from '../src/figure-base';
 import { HER_SHADOW } from '../src/her-shadow';
 import { footOrigin } from '../src/kitart';
 import { PaintedMount } from '../src/painted';
@@ -27,19 +29,20 @@ interface Clip { verb: string; race: string; view: string; anchor: [number, numb
 interface Sheet { file: string; w: number; h: number; frames: number; density: number; clip?: Clip }
 const kit = (JSON.parse(readFileSync(new URL('kit.json', KIT), 'utf8')) as { kit: { sprites: Record<string, Sheet> } }).kit.sprites;
 
+interface Pic { width: number; height: number; data: Uint8Array }
 /** A sheet's pixels as a texture gives them: its frames and its picture. */
-interface Tex { key: string; get(f: unknown): { cutX: number; cutY: number; cutWidth: number; cutHeight: number; source: { image: PNG } }; png: PNG }
-const texOf = (key: string, png: PNG): Tex => ({ key, png, get: (f) => ({ cutX: Number(f) * 128, cutY: 0, cutWidth: 128, cutHeight: 128, source: { image: png } }) });
-const solesOf = (png: PNG): number[] =>
+interface Tex { key: string; get(f: unknown): { cutX: number; cutY: number; cutWidth: number; cutHeight: number; source: { image: Pic } }; png: Pic }
+const texOf = (key: string, png: Pic): Tex => ({ key, png, get: (f) => ({ cutX: Number(f) * 128, cutY: 0, cutWidth: 128, cutHeight: 128, source: { image: png } }) });
+const solesOf = (png: Pic): number[] =>
   Array.from({ length: png.width / 128 }, (_, k) => bottomRow(k, 128, 128, (f, x, y) => png.data[(y * png.width + f * 128 + x) * 4 + 3]!) + SOLE_BELOW_BOTTOM);
 
 /** A page's canvas, as far as a sheet's rows are read through it. */
 const canvas = (): unknown => {
-  let from: { png: PNG; x: number } | undefined;
+  let from: { png: Pic; x: number } | undefined;
   const c = {
     width: 0, height: 0,
     getContext: () => ({
-      drawImage: (png: PNG, x: number) => { from = { png, x }; },
+      drawImage: (png: Pic, x: number) => { from = { png, x }; },
       getImageData: () => {
         const data = new Uint8Array(c.width * c.height * 4);
         for (let y = 0; y < c.height; y++) data.set(from!.png.data.subarray((y * from!.png.width + from!.x) * 4, (y * from!.png.width + from!.x + c.width) * 4), y * c.width * 4);
@@ -51,8 +54,8 @@ const canvas = (): unknown => {
 };
 
 /** A picture of solid columns, one a frame, each down to its own row. */
-function columns(bottoms: readonly number[]): PNG {
-  const png = new PNG({ width: bottoms.length * 128, height: 128 });
+function columns(bottoms: readonly number[]): Pic {
+  const png = { width: bottoms.length * 128, height: 128, data: new Uint8Array(bottoms.length * 128 * 128 * 4) };
   bottoms.forEach((b, f) => {
     for (let y = 50; y <= b; y++) for (let x = 60; x < 68; x++) png.data[(y * png.width + f * 128 + x) * 4 + 3] = 255;
   });
@@ -67,7 +70,7 @@ interface Laid { ring: number[]; cast: number[]; standing: number }
  * Every pose of a gait's sheet laid as the scene lays it, its bob (`bob` art px, a pose) and a leap's lift in the drawing's origin, beside the figure standing on its rest sheet: the
  * ring's and the shadow's rows, art px. The scene's own gaitBelow and the mount's own drawnSole and gaitGround give them.
  */
-function lay(gait: { key: string; info: Sheet; png: PNG }, rest: { key: string; info: Sheet; png: PNG }, bob: (f: number) => number = () => 0, lift = 0): Laid {
+function lay(gait: { key: string; info: Sheet; png: Pic }, rest: { key: string; info: Sheet; png: Pic }, bob: (f: number) => number = () => 0, lift = 0): Laid {
   app.bundle = { sprites: { [gait.key]: gait.info, [rest.key]: rest.info } } as never;
   for (const k of [gait.key, rest.key]) castFactor.set(k, 1);
   const tex = { [gait.key]: texOf(gait.key, gait.png), [rest.key]: texOf(rest.key, rest.png) };
@@ -83,7 +86,7 @@ function lay(gait: { key: string; info: Sheet; png: PNG }, rest: { key: string; 
     player.frame.name = String(f);
     player.originY = footOrigin(s.key, player as never) - off / ART / size;
   };
-  show(rest, 0, 0);
+  show(rest, BASE_FRAME, 0);
   const standing = m.drawnSole(player)[1] * ART;
   const ring: number[] = [];
   const cast: number[] = [];
@@ -132,7 +135,7 @@ describe('the ground under her does not move while she walks', () => {
 
 describe('every gait sheet of the game', () => {
   const gaits = Object.entries(kit).filter(([, s]) => s.clip && /^(jog|slow_walk|run|sneak)$/.test(s.clip.verb));
-  const read = (name: string) => ({ key: `core/base-kit:${name}`, info: kit[name]!, png: PNG.sync.read(readFileSync(new URL(kit[name]!.file, KIT))) });
+  const read = (name: string) => ({ key: `core/base-kit:${name}`, info: kit[name]!, png: readPng(fileURLToPath(new URL(kit[name]!.file, KIT))) });
 
   test('there are some, of every race', () => {
     expect(gaits.length).toBeGreaterThan(20);
@@ -141,9 +144,12 @@ describe('every gait sheet of the game', () => {
 
   test.each(gaits.map(([name]) => name))('%s keeps its ring and its shadow on the standing row under a 4 px bob', (name) => {
     const { race, view } = kit[name]!.clip!;
-    const rest = Object.entries(kit).find(([, s]) => s.clip?.verb === 'idle' && s.clip.race === race && s.clip.view === view && !s.clip.take);
-    expect(rest, `${race} ${view} has a standing sheet`).toBeDefined();
-    const { ring, cast, standing } = lay(read(name), read(rest![0]), (k) => (k % 2 ? -4 : 0));
+    // what she rests on, as figure-base.ts restSheet has it: her idle in this view, else frame 0 of her base body's sheet
+    const idle = Object.entries(kit).find(([, s]) => s.clip?.verb === 'idle' && s.clip.race === race && s.clip.view === view && !s.clip.take)?.[0];
+    const base = standSheet(`chars/${race.split('/')[1]}_down`, ({ left: 'left', front: 'down', back: 'up' } as const)[view as 'left' | 'front' | 'back'])!.key;
+    const rest = idle ?? base;
+    expect(kit[rest], `${race} ${view} has a sheet to rest on`).toBeDefined();
+    const { ring, cast, standing } = lay(read(name), read(rest), (k) => (k % 2 ? -4 : 0));
     expect(travel(ring)).toBeLessThanOrEqual(1);
     expect(travel(cast)).toBeLessThanOrEqual(1);
     expect(Math.abs(ring[0]! - standing)).toBeLessThanOrEqual(1);
