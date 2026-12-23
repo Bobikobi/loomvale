@@ -10,7 +10,7 @@ import { clamp, idiv, idivUp, mulDiv } from './num';
 import { widenSeed, type Seed } from './rng';
 import { tagAt, worldAt } from './world';
 
-export const KERNEL_VERSION = '0.56.0';
+export const KERNEL_VERSION = '0.57.0';
 
 /** Whether a saved kernel version is older than `than`, both `major.minor.patch`; a version that does not read counts as older (`adaptState` doubles a layout once). */
 export function kernelBefore(saved: string | undefined, than: string): boolean {
@@ -373,6 +373,7 @@ export interface Aboard {
 /**
  * What a searchable holds (docs/design/SEARCH.md): the rows drawn for one dawn, one item per row, in table order.
  * Taking a row removes it; nothing is drawn again before the next dawn, so an emptied searchable stays empty all day.
+ * One that comes `once` is never drawn again (`searchStands`).
  */
 export interface SearchState {
   /** the dawn these rows were drawn for (`searchDawn`) */
@@ -1017,6 +1018,11 @@ export function hourOf(bundle: Bundle, tick: number): number {
   const day = bundle.params.day_length_ms;
   const t = (tick + idiv(day, 2)) % day;
   return idiv(t * 24, day);
+}
+
+/** Whether what a searchable holds still stands at this dawn: until the next one, or for good where it comes `once`. */
+export function searchStands(def: { once?: boolean } | undefined, held: SearchState | undefined, dawn: number): held is SearchState {
+  return held !== undefined && (def?.once === true || held.dawn === dawn);
 }
 
 /**

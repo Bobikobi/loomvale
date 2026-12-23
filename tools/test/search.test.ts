@@ -96,6 +96,10 @@ describe('a content folder that breaks a rule', () => {
   const home = (id: string, item = 'core/berry') => ({ rows: [{ item, chance_pct: 10 }], place: { home: id } });
   file('desk', { search: home('core/elder') });
   file('desk-twice', { search: home('core/elder') });
+  file('desk-basket', { search: { rows: [{ item: 'core/berry', chance_pct: 10 }], place: { home: 'core/elder', piece: 'wood_basket' } } });
+  file('desk-basket-twice', { search: { rows: [{ item: 'core/berry', chance_pct: 10 }], place: { home: 'core/elder', piece: 'wood_basket' } } });
+  file('prop-piece', { search: { rows: [{ item: 'core/berry', chance_pct: 10 }], place: { prop: 'core/nowhere', piece: 'wood_basket' } } });
+  file('once-maybe', { search: { rows: [{ item: 'core/berry', chance_pct: 50 }], place: { home: 'core/elder', piece: 'tea_shelf' }, once: true } });
   file('desk-nobody', { search: home('core/nobody') });
   file('desk-no-home', { search: home('core/trader') });
   file('desk-both', { search: { rows: [{ item: 'core/berry', chance_pct: 10 }], place: { prop: 'core/nowhere', home: 'core/elder' } } });
@@ -114,6 +118,10 @@ describe('a content folder that breaks a rule', () => {
   it('a searchable on a home: one for a character with a home, none for a stranger, a character without a home or a second one; exactly one of prop and home', () => {
     expect(about('desk')).toEqual([]);
     expect(about('desk-twice')).toContainEqual(expect.stringContaining('already holds tester/desk'));
+    expect(about('desk-basket')).toEqual([]);
+    expect(about('desk-basket-twice')).toContainEqual(expect.stringContaining('already holds tester/desk-basket at its wood_basket'));
+    expect(about('prop-piece')).toContainEqual(expect.stringContaining('it goes only beside "home"'));
+    expect(about('once-maybe')).toContainEqual(expect.stringContaining('some players would look and find nothing for good'));
     expect(about('desk-nobody')).toContainEqual(expect.stringContaining('"core/nobody" is not a character with a home'));
     expect(about('desk-no-home')).toContainEqual(expect.stringContaining('"core/trader" is not a character with a home'));
     expect(about('desk-both')).toContainEqual(expect.stringContaining('one of them'));

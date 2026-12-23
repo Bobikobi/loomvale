@@ -1,11 +1,13 @@
 /**
  * The search rules (docs/design/SEARCH.md): what `pnpm check` tests on every searchable. Each row is an
- * item that has a value (so it is a thing the world already prices, never the only source of itself),
+ * item that has a value (so it is a thing the world already prices, never the only source of itself; a find
+ * that comes once may give what nothing else does, and bonus.ts holds that nothing asks for it),
  * the prop it hangs on exists, and none stands in the opening's first-path area (rule 9), so a player
  * who never presses A loses nothing and one who does is not pulled off the road.
  */
 import { type Bundle, type Rect, campTile, findSlot } from '@game/kernel';
 import type { Issue } from './load';
+import { bonusOnly, checkBonus } from './bonus';
 import { openingQuests } from './play';
 
 /** Tiles of margin around the opening's places and road inside which nothing may be searched. */
@@ -84,11 +86,12 @@ export function nearOpening(r: Rect, area: readonly Rect[]): boolean {
 export function checkSearch(b: Bundle, origin: Record<string, string>): Issue[] {
   const issues: Issue[] = [];
   const area = openingRects(b);
+  const bonus = bonusOnly(b);
   for (const sr of Object.values(b.searchables)) {
     const file = origin[sr.id] ?? sr.file;
     const err = (where: string, message: string) => issues.push({ file, where, message, level: 'error' });
     sr.rows.forEach((row, i) => {
-      if (b.items[row.item] && b.values[row.item] === undefined) {
+      if (b.items[row.item] && b.values[row.item] === undefined && !(sr.once && bonus.has(row.item))) {
         err(`search.rows.${i}.item`, `${row.item} has no value: a search gives only things another source already prices, so it is never the only way to get one (SEARCH.md rule 6)`);
       }
     });
@@ -100,5 +103,5 @@ export function checkSearch(b: Bundle, origin: Record<string, string>): Issue[] 
       err('search.place.prop', `${sr.place.prop} at (${prop.x}, ${prop.y}) is within ${OPENING_MARGIN} tiles of the opening's first path (the road, the wake tiles and the places of the first tasks): move it away (SEARCH.md rule 9)`);
     }
   }
-  return issues;
+  return [...issues, ...checkBonus(b, origin, bonus)];
 }

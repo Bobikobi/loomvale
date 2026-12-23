@@ -148,6 +148,28 @@ describe('the daily draw', () => {
   });
 });
 
+describe('a find that comes once', () => {
+  const PAGE = 'core/stew-scrap';
+  /** the log as a find that comes once, holding one page */
+  const once = (): Bundle => ({ ...b, searchables: { ...b.searchables, [LOG]: { ...b.searchables[LOG]!, once: true, rows: [{ item: PAGE, chance_pct: 100 }] } } });
+
+  test('what is left inside stands on every later day, and once taken it never comes again', () => {
+    const w = once();
+    const { s, at } = started(7);
+    const look = (state: State, tick: number) => ok(step(w, state, { t: 'search', spot: LOG, at }, tick));
+    const first = look(s, 0);
+    expect(rowsOf(first)).toEqual([PAGE]);
+    // left where it was: still there a day and a week later, and it can be taken then without another look
+    expect(rowsOf(look(first.state, dawnTick(1)))).toEqual([PAGE]);
+    const took = ok(step(w, first.state, { t: 'take', spot: LOG, at }, dawnTick(7)));
+    expect(took.state.player.bag[PAGE]).toBe(1);
+    for (const day of [7, 8, 30]) expect(rowsOf(look(took.state, dawnTick(day) + 1))).toEqual([]);
+    // the same log without the mark refills at the next dawn
+    const daily = { ...w, searchables: { ...w.searchables, [LOG]: { ...w.searchables[LOG]!, once: undefined } } } as Bundle;
+    expect(rowsOf(step(daily, took.state, { t: 'search', spot: LOG, at }, dawnTick(8)))).toEqual([PAGE]);
+  });
+});
+
 describe('luck', () => {
   /** A character of high level and luck, so the rare tilt is above 1000 inside the power cap. */
   function lucky(seed: number): { s: State; at: [number, number] } {
