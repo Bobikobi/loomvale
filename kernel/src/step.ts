@@ -977,7 +977,7 @@ function search(ctx: Ctx, spotId: string, at: Tile): void {
       if (rarityRank(b.items[row.item]?.rarity ?? 'common') >= 2) bp = Math.min(10_000, mulDiv(bp, luck, 1000));
       if (drawBasisPoints(s.seed, `search:${spotId}:${row.item}`, dawn) < bp) rows.push(row.item);
     }
-    held = { dawn, rows };
+    held = def.once ? { dawn, rows, once: true } : { dawn, rows };
     book[spotId] = held;
   }
   ctx.events.push({ e: 'search', spot: spotId, rows: [...held.rows] });

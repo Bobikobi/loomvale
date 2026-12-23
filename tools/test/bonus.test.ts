@@ -2,9 +2,8 @@
  * A hidden find is a bonus and never a condition (tools/src/bonus.ts; docs/design/GAME_RULES.md G104): what only a find that comes once
  * leads to is found from the content, and every record that asks for it is refused by name.
  */
-import type { Bundle } from '@game/kernel';
+import { type Bundle, bonusOnly } from '@game/kernel';
 import { beforeAll, describe, expect, it } from 'vitest';
-import { bonusOnly } from '../src/bonus';
 import { runCheck } from '../src/check';
 import { checkSearch } from '../src/search';
 
@@ -25,12 +24,12 @@ function withFind(): Bundle {
   b.searchables['x/basket'] = { ...b.searchables['core/hollow-log']!, id: 'x/basket', once: true, rows: [{ item: PAGE, chance_pct: 100 }], place: { home: 'core/elder', piece: 'wood_basket' } };
   return b;
 }
-const messages = (b: Bundle) => checkSearch(b, {}).map((i) => `${i.where}: ${i.message}`);
+const messages = (b: Bundle) => checkSearch(b, {}, { 'core/elder': ['wood_basket'] }).map((i) => `${i.where}: ${i.message}`);
 
 describe('a find that comes once', () => {
   it('leads to its page, the recipe and the soup, and the page needs no value of its own', () => {
     const b = withFind();
-    expect([...bonusOnly(b)].sort()).toEqual([PAGE, SOUP]);
+    expect(bonusOnly(b)).toEqual({ items: new Set([PAGE, SOUP]), recipes: new Set([SOUP]) });
     expect(b.values[PAGE]).toBeUndefined();
     expect(messages(b)).toEqual([]);
     // the same page in a searchable that refills is what the older rule refuses
@@ -62,13 +61,32 @@ describe('a find that comes once', () => {
   it('what another road gives too is no bonus: a second page dug from the ground, or a quest that teaches it', () => {
     const dug = withFind();
     Object.values(dug.treasures)[0]!.finds[0]!.item = PAGE;
-    expect(bonusOnly(dug).size).toBe(0);
+    expect(bonusOnly(dug).items.size).toBe(0);
     const taught = withFind();
     Object.values(taught.quests)[0]!.reward.recipes = [SOUP];
-    expect([...bonusOnly(taught)]).toEqual([PAGE]);
+    expect(bonusOnly(taught)).toEqual({ items: new Set([PAGE]), recipes: new Set() });
+    const grown = withFind();
+    const reaction = Object.values(grown.reactions).find((r) => 'appear' in r.then)!;
+    if ('appear' in reaction.then) reaction.then.appear.output = PAGE;
+    expect(bonusOnly(grown).items.size).toBe(0);
+    const worn = withFind();
+    const race = Object.values(worn.races).find((r) => r.outfit?.length)!;
+    race.outfit![0]!.item = PAGE;
+    expect(bonusOnly(worn).items.size).toBe(0);
+  });
+
+  it('a hidden recipe does not make a bonus of a thing sold under the same id', () => {
+    const b = withFind();
+    Object.values(b.shops)[0]!.sells[0]!.item = SOUP;
+    const quest = Object.values(b.quests)[0]!;
+    quest.steps[0] = { kind: 'bring', item: SOUP, qty: 1 } as (typeof quest.steps)[number];
+    expect(messages(b).filter((m) => m.includes('G104'))).toEqual([]);
+    // to ask for the recipe itself is still refused
+    quest.steps[0] = { kind: 'make', recipe: SOUP };
+    expect(messages(b)).toContainEqual(expect.stringContaining(`quest.steps.0.recipe: "${SOUP}"`));
   });
 
   it('the core holds no such find yet', () => {
-    expect(bonusOnly(core).size).toBe(0);
+    expect(bonusOnly(core).items.size).toBe(0);
   });
 });

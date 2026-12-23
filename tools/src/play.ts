@@ -78,7 +78,7 @@ function madeItems(b: Bundle): Set<string> {
   return new Set(Object.values(b.recipes).flatMap((c) => c.outputs.map((o) => o.item)));
 }
 
-export function soldItems(b: Bundle): Set<string> {
+function soldItems(b: Bundle): Set<string> {
   return new Set(Object.values(b.shops).flatMap((s) => s.sells.map((o) => o.item)));
 }
 

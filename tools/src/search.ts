@@ -5,9 +5,9 @@
  * the prop it hangs on exists, and none stands in the opening's first-path area (rule 9), so a player
  * who never presses A loses nothing and one who does is not pulled off the road.
  */
-import { type Bundle, type Rect, campTile, findSlot } from '@game/kernel';
+import { type Bundle, type Rect, bonusOnly, campTile, findSlot } from '@game/kernel';
 import type { Issue } from './load';
-import { bonusOnly, checkBonus } from './bonus';
+import { checkBonus } from './bonus';
 import { openingQuests } from './play';
 
 /** Tiles of margin around the opening's places and road inside which nothing may be searched. */
@@ -83,7 +83,13 @@ export function nearOpening(r: Rect, area: readonly Rect[]): boolean {
   );
 }
 
-export function checkSearch(b: Bundle, origin: Record<string, string>): Issue[] {
+/**
+ * The pieces of a character's room that offer a search, by the character's id: a name that is not here would hang a find where no player can
+ * open it. The desk is not named (a searchable with no `piece` is the desk's). A room that offers one adds it here in the same change.
+ */
+export const SEARCHED_PIECES: Readonly<Record<string, readonly string[]>> = {};
+
+export function checkSearch(b: Bundle, origin: Record<string, string>, pieces: Readonly<Record<string, readonly string[]>> = SEARCHED_PIECES): Issue[] {
   const issues: Issue[] = [];
   const area = openingRects(b);
   const bonus = bonusOnly(b);
@@ -91,11 +97,16 @@ export function checkSearch(b: Bundle, origin: Record<string, string>): Issue[] 
     const file = origin[sr.id] ?? sr.file;
     const err = (where: string, message: string) => issues.push({ file, where, message, level: 'error' });
     sr.rows.forEach((row, i) => {
-      if (b.items[row.item] && b.values[row.item] === undefined && !(sr.once && bonus.has(row.item))) {
+      if (b.items[row.item] && b.values[row.item] === undefined && !(sr.once && bonus.items.has(row.item))) {
         err(`search.rows.${i}.item`, `${row.item} has no value: a search gives only things another source already prices, so it is never the only way to get one (SEARCH.md rule 6)`);
       }
     });
     // a home's searchable has no prop to stand near the opening: it is exempt from the opening-path rule only while its door is shut by a `when` (Maru's opens to the key the coin quest gives)
+    const { home: homeId, piece } = sr.place;
+    if (homeId !== undefined && piece !== undefined && !pieces[homeId]?.includes(piece)) {
+      const offered = pieces[homeId]?.join(', ');
+      err('search.place.piece', `the room of "${homeId}" offers no search at "${piece}"${offered ? `: it has ${offered}` : ''}, so nobody could open it; leave \`piece\` out for the desk`);
+    }
     const home = sr.place.home === undefined ? undefined : b.npcs[sr.place.home]?.home;
     if (home && !home.when) err('search.place.home', `${sr.place.home}'s door has no "when": a searchable in an always-open home has no key between it and the opening (SEARCH.md rule 9); give the home a "when"`);
     const prop = sr.place.prop === undefined ? undefined : b.map.props.find((p) => p.id === sr.place.prop);

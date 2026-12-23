@@ -168,6 +168,16 @@ describe('a find that comes once', () => {
     const daily = { ...w, searchables: { ...w.searchables, [LOG]: { ...w.searchables[LOG]!, once: undefined } } } as Bundle;
     expect(rowsOf(step(daily, took.state, { t: 'search', spot: LOG, at }, dawnTick(8)))).toEqual([PAGE]);
   });
+
+  test('a thing emptied while it still refilled gives its find when it becomes one, and then never again', () => {
+    const w = once();
+    const { s, at } = started(7);
+    const emptied: State = { ...s, searched: { [LOG]: { dawn: 0, rows: [] } } };
+    const found = ok(step(w, emptied, { t: 'search', spot: LOG, at }, dawnTick(3)));
+    expect(rowsOf(found)).toEqual([PAGE]);
+    const took = ok(step(w, found.state, { t: 'take', spot: LOG, at }, dawnTick(3)));
+    expect(rowsOf(step(w, took.state, { t: 'search', spot: LOG, at }, dawnTick(9)))).toEqual([]);
+  });
 });
 
 describe('luck', () => {

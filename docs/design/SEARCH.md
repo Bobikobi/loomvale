@@ -25,7 +25,7 @@ Loomvale takes the farming RPG's daily refill and luck, the post-apocalyptic RPG
 7. **One way only.** Nothing is put into a searchable. Gear is stored in the camp's storage chest and, once it is built, Maru's house.
 8. **A picture pays.** A picture or a book that opens to show something follows G8: a clue to a riddle, a key to a place, a line of character or a laugh. A painting that pays nothing is cut.
 9. **The opening stays clear.** No searchable stands on the opening's path in the first fifteen minutes, so a player who never presses A loses nothing (the hook ladder, GAME_RULES section 2), and a player who does is not pulled off it.
-10. **A find may come once.** With `once` the rows are drawn at a player's first search and never again; what is not taken stays inside. Each row is then certain (`chance_pct` 100). It may give what nothing else gives, so rule 6's value is not asked of it: it is no faucet. In exchange nothing else in the content may ask for what only it gives (GAME_RULES G104, `tools/src/bonus.ts`).
+10. **A find may come once.** With `once` the rows are drawn at a player's first search and never again; what is not taken stays inside. Each row is then certain (`chance_pct` 100). It may give what nothing else gives, so rule 6's value is not asked of it: it is no faucet. In exchange nothing else in the content may ask for what only it gives (GAME_RULES G104, `kernel/src/bonus.ts`).
 
 ## 4. Furniture in buildings
 

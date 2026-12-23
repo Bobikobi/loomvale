@@ -2141,7 +2141,7 @@
                 "piece": {
                   "pattern": "^[a-z][a-z0-9_]*$",
                   "maxLength": 40,
-                  "description": "Only beside `home`: the piece of the room it is searched at, by its name in the room's own data (\"wood_basket\"). Left out: the desk. One searchable to a home and piece.",
+                  "description": "Only beside `home`: the piece of the room it is searched at, by its name in the room's own data (\"wood_basket\"). Left out: the desk. One searchable to a home and piece, and only a piece the room offers a search at (tools/src/search.ts SEARCHED_PIECES).",
                   "type": "string"
                 }
               }

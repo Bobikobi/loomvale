@@ -54,6 +54,18 @@ describe('a searchable that breaks a rule', () => {
     expect(messages(b)).toContainEqual(expect.stringContaining('search.place.home: core/elder\'s door has no "when"'));
   });
 
+  it('a piece the room does not offer: a misspelt name, and the desk by a name of its own', () => {
+    const b = structuredClone(core);
+    const hang = (piece: string) => (b.searchables['test/desk'] = { ...b.searchables['core/hollow-log']!, id: 'test/desk', place: { home: 'core/elder', piece } });
+    const told = () => checkSearch(b, {}, { 'core/elder': ['wood_basket'] }).map((i) => `${i.where}: ${i.message}`);
+    hang('wood_basket');
+    expect(told()).toEqual([]);
+    for (const piece of ['wood_baskett', 'desk']) {
+      hang(piece);
+      expect(told()).toEqual([expect.stringContaining(`search.place.piece: the room of "core/elder" offers no search at "${piece}": it has wood_basket`)]);
+    }
+  });
+
   it('a prop within the margin of the road or of a wake tile', () => {
     const b = structuredClone(core);
     const prop = b.map.props.find((p) => p.id === 'core/hollow-log')!;
@@ -118,7 +130,8 @@ describe('a content folder that breaks a rule', () => {
   it('a searchable on a home: one for a character with a home, none for a stranger, a character without a home or a second one; exactly one of prop and home', () => {
     expect(about('desk')).toEqual([]);
     expect(about('desk-twice')).toContainEqual(expect.stringContaining('already holds tester/desk'));
-    expect(about('desk-basket')).toEqual([]);
+    // the room offers no search at a basket yet: the name is told, so no find hangs where nobody can open it
+    expect(about('desk-basket')).toEqual([expect.stringContaining('offers no search at "wood_basket"')]);
     expect(about('desk-basket-twice')).toContainEqual(expect.stringContaining('already holds tester/desk-basket at its wood_basket'));
     expect(about('prop-piece')).toContainEqual(expect.stringContaining('it goes only beside "home"'));
     expect(about('once-maybe')).toContainEqual(expect.stringContaining('some players would look and find nothing for good'));
