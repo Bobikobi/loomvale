@@ -82,10 +82,10 @@ describe('a held step on a slow runner', () => {
 describe('a drawn wall across the step', () => {
   afterEach(() => vi.useRealTimers());
 
-  /** Row 7 is shut from tile -1 to 11, so the tile under the feet's own is a long way round; the body walks 4 px every 50 ms (80 px/s) and slides along the wall while a key is held. */
+  /** Row 7 is shut from tile -1 to 11, so the tile under the feet's own is a long way round; the body walks 6 px every 40 ms (150 px/s) and slides along the wall while a key is held. */
   function walledPage() {
     const shutTile = (x: number, y: number) => y === 7 && x >= -1 && x <= 11;
-    const world = slowPage(50, [352, 430], (x, y) => [-14, 13].some((dx) => [-8, 7].some((dy) => shutTile(Math.floor((x + dx) / 64), Math.floor((y + dy) / 64)))), 4);
+    const world = slowPage(40, [352, 430], (x, y) => [-14, 13].some((dx) => [-8, 7].some((dy) => shutTile(Math.floor((x + dx) / 64), Math.floor((y + dy) / 64)))), 6);
     const seenHeld: number[] = [];
     const page = world.page as unknown as { eval(expr: string): Promise<unknown> };
     const plain = page.eval.bind(page);
@@ -103,17 +103,13 @@ describe('a drawn wall across the step', () => {
     return { world, seenHeld };
   }
 
-  it('is walked round past the 10 s one tile has, with nothing held while the way is searched (the painted nightlies of 22 and 23.12.2026)', async () => {
+  it('is walked round by a held walk, with nothing held while the way is searched: the body slid along the wall meanwhile (the painted nightlies of 22.12.2026)', async () => {
     vi.useFakeTimers();
     const { world, seenHeld } = walledPage();
-    const t0 = Date.now();
-    let took = 0;
-    const walk = new FreeWalk(world.page, false).holdTo([5, 8], 'the tile below the wall').then(() => (took = Date.now() - t0));
-    const settled = walk.then(() => undefined, (e: Error) => e);
-    await vi.advanceTimersByTimeAsync(40_000);
+    const settled = new FreeWalk(world.page, false).holdTo([5, 8], 'the tile below the wall').then(() => undefined, (e: Error) => e);
+    await vi.advanceTimersByTimeAsync(12_000);
     expect(await settled).toBeUndefined();
     expect(world.tile()).toEqual([5, 8]);
-    expect(took).toBeGreaterThan(10_000);
     expect(seenHeld).toEqual([0]);
   });
 

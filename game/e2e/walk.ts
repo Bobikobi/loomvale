@@ -55,23 +55,6 @@ const STEP_TILES = 3;
 const DETOUR_GRID = 4;
 const DETOUR_CLOSE = 2.5;
 /**
- * The pace (art px/s) a detour is given time for, on top of the tile's own limit: under half of the walk's 175.8, for a route of many short legs with a turn at each.
- * The limit of one tile (10 s) does not hold such a way (the painted nightlies of 22 and 23.12.2026).
- */
-const DETOUR_PACE = 80;
-
-/** The length (art px) of a route walked from `from`. */
-export function routeLength(from: readonly [number, number], route: readonly { x: number; y: number }[]): number {
-  let [x, y] = from;
-  let px = 0;
-  for (const leg of route) {
-    px += Math.hypot(leg.x - x, leg.y - y);
-    [x, y] = [leg.x, leg.y];
-  }
-  return px;
-}
-
-/**
  * How much ground (art px) ONE walk must have covered, from its first moving frame drawn to its last, before one pose drawn all along says a leg never
  * lifts: the length of two poses. The longest pose of the player's walk sheets is 14.9 art px of travel (human, left: 19.75 mpx x fit 0.698 x
  * WALK_POSE_STRETCH 1.08), and the pose is locked to the distance walked (`walkFrame`), so over two such lengths a working leg changes pose and a frozen one does not.
@@ -429,11 +412,9 @@ export class FreeWalk {
         if (!there && detours < 2 && Date.now() - gainedAt > DETOUR_MS && now.drawn - gainedFrame >= STUCK_FRAMES) {
           detours++;
           gainedAt = Date.now();
-          // the search and the longer way have their own time: the tile's limit is for a walk of one tile
-          const extra = await this.detour(tile, end, around);
-          if (extra === 'none' && around < DETOUR_TILES) return false;
-          if (typeof extra === 'number') {
-            end += extra;
+          const way = await this.detour(tile, end, around);
+          if (way === 'none' && around < DETOUR_TILES) return false;
+          if (way === 'walked') {
             last = undefined;
             stillSince = Date.now();
             nearest = Infinity;
@@ -454,13 +435,12 @@ export class FreeWalk {
 
   /**
    * Steer the feet to `tile` by the route the game's own `boxRoute` finds over the round blockers and closed tiles near them, a leg at a time with
-   * the held directions it returns. Returns the time in ms the search and the way are given on top of `limit`, once the route was walked (the feet may stand
-   * anywhere on it; the caller's steering goes on from there). 'no blockers' when the page has none to read (the 3D door), 'none' when no route
+   * the held directions it returns. 'walked' once a route was found and walked (the feet may stand
+   * anywhere on it; the caller's steering goes on from there), 'no blockers' when the page has none to read (the 3D door), 'none' when no route
    * exists within `around` tiles of the feet.
    */
-  private async detour(tile: readonly number[], limit: number, around: number): Promise<number | 'none' | 'no blockers'> {
+  private async detour(tile: readonly number[], end: number, around: number): Promise<'walked' | 'none' | 'no blockers'> {
     // the search can take seconds and holds this process: a direction still held would shove the body along the wall meanwhile, off the route's start
-    const startedAt = Date.now();
     await this.release();
     const seen = await this.page.eval<{ f: [number, number]; discs: { x: number; y: number; r: number }[]; open: Record<string, boolean> } | null>(`(() => {
       const g = window.__game, w = g && g.world, s = g && g.session;
@@ -480,18 +460,13 @@ export class FreeWalk {
       return 'none';
     }
     console.log(`walk: steering round what holds the feet at ${seen.f.map((v) => v.toFixed(0)).join(',')}: ${route.map((c) => `${c.dir.join(',')} to ${Math.round(c.x)},${Math.round(c.y)}`).join(' | ')}`);
-    const px = routeLength(seen.f, route);
-    const searched = Date.now() - startedAt;
-    const extra = searched + Math.ceil((px / DETOUR_PACE) * 1000);
-    const end = limit + extra;
-    console.log(`walk: the way round is ${Math.round(px)} px, found in ${searched} ms`);
     for (const leg of route) {
       const [dx, dy] = leg.dir;
       let lastAt = Date.now();
       let was: [number, number] | undefined;
       for (;;) {
         const now = await this.page.eval<Sample>('window.__walk.now()');
-        if (now.stop) return extra;
+        if (now.stop) return 'walked';
         const [fx, fy] = now.feet;
         // the leg is walked when the feet have come to its end along its direction (a diagonal counts both axes)
         const left = ((leg.x - fx) * dx + (leg.y - fy) * dy) / (dx !== 0 && dy !== 0 ? 2 : 1);
@@ -505,7 +480,7 @@ export class FreeWalk {
       }
     }
     await this.release();
-    return extra;
+    return 'walked';
   }
 
   /**
