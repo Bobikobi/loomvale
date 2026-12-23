@@ -618,8 +618,32 @@ describe('the code review and security review lines (track #1385)', () => {
     it.each(['n/a - code change', 'N/A', 'none needed here', 'skipped for now', 'not needed at all'])('is not met by the stock skip answer "%s"', (answer) => {
       expect(run([workflow], `Security review: ${answer}`).problems.join()).toMatch(/security-review/);
     });
+    it.each([
+      'not run yet, later',
+      'not run on this change',
+      'pending, will run before landing',
+      'to be run after the rebase',
+      "can't run here, the tool is missing",
+      'the security review was not run',
+      'TBD by the manager',
+      'no review needed, a comment only',
+      '(not run) small change',
+    ])('is not met by a line that reports no review: "%s"', (answer) => {
+      const v = run([workflow], `Security review: ${answer}`);
+      expect(v.problems).toHaveLength(1);
+      expect(v.problems[0]).toMatch(/Run \/security-review on it/);
+    });
     it('accepts a real outcome that starts with "no"', () => {
       expect(run([workflow], 'Security review: no findings in the workflow permissions').problems).toEqual([]);
+    });
+    it.each([
+      'no secrets, no new permissions',
+      'not run as root: the job drops to the runner user, checked',
+      'pending-request replay found and fixed, the nonce is checked first',
+      'one finding fixed: the token was read before the session check; nothing else, the dev page was not run in production',
+      'never run on a fork: the workflow reads only the base, confirmed',
+    ])('accepts a real outcome that only mentions such words: "%s"', (answer) => {
+      expect(run([workflow], `Security review: ${answer}`).problems).toEqual([]);
     });
     it('is found below an untouched placeholder line', () => {
       expect(run([workflow], `Security review: <outcome>\n${sec}`).problems).toEqual([]);

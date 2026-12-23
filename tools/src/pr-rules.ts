@@ -148,12 +148,12 @@ const NO_REVIEW_NOT = String.raw`(?:(?:(?:was|is|has|have|had|did|does|could|wou
 const NO_REVIEW_SAID = String.raw`(?:${NO_REVIEW_NOT}(?:run|ran|done|reviewed|performed|started|needed|applicable|required|owed)|not yet|n\/a|tbd|todo|pending|skip(?:ped|s)?|failed to run|to be (?:run|done|reviewed)|will (?:be )?run|no (?:code )?review)`;
 /** What ends such words when they are about the review itself: the end, a stop, a bracket, a closing mark, a spaced dash, or a word that starts a reason. "skip-link" and "todo comment removed" go on as something else. */
 const NO_REVIEW_END = String.raw`(?=\s*(?:$|[.,;:!?()[\]*_\x60"'’]|[-\u2013\u2014]\s|(?:yet|because|since|as|on|for|in|at|by|this|that|here|there|until|before|after|locally|now|later|today|tonight|again|due|while|when|per|so|and|but|needed|required|was|is|run|ran|done|happened)\b))`;
-const NO_REVIEW_START = new RegExp(String.raw`^[\s("'’\x60*_[]*(?:(?:the |this |a |code |full )*review (?:is |was |has been |still )?)?${NO_REVIEW_SAID}${NO_REVIEW_END}`, 'i');
+const NO_REVIEW_START = new RegExp(String.raw`^[\s("'’\x60*_[]*(?:(?:the |this |a |code |security |full )*review (?:is |was |has been |still )?)?${NO_REVIEW_SAID}${NO_REVIEW_END}`, 'i');
 const NO_REVIEW_ANYWHERE = new RegExp(String.raw`\b${NO_REVIEW_SAID}\b`, 'i');
 /** The template's `<outcome>` left in, and nothing else. "<canvas> leak fixed" is an outcome. */
 const PLACEHOLDER_ONLY = /^[\s("'\x60*_[]*<[^>]*>[\s)"'\x60*_\].]*$/;
-/** Words of a review that ran: what it found or what was done about it. A line that carries one reports a review, whatever it skipped. */
-const REVIEW_RAN = /\b(?:fixed|fixes|mended|mends|findings?|found|nits?|bugs?|issues?|remarks?|answered|resolved|addressed|taken)\b/i;
+/** Words of a review that ran: what it found, what was done about it, or what was checked. A line that carries one reports a review, whatever it skipped. */
+const REVIEW_RAN = /\b(?:fixed|fixes|mended|mends|findings?|found|nits?|bugs?|issues?|remarks?|answered|resolved|addressed|taken|checked|confirmed|verified)\b/i;
 
 /**
  * Whether the outcome of a line in the form reports no review: it begins by saying so and names nothing found or done,
@@ -170,7 +170,10 @@ function reportsNoReview(outcome: string): boolean {
 /** The depth the review ran at, the pull request's own number, then a dash and the outcome. */
 const CODE_REVIEW_LINE = /^(low|medium|high|xhigh)[ \t]+#(\d+)[ \t]+[-\u2013\u2014][ \t]*(\S.*)$/i;
 
-/** An answer that says the review was not done: the stock "n/a - code change" of the other lines is not an outcome here. */
+/**
+ * An answer that says the review was not done: the stock "n/a - code change" of the other lines is not an outcome here.
+ * Beside it the line is read by `reportsNoReview`, as the code line is: "not run yet, later" and "pending" report none.
+ */
 const SECURITY_SKIPPED = /^(?:n\/a|none|skipped?|not (?:needed|applicable))\b/i;
 
 /** How many words with a letter the text holds. */
@@ -422,7 +425,7 @@ export function decide(changes: readonly Change[], body: string, context: Review
     const form = '"Security review: <what /security-review found and what was done about it>", for example "Security review: no findings, the new route checks the session first"';
     if (securityLine === undefined) {
       problems.push(`This pull request touches the server, the API routes, the dev or feedback pages, the workflows or deploy (${list}). Run /security-review on it and put its outcome in one line in the body, as ${form}.`);
-    } else if (SECURITY_SKIPPED.test(securityLine)) {
+    } else if (SECURITY_SKIPPED.test(securityLine) || reportsNoReview(securityLine)) {
       problems.push(`The body says "Security review: ${securityLine}", but this pull request touches ${list}. Run /security-review on it and write ${form}.`);
     } else if (securityLine.split(/\s+/).filter((w) => /[a-z0-9]/i.test(w)).length < SECURITY_OUTCOME_WORDS) {
       problems.push(`The body says "Security review: ${securityLine}", which is too short to be an outcome (at least ${SECURITY_OUTCOME_WORDS} words). Run /security-review on this pull request (${list}) and write ${form}.`);
