@@ -190,6 +190,7 @@ async function take(page: Page, s: Still): Promise<{ png: Buffer; facts: Facts }
     window.__fires ??= { ...s.state.player.fires };
     s.state.player.fires = { ...window.__fires };
     for (const id of ${JSON.stringify(s.hearths)}) s.state.player.fires[id] = { lit: s.tick - 1000, until: s.tick + 10 * g.bundle.params.day_length_ms };
+    for (const k of [0, 1, 2]) { const id = 'ceosisrael/glade-figs#' + k; s.state.nodes[id] = { ...(s.state.nodes[id] ?? { draws: 1 }), readyAt: ${JSON.stringify((/pick(\d+)/.exec(s.name)?.[1] ?? ''))}.includes(String(k)) ? s.tick + 1e9 : 0 }; }
     w.refresh();
     // the game keeps her tile; only the drawn body goes off the tile's middle, as free walking leaves it
     ${s.body ? `w.body.x = ${s.body[0] * ART_PX}; w.body.y = ${s.body[1] * ART_PX}; w.drawBody(); window.__offMiddle = true;` : `if (window.__offMiddle) { w.placePlayer(${s.at[0]}, ${s.at[1]}); window.__offMiddle = false; }`}
