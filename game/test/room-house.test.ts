@@ -30,7 +30,7 @@ describe("Maru's house", () => {
   test('keeps the measures of the picked picture, in body heights', () => {
     expect(bodies(maru.cols * CELL)).toBeCloseTo(5, 5);
     expect(bodies((maru.rows - maru.wall) * CELL)).toBeCloseTo(2, 5);
-    expect(bodies(piece('washroom door').box[3])).toBeCloseTo(1.2, 1);
+    expect(bodies(piece('washroom door').box[3])).toBeCloseTo(1.08, 1); // the leaf; 1.20 with its frame
     expect(bodies(piece('bed').box[3])).toBeCloseTo(1.35, 1);
     expect(bodies(piece('desk').box[2])).toBeCloseTo(0.85, 1);
   });
@@ -49,6 +49,22 @@ describe("Maru's house", () => {
         taken.set(c, p.name);
       }
     }
+  });
+
+  test('a body lies under its own drawing: each of its columns is covered by a quarter at least, and its last row is where the foot stands', () => {
+    for (const p of maru.pieces) {
+      if (!p.body) continue;
+      const [x, y, w, h] = p.box;
+      const [bx, by, bw, bh] = p.body;
+      for (let c = bx; c < bx + bw; c++) expect(Math.min(x + w, (c + 1) * CELL) - Math.max(x, c * CELL), `${p.name}, column ${c}`).toBeGreaterThanOrEqual(CELL / 4);
+      expect(Math.ceil((y + h) / CELL) - 1, `${p.name}, its foot`).toBe(by + bh - 1);
+    }
+  });
+
+  test('a piece set on the way in leaves nothing to walk to', () => {
+    const barred: House = { ...maru, pieces: [...maru.pieces, { name: 'plug', box: [48, 80, 8, 8], body: [maru.door, maru.rows - 1, 1, 1] }] };
+    expect(houseReach(barred).size).toBe(0);
+    expect(housePlayable(barred).size).toBe(0);
   });
 
   test('the desk, the map, the stairs and the washroom door can each be stood at, and no free cell is walled in', () => {
@@ -78,9 +94,7 @@ describe("a body on the house's walk map", () => {
   };
 
   test('stands clear of every wall: the back wall, the stairs and the beams stop the box, not the feet alone', () => {
-    // one cell to the right of the way in: the bucket by the desk stands straight above it
-    const up = walk([[1, 0, 0.2], [0, -1, 4]]);
-    expect(up.tile()).toEqual([7, maru.wall]);
+    const up = walk([[0, -1, 4]]);
     expect(up.y - BODY_BOX.h / 2).toBeCloseTo(maru.wall * cell, 3);
     const left = walk([[-1, 0, 3]]);
     expect(left.x - BODY_BOX.w / 2).toBeCloseTo(4 * cell, 3);
@@ -101,6 +115,13 @@ describe("a body on the house's walk map", () => {
     near.frame([1, 0], 100, 364, () => true);
     far.frame([1, 0], 100, 364, () => true);
     expect(near.x - cell / 2).toBeCloseTo(far.x - ART_PX / 2, 6);
+  });
+
+  test('a slow frame crosses one cell at most, and discs are refused on a finer map', () => {
+    const w = new Walker(cell);
+    w.place([5, 8]);
+    expect(w.frame([1, 0], 5000, 364, open)).toEqual([[6, 8]]);
+    expect(() => w.frame([1, 0], 16, 364, open, [{ x: 0, y: 0, r: 10 }])).toThrow('whole tiles');
   });
 
   /** walks the shortest way from the middle of one cell to another as held keys do, and says the cell the feet end on */

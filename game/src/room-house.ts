@@ -1,6 +1,6 @@
 /**
  * A character's house of its own size, as pure data (the owner, 22-23.12: a kitchen half apart, a nearer view, the inside agrees with the outside). Maru's is the first. The room scene
- * still draws the cottage of `room-home.ts`; it reads this once the house's pieces are drawn, and names no id: a house is found by its character.
+ * still draws the cottage of `room-home.ts`; it reads this once the house's pieces are drawn, and names no character itself: a house is found by its owner's id, here, as `room-home.ts` keeps its places.
  *
  * Measures are world units (4 art pixels) from the inside corner of the room; a body is the player's standing height in the valley's own sheets, which a house draws unreduced.
  */
@@ -54,33 +54,36 @@ export const HOUSES: Readonly<Record<string, House>> = {
     door: 6,
     hearth: 'right',
     outside: { piece: '6d8881128304', wall: [4, 78], chimney: 0.8 },
+    // measured from the pieces as they are cut out of the approved picture; a body takes the cells its foot covers, and a small thing whose larger part lies in a neighbour's cell has none
     pieces: [
       // the sleeping side: the map hangs over the bed and is read from the bed's side
       { name: 'map', box: [4.5, 9, 15, 16.5] },
-      { name: 'bed', box: [0, 28, 19, 32.5], front: true, body: [0, 5, 3, 3], act: 'map' },
-      { name: 'window', box: [25.5, 9, 16, 15] },
+      { name: 'bed', box: [0, 27.5, 19.5, 32.5], front: true, body: [0, 5, 3, 3], act: 'map' },
+      { name: 'window', box: [25.5, 9, 16, 15.5] },
       { name: 'desk', box: [24, 30.5, 20.5, 16], front: true, body: [3, 5, 3, 1], act: 'search' },
-      { name: 'stool', box: [32, 43, 7.5, 8.5], front: true, body: [4, 6, 1, 1] },
-      { name: 'coat pegs', box: [44, 15, 13, 17.5] },
-      { name: 'washroom door', box: [60, 9.5, 18, 28.5], act: 'shut', faced: [8, 4, 2, 1] },
+      { name: 'stool', box: [30, 43, 7.5, 8.5], front: true, body: [4, 6, 1, 1] },
+      { name: 'bucket', box: [44, 35.5, 6.5, 7], front: true },
+      { name: 'coat pegs', box: [44, 14.5, 13, 18] },
+      // faced at its leaf's middle; it stays shut
+      { name: 'washroom door', box: [62.5, 12, 13, 26], act: 'shut', faced: [8, 4, 1, 1] },
       // the way down, behind its rail; it is taken from its right side, by the way in
       { name: 'stairs', box: [0, 60, 31, 28], front: true, body: [0, 8, 4, 3], act: 'stairs', faced: [3, 9, 1, 2] },
       // the kitchen, half apart: a post, an opening of two cells, a low wall
       { name: 'post', box: [80, 0, 4, 52], front: true, body: [10, 5, 1, 2] },
       { name: 'low wall, up the room', box: [80, 57, 4, 31], front: true, body: [10, 9, 1, 2] },
       { name: 'low wall, along the front', box: [84, 69, 36, 19], front: true, body: [11, 10, 4, 1] },
-      { name: 'kitchen table', box: [85.5, 31, 18, 15], front: true, body: [11, 5, 2, 1] },
-      { name: 'wood basket', box: [106, 34, 8, 9], front: true, body: [13, 5, 1, 1] },
+      { name: 'jar', box: [77.5, 39, 2.5, 6], front: true, body: [9, 5, 1, 1] },
+      { name: 'sack', box: [75.5, 44.5, 4.5, 6.5], front: true, body: [9, 6, 1, 1] },
+      { name: 'kitchen table', box: [86, 31.5, 17.5, 14.5], front: true, body: [11, 5, 2, 1] },
+      { name: 'egg basket', box: [84, 46, 6.5, 6], front: true },
+      { name: 'small bucket', box: [103, 39.5, 5, 5.5], front: true },
+      { name: 'wood basket', box: [106, 32.5, 9, 10.5], front: true, body: [13, 5, 2, 1] },
       { name: 'chimney', box: [110, 0, 10, 38.5] },
-      { name: 'hearth', box: [109, 47.5, 11, 16.5], front: true, body: [14, 5, 1, 4] },
-      { name: 'mat', box: [43.5, 80, 15.5, 7] },
-      { name: 'boots', box: [68, 80, 7, 7.5], front: true, body: [8, 10, 1, 1] },
-      { name: 'broom and jug', box: [74.5, 66, 5.5, 21.5], front: true, body: [9, 10, 1, 1] },
-      // the small things on the floor: each stands on its own foot and stops a body, and none stands before a door, the stairs or the fire
-      { name: 'bucket', box: [44, 35.5, 7, 7], front: true, body: [6, 5, 1, 1] },
-      { name: 'jar', box: [76, 38.5, 4, 7.5], front: true, body: [9, 5, 1, 1] },
-      { name: 'sack', box: [75.5, 45, 4.5, 6.5], front: true, body: [9, 6, 1, 1] },
-      { name: 'egg basket', box: [84.5, 46.5, 4.5, 5], front: true, body: [11, 6, 1, 1] },
+      { name: 'hearth', box: [109.5, 48, 10.5, 16], front: true, body: [14, 6, 1, 2] },
+      { name: 'split logs', box: [111, 61.5, 8.5, 6], front: true, body: [14, 8, 1, 1] },
+      { name: 'mat', box: [43.5, 80.5, 16, 7] },
+      { name: 'boots', box: [68, 81, 6.5, 7], front: true, body: [8, 10, 1, 1] },
+      { name: 'broom and jug', box: [73.5, 66, 6.5, 21.5], front: true, body: [9, 10, 1, 1] },
     ],
   },
 };
@@ -110,7 +113,9 @@ export function houseFaces(h: House): Map<string, HouseAct> {
 /** The cells the player can walk to from the way in. */
 export function houseReach(h: House): Set<string> {
   const blocked = houseBlocked(h);
-  const seen = new Set([`${h.door},${h.rows - 1}`]);
+  const start = `${h.door},${h.rows - 1}`;
+  if (blocked.has(start)) return new Set();
+  const seen = new Set([start]);
   for (const c of seen) {
     const [x, y] = c.split(',').map(Number) as [number, number];
     for (const [i, j] of [[x + 1, y], [x - 1, y], [x, y + 1], [x, y - 1]] as const) {

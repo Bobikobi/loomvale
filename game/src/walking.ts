@@ -752,14 +752,15 @@ export class Walker {
     const length = Math.hypot(input[0], input[1]);
     const x0 = this.x;
     const y0 = this.y;
+    if (discs.length > 0 && this.cell !== ART_PX) throw new Error('discs are read on whole tiles: a finer walk map gives none');
     const left = this.previousTile;
     const faces = discs.filter(isFace);
     const rounds = faces.length === 0 ? discs : discs.filter((d) => !isFace(d));
     let walked = 0;
     let unimpeded = false;
     if (length > 0 && ms > 0) {
-      // A slow frame walks at most a tile, even on a tab returning from sleep.
-      const reach = Math.min(ART_PX, (Math.min(1, length) * ART_PX * ms) / stepMs);
+      // A slow frame walks at most a cell of the walk map, even on a tab returning from sleep.
+      const reach = Math.min(this.cell, (Math.min(1, length) * ART_PX * ms) / stepMs);
       const dx = (input[0] / length) * reach;
       const dy = (input[1] / length) * reach;
       const pieces = Math.max(1, Math.ceil(Math.max(Math.abs(dx), Math.abs(dy)) / PIECE));
