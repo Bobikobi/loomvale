@@ -269,6 +269,17 @@ export async function main(argv: readonly string[]): Promise<number> {
               break;
             }
             const { png, facts } = got;
+            {
+              const dump = await page.eval<string>(`(() => { const P=__painted,w=__game.world,B=P.blades,T=B.threads,p=w.player; const o=P.origin,f=B.fig;
+                const near=w.children.list.filter(a=>a.texture&&a.visible&&a.depth>0&&a.depth<4000&&a.getBounds).map(a=>{const b=a.getBounds();return {k:a.texture.key,f:String(a.frame&&a.frame.name),d:a.depth,a:a.alpha,b:[(b.x-o[0])*4,(b.y-o[1])*4,b.width*4,b.height*4].map(Math.round)}}).filter(q=>q.b[0]<f.ax+24&&q.b[0]+q.b[2]>f.ax-24&&q.b[1]<f.ay+8&&q.b[1]+q.b[3]>f.ay-40);
+                const th=[]; for(const c of T.slots) if(c) c.threads.forEach((t,k)=>{ if(Math.abs(t.x-f.ax)<=24&&Math.abs(t.y-f.ay)<=16) th.push([t.x,t.y,t.h,c.gone.has(k)?1:0,(c.wins.find(q=>q[0]===k)||[]).slice(1),c.before.get(k)??null,t.mean,t.shape]); });
+                return JSON.stringify({origin:o,pd:p.depth,py:p.y,vis:p.visible,alpha:p.alpha,crop:p.isCropped,tex:p.texture.key,falling:!!w.falling,fig:f,run:B.run,stable:B.stable,rule:B.rule,see:P.seeAmount,edge:B.edge&&{x0:B.edge.x0,high:B.edge.high,tips:[...B.edge.tips].map(v=>isFinite(v)?Math.round(v*10)/10:null)},mask:!!P.grassMask,filters:p.filters&&p.filters.internal&&p.filters.internal.list.length,meadow:f&&[[-f.hw/2,0],[f.hw/2,0],[0,0],[0,-3],[0,2]].map(([x,y])=>B.host.meadow(f.ax+x,f.ay+y)),threads:th,sheets:T.pieces.slice(0,T.used).map(s=>[s.layer.depth,s.layer.visible]),front:T.front&&[T.front.layer.depth,T.front.layer.visible,[...T.front.box]],near},(k,v)=>v===Infinity?'inf':v===-Infinity?'-inf':v); })()`);
+              writeFileSync(join(out, build.id, s.name + '.json'), dump);
+              await page.eval('(__painted.stepGrassCut = function () { this.grassCut(undefined); }, 1)');
+              const f0 = await page.eval<number>('window.__game.world.game.loop.frame');
+              for (let q = 0; q < 600 && (await page.eval<number>('window.__game.world.game.loop.frame')) < f0 + 4; q++) await new Promise((ok) => setTimeout(ok, 200));
+              writeFileSync(join(out, build.id, s.name + '-nocut.png'), await shot(page));
+            }
             writeFileSync(join(out, build.id, `${s.name}.png`), png);
             kept.set(`${build.id}/${s.name}`, png);
             const seconds = Math.round((Date.now() - t0) / 1000);
