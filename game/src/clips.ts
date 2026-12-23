@@ -293,6 +293,12 @@ export function gaitPose(sprites: ClipSprites, gait: Gait, race: string, dir: Di
   return { ...found, frame: runFrame(walked, cycle, found.frames) };
 }
 
+/** The race's sheets whose pose is laid by the distance walked, with their frame counts: those a stop reads the contact cells of (walk-contacts.ts). */
+export function gaitSheets(sprites: ClipSprites, race: string): [key: string, frames: number][] {
+  const verbs = new Set<string>(Object.values(GAIT_VERB));
+  return raceClips(sprites, race).filter(([, { clip }]) => verbs.has(clip!.verb) && clip!.travel_mpx !== undefined).map(([key, { frames }]) => [key, frames]);
+}
+
 export function runFrame(walked: number, cycle: number, frames: number): number {
   if (!(cycle > 0) || !(frames > 0)) return 0;
   return Math.floor(Math.max(0, walked) / (cycle / frames)) % frames;
@@ -551,6 +557,9 @@ export class WalkWatch {
  * step unevenly (rear 5/5/5.5, front 5/5.5/4.5/5.5/4/4.5). On a logged stretch the long-chain slip peaks at 0.081 with this step against 0.142 with 5.0 (the manager's ruling, 15.12).
  */
 const ROE_PLANTED_STEP = 16 / 3;
+
+/** The sheet pixel a drinking animal's muzzle comes down on, seen from the side. The roe alone: the hare's mouth stays half a tile short of the bank's edge, and no other kind has the sheet. */
+export const DRINK_MUZZLE: Readonly<Record<string, readonly [number, number]>> = { 'core/roe': [26, 99] };
 
 /**
  * Art px a planted paw travels from one pose to the next, measured on the core walk sheets (08.12: each paw on the ground followed backward from pose to pose). A walk

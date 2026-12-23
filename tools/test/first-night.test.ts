@@ -33,8 +33,8 @@ import {
 } from '@game/kernel';
 
 import { REPO_ROOT } from '../src/load.js';
-import { crownOver, setCrowns } from '../src/node-crowns.js';
-import { CELL } from '../src/valley-overlap.js';
+import { type CrownsFile, type Standing, HIDDEN_PCT, hiddenShare, pieceCover, setCovers } from '../src/node-crowns.js';
+import { CELL, SCENE, footOf } from '../src/valley-overlap.js';
 import { type Tile, loadBundle } from './helpers/world.js';
 
 let b: Bundle;
@@ -232,17 +232,20 @@ describe('the first night on the shipped map', () => {
     expect([...met].sort()).toEqual(hazardsOf(b).filter((h) => h.kind === 'predator').map((h) => h.id).sort());
   });
 
-  test('a wolf in its den is seen: no painted tree stands in front of its middle, but the one looked at', () => {
-    const read = (f: string) => JSON.parse(readFileSync(join(REPO_ROOT, 'game', 'painted', f), 'utf8'));
-    const crowns = [...read('valley-v1.crowns.json').crowns, ...setCrowns(read('valley-v1.woods.json'), b.map.props, b.map.slots)];
-    // the camp wolf lies by an oak's trunk and rests looking east (`facing`): so the trunk covers none of its head and a third of
-    // its body, measured in the plate with the game's own scale and foot; looking west it would cover most of the head. The tiles
-    // with more room each break a rule held here.
-    const SEEN: Record<string, readonly [number, number]> = { 'core/camp-wolf': [14, 16] };
-    const dens = b.map.props.filter((p) => p.hazard?.kind === 'predator' && !p.hazard.round && !(SEEN[p.id!]?.[0] === p.x && SEEN[p.id!]?.[1] === p.y));
+  test('a wolf in its den is seen: under half of it lies behind anything that stands', () => {
+    const { pieces } = JSON.parse(readFileSync(join(REPO_ROOT, 'game', 'painted', `${SCENE}.crowns.json`), 'utf8')) as CrownsFile;
+    const covers = [...pieces.map(pieceCover), ...setCovers(b)];
+    const dens = b.map.props.filter((p) => p.hazard?.kind === 'predator' && !p.hazard.round);
     expect(dens.length).toBeGreaterThan(0);
+    // the camp wolf lies by an oak's trunk: looking east the trunk covers none of its head, looking west it would cover most of it
     expect(b.map.props.find((p) => p.id === 'core/camp-wolf')!.hazard!.facing).toBe('right');
-    for (const p of dens) expect(crownOver({ id: p.id!, x: p.x, y: p.y, art: CELL / 2 }, crowns)?.[0], p.id).toBeUndefined();
+    for (const p of dens) {
+      // the wolf's body, half a tile square on its tile's foot
+      const [fx, foot] = footOf(p.x, p.y);
+      const body: Standing = { id: p.id!, tile: [p.x, p.y], foot, x: fx - CELL / 4, y: foot - CELL / 2, w: CELL / 2, h: CELL / 2, opaque: () => true };
+      const { pct, by } = hiddenShare(body, covers);
+      expect(pct, `${p.id} behind ${by}`).toBeLessThan(HIDDEN_PCT);
+    }
   });
 
   test('no den takes the herbs or a throw: a safe side at every herb bush, and two tiles between a den and a stone spot', () => {

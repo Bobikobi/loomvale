@@ -61,7 +61,8 @@ import { checkDanger } from './danger';
 import { checkReactions } from './reactions';
 import { checkPlay, rewardItems } from './play';
 import { checkDeadProps } from './deadprops';
-import { checkTwins } from './twins';
+import { twinIssues } from './twins';
+import { checkPaintedHand } from './painted-hand';
 import { checkReach } from './reach';
 import { checkPayGap } from './paygap';
 import { checkMapPlan } from './mapplan';
@@ -82,6 +83,7 @@ import { checkOtherGames, formatOtherGameIssue } from './other-games';
 import { RATCHETS, checkRatchets } from './decisions/ratchets';
 import { DECISIONS_DIR, DECISIONS_FILE, checkDecisionsCap, checkDecisionsPlace } from './decisions/entry-cap';
 import { checkDecisionFiles, decisionFiles } from './decisions/files';
+import { recordIssues } from './record-guard';
 
 export interface CheckResult {
   issues: Issue[];
@@ -131,7 +133,8 @@ export function runCheck(root?: string): CheckResult {
     issues.push(...checkReach(b, assembled.origin));
     issues.push(...checkPayGap(b, assembled.origin));
     issues.push(...checkDeadProps(b, assembled.origin));
-    issues.push(...checkTwins(b, assembled.origin));
+    // the list of waiting pairs is the repo's own valley's, so a test's copy or a world of its own is not held to it
+    if (root === undefined) issues.push(...twinIssues(b, assembled.origin, REPO_ROOT));
     issues.push(...checkHazards(b, assembled.origin));
     issues.push(...checkRegions(b, assembled.origin));
     issues.push(...checkDanger(b, assembled.origin));
@@ -187,9 +190,12 @@ export function runRepoCheck(opts: { root?: string; repo?: string; env?: Readonl
   if (result.assembled.bundle) {
     const { map, params } = result.assembled.bundle;
     issues.push(...nodeCrownIssues(result.assembled.bundle, repo));
+    // the shipped valley whole: a world of parts (a test's, a creator's folder alone) lacks pieces the list names
+    if (opts.root === undefined) issues.push(...checkPaintedHand(result.assembled.bundle));
     issues.push(...checkWildNumbers(map.creatures, result.assembled.origin[map.id] ?? 'content/core/map.json', repo), ...checkWildParams(params, repo));
   }
   issues.push(...raceHeightIssues(repo));
+  issues.push(...recordIssues(base.ref, repo));
   const otherGames = checkOtherGames(repo, env);
   issues.push(...otherGames.issues);
   return { ...result, issues: dedupe(issues), otherGamesSummary: otherGames.summary };

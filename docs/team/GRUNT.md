@@ -1,6 +1,6 @@
 # GRUNT: the mechanical work behind the platform plan
 
-Each item is one handoff in the shape of `docs/team/HANDOFF_TEMPLATE.md`: one
+Each item is one handoff in one shape: one
 goal, the exact files, the command that proves it, the decision it implements.
 A session takes one item, works in its own worktree (`docs/team/WORKFLOW.md`),
 opens a pull request into `develop`, and stops. No design questions remain in

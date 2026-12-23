@@ -20,6 +20,12 @@
     ],
     "moved_nodes": [
       {
+        "id": "core/ruins-gate#2",
+        "x": 22,
+        "y": 10,
+        "last_content": "0.1.22"
+      },
+      {
         "id": "core/berry-bushes#0",
         "x": 12,
         "y": 10,
@@ -65,6 +71,12 @@
         "id": "core/forest-mushrooms#1",
         "x": 16,
         "y": 22,
+        "last_content": "0.1.22"
+      },
+      {
+        "id": "core/forest-mushrooms#1",
+        "x": 18,
+        "y": 26,
         "last_content": "0.1.22"
       },
       {
@@ -176,6 +188,12 @@
         "last_content": "0.1.22"
       },
       {
+        "id": "core/ruins-deep#1",
+        "x": 27,
+        "y": 13,
+        "last_content": "0.1.22"
+      },
+      {
         "id": "core/ruins-hall#0",
         "x": 26,
         "y": 16,
@@ -209,6 +227,34 @@
         "id": "core/slid-trowel#0",
         "x": 4,
         "y": 14,
+        "last_content": "0.1.22"
+      },
+      {
+        "id": "core/oak-trees#4",
+        "x": 5,
+        "y": 11,
+        "last_content": "0.1.22"
+      },
+      {
+        "id": "core/oak-trees#2",
+        "x": 2,
+        "y": 10,
+        "last_content": "0.1.22"
+      }
+    ],
+    "moved_props": [
+      {
+        "id": "core/hollow-log",
+        "x": 36,
+        "y": 6,
+        "last_content": "0.1.22"
+      }
+    ],
+    "moved_stones": [
+      {
+        "spot": 7,
+        "x": 38,
+        "y": 12,
         "last_content": "0.1.22"
       }
     ],
@@ -1430,7 +1476,7 @@
         "h": 1,
         "solid": false,
         "id": "core/arch-bowl-west",
-        "x": 20,
+        "x": 21,
         "y": 11
       },
       {
@@ -1476,8 +1522,8 @@
         "w": 1,
         "h": 1,
         "solid": true,
-        "x": 36,
-        "y": 6
+        "x": 35,
+        "y": 5
       },
       {
         "id": "core/branch-heap",
@@ -1561,8 +1607,8 @@
       },
       {
         "sprite": "core/base-kit:props/dead_tree",
-        "x": 26,
-        "y": 5,
+        "x": 25,
+        "y": 6,
         "w": 1,
         "h": 1,
         "solid": true
@@ -1577,8 +1623,8 @@
       },
       {
         "sprite": "core/base-kit:props/dead_tree",
-        "x": 25,
-        "y": 10,
+        "x": 22,
+        "y": 15,
         "w": 1,
         "h": 1,
         "solid": true
@@ -2605,7 +2651,7 @@
         },
         {
           "x": 38,
-          "y": 12,
+          "y": 11,
           "kind": "core/large-stone"
         },
         {
@@ -2919,8 +2965,18 @@
         "tag": "ruin",
         "x": 18,
         "y": 24,
-        "w": 1,
-        "h": 3
+        "w": 2,
+        "h": 4,
+        "tiles": [
+          {
+            "x": 18,
+            "y": 24
+          },
+          {
+            "x": 19,
+            "y": 27
+          }
+        ]
       },
       {
         "id": "core/lone-mushrooms-0",
@@ -3051,18 +3107,28 @@
         "kind": "ruin",
         "tag": "ruin",
         "x": 20,
-        "y": 10,
+        "y": 11,
         "w": 5,
-        "h": 5
+        "h": 4
       },
       {
         "id": "core/ruins-deep",
         "kind": "ruin",
         "tag": "ruin",
         "x": 26,
-        "y": 11,
+        "y": 9,
         "w": 4,
-        "h": 3
+        "h": 5,
+        "tiles": [
+          {
+            "x": 27,
+            "y": 11
+          },
+          {
+            "x": 29,
+            "y": 9
+          }
+        ]
       },
       {
         "id": "core/tangle-heart",
@@ -3285,8 +3351,8 @@
         "id": "core/lone-oak-1",
         "kind": "resource",
         "tag": "grove",
-        "x": 2,
-        "y": 10,
+        "x": 3,
+        "y": 20,
         "w": 1,
         "h": 1
       },
@@ -3303,8 +3369,8 @@
         "id": "core/lone-oak-3",
         "kind": "resource",
         "tag": "grove",
-        "x": 5,
-        "y": 11,
+        "x": 2,
+        "y": 8,
         "w": 1,
         "h": 1
       },

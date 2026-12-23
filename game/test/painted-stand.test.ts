@@ -203,7 +203,7 @@ describe('a ruin whose stone ends higher than its frontmost row does not cover a
     return n / (49 * 15);
   }
 
-  // the piece, a spot in front of its stone, one behind it: read off today's pictures, so a repaint of one of these ruins reads its spots again. The pictures are fetched, not in git
+  // the piece, a spot in front of its stone, one behind it: read off today's pictures, so a repaint of one of these ruins reads its spots again. They test the reading's rows: a block's foot keeps a walk off some of them. The pictures are fetched, not in git
   const SPOTS: [name: string, id: string, front: [number, number], behind: [number, number]][] = [
     ['the low temple wall (tile 20,8): weeds hang below its stone', '66e2d0f99684', [1248, 524], [1248, 510]],
     ['the rubble by the long wall', '64f30154408a', [1684, 862], [1684, 846]],

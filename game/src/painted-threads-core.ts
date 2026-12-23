@@ -8,9 +8,9 @@ import { NE, ORIGIN, fieldAt, hash, tooth, vnoise } from './painted-blades-core'
 /** members to a chunk's slot: more than any chunk of the field grows (the test walks the land) */
 export const SLOT = 768;
 /** the pictures of what stands in the grass and may have threads in front of it: the kit's things (barked copies too), the painting's own pieces, their wind copies and rims, its wall strips and its trees */
-export const STANDING = /^(?:bark\d*:)?[^:]+:(props\/(?!fog|grass)|items\/|buildings\/)|^painted:(?:(?:objects|wind|wind-low|lip|walls)@|woods$)/;
+export const STANDING = /^(?:(?:bark|cut)\d*:)?[^:]+:(props\/(?!fog|grass)|items\/|buildings\/)|^painted:(?:(?:objects|wind|wind-low|lip|walls)@|woods$)/;
 /** what lies on the ground, under the grass's own layer: dropped things, dig spots, loose props and the painting's flat pieces. No thread stands over one above its foot band */
-export const LIES = /^(?:bark\d*:)?[^:]+:(props\/(?!fog|grass)|items\/)|^painted:(objects|wind)@/;
+export const LIES = /^(?:(?:bark|cut)\d*:)?[^:]+:(props\/(?!fog|grass)|items\/)|^painted:(objects|wind)@/;
 /** How far north of a thing's foot (world px) a thread may be rooted and still stand in front of it. None for a piece cut from the painting: where a nearer one hides its trunk its bottom edge is leaves, and that row of slack put blades across them */
 export const rowSlack = (key: string): number => (/^painted:(?:objects|wind|wind-low)@/.test(key) ? 0 : 1);
 /** one candidate thread to a cell of this size */
@@ -403,6 +403,7 @@ let edgeVals = new Float64Array(1024);
 let edgeStart = new Int32Array(64);
 let edgeFill = new Int32Array(64);
 let edgeHides = new Float64Array(64);
+let edgeGround = new Float64Array(0);
 const grown = <T extends Int32Array | Float64Array>(a: T, to: number): T => {
   const out = new (a.constructor as new (n: number) => T)(Math.max(to, a.length * 2));
   out.set(a);
@@ -413,12 +414,14 @@ const grown = <T extends Int32Array | Float64Array>(a: T, to: number): T => {
  * Where the threads cut a body standing at (ax, ay) with half feet `hw`: per art column from `x0`, the first hidden row, Infinity where no grass stands. The line is the threads' own: per column
  * the middle height of the threads that stand beside the feet there (a short thread counts for three quarters of its height: the short grass hides about 4 px, the tall about 11). A creature's
  * hide goes no higher than `capH`. The line is ragged by the world's own teeth. A column no thread stands beside takes the height of the columns on its two sides (a field has holes, and a leg must
- * not show through one); with grass on one side only, as at a path's rim, it stays bare. undefined where no thread stands by the feet.
+ * not show through one); with grass on one side only, as at a path's rim, it stays bare. undefined where no thread stands by the feet. `stood`: the threads that stand in front of a wall or a
+ * tree, each with that piece's ground row: over that row the piece lies behind a cut, not grass, so beside such a thread no cut reaches over it, whatever stands to its sides, nor higher than the short grass's.
  */
 export function threadEdge(
   threads: Iterable<Seed>,
   body: { ax: number; ay: number; hw: number },
   capH?: number,
+  stood: readonly (readonly [Seed, number])[] = [],
 ): { x0: number; tips: Float32Array; high: number } | undefined {
   const reach = Math.ceil(body.hw) + EDGE.reach;
   const x0 = Math.floor(body.ax) - reach;
@@ -468,6 +471,15 @@ export function threadEdge(
     }
     hides[c] = edgeVals[lo + ((hi - lo) >> 1)]!;
   }
+  // the highest row a cut may reach at each column: a piece whose ground lies at the feet or below them is not behind the cut and holds nothing
+  if (edgeGround.length < w) edgeGround = new Float64Array(w);
+  const ground = edgeGround;
+  ground.fill(-Infinity, 0, w);
+  for (const [t, row] of stood) {
+    if (Math.abs(t.y - body.ay) > EDGE.band || row + 1 >= body.ay) continue;
+    const at = t.x + tipDx(t.shape) - x0;
+    for (let c = Math.max(0, at - EDGE.side); c <= Math.min(w - 1, at + EDGE.side); c++) ground[c] = Math.max(ground[c]!, row + 1);
+  }
   // a hole of up to `gap` columns with grass on both its sides is bridged, from one side's height to the other's
   for (let c = 1, last = Number.isNaN(hides[0]!) ? -1 : 0; c < w; c++) {
     const right = hides[c]!;
@@ -476,13 +488,17 @@ export function threadEdge(
     if (last >= 0 && wide > 0 && wide <= EDGE.gap) {
       const left = hides[last]!;
       for (let k = 1; k <= wide; k++) hides[last + k] = left + ((right - left) * k) / (wide + 1);
+      const [from, to] = [ground[last]!, ground[c]!];
+      if (from > -Infinity && to > -Infinity) for (let k = 1; k <= wide; k++) ground[last + k] = from + ((to - from) * k) / (wide + 1);
     }
     last = c;
   }
   for (let c = 0; c < w; c++) {
-    const hidden = hides[c]!;
-    if (Number.isNaN(hidden)) continue;
+    if (Number.isNaN(hides[c]!)) continue;
+    // at the foot of a wall or a tree a tall thread stands alone, not in a field: it hides no more than the short grass does
+    const hidden = ground[c]! > -Infinity ? Math.min(hides[c]!, SHORT_H[1] * EDGE.short) : hides[c]!;
     tips[c] = Math.max(body.ay - hidden, ceiling) + tooth(x0 + c, amp) - 1;
+    tips[c] = Math.max(tips[c]!, ground[c]!);
     high = Math.min(high, tips[c]!);
   }
   return Number.isFinite(high) ? { x0, tips, high } : undefined;

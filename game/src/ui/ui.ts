@@ -34,6 +34,7 @@ import {
   visibleSteps,
   clock,
   digRiddleOpen,
+  forgetLocks,
   gold,
   hudUnlocks,
   itemName,
@@ -43,7 +44,7 @@ import {
   readyToHandIn,
 } from '../text';
 import { type Toast, type Tone, ToastBand, eventToasts, readTime, urgent } from '../toasts';
-import { localMapState } from '../places';
+import { localMapState, stallNote } from '../places';
 import type { BuildingCard } from '../building-names';
 import { seaView } from '../sea';
 import { say, type Option } from './dialog';
@@ -76,6 +77,8 @@ import { sound, UI_CUE_GAIN } from '../audio';
 export interface Layer {
   el: HTMLElement;
   menu?: HTMLElement;
+  /** what takes the presses beside the window: over the HUD and the world, under the on-screen buttons */
+  behind?: HTMLElement;
   windowSound?: boolean;
   /** return true when the layer used the button */
   onButton?: (b: Button) => boolean;
@@ -169,6 +172,8 @@ export class UI {
   private stoneOpen = false;
   /** the phone is held upright and its card is up: the game waits under it */
   private turned = false;
+  /** the line over a view whose picture was lost (`coverView`) */
+  private covered: HTMLElement | undefined;
   /** the night (its end tick) whose lantern warning was shown, so it opens once per night */
   private warnedNight: number | undefined;
   /** the burns (fire and lit tick) whose running-low warning was shown, so it opens once per burn */
@@ -193,7 +198,7 @@ export class UI {
     this.promptEl = h('div', { class: 'prompt', hidden: true });
     this.seaEl = h('div', { class: 'sea-card ui-window', role: 'group', 'aria-label': 'The crossing', hidden: true });
     this.hudMapChart = h('span', { class: 'hud-map-chart' });
-    this.hudMapNote = h('span', { class: 'hud-map-note' }, 'No stall placed');
+    this.hudMapNote = h('span', { class: 'hud-map-note', hidden: true });
     this.hudMap = h(
       'button',
       { id: 'hud-minimap', class: 'hud-map', type: 'button', title: 'The valley - open the map', hidden: true, onclick: () => this.panel(() => openMap(this)) },
@@ -242,6 +247,12 @@ export class UI {
     if (menu) menu.hidden = true;
     this.layers.push(layer);
     this.holdCheer();
+    if (layer.behind) {
+      // over a window that is already up it stands right behind the box: that window covers the on-screen buttons anyway
+      const controls = this.layers.length > 1 ? null : this.root.querySelector('.touch');
+      if (controls) controls.before(layer.behind);
+      else this.root.append(layer.behind);
+    }
     this.root.append(layer.el);
     if (layer.windowSound) sound.sfx('ui', { gain: UI_CUE_GAIN });
     this.closeMinimap();
@@ -256,6 +267,7 @@ export class UI {
     if (i < 0) return;
     this.layers.splice(i, 1);
     layer.el.remove();
+    layer.behind?.remove();
     if (playClose && layer.windowSound) sound.sfx('back', { gain: UI_CUE_GAIN });
     const menu = this.layers.at(-1)?.menu;
     if (menu) menu.hidden = false;
@@ -319,12 +331,31 @@ export class UI {
     else app.session?.resume();
   }
 
+  /**
+   * The picture was lost on a page too young to load again at once (context-back.ts): the loading line covers the black view, and
+   * the clock and the buttons wait under it. It lies beside the page's own windows and those are inert, so a window that opens late, or
+   * a button or a box in focus, takes no tap, key or word. Gives back how to take it off.
+   */
+  coverView(): () => void {
+    this.covered = h('div', { class: 'loading over', role: 'status' }, h('div', { class: 'loading-title' }, 'Loading the valley'));
+    document.body.append(this.covered);
+    this.root.inert = true;
+    app.session?.pause();
+    return () => {
+      this.covered?.remove();
+      this.covered = undefined;
+      this.root.inert = false;
+      app.session?.resume();
+    };
+  }
+
   closeAll(): void {
     for (const layer of [...this.layers].reverse()) this.pop(layer);
   }
 
   /** Buttons from keyboard and touch arrive here first. */
   handle(b: Button): boolean {
+    if (this.covered) return true;
     const top = this.layers[this.layers.length - 1];
     if (top) {
       if (top.onButton?.(b)) return true;
@@ -412,9 +443,11 @@ export class UI {
       return;
     }
     app.session = session;
+    forgetLocks();
     // a window opened while the start waited for the world (the waking box) holds this game's clock from its first frame
     for (let i = 0; i < this.layers.length; i++) session.pause();
     if (this.turned) session.pause();
+    if (this.covered) session.pause();
     if ('resumeFromServer' in session) watchLine(session as RemoteSession, window);
     this.levelUpProfession = undefined;
     // a new session is a new walk: the night's warning and its lantern come again (the world's bind clears its lantern)
@@ -469,7 +502,7 @@ export class UI {
     const s = app.session;
     if (!s?.started) return;
     const b = app.bundle;
-    const st = s.state;
+    const st = s.shown ?? s.state;
     const p = this.hudParts ?? (this.hudParts = this.buildHud());
     const cap = hpCap(b, st);
     const sat = st.player.hp;
@@ -559,7 +592,13 @@ export class UI {
     if (key === this.hudMapKey) return;
     this.hudMapKey = key;
     this.hudMapChart.innerHTML = miniMapSvg(app.bundle, { seen: local.seen, chunks: local.seenChunks, at: s.pos, stall: local.stall });
-    this.hudMapNote.textContent = local.stall ? 'Your stall · the empty corner' : 'No stall placed';
+    const note = stallNote(local);
+    this.hudMapNote.textContent = note;
+    if (this.hudMapNote.hidden !== (note === '')) {
+      // a line more or less under the chart: it still ends above the Sneak button
+      this.hudMapNote.hidden = note === '';
+      this.clearTouchControls();
+    }
   }
 
   /**
@@ -681,7 +720,8 @@ export class UI {
 
   private renderTracker(s: GameSession): void {
     const b = app.bundle;
-    const ids = activeQuests(b, s.state);
+    const st = s.shown ?? s.state;
+    const ids = activeQuests(b, st);
     let title = 'Explore the valley';
     let more = 0;
     let lines: string[] = [];
@@ -692,12 +732,12 @@ export class UI {
       title = q.title;
       more = ids.length - 1;
       lines =
-        readyToHandIn(b, s.state, main, s.tick) && giver
+        readyToHandIn(b, st, main, s.tick) && giver
           ? [`Bring it to ${giver}`]
-          : visibleSteps(b, s.state, main, s.tick)
-              .filter((st) => !st.done)
+          : visibleSteps(b, st, main, s.tick)
+              .filter((step) => !step.done)
               .slice(0, 2)
-              .map((st) => st.short ?? st.text);
+              .map((step) => step.short ?? step.text);
     }
     // rebuilt only when its words change, not on every tick
     const key = JSON.stringify([ids, title, lines]);
@@ -763,6 +803,8 @@ export class UI {
     const s = app.session;
     const m = this.morning;
     if (!m || !s?.started || this.morningOpen || this.layers.length > 0 || this.titleOpen) return;
+    // a night in a bed passes behind the dark first: the summary opens on the lit room
+    if (app.world?.room?.sleeping) return;
     if (!isSafe(app.bundle, s.state, s.state.player.at)) return;
     this.morning = undefined;
     this.morningOpen = true;
@@ -1013,6 +1055,20 @@ export class UI {
     const r = await s.act({ t: 'search', spot: spotId, at: s.pos });
     if (!r.ok) return this.toast(r.error, 'bad');
     openSearch(this, spotId);
+  }
+
+  /** Lie down in a home's bed (DECISIONS 2026-12-22): the kernel decides every refusal (the key, the hour, safe ground); on a yes the night passes and the health comes back. True when the night was slept. */
+  async sleep(placeId: string): Promise<boolean> {
+    const s = app.session;
+    if (!s) return false;
+    const r = await s.act({ t: 'sleep', place: placeId, at: s.pos });
+    if (!r.ok) {
+      this.toast(r.error, 'bad');
+      return false;
+    }
+    this.toast('You sleep until morning.', 'info');
+    this.renderHud();
+    return true;
   }
 
   /** Board a passage's boat from its jetty (SEA_CROSSING.md): the kernel draws the crossing's event and decides every refusal. */
