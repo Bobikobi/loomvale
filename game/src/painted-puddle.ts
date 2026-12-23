@@ -21,7 +21,7 @@ const SPLASH_MS = 460;
 const PRINT_FRAME = SPLASH_FRAMES;
 export const MIRROR_MS = 250;
 /** how strong a fresh print is, and how strong the splash */
-const PRINT_ALPHA = 0.55;
+const PRINT_ALPHA = 0.8;
 const SPLASH_ALPHA = 0.8;
 
 function bakeMarks(scene: Phaser.Scene): void {
@@ -47,8 +47,8 @@ function bakeMarks(scene: Phaser.Scene): void {
     g.fillStyle = ink;
     rows.forEach((row, y) => [...row].forEach((c, x) => c === '#' && g.fillRect(PRINT_FRAME * CELL + CELL / 2 - 4 + x, CELL / 2 - 2 + y, 1, 1)));
   };
-  sole(['.##..###.', '#########', '######## ', '.##..###.'], 'rgba(20,24,38,0.75)');
-  sole(['.........', '.#...##..', '.........', '.........'], 'rgba(170,196,216,0.6)');
+  sole(['.##.####.', '#########', '.########', '.....###.'], 'rgba(20,24,38,0.85)');
+  sole(['.........', '.....##..', '.........', '.........'], 'rgba(150,176,198,0.4)');
   tex.refresh();
   for (let k = 0; k <= SPLASH_FRAMES; k++) tex.add(k, 0, k * CELL * TEXELS, 0, CELL * TEXELS, CELL * TEXELS);
   tex.setFilter(Phaser.Textures.FilterMode.LINEAR);

@@ -17,11 +17,11 @@ export const GROUND = {
   /** the height of the palest ground, in the measure of a full low spot (1) */
   top: 0.62,
   /** how much of the height is read close by, the rest round it: less makes a smoother shore */
-  near: 0.6,
+  near: 0.45,
   /** what stands out of its surroundings by its light is higher, within these */
-  edge: 1.5,
-  sink: -0.1,
-  rise: 0.2,
+  edge: 1,
+  sink: -0.06,
+  rise: 0.16,
   /** the shore wanders by this much where the ground is even */
   wander: 0.1,
 } as const;
@@ -186,7 +186,7 @@ export class WetSoles {
 }
 
 /** A print's strength now: full for a third of its life, then gone evenly. */
-export const printAlpha = (p: Print, time: number): number => p.wet * clamp(1.5 * (1 - (time - p.born) / PRINTS.life), 0, 1);
+export const printAlpha = (p: Print, time: number): number => Math.sqrt(p.wet) * clamp(1.5 * (1 - (time - p.born) / PRINTS.life), 0, 1);
 
 /** The mirror's place on the land: a square texture over the puddles in view, art px, and how many texels an art px has (1, or less where they lie far apart). */
 export interface MirrorBox {
