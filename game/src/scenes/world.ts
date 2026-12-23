@@ -1117,6 +1117,7 @@ export class WorldScene extends Phaser.Scene {
     this.update(this.game.loop.time, 16);
     cam.setVisible(true);
     app.world = this;
+    if (app.picked) this.askFigure(app.picked.race, app.picked.look);
     performance.mark('boot:title');
     app.ui.worldReady();
   }
@@ -3178,6 +3179,8 @@ export class WorldScene extends Phaser.Scene {
     const held = this.time.now - this.wakeHeld;
     if (!this.figureHere(s) && held < WAKE_HOLD_MS) return;
     this.wakeHeld = undefined;
+    // a fall in the dark brings its own light (`wakeInTown`)
+    if (this.falling) return;
     this.faceFrame();
     this.wakeLight();
   }
@@ -3200,15 +3203,14 @@ export class WorldScene extends Phaser.Scene {
     this.askSheets(figureSheets(this.b, { player: { race, look, worn: {} } } as unknown as GameSession['state'], window.location.search));
   }
 
-  /** Asks the loader for the sheets that are not here yet, ahead of whatever is asked for next. True when one was missing: the caller may wait for the loader. */
-  private askSheets(refs: readonly string[]): boolean {
+  /** Asks the loader for the sheets that are not here yet, ahead of whatever is asked for next. */
+  private askSheets(refs: readonly string[]): void {
     const missing = refs.filter((ref) => !this.textures.exists(ref));
     for (const ref of missing) {
       const info = this.b.sprites[ref]!;
       this.load.spritesheet(ref, info.url, { frameWidth: info.w, frameHeight: info.h });
     }
     if (missing.length > 0 && !this.load.isLoading()) this.load.start();
-    return missing.length > 0;
   }
 
   /**
@@ -4493,7 +4495,8 @@ export class WorldScene extends Phaser.Scene {
 
   private canControl(s: GameSession): boolean {
     // while an action waits for the server the player has no control: nothing is sent twice
-    return !this.entering && !this.room && !s.paused && !s.busy && !s.waiting && !app.ui.blocking && !this.peek.active;
+    // and none in the dark of a waking: she would walk blind, and a door's fade would be cut by the waking's
+    return this.wakeHeld === undefined && !this.entering && !this.room && !s.paused && !s.busy && !s.waiting && !app.ui.blocking && !this.peek.active;
   }
 
   /**
@@ -7209,9 +7212,7 @@ export class WorldScene extends Phaser.Scene {
         go();
       }
     };
-    // the figure's own sheets are the valley's (`loadClips`); a door reached before they landed waits for them too
-    const own = app.painted !== undefined && this.askSheets(figureSheets(this.b, s.state, window.location.search));
-    if (queueRoomSheets(this, this.b, (d, p, l) => this.playerFrame(d, p, l)) || own) {
+    if (queueRoomSheets(this, this.b, (d, p, l) => this.playerFrame(d, p, l))) {
       loaded = false;
       this.load.once(Phaser.Loader.Events.COMPLETE, () => {
         loaded = true;

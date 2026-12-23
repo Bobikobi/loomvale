@@ -57,6 +57,8 @@ export interface App {
   /** the running Phaser game, for the frame cap */
   game?: Pick<Phaser.Game, 'loop'>;
   world?: WorldView;
+  /** the race card picked on the title, kept for a world that is not built yet: it asks for the figure's sheets when it is (`WorldView.askFigure`) */
+  picked?: { race: string; look: number };
   session?: GameSession;
   /** a trial mount of a painted ground, only behind `?debug&painted=` (painted.ts) */
   painted?: PaintedMount;

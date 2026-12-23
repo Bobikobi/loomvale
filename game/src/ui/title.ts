@@ -245,7 +245,10 @@ export function showTitle(ui: UI, kitFeet = false): Promise<void> {
       const pipCount = Math.max(3, ...races.flatMap(([, r]) => Object.values(r.attributes)));
       const drawCards = () => {
         // she stands on these the moment she wakes
-        if (kitFeet && picked) app.world?.askFigure?.(picked, look);
+        if (kitFeet && picked) {
+          app.picked = { race: picked, look };
+          app.world?.askFigure?.(picked, look);
+        }
         cards.replaceChildren(
           ...races.map(([id, st]) => {
             // the figure the valley spawns for this race and look, by the world's own rule (`raceFigure`): the window shows what she will be

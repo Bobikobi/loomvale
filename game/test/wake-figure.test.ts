@@ -28,6 +28,7 @@ const player = (race: string) => ({ player: { race, look: 0, worn: {}, restored:
 beforeEach(() => {
   vi.stubGlobal('window', { location: { search: '' } });
   app.painted = stub as typeof app.painted;
+  app.ui = { blocking: false } as typeof app.ui;
 });
 afterEach(() => {
   delete app.painted;
@@ -47,15 +48,15 @@ function scene(race: string) {
     cameras: { main: { startFollow: () => undefined, fadeOut: () => (dark = true), fadeIn: () => (dark = false), resetFX: () => (dark = false) } },
     player: { setVisible: () => undefined, texture: { key: '' }, frame: { name: '0' }, flipX: false },
     showPlayer: (k: string) => void (shown = k), carryFigure: () => false, stepOutOfBlocks: () => false, placePlayer: () => undefined, refresh: () => undefined,
-    room: undefined, restLoop: undefined, hazards: [], fires: new Map(), campFireAir: new Map(),
+    room: undefined, entering: false, peek: { active: false, end: () => undefined }, wakeHeld: undefined, restLoop: undefined, hazards: [], fires: new Map(), campFireAir: new Map(),
   };
   const world = new Proxy(own, {
     get: (t, k) => (k in t ? t[k as string] : k in WorldScene.prototype ? (WorldScene.prototype as unknown as Record<string | symbol, unknown>)[k] : stub),
     set: (t, k, v) => ((t[k as string] = v), true),
-  }) as unknown as { bind(s: unknown): void; holdWake?(s: unknown): void };
+  }) as unknown as { bind(s: unknown): void; canControl(s: unknown): boolean; askFigure?(race: string, look: number): void; holdWake?(s: unknown): void };
   const session = { state: player(race), started: true, facing: 'down', pos: [9, 9], tick: 0, on: () => () => undefined };
   return {
-    asked, here, session, wake: () => world.bind(session), dark: () => dark, shown: () => shown,
+    asked, here, session, control: () => world.canControl(session), ask: () => world.askFigure?.(race, 0), wake: () => world.bind(session), dark: () => dark, shown: () => shown,
     at: (ms: number) => {
       (own.time as { now: number }).now = 100 + ms;
       world.holdWake?.(session);
@@ -78,6 +79,22 @@ describe('waking', () => {
     w.at(416);
     expect(w.dark()).toBe(false);
     expect(w.shown()).toBe(front);
+  });
+
+  test('nobody walks or opens a door in that dark, and the hands are hers with the light', () => {
+    const w = scene('core/human');
+    w.wake();
+    expect(w.control()).toBe(false);
+    w.here.add(`${kit}human_idle_front`);
+    w.at(16);
+    expect(w.control()).toBe(true);
+  });
+
+  test('the card asks for the very sheets the waking and the walk want, the standing one first', () => {
+    const w = scene('core/elf');
+    w.ask();
+    expect(w.asked).toEqual(figureSheets(b, player('core/elf'), ''));
+    expect(w.asked[0]).toBe(`${kit}elf_idle_front`);
   });
 
   test('a sheet asked for on the race card is here at the waking: no dark at all', () => {

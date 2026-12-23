@@ -546,6 +546,9 @@ export class RoomScene extends Phaser.Scene {
     this.follow();
   }
 
+  /** When she came to stand as she does, scene ms: her breathing begins on its first frame at every stop and turn, as in the valley. */
+  private stoodFrom = 0;
+
   /**
    * The figure on the sheets the valley stands and walks her on, at the size they are drawn for as the room's pieces are (a painted land's own entry is reduced for its view). False where
    * only the walk sheet can show: the pixel ground, or a look with no such sheet.
@@ -556,9 +559,13 @@ export class RoomScene extends Phaser.Scene {
     const sprites = this.b.sprites as Record<string, ClipSprite>;
     const drawn = (key: string): ClipSprite => (uiOriginals.get(key) as ClipSprite | undefined) ?? sprites[key]!;
     const walked = this.body.walked * nativeStep(this.b.sprites, uiOriginals, s.state.player.race, this.facing);
-    const found = roomFigure(this.b, s.state, this.facing, window.location.search, (key) => this.textures.exists(key), { moving: this.body.moving, walked, now: RICH.motion ? this.time.now : 0 });
+    const found = roomFigure(this.b, s.state, this.facing, window.location.search, (key) => this.textures.exists(key), { moving: this.body.moving, walked, now: RICH.motion ? this.time.now - this.stoodFrom : 0 });
     if (!found) return false;
     const p = this.player;
+    if (!this.body.moving && (p.texture.key !== found.key || p.flipX !== found.flip)) {
+      this.stoodFrom = this.time.now;
+      found.frame = 0;
+    }
     if (p.texture.key === found.key && Number(p.frame.name) === found.frame && p.flipX === found.flip) return true;
     const info = drawn(found.key);
     const scale = (info.clip?.fit_permille ?? 1000) / 1000 / info.density;
