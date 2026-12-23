@@ -39,7 +39,7 @@ describe('the bank wolf\'s den', () => {
     }
   });
 
-  it('is found by the grass in the kit\'s picture and in the recoloured copy the land draws', () => {
+  test('is found by the grass in the kit\'s picture and in the recoloured copy the land draws', () => {
     expect(heapOpen(DEN)).toEqual([13, 51]);
     expect(heapOpen(`bark0:${DEN}`)).toEqual([13, 51]);
     expect(heapOpen('core/base-kit:props/log_mossy')).toBeUndefined();
