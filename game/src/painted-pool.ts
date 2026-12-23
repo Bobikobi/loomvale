@@ -485,9 +485,9 @@ export class PaintedPool {
     const key = `${BOX_KEY}-${i}`;
     if (this.scene.textures.exists(key)) this.scene.textures.remove(key);
     const card = this.boxCard();
-    if (card) {
-      const tex = this.targetOf(key, this.size, this.size);
-      b = { tex, key, card: card.card(), u32: new Uint32Array(0), shown: '', at: [0, 0] };
+    const tex0 = card && this.targetOf(key, this.size, this.size);
+    if (card && tex0) {
+      b = { tex: tex0, key, card: card.card(), u32: new Uint32Array(0), shown: '', at: [0, 0] };
       this.boxes[i] = b;
       return b;
     }
@@ -501,12 +501,18 @@ export class PaintedPool {
     return b;
   }
 
-  /** A target the card draws into, read between its texels as the canvases are. */
-  private targetOf(key: string, w: number, h: number): Phaser.Textures.DynamicTexture {
-    const tex = this.scene.textures.addDynamicTexture(key, w, h, false);
-    if (!tex) throw new Error(`painted pool: a target was refused (${key})`);
-    tex.setFilter(Phaser.Textures.FilterMode.LINEAR);
-    return tex;
+  /** A target the card draws into, read between its texels as the canvases are; undefined, its name free again and the card given up, when it could not be made. */
+  private targetOf(key: string, w: number, h: number): Phaser.Textures.DynamicTexture | undefined {
+    try {
+      const tex = this.scene.textures.addDynamicTexture(key, w, h, false);
+      if (!tex) throw new Error(`a target was refused (${key})`);
+      tex.setFilter(Phaser.Textures.FilterMode.LINEAR);
+      return tex;
+    } catch (e) {
+      if (this.scene.textures.exists(key)) this.scene.textures.remove(key);
+      this.leaveCard(e);
+      return undefined;
+    }
   }
 
   /** The boxes' card, made at the first ask; undefined leaves the boxes to the processor. */
@@ -543,7 +549,8 @@ export class PaintedPool {
 
   /**
    * Before a drawing: a context that was lost and came back sends the boxes to the processor for good (their targets came back empty, and what lost it once may lose it again), and once the
-   * card is given up, for that or for an error, what it drew is dropped, so this drawing fills every box on the processor.
+   * card is given up, for that or for an error, what it drew is dropped, so this drawing fills every box on the processor. The drawing the error came in is left as it is: a light may be
+   * missing in that one frame, once in a page's life.
    */
   private freshCard(): void {
     const card = this.boxGl;
@@ -1037,7 +1044,6 @@ export class PaintedPool {
       const tl = performance.now();
       this.boxGl?.over(faceOn ? world.standing?.data : undefined);
       if (lay.length) this.layHer(lay, landOx, landOy, ox, oy);
-      if (this.boxGl) [this.counters.cardBytes, this.counters.cardTiles] = [this.boxGl.sent.bytes, this.boxGl.sent.tiles];
       this.counters.layMs += performance.now() - tl;
       for (const { c, cs, ct } of laid) {
         // the ground under the feet keeps less of the lift, laid before any body so a body in front keeps its own light
@@ -1062,6 +1068,7 @@ export class PaintedPool {
     map.render();
     this.counters.renderMs += performance.now() - tr;
     this.counters.redraw++;
+    if (this.boxGl) [this.counters.cardBytes, this.counters.cardTiles] = [this.boxGl.sent.bytes, this.boxGl.sent.tiles];
     // each pass draws only the box the pools lie in
     const R = this.size / 2 + 1;
     const x0 = Math.max(0, Math.min(...at.map((p) => p[0]!)) - R);

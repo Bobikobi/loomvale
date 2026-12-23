@@ -153,8 +153,10 @@ export function runBoxParity(): ParityCase[] {
   const lutOf = (): Uint8Array => Uint8Array.from({ length: (Math.ceil(255 * FACE_SHARE[2]) + 2) * 3 }, () => rnd(256));
   try {
     const d = bareCard(gl);
-    const box: ParityCase = { name: "the lights' boxes on the card", compared: 0, maxDiff: 0, over2: 0, cpuOnly: 0, gpuOnly: 0, uses: ['facing', 'pane', 'share'], bar: 0 };
-    const patch: ParityCase = { ...box, name: "her shadow's patch on the card", uses: ['patch'] };
+    const box: ParityCase = { name: "the lights' boxes on the card", compared: 0, maxDiff: 0, over2: 0, cpuOnly: 0, gpuOnly: 0, uses: [], bar: 0 };
+    const patch: ParityCase = { ...box, name: "her shadow's patch on the card", uses: [] };
+    // a part of the rule is named only once a lit texel took it, so the made-up land cannot lose one unseen
+    const used = new Set<string>();
     const card = new BoxGl(d, size, SHADE, [ux, uy]);
     const lights = [0, 1, 2].map(() => ({ card: card.card(), target: d.target(size, size), t: { u32: new Uint32Array(size * size), clean: new Uint32Array(size * size) } as BoxTexels, at: [0, 0] as [number, number] }));
     const her = d.target(400, 300);
@@ -171,13 +173,22 @@ export function runBoxParity(): ParityCase[] {
         fillBoxAll(l.t, p);
         card.fill(l.target, l.card, p, l.t.share, l.t.shareBox);
         tally(box, d.read(l.target), size, l.t.u32, size, size);
+        for (let i = 0; i < size * size; i++) {
+          if (!p.stamp[i]) continue;
+          if (l.t.share?.[i]) used.add('share');
+          const [x, y] = [p.x0 + (i % size), p.y0 + Math.floor(i / size)];
+          const m = p.st && x >= 0 && y >= 0 && x < p.st.w && y < p.st.h ? p.st.mask[y * p.st.w + x] : 0;
+          if (m) used.add(m === 2 ? 'pane' : 'facing');
+        }
       }
       const [hx, hy] = lights[1]!.at;
       const own = [{ ...shade(hx - 60, hy - 10), k: 1 }, { ...shade(hx - 30, hy + 5), k: 2 }, { ...shade(hx - 45, hy - 20), k: 1 }];
       const cpu = shadePatch(lights.map((l) => ({ u32: l.t.u32, at: l.at, share: l.t.share, clean: l.t.clean })), size, own, SHADE)!;
       card.patch(her, her.w, her.h, lights, own);
       tally(patch, d.read(her), her.w, cpu.u32, cpu.w, cpu.h);
+      if (cpu.u32.some((v) => v !== 0)) patch.uses = ['patch'];
     }
+    box.uses = [...used];
     return [box, patch];
   } finally {
     gl.getExtension('WEBGL_lose_context')?.loseContext();

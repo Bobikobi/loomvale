@@ -13,7 +13,7 @@ vi.mock('phaser', () => {
 type Img = { data: Uint8ClampedArray; width: number; height: number };
 
 /** A pool on stub canvases that tells what it stamped last: each stamp's place, and every texel that does something (neither clear nor the white that keeps all). */
-function rig(onCard: boolean) {
+function rig(onCard: boolean, target: () => unknown = () => ({ setFilter: () => undefined, drawingContext: {} })) {
   const shown = new Map<string, Img>();
   let stamps: string[] = [];
   const map: Record<string, unknown> = new Proxy({}, {
@@ -39,7 +39,7 @@ function rig(onCard: boolean) {
   const textures = {
     exists: () => false,
     remove: (key: string) => void shown.delete(key),
-    addDynamicTexture: () => ({ setFilter: () => undefined, drawingContext: {} }),
+    addDynamicTexture: target,
     createCanvas: (key: string) => ({
       setFilter: () => undefined,
       refresh: () => undefined,
@@ -147,6 +147,19 @@ describe("the lights' boxes without the card", () => {
         if (i >= 6 + late) expect(a, `frame ${i}`).toEqual(b);
       }
       expect(card.pool.counters.boxCard).toBeGreaterThan(2);
+      expect(card.pool.boxGlOff).not.toBe('');
+      expect(c.state.gone).toBe(true);
+    });
+  }
+
+  for (const [what, refuse] of [['throws', () => { throw new Error('framebuffer status 36054'); }], ['comes back empty', () => null]] as const) {
+    it(`are the processor's from the first frame where making a target ${what}`, () => {
+      let asked = 0;
+      const [card, plain] = [rig(true, () => { asked++; return refuse(); }), rig(false)];
+      const c = fakeCard();
+      card.card(c);
+      for (let i = 0; i < 6; i++) expect(card.frame(i), `frame ${i}`).toEqual(plain.frame(i));
+      expect(asked).toBe(1);
       expect(card.pool.boxGlOff).not.toBe('');
       expect(c.state.gone).toBe(true);
     });
