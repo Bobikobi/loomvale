@@ -11,7 +11,19 @@ import type { CasterCover } from './pool-casters';
 /** The texture's side: the kit's figures stand in frames of 128 px at most (a larger frame takes no mask). A multiple of four, so its rows upload as they lie. */
 export const MASK_SIDE = 128;
 
-export type FigureCover = CasterCover & { key: string };
+/** The see-through window in a piece: its capsule's pixels (RGBA, `w` x `h`), the world point of its middle, its pixels a world unit, and the share of the piece it takes where it is full. */
+export interface FigureWindow { readonly data: ArrayLike<number>; readonly w: number; readonly h: number; readonly x: number; readonly y: number; readonly art: number; readonly take: number }
+
+/** What stands in front of her: a night cover's rectangle and pixels, and what that light does not need. */
+export type FigureCover = CasterCover & {
+  key: string;
+  /** turned about this world point by the angle with this sine and cosine (a swinging sign, a tool at work) */
+  turn?: { x: number; y: number; sin: number; cos: number };
+  /** only this part of its frame is drawn (x0, y0 to x1, y1): a fire is drawn in bands */
+  crop?: readonly [number, number, number, number];
+  /** she shows through it here */
+  open?: FigureWindow;
+};
 
 /** The part of the sheet the figure shows: her frame, or its crop while a fall or a footing cuts her. */
 export function figurePart(spr: Phaser.GameObjects.Sprite): FigurePart {
@@ -19,11 +31,18 @@ export function figurePart(spr: Phaser.GameObjects.Sprite): FigurePart {
   return spr.isCropped && crop ? crop : (spr.frame as unknown as FigurePart);
 }
 
+/** The share of a piece its see-through window takes at a world point. */
+function windowAt(o: FigureWindow, x: number, y: number): number {
+  const i = Math.floor((x - o.x) * o.art + o.w / 2);
+  const j = Math.floor((y - o.y) * o.art + o.h / 2);
+  return i < 0 || j < 0 || i >= o.w || j >= o.h ? 0 : (o.data[(j * o.w + i) * 4 + 3]! / 255) * o.take;
+}
+
 /**
  * Lays the mask into `out` (rows of `stride`): the figure's alpha, 0 where a cover's pixel under the texel's centre is opaque (128 and up). `alpha` is her frame's, `aw` wide, read from (`ax`, `ay`)
  * for `w` x `h` texels; texel (i, j) stands at world (x0 + (i + 0.5) * dx, y0 + (j + 0.5) * dy), `dx` negative when she is flipped. Returns how many of her opaque texels the covers took.
  */
-export function layFigureMask(out: Uint8Array, stride: number, alpha: ArrayLike<number>, aw: number, ax: number, ay: number, w: number, h: number, x0: number, y0: number, dx: number, dy: number, covers: readonly CasterCover[]): number {
+export function layFigureMask(out: Uint8Array, stride: number, alpha: ArrayLike<number>, aw: number, ax: number, ay: number, w: number, h: number, x0: number, y0: number, dx: number, dy: number, covers: readonly FigureCover[]): number {
   for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) out[j * stride + i] = alpha[(ay + j) * aw + ax + i]!;
   let taken = 0;
   for (const c of covers) {
@@ -35,19 +54,25 @@ export function layFigureMask(out: Uint8Array, stride: number, alpha: ArrayLike<
     const ib = (v.bx + v.bw - x0) / dx;
     const i0 = Math.max(0, Math.floor(Math.min(ia, ib)));
     const i1 = Math.min(w, Math.ceil(Math.max(ia, ib)));
-    for (let j = j0; j < j1; j++) {
-      const fv = (y0 + (j + 0.5) * dy - v.by) / v.bh;
-      if (fv < 0 || fv >= 1) continue;
-      const py = Math.floor(v.cutY + fv * v.cutH);
-      if (py < 0 || py >= c.ah) continue;
-      for (let i = i0; i < i1; i++) {
+    const t = c.turn;
+    // a turned one is read at the point turned back, so its upright box does not bound it
+    for (let j = t ? 0 : j0; j < (t ? h : j1); j++) {
+      const wy = y0 + (j + 0.5) * dy;
+      for (let i = t ? 0 : i0; i < (t ? w : i1); i++) {
         const k = j * stride + i;
         if (!out[k]) continue;
-        let fu = (x0 + (i + 0.5) * dx - v.bx) / v.bw;
+        const wx = x0 + (i + 0.5) * dx;
+        const fv = ((t ? t.y + (wy - t.y) * t.cos - (wx - t.x) * t.sin : wy) - v.by) / v.bh;
+        if (fv < 0 || fv >= 1) continue;
+        const py = Math.floor(v.cutY + fv * v.cutH);
+        if (py < 0 || py >= c.ah) continue;
+        let fu = ((t ? t.x + (wx - t.x) * t.cos + (wy - t.y) * t.sin : wx) - v.bx) / v.bw;
         if (fu < 0 || fu >= 1) continue;
         if (v.flipX) fu = 1 - fu;
         const px = Math.floor(v.cutX + fu * v.cutW);
         if (px < 0 || px >= c.aw || c.alpha[(py * c.aw + px) * step + step - 1]! < 128) continue;
+        if (c.crop && (px < c.crop[0] || py < c.crop[1] || px >= c.crop[2] || py >= c.crop[3])) continue;
+        if (c.open && windowAt(c.open, wx, wy) > 0.5) continue;
         out[k] = 0;
         taken++;
       }

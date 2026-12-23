@@ -6178,18 +6178,41 @@ export class WorldScene extends Phaser.Scene {
     const hi = Math.min(DEPTH.mist, lo + 8 * T);
     const alphas = (this.frameAlpha ??= new FrameAlpha((k) => this.normals?.alphaOf(k)));
     const list = this.nearOf(p);
-    for (let i = 0; i < list.length; i++) {
-      const r = list[i]!;
-      const o = r.o;
-      if (!o.visible || o.depth <= lo || o.depth >= hi) continue;
+    // the near list leaves her tool out (it casts nothing): it is drawn over her body
+    const tool = this.workTool?.shown;
+    for (let i = tool ? -1 : 0; i < list.length; i++) {
+      const o = i < 0 ? tool! : list[i]!.o;
+      if (!o.visible || !o.active || o.depth <= lo || o.depth >= hi) continue;
       const bw = Math.abs(o.displayWidth);
       const bh = Math.abs(o.displayHeight);
       const bx = o.x - o.originX * bw;
       const by = o.y - o.originY * bh;
-      if (bx + bw <= pb.x || bx >= pb.right || by + bh <= pb.y || by >= pb.bottom) continue;
-      this.readNear(r);
-      // a piece thinned over her shows her through it
-      if (r.ok && !m.thinned(o)) this.coverFor(o, bx, by, bw, bh, alphas, out, false);
+      // a turned one reaches as far as its farthest corner
+      const far = o.rotation === 0 ? 0 : bw + bh;
+      if (bx + bw + far <= pb.x || bx - far >= pb.right || by + bh + far <= pb.y || by - far >= pb.bottom) continue;
+      // what is drawn solid over her. The night's own list (readNear) leaves out the signs, the fires and all that is turned, for its light's sake: here they are in front of her like the rest
+      if (o.alpha < 0.5 || o.blendMode !== Phaser.BlendModes.NORMAL || o.texture.key.startsWith(AIR_PREFIX)) continue;
+      const n = out.length;
+      this.coverFor(o, bx, by, bw, bh, alphas, out, false);
+      if (out.length === n) continue;
+      const open = m.windowIn(o);
+      const crop = o.isCropped ? (o as unknown as { _crop: { cx: number; cy: number; width: number; height: number } })._crop : undefined;
+      if (o.rotation === 0 && !open && !crop) continue;
+      // the kept record is the night's too: what only this mask needs goes on a copy
+      const c: FigureCover = { ...out[n]! };
+      c.key += `~${o.rotation.toFixed(2)}`;
+      if (o.rotation !== 0) c.turn = { x: o.x, y: o.y, sin: Math.sin(o.rotation), cos: Math.cos(o.rotation) };
+      if (crop) {
+        const cx = crop.cx - o.frame.cutX;
+        const cy = crop.cy - o.frame.cutY;
+        c.crop = [cx, cy, cx + crop.width, cy + crop.height];
+        c.key += `~${c.crop.join(',')}`;
+      }
+      if (open) {
+        c.open = open;
+        c.key += `~${Math.round(open.take * 20)}@${Math.round(open.x * POOL_ART)},${Math.round(open.y * POOL_ART)}`;
+      }
+      out[n] = c;
     }
     m.stripCovers(p, out);
     if (out.length === 0) return;
