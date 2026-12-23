@@ -874,6 +874,9 @@ function checkReferences(b: Bundle, origin: Record<string, string>, issues: Issu
       else if (WALK_AWAITED.has(id)) err(id, 'npc.home', 'their walk is in the kit: take them off WALK_AWAITED (tools/src/assemble.ts)');
       const [hx, hy] = n.home.door;
       if (hx >= b.map.width || hy + 1 >= b.map.height) err(id, 'npc.home.door', `the door (${hx}, ${hy}) and the step below it must lie on the map`);
+      // inside, the session keeps the player on the step, and the kernel takes and gives work beside the owner's place (checkAt): the step has to be there
+      const own = npcTile(b, id);
+      if (own && (Math.abs(own[0] - hx) > 1 || Math.abs(own[1] - (hy + 1)) > 1)) err(id, 'npc.home.door', `the step (${hx}, ${hy + 1}) is not beside their place (${own[0]}, ${own[1]}): work could not be given or taken inside`);
       if (n.shop && b.shops[n.shop]?.interior) err(id, 'npc.home', 'a character with a shop to walk into has the shop for a room; a home is a second room: not built');
       // one door, one room: no two doors on a tile (a shop keeper's place is their door, a home's door is its own tile)
       for (const [other, o] of Object.entries(b.npcs)) {

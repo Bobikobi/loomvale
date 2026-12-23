@@ -5,4 +5,5 @@
 **Why the key:** before his pouch is found he cannot get in (2026-12-21), and a valley is each player's own (2026-12-05).
 **Amends** 2026-10-23 (the answers of 19.10) point 3 for him: awake at home, he gives and takes work at night.
 **Not here:** the 3D door has no rooms: he stays outside.
-**Retry when:** other players are seen in the valley: change `homeNow`. Model: Claude Opus 5.6.
+**Retry when:** other players are seen in the valley: change `homeNow`.
+**Record:** ruling:2026-12-23:bfde91088e. **Model:** Claude Opus 5.6. **Link:** #1837.

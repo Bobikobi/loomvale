@@ -423,6 +423,8 @@ interface Homebody {
   inside: boolean;
   /** a walk under way: the points, how far along, which way, and the ms the door still needs to open before they come out */
   walk: { way: readonly Point[]; pace: WalkPace; walked: number; home: boolean; wait: number } | undefined;
+  /** the tile they are spoken to on while she stands in their way (`npcAt`) */
+  stopped: string | undefined;
 }
 
 /** A standing figure's chest (feel.ts): its images (the fire's cut-out copy too), its id, its height in art px and the lift now showing. */
@@ -2497,7 +2499,7 @@ export class WorldScene extends Phaser.Scene {
       this.tops.set(key(t[0], t[1]), drawn);
       if (npc.home) {
         const left = this.has(LEFT_OUTSIDE) ? kitImage(this, cx, bottom, LEFT_OUTSIDE).setOrigin(0.5, 1).setDepth(bottom).setVisible(false) : undefined;
-        this.homes.push({ id, img, alive: own ? this.alive.at(-1) : undefined, tile: key(t[0], t[1]), x: cx, y: bottom, door: npc.home.door, left, inside: false, walk: undefined });
+        this.homes.push({ id, img, alive: own ? this.alive.at(-1) : undefined, tile: key(t[0], t[1]), x: cx, y: bottom, door: npc.home.door, left, inside: false, walk: undefined, stopped: undefined });
       }
     }
   }
@@ -2516,7 +2518,7 @@ export class WorldScene extends Phaser.Scene {
     const first = this.homesTick === undefined;
     const jumped = this.homesTick === undefined || Math.abs(s.tick - this.homesTick) > JUMP_MS;
     // a talk holds them too, but its minutes are no jump: he walks home after it and does not vanish as the box closes. A jump under a box (a night slept) waits for the box to close
-    const held = !first && app.ui.blocking;
+    const held = !first && app.ui.boxed;
     if (held && jumped) return;
     this.homesMinute = minute;
     this.homesTick = s.tick;
@@ -2558,7 +2560,7 @@ export class WorldScene extends Phaser.Scene {
 
   /** One frame of a character's walk to or from their door, at their own pace with the pose locked to the ground (townwalk.ts); they stop while she stands in the way. */
   private walkHomes(delta: number): void {
-    if (this.room || this.entering || app.ui.blocking) return;
+    if (this.room || this.entering || app.ui.boxed) return;
     const dt = Math.min(100, delta);
     for (const h of this.homes) {
       const w = h.walk;
@@ -2572,6 +2574,7 @@ export class WorldScene extends Phaser.Scene {
       const ahead = onWay(w.way, [this.player.x, this.player.y], T * 0.6, w.walked + step);
       if (!ahead) w.walked += step;
       const at = wayAt(w.way, w.walked);
+      this.speakOnWay(h, ahead ? key(Math.floor(at.x / T), Math.floor((at.y - 1) / T)) : undefined);
       if (at.done) {
         this.placeHome(h, w.home);
         continue;
@@ -2588,6 +2591,14 @@ export class WorldScene extends Phaser.Scene {
       // the pot is on the tile once they are off it
       h.left?.setVisible(Math.abs(at.x - h.x) + Math.abs(at.y - h.y) > T * 0.75);
     }
+  }
+
+  /** Whoever is stopped on their way answers where they stand; walking on, nobody can speak to them. */
+  private speakOnWay(h: Homebody, tile: string | undefined): void {
+    if (tile === h.stopped) return;
+    if (h.stopped !== undefined) this.npcAt.delete(h.stopped);
+    if (tile !== undefined) this.npcAt.set(tile, h.id);
+    h.stopped = tile;
   }
 
   /** In the valley or not: the sprite, and with it the figure's edge, its circle and its light at night (`people`). */
@@ -2614,6 +2625,7 @@ export class WorldScene extends Phaser.Scene {
   /** At home, or back at their place, at once. */
   private placeHome(h: Homebody, inside: boolean): void {
     h.inside = inside;
+    this.speakOnWay(h, undefined);
     if (h.walk) this.homeDoor = undefined;
     h.walk = undefined;
     this.showHome(h, !inside);
@@ -4712,7 +4724,7 @@ export class WorldScene extends Phaser.Scene {
     // a walk that only passes over the step, or a turn, does not open the door
     // a locked door (a house whose key she does not hold) does not open by a push: the prompt's A tells her it is locked
     const door = input[1] < 0 && s.facing === 'up' && !this.body.moving ? this.doors.get(key(s.pos[0], s.pos[1] - 1)) : undefined;
-    if (door && doorOpensFor(this.b, s.state, door)) {
+    if (door && doorOpensFor(this.b, s.state, door, s.tick)) {
       this.enter(door);
       return;
     }
@@ -7506,7 +7518,7 @@ export class WorldScene extends Phaser.Scene {
       const home = b.npcs[door]?.home;
       if (home) {
         // a house: the key opens it, and without it the line says why (DECISIONS 2026-12-21)
-        if (!doorOpensFor(b, s.state, door)) return { label: 'Try the door', run: () => app.ui.toast(home.locked ?? 'It is locked.', 'info'), tile };
+        if (!doorOpensFor(b, s.state, door, s.tick)) return { label: 'Try the door', run: () => app.ui.toast(home.locked ?? 'It is locked.', 'info'), tile };
         return { label: `Enter ${b.npcs[door]!.name}'s house`, run: () => this.enter(door), tile };
       }
       const shop = b.shops[b.npcs[door]?.shop ?? ''];

@@ -231,7 +231,12 @@ export class UI {
 
   /** A layer is open, or the player is aboard: the boat is the world then, and the walk waits for the landing. */
   get blocking(): boolean {
-    return this.layers.length > 0 || this.titleOpen || Boolean(app.session?.state.player.aboard);
+    return this.boxed || Boolean(app.session?.state.player.aboard);
+  }
+
+  /** A window or the title is over the world; aboard the boat nothing is, and the valley goes on. */
+  get boxed(): boolean {
+    return this.layers.length > 0 || this.titleOpen;
   }
 
   /** Opens a panel that reads the state: work under way is taken back first, so it never shows what will not stay. */

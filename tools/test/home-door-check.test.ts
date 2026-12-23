@@ -21,6 +21,9 @@ describe("an NPC's home door in the build", () => {
   it("refuses Pell's door tile, which is already a door", () => {
     expect(withDoor([18, 1]).join('\n')).toContain('already the door of "core/trader"');
   });
+  it("refuses a door whose step is not beside its owner's place: no work could be handed in inside", () => {
+    expect(withDoor([25, 2]).join('\n')).toContain('is not beside their place');
+  });
   it('refuses a door off the map', () => {
     expect(withDoor([1000, 1000]).join('\n')).toContain('must lie on the map');
   });

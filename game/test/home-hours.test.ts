@@ -57,6 +57,15 @@ describe('where Maru is now', () => {
     }
   });
 
+  test('a door that keeps hours is read at the clock, not at the last action', () => {
+    const s = player(true);
+    const own: Bundle = { ...b, npcs: { ...b.npcs, [MARU]: { ...b.npcs[MARU]!, home: { ...b.npcs[MARU]!.home!, when: { time: 'night' } } } } };
+    expect(s.tick).toBeLessThan(at(20));
+    expect(homeNow(own, s, MARU, at(20))).toBe(true);
+    expect(doorOpensFor(own, s, MARU, at(20))).toBe(true);
+    expect(doorOpensFor(own, s, MARU)).toBe(false);
+  });
+
   test("a home's own hours are the hours: over midnight or within a day, and 20 to 5 when it names none", () => {
     const s = player(true);
     const home = b.npcs[MARU]!.home!;
