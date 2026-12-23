@@ -24,8 +24,10 @@ export interface Rests {
   /**
    * The fire ring the land's picture paints: its pieces, and where the camp's fire stands on it (the bottom centre of the fire's picture, in the scene's art px). The empty
    * ring and the fire built later are one place; the painted ring steps aside once a fire stands (it has stones of its own).
+   * `whole` is for a land whose picture holds the ring with no stone missing, known by its pieces' sizes (in the order of `pieces`): there the painted ring stays for good, and
+   * `fire` is where the logs and the flame stand in its hole (the foot of the logs, the scene's art px). A land with another cut of the ring leaves it unused.
    */
-  hearth?: { pieces: string[]; foot: [number, number] };
+  hearth?: { pieces: string[]; foot: [number, number]; whole?: { sizes: [number, number][]; fire: [number, number] } };
   /** The map's props the land's picture paints itself, by id, each with the painted foot it stands on (the scene's art px): no kit sprite is drawn for one. */
   stands?: Record<string, [number, number]>;
 }
@@ -71,6 +73,15 @@ export function hearthSpot(rests: Rests | undefined, pieces: Pieces | undefined)
   const ring = rests?.hearth;
   const here = new Set(Object.values(pieces?.pieces ?? {}));
   return ring && ring.pieces.length > 0 && ring.pieces.every((id) => here.has(id)) ? ring.foot : undefined;
+}
+
+/** Where the logs and the flame stand inside the painted ring, in the scene's art px, and the foot row of the ring's furthest piece (the logs lie under all of them, so the front stones cover the logs' foot): only on a land that holds the ring whole (every piece found, each at the size the file names). */
+export function ringFireSpot(rests: Rests | undefined, pieces: Pieces | undefined, objects: readonly { i: number; w: number; h: number; fy: number }[]): { at: [number, number]; behind: number } | undefined {
+  const ring = rests?.hearth;
+  if (!ring?.whole || !hearthSpot(rests, pieces)) return undefined;
+  const { sizes, fire } = ring.whole;
+  const found = ring.pieces.map((id, k) => objects.find((o) => pieceOf(pieces, o.i) === id && o.w === sizes[k]?.[0] && o.h === sizes[k]?.[1])?.fy);
+  return found.every((fy) => fy !== undefined) ? { at: fire, behind: Math.min(...found) } : undefined;
 }
 
 /**
