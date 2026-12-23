@@ -187,7 +187,7 @@ async function run(page: Page, url: string, viewport: Viewport, name: string): P
   // Pell's shop: the stock in named groups, every offer in one, drawn, priced and saying what it does
   let c = await trade(page, viewport, 'core/trader');
   if (!c.title.includes("Pell's shop")) throw new Error(`the counter is titled "${c.title}"`);
-  if (c.plaqueVisible === viewport.mobile) throw new Error(`the counter plaque should be ${viewport.mobile ? 'hidden' : 'visible'}`);
+  if (!c.plaqueVisible) throw new Error('the counter does not show whose it is');
   expectGroups(
     c,
     [
