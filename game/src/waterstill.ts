@@ -141,11 +141,11 @@ export type WaterState = {
   rain: V4;
 };
 export const WATER_STATES: Readonly<Record<string, WaterState>> = {
-  /** the valley's lake on a still day: the tones of the 25.10 frame (DECISIONS 2026-10-31) as today's noon shows them, a drop of the bed, crisp slow patches, a faint ripple net, the marks in clusters */
+  /** the valley's lake on a still day: the tones of the 25.10 frame (DECISIONS 2026-10-31) as today's noon shows them, the bed's drop near the bank as that frame has it, slow patches under a strong grain, a faint ripple net, the marks in tight clusters */
   calm: {
-    shal: [0.426, 0.584, 0.542, 0.35], mid: [0.256, 0.451, 0.429, 1], deep: [0.127, 0.339, 0.345, 6], depth: [2, 12, 12, 34], ramp: [0.12, 0.62, 7, 1.7],
-    body: [170, 0.17, 0.27, 2.2], patch: [52, 30, 8, 0.2], net: [14, 7, 0.24, 0.08], net2: [0.08, 5, 1.6, 0.11], top: [0.34, 0.6, 0.6, 0],
-    shore: [1, 0, 9, 0], wave: [0, 0, 18, 1], swell: [0, 2, 0, 0], marks: [1.4, 8, 0.8, 2], flow: [0, 0, 0, 1], grain: [0.3, 0.38, 0.7, 1.6], rain: [0, 16, 5, 0.7],
+    shal: [0.426, 0.584, 0.542, 0.35], mid: [0.256, 0.451, 0.429, 1], deep: [0.127, 0.339, 0.345, 6], depth: [2, 12, 4, 26], ramp: [0.3, 0.66, 5, 2.6],
+    body: [170, 0.22, 0.4, 2.2], patch: [52, 30, 8, 0.28], net: [14, 7, 0.24, 0.08], net2: [0.18, 5, 1.6, 0.11], top: [0.34, 0.6, 0.6, 0],
+    shore: [1, 0, 9, 0], wave: [0, 0, 18, 1], swell: [0, 2, 0, 0], marks: [1.4, 20, 0.86, 3], flow: [0, 0, 0, 1], grain: [0.3, 0.38, 0.7, 1.6], rain: [0, 16, 5, 0.7],
   },
   /** the same lake under a wind: a little deeper and bluer, a swell in trains, crests as arcs with foam on some, lines rolling in to the bank */
   waves: {
