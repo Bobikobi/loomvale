@@ -119,7 +119,7 @@ import { gpuName } from '../device';
 import {LONGEST_FRAME_MS} from '../session';
 import type { GameSession } from '../session-surface';
 import type { WeatherName } from '@game/schema';
-import type { Outside } from '../room-window';
+import { type Outside, hazeOutside } from '../room-window';
 import { LANDING, LANDINGS, MARK_LIFE, RAIN_FALL, RAIN_LIFE, RAIN_MAX, RAIN_SLANT, type Landing, bankFog, dropsAlive, landingsPerSecond, markPixels, skyLook, streakPixels, washRgb } from '../rain';
 import { ambientOf } from '../ambient';
 import { FrameCounters, countersWanted } from '../counters';
@@ -5209,8 +5209,9 @@ export class WorldScene extends Phaser.Scene {
     const door = npcId === undefined ? undefined : doorTileOf(this.b, npcId, (id) => npcTile(this.b, id));
     const [x, y] = door ?? s.pos;
     const { width, height } = this.b.map;
-    const mist = this.mistDrawn ? mistDensity(this.mistDrawn, width, height, x + 0.5, y + 0.5 - WINDOW_VIEW) : 0;
-    return { minute, night: nightAt(minute), overcast: look.overcast, rain: look.rain, fog: bankFog(fogStrength(minute), look), mist };
+    // a painted land hides the veil the mist and the banks hang in (painted.ts), so its windows show neither
+    const drawn = this.veil?.visible ? mistDensity(this.mistDrawn ?? [], width, height, x + 0.5, y + 0.5 - WINDOW_VIEW) : undefined;
+    return { minute, night: nightAt(minute), overcast: look.overcast, rain: look.rain, ...hazeOutside(minute, look, drawn) };
   }
 
   /** The sun shaft's line while the shaft lies across the view, for the painted page's own dust (painted-air.ts). */

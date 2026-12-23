@@ -4,7 +4,8 @@ import { bankFog, skyLook } from '../src/rain';
 import { fogStrength } from '../src/sky';
 import { nightAt } from '../src/light';
 import { lightRowsOf } from '../src/painted-table';
-import { DROPS, type Outside, type Pane, dropAt, sunPatch, windowLook } from '../src/room-window';
+import { mistDensity } from '../src/mist';
+import { DROPS, type Outside, type Pane, dropAt, hazeOutside, sunPatch, windowLook } from '../src/room-window';
 
 /** The valley at an hour under a day's sky, by the valley's own functions. */
 function valley(hour: number, sky: 'clear' | 'rain' | 'fog' = 'clear', mist = 0): Outside {
@@ -48,6 +49,19 @@ describe("a room's window is live", () => {
   test('the floor light goes with the window: a patch in the sun, none in rain, fog, thick mist or at night', () => {
     expect(windowLook(valley(12)).sun).toBeGreaterThan(0.7);
     for (const o of [valley(12, 'rain'), valley(12, 'fog'), valley(12, 'clear', 1), valley(22), valley(3)]) expect(windowLook(o).sun).toBe(0);
+  });
+
+  test('on a land that draws no mist the panes are clear at noon and the sun reaches the floor, also in the house at the edge of the map', () => {
+    const at = (hour: number, sky: 'clear' | 'fog', drawn: number | undefined) => windowLook({ ...valley(hour, sky), ...hazeOutside(hour * 60, skyLook(sky, undefined), drawn) });
+    // the bad case, as it stood in Maru's room at every hour: his back wall looks past the map's edge, where the mist is always solid
+    const edge = mistDensity([], 60, 60, 13.5, 1.5 - 9);
+    expect(edge).toBe(1);
+    expect(at(12, 'clear', edge).veil).toBeGreaterThan(0.8);
+    expect(at(12, 'clear', edge).sun).toBe(0);
+    for (const hour of [6.5, 12, 22]) expect(at(hour, 'clear', undefined).veil).toBe(0);
+    expect(at(12, 'clear', undefined).sun).toBeGreaterThan(0.7);
+    // a day of fog is still seen in them
+    expect(at(12, 'fog', undefined).veil).toBeGreaterThan(0.3);
   });
 
   test('the bad case: rain outside and a sun patch on the floor is what a patch that knows only the hour gives', () => {

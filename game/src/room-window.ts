@@ -7,8 +7,8 @@ import type { LightRow } from './painted';
 import { lightRowsOf, litAt } from './painted-table';
 import { type GradeRow, applyGrade, gradeAt } from './grade-shader';
 import { weatherStrength } from './painted-sun';
-import { BANK_RGB } from './sky';
-import { RAIN_RGB } from './rain';
+import { BANK_RGB, fogStrength } from './sky';
+import { RAIN_RGB, type SkyLook, bankFog } from './rain';
 
 /** What the valley has outside at this moment (scenes/world.ts `outsideNow`). */
 export interface Outside {
@@ -59,6 +59,14 @@ export function landTone(rows: readonly LightRow[], minute: number, overcast: bo
 
 const hex = (c: readonly number[]): number => c.reduce((n, v) => n * 256 + Math.round(255 * Math.min(1, Math.max(0, v))), 0);
 const channels = (c: number): Rgb => [(c >> 16) / 255, ((c >> 8) & 255) / 255, (c & 255) / 255];
+
+/**
+ * The banks and the mist a window looks on. `drawn` is how thick the valley's mist lies before it, undefined where the land draws neither mist nor banks (a painted land): then only a day of fog
+ * is seen, and never the hour's banks nor the mist of the map's edge, which would stand white in the panes at noon with a clear valley outside the door.
+ */
+export function hazeOutside(minute: number, look: SkyLook, drawn: number | undefined): Pick<Outside, 'fog' | 'mist'> {
+  return { fog: bankFog(drawn === undefined ? 0 : fogStrength(minute), look), mist: drawn ?? 0 };
+}
 
 /** How much of the sky before the window is hidden: a pane looks along the banks and not down through them, so the same fog lies twice in its way. */
 export function veilOf(o: Pick<Outside, 'fog' | 'mist'>): number {
