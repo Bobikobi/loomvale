@@ -203,12 +203,19 @@ describe('a ruin whose stone ends higher than its frontmost row does not cover a
     return n / (49 * 15);
   }
 
-  // the piece, a spot in front of its stone, one behind it: read off today's pictures, so a repaint of one of these ruins reads its spots again. They test the reading's rows: a block's foot keeps a walk off some of them. The pictures are fetched, not in git
+  // the piece, a spot in front of its stone, one behind it: read off today's pictures, so a repaint of one of these pieces reads its spots again. They test the reading's rows: a block's foot keeps a walk off some of them. The pictures are fetched, not in git
   const SPOTS: [name: string, id: string, front: [number, number], behind: [number, number]][] = [
     ['the low temple wall (tile 20,8): weeds hang below its stone', '66e2d0f99684', [1248, 524], [1248, 510]],
     ['the rubble by the long wall', '64f30154408a', [1684, 862], [1684, 846]],
     ['the slanting stones at the south road', '0dd395507a18', [1712, 1456], [1712, 1448]],
     ['the back of the broken well', '4ccd47cacfe1', [1236, 724], [1236, 714]],
+    ['the slanting rock 286', 'daf83647cc2a', [838, 844], [795, 833]],
+    ['the slanting rock 291', '0ca904a966d7', [890, 850], [914, 838]],
+    ['the slanting rock 335', '9e817ff94e42', [846, 928], [840, 914]],
+    ['the slanting rock 601', '99d16a821ea1', [1166, 1718], [1080, 1666]],
+    ['the slanting rock 603', 'fcf41da0b6f5', [822, 1734], [846, 1708]],
+    ['the slanting rock 133', '304c68072d4b', [900, 476], [886, 476]],
+    ['the slanting rock 401', 'aa4924da2c16', [910, 1136], [896, 1136]],
   ];
   test.skipIf(!existsSync(new URL(`../${LAND}/scene.json`, import.meta.url))).each(SPOTS)('%s', (_name, id, front, behind) => {
     expect(covered(id, ...front)).toBeLessThan(0.1);   // a column that does stand in front may still touch it
