@@ -8,6 +8,7 @@ import { EMBER, LEAF, SMOKE, type AirSpec, type FlightSpec } from './air-core';
 import type { AIR_PREFIX } from './idle-air';
 import { BURST_FLIGHT, type BurstStyle, type BurstTexture } from './effects';
 import { RAMPS } from './light';
+import { SQUASH } from './ring';
 
 /** A thrown body: its frames are cut from the kit sprite `ref`, each `[x, y, w, h]` in art px, laid in the middle of a `cell`. */
 export interface BitSpec extends FlightSpec {
@@ -17,6 +18,8 @@ export interface BitSpec extends FlightSpec {
   cuts: readonly (readonly [number, number, number, number])[];
   /** the outline of each cut, a row of `x` (kept) and `.` (left out) for each of its rows: a bit cut square reads as a tile. A cut without one is kept whole */
   shapes?: readonly (readonly string[])[];
+  /** cut from the piece as the land draws it (painted.ts `skinOf`), not from the kit's own picture */
+  skinned?: boolean;
   /** quarter turns a second while it is in the air; it lies still once it is down */
   spin: number;
 }
@@ -81,6 +84,26 @@ const motes = (style: BurstStyle): AirSpec => ({
 const drops = (style: BurstStyle): AirSpec => ({
   ...flightOf(style), key: 'fx-air-drop', glow: { across: 3, core: 0.55, ink: [WATER_PALE, WATER], add: false, heart: { across: 0.7, ink: PAPER } }, alpha: [1, 1, 0.6], lit: false, spread: [2, 0.5],
 });
+/**
+ * A ring on the water: one soft line, twice as wide as high as the camera sees a flat ring, opening and fading where it was born. Two spreads: a thing
+ * that breaks the water (a catch, a sunk stone, a float) and a fish that only touches it, slower. With motion off the ring keeps its size and fades.
+ * It is brightest as it is born and well short of the paper's white even then: brighter, the first small oval reads as a drawn outline.
+ */
+const RING: AirSpec = {
+  key: 'fx-air-ring', glow: { across: 44, core: 0.3, ink: [PAPER, WATER_PALE], add: false, ring: SQUASH }, life: [900, 900], vx: [0, 0], vy: [0, 0], lift: [0, 0],
+  alpha: [0.6, 0.5, 0.28, 0], lit: false, size: 0.2, grow: 5, dusk: { tint: WATER, alpha: 0.6 },
+};
+export const WATER_RINGS = {
+  splash: RING,
+  rise: { ...RING, life: [1200, 1200], size: 0.15, grow: 5 },
+  /** an animal's muzzle comes down to drink: small and faint, one each time it begins to drink */
+  drink: { ...RING, size: 0.1, grow: 3.4, alpha: [0.5, 0.4, 0.2, 0] },
+  still: { ...RING, life: [1200, 1200], size: 0.5, grow: 1, alpha: [0.6, 0.6, 0.6, 0] },
+} as const satisfies Readonly<Record<string, AirSpec>>;
+export type WaterRing = keyof typeof WATER_RINGS;
+/** how long after a ring the next one of the same splash starts, ms */
+export const WATER_RING_GAP_MS = 220;
+
 const smoke = (): AirSpec => ({ ...SMOKE, life: [1100, 2000], vy: [-14, -7], alpha: [0.2, 0.6, 0.35, 0], spread: [2.5, 1], size: 0.9 });
 
 const bit = (key: BitSpec['key'], ref: string, cell: BitSpec['cell'], cuts: BitSpec['cuts'], spin: number) => (style: BurstStyle): BitSpec => ({
@@ -93,7 +116,7 @@ const chip = bit('fx-air-splinter', 'fallen_branches', [5, 3], [[13, 24, 5, 2], 
 /** the sandstone crumbs a foot sends off a ruin's floor */
 const grit = (style: BurstStyle): BitSpec => ({ ...bit('fx-air-grit', 'rubble', [4, 3], [[97, 53, 3, 3], [81, 21, 4, 3], [96, 51, 2, 2]], 6)(style), shapes: [['.xx', 'xxx', 'xx.'], ['.xx.', 'xxxx', '.xx.'], ['xx', '.x']] });
 /** the chips a pick strikes off a stone, in the stone's own greys */
-const stoneChip = (style: BurstStyle): BitSpec => ({ ...bit('fx-air-stone-chip', 'rock_stones', [4, 3], [[39, 44, 4, 3], [7, 42, 3, 3], [52, 41, 3, 2]], 6)(style), shapes: [['.xx.', 'xxxx', 'xxx.'], ['.xx', 'xxx', 'x..'], ['xx.', '.xx']] });
+const stoneChip = (style: BurstStyle): BitSpec => ({ ...bit('fx-air-stone-chip', 'rock_stones', [4, 3], [[39, 44, 4, 3], [7, 42, 3, 3], [52, 41, 3, 2]], 6)(style), skinned: true, shapes: [['.xx.', 'xxxx', 'xxx.'], ['.xx', 'xxx', 'x..'], ['xx.', '.xx']] });
 /** what a hand strips off a plant: a long pointed straw leaf with no dark ring (the grove's own leaf, in a handful, reads as nuts) */
 const blade = (style: BurstStyle): BitSpec => ({ ...bit('fx-air-blade', 'log_fallen', [7, 3], [[8, 41, 7, 3], [11, 57, 7, 3]], 4)(style), ay: 22, life: [600, 1000], shapes: [['....xx.', '..xxxxx', 'xxxx...'], ['.xxx...', 'xxxxxx.', '....xxx']] });
 const clod = bit('fx-air-clod', 'dig_spot', [4, 3], [[13, 23, 4, 3], [13, 27, 3, 3]], 4);

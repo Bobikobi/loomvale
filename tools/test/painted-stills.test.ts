@@ -3,7 +3,7 @@ import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { holds, meanOf, notTaken } from '../src/painted-stills';
 import { knownHolds } from '../src/pixel-compare';
-import { byPage, MAX_STILLS, minuteOf, pageQuery, readSize, readStills } from '../src/still-list';
+import { byPage, dayFor, MAX_STILLS, minuteOf, pageQuery, readSize, readStills } from '../src/still-list';
 
 const one = { name: 'noon', at: [18, 3], hour: '13:00' };
 
@@ -19,6 +19,7 @@ describe('the list of scenes', () => {
     ['a name twice', [one, one], /twice/],
     ['half a tile', [{ ...one, at: [18.5, 3] }], /tile/],
     ['an hour past midnight', [{ ...one, hour: '24:00' }], /HH:MM/],
+    ['a day before the first', [{ ...one, day: -1 }], /day/],
     ['a sky the game has not', [{ ...one, sky: 'snow' }], /sky/],
     ['a misspelt field', [{ ...one, lihgt: 'torch' }], /lihgt/],
     ['a camp piece with no owner', [{ ...one, camp: ['campfire'] }], /camp/],
@@ -73,7 +74,7 @@ describe('a light that holds', () => {
 
 describe('what a page shows', () => {
   const scene = readStills([{ ...one, sky: 'rain', light: 'lantern' }])[0]!;
-  const facts = { minute: 780, lit: 779, night: 0, rain: 1, light: true, pools: ['lamp'], camp: [], gone: [], restored: [], race: 'core/human', facing: 'down', hp: 10, chase: null, overcast: true, cloud: 0, fires: ['own'], at: [18, 3] as [number, number], body: [18.5, 3.5] as [number, number], zoom: 4, corner: [0, 0] as [number, number] };
+  const facts = { minute: 780, lit: 779, night: 0, rain: 1, light: true, pools: ['lamp'], camp: [], gone: [], restored: [], race: 'core/human', facing: 'down', hp: 10, chase: null, overcast: true, cloud: 0, day: 0, evening: 'calm', fires: ['own'], at: [18, 3] as [number, number], body: [18.5, 3.5] as [number, number], zoom: 4, corner: [0, 0] as [number, number] };
   it('says when her body is not where the scene put it', () => {
     const off = readStills([{ ...one, sky: 'rain', light: 'lantern', body: [18.31, 3.81] }])[0]!;
     expect(notTaken(off, { ...facts, body: [18.31, 3.81] })).toBeUndefined();
@@ -88,6 +89,7 @@ describe('what a page shows', () => {
     expect(notTaken(scene, { ...facts, restored: ['core/arch-way'] })).toMatch(/restored is core\/arch-way/);
     expect(notTaken(scene, { ...facts, race: 'core/elf' })).toBe('she is core/elf');
     expect(notTaken(scene, { ...facts, cloud: 2 })).toMatch(/clouds weigh 2/);
+    expect(notTaken({ ...scene, day: 3 }, facts)).toBe('the day is 0, not 3');
     const fog = readStills([{ ...one, sky: 'fog', light: 'lantern' }])[0]!;
     expect(notTaken(fog, { ...facts, rain: 0 })).toBeUndefined();
     expect(notTaken(fog, { ...facts, rain: 0, overcast: false })).toMatch(/not overcast/);
@@ -95,6 +97,10 @@ describe('what a page shows', () => {
     expect(notTaken(fires, facts)).toBe('no fire burns at core/town-fire');
     expect(notTaken(fires, { ...facts, fires: ['own', 'core/town-fire'] })).toBeUndefined();
     expect(notTaken(scene, { ...facts, camp: ['core/campfire'] })).toMatch(/core\/campfire/);
+  });
+  it('takes an evening on day 1 when the scene names no day, so the scene before it does not choose its sunset', () => {
+    expect(['17:30', '18:30', '19:30', '20:00'].map((hour) => dayFor({ hour }))).toEqual([undefined, 1, 1, undefined]);
+    expect(dayFor({ hour: '18:30', day: 4 })).toBe(4);
   });
   it('counts an hour over midnight as near', () => {
     expect(notTaken(readStills([{ ...one, hour: '00:01' }])[0]!, { ...facts, minute: 1438, lit: 1439, rain: 0, light: false })).toBeUndefined();

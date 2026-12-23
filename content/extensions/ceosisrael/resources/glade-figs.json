@@ -3,12 +3,12 @@
   "format": 1,
   "type": "resource",
   "id": "ceosisrael/glade-figs",
-  "title": "Glade fig bushes",
+  "title": "Glade fig trees",
   "creator": "ceosisrael",
   "ai_tools": [
     "Claude (Anthropic)"
   ],
-  "description": "Low fig bushes in the quiet glade by the meadow. Slow to fruit, but one fig fills you well.",
+  "description": "Low fig trees in the quiet glade by the meadow. Slow to fruit, but one fig fills you well.",
   "items": [
     {
       "id": "ceosisrael/fig",
@@ -32,8 +32,17 @@
     "active_ms": 3500,
     "respawn_ms": 90000,
     "count": 3,
-    "sprite": "ceosisrael/kit:props/fig_bush",
-    "sprite_empty": "ceosisrael/kit:props/fig_bush_empty",
+    "sprite": "ceosisrael/kit:props/fig_tree",
+    "sprite_more": [
+      "ceosisrael/kit:props/fig_tree_b",
+      "ceosisrael/kit:props/fig_tree_c"
+    ],
+    "sprite_empty": "ceosisrael/kit:props/fig_tree_empty",
+    "sprite_empty_more": [
+      "ceosisrael/kit:props/fig_tree_empty_b",
+      "ceosisrael/kit:props/fig_tree_empty_c"
+    ],
+    "solid": true,
     "level": 1,
     "game": "pick",
     "place": {
