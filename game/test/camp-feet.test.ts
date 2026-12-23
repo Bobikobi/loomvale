@@ -91,6 +91,19 @@ describe('the camp pieces have feet', () => {
     const [cx, foot] = VALLEY.foot!;
     expect(stop(open, discs, cx, foot - 160, [0, 1]).y + SOLE_DRAWN).toBeLessThanOrEqual(top + BAR);
     expect(discs.length).toBeLessThanOrEqual(20);
+    // from the sides, along the ring's own middle row, a held key takes her round it: never with her round foot in a circle, and the circles reach from side to side of the stones
+    const row = discs[0]!.y;
+    const [west, east] = [Math.min(...discs.map((d) => d.x - d.r)), Math.max(...discs.map((d) => d.x + d.r))];
+    for (const dir of [1, -1] as const) {
+      const body = new Walker();
+      body.place([Math.floor((cx - dir * 120) / ART_PX), Math.floor(row / ART_PX)]);
+      [body.x, body.y] = [cx - dir * 120, row];
+      for (let i = 0; i < 90; i++) {
+        body.frame([dir, 0], 16, 280, open, discs);
+        for (const d of discs) expect(Math.hypot(d.x - body.x, d.y - body.y)).toBeGreaterThanOrEqual(d.r + FOOT_RADIUS - 0.01);
+      }
+    }
+    if (hearth.ring) expect([west, east]).toEqual([hearth.ring.left, hearth.ring.right]);
     // the middle of the ring, for the body's round foot
     const mid = (Math.min(...discs.map((d) => d.y - d.r)) + Math.max(...discs.map((d) => d.y + d.r))) / 2;
     for (let x = cx - 18; x <= cx + 18; x++) expect(discs.some((d) => Math.hypot(d.x - x, d.y - mid) < d.r)).toBe(true);
@@ -100,6 +113,17 @@ describe('the camp pieces have feet', () => {
     expect(camp([]).discs).toEqual([]);
     expect(camp(['core/campfire', 'core/storage-chest', 'core/workshop'], VALLEY).discs.length).toBeLessThanOrEqual(30);
     expect(camp(['core/campfire'], { ...VALLEY, ring: STONES }).discs.length).toBeLessThanOrEqual(20);
+  });
+
+  test('from where she stops at the work stone she builds the bench over it, and a first piece still never rises under her feet', () => {
+    const tile = campTile(whole, 'workshop')!;
+    const at: [number, number] = [tile[0], tile[1]];
+    const build = (id: string, built: string[]) => {
+      const bag = Object.fromEntries(whole.camps[id]!.inputs.map((i) => [i.item, i.qty]));
+      return step(whole, { ...player, player: { ...player.player, at, camp: built, bag } }, { t: 'build', camp: id, at }, 0);
+    };
+    expect(build('core/workbench', ['core/work-stone'])).toMatchObject({ ok: true });
+    expect(build('core/work-stone', [])).toEqual({ ok: false, error: 'Step off that spot first.' });
   });
 
   test('landing, throws and the classic walk keep the whole tile', () => {
