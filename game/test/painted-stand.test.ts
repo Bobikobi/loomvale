@@ -1,4 +1,5 @@
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
+import { unzipSync } from 'node:zlib';
 
 import { describe, expect, test } from 'vitest';
 
@@ -189,5 +190,42 @@ describe("the land's own readings", () => {
     const wall = groundAt({ base: st.base! }, -1, (x0 + x1) >> 1, y0)!;
     const near = (st.parts ?? []).filter((p) => p.box[0] <= x1 && p.box[2] >= x0 - 1 && p.box[1] <= y1 && p.box[3] >= y0 - 1 && p.ground > wall + 3);
     expect(near).toEqual([]);
+  });
+});
+
+describe('a ruin whose stone ends higher than its frontmost row does not cover a body standing in front of it', () => {
+  const json = <T>(path: string): T => JSON.parse(readFileSync(new URL(`../${path}`, import.meta.url), 'utf8')) as T;
+  interface Obj { i: number; x0: number; y0: number; w: number; h: number; fy: number }
+  interface Tiles { units: { alpha: string; layers: { name: string; w: number }[] }[]; pieces: [number, number, number][] }
+  const LAND = 'public/painted/valley-v1';
+
+  /** The share of a standing body, 15 px wide and 48 tall with its feet at land px (x, y), that the piece is drawn over. */
+  function covered(id: string, x: number, y: number): number {
+    const i = Number(Object.entries(json<Pieces>('painted/valley-v1.pieces.json').pieces).find(([, v]) => v === id)![0]);
+    const o = json<{ objects: Obj[] }>(`${LAND}/scene.json`).objects.find((p) => p.i === i)!;
+    const tiles = json<Tiles>(`${LAND}/tiles/index.json`);
+    const [unit, sx, sy] = tiles.pieces[i]!;
+    const alpha = unzipSync(readFileSync(new URL(`../${LAND}/${tiles.units[unit]!.alpha}`, import.meta.url)));
+    const wide = tiles.units[unit]!.layers.find((l) => l.name === 'objects')!.w;
+    const g = groundMap(json<Stands>('painted/valley-v1.stand.json').pieces[id], o.fy - o.y0, o.w, o.h);
+    let n = 0;
+    for (let py = Math.max(0, y - 48 - o.y0); py <= Math.min(o.h - 1, y - o.y0); py++) {
+      for (let px = Math.max(0, x - 7 - o.x0); px <= Math.min(o.w - 1, x + 7 - o.x0); px++) {
+        if (alpha[(sy + py) * wide + sx + px]! > 0 && o.y0 + g[py * o.w + px]! > y) n++;
+      }
+    }
+    return n / (49 * 15);
+  }
+
+  // the piece, a spot in front of its stone, one behind it: read off today's pictures, so a repaint of one of these ruins reads its spots again. They test the reading's rows: a block's foot keeps a walk off some of them. The pictures are fetched, not in git
+  const SPOTS: [name: string, id: string, front: [number, number], behind: [number, number]][] = [
+    ['the low temple wall (tile 20,8): weeds hang below its stone', '66e2d0f99684', [1248, 524], [1248, 510]],
+    ['the rubble by the long wall', '64f30154408a', [1684, 862], [1684, 846]],
+    ['the slanting stones at the south road', '0dd395507a18', [1712, 1456], [1712, 1448]],
+    ['the back of the broken well', '4ccd47cacfe1', [1236, 724], [1236, 714]],
+  ];
+  test.skipIf(!existsSync(new URL(`../${LAND}/scene.json`, import.meta.url))).each(SPOTS)('%s', (_name, id, front, behind) => {
+    expect(covered(id, ...front)).toBeLessThan(0.1);   // a column that does stand in front may still touch it
+    expect(covered(id, ...behind)).toBeGreaterThan(0.14);
   });
 });

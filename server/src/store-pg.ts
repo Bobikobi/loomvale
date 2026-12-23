@@ -1,4 +1,4 @@
-import type { ClientBase, Pool } from 'pg';
+import { Pool, type ClientBase } from 'pg';
 import { seedBytes, seedFromBytes, type Seed, type State } from '@game/kernel';
 
 import type { Books, PlayerRecord, PlayerStore } from './api';
@@ -56,6 +56,16 @@ export async function insertPlayer(pool: Pool | ClientBase, playerId: string, re
      values ($1, $2, $3, $4, $5, $6, $7, $8, $9)`,
     [...rowOf(record), record.version, playerId],
   );
+}
+
+/**
+ * The process's connections. An idle one the database drops (a restart, a fail-over) tells the pool with an `error` event, and node
+ * ends a process whose `error` event nobody hears: it is a log line here, and the pool opens a new connection for the next request.
+ */
+export function openPool(connectionString: string): Pool {
+  const pool = new Pool({ connectionString });
+  pool.on('error', (error) => console.error('the database dropped an idle connection', error.message));
+  return pool;
 }
 
 /**
