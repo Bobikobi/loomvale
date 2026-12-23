@@ -1,6 +1,7 @@
 import { describe, expect, test } from 'vitest';
 
 import lightTables from '../src/painted-light.json';
+import { eveningRowsOf } from '../src/painted-table';
 import { GRADE_FS, IDENTITY_GRADE, SECOND_CENTRES_DEG, applyGrade, figureRect, gradeAt, gradeTop, gradeTopOf, gradeBetween, gradeOf, isIdentity, waterWeight, type GradeRow } from '../src/grade-shader.js';
 
 /**
@@ -239,13 +240,13 @@ describe('the sunset rows are one soft light', () => {
   });
 });
 
-describe('the figure keeps her own colour through the grade', () => {
+describe('by day the figure keeps her own colour through the grade', () => {
   const worlds = lightTables.worlds as unknown as Record<string, { rows: { minute: number; grade?: Partial<GradeRow> }[] }>;
   // the warm skin of the base body B as the engine draws it (the sheet's ramp (237,168,58) and (184,102,31), lit: stills of the town door, grade off)
   const SKIN: [number, number, number][] = [[252, 174, 59], [196, 106, 32], [217, 131, 65], [172, 90, 49]].map((c) => c.map((v) => v / 255) as [number, number, number]);
   const STONE: [number, number, number] = [214 / 255, 159 / 255, 96 / 255];
   const GRASS: [number, number, number] = [0.35, 0.55, 0.2];
-  for (const [w, minute] of Object.entries(worlds).flatMap(([id]) => [780, 1110].map((m) => [id, m] as const))) {
+  for (const [w, minute] of Object.entries(worlds).flatMap(([id]) => [780, 960].map((m) => [id, m] as const))) {
     const g = gradeAt(worlds[w]!.rows, minute);
     if (g.k <= 0) continue;
     test(`world ${w} at ${minute}: on her body the skin comes out within 6 of 255 per channel of the engine's own, and stone and grass still take the grade`, () => {
@@ -300,6 +301,43 @@ describe('the figure keeps her own colour through the grade', () => {
   test('the shader reads her frame inside its rect only', () => {
     expect(GRADE_FS).toContain('if (uBox.w > 0.0)');
     expect(GRADE_FS.match(/texture2D\(uBody/g)).toHaveLength(1);
+  });
+});
+
+describe("in the evening the figure takes the hour's light", () => {
+  const sets = eveningRowsOf({ id: 'valley-v1' });
+  const SKIN = [[222, 124, 45], [167, 74, 21], [110, 45, 18]].map((c) => c.map((v) => v / 255) as [number, number, number]);
+  const STONE: [number, number, number] = [214 / 255, 159 / 255, 96 / 255];
+  /** the most any channel moves from the minute before to `m`, of 255, over the pool's two ends */
+  const step = (rows: Parameters<typeof gradeAt>[0], c: [number, number, number], m: number): number => {
+    let most = 0;
+    for (const pool of [0, 1]) {
+      const was = applyGrade(c, gradeAt(rows, (m + 1439) % 1440), pool, 1);
+      applyGrade(c, gradeAt(rows, m), pool, 1).forEach((v, i) => (most = Math.max(most, Math.abs(v - was[i]!) * 255)));
+    }
+    return most;
+  };
+  for (const [name, rows] of Object.entries(sets)) {
+    test(`${name}: from 17:30 to 21:30 her skin is graded as the ground is, and from 23:00 to 16:00 it is held back as before`, () => {
+      for (const c of SKIN) {
+        for (let m = 1050; m <= 1290; m++) expect(applyGrade(c, gradeAt(rows, m), 0, 1), `${c} at ${m}`).toEqual(applyGrade(c, gradeAt(rows, m), 0, 0));
+        for (let m = 1380; m <= 1440 + 960; m++) expect(gradeAt(rows, m % 1440).own, `at ${m % 1440}`).toBe(1);
+      }
+    });
+    test(`${name}: no minute of the day moves her skin by a step`, () => {
+      for (const c of SKIN) {
+        for (let m = 0; m < 1440; m++) {
+          // the grey evening turns the whole picture to the row of 20:00 in half an hour, the ground at 3.8 a minute: there she turns with the pale stone beside her
+          const turns = name === 'cold' && m > 1170 && m <= 1200;
+          expect(step(rows, c, m), `${c} at ${m}`).toBeLessThanOrEqual(turns ? Math.min(4.1, step(rows, STONE, m) + 0.3) : 3);
+        }
+      }
+    });
+  }
+  test('a row that does not name it holds her colour back whole, and a fade to an ungraded row keeps the share', () => {
+    expect(gradeOf({ grade: { k: 1 } })!.own).toBe(1);
+    expect(gradeBetween({ ...WARM, own: 0 }, undefined, 0.5).own).toBe(0);
+    expect(gradeBetween({ ...WARM, own: 0 }, { ...WARM, own: 1 }, 0.25).own).toBeCloseTo(0.25, 9);
   });
 });
 
