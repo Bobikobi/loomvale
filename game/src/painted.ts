@@ -290,6 +290,8 @@ interface WorldShape extends Phaser.Scene {
   torchDress?(): void;
   /** the night pool laid her contact shade (world.ts herPoolContact): her day's patch is off then; absent on a scene without the pool */
   readonly herPoolContact?: boolean;
+  /** a piece was given a picture of another size (world.ts, the covers); absent on a scene without the pool */
+  pictureChanged?(o: Phaser.GameObjects.GameObject): void;
   /** the lowest row she may sort at now (world.ts sortPlayer): under the foot of a trunk she stands behind; absent on a scene without trunks */
   readonly sortCap?: number;
   /** the images of the people standing in the world (world.ts buildNpcs): each gets the figure's edge. Absent on a scene without them. */
@@ -2092,6 +2094,7 @@ export class PaintedMount {
       const spr = this.sprites[i];
       if (spr) {
         spr.setTexture(key, name).setVisible(true);
+        this.world.pictureChanged?.(spr);
         this.meshes.get(spr)?.setVisible(true);
       }
     });
@@ -3732,6 +3735,7 @@ export class PaintedMount {
       const key = castPad(o.kind, o.h) > 0 ? keys.tall : keys.low;
       if (!textures.exists(key)) continue;
       spr.setTexture(key, `${o.i}:0`).setData('rest', `${o.i}:r`);
+      this.world.pictureChanged?.(spr);
       const c = cast?.of(spr);
       if (c) c.mode = 'rest';
       const l: Leaner = { o, spr, lean, shown: 0, box: leanBoxOf(spr.x, spr.y, o.w, o.h, lean, ART) };

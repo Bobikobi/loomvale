@@ -3,9 +3,10 @@
  * near it changed (track #1204, the list by change).
  *
  * - One table holds the scene's sprites by the ground their boxes lie on (`CELL`), for all the bodies. The scene tells what it adds and takes away.
- * - What stands near a body that asks is compared once a gather, for all the bodies, with what was read of it last. No hook catches every change (a sprite's x and y are plain fields), so it is
+ * - What stands near a body that asks (`ROUND`, `UNDER`) is compared once a gather, for all the bodies, with what was read of it last. No hook catches every change (a sprite's x and y are plain fields), so it is
  *   a comparison and not a mark: a thing hidden, felled, burnt, opened, faded, moved or given another picture shows in the same frame.
- * - What stands far from every body is compared a part a gather (`PART`), and what moved every gather (`HOT`), so a walker is in its place when it comes near.
+ * - What stands far from every body is compared a part a frame (`PART`), and what moved every gather (`HOT`), so a walker is in its place when it comes near. A thing given another picture is
+ *   told of (`changed`), and the animals in sight are named (`look`). What stood still far off and is put before a body at one stroke, told by nobody, shows within about `PART` frames.
  * - A change is written in a log, and a body whose list it touches (it covers it now, or did) makes the list again; every other body keeps its own.
  *
  * What makes a cover of a thing (its picture, its key) is not here: a window's pixels change with nothing in this table changed, so the caller makes it from the list every frame.
@@ -120,11 +121,11 @@ interface Kept<O extends CoverThing> {
 const CELL = 2 * T;
 /** How far round a body's box things are compared every gather: a still thing nearer than this may start to cover it, with one move, within the frame. No thing goes a tile in a frame, and what moved before or lives is compared wherever it is (`hot`, `look`). */
 const ROUND = T;
-/** The same below the box: a thing stands on its foot, so one given a taller picture reaches up over a body it was well clear of. One that grows by more than this at one stroke is read by the table's own round, within `PART` gathers. */
+/** The same below the box: a thing stands on its foot, so one given a taller picture reaches up over a body it was well clear of. One that may grow by more at one stroke is told of (`changed`); one nobody told of is read by the table's own round, within about `PART` frames. */
 const UNDER = 2 * T;
 /** A thing over more cells than this (a veil, a sky) lies in none and is compared every gather. */
 const WIDE = 64;
-/** One part in this many of all the things is compared each gather, near or far. */
+/** One part in this many of all the things is compared each frame, near or far (a frame's second gather makes no round). A thing may wait a little longer while others are taken away. */
 const PART = 16;
 /** How many gathers a thing that moved is compared every time, wherever it is, once there are more than `HOT_KEEP` of them. */
 const HOT = 120;
@@ -150,6 +151,8 @@ export class CoverField<O extends CoverThing> {
   private next = 0;
   /** things the scene added since the last gather, not read yet: a sprite is not dressed when the scene tells of it */
   private readonly fresh = new Set<unknown>();
+  /** things given another picture since the last gather, whatever their size: compared at the next one, near or far */
+  private readonly redrawn = new Set<object>();
   /** what the scene's list holds by what was told; another length than the list's means it changed untold, and all of it is read. Undefined until it is read first */
   private told: Set<unknown> | undefined;
 
@@ -165,9 +168,15 @@ export class CoverField<O extends CoverThing> {
   /** The scene took a thing out of its list, or a layer one out of its own: what the table was not told of is not its business. */
   removed(g: unknown): void {
     this.fresh.delete(g);
+    this.redrawn.delete(g as object);
     this.told?.delete(g);
     const r = this.recs.get(g as object);
     if (r) this.drop(r);
+  }
+
+  /** The scene gave a thing another picture (a stump grown to a tree again, a piece whose sheet came in): it may reach over a body far from where it was read. */
+  changed(g: object): void {
+    this.redrawn.add(g);
   }
 
   /** The number of a thing: the order of covers at one depth. */
@@ -185,6 +194,13 @@ export class CoverField<O extends CoverThing> {
     if (list.length !== this.told?.size) this.readAll(list);
     else if (this.fresh.size) for (const g of this.fresh) this.put(g);
     this.fresh.clear();
+    for (const g of this.redrawn) {
+      const r = this.recs.get(g);
+      if (!r || r.at < 0 || r.epoch === this.epoch) continue;
+      this.counts.round++;
+      this.compare(r);
+    }
+    this.redrawn.clear();
     if (!round && !whole) return;
     for (let i = this.hot.length - 1; i >= 0; i--) {
       const r = this.hot[i]!;
