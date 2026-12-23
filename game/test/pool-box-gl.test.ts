@@ -1,5 +1,5 @@
 /**
- * The lights' boxes drawn on the card (pool-box-gl.ts, hold=boxgl), value by value the processor's: the card's formula in plain code (cardTexel), run over the very bytes the card is sent, against
+ * The lights' boxes drawn on the card (pool-box-gl.ts), value by value the processor's: the card's formula in plain code (cardTexel), run over the very bytes the card is sent, against
  * today's fill (fillBoxQuick) and today's patch under her shadow (shadePatch), over the real boxes of the valley's woods and of the camp: the land's own pieces, their own shadows, the lights' own
  * colours at every step of a flame. The shader itself is played against the same fill in a browser (game/e2e/gpu-parity.ts).
  */
@@ -201,7 +201,7 @@ const PLACES: { name: string; lights: Light[][] }[] = [
   },
 ];
 
-describe("the card's boxes are the processor's (hold=boxgl)", () => {
+describe("the card's boxes are the processor's", () => {
   let land: ReturnType<typeof valley>;
   beforeAll(() => {
     land = valley();

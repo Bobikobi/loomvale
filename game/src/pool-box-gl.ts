@@ -1,5 +1,5 @@
 /**
- * A night light's box drawn on the graphics card (track #1204, `hold=boxgl`, off): the texels of pool-box.ts `boxTexel` and of her shadow's patch (pool-casters.ts `shadePatch`), value for
+ * A night light's box drawn on the graphics card (track #1204; `hold=noboxgl` leaves it to the processor): the texels of pool-box.ts `boxTexel` and of her shadow's patch (pool-casters.ts `shadePatch`), value for
  * value. Every step of the rule is a look-up in a small table made here by the processor with the rule's own words, so the card rounds nothing and works out no fraction:
  *  - the pool's level per texel is the light's stamp, sent once per radius;
  *  - the way to the light per texel is one picture for all boxes;
