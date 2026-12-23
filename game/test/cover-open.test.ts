@@ -80,7 +80,7 @@ describe("the player's covers behind an open thing (world.ts coversOf)", () => {
       children: { list: [player, other, ...arches] }, player, signBoards: new SignBoards(), coverNear: new Map(), coverMade: new WeakMap(), steadyOf: new WeakMap(),
       coverCounts: { calls: 0, made: 0, kept: 0, checked: 0, wrong: 0, relists: 0, scanned: 0, nearRead: 0, same: 0, sameKey: 0, listed: 0, touched: 0, checkedNear: 0 },
       verifyCovers: true, nearRecs: new WeakMap(), gatherNo: 0, inGather: false, oldCovers: false, frameAlpha: { of: () => alpha }, time: { now: 0 },
-      opened: [], openRecs: new OpenCovers(),
+      opened: [], openPieces: [], openRecs: new OpenCovers(),
     }) as unknown as { coversOf(p: unknown, pb: unknown): { key: string; open?: CoverOpening }[]; openRecs: { made: number }; coverCounts: { made: number; wrong: number } };
     return { w, player, other, state };
   }
@@ -107,6 +107,13 @@ describe("the player's covers behind an open thing (world.ts coversOf)", () => {
     expect(w.coversOf(other, rect).find((c) => c.key === shut.key)).toBe(shut);
     state.open = false;
     expect(w.coversOf(player, rect)[0]).toBe(shut);
+  });
+
+  it('reads the openings by the long way too (`?hold=oldcovers`), so the lever draws the same light', () => {
+    const { w, player, state } = scene([thing(24, 40, 6)]);
+    state.open = true;
+    (w as unknown as { oldCovers: boolean }).oldCovers = true;
+    expect(w.coversOf(player, rect).filter((c) => c.open)).toHaveLength(1);
   });
 
   it('reads four opened things at most; the ones past them stay whole', () => {

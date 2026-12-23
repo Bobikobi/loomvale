@@ -6088,7 +6088,9 @@ export class WorldScene extends Phaser.Scene {
       const bx = o.x - o.originX * bw;
       const by = o.y - o.originY * bh;
       if (bx + bw <= pb.x || bx >= pb.right || by + bh <= pb.y || by >= pb.bottom) continue;
+      const had = out.length;
       this.coverFor(o, bx, by, bw, bh, alphas, out, pure);
+      if (!pure && p === this.player && out.length > had) this.opened.push(o);
     }
   }
 
@@ -6096,11 +6098,15 @@ export class WorldScene extends Phaser.Scene {
   private readonly opened: (Phaser.GameObjects.Image | Phaser.GameObjects.Sprite)[] = [];
   readonly openRecs = new OpenCovers<Phaser.GameObjects.Image | Phaser.GameObjects.Sprite, CasterCover & { key: string }>();
 
+  /** the opened pieces of one pass of openCovers, kept to be used again */
+  private readonly openPieces: object[] = [];
+
   /** Where the see-through shows the player through a thing before them, that thing is no cover of their light. A piece drawn in rectangles counts as one of the OPEN_MOST. */
   private openCovers(out: (CasterCover & { key: string })[], pb: Phaser.Geom.Rectangle): void {
     const painted = app.painted;
     if (!painted) return;
-    const pieces: object[] = [];
+    const pieces = this.openPieces;
+    pieces.length = 0;
     for (let i = 0; i < this.opened.length; i++) {
       const o = this.opened[i]!;
       const opening = painted.openingIn(o, pb.x, pb.y);

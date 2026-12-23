@@ -6282,8 +6282,8 @@ export class PaintedMount {
   }
 
   /**
-   * The opening in `o` for the night's light on the figure, whose bounds start at (bx, by): where the see-through thins it past half, on the land's art px grid (cover-open.ts). undefined while it is
-   * whole or less than half open. The figure's middle is read as stepSeeThrough reads it.
+   * The opening in `o` for the night's light on the figure, whose bounds start at (bx, by): the see-through's own picture on the land's art px grid (cover-open.ts), from the moment it is
+   * half open (one switch: the picture's alpha is read as it is, not times how far it has eased). undefined while it is whole or less than half open. The figure's middle is read as stepSeeThrough reads it.
    */
   openingIn(o: object, bx: number, by: number): { key: string; at: () => CoverOpening } | undefined {
     const m = this.seeMasks.get(o as Phaser.GameObjects.Sprite);
