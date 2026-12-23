@@ -116,7 +116,7 @@ Each line is something a player would see missing or static. Size is in new pict
 |---|---|---|
 | A1 | On the medium phone the classic fog banks and clouds stand still, rain falls as a wash with no drops, butterflies, leaves, birds, sway, chimney smoke, the campfire loop and every burst or ground bit of a moment are off: the valley is nearly still on the phone the charter measures | 0 pictures, about 150 + 80 lines (step 1.2) |
 | A2 | No counter says how many lights, particles or full-screen layers a frame holds, so B14 to B16 cannot be checked and no new layer can show its cost | 0 pictures, about 200 + 100 lines (step 1.1) |
-| A3 | The sun is never seen and the shaft shows only on cloudy late afternoons | 0 pictures, about 60 lines |
+| A3 | The sun is never seen; the shaft is off since 23.12 and only its dust drifts on dry cloudy late afternoons | 0 pictures, about 60 lines |
 | A4 | Chimney smoke comes from one prop kind only; the town's other roofs and the tower have none | 0 new pictures (the drafts store holds the CC0 `fx-chimney-smoke` sheet), about 80 lines |
 | A5 | There are no falls in the valley at all: `waterfall` appears nowhere in `game/src` or `content/core`, while the key art and FIRST_MAP's plan have them | the falls are a place (#919); their spray and mist 1 effect sheet, about 120 lines |
 | A6 | A fish never leaps; the rise at dusk is a ring and a sound | 1 trout clip, about 70 lines |
@@ -160,7 +160,7 @@ at 1920 x 1080 and a clip beside its reference crop; a builder cannot sign one.
 | # | Moment (a sight) | Set against | Exists | Gap |
 |---|---|---|---|---|
 | M1 | Dawn fog lies in the hollows and on the river, thins as the sun climbs | The poster's banks in the hollows between the hilltop hall and the town (by eye); the river, FIRST_MAP x 650 to 850, y 400 to 540 | Banks (`sky.ts`), lit fog (painted) | Still on medium (A1) |
-| M2 | A low gold sun, warm light across the meadow, one shaft through the clouds | The poster's sun at the right edge (by eye) | Hour tint, shaft on cloudy afternoons | A3 |
+| M2 | A low gold sun, warm light across the meadow, one shaft through the clouds | The poster's sun at the right edge (by eye) | Hour tint; the shaft is off since 23.12 | A3 |
 | M3 | Chimney smoke over the red roofs and from the tower's top | FIRST_MAP rows "the town" (x 240 to 720, y 440 to 640) and "tall tower" (x 278 to 342, y 445 to 550) | One prop kind | A4 |
 | M4 | Mist and spray at the falls on the west heights | FIRST_MAP row "the waterfall" (x 40 to 130, y 640 to 760) | No falls | A5 |
 | M5 | Glints on the river and a fish leaping | DECISIONS 2026-10-23: the key art clip bakes in river glints and two small fish jumps | Glints, glitter, a ring at dusk | A6 |

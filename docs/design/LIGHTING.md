@@ -61,8 +61,8 @@ What B shows: the evening reads warm where there is light and stays the hour's g
 | Layer | Rule |
 |---|---|
 | Cloud shade | Three soft shades, multiply `#172a52`, each an ellipse 1.25 times wider than tall: 8 tiles across at (-60, 150), 6 at (430, 690), 10 at (90, 1010). Full inside 0.6 of the radius, falling to nothing at the rim. Three steps, 4%, 8% and 12%, an ordered 4x4 dither between them (the mist's own matrix). One shade where clouds overlap. Drawn under the pools: a cloud shades the sun, not a lamp |
-| Sun shaft | Off by the owner's word of 23.12: no band of light is drawn at any hour or weather, only the dust along its line (DECISIONS 2026-12-23). Rays through the wood's crowns are being drawn as stills by the look seat. Section 3 C first drew one band 1 tile wide along the sun's line (1.03 right, 0.40 up, the 17:30 shadow's own direction) from (-20, 720), ADD `#f8de62` at 6% |
-| Dust motes | 14, 2x2 art px, `#f5f4ef` at 45%, inside the shaft, placed by a seeded pick (seed 7); embers seed 3, fireflies seed 11 |
+| Sun shaft | Off since 23.12 (record chat:2026-12-23:b27ca12d0d): no band of light is drawn at any hour or weather, only the dust along its line (DECISIONS 2026-12-23). Rays through the wood's crowns are being drawn as stills by the look seat. Section 3 C first drew one band 1 tile wide along the sun's line (1.03 right, 0.40 up, the 17:30 shadow's own direction) from (-20, 720), ADD `#f8de62` at 6% |
+| Dust motes | 14, 2x2 art px, `#f5f4ef` at 45%, along the sun's line, placed by a seeded pick (seed 7); embers seed 3, fireflies seed 11 |
 | Embers | 7, 2x2 art px, `#f8de62` and `#eda83a` in turn, rising 0.5 to 2 tiles over the hearth and carried right by the same wind |
 | Fireflies | 5, a 2x2 core of `#c8e88a` with a 1 px ring of `#84c450` at 40%, in the meadow at the bottom edge, where no pool reaches |
 | Flame shape | Each fire's and lamp's pool edge carries 3 lobes of 4% of its radius, each light at its own phase: the shape a flicker gives the light at one instant |
