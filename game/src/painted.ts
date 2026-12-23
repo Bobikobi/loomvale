@@ -5292,7 +5292,7 @@ export class PaintedMount {
   /** the land's chimneys as sources of smoke, listed once per land (none until its emitters file has 'chimney' rows) */
   private chimneyRising?: AirSource[];
   /** the sprites that are not the painting's and may stand in front (people, animals, kit props), those near the view, while a lit speck asks */
-  private airActors: Phaser.GameObjects.Sprite[] = [];
+  private readonly airActors: Phaser.GameObjects.Sprite[] = [];
   private airActorsAt = -Infinity;
   private airActorsX = 0;
   private airActorsY = 0;
@@ -5452,26 +5452,27 @@ export class PaintedMount {
       this.airActorsAt = now;
       this.airActorsX = v.x;
       this.airActorsY = v.y;
-      this.airActors = this.standingActors();
+      this.listActors();
     }
     return this.airActors;
   }
 
-  /** What is in the y order's range, other than her and the painting: whether each shows now, and where, is asked as a speck passes. */
-  private standingActors(): Phaser.GameObjects.Sprite[] {
+  /** Fills `airActors` again, the same array: what is in the y order's range, other than her and the painting. Whether each shows now, and where, is asked as a speck passes. */
+  private listActors(): void {
     const w = this.world;
     const v = w.cameras.main.worldView;
-    return (w.children.list as Phaser.GameObjects.Sprite[]).filter((o) => {
+    this.airActors.length = 0;
+    for (const o of w.children.list as Phaser.GameObjects.Sprite[]) {
       const key = o.texture?.key;
       // (a row of a piece drawn row by row, 'rectOf', is the piece's own: it is asked below)
-      if (!key || o === w.player || o.depth < STRIP_DEPTH_MIN || o.depth >= STRIP_DEPTH_MAX || o.data?.get('rectOf')) return false;
+      if (!key || o === w.player || o.depth < STRIP_DEPTH_MIN || o.depth >= STRIP_DEPTH_MAX || o.data?.get('rectOf')) continue;
       // near the view only: a land has many more than a screen shows, and each speck asks every one listed
       const wide = o.displayWidth;
       const high = o.displayHeight;
-      if (o.x + wide < v.x - 64 || o.x - wide > v.right + 64 || o.y + high < v.y - 64 || o.y - high > v.bottom + 64) return false;
+      if (o.x + wide < v.x - 64 || o.x - wide > v.right + 64 || o.y + high < v.y - 64 || o.y - high > v.bottom + 64) continue;
       // the painting's own are not listed: its pieces are asked below, its walls above, and a light shows through blades of grass
-      return key !== WOODS_KEY && !key.startsWith('painted:') && !key.startsWith('fx-') && !key.startsWith('senses-');
-    });
+      if (key !== WOODS_KEY && !key.startsWith('painted:') && !key.startsWith('fx-') && !key.startsWith('senses-')) this.airActors.push(o);
+    }
   }
 
   /** Whether a sprite's frame has a solid pixel over the world point. */
