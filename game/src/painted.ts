@@ -79,7 +79,7 @@ import haloData from './painted-halo.json';
 import { FALLOFF, sunAt, sunTableOf, type Sun } from './cast';
 import { DAY_LIGHT, dayLit, daySun, dayWeight, wallOffset } from './day-light';
 import { type Heights, type PieceHeight, heightOf, inFrontOfLine, parseHeights } from './painted-heights';
-import { type Rests, cutLip, hearthAlpha, hearthSpot, lostRests, parseRests, restOf, paintsProp, sunkPieces } from './painted-rests';
+import { type Rests, cutLip, hearthAlpha, hearthSpot, lostRests, parseRests, restOf, paintsProp, ringFireSpot, sunkPieces } from './painted-rests';
 import { clusterRects, standingReach, standingRegionSteps, type Rect, type RegionBuffers, type Standing } from './standing';
 import { type Stands, castlessBoxes, type LightRows, lightRowSteps, litStand, lowestRow, parseStands, type PieceStand } from './painted-stand';
 import { PaintedStand } from './painted-stand-draw';
@@ -2378,6 +2378,12 @@ export class PaintedMount {
     return this.baseMode && foot ? [this.x0 * T + foot[0] / ART, this.y0 * T + foot[1] / ART] : undefined;
   }
 
+  /** Where the logs and the flame stand inside the painted ring, in world units, and the depth just under the ring's stones (the pieces' own is `(fy + 1) / ART`), on a land that holds the ring whole; undefined on any other, where the kit's fire brings its own stones. */
+  ringFire(): { x: number; y: number; under: number } | undefined {
+    const ring = this.baseMode ? ringFireSpot(this.rests, this.pictureIds, this.scene.objects) : undefined;
+    return ring && { x: this.x0 * T + ring.at[0] / ART, y: this.y0 * T + ring.at[1] / ART, under: this.y0 * T + (ring.behind + 1) / ART - 0.02 };
+  }
+
   /** Whether the painting holds a map prop itself (the town lantern is its painted lamp): the game then draws no sprite and hangs no second light there. */
   paints(id: string | undefined): boolean {
     return this.baseMode && paintsProp(this.rests, id);
@@ -2403,7 +2409,7 @@ export class PaintedMount {
     return id !== undefined && this.cleared.has(id);
   }
 
-  /** The painted fire ring shows while no fire stands on it. */
+  /** The painted fire ring shows while no fire with stones of its own stands on it. */
   hearthBuilt(built: boolean): void {
     this.fireStands = built;
     this.showPieces();
