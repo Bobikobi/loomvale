@@ -37,6 +37,24 @@ describe('changed-test routing', () => {
     expect(runs[0]!.args).toContain('tools/test/check.test.ts');
   });
 
+  const contentTests = () => new Map([
+    ['tools/test/play.test.ts', 'const result = runCheck();'],
+    ['web/test/hub.test.ts', `read('content/${'kit'}/core/kit.json')`],
+    ['kernel/test/step.test.ts', 'step(state, action);'],
+  ]);
+
+  it.each(['build', 'handover'] as const)('runs the check and the content tests alone for a creator\'s own files at %s', (stage) => {
+    const runs = routeChangedTests(['content/extensions/mira/recipes/flute.json', 'content/extensions/mira/README.md', 'content/kit/mira/items/flute.png'], stage, contentTests);
+    expect(runs.map((run) => run.id)).toEqual(['content:check', 'content:bundle', 'root:content', 'web:content']);
+    expect(runs[2]!.args).toEqual(['exec', 'vitest', 'run', 'tools/test/play.test.ts', '--maxWorkers=1']);
+    expect(runs[3]!.args).toContain('test/hub.test.ts');
+  });
+
+  it.each(['content/kit/core/kit.json', 'content/core/recipes/reed-cord.json', 'content/values.lock.json', 'tools/src/check.ts'])('selects as before when one file is outside them: %s', (outside) => {
+    const runs = routeChangedTests(['content/extensions/mira/recipes/flute.json', outside], 'handover', contentTests);
+    expect(runs.map((run) => run.id)).toEqual(['root:all', 'web:all']);
+  });
+
   it('runs each touched package suite at handover', () => {
     const runs = routeChangedTests(['game/src/app.ts', 'kernel/src/step.ts'], 'handover');
     expect(runs).toHaveLength(1);

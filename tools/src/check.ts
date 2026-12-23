@@ -59,7 +59,7 @@ import { checkHazards } from './hazards';
 import { checkRegions } from './regions';
 import { checkDanger } from './danger';
 import { checkReactions } from './reactions';
-import { checkPlay, rewardItems } from './play';
+import { checkPlay, rewardItems, itemSources } from './play';
 import { checkDeadProps } from './deadprops';
 import { checkTwins } from './twins';
 import { checkPaintedHand } from './painted-hand';
@@ -106,6 +106,7 @@ export function runCheck(root?: string): CheckResult {
     issues.push(...checkCrafting(b, assembled.origin));
     issues.push(...checkNodeTools(b, assembled.origin));
     issues.push(...checkWear(b));
+    issues.push(...checkUngiven(b));
     issues.push(...checkPaintedNormals(root ?? REPO_ROOT));
     issues.push(...checkEquipment(b));
     issues.push(...checkHunt(b, assembled.origin));
@@ -688,6 +689,26 @@ function inGameSources(b: Bundle): (id: string) => boolean {
   const sold = new Set(Object.values(b.shops).flatMap((s) => s.sells.map((o) => o.item)));
   const rewarded = rewardItems([...Object.values(b.quests), ...Object.values(b.expeditions)].map((x) => x.reward));
   return (id) => b.values[id] !== undefined || sold.has(id) || rewarded.has(id);
+}
+
+/**
+ * An extension's item that nothing gives passes every other rule and no player ever holds it. Given: what `itemSources`
+ * names, a reaction's appear node, or a race's first outfit.
+ */
+function checkUngiven(b: Bundle): Issue[] {
+  const given = new Set([
+    ...itemSources(b).keys(),
+    ...Object.values(b.reactions).flatMap((r) => ('appear' in r.then ? [r.then.appear.output] : [])),
+    ...Object.values(b.races).flatMap((r) => (r.outfit ?? []).map((o) => o.item)),
+  ]);
+  return Object.entries(b.items)
+    .filter(([id, it]) => it.creator !== 'core' && !given.has(id))
+    .map(([id, it]) => ({
+      file: it.file,
+      where: `items.${id}`,
+      message: 'no player can get this item: no recipe, node, find, quest or shop gives it. Give it one, or leave it out of "items" until something does',
+      level: 'warning' as const,
+    }));
 }
 
 /**
