@@ -18,7 +18,7 @@
  */
 import { spawnSync } from 'node:child_process';
 import { randomBytes } from 'node:crypto';
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { readStills } from '../still-list';
@@ -32,6 +32,8 @@ export type CardKind = (typeof CARD_KINDS)[number];
 /** What setting the machine up and bringing its files back take out of the minutes a machine is rented for. */
 const RENT_SECONDS = 320;
 const MAX_WIDTH = 6;
+/** What counter:gate and pixel:compare leave with when a run did not record. */
+const NO_VERDICT = 3;
 const MACHINE = 'tools/src/remote/card-machine.ts';
 const BOOT = 'tools/src/remote/card-boot.py';
 const USAGE = `usage: pnpm remote card stills|test|pixels|counters|run ... --cap USD [--minutes 35] [--side-by-side N] [--out DIR] [--dry]
@@ -189,10 +191,11 @@ export function planFor(placed: readonly Placed[], width: number, now: Date, sal
       steps.push({ name: 'stills', args: ['stills', '--dist', s.only ? other! : own, ...(other && !s.only ? ['--beside', other] : []), '--scenes', '{out}/scenes.json', '--out', '{out}/stills', ...frame], minutes: 30 });
     } else if (ask.kind === 'pixels') {
       // a is the base and b the change, as the tool names them
-      steps.push({ name: 'pixels', args: ['pixel:compare', '--a', other!, '--b', own, '--out', '{out}/pixels', '--max-load', '999', ...ask.words], minutes: 40 });
+      steps.push({ name: 'pixels', args: ['pixel:compare', '--a', other!, '--b', own, '--out', '{out}/pixels', '--max-load', '999', ...ask.words], minutes: 40, blank: [NO_VERDICT] });
     } else if (ask.kind === 'counters') {
-      steps.push({ name: 'counters', args: ['counter:gate', '--dist', own, '--json', '{out}/counters.json', ...ask.words], minutes: 15 });
-      if (other) steps.push({ name: 'counters-beside', args: ['counter:gate', '--dist', other, '--json', '{out}/counters-beside.json', ...ask.words], minutes: 15 });
+      steps.push({ name: 'counters', args: ['counter:gate', '--dist', own, '--json', '{out}/counters.json', ...ask.words], minutes: 15, blank: [NO_VERDICT] });
+      // the reference is counted, not judged: the baseline is the branch's own
+      if (other) steps.push({ name: 'counters-beside', args: ['counter:gate', '--dist', other, '--json', '{out}/counters-beside.json', ...ask.words], minutes: 15, blank: [NO_VERDICT], told: [1] });
     } else {
       const given = ask.words.map((w) => {
         if (w.includes('{beside}') && !other) throw bad('{beside} needs --beside');
@@ -246,7 +249,7 @@ export function summary(plan: Plan, results: readonly (Result | undefined)[]): {
     const result = results[i];
     const v = verdict({ conclusion: result?.exit === 0 ? 'success' : 'failure', head_branch: `card/${job.id}` }, result);
     lines.push(`${job.dir} (${job.ref} at ${job.sha.slice(0, 8)}): ${v.line}`);
-    for (const s of result?.steps ?? []) lines.push(`  ${s.name.padEnd(18)} ${s.exit === 0 ? 'pass' : s.exit === null ? (s.why ?? 'stopped') : `exit ${s.exit}`}  ${s.seconds} s`);
+    for (const s of result?.steps ?? []) lines.push(`  ${s.name.padEnd(18)} ${s.exit === 0 ? (s.why ?? 'pass') : s.exit === null ? (s.why ?? 'stopped') : `exit ${s.exit}`}  ${s.seconds} s`);
     if (v.code === COULD_NOT_RUN) unknown = true;
     else failed ||= v.code;
   });
@@ -315,10 +318,18 @@ export async function cardMain(argv: readonly string[]): Promise<number> {
     if (ask.dry) return r.status === 0 ? 0 : COULD_NOT_RUN;
     const results = plan.jobs.map((j) => {
       const file = join(out, j.dir, 'result.json');
-      return existsSync(file) ? (JSON.parse(readFileSync(file, 'utf8')) as Result) : undefined;
+      try {
+        return JSON.parse(readFileSync(file, 'utf8')) as Result;
+      } catch {
+        return undefined; // missing, or cut off while it was written: this job alone has no answer
+      }
     });
     const s = summary(plan, results);
     console.log(`${s.lines.join('\n')}\nfiles: ${out}`);
+    if (r.status !== 0) {
+      console.error(`the rental tool ended with ${r.status ?? r.signal}: read its last lines, a machine may still run and cost money`);
+      return s.code || COULD_NOT_RUN;
+    }
     return s.code;
   } catch (e) {
     console.error(`${e instanceof Refused ? 'refused' : 'COULD NOT RUN (this is not a pass)'}: ${e instanceof Error ? e.message : String(e)}`);

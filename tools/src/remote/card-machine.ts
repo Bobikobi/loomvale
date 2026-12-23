@@ -19,6 +19,10 @@ export interface CardStep {
   /** pnpm's words; `{out}` is the job's result folder, `{dist:<sha>}` the painted build of a commit */
   args: string[];
   minutes: number;
+  /** codes the tool leaves with when it reached no verdict: read as no answer */
+  blank?: number[];
+  /** codes that inform and do not fail the job */
+  told?: number[];
 }
 
 export interface CardJob {
@@ -89,7 +93,7 @@ export async function runPlan(
 ): Promise<void> {
   const left = () => (deadline - Date.now()) / 1000;
 
-  const step = async (name: string, bin: string, args: string[], cwd: string, logDir: string, minutes: number): Promise<StepResult> => {
+  const step = async (name: string, bin: string, args: string[], cwd: string, logDir: string, minutes: number, codes: Pick<CardStep, 'blank' | 'told'> = {}): Promise<StepResult> => {
     const command = `${bin} ${args.join(' ')}`;
     if (left() < LEAST_SECONDS) return notRun(name, command, 'no time left on the machine');
     const t0 = Date.now();
@@ -97,6 +101,8 @@ export async function runPlan(
     const r = await run(bin, args, cwd, join(logDir, `${name}.log`), Math.min(minutes, left() / 60));
     const out: StepResult = { name, command, exit: r.exit, seconds: Math.round((Date.now() - t0) / 1000) };
     if (r.exit === null) out.why = r.why ?? 'stopped';
+    else if (codes.blank?.includes(r.exit)) Object.assign(out, { exit: null, why: `exit ${r.exit}: the tool gave no verdict` });
+    else if (codes.told?.includes(r.exit)) Object.assign(out, { exit: 0, why: `exit ${r.exit}, for information` });
     console.log(`${name}: ${out.exit === null ? out.why : `exit ${out.exit}`} in ${out.seconds} s`);
     return out;
   };
@@ -114,6 +120,8 @@ export async function runPlan(
       console.log(`the build of ${short(sha)} holds no painted pictures: it would show the pixel ground`);
       r.exit = 1;
     }
+    // the machine's own trouble says nothing about the branch
+    if (r.exit !== 0 && r.exit !== null && (name === 'checkout' || name === 'install')) Object.assign(r, { exit: null, why: `${name} failed on the machine (exit ${r.exit})` });
     done.push({ ...r, name: `${name}-${short(sha)}` });
   };
   const write = (job: CardJob, steps: StepResult[], painted: number | undefined): void => {
@@ -149,11 +157,14 @@ export async function runPlan(
   const runJob = async (job: CardJob): Promise<void> => {
     const out = join(dirs.out, job.dir);
     const painted = built.has(job.sha) ? held(job.sha) : undefined;
-    const steps: StepResult[] = job.needs.flatMap((sha) => built.get(sha) ?? []);
+    const steps: StepResult[] = job.needs.flatMap((sha) =>
+      // a reference that does not build leaves the comparison without an answer, and the job's own commit unjudged
+      (built.get(sha) ?? []).map((s) => (sha === job.sha || s.exit === 0 || s.exit === null ? s : { ...s, exit: null, why: `the build beside it failed (exit ${s.exit})` })),
+    );
     if (steps.some((s) => s.exit !== 0)) return write(job, steps, painted);
     for (const [i, s] of job.steps.entries()) {
       write(job, [...steps, ...pending(job, i)], painted);
-      steps.push(await step(s.name, 'pnpm', fill(s.args, dirs.work, out), checkout(dirs.work, job.sha), out, s.minutes));
+      steps.push(await step(s.name, 'pnpm', fill(s.args, dirs.work, out), checkout(dirs.work, job.sha), out, s.minutes, s));
     }
     write(job, steps, painted);
   };

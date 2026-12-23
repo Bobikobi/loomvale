@@ -1,3 +1,4 @@
+import { spawnSync } from 'node:child_process';
 import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -46,6 +47,11 @@ describe('the words of a card job', () => {
 });
 
 describe('the command line of a run', () => {
+  it('starts through cli.ts and answers 90 without a rental tool', () => {
+    const r = spawnSync('node_modules/.bin/tsx', ['tools/src/remote/cli.ts', 'card', 'counters', '--cap', '0.05'], { cwd: join(import.meta.dirname, '../..'), encoding: 'utf8', env: { ...process.env, LOOMVALE_CARD_TOOL: '' } });
+    expect(r.stderr).toContain('LOOMVALE_CARD_TOOL');
+    expect(r.status).toBe(COULD_NOT_RUN);
+  });
   it('needs the most it may cost', () => {
     expect(() => parseCard(['counters'])).toThrow(/--cap/);
     expect(parseCard(['counters', '--cap', '0.05'])).toMatchObject({ cap: 0.05, minutes: 35, width: 1, dry: false });
@@ -145,6 +151,26 @@ describe('the machine', () => {
     });
     expect(seen).not.toContain('counter:gate');
     expect(summary(p, [result(p, 0)])).toMatchObject({ code: 2 });
+  });
+  it.each([['checkout', 'worktree'], ['install', 'install']])('reads a failed %s as no answer, not as a red branch', async (_, word) => {
+    const p = plan([place(['counters'])]);
+    await go(p, async (_bin, args) => ({ exit: args[0] === word ? 128 : 0 }));
+    expect(summary(p, [result(p, 0)]).code).toBe(COULD_NOT_RUN);
+  });
+  it('reads a reference that does not build as no answer', async () => {
+    const p = plan([place(['pixels'], { beside: B })]);
+    await go(p, async (_, args, cwd) => ({ exit: args[0] === 'bundle' && cwd === checkout(join(dir, 'work'), B) ? 2 : 0 }));
+    expect(summary(p, [result(p, 0)]).code).toBe(COULD_NOT_RUN);
+  });
+  it('reads a tool without a verdict as no answer, and counts the reference without judging it', async () => {
+    const p = plan([place(['counters', '--beside', 'develop'], { beside: B })]);
+    const gate = (own: number, other: number): Run => async (_, args) => ({ exit: args[0] !== 'counter:gate' ? 0 : args[2]!.includes(A.slice(0, 12)) ? own : other });
+    await go(p, gate(3, 0));
+    expect(summary(p, [result(p, 0)]).code).toBe(COULD_NOT_RUN);
+    await go(p, gate(0, 1));
+    expect(summary(p, [result(p, 0)]).code).toBe(0);
+    await go(p, gate(1, 0));
+    expect(summary(p, [result(p, 0)]).code).toBe(1);
   });
   it('reads a build without painted pictures as red', async () => {
     const p = plan([place(['counters'])]);
