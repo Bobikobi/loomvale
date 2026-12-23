@@ -11,6 +11,7 @@
  * `hold=fullwalls` draws a streamed land's walls and their shade a whole unit at a time again, as before wall-rects.ts, for a measure of both in one build.
  * `hold=wholelights` makes and draws the night's light pictures over the whole view again, with light in them or not (light-box.ts), for a measure.
  * `hold=nomist` takes the valley's mist off and puts the lit fog back (mist-form.ts), for a measure of both in one build.
+ * `hold=fullmist` works the mist's noise out at every screen pixel again, as before its kept fields (mist-form.ts MIST_FIELD), for a measure of both in one build.
  * `hold=fullnoise` works the lit fog's noise out over the whole view again, as before fog-skip.ts, for a measure of both in one build.
  * `hold=noground`, `nowalls`, `noframe`, `nopoolpasses` and `nohourshade` take one layer that covers the view away, for a measure (hold-levers.ts says what each removes).
  * `hold=nooffviewcull` gives the main camera the full display list, for a measure of the painted pieces' render walk.

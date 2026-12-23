@@ -74,8 +74,8 @@ describe('the valley\'s mist (public #1307)', () => {
     expect(MIST_CLEAR).toBeCloseTo(2.1, 6);
   });
 
-  it('reads the noise nine times and the heights once, and none of the lit fog\'s textures', () => {
-    const src = mistShader(DEFAULT_WIND, 256);
+  it('without its kept fields, reads the noise nine times and the heights once, and none of the lit fog\'s textures', () => {
+    const src = mistShader(DEFAULT_WIND, 256, false);
     expect(src.match(/= noiseN\(/g)).toHaveLength(9);
     expect(src.match(/texture2D\(/g)).toHaveLength(2);
     for (const gone of ['uMask', 'uWall', 'uPlate']) expect(src).not.toContain(gone);

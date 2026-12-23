@@ -1,14 +1,16 @@
 import * as Phaser from 'phaser';
 import { paintedFogDepth } from './light';
-import { MIST, mistShader } from './mist-form';
+import { MIST, fieldKept, mistShader } from './mist-form';
 import { PLANTS, type StandingPiece, TALL, TILE, groundLines } from './mist-heights';
 import { type AlphaCut, HeightMap, type MapAsk, type MapMade, type PictureAsk, type PictureRead, type UnitRead, alphaCut } from './mist-map';
+import { MistField } from './painted-mist-field';
 import { bandRenderer, type BandStorage } from './tex-bands';
 import { DEFAULT_WIND } from './wind';
 
 /**
  * The valley's mist on the painted land (public #1307): its one quad over the whole land, its noise tile and the map of how high the trees stand. The look is mist-form.ts's, the heights are
- * mist-heights.ts's. What it costs (docs/team/PERFORMANCE.md): the GPU draws one quad in the lit fog's place with ten reads a pixel where that one had up to fifteen; the CPU works on change only,
+ * mist-heights.ts's. What it costs (docs/team/PERFORMANCE.md): the GPU works its noise out at a quarter of the screen's side in one small pass (painted-mist-field.ts) and draws one quad in the lit
+ * fog's place with two reads a pixel, five over a tree, where that one had up to fifteen; the CPU works on change only,
  * when a unit streams in or a tree is felled or grown: a worker makes the tiles of heights (mist-worker.ts, mist-map.ts) and a frame lays those that are back, inside the land's budget (painted.ts
  * budgeted); in a frame where nothing changed it sets the program's uniforms.
  */
@@ -110,18 +112,25 @@ export class PaintedMist {
     }
     this.layHeights();
     const { land } = this;
+    // the three mists' fields, kept small; none under `hold=fullmist`, where the quad works them out itself
+    const field = fieldKept(land.hold) ? new MistField(this.world, [x, y], art, NOISE_KEY, texels, () => land.time(), () => !!this.quad?.visible, (key) => this.quad?.setTextures([key, HIGH_KEY])) : undefined;
     this.quad = this.world.add.shader(
       {
-        name: 'painted-mist',
-        fragmentSource: mistShader(DEFAULT_WIND, texels),
+        name: field ? 'painted-mist' : 'painted-mist-full',
+        fragmentSource: mistShader(DEFAULT_WIND, texels, !!field),
         setupUniforms: (set: (name: string, value: unknown) => void) => {
           const [wx, wy] = land.walker();
-          set('uNoise', 0);
+          if (field) {
+            set('uField', 0);
+            set('uBox', field.box);
+          } else {
+            set('uNoise', 0);
+            set('uTime', land.time());
+          }
           set('uHigh', 1);
           set('uSize', [land.width, land.height]);
           set('uUnit', [0, 0, 1, 1]);
           set('uWalker', [wx, land.height - wy]);
-          set('uTime', land.time());
           set('uShow', land.hold.has('fogmap') ? 1 : 0);
           set('uRise', this.risen());
           set('uLight', this.tones.light);
@@ -132,6 +141,7 @@ export class PaintedMist {
       y,
       land.width / art,
       land.height / art,
+      // the fields' target takes the noise's place before the mist's first frame
       [NOISE_KEY, HIGH_KEY],
     ) as Phaser.GameObjects.Shader;
     this.quad.setOrigin(0).setDepth(paintedFogDepth()).setBlendMode(Phaser.BlendModes.NORMAL);
