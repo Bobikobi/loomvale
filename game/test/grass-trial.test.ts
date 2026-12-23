@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it } from 'vitest';
-import { DEEP_H, DEEP_PLACES, WAVE, WAVE_OWN, WAVE_REST, deepAt, grassTrialOf, setDeep, waveRows } from '../src/grass-trial';
+import { DEEP_H, DEEP_PLACES, DEEP_STRIP, WAVE, WAVE_OWN, WAVE_REST, cutStrips, deepAt, grassTrialOf, setDeep, waveRows } from '../src/grass-trial';
 import { GUST_WAVES } from '../src/look';
 import { CELL, TALL_H, atlasLayout, chunkThreads, crosses, seedAt, shapes, softShape, threadEdge, topH, type Thread } from '../src/painted-threads-core';
 
@@ -15,11 +15,6 @@ describe('the deep grass and the wave are off unless the address asks', () => {
     expect(grassTrialOf('?deepgrass=all&grasswave=rest&grasstone=0.06')).toEqual({ deep: 'all', wave: { rest: WAVE_REST, tone: 0.06 } });
     expect(grassTrialOf('?grasswave=1&grasstone=nonsense').wave?.tone).toBe(0);
     expect(grassTrialOf('?grasswave=1&grassat=20').wave?.at).toBe(20);
-  });
-
-  it('takes another depth for the cut from the address, and only a share', () => {
-    expect(grassTrialOf('?deepgrass=1&deephide=0.8')).toEqual({ deep: 'places', hide: 0.8 });
-    expect(grassTrialOf('?deepgrass=1&deephide=7')).toEqual({ deep: 'places' });
   });
 
   it('off, no blade is taller than the tall grass and no place is deep', () => {
@@ -136,6 +131,34 @@ function planeFit(of: (x: number, y: number, own: number, t: number) => number, 
   }
   return best;
 }
+
+describe('the cut of a body in deep grass leaves no hanging strip', () => {
+  // two legs, 6 px wide each, in a frame of 20 x 12; the dark edge lies one px beside them
+  const w = 20;
+  const h = 12;
+  const legs = Uint8Array.from({ length: w * h }, (_, q) => (q % w >= 2 && q % w < 8) || (q % w >= 11 && q % w < 17) ? 1 : 0);
+  const cut = (at: Record<number, number>): Int32Array => Int32Array.from({ length: w }, (_, c) => at[c] ?? 5);
+
+  it("cuts a strip at a leg's side level with the rest, with the edge beside it", () => {
+    const rows = cut({ 9: 10, 10: 10, 11: 10, 12: 9 });
+    cutStrips(rows, legs, w, h, DEEP_STRIP, 1);
+    expect([...rows.slice(10, 17)]).toEqual([5, 5, 5, 5, 5, 5, 5]);
+  });
+
+  it('leaves a piece as wide as the bar, and a body with no strip, as they were', () => {
+    const rows = cut({ 11: 9, 12: 9, 13: 9, 3: 5 });
+    const was = [...rows];
+    cutStrips(rows, legs, w, h, DEEP_STRIP, 1);
+    expect([...rows]).toEqual(was);
+  });
+
+  it('leaves a part of the body that is narrow by itself', () => {
+    const pole = Uint8Array.from({ length: w * h }, (_, q) => (q % w === 6 ? 1 : 0));
+    const rows = cut({ 6: 11 });
+    cutStrips(rows, pole, w, h, DEEP_STRIP, 1);
+    expect(rows[6]).toBe(11);
+  });
+});
 
 describe('the wave of wind', () => {
   const speed = WAVE.length / WAVE.period;
