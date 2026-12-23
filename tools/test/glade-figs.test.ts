@@ -59,7 +59,7 @@ describe('the fig trees of the west glade', () => {
       there.player.at = [...at];
       there.player.bag = {};
       delete there.player.layout;
-      return step(b, there, { t: 'lift', kind: 'core/stone' }, 0);
+      return step(b, there, { t: 'lift', kind: 'core/stone', at }, 0);
     };
     // untouched: it lies at its new place, and only there
     const whole = adaptState(b, started.state)!;

@@ -56,7 +56,7 @@ describe('the kit piece in the painting\'s colours', () => {
     expect(barkNameOf('core/base-kit:props/dead_tree')).toBe('dead_tree');
     expect(barkNameOf('core/base-kit:props/standing_stone')).toBe('standing_stone');
     expect(barkNameOf('core/base-kit:props/broken_statue')).toBeUndefined();
-    expect(Object.keys(BARK_PLANS).sort()).toEqual(['bush_berry', 'dead_tree', 'log_fallen', 'sapling', 'standing_stone', 'stump', 'tree_oak', 'young_tree']);
+    expect(Object.keys(BARK_PLANS).sort()).toEqual(['bush_berry', 'dead_tree', 'fig_tree', 'fig_tree_empty', 'log_fallen', 'sapling', 'standing_stone', 'stump', 'tree_oak', 'young_tree']);
   });
 
   it('keeps every alpha and the clear pixels, and draws the crown from the leaf ramp and the trunk from the wood ramp', () => {
@@ -191,6 +191,21 @@ describe('tree kinds: one signature each, apart from one another and inside the 
     expect(Object.keys(plate).sort()).toEqual(['oak', 'pine', 'snag']);
     const names = Object.keys(plate);
     for (let i = 0; i < names.length; i++) for (let j = i + 1; j < names.length; j++) expect(kindGap(plate[names[i]!]!, plate[names[j]!]!)).toBeGreaterThanOrEqual(KIND_GAP_MIN);
+  });
+
+  it('the fig\'s broad leaves come out even: two pixels of near lightness are near in colour, where the bare ramp jumps', () => {
+    const w = 40;
+    const h = 40;
+    const data = new Uint8ClampedArray(w * h * 4);
+    for (let i = 0; i < w * h; i++) data.set([40 + ((i * 7) % 50), 90 + ((i * 7) % 90), 40, 255], i * 4);
+    const jumps = (piece: string): number => {
+      const r = recolour(data, w, h, piece, set).data;
+      const lab = (i: number) => labOf(r[i * 4]!, r[i * 4 + 1]!, r[i * 4 + 2]!);
+      const crown = Array.from({ length: w * 20 }, (_, i) => lab(i)).sort((p, q) => p[0] - q[0]);
+      return crown.slice(1).reduce((n, c, i) => n + Math.hypot(c[1] - crown[i]![1], c[2] - crown[i]![2]), 0) / crown.length;
+    };
+    expect(set.pieces.fig_tree).toBe('fig');
+    expect(jumps('fig_tree')).toBeLessThan(jumps('tree_oak') / 3);
   });
 
   it('trunkMean reads a mean colour, and kindGap is 0 for the same', () => {
