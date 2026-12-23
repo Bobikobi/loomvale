@@ -3170,8 +3170,8 @@ export class PaintedMount {
     for (const l of this.lowList) {
       const { x0, y0, w, h } = l.o;
       const beside = !l.line && p.visible && Y >= y0 && Y < y0 + h && ((X < x0 && X >= x0 - LOW_REACH) || (X >= x0 + w && X < x0 + w + LOW_REACH));
-      const past = !!l.line && inFrontOfLine(l.line, Math.max(0, Math.floor(X - x0) - LOW_REACH), Math.min(w, Math.floor(X - x0) + LOW_REACH), Math.floor(Y - y0));
-      const front = p.visible && (past || p.depth > l.depth) && l.depth > stack;
+      // the line is read only for a piece that would cover her, over the columns she reaches: none, for one far to a side
+      const front = p.visible && l.depth > stack && (p.depth > l.depth || (!!l.line && inFrontOfLine(l.line, Math.max(0, Math.floor(X - x0) - LOW_REACH), Math.min(w, Math.floor(X - x0) + LOW_REACH), Math.floor(Y - y0))));
       const sunk = beside || front;
       if (!sunk && !l.under) continue;
       l.under = sunk;
