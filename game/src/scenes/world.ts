@@ -148,6 +148,7 @@ import { BIRDS, CUE_LOOK, cueGain } from '../cues';
 import { nodeLook } from '../growth';
 import { drawingAt, familyOf } from '../nodedrawing';
 import { nearBy } from '../cover-near';
+import { OPEN_MOST, OpenCovers } from '../cover-open';
 import { peekOnStep, type Tile } from '../peek';
 import { MazePeek } from './peek';
 import { GradePass, installGrade } from '../painted-grade';
@@ -5947,7 +5948,8 @@ export class WorldScene extends Phaser.Scene {
       // a fire's ring lies round its flame, a bridge's deck lies over the water (LYING_PIECES)
       const lying = LYING_PIECES.test(p.texture.key);
       const ground = this.wild?.flightGround(p);
-      return { key: `${p.texture.key}#${fr.name}#${p.flipX ? 1 : 0}`, her: p === this.player, at: p === this.player ? ([p.x, p.y] as const) : undefined, post: lampsOf(sheetKeyOf(p.texture.key)).length > 0, ...(trees.has(p) ? { steady: true } : {}), drawn: selfLit(sheetKeyOf(p.texture.key)) && !p.lighting, ...((this.twinLifts?.get(p) ?? 1) > 1 ? { lift: Math.max(1, Math.round(this.twinLifts!.get(p)! * 20) / 20) } : {}), by: p, view: { bx: b.x, by: b.y, bw: b.width, bh: b.height, cutX: fr.cutX, cutY: fr.cutY, cutW: fr.cutWidth, cutH: fr.cutHeight, flipX: p.flipX, footY: ground?.[1] ?? p.y, groundX: ground?.[0], lying }, maps, covers: trees.has(p) ? this.steadyCovers(this.coversOf(p, b)) : this.coversOf(p, b), depth: p.depth };
+      const covers = trees.has(p) ? this.steadyCovers(this.coversOf(p, b)) : this.coversOf(p, b);
+      return { key: `${p.texture.key}#${fr.name}#${p.flipX ? 1 : 0}`, her: p === this.player, ...(p === this.player && covers.some((c) => c.open) ? { over: true } : {}), at: p === this.player ? ([p.x, p.y] as const) : undefined, post: lampsOf(sheetKeyOf(p.texture.key)).length > 0, ...(trees.has(p) ? { steady: true } : {}), drawn: selfLit(sheetKeyOf(p.texture.key)) && !p.lighting, ...((this.twinLifts?.get(p) ?? 1) > 1 ? { lift: Math.max(1, Math.round(this.twinLifts!.get(p)! * 20) / 20) } : {}), by: p, view: { bx: b.x, by: b.y, bw: b.width, bh: b.height, cutX: fr.cutX, cutY: fr.cutY, cutW: fr.cutWidth, cutH: fr.cutHeight, flipX: p.flipX, footY: ground?.[1] ?? p.y, groundX: ground?.[0], lying }, maps, covers, depth: p.depth };
     });
     // each with its rest as the cast layer knows it: the pool casts a standing piece's shadow by its height; a lying log or a stone set in the ground keeps the layer's (#1322, the manager's bar 7)
     const all = [...kit, ...this.plateCasters(lights)];
@@ -6135,7 +6137,35 @@ export class WorldScene extends Phaser.Scene {
       const bx = o.x - o.originX * bw;
       const by = o.y - o.originY * bh;
       if (bx + bw <= pb.x || bx >= pb.right || by + bh <= pb.y || by >= pb.bottom) continue;
+      const had = out.length;
       this.coverFor(o, bx, by, bw, bh, alphas, out, pure);
+      if (!pure && p === this.player && out.length > had) this.opened.push(o);
+    }
+  }
+
+  /** the things of the player's last list of covers, in its order (coversOf), and the ones the see-through has opened read with their opening (cover-open.ts) */
+  private readonly opened: (Phaser.GameObjects.Image | Phaser.GameObjects.Sprite)[] = [];
+  readonly openRecs = new OpenCovers<Phaser.GameObjects.Image | Phaser.GameObjects.Sprite, CasterCover & { key: string }>();
+
+  /** the opened pieces of one pass of openCovers, kept to be used again */
+  private readonly openPieces: object[] = [];
+
+  /** Where the see-through shows the player through a thing before them, that thing is no cover of their light. A piece drawn in rectangles counts as one of the OPEN_MOST. */
+  private openCovers(out: (CasterCover & { key: string })[], pb: Phaser.Geom.Rectangle): void {
+    const painted = app.painted;
+    if (!painted) return;
+    const pieces = this.openPieces;
+    pieces.length = 0;
+    for (let i = 0; i < this.opened.length; i++) {
+      const o = this.opened[i]!;
+      const opening = painted.openingIn(o, pb.x, pb.y);
+      if (!opening) continue;
+      const piece = painted.stand?.spriteOf(o) ?? o;
+      if (!pieces.includes(piece)) {
+        if (pieces.length >= OPEN_MOST) continue;
+        pieces.push(piece);
+      }
+      out[i] = this.openRecs.of(o, out[i]!, opening);
     }
   }
 
@@ -6149,6 +6179,7 @@ export class WorldScene extends Phaser.Scene {
     const solo = !this.inGather;
     if (solo) this.beginCovers();
     const out: (CasterCover & { key: string })[] = [];
+    if (p === this.player) this.opened.length = 0;
     const alphas = (this.frameAlpha ??= new FrameAlpha((k) => this.normals?.alphaOf(k)));
     // `from`: a painted piece drawn row by row stands low by its sprite and counts as its foot's depth; its own rectangles are its body, not a cover
     const lo = from;
@@ -6174,7 +6205,9 @@ export class WorldScene extends Phaser.Scene {
         const d = r.d;
         if ((d <= lo && r.laidOn !== p) || d >= hi || r.spr === p) continue;
         if (r.bx + r.bw <= pb.x || r.bx >= pb.right || r.by + r.bh <= pb.y || r.by >= pb.bottom) continue;
+        const had = out.length;
         this.coverFor(r.o, r.bx, r.by, r.bw, r.bh, alphas, out, false);
+        if (p === this.player && out.length > had) this.opened.push(r.o);
       }
       // the proof: the same list the long way, compared by the covers' keys, in order
       if (this.verifyCovers) {
@@ -6184,7 +6217,8 @@ export class WorldScene extends Phaser.Scene {
         if (long.length !== out.length || long.some((x, i) => x.key !== out[i]!.key)) this.coverCounts.wrong++;
       }
     }
-    // the painted walls before this body, each by its own rectangle; the painting's own pieces and trees get none
+    if (p === this.player) this.openCovers(out, pb);
+    // the painted walls before this body, each by its own rectangle; the painting's own pieces and trees get none, and no wall opens: it stays a whole cover
     app.painted?.stripCovers(p, out);
     // the thread grass is drawn by layers, not sprites: what it hides of this body, or stands of it in front of this piece, keeps the ground's light too
     const grass = app.painted?.grassCover(p, pb, from);
