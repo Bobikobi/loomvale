@@ -94,7 +94,9 @@ export class WsTransport implements Transport {
       connection?.closed();
     };
     this.alive.add(ws);
-    ws.on('pong', () => this.alive.add(ws));
+    ws.on('pong', () => {
+      if (!done) this.alive.add(ws);
+    });
     ws.on('close', end);
     // `ws` closes the socket itself after an error
     ws.on('error', () => {});

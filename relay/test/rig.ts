@@ -80,7 +80,7 @@ export function rig(limits: Partial<Limits> = {}, api?: Api) {
   const transport = new MemoryTransport();
   void transport.listen((socket) => relay.accept(socket));
 
-  const claims = (acc: string, over: Partial<TokenClaims> = {}): TokenClaims => ({ v: 1, acc, wld: WORLD, exp: clock.ms + 60_000, at: [10, 10], name: acc, spr: 3, look: 1, worn: [7], fire: false, blk: [], ...over });
+  const claims = (acc: string, over: Partial<TokenClaims> = {}): TokenClaims => ({ v: 1, acc, wld: WORLD, iat: clock.ms, exp: clock.ms + 60_000, at: [10, 10], name: acc, spr: 3, look: 1, worn: [7], fire: false, blk: [], ...over });
   const open = (token: string): Phone => {
     const phone = new Phone(transport.connect());
     phone.socket.say(encodeHello(token));

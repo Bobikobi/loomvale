@@ -47,7 +47,7 @@ Why a relay and not the server's own socket: the server's work is per action and
 
 ### 3.1 The connection
 - One socket per account, to `/live` (a WebSocket upgrade route in the same nginx site as the API). A second socket for the same account closes the first: one person, one place in the world.
-- The client opens it with a relay token from `POST /session/live` on the API: short-lived (`presence.token_s`), signed by the API with a secret the relay shares, carrying the account, the world and a presence id for this session. The relay checks the signature and needs no database. A token opens one socket: the client asks for a new one at every connect.
+- The client opens it with a relay token from `POST /session/live` on the API: short-lived (`presence.token_s`), signed by the API with a secret the relay shares, carrying the account, the world, a presence id for this session and the time it was signed. The relay checks the signature and needs no database. A token opens one socket: the client asks for a new one at every connect.
 - The relay tells the API when an account connects and disconnects (the internal channel, 3.4); the API runs the countdown of section 0 from the disconnect.
 - A lost socket reconnects with backoff; while it is down the client shows the others as gone and keeps playing through the API. Presence may fail; play never waits on it. Actions keep waiting for the API's reply, as NEXT 18 a decided; that pause is the server's, not the relay's.
 
@@ -99,13 +99,13 @@ HTTP routes on the box's private network, on a listener of their own, under a sh
 | Another site's page opening the socket from a visitor's browser | the upgrade is refused for an `Origin` outside `RELAY_ORIGINS`; a caller that sends none is no browser, and its door is the token | relay |
 | Words through the name | the filter reads the name at sign-up (10.10); the relay sends the name the API put in the token, never a string from the client | API |
 
-Accepted while nothing is taken from a player: a client that keeps the relay away from itself and reports through the public path shows a wrong figure on others' screens and nothing more; so does a client that opens with an older, unused token that is still alive, which holds an older tile. What the relay remembers of used tokens, block lists and revocations is in memory: after a restart a used token that is still alive opens once more. When fights between players come (W8's marked zone), an action inside the zone is refused unless the player's moves came through the relay; the zone's frame says so.
+Accepted while nothing is taken from a player: a client that keeps the relay away from itself and reports through the public path shows a wrong figure on others' screens and nothing more; so does a client that opens with an older, unused token that is still alive, which holds an older tile. What the relay remembers of used tokens, block lists and revocations is in memory, so after a restart it takes no token signed before it started. When fights between players come (W8's marked zone), an action inside the zone is refused unless the player's moves came through the relay; the zone's frame says so.
 
 ## 6. Room for combat and chat
 
-- The batch of NEXT 18 a already carries a `kind` per entry, `move` the only kind at that stage. Presence adds no kind. Reserved: `encounter` (a client-played fight at a fixed kernel tick, sent as one batch, the proposal of NEXT 18 a that the owner has not yet seen; against the world's creatures only) and `say` (a line of chat: the API reads it through the filter and the ladder, the relay fans it out to the interest area as a bubble for a few seconds and keeps nothing beyond the report window).
+- The batch of NEXT 18 a already carries a `kind` per entry, `move` the only kind at that stage. Presence adds no kind. Reserved: `say` (a line of chat: the API reads it through the filter and the ladder, the relay fans it out to the interest area as a bubble for a few seconds and keeps nothing beyond the report window).
 - The socket's frame kinds reserved: `bubble` (chat), `signal` (a group's closed set: here, come, wait, help, found it, done; CR-74) and `fx` (a swing, a fall, a fire lit; the pose carries the first two already).
-- A fight between players (W8's zone) cannot be judged by a relay that holds no state, nor by a batch replayed after the fact: it needs a server-side encounter run at a tick. That is the combat frame's to design (F17, Q10), not this page's; the only promise here is that the wire's shape (one socket, rooms per chunk, a kind per batch entry and per frame) does not stand in its way.
+- Fights are not sent as a batch from the client. The server runs every fight, against a creature and between players alike, on a tick of its own (`DECISIONS.md` 2026-10-23, combat round 1), and combat comes after the presence relay. The relay holds no game state and judges no fight; where that tick runs is the combat frame's to design (F17, Q10), and the wire's shape (one socket, rooms per chunk, a kind per frame) does not stand in its way.
 
 ## 7. The builds, each one pull request
 

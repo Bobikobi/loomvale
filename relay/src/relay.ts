@@ -118,12 +118,15 @@ export class Relay {
   /** readers found too far behind inside a tick: closed after it, so their leaving reaches the next frame */
   private slow: Socket[] = [];
   private joins: Bucket;
+  /** a token sealed before this moment opens nothing: what was held against it went with the old process */
+  private startedAt: number;
   private random: (max: number) => number;
 
   constructor(private options: RelayOptions) {
     this.limits = { ...DEFAULT_LIMITS, ...options.limits };
     this.joins = new Bucket(this.limits.joinsPerSecond, this.limits.joinBurst, options.now());
     this.random = options.random ?? ((max) => randomInt(max));
+    this.startedAt = options.now();
   }
 
   accept(socket: Socket): Connection {
@@ -165,7 +168,7 @@ export class Relay {
     // a token signed before a revocation expires before the mark does: a later one is the API letting the account back
     const id = tokenId(message.token);
     // one token, one socket: a copy of it opens nothing
-    if (!claims || claims.exp <= (this.revoked.get(claims.acc) ?? 0) || this.used.has(id)) {
+    if (!claims || claims.iat < this.startedAt || claims.exp <= (this.revoked.get(claims.acc) ?? 0) || this.used.has(id)) {
       socket.close(CLOSE.refused, 'token refused');
       return undefined;
     }
@@ -187,8 +190,10 @@ export class Relay {
     }
     let pid = 0;
     while (pid === 0 || this.pids.has(pid)) pid = this.random(2 ** 32);
-    const [x, y] = claims.at;
     const tile = this.options.stepMs;
+    // a player still here has walked past the tile the token was sealed with, and a new socket refills no budget
+    const [x, y] = old ? [old.x, old.y] : claims.at;
+    const reach = old ?? { movedAt: now, creditX: 2 * tile, creditY: 2 * tile, creditAt: now };
     const player: Player = {
       socket, account: claims.acc, pid,
       card: { name: claims.name, spr: claims.spr, look: claims.look, worn: claims.worn },
@@ -196,7 +201,7 @@ export class Relay {
       blocked: new Set(blocked),
       inbound: new Bucket(this.limits.inboundPerSecond, this.limits.inboundBurst, now),
       x, y, face: 4, pose: IDLE, gait: 0,
-      movedAt: now, reportedAt: now, creditX: 2 * tile, creditY: 2 * tile, creditAt: now, changedAt: now,
+      movedAt: reach.movedAt, reportedAt: now, creditX: reach.creditX, creditY: reach.creditY, creditAt: reach.creditAt, changedAt: now,
       dirty: false, snap: false, sent: undefined, view: undefined, staleSince: now,
       moves: [], movesSince: now,
     };
@@ -269,17 +274,24 @@ export class Relay {
     this.outbox.push(account, () => this.options.api.moves(account, moves), true);
   }
 
-  /** The API says where the kernel has the player: after an action, or with `snap` after it refused their walk. */
-  placed(account: string, at: [number, number], options: { fire?: boolean; snap?: boolean } = {}): void {
+  /**
+   * The API's word on a player: the tile the kernel has them on after an action, their fire, or with `snap` that it
+   * refused their walk, and then the steps not yet sent start from a tile it does not have.
+   */
+  placed(account: string, at: [number, number] | undefined, options: { fire?: boolean; snap?: boolean } = {}): void {
     const p = this.players.get(account);
     if (!p) return;
     const now = this.options.now();
-    [p.x, p.y] = at;
-    p.movedAt = now;
-    p.changedAt = now;
-    p.moves = [];
+    if (at) {
+      [p.x, p.y] = at;
+      p.movedAt = now;
+    }
     if (options.fire !== undefined) p.fire = options.fire;
-    if (options.snap) p.snap = true;
+    if (options.snap) {
+      p.moves = [];
+      p.snap = true;
+    }
+    p.changedAt = now;
     p.dirty = true;
   }
 

@@ -39,7 +39,9 @@ export function handleInternal(relay: Relay, secret: string, method: string, pat
     if (!isAccounts(data.blocked)) return 400;
     relay.blocks(account, data.blocked);
   } else {
-    if (!isTile(data.at) || (data.fire !== undefined && typeof data.fire !== 'boolean') || (data.snap !== undefined && typeof data.snap !== 'boolean')) return 400;
+    if ((data.at !== undefined && !isTile(data.at)) || (data.fire !== undefined && typeof data.fire !== 'boolean') || (data.snap !== undefined && typeof data.snap !== 'boolean')) return 400;
+    // a snap goes to a tile, and a call with neither a tile nor a fire says nothing
+    if (data.at === undefined && (data.snap === true || data.fire === undefined)) return 400;
     relay.placed(account, data.at, { fire: data.fire, snap: data.snap });
   }
   return 204;

@@ -12,7 +12,8 @@ export interface TokenClaims {
   /** the account: never sent to another player */
   acc: string;
   wld: string;
-  /** milliseconds since 1970 */
+  /** milliseconds since 1970: when it was sealed, and when it dies */
+  iat: number;
   exp: number;
   /** the tile the kernel has the player on */
   at: [number, number];
@@ -68,7 +69,7 @@ function isClaims(c: unknown): c is TokenClaims {
   if (typeof c !== 'object' || c === null) return false;
   const t = c as Record<string, unknown>;
   return (
-    t.v === 1 && typeof t.acc === 'string' && t.acc !== '' && typeof t.wld === 'string' && Number.isSafeInteger(t.exp) && isTile(t.at) &&
+    t.v === 1 && typeof t.acc === 'string' && t.acc !== '' && typeof t.wld === 'string' && Number.isSafeInteger(t.iat) && Number.isSafeInteger(t.exp) && isTile(t.at) &&
     (t.name === undefined || (typeof t.name === 'string' && Buffer.byteLength(t.name) <= NAME_BYTES)) &&
     uint(t.spr, 0xffff) && uint(t.look, 0xff) && Array.isArray(t.worn) && t.worn.length <= WORN_MAX && t.worn.every((w) => uint(w, 0xffff)) &&
     typeof t.fire === 'boolean' && isAccounts(t.blk)
