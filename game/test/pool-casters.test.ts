@@ -1314,6 +1314,11 @@ describe('a piece whose parts stand on rows of their own is lit from each part\'
     // one that carries the walls on along their row is the walls'
     const wall = lightRows({ base: [[0, 40], [49, 40]], parts: [{ box: [50, 0, 70, 42], ground: 42 }, { box: [50, 60, 70, 90], ground: 90 }] }, H - 1, W, H)!.body;
     expect([wall[20], wall[60], wall[70 * W + 60]]).toEqual([1, 1, 2]);
+    // where no foot line runs beside a part, the walls there stand on the one foot row: a part on that row is the walls', one that stands off it is its own
+    const foot = lightRows({ parts: [{ box: [50, 0, 70, H - 1], ground: H - 2 }, { box: [90, 0, 99, 50], ground: 50 }] }, H - 1, W, H)!.body;
+    expect([foot[20], foot[60], foot[95]]).toEqual([1, 1, 2]);
+    const past = lightRows({ base: [[0, 40], [20, 40]], parts: [{ box: [50, 0, 70, H - 1], ground: H - 2 }] }, H - 1, W, H)!.body;
+    expect([past[30], past[60]]).toEqual([1, 1]);
   });
   test('a raster used again for a body without rows reads its one foot', () => {
     const r = rasterCaster(at, maps(), 4, 0, 0);
