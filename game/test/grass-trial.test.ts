@@ -17,6 +17,11 @@ describe('the deep grass and the wave are off unless the address asks', () => {
     expect(grassTrialOf('?grasswave=1&grassat=20').wave?.at).toBe(20);
   });
 
+  it('takes another depth for the cut from the address, and only a share', () => {
+    expect(grassTrialOf('?deepgrass=1&deephide=0.8')).toEqual({ deep: 'places', hide: 0.8 });
+    expect(grassTrialOf('?deepgrass=1&deephide=7')).toEqual({ deep: 'places' });
+  });
+
   it('off, no blade is taller than the tall grass and no place is deep', () => {
     expect(topH()).toBe(TALL_H[1]);
     expect(DEEP_PLACES.some((p) => deepAt(p.x, p.y))).toBe(false);

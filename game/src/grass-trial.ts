@@ -17,6 +17,7 @@ export type Deep = 'off' | 'places' | 'all';
 
 export interface GrassTrial {
   deep: Deep;
+  hide?: number;
   wave?: { rest: number; tone: number; at?: number };
 }
 
@@ -31,6 +32,13 @@ export const DEEP_PLACES: readonly DeepPlace[] = [
 export const DEEP_H: readonly number[] = [13, 15, 17, 19];
 /** the share of a deep blade's height that hides a body: the feet and no more (the look lead's bar: 6 to 8 of the 50 px, both knees in view); the blades before it stand over the shin */
 export const DEEP_HIDE = 0.45;
+let hide = DEEP_HIDE;
+
+/** The share in use: `&deephide=0.84` hides 12 to 13 px in place of 6 to 8, for the owner to judge the two beside each other. */
+export const deepHide = (): number => hide;
+export function setDeepHide(to = DEEP_HIDE): void {
+  hide = to;
+}
 
 /** the rows of a deep blade, from its foot, that ask for clean ground. A short blade that would cross a pebble or a petal is left out; so tall a blade stands before them, or every daisy opens a hole a foot shows through (20 to 24% of the columns under a figure in two of the patches, 2 to 4% so) */
 export const DEEP_ROOT = 1;
@@ -90,10 +98,12 @@ export function grassTrialOf(search: string): GrassTrial {
   const q = new URLSearchParams(search);
   const d = q.get('deepgrass');
   const w = q.get('grasswave');
+  const share = Number(q.get('deephide') ?? NaN);
   const tone = Number(q.get('grasstone') ?? 0);
   const at = Number(q.get('grassat') ?? NaN);
   return {
     deep: d === '1' ? 'places' : d === 'all' ? 'all' : 'off',
+    ...(share > 0 && share <= 1 ? { hide: share } : {}),
     ...(w === '1' || w === 'rest' ? { wave: { rest: w === 'rest' ? WAVE_REST : 0, tone: Number.isFinite(tone) ? Math.max(0, Math.min(0.3, tone)) : 0, ...(Number.isFinite(at) ? { at } : {}) } } : {}),
   };
 }

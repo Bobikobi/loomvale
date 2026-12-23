@@ -3,7 +3,7 @@
  * blade, wide at the foot and one art px at the tip, 4 to 14 px tall, in the mean colour of the painting's ground under its foot. Every thread is fixed in the world: it is made from its cell alone, so any part of the meadow can be
  * made on its own and always comes out the same. Units are art px from the picture's corner unless a name says world.
  */
-import { DEEP_FULL, DEEP_H, DEEP_HIDE, DEEP_ROOT, deepAt, deepNow } from './grass-trial';
+import { DEEP_FULL, DEEP_H, DEEP_ROOT, deepAt, deepHide, deepNow } from './grass-trial';
 import { NE, ORIGIN, fieldAt, hash, tooth, vnoise } from './painted-blades-core';
 
 /** members to a chunk's slot: more than any chunk of the field grows (the test walks the land) */
@@ -600,7 +600,7 @@ export function threadEdge(
       edgeHid = grown(edgeHid, n * 2);
     }
     edgeAt[n] = at;
-    edgeHid[n++] = t.h * (t.h <= SHORT_H[1] ? EDGE.short : deepAt(t.x, t.y) ? DEEP_HIDE : 1);
+    edgeHid[n++] = t.h * (t.h <= SHORT_H[1] ? EDGE.short : deepAt(t.x, t.y) ? deepHide() : 1);
   }
   if (edgeStart.length < w + 1) edgeStart = new Int32Array(w + 1);
   const start = edgeStart;

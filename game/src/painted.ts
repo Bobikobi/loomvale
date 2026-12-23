@@ -35,7 +35,7 @@ import { FOG_FLAT_LEVER, FootRows, ROWS_LEVER, WATER_STALE_LEVER, flatFog, groun
 import type { CasterCover } from './pool-casters';
 import { dryTiles, openWater } from './painted-wild';
 import { PaintedBlades, readBlades, type BladesLoad } from './painted-blades';
-import { deepAt, deepNow, grassTrialOf, setDeep, type GrassTrial } from './grass-trial';
+import { deepAt, deepNow, grassTrialOf, setDeep, setDeepHide, type GrassTrial } from './grass-trial';
 import { PaintedThreads } from './painted-threads';
 import { ShadeCopies, bladeShade, maskRows } from './painted-blades-core';
 import type { CoverBakeAsk, CoverBaked, CoverMasksAsk, ShadeAsk, ShadeRead } from './shade-worker';
@@ -6815,6 +6815,7 @@ export async function mountPainted(raw: Bundle, search: string): Promise<Painted
   // a blade's height is asked from here on: the trial's patches are set before the first one is made
   const trial = grassTrialOf(search);
   setDeep(trial.deep);
+  setDeepHide(trial.hide);
   mount.grassWave = trial.wave;
   mount.setBlades(await blades);
   mount.setWoods(await woods);
