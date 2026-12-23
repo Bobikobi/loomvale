@@ -424,6 +424,28 @@ describe("a wolf's bite plays the hit clip on the player's body", () => {
     expect(shown()[0]).toBe(idle(base, 'front'));
   });
 
+  test('a new unit of any work waits under it, and a bite at work with no work clip showing outlives the end of the work', () => {
+    const { world, tick, bite, shown, scene, ready } = bitten();
+    const sprites = (world as unknown as { b: Bundle }).b.sprites as Record<string, ClipSprite>;
+    const pick = `${base}_pickup_front`;
+    sprites[pick] = { ...sprites[`${base}_fell_front`]!, clip: { ...sprites[`${base}_fell_front`]!.clip!, verb: 'pickup' } };
+    ready.add(pick);
+    tick(0);
+    scene.auto = { node: 'n', kind: 'pick' };
+    bite();
+    expect(shown()).toEqual([hit('front'), 0, false]);
+    (world as unknown as { playClip(v: ClipVerb, lasts: number): boolean }).playClip('pickup', 1000);
+    expect(shown()[0]).toBe(hit('front'));
+    tick(frameMs * 5);
+    expect(shown()[0]).toBe(pick);
+    world.figure.stop();
+    bite();
+    scene.figure.endWork();
+    scene.auto = null;
+    tick(frameMs * 6);
+    expect(shown()).toEqual([hit('front'), 1, false]);
+  });
+
   test('none under reduced motion', () => {
     const { tick, bite, shown } = bitten();
     RICH.motion = false;

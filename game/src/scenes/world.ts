@@ -3586,7 +3586,7 @@ export class WorldScene extends Phaser.Scene {
     const held = work && found.handTool ? tool : undefined;
     const begun = held === undefined ? this.time.now : s.tick;
     // a unit of work that begins while a bite's clip plays goes on under it
-    if (work && this.figure.covering) this.figure.startBelow(found, begun, lasts, stretch, held);
+    if (this.figure.covering && this.auto && verb === VERB_OF_AUTO[this.auto.kind]) this.figure.startBelow(found, begun, lasts, stretch, held);
     else this.figure.start(found, begun, lasts, stretch, held);
     this.drawClip(this.time.now);
     return true;
@@ -3609,7 +3609,7 @@ export class WorldScene extends Phaser.Scene {
     if (playing && !work && verb !== 'idle') return;
     const found = clipFor(sprites, 'hit', race, s.facing, Math.random());
     if (!found || !this.textures.exists(found.key)) return;
-    if (work) this.figure.cover(found, this.time.now);
+    if (this.auto) this.figure.cover(found, this.time.now);
     else this.figure.start(found, this.time.now);
     this.bitten = { found, facing: s.facing };
     this.drawClip(this.time.now);
