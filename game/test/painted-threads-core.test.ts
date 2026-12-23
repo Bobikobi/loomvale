@@ -274,8 +274,9 @@ describe('a column no thread stands beside', () => {
   });
 
   it('stays bare where grass stands on one side only, as at a path rim', () => {
-    expect(tipsAt([92], 104)).toBe(Infinity);
-    expect(tipsAt([80, 115], 100)).toBe(Infinity);
+    expect(tipsAt([90, 91, 92, 93], 92)).toBeLessThan(200);
+    expect(tipsAt([90, 91, 92, 93], 104)).toBe(Infinity);
+    expect(tipsAt([87, 88, 89, 90, 91, 109, 110, 111, 112, 113], 100)).toBe(Infinity);
   });
 });
 

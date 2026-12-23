@@ -99,7 +99,7 @@ describe('the grass that cuts a body at its feet', () => {
   });
 
   it('holds the cut in the bridged hole between two threads before a wall too', () => {
-    const m = meadow([1246, 1258].map((x) => thread(x, 527, 13)));
+    const m = meadow([1244, 1245, 1246, 1258, 1259, 1260].map((x) => thread(x, 527, 13)));
     m.stand(wall('177', 1198, 477, 81, 53, 518));
     const e = m.grass.edge(FEET)!;
     for (let x = 1243; x <= 1261; x++) expect(e.tips[x - e.x0], `column ${x}`).toBeGreaterThanOrEqual(519);
