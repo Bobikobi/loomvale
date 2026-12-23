@@ -148,6 +148,10 @@ describe('one sky for all (DECISIONS 2026-12-23)', () => {
       const now = adaptState(base, old)!;
       expect(weatherOn(base, now, 0, 0, day)).toBe(weatherOf(old.seed, regionOf(base, 0, 0), day));
       expect(wordsOf(now, day + 1, 30)).toEqual(world(30));
+      // the game's clock ran on past its last step, into another day: that day keeps its weather
+      const later = adaptState(base, old, at(base, day + 2))!;
+      expect(weatherOn(base, later, 0, 0, day + 2)).toBe(weatherOf(old.seed, regionOf(base, 0, 0), day + 2));
+      expect(wordsOf(later, day + 3, 30)).toEqual(world(30));
       // once: another load, on whatever day, moves nothing
       expect(serialize(adaptState(base, now)!)).toBe(serialize(now));
       expect(adaptState(base, { ...now, tick: at(base, day + 9) })!.sky).toBe(now.sky);

@@ -79,11 +79,21 @@ describe('an opening begun before the world had one sky', () => {
     expect(weatherOn(b, (on as { state: State }).state, 0, 0, 1)).toBe(weatherOn(b, { seed: rainy }, 0, 0, 0));
   });
 
+  test('and that of a phone that stood idle into another day and was opened again there: the day it is opened on keeps its weather', async () => {
+    const { phone, upload } = await oldOpening();
+    const brought = adaptState(b, asOld(phone.state), 2 * b.params.day_length_ms)!;
+    expect(brought.sky).toBe(-3);
+    expect(weatherOn(b, brought, 0, 0, 2)).toBe(weatherOf(rainy, b.map.id, 2));
+    const taken = kept(takeOpening(b, { ...upload, state: serialize(brought) }, SECRET_SEED, 0));
+    expect(taken.opening.sky).toBe(-3);
+    expect(checkAccount(b, booksOf(taken))).toEqual([]);
+  });
+
   test('without the number the same log is refused, so the number is what keeps it', async () => {
     const { upload } = await oldOpening();
     const claims = (over: object): Handover => takeOpening(b, { ...upload, state: JSON.stringify({ ...(JSON.parse(upload.state) as State), kernel: ONE_SKY_KERNEL, ...over }) }, SECRET_SEED, 0);
-    // a number no such phone can hold reads as none: a sky ahead of the world's, one from past the log's end, a text
-    for (const sky of [undefined, 0, 1, 7, -2, -1.5, '-1', null]) expect(claims({ sky }), String(sky)).toMatchObject({ kept: false, problem: expect.stringMatching(/does not play/) });
+    // a number no such phone can hold reads as none: a sky ahead of the world's, a part of a day, a text
+    for (const sky of [undefined, 0, 1, 7, -1.5, '-1', null]) expect(claims({ sky }), String(sky)).toMatchObject({ kept: false, problem: expect.stringMatching(/does not play/) });
     const taken = kept(takeOpening(b, upload, SECRET_SEED, 0));
     const { sky: _sky, ...row } = taken.opening;
     expect(checkAccount(b, { ...booksOf(taken), log: [{ seq: 1, action: row, tick: taken.tick }] }).join()).toMatch(/does not play again/);

@@ -19,9 +19,10 @@ import { startRecipes } from './step';
 /**
  * The state as today's content can play it: what still exists is kept, what left the content is dropped,
  * and the state takes the bundle's tag. Undefined when the character's race left the content: nothing can
- * stand in for it. Pure: returns a new object and leaves the input as it was.
+ * stand in for it. Pure: returns a new object and leaves the input as it was. `now` is the tick the game goes on from, when its
+ * clock ran on past its last step.
  */
-export function adaptState(bundle: Bundle, saved: State): State | undefined {
+export function adaptState(bundle: Bundle, saved: State, now = saved.tick): State | undefined {
   const state = structuredClone(saved);
   const p = state.player;
   if (kernelBefore(state.kernel, FLAME_TOUCH_KERNEL)) { delete p.fireTouchRemainder; delete p.fireTouchTold; } // A save from before the flame rule starts contact afresh.
@@ -29,7 +30,7 @@ export function adaptState(bundle: Bundle, saved: State): State | undefined {
   // and a footprint of today fits inside its old one doubled, so every thing keeps its place. The version stamped below makes it happen once.
   if (p.layout && kernelBefore(state.kernel, SMALL_CELLS_KERNEL)) p.layout = scaleLayout(p.layout, 2);
   // kernel 0.61.0: one sky for all. The day being played keeps the weather it has; the next is the world's first
-  if (kernelBefore(state.kernel, ONE_SKY_KERNEL)) state.sky = firstSky(bundle, state.tick);
+  if (kernelBefore(state.kernel, ONE_SKY_KERNEL)) state.sky = firstSky(bundle, now);
   if (p.stones) {
     const book = (p.stones = migrateStoneState(p.stones));
     if (book.carry && bundle.params.liftables[book.carry]?.class !== 'arms') delete book.carry;

@@ -334,7 +334,7 @@ export class Session implements GameSession {
     const adapted = state.content !== bundle.tag || kernelBefore(state.kernel, ONE_SKY_KERNEL);
     if (adapted) {
       // a new version of the world was published: keep what still exists
-      const kept = adaptState(bundle, state);
+      const kept = adaptState(bundle, state, Math.max(file.tick, state.tick));
       if (!kept) return undefined;
       state = kept;
     }

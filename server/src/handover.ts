@@ -123,9 +123,9 @@ function skyOfCopy(bundle: Bundle, upload: OpeningUpload): number | undefined {
     return undefined;
   }
   if (!isRecord(copy)) return undefined;
-  const earliest = firstSky(bundle, upload.log.at(-1)?.tick ?? 0);
-  if (readsAsKernel(copy.kernel) && kernelBefore(copy.kernel, ONE_SKY_KERNEL)) return earliest;
-  return Number.isSafeInteger(copy.sky) && (copy.sky as number) < 0 && (copy.sky as number) >= earliest ? (copy.sky as number) : undefined;
+  if (readsAsKernel(copy.kernel) && kernelBefore(copy.kernel, ONE_SKY_KERNEL)) return firstSky(bundle, upload.log.at(-1)?.tick ?? 0);
+  // no floor: a phone that stood idle past its last step was brought to the world's sky on a later day than the log reaches
+  return Number.isSafeInteger(copy.sky) && (copy.sky as number) < 0 ? (copy.sky as number) : undefined;
 }
 
 /**
