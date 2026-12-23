@@ -39,8 +39,10 @@ export const LOOK = {
   piece: 0.8,
   drawing: 0.5,
   ripple: 5,
-  /** how much more of the picture on the water is a lit window's */
-  lamp: 0.35,
+  /** a lit window in the water: how much more of the picture it is, how much of its own light it keeps (a picture in the water is never brighter than what it shows), how far it is drawn out */
+  lamp: 0.2,
+  glow: 0.72,
+  streak: 1.6,
   /** the sky's light under a cloudy sky, and what the sun adds at full strength */
   sky: 0.9,
   sun: 0.2,
@@ -175,16 +177,21 @@ void main () {
       vec3 body = mix(far.rgb / max(far.a, 0.001), close.rgb / max(close.a, 0.001), ${LOOK.drawing.toFixed(2)});
       // a lit window is its own light, not the hour's
       float lit = 0.0;
+      vec2 glass = p;
       for (int n = 0; n < ${PANES}; n++) {
-        vec2 d = abs(p - uPanes[n].xy) - uPanes[n].zw;
-        lit = max(lit, uLit[n] * (1.0 - smoothstep(-1.0, 1.0, max(d.x, d.y))));
+        // drawn out up and down, soft at its rim, as a light is on water that moves
+        vec2 d = (abs(p - uPanes[n].xy) - uPanes[n].zw * vec2(1.0, ${LOOK.streak.toFixed(2)})) * vec2(1.0, 0.6);
+        float share = uLit[n] * (1.0 - smoothstep(-2.5, 1.5, max(d.x, d.y)));
+        if (share <= lit) continue;
+        lit = share;
+        glass = uPanes[n].xy + clamp((p - uPanes[n].xy) / vec2(1.0, ${LOOK.streak.toFixed(2)}), 1.0 - uPanes[n].zw, uPanes[n].zw - 1.0);
       }
       if (lit > 0.0) {
-        vec4 pane = pieceAt(p);
-        body = mix(body, pane.rgb / max(pane.a, 0.001), lit);
+        vec4 pane = pieceAt(glass) + pieceAt(glass + vec2(0.0, 2.0)) + pieceAt(glass - vec2(0.0, 2.0)) + pieceAt(glass + vec2(1.0, 0.0)) + pieceAt(glass - vec2(1.0, 0.0));
+        body = mix(body, pane.rgb / max(pane.a, 0.001) * ${LOOK.glow.toFixed(2)}, lit);
       }
       float level = smoothstep(0.2, 0.5, noise(vec2(art.x / 18.0 + 7.3, art.y / 1.7)));
-      float a = smoothstep(0.3, 0.8, cover) * smoothstep(0.0, 0.06, depth) * mix(0.35 + 0.65 * level, 1.0, 0.5 * lit) * ${LOOK.piece.toFixed(3)};
+      float a = smoothstep(0.3, 0.8, cover) * smoothstep(0.0, 0.06, depth) * mix(0.35 + 0.65 * level, 0.15 + 0.85 * level, lit) * ${LOOK.piece.toFixed(3)};
       seen = mix(seen, body * mix(uLight, vec3(1.0), lit), a);
       k += a * (${LOOK.body.toFixed(3)} + ${LOOK.lamp.toFixed(3)} * lit);
     }
