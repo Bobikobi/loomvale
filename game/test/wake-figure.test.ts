@@ -58,7 +58,7 @@ function scene(race: string) {
   }) as unknown as { bind(s: unknown): void; canControl(s: unknown): boolean; askFigure?(race: string, look: number): void; holdWake?(s: unknown): void };
   const session = { state: player(race), started: true, facing: 'down', pos: [9, 9], tick: 0, on: () => () => undefined };
   return {
-    asked, here, session, control: () => world.canControl(session), ask: () => world.askFigure?.(race, 0), wake: () => world.bind(session), dark: () => dark, shown: () => shown,
+    asked, here, session, land: () => figureSheets(b, session.state, '').forEach((key) => here.add(key)), control: () => world.canControl(session), ask: () => world.askFigure?.(race, 0), wake: () => world.bind(session), dark: () => dark, shown: () => shown,
     at: (ms: number) => {
       (own.time as { now: number }).now = 100 + ms;
       world.holdWake?.(session);
@@ -67,7 +67,7 @@ function scene(race: string) {
 }
 
 describe('waking', () => {
-  test.each(['core/human', 'core/elf', 'core/skeleton'])('%s: the valley stays dark until the standing sheet is here, and it is the first sheet asked for', (race) => {
+  test.each(['core/human', 'core/elf', 'core/skeleton'])('%s: the valley stays dark until she can stand and walk as herself, and the standing sheet is the first asked for', (race) => {
     const w = scene(race);
     const old = b.races[race]!.sprite;
     w.wake();
@@ -79,6 +79,10 @@ describe('waking', () => {
     expect(w.dark()).toBe(true);
     w.here.add(front);
     w.at(416);
+    // the first step would still be the old figure's
+    expect(w.dark()).toBe(true);
+    w.land();
+    w.at(432);
     expect(w.dark()).toBe(false);
     expect(w.shown()).toBe(front);
   });
@@ -87,7 +91,7 @@ describe('waking', () => {
     const w = scene('core/human');
     w.wake();
     expect(w.control()).toBe(false);
-    w.here.add(`${kit}human_idle_front`);
+    w.land();
     w.at(16);
     expect(w.control()).toBe(true);
   });
@@ -110,9 +114,9 @@ describe('waking', () => {
     for (const bad of [null, 'x', file('x'), file('{}'), file(JSON.stringify({ player: { race: '' } }))]) expect(saved(bad)).toBeUndefined();
   });
 
-  test('a sheet asked for on the race card is here at the waking: no dark at all', () => {
+  test('sheets asked for on the race card are here at the waking: no dark at all', () => {
     const w = scene('core/human');
-    w.here.add(`${kit}human_idle_front`);
+    w.land();
     w.wake();
     expect(w.dark()).toBe(false);
     expect(w.shown()).toBe(`${kit}human_idle_front`);
@@ -130,7 +134,7 @@ describe('waking', () => {
 
 describe('a room', () => {
   const at = { moving: false, walked: 0, now: 0 };
-  test.each(['core/human', 'core/elf', 'core/skeleton'])('%s: she stands and walks on the sheets of the valley, every way round, and they are all asked for at the door', (race) => {
+  test.each(['core/human', 'core/elf', 'core/skeleton'])('%s: she stands and walks on the sheets of the valley, every way round, all of them among the sheets the waking asks for first', (race) => {
     const sheets = figureSheets(b, player(race), '');
     for (const dir of ['down', 'left', 'right', 'up'] as const) {
       for (const moving of [false, true]) {

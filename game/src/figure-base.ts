@@ -70,7 +70,7 @@ const FACINGS: readonly Dir[] = ['down', 'left', 'right', 'up'];
 
 /**
  * The sheets the player's own figure needs before anything else, in the order they are wanted: how they stand, every way round, and how they walk while the race's clips are drawn on them.
- * The world asks for these first (the race card's pick, the waking, a room's door): until they are here only the race's retired walk sheet could stand in, a figure in other clothes seen from above.
+ * The world asks for these first (the title's race card or saved game, then the waking; a room draws from the same textures): until they are here only the race's retired walk sheet could stand in, a figure in other clothes seen from above.
  */
 export function figureSheets(bundle: Bundle, state: PublicState, search: string): string[] {
   const keys = FACINGS.map((dir) => restSheet(bundle, state, dir, search, (key) => key in bundle.sprites)?.key);
@@ -90,7 +90,7 @@ export function roomFigure(
   return rest && { key: rest.key, frame: 'frames' in rest && rest.frames > 1 ? loopFrame(at.now, rest) : BASE_FRAME, flip: rest.flip };
 }
 
-/** The longest the waking stays dark for the figure's own sheet, ms: past it she wakes as she is and the sheet comes in when it lands. */
+/** The longest the waking stays dark for the figure's own sheets, ms: past it she wakes as she is and each sheet comes in when it lands. */
 export const WAKE_HOLD_MS = 2000;
 
 /**
