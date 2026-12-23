@@ -41,7 +41,7 @@ const COVERS: Record<string, PoolCaster['covers']> = {
   'one over its side': [cover('her', 75, 57)],
   'two, one flipped, off the art grid': [cover('her', 65.4, 58.3, true), cover('walker', 76.1, 50.2)],
   'one read from the page, over its feet': [rgbaCover(71.3, 64)],
-  'one over nearly all of it': [cover('bush', 70.25, 55.25)],
+  'one over nearly all of it': [cover('bush', 71, 56)],
 };
 const shade: HerShade = { x: 285, y: 250, w: 30, h: 50, s: new Uint8Array(30 * 50).map((_, i) => i % (SHARE_STEPS + 1)) };
 const glass = box(14, 8, 26, 22);
