@@ -96,14 +96,18 @@ describe("the valley's stand file", () => {
     expect(parseStands(raw, 'valley-v1')!.pieces).toEqual(raw.pieces);
   });
 
-  // Until a wall behind a light has a sum of its own (decisions/2026-12-23-wall-behind-a-light.md): when that lands, LIT_FROM_FOOT empties and this test goes with it.
-  test('house 403 alone is lit from its one foot row, and still covers bodies by its reading', () => {
+  // Until a wall behind a light has a sum of its own (decisions/2026-12-23-wall-behind-a-light.md): when that lands, house 403 leaves LIT_FROM_FOOT; the six trunk ends stay until their light is looked at again.
+  test('house 403 and the six trunk ends with a skirt of ferns are lit from their one foot row, and still cover bodies by their reading', () => {
     const stands = parseStands(raw, 'valley-v1')!;
-    const house = file<Pieces>('valley-v1.pieces.json').pieces['403']!;
-    expect([...LIT_FROM_FOOT]).toEqual([house]);
-    expect(stands.pieces[house]?.base).toBeDefined();
-    expect(litStand(stands, house)).toBeUndefined();
-    const others = Object.keys(raw.pieces).filter((id) => id !== house);
+    const names = file<Pieces>('valley-v1.pieces.json').pieces;
+    const foot = ['403', '547', '556', '558', '559', '560', '567'].map((i) => names[i]!);
+    expect([...LIT_FROM_FOOT].sort()).toEqual([...foot].sort());
+    expect(stands.pieces[foot[0]!]?.base).toBeDefined();
+    for (const id of foot) {
+      expect(stands.pieces[id]).toBeDefined();
+      expect(litStand(stands, id)).toBeUndefined();
+    }
+    const others = Object.keys(raw.pieces).filter((id) => !foot.includes(id));
     expect(others.length).toBeGreaterThan(20);
     for (const id of others) expect(litStand(stands, id)).toBe(stands.pieces[id]);
     expect(litStand(stands, undefined)).toBeUndefined();

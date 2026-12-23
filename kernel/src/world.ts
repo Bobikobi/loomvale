@@ -120,7 +120,8 @@ export function tagAt(map: MapDef, x: number, y: number): string | undefined {
  * each other in); the first is the one nearest the slot's center, and each
  * next one is the candidate farthest from those already placed. A slot that
  * names its tiles (`tiles`) lays its nodes or its dig spots on them instead, in
- * their order.
+ * their order; tiles named for one extension's node (`tiles_for`) hold for that
+ * node alone.
  */
 export function layoutInstances(
   map: MapDef,
@@ -145,7 +146,7 @@ export function layoutInstances(
   for (const source of sources) {
     const slot = findSlot(map, source.slot);
     if (!slot) continue;
-    if (slot.tiles) {
+    if (slot.tiles && (slot.tiles_for === undefined || slot.tiles_for === source.id)) {
       slot.tiles.slice(0, source.count).forEach(({ x, y }) => {
         used.add(y * map.width + x);
         const n = (made[source.id] = (made[source.id] ?? 0) + 1) - 1;

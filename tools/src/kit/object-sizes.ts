@@ -63,8 +63,8 @@ export const OBJECT_SIZES: Readonly<Record<string, ObjectSize>> = {
   // bushes: the fruiting bush stands at the height of its emptied twin (the owner, 06.12: "the round bush with the red fruit is too big")
   'props/bush_berry': { m: 1.2, art: 36, pick: '2026-12-06', source: 'a berry bush at the waist' },
   'props/bush_empty': { m: 1.2, art: 36, pick: '2026-12-06', source: 'the berry bush, picked' },
-  'props/fig_bush': { m: 1.8, art: 50, source: "a fig grown as a bush, a person's height" },
-  'props/fig_bush_empty': { m: 1.8, art: 50, source: 'the fig bush, picked' },
+  'props/fig_tree': { m: 2.8, art: 80, source: 'a fig kept low for picking, its crown over a head (1 sheet px = 1 art px)' },
+  'props/fig_tree_empty': { m: 2.8, art: 80, source: 'the fig tree, picked' },
   // rocks and heaps
   'props/rock_mossy': { m: 1.1, art: 32, source: 'a boulder at the waist' },
   'props/rock_small': { m: 1, art: 30, source: 'a low boulder' },
