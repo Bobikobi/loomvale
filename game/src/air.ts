@@ -287,8 +287,6 @@ export function airAt(sky: Sky, card: AirCard, tick: number, dateMs: number, out
   let deck = 0;
   let rain = 0;
   let front = 0;
-  // the fronts' own turn of the wind and their storms, each weighed by how far its front has come, so two that meet blend
-  let fronts = 0;
   let stormy = 0;
   let shift = 0;
   let charge = 0;
@@ -307,13 +305,13 @@ export function airAt(sky: Sky, card: AirCard, tick: number, dateMs: number, out
     for (const s of spellsOf(day, card, D)) {
       const end = s.first + s.onset + s.body;
       const leaving = 1 - ramp(at, end, end + s.clearing);
-      // the deck is whole a while before the first drop, and with a short gathering half-way through it
-      deck = Math.max(deck, card['spell.deck'] * ramp(at, s.first - gather, s.first - Math.min(0.75 * hour, gather / 2)) * leaving);
+      deck = Math.max(deck, card['spell.deck'] * ramp(at, s.first - gather, s.first - 0.75 * hour) * leaving);
       const e = ramp(at, s.first - lead, s.first - 0.25 * hour) * (1 - 0.4 * ramp(at, s.first, s.first + s.onset)) * leaving;
-      front = Math.max(front, e);
-      fronts += e;
-      if (s.charged) stormy += e;
-      shift += e * (pick(day.draw, 6) % 2 === 0 ? 0.7 : -0.7); // a front turns the wind, each day's its own way
+      if (e > front) {
+        front = e;
+        stormy = s.charged ? 1 : 0;
+        shift = pick(day.draw, 6) % 2 === 0 ? 0.7 : -0.7; // a front turns the wind, each its own way
+      }
       if (at > s.first && at < end) {
         const swell = 0.85 + 0.15 * Math.sin((2 * Math.PI * 2 * (at - s.first)) / s.body + (pick(day.draw, 70) / 65536) * 2 * Math.PI);
         rain = Math.max(rain, (s.peak / 1000) * (card['look.rain'] / 1000) * ramp(at, s.first, s.first + s.onset) * (1 - ramp(at, end - 0.75 * hour, end)) * swell);
@@ -329,7 +327,7 @@ export function airAt(sky: Sky, card: AirCard, tick: number, dateMs: number, out
   const cloud = Math.max(keyed(cloudKey, sky.today, sky.tomorrow, card, x, D), deck);
   const sun = sunOf(sky.rows, ((x + D / 2) % D) * (1440 / D));
   const calm = keyed(windKey, sky.today, sky.tomorrow, card, x, D);
-  const target = card['wind.front'] + (card['wind.storm'] - card['wind.front']) * (fronts > 0 ? stormy / fronts : 0);
+  const target = stormy ? card['wind.storm'] : card['wind.front'];
   const strength = calm * (1 - front) + Math.max(calm, target) * front;
 
   // the sun's share as a level: whole until the cloud closes, the overcast floor under a deck
@@ -346,7 +344,7 @@ export function airAt(sky: Sky, card: AirCard, tick: number, dateMs: number, out
   out.cloud = cloud;
   out.rain = rain;
   out.wind.strength = strength;
-  out.wind.direction = card['wind.from'] + keyed(veerKey, sky.today, sky.tomorrow, card, x, D) + (fronts > 0 ? (front * shift) / fronts : 0);
+  out.wind.direction = card['wind.from'] + keyed(veerKey, sky.today, sky.tomorrow, card, x, D) + front * shift;
   out.wind.gustiness = card['wind.gust'] + (0.85 - card['wind.gust']) * front;
   out.mist = Math.max(fog, card['mist.afterRain'] * wet * (1 - clamp(rain * 4)) * (1 - sun) * (1 - clamp(strength)));
   out.haze = haze;
