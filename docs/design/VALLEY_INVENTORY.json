@@ -6132,7 +6132,7 @@
     {
       "id": "core/oak-trees#2",
       "kind": "node",
-      "where": "2,10",
+      "where": "3,20",
       "state": "rich",
       "frames": null,
       "note": "gives core/log; core/base-kit:props/tree_oak",
@@ -6152,7 +6152,7 @@
     {
       "id": "core/oak-trees#4",
       "kind": "node",
-      "where": "5,11",
+      "where": "2,8",
       "state": "rich",
       "frames": null,
       "note": "gives core/log; core/base-kit:props/tree_oak",
@@ -6572,7 +6572,7 @@
     {
       "id": "core/hollow-log",
       "kind": "prop",
-      "where": "36,6",
+      "where": "35,5",
       "state": "rich",
       "frames": null,
       "note": "core/base-kit:props/log_mossy",
@@ -6970,9 +6970,9 @@
       "sheet": "content/kit/core/props/dead_tree.png"
     },
     {
-      "id": "props/dead_tree@25,10",
+      "id": "props/dead_tree@22,15",
       "kind": "prop",
-      "where": "25,10",
+      "where": "22,15",
       "state": "rich",
       "frames": null,
       "note": "core/base-kit:props/dead_tree",
@@ -6980,9 +6980,9 @@
       "sheet": "content/kit/core/props/dead_tree.png"
     },
     {
-      "id": "props/dead_tree@26,5",
+      "id": "props/dead_tree@25,6",
       "kind": "prop",
-      "where": "26,5",
+      "where": "25,6",
       "state": "rich",
       "frames": null,
       "note": "core/base-kit:props/dead_tree",
@@ -7740,9 +7740,9 @@
       "sheet": "content/kit/core/items/stone.png"
     },
     {
-      "id": "core/large-stone@38,12",
+      "id": "core/large-stone@38,11",
       "kind": "stone",
-      "where": "38,12",
+      "where": "38,11",
       "state": "rich",
       "frames": null,
       "note": "core/large-stone; core/base-kit:items/stone",

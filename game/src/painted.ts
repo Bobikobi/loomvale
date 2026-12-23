@@ -33,7 +33,7 @@ import { PaintedBark, barkSetOf } from './painted-bark';
 import { whereItShows } from './fog-skip';
 import { FOG_FLAT_LEVER, FootRows, ROWS_LEVER, WATER_STALE_LEVER, flatFog, groundLit } from './hold-rows';
 import type { CasterCover } from './pool-casters';
-import { dryTiles, openWater } from './painted-wild';
+import { dryTiles, openWater, waterAtMuzzle } from './painted-wild';
 import { PaintedBlades, readBlades, type BladesLoad } from './painted-blades';
 import { PaintedThreads } from './painted-threads';
 import { ShadeCopies, bladeShade, maskRows } from './painted-blades-core';
@@ -73,10 +73,11 @@ import { dawnOf, litAt, lightRowsOf, shadeTint, shearOf, worldOf } from './paint
 export { litAt, lightRowsOf };
 import { GATES, GLASS, HOUSE_NIGHT, houseHash, nightAt, paintedFogDepth, paintedLamps, poolAt, type Lamp } from './light';
 import { edgeTint } from './painted-sun-edge';
-import { fadeBase, isStone, rootBand, seatsOnStone } from './tree-seat-core';
+import { fadeBase, PAVED, pavingShare, rootBand, SEAT_WINDOW, seatsOnStone } from './tree-seat-core';
 import haloData from './painted-halo.json';
 import { FALLOFF, sunAt, sunTableOf, type Sun } from './cast';
 import { DAY_LIGHT, dayLit, daySun, dayWeight, wallOffset } from './day-light';
+import { type Heights, type PieceHeight, heightOf, inFrontOfLine, parseHeights } from './painted-heights';
 import { type Rests, cutLip, hearthAlpha, hearthSpot, lostRests, parseRests, restOf, paintsProp, ringFireSpot, sunkPieces } from './painted-rests';
 import { clusterRects, standingReach, standingRegionSteps, type Rect, type RegionBuffers, type Standing } from './standing';
 import { type Stands, castlessBoxes, parseStands } from './painted-stand';
@@ -299,7 +300,7 @@ interface WorldShape extends Phaser.Scene {
   /** what the air rises from in the world: fires, the camp fire and quest targets (world.ts) */
   airSources(): AirSource[];
   /** the one layer the moments play through (world.ts); absent on a scene without it */
-  effects?: Pick<import('./effect-layer').EffectLayer, 'thrower'>;
+  effects?: Pick<import('./effect-layer').EffectLayer, 'thrower' | 'ringer'>;
   /** where leaves and butterflies are born: the grove's and the meadow's tiles in view (world.ts) */
   airZones(): AirNow['zones'];
   /** the rain's strength now, 0 on a dry day, in a room or with motion off, and the mark a drop leaves at a world point (world.ts) */
@@ -1112,8 +1113,8 @@ export class PaintedMount {
   private pieceCutsMade = false;
   /** pieces lower than half her height that sort by the bottom of their box (a low bush covers her feet while she stands in it), made once the figure's size is read */
   private lowDone = false;
-  /** each low piece with the depth it sorts at while her foot is in its footprint, and whether it is sunk under her now (her foot stands beside it, not in it) */
-  private lowList: { spr: Phaser.GameObjects.Sprite; o: PaintedObject; depth: number; under: boolean }[] = [];
+  /** each low piece and each lying one with the depth it sorts at, its foot line when it lies, and whether it is sunk under her now */
+  private lowList: { spr: Phaser.GameObjects.Sprite; o: PaintedObject; depth: number; under: boolean; line?: PieceHeight; floor?: number }[] = [];
   /** how far open the see-through window is in each of her front windows (by mass piece), and the capsule's pixels read once from its texture */
   private seeFront = new Map<number, number>();
   private seeCap?: { key: string; data: Uint8ClampedArray; w: number; h: number };
@@ -1249,6 +1250,8 @@ export class PaintedMount {
   private occ?: OccIndex<StreamUnitMeta>;
   /** which pieces lie along the ground or are sunk into it (painted-rests.ts), read beside the occluders */
   private rests?: Rests;
+  /** where each piece meets the ground, column by column (painted-heights.ts): read for the pieces that lie, so each covers her by its foot line and not by one row */
+  private heights?: Heights;
   /** which picture each object is (painted-pieces.ts) and the lights those pictures draw (painted-emitters.ts), read beside the scene: the land's lamp list is derived from the two */
   private pictureIds?: Pieces;
   private emitters?: Emitters;
@@ -1657,7 +1660,10 @@ export class PaintedMount {
     const cull = installPaintedOffview(w, () => rowsHeld || this.hold.has(OFFVIEW_CULL_LEVER), this.offviewWork);
     this.air = undefined;   // its images were the last scene's
     // what a moment throws (a step, a blow, a catch) is this land's own air; held, the air throws nothing
-    if (w.effects) w.effects.thrower = (texture, style, x, y, ground, n) => !this.hold.has('air') && this.airOf().throwBits(texture, style, x, y, ground, n);
+    if (w.effects) {
+      w.effects.thrower = (texture, style, x, y, ground, n) => !this.hold.has('air') && this.airOf().throwBits(texture, style, x, y, ground, n);
+      w.effects.ringer = (kind, x, y, n) => void (this.hold.has('air') || this.airOf().throwRings(kind, x, y, n));
+    }
     this.chimneyRising = undefined;
     // an emitter the scene adds later (a burst's) is idle from the moment it is added: it would otherwise draw one frame before hideAir
     // (the scene's event fires after the object's own, which put it on the update list, so the removal takes)
@@ -1685,8 +1691,8 @@ export class PaintedMount {
       this.stepContact(this.lastDelta);
       this.stepCircle();
       this.standStep();
+      this.stepLow();   // before the see-through: it reads the depth a piece has this frame, not the last one's
       this.stepSeeThrough(this.lastDelta);
-      this.stepLow();
       this.stepFront();
       this.hidden.settle(this.figPts);   // the pieces and the front windows have both marked what they cover
       this.stepStrips();
@@ -2230,6 +2236,12 @@ export class PaintedMount {
   /** The land's footings, once read (a land without them draws every figure whole). */
   setFootings(data: Footings | undefined): void {
     this.footings = data;
+  }
+
+  /** Where each piece meets the ground (painted-heights.ts), once read; a land without the file covers by one row. */
+  setHeights(data: unknown): void {
+    this.heights = parseHeights(data, this.scene.id);
+    if (data && !this.heights) console.warn(`painted: ${this.scene.id}'s heights file was refused, a lying piece covers by one row`);
   }
 
   /** Which pieces lie along the ground and which are sunk into it (painted-rests.ts), once read; a land without the file has every piece standing. */
@@ -3132,6 +3144,9 @@ export class PaintedMount {
    * Low bushes cover her feet (order 5): a piece lower than half her drawn height sorts by the bottom of its box and not by its foot, so while her foot is inside the piece's box (the footprint) the
    * piece is drawn over her and covers what lies below its top line, and one step out (her foot below the box) it does not. The shelf carries no tag for "low", so the height rule is used. `hold=nolow` leaves
    * every piece on its foot line (a rig's baseline).
+   * A piece that lies along the ground (the land's rests) covers her by its own foot line instead (painted-heights.ts `inFrontOfLine`), tall or low: where her feet are past the line under her, it is drawn
+   * under her, though one end of it reaches farther down than she stands; where they are not, it keeps its depth, beside its box too. It stays over her where going under her would
+   * put it under a neighbour that stands behind it (`floor`).
    */
   private stepLow(): void {
     if (this.hold.has('nolow')) return;
@@ -3142,15 +3157,31 @@ export class PaintedMount {
       const y = this.y0 * T;
       this.sprites.forEach((spr, k) => {
         const o = this.spriteObj[k]!;
-        if (isMassPiece(o, this.scene) || o.h >= half || this.stand?.has(o.i)) return;
-        const depth = (o.y0 + o.h + 1) / ART + y - 0.01;   // a hair under her at the same row: the figure's rim copies sit half a pixel under her and a tie would put the bush over them
+        if (isMassPiece(o, this.scene) || this.stand?.has(o.i)) return;
+        const low = o.h < half;
+        const line = !['lying', 'embedded'].includes(restOf(this.rests, this.pictureIds, o.i)) ? undefined : heightOf(this.heights, this.pictureIds, o.i);
+        if (!low && !line) return;
+        // a low one: a hair under her at the same row: the figure's rim copies sit half a pixel under her and a tie would put the bush over them
+        const depth = low ? (o.y0 + o.h + 1) / ART + y - 0.01 : spr.depth;
         this.setPieceDepth(spr, depth);
-        this.lowList.push({ spr, o, depth, under: false });
-        this.lowPieces++;
+        this.lowList.push({ spr, o, depth, under: false, line });
+        if (low) this.lowPieces++;
       });
+      // a lying piece drops under her only while that does not drop it under a neighbour standing behind its line, which it covers now
+      for (const l of this.lowList) {
+        if (!l.line) continue;
+        const { x0, y0: top, w, h } = l.o;
+        this.spriteObj.forEach((n, k) => {
+          const d = this.sprites[k]!.depth;
+          const from = Math.max(x0, n.x0);
+          const to = Math.min(x0 + w, n.x0 + n.w);
+          if (n === l.o || from >= to || n.y0 >= top + h || top >= n.y0 + n.h || d >= l.depth || inFrontOfLine(l.line!, from - x0, to - x0, n.fy - top)) return;
+          l.floor = Math.max(l.floor ?? d, d);
+        });
+      }
       this.lowDone = true;
     }
-    // the footprint is the box in both directions (round 5, R5): her foot beside the box (within her body's reach of its left or right edge, in its rows) is not in the bush, so the bush
+    // a bush's footprint is its box in both directions (round 5, R5): her foot beside the box (within her body's reach of its left or right edge, in its rows) is not in the bush, so the bush
     // sinks under her there and does not draw its edge over her calves; in it, above it or farther off, the depth is the box's bottom as before
     const [sx] = this.soleOf(p);
     const X = (sx - this.origin[0]) * ART;
@@ -3161,12 +3192,14 @@ export class PaintedMount {
     const stack = p.depth - STACK_UNDER;
     for (const l of this.lowList) {
       const { x0, y0, w, h } = l.o;
-      const beside = p.visible && Y >= y0 && Y < y0 + h && ((X < x0 && X >= x0 - LOW_REACH) || (X >= x0 + w && X < x0 + w + LOW_REACH));
-      const front = p.visible && p.depth > l.depth && l.depth > stack;
+      const beside = !l.line && p.visible && Y >= y0 && Y < y0 + h && ((X < x0 && X >= x0 - LOW_REACH) || (X >= x0 + w && X < x0 + w + LOW_REACH));
+      // the line is read only for a piece that would cover her, over the columns she reaches: none, for one far to a side
+      const front = p.visible && l.depth > stack && (p.depth > l.depth || (!!l.line && stack > (l.floor ?? -Infinity) && inFrontOfLine(l.line, Math.max(0, Math.floor(X - x0) - LOW_REACH), Math.min(w, Math.floor(X - x0) + LOW_REACH), Math.floor(Y - y0))));
       const sunk = beside || front;
       if (!sunk && !l.under) continue;
       l.under = sunk;
-      const d = beside ? under : front ? stack : l.depth;
+      // two lying pieces sunk under her keep their own order between them
+      const d = beside ? under : front ? (l.line ? stack - (1e4 - l.depth) * 1e-7 : stack) : l.depth;
       if (l.spr.depth !== d) this.setPieceDepth(l.spr, d);
     }
   }
@@ -3437,6 +3470,13 @@ export class PaintedMount {
   dryTiles(width: number, height: number): readonly number[] {
     if (!this.dryFor || this.dryFor.of !== this.waterReach) this.dryFor = { of: this.waterReach, tiles: dryTiles(this.waterReach, this.scene.cell, this.x0, this.y0, width, height) };
     return this.dryFor.tiles;
+  }
+
+  /** Where a drinking animal's ring lies, world px: the drawn water at its muzzle (world px) or just past it; undefined when there is none. */
+  drinkSpot(x: number, y: number, toward: number): { x: number; y: number } | undefined {
+    const k = this.scene.cell / T;
+    const at = waterAtMuzzle(this.waterReach, (x - this.x0 * T) * k, (y - this.y0 * T) * k, toward);
+    return at && { x: at[0] / k + this.x0 * T, y: at[1] / k + this.y0 * T };
   }
 
   /** Where the fish and the float of a fishing spot on map tile (x, y) are drawn, world px: the nearest drawn water with room for them (painted-wild.ts openWater); undefined while the water is unread or none is near. */
@@ -4468,10 +4508,11 @@ export class PaintedMount {
     const at = `${x},${y}`;
     let is = this.stoneAt.get(at);
     if (is === undefined) {
-      const g = this.groundUnder(Math.round((x - this.x0 * T) * ART), Math.round((y - 3 - this.y0 * T) * ART));
-      // a streamed land's plate is flat grey until the unit there has been lit: not an answer yet
-      if (g[0] === 128 && g[1] === 128 && g[2] === 128) return false;
-      is = isStone(g);
+      const { w, h, px } = this.plate();
+      // the root tips lie at y - 3; the window starts there and lies in front of them, where the joint shows (with its middle on the tips, half of it was the ground behind the trunk)
+      const share = pavingShare(px, w, h, Math.round((x - this.x0 * T) * ART), Math.round((y - 3 - this.y0 * T) * ART) + SEAT_WINDOW.up);
+      if (share === undefined) return false;
+      is = share >= PAVED;
       this.stoneAt.set(at, is);
     }
     return is;
@@ -6780,6 +6821,7 @@ export async function mountPainted(raw: Bundle, search: string): Promise<Painted
   const occ = q.has('noocc') ? Promise.resolve(undefined) : sideFile<Occluders>('occluders.json', 'nothing covers who stands behind a wall');
   const footings = q.has('noocc') ? Promise.resolve(undefined) : sideFile<Footings>('footings.json', 'every figure is drawn whole');
   const rests = sideFile('rests.json', 'every piece stands');
+  const heights = sideFile('heights.json', 'a lying piece covers by one row');
   const blocks = read<BlocksFile>('blocks.json').catch((e: unknown) => {
       if (!String(e).includes('404')) console.warn('painted blocks.json not read; fences will not stop her', e);
       return undefined;
@@ -6803,6 +6845,7 @@ export async function mountPainted(raw: Bundle, search: string): Promise<Painted
   mount.setOccluders(await occ);
   mount.setFootings(await footings);
   mount.setRests(await rests);
+  mount.setHeights(await heights);
   mount.setBlocks(await blocks);
   mount.setEmitters(await pieces, await emitters, await openings);
   mount.setStand(await stand);

@@ -50,6 +50,13 @@ export function standingAt(bundle: Bundle, state: PublicState, tile: readonly [n
   return index < 0 ? undefined : { index, kind: spots[index]!.kind };
 }
 
+/** The spot whose object lay on this tile before the map moved it (`map.moved_stones`) and is still unlifted: read for a logged lift only. */
+export function stoodHere(bundle: Bundle, state: PublicState, tile: readonly [number, number]): { index: number; kind: string } | undefined {
+  const was = bundle.map.moved_stones?.find((m) => m.x === tile[0] && m.y === tile[1] && !state.player.stones?.taken[m.spot]);
+  const spot = was && stoneSpots(bundle)[was.spot];
+  return spot ? { index: was.spot, kind: spot.kind } : undefined;
+}
+
 /** World objects set down or thrown, plus the object still at its spot. */
 export interface Lying {
   placed: Record<string, number>;
