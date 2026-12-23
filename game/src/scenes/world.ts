@@ -154,7 +154,8 @@ import { peekOnStep, type Tile } from '../peek';
 import { MazePeek } from './peek';
 import { GradePass, installGrade } from '../painted-grade';
 import { gradeAt } from '../grade-shader';
-import { lightRowsOf } from '../painted-table';
+import { eveningOf, eveningShows } from '../evening';
+import { eveningRowsOf } from '../painted-table';
 import { FishingView } from './fishing-view';
 import { WorkToolView } from './work-tool';
 import { FISH_CAST_MS, FISH_REEL_MS } from '../fishing';
@@ -601,7 +602,14 @@ export class WorldScene extends Phaser.Scene {
   private hurtEdge: Phaser.GameObjects.Image | undefined;
   /** the painted valley's one grade pass over the whole frame (painted-grade.ts); none on the classic door */
   private grade: GradePass | undefined;
-  private gradeRows: ReturnType<typeof lightRowsOf> | undefined;
+  /** the land's rows for each evening, built once, and the ones of the day's own evening (evening.ts), with the day, the sky and the clouds they were chosen by */
+  private evenings: ReturnType<typeof eveningRowsOf> | undefined;
+  private gradeRows: ReturnType<typeof eveningRowsOf>['calm'] | undefined;
+  private eveningDay = -1;
+  private eveningSky: WeatherName | undefined;
+  private eveningCloud = -1;
+  /** the sky it was chosen by was the day's own: the last state a server answered with may be from the day before */
+  private eveningFresh = false;
   private frameLook = { strength: 0.3, radius: 0.8 };
   private frameKey = '';
   /** the zoom the screen's size asks for, and whether the camera is held close on the returners' stone instead */
@@ -3010,7 +3018,7 @@ export class WorldScene extends Phaser.Scene {
     const m = app.painted;
     if (!g || !m) return;
     const cam = this.cameras.main;
-    const rows = (this.gradeRows ??= lightRowsOf(m.scene));
+    const rows = (this.gradeRows ??= (this.evenings ??= eveningRowsOf(m.scene)).calm);
     const row = m.hold.has('grade') ? undefined : gradeAt(rows, Math.floor(m.minuteNow()));
     if (!row) return g.set({ ...g.grade, k: 0 }, 0.5, 0.5, 1);
     const v = cam.worldView;
@@ -5113,6 +5121,22 @@ export class WorldScene extends Phaser.Scene {
     });
   }
 
+  /**
+   * The day's evening, chosen when the day or its sky changes. While the evening shows, a changed sky waits until it is over, so the colour never turns in one frame; a server's
+   * first word on the day's sky does not wait (until it comes, the phone holds yesterday's), nor does a sky a still or a test picks.
+   */
+  private chooseEvening(s: GameSession, day: number, sky: WeatherName | undefined, cloud: number, minute: number): void {
+    const m = app.painted;
+    if (!m) return;
+    const forced = this.skyForce !== null || this.cloudForce !== null;
+    if (day === this.eveningDay && this.eveningSky !== undefined && this.eveningFresh && !forced && eveningShows(minute)) return;
+    this.eveningDay = day;
+    this.eveningSky = sky;
+    this.eveningCloud = cloud;
+    this.eveningFresh = Math.floor(s.state.tick / this.b.params.day_length_ms) === day;
+    this.gradeRows = (this.evenings ??= eveningRowsOf(m.scene))[eveningOf(day, sky, cloud)];
+  }
+
   private shadeFor(s: GameSession): void {
     const minute = minuteOfDay(this.b, s.tick);
     this.night = nightAt(minute);
@@ -5127,12 +5151,14 @@ export class WorldScene extends Phaser.Scene {
     const day = Math.floor(s.tick / this.b.params.day_length_ms);
     // and the region's weather over it (issue 581): under rain or fog the whole sky is cloud, drawn as one even light
     const card = cardAt(this.b, s.pos[0], s.pos[1]);
-    const look = skyLook(this.skyForce ?? s.sky(), card);
+    const sky = this.skyForce ?? s.sky();
+    const look = skyLook(sky, card);
     const k = this.cloudForce ?? (look.overcast ? CLOUD_BUCKETS.length - 1 : cloudBucket(cloudCover(day)));
     this.cloudDay = k;
     this.overcast = look.overcast;
     // the painted land takes the day's sky too: under rain, fog or a sky of cloud its sun is overcast (painted-sun.ts), and a day with no clouds draws no drifting patches
     app.painted?.setSky(look.overcast, k > 0);
+    if (day !== this.eveningDay || sky !== this.eveningSky || k !== this.eveningCloud) this.chooseEvening(s, day, sky, k, minute);
     // the patch comes to the clouds once it is baked; until then they stay hidden rather than show another weight of sky
     if (k > 0 && this.cloudShown !== k) {
       if (this.textures.exists(`fx-cloud-${k}`)) {
