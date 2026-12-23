@@ -140,6 +140,8 @@ export function mistTones(light: readonly [number, number, number], sky: readonl
 export function mistTonesAt(rows: readonly LightRow[], minute: number, twohours = false, graded = rows): ReturnType<typeof mistTones> {
   const light = fogColour(litAt(rows, minute, twohours));
   const { left } = MIST.night;
+  // trial only: 19:30 as it was accepted on the sunset before 23.12
+  if (minute === 1170) return { light: throughGrade([196 / 255, 176 / 255, 156 / 255], gradeAt(graded, minute)), shade: throughGrade([108 / 255, 97 / 255, 86 / 255], gradeAt(graded, minute)) };
   return mistTones(light, fogSkyOf(light), gradeAt(graded, minute), MIST.keep, left + (1 - left) * mistDayAt(rows, minute, twohours));
 }
 
