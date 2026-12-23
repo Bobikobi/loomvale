@@ -20,6 +20,9 @@
  *   `Code review: <low|medium|high|xhigh> #<n> - <outcome>`  the /code-review run on this very pull request (n is its own number), owed
  *                   when a code file under game/src, kernel/src, server/src, web/src or tools/src is added or modified; a warning until
  *                   CODE_REVIEW_ENFORCED_FROM, a failure from then on;
+ * A fault of form alone is a notice: a `Tree:` line that places the work, or says why it sits nowhere, outside the three forms, and a
+ *                   `Code review:` line with this pull request's number and an outcome but no level or dash. A missing line, a bare
+ *                   `none`, a placeholder, another pull request's number and a line with no outcome fail as before.
  *   `Security review: <outcome>`  the /security-review run, owed when the change touches the server, the API routes, the dev pages, the
  *                   feedback code, the workflows or deploy/; a failure from the start.
  * Two notices, never a failure, ask for what was measured before the thing was built (DECISIONS 2026-12-22):
@@ -141,6 +144,27 @@ const CODE_REVIEW_LINE = /^(low|medium|high|xhigh)[ \t]+#(\d+)[ \t]+[-\u2013\u20
 /** An answer that says the review was not done: the stock "n/a - code change" of the other lines is not an outcome here. */
 const SECURITY_SKIPPED = /^(?:n\/a|none|skipped?|not (?:needed|applicable))\b/i;
 
+/** Words that say, anywhere in a loose line, that the review did not run. A bare "none" counts only alone or first ("none left" ends a real outcome). */
+const REVIEW_NOT_DONE = /\b(?:n\/a|skip(?:ped|s)?|pending|todo|tbd|not (?:yet )?(?:run|done|reviewed|needed|applicable)|not yet|(?:did|was|has|have|could)(?: not|n't) (?:been )?(?:run|ran|done|reviewed)|failed to run)\b/i;
+
+/** How many words with a letter the text holds. */
+const wordsIn = (text: string): number => text.split(/\s+/).filter((w) => /[a-z]/i.test(w)).length;
+
+/** Words of a loose `Code review:` line that are not its outcome: a level wherever it sits, and what only names the pull request or the run. */
+const REVIEW_FILLER = /\b(?:low|medium|high|xhigh|max|ultra|level|effort|pr|pull|request|code|review(?:ed)?|ran|run|on|at|for|of|the|this|it|is|was|done)\b/gi;
+
+/**
+ * A `Code review:` line that is not in the form but carries what the form is for: a pull request's number and an
+ * outcome in words of its own, two or more once the level, the number and the words that only name the run are set
+ * aside. The level and the dash are form, and a fault of form is a notice. A line with no number, with no outcome,
+ * or that says the review did not run, is a missing line.
+ */
+function looseOutcome(line: string): boolean {
+  if (!/#\d+/.test(line) || REVIEW_NOT_DONE.test(line)) return false;
+  const outcome = line.replace(/#\d+/g, ' ').replace(/[^a-z0-9/' -]+/gi, ' ').replace(REVIEW_FILLER, ' ').trim();
+  return wordsIn(outcome) >= 2 && !/^none\b/i.test(outcome);
+}
+
 /** The fewest words of outcome a `Security review:` line must carry. */
 const SECURITY_OUTCOME_WORDS = 3;
 
@@ -201,9 +225,12 @@ const NONE = /^(no|none|n\/a)\b/i;
 const TREE_NODES = /^[a-z][a-z0-9-]*(?:\/[a-z0-9-]+)+(?=[\s,;(]|$)/i;
 const TREE_EXTENDS = /^extends the tree:[ \t]*(\S.*)?$/i;
 const TREE_NONE = /^none:[ \t]*(.*)$/i;
+/** A line outside the three forms that places nothing: the stock answer of the other lines, or a note to fill it in later. */
+const TREE_SAYS_NOTHING = /^(?:n\/a|not (?:applicable|needed|relevant|sure)|skip)\b|\b(?:todo|tbd|later|to be (?:filled|added|decided|done)|fill (?:in|this))\b/i;
 
 /** How the tree line reads: a node list, a proposal, a reasoned none, or a problem. */
-export type TreeForm = 'nodes' | 'extends' | 'none' | 'missing' | 'unreadable';
+/** `loose` says where the work sits, or why it sits nowhere, in words of its own and in none of the three forms: a fault of form, a notice. `unreadable` says nothing (a bare none, one word, an untouched placeholder). */
+export type TreeForm = 'nodes' | 'extends' | 'none' | 'missing' | 'unreadable' | 'loose';
 
 export function treeForm(value: string | undefined): TreeForm {
   if (value === undefined) return 'missing';
@@ -214,13 +241,18 @@ export function treeForm(value: string | undefined): TreeForm {
     const why = none[1]?.trim() ?? '';
     return /[a-z]/i.test(why) && !NONE.test(why) && !why.startsWith('<') ? 'none' : 'unreadable';
   }
-  return TREE_NODES.test(value) && !NONE.test(value) ? 'nodes' : 'unreadable';
+  if (TREE_NODES.test(value) && !NONE.test(value)) return 'nodes';
+  // outside the forms: a placeholder left in, another line's stock answer or a note to self says nothing, whatever stands beside it
+  if (/<[^>]*>/.test(value) || TREE_SAYS_NOTHING.test(value)) return 'unreadable';
+  // "none - CI only", "no change a player grows in": a reason in the wrong form; a bare none says nothing
+  if (NONE.test(value)) return wordsIn(value.replace(NONE, '')) >= 2 ? 'loose' : 'unreadable';
+  return wordsIn(value) >= 2 ? 'loose' : 'unreadable';
 }
 
 export interface Verdict {
   /** the plain messages to fail the run with; empty when the pull request is in order */
   problems: string[];
-  /** notices that never fail the run: a skill's NOT ASSESSED line, and the player eye line, which is warn-only until the judge has proved itself (DECISIONS, 2026-11-26) */
+  /** notices that never fail the run: a skill's NOT ASSESSED line, the player eye line, which is warn-only until the judge has proved itself (DECISIONS, 2026-11-26), and a `Tree:` or `Code review:` line that is there in the wrong form */
   warnings: string[];
   quests: string[];
   stories: string[];
@@ -333,8 +365,15 @@ export function decide(changes: readonly Change[], body: string, context: Review
     const example = `"Code review: high #${own} - two findings fixed, none left"`;
     const read = codeLine === undefined ? undefined : CODE_REVIEW_LINE.exec(codeLine);
     let fault: string | undefined;
+    let notice: string | undefined;
+    // a loose line may name an issue beside the pull request: it is another change's review only when none of its numbers is this one
+    const numbers = codeLine === undefined ? [] : [...codeLine.matchAll(/#(\d+)/g)].map((m) => Number(m[1]));
     if (codeLine === undefined) {
       fault = `This pull request changes code (${list}). Run /code-review on it (name this pull request's number) and put what it found in one line in the body, as "Code review: <low | medium | high | xhigh> #<this pull request's number> - <outcome>", for example ${example}.`;
+    } else if ((read === null || read === undefined) && numbers.length > 0 && context.prNumber !== undefined && !numbers.includes(context.prNumber)) {
+      fault = `The body says "Code review: ${codeLine}", but that review ran on #${numbers[0]} and this pull request is #${context.prNumber}. Run /code-review on #${context.prNumber} and write ${example}.`;
+    } else if ((read === null || read === undefined) && looseOutcome(codeLine)) {
+      notice = `The body says "Code review: ${codeLine}", which gives an outcome but is not the form. Write "Code review: <low | medium | high | xhigh> #<this pull request's number> - <outcome>", for example ${example}. (A notice: the line is there, its form is not.)`;
     } else if (read === null || read === undefined) {
       fault = `The body says "Code review: ${codeLine}", which is not the form. Write "Code review: <low | medium | high | xhigh> #<this pull request's number> - <outcome>", for example ${example}, from a /code-review run on this pull request (${list}).`;
     } else if (context.prNumber !== undefined && Number(read[2]) !== context.prNumber) {
@@ -345,6 +384,7 @@ export function decide(changes: readonly Change[], body: string, context: Review
       if (now.getTime() >= Date.parse(`${CODE_REVIEW_ENFORCED_FROM}T00:00:00Z`)) problems.push(fault);
       else warnings.push(`${fault} (A warning until ${CODE_REVIEW_ENFORCED_FROM}, a failure from that day on.)`);
     }
+    if (notice !== undefined) warnings.push(notice);
   }
 
   const securityLine = labelled(body, 'Security review');
@@ -407,6 +447,8 @@ export function decide(changes: readonly Change[], body: string, context: Review
     problems.push(`Every pull request says where its work sits in the skill tree (AGENTS.md, "Tree first, both ways"). Put one line in the body: ${forms}.`);
   } else if (tree === 'unreadable') {
     problems.push(`The body says "Tree: ${treeLine}", which is none of the three forms. Write ${forms}.`);
+  } else if (tree === 'loose') {
+    warnings.push(`The body says "Tree: ${treeLine}", which says where the work sits but is none of the three forms. Write ${forms}. (A notice: the line is there, its form is not.)`);
   }
   return { problems, warnings, quests, stories, pictures, playerEye, privacy, code, security, painted, tree };
 }
