@@ -22,7 +22,7 @@ Please help me create a new extension.
 
 # Add a townsperson in 15 minutes
 
-This guide walks through adding someone to the valley: a named character who stands in town with their own words for each time you meet them, and whose place's card carries your name. A fruit, a herb or a recipe is the smaller kind of first contribution (see [Smaller things](#smaller-things-a-fruit-a-herb-a-recipe)); a townsperson is the one that makes the valley feel lived in.
+This guide walks through adding someone to the valley: a named character who stands in town with their own words for each time you meet them, and whose place's card carries your name. A fruit, a herb or a recipe is the smaller kind of first contribution (see [Smaller things](#smaller-things-a-fruit-a-herb-a-recipe); to add one thing to carry, go to [One item of your own](#one-item-of-your-own)); a townsperson is the one that makes the valley feel lived in.
 
 ## What you need
 
@@ -35,9 +35,9 @@ This guide walks through adding someone to the valley: a named character who sta
 Fork the repository on GitHub, then:
 
 ```bash
-git clone https://github.com/<you>/GAME
-cd GAME
-git remote add upstream https://github.com/Bobikobi/GAME
+git clone https://github.com/<you>/loomvale
+cd loomvale
+git remote add upstream https://github.com/Bobikobi/loomvale
 git fetch upstream
 git switch -c feat/my-townsperson upstream/develop   # cloned the main repository itself? use origin/develop
 pnpm install
@@ -90,7 +90,7 @@ A townsperson has no price, stat or reward of their own. What they ask of the pl
 pnpm check
 ```
 
-Each problem names the file, the field and what to do about it. A line that starts with `x` is an error: fix those until none are left. A line that starts with `!` is a warning, and the last line counts yours apart from the core's, for example `129 files checked: 0 errors, 27 warnings (0 in content/extensions)`: read any warning under your `content/extensions/<your-handle>/` folder, and leave the core's. It is done when the last lines read "0 errors" and "Everything passes". `pnpm check --json` prints the same report for an AI tool to read.
+Each problem names the file, the field and what to do about it. A line that starts with `x` is an error: fix those until none are left. A line that starts with `!` is a warning, and the last line counts yours apart from the core's, for example `129 files checked: 0 errors, 27 warnings (0 in content/extensions)`: read any warning under your `content/extensions/<your-handle>/` folder, and leave the core's. Mend those too: the tests CI runs on your pull request fail on most warnings under your own folders. It is done when the report says "0 errors" and "Everything passes" (a few summary lines print after them). `pnpm check --json` prints the same report for an AI tool to read.
 
 ## 5. See it in the game (3 minutes)
 
@@ -102,19 +102,19 @@ A new game starts far from town, and the mist hides everything the player has no
 { const g = window.__game, s = g.session, t = g.bundle.map.slots.find((x) => x.id === g.bundle.npcs['<your-handle>/<name>'].place.slot), p = g.bundle.pockets[s.state.player.pocket]; p.wake = { x: t.x, y: t.y }; p.pocket = p.pocket_grown = 8; s.pos = [t.x, t.y + 1]; s.state.player.at = [t.x, t.y + 1]; s.seeAt(); }
 ```
 
-Press **Space** (the **A** button on a phone) next to them: "Talk to <name>" appears, and the first thing they say is your first `first` line. Talk again for the `stranger` line, and so on as the standing grows. Press their house and its card says "Built by" and your profile's name (your handle when you have no profile). To reach the town the way a player does, play the opening: mend the bridge, light the first fire and follow the road into town.
+Press **Space** (the **A** button on a phone) next to them: "Talk to <name>" appears, and the first thing they say is your first `first` line. Talk again for the `stranger` line, and so on as the standing grows. Press their house and its card says "Built by" and your profile's name (your handle when you have no profile). To reach the town the way a player does, play the opening: fell a tree, cross the bridge, build the first fire and follow the road into town.
 
 ## 6. Open a pull request (1 minute)
 
-Commit only your own folder, push your branch to your fork, and open a pull request with **`develop`** as its base (GitHub offers `main` first: change it). The first time, a bot asks you to sign the [contributor agreement](../../CLA.md) with one comment. The pull request template has four lines to answer, and a character's words are story text, so the answers differ from a fruit's:
+Commit only your own folders (`content/extensions/<your-handle>/`, and `content/kit/<your-handle>/` when you added art), push your branch to your fork, and open a pull request with **`develop`** as its base (GitHub offers `main` first: change it). The first time, a bot asks you to sign the [contributor agreement](../../CLA.md) with one comment. The pull request template has many lines. A content pull request answers the five below and deletes the others (Privacy review, Code review, Security review, Ceiling, Fails on, Passes on, Kernel). A character's words are story text, so the answers differ from a fruit's:
 
 - `Story review:` one line saying that every claim about the past in your character's lines has a speaker, and who it is. If your AI tool has the repository's story-keeper skill (`.claude/skills/story-keeper`), ask it to read your file and paste its verdict. "No story text changed" is refused for a character.
 - `Quest review:` "no quest changed", until you add the quest below.
 - `Source:` "no new picture" while you use the core's figures.
-- `Player eye:` asked (a notice, not a failed check, for now) when you add a new prop or item picture: one line, `pass`, `fail - ...` or `unsure - ...`, from the repository's player-eye skill (`.claude/skills/player-eye`). It looks at your picture as a player would (does it read as what it is, does it fit beside the same kind of thing). Without the owner's API credit run `python3 tools/player-eye/review.py --print-prompt ...` and answer the four questions yourself or with your own AI tool; "no new picture" while you add none.
+- `Player eye:` asked (a notice, not a failed check, for now) when you add a new prop or item picture: one line, `pass`, `fail - ...` or `unsure - ...`, from the repository's player-eye skill (`.claude/skills/player-eye`). It looks at your picture as a player would (does it read as what it is, does it fit beside the same kind of thing). Without the owner's API credit run `python3 tools/player-eye/review.py --print-prompt --image <your picture>.png --role "<name>=an item"` and answer the four questions yourself or with your own AI tool; "no new picture" while you add none.
 - `Tree:` `none:` and why, for example "none: a townsperson with words, nothing a player can grow in changes".
 
-Before you push, run `pnpm check` (the part that matters for content) and `pnpm test:changed --stage handover` (the suites your change touches). The whole of `pnpm verify` runs on the pull request automatically, and you can run it yourself (it takes a few minutes) to debug a red run. The pull request template lists what reviewers look at. A preview of the game with your change is built for the pull request; for a first pull request from a fork, a maintainer approves that build first.
+Before you push, run `pnpm check`: it is the part that matters for content. Then run `pnpm test:changed --stage handover` (the suites your change touches): for files under `content/` that is nearly every test, so it can take more than ten minutes. The whole of `pnpm verify` runs on the pull request automatically, and you can run it yourself (it takes a few minutes) to debug a red run. The pull request template lists what reviewers look at. A preview of the game with your change is built for the pull request; for a first pull request from a fork, a maintainer approves that build first.
 
 ## Your next step
 
@@ -132,6 +132,73 @@ Not yet possible today: a new place on the map, a new ruin to restore (every res
 
 ## Smaller things: a fruit, a herb, a recipe
 
+### One item of your own
+
+An item made by a recipe needs no slot on the map, so you can add one today. Do step 1 above, then make the folder (no template to copy):
+
+```bash
+mkdir -p content/extensions/<your-handle>/recipes
+```
+
+Save this as `content/extensions/<your-handle>/recipes/reed-whistle.json`, with your handle in place of `<your-handle>`. Change the names, the words and the two inputs to make it yours:
+
+```json
+{
+  "$schema": "../../../../schema/json/recipe.schema.json",
+  "format": 1,
+  "type": "recipe",
+  "id": "<your-handle>/reed-whistle",
+  "title": "Reed whistle",
+  "creator": "<your-handle>",
+  "items": [
+    {
+      "id": "<your-handle>/reed-whistle",
+      "name": "Reed whistle",
+      "description": "One clear note, for calling across the water.",
+      "kind": "material",
+      "rarity": "common",
+      "class": "fibre",
+      "tier": 1,
+      "sprite": "core/base-kit:items/reed",
+      "weight": 1
+    }
+  ],
+  "recipe": {
+    "station": "workshop",
+    "active_ms": 4000,
+    "level": 1,
+    "inputs": [{ "item": "core/reed-cord", "qty": 1 }, { "item": "core/branch", "qty": 1 }],
+    "outputs": [{ "item": "<your-handle>/reed-whistle", "qty": 1, "share_pct": 100 }],
+    "known": "start"
+  }
+}
+```
+
+The item ids you can ask for are in the files of `content/core/`. Keep the recipe: an item that no recipe, node, find, quest or shop gives still passes the check, but no player can ever hold it.
+
+Run `pnpm check`. It passes with the core's reed picture. For your own picture, on a clear or plain background:
+
+```bash
+pnpm kit:import my-whistle.png content/kit/<your-handle>/items/reed-whistle.png 64 64
+```
+
+Write `content/kit/<your-handle>/kit.json` as in [Your own art](#your-own-art-optional), with the sprite named `items/reed-whistle`, your own `title`, and in `ai_tools` only the AI tools you used (leave the line out if none). Set the item's `sprite` to `<your-handle>/kit:items/reed-whistle`. Then paint the dark edge every sprite wears, and check again:
+
+```bash
+pnpm kit:ink content/kit/<your-handle>
+pnpm check
+```
+
+To see it, run `pnpm dev` again, open the address with `?debug` on the end, start a new game, press F12 for the browser console and paste this line. It puts one in your bag in your local game (a new game clears it). Take a step, then press **I**:
+
+```js
+{ const s = window.__game.session; s.state.player.bag['<your-handle>/reed-whistle'] = 1; delete s.state.player.layout; }
+```
+
+Open the pull request as in step 6. Its lines for this item read: `Quest review: no quest changed`, `Story review: no story text changed` (a recipe file is not story text), `Source:` where your picture came from and `Player eye:` your verdict (with the core's picture, both read `no new picture`), and `Tree: none: one more recipe, nothing new a player can grow in`.
+
+### A fruit bush
+
 A fruit bush is the smallest useful resource, but every resource slot is filled today. The file below is a starting point for the next resource open call, not a pull request that can pass now. When the `slots` tool lists a free resource slot, follow steps 1, 2, 4, 5 and 6 above; in step 2 keep `resources/wild-plums.json`, delete `npcs/`, `quests/` and `reactions/`, and replace its old slot as well as its handle. The pull request then reads "no quest changed", "no story text changed" and "no new picture".
 
 ### The fruit file
@@ -143,7 +210,7 @@ Open `content/extensions/<your-handle>/resources/wild-plums.json`. Rename the fi
 - `items[0].name` and `items[0].description` - what the player reads.
 - `items[0].class`, `family` and `tier` - what the fruit is: `plant`, family `plum`, tier 1. See [Classes and tiers](#classes-and-tiers).
 - `items[0].weight` - how heavy one is, a whole number from 0 to 20. Most things weigh 1; a log or a stone 3; a herb or a coin 0. The load sets the player's pace.
-- `items[0].size` - optional, the cells one unit takes in the bag grid, `[columns, rows]`, **2 x 2 when left out**. The cells are small ones: since 19.12.2026 (kernel 0.53.0, DECISIONS 2026-12-19) the bare bag is 8 x 6, twice as fine as before in each direction, so every size written before that date reads a quarter of the room it meant: a 1 x 1 coin or key became 2 x 2, and a 1 x 2 log became 2 x 4. Read it as: a coin, a key, a trinket 1 x 1; a strip or a flat piece 2 x 1 or 1 x 2; most small things 2 x 2 (leave it out); a small tool or a log 2 x 4; a long tool 2 x 6; a garment or a bag 4 x 4. A thing that fits in 2 x 2 stacks, ten to a footprint; a larger one does not. No larger than 8 x 6, the bare bag.
+- `items[0].size` - optional, the cells one unit takes in the bag grid, `[columns, rows]`, **2 x 2 when left out**. The cells are small ones: since 19.12.2026 (kernel 0.53.0, DECISIONS 2026-12-19) the bare bag is 8 x 6, twice as fine as before in each direction, so every size written before that date reads a quarter of the room it meant: a 1 x 1 coin or key became 2 x 2, and a 1 x 2 log became 2 x 4. Read it as: a coin, a key, a trinket 1 x 1; a strip or a flat piece 2 x 1 or 1 x 2; most small things 2 x 2 (leave it out; for now the check also warns on `[1, 1]` in an extension, so leave a trinket at 2 x 2 too); a small tool or a log 2 x 4; a long tool 2 x 6; a garment or a bag 4 x 4. A thing that fits in 2 x 2 stacks, ten to a footprint; a larger one does not. No larger than 8 x 6, the bare bag.
 - `food.satiety` - how much one fruit fills, 1 to 100. A redberry gives 4, a cooked berry mash 15.
 - `node.yield` - units the node gives before it is out, 1 to 20. One unit comes each work interval, and the node's `active_ms` is shared out among them, so a node worked to its end takes `active_ms`.
 - `node.active_ms` - how long the whole node takes to work to its end, from 1000 to 15000 ms (each unit takes its share). A better tool, a higher level and agility shorten it.
@@ -314,6 +381,7 @@ Sprites live in a kit: `content/kit/<your-handle>/kit.json` plus PNG files next 
 - A picture that is a light says so in its kit entry: `"emitters": [{ "row": "lamp", "at": [32, 39], "foot": 192 }]` puts a lamp in the night pool wherever the sprite stands (`at` is the light on the glass and `foot` the row its pool falls on, in pixels of the frame). Where a prop's own pixels glow (a flame, a lit glass, drawn in the core `fire` ramp), `pnpm kit:emissive <sprite name>` writes the mask `<name>_e.png` beside it. A piece with a mask keeps its own colours at night as a whole, so give one to a thing that is a light (a lamp, a flame), not to a house with one lit window.
 - A generated sprite may name where it came from: `"source": {"spec": "tools/kit-gen/<spec>.json", "manifest": "<path>/manifest.jsonl:<line>"}`.
 - Only the 32 colors of the core palette, and every pixel fully clear or fully solid.
+- Every sprite at density 4, except ground tiles and animals, wears a one-pixel edge of the ink colour `#1b1a2e`. `pnpm kit:ink content/kit/<your-handle>` paints it onto your own sprites; always name your folder, because with none it repaints the core's.
 - How the world looks (grounds, light and shadow, height): [docs/design/STYLE.md](../design/STYLE.md). Never draw a shadow into a sprite; the game casts it.
 - AI images are welcome. Run any image through the importer and it snaps to the grid and the palette: `pnpm kit:import my-plum.png content/kit/<your-handle>/items/plum.png 64 64`.
 - Frames, sheets and a prompt-to-sprite path: the `um` tool of universal-modder (free sprite commands; the drawing recipes on your own fal.ai key). The recipe and its limits: [docs/design/ASSET_PATH.md](../design/ASSET_PATH.md) section 2. List it in `ai_tools` like any other tool.
@@ -396,7 +464,7 @@ An appear node is priced like any node: if it gives its item for less work than 
 - A `find` step names an item that is found, not farmed: one that only digging gives, or that exactly one timed plant (a resource with `hours`) gives, never made or sold. It carries a clue; the journal shows the clue, not a count. With a giver, the hand-in takes one; with no giver, the step counts once the item has been in the bag, so a later step may use it up. A `riddle` step cites map props by id and names its answer, a dig spot or a place by day or by night; an id that is not on the map is refused. `templates/extension/quests/` has a find.
 - A `maze` quest may name its rung of help on the ladder of four (`maze.tier`) and the map area that frames the whole maze (`maze.area`). Stepping into that area from outside shows the maze from above for three seconds: at tier 1 with a faint line of the route and its landmarks lit (the props drawn with `maze.landmark`), at tier 2 with the landmarks lit a moment, at tier 3 the shape alone, and at tier 4 nothing. The check refuses the block on a quest of another type, a frame that is not an area or does not hold the heart, and a landmark drawn nowhere inside it.
 - A dig spot may leave out `tool`: its find is then picked up by hand, with nothing worn. A restore may have no `inputs`: it then never opens by hand, and a quest opens it as its reward (`reward.opens`, a place reward, up to two restores). The check refuses an `opens` that names no restore, and a restore with no inputs that no quest opens.
-- A restore may carry `mist`: the tiles around its place that the mist leaves clear once it is mended (the old bridge: 13, so the three wake pockets join). The kernel ignores it; the client draws it.
+- A restore may carry `mist`: the tiles around its place that the mist leaves clear once it is open (the old bridge: 14, so the three wake pockets join). The kernel ignores it; the client draws it.
 - No reward repeats a pocket's tool. A quest's reward item that a wake pocket lays on its ground names `instead`: an item that ground lacks, which a character who woke there gets in its place. The check refuses a reward item a pocket's ground lays with no `instead`, and an `instead` that the same ground lays too.
 - No quest is gated by race: `race` appears only inside a `when`, on a remark, a topic or a quest's `talk.variants`.
 - Your change may not move the value of anything that already exists by more than 10%. If it has to, a core maintainer re-anchors the values.

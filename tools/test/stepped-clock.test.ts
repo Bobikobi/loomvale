@@ -77,7 +77,7 @@ describe('the stepped clock: a frame is a step of game time and nothing else', (
     expect(b).not.toEqual(a);
   });
 
-  test('the layers held while counting are named', () => {
-    expect(MOVING_HOLDS).toEqual(['wind', 'water', 'air', 'fog', 'cloud']);
+  test('the layers held while counting are named, and the air (the rain, the fireflies) is not one of them', () => {
+    expect(MOVING_HOLDS).toEqual(['wind', 'water', 'fog', 'cloud']);
   });
 });

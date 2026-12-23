@@ -311,8 +311,9 @@ nothing read below 15px, measure 64ch.
 
 A living window into the valley (DECISIONS.md 2026-10-10): the home page's
 classic door draws the core kit as CSS sprites at a whole-number scale, plays
-the opening's first quest once (the bridge mended, the builder's plate rising
-on its post) and then only idles. The 2px ink frame, no radius, stays on the
+the opening's first work once (the first tree felled, the whole bridge crossed,
+a fire built on the far bank; the builder's plate stands on its post) and then
+only idles. The 2px ink frame, no radius, stays on the
 two doors and outlined buttons only; the hard offset shadow is retired and
 `--frame-shadow` is gone from the sheet. One accent, green, means go. Sprites
 are drawn at whole-number scales, `image-rendering: pixelated`; the art is the
@@ -477,7 +478,7 @@ package exists (GRUNT item 4).
 |---|---|---|
 | `GITHUB_TOKEN` | provided by Actions | the loop |
 | `HUB_GITHUB_TOKEN` | Vercel project env (read-only token) | `pnpm hub:data` in Vercel builds |
-| `VERCEL_DEPLOY_HOOK` | repository secret: the address from the Vercel project's Settings > Git > Deploy Hooks (it starts with `https://api.vercel.com/`; the refresh refuses anything else), set with `gh secret set VERCEL_DEPLOY_HOOK --repo Bobikobi/GAME`, pasting the value at the prompt | the hourly refresh |
+| `VERCEL_DEPLOY_HOOK` | repository secret: the address from the Vercel project's Settings > Git > Deploy Hooks (it starts with `https://api.vercel.com/`; the refresh refuses anything else), set with `gh secret set VERCEL_DEPLOY_HOOK --repo Bobikobi/loomvale`, pasting the value at the prompt | the hourly refresh |
 | `KV_REST_API_URL`, `KV_REST_API_READ_ONLY_TOKEN` | repository secrets (read-only: nothing can be written with the token) | the hourly refresh reads the usage counters |
 | `KV_REST_API_URL`, `KV_REST_API_TOKEN` (or `UPSTASH_REDIS_REST_URL`, `UPSTASH_REDIS_REST_TOKEN`) | Vercel project env, set by the Marketplace integration (the `KV_` names) | the S-1 functions |
 
@@ -503,7 +504,7 @@ too.
 
 ### 9.5 Handoffs
 
-`docs/team/HANDOFF_TEMPLATE.md` (this branch): one goal in a sentence, the
+A handoff has one shape: one goal in a sentence, the
 exact files, the proving command, the decision it implements, the model and
 effort to run it. `docs/team/GRUNT.md` is a list of handoffs in that shape.
 
