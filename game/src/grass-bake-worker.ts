@@ -56,7 +56,7 @@ const SEEN = 420;
 
 interface Pictures {
   unit: GrassUnit;
-  /** the ground's own px, as wide as its picture (which may be wider than the unit) */
+  /** the ground's own px, as wide as the unit */
   ground: ImageData;
   /** 1 where grass grows, 2 where a wall stands, a byte a px of the unit */
   marks: Uint8Array;
@@ -77,10 +77,12 @@ const jobs: Job[] = [];
 /** the units' pictures, each decoded once and kept until the queue is empty */
 const pictures = new Map<string, Promise<Pictures>>();
 
-async function read(url: string): Promise<ImageData> {
+/** A picture's px; `size`: cut to a unit's own size, as the game cuts its ground (decodeLayer), for the land's last column is narrower than its files. */
+async function read(url: string, size?: { w: number; h: number }): Promise<ImageData> {
   const res = await fetch(url);
   if (!res.ok) throw new Error(`${url} answered ${res.status}`);
-  const b = await createImageBitmap(await res.blob());
+  const blob = await res.blob();
+  const b = await (size ? createImageBitmap(blob, 0, 0, size.w, size.h) : createImageBitmap(blob));
   const c = new OffscreenCanvas(b.width, b.height).getContext('2d', { willReadFrequently: true });
   if (!c) throw new Error('no 2d context');
   c.drawImage(b, 0, 0);
@@ -91,7 +93,7 @@ async function read(url: string): Promise<ImageData> {
 function picturesOf(unit: GrassUnit): Promise<Pictures> {
   let p = pictures.get(unit.ground);
   if (!p) {
-    p = Promise.all([read(unit.ground), read(unit.mask), unit.walls ? read(unit.walls) : undefined]).then(([ground, mask, walls]) => {
+    p = Promise.all([read(unit.ground, unit), read(unit.mask), unit.walls ? read(unit.walls) : undefined]).then(([ground, mask, walls]) => {
       const marks = new Uint8Array(unit.w * unit.h);
       for (let j = 0; j < unit.h; j++) {
         for (let i = 0; i < unit.w; i++) {

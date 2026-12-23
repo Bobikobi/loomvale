@@ -1,3 +1,4 @@
+import { spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -7,7 +8,7 @@ import { afterAll, describe, expect, test } from 'vitest';
 
 import { type Draft, DraftIndex, type Gh, foldIndex, isRemoved } from '../src/art/drafts.js';
 import { type ListRow, coldCopy, deleteFromStore, parseList, rowsThatFail } from '../src/art/prune-apply.js';
-import { CLOSES_PATH, readCloses } from '../src/art/prune-cli.js';
+import { readCloses, scanUses } from '../src/art/prune-cli.js';
 import { type Choice, type PickClose, type PruneInput, planPrune, protectedBy, sampleFor } from '../src/art/prune.js';
 
 const scratch = mkdtempSync(join(tmpdir(), 'art-prune-test-'));
@@ -405,11 +406,31 @@ describe('the removal', () => {
   });
 });
 
+describe('the uses of a draft', () => {
+  test('a job spec in the private record counts, a list of drafts there does not', () => {
+    const root = mkdtempSync(join(scratch, 'uses-'));
+    spawnSync('git', ['init', '-q', root]);
+    const d = draft('used');
+    const jobs = join(root, 'record/jobs');
+    mkdirSync(join(jobs, 'pixellab'), { recursive: true });
+    mkdirSync(join(root, 'record/public/docs/art'), { recursive: true });
+    writeFileSync(join(root, 'record/public/docs/art/triage-1.md'), d.id);
+    const more = [jobs, join(root, 'record/public'), join(root, 'none')];
+    expect(scanUses([d], root, more).size).toBe(0);
+    writeFileSync(join(jobs, 'pixellab/spec.json'), JSON.stringify({ image: d.id }));
+    expect(scanUses([d], root, more).get(d.id)).toEqual(['pixellab/spec.json']);
+  });
+});
+
 describe('the closed picks file', () => {
-  test('is read from where the code says, and sits outside the kit:gen specs that tools/kit-gen/*.json holds', () => {
-    expect(CLOSES_PATH.split('/')).toHaveLength(4); // tools/kit-gen/prune/pick-closes.json, one folder below the specs
-    const closes = readCloses();
-    expect(closes.length).toBeGreaterThan(0);
-    for (const c of closes) expect(c.id).toMatch(/^[a-z0-9-]+$/);
+  test('is read from the job files of the checkout when there is no private record, and a missing one is no close', () => {
+    const root = mkdtempSync(join(scratch, 'closes-'));
+    expect(readCloses(root)).toEqual([]);
+    mkdirSync(join(root, '.scratch/art-jobs/prune'), { recursive: true });
+    const put = (closes: object[]): void => writeFileSync(join(root, '.scratch/art-jobs/prune/pick-closes.json'), JSON.stringify({ closes }));
+    put([{ id: 'a-pick', closed: '2026-12-01', decision: 'B', lost: ['a'] }]);
+    expect(readCloses(root).map((c) => c.id)).toEqual(['a-pick']);
+    put([{ id: 'a-pick' }]);
+    expect(() => readCloses(root)).toThrow(/a close needs id, closed, decision and lost/);
   });
 });

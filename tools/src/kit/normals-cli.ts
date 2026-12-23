@@ -90,7 +90,7 @@ export function refreshNormals(opts: { root?: string; names?: readonly string[];
 }
 
 /**
- * Writes the map of every painted land's sheet of plate pieces (the woods: normalRects, one frame a tree) that is missing or stale, and its row of the lock
+ * Writes the map of every painted land's sheet of plate pieces (the woods and the cuts: normalRects, one frame a piece) that is missing or stale, and its row of the lock
  * (`painted:<scene>.woods`, the sheet's and the trees' rectangles' hashes).
  */
 export function refreshPaintedNormals(opts: { root?: string; force?: boolean } = {}): { written: number; current: number } {
@@ -103,8 +103,9 @@ export function refreshPaintedNormals(opts: { root?: string; force?: boolean } =
       current++;
       continue;
     }
-    const data = JSON.parse(readFileSync(p.data, 'utf8')) as { trees: { sx: number; sy: number; w: number; h: number }[] };
-    writeFileSync(p.map, encodeNormal(normalRects(PNG.sync.read(readFileSync(p.sheet)), data.trees)));
+    type Rect = { sx: number; sy: number; w: number; h: number };
+    const data = JSON.parse(readFileSync(p.data, 'utf8')) as { trees?: Rect[]; pieces?: Rect[] };
+    writeFileSync(p.map, encodeNormal(normalRects(PNG.sync.read(readFileSync(p.sheet)), data.trees ?? data.pieces ?? [])));
     lock.maps[p.key] = `${fileHash(p.sheet)}+${fileHash(p.data)}`;
     written++;
   }

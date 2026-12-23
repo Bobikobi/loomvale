@@ -5,6 +5,7 @@
  *
  *   town-noon          the town square at noon, clear sky: today's route, unchanged (the default)
  *   town-night         the same ground and route at night, the lamps lit
+ *   town-dusk          the same ground and route while the evening comes: the leg holds 17:00, when the lamps and the windows first light the ground
  *   woods-torch-night  the woods at night, her torch held among the trunks
  *   meadow-wind        the meadow's tall grass at noon, the hour's wind blowing
  *   cross-valley       a minute's walk across several painted units, for the hitch when a unit is first drawn
@@ -21,7 +22,7 @@ import type { Page } from '../../game/e2e/cdp';
 import { teleport } from '../../game/e2e/teleport';
 import { FUTURE_READY, futureLoadSetup } from './future-load';
 
-export const SCENE_NAMES = ['town-noon', 'town-night', 'woods-torch-night', 'camp-night', 'camp-fire-night', 'meadow-wind', 'cross-valley', 'town-rain', 'future-load'] as const;
+export const SCENE_NAMES = ['town-noon', 'town-night', 'town-dusk', 'woods-torch-night', 'camp-night', 'camp-fire-night', 'meadow-wind', 'cross-valley', 'town-rain', 'future-load'] as const;
 export type SceneName = (typeof SCENE_NAMES)[number];
 export const DEFAULT_SCENE: SceneName = 'town-noon';
 
@@ -81,6 +82,18 @@ export interface Expect {
   js: string;
 }
 
+/**
+ * The tile the town square's start tiles are counted from. The walk to the square stops on the tile she happens to reach: 18,3 on every run of 20.12 and the first of 22.12, 18,2 on the
+ * painted nightly's busy run, and from 18,2 none of the start tiles has the band open ("no free ground for the route near the town-noon place", 39-53% blocked). The map and the circles
+ * of the ground were the same on both (a kernel read of the two maps and the recorder's own count): only where she stood moved. The squares' scenes count from this tile, wherever she
+ * stands; she walks to the start tile chosen from it.
+ */
+export const SQUARE_ANCHOR: readonly [number, number] = [18, 3];
+
+/** The tile a scene's start tiles are counted from: the fixed anchor for a scene on the town square while that tile is open on the map (a map change that closes it falls back to where she stands, so the anchor never points into a wall), else where she stands after the walk to its place (the walk across the valley has no band: it starts where she stands). */
+export const anchorOf = (scene: Pick<Scene, 'place' | 'route'>, standing: readonly [number, number], open: (tx: number, ty: number) => boolean = () => true): [number, number] =>
+  scene.place.kind === 'square' && scene.route === 'band' && open(SQUARE_ANCHOR[0], SQUARE_ANCHOR[1]) ? [SQUARE_ANCHOR[0], SQUARE_ANCHOR[1]] : [standing[0], standing[1]];
+
 /** Today's start tiles: the walk's own tile, then eastward along the town square's open band. */
 export const SQUARE_STARTS: readonly [number, number][] = [[0, 0], [2, 0], [3, 0], [2, 1], [4, 0], [1, 1]];
 
@@ -95,6 +108,8 @@ export function startsAround(radius = 4): [number, number][] {
 const NIGHT: Expect[] = [{ what: 'the night (the world is not dark: the hour did not take)', js: `window.__game.world.night > 0.15` }];
 /** The town's lamp posts stand: the painted land's lamps, which burn in the night's hours (in town no lantern is lit, the game keeps it out where she is safe). */
 const LAMPS: Expect[] = [{ what: 'the lamps (the land has no lamp posts)', js: `window.__game.world.lamps.length > 0` }];
+/** The evening has not come: the lamps' first minute (17:00, light.ts GATES) is still ahead with room for the walk to the start, so the leg holds it. */
+const BEFORE_LAMPS: Expect[] = [{ what: 'the afternoon (the lamps\' hour has passed: the leg would not hold their first minute)', js: `window.__painted.litMinute >= 960 && window.__painted.litMinute < 1014` }];
 /** Her own fire burns and the scene draws it (`fire: true` scenes): the kernel holds it, and the world has the fire's look. */
 const OWN_FIRE_BURNS: Expect[] = [{ what: 'her own fire (the kindle was refused or the scene did not draw it)', js: `!!window.__game.session.state.player.own && window.__game.world.fires.has('own')` }];
 /** The tiles beside her the kindle is tried on, nearest first (it takes only the next tiles). */
@@ -149,6 +164,20 @@ export const SCENES: Record<SceneName, Scene> = {
     max_blocked: 0.2,
     lantern: false,
     expects: [...NIGHT, ...LAMPS],
+  },
+  'town-dusk': {
+    name: 'town-dusk',
+    about: 'the town square as the evening comes: the clock runs from 16:10 through the setup, and the leg holds 17:00, when every lamp and window lays its first light',
+    // 1.2 minutes a second: the walk to the start and the warm-up take 10 to 35 s, the leg's 45 s are 54 minutes, so 17:00 falls inside it
+    minute: 970,
+    query: SKY_QUERY,
+    place: { kind: 'square' },
+    route: 'band',
+    leg_ms: 45_000,
+    starts: SQUARE_STARTS,
+    max_blocked: 0.2,
+    lantern: false,
+    expects: [...BEFORE_LAMPS, ...LAMPS],
   },
   'woods-torch-night': {
     name: 'woods-torch-night',

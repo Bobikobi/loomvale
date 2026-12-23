@@ -36,6 +36,8 @@ export interface Glow {
   rays?: number;
   /** a few uneven lobes instead of one disc, so smoke does not read as a ball */
   lobes?: boolean;
+  /** one thin soft line round an ellipse `ring` times as high as it is wide, instead of a disc: a ring lying on water */
+  ring?: number;
 }
 
 /** What a flight needs of a kind: how long, how fast, where from and how it fades. Glows (`AirSpec`) and bodies (`BodySpec`) both fly on it. */
@@ -296,6 +298,8 @@ export interface FireNow {
   y: number;
   /** its smoke rises (full, steady, low) */
   smokes: boolean;
+  /** how far over its foot each part starts, for a fire that is its own piece (fires.ts FIRE_LOOKS); the ring's when left out */
+  rise?: { smoke: number; sparks: number; pop: number };
   /** its embers rise (not the last embers, not out) */
   sparks: boolean;
   /** ms between embers at this burn */
@@ -309,10 +313,11 @@ export interface FireNow {
 /** A fire's smoke, embers and pops, at the classic door's points over its sprite. */
 export function fireAir(f: FireNow, amb: { fireSmoke: number; fireEmbers: number }): [AirSource, AirSource, AirSource & { burst: { seq: number; n: number } }] {
   const at = { ground: f.y };
+  const rise = f.rise ?? FIRE_RISE;
   return [
-    { ...at, key: `smoke:${f.id}`, spec: SMOKE, rate: { every: 550, cap: amb.fireSmoke }, x: f.x + f.lean * 1.5, y: f.y - FIRE_RISE.smoke, emitting: f.smokes },
-    { ...at, key: `ember:${f.id}`, spec: EMBER, rate: { every: f.emberEvery, cap: amb.fireEmbers }, x: f.x + f.lean * 1.2, y: f.y - FIRE_RISE.sparks, emitting: f.sparks },
-    { ...at, key: `pop:${f.id}`, spec: POP, rate: { every: 0, cap: 0 }, x: f.x, y: f.y - FIRE_RISE.pop, emitting: false, burst: { seq: f.popSeq, n: f.popN } },
+    { ...at, key: `smoke:${f.id}`, spec: SMOKE, rate: { every: 550, cap: amb.fireSmoke }, x: f.x + f.lean * 1.5, y: f.y - rise.smoke, emitting: f.smokes },
+    { ...at, key: `ember:${f.id}`, spec: EMBER, rate: { every: f.emberEvery, cap: amb.fireEmbers }, x: f.x + f.lean * 1.2, y: f.y - rise.sparks, emitting: f.sparks },
+    { ...at, key: `pop:${f.id}`, spec: POP, rate: { every: 0, cap: 0 }, x: f.x, y: f.y - rise.pop, emitting: false, burst: { seq: f.popSeq, n: f.popN } },
   ];
 }
 
@@ -483,11 +488,11 @@ export class AirFlight {
     this.put(this.free_, now, spot(), drift, riseScale);
   }
 
-  /** `n` pieces at once, past the rate and the cap. */
-  burst(now: number, n: number, spot: () => readonly [number, number, number?]): void {
+  /** `n` pieces at once, past the rate and the cap; with a `gap` (ms) each is born that much after the one before it. */
+  burst(now: number, n: number, spot: () => readonly [number, number, number?], gap = 0): void {
     for (let i = 0; i < n; i++) {
       this.sweep(now);
-      this.put(this.free_, now, spot());
+      this.put(this.free_, now + i * gap, spot());
     }
   }
 

@@ -4,10 +4,8 @@ import { isAbsolute, join, relative } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import ts from 'typescript';
 import { JSON_PATH as ANGLES_JSON, MD_PATH as ANGLES_MD } from './angles/valley-angles.js';
-import { INDEX_PATH } from './art/drafts.js';
-import { ANIM_JSON, ANIM_MD, GAPS_MD, SUMMARY_MD } from './art/tags-pages.js';
+import { GAPS_MD } from './art/tags-pages.js';
 import { DECISIONS_DIR, DECISIONS_FILE } from './decisions/entry-cap.js';
-import { REPO_ROOT } from './load.js';
 import { JSON_PATH as INV_JSON, MD_PATH as INV_MD } from './valley-inventory.js';
 
 export type Stage = 'build' | 'handover' | 'all';
@@ -24,9 +22,9 @@ type ReadTestSources = () => Iterable<[string, string]>;
 const ROOT_TESTS = ['kernel', 'tools', 'schema', 'mcp', 'game', 'server'] as const;
 const ROOT_SOURCE = new Set(ROOT_TESTS);
 const TEST_FILE = /(?:^|\/)test\/.*\.test\.[cm]?[jt]sx?$/;
-// Inputs and outputs checked by generated-docs-fresh.test.ts, including stalePages().
+// Inputs and outputs checked by generated-docs-fresh.test.ts.
 const GENERATED_DOC_PATHS = new Set([
-  ANGLES_JSON, ANGLES_MD, INV_JSON, INV_MD, ANIM_JSON, ANIM_MD, GAPS_MD, SUMMARY_MD, relative(REPO_ROOT, INDEX_PATH),
+  ANGLES_JSON, ANGLES_MD, INV_JSON, INV_MD, GAPS_MD,
 ]);
 
 function* readTestSources(root = process.cwd()): Iterable<[string, string]> {

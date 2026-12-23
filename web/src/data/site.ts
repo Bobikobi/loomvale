@@ -6,9 +6,10 @@
 import type { HubData } from '@game/schema/hub';
 import fixture from '../../../schema/test/fixtures/hub-data.json';
 import { playDoor } from '../../../tools/src/site/door';
+import { OPENING } from './opening';
 
 /** The repository on GitHub; the game's own copy is REPO_URL in game/src/config.ts. */
-export const REPO = 'https://github.com/Bobikobi/GAME';
+export const REPO = 'https://github.com/Bobikobi/loomvale';
 export const repoFile = (path: string): string => `${REPO}/blob/develop/${path}`;
 export const repoTree = (path: string): string => `${REPO}/tree/develop/${path}`;
 
@@ -59,7 +60,7 @@ export const GAME_LD = {
   '@context': 'https://schema.org',
   '@type': 'VideoGame',
   name: 'Loomvale',
-  description: 'A free pixel-art game in the browser: wake by the river, mend the old bridge and bring the valley back. Every place and quest in it was added by a builder.',
+  description: `A free pixel-art game in the browser: ${OPENING}. Every place and quest in it was added by a builder.`,
   url: '/',
   genre: ['Role-playing', 'Pixel art', 'Community-built'],
   applicationCategory: 'Game',
