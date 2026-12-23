@@ -48,7 +48,6 @@ export function say(ui: UI, speaker: string | null, pages: string[], options: Op
       done = true;
       sound.sfx('click', { detune: 0 });
       window.clearInterval(timer);
-      window.removeEventListener?.('resize', place);
       ui.pop(layer);
       resolve(value);
     };

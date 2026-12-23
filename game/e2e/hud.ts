@@ -320,6 +320,15 @@ async function headerlessWindowsClose(page: Page): Promise<void> {
       return r.left >= panel.left && r.right <= panel.right + 0.5 && r.top >= panel.top && r.bottom <= panel.bottom;
     })()`);
     if (!inside) throw new Error(`${window}: the Close is not inside the window`);
+    const under = await page.eval<string[]>(`(() => {
+      const close = document.querySelector('.panel-layer .window-menu .btn.close');
+      const r = close.getBoundingClientRect();
+      return [...document.querySelectorAll('.panel-layer > .panel button, .panel-layer > .panel input')]
+        .filter((el) => !el.closest('.window-menu'))
+        .filter((el) => { const o = el.getBoundingClientRect(); return o.width > 0 && o.left < r.right - 0.5 && o.right > r.left + 0.5 && o.top < r.bottom - 0.5 && o.bottom > r.top + 0.5; })
+        .map((el) => el.getAttribute('aria-label') || el.textContent);
+    })()`);
+    if (under.length > 0 && window === 'Gear') throw new Error(`${window}: the Close covers ${under.join(', ')}`);
     const [width, height] = strip.size;
     if (width < 48 || height < 48) throw new Error(`${window}: the Close is ${strip.size.join(' x ')} px, under the 48 px touch size`);
     await page.tap('.window-menu .btn.close', 'Close');

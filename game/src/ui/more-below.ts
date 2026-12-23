@@ -6,7 +6,7 @@ import { h } from './dom';
 
 export function markMore(scroller: HTMLElement, host: HTMLElement): void {
   if (typeof ResizeObserver !== 'function' || typeof MutationObserver !== 'function') return;
-  const mark = h('span', { class: 'more-below', 'aria-hidden': 'true', hidden: true }, '▼');
+  const mark = h('span', { class: 'window-more', 'aria-hidden': 'true', hidden: true }, '▼');
   host.append(mark);
   const update = () => {
     mark.hidden = scroller.scrollHeight - scroller.clientHeight - scroller.scrollTop < 2;

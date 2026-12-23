@@ -134,7 +134,7 @@ async function cutWindowsSayMore(page: Page): Promise<void> {
       const body = panel.querySelector('.panel-body');
       const box = panel.getBoundingClientRect();
       const within = (el) => { const r = el.getBoundingClientRect(); return r.width > 0 && r.left >= box.left - 0.5 && r.right <= box.right + 0.5 && r.top >= box.top - 0.5 && r.bottom <= box.bottom + 0.5; };
-      const mark = panel.querySelector('.more-below');
+      const mark = panel.querySelector('.window-more');
       return { cut: body.scrollHeight > body.clientHeight + 1, mark: !!mark && !mark.hidden && within(mark), close: within(panel.querySelector('header .btn.close')) };
     })()`);
     if (seen.cut !== seen.mark) throw new Error(`${name}: ${seen.cut ? 'words run past the edge with no sign of more' : 'a sign of more with nothing more'}`);

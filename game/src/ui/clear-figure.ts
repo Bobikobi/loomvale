@@ -30,12 +30,14 @@ const onItsSide = (): boolean => typeof window !== 'undefined' && window.matchMe
 
 /** The dialogue's box into the side the figure is not on. */
 export function standBeside(layer: HTMLElement, box: HTMLElement, figure: Box | undefined): void {
+  layer.classList.remove('side-left', 'side-right');
+  box.style.maxWidth = '';
   if (!figure || !onItsSide()) return;
   const pad = getComputedStyle(layer);
   const spot = dialogSide(figure, parseFloat(pad.paddingLeft), window.innerWidth - parseFloat(pad.paddingRight));
-  layer.classList.toggle('side-left', spot?.side === 'left');
-  layer.classList.toggle('side-right', spot?.side === 'right');
-  box.style.maxWidth = spot ? `${spot.width}px` : '';
+  if (!spot) return;
+  layer.classList.add(`side-${spot.side}`);
+  box.style.maxWidth = `${spot.width}px`;
 }
 
 /** The action label off the figure; it keeps its height over the screen's foot and moves only across. */

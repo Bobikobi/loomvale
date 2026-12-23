@@ -639,7 +639,7 @@ function openStall(ui: UI): void {
       h(
         'section',
         { class: 'shop-stall' },
-        h('h2', { class: 'ui-plaque cell-title' }, 'Trader'),
+        h('div', { class: 'window-band' }, h('h2', { class: 'ui-plaque cell-title' }, 'Trader')),
         h('p', { class: 'kit-caption' }, 'Drag an item to a stall slot, or tap an item and then a slot.'),
         h('div', { class: 'shop-slots' }, slots),
         h(
@@ -951,7 +951,7 @@ export function openShop(ui: UI, npcId: string): void {
         : null;
     detail.clear();
     splitBody(p, h('section', { class: 'trader-stock' },
-      h('h2', { class: 'ui-plaque cell-title' }, title),
+      h('div', { class: 'window-band' }, h('h2', { class: 'ui-plaque cell-title' }, title)),
       tabs(shop.buys ? ['buy', 'sell'] : ['buy'], current, (n) => {
         if (n === current) return;
         current = n as 'buy' | 'sell';
