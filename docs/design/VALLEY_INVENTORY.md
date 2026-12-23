@@ -646,9 +646,9 @@ Taken under a painted base: the painting covers every tile, so the ground's tile
 | core/oak-trees#14 | node | 19,18 | rich | gives core/log; core/base-kit:props/tree_oak | content/core/resources/oak-trees.json |
 | core/oak-trees#15 | node | 21,24 | rich | gives core/log; core/base-kit:props/tree_oak | content/core/resources/oak-trees.json |
 | core/oak-trees#16 | node | 28,20 | rich | gives core/log; core/base-kit:props/tree_oak | content/core/resources/oak-trees.json |
-| core/oak-trees#2 | node | 2,10 | rich | gives core/log; core/base-kit:props/tree_oak | content/core/resources/oak-trees.json |
+| core/oak-trees#2 | node | 3,20 | rich | gives core/log; core/base-kit:props/tree_oak | content/core/resources/oak-trees.json |
 | core/oak-trees#3 | node | 1,13 | rich | gives core/log; core/base-kit:props/tree_oak | content/core/resources/oak-trees.json |
-| core/oak-trees#4 | node | 5,11 | rich | gives core/log; core/base-kit:props/tree_oak | content/core/resources/oak-trees.json |
+| core/oak-trees#4 | node | 2,8 | rich | gives core/log; core/base-kit:props/tree_oak | content/core/resources/oak-trees.json |
 | core/oak-trees#5 | node | 14,10 | rich | gives core/log; core/base-kit:props/tree_oak | content/core/resources/oak-trees.json |
 | core/oak-trees#6 | node | 27,6 | rich | gives core/log; core/base-kit:props/tree_oak | content/core/resources/oak-trees.json |
 | core/oak-trees#7 | node | 20,7 | rich | gives core/log; core/base-kit:props/tree_oak | content/core/resources/oak-trees.json |
@@ -730,8 +730,8 @@ Taken under a painted base: the painting covers every tile, so the ground's tile
 | props/dead_tree@12,5 | prop | 12,5 | rich | core/base-kit:props/dead_tree | content/core/map.json |
 | props/dead_tree@13,6 | prop | 13,6 | rich | core/base-kit:props/dead_tree | content/core/map.json |
 | props/dead_tree@18,8 | prop | 18,8 | rich | core/base-kit:props/dead_tree | content/core/map.json |
-| props/dead_tree@25,10 | prop | 25,10 | rich | core/base-kit:props/dead_tree | content/core/map.json |
-| props/dead_tree@26,5 | prop | 26,5 | rich | core/base-kit:props/dead_tree | content/core/map.json |
+| props/dead_tree@22,15 | prop | 22,15 | rich | core/base-kit:props/dead_tree | content/core/map.json |
+| props/dead_tree@25,6 | prop | 25,6 | rich | core/base-kit:props/dead_tree | content/core/map.json |
 | props/grass_tall@10,26 | prop | 10,26 | rich | core/base-kit:props/grass_tall | content/core/map.json |
 | props/grass_tall@10,27 | prop | 10,27 | rich | core/base-kit:props/grass_tall | content/core/map.json |
 | props/grass_tall@11,26 | prop | 11,26 | rich | core/base-kit:props/grass_tall | content/core/map.json |
