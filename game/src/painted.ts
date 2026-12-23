@@ -1068,6 +1068,7 @@ export class PaintedMount {
   private gustAtArt(x: number, y: number, time: number): number {
     return gustStrengthAt(x - this.x0 * TILE_PX, y - this.y0 * TILE_PX, time / 1000, this.wind);
   }
+  private litGraded?: readonly GradedRow[];
   private litMinute = -1;
   /** the light of the land's world, row by row over the day */
   private rows: LightRow[] = [];
@@ -5004,8 +5005,11 @@ export class PaintedMount {
   /** The sun, from the clock: the renderer's far light over the relief, the shadow's colour, and each piece's share of other pieces' shade. */
   private applyLight(force = false): void {
     const minute = Math.floor(this.minuteNow());
-    if (!force && minute === this.litMinute) return;
+    // the day's evening may be chosen, or a new sky may change it, within a minute: the mist takes its tones from that evening's grade
+    const graded = this.world.gradedRows;
+    if (!force && minute === this.litMinute && graded === this.litGraded) return;
     this.litMinute = minute;
+    this.litGraded = graded;
     const table = sunTableOf(this.bundle.params.light?.sun as never);
     const l = dayLit(litAt(this.rows, minute, this.hold.has('twohours')), sunAt(table, minute), this.dayAt(minute));
     this.lit = l;
@@ -5066,7 +5070,7 @@ export class PaintedMount {
     this.fogRgb = fogColour(l);
     this.fogLight = { flat: groundLightOf(l).flat };
     this.fogSky = fogSkyOf(this.fogRgb);
-    this.mist?.light(mistTonesAt(this.rows, minute, this.hold.has('twohours'), this.world.gradedRows), mistDayAt(this.rows, minute, this.hold.has('twohours')));
+    this.mist?.light(mistTonesAt(this.rows, minute, this.hold.has('twohours'), graded), mistDayAt(this.rows, minute, this.hold.has('twohours')));
     this.mist?.readLevers();
     this.fogBurn = this.hold.has('noburn') ? 0 : burnOf(l.elev);
     const lit = !this.hold.has('oldfog');
