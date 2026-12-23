@@ -686,7 +686,8 @@ class Outline {
       const k = key(d);
       let list = this.feet.get(k);
       if (!list) this.feet.set(k, (list = []));
-      if (list.length < count.get(k)!) {
+      // two feet of one value stand on one spot: each is in once, never one of them twice
+      if (list.length < count.get(k)! && !list.includes(d)) {
         list.push(d);
         come.push(d);
       }

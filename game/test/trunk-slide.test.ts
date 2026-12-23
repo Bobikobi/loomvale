@@ -283,10 +283,28 @@ describe('swept round-foot contact', () => {
       expect(Math.hypot(x + dx * nearest - disc.x, y + dy * nearest - disc.y)).toBeGreaterThanOrEqual(expanded - 1e-6);
     }
     expect(walked).toBeLessThanOrEqual(8);
+    // the walker itself does not stop at that corner: the trunk's lower side is open, so she takes it, never into the refused tile and never inside the trunk
     const reports = walker.frame([1, 0], msFor(8), STEP_MS, wall, [disc]);
-    expect(walker.walked).toBeCloseTo(walked, 8);
+    expect(walker.walked).toBeGreaterThan(7.9);
+    expect(walker.x).toBeCloseTo(301.189, 2);
+    expect(walker.y).toBeCloseTo(316.367, 2);
+    expect(clearance(walker, disc)).toBeGreaterThanOrEqual(-1e-6);
+    expect(reports).toEqual([]);
+    for (let i = 0; i < 120; i++) {
+      walker.frame([1, 0], 1000 / 60, STEP_MS, wall, [disc]);
+      expect(clearance(walker, disc)).toBeGreaterThanOrEqual(-1e-6);
+    }
+    expect(walker.x).toBeGreaterThan(500);
+  });
+
+  test('with both sides of the trunk shut she rises along the tangent to the corner and stands', () => {
+    const wall: Open = (x, y) => x !== 5 || (y !== 4 && y !== 5);
+    const disc = { x: 316, y: 320, r: 9 };
+    const walker = at(305, 320 - Math.sqrt(expanded ** 2 - 11 ** 2));
+    const reports = walker.frame([1, 0], msFor(8), STEP_MS, wall, [disc]);
+    for (let i = 0; i < 120; i++) walker.frame([1, 0], 1000 / 60, STEP_MS, wall, [disc]);
     expect(walker.x).toBe(5 * ART_PX - BODY_BOX.w / 2);
-    expect(walker.y).toBeLessThan(disc.y - Math.sqrt(expanded ** 2 - 11 ** 2));
+    expect(walker.y).toBeCloseTo(308.396, 2);
     expect(clearance(walker, disc)).toBeGreaterThanOrEqual(-1e-6);
     expect(reports).toEqual([]);
   });

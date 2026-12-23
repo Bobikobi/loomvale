@@ -3146,6 +3146,8 @@ export class WorldScene extends Phaser.Scene {
     app.painted?.bind(session);
     this.placePlayer(session.pos[0], session.pos[1]);
     app.painted?.placesRestored(session.state.player.restored);
+    // the walker's outline of the land's round feet is made here, before the waking fade, never in a walking frame: tens of milliseconds, once for a land's feet
+    if (this.kitFeet) this.body.learn(this.kitFeet(session, app.painted?.trunkDiscs));
     this.stepOutOfBlocks(session);
     this.faceFrame();
     this.idleSince = this.time.now;
