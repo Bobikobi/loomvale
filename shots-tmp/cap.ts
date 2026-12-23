@@ -104,6 +104,8 @@ try {
           if (sh.js) await page.eval(sh.js);
           if (sh.wait) await page.waitFor(sh.wait, sh.id, 400_000);
           let calm = await settle(page, sh.settle ?? 700);
+          // a slow machine lets the day end under the shot: its window is closed before the picture
+          if (await page.eval<boolean>(`(() => { const b = [...document.querySelectorAll('.panel button')].find((x) => x.textContent.includes('On we go')); if (b) b.click(); return !!b; })()`)) calm = await settle(page, 4000);
           if (s.name.startsWith('p-') || s.plan) { if (await page.eval<boolean>(`!!document.querySelector('.dialog')`)) { await closeBoxes(page); await page.eval('(window.__game.ui.closeAll(), 1)'); calm = await settle(page, 700); } }
           await snap(sh.id, { what: sh.what, at: await page.eval(VIEW), ms: Date.now() - t1, ...(calm < 3 ? { unsettled: true } : {}) });
           console.log(`${sh.id} ${((Date.now() - t1) / 1000).toFixed(1)} s${calm < 3 ? ' UNSETTLED' : ''}`);
