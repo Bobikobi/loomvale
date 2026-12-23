@@ -218,6 +218,9 @@ export class RoomScene extends Phaser.Scene {
     this.rings.reset();
     this.scale.on('resize', this.fit, this);
     this.events.once('shutdown', () => {
+      // the valley holds this scene again a step before the next visit builds it (world.ts, enter): until then it takes no lightning, and nothing destroyed with this visit is touched
+      this.ready = false;
+      this.stormTint = undefined;
       this.scale.off('resize', this.fit, this);
       app.ui.setPrompt('');
     });
