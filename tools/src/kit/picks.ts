@@ -11,7 +11,6 @@
  *   more draws of one entry into the spec entry's `notes`, which the prompt builders append after the detail.
  */
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
-import { relative } from 'node:path';
 
 import { readHeld, withHeld } from '../art/picks-home.js';
 import { type DrawerId, type KaggleRecipe, KAGGLE_RECIPE_NAMES } from './drawers.js';
@@ -32,6 +31,8 @@ export interface PickLine {
   model_key?: string;
   round?: number;
   candidate?: number;
+  /** Its seed, prompt and note are in a row this machine does not hold (`art/picks-home.ts`). */
+  away?: true;
 }
 
 export function parsePickLines(text: string): PickLine[] {
@@ -48,7 +49,7 @@ export function readPicks(path: string, root?: string): PickLine[] {
   const lines = parsePickLines(readFileSync(path, 'utf8'));
   if (root === undefined) return lines;
   const held = readHeld(root);
-  return lines.map((l, i) => withHeld(l, relative(root, path), i + 1, held));
+  return lines.map((l) => withHeld(l, held));
 }
 
 export interface PickPlan {
@@ -87,7 +88,7 @@ export function pickPlan(name: string, picks: readonly PickLine[], ctx: PickCont
   const sameRoute = line.drawer === undefined || line.drawer === ctx.drawer;
   const takesSeed = sameRoute && (ctx.drawer === 'kaggle' || ctx.drawer === 'local');
   if (takesSeed && typeof line.seed === 'number' && Number.isInteger(line.seed)) plan.seed = line.seed;
-  if (takesSeed && line.drawer !== undefined && line.seed === undefined) plan.seedAway = true; // these routes always have one; a line that never had says null
+  if (takesSeed && line.away === true) plan.seedAway = true;
   if (ctx.drawer === 'kaggle' && sameRoute && !recipeIsExplicit(ctx.env) && line.model_key !== undefined
     && (KAGGLE_RECIPE_NAMES as readonly string[]).includes(line.model_key)) plan.recipe = line.model_key as KaggleRecipe;
   return plan.seed === undefined && plan.recipe === undefined && plan.seedAway === undefined ? null : plan;

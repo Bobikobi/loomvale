@@ -61,8 +61,8 @@ describe('the record guard', () => {
     git('commit', '-qm', 'picks');
     put(file, line('new') + line('old', { prompt: 'an old oak', seed: 3 }) + line('scripted', { seed: null, note: '' }));
     expect(found()).toEqual([]);
-    put(file, line('old', { prompt: 'an old oak', seed: 3 }) + line('a', { seed: 0 }) + line('b', { prompt: 'p', note: 'n' }));
-    expect(recordIssues('HEAD', dir).map((i) => [i.where, i.message.slice(0, i.message.indexOf('): '))])).toEqual([['a', 'a new row with seed (run `pnpm art:picks move`'], ['b', 'a new row with prompt, note (run `pnpm art:picks move`']]);
+    put(file, line('old', { prompt: 'an old oak', seed: 3 }) + line('old', { round: 2, seed: 3, prompt: 'an old oak' }) + line('a', { seed: 0 }) + line('b', { prompt: 'p', note: 'n' }));
+    expect(recordIssues('HEAD', dir).map((i) => [i.where, i.message.slice(0, i.message.indexOf('): '))])).toEqual([['old', 'a new row with prompt, seed (run `pnpm art:picks move`'], ['a', 'a new row with seed (run `pnpm art:picks move`'], ['b', 'a new row with prompt, note (run `pnpm art:picks move`']]);
   });
 
   it('takes no new row in the public drafts index, and names the command that moves them', () => {

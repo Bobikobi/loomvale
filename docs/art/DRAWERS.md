@@ -247,7 +247,7 @@ from three blind seeds. Two small pieces close the loop, and neither adds a seco
   that pick different recipes go up in separate kernel runs (a kernel loads one model). `--dry` prints a
   `pick of <date>: seed, recipe` line for each entry that carries one. The manifest itself is never written by
   `kit:gen`: `content/kit/core/kit.json` cites its lines by number. A line you add by hand from a run's manifest goes through
-  `pnpm art:picks move`, which takes the three fields of your branch's new lines over; `pnpm check` refuses a new line that still has them.
+  `pnpm art:picks move`, which takes the three fields of your branch's new lines over and leaves the row's id (`record`) in the line (without the private repo: `--local`, and the rows stay in your checkout); `pnpm check` refuses a new line that still has them.
 - **One run with the pick, one with a new seed.** Run the wave once as it is (the picked seed is drawn again, a
   safe baseline), then once with `--no-picks` and a new `KAGGLE_SEED`, and compare the two in the gallery: two
   draws replace three blind seeds. A new winner is recorded in the picks manifest the way the earlier ones were.

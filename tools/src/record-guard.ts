@@ -51,8 +51,9 @@ export function privateRows(file: string, text: string): Map<string, { where: st
     }
     if (picks) {
       const held = heldOf(value as Obj);
-      const name = (value as Obj)['name'];
-      if (Object.keys(held).length > 0) out.set(JSON.stringify([name, held]), { where: typeof name === 'string' ? name : `line ${i + 1}`, field: `${Object.keys(held).join(', ')} (run \`pnpm art:picks move\`)` });
+      const line = value as Obj;
+      const name = line['name'];
+      if (Object.keys(held).length > 0) out.set(JSON.stringify([...['name', 'sprite', 'spec', 'draft', 'round', 'candidate'].map((k) => line[k]), held]), { where: typeof name === 'string' ? name : `line ${i + 1}`, field: `${Object.keys(held).join(', ')} (run \`pnpm art:picks move\`)` });
     }
     for (const o of objects(value)) {
       const field = WORDS.find((k) => said(o[k])) ?? (prompts && !picks && said(o['prompt']) ? 'prompt' : said(o['verdict']) && (Array.isArray(o['shown']) || said(o['en'])) ? 'a verdict' : undefined);

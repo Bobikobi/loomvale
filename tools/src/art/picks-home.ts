@@ -3,12 +3,13 @@
  * lines by number. How the draw was made, its prompt, seed and note, is a production record and is kept in `picks.jsonl` of the job files
  * (`jobs-home.ts`), one row a line.
  *
- * A row finds its line by the line's own public text, so a line that got another number in a merge keeps its row; lines whose public text is
- * the same (candidates of one entry) are told apart by their number.
+ * The public line names its row by a random id (`record`), so a merge that renumbers the lines or an edit of the public text loses nothing.
  *
  *   pnpm art:picks move [--all] [manifest...]   takes the private fields of the branch's new lines over (`--all`: of every line)
+ *
+ * Without the private repo the rows stay in the checkout's own job files (`.scratch/art-jobs/`), and the commands say so.
  */
-import { createHash } from 'node:crypto';
+import { randomBytes } from 'node:crypto';
 import { appendFileSync, existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import { dirname, join, relative } from 'node:path';
 import { isDeepStrictEqual } from 'node:util';
@@ -21,7 +22,7 @@ export const PICKS_MANIFESTS = /^tools\/kit-gen\/[a-z0-9-]+\.manifest\.jsonl$/;
 export const PRIVATE_FIELDS = ['prompt', 'seed', 'note'] as const;
 
 type Line = Record<string, unknown>;
-export interface HeldRow { manifest: string; line: number; key: string; name?: unknown; held: Line }
+export interface HeldRow { manifest: string; id: string; name?: unknown; held: Line }
 
 /** The private fields a line holds; a null or an empty one says nothing and is not one. */
 export function heldOf(line: Line): Line {
@@ -33,37 +34,45 @@ export function openOf(line: Line): Line {
   return Object.fromEntries(Object.entries(line).filter(([k]) => !(k in held)));
 }
 
-/** The public text's own mark, whatever the order of its fields. */
-function keyOf(line: Line): string {
-  const open = openOf(line);
-  return createHash('sha256').update(JSON.stringify(Object.keys(open).sort().map((k) => [k, open[k]]))).digest('hex').slice(0, 16);
-}
-
 export function readHeld(root: string): HeldRow[] {
   const path = jobsFile(root, PICKS_FILE);
   return existsSync(path) ? readFileSync(path, 'utf8').split('\n').filter((l) => l.trim() !== '').map((l) => JSON.parse(l) as HeldRow) : [];
 }
 
-/** The line with its private fields put back; as it stands when there is no row for it here. The last row written for a line wins. */
-export function withHeld<T extends object>(line: T, manifest: string, number: number, rows: readonly HeldRow[]): T {
-  const key = keyOf(line as Line);
-  const same = rows.filter((r) => r.manifest === manifest && r.key === key);
-  const row = same.findLast((r) => r.line === number) ?? (new Set(same.map((r) => r.line)).size === 1 ? same.at(-1) : undefined);
-  return row === undefined ? line : { ...line, ...row.held };
+/** What the job files hold of a line: undefined when it names no row, null when it names one that is not here. The last row of an id wins. */
+function rowOf(line: Line, rows: readonly HeldRow[]): HeldRow | null | undefined {
+  return typeof line['record'] === 'string' ? rows.findLast((r) => r.id === line['record']) ?? null : undefined;
 }
 
-/** Write the private fields of these lines down and read them back: a line may lose them only after this returned. */
-function hold(root: string, manifest: string, lines: readonly { number: number; line: Line }[]): void {
-  const had = new Set(readHeld(root).map((r) => JSON.stringify(r)));
-  const rows = lines.filter(({ line }) => Object.keys(heldOf(line)).length > 0)
-    .map(({ number, line }) => JSON.stringify({ manifest, line: number, key: keyOf(line), name: line['name'], held: heldOf(line) } satisfies HeldRow));
+/** The line with its private fields put back; `away` when it names a row this machine does not hold. */
+export function withHeld<T extends object>(line: T, rows: readonly HeldRow[]): T & { away?: true } {
+  const row = rowOf(line as Line, rows);
+  return row === undefined ? line : row === null ? { ...line, away: true } : { ...line, ...row.held };
+}
+
+/** Write the private fields of these lines down, read them back, and answer the public lines: a line may lose its fields only after this returned. */
+function hold(root: string, manifest: string, lines: readonly Line[]): Line[] {
   const path = jobsFile(root, PICKS_FILE);
+  const had = readHeld(root);
+  const rows: HeldRow[] = [];
+  const open = lines.map((line) => {
+    const fresh = heldOf(line);
+    if (Object.keys(fresh).length === 0) return line;
+    const old = rowOf(line, had);
+    if (old === null) throw new Error(`${manifest}: ${String(line['name'])} names the row ${String(line['record'])}, which is not in ${path}: move it where that row is`);
+    const id = old?.id ?? randomBytes(6).toString('hex');
+    rows.push({ manifest, id, name: line['name'], held: { ...old?.held, ...fresh } });
+    return { ...openOf(line), record: id };
+  });
   mkdirSync(dirname(path), { recursive: true });
-  appendFileSync(path, rows.filter((r) => !had.has(r)).map((r) => `${r}\n`).join(''));
+  const text = existsSync(path) ? readFileSync(path, 'utf8') : '';
+  appendFileSync(path, `${text === '' || text.endsWith('\n') ? '' : '\n'}${rows.map((r) => `${JSON.stringify(r)}\n`).join('')}`);
   const back = readHeld(root);
-  for (const { number, line } of lines) {
-    if (!isDeepStrictEqual(withHeld(openOf(line), manifest, number, back), line)) throw new Error(`${manifest}:${number}: its private fields did not read back from ${path}; the line is left as it was`);
-  }
+  lines.forEach((line, i) => {
+    const got = withHeld(open[i] as Line, back) as Line;
+    for (const [k, v] of Object.entries(line)) if (!isDeepStrictEqual(got[k], v)) throw new Error(`${manifest}: ${k} of ${String(line['name'])} did not read back from ${path}; the manifest is left as it was`);
+  });
+  return open;
 }
 
 /** Add a picked line: the public part to the manifest, the rest to the job files. The answer is its line number. */
@@ -73,8 +82,7 @@ export function appendPick(root: string, manifest: string, line: Line): number {
   const lead = before === '' || before.endsWith('\n') ? '' : '\n';
   const number = (before + lead).split('\n').length;
   const clean = JSON.parse(JSON.stringify(line)) as Line; // as a file gives it back: no undefined
-  hold(root, manifest, [{ number, line: clean }]);
-  appendFileSync(path, `${lead}${JSON.stringify(openOf(clean))}\n`);
+  appendFileSync(path, `${lead}${JSON.stringify(hold(root, manifest, [clean])[0])}\n`);
   return number;
 }
 
@@ -92,11 +100,10 @@ export function movePicks(root: string, base: string | null, only: readonly stri
     const take = lines.flatMap((text, i) => {
       if (text.trim() === '' || had.has(text)) return [];
       const line = JSON.parse(text) as Line;
-      return Object.keys(heldOf(line)).length === 0 ? [] : [{ number: i + 1, line }];
+      return Object.keys(heldOf(line)).length === 0 ? [] : [{ at: i, line }];
     });
     if (take.length === 0) continue;
-    hold(root, file, take);
-    for (const { number, line } of take) lines[number - 1] = JSON.stringify(openOf(line));
+    hold(root, file, take.map((t) => t.line)).forEach((open, i) => { lines[take[i]!.at] = JSON.stringify(open); });
     writeFileSync(join(root, file), lines.join('\n'));
     moved.set(file, take.length);
   }
