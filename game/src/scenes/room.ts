@@ -16,8 +16,9 @@ import { app } from '../app';
 import { sound } from '../audio';
 import { uiOriginals } from '../cast-scale-ui';
 import { FOOD_PROPS, HOME_PROPS, NATIVE, keeperScale, nativeEntries } from '../room-native';
+import { CELLAR_LIGHT, GLOW_DEPTH, type RoomLight, SHADE_DEPTH, STOVE_LIGHT, glowCrop, nightBox, roomShade } from '../room-shade';
 import { roomCentreY, roomZoom } from '../room-view';
-import { BARREL, BED, DESK, HOME_BACK_ROWS, HOME_COLS, HOME_DOOR, HOME_ROWS, HOST_TILE, type HomeFace, SHELF, STAIRS, STAIRS_TOP, CELLAR_LINE, WALL_PIECE, homeBlocked, homeFaces } from '../room-home';
+import { BARREL, BED, DESK, HOME_BACK_ROWS, HOME_COLS, HOME_DOOR, HOME_ROWS, HOST_TILE, type HomeFace, LAMP, SHELF, STAIRS, STAIRS_TOP, CELLAR_LINE, WALL_PIECE, homeBlocked, homeFaces } from '../room-home';
 import { type Mind, type PersonSpec, aliveWith, newMind, personOf, sheetPath, step as stepPerson } from '../townsfolk';
 import { RICH, T } from '../config';
 import { adopt, densityOf, footOrigin, kitImage, kitSprite, retex } from '../kitart';
@@ -43,8 +44,16 @@ export const DOOR = HOME_DOOR;
 export const COUNTER_ROW = 4;
 /** The rim of the outer wall around the room, in world units. */
 const RIM = 4;
+/** The room up to its beams' outer edge: the night's shade and the lamp's light end there. */
+const NIGHT = nightBox(COLS * T, ROWS * T, RIM);
 /** The stove's glow, in world units across. */
 const GLOW_SPAN = 40;
+/** By day it lies on the stove, behind the keeper; at night it follows the shade. */
+const STOVE_GLOW_DAY = 2.1;
+/** The lantern's own, wide and faint: it lies on the wall around it. */
+const LAMP_SPAN = 72;
+/** The darkness a room's lamp is lit from. */
+const LAMP_LIT = 0.3;
 const INK = 0x1b1a2e;
 const WOOD = 0x6e4226;
 const DARK_WOOD = 0x3d2618;
@@ -128,6 +137,11 @@ export class RoomScene extends Phaser.Scene {
   private light: Phaser.GameObjects.Graphics | undefined;
   private stormTint: Phaser.GameObjects.Rectangle | undefined;
   private glow: Phaser.GameObjects.Image | undefined;
+  /** the lantern of a home, its flame out by day, and the light around it */
+  private lamp: Phaser.GameObjects.Sprite | undefined;
+  private lampGlow: Phaser.GameObjects.Image | undefined;
+  /** the night over the whole room (room-shade.ts) */
+  private shade: Phaser.GameObjects.Image | undefined;
   private motes: Phaser.GameObjects.Particles.ParticleEmitter | undefined;
   private nextFlame = 0;
   private flame = 0;
@@ -174,7 +188,8 @@ export class RoomScene extends Phaser.Scene {
     this.hostLife = undefined;
     this.light = undefined;
     this.stormTint = undefined;
-    this.glow = undefined;
+    this.glow = this.lampGlow = this.shade = undefined;
+    this.lamp = undefined;
     this.motes = undefined;
   }
 
@@ -310,7 +325,19 @@ export class RoomScene extends Phaser.Scene {
     this.stand(`props/${SHELF.name}`, SHELF.cx, SHELF.bottom);
     this.stand(`props/${BARREL.name}`, BARREL.cx, BARREL.bottom);
     for (const k of homeBlocked(this.b, this.npcId)) this.solid.add(k);
-    if (RICH.light) this.light = this.add.graphics().setDepth(1.3).setBlendMode(Phaser.BlendModes.ADD);
+    // one lantern over the desk, on its chain from the beam: the room's light at night
+    if (this.has('props/hanging_lantern')) this.lamp = adopt(this.add.sprite(LAMP.x, LAMP.top, this.ref('props/hanging_lantern'), 0)).setOrigin(0.5, 0).setDepth(2);
+    if (RICH.light) {
+      this.light = this.add.graphics().setDepth(1.3).setBlendMode(Phaser.BlendModes.ADD);
+      const soft = this.lamp ? madeLight(this) : undefined;
+      // a room goes dark only around a light it has
+      if (this.lamp) this.darken('home', { x: LAMP.x, y: LAMP.flame, heart: LAMP.heart, reach: LAMP.reach });
+      if (soft) this.lampGlow = this.add.image(LAMP.x, LAMP.flame, soft).setBlendMode(Phaser.BlendModes.ADD).setDepth(GLOW_DEPTH).setDisplaySize(LAMP_SPAN, LAMP_SPAN).setVisible(false);
+      if (this.lampGlow) {
+        const part = glowCrop({ x: LAMP.x, y: LAMP.flame }, LAMP_SPAN, this.lampGlow.width, NIGHT);
+        this.lampGlow.setCrop(part.x, part.y, part.w, part.h);
+      }
+    }
     if (RICH.motion && this.textures.exists('fx-mote')) {
       this.motes = this.add
         .particles(0, 0, 'fx-mote', {
@@ -382,8 +409,10 @@ export class RoomScene extends Phaser.Scene {
     const info = this.b.sprites[this.ref(bed)];
     if (info) this.at(bed, BED.x, BED.bottom - info.h / (info.density ?? 4), BED.bottom);
     for (const k of homeBlocked(this.b, this.npcId, true)) this.solid.add(k);
-    // the dark: the same room, a lantern's worth of light less
-    this.add.rectangle(0, 0, COLS * T, ROWS * T, INK, 0.45).setOrigin(0).setDepth(4900);
+    // the dark: the shade of a room at night, at every hour (no window), open toward the stairs the light comes down
+    this.darken('cellar', CELLAR_LIGHT);
+    this.shade?.setVisible(true);
+    this.shade = undefined;
   }
 
   /**
@@ -455,7 +484,8 @@ export class RoomScene extends Phaser.Scene {
       this.light = this.add.graphics().setDepth(1.3).setBlendMode(Phaser.BlendModes.ADD);
       // one smooth fall around the fire: the stepped discs of `fx-glow` read as squares on the bricks at the room's size
       const soft = madeLight(this);
-      if (soft) this.glow = this.add.image(24 + 25, 38, soft).setBlendMode(Phaser.BlendModes.ADD).setDepth(2.1).setDisplaySize(GLOW_SPAN, GLOW_SPAN);
+      if (soft) this.glow = this.add.image(24 + 25, 38, soft).setBlendMode(Phaser.BlendModes.ADD).setDepth(STOVE_GLOW_DAY).setDisplaySize(GLOW_SPAN, GLOW_SPAN);
+      this.darken('food', STOVE_LIGHT);
     }
     if (RICH.motion && this.textures.exists('fx-mote')) {
       this.motes = this.add
@@ -473,6 +503,13 @@ export class RoomScene extends Phaser.Scene {
     }
   }
 
+  /** The night's shade over the room and its outer wall, unseen until dusk (`daylight`); a cellar keeps it. */
+  private darken(look: string, light: RoomLight): void {
+    const box = NIGHT;
+    const key = roomShade(this, `room-shade:${look}`, light, box);
+    if (key) this.shade = this.add.image(box.x, box.y, key).setOrigin(0).setDepth(SHADE_DEPTH).setBlendMode(Phaser.BlendModes.MULTIPLY).setVisible(false);
+  }
+
   // ------------------------------------------------------------ the day outside
 
   /** The valley clock supplies the light that reaches the room. */
@@ -482,7 +519,7 @@ export class RoomScene extends Phaser.Scene {
     this.stormTint.setSize(this.scale.width, this.scale.height).setAlpha(lift).setVisible(lift > 0);
   }
 
-  /** The window's light on the floor leans with the sun and fades at dusk; the stove's glow takes over. */
+  /** The window's light on the floor leans with the sun and fades at dusk; then the room goes dark around its fire or its lamp. */
   private daylight(s: GameSession, time: number): void {
     const night = this.world.darkness;
     const hour = Math.floor(minuteOfDay(this.b, s.tick) / 60);
@@ -507,8 +544,17 @@ export class RoomScene extends Phaser.Scene {
         }
       }
     }
+    // the night over the room moves by hundredths, so no step shows at dusk; by day it is not drawn at all
+    const dark = Math.round(night * 100) / 100;
+    if (this.shade && (this.shade.visible ? this.shade.alpha : 0) !== dark) {
+      this.shade.setAlpha(dark).setVisible(dark > 0);
+      this.glow?.setDepth(dark > 0 ? GLOW_DEPTH : STOVE_GLOW_DAY);
+    }
+    const lit = night > LAMP_LIT;
+    this.lamp?.setFrame(lit ? 1 : 0);
+    const flicker = 0.5 + 0.5 * Math.sin(time / 170) * Math.sin(time / 430);
+    this.lampGlow?.setVisible(lit).setAlpha(0.42 * night * (0.92 + 0.08 * flicker));
     if (this.glow) {
-      const flicker = 0.5 + 0.5 * Math.sin(time / 170) * Math.sin(time / 430);
       // faint enough that the stove's dark iron stays dark behind it
       this.glow.setAlpha((0.18 + 0.22 * night) * (0.85 + 0.15 * flicker));
     }
