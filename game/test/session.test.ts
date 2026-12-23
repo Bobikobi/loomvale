@@ -2,7 +2,7 @@ import { afterEach, beforeAll, beforeEach, describe, expect, test, vi } from 'vi
 
 import { readFileSync } from 'node:fs';
 
-import { KERNEL_VERSION, OWN_FIRE, STATE_FORMAT, campTile, type Bundle, type GameEvent, type Tile, isSafe, isSeed, makeWalkable, npcTile } from '@game/kernel';
+import { KERNEL_VERSION, OWN_FIRE, STATE_FORMAT, campTile, type Bundle, type GameEvent, type Tile, isSafe, isSeed, makeWalkable, npcTile, weatherOn } from '@game/kernel';
 import { app } from '../src/app';
 import { LEGACY_SAVE_KEY, SAVE_KEY } from '../src/config';
 import { s1Use } from '../src/net/s1';
@@ -842,4 +842,19 @@ describe('a night in a bed (public #1521, PR 3b)', () => {
     expect(r.ok).toBe(false);
     expect(session.tick).toBe(H21);
   });
-});
+
+  test('a save from before the world had one sky keeps the weather of the day it is opened on, though its last step was days before', () => {
+    // a day on which this player's own sky and the world's differ, so the two cannot be taken for each other
+    const session = Session.fresh(bundle);
+    expect(session.act({ t: 'start', race: 'core/human', name: 'Tester' }).ok).toBe(true);
+    session.save();
+    const { seed } = session.state;
+    const day = [4, 5, 6, 7, 8, 9, 10, 11, 12].find((d) => weatherOn(bundle, { seed, sky: -(d + 1) }, ...session.pos, d) !== weatherOn(bundle, { seed }, ...session.pos, d))!;
+    const file = JSON.parse(storage.getItem(SAVE_KEY)!) as { state: string; tick: number };
+    file.state = JSON.stringify({ ...(JSON.parse(file.state) as object), kernel: '0.59.0' });
+    file.tick = day * bundle.params.day_length_ms + 5000;
+    storage.setItem(SAVE_KEY, JSON.stringify(file));
+    const back = Session.restore(bundle)!;
+    expect(back.state.sky).toBe(-(day + 1));
+    expect(back.sky()).toBe(weatherOn(bundle, { seed, sky: -(day + 1) }, ...session.pos, day));
+  });});
