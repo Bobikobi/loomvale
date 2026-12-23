@@ -72,6 +72,7 @@ import {
 } from './panels';
 import { showTitle } from './title';
 import { mountTouch } from './touch';
+import { windowClosed, windowOpened } from './window-motion';
 import { sound, UI_CUE_GAIN } from '../audio';
 
 export interface Layer {
@@ -254,6 +255,7 @@ export class UI {
       else this.root.append(layer.behind);
     }
     this.root.append(layer.el);
+    windowOpened(layer);
     if (layer.windowSound) sound.sfx('ui', { gain: UI_CUE_GAIN });
     this.closeMinimap();
     app.session?.pause();
@@ -266,7 +268,7 @@ export class UI {
     const i = this.layers.indexOf(layer);
     if (i < 0) return;
     this.layers.splice(i, 1);
-    layer.el.remove();
+    if (!windowClosed(layer, playClose)) layer.el.remove();
     layer.behind?.remove();
     if (playClose && layer.windowSound) sound.sfx('back', { gain: UI_CUE_GAIN });
     const menu = this.layers.at(-1)?.menu;
