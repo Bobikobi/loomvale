@@ -23,7 +23,8 @@ import { BODY, CELL, HOUSES, type House, houseBlocked, houseFaces, houseStairsTo
 import { type Outside, windowLook } from '../room-window';
 import { type ClipSprite, type ClipSprites, clipFor, loopFrame } from '../clips';
 import { isBaseFigure } from '../figure-base';
-import { BARREL, BED, DESK, HOME_BACK_ROWS, HOME_COLS, HOME_DOOR, HOME_ROWS, type HomeFace, LAMP, SHELF, STAIRS, STAIRS_TOP, CELLAR_LINE, WALL_PIECE, homeBlocked, homeFaces } from '../room-home';
+import { BARREL, BED, DESK, HOME_BACK_ROWS, HOME_COLS, HOME_ROWS, type HomeFace, LAMP, SHELF, STAIRS, STAIRS_TOP, CELLAR_LINE, WALL_PIECE, homeBlocked, homeFaces } from '../room-home';
+import { ROOM_DOORS } from '../room-door';
 import { RICH, T } from '../config';
 import { adopt, densityOf, footOrigin, kitImage, kitSprite, retex } from '../kitart';
 import { ART_PX, Walker, agrees, facing8For, facingFor, type Facing8 } from '../walking';
@@ -42,8 +43,8 @@ const LOOKS: readonly Facing8[] = ['up', 'down', 'left', 'right', 'up_left', 'up
 /** The room in tiles: the back wall takes three rows, the keeper's floor one, the counter the next. */
 export const COLS = HOME_COLS;
 export const ROWS = HOME_ROWS;
-/** The column of the door and the runner. */
-export const DOOR = HOME_DOOR;
+/** The middle column: the keeper stands there, behind the counter. */
+const MIDDLE = 3;
 /** The row of the counter, and the one a customer stands in to talk across it. */
 export const COUNTER_ROW = 4;
 /** The rim of the outer wall around the room, in world units. */
@@ -142,7 +143,7 @@ export class RoomScene extends Phaser.Scene {
   /** the painted house this room is, with its picture; undefined for a shop, a cellar and a home whose painting is not there */
   private house: { map: House; room: HouseRoom; shade: readonly [number, number, number] } | undefined;
   /** the walk map: its tiles, the side of one in room units, and the column of the way in */
-  private grid = { cols: COLS, rows: ROWS, cell: T, door: DOOR };
+  private grid = { cols: COLS, rows: ROWS, cell: T, door: MIDDLE };
   facing: Dir = 'up';
   private look: Facing8 = 'up';
   leaving = false;
@@ -201,7 +202,7 @@ export class RoomScene extends Phaser.Scene {
     this.ready = false;
     this.home = false;
     this.house = undefined;
-    this.grid = { cols: COLS, rows: ROWS, cell: T, door: DOOR };
+    this.grid = { cols: COLS, rows: ROWS, cell: T, door: MIDDLE };
     this.body = new Walker();
     this.cellar = data.cellar === true;
     this.came = data.up ? 'stairs' : 'door';
@@ -236,12 +237,14 @@ export class RoomScene extends Phaser.Scene {
       if (!this.cellar && this.furnishHouse()) {
         // the whole house is its painting
       } else {
+        this.grid.door = ROOM_DOORS.home;
         this.shell(HOME_BACK_ROWS);
         if (this.cellar) this.furnishCellar();
         else this.furnishHome();
       }
     } else {
       const look = (this.b.shops[npc.shop ?? '']?.interior ?? 'food') as Look;
+      this.grid.door = ROOM_DOORS[look] ?? MIDDLE;
       this.shell();
       if (look === 'food') this.furnishFood();
     }
@@ -315,7 +318,7 @@ export class RoomScene extends Phaser.Scene {
     g.fillRect(-RIM + 1, 0, RIM - 1, h).fillRect(w, 0, RIM - 1, h);
     g.fillStyle(DARK_WOOD).fillRect(-RIM + 1, -RIM + 1, w + 2 * RIM - 2, 1).fillRect(-RIM + 1, h + RIM - 2, w + 2 * RIM - 2, 1);
     // the doorway: a gap in the bottom wall with daylight on its sill; a cellar's gap is the foot of its stairs, a wooden step with no daylight
-    const dx = DOOR * T - 2;
+    const dx = this.grid.door * T - 2;
     g.fillStyle(INK).fillRect(dx, h, T + 4, RIM);
     g.fillStyle(DARK_WOOD).fillRect(dx + 1, h, T + 2, RIM - 1);
     g.fillStyle(this.cellar ? WOOD : CREAM).fillRect(dx + 1, h + RIM - 2, T + 2, 1);
@@ -339,8 +342,8 @@ export class RoomScene extends Phaser.Scene {
     this.add.rectangle(0, HOME_BACK_ROWS * T, COLS * T, 3, INK, 0.35).setOrigin(0).setDepth(1.2);
     if (this.has('props/shop_window')) this.window = adopt(this.add.sprite(1, 12, this.ref('props/shop_window'), 0)).setOrigin(0).setDepth(2);
     // the runner ends a strip of floor before the mat, so the two read as two cloths
-    this.at('props/runner', DOOR * T + T / 2 - 12, 5 * T - 12, 1);
-    this.at('props/door_mat', DOOR * T, ROWS * T - 8, 1.1);
+    this.at('props/runner', this.grid.door * T + T / 2 - 12, 5 * T - 12, 1);
+    this.at('props/door_mat', this.grid.door * T, ROWS * T - 8, 1.1);
     // the pieces its character's content gives it: a desk to search, a map to read (room-home.ts); a piece is drawn and faced only where the data says so
     this.faces = homeFaces(this.b, this.npcId);
     const desk = [...this.faces.values()].some((f) => f.act.kind === 'search');
@@ -430,7 +433,7 @@ export class RoomScene extends Phaser.Scene {
     this.at('props/room_wall_left', 0, 0, 1);
     this.at('props/room_wall_right', 56, 0, 1);
     this.add.rectangle(0, HOME_BACK_ROWS * T, COLS * T, 3, INK, 0.35).setOrigin(0).setDepth(1.2);
-    this.at('props/runner', DOOR * T + T / 2 - 12, 5 * T, 1);
+    this.at('props/runner', this.grid.door * T + T / 2 - 12, 5 * T, 1);
     this.faces = homeFaces(this.b, this.npcId, true);
     const bed = `props/${BED.prop}`;
     const info = this.b.sprites[this.ref(bed)];
@@ -466,14 +469,14 @@ export class RoomScene extends Phaser.Scene {
     this.at('props/jar_shelf', 90, 31, 2);
 
     // the runner from the door to the counter, and the mat inside the door with a strip of floor between them
-    const rx = DOOR * T + T / 2 - 12;
+    const rx = this.grid.door * T + T / 2 - 12;
     this.at('props/runner', rx, 5 * T - 12, 1);
-    this.at('props/door_mat', DOOR * T, ROWS * T - 8, 1.1);
+    this.at('props/door_mat', this.grid.door * T, ROWS * T - 8, 1.1);
 
     // the keeper behind the counter, then the counter in front of them
     const npc = this.b.npcs[this.npcId]!;
     const blink = `${npc.sprite}_blink`;
-    const kx = DOOR * T + T / 2;
+    const kx = MIDDLE * T + T / 2;
     const ky = COUNTER_ROW * T + 2;
     this.keeper =
       RICH.motion && this.textures.exists(blink) && (this.b.sprites[blink]?.frames ?? 1) > 1
@@ -501,7 +504,7 @@ export class RoomScene extends Phaser.Scene {
     if (this.cat && RICH.motion) this.tweens.add({ targets: this.cat, scaleY: this.cat.scaleY * 1.04, duration: 1700, yoyo: true, repeat: -1, ease: 'Sine.inOut' });
 
     // the goods on the floor: pears and mushrooms on the left, a herb and the flour on the right
-    for (const [name, cx, x] of [['props/pear_barrel', 8, 0], ['props/mushroom_crate', 24, 1], ['props/potted_herb', 88, 5], ['props/flour_sack', 104, 6]] as const) {
+    for (const [name, cx, x] of [['props/pear_barrel', 8, 0], ['props/mushroom_crate', 22, 1], ['props/potted_herb', 88, 5], ['props/flour_sack', 104, 6]] as const) {
       this.stand(name, cx, 7 * T);
       this.block(x, 6);
     }
