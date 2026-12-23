@@ -720,16 +720,38 @@ class Outline {
       }
       this.pairs.delete(pair);
     };
+    // every leaving foot is taken out first, and the neighbours are marked after: a fence that opens takes a hundred feet that are each other's neighbours
+    const around: Disc[][] = [];
     for (const d of gone) {
-      const near = this.partners.get(d) ?? new Set<Disc>();
+      const near = this.partners.get(d);
+      if (!near) continue;
       this.partners.delete(d);
+      const n = this.feet.get(d)!.n;
+      const stay: Disc[] = [];
       for (const p of near) {
+        drop(this.feet.get(p)!.n < n ? this.pairKey(p, d) : this.pairKey(d, p));
         const set = this.partners.get(p)!;
         set.delete(d);
+        if (left.has(p)) continue;
         if (set.size === 0) this.partners.delete(p);
-        drop(this.feet.get(p)!.n < this.feet.get(d)!.n ? this.pairKey(p, d) : this.pairKey(d, p));
+        else stay.push(p);
       }
-      among(near);
+      if (stay.length > 1) around.push(stay);
+    }
+    // only the feet that stay, and each pair of them once
+    for (const stay of around) {
+      for (let i = 0; i < stay.length; i++) {
+        const p = stay[i]!;
+        const set = this.partners.get(p);
+        if (!set) continue; // a later leaving foot took its last partner
+        const n = this.feet.get(p)!.n;
+        for (let j = i + 1; j < stay.length; j++) {
+          const q = stay[j]!;
+          if (!set.has(q)) continue;
+          const m = this.feet.get(q)!.n;
+          if (!stale.has(n < m ? n * 1e7 + m : m * 1e7 + n)) mark(p, q);
+        }
+      }
     }
     for (const d of come) {
       const near = new Set<Disc>();

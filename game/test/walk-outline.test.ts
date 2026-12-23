@@ -71,6 +71,23 @@ describe("the walker's outline of the round feet", () => {
     expect(shape(walker)).toEqual(whole);
   });
 
+  test('the arch way restored, and forty other thinnings, patch to the outline made afresh', () => {
+    // a restore takes a whole chain of neighbours at once: the case where the leaving feet are each other's neighbours
+    const arch = new Set(trunkDiscsOf(blockFeet({ ...blocks, lines: blocks.lines.filter((l) => l.until === 'core/arch-way') }), 1, 1).map((d) => `${d.x},${d.y},${d.r}`));
+    expect(arch.size).toBeGreaterThan(50);
+    const lists = [all.filter((d) => !arch.has(`${d.x},${d.y},${d.r}`)), ...Array.from({ length: 40 }, (_, i) => all.filter((_d, j) => (j * 7919 + i * 13) % 101 >= 8))];
+    expect(lists[0]!.length).toBeLessThan(all.length);
+    const walker = new Walker();
+    walker.learn(all);
+    const whole = shape(walker);
+    for (const [i, left] of lists.entries()) {
+      walker.learn(left);
+      expect(shape(walker), `list ${i}`).toEqual(fresh(left));
+      walker.learn([...all]);
+      expect(shape(walker), `back from list ${i}`).toEqual(whole);
+    }
+  }, 120_000);
+
   test('the painted land lists the same disc for a foot that stays through a restore, which is what lets the outline be patched', () => {
     const list = landDiscs(1, 1);
     const plate = [scene, () => scene.feet] as const;
