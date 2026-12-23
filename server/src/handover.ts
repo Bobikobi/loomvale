@@ -21,7 +21,7 @@
  * account's name: the one step that named the character is written into the row with that name, so the row
  * still replays to the stored state and the proof needs no rule of its own for it. Only `takeOpening` does it.
  */
-import { KERNEL_VERSION, OPENING_LOG_MAX, adaptState, isSeed, newState, salePrice, serialize, step, type Action, type Bundle, type OpeningUpload, type Seed, type State, type Tile } from '@game/kernel';
+import { KERNEL_VERSION, ONE_SKY_KERNEL, OPENING_LOG_MAX, adaptState, firstSky, isSeed, kernelBefore, newState, salePrice, serialize, step, underSeed, type Action, type Bundle, type OpeningUpload, type Seed, type State, type Tile } from '@game/kernel';
 
 import { createPlayerRecord, isAction, spendWalk, type PlayerRecord } from './api';
 import { crossesReplayBreak, goldRowsOf, readsAsKernel, type LedgerRow } from './ledger';
@@ -59,6 +59,8 @@ export interface OpeningRow {
    * written before kernel 0.20 holds the phone's 32-bit seed here, which the replay widens as a save is.
    */
   seed: Seed | number;
+  /** the sky number of the opening's day 0, when the phone began it before the world had one sky (`State.sky`): those days replay under the phone's own weather */
+  sky?: number;
   log: { a: Action; tick: number }[];
 }
 
@@ -109,11 +111,30 @@ function worthMg(bundle: Bundle, state: State): number {
 }
 
 /**
+ * The sky the opening was played under, read from the phone's copy (`State.sky`). A copy of a kernel from before the world had one sky was played under
+ * its own weather to its last step; one that was brought to this version since says from which day the world's began. Undefined: the world's from the
+ * start, which is also the reading of a number no such copy can hold. It buys nothing: a phone draws its own key, and no weather holds a thing of its own (G45).
+ */
+function skyOfCopy(bundle: Bundle, upload: OpeningUpload): number | undefined {
+  let copy: unknown;
+  try {
+    copy = JSON.parse(upload.state);
+  } catch {
+    return undefined;
+  }
+  if (!isRecord(copy)) return undefined;
+  const earliest = firstSky(bundle, upload.log.at(-1)?.tick ?? 0);
+  if (readsAsKernel(copy.kernel) && kernelBefore(copy.kernel, ONE_SKY_KERNEL)) return earliest;
+  return Number.isSafeInteger(copy.sky) && (copy.sky as number) < 0 && (copy.sky as number) >= earliest ? (copy.sky as number) : undefined;
+}
+
+/**
  * Play an opening log again under the server's rules, from the phone's seed: the first refusal is the
  * answer, and the whole log stands or falls with it.
  */
-export function replayOpening(bundle: Bundle, upload: OpeningUpload, timeMaxMs = CAPS.timeMs): { state: State; gold: LedgerRow[] } | string {
-  let state = newState(bundle, upload.seed);
+export function replayOpening(bundle: Bundle, upload: OpeningUpload, timeMaxMs = CAPS.timeMs): { state: State; gold: LedgerRow[]; sky?: number } | string {
+  const sky = skyOfCopy(bundle, upload);
+  let state: State = { ...newState(bundle, upload.seed), ...(sky === undefined ? {} : { sky }) };
   const gold: LedgerRow[] = [];
   let movementAt = 0;
   let creditMs = 0;
@@ -139,7 +160,7 @@ export function replayOpening(bundle: Bundle, upload: OpeningUpload, timeMaxMs =
     gold.push(...goldRowsOf(bundle, [{ action: a, tick, events: result.events }]));
     state = result.state;
   }
-  return { state, gold };
+  return { state, gold, ...(sky === undefined ? {} : { sky }) };
 }
 
 /**
@@ -218,11 +239,11 @@ export function takeOpening(bundle: Bundle, sent: unknown, secretSeed: Seed, now
   const carved = played.state.player.name;
   const named = accountName !== undefined && carved !== '' && carved !== accountName ? underName(played, upload.log, accountName) : { ...played, log: upload.log };
   // the phone's key is the phone's: from here on every draw is under the server's, which no reply carries
-  const state: State = { ...named.state, seed: secretSeed };
+  const state = underSeed(bundle, named.state, secretSeed);
   return {
     kept: true,
     record: createPlayerRecord(bundle, state, now),
-    opening: { kind: 'opening', seed: upload.seed, log: named.log },
+    opening: { kind: 'opening', seed: upload.seed, ...(played.sky === undefined ? {} : { sky: played.sky }), log: named.log },
     tick: state.tick,
     gold: named.gold,
     via,

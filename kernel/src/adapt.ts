@@ -8,11 +8,12 @@ import type { Bundle } from './bundle';
 import { preyKey, recordHuntBatches } from './hunt';
 import { mulDiv } from './num';
 import { appearSlots } from './reactions';
+import { firstSky } from './sky';
 import { anchorId } from './wild/den';
 import { relocationOf } from './relocate';
 import { inRect, placeName } from './world';
 import { scaleLayout } from './grid';
-import { FLAME_TOUCH_KERNEL, KERNEL_VERSION, SMALL_CELLS_KERNEL, fitWorn, groundKey, kernelBefore, mapFrame, mergeWear, migrateStoneState, onceLeft, type HuntStock, type State } from './state';
+import { FLAME_TOUCH_KERNEL, KERNEL_VERSION, ONE_SKY_KERNEL, SMALL_CELLS_KERNEL, fitWorn, groundKey, kernelBefore, mapFrame, mergeWear, migrateStoneState, onceLeft, type HuntStock, type State } from './state';
 import { startRecipes } from './step';
 
 /**
@@ -27,6 +28,8 @@ export function adaptState(bundle: Bundle, saved: State): State | undefined {
   // kernel 0.53.0: the bag's cells were halved. A save from before holds its layout in the old cells: each thing keeps its top left corner, doubled,
   // and a footprint of today fits inside its old one doubled, so every thing keeps its place. The version stamped below makes it happen once.
   if (p.layout && kernelBefore(state.kernel, SMALL_CELLS_KERNEL)) p.layout = scaleLayout(p.layout, 2);
+  // kernel 0.61.0: one sky for all. The day being played keeps the weather it has; the next is the world's first
+  if (kernelBefore(state.kernel, ONE_SKY_KERNEL)) state.sky = firstSky(bundle, state.tick);
   if (p.stones) {
     const book = (p.stones = migrateStoneState(p.stones));
     if (book.carry && bundle.params.liftables[book.carry]?.class !== 'arms') delete book.carry;
