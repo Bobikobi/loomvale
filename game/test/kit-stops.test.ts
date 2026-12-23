@@ -11,7 +11,7 @@ import { readPng } from '../../tools/src/pngcache';
 import { loadBundle } from '../../tools/test/helpers/world';
 import { type Foot, footOf, kitFeetOf } from '../src/kit-feet';
 import { drawingAt } from '../src/nodedrawing';
-import { beforePiece, behindTrunk } from '../src/contact';
+import { beforePiece, behindTrunk, footRow } from '../src/contact';
 import { blockFeet } from '../src/painted-blocks';
 import { mirroredAt } from '../src/plantlook';
 import { ART_PX, BODY_BOX, FOOT_DRAWN, FOOT_RADIUS, FOOT_TALL, type Open, SOLE_DRAWN, Walker, canEnter, trunkDiscsOf } from '../src/walking';
@@ -152,6 +152,25 @@ describe('a kit piece stops her at its drawn foot', () => {
       return Math.min(y + SOLE_DRAWN, cap) + 1 > (p.y + p.h) * ART_PX ? [] : [p.at];
     }));
     expect(under).toEqual([]);
+  });
+
+  /** Behind a piece her toes do not show through its ragged lower edge: from her stop there she is drawn down to the last row that covers her, and whole before it. */
+  test('behind a piece nothing of her feet shows under its drawn edge', () => {
+    for (const p of pieces) {
+      const discs = kitFeetOf(p.b, read)(s);
+      const front = (p.y + p.h) * ART_PX;
+      const { gaps } = read(p.ref)!;
+      const mid = (p.left + p.right) / 2;
+      const at = (x: number, y: number, depth: number) => footRow(x, y, depth, discs, SOLE_DRAWN);
+      const back = meet(discs, mid, p.bottom - 150, [0, 1]);
+      const highest = Math.max(...(mirroredAt(p.facing.split('/').pop()!, p.x, p.y) ? [...gaps].reverse() : gaps).slice(Math.max(0, Math.floor(mid - 12 - p.left)), Math.ceil(mid + 12 - p.left)));
+      const wide = p.right - p.left >= 18;
+      expect([p.at, at(mid, back.y, front - 4)]).toEqual([p.at, highest > 0 ? p.bottom - (wide ? highest : Math.min(highest, 4)) : undefined]);
+      // a foot seen beside the piece keeps all but 4 rows, and before the piece, or clear of it, she is whole
+      expect(at(p.left - 5, back.y, front - 4) ?? p.bottom).toBeGreaterThanOrEqual(p.bottom - 4);
+      expect(at(mid, meet(discs, mid, p.bottom + 90, [0, -1]).y, front + 1)).toBeUndefined();
+      expect(at(p.left - 13, back.y, front - 4)).toBeUndefined();
+    }
   });
 
   /**

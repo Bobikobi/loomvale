@@ -14,7 +14,12 @@ export interface Foot {
   below: number;
   /** How far up from the contact row a thing that lies on the ground reaches (a fire's ring of stones), in world art pixels; read only when asked for. */
   deep?: number;
+  /** For each art px column from `left`: how far up from the contact row the lowest drawn pixel is, art px (between two roots the ground shows); 0 where nothing is drawn or it ends over a leg's height. */
+  gaps: readonly number[];
 }
+
+/** The highest gap under a piece's foot that is one, art px: a drawing that ends higher is a crown or an arm, and her legs are seen under it. */
+const GAP = 12;
 
 /** A thing's ground on the land, in world art pixels: its sides, and its furthest and nearest rows. */
 export interface Ground {
@@ -44,9 +49,14 @@ export function footOf(pixels: ArrayLike<number>, w: number, h: number, scale: n
   }
   if (bottom < 0) return undefined;
   const below = (h - 1 - bottom) * scale;
-  if (!lying) return { left: (left - w / 2) * scale, right: (right - w / 2) * scale, below };
+  const gaps = Array.from({ length: Math.ceil((right - left) * scale) }, (_, c) => {
+    const x = Math.min(right - 1, left + Math.floor(c / scale));
+    for (let y = bottom; y >= 0 && (bottom - y) * scale <= GAP; y--) if (pixels[(y * w + x) * 4 + 3] === 255) return (bottom - y) * scale;
+    return 0;
+  });
+  if (!lying) return { left: (left - w / 2) * scale, right: (right - w / 2) * scale, below, gaps };
   const ground = lyingOn(pixels, w, bottom);
-  return { left: (ground.left - w / 2) * scale, right: (ground.right - w / 2) * scale, below, deep: ground.deep * scale };
+  return { left: (ground.left - w / 2) * scale, right: (ground.right - w / 2) * scale, below, deep: ground.deep * scale, gaps };
 }
 
 /** A lying thing's ground from the contact row up to the last row still over half as wide as the widest (a fire's stones without its flame), and its sides at the widest; sheet pixels. */
@@ -95,7 +105,10 @@ export function kitFeetOf(b: Bundle, read: ReadFoot, hearth: Hearth = {}) {
   };
   const upright = (foot: Foot, x: number, front: number, deep: number, flip = false, under = 0): Disc[] => {
     const bottom = front + under - foot.below;
-    return groundDiscs({ left: x + (flip ? -foot.right : foot.left), right: x + (flip ? -foot.left : foot.right), top: bottom - deep, bottom }).map((d) => ({ ...d, front }));
+    const left = x + (flip ? -foot.right : foot.left);
+    const right = x + (flip ? -foot.left : foot.right);
+    const sill = { bottom: front - foot.below, left, right, gaps: flip ? [...foot.gaps].reverse() : foot.gaps };
+    return groundDiscs({ left, right, top: bottom - deep, bottom }).map((d) => ({ ...d, front, sill }));
   };
   // a tree, a stone or a prop is a line on the ground, 2 art px under its drawn foot: any deeper or further north, and the way between it and a closed tile right behind it shuts
   const place = (ref: string, x: number, y: number, w: number, h: number, facingRef = ref) => {

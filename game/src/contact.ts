@@ -4,6 +4,8 @@
  * No Phaser here, so the rules are tested alone (test/contact.test.ts).
  */
 
+import type { Sill } from './walking';
+
 /**
  * The painted lands' camera (figure presence, owner 11.11: zoom 3 stays, zoom 4 dropped): screen pixels per art pixel.
  * The one named number; the camera zoom is `ART_PX_WORLD * this` (a whole number, so every art pixel is a whole block of screen pixels).
@@ -209,5 +211,30 @@ export function behindTrunk(x: number, y: number, discs: readonly { x: number; y
 export function beforePiece(x: number, y: number, discs: readonly { x: number; y: number; r: number; front?: number }[], halfW: number, reach: number): number {
   let row = -Infinity;
   for (const d of discs) if (d.front !== undefined && y > d.y && y - d.y < reach && Math.abs(x - d.x) < halfW + d.r) row = Math.max(row, d.front);
+  return row;
+}
+
+/** Half the width of her two feet standing, art px. */
+const FEET_HALF = 12;
+/** A foot that stands out beside the piece by more than this, art px, is seen: it keeps all but `SEEN_CUT` rows. */
+const SEEN_OUT = 6;
+const SEEN_CUT = 4;
+
+/**
+ * The row (art px) from which she is not drawn behind a kit piece, or undefined: a foot's lower edge is ragged (roots, a plinth's corners) and her toes showed in it as a scrap
+ * with no body to it. Only the columns her feet cover count, and only pieces drawn before her (`front` over `depth`, the row she sorts by).
+ */
+export function footRow(x: number, y: number, depth: number, discs: readonly { y: number; front?: number; sill?: Sill }[], reach: number): number | undefined {
+  let row: number | undefined;
+  for (const { y: at, front, sill } of discs) {
+    if (!sill || front === undefined || front <= depth || at <= y || at - y >= reach) continue;
+    const from = x - FEET_HALF;
+    const to = x + FEET_HALF;
+    if (to <= sill.left || from >= sill.right) continue;
+    const gap = Math.max(...sill.gaps.slice(Math.max(0, Math.floor(from - sill.left)), Math.max(1, Math.ceil(to - sill.left))));
+    const out = Math.max(0, sill.left - from) + Math.max(0, to - sill.right);
+    const cut = sill.bottom - (out > SEEN_OUT ? Math.min(gap, SEEN_CUT) : gap);
+    if (gap > 0 && (row === undefined || cut < row)) row = cut;
+  }
   return row;
 }
