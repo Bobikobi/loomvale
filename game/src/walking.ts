@@ -288,6 +288,25 @@ export function nearestClearTile(from: readonly [number, number], open: Open, di
   return undefined;
 }
 
+/**
+ * The tile a body set down in a block steps out to: the nearest clear tile that a walk of two steps, four ways, reaches from hers, each step one `open` lets by. Two such
+ * steps are the least one report to the kernel may cover (`walkDistance`, the server's check), so the step out is never refused and asked again: a clear tile across a face
+ * between levels is passed over, though it lies beside her.
+ */
+export function stepOutTile(from: readonly [number, number], open: Open, discs: readonly Disc[], shut: (x: number, y: number) => boolean): [number, number] | undefined {
+  const walked = (tx: number, ty: number): boolean => {
+    const dx = tx - from[0];
+    const dy = ty - from[1];
+    const far = Math.abs(dx) + Math.abs(dy);
+    if (far <= 1) return far === 0 || open(tx, ty, from);
+    if (far !== 2) return false;
+    // two steps: straight through the tile between, or round the corner by either side
+    const vias: [number, number][] = dx === 0 || dy === 0 ? [[from[0] + dx / 2, from[1] + dy / 2]] : [[tx, from[1]], [from[0], ty]];
+    return vias.some(([vx, vy]) => open(vx, vy, from) && open(tx, ty, [vx, vy]));
+  };
+  return nearestClearTile(from, open, discs, (x, y) => shut(x, y) || !walked(Math.floor(x / ART_PX), Math.floor(y / ART_PX)), 2);
+}
+
 /** A round foot's radial push out, for inspecting placement overlap. Walking can leave a save or regrown foot under its own motion. */
 export function pushOutOfDiscs(x: number, y: number, discs: readonly Disc[]): [number, number] {
   for (const disc of discs) {

@@ -13,7 +13,7 @@ import { beforeAll, describe, expect, test } from 'vitest';
 import { type Bundle, type State, type Tile, makeWalkable, newState, step } from '@game/kernel';
 import { type BlocksFile, blockFeet, closedRings, insidePolygon } from '../src/painted-blocks';
 import type { Facing, GameSession } from '../src/session-surface';
-import { ART_PX, FOOT_DRAWN, FOOT_RADIUS, type Disc, type Open, boxFree, jumpTarget, nearestClearTile, trunkDiscsOf } from '../src/walking';
+import { ART_PX, FOOT_DRAWN, FOOT_RADIUS, type Disc, type Open, boxFree, canEnter, jumpTarget, nearestClearTile, stepOutTile, trunkDiscsOf } from '../src/walking';
 import { loadBundle } from '../../tools/test/helpers/world';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
@@ -114,20 +114,42 @@ describe('a hop never sets her down in a drawn foot line', () => {
   });
 });
 
-describe('a tile the session hands back is left for the nearest clear one', () => {
-  test.each(INSIDE)('%i,%i, inside %s: a clear tile within two, outside every line', (x, y) => {
-    const to = nearestClearTile([x, y], open, land, inBlock, 2);
+describe('a tile the session hands back is left for the nearest clear one her own walk reaches', () => {
+  /** the scene's walk rule for a body on `at` (`World.canWalk`): the kernel's tiles, and its height rule for a step between two of them */
+  const walkRule = (at: Tile): Open => {
+    const s = { pos: [at[0], at[1]] as [number, number], tick: 0, state };
+    return (x, y, from) => canEnter(base, walkable, new Map(), s, x, y, from, true);
+  };
+  /** what a server answers to the step out from `at`: the kernel with its travel rule on (G56), no time passed since she was set there */
+  const taken = (at: Tile, to: readonly [number, number]) =>
+    step(base, { ...state, player: { ...state.player, at: [at[0], at[1]], movedAt: state.tick } }, { t: 'move', at: [to[0], to[1]] }, state.tick, { validateTravel: true });
+
+  test.each(INSIDE)('%i,%i, inside %s: a clear tile within two steps, outside every line, and a server takes the step', (x, y) => {
+    const to = stepOutTile([x, y], walkRule([x, y]), land, inBlock);
     expect(to).toBeDefined();
     const [cx, cy] = [mid(to![0]), mid(to![1])];
     expect(boxFree(cx, cy, open, land) && !inBlock(cx, cy), `${x},${y} -> ${to}`).toBe(true);
-    expect(Math.max(Math.abs(to![0] - x), Math.abs(to![1] - y))).toBeLessThanOrEqual(2);
+    expect(Math.abs(to![0] - x) + Math.abs(to![1] - y)).toBeLessThanOrEqual(2);
+    expect(taken([x, y], to!).ok, `${x},${y} -> ${to}`).toBe(true);
   });
 
   test('and so is every tile whose middle is in a block', () => {
     for (const [x, y] of blocked) {
-      const to = nearestClearTile([x, y], open, land, inBlock, 2);
+      const to = stepOutTile([x, y], walkRule([x, y]), land, inBlock);
       expect(to, `${x},${y}`).toBeDefined();
       expect(inBlock(mid(to![0]), mid(to![1])), `${x},${y} -> ${to}`).toBe(false);
+      const answer = taken([x, y], to!);
+      expect(answer.ok, `${x},${y} -> ${to}: ${answer.ok ? '' : answer.error}`).toBe(true);
     }
+  });
+
+  // the nearest clear tile by distance alone lies across a face between levels at two tiles: a server refuses that step, hands the tile back, and the step would be asked again
+  test.each([
+    [36, 9, [35, 9], [36, 8]],
+    [38, 10, [37, 10], [38, 9]],
+  ] as const)('%i,%i: the nearest clear tile is one a server refuses, and the step out takes the one her walk reaches', (x, y, nearest, reached) => {
+    expect(nearestClearTile([x, y], open, land, inBlock, 2)).toEqual(nearest);
+    expect(taken([x, y], nearest).ok).toBe(false);
+    expect(stepOutTile([x, y], walkRule([x, y]), land, inBlock)).toEqual(reached);
   });
 });

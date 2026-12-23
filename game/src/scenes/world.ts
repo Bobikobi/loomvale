@@ -162,7 +162,7 @@ import { STRIDE, POSES, beatAt, blowsDue, nextUnit, poseFrame, standingFrame, st
 import { blinking, bob, breath, jogBobAt, walkBob } from '../feel';
 import { RAMP_DOWN_MS, reportedGait, SpeedRamp } from '../walkfeel';
 import { DOOR_BEAT_MS, OPEN_MS } from '../door-leaf';
-import { ART_PX, BODY_BOX, FOOT_DRAWN, type Facing8, StandingReports, THROW_AIM_TILES, TurnPace, Walker, agrees, canEnter, driveFor, facedTile, facing8For, facingFor, jumpTarget, landStep, lookVector, nearestClearTile, poseSheet, throwAim, throwDir, turningFacing, turningTo, walkMs } from '../walking';
+import { ART_PX, BODY_BOX, FOOT_DRAWN, type Facing8, StandingReports, THROW_AIM_TILES, TurnPace, Walker, agrees, canEnter, driveFor, facedTile, facing8For, facingFor, jumpTarget, landStep, lookVector, poseSheet, stepOutTile, throwAim, throwDir, turningFacing, turningTo, walkMs } from '../walking';
 import { contactCells, soleRows, stopCorrection, stopRemaining } from '../foot-track';
 import { GroundChunks } from '../groundchunks';
 import { ChunkStream, WORLD_CHUNK, idleSlice } from '../stream';
@@ -3160,16 +3160,19 @@ export class WorldScene extends Phaser.Scene {
 
   /**
    * A save made before the valley's drawn foot lines (painted-blocks.ts) can stand inside a fence or a closed ring: the nearest tile she can stand on, outside every ring, is hers
-   * (the kernel takes a tile this near the saved one; she never starts shut in). A tile the session hands back in play is taken the same way (`walk`).
+   * (`stepOutTile`: a tile the kernel's own walk reaches, so a server takes the step; she never starts shut in). A tile the session hands back in play is taken the same way
+   * (`walk`). Says whether she stepped.
    */
-  private stepOutOfBlocks(s: GameSession): void {
+  private stepOutOfBlocks(s: GameSession): boolean {
     const painted = app.painted;
-    if (!painted || !painted.inBlock(this.body.x, this.body.y)) return;
+    if (!painted || !painted.inBlock(this.body.x, this.body.y)) return false;
     const discs = this.kitFeet?.(s, painted.trunkDiscs) ?? painted.trunkDiscs;
-    const to = nearestClearTile(s.pos, (x, y, from) => this.canWalk(s, x, y, from), discs, (x, y) => painted.inBlock(x, y), 2);
-    if (!to) return;
+    const to = stepOutTile(s.pos, (x, y, from) => this.canWalk(s, x, y, from), discs, (x, y) => painted.inBlock(x, y));
+    if (!to) return false;
     landStep(s, to);
-    this.placePlayer(to[0], to[1]);
+    // a hazard on that tile may fell her: the fall has the body from there, as after a walked step
+    if (!this.falling) this.placePlayer(to[0], to[1]);
+    return true;
   }
 
   /** Whether the middle of a tile, where a hop sets her down, is no place to stand on the painted land: inside a closed foot line or on a line's own feet. */
@@ -4454,7 +4457,11 @@ export class WorldScene extends Phaser.Scene {
     // the session may have put the player elsewhere: a load, a fall, the server's tile taken back
     const moved = this.body.follow(s.pos);
     // the kernel knows tiles and not the drawn foot lines: a tile it hands back whose middle lies inside one is left for the nearest clear tile in this same frame, as a save's is
-    if (moved) this.stepOutOfBlocks(s);
+    if (moved && this.stepOutOfBlocks(s)) {
+      // a step like a walked one: a fall there ends this frame's walk, and the tile counts as entered
+      if (this.falling) return;
+      this.arrive(s);
+    }
     const was = this.body.moving;
     // the way the body walks this frame in the standard walk: the last way pushed while it has speed (the frame or two a stop takes), nothing at rest
     let drive: readonly [number, number] | undefined;
