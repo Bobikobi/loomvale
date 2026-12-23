@@ -2404,6 +2404,11 @@ const MapSlot = Type.Object(
         description: "The tiles the slot's nodes to gather or dig spots stand on, one for each of the resource's or treasure's `count`, in the order of their numbers: for a slot whose picture hides some of its ground. Left out, they are laid over the slot by themselves.",
       }),
     ),
+    tiles_for: Type.Optional({
+      ...Id,
+      description:
+        "An extension's resource or treasure the `tiles` belong to, for a slot an extension fills: they hold for it alone and may lie one tile outside the slot, and any other filler, or none, leaves the slot as if it named no tiles. A slot the core fills leaves it out.",
+    }),
   },
   { additionalProperties: false },
 );

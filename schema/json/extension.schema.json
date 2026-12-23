@@ -29724,6 +29724,12 @@
                         }
                       }
                     }
+                  },
+                  "tiles_for": {
+                    "pattern": "^[a-z0-9_-]+/[a-z0-9_-]+$",
+                    "maxLength": 80,
+                    "description": "An extension's resource or treasure the `tiles` belong to, for a slot an extension fills: they hold for it alone and may lie one tile outside the slot, and any other filler, or none, leaves the slot as if it named no tiles. A slot the core fills leaves it out.",
+                    "type": "string"
                   }
                 }
               }

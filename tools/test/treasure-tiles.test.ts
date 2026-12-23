@@ -3,6 +3,7 @@ import { cpSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:f
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterAll, describe, expect, it } from 'vitest';
+import { layoutInstances } from '@game/kernel';
 import { runCheck } from '../src/check';
 import { CONTENT_DIR } from '../src/load';
 
@@ -12,7 +13,7 @@ cpSync(join(CONTENT_DIR, 'core'), join(root, 'core'), { recursive: true });
 cpSync(join(CONTENT_DIR, 'kit'), join(root, 'kit'), { recursive: true });
 const FILE = join(root, 'core', 'map.json');
 const shipped = readFileSync(FILE, 'utf8');
-interface Slot { id: string; x: number; y: number; w: number; h: number; tiles?: { x: number; y: number }[] }
+interface Slot { id: string; x: number; y: number; w: number; h: number; tiles?: { x: number; y: number }[]; tiles_for?: string }
 
 /** What the check says of the hall's spots standing on these tiles, with anything else done to the map's slots first. */
 function said(tiles: [number, number][], change: (slot: (id: string) => Slot) => void = () => {}): string[] {
@@ -57,5 +58,19 @@ describe('the tiles a slot names', () => {
     // the hill lantern's one-tile slot laid over the hall's second spot
     expect(said(good, (slot) => Object.assign(slot('core/lantern-foot'), { x: 27, y: 17 }))).toEqual([expect.stringContaining('27,17 already holds core/lantern-foot#0')]);
     expect(said(good, (slot) => Object.assign(slot('core/tangle-heart'), { tiles: [{ x: 25, y: 18 }] }))).toEqual([expect.stringContaining('no node or treasure fills it')]);
+  });
+  it("hold for the extension's node they are named for, and for no other", () => {
+    const { bundle: b } = runCheck().assembled;
+    expect([0, 1, 2].map((i) => b!.instances[`ceosisrael/glade-figs#${i}`])).toEqual([[1, 11], [2, 12], [4, 12]].map(([x, y]) => ({ source: 'ceosisrael/glade-figs', kind: 'resource', x, y })));
+    // another creator's node in the slot is laid by itself, inside it
+    const { 'ceosisrael/glade-figs': figs, ...others } = b!.resources;
+    const resources: NonNullable<typeof b>['resources'] = { ...others, 'tester/plums': { ...figs! } };
+    const laid = Object.values(layoutInstances(b!.map, resources, b!.treasures)).filter((o) => o.source === 'tester/plums');
+    expect(laid).toHaveLength(3);
+    for (const o of laid) expect(o.x >= 2 && o.x <= 4 && o.y >= 12 && o.y <= 15, `${o.x},${o.y}`).toBe(true);
+    // this folder has no extensions: tiles named for one that is not here are no fault
+    expect(said(good)).toEqual([]);
+    expect(said(good, (slot) => Object.assign(slot('core/ruins-hall'), { tiles_for: 'core/ruins-hall' }))).toEqual([expect.stringContaining("is the core's")]);
+    expect(said(good, (slot) => { delete slot('core/west-glade').tiles; })).toEqual([expect.stringContaining('names no tiles')]);
   });
 });
