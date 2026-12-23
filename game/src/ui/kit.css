@@ -1622,7 +1622,7 @@ body:has(.panel.dock-window) #game canvas {
   }
 
   .panel.split-window.shop .window-top {
-    padding-block: 4px 0;
+    padding-block: 2px 0;
   }
 
   .panel.split-window.shop .window-bottom {
@@ -1681,17 +1681,23 @@ body:has(.panel.dock-window) #game canvas {
   }
 
   .panel.shop .shop-group-name {
-    margin-top: 4px;
+    margin-block: 2px 0;
   }
 
+  /* a long line of what the thing does wraps three times here: the row stays short enough to open whole */
   .panel.shop .row {
-    padding-block: 6px;
+    padding-block: 2px;
+  }
+
+  .panel.shop .row .grow .muted {
+    line-height: 1.15;
   }
 
   /* the map: the land stands at the window's full height, the words beside it */
   .panel.map {
     display: grid;
-    grid-template-columns: min(48vw, calc(100dvh - var(--window-bar) - 24px)) minmax(0, 1fr);
+    /* the valley is wider than it is tall, so its height on the screen comes from the column's width */
+    grid-template-columns: 52vw minmax(0, 1fr);
     grid-template-rows: auto auto auto minmax(96px, 1fr) auto;
     gap: 4px 10px;
     padding: 8px 10px;

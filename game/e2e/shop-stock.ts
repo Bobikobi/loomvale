@@ -140,12 +140,13 @@ const AS_OPENED = `(() => {
     row: inside(row),
     price: inside(row.querySelector('.price')),
     button: inside(buy) && buy.contains(document.elementFromPoint(b.left + b.width / 2, b.top + b.height / 2)),
+    spare: Math.round(foot - row.getBoundingClientRect().bottom),
     cut: [...top.querySelectorAll('.cell-title, .shop-group-name')].filter((el) => el.getBoundingClientRect().top < foot && !inside(el)).map((el) => el.textContent),
   };
 })()`;
 
 async function opensOnGoods(page: Page, where: string): Promise<void> {
-  const s = await page.eval<{ scrolled: number; row: boolean; price: boolean; button: boolean; cut: string[] }>(AS_OPENED);
+  const s = await page.eval<{ scrolled: number; row: boolean; price: boolean; button: boolean; spare: number; cut: string[] }>(AS_OPENED);
   if (s.scrolled || !s.row || !s.price || !s.button || s.cut.length) throw new Error(`${where} does not open on a whole row of goods: ${JSON.stringify(s)}`);
   // and at the foot of the goods the group strip is still at their top
   const stays = await page.eval<boolean>(`(() => {
@@ -157,6 +158,7 @@ async function opensOnGoods(page: Page, where: string): Promise<void> {
     return jump.top >= view.top - 0.5 && jump.top < view.top + 60;
   })()`);
   if (!stays) throw new Error(`${where}: the group strip scrolls away with the goods`);
+  console.log(`${where} opens on a whole row, ${s.spare} px to spare under it`);
 }
 
 /** Talks to a keeper through the page's own dialog and picks Trade. */
