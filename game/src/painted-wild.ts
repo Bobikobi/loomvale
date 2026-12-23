@@ -53,6 +53,16 @@ function isWet(water: DrawnWater, px: number, py: number, w: number, h: number):
   return true;
 }
 
+/** How far past its muzzle a drinking animal's water may begin, scene px: it stands in the middle of a bank tile, its muzzle a little short of the tile's edge. */
+export const MUZZLE_REACH = 10;
+
+/** The first drawn water at a muzzle (scene px) or just past it the way it faces (`toward` +1 or -1); undefined when it is not at the water's edge. */
+export function waterAtMuzzle(water: DrawnWater | undefined, px: number, py: number, toward: number): [number, number] | undefined {
+  if (!water) return undefined;
+  for (let d = 0; d <= MUZZLE_REACH; d++) if (isWet(water, px + d * toward, py, 1, 1)) return [px + d * toward, py];
+  return undefined;
+}
+
 /** The room the two fish of a fishing spot circle in, to each side of its middle, scene px: their loop (fishing.ts silhouettes, 6 by 2.7 world px) and half a drawn trout. */
 export const FISH_ROOM = { x: 38, y: 25 } as const;
 /** How far from its tile's middle a fishing spot's fish and float may be drawn, scene px: a tile and three quarters (the river is narrow at its north end, where only its middle has the room). */

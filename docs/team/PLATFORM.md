@@ -311,8 +311,9 @@ nothing read below 15px, measure 64ch.
 
 A living window into the valley (DECISIONS.md 2026-10-10): the home page's
 classic door draws the core kit as CSS sprites at a whole-number scale, plays
-the opening's first quest once (the bridge mended, the builder's plate rising
-on its post) and then only idles. The 2px ink frame, no radius, stays on the
+the opening's first work once (the first tree felled, the whole bridge crossed,
+a fire built on the far bank; the builder's plate stands on its post) and then
+only idles. The 2px ink frame, no radius, stays on the
 two doors and outlined buttons only; the hard offset shadow is retired and
 `--frame-shadow` is gone from the sheet. One accent, green, means go. Sprites
 are drawn at whole-number scales, `image-rendering: pixelated`; the art is the
