@@ -5,7 +5,7 @@
  */
 import { existsSync } from 'node:fs';
 import { dirname, join } from 'node:path';
-import { drawingsOf } from '../../game/src/nodedrawing';
+import { drawingsOf, emptiesOf } from '../../game/src/nodedrawing';
 import { litSide } from '../../game/src/plantlook';
 import {
   type BoardEntry,
@@ -773,7 +773,7 @@ function checkReferences(b: Bundle, origin: Record<string, string>, issues: Issu
       if (d === res.sprite || res.sprite_more!.indexOf(d) < i) return err(id, where, `"${d}" is already a drawing of this node: name each picture once, "sprite" is the first of them`);
       // a picture is known by its node (nodedrawing.ts): one that is also a stage, another node's look, a camp part or a mended thing would answer for two
       const other = [
-        ...Object.values(b.resources).map((o) => ({ id: o.id, looks: [o.sprite_empty, ...(o.growth ?? []), ...(o.sprite === res.sprite ? [] : drawingsOf(o))] })),
+        ...Object.values(b.resources).map((o) => ({ id: o.id, looks: [...emptiesOf(o), ...(o.growth ?? []), ...(o.sprite === res.sprite ? [] : drawingsOf(o))] })),
         ...Object.values(b.camps).map((c) => ({ id: c.id, looks: [c.sprite] })),
         ...Object.values(b.restores).map((r) => ({ id: r.id, looks: [r.before, r.after] })),
       ].find((o) => o.looks.includes(d));
@@ -783,6 +783,25 @@ function checkReferences(b: Bundle, origin: Record<string, string>, issues: Issu
       if (own !== undefined && first !== undefined && own !== first) err(id, where, `"${d}" is lit another way than "${res.sprite}" (game/src/plantlook.ts): a further drawing takes its light from the same side as the first`);
     });
     if (res.sprite_empty) sprite(id, 'node.sprite_empty', res.sprite_empty);
+    if (res.sprite_empty_more) {
+      const [want, have] = [res.sprite_more?.length ?? 0, res.sprite_empty_more.length];
+      if (!res.sprite_empty) err(id, 'node.sprite_empty_more', 'the gathered pictures of the further drawings come after "sprite_empty": name the first drawing\'s one first');
+      if (want !== have) err(id, 'node.sprite_empty_more', `${have} gathered picture(s) for ${want} further drawing(s): name one for each entry of "sprite_more", in the same order`);
+    }
+    res.sprite_empty_more?.forEach((e, i) => {
+      const where = `node.sprite_empty_more.${i}`;
+      sprite(id, where, e);
+      if (e === res.sprite_empty) return;
+      // known by its node's first gathered picture (nodedrawing.ts), so it may be no other look
+      const other = [
+        ...Object.values(b.resources).map((o) => ({ id: o.id, looks: [...drawingsOf(o), ...(o.growth ?? []), ...(o.sprite_empty === res.sprite_empty ? [] : emptiesOf(o))] })),
+        ...Object.values(b.camps).map((c) => ({ id: c.id, looks: [c.sprite] })),
+        ...Object.values(b.restores).map((r) => ({ id: r.id, looks: [r.before, r.after] })),
+      ].find((o) => o.looks.includes(e));
+      if (other) err(id, where, `"${e}" is already the look of "${other.id}": a gathered picture belongs to one node, and is no standing drawing or young stage`);
+      const [own, first] = [e, res.sprite_empty ?? e].map((ref) => litSide(ref.split('/').pop()!));
+      if (own !== undefined && first !== undefined && own !== first) err(id, where, `"${e}" is lit another way than "${res.sprite_empty}" (game/src/plantlook.ts): a gathered picture takes its light from the same side as the first`);
+    });
     res.growth?.forEach((g, i) => sprite(id, `node.growth.${i}`, g));
     if (res.growth && !res.sprite_empty) err(id, 'node.growth', 'growth stages come after "sprite_empty": name the stump or the bare ground first');
     res.opens_after?.forEach((w, i) => {
