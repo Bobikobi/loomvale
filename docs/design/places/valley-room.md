@@ -10,7 +10,7 @@ The card of [PLACE_LOOK.md](../../art/PLACE_LOOK.md) section 1 for the inside of
 | Shapes | Upright boards on the wall and long boards on the floor, so the two never read as one surface; a thick beam above, a skirting board below; small deep windows with a sill; heavy plain furniture with rounded wear; goods that hang or stand in rows |
 | Ramps | `wood` (floor, furniture), `bark` (wall, beams), `linen` (cloth, paper, curtain), `stone` (stove, iron), `red` (brick, the runner's border), `fire` (the stove). The runner's indigo, the sky in the window and the herbs use the core colours only |
 | Accent | The light: the fire in the stove where a room has one, the window by day where it has none. No cloth, sign or jar is brighter |
-| Light and sound | A dim warm room. One soft window pool on the floor by day at the hour's tint, the stove's glow from dusk; dust in the beam. Boards underfoot, the stove, the valley muffled |
+| Light and sound | A dim warm room. One soft window pool on the floor by day at the hour's tint, dust in the beam. At night the room goes dark, floor, wall and people together, and opens warm around its one source: the stove in the shop, the lantern in Maru's room (`game/src/room-shade.ts`); far from it about four tenths of the day's colour is left, never black. Boards underfoot, the stove, the valley muffled |
 | Landmark | What the player sees first from the door: the counter and the stove in the shop, the desk and the map in Maru's room |
 | Never here | Speckle or noise on a surface, bricks where boards are meant, a floor as dark as the wall, clean new planks, bright cloth, marble or tiles laid like a palace, glass jars that glow, snow or sand |
 
@@ -29,14 +29,14 @@ The card of [PLACE_LOOK.md](../../art/PLACE_LOOK.md) section 1 for the inside of
 | Barrel | `core/props/pear_barrel` | drawn 22.12 |
 | Crate, sack, potted herb | `core/props/mushroom_crate`, `flour_sack`, `potted_herb` | drawn 22.12 |
 | Stew bowl and tea mug on the counter | `core/props/counter_stew`, `counter_tea` | fitted 22.12 from their items' own drawings |
-| Food sign, outside the door | `core/props/shop_sign_food` | to draw |
+| Lantern over Maru's desk, unlit and lit | `core/props/hanging_lantern` | cut 22.12 from our own lantern post's drawing |
+| Food sign | `core/props/shop_sign_food` | not placed: a building carries no sign of its own (the owner, 19.12). The old code-drawn picture stays for the pixel valley's test map |
 | Desk and wall map | `core/props/maru_desk`, `maru_map` | exists (#1654), kept as drawn |
 
 As built (whole frames of 1920x1080): [Pell's shop at noon](../frames/2026-12-22-room-built-pell-noon.png) and [at 22:00](../frames/2026-12-22-room-built-pell-night.png), [Maru's room at noon](../frames/2026-12-22-room-built-maru-noon.png).
 
 Sizes beside a person in a room (the player is 70 art px): the keeper as tall as the player; a barrel 0.65-0.75; a crate, a sack, a potted herb 0.5-0.6; a bowl or a mug on the counter 0.35-0.45 (the look lead, 22.12). A piece is fitted to its size from its drawing, never scaled in the game.
 
-"To draw" means the piece is in the kit as the code-drawn stopgap of 2026-10-28 and is replaced under the same name, at the same size.
 
 ## How one room differs from the next
 
