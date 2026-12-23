@@ -14,8 +14,11 @@ export interface Foot {
   below: number;
   /** How far up from the contact row a thing that lies on the ground reaches (a fire's ring of stones), in world art pixels; read only when asked for. */
   deep?: number;
-  /** For each art px column from `left`: how far up from the contact row the lowest drawn pixel is, art px (between two roots the ground shows); 0 where nothing is drawn or it ends over a leg's height. */
-  gaps: readonly number[];
+  /**
+   * The whole ragged edge the feet of someone behind it show under, wider than the contact interval: every column drawn within `GAP` of the contact row (a root that leaves the ground sideways).
+   * `gaps` is how far up the lowest drawn pixel is for each art px column from `left`; 0 where nothing is drawn or it ends over `GAP`.
+   */
+  hem: { left: number; right: number; gaps: readonly number[] };
 }
 
 /** The highest gap under a piece's foot that is one, art px: a drawing that ends higher is a crown or an arm, and her legs are seen under it. */
@@ -49,14 +52,17 @@ export function footOf(pixels: ArrayLike<number>, w: number, h: number, scale: n
   }
   if (bottom < 0) return undefined;
   const below = (h - 1 - bottom) * scale;
-  const gaps = Array.from({ length: Math.ceil((right - left) * scale) }, (_, c) => {
-    const x = Math.min(right - 1, left + Math.floor(c / scale));
+  const gapAt = (x: number) => {
     for (let y = bottom; y >= 0 && (bottom - y) * scale <= GAP; y--) if (pixels[(y * w + x) * 4 + 3] === 255) return (bottom - y) * scale;
-    return 0;
-  });
-  if (!lying) return { left: (left - w / 2) * scale, right: (right - w / 2) * scale, below, gaps };
+    return undefined;
+  };
+  let [from, to] = [left, right];
+  for (let x = 0; x < w; x++) if (gapAt(x) !== undefined) [from, to] = [Math.min(from, x), Math.max(to, x + 1)];
+  const gaps = Array.from({ length: Math.ceil((to - from) * scale) }, (_, c) => gapAt(Math.min(to - 1, from + Math.floor(c / scale))) ?? 0);
+  const hem = { left: (from - w / 2) * scale, right: (to - w / 2) * scale, gaps };
+  if (!lying) return { left: (left - w / 2) * scale, right: (right - w / 2) * scale, below, hem };
   const ground = lyingOn(pixels, w, bottom);
-  return { left: (ground.left - w / 2) * scale, right: (ground.right - w / 2) * scale, below, deep: ground.deep * scale, gaps };
+  return { left: (ground.left - w / 2) * scale, right: (ground.right - w / 2) * scale, below, deep: ground.deep * scale, hem };
 }
 
 /** A lying thing's ground from the contact row up to the last row still over half as wide as the widest (a fire's stones without its flame), and its sides at the widest; sheet pixels. */
@@ -107,7 +113,8 @@ export function kitFeetOf(b: Bundle, read: ReadFoot, hearth: Hearth = {}) {
     const bottom = front + under - foot.below;
     const left = x + (flip ? -foot.right : foot.left);
     const right = x + (flip ? -foot.left : foot.right);
-    const sill = { bottom: front - foot.below, left, right, gaps: flip ? [...foot.gaps].reverse() : foot.gaps };
+    const { hem } = foot;
+    const sill = { bottom: front - foot.below, left: x + (flip ? -hem.right : hem.left), right: x + (flip ? -hem.left : hem.right), gaps: flip ? [...hem.gaps].reverse() : hem.gaps };
     return groundDiscs({ left, right, top: bottom - deep, bottom }).map((d) => ({ ...d, front, sill }));
   };
   // a tree, a stone or a prop is a line on the ground, 2 art px under its drawn foot: any deeper or further north, and the way between it and a closed tile right behind it shuts

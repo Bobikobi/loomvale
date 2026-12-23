@@ -216,8 +216,8 @@ export function beforePiece(x: number, y: number, discs: readonly { x: number; y
 
 /** Half the width of her two feet standing, art px. */
 const FEET_HALF = 12;
-/** A foot that stands out beside the piece by more than this, art px, is seen: it keeps all but `SEEN_CUT` rows. */
-const SEEN_OUT = 6;
+/** A foot that stands out beside the piece by this much, art px, is seen: it keeps all but `SEEN_CUT` rows, and it comes to that a row at a time on the way out, never in one jump. */
+const SEEN_OUT = 12;
 const SEEN_CUT = 4;
 
 /**
@@ -233,7 +233,7 @@ export function footRow(x: number, y: number, depth: number, discs: readonly { y
     if (to <= sill.left || from >= sill.right) continue;
     const gap = Math.max(...sill.gaps.slice(Math.max(0, Math.floor(from - sill.left)), Math.max(1, Math.ceil(to - sill.left))));
     const out = Math.max(0, sill.left - from) + Math.max(0, to - sill.right);
-    const cut = sill.bottom - (out > SEEN_OUT ? Math.min(gap, SEEN_CUT) : gap);
+    const cut = sill.bottom - Math.max(Math.min(gap, SEEN_CUT), Math.round(gap * (1 - out / SEEN_OUT)));
     if (gap > 0 && (row === undefined || cut < row)) row = cut;
   }
   return row;

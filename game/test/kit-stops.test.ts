@@ -155,21 +155,37 @@ describe('a kit piece stops her at its drawn foot', () => {
   });
 
   /** Behind a piece her toes do not show through its ragged lower edge: from her stop there she is drawn down to the last row that covers her, and whole before it. */
+  test('a foot walking out from behind a piece comes to be seen a row or two at a time, never in one jump', () => {
+    const sill = { bottom: 100, left: 0, right: 60, gaps: Array.from({ length: 60 }, () => 12) };
+    const rows = Array.from({ length: 30 }, (_, i) => footRow(45 + i, 80, 90, [{ y: 95, front: 100, sill }], SOLE_DRAWN) ?? 100);
+    expect(rows[0]).toBe(88);
+    expect(rows.at(-1)).toBe(100);
+    for (let i = 1; i < 27; i++) expect(rows[i]! - rows[i - 1]!).toSatisfy((d: number) => d >= 0 && d <= 1);
+  });
+
   test('behind a piece nothing of her feet shows under its drawn edge', () => {
     for (const p of pieces) {
       const discs = kitFeetOf(p.b, read)(s);
       const front = (p.y + p.h) * ART_PX;
-      const { gaps } = read(p.ref)!;
+      const { hem } = read(p.ref)!;
+      const flip = mirroredAt(p.facing.split('/').pop()!, p.x, p.y);
+      const cx = (p.x + p.w / 2) * ART_PX;
+      const [left, right] = flip ? [cx - hem.right, cx - hem.left] : [cx + hem.left, cx + hem.right];
+      const gaps = flip ? [...hem.gaps].reverse() : hem.gaps;
       const mid = (p.left + p.right) / 2;
       const at = (x: number, y: number, depth: number) => footRow(x, y, depth, discs, SOLE_DRAWN);
-      const back = meet(discs, mid, p.bottom - 150, [0, 1]);
-      const highest = Math.max(...(mirroredAt(p.facing.split('/').pop()!, p.x, p.y) ? [...gaps].reverse() : gaps).slice(Math.max(0, Math.floor(mid - 12 - p.left)), Math.ceil(mid + 12 - p.left)));
-      const wide = p.right - p.left >= 18;
-      expect([p.at, at(mid, back.y, front - 4)]).toEqual([p.at, highest > 0 ? p.bottom - (wide ? highest : Math.min(highest, 4)) : undefined]);
-      // a foot seen beside the piece keeps all but 4 rows, and before the piece, or clear of it, she is whole
-      expect(at(p.left - 5, back.y, front - 4) ?? p.bottom).toBeGreaterThanOrEqual(p.bottom - 4);
+      const { y } = meet(discs, mid, p.bottom - 150, [0, 1]);
+      // wherever both feet are behind the drawn edge, the cut is over every column of ground they would show through
+      for (let x = left + 12; x <= right - 12; x++) {
+        const highest = Math.max(...gaps.slice(Math.max(0, Math.floor(x - 12 - left)), Math.ceil(x + 12 - left)));
+        expect([p.at, x, at(x, y, front - 4)]).toEqual([p.at, x, highest > 0 ? p.bottom - highest : undefined]);
+      }
+      // beside it a foot keeps all but 4 rows
+      expect(at(right + 1, y, front - 4) ?? p.bottom).toBeGreaterThanOrEqual(p.bottom - 4);
+      expect(at(left - 1, y, front - 4) ?? p.bottom).toBeGreaterThanOrEqual(p.bottom - 4);
+      // clear of it, and before it, she is whole
+      expect(at(left - 13, y, front - 4)).toBeUndefined();
       expect(at(mid, meet(discs, mid, p.bottom + 90, [0, -1]).y, front + 1)).toBeUndefined();
-      expect(at(p.left - 13, back.y, front - 4)).toBeUndefined();
     }
   });
 
