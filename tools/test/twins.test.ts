@@ -103,7 +103,8 @@ describe('the valley', () => {
     b.instances['ceosisrael/glade-figs#9'] = { source: 'ceosisrael/glade-figs', kind: 'resource', x: 6, y: 12 };
     const file = 'content/extensions/ceosisrael/resources/glade-figs.json';
     const issues = twinIssues(b, { 'ceosisrael/glade-figs': file }, REPO_ROOT);
-    expect(issues).toHaveLength(3);
+    // four places and two drawings: one new pair beside the pair that waits
+    expect(issues).toHaveLength(1);
     expect(new Set(issues.map((i) => i.file))).toEqual(new Set([file]));
   });
 

@@ -1382,15 +1382,15 @@
         "h": 128,
         "density": 4,
         "ramps": [
+          "stone",
           "wood",
-          "moss",
-          "green"
+          "moss"
         ],
         "source": {
-          "spec": "tools/kit-gen/pixellab/valley-last-16px-ruins.json",
-          "manifest": "tools/kit-gen/rich-wave.manifest.jsonl:182"
+          "spec": "tools/kit-gen/props-wave-1.json",
+          "manifest": "tools/kit-gen/rich-wave.manifest.jsonl:188"
         },
-        "scale": 1.64
+        "scale": 1.91
       },
       "props/stump": {
         "file": "props/stump.png",
@@ -2505,7 +2505,7 @@
           "frame_ms": 110,
           "anchor": [
             64,
-            102
+            101
           ],
           "fit_permille": 790
         },
@@ -2580,7 +2580,7 @@
           "frame_ms": 20,
           "anchor": [
             64,
-            102
+            101
           ],
           "fit_permille": 790
         },
@@ -2655,7 +2655,7 @@
           "frame_ms": 20,
           "anchor": [
             64,
-            103
+            101
           ],
           "fit_permille": 790
         },
@@ -2728,7 +2728,7 @@
           "frame_ms": 22,
           "anchor": [
             64,
-            102
+            101
           ],
           "fit_permille": 790
         },
@@ -2802,7 +2802,7 @@
           "frame_ms": 22,
           "anchor": [
             64,
-            91
+            101
           ],
           "fit_permille": 790
         },
@@ -2875,7 +2875,7 @@
           "frame_ms": 110,
           "anchor": [
             64,
-            102
+            101
           ],
           "fit_permille": 790
         },
@@ -2949,7 +2949,7 @@
           "frame_ms": 20,
           "anchor": [
             64,
-            102
+            101
           ],
           "fit_permille": 790
         },
@@ -3023,7 +3023,7 @@
           "frame_ms": 20,
           "anchor": [
             64,
-            103
+            101
           ],
           "fit_permille": 790
         },
@@ -3654,7 +3654,7 @@
         "frames": 9,
         "density": 4,
         "ramps": ["woman-top", "woman-shorts", "woman-hair", "woman-skin", "grey", "stone"],
-        "clip": {"race": "core/human", "view": "left", "verb": "carry", "frame_ms": 100, "anchor": [96, 171], "fit_permille": 1000, "hand": [[95, 102], [94, 101], [94, 103], [95, 102], [95, 101], [94, 102], [94, 102], [94, 101], [95, 102]]},
+        "clip": {"race": "core/human", "view": "left", "verb": "carry", "frame_ms": 100, "anchor": [96, 172], "fit_permille": 1000, "hand": [[95, 102], [94, 101], [94, 103], [95, 102], [95, 101], [94, 102], [94, 102], [94, 101], [95, 102]]},
         "scale": 1.45
       },
       "chars/human_push_back": {
@@ -3797,7 +3797,7 @@
           "frame_ms": 100,
           "anchor": [
             96,
-            166
+            165
           ],
           "fit_permille": 790,
           "hand": [
@@ -3959,7 +3959,7 @@
           "frame_ms": 78,
           "anchor": [
             64,
-            102
+            101
           ],
           "fit_permille": 790,
           "hand": [
@@ -4085,7 +4085,7 @@
           "frame_ms": 78,
           "anchor": [
             64,
-            102
+            101
           ],
           "fit_permille": 790,
           "hand": [
@@ -4623,7 +4623,7 @@
         "frames": 9,
         "density": 4,
         "ramps": ["woman-top", "woman-shorts", "woman-hair", "woman-skin", "grey", "stone"],
-        "clip": {"race": "core/human", "view": "left", "verb": "lift", "frame_ms": 67, "anchor": [96, 171], "fit_permille": 1000, "hand": [[82, 148], [85, 166], [86, 155], [88, 147], [87, 135], [89, 117], [94, 106], [95, 101], [94, 101]]},
+        "clip": {"race": "core/human", "view": "left", "verb": "lift", "frame_ms": 67, "anchor": [96, 172], "fit_permille": 1000, "hand": [[82, 148], [85, 166], [86, 155], [88, 147], [87, 135], [89, 117], [94, 106], [95, 101], [94, 101]]},
         "scale": 1.45
       },
       "chars/elf_lift_back": {
@@ -4706,7 +4706,7 @@
           "frame_ms": 67,
           "anchor": [
             96,
-            166
+            165
           ],
           "fit_permille": 790,
           "hand": [
@@ -5481,7 +5481,7 @@
           "frame_ms": 60,
           "anchor": [
             64,
-            91
+            101
           ],
           "fit_permille": 790
         },
@@ -5553,7 +5553,7 @@
           "frame_ms": 33,
           "anchor": [
             64,
-            91
+            101
           ],
           "fit_permille": 790
         },
@@ -5625,7 +5625,7 @@
           "frame_ms": 50,
           "anchor": [
             64,
-            91
+            101
           ],
           "fit_permille": 790
         },
@@ -5697,7 +5697,7 @@
           "frame_ms": 60,
           "anchor": [
             64,
-            91
+            101
           ],
           "fit_permille": 790
         },
@@ -5745,7 +5745,7 @@
           "frame_ms": 120,
           "anchor": [
             64,
-            91
+            101
           ],
           "fit_permille": 790
         },
@@ -5817,7 +5817,7 @@
           "frame_ms": 70,
           "anchor": [
             64,
-            91
+            101
           ],
           "fit_permille": 790
         },
@@ -9049,7 +9049,7 @@
           "frame_ms": 120,
           "anchor": [
             64,
-            91
+            101
           ],
           "fit_permille": 790,
           "travel_mpx": 14250
