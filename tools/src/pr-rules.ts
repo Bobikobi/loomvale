@@ -136,11 +136,26 @@ export const CODE_REVIEW_ENFORCED_FROM = '2026-12-22';
 export const LEDGER_BOT_BRANCH = 'bot/verdict-ledger';
 
 /**
- * How an outcome begins when it reports no review: "not run", "skipped", "pending", "n/a", "to be run". Such a line is in
- * the form and says nothing was done, so it is a missing line. Only the start is read: "two findings fixed; the browser
- * tests were not run here" is the outcome of a review that ran.
+ * How an outcome begins when it reports no review: "not run", "skipped", "pending", "n/a", "could not run", "no review",
+ * or the template's `<outcome>` left in. Such a line is in the form and says nothing was done, so it is a missing line.
+ * Only the start is read, and the words must be about the review itself: they end the outcome, or a stop, a dash or a
+ * reason follows ("not run yet", "skipped: a small change"). "skipped one nit, fixed two", "pending-state race fixed"
+ * and "two findings fixed; the browser tests were not run here" are outcomes of a review that ran.
  */
-const REVIEW_NOT_RUN = /^[\s("'`*_[-]*(?:n\/a\b|tbd\b|todo\b|pending\b|skipp?(?:ed|ing)?\b|(?:was |has |have |is |did )?not (?:yet )?(?:been )?(?:run|ran|done|reviewed|needed|applicable)\b|(?:to be|will be) (?:run|done|reviewed)\b|not yet\b|failed to run\b)/i;
+const NOT_RUN_END = String.raw`(?=\s*(?:$|[.,;!)\]]|[-\u2013\u2014]\s|(?:yet|because|since|as|on|for|here|until|before|after|locally|now|later|due)\b`;
+const NOT_RUN_SUBJECT = String.raw`(?:(?:the |this |a |code |full )*review (?:is |was |has been |still )?)?`;
+const NOT_RUN_NOT = String.raw`(?:(?:(?:was|is|has|have|had|did|does|could|can|will|would)(?: not|n't)|not|never)(?: yet| been| be| even)* )`;
+const REVIEW_NOT_RUN = new RegExp(
+  String.raw`^[\s("'\x60*_[]*(?:<[^>]*>|${NOT_RUN_SUBJECT}(?:` +
+    [
+      String.raw`${NOT_RUN_NOT}(?:run|ran|reviewed|started|needed|applicable)${NOT_RUN_END}|:))`,
+      String.raw`${NOT_RUN_NOT}done${NOT_RUN_END}))`, // "not done: one nit left" is a finding left open, so a colon does not end it
+      String.raw`(?:not yet|n\/a|tbd|todo|pending|skip(?:ped)?|failed to run|to be (?:run|done|reviewed)|will (?:be )?run)${NOT_RUN_END}|:))`,
+      String.raw`no (?:code )?review${NOT_RUN_END}|:|(?:needed|was|run|ran|done|happened)\b))`,
+    ].join('|') +
+    '))',
+  'i',
+);
 
 /** The depth the review ran at, the pull request's own number, then a dash and the outcome. */
 const CODE_REVIEW_LINE = /^(low|medium|high|xhigh)[ \t]+#(\d+)[ \t]+[-\u2013\u2014][ \t]*(\S.*)$/i;

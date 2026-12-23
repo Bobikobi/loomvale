@@ -444,6 +444,20 @@ describe('the code review and security review lines (track #1385)', () => {
       'TBD',
       'to be run before landing',
       '(not run)',
+      'not run - the branch is still moving',
+      'could not run',
+      "couldn't run here",
+      "wasn't run",
+      "hasn't been run yet",
+      'never run',
+      'review not run',
+      'code review skipped',
+      'the review was not run on this one',
+      'no review',
+      'no review needed, docs-like change',
+      'not needed, a rename only',
+      '<outcome>',
+      '<pending>',
     ])('counts a line in the form whose outcome reports no review as missing: %s', (outcome) => {
       const late = run([code], `Code review: medium #1400 - ${outcome}`, onTheDay);
       expect(late.problems).toHaveLength(1);
@@ -457,6 +471,15 @@ describe('the code review and security review lines (track #1385)', () => {
       'nothing found',
       'none found',
       'no bug in the code',
+      'skipped one nit, fixed the other two',
+      'skip-link focus bug found and fixed',
+      'pending-state race found and fixed',
+      'Not done: one nit left; two fixed',
+      'todo comment removed',
+      'not yet fixed: one nit, answered in the thread',
+      'not needed guard removed',
+      'no review findings left open',
+      'never run twice: the timer starts once now',
     ])('reads only how the outcome begins, so a review that ran passes: %s', (outcome) => {
       expect(run([code], `Code review: medium #1400 - ${outcome}`, onTheDay)).toMatchObject({ problems: [], warnings: [] });
     });
