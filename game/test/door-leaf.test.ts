@@ -2,6 +2,9 @@ import { describe, expect, it } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { CLOSE_MS, FLOOR_DEPTH, GLOW_FLOOR, GLOW_TOP, GLOW_WALL, LEAF_FRAMES, OPEN_MS, REVEAL_COLS, SILL_ROWS, roomCell, type RoomPicture, ROOM_BASE, ROOM_PEAK, ROOM_JAMB, SPILL_UPPER, SPILL_LOWER, DOOR_FLOOR, closedDoors, fitRoom, floorLight, openingCols, openingRows, frameOf, glowFrame, insideAt, insideOf, leafFrame, leafWidth, swing } from '../src/door-leaf';
+import { ROOM_DOORS } from '../src/room-door';
+import { HOME_COLS as COLS } from '../src/room-home';
+import { loadBundle } from '../../tools/test/helpers/world';
 
 const W = 20;
 const H = 31;
@@ -332,5 +335,45 @@ describe('the valley doors', () => {
     expect(both.find((d) => d.house === '6d8881128304')!.tile).toEqual([13, 1]);
     // a room with no door drawn within a tile marks none
     expect(closedDoors(file.openings, (i) => objects[i]?.id, objects, [16, 16], [[3, 20]]).some((d) => d.room)).toBe(false);
+  });
+});
+
+describe("a room's way in stands where its house's door stands outside", () => {
+  /** the front wall of each house that has a room, its posts' outer edges in the piece's own px, read off the painting; a repainted house gets a new piece id and is measured again */
+  const FRONT: Record<string, [number, number]> = {
+    '6d8881128304': [4, 78], // Maru's house
+    c5cffaa0109c: [4, 84], // Pell's shop
+  };
+  const file = JSON.parse(readFileSync(join(__dirname, '../painted/valley-v1.openings.json'), 'utf8')) as { openings: NonNullable<Parameters<typeof closedDoors>[0]> };
+  /** the share of the room's width its way in stands at, for a column */
+  const inside = (col: number) => (col + 0.5) / COLS;
+  const agrees = (col: number, outside: number) => Math.abs(inside(col) - outside) <= 0.5 / COLS;
+
+  it('every room of the valley agrees with its house, to within half a tile', () => {
+    const bundle = loadBundle();
+    const objects = Object.keys(file.openings).map((id, i) => ({ i, ...(FOOT[id] ?? { fx: 4000, fy: 800 }), id }));
+    const seen: string[] = [];
+    for (const [id, npc] of Object.entries(bundle.npcs)) {
+      const look = npc.home ? 'home' : bundle.shops[npc.shop ?? '']?.interior;
+      if (!look) continue;
+      const slot = bundle.map.slots.find((s) => s.id === npc.place.slot);
+      const tile = npc.home?.door ?? (slot && ([slot.x, slot.y] as const));
+      const door = tile && closedDoors(file.openings, (i) => objects[i]?.id, objects, [16, 16], [tile]).find((d) => d.room);
+      if (!door) continue; // no house is painted there: nothing outside to agree with
+      const front = FRONT[door.house];
+      expect(front, `${id}: measure the front wall of its house, piece ${door.house}`).toBeDefined();
+      const outside = ((door.box[0] + door.box[2]) / 2 - front![0]) / (front![1] - front![0]);
+      const col = ROOM_DOORS[look as keyof typeof ROOM_DOORS];
+      expect(col, `${id}: the look "${look}" has no way in written in ROOM_DOORS`).toBeDefined();
+      expect(agrees(col, outside), `${id}: the way in is at ${Math.round(inside(col) * 100)}% inside and the door at ${Math.round(outside * 100)}% outside`).toBe(true);
+      seen.push(id);
+    }
+    // the two houses with a room today were measured; a later one is measured the same way
+    expect(seen).toEqual(expect.arrayContaining(['core/elder', 'core/trader']));
+  });
+
+  it("refuses the shop as it was, its way in at the middle and Pell's door at a third", () => {
+    expect(agrees(3, 27 / 80)).toBe(false);
+    expect(agrees(2, 27 / 80)).toBe(true);
   });
 });

@@ -12,7 +12,7 @@ import { anchorId } from './wild/den';
 import { relocationOf } from './relocate';
 import { inRect, placeName } from './world';
 import { scaleLayout } from './grid';
-import { FLAME_TOUCH_KERNEL, KERNEL_VERSION, SMALL_CELLS_KERNEL, fitWorn, groundKey, kernelBefore, mapFrame, mergeWear, migrateStoneState, type HuntStock, type State } from './state';
+import { FLAME_TOUCH_KERNEL, KERNEL_VERSION, SMALL_CELLS_KERNEL, fitWorn, groundKey, kernelBefore, mapFrame, mergeWear, migrateStoneState, onceLeft, type HuntStock, type State } from './state';
 import { startRecipes } from './step';
 
 /**
@@ -54,6 +54,10 @@ export function adaptState(bundle: Bundle, saved: State): State | undefined {
       if (pack.drops) pack.drops = pack.drops.map((item) => (item !== null && item in bundle.items ? item : null));
       if (pack.batches) pack.batches = keepKeys(pack.batches, bundle.items);
       if (pack.wear) pack.wear = keepKeys(pack.wear, bundle.items);
+      if (pack.once) {
+        pack.once = onceLeft(pack.once, pack.items);
+        if (pack.once.length === 0) delete pack.once;
+      }
     }
     p.packs = p.packs.filter((pack) => Object.keys(pack.items).length > 0);
     if (p.packs.length === 0) delete p.packs;
