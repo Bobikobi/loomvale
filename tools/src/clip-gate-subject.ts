@@ -2,13 +2,13 @@
  * The compare line of a clip in which the figure walks but which is about something else (the valley's mist, a light, a building): it needs no measured walks from outside, because the walk
  * in it is the one the game already has. Nobody's word is taken for that. The gate reads the two builds the clips were taken from (today's game and the lane's):
  *   - every walk sheet is the same in both: the picture byte for byte, and what the build's scripts say of it (poses, travel, fit, painted scale);
- *   - a sheet the clip shows (`measured_from.sheets` of the recorder; every sheet when the meta names none) is `origin/develop`'s picture now;
+ *   - a sheet the clip shows (`measured_from.sheets` of the recorder; every sheet when the meta names none, or one no build has) is `origin/develop`'s now, picture and kit entry;
  *   - any other sheet is develop's picture now or one develop held before (it moved on while the clips were made). A picture that never landed fails, whatever the meta says.
  * And the other clip of the pair is there, with a meta of the same walk: gait, view, pace, poses, cycle and headings (so a code change that lays the same sheets another way is seen).
- * A clip about a gait can never pass here. Not proved: that the two clips were filmed on the two builds named.
+ * A clip about a gait can never pass here. Not proved: that the two clips were filmed on the two builds named, and a painted scale changed in both.
  */
 import { createHash } from 'node:crypto';
-import { existsSync, readdirSync, readFileSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync, realpathSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { isDeepStrictEqual } from 'node:util';
 
@@ -30,9 +30,9 @@ export const SUBJECT_BAR =
   "a subject that is no gait, every walk sheet the same in both builds and develop's own (the picture byte for byte, the entry in the scripts), and today's game on the same walk beside it";
 export const DEVELOP = 'origin/develop';
 
-/** The clips' verbs a figure travels by: the jog is the game's walk. */
-const TRAVEL = new Set<string>([...GAITS, 'jog']);
-const GAIT_WORD = /\b(?:walk|jog|run|sprint|sneak|creep|gait|stride|step|footstep|cadence|pace|foot|feet|leg)(?:s|ing|ning|ged|ging)?\b/i;
+/** The clips' verbs a figure travels by: the jog is the game's walk, and a carry is laid by the distance walked. */
+const TRAVEL = new Set<string>([...GAITS, 'jog', 'carry']);
+const GAIT_WORD = /\b(?:walk|jog|run|sprint|sneak|creep|gait|stride|step|footstep|cadence|pace|foot|feet|leg)(?:s|d|ing|ning|ped|ping|ged|ging)?\b|\b(?:strode|striding|pacing|ran)\b/i;
 /** How far two takes of one walk may read apart, as a share: the pace line's own tolerance. */
 const SAME_WALK = 0.02;
 const SAME_WALK_NUMBERS = ['pace_ms_per_tile', 'cycle_ms', 'ground_speed_art_px_per_s'] as const;
@@ -53,10 +53,10 @@ function literal(text: string, at: number): string | undefined {
   return undefined;
 }
 
-/** A figure's travel sheet, by what an entry says of itself: a walk's `stride`, or a clip whose verb is a gait. */
-function travels(entry: string): boolean {
+/** A figure's travel sheet: a townsperson's walk by its name (`pell_walk_left` says nothing of itself), any other by its entry, a `stride` or a clip whose verb is a gait. */
+function travels(name: string, entry: string): boolean {
   const verb = /["']?verb["']?:\s*["'`](\w+)["'`]/.exec(entry)?.[1];
-  return /["']?stride["']?:\s*\{/.test(entry) || (verb !== undefined && TRAVEL.has(verb));
+  return /_walk_/.test(name) || /["']?stride["']?:\s*\{/.test(entry) || (verb !== undefined && TRAVEL.has(verb));
 }
 
 /** Every entry of a figure's sheet in a build's scripts, by its ref: one text for each place that names it. */
@@ -75,8 +75,12 @@ export function sheetEntries(build: string): Map<string, string[]> {
 
 const blobOf = (bytes: Buffer): string => createHash('sha1').update(`blob ${bytes.length}\0`).update(bytes).digest('hex');
 
-/** A walk sheet as develop holds it: the git blob of its picture, and the picture's path. */
+/** How a sheet's poses are laid, as the kit file gives it and the build's own entry repeats it. */
+const LAID = ['w', 'h', 'frames', 'density', 'clip', 'stride'] as const;
+
+/** A walk sheet as develop holds it: the git blob of its picture, the picture's path, and how its poses are laid. */
 export interface DevelopSheet {
+  laid: Record<string, unknown>;
   blob: string;
   path: string;
 }
@@ -91,14 +95,29 @@ export function developSheets(root: string, develop: string): Map<string, Develo
   const out = new Map<string, DevelopSheet>();
   for (const path of blobs.keys()) {
     if (!/^content\/kit\/[^/]+\/kit\.json$/.test(path)) continue;
-    const pack = JSON.parse(git(root, ['show', `${develop}:${path}`])) as { id?: string; kit?: { sprites?: Record<string, { file?: string }> } };
+    const pack = JSON.parse(git(root, ['show', `${develop}:${path}`])) as { id?: string; kit?: { sprites?: Record<string, { file?: string } & Record<string, unknown>> } };
     for (const [name, sprite] of Object.entries(pack.kit?.sprites ?? {})) {
-      if (!name.startsWith('chars/') || !travels(JSON.stringify(sprite))) continue;
+      if (!name.startsWith('chars/') || !travels(name, JSON.stringify(sprite))) continue;
       const picture = `${dirname(path)}/${sprite.file}`;
-      out.set(`${pack.id}:${name}`, { blob: blobs.get(picture) ?? 'no picture', path: picture });
+      out.set(`${pack.id}:${name}`, { blob: blobs.get(picture) ?? 'no picture', path: picture, laid: sprite });
     }
   }
   return out;
+}
+
+/** A value without its fields that are `false`: the bundle leaves those out. */
+const said = (v: unknown): unknown => (record(v) ? Object.fromEntries(Object.entries(v as object).filter(([, x]) => x !== false)) : v);
+
+/** Whether a build's entries lay a sheet as develop's kit file does: the entry that names the picture (the painted scale is code, and is held between the builds only). */
+function laidAs(entries: readonly string[], want: Record<string, unknown>): boolean {
+  const own = entries.flatMap((entry) => {
+    try {
+      return [JSON.parse(entry) as Record<string, unknown>];
+    } catch {
+      return []; // the overlay entries are code, not JSON
+    }
+  }).filter((entry) => 'frames' in entry);
+  return own.length > 0 && own.every((entry) => LAID.every((k) => isDeepStrictEqual(said(entry[k]), said(want[k]))));
 }
 
 /** Every picture develop itself has held at a path, as git blobs (its own line of commits, not the tries inside a merged branch). */
@@ -107,12 +126,13 @@ function heldBefore(root: string, develop: string, path: string): Set<string> {
   return new Set([...log.matchAll(/^:\d+ \d+ [0-9a-f]+ ([0-9a-f]+) /gm)].map((m) => m[1]!));
 }
 
-/** What keeps the walk in the two builds from being develop's own; empty when it is. `shown` are the sheets the clip shows, undefined when nobody says. */
-export function sheetProblems(builds: { today: string; ours: string }, root: string, develop: string, shown?: readonly string[]): { sheets: number; older: string[]; problems: string[] } {
+/** What keeps the walk in the two builds from being develop's own; empty when it is. `named` are the sheets the clip's meta says it shows: a name no build has, or no walk among them, and every sheet counts as shown. */
+export function sheetProblems(builds: { today: string; ours: string }, root: string, develop: string, named?: readonly string[]): { sheets: number; older: string[]; problems: string[] } {
   const held = developSheets(root, develop);
   const entries = { today: sheetEntries(builds.today), ours: sheetEntries(builds.ours) };
   const refs = new Set(held.keys());
-  for (const side of Object.values(entries)) for (const [ref, list] of side) if (list.some(travels)) refs.add(ref);
+  for (const side of Object.values(entries)) for (const [ref, list] of side) if (list.some((entry) => travels(ref, entry))) refs.add(ref);
+  const shown = named?.every((ref) => entries.ours.has(ref)) && named.some((ref) => refs.has(ref)) ? named : undefined;
   const folder = new Map([...held].map(([ref, sheet]) => [ref.split(':')[0]!, sheet.path.slice(0, sheet.path.indexOf('/chars/'))]));
   const problems: string[] = [];
   const older: string[] = [];
@@ -132,7 +152,8 @@ export function sheetProblems(builds: { today: string; ours: string }, root: str
       // a sheet develop gained after both builds were made is in neither, and so not in the clip
       if (now !== undefined || a.length > 0 || shown === undefined || shown.includes(ref)) problems.push(`${ref} is not in the builds`);
       else older.push(ref);
-    } else if (live?.blob === now) continue;
+    } else if (live?.blob === now && laidAs(a, live.laid)) continue;
+    else if (live?.blob === now && (shown === undefined || shown.includes(ref))) problems.push(`${ref} is not laid as develop's kit file says (its poses, travel or anchor)`);
     else if (shown === undefined || shown.includes(ref)) problems.push(`${ref} is not develop's picture`);
     else if (heldBefore(root, develop, live?.path ?? `${folder.get(pack)}/${name}.png`).has(now)) older.push(ref);
     else problems.push(`${ref} is a picture develop never held`);
@@ -164,21 +185,22 @@ export function checkSubject(meta: object & { compare?: unknown; body?: string }
   const problems: string[] = [];
   const read: Record<string, unknown> = {};
   if (!about) problems.push('compare.about must say what the clip is about');
-  else if (GAIT_WORD.test(about)) problems.push(`compare.about names a gait ("${about}"): a clip about how a body travels owes the measured walks`);
+  else if (GAIT_WORD.test(about)) problems.push(`compare.about names a gait ("${about}"): a clip about how a body travels owes the measured walks (if it is not about that, say it in other words)`);
   if (!body?.startsWith('figure-')) problems.push(`compare.about is for a clip in which the figure walks, not for body "${body}"`);
   if (block.refs !== undefined || block.ours !== undefined) problems.push('compare.about and a measured block do not go together');
   const here = dirname(resolve(clip));
   try {
     const other = beside === undefined ? undefined : resolve(here, beside);
     if (other === undefined) problems.push("compare.beside must name the other clip of the pair (today's game on the same walk)");
-    else if (other === resolve(clip)) problems.push('compare.beside names the clip itself');
+    else if (other === resolve(clip) || (existsSync(other) && existsSync(clip) && readFileSync(other).equals(readFileSync(clip)))) problems.push('compare.beside is the clip itself');
     else if (!existsSync(other) || !existsSync(`${other}.meta.json`)) problems.push(`the clip beside it, or its meta, is not there: ${beside}`);
     else problems.push(...walkProblems(meta, JSON.parse(readFileSync(`${other}.meta.json`, 'utf8')) as object));
     if (!folders.today || !folders.ours) problems.push('compare.builds must name the two builds, today and ours');
     else {
       const builds = { today: resolve(here, folders.today), ours: resolve(here, folders.ours) };
       const missing = Object.entries(builds).filter(([, dir]) => !existsSync(join(dir, 'assets')));
-      if (missing.length > 0) problems.push(...missing.map(([side, dir]) => `the build of ${side} is not there: ${dir}`));
+      if (missing.length === 0 && realpathSync(builds.today) === realpathSync(builds.ours)) problems.push('compare.builds names one build twice');
+      else if (missing.length > 0) problems.push(...missing.map(([side, dir]) => `the build of ${side} is not there: ${dir}`));
       else {
         read.develop = git(root, ['rev-parse', '--short=9', `${develop}^{commit}`]).trim();
         const found = sheetProblems(builds, root, develop, shown);

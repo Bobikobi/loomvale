@@ -10,8 +10,13 @@ import { checkSubject, sheetEntries } from '../src/clip-gate-subject';
 
 const JOG = { file: 'chars/human_jog_left.png', w: 128, h: 128, frames: 5, density: 4, clip: { race: 'core/human', view: 'left', verb: 'jog', frame_ms: 120, travel_mpx: 19750, anchor: [64, 118] } };
 const IDLE = { ...JOG, file: 'chars/human_idle_left.png', clip: { ...JOG.clip, verb: 'idle' } };
-const SPRITES = { 'chars/human_jog_left': JOG, 'chars/human_idle_left': IDLE };
-const PICTURES = { 'chars/human_jog_left': 'the jog as develop has it', 'chars/human_idle_left': 'the idle as develop has it' };
+const ELF = { ...JOG, file: 'chars/elf_jog_left.png', clip: { ...JOG.clip, race: 'core/elf' } };
+// the bundle leaves a `false` field out of its entry
+const ELF_KIT = { ...ELF, clip: { ...ELF.clip, bob: false } };
+const PELL = { file: 'chars/pell_walk_left.png', w: 128, h: 128, frames: 6, density: 4 };
+const CARRY = { ...JOG, file: 'chars/human_carry_left.png', clip: { ...JOG.clip, verb: 'carry' } };
+const SPRITES = { 'chars/human_jog_left': JOG, 'chars/human_idle_left': IDLE, 'chars/elf_jog_left': ELF, 'chars/pell_walk_left': PELL, 'chars/human_carry_left': CARRY };
+const PICTURES = { 'chars/human_jog_left': 'the jog as develop has it', 'chars/human_idle_left': 'the idle as develop has it', 'chars/elf_jog_left': "the elf's jog", 'chars/pell_walk_left': "Pell's walk", 'chars/human_carry_left': 'the carry' };
 
 let root: string;
 const git = (...args: string[]) => execFileSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@t', '-c', 'commit.gpgsign=false', ...args], { cwd: root, stdio: 'pipe' });
@@ -39,7 +44,7 @@ const problems = (meta: ClipMeta) => (judge(meta).value as { problems?: string[]
 beforeEach(() => {
   root = mkdtempSync(join(tmpdir(), 'clip-subject-'));
   git('init', '-q', '-b', 'develop');
-  put('content/kit/core/kit.json', JSON.stringify({ id: 'core/base-kit', kit: { sprites: SPRITES } }));
+  put('content/kit/core/kit.json', JSON.stringify({ id: 'core/base-kit', kit: { sprites: { ...SPRITES, 'chars/elf_jog_left': ELF_KIT } } }));
   for (const [ref, bytes] of Object.entries(PICTURES)) put(`content/kit/core/${ref}.png`, bytes);
   git('add', 'content');
   git('commit', '-q', '-m', 'develop');
@@ -52,12 +57,15 @@ afterEach(() => rmSync(root, { recursive: true, force: true }));
 
 describe('a clip that is about something else than the walk in it', () => {
   test("passes when both builds hold develop's walk sheets and today's game walks the same walk beside it", () => {
-    expect(judge(mist())).toMatchObject({ pass: true, value: { about: expect.stringContaining('mist'), beside: 'day-today.mp4', walk_sheets: 1 } });
+    expect(judge(mist())).toMatchObject({ pass: true, value: { about: expect.stringContaining('mist'), beside: 'day-today.mp4', walk_sheets: 4 } });
     expect(problems(mist())).toEqual([]);
   });
 
   test('never passes alone: the clip itself is not the one beside it', () => {
-    expect(checkSubject(mist(), join(root, 'clips/day-today.mp4'), root, 'figure-walk', 'develop').value).toMatchObject({ problems: ['compare.beside names the clip itself'] });
+    expect(checkSubject(mist(), join(root, 'clips/day-today.mp4'), root, 'figure-walk', 'develop').value).toMatchObject({ problems: ['compare.beside is the clip itself'] });
+    // nor is a copy of it
+    put('clips/day-mist.mp4', 'a clip');
+    expect(problems(mist())).toEqual(['compare.beside is the clip itself']);
   });
 
   test('passes with another picture of a sheet that is no walk', () => {
@@ -68,6 +76,23 @@ describe('a clip that is about something else than the walk in it', () => {
   test('fails when a walk sheet differs, though the clip names another subject', () => {
     build('dist-mist', { ...PICTURES, 'chars/human_jog_left': 'a new jog' });
     expect(problems(mist())).toEqual(['core/base-kit:chars/human_jog_left is not the same picture in the two builds']);
+  });
+
+  test.each(['chars/pell_walk_left', 'chars/human_carry_left'])('a walk that is no gait by its verb counts too: %s', (ref) => {
+    build('dist-mist', { ...PICTURES, [ref]: 'drawn again' });
+    expect(problems(mist())).toEqual([`core/base-kit:${ref} is not the same picture in the two builds`]);
+  });
+
+  test('fails when both builds lay the same picture another way than develop, or are one build', () => {
+    for (const name of ['dist-today', 'dist-mist']) build(name, PICTURES, { ...SPRITES, 'chars/human_jog_left': { ...JOG, clip: { ...JOG.clip, travel_mpx: 21000 } } });
+    expect(problems(mist())).toEqual([expect.stringContaining("not laid as develop's kit file says")]);
+    expect(problems({ ...mist(), compare: { about: 'the mist', beside: 'day-today.mp4', builds: { today: '../dist-mist', ours: '../dist-mist' } } })).toEqual(['compare.builds names one build twice']);
+  });
+
+  test.each([['a name no build has', 'chars/elf_jog_left'], ['no walk among them', 'core/base-kit:chars/human_idle_left']])('a list of shown sheets with %s is not believed', (_name, ref) => {
+    put('content/kit/core/chars/human_jog_left.png', 'the next jog');
+    git('commit', '-q', '-a', '-m', 'a new jog lands');
+    expect(problems(showing(ref))).toEqual(["core/base-kit:chars/human_jog_left is not develop's picture"]);
   });
 
   test("fails when both builds hold the same walk but it is not develop's", () => {
@@ -97,7 +122,7 @@ describe('a clip that is about something else than the walk in it', () => {
     expect(problems(mist())).toEqual(['core/base-kit:chars/human_run_left is not the same picture in the two builds']);
   });
 
-  test.each(['her new walk', 'the side jog in the mist', 'running in the rain', 'how the feet stand', 'the pace'])('a clip about a gait can never use it: "%s"', (about) => {
+  test.each(['her new walk', 'the side jog in the mist', 'running in the rain', 'how the feet stand', 'the pace', 'her striding in the rain', 'stepping over a log'])('a clip about a gait can never use it: "%s"', (about) => {
     expect(problems(mist(about))).toEqual([expect.stringContaining('names a gait')]);
   });
 
