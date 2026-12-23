@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { FeelLog } from '../src/clip-gate-feel';
-import { AUTO, clockFault, jobsOf, layersOf, LEVERS, mcycles, med, parseArgs, pct, SPLIT, sumOf, tableOf, type Sum } from '../src/feel-split';
+import { AUTO, clockFault, clockSeries, jobsOf, layersOf, LEVERS, mcycles, med, parseArgs, pct, SPLIT, staleRun, sumOf, tableOf, type Sum } from '../src/feel-split';
 
 const sum = (scene: string, variant: string, run: number, gpu: number, mhz: number, main = 10, draws = 900): Sum => ({
   scene, variant, run, note: '', load: 1, frames: 1000, main_p50: main, main_p90: main + 3, gpu_n: 1000, gpu_p50: gpu, gpu_p90: gpu + 3, gpu_mhz_p50: mhz, gpu_mhz_min: mhz, gpu_mhz_max: mhz,
@@ -86,6 +86,19 @@ describe('feel:split figures', () => {
     const s = sumOf({ scene: 'camp-night', variant: { id: 'base', note: '' }, run: 1 }, log, [1400, 1400, 1000]);
     expect(s).toMatchObject({ main_p50: 12, gpu_p50: 15, draws_p50: 800, int_p50: 16, gpu_mhz_p50: 1400, load: 1.2, frames: 100, effective: { effective: 'high' } });
     expect(mcycles(s)).toBeCloseTo(21, 5);
+  });
+  it('the clock series keeps the leg\'s samples, timed from its start, and leaves a 0 out', () => {
+    const at = (t: number, mhz: number) => ({ t, mhz });
+    const s = clockSeries([at(8_000, 500), at(9_500, 700), at(10_250, 1400), at(10_500, 0), at(30_900, 900), at(31_500, 300)], 10_000, 20_000);
+    expect(s).toEqual({ leg_start_epoch_ms: 10_000, samples: [{ t_ms: -500, mhz: 700 }, { t_ms: 250, mhz: 1400 }, { t_ms: 20_900, mhz: 900 }] });
+  });
+  it('a run in the folder stands in only for the same build and the same GPU timer', () => {
+    expect(staleRun(undefined, '/d', 'step')).toBeUndefined();
+    expect(staleRun({ dist: '/d' }, '/d', 'step')).toBeUndefined();
+    expect(staleRun({ dist: '/e' }, '/d', 'step')).toContain('/e');
+    expect(staleRun({ dist: '/d' }, '/d', 'render')).toContain('at step');
+    expect(staleRun({ dist: '/d', gpu_timer: 'render' }, '/d', 'render')).toBeUndefined();
+    expect(staleRun({ dist: '/d', gpu_timer: 'render' }, '/d', 'step')).toContain('at render');
   });
   it('layersOf ranks levers by cycles, flags a saving inside the base spread, and leaves the rest as not covered', () => {
     const rows: Sum[] = [];

@@ -84,6 +84,7 @@ import { shutTiles } from '../painted-wild';
 import { herSuns } from '../her-shadow';
 import { PAINTED_LIGHT_KINDS, type PaintedLightKind, twinLift } from '../light';
 import { BodyTwins } from '../body-twins';
+import { type BurningBowl, burnBowl, stepBowl } from '../bowl-flames';
 import { GATES, HOLE, NIGHT_LAYERS, LIGHT_POOL, READ, heldLight, poolAt, poolHour, houseWindowLights, lampLights, windowLights, type Lamp, SHAFT, bankAt, cloudAt, dappleAt, frameAlpha, frameAt, nightAt, shadeAt, shaftAt, tableOf, wearsBodyLight } from '../light';
 import { LightLayer, litWindow, type Light } from '../light-layer';
 import { frameShown, holdOf, removed, turnSetting } from '../hold-levers';
@@ -533,6 +534,8 @@ export class WorldScene extends Phaser.Scene {
   private readonly lamps: Lamp[] = [];
   /** the kit's lamp posts (a prop whose picture draws a lamp): at night they take the hour as a fire's ring does, their glass lit by its mask (refreshFires, fireCasts) */
   private readonly lampPosts: (Phaser.GameObjects.Image | Phaser.GameObjects.Sprite)[] = [];
+  /** the stone fire bowls, whose fire burns while motion is on (bowl-flames.ts) */
+  private readonly bowls: BurningBowl[] = [];
   /** the lit windows of a painted land: their pools are the night pool's (windowLights) */
   private readonly windows: Lamp[] = [];
   /** the gust over the meadow's light greens and the water's dashes (motion.ts), with motion on and WebGL */
@@ -953,6 +956,7 @@ export class WorldScene extends Phaser.Scene {
     // the lamps are listed again with the land's props (addLamp), so a scene built again on this instance does not hold them twice
     this.lamps.length = 0;
     this.lampPosts.length = 0;
+    this.bowls.length = 0;
     this.windows.length = 0;
     // on a painted land the layer's added light (a lamp's head glow) stands over the night pool and under its fog: the pool lifts the ground, not the glow again (#1204, the lamps)
     if (RICH.light) this.light = new LightLayer(this, this.lightTable, { floor: (read?.floor ?? READ.floor) / 100 }, { shade: DEPTH.shade, pools: app.painted ? NIGHT_LAYERS.pool + 0.25 : DEPTH.shade + 0.2 });
@@ -1693,6 +1697,8 @@ export class WorldScene extends Phaser.Scene {
         const lamps = lampsOf(p.sprite);
         for (const lamp of lamps) this.addLamp(lampPoint(lamp, this.b.sprites[p.sprite]!, cx, bottom, img.flipX));
         if (lamps.length > 0) this.lampPosts.push(img);
+        const bowl = burnBowl(img, () => this.effects.make('campfire', img.x, img.y, img.depth), hash(p.x, p.y), RICH.motion);
+        if (bowl) this.bowls.push(bowl);
         // the buildings the player uses light their windows (STYLE 5): a house with a shop's sign at its wall
         if (this.light && name === 'house_small' && this.shopAt(p)) this.lightWindow(img, bottom);
         if (name === 'house_small') this.chimneys.push({ x: cx - unit.w / 2 + CHIMNEY.x, y: bottom - unit.h + CHIMNEY.y });
@@ -4046,6 +4052,7 @@ export class WorldScene extends Phaser.Scene {
       if (f.logs) this.effects.loop(f.logs, 'campfire', time, f.phase * 1000);
       for (const band of f.bands ?? []) this.effects.loop(band, 'campfire', time, f.phase * 1000);
     }
+    for (const b of this.bowls) if (this.fireInView(b.flame.x, b.flame.y, T * 2)) stepBowl(b, time, RICH.motion);
     for (const d of this.drifting) d.update(time);
     if (RICH.motion && !app.painted?.hold.has('wind')) this.maskSway.update(time, this.cameras.main.worldView, this.windNow());
     if (!this.signBoards.empty) {
@@ -6164,6 +6171,19 @@ export class WorldScene extends Phaser.Scene {
       box.setTo(f.pv.x - f.pv.originX * f.pv.displayWidth / w, f.pv.y - f.pv.originY * f.pv.displayHeight / h, f.pv.displayWidth / w, f.pv.displayHeight / h);
       over.show(f.pv, this.coversOf(f.pv, box), POOL_ART, w, h, CAMPFIRE_CUT, f.bendShifts);
     }
+    // a stone bowl's fire, as the camp's: the post itself stays the pool's body, and the loop never is one
+    for (const { flame } of this.bowls) {
+      let over = this.flamesOver.get(flame);
+      const dark = !!app.painted?.baseMode && !!this.pool && this.night > 0.15 && flame.visible;
+      if (flame.lighting !== dark) flame.setLighting(dark);
+      if (!dark || !this.fireInView(flame.x, flame.y, T * 2)) {
+        over?.hide();
+        continue;
+      }
+      if (!over) this.flamesOver.set(flame, (over = new FlameOver(this, `flame-over-${++this.flameCount}`, NIGHT_LAYERS.pool + 0.4)));
+      // on the loop's own pixels: it is drawn smaller than the pool's, whose grid would drop some of them
+      over.show(flame, this.coversOf(flame, flame.getBounds(this.bowlBox)), 1 / flame.scaleX);
+    }
     // the marker of a camp fire not built yet (camp-markers.ts) wears the burning ring's picture, half clear: shaded by the night as a body its stones went dark and only the
     // flame's own pixels stayed bright, in a light's reach, so it read as a fire gone wrong. It is a sign: shown over the pool at its drawn colours, as before any pool was made
     const night = !!app.painted?.baseMode && !!this.pool && this.night > 0.15;
@@ -6185,6 +6205,7 @@ export class WorldScene extends Phaser.Scene {
 
   private readonly flamesOver = new WeakMap<object, FlameOver>();
   private flameCount = 0;
+  private readonly bowlBox = new Phaser.Geom.Rectangle();
 
   private placeLantern(s: GameSession): void {
     const painted = app.painted;

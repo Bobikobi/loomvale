@@ -50,8 +50,25 @@ export const B6_RESERVE_MS = 4.7;
 /** The rows that fail the gate when over their budget: none yet, a row is switched on when it goes green on the night's quiet run. */
 export const B6_ROW_FAILS: Record<RowId | 'B6.8', boolean> = { 'B6.1': false, 'B6.2': false, 'B6.3': false, 'B6.4': false, 'B6.5': false, 'B6.8': false };
 
+/** Where the GPU's timer sits in a frame (`gpuTimerOf`). */
+export type GpuTimer = 'step' | 'draw' | 'render';
+
+/**
+ * The timer the environment asks for with `FEEL_GPU`; any other word is refused, so a slip never measures the wrong thing quietly.
+ * `step` (the default, the bars rest on it): the whole game step. It also counts main-thread time once the update has uploaded something.
+ * `draw`: the engine's drawing half, from its pre-render to its post-render, and with it every off-screen target the update draws (the light layer's, the night pool's map: a dynamic texture's
+ * `render`). Left out: the rest of the update, so also the canvas uploads made there.
+ * `render`: the engine's render calls alone, as the night of 21.12 timed them (camp standing 17.6 ms around the step and 12.1 around the render). It MISSES what is drawn before them: the
+ * still water's cells (waterstill-layers.ts, at the scene's pre-render or the camera's follow) and the update's off-screen targets, so a verdict on the water, the light or the pools needs `draw`.
+ */
+export function gpuTimerOf(env: Readonly<Record<string, string | undefined>>): GpuTimer {
+  const v = env.FEEL_GPU || 'step';
+  if (v === 'step' || v === 'draw' || v === 'render') return v;
+  throw new Error(`FEEL_GPU is step, draw or render, not ${v}`);
+}
+
 /** In the page, installed before the leg: wraps each clock, sums the frame's rows, closes a record when the game's step ends. Read back with `window.__b6`. */
-export const B6_CLOCKS = (rows: readonly Row[] = B6_ROWS): string => `(() => {
+export const B6_CLOCKS = (rows: readonly Row[] = B6_ROWS, timer: GpuTimer = 'step'): string => `(() => {
   const app = window.__game, W = app.world, G = app.game, P = app.painted;
   const S = window.__b6 = { frames: [], missing: [], stop: false };
   let cur = {};
@@ -72,28 +89,53 @@ export const B6_CLOCKS = (rows: readonly Row[] = B6_ROWS): string => `(() => {
   const e2 = gl && gl.getExtension ? gl.getExtension('EXT_disjoint_timer_query_webgl2') : null;
   const e1 = gl && !e2 && gl.getExtension ? gl.getExtension('EXT_disjoint_timer_query') : null;
   S.gpu = [];
+  // one entry a frame: the step's one query, or every render call's of that step (a camera each), read as their sum once all are ready
   const pend = [];
+  const timer = ${JSON.stringify(timer)};
+  let calls = null, open = null;
   const gBegin = () => { if (!S.stop && e2) { const q = gl.createQuery(); gl.beginQuery(e2.TIME_ELAPSED_EXT, q); return q; } if (!S.stop && e1) { const q = e1.createQueryEXT(); e1.beginQueryEXT(e1.TIME_ELAPSED_EXT, q); return q; } return null; };
-  const gEnd = (q) => { if (!q) return; if (e2) gl.endQuery(e2.TIME_ELAPSED_EXT); else e1.endQueryEXT(e1.TIME_ELAPSED_EXT); pend.push(q); };
+  const gEnd = (q) => { if (!q) return; if (e2) gl.endQuery(e2.TIME_ELAPSED_EXT); else e1.endQueryEXT(e1.TIME_ELAPSED_EXT); };
   const gPoll = () => {
     while (pend.length > 0) {
-      const q = pend[0];
-      const ready = e2 ? gl.getQueryParameter(q, gl.QUERY_RESULT_AVAILABLE) : e1.getQueryObjectEXT(q, e1.QUERY_RESULT_AVAILABLE_EXT);
+      const qs = pend[0];
+      const ready = qs.every((q) => e2 ? gl.getQueryParameter(q, gl.QUERY_RESULT_AVAILABLE) : e1.getQueryObjectEXT(q, e1.QUERY_RESULT_AVAILABLE_EXT));
       if (!ready) break;
       pend.shift();
       const disjoint = gl.getParameter((e2 || e1).GPU_DISJOINT_EXT);
-      const ns = e2 ? gl.getQueryParameter(q, gl.QUERY_RESULT) : e1.getQueryObjectEXT(q, e1.QUERY_RESULT_EXT);
+      let ns = 0;
+      for (const q of qs) ns += e2 ? gl.getQueryParameter(q, gl.QUERY_RESULT) : e1.getQueryObjectEXT(q, e1.QUERY_RESULT_EXT);
       if (!disjoint && !S.stop) S.gpu.push(ns / 1e6);
-      if (e2) gl.deleteQuery(q); else e1.deleteQueryEXT(q);
+      for (const q of qs) if (e2) gl.deleteQuery(q); else e1.deleteQueryEXT(q);
     }
   };
+  // FEEL_GPU=draw or render: the timer sits on the renderer's own calls and the step opens none (timer queries do not nest); a call outside the game's step is not a frame's and is not timed
+  // by: who opened it: a target drawn inside the drawing half lies in that half's query and must not close it
+  const start = (by) => { if (calls && !open) try { const q = gBegin(); open = q && { q, by }; } catch (e) { open = null; } };
+  const finish = (by) => { if (!open || (by && open.by !== by)) return; const { q } = open; open = null; try { gEnd(q); if (calls) calls.push(q); } catch (e) { /* a timer that throws is no timer */ } };
+  const around = (o, first, last) => {
+    const from = o[first];
+    o[first] = function (...a) { start(first); return from.apply(this, a); };
+    const to = o[last];
+    o[last] = function (...a) { try { return to.apply(this, a); } finally { finish(first); } };
+  };
+  if (timer !== 'step') {
+    const R = G.renderer;
+    const [first, last] = timer === 'draw' ? ['preRender', 'postRender'] : ['render', 'render'];
+    // a dynamic texture's own render, on the prototype every one shares, found on one that is there
+    const target = timer === 'draw' && Object.values((G.textures && G.textures.list) || {}).find((t) => t && typeof t.render === 'function' && typeof t.draw === 'function');
+    if (R && typeof R[first] === 'function' && typeof R[last] === 'function' && (timer === 'render' || target)) {
+      around(R, first, last);
+      if (target) around(Object.getPrototypeOf(target), 'render', 'render');
+    } else S.missing.push('GPU ' + timer + ' timer');
+  }
   const closing = (step) => function (...a) {
     const t = performance.now();
     let q = null;
-    try { q = gBegin(); } catch (e) { q = null; }
+    if (timer !== 'step') calls = [];
+    else try { q = gBegin(); } catch (e) { q = null; }
     try { return step.apply(this, a); } finally {
       cur.total = performance.now() - t;
-      try { gEnd(q); gPoll(); } catch (e) { /* a timer that throws is no timer */ }
+      try { finish(); gEnd(q); const qs = calls || (q ? [q] : []); calls = null; if (qs.length > 0) pend.push(qs); gPoll(); } catch (e) { /* a timer that throws is no timer */ }
       if (!S.stop) S.frames.push(cur);
       cur = {};
     }
