@@ -147,17 +147,18 @@ function litAnswer(b: Bundle, s: PublicState, tick: number, st: RiddleStep): Tar
   return slot && lit(slot) ? slotTarget(b, a.slot) : [];
 }
 
-/** The resource nodes that give the item and can be worked now (a regrowing node is only ground). */
+/** The resource nodes that give the item and can be worked now (a regrowing node is only ground). A tree of the painting is named only when nothing else gives it: a first quest keeps the tree it was laid for. */
 function nodesGiving(b: Bundle, s: PublicState, tick: number, item: string): Target[] {
   const out: Target[] = [];
+  const painted: Target[] = [];
   for (const [id, inst] of Object.entries(b.instances)) {
     if (inst.kind !== 'resource') continue;
     const r = b.resources[inst.source];
     if (!r || r.output !== item) continue;
     if ((s.nodes[id]?.readyAt ?? 0) > tick) continue;
-    out.push({ x: inst.x, y: inst.y, h: heightOf(b, r.sprite, 16) });
+    (r.painted ? painted : out).push({ x: inst.x, y: inst.y, h: heightOf(b, r.sprite, 16) });
   }
-  return out;
+  return out.length ? out : painted;
 }
 
 function nearest(s: PublicState, targets: Target[]): Target[] {

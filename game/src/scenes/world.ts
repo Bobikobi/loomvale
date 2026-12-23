@@ -698,6 +698,8 @@ export class WorldScene extends Phaser.Scene {
   /** her last steps into a room door: to the middle of the drawn opening, in body px, at the walk's pace; `done` starts the fade into the room */
   private doorWalk: { x: number; y: number; done: () => void; total?: number; rate?: number } | undefined;
   private nodeAt = new Map<string, string>();
+  /** the nodes that are trees of the painting, by id: their tile, and where the drawn trunk stands. Their sprite here is the stump and the young tree, hidden while the painted one stands. */
+  private readonly paintedNodes = new Map<string, { tile: readonly [number, number]; foot: readonly [number, number] }>();
   /** nodes a reaction makes appear (docs/design/REACTIONS.md): hidden until their condition holds */
   private appearing = new Set<string>();
   private empty: Slot[] = [];
@@ -843,6 +845,9 @@ export class WorldScene extends Phaser.Scene {
   private lantern: Phaser.GameObjects.Image | undefined;
   /** a painted land's lantern: the light map and its passes (painted-pool.ts); a dev query `testlight=cx,cy` adds one more light at a cell */
   private pool: PaintedPool | undefined;
+  get nightPool(): PaintedPool | undefined {
+    return this.pool;
+  }
   /** the night pool laid her contact shade in its last drawing: her day's patch is off then (painted.ts stepContact) */
   get herPoolContact(): boolean {
     return this.pool?.herContact === true;
@@ -2312,6 +2317,16 @@ export class WorldScene extends Phaser.Scene {
         const r = this.b.resources[inst.source];
         if (!r) continue;
         const standing = drawingAt(this.b, id)!;
+        const foot = r.painted ? app.painted?.treeFoot(inst.x, inst.y) : undefined;
+        if (foot) {
+          // it casts nothing at any stage, as a kit oak's stump casts nothing
+          const spr = kitSprite(this, foot[0], foot[1], r.sprite_empty ?? standing).setOrigin(0.5, 1).setDepth(foot[1]).setVisible(false);
+          this.noCast.add(spr);
+          this.nodes.set(id, spr);
+          this.paintedNodes.set(id, { tile: [inst.x, inst.y], foot });
+          this.nodeAt.set(key(inst.x, inst.y), id);
+          continue;
+        }
         // the flip stays through its stages: a stump and a sapling stand the way the tree stood
         const spr = kitSprite(this, cx, bottom, standing).setOrigin(0.5, 1).setDepth(bottom).setFlipX(mirroredAt(baseName(r.sprite), inst.x, inst.y));
         this.nodes.set(id, spr);
@@ -3801,8 +3816,16 @@ export class WorldScene extends Phaser.Scene {
         img.setAlpha(Math.abs(want - img.alpha) < 0.02 ? want : img.alpha + (want - img.alpha) * 0.5);
         continue;
       }
-      const r = this.b.resources[this.b.instances[id]!.source]!;
+      const own = this.paintedNodes.get(id);
       const ready = this.ready(s, id);
+      if (own) {
+        const down = app.painted!.isFelled(own.tile[0], own.tile[1]);
+        if (ready && !down) continue;
+        if (ready === down) app.painted!.fell(own.tile[0], own.tile[1], !ready);
+        img.setVisible(!ready);
+        if (ready) continue;
+      }
+      const r = this.b.resources[this.b.instances[id]!.source]!;
       const inHours = !r.hours || (r.hours[0] < r.hours[1] ? hour >= r.hours[0] && hour < r.hours[1] : hour >= r.hours[0] || hour < r.hours[1]);
       // a gathered node is faded, the way over it open, and still stands: at every stage it sorts as a prop does (prop-depth.ts), so a body behind it is covered
       const look = nodeLook(r, (s.state.nodes[id]?.readyAt ?? 0) - s.tick, drawingAt(this.b, id));
@@ -6489,15 +6512,34 @@ export class WorldScene extends Phaser.Scene {
     if (img) {
       this.tweens.killTweensOf(img);
       setRel(img.setAngle(0), 1);
-      img.x = (placedAt(this.b, w.node)!.x + 0.5) * T;
+      img.x = this.nodeSpot(w.node)[0];
     }
+    const own = this.paintedNodes.get(w.node);
+    const tree = own && app.painted?.treeSprite(...own.tile);
+    if (tree) {
+      this.tweens.killTweensOf(tree);
+      tree.setAngle(0).setX(this.treeRest ?? tree.x);
+    }
+    this.treeRest = undefined;
+  }
+
+  /** where the painted tree under the blows stands at rest */
+  private treeRest?: number;
+
+  /** The foot of a node's thing in world units: the drawn trunk of a tree of the painting, else the middle of the tile's lower edge. */
+  private nodeSpot(id: string): readonly [number, number] {
+    const own = this.paintedNodes.get(id);
+    if (own) return own.foot;
+    const inst = placedAt(this.b, id)!;
+    return [(inst.x + 0.5) * T, (inst.y + 1) * T];
   }
 
   /** The work is over; `out` when the thing ran out (the tree falls, the stone splits, the spot is dug), else the player or the kernel ended it. */
   private finishWork(s: GameSession, w: Auto, out: boolean): void {
     const img = this.nodes.get(w.node);
     // the tree that falls is a copy of the standing one, so the stump can be there under it at once
-    const ghost = out && w.kind === 'fell' && img ? kitSprite(this, img.x, img.y, img.texture.key, img.frame.name).setOrigin(0.5, 1).setDepth(img.depth + 1).setAngle(img.angle) : undefined;
+    const own = this.paintedNodes.get(w.node);
+    const ghost = own ? (out ? app.painted?.fallingTree(...own.tile) : undefined) : out && w.kind === 'fell' && img ? kitSprite(this, img.x, img.y, img.texture.key, img.frame.name).setOrigin(0.5, 1).setDepth(img.depth + 1).setAngle(img.angle) : undefined;
     this.endWork(w);
     this.refreshNodes();
     this.faceFrame();
@@ -6514,11 +6556,13 @@ export class WorldScene extends Phaser.Scene {
   private blow(w: Auto, progress: number): void {
     const inst = placedAt(this.b, w.node);
     if (!inst) return;
-    const x = inst.x * T + T / 2;
-    const y = inst.y * T + T * 0.6;
+    const [x, foot] = this.nodeSpot(w.node);
+    const y = foot - T * 0.4;
     const at = this.worldToPage(x, y);
     const pan = Math.max(-0.8, Math.min(0.8, (at.x / Math.max(1, this.scale.width / pixelRatio()) - 0.5) * 1.2));
-    const img = this.nodes.get(w.node) ?? this.digs.get(w.node);
+    const own = this.paintedNodes.get(w.node);
+    const tree = own && app.painted?.treeSprite(...own.tile);
+    const img = tree ?? this.nodes.get(w.node) ?? this.digs.get(w.node);
     // one sound per blow (SOUND.md section 1.3): past the middle the crack is the blow
     if (w.kind === 'fell') {
       // the wood starts to give: a crack under the blows past the middle
@@ -6542,6 +6586,13 @@ export class WorldScene extends Phaser.Scene {
     }
     if (!img) return;
     this.tweens.killTweensOf(img);
+    if (tree) {
+      // the painted picture is not laid on the middle of its trunk: it shakes about the place it has, and leans as a kit tree does
+      const rest = (this.treeRest ??= tree.x);
+      const lean = w.facing === 'left' ? -progress * 3 : w.facing === 'right' ? progress * 3 : 0;
+      this.tweens.add({ targets: tree.setX(rest), x: rest + (progress > 0.6 ? 2 : 1), angle: lean, duration: 50, yoyo: true, repeat: 1, onComplete: () => tree.setX(rest).setAngle(lean) });
+      return;
+    }
     const x0 = x;
     img.x = x0;
     // the shake grows with the work: one pixel at first, two near the end
@@ -6564,13 +6615,15 @@ export class WorldScene extends Phaser.Scene {
 
   /** The tree goes over, away from the one who cut it, and lies there a moment before it fades. */
   private fall(ghost: Phaser.GameObjects.Sprite, dir: Dir, id: string): void {
-    const inst = placedAt(this.b, id)!;
-    const x = (inst.x + 0.5) * T;
-    const y = (inst.y + 0.9) * T;
+    const [x, foot] = this.nodeSpot(id);
+    const y = foot - T * 0.1;
+    // the crown comes down where the tree's own height puts it; a kit oak's picture has its own measure
+    const own = this.paintedNodes.has(id);
+    const reach = own ? ghost.displayHeight * 0.6 : 14;
     sound.sfx('crack', { gain: 0.9 });
     const land = (): void => {
       sound.sfx('thud', { gain: 1 });
-      this.burst('fx-leaf', ghost.x + (dir === 'left' ? -14 : dir === 'right' ? 14 : 0), y - 4, 10);
+      this.burst('fx-leaf', ghost.x + (dir === 'left' ? -reach : dir === 'right' ? reach : 0), y - 4, 10);
       this.burst('fx-dust', x, y, 6);
       this.shakeCamera(140, 0.003);
       this.tweens.add({ targets: ghost, alpha: 0, delay: 400, duration: 350, onComplete: () => ghost.destroy() });
@@ -6591,7 +6644,7 @@ export class WorldScene extends Phaser.Scene {
       // away from the player or toward them, a tree cannot lie on the screen: it shortens into the ground
       this.tweens.add({
         targets: ghost,
-        scaleY: rel(ghost, 1, 0.18).y,
+        scaleY: own ? ghost.scaleY * 0.18 : rel(ghost, 1, 0.18).y,
         y: dir === 'down' ? ghost.y + 5 : ghost.y,
         duration: 520,
         ease: 'Quad.easeIn',

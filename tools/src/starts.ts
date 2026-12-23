@@ -257,7 +257,8 @@ export function checkStarts(b: Bundle, origin: Record<string, string>): Issue[] 
 
   // the opening asks for no more of an item a tree gives than the trees give grown, on a new valley
   const given = new Map<string, number>();
-  for (const r of trees) given.set(r.output, (given.get(r.output) ?? 0) + r.yield * r.count);
+  // a tree of the painting is supply beside it, as a scattered oak is: no quest mark leads to one while an oak stands
+  for (const r of trees.filter((t) => !t.painted)) given.set(r.output, (given.get(r.output) ?? 0) + r.yield * r.count);
   const asked = new Map<string, number>();
   const ask = (item: string, qty: number) => {
     if (given.has(item)) asked.set(item, (asked.get(item) ?? 0) + qty);

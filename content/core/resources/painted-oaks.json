@@ -1,0 +1,45 @@
+{
+  "$schema": "../../../schema/json/resource.schema.json",
+  "format": 1,
+  "type": "resource",
+  "id": "core/painted-oaks",
+  "title": "Oaks of the painting",
+  "creator": "core",
+  "node": {
+    "output": "core/log",
+    "yield": 3,
+    "active_ms": 3000,
+    "respawn_ms": 1200000,
+    "count": 1,
+    "sprite": "core/base-kit:props/tree_oak",
+    "sprite_empty": "core/base-kit:props/stump",
+    "growth": [
+      "core/base-kit:props/sapling",
+      "core/base-kit:props/young_tree"
+    ],
+    "solid": false,
+    "painted": true,
+    "tool": "axe",
+    "level": 1,
+    "game": "snap",
+    "place": {
+      "slot": "core/painted-oak-0",
+      "scatter": [
+        "core/painted-oak-1",
+        "core/painted-oak-2",
+        "core/painted-oak-3",
+        "core/painted-oak-4",
+        "core/painted-oak-5",
+        "core/painted-oak-6",
+        "core/painted-oak-7",
+        "core/painted-oak-8",
+        "core/painted-oak-9",
+        "core/painted-oak-10",
+        "core/painted-oak-11",
+        "core/painted-oak-12",
+        "core/painted-oak-13",
+        "core/painted-oak-14"
+      ]
+    }
+  }
+}

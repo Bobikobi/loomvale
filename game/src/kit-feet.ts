@@ -61,7 +61,8 @@ export function kitFeetOf(b: Bundle, read: (ref: string) => Foot | undefined) {
     .flatMap((p) => place(p.sprite, p.x, p.y, p.w, p.h));
   const nodes = Object.entries(b.instances).flatMap(([id, inst]) => {
     const resource = inst.kind === 'resource' ? b.resources[inst.source] : undefined;
-    if (!resource) return [];
+    // a tree of the painting stands on the painting's own trunk circle, grown or cut
+    if (!resource || resource.painted) return [];
     const standing = drawingAt(b, id)!;
     const refs = [standing];
     if (resource.solid && resource.sprite_empty) refs.push(resource.sprite_empty, ...(resource.growth ?? []));

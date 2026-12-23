@@ -1,0 +1,21 @@
+{
+  "format": "loomvale-painted-trees/1",
+  "scene": "valley-v1",
+  "trees": [
+    { "x": 15, "y": 9, "piece": "567fb58e3447" },
+    { "x": 16, "y": 11, "piece": "b3a3df611f4d" },
+    { "x": 12, "y": 12, "piece": "1d9d9fb87013" },
+    { "x": 16, "y": 12, "piece": "36e38ba732ae" },
+    { "x": 13, "y": 13, "piece": "81d17fd201af" },
+    { "x": 12, "y": 14, "piece": "37395a1d9281" },
+    { "x": 14, "y": 17, "piece": "e1e36d630fde" },
+    { "x": 17, "y": 17, "piece": "788c670318a8" },
+    { "x": 18, "y": 17, "piece": "d99f27a3bdde" },
+    { "x": 12, "y": 19, "piece": "9d08d6b4f419" },
+    { "x": 17, "y": 19, "piece": "9761749c248d" },
+    { "x": 18, "y": 19, "piece": "5de728f05ad9" },
+    { "x": 12, "y": 20, "piece": "01836339b7d7" },
+    { "x": 15, "y": 20, "piece": "ad0cec782fa4" },
+    { "x": 19, "y": 20, "piece": "aa6e1cb864ed" }
+  ]
+}

@@ -79,7 +79,8 @@ function drawnOf(b: Nodes): Drawn {
     const places: Place[] = [];
     for (const [id, i] of Object.entries(b.instances)) {
       const r = i.kind === 'resource' ? b.resources[i.source] : undefined;
-      if (r?.sprite !== first) continue;
+      // the painting draws its own trees, so no kit drawing has to keep away from one
+      if (r?.sprite !== first || r.painted) continue;
       ids.push(id);
       places.push({ x: i.x, y: i.y, drawings: drawingsOf(r) });
     }
