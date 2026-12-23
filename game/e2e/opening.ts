@@ -464,6 +464,8 @@ class Player {
 
   /** The steps ("x,y>x,y") a drawn wall shut on this run: a tile planner does not see it, so a plan is told. */
   private readonly walled: string[] = [];
+  /** How many such steps this run has met; dropping the notes does not lower it. */
+  private wallsMet = 0;
 
   private async planTo(rect: Rect, what: string): Promise<Plan> {
     for (let cleared = 0; ; cleared++) {
@@ -472,6 +474,7 @@ class Player {
       // a tree felled or a place restored since can have opened a step noted as walled: with no other road, the notes are dropped and tried again
       if (this.walled.length > 0) {
         this.walled.length = 0;
+        cleared--; // no blocker was taken
         continue;
       }
       // a ready plant, stone or log stands in the way as a wall does and opens its tile once it is taken (the road to the collapsed hall
@@ -512,6 +515,7 @@ class Player {
       if (!(await this.walk.holdStep(next, `the ${d} tile of the way`))) {
         // a plant or stone that grew back on the tile meanwhile shuts it for a while only: the next plan sees that by itself
         if (!(await this.page.eval<boolean>(`__e2e.open(${next[0]}, ${next[1]})`))) return false;
+        this.wallsMet++;
         this.walled.push(`${at.join(',')}>${next.join(',')}`);
         console.log(`[${this.name}] a drawn wall shuts the step ${at.join(',')} to ${next.join(',')}: another road`);
         return false;
@@ -529,8 +533,8 @@ class Player {
     // that does not move the player plans again from where they stand, three times at most; a step a drawn wall
     // shuts is not taken again, and its new plan is not counted among the three, up to 12 such steps a walk
     let plan = await this.planTo(rect, what);
-    const known = this.walled.length;
-    for (let again = 0; !(await this.follow(plan.path)) && again < 3 + Math.min(12, this.walled.length - known); again++) plan = await this.planTo(rect, what);
+    const met = this.wallsMet;
+    for (let again = 0; !(await this.follow(plan.path)) && again < 3 + Math.min(12, this.wallsMet - met); again++) plan = await this.planTo(rect, what);
     const at = await this.state();
     if (at.pos.join(',') !== plan.goal.join(',')) throw new Error(`walking to ${what} ended at ${at.pos.join(',')}, not ${plan.goal.join(',')}`);
     // the action reads the tile in front of the feet, so the last turn faces what was walked to
