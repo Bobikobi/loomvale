@@ -842,25 +842,37 @@ class Player {
       for (const n of ready) {
         if ((await this.bag(item)) >= want) return;
         try {
-          await this.walkTo({ x: n.x, y: n.y, w: 1, h: 1 }, n.id);
+          await this.gatherOne(source, n);
         } catch (err) {
-          // a walk to the exact tile can fail where she already stands at a place the kernel lets her act from (the phone run, 19.12: the feet on 16,23
-          // facing the mushrooms, "no route" to 17,22): the offer counts when the prompt reads "Gather" and the game's own check passes
-          const prompt = await this.page.eval<string>('(__e2e.state().prompt ?? "")');
-          if (source === 'core/oak-trees' || !/^Gather /.test(prompt)) throw err;
-          await this.expectAccepted(n.id);
-          console.log(`[${this.name}] ${n.id}: the walk failed, the prompt "${prompt}" stands where she is and the game accepts it`);
+          // dark can strike over the work as on a walk (pastDusk): the lantern warning is read, and the nodes are asked again
+          if (!(await this.lanternOpen())) throw err;
+          await this.readLantern(n.id);
+          break;
         }
-        // a tree is felled, anything else gathered: the prompt must say which
-        await this.expectPrompt(source === 'core/oak-trees' ? /^Fell tree/ : /^Gather /, n.id);
-        await this.expectAccepted(n.id);
-        await this.a();
-        await this.watchWork(n.id);
-        await this.idle(`gathering ${n.id}`);
       }
     }
     const have = await this.bag(item);
     if (have < want) throw new Error(`only ${have} of ${want} ${item} after gathering`);
+  }
+
+  /** The walk to one node of a source and its work, to the end. */
+  private async gatherOne(source: string, n: { id: string; x: number; y: number }): Promise<void> {
+    try {
+      await this.walkTo({ x: n.x, y: n.y, w: 1, h: 1 }, n.id);
+    } catch (err) {
+      // a walk to the exact tile can fail where she already stands at a place the kernel lets her act from (the phone run, 19.12: the feet on 16,23
+      // facing the mushrooms, "no route" to 17,22): the offer counts when the prompt reads "Gather" and the game's own check passes
+      const prompt = await this.page.eval<string>('(__e2e.state().prompt ?? "")');
+      if (source === 'core/oak-trees' || !/^Gather /.test(prompt)) throw err;
+      await this.expectAccepted(n.id);
+      console.log(`[${this.name}] ${n.id}: the walk failed, the prompt "${prompt}" stands where she is and the game accepts it`);
+    }
+    // a tree is felled, anything else gathered: the prompt must say which
+    await this.expectPrompt(source === 'core/oak-trees' ? /^Fell tree/ : /^Gather /, n.id);
+    await this.expectAccepted(n.id);
+    await this.a();
+    await this.watchWork(n.id);
+    await this.idle(`gathering ${n.id}`);
   }
 
   /**
@@ -895,6 +907,15 @@ const DAY_MINUTE = '(() => { const s = __game.session, day = __game.bundle.param
  * those take about 40 game minutes on a laptop (19:00 to 19:39), so 19:10 leaves a slower machine a quarter more.
  */
 const LATEST_HILL_MINUTE = 19 * 60 + 10;
+/**
+ * The stew's errand in game minutes, from Maru's word to the stew in her hand, without the wait for the grove at 17:00.
+ * The painted phone run of 23.12 (#1856) took 51 to the grove road with the berries and herbs in hand, by its input log; the way back is as long again,
+ * and half as much is room for a slower run. Every run prints its own number.
+ */
+const STEW_ERRAND_MINUTES = 150;
+/** The latest start of the stew's errand that is back in town before dark at 20:00. */
+const LATEST_STEW_MINUTE = 20 * 60 - STEW_ERRAND_MINUTES;
+const clock = (minute: number): string => `${Math.floor(minute / 60)}:${String(minute % 60).padStart(2, '0')}`;
 
 /**
  * OPENING_REVIEW criterion 8: the longest stretch of play clock between two pays. A jump the run itself made (the wait for the
@@ -1447,6 +1468,17 @@ async function play(browser: Browser, url: string, run: Run): Promise<void> {
       await me.acceptTask('Something warm for the night', 'core/something-warm');
       await me.idle('accepting the stew');
       if ((await me.quest('core/something-warm')) !== 'active') throw new Error('something-warm was not accepted');
+      // the hall's digs are a gamble: when they leave too little of the day for the stew's errand, the player stays in town for the next afternoon,
+      // as after a late stew below. The jumps are skips of the run, counted as waiting (criterion 8). Dark anywhere else is still met where it falls
+      const askedAt = await page.eval<number>(DAY_MINUTE);
+      const lateErrand = askedAt >= LATEST_STEW_MINUTE || askedAt < 5 * 60;
+      if (lateErrand) {
+        log(`WARN Maru asked for the stew at ${clock(askedAt)}, too late to fetch it before dark: the player waits in town for the next afternoon`);
+        await checkFirstDawn(me, viewport, log);
+        await page.eval('__e2e.setHour(17)');
+      }
+      const errandFrom = await page.eval<number>(DAY_MINUTE);
+      let groveWait = 0;
       const fireAt = await page.eval<[number, number]>(`(() => { const c = __e2e.slot('core/camp'); return [c.x + 2, c.y + 2]; })()`);
       const basketWorn = await page.eval<number>(`__e2e.player().wear['core/reed-basket'] ?? 0`);
       for (let tries = 0; tries < 3 && !(await page.eval<boolean>(`(__e2e.player().made['core/herb-stew'] ?? 0) > 0`)); tries++) {
@@ -1456,7 +1488,9 @@ async function play(browser: Browser, url: string, run: Run): Promise<void> {
           // the grove opens its mushrooms at 17:00: the player waits beside it, and the wait counts
           await me.makeRoom(await me.cellsOf('core/mushroom'), 'the grove\'s mushrooms');
           await me.walkPastDusk(await page.eval<Rect>(`__e2e.slot('core/forest-mushrooms')`), 'the grove');
+          const atGrove = await page.eval<number>(DAY_MINUTE);
           await page.waitFor('__e2e.hour() >= 17 || __e2e.hour() < 5', 'the grove to cool at 17:00', 300_000);
+          groveWait += ((await page.eval<number>(DAY_MINUTE)) - atGrove + 1440) % 1440;
           await me.gather('core/forest-mushrooms', 'core/mushroom', 2);
         }
         await me.walkPastDusk({ x: fireAt[0], y: fireAt[1], w: 1, h: 1 }, 'the fire');
@@ -1471,13 +1505,15 @@ async function play(browser: Browser, url: string, run: Run): Promise<void> {
       const branches = await me.bag('core/branch');
       await me.walkPastDusk({ x: elder[0], y: elder[1], w: 1, h: 1 }, 'Elder Maru');
       await me.a();
-      await me.talkThrough('Something warm for the night');
+      // after a late errand Maru's day-2 remark can open this talk: heard once, counted at step 13
+      const stewOpening = await me.talkThrough('Something warm for the night');
       const warm = await me.talkThrough();
       await me.idle('handing in the stew');
       if ((await me.quest('core/something-warm')) !== 'done') throw new Error('something-warm is not done');
       if ((await me.bag('core/branch')) !== branches + 2) throw new Error('no dry branches from Maru');
       if (!warm.some((l) => l.includes('a fire of your own'))) throw new Error(`Maru's done line does not point to the night: ${warm.join(' / ')}`);
       log(`cooked a herb stew for Maru at ${await page.eval<number>('__e2e.hour()')}:00: dry branches, and the long night opens`);
+      log(`the stew's errand took ${((await page.eval<number>(DAY_MINUTE)) - errandFrom - groveWait + 1440) % 1440} game minutes from ${clock(errandFrom)}, ${groveWait} more waiting for the grove`);
       // the lucky digger reaches the grove earliest: its wait is the longest the fillers leave (criterion 8); the rest is the phone run's
       if (run.lucky) {
         await stretches(page, log, name, "Maru's stew");
@@ -1492,7 +1528,7 @@ async function play(browser: Browser, url: string, run: Run): Promise<void> {
       if (lateStew) {
         log(`WARN the stew came at ${Math.floor(stewAt / 60)}:${String(stewAt % 60).padStart(2, '0')}, too late to dig before dark: the player waits in town for the next dusk`);
         // Stop at 05:00 to see and dismiss Day 1's summary before waiting for 19:00.
-        await checkFirstDawn(me, viewport, log);
+        if (!lateErrand) await checkFirstDawn(me, viewport, log);
         await page.eval('__e2e.setHour(19)');
       }
       // at dusk the hill lantern lights the tile to dig: the player waits beside it, and the wait counts.
@@ -1617,7 +1653,7 @@ async function play(browser: Browser, url: string, run: Run): Promise<void> {
       log(`stepped past the threshold at night, fell, and woke in town at (${woke[0]}, ${woke[1]}) with the bag whole`);
 
       // 13. Play through the first dawn after the ruins, unless waiting in town already took us through it.
-      if (!lateStew) await checkFirstDawn(me, viewport, log);
+      if (!lateStew && !lateErrand) await checkFirstDawn(me, viewport, log);
       // Maru has one line only from day 2, in a speaker's mouth
       await me.walkTo({ x: elder[0], y: elder[1], w: 1, h: 1 }, 'Elder Maru');
       await me.expectPrompt(/^Talk to Elder Maru/, 'the elder');
@@ -1625,7 +1661,7 @@ async function play(browser: Browser, url: string, run: Run): Promise<void> {
       const second = await me.talkThrough();
       await me.talkThrough('Goodbye');
       await me.idle('Maru on day 2');
-      const day2Heard = lateStew ? [...coinOpening, ...coin, ...second] : second;
+      const day2Heard = lateStew || lateErrand ? [...stewOpening, ...warm, ...coinOpening, ...coin, ...second] : second;
       if (!day2Heard.some((l) => l.includes('The bell rang again in the night'))) throw new Error(`Maru has no day-2 line: ${day2Heard.join(' / ')}`);
       // Pell's shop says what each tool opens (content, read from the bundle)
       const tools = await page.eval<string[]>(`(__game.bundle.npcs['core/trader'].topics ?? []).filter((t) => t.ask === 'What each tool opens').flatMap((t) => t.lines)`);
