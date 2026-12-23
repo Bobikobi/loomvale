@@ -1,5 +1,5 @@
 {
-  "ceosisrael/kit:props/fig_bush 2,12 | 4,12": "second drawing: the three figs are one patch in ceosisrael's slot and the kit holds one fig bush",
+  "ceosisrael/kit:props/fig_bush 2,12 | 4,12": "third drawing: the three figs are one patch in ceosisrael's slot and the kit holds two fig bushes",
   "core/base-kit:props/broken_statue 17,15 | 19,6": "move: 19,6 -> 16,3",
   "core/base-kit:props/bush_berry 10,8 | 11,7": "second drawing: the bushes are one patch; bush_berry_b and _c are drawn, but their picked look is not, and nothing places them",
   "core/base-kit:props/bush_berry 10,8 | 11,11": "second drawing: the bushes are one patch; bush_berry_b and _c are drawn, but their picked look is not, and nothing places them; 11,11 has free tiles clear of the others, not tried in the check",

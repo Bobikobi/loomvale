@@ -1092,6 +1092,9 @@ function checkMap(b: Bundle, origin: Record<string, string>, issues: Issue[]): v
       if (p.x < 0 || p.y < 0 || p.x >= m.width || p.y >= m.height) err(where, `the tile ${p.x},${p.y} lies off the map`);
       else if (!inRect(p.x, p.y, { x: slot.x - edge, y: slot.y - edge, w: slot.w + 2 * edge, h: slot.h + 2 * edge })) err(where, `the tile ${p.x},${p.y} lies ${edge ? 'more than a tile ' : ''}outside the slot "${slot.id}"`);
       else if (shut[p.y * m.width + p.x] || tagAt(m, p.x, p.y) === 'path') err(where, `the tile ${p.x},${p.y} is a path or shut ground: a spot lies on open ground beside the road`);
+      // the margin reaches ground that may be another slot's: its person, camp or building stands there
+      const next = inRect(p.x, p.y, slot) ? undefined : m.slots.find((o) => o !== slot && inRect(p.x, p.y, o));
+      if (next) err(where, `the tile ${p.x},${p.y} lies in the slot "${next.id}"`);
       const twice = slot.tiles!.findIndex((o) => o.x === p.x && o.y === p.y) < i;
       if (twice) err(where, `the tile ${p.x},${p.y} is named twice`);
       // the slot puts one of its own there; a second one there came from another slot, of another thing or a scattered one of the same

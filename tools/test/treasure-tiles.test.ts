@@ -78,4 +78,8 @@ describe('the tiles a slot names', () => {
     expect(said(good)).toEqual([]);
     expect(said(good, (slot) => Object.assign(slot('core/west-glade'), { tiles_for: 'ceosisrael/glade-fig' }))).toEqual([expect.stringContaining('no node or treasure called "ceosisrael/glade-fig" fills')]);
   });
+  it("are refused in the margin where it is another slot's ground", () => {
+    cpSync(join(CONTENT_DIR, 'extensions'), join(root, 'extensions'), { recursive: true });
+    expect(said(good, (slot) => Object.assign(slot('core/sun-bank'), { x: 1 }))).toEqual([expect.stringContaining('1,11 lies in the slot "core/sun-bank"')]);
+  });
 });
