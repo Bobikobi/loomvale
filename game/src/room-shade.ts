@@ -27,6 +27,9 @@ export interface RoomLight {
 /** The shop's: the fire in the stove's mouth. */
 export const STOVE_LIGHT: RoomLight = { x: 49, y: 38, heart: 0, reach: 92 };
 
+/** A cellar's: the light that comes down its stairs, at the gap in the front wall. */
+export const CELLAR_LIGHT: RoomLight = { x: 56, y: 144, heart: 0, reach: 120 };
+
 /** The share of its own colour a thing at (x, y) keeps at full night, by channel. */
 export function shadeAt(l: RoomLight, x: number, y: number): [number, number, number] {
   const t = Math.min(1, Math.max(0, (Math.hypot(x - l.x, (y - l.y) * DOWN) - l.heart) / (l.reach - l.heart)));

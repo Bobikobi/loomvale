@@ -2,7 +2,7 @@ import type Phaser from 'phaser';
 import { describe, expect, test } from 'vitest';
 
 import { DESK, LAMP } from '../src/room-home';
-import { GLOW_DEPTH, SHADE_DEPTH, SHADE_FAR, STOVE_LIGHT, glowCrop, nightBox, roomShade, shadeAt } from '../src/room-shade';
+import { GLOW_DEPTH, SHADE_DEPTH, SHADE_FAR, STOVE_LIGHT, CELLAR_LIGHT, glowCrop, nightBox, roomShade, shadeAt } from '../src/room-shade';
 
 const lamp = { x: LAMP.x, y: LAMP.flame, heart: LAMP.heart, reach: LAMP.reach };
 /** the room up to its beams' outer edge (scenes/room.ts: 7 x 9 tiles of 16, a wall of 4 whose last unit is ink) */
@@ -47,6 +47,14 @@ describe('a room at night', () => {
     expect([part.x, part.w]).toEqual([0, 144]);
     expect(part.y + part.h).toBeCloseTo(144, 6);
     expect(glowCrop(STOVE_LIGHT, 40, 80, BOX)).toEqual({ x: 0, y: 0, w: 80, h: 80 });
+  });
+
+  test("the cellar's light comes down its stairs: full at their foot, the bed still readable, the far wall darkest, nothing black", () => {
+    const at = (x: number, y: number) => shadeAt(CELLAR_LIGHT, x, y)[0]!;
+    expect(at(56, 140)).toBeGreaterThan(0.95);
+    expect(at(48, 56)).toBeGreaterThan(0.55);
+    expect(at(48, 56)).toBeGreaterThan(at(56, 12));
+    expect(at(0, 0)).toBeGreaterThanOrEqual(0.4);
   });
 
   test('ten visits make one picture a room, the size of the room and not of the screen', () => {

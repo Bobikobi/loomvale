@@ -7387,6 +7387,37 @@
         },
         "scale": 0.96
       },
+      "props/maru_bed": {
+        "file": "props/maru_bed.png",
+        "w": 128,
+        "h": 96,
+        "density": 4,
+        "ramps": [
+          "wood",
+          "bark",
+          "linen"
+        ],
+        "source": {
+          "spec": "tools/kit-gen/maru-cellar.json",
+          "manifest": "tools/kit-gen/maru-cellar.manifest.jsonl:1"
+        },
+        "scale": 1.43
+      },
+      "props/maru_stairs": {
+        "file": "props/maru_stairs.png",
+        "w": 64,
+        "h": 64,
+        "density": 4,
+        "ramps": [
+          "wood",
+          "bark"
+        ],
+        "source": {
+          "spec": "tools/kit-gen/maru-cellar.json",
+          "manifest": "tools/kit-gen/maru-cellar.manifest.jsonl:2"
+        },
+        "scale": 0.78
+      },
       "props/counter": {
         "file": "props/counter.png",
         "w": 320,
@@ -10566,29 +10597,6 @@
           ],
           "fit_permille": 562,
           "travel_mpx": 16500
-        },
-        "scale": 0.81
-      },
-      "chars/skeleton_run_front": {
-        "file": "chars/skeleton_run_front.png",
-        "w": 128,
-        "h": 128,
-        "frames": 4,
-        "density": 4,
-        "ramps": [
-          "stone",
-          "bark"
-        ],
-        "clip": {
-          "race": "core/skeleton",
-          "view": "front",
-          "verb": "run",
-          "frame_ms": 120,
-          "anchor": [
-            64,
-            103
-          ],
-          "fit_permille": 562
         },
         "scale": 0.81
       },

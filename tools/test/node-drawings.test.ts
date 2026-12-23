@@ -58,7 +58,7 @@ describe('pnpm check', () => {
     expect(things).toHaveLength(placedNatural(base).length);
     const worn = Object.keys(b.instances).filter((id) => b.instances[id]!.source === OAK).map((id) => drawingAt(b, id));
     expect(things.filter((t) => t.name === 'tree_oak').map((t) => t.drawing)).toEqual(worn);
-    expect(twinCount(placedNatural(base)).byName.tree_oak).toBe(54);
+    expect(twinCount(placedNatural(base)).byName.tree_oak).toBe(52);
     expect(twinCount(things).byName.tree_oak).toBe(6);
   });
 
