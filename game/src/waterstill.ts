@@ -151,13 +151,13 @@ export const WATER_STATES: Readonly<Record<string, WaterState>> = {
   waves: {
     shal: [0.4, 0.57, 0.57, 0.45], mid: [0.23, 0.43, 0.44, 1], deep: [0.115, 0.32, 0.345, 6], depth: [2, 12, 14, 40], ramp: [0.14, 0.62, 9, 1.7],
     body: [170, 0.14, 0.2, 5], patch: [64, 34, 8, 0.18], net: [16, 8, 0.22, 0.06], net2: [0.06, 5, 1.6, 0.14], top: [0.8, 0.92, 0.92, 0],
-    shore: [1.3, 18, 9, 6], wave: [26, 9, 36, 1.2], swell: [0.4, 0.35, 0.7, 0.3], marks: [1.2, 6, 0.75, 2], flow: [1, 0.25, 0.8, 1], grain: [0.3, 0.38, 0.7, 1.6], rain: [0, 16, 5, 0.7],
+    shore: [1.3, 18, 9, 6], wave: [24, 9, 40, 1.2], swell: [0.4, 0.4, 0.9, 0.18], marks: [1.2, 6, 0.75, 2], flow: [1, 0.25, 0.8, 1], grain: [0.3, 0.38, 0.7, 1.6], rain: [0, 16, 5, 0.7],
   },
   /** a stormy sea: slate and dark, a heavy swell, long foamed crests, rain rings; few marks (no sun) */
   storm: {
     shal: [0.4, 0.49, 0.5, 0.6], mid: [0.23, 0.33, 0.35, 1], deep: [0.11, 0.19, 0.22, 6], depth: [2, 10, 10, 30], ramp: [0.2, 0.66, 10, 1.7],
     body: [150, 0.16, 0.24, 9], patch: [80, 40, 6, 0.2], net: [18, 9, 0.24, 0.06], net2: [0.08, 6, 1.6, 0.2], top: [0.8, 0.86, 0.88, 0],
-    shore: [1.6, 18, 10, 10], wave: [40, 16, 56, 2], swell: [0.55, 0.35, 0.85, 0.7], marks: [0.3, 5, 0.7, 1.5], flow: [1, 0.2, 1, 1], grain: [0.2, 0.38, 0.7, 1.6], rain: [0.55, 16, 5, 0.7],
+    shore: [1.6, 18, 10, 10], wave: [44, 16, 84, 2.4], swell: [0.6, 0.4, 0.9, 0.6], marks: [0.3, 5, 0.7, 1.5], flow: [1, 0.2, 1, 1], grain: [0.2, 0.38, 0.7, 1.6], rain: [0.55, 16, 5, 0.7],
   },
   /** a swamp: olive murk that hides the bed at once, almost still, ragged mats of scum on the patches' tops, no foam, hardly a mark */
   swamp: {
