@@ -11,7 +11,7 @@ import { GUST, MOVES } from '../../game/src/richground';
 
 import { readSettings } from '../src/anim/clip';
 import { plantSlide, widestRow } from '../src/anim/measure';
-import { characterCredits, drawnFeet, FEET_FILE, type FeetFile, headTravel, HELD_JOGS, heldJogs, KIT_FILE, SHEET_DIR, sheetWidth, widthProblems } from '../src/anim/sheets';
+import { characterCredits, drawnFeet, FEET_FILE, type FeetFile, headTravel, HELD_GAITS, HELD_SLIDES, heldGaits, KIT_FILE, SHEET_DIR, sheetWidth, widthProblems } from '../src/anim/sheets';
 import { strideProblem } from '../src/check';
 
 const settings = readSettings();
@@ -99,16 +99,25 @@ describe('the planted foot of a walk that is drawn', () => {
   });
 });
 
-describe('the front and back jogs, excused from the planted-foot bar', () => {
-  test('all six are named with their slide, and none slides further than its number', () => {
+describe('the front and back jogs and runs, excused from the planted-foot bar', () => {
+  test('the list only gets shorter: no name beyond the ten of 23.12.2026', () => {
+    // never add a name here: a new sheet holds its foot, and the pull request that brings one takes the old name off HELD_SLIDES
+    const first = ['human_jog_front', 'human_jog_back', 'elf_jog_front', 'elf_jog_back', 'skeleton_jog_front', 'skeleton_jog_back', 'human_run_front', 'human_run_back', 'elf_run_back', 'skeleton_run_back'];
+    expect(HELD_GAITS.filter((name) => !first.includes(name))).toEqual([]);
+  });
+
+  test('each is named with its slide, and none slides further than its number', () => {
     const kit = JSON.parse(readFileSync(KIT_FILE, 'utf8')) as { kit: { sprites: Record<string, Record<string, unknown>> } };
     const { held } = JSON.parse(readFileSync(FEET_FILE, 'utf8')) as FeetFile;
-    expect(Object.keys(held).sort()).toEqual([...HELD_JOGS].sort());
-    const now = heldJogs(kit, settings.frame.size[0]);
-    console.info(`EXCUSED, the planted foot slides (art px under the longest plant, now / ceiling):\n${HELD_JOGS.map((n) => `${n}: ${now[n]!.slide} / ${held[n]!.slide} (${now[n]!.poses} of ${now[n]!.of} poses, ${now[n]!.travel} px a pose)`).join('\n')}`);
-    for (const name of HELD_JOGS) {
+    expect(Object.fromEntries(Object.entries(held).map(([name, h]) => [name, h.slide]))).toEqual(HELD_SLIDES);
+    const now = heldGaits(kit, settings.frame.size[0]);
+    console.info(`EXCUSED, the planted foot slides (art px under the longest plant, now / ceiling):\n${HELD_GAITS.map((n) => `${n}: ${now[n]!.slide} / ${held[n]!.slide} (${now[n]!.poses} of ${now[n]!.of} poses, ${now[n]!.travel} px a pose)`).join('\n')}`);
+    for (const name of HELD_GAITS) {
       expect(now[name]!.poses, `${name}: a foot on the ground`).toBeGreaterThan(0);
-      expect(now[name]!.slide, name).toBeLessThanOrEqual(held[name]!.slide);
+      const ceiling = held[name]!.slide;
+      // null: not measured, the clip has no travel; it gets its number the day it gets one
+      if (ceiling === null) expect(now[name]!.slide, `${name}: it can be measured now, write its slide`).toBeNull();
+      else expect(now[name]!.slide ?? Infinity, name).toBeLessThanOrEqual(ceiling);
     }
   });
 });
