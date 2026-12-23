@@ -49,8 +49,9 @@ export interface Kind {
    */
   inkFloor?: number;
   /**
-   * The power a stone pixel's rank is raised to before it is drawn; absent is 1, the ranking as it is. The kit's round stones are one broad lit face, so ranked evenly most of the piece
-   * lands on the ramp's palest and yellowest steps; over 1 more of it takes the middle and dark steps, as the painting's shaded boulders do, and the brightest pixels stay (public #1660).
+   * How far a stone's body is set down the ramp, its brightest pixels staying: a pixel's place in the ranking is drawn at the mean of itself and its power `tone`; absent is 1, the ranking as
+   * it is. The kit's round stones are one broad lit face, so ranked evenly most of the piece lands on the ramp's palest and yellowest steps; over 1 more of it takes the middle and dark steps,
+   * as the painting's shaded boulders do (public #1660).
    */
   tone?: number;
 }
@@ -238,8 +239,9 @@ export function recolour(data: Uint8ClampedArray, w: number, h: number, piece: s
     while (i < g.length) {
       let j = i;
       while (j < g.length && g[j]![0] - g[i]![0] < 0.01) j++;
-      let q = RANK_MIN + (0.94 * (i + j)) / 2 / g.length;
-      if (k === 'stone') q = Math.max(RANK_MIN, q ** (kind.tone ?? 1));
+      const place = (i + j) / 2 / g.length;
+      // half the ranking and half its power: the power alone laid the darkest fifth of a stone, its creases and its edge, on one step
+      let q = RANK_MIN + 0.94 * (k === 'stone' ? (place + place ** (kind.tone ?? 1)) / 2 : place);
       if (k !== 'wood') q = liftInk(q, kind.inkFloor ?? 0);
       if (k === 'leaf') q *= 0.88;
       else if (k === 'wood') q *= kind.scale;

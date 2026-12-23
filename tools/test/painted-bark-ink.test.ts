@@ -66,13 +66,25 @@ describe('the kit stones of the valley', () => {
         return L.reduce((a, b) => a + b, 0) / L.length;
       };
       expect(mean(set), piece).toBeGreaterThan(39);
-      expect(mean(set), piece).toBeLessThan(48);
+      expect(mean(set), piece).toBeLessThan(50);
       expect(mean(flat), piece).toBeGreaterThan(52);
     }
   });
 
   it('no kind lifts its ink so far that the dark half of the piece becomes one colour', () => {
     for (const [name, kind] of Object.entries(set.kinds)) expect((kind as { inkFloor?: number }).inkFloor ?? 0, name).toBeLessThanOrEqual(0.4);
+  });
+
+  it('the darkest quarter of a lying stone keeps its steps: its creases and its shaded side do not fall on one colour', () => {
+    for (const [piece] of Object.entries(set.pieces).filter(([, k]) => k === 'loose')) {
+      const png = PNG.sync.read(readFileSync(join(ROOT, 'content', 'kit', 'core', barkNameOf(`items/${piece}`) ? 'items' : 'props', `${piece}.png`)));
+      const px = new Uint8ClampedArray(png.data);
+      const d = recolour(px, png.width, png.height, piece, set).data;
+      const L: number[] = [];
+      for (let i = 0; i < d.length; i += 4) if (d[i + 3]! >= 128 && (d[i] !== px[i] || d[i + 1] !== px[i + 1] || d[i + 2] !== px[i + 2])) L.push(labOf(d[i]!, d[i + 1]!, d[i + 2]!)[0]);
+      L.sort((a, b) => a - b);
+      expect(L[L.length >> 2]! - L[0]!, piece).toBeGreaterThan(5); // the power alone, without the half of the ranking beside it, gave 2
+    }
   });
 
   it('each placed piece drawn in a stone ramp takes the painting\'s stone colours, or is named in KEEPS', () => {

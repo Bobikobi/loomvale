@@ -43,7 +43,7 @@ export const WAITING: Readonly<Record<string, string>> = {
   'core/base-kit:props/mushroom_patch': 'foreign: a coarser grid',
   'core/base-kit:props/dig_spot': 'foreign: dark, a hard edge',
   'core/base-kit:items/stone': 'foreign: flat blue-grey, a dark ring; #1671 gives it the painting\'s colours, then it is judged again',
-  'core/base-kit:items/stone_small': 'foreign: flat blue-grey, a dark ring; it is lifted, so the ground, the hand and the bag change together, with #1671',
+  'core/base-kit:items/stone_small': 'foreign: flat blue-grey, a dark ring; #1671 gives it the painting\'s colours on the ground, in the hand and in a pack (the bag\'s icon keeps the kit\'s), then it is judged again',
   'core/base-kit:props/rock_mossy': 'foreign: blue stone, a dark ring',
   'core/base-kit:props/log_mossy': 'foreign, milder: a black ring',
   'core/base-kit:props/herb_plant': 'foreign: grey-violet, a dark ring',
