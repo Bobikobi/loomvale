@@ -345,7 +345,7 @@ describe("the water's band", () => {
     for (const m of [390, 450, 1200, 1230, 1290]) expect(at(m).water[0], `at ${m}`).toBe(1);
   });
   test('between 19:30 and 20:30 the water never goes greener than at the greener end: the band is whole before the night matrix is', () => {
-    const blue = (c: readonly number[], m: number): number => { const o = applyGrade(c, at(m)); return o[2] / o[1]; };
+    const blue = (c: readonly [number, number, number], m: number): number => { const o = applyGrade(c, at(m)); return o[2] / o[1]; };
     for (const c of WATER) for (let m = 1171; m < 1230; m++) expect(blue(c, m), `${c} at ${m}`).toBeGreaterThan(Math.min(blue(c, 1170), blue(c, 1230)) - 0.05); // 0.07 to 0.11 under it with no 20:00 row
   });
   test('a grey takes none of it, nor do the sand, the bridge, a leaf, the skin and a blue cloth', () => {
