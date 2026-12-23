@@ -71,15 +71,15 @@ describe("the player's covers behind an open thing (world.ts coversOf)", () => {
   function scene(arches: ReturnType<typeof thing>[]) {
     const player = thing(20, 20, 2);
     const other = thing(22, 20, 2);
-    const state = { open: false, at: 7 };
+    const state = { open: false, at: 7, hold: new Set<string>() };
     (app as { painted?: unknown }).painted = {
       openingIn: () => (state.open ? { key: `waist${state.at},9`, at: () => opening(state.at, 9, 4, 4, 2) } : undefined),
-      hold: new Set(), stand: undefined, isStrip: () => false, stripCovers: () => {}, grassCover: () => undefined,
+      hold: state.hold, stand: undefined, isStrip: () => false, stripCovers: () => {}, grassCover: () => undefined,
     };
     const w = Object.assign(Object.create(WorldScene.prototype) as object, {
       children: { list: [player, other, ...arches] }, player, signBoards: new SignBoards(), coverNear: new Map(), coverMade: new WeakMap(), steadyOf: new WeakMap(),
       coverCounts: { calls: 0, made: 0, kept: 0, checked: 0, wrong: 0, relists: 0, scanned: 0, nearRead: 0, same: 0, sameKey: 0, listed: 0, touched: 0, checkedNear: 0 },
-      verifyCovers: true, nearRecs: new WeakMap(), gatherNo: 0, inGather: false, oldCovers: false, frameAlpha: { of: () => alpha }, time: { now: 0 },
+      verifyCovers: true, events: { on: () => {} }, gatherAt: 0, gatherOf: { x: 0, y: 0 }, inGather: false, oldCovers: false, frameAlpha: { of: () => alpha }, time: { now: 0 },
       opened: [], openPieces: [], openRecs: new OpenCovers(),
     }) as unknown as { coversOf(p: unknown, pb: unknown): { key: string; open?: CoverOpening }[]; openRecs: { made: number }; coverCounts: { made: number; wrong: number } };
     return { w, player, other, state };
@@ -112,7 +112,7 @@ describe("the player's covers behind an open thing (world.ts coversOf)", () => {
   it('reads the openings by the long way too (`?hold=oldcovers`), so the lever draws the same light', () => {
     const { w, player, state } = scene([thing(24, 40, 6)]);
     state.open = true;
-    (w as unknown as { oldCovers: boolean }).oldCovers = true;
+    state.hold.add('oldcovers');
     expect(w.coversOf(player, rect).filter((c) => c.open)).toHaveLength(1);
   });
 

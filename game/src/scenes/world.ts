@@ -148,6 +148,7 @@ import { passageAt } from '../sea';
 import { BIRDS, CUE_LOOK, cueGain } from '../cues';
 import { nodeLook } from '../growth';
 import { drawingAt, emptyOf, familyOf } from '../nodedrawing';
+import { CoverField } from '../cover-field';
 import { nearBy } from '../cover-near';
 import { OPEN_MOST, OpenCovers } from '../cover-open';
 import { peekOnStep, type Tile } from '../peek';
@@ -504,20 +505,20 @@ const BUILD_SLICE_MS = 8;
 /** About how many steps `build` has (its `yield`s), for the bar only: a step more or less moves the bar a hair. */
 const BUILD_STEPS = 18;
 
-/** What coversOf reads of a thing near a body that does not depend on the body (world.ts readNear), kept in place for the thing and valid for the gather named by `epoch`. */
-interface NearRec {
-  o: Phaser.GameObjects.Image | Phaser.GameObjects.Sprite;
-  epoch: number;
-  /** passed the tests that hold for every body: seen, active, solid, plain, not an air speck, not a fire's flame */
-  ok: boolean;
-  d: number;
-  laidOn: unknown;
-  /** the piece whose rectangle it is (painted-stand spriteOf), if any */
-  spr: object | undefined;
-  bx: number;
-  by: number;
-  bw: number;
-  bh: number;
+/** What a cover and a lit body are drawn by. */
+type Pic = Phaser.GameObjects.Image | Phaser.GameObjects.Sprite;
+
+/** After this long with no gather of covers the whole table is compared (beginCovers). */
+const GATHER_GAP_MS = 250;
+/** And when she is put this far from where she stood a gather ago (she wakes, a door): what follows her, her rim's copies, went with her at one stroke, from a place no body stands near now. World px. */
+const GATHER_JUMP = T;
+
+/** Whether two covers take the same pixels from a body: their key, their picture and every number of their place. */
+function sameCover(a: CasterCover & { key: string }, b: CasterCover & { key: string }): boolean {
+  const v = a.view;
+  const w = b.view;
+  return a.key === b.key && a.alpha === b.alpha && a.aw === b.aw && a.ah === b.ah && a.step === b.step && v.bx === w.bx && v.by === w.by && v.bw === w.bw && v.bh === w.bh &&
+    v.cutX === w.cutX && v.cutY === w.cutY && v.cutW === w.cutW && v.cutH === w.cutH && v.flipX === w.flipX;
 }
 
 /** No person has a twin (BodyTwins.update): shared, never written. */
@@ -886,8 +887,8 @@ export class WorldScene extends Phaser.Scene {
   private readonly noKitNormals = new URLSearchParams(window.location.search).get('normals') === 'nokit';
   /** the kit's standing pieces in view that carry a normal map, listed again twice a second (kitCasters) */
   private kitInView: { at: number; list: (Phaser.GameObjects.Image | Phaser.GameObjects.Sprite)[] } | undefined;
-  /** per lit body (her, an animal): what stands within a few tiles of it, listed again as it goes (coversOf) */
-  private readonly coverNear = new WeakMap<Phaser.GameObjects.Image | Phaser.GameObjects.Sprite, { x: number; y: number; at: number; list: NearRec[] }>();
+  /** the old way's list, `?hold=oldcovers`: per lit body, what stands within a few tiles of it, listed again as it goes (coversOf) */
+  private readonly coverNear = new WeakMap<Pic, { x: number; y: number; at: number; list: Pic[] }>();
   private lanternFor: number | undefined;
   /** a measuring lever: her shadow is not cast (what her shadows add to a frame is the difference with and without) */
   herShadowOff = false;
@@ -3743,7 +3744,10 @@ export class WorldScene extends Phaser.Scene {
       const r = this.b.restores[id]!;
       const done = p.restored.includes(id);
       for (const img of art) {
-        retex(img, this.restoreRef(done ? r.after : r.before, (img.getData('side') as string | undefined) ?? ''));
+        const ref = this.restoreRef(done ? r.after : r.before, (img.getData('side') as string | undefined) ?? '');
+        const other = img.texture.key !== ref;
+        retex(img, ref);
+        if (other) this.pictureChanged(img);
         img.setVisible(restoreArtShown(img.getData('covered') === true));
       }
     }
@@ -3932,7 +3936,10 @@ export class WorldScene extends Phaser.Scene {
       // the texture is set only when it changes, so a frame the sway picked stays
       // on a painted land the tree kinds stand in the painting's own colours (painted-bark.ts): the picture the state asks for, in the tree's own tone
       const ref = app.painted?.skinOf(look.sprite, img.x, img.y) ?? look.sprite;
-      if (img.texture.key !== ref) retex(img, ref);
+      if (img.texture.key !== ref) {
+        retex(img, ref);
+        this.pictureChanged(img);
+      }
       img.setAlpha(!look.flat && ready && !inHours ? 0.55 : look.alpha).setDepth(propDepth(baseName(look.sprite), r.solid === true, img.y, DEPTH.flat));
       const caster = this.cast?.of(img);
       if (caster) caster.enabled = ready;
@@ -6086,7 +6093,12 @@ export class WorldScene extends Phaser.Scene {
 
   /** The records of the covers listed already, by sprite: what a cover was made from and the record it gave, so a cover that is unchanged is not made again (coversOf). */
   private readonly coverMade = new WeakMap<Phaser.GameObjects.Image | Phaser.GameObjects.Sprite, { fr: Phaser.Textures.Frame; key: string; flip: boolean; bx: number; by: number; bw: number; bh: number; cover: CasterCover & { key: string } }>();
-  /** What coversOf did, for a measure: asks, covers made new, covers kept; and the proof switch's checks of the kept ones (each made again the long way and compared). */
+  /**
+   * What coversOf did, for a measure: asks, covers made new, covers kept; and the proof switch's checks of the kept ones (each made again the long way and compared).
+   * `nearRead` is the things compared because they stand near a body, `scanned` the things of the table's own round (cover-field.ts), `touched` both, `relists` the lists made again.
+   * The figure's mask keeps a near list of its own (nearOf): its scans of the scene, one every half second or two tiles, are in `scanned` and `relists` too.
+   * Under `?hold=oldcovers`: `nearRead` and `touched` are the things read for each body, `scanned` the scene's list at each scan.
+   */
   readonly coverCounts = { calls: 0, made: 0, kept: 0, checked: 0, wrong: 0, relists: 0, scanned: 0, nearRead: 0, same: 0, sameKey: 0, listed: 0, touched: 0, checkedNear: 0 };
   /** a measure's record of the last covers each body was given, to count the calls that give the same ones again (coverCounts.same) */
   private readonly coverLast = new WeakMap<object, readonly object[]>();
@@ -6104,67 +6116,99 @@ export class WorldScene extends Phaser.Scene {
   }
 
   /** What stands near a body, in the order of the scene's list: its feet in front of hers (a few tiles at most, nothing the land draws is taller), not far to the side (with two tiles for her to go). */
-  private scanNear(p: Phaser.GameObjects.Image | Phaser.GameObjects.Sprite): (Phaser.GameObjects.Image | Phaser.GameObjects.Sprite)[] {
-    const list: (Phaser.GameObjects.Image | Phaser.GameObjects.Sprite)[] = [];
+  private scanNear(p: Pic): Pic[] {
+    const list: Pic[] = [];
     for (const g of this.children.list) {
-      if (g === p || this.workTool?.isPicture(g) || !(g instanceof Phaser.GameObjects.Image || g instanceof Phaser.GameObjects.Sprite)) continue;
-      // a painted wall's strip stands at its unit's corner: painted.ts stripCovers gives the ones over a body
-      if (app.painted?.isStrip(g)) continue;
+      if (g === p || !this.mayCover(g) || this.workTool?.isPicture(g)) continue;
       // a rectangle of a piece drawn row by row is as near as its piece: its own y is its top, not its feet
       const at = app.painted?.stand?.spriteOf(g) ?? g;
       if (nearBy(at.x, at.y, p.x, p.y)) list.push(g);
     }
-    this.coverCounts.scanned += this.children.list.length;
     return list;
   }
 
-  /** A new gather of covers begins (the pool's casters, the flames over the pool): the records of the near things are read again, once, for the bodies of this gather. */
+  /** An image that may stand before a body. A painted wall's strip stands at its unit's corner: painted.ts stripCovers gives the ones over a body. */
+  private mayCover(g: unknown): g is Pic {
+    return (g instanceof Phaser.GameObjects.Image || g instanceof Phaser.GameObjects.Sprite) && !app.painted?.isStrip(g);
+  }
+
+  /** Drawn plainly and no light, for every body alike: a speck in the air is no cover to take her light from her, and a fire's changing frame would make the pool light the lamp behind it again. */
+  private plainCover(o: Pic): boolean {
+    const key = o.texture.key;
+    return o.alpha >= 0.5 && o.blendMode === Phaser.BlendModes.NORMAL && o.rotation === 0 && !key.startsWith(AIR_PREFIX) && key !== EFFECTS.campfire.texture && key !== 'fx-flame';
+  }
+
+  /** The things of the scene by place, kept from frame to frame and listed by change (cover-field.ts). Made at the first gather, once for this instance: a scene started again tells of its things by the same events. */
+  private coverField: CoverField<Pic> | undefined;
+
+  /** A thing got a picture of another size at one stroke (a node grown back, a piece whose sheet came in): the covers read it again at the next gather, wherever it stands. */
+  pictureChanged(o: Phaser.GameObjects.GameObject): void {
+    this.coverField?.changed(o);
+  }
+
+  private makeCoverField(): CoverField<Pic> {
+    const field = new CoverField<Pic>({
+      list: () => this.children.list,
+      takes: (g): g is Pic => this.mayCover(g),
+      pieceOf: (o) => app.painted?.stand?.spriteOf(o),
+      plain: (o) => this.plainCover(o),
+      board: (o) => this.signBoards.restAt.size > 0 && this.signBoards.restAt.has(o),
+      dead: (o) => (o.frame.texture as object | null) === null,
+      own: (o) => this.workTool?.isPicture(o) === true,
+    }, DEPTH.mist);
+    // a layer tells of its own things by the same events (body-twins.ts): only what is in the scene's list is the table's
+    this.events.on(Phaser.Scenes.Events.ADDED_TO_SCENE, (g: Phaser.GameObjects.GameObject) => {
+      if (g.displayList === this.children) field.added(g);
+    });
+    this.events.on(Phaser.Scenes.Events.REMOVED_FROM_SCENE, (g: Phaser.GameObjects.GameObject) => field.removed(g));
+    return field;
+  }
+
+  /**
+   * A new gather of covers begins (the pool's casters, the flames over the pool): the things near its bodies are compared again, once, for all of them. Nothing that may be a cover is
+   * moved, hidden or re-depthed between the first body and the last: what runs there is the kit's, the town's and the plate's lists, the pieces' maps, a window's pixels and the thread
+   * grass, and the flames' copies, which stand over the pool. The table is not touched until a body asks (openGather): by day nobody does.
+   */
   private beginCovers(): void {
-    this.gatherNo++;
     this.inGather = true;
+    this.asked = false;
     this.oldCovers = app.painted?.hold.has('oldcovers') === true;
+  }
+
+  /** The first body of a gather asks: the table compares its round. */
+  private openGather(): void {
+    this.asked = true;
+    // the old way asks the table for its things' numbers alone (coversLong)
+    if (this.oldCovers && this.coverField) return;
+    const now = this.time.now;
+    // no gather for a while (the day, a hidden tab): what moved meanwhile was told by nobody. The clock stands within a frame: its second gather (the flames') makes no round
+    const { x, y } = this.player ?? this.gatherOf;
+    const jumped = Math.abs(x - this.gatherOf.x) > GATHER_JUMP || Math.abs(y - this.gatherOf.y) > GATHER_JUMP;
+    (this.coverField ??= this.makeCoverField()).begin(jumped || now - this.gatherAt > GATHER_GAP_MS, now !== this.gatherAt);
+    if (this.wild) this.coverField.look(this.wild.sprites());
+    this.gatherAt = now;
+    this.gatherOf.x = x;
+    this.gatherOf.y = y;
   }
 
   private endCovers(): void {
     this.inGather = false;
+    const n = this.coverField?.counts;
+    if (!n) return;
+    const c = this.coverCounts;
+    c.nearRead += n.near;
+    c.scanned += n.round;
+    c.touched += n.near + n.round;
+    c.relists += n.made;
+    n.near = n.round = n.made = 0;
   }
 
-  private gatherNo = 0;
+  private gatherAt = 0;
+  /** where she stood at the last gather */
+  private readonly gatherOf = { x: 0, y: 0 };
+  private asked = false;
   private inGather = false;
   private oldCovers = false;
-  /** the record of each thing that has stood near a body: made once for the thing and read again in place by each gather that asks (no new object a frame) */
-  private readonly nearRecs = new WeakMap<Phaser.GameObjects.Image | Phaser.GameObjects.Sprite, NearRec>();
-
-  private recOf(g: Phaser.GameObjects.Image | Phaser.GameObjects.Sprite): NearRec {
-    let r = this.nearRecs.get(g);
-    if (!r) this.nearRecs.set(g, (r = { o: g, epoch: -1, ok: false, d: 0, laidOn: undefined, spr: undefined, bx: 0, by: 0, bw: 0, bh: 0 }));
-    return r;
-  }
-
-  /**
-   * What a cover reads of a near thing that does not depend on the body asking, read in place once for a gather (the bodies of one gather are listed with nothing moved, hidden or
-   * re-depthed between them: what runs between the first body and the last is the kit's, the town's and the plate's lists, the pieces' maps, a window's pixels and the thread grass, none of which
-   * sets a position, a depth, a visibility or a frame of a sprite). The body's own tests (the depth window, 'laidOn', its own rectangles, the bounds it covers) are not here.
-   */
-  private readNear(r: NearRec): void {
-    const o = r.o;
-    const c = this.coverCounts;
-    c.touched++;
-    r.epoch = this.gatherNo;
-    r.ok = false;
-    if (!o.visible || !o.active || o.alpha < 0.5 || o.blendMode !== Phaser.BlendModes.NORMAL || o.rotation !== 0 || o.texture.key.startsWith(AIR_PREFIX) || o.texture.key === EFFECTS.campfire.texture || o.texture.key === 'fx-flame' || (this.signBoards.restAt.size > 0 && this.signBoards.restAt.has(o))) return;
-    r.d = o.depth;
-    r.laidOn = o.data?.get('laidOn');
-    r.spr = app.painted?.stand?.spriteOf(o);
-    // its bounds as getBounds gives them for a thing not turned and in no container, with nothing made
-    const bw = Math.abs(o.displayWidth);
-    const bh = Math.abs(o.displayHeight);
-    r.bw = bw;
-    r.bh = bh;
-    r.bx = o.x - o.originX * bw;
-    r.by = o.y - o.originY * bh;
-    r.ok = true;
-  }
 
   /** The cover of a thing that passed every test: a window's cut, the cover kept from last time, or a new one. `pure` (the proof's own list) makes no count and keeps nothing. */
   private coverFor(o: Phaser.GameObjects.Image | Phaser.GameObjects.Sprite, bx: number, by: number, bw: number, bh: number, alphas: FrameAlpha, out: (CasterCover & { key: string })[], pure: boolean): void {
@@ -6204,31 +6248,30 @@ export class WorldScene extends Phaser.Scene {
   }
 
   /**
-   * The covers of a body the long way, each near thing read for itself (what coversOf did before a gather read its things once): the lever `?hold=oldcovers` takes it for every call, and the
-   * proof switch (`verifyCovers`) takes it beside the records' list and counts a difference in the keys as wrong. `pure` makes no count and keeps nothing.
+   * The covers of a body the long way, each near thing read for itself, by depth and then by the table's number: the lever `?hold=oldcovers` takes it for every call, and the proof switch
+   * (`verifyCovers`) takes it on a fresh scan beside the kept list and counts a difference as wrong. `pure` makes no count and keeps nothing.
    */
-  private coversLong(p: Phaser.GameObjects.Image | Phaser.GameObjects.Sprite, pb: Phaser.Geom.Rectangle, list: readonly NearRec[], lo: number, hi: number, alphas: FrameAlpha, out: (CasterCover & { key: string })[], pure: boolean): void {
-    const c = this.coverCounts;
-    const hasBoards = this.signBoards.restAt.size > 0;
-    for (const r of list) {
-      const o = r.o;
-      if (!pure) c.touched++;
+  private coversLong(p: Pic, pb: Phaser.Geom.Rectangle, list: readonly Pic[], lo: number, hi: number, alphas: FrameAlpha, out: (CasterCover & { key: string })[], pure: boolean): void {
+    const field = this.coverField!;
+    const found: { o: Pic; d: number; no: number; bx: number; by: number; bw: number; bh: number }[] = [];
+    for (const o of list) {
       const d = o.depth;
       // what is laid on a piece's own picture (a lit pane, a glint: 'laidOn') is over it whatever depth it takes among the piece's rectangles
       if ((d <= lo && o.data?.get('laidOn') !== p) || d >= hi || !o.visible || !o.active || app.painted?.stand?.spriteOf(o) === p) continue;
-      // a speck in the air is no cover to take her light from her
-      if (o.alpha < 0.5 || o.blendMode !== Phaser.BlendModes.NORMAL || o.rotation !== 0 || o.texture.key.startsWith(AIR_PREFIX) || (hasBoards && this.signBoards.restAt.has(o))) continue;
-      // A fire's changing frame or bounds would make the pool light the lamp behind it again.
-      if (o.texture.key === EFFECTS.campfire.texture || o.texture.key === 'fx-flame') continue;
+      if (!this.plainCover(o) || this.signBoards.restAt.has(o)) continue;
       // its bounds as getBounds gives them for a thing not turned and in no container, with nothing made
       const bw = Math.abs(o.displayWidth);
       const bh = Math.abs(o.displayHeight);
       const bx = o.x - o.originX * bw;
       const by = o.y - o.originY * bh;
       if (bx + bw <= pb.x || bx >= pb.right || by + bh <= pb.y || by >= pb.bottom) continue;
+      found.push({ o, d, no: field.numberOf(o), bx, by, bw, bh });
+    }
+    found.sort((a, b) => a.d - b.d || a.no - b.no);
+    for (const f of found) {
       const had = out.length;
-      this.coverFor(o, bx, by, bw, bh, alphas, out, pure);
-      if (!pure && p === this.player && out.length > had) this.opened.push(o);
+      this.coverFor(f.o, f.bx, f.by, f.bw, f.bh, alphas, out, pure);
+      if (!pure && p === this.player && out.length > had) this.opened.push(f.o);
     }
   }
 
@@ -6267,35 +6310,30 @@ export class WorldScene extends Phaser.Scene {
     // a call outside a gather is a gather of its own: its records are read again
     const solo = !this.inGather;
     if (solo) this.beginCovers();
+    if (!this.asked) this.openGather();
     const out: (CasterCover & { key: string })[] = [];
     if (p === this.player) this.opened.length = 0;
     const alphas = (this.frameAlpha ??= new FrameAlpha((k) => this.normals?.alphaOf(k)));
     // `from`: a painted piece drawn row by row stands low by its sprite and counts as its foot's depth; its own rectangles are its body, not a cover
     const lo = from;
     const hi = Math.min(DEPTH.mist, from + 8 * T);
-    // the scene holds thousands of things: the ones within a few tiles of the body are listed again when it has gone two tiles or every half second, and only they are read a frame
-    const list = this.nearOf(p);
-    this.coverCounts.nearRead += list.length;
-    if (this.oldCovers) this.coversLong(p, pb, list, lo, hi, alphas, out, false);
-    else {
-      const epoch = this.gatherNo;
-      for (let i = 0; i < list.length; i++) {
-        const r = list[i]!;
-        if (r.epoch !== epoch) this.readNear(r);
-        if (!r.ok) continue;
-        const d = r.d;
-        if ((d <= lo && r.laidOn !== p) || d >= hi || r.spr === p) continue;
-        if (r.bx + r.bw <= pb.x || r.bx >= pb.right || r.by + r.bh <= pb.y || r.by >= pb.bottom) continue;
+    if (this.oldCovers) {
+      const list = this.nearOf(p);
+      this.coverCounts.nearRead += list.length;
+      this.coverCounts.touched += list.length;
+      this.coversLong(p, pb, list, lo, hi, alphas, out, false);
+    } else {
+      for (const r of this.coverField!.over(p, pb, lo)) {
         const had = out.length;
         this.coverFor(r.o, r.bx, r.by, r.bw, r.bh, alphas, out, false);
         if (p === this.player && out.length > had) this.opened.push(r.o);
       }
-      // the proof: the same list the long way, compared by the covers' keys, in order
+      // the proof: the scene scanned afresh in this frame and read the long way, compared cover by cover, in order
       if (this.verifyCovers) {
         const long: (CasterCover & { key: string })[] = [];
-        this.coversLong(p, pb, list, lo, hi, alphas, long, true);
+        this.coversLong(p, pb, this.scanNear(p), lo, hi, alphas, long, true);
         this.coverCounts.checkedNear++;
-        if (long.length !== out.length || long.some((x, i) => x.key !== out[i]!.key)) this.coverCounts.wrong++;
+        if (long.length !== out.length || long.some((x, i) => !sameCover(x, out[i]!))) this.coverCounts.wrong++;
       }
     }
     if (p === this.player) this.openCovers(out, pb);
@@ -6318,15 +6356,14 @@ export class WorldScene extends Phaser.Scene {
     return out;
   }
 
-  /** What stands within a few tiles of a body, listed again when it has gone two tiles or every half second. */
-  private nearOf(p: Phaser.GameObjects.Image | Phaser.GameObjects.Sprite): NearRec[] {
+  /** What stands within a few tiles of a body, listed again when it has gone two tiles or every half second: for the figure's mask, which reads the places afresh after the frame's last moves, and the old way (`oldcovers`). */
+  private nearOf(p: Phaser.GameObjects.Image | Phaser.GameObjects.Sprite): Pic[] {
     let near = this.coverNear.get(p);
     if (!near || Math.abs(near.x - p.x) > 2 * T || Math.abs(near.y - p.y) > 2 * T || this.time.now - near.at > 500) {
-      const list: NearRec[] = [];
-      for (const g of this.scanNear(p)) list.push(this.recOf(g));
-      near = { x: p.x, y: p.y, at: this.time.now, list };
+      near = { x: p.x, y: p.y, at: this.time.now, list: this.scanNear(p) };
       this.coverNear.set(p, near);
       this.coverCounts.relists++;
+      this.coverCounts.scanned += this.children.list.length;
     }
     return near.list;
   }
@@ -6337,7 +6374,7 @@ export class WorldScene extends Phaser.Scene {
 
   /**
    * What the grade's pass must not take for her: the grass over her feet, and what stands in front of her (figure-mask.ts). Run once every move, window and thinning of the frame is set (PRE_RENDER); the
-   * night's own gather runs before them, so its list of near things and its kept covers are used here and the places are read afresh. A box test comes first: with nothing before her nothing is made.
+   * night's own gather runs before them, so its kept covers are used here; the near things are the mask's own list (nearOf) and their places are read afresh. A box test comes first: with nothing before her nothing is made.
    */
   private stepFigureMask(): void {
     const g = this.grade;
@@ -6357,7 +6394,7 @@ export class WorldScene extends Phaser.Scene {
     // the near list leaves her tool out (it casts nothing): it is drawn over her body
     const tool = this.workTool?.shown;
     for (let i = tool ? -1 : 0; i < list.length; i++) {
-      const o = i < 0 ? tool! : list[i]!.o;
+      const o = i < 0 ? tool! : list[i]!;
       if (!o.visible || !o.active || o.depth <= lo || o.depth >= hi) continue;
       const bw = Math.abs(o.displayWidth);
       const bh = Math.abs(o.displayHeight);
@@ -6366,7 +6403,7 @@ export class WorldScene extends Phaser.Scene {
       // a turned one reaches as far as its farthest corner
       const far = o.rotation === 0 ? 0 : bw + bh;
       if (bx + bw + far <= pb.x || bx - far >= pb.right || by + bh + far <= pb.y || by - far >= pb.bottom) continue;
-      // what is drawn solid over her. The night's own list (readNear) leaves out the signs, the fires and all that is turned, for its light's sake: here they are in front of her like the rest
+      // what is drawn solid over her. The night's own list (plainCover) leaves out the signs, the fires and all that is turned, for its light's sake: here they are in front of her like the rest
       if (o.alpha < 0.5 || o.blendMode !== Phaser.BlendModes.NORMAL || o.texture.key.startsWith(AIR_PREFIX)) continue;
       const n = out.length;
       this.coverFor(o, bx, by, bw, bh, alphas, out, false);
@@ -6411,17 +6448,44 @@ export class WorldScene extends Phaser.Scene {
    * frame of its loop drew the whole pool again (#1307). Under the night's fog, over the pool's passes and the lamps' heads.
    */
   private flamesOverPool(): void {
+    const night = !!app.painted?.baseMode && !!this.pool && this.night > 0.15;
+    const signs = this.campSigns(night);
     this.beginCovers();
     try {
-      this.flamesOverIn();
+      this.flamesOverIn(signs, night);
     } finally {
       this.endCovers();
     }
   }
 
-  private flamesOverIn(): void {
-    const night = !!app.painted?.baseMode && !!this.pool && this.night > 0.15;
+  /**
+   * The markers of the camp fires not built yet that the night shows over the pool: their own sprites are hidden here, before any cover is asked for. Such a marker (camp-markers.ts) wears
+   * the burning ring's picture, half clear: shaded by the night as a body its stones went dark and only the flame's own pixels stayed bright, in a light's reach, so it read as a fire gone
+   * wrong. It is a sign: shown over the pool at its drawn colours, as before any pool was made.
+   */
+  private campSigns(night: boolean): { spr: Phaser.GameObjects.Sprite; ring: LoopFlame | undefined }[] {
+    const view = this.cameras.main.worldView;
+    const signs: { spr: Phaser.GameObjects.Sprite; ring: LoopFlame | undefined }[] = [];
+    for (const [id, art] of this.campArt) {
+      if (this.b.camps[id]?.slot !== 'fire') continue;
+      const ring = this.ringFires.get(id);
+      const spr = ring?.spr ?? art;
+      const inView = spr.x > view.x - 4 * T && spr.x < view.right + 4 * T && spr.y > view.y - 4 * T && spr.y < view.bottom + 4 * T;
+      const marks = night && inView && !this.campLit.has(id) && spr.alpha > 0;
+      spr.setVisible(!marks);
+      ring?.markLogs?.setVisible(!marks);
+      if (marks) signs.push({ spr, ring });
+      else this.flamesOver.get(spr)?.hide();
+    }
+    return signs;
+  }
+
+  private flamesOverIn(signs: readonly { spr: Phaser.GameObjects.Sprite; ring: LoopFlame | undefined }[], night: boolean): void {
     for (const f of this.fires.values()) this.flameCopy(f, f.stage, night && (!this.fireAnswers || this.fireInView(f.spr.x, f.spr.y, T * 2)));
+    for (const id of this.campArt.keys()) {
+      const ring = this.ringFires.get(id);
+      if (ring) this.flameCopy(ring, 'full', night && this.fireInView(ring.spr.x, ring.spr.y, T * 4));
+    }
     // a stone bowl's fire, as the camp's: the post itself stays the pool's body, and the loop never is one
     for (const { flame } of this.bowls) {
       let over = this.flamesOver.get(flame);
@@ -6435,23 +6499,8 @@ export class WorldScene extends Phaser.Scene {
       // on the loop's own pixels: it is drawn smaller than the pool's, whose grid would drop some of them
       over.show(flame, this.coversOf(flame, flame.getBounds(this.bowlBox)), 1 / flame.scaleX);
     }
-    // the marker of a camp fire not built yet (camp-markers.ts) wears the burning ring's picture, half clear: shaded by the night as a body its stones went dark and only the
-    // flame's own pixels stayed bright, in a light's reach, so it read as a fire gone wrong. It is a sign: shown over the pool at its drawn colours, as before any pool was made
-    const view = this.cameras.main.worldView;
-    for (const [id, art] of this.campArt) {
-      if (this.b.camps[id]?.slot !== 'fire') continue;
-      const ring = this.ringFires.get(id);
-      const spr = ring?.spr ?? art;
+    for (const { spr, ring } of signs) {
       let over = this.flamesOver.get(spr);
-      const inView = spr.x > view.x - 4 * T && spr.x < view.right + 4 * T && spr.y > view.y - 4 * T && spr.y < view.bottom + 4 * T;
-      const marks = night && inView && !this.campLit.has(id) && spr.alpha > 0;
-      spr.setVisible(!marks);
-      ring?.markLogs?.setVisible(!marks);
-      if (ring) this.flameCopy(ring, 'full', night && inView);
-      if (!marks) {
-        over?.hide();
-        continue;
-      }
       if (!over) this.flamesOver.set(spr, (over = new FlameOver(this, `flame-over-${++this.flameCount}`, NIGHT_LAYERS.pool + 0.4)));
       over.show(spr, this.coversOf(spr, spr.getBounds()), POOL_ART, 1, 1, undefined, undefined, ring && this.logCovers(ring, spr, spr.getBounds()));
     }
