@@ -9,6 +9,7 @@ import * as Phaser from 'phaser';
 import { app } from './app';
 import { deepAt } from './grass-trial';
 import type { CasterCover } from './pool-casters';
+import { alphaKnown, maskOfSheet, sheetAlpha } from './sheet-alpha';
 
 import { offTheGround } from './idle-air';
 import { familyOf } from './nodedrawing';
@@ -653,6 +654,14 @@ export class PaintedBlades {
     const had = this.alphaOf.get(key);
     if (had !== undefined) return had;
     let out: { w: number; h: number; d: Uint8Array } | null = null;
+    // a sheet another pass has read already (sheet-alpha.ts) costs no read of its own
+    const sheet = img && alphaKnown(img) ? sheetAlpha(img) : null;
+    const cut = sheet && maskOfSheet(sheet, f.cutX, f.cutY, f.cutWidth, f.cutHeight, 16);
+    if (cut) {
+      out = { w: f.cutWidth, h: f.cutHeight, d: cut };
+      this.alphaOf.set(key, out);
+      return out;
+    }
     const c = document.createElement('canvas');
     c.width = f.cutWidth;
     c.height = f.cutHeight;
