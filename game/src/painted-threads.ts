@@ -1291,8 +1291,10 @@ export class PaintedThreads {
     const reach = body.hw + EDGE.reach + EDGE.side + HALF;
     const seeds: Seed[] = [];
     const stood: [Seed, number][] = [];
+    // a walker's cut also asks what grows before the feet, as far as a tall thread reaches back over them
+    const south = body.ay + (capH === undefined ? TALL_H[1] : EDGE.band);
     for (const c of this.slots) {
-      if (!c || body.ax + reach < c.i * CHUNK.w || body.ax - reach >= (c.i + 1) * CHUNK.w || body.ay + EDGE.band < c.j * CHUNK.h || body.ay - EDGE.band >= (c.j + 1) * CHUNK.h) continue;
+      if (!c || body.ax + reach < c.i * CHUNK.w || body.ax - reach >= (c.i + 1) * CHUNK.w || south < c.j * CHUNK.h || body.ay - EDGE.band >= (c.j + 1) * CHUNK.h) continue;
       let lo = 0;
       let hi = c.threads.length;
       while (lo < hi) {
@@ -1300,7 +1302,7 @@ export class PaintedThreads {
         if (c.threads[mid]!.y < body.ay - EDGE.band) lo = mid + 1;
         else hi = mid;
       }
-      for (let k = lo; k < c.threads.length && c.threads[k]!.y <= body.ay + EDGE.band; k++) {
+      for (let k = lo; k < c.threads.length && c.threads[k]!.y <= south; k++) {
         const t = c.threads[k]!;
         if (c.gone.has(k) || Math.abs(t.x - body.ax) > reach) continue;
         seeds.push(t);
