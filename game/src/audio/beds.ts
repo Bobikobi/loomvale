@@ -17,6 +17,8 @@ const FEED_FRESH = 0.5;
 
 /** What a house's walls and roof leave of the weather outside: the highs go (Hz), and what is left is quieter. */
 export const INDOOR_CUTOFF = 1_300;
+/** The share of the thunder heard inside a house. */
+export const INDOOR_THUNDER = 0.4;
 
 /** The wind bed at a gust 0..1: its gain and the pitch of its band (Hz). Inside a house half the gain, and the band stays low: a gust swells there and never whistles. */
 export function windBedOf(wind: number, sheltered: boolean): { gain: number; band: number } {

@@ -1,6 +1,6 @@
 import { seeded } from '../flicker';
-import { INDOOR_CUTOFF } from './beds';
-import { birdSchedule, frogLevel, insectLevel, leafLevel, owlAt, pickBird, SHELTERED_STORM_LEVEL, thunderKind } from './nature-schedule';
+import { INDOOR_CUTOFF, INDOOR_THUNDER } from './beds';
+import { birdSchedule, frogLevel, insectLevel, leafLevel, owlAt, pickBird, thunderKind } from './nature-schedule';
 import type { BirdCall, NatureFrame, ThunderKind, ThunderStrike } from './nature-schedule';
 import { renderNatureVoice, renderThunderVoice } from './nature-voices';
 import type { NatureVoice } from './nature-voices';
@@ -133,7 +133,7 @@ export class NaturePlayer {
   updateThunder(strike: ThunderStrike | undefined, sheltered: boolean): void {
     if (sheltered !== this.thunderSheltered) {
       this.thunderSheltered = sheltered;
-      this.glide(this.thunder.gain, sheltered ? SHELTERED_STORM_LEVEL : 1);
+      this.glide(this.thunder.gain, sheltered ? INDOOR_THUNDER : 1);
       this.glide(this.thunderWalls.frequency, sheltered ? INDOOR_CUTOFF : this.context.sampleRate / 2);
     }
     if (!strike) return;
