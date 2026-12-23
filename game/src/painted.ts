@@ -79,7 +79,7 @@ import { FALLOFF, sunAt, sunTableOf, type Sun } from './cast';
 import { DAY_LIGHT, dayLit, daySun, dayWeight, wallOffset } from './day-light';
 import { type Rests, cutLip, hearthAlpha, hearthSpot, lostRests, parseRests, restOf, paintsProp, sunkPieces } from './painted-rests';
 import { clusterRects, standingReach, standingRegionSteps, type Rect, type RegionBuffers, type Standing } from './standing';
-import { type Stands, castlessBoxes, type LightRows, lightRowSteps, litStand, lowestRow, parseStands } from './painted-stand';
+import { type Stands, castlessBoxes, type LightRows, lightRowSteps, litStand, lowestRow, parseStands, type PieceStand } from './painted-stand';
 import { PaintedStand } from './painted-stand-draw';
 import { decodeFootLine, footLineOk, type FootLine, type SheetPixels } from './painted-depth';
 import { coloursNear, type CasterView, type SheetMaps } from './pool-casters';
@@ -2108,13 +2108,18 @@ export class PaintedMount {
     if (raw && !this.stands) console.warn(`painted: ${this.scene.id}'s stand file was refused, its pieces are drawn whole`);
   }
 
+  /** The reading the night's light takes for a picture (painted-stand.ts litStand); none under `?hold=norows`, a proof's lever that lights every piece from its one foot row. */
+  private litStandOf(pic: number): PieceStand | undefined {
+    return this.hold.has('norows') ? undefined : litStand(this.stands, pieceOf(this.pictureIds, pic));
+  }
+
   /** the boxes of a piece's parts that cast nothing (painted-stand.ts castlessBoxes), by picture; read once, none for a leaning piece (its frame is a sheared copy) */
   private castlessKept = new Map<number, { castless?: [number, number, number, number][] }>();
   /** how far under its picture's last row a piece's lowest part meets the ground, world px (a gable whose wall another piece draws), by picture: a light there reaches it too */
   private dropKept = new Map<number, number>();
   private dropOf(pic: number, h: number): number {
     let got = this.dropKept.get(pic);
-    if (got === undefined) this.dropKept.set(pic, (got = Math.max(0, lowestRow(this.stands?.pieces[pieceOf(this.pictureIds, pic) ?? '']) + 1 - h) / ART));
+    if (got === undefined) this.dropKept.set(pic, (got = Math.max(0, lowestRow(this.litStandOf(pic)) + 1 - h) / ART));
     return got;
   }
   private castlessOf(pic: number): { castless?: [number, number, number, number][] } {
@@ -4299,11 +4304,10 @@ export class PaintedMount {
   /** the named pieces whose rows are not made yet */
   private rowsLeft?: number[];
 
-  /** The making of piece `i`'s ground rows, or undefined for a piece lit from its one foot row (painted-stand.ts litStand; `?hold=norows` lights every piece from its one foot row, a proof's lever). */
+  /** The making of piece `i`'s ground rows, or undefined for a piece lit from its one foot row (litStandOf). */
   private rowsMaker(i: number): Generator<void, LightRows | undefined, void> | undefined {
     const o = this.scene.objects[i];
-    const id = !o || this.hold.has('norows') ? undefined : pieceOf(this.pictureIds, o.i);
-    const st = litStand(this.stands, id);
+    const st = o && this.litStandOf(o.i);
     return st && lightRowSteps(st, o!.fy - o!.y0, o!.w, o!.h, this.stand?.groundOf(o!.i));
   }
 

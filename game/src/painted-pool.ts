@@ -1335,6 +1335,7 @@ export class PaintedPool {
       this.counters.gpuMs += performance.now() - t0;
       const kind = [
         cs.maps.full && !this.noRim ? 'rim' : '',
+        cs.maps.rows ? 'rows' : '',
         cs.maps.glow ? 'flame' : '',
         ownAt >= 0 ? 'glass' : '',
         keep ? 'keep' : '',
