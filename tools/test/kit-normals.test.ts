@@ -3,7 +3,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { PNG } from 'pngjs';
 import { afterEach, describe, expect, test } from 'vitest';
-import { CROWN_LEAN, DOMED_CROWNS, LEAFY, NORMALS, crownLean, domeProblem, mapClash, normalFrame, normalProblem, normalRects, normalSheet, normalsCover, paintedSheetsOf, readNormalsLock, reliefOf, openEdgesOf } from '../src/kit/normals';
+import { DOMED_CROWNS, LEAF_MARK, LEAF_RELIEF, NORMALS, crownLean, domeProblem, isCrown, mapClash, normalFrame, normalProblem, normalRects, normalSheet, normalsCover, paintedSheetsOf, pieceOf, readNormalsLock, reliefOf, openEdgesOf } from '../src/kit/normals';
 import { kitsOf, refreshNormals } from '../src/kit/normals-cli';
 import { checkPaintedNormals, runCheck } from '../src/check';
 import { CONTENT_DIR, REPO_ROOT } from '../src/load';
@@ -294,48 +294,55 @@ describe('a crown of leaves carries no dome', () => {
   const pic = (abs: string): PNG => PNG.sync.read(readFileSync(abs));
   const fix = (name: string): PNG => pic(join(__dirname, 'fixtures', 'crown-map', `${name}.png`));
 
-  test('the fig the owner sent back fails, the painting\'s own round oak beside it passes', () => {
-    const fig = crownLean(fix('fig-domed'), fix('fig-domed_n'));
-    const oak = crownLean(fix('oak-painted'), fix('oak-painted_n'));
-    expect([fig.green, oak.green].every((g) => g > 0.5)).toBe(true);
-    expect(fig.lean).toBeGreaterThan(0.5);
-    expect(Math.abs(oak.lean)).toBeLessThan(0.05);
+  test('a fig with the old map fails, the painting\'s own round oak beside it passes', () => {
+    expect(crownLean(fix('fig-domed'), fix('fig-domed_n'))).toBeGreaterThan(0.5);
+    expect(Math.abs(crownLean(fix('oak-painted'), fix('oak-painted_n')))).toBeLessThan(0.05);
     expect(domeProblem('x/kit:props/fig', fix('fig-domed'), fix('fig-domed_n'))).toContain('dome');
     expect(domeProblem('x/kit:props/oak', fix('oak-painted'), fix('oak-painted_n'))).toBeUndefined();
   });
 
-  test('a grey rock may be round: the rule is for leaves', () => {
+  test('a grey rock may be round, and so may a green dress: the rule is for a prop\'s leaves', () => {
     const rock = disc(40, 40, 15);
     expect(domeProblem('x/kit:props/rock', rock, normalSheet(rock))).toBeUndefined();
+    expect(domeProblem('core/base-kit:chars/elf_left', fix('fig-domed'), fix('fig-domed_n'))).toBeUndefined();
   });
 
-  test('the leaf setting takes the dome away and keeps relief on the leaves', () => {
+  test('a new leafy prop gets the leaf relief by its picture alone: no dome, relief on the leaves', () => {
     const fig = fix('fig-domed');
-    const map = normalSheet(fig, fig.width, fig.height, undefined, reliefOf('props/fig_tree'));
-    expect(Math.abs(crownLean(fig, map).lean)).toBeLessThan(0.1);
+    expect(reliefOf('x/kit:props/plum_bush', fig)).toBe(LEAF_RELIEF);
+    expect(reliefOf('core/base-kit:props/tree_oak', fig)).toBe(NORMALS);
+    const map = normalSheet(fig, fig.width, fig.height, undefined, LEAF_RELIEF);
+    expect(Math.abs(crownLean(fig, map))).toBeLessThan(0.1);
     let bent = 0;
     for (let i = 0; i < map.data.length; i += 4) if (Math.abs(dec(map.data[i]!)) > 0.2) bent++;
     expect(bent).toBeGreaterThan(100);
-    expect(['props/fig_tree', 'props/fig_tree_empty_b'].every((n) => LEAFY.test(n))).toBe(true);
-    expect(reliefOf('props/rock_stones')).toBe(NORMALS);
   });
 
-  test('every name on the waiting list still has its dome: a mended one leaves the list', () => {
-    const still = new Set<string>();
-    for (const kit of kitsOf()) {
-      for (const [name, s] of Object.entries(kit.sprites)) {
-        const key = `${kit.id}:${name}`;
-        if (!DOMED_CROWNS.has(key)) continue;
-        const abs = join(kit.dir, s.file);
-        if (crownLean(pic(abs), pic(abs.replace(/\.png$/, '_n.png')), { sx: 0, sy: 0, w: s.w, h: s.h }).lean > CROWN_LEAN) still.add(key);
-      }
-    }
+  test('a sheet of pieces: a leafy piece takes the leaf relief under the sheet\'s key, a listed kind waits', () => {
+    const fig = fix('fig-domed');
+    const all = { sx: 0, sy: 0, w: fig.width, h: fig.height };
+    expect(Math.abs(crownLean(fig, normalRects(fig, [{ ...all, kind: 'props/plum' }], 'painted:x.cuts')))).toBeLessThan(0.1);
+    expect(crownLean(fig, normalRects(fig, [{ ...all, kind: 'props/bush_berry' }], 'painted:valley-v1.cuts'))).toBeGreaterThan(0.5);
+  });
+
+  test('the leaf relief has a version of its own in the lock: a map made under another one is stale', () => {
+    const kit = kitsOf().find((k) => k.id === 'ceosisrael/kit')!;
+    const abs = join(kit.dir, kit.sprites['props/fig_tree']!.file);
+    const lock = readNormalsLock(REPO_ROOT);
+    const key = 'ceosisrael/kit:props/fig_tree';
+    const problem = (row: string) => normalProblem({ ...lock, maps: { [key]: row } }, key, abs, abs.replace(/\.png$/, '_n.png'), 'x_n.png', undefined);
+    expect(lock.maps[key]).toMatch(new RegExp(`\\${LEAF_MARK}$`));
+    expect(problem(lock.maps[key]!)).toBeUndefined();
+    expect(problem(lock.maps[key]!.replace(LEAF_MARK, '+leaf0'))).toContain('changed');
+  });
+
+  test('every name on the waiting list is a crown the land has: a gone one leaves the list', () => {
+    const crowns = new Set<string>();
+    for (const kit of kitsOf()) for (const [name, s] of Object.entries(kit.sprites)) if (name.startsWith('props/') && isCrown(`${kit.id}:${name}`, pic(join(kit.dir, s.file)))) crowns.add(`${kit.id}:${name}`);
     for (const p of paintedSheetsOf(REPO_ROOT)) {
       const d = JSON.parse(readFileSync(p.data, 'utf8')) as Record<'trees' | 'pieces', { kind?: string; sx: number; sy: number; w: number; h: number }[] | undefined>;
-      for (const q of d.trees ?? d.pieces ?? []) {
-        if (crownLean(pic(p.sheet), pic(p.map), q).lean > CROWN_LEAN) for (const key of [p.key, `${p.key}#${q.kind}`]) if (DOMED_CROWNS.has(key)) still.add(key);
-      }
+      for (const q of d.trees ?? d.pieces ?? []) if (isCrown(p.key, pieceOf(pic(p.sheet), q))) for (const key of [p.key, `${p.key}#${q.kind}`]) crowns.add(key);
     }
-    expect([...DOMED_CROWNS].filter((k) => !still.has(k))).toEqual([]);
+    expect([...DOMED_CROWNS].filter((k) => !crowns.has(k))).toEqual([]);
   });
 });

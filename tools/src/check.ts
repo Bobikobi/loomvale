@@ -52,7 +52,7 @@ import { checkSideReach } from './side-reach-check';
 import { checkFacing } from './facing-check';
 import { checkObjectSizes } from './object-sizes-check';
 import { emissiveFileOf, emitterProblem, maskProblem } from './kit/emissive';
-import { DOMED_CROWNS, domeProblem, mapClash, normalFileOf, normalProblem, normalsCover, paintedMapProblem, paintedSheetsOf, readNormalsLock, partnerOf } from './kit/normals';
+import { DOMED_CROWNS, domeProblem, mapClash, normalFileOf, normalProblem, normalsCover, paintedMapProblem, paintedSheetsOf, readNormalsLock, partnerOf, pieceOf } from './kit/normals';
 import { LOCK_FILE, REPO_ROOT, loadAll, toRepoPath, type Issue } from './load';
 import { baseOf } from './material';
 import { checkHazards } from './hazards';
@@ -1205,7 +1205,7 @@ export function checkKits(a: Assembled): Issue[] {
         const problem = normalProblem(normalsLock, `${kitId}:${name}`, abs, join(kit.dir, nf), `${kit.rel}/${nf}`, readPng(abs), partnerAbs);
         if (problem) issues.push({ file: kitFile, where: `normals.${name}`, message: `${name} ${problem}`, level: 'error' });
         else {
-          const dome = name.startsWith('props/') && domeProblem(`${kitId}:${name}`, readPng(abs), readPng(join(kit.dir, nf)), { sx: 0, sy: 0, w: s.w, h: s.h });
+          const dome = domeProblem(`${kitId}:${name}`, readPng(abs), readPng(join(kit.dir, nf)));
           if (dome) issues.push({ file: kitFile, where: `normals.${name}`, message: `${name} ${dome}`, level: 'error' });
         }
       }
@@ -1340,7 +1340,7 @@ export function checkPaintedNormals(root = REPO_ROOT): Issue[] {
     const { trees, pieces } = JSON.parse(readFileSync(p.data, 'utf8')) as { trees?: SheetPiece[]; pieces?: SheetPiece[] };
     const [pic, map] = [readPng(p.sheet), readPng(p.map)];
     for (const q of trees ?? pieces ?? []) {
-      const dome = domeProblem(`${p.key}#${q.kind ?? q.id}`, pic, map, q);
+      const dome = domeProblem(`${p.key}#${q.kind ?? ''}`, pieceOf(pic, q), pieceOf(map, q));
       if (dome) out.push({ file: toRepoPath(p.sheet), where: `normals.${p.key}`, message: `${q.id} ${dome}`, level: 'error' });
     }
   }

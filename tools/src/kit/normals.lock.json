@@ -1,12 +1,12 @@
 {
  "version": 3,
  "maps": {
-  "ceosisrael/kit:props/fig_tree": "257d00c0e7e01772",
-  "ceosisrael/kit:props/fig_tree_b": "d0c26df65bb141a8",
-  "ceosisrael/kit:props/fig_tree_c": "e2c3a091cb13df03",
-  "ceosisrael/kit:props/fig_tree_empty": "d58b3a3e7c42344f",
-  "ceosisrael/kit:props/fig_tree_empty_b": "db5081cc77cc73c1",
-  "ceosisrael/kit:props/fig_tree_empty_c": "779b12ccef128e69",
+  "ceosisrael/kit:props/fig_tree": "257d00c0e7e01772+leaf1",
+  "ceosisrael/kit:props/fig_tree_b": "d0c26df65bb141a8+leaf1",
+  "ceosisrael/kit:props/fig_tree_c": "e2c3a091cb13df03+leaf1",
+  "ceosisrael/kit:props/fig_tree_empty": "d58b3a3e7c42344f+leaf1",
+  "ceosisrael/kit:props/fig_tree_empty_b": "db5081cc77cc73c1+leaf1",
+  "ceosisrael/kit:props/fig_tree_empty_c": "779b12ccef128e69+leaf1",
   "core/base-kit:chars/elder": "de758623a527fb46",
   "core/base-kit:chars/elder_blink": "2158ee0decf5714e",
   "core/base-kit:chars/elf_carry_back": "c698caa7b3a08cc8",
