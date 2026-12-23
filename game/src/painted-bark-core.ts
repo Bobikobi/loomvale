@@ -102,6 +102,9 @@ export const BARK_PLANS: Readonly<Record<string, Pick>> = {
   log_fallen: () => 'wood',
   dead_tree: () => 'wood',
   bush_berry: (k) => (k === 'red' ? null : 'leaf'),
+  // the glade's fig tree: leaves and bark in the painting's colours, its purple figs in their own. The kit's dark leaf edges are near-black violet (L under 19): they are leaf in the crown, bark at the foot.
+  fig_tree: (k, L, y) => (k === 'red' || (k === 'other' && L > 19) ? null : k === 'wood' && y > 0.55 ? 'wood' : k !== 'leaf' && y > 0.72 ? 'wood' : 'leaf'),
+  fig_tree_empty: (k, _L, y) => (k === 'wood' && y > 0.55 ? 'wood' : k !== 'leaf' && y > 0.72 ? 'wood' : 'leaf'),
   // the grey of the stone only: its moss and grass tufts (leaf green) keep their own colours (manager 20.12)
   standing_stone: (k) => (k === 'leaf' || k === 'red' ? null : 'stone'),
 };

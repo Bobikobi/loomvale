@@ -4528,7 +4528,7 @@ export class PaintedMount {
       // the painting's own thing where the land has one, else the kit's in the painting's colours
       if (!this.cuts?.dress(o)) this.bark?.dress(o);
       const family = familyOf(this.bundle, o.texture.key);
-      if (family.endsWith('props/tree_oak')) this.woods?.shadeKit(o);
+      if (/props\/(?:tree_oak|fig_tree|fig_tree_empty)$/.test(family)) this.woods?.shadeKit(o);
       else if (/props\/standing_stone$/.test(o.texture.key.replace(/^(?:stone:|bark\d+:|cut\d+:)+/, ''))) this.woods?.shadeStone(o);
       if (seatsOnStone(family)) this.kitTrees.push(o);
     }

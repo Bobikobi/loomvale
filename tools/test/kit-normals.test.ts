@@ -106,7 +106,7 @@ describe('the maps the kit carries', () => {
     }
     // what stands: trees, rocks, plants, houses, walls, fences, lamps, the camp fire's ring, in any kit; and the old bridge's pieces, the one kind of tile
     for (const name of ['props/tree_oak', 'props/rock_mossy', 'props/bush_berry', 'props/house_small', 'props/ruin_wall', 'props/fence', 'props/lantern_post', 'props/campfire_lit']) expect(normalsCover('core/base-kit', name)).toBe(true);
-    expect(normalsCover('ceosisrael/kit', 'props/fig_bush')).toBe(true);
+    expect(normalsCover('ceosisrael/kit', 'props/fig_tree')).toBe(true);
     for (const name of ['tiles/bridge', 'tiles/bridge_broken', 'tiles/bridge_north', 'tiles/bridge_south', 'tiles/bridge_broken_north', 'tiles/bridge_broken_south']) expect(normalsCover('core/base-kit', name), name).toBe(true);
     // a map is never a piece's name: no bridge piece's map would be written over another sprite
     for (const name of ['tiles/bridge', 'tiles/bridge_broken', 'tiles/bridge_north', 'tiles/bridge_south']) expect(normalsCover('core/base-kit', `${name}_n`), name).toBe(false);
