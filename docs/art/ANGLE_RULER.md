@@ -28,7 +28,7 @@ To learn what a generator drew when asked for 35 or 50 degrees, ask for a flat s
 
 ## How a drawer holds the angle: it paints over our own render
 
-Words do not carry an angle (DECISIONS 2026-12-07, three entries). A render does: **our own render at 30 degrees made the drawer hold the angle in 7 of 7 draws, SDXL 4 of 4 and Codex 3 of 3**, on a pit and a fire ring, 29.5 to 31.7 by the ruler after the import, fit 0.96 or more (DECISIONS 2026-12-22). For a round thing that lies on the ground:
+Words do not carry an angle (DECISIONS 2026-12-07, three entries). A render does: **our own render at 30 degrees made the drawer hold the angle in 9 of 9 draws, SDXL 6 of 6 and Codex 3 of 3**, on a pit and a fire ring, 29.5 to 31.7 by the ruler after the import, fit 0.96 or more (DECISIONS 2026-12-22). For a round thing that lies on the ground:
 
 1. Model it plainly in `tools/kit-gen/angle-ref/solids.py` at its final size in art pixels, render it at 30 and cut it to hard pixels with `flatten.py`. Its picture must read 28 to 34 before any draw. A one-pixel tip on the shape comes back in the drawing, so look at the shape's edge first.
 2. Name the picture as `ref` with `"solid": true` in a `kit:gen` spec. The prompt then says to paint over the model and names no view. `style_refs` give the look.
@@ -37,7 +37,7 @@ Words do not carry an angle (DECISIONS 2026-12-07, three entries). A render does
 
 ## What `pnpm check` says
 
-`pnpm check` prints one `!` line for every kit picture that is new or changed against the base, is classed `flat-round` in `classes.json` (a ring, a pit, a disc, a campfire) and reads outside the range with its band. It is a warning, never an error, and it runs the ruler only when such a picture changed (`tools/src/angles/outside.ts`). A new ring not yet classed is not judged: it shows as unclassified in the index until someone classes it. None of the valley's flat round pictures reads outside since 2026-12-22 (the pit 29.5 and inside; campfire_lit 23.4 and campfire_unlit 20.9, near); `tools/test/angles-outside.test.ts` pins them.
+`pnpm check` prints one `!` line for every kit picture that is new or changed against the base, is classed `flat-round` in `classes.json` (a ring, a pit, a disc, a campfire) and reads outside the range with its band. It is a warning, never an error, and it runs the ruler only when such a picture changed (`tools/src/angles/outside.ts`). A new ring not yet classed is not judged: it shows as unclassified in the index until someone classes it. None of the valley's flat round pictures reads outside since 2026-12-22 (the pit 30.9 and inside; campfire_lit 23.4 and campfire_unlit 20.9, near); `tools/test/angles-outside.test.ts` pins them.
 
 ## The range
 
@@ -63,7 +63,7 @@ Read on 06.12 from the code and the kit; the ratio is height over width of a fla
 | the shade under a crown | `shadeBox` in `game/src/painted-woods.ts` (0.62 over 1.25) | 0.50 | 30 |
 | the light pool of a lamp and a fire | `POOL_RADIUS` in `game/src/light.ts` | 1.00 | 90 |
 | the unlit campfire's stone ring | `core/props/campfire_unlit` | 0.36 | 20.9 (52 until 20.12) |
-| the hazard pit | `core/props/hazard_pit` | 0.49 | 29.5 (67 until 22.12) |
+| the hazard pit | `core/props/hazard_pit` | 0.51 | 30.9 (67 until 22.12) |
 | a drawer asked for `low top-down` | the ring test | 0.34 to 0.54 | 20 to 33 |
 | two reference games, a floor disc set and a campfire ring | private research | 0.80 | 53 |
 

@@ -880,12 +880,11 @@
         "h": 64,
         "density": 4,
         "ramps": [
-          "stone",
           "bark"
         ],
         "source": {
           "spec": "tools/kit-gen/angle-ref.json",
-          "manifest": "tools/kit-gen/angle-ref.manifest.jsonl:1"
+          "manifest": "tools/kit-gen/angle-ref.manifest.jsonl:2"
         },
         "scale": 0.34
       },

@@ -14,7 +14,7 @@ describe('the angle ruler warning of pnpm check', () => {
   const before = { range: x.range, rows: x.rows.map((p) => (p.sprite === KEYS[2] ? { ...p, pitch: 67, verdict: 'outside' as const } : p)) };
 
   it("pins today's pictures: the redrawn pit reads inside the range, the two fire rings (#1553) near its edge, and nothing outside", () => {
-    expect(row(KEYS[2]).pitch).toBeCloseTo(29.5, 1);
+    expect(row(KEYS[2]).pitch).toBeCloseTo(30.9, 1);
     expect(row(KEYS[2]).verdict).toBe('inside');
     expect(x.rows.filter((p) => p.verdict === 'outside')).toEqual([]);
     expect(row(KEYS[0]).pitch).toBeCloseTo(23.4, 1);

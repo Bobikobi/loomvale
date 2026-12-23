@@ -44,7 +44,7 @@ Not covered: the painted plate and the trees and rocks baked into it, the worn s
 | core/tiles/ruin_floor | flat-ground | restore (1) | - | not measured | ground.json |
 | core/props/campfire_lit | flat-round | camp (1) | 23.4 ± 6 | near | small-props-r4.json |
 | core/props/campfire_unlit | flat-round | prop (1) | 20.9 ± 6 | near | small-props-r4.json |
-| core/props/hazard_pit | flat-round | prop (1) | 29.5 ± 6 | inside | angle-ref.json |
+| core/props/hazard_pit | flat-round | prop (1) | 30.9 ± 6 | inside | angle-ref.json |
 | core/items/axe | item-icon | dig spot (2) | - | not measured | rich-items.json |
 | core/items/basket | item-icon | dig spot (1) | - | not measured | rich-items.json |
 | core/items/trowel | item-icon | dig spot (1) | - | not measured | item-pictures-w1.json |
