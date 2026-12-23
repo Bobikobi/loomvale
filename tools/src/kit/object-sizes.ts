@@ -63,8 +63,8 @@ export const OBJECT_SIZES: Readonly<Record<string, ObjectSize>> = {
   // bushes: the fruiting bush stands at the height of its emptied twin (the owner, 06.12: "the round bush with the red fruit is too big")
   'props/bush_berry': { m: 1.2, art: 36, pick: '2026-12-06', source: 'a berry bush at the waist' },
   'props/bush_empty': { m: 1.2, art: 36, pick: '2026-12-06', source: 'the berry bush, picked' },
-  'props/fig_bush': { m: 1.8, art: 50, source: "a fig grown as a bush, a person's height" },
-  'props/fig_bush_empty': { m: 1.8, art: 50, source: 'the fig bush, picked' },
+  'props/fig_tree': { m: 2.8, art: 80, source: 'a fig kept low for picking, its crown over a head (1 sheet px = 1 art px)' },
+  'props/fig_tree_empty': { m: 2.8, art: 80, source: 'the fig tree, picked' },
   // rocks and heaps
   'props/rock_mossy': { m: 1.1, art: 32, source: 'a boulder at the waist' },
   'props/rock_small': { m: 1, art: 30, source: 'a low boulder' },
@@ -81,7 +81,7 @@ export const OBJECT_SIZES: Readonly<Record<string, ObjectSize>> = {
   'props/campfire_lit': { m: 0.9, art: 25, flat: { m: 1.8, art: 51 }, source: 'a ring of stones 1.8 m across with its wood and flame, as wide as the painted ring' },
   'props/campfire_unlit': { m: 0.7, art: 19, flat: { m: 1.8, art: 51 }, source: 'the same ring with no flame: as wide as the burning one' },
   'props/dig_spot': { m: 0.3, art: 11, source: 'a low mound of turned earth' },
-  'props/hazard_pit': { m: 1.4, art: 40, source: 'a pit a person falls into, the depth of its mouth as seen from above' },
+  'props/hazard_pit': { m: 0.8, art: 23, flat: { m: 1.4, art: 45 }, source: 'a pit a person falls into, its mouth 1.4 m across' },
   // plants
   'props/reeds': { m: 1.8, art: 51, source: 'common reed at the water, a little over a person' },
   'props/grass_tall': { m: 1, art: 31, source: 'meadow grass at the waist' },
