@@ -113,8 +113,8 @@ export class PoolGl {
     this.vao = r.createVAO(this.program, null, [{ buffer: this.buffer, layout: { stride: RECT_BYTES, instanceDivisor: 1, layout: [four('aRect', 0), four('aColour', 16)] } }]);
   }
 
-  /** Lays the first `n` of `rects` into `target`'s framebuffer, in their order, over what is there. False when nothing was drawn (the context is lost, or there is nothing to lay). */
-  draw(target: Context, n: number): boolean {
+  /** Lays the first `n` of `rects` into `target`'s framebuffer, in their order, over what is there, `textures` bound (the program reads none: `hold=hollow` pays for the binds). False when nothing was drawn (the context is lost, or there is nothing to lay). */
+  draw(target: Context, n: number, textures: readonly unknown[] = []): boolean {
     if (n <= 0 || n > RECTS_MAX || this.r.contextLost) return false;
     const framebuffer = target.framebuffer;
     if (!this.context || this.of?.framebuffer !== framebuffer || this.of.w !== target.width || this.of.h !== target.height) {
@@ -127,7 +127,7 @@ export class PoolGl {
     }
     this.r.renderNodes.startStandAloneRender();
     this.buffer.update(n * RECT_BYTES, 0);
-    this.r.drawInstancedArrays(this.context, [], this.program, this.vao, 0, 4, n);
+    this.r.drawInstancedArrays(this.context, textures as unknown[], this.program, this.vao, 0, 4, n);
     return true;
   }
 

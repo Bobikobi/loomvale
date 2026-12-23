@@ -5726,6 +5726,10 @@ export class WorldScene extends Phaser.Scene {
     pool.gpuCheckAll = hold.has('gpucheck');
     pool.glDraws = hold.has('poolgl');
     pool.boxOnCard = !hold.has('noboxgl') && !hold.has('oldbox');
+    // the hollow night: the light with its texels left out, each part alone or all (`dry`), and with the card's passes in their place (`hollow`); read once, so set them from the page's query
+    const hollow = hold.has('hollow');
+    for (const part of ['box', 'body', 'shade', 'contact', 'lay'] as const) pool.dry[part] = hollow || hold.has('dry') || hold.has(`dry${part}`);
+    pool.hollow = hollow ? 24 : 0;
     pool.artMap = hold.has('poolart');
     pool.noPasses = removed(hold, 'poolPasses');
     pool.wholeMap = hold.has('wholelights');

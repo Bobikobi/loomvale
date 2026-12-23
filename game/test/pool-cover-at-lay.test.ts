@@ -7,7 +7,7 @@ import type { PoolCaster } from '../src/painted-pool';
 import { poolRadiusArt } from '../src/light';
 import { type CasterLight, type CasterRaster, type HerShade, type SheetMaps, casterKey, casterLut, coloursOf, coverCaster } from '../src/pool-casters';
 import { SHARE_STEPS } from '../src/her-shadow';
-import { gradeTopOf } from '../src/grade-shader';
+import { IDENTITY_GRADE, gradeTopOf } from '../src/grade-shader';
 import { H, W, maps, rig, viewAt } from './helpers/pool-rig';
 
 vi.mock('phaser', () => {
@@ -64,8 +64,8 @@ function lit(cs: PoolCaster, k: (typeof CASES)[string], at = LIGHTS): Lit {
   const p = pool as unknown as { fillCaster: Fill; glassLit: unknown[] };
   p.glassLit = [{ tint: [1, 0.744, 0.385], burn: 1 }, { tint: [1, 0.8, 0.5], burn: 1 }];
   const n = Math.ceil(255 * 2) + 1;
-  const grade = { k: 1, gamma: 1.1, contrast: 1.2, sat: 1.1, pool: 0, mat: [1.1, 0, 0, 0, 1, 0, 0, 0, 0.9], shadow: [0.9, 1, 1.1], light: [1.1, 1, 0.9], hue: [0, 0, 0], chroma: [1, 1, 1], water: [1, 1, 1] };
-  const top = k.grade ? gradeTopOf(grade as unknown as Parameters<typeof gradeTopOf>[0], 1) : undefined;
+  const grade = { ...IDENTITY_GRADE, k: 1, gamma: 1.1, contrast: 0.2, sat: 1.1 };
+  const top = k.grade ? gradeTopOf(grade, 1) : undefined;
   const ct = p.fillCaster(0, cs, casterKey(cs.key, cs.view, cs.covers, ART, 0, 0), 'lights', at, GAINS.map((g) => casterLut(g, n)), BASE, top, 0, 0, k.shades ?? [], 'base');
   expect(ct).toBeDefined();
   return ct!;
