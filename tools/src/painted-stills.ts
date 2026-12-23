@@ -218,12 +218,17 @@ async function take(page: Page, s: Still): Promise<{ png: Buffer; facts: Facts }
   await settle(page, s, before);
   // trial only: what a frame draws, by the feel recorder's own counters, over 30 frames; each wolf's eye, what it was asked and what the question cost
   await page.eval(RECORDER);
-  await page.eval('(window.__painted.overWork.asks = 0, window.__painted.overWork.boxes = 0, 1)');
+  await page.eval('(window.__painted.overWork && (window.__painted.overWork.asks = 0, window.__painted.overWork.boxes = 0), 1)');
   await frames(page, 30, before);
   console.log('count', s.name, await page.eval<string>(`(() => { const f = window.__feel, w = window.__game.world, v = w.cameras.main.worldView; if (${!s.name.startsWith('walk')}) f.stop = true;
     const mid = (a) => { const b = a.slice(2).sort((p, q) => p - q); return [b[Math.floor(b.length / 2)], b[0], b[b.length - 1]]; };
-    return JSON.stringify({ frames: f.draws.length, draws: mid(f.draws), binds: mid(f.counts.binds), framebuffers: mid(f.counts.fbos), uploads: mid(f.counts.ups), bytes: mid(f.counts.upb), chase: window.__game.session.state.player.chase, over: { ...window.__painted.overWork },
+    return JSON.stringify({ frames: f.draws.length, draws: mid(f.draws), binds: mid(f.counts.binds), framebuffers: mid(f.counts.fbos), uploads: mid(f.counts.ups), bytes: mid(f.counts.upb), chase: window.__game.session.state.player.chase, over: { ...(window.__painted.overWork ?? {}) },
       view: [v.x, v.y], bodies: window.__painted.airBodies().length, eyes: w.hazards.filter((h) => h.gaze).map((h) => ({ id: h.rule.id, vis: h.gaze.visible, d: h.gaze.depth, at: [Math.round((h.gaze.x - v.x) * 12), Math.round((h.gaze.y - v.y) * 12)], foot: h.spr.depth, over: h.over })) }); })()`));
+  // trial only: what one question is held against at 256 points of a square of the grid, for a body whose row is just above the square, so all in it stand before it
+  const square = /^full-(\d+)-(\d+)$/.exec(s.name);
+  if (square) console.log('boxes', s.name, await page.eval<string>(`(() => { const p = window.__painted, o = p.overWork, x0 = ${Number(square[1]) * 16}, y0 = ${Number(square[2]) * 16}, n = [], yes = [];
+    for (let j = 0; j < 16; j++) for (let i = 0; i < 16; i++) { o.boxes = 0; yes.push(p.standsOver(x0 + 2 * i + 1, y0 + 2 * j + 1, y0, true) ? 1 : 0); n.push(o.boxes); }
+    n.sort((a, b) => a - b); return JSON.stringify({ listed: p.piecesNear(x0 + 1, y0 + 1).length, bodies: p.airBodies().length, p50: n[128], p90: n[230], max: n[255], covered: yes.filter(Boolean).length }); })()`));
   if (s.name.startsWith('walk')) console.log('walk', s.name, await page.eval<string>(WALK));
   await page.eval(STOP);
   try {
