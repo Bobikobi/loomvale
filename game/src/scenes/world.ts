@@ -5416,6 +5416,10 @@ export class WorldScene extends Phaser.Scene {
     const { art, gaze, spr } = h;
     // in the leap and the feint's crouch the sheet's own red eye shows, beside her on clear ground, and the point waits
     const leaping = art?.bite !== undefined || (art?.feint !== undefined && found === art.feint.found);
+    // trial only: `eyeold` is the eye as it was: the bank wolf's alone, under the mist
+    const old = new URLSearchParams(location.search).has('eyeold');
+    gaze?.setDepth(old ? DEPTH.glow : NIGHT_LAYERS.eye);
+    if (old && !h.rule?.round) return;
     const eye = found?.head && (DRAWN_EYE_AT[found.key.split('/').pop() ?? '']?.[Number(spr.frame.name)] ?? found.head);
     if (!found || !eye || !art?.foot || found.view === 'back' || !wolfGlowShown(awake, leaping)) {
       gaze?.setVisible(false);

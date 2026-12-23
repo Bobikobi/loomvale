@@ -26,6 +26,7 @@ import { ART_PX } from '../../game/src/walking';
 import { DESKTOP_1080, PHONE } from '../../game/e2e/viewports';
 import { GO, SETTLED, STOP } from './painted-gate';
 import { BUSY, knownHolds, rgba, SEEDED_RANDOM, spotLine, spotsOf, VIEW_AWAY, diffPixels } from './pixel-compare';
+import { RECORDER } from './feel-record';
 import { byPage, minuteOf, pageQuery, readSize, readStills, type Still } from './still-list';
 import { stillSceneWrite } from './still-scene';
 
@@ -198,6 +199,13 @@ async function take(page: Page, s: Still): Promise<{ png: Buffer; facts: Facts }
   await page.eval(burns(s) ? '(window.__game.world.lightLantern(), 1)' : PUT_OUT);
   if (burns(s) && !(await page.eval<boolean>('window.__game.world.lanternFor !== undefined'))) throw new NotTaken(`${s.name} did not take: no light of hers burns at ${s.at.join(',')} at ${s.hour} (never by day, in the town or in a camp's safe round)`);
   await settle(page, s, before);
+  // trial only: what a frame draws, by the feel recorder's own counters, over 60 frames
+  await page.eval(RECORDER);
+  await frames(page, 60, before);
+  console.log('count', s.name, await page.eval<string>(`(() => { const f = window.__feel, w = window.__game.world, v = w.cameras.main.worldView; f.stop = true;
+    const mid = (a) => { const b = a.slice(2).sort((p, q) => p - q); return [b[Math.floor(b.length / 2)], b[0], b[b.length - 1]]; };
+    return JSON.stringify({ frames: f.draws.length, draws: mid(f.draws), binds: mid(f.counts.binds), framebuffers: mid(f.counts.fbos), uploads: mid(f.counts.ups), bytes: mid(f.counts.upb), chase: window.__game.session.state.player.chase,
+      eyes: w.hazards.filter((h) => h.gaze && h.gaze.visible).map((h) => [h.rule.id, h.gaze.depth, h.gaze.x > v.x && h.gaze.x < v.right && h.gaze.y > v.y && h.gaze.y < v.bottom]) }); })()`));
   await page.eval(STOP);
   try {
     const facts = await page.eval<Facts>(FACTS);

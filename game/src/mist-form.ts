@@ -88,7 +88,8 @@ export interface MistForce {
 /** The night's, a value of its own: the picture the owner picked on 23.12.2026 ("full"), the day's changes never move it. */
 export const MIST_NIGHT: MistForce = { peak: 0, heart: 0, lift: 0 };
 /** The day's. OPEN: the owner wants it thicker (23.12.2026) and judges how much on a card; until then it is the picture he saw. */
-export const MIST_DAY: MistForce = { peak: 0, heart: 0, lift: 0 };
+const DAY_TRIALS: Record<string, MistForce> = { two: { peak: 0.5, heart: 0.5, lift: 0.1 }, three: { peak: 0.65, heart: 0.6, lift: 0.25 } };
+export const MIST_DAY: MistForce = (typeof location === 'undefined' ? undefined : DAY_TRIALS[new URLSearchParams(location.search).get('mistday') ?? '']) ?? { peak: 0, heart: 0, lift: 0 };
 
 /** The force between the two, `day` 1 by day and 0 by night, as the program takes it: the peak's share, the heart's slope and the lift. */
 export function mistForce(day: number, by: MistForce = MIST_DAY, night: MistForce = MIST_NIGHT): [number, number, number] {
