@@ -166,13 +166,17 @@ export class CoverField<O extends CoverThing> {
     return (this.recs.get(o) ?? this.take(o)).no;
   }
 
-  /** A new gather: nothing is taken as read until it is compared again. `whole`: everything is, near or far (there was no gather for a while). */
-  begin(whole = false): void {
+  /**
+   * A new gather: nothing is taken as read until it is compared again. `whole`: everything is, near or far (there was no gather for a while). `round`: the table's own round is made
+   * too, the hot things and a part of the rest; a frame's second gather leaves it out, for once a frame is enough, and what is near a body is compared again when it asks.
+   */
+  begin(whole = false, round = true): void {
     this.epoch++;
     const list = this.host.list();
     if (list.length !== this.told?.size) this.readAll(list);
     else if (this.fresh.size) for (const g of this.fresh) this.put(g);
     this.fresh.clear();
+    if (!round && !whole) return;
     for (let i = this.hot.length - 1; i >= 0; i--) {
       const r = this.hot[i]!;
       if (r.at < 0 || r.hot <= this.epoch) {
@@ -277,8 +281,11 @@ export class CoverField<O extends CoverThing> {
     const { ok, d, laidOn, ax, ay, bx, by, bw, bh } = r;
     this.read(r);
     if (ax !== r.ax || ay !== r.ay || bx !== r.bx || by !== r.by) {
-      if (!r.hot) this.hot.push(r);
-      r.hot = this.epoch + HOT;
+      // a speck in the air drifts all the time and is no cover: the round alone keeps its place
+      if (ok || r.ok) {
+        if (!r.hot) this.hot.push(r);
+        r.hot = this.epoch + HOT;
+      }
     }
     const placed = bx === r.bx && by === r.by && bw === r.bw && bh === r.bh;
     if (!placed) this.bin(r);

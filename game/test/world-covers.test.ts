@@ -164,6 +164,7 @@ describe('the covers listed by change are the covers the long way gives on a fre
     old.endCovers();
     const gather = (): { nearRead: number; touched: number; relists: number } => {
       const { nearRead, touched, relists } = fresh.coverCounts;
+      fresh.time.now += 16;
       fresh.beginCovers();
       for (const b of bodies) fresh.coversOf(b, rect);
       fresh.endCovers();
@@ -194,7 +195,13 @@ describe('the covers listed by change are the covers the long way gives on a fre
     Object.assign(things[399]!, { x: 24, y: 24 });
     expect(w.coversOf(body, small)).toHaveLength(0);
     expect(w.coverCounts.wrong).toBe(1);
-    for (let i = 0; i < 16; i++) w.coversOf(body, small);
+    // a second gather in the same frame makes no round of the table; a frame does
+    for (let i = 0; i < 40; i++) w.coversOf(body, small);
+    expect(w.coversOf(body, small)).toHaveLength(0);
+    for (let i = 0; i < 16; i++) {
+      w.time.now += 16;
+      w.coversOf(body, small);
+    }
     expect(w.coversOf(body, small)).toHaveLength(1);
   });
 

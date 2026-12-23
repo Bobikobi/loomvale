@@ -6026,8 +6026,8 @@ export class WorldScene extends Phaser.Scene {
     // the old way asks the table for its things' numbers alone (coversLong)
     if (this.oldCovers && this.coverField) return;
     const now = this.time.now;
-    // no gather for a while (the day, a hidden tab): what moved meanwhile was told by nobody
-    (this.coverField ??= this.makeCoverField()).begin(now - this.gatherAt > GATHER_GAP_MS);
+    // no gather for a while (the day, a hidden tab): what moved meanwhile was told by nobody. The clock stands within a frame: its second gather (the flames') makes no round
+    (this.coverField ??= this.makeCoverField()).begin(now - this.gatherAt > GATHER_GAP_MS, now !== this.gatherAt);
     this.gatherAt = now;
   }
 
