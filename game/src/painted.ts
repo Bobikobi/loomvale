@@ -5064,7 +5064,7 @@ export class PaintedMount {
     this.fogRgb = fogColour(l);
     this.fogLight = { flat: groundLightOf(l).flat };
     this.fogSky = fogSkyOf(this.fogRgb);
-    this.mist?.light(mistTonesAt(this.rows, minute, this.hold.has('twohours')), mistDayAt(this.rows, minute, this.hold.has('twohours')));
+    this.mist?.light(mistTonesAt(this.rows, minute, this.hold.has('twohours'), this.world.gradedRows), mistDayAt(this.rows, minute, this.hold.has('twohours')));
     this.mist?.readLevers();
     this.fogBurn = this.hold.has('noburn') ? 0 : burnOf(l.elev);
     const lit = !this.hold.has('oldfog');

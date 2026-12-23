@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { applyGrade, gradeAt, IDENTITY_GRADE } from '../src/grade-shader';
 import { MIST, MIST_CLEAR, MIST_DAY, mistDayAt, mistForce, mistOver, mistShader, mistTonesAt, throughGrade } from '../src/mist-form';
-import { lightRowsOf } from '../src/painted-table';
+import { eveningRowsOf, lightRowsOf } from '../src/painted-table';
 import { DEFAULT_WIND } from '../src/wind';
 
 const rows = lightRowsOf({ id: 'valley-v1', hourset: 'river' });
@@ -20,6 +20,22 @@ describe('the valley\'s mist (public #1307)', () => {
     const dusk = shownAt(1170);
     near(dusk.light, [196, 176, 156]);
     near(dusk.shade, [108, 97, 86]);
+  });
+
+  it('goes through the grade of the day\'s own evening: no evening turns it blue', () => {
+    const evenings = eveningRowsOf({ id: 'valley-v1', hourset: 'river' });
+    for (const minute of [1080, 1110, 1140, 1170]) {
+      for (const own of Object.values(evenings)) {
+        const t = mistTonesAt(rows, minute, false, own);
+        for (const tone of [t.light, t.shade]) {
+          const [r, , b] = applyGrade(tone, gradeAt(own, minute)).map((v) => v * 255);
+          expect(b! - r!, `${minute}`).toBeLessThan(6);
+        }
+      }
+    }
+    // the calm evening's tones under the cold evening's grade: what the mist showed before it read its own
+    const [r, , b] = applyGrade(mistTonesAt(rows, 1110).light, gradeAt(evenings.cold, 1110)).map((v) => v * 255);
+    expect(b! - r!).toBeGreaterThan(40);
   });
 
   it('is thicker by day than by night: the banks fill, the circle and the haze keep their form', () => {

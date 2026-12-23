@@ -134,12 +134,13 @@ export function mistTones(light: readonly [number, number, number], sky: readonl
 
 /**
  * The tones at a minute of a land's day. The light is the hour's own row, not the ground's by day: the day's look on the ground (day-light.ts) takes near half of the ambient away so its shades are
- * deep, and a mist under that light was a fifth darker at noon than at 10:00 and read as smoke.
+ * deep, and a mist under that light was a fifth darker at noon than at 10:00 and read as smoke. `graded` are the rows whose grade the frame goes through (the day's own evening, evening.ts):
+ * read from another evening's, a cold evening's mist came out blue.
  */
-export function mistTonesAt(rows: readonly LightRow[], minute: number, twohours = false): ReturnType<typeof mistTones> {
+export function mistTonesAt(rows: readonly LightRow[], minute: number, twohours = false, graded = rows): ReturnType<typeof mistTones> {
   const light = fogColour(litAt(rows, minute, twohours));
   const { left } = MIST.night;
-  return mistTones(light, fogSkyOf(light), gradeAt(rows, minute), MIST.keep, left + (1 - left) * mistDayAt(rows, minute, twohours));
+  return mistTones(light, fogSkyOf(light), gradeAt(graded, minute), MIST.keep, left + (1 - left) * mistDayAt(rows, minute, twohours));
 }
 
 /** How much of the day the mist has at a minute: 1 by day to 19:30, 0 from 20:30 through the night (MIST.night). */
