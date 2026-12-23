@@ -210,63 +210,71 @@ def apply_overgrow(rgb, plan):
 
 # ---------- growth round a tree's foot on paving ----------
 # The roots' line on the ground (painting px, left to right) of the trees that stand on paving, and where the plate's own growth on that paving is copied from (x0, y0, x1, y1).
+MOSS = [(1266, 1394, 1290, 1414), (1236, 1408, 1284, 1444)]
 FEET = {
-    'oak-20-22': dict(line=[(1226, 1390), (1231, 1389), (1238, 1397), (1247, 1394), (1256, 1391), (1264, 1394), (1270, 1388)], donors=[(1236, 1418, 1284, 1444), (1354, 1490, 1406, 1544)]),
-    'tree-21-23': dict(line=[(1284, 1415), (1290, 1416), (1297, 1415)], donors=[(1236, 1418, 1284, 1444), (1354, 1490, 1406, 1544)]),
-    'oak-21-24': dict(line=[(1290, 1516), (1298, 1514), (1304, 1521), (1315, 1518), (1327, 1521), (1333, 1514)], donors=[(1354, 1490, 1406, 1544)]),
+    'oak-20-22': dict(line=[(1226, 1390), (1231, 1389), (1238, 1397), (1247, 1394), (1256, 1391), (1264, 1394), (1270, 1388)], donors=MOSS),
+    'tree-21-23': dict(line=[(1282, 1414), (1290, 1416), (1299, 1415)], donors=MOSS),
+    'oak-21-24': dict(line=[(1290, 1516), (1298, 1514), (1304, 1521), (1315, 1518), (1327, 1521), (1333, 1514)], donors=[(1350, 1496, 1376, 1540)]),
 }
 
 
-def feet_plan(rgb, covered, feet=None, seed=11, clump=9, bare=0.35, reach=5):
-    """([(y, x, from_y, from_x)], {place: (tufts, px)}): paving px along the roots' line that take the plate's own growth.
+def feet_plan(rgb, covered, feet=None, seed=11, wide=4.0, gap=0.3, piece=9, joint=9):
+    """([(y, x, from_y, from_x)], {place: (pieces, px)}): paving px along the roots' line that take the plate's own growth.
 
-    Clumps of 2 to 4 tufts stand along the line about `clump` px apart, `bare` of the places left empty, so no row of equal tufts forms. A clump leans to the darkest px near it, where a joint
-    between the slabs is and growth would root. Each tuft is copied from ONE translated place on the RIM of the plate's growth and only its green px are taken, so its edge is the edge the plate drew,
-    not an ellipse. `covered` marks px that the walls layer hides: nothing is laid there."""
+    The growth is one bed that hugs the line: its width swings smoothly between nothing (about `gap` of the line) and `wide` px, its edge is ragged by a pixel, and where the bed is, it runs out
+    along the dark joints between the slabs up to `joint` px. Every `piece` px of the line is copied from ONE translated place of the plate's growth, and only green px are taken there, so the
+    plate's own drawing makes the texture. `covered` marks px that the walls layer hides: nothing is laid there."""
     H, W = rgb.shape[:2]
     rng = np.random.default_rng(seed)
     plan, report = [], {}
-    taken = np.zeros((H, W), bool)
     for name, foot in (feet or FEET).items():
-        pool = []
+        greens = []
         for x0, y0, x1, y1 in foot['donors']:
-            g = box2(lab(rgb[y0:y1, x0:x1]), 3)[..., 1] < -8
-            for y, x in np.argwhere(g & ~erode(erode(erode(g)))):
-                pool.append((y + y0, x + x0, (x0, y0, g)))
-        tufts, px = 0, 0
-        if not pool:
-            report[name] = (0, 0)
-            continue
+            L = box2(lab(rgb[y0:y1, x0:x1]), 3)
+            greens.append((x0, y0, (L[..., 1] < -4) & (L[..., 0] < 62)))
         pts = np.array(foot['line'], float)
         seg = np.hypot(*np.diff(pts, axis=0).T)
         along = np.concatenate([[0], np.cumsum(seg)])
-        s = rng.uniform(0, clump / 2)
-        while s < along[-1]:
-            cx, cy = np.interp(s, along, pts[:, 0]), np.interp(s, along, pts[:, 1])
-            s += clump * rng.uniform(0.6, 1.5)
-            if rng.random() < bare:
+        s = np.arange(0, along[-1] + 0.5, 0.5)
+        lx, ly = np.interp(s, along, pts[:, 0]), np.interp(s, along, pts[:, 1])
+        # a smooth throw along the line, ranked so that `gap` of it is bare
+        knots = rng.random(int(along[-1] // 5) + 3)
+        n = np.interp(s, np.arange(len(knots)) * 5, knots)
+        w = np.clip((n - np.quantile(n, gap)) / max(1e-6, n.max() - np.quantile(n, gap)), 0, 1) * wide + (n > np.quantile(n, gap)) * 1.0
+        bx0, by0, bx1, by1 = int(pts[:, 0].min()) - joint, int(pts[:, 1].min()) - 3, int(pts[:, 0].max()) + joint + 1, int(pts[:, 1].max()) + joint + 1
+        light = box2(lab(rgb[by0:by1, bx0:bx1]), 1)[..., 0]
+        dark = light < box2(light[..., None], 11)[..., 0] - 5
+        want = {}
+        for y in range(by0, by1):
+            for x in range(bx0, bx1):
+                d = np.hypot(lx - x, ly - y)
+                k = int(np.argmin(d))
+                if covered[y, x] or w[k] <= 0:
+                    continue
+                if d[k] <= w[k] + rng.uniform(-1, 0.6) or (dark[y - by0, x - bx0] and d[k] <= min(joint, 2.2 * w[k])):
+                    want.setdefault(int(s[k] // piece), []).append((y, x))
+        pieces, px = 0, 0
+        for _, spots in sorted(want.items()):
+            sp = np.array(spots)
+            best = (0, None, None)
+            for x0, y0, g in greens:
+                for dy in range(y0 - sp[:, 0].max(), y0 + g.shape[0] - sp[:, 0].min()):
+                    for dx in range(x0 - sp[:, 1].max(), x0 + g.shape[1] - sp[:, 1].min()):
+                        fy, fx = sp[:, 0] + dy - y0, sp[:, 1] + dx - x0
+                        ok = (fy >= 0) & (fx >= 0) & (fy < g.shape[0]) & (fx < g.shape[1])
+                        ok[ok] = g[fy[ok], fx[ok]]
+                        score = ok.sum() + rng.random() * 0.15 * len(sp)
+                        if score > best[0]:
+                            best = (score, (dy, dx), ok)
+            if best[1] is None:
                 continue
-            ix, iy = int(round(cx)), int(round(cy))
-            near = lab(rgb[iy - 1:iy + reach + 1, ix - 4:ix + 5])[..., 0]
-            dy, dx = np.unravel_index(np.argmin(near), near.shape)
-            cy, cx = iy - 1 + dy, ix - 4 + dx
-            for _ in range(int(rng.integers(2, 5))):
-                ty, tx = int(round(cy + rng.normal(0, 1.4))), int(round(cx + rng.normal(0, 3.2)))
-                rx, ry = rng.uniform(2.2, 4.2), rng.uniform(1.8, 3.4)
-                sy, sx, (gx0, gy0, g) = pool[int(rng.integers(len(pool)))]
-                n = 0
-                for oy in range(-4, 5):
-                    for ox in range(-5, 6):
-                        y, x, fy, fx = ty + oy, tx + ox, sy + oy, sx + ox
-                        if (oy / ry) ** 2 + (ox / rx) ** 2 > 1 or not (0 <= y < H and 0 <= x < W) or taken[y, x] or covered[y, x]:
-                            continue
-                        if not (0 <= fy - gy0 < g.shape[0] and 0 <= fx - gx0 < g.shape[1]) or not g[fy - gy0, fx - gx0]:
-                            continue
-                        plan.append((y, x, fy, fx))
-                        taken[y, x] = True
-                        n += 1
-                tufts, px = tufts + (n > 0), px + n
-        report[name] = (tufts, px)
+            for (y, x), good in zip(spots, best[2]):
+                if good:
+                    plan.append((y, x, y + best[1][0], x + best[1][1]))
+                    px += 1
+            pieces += 1
+        report[name] = (pieces, px)
+        print(f'{name}: wanted {sum(map(len, want.values()))} px, donors {[int(g.sum()) for _, _, g in greens]} green px, hidden by walls {int(covered[by0:by1, bx0:bx1].sum())} of {(by1 - by0) * (bx1 - bx0)}')
     return plan, report
 
 
@@ -354,7 +362,7 @@ def main():
         save(apply_overgrow(day, plan), 'ground', a.out)
         save(apply_overgrow(night, plan), 'ground-n', a.out)
         for name, (tufts, px) in report.items():
-            print(f'{name}: {tufts} tufts, {px} px')
+            print(f'{name}: {tufts} pieces, {px} px')
         print('tiles touched:', ' '.join(sorted({f'{x // UNIT_W}-{y // UNIT_H}' for y, x, _, _ in plan})))
         return
     day2, night2, swapped, feathered = soften(day, night)
