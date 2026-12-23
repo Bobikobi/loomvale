@@ -1,6 +1,6 @@
 /**
  * A figure that stops stays on its spot: in every view the lowest drawn foot of a gait's sheet stands within 2 art px of the standing figure's feet (DECISIONS 2026-12-23).
- * Until 23.12 the human's jog and slow walk named their sole as the ground point where every other sheet of the body names a row over the feet, so he dropped about 13 art px at each stop.
+ * Until 23.12 the human's jog and slow walk named their sole as the ground point where his idle, run and sneak name a row over the feet, so he dropped about 13 art px at each stop.
  */
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -51,23 +51,27 @@ describe('a figure that stops stays on its spot', () => {
     const state = { player: { race, look: 0, worn: {} } } as unknown as PublicState;
     test(`${race}: the lowest foot of every gait stands within ${BAR} art px of the standing feet, in every view`, () => {
       const off: string[] = [];
-      let seen = 0;
       for (const dir of DIRS) {
-        const stand = restSheet(bundle, state, dir, '', (k) => k in sprites)!;
+        const stand = restSheet(bundle, state, dir, '', (k) => k in sprites);
         // every take of the idle, and the sheet the figure rests on
-        const clip = sprites[stand.key]!.clip!;
+        const clip = stand && sprites[stand.key]?.clip;
+        if (!clip) {
+          off.push(`${dir}: no standing sheet with a ground point`);
+          continue;
+        }
         const takes = Object.keys(sprites).filter((k) => k === stand.key || (clip.verb === 'idle' && sprites[k]!.clip?.verb === 'idle' && sprites[k]!.clip!.race === race && sprites[k]!.clip!.view === clip.view));
         for (const gait of GAITS) {
           const pose = gaitPose(sprites, gait, race, dir, 0);
-          if (!pose) continue;
+          if (!pose) {
+            off.push(`${gait} ${dir}: no pose to read`);
+            continue;
+          }
           for (const take of takes) {
-            seen++;
             const by = drop(pose.key) - drop(take);
             if (Math.abs(by) > BAR) off.push(`${gait} ${dir}: ${pose.key} stands ${by.toFixed(1)} art px off ${take}`);
           }
         }
       }
-      expect(seen).toBeGreaterThanOrEqual(DIRS.length);
       expect(off).toEqual([]);
     });
   }
