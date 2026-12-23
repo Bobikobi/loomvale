@@ -505,12 +505,24 @@ interface NearRec {
 /** No person has a twin (BodyTwins.update): shared, never written. */
 const NO_TWINS: ReadonlyMap<Standing, number> = new Map();
 
-/** A trial's stage, for a still: `stage=wolf.0.7-person.13.8` draws the bank wolf and the elder on these tiles. Drawn only: the rules keep both where they are. */
-const STAGE = new Map((typeof location === 'undefined' ? '' : (new URLSearchParams(location.search).get('stage') ?? '')).split('-').filter(Boolean).map((w) => {
-  const [who, x, y] = w.split('.');
-  return [who!, [Number(x), Number(y)] as Spot] as const;
-}));
-const stagedAt = (who: string): Spot | undefined => STAGE.get(who);
+/**
+ * A trial's stage, for a still: `stage=wolf.2.7-front.1.0-eye.1.0` draws the bank wolf on that tile, seen from the front (else from the side), with its eye over the mist;
+ * `den` gives the ruins wolf the same eye (a trial: DECISIONS 2026-10-16 gave it to the bank wolf alone). Drawn only: the rules keep both where they are. The stills tool
+ * writes `window.__stage`, so the scenes of one page differ.
+ */
+let stageText: string | undefined;
+let stage = new Map<string, Spot>();
+const stagedAt = (who: string): Spot | undefined => {
+  const text = typeof window === 'undefined' ? '' : ((window as unknown as { __stage?: string }).__stage ?? new URLSearchParams(location.search).get('stage') ?? '');
+  if (text !== stageText) {
+    stageText = text;
+    stage = new Map(text.split('-').filter(Boolean).map((w) => {
+      const [name, x, y] = w.split('.');
+      return [name!, [Number(x), Number(y)] as Spot] as const;
+    }));
+  }
+  return stage.get(who);
+};
 
 export class WorldScene extends Phaser.Scene {
   private b!: Bundle;
@@ -1656,7 +1668,7 @@ export class WorldScene extends Phaser.Scene {
         // a wolf with all its drawn sheets is drawn from them (#847) and keeps a red point on its own eye; with any sheet missing it stays the 16 px still and its pair
         const creature = p.hazard.kind === 'predator' ? this.drawnCreature(p.sprite) : undefined;
         const eyes = rule?.round && !creature ? this.add.image(cx, bottom - unit.h / 2, 'fx-wolf-eyes').setOrigin(0.5).setDepth(DEPTH.glow).setVisible(false) : undefined;
-        const gaze = rule?.round && creature ? this.add.image(cx, bottom - unit.h / 2, 'fx-wolf-eye1').setOrigin(0.5).setScale(DRAWN_EYE.unit).setDepth(DEPTH.glow).setVisible(false) : undefined;
+        const gaze = rule && (rule.round || rule.id === 'core/ruins-wolf') && creature ? this.add.image(cx, bottom - unit.h / 2, 'fx-wolf-eye1').setOrigin(0.5).setScale(DRAWN_EYE.unit).setDepth(DEPTH.glow).setVisible(false) : undefined;
         const halo = rule?.round && !creature ? glow('fx-wolf-halo', DEPTH.glow - 0.5) : undefined;
         const flare = rule?.round && !creature ? glow('fx-wolf-flare', DEPTH.glow - 0.25) : undefined;
         // its den and its tracks stay by day (denMarks): flat on the ground under everything that walks
@@ -5366,14 +5378,16 @@ export class WorldScene extends Phaser.Scene {
         // a wolf that keeps its den stands where it was put, in its idle, looking the way its place says, and at her while it hunts her (`denHeading`)
         if (h.art && h.home) {
           const den: Spot = [rule?.rect.x ?? 0, rule?.rect.y ?? 0];
-          this.dressWolf(h, now, den, denHeading(den, h.art.rest, hunting ? s.state.player.at : undefined), h.home.x, h.home.y);
+          const found = this.dressWolf(h, now, den, denHeading(den, h.art.rest, hunting ? s.state.player.at : undefined), h.home.x, h.home.y);
+          if (stagedAt('den')) this.placeGaze(h, found, false, hunting && flareAt(since) > 0, rule !== undefined && windowOpen(this.b, rule, s.tick));
+          else h.gaze?.setVisible(false);
         }
         this.snarl(h);
         continue;
       }
       const awake = windowOpen(this.b, rule, s.tick);
       const put = rule.id === 'core/bank-wolf' ? stagedAt('wolf') : undefined;
-      const drawn = put ? { at: put, heading: [s.state.player.at[0] < put[0] ? -1 : 1, 0] as Spot, run: undefined } : wolfDrawn(this.b, rule, s.state, s.tick, h.run, this.huntWalk(s));
+      const drawn = put ? { at: put, heading: (stagedAt('front') ? [0, 1] : [s.state.player.at[0] < put[0] ? -1 : 1, 0]) as Spot, run: undefined } : wolfDrawn(this.b, rule, s.state, s.tick, h.run, this.huntWalk(s));
       h.run = drawn.run;
       const [x, y] = drawn.at;
       const [hx, hy] = drawn.heading;
@@ -5398,18 +5412,7 @@ export class WorldScene extends Phaser.Scene {
         this.snarl(h);
         // in the leap the head is not where the stand's eye is: the sheet's own red eye shows and the glow waits
         const inBiteSheet = h.art.bite !== undefined || h.art.sidePose === true || (h.art.feint !== undefined && found === h.art.feint.found);
-        const eye = found?.head && (DRAWN_EYE_AT[found.key.split('/').pop() ?? '']?.[Number(spr.frame.name)] ?? found.head);
-        const head = eye && !inBiteSheet && found.view !== 'back' && h.art.foot ? creaturePoint(h.art.foot.x, h.art.foot.y + (h.art.sunk ?? 0), found, eye, baseOf(spr)) : undefined;
-        if (!head || !found) {
-          h.gaze?.setVisible(false);
-          continue;
-        }
-        // one red point on the side wolf's eye, one on each of the front wolf's two; none from behind; larger as it sees the player
-        const seen = awake && hunting && flareAt(since) > 0;
-        h.gaze
-          ?.setTexture(`fx-wolf-${seen ? 'seen' : 'eye'}${found.view === 'front' ? 2 : 1}`)
-          .setPosition(Math.round(head.x * 4) / 4, Math.round(head.y * 4) / 4)
-          .setVisible(wolfGlowShown(awake, false));
+        this.placeGaze(h, found, inBiteSheet, awake && hunting && flareAt(since) > 0, awake);
         continue;
       }
       spr.setPosition(px, py).setDepth(py).setVisible(this.wolfShown(h, s));
@@ -5426,6 +5429,22 @@ export class WorldScene extends Phaser.Scene {
       this.flinch = flinch;
       if (!this.falling) this.standOnFeet();
     }
+  }
+
+  /** One red point on the side wolf's eye, one on each of the front wolf's two; none from behind; larger as it sees the player. */
+  private placeGaze(h: (typeof this.hazards)[number], found: FoundCreature | undefined, inBiteSheet: boolean, seen: boolean, awake: boolean): void {
+    const { spr } = h;
+    const eye = found?.head && (DRAWN_EYE_AT[found.key.split('/').pop() ?? '']?.[Number(spr.frame.name)] ?? found.head);
+    const head = eye && !inBiteSheet && found.view !== 'back' && h.art?.foot ? creaturePoint(h.art.foot.x, h.art.foot.y + (h.art.sunk ?? 0), found, eye, baseOf(spr)) : undefined;
+    if (!head || !found) {
+      h.gaze?.setVisible(false);
+      return;
+    }
+    h.gaze
+      ?.setTexture(`fx-wolf-${seen ? 'seen' : 'eye'}${found.view === 'front' ? 2 : 1}`)
+      .setPosition(Math.round(head.x * 4) / 4, Math.round(head.y * 4) / 4)
+      .setDepth(stagedAt('eye') ? DEPTH.glow + 0.6 : DEPTH.glow) // the mist's quad is at 9600.5
+      .setVisible(wolfGlowShown(awake, false));
   }
 
   /**
