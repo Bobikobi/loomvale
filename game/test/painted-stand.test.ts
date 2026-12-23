@@ -209,11 +209,6 @@ describe('a ruin whose stone ends higher than its frontmost row does not cover a
     ['the rubble by the long wall', '64f30154408a', [1684, 862], [1684, 846]],
     ['the slanting stones at the south road', '0dd395507a18', [1712, 1456], [1712, 1448]],
     ['the back of the broken well', '4ccd47cacfe1', [1236, 724], [1236, 714]],
-    ['the slanting rock 286', 'daf83647cc2a', [838, 844], [795, 833]],
-    ['the slanting rock 291', '0ca904a966d7', [890, 850], [914, 838]],
-    ['the slanting rock 335', '9e817ff94e42', [846, 928], [840, 914]],
-    ['the slanting rock 601', '99d16a821ea1', [1166, 1718], [1080, 1666]],
-    ['the slanting rock 603', 'fcf41da0b6f5', [822, 1734], [846, 1708]],
     ['the slanting rock 133', '304c68072d4b', [900, 476], [886, 476]],
     ['the slanting rock 401', 'aa4924da2c16', [910, 1136], [896, 1136]],
   ];
@@ -221,4 +216,11 @@ describe('a ruin whose stone ends higher than its frontmost row does not cover a
     expect(covered(id, ...front)).toBeLessThan(0.1);   // a column that does stand in front may still touch it
     expect(covered(id, ...behind)).toBeGreaterThan(0.14);
   });
+});
+
+test("the valley's stand file reads no piece that lies along the ground: a reading turns off the foot line such a piece sorts by, and covers a player it lay under", () => {
+  const file = (name: string): unknown => JSON.parse(readFileSync(new URL(`../painted/valley-v1.${name}.json`, import.meta.url), 'utf8'));
+  const rests = file('rests') as { lying: string[]; embedded: string[] };
+  const read = Object.keys((file('stand') as Stands).pieces);
+  expect([...rests.lying, ...rests.embedded].filter((id) => read.includes(id))).toEqual([]);
 });
