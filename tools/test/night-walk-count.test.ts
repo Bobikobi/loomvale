@@ -14,7 +14,7 @@ const MOST_MS = 37 * 60_000;
 const CHANGED = [30, 190, 350, 510];
 const FRAMES = 640;
 const LEG = 160;
-const CHANGE = `(() => { const P = window.__painted, w = window.__game.world, x = Math.round((w.body.x - P.standingField.ox) * 4), y = Math.round((w.body.y - P.standingField.oy) * 4); P.standingDirty.push({ x0: Math.max(0, x - 20), y0: Math.max(0, y - 20), x1: x + 20, y1: y + 20 }); P.standingStale = true; return 1; })()`;
+const CHANGE = `(() => { const P = window.__painted, b = window.__game.world.body, f = P.standingField, x = Math.round(b.x - f.ox * 4), y = Math.round(b.y - f.oy * 4), r = { x0: Math.max(0, x - 80), y0: Math.max(0, y - 80), x1: Math.min(f.data.w, x + 80), y1: Math.min(f.data.h, y + 80) }; if (r.x1 <= r.x0 || r.y1 <= r.y0) throw new Error('she stands off the land: ' + x + ',' + y); P.standingDirty.push(r); P.standingStale = true; return x + ',' + y; })()`;
 const CLOCK = `(() => { const raf = window.requestAnimationFrame.bind(window); let q = []; let v = performance.now(); window.requestAnimationFrame = (cb) => { q.push(cb); return q.length; };
  window.__step = (d) => { v += d; const cbs = q; q = []; for (const cb of cbs) cb(v); return new Promise((ok) => raf(() => ok(cbs.length))); }; return 1; })()`;
 const WATCH = `(() => { const g = window.__game.world.pool.boxGl, last = new Map(), set = g.tiles.set; window.__again = 0; window.__kinds = {};
@@ -22,7 +22,7 @@ const WATCH = `(() => { const g = window.__game.world.pool.boxGl, last = new Map
  const f = g.send; g.send = function (t, x, y, w, h, b) { const k = w === 128 ? 'land' : w === 256 ? (h === 4 ? 'colour' : 'her') : 'boxes'; window.__kinds[k] = (window.__kinds[k] || 0) + b.length; return f.call(this, t, x, y, w, h, b); }; return 1; })()`;
 /** one step, and what it did: tiles, bytes of the land, bytes in all, a new field, lights laid, her place, sent again so far, pieces that have arrived */
 const STEP = `(async () => { const w = window.__game.world, P = window.__painted, c = w.pool.boxGl.sent, k = window.__kinds, t = c.tiles, l = k.land || 0, b = c.bytes, st = P.standingField; await window.__step(${DT});
- return [c.tiles - t, (k.land || 0) - l, c.bytes - b, P.standingField !== st ? 1 : 0, w.pool.litCount, w.body.x / 16, w.body.y / 16, window.__again, P.pieceAlpha.size]; })()`;
+ return [c.tiles - t, (k.land || 0) - l, c.bytes - b, P.standingField !== st ? 1 : 0, w.pool.litCount, w.body.x / 64, w.body.y / 64, window.__again, P.pieceAlpha.size]; })()`;
 
 it('counts the land tiles of a night walk', async () => {
   const began = Date.now();
@@ -58,7 +58,7 @@ it('counts the land tiles of a night walk', async () => {
         key = (i / LEG) % 2 ? 'ArrowRight' : 'ArrowLeft';
         await page.key(key, 'keyDown');
       }
-      if (CHANGED.includes(i)) { await page.eval(CHANGE); console.log(at(), `frame ${i}: the land is marked changed`); }
+      if (CHANGED.includes(i)) { console.log(at(), `frame ${i}: the land is marked changed round its pixel ${await page.eval<string>(CHANGE)}`); }
       rows.push(await page.eval<number[]>(STEP));
     }
     if (key) await page.key(key, 'keyUp');
