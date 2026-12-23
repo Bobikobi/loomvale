@@ -49,9 +49,9 @@ try {
   const frames = async (n: number) => { const f0 = await page.eval<number>(`__game.world.game.loop.frame`); for (let i = 0; i < 400; i++) { await sleep(100); if ((await page.eval<number>(`__game.world.game.loop.frame`)) - f0 >= n) break; } };
   await page.eval(`(() => { const P = __painted; P.setMinute(${Number(env.MINUTE ?? 780)}); P.seekLook(0); return 1; })()`);
 
-  // the oak nearest to where she wakes that has room beside it on the side the camera sees well
+  // the oak on the open path below the town stair: no painted crown stands before her there
   const pick = await page.eval<{ id: string; tree: [number, number]; spot: [number, number] }>(`(() => { const g = __game, s = g.session, at = s.pos, all = [];
-    for (const [id, i] of Object.entries(g.bundle.instances)) if (i.source === 'core/oak-trees') if (i.x >= 8 && i.x <= 30 && i.y >= 5 && i.y <= 22) for (const dx of [-1, 1]) if (g.world.canWalk(s, i.x + dx, i.y)) all.push({ id, tree: [i.x, i.y], spot: [i.x + dx, i.y], d: Math.abs(i.x - at[0]) + Math.abs(i.y - at[1]) });
+    for (const [id, i] of Object.entries(g.bundle.instances)) if (i.source === 'core/oak-trees') if (i.x === 18 && i.y === 7) for (const dx of [-1, 1]) if (g.world.canWalk(s, i.x + dx, i.y)) all.push({ id, tree: [i.x, i.y], spot: [i.x + dx, i.y], d: Math.abs(i.x - at[0]) + Math.abs(i.y - at[1]) });
     return all.sort((a, b) => a.d - b.d)[0]; })()`);
   const { id, tree: TREE, spot } = pick;
   console.log('oak', JSON.stringify(pick));
