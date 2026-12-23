@@ -5,7 +5,7 @@ import { beforeAll, describe, expect, test } from 'vitest';
 import { type Bundle, coverAt, type Hazard, hazardsOf, nightEnds, nightFalls, sees, type Tile } from '@game/kernel';
 import { kitRest } from '../src/cast';
 import { type RawBarkSet, readBarkSet, recolour } from '../src/painted-bark-core';
-import { heapFeet } from '../src/painted-blades-core';
+import { heapFeet, heapOpen } from '../src/painted-blades-core';
 import { plantLook, tuftLook, TUFTS } from '../src/plantlook';
 import { readPng } from '../../tools/src/pngcache';
 import { loadBundle } from '../../tools/test/helpers/world';
@@ -37,6 +37,12 @@ describe('the bank wolf\'s den', () => {
       expect(coverAt(b, at), String(at)).toBe(true);
       for (let tick = dusk; tick < nightEnds(b, dusk); tick += 50) expect(sees(b, wolf, tick, at), `${at} at ${tick}`).toBe(false);
     }
+  });
+
+  it('is found by the grass in the kit\'s picture and in the recoloured copy the land draws', () => {
+    expect(heapOpen(DEN)).toEqual([13, 51]);
+    expect(heapOpen(`bark0:${DEN}`)).toEqual([13, 51]);
+    expect(heapOpen('core/base-kit:props/log_mossy')).toBeUndefined();
   });
 
   test('has a foot for the grass on both sides, and none before its mouth and stones', () => {

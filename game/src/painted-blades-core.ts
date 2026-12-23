@@ -299,6 +299,11 @@ export interface Occluder {
   m: Uint8Array;
 }
 
+/** An earth heap in the grass: its flat foot gets a log's seat and a log's short threads, but for the picture's columns that stay open (the den's mouth and the stones before it). */
+const HEAPS = new Map<string, readonly [number, number]>([['core/base-kit:props/wolf_den', [13, 51]]]);
+/** The open columns of a heap by its sprite's key, the kit's own or the recoloured copy a painted land draws (`bark0:`, painted-bark.ts); undefined for what is no heap. */
+export const heapOpen = (key: string): readonly [number, number] | undefined => HEAPS.get(key.replace(/^(?:bark\d+:)+/, ''));
+
 /**
  * The foot of an earth heap, one entry per scene px column as a lying log's: the column, the row under its lowest drawn px, the rows drawn in it. `open` are the picture's columns, first and last,
  * that stay bare (a burrow's mouth): their row is Infinity, so no thread seeds there and none of the field's stands before them. The box is the drawing's place in scene px.

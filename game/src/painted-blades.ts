@@ -36,6 +36,7 @@ import {
   lean,
   meets,
   heapFeet,
+  heapOpen,
   occluderOf,
   pieceRgba,
   anySet,
@@ -151,8 +152,6 @@ interface Blade {
 /** What lies on the grass rather than stands in it: the grass reaches up its lower edge by its own height (short 9, tall 16 art px), up to LYING_SHARE of the column's rows (the owner's one rule, 05.12; see occluderOf's `lower`). */
 const LYING = /props\/log_(fallen|mossy)$/;
 const LYING_SHARE = 0.45;
-/** An earth heap in the grass: its flat foot gets a log's seat and a log's short threads, but for the picture's columns that stay open (the den's mouth and the stones before it). */
-const HEAPS = new Map<string, readonly [number, number]>([['core/base-kit:props/wolf_den', [13, 51]]]);
 /** the blades stood along a lying thing's lower edge: a foot every LOG_STEP art px of its length, a hair of depth over the thing */
 const LOG_STEP = 9;
 /** a lying thing thinner than this (rows in a column, art px) gets no blades: the tuft would bury it */
@@ -160,7 +159,7 @@ const LOG_MIN = 14;
 const GRASS_H = { tall: 16, short: 9 } as const;
 /** What stands in the grass (a bush, a tree, a rock, a post): the grass hides its foot by its own height, up to PROP_SHARE of the thing's drawn height (a small bush is not buried). Kinds that are a building or a made place are left as they were. */
 const STANDS_KIND = new Set(['bush', 'oak', 'pine', 'rock', 'snag']);
-const STANDS_KIT = /^core\/base-kit:props\/(sign|sign_hanging|sign_town|standing_stone|broken_statue|lantern_post(?:_stone(?:_[bc])?)?|dead_tree|wolf_den)$/;
+const STANDS_KIT = /^core\/base-kit:props\/(sign|sign_hanging|sign_town|standing_stone|broken_statue|lantern_post(?:_stone(?:_[bc])?)?|dead_tree)$/;
 export const PROP_SHARE = 0.4;
 
 /** The grass's own height at a scene px: the tall clump's where the field is tall, the tuft's elsewhere. */
@@ -319,6 +318,7 @@ export class PaintedBlades {
     const tk = a.texture.key;
     const kit = familyOf(app.bundle, tk);
     if (STANDS_KIT.test(kit)) return !LYING.test(kit);
+    if (heapOpen(kit)) return true;
     if (!/^painted:(objects|wind)/.test(tk)) return false;
     return STANDS_KIND.has(a.getData('kind') as string) && !this.lying(a);
   }
@@ -748,7 +748,9 @@ export class PaintedBlades {
     for (const a of world.children.list as Phaser.GameObjects.Sprite[]) {
       const key = a.texture?.key;
       // a row of a piece drawn row by row ('rectOf', painted-stand-draw.ts) is no thing that stands: its own sprite is listed, whole
-      if (!key || !a.visible || a.alpha < 0.02 || !PLACED.test(familyOf(app.bundle, key)) || (key.includes('items/') && a.depth > 10) || a.data?.get('rectOf')) continue;
+      const family = key ? familyOf(app.bundle, key) : '';
+      const open = heapOpen(family);
+      if (!key || !a.visible || a.alpha < 0.02 || !(PLACED.test(family) || open) || (key.includes('items/') && a.depth > 10) || a.data?.get('rectOf')) continue;
       const b = this.box;
       if (!flatBounds(a, b)) a.getBounds(b);
       if (b.right < v.x - pad || b.x > v.right + pad || b.bottom < v.y - pad || b.y > v.bottom + pad) continue;
@@ -760,7 +762,6 @@ export class PaintedBlades {
         const e = this.edgeOf.get(a);
         if (e) this.logFeet.set(a, e.feet);
       }
-      const open = HEAPS.get(familyOf(app.bundle, key));
       if (open && !this.logFeet.has(a)) {
         const m = this.maskOf(a.frame);
         if (!m) continue;
