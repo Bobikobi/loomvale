@@ -1,7 +1,7 @@
 import { describe, expect, test } from 'vitest';
 
 import lightTables from '../src/painted-light.json';
-import { GRADE_FS, IDENTITY_GRADE, SECOND_CENTRES_DEG, applyGrade, figureBody, gradeAt, gradeTop, gradeTopOf, gradeBetween, gradeOf, isIdentity, waterWeight, type GradeRow } from '../src/grade-shader.js';
+import { GRADE_FS, IDENTITY_GRADE, SECOND_CENTRES_DEG, applyGrade, figureRect, gradeAt, gradeTop, gradeTopOf, gradeBetween, gradeOf, isIdentity, waterWeight, type GradeRow } from '../src/grade-shader.js';
 
 /**
  * The grade (valley step F3): the identity changes no colour, a row with no `grade` fades the pass out without sliding its colour, the table's grade is one line through the day, and the shader's text names
@@ -198,22 +198,59 @@ describe('the figure keeps her own colour through the grade', () => {
       for (const c of [STONE, GRASS]) expect(applyGrade(c, g, 1, 1), 'a colour that is not skin is graded on her body too').toEqual(applyGrade(c, g, 1, 0));
     });
   }
-  test('off her body nothing is kept, and the body weight is 1 at her middle and 0 well outside', () => {
+  test('off her body nothing is kept', () => {
     const g = gradeAt(worlds.river!.rows, 780);
     for (const c of SKIN) expect(applyGrade(c, g, 0, 0)).toEqual(applyGrade(c, g));
-    expect(figureBody(0, 0)).toBe(1);
-    expect(figureBody(0.2, 0)).toBe(0);
-    expect(figureBody(0, 0.2)).toBe(0);
   });
-  test('the shader reads the same body and the same skin window', () => {
-    expect(GRADE_FS).toContain('uFig.y +');
-    expect(GRADE_FS).toContain('smoothstep');
+  // the camera of the 19:30 square: 160 x 90 world units on 1920 x 1080, her ground point in the middle; the front idle sheet's frame of 128 at the size she is drawn at (1.563 screen px a row)
+  const CAM = [12, 0, 0, 12, 0, 0];
+  const SCALE = 1.563 / 12;
+  const spr = { x: 80, y: 45, scaleX: SCALE, scaleY: SCALE, flipX: false, displayOriginX: 64, displayOriginY: 92.54 };
+  const part = { x: 0, y: 0, width: 128, height: 128, u0: 0.25, v0: 1, u1: 0.5, v1: 0.5 };
+  const sheetAt = (box: number[], cut: number[], px: number, py: number): [number, number] => [cut[0]! + (px / 1920 - box[0]!) * box[2]! * cut[2]!, cut[1]! + (py / 1080 - box[1]!) * box[3]! * cut[3]!];
+  test('her frame lies on the screen where it is drawn: rows 22 to 118 of the sheet at 430 to 580, legs and all', () => {
+    const box = [0, 0, 0, 0];
+    const cut = [0, 0, 0, 0];
+    figureRect(box, cut, CAM, 1920, 1080, spr, part, 128);
+    const y = (row: number): number => (box[1]! + row / 128 / box[3]!) * 1080;
+    expect(y(22)).toBeCloseTo(429.7, 0);
+    expect(y(118)).toBeCloseTo(579.8, 0);
+    // the sheet's middle column and its top row
+    expect(sheetAt(box, cut, 960, 540 - 92.54 * 1.563)[0]).toBeCloseTo(0.375, 6);
+    expect(sheetAt(box, cut, 960, 540 - 92.54 * 1.563)[1]).toBeCloseTo(1, 6);
+  });
+  test('flipped, a point right of her middle reads the sheet as far left of it; a trimmed frame and a moved camera keep their place', () => {
+    const [box, cut, back, backCut] = [[0, 0, 0, 0], [0, 0, 0, 0], [0, 0, 0, 0], [0, 0, 0, 0]];
+    figureRect(box, cut, CAM, 1920, 1080, spr, part, 128);
+    figureRect(back, backCut, CAM, 1920, 1080, { ...spr, flipX: true }, part, 128);
+    expect(sheetAt(back, backCut, 990, 500)[0]).toBeCloseTo(sheetAt(box, cut, 930, 500)[0], 6);
+    expect(sheetAt(back, backCut, 990, 500)[1]).toBeCloseTo(sheetAt(box, cut, 930, 500)[1], 6);
+    // the same sheet cut to columns 32 to 96: the same point of the screen reads the same point of the sheet, flipped or not
+    const trimmed = { ...part, x: 32, width: 64, u0: 0.3125, u1: 0.4375 };
+    for (const flipX of [false, true]) {
+      figureRect(back, backCut, CAM, 1920, 1080, { ...spr, flipX }, part, 128);
+      figureRect(box, cut, CAM, 1920, 1080, { ...spr, flipX }, trimmed, 128);
+      expect(sheetAt(box, cut, 940, 500)[0]).toBeCloseTo(sheetAt(back, backCut, 940, 500)[0], 6);
+    }
+    figureRect(box, cut, CAM, 1920, 1080, spr, part, 128);
+    figureRect(back, backCut, [12, 0, 0, 12, -24, 36], 1920, 1080, spr, part, 128);
+    expect((back[0]! - box[0]!) * 1920).toBeCloseTo(-24, 6);
+    expect((back[1]! - box[1]!) * 1080).toBeCloseTo(36, 6);
+  });
+  test('nothing to show leaves an empty rect', () => {
+    const box = [1, 1, 1, 1];
+    figureRect(box, [0, 0, 0, 0], CAM, 1920, 1080, spr, { ...part, height: 0 }, 128);
+    expect(box).toEqual([0, 0, 0, 0]);
+  });
+  test('the shader reads her frame inside its rect only', () => {
+    expect(GRADE_FS).toContain('if (uBox.w > 0.0)');
+    expect(GRADE_FS.match(/texture2D\(uBody/g)).toHaveLength(1);
   });
 });
 
 describe('the shader text', () => {
   test('reads the uniforms the filter sets', () => {
-    for (const u of ['uMainSampler', 'uMat', 'uCurve', 'uShadow', 'uLight', 'uFig', 'uSecA', 'uSecB']) expect(GRADE_FS).toContain(u);
+    for (const u of ['uMainSampler', 'uMat', 'uCurve', 'uShadow', 'uLight', 'uFig', 'uBody', 'uBox', 'uCut', 'uSecA', 'uSecB']) expect(GRADE_FS).toContain(u);
   });
 });
 
