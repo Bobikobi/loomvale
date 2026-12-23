@@ -78,7 +78,9 @@ describe("a body on the house's walk map", () => {
   };
 
   test('stands clear of every wall: the back wall, the stairs and the beams stop the box, not the feet alone', () => {
-    const up = walk([[0, -1, 4]]);
+    // one cell to the right of the way in: the bucket by the desk stands straight above it
+    const up = walk([[1, 0, 0.2], [0, -1, 4]]);
+    expect(up.tile()).toEqual([7, maru.wall]);
     expect(up.y - BODY_BOX.h / 2).toBeCloseTo(maru.wall * cell, 3);
     const left = walk([[-1, 0, 3]]);
     expect(left.x - BODY_BOX.w / 2).toBeCloseTo(4 * cell, 3);
