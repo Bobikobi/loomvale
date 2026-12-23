@@ -8,9 +8,9 @@
  * refills a light's box: only its own rectangle is worked.
  */
 import { type CoverOpening, isOpen } from './cover-open';
-import { type CastBox, FALLOFF, type Sun, bandOf, maskOfAlpha, shadowOf } from './cast';
+import { type CastBox, FALLOFF, ROUND, type Sun, bandOf, roundHalf } from './cast';
 import type { GradeTop } from './grade-shader';
-import { SHARE_STEPS, composeShadows } from './her-shadow';
+import { HER_SHADOW, SHARE_STEPS, fadeAlong } from './her-shadow';
 import { SQUASH } from './ring';
 import { CASTER_LIGHT, FLAME_LEVELS, bodyHigh, bodyMean, GLASS, type Hand, OWN_LIGHT, PAINTED_LIGHTS, type PaintedLightKind, lampOf, lightDepth, lightNow, noonBound, poolGain, poolSmoothLevel, poolTexelValue } from './light';
 import type { LightRows, RowReach } from './painted-stand';
@@ -1225,49 +1225,171 @@ export interface HerShade {
   s: Uint8Array;
 }
 
+/** A texel no height reaches, in `lowestAt` (over every height a mask can hold). */
+const NO_HEIGHT = 0x7fff;
+/** `herShade`'s two grids, kept between casts and grown when a shadow needs more: the lowest height that reaches each texel, and its share in sixteenths. */
+let lowestAt = new Int16Array(0);
+let shareAt = new Uint8Array(0);
+
+/**
+ * One pass over the mask lays the lowest height that reaches each texel, and the share is read from it once a texel. That height is the only one that counts: a share only falls with
+ * height (`fadeAlong`), and the taper at the end depends on the texel alone, so the strongest share at a texel is always its lowest height's. The heights, rows and shares are those of
+ * `shadowOf` and `composeShadows` for a hard sun, to the byte: game/test/her-shade-one-pass.test.ts holds them beside that way (game/test/helpers/her-shade-spans.ts).
+ */
 export function herShade(r: Pick<CasterRaster, 'x' | 'y' | 'w' | 'h' | 'count' | 'lying'>, sun: Sun, mask: Uint8Array, blur = 0, groundFoot?: number, round = false): HerShade | undefined {
   if (r.lying || !r.count) return undefined;
-  const m = maskOfAlpha(mask, r.w, r.h);
-  if (m.feet < 0) return undefined;
+  const mw = r.w;
+  let feet = -1;
+  let top = -1;
+  for (let y = 0; y < r.h; y++) {
+    const row = y * mw;
+    let x = 0;
+    while (x < mw && !mask[row + x]) x++;
+    if (x === mw) continue;
+    if (top < 0) top = y;
+    feet = y;
+  }
+  if (feet < 0) return undefined;
   // her shadow meets her feet: the contact band's rows cast too (a soft sun leaves them out of the cast layer's shadows, where the pool's contact stood in for them), laid one band
   // softer below, so no sharp slab of her own lies at her feet (#1277)
-  const hard: Sun = { ...sun, up: true, soft: false };
-  const one = shadowOf(m, hard, round ? 'round' : 'standing');
-  if (!one.spans.length) return undefined;
-  const sh = composeShadows([one], [sun.alpha], [hard]);
-  if (!sh.spans.length) return undefined;
+  const tall = feet - top;
+  const thick = Math.max(0, Math.round(sun.thick ?? 0));
+  const k0 = -(thick >> 1);
+  const k1 = k0 + Math.max(1, thick) - 1;
+  // a round thing casts from each column's own foot, no higher than `line`, and presses a seam into the ground along it (cast.ts ROUND)
+  const line = round ? feet - Math.round((tall + 1) * ROUND.base) : feet;
+  const seam = round ? Math.round((tall + 1) * ROUND.seam) : 0;
+  const farX = roundHalf(tall * sun.sx);
+  const farY = roundHalf(tall * sun.sy);
+  // the grid holds every texel the shadow can reach; shadow row 0 is the lowest row of the mask
+  const gx0 = Math.min(0, farX);
+  const gy0 = line - feet + Math.min(0, farY) + k0;
+  const gw = mw + Math.abs(farX);
+  const gh = Math.max(Math.max(0, farY) + k1, seam) + 1 - gy0;
+  const size = gw * gh;
+  if (lowestAt.length < size) {
+    lowestAt = new Int16Array(size);
+    shareAt = new Uint8Array(size);
+  }
+  const low = lowestAt;
+  const share = shareAt;
+  low.fill(NO_HEIGHT, 0, size);
+
+  // the shadow's ends along the sun's shear, for the fade and the taper
+  const norm = Math.hypot(sun.sx, sun.sy);
+  const ux = norm > 0 ? sun.sx / norm : 0;
+  const uy = norm > 0 ? sun.sy / norm : 0;
+  let near = Infinity;
+  let far = -Infinity;
+  /** a run of the shadow, `x` to `last` on the rows `y` to `end`: its two ends along the shear are two of its corners */
+  const reach = (x: number, last: number, y: number, end: number): void => {
+    near = Math.min(near, (ux > 0 ? x : last) * ux + (uy > 0 ? y : end) * uy);
+    far = Math.max(far, (ux > 0 ? last : x) * ux + (uy > 0 ? end : y) * uy);
+  };
+  let zTop = tall;
+  if (!round) {
+    // from the top row down the height only falls, so what is laid last at a texel is its lowest
+    for (let y = top; y <= feet; y++) {
+      const z = feet - y;
+      const dx = roundHalf(z * sun.sx);
+      const dy = roundHalf(z * sun.sy);
+      const row = y * mw;
+      let x = 0;
+      while (x < mw) {
+        while (x < mw && !mask[row + x]) x++;
+        if (x === mw) break;
+        const start = x;
+        while (x < mw && mask[row + x]) x++;
+        for (let k = k0; k <= k1; k++) {
+          const at = (dy + k - gy0) * gw + dx - gx0;
+          low.fill(z, at + start, at + x);
+        }
+        reach(start + dx, x - 1 + dx, dy + k0, dy + k1);
+      }
+    }
+  } else {
+    zTop = 0;
+    for (let x = 0; x < mw; x++) {
+      let bottom = feet;
+      while (bottom >= top && !mask[bottom * mw + x]) bottom--;
+      if (bottom < top) continue;
+      const foot = Math.max(bottom, line);
+      for (let y = top; y <= bottom; y++) {
+        if (!mask[y * mw + x]) continue;
+        const z = foot - y;
+        if (z > zTop) zTop = z;
+        const gx = x + roundHalf(z * sun.sx);
+        const gy = foot - feet + roundHalf(z * sun.sy);
+        let at = (gy + k0 - gy0) * gw + gx - gx0;
+        for (let k = k0; k <= k1; k++, at += gw) if (z < low[at]!) low[at] = z;
+        reach(gx, gx, gy + k0, gy + k1);
+      }
+      if (bottom < line || seam < 1) continue;
+      for (let k = 1; k <= seam; k++) {
+        const z = k === 1 ? 0 : FALLOFF.bands[0].to + 1;
+        if (z > zTop) zTop = z;
+        const at = (bottom - feet + k - gy0) * gw + x - gx0;
+        if (z < low[at]!) low[at] = z;
+      }
+      reach(x, x, bottom - feet + 1, bottom - feet + seam);
+    }
+  }
+
+  // each texel's share, in sixteenths, from its height and how much of the shadow is left past it; and the rectangle that holds one
+  const fades = norm > 0 && far - near >= 1 && zTop > 0;
+  const steps = (v: number): number => Math.round(Math.min(1, v) * SHARE_STEPS);
+  const whole = new Uint8Array(zTop + 1);
+  for (let z = 0; z <= zTop; z++) whole[z] = steps(fades ? sun.alpha * fadeAlong(z / zTop, HER_SHADOW.taper) : sun.alpha);
   let x0 = Infinity;
   let y0 = Infinity;
   let x1 = -Infinity;
   let y1 = -Infinity;
-  for (const sp of sh.spans) {
-    x0 = Math.min(x0, sp.x);
-    x1 = Math.max(x1, sp.x + sp.w);
-    y0 = Math.min(y0, sp.y);
-    y1 = Math.max(y1, sp.y + 1);
+  for (let j = 0; j < gh; j++) {
+    const row = j * gw;
+    const v = (j + gy0) * uy;
+    for (let i = 0; i < gw; i++) {
+      const z = low[row + i]!;
+      let q = 0;
+      if (z !== NO_HEIGHT) {
+        const left = fades ? far - ((i + gx0) * ux + v) : HER_SHADOW.taper;
+        q = left < HER_SHADOW.taper ? steps(sun.alpha * fadeAlong(z / zTop, left)) : whole[z]!;
+        if (q > 0) {
+          if (i < x0) x0 = i;
+          if (i >= x1) x1 = i + 1;
+          if (j < y0) y0 = j;
+          y1 = j + 1;
+        }
+      }
+      share[row + i] = q;
+    }
   }
+  if (x1 < 0) return undefined;
+
   // room round the shadow for the softest band's spread
   const pad = blur > 0 ? Math.ceil(3 * FALLOFF.bands[FALLOFF.bands.length - 1]!.blur * blur) : 0;
-  x0 -= pad;
-  y0 -= pad;
-  const w = x1 + pad - x0;
-  const h = y1 + pad - y0;
-  // each pixel's share, and the band of the lowest height that throws it (composeShadows keeps one run per share and height)
-  const a = new Float32Array(w * h);
-  const band = new Int8Array(w * h);
-  sh.spans.forEach((sp, i) => {
-    const v = sh.a?.[i] ?? 1;
-    const b = Math.max(sun.soft ? 1 : 0, bandOf(sh.z?.[i] ?? 0));
-    const row = (sp.y - y0) * w - x0;
-    for (let x = sp.x; x < sp.x + sp.w; x++) {
-      if (v > a[row + x]!) a[row + x] = v;
-      band[row + x] = b;
-    }
-  });
-  const out = blur > 0 ? spreadShade(a, band, w, h, blur) : a;
+  const w = x1 - x0 + 2 * pad;
+  const h = y1 - y0 + 2 * pad;
   const s = new Uint8Array(w * h);
-  for (let i = 0; i < s.length; i++) s[i] = Math.round(Math.min(1, out[i]!) * SHARE_STEPS);
-  return { x: r.x + x0, y: (groundFoot ?? r.y + m.feet) + y0, w, h, s };
+  if (blur > 0) {
+    // each texel's share, and the band of the lowest height that throws it
+    const bands = new Int8Array(zTop + 1);
+    for (let z = 0; z <= zTop; z++) bands[z] = Math.max(sun.soft ? 1 : 0, bandOf(z));
+    const a = new Float32Array(w * h);
+    const band = new Int8Array(w * h);
+    for (let j = y0; j < y1; j++) {
+      const from = j * gw;
+      const to = (j - y0 + pad) * w + pad - x0;
+      for (let i = x0; i < x1; i++) {
+        const q = share[from + i]!;
+        if (!q) continue;
+        a[to + i] = q / SHARE_STEPS;
+        band[to + i] = bands[low[from + i]!]!;
+      }
+    }
+    const out = spreadShade(a, band, w, h, blur);
+    for (let i = 0; i < s.length; i++) s[i] = Math.round(Math.min(1, out[i]!) * SHARE_STEPS);
+  } else for (let j = y0; j < y1; j++) s.set(share.subarray(j * gw + x0, j * gw + x1), (j - y0) * w);
+  return { x: r.x + gx0 + x0 - pad, y: (groundFoot ?? r.y + feet) + gy0 + y0 - pad, w, h, s };
 }
 
 /**
@@ -1292,50 +1414,62 @@ function kernel1Of(sigma: number): { r: number; k: Float32Array } {
 
 /**
  * Each pixel's share spread over a Gaussian of its band's sigma (FALLOFF.bands[b].blur x `blur`); a band under a tenth of a pixel stays where it is. One row pass and one column pass per band
- * (the Gaussian is separable: the same shares as spreading each pixel over the 2-D kernel, `(2r+1)` times fewer steps a pixel), the pixels of a band alone in its pass; what falls outside the grid is dropped.
+ * (the Gaussian is separable: the same shares as spreading each pixel over the 2-D kernel, `(2r+1)` times fewer steps a pixel), the pixels of a band alone in its pass, from the box they lie in; what falls outside the grid is dropped.
  */
 export function spreadShade(a: Float32Array, band: Int8Array, w: number, h: number, blur: number): Float32Array {
   const out = new Float32Array(w * h);
-  for (let b = 0; b < FALLOFF.bands.length; b++) {
+  const n = FALLOFF.bands.length;
+  // the box each band's own pixels lie in, found in one look: a band is spread from its box alone
+  const box = new Int32Array(n * 4);
+  for (let b = 0; b < n; b++) box.set([w, h, -1, -1], b * 4);
+  for (let y = 0; y < h; y++) {
+    for (let x = 0; x < w; x++) {
+      const q = y * w + x;
+      if (!(a[q]! > 0)) continue;
+      const o = band[q]! * 4;
+      if (x < box[o]!) box[o] = x;
+      if (y < box[o + 1]!) box[o + 1] = y;
+      if (x > box[o + 2]!) box[o + 2] = x;
+      if (y > box[o + 3]!) box[o + 3] = y;
+    }
+  }
+  let mid: Float32Array | undefined;
+  for (let b = 0; b < n; b++) {
+    const bx0 = box[b * 4]!;
+    const by0 = box[b * 4 + 1]!;
+    const bx1 = box[b * 4 + 2]!;
+    const by1 = box[b * 4 + 3]!;
+    if (bx1 < 0) continue;
     const sigma = FALLOFF.bands[b]!.blur * blur;
     if (sigma < 0.1) {
-      for (let q = 0; q < out.length; q++) if (band[q] === b && a[q]! > 0) out[q]! += a[q]!;
+      for (let y = by0; y <= by1; y++) for (let q = y * w + bx0; q <= y * w + bx1; q++) if (band[q] === b && a[q]! > 0) out[q]! += a[q]!;
       continue;
     }
     const { r, k } = kernel1Of(sigma);
-    // the band's own pixels; the rows that hold none are skipped in both passes
-    const src = new Float32Array(w * h);
-    const rowHas = new Uint8Array(h);
-    let any = false;
-    for (let y = 0; y < h; y++) {
-      for (let x = 0; x < w; x++) {
-        const q = y * w + x;
-        if (band[q] === b && a[q]! > 0) {
-          src[q] = a[q]!;
-          rowHas[y] = 1;
-          any = true;
-        }
-      }
-    }
-    if (!any) continue;
-    const mid = new Float32Array(w * h);
-    for (let y = 0; y < h; y++) {
-      if (!rowHas[y]) continue;
-      for (let x = 0; x < w; x++) {
-        const v = src[y * w + x]!;
-        if (v <= 0) continue;
-        const i0 = Math.max(-r, -x);
+    // the rows spread along x, in the rows the band holds and as far as they reach: the one buffer, cleared there for each band
+    const mx0 = Math.max(0, bx0 - r);
+    const mx1 = Math.min(w - 1, bx1 + r);
+    if (!mid) mid = new Float32Array(w * h);
+    else for (let y = by0; y <= by1; y++) mid.fill(0, y * w + mx0, y * w + mx1 + 1);
+    for (let y = by0; y <= by1; y++) {
+      const row = y * w;
+      for (let x = bx0; x <= bx1; x++) {
+        const q = row + x;
+        if (band[q] !== b) continue;
+        const v = a[q]!;
+        if (!(v > 0)) continue;
         const i1 = Math.min(r, w - 1 - x);
-        for (let i = i0; i <= i1; i++) mid[y * w + x + i]! += v * k[i + r]!;
+        for (let i = Math.max(-r, -x); i <= i1; i++) mid[q + i]! += v * k[i + r]!;
       }
     }
-    for (let y = 0; y < h; y++) {
-      for (let x = 0; x < w; x++) {
-        const v = mid[y * w + x]!;
-        if (v <= 0) continue;
-        const j0 = Math.max(-r, -y);
-        const j1 = Math.min(r, h - 1 - y);
-        for (let j = j0; j <= j1; j++) out[(y + j) * w + x]! += v * k[j + r]!;
+    // then down y, a whole row at a time: each pixel takes the rows over it in the same order as before, so the sums are the same to the bit
+    for (let y = by0; y <= by1; y++) {
+      const row = y * w;
+      const j1 = Math.min(r, h - 1 - y);
+      for (let j = Math.max(-r, -y); j <= j1; j++) {
+        const f = k[j + r]!;
+        const to = j * w;
+        for (let q = row + mx0; q <= row + mx1; q++) out[q + to]! += mid[q]! * f;
       }
     }
   }

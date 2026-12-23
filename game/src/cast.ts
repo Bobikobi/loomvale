@@ -364,7 +364,7 @@ export interface Shadow {
 const DOWN: Sun = { up: false, sx: 0, sy: 0, length: 0, alpha: 0 };
 
 /** Rounds half away from zero, so a shear left and a shear right mirror each other. */
-function roundHalf(v: number): number {
+export function roundHalf(v: number): number {
   return v < 0 ? -Math.round(-v) : Math.round(v);
 }
 
