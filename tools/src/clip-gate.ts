@@ -51,6 +51,11 @@
  *                                Give an outside reason for each departure from the range. Reasons for in-range measures fail.
  *                                A non-empty string or `--compare` is only for body none. For a body clip,
  *                                `--no-reference "<why>"` always records the reason and fails the check.
+ *                                A clip in which the figure walks but which is about something else (a mist, a light) gives
+ *                                { about, beside, builds: { today, ours } } instead: what it is about, the other clip of the pair
+ *                                (today's game on the same walk) and the folders of the two builds, from the clip's folder. The gate
+ *                                holds every walk sheet of both builds to origin/develop; one that differs, or a gait in `about`, fails.
+ *                                See `clip-gate-subject.ts`.
  *   subject_feet_px[]            { frame, x, y }: the subject's feet point in clip pixels at the sampled frames; every point must lie in the
  *                                middle 60% of the frame (the clip's own size), or the subject walks out of the picture. Absent: the line
  *                                passes as `unchecked` (no recorder writes it yet); `none` and a flight pass as `n/a`. An empty list or a
@@ -75,6 +80,7 @@ import { FULL_PX, TILE_PX } from './fauna-count.js';
 import { REPO_ROOT } from './load.js';
 import { checkFeel } from './clip-gate-feel.js';
 import { checkSteps, type StepInputs } from './clip-gate-steps.js';
+import { checkSubject, SUBJECT_BAR, type SubjectComparison } from './clip-gate-subject.js';
 import { CLIP_LIMITS } from './standards/clip-score.js';
 
 /** The camera's pitch the game draws the ground at: a circle on it shows as an ellipse of this height over width. */
@@ -152,7 +158,7 @@ export interface ClipMeta {
   ground_speed_art_px_per_s?: number;
   facings?: number;
   heading_samples?: { heading_deg: number; facing_deg: number }[];
-  compare?: string | MotionComparison;
+  compare?: string | MotionComparison | SubjectComparison;
   /** Where the clip looks from: `front` or `back` (the meta's foot numbers are printed with no bar; a figure's feet are read from the cells), or `side`. Absent keeps the strict bar. */
   view?: string;
   /** Steps in one cycle; two (left and right) when absent. */
@@ -508,7 +514,8 @@ const COMPARE_RANGE_TOLERANCE = 1e-9;
 const nonBlank = (v: unknown): v is string => typeof v === 'string' && v.trim().length > 0;
 const isRecord = (v: unknown): v is Record<string, unknown> => v !== null && typeof v === 'object' && !Array.isArray(v);
 
-export function checkCompare(meta: ClipMeta | undefined, compare: string | undefined, body = meta?.body, noReference?: string): Check {
+/** `subject` reads the builds of a clip about something else than its walk (`checkSubject`); without it such a clip fails. */
+export function checkCompare(meta: ClipMeta | undefined, compare: string | undefined, body = meta?.body, noReference?: string, subject?: () => { pass: boolean; value: unknown }): Check {
   const block: unknown = meta?.compare;
   const measured = { id: 'compare', bar: COMPARE_BAR, source: "the owner's order of 2026-12-20" };
   if (body !== 'none' && nonBlank(noReference)) {
@@ -516,6 +523,9 @@ export function checkCompare(meta: ClipMeta | undefined, compare: string | undef
   }
   if (body !== 'none' && (typeof block === 'string' || compare !== undefined)) {
     return { ...measured, pass: false, value: 'A comparison line no longer counts for a figure or creature. Provide a measured compare block (today, refs, ours).' };
+  }
+  if (isRecord(block) && 'about' in block) {
+    return { ...measured, bar: SUBJECT_BAR, ...(subject?.() ?? { pass: false, value: 'the builds were not read' }) };
   }
   if (isRecord(block)) {
     const refs = block.refs;
@@ -969,7 +979,7 @@ export function main(argv: string[]): number {
   const hold = body?.startsWith('figure-') && (view.view === 'front' || view.view === 'back') && meta?.flight === undefined ? body : undefined;
   const checks = derived ? derived.checks : [
     ...checkMeta(meta, body, flags.view), ...(stepped || steps.sheet || body?.startsWith('figure-') ? checkSteps(steps, { slip: stepped, hold, meta }) : []), ...checkTickHold(meta), checkFraming(meta, info, body),
-    checkCompare(meta, flags.compare, body, flags['no-reference']), ...checkClip(info), ...(feel?.checks ?? []),
+    checkCompare(meta, flags.compare, body, flags['no-reference'], () => checkSubject(meta!, clip, REPO_ROOT, body)), ...checkClip(info), ...(feel?.checks ?? []),
   ];
   const pass = checks.every((c) => c.pass);
   const record = {
