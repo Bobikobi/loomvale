@@ -73,7 +73,8 @@ void main () {
   float dark = clamp(wet.r - grain * 3.0 * wet.r * (1.0 - wet.r), 0.0, 1.0);
   // water: on stone and earth, never on what is painted green, on a stair, the bridge or the sand
   float level = wet.g + (noise(art / 14.0 + 3.0) - 0.5) * 0.14 + (noise(art / 5.0 + 9.0) - 0.5) * 0.05 - grain * 0.5;
-  float open = 1.0 - smoothstep(-0.06, 0.02, near.g - near.r);
+  // the painting's grass is often golden, red as high as green: it is told from stone and earth by how far green stands over both others
+  float open = (1.0 - smoothstep(-0.06, 0.02, near.g - near.r)) * (1.0 - smoothstep(0.09, 0.16, 2.0 * near.g - near.r - near.b));
   for (int k = 0; k < ${RECTS}; k++) {
     vec4 r = uDry[k];
     vec2 d = max(r.xy - art, art - r.zw);
