@@ -1404,7 +1404,7 @@
           "spec": "tools/kit-gen/props-wave-1.json",
           "manifest": "tools/kit-gen/rich-wave.manifest.jsonl:188"
         },
-        "scale": 1.64
+        "scale": 1.91
       },
       "props/stump": {
         "file": "props/stump.png",
