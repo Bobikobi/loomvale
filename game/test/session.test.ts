@@ -2,7 +2,7 @@ import { afterEach, beforeAll, beforeEach, describe, expect, test, vi } from 'vi
 
 import { readFileSync } from 'node:fs';
 
-import { KERNEL_VERSION, OWN_FIRE, STATE_FORMAT, type Bundle, type GameEvent, type Tile, isSafe, isSeed, makeWalkable, npcTile } from '@game/kernel';
+import { KERNEL_VERSION, OWN_FIRE, STATE_FORMAT, campTile, type Bundle, type GameEvent, type Tile, isSafe, isSeed, makeWalkable, npcTile } from '@game/kernel';
 import { app } from '../src/app';
 import { LEGACY_SAVE_KEY, SAVE_KEY } from '../src/config';
 import { s1Use } from '../src/net/s1';
@@ -85,7 +85,22 @@ describe('session persistence', () => {
     session.save();
 
     expect(Session.restore(bundle, true)?.pos).toEqual(at);
-    expect(Session.restore(bundle)?.pos).toEqual([bundle.map.spawn.x, bundle.map.spawn.y]);
+    // the doors that shut the whole tile open the save a step away, not at the spawn
+    const beside = Session.restore(bundle)!.pos;
+    expect(Math.abs(beside[0] - at[0]) + Math.abs(beside[1] - at[1])).toBe(1);
+    expect(makeWalkable(bundle)(beside[0], beside[1], session.state.player)).toBe(true);
+  });
+
+  test('a save kept at the fire\'s stones opens beside the fire where the whole tile is shut', () => {
+    const session = startedSession();
+    session.state.player.camp = ['core/campfire'];
+    const at: Tile = campTile(bundle, 'fire')!;
+    session.pos = at;
+    session.state.player.at = at;
+    session.save();
+    expect(Session.restore(bundle, true)?.pos).toEqual(at);
+    const beside = Session.restore(bundle)!.pos;
+    expect(Math.abs(beside[0] - at[0]) + Math.abs(beside[1] - at[1])).toBe(1);
   });
 
   test('restores the saved tick while work is still busy', () => {

@@ -100,7 +100,7 @@ describe('a body whose covers moved keeps its outline', () => {
       const kept = walk.frame(i);
       if (!i) continue;
       expect(kept.length).toBeGreaterThan(6);
-      // the new pool's first drawing only makes the lights' boxes (no shadow is cast into a box that is not there yet), and a steady piece waits its turn (STEADY_FILLS): drawn until all is in
+      // in a new pool a steady piece waits its turn (STEADY_FILLS): drawn until all is in
       const fresh = rig();
       for (let k = 0; k < 4; k++) fresh.frame(i, true);
       const alone = fresh.frame(i, true);

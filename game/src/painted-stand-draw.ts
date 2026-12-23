@@ -32,6 +32,8 @@ interface Entry {
   o: StandPiece;
   spr: Phaser.GameObjects.Sprite;
   st: PieceStand;
+  /** a plant that would sway without its reading: its foot is a skirt of ferns, and no grass rooted on them stands over them (painted-threads.ts) */
+  skirt: boolean;
   /** the ground row of every pixel (-1: baked ground), made once */
   g: Int16Array;
   rects?: StandRect[];
@@ -60,10 +62,10 @@ export class PaintedStand {
     private readonly made: (im: Phaser.GameObjects.Image, spr: Phaser.GameObjects.Sprite) => void,
   ) {}
 
-  add(o: StandPiece, spr: Phaser.GameObjects.Sprite, st: PieceStand): void {
+  add(o: StandPiece, spr: Phaser.GameObjects.Sprite, st: PieceStand, skirt = false): void {
     // the depth it counts as for whoever reads the scene's objects and not this (target-ring.ts)
     spr.setData('footDepth', this.own(o));
-    this.entries.set(o.i, { o, spr, st, g: groundMap(st, o.fy - o.y0, o.w, o.h), imgs: [], built: '' });
+    this.entries.set(o.i, { o, spr, st, skirt, g: groundMap(st, o.fy - o.y0, o.w, o.h), imgs: [], built: '' });
   }
 
   has(i: number): boolean {
@@ -157,6 +159,7 @@ export class PaintedStand {
     const im = this.world.add.image(ox + (o.x0 + r.x) / this.art, oy + (o.y0 + r.y) / this.art, key, name);
     // 'rectOf': a row of a piece, not a thing of its own; a scan of the scene's objects leaves it out and reads the sprite (the ring's covers, the grass's footings)
     im.setOrigin(0).setScale(1 / this.art).setDepth(depth).setLighting(true).setData('rectOf', spr);
+    if (e.skirt) im.setData('skirt', true);
     this.world.noCast.add(im);
     this.made(im, spr);
     return im;

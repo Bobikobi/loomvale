@@ -30,6 +30,7 @@ import { bucketCamera } from './filter-bucket';
 import { PREVIEW_QUERY, baseOf, presenceOf, zoomOf } from './painted-presence';
 import { type GroundCircleLook, circleDepth, circleKey, circleOf, insideCircle } from './ground-circle';
 import { type BlocksFile, blockFeet, clearedPieces, closedRings, insidePolygon, standingBlocks } from './painted-blocks';
+import type { Hearth } from './kit-feet';
 import { ART_PX, type Disc, FOOT_DRAWN, FOOT_RADIUS, trunkDiscsOf } from './walking';
 import { PaintedBark, barkSetOf } from './painted-bark';
 import { whereItShows } from './fog-skip';
@@ -302,8 +303,8 @@ interface WorldShape extends Phaser.Scene {
   veil?: Phaser.GameObjects.Container;
   /** the hour's dark, 0 by day to 1 (world.ts) */
   readonly darkness: number;
-  /** the sun shaft's line while it lies across the view (world.ts `placeShaft`) */
-  readonly airShaft?: Phaser.Geom.Line;
+  /** the sun dust's line while it drifts (world.ts `placeSunDust`) */
+  readonly sunDustLine?: Phaser.Geom.Line;
   /** what the air rises from in the world: fires, the camp fire and quest targets (world.ts) */
   airSources(): AirSource[];
   /** the one layer the moments play through (world.ts); absent on a scene without it */
@@ -1766,7 +1767,7 @@ export class PaintedMount {
     this.origin = [x, y];
     this.buildCover(x, y);
     for (const o of scene.objects) {
-      const lean = pieceLean(o);   // a part of the mass is cut at ground-line bands: neighbours must not sway out of phase, so none leans (the whole mass leaned 3 px as one)
+      const lean = this.leanFor(o);   // a part of the mass is cut at ground-line bands: neighbours must not sway out of phase, so none leans (the whole mass leaned 3 px as one)
       const name = `${o.i}:0`;
       if (!lean) sheet.add(name, 0, o.sx, o.sy, o.w, o.h);
       const cx = x + (o.x0 + o.w / 2) / ART;
@@ -2126,6 +2127,17 @@ export class PaintedMount {
     if (raw && !this.stands) console.warn(`painted: ${this.scene.id}'s stand file was refused, its pieces are drawn whole`);
   }
 
+  /** the land's reading of a piece's ground rows, or none: the file does not name it, or `nostand` holds the rows off (every piece is then whole and sways as its kind does) */
+  private readingOf(pic: number): PieceStand | undefined {
+    const id = this.hold.has('nostand') ? undefined : pieceOf(this.pictureIds, pic);
+    return id === undefined ? undefined : this.stands?.pieces[id];
+  }
+
+  /** how far a piece of this land may lean: 0 for one the stand file reads, its kind's lean for every other */
+  private leanFor(o: PaintedObject): number {
+    return pieceLean(o, this.readingOf(o.i) !== undefined);
+  }
+
   /** The reading the night's light takes for a picture (painted-stand.ts litStand); none under `?hold=norows`, a proof's lever that lights every piece from its one foot row. */
   private litStandOf(pic: number): PieceStand | undefined {
     return this.hold.has('norows') ? undefined : litStand(this.stands, pieceOf(this.pictureIds, pic));
@@ -2151,15 +2163,14 @@ export class PaintedMount {
     return got;
   }
 
-  /** The pieces the stand file names (by id, through the pieces file) drawn row by row; a swaying piece is left whole. Once the pieces' sprites exist. */
+  /** The pieces the stand file names (by id, through the pieces file) drawn row by row; none of them sways (painted-wind.ts pieceLean). Once the pieces' sprites exist. */
   private buildStand(y: number, cull: ReturnType<typeof installPaintedOffview>): void {
     if (!this.stands || this.hold.has('nostand')) return;
     const stand = new PaintedStand(this.world, this.origin, ART, Math.max(y + 0.5, 3.6), (im) => this.dropSeeMask(im), (im, spr) => cull.addPart(im, spr));
     this.sprites.forEach((spr, k) => {
       const o = this.spriteObj[k]!;
-      const id = pieceOf(this.pictureIds, o.i);
-      const st = id === undefined ? undefined : this.stands!.pieces[id];
-      if (st && pieceLean(o) === 0 && !isMassPiece(o, this.scene)) stand.add(o, spr, st);
+      const st = this.readingOf(o.i);
+      if (st && !isMassPiece(o, this.scene)) stand.add(o, spr, st, pieceLean(o) > 0);
     });
     this.stand = stand;
   }
@@ -2395,6 +2406,25 @@ export class PaintedMount {
   ringFire(): { x: number; y: number; under: number } | undefined {
     const ring = this.baseMode ? ringFireSpot(this.rests, this.pictureIds, this.scene.objects) : undefined;
     return ring && { x: this.x0 * T + ring.at[0] / ART, y: this.y0 * T + ring.at[1] / ART, under: this.y0 * T + (ring.behind + 1) / ART - 0.02 };
+  }
+
+  /** The camp's fire on this land in the world's art px, for the player's feet: where it stands on the painted ring, and the ring's own ground on a land that keeps it. */
+  hearth(): Hearth {
+    const at = this.hearthFoot();
+    if (!at) return {};
+    const foot: [number, number] = [at[0] * ART, at[1] * ART];
+    if (!this.ringFire()) return { foot };
+    const stones = this.scene.objects.filter((o) => this.rests!.hearth!.pieces.includes(pieceOf(this.pictureIds, o.i) ?? ''));
+    const [x, y] = [this.x0 * T * ART, this.y0 * T * ART];
+    return {
+      foot,
+      ring: {
+        left: x + Math.min(...stones.map((o) => o.x0)),
+        right: x + Math.max(...stones.map((o) => o.x0 + o.w)),
+        top: y + Math.min(...stones.map((o) => o.y0)),
+        bottom: y + Math.max(...stones.map((o) => o.y0 + o.h)),
+      },
+    };
   }
 
   /** Whether the painting holds a map prop itself (the town lantern is its painted lamp): the game then draws no sprite and hangs no second light there. */
@@ -3691,7 +3721,7 @@ export class PaintedMount {
     const mine = this.scene.objects.flatMap((o, i) => {
       const at = tiles.pieces[i];
       // a piece that wears a cut stands still, on the unit's own sheet where the cut is laid: the wind's sheets come drawn from the exporter, with the painting's old picture of it
-      return at && at[0] === ui && pieceLean(o) > 0 && !wearsCut(this.plated, ui, i) ? [{ i, o, at }] : [];
+      return at && at[0] === ui && this.leanFor(o) > 0 && !wearsCut(this.plated, ui, i) ? [{ i, o, at }] : [];
     });
     if (!mine.length) return;
     const keys: Record<'tall' | 'low', string> = { tall: `painted:wind@${u.ux},${u.uy}`, low: `painted:wind-low@${u.ux},${u.uy}` };
@@ -3709,7 +3739,7 @@ export class PaintedMount {
       }
       const spr = this.sprites[i];
       if (!spr) continue;
-      const lean = pieceLean(o);
+      const lean = this.leanFor(o);
       const key = castPad(o.kind, o.h) > 0 ? keys.tall : keys.low;
       if (!textures.exists(key)) continue;
       spr.setTexture(key, `${o.i}:0`).setData('rest', `${o.i}:r`);
@@ -4510,7 +4540,7 @@ export class PaintedMount {
         if (this.massOf(this.spriteObj[k]!)) return;
         // a fallen log lies along the ground and a half-buried stone is sunk in it (the land's rests): their shadows hug them (L15, L16)
         const made = cast.add(spr, 'standing', leaning.has(spr) ? 'rest' : 'drawn', false, restOf(this.rests, this.pictureIds, this.spriteObj[k]!.i));
-        const less = pieceLean(this.spriteObj[k]!) === 0 ? this.castlessOf(this.spriteObj[k]!.i).castless : undefined;
+        const less = this.leanFor(this.spriteObj[k]!) === 0 ? this.castlessOf(this.spriteObj[k]!.i).castless : undefined;
         if (less) made.castless = less;
       });
       this.woods?.sprites.forEach((spr) => cast.add(spr, 'standing', 'drawn'));
@@ -4540,7 +4570,7 @@ export class PaintedMount {
       // the painting's own thing where the land has one, else the kit's in the painting's colours
       if (!this.cuts?.dress(o)) this.bark?.dress(o);
       const family = familyOf(this.bundle, o.texture.key);
-      if (family.endsWith('props/tree_oak')) this.woods?.shadeKit(o);
+      if (/props\/(?:tree_oak|fig_tree|fig_tree_empty)$/.test(family)) this.woods?.shadeKit(o);
       else if (/props\/standing_stone$/.test(o.texture.key.replace(/^(?:stone:|bark\d+:|cut\d+:)+/, ''))) this.woods?.shadeStone(o);
       if (seatsOnStone(family)) this.kitTrees.push(o);
     }
@@ -5452,7 +5482,7 @@ export class PaintedMount {
       view: w.cameras.main.worldView,
       night: w.darkness >= FIREFLY_DARKNESS,
       darkness: w.darkness,
-      shaft: w.airShaft,
+      shaft: w.sunDustLine,
       sources: [...w.airSources(), ...this.chimneyRising],
       zones: RICH.motion ? w.airZones() : undefined,
       // a room or a held air steps no rain, so its last share must not keep the pollen and fireflies at rest
