@@ -26,7 +26,8 @@
  *                   A line in the form whose outcome begins by saying the review did not happen ("not run", "skipped", "pending",
  *                   the template's `<outcome>` left in) is a missing line and fails like one.
  *   `Security review: <outcome>`  the /security-review run, owed when the change touches the server, the API routes, the dev pages, the
- *                   feedback code, the workflows or deploy/; a failure from the start.
+ *                   feedback code, the workflows or deploy/; a failure from the start. A line that begins by saying the review did
+ *                   not happen ("not run yet, later", "pending") is read as the code line's outcome is and fails like a missing line.
  * Two notices, never a failure, ask for what was measured before the thing was built (DECISIONS 2026-12-22):
  *   `Ceiling: <ms> <scene> from <where it was read>`  what a frame saves when the part is removed whole, asked of speed work: code under game/src
  *                   on a `perf/` or `speed/` branch or under a title that says so (SPEED_BRANCH, SPEED_TITLE);
@@ -145,15 +146,20 @@ export const LEDGER_BOT_BRANCH = 'bot/verdict-ledger';
  * "was never run", "can't run", "not done", "skipped", "pending", "n/a", "to be run", "no review".
  */
 const NO_REVIEW_NOT = String.raw`(?:(?:(?:was|is|has|have|had|did|does|could|would|should)(?: not|n['’]t)|can(?: ?not|['’]t)|won['’]t|will not|not|never)(?: yet| been| be| even)* )`;
-const NO_REVIEW_SAID = String.raw`(?:${NO_REVIEW_NOT}(?:run|ran|done|reviewed|performed|started|needed|applicable|required|owed)|not yet|n\/a|tbd|todo|pending|skip(?:ped|s)?|failed to run|to be (?:run|done|reviewed)|will (?:be )?run|no (?:code )?review)`;
-/** What ends such words when they are about the review itself: the end, a stop, a bracket, a closing mark, a spaced dash, or a word that starts a reason. "skip-link" and "todo comment removed" go on as something else. */
-const NO_REVIEW_END = String.raw`(?=\s*(?:$|[.,;:!?()[\]*_\x60"'’]|[-\u2013\u2014]\s|(?:yet|because|since|as|on|for|in|at|by|this|that|here|there|until|before|after|locally|now|later|today|tonight|again|due|while|when|per|so|and|but|needed|required|was|is|run|ran|done|happened)\b))`;
-const NO_REVIEW_START = new RegExp(String.raw`^[\s("'’\x60*_[]*(?:(?:the |this |a |code |security |full )*review (?:is |was |has been |still )?)?${NO_REVIEW_SAID}${NO_REVIEW_END}`, 'i');
+const NO_REVIEW_SAID = String.raw`(?:${NO_REVIEW_NOT}(?:run|ran|done|reviewed|performed|started|needed|applicable|required|owed)(?: it)?|not yet|n\/a|tbd|todo|pending|skip(?:ped|s)?|failed to run|to be (?:run|done|reviewed)|will (?:be )?run|no (?:code |security )?review)`;
+/**
+ * What ends such words when they are about the review itself: the end, a stop, a bracket, a closing mark, a spaced dash, or a word that starts a reason
+ * ("as" only before a word that points at the change: "not run as root" tells what the code does; "never run on a fork" cannot be
+ * told from "not run on a docs change", so it is refused and its writer puts the subject first: "the workflow never runs on a fork").
+ * "skip-link" and "todo comment removed" go on as something else.
+ */
+const NO_REVIEW_END = String.raw`(?=\s*(?:$|[.,;:!?()[\]*_\x60"'’]|[-\u2013\u2014]\s|(?:yet|because|since|as (?:it|this|that|the|there|no|nothing|only|we|i)|on|for|in|at|by|this|that|here|there|until|before|after|locally|now|later|today|tonight|again|due|while|when|per|so|and|but|needed|required|was|is|run|ran|done|happened)\b))`;
+const NO_REVIEW_START = new RegExp(String.raw`^[\s("'’\x60*_[]*(?:status\W+)?(?:(?:the |this |a |code |security |full )*(?:\/?(?:code|security)-)?review (?:is |was |has been |still )?|i |we )?${NO_REVIEW_SAID}${NO_REVIEW_END}`, 'i');
 const NO_REVIEW_ANYWHERE = new RegExp(String.raw`\b${NO_REVIEW_SAID}\b`, 'i');
 /** The template's `<outcome>` left in, and nothing else. "<canvas> leak fixed" is an outcome. */
 const PLACEHOLDER_ONLY = /^[\s("'\x60*_[]*<[^>]*>[\s)"'\x60*_\].]*$/;
-/** Words of a review that ran: what it found, what was done about it, or what was checked. A line that carries one reports a review, whatever it skipped. */
-const REVIEW_RAN = /\b(?:fixed|fixes|mended|mends|findings?|found|nits?|bugs?|issues?|remarks?|answered|resolved|addressed|taken|checked|confirmed|verified)\b/i;
+/** Words of a review that ran: what it found or what was done about it. A line that carries one reports a review, whatever it skipped. */
+const REVIEW_RAN = /\b(?:fixed|fixes|mended|mends|findings?|found|nits?|bugs?|issues?|remarks?|answered|resolved|addressed|taken)\b/i;
 
 /**
  * Whether the outcome of a line in the form reports no review: it begins by saying so and names nothing found or done,

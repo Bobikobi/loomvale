@@ -628,6 +628,18 @@ describe('the code review and security review lines (track #1385)', () => {
       'TBD by the manager',
       'no review needed, a comment only',
       '(not run) small change',
+      'not run yet, nothing checked',
+      'pending, will be checked later',
+      'not run, to be verified after the rebase',
+      '/security-review not run yet',
+      'security-review pending, will run later',
+      'no security review yet',
+      "haven't run it yet",
+      'we did not run it yet',
+      '**Status:** not run yet',
+      'not run on this change, it is a comment',
+      'not run as the change is one comment',
+      "won't run on a docs change",
     ])('is not met by a line that reports no review: "%s"', (answer) => {
       const v = run([workflow], `Security review: ${answer}`);
       expect(v.problems).toHaveLength(1);
@@ -638,10 +650,11 @@ describe('the code review and security review lines (track #1385)', () => {
     });
     it.each([
       'no secrets, no new permissions',
-      'not run as root: the job drops to the runner user, checked',
+      'not run as root: the job drops to the runner user',
       'pending-request replay found and fixed, the nonce is checked first',
       'one finding fixed: the token was read before the session check; nothing else, the dev page was not run in production',
-      'never run on a fork: the workflow reads only the base, confirmed',
+      'the workflow never runs on a fork: it reads only the base',
+      '/security-review found one thing, fixed: the token was logged',
     ])('accepts a real outcome that only mentions such words: "%s"', (answer) => {
       expect(run([workflow], `Security review: ${answer}`).problems).toEqual([]);
     });
