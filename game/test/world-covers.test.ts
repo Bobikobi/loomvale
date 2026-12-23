@@ -37,6 +37,7 @@ function scene(list: unknown[]) {
     frameAlpha: { of: () => alpha },
     time: { now: 0 },
     gatherAt: 0,
+    gatherOf: { x: 0, y: 0 },
   });
   return w as unknown as { coversOf(p: unknown, pb: unknown): { key: string }[]; coverCounts: { calls: number; made: number; kept: number; checked: number; wrong: number; relists: number; scanned: number; nearRead: number; touched: number; checkedNear: number }; beginCovers(): void; endCovers(): void; oldCovers: boolean; children: { list: unknown[] }; time: { now: number }; tell(name: string, g: unknown): void };
 }
@@ -57,6 +58,29 @@ describe('coversOf keeps the record of a cover that is unchanged', () => {
     expect(again[0]).toBe(a[0]);
     expect(w.coverCounts).toMatchObject({ calls: 3, made: 1, kept: 2, wrong: 0 });
     expect(w.coverCounts.checked).toBe(2);
+  });
+
+  it('reads what went with her when she is put far away at one stroke, in that same gather', () => {
+    const player = sprite(20, 20, { depth: 2 });
+    const rim = sprite(20, 21, { depth: 3 });
+    const post = sprite(420, 420, { depth: 2 });
+    const far = { x: 400, y: 400, right: 464, bottom: 464 };
+    // enough things that the table's own round does not come to the rim by chance
+    const w = scene([...Array.from({ length: 64 }, (_, i) => sprite(2000 + i * 40, 2000)), player, rim, post]);
+    (w as unknown as { player: unknown }).player = player;
+    const gather = (): number => {
+      w.time.now += 16;
+      w.beginCovers();
+      const n = w.coversOf(post, far).length;
+      w.endCovers();
+      return n;
+    };
+    // she stands long enough that nothing of hers is watched as a mover
+    for (let i = 0; i < 4; i++) expect(gather()).toBe(0);
+    Object.assign(player, { x: 420, y: 424 });
+    Object.assign(rim, { x: 420, y: 425 });
+    expect(gather()).toBe(1);
+    expect(w.coverCounts.wrong).toBe(0);
   });
 
   it('takes a hanging board for no cover, the long way and the table alike', () => {
