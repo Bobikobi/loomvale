@@ -73,7 +73,7 @@ import { dawnOf, litAt, lightRowsOf, shadeTint, shearOf, worldOf } from './paint
 export { litAt, lightRowsOf };
 import { GATES, GLASS, HOUSE_NIGHT, houseHash, nightAt, paintedFogDepth, paintedLamps, poolAt, type Lamp } from './light';
 import { edgeTint } from './painted-sun-edge';
-import { fadeBase, isStone, rootBand, seatsOnStone } from './tree-seat-core';
+import { fadeBase, PAVED, pavingShare, rootBand, SEAT_WINDOW, seatsOnStone } from './tree-seat-core';
 import haloData from './painted-halo.json';
 import { FALLOFF, sunAt, sunTableOf, type Sun } from './cast';
 import { DAY_LIGHT, dayLit, daySun, dayWeight, wallOffset } from './day-light';
@@ -4472,10 +4472,11 @@ export class PaintedMount {
     const at = `${x},${y}`;
     let is = this.stoneAt.get(at);
     if (is === undefined) {
-      const g = this.groundUnder(Math.round((x - this.x0 * T) * ART), Math.round((y - 3 - this.y0 * T) * ART));
-      // a streamed land's plate is flat grey until the unit there has been lit: not an answer yet
-      if (g[0] === 128 && g[1] === 128 && g[2] === 128) return false;
-      is = isStone(g);
+      const { w, h, px } = this.plate();
+      // the root tips lie at y - 3; the window starts there and lies in front of them, where the joint shows (with its middle on the tips, half of it was the ground behind the trunk)
+      const share = pavingShare(px, w, h, Math.round((x - this.x0 * T) * ART), Math.round((y - 3 - this.y0 * T) * ART) + SEAT_WINDOW.up);
+      if (share === undefined) return false;
+      is = share >= PAVED;
       this.stoneAt.set(at, is);
     }
     return is;
