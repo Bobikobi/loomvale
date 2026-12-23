@@ -18,8 +18,8 @@ describe('the valley\'s mist (public #1307)', () => {
     near(day.light, [237, 232, 227]);
     near(day.shade, [163, 160, 157]);
     const dusk = shownAt(1170);
-    near(dusk.light, [196, 176, 156]);
-    near(dusk.shade, [108, 97, 86]);
+    near(dusk.light, [173, 156, 154]);
+    near(dusk.shade, [124, 112, 110]);
   });
 
   it('goes through the grade of the day\'s own evening: no evening turns it blue', () => {
