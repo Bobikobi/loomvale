@@ -1,7 +1,7 @@
 # The first thing that runs on the rented machine (`pnpm remote card`, card.ts): card.ts writes FILES (name -> base64) and SETUP above this line
 # and the rental tool uploads the whole as one script. As root it sets up the card, node, a browser and a clone of the public repository; the work
 # itself runs as an ordinary user (card-machine.ts), so a test that needs a file it may not read finds one. Results: /root/out.
-import base64, os, subprocess, threading, time
+import base64, os, re, subprocess, threading, time
 
 T0 = time.time()
 HOME, OUT = '/home/card', '/root/out'
@@ -10,12 +10,16 @@ failed = []
 
 def sh(name, script):
     began = time.time()
-    r = subprocess.run(['bash', '-c', 'set -e\n' + script], capture_output=True, text=True, timeout=600)
-    open(f'{OUT}/setup-{name}.log', 'w').write(r.stdout + r.stderr)
-    print(f'set-up {name}: exit {r.returncode} in {time.time() - began:.0f} s', flush=True)
-    if r.returncode:
+    try:
+        r = subprocess.run(['bash', '-c', 'set -e\n' + script], capture_output=True, text=True, timeout=600)
+        code, said = r.returncode, r.stdout + r.stderr
+    except subprocess.TimeoutExpired:
+        code, said = 'timeout', 'not ended after 10 minutes'
+    open(f'{OUT}/setup-{name}.log', 'w').write(said)
+    print(f'set-up {name}: exit {code} in {time.time() - began:.0f} s', flush=True)
+    if code:
         failed.append(name)
-        print((r.stdout + r.stderr)[-1500:], flush=True)
+        print(said[-1500:], flush=True)
 
 
 # the graphics files: most hosts hand them to the container; where one does not, they come from the driver of the same version
@@ -37,6 +41,23 @@ chmod 711 /root; mkdir -p {HOME}/work {HOME}/run; chown -R card {OUT} {HOME}'''
 CLONE = f'runuser -u card -- git clone -q https://github.com/%(repo)s.git {HOME}/work/repo'
 
 
+# what the browser itself says it draws with, asked as the user the jobs run as: a software renderer would give pictures and counts that look like an answer
+PROBE = ('data:text/html,<script>const g=document.createElement("canvas").getContext("webgl2"),e=g&&g.getExtension("WEBGL_debug_renderer_info");'
+         'document.write("renderer="+(e?g.getParameter(e.UNMASKED_RENDERER_WEBGL):"none"))</script>')
+
+
+def renderer():
+    cmd = ['runuser', '-u', 'card', '--', 'env', '-i', f'HOME={HOME}', 'PATH=/usr/local/bin:/usr/bin:/bin', '/usr/local/bin/chrome-card',
+           '--headless=new', '--no-sandbox', '--use-gl=angle', '--use-angle=vulkan', '--dump-dom', PROBE]
+    try:
+        said = subprocess.run(cmd, capture_output=True, text=True, timeout=120)
+    except subprocess.TimeoutExpired:
+        return ''
+    open(f'{OUT}/setup-renderer.log', 'w').write(said.stdout + said.stderr)
+    found = re.search(r'renderer=([^<"]+)', said.stdout)
+    return found.group(1) if found else ''
+
+
 def main():
     os.makedirs(OUT, exist_ok=True)
     sh('user', USER)
@@ -48,7 +69,11 @@ def main():
         raise SystemExit(90)
     for name, data in FILES.items():
         open(f'{HOME}/run/{name}', 'wb').write(base64.b64decode(data))
-    card = subprocess.run(['nvidia-smi', '--query-gpu=name,driver_version', '--format=csv,noheader'], capture_output=True, text=True).stdout.strip()
+    card = renderer()
+    print(f'the browser draws with: {card or "nothing it names"}', flush=True)
+    if 'NVIDIA' not in card:
+        print('the browser does not draw with the card: no job runs', flush=True)
+        raise SystemExit(90)
     env = {'HOME': HOME, 'PATH': '/usr/local/bin:/usr/bin:/bin', 'E2E_GPU': '1', 'CHROME_BIN': '/usr/local/bin/chrome-card', 'PAINTED_REQUIRED': '1',
            'TEST_WORKERS': '8', 'CARD_NAME': card, 'CARD_DEADLINE_S': str(int(T0 + SETUP['seconds']))}
     cmd = ['runuser', '-u', 'card', '--', 'env', '-i', *[f'{k}={v}' for k, v in env.items()], 'node', f'{HOME}/run/card-machine.ts', f'{HOME}/run/plan.json', f'{HOME}/work', OUT]

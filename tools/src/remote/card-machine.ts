@@ -103,28 +103,29 @@ export async function runPlan(
 
   // one build a commit, whatever number of jobs read it
   const built = new Map<string, StepResult[]>();
-  const build = async (sha: string): Promise<void> => {
-    const short = sha.slice(0, 8);
-    const logs = join(dirs.out, 'builds', short);
+  const short = (sha: string) => sha.slice(0, 8);
+  const buildStep = async (sha: string, name: string, bin: string, args: string[], cwd: string): Promise<void> => {
+    const done = built.get(sha)!;
+    if (done.some((s) => s.exit !== 0)) return;
+    const logs = join(dirs.out, 'builds', short(sha));
     mkdirSync(logs, { recursive: true });
-    const done: StepResult[] = [];
-    built.set(sha, done);
-    const at = checkout(dirs.work, sha);
-    const todo: [string, string, string[], string][] = [
-      ['checkout', 'git', ['worktree', 'add', '-q', '--detach', at, sha], join(dirs.work, 'repo')],
-      ['install', 'pnpm', ['install', '--frozen-lockfile', '--reporter=silent'], at],
-      ['bundle', 'pnpm', ['bundle'], at],
-      ['build', 'pnpm', ['--filter', 'game', 'build'], at],
-    ];
-    for (const [name, bin, args, cwd] of todo) {
-      const r = await step(name, bin, args, cwd, logs, BUILD_MINUTES);
-      if (name === 'build' && r.exit === 0 && held(sha) === 0) {
-        console.log(`the build of ${short} holds no painted pictures: it would show the pixel ground`);
-        r.exit = 1;
-      }
-      done.push({ ...r, name: `${name}-${short}` });
-      if (r.exit !== 0) return;
+    const r = await step(name, bin, args, cwd, logs, BUILD_MINUTES);
+    if (name === 'build' && r.exit === 0 && held(sha) === 0) {
+      console.log(`the build of ${short(sha)} holds no painted pictures: it would show the pixel ground`);
+      r.exit = 1;
     }
+    done.push({ ...r, name: `${name}-${short(sha)}` });
+  };
+  // one after another: they all write into the one clone
+  for (const sha of plan.builds) {
+    built.set(sha, []);
+    await buildStep(sha, 'checkout', 'git', ['worktree', 'add', '-q', '--detach', checkout(dirs.work, sha), sha], join(dirs.work, 'repo'));
+  }
+  const build = async (sha: string): Promise<void> => {
+    const at = checkout(dirs.work, sha);
+    await buildStep(sha, 'install', 'pnpm', ['install', '--frozen-lockfile', '--reporter=silent'], at);
+    await buildStep(sha, 'bundle', 'pnpm', ['bundle'], at);
+    await buildStep(sha, 'build', 'pnpm', ['--filter', 'game', 'build'], at);
   };
 
   const write = (job: CardJob, steps: StepResult[], painted: number | undefined): void => {

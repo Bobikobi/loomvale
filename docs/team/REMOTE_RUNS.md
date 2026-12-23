@@ -46,6 +46,27 @@ What differs is where the grass blades stand, her breath and the flicker of a fl
 - **Not good for** speed, anything that moves, the exact place of a blade or a flame, and a claim that two builds draw the same picture (that is `pnpm pixel:compare`).
 - **Two pictures that are compared come from one machine**: `--beside`. The share of differing pixels it prints includes the moving grass, so look at the pictures.
 
+## A rented card
+
+`pnpm remote card` sends the same work to a rented machine with a graphics card: what needs a card or many cores at once. It costs money, so GitHub comes first: tests, the typecheck and builds go to `pnpm remote` unless its line is long.
+
+```
+pnpm remote card stills --scenes list.json --beside develop --cap 0.07     whole-frame stills, drawn on a card
+pnpm remote card pixels --controls 3 --freeze --cap 0.07                   pixel:compare: develop against this branch
+pnpm remote card counters --beside develop --cap 0.07                      counter:gate on this branch, and on develop's build
+pnpm remote card test --files tools/test/x.test.ts --cap 0.07              the words of `pnpm remote test`
+pnpm remote card run --cap 0.07 -- tools/src/x.ts {dist} --out {out}       a file of the repository, run with tsx
+pnpm remote card --jobs jobs.json --cap 0.07                               many jobs on one machine
+```
+
+- **One machine, many jobs.** `jobs.json` is a list of word lists, each what would follow `pnpm remote card` (`[["counters","--ref","feat/x"],["pixels","--ref","feat/y","--scenes","a,b"]]`). Each commit is built once, however many jobs read it. Collect what waits and send it together.
+- **`run` takes only a file that is committed and pushed.** A rig in `.scratch` does not travel: put it on a branch first, or ask the card lane. `{dist}` is the build of the job's commit, `{beside}` of `--beside`, `{out}` the folder whose files come back.
+- `--minutes` (35) is how long the machine is rented; about five go to setting it up and bringing the files back. `--cap` is the most this machine may cost in USD. `--dry` prices it and rents nothing. `--side-by-side N` runs that many jobs of stills, pixels and counters at once; a test or a `run` job takes the machine alone unless it says `--shared`.
+- **The renting is not in the repository.** `LOOMVALE_CARD_TOOL` names a command on your machine, called as `<tool> <script.py> --out DIR --cap USD --minutes N [--dry]`: it rents, runs the one script, brings `/root/out` back and destroys the machine. No account and no key is in the repository or in the script. Who may spend is that tool's to hold, not this command's. Without it the command is refused (90).
+- **The files.** `.scratch/remote/card-<first job>` (`--out DIR` for another, new folder): `card.json`, `builds/<commit>/` with a log a step, and a folder a job (`1-pixels`, `2-counters`) with its logs, its pictures and a `result.json` in the shape of `pnpm remote`. A job cut off by the time reads 90 and keeps what it had.
+- **What the machine refuses.** It asks its browser what it draws with and runs no job unless that is the card; a build without painted pictures is red.
+- **What never goes there** is the list below, and a speed number. A rented card gives pictures, counts and a ranking; the game's speed bars are measured on the owner's laptop alone, and a rented card's milliseconds are never quoted as the game's.
+
 ## What runs where
 
 | Work | Where |
@@ -53,6 +74,7 @@ What differs is where the grass blades stand, her breath and the flicker of a fl
 | Tests, typecheck, the painted build | GitHub: `pnpm remote test` |
 | The whole `pnpm verify` and the opening e2e of a pull request | GitHub: CI, by itself |
 | Whole-frame stills of the painted valley | GitHub: `pnpm remote stills` |
+| Pictures and counts that need a graphics card, when the laptop's is taken | a rented card: `pnpm remote card` |
 | Speed: `frame:gate`, `feel:record`, `feel:split` | the laptop only: they measure its GPU |
 | The painted page played in real time (`pnpm e2e:local`) | the laptop only: software GL draws it at about one frame a second |
 
