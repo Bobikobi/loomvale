@@ -3289,22 +3289,16 @@ export class WorldScene extends Phaser.Scene {
     this.player.setOrigin(0.5 - fx / (this.player.displayWidth || 1), footOrigin(k, this.player) - (dy * (T / ART_PX) + fy) / (this.player.displayHeight || 1));
   }
 
-  /** the gait's sheet on screen, and how far under her place she stands in its view, world units (`gaitBelow`) */
-  private gaitStand: { key: string; below: number } | undefined;
-
   /**
-   * How far under her place the ground lies while a gait's sheet shows, world units: the drawn sole of the sheet she rests on in this view, read as the sheet changes. The walk's bob is
+   * How far under her place the ground lies while a gait's sheet shows, world units: the drawn sole of the sheet she rests on in this view. The walk's bob is
    * not in it; a leap's lift and a bite's flinch are, as they are in the drawing. undefined on every other sheet, and while her rest sheet is not here yet.
    */
   gaitBelow(): number | undefined {
     const s = this.session;
-    const key = this.player.texture.key;
-    if (!s || !showsGait(key)) return undefined;
-    if (this.gaitStand?.key !== key) {
-      const rest = this.restStand(s);
-      this.gaitStand = rest && { key, below: feetBelowSheet(rest.key, this.textures.get(rest.key)) };
-    }
-    return this.gaitStand && this.gaitStand.below + this.flinch[1] - this.lift * (T / ART_PX);
+    if (!s || !showsGait(this.player.texture.key)) return undefined;
+    // asked each time, not kept with the gait's sheet: her idle may arrive in the middle of a walk that began on the base body's sheet
+    const rest = this.restStand(s);
+    return rest && feetBelowSheet(rest.key, this.textures.get(rest.key)) + this.flinch[1] - this.lift * (T / ART_PX);
   }
 
   /** the distance and pose length the walk pose on screen was chosen for (after a stop's correction), read by the bob so it stays in step with it */
