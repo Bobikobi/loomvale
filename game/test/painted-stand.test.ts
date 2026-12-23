@@ -4,7 +4,7 @@ import { unzipSync } from 'node:zlib';
 import { describe, expect, test } from 'vitest';
 
 import { type Pieces } from '../src/painted-pieces.js';
-import { type PieceStand, type Stands, faceRow, groundAt, groundMap, parseStands, standRects } from '../src/painted-stand.js';
+import { LIT_FROM_FOOT, type PieceStand, type Stands, faceRow, groundAt, groundMap, litStand, parseStands, standRects } from '../src/painted-stand.js';
 
 /** The rule's own answers, pixel by pixel, written by the tool that made the readings (-1: baked ground). */
 const { w, h, cases } = JSON.parse(readFileSync(new URL('./painted-stand.cases.json', import.meta.url), 'utf8')) as {
@@ -94,6 +94,20 @@ describe("the valley's stand file", () => {
     const known = new Set(Object.values(file<Pieces>('valley-v1.pieces.json').pieces));
     expect(Object.keys(raw.pieces).filter((id) => !known.has(id))).toEqual([]);
     expect(parseStands(raw, 'valley-v1')!.pieces).toEqual(raw.pieces);
+  });
+
+  // Until a wall behind a light has a sum of its own (decisions/2026-12-23-wall-behind-a-light.md): when that lands, LIT_FROM_FOOT empties and this test goes with it.
+  test('house 403 alone is lit from its one foot row, and still covers bodies by its reading', () => {
+    const stands = parseStands(raw, 'valley-v1')!;
+    const house = file<Pieces>('valley-v1.pieces.json').pieces['403']!;
+    expect([...LIT_FROM_FOOT]).toEqual([house]);
+    expect(stands.pieces[house]?.base).toBeDefined();
+    expect(litStand(stands, house)).toBeUndefined();
+    const others = Object.keys(raw.pieces).filter((id) => id !== house);
+    expect(others.length).toBeGreaterThan(20);
+    for (const id of others) expect(litStand(stands, id)).toBe(stands.pieces[id]);
+    expect(litStand(stands, undefined)).toBeUndefined();
+    expect(litStand(undefined, others[0])).toBeUndefined();
   });
 
   // The hut's yard fence (the yard pass, step 1 of the mend): its pixels are part of the house piece 403 (the piece's own px, 201 x 150, its foot row 149), so a body walks behind
