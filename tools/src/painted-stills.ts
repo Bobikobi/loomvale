@@ -19,7 +19,7 @@ import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { parseArgs } from 'node:util';
 import { Browser, sleep, type Page, type Viewport } from '../../game/e2e/cdp';
-import { OWN_FIRE } from '@game/kernel';
+import { OWN_FIRE } from '../../kernel/src/index.ts';
 import { closeBoxes, serve, wake } from '../../game/e2e/frame-probe';
 import { T } from '../../game/src/config';
 import { ART_PX } from '../../game/src/walking';
@@ -197,7 +197,17 @@ async function take(page: Page, s: Still): Promise<{ png: Buffer; facts: Facts }
   // the game lights her lantern by itself once, at dark on open ground; a scene that asks for her light does not wait for it
   await page.eval(burns(s) ? '(window.__game.world.lightLantern(), 1)' : PUT_OUT);
   if (burns(s) && !(await page.eval<boolean>('window.__game.world.lanternFor !== undefined'))) throw new NotTaken(`${s.name} did not take: no light of hers burns at ${s.at.join(',')} at ${s.hour} (never by day, in the town or in a camp's safe round)`);
+  // she holds the large stone: `lift<frame>-` or `carry-` in the scene's name
+  const pose = /(lift(\d)|carry)-/.exec(s.name);
+  await page.eval(`(() => { const g = window.__game, w = g.world, p = g.session.state.player; p.stones = { taken: {}, placed: {}, returns: [], ...(p.stones ?? {}), carry: ${pose ? "'core/large-stone'" : 'undefined'} };
+    delete w.carryFigure;
+    ${pose?.[2] ? `w.carryFigure = () => { const f = g.session.facing, v = f === 'down' ? 'front' : f === 'up' ? 'back' : 'left'; w.showPlayer('core/base-kit:chars/${s.race}_lift_' + v, ${pose[2]}, f === 'right'); return true; };` : ''}
+    if (${s.name.includes('bush')}) for (const id of Object.keys(g.bundle.instances)) if (/berr|bell-bush/.test(id)) g.session.state.nodes[id] = { ...(g.session.state.nodes[id] ?? { draws: 1 }), readyAt: g.session.tick + 1e9 };
+    w.refresh(); w.faceFrame(); return 1; })()`);
   await settle(page, s, before);
+  await sleep(4000); // the sheets take the ground's colours one a slow beat
+  await page.eval('(window.__game.world.faceFrame(), 1)');
+  await frames(page, 3, before);
   await page.eval(STOP);
   try {
     const facts = await page.eval<Facts>(FACTS);
