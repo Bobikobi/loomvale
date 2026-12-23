@@ -6200,7 +6200,8 @@ export class WorldScene extends Phaser.Scene {
       if (o.rotation === 0 && !open && !crop) continue;
       // the kept record is the night's too: what only this mask needs goes on a copy
       const c: FigureCover = { ...out[n]! };
-      c.key += `~${o.rotation.toFixed(2)}`;
+      // a turn counts once its farthest corner has moved an art pixel: a sign that barely swings lays no new mask
+      c.key += `~${Math.round(o.rotation * (bw + bh) * POOL_ART)}`;
       if (o.rotation !== 0) c.turn = { x: o.x, y: o.y, sin: Math.sin(o.rotation), cos: Math.cos(o.rotation) };
       if (crop) {
         const cx = crop.cx - o.frame.cutX;

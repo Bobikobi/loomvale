@@ -77,7 +77,7 @@ export function installGrade(game: Phaser.Game): boolean {
           }
           const f = spr.frame;
           const part = figurePart(spr);
-          figureRect(BOX, CUT, c.camera.matrix.matrix, c.camera.width, c.camera.height, spr, part, f.realWidth);
+          figureRect(BOX, CUT, (c.camera as unknown as { matrix: { matrix: ArrayLike<number> } }).matrix.matrix, c.camera.width, c.camera.height, spr, part, f.realWidth);
           if (c.mask?.shown) {
             textures[1] = c.mask.texture!;
             CUT[0] = CUT[1] = 0;
