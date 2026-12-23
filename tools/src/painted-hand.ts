@@ -7,7 +7,7 @@ import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { Bundle } from '@game/kernel';
 import { DIG_SPOT_SPRITE } from '../../game/src/config';
-import { drawingsOf } from '../../game/src/nodedrawing';
+import { drawingsOf, emptiesOf } from '../../game/src/nodedrawing';
 import type { CutsData } from '../../game/src/painted-cuts-core';
 import type { Rests } from '../../game/src/painted-rests';
 import { REPO_ROOT, type Issue } from './load';
@@ -65,7 +65,7 @@ export function placedRefs(b: Pick<Bundle, 'map' | 'instances' | 'resources'> & 
   });
   for (const [id, i] of Object.entries(b.instances)) {
     const r = i.kind === 'resource' ? b.resources[i.source] : undefined;
-    if (r) for (const ref of [...drawingsOf(r), r.sprite_empty, ...(r.growth ?? [])]) add(ref, `${id} at (${i.x}, ${i.y})`);
+    if (r) for (const ref of [...drawingsOf(r), ...emptiesOf(r), ...(r.growth ?? [])]) add(ref, `${id} at (${i.x}, ${i.y})`);
     if (i.kind === 'treasure' && b.treasures?.[i.source]?.tool !== undefined) add(DIG_SPOT_SPRITE, `${id} at (${i.x}, ${i.y})`);
   }
   for (const s of b.map.stones?.spots ?? []) add(b.params?.liftables[s.kind]?.sprite, `a loose stone at (${s.x}, ${s.y})`);
