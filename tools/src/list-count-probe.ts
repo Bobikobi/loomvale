@@ -8,6 +8,7 @@
  *
  * The clock is stepped from the first scene's first frame on, so the second scene's hour and light come in by stepping (`until`), not by waiting for the page's own frames.
  */
+import { cpus, loadavg } from 'node:os';
 import { resolve } from 'node:path';
 import { Browser, sleep, type Page } from '../../game/e2e/cdp';
 import { closeBoxes, serve, wake } from '../../game/e2e/frame-probe';
@@ -92,10 +93,15 @@ const PROBE = `(() => {
     let seen;
     w.openGather = function () {
       const was = seen;
+      const f0 = this.coverField, r0 = f0 ? f0.counts.round : 0, told = f0 ? f0.redrawn.size : 0, came = f0 ? f0.fresh.size : 0, ra0 = pr.readAll;
       const t = real(); try { proto.call(this); } catch (e) { pr.err = String(e && e.stack).slice(0, 600); throw e; } const ms = real() - t;
       const f = this.coverField;
       if (f && f !== was) { seen = f; pr.readAll++; const ra = f.readAll; f.readAll = function (l) { pr.readAll++; return ra.call(this, l); }; pr.firstMs.push(+ms.toFixed(2)); }
       else pr.longestMs = Math.max(pr.longestMs, +ms.toFixed(2));
+      if (f) {
+        (pr.top = pr.top || []).push({ ms: +ms.toFixed(2), gather: pr.gathers, frame: pr.upd, compared: f.counts.round - r0, told, came, first: f !== was, readAll: pr.readAll - ra0, all: f.all.length, hot: f.hot.length, at: [Math.round(w.player.x), Math.round(w.player.y)] });
+        pr.top.sort((a, b) => b.ms - a.ms); pr.top.length = Math.min(pr.top.length, 8);
+      }
       pr.gathers++; pr.last = ms; if (f) pr.hotMax = Math.max(pr.hotMax, f.hot.length);
     };
   }
@@ -117,7 +123,7 @@ const PROBE = `(() => {
       return out;
     };
   }
-  window.__snap = () => { const o = {}; for (const [k, v] of Object.entries(w.coverCounts)) o['c_' + k] = v; o.c_readAll = pr.readAll; o.c_gathers = pr.gathers; const f = w.coverField; o.hot = f ? f.hot.length : 0; o.all = f ? f.all.length : 0; o.kids = w.children.list.length; o.x = w.body.x; o.y = w.body.y; return o; };
+  window.__snap = () => { (pr.marks = pr.marks || []).push(pr.upd); const o = {}; for (const [k, v] of Object.entries(w.coverCounts)) o['c_' + k] = v; o.c_readAll = pr.readAll; o.c_gathers = pr.gathers; const f = w.coverField; o.hot = f ? f.hot.length : 0; o.all = f ? f.all.length : 0; o.kids = w.children.list.length; o.x = w.body.x; o.y = w.body.y; return o; };
   window.__gapGathers = (n) => { const out = []; if (!w.openGather) return out; for (let i = 0; i < n; i++) { w.gatherAt = -1e9; const og = w.openGather; let first; w.openGather = function () { og.call(this); if (first === undefined) first = pr.last; }; window.__step(1000 / 60); w.openGather = og; out.push(first === undefined ? -1 : +first.toFixed(2)); } return out; };
   return 1; })()`;
 
@@ -231,6 +237,7 @@ export async function recordCounters(o: CounterOptions): Promise<Record<string, 
       res.gapGatherMs = await page.eval<number[]>('window.__gapGathers(6)');
       res.probe = await page.eval('window.__pr');
       console.log('RESULT ' + JSON.stringify(res));
+      console.log('LONGEST ' + JSON.stringify({ load: loadavg().map((l) => +l.toFixed(1)), cores: cpus().length, ...(await page.eval<Record<string, unknown>>('({ marks: window.__pr.marks, top: window.__pr.top })')) }));
       void RECORDER; void READ; void buildLog; void framesFault;
     }
     return out;
