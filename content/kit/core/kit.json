@@ -10271,7 +10271,7 @@
           "travel_mpx": 19750,
           "anchor": [
             64,
-            118
+            100
           ],
           "fit_permille": 698
         },
@@ -10296,7 +10296,7 @@
           "travel_mpx": 12344,
           "anchor": [
             64,
-            118
+            99
           ],
           "fit_permille": 698
         },
@@ -10321,7 +10321,7 @@
           "travel_mpx": 12344,
           "anchor": [
             64,
-            118
+            100
           ],
           "fit_permille": 698
         },
@@ -10346,7 +10346,7 @@
           "travel_mpx": 12500,
           "anchor": [
             64,
-            118
+            100
           ],
           "fit_permille": 698
         },
@@ -10371,7 +10371,7 @@
           "travel_mpx": 6250,
           "anchor": [
             64,
-            118
+            99
           ],
           "fit_permille": 698
         },
@@ -10396,7 +10396,7 @@
           "travel_mpx": 6250,
           "anchor": [
             64,
-            118
+            100
           ],
           "fit_permille": 698
         },
