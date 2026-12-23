@@ -77,9 +77,9 @@ export const OUTLINE_LIFT = { lo: 0.28, hi: 0.36, reach: [2, 5, 8], clear: 4, ri
 /**
  * The sunset's pale sky on the still water (the table's `sky`: how much, and its two colours). In art px: `bank` how far from a bank the light is whole, beside it and under one that lies up the screen, `rough` how
  * far the streaks' noise breaks that edge; `held` what is left at the bank itself; `toward` the span along the sun's direction (of the land's height) over which the far colour turns to the near one, `away` the share at
- * the far end; `under` what the darks leave of the painting (an estimate, so the add aims at the colour); `dash` how much the dashes lose; `most` THE number of a weaker wash: the most it may add to a channel.
+ * the far end; `few` and `many` the streaks' noise level over which one carries the sky, at no cover and at full; `sheet` and `streak` how much of the sky's colour the water between and a streak take; `under` what the darks leave of the painting (an estimate, so the add aims at the colour); `dash` how much the dashes lose; `most` THE number of a weaker wash: the most it may add to a channel.
  */
-export const SKY_WASH = { bank: [14, 44], rough: 16, held: 0.15, toward: [0.12, 0.5], away: 0.5, under: 0.8, dash: 0.6, most: 0.6 } as const;
+export const SKY_WASH = { bank: [14, 44], rough: 16, held: 0.15, toward: [0.12, 0.5], away: 0.35, under: 0.8, dash: 0.6, few: 0.85, many: 0.46, sheet: 0.12, streak: 0.7, most: 0.6 } as const;
 
 /** the fragment shader of both passes; `uPass` 0 writes the darks (a multiplier), 1 the lights (an addend) */
 export function stillFs(S: StillNumbers): string {
@@ -393,7 +393,10 @@ ${DARK}
     float open = mix(${SKY_WASH.held.toFixed(2)}, 1.0, smoothstep(reach * 0.35, reach, dS + (n - 0.5) * ${SKY_WASH.rough.toFixed(1)}));
     float toward = smoothstep(${SKY_WASH.toward[0].toFixed(2)}, ${SKY_WASH.toward[1].toFixed(2)}, dot(pn, Ls));
     vec3 lack = max(mix(uSkyFar, uSkyNear, toward) - p0 * uLight * ${SKY_WASH.under.toFixed(2)}, vec3(0.0)); // what the water here lacks of the sky's colour
-    add += min(lack * uSky * open * mix(${SKY_WASH.away.toFixed(2)}, 1.0, toward), vec3(${SKY_WASH.most.toFixed(2)})) * dim;
+    float cover = uSky * open * mix(${SKY_WASH.away.toFixed(2)}, 1.0, toward) * (0.6 + 0.4 * road);
+    float edge = mix(${SKY_WASH.few.toFixed(2)}, ${SKY_WASH.many.toFixed(2)}, cover); // the hour sets how many of the streaks carry the sky, not how thin a veil it is: dark water stays between them
+    float lit = ${SKY_WASH.sheet.toFixed(2)} * cover + ${SKY_WASH.streak.toFixed(2)} * smoothstep(edge - 0.08, edge + 0.10, n) * smoothstep(0.0, 0.15, cover);
+    add += min(lack * lit, vec3(${SKY_WASH.most.toFixed(2)})) * dim;
   }
   gl_FragColor = vec4(add, 1.0);
 }`;
