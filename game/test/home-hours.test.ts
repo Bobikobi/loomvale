@@ -3,7 +3,7 @@
  */
 import { beforeAll, describe, expect, test } from 'vitest';
 
-import { type Bundle, type State, hourOf, newState, npcTile, pickRemark, step } from '@game/kernel';
+import { type Bundle, type State, hourOf, isNight, newState, npcTile, pickRemark, step } from '@game/kernel';
 import { LEFT_OUTSIDE, homeMove, homeNow, homePace, onWay, wayAt, wayIn } from '../src/home-hours';
 import { doorOpensFor } from '../src/room-doors';
 import type { Sheets } from '../src/townsfolk';
@@ -57,6 +57,19 @@ describe('where Maru is now', () => {
     }
   });
 
+  test("a home's own hours are the hours: over midnight or within a day, and 20 to 5 when it names none", () => {
+    const s = player(true);
+    const home = b.npcs[MARU]!.home!;
+    const hoursOf = (hours?: [number, number]) => {
+      const own: Bundle = { ...b, npcs: { ...b.npcs, [MARU]: { ...b.npcs[MARU]!, home: { ...home, ...(hours ? { hours } : {}) } } } };
+      return Array.from({ length: 24 }, (_, h) => h).filter((h) => homeNow(own, s, MARU, at(h)));
+    };
+    expect(home.hours).toBeUndefined();
+    expect(hoursOf()).toEqual(Array.from({ length: 24 }, (_, h) => h).filter((h) => isNight(b, at(h))));
+    expect(hoursOf([22, 6])).toEqual([0, 1, 2, 3, 4, 5, 22, 23]);
+    expect(hoursOf([12, 14])).toEqual([12, 13]);
+  });
+
   test('a character with no house is never at home', () => {
     expect(homeNow(b, player(true), 'core/trader', at(23))).toBe(false);
     expect(homeNow(b, player(true), 'nobody/here', at(23))).toBe(false);
@@ -64,7 +77,7 @@ describe('where Maru is now', () => {
 
   test('his work is taken from inside: the doorstep, where the session keeps her, is beside his place for the kernel', () => {
     const s = player(true);
-    const quest = 'core/the-tangle';
+    const quest = 'core/something-warm';
     for (const id of Object.keys(b.quests)) if (id !== quest) s.player.quests[id] = 'done';
     delete s.player.quests[quest];
     expect(b.quests[quest]!.giver).toBe(MARU);

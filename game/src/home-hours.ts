@@ -1,7 +1,8 @@
 /**
- * Where a character with a house is now (public #1521): at home from 20:00 to 05:00 while their door opens to this player, at their place in the open the rest of the time.
+ * Where a character with a house is now (public #1521): at home in their hours (20:00 to 05:00 unless the home names its own) while their door opens to this player, at their place in the open the
+ * rest of the time.
  *
- * `homeNow` is the one place that decides it, by one condition: the night, and the home's own `when` (Maru's: the player holds his key). Before the key is found he has no way in, so he
+ * `homeNow` is the one place that decides it, for everyone, by one condition: the home's `hours`, and its own `when` (Maru's: the player holds his key). Before the key is found he has no way in, so he
  * stays outside all night; a player who drops the key finds him outside again. So nobody is ever shut out from him: whoever cannot walk in finds him at his place.
  *
  * Pure: no Phaser and no clock of its own. The world scene asks once a game minute and moves him (`homeMove`, `wayAt`); his room asks as the player steps in. The kernel does not know of it:
@@ -9,14 +10,22 @@
  *
  * Where it sits in the skill tree: nowhere a player grows in.
  */
-import { type Bundle, type PublicState, holds, isNight } from '@game/kernel';
-import type { Sheets, View } from './townsfolk';
+import { type Bundle, type PublicState, holds, hourOf } from '@game/kernel';
+import { type Sheets, type View, personOf, sheetPath } from './townsfolk';
 import { WALK_PACE, type WalkPace } from './townwalk';
+
+/** The hours a home holds its owner when it names none: the night, as the kernel's `isNight` has it. */
+export const HOME_HOURS: readonly [number, number] = [20, 5];
+
+/** Whether an hour lies in a home's hours, from (inclusive) to (exclusive); a later from than to runs over midnight. */
+export function atHomeHour([from, to]: readonly [number, number], hour: number): boolean {
+  return from <= to ? hour >= from && hour < to : hour >= from || hour < to;
+}
 
 /** Whether this character is at home at `tick`, for this player. False for everyone without a house. */
 export function homeNow(b: Bundle, state: PublicState, npcId: string, tick: number): boolean {
   const home = b.npcs[npcId]?.home;
-  return home !== undefined && isNight(b, tick) && (home.when === undefined || holds(b, state, home.when, tick));
+  return home !== undefined && atHomeHour(home.hours ?? HOME_HOURS, hourOf(b, tick)) && (home.when === undefined || holds(b, state, home.when, tick));
 }
 
 /** What stands on their tile in the open while they are away from it: the tile stays closed to a body, so something has to be there. A pot of their herb, from the kit. */
@@ -31,6 +40,19 @@ const WALK_VIEWS: readonly View[] = ['left', 'back', 'front'];
 export function homePace(person: string | undefined, sheets: Sheets | undefined): WalkPace | undefined {
   const pace = person === undefined ? undefined : WALK_PACE[person];
   return pace && sheets && WALK_VIEWS.every((v) => sheets.has('walk', v)) ? pace : undefined;
+}
+
+/**
+ * What a character's home still lacks before they may walk through its door: a walk sheet from the side, from behind and from the front, and their own pace. Empty when nothing is missing.
+ * The build refuses a home that lacks any (tools/src/assemble.ts), so nobody is seen to change place with no walk.
+ */
+export function walkMissing(spriteRef: string, has: (ref: string) => boolean): string[] {
+  const spec = personOf(spriteRef);
+  if (!spec) return ['sheets of their own (game/src/townsfolk.ts PEOPLE)'];
+  const kit = spriteRef.slice(0, spriteRef.indexOf(':') + 1);
+  const missing = WALK_VIEWS.map((v) => `${kit}${sheetPath(spec.person, 'walk', v)}`).filter((ref) => !has(ref));
+  if (!WALK_PACE[spec.person]) missing.push(`a pace for "${spec.person}" (game/src/townwalk.ts WALK_PACE)`);
+  return missing;
 }
 
 export interface MoveAsk {
