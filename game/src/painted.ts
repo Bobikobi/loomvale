@@ -109,6 +109,7 @@ import { uploadCover } from './cover-upload';
 import { CONTACT_AIM_L, FIGURE_ART_H, PAINTED_SCREEN_PX_PER_ART_PX, SOLE_BELOW_BOTTOM, standSole, aimAlpha, paintedCameraZoom, phoneCameraZoom, bottomRow, easeAlpha, feetOffset, lstar, median } from './contact.js';
 import { frameNow } from './view';
 import { opaqueBoxOf, unionRect, type Box } from './opaque-box';
+import { PlaceGrid } from './place-grid';
 import { alphaKnown, alphaOfRgba, readsWhole, sheetAlpha } from './sheet-alpha';
 
 /** Noon, minutes of the day: the hour the night pool's bound is read at (noonLight). */
@@ -121,6 +122,7 @@ const ART = 4;
 /** the depths of what stands and walks on a land: a foot's row in world px. Under it lie the ground's own layers and the flat decals (2 to 3.5); from 4000 on, the sky's effects; the fog lies over the night's pool (light.ts NIGHT_LAYERS) */
 const STRIP_DEPTH_MIN = 8;
 const STRIP_DEPTH_MAX = 4000;
+const NO_SPRITES: readonly Phaser.GameObjects.Sprite[] = [];
 /**
  * what is the painting's own and keeps the painting's order: its pieces (and their wind copies, bush meshes and see-through windows), its layers, its fog, water and halo. The figure
  * (`painted:figure`), her contact patch and the world's sprites are actors, and each asks for the walls' strips over it: a new kind of piece is named here, or it draws hundreds of them (#1767)
@@ -2685,6 +2687,7 @@ export class PaintedMount {
         this.stand?.drop(i);
         this.sprites[i]?.setTexture('__DEFAULT').setVisible(false);
         this.pieceAlpha.delete(i);
+        this.piecesVersion++;
         this.mist?.forget(i);
         this.standingFull = true;
         this.standingStale = true;
@@ -4151,6 +4154,7 @@ export class PaintedMount {
       const a = new Uint8Array(o.w * o.h);
       for (let r = 0; r < o.h; r++) for (let q = 0; q < o.w; q++) a[r * o.w + q] = alpha![(at[2] + r) * sheetW + at[1] + q] ?? 0;
       this.pieceAlpha.set(o.i, a);
+      this.piecesVersion++;
       this.mist?.piece(o, a);
       arrived.push(o);
       copied += a.length;
@@ -5244,15 +5248,52 @@ export class PaintedMount {
     this.rain.step({ time, view: w.cameras.main.worldView, rain: level, windX: this.wind.x, darkness: w.darkness, lights: w.rainLights() });
   }
 
-  /** Whether anything standing on a nearer row than `ground` has a pixel over the world point: she, anyone else, a wall, a painted piece or a woods tree. */
-  private standsOver(x: number, y: number, ground: number): boolean {
-    const p = this.world.player;
-    if (p.visible && p.depth > ground && this.spriteOver(p, x, y)) return true;
-    for (const o of this.airBodies()) if (o.active && o.visible && o.depth > ground && o.alpha >= 0.5 && o.rotation === 0 && o.blendMode === Phaser.BlendModes.NORMAL && this.spriteOver(o, x, y)) return true;
-    if (this.wallOver(x, y, ground)) return true;
+  /** The painted pieces and, after them, the woods' trees by the place they stand in: none of them ever moves, and a swaying one's box holds its widest frame. */
+  private nearPieces?: PlaceGrid;
+
+  private piecesNear(x: number, y: number): readonly number[] {
     const pieces = this.sprites.length;
-    const woods = this.woods?.sprites ?? [];
-    for (let k = 0; k < pieces + woods.length; k++) {
+    const woods = this.woods?.sprites;
+    let grid = this.nearPieces;
+    if (!grid || grid.size !== pieces + (woods?.length ?? 0)) {
+      grid = this.nearPieces = new PlaceGrid();
+      for (let k = 0; k < pieces; k++) grid.add(k, paintedPieceBounds(this.sprites[k]!, this.spriteObj[k]!, ART));
+      woods?.forEach((s, k) => {
+        const left = s.x - s.displayWidth * s.originX;
+        const top = s.y - s.displayHeight * s.originY;
+        grid!.add(pieces + k, [left, top, left + s.displayWidth, top + s.displayHeight]);
+      });
+    }
+    return grid.at(x, y);
+  }
+
+  /** What the questions about a point cost, for a measure: how many were asked and how many boxes they were held against. */
+  readonly overWork = { asks: 0, boxes: 0 };
+  /** Moves when a unit's pieces come in or go: an answer of `standsOver` kept from before is then asked again. */
+  piecesVersion = 0;
+
+  /**
+   * Whether anything standing on a nearer row than `ground` has a pixel over the world point: she, anyone else, a wall, a painted piece or a woods tree. With `known` it starts
+   * no read of a picture: a sheet nobody has read yet covers nothing, and a wall's rectangle whose pixels are not read covers as a whole.
+   */
+  standsOver(x: number, y: number, ground: number, known = false): boolean {
+    const work = this.overWork;
+    work.asks++;
+    const p = this.world.player;
+    if (p.visible && p.depth > ground) {
+      work.boxes++;
+      if (this.spriteOver(p, x, y, known)) return true;
+    }
+    for (const o of this.airBodies()) {
+      if (!o.active || !o.visible || o.depth <= ground || o.alpha < 0.5 || o.rotation !== 0 || o.blendMode !== Phaser.BlendModes.NORMAL) continue;
+      work.boxes++;
+      if (this.spriteOver(o, x, y, known)) return true;
+    }
+    if (this.wallOver(x, y, ground, known)) return true;
+    const pieces = this.sprites.length;
+    const woods = this.woods?.sprites ?? NO_SPRITES;
+    for (const k of this.piecesNear(x, y)) {
+      work.boxes++;
       const s = k < pieces ? this.sprites[k]! : woods[k - pieces]!;
       // a fire ring with a fire built on it is drawn at no opacity (hearthBuilt)
       if (!s.visible || s.alpha === 0) continue;
@@ -5312,7 +5353,7 @@ export class PaintedMount {
   }
 
   /** Whether a sprite's frame has a solid pixel over the world point. */
-  private spriteOver(o: Phaser.GameObjects.Sprite, x: number, y: number): boolean {
+  private spriteOver(o: Phaser.GameObjects.Sprite, x: number, y: number, known: boolean): boolean {
     const wide = o.displayWidth;
     const high = o.displayHeight;
     const left = o.x - wide * o.originX;
@@ -5325,10 +5366,12 @@ export class PaintedMount {
     if (c < 0 || ly < 0 || c >= f.cutWidth || ly >= f.cutHeight) return false;
     const source = f.source.image as CanvasImageSource;
     if (readsWhole(source)) {
+      if (known && !alphaKnown(source)) return false;
       const sheet = sheetAlpha(source);
       return !!sheet && sheet.alpha[(f.cutY + ly) * sheet.w + f.cutX + c]! > 127;
     }
     let got = this.airFrames.get(f);
+    if (!got && known) return false;
     if (!got) this.airFrames.set(f, (got = this.readAlpha(f, 0, 0, f.cutWidth, f.cutHeight)));
     return got[ly * f.cutWidth + c]! > 127;
   }
@@ -5349,7 +5392,7 @@ export class PaintedMount {
   }
 
   /** Whether a wall or a fence on a nearer row has a pixel over the world point: a lit speck is over the depth the walls' strips are laid at, so it asks them itself. */
-  private wallOver(x: number, y: number, ground: number): boolean {
+  private wallOver(x: number, y: number, ground: number, known: boolean): boolean {
     const occ = this.occ;
     if (!occ) return false;
     const [ox, oy] = this.origin;
@@ -5360,18 +5403,19 @@ export class PaintedMount {
     for (const id of this.airAsk) {
       const unit = occ.unitOf(id);
       const key = layerKey(unit, 'walls');
-      if (this.unitImgs.has(key) && this.wallAlpha(key, Math.floor(px - unit.x), Math.floor(py - unit.y)) > 127) return true;
+      if (this.unitImgs.has(key) && this.wallAlpha(key, Math.floor(px - unit.x), Math.floor(py - unit.y), known) > 127) return true;
     }
     return false;
   }
 
-  /** A walls layer's alpha at its own pixel, a block of 128 at a time. */
-  private wallAlpha(key: string, x: number, y: number): number {
+  /** A walls layer's alpha at its own pixel, a block of 128 at a time; with `known` a block nobody has read counts as solid. */
+  private wallAlpha(key: string, x: number, y: number, known: boolean): number {
     const frame = this.world.textures.getFrame(key);
     let blocks = this.airWalls.get(frame);
     if (!blocks) this.airWalls.set(frame, (blocks = new Map()));
     const at = (y >> 7) * 4096 + (x >> 7);
     let got = blocks.get(at);
+    if (!got && known) return 255;
     if (!got) blocks.set(at, (got = this.readAlpha(frame, (x >> 7) * 128, (y >> 7) * 128, 128, 128)));
     return got[(y & 127) * 128 + (x & 127)]!;
   }

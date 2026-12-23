@@ -713,6 +713,18 @@ describe('the night fog lies over the light pool, never under its lift (#1204, 4
     expect(src.match(/this\.placeGaze\(h, found, /g)?.length).toBe(2);
   });
 
+  test("the same eye never shows through what stands before the wolf, and asking so starts no read of a picture", () => {
+    const src = readFileSync(join(__dirname, '../src/scenes/world.ts'), 'utf8');
+    expect(src).toMatch(/\.setVisible\(!this\.gazeCovered\(h, x, y\)\)/);
+    expect(src).toMatch(/painted\.standsOver\(x, y, depth, true\)/);
+    const painted = readFileSync(join(__dirname, '../src/painted.ts'), 'utf8');
+    // each place that would read a picture gives its answer first when only what is known may be used
+    const asks = painted.slice(painted.indexOf('  standsOver(x: number'), painted.indexOf('  private stepWind('));
+    expect(asks).toMatch(/if \(known && !alphaKnown\(source\)\) return false;\n\s+const sheet = sheetAlpha\(source\)/);
+    expect(asks).toMatch(/if \(!got && known\) return false;\n\s+if \(!got\) this\.airFrames\.set/);
+    expect(asks).toMatch(/if \(!got && known\) return 255;\n\s+if \(!got\) blocks\.set/);
+  });
+
   test('every painted fog quad takes that depth: none is set back under the pool by a number of its own', () => {
     const src = readFileSync(join(__dirname, '../src/painted.ts'), 'utf8');
     // the land's fog and the lit fog's quads (fogLitQuad, each map unit's too)

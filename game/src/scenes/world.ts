@@ -502,6 +502,9 @@ interface NearRec {
   bh: number;
 }
 
+/** How long the answer to whether something covers a wolf's eye is kept while nothing it was asked for has changed, in ms (gazeCovered). */
+const GAZE_ASK_MS = 250;
+
 /** No person has a twin (BodyTwins.update): shared, never written. */
 const NO_TWINS: ReadonlyMap<Standing, number> = new Map();
 
@@ -788,6 +791,8 @@ export class WorldScene extends Phaser.Scene {
     flare?: Phaser.GameObjects.Image;
     /** the drawn wolf's eye as a red point over the dark of night (#847): the sheet's own eye is a pixel or two, and the shade takes it */
     gaze?: Phaser.GameObjects.Image;
+    /** the last answer to whether something in front covers that eye, and what it was asked for (`gazeCovered`) */
+    over?: { x: number; y: number; depth: number; pieces: number; at: number; yes: boolean };
     run?: Run;
     /** the drawn creature this hazard shows when its sheets loaded (#847): its id, where its feet stand when it stands, and what it plays now */
     creature?: string;
@@ -5410,7 +5415,8 @@ export class WorldScene extends Phaser.Scene {
 
   /**
    * The red point on a drawn wolf's own eye (one from the side, one on each of the two from the front, none from behind), larger as it sees the player. Every wolf has it, the ones
-   * that keep a den too, and it stands over the valley's mist (`NIGHT_LAYERS.eye`): the body is hidden in there and the eye is the one hint of it.
+   * that keep a den too, and it stands over the valley's mist (`NIGHT_LAYERS.eye`): the body is hidden in there and the eye is the one hint of it. That depth is over the trees
+   * as well, so an eye behind a crown, a wall or a body is put out (`gazeCovered`).
    */
   private placeGaze(h: (typeof this.hazards)[number], found: FoundCreature | undefined, awake: boolean, seen: boolean): void {
     const { art, gaze, spr } = h;
@@ -5422,10 +5428,35 @@ export class WorldScene extends Phaser.Scene {
       return;
     }
     const head = creaturePoint(art.foot.x, art.foot.y + (art.sunk ?? 0), found, eye, baseOf(spr));
+    const x = Math.round(head.x * 4) / 4;
+    const y = Math.round(head.y * 4) / 4;
     gaze
       ?.setTexture(`fx-wolf-${awake && seen ? 'seen' : 'eye'}${found.view === 'front' ? 2 : 1}`)
-      .setPosition(Math.round(head.x * 4) / 4, Math.round(head.y * 4) / 4)
-      .setVisible(true);
+      .setPosition(x, y)
+      .setVisible(!this.gazeCovered(h, x, y));
+  }
+
+  /**
+   * Whether something that stands in front of the wolf has a pixel over its eye (from the front, over the middle between the two). An eye out of view asks nothing. The answer is
+   * kept while the eye, the wolf's row and the land's pieces are the same, and GAZE_ASK_MS at the longest, so a tree that is felled or a body that walks by is seen too. It starts no
+   * read of a picture (`standsOver`).
+   */
+  private gazeCovered(h: (typeof this.hazards)[number], x: number, y: number): boolean {
+    const painted = app.painted;
+    if (!painted?.baseMode) return false;
+    const view = this.cameras.main.worldView;
+    if (x < view.x - T || x > view.right + T || y < view.y - T || y > view.bottom + T) return false;
+    const depth = h.spr.depth;
+    const now = this.time.now;
+    const pieces = painted.piecesVersion;
+    const o = (h.over ??= { x: NaN, y: NaN, depth: 0, pieces: 0, at: 0, yes: false });
+    if (o.x === x && o.y === y && o.depth === depth && o.pieces === pieces && now - o.at < GAZE_ASK_MS) return o.yes;
+    o.x = x;
+    o.y = y;
+    o.depth = depth;
+    o.pieces = pieces;
+    o.at = now;
+    return (o.yes = painted.standsOver(x, y, depth, true));
   }
 
   /**

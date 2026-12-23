@@ -85,9 +85,9 @@ export interface MistForce {
   heart: number;
   lift: number;
 }
-/** The night's, a value of its own: the picture the owner picked on 23.12.2026 ("full"), the day's changes never move it. */
+/** The night's, a value of its own: the day's changes never move it. */
 export const MIST_NIGHT: MistForce = { peak: 0, heart: 0, lift: 0 };
-/** The day's. OPEN: the owner wants it thicker (23.12.2026) and judges how much on a card; until then it is the picture he saw. */
+/** The day's, laid over the same form: all 0 is the form as it is. */
 export const MIST_DAY: MistForce = { peak: 0, heart: 0, lift: 0 };
 
 /** The force between the two, `day` 1 by day and 0 by night, as the program takes it: the peak's share, the heart's slope and the lift. */
