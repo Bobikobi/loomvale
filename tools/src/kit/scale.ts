@@ -47,8 +47,11 @@ export const SCALE_KINDS: readonly ScaleKind[] = [
   { kind: 'dead tree', floor: 2.5, words: [['dead', 'tree']] },
   { kind: 'pine', floor: 4, ceil: 5, words: [['pine'], ['fir']] },
   { kind: 'palm', floor: 3, ceil: 4, words: [['palm'], ['cypress']] },
-  // the glade fig is a tree to the owner (31.10: "the fig tree is the size of the character"), though its sprite is named a bush
-  { kind: 'oak', floor: 3, words: [['oak'], ['tree'], ['fig', 'bush']] },
+  // the glade fig is a tree to the owner (31.10: "the fig tree is the size of the character"), and a small one: a fig kept low for picking is 2.8 m,
+  // which the size table of 19.12 (object-sizes.ts, newer than the grown tree's floor) draws at 80 art px, 1.6 of today's figure of 50. A floor here is
+  // in another unit, the sheet's rows over the adult sheet's (about 67): 80 rows read 1.19, the oak's 104 read 1.55.
+  { kind: 'small fruit tree', floor: 1.2, words: [['fig', 'bush'], ['fig', 'tree']] },
+  { kind: 'oak', floor: 3, words: [['oak'], ['tree']] },
   { kind: 'bush', floor: 0.5, words: [['bush']] },
   { kind: 'tall grass', floor: 0.25, words: [['grass'], ['reeds'], ['flowers']] },
   // built things (STYLE 1b; towers and doors NATURE 1)
