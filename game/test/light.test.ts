@@ -4,7 +4,7 @@ import { describe, expect, test } from 'vitest';
 
 import {
   BODY_NIGHT, bodyMean, bodyNightLift, CASTER_LIGHT, twinLift, DUSK, HEAD_GLOW, headGlowEnd, headGlowPct, HOLE, LIGHT_POOL, NIGHT, POOL_DITHER, POOL_RADIUS, POOL_STEPS, READ, bankAt, bodyLight, bodyStep, cloudAt, cutAt, cutKeep, dappleAt, duskAt, frameAlpha, frameAt, hourAt,
-  lampPoolWeight, litSide, lumaOf, nightAt, poolAt, poolColour, poolDisc, poolStep, poolSun, readableAlpha, shadeAt, shaftAt, tableOf, washAt, warmth, wearsBodyLight,
+  lampPoolWeight, litSide, lumaOf, nightAt, poolAt, poolColour, poolDisc, poolStep, poolSun, readableAlpha, shadeAt, SHAFT, shaftAcross, shaftAt, tableOf, washAt, warmth, wearsBodyLight,
   PAINTED_POOL,
   NIGHT_LAYERS,
   paintedFogDepth,
@@ -25,6 +25,7 @@ import {
 } from '../src/light.js';
 import { FIGURE_ART_H, lstar, standSole } from '../src/contact.js';
 import { groundLightOf, waterLook, type GroundLight } from '../src/look.js';
+import { skyLook } from '../src/rain';
 import { SQUASH } from '../src/ring.js';
 import lightTables from '../src/painted-light.json';
 import params from '../../content/core/params.json';
@@ -330,11 +331,24 @@ describe('the standing lamp pool', () => {
 
 describe('the sun shaft', () => {
   test('in the late afternoon of a cloudy day, at 6%, and never with the sun down or the sky clear', () => {
-    expect(shaftAt(17 * 60, true, true)).toBeCloseTo(0.06, 6);
-    expect(shaftAt(16 * 60, true, true)).toBeCloseTo(0.03, 6);
-    expect(shaftAt(12 * 60, true, true)).toBe(0);
-    expect(shaftAt(17 * 60, false, true)).toBe(0);
-    expect(shaftAt(17 * 60, true, false)).toBe(0);
+    expect(shaftAt(17 * 60, true, true, false)).toBeCloseTo(0.06, 6);
+    expect(shaftAt(16 * 60, true, true, false)).toBeCloseTo(0.03, 6);
+    expect(shaftAt(12 * 60, true, true, false)).toBe(0);
+    expect(shaftAt(17 * 60, false, true, false)).toBe(0);
+    expect(shaftAt(17 * 60, true, false, false)).toBe(0);
+  });
+
+  test('never in rain or fog, though their skies are full of cloud', () => {
+    for (const sky of ['rain', 'fog'] as const) expect(shaftAt(17 * 60, true, true, skyLook(sky, undefined).overcast), sky).toBe(0);
+    expect(shaftAt(17 * 60, true, true, skyLook('clear', undefined).overcast)).toBeGreaterThan(0);
+  });
+
+  test('no edge: from one art px to the next the added light changes by less than one step of 255, the rims included, and its sum is an even tile\'s', () => {
+    const n = SHAFT.drawn * 64;
+    const across = Array.from({ length: n + 2 }, (_, i) => shaftAcross((i - 0.5) / n));
+    const brightest = Math.max(SHAFT.tint >> 16, (SHAFT.tint >> 8) & 255, SHAFT.tint & 255) * (SHAFT.pct / 100);
+    for (let i = 1; i < across.length; i++) expect(Math.abs(across[i]! - across[i - 1]!) * brightest).toBeLessThan(1);
+    expect(across.reduce((a, b) => a + b, 0) / 64).toBeCloseTo(SHAFT.width, 6);
   });
 });
 
