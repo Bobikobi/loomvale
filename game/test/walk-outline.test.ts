@@ -7,8 +7,7 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, test } from 'vitest';
 
-import { PaintedMount } from '../src/painted';
-import { type BlocksFile, blockFeet } from '../src/painted-blocks';
+import { type BlocksFile, blockFeet, landDiscs, standingBlocks } from '../src/painted-blocks';
 import { type Disc, FACE_DISC_RADIUS, Walker, trunkDiscsOf } from '../src/walking';
 
 const LAND = join(dirname(fileURLToPath(import.meta.url)), '..', 'public', 'painted', 'valley-v1');
@@ -73,14 +72,13 @@ describe("the walker's outline of the round feet", () => {
   });
 
   test('the painted land lists the same disc for a foot that stays through a restore, which is what lets the outline be patched', () => {
-    const mount = Object.assign(Object.create(PaintedMount.prototype) as object, { scene: { feet: scene.feet }, x0: 1, y0: 1, lineDiscs: new WeakMap(), restored: [] as string[] }) as unknown as PaintedMount;
-    mount.setBlocks(blocks);
-    const before = new Set(mount.trunkDiscs);
-    Object.assign(mount, { restored: blocks.lines.flatMap((l) => l.until ?? []) });
-    mount.setBlocks(blocks);
-    expect(mount.trunkDiscs.length).toBeGreaterThan(0);
-    expect(mount.trunkDiscs.length).toBeLessThan(before.size);
-    expect(mount.trunkDiscs.filter((d) => !before.has(d))).toEqual([]);
+    const list = landDiscs(1, 1);
+    const plate = [scene, () => scene.feet] as const;
+    const before = new Set(list(blocks, plate));
+    const after = list(standingBlocks(blocks, blocks.lines.flatMap((l) => l.until ?? [])), plate);
+    expect(after.length).toBeGreaterThan(0);
+    expect(after.length).toBeLessThan(before.size);
+    expect(after.filter((d) => !before.has(d))).toEqual([]);
   });
 
   test('takes two feet on one spot, one going and coming back', () => {
