@@ -6,6 +6,7 @@
  * meadow's tiles.
  */
 import * as Phaser from 'phaser';
+import { app } from './app';
 import { AirFlight, BUTTERFLY, bodyInto, DUST, duskShade, FLY, LEAF, MOTE, newBodyNow, pieceAt, pieceInto, shaftSpot, type AirSource, type AirSpec, type BodySpec } from './air-core';
 import { burstLook, landsAt, WATER_RING_GAP_MS, WATER_RINGS, type BitSpec, type WaterRing } from './painted-bursts';
 import { MARK_DEPTH } from './painted-rain';
@@ -259,7 +260,7 @@ function bakeBits(scene: Phaser.Scene, spec: BitSpec): boolean {
   const [cw, ch] = spec.cell;
   const tex = scene.textures.createCanvas(spec.key, cw * spec.cuts.length, ch);
   if (!tex) return false;
-  const from = scene.textures.getFrame(spec.ref);
+  const from = scene.textures.getFrame(spec.skinned ? app.painted?.skinOf(spec.ref, 0, 0) ?? spec.ref : spec.ref);
   spec.cuts.forEach(([x, y, w, h], i) => {
     const [left, top] = [i * cw + ((cw - w) >> 1), (ch - h) >> 1];
     tex.getContext().drawImage(from.source.image as CanvasImageSource, from.cutX + x, from.cutY + y, w, h, left, top, w, h);
