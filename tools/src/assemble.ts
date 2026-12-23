@@ -739,7 +739,7 @@ function checkReferences(b: Bundle, origin: Record<string, string>, issues: Issu
     if (!b.items[id]) err(owner, where, `no item "${id}" exists`);
   };
   const sprite = (owner: string, where: string, ref: string) => {
-    if (!b.sprites[ref]) err(owner, where, `no sprite "${ref}" in any kit`);
+    if (!b.sprites[ref]) err(owner, where, `no sprite "${ref}" in any kit: list it under kit.sprites in content/kit/${ref.split('/')[0]}/kit.json (docs/creators/README.md, "Your own art")`);
   };
   const slotFill: Record<string, string[]> = {};
   const place = (owner: string, type: string, slotId: string) => {

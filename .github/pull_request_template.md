@@ -6,7 +6,7 @@
 
 ## Tools that fire on this pull request
 
-<!-- Code review: asked when the pull request changes a code file under game/src, kernel/src, server/src, web/src or tools/src (a warning until 2026-12-22, a failure after); Security review: asked when it touches the server, the API routes, web/src/dev, web/src/feedback, the workflows or deploy/ (a failure). A fork's pull request and the ledger bot's branch are exempt. -->
+<!-- Code review: asked when the pull request changes a code file under game/src, kernel/src, server/src, web/src or tools/src (a failure without it; an outcome that says the review was not run, skipped or pending counts as no line); Security review: asked when it touches the server, the API routes, web/src/dev, web/src/feedback, the workflows or deploy/ (a failure). A fork's pull request and the ledger bot's branch are exempt. -->
 <!-- The first five lines are asked only when this pull request changes a quest, text a player reads as story, adds a picture under content/kit/, or adds or changes an interaction clip (lift, carry, throw, push) or adds a new object (a prop or an item) (the Player eye line is a notice, not a failure, for now), or changes a file that takes, stores or sends personal data or the privacy and terms pages (the Privacy review line is a notice too); otherwise, as in most code pull requests, answer them "n/a - code change". -->
 <!-- Tree: where the work sits in the skill tree (the schools and nodes in content/core/schools/), owed by every pull request in one of the three forms below; docs/team/ONBOARDING.md, "The pull request template", explains them. -->
 Quest review: <verdict of the quest-designer skill in one line, or "no quest changed">
