@@ -8,6 +8,8 @@ import { fileURLToPath } from 'node:url';
 import { type State, type Tile, makeWalkable, newState, step } from '@game/kernel';
 import { beforeAll, describe, expect, test } from 'vitest';
 
+import { routeLength } from '../e2e/walk';
+import { type BlocksFile, blockFeet } from '../src/painted-blocks';
 import type { GameSession } from '../src/session-surface';
 import { STEP_MS } from '../src/config';
 import { ART_PX, BODY_BOX, type Disc, type Open, Walker, boxFree, boxRoute, canEnter, trunkDiscsOf } from '../src/walking';
@@ -70,6 +72,19 @@ describe('the road over the painted valley', () => {
     const route = boxRoute(from, { tile: fire }, open, all, GRID);
     expect(route, `no walk for the box from the wake ${wake.join(',')} to the fire ${fire.join(',')}`).toBeDefined();
     expect(walkable(route!, from, free)).toBe(true);
+  });
+
+  test('the drawn north wall of the ruined hall is walked round: 26,9 is reached from 26,8, over 1000 px away and not one tile', () => {
+    const { open } = rig();
+    const blocks = JSON.parse(readFileSync(join(LAND, 'blocks.json'), 'utf8')) as BlocksFile;
+    const all = [...discs(), ...trunkDiscsOf(blockFeet(blocks), ORIGIN, ORIGIN)];
+    const from: [number, number] = [1676, 522];
+    const t0 = performance.now();
+    const route = boxRoute(from, { tile: [26, 9] }, open, all, 4);
+    console.log(`26,8 to 26,9: ${route ? Math.round(routeLength(from, route)) : 'no'} px in ${route?.length ?? 0} legs, searched in ${Math.round(performance.now() - t0)} ms`);
+    expect(route).toBeDefined();
+    expect(walkable(route!, from, (x, y) => boxFree(x, y, open, all))).toBe(true);
+    expect(routeLength(from, route!)).toBeGreaterThan(1000);
   });
 
   test('the same walk refuses a way the box cannot pass: a row of trunks 16 px apart shuts a lane that the tiles call open', () => {

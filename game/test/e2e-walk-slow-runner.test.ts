@@ -9,8 +9,8 @@ import { CROSS_TWO_POSES_PX, FreeWalk, legsFault, legsInconclusive, legsNote } f
 
 const KEY: Record<string, readonly [number, number]> = { ArrowUp: [0, -1], ArrowDown: [0, 1], ArrowLeft: [-1, 0], ArrowRight: [1, 0] };
 
-/** A page that draws a frame every `frameMs` and walks the held keys only on a frame, 24 art px of it; `shut` refuses a place. */
-function slowPage(frameMs: number, start: readonly [number, number], shut: (x: number, y: number) => boolean = () => false) {
+/** A page that draws a frame every `frameMs` and walks the held keys only on a frame, `stride` art px of it; `shut` refuses a place. */
+function slowPage(frameMs: number, start: readonly [number, number], shut: (x: number, y: number) => boolean = () => false, stride = 24) {
   const t0 = Date.now();
   const held = new Set<string>();
   const pressed: string[] = [];
@@ -23,8 +23,8 @@ function slowPage(frameMs: number, start: readonly [number, number], shut: (x: n
       const [dx, dy] = [...held].reduce(([a, b], k) => [a + KEY[k]![0], b + KEY[k]![1]], [0, 0]);
       const length = Math.hypot(dx, dy);
       if (done || length === 0) continue;
-      const nx = x + (dx / length) * 24;
-      const ny = y + (dy / length) * 24;
+      const nx = x + (dx / length) * stride;
+      const ny = y + (dy / length) * stride;
       if (!shut(nx, y)) x = nx;
       if (!shut(x, ny)) y = ny;
       done = Math.floor(x / 64) === want[0] && Math.floor(y / 64) === want[1];
@@ -48,7 +48,7 @@ function slowPage(frameMs: number, start: readonly [number, number], shut: (x: n
       }
     },
   };
-  return { page: page as unknown as Page, pressed, tile: () => [Math.floor(x / 64), Math.floor(y / 64)] };
+  return { page: page as unknown as Page, pressed, held: () => held.size, tile: () => [Math.floor(x / 64), Math.floor(y / 64)] };
 }
 
 async function walkTo(world: ReturnType<typeof slowPage>, tile: readonly [number, number]) {
@@ -76,6 +76,42 @@ describe('a held step on a slow runner', () => {
     await walkTo(world, [5, 6]);
     expect(world.pressed).toContain('ArrowLeft');
     expect(world.tile()).toEqual([5, 6]);
+  });
+});
+
+describe('a drawn wall across the step', () => {
+  afterEach(() => vi.useRealTimers());
+
+  /** Row 7 is shut from tile -1 to 11, so the tile under the feet's own is a long way round; the body walks 4 px every 50 ms (80 px/s) and slides along the wall while a key is held. */
+  function walledPage() {
+    const shutTile = (x: number, y: number) => y === 7 && x >= -1 && x <= 11;
+    const world = slowPage(50, [352, 430], (x, y) => [-14, 13].some((dx) => [-8, 7].some((dy) => shutTile(Math.floor((x + dx) / 64), Math.floor((y + dy) / 64)))), 4);
+    const seenHeld: number[] = [];
+    const page = world.page as unknown as { eval(expr: string): Promise<unknown> };
+    const plain = page.eval.bind(page);
+    page.eval = async (expr) => {
+      if (!expr.includes('kitFeet')) return plain(expr);
+      seenHeld.push(world.held());
+      const { feet } = (await plain('window.__walk.now()')) as { feet: [number, number] };
+      const open: Record<string, boolean> = {};
+      for (let y = -1; y <= 13; y++) for (let x = -2; x <= 12; x++) open[`${x},${y}`] = !shutTile(x, y);
+      return { f: feet, open, discs: [] };
+    };
+    return { world, seenHeld };
+  }
+
+  it('is walked round past the 10 s one tile has, with nothing held while the way is searched (the painted nightlies of 22 and 23.12.2026)', async () => {
+    vi.useFakeTimers();
+    const { world, seenHeld } = walledPage();
+    const t0 = Date.now();
+    let took = 0;
+    const walk = new FreeWalk(world.page, false).holdTo([5, 8], 'the tile below the wall').then(() => (took = Date.now() - t0));
+    const settled = walk.then(() => undefined, (e: Error) => e);
+    await vi.advanceTimersByTimeAsync(40_000);
+    expect(await settled).toBeUndefined();
+    expect(world.tile()).toEqual([5, 8]);
+    expect(took).toBeGreaterThan(10_000);
+    expect(seenHeld).toEqual([0]);
   });
 });
 
