@@ -73,8 +73,14 @@ const FADE = 14;
 /** where two slices meet, one may stand out over the other by a row or two: fewer open rows than this are a joint of the wood and no cut */
 const OPEN = 8;
 
+/** how far from a cut's own px its fade is read: one more than FADE, still under MARGIN, for the soft end of what lies past the cut */
+const SPAN = FADE + 1;
+const ACROSS = 2 * SPAN + 1;
+const round = (of: (dx: number, dy: number) => number): Float32Array => Float32Array.from({ length: ACROSS ** 2 }, (_, k) => of(Math.abs((k % ACROSS) - SPAN), Math.abs(Math.floor(k / ACROSS) - SPAN)));
 /** What is left of the height at each px round a cut's own, 0 at the cut and 1 from FADE px on. */
-const NEAR = Float32Array.from({ length: (2 * FADE + 1) ** 2 }, (_, k) => Math.min(1, Math.hypot((k % (2 * FADE + 1)) - FADE, Math.floor(k / (2 * FADE + 1)) - FADE) / FADE));
+const NEAR = round((dx, dy) => Math.min(1, Math.hypot(dx, dy) / FADE));
+/** The same for low growth past the cut: nothing over FADE px, where the slice's eased ground has all but run out, then back in two steps. */
+const PAST = round((dx, dy) => Math.max(0, Math.max(dx, dy) - FADE) / 2);
 
 /** Writes, a row, the column where a piece's outline is a straight cut on its left (`dir` 1) or its right (-1), or -1. */
 export function cutColumns(p: Pick<StandingPiece, 'w' | 'h' | 'alpha'>, dir: 1 | -1, out: Int16Array): void {
@@ -201,13 +207,15 @@ export function* heightSteps(pieces: readonly StandingPiece[], x0: number, y0: n
       if (!cut[i]) continue;
       const out = cut[i] === 1 ? -1 : 1;
       const foot = here[who[i]!]!.foot;
-      for (let v = Math.max(0, y - FADE); v <= Math.min(side - 1, y + FADE); v++) {
-        for (let u = Math.max(0, x - FADE); u <= Math.min(side - 1, x + FADE); u++) {
+      for (let v = Math.max(0, y - SPAN); v <= Math.min(side - 1, y + SPAN); v++) {
+        for (let u = Math.max(0, x - SPAN); u <= Math.min(side - 1, x + SPAN); u++) {
           const k = v * side + u;
-          const far = NEAR[(v - y + FADE) * (2 * FADE + 1) + u - x + FADE]!;
+          const at = (v - y + SPAN) * ACROSS + u - x + SPAN;
+          const q = plant[k] ? here[who[k]!]! : undefined;
+          // what begins under the cut goes on from it: at its full height it would start in a level line under wood that has gone down
+          if (who[k] === who[i] || (q && (Math.abs(q.foot - foot) <= FADE || q.y >= top + y))) keep[k] = Math.min(keep[k]!, NEAR[at]!);
           // low growth past the cut would take the slice's ground (TOUCH) and stand up where the slice has gone down
-          if (who[k] === who[i] || (plant[k] && Math.abs(here[who[k]!]!.foot - foot) <= FADE)) keep[k] = Math.min(keep[k]!, far);
-          else if (!on[k] && (u - x) * out > 0) keep[k] = 0;
+          else if (!on[k] && (u - x) * out > 0) keep[k] = Math.min(keep[k]!, PAST[at]!);
         }
       }
     }

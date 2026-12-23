@@ -104,6 +104,25 @@ describe('how high a tree stands out of the mist', () => {
     for (let x = 84; x < 99; x++) expect(Math.abs(at([wood, bush], x, 115) - at([wood, bush], x + 1, 115))).toBeLessThan(6);
   });
 
+  it('a tree that begins under a cut goes on from it and starts in no level line', () => {
+    // as piece 514 of the valley, whose box begins under the cut of the wood behind it: its first row stood 63 px high beside 9
+    const wood = solid(20, 10, 70, 90);
+    const front = solid(60, 100, 50, 80);
+    for (const x of [78, 82, 86, 89]) for (let y = 92; y < 122; y++) expect(Math.abs(at([wood, front], x, y) - at([wood, front], x, y + 1))).toBeLessThan(8);
+    // past the fade it stands at its own height
+    expect(at([wood, front], 80, 122)).toBe(at([front], 80, 122));
+    // a tree that begins higher than the cut stands before it whole
+    const before = solid(60, 30, 50, 150);
+    expect(at([wood, before], 89, 70)).toBe(at([before], 89, 70));
+  });
+
+  it('low growth past a cut comes back to its height with no step at the fade\'s end', () => {
+    // as piece 340 of the valley: the wood beside it stands on a ground far below, so what little of it is eased this far out still counts
+    const wood = solid(20, 30, 70, 100, { foot: 500 });
+    const low = solid(90, 60, 40, 50, { tall: false });
+    for (let x = 90; x < 128; x++) expect(Math.abs(at([wood, low], x, 80) - at([wood, low], x + 1, 80))).toBeLessThan(8);
+  });
+
   it('a cut is an outline that keeps its column, inside the box as well as at its side; a leaning one is none', () => {
     const [w, h] = [40, 100];
     const cutTo = (edge: (y: number) => number): number[] => {
