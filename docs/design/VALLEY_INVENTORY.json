@@ -5762,7 +5762,7 @@
     {
       "id": "ceosisrael/glade-figs#0",
       "kind": "node",
-      "where": "3,13",
+      "where": "1,11",
       "state": "rich",
       "frames": null,
       "note": "gives ceosisrael/fig; ceosisrael/kit:props/fig_bush",
@@ -5775,9 +5775,9 @@
       "where": "2,12",
       "state": "rich",
       "frames": null,
-      "note": "gives ceosisrael/fig; ceosisrael/kit:props/fig_bush",
+      "note": "gives ceosisrael/fig; ceosisrael/kit:props/fig_bush_b",
       "source": "content/extensions/ceosisrael/resources/glade-figs.json",
-      "sheet": "content/kit/ceosisrael/props/fig_bush.png"
+      "sheet": "content/kit/ceosisrael/props/fig_bush_b.png"
     },
     {
       "id": "ceosisrael/glade-figs#2",
@@ -5785,9 +5785,9 @@
       "where": "4,12",
       "state": "rich",
       "frames": null,
-      "note": "gives ceosisrael/fig; ceosisrael/kit:props/fig_bush",
+      "note": "gives ceosisrael/fig; ceosisrael/kit:props/fig_bush_b",
       "source": "content/extensions/ceosisrael/resources/glade-figs.json",
-      "sheet": "content/kit/ceosisrael/props/fig_bush.png"
+      "sheet": "content/kit/ceosisrael/props/fig_bush_b.png"
     },
     {
       "id": "core/bank-herbs#0",

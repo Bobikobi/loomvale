@@ -609,9 +609,9 @@ Taken under a painted base: the painting covers every tile, so the ground's tile
 | core/wolf-meat | item | carried | rich | hunted; core/base-kit:items/raw-meat | content/core/items/goods.json |
 | core/woven-mat | item | carried | rich | made; core/base-kit:items/woven-mat | content/core/recipes/woven-mat.json |
 | core/woven-reed-coat | item | carried | rich | made; core/base-kit:items/woven-reed-coat | content/core/recipes/woven-reed-coat.json |
-| ceosisrael/glade-figs#0 | node | 3,13 | rich | gives ceosisrael/fig; ceosisrael/kit:props/fig_bush | content/extensions/ceosisrael/resources/glade-figs.json |
-| ceosisrael/glade-figs#1 | node | 2,12 | rich | gives ceosisrael/fig; ceosisrael/kit:props/fig_bush | content/extensions/ceosisrael/resources/glade-figs.json |
-| ceosisrael/glade-figs#2 | node | 4,12 | rich | gives ceosisrael/fig; ceosisrael/kit:props/fig_bush | content/extensions/ceosisrael/resources/glade-figs.json |
+| ceosisrael/glade-figs#0 | node | 1,11 | rich | gives ceosisrael/fig; ceosisrael/kit:props/fig_bush | content/extensions/ceosisrael/resources/glade-figs.json |
+| ceosisrael/glade-figs#1 | node | 2,12 | rich | gives ceosisrael/fig; ceosisrael/kit:props/fig_bush_b | content/extensions/ceosisrael/resources/glade-figs.json |
+| ceosisrael/glade-figs#2 | node | 4,12 | rich | gives ceosisrael/fig; ceosisrael/kit:props/fig_bush_b | content/extensions/ceosisrael/resources/glade-figs.json |
 | core/bank-herbs#0 | node | 6,8 | rich | gives core/herb; core/base-kit:props/herb_plant | content/core/resources/bank-herbs.json |
 | core/bell-bushes#0 | node | 27,9 | rich | gives core/bellberry; core/base-kit:props/bush_berry | content/core/resources/bell-bushes.json |
 | core/bell-bushes#1 | node | 26,10 | rich | gives core/bellberry; core/base-kit:props/bush_berry | content/core/resources/bell-bushes.json |
