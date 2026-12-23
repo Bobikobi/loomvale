@@ -76,6 +76,8 @@ export const GRADE_POOL = { radius: 0.34 } as const;
  * The figure keeps her own colour through the grade (the owner, 30.11: the warm body of B turned yellow). The pass cannot tell her pixels from the ground's by their colour, so it reads the frame of
  * her sheet that was just drawn, laid over the screen where it was drawn (`figureRect`): where that frame is opaque, the warm, saturated skin (red over green over blue, saturation from `satMin` to
  * `satFull`) is kept. Stone (saturation about 0.55), grass and the dark outline are not warm enough or not warm at all, and take the grade as before.
+ * What stands in front of her is not her: the grass over her feet is taken off by the mask her own sprite wears (`uGrass`), and a trunk, a fence or a wall by a mask of her body less those
+ * (figure-mask.ts), which then stands in for her sheet.
  * Until 23.12 the place was an ellipse hung from her ground point, which stands over the drawn soles: it left her legs out and took in the ground round her head.
  */
 export const FIGURE_KEEP = { satMin: 0.58, satFull: 0.66 } as const;
@@ -354,6 +356,8 @@ uniform vec4 uFig;
 uniform sampler2D uBody;
 uniform vec4 uBox;
 uniform vec4 uCut;
+uniform sampler2D uGrass;
+uniform vec4 uGrassCut;
 uniform vec4 uSecA;
 uniform vec3 uSecB;
 uniform vec3 uWater;
@@ -419,7 +423,10 @@ void main () {
   float body = 0.0;
   if (uBox.w > 0.0) {
     vec2 q = (vec2(outTexCoord.x, 1.0 - outTexCoord.y) - uBox.xy) * uBox.zw;
-    if (q.x >= 0.0 && q.x < 1.0 && q.y >= 0.0 && q.y < 1.0) body = texture2D(uBody, uCut.xy + q * uCut.zw).a;
+    if (q.x >= 0.0 && q.x < 1.0 && q.y >= 0.0 && q.y < 1.0) {
+      body = texture2D(uBody, uCut.xy + q * uCut.zw).a;
+      if (uGrassCut.z > 0.0) body *= 1.0 - texture2D(uGrass, uGrassCut.xy + q * uGrassCut.zw).a;
+    }
   }
   float cmax = max(c.r, max(c.g, c.b));
   float csat = cmax > 0.0 ? (cmax - min(c.r, min(c.g, c.b))) / cmax : 0.0;

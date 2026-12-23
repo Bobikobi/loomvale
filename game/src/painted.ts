@@ -6379,6 +6379,16 @@ export class PaintedMount {
     return { w: m.w, h: m.h, padX: m.padX, padY: m.padY };
   }
 
+  /** The grass's mask over her feet, in her frame's own pixels, while the grass hides some of her (the grade's pass reads it, painted-grade.ts). */
+  get grassMaskFrame(): Phaser.Textures.Frame | undefined {
+    return this.grassMask?.tex.get();
+  }
+
+  /** Whether what stands before her is thinned over her now (the see-through window at least half open): her body shows through it. */
+  thinned(o: Phaser.GameObjects.Sprite | Phaser.GameObjects.Image): boolean {
+    return (this.seeMasks.get(o)?.k ?? 0) > 0.5;
+  }
+
   private dropSeeMask(s: Phaser.GameObjects.Sprite | Phaser.GameObjects.Image): void {
     const m = this.seeMasks.get(s);
     if (!m) return;

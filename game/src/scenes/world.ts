@@ -74,6 +74,7 @@ import { CastLayer, type Caster } from '../cast-layer';
 import { campMarkers } from '../camp-markers';
 import { restoreArtShown, slotCovered } from '../restore-art';
 import { TORCH_FLAME_FRAMES, TORCH_FLAME_MS, TORCH_PREFIX, torchAhead, torchCopy, torchFlameAt, torchPump, torchWork, untorched } from '../held-torch';
+import { type FigureCover, FigureMask } from '../figure-mask';
 import { FrameAlpha, NormalMaps, sheetKeyOf } from '../normal-maps';
 import { POOL_ART, PaintedPool, type PoolCaster, type PoolLight } from '../painted-pool';
 import { FlameOver, type FlameSplit } from '../flame-over';
@@ -1011,7 +1012,9 @@ export class WorldScene extends Phaser.Scene {
       if (this.built) this.cutPlayer();
     });
     const syncTwins = (): void => {
-      if (this.built) this.syncTwins();
+      if (!this.built) return;
+      this.syncTwins();
+      this.stepFigureMask();
     };
     this.events.on(Phaser.Scenes.Events.PRE_RENDER, syncTwins);
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => {
@@ -1019,6 +1022,8 @@ export class WorldScene extends Phaser.Scene {
       this.twins?.clear();
       this.twins = undefined;
       this.twinLifts = undefined;
+      this.figureMask?.destroy();
+      this.figureMask = undefined;
     });
     this.veil = this.add.container(0, 0, [this.mist, ...this.banks.map((b) => b.img), ...this.fogs, ...this.fogMotes]).setDepth(DEPTH.mist);
     this.bar = this.add.graphics().setDepth(DEPTH.fx);
@@ -6096,15 +6101,7 @@ export class WorldScene extends Phaser.Scene {
     const lo = from;
     const hi = Math.min(DEPTH.mist, from + 8 * T);
     // the scene holds thousands of things: the ones within a few tiles of the body are listed again when it has gone two tiles or every half second, and only they are read a frame
-    let near = this.coverNear.get(p);
-    if (!near || Math.abs(near.x - p.x) > 2 * T || Math.abs(near.y - p.y) > 2 * T || this.time.now - near.at > 500) {
-      const list: NearRec[] = [];
-      for (const g of this.scanNear(p)) list.push(this.recOf(g));
-      near = { x: p.x, y: p.y, at: this.time.now, list };
-      this.coverNear.set(p, near);
-      this.coverCounts.relists++;
-    }
-    const list = near.list;
+    const list = this.nearOf(p);
     this.coverCounts.nearRead += list.length;
     if (this.oldCovers) this.coversLong(p, pb, list, lo, hi, alphas, out, false);
     else {
@@ -6143,6 +6140,63 @@ export class WorldScene extends Phaser.Scene {
     }
     if (solo) this.endCovers();
     return out;
+  }
+
+  /** What stands within a few tiles of a body, listed again when it has gone two tiles or every half second. */
+  private nearOf(p: Phaser.GameObjects.Image | Phaser.GameObjects.Sprite): NearRec[] {
+    let near = this.coverNear.get(p);
+    if (!near || Math.abs(near.x - p.x) > 2 * T || Math.abs(near.y - p.y) > 2 * T || this.time.now - near.at > 500) {
+      const list: NearRec[] = [];
+      for (const g of this.scanNear(p)) list.push(this.recOf(g));
+      near = { x: p.x, y: p.y, at: this.time.now, list };
+      this.coverNear.set(p, near);
+      this.coverCounts.relists++;
+    }
+    return near.list;
+  }
+
+  private figureMask: FigureMask | undefined;
+  private readonly figureCovers: FigureCover[] = [];
+  private readonly figureBox = new Phaser.Geom.Rectangle();
+
+  /**
+   * What the grade's pass must not take for her: the grass over her feet, and what stands in front of her (figure-mask.ts). Run once every move, window and thinning of the frame is set (PRE_RENDER); the
+   * night's own gather runs before them, so its list of near things and its kept covers are used here and the places are read afresh. A box test comes first: with nothing before her nothing is made.
+   */
+  private stepFigureMask(): void {
+    const g = this.grade;
+    const m = app.painted;
+    if (!g?.active || !m) return;
+    const p = this.player;
+    g.grass = m.grassMaskFrame;
+    this.figureMask?.hide();
+    if (!p.visible) return;
+    const out = this.figureCovers;
+    out.length = 0;
+    const pb = p.getBounds(this.figureBox);
+    const lo = p.depth;
+    const hi = Math.min(DEPTH.mist, lo + 8 * T);
+    const alphas = (this.frameAlpha ??= new FrameAlpha((k) => this.normals?.alphaOf(k)));
+    const list = this.nearOf(p);
+    for (let i = 0; i < list.length; i++) {
+      const r = list[i]!;
+      const o = r.o;
+      if (!o.visible || o.depth <= lo || o.depth >= hi) continue;
+      const bw = Math.abs(o.displayWidth);
+      const bh = Math.abs(o.displayHeight);
+      const bx = o.x - o.originX * bw;
+      const by = o.y - o.originY * bh;
+      if (bx + bw <= pb.x || bx >= pb.right || by + bh <= pb.y || by >= pb.bottom) continue;
+      this.readNear(r);
+      // a piece thinned over her shows her through it
+      if (r.ok && !m.thinned(o)) this.coverFor(o, bx, by, bw, bh, alphas, out, false);
+    }
+    m.stripCovers(p, out);
+    if (out.length === 0) return;
+    const alpha = alphas.of(p.frame);
+    if (!alpha) return;
+    g.mask = this.figureMask ??= new FigureMask(this.renderer as Phaser.Renderer.WebGL.WebGLRenderer, POOL_ART);
+    g.mask.update(p, alpha, out);
   }
 
   /** The people's twins, drawn from this frame's lifts once the frame's moves and sheets are set (PRE_RENDER), so none trails its person by a frame. */
