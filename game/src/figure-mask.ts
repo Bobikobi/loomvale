@@ -31,6 +31,9 @@ export function figurePart(spr: Phaser.GameObjects.Sprite): FigurePart {
   return spr.isCropped && crop ? crop : (spr.frame as unknown as FigurePart);
 }
 
+/** From this share of the piece on, its window shows her as if nothing stood there (a full window takes 0.95); under it she fades out with the window, so her kept colour ends in no line. */
+const WINDOW_FULL = 0.9;
+
 /** The share of a piece its see-through window takes at a world point. */
 function windowAt(o: FigureWindow, x: number, y: number): number {
   const i = Math.floor((x - o.x) * o.art + o.w / 2);
@@ -39,7 +42,7 @@ function windowAt(o: FigureWindow, x: number, y: number): number {
 }
 
 /**
- * Lays the mask into `out` (rows of `stride`): the figure's alpha, 0 where a cover's pixel under the texel's centre is opaque (128 and up). `alpha` is her frame's, `aw` wide, read from (`ax`, `ay`)
+ * Lays the mask into `out` (rows of `stride`): the figure's alpha, 0 where a cover's pixel under the texel's centre is opaque (128 and up), the window's share of it where the cover is thinned over her. `alpha` is her frame's, `aw` wide, read from (`ax`, `ay`)
  * for `w` x `h` texels; texel (i, j) stands at world (x0 + (i + 0.5) * dx, y0 + (j + 0.5) * dy), `dx` negative when she is flipped. Returns how many of her opaque texels the covers took.
  */
 export function layFigureMask(out: Uint8Array, stride: number, alpha: ArrayLike<number>, aw: number, ax: number, ay: number, w: number, h: number, x0: number, y0: number, dx: number, dy: number, covers: readonly FigureCover[]): number {
@@ -72,8 +75,9 @@ export function layFigureMask(out: Uint8Array, stride: number, alpha: ArrayLike<
         const px = Math.floor(v.cutX + fu * v.cutW);
         if (px < 0 || px >= c.aw || c.alpha[(py * c.aw + px) * step + step - 1]! < 128) continue;
         if (c.crop && (px < c.crop[0] || py < c.crop[1] || px >= c.crop[2] || py >= c.crop[3])) continue;
-        if (c.open && windowAt(c.open, wx, wy) > 0.5) continue;
-        out[k] = 0;
+        const seen = c.open ? windowAt(c.open, wx, wy) / WINDOW_FULL : 0;
+        if (seen >= 1) continue;
+        out[k] = out[k]! * seen;
         taken++;
       }
     }

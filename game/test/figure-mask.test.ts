@@ -43,7 +43,15 @@ describe('her body less what stands in front of her', () => {
     const open = { data, w: 4, h: 1, x: 11, y: 20.25, art: 2, take: 0.95 };
     const bark = cover(10, 20, 2, 0.5, ['####']);
     expect(lay([{ ...bark, open }]).rows[0]).toBe('.#..');
-    expect(lay([{ ...bark, open: { ...open, take: 0.45 } }]).rows[0]).toBe('....');
+    expect(lay([{ ...bark, open: { ...open, take: 0 } }]).rows[0]).toBe('....');
+  });
+  test('where the window fades she fades with it, step by step, and a full window leaves her whole', () => {
+    const data = [255, 170, 85, 0].flatMap((a) => [255, 255, 255, a]);
+    const open = { data, w: 4, h: 1, x: 11, y: 20.25, art: 2, take: 0.95 };
+    const out = new Uint8Array(16);
+    const taken = layFigureMask(out, 4, BODY, 4, 0, 0, 4, 4, 10, 20, 0.5, 0.5, [{ ...cover(10, 20, 2, 0.5, ['####']), open }]);
+    expect([...out.subarray(0, 4)]).toEqual([255, 179, 89, 0]);
+    expect(taken).toBe(3);
   });
   test('a cropped piece covers with its shown rows only', () => {
     expect(lay([{ ...cover(10, 20, 2, 2, ['####', '####', '####', '####']), crop: [0, 1, 4, 2] }]).rows).toEqual(['####', '....', '####', '####']);
