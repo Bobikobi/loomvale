@@ -117,16 +117,17 @@ async function main(): Promise<void> {
         }
         await at(720, 'clear');
         for (const race of ['human', 'elf', 'skeleton']) for (const dir of ['down', 'left', 'up']) {
-          await page.eval(`(() => { window.__game.session.state.player.race = 'core/${race}'; })()`);
+          await page.eval(`(() => { window.__game.session.state.player.race = 'core/${race}'; window.__game.world.askFigure('core/${race}', 0); })()`);
+          await page.waitFor(`window.__game.world.figureHere(window.__game.session)`, race + "'s own sheets", 90_000);
           await stand(7, 7, dir); await frames(6); await sleep(1500); await stand(7, 7, dir); await frames(4);
           log('RACE', race, dir, JSON.stringify(await page.eval(`(() => { const p = window.__game.world.room.player; return { key: p.texture.key, frame: p.frame.name, scale: p.scaleX, origin: p.originY, y: p.y }; })()`)));
           await shot(`race-${race}-${dir}`);
         }
         // walking: a pose of the step every 6 units of ground, held still for the picture
         for (const race of ['human', 'elf', 'skeleton']) for (const k of [0, 1, 2]) {
-          await page.eval(`(() => { window.__game.session.state.player.race = 'core/${race}'; const r = window.__game.world.room; r.walk = () => {}; r.body.place([7, 7]); r.facing = 'left'; r.look = 'left'; r.drawBody(); r.body.moving = true; r.body.walked = ${k * 6}; r.faceFrame(); })()`);
+          await page.eval(`(() => { window.__game.session.state.player.race = 'core/${race}'; const r = window.__game.world.room; r.walk = () => {}; r.body.place([7, 7]); r.facing = 'left'; r.look = 'left'; r.drawBody(); r.body.moving = true; r.body.walked = ${k * 24}; r.faceFrame(); })()`);
           await frames(6); await sleep(800);
-          await page.eval(`(() => { const r = window.__game.world.room; r.body.moving = true; r.body.walked = ${k * 6}; r.faceFrame(); })()`); await frames(3);
+          await page.eval(`(() => { const r = window.__game.world.room; r.body.moving = true; r.body.walked = ${k * 24}; r.faceFrame(); })()`); await frames(3);
           log('WALK', race, k, JSON.stringify(await page.eval(`(() => { const p = window.__game.world.room.player; return { key: p.texture.key, frame: p.frame.name, scale: p.scaleX, origin: p.originY }; })()`)));
           await shot(`walk-${race}-${k}`);
         }
