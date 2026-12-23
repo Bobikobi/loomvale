@@ -192,7 +192,7 @@ function lightOf(box: HTMLElement, pieces: Piece[], v: Variant): void {
   if (!top) return;
   const w = box.clientWidth, hh = box.clientHeight;
   const r = box.getBoundingClientRect();
-  const light = el('wm-light', `left:${r.left + (box.clientLeft || 0)}px;top:${r.top + (box.clientTop || 0)}px;width:${w}px;height:${hh}px;${around(box.querySelector('.ui-plaque')?.getBoundingClientRect(), r)}`);
+  const light = el('wm-light', `left:${r.left + (box.clientLeft || 0)}px;top:${r.top + (box.clientTop || 0)}px;width:${w}px;height:${hh}px;${around(box.querySelector('.ui-plaque, .dialog-name')?.getBoundingClientRect(), r)}`);
   // the engraved line: the middle of the carved cord, the dark groove of the plain metal edge
   light.style.setProperty('--wm-line', `${top.cord ? top.thick / 2 - 2 : 1}px`);
   light.style.setProperty('--wm-wide', top.cord ? '4px' : '2px');
@@ -215,7 +215,7 @@ function lightOf(box: HTMLElement, pieces: Piece[], v: Variant): void {
   (box.parentNode as HTMLElement | null)?.append(light);
 }
 
-/** Takes the light off a window, and stops watching its size. */
+/** Takes the light off a window. */
 function lightOff(box: HTMLElement): void {
   (box.parentNode as HTMLElement | null)?.querySelector('.wm-light')?.remove();
 }
@@ -241,7 +241,8 @@ export function windowOpened(layer: Layer): void {
   dropLeaving();
   queueMicrotask(() => {
     const box = boxOf(layer);
-    if (!box?.isConnected || still()) return;
+    // closed before it was dressed: the leftover keeps the frame it has
+    if (!box?.isConnected || box.closest('.wm-leaving') || still()) return;
     const css = getComputedStyle(box, '::after');
     const pieces = piecesOf(css);
     if (!pieces.length) return;
@@ -250,6 +251,8 @@ export function windowOpened(layer: Layer): void {
     box.classList.add('wm-building');
     box.append(frame);
     window.setTimeout(() => {
+      // a closing has taken this frame's place: the drawn one stays held off for it
+      if (!frame.isConnected) return;
       frame.remove();
       box.classList.remove('wm-building');
     }, TIMING[v].open);
@@ -257,6 +260,9 @@ export function windowOpened(layer: Layer): void {
     watchSize(box, pieces, v);
   });
 }
+
+/** The watchers of open windows' sizes, ended at the closing. */
+const watchers = new WeakMap<HTMLElement, ResizeObserver>();
 
 function watchSize(box: HTMLElement, pieces: Piece[], v: Variant): void {
   if (typeof ResizeObserver !== 'function') return;
@@ -276,6 +282,7 @@ function watchSize(box: HTMLElement, pieces: Piece[], v: Variant): void {
     if (!box.classList.contains('wm-building')) pieces = piecesOf(getComputedStyle(box, '::after'));
     if (!still()) lightOf(box, pieces, v);
   });
+  watchers.set(box, watch);
   watch.observe(box);
   if (box.parentNode) watch.observe(box.parentNode as HTMLElement);
 }
@@ -298,6 +305,7 @@ export function windowClosed(layer: Layer, playClose: boolean): boolean {
   ghost.append(layer.el);
   // the window strip goes at once, but keeps its room: the window must not jump as it leaves
   if (layer.menu) layer.menu.setAttribute('style', 'visibility:hidden');
+  watchers.get(box)?.disconnect();
   const pieces = framed.get(box);
   box.querySelector('.wm-frame')?.remove();
   lightOff(box);
@@ -334,6 +342,8 @@ export function cardLeaving(card: HTMLElement): void {
   ghost.setAttribute('aria-hidden', 'true');
   ghost.removeAttribute('aria-label');
   card.before(ghost);
+  // the copy of a rim would close onto it a second time
+  ghost.querySelector('.wm-rim')?.remove();
   cardGhosts.set(card, ghost);
   window.setTimeout(() => { if (cardGhosts.get(card) === ghost) dropCard(card); }, TIMING.card);
 }

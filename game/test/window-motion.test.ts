@@ -102,6 +102,23 @@ describe.each(['a', 'b'] as const)('direction %s', (v) => {
     expect(ui.blocking).toBe(false);
   });
 
+  it('closed while still opening, keeps the drawn frame off until it is gone', async () => {
+    const ui = start(`?winmotion=${v}`);
+    openBag(ui);
+    await vi.advanceTimersByTimeAsync(TIMING[v].open - 20);
+    ui.closeAll();
+    await vi.advanceTimersByTimeAsync(40);
+    expect(all('.wm-leaving .wm-building')).toHaveLength(1);
+  });
+
+  it('closed before it was dressed, dresses nothing late', async () => {
+    const ui = start(`?winmotion=${v}`);
+    openBag(ui);
+    ui.closeAll();
+    await vi.advanceTimersByTimeAsync(0);
+    expect(all('.wm-light')).toEqual([]);
+  });
+
   it('opens and closes ten times fast and leaves one window, then none', async () => {
     const ui = start(`?winmotion=${v}`);
     for (let i = 0; i < 10; i++) {

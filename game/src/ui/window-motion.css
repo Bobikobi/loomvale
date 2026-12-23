@@ -25,13 +25,13 @@
   overflow: hidden;
 }
 
-/* over the drawn frame, a pseudo-element of the same box that would win a tie by coming last; under the title */
+/* the drawn frame's own height, so a title plate stays over it */
 :root[data-winmotion] .wm-frame {
-  z-index: 4;
+  z-index: 3;
 }
 
 /* beside the window, over it and under the item's card and the window strip; its place and size are set by script */
-:root[data-winmotion] .panel-layer > .wm-light {
+:root[data-winmotion] .layer > .wm-light {
   position: fixed;
   inset: auto;
   z-index: 1;
@@ -129,6 +129,17 @@
   filter: brightness(1) saturate(1);
 }
 
+/* reduced motion switched on over an open window: its light goes at once */
+:root[data-winmotion][data-motion='reduced'] .wm-light {
+  display: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root[data-winmotion] .wm-light {
+    display: none;
+  }
+}
+
 /* ---- the movement */
 
 @media (prefers-reduced-motion: no-preference) {
@@ -154,7 +165,7 @@
     transition: filter 160ms ease-out;
   }
 
-  :root[data-winmotion]:not([data-motion='reduced']) .wm-leaving .panel-layer > .panel.ui-window,
+  :root[data-winmotion]:not([data-motion='reduced']) .wm-leaving .layer > .ui-window,
   :root[data-winmotion]:not([data-motion='reduced']) .wm-leaving .item-plaque {
     animation: wm-fade-out 170ms ease-in forwards;
   }
