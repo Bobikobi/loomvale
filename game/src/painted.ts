@@ -1477,7 +1477,8 @@ export class PaintedMount {
           if (bitmap) this.groundBaked.push({ unit: from, bitmap });
           this.bakeEnded(ms < 0 ? `the bake of ${from} failed` : undefined);
         };
-        worker.onerror = (e) => this.bakeEnded(e.message);
+        // a script that does not load gives a plain event with no message, and `undefined` would read as a bake that ended well
+        worker.onerror = (e) => this.bakeEnded(e.message || 'its worker did not load');
         this.bakeWorker = worker;
       }
       this.baking.add(key);
