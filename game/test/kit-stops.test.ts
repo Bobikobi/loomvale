@@ -73,6 +73,7 @@ const SHUT_BEHIND = [
   'core/founder at 19,6',
   'core/base-kit:props/dead_tree at 1,21',
   'core/base-kit:props/rubble at 3,22',
+  'ceosisrael/glade-figs#0 at 1,11',
   'core/bell-bushes#0 at 27,9',
   'core/berry-bushes#0 at 10,8',
   'core/berry-bushes#3 at 11,11',
