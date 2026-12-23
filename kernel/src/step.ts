@@ -44,6 +44,7 @@ import {
   type Attribute,
   type FireState,
   type HuntBatch,
+  type OnceFind,
   type Pack,
   type HuntStock,
   LEGACY_STARTERS,
@@ -66,6 +67,7 @@ import {
   itemSize,
   groundKey,
   mergeWear,
+  onceLeft,
   burnsAsWood,
   campBuilt,
   effectValue,
@@ -902,6 +904,7 @@ function dig(ctx: Ctx, spotId: string, at: Tile): void {
   }
   // the spot opens when any of its finds fits, so the one drawn may not: it lies at the feet, as a dressed animal's goods do
   if (found && take(ctx, found, 1, true) < 1) layRest(ctx, found, 1);
+  else if (found && d.pocket !== undefined) tookOnce(ctx, spotId, found);
   if (!found) ctx.events.push({ e: 'nothing', verb: 'dig' });
   if (tool) wearTool(ctx, tool);
   node.readyAt = ctx.tick + ms + mulDiv(d.respawn_ms, wait, 1000);
@@ -1016,7 +1019,7 @@ function takeRows(ctx: Ctx, spotId: string, row: number | undefined, at: Tile): 
   held.rows.forEach((item, i) => {
     if (row !== undefined && i !== row) return void kept.push(item);
     if (fits(item)) {
-      take(ctx, item, 1);
+      if (take(ctx, item, 1) > 0 && held.once) tookOnce(ctx, spotId, item);
     } else {
       kept.push(item);
       left[item] = (left[item] ?? 0) + 1;
@@ -2172,6 +2175,7 @@ function fall(ctx: Ctx): void {
   const batches: HuntStock = {};
   const spent: Record<string, number> = {};
   const outing = p.outing;
+  const finds = outing?.once;
   if (outing) {
     for (const item of Object.keys(outing.gained).sort()) {
       const qty = Math.min(outing.gained[item] ?? 0, p.bag[item] ?? 0);
@@ -2202,6 +2206,8 @@ function fall(ctx: Ctx): void {
     };
     if (Object.keys(batches).length > 0) pack.batches = batches;
     if (Object.keys(spent).length > 0) pack.wear = spent;
+    const once = onceLeft(finds, pack.items);
+    if (once.length > 0) pack.once = once;
     (p.packs ??= []).push(pack);
     laid = pack;
   }
@@ -2260,6 +2266,13 @@ function takePack(ctx: Ctx, id: number, at: Tile, index?: number): void {
       delete pack.wear?.[item];
     }
   }
+  if (pack.once) {
+    const left = onceLeft(pack.once, pack.items);
+    // taken back, a find that comes once is at stake again on the walk the player is on
+    for (const f of pack.once) if (!left.includes(f) && taken.some((t) => t.item === f.item)) tookOnce(ctx, f.spot, f.item);
+    if (left.length > 0) pack.once = left;
+    else delete pack.once;
+  }
   if (pack.wear && Object.keys(pack.wear).length === 0) delete pack.wear;
   if (pack.batches && Object.keys(pack.batches).length === 0) delete pack.batches;
   if (Object.keys(pack.items).length === 0) {
@@ -2289,7 +2302,8 @@ function takePack(ctx: Ctx, id: number, at: Tile, index?: number): void {
 
 /**
  * The packs whose game day is over are gone (G81). A stone in one goes home to the spot it came from, as a thrown stone does
- * (a stone with no emptied spot of its kind just leaves the world), counted from the tick the pack ended.
+ * (a stone with no emptied spot of its kind just leaves the world), counted from the tick the pack ended. A find that comes once
+ * goes back to its spot too, which opens again (DECISIONS.md, 2026-10-10, "No way back is ever closed").
  */
 function sweepPacks(ctx: Ctx): void {
   const { b, s, tick } = ctx;
@@ -2297,6 +2311,7 @@ function sweepPacks(ctx: Ctx): void {
   if (!p.packs) return;
   for (const pack of p.packs) {
     if (pack.until > tick) continue;
+    for (const find of pack.once ?? []) reopen(ctx, find);
     for (const [item, qty] of Object.entries(pack.items)) {
       if (b.params.liftables[item]?.class !== 'hand') continue;
       for (let i = 0; i < qty; i++) lendStone(b, p, '', item, pack.until);
@@ -2304,6 +2319,20 @@ function sweepPacks(ctx: Ctx): void {
   }
   p.packs = p.packs.filter((pack) => pack.until > tick);
   if (p.packs.length === 0) delete p.packs;
+}
+
+/** A find that comes once went into the bag on an outing: a fall would take it, so the outing remembers its spot. Safe ground has no outing, and there nothing is at stake. */
+function tookOnce(ctx: Ctx, spot: string, item: string): void {
+  const outing = ctx.s.player.outing;
+  if (outing) (outing.once ??= []).push({ spot, item });
+}
+
+/** The spot of a find that comes once holds it again: a pocket's own spot as if never dug, a searchable with the row back inside. */
+function reopen(ctx: Ctx, { spot, item }: OnceFind): void {
+  const { b, s } = ctx;
+  if (b.instances[spot]?.kind === 'treasure') delete s.nodes[spot];
+  const held = s.searched?.[spot];
+  if (b.searchables[spot]?.once && held?.once) held.rows.push(item);
 }
 
 // ------------------------------------------------------------------ helpers
@@ -2756,6 +2785,11 @@ function removeItem(ctx: Ctx, itemId: string, qty: number, quiet = false): HuntB
   if (outing && gained !== undefined) {
     if (gained > qty) outing.gained[itemId] = gained - qty;
     else delete outing.gained[itemId];
+    if (outing.once) {
+      const once = onceLeft(outing.once, outing.gained);
+      if (once.length > 0) outing.once = once;
+      else delete outing.once;
+    }
   }
   if (!quiet) ctx.events.push({ e: 'spend', item: itemId, qty });
   // a worn unit that leaves the bag comes off
