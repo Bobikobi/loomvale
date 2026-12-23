@@ -196,20 +196,25 @@ describe('one air', () => {
     expect(met).toBeGreaterThan(10);
     expect(bad.slice(0, 5)).toEqual([]);
 
-    // the shortest gathering a card may write: the cloud only rises toward the first drop, and every number is a number
+    // the shortest gathering a card may write: the cloud only rises toward the first drop, and every number is a number.
+    // The day before is one with a bare sky, found by looking, so that the rise is the gathering's own.
+    const clear = (draw: number): SkyDay => ({ word: 'clear', draw });
+    const bare = [...Array(200).keys()].find((d) => [12, 14, 16, 18].every((h) => airAt({ dayLengthMs: D, rows: ROWS, ago: clear(5), yesterday: clear(6), today: clear(d), tomorrow: clear(d) }, VALLEY_AIR, h * HOUR, DATE, out).cloud < 0.13))!;
+    expect(bare).toBeGreaterThanOrEqual(0);
     for (const gather of [0.5, 0.75, 1]) {
       const card = airCard({ 'spell.gather': gather });
-      const sky: Sky = { dayLengthMs: D, rows: ROWS, ago: { word: 'clear', draw: 5 }, yesterday: { word: 'clear', draw: 6 }, today: { word: 'clear', draw: 1 }, tomorrow: { word: 'rain', draw: 14 } };
+      const sky: Sky = { dayLengthMs: D, rows: ROWS, ago: clear(5), yesterday: clear(6), today: clear(bare), tomorrow: { word: 'rain', draw: 14 } };
       const wrong: string[] = [];
       let last = 0;
-      for (let x = 20 * HOUR; x < D; x += MINUTE) {
+      for (let x = 18 * HOUR; x < D; x += MINUTE) {
         const a = airAt(sky, card, x, DATE, out);
         if (!Number.isFinite(a.cloud) || !Number.isFinite(a.light) || !Number.isFinite(a.dark)) wrong.push(`${x}: not a number`);
-        if (x > D - gather * HOUR && a.cloud < last - 1e-9) wrong.push(`${x}: the cloud fell from ${last} to ${a.cloud} while gathering`);
+        if (a.cloud < last - 1e-9) wrong.push(`${x}: the cloud fell from ${last} to ${a.cloud} while gathering`);
         last = a.cloud;
       }
       expect(wrong.slice(0, 3), `a gathering of ${gather} h`).toEqual([]);
-      expect(last, `a gathering of ${gather} h ends under a deck`).toBeGreaterThan(0.8);
+      expect(airAt(sky, card, D - 2 * HOUR, DATE, out).cloud, `a gathering of ${gather} h has not begun two hours before`).toBeLessThan(0.6);
+      expect(airAt(sky, card, D - 0.2 * HOUR, DATE, out).cloud, `a gathering of ${gather} h ends under a deck`).toBeGreaterThanOrEqual(VALLEY_AIR['spell.deck'] - 1e-9);
     }
   });
 
