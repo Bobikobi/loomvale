@@ -146,7 +146,7 @@ import { WildLife } from './wildlife';
 import { passageAt } from '../sea';
 import { BIRDS, CUE_LOOK, cueGain } from '../cues';
 import { nodeLook } from '../growth';
-import { drawingAt, familyOf } from '../nodedrawing';
+import { drawingAt, emptyOf, familyOf } from '../nodedrawing';
 import { nearBy } from '../cover-near';
 import { OPEN_MOST, OpenCovers } from '../cover-open';
 import { peekOnStep, type Tile } from '../peek';
@@ -2345,7 +2345,7 @@ export class WorldScene extends Phaser.Scene {
         // the flip stays through its stages: a stump and a sapling stand the way the tree stood
         const spr = kitSprite(this, cx, bottom, standing).setOrigin(0.5, 1).setDepth(bottom).setFlipX(mirroredAt(baseName(r.sprite), inst.x, inst.y));
         this.nodes.set(id, spr);
-        const animated = [standing, r.sprite_empty].some((ref) => ref && (this.b.sprites[ref]?.frames ?? 1) > 1);
+        const animated = [standing, emptyOf(r, standing)].some((ref) => ref && (this.b.sprites[ref]?.frames ?? 1) > 1);
         if (RICH.motion && animated) this.cycles.push(this.sway(spr, hash(inst.x, inst.y)));
       } else {
         const t = this.b.treasures[inst.source];
