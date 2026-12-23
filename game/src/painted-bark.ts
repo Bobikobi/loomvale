@@ -10,11 +10,28 @@ import { app } from './app';
 import { familyOf } from './nodedrawing';
 import barkData from './painted-bark.json';
 import { SPREAD, barkNameOf, kindOf, readBarkSet, recolour, shiftTrunk, trunkShift, variantOf, type BarkSet, type RawBarkSet, type Recoloured } from './painted-bark-core';
+import carriedData from './painted-carried.json';
+import { carriedSheetOf, carriedTones, dressCarried, type CarriedZones } from './painted-carried-core';
+
+/** The kit's picture of the large stone, the one the lift and carry clips hold. */
+const GROUND_STONE = 'core/base-kit:items/stone';
+const ZONES = carriedData as unknown as CarriedZones;
 
 /** the bark data a place gives, by scene id (painted-bark.json: docs/art/reuse/painted-bark/ramps.py writes the ramps, the kinds are written by hand); undefined for a land that has none */
 export function barkSetOf(sceneId: string): BarkSet | undefined {
   const raw = (barkData as unknown as Record<string, RawBarkSet | undefined>)[sceneId];
   return raw && readBarkSet(raw);
+}
+
+/** What of a texture's storage a sheet written over needs: its own settings, handed back as they were. */
+interface SheetStore {
+  readonly flipY: boolean;
+  readonly wrapS: number;
+  readonly wrapT: number;
+  readonly minFilter: number;
+  readonly magFilter: number;
+  readonly format: number;
+  update(source: unknown, width: number, height: number, flipY: boolean, wrapS: number, wrapT: number, minFilter: number, magFilter: number, format: number): void;
 }
 
 export class PaintedBark {
@@ -44,6 +61,59 @@ export class PaintedBark {
     const { scaleX, scaleY, originX, originY } = o;
     o.setTexture(nk);
     o.setOrigin(originX, originY).setScale(scaleX, scaleY);
+  }
+
+  /** The lift and carry sheets whose stone still wears the kit's greys, and the ground's colours for it. */
+  private carried: string[] | undefined;
+  private tones: Map<number, number> | undefined;
+
+  /**
+   * The large stone in a figure's lift and carry sheets takes the colours it has on this land's ground (painted-carried-core.ts), one sheet a call, each once, as the sheets of a race arrive:
+   * asked at the slow beat, never by the frame; the sheet on screen (`shown`) goes first. The sheet's own texture is written over (every reader of a clip knows it by its key, and its silhouette is the same), so nothing is drawn or kept more.
+   */
+  stepCarried(shown: string): void {
+    const sprites = app.bundle?.sprites;
+    if (!sprites) return;
+    this.carried ??= Object.keys(sprites).filter((k) => ZONES[carriedSheetOf(k) ?? '']);
+    const key = this.carried.includes(shown) ? shown : this.carried.find((k) => this.textures.exists(k));
+    if (!key || !(this.tones ??= this.stoneTones())) return; // the ground's stone is not here yet: asked again
+    const sheet = this.pixels(key);
+    if (!sheet) return;
+    this.carried.splice(this.carried.indexOf(key), 1);
+    const t0 = performance.now();
+    const { width, height } = sheet;
+    const c = document.createElement('canvas');
+    c.width = width;
+    c.height = height;
+    const data = dressCarried(sheet.data, width, height, sprites[key]!.w, ZONES[carriedSheetOf(key)!]!, this.tones);
+    c.getContext('2d')!.putImageData(new ImageData(data as unknown as Uint8ClampedArray<ArrayBuffer>, width, height), 0, 0);
+    const source = this.textures.get(key).source[0]!;
+    source.image = c as unknown as HTMLImageElement;
+    const g = source.glTexture as unknown as SheetStore | null;
+    g?.update(c, width, height, g.flipY, g.wrapS, g.wrapT, g.minFilter, g.magFilter, g.format);
+    this.spent += performance.now() - t0;
+    this.made++;
+  }
+
+  private stoneTones(): Map<number, number> | undefined {
+    if (!this.textures.exists(GROUND_STONE)) return undefined;
+    this.skin(GROUND_STONE, 0, 0); // makes the ground's copy where none lies in sight yet
+    const to = this.base.get(GROUND_STONE);
+    const from = to && this.pixels(GROUND_STONE);
+    return from && to ? carriedTones(from.data, to.data) : undefined;
+  }
+
+  /** A whole texture's pixels, or undefined where it has no picture to read. */
+  private pixels(key: string): ImageData | undefined {
+    const source = this.textures.get(key).source[0];
+    const img = source?.image as CanvasImageSource | undefined;
+    if (!source || !img) return undefined;
+    const c = document.createElement('canvas');
+    c.width = source.width;
+    c.height = source.height;
+    const x = c.getContext('2d', { willReadFrequently: true })!;
+    x.drawImage(img, 0, 0);
+    return x.getImageData(0, 0, c.width, c.height);
   }
 
   private make(key: string, name: string, nk: string, v: number): boolean {
