@@ -41,11 +41,20 @@ describe('how high a tree stands out of the mist', () => {
     expect(at(t, 150, 65)).toBe(0);
   });
 
-  it('the growth on a slice\'s own floor stands on the slice\'s ground, and what only touches its top keeps its own', () => {
-    // the fern and the bush of the wood by the ruins (pieces 509 and 547 of the valley), and a thicket that ends just under a slice's top (279 and 329)
+  it('the growth on a slice\'s own floor stands on the slice\'s ground where a tree stands behind the slice, and what only touches its top keeps its own', () => {
+    // the fern and the bush of the wood by the ruins (pieces 509 and 547 of the valley, 492 behind them), and a thicket that ends just under a slice's top (279 and 329)
     const slice = { x: 1074, y: 1381, w: 91, h: 83 };
-    expect(groundLines([{ x: 1073, y: 1368, w: 54, h: 43 }, slice])[0]).toEqual({ foot: 1464, tall: true });
-    expect(groundLines([{ x: 1078, y: 1318, w: 54, h: 71 }, slice])[0]).toEqual({ foot: 1389, tall: false });
+    const behind = { x: 1014, y: 1294, w: 124, h: 95 };
+    expect(groundLines([{ x: 1073, y: 1368, w: 54, h: 43 }, slice, behind])[0]).toEqual({ foot: 1464, tall: true });
+    expect(groundLines([{ x: 1078, y: 1318, w: 54, h: 71 }, slice, behind])[0]!.foot).toBe(1389);
+  });
+
+  it('the firs before low growth alone keep their own ground, with no hard arc of mist over them', () => {
+    // pieces 311, 320 and 329 at tile 4,14; and a tall tree in front of the slice (421 and 448) is not behind it
+    const slice = { x: 146, y: 832, w: 111, h: 85 };
+    const firs = [{ x: 186, y: 816, w: 45, h: 57 }, { x: 133, y: 835, w: 60, h: 56 }];
+    expect(groundLines([...firs, slice]).slice(0, 2)).toEqual([{ foot: 873, tall: false }, { foot: 891, tall: false }]);
+    expect(groundLines([{ x: 1670, y: 1103, w: 18, h: 12 }, { x: 1671, y: 1109, w: 60, h: 86 }, { x: 1631, y: 1172, w: 69, h: 93 }])[0]).toEqual({ foot: 1115, tall: false });
   });
 
   it('is undefined where no tall tree reaches, so an empty tile costs no upload', () => {
