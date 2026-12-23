@@ -1,0 +1,44 @@
+{
+  "note": "Maru's cellar, the two pieces of 3b (public #1521): a bed and the stairs down to it. Neither exists in the kit (searched 22.12: content/kit/core/props, tools/kit-gen/drafts.jsonl (only `inn_bed`: from above, a 16 px-era draft, wrong view for the front-on room), docs/art, docs/art/reuse). Each redraws the nearest kit sprite of the same maker and wood (the new desk, the counter) as a new object, spelled out in `detail`. Sizes in art pixels at 64 per tile: the bed two tiles wide, the stairs one tile.",
+  "entries": [
+    {
+      "name": "maru_bed",
+      "ref": "props/maru_desk",
+      "what": "a plain wooden bed for one man",
+      "width": 128,
+      "height": 96,
+      "anchor": "bottom",
+      "style": "rich",
+      "ramps": [
+        "wood",
+        "bark",
+        "linen"
+      ],
+      "style_refs": [
+        "content/kit/core/props/maru_desk.png",
+        "content/kit/core/props/counter.png"
+      ],
+      "detail": "a plain wooden bed of an old ranger's cellar, seen from the front and a little above like the reference, two tiles wide: a low plank headboard at the back, a straw-filled mattress under a rough undyed linen sheet turned down at the top, one flat pillow, a folded dull grey-green wool blanket at the foot, a low plank footboard in front and four short square legs. Warm worn oak, a lit top edge, a darker front, calm grain; the linen cream and dusty, the blanket muted. No floor, no wall, no shadow and nothing under it, the legs simply end; no letters or words. Match the references' surface exactly: the same muted, dusty brown wood with fine speckled noise over every surface, a low-saturation palette with no bright orange or golden highlights; keep the shapes big and simple.",
+      "canvas": 1152
+    },
+    {
+      "name": "maru_stairs",
+      "ref": "props/maru_desk",
+      "what": "a wooden stair going down through a floor",
+      "width": 64,
+      "height": 64,
+      "anchor": "bottom",
+      "style": "rich",
+      "ramps": [
+        "wood",
+        "bark"
+      ],
+      "style_refs": [
+        "content/kit/core/props/maru_desk.png",
+        "content/kit/core/props/counter.png"
+      ],
+      "detail": "a short wooden stair going down through a square opening in a plank floor, seen from the front and a little above like the reference, one tile wide: a rectangular dark opening with a plank frame around it, four plain wooden steps going down into the dark toward the back, each lower and darker than the one above, and a simple plain wooden handrail on the right side on two short posts. Warm worn oak, a lit top edge on the frame and the top step, the opening deep blue-black. No wall and no room around it, only the frame and the stair; no letters or words. Match the references' surface exactly: the same muted, dusty brown wood with fine speckled noise over every surface, a low-saturation palette with no bright orange or golden highlights; keep the shapes big and simple.",
+      "canvas": 640
+    }
+  ]
+}

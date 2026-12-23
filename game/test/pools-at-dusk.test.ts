@@ -48,7 +48,7 @@ function town() {
   const view = { x: 0, y: 0, width: 480, height: 270, right: 480, bottom: 270 };
   Object.assign(w, {
     b: bundle, falling: false, lanternFor: undefined, dark: { setVisible() {} }, player: { x: 200, y: 150 },
-    lamps: [{ x: 210, y: 150, head: 30 }], windows: [], fires: new Map(), campArt: new Map(), cameras: { main: { worldView: view, zoom: 4 } }, time: { now: 0 },
+    lamps: [{ x: 210, y: 150, head: 30 }], windows: [], fires: new Map(), campArt: new Map(), bowls: [], cameras: { main: { worldView: view, zoom: 4 } }, time: { now: 0 },
     poolCasters: vi.fn(() => []), townCasters: () => [], momentGlow: new MomentLight(),
   });
   const at = (minute: number): void => {
@@ -143,7 +143,7 @@ test('the marker of a camp fire not built is no body of the night: its copy show
   const seen: boolean[] = [];
   const casts = vi.fn((s: { visible: boolean }, _night: boolean) => (seen.push(s.visible), false));
   const campLit = new Set<string>();
-  Object.assign(w, { campArt: new Map([[id, spr]]), campLit, flamesOver: new WeakMap(), flameCount: 0, coversOf: () => [], beginCovers() {}, endCovers() {}, fireCasts: casts, lampPosts: [], ensureOwnFire() {}, fireSide: [] });
+  Object.assign(w, { campArt: new Map([[id, spr]]), campLit, flamesOver: new WeakMap(), flameCount: 0, bowls: [], coversOf: () => [], beginCovers() {}, endCovers() {}, fireCasts: casts, lampPosts: [], ensureOwnFire() {}, fireSide: [] });
   Object.assign(app.painted!, { baseMode: 'table' });
   const frame = (minute: number): void => {
     at(minute);

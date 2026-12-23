@@ -16,6 +16,8 @@ import type { Trim } from './render-trim';
 
 /** What the page UI asks of whichever world is on screen: the Phaser scene of /play/ or the three.js world of /play3d/. */
 export interface WorldView {
+  /** the room the player is in, while they are in one: `sleeping` while a night in its bed passes behind the dark */
+  readonly room?: { readonly sleeping: boolean } | undefined;
   bind(session: GameSession): void;
   interact(): void;
   /** the jump (DECISIONS 2026-11-22); the 3D door is paused (DECISIONS 2026-10-26) and has none until it returns */
