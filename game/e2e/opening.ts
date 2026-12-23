@@ -193,7 +193,7 @@ window.__e2e = (() => {
         .map(([id, i]) => ({ id, x: i.x, y: i.y, ready: (s.state.nodes[id]?.readyAt ?? 0) <= s.tick }));
     },
     /** Shortest walk to a tile from which a tile of rect is the one in front; each step is asked from the tile it leaves, so a rock face is crossed only at a crossing (G68).
-     * `shut` lists steps ("x,y>x,y") the body found walled off: the tiles do not know the walls the plate draws. */
+     * shut lists steps ("x,y>x,y") the body found walled off: the tiles do not know the walls the plate draws. */
     plan(rect, shut = []) {
       const me = walker();
       return search(rect, me.pos, (x, y, from) => me.open(x, y, from) && !shut.includes(from + '>' + x + ',' + y));
@@ -469,6 +469,11 @@ class Player {
     for (let cleared = 0; ; cleared++) {
       const plan = await this.page.eval<Plan | null>(`__e2e.plan(${JSON.stringify(rect)}, ${JSON.stringify(this.walled)})`);
       if (plan) return plan;
+      // a tree felled or a place restored since can have opened a step noted as walled: with no other road, the notes are dropped and tried again
+      if (this.walled.length > 0) {
+        this.walled.length = 0;
+        continue;
+      }
       // a ready plant, stone or log stands in the way as a wall does and opens its tile once it is taken (the road to the collapsed hall
       // runs down the east side of the night ruins past the lone log at 45,25): the player takes what shuts the road, as a player does
       const block = cleared < 3 ? await this.page.eval<Blocker | null>(`__e2e.blocker(${JSON.stringify(rect)})`) : null;
@@ -505,6 +510,8 @@ class Player {
       const open = await this.page.eval<boolean>(`__e2e.open(${next[0]}, ${next[1]})`);
       if (!open) return false;
       if (!(await this.walk.holdStep(next, `the ${d} tile of the way`))) {
+        // a plant or stone that grew back on the tile meanwhile shuts it for a while only: the next plan sees that by itself
+        if (!(await this.page.eval<boolean>(`__e2e.open(${next[0]}, ${next[1]})`))) return false;
         this.walled.push(`${at.join(',')}>${next.join(',')}`);
         console.log(`[${this.name}] a drawn wall shuts the step ${at.join(',')} to ${next.join(',')}: another road`);
         return false;
