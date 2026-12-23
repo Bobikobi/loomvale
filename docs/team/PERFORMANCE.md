@@ -49,12 +49,15 @@ Also:
   - mains or battery written into the record
 
   Anything else is an indication, not proof.
+- **A held layer must draw what play draws.** A `hold=` lever that only stops a layer (the wind) keeps the layer's cull, and whoever quotes a count names the layers its levers hide (the counter gate: the crowns' sun flecks under `wind`). Until 22.12 a held wind drew every bush mesh of the valley, 6 to 14 draws a frame that no player had (#1767).
+- **A rise in a count is a cause to find, not a price to note.** The bush meshes' 93 draws were first written down as the meshes' own cost, then as the gate's fault. One frame's draw list, with and without them, showed 324 strips of the walls that the meshes had asked for (#1767).
 - **`frame:gate` includes the night camp scene,** the slowest one, beside the noon town.
 - **Pixel-equal at night needs the deterministic render mode.** A claim that a change draws the same picture at night counts only once `pixel:compare --control` reads 0 there.
 
 ## 4. Structure before slices
 
 - **Structural items go first.** A mend worth under 0.3 ms waits while a structural item worth 1 ms or more is open.
+- **A lit batch holds one texture pair.** Under the light each change of colour or relief sheet is a draw and two binds of its own, so pieces that stand in numbers share a sheet; a sheet for each kind of piece is paid at every change between them.
 - **Name the function before the cause.** A cause is named from a profile's function-level split, never from a label: on 17.12 "pool key 19.8 ms" turned out to be 1 to 3 ms of keying and 13.4 ms of lighting.
 - **The ceiling before the build.** What a frame saves when the part is removed whole is read first (`pnpm feel:split`, a profile, an entry of `DECISIONS.md`) and stands in the pull request as `Ceiling: <ms> <scene> from <where>`. No mend can save more than that.
 - **The measured cost decides.** Before a speed mend is chosen, its row in the budget table and the largest open structural item are compared. The larger measured cost goes first.
