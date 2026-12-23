@@ -8,6 +8,7 @@
  * `test` sends the pushed commit of a branch (this one, or --ref): typecheck, the painted build and the tests, which are
  * `pnpm test:changed --stage handover` unless --files or --stage says otherwise. It prints the run's link. With --wait it asks every 30 s and
  * brings the result into DIR (default .scratch/remote/<job>): result.json, one log a step, and the build in DIR/game-dist.
+ * Without --out only a branch's last two results stay there; a folder named with --out is never removed.
  * `stills` builds the branch there and takes the list's scenes from it (`pnpm stills`, painted-stills.ts); with --beside the same scenes from a second
  * branch's build on the same machine, and the pixels that differ. The pictures come into DIR/stills.
  * `get` brings the result of a run that was sent without --wait.
@@ -20,8 +21,8 @@
  */
 import { execFileSync, spawnSync } from 'node:child_process';
 import { randomBytes } from 'node:crypto';
-import { existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmdirSync, rmSync } from 'node:fs';
-import { join, resolve } from 'node:path';
+import { existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmdirSync, rmSync, writeFileSync } from 'node:fs';
+import { dirname, join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { readSize, readStills } from '../still-list';
 import { KINDS, STAGES, TEST_STEPS, type Job, type Kind, type Result, type Stage, type TestStep } from './runner';
@@ -359,7 +360,16 @@ async function bring(repo: string, run: Run, outArg: string | undefined): Promis
   }
   // an empty folder the caller made gives way
   if (existsSync(out)) rmdirSync(out);
+  if (outArg === undefined) writeFileSync(join(part, OWN), String(Date.now()));
   renameSync(part, out);
+  if (outArg === undefined && result) {
+    try {
+      for (const old of dropOld(dirname(out), result.ref)) console.log(`removed an older result of ${result.ref}: ${old}`);
+    } catch (e) {
+      // the tidying never changes the run's answer
+      console.log(`older results stay: ${e instanceof Error ? e.message : String(e)}`);
+    }
+  }
   if (built) console.log(`the painted build (${result?.painted} pictures): ${join(out, 'game-dist')}`);
   if (existsSync(join(out, 'stills'))) console.log(`the stills: ${join(out, 'stills')}`);
   const v = verdict(run, result);
@@ -371,6 +381,22 @@ async function bring(repo: string, run: Run, outArg: string | undefined): Promis
   const minutes = ((Date.parse(run.updated_at) - Date.parse(run.created_at)) / 60_000).toFixed(1);
   console.log(`${v.line}${result ? ` (${result.ref} at ${result.sha.slice(0, 8)})` : ''}, ${minutes} minutes from start to end\nfiles: ${out}\n${run.html_url}`);
   return v.code;
+}
+
+/** In a folder this command named itself, with the time its files came; a folder named with --out has none. */
+export const OWN = '.by-remote';
+/** Removes a branch's results in `root` but the newest two, and says which went. Only folders with the mark: one named with --out may lie beside them and is somebody's to keep. */
+export function dropOld(root: string, ref: string): string[] {
+  const own = readdirSync(root).flatMap((name) => {
+    const dir = join(root, name);
+    // a folder still being filled is somebody's download
+    if (name.endsWith('.part') || !existsSync(join(dir, OWN)) || !existsSync(join(dir, 'result.json'))) return [];
+    const of = (JSON.parse(readFileSync(join(dir, 'result.json'), 'utf8')) as Result).ref;
+    return of === ref ? [{ dir, at: Number(readFileSync(join(dir, OWN), 'utf8')) }] : [];
+  });
+  const old = own.sort((a, b) => b.at - a.at).slice(2).map((r) => r.dir);
+  for (const dir of old) rmSync(dir, { recursive: true, force: true });
+  return old;
 }
 
 /** Where the files go. A folder that holds something is refused: an old result must never answer for a new run. */
