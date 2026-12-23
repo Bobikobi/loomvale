@@ -147,7 +147,7 @@ export function readWaiting(repo: string): Record<string, string> {
   try {
     return JSON.parse(readFileSync(path, 'utf8')) as Record<string, string>;
   } catch (err) {
-    throw new Error(`${WAITING_FILE} cannot be read (a merge conflict left in it?): ${err instanceof Error ? err.message : String(err)}`);
+    throw new Error(`${WAITING_FILE} cannot be read (a merge conflict left in it?): ${err instanceof Error ? err.message : String(err)}`, { cause: err });
   }
 }
 
