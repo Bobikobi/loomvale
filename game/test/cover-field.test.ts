@@ -139,6 +139,40 @@ describe('the covers listed by change', () => {
     expect(f.over(p, boxOf(p), p.depth).map((x) => x.o)).toEqual([speck]);
   });
 
+  it('an animal that stood for long and is set down before a body from far away is its cover in that same gather', () => {
+    const body = thing(1000, 1000);
+    const animal = thing(3000, 3000);
+    // enough things that the table's own round does not come to the animal by chance
+    const all = [body, ...Array.from({ length: 400 }, (_, i) => thing(6000 + i * 40, 6000)), animal];
+    const f = field(all);
+    const covers = (): number[] => {
+      f.begin();
+      return f.over(body, boxOf(body), body.depth).map((r) => r.o.id);
+    };
+    covers();
+    // it went out of sight and came back once in its life, long ago
+    animal.visible = false;
+    for (let i = 0; i < 40; i++) covers();
+    animal.visible = true;
+    for (let i = 0; i < 400; i++) expect(covers()).toEqual([]);
+    Object.assign(animal, { x: 1000, y: 1004, depth: body.depth + 1 });
+    expect(covers()).toEqual([animal.id]);
+  });
+
+  it('a body asked for at two depths keeps a list for each', () => {
+    const body = thing(1000, 1000);
+    const front = thing(1000, 1004, { depth: body.depth + 3 });
+    const between = thing(1000, 1002, { depth: body.depth + 1 });
+    const f = field([body, front, between]);
+    const ask = (lo: number): number[] => f.over(body, boxOf(body), lo).map((r) => r.o.id);
+    for (let i = 0; i < 5; i++) {
+      f.begin();
+      expect(ask(body.depth)).toEqual([between.id, front.id]);
+      expect(ask(body.depth + 2)).toEqual([front.id]);
+    }
+    expect(f.counts.made).toBe(2);
+  });
+
   it('a hidden thing whose picture was taken from the page is read without its size, and is a thing again with a new picture', () => {
     const p = thing(100, 100);
     const bush = thing(104, 108, { frame: null, visible: false });

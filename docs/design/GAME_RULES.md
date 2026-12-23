@@ -592,7 +592,8 @@ section 4.9.
 - **G81 A death leaves a pack, first come, everywhere.** The outing's finds
   lie where the body fell as a pack any player next to it may take, first
   come, the dead player included, in the marked zone as anywhere; it is gone
-  a game day later. Nothing more is taken: not a tool, not a worn thing, not
+  a game day later, and a find in it that comes once is back at its spot
+  (DECISIONS 2026-10-10). Nothing more is taken: not a tool, not a worn thing, not
   what the player made, not gold (G33; the owner, 20.10, round 2).
 - **G83 A fight shows its bars.** A foe carries its health and its breath as
   two small bars over its head while it fights, and so does the other player
