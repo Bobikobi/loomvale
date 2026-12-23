@@ -89,7 +89,20 @@ async function main(): Promise<void> {
       log('in the valley, painted ground', await page.eval(`!!window.__game.painted`));
       await at(720, 'clear');
       await place();
-      if (MODE === 'look') {
+      if (MODE === 'lamps') {
+        // the two open doors by night from the square, in the full frame, the player out of the way
+        const pell = await page.eval<[number, number]>(`(() => { const b = window.__game.bundle, n = b.npcs['core/trader'], q = b.map.slots.find((x) => x.id === n.place.slot); return [q.x, q.y]; })()`);
+        await at(1320, 'clear');
+        await size(1920, 1080);
+        for (const [name, d] of [['maru', door], ['pell', pell]] as const) {
+          await page.eval(`(() => { const g = window.__game, s = g.session; s.pos = [${d[0]} + 2, ${d[1]} + 3]; s.facing = 'down'; g.world.placePlayer(${d[0]} + 2, ${d[1]} + 3); })()`);
+          await frames(10);
+          log('DOORS', name, JSON.stringify(await page.eval(`(() => { const all = Object.values(window.__game.painted ?? {}).concat(Object.values(window.__painted ?? {})); const ds = window.__game.painted?.doors ?? window.__painted?.doors ?? all.find((v) => v && v.entries && v.hold); if (!ds) return Object.keys(window.__painted ?? {}); window.__doors = ds; ds.hold([${d[0]}, ${d[1]}], 1); return ds.entries.map((e) => [e.door.house, e.door.tile, e.t]); })()`)));
+          await frames(10); await sleep(1500); await frames(4);
+          log('LIT', name, JSON.stringify(await page.eval(`window.__doors.entries.filter((e) => e.held).map((e) => [e.door.house, e.shown, !!e.glow?.visible, e.glow?.alpha, !!e.room, e.error])`)));
+          await shot(`lamps-${name}`);
+        }
+      } else if (MODE === 'look') {
         await enter();
         log('painted room', await page.eval(`!!window.__game.world.room.house`));
         await size(1920, 1080);
