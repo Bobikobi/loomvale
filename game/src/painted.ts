@@ -33,7 +33,7 @@ import { PaintedBark, barkSetOf } from './painted-bark';
 import { whereItShows } from './fog-skip';
 import { FOG_FLAT_LEVER, FootRows, ROWS_LEVER, WATER_STALE_LEVER, flatFog, groundLit } from './hold-rows';
 import type { CasterCover } from './pool-casters';
-import { dryTiles, openWater } from './painted-wild';
+import { dryTiles, openWater, waterAtMuzzle } from './painted-wild';
 import { PaintedBlades, readBlades, type BladesLoad } from './painted-blades';
 import { PaintedThreads } from './painted-threads';
 import { ShadeCopies, bladeShade, maskRows } from './painted-blades-core';
@@ -48,7 +48,7 @@ import { type GroundKinds, type WaterMask, kindAt, parseGround } from './painted
 import { chimneyAir, FIREFLY_DARKNESS, pieceColumn, type AirSource } from './air-core';
 import { ambientOf } from './ambient';
 import { RICH } from './config';
-import { feetBelow, takesHour } from './kitart';
+import { baseScale, feetBelow, takesHour } from './kitart';
 import { familyOf } from './nodedrawing';
 import { castScaled } from './painted-scale';
 import { silhouettePoints } from './painted-silhouette';
@@ -299,7 +299,7 @@ interface WorldShape extends Phaser.Scene {
   /** what the air rises from in the world: fires, the camp fire and quest targets (world.ts) */
   airSources(): AirSource[];
   /** the one layer the moments play through (world.ts); absent on a scene without it */
-  effects?: Pick<import('./effect-layer').EffectLayer, 'thrower'>;
+  effects?: Pick<import('./effect-layer').EffectLayer, 'thrower' | 'ringer'>;
   /** where leaves and butterflies are born: the grove's and the meadow's tiles in view (world.ts) */
   airZones(): AirNow['zones'];
   /** the rain's strength now, 0 on a dry day, in a room or with motion off, and the mark a drop leaves at a world point (world.ts) */
@@ -1659,7 +1659,10 @@ export class PaintedMount {
     const cull = installPaintedOffview(w, () => rowsHeld || this.hold.has(OFFVIEW_CULL_LEVER), this.offviewWork);
     this.air = undefined;   // its images were the last scene's
     // what a moment throws (a step, a blow, a catch) is this land's own air; held, the air throws nothing
-    if (w.effects) w.effects.thrower = (texture, style, x, y, ground, n) => !this.hold.has('air') && this.airOf().throwBits(texture, style, x, y, ground, n);
+    if (w.effects) {
+      w.effects.thrower = (texture, style, x, y, ground, n) => !this.hold.has('air') && this.airOf().throwBits(texture, style, x, y, ground, n);
+      w.effects.ringer = (kind, x, y, n) => void (this.hold.has('air') || this.airOf().throwRings(kind, x, y, n));
+    }
     this.chimneyRising = undefined;
     // an emitter the scene adds later (a burst's) is idle from the moment it is added: it would otherwise draw one frame before hideAir
     // (the scene's event fires after the object's own, which put it on the update list, so the removal takes)
@@ -3440,6 +3443,13 @@ export class PaintedMount {
   dryTiles(width: number, height: number): readonly number[] {
     if (!this.dryFor || this.dryFor.of !== this.waterReach) this.dryFor = { of: this.waterReach, tiles: dryTiles(this.waterReach, this.scene.cell, this.x0, this.y0, width, height) };
     return this.dryFor.tiles;
+  }
+
+  /** Where a drinking animal's ring lies, world px: the drawn water at its muzzle (world px) or just past it; undefined when there is none. */
+  drinkSpot(x: number, y: number, toward: number): { x: number; y: number } | undefined {
+    const k = this.scene.cell / T;
+    const at = waterAtMuzzle(this.waterReach, (x - this.x0 * T) * k, (y - this.y0 * T) * k, toward);
+    return at && { x: at[0] / k + this.x0 * T, y: at[1] / k + this.y0 * T };
   }
 
   /** Where the fish and the float of a fishing spot on map tile (x, y) are drawn, world px: the nearest drawn water with room for them (painted-wild.ts openWater); undefined while the water is unread or none is near. */
@@ -5758,7 +5768,8 @@ export class PaintedMount {
 
   /**
    * The scale of the figure as this scene draws it against FIG_REF_ROWS: the median over the race's facing-down walk sheet's frames of the rows from the
-   * highest to the lowest opaque pixel, in art pixels, read once a session (not the current texture, so a turn or a step never resizes the window).
+   * highest to the lowest opaque pixel, in art pixels, read once a session (not the current texture, so a turn or a step never resizes the window). The rows are taken at that
+   * sheet's own scale: at the scale of the sheet she happened to play at the first read, any standing or walking clip (the human's from the front are shown at 0.698) made the window two thirds of her, ending at her neck.
    */
   private figScale(p: Phaser.GameObjects.Sprite): number {
     if (this.figK > 0) return this.figK;
@@ -5774,8 +5785,8 @@ export class PaintedMount {
     const px = ctx.getImageData(0, 0, c.width, c.height).data;
     const rows: number[] = [];
     const f0 = names.length ? tex.get(names[0]!) : undefined;
+    const apf = baseScale(tex.key) * ART;
     if (f0) {
-      const apf = (p.displayHeight * ART) / 128;
       this.figPts.push(...silhouettePoints(px, c.width, { x: f0.cutX, y: f0.cutY, w: f0.cutWidth, h: f0.cutHeight }, SEE_SAMPLE, apf));
     }
     for (const n of names) {
@@ -5792,8 +5803,7 @@ export class PaintedMount {
       }
       if (top >= 0) rows.push(bot - top + 1);
     }
-    const artPerFrame = (p.displayHeight * ART) / 128;
-    this.figK = rows.length ? (median(rows) * artPerFrame) / FIG_REF_ROWS : 1;
+    this.figK = rows.length ? (median(rows) * apf) / FIG_REF_ROWS : 1;
     return this.figK;
   }
 
