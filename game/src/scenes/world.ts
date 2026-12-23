@@ -65,7 +65,7 @@ import { StoneLayer } from './stones';
 import { ARMS_STONE_KIND, HAND_STONE_KIND } from '../stone-art';
 import { sound, type Heard, type Owner } from '../audio';
 import { BLOW_GAIN } from '../audio/heard';
-import { SONG_OF, crossfadeMs, musicState, signalsOf, type MusicState } from '../audio/state';
+import { MusicHold, SONG_OF, crossfadeMs, musicState, signalsOf } from '../audio/state';
 import { DIG_SPOT_SPRITE, FOG_SPRITE, RICH, T } from '../config';
 import { SignBoards } from '../sign-boards';
 import { FAR_BELL, SMOKE_PUFFS, farBellDue, nearestChimney, smokeAlpha, smokeAt } from '../hookbridge';
@@ -889,7 +889,7 @@ export class WorldScene extends Phaser.Scene {
   /** the ground a drawn wolf runs on, and the mends and camp it was worked out for */
   private wolfGround: { key: string; walk: (x: number, y: number) => boolean } | undefined;
   /** the music's state asked for last (audio/state.ts) */
-  private musicNow: MusicState | undefined;
+  private readonly musicHold = new MusicHold();
 
   constructor() {
     super('world');
@@ -3116,7 +3116,7 @@ export class WorldScene extends Phaser.Scene {
     for (const h of this.hazards) h.run = undefined;
     this.wild?.reset();
     this.wolfGround = undefined;
-    this.musicNow = undefined;
+    this.musicHold.reset();
     this.lanternFor = undefined;
     this.hinted.clear();
     this.inside.clear();
@@ -5686,18 +5686,15 @@ export class WorldScene extends Phaser.Scene {
 
   /**
    * The music follows the state (audio/state.ts): near death, a fight, a hunt, night outside the town, else
-   * the routine, crossfaded within two seconds and back to the routine when a state ends. The hour is the
+   * the routine, held for a second, crossfaded within two, and back to the routine when a state ends. The hour is the
    * shade's, so the music waits for the shade's first look at this session's hour. Called only in a started
    * session, so this is also where the music's files may first be asked for.
    */
   private playSong(s: GameSession): void {
     if (this.wasNight === undefined) return;
-    const state = musicState(signalsOf(this.b, s.state, this.wasNight));
-    if (state !== this.musicNow) {
-      const from = this.musicNow;
-      this.musicNow = state;
-      sound.music(SONG_OF[state], crossfadeMs(from, state));
-    }
+    const fighting = this.fightOn?.attacking(s.tick) === true;
+    const change = this.musicHold.take(musicState(signalsOf(this.b, s.state, this.wasNight, fighting)), this.time.now);
+    if (change) sound.music(SONG_OF[change.to], crossfadeMs(change.from, change.to));
     // after the state is asked for, so a save that wakes into the night fetches the night's file, not the routine's
     sound.playBegan();
   }
