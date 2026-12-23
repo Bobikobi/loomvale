@@ -1,0 +1,6 @@
+## 2026-12-23 ✅ A crown of leaves carries a relief map of its leaves, with no dome over its outline
+**Chosen:** the glade's figs' maps are made from the fine part of the drawing's lightness alone (`LEAF_RELIEF`, `LEAFY` in `tools/src/kit/normals.ts`), as the painting's own pieces' are. The figs' colours take the mean of the leaf and wood ramps' near steps (`even`, `crown` in `painted-bark.json`, kind `fig`).
+**Why (measured):** the noon sun stands on the viewer's side (its shadows fall up the picture), so a dome's top turns away from it. In the noon frame a fig's crown lost about 20 L* in its top quarter, the painted oak beside it 0 to 2. Mean up-facing of the top quarter: figs 0.63, painted oak 0.00, every kind of painted piece 0 at the median, rocks too. The grain (pixels unlike all their neighbours): 21 to 25% of the crown, the painted oaks 4 to 6%, now 3 to 4%; two steps of the ramp side by side lie 10 Lab apart.
+**Held:** `pnpm check` refuses a new crown (green on half its pixels) that faces up by more than 0.25. `DOMED_CROWNS` lists the ones that wait: the kit's oak, bushes, tall grass and a herb, the painted woods and the cut berry bushes.
+**Not in it:** stones. The painting's own have no dome either.
+**Retry when:** the listed ones are mended, in a change of their own. Model: Claude Opus 5.6. Link: #1874.

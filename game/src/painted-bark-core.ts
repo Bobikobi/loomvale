@@ -40,6 +40,13 @@ export interface Kind {
   scale: number;
   dim: number;
   spread: number;
+  /**
+   * how many steps of the ramp to each side a pixel's colour is the mean of (0 or none: the step itself). The ramp is the plate's pixels sorted by lightness, so two steps side by side
+   * may be a blue green and a brown green: on a crown of broad even leaves that reads as grain.
+   */
+  even?: number;
+  /** the share of the leaf ramp a crown's ranks span (0.88 when none is given: the ramp's palest leaves are left to the painting) */
+  crown?: number;
   /** the plate's own kind this one stands beside and is drawn to match (a kit oak among the painting's oaks): the one kind it need not sit apart from */
   plate?: string;
 }
@@ -103,8 +110,8 @@ export const BARK_PLANS: Readonly<Record<string, Pick>> = {
   dead_tree: () => 'wood',
   bush_berry: (k) => (k === 'red' ? null : 'leaf'),
   // the glade's fig tree: leaves and bark in the painting's colours, its purple figs in their own. The kit's dark leaf edges are near-black violet (L under 19): they are leaf in the crown, bark at the foot.
-  fig_tree: (k, L, y) => (k === 'red' || (k === 'other' && L > 19) ? null : k === 'wood' && y > 0.55 ? 'wood' : k !== 'leaf' && y > 0.72 ? 'wood' : 'leaf'),
-  fig_tree_empty: (k, _L, y) => (k === 'wood' && y > 0.55 ? 'wood' : k !== 'leaf' && y > 0.72 ? 'wood' : 'leaf'),
+  fig_tree: (k, L, y) => (k === 'red' || (k === 'other' && L > 19) ? null : y > 0.8 || (k === 'wood' && y > 0.55) || (k !== 'leaf' && y > 0.72) ? 'wood' : 'leaf'),
+  fig_tree_empty: (k, _L, y) => (y > 0.8 || (k === 'wood' && y > 0.55) || (k !== 'leaf' && y > 0.72) ? 'wood' : 'leaf'),
   // the grey of the stone only: its moss and grass tufts (leaf green) keep their own colours (manager 20.12)
   standing_stone: (k) => (k === 'leaf' || k === 'red' ? null : 'stone'),
 };
@@ -127,7 +134,7 @@ export function kindOf(set: BarkSet, piece: string): Kind | undefined {
 }
 
 /** The kit dithers its trunk's browns into the foliage, one pixel at a time; drawn from the wood ramp each is a bright red dot in the crown. A wood pixel with no wood among its 8 neighbours and leaf
- * colour on half of them or more is such a speck. Only for the pieces that hold a crown (`oakPick`); `group` is each pixel's class by the plan. Each speck comes with the leaf pixels beside it. */
+ * colour on half of them or more is such a speck. Only for the pieces that hold a crown (`oakPick` and the figs); `group` is each pixel's class by the plan. Each speck comes with the leaf pixels beside it. */
 function specks(data: Uint8ClampedArray, w: number, h: number, group: readonly (BarkClass | null)[]): Map<number, number[]> {
   const out = new Map<number, number[]>();
   for (let i = 0; i < w * h; i++) {
@@ -179,7 +186,7 @@ export function recolour(data: Uint8ClampedArray, w: number, h: number, piece: s
     cls.push(L0[i]! < 0 ? null : pick(classOf(data[p]!, data[p + 1]!, data[p + 2]!), L0[i]!, Math.floor(i / w) / h));
   }
   // a speck stays in the bark's ranking, so every other pixel keeps the tone it had; only its own colour is replaced, below
-  const dotted = pick === oakPick ? specks(data, w, h, cls) : new Map<number, number[]>();
+  const dotted = pick === oakPick || piece.startsWith('fig_tree') ? specks(data, w, h, cls) : new Map<number, number[]>();
   for (let i = 0; i < w * h; i++) {
     const k = cls[i];
     if (!k) continue;
@@ -210,9 +217,10 @@ export function recolour(data: Uint8ClampedArray, w: number, h: number, piece: s
       let j = i;
       while (j < g.length && g[j]![0] - g[i]![0] < 0.01) j++;
       let q = 0.03 + (0.94 * (i + j)) / 2 / g.length;
-      if (k === 'leaf') q *= 0.88;
+      if (k === 'leaf') q *= kind.crown ?? 0.88;
       else if (k === 'wood') q *= kind.scale;
-      const m = ramp[Math.min(ramp.length - 1, Math.floor(q * ramp.length))]!;
+      const step = Math.min(ramp.length - 1, Math.floor(q * ramp.length));
+      const m = kind.even ? evenStep(ramp, step, kind.even, k === 'leaf') : ramp[step]!;
       const dim = k === 'wood' ? kind.dim : 1;
       for (let n = i; n < j; n++) {
         const px = g[n]![1];
@@ -230,6 +238,14 @@ export function recolour(data: Uint8ClampedArray, w: number, h: number, piece: s
     out.copyWithin(i * 4, q * 4, q * 4 + 3);
   }
   return { data: out, trunk: Int32Array.from(trunk) };
+}
+
+/** The mean of the ramp's steps within `n` of step `at`; of a leaf ramp only their greener half (the lowest a* of CIELAB), for its brown greens would grey the mean. */
+function evenStep(ramp: Ramp, at: number, n: number, leaf: boolean): Rgb {
+  let near = ramp.slice(Math.max(0, at - n), at + n + 1);
+  if (leaf) near = near.map((c) => ({ c, a: labOf(c[0], c[1], c[2])[1] })).sort((p, q) => p.a - q.a).slice(0, Math.ceil(near.length / 2)).map(({ c }) => c);
+  const mean = (k: 0 | 1 | 2): number => near.reduce((sum, c) => sum + c[k], 0) / near.length;
+  return [mean(0), mean(1), mean(2)];
 }
 
 /** The ramp's own reach, in L* and in hue (the 2nd to 98th percentile of its steps): a trunk is never drawn outside it. */

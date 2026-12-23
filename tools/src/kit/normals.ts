@@ -20,6 +20,25 @@ import { PNG } from 'pngjs';
 
 /** The generator's settings and their version: a change to either makes every map stale until `pnpm kit:normals` runs again. */
 export const NORMALS = { version: 3, lumK: 0.5, lumSigma: 4, smooth: 2, strength: 0.8 } as const;
+export interface Relief {
+  lumK: number;
+  lumSigma: number;
+  smooth: number;
+  strength: number;
+  /** no dome over the outline: the height is the lightness's fine part alone */
+  flat?: true;
+}
+/**
+ * A crown in the painting's manner. The painting's own trees carry a map of their leaves alone: over any band of rows it faces the viewer (docs in decisions/2026-12-23-crown-maps-without-a-dome.md).
+ * The noon sun stands on the viewer's side, so a dome's top turns away from it and a crown loses about 20 L* there, where the painted oak beside it loses none.
+ */
+export const LEAF_RELIEF: Relief = { lumK: 1, lumSigma: 1, smooth: 0, strength: 2, flat: true };
+/** The kit pieces whose map is made so. */
+export const LEAFY = /^props\/fig_tree(_empty)?(_[bc])?$/;
+/** The generator's settings for a sprite. */
+export function reliefOf(name: string): Relief {
+  return LEAFY.test(name) ? LEAF_RELIEF : NORMALS;
+}
 
 const INF = 1e20;
 
@@ -64,6 +83,56 @@ export function normalsCover(kitId: string, name: string): boolean {
 export function mapClash(spriteFile: string, files: ReadonlySet<string>): string | undefined {
   const nf = normalFileOf(spriteFile);
   return files.has(nf) ? `its normal map would be written over the sprite ${nf}: rename that sprite (a sprite's name may not end in _n beside one of the same name without it)` : undefined;
+}
+
+/** A picture whose opaque pixels are green on this share or more is a crown of leaves. */
+export const CROWN_GREEN = 0.5;
+/** How far up the top quarter of a crown's map may face on the mean (the green channel, -1 to 1): a dome reads 0.6, the painting's own oak 0.0. */
+export const CROWN_LEAN = 0.25;
+
+/**
+ * How green a picture is, and how far up its map faces over the top quarter of its opaque rows. `map` may be half the picture's size.
+ * `rect`: one piece of a sheet of pieces.
+ */
+export function crownLean(pic: PNG, map: PNG, rect = { sx: 0, sy: 0, w: pic.width, h: pic.height }): { green: number; lean: number } {
+  const rows: { green: number; opaque: number; up: number }[] = [];
+  const kx = map.width / pic.width;
+  const ky = map.height / pic.height;
+  for (let y = rect.sy; y < rect.sy + rect.h; y++) {
+    const row = { green: 0, opaque: 0, up: 0 };
+    for (let x = rect.sx; x < rect.sx + rect.w; x++) {
+      const i = (y * pic.width + x) * 4;
+      if (pic.data[i + 3]! < 128) continue;
+      const [r, g, b] = [pic.data[i]!, pic.data[i + 1]!, pic.data[i + 2]!];
+      row.opaque++;
+      if (g > r && g > b) row.green++;
+      row.up += map.data[(Math.min(map.height - 1, Math.floor(y * ky)) * map.width + Math.min(map.width - 1, Math.floor(x * kx))) * 4 + 1]! / 127.5 - 1;
+    }
+    if (row.opaque > 0) rows.push(row);
+  }
+  const sum = (of: typeof rows, k: 'green' | 'opaque' | 'up'): number => of.reduce((n, r) => n + r[k], 0);
+  const top = rows.slice(0, Math.max(1, Math.round(rows.length / 4)));
+  return rows.length === 0 ? { green: 0, lean: 0 } : { green: sum(rows, 'green') / sum(rows, 'opaque'), lean: sum(top, 'up') / sum(top, 'opaque') };
+}
+
+/**
+ * The crowns whose map was a dome when the rule came (23.12): a list that only gets shorter (tools/test/kit-normals.test.ts). A kit sprite by `<kit>:<name>`, a painted land's sheet by its key,
+ * or one kind of a sheet by `<key>#<kind>`.
+ */
+export const DOMED_CROWNS: ReadonlySet<string> = new Set([
+  'core/base-kit:props/tree_oak', 'core/base-kit:props/young_tree', 'core/base-kit:props/bush_berry', 'core/base-kit:props/bush_berry_c', 'core/base-kit:props/bush_empty',
+  'core/base-kit:props/grass_tall', 'core/base-kit:props/grass_tall_c', 'core/base-kit:props/herb_plant_b',
+  'painted:valley-v1.woods', 'painted:valley-v1.cuts#props/bush_berry', 'painted:valley-v1.cuts#props/bush_empty',
+]);
+/** Green pictures that are no crown of leaves. */
+const GREEN_NO_CROWN = /:props\/counter_/;
+
+/** What is wrong with a crown's map: a dome over the outline, which the noon sun leaves dark on top. Undefined for a map without one, for a picture that is no crown and for the listed ones. */
+export function domeProblem(key: string, pic: PNG, map: PNG, rect?: { sx: number; sy: number; w: number; h: number }): string | undefined {
+  if (DOMED_CROWNS.has(key) || GREEN_NO_CROWN.test(key)) return undefined;
+  const { green, lean } = crownLean(pic, map, rect);
+  if (green < CROWN_GREEN || lean <= CROWN_LEAN) return undefined;
+  return `is a crown of leaves whose normal map is a dome over its outline: the top quarter faces up by ${lean.toFixed(2)} (at most ${CROWN_LEAN}; the painting's own oaks read 0), so the noon sun leaves it dark on top; add its name to LEAFY (tools/src/kit/normals.ts) and run "pnpm kit:normals --force <name>"`;
 }
 
 /** The first 16 hex of the sha256 of a file's bytes. */
@@ -204,7 +273,7 @@ function maskedBlur(v: Float64Array, mask: Uint8Array, w: number, h: number, s: 
 }
 
 /** The normal map of one frame: `rgba` is w x h x 4 bytes; the result is the same size. */
-export function normalFrame(rgba: Uint8Array | Buffer, w: number, h: number, o: typeof NORMALS = NORMALS, open?: OpenEdges): Uint8Array {
+export function normalFrame(rgba: Uint8Array | Buffer, w: number, h: number, o: Relief = NORMALS, open?: OpenEdges): Uint8Array {
   const N = w * h;
   const out = new Uint8Array(N * 4);
   const mask = new Uint8Array(N);
@@ -226,12 +295,12 @@ export function normalFrame(rgba: Uint8Array | Buffer, w: number, h: number, o: 
   const lum = new Float64Array(N);
   for (let i = 0; i < N; i++) lum[i] = mask[i] ? (0.2126 * rgba[i * 4]! + 0.7152 * rgba[i * 4 + 1]! + 0.0722 * rgba[i * 4 + 2]!) / 255 : 0;
   const near = o.lumK > 0 ? maskedBlur(lum, mask, w, h, o.lumSigma) : undefined;
-  const wide = o.lumK > 0 ? maskedBlur(lum, mask, w, h, o.lumSigma * 4) : undefined;
+  const wide = o.lumK > 0 ? maskedBlur(lum, mask, w, h, o.lumSigma * (o.flat ? 2 : 4)) : undefined;
   let hgt = new Float64Array(N);
   for (let i = 0; i < N; i++) {
     if (!mask[i]) continue;
     const t = Math.min(1, d[i]! / R);
-    let v = R * Math.sqrt(1 - (1 - t) * (1 - t));
+    let v = o.flat ? 0 : R * Math.sqrt(1 - (1 - t) * (1 - t));
     if (near && wide) v += o.lumK * Math.min(R, 8) * (near[i]! - wide[i]!);
     hgt[i] = v;
   }
@@ -239,11 +308,17 @@ export function normalFrame(rgba: Uint8Array | Buffer, w: number, h: number, o: 
     const sm = maskedBlur(hgt, mask, w, h, o.smooth);
     for (let i = 0; i < N; i++) hgt[i] = mask[i] ? sm[i]! : 0;
   }
-  const at = (x: number, y: number) => hgt[Math.min(h - 1, Math.max(0, y)) * w + Math.min(w - 1, Math.max(0, x))]!;
+  // the height past the outline: nothing for a dome, whose rim falls there; the pixel's own for a crown without one, which has no rim
+  let own = 0;
+  const at = (x: number, y: number) => {
+    const q = Math.min(h - 1, Math.max(0, y)) * w + Math.min(w - 1, Math.max(0, x));
+    return o.flat && !mask[q] ? own : hgt[q]!;
+  };
   for (let y = 0; y < h; y++) {
     for (let x = 0; x < w; x++) {
       const i = y * w + x;
       if (!mask[i]) continue;
+      own = hgt[i]!;
       const gx = (at(x + 1, y - 1) + 2 * at(x + 1, y) + at(x + 1, y + 1) - (at(x - 1, y - 1) + 2 * at(x - 1, y) + at(x - 1, y + 1))) / 8;
       const gy = (at(x - 1, y + 1) + 2 * at(x, y + 1) + at(x + 1, y + 1) - (at(x - 1, y - 1) + 2 * at(x, y - 1) + at(x + 1, y - 1))) / 8;
       // image y runs down, the normal's y up: a height rising downward faces up
@@ -310,7 +385,7 @@ export function normalSizeOf(w: number, h: number): { width: number; height: num
  * the mean of the normals of the opaque sheet pixels under it, renormalised (the flat normal where none is opaque). RGB only: the sprite's own
  * alpha says where the body is.
  */
-export function normalSheet(src: PNG, fw = src.width, fh = src.height, open?: OpenEdges): PNG {
+export function normalSheet(src: PNG, fw = src.width, fh = src.height, open?: OpenEdges, relief: Relief = NORMALS): PNG {
   const full = new Uint8Array(src.width * src.height * 4);
   const frame = new Uint8Array(fw * fh * 4);
   for (let y0 = 0; y0 < src.height; y0 += fh) {
@@ -318,7 +393,7 @@ export function normalSheet(src: PNG, fw = src.width, fh = src.height, open?: Op
       const w = Math.min(fw, src.width - x0);
       const h = Math.min(fh, src.height - y0);
       for (let y = 0; y < h; y++) frame.set(src.data.subarray(((y0 + y) * src.width + x0) * 4, ((y0 + y) * src.width + x0 + w) * 4), y * w * 4);
-      const n = open ? openFrame(frame.subarray(0, w * h * 4), w, h, open) : normalFrame(frame.subarray(0, w * h * 4), w, h);
+      const n = open ? openFrame(frame.subarray(0, w * h * 4), w, h, open) : normalFrame(frame.subarray(0, w * h * 4), w, h, relief);
       for (let y = 0; y < h; y++) full.set(n.subarray(y * w * 4, (y + 1) * w * 4), ((y0 + y) * src.width + x0) * 4);
     }
   }

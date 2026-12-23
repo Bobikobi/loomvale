@@ -39,7 +39,7 @@ describe('tree kinds of the valley', () => {
   }
 
   it('measures a trunk for every kit kind with a tree', () => {
-    expect([...byKind.keys()].sort()).toEqual(['dead', 'oak', 'young']);
+    expect([...byKind.keys()].sort()).toEqual(['dead', 'fig', 'oak', 'young']);
   });
 
   it('every kind\'s mean trunk is at least KIND_GAP_MIN from every other kind\'s, the plate\'s own kinds included (a kit kind and the plate kind it matches excepted)', () => {
