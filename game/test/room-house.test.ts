@@ -100,4 +100,46 @@ describe("a body on the house's walk map", () => {
     far.frame([1, 0], 100, 364, () => true);
     expect(near.x - cell / 2).toBeCloseTo(far.x - ART_PX / 2, 6);
   });
+
+  /** walks the shortest way from the middle of one cell to another as held keys do, and says the cell the feet end on */
+  const go = (from: readonly [number, number], to: readonly [number, number]): string => {
+    const came = new Map<string, string>([[`${from}`, '']]);
+    for (const c of came.keys()) {
+      const [x, y] = c.split(',').map(Number) as [number, number];
+      for (const [i, j] of [[x + 1, y], [x - 1, y], [x, y + 1], [x, y - 1]] as const) if (open(i, j) && !came.has(`${i},${j}`)) came.set(`${i},${j}`, c);
+    }
+    const way: string[] = [];
+    for (let c = came.has(`${to}`) ? `${to}` : ''; c; c = came.get(c)!) way.unshift(c);
+    const w = new Walker(cell);
+    w.place([...from]);
+    for (const c of way) {
+      const [x, y] = c.split(',').map((n) => (Number(n) + 0.5) * cell) as [number, number];
+      for (let i = 0; i < 60 && Math.hypot(x - w.x, y - w.y) > 3; i++) {
+        const across = Math.abs(x - w.x) > Math.abs(y - w.y);
+        w.frame(across ? [Math.sign(x - w.x), 0] : [0, Math.sign(y - w.y)], 1000 / 60, 364, open);
+      }
+    }
+    return `${w.tile()}`;
+  };
+
+  test.each([
+    { goal: 'the hearth, under its chimney', start: [6, 10], end: [13, 7], piece: 'hearth' },
+    { goal: 'the cellar stairs', start: [6, 10], end: [4, 9], piece: 'stairs' },
+    { goal: 'the washroom door', start: [6, 10], end: [8, 5], piece: 'washroom door' },
+    { goal: 'the way out, from the hearth', start: [13, 7], end: [6, 10], piece: undefined },
+  ] as const)('a walk to $goal ends at it', ({ start, end, piece: name }) => {
+    expect(go(start, end)).toBe(`${end}`);
+    if (name === undefined) return expect(end).toEqual([maru.door, maru.rows - 1]);
+    const at = piece(name);
+    const cells = cellsOf(at.faced ?? at.body!);
+    const [x, y] = end;
+    expect([`${x + 1},${y}`, `${x - 1},${y}`, `${x},${y - 1}`].some((c) => cells.includes(c)), `${name} is faced from ${end}`).toBe(true);
+  });
+
+  test('a thing set down across the kitchen is seen: the walk to the hearth does not arrive', () => {
+    blocked.add('10,7').add('10,8');
+    expect(go([6, 10], [13, 7])).toBe('6,10');
+    blocked.delete('10,7');
+    blocked.delete('10,8');
+  });
 });

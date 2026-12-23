@@ -74,7 +74,13 @@ export const HOUSES: Readonly<Record<string, House>> = {
       { name: 'chimney', box: [110, 0, 10, 38.5] },
       { name: 'hearth', box: [109, 47.5, 11, 16.5], front: true, body: [14, 5, 1, 4] },
       { name: 'mat', box: [43.5, 80, 15.5, 7] },
-      { name: 'boots and broom', box: [70, 66, 10, 21.5], front: true, body: [9, 10, 1, 1] },
+      { name: 'boots', box: [68, 80, 7, 7.5], front: true, body: [8, 10, 1, 1] },
+      { name: 'broom and jug', box: [74.5, 66, 5.5, 21.5], front: true, body: [9, 10, 1, 1] },
+      // the small things on the floor: each stands on its own foot and stops a body, and none stands before a door, the stairs or the fire
+      { name: 'bucket', box: [44, 35.5, 7, 7], front: true, body: [6, 5, 1, 1] },
+      { name: 'jar', box: [76, 38.5, 4, 7.5], front: true, body: [9, 5, 1, 1] },
+      { name: 'sack', box: [75.5, 45, 4.5, 6.5], front: true, body: [9, 6, 1, 1] },
+      { name: 'egg basket', box: [84.5, 46.5, 4.5, 5], front: true, body: [11, 6, 1, 1] },
     ],
   },
 };
