@@ -122,7 +122,7 @@ export interface PoolCaster {
   over?: boolean;
   /** her feet in world px (the sprite's place, as the cast layer reads it): the pool lays her night shadows from there (pool-casters.ts herShade, ruling A of 12.12) */
   at?: readonly [number, number];
-  /** while a gait's sheet shows: how many art px under her foot row (`view.footY`) the ground lies, the lowest row of the foot that lands (painted.ts gaitGround). Her shades and her contact lie there */
+  /** while a gait's sheet shows: how many art px under her foot row (`view.footY`) the ground lies, the lowest row of her standing feet (painted.ts gaitGround). Her shades and her contact lie there */
   below?: number;
   /** shown at its drawn colours, not darkened by the hour (a light's own piece: kitart.ts selfLit, unlit by the pipeline): the knee reads its light from white, not from the night's */
   drawn?: boolean;
@@ -1120,7 +1120,7 @@ export class PaintedPool {
     return ct.footOf.foot;
   }
 
-  /** How many rows her shades and her contact come down from the lowest foot of her frame to the ground, while a gait's sheet shows (`PoolCaster.below`); 0 on every other sheet. */
+  /** How many rows her shades and her contact come down from the lowest foot of her frame to the ground (up when it is under 0), while a gait's sheet shows (`PoolCaster.below`); 0 on every other sheet. */
   private dropOf(ct: CasterTex, cs: Pick<PoolCaster, 'below'>): number {
     if (cs.below === undefined) return 0;
     const r = ct.raster!;

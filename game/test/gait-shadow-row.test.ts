@@ -1,10 +1,10 @@
 /**
- * Her ring, her contact patch and her shadow lie on the ground while she walks: on the row of the foot that lands, in every gait, race and view. A sheet with a flight in it (both feet
- * in the air) carried them up with the lifted foot (18 screen px in one frame in a side jog), and the walk's bob carried them up with the body (up to 4 art px).
+ * Her ring, her contact patch and her shadow lie on the ground while she walks: on the row her feet stand on when she stops, in every gait, race and view. A sheet with a flight in it
+ * (both feet in the air) carried them up with the lifted foot (18 screen px in one frame in a side jog), and the walk's bob carried them up with the body (up to 4 art px).
  */
-import { readFileSync, readdirSync } from 'node:fs';
+import { readFileSync } from 'node:fs';
 import { PNG } from 'pngjs';
-import { beforeAll, describe, expect, test, vi } from 'vitest';
+import { afterAll, beforeAll, describe, expect, test, vi } from 'vitest';
 
 vi.mock('phaser', () => {
   const any: unknown = new Proxy(class {}, { get: (t, k) => (k === 'then' ? undefined : k === 'prototype' ? t.prototype : any), apply: () => any });
@@ -12,87 +12,141 @@ vi.mock('phaser', () => {
 });
 
 import { app } from '../src/app';
-import { SOLE_BELOW_BOTTOM, bottomRow, standSole } from '../src/contact';
+import type { Sun } from '../src/cast';
+import { SOLE_BELOW_BOTTOM, bottomRow } from '../src/contact';
+import { HER_SHADOW } from '../src/her-shadow';
+import { footOrigin } from '../src/kitart';
 import { PaintedMount } from '../src/painted';
 import { PaintedPool } from '../src/painted-pool';
-import { HER_SHADOW } from '../src/her-shadow';
-import type { Sun } from '../src/cast';
+import { castFactor } from '../src/painted-scale';
+import { WorldScene } from '../src/scenes/world';
 
-/** a person drawn at 50 of its 67 art px on a painted land, world units a 128 px frame; 4 art px a world unit */
-const SIZE = 32 * (50 / 67);
 const ART = 4;
-const ORIGIN = 100 / 128;
-/** the lowest opaque rows of a jog with a flight: two landings, the feet up to 12 rows over them between */
-const FLIGHT = [112, 112, 108, 103, 100, 104, 109, 111, 112, 112, 107, 103, 100, 105, 109, 111];
+const KIT = new URL('../../content/kit/core/', import.meta.url);
+interface Clip { verb: string; race: string; view: string; anchor: [number, number]; fit_permille?: number; take?: number }
+interface Sheet { file: string; w: number; h: number; frames: number; density: number; clip?: Clip }
+const kit = (JSON.parse(readFileSync(new URL('kit.json', KIT), 'utf8')) as { kit: { sprites: Record<string, Sheet> } }).kit.sprites;
 
-type Sole = [number, number];
-interface Mount { drawnSole(p: unknown): Sole; gaitGround(p: unknown): Sole | undefined }
+/** A sheet's pixels as a texture gives them: its frames and its picture. */
+interface Tex { key: string; get(f: unknown): { cutX: number; cutY: number; cutWidth: number; cutHeight: number; source: { image: PNG } }; png: PNG }
+const texOf = (key: string, png: PNG): Tex => ({ key, png, get: (f) => ({ cutX: Number(f) * 128, cutY: 0, cutWidth: 128, cutHeight: 128, source: { image: png } }) });
+const solesOf = (png: PNG): number[] =>
+  Array.from({ length: png.width / 128 }, (_, k) => bottomRow(k, 128, 128, (f, x, y) => png.data[(y * png.width + f * 128 + x) * 4 + 3]!) + SOLE_BELOW_BOTTOM);
 
-/** Every pose of a sheet laid as the scene lays it, the bob (`bob` art px, a pose) and a leap's lift in the drawing's origin; the rows in art px. */
-function rows(verb: string, bottoms: readonly number[], bob: (f: number) => number = () => 0, lift = 0): { ring: number[]; cast: number[] } {
-  const key = `core:chars/human_${verb}_left`;
-  app.bundle = { sprites: { [key]: { w: 128, h: 128, frames: bottoms.length, density: 4, clip: { verb } } } } as never;
-  const player = { x: 100, y: 200, originX: 0.5, originY: ORIGIN, displayWidth: SIZE, displayHeight: SIZE, scaleX: SIZE / 128, flipX: false, texture: { key }, frame: { name: '0' } };
-  const world = { player, bobNow: 0 };
-  const sole = new Map(bottoms.map((b, f) => [String(f), b + SOLE_BELOW_BOTTOM]));
-  const soles = [...sole.values()];
-  const m = Object.assign(Object.create(PaintedMount.prototype), { world, feetOff: new Map([[key, { x: 0, sole, stand: standSole(soles), land: Math.max(...soles) }]]) }) as Mount;
+/** A page's canvas, as far as a sheet's rows are read through it. */
+const canvas = (): unknown => {
+  let from: { png: PNG; x: number } | undefined;
+  const c = {
+    width: 0, height: 0,
+    getContext: () => ({
+      drawImage: (png: PNG, x: number) => { from = { png, x }; },
+      getImageData: () => {
+        const data = new Uint8Array(c.width * c.height * 4);
+        for (let y = 0; y < c.height; y++) data.set(from!.png.data.subarray((y * from!.png.width + from!.x) * 4, (y * from!.png.width + from!.x + c.width) * 4), y * c.width * 4);
+        return { data };
+      },
+    }),
+  };
+  return c;
+};
+
+/** A picture of solid columns, one a frame, each down to its own row. */
+function columns(bottoms: readonly number[]): PNG {
+  const png = new PNG({ width: bottoms.length * 128, height: 128 });
+  bottoms.forEach((b, f) => {
+    for (let y = 50; y <= b; y++) for (let x = 60; x < 68; x++) png.data[(y * png.width + f * 128 + x) * 4 + 3] = 255;
+  });
+  return png;
+}
+
+type Row = [number, number];
+interface Mount { drawnSole(p: unknown): Row; gaitGround?(p: unknown): Row | undefined }
+interface Laid { ring: number[]; cast: number[]; standing: number }
+
+/**
+ * Every pose of a gait's sheet laid as the scene lays it, its bob (`bob` art px, a pose) and a leap's lift in the drawing's origin, beside the figure standing on its rest sheet: the
+ * ring's and the shadow's rows, art px. The scene's own gaitBelow and the mount's own drawnSole and gaitGround give them.
+ */
+function lay(gait: { key: string; info: Sheet; png: PNG }, rest: { key: string; info: Sheet; png: PNG }, bob: (f: number) => number = () => 0, lift = 0): Laid {
+  app.bundle = { sprites: { [gait.key]: gait.info, [rest.key]: rest.info } } as never;
+  for (const k of [gait.key, rest.key]) castFactor.set(k, 1);
+  const tex = { [gait.key]: texOf(gait.key, gait.png), [rest.key]: texOf(rest.key, rest.png) };
+  const player = { x: 100, y: 200, originX: 0.5, originY: 0, displayWidth: 0, displayHeight: 0, scaleX: 0, flipX: false, texture: tex[gait.key]!, frame: { name: '0', cutHeight: 128 } };
+  const scene = Object.assign(Object.create(WorldScene.prototype), {
+    session: {}, player, lift: 0, flinch: [0, 0], textures: { get: (k: string) => tex[k] }, restStand: () => ({ key: rest.key, flip: false }),
+  }) as { player: typeof player; lift: number; gaitBelow?(): number | undefined };
+  const feet = new Map([gait, rest].map((s) => [s.key, { x: 0, stand: 0, sole: new Map(solesOf(s.png).map((r, f) => [String(f), r])) }]));
+  const m = Object.assign(Object.create(PaintedMount.prototype), { world: scene, feetOff: feet }) as Mount;
+  const show = (s: typeof gait, f: number, off: number): void => {
+    const size = (128 * ((s.info.clip!.fit_permille ?? 1000) / 1000)) / s.info.density;
+    Object.assign(player, { texture: tex[s.key], displayWidth: size, displayHeight: size, scaleX: size / 128 });
+    player.frame.name = String(f);
+    player.originY = footOrigin(s.key, player as never) - off / ART / size;
+  };
+  show(rest, 0, 0);
+  const standing = m.drawnSole(player)[1] * ART;
   const ring: number[] = [];
   const cast: number[] = [];
-  bottoms.forEach((b, f) => {
-    world.bobNow = bob(f) / ART;
-    player.originY = ORIGIN - (bob(f) - lift) / ART / SIZE;
-    player.frame.name = String(f);
+  solesOf(gait.png).forEach((r, f) => {
+    show(gait, f, bob(f) - lift);
+    scene.lift = lift;
     ring.push(m.drawnSole(player)[1] * ART);
     // the cast layer's own row: the registered ground, else the frame's bottom edge less what is empty under its lowest row
     const ground = m.gaitGround?.(player);
-    cast.push((ground ? ground[1] : player.y + (b / 128 - player.originY) * SIZE) * ART);
+    cast.push((ground ? ground[1] : player.y + ((r - SOLE_BELOW_BOTTOM) / 128 - player.originY) * player.displayHeight) * ART);
   });
-  return { ring, cast };
+  return { ring, cast, standing };
 }
 const travel = (v: readonly number[]): number => Math.max(...v) - Math.min(...v);
+const made = (verb: string, bottoms: readonly number[]) => ({
+  key: `core/base-kit:chars/human_${verb}_left`, png: columns(bottoms),
+  info: { file: '', w: 128, h: 128, frames: bottoms.length, density: 4, clip: { verb, race: 'core/human', view: 'left', anchor: [64, 107] as [number, number] } },
+});
+
+const page = globalThis as { document?: unknown };
+const was = page.document;
+beforeAll(() => { page.document = { createElement: canvas }; });
+afterAll(() => { page.document = was; });
+
+/** the lowest rows of a jog with a flight: the planted foot travels down the screen as she comes nearer, then both feet are up to 14 rows over it */
+const FLIGHT = [119, 121, 123, 118, 111, 113, 117, 118, 119, 121, 123, 118, 111, 113, 116, 118];
+const STAND = [120, 120, 119, 120];
 
 describe('the ground under her does not move while she walks', () => {
   const bob = (f: number): number => -4 * Math.abs(Math.sin((f / 8) * Math.PI));
 
-  test.each(['jog', 'slow_walk', 'run', 'sneak'])('%s: with a flight and a bob the ring, the patch and the shadow keep one row', (verb) => {
-    const { ring, cast } = rows(verb, FLIGHT, bob);
+  test.each(['jog', 'slow_walk', 'run', 'sneak'])('%s: with a flight and a bob the ring, the patch and the shadow keep the row she stands on', (verb) => {
+    const { ring, cast, standing } = lay(made(verb, FLIGHT), made('idle', STAND), bob);
     expect(travel(ring)).toBeLessThan(0.001);
     expect(travel(cast)).toBeLessThan(0.001);
-  });
-
-  test('the row is the landing foot\'s, where today\'s landing pose has it', () => {
-    const land = rows('jog', FLIGHT);
-    const own = rows('strike', FLIGHT);
-    expect(land.ring[0]).toBeCloseTo(own.ring[0]!, 6);
-    expect(land.cast[0]).toBeCloseTo(own.cast[0]!, 6);
+    // no jump as she sets off or stops
+    expect(Math.abs(ring[0]! - standing)).toBeLessThan(0.001);
   });
 
   test('another clip keeps the frame\'s own sole, and a leap\'s lift stays in a gait\'s row', () => {
-    expect(travel(rows('jump', FLIGHT).ring)).toBeGreaterThan(5);
-    expect(rows('jog', FLIGHT).ring[0]! - rows('jog', FLIGHT, () => 0, 6).ring[0]!).toBeCloseTo(6, 6);
+    expect(travel(lay(made('jump', FLIGHT), made('idle', STAND)).ring)).toBeGreaterThan(5);
+    const [low, high] = [lay(made('jog', FLIGHT), made('idle', STAND)), lay(made('jog', FLIGHT), made('idle', STAND), () => 0, 6)];
+    expect(low.ring[0]! - high.ring[0]!).toBeCloseTo(6, 6);
   });
 });
 
 describe('every gait sheet of the game', () => {
-  const dir = new URL('../../content/kit/core/chars/', import.meta.url);
-  const sheets = readdirSync(dir).filter((f) => /^(human|elf|skeleton)_(jog|slow_walk|run|sneak)_(front|back|left|right)\.png$/.test(f));
-  const lows = new Map<string, number[]>();
-  beforeAll(() => {
-    for (const f of sheets) {
-      const png = PNG.sync.read(readFileSync(new URL(f, dir)));
-      const at = (k: number, x: number, y: number): number => png.data[(y * png.width + k * 128 + x) * 4 + 3]!;
-      lows.set(f, Array.from({ length: png.width / 128 }, (_, k) => bottomRow(k, 128, 128, at)));
-    }
+  const gaits = Object.entries(kit).filter(([, s]) => s.clip && /^(jog|slow_walk|run|sneak)$/.test(s.clip.verb));
+  const read = (name: string) => ({ key: `core/base-kit:${name}`, info: kit[name]!, png: PNG.sync.read(readFileSync(new URL(kit[name]!.file, KIT))) });
+
+  test('there are some, of every race', () => {
+    expect(gaits.length).toBeGreaterThan(20);
+    expect(new Set(gaits.map(([, s]) => s.clip!.race)).size).toBeGreaterThanOrEqual(3);
   });
 
-  test('there are some', () => expect(sheets.length).toBeGreaterThan(20));
-
-  test.each(sheets)('%s keeps its ring and its shadow within 1 art px under a 4 px bob', (f) => {
-    const verb = /_(jog|slow_walk|run|sneak)_/.exec(f)![1]!;
-    const { ring, cast } = rows(verb, lows.get(f)!, (k) => (k % 2 ? -4 : 0));
+  test.each(gaits.map(([name]) => name))('%s keeps its ring and its shadow on the standing row under a 4 px bob', (name) => {
+    const { race, view } = kit[name]!.clip!;
+    const rest = Object.entries(kit).find(([, s]) => s.clip?.verb === 'idle' && s.clip.race === race && s.clip.view === view && !s.clip.take);
+    expect(rest, `${race} ${view} has a standing sheet`).toBeDefined();
+    const { ring, cast, standing } = lay(read(name), read(rest![0]), (k) => (k % 2 ? -4 : 0));
     expect(travel(ring)).toBeLessThanOrEqual(1);
     expect(travel(cast)).toBeLessThanOrEqual(1);
+    expect(Math.abs(ring[0]! - standing)).toBeLessThanOrEqual(1);
   });
 });
 
@@ -111,7 +165,7 @@ describe('by night, in the pool\'s own light', () => {
   const pool = (): Pool =>
     Object.assign(Object.create(PaintedPool.prototype), { boxes: [{}], herShades: new Map(), herShapes: new Map(), counters: { herReuse: 0, herCast: 0, herCastHer: 0 }, verifyKeep: false }) as Pool;
 
-  test('her shade lies where the landing pose lays it, however high the feet are', () => {
+  test('her shade lies on one row, however high the feet are', () => {
     const p = pool();
     const rowsOf = [0, 3, 9].map((up) => {
       const ct = tex(up);
