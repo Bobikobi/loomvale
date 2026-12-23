@@ -3029,6 +3029,42 @@ export const MapBody = Type.Object(
         },
       ),
     ),
+    moved_props: Type.Optional(
+      Type.Array(
+        Type.Object(
+          {
+            id: { ...Id, description: 'The id of the prop, e.g. "core/hollow-log".' },
+            x: Int(0, 1023),
+            y: Int(0, 1023),
+            last_content: Type.String({ minLength: 1, maxLength: 40, description: 'The last release whose map had the prop on this tile, e.g. "0.1.22". Display only: the kernel never reads it.' }),
+          },
+          { additionalProperties: false },
+        ),
+        {
+          maxItems: 100,
+          description:
+            'Tiles a prop that can be searched stood on before it moved: a logged `search` or `take` beside one of them is played again as it was, so an opening or an account that searched it there still replays. A live one there is refused as too far away. A prop that moves twice has a row for each tile.',
+        },
+      ),
+    ),
+    moved_stones: Type.Optional(
+      Type.Array(
+        Type.Object(
+          {
+            spot: Type.Integer({ minimum: 0, maximum: 1023, description: 'The place of the spot in `stones.spots`, counted from 0: a save keeps a lifted stone by it, so the list is never sorted.' }),
+            x: Int(0, 1023),
+            y: Int(0, 1023),
+            last_content: Type.String({ minLength: 1, maxLength: 40, description: 'The last release whose map had the stone on this tile, e.g. "0.1.22". Display only: the kernel never reads it.' }),
+          },
+          { additionalProperties: false },
+        ),
+        {
+          maxItems: 100,
+          description:
+            'Tiles a loose stone of `stones.spots` lay on before its spot moved: a logged `lift` on one of them takes the stone of that spot, so an opening or an account that lifted it there still replays. A live lift there finds nothing. A spot that moves twice has a row for each tile.',
+        },
+      ),
+    ),
     stones: Type.Optional(
       Type.Object(
         {

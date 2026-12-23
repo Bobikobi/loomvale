@@ -37,7 +37,7 @@ import {
 import { refillMs } from './refill';
 import { drawSeat, seatOf } from './wild/seat';
 import { breathLeft, fallHarm, jumpRule } from './jump';
-import { FULL_POWER, carriedKind, lendStone, lyingAt, placeLoose, removeLoose, settleStones, standingAt, stoneBook, throwFlight, throwKind, unloan, whyNoRoom, type Flight } from './stones';
+import { FULL_POWER, carriedKind, lendStone, lyingAt, placeLoose, removeLoose, settleStones, standingAt, stoneBook, stoodHere, throwFlight, throwKind, unloan, whyNoRoom, type Flight } from './stones';
 import { heldTorch, isTorch, lightingFire, lyingTorches, torchesInReach, whyNoFireOn, whyNoTorchOn } from './torches';
 import { drawBasisPoints, type Seed } from './rng';
 import {
@@ -277,7 +277,7 @@ export interface StepOptions {
   validateTravel?: boolean;
   /** Game milliseconds skipped before active play in this step, e.g. when sleeping until dawn. */
   inactiveMs?: number;
-  /** The step is a logged action played again (a replay of an opening or an account): a `feed` on a fire the map retired (`map.retired_fires`), and a `gather` or a `dig` where a node or a spot stood before it moved (`map.moved_nodes`), play as they did then. A live step never sets it. */
+  /** The step is a logged action played again (a replay of an opening or an account): a `feed` on a fire the map retired (`map.retired_fires`), and a `gather` or a `dig` where a node or a spot stood before it moved (`map.moved_nodes`), a `search` or a `take` where a prop stood (`map.moved_props`) and a `lift` where a loose stone lay (`map.moved_stones`), play as they did then. A live step never sets it. */
   replay?: boolean;
 }
 
@@ -919,7 +919,9 @@ function searchableAt(ctx: Ctx, spotId: string, at: Tile): SearchDef {
   if (propId !== undefined) {
     const prop = ctx.b.map.props.find((p) => p.id === propId);
     if (!prop) refuse('There is nothing to search here.');
-    checkAt(ctx, at, prop);
+    // one the map moved is searched from its old tiles too, for a logged action only
+    const was = ctx.replay === true && Array.isArray(at) ? ctx.b.map.moved_props?.find((m) => m.id === propId && near(at, { x: m.x, y: m.y, w: prop.w, h: prop.h })) : undefined;
+    checkAt(ctx, at, was ? { x: was.x, y: was.y, w: prop.w, h: prop.h } : prop);
     return def;
   }
   const home = homeId === undefined ? undefined : ctx.b.npcs[homeId]?.home;
@@ -2556,7 +2558,7 @@ function lift(ctx: Ctx, kind: string, qty = 1): void {
   if (p.fight != null) refuse('Not during a fight.');
   const at: Tile = [...p.at];
   const key = groundKey(at);
-  const spot = standingAt(b, s, at);
+  const spot = standingAt(b, s, at) ?? (ctx.replay === true ? stoodHere(b, s, at) : undefined);
   const spotIndex = spot?.kind === kind ? spot.index : undefined;
   const lying = lyingAt(b, s, at).placed[kind] ?? 0;
   const total = lying + (spotIndex === undefined ? 0 : 1);
