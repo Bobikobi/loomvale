@@ -28,7 +28,7 @@ export const LOOK = {
   bed: 0.34,
   deep: 0.24,
   /** the wet rim's darkening */
-  rim: 0.28,
+  rim: 0.36,
   /** how much of the picture on the water is the sky's, how much more where something is mirrored */
   mirror: 0.42,
   body: 0.2,
@@ -37,10 +37,10 @@ export const LOOK = {
   sun: 0.2,
   /** the light on a ring's crest, and on the water's edge */
   crest: 0.35,
-  edge: 0.07,
+  edge: 0.1,
 } as const;
 /** the sky a puddle throws back, before the hour's light: a pale cool blue */
-const SKY_RGB = [0.62, 0.78, 0.92] as const;
+const SKY_RGB = [0.66, 0.78, 0.9] as const;
 const RECTS = 8;
 
 export const WET_FS = `
@@ -113,7 +113,7 @@ void main () {
   float has = smoothstep(0.0, 0.05, wet.g);
   float depth = waterDepth(wet.g, art, groundHigh(dot(near, luma), dot(wide, luma))) * has * open - (1.0 - has * open);
   float pool = smoothstep(0.0, 0.035, depth);
-  float rim = smoothstep(-0.13, -0.01, depth) * (1.0 - pool);
+  float rim = smoothstep(-0.18, -0.01, depth) * (1.0 - pool);
   off *= 1.0 - ${LOOK.rim.toFixed(3)} * rim;
   if (pool <= 0.0) {
     gl_FragColor.a = 1.0 - off;
@@ -129,22 +129,27 @@ void main () {
     float far = length(d) - r.z;
     bend += d / max(length(d), 1.0) * exp(-far * far / 2.6) * 3.0 * r.w;
     crest += exp(-far * far / 0.7) * r.w;
+    // what is heavy sends a second ring after the first
+    float after = length(d) - r.z * 0.62;
+    crest += exp(-after * after / 0.7) * r.w * 0.5 * step(8.0, r.z);
   }
   // the sky lies a little uneven over the water: long soft bands
   vec3 seen = uSky * (0.8 + 0.4 * noise(vec2(art.x / 60.0, art.y / 9.0)));
-  float k = ${LOOK.mirror.toFixed(3)} * (0.55 + 0.45 * smoothstep(0.02, 0.16, depth));
+  // a film between two stones shows little of what stands by it
+  float still = smoothstep(0.02, 0.16, depth);
+  float k = ${LOOK.mirror.toFixed(3)} * (0.55 + 0.45 * still);
   // still water is never flat: a row of it sits half an art px aside of the next
   vec2 q = art + bend + vec2(sin(art.y * 0.9) * 0.6, 0.0);
   vec2 m = (q - uMirrorBox.xy) / uMirrorBox.z;
   if (uMirrorBox.w > 0.5 && m.x > 0.0 && m.y > 0.0 && m.x < 1.0 && m.y < 1.0) {
-    vec4 piece = texture2D(uMirror, vec2(m.x, 1.0 - m.y));
+    vec4 piece = texture2D(uMirror, vec2(m.x, 1.0 - m.y)) * still;
     seen = seen * (1.0 - piece.a) + piece.rgb * uLight;
     k += piece.a * ${LOOK.body.toFixed(3)};
   }
   vec2 h = (vec2(q.x, 2.0 * uHerFoot.x - q.y) - uHerBox.xy) / uHerBox.zw;
   if (uHerFoot.y > 0.5 && art.y > uHerFoot.x - 1.0 && h.x > 0.0 && h.y > 0.0 && h.x < 1.0 && h.y < 1.0) {
     vec2 uv = vec2(mix(uHerCut.x, uHerCut.y, h.x), mix(uHerCut.z, uHerCut.w, h.y));
-    vec4 her = texture2D(uHer, vec2(uv.x, uHerFoot.z > 0.5 ? 1.0 - uv.y : uv.y));
+    vec4 her = texture2D(uHer, vec2(uv.x, uHerFoot.z > 0.5 ? 1.0 - uv.y : uv.y)) * still;
     seen = seen * (1.0 - her.a) + her.rgb * uLight;
     k = max(k, mix(k, k + ${LOOK.body.toFixed(3)}, her.a));
   }
@@ -332,10 +337,14 @@ export class PaintedWet {
     this.marks.clear();
     if (this.pooled(x, sole)) {
       this.wave(x + 4, sole, 'step', born);
-      for (const [dx, dy] of [[38, 12], [-30, 22]] as const) if (this.pooled(x + dx, sole + dy)) this.wave(x + dx, sole + dy, 'leaf', born);
+      let drops = 0;
+      for (let k = 0; k < 24 && drops < 3; k++) {
+        const [dx, dy] = [Math.cos(k * 2.4) * (26 + k), Math.sin(k * 2.4) * (20 + k)];
+        if (this.pooled(x + dx, sole + dy) && ++drops) this.wave(x + dx, sole + dy, 'leaf', born);
+      }
       return [];
     }
-    for (let far = 8; far < 160; far += 8) {
+    for (let far = 8; far < 240; far += 8) {
       for (let k = 0; k < 16; k++) {
         const [dx, dy] = [-Math.cos((k * Math.PI) / 8), -Math.sin((k * Math.PI) / 8)];
         if (!this.pooled(x - dx * far, sole - dy * far)) continue;

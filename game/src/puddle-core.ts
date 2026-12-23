@@ -90,10 +90,10 @@ export function shoreOpen(mask: WaterMask, x: number, y: number): number {
 }
 
 /** What touches a puddle. The size is the ring's reach, art px: a drop's as painted-rain-marks.ts has it, a foot's, and the ones to come. */
-export const TOUCH = { leaf: 4, bird: 5, step: 11, thrown: 16 } as const;
+export const TOUCH = { leaf: 4, bird: 8, step: 26, thrown: 30 } as const;
 export type Toucher = keyof typeof TOUCH;
 /** ms a ring lives, by its reach */
-export const ringLife = (reach: number): number => 420 + reach * 45;
+export const ringLife = (reach: number): number => 500 + reach * 35;
 /** rings a frame can show */
 export const RINGS = 8;
 
@@ -129,7 +129,7 @@ export class PuddleRings {
         continue;
       }
       if (u < 0) continue;
-      this.now.set([r.x, r.y, 1 + (r.reach - 1) * Math.sqrt(u), 1 - u], n++ * 4);
+      this.now.set([r.x, r.y, r.reach * (0.3 + 0.7 * Math.sqrt(u)), 1 - u], n++ * 4);
     }
     for (let k = 0; k + 3 < drops.length && n < RINGS; k += 4) this.now.set([drops[k]!, drops[k + 1]!, drops[k + 2]!, drops[k + 3]! * 0.6], n++ * 4);
     this.now.fill(0, n * 4);

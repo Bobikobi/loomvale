@@ -17,7 +17,7 @@ const TEXELS = 3;
 /** art px of a cell's side, and the splash's frames */
 const CELL = 26;
 const SPLASH_FRAMES = 5;
-const SPLASH_MS = 340;
+const SPLASH_MS = 460;
 const PRINT_FRAME = SPLASH_FRAMES;
 export const MIRROR_MS = 250;
 /** how strong a fresh print is, and how strong the splash */
@@ -36,8 +36,8 @@ function bakeMarks(scene: Phaser.Scene): void {
   for (let k = 0; k < SPLASH_FRAMES; k++) {
     const u = (k + 0.7) / SPLASH_FRAMES;
     for (const d of drops) {
-      const x = Math.round(k * CELL + CELL / 2 + d.way * 9 * u);
-      const y = Math.round(CELL * 0.7 + Math.abs(d.way) * 1.5 - d.high * 4 * u * (1 - u));
+      const x = Math.round(k * CELL + CELL / 2 + d.way * (3 + 9 * u));
+      const y = Math.round(CELL * 0.7 + Math.abs(d.way) * 1.5 - d.high * 5.5 * u * (1 - u));
       g.fillStyle = `rgba(214,232,244,${(1 - 0.6 * u).toFixed(2)})`;
       g.fillRect(x, y, 1, d.big && u < 0.6 ? 2 : 1);
     }
