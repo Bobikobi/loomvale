@@ -104,8 +104,8 @@ try {
       for (let i = 0; i < n; i++) {
         await page.eval(`window.__step(${dt})`);
         rows.push(await page.eval(`(() => { const w = window.__game.world, c = w.cameras.main, p = w.player; return [w.game.loop.delta, p.x * c.zoom, p.y * c.zoom, c.scrollX * c.zoom, c.scrollY * c.zoom, window.__painted.waterTime]; })()`));
-        const r = await raw.send<{ data: string }>('Page.captureScreenshot', { format: 'jpeg', quality: 96 });
-        writeFileSync(join(frames, `${String(i).padStart(4, '0')}.jpg`), Buffer.from(r.data, 'base64'));
+        const r = await raw.send<{ data: string }>('Page.captureScreenshot', { format: 'png', optimizeForSpeed: true });   // lossless: a JPEG frame lifted blue by 0.7 of a level before the join
+        writeFileSync(join(frames, `${String(i).padStart(4, '0')}.png`), Buffer.from(r.data, 'base64'));
         if (keep.has(i)) await page.screenshot(join(dir, `f${String(i).padStart(4, '0')}.png`));
         if (i % 120 === 0) console.log('clip', clip.name, 'frame', i, `${((Date.now() - t0) / 1000).toFixed(0)} s`);
       }
@@ -113,7 +113,7 @@ try {
       let joined = true;
       try {
         // the colour's matrix is written into the file, so a player and the gate read back the colours that were drawn
-        execFileSync('ffmpeg', ['-y', '-loglevel', 'error', '-framerate', String(FPS), '-i', join(frames, '%04d.jpg'), '-vf', 'scale=out_color_matrix=bt709:out_range=tv,format=yuv420p',
+        execFileSync('ffmpeg', ['-y', '-loglevel', 'error', '-framerate', String(FPS), '-i', join(frames, '%04d.png'), '-vf', 'scale=out_color_matrix=bt709:out_range=tv:flags=bicubic+accurate_rnd+full_chroma_int,format=yuv420p',
           '-c:v', 'libx264', '-crf', '14', '-colorspace', 'bt709', '-color_primaries', 'bt709', '-color_trc', 'bt709', '-color_range', 'tv', '-movflags', '+faststart', join(dir, 'clip.mp4')]);
       } catch (e) { joined = false; console.log('clip', clip.name, 'NOT JOINED:', String(e).slice(0, 300)); }
       if (!clip.keepFrames) rmSync(frames, { recursive: true, force: true });
