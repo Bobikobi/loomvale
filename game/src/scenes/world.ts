@@ -6386,7 +6386,10 @@ export class WorldScene extends Phaser.Scene {
 
   private flamesOverIn(signs: readonly { spr: Phaser.GameObjects.Sprite; ring: LoopFlame | undefined }[], night: boolean): void {
     for (const f of this.fires.values()) this.flameCopy(f, f.stage, night && (!this.fireAnswers || this.fireInView(f.spr.x, f.spr.y, T * 2)));
-    for (const ring of this.ringFires.values()) this.flameCopy(ring, 'full', night && this.fireInView(ring.spr.x, ring.spr.y, T * 4));
+    for (const id of this.campArt.keys()) {
+      const ring = this.ringFires.get(id);
+      if (ring) this.flameCopy(ring, 'full', night && this.fireInView(ring.spr.x, ring.spr.y, T * 4));
+    }
     // a stone bowl's fire, as the camp's: the post itself stays the pool's body, and the loop never is one
     for (const { flame } of this.bowls) {
       let over = this.flamesOver.get(flame);
