@@ -534,8 +534,11 @@ export class PaintedPool {
     if (!this.boxGlOff && card.renewed()) this.leaveCard('the context was lost');
     if (!this.boxGlOff) return;
     this.dropCard();
+    const n = this.boxes.length;
     for (const b of this.boxes) this.scene.textures.remove(b.key);
     this.boxes = [];
+    // made again at once: a light without a box casts no shadow (herShadesOf), and this drawing would lie without its shadows until something moved
+    for (let i = 0; i < n; i++) this.boxFor(i);
     for (const t of this.herTex) if (t) this.scene.textures.remove(t.key);
     this.herTex = [];
     this.drawn = '';
