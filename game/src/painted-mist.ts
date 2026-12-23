@@ -1,6 +1,6 @@
 import * as Phaser from 'phaser';
 import { paintedFogDepth } from './light';
-import { MIST, fieldKept, mistShader } from './mist-form';
+import { MIST, fieldKept, mistForce, mistShader } from './mist-form';
 import { PLANTS, type StandingPiece, TALL, TILE, groundLines } from './mist-heights';
 import { type AlphaCut, HeightMap, type MapAsk, type MapMade, type PictureAsk, type PictureRead, type UnitRead, alphaCut } from './mist-map';
 import { MistField } from './painted-mist-field';
@@ -72,6 +72,7 @@ type Kit = Phaser.GameObjects.Image | Phaser.GameObjects.Sprite;
 export class PaintedMist {
   quad?: Phaser.GameObjects.Shader;
   private tones: { light: [number, number, number]; shade: [number, number, number] } = { light: [1, 1, 1], shade: [0.5, 0.5, 0.5] };
+  private force = mistForce(1);
   /** the heights' tiles: which are to be made, with the worker and laid */
   private readonly map: HeightMap;
   private worker?: Worker;
@@ -133,6 +134,7 @@ export class PaintedMist {
           set('uWalker', [wx, land.height - wy]);
           set('uShow', land.hold.has('fogmap') ? 1 : 0);
           set('uRise', this.risen());
+          set('uForce', this.force);
           set('uLight', this.tones.light);
           set('uShade', this.tones.shade);
         },
@@ -166,9 +168,10 @@ export class PaintedMist {
     this.quad?.setVisible(this.toned && !this.land.hold.has('nofog'));
   }
 
-  /** The hour's two tones (mist-form.ts mistTones). */
-  light(tones: { light: [number, number, number]; shade: [number, number, number] }): void {
+  /** The hour's two tones (mist-form.ts mistTones), and how much of the day it has (mistDayAt). */
+  light(tones: { light: [number, number, number]; shade: [number, number, number] }, day: number): void {
     this.tones = tones;
+    this.force = mistForce(day);
     this.toned = true;
   }
 

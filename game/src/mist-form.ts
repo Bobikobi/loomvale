@@ -70,11 +70,31 @@ export const MIST = {
   /** how much of the chroma of the hour's light, as the grade shows it, the mist takes (none reads as smoke over a warm evening, all of it as dust) */
   keep: 0.22,
   /**
-   * The night takes the mist's light, never its thickness (the look lead, 22.12): the fog's floor (look.ts FOG_FLOOR) keeps a thin fog pale, and this mist, which hides the land, read under it as a
+   * The night takes the mist's light; how thick it is by night is a value of its own (MIST_NIGHT). Of the light (the look lead, 22.12): the fog's floor (look.ts FOG_FLOOR) keeps a thin fog pale, and this mist, which hides the land, read under it as a
    * grey day. While the hour's light on it falls from `from` to `to`, its brightness on the screen falls to `left` of what the floor gives; at 19:30 all of it is there, from 20:30 it is `left`.
    */
   night: { from: 0.32, to: 0.12, left: 0.6 },
 } as const;
+
+/**
+ * How much thicker than MIST the mist lies outside the clear circle: `peak` and `heart` fill the banks (a share of the way from a mist's highest density to 1, and how much sooner a bank comes to it,
+ * in spreads), `lift` widens them (spreads). The haze under the banks and the circle stay as they are, so no more of it is a veil over the frame or a smaller circle.
+ */
+export interface MistForce {
+  peak: number;
+  heart: number;
+  lift: number;
+}
+/** The night's, a value of its own: the picture the owner picked on 23.12.2026 ("full"), the day's changes never move it. */
+export const MIST_NIGHT: MistForce = { peak: 0, heart: 0, lift: 0 };
+/** The day's. OPEN: the owner wants it thicker (23.12.2026) and judges how much on a card; until then it is the picture he saw. */
+export const MIST_DAY: MistForce = { peak: 0, heart: 0, lift: 0 };
+
+/** The force between the two, `day` 1 by day and 0 by night, as the program takes it: the peak's share, the heart's slope and the lift. */
+export function mistForce(day: number, by: MistForce = MIST_DAY, night: MistForce = MIST_NIGHT): [number, number, number] {
+  const at = (k: keyof MistForce): number => night[k] + (by[k] - night[k]) * day;
+  return [at('peak'), 1 / (MIST.heart[1] - at('heart') - MIST.heart[0]), at('lift')];
+}
 
 /**
  * The painted lands under the mist, by id. The valley wears it from the first minute until its quests end (the owner, 21.12.2026, DECISIONS "The mist stays over the valley until its quests end");
@@ -117,11 +137,15 @@ export function mistTones(light: readonly [number, number, number], sky: readonl
  * deep, and a mist under that light was a fifth darker at noon than at 10:00 and read as smoke.
  */
 export function mistTonesAt(rows: readonly LightRow[], minute: number, twohours = false): ReturnType<typeof mistTones> {
-  const hour = litAt(rows, minute, twohours);
-  const light = fogColour(hour);
-  const { from, to, left } = MIST.night;
-  const day = Math.min(1, Math.max(0, (luma(lightOnFog(hour)) - to) / (from - to)));
-  return mistTones(light, fogSkyOf(light), gradeAt(rows, minute), MIST.keep, left + (1 - left) * day);
+  const light = fogColour(litAt(rows, minute, twohours));
+  const { left } = MIST.night;
+  return mistTones(light, fogSkyOf(light), gradeAt(rows, minute), MIST.keep, left + (1 - left) * mistDayAt(rows, minute, twohours));
+}
+
+/** How much of the day the mist has at a minute: 1 by day to 19:30, 0 from 20:30 through the night (MIST.night). */
+export function mistDayAt(rows: readonly LightRow[], minute: number, twohours = false): number {
+  const { from, to } = MIST.night;
+  return Math.min(1, Math.max(0, (luma(lightOnFog(litAt(rows, minute, twohours))) - to) / (from - to)));
 }
 
 const n = (v: number, d = 6): string => {
@@ -156,8 +180,10 @@ const rawOf = (l: MistSheet, wind: { x: number; y: number }, texels: number): st
 const sheet = (l: MistSheet, raw: string): string => `{
     vec2 q = vec2(p.x, p.y + ${n(l.down)} * high);
     ${raw}
-    float f = raw - ${n(MIST.hole.deep)} * (1.0 - smoothstep(${n(MIST.hole.from)}, ${n(MIST.hole.to)}, away(q))) - ${n(l.cut)};
-    float b = ${n(l.peak)} * (${n(MIST.share)} * smoothstep(${n(MIST.skirt[0])}, ${n(MIST.skirt[1])}, f) + ${n(1 - MIST.share)} * smoothstep(${n(MIST.heart[0])}, ${n(MIST.heart[1])}, f)) * mix(1.0, ${n(l.left)}, thin);
+    float open = smoothstep(${n(MIST.hole.from)}, ${n(MIST.hole.to)}, away(q));
+    float f = raw - ${n(MIST.hole.deep)} * (1.0 - open) - ${n(l.cut)} + uForce.z * open * open;
+    float heart = clamp((f - ${n(MIST.heart[0])}) * uForce.y, 0.0, 1.0);
+    float b = (${n(l.peak)} + ${n(1 - l.peak)} * uForce.x * open) * (${n(MIST.share)} * smoothstep(${n(MIST.skirt[0])}, ${n(MIST.skirt[1])}, f) + ${n(1 - MIST.share)} * heart * heart * (3.0 - 2.0 * heart)) * mix(1.0, ${n(l.left)}, thin);
     t = b * (${n(l.tone[0])} + ${n(l.tone[1] - l.tone[0])} * smoothstep(${n(MIST.shade[0])}, ${n(MIST.shade[1])}, raw)) + t * (1.0 - b);
     a = b + a * (1.0 - b);
   }`;
@@ -222,6 +248,7 @@ uniform vec2 uWalker;
 ${kept ? 'uniform vec4 uBox; // the land the fields cover: x, y of its top left and its size, scene px' : 'uniform float uTime;'}
 uniform float uShow;
 uniform float uRise; // 0 to 1 as the trees of a land that has just opened rise out of it
+uniform vec3 uForce; // how thick the hour has it (mistForce)
 uniform vec3 uLight; // the mist's lit side
 uniform vec3 uShade; // its shaded side
 varying vec2 outTexCoord;

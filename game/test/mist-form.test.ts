@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { applyGrade, gradeAt, IDENTITY_GRADE } from '../src/grade-shader';
-import { MIST, MIST_CLEAR, mistOver, mistShader, mistTonesAt, throughGrade } from '../src/mist-form';
+import { MIST, MIST_CLEAR, MIST_DAY, mistDayAt, mistForce, mistOver, mistShader, mistTonesAt, throughGrade } from '../src/mist-form';
 import { lightRowsOf } from '../src/painted-table';
 import { DEFAULT_WIND } from '../src/wind';
 
@@ -20,6 +20,15 @@ describe('the valley\'s mist (public #1307)', () => {
     const dusk = shownAt(1170);
     near(dusk.light, [196, 176, 156]);
     near(dusk.shade, [108, 97, 86]);
+  });
+
+  it('is as thick by night as in the picture the owner picked (23.12.2026), whatever the day has', () => {
+    for (const minute of [1230, 1290, 1350, 1439, 0, 120, 240]) expect(mistDayAt(rows, minute), `${minute}`).toBe(0);
+    for (const minute of [600, 720, 960, 1170]) expect(mistDayAt(rows, minute), `${minute}`).toBe(1);
+    const picked = [0, 1 / 1.2, 0];
+    for (const day of [MIST_DAY, { peak: 0.5, heart: 0.5, lift: 0.1 }]) mistForce(0, day).forEach((v, k) => expect(v).toBeCloseTo(picked[k]!, 9));
+    expect(MIST.sheets.map((l) => [l.cut, l.peak])).toEqual([[-0.6505, 0.75], [-0.0373, 0.8], [0.7427, 0.78]]);
+    expect([MIST.heart, MIST.skirt, MIST.share, MIST.haze.peak]).toEqual([[-0.1, 1.1], [-0.75, -0.15], 0.45, 0.36]);
   });
 
   it('is as light through the middle of the day as in the morning: under the ground\'s own noon light it read as smoke (the look lead, 22.12)', () => {
