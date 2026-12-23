@@ -7,6 +7,7 @@
  * body (CASTER_LIGHT). The pool (painted-pool.ts) turns the share into each light's colour and lays the caster over its map after the ground's pools, so a body never
  * refills a light's box: only its own rectangle is worked.
  */
+import { spAdd, spLap, spNow } from './count-split';
 import { type CastBox, FALLOFF, type Sun, bandOf, maskOfAlpha, shadowOf } from './cast';
 import type { GradeTop } from './grade-shader';
 import { SHARE_STEPS, composeShadows } from './her-shadow';
@@ -1204,6 +1205,7 @@ export interface HerShade {
 
 export function herShade(r: Pick<CasterRaster, 'x' | 'y' | 'w' | 'h' | 'count' | 'lying'>, sun: Sun, mask: Uint8Array, blur = 0, groundFoot?: number, round = false): HerShade | undefined {
   if (r.lying || !r.count) return undefined;
+  let sp = spNow();
   const m = maskOfAlpha(mask, r.w, r.h);
   if (m.feet < 0) return undefined;
   // her shadow meets her feet: the contact band's rows cast too (a soft sun leaves them out of the cast layer's shadows, where the pool's contact stood in for them), laid one band
@@ -1241,9 +1243,14 @@ export function herShade(r: Pick<CasterRaster, 'x' | 'y' | 'w' | 'h' | 'count' |
       band[row + x] = b;
     }
   });
+  sp = spLap('shShear', sp);
   const out = blur > 0 ? spreadShade(a, band, w, h, blur) : a;
+  sp = spLap('shSpread', sp);
   const s = new Uint8Array(w * h);
   for (let i = 0; i < s.length; i++) s[i] = Math.round(Math.min(1, out[i]!) * SHARE_STEPS);
+  spLap('shRound', sp);
+  spAdd('shMade', 1);
+  spAdd('shBytes', w * h);
   return { x: r.x + x0, y: (groundFoot ?? r.y + m.feet) + y0, w, h, s };
 }
 

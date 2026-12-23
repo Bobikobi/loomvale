@@ -17,6 +17,7 @@
  * from all the lights together and laid over the map, its opaque pixels taking its place and its clear ones leaving the ground's light. A body that moves fills its own few
  * hundred texels and refills no light's box.
  */
+import { SP, spAdd, spLap, spMaps, spNow } from './count-split';
 import * as Phaser from 'phaser';
 
 import { sunKey } from './cast';
@@ -487,8 +488,12 @@ export class PaintedPool {
       this.counters.boxChecked++;
       if (was.u32.some((v, i) => v !== b.u32[i]) || (was.clean !== undefined && was.clean.some((v, i) => v !== b.clean![i])) || shareOutside(b)) this.counters.boxWrong++;
     } else fillBoxQuick(b, p);
+    const sp = spNow();
     b.tex.getContext().putImageData(b.img, 0, 0);
     b.tex.refresh();
+    spLap('boxUpload', sp);
+    spAdd('boxUploadBytes', b.u32.length * 4);
+    spAdd('boxN', 1);
     // a canvas's upload sets its filter back to the game's (NEAREST, antialias off): the ground's light is read smooth again (night-pool-smooth)
     b.tex.setFilter(Phaser.Textures.FilterMode.LINEAR);
     this.counters.fill++;
@@ -536,7 +541,10 @@ export class PaintedPool {
         const size = this.size;
         const sh = (b.share ??= new Uint8Array(size * size));
         b.clean ??= new Uint32Array(size * size);
+        const sp = spNow();
         b.shareBox = layShare(sh, size, artX - size / 2, artY - size / 2, own.map((e) => e.sh));
+        spLap('boxLayShare', sp);
+        spAdd('boxLayShareN', 1);
       }
     }
     const shown = `${l.kind},${R},${gain.map((g) => Math.round(g * 255)).join('.')},${standing ? `${artX},${artY}` : 0};${shareKey}`;
@@ -938,7 +946,9 @@ export class PaintedPool {
       Object.assign(had, { place, shown: undefined, coveredAt: undefined });
       return had;
     }
+    const sp = spNow();
     const r = rasterCaster(cs.view, cs.maps, ART, landOx, landOy, had?.raster);
+    spLap('outlineAhead', sp);
     this.counters.rasterLaid++;
     if (!r.count) {
       if (had) Object.assign(had, { raster: r, shown: undefined, place: undefined, full: undefined, coveredAt: undefined, coveredBase: undefined });
@@ -1092,6 +1102,7 @@ export class PaintedPool {
         ctx.clearRect(0, 0, t.w, t.h);
         ctx.putImageData(img, 0, 0);
         t.tex.refresh();
+        spAdd('herPatchBytes', t.w * t.h * 4);
         // read smooth again after the upload, as the boxes (fill)
         t.tex.setFilter(Phaser.Textures.FilterMode.LINEAR);
         t.shown = shown;
@@ -1160,6 +1171,7 @@ export class PaintedPool {
     }
     t.tex.getContext().putImageData(img, 0, 0);
     t.tex.refresh();
+    spAdd('contactBytes', t.w * t.h * 4);
     t.shown = shown;
     t.seen = ct.place;
     t.grid = { x: shade.x, y: shade.y, w: shade.w, h: shade.h, keep: shade.keep };
@@ -1205,7 +1217,11 @@ export class PaintedPool {
     }
     // laid again only when the body's frame or place changed (its covers come after it, below); else its uncovered pixels are taken back
     const same = had?.raster !== undefined && had.place !== undefined && had.full !== undefined && keyHead(had.place) === keyHead(place);
+    let sp = spNow();
+    const spWhy = !had?.shown ? 'new' : had.place === undefined ? 'new' : keyHead(had.place) !== keyHead(place) ? (had.place.split(',')[0] !== place.split(',')[0] ? 'pose' : 'moved') : had.place !== place ? 'cover' : 'light';
+    spMaps(cs.maps, cs.maps.aw * cs.maps.ah * 8);
     const r = same ? had.raster! : rasterCaster(cs.view, cs.maps, ART, landOx, landOy, had?.raster);
+    if (!same) spAdd('outlineLaid', 1);
     if (same) {
       r.mask.set(had.full!.subarray(0, r.w * r.h));
       if (this.verifyKeep) this.checkRaster(r, cs, landOx, landOy);
@@ -1224,7 +1240,12 @@ export class PaintedPool {
     }
     ct.place = place;
     // the whole body lit first, then what stands in front of it taken out (it keeps the ground's light), so the body's shading is its whole body's
+    sp = spLap('outline', sp);
     const ready = readyLights(r, lights, cs.post === true, cs.piece);
+    sp = spLap('means', sp);
+    SP.bodies.push({ n: r.count, box: r.w * r.h, lights: ready.filter((l) => !l.out).length, steady: cs.steady === true, her: cs.her === true, why: spWhy, key: cs.key });
+    if (cs.covers?.length) spAdd('coverBytes', r.w * r.h);
+    if (shades.length) spAdd('keepBytes', r.w * r.h * lights.length);
     // the body's texels lit on the GPU (gpu-body-light.ts), else on the CPU below: the GPU's are taken as they come once its first fills have matched the CPU's
     const gpu = this.gpuBodyFill(cs, r, ready, lights.length, luts, base, top, landOx, landOy, shades);
     if (gpu && !gpu.check) {
@@ -1240,6 +1261,7 @@ export class PaintedPool {
       return ct;
     }
     const body = (this.bodyLight = lightBody(r, ready, this.bodyLight, cs.lift, cs.built));
+    sp = spLap('light', sp);
     // a lamp's lit glass shows at its own light's colour while that light burns (glassTexel): only on its own post, so no other light colours it
     const ownAt = r.glass && r.c && !this.noGlass ? ready.findIndex((l) => l.own && !l.base) : -1;
     const lit = ownAt >= 0 ? this.glassLit[ownAt] : undefined;
@@ -1247,16 +1269,22 @@ export class PaintedPool {
     const rim = cs.maps.full && !this.noRim ? (this.rim = rimOf(r, this.rim)) : undefined;
     // a check counts the texels the covers take off a piece's rim: the CPU leaves the rim clear, so the GPU's own texels are the covers' less those
     const pre = gpu && rim && cs.covers?.length ? r.mask.slice(0, r.w * r.h) : undefined;
+    sp = spLap('colour', sp);
     let gone = this.coverBody(ct, r, cs, place, lightsKey, landOx, landOy, baseKey);
+    sp = spLap('covers', sp);
     if (pre) for (let k = 0; k < pre.length; k++) if (pre[k] && !r.mask[k] && rim![k]) gone--;
     const out = ct.u32;
     out.fill(0);
     const n = lights.length;
     // her shadow on a body standing in it: the share each light keeps per texel (pool-casters.ts bodyKeep)
     const keep = shades.length ? bodyKeep(r, n, shades) : undefined;
+    sp = spLap('keep', sp);
     bodyTexels(r, body, luts, LUT_MAX, base, cs.drawn ? WHITE : liftedBase(base, cs.lift), LIFT, PAINTED_POOL.passes, top, { rim, lit, keep }, out, ct.w);
+    sp = spLap('colour', sp);
     ct.tex.getContext().putImageData(ct.img, 0, 0);
     ct.tex.refresh();
+    spLap('bodyUpload', sp);
+    spAdd('bodyUploadBytes', ct.w * ct.h * 4);
     if (gpu) this.gpuBodyCheck(gpu.px, r, out, ct.w, gone);
     return ct;
   }

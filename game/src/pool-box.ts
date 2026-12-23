@@ -8,6 +8,7 @@
  * the shadow, read by her shadow's patch) is written where the whole loop writes it: 0 outside the pool, the texel where a share lies, nothing elsewhere.
  * `hold=oldbox` fills by the whole loop; a proof rig's `verifyKeep` fills by both and counts the boxes that differ (counters.boxWrong).
  */
+import { spLap, spNow } from './count-split';
 import { type Standing, bayerAt, facingShare, facingStep } from './standing';
 
 /** What a fill writes: the box's texels, and the shadows' share with the texels before it. `shareBox` bounds the texels where `share` is not 0 (end exclusive). */
@@ -136,8 +137,10 @@ function plainFor(p: BoxInputs): Uint32Array {
 /** The same texels as `fillBoxAll`, by copying the open-ground box and working out again only the texels of standing pieces and of shadows. */
 export function fillBoxQuick(b: BoxTexels, p: BoxInputs): void {
   const size = p.size;
+  let sp = spNow();
   b.u32.set(plainFor(p));
   if (b.clean) for (const i of zerosOf(p.stamp)) b.clean[i] = 0;
+  sp = spLap('boxCopy', sp);
   const st = p.st;
   if (st !== undefined) {
     const ya = Math.max(0, -p.y0);
@@ -150,12 +153,14 @@ export function fillBoxQuick(b: BoxTexels, p: BoxInputs): void {
       for (let x = xa; x < xb; x++) if (mask[row + x]) boxTexel(b, p, x, y);
     }
   }
+  sp = spLap('boxPieces', sp);
   const share = b.share;
   // a share with no bounds (made elsewhere) is read whole
   const sb = b.shareBox ?? { x0: 0, y0: 0, x1: size, y1: size };
   if (share) {
     for (let y = sb.y0; y < sb.y1; y++) for (let x = sb.x0; x < sb.x1; x++) if (share[y * size + x]) boxTexel(b, p, x, y);
   }
+  spLap('boxShare', sp);
 }
 
 /**
