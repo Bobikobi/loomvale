@@ -15,6 +15,11 @@ export class WorkToolView {
     return sprite === this.picture;
   }
 
+  /** The tool drawn over the body now. */
+  get shown(): Phaser.GameObjects.Sprite | undefined {
+    return this.picture?.visible ? this.picture : undefined;
+  }
+
   hide(): void {
     if (this.picture?.visible) this.picture.setVisible(false);
     if (this.cutout?.visible) this.cutout.setVisible(false);

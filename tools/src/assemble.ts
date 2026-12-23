@@ -5,7 +5,7 @@
  */
 import { existsSync } from 'node:fs';
 import { dirname, join } from 'node:path';
-import { drawingsOf } from '../../game/src/nodedrawing';
+import { drawingsOf, emptiesOf } from '../../game/src/nodedrawing';
 import { litSide } from '../../game/src/plantlook';
 import {
   type BoardEntry,
@@ -739,7 +739,7 @@ function checkReferences(b: Bundle, origin: Record<string, string>, issues: Issu
     if (!b.items[id]) err(owner, where, `no item "${id}" exists`);
   };
   const sprite = (owner: string, where: string, ref: string) => {
-    if (!b.sprites[ref]) err(owner, where, `no sprite "${ref}" in any kit`);
+    if (!b.sprites[ref]) err(owner, where, `no sprite "${ref}" in any kit: list it under kit.sprites in content/kit/${ref.split('/')[0]}/kit.json (docs/creators/README.md, "Your own art")`);
   };
   const slotFill: Record<string, string[]> = {};
   const place = (owner: string, type: string, slotId: string) => {
@@ -773,7 +773,7 @@ function checkReferences(b: Bundle, origin: Record<string, string>, issues: Issu
       if (d === res.sprite || res.sprite_more!.indexOf(d) < i) return err(id, where, `"${d}" is already a drawing of this node: name each picture once, "sprite" is the first of them`);
       // a picture is known by its node (nodedrawing.ts): one that is also a stage, another node's look, a camp part or a mended thing would answer for two
       const other = [
-        ...Object.values(b.resources).map((o) => ({ id: o.id, looks: [o.sprite_empty, ...(o.growth ?? []), ...(o.sprite === res.sprite ? [] : drawingsOf(o))] })),
+        ...Object.values(b.resources).map((o) => ({ id: o.id, looks: [...emptiesOf(o), ...(o.growth ?? []), ...(o.sprite === res.sprite ? [] : drawingsOf(o))] })),
         ...Object.values(b.camps).map((c) => ({ id: c.id, looks: [c.sprite] })),
         ...Object.values(b.restores).map((r) => ({ id: r.id, looks: [r.before, r.after] })),
       ].find((o) => o.looks.includes(d));
@@ -783,6 +783,25 @@ function checkReferences(b: Bundle, origin: Record<string, string>, issues: Issu
       if (own !== undefined && first !== undefined && own !== first) err(id, where, `"${d}" is lit another way than "${res.sprite}" (game/src/plantlook.ts): a further drawing takes its light from the same side as the first`);
     });
     if (res.sprite_empty) sprite(id, 'node.sprite_empty', res.sprite_empty);
+    if (res.sprite_empty_more) {
+      const [want, have] = [res.sprite_more?.length ?? 0, res.sprite_empty_more.length];
+      if (!res.sprite_empty) err(id, 'node.sprite_empty_more', 'the gathered pictures of the further drawings come after "sprite_empty": name the first drawing\'s one first');
+      if (want !== have) err(id, 'node.sprite_empty_more', `${have} gathered picture(s) for ${want} further drawing(s): name one for each entry of "sprite_more", in the same order`);
+    }
+    res.sprite_empty_more?.forEach((e, i) => {
+      const where = `node.sprite_empty_more.${i}`;
+      sprite(id, where, e);
+      if (e === res.sprite_empty) return;
+      // known by its node's first gathered picture (nodedrawing.ts), so it may be no other look
+      const other = [
+        ...Object.values(b.resources).map((o) => ({ id: o.id, looks: [...drawingsOf(o), ...(o.growth ?? []), ...(o.sprite_empty === res.sprite_empty ? [] : emptiesOf(o))] })),
+        ...Object.values(b.camps).map((c) => ({ id: c.id, looks: [c.sprite] })),
+        ...Object.values(b.restores).map((r) => ({ id: r.id, looks: [r.before, r.after] })),
+      ].find((o) => o.looks.includes(e));
+      if (other) err(id, where, `"${e}" is already the look of "${other.id}": a gathered picture belongs to one node, and is no standing drawing or young stage`);
+      const [own, first] = [e, res.sprite_empty ?? e].map((ref) => litSide(ref.split('/').pop()!));
+      if (own !== undefined && first !== undefined && own !== first) err(id, where, `"${e}" is lit another way than "${res.sprite_empty}" (game/src/plantlook.ts): a gathered picture takes its light from the same side as the first`);
+    });
     res.growth?.forEach((g, i) => sprite(id, `node.growth.${i}`, g));
     if (res.growth && !res.sprite_empty) err(id, 'node.growth', 'growth stages come after "sprite_empty": name the stump or the bare ground first');
     res.opens_after?.forEach((w, i) => {
@@ -810,7 +829,11 @@ function checkReferences(b: Bundle, origin: Record<string, string>, issues: Issu
     sr.rows.forEach((row, i) => item(id, `search.rows.${i}.item`, row.item));
     const dup = sr.rows.find((row, i) => sr.rows.findIndex((o) => o.item === row.item) !== i);
     if (dup) err(id, 'search.rows', `"${dup.item}" is in the table twice: one row per item`);
-    const { prop: propId, home: homeId } = sr.place;
+    const { prop: propId, home: homeId, piece } = sr.place;
+    if (piece !== undefined && homeId === undefined) err(id, 'search.place.piece', 'a piece belongs to a room: it goes only beside "home"');
+    if (sr.once) sr.rows.forEach((row, i) => {
+      if (row.chance_pct !== 100) err(id, `search.rows.${i}.chance_pct`, 'a find that comes once is drawn once: under 100 some players would look and find nothing for good');
+    });
     if ((propId === undefined) === (homeId === undefined)) {
       err(id, 'search.place', 'a searchable hangs on a map prop ("prop") or on a character\'s home ("home"), one of them');
     } else if (propId !== undefined) {
@@ -821,8 +844,8 @@ function checkReferences(b: Bundle, origin: Record<string, string>, issues: Issu
       if (other) err(id, 'search.place.prop', `"${propId}" is already searched through ${other.id}`);
     } else {
       if (!b.npcs[homeId!]?.home) err(id, 'search.place.home', `"${homeId}" is not a character with a home: give the id of an npc whose file has "home"`);
-      const other = Object.values(b.searchables).find((o) => o.id < id && o.place.home === homeId);
-      if (other) err(id, 'search.place.home', `the home of "${homeId}" already holds ${other.id}: one searchable to a home`);
+      const other = Object.values(b.searchables).find((o) => o.id < id && o.place.home === homeId && o.place.piece === piece);
+      if (other) err(id, 'search.place.home', `the home of "${homeId}" already holds ${other.id}${piece === undefined ? '' : ` at its ${piece}`}: one searchable to a home and piece`);
     }
   }
   for (const [id, c] of Object.entries(b.recipes)) {
@@ -1044,6 +1067,22 @@ function checkMap(b: Bundle, origin: Record<string, string>, issues: Issue[]): v
     movedSeen.add(key);
     if (r.x >= m.width || r.y >= m.height) err(`map.moved_nodes.${i}`, 'lies past the edge of the map');
   });
+  // a prop or a loose stone the map moved: the row names a thing that is there, and a tile it has left
+  const movedThing = (where: string, seen: Set<string>, who: string, now: { x: number; y: number } | undefined, r: { x: number; y: number }) => {
+    const key = `${who} ${r.x},${r.y}`;
+    if (seen.has(key)) err(where, `the old tile ${r.x},${r.y} of ${who} is listed twice`);
+    seen.add(key);
+    if (!now) err(where, `there is no ${who} on the map`);
+    else if (now.x === r.x && now.y === r.y) err(where, `${who} still stands on ${r.x},${r.y}: a row names a tile it has left`);
+    if (r.x >= m.width || r.y >= m.height) err(where, 'lies past the edge of the map');
+  };
+  const movedProps = new Set<string>();
+  (m.moved_props ?? []).forEach((r, i) => {
+    movedThing(`map.moved_props.${i}`, movedProps, `prop "${r.id}"`, m.props.find((p) => p.id === r.id), r);
+    if (!Object.values(b.searchables).some((s) => s.place.prop === r.id)) err(`map.moved_props.${i}.id`, `nothing is searched at "${r.id}": the row speaks to a logged search only`);
+  });
+  const movedStones = new Set<string>();
+  (m.moved_stones ?? []).forEach((r, i) => movedThing(`map.moved_stones.${i}`, movedStones, `stone spot ${r.spot}`, m.stones?.spots[r.spot], r));
   // the tiles a slot names for its nodes or dig spots: open ground of its own, one for each
   const shut = staticSolid(m);
   m.slots.forEach((slot, n) => {

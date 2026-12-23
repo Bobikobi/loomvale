@@ -118,8 +118,12 @@ export interface PoolCaster {
   piece?: number;
   /** the figure: while the pool gives her a contact shade, her day's contact patch is off (painted.ts stepContact; the manager's ruling of 12.12, one pipeline at night) */
   her?: boolean;
+  /** she is seen through what stands before her (cover-open.ts): her light is laid after every other body's, so the thing's own does not lie on her in the opening. Only the order of the stamps: no key reads it */
+  over?: boolean;
   /** her feet in world px (the sprite's place, as the cast layer reads it): the pool lays her night shadows from there (pool-casters.ts herShade, ruling A of 12.12) */
   at?: readonly [number, number];
+  /** while a gait's sheet shows: how many art px under her foot row (`view.footY`) the ground lies, the lowest row of her standing feet (painted.ts gaitGround). Her shades and her contact lie there */
+  below?: number;
   /** shown at its drawn colours, not darkened by the hour (a light's own piece: kitart.ts selfLit, unlit by the pipeline): the knee reads its light from white, not from the night's */
   drawn?: boolean;
   /** its night lift by its twin (light.ts twinLift, body-twins.ts): the knee holds it under white from the base times this, and the pool's light takes over it (bodyMean); left out, 1 */
@@ -686,7 +690,8 @@ export class PaintedPool {
     const slots = casters.length ? casterSlots(casterKeys, this.casterSlot) : [];
     const shades: { li: number; key: string; sh: HerShade; of: number }[] = [];
     const herRaster = her >= 0 ? this.rasterFor(slots[her]!, casters[her]!, casterKeys[her]!, landOx, landOy) : undefined;
-    if (herRaster && suns.length) for (const e of this.herShadesOf(herRaster, suns, world.shadowBlur ?? 0, true)) shades.push({ ...e, of: her });
+    const herDrop = herRaster ? this.dropOf(herRaster, casters[her]!) : 0;
+    if (herRaster && suns.length) for (const e of this.herShadesOf(herRaster, suns, world.shadowBlur ?? 0, true, undefined, false, herDrop)) shades.push({ ...e, of: her });
     if (!this.noPieceShade) {
       const pl = this.pieceLights(lights);
       for (let c = 0; c < casters.length; c++) {
@@ -748,7 +753,7 @@ export class PaintedPool {
         if (cs.steady && steady) {
           const had = this.casterTex[slots[c]!];
           // lit under the lights that can reach it only (steadyKeyFor): a torch moving through the wood does not light every piece of it again each step
-          const lightKey = steadyKeyFor(steady, { x0: at.x, x1: at.x + at.w, y0: Math.floor((v.by - landOy) * ART), y1: Math.floor((v.by - landOy) * ART) + Math.ceil(v.bh * ART) + 1, foot: at.foot }, cs.view.lying);
+          const lightKey = steadyKeyFor(steady, { x0: at.x, x1: at.x + at.w, y0: Math.floor((v.by - landOy) * ART), y1: Math.floor((v.by - landOy) * ART) + Math.ceil(v.bh * ART) + 1, foot: at.foot, rows: cs.maps.rows }, cs.view.lying);
           // the shades it stands in take its texture only through the share each light keeps per texel (bodyKeep), so a shade that moves without changing that share lights it no more than a
           // still one: the key holds the share's own hash once the piece's raster is laid for this place (until then, the shades' own keys, which can only light it again too often)
           // the body the fill will light: its covers taken out (a cover that moves without taking another pixel changes nothing the fill reads)
@@ -832,7 +837,7 @@ export class PaintedPool {
           const tf = performance.now();
           const full = `${lightsKey}${shadeKey}`;
           const y0 = Math.floor((v.by - landOy) * ART);
-          const part = live ? `${steadyKeyFor(live, { x0: at.x, x1: at.x + at.w, y0, y1: y0 + Math.ceil(v.bh * ART) + 1, foot: at.foot }, cs.view.lying)}${shadeKey}` : full;
+          const part = live ? `${steadyKeyFor(live, { x0: at.x, x1: at.x + at.w, y0, y1: y0 + Math.ceil(v.bh * ART) + 1, foot: at.foot, rows: cs.maps.rows }, cs.view.lying)}${shadeKey}` : full;
           const had = this.casterTex[slots[c]!];
           const baseKey = casterKey(cs.key, cs.view, undefined, ART, landOx, landOy);
           let kept = had !== undefined && had.raster !== undefined && had.shown === this.shownOf(cs, casterKeys[c]!, part);
@@ -901,8 +906,10 @@ export class PaintedPool {
           bc[3]! += performance.now() - tc;
         }
         if (cn && cs.her) this.herContact = true;
-        if (cn) map.stamp(cn.key, undefined, (cn.at[0] + (landOx - ox) * ART) * up, (cn.at[1] + (landOy - oy) * ART) * up, { scale: up, originX: 0, originY: 0, blendMode: Phaser.BlendModes.MULTIPLY });
+        if (cn) map.stamp(cn.key, undefined, (cn.at[0] + (landOx - ox) * ART) * up, (cn.at[1] + (c === her ? herDrop : 0) + (landOy - oy) * ART) * up, { scale: up, originX: 0, originY: 0, blendMode: Phaser.BlendModes.MULTIPLY });
       }
+      const last = laid.find((e) => e.cs.over)?.ct;
+      if (last) bodies.push(...bodies.splice(bodies.indexOf(last), 1));
       for (const ct of bodies) map.stamp(ct.key, undefined, (ct.raster!.x + (landOx - ox) * ART) * up, (ct.raster!.y + (landOy - oy) * ART) * up, { scale: up, originX: 0, originY: 0 });
       this.counters.casters += casters.length;
       this.counters.casterMs += performance.now() - t0;
@@ -971,7 +978,7 @@ export class PaintedPool {
   }
 
   /** Her shadows on the land's grid, one per sun that has its light's box (pool-casters.ts herShade), kept by her place and frame, the sun and the blur: a flame's step casts none again. */
-  private herShadesOf(ct: CasterTex, suns: readonly HerSun[], blur: number, mine = false, groundFoot?: number, round = false): { li: number; key: string; sh: HerShade }[] {
+  private herShadesOf(ct: CasterTex, suns: readonly HerSun[], blur: number, mine = false, groundFoot?: number, round = false, drop = 0): { li: number; key: string; sh: HerShade }[] {
     const r = ct.raster!;
     const out: { li: number; key: string; sh: HerShade }[] = [];
     // the body's mask as herShade reads it, and its hash, once for every sun of this call
@@ -996,7 +1003,7 @@ export class PaintedPool {
       // the body's place holds its frame and its place (casterKey); no cover is taken out of the shadow: a body in front keeps its own light by being laid after it (or standing
       // in front of it, bodyKeep), and a window of the painting is the ground's own picture (its cut is opaque over its whole rectangle, so it would cut a square out of the shadow).
       // So the key leaves the covers out too: a cover that moves neither fills the light's box again nor lays the shadow's group again
-      const key = `${head ?? ct.place};${sunKey(sun)}:${sun.alpha};${blur}${round ? ';round' : ''}`;
+      const key = `${head ?? ct.place};${sunKey(sun)}:${sun.alpha};${blur}${round ? ';round' : ''}${drop ? `;d${drop}` : ''}`;
       let sh = this.herShades.get(key);
       if (!this.herShades.has(key)) {
         // the same mask under the same sun and blur gives the same shadow wherever the body stands: only its place moves (herShade lays x, y from the raster's)
@@ -1028,6 +1035,8 @@ export class PaintedPool {
           if (this.herShapes.size >= SHADES_KEPT) this.herShapes.delete(this.herShapes.keys().next().value!);
           this.herShapes.set(shape, { mask: mask.slice(0, n), lying: !!r.lying, sh: sh && { ...sh, x: sh.x - r.x, y: sh.y - r.y }, by: ct, head });
         }
+        // the shape is the frame's; only its place comes down to the ground
+        if (sh && drop) sh = { ...sh, y: sh.y + drop };
         // a land's standing pieces in view each keep theirs, and her walk's last few
         // the oldest goes first (a Map keeps its order), so a drawing never loses the shades of the pieces still to come
         if (this.herShades.size >= SHADES_KEPT) this.herShades.delete(this.herShades.keys().next().value!);
@@ -1103,17 +1112,29 @@ export class PaintedPool {
     }
   }
 
+  /** The feet of a body's whole mask, read once for its frame and bounds (`head`, the head of its place); undefined where nothing is kept to read them from. */
+  private footOf(ct: CasterTex, head: string | undefined): ContactFoot | null | undefined {
+    const r = ct.raster!;
+    if (head === undefined || !ct.full) return undefined;
+    if (ct.footOf?.head !== head || ct.footOf.count !== r.count || ct.footOf.w !== r.w || ct.footOf.h !== r.h) ct.footOf = { head, count: r.count, w: r.w, h: r.h, foot: contactFoot(r, ct.full) ?? null };
+    return ct.footOf.foot;
+  }
+
+  /** How many rows her shades and her contact come down from the lowest foot of her frame to the ground (up when it is under 0), while a gait's sheet shows (`PoolCaster.below`); 0 on every other sheet. */
+  private dropOf(ct: CasterTex, cs: Pick<PoolCaster, 'below'>): number {
+    if (cs.below === undefined) return 0;
+    const r = ct.raster!;
+    const foot = this.footOf(ct, ct.place?.split('+', 1)[0]) ?? contactFoot(r, ct.full ?? r.mask);
+    return foot ? r.foot + cs.below - (r.y + foot.low) : 0;
+  }
+
   /** Caster `c`'s contact shade under `lights`, made again only when its body's place or the light it leans from changed; undefined when it casts none. */
   private contactFor(c: number, ct: CasterTex, lights: readonly CasterLight[]): ContactTex | undefined {
     const r = ct.raster!;
     // the feet are read from the body's whole mask and its raster, which its frame and bounds make (the head of its place): what stands in front of it changes neither, so a cover that
     // moves lays the contact no more than a still one
     const head = ct.place === undefined ? undefined : ct.place.split('+', 1)[0]!;
-    let foot: ContactFoot | null | undefined;
-    if (head !== undefined && ct.full) {
-      if (ct.footOf?.head !== head || ct.footOf.count !== r.count || ct.footOf.w !== r.w || ct.footOf.h !== r.h) ct.footOf = { head, count: r.count, w: r.w, h: r.h, foot: contactFoot(r, ct.full) ?? null };
-      foot = ct.footOf.foot;
-    }
+    const foot = this.footOf(ct, head);
     const feet = contactFeet(r, lights, ct.full, foot);
     let t = this.contactTex[c];
     if (!feet) {
@@ -1335,6 +1356,7 @@ export class PaintedPool {
       this.counters.gpuMs += performance.now() - t0;
       const kind = [
         cs.maps.full && !this.noRim ? 'rim' : '',
+        cs.maps.rows ? 'rows' : '',
         cs.maps.glow ? 'flame' : '',
         ownAt >= 0 ? 'glass' : '',
         keep ? 'keep' : '',

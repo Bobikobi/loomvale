@@ -243,6 +243,12 @@ export const SNEAK_CYCLE_OVER_WALK = 0.7;
 const JOG_RATE_IN_RUN = 0.5;
 
 const GAIT_VERB: Readonly<Record<Gait, ClipVerb>> = { walk: 'jog', slow_walk: 'slow_walk', run: 'run', sneak: 'sneak' };
+const GAIT_VERBS: ReadonlySet<string> = new Set(Object.values(GAIT_VERB));
+
+/** Whether a sprite's sheet is one she walks by (jog, slow walk, run, sneak), of any race and view, the torch's copy too. */
+export function isGaitSheet(info: ClipSprite | undefined): boolean {
+  return info?.clip !== undefined && GAIT_VERBS.has(info.clip.verb);
+}
 
 /**
  * How much further apart the walk's poses are laid than the clip's measured stride (walk-feel-mends, track #1418, DECISIONS 2026-12-16). The pose is the nearest to the distance
@@ -291,6 +297,12 @@ export function gaitPose(sprites: ClipSprites, gait: Gait, race: string, dir: Di
   const overWalk = gait === 'run' ? RUN_CYCLE_OVER_WALK : SNEAK_CYCLE_OVER_WALK;
   const cycle = (walkCycle ?? RUN_CYCLE_FALLBACK_PX / RUN_CYCLE_OVER_WALK) * overWalk;
   return { ...found, frame: runFrame(walked, cycle, found.frames) };
+}
+
+/** The race's sheets whose pose is laid by the distance walked, with their frame counts: those a stop reads the contact cells of (walk-contacts.ts). */
+export function gaitSheets(sprites: ClipSprites, race: string): [key: string, frames: number][] {
+  const verbs = new Set<string>(Object.values(GAIT_VERB));
+  return raceClips(sprites, race).filter(([, { clip }]) => verbs.has(clip!.verb) && clip!.travel_mpx !== undefined).map(([key, { frames }]) => [key, frames]);
 }
 
 export function runFrame(walked: number, cycle: number, frames: number): number {
@@ -551,6 +563,9 @@ export class WalkWatch {
  * step unevenly (rear 5/5/5.5, front 5/5.5/4.5/5.5/4/4.5). On a logged stretch the long-chain slip peaks at 0.081 with this step against 0.142 with 5.0 (the manager's ruling, 15.12).
  */
 const ROE_PLANTED_STEP = 16 / 3;
+
+/** The sheet pixel a drinking animal's muzzle comes down on, seen from the side. The roe alone: the hare's mouth stays half a tile short of the bank's edge, and no other kind has the sheet. */
+export const DRINK_MUZZLE: Readonly<Record<string, readonly [number, number]>> = { 'core/roe': [26, 99] };
 
 /**
  * Art px a planted paw travels from one pose to the next, measured on the core walk sheets (08.12: each paw on the ground followed backward from pose to pose). A walk

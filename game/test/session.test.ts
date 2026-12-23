@@ -793,3 +793,38 @@ describe('the stage-1 service hears of play (GRUNT 18)', () => {
     expect(calls[2]![1]).toEqual({ step: 'core/first-fire:done' });
   });
 });
+
+describe('a night in a bed (public #1521, PR 3b)', () => {
+  /** 21:00 of the first evening and 05:00 the next morning: tick 0 is noon and a game hour is 50 000 ms. */
+  const H21 = 450_000;
+  const DAWN = 850_000;
+
+  test("the clock goes on to dawn at once, and the player is no longer busy; the event is told once", () => {
+    const session = startedSession();
+    const door = bundle.npcs['core/elder']!.home!.door;
+    const step: Tile = [door[0], door[1] + 1];
+    session.state.player.at = step;
+    session.pos = step;
+    session.state.player.bag['core/maru-house-key'] = 1;
+    session.tick = H21;
+    const slept: GameEvent[] = [];
+    session.on('events', (events) => slept.push(...events.filter((e) => e.e === 'sleep')));
+    const r = session.act({ t: 'sleep', place: 'core/elder', at: step });
+    expect(r.ok).toBe(true);
+    expect(session.tick).toBe(DAWN);
+    expect(session.busy).toBe(false);
+    expect(slept).toEqual([{ e: 'sleep', place: 'core/elder', until: DAWN }]);
+  });
+
+  test('a refused night changes no clock', () => {
+    const session = startedSession();
+    const door = bundle.npcs['core/elder']!.home!.door;
+    const step: Tile = [door[0], door[1] + 1];
+    session.state.player.at = step;
+    session.pos = step;
+    session.tick = H21;
+    const r = session.act({ t: 'sleep', place: 'core/elder', at: step });
+    expect(r.ok).toBe(false);
+    expect(session.tick).toBe(H21);
+  });
+});

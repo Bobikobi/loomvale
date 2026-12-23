@@ -5,7 +5,7 @@
  */
 import { beforeAll, describe, expect, test } from 'vitest';
 
-import { type Bundle, type Rect, type State, drawBasisPoints, makeWalkable, mulDiv, near, newState, rareFindPermille, step } from '@game/kernel';
+import { type Bundle, type Rect, type State, drawBasisPoints, makeWalkable, mulDiv, near, newState, placeRoom, rareFindPermille, step } from '@game/kernel';
 
 import { loadBundle } from '../../tools/test/helpers/world.js';
 
@@ -118,4 +118,19 @@ describe('a dig draws only among recipes neither known nor carried', () => {
     expect(r.state.player.bag[PAGE] ?? 0).toBe(0);
     expect(r.events).not.toContainEqual({ e: 'nothing', verb: 'dig' });
   });
+});
+
+test('the find drawn is never lost: with room only for another find of the spot it lies at the feet', () => {
+  const s = started();
+  const draws = drawsOn(s, GATE, STEW);
+  const [other] = b.treasures[GATE]!.finds.filter((f) => f.item !== STEW && placeRoom(b, s, f.item) > 0);
+  s.player.bag[other!.item] = 1;
+  s.player.bag['core/sunleaf'] = 0;
+  while (placeRoom(b, s, STEW) > 0) s.player.bag['core/sunleaf'] += 1;
+  expect(placeRoom(b, s, other!.item)).toBeGreaterThan(0);
+  const r = dig(s, GATE, draws);
+  const [x, y] = r.state.player.at;
+  expect(r.state.player.bag[STEW]).toBeUndefined();
+  expect(r.state.player.ground?.[`${x},${y}`]).toEqual({ [STEW]: 1 });
+  expect(r.events).toContainEqual(expect.objectContaining({ e: 'drop', item: STEW }));
 });

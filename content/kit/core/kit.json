@@ -866,14 +866,13 @@
         "h": 64,
         "density": 4,
         "ramps": [
-          "stone",
           "bark"
         ],
         "source": {
-          "spec": "tools/kit-gen/rich-props-small.json",
-          "manifest": "tools/kit-gen/rich-wave.manifest.jsonl:12"
+          "spec": "tools/kit-gen/angle-ref.json",
+          "manifest": "tools/kit-gen/angle-ref.manifest.jsonl:2"
         },
-        "scale": 0.81
+        "scale": 0.34
       },
       "props/hazard_trap": {
         "file": "props/hazard_trap.png",
@@ -5327,7 +5326,7 @@
         "frames": 22,
         "density": 4,
         "ramps": ["woman-top", "woman-shorts", "woman-hair", "woman-skin"],
-        "clip": {"race": "core/human", "view": "left", "verb": "sneak", "frame_ms": 33, "travel_mpx": 3924, "anchor": [64, 107], "fit_permille": 1000},
+        "clip": {"race": "core/human", "view": "left", "verb": "sneak", "frame_ms": 33, "travel_mpx": 3949, "anchor": [64, 107], "fit_permille": 1000},
         "scale": 0.84
       },
       "chars/human_sneak_front": {
@@ -5337,7 +5336,7 @@
         "frames": 8,
         "density": 4,
         "ramps": ["woman-top", "woman-shorts", "woman-hair", "woman-skin"],
-        "clip": {"race": "core/human", "view": "front", "verb": "sneak", "frame_ms": 90, "travel_mpx": 10791, "anchor": [64, 107], "fit_permille": 1000},
+        "clip": {"race": "core/human", "view": "front", "verb": "sneak", "frame_ms": 90, "travel_mpx": 10860, "anchor": [64, 107], "fit_permille": 1000},
         "scale": 0.84
       },
       "chars/human_sneak_back": {
@@ -5347,7 +5346,7 @@
         "frames": 8,
         "density": 4,
         "ramps": ["woman-top", "woman-shorts", "woman-hair", "woman-skin"],
-        "clip": {"race": "core/human", "view": "back", "verb": "sneak", "frame_ms": 90, "travel_mpx": 10791, "anchor": [64, 108], "fit_permille": 1000},
+        "clip": {"race": "core/human", "view": "back", "verb": "sneak", "frame_ms": 90, "travel_mpx": 10860, "anchor": [64, 108], "fit_permille": 1000},
         "scale": 0.84
       },
       "chars/human_idle_left": {
@@ -6081,6 +6080,37 @@
         },
         "scale": 0.96
       },
+      "props/maru_bed": {
+        "file": "props/maru_bed.png",
+        "w": 128,
+        "h": 96,
+        "density": 4,
+        "ramps": [
+          "wood",
+          "bark",
+          "linen"
+        ],
+        "source": {
+          "spec": "tools/kit-gen/maru-cellar.json",
+          "manifest": "tools/kit-gen/maru-cellar.manifest.jsonl:1"
+        },
+        "scale": 1.43
+      },
+      "props/maru_stairs": {
+        "file": "props/maru_stairs.png",
+        "w": 64,
+        "h": 64,
+        "density": 4,
+        "ramps": [
+          "wood",
+          "bark"
+        ],
+        "source": {
+          "spec": "tools/kit-gen/maru-cellar.json",
+          "manifest": "tools/kit-gen/maru-cellar.manifest.jsonl:2"
+        },
+        "scale": 0.78
+      },
       "props/counter": {
         "file": "props/counter.png",
         "w": 320,
@@ -6191,6 +6221,22 @@
           "manifest": "tools/kit-gen/rooms.manifest.jsonl:16"
         },
         "scale": 0.4
+      },
+      "props/hanging_lantern": {
+        "file": "props/hanging_lantern.png",
+        "w": 20,
+        "h": 40,
+        "density": 4,
+        "ramps": [
+          "grey",
+          "fire"
+        ],
+        "source": {
+          "spec": "tools/kit-gen/rooms.json",
+          "manifest": "tools/kit-gen/rooms.manifest.jsonl:17"
+        },
+        "frames": 2,
+        "scale": 0.58
       },
       "props/pear_barrel": {
         "file": "props/pear_barrel.png",
@@ -8937,7 +8983,7 @@
         "frames": 14,
         "density": 4,
         "ramps": ["woman-top", "woman-shorts", "woman-hair", "woman-skin"],
-        "clip": {"race": "core/human", "view": "left", "verb": "slow_walk", "frame_ms": 34, "travel_mpx": 5495, "anchor": [64, 107], "fit_permille": 1000},
+        "clip": {"race": "core/human", "view": "left", "verb": "slow_walk", "frame_ms": 34, "travel_mpx": 5532, "anchor": [64, 107], "fit_permille": 1000},
         "scale": 0.97
       },
       "chars/human_slow_walk_front": {
@@ -8947,7 +8993,7 @@
         "frames": 8,
         "density": 4,
         "ramps": ["woman-top", "woman-shorts", "woman-hair", "woman-skin"],
-        "clip": {"race": "core/human", "view": "front", "verb": "slow_walk", "frame_ms": 133, "anchor": [64, 107], "fit_permille": 1000, "travel_mpx": 9616},
+        "clip": {"race": "core/human", "view": "front", "verb": "slow_walk", "frame_ms": 133, "anchor": [64, 107], "fit_permille": 1000, "travel_mpx": 9681},
         "scale": 1
       },
       "chars/human_slow_walk_back": {
@@ -8957,7 +9003,7 @@
         "frames": 8,
         "density": 4,
         "ramps": ["woman-top", "woman-shorts", "woman-hair", "woman-skin"],
-        "clip": {"race": "core/human", "view": "back", "verb": "slow_walk", "frame_ms": 133, "anchor": [64, 108], "fit_permille": 1000, "travel_mpx": 9616},
+        "clip": {"race": "core/human", "view": "back", "verb": "slow_walk", "frame_ms": 133, "anchor": [64, 108], "fit_permille": 1000, "travel_mpx": 9681},
         "scale": 1
       },
       "chars/elf_jog_left": {
