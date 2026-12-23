@@ -3,7 +3,7 @@
  * blade, wide at the foot and one art px at the tip, 4 to 14 px tall, in the mean colour of the painting's ground under its foot. Every thread is fixed in the world: it is made from its cell alone, so any part of the meadow can be
  * made on its own and always comes out the same. Units are art px from the picture's corner unless a name says world.
  */
-import { DEEP_H, DEEP_HIDE, DEEP_ROOT, deepAt, deepNow } from './grass-trial';
+import { DEEP_FULL, DEEP_H, DEEP_HIDE, DEEP_ROOT, deepAt, deepNow } from './grass-trial';
 import { NE, ORIGIN, fieldAt, hash, tooth, vnoise } from './painted-blades-core';
 
 /** members to a chunk's slot: more than any chunk of the field grows (the test walks the land) */
@@ -239,7 +239,8 @@ function shapeOf(x: number, y: number, h: number, own: number, lot: number, more
 export function seedAt(cx: number, cy: number, curved: typeof curvedAt = curvedAt): Seed | undefined {
   const x = cx * CELL.w + Math.floor(hash(cx, cy, 101) * CELL.w);
   const y = cy * CELL.h + Math.floor(hash(cx, cy, 102) * CELL.h);
-  if (hash(cx, cy, 104) > DENSITY * (0.5 + vnoise(x / 17, y / 17, 9))) return undefined;
+  const full = DENSITY * (0.5 + vnoise(x / 17, y / 17, 9));
+  if (hash(cx, cy, 104) > (deepAt(x, y) ? Math.max(DEEP_FULL, full) : full)) return undefined;
   const h = heightAt(x, y, cx, cy);
   const curve = (hash(cx, cy, 105) * 2 - 1) * CURVE;
   const rest = hash(cx, cy, 106) * 2 - 1;

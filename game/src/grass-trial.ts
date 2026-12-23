@@ -24,7 +24,7 @@ export interface GrassTrial {
 export const DEEP_PLACES: readonly DeepPlace[] = [
   { x: 214, y: 531, rx: 61, ry: 32 },
   { x: 930, y: 928, rx: 67, ry: 32 },
-  { x: 1312, y: 947, rx: 70, ry: 48 },
+  { x: 1316, y: 934, rx: 70, ry: 48 },
 ];
 
 /** the heights a deep blade stands, px: a few, for every height is a row of shapes on the sheet */
@@ -34,6 +34,9 @@ export const DEEP_HIDE = 0.75;
 
 /** the rows of a deep blade, from its foot, that ask for clean ground. A short blade that would cross a pebble or a petal is left out; so tall a blade stands before them, or every daisy opens a hole a foot shows through (20 to 24% of the columns under a figure in two of the patches, 2 to 4% so) */
 export const DEEP_ROOT = 1;
+
+/** the share of its cells a deep patch fills at the least (the meadow's own is 0.3 to 0.9, 0.6 in the middle): where few stand, a figure's cut legs end over bare ground and it floats */
+export const DEEP_FULL = 0.8;
 
 let deep: Deep = 'off';
 

@@ -24,7 +24,7 @@ describe('the deep grass and the wave are off unless the address asks', () => {
 });
 
 describe('the deep patches', () => {
-  it('grow the same blades at the same feet, only higher, and leave every blade outside them as it was', () => {
+  it('keep every blade's place and make it higher, fill cells that stood empty, and leave the grass outside them as it was', () => {
     const p = DEEP_PLACES[1]!;
     const cells: [number, number][] = [];
     for (let cy = Math.floor((p.y - 90) / CELL.h); cy < (p.y + 90) / CELL.h; cy++) for (let cx = Math.floor((p.x - 130) / CELL.w); cx < (p.x + 130) / CELL.w; cx++) cells.push([cx, cy]);
@@ -34,7 +34,7 @@ describe('the deep patches', () => {
     cells.forEach(([cx, cy], k) => {
       const now = seedAt(cx, cy);
       const was = before[k];
-      expect(now && [now.x, now.y]).toEqual(was && [was.x, was.y]);
+      if (was) expect(now && [now.x, now.y]).toEqual([was.x, was.y]);
       if (!now) return;
       if (deepAt(now.x, now.y)) {
         inside++;
