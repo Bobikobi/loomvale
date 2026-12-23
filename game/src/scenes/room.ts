@@ -77,15 +77,15 @@ export type Look = 'food';
  * (`room:` + ref); on the pixel ground nothing was reduced and nothing is loaded. The world scene calls this as the player steps in, so the sheets come in during the
  * fade and the room is built whole: true when something was queued (the caller starts the loader and waits for it).
  */
-export function queueRoomSheets(scene: Phaser.Scene, b: Bundle, playerFrame: (dir: Dir, pose: string, look: Facing8) => { key: string }): boolean {
+export function queueRoomSheets(scene: Phaser.Scene, b: Bundle, npcId: string, playerFrame: (dir: Dir, pose: string, look: Facing8) => { key: string }): boolean {
   const refs = new Set<string>(FOOD_PROPS.map((n) => `core/base-kit:props/${n}`));
   // the cottage room's own pieces come in only where a character has a home
   if (Object.values(b.npcs).some((n) => n.home)) for (const n of HOME_PROPS) refs.add(`core/base-kit:props/${n}`);
   for (const dir of FACINGS) for (const look of LOOKS) refs.add(playerFrame(dir, 'walk', look).key);
   let queued = false;
-  // a house drawn as one painting: its sheet and its rows. Where they are missing the cottage of kit pieces is drawn
-  for (const { sheet } of Object.entries(HOUSES).filter(([id]) => b.npcs[id]?.home).map(([, h]) => h)) {
-    if (scene.textures.exists(houseKey(sheet))) continue;
+  // the house stepped into, where it is drawn as one painting: its sheet and its rows. Where they are missing the cottage of kit pieces is drawn
+  const sheet = b.npcs[npcId]?.home && HOUSES[npcId]?.sheet;
+  if (sheet && !scene.textures.exists(houseKey(sheet))) {
     scene.load.image(houseKey(sheet), houseUrl(sheet, 'png'));
     scene.load.json(houseKey(sheet), houseUrl(sheet, 'json'));
     queued = true;

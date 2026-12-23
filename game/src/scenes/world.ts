@@ -7163,7 +7163,7 @@ export class WorldScene extends Phaser.Scene {
         go();
       }
     };
-    if (queueRoomSheets(this, this.b, (d, p, l) => this.playerFrame(d, p, l))) {
+    if (queueRoomSheets(this, this.b, npcId, (d, p, l) => this.playerFrame(d, p, l))) {
       loaded = false;
       this.load.once(Phaser.Loader.Events.COMPLETE, () => {
         loaded = true;
