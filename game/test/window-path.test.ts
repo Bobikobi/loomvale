@@ -1,38 +1,40 @@
 import { describe, expect, it } from 'vitest';
 import { WIDE, WIDE_FROM, type WindowPath, pathAt, pathFor } from '../src/window-path';
 
-/** the painting's unit 0,0 in map tiles: 20 x 14 tiles from tile (1, 1) */
-const UNIT = { x0: 1, y0: 1, x1: 21, y1: 15 };
-/** the town in map tiles, and what the wide window may show of the land round it */
+/** what the stream asks for the painting's north-west unit alone, map tiles: from tile (1, 1) to where the next units' pieces reach in */
+const UNIT = { x0: 1, y0: 1, x1: 19.97, y1: 14 };
+/** the painted land */
 const LAND = { x0: 1, y0: 1, x1: 40, y1: 29 };
 
-const inside = (path: WindowPath, cssW: number, cssH: number, box: typeof UNIT): boolean => {
-  const [hw, hh] = [cssW / 64 / 2, cssH / 64 / 2];
+const inside = (path: WindowPath, tilesW: number, tilesH: number, box: typeof UNIT): boolean => {
   for (let ms = 0; ms <= path.round; ms += 250) {
     const { x, y } = pathAt(path, ms);
-    if (x - hw < box.x0 || x + hw > box.x1 || y - hh < box.y0 || y + hh > box.y1) return false;
+    if (x - tilesW / 2 < box.x0 || x + tilesW / 2 > box.x1 || y - tilesH / 2 < box.y0 || y + tilesH / 2 > box.y1) return false;
   }
   return true;
 };
+/** tiles in view for a CSS length on a screen: the camera rounds an art pixel to whole device pixels, 64 of them a tile */
+const tilesOf = (css: number, ratio: number): number => css / ((64 * Math.max(1, Math.round(ratio))) / ratio);
 
 describe('the window on the town: where it looks', () => {
-  it('a window narrower than the wide one needs one unit of the painting, the whole round long', () => {
-    for (const w of [320, 360, 390, 430, 480, 599]) expect(inside(pathFor(w), w, 192, UNIT), `${w} px`).toBe(true);
+  it('a window narrower than the wide one needs one unit of the painting, the whole round long, at any pixel ratio', () => {
+    for (const w of [320, 360, 390, 430, 480, 599])
+      for (const r of [1, 1.25, 2, 2.25, 2.625, 3]) expect(inside(pathFor(w, tilesOf(w, r), tilesOf(192, r)), tilesOf(w, r), tilesOf(192, r), UNIT), `${w} px at ${r}`).toBe(true);
     // the bound is real: the wide round leaves the unit
-    expect(inside(WIDE, 390, 192, UNIT)).toBe(false);
+    expect(inside(WIDE, 6.1, 3, UNIT)).toBe(false);
   });
   it('and it still goes somewhere: two tiles or more to and fro', () => {
-    for (const w of [320, 390, 430, 599]) expect(2 * pathFor(w).dx).toBeGreaterThan(2);
+    for (const w of [320, 390, 430, 599]) expect(2 * pathFor(w, w / 64, 3).dx).toBeGreaterThan(2);
   });
   it('the wide window stays on the painted land', () => {
-    expect(inside(WIDE, 844, 288, LAND)).toBe(true);
+    expect(inside(WIDE, 844 / 64, 288 / 64, LAND)).toBe(true);
   });
   it('the round is closed, and the width picks it', () => {
-    for (const p of [pathFor(390), WIDE]) {
+    for (const p of [pathFor(390, 390 / 64, 3), WIDE]) {
       expect(pathAt(p, p.round).x).toBeCloseTo(pathAt(p, 0).x);
       expect(pathAt(p, p.round).y).toBeCloseTo(pathAt(p, 0).y);
     }
-    expect(pathFor(WIDE_FROM - 1)).not.toBe(WIDE);
-    expect(pathFor(WIDE_FROM)).toBe(WIDE);
+    expect(pathFor(WIDE_FROM - 1, 9, 3)).not.toBe(WIDE);
+    expect(pathFor(WIDE_FROM, 9, 3)).toBe(WIDE);
   });
 });

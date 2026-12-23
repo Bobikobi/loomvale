@@ -56,8 +56,8 @@ export interface App {
   game?: Pick<Phaser.Game, 'loop'>;
   world?: WorldView;
   session?: GameSession;
-  /** the home page's window on the town (window.ts): where the view's middle is, in map tiles, `ms` after it opened; undefined in the game */
-  window?: { at(ms: number): { x: number; y: number } };
+  /** the home page's window on the town (window.ts): where the view's middle is, in map tiles, `ms` after it opened, for a view `tiles` wide and `high`; undefined in the game */
+  window?: { at(ms: number, tiles: number, high: number): { x: number; y: number } };
   /** a trial mount of a painted ground, only behind `?debug&painted=` (painted.ts) */
   painted?: PaintedMount;
   /** the kit's sprites in a few sheets, on their way from behind the title (kit-atlas.ts); absent when the build has none or `?loose` */

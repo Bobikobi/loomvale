@@ -61,13 +61,16 @@ export function startGame(perf: Perf, query: string): void {
     roundPixels: true,
     backgroundColor: '#1b1a2e',
     banner: false,
+    // the window on the town stands in another page: it never takes that page's focus
+    autoFocus: !app.window,
     // the canvas takes the device's pixels (view.ts) instead of the window's CSS pixels
     scale: { mode: Phaser.Scale.NONE, width: first.w, height: first.h },
     scene: [BootScene, WorldScene, RoomScene],
   });
   // before the first frame is drawn (READY comes before the loop starts); `?trim=off` leaves Phaser's own batch untouched, for an A/B in one build
   game.events.once(Phaser.Core.Events.READY, () => {
-    reloadOnContextBack(game.canvas, document, () => app.session, (go) => app.ui.whenWritten(go), () => location.reload(), () => app.ui.coverView());
+    // the window on the town has nothing to save, so nothing holds its reload
+    reloadOnContextBack(game.canvas, document, () => (app.window ? undefined : app.session), (go) => app.ui.whenWritten(go), () => location.reload(), () => app.ui.coverView());
     app.trim = trimRenderer(Phaser.VERSION, (game.renderer as unknown as { renderNodes?: Parameters<typeof trimRenderer>[1] }).renderNodes, new URLSearchParams(query).get('trim') === 'off');
   });
   app.perf = perf;

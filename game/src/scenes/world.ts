@@ -1092,8 +1092,11 @@ export class WorldScene extends Phaser.Scene {
     });
     this.fit();
     this.time.addEvent({ delay: 480, loop: true, callback: () => this.flipWater() });
-    sound.installUnlock();
-    sound.music('valley', 1500);
+    // the window on the town is silent: with no unlock no key or tap there can make the audio
+    if (!app.window) {
+      sound.installUnlock();
+      sound.music('valley', 1500);
+    }
     const pauseFireAnswers = () => { this.fireAnswersPaused = true; };
     this.game.events.on(Phaser.Core.Events.HIDDEN, pauseFireAnswers);
     // the crackle holds its nodes only while heard: none outlives the world
@@ -4436,7 +4439,8 @@ export class WorldScene extends Phaser.Scene {
 
   /** Where the camera looks before a game starts: a slow drift over the valley's heart. */
   private attractAt(): { x: number; y: number } {
-    const own = app.window?.at(this.attractT);
+    const cam = this.cameras.main;
+    const own = app.window?.at(this.attractT, cam.width / cam.zoom / T, cam.height / cam.zoom / T);
     if (own) return { x: own.x * T, y: own.y * T };
     const cx = 22 * T + Math.sin(this.attractT / 9000) * 10 * T;
     const cy = 15 * T + Math.cos(this.attractT / 13000) * 5 * T;
