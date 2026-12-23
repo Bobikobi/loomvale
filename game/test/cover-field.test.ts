@@ -1,0 +1,123 @@
+/**
+ * The covers listed by change (cover-field.ts) are the covers the rule gives when every thing is read afresh for every body: the same things in the same order, whatever happened between
+ * two gathers (track #1204, the list by change).
+ */
+import { describe, expect, it } from 'vitest';
+import { CoverField, type CoverHost, type CoverThing } from '../src/cover-field';
+import { nearBy } from '../src/cover-near';
+import { T } from '../src/config';
+
+type Thing = CoverThing & { id: number; piece?: Thing; mark?: unknown; swings?: boolean };
+const ROOF = 8000;
+
+function random(seed: number): () => number {
+  let s = seed;
+  return () => ((s = (s * 1664525 + 1013904223) >>> 0) / 4294967296);
+}
+
+let ids = 0;
+function thing(x: number, y: number, extra: Partial<Thing> = {}): Thing {
+  const t: Thing = {
+    id: ids++, x, y, originX: 0.5, originY: 1, displayWidth: 16, displayHeight: 16, depth: y / T, visible: true, active: true, alpha: 1, blendMode: 0, rotation: 0, texture: { key: 'bush' }, frame: { name: '0' },
+    ...extra,
+  };
+  t.data = { get: (k) => (k === 'laidOn' ? t.mark : undefined) };
+  return t;
+}
+
+function field(list: unknown[]): CoverField<Thing> {
+  const host: CoverHost<Thing> = {
+    list: () => list,
+    takes: (g): g is Thing => (g as Thing).texture !== undefined,
+    pieceOf: (o) => o.piece,
+    plain: (o) => o.alpha >= 0.5 && o.blendMode === 0 && o.rotation === 0,
+    board: (o) => o.swings === true,
+    own: () => false,
+  };
+  return new CoverField(host, ROOF);
+}
+
+const boxOf = (o: Thing): { x: number; y: number; right: number; bottom: number } => {
+  const x = o.x - o.originX * o.displayWidth;
+  const y = o.y - o.originY * o.displayHeight;
+  return { x, y, right: x + o.displayWidth, bottom: y + o.displayHeight };
+};
+
+/** The rule, everything read now. */
+function judge(list: Thing[], p: Thing, lo: number, f: CoverField<Thing>): number[] {
+  const pb = boxOf(p);
+  return list
+    .filter((o) => {
+      const b = boxOf(o);
+      const at = o.piece ?? o;
+      return o !== p && o.piece !== p && nearBy(at.x, at.y, p.x, p.y) && (o.depth > lo || o.mark === p) && o.depth < Math.min(ROOF, lo + 8 * T) && o.visible && o.active && o.alpha >= 0.5 && o.blendMode === 0 &&
+        o.rotation === 0 && !o.swings && b.right > pb.x && b.x < pb.right && b.bottom > pb.y && b.y < pb.bottom;
+    })
+    .sort((a, b) => a.depth - b.depth || f.numberOf(a) - f.numberOf(b))
+    .map((o) => o.id);
+}
+
+function change(o: Thing, r: () => number, all: Thing[]): void {
+  const k = Math.floor(r() * 11);
+  if (k === 0) o.visible = !o.visible;
+  else if (k === 1) o.active = !o.active;
+  else if (k === 2) o.alpha = r() < 0.5 ? 0.2 : 1;
+  else if (k === 3) o.blendMode = o.blendMode === 0 ? 1 : 0;
+  else if (k === 4) o.rotation = o.rotation === 0 ? 0.3 : 0;
+  else if (k === 5) o.depth += Math.round((r() - 0.5) * 6);
+  else if (k === 6) { o.x += Math.round((r() - 0.5) * 40); o.y += Math.round((r() - 0.5) * 40); }
+  else if (k === 7) (o as { displayHeight: number }).displayHeight = 8 + Math.round(r() * 60);
+  else if (k === 8) o.mark = r() < 0.5 ? all[Math.floor(r() * 12)] : undefined;
+  else if (k === 9) o.swings = !o.swings;
+  else o.frame = { name: String(r()) };
+}
+
+describe('the covers listed by change', () => {
+  it('are the covers the rule gives afresh, in order, over rounds of changes, things put in and things taken away', () => {
+    let lists = 0;
+    let covers = 0;
+    for (const seed of [1, 7, 99, 2026]) {
+      const r = random(seed);
+      const list: Thing[] = Array.from({ length: 700 }, () => thing(Math.round(r() * 40 * T), Math.round(r() * 40 * T), { displayWidth: 8 + Math.round(r() * 60), displayHeight: 8 + Math.round(r() * 60) }));
+      const bodies = list.slice(0, 12);
+      for (let i = 20; i < 60; i++) list[i]!.piece = bodies[i % 12];
+      const f = field(list);
+      for (let round = 0; round < 150; round++) {
+        f.begin();
+        for (const p of bodies) {
+          expect(f.over(p, boxOf(p), p.depth).map((x) => x.o.id)).toEqual(judge(list, p, p.depth, f));
+          lists++;
+          covers += f.over(p, boxOf(p), p.depth).length;
+        }
+        for (let k = 0; k < 8; k++) change(list[Math.floor(r() * list.length)]!, r, list);
+        if (round % 5 === 0) {
+          const added = thing(Math.round(r() * 40 * T), Math.round(r() * 40 * T), { displayWidth: 40, displayHeight: 40 });
+          list.push(added);
+          f.added(added);
+          f.removed(list.splice(12 + Math.floor(r() * (list.length - 12)), 1)[0]!);
+        }
+        // a change nobody told of: the list's length gives it away
+        if (round % 40 === 7) list.push(thing(bodies[3]!.x, bodies[3]!.y + 4, { depth: bodies[3]!.depth + 1 }));
+      }
+      expect(f.counts.kept).toBeGreaterThan(f.counts.made);
+    }
+    expect(lists).toBe(4 * 150 * 12);
+    expect(covers).toBeGreaterThan(lists);
+  });
+
+  it('a still scene keeps every list, and a picture changed for one of the same size changes none', () => {
+    const p = thing(100, 100);
+    const bush = thing(104, 108);
+    const f = field([p, bush, thing(400, 400)]);
+    f.begin();
+    const first = f.over(p, boxOf(p), p.depth);
+    expect(first.map((x) => x.o)).toEqual([bush]);
+    bush.frame = { name: '1' };
+    f.begin();
+    expect(f.over(p, boxOf(p), p.depth)).toBe(first);
+    expect(f.counts).toMatchObject({ made: 1, kept: 1 });
+    bush.visible = false;
+    f.begin();
+    expect(f.over(p, boxOf(p), p.depth)).toHaveLength(0);
+  });
+});

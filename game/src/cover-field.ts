@@ -1,0 +1,403 @@
+/**
+ * The things that may stand before a lit body (world.ts coversOf), kept from frame to frame and listed by change: a body's covers are asked for again only when the body moved or a thing
+ * near it changed (track #1204, the list by change).
+ *
+ * - One table holds the scene's sprites by the ground their boxes lie on (`CELL`), for all the bodies. The scene tells what it adds and takes away.
+ * - What stands near a body that asks is compared once a gather, for all the bodies, with what was read of it last. No hook catches every change (a sprite's x and y are plain fields), so it is
+ *   a comparison and not a mark: a thing hidden, felled, burnt, opened, faded, moved or given another picture shows in the same frame.
+ * - What stands far from every body is compared a part a gather (`PART`), and what moved lately every gather (`HOT`), so a walker is in its place when it comes near.
+ * - A change is written in a log, and a body whose list it touches (it covers it now, or did) makes the list again; every other body keeps its own.
+ *
+ * What makes a cover of a thing (its picture, its key) is not here: a window's pixels change with nothing in this table changed, so the caller makes it from the list every frame.
+ */
+import { T } from './config';
+import { nearBy } from './cover-near';
+
+/** What the table reads of a sprite. */
+export interface CoverThing {
+  x: number;
+  y: number;
+  originX: number;
+  originY: number;
+  readonly displayWidth: number;
+  readonly displayHeight: number;
+  depth: number;
+  visible: boolean;
+  active: boolean;
+  alpha: number;
+  blendMode: unknown;
+  rotation: number;
+  texture: { key: string };
+  frame: unknown;
+  data?: { get(key: string): unknown } | null;
+}
+
+/** What the world knows of its things. */
+export interface CoverHost<O extends CoverThing> {
+  /** the scene's list as it stands */
+  list(): readonly unknown[];
+  /** a sprite that may be a cover at all (an image, no wall's strip); asked once, when the thing is first read */
+  takes(g: unknown): g is O;
+  /** the piece whose rectangle it is, if any: it stands where its piece does, and is no cover of it */
+  pieceOf(o: O): O | undefined;
+  /** drawn plainly, and no light, flame, air or hanging board: what holds for every body and hangs on the thing's look alone */
+  plain(o: O): boolean;
+  /** a hanging board now (it swings: asked at every comparison) */
+  board(o: O): boolean;
+  /** her own tool's picture */
+  own(o: O): boolean;
+}
+
+/** A thing as it was read last. */
+export interface CoverRec<O extends CoverThing> {
+  readonly o: O;
+  /** its number, in the order the things were first read: the order of covers at one depth */
+  readonly no: number;
+  /** the gather that compared it last */
+  epoch: number;
+  /** the query that met it last (a thing lies in several cells) */
+  met: number;
+  /** passes what holds for every body */
+  ok: boolean;
+  d: number;
+  laidOn: unknown;
+  piece: O | undefined;
+  /** where it stands: its piece's feet, or its own */
+  ax: number;
+  ay: number;
+  bx: number;
+  by: number;
+  bw: number;
+  bh: number;
+  // as compared
+  x: number;
+  y: number;
+  dw: number;
+  dh: number;
+  ox: number;
+  oy: number;
+  visible: boolean;
+  active: boolean;
+  alpha: number;
+  blend: unknown;
+  rotation: number;
+  texture: unknown;
+  frame: unknown;
+  board: boolean;
+  /** compared every gather until this one: it moved lately */
+  hot: number;
+  /** its place in `all`, -1 once it is gone */
+  at: number;
+  cells: Cell<O>[];
+}
+
+interface Cell<O extends CoverThing> {
+  epoch: number;
+  list: CoverRec<O>[];
+}
+
+interface Kept<O extends CoverThing> {
+  px: number;
+  py: number;
+  x: number;
+  y: number;
+  right: number;
+  bottom: number;
+  lo: number;
+  /** how much of the log it has seen */
+  seen: number;
+  list: CoverRec<O>[];
+  /** the cells round the body, whose things are compared before it is answered; `made` is the table's count of cells when they were looked up */
+  cells: Cell<O>[];
+}
+
+/** A cell's side in world px: two tiles. */
+const CELL = 2 * T;
+/** How far round a body's box things are compared every gather: a still thing nearer than this may start to cover it, with one move, within the frame. */
+const ROUND = 2 * T;
+/** A thing over more cells than this (a veil, a sky) lies in none and is compared every gather. */
+const WIDE = 64;
+/** One part in this many of all the things is compared each gather, near or far. */
+const PART = 16;
+/** How many gathers a thing that moved is compared every time, wherever it is. */
+const HOT = 120;
+/** The log is cut at this length; a body that has not asked since makes its list again. */
+const LOG = 2048;
+
+export class CoverField<O extends CoverThing> {
+  /** what it did, for a measure: things compared for a body or for the table's own round, boxes tested for a body, lists made again, lists kept */
+  readonly counts = { near: 0, round: 0, boxes: 0, made: 0, kept: 0 };
+  private readonly recs = new WeakMap<object, CoverRec<O>>();
+  private readonly all: CoverRec<O>[] = [];
+  private readonly cells = new Map<number, Cell<O>>();
+  private readonly wide: Cell<O> = { epoch: -1, list: [] };
+  private readonly hot: CoverRec<O>[] = [];
+  private kept = new WeakMap<object, Kept<O>>();
+  private log: CoverRec<O>[] = [];
+  private logFrom = 0;
+  private no = 0;
+  private epoch = 0;
+  private met = 0;
+  private next = 0;
+  /** things the scene added since the last gather, not read yet: a sprite is not dressed when the scene tells of it */
+  private readonly fresh = new Set<unknown>();
+  /** how long the scene's list should be; anything else means it changed untold, and all of it is read */
+  private length = -1;
+
+  /** `roof`: the depth the night's veils start at; nothing from there up is a cover */
+  constructor(private readonly host: CoverHost<O>, private readonly roof: number) {}
+
+  /** The scene put a thing in its list. */
+  added(g: unknown): void {
+    this.fresh.add(g);
+    if (this.length >= 0) this.length++;
+  }
+
+  /** The scene took a thing out of its list. */
+  removed(g: unknown): void {
+    this.fresh.delete(g);
+    if (this.length >= 0) this.length--;
+    const r = this.recs.get(g as object);
+    if (r) this.drop(r);
+  }
+
+  /** The number of a thing: the order of covers at one depth. */
+  numberOf(o: O): number {
+    return (this.recs.get(o) ?? this.take(o)).no;
+  }
+
+  /** A new gather: nothing is taken as read until it is compared again. */
+  begin(): void {
+    this.epoch++;
+    const list = this.host.list();
+    if (list.length !== this.length) this.readAll(list);
+    else if (this.fresh.size) for (const g of this.fresh) this.put(g);
+    this.fresh.clear();
+    for (let i = this.hot.length - 1; i >= 0; i--) {
+      const r = this.hot[i]!;
+      if (r.at < 0 || r.hot <= this.epoch) {
+        r.hot = 0;
+        this.hot[i] = this.hot[this.hot.length - 1]!;
+        this.hot.pop();
+      } else if (r.epoch !== this.epoch) {
+        this.counts.round++;
+        this.compare(r);
+      }
+    }
+    const n = Math.min(this.all.length, Math.ceil(this.all.length / PART));
+    for (let k = 0; k < n; k++) {
+      if (this.next >= this.all.length) this.next = 0;
+      const r = this.all[this.next++]!;
+      if (r.epoch === this.epoch) continue;
+      this.counts.round++;
+      this.compare(r);
+    }
+  }
+
+  /** What stands before `p` over its box, by depth and then by number. `lo` is the depth the body counts as. The list is the table's own: read it, do not keep it. */
+  over(p: O, box: { x: number; y: number; right: number; bottom: number }, lo: number): readonly CoverRec<O>[] {
+    let k = this.kept.get(p);
+    const still = k !== undefined && k.x === box.x && k.y === box.y && k.right === box.right && k.bottom === box.bottom;
+    if (!k) this.kept.set(p, (k = { px: 0, py: 0, x: 0, y: 0, right: 0, bottom: 0, lo: 0, seen: -1, list: [], cells: [] }));
+    if (!still) {
+      k.x = box.x;
+      k.y = box.y;
+      k.right = box.right;
+      k.bottom = box.bottom;
+      this.cellsOf(box.x - ROUND, box.y - ROUND, box.right + ROUND, box.bottom + ROUND, k.cells);
+    }
+    this.compareCell(this.wide);
+    for (const c of k.cells) this.compareCell(c);
+    let same = still && k.px === p.x && k.py === p.y && k.lo === lo && k.seen >= this.logFrom;
+    k.px = p.x;
+    k.py = p.y;
+    k.lo = lo;
+    if (same) {
+      for (let i = k.seen - this.logFrom; i < this.log.length; i++) {
+        const r = this.log[i]!;
+        this.counts.boxes++;
+        if (!this.stands(r, p, k) && !k.list.includes(r)) continue;
+        same = false;
+        break;
+      }
+    }
+    k.seen = this.logFrom + this.log.length;
+    if (same) {
+      this.counts.kept++;
+      return k.list;
+    }
+    this.counts.made++;
+    const met = ++this.met;
+    k.list.length = 0;
+    this.gatherCell(this.wide, p, k, met);
+    for (const c of k.cells) this.gatherCell(c, p, k, met);
+    if (k.list.length > 1) k.list.sort(byPlace);
+    return k.list;
+  }
+
+  private gatherCell(c: Cell<O>, p: O, k: Kept<O>, met: number): void {
+    for (const r of c.list) {
+      if (r.met === met) continue;
+      r.met = met;
+      this.counts.boxes++;
+      if (this.stands(r, p, k)) k.list.push(r);
+    }
+  }
+
+  /** The rule: whether the thing, as read, is drawn before body `p` over its box. */
+  private stands(r: CoverRec<O>, p: O, k: Kept<O>): boolean {
+    if (!r.ok || r.at < 0 || r.bx + r.bw <= k.x || r.bx >= k.right || r.by + r.bh <= k.y || r.by >= k.bottom) return false;
+    // what is laid on a piece's own picture (a lit pane, a glint) is over it whatever depth it takes among the piece's rectangles
+    if ((r.d <= k.lo && r.laidOn !== p) || r.d >= Math.min(this.roof, k.lo + 8 * T)) return false;
+    return r.o !== p && r.piece !== p && nearBy(r.ax, r.ay, k.px, k.py) && !this.host.own(r.o);
+  }
+
+  private compareCell(c: Cell<O>): void {
+    if (c.epoch === this.epoch) return;
+    c.epoch = this.epoch;
+    // from the end: a thing that moved leaves the cell while it is read
+    for (let i = c.list.length - 1; i >= 0; i--) {
+      const r = c.list[i];
+      if (!r || r.epoch === this.epoch) continue;
+      this.counts.near++;
+      this.compare(r);
+    }
+  }
+
+  /** Compares the thing with what was read of it, and reads it again when it differs. */
+  private compare(r: CoverRec<O>): void {
+    r.epoch = this.epoch;
+    const o = r.o;
+    const at = r.piece ?? o;
+    if (
+      o.x === r.x && o.y === r.y && o.depth === r.d && o.visible === r.visible && o.frame === r.frame && o.texture === r.texture && o.alpha === r.alpha && o.active === r.active &&
+      o.displayWidth === r.dw && o.displayHeight === r.dh && o.originX === r.ox && o.originY === r.oy && o.rotation === r.rotation && o.blendMode === r.blend && at.x === r.ax && at.y === r.ay &&
+      this.host.board(o) === r.board && o.data?.get('laidOn') === r.laidOn
+    ) return;
+    const { ok, d, laidOn, ax, ay, bx, by, bw, bh } = r;
+    this.read(r);
+    if (ax !== r.ax || ay !== r.ay || bx !== r.bx || by !== r.by) {
+      if (!r.hot) this.hot.push(r);
+      r.hot = this.epoch + HOT;
+    }
+    const placed = bx === r.bx && by === r.by && bw === r.bw && bh === r.bh;
+    if (!placed) this.bin(r);
+    // a new picture of the same size in the same place (a blade's lean) changes no list
+    if (placed && ok === r.ok && d === r.d && laidOn === r.laidOn && ax === r.ax && ay === r.ay) return;
+    this.write(r);
+  }
+
+  private read(r: CoverRec<O>): void {
+    const o = r.o;
+    r.x = o.x;
+    r.y = o.y;
+    r.d = o.depth;
+    r.visible = o.visible;
+    r.active = o.active;
+    r.alpha = o.alpha;
+    r.blend = o.blendMode;
+    r.rotation = o.rotation;
+    r.texture = o.texture;
+    r.frame = o.frame;
+    r.dw = o.displayWidth;
+    r.dh = o.displayHeight;
+    r.ox = o.originX;
+    r.oy = o.originY;
+    r.board = this.host.board(o);
+    r.laidOn = o.data?.get('laidOn');
+    r.piece = this.host.pieceOf(o);
+    const at = r.piece ?? o;
+    r.ax = at.x;
+    r.ay = at.y;
+    // its bounds as getBounds gives them for a thing not turned and in no container, with nothing made
+    r.bw = Math.abs(r.dw);
+    r.bh = Math.abs(r.dh);
+    r.bx = r.x - r.ox * r.bw;
+    r.by = r.y - r.oy * r.bh;
+    r.ok = r.visible && r.active && !r.board && this.host.plain(o);
+  }
+
+  private write(r: CoverRec<O>): void {
+    if (this.log.length >= LOG) {
+      this.logFrom += this.log.length;
+      this.log = [];
+    }
+    this.log.push(r);
+  }
+
+  /** Every thing of the scene, from its list: the first time, and when the list is not as long as what the scene told. */
+  private readAll(list: readonly unknown[]): void {
+    const here = new Set(list);
+    for (let i = this.all.length - 1; i >= 0; i--) if (!here.has(this.all[i]!.o)) this.drop(this.all[i]!);
+    for (const g of list) this.put(g);
+    this.counts.round += list.length;
+    this.length = list.length;
+  }
+
+  private take(o: O): CoverRec<O> {
+    const r: CoverRec<O> = {
+      o, no: this.no++, epoch: -1, met: -1, ok: false, d: 0, laidOn: undefined, piece: undefined, ax: 0, ay: 0, bx: 0, by: 0, bw: 0, bh: 0, x: 0, y: 0, dw: 0, dh: 0, ox: 0, oy: 0,
+      visible: false, active: false, alpha: 0, blend: undefined, rotation: 0, texture: undefined, frame: undefined, board: false, hot: 0, at: -1, cells: [],
+    };
+    this.recs.set(o, r);
+    return r;
+  }
+
+  private put(g: unknown): void {
+    const known = this.recs.get(g as object);
+    if (known && known.at >= 0) return;
+    if (!known && !this.host.takes(g)) return;
+    const r = known ?? this.take(g as O);
+    r.at = this.all.length;
+    this.all.push(r);
+    r.epoch = this.epoch;
+    this.read(r);
+    this.bin(r);
+    this.write(r);
+  }
+
+  private drop(r: CoverRec<O>): void {
+    if (r.at < 0) return;
+    const last = this.all.pop()!;
+    if (last !== r) {
+      this.all[r.at] = last;
+      last.at = r.at;
+    }
+    r.at = -1;
+    this.unbin(r);
+    this.write(r);
+  }
+
+  private unbin(r: CoverRec<O>): void {
+    for (const c of r.cells) {
+      const i = c.list.indexOf(r);
+      c.list[i] = c.list[c.list.length - 1]!;
+      c.list.pop();
+    }
+    r.cells.length = 0;
+  }
+
+  /** Lays the thing in the cells its box is over. */
+  private bin(r: CoverRec<O>): void {
+    this.unbin(r);
+    if (Math.ceil(r.bw / CELL + 1) * Math.ceil(r.bh / CELL + 1) > WIDE) r.cells.push(this.wide);
+    else this.cellsOf(r.bx, r.by, r.bx + r.bw, r.by + r.bh, r.cells);
+    for (const c of r.cells) c.list.push(r);
+  }
+
+  private cellsOf(x0: number, y0: number, x1: number, y1: number, out: Cell<O>[]): void {
+    out.length = 0;
+    const i1 = Math.floor(x1 / CELL);
+    const j1 = Math.floor(y1 / CELL);
+    for (let j = Math.floor(y0 / CELL); j <= j1; j++) {
+      for (let i = Math.floor(x0 / CELL); i <= i1; i++) {
+        const id = (j + 0x8000) * 0x10000 + (i + 0x8000);
+        let c = this.cells.get(id);
+        if (!c) this.cells.set(id, (c = { epoch: -1, list: [] }));
+        out.push(c);
+      }
+    }
+  }
+}
+
+const byPlace = (a: { d: number; no: number }, b: { d: number; no: number }): number => a.d - b.d || a.no - b.no;
