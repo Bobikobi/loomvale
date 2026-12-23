@@ -438,6 +438,9 @@ describe('the code review and security review lines (track #1385)', () => {
       ['a review still to come', 'Code review: high #1400 (pending)', /not the form/],
       ['a review not yet run', 'Code review: #1400 review not yet run', /not the form/],
       ['a review that failed to run', 'Code review: #1400 - failed to run', /not the form/],
+      ['a review never run, in a loose line', 'Code review: #1400 was never run on this branch', /not the form/],
+      ['no review, in a loose line', 'Code review: #1400 no review, a rename only', /not the form/],
+      ['a review to be run, in a loose line', 'Code review: #1400 to be run before landing', /not the form/],
       ['a level that is not one and nothing else', 'Code review: max #1400', /not the form/],
       ['the level after the number and nothing else', 'Code review: #1400 high', /not the form/],
       ['words that only name the run', 'Code review: ran on PR #1400', /not the form/],
@@ -461,6 +464,8 @@ describe('the code review and security review lines (track #1385)', () => {
       ['no dash', 'Code review: high #1400 two findings fixed, none left'],
       ['the number after the outcome', 'Code review: high, nothing found (#1400)'],
       ['an issue named before this pull request', 'Code review: high, fixed the two from #1385 (#1400)'],
+      ['a fix that names something never started', 'Code review: #1400 fixed the listener that never started'],
+      ['no findings left, said with the word review', 'Code review: #1400 no review findings left open'],
     ])('gives a notice for %s: the number and the outcome are there, the form is not', (_case, body) => {
       const v = run([code], body, onTheDay);
       expect(v.problems).toEqual([]);
@@ -473,6 +478,74 @@ describe('the code review and security review lines (track #1385)', () => {
     });
     it('skips the number check only when the number is not known', () => {
       expect(decide([code], `Code review: low #7 - ok\n${tree}`, { now: onTheDay }).problems).toEqual([]);
+    });
+    it.each([
+      'not run',
+      'not run yet, the branch is still moving',
+      'Not yet run',
+      'not done',
+      'was not run on this one',
+      'skipped',
+      'skipped: a small change',
+      'pending',
+      'n/a',
+      'TBD',
+      'to be run before landing',
+      '(not run)',
+      'not run - the branch is still moving',
+      'could not run',
+      "couldn't run here",
+      "wasn't run",
+      "hasn't been run yet",
+      'never run',
+      'review not run',
+      'code review skipped',
+      'the review was not run on this one',
+      'no review',
+      'no review needed, docs-like change',
+      'not needed, a rename only',
+      '<outcome>',
+      '<pending>',
+      'not run (small change)',
+      'skipped (docs only)',
+      '**not run**',
+      '`skipped`',
+      'not run in this session',
+      'skipped this time',
+      "can't run here",
+      'cannot run',
+      "won't run on a docs change",
+      'wasn\u2019t run',
+      'not performed',
+    ])('counts a line in the form whose outcome reports no review as missing: %s', (outcome) => {
+      const late = run([code], `Code review: medium #1400 - ${outcome}`, onTheDay);
+      expect(late.problems).toHaveLength(1);
+      expect(late.problems[0]).toMatch(/reports no review/);
+      expect(late.warnings).toEqual([]);
+    });
+    it.each([
+      'two findings fixed; the browser tests were not run here',
+      'no findings; the skipped bush of the first commit is covered by a test',
+      'one finding, not taken: the pending rename lands with its own change',
+      'nothing found',
+      'none found',
+      'no bug in the code',
+      'skipped one nit, fixed the other two',
+      'skip-link focus bug found and fixed',
+      'pending-state race found and fixed',
+      'Not done: one nit left; two fixed',
+      'todo comment removed',
+      'not yet fixed: one nit, answered in the thread',
+      'not needed guard removed',
+      'no review findings left open',
+      'never run twice: the timer starts once now',
+      '<canvas> leak fixed, none left',
+      '`<T>` cast bug found and fixed',
+      'Skipped: the two naming nits; the real bug fixed',
+      'pending: one owner question; three findings fixed',
+      'skipped for style one nit, fixed two',
+    ])('reads only how the outcome begins, so a review that ran passes: %s', (outcome) => {
+      expect(run([code], `Code review: medium #1400 - ${outcome}`, onTheDay)).toMatchObject({ problems: [], warnings: [] });
     });
   });
 
