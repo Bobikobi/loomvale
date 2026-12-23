@@ -1,5 +1,6 @@
 /** The title screen and the choice of character. */
 import { app, joinRemote } from '../app';
+import { sound, UI_CUE_GAIN } from '../audio';
 import { GAME_TITLE, RICH } from '../config';
 import { WireGap, WireRefusal, type RemoteSession } from '../remote';
 import { Session, debugSeed } from '../session';
@@ -62,6 +63,11 @@ export function showTitle(ui: UI, kitFeet = false): Promise<void> {
     let dropped = Session.dropOld();
     const server = gameServer();
     const el = h('div', { class: 'title-screen' });
+    sound.installUnlock();
+    // Capture the press before the button replaces the screen. The audio graph gates playback until a gesture unlocks it.
+    el.addEventListener('click', (event) => {
+      if (event.target instanceof Element && event.target.closest('button:not(:disabled)')) sound.sfx('ui', { gain: UI_CUE_GAIN });
+    }, true);
     ui.root.append(el);
     const done = () => {
       el.remove();
@@ -141,8 +147,20 @@ export function showTitle(ui: UI, kitFeet = false): Promise<void> {
       if (window.location.hash === '#signin=signup') offerSignup(ui);
     };
 
-    /** Continue: the server's game where the build names a server and the browser is signed in, else the demo's save. */
+    // one Continue at a time: a second tap while the server answers would begin a second session over the first
+    let resuming = false;
     const resume = async (event: MouseEvent) => {
+      if (resuming) return;
+      resuming = true;
+      try {
+        await join(event);
+      } finally {
+        resuming = false;
+      }
+    };
+
+    /** Continue: the server's game where the build names a server and the browser is signed in, else the demo's save. */
+    const join = async (event: MouseEvent) => {
       // the full view is asked inside the tap itself: a browser refuses it once the server's answer has outlasted the tap
       enterPlay(event);
       if (server === undefined) {

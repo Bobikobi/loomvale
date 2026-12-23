@@ -32,6 +32,7 @@ import { BED_IDS } from '../../game/src/audio/beds';
 import { CUE_LOOK } from '../../game/src/cues';
 import { DIG_SPOT_SPRITE, FOG_SPRITE } from '../../game/src/config';
 import { emptySlots } from '../../game/src/places';
+import { drawingAt } from '../../game/src/nodedrawing';
 import { canopyGroups } from '../../game/src/richground';
 import type { Assembled } from './assemble';
 import { rewardItems } from './play';
@@ -306,7 +307,7 @@ export function buildInventory(a: Assembled, reads: Reads = {}): Inventory {
   for (const [id, inst] of Object.entries(b.instances).sort((p, q) => (p[0] < q[0] ? -1 : 1))) {
     if (inst.kind === 'resource') {
       const r = b.resources[inst.source];
-      rows.push(rowOf(id, 'node', tile(inst.x, inst.y), art(r?.sprite), originOf(inst.source), r ? `gives ${r.output}` : 'resource not found'));
+      rows.push(rowOf(id, 'node', tile(inst.x, inst.y), art(drawingAt(b, id)), originOf(inst.source), r ? `gives ${r.output}` : 'resource not found'));
     } else {
       const t = b.treasures[inst.source];
       const ref = digSprite(b, inst.source);

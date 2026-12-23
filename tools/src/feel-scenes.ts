@@ -5,10 +5,12 @@
  *
  *   town-noon          the town square at noon, clear sky: today's route, unchanged (the default)
  *   town-night         the same ground and route at night, the lamps lit
+ *   town-dusk          the same ground and route while the evening comes: the leg holds 17:00, when the lamps and the windows first light the ground
  *   woods-torch-night  the woods at night, her torch held among the trunks
  *   meadow-wind        the meadow's tall grass at noon, the hour's wind blowing
  *   cross-valley       a minute's walk across several painted units, for the hitch when a unit is first drawn
  *   town-rain          the town square at noon in the rain: the streaks, the marks on the ground and the wet air
+ *   future-load        the same rain day with the load the game has not got yet on the square: 50 people walking (each with 3 outfit layers, or baked), 20 wild creatures, the skill and fire effects firing (tools/src/future-load.ts); a measuring scene only
  *
  * The places and hours come from the two measuring rigs of the lanes that own those costs (the depth-light lane's `walkcost2.ts` scenes `woods:1350:..:14.5,10.9` and
  * `town:1350:..:12.6,4.6`; the plants lane's `proto3.ts` spots `meadow` (925, 724 art px of the painted land) and `camp` (800, 860) at minute 720): read there, not changed.
@@ -17,8 +19,10 @@
  * run (`SceneFault`), never a silent recording of another scene under this one's name.
  */
 import type { Page } from '../../game/e2e/cdp';
+import { teleport } from '../../game/e2e/teleport';
+import { FUTURE_READY, futureLoadSetup } from './future-load';
 
-export const SCENE_NAMES = ['town-noon', 'town-night', 'woods-torch-night', 'camp-night', 'meadow-wind', 'cross-valley', 'town-rain'] as const;
+export const SCENE_NAMES = ['town-noon', 'town-night', 'town-dusk', 'woods-torch-night', 'camp-night', 'camp-fire-night', 'meadow-wind', 'cross-valley', 'town-rain', 'future-load'] as const;
 export type SceneName = (typeof SCENE_NAMES)[number];
 export const DEFAULT_SCENE: SceneName = 'town-noon';
 
@@ -61,10 +65,14 @@ export interface Scene {
   starts: readonly [number, number][];
   /** the most of the leg's samples that may stand on blocked ground in the chosen turning of the band */
   max_blocked: number;
+  /** a fire of her own burns beside her before the leg: the kernel's own kindle with the camp's inputs in the bag (the fire's answers, its flame and smoke, are what the scene measures) */
+  fire?: boolean;
   /** whether her light is lit before the leg (a night scene): the dev door `lightLantern`, as the depth-light lane's rig lights it */
   lantern: boolean;
   /** what must hold in the page before the leg, each named for the refusal */
   expects: readonly Expect[];
+  /** a measuring scene that stands a crowd on the place before the leg (tools/src/future-load.ts), run by `settleScene` before the expects are read: never part of the live game */
+  crowd?: true;
 }
 
 export interface Expect {
@@ -73,6 +81,18 @@ export interface Expect {
   /** a page expression that is true once it has */
   js: string;
 }
+
+/**
+ * The tile the town square's start tiles are counted from. The walk to the square stops on the tile she happens to reach: 18,3 on every run of 20.12 and the first of 22.12, 18,2 on the
+ * painted nightly's busy run, and from 18,2 none of the start tiles has the band open ("no free ground for the route near the town-noon place", 39-53% blocked). The map and the circles
+ * of the ground were the same on both (a kernel read of the two maps and the recorder's own count): only where she stood moved. The squares' scenes count from this tile, wherever she
+ * stands; she walks to the start tile chosen from it.
+ */
+export const SQUARE_ANCHOR: readonly [number, number] = [18, 3];
+
+/** The tile a scene's start tiles are counted from: the fixed anchor for a scene on the town square while that tile is open on the map (a map change that closes it falls back to where she stands, so the anchor never points into a wall), else where she stands after the walk to its place (the walk across the valley has no band: it starts where she stands). */
+export const anchorOf = (scene: Pick<Scene, 'place' | 'route'>, standing: readonly [number, number], open: (tx: number, ty: number) => boolean = () => true): [number, number] =>
+  scene.place.kind === 'square' && scene.route === 'band' && open(SQUARE_ANCHOR[0], SQUARE_ANCHOR[1]) ? [SQUARE_ANCHOR[0], SQUARE_ANCHOR[1]] : [standing[0], standing[1]];
 
 /** Today's start tiles: the walk's own tile, then eastward along the town square's open band. */
 export const SQUARE_STARTS: readonly [number, number][] = [[0, 0], [2, 0], [3, 0], [2, 1], [4, 0], [1, 1]];
@@ -88,6 +108,26 @@ export function startsAround(radius = 4): [number, number][] {
 const NIGHT: Expect[] = [{ what: 'the night (the world is not dark: the hour did not take)', js: `window.__game.world.night > 0.15` }];
 /** The town's lamp posts stand: the painted land's lamps, which burn in the night's hours (in town no lantern is lit, the game keeps it out where she is safe). */
 const LAMPS: Expect[] = [{ what: 'the lamps (the land has no lamp posts)', js: `window.__game.world.lamps.length > 0` }];
+/** The evening has not come: the lamps' first minute (17:00, light.ts GATES) is still ahead with room for the walk to the start, so the leg holds it. */
+const BEFORE_LAMPS: Expect[] = [{ what: 'the afternoon (the lamps\' hour has passed: the leg would not hold their first minute)', js: `window.__painted.litMinute >= 960 && window.__painted.litMinute < 1014` }];
+/** Her own fire burns and the scene draws it (`fire: true` scenes): the kernel holds it, and the world has the fire's look. */
+const OWN_FIRE_BURNS: Expect[] = [{ what: 'her own fire (the kindle was refused or the scene did not draw it)', js: `!!window.__game.session.state.player.own && window.__game.world.fires.has('own')` }];
+/** The tiles beside her the kindle is tried on, nearest first (it takes only the next tiles). */
+const FIRE_SPOTS: readonly [number, number][] = [[1, 0], [0, 1], [0, -1], [-1, 0], [1, 1], [1, -1], [-1, 1], [-1, -1], [2, 0], [0, 2], [-2, 0], [0, -2]];
+/** Where she steps to kindle when the tiles beside her are refused (she walks the camp-night place, which lies inside the camp slot 12,12 5 x 4: the kernel kindles only outside every slot): the tile west of the slot. */
+export const FIRE_STAND: readonly [number, number] = [11, 13];
+/** The kernel's own kindle on the first free tile beside her, with the camp's inputs put in the bag first: true once a tile took it, else the refusals told ('x,y: why | ...'). */
+export const KINDLE_BESIDE_HER = `(() => {
+  const g = window.__game, s = g.session, camp = g.bundle.camps['core/campfire'];
+  for (const i of camp.inputs) s.state.player.bag[i.item] = (s.state.player.bag[i.item] ?? 0) + i.qty;
+  const [px, py] = s.pos, refused = [];
+  for (const [dx, dy] of ${JSON.stringify(FIRE_SPOTS)}) {
+    const r = s.act({ t: 'kindle', fire: [px + dx, py + dy], at: [px, py] });
+    if (r && r.ok === true) return true;
+    refused.push((px + dx) + ',' + (py + dy) + ': ' + (r && r.error || 'refused'));
+  }
+  return 'she stands on ' + px + ',' + py + '; ' + refused.join(' | ');
+})()`;
 /** Her own light is lit: she stands out in the night, where the lantern burns (the town and the camps are safe and keep it out). */
 const HER_LIGHT: Expect[] = [{ what: 'her light (it is not lit: she stands where no night light burns)', js: `window.__game.world.lanternFor !== undefined` }];
 /** A torch in her hand: the page took held=torch (the pool at her feet is the torch's while her light is lit; her sprite stays the same one). */
@@ -125,6 +165,20 @@ export const SCENES: Record<SceneName, Scene> = {
     lantern: false,
     expects: [...NIGHT, ...LAMPS],
   },
+  'town-dusk': {
+    name: 'town-dusk',
+    about: 'the town square as the evening comes: the clock runs from 16:10 through the setup, and the leg holds 17:00, when every lamp and window lays its first light',
+    // 1.2 minutes a second: the walk to the start and the warm-up take 10 to 35 s, the leg's 45 s are 54 minutes, so 17:00 falls inside it
+    minute: 970,
+    query: SKY_QUERY,
+    place: { kind: 'square' },
+    route: 'band',
+    leg_ms: 45_000,
+    starts: SQUARE_STARTS,
+    max_blocked: 0.2,
+    lantern: false,
+    expects: [...BEFORE_LAMPS, ...LAMPS],
+  },
   'woods-torch-night': {
     name: 'woods-torch-night',
     about: 'the woods at night with her torch among the trunks: the held light\'s pool and every trunk\'s shadow',
@@ -150,6 +204,20 @@ export const SCENES: Record<SceneName, Scene> = {
     max_blocked: 0.35,
     lantern: false,
     expects: NIGHT,
+  },
+  'camp-fire-night': {
+    name: 'camp-fire-night',
+    about: 'the camp-night ground with a fire of her own burning beside her (the kernel\'s own kindle, before the leg): the flame, its smoke and embers, its light and the answers to wind, rain and a fed log are in the frame, which camp-night leaves out',
+    minute: 1350,
+    query: SKY_QUERY,
+    place: { kind: 'art', ax: 800, ay: 860 },
+    route: 'band',
+    leg_ms: 20_000,
+    starts: startsAround(),
+    max_blocked: 0.35,
+    lantern: false,
+    fire: true,
+    expects: [...NIGHT, ...OWN_FIRE_BURNS],
   },
   'meadow-wind': {
     name: 'meadow-wind',
@@ -189,6 +257,20 @@ export const SCENES: Record<SceneName, Scene> = {
     max_blocked: 0.2,
     lantern: false,
     expects: RAINING,
+  },
+  'future-load': {
+    name: 'future-load',
+    about: 'the rain day on the town square with the load still to come: 50 people walking (3 outfit layers each, or baked with `&crowd=baked`), 20 wild creatures, the skill and fire effects firing (a measuring scene only)',
+    minute: 720,
+    query: RAIN_QUERY,
+    place: { kind: 'square' },
+    route: 'band',
+    leg_ms: 20_000,
+    starts: SQUARE_STARTS,
+    max_blocked: 0.2,
+    lantern: false,
+    crowd: true,
+    expects: [...RAINING, { what: 'the crowd (50 people, their outfit layers, 20 creatures and the fires did not all stand: see __futureLoad.missing)', js: FUTURE_READY }],
   },
 };
 
@@ -234,8 +316,21 @@ export async function placeTile(page: Pick<Page, 'eval'>, place: Place): Promise
  * After the hour is set and she stands at the place: the light she holds is lit (a night scene), then every `expects` of the scene must be true within `waitMs`. A scene that did not
  * take is a `SceneFault` naming what did not. The calls are in this order and no other, so a test with a page that records them sees it.
  */
-export async function settleScene(page: Pick<Page, 'eval' | 'waitFor'>, scene: Scene, waitMs = 15_000): Promise<void> {
+export async function settleScene(page: Pick<Page, 'eval' | 'waitFor'>, scene: Scene, waitMs = 15_000, put: (x: number, y: number) => Promise<unknown> = (x, y) => teleport(page, x, y)): Promise<void> {
   if (scene.lantern) await page.eval(`(window.__game.world.lightLantern(), 1)`);
+  if (scene.fire) {
+    let lit = await page.eval<true | string>(KINDLE_BESIDE_HER);
+    if (lit !== true) {
+      // her place is inside a slot, where no fire may stand: she steps to the tile west of it, kindles there, and goes back to where she stood
+      const home = await page.eval<[number, number]>('[...window.__game.session.pos]');
+      await put(FIRE_STAND[0], FIRE_STAND[1]);
+      const again = await page.eval<true | string>(KINDLE_BESIDE_HER);
+      await put(home[0], home[1]);
+      lit = again === true ? true : `${lit} || from ${FIRE_STAND.join(',')}: ${again}`;
+    }
+    if (lit !== true) throw new SceneFault(`the scene ${scene.name} did not take: the kernel refused a fire of her own on every tile beside her (${lit})`);
+  }
+  if (scene.crowd) await page.eval(`(${futureLoadSetup()}, 1)`);
   for (const e of scene.expects) {
     try {
       await page.waitFor(e.js, `${scene.name}: ${e.what}`, waitMs);

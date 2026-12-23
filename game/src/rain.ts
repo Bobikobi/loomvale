@@ -133,21 +133,6 @@ const MARKS: Readonly<Record<Landing, readonly string[]>> = {
   dimple: ['.ddd.', 'ddddd', '.ddd.'],
 };
 
-/**
- * What a drop leaves on hard ground on the painted page, where the classic marks were hard to see at noon (the manager, 19.12; mended the same day after the 1:1 read of the stills):
- * stone a flat dark ring that opens (a small ring with one pale pixel over it in its first frame, then the wide one, like the ripple on the water that already reads right);
- * earth and sand a soft damp spot with no outline. Water and grass keep the classic marks. Rows as MARKS.
- */
-export const WET_MARKS: Readonly<Partial<Record<Landing, readonly string[]>>> = {
-  ring: ['.....', '.kkk.', 'k...k', '.kkk.'],
-  dimple: ['.sss.', 'smmms', '.sss.'],
-};
-
-/** The stone ring's first frame: the small ring, one pale pixel over it, before it opens. */
-export const FIRST_RING: readonly string[] = ['..p..', '..k..', '.k.k.', '..k..'];
-/** The share of its life the stone ring is shown in its first frame. */
-export const FIRST_SHARE = 0.3;
-
 function pixels(rows: readonly string[]): MarkPixel[] {
   const out: MarkPixel[] = [];
   rows.forEach((row, y) => {
@@ -172,15 +157,4 @@ export function streakPixels(): { w: number; h: number; px: MarkPixel[] } {
 export function markPixels(kind: Landing): { w: number; h: number; px: MarkPixel[] } {
   const rows = MARKS[kind];
   return { w: Math.max(...rows.map((r) => r.length)), h: rows.length, px: pixels(rows) };
-}
-
-/** A landing's texture on the painted page: the classic's, except stone and earth, which wear the wet marks. */
-export function paintedMarkPixels(kind: Landing): { w: number; h: number; px: MarkPixel[] } {
-  const rows = WET_MARKS[kind] ?? MARKS[kind];
-  return { w: Math.max(...rows.map((r) => r.length)), h: rows.length, px: pixels(rows) };
-}
-
-/** The stone ring's first frame (a small ring with one pale pixel over it). */
-export function firstRingPixels(): { w: number; h: number; px: MarkPixel[] } {
-  return { w: Math.max(...FIRST_RING.map((r) => r.length)), h: FIRST_RING.length, px: pixels(FIRST_RING) };
 }

@@ -75,8 +75,8 @@ function seedWith(min: number, tick = 0): number {
 }
 
 describe('the schema and the bundle', () => {
-  test('the three searchables are core content apart from the dig spots, each on a plain prop with no rare row yet', () => {
-    expect(Object.keys(b.searchables).sort()).toEqual(['core/branch-heap', 'core/hollow-log', 'core/hollow-tree']);
+  test("the searchables are core content apart from the dig spots: three on a plain prop and Maru's desk on his home, none with a rare row yet", () => {
+    expect(Object.keys(b.searchables).sort()).toEqual(['core/branch-heap', 'core/hollow-log', 'core/hollow-tree', 'core/maru-desk']);
     for (const sr of Object.values(b.searchables)) {
       expect(b.treasures[sr.id]).toBeUndefined();
       // the whole bowl stays the collapsed hall's prize and the stone idol the tangle's keepsake
@@ -241,7 +241,7 @@ describe('taking', () => {
     expect(weightRoom(b, heavy, 'core/berry')).toBe(0);
     const light = rows.filter((item) => itemWeight(b, item) === 0);
     const r = step(b, heavy, { t: 'take', spot: LOG, at }, 5);
-    if (light.length === 0) return void expect(r).toEqual({ ok: false, error: 'Your bag is full.' });
+    if (light.length === 0) return void expect(r).toEqual({ ok: false, error: 'Too heavy to carry more. Lighten the load first.' });
     expect(ok(r).state.searched[LOG]!.rows).toEqual(rows.filter((item) => itemWeight(b, item) > 0));
   });
 

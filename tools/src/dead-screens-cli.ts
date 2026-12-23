@@ -10,9 +10,9 @@
  * The route uses the west-bank opening e2e (game/e2e/opening.ts, steps 2 to 6): wake, keystone, old bridge, campfire and town square. The legs use shortest
  * four-way paths over the core map's terrain, with the bridge passable. This models the main walk between landmarks, leaving out the gathering detours.
  */
-import { spawnSync } from 'node:child_process';
-import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { mkdirSync, readFileSync, realpathSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
+import { pathToFileURL } from 'node:url';
 import { PNG } from 'pngjs';
 import { baseOf } from '../../game/src/painted-presence';
 import {
@@ -36,7 +36,8 @@ import {
 } from './dead-screens';
 import { REPO_ROOT } from './load';
 import type { Rgba } from './painted-golden';
-import { PAINTED_MANIFESTS, PAINTED_OUT, sha256, type Manifest } from './painted-store';
+import { readLayer } from './painted-plate';
+import { PAINTED_MANIFESTS, PAINTED_OUT, sha256, type Manifest, type PaintedReader } from './painted-store';
 
 interface Layer { name: string; file: string; w: number; h: number }
 interface Unit { ux: number; uy: number; x: number; y: number; w: number; h: number; layers: Layer[] }
@@ -67,42 +68,25 @@ function arg(name: string, fallback: string): string {
   return i >= 0 && process.argv[i + 1] ? process.argv[i + 1]! : fallback;
 }
 
-/** Pillow reads the lossless, alpha-bearing WebP tiles. */
-function decodeWebp(file: string, w: number, h: number): Rgba {
-  const decode = [
-    'import sys',
-    'from PIL import Image',
-    'with Image.open(sys.argv[1]) as image:',
-    '    if image.size != tuple(map(int, sys.argv[2:])): raise ValueError(f"unexpected dimensions: {image.size}")',
-    '    sys.stdout.buffer.write(image.convert("RGBA").tobytes())',
-  ].join('\n');
-  const r = spawnSync('python3', ['-c', decode, file, String(w), String(h)], {
-    stdio: ['ignore', 'pipe', 'pipe'],
-    maxBuffer: w * h * 4 + 1024,
-  });
-  if (r.status !== 0 || r.stdout.length !== w * h * 4) throw new Error(`Pillow could not decode ${file} as ${w} x ${h}: ${r.error?.message ?? String(r.stderr)}`);
-  return { width: w, height: h, data: new Uint8Array(r.stdout.buffer, r.stdout.byteOffset, r.stdout.length) };
-}
-
 /** The valley's day picture from its unit layers. */
-function compose(verifiedFile: (file: string) => string, scene: Scene): Rgba {
+export async function compose(read: PaintedReader, scene: Pick<Scene, 'width' | 'height' | 'tiles' | 'objects'>): Promise<Rgba> {
   const out: Rgba = { width: scene.width, height: scene.height, data: new Uint8Array(scene.width * scene.height * 4) };
   const sheets = new Map<string, Rgba>();
-  const layer = (u: Unit, name: string): Rgba => {
+  const layer = async (u: Unit, name: string): Promise<Rgba> => {
     const l = u.layers.find((x) => x.name === name);
     if (!l) throw new Error(`unit ${u.ux},${u.uy} has no ${name} layer`);
     let img = sheets.get(l.file);
-    if (!img) sheets.set(l.file, (img = decodeWebp(verifiedFile(l.file), l.w, l.h)));
+    if (!img) sheets.set(l.file, (img = await readLayer(read, l)));
     return img;
   };
-  for (const u of scene.tiles.units) alphaOver(out, layer(u, 'ground'), u.x, u.y);
-  for (const u of scene.tiles.units) alphaOver(out, layer(u, 'walls'), u.x, u.y);
+  for (const u of scene.tiles.units) alphaOver(out, await layer(u, 'ground'), u.x, u.y);
+  for (const u of scene.tiles.units) alphaOver(out, await layer(u, 'walls'), u.x, u.y);
   const order = scene.objects.map((_, i) => i).sort((a, b) => scene.objects[a]!.fy - scene.objects[b]!.fy);
   for (const i of order) {
     const at = scene.tiles.pieces[i];
     const o = scene.objects[i]!;
     if (!at) continue;
-    alphaOver(out, layer(scene.tiles.units[at[0]]!, 'objects'), o.x0, o.y0, [at[1], at[2]], [o.w, o.h]);
+    alphaOver(out, await layer(scene.tiles.units[at[0]]!, 'objects'), o.x0, o.y0, [at[1], at[2]], [o.w, o.h]);
   }
   return out;
 }
@@ -161,7 +145,7 @@ interface Row {
   onRoute: boolean;
 }
 
-function main(): void {
+async function main(): Promise<void> {
   const manifest = JSON.parse(readFileSync(join(PAINTED_MANIFESTS, 'valley-v1.json'), 'utf8')) as Manifest;
   const dir = resolve(arg('dir', join(PAINTED_OUT, manifest.scene)));
   const out = join(REPO_ROOT, '.scratch', 'f8');
@@ -181,7 +165,7 @@ function main(): void {
   const ground = map.ground.slice(y0, y0 + scene.rows).map((row) => row.slice(x0, x0 + scene.cols));
   mkdirSync(join(out, 'crops'), { recursive: true });
 
-  const img = compose(verifiedFile, scene);
+  const img = await compose(async (file) => readFileSync(verifiedFile(file)), scene);
   const wins = windowGrid(scene.width, scene.height);
   const spread = wins.map((w) => lumaSpread(img, w));
   const edges = wins.map((w) => edgeDensity(img, w));
@@ -299,4 +283,10 @@ function main(): void {
   console.log(`wrote ${out}: heat.png, windows.csv, table.md, crops/ (${top.length})`);
 }
 
-main();
+// the real path: called through a worktree's link by its full path, the two differ and nothing would run
+if (process.argv[1] && import.meta.url === pathToFileURL(realpathSync(process.argv[1])).href) {
+  main().catch((error: unknown) => {
+    console.error(error);
+    process.exitCode = 1;
+  });
+}

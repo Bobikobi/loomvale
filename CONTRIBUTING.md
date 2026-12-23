@@ -33,11 +33,11 @@ Who merges: the owner, the GitHub account `Bobikobi`, reviews, approves and merg
 
 - `kernel/` is the simulation. It must stay pure: no clocks, timers, randomness, floats or I/O. ESLint enforces this, and `kernel/test/invariants.test.ts` replays thousands of random actions to check it.
 - A change to any value anchor (`content/values.lock.json`) is a core maintainer decision: run `pnpm values` and say why in the pull request.
-- Write down a design choice, or an approach that did not work, in [DECISIONS.md](DECISIONS.md).
+- Write down a design choice, or an approach that did not work, in a new file `decisions/YYYY-MM-DD-<slug>.md` ([how](docs/team/ONBOARDING.md#a-design-choice-owes-an-entry)); [DECISIONS.md](DECISIONS.md) holds the earlier ones.
 - A change to play that collides with a rule in [docs/design/GAME_RULES.md](docs/design/GAME_RULES.md) goes to the owner before code is written (its section 6).
 - Keep the owner's machine out of the tree: no home-directory paths, no private tool names, no personal addresses. `pnpm verify` fails on them (`tools/src/private-strings.ts`).
 - Before a pull request: `pnpm test:changed --stage handover` (the suites your change touches). CI then runs the whole of `pnpm verify` and plays the opening e2e on the pull request (not on a docs-only one); run `pnpm verify` or `pnpm e2e` locally, under the lock, only to debug a red run.
-- CI plays the browser tests on the pixel ground (`VITE_PAINTED_GROUND=off`, software GL). A pull request that touches the painted pictures or the code that draws them (`game/painted/`, a painted manifest, `game/src/painted.ts` and its draw code) also needs the status `e2e on a GPU` on its head, posted by `pnpm e2e:local <pr> --post` (DECISIONS 2026-11-28).
+- CI plays the browser tests on the pixel ground (`VITE_PAINTED_GROUND=off`, software GL). A pull request that touches the painted pictures or the code that draws them (`game/painted/`, a painted manifest, `game/src/painted.ts` and its draw code) also needs the status `e2e on a GPU` on its head, posted by `pnpm e2e:local <pr> --post` (DECISIONS 2026-11-28); CI prints a notice, not a failure, while it is missing.
 
 ## The name
 

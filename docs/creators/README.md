@@ -35,9 +35,9 @@ This guide walks through adding someone to the valley: a named character who sta
 Fork the repository on GitHub, then:
 
 ```bash
-git clone https://github.com/<you>/GAME
-cd GAME
-git remote add upstream https://github.com/Bobikobi/GAME
+git clone https://github.com/<you>/loomvale
+cd loomvale
+git remote add upstream https://github.com/Bobikobi/loomvale
 git fetch upstream
 git switch -c feat/my-townsperson upstream/develop   # cloned the main repository itself? use origin/develop
 pnpm install
@@ -102,7 +102,7 @@ A new game starts far from town, and the mist hides everything the player has no
 { const g = window.__game, s = g.session, t = g.bundle.map.slots.find((x) => x.id === g.bundle.npcs['<your-handle>/<name>'].place.slot), p = g.bundle.pockets[s.state.player.pocket]; p.wake = { x: t.x, y: t.y }; p.pocket = p.pocket_grown = 8; s.pos = [t.x, t.y + 1]; s.state.player.at = [t.x, t.y + 1]; s.seeAt(); }
 ```
 
-Press **Space** (the **A** button on a phone) next to them: "Talk to <name>" appears, and the first thing they say is your first `first` line. Talk again for the `stranger` line, and so on as the standing grows. Press their house and its card says "Built by" and your profile's name (your handle when you have no profile). To reach the town the way a player does, play the opening: mend the bridge, light the first fire and follow the road into town.
+Press **Space** (the **A** button on a phone) next to them: "Talk to <name>" appears, and the first thing they say is your first `first` line. Talk again for the `stranger` line, and so on as the standing grows. Press their house and its card says "Built by" and your profile's name (your handle when you have no profile). To reach the town the way a player does, play the opening: fell a tree, cross the bridge, build the first fire and follow the road into town.
 
 ## 6. Open a pull request (1 minute)
 
@@ -148,12 +148,13 @@ Open `content/extensions/<your-handle>/resources/wild-plums.json`. Rename the fi
 - `node.yield` - units the node gives before it is out, 1 to 20. One unit comes each work interval, and the node's `active_ms` is shared out among them, so a node worked to its end takes `active_ms`.
 - `node.active_ms` - how long the whole node takes to work to its end, from 1000 to 15000 ms (each unit takes its share). A better tool, a higher level and agility shorten it.
 - `node.respawn_ms` - how long before the same bush gives again. Waiting is never paid.
-- `node.count` - how many bushes grow in the slot, 1 to 12. Two copies of one drawing knee high or taller may not stand within 11.5 tiles of each other (`pnpm check` refuses the pair), and the copies the core already placed count too. So a bush or a tree has a count of 1 and a drawing that stands nowhere near: the template's 4 `bush_berry` need both changed. Herbs, small flowers, mushrooms, tall grass and reeds are free.
+- `node.count` - how many bushes grow in the slot, 1 to 12. Two copies of one drawing knee high or taller may not stand within 11.5 tiles of each other (`pnpm check` refuses the pair), and the copies the core already placed count too. So a bush or a tree has a count of 1, or as many drawings as its count (`sprite_more` below), and none that already stands near: the template's 4 `bush_berry` need both changed. Herbs, small flowers, mushrooms, tall grass and reeds are free.
 - `node.hours` - optional. `[18, 6]` makes a fruit that only ripens at night.
 - `node.tool` - optional. `basket`, `axe` or `rod`: the tool the player must carry to gather it. With `axe` the node is a tree: gathering it is felling, which trains Woodcutting (`core/woodcutting`) instead of Foraging, and `node.level` is the Woodcutting level it asks for. Wood comes only this way: the check refuses an item of class `wood` from any other node, and from a dig spot. With `rod` the node is a fishing spot: gathering it is fishing, which trains Fishing (`core/fishing`), and `node.level` is the Fishing level it asks for. A `pick`, a `hammer` or a `trowel` on a node also needs `node.work: "mine"`, or the check refuses it; and every tool a node asks for must be one a shop sells or a start-known recipe makes at tier 1, so no race is locked out of it.
 - `node.work` - optional, `"mine"`: it is mined, broken with blows that run by themselves after one press, as a tree is felled. It trains Digging (`core/digging`), and `node.level` is the Digging level it asks for. With no `tool` bare hands mine, and a pick or a hammer in the bag makes it faster and wears a little each time; with a `pick`, `hammer` or `trowel` that tool is required. The river stones are mined.
 - `node.game` - retired: no minigame is played and no timing is read (every work is a click and a repeating animation, one unit each work interval). Still accepted, and ignored, so an older file loads. A node fished with `rod` shows the cast, the wait and the reel.
 - `node.solid` - optional. `true` keeps the tile blocked ready or not, as a tree does: the stump stays in the way until the tree is grown again. Left out, the player walks through it.
+- `node.sprite_more` - optional, up to 7 more drawings of the same thing, beside `sprite`, which stays the first of them. Each place wears one of them, picked by its tile and kept away from its copies, the same for every player. A new drawing needs only its picture in a kit and its name in this list: on the painted land it takes the size and the colours of `sprite`, and in the 3D game its model. Draw it on a sheet of the same scale, with its light from the same side: a mirrored copy is not a second drawing (its light falls on the wrong side). The check refuses a picture no kit has, one named twice, and one that is already the look of something else.
 - `node.growth` - optional, up to 3 sprites between `sprite_empty` and `sprite`. While the node grows back, the game shows them one after the other by how much of `respawn_ms` has passed, so a felled oak goes stump, sapling, young tree, oak. Needs a `sprite_empty`.
 - `node.place.water` - optional. `true` puts the node on the slot's water tiles beside the bank, for a fishing spot; the slot needs water in it. Left out, a node stands on the ground.
 - `node.place.slot` - where it grows. The template still names `core/west-glade`, now filled by glade figs; replace it with the resource slot named by the open call. One extension per slot, and the `slots` tool of the MCP server (below) is the current list.
@@ -395,7 +396,7 @@ An appear node is priced like any node: if it gives its item for less work than 
 - A `find` step names an item that is found, not farmed: one that only digging gives, or that exactly one timed plant (a resource with `hours`) gives, never made or sold. It carries a clue; the journal shows the clue, not a count. With a giver, the hand-in takes one; with no giver, the step counts once the item has been in the bag, so a later step may use it up. A `riddle` step cites map props by id and names its answer, a dig spot or a place by day or by night; an id that is not on the map is refused. `templates/extension/quests/` has a find.
 - A `maze` quest may name its rung of help on the ladder of four (`maze.tier`) and the map area that frames the whole maze (`maze.area`). Stepping into that area from outside shows the maze from above for three seconds: at tier 1 with a faint line of the route and its landmarks lit (the props drawn with `maze.landmark`), at tier 2 with the landmarks lit a moment, at tier 3 the shape alone, and at tier 4 nothing. The check refuses the block on a quest of another type, a frame that is not an area or does not hold the heart, and a landmark drawn nowhere inside it.
 - A dig spot may leave out `tool`: its find is then picked up by hand, with nothing worn. A restore may have no `inputs`: it then never opens by hand, and a quest opens it as its reward (`reward.opens`, a place reward, up to two restores). The check refuses an `opens` that names no restore, and a restore with no inputs that no quest opens.
-- A restore may carry `mist`: the tiles around its place that the mist leaves clear once it is mended (the old bridge: 13, so the three wake pockets join). The kernel ignores it; the client draws it.
+- A restore may carry `mist`: the tiles around its place that the mist leaves clear once it is open (the old bridge: 14, so the three wake pockets join). The kernel ignores it; the client draws it.
 - No reward repeats a pocket's tool. A quest's reward item that a wake pocket lays on its ground names `instead`: an item that ground lacks, which a character who woke there gets in its place. The check refuses a reward item a pocket's ground lays with no `instead`, and an `instead` that the same ground lays too.
 - No quest is gated by race: `race` appears only inside a `when`, on a remark, a topic or a quest's `talk.variants`.
 - Your change may not move the value of anything that already exists by more than 10%. If it has to, a core maintainer re-anchors the values.

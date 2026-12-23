@@ -407,6 +407,14 @@ export const ResourceBody = Type.Object(
     respawn_ms: Ms('Time before the same plant gives again. Waiting is never paid.'),
     count: Int(1, 12, 'How many of these nodes the slot holds.'),
     sprite: SpriteRef,
+    sprite_more: Type.Optional(
+      Type.Array(SpriteRef, {
+        minItems: 1,
+        maxItems: 7,
+        description:
+          'More drawings of the same node, beside `sprite`, which stays the first of them. Each place wears one, picked by its tile and kept away from its copies; the same for every player. Only the picture changes: on the painted land it takes the size and the recolour of `sprite`, in the 3D game its model. Left out: every place wears `sprite`.',
+      }),
+    ),
     sprite_empty: Type.Optional(SpriteRef),
     growth: Type.Optional(
       Type.Array(SpriteRef, {
@@ -708,6 +716,12 @@ export const NpcBody = Type.Object(
           }),
           when: Type.Optional(When),
           locked: Type.Optional(Type.String({ minLength: 1, maxLength: 60, description: 'The one line told at the door while `when` does not hold. Left out: "It is locked."' })),
+          bed: Type.Optional(
+            Type.Boolean({
+              description:
+                'The house has a bed the player may sleep in (DECISIONS 2026-12-21, the cellar Maru gives): lying down in it is the `sleep` action, taken from the step of the door while `when` holds, from 19:00 to dawn, in a safe place; the night passes, health comes back to full and the player wakes at 05:00. Left out: no bed.',
+            }),
+          ),
           note: Type.Optional({
             ...Text,
             description:
@@ -806,7 +820,16 @@ export const QuestStep = Type.Union([
   Type.Object({ kind: Type.Literal('bring'), item: Id, qty: Int(1, 99) }, { additionalProperties: false }),
   Type.Object({ kind: Type.Literal('make'), recipe: Id }, { additionalProperties: false }),
   Type.Object({ kind: Type.Literal('restore'), restore: Id }, { additionalProperties: false }),
-  Type.Object({ kind: Type.Literal('build'), camp: Id }, { additionalProperties: false }),
+  Type.Object(
+    {
+      kind: Type.Literal('build'),
+      camp: Id,
+      where: Type.Optional(
+        Type.String({ minLength: 1, maxLength: 80, description: 'Where the camp part is built, in the words after "build a Campfire": "by the mill, south of the road". What a player can see from there, no name nobody told them.' }),
+      ),
+    },
+    { additionalProperties: false },
+  ),
   Type.Object({ kind: Type.Literal('visit'), slot: Id }, { additionalProperties: false }),
   Type.Object(
     { kind: Type.Literal('tend'), fire: Type.Union([Id, Type.Literal('own')]) },
@@ -2357,6 +2380,21 @@ const Slot = Type.Object(
   { additionalProperties: false },
 );
 
+/** A slot of a whole map, which may name the tiles its nodes or dig spots stand on: they depend on the map's picture, so they live beside it and not in the resource or the treasure. */
+const MapSlot = Type.Object(
+  {
+    ...Slot.properties,
+    tiles: Type.Optional(
+      Type.Array(Tile('A tile inside the slot, in map tiles.'), {
+        minItems: 1,
+        maxItems: 8,
+        description: "The tiles the slot's nodes to gather or dig spots stand on, one for each of the resource's or treasure's `count`, in the order of their numbers: for a slot whose picture hides some of its ground. Left out, they are laid over the slot by themselves.",
+      }),
+    ),
+  },
+  { additionalProperties: false },
+);
+
 export const CREATURE_LOOKS = ['bird', 'fish', 'rabbit', 'deer', 'canid'] as const;
 export const CREATURE_PERCHES = ['ground', 'tree', 'water'] as const;
 /** How much of an animal there is to dress (docs/design/HUNTING.md section 6): 6, 12 or 24 steps, in parts of six, one action a part. */
@@ -2835,6 +2873,11 @@ const Prop = (max: number) =>
             ),
             pace_ms: Type.Optional(Int(100, 10_000, 'A predator on a round only: game milliseconds per tile. The params hold the default.')),
             eyes: Type.Optional(Int(1, 12, 'A predator on a round only: how many tiles ahead it sees. The params hold the default.')),
+            facing: Type.Optional(
+              Type.Union((['left', 'right', 'up', 'down'] as const).map((d) => Type.Literal(d)), {
+                description: 'A predator with no round only: which way it looks as it rests in its den. Drawing only: what it notices does not change. Absent: left.',
+              }),
+            ),
           },
           { additionalProperties: false, description: 'Makes the prop a hazard (G30-G35). It needs an id.' },
         ),
@@ -2948,6 +2991,60 @@ export const MapBody = Type.Object(
           maxItems: 50,
           description:
             'Fire props that left the map (DECISIONS.md, 2026-12-20): a logged `feed` on one of these ids is played again as it was, with the same wood spent and the same burn, so an opening or an account that fed it still replays. A live `feed` on it is refused (there is no fire there), and a retired id is never given to a new prop.',
+        },
+      ),
+    ),
+    moved_nodes: Type.Optional(
+      Type.Array(
+        Type.Object(
+          {
+            id: Type.String({ minLength: 1, maxLength: 160, description: 'The node or the dig spot: a laid one, e.g. "core/berry-bushes#0", or one a reaction makes appear.' }),
+            x: Int(0, 1023),
+            y: Int(0, 1023),
+            last_content: Type.String({ minLength: 1, maxLength: 40, description: 'The last release whose map had the node on this tile, e.g. "0.1.22". Display only: the kernel never reads it.' }),
+          },
+          { additionalProperties: false },
+        ),
+        {
+          maxItems: 400,
+          description:
+            'Tiles a node to gather or a spot to dig stood on before it moved (DECISIONS.md, 2026-12-22): a logged `gather` or `dig` beside one of them is played again as it was, so an opening or an account that worked there still replays. A live one there is refused as too far away. A node that moves twice has a row for each tile.',
+        },
+      ),
+    ),
+    moved_props: Type.Optional(
+      Type.Array(
+        Type.Object(
+          {
+            id: { ...Id, description: 'The id of the prop, e.g. "core/hollow-log".' },
+            x: Int(0, 1023),
+            y: Int(0, 1023),
+            last_content: Type.String({ minLength: 1, maxLength: 40, description: 'The last release whose map had the prop on this tile, e.g. "0.1.22". Display only: the kernel never reads it.' }),
+          },
+          { additionalProperties: false },
+        ),
+        {
+          maxItems: 100,
+          description:
+            'Tiles a prop that can be searched stood on before it moved: a logged `search` or `take` beside one of them is played again as it was, so an opening or an account that searched it there still replays. A live one there is refused as too far away. A prop that moves twice has a row for each tile.',
+        },
+      ),
+    ),
+    moved_stones: Type.Optional(
+      Type.Array(
+        Type.Object(
+          {
+            spot: Type.Integer({ minimum: 0, maximum: 1023, description: 'The place of the spot in `stones.spots`, counted from 0: a save keeps a lifted stone by it, so the list is never sorted.' }),
+            x: Int(0, 1023),
+            y: Int(0, 1023),
+            last_content: Type.String({ minLength: 1, maxLength: 40, description: 'The last release whose map had the stone on this tile, e.g. "0.1.22". Display only: the kernel never reads it.' }),
+          },
+          { additionalProperties: false },
+        ),
+        {
+          maxItems: 100,
+          description:
+            'Tiles a loose stone of `stones.spots` lay on before its spot moved: a logged `lift` on one of them takes the stone of that spot, so an opening or an account that lifted it there still replays. A live lift there finds nothing. A spot that moves twice has a row for each tile.',
         },
       ),
     ),
@@ -3072,7 +3169,7 @@ export const MapBody = Type.Object(
     cards: Type.Optional(
       Type.Array(RegionCard, { maxItems: 32, description: 'How each region of the map weathers and sounds (FIRST_MAP\'s table, one card a row).' }),
     ),
-    slots: Type.Array(Slot),
+    slots: Type.Array(MapSlot),
   },
   { additionalProperties: false },
 );

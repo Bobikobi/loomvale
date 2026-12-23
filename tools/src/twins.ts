@@ -1,10 +1,12 @@
 /**
  * "No twin in sight" (docs/STANDARDS.md): one recognisable thing never stands twice within a screen's diagonal at the game's zoom. An error.
  *
- * A TWIN is the same drawing with the same facing, twice within `TWIN_DIAGONAL` tiles, over what the map and its nodes place on the painted valley.
+ * A TWIN is the same drawing with the same facing, twice within `TWIN_DIAGONAL` tiles, over what the map and its nodes place on the painted valley. A node
+ * with more than one drawing (`sprite_more`) counts by the one each place wears (nodedrawing.ts `drawingAt`), and is named, measured and turned by its first.
  * Today's pairs wait in `WAITING_FILE`, by drawing and both places, each with the reason it waits: `move: x,y -> x,y` (one of the two can go to that
  * free tile) or `second drawing: <why>`. `pnpm check` fails on a pair that is not listed, and on a listed pair that is gone; the list is a registered
  * ratchet (decisions/ratchets.ts), so no key is ever added to it. A thing moved to a tile where it is still a twin is therefore refused too.
+ * A key names the node's first drawing, so a second drawing only takes pairs off the list: the pairs it leaves keep the names they had.
  * The keys are tiles of the map's present frame: a map shifted whole (`frame`, `moved`) needs the list written again and the ratchet's base with it, in one
  * change the owner agrees to.
  *
@@ -21,6 +23,7 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { Bundle } from '@game/kernel';
+import { drawingAt, familyOf } from '../../game/src/nodedrawing';
 import { mirroredAt, TUFTS } from '../../game/src/plantlook';
 import { SMALL_M, sizeOf } from './kit/object-sizes';
 import { INKLESS } from './kit/scale';
@@ -37,9 +40,11 @@ const RESTS_FILE = 'game/painted/valley-v1.rests.json';
 /** Plants made of blades: they grow as a stand, so none of them is a landmark at any height. */
 export const BLADES: readonly string[] = [...TUFTS, 'reeds'];
 
-/** A thing on the map: its sprite ref (`core/base-kit:props/tree_oak`) and its tile. */
+/** A thing on the map: its sprite ref (`core/base-kit:props/tree_oak`; for a further drawing, its node's first one) and its tile. */
 export interface Placed {
   ref: string;
+  /** the picture it wears there; `ref` when absent */
+  drawing?: string;
   x: number;
   y: number;
   /** the content file that places it; the map's own when absent */
@@ -74,13 +79,15 @@ export function isLandmark(ref: string): boolean {
 export function placedLandmarks(b: Bundle, painted: ReadonlySet<string> = new Set(), origin: Readonly<Record<string, string>> = {}): Placed[] {
   const out: Placed[] = [];
   const add = (ref: string | undefined, x: number, y: number, file?: string): void => {
-    if (ref !== undefined && isLandmark(ref)) out.push({ ref, x, y, file });
+    if (ref === undefined) return;
+    const first = familyOf(b, ref);
+    if (isLandmark(first)) out.push({ ref: first, drawing: ref, x, y, file });
   };
   for (const p of b.map.props) {
     if (p.hazard?.kind === 'predator' || (p.id !== undefined && painted.has(p.id))) continue;
     add(p.sprite, p.x, p.y);
   }
-  for (const i of Object.values(b.instances)) if (i.kind === 'resource') add(b.resources[i.source]?.sprite, i.x, i.y, origin[i.source]);
+  for (const [id, i] of Object.entries(b.instances)) add(drawingAt(b, id), i.x, i.y, origin[i.source]);
   return out;
 }
 
@@ -91,6 +98,7 @@ export function twinsOf(things: readonly Placed[]): Twin[] {
   for (const [i, p] of sorted.entries()) {
     for (const q of sorted.slice(i + 1)) {
       if (p.ref !== q.ref) break;
+      if ((p.drawing ?? p.ref) !== (q.drawing ?? q.ref)) continue;
       const name = nameOf(p.ref);
       const [dx, dy] = [Math.abs(p.x - q.x), Math.abs(p.y - q.y)];
       const tiles = Math.hypot(dx, dy);

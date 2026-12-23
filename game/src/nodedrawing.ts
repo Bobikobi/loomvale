@@ -1,0 +1,118 @@
+/**
+ * Which drawing a standing node wears, and which node family a drawing belongs to. A node names one drawing (`sprite`) and, if it has them, more of the same thing
+ * (`sprite_more`): its family, and `sprite` is the family's name in every table that knows a piece by its picture (its recolour, its size row, its seat, its 3D model).
+ *
+ * The pick is a matter of the picture only: no rule of the kernel reads it. It is integer and holds no state. A place's drawing depends on the tiles where the node stands
+ * and never on the order they are listed in, so it is the same in every session, on every client and in both doors.
+ *
+ * Place by place, north to south and west to east, each takes the drawing with the fewest copies already within `TWIN_TILES2` of it, a copy within `CLOSE_TILES2` counting as
+ * `CLOSE_COST`; the tile's own hash says which drawing is asked first, so equals are not always settled for the same one. The plain hash alone left two to four times the twins
+ * on the valley's oaks (DECISIONS 2026-12-22).
+ */
+import type { Bundle } from '@game/kernel';
+import { hash } from './richground';
+
+/** The square of the distance two equal drawings are kept apart, in whole tiles: 11.5, the screen's diagonal at the game's zoom (tools/src/twins.ts `TWIN_DIAGONAL`), is 132.25. */
+export const TWIN_TILES2 = 132;
+/** Two copies this close (6 tiles) read as one tree stamped twice: worse than any number of far ones. */
+const CLOSE_TILES2 = 36;
+const CLOSE_COST = 100;
+
+type NodeArt = Pick<Bundle['resources'][string], 'sprite' | 'sprite_more'>;
+type Nodes = Pick<Bundle, 'resources' | 'instances'>;
+
+export interface Spot {
+  x: number;
+  y: number;
+}
+
+/** Every drawing of a standing node, its first one first. */
+export const drawingsOf = (r: NodeArt): string[] => [r.sprite, ...(r.sprite_more ?? [])];
+
+/** A place and the drawings its node may wear there. */
+export interface Place extends Spot {
+  drawings: readonly string[];
+}
+
+/** For each place, the drawing that stands there, in the order the places came. A place with one drawing wears it, and the others keep away from it too. */
+export function pickDrawings(places: readonly Place[]): string[] {
+  const picked = places.map((p) => (p.drawings.length === 1 ? p.drawings[0]! : ''));
+  const order = places.map((_, i) => i).filter((i) => !picked[i]).sort((i, j) => places[i]!.y - places[j]!.y || places[i]!.x - places[j]!.x);
+  for (const i of order) {
+    const { x, y, drawings } = places[i]!;
+    const cost = drawings.map((ref) => places.reduce((sum, q, j) => {
+      const d2 = (q.x - x) ** 2 + (q.y - y) ** 2;
+      return picked[j] !== ref || d2 > TWIN_TILES2 ? sum : sum + (d2 <= CLOSE_TILES2 ? CLOSE_COST : 1);
+    }, 0));
+    const n = drawings.length;
+    const first = (hash(x, y) >>> 8) % n;
+    let best = first;
+    for (let k = 1; k < n; k++) {
+      const c = (first + k) % n;
+      if (cost[c]! < cost[best]!) best = c;
+    }
+    picked[i] = drawings[best]!;
+  }
+  return picked;
+}
+
+interface Drawn {
+  /** the drawing at each place of a family that has more than one, by instance id */
+  worn: Map<string, string>;
+  /** each further drawing to the first one of its node */
+  family: Map<string, string>;
+  /** the answers `familyOf` has given, by texture key: a frame asks for every thing on the screen */
+  asked: Map<string, string>;
+}
+
+/** Worked out once per bundle, which never changes once it is made. */
+const made = new WeakMap<Nodes, Drawn>();
+
+function drawnOf(b: Nodes): Drawn {
+  const had = made.get(b);
+  if (had) return had;
+  const out: Drawn = { worn: new Map(), family: new Map(), asked: new Map() };
+  for (const r of Object.values(b.resources)) for (const ref of r.sprite_more ?? []) out.family.set(ref, r.sprite);
+  // nodes that share a first drawing (three herbs, two berries) are one family: their places keep away from each other as well
+  for (const first of new Set(out.family.values())) {
+    const ids: string[] = [];
+    const places: Place[] = [];
+    for (const [id, i] of Object.entries(b.instances)) {
+      const r = i.kind === 'resource' ? b.resources[i.source] : undefined;
+      if (r?.sprite !== first) continue;
+      ids.push(id);
+      places.push({ x: i.x, y: i.y, drawings: drawingsOf(r) });
+    }
+    pickDrawings(places).forEach((ref, k) => out.worn.set(ids[k]!, ref));
+  }
+  made.set(b, out);
+  return out;
+}
+
+/** The drawing the node at this place wears when it stands grown; undefined for a place that is no resource node. */
+export function drawingAt(b: Nodes, id: string): string | undefined {
+  const inst = b.instances[id];
+  if (inst?.kind !== 'resource') return undefined;
+  return drawnOf(b).worn.get(id) ?? b.resources[inst.source]?.sprite;
+}
+
+/** What a painted land puts before a ref when it makes a copy of the picture (painted-bark.ts, painted-cuts.ts, painted.ts `stoneSkin`). */
+const COPY = /^(?:stone:|bark\d+:|cut\d+:)+/;
+
+/**
+ * The node family a drawing or a texture key belongs to: the key as it would read had the node worn its first drawing (`bark3:core/base-kit:props/oak_wide` is
+ * `bark3:core/base-kit:props/tree_oak`). A key that is no further drawing of any node comes back as it is. Whatever knows a piece by its name asks here first.
+ */
+export function familyOf(b: Nodes | undefined, key: string): string {
+  if (!b) return key;
+  const { family, asked } = drawnOf(b);
+  if (family.size === 0) return key;
+  let first = asked.get(key);
+  if (first === undefined) {
+    const copy = COPY.exec(key)?.[0] ?? '';
+    const of = family.get(key.slice(copy.length));
+    first = of === undefined ? key : copy + of;
+    asked.set(key, first);
+  }
+  return first;
+}

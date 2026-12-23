@@ -4,9 +4,8 @@ import { isAbsolute, join, relative } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import ts from 'typescript';
 import { JSON_PATH as ANGLES_JSON, MD_PATH as ANGLES_MD } from './angles/valley-angles.js';
-import { INDEX_PATH } from './art/drafts.js';
-import { ANIM_JSON, ANIM_MD, GAPS_MD, SUMMARY_MD } from './art/tags-pages.js';
-import { REPO_ROOT } from './load.js';
+import { GAPS_MD } from './art/tags-pages.js';
+import { DECISIONS_DIR, DECISIONS_FILE } from './decisions/entry-cap.js';
 import { JSON_PATH as INV_JSON, MD_PATH as INV_MD } from './valley-inventory.js';
 
 export type Stage = 'build' | 'handover' | 'all';
@@ -23,9 +22,9 @@ type ReadTestSources = () => Iterable<[string, string]>;
 const ROOT_TESTS = ['kernel', 'tools', 'schema', 'mcp', 'game', 'server'] as const;
 const ROOT_SOURCE = new Set(ROOT_TESTS);
 const TEST_FILE = /(?:^|\/)test\/.*\.test\.[cm]?[jt]sx?$/;
-// Inputs and outputs checked by generated-docs-fresh.test.ts, including stalePages().
+// Inputs and outputs checked by generated-docs-fresh.test.ts.
 const GENERATED_DOC_PATHS = new Set([
-  ANGLES_JSON, ANGLES_MD, INV_JSON, INV_MD, ANIM_JSON, ANIM_MD, GAPS_MD, SUMMARY_MD, relative(REPO_ROOT, INDEX_PATH),
+  ANGLES_JSON, ANGLES_MD, INV_JSON, INV_MD, GAPS_MD,
 ]);
 
 function* readTestSources(root = process.cwd()): Iterable<[string, string]> {
@@ -144,7 +143,9 @@ function docScanFolders(path: string, source: string): { folders: Set<string>; u
 
 function testsReadingDocs(paths: string[], readTests: ReadTestSources): string[] {
   if (paths.length === 0) return [];
-  const names = unique(paths.flatMap((path) => {
+  // an entry in decisions/ is part of the log: a test that reads the log reads it too
+  const named = paths.some((path) => path.startsWith(`${DECISIONS_DIR}/`)) ? [...paths, DECISIONS_FILE] : paths;
+  const names = unique(named.flatMap((path) => {
     const parts = path.split('/');
     return parts.map((_, start) => parts.slice(start).join('/'));
   }));
@@ -251,6 +252,12 @@ export function routeChangedTests(changedPaths: readonly string[], stage: Stage,
   return runs;
 }
 
+/** One worker is the laptop's share; a machine with nothing else to do names its own number in TEST_WORKERS (.github/workflows/remote.yml). */
+export function withWorkers(runs: readonly TestRun[], workers: string | undefined): TestRun[] {
+  if (!workers || !/^[1-9]\d*$/.test(workers)) return [...runs];
+  return runs.map((run) => ({ ...run, args: run.args.map((arg) => (arg === '--maxWorkers=1' ? `--maxWorkers=${workers}` : arg)) }));
+}
+
 export function parseStage(argv: readonly string[]): { stage: Stage; planOnly: boolean } {
   let stage: Stage = 'build';
   let planOnly = false;
@@ -280,7 +287,7 @@ function show(run: TestRun): string {
 export function main(argv = process.argv.slice(2), root = process.cwd()): number {
   const { stage, planOnly } = parseStage(argv);
   const paths = changedPaths(root);
-  const runs = routeChangedTests(paths, stage, () => readTestSources(root));
+  const runs = withWorkers(routeChangedTests(paths, stage, () => readTestSources(root)), process.env.TEST_WORKERS);
   if (runs.length === 0) {
     const reason = paths.length === 0 ? 'no changed paths' : 'only documentation paths changed';
     const outcome = stage === 'handover' && paths.length > 0 ? 'no test names these docs' : 'No test suites selected';

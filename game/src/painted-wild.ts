@@ -31,3 +31,79 @@ export function shutTiles(scene: WildGround, x0: number, y0: number, width: numb
   }
   return [...out].sort((a, b) => a - b);
 }
+
+/** What a swimmer's body needs of a tile, in scene px of a 64 px tile: half its width to each side of the middle, and its length up from the tile's foot, where a body stands (the drawn trout is 33 long). */
+export const SWIM_BODY = { half: 17, length: 34 } as const;
+
+/** The drawn water of a land: a texel is water from alpha 128, `cell` scene px wide (the still water's baked field, water-rects.ts). */
+export interface DrawnWater {
+  alpha: ArrayLike<number>;
+  gw: number;
+  gh: number;
+  cell: number;
+}
+
+/** Whether the box (scene px) lies on drawn water everywhere. */
+function isWet(water: DrawnWater, px: number, py: number, w: number, h: number): boolean {
+  for (let ty = Math.floor(py / water.cell); ty * water.cell < py + h; ty++) {
+    for (let tx = Math.floor(px / water.cell); tx * water.cell < px + w; tx++) {
+      if (tx < 0 || ty < 0 || tx >= water.gw || ty >= water.gh || water.alpha[ty * water.gw + tx]! < 128) return false;
+    }
+  }
+  return true;
+}
+
+/** How far past its muzzle a drinking animal's water may begin, scene px: it stands in the middle of a bank tile, its muzzle a little short of the tile's edge. */
+export const MUZZLE_REACH = 10;
+
+/** The first drawn water at a muzzle (scene px) or just past it the way it faces (`toward` +1 or -1); undefined when it is not at the water's edge. */
+export function waterAtMuzzle(water: DrawnWater | undefined, px: number, py: number, toward: number): [number, number] | undefined {
+  if (!water) return undefined;
+  for (let d = 0; d <= MUZZLE_REACH; d++) if (isWet(water, px + d * toward, py, 1, 1)) return [px + d * toward, py];
+  return undefined;
+}
+
+/** The room the two fish of a fishing spot circle in, to each side of its middle, scene px: their loop (fishing.ts silhouettes, 6 by 2.7 world px) and half a drawn trout. */
+export const FISH_ROOM = { x: 38, y: 25 } as const;
+/** How far from its tile's middle a fishing spot's fish and float may be drawn, scene px: a tile and three quarters (the river is narrow at its north end, where only its middle has the room). */
+export const FISH_REACH = 112;
+
+/**
+ * Where a fishing spot is drawn: the nearest place to its tile's middle (scene px) with `FISH_ROOM` of drawn water around it. A spot's tile is water in the map and may be sand in the
+ * painting, so its fish circled over the shore. Undefined when no such place lies within `FISH_REACH`, or the water is not read yet.
+ */
+export function openWater(water: DrawnWater | undefined, px: number, py: number): [number, number] | undefined {
+  if (!water) return undefined;
+  const n = Math.ceil(FISH_REACH / water.cell);
+  let best: [number, number] | undefined;
+  let far = FISH_REACH ** 2 + 1;
+  for (let j = -n; j <= n; j++) {
+    for (let i = -n; i <= n; i++) {
+      const dx = i * water.cell;
+      const dy = j * water.cell;
+      const d = dx * dx + dy * dy;
+      if (d < far && isWet(water, px + dx - FISH_ROOM.x, py + dy - FISH_ROOM.y, FISH_ROOM.x * 2, FISH_ROOM.y * 2)) [best, far] = [[px + dx, py + dy], d];
+    }
+  }
+  return best;
+}
+
+/**
+ * The tiles (y * mapWidth + x, sorted) a swimmer never enters: the map calls a river tile water from bank to bank, and the painting draws sand over part of it, so a trout lay on the
+ * shore. A tile is open when the body is over drawn water everywhere it can be drawn while it stands there or passes to the next open tile (steps go N, E, S and W): the middle column over
+ * the tile's whole height, for a step up or down, and the lower rows over its whole width, for a step to the side. Without the field (`water` undefined: not read yet) every tile is shut,
+ * so a swimmer keeps to the place it lives at. The scene's first tile is map tile (x0, y0).
+ */
+export function dryTiles(water: DrawnWater | undefined, tile: number, x0: number, y0: number, width: number, height: number): number[] {
+  const out: number[] = [];
+  const wet = (px: number, py: number, w: number, h: number): boolean => water !== undefined && isWet(water, px, py, w, h);
+  for (let y = 0; y < height; y++) {
+    for (let x = 0; x < width; x++) {
+      const px = (x - x0) * tile;
+      const py = (y - y0) * tile;
+      const open = wet(px + tile / 2 - SWIM_BODY.half, py, SWIM_BODY.half * 2, tile) && wet(px, py + tile - SWIM_BODY.length, tile, SWIM_BODY.length);
+      if (!open) out.push(y * width + x);
+    }
+  }
+  return out;
+}

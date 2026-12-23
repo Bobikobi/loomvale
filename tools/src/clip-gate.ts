@@ -1,15 +1,20 @@
 /**
- * `pnpm clip:gate <clip.mp4> [--meta <render-meta.json>] [--body <creature|figure-gait|none>] [--compare <what>] [--no-reference "<why>"]`
+ * `pnpm clip:gate <clip.mp4> [--meta <render-meta.json>] [--body <creature|figure-gait|none>] [--compare <what>] [--no-reference "<why>"] [--sheet <cells.png>] [--steps <log.json>]`
  *
  * Refuses a motion clip that breaks what can be measured, before a person is asked to judge it: the camera, where the subject stands in the frame, the art
  * pixel scale and the pace against the game's own code, the planted foot against the ground speed and for sliding any way, the facing against
  * the heading, a comparison with today's game and measured references, and the clip's size and length. Writes `<clip>.gate.json` (the full file
  * name with its extension, then `.gate.json`) and `<clip>.sheet.png`, twelve frames at one to one.
  * Exit 0 pass, 1 fail, 2 usage.
+ * `--sheet <cells.png> --steps <log.json>` (a figure's clip): the drawn cells of the gait and the log of a 60 frames a second take of the built game. The planted feet are read from them
+ * (`step-slip`, seen from the side: what the drawing slides a foot in a stance, at most 1 art px, and beside it what a held picture adds, no bar; `foot-hold`, seen from the front or back: a walk's
+ * and a run's sole may not keep its row while the ground passes, read from the cells alone) and the cells are searched for a video's drop shadow (`sheet-shadow`).
+ * `--cell-width <px>` when a cell is not square. See `clip-gate-steps.ts`; a figure's clip without them fails those lines
+ * (front and back views owe the sheet too: their cells come from the same videos).
  * `--feel <feel-log.json>` adds the game-feel lines of a real-time recording (frame time, set-off and stop, ...) to the record: see `clip-gate-feel.ts`.
  *
- * A walk drawn in place and seen from the front or the back (meta `view`, or `--view front|back`) slides by construction, so
- * the 10% slip bar cannot tell good from bad there: foot-slip and foot-drift print as INFO with their numbers, and a CADENCE
+ * Seen from the front or the back (meta `view`, or `--view front|back`) the meta's stride cannot tell a foot that holds from one that
+ * slides: foot-slip and foot-drift print as INFO with their numbers, a figure's feet are judged by `foot-hold`, and a CADENCE
  * line reports the step in art px, as a share of her standing height, and the steps a second (no bar: the owner picks the
  * tempo). Side views and clips that name no view keep the bar. The record says where the view came from (`view_from`).
  *
@@ -24,7 +29,8 @@
  *
  * The render meta (a field a check needs and does not find fails it):
  *   body                         a creature's id or name on the map (`core/bank-wolf`, `bank-wolf`, `wolf`), a figure's
- *                                gait (`figure-walk`, `figure-run`, `figure-sneak`, `figure-slow_walk`), or `none` for a
+ *                                gait (`figure-walk`, `figure-run`, `figure-sneak`, `figure-slow_walk`), a townsperson on their own stroll
+ *                                (`townsperson-<person>`: pace and ground speed held to WALK_PACE in game/src/townwalk.ts, steps a second to the measured walk band), or `none` for a
  *                                clip in which no body walks. If neither the meta nor `--body` names it, the comparison
  *                                still requires the measured block for a body clip.
  *   elev_deg, art_px_scale       the render's camera pitch; art pixels per sheet pixel
@@ -33,7 +39,8 @@
  *   stride_art_px                ground covered by the planted foot in one cycle: a number, or one per foot
  *   planted_drift_art_px_per_s   how fast a planted foot moves over the ground, every direction, sideways included:
  *                                0 for a foot that stays put; the worst foot's number, or one per foot. Measured on
- *                                the ground plane, as the ground speed is (a squashed screen distance hides depth)
+ *                                the ground plane, as the ground speed is (a squashed screen distance hides depth).
+ *                                Not read for a figure seen from the side: there `step-slip` reads the frames
  *   ground_speed_art_px_per_s    how fast the body crosses the ground in the clip
  *   facings, heading_samples[]   the sheet's facings; { heading_deg, facing_deg } through the clip
  *   compare                      for a figure or creature, { today, refs: [{ label, ...measures }], ours: { ...measures },
@@ -63,9 +70,11 @@ import { PNG } from 'pngjs';
 
 import { FIGURE_ART_H, KIT_ART_PX } from '../../game/src/contact';
 import { SQUASH } from '../../game/src/ring';
+import { WALK_PACE } from '../../game/src/townwalk';
 import { FULL_PX, TILE_PX } from './fauna-count.js';
 import { REPO_ROOT } from './load.js';
 import { checkFeel } from './clip-gate-feel.js';
+import { checkSteps, type StepInputs } from './clip-gate-steps.js';
 import { CLIP_LIMITS } from './standards/clip-score.js';
 
 /** The camera's pitch the game draws the ground at: a circle on it shows as an ellipse of this height over width. */
@@ -144,7 +153,7 @@ export interface ClipMeta {
   facings?: number;
   heading_samples?: { heading_deg: number; facing_deg: number }[];
   compare?: string | MotionComparison;
-  /** Where the clip looks from: `front` or `back` (in place, slides by construction), or `side`. Absent keeps the strict bar. */
+  /** Where the clip looks from: `front` or `back` (the meta's foot numbers are printed with no bar; a figure's feet are read from the cells), or `side`. Absent keeps the strict bar. */
   view?: string;
   /** Steps in one cycle; two (left and right) when absent. */
   steps_per_cycle?: number;
@@ -264,6 +273,15 @@ const FLIGHT_SOURCE = 'the clip gate flight case of 2026-12-15 (DECISIONS), trac
 /** The game places a picture on the art grid, a quarter of a world unit: the one art px a drawn place can differ from a sampled one by. */
 const ART_GRID = 1;
 
+/** A body named `townsperson-<person>` is a townsperson on their own stroll (WALK_PACE in game/src/townwalk.ts). */
+export const TOWNSPERSON = 'townsperson-';
+
+/**
+ * The cadence a walking townsperson is held to, steps a second: the measured walk band (3.3 to 4.3, MOTION_TARGETS_1220 section A, kept in the private research repo), within the pace
+ * tolerance. A clip whose legs take more steps a second than that reads as scurrying (the first townsfolk walks, 7.2-8.1 steps a second, did: DECISIONS 2026-12-22).
+ */
+export const TOWNSPERSON_STEPS_PER_S = { min: 3.3, max: 4.3 } as const;
+
 /** The game's pace for a body, ms per tile, with where it came from; or why none can be named. */
 export function gamePace(body: string | undefined): { ms: number; source: string } | { why: string } {
   if (!body) return { why: 'no body named (meta "body" or --body)' };
@@ -273,6 +291,13 @@ export function gamePace(body: string | undefined): { ms: number; source: string
     'figure-sneak': CLIP_LIMITS.PACE_SNEAK,
     'figure-slow_walk': CLIP_LIMITS.PACE_SLOW_WALK,
   };
+  // a townsperson strolls at their own pace, declared once in game/src/townwalk.ts: `townsperson-<person>` is held to that, not to the player's walk
+  const stroller = body.startsWith(TOWNSPERSON) && Object.hasOwn(WALK_PACE, body.slice(TOWNSPERSON.length)) ? WALK_PACE[body.slice(TOWNSPERSON.length)] : undefined;
+  if (body.startsWith(TOWNSPERSON)) {
+    return stroller
+      ? { ms: (TILE_PX * 1000) / stroller.paceArtPxS, source: `${at('game/src/townwalk.ts', 'export const WALK_PACE')}, the person's own stroll` }
+      : { why: `no townsperson "${body.slice(TOWNSPERSON.length)}" in ${at('game/src/townwalk.ts', 'export const WALK_PACE')}` };
+  }
   const gait = gaits[body];
   if (gait !== undefined) return { ms: (TILE_PX * 1000) / gait, source: `content/core/params.json, read as ${at('tools/src/standards/clip-score.ts', 'function pacesFromParams')}` };
   const all = creatures();
@@ -304,6 +329,10 @@ export function checkTickHold(meta: ClipMeta | undefined): Check[] {
   return [{ id: 'tick-hold', pass: false, value: frozen.map((h) => `hold=${h}`).join(', '), bar: 'no hold that freezes the session tick: what eases or burns on the tick never moves in the clip', source: at('game/src/painted.ts', 'afterAdvance(tick: number)') }];
 }
 
+/** A figure whose planted feet are read from the frames (`step-slip`), not from the meta's drift: seen from the side, on the ground. */
+const readsSteps = (meta: ClipMeta | undefined, body: string | undefined, view: string | undefined): boolean =>
+  body?.startsWith('figure-') === true && view !== 'front' && view !== 'back' && meta?.flight === undefined;
+
 /** The checks that read the meta alone. */
 export function checkMeta(meta: ClipMeta | undefined, body = meta?.body, viewFlag?: string): Check[] {
   if (!meta) return [{ id: 'meta', pass: false, value: 'no --meta', bar: 'a render meta: the camera, the scale and the motion cannot be checked without it', source: ORDER }];
@@ -321,11 +350,11 @@ export function checkMeta(meta: ClipMeta | undefined, body = meta?.body, viewFla
     checks.push({ id: 'view', pass: true, info: true, value: { view, from }, bar: 'what the clip names; a side walk passed as front shows here',
       source: 'the ruling of 2026-12-13 (DECISIONS), amends 2026-12-08' });
   }
-  /** A planted foot of an in-place front or back cycle slides by construction: its numbers are reported, no bar holds. */
+  /** Front and back views: the meta's foot numbers are reported with no bar; a figure's feet are read from its cells (`foot-hold`). */
   const inPlace = view === 'front' || view === 'back';
   const addFoot = (id: string, pass: boolean, value: unknown, bar: unknown, source: string): void => {
     if (!inPlace) return add(id, pass, value, bar, source);
-    checks.push({ id, pass: true, info: true, value: value ?? 'missing', bar: `no bar: an in-place ${view} cycle slides by construction (the strict bar stays for side views: ${bar})`, source });
+    checks.push({ id, pass: true, info: true, value: value ?? 'missing', bar: `no bar on the meta's number in a ${view} view${body?.startsWith('figure-') ? ': the feet are read from the cells, foot-hold' : ''} (the strict bar stays for side views: ${bar})`, source });
   };
 
   const game = gamePace(body);
@@ -347,6 +376,13 @@ export function checkMeta(meta: ClipMeta | undefined, body = meta?.body, viewFla
   const posesPerS = positive(poses) && positive(cycle) ? (poses * 1000) / cycle : undefined;
   add('poses-per-second', posesPerS !== undefined && posesPerS <= CLIP_LIMITS.POSES_PER_S_MAX + 1e-9, posesPerS === undefined ? undefined : Number(posesPerS.toFixed(2)),
     `at most ${CLIP_LIMITS.POSES_PER_S_MAX}`, at('tools/src/standards/clip-score.ts', 'POSES_PER_S_MAX:'));
+
+  if (body?.startsWith(TOWNSPERSON)) {
+    const steps = positive(cycle) ? ((positive(meta.steps_per_cycle) ? meta.steps_per_cycle : 2) * 1000) / cycle : undefined;
+    const { min, max } = TOWNSPERSON_STEPS_PER_S;
+    add('steps-per-second', steps !== undefined && steps >= min * (1 - PACE_TOLERANCE) && steps <= max * (1 + PACE_TOLERANCE), steps === undefined ? undefined : Number(steps.toFixed(2)),
+      `${min} to ${max} steps a second (two steps a cycle unless the meta says otherwise), within ${PACE_TOLERANCE * 100}%`, 'the measured walk band, MOTION_TARGETS_1220 section A (private research repo); the order of 2026-12-22');
+  }
 
   const strides: [string, unknown][] = typeof meta.stride_art_px === 'object' && meta.stride_art_px !== null ? Object.entries(meta.stride_art_px) : [['stride', meta.stride_art_px]];
   const slips = strides.map(([foot, s]) => [foot, num(s) && positive(cycle) && positive(ground) ? Math.abs((s * 1000) / cycle - ground) / ground : undefined] as const);
@@ -396,7 +432,8 @@ export function checkMeta(meta: ClipMeta | undefined, body = meta?.body, viewFla
   else if (noFoot !== undefined) unread('foot-drift', 'not applicable', noFoot);
   else if (unmeasured !== undefined && !('planted_drift_art_px_per_s' in meta)) unread('foot-drift', 'not measured', unmeasured);
   else if (quadruped && holdsFor(drifts)) quadrupedFoot('foot-drift', drifts, `at most ${SLIP_MAX} of the ground speed, any direction`, 'the ruling of 2026-12-08 (DECISIONS), quadruped chains: the ruling of 2026-12-15');
-  else addFoot('foot-drift', drifts.length > 0 && drifts.every(([, d]) => d !== undefined && d <= SLIP_MAX + 1e-9),
+  // a figure seen from the side is read from its frames: the drift speed reads up to 1.0 for a stance cut inside a held picture, planted or not (DECISIONS 2026-12-22)
+  else if (!readsSteps(meta, body, view)) addFoot('foot-drift', drifts.length > 0 && drifts.every(([, d]) => d !== undefined && d <= SLIP_MAX + 1e-9),
     drifts.length > 0 && drifts.every(([, d]) => d !== undefined) ? Object.fromEntries(drifts.map(([f, d]) => [f, Number(d!.toFixed(3))])) : undefined,
     `at most ${SLIP_MAX} of the ground speed, any direction, every foot`, 'the ruling of 2026-12-08 (DECISIONS), and its drift any way the same day');
 
@@ -839,7 +876,7 @@ const boxOf = (text: string | undefined, name: string): Box => {
 };
 
 const USAGE = [
-  'usage: pnpm clip:gate <clip.mp4> [--meta <render-meta.json>] [--body <creature|figure-gait|none>] [--view <front|back|side>] [--compare <what it is compared with>] [--no-reference "<why>"] [--feel <feel-log.json>]',
+  'usage: pnpm clip:gate <clip.mp4> [--meta <render-meta.json>] [--body <creature|figure-gait|none>] [--view <front|back|side>] [--compare <what it is compared with>] [--no-reference "<why>"] [--sheet <cells.png> [--cell-width <px>]] [--steps <log.json>] [--feel <feel-log.json>]',
   '       pnpm clip:gate <cut.mp4> --derived-from <parent.mp4> --crop x,y,w,h [--scale k] [--at x,y] [--derived-from <other.mp4> --crop ...] [--start s] [--ignore x,y,w,h]...',
 ].join('\n');
 
@@ -849,7 +886,7 @@ function parseArgs(argv: string[]): { clip: string; flags: Record<string, string
   const rest: string[] = [];
   const parts: { parent: string; crop?: Box; scale: number; at: { x: number; y: number } }[] = [];
   const ignore: Box[] = [];
-  const valued = ['--meta', '--body', '--compare', '--no-reference', '--view', '--derived-from', '--crop', '--scale', '--at', '--start', '--ignore', '--feel'];
+  const valued = ['--meta', '--body', '--compare', '--no-reference', '--view', '--derived-from', '--crop', '--scale', '--at', '--start', '--ignore', '--feel', '--sheet', '--steps', '--cell-width'];
   const from = process.env.INIT_CWD ?? process.cwd();
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i]!;
@@ -884,6 +921,7 @@ function parseArgs(argv: string[]): { clip: string; flags: Record<string, string
   }
   if (flags.feel !== undefined) throw new Error('--feel belongs to a clip of its own: a cut takes its verdict from its parents');
   if (flags['no-reference'] !== undefined) throw new Error('--no-reference belongs to a clip of its own: a cut takes its verdict from its parents');
+  if (['sheet', 'steps', 'cell-width'].some((f) => flags[f] !== undefined)) throw new Error('--sheet, --steps and --cell-width belong to a clip of its own: a cut takes its verdict from its parents');
   if (['meta', 'body', 'compare', 'view'].some((f) => flags[f] !== undefined)) throw new Error('a cut takes its verdict from its parents: --meta, --body, --compare and --view belong to a clip of its own');
   const start = flags.start === undefined ? 0 : Number(flags.start);
   if (!Number.isFinite(start) || start < 0) throw new Error(`--start wants seconds (got "${flags.start}")`);
@@ -905,12 +943,16 @@ export function main(argv: string[]): number {
   let derived: Derived | undefined;
   let view: ReturnType<typeof resolveView> = {};
   let feelText: string | undefined;
+  const steps: StepInputs = {};
   try {
     // a record of an earlier run must not stand for a file this run could not read
     rmSync(gatePath(clip), { force: true });
     rmSync(sheetPath(clip), { force: true });
     if (flags.meta !== undefined) meta = JSON.parse(readFileSync(resolve(from, flags.meta), 'utf8')) as ClipMeta;
     if (flags.feel !== undefined) feelText = readFileSync(resolve(from, flags.feel), 'utf8');
+    if (flags.sheet !== undefined) steps.sheet = PNG.sync.read(readFileSync(resolve(from, flags.sheet)));
+    if (flags.steps !== undefined) steps.log = readFileSync(resolve(from, flags.steps), 'utf8');
+    if (flags['cell-width'] !== undefined) steps.cellWidth = Number(flags['cell-width']);
     info = probe(clip);
     if (spec) derived = checkDerived(clip, spec);
     else {
@@ -923,8 +965,10 @@ export function main(argv: string[]): number {
   }
   const feel = feelText === undefined ? undefined : checkFeel(feelText);
   const body = flags.body ?? meta?.body;
+  const stepped = readsSteps(meta, body, view.view);
+  const hold = body?.startsWith('figure-') && (view.view === 'front' || view.view === 'back') && meta?.flight === undefined ? body : undefined;
   const checks = derived ? derived.checks : [
-    ...checkMeta(meta, body, flags.view), ...checkTickHold(meta), checkFraming(meta, info, body),
+    ...checkMeta(meta, body, flags.view), ...(stepped || steps.sheet || body?.startsWith('figure-') ? checkSteps(steps, { slip: stepped, hold, meta }) : []), ...checkTickHold(meta), checkFraming(meta, info, body),
     checkCompare(meta, flags.compare, body, flags['no-reference']), ...checkClip(info), ...(feel?.checks ?? []),
   ];
   const pass = checks.every((c) => c.pass);
@@ -934,6 +978,7 @@ export function main(argv: string[]): number {
     ...(view.view === undefined ? {} : { view: view.view, view_from: view.from }),
     ...(derived && spec ? { derived: { start_s: spec.start, parts: spec.parts, ignore: spec.ignore, parents: derived.parents } } : {}),
     checks,
+    ...(flags.steps === undefined && flags.sheet === undefined ? {} : { steps: { sheet: flags.sheet, log: flags.steps } }),
     ...(feel ? { feel: feel.feel } : {}),
   };
   writeFileSync(gatePath(clip), `${JSON.stringify(record, null, 2)}\n`);

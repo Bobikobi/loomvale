@@ -5,12 +5,12 @@ import { describe, expect, test } from 'vitest';
 import { gradeAt, gradeTop, gradeTopOf } from '../src/grade-shader';
 import lightTables from '../src/painted-light.json';
 
-import { CASTER_LIGHT, FLAME_LEVELS, PAINTED_LIGHTS, PAINTED_POOL, flameLevel, lightNow, paintedPoolTexel, poolRadiusArt, poolSmoothLevel, poolTexelValue } from '../src/light';
+import { CASTER_LIGHT, FLAME_LEVELS, bodyHigh, bodyMean, PAINTED_LIGHTS, PAINTED_POOL, flameLevel, lightNow, paintedPoolTexel, poolRadiusArt, poolSmoothLevel, poolTexelValue } from '../src/light';
 import { join } from 'node:path';
 
 import { CONTENT_DIR } from '../../tools/src/load';
 import { readPng } from '../../tools/src/pngcache';
-import { type CasterLight, type SheetMaps, KNEE, bodiesInReach, casterKey, casterShadeHeight, casterSlots, coloursNear, coloursOf, coloursSteps, casterLut, casterTexel, coverCaster, glassTexel, glowTexel, warmerTexel, kneeTexel, liftTable, lightBody, lightCaster as lightRaw, rasterCaster, outOfReach, readyLights, rimOf, steadyCoverKey, steadyKeyFor, steadyLights, LYING_PIECES } from '../src/pool-casters';
+import { type CasterLight, type CasterView, poolLevelAt, type SheetMaps, KNEE, bodiesInReach, casterKey, casterShadeHeight, casterSlots, coloursNear, coloursOf, coloursSteps, casterLut, casterTexel, coverCaster, glassTexel, glowTexel, warmerTexel, kneeTexel, liftTable, lightBody, lightCaster as lightRaw, rasterCaster, outOfReach, readyLights, rimOf, steadyCoverKey, steadyKeyFor, steadyLights, LYING_PIECES } from '../src/pool-casters';
 import { CONTACT, type CasterRaster, type ContactShade, contactFeet, contactFoot, contactShade } from '../src/pool-casters';
 
 /** how many times laying a body's raster lighting it may take (the timing test below): 14 to 18 measured on 13.12 (lit 1.3 to 2.5 ms); the trial's every-box refill was about four times today's light, near 60 */
@@ -128,7 +128,7 @@ describe('a lit body turns toward the light (#1204, pick C)', () => {
     expect(left).toBeGreaterThan(right * 1.3);
   });
 
-  test('on the whole the body keeps the pool\'s light: its mean share is within a tenth of the mean smooth level a body with no map takes over the same pixels', () => {
+  test('on the whole the body keeps the pool\'s light: its mean share is within 15% of the mean smooth level a body with no map takes over the same pixels (the cap `high` 1.5 clips the bright side a little more than 2 did: 12%, lightBody scales the rest)', () => {
     const r = rasterCaster(view(20, 50, 100, 200), sheet(20, 50, [0.4, 0.3, 0.866]), 4, 0, 0);
     // the pool lies at the camera's slant (SQUASH): a light d art px of ground before or behind the feet (row 200) stands d x SQUASH from them on screen
     for (const fire of [[light(140, 200)], [light(100, 200 + 40 * SQUASH)], [light(70, 200 - 50 * SQUASH)], [light(100, 200 - 40 * SQUASH, true)]]) {
@@ -140,7 +140,7 @@ describe('a lit body turns toward the light (#1204, pick C)', () => {
         sum += lightRaw(r, k, ready, levels);
         flat += levels[0]!;
       }
-      expect(Math.abs(sum - flat) / flat).toBeLessThan(0.1);
+      expect(Math.abs(sum - flat) / flat).toBeLessThan(0.15);
     }
   });
 
@@ -287,7 +287,7 @@ describe('a long body close to a light keeps the pool\'s light on the whole (#12
   const r = rasterCaster(view(96, 48, 200, 200), sheet(96, 48, dome, inside), 4, 0, 0);
   // the fire 48 art px beside it, behind it and in front of it
   const fires = { beside: light(110, 190), behind: light(200, 152), front: light(200, 248) };
-  const means = (fire: CasterLight) => {
+  const means = (fire: CasterLight, built = false) => {
     const ready = readyLights(r, [fire]);
     const lv = new Float32Array(1);
     let raw = 0;
@@ -297,17 +297,24 @@ describe('a long body close to a light keeps the pool\'s light on the whole (#12
       raw += lightRaw(r, k, ready, lv);
       flat += lv[0]!;
     }
-    const b = lightBody(r, ready);
+    const b = lightBody(r, ready, undefined, 1, built);
     let kept = 0;
     for (let k = 0; k < r.w * r.h; k++) if (r.mask[k]) kept += b.share[k]!;
     // raw: the shares as lightCaster gives them, which drift from the pool's level (+38% beside here); kept: after lightBody's scale
     return { raw: raw / flat - 1, kept: kept / flat - 1 };
   };
   for (const [where, fire] of Object.entries(fires)) {
-    test(`with the light ${where}, its mean share is the mean pool level under it, within 1%`, () => {
-      expect(Math.abs(means(fire).kept)).toBeLessThan(0.01);
+    test(`with the light ${where}, its mean share is CASTER_LIGHT.mean of the mean pool level under it, within 1%`, () => {
+      expect(Math.abs(means(fire).kept - (bodyMean() - 1))).toBeLessThan(0.01);
     });
   }
+  test('a built thing of the painting takes the pool whole, as the wall beside it, and its side toward the lamp may go past a living body\'s cap', () => {
+    for (const fire of Object.values(fires)) expect(Math.abs(means(fire, true).kept)).toBeLessThan(0.01);
+    const ready = readyLights(r, [fires.beside]);
+    const [living, built] = [false, true].map((b) => lightBody(r, ready, undefined, 1, b));
+    for (let k = 0; k < r.w * r.h; k++) if (r.mask[k]) expect(built!.share[k]!).toBeGreaterThanOrEqual(living!.share[k]!);
+    expect([bodyMean(1, true), bodyHigh(true), bodyHigh()]).toEqual([1, 2, 1.5]);
+  });
   test('the scale only moves the whole: the side facing the light stays brighter than the side facing away', () => {
     const b = lightBody(r, readyLights(r, [fires.beside]));
     const row = 24 * r.w;
@@ -347,7 +354,7 @@ describe('a lit body keeps the light\'s colour past the core (#1204, the animals
 
 describe('a lit body keeps its texture while nothing it hangs on moves', () => {
   const view = { bx: 10.1, by: 20.1, bw: 12, bh: 8, cutX: 0, cutY: 0, cutW: 48, cutH: 32, flipX: false, footY: 28 };
-  const key = (v = view, frame = 'wolf#0#0', covers: { key: string }[] = []) => casterKey(frame, v, covers, 4, 0, 0);
+  const key = (v: CasterView = view, frame = 'wolf#0#0', covers: { key: string }[] = []) => casterKey(frame, v, covers, 4, 0, 0);
 
   test('the covers\' keys follow the place, each after a plus, in their order, and none adds nothing', () => {
     const bare = key();
@@ -387,7 +394,7 @@ describe('nothing in the pool passes white, flat or mapped, before the grade or 
   const base = [0.17315, 0.19546, 0.39625];
   const texel = (r: number, g: number, b: number) => (0xff000000 | (b << 16) | (g << 8) | r) >>> 0;
   const bytes = (t: number) => [t & 0xff, (t >>> 8) & 0xff, (t >>> 16) & 0xff] as const;
-  const shown = (t: number, c: readonly number[]) => bytes(t).map((b, i) => c[i]! * base[i]! * lift[b]!);
+  const shown = (t: number, c: ArrayLike<number>) => bytes(t).map((b, i) => c[i]! * base[i]! * lift[b]!);
   const pale = new Float32Array([0.95, 0.9, 0.85]);
   const fur = new Float32Array([0.47, 0.35, 0.21]);
   const evening = gradeAt((lightTables.worlds as unknown as Record<string, { rows: { minute: number }[] }>).river!.rows as never, 22 * 60);
@@ -1161,5 +1168,30 @@ describe('a lit glass takes the light\'s colour only as far as its painting fall
     const warm = 0xff000000 | (10 << 16) | (40 << 8) | 200;
     expect(warmerTexel(cool, warm, c, 0, base, lift)).toBe(warm);
     expect(warmerTexel(warm, cool, c, 0, base, lift)).toBe(warm);
+  });
+});
+
+describe('how much the night pool lights a person standing in it (poolLevelAt: his twin\'s lift fades out by it)', () => {
+  const lamp = { x: 100, y: 100, kind: 'lamp' as const, share: 1 };
+  test('1 at the lamp\'s foot, 0 past its reach and with no light, between them a slope without a step', () => {
+    expect(poolLevelAt(100, 100, [lamp], 1, 4)).toBeCloseTo(0.9, 6);
+    expect(poolLevelAt(100, 100, [], 1, 4)).toBe(0);
+    expect(poolLevelAt(400, 100, [lamp], 1, 4)).toBe(0);
+    let prev = Infinity;
+    let worst = 0;
+    for (let x = 100; x < 200; x += 0.25) {
+      const v = poolLevelAt(x, 100, [lamp], 1, 4);
+      expect(v).toBeLessThanOrEqual(prev + 1e-9);
+      if (prev !== Infinity) worst = Math.max(worst, prev - v);
+      prev = v;
+    }
+    expect(worst).toBeLessThan(0.04);
+  });
+  test('the strongest of several counts; the pool lies at the camera\'s slant: a step down the screen counts more than one across', () => {
+    expect(poolLevelAt(100, 100, [lamp], 0, 4)).toBeGreaterThanOrEqual(0.9);
+    expect(poolLevelAt(100, 100, [{ ...lamp, share: 0 }], 1, 4)).toBe(0);
+    const near = poolLevelAt(100, 100, [lamp, { ...lamp, x: 300 }], 1, 4);
+    expect(near).toBeCloseTo(poolLevelAt(100, 100, [lamp], 1, 4), 9);
+    expect(poolLevelAt(100, 100 + 6, [lamp], 1, 4)).toBeLessThan(poolLevelAt(100 + 6, 100, [lamp], 1, 4));
   });
 });

@@ -8,7 +8,7 @@
 import type * as Phaser from 'phaser';
 import { type Bundle, type Creature, type PublicState, THINK_MS, type WildEvent, type WildSense, type WildWorld, wildNoise, wildShown, wildStep, wildWorld } from '@game/kernel';
 import type { Caster } from '../cast-layer';
-import { type CreatureSprites, PLANTED_STEP, type Stride, creatureClipFor, creatureFrame, creatureSheets, creatureX, strideOn, viewOfHeading } from '../clips';
+import { type CreatureSprites, DRINK_MUZZLE, PLANTED_STEP, type Stride, creatureClipFor, creatureFrame, creaturePoint, creatureSheets, creatureX, strideOn, viewOfHeading } from '../clips';
 import { T } from '../config';
 import type { Dir } from '../input';
 import { baseOf, baseScale, kitSprite, retex, setRel } from '../kitart';
@@ -53,6 +53,8 @@ export interface ShownAnimal {
 export class WildLife {
   private world: WildWorld;
   private readonly drawn = new Map<number, Drawn>();
+  /** the dry tiles the world holds now, by reference: the land gives the same list until its water is read */
+  private dryNow?: readonly number[];
   /** per kind: 'sheets' when every sheet loaded, the still's key, or none */
   private readonly looks = new Map<string, Look | undefined>();
   private readonly grounds = new WeakMap<Phaser.GameObjects.GameObject, readonly [number, number]>();
@@ -67,13 +69,17 @@ export class WildLife {
     private readonly drawnFlight = true,
     /** the tiles a walking animal never enters (painted-wild.ts), when the land is a painted one */
     private readonly shut?: readonly number[],
+    /** the water tiles a swimmer never enters (painted-wild.ts dryTiles), when the land is a painted one: asked each update, since the land's water is read after its first light */
+    private readonly dry?: () => readonly number[],
+    /** a muzzle comes down to drink at this world point, heading left (-1) or right (+1): a painted land lays a ring there when it is at the water */
+    private readonly drinks?: (x: number, y: number, toward: number) => void,
   ) {
-    this.world = wildWorld(b, shut);
+    this.world = wildWorld(b, shut, dry?.());
   }
 
   /** A new session or a load: the world starts again at its anchors, which is what a long gap gives anyway. */
   reset(): void {
-    this.world = wildWorld(this.b, this.shut);
+    this.world = wildWorld(this.b, this.shut, this.dry?.());
     for (const d of this.drawn.values()) this.hide(d);
   }
 
@@ -89,6 +95,8 @@ export class WildLife {
 
   /** Steps the kernel's world to game ms `tick` and places every animal; `now` is the scene's clock for the sheets' frames. */
   update(state: PublicState, sense: WildSense, tick: number, now: number): void {
+    const dry = this.dry?.();
+    if (dry && dry !== this.dryNow) this.world.dry = [...(this.dryNow = dry)];
     const ev = wildStep(this.b, this.world, state, sense, tick);
     if (ev.length) {
       this.events.push(...ev);
@@ -238,7 +246,8 @@ export class WildLife {
     const { verb, found, dip } = wildSheet(sprites, kind, pose.pose, c.state, d.dir, wildRuns(pose.tiles, this.b.params.walk_step_ms), flight);
     if (!flight && this.grounds.has(d.spr)) this.setFlightGround(d);
     if (!found) return dip;
-    if (verb !== d.verb) {
+    const began = verb !== d.verb;
+    if (began) {
       d.verb = verb;
       d.start = now;
     }
@@ -268,6 +277,13 @@ export class WildLife {
       d.spr.setPosition(bodyX, place.y).setDepth(place.depth);
       this.setFlightGround(d, place.ground, place.lift);
     } else d.spr.setPosition(bodyX, at4(y + (dip ? 0.75 : 0)));
+    if (began && verb === 'drink') {
+      const muzzle = found.view === 'left' ? DRINK_MUZZLE[kind] : undefined;
+      if (muzzle) {
+        const at = creaturePoint(x, y, found, muzzle, baseOf(d.spr));
+        this.drinks?.(at.x, at.y, found.flip ? 1 : -1);
+      }
+    }
     return dip;
   }
 }

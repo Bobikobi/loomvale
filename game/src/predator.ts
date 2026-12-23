@@ -5,7 +5,7 @@
  * every input is the kernel's state and clock, and nothing here decides a sight, a bite or a safe place.
  */
 import { type Bundle, type Chase, type Hazard, type WorldView, headingOf, isSafe, lastDusk, predatorAt, stepRuleFor, windowOpen, type PublicState } from '@game/kernel';
-import type { SongId } from './audio';
+import { DIRS, type Dir } from './input';
 import { catchPace, nextBiteAt } from './telegraph';
 
 export type Spot = readonly [number, number];
@@ -338,7 +338,9 @@ export function wolfDrawn(
     const run: Run = last ? { ...last, home: false } : startRun(b, rule, tick, round, goal);
     const from = Math.max(run.tick, chase.since + SEEN.hold);
     const next = tick > from ? runOn({ ...run, tick: from }, tick, chasePace(b, rule, chase, run, from, goal, walk, stepOpen), (t) => firstStep(t, goal, 1, walk, stepOpen)) : { ...run, tick };
-    return { at: next.at, heading: runHeading(next, goal), run: next };
+    // the moment it saw her it looks at her, though it stands between two tiles of its round; where it runs is where it looks after that
+    const heading = tick > chase.since + SEEN.hold ? runHeading(next, goal) : fourWay(next.at, goal);
+    return { at: next.at, heading, run: next };
   }
   if (last) {
     const tile = predatorAt(b, rule, tick);
@@ -373,23 +375,15 @@ function chasePace(
 
 /** Which way a run faces, four-way: where it walks, else toward what it waits by. */
 export function runHeading(run: Run, toward: Spot): [number, number] {
-  const [tx, ty] = run.to ?? toward;
-  const dx = tx - run.at[0];
-  const dy = ty - run.at[1];
+  return fourWay(run.at, run.to ?? toward);
+}
+
+/** The four-way step from a place toward another, and down when they are one place. */
+function fourWay(at: Spot, to: Spot): [number, number] {
+  const dx = to[0] - at[0];
+  const dy = to[1] - at[1];
   if (Math.abs(dx) < 1e-9 && Math.abs(dy) < 1e-9) return [0, 1];
   return Math.abs(dx) >= Math.abs(dy) ? [Math.sign(dx), 0] : [0, Math.sign(dy)];
-}
-
-/** The music for the hunt and the hour: the hunt's own from the moment one begins, then the night's or the day's. */
-export function huntSong(chased: boolean, night: boolean): SongId {
-  return chased ? 'chase' : night ? 'night' : 'valley';
-}
-
-/** How long a song takes to give way to the next, in ms: a hunt cuts in at once, its end eases back, dusk and dawn take their time. */
-export function songFade(from: SongId | undefined, to: SongId): number {
-  if (to === 'chase') return 250;
-  if (from === 'chase') return 2500;
-  return 4000;
 }
 
 /**
@@ -400,6 +394,16 @@ export function songFade(from: SongId | undefined, to: SongId): number {
  */
 export function wolfDrawnAt(awake: boolean, hunting: boolean, running: boolean): boolean {
   return awake || hunting || running;
+}
+
+/** Which way a predator that keeps its den looks as it rests: as its place on the map says, or left, the way its still was drawn. */
+export function denFacing(hazard: { facing?: Dir }): Dir {
+  return hazard.facing ?? 'left';
+}
+
+/** Which way a predator that keeps its den looks now: from `den` at `her` tile, from the moment it sees her until the hunt is over, else as it `rest`s. */
+export function denHeading(den: Spot, rest: Dir, her: Spot | undefined): Spot {
+  return her ? fourWay(den, her) : DIRS[rest];
 }
 
 /** One paw print along a round: where it lies (tiles, centre of the tile) and which way the wolf was going. */

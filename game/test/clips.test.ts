@@ -8,7 +8,7 @@ import { readBoard } from '../../tools/src/board';
 import { withoutClips } from '../../tools/test/fixtures/clips/without-clips';
 import { REPO_ROOT, loadAll } from '../../tools/src/load';
 import { MAX_SHEET_PX, sheetGrid } from '@game/kernel';
-import { ClipPlayer, VERB_OF_AUTO, bootSprites, clipFor, raceClips, runFrame, clipFrame, gaitPose, holdPose, MIN_POSE_HOLD_MS, verbOfOutcome, viewOf, WALK_POSE_STRETCH, type ClipSprites } from '../src/clips';
+import { ClipPlayer, DEFERRED_CLIPS, VERB_OF_AUTO, bootSprites, clipFor, kitClipFor, raceClips, runFrame, clipFrame, gaitPose, holdPose, MIN_POSE_HOLD_MS, verbOfOutcome, viewOf, WALK_POSE_STRETCH, type ClipSprites } from '../src/clips';
 import type { Dir } from '../src/input';
 import { spriteStyle } from '../src/ui/dom';
 
@@ -44,7 +44,7 @@ describe('B2: a clip is found by verb, race and view', () => {
     for (const verb of FIXTURE_VERBS) {
       for (const view of CLIP_VIEWS) {
         const name = `chars/human_${verb}_${view}`;
-        const found = clipFor(sprites, verb, HUMAN, FACING[view]);
+        const found = kitClipFor(sprites, verb, HUMAN, FACING[view]);
         expect(found, `${verb} ${view}`).toBeDefined();
         expect(found!.key).toBe(`${KIT}:${name}`);
         expect(found!.frame_ms).toBe(fixture.sprites[name]!.clip.frame_ms);
@@ -67,8 +67,8 @@ describe('B2: a clip is found by verb, race and view', () => {
 
   test('the right side is the left sheet, flipped', () => {
     for (const verb of FIXTURE_VERBS) {
-      const right = clipFor(sprites, verb, HUMAN, 'right')!;
-      const left = clipFor(sprites, verb, HUMAN, 'left')!;
+      const right = kitClipFor(sprites, verb, HUMAN, 'right')!;
+      const left = kitClipFor(sprites, verb, HUMAN, 'left')!;
       expect(right.key).toBe(left.key);
       expect(right.flip).toBe(true);
       expect(viewOf('right')).toEqual({ view: 'left', flip: true });
@@ -93,7 +93,13 @@ describe('B2: a clip is found by verb, race and view', () => {
     const plain = assemble(withoutClips(loadAll().files), readBoard()).bundle!.sprites as ClipSprites;
     expect(Object.values(plain).some((s) => s.clip)).toBe(false);
     for (const race of ['core/human', 'core/elf', 'core/skeleton']) {
-      for (const verb of CLIP_VERBS) for (const dir of ['left', 'right', 'up', 'down'] as const) expect(clipFor(plain, verb, race, dir)).toBeUndefined();
+      for (const verb of CLIP_VERBS) for (const dir of ['left', 'right', 'up', 'down'] as const) expect(kitClipFor(plain, verb, race, dir)).toBeUndefined();
+    }
+  });
+
+  test('a deferred verb throws before looking for a texture or even a kit entry', () => {
+    for (const verb of DEFERRED_CLIPS.keys()) {
+      expect(() => clipFor({}, verb, HUMAN, 'down')).toThrow(`Cannot play deferred figure clip "${verb}"`);
     }
   });
 });
@@ -237,6 +243,18 @@ describe('which verb answers what', () => {
     expect(verbOfOutcome(side('foe', 'foe', 'attack'))).toBeUndefined();
   });
 
+  test('no blow and no work starts a pose whose sheet is left out, so a guard or a dodge never falls back to the standing pose', () => {
+    const started = new Set(Object.values(VERB_OF_AUTO));
+    for (const kind of ['attack', 'critical', 'miss', 'guard', 'dodge'] as const) {
+      for (const [striker, struck] of [['player', 'foe'], ['foe', 'player']] as const) {
+        const verb = verbOfOutcome(side(striker, struck, kind));
+        if (verb) started.add(verb);
+      }
+    }
+    for (const verb of ['strike', 'hit', 'guard', 'dodge'] as const) expect(started).toContain(verb);
+    for (const verb of started) expect(DEFERRED_CLIPS.has(verb), verb).toBe(false);
+  });
+
   test('every work kind the game has names a verb the kit may hold, and the five work verbs are all reachable', () => {
     const verbs = new Set<string>(CLIP_VERBS);
     for (const v of Object.values(VERB_OF_AUTO)) expect(verbs.has(v)).toBe(true);
@@ -287,7 +305,7 @@ describe('the packed kit', () => {
     // the runs and sneaks the kit holds, by race and view; every other cell has no sheet of its own and takes the jog's
     const OWN: Record<string, readonly string[]> = {
       'core/elf|run': ['left', 'back'],
-      'core/skeleton|run': ['front', 'back'],
+      'core/skeleton|run': ['back'],
       'core/elf|sneak': [],
       'core/skeleton|sneak': ['left'],
     };
@@ -367,19 +385,32 @@ describe('the packed kit', () => {
     }
   });
 
-  test('the boot loads no clip sheet; a race\'s clips are the sheets of that race (23 and more, with the stones\' carry, throw, push and lift) and nothing of another', () => {
+  test('boot leaves out all clips and each race fetches its playable sheets', () => {
     const boot = bootSprites(real);
     expect(boot.some(([, s]) => s.clip !== undefined)).toBe(false);
     expect(boot.length + Object.values(real).filter((s) => s.clip).length).toBe(Object.keys(real).length);
-    let all = 0;
     for (const race of RACES) {
-      const own = raceClips(real, race);
-      expect(own.every(([, s]) => s.clip!.race === race), race).toBe(true);
-      expect(own.length, race).toBeGreaterThanOrEqual(23);
-      all += own.length;
+      const own = Object.entries(real).filter(([, s]) => s.clip?.race === race);
+      const deferred = own.filter(([, s]) => DEFERRED_CLIPS.has(s.clip!.verb)).map(([key]) => key);
+      const loaded = raceClips(real, race).map(([key]) => key);
+      expect(loaded, race).toEqual(own.map(([key]) => key).filter((key) => !deferred.includes(key)));
+      for (const verb of ['hit', 'guard', 'dodge', 'die'] as const) {
+        const found = clipFor(real, verb, race, 'down');
+        expect(found, `${race} ${verb}`).toBeDefined();
+        expect(loaded, `${race} ${verb}`).toContain(found!.key);
+      }
     }
-    expect(all).toBe(181);
+    expect(Object.values(real).filter((s) => s.clip)).toHaveLength(180);
     expect(raceClips(real, 'core/dragon')).toEqual([]);
+  });
+
+  test('deferred fixture sheets are excluded for every race, even races without those sheets in the live kit', () => {
+    const deferred = Object.entries(sprites).filter(([, s]) => s.clip && DEFERRED_CLIPS.has(s.clip.verb));
+    expect(deferred).toHaveLength(CLIP_VIEWS.length * DEFERRED_CLIPS.size);
+    for (const race of RACES) {
+      const sheets = Object.fromEntries(deferred.map(([key, s]) => [key, { ...s, clip: { ...s.clip!, race } }]));
+      expect(raceClips(sheets, race)).toEqual([]);
+    }
   });
 
   test('facing right plays the left sheet flipped', () => {

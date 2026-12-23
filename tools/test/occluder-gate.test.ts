@@ -1,6 +1,9 @@
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { dirname, join } from 'node:path';
 import { describe, expect, test } from 'vitest';
 import { PNG } from 'pngjs';
-import { checkProp, checkProps, readLand, type Prop, type Rect } from '../src/occluder-gate.js';
+import { checkOccluders, checkProp, checkProps, readLand, spritePath, type Prop, type Rect } from '../src/occluder-gate.js';
 
 /**
  * The gate for walls that cover what stands behind them (public #1047). The numbers are the valley's own: the committed occluders and the standing list, the map's solid props.
@@ -34,6 +37,33 @@ describe('a solid prop is drawn under the wall in front of it, or the gate says 
   test('a wall behind the prop is not a count either way', () => {
     expect(checkProp(prop, sprite(20, 20), [], [wallBehind], 1)).toMatchObject({ covered: 0, uncovered: 0 });
   });
+
+  test('the repository check warns for an uncovered wall on a painted land', () => {
+    const repo = mkdtempSync(join(tmpdir(), 'occluder-gate-'));
+    try {
+      const content = join(repo, 'content');
+      const png = spritePath(prop.sprite, content);
+      const dir = join(repo, 'game', 'painted');
+      mkdirSync(dirname(png), { recursive: true });
+      mkdirSync(join(content, 'core'), { recursive: true });
+      mkdirSync(dir, { recursive: true });
+      writeFileSync(png, PNG.sync.write(sprite(20, 20)));
+      writeFileSync(join(content, 'core', 'map.json'), JSON.stringify({ map: { props: [prop] } }));
+      writeFileSync(join(dir, 'fixture.standing.json'), JSON.stringify({ rects: [wallFront] }));
+      const strips = join(dir, 'fixture.occluders.json');
+      writeFileSync(strips, JSON.stringify({ rects: [] }));
+      expect(checkOccluders(repo)).toEqual([{
+        file: 'game/painted/fixture.standing.json',
+        where: 'x@3,3',
+        message: '400 prop pixels cover a wall in front of the prop\'s foot',
+        level: 'warning',
+      }]);
+      writeFileSync(strips, JSON.stringify({ rects: [wallFront] }));
+      expect(checkOccluders(repo)).toEqual([]);
+    } finally {
+      rmSync(repo, { recursive: true, force: true });
+    }
+  });
 });
 
 describe('the valley\'s solid props', () => {
@@ -41,13 +71,17 @@ describe('the valley\'s solid props', () => {
   const rows = checkProps(land.props, land.strips, land.standing);
 
   test('the props the baseline names are read, not skipped', () => {
-    for (const name of ['dead_tree@27,3', 'dead_tree@18,8', 'rubble@19,12']) expect(rows.map((r) => r.name), name).toContain(name);
+    for (const name of ['dead_tree@25,6', 'dead_tree@18,8', 'rubble@19,12']) expect(rows.map((r) => r.name), name).toContain(name);
   });
-  test('the dead tree beside the town wall (27, 3) has plate pixels in front of it and the strips cover them', () => {
-    const tree = rows.find((r) => r.name === 'dead_tree@27,3')!;
+  test('a dead tree set beside the town wall (27, 3) has plate pixels in front of it and the strips cover them', () => {
+    // the valley's own tree stood here until 22.12, when it moved to mark the opened stair (now at 25, 6); the wall and its strips are the valley's still
+    const moved = land.props.find((p) => p.sprite.endsWith('props/dead_tree') && p.x === 25 && p.y === 6)!;
+    const there = [{ ...moved, x: 27, y: 3 }];
+    const tree = checkProps(there, land.strips, land.standing)[0]!;
+    expect(tree.name).toBe('dead_tree@27,3');
     expect(tree.covered).toBeGreaterThan(100);
     // and with the strips gone (what the page drew before), every one of them would be drawn over by the tree
-    const old = checkProps(land.props, [], [...land.standing, ...land.strips]).find((r) => r.name === 'dead_tree@27,3')!;
+    const old = checkProps(there, [], [...land.standing, ...land.strips])[0]!;
     expect(old.uncovered).toBe(tree.covered + tree.uncovered);
   });
   test('no prop shows more over a plate pixel in front of its foot than its baseline', () => {

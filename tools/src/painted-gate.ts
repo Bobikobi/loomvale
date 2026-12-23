@@ -9,7 +9,7 @@
  * the same deployment's own ground and wall files: once as painted, once with every unit turned over in place (what v0.1.15 showed: the units' layers
  * were uploaded from a plain bitmap, which the browser does not flip). A still passes when it matches the painted ground at MIN_MATCH or more
  * and leads the turned-over one (above MIN_LEAD_EACH, and by MIN_LEAD_MEAN on average over the stills: the lead of a symmetric unit is thin on a right frame). The HUD is hidden for the stills. Exit 0 when every still passes, 1 when one fails, 2 when the run itself broke.
- * GATE_SETTLE_MS (default 180000) is how long a wait for the land to settle may last: a GPU settles in seconds, a software renderer (no E2E_GPU) took 456-459 s.
+ * GATE_SETTLE_MS (default 180000) is how long a wait for the land to settle may last: a GPU settles in seconds, a software renderer (CI, or E2E_SOFT=1) took 456-459 s.
  * After every production deploy `.github/workflows/post-deploy-gate.yml` runs it on the live page (tools/src/post-deploy-gate.ts), in software GL with 900 s.
  *
  * The gameplay tests cannot see this fault: the walk map and the pieces' positions are right under a wrong picture, and CI's browser groups
@@ -38,7 +38,7 @@ export { MIN_LEAD_EACH, MIN_LEAD_MEAN, MIN_MATCH };
 export type GateRow = { still: string; units: string[]; painted: number; turned: number; pass: boolean };
 
 /** In the page: the land's ground composed from the deployment's own files, as painted and with each unit turned over, as luma at 1/K. */
-const LAND = `(async () => {
+export const LAND = `(async () => {
   const p = window.__game.painted; const tiles = p.tiles; const K = ${K};
   const W = Math.ceil(p.scene.width / K), H = Math.ceil(p.scene.height / K);
   const mk = () => { const c = document.createElement('canvas'); c.width = W; c.height = H; return c.getContext('2d', { willReadFrequently: true }); };
@@ -48,7 +48,7 @@ const LAND = `(async () => {
     for (const name of ${JSON.stringify(PAINTED_PLATE_LAYERS)}) {
       const layer = u.layers.find((l) => l.name === name);
       if (!layer) continue;
-      const img = await createImageBitmap(await (await fetch(p.base + '/' + layer.file, { cache: 'no-store' })).blob());
+      const img = await createImageBitmap(await (await fetch(p.base + '/' + layer.file, { cache: 'no-store' })).blob(), 0, 0, layer.w, layer.h); // cut to its index size, as the game does (decodeLayer)
       a.drawImage(img, u.x / K, u.y / K, u.w / K, u.h / K);
       b.save(); b.translate(0, (2 * u.y + u.h) / K); b.scale(1, -1); b.drawImage(img, u.x / K, u.y / K, u.w / K, u.h / K); b.restore();
       img.close();
@@ -59,12 +59,12 @@ const LAND = `(async () => {
 })()`;
 
 /** In the page: the units in view are lit and nothing that changes their pictures is still on its way (the cover's bake follows the clock and never rests, so it is not waited for). */
-const SETTLED = `(() => { const p = window.__game.painted; return !!p && !!p.stream && p.stream.standingLit() && p.settled() && !p.bandJobs.size && !p.windJob && !p.alphaJob && !p.standingJob && !p.alphaQueue.length && !p.shadeQueue.length; })()`;
+export const SETTLED = `(() => { const p = window.__game.painted; return !!p && !!p.stream && p.stream.standingLit() && p.settled() && !p.bandJobs.size && !p.windJob && !p.alphaJob && !p.standingJob && !p.alphaQueue.length && !p.shadeQueue.length; })()`;
 
 const fromBase64 = (s: string, w: number, h: number): Luma => ({ w, h, data: Float32Array.from(Buffer.from(s, 'base64')) });
 
-const STOP = `(() => { const w = window.__game.world; w.game.loop.stop(); const r = w.game.renderer; r.preRender(); w.game.scene.render(r); r.postRender(); return 1; })()`;
-const GO = `(() => { const g = window.__game; g.world.game.loop.start(g.world.game.step.bind(g.world.game)); return 1; })()`;
+export const STOP = `(() => { const w = window.__game.world; w.game.loop.stop(); const r = w.game.renderer; r.preRender(); w.game.scene.render(r); r.postRender(); return 1; })()`;
+export const GO = `(() => { const g = window.__game; g.world.game.loop.start(g.world.game.step.bind(g.world.game)); return 1; })()`;
 
 async function still(page: Page, out: string, name: string, land: Land, plain: Luma, turned: Luma): Promise<GateRow> {
   await page.waitFor(SETTLED, `the land's work at ${name}`, SETTLE_MS, false);
@@ -101,14 +101,14 @@ const GOLDEN_MINUTE = 13 * 60 + 24;
 export type GoldenRow = { screen: string; luma: Percentiles; detail: number | null; blocks: { kept: number; total: number }; figure: FigureGap | null };
 
 /** In the page: the shipped ground and walls of the units, composed at one pixel per painting pixel over a box, as a PNG (transparent where no unit lies). */
-const paintingOf = (box: [number, number, number, number]): string => `(async () => {
+export const paintingOf = (box: [number, number, number, number]): string => `(async () => {
   const p = window.__game.painted; const [x0, y0, x1, y1] = ${JSON.stringify(box)}; const W = x1 - x0, H = y1 - y0;
   const c = document.createElement('canvas'); c.width = W; c.height = H; const g = c.getContext('2d');
   for (const u of p.tiles.units) {
     if (!(u.x < x1 && u.x + u.w > x0 && u.y < y1 && u.y + u.h > y0)) continue;
     for (const name of ${JSON.stringify(PAINTED_PLATE_LAYERS)}) {
       const layer = u.layers.find((l) => l.name === name); if (!layer) continue;
-      const img = await createImageBitmap(await (await fetch(p.base + '/' + layer.file)).blob());
+      const img = await createImageBitmap(await (await fetch(p.base + '/' + layer.file)).blob(), 0, 0, layer.w, layer.h);
       g.drawImage(img, u.x - x0, u.y - y0, u.w, u.h); img.close();
     }
   }
