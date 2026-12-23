@@ -6,11 +6,15 @@
  */
 import * as Phaser from 'phaser';
 
-import { GRADE_FS, GRADE_POOL, type GradeRow, IDENTITY_GRADE, isIdentity } from './grade-shader';
+import { type FigurePart, GRADE_FS, GRADE_POOL, type GradeRow, IDENTITY_GRADE, figureRect, isIdentity } from './grade-shader';
 
 export { GRADE_FS } from './grade-shader';
 
 type Manager = Phaser.Renderer.WebGL.RenderNodes.RenderNodeManager;
+
+/** The figure's frame on the screen and in its sheet (grade-shader.ts figureRect), written every frame the pass runs. */
+const BOX = [0, 0, 0, 0];
+const CUT = [0, 0, 0, 0];
 
 /** The camera's pass: the grade now and where the figure stands in the frame (0..1, y down) and the frame's width over its height. */
 export class GradePass extends Phaser.Filters.Controller {
@@ -18,6 +22,8 @@ export class GradePass extends Phaser.Filters.Controller {
   fig: [number, number] = [0.5, 0.5];
   aspect = 16 / 9;
   flash = 0;
+  /** the player's sprite: the pass keeps her own skin where her drawn frame is opaque */
+  body: Phaser.GameObjects.Sprite | undefined;
   constructor(camera: Phaser.Cameras.Scene2D.Camera) {
     super(camera, 'FilterGrade');
     this.active = false;
@@ -51,8 +57,25 @@ export function installGrade(game: Phaser.Game): boolean {
         constructor(manager: Manager) {
           super('FilterGrade', manager, undefined, GRADE_FS);
         }
+        // read here, at the draw: the camera moves after the scene's update, and a rect worked out there would trail her by a frame on a walk
+        override setupTextures(c: GradePass, textures: Phaser.Renderer.WebGL.Wrappers.WebGLTextureWrapper[]): void {
+          const spr = c.body;
+          const sheet = spr?.visible ? spr.frame?.source?.glTexture : undefined;
+          // a hidden figure leaves the pass's own picture on the second unit and an empty rect
+          textures[1] = sheet ?? textures[0]!;
+          if (!spr || !sheet) {
+            BOX.fill(0);
+            return;
+          }
+          const f = spr.frame;
+          const crop = (spr as unknown as { _crop?: FigurePart })._crop;
+          figureRect(BOX, CUT, c.camera.matrix.matrix, c.camera.width, c.camera.height, spr, spr.isCropped && crop ? crop : (f as unknown as FigurePart), f.realWidth);
+        }
         override setupUniforms(c: GradePass): void {
           const p = this.programManager;
+          p.setUniform('uBody', 1);
+          p.setUniform('uBox', BOX);
+          p.setUniform('uCut', CUT);
           const g = c.grade;
           // GLSL's mat3 is column by column: the row-major matrix is sent transposed
           const m = g.mat;

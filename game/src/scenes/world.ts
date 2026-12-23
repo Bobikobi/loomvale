@@ -2940,6 +2940,7 @@ export class WorldScene extends Phaser.Scene {
       try {
         if (installGrade(this.game)) {
           this.grade = new GradePass(cam);
+          this.grade.body = this.player;
           cam.filters.external.add(this.grade);
         }
       } catch {
