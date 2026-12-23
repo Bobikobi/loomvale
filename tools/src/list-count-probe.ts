@@ -99,6 +99,7 @@ const PROBE = `(() => {
       pr.gathers++; pr.last = ms; if (f) pr.hotMax = Math.max(pr.hotMax, f.hot.length);
     };
   }
+  pr.jumps = []; let lx, ly; w.sys.events.on('postupdate', () => { const p = w.player; if (lx !== undefined && (Math.abs(p.x - lx) > 12 || Math.abs(p.y - ly) > 12)) pr.jumps.push([pr.gathers, lx, ly, p.x, p.y]); lx = p.x; ly = p.y; });
   pr.bad = []; const up = w.sys.sceneUpdate; w.sys.sceneUpdate = function (...x) { try { return up.apply(this, x); } catch (e) { pr.updErr = String(e && e.stack).slice(0, 700); throw e; } };
   if (typeof w.openGather === 'function') {
     const co = w.coversOf;
@@ -182,6 +183,10 @@ export async function recordCounters(o: CounterOptions): Promise<Record<string, 
         await page.eval(put);
         await step(page, 5);
         console.log('KINDLE ' + JSON.stringify(await page.eval(KINDLE_BESIDE_HER)));
+        for (let i = 0; i < 12; i++) {
+          console.log('AFTER ' + i + ' ' + await page.eval<string>(`(() => { let n = -1, err = ''; try { n = window.__step(${STEP_MS}); } catch (e) { err = String(e && e.stack).slice(0, 900); } const w = window.__game.world; return JSON.stringify({ n, err, now: w.time.now, status: w.sys.settings.status, x: w.body.x, y: w.body.y, frame: w.game.loop.frame }); })()`));
+          await sleep(50);
+        }
       }
       let expects = 0;
       for (const e of scene.expects) expects += await until(page, e.js, `${scene.name}: ${e.what}`);

@@ -494,6 +494,8 @@ type Pic = Phaser.GameObjects.Image | Phaser.GameObjects.Sprite;
 
 /** After this long with no gather of covers the whole table is compared (beginCovers). */
 const GATHER_GAP_MS = 250;
+/** And when she is put this far from where she stood a gather ago (she wakes, a door): what follows her, her rim's copies, went with her at one stroke, from a place no body stands near now. World px. */
+const GATHER_JUMP = T;
 
 /** Whether two covers take the same pixels from a body: their key, their picture and every number of their place. */
 function sameCover(a: CasterCover & { key: string }, b: CasterCover & { key: string }): boolean {
@@ -6028,8 +6030,12 @@ export class WorldScene extends Phaser.Scene {
     if (this.oldCovers && this.coverField) return;
     const now = this.time.now;
     // no gather for a while (the day, a hidden tab): what moved meanwhile was told by nobody. The clock stands within a frame: its second gather (the flames') makes no round
-    (this.coverField ??= this.makeCoverField()).begin(now - this.gatherAt > GATHER_GAP_MS, now !== this.gatherAt);
+    const { x, y } = this.player ?? this.gatherOf;
+    const jumped = Math.abs(x - this.gatherOf.x) > GATHER_JUMP || Math.abs(y - this.gatherOf.y) > GATHER_JUMP;
+    (this.coverField ??= this.makeCoverField()).begin(jumped || now - this.gatherAt > GATHER_GAP_MS, now !== this.gatherAt);
     this.gatherAt = now;
+    this.gatherOf.x = x;
+    this.gatherOf.y = y;
   }
 
   private endCovers(): void {
@@ -6045,6 +6051,8 @@ export class WorldScene extends Phaser.Scene {
   }
 
   private gatherAt = 0;
+  /** where she stood at the last gather */
+  private readonly gatherOf = { x: 0, y: 0 };
   private opened = false;
   private inGather = false;
   private oldCovers = false;
