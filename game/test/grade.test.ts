@@ -342,7 +342,11 @@ describe("the water's band", () => {
     }
   });
   test('every row whose matrix turns the water green carries the band (a refit that drops it fails here)', () => {
-    for (const m of [390, 450, 1230, 1290]) expect(at(m).water[0], `at ${m}`).toBe(1);
+    for (const m of [390, 450, 1200, 1230, 1290]) expect(at(m).water[0], `at ${m}`).toBe(1);
+  });
+  test('between 19:30 and 20:30 the water never goes greener than at the greener end: the band is whole before the night matrix is', () => {
+    const blue = (c: readonly number[], m: number): number => { const o = applyGrade(c, at(m)); return o[2] / o[1]; };
+    for (const c of WATER) for (let m = 1171; m < 1230; m++) expect(blue(c, m), `${c} at ${m}`).toBeGreaterThan(Math.min(blue(c, 1170), blue(c, 1230)) - 0.05); // 0.07 to 0.11 under it with no 20:00 row
   });
   test('a grey takes none of it, nor do the sand, the bridge, a leaf, the skin and a blue cloth', () => {
     const others: [number, number, number][] = [[0.1, 0.1, 0.1], [0.4, 0.4, 0.4], [0.8, 0.8, 0.8], [0.83, 0.48, 0.22], [0.63, 0.35, 0.2], [0.127, 0.211, 0.014], [0.8, 0.42, 0.2], [0.2, 0.25, 0.6]];

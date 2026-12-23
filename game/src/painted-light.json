@@ -1294,7 +1294,7 @@
     {
      "at": "16:00",
      "minute": 960,
-     "state": "today's look at this minute, held: the new sunset starts after it",
+     "state": "the look this minute had before 23.12, held: the sunset starts after it; sl gives the cast shadow the shear it had",
      "sunUp": true,
      "L": [
       -0.8755,
@@ -1311,7 +1311,7 @@
       0.76333,
       0.47333
      ],
-     "sl": 0.77333,
+     "sl": 0.8352,
      "sq": 0.38,
      "al": 0.85,
      "wall": 6,
@@ -1375,7 +1375,7 @@
     {
      "at": "17:30",
      "minute": 1050,
-     "state": "tuned",
+     "state": "tuned; grade set by hand 23.12: near the diagonal, no hue band and no water band (decisions 2026-12-23), not to be refitted",
      "sunUp": true,
      "L": [
       -0.85,
@@ -1448,7 +1448,7 @@
     {
      "at": "18:30",
      "minute": 1110,
-     "state": "tuned on the column 12.11",
+     "state": "tuned on the column 12.11; grade set by hand 23.12: near the diagonal, no hue band and no water band (decisions 2026-12-23), not to be refitted",
      "sunUp": true,
      "L": [
       -0.9435,
@@ -1521,7 +1521,7 @@
     {
      "at": "19:30",
      "minute": 1170,
-     "state": "tuned on the column 12.11",
+     "state": "tuned on the column 12.11; grade set by hand 23.12: near the diagonal, no hue band and no water band (decisions 2026-12-23), not to be refitted",
      "sunUp": true,
      "L": [
       -0.848,
@@ -1589,6 +1589,86 @@
        -0.08
       ],
       "pool": 0.08
+     }
+    },
+    {
+     "at": "20:00",
+     "minute": 1200,
+     "state": "halfway from 19:30 to 20:30, with the water's band whole: the night matrix is already half in, and a teal under it turns green without the band",
+     "sunUp": true,
+     "L": [
+      -0.77977,
+      -0.61631
+     ],
+     "elev": 0.1165,
+     "amb": [
+      0.34625,
+      0.3175,
+      0.388
+     ],
+     "sun": [
+      0.8065,
+      0.3546,
+      0.1525
+     ],
+     "sl": 2.0395,
+     "sq": 0.56,
+     "al": 0.3,
+     "wall": 8.0,
+     "spec": 0.42,
+     "fill": 0.075,
+     "shift": 0.475,
+     "fog": {
+      "bottom": 0.032,
+      "top": 0.073
+     },
+     "warm": [
+      1.015,
+      0.99,
+      0.95
+     ],
+     "wind": {
+      "none": [
+       0.97,
+       0.24,
+       2.8125,
+       1
+      ]
+     },
+     "grade": {
+      "k": 0.925,
+      "mat": [
+       1.0875,
+       0.014,
+       0.182,
+       -0.0795,
+       1.0235,
+       0.1165,
+       0.075,
+       -0.1275,
+       0.814
+      ],
+      "gamma": 1.377,
+      "contrast": 0.191,
+      "sat": 1.013,
+      "shadow": [
+       -0.045,
+       -0.0185,
+       0.02
+      ],
+      "light": [
+       -0.06,
+       -0.07,
+       -0.0945
+      ],
+      "pool": 0.1,
+      "water": [
+       1,
+       -10,
+       0.9,
+       212,
+       0
+      ]
      }
     },
     {

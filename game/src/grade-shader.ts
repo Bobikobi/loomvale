@@ -43,13 +43,14 @@ export const IDENTITY_GRADE: GradeRow = { k: 0, mat: IDENTITY_MAT, gamma: 1, con
 /**
  * The secondary (a colourist's hue-band correction, public #1030 round 2): after the tints, a chroma gain and a small hue shift per band, so the roof, the path and the grass can each reach the
  * target's colour without the global numbers moving a material the others need. Done on the colour's opponent plane (a = (r - luma) / .587, b = (luma - b) / .587; luma is untouched), where the
- * bands stand at these angles (the roof, the path and the grass of the sunset frame) and reach SECOND_HALF_DEG to each side, a smoothstep of the cosine: no mask, no edge. A grey takes none of it.
+ * bands stand at these angles (the roof, the path and the grass of the sunset frame it was made on) and reach SECOND_HALF_DEG to each side, a smoothstep of the cosine: no mask, no edge. A grey takes none
+ * of it. The sunset rows need none since 23.12.2026; the two sunrise rows (06:30, 07:30) use it.
  */
 export const SECOND_CENTRES_DEG = [45, 60, 76] as const;
 export const SECOND_HALF_DEG = 20;
 
 /**
- * The water's band (the sunset's green river, DECISIONS 2026-12-22): the sunset rows were fitted to a town door with no water in it, and their matrix turns a teal green and its foam lime. A band on
+ * The water's band (the sunset's green river, DECISIONS 2026-12-22): a strong matrix, like those of the sunrise and of 20:00 on (and the sunset's until 23.12.2026), turns a teal green and its foam lime. A band on
  * the graded colour cannot mend it: there the water already stands among the trees' dark greens and the foam among the grass. In the SOURCE the water's opponent angle stands far from the plants', so
  * this band is keyed on it. Inside it the pixel keeps the grade's own light (its luma, so the water darkens with the evening as the land does) and takes the source's hue and chroma, turned and scaled by
  * the row; a pale one (luma `pale`) goes to neutral. Full within `fullDeg` of the row's middle, none from `halfDeg`. The foam is lit warm at a low sun and stands off the water's angle, so it has a
