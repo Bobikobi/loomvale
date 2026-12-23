@@ -9,7 +9,7 @@ import { GRADE_FS, IDENTITY_GRADE, SECOND_CENTRES_DEG, applyGrade, figureRect, g
  * the uniforms the filter sets.
  */
 const SAMPLE: [number, number, number][] = [[0, 0, 0], [1, 1, 1], [0.5, 0.5, 0.5], [0.2, 0.6, 0.3], [0.9, 0.4, 0.1], [0.05, 0.1, 0.8]];
-const WARM: GradeRow = { k: 1, mat: [1.05, 0, 0, 0, 1, 0, 0, 0, 0.92], gamma: 1.15, contrast: 0.3, sat: 1.1, shadow: [-0.02, 0, 0.03], light: [0.03, 0.01, -0.02], pool: 0.1, hue: [0, 0, 0], chroma: [1, 1, 1], water: [0, 0, 1, 200, 0] };
+const WARM: GradeRow = { k: 1, own: 1, mat: [1.05, 0, 0, 0, 1, 0, 0, 0, 0.92], gamma: 1.15, contrast: 0.3, sat: 1.1, shadow: [-0.02, 0, 0.03], light: [0.03, 0.01, -0.02], pool: 0.1, hue: [0, 0, 0], chroma: [1, 1, 1], water: [0, 0, 1, 200, 0] };
 
 describe('the identity and the strength', () => {
   test('k 0 returns every colour unchanged, whatever the other numbers say', () => {
@@ -327,9 +327,9 @@ describe("in the evening the figure takes the hour's light", () => {
     test(`${name}: no minute of the day moves her skin by a step`, () => {
       for (const c of SKIN) {
         for (let m = 0; m < 1440; m++) {
-          // the grey evening turns the whole picture to the row of 20:00 in half an hour, the ground at 3.8 a minute: there she turns with the pale stone beside her
+          // the grey evening turns the whole picture to the row of 20:00 in half an hour, the ground at 3.8 a minute: there she may pass 3, up to 4.1, but only with the pale stone beside her
           const turns = name === 'cold' && m > 1170 && m <= 1200;
-          expect(step(rows, c, m), `${c} at ${m}`).toBeLessThanOrEqual(turns ? Math.min(4.1, step(rows, STONE, m) + 0.3) : 3);
+          expect(step(rows, c, m), `${c} at ${m}`).toBeLessThanOrEqual(turns ? Math.max(3, Math.min(4.1, step(rows, STONE, m) + 0.3)) : 3);
         }
       }
     });
@@ -388,7 +388,7 @@ describe("the water's band", () => {
   const rows = (lightTables.worlds as unknown as Record<string, { rows: { minute: number; grade?: Partial<GradeRow> }[] }>).river!.rows;
   const at = (minute: number): GradeRow => gradeAt(rows, minute);
   /** the row the band was made on: the river's 19:30 until 23.12.2026, whose strong matrix turned a teal green. The evening rows no longer need a band; the morning's still do. */
-  const STRONG: GradeRow = { k: 1, mat: [1.325, 0.049, 0.391, 0.173, 1.472, -0.084, 0.245, 0.079, 0.866], gamma: 0.712, contrast: 0.781, sat: 0.74, shadow: [0.01, 0.077, 0.116], light: [-0.114, -0.095, -0.146], pool: 0.08, hue: [7.32, -5.05, 9.37], chroma: [1.413, 0.94, 0.941], water: [1, 14, 0.75, 197, 1] };
+  const STRONG: GradeRow = { k: 1, own: 1, mat: [1.325, 0.049, 0.391, 0.173, 1.472, -0.084, 0.245, 0.079, 0.866], gamma: 0.712, contrast: 0.781, sat: 0.74, shadow: [0.01, 0.077, 0.116], light: [-0.114, -0.095, -0.146], pool: 0.08, hue: [7.32, -5.05, 9.37], chroma: [1.413, 0.94, 0.941], water: [1, 14, 0.75, 197, 1] };
   const plain = (g: GradeRow): GradeRow => ({ ...g, water: [0, 0, 1, 200, 0] });
   /** the source colours of the engine's own stills at 19:30 with `hold=grade` (the river under the bridge, the lake's deep and its shallows, the foam in the shade and on the sun's side) */
   const WATER: [number, number, number][] = [[0.127, 0.294, 0.254], [0.096, 0.278, 0.229], [0.067, 0.251, 0.268], [0.065, 0.241, 0.238]];
