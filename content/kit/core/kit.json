@@ -5327,7 +5327,7 @@
         "frames": 22,
         "density": 4,
         "ramps": ["woman-top", "woman-shorts", "woman-hair", "woman-skin"],
-        "clip": {"race": "core/human", "view": "left", "verb": "sneak", "frame_ms": 33, "travel_mpx": 3949, "anchor": [64, 107], "fit_permille": 1000},
+        "clip": {"race": "core/human", "view": "left", "verb": "sneak", "frame_ms": 33, "travel_mpx": 3924, "anchor": [64, 107], "fit_permille": 1000},
         "scale": 0.84
       },
       "chars/human_sneak_front": {
@@ -5337,7 +5337,7 @@
         "frames": 8,
         "density": 4,
         "ramps": ["woman-top", "woman-shorts", "woman-hair", "woman-skin"],
-        "clip": {"race": "core/human", "view": "front", "verb": "sneak", "frame_ms": 90, "travel_mpx": 10860, "anchor": [64, 107], "fit_permille": 1000},
+        "clip": {"race": "core/human", "view": "front", "verb": "sneak", "frame_ms": 90, "travel_mpx": 10791, "anchor": [64, 107], "fit_permille": 1000},
         "scale": 0.84
       },
       "chars/human_sneak_back": {
@@ -5347,7 +5347,7 @@
         "frames": 8,
         "density": 4,
         "ramps": ["woman-top", "woman-shorts", "woman-hair", "woman-skin"],
-        "clip": {"race": "core/human", "view": "back", "verb": "sneak", "frame_ms": 90, "travel_mpx": 10860, "anchor": [64, 108], "fit_permille": 1000},
+        "clip": {"race": "core/human", "view": "back", "verb": "sneak", "frame_ms": 90, "travel_mpx": 10791, "anchor": [64, 108], "fit_permille": 1000},
         "scale": 0.84
       },
       "chars/human_idle_left": {
@@ -8937,7 +8937,7 @@
         "frames": 14,
         "density": 4,
         "ramps": ["woman-top", "woman-shorts", "woman-hair", "woman-skin"],
-        "clip": {"race": "core/human", "view": "left", "verb": "slow_walk", "frame_ms": 34, "travel_mpx": 5532, "anchor": [64, 107], "fit_permille": 1000},
+        "clip": {"race": "core/human", "view": "left", "verb": "slow_walk", "frame_ms": 34, "travel_mpx": 5495, "anchor": [64, 107], "fit_permille": 1000},
         "scale": 0.97
       },
       "chars/human_slow_walk_front": {
@@ -8947,7 +8947,7 @@
         "frames": 8,
         "density": 4,
         "ramps": ["woman-top", "woman-shorts", "woman-hair", "woman-skin"],
-        "clip": {"race": "core/human", "view": "front", "verb": "slow_walk", "frame_ms": 133, "anchor": [64, 107], "fit_permille": 1000, "travel_mpx": 9681},
+        "clip": {"race": "core/human", "view": "front", "verb": "slow_walk", "frame_ms": 133, "anchor": [64, 107], "fit_permille": 1000, "travel_mpx": 9616},
         "scale": 1
       },
       "chars/human_slow_walk_back": {
@@ -8957,7 +8957,7 @@
         "frames": 8,
         "density": 4,
         "ramps": ["woman-top", "woman-shorts", "woman-hair", "woman-skin"],
-        "clip": {"race": "core/human", "view": "back", "verb": "slow_walk", "frame_ms": 133, "anchor": [64, 108], "fit_permille": 1000, "travel_mpx": 9681},
+        "clip": {"race": "core/human", "view": "back", "verb": "slow_walk", "frame_ms": 133, "anchor": [64, 108], "fit_permille": 1000, "travel_mpx": 9616},
         "scale": 1
       },
       "chars/elf_jog_left": {
