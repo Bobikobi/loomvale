@@ -143,7 +143,12 @@ export function checkTwins(things: readonly Placed[], waiting: Readonly<Record<s
 /** The list as the repo holds it; empty when the file is not there, so every pair then fails by name. */
 export function readWaiting(repo: string): Record<string, string> {
   const path = join(repo, WAITING_FILE);
-  return existsSync(path) ? (JSON.parse(readFileSync(path, 'utf8')) as Record<string, string>) : {};
+  if (!existsSync(path)) return {};
+  try {
+    return JSON.parse(readFileSync(path, 'utf8')) as Record<string, string>;
+  } catch (err) {
+    throw new Error(`${WAITING_FILE} cannot be read (a merge conflict left in it?): ${err instanceof Error ? err.message : String(err)}`);
+  }
 }
 
 /** The ids of the props the painted valley's own picture holds. */

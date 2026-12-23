@@ -1,4 +1,7 @@
 /** "No twin in sight" (docs/STANDARDS.md): a new pair fails, a listed one passes, a stale line fails, a ground plant is no landmark. */
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { dirname, join } from 'node:path';
 import { beforeAll, describe, expect, it } from 'vitest';
 import type { Bundle } from '@game/kernel';
 import { runCheck } from '../src/check';
@@ -124,6 +127,17 @@ describe('the list', () => {
     const grown = JSON.stringify({ ...readWaiting(REPO_ROOT), [KEY]: 'second drawing: one oak' });
     expect(checkRatchets(() => text, () => text, [ratchet])).toEqual([]);
     expect(checkRatchets(() => grown, () => text, [ratchet])).toHaveLength(1);
+  });
+
+  it('names itself when a merge leaves it broken', () => {
+    const repo = mkdtempSync(join(tmpdir(), 'twins-'));
+    try {
+      mkdirSync(dirname(join(repo, WAITING_FILE)), { recursive: true });
+      writeFileSync(join(repo, WAITING_FILE), '<<<<<<< HEAD\n{}\n');
+      expect(() => readWaiting(repo)).toThrow(WAITING_FILE);
+    } finally {
+      rmSync(repo, { recursive: true, force: true });
+    }
   });
 
   it('is counted in one line by what each pair waits for', () => {
