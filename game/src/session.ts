@@ -235,6 +235,16 @@ export class Session implements GameSession {
     return readSave() !== undefined;
   }
 
+  /** Who the saved game is, for the sheets she will stand on: read before Continue is pressed. Undefined with no save, or one that cannot be read. */
+  static savedFigure(): { race: string; look: number } | undefined {
+    try {
+      const { race, look } = (JSON.parse(readSave()?.state ?? '{}') as Partial<State>).player ?? {};
+      return race ? { race, look: look ?? 0 } : undefined;
+    } catch {
+      return undefined;
+    }
+  }
+
   /**
    * Drop a save of an older version, once: the new opening does not fit it
    * (DECISIONS.md, 2026-10-10: saves reset once). The demo's date is stamped
