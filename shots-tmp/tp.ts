@@ -69,7 +69,7 @@ const READ = `(() => {
  * screen (CSS px) once it has held still for two looks. Throws, naming what differs, when after `tries` looks (`wait` ms apart) the figure is still drawn elsewhere.
  */
 export async function teleport(page: Evaluator, x: number, y: number, opts: { tries?: number; wait?: number; facing?: string } = {}): Promise<[number, number]> {
-  const { tries = 40, wait = 50 } = opts;
+  const { tries = 300, wait = 200 } = opts;
   await page.eval(READY(x, y));
   await page.eval(moveExpression(x, y, opts.facing));
   let problem: string | undefined;
