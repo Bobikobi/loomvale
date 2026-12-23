@@ -52,6 +52,26 @@ describe('pnpm check', () => {
     expect(also[2]!.message).toContain('is lit another way');
   });
 
+  it('holds the gathered pictures to one for each further drawing, in a kit, and no other look', () => {
+    const at = (node: Record<string, unknown>) => {
+      const files = loadAll(CONTENT_DIR).files.map((f) => {
+        const data = f.data as unknown as { id?: string; node?: Record<string, unknown> };
+        return data.id === OAK ? { ...f, data: { ...data, node: { ...data.node, ...node } } as unknown as typeof f.data } : f;
+      });
+      return assemble(files, {}).issues.filter((i) => i.where.startsWith('node.sprite_empty_more')).map((i) => `${i.level} ${i.where}: ${i.message}`);
+    };
+    const STUMP = 'core/base-kit:props/stump';
+    const two = MORE.slice(0, 2);
+    expect(at({ sprite_more: two })).toEqual([]);
+    expect(at({ sprite_more: two, sprite_empty_more: [MORE[2], STUMP] })).toEqual([]);
+    for (const list of [[STUMP], [STUMP, STUMP, STUMP]]) expect(at({ sprite_more: two, sprite_empty_more: list })).toEqual([expect.stringMatching(`^error node.sprite_empty_more: ${list.length} gathered picture`)]);
+    expect(at({ sprite_empty_more: [STUMP] })).toEqual([expect.stringContaining('for 0 further drawing(s)')]);
+    expect(at({ sprite_more: two, sprite_empty_more: ['core/base-kit:props/no_such_stump', STUMP] })).toEqual([expect.stringContaining('no sprite "core/base-kit:props/no_such_stump" in any kit')]);
+    // its own standing drawing, another node's, and a node with no first gathered picture
+    expect(at({ sprite_more: two, sprite_empty_more: [FIRST, 'core/base-kit:props/log_fallen'] })).toEqual([expect.stringContaining(`"${OAK}"`), expect.stringContaining('"core/fallen-logs"')]);
+    expect(at({ sprite_more: two, sprite_empty: undefined, growth: undefined, sprite_empty_more: [STUMP, STUMP] })[0]).toContain('come after "sprite_empty"');
+  });
+
   it('counts the twins by what each place wears', () => {
     const b = withMore(MORE);
     const things = placedLandmarks(b);

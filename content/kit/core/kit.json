@@ -880,14 +880,13 @@
         "h": 64,
         "density": 4,
         "ramps": [
-          "stone",
           "bark"
         ],
         "source": {
-          "spec": "tools/kit-gen/rich-props-small.json",
-          "manifest": "tools/kit-gen/rich-wave.manifest.jsonl:12"
+          "spec": "tools/kit-gen/angle-ref.json",
+          "manifest": "tools/kit-gen/angle-ref.manifest.jsonl:2"
         },
-        "scale": 0.81
+        "scale": 0.34
       },
       "props/hazard_trap": {
         "file": "props/hazard_trap.png",
@@ -10272,7 +10271,7 @@
           "travel_mpx": 19750,
           "anchor": [
             64,
-            118
+            100
           ],
           "fit_permille": 698
         },
@@ -10297,7 +10296,7 @@
           "travel_mpx": 12344,
           "anchor": [
             64,
-            118
+            99
           ],
           "fit_permille": 698
         },
@@ -10322,7 +10321,7 @@
           "travel_mpx": 12344,
           "anchor": [
             64,
-            118
+            100
           ],
           "fit_permille": 698
         },
@@ -10347,7 +10346,7 @@
           "travel_mpx": 12500,
           "anchor": [
             64,
-            118
+            100
           ],
           "fit_permille": 698
         },
@@ -10372,7 +10371,7 @@
           "travel_mpx": 6250,
           "anchor": [
             64,
-            118
+            99
           ],
           "fit_permille": 698
         },
@@ -10397,7 +10396,7 @@
           "travel_mpx": 6250,
           "anchor": [
             64,
-            118
+            100
           ],
           "fit_permille": 698
         },

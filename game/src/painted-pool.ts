@@ -118,6 +118,8 @@ export interface PoolCaster {
   piece?: number;
   /** the figure: while the pool gives her a contact shade, her day's contact patch is off (painted.ts stepContact; the manager's ruling of 12.12, one pipeline at night) */
   her?: boolean;
+  /** she is seen through what stands before her (cover-open.ts): her light is laid after every other body's, so the thing's own does not lie on her in the opening. Only the order of the stamps: no key reads it */
+  over?: boolean;
   /** her feet in world px (the sprite's place, as the cast layer reads it): the pool lays her night shadows from there (pool-casters.ts herShade, ruling A of 12.12) */
   at?: readonly [number, number];
   /** shown at its drawn colours, not darkened by the hour (a light's own piece: kitart.ts selfLit, unlit by the pipeline): the knee reads its light from white, not from the night's */
@@ -906,6 +908,8 @@ export class PaintedPool {
         if (cn && cs.her) this.herContact = true;
         if (cn) map.stamp(cn.key, undefined, (cn.at[0] + (landOx - ox) * ART) * up, (cn.at[1] + (landOy - oy) * ART) * up, { scale: up, originX: 0, originY: 0, blendMode: Phaser.BlendModes.MULTIPLY });
       }
+      const last = laid.find((e) => e.cs.over)?.ct;
+      if (last) bodies.push(...bodies.splice(bodies.indexOf(last), 1));
       for (const ct of bodies) map.stamp(ct.key, undefined, (ct.raster!.x + (landOx - ox) * ART) * up, (ct.raster!.y + (landOy - oy) * ART) * up, { scale: up, originX: 0, originY: 0 });
       this.counters.casters += casters.length;
       this.counters.casterMs += performance.now() - t0;
