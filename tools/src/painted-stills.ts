@@ -201,6 +201,8 @@ async function take(page: Page, s: Still): Promise<{ png: Buffer; facts: Facts }
   await page.eval(STOP);
   try {
     const facts = await page.eval<Facts>(FACTS);
+    // trial only: what the stage word put where, for a still in which it does not show
+    console.log('stage', s.name, await page.eval<string>(`(() => { const w = window.__game.world, v = w.cameras.main.worldView; const of = (o) => ({ x: o.x, y: o.y, vis: o.visible, a: o.alpha, d: o.depth, key: o.texture.key, frame: o.frame.name, w: o.displayWidth, h: o.displayHeight, filter: o.cameraFilter, onList: w.children.list.includes(o) }); return JSON.stringify({ search: location.search, view: [v.x, v.y, v.width, v.height], tick: window.__game.session.tick, wolves: w.hazards.map((h) => ({ id: h.rule && h.rule.id, art: !!h.art, ...of(h.spr) })), people: w.people.map(of) }); })()`));
     const why = notTaken(s, facts) ?? ((await page.eval<boolean>(ZOOM_LOST)) ? `the zoom is ${facts.zoom}` : undefined) ?? (await page.eval<string | null>(VIEW_AWAY)) ?? undefined;
     if (why) throw new NotTaken(`${s.name} did not take: ${why}`);
     return { png: await shot(page), facts };
