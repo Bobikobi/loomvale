@@ -87,7 +87,7 @@ Counted from `game/src/scenes/world.ts`, `sky.ts`, `rain.ts`, `light.ts`, `cues.
 | Cloud shade by day | 1 repeated patch, 4 weights (`CLOUD_BUCKETS` 0, 0.3, 0.55, 0.8); drift needs motion (`world.ts:2267`) | Not separate | Patch stands still |
 | Rain | Streaks and landing marks need motion; the cool wash is the light group (`world.ts:3019-3029`); `RAIN_MAX` 600 | The same scene's rain | The wash only, no drops |
 | Weather kinds | 3: clear, rain, fog (`WEATHERS`, `schema/src/index.ts:1212`); NATURE.md rows for overcast and snow are design only | Same | Same |
-| Dust along the sun's line | On a dry, cloudy late afternoon from 15:30 (`SUN_DUST`, `light.ts`); needs motion. The band of light under it is off since 23.12 | Same | Yes |
+| Dust along the sun's line | On a dry, cloudy late afternoon from 15:30 (`SUN_DUST`, `light.ts`); needs motion. The band of light under it is off since 23.12 | Same | No |
 | Drifting motes, fireflies | `fx-mote` 1 x 1 px, at most 14 alive in view; `fx-fly` 2 x 2 px, at most 8, after dark (`world.ts:2076-2106`) | Same | **Different, see below** |
 | Butterflies, falling leaves | 6 and 10 at most, over the meadow and grove zones; both need motion (`world.ts:2107`) | Same | Off |
 | Birds crossing the sky | 1 or 2 silhouettes of 3 x 2 px every 20 to 40 s by day (`flyBirds`, `world.ts:3107`); motion only | Same | Off |
