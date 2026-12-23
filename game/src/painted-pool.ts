@@ -685,6 +685,8 @@ export class PaintedPool {
     this.herShadow = false;
     this.laid.clear();
     const t0 = performance.now();
+    // the boxes first: a light without one casts no shadow (herShadesOf), and its first drawing would lie without its shadows until something moved
+    for (let k = 0; k < lights.length; k++) this.boxFor(k);
     const slots = casters.length ? casterSlots(casterKeys, this.casterSlot) : [];
     const shades: { li: number; key: string; sh: HerShade; of: number }[] = [];
     const herRaster = her >= 0 ? this.rasterFor(slots[her]!, casters[her]!, casterKeys[her]!, landOx, landOy) : undefined;
