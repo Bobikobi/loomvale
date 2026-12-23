@@ -102,7 +102,7 @@ try {
           if (!sh.keep) await closeBoxes(page);
           await page.eval(HUD(sh.hud !== false));
           if (sh.js) await page.eval(sh.js);
-          if (sh.wait) await page.waitFor(sh.wait, sh.id, 30_000);
+          if (sh.wait) await page.waitFor(sh.wait, sh.id, 400_000);
           let calm = await settle(page, sh.settle ?? 700);
           if (s.name.startsWith('p-') || s.plan) { if (await page.eval<boolean>(`!!document.querySelector('.dialog')`)) { await closeBoxes(page); await page.eval('(window.__game.ui.closeAll(), 1)'); calm = await settle(page, 700); } }
           await snap(sh.id, { what: sh.what, at: await page.eval(VIEW), ms: Date.now() - t1, ...(calm < 3 ? { unsettled: true } : {}) });
