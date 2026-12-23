@@ -78,6 +78,12 @@ export function rgbOf(L: number, a: number, b: number): [number, number, number]
   return [ch(3.2406 * X - 1.5372 * Y - 0.4986 * Z), ch(-0.9689 * X + 1.8758 * Y + 0.0415 * Z), ch(0.0557 * X - 0.204 * Y + 1.057 * Z)];
 }
 
+/** A colour with its chroma multiplied by `k`, its lightness and hue kept. */
+const greyer = (c: Rgb, k: number): Rgb => {
+  const [L, a, b] = labOf(c[0], c[1], c[2]);
+  return rgbOf(L, a * k, b * k);
+};
+
 /** What a pixel is by its colour: the plate's reading (red fruit, a leaf's green, a wood's brown, a stone's grey, else other). */
 export function classOf(r: number, g: number, b: number): 'red' | 'leaf' | 'wood' | 'stone' | 'other' {
   const [, a, bb] = labOf(r, g, b);
@@ -104,8 +110,8 @@ export const BARK_PLANS: Readonly<Record<string, Pick>> = {
   bush_berry: (k) => (k === 'red' ? null : 'leaf'),
   // the grey of the stone only: its moss and grass tufts (leaf green) keep their own colours (manager 20.12)
   standing_stone: (k) => (k === 'leaf' || k === 'red' ? null : 'stone'),
-  // the two stones at the den's mouth; its earth is already the painting's
-  wolf_den: (k) => (k === 'stone' ? 'stone' : null),
+  // the two stones at the den's mouth, the three green px on them too; its earth is already the painting's
+  wolf_den: (k) => (k === 'stone' || k === 'leaf' ? 'stone' : null),
 };
 
 /** A place's bark data from the file's own form. */
@@ -212,12 +218,14 @@ export function recolour(data: Uint8ClampedArray, w: number, h: number, piece: s
       if (k === 'leaf') q *= 0.88;
       else if (k === 'wood') q *= kind.scale;
       const m = ramp[Math.min(ramp.length - 1, Math.floor(q * ramp.length))]!;
-      const dim = k === 'wood' ? kind.dim : 1;
+      const dim = k === 'leaf' ? 1 : kind.dim;
+      // a stone kind greyer than the ramp (a wood's chroma is the trunk's own shift, below)
+      const [mr, mg, mb] = k === 'stone' && kind.chroma !== 1 ? greyer(m, kind.chroma) : m;
       for (let n = i; n < j; n++) {
         const px = g[n]![1];
-        out[px * 4] = m[0] * dim;
-        out[px * 4 + 1] = m[1] * dim;
-        out[px * 4 + 2] = m[2] * dim;
+        out[px * 4] = mr * dim;
+        out[px * 4 + 1] = mg * dim;
+        out[px * 4 + 2] = mb * dim;
         if (k === 'wood' && !dotted.has(px)) trunk.push(px);
       }
       i = j;

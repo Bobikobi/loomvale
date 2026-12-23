@@ -6,6 +6,7 @@ import { type Bundle, coverAt, type Hazard, hazardsOf, nightEnds, nightFalls, se
 import { kitRest } from '../src/cast';
 import { type RawBarkSet, readBarkSet, recolour } from '../src/painted-bark-core';
 import { heapFeet, heapOpen } from '../src/painted-blades-core';
+import { tuftSeeds } from '../src/painted-threads-core';
 import { plantLook, tuftLook, TUFTS } from '../src/plantlook';
 import { readPng } from '../../tools/src/pngcache';
 import { loadBundle } from '../../tools/test/helpers/world';
@@ -40,23 +41,27 @@ describe('the bank wolf\'s den', () => {
   });
 
   test('is found by the grass in the kit\'s picture and in the recoloured copy the land draws', () => {
-    expect(heapOpen(DEN)).toEqual([13, 51]);
-    expect(heapOpen(`bark0:${DEN}`)).toEqual([13, 51]);
+    expect(heapOpen(DEN)!.open).toEqual([13, 51]);
+    expect(heapOpen(`bark0:${DEN}`)).toBe(heapOpen(DEN));
     expect(heapOpen('core/base-kit:props/log_mossy')).toBeUndefined();
   });
 
   test('has a foot for the grass on both sides, and none before its mouth and stones', () => {
     const png = readPng(new URL('../../content/kit/core/props/wolf_den.png', import.meta.url).pathname);
     const m = { w: png.width, h: png.height, d: Array.from({ length: png.width * png.height }, (_, q) => (png.data[q * 4 + 3]! > 16 ? 1 : 0)) };
-    const feet = heapFeet(m, { x: 1000, y: 500, w: m.w, h: m.h }, [13, 51]);
+    const feet = heapFeet(m, { x: 1000, y: 500, w: m.w, h: m.h }, heapOpen(DEN)!);
     expect(feet.filter(([, y]) => y === Infinity).map(([x]) => x - 1000)).toEqual(Array.from({ length: 39 }, (_, i) => 13 + i));
     const grown = feet.filter(([, y]) => y !== Infinity);
     const cols = grown.map(([x]) => x - 1000);
     expect(cols).toEqual([...Array.from({ length: 13 }, (_, i) => i), ...Array.from({ length: 28 }, (_, i) => 52 + i)]);
     // the straight line of earth, not the crumbs that spill lower before the mouth
     expect(new Set(grown.map(([, y]) => y))).toEqual(new Set([547]));
+    // one short blade at each outer side of the stones and two between them, on the stones' own foot
+    const tufts = tuftSeeds(feet);
+    expect(tufts.map((t) => [t.x - 1000, t.y - 500, t.h])).toEqual([32, 38, 40, 49, 51].map((x) => [x, 47, 4]));
+    expect(tufts.every((t) => t.shape !== undefined)).toBe(true);
     // mirrored, the open side goes over with the mouth
-    expect(heapFeet(m, { x: 1000, y: 0, w: m.w, h: m.h }, [13, 51], true).filter(([, y]) => y !== Infinity).map(([x]) => x - 1000)).toEqual(cols.map((c) => 79 - c).reverse());
+    expect(heapFeet(m, { x: 1000, y: 0, w: m.w, h: m.h }, heapOpen(DEN)!, true).filter(([, y]) => y !== Infinity).map(([x]) => x - 1000)).toEqual(cols.map((c) => 79 - c).reverse());
   });
 
   test('hides no cover: the tuft on the next tile is drawn on its far side', () => {

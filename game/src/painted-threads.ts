@@ -28,6 +28,7 @@ import {
   restName,
   shapes,
   skirtSeeds,
+  tuftSeeds,
   spanOf,
   stabLayers,
   threadEdge,
@@ -886,7 +887,7 @@ export class PaintedThreads {
   /** The short threads along a lying thing's lower edge, with the ground's colour under each. */
   private skirtOf(feet: readonly (readonly [number, number, number])[], flower: (x: number, y: number) => boolean): Thread[] | undefined {
     const heap = feet.some(([, y]) => y === Infinity);
-    const seeds = skirtSeeds(feet.filter(([, y]) => y !== Infinity).map(([x, y]) => [x, y] as const));
+    const seeds = [...skirtSeeds(feet.filter(([, y]) => y !== Infinity).map(([x, y]) => [x, y] as const)), ...tuftSeeds(feet)];
     if (!seeds.length) return [];
     const xs = seeds.map((s) => s.x);
     const ys = seeds.map((s) => s.y);

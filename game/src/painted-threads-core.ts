@@ -501,6 +501,12 @@ export function skirtSeeds(feet: readonly (readonly [number, number])[]): Seed[]
   return out;
 }
 
+/** The set blades of an earth heap's foot (heapFeet: a row of Infinity with the blade's own row third), each of the shortest height. */
+export function tuftSeeds(feet: readonly (readonly [number, number, number])[]): Seed[] {
+  const h = SHORT_H[0];
+  return feet.filter(([, y, at]) => y === Infinity && at > 0).map(([x, , at]) => ({ x, y: at, h, shape: shapes().of.get(bendKey(h, Math.round((hash(x, at, 113) * 2 - 1) * 2)))! }));
+}
+
 /** A body that bends the grass, or a place it has just left: the spot and how strongly it still bends (1 while the body is there). */
 export interface Bend {
   x: number;
