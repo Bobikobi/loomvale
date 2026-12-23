@@ -1,0 +1,86 @@
+[
+ {
+  "name": "calm-1930",
+  "at": [
+   11,
+   13
+  ],
+  "body": [
+   11.89,
+   13.71
+  ],
+  "hour": "19:30",
+  "day": 5,
+  "sky": "clear",
+  "cloud": 1,
+  "camp": [
+   "core/campfire"
+  ],
+  "restored": [
+   "core/old-bridge"
+  ]
+ },
+ {
+  "name": "rain-1930",
+  "at": [
+   11,
+   13
+  ],
+  "body": [
+   11.89,
+   13.71
+  ],
+  "hour": "19:30",
+  "day": 6,
+  "sky": "rain",
+  "cloud": 3,
+  "camp": [
+   "core/campfire"
+  ],
+  "restored": [
+   "core/old-bridge"
+  ]
+ },
+ {
+  "name": "cold-1930",
+  "at": [
+   11,
+   13
+  ],
+  "body": [
+   11.89,
+   13.71
+  ],
+  "hour": "19:30",
+  "day": 9,
+  "sky": "fog",
+  "cloud": 3,
+  "camp": [
+   "core/campfire"
+  ],
+  "restored": [
+   "core/old-bridge"
+  ]
+ },
+ {
+  "name": "haze-1930",
+  "at": [
+   11,
+   13
+  ],
+  "body": [
+   11.89,
+   13.71
+  ],
+  "hour": "19:30",
+  "day": 10,
+  "sky": "clear",
+  "cloud": 0,
+  "camp": [
+   "core/campfire"
+  ],
+  "restored": [
+   "core/old-bridge"
+  ]
+ }
+]
