@@ -504,7 +504,7 @@ export class PaintedPool {
 
   /** The boxes' card, made at the first ask; undefined leaves the boxes to the processor. */
   private boxCard(): PoolBoxGl | undefined {
-    if (!this.boxOnCard || this.boxGlOff || !this.blends) return undefined;
+    if (!this.boxOnCard || this.boxGlOff || this.verifyKeep || !this.blends) return undefined;
     if (!this.boxGl) {
       try {
         const r = poolRendererOf(this.scene.renderer);
@@ -532,6 +532,8 @@ export class PaintedPool {
     const card = this.boxGl;
     if (!card) return;
     if (!this.boxGlOff && card.renewed()) this.leaveCard('the context was lost');
+    // a proof rig compares the processor's two fills (`fill`): it finds nothing to compare in a box of the card
+    if (!this.boxGlOff && this.verifyKeep) this.leaveCard('a rig checks the fills');
     if (!this.boxGlOff) return;
     this.dropCard();
     const n = this.boxes.length;
@@ -561,8 +563,10 @@ export class PaintedPool {
       // given up in this very drawing: the next one starts over on the processor (freshCard)
       if (this.boxGlOff || !this.boxGl) return;
       try {
-        if (this.boxGl.fill((b.tex as Phaser.Textures.DynamicTexture).drawingContext!, b.card, p, b.share, b.shareBox)) this.counters.boxCard++;
-        else {
+        if (this.boxGl.fill((b.tex as Phaser.Textures.DynamicTexture).drawingContext!, b.card, p, b.share, b.shareBox)) {
+          this.counters.boxCard++;
+          this.counters.fill++;
+        } else {
           // the context is lost: nothing was drawn, so it is asked for again
           b.shown = '';
           this.drawn = '';
@@ -570,7 +574,6 @@ export class PaintedPool {
       } catch (e) {
         this.leaveCard(e);
       }
-      this.counters.fill++;
       return;
     }
     if (this.oldBox) fillBoxAll(b, p);

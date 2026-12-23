@@ -561,6 +561,7 @@ export function cardOf(renderer: PoolRenderer, most: number): CardDevice<Picture
   const r = renderer as CardRenderer;
   if (r.maxTextures < UNITS.length) throw new Error(`only ${r.maxTextures} pictures at once`);
   const { gl } = r;
+  const widest = gl.getParameter(gl.MAX_TEXTURE_SIZE) as number;
   const program = r.createProgram(BOX_VS, BOX_FS);
   UNITS.forEach((name, i) => program.setUniform(name, i));
   const vao = r.createVAO(program, null, []);
@@ -570,6 +571,8 @@ export function cardOf(renderer: PoolRenderer, most: number): CardDevice<Picture
     ready: () => !r.contextLost,
     epoch: () => first?.webGLTexture,
     picture: (w, h) => {
+      // the card refuses a larger one without a throw, and what reads it would stay empty: thrown here, the processor takes over
+      if (Math.max(w, h) > widest) throw new Error(`a picture of ${w} x ${h} is over the card's ${widest}`);
       const t = r.createTexture2D(0, gl.NEAREST, gl.NEAREST, gl.CLAMP_TO_EDGE, gl.CLAMP_TO_EDGE, gl.RGBA, undefined, w, h, false, true, false);
       first ??= t;
       return t;

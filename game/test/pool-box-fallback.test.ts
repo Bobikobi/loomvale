@@ -151,4 +151,30 @@ describe("the lights' boxes without the card", () => {
       expect(c.state.gone).toBe(true);
     });
   }
+
+  it('are filled by the processor while a rig checks its fills, also when it starts to in the middle of a walk', () => {
+    const [card, plain] = [rig(true), rig(false)];
+    const c = fakeCard();
+    card.card(c);
+    for (let i = 0; i < 12; i++) {
+      if (i === 6) card.pool.verifyKeep = true;
+      const [a, b] = [card.frame(i), plain.frame(i)];
+      if (i >= 6) expect(a, `frame ${i}`).toEqual(b);
+    }
+    expect(c.state.gone).toBe(true);
+    expect(card.pool.counters.boxChecked).toBeGreaterThan(2);
+    expect(card.pool.counters.boxWrong).toBe(0);
+  });
+
+  it('are counted as filled only when the card drew them', () => {
+    const card = rig(true);
+    const c = fakeCard();
+    card.card(c);
+    for (let i = 0; i < 4; i++) card.frame(i);
+    const { fill, boxCard } = card.pool.counters;
+    expect(fill).toBe(boxCard);
+    c.state.ready = false;
+    for (let i = 4; i < 8; i++) card.frame(i);
+    expect(card.pool.counters.fill).toBe(fill);
+  });
 });

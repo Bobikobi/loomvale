@@ -445,7 +445,7 @@ describe("the card's boxes are the processor's", () => {
     const log: string[] = [];
     const context = { setScissorBox: () => undefined, setBlendMode: (m: number) => void log.push(`blend ${m}`), clear: () => void log.push('empty') };
     const r = {
-      gl: { NEAREST: 1, CLAMP_TO_EDGE: 2, RGBA: 3, UNSIGNED_BYTE: 4, TEXTURE_2D: 5, COLOR_BUFFER_BIT: 6, texSubImage2D: (...a: unknown[]) => void log.push(`send ${a.slice(2, 6).join(' ')}`) },
+      gl: { NEAREST: 1, CLAMP_TO_EDGE: 2, RGBA: 3, UNSIGNED_BYTE: 4, TEXTURE_2D: 5, COLOR_BUFFER_BIT: 6, MAX_TEXTURE_SIZE: 7, getParameter: () => 4096, texSubImage2D: (...a: unknown[]) => void log.push(`send ${a.slice(2, 6).join(' ')}`) },
       maxTextures: 16,
       contextLost: false,
       renderNodes: { startStandAloneRender: () => void log.push('batch out') },
@@ -468,5 +468,7 @@ describe("the card's boxes are the processor's", () => {
     d.draw(to as never, [t], u, true, false);
     expect(log).toEqual(['{"flipY":false,"premultiplyAlpha":false}', 'send 0 1 4 2', 'blend 0', 'batch out', 'empty', 'draw 1', 'blend 9', 'batch out', 'draw 1']);
     expect(() => cardOf({ ...r, maxTextures: 6 } as never, 9)).toThrow('only 6 pictures');
+    // a picture past the card's largest is refused by a throw, so the processor takes over: the card itself would only leave it empty
+    expect(() => d.picture(256, 8192)).toThrow('over the card');
   });
 });
