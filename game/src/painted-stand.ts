@@ -141,6 +141,17 @@ export interface RowReach {
   g1: number;
 }
 
+/**
+ * Named pieces the night still lights whole, from their one foot row; who covers whom keeps their reading.
+ * House 403 (tile 32,18): the wall behind its post lantern goes dark on its own row, until a wall behind a light has a sum of its own (decisions/2026-12-23-wall-behind-a-light.md).
+ */
+export const LIT_FROM_FOOT: ReadonlySet<string> = new Set(['a7d128923c96']);
+
+/** The reading the night's light takes for piece `id`: none for a piece the file does not name, or one of LIT_FROM_FOOT. */
+export function litStand(stands: Stands | undefined, id: string | undefined): PieceStand | undefined {
+  return id === undefined || LIT_FROM_FOOT.has(id) ? undefined : stands?.pieces[id];
+}
+
 /** The ground row under every pixel of a piece as the night's light reads it (pool-casters.ts SheetMaps.rows). */
 export interface LightRows {
   /** `w` x `h`: each pixel's ground row less the piece's one foot row (0 where it stands on that row) */

@@ -79,7 +79,7 @@ import { FALLOFF, sunAt, sunTableOf, type Sun } from './cast';
 import { DAY_LIGHT, dayLit, daySun, dayWeight, wallOffset } from './day-light';
 import { type Rests, cutLip, hearthAlpha, hearthSpot, lostRests, parseRests, restOf, paintsProp, sunkPieces } from './painted-rests';
 import { clusterRects, standingReach, standingRegionSteps, type Rect, type RegionBuffers, type Standing } from './standing';
-import { type Stands, castlessBoxes, type LightRows, lightRowSteps, lowestRow, parseStands } from './painted-stand';
+import { type Stands, castlessBoxes, type LightRows, lightRowSteps, litStand, lowestRow, parseStands } from './painted-stand';
 import { PaintedStand } from './painted-stand-draw';
 import { decodeFootLine, footLineOk, type FootLine, type SheetPixels } from './painted-depth';
 import { coloursNear, type CasterView, type SheetMaps } from './pool-casters';
@@ -4299,11 +4299,11 @@ export class PaintedMount {
   /** the named pieces whose rows are not made yet */
   private rowsLeft?: number[];
 
-  /** The making of piece `i`'s ground rows, or undefined for a piece the stand file does not name (`?hold=norows` lights every piece from its one foot row, a proof's lever). */
+  /** The making of piece `i`'s ground rows, or undefined for a piece lit from its one foot row (painted-stand.ts litStand; `?hold=norows` lights every piece from its one foot row, a proof's lever). */
   private rowsMaker(i: number): Generator<void, LightRows | undefined, void> | undefined {
     const o = this.scene.objects[i];
     const id = !o || this.hold.has('norows') ? undefined : pieceOf(this.pictureIds, o.i);
-    const st = id === undefined ? undefined : this.stands?.pieces[id];
+    const st = litStand(this.stands, id);
     return st && lightRowSteps(st, o!.fy - o!.y0, o!.w, o!.h, this.stand?.groundOf(o!.i));
   }
 
