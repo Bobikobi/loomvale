@@ -5,10 +5,12 @@
 import type * as Phaser from 'phaser';
 import { contactCells, soleRows } from './foot-track';
 import { alphaKnown, readsWhole, sheetAlpha } from './sheet-alpha';
-import { idleSlice, type IdleRunner } from './stream';
+import { idleSlice, type IdleRunner, type Slice } from './stream';
 
-/** The longest a sheet waits for an idle slice before it is read all the same, ms. */
+/** How long a slice is waited for before it is asked for again, ms. */
 const WAIT_MS = 1000;
+/** The least a slice must have left for a step: in a busy frame nothing is read, the sheet waits for the next slice. */
+const ROOM_MS = 6;
 
 type Textures = Pick<Phaser.Textures.TextureManager, 'exists' | 'getFrame'>;
 
@@ -37,8 +39,8 @@ export class WalkContacts {
     this.idle(this.step, WAIT_MS);
   }
 
-  private readonly step = (): void => {
-    const next = this.waiting.entries().next().value;
+  private readonly step = (slice: Slice): void => {
+    const next = slice.timeRemaining() >= ROOM_MS ? this.waiting.entries().next().value : undefined;
     if (next) {
       const [key, frames] = next;
       const image = this.textures.exists(key) ? this.imageOf(key) : undefined;
@@ -56,7 +58,8 @@ export class WalkContacts {
     return image && readsWhole(image) ? image : undefined;
   }
 
-  private soles(key: string, frames: number): ReturnType<typeof soleRows> {
+  /** The sole rows of each cell of the sheet; none where the sheet cannot be read. */
+  soles(key: string, frames: number): ReturnType<typeof soleRows> {
     const image = this.imageOf(key);
     const sheet = image && sheetAlpha(image);
     if (!sheet) return [];

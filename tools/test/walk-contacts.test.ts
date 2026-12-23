@@ -37,18 +37,18 @@ function page() {
       return { cutX: (cell % across) * w, cutY: Math.floor(cell / across) * h, cutWidth: w, cutHeight: h, source: { image } };
     },
   };
-  const slices: (() => void)[] = [];
-  const contacts = new WalkContacts(textures as never, (run) => { slices.push(() => run({ timeRemaining: () => 8 })); });
+  const slices: ((left?: number) => void)[] = [];
+  const contacts = new WalkContacts(textures as never, (run) => { slices.push((left = 8) => run({ timeRemaining: () => left })); });
   return { images, reads, slices, contacts, textures };
 }
 
 /** The read before this: one pixel at a time, through the frame's own cut. */
-function byPixel(p: ReturnType<typeof page>, key: string, frames: number): number[] {
+function byPixel(p: ReturnType<typeof page>, key: string, frames: number): ReturnType<typeof soleRows> {
   const { width, data } = p.images.get(key)!;
-  return contactCells(soleRows((cell, x, y) => {
+  return soleRows((cell, x, y) => {
     const f = p.textures.getFrame(key, cell);
     return data[((f.cutY + y) * width + f.cutX + x) * 4 + 3]! > 0;
-  }, frames, kit[key]!.w, kit[key]!.h));
+  }, frames, kit[key]!.w, kit[key]!.h);
 }
 
 afterEach(() => vi.unstubAllGlobals());
@@ -59,11 +59,13 @@ describe('the contact cells of the walk sheets', () => {
     expect(sheets.map(([key]) => key)).toEqual(expect.arrayContaining(['chars/human_jog_front', 'chars/human_jog_back', 'chars/human_jog_left']));
   });
 
-  test.each(sheets)('%s: the same cells as pixel by pixel', (key, frames) => {
+  test.each(sheets)('%s: the same sole rows and cells as pixel by pixel', (key, frames) => {
     const p = page();
     const cells = p.contacts.of(key, frames);
     expect(cells.length).toBeGreaterThan(0);
-    expect(cells).toEqual(byPixel(p, key, frames));
+    const rows = byPixel(p, key, frames);
+    expect(p.contacts.soles(key, frames)).toEqual(rows);
+    expect(cells).toEqual(contactCells(rows));
   });
 
   test('asked for ahead, each slice reads one picture at most and a stop reads none', () => {
@@ -80,6 +82,16 @@ describe('the contact cells of the walk sheets', () => {
     expect(p.reads).toHaveLength(sheets.length);
     for (const [key, frames] of sheets) p.contacts.of(key, frames);
     expect(p.reads).toHaveLength(sheets.length);
+  });
+
+  test('a slice with no time left reads nothing and asks for another', () => {
+    const p = page();
+    p.contacts.ahead(sheets);
+    p.slices.shift()!(0);
+    expect(p.reads).toHaveLength(0);
+    expect(p.slices).toHaveLength(1);
+    p.slices.shift()!();
+    expect(p.reads).toHaveLength(1);
   });
 
   test('a sheet that is not loaded is passed over, and one a stop needs first is read then, once', () => {
