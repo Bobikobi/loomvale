@@ -3,7 +3,7 @@
   "format": 1,
   "type": "resource",
   "id": "core/painted-oaks-great",
-  "title": "Great oak trees",
+  "title": "Oak trees",
   "creator": "core",
   "node": {
     "output": "core/log",
