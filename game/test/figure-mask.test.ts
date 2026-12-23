@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vitest';
-import { layFigureMask } from '../src/figure-mask';
+import { layFigureMask, rowWith } from '../src/figure-mask';
 import { GRADE_FS } from '../src/grade-shader';
 import type { CasterCover } from '../src/pool-casters';
 
@@ -38,6 +38,12 @@ describe('her body less what stands in front of her', () => {
     alpha[0] = 0;
     const c = cover(10, 20, 0.5, 2, ['#', '#', '#', '#']);
     expect(lay([c, c], false, alpha)).toEqual({ taken: 3, rows: ['.###', '.###', '.###', '.###'] });
+  });
+  test('the rows sent are the ones that hold her', () => {
+    const px = new Uint8Array(32);
+    px[9] = 1;
+    px[19] = 1;
+    expect([rowWith(px, 8, 4, 0, 1), rowWith(px, 8, 4, 3, -1), rowWith(new Uint8Array(32), 8, 4, 0, 1)]).toEqual([1, 2, -1]);
   });
   test('the pass takes the grass over her feet off her frame', () => {
     expect(GRADE_FS).toContain('body *= 1.0 - texture2D(uGrass, uGrassCut.xy + q * uGrassCut.zw).a;');

@@ -56,6 +56,12 @@ export function layFigureMask(out: Uint8Array, stride: number, alpha: ArrayLike<
   return taken;
 }
 
+/** The first row of `px` (rows of `stride`, `h` of them) with anything in it from `from` on, walking by `by` (1 down, -1 up); -1 when there is none. */
+export function rowWith(px: Uint8Array, stride: number, h: number, from: number, by: 1 | -1): number {
+  for (let j = from; j >= 0 && j < h; j += by) for (let i = j * stride, e = i + stride; i < e; i++) if (px[i]) return j;
+  return -1;
+}
+
 type Wrapper = Phaser.Renderer.WebGL.Wrappers.WebGLTextureWrapper;
 type Renderer = Phaser.Renderer.WebGL.WebGLRenderer;
 
@@ -64,15 +70,21 @@ export class FigureMask {
   shown = false;
   texture: Wrapper | undefined;
   /** what it did, for a measure */
-  readonly counts = { laid: 0, uploads: 0 };
+  readonly counts = { laid: 0, uploads: 0, bytes: 0 };
   private readonly px = new Uint8Array(MASK_SIDE * MASK_SIDE);
   /** what the mask was laid from: her frame, her place and part, and each cover's name */
   private frame: unknown;
   private readonly at = [NaN, NaN, NaN, NaN, NaN, NaN, NaN];
   private readonly names: string[] = [];
   private taken = 0;
+  private w = 0;
+  private h = 0;
+  /** the rows of the texture that hold anything: they are sent again (cleared) with the new ones */
+  private top = 0;
+  private end = 0;
   /** the GL texture the pixels went into (a lost context gives the wrapper a new, empty one) */
   private held: unknown;
+  private sent: unknown;
 
   constructor(private readonly renderer: Renderer, private readonly art: number) {}
 
@@ -93,12 +105,15 @@ export class FigureMask {
       // the same sums as figureRect's, in the world
       const left = part.x - spr.displayOriginX + (spr.flipX ? 2 * spr.displayOriginX - spr.frame.realWidth : 0);
       const top = spr.y + spr.scaleY * (part.y - spr.displayOriginY);
+      if (w !== this.w || h !== this.h) this.px.fill(0);
+      this.w = w;
+      this.h = h;
       this.taken = layFigureMask(this.px, MASK_SIDE, alpha.alpha, alpha.w, part.x - f.x, part.y - f.y, w, h, spr.x + dx * left, top, dx, spr.scaleY, covers);
       this.counts.laid++;
       this.held = undefined;
     }
     if (this.taken === 0) return;
-    this.shown = (this.held !== undefined && this.held === this.texture?.webGLTexture) || this.upload(h);
+    this.shown = (this.held !== undefined && this.held === this.texture?.webGLTexture) || this.upload();
   }
 
   /** Whether anything the mask is laid from changed since the last time; keeps the new values. */
@@ -128,17 +143,26 @@ export class FigureMask {
     return true;
   }
 
-  /** The rows in use straight into the texture's own storage, no canvas (painted-front.ts uploadDirect). */
-  private upload(rows: number): boolean {
+  /** The rows with her in them (and those that held her before), straight into the texture's own storage, no canvas (painted-front.ts uploadDirect). */
+  private upload(): boolean {
     const r = this.renderer as unknown as { gl: WebGLRenderingContext; glTextureUnits: { bind(t: unknown, u: number): void }; glWrapper: { updateTexturing(o: unknown): void } };
     const gl = r.gl;
     if (gl.isContextLost()) return false;
+    // a texture just made, or made again after a lost context, is empty
+    if (this.texture?.webGLTexture !== this.sent) this.top = this.end = 0;
+    const first = Math.max(0, rowWith(this.px, MASK_SIDE, MASK_SIDE, 0, 1));
+    const last = rowWith(this.px, MASK_SIDE, MASK_SIDE, MASK_SIDE - 1, -1) + 1;
+    const from = this.end > this.top ? Math.min(first, this.top) : first;
+    const to = Math.max(last, this.end, from + 1);
     this.texture ??= this.renderer.createTexture2D(0, gl.LINEAR, gl.LINEAR, gl.CLAMP_TO_EDGE, gl.CLAMP_TO_EDGE, gl.ALPHA, null as unknown as object, MASK_SIDE, MASK_SIDE, false, true, false);
     r.glTextureUnits.bind(this.texture, 0);
     r.glWrapper.updateTexturing({ texturing: { flipY: false, premultiplyAlpha: false } });
-    gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, MASK_SIDE, rows, gl.ALPHA, gl.UNSIGNED_BYTE, this.px);
-    this.held = this.texture.webGLTexture;
+    gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, from, MASK_SIDE, to - from, gl.ALPHA, gl.UNSIGNED_BYTE, this.px.subarray(from * MASK_SIDE, to * MASK_SIDE));
+    this.top = first;
+    this.end = last;
+    this.held = this.sent = this.texture.webGLTexture;
     this.counts.uploads++;
+    this.counts.bytes += (to - from) * MASK_SIDE;
     return true;
   }
 
