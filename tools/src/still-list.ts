@@ -1,4 +1,5 @@
 /** The list of scenes `pnpm stills` takes (painted-stills.ts), read and checked; pure, so `pnpm remote stills` refuses a bad list before a machine works for it. */
+import { eveningShows } from '../../game/src/evening';
 
 export interface Still {
   name: string;
@@ -8,7 +9,7 @@ export interface Still {
   body?: [number, number];
   /** "HH:MM" */
   hour: string;
-  /** the game's day, 0 the first (a day runs from noon to noon): which evening it has; the day the game stands in when left out */
+  /** the game's day, 0 the first (a day runs from noon to noon): which evening it has; left out, an evening is day 1's (`dayFor`) and any other hour the day the game stands in */
   day?: number;
   sky: 'clear' | 'rain' | 'fog';
   /** 0 none to 3 heavy (sky.ts CLOUD_BUCKETS) */
@@ -123,6 +124,9 @@ export function byPage(stills: readonly Still[]): Map<string, Still[]> {
 }
 
 export const minuteOf = (hour: string): number => Number(hour.slice(0, 2)) * 60 + Number(hour.slice(3));
+
+/** The day a scene is taken on. Between 17:30 and 20:00 the day's number is in the picture (evening.ts), so a scene that names none is always on day 1, whose clear evening is the calm one, whatever scene the page drew before it. */
+export const dayFor = (s: Pick<Still, 'day' | 'hour'>): number | undefined => s.day ?? (eveningShows(minuteOf(s.hour)) ? 1 : undefined);
 
 /** WIDTHxHEIGHT, or nothing when it is not one. */
 export function readSize(text: string): { width: number; height: number } | undefined {

@@ -3,7 +3,7 @@ import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { holds, meanOf, notTaken } from '../src/painted-stills';
 import { knownHolds } from '../src/pixel-compare';
-import { byPage, MAX_STILLS, minuteOf, pageQuery, readSize, readStills } from '../src/still-list';
+import { byPage, dayFor, MAX_STILLS, minuteOf, pageQuery, readSize, readStills } from '../src/still-list';
 
 const one = { name: 'noon', at: [18, 3], hour: '13:00' };
 
@@ -97,6 +97,10 @@ describe('what a page shows', () => {
     expect(notTaken(fires, facts)).toBe('no fire burns at core/town-fire');
     expect(notTaken(fires, { ...facts, fires: ['own', 'core/town-fire'] })).toBeUndefined();
     expect(notTaken(scene, { ...facts, camp: ['core/campfire'] })).toMatch(/core\/campfire/);
+  });
+  it('takes an evening on day 1 when the scene names no day, so the scene before it does not choose its sunset', () => {
+    expect(['17:30', '18:30', '19:30', '20:00'].map((hour) => dayFor({ hour }))).toEqual([undefined, 1, 1, undefined]);
+    expect(dayFor({ hour: '18:30', day: 4 })).toBe(4);
   });
   it('counts an hour over midnight as near', () => {
     expect(notTaken(readStills([{ ...one, hour: '00:01' }])[0]!, { ...facts, minute: 1438, lit: 1439, rain: 0, light: false })).toBeUndefined();

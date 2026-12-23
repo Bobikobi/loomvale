@@ -607,6 +607,8 @@ export class WorldScene extends Phaser.Scene {
   private eveningDay = -1;
   private eveningSky: WeatherName | undefined;
   private eveningCloud = -1;
+  /** the sky it was chosen by was the day's own: the last state a server answered with may be from the day before */
+  private eveningFresh = false;
   private frameLook = { strength: 0.3, radius: 0.8 };
   private frameKey = '';
   /** the zoom the screen's size asks for, and whether the camera is held close on the returners' stone instead */
@@ -5115,17 +5117,18 @@ export class WorldScene extends Phaser.Scene {
   }
 
   /**
-   * The day's evening, chosen when the day or its sky changes. While the evening shows, a changed sky waits until it is over, so the colour never turns in one frame; the first word of the
-   * server's sky does not wait, nor does a sky a still or a test picks.
+   * The day's evening, chosen when the day or its sky changes. While the evening shows, a changed sky waits until it is over, so the colour never turns in one frame; a server's
+   * first word on the day's sky does not wait (until it comes, the phone holds yesterday's), nor does a sky a still or a test picks.
    */
-  private chooseEvening(day: number, sky: WeatherName | undefined, cloud: number, minute: number): void {
+  private chooseEvening(s: GameSession, day: number, sky: WeatherName | undefined, cloud: number, minute: number): void {
     const m = app.painted;
     if (!m) return;
     const forced = this.skyForce !== null || this.cloudForce !== null;
-    if (day === this.eveningDay && this.eveningSky !== undefined && !forced && eveningShows(minute)) return;
+    if (day === this.eveningDay && this.eveningSky !== undefined && this.eveningFresh && !forced && eveningShows(minute)) return;
     this.eveningDay = day;
     this.eveningSky = sky;
     this.eveningCloud = cloud;
+    this.eveningFresh = Math.floor(s.state.tick / this.b.params.day_length_ms) === day;
     this.gradeRows = (this.evenings ??= eveningRowsOf(m.scene))[eveningOf(day, sky, cloud)];
   }
 
@@ -5149,7 +5152,7 @@ export class WorldScene extends Phaser.Scene {
     this.cloudDay = k;
     // the painted land takes the day's sky too: under rain, fog or a sky of cloud its sun is overcast (painted-sun.ts), and a day with no clouds draws no drifting patches
     app.painted?.setSky(look.overcast, k > 0);
-    if (day !== this.eveningDay || sky !== this.eveningSky || k !== this.eveningCloud) this.chooseEvening(day, sky, k, minute);
+    if (day !== this.eveningDay || sky !== this.eveningSky || k !== this.eveningCloud) this.chooseEvening(s, day, sky, k, minute);
     // the patch comes to the clouds once it is baked; until then they stay hidden rather than show another weight of sky
     if (k > 0 && this.cloudShown !== k) {
       if (this.textures.exists(`fx-cloud-${k}`)) {
