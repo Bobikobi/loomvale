@@ -17,7 +17,7 @@ import { ART_PX } from '../../game/e2e/walk';
 import type { FeelLog } from './clip-gate-feel';
 import { buildLog, FeelRunError, RECORDER, type Capture } from './feel-record';
 import { futureLoadSetup } from './future-load';
-import { placeTile, sceneOf, SceneFault, type Scene } from './feel-scenes';
+import { FIRE_STAND, KINDLE_BESIDE_HER, placeTile, sceneOf, SceneFault, type Scene } from './feel-scenes';
 import { BUSY, FROZEN_CLOCK, MOVING_HOLDS, QUIET_ROLLS, SEEDED_RANDOM, STEP_MS } from './stepped-clock';
 
 /** The fewest frames a fixed-frame recording may ask for: a p90 of fewer is a guess. */
@@ -92,7 +92,7 @@ const PROBE = `(() => {
     let seen;
     w.openGather = function () {
       const was = seen;
-      const t = real(); proto.call(this); const ms = real() - t;
+      const t = real(); try { proto.call(this); } catch (e) { pr.err = String(e && e.stack).slice(0, 600); throw e; } const ms = real() - t;
       const f = this.coverField;
       if (f && f !== was) { seen = f; pr.readAll++; const ra = f.readAll; f.readAll = function (l) { pr.readAll++; return ra.call(this, l); }; pr.firstMs.push(+ms.toFixed(2)); }
       else pr.longestMs = Math.max(pr.longestMs, +ms.toFixed(2));
@@ -160,6 +160,12 @@ export async function recordCounters(o: CounterOptions): Promise<Record<string, 
       lap('light', await until(page, `Math.abs(window.__painted.litMinute - ${scene.minute}) <= 6`, `the light at minute ${scene.minute}`));
       if (scene.lantern) await page.eval(`(window.__game.world.lightLantern(), 1)`);
       if (scene.crowd) await page.eval(`(${futureLoadSetup()}, 1)`);
+      if (scene.fire) {
+        const put = `(() => { const g = window.__game, t = ${JSON.stringify(FIRE_STAND)}; g.session.pos = [t[0], t[1]]; g.session.state.player.at = [t[0], t[1]]; g.world.body.place(t); return 1; })()`;
+        await page.eval(put);
+        await step(page, 5);
+        console.log('KINDLE ' + JSON.stringify(await page.eval(KINDLE_BESIDE_HER)));
+      }
       let expects = 0;
       for (const e of scene.expects) expects += await until(page, e.js, `${scene.name}: ${e.what}`);
       lap('expects', expects);
