@@ -1,4 +1,5 @@
-import { readFileSync, writeFileSync } from 'node:fs';
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { dirname } from 'node:path';
 import { pathToFileURL } from 'node:url';
 
 import jpeg from 'jpeg-js';
@@ -1003,6 +1004,7 @@ function runCli(args: readonly string[]): void {
     palette: CORE_PALETTE,
     outline: outlineText === 'outline',
   });
+  mkdirSync(dirname(output), { recursive: true });
   writeFileSync(output, result.png);
   process.stdout.write(`${JSON.stringify({ grid: result.grid, logical: result.logical, colors: result.colors })}\n`);
 }

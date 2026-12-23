@@ -1,4 +1,6 @@
-import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { execFileSync } from 'node:child_process';
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -458,5 +460,20 @@ describe('a gap the drawing encloses, left in the key colour', () => {
   test('a purple the drawing means stays', () => {
     const result = importSprite(gapped([150, 60, 170], false), options);
     expect(alphaAt(result.png, 5, 5)).toBeGreaterThanOrEqual(128);
+  });
+});
+
+describe('the kit:import command', () => {
+  test('makes the folder of the picture it writes, as a first picture of a new kit needs', () => {
+    const dir = mkdtempSync(join(tmpdir(), 'kit-import-'));
+    try {
+      writeFileSync(join(dir, 'in.png'), noisyUpscale([originalSprite()], 12, 12, 8, 128, 128, [[16, 16]], false));
+      const out = join(dir, 'kit', 'items', 'out.png');
+      const cli = join(dirname(fileURLToPath(import.meta.url)), '..', 'src', 'kit', 'import.ts');
+      execFileSync(process.execPath, ['--import', 'tsx', cli, join(dir, 'in.png'), out, '16', '16'], { stdio: 'pipe' });
+      expect(PNG.sync.read(readFileSync(out)).width).toBe(16);
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
   });
 });

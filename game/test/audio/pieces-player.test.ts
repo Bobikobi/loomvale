@@ -5,7 +5,7 @@
  */
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 
-import { PiecePlayer } from '../../src/audio/pieces-player';
+import { PIECES_GAIN, PiecePlayer } from '../../src/audio/pieces-player';
 import { MUSIC_PREF_NAME } from '../../src/audio/source';
 import type { MusicState } from '../../src/audio/state';
 import { stepSeconds, type StepGround } from '../../src/audio/steps';
@@ -36,7 +36,11 @@ class FakeNode {
   readonly ratio = new FakeParam();
   readonly playbackRate = new FakeParam();
   fftSize = 32;
-  connect<T>(node: T): T { return node; }
+  readonly into: unknown[] = [];
+  connect<T>(node: T): T {
+    this.into.push(node);
+    return node;
+  }
   disconnect(): void {}
   start(): void {}
   stop(): void {}
@@ -268,6 +272,39 @@ describe('the files and play', () => {
     expect(FakeAudio.made[0]!.playing).toBe(false);
   });
 
+  test('a muted game on the synth plays no piece either', async () => {
+    const { sound, fetched } = await page({ [MUSIC_PREF_NAME]: '{"source":"synth"}' });
+    sound.music('valley', 1500);
+    sound.unlock();
+    sound.playBegan();
+    await settle(3_000);
+    sound.setMuted(true);
+    await settle(3_000);
+    expect(sound.state().playing).toBeNull();
+    expect(fetched).not.toHaveBeenCalled();
+  });
+
+  test('a tab in the background asks for no new file, and asks once it is back in front', async () => {
+    const seen: (() => void)[] = [];
+    const tab = { hidden: false, addEventListener: (type: string, listener: () => void) => void (type === 'visibilitychange' && seen.push(listener)) };
+    vi.stubGlobal('document', tab);
+    const { sound, fetched } = await page();
+    sound.music('valley', 1500);
+    sound.unlock();
+    sound.playBegan();
+    await settle(3_000);
+    tab.hidden = true;
+    for (const listener of seen) listener();
+    sound.music('night', 2000);
+    await settle(3_000);
+    expect(sound.state().fetched).toEqual(['music/routine.ogg']);
+    expect(fetched).not.toHaveBeenCalled();
+    tab.hidden = false;
+    for (const listener of seen) listener();
+    await settle(3_000);
+    expect(sound.state().fetched).toEqual(['music/routine.ogg', 'music/night.ogg']);
+  });
+
   test('a browser that refuses the element outside a tap gets the synth, and the next tap the file', async () => {
     const taps: (() => void)[] = [];
     vi.stubGlobal('document', { addEventListener: (_type: string, listener: () => void) => taps.push(listener) });
@@ -281,6 +318,51 @@ describe('the files and play', () => {
     await settle();
     expect(player.now()).toEqual({ state: 'routine', source: 'real' });
   });
+
+  test('a routine whose line drops while the next piece loads is not taken for one that still sounds', async () => {
+    const player = new PiecePlayer(fakeContext().context, new FakeNode() as unknown as AudioNode, { fetcher: (() => new Promise(() => undefined)) as unknown as typeof fetch });
+    player.play('routine', 'real', 2_000);
+    await settle();
+    player.play('night', 'real', 2_000);
+    FakeAudio.made[0]!.emit('error');
+    player.play('routine', 'real', 2_000);
+    await settle();
+    expect(player.now()).toEqual({ state: 'routine', source: 'synth' });
+  });
+
+  test('the routine asked for while the sound still sleeps plays once it wakes, in a browser that loads only what it plays', async () => {
+    const { context } = fakeContext();
+    const woken = new Set<() => void>();
+    Object.assign(context, {
+      state: 'suspended',
+      addEventListener: (_type: string, listener: () => void) => woken.add(listener),
+      removeEventListener: (_type: string, listener: () => void) => woken.delete(listener),
+    });
+    const player = new PiecePlayer(context, new FakeNode() as unknown as AudioNode);
+    player.play('routine', 'real', 2_000);
+    await settle();
+    expect(FakeAudio.made[0]!.playing).toBe(false);
+    Object.assign(context, { state: 'running' });
+    for (const listener of woken) listener();
+    await settle();
+    expect(FakeAudio.made[0]!.playing).toBe(true);
+    // and a routine that is over listens no more
+    player.play(null, 'real', 500);
+    await settle(3_000);
+    expect(woken.size).toBe(0);
+  });
+});
+
+test.each(['real', 'synth'] as const)('a jingle ducks the music from the %s source', async (source) => {
+  const { sound, gains } = await page({ [MUSIC_PREF_NAME]: JSON.stringify({ source }) });
+  sound.music('valley', 1500);
+  sound.unlock();
+  sound.playBegan();
+  await settle(3_000);
+  sound.jingle('quest');
+  const duck = gains.find((g) => g.gain.ramps.some((r) => r.value === 0.3));
+  // the pieces' own level (2.4) goes into the ducked gain, whichever source plays under it
+  expect(gains.find((g) => g.gain.value === PIECES_GAIN)!.into).toContain(duck);
 });
 
 describe('a change of music', () => {

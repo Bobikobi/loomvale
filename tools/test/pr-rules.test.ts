@@ -234,6 +234,27 @@ describe('the tree line', () => {
       expect(treeForm(line.slice('Tree: '.length)), line).toBe('unreadable');
     }
   });
+  it('gives a notice, not a failure, for a line that says where the work sits in the wrong form', () => {
+    for (const line of ['Tree: none - CI only, nothing a player grows in', 'Tree: no change a player can grow in', 'Tree: the woodcutting school, felling-line', 'Tree: travel - path-read']) {
+      const v = decide([docs], line);
+      expect(v.tree, line).toBe('loose');
+      expect(v.problems, line).toEqual([]);
+      expect(v.warnings.join(), line).toMatch(/none of the three forms.*A notice/);
+    }
+  });
+  it('keeps a line in a form in its form, whatever words follow it', () => {
+    expect(decide([docs], 'Tree: travel/path-read, sure-foot (the crossing comes later)').tree).toBe('nodes');
+    expect(decide([docs], 'Tree: none: nothing to fill in, CI only').tree).toBe('none');
+  });
+  it('still fails a body with no line, a bare none, one word, a stock answer and a placeholder left in', () => {
+    const says = ['Tree: none', 'Tree: n/a', 'Tree: none - n/a', 'Tree: yes', 'Tree: n/a - code change', 'Tree: not applicable', 'Tree: to be filled', 'Tree: TODO later',
+      'Tree: none - <why nothing a player can grow in changes>', 'Tree: the woodcutting school, node to be decided'];
+    for (const body of ['', 'What this adds: a fix', ...says]) {
+      const v = decide([docs], body);
+      expect(v.problems, body).toHaveLength(1);
+      expect(v.warnings, body).toEqual([]);
+    }
+  });
 });
 
 describe('reading', () => {
@@ -408,9 +429,22 @@ describe('the code review and security review lines (track #1385)', () => {
     });
     it.each([
       ['another number', 'Code review: high #1399 - clean', /ran on #1399 and this pull request is #1400/],
+      ['another number in a loose line', 'Code review: #1399 clean', /ran on #1399 and this pull request is #1400/],
       ['no number', 'Code review: high - clean', /not the form/],
-      ['no level', 'Code review: #1400 - clean', /not the form/],
-      ['a made-up level', 'Code review: maximal #1400 - clean', /not the form/],
+      ['no number and many words', 'Code review: ran it, two findings fixed, none left', /not the form/],
+      ['a number and no outcome but a skip', 'Code review: #1400 n/a', /not the form/],
+      ['a review that did not run', 'Code review: maximal #1400 - not run yet', /not the form/],
+      ['a review that did not run, in brackets', 'Code review: #1400 (skipped)', /not the form/],
+      ['a review still to come', 'Code review: high #1400 (pending)', /not the form/],
+      ['a review not yet run', 'Code review: #1400 review not yet run', /not the form/],
+      ['a review that failed to run', 'Code review: #1400 - failed to run', /not the form/],
+      ['a review never run, in a loose line', 'Code review: #1400 was never run on this branch', /not the form/],
+      ['no review, in a loose line', 'Code review: #1400 no review, a rename only', /not the form/],
+      ['a review to be run, in a loose line', 'Code review: #1400 to be run before landing', /not the form/],
+      ['a level that is not one and nothing else', 'Code review: max #1400', /not the form/],
+      ['the level after the number and nothing else', 'Code review: #1400 high', /not the form/],
+      ['words that only name the run', 'Code review: ran on PR #1400', /not the form/],
+      ['one word of outcome outside the form', 'Code review: #1400 - clean', /not the form/],
       ['no outcome', 'Code review: high #1400', /not the form/],
       ['an empty outcome after the dash', 'Code review: high #1400 -', /not the form/],
       ['the template placeholder', 'Code review: <low | medium | high | xhigh> #<n> - <outcome>', /Run \/code-review/],
@@ -424,12 +458,94 @@ describe('the code review and security review lines (track #1385)', () => {
       expect(late.problems).toHaveLength(1);
       expect(late.problems[0]).toMatch(message);
     });
+    it.each([
+      ['no level', 'Code review: #1400 - nothing found'],
+      ['a made-up level', 'Code review: maximal #1400 - two findings fixed'],
+      ['no dash', 'Code review: high #1400 two findings fixed, none left'],
+      ['the number after the outcome', 'Code review: high, nothing found (#1400)'],
+      ['an issue named before this pull request', 'Code review: high, fixed the two from #1385 (#1400)'],
+      ['a fix that names something never started', 'Code review: #1400 fixed the listener that never started'],
+      ['no findings left, said with the word review', 'Code review: #1400 no review findings left open'],
+    ])('gives a notice for %s: the number and the outcome are there, the form is not', (_case, body) => {
+      const v = run([code], body, onTheDay);
+      expect(v.problems).toEqual([]);
+      expect(v.warnings).toHaveLength(1);
+      expect(v.warnings[0]).toMatch(/gives an outcome but is not the form.*A notice/);
+    });
     it('is never asked of a pull request that changes no code, and a line written anyway is no problem', () => {
       expect(run([docs], 'Code review: whatever', onTheDay).problems).toEqual([]);
       expect(run([docs], 'Code review: high #1 - clean', onTheDay).warnings).toEqual([]);
     });
     it('skips the number check only when the number is not known', () => {
       expect(decide([code], `Code review: low #7 - ok\n${tree}`, { now: onTheDay }).problems).toEqual([]);
+    });
+    it.each([
+      'not run',
+      'not run yet, the branch is still moving',
+      'Not yet run',
+      'not done',
+      'was not run on this one',
+      'skipped',
+      'skipped: a small change',
+      'pending',
+      'n/a',
+      'TBD',
+      'to be run before landing',
+      '(not run)',
+      'not run - the branch is still moving',
+      'could not run',
+      "couldn't run here",
+      "wasn't run",
+      "hasn't been run yet",
+      'never run',
+      'review not run',
+      'code review skipped',
+      'the review was not run on this one',
+      'no review',
+      'no review needed, docs-like change',
+      'not needed, a rename only',
+      '<outcome>',
+      '<pending>',
+      'not run (small change)',
+      'skipped (docs only)',
+      '**not run**',
+      '`skipped`',
+      'not run in this session',
+      'skipped this time',
+      "can't run here",
+      'cannot run',
+      "won't run on a docs change",
+      'wasn\u2019t run',
+      'not performed',
+    ])('counts a line in the form whose outcome reports no review as missing: %s', (outcome) => {
+      const late = run([code], `Code review: medium #1400 - ${outcome}`, onTheDay);
+      expect(late.problems).toHaveLength(1);
+      expect(late.problems[0]).toMatch(/reports no review/);
+      expect(late.warnings).toEqual([]);
+    });
+    it.each([
+      'two findings fixed; the browser tests were not run here',
+      'no findings; the skipped bush of the first commit is covered by a test',
+      'one finding, not taken: the pending rename lands with its own change',
+      'nothing found',
+      'none found',
+      'no bug in the code',
+      'skipped one nit, fixed the other two',
+      'skip-link focus bug found and fixed',
+      'pending-state race found and fixed',
+      'Not done: one nit left; two fixed',
+      'todo comment removed',
+      'not yet fixed: one nit, answered in the thread',
+      'not needed guard removed',
+      'no review findings left open',
+      'never run twice: the timer starts once now',
+      '<canvas> leak fixed, none left',
+      '`<T>` cast bug found and fixed',
+      'Skipped: the two naming nits; the real bug fixed',
+      'pending: one owner question; three findings fixed',
+      'skipped for style one nit, fixed two',
+    ])('reads only how the outcome begins, so a review that ran passes: %s', (outcome) => {
+      expect(run([code], `Code review: medium #1400 - ${outcome}`, onTheDay)).toMatchObject({ problems: [], warnings: [] });
     });
   });
 
@@ -502,8 +618,45 @@ describe('the code review and security review lines (track #1385)', () => {
     it.each(['n/a - code change', 'N/A', 'none needed here', 'skipped for now', 'not needed at all'])('is not met by the stock skip answer "%s"', (answer) => {
       expect(run([workflow], `Security review: ${answer}`).problems.join()).toMatch(/security-review/);
     });
+    it.each([
+      'not run yet, later',
+      'not run on this change',
+      'pending, will run before landing',
+      'to be run after the rebase',
+      "can't run here, the tool is missing",
+      'the security review was not run',
+      'TBD by the manager',
+      'no review needed, a comment only',
+      '(not run) small change',
+      'not run yet, nothing checked',
+      'pending, will be checked later',
+      'not run, to be verified after the rebase',
+      '/security-review not run yet',
+      'security-review pending, will run later',
+      'no security review yet',
+      "haven't run it yet",
+      'we did not run it yet',
+      '**Status:** not run yet',
+      'not run on this change, it is a comment',
+      'not run as the change is one comment',
+      "won't run on a docs change",
+    ])('is not met by a line that reports no review: "%s"', (answer) => {
+      const v = run([workflow], `Security review: ${answer}`);
+      expect(v.problems).toHaveLength(1);
+      expect(v.problems[0]).toMatch(/Run \/security-review on it/);
+    });
     it('accepts a real outcome that starts with "no"', () => {
       expect(run([workflow], 'Security review: no findings in the workflow permissions').problems).toEqual([]);
+    });
+    it.each([
+      'no secrets, no new permissions',
+      'not run as root: the job drops to the runner user',
+      'pending-request replay found and fixed, the nonce is checked first',
+      'one finding fixed: the token was read before the session check; nothing else, the dev page was not run in production',
+      'the workflow never runs on a fork: it reads only the base',
+      '/security-review found one thing, fixed: the token was logged',
+    ])('accepts a real outcome that only mentions such words: "%s"', (answer) => {
+      expect(run([workflow], `Security review: ${answer}`).problems).toEqual([]);
     });
     it('is found below an untouched placeholder line', () => {
       expect(run([workflow], `Security review: <outcome>\n${sec}`).problems).toEqual([]);

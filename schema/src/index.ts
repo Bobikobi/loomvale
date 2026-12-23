@@ -535,17 +535,30 @@ export const SearchBody = Type.Object(
           description:
             'The character (an npc id) whose home holds the searchable, a desk inside the room: it is searched from the step of that home\'s door while the home\'s `when` holds, never from outside or without the key. Exactly one of `prop` and `home` is given. A later `room` or `floor` beside it says which room of the home (DECISIONS 2026-12-21).',
         }),
+        piece: Type.Optional(
+          Type.String({
+            pattern: '^[a-z][a-z0-9_]*$',
+            maxLength: 40,
+            description: 'Only beside `home`: the piece of the room it is searched at, by its name in the room\'s own data ("wood_basket"). Left out: the desk. One searchable to a home and piece, and only a piece the room offers a search at (tools/src/search.ts SEARCHED_PIECES).',
+          }),
+        ),
       },
       {
         additionalProperties: false,
         description:
-          'Where it hangs: a map prop (its `id`) or a character\'s home. Pressing A beside the prop, or at the thing inside the home, opens a window of what is inside. Nothing is put into it; it refills once a day at dawn (docs/design/SEARCH.md).',
+          'Where it hangs: a map prop (its `id`) or a character\'s home. Pressing A beside the prop, or at the thing inside the home, opens a window of what is inside. Nothing is put into it; it refills once a day at dawn, or never with `once` (docs/design/SEARCH.md).',
       },
+    ),
+    once: Type.Optional(
+      Type.Literal(true, {
+        description:
+          'A find that comes once: the rows are drawn at a player\'s first search and never again, and what is not taken stays inside. Each row then has chance_pct 100, so nobody who looks finds nothing for good. What only such a find gives is a bonus: nothing else in the content may ask for it (docs/design/GAME_RULES.md G104).',
+      }),
     ),
   },
   {
     additionalProperties: false,
-    description: 'A searchable: a table of rows drawn once a day. It takes no tool. A treasure file carries `search` or `dig`, never both.',
+    description: 'A searchable: a table of rows drawn once a day (or once a player, with `once`). It takes no tool. A treasure file carries `search` or `dig`, never both.',
   },
 );
 
@@ -820,7 +833,16 @@ export const QuestStep = Type.Union([
   Type.Object({ kind: Type.Literal('bring'), item: Id, qty: Int(1, 99) }, { additionalProperties: false }),
   Type.Object({ kind: Type.Literal('make'), recipe: Id }, { additionalProperties: false }),
   Type.Object({ kind: Type.Literal('restore'), restore: Id }, { additionalProperties: false }),
-  Type.Object({ kind: Type.Literal('build'), camp: Id }, { additionalProperties: false }),
+  Type.Object(
+    {
+      kind: Type.Literal('build'),
+      camp: Id,
+      where: Type.Optional(
+        Type.String({ minLength: 1, maxLength: 80, description: 'Where the camp part is built, in the words after "build a Campfire": "by the mill, south of the road". What a player can see from there, no name nobody told them.' }),
+      ),
+    },
+    { additionalProperties: false },
+  ),
   Type.Object({ kind: Type.Literal('visit'), slot: Id }, { additionalProperties: false }),
   Type.Object(
     { kind: Type.Literal('tend'), fire: Type.Union([Id, Type.Literal('own')]) },
@@ -2371,7 +2393,7 @@ const Slot = Type.Object(
   { additionalProperties: false },
 );
 
-/** A slot of a whole map, which may name the tiles its dig spots stand on: they depend on the map's picture, so they live beside it and not in the treasure. */
+/** A slot of a whole map, which may name the tiles its nodes or dig spots stand on: they depend on the map's picture, so they live beside it and not in the resource or the treasure. */
 const MapSlot = Type.Object(
   {
     ...Slot.properties,
@@ -2379,7 +2401,7 @@ const MapSlot = Type.Object(
       Type.Array(Tile('A tile inside the slot, in map tiles.'), {
         minItems: 1,
         maxItems: 8,
-        description: "The tiles the slot's dig spots stand on, one for each of the treasure's `count`, in the order of their numbers: for a slot whose picture hides some of its ground. Left out, the spots are laid over the slot by themselves.",
+        description: "The tiles the slot's nodes to gather or dig spots stand on, one for each of the resource's or treasure's `count`, in the order of their numbers: for a slot whose picture hides some of its ground. Left out, they are laid over the slot by themselves.",
       }),
     ),
   },
@@ -3000,6 +3022,42 @@ export const MapBody = Type.Object(
           maxItems: 400,
           description:
             'Tiles a node to gather or a spot to dig stood on before it moved (DECISIONS.md, 2026-12-22): a logged `gather` or `dig` beside one of them is played again as it was, so an opening or an account that worked there still replays. A live one there is refused as too far away. A node that moves twice has a row for each tile.',
+        },
+      ),
+    ),
+    moved_props: Type.Optional(
+      Type.Array(
+        Type.Object(
+          {
+            id: { ...Id, description: 'The id of the prop, e.g. "core/hollow-log".' },
+            x: Int(0, 1023),
+            y: Int(0, 1023),
+            last_content: Type.String({ minLength: 1, maxLength: 40, description: 'The last release whose map had the prop on this tile, e.g. "0.1.22". Display only: the kernel never reads it.' }),
+          },
+          { additionalProperties: false },
+        ),
+        {
+          maxItems: 100,
+          description:
+            'Tiles a prop that can be searched stood on before it moved: a logged `search` or `take` beside one of them is played again as it was, so an opening or an account that searched it there still replays. A live one there is refused as too far away. A prop that moves twice has a row for each tile.',
+        },
+      ),
+    ),
+    moved_stones: Type.Optional(
+      Type.Array(
+        Type.Object(
+          {
+            spot: Type.Integer({ minimum: 0, maximum: 1023, description: 'The place of the spot in `stones.spots`, counted from 0: a save keeps a lifted stone by it, so the list is never sorted.' }),
+            x: Int(0, 1023),
+            y: Int(0, 1023),
+            last_content: Type.String({ minLength: 1, maxLength: 40, description: 'The last release whose map had the stone on this tile, e.g. "0.1.22". Display only: the kernel never reads it.' }),
+          },
+          { additionalProperties: false },
+        ),
+        {
+          maxItems: 100,
+          description:
+            'Tiles a loose stone of `stones.spots` lay on before its spot moved: a logged `lift` on one of them takes the stone of that spot, so an opening or an account that lifted it there still replays. A live lift there finds nothing. A spot that moves twice has a row for each tile.',
         },
       ),
     ),
