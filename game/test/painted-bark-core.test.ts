@@ -210,6 +210,19 @@ describe('tree kinds: one signature each, apart from one another and inside the 
     expect(jumps('fig_tree')).toBeLessThan(jumps('tree_oak') / 3);
   });
 
+  it('the fig\'s own ramps are the place\'s, averaged: run docs/art/reuse/painted-bark/even.py after ramps.py', () => {
+    const own = set.kinds.fig!.ramps!;
+    for (const k of ['leaf', 'wood'] as const) {
+      expect(own[k].length).toBe(512);
+      for (let s = 0; s < 512; s += 37) {
+        const at = Math.floor(((s + 0.5) * ramps[k].length) / 512);
+        let near = ramps[k].slice(Math.max(0, at - 40), at + 41);
+        if (k === 'leaf') near = near.map((c) => ({ c, a: labOf(c[0], c[1], c[2])[1] })).sort((p, q) => p.a - q.a).slice(0, Math.ceil(near.length / 2)).map(({ c }) => c);
+        for (const ch of [0, 1, 2] as const) expect(Math.abs(own[k][s]![ch] - near.reduce((n, c) => n + c[ch], 0) / near.length), `${k} ${s}`).toBeLessThan(1);
+      }
+    }
+  });
+
   it('trunkMean reads a mean colour, and kindGap is 0 for the same', () => {
     const d = new Uint8ClampedArray([120, 80, 40, 255, 120, 80, 40, 255]);
     const m = trunkMean(d, Int32Array.from([0, 1]))!;
