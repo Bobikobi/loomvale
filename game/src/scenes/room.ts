@@ -102,7 +102,7 @@ export function queueRoomSheets(scene: Phaser.Scene, b: Bundle, playerFrame: (di
 }
 
 /** A door that never opens answers in one line. */
-const SHUT_DOOR: HomeFace = { label: 'Try the door', act: { kind: 'note', text: 'The washroom door is shut.', by: '' } };
+const SHUT_DOOR: HomeFace = { label: 'Try the door', act: { kind: 'note', text: 'The door is shut.', by: '' } };
 
 const same = (a: Outside, b: Outside | undefined): boolean => !!b && (Object.keys(a) as (keyof Outside)[]).every((k) => a[k] === b[k]);
 
