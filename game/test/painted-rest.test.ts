@@ -4,6 +4,7 @@ import { app } from '../src/app';
 import { ClipPlayer, DEFERRED_CLIPS, type ClipSprite, type ClipVerb } from '../src/clips';
 import { RICH } from '../src/config';
 import type { Dir } from '../src/input';
+import { MomentLight } from '../src/moment-light';
 import type { PoolCaster } from '../src/painted-pool';
 import { WorldScene } from '../src/scenes/world';
 import { Walker, facingFor, type Facing8 } from '../src/walking';
@@ -120,7 +121,7 @@ function harness({ omitAltSide = false } = {}) {
     cameras: { main: { worldView: { x: 0, y: 0, right: 100, bottom: 100, width: 100, height: 100 } } },
     fogs: [], cloudBake: [], refreshIn: Infinity, shade: { setFillStyle: nothing },
     stillReports: { frame: nothing }, cast: undefined, pool: undefined, people: [],
-    lamps: [{ x: 20, y: 20, head: 24 }], windows: [], dark: { setVisible: nothing },
+    momentGlow: new MomentLight(), lamps: [{ x: 20, y: 20, head: 24 }], windows: [], dark: { setVisible: nothing },
     kitCasters: empty, townCasters: empty, coversOf: empty, fireLights: empty,
     normals: { of: vi.fn(() => ({})) },
     // no GPU: the night's pools, made at the first dark hour, lay nothing here
