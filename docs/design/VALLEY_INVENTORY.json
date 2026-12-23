@@ -6222,7 +6222,7 @@
     {
       "id": "core/painted-oaks#1",
       "kind": "node",
-      "where": "16,11",
+      "where": "16,9",
       "state": "rich",
       "frames": null,
       "note": "gives core/log; core/base-kit:props/tree_oak",
@@ -6232,7 +6232,7 @@
     {
       "id": "core/painted-oaks#10",
       "kind": "node",
-      "where": "17,19",
+      "where": "17,17",
       "state": "rich",
       "frames": null,
       "note": "gives core/log; core/base-kit:props/tree_oak",
@@ -6242,7 +6242,7 @@
     {
       "id": "core/painted-oaks#11",
       "kind": "node",
-      "where": "18,19",
+      "where": "19,19",
       "state": "rich",
       "frames": null,
       "note": "gives core/log; core/base-kit:props/tree_oak",
@@ -6252,7 +6252,7 @@
     {
       "id": "core/painted-oaks#12",
       "kind": "node",
-      "where": "12,20",
+      "where": "16,19",
       "state": "rich",
       "frames": null,
       "note": "gives core/log; core/base-kit:props/tree_oak",
@@ -6262,7 +6262,7 @@
     {
       "id": "core/painted-oaks#13",
       "kind": "node",
-      "where": "15,20",
+      "where": "18,18",
       "state": "rich",
       "frames": null,
       "note": "gives core/log; core/base-kit:props/tree_oak",
@@ -6282,7 +6282,7 @@
     {
       "id": "core/painted-oaks#2",
       "kind": "node",
-      "where": "12,12",
+      "where": "16,11",
       "state": "rich",
       "frames": null,
       "note": "gives core/log; core/base-kit:props/tree_oak",
@@ -6292,7 +6292,7 @@
     {
       "id": "core/painted-oaks#3",
       "kind": "node",
-      "where": "16,12",
+      "where": "12,12",
       "state": "rich",
       "frames": null,
       "note": "gives core/log; core/base-kit:props/tree_oak",
@@ -6302,7 +6302,7 @@
     {
       "id": "core/painted-oaks#4",
       "kind": "node",
-      "where": "13,13",
+      "where": "15,12",
       "state": "rich",
       "frames": null,
       "note": "gives core/log; core/base-kit:props/tree_oak",
@@ -6312,7 +6312,7 @@
     {
       "id": "core/painted-oaks#5",
       "kind": "node",
-      "where": "12,14",
+      "where": "16,12",
       "state": "rich",
       "frames": null,
       "note": "gives core/log; core/base-kit:props/tree_oak",
@@ -6322,7 +6322,7 @@
     {
       "id": "core/painted-oaks#6",
       "kind": "node",
-      "where": "14,17",
+      "where": "13,13",
       "state": "rich",
       "frames": null,
       "note": "gives core/log; core/base-kit:props/tree_oak",
@@ -6332,7 +6332,7 @@
     {
       "id": "core/painted-oaks#7",
       "kind": "node",
-      "where": "17,17",
+      "where": "12,14",
       "state": "rich",
       "frames": null,
       "note": "gives core/log; core/base-kit:props/tree_oak",
@@ -6342,7 +6342,7 @@
     {
       "id": "core/painted-oaks#8",
       "kind": "node",
-      "where": "18,17",
+      "where": "13,16",
       "state": "rich",
       "frames": null,
       "note": "gives core/log; core/base-kit:props/tree_oak",
@@ -6352,7 +6352,7 @@
     {
       "id": "core/painted-oaks#9",
       "kind": "node",
-      "where": "12,19",
+      "where": "14,17",
       "state": "rich",
       "frames": null,
       "note": "gives core/log; core/base-kit:props/tree_oak",

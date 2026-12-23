@@ -3762,9 +3762,12 @@ export class WorldScene extends Phaser.Scene {
     this.glints = [];
     this.glintSpots = [];
     for (const t of targets) {
-      const cx = Math.round((t.x + 0.5) * T);
-      const top = Math.round((t.y + 1) * T - t.h);
-      this.glintSpots.push({ x: cx, top, ground: (t.y + 1) * T });
+      // over a tree of the painting they rise from the drawn crown, which can stand a tile beside its node
+      const [fx, ground] = app.painted?.treeFoot(t.x, t.y) ?? [(t.x + 0.5) * T, (t.y + 1) * T];
+      const h = app.painted?.treeHeight(t.x, t.y) ?? t.h;
+      const cx = Math.round(fx);
+      const top = Math.round(ground - h);
+      this.glintSpots.push({ x: cx, top, ground });
       const emitter = this.add
         .particles(cx, top, 'fx-spark', {
           x: { min: -6, max: 6 },
@@ -3777,7 +3780,7 @@ export class WorldScene extends Phaser.Scene {
           emitting: false,
         })
         .setDepth(DEPTH.fx);
-      const g: Local = { emitter, rect: new Phaser.Geom.Rectangle(cx - 12, top - 16, 24, 24 + t.h) };
+      const g: Local = { emitter, rect: new Phaser.Geom.Rectangle(cx - 12, top - 16, 24, 24 + h) };
       this.glints.push(g);
       this.locals.push(g);
     }
