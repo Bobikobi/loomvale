@@ -165,6 +165,17 @@ export const WATER_STATES: Readonly<Record<string, WaterState>> = {
     body: [110, 0.2, 0.22, 0.35], patch: [30, 20, 7, 0.14], net: [14, 7, 0.22, 0], net2: [0.1, 5, 1.6, 0.05], top: [0.5, 0.58, 0.22, 0.36],
     shore: [0, 0, 9, 0], wave: [0, 0, 18, 1], swell: [0, 2, 0, 0], marks: [0.15, 5, 0.72, 1], flow: [0, 0, 0, 1], grain: [0.4, 0.38, 0.7, 1.6], rain: [0, 16, 5, 0.7],
   },
+  /** two probes of the trial, never a look: the calm ramp and a grey ramp as flat tones by the bank's distance, to read what the hour's light and the grade make of a colour */
+  probe: {
+    shal: [0.5, 0.74, 0.68, 1], mid: [0.27, 0.54, 0.53, 1], deep: [0.15, 0.36, 0.39, 6], depth: [0.1, 0.2, 0, 150], ramp: [0, 1, 0, 0],
+    body: [170, 0, 0, 0], patch: [52, 30, 8, 0], net: [14, 7, 0.24, 0], net2: [0, 5, 1.6, 0], top: [0.34, 0.6, 0.6, 0],
+    shore: [0, 0, 9, 0], wave: [0, 0, 18, 1], swell: [0, 2, 0, 0], marks: [0, 5, 0.72, 1], flow: [0, 0, 0, 0], grain: [0, 0.38, 0.7, 1.6], rain: [0, 16, 5, 0.7],
+  },
+  grey: {
+    shal: [0.9, 0.9, 0.9, 1], mid: [0.5, 0.5, 0.5, 1], deep: [0.1, 0.1, 0.1, 8], depth: [0.1, 0.2, 0, 150], ramp: [0, 1, 0, 0],
+    body: [170, 0, 0, 0], patch: [52, 30, 8, 0], net: [14, 7, 0.24, 0], net2: [0, 5, 1.6, 0], top: [0.5, 0.5, 0.5, 0],
+    shore: [0, 0, 9, 0], wave: [0, 0, 18, 1], swell: [0, 2, 0, 0], marks: [0, 5, 0.72, 1], flow: [0, 0, 0, 0], grain: [0, 0.38, 0.7, 1.6], rain: [0, 16, 5, 0.7],
+  },
 };
 const LOOK = typeof location === 'undefined' ? '' : (new URLSearchParams(location.search).get('waterlook') ?? '');
 /** whether this page draws the water from a state */
