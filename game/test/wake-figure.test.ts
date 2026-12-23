@@ -3,6 +3,8 @@ import type { Bundle, SpriteInfo } from '@game/kernel';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import bundle from '../src/generated/bundle.json';
 import { app } from '../src/app';
+import { SAVE_KEY } from '../src/config';
+import { Session } from '../src/session';
 import { uiOriginals } from '../src/cast-scale-ui';
 import type { ClipSprite } from '../src/clips';
 import { WAKE_HOLD_MS, figureSheets, roomFigure } from '../src/figure-base';
@@ -95,6 +97,17 @@ describe('waking', () => {
     w.ask();
     expect(w.asked).toEqual(figureSheets(b, player('core/elf'), ''));
     expect(w.asked[0]).toBe(`${kit}elf_idle_front`);
+  });
+
+  test('the title reads who a saved game is before Continue is pressed, and a save it cannot read names nobody', () => {
+    const saved = (text: string | null) => {
+      vi.stubGlobal('localStorage', { getItem: (key: string) => (key === SAVE_KEY ? text : null) });
+      return Session.savedFigure();
+    };
+    const file = (state: string) => JSON.stringify({ v: 2, state });
+    expect(saved(file(JSON.stringify({ player: { race: 'core/elf', look: 1 } })))).toEqual({ race: 'core/elf', look: 1 });
+    expect(saved(file(JSON.stringify({ player: { race: 'core/elf' } })))).toEqual({ race: 'core/elf', look: 0 });
+    for (const bad of [null, 'x', file('x'), file('{}'), file(JSON.stringify({ player: { race: '' } }))]) expect(saved(bad)).toBeUndefined();
   });
 
   test('a sheet asked for on the race card is here at the waking: no dark at all', () => {
