@@ -79,7 +79,7 @@ export const STILL: StillNumbers = {
   /** the night's shore (nightOf): the water's first `to` art px from the bank are `lift` L* lighter and turn to `tint` by `mix`, only where the painting is `clear` (its blue over its red, 0 to 1), so the light
    * ends in the shallows and not on wet sand. The wave the painter drew at the bank (its luma in `luma`, up to `lineTo` art px off) gets `line` L* more: THE number of a brighter or a darker line.
    * Where the water's field ends, across the painted wave, it gets `edge` at most: with 14 there the field's own steps showed as a torn edge. */
-  shore: { lift: 11, to: 14, tint: [0.5, 1.02, 1.16], mix: 0.8, clear: [-0.16, 0.04], line: 7, edge: 7, luma: [0.62, 0.72], lineTo: [2, 5] },
+  shore: { lift: 11, to: 14, tint: [0.5, 1.02, 1.16], mix: 0.8, clear: [-0.16, 0.04], line: 10, edge: 7, luma: [0.62, 0.72], lineTo: [2, 5] },
   /** encoded brightness 0.126 is L* 12; the margin is for the light the estimate leaves out (normal map, a cast shadow) */
   floor: 0.19,
   maxStep: 11,
