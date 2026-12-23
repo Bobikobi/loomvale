@@ -36,3 +36,22 @@ test('a tree with no reading leans as its kind and height do, and so does a read
   for (const { i } of unread) for (const h of [30, 83, 160]) expect(lean({ i, kind: 'oak', w: 60, h })).toBe(leanOf('oak', h));
   expect(lean({ i: 547, kind: 'oak', w: 91, h: 83 }, 'nostand')).toBe(leanOf('oak', 83));
 });
+
+test('a read trunk end stays in front of the oak that grows on it: a lower row let that oak\'s trunk stand over it', () => {
+  const { map } = JSON.parse(readFileSync(new URL('../../content/core/map.json', import.meta.url), 'utf8')) as { map: { slots: { id: string; kind: string; x: number; y: number }[] } };
+  const { pieces: crowns } = file('crowns') as { pieces: [name: string, x: number, y: number, w: number, h: number, foot: number, mask: string][] };
+  const oaks = map.slots.filter((s) => s.kind === 'resource' && s.id.includes('oak'));
+  expect(oaks.length).toBeGreaterThan(5);
+  let met = 0;
+  for (const i of [547, 556, 558, 559, 560, 567]) {
+    const [, x, y, w, , foot] = crowns.find(([name]) => name.endsWith(`#${i}`))!;
+    for (const oak of oaks) {
+      // a tile is 64 art px, the land begins one tile in, and a kit tree stands on its tile's lower edge
+      const [ox, row] = [oak.x * 64 - 32, oak.y * 64];
+      if (ox < x || ox > x + w || row > foot || row < y) continue;
+      met++;
+      for (const p of stands.pieces[pictureIds.pieces[i]!]!.parts!) expect(y + p.ground, `piece ${i} and ${oak.id}`).toBeGreaterThanOrEqual(row);
+    }
+  }
+  expect(met).toBe(1); // 559 and the oak of tile 15,23
+});
