@@ -47,6 +47,8 @@ function discsAt(foot: Foot | undefined, x: number, bottom: number, flip: boolea
   }));
 }
 
+const NONE: readonly Disc[] = [];
+
 /** Measure each used frame once and place its foot with the same origin and flip as its drawing. */
 export function kitFeetOf(b: Bundle, read: (ref: string) => Foot | undefined) {
   const measured = new Map<string, Foot | undefined>();
@@ -68,13 +70,26 @@ export function kitFeetOf(b: Bundle, read: (ref: string) => Foot | undefined) {
     const stages = new Map(refs.map((ref) => [ref, place(ref, inst.x, inst.y, 1, 1, resource.sprite)]));
     return [{ id, resource, standing, stages }];
   });
-  return (s: Pick<GameSession, 'tick' | 'state'>, trunks: readonly Disc[] = []): Disc[] => {
-    const discs = [...trunks, ...props];
+  // the list is joined again only when the trunks or a node's foot changed: the walker takes the same list as the same feet, and it is not made anew every frame
+  const stood: (Disc[] | undefined)[] = [];
+  let over: readonly Disc[] | undefined;
+  let discs: readonly Disc[] = [];
+  return (s: Pick<GameSession, 'tick' | 'state'>, trunks: readonly Disc[] = NONE): readonly Disc[] => {
+    let same = over === trunks;
+    let i = 0;
     for (const { id, resource, standing, stages } of nodes) {
       const look = nodeLook(resource, (s.state.nodes[id]?.readyAt ?? 0) - s.tick, standing);
       const foot = look.flat ? undefined : stages.get(look.sprite);
-      if (foot) discs.push(...foot);
+      if (stood[i] !== foot) {
+        stood[i] = foot;
+        same = false;
+      }
+      i++;
     }
-    return discs;
+    if (same) return discs;
+    over = trunks;
+    const joined = [...trunks, ...props];
+    for (const foot of stood) if (foot) joined.push(...foot);
+    return (discs = joined);
   };
 }
