@@ -183,11 +183,6 @@ export function runParity(): ParityCase[] {
     // a named piece (painted-stand.ts lightRows): its wall on a line of its own, a thing in its yard, baked ground; a lamp in the yard between them
     const yard: SheetMaps = { ...house, rows: lightRows({ base: [[0, 40], [95, 52]], parts: [{ box: [10, 50, 40, 66], ground: 66 }], flat: [[[42, 54], [94, 58], [94, 78], [42, 78]]] }, 79, 96, 80) };
     out.push(one(gpu, 'a piece on rows of its own, a lamp in its yard', yard, hv, [{ ...lamp, x: 312 * ART, y: 74 * ART, R: 125 }], { built: true }));
-    // its height at a right angle to the ground (squareHeight): a light in front of its wall, one behind it, one beside it, and its own window's
-    for (const [where, x, y] of [['before', 312, 76], ['behind', 308, 62], ['beside', 296, 71]] as const) {
-      out.push(one(gpu, `a piece on rows of its own, a lamp ${where} its wall`, yard, hv, [{ ...lamp, x: x * ART, y: y * ART, R: 125 }], { built: true }));
-    }
-    out.push(one(gpu, 'a piece on rows of its own, its window', yard, hv, [{ ...win, y: 73 * ART }], { piece: 5, built: true }));
     out.push(one(gpu, 'house, the 05:45 grade', house, hv, [win], { piece: 5, grade: dawn, built: true }));
     return out;
   } finally {

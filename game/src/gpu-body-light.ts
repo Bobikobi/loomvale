@@ -240,14 +240,10 @@ void main() {
     vec4 W = uL4[l];   // the glass's half size, its middle row and column
     float dx = sx + 0.5 - L.x;
     float ground = uLying ? (sy + 0.5 - L.y) / ${SQUASH.toFixed(6)} : (foot - L.y) / ${SQUASH.toFixed(6)} + (sy + 0.5 - foot);
-    // a piece on rows of its own: its height at a right angle to the ground's distance (pool-casters.ts squareHeight)
-    float flatG = (foot - L.y) / ${SQUASH.toFixed(6)};
-    float height = sy + 0.5 - foot;
-    float far = uHasFeet && !uLying ? flatG * flatG + height * height : ground * ground;
     float lev;
     float lev0;
     if (O.x == 2.0) {
-      float qb = jsRound(sqrt(dx * dx + far) * 4.0);
+      float qb = jsRound(sqrt(dx * dx + ground * ground) * 4.0);
       float below = qb < O.z ? texelFetch(uTable, ivec2(int(qb), uLights + l), 0).r : 0.0;
       float wy = sy + 0.5 - O.y;
       float side = abs(sx + 0.5 - W.w);
@@ -258,8 +254,8 @@ void main() {
       lev = max(mine, below);
       lev0 = below;
     } else {
-      float py2 = sy + 0.5 - O.y;
-      float q = jsRound(sqrt(dx * dx + (O.x == 1.0 ? py2 * py2 : far)) * 4.0);
+      float py2 = O.x == 1.0 ? sy + 0.5 - O.y : ground;
+      float q = jsRound(sqrt(dx * dx + py2 * py2) * 4.0);
       lev = q < L2.w ? texelFetch(uTable, ivec2(int(q), l), 0).r : 0.0;
       lev0 = lev;
     }
