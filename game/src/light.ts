@@ -673,7 +673,7 @@ export function poolHour(minute: Minute): boolean {
 /**
  * A house's windows by night (track #1204, the owner's light note L13 of 15.11 and his word of 29.11): every house lights from sunset, then each goes dark at its own minute through
  * the night, some light again for a spell after midnight, and all are dark by the land's dawn. Each house's minutes come from its
- * piece id and the world's seed, so every player sees the same house lit. A village's profile: about two houses in three lit at 22:30, about one in four at 01:00. A change of
+ * piece id and the world's seed, so every player sees the same house lit. The evening is long: every house is lit from two minutes past 18:00 to 22:27, then they go out one by one, about three in ten lit at 01:00. A change of
  * light is a fade of `fade` minutes, never a flicker. Minutes of the day; a night runs from `lit` to the land's dawn across midnight. The last window is out by the dawn: the
  * first row of the land's light table whose ambient leaves the night's level (painted-table.ts dawnOf, 06:30 today), the owner's word of 13.12, "by the sunrise, when there is
  * enough light for the players". A relight spell may run up to it less the fade, so a few windows may still burn in the grey dawn.
@@ -682,9 +682,9 @@ export const HOUSE_NIGHT = {
   /** the first house lights at sunset, the last `litSpread` minutes after */
   lit: 17 * 60,
   litSpread: 60,
-  /** the minutes a house's light goes out in: from 21:00 to 02:00 */
-  outFrom: 21 * 60,
-  outSpread: 5 * 60,
+  /** the minutes a house's light goes out in: from 22:30 to 02:00 */
+  outFrom: 22 * 60 + 30,
+  outSpread: 3.5 * 60,
   /** one house in `againOneIn` lights again for a spell: it starts between 00:00 and 03:30 and lasts 20 to 60 minutes */
   againOneIn: 3,
   againFrom: 0,
@@ -705,7 +705,7 @@ export function houseHash(id: string, seed: number): number {
 
 /**
  * A house's place among its land's houses, for `houseMinutes`: `k` of `n` in the order of their hashes (houseRanks). A land of a few houses drawn each on its own lands far from
- * the profile by chance (8 houses gave 4 lit at 22:30 and none at 01:00); with its place, each house goes out inside its own slice of the night, so the land holds the profile.
+ * the profile by chance (under the first hours, 21:00 to 02:00, 8 houses gave none lit at 01:00); with its place, each house goes out inside its own slice of the night, so the land holds the profile.
  */
 export type HouseRank = { k: number; n: number };
 
