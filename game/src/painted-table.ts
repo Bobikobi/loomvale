@@ -5,6 +5,7 @@
 import lightTables from './painted-light.json';
 import { coverDeep } from './painted-cover';
 import type { Evening } from './evening';
+import type { GradeRow } from './grade-shader';
 import type { LightRow, Lit } from './painted';
 import { WIND_SEASON, windBetween, type Wind } from './wind';
 
@@ -79,12 +80,15 @@ export function lightRowsOf(scene: { id: string; hourset?: string }): LightRow[]
   return over && typeof over === 'object' ? rows.map((r) => ({ ...r, ...over })) : rows;
 }
 
+/** A row with the hour it is named by and its grade: the table holds both, and the row's own type (painted.ts) leaves them out. */
+export type GradedRow = LightRow & { at: string; grade?: Partial<GradeRow> };
+
 /** The rows of a land for each evening (evening.ts): the land's own for the calm one, and for the others the same rows with the grades their set names. A world with no sets has its own rows on every evening. */
-export function eveningRowsOf(scene: { id: string; hourset?: string }): Record<Evening, LightRow[]> {
-  const calm = lightRowsOf(scene);
-  const worlds = lightTables.worlds as unknown as Record<string, { evenings?: { sets: Record<Exclude<Evening, 'calm'>, Record<string, LightRow['grade']>> } }>;
+export function eveningRowsOf(scene: { id: string; hourset?: string }): Record<Evening, GradedRow[]> {
+  const calm = lightRowsOf(scene) as GradedRow[];
+  const worlds = lightTables.worlds as unknown as Record<string, { evenings?: { sets: Record<Exclude<Evening, 'calm'>, Record<string, Partial<GradeRow>>> } }>;
   const sets = (worlds[worldOf(scene)] ?? worlds['river']!).evenings?.sets;
-  const of = (name: Exclude<Evening, 'calm'>): LightRow[] => (sets ? calm.map((r) => (sets[name][r.at] ? { ...r, grade: sets[name][r.at] } : r)) : calm);
+  const of = (name: Exclude<Evening, 'calm'>): GradedRow[] => (sets ? calm.map((r) => (sets[name][r.at] ? { ...r, grade: sets[name][r.at] } : r)) : calm);
   return { calm, cold: of('cold'), rain: of('rain'), haze: of('haze') };
 }
 
