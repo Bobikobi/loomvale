@@ -105,6 +105,8 @@ function fakeCard() {
     state,
     card: () => ({}),
     renewed: () => state.renewed,
+    over: () => undefined,
+    sent: { bytes: 0, tiles: 0 },
     fill: () => {
       if (state.fails) throw new Error('refused');
       return state.ready;
