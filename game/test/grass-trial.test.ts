@@ -24,7 +24,7 @@ describe('the deep grass and the wave are off unless the address asks', () => {
 });
 
 describe('the deep patches', () => {
-  it('keep every blade's place and make it higher, fill cells that stood empty, and leave the grass outside them as it was', () => {
+  it('keep the place of every blade and make it higher, fill cells that stood empty, and leave the grass outside them as it was', () => {
     const p = DEEP_PLACES[1]!;
     const cells: [number, number][] = [];
     for (let cy = Math.floor((p.y - 90) / CELL.h); cy < (p.y + 90) / CELL.h; cy++) for (let cx = Math.floor((p.x - 130) / CELL.w); cx < (p.x + 130) / CELL.w; cx++) cells.push([cx, cy]);
