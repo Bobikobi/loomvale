@@ -6,7 +6,7 @@ import { extname, join, normalize, resolve } from 'node:path';
 import { Browser, sleep } from '../../game/e2e/cdp';
 import { SQUASH } from '../../game/src/ring';
 import { moveExpression } from '../../game/e2e/teleport';
-import { wake } from '../../game/e2e/frame-probe';
+import { closeBoxes, wake } from '../../game/e2e/frame-probe';
 
 const [given, folder, word] = process.argv.slice(2) as [string, string, string?];
 const dist = given && resolve(given);
@@ -52,6 +52,11 @@ try {
   const frames = async (n: number) => { const f0 = await page.eval<number>(`__game.world.game.loop.frame`); for (let i = 0; i < 400; i++) { await sleep(100); if ((await page.eval<number>(`__game.world.game.loop.frame`)) - f0 >= n) break; } };
   await page.eval(`(() => { const s = __game.session, b = __game.bundle, day = b.params.day_length_ms, q = Math.floor(day / 2); let t = s.tick - ((s.tick + q) % day) + Math.round((${env.HOUR ?? 22} / 24) * day); if (t < s.tick) t += day; s.tick = t; if (!s.state.player.restored.includes('core/old-bridge')) s.state.player.restored.push('core/old-bridge'); s.state.player.hp = 9000000; return 1; })()`);
   const place = async (x: number, y: number, f: string) => { await page.eval(moveExpression(x, y, f)); const at = await page.eval<string>(`JSON.stringify([window.__game.session.pos, window.__game.world.body.tile(), window.__game.session.paused])`); if (at !== `[[${x},${y}],[${x},${y}],false]`) { const r = await (page as unknown as { send<T>(m: string, p?: object): Promise<T> }).send<{ data: string }>('Page.captureScreenshot', { format: 'png' }); writeFileSync(join(out, 'fail.png'), Buffer.from(r.data, 'base64')); console.log('PLACE', x, y, 'got', at); } };
+  // the first dark of a night opens one box ("Dark. Your lantern is lit") and the game waits behind it: let it come, and close it
+  await page.eval(moveExpression(AT[0] + 8, AT[1], 'down'));
+  for (let i = 0; i < 20 && !(await page.eval<boolean>('window.__game.session.paused')); i++) await sleep(200);
+  await closeBoxes(page);
+  if (await page.eval<boolean>('window.__game.session.paused')) throw new Error('a box still holds the game');
   await place(AT[0] + 8, AT[1], 'down');
   const busy = `(() => { const P = __painted; return P.alphaQueue.length + P.shadeQueue.length + P.laterQ.length + P.bandJobs.size + [P.alphaJob, P.standingJob, P.standingStale, P.windJob, P.coverJob, P.fogNoiseJob].filter(Boolean).length; })()`;
   for (let k = 0; k < 40; k++) { await frames(10); const b = await page.eval<number>(busy); if (b === 0 && k > 3) break; }
