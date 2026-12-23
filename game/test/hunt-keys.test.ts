@@ -22,7 +22,7 @@ function inWindow(tag: keyof HTMLElementTagNameMap, clicked = vi.fn()) {
   const layer = { el: h('div', { class: 'layer' }, control), onClose: vi.fn() };
   ui.push(layer);
   control.focus();
-  return { clicked, closed: layer.onClose };
+  return { clicked, closed: layer.onClose, el: layer.el };
 }
 
 it('a list in focus keeps its keys: the arrows choose in it and X does not close the window behind it', () => {
@@ -56,6 +56,13 @@ it('Enter on an answer of the crossing card gives the answer, and does not sail 
   page.key('Enter');
   await vi.advanceTimersByTimeAsync(0);
   expect(acted.mock.calls.map(([a]) => a.t)).toEqual(['answer']);
+});
+
+it('a window on its way out is closed already: Enter does not work its controls (ui/slide-out.ts)', () => {
+  const link = inWindow('a');
+  link.el.setAttribute('inert', '');
+  page.key('Enter');
+  expect(link.clicked).not.toHaveBeenCalled();
 });
 
 it('a held Enter that turns the last page does not also pick the option that comes up', async () => {
