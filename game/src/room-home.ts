@@ -20,6 +20,9 @@ export const DESK = { x: 32, bottom: 64, tiles: [[2, 3], [3, 3]] as ReadonlyArra
 /** Where the wall piece hangs: on the back wall right of the window, in room units; the wall tiles under it (row 2) are what the player faces from row 3. */
 export const WALL_PIECE = { x: 80, y: 12, tiles: [[5, 2], [6, 2]] as ReadonlyArray<readonly [number, number]> };
 
+/** Where the lantern hangs, in room units: its chain's top on the beam, over the desk; the height of its flame, and its light at night (room-shade.ts), full down the wall to near the desk. */
+export const LAMP = { x: 48, top: 3, flame: 9.5, heart: 24, reach: 104 } as const;
+
 /** A small shelf of jars on the first floor row between the desk and the map, a barrel against the right wall: furniture of the cottage, stood on the floor, blocking their one tile each (DECISIONS 2026-12-22, the manager's pick from the existing kit). */
 export const SHELF = { name: 'shelf', cx: 72, bottom: 64, tile: [4, 3] as readonly [number, number] };
 export const BARREL = { name: 'pear_barrel', cx: 104, bottom: 112, tile: [6, 6] as readonly [number, number] };
