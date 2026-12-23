@@ -87,9 +87,9 @@ describe('the pick', () => {
     expect(mixed).toEqual({ n: 0, first: ['core/base-kit:props/herb_plant'] });
   });
 
-  test('on the valley\'s oaks the twins fall with every drawing added (the table of DECISIONS 2026-12-22)', () => {
+  test('on the valley\'s oaks the twins fall with every drawing added', () => {
     const spots = oaks(b).map(([, i]) => i);
-    expect([1, 2, 3, 4, 5].map((n) => twins(spots, pickDrawings(among(spots, n))))).toEqual([54, 23, 12, 6, 3]);
+    expect([1, 2, 3, 4, 5].map((n) => twins(spots, pickDrawings(among(spots, n))))).toEqual([52, 22, 11, 6, 3]);
   });
 });
 

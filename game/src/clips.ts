@@ -552,6 +552,9 @@ export class WalkWatch {
  */
 const ROE_PLANTED_STEP = 16 / 3;
 
+/** The sheet pixel a drinking animal's muzzle comes down on, seen from the side. The roe alone: the hare's mouth stays half a tile short of the bank's edge, and no other kind has the sheet. */
+export const DRINK_MUZZLE: Readonly<Record<string, readonly [number, number]>> = { 'core/roe': [26, 99] };
+
 /**
  * Art px a planted paw travels from one pose to the next, measured on the core walk sheets (08.12: each paw on the ground followed backward from pose to pose). A walk
  * named here is played by the distance its body is drawn moving, so the paws hold the ground at every pace; the rest keep their frame time.

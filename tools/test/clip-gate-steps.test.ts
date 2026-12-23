@@ -5,7 +5,7 @@ import { PNG } from 'pngjs';
 import { describe, expect, test } from 'vitest';
 
 import type { Check } from '../src/clip-gate';
-import { STEP_SLIP_MAX, checkSteps, readCells, readSteps } from '../src/clip-gate-steps';
+import { STEP_SLID_MAX_ART_PX, checkSteps, readCells, readSteps, soleOnItsRow } from '../src/clip-gate-steps';
 
 const FIXTURES = join(import.meta.dirname, 'fixtures/clip-steps');
 type Row = Parameters<typeof readSteps>[0][number];
@@ -59,8 +59,17 @@ describe('step-slip: a planted foot against the step', () => {
     expect(new Set(read).size).toBe(4);
   });
 
-  test('a picture held three frames fails: the body rides over the foot for an eighth of a step', () => {
-    expect(slipLine(take({ held: 3 }))).toMatchObject({ pass: false, value: { of_it_held: { median: expect.closeTo(1 / 12, 2) }, of_it_slid: { worst: expect.closeTo(0, 2) } } });
+  test('a picture held three frames is printed and holds no bar: the screen makes it, not the drawing', () => {
+    expect(slipLine(take({ held: 3, frames: 400 }))).toMatchObject({ pass: true, value: { slid_art_px: { worst: expect.closeTo(0, 1) }, of_it_held: { median: expect.closeTo(1 / 12, 2) }, of_it_slid: { worst: expect.closeTo(0, 2) } } });
+  });
+
+  test.each([[1, true], [3, false]] as const)('one foot of the cycle drawn %d art px off its place passes: %s, though the median foot is still', (off, pass) => {
+    const one = sheetOf(16, (n) => {
+      const at = n % 8;
+      return at < 6 ? [[56, 60, 8, 40, 'lit'], [70 - at * PICTURE_PX + (n >= 8 && at >= 3 ? off : 0), 100, 14, 22, 'lit']] : [[56, 60, 8, 40, 'lit'], [58, 96, 14, 14, 'lit']];
+    });
+    const line = slipLine(take(), one);
+    expect(line).toMatchObject({ pass, value: { slid_art_px: { worst: expect.closeTo(off, 1) }, step_art_px: expect.closeTo(32, 0) } });
   });
 
   test('a rolling foot keeps its place: the heel leaves while the toe stays', () => {
@@ -121,6 +130,59 @@ describe('step-slip: a planted foot against the step', () => {
 
   test('front and back views read the cells only', () => {
     expect(checkSteps({ sheet: run }, { slip: false }).map((c) => c.id)).toEqual(['sheet-shadow']);
+    expect(checkSteps({ sheet: run }, { slip: false, hold: 'figure-walk' }).map((c) => c.id)).toEqual(['foot-hold', 'sheet-shadow']);
+  });
+});
+
+describe('foot-hold: a sole seen from the front or the back', () => {
+  /** 16 poses of 6 art px: each foot is down for `down` poses and goes up the cell by `rise` a pose; its place across the cell tells the two apart. */
+  const front = (down: number, rise: number): PNG => sheetOf(16, (n) => {
+    const at = n % 8;
+    return [[50, 40, 28, 40, 'lit'], [n < 8 ? 52 : 68, 80, 8, (at < down ? 40 - at * rise : 24), 'lit']];
+  });
+  const meta = { poses: 16, cycle_ms: 545.45, ground_speed_art_px_per_s: 176 };
+  const line = (hold: string, sheet: PNG | undefined, over = {}): Check => checkSteps({ sheet }, { slip: false, hold, meta: { ...meta, ...over } }).find((c) => c.id === 'foot-hold')!;
+
+  test.each(['figure-walk', 'figure-run'])('%s: a foot that rises with the ground passes, one that keeps its row fails by the ground that passed', (gait) => {
+    expect(line(gait, front(2, 8))).toMatchObject({ pass: true, value: { slides_art_px: 0, poses_on_one_row: 1 } });
+    expect(line(gait, front(2, 0))).toMatchObject({ pass: false, value: { slides_art_px: 6, poses_on_one_row: 2 } });
+    expect(line(gait, front(5, 0))).toMatchObject({ pass: false, value: { slides_art_px: 24, poses_on_one_row: 5 } });
+  });
+
+  test('a still foot is caught when its row flickers by a pixel, when it stands higher than the other one, and when the other foot touches it', () => {
+    const body: [number, number, number, number, Tone] = [50, 40, 28, 40, 'lit'];
+    const flicker = sheetOf(16, (n) => [body, [52, 80, 8, 39 + (n % 2), 'lit']]);
+    expect(soleOnItsRow(flicker)).toEqual({ poses: 16, passes: 16 });
+    const once = sheetOf(16, (n) => [body, [52, 80, 8, 39 + (n === 5 ? 1 : 0), 'lit']]);
+    expect(soleOnItsRow(once)).toEqual({ poses: 16, passes: 16 });
+    const higher = sheetOf(16, (n) => [body, [52, 80, 8, 37, 'lit'], ...(n === 5 ? [[68, 80, 8, 40, 'lit'] as [number, number, number, number, Tone]] : [])]);
+    expect(soleOnItsRow(higher)).toEqual({ poses: 16, passes: 16 });
+    const touched = sheetOf(16, (n) => (n < 5 ? [body, [52, 80, 8, 40, 'lit'], ...(n === 2 ? [[60, 80, 10, 40, 'lit'] as [number, number, number, number, Tone]] : [])] : [body]));
+    expect(soleOnItsRow(touched)).toEqual({ poses: 5, passes: 4 });
+  });
+
+  test('two poses a pixel apart are a foot coming down, not a slide', () => {
+    const landing = sheetOf(16, (n) => [[50, 40, 28, 40, 'lit'], [52, 80, 8, [37, 39, 40, 30][n] ?? 20, 'lit']]);
+    expect(soleOnItsRow(landing)).toEqual({ poses: 2, passes: 0 });
+  });
+
+  test('a sole that never leaves its row slides the whole cycle', () => {
+    const still = sheetOf(4, () => [[50, 40, 28, 40, 'lit'], [52, 80, 8, 40, 'lit']]);
+    expect(soleOnItsRow(still)).toEqual({ poses: 4, passes: 4 });
+    expect(line('figure-walk', still, { poses: 4 })).toMatchObject({ pass: false, value: { slides_art_px: 96 } });
+  });
+
+  test('the slow walk and the sneak print the share they must slide, with no bar', () => {
+    expect(line('figure-slow_walk', front(7, 0), { cycle_ms: 476, ground_speed_art_px_per_s: 123.08 })).toMatchObject({ pass: true, info: true, value: { poses_on_one_row: 7, step_art_px: 29.3, must_slide: 0.36 } });
+    expect(line('figure-sneak', front(7, 0), { cycle_ms: 726, ground_speed_art_px_per_s: 87.9 })).toMatchObject({ pass: true, info: true, value: { must_slide: 0.42 } });
+  });
+
+  test('a missing sheet or number fails, in the gaits with no bar too', () => {
+    for (const gait of ['figure-walk', 'figure-sneak']) {
+      expect(line(gait, undefined)).toMatchObject({ pass: false, value: expect.stringContaining('no --sheet') });
+      expect(line(gait, front(2, 8), { cycle_ms: undefined })).toMatchObject({ pass: false, value: expect.stringContaining('cycle_ms') });
+      expect(line(gait, front(2, 8), { poses: 12 })).toMatchObject({ pass: false, value: expect.stringContaining('12 poses') });
+    }
   });
 });
 
@@ -148,16 +210,16 @@ describe('sheet-shadow: a video\'s drop shadow left in the cells', () => {
   });
 });
 
-/** The bad case this gate was made on: a jog of 16 pictures whose spacing sat a hair over two frames, so that one stance in sixteen rode a picture for three, and whose cells kept the video's shadow (silhouettes only). */
+/** The bad case this gate was made on: a jog of 16 pictures whose spacing sat a hair over two frames, so that one stance in sixteen rode a picture for three and its foot slid 1.8 art px, and whose cells kept the video's shadow (silhouettes only). */
 describe('the refused jog of 2026-12-22', () => {
   const sheet = PNG.sync.read(readFileSync(join(FIXTURES, 'shadow-cells.png')));
   const { columns, rows } = JSON.parse(readFileSync(join(FIXTURES, 'three-frame-hold.json'), 'utf8')) as { columns: string[]; rows: unknown[][] };
   const log = rows.map((r) => Object.fromEntries(columns.map((c, i) => [c, r[i]]))) as unknown as Row[];
 
-  test('fails on its worst foot, by the hold and not by a slide', () => {
+  test('fails on its worst foot by what the drawing slides, and prints the picture held three frames', () => {
     const line = slipLine(log, sheet);
     expect(line).toMatchObject({ pass: false, value: { median: 0.088, worst: 0.136, of_it_held: { median: 0.063, worst: 0.119 }, of_it_slid: { median: 0.025, worst: 0.038 }, stances: 37 } });
-    expect((line.value as { median: number }).median).toBeLessThan(STEP_SLIP_MAX);
+    expect((line.value as { slid_art_px: { worst: number } }).slid_art_px.worst).toBeGreaterThan(STEP_SLID_MAX_ART_PX);
   });
 
   test('its shadow is found in the nine pictures that show it', () => {
