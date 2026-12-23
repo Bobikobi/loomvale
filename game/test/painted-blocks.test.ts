@@ -232,7 +232,7 @@ const shutInside = (sx: number, sy: number, land: readonly Disc[] = withLines, k
 };
 /**
  * The six starts the walk along one outline was stopped on (23.12, #1855), by line, foot of its chain and offset. Each stands inside a closed line, in a pocket of the
- * drawing that no walk reaches: the slab heap's is 28 by 10 px and the stump's 15 by 2. A body set down there walks to the pocket's end under any walker, so the bar
+ * drawing that she cannot walk to: the slab heap's is 28 by 10 px and the stump's 15 by 2. A body set down there walks to the pocket's end under any walker, so the bar
  * below does not ask it for 10 px (the manager's ruling, 23.12). They stay here by name: each must still be a start, and must still be found shut in.
  */
 const SHUT_IN_STARTS: readonly (readonly [line: string, foot: number, dx: number, dy: number])[] = [
@@ -258,7 +258,7 @@ describe('no body caught and no ground shut but the inside of a ring', () => {
         for (let dx = -16; dx <= 16; dx += 8) for (let dy = -16; dy <= 16; dy += 8) {
           const [bx, by] = bodyAt(fx + dx, fy + dy);
           if (!boxFree(bx, by, open, withLines)) continue;
-          // ground no walk reaches is not ground she can be caught on: the inside of a closed line with no gap, found by the flood and never by the polygon alone
+          // ground she cannot walk to is not judged: the inside of a closed line with no gap, found by the flood and never by the polygon alone
           const ring = shutInside(fx + dx, fy + dy);
           if (ring) {
             shutIn[ring.id] = (shutIn[ring.id] ?? 0) + 1;
@@ -384,7 +384,7 @@ describe('sliding along a line', () => {
         const [bx, by] = bodyAt(sx, sy);
         if (!boxFree(bx, by, open, withLines)) continue;
         tally.slide.candidates++;
-        // a start inside a closed line is not ground she can reach, and is not a place to slide from
+        // a start inside a closed line is not ground she can walk to, and is not a place to slide from
         if (line.closed && insidePoly([sx, sy], line.pts as P[])) { tally.slide.inside++; continue; }
         // a start in a channel too narrow for her body (the far side is shut within a body's width) is a slot between two walls: she may stop there
         const far = BLOCK_RADIUS + FOOT_RADIUS + 3 + 2 * FOOT_RADIUS + 4;
@@ -437,7 +437,7 @@ describe('nothing the game needs lies inside a closed ring', () => {
       for (let i = 0; i <= 4; i++) for (let j = 0; j <= 4; j++) if (insidePoly([(tx - O + i / 4) * ART_PX, (ty - O + j / 4) * ART_PX], poly)) return true;
       return false;
     };
-    // a solid prop is a thing she cannot stand on or in anyway (a rubble heap, a hazard): inside a ring it loses nothing she can reach
+    // a solid prop is a thing she cannot stand on or in anyway (a rubble heap, a hazard): inside a ring it loses nothing she can walk to
     for (const r of rings) {
       for (const p of (map.props as { id?: string; sprite: string; x: number; y: number; w: number; h: number; solid?: boolean }[]).filter((q) => !q.solid)) for (let x = p.x; x < p.x + p.w; x++) for (let y = p.y; y < p.y + p.h; y++) if (tileIn(x, y, r.poly)) inRing.push(`${r.id}: prop ${p.id ?? p.sprite} ${x},${y}`);
       for (const s of map.stones.spots as { x: number; y: number; kind: string }[]) if (tileIn(s.x, s.y, r.poly)) inRing.push(`${r.id}: stone ${s.kind} ${s.x},${s.y}`);
