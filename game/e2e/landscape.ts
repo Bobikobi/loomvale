@@ -79,6 +79,8 @@ interface Box {
 const CLEAR_OF_FIGURE = (selectors: string) => `(() => {
   const f = __game.world.figureOnPage();
   const out = [];
+  // the box is the drawn figure's: a phone shows her some 50 px tall, and a box of a few px clears anything
+  if (f.b - f.t < 30) out.push('the figure box is ' + Math.round(f.b - f.t) + ' px tall');
   for (const el of document.querySelectorAll('${selectors}')) {
     const r = el.getBoundingClientRect();
     if (r.width === 0) continue;
