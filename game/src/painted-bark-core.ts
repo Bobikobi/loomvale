@@ -21,8 +21,9 @@ export interface BarkRamps {
   stone?: Ramp;
 }
 /** A place's bark data as the file holds it: the ramps as hex strings, rrggbb a step. */
-export interface RawBarkSet extends Omit<BarkSet, 'ramps'> {
+export interface RawBarkSet extends Omit<BarkSet, 'ramps' | 'kinds'> {
   ramps: { leaf: string; wood: string; stone?: string };
+  kinds: Record<string, Omit<Kind, 'ramps'> & { ramps?: { leaf: string; wood: string } }>;
 }
 
 /** The ramp a hex string holds (rrggbb a step). */
@@ -41,10 +42,10 @@ export interface Kind {
   dim: number;
   spread: number;
   /**
-   * how many steps of the ramp to each side a pixel's colour is the mean of (0 or none: the step itself). The ramp is the plate's pixels sorted by lightness, so two steps side by side
-   * may be a blue green and a brown green: on a crown of broad even leaves that reads as grain.
+   * the kind's own ramps in place of the place's, averaged ahead by docs/art/reuse/painted-bark/even.py. The place's ramp is the plate's pixels sorted by lightness, so two steps side by
+   * side may be a blue green and a brown green: on a crown of broad even leaves that reads as grain.
    */
-  even?: number;
+  ramps?: { leaf: Ramp; wood: Ramp };
   /** the share of the leaf ramp a crown's ranks span (0.88 when none is given: the ramp's palest leaves are left to the painting) */
   crown?: number;
   /** the plate's own kind this one stands beside and is drawn to match (a kit oak among the painting's oaks): the one kind it need not sit apart from */
@@ -118,7 +119,8 @@ export const BARK_PLANS: Readonly<Record<string, Pick>> = {
 
 /** A place's bark data from the file's own form. */
 export function readBarkSet(raw: RawBarkSet): BarkSet {
-  return { ...raw, ramps: { leaf: decodeRamp(raw.ramps.leaf), wood: decodeRamp(raw.ramps.wood), ...(raw.ramps.stone ? { stone: decodeRamp(raw.ramps.stone) } : {}) } };
+  const kinds = Object.fromEntries(Object.entries(raw.kinds).map(([name, { ramps, ...k }]): [string, Kind] => [name, ramps ? { ...k, ramps: { leaf: decodeRamp(ramps.leaf), wood: decodeRamp(ramps.wood) } } : k]));
+  return { ...raw, kinds, ramps: { leaf: decodeRamp(raw.ramps.leaf), wood: decodeRamp(raw.ramps.wood), ...(raw.ramps.stone ? { stone: decodeRamp(raw.ramps.stone) } : {}) } };
 }
 
 /** The plan's name for a texture key ("core/base-kit:props/tree_oak" -> "tree_oak"), or undefined for a piece that keeps its own colours. */
@@ -210,7 +212,7 @@ export function recolour(data: Uint8ClampedArray, w: number, h: number, piece: s
   const trunk: number[] = [];
   for (const k of ['leaf', 'wood', 'stone'] as const) {
     const g = group[k].sort((a, b) => a[0] - b[0]);
-    const ramp = set.ramps[k];
+    const ramp = (k === 'stone' ? undefined : kind.ramps?.[k]) ?? set.ramps[k];
     if (!ramp) continue; // a place with no stone ramp keeps the kit's stone
     let i = 0;
     while (i < g.length) {
@@ -219,8 +221,7 @@ export function recolour(data: Uint8ClampedArray, w: number, h: number, piece: s
       let q = 0.03 + (0.94 * (i + j)) / 2 / g.length;
       if (k === 'leaf') q *= kind.crown ?? 0.88;
       else if (k === 'wood') q *= kind.scale;
-      const step = Math.min(ramp.length - 1, Math.floor(q * ramp.length));
-      const m = kind.even ? evenStep(ramp, step, kind.even, k === 'leaf') : ramp[step]!;
+      const m = ramp[Math.min(ramp.length - 1, Math.floor(q * ramp.length))]!;
       const dim = k === 'wood' ? kind.dim : 1;
       for (let n = i; n < j; n++) {
         const px = g[n]![1];
@@ -238,14 +239,6 @@ export function recolour(data: Uint8ClampedArray, w: number, h: number, piece: s
     out.copyWithin(i * 4, q * 4, q * 4 + 3);
   }
   return { data: out, trunk: Int32Array.from(trunk) };
-}
-
-/** The mean of the ramp's steps within `n` of step `at`; of a leaf ramp only their greener half (the lowest a* of CIELAB), for its brown greens would grey the mean. */
-function evenStep(ramp: Ramp, at: number, n: number, leaf: boolean): Rgb {
-  let near = ramp.slice(Math.max(0, at - n), at + n + 1);
-  if (leaf) near = near.map((c) => ({ c, a: labOf(c[0], c[1], c[2])[1] })).sort((p, q) => p.a - q.a).slice(0, Math.ceil(near.length / 2)).map(({ c }) => c);
-  const mean = (k: 0 | 1 | 2): number => near.reduce((sum, c) => sum + c[k], 0) / near.length;
-  return [mean(0), mean(1), mean(2)];
 }
 
 /** The ramp's own reach, in L* and in hue (the 2nd to 98th percentile of its steps): a trunk is never drawn outside it. */
