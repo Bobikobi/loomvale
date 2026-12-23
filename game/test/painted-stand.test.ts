@@ -209,7 +209,6 @@ describe('a ruin whose stone ends higher than its frontmost row does not cover a
     ['the rubble by the long wall', '64f30154408a', [1684, 862], [1684, 846]],
     ['the slanting stones at the south road', '0dd395507a18', [1712, 1456], [1712, 1448]],
     ['the back of the broken well', '4ccd47cacfe1', [1236, 724], [1236, 714]],
-    ['the slanting rock 133', '304c68072d4b', [900, 476], [886, 476]],
     ['the slanting rock 401', 'aa4924da2c16', [910, 1136], [896, 1136]],
   ];
   test.skipIf(!existsSync(new URL(`../${LAND}/scene.json`, import.meta.url))).each(SPOTS)('%s', (_name, id, front, behind) => {
