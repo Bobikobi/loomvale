@@ -38,7 +38,11 @@ CHROME = '''curl -sfLo /tmp/c.deb https://dl.google.com/linux/direct/google-chro
 printf '#!/bin/bash\\nexec google-chrome --ignore-gpu-blocklist --enable-gpu --enable-features=Vulkan --disable-vulkan-surface "$@"\\n' > /usr/local/bin/chrome-card; chmod +x /usr/local/bin/chrome-card'''
 USER = f'''id card >/dev/null 2>&1 || useradd -m -d {HOME} -s /bin/bash card
 chmod 711 /root; mkdir -p {HOME}/work {HOME}/run; chown -R card {OUT} {HOME}'''
-CLONE = f'runuser -u card -- git clone -q https://github.com/%(repo)s.git {HOME}/work/repo'
+# only the commits the plan names, in one request (a whole clone took over 4 minutes on a rented machine, 2026-12-23), with a second try
+FETCH = f'''git='runuser -u card -- git -C {HOME}/work/repo'
+runuser -u card -- git init -q {HOME}/work/repo
+$git remote add origin https://github.com/%(repo)s.git
+timeout 240 $git fetch -q %(fetch)s || {{ echo 'second try'; timeout 240 $git fetch -q %(fetch)s; }}'''
 
 
 # what the browser itself says it draws with, asked as the user the jobs run as: a software renderer would give pictures and counts that look like an answer
@@ -61,7 +65,7 @@ def renderer():
 def main():
     os.makedirs(OUT, exist_ok=True)
     sh('user', USER)
-    threads = [threading.Thread(target=sh, args=a) for a in (('driver', DRIVER), ('node', NODE % SETUP), ('chrome', CHROME), ('clone', CLONE % SETUP))]
+    threads = [threading.Thread(target=sh, args=a) for a in (('driver', DRIVER), ('node', NODE % SETUP), ('chrome', CHROME), ('fetch', FETCH % SETUP))]
     [t.start() for t in threads]
     [t.join() for t in threads]
     if failed:

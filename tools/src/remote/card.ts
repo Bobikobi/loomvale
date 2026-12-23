@@ -215,13 +215,23 @@ export function planFor(placed: readonly Placed[], width: number, now: Date, sal
   return { builds: [...new Set(jobs.flatMap((j) => j.needs))], jobs, width };
 }
 
+/**
+ * What the machine asks origin for: the plan's commits and no history, a fraction of a whole clone. A test job alone gets the history (still
+ * without old files), since `test:changed` reads it back to where the branch left develop.
+ */
+export function fetchFor(plan: Plan): string[] {
+  return plan.jobs.some((j) => j.kind === 'test')
+    ? ['--no-tags', '--filter=blob:none', 'origin', ...plan.builds, '+refs/heads/develop:refs/remotes/origin/develop']
+    : ['--no-tags', '--depth', '1', 'origin', ...plan.builds];
+}
+
 /** The one script the rental tool uploads: the plan, the machine's half and the set-up, all data in front of the code that reads it. */
 export function scriptFor(plan: Plan, setup: { repo: string; node: string; pnpm: string; seconds: number }, machine: string, boot: string): string {
   const b64 = (s: string) => Buffer.from(s, 'utf8').toString('base64');
   return [
     '#!/usr/bin/env python3',
     'import base64 as _b, json as _j',
-    `SETUP = _j.loads(_b.b64decode("${b64(JSON.stringify(setup))}"))`,
+    `SETUP = _j.loads(_b.b64decode("${b64(JSON.stringify({ ...setup, fetch: fetchFor(plan).join(' ') }))}"))`,
     `FILES = {"card-machine.ts": "${b64(machine)}", "plan.json": "${b64(JSON.stringify(plan))}"}`,
     boot,
   ].join('\n');

@@ -2,7 +2,7 @@ import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { parseCard, parseJob, planFor, readJobs, scriptFor, summary, type Placed } from '../src/remote/card';
+import { fetchFor, parseCard, parseJob, planFor, readJobs, scriptFor, summary, type Placed } from '../src/remote/card';
 import { checkout, fill, runPlan, type Plan, type Run } from '../src/remote/card-machine';
 import { COULD_NOT_RUN } from '../src/remote/cli';
 import type { Result } from '../src/remote/runner';
@@ -92,6 +92,12 @@ describe('the plan', () => {
     const args = fill(p.jobs[0]!.steps[0]!.args, '/w', '/o');
     expect(args).toEqual(['exec', 'tsx', 'tools/src/x.ts', join(checkout('/w', A), 'game/dist'), join(checkout('/w', B), 'game/dist'), '/o/x']);
     expect(() => plan([place(['run', '--', 'x.ts', '{beside}'])])).toThrow(/--beside/);
+  });
+  it('asks for the named commits alone, without history unless a test job needs it', () => {
+    expect(fetchFor(plan([place(['pixels'], { beside: B }), place(['counters'])]))).toEqual(['--no-tags', '--depth', '1', 'origin', A, B]);
+    const tests = fetchFor(plan([place(['counters']), place(['test'])]));
+    expect(tests).not.toContain('--depth');
+    expect(tests.at(-1)).toBe('+refs/heads/develop:refs/remotes/origin/develop');
   });
   it('sends one script that holds the plan and the machine’s half', () => {
     const p = plan([place(['counters'])]);
