@@ -1,0 +1,122 @@
+[
+ {
+  "at": [
+   11,
+   13
+  ],
+  "body": [
+   11.89,
+   13.71
+  ],
+  "camp": [
+   "core/campfire"
+  ],
+  "restored": [
+   "core/old-bridge"
+  ],
+  "name": "elf-cold",
+  "race": "elf",
+  "hour": "19:30",
+  "day": 9,
+  "sky": "fog",
+  "cloud": 3
+ },
+ {
+  "at": [
+   11,
+   13
+  ],
+  "body": [
+   11.89,
+   13.71
+  ],
+  "camp": [
+   "core/campfire"
+  ],
+  "restored": [
+   "core/old-bridge"
+  ],
+  "name": "elf-calm",
+  "race": "elf",
+  "hour": "19:30",
+  "day": 5,
+  "sky": "clear",
+  "cloud": 1
+ },
+ {
+  "at": [
+   11,
+   13
+  ],
+  "body": [
+   11.89,
+   13.71
+  ],
+  "camp": [
+   "core/campfire"
+  ],
+  "restored": [
+   "core/old-bridge"
+  ],
+  "name": "skeleton-cold",
+  "race": "skeleton",
+  "hour": "19:30",
+  "day": 9,
+  "sky": "fog",
+  "cloud": 3
+ },
+ {
+  "at": [
+   11,
+   13
+  ],
+  "body": [
+   11.89,
+   13.71
+  ],
+  "camp": [
+   "core/campfire"
+  ],
+  "restored": [
+   "core/old-bridge"
+  ],
+  "name": "skeleton-calm",
+  "race": "skeleton",
+  "hour": "19:30",
+  "day": 5,
+  "sky": "clear",
+  "cloud": 1
+ },
+ {
+  "name": "pell-cold",
+  "at": [
+   19,
+   2
+  ],
+  "hour": "19:30",
+  "day": 9,
+  "sky": "fog",
+  "cloud": 3
+ },
+ {
+  "at": [
+   13,
+   14
+  ],
+  "body": [
+   13.5,
+   14.1
+  ],
+  "camp": [
+   "core/campfire"
+  ],
+  "restored": [
+   "core/old-bridge"
+  ],
+  "name": "fire-cold",
+  "hour": "19:30",
+  "day": 9,
+  "sky": "fog",
+  "cloud": 3
+ }
+]

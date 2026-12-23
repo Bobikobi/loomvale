@@ -1,0 +1,194 @@
+[
+ {
+  "at": [
+   11,
+   13
+  ],
+  "body": [
+   11.89,
+   13.71
+  ],
+  "camp": [
+   "core/campfire"
+  ],
+  "restored": [
+   "core/old-bridge"
+  ],
+  "name": "summer-dry",
+  "hour": "19:30",
+  "day": 102,
+  "sky": "clear",
+  "cloud": 0
+ },
+ {
+  "at": [
+   11,
+   13
+  ],
+  "body": [
+   11.89,
+   13.71
+  ],
+  "camp": [
+   "core/campfire"
+  ],
+  "restored": [
+   "core/old-bridge"
+  ],
+  "name": "winter-clear-cold",
+  "hour": "19:30",
+  "day": 106,
+  "sky": "clear",
+  "cloud": 0
+ },
+ {
+  "at": [
+   11,
+   13
+  ],
+  "body": [
+   11.89,
+   13.71
+  ],
+  "camp": [
+   "core/campfire"
+  ],
+  "restored": [
+   "core/old-bridge"
+  ],
+  "name": "autumn-broken-cloud",
+  "hour": "19:30",
+  "day": 104,
+  "sky": "clear",
+  "cloud": 2
+ },
+ {
+  "at": [
+   11,
+   13
+  ],
+  "body": [
+   11.89,
+   13.71
+  ],
+  "camp": [
+   "core/campfire"
+  ],
+  "restored": [
+   "core/old-bridge"
+  ],
+  "name": "spring-after-rain",
+  "hour": "19:30",
+  "day": 101,
+  "sky": "rain",
+  "cloud": 3
+ },
+ {
+  "at": [
+   11,
+   13
+  ],
+  "body": [
+   11.89,
+   13.71
+  ],
+  "camp": [
+   "core/campfire"
+  ],
+  "restored": [
+   "core/old-bridge"
+  ],
+  "name": "summer-still-warm",
+  "hour": "19:30",
+  "day": 103,
+  "sky": "clear",
+  "cloud": 0
+ },
+ {
+  "at": [
+   11,
+   13
+  ],
+  "body": [
+   11.89,
+   13.71
+  ],
+  "camp": [
+   "core/campfire"
+  ],
+  "restored": [
+   "core/old-bridge"
+  ],
+  "name": "winter-broken-cloud",
+  "hour": "19:30",
+  "day": 107,
+  "sky": "clear",
+  "cloud": 2
+ },
+ {
+  "at": [
+   11,
+   13
+  ],
+  "body": [
+   11.89,
+   13.71
+  ],
+  "camp": [
+   "core/campfire"
+  ],
+  "restored": [
+   "core/old-bridge"
+  ],
+  "name": "spring-dry",
+  "hour": "19:30",
+  "day": 100,
+  "sky": "clear",
+  "cloud": 1
+ },
+ {
+  "at": [
+   11,
+   13
+  ],
+  "body": [
+   11.89,
+   13.71
+  ],
+  "camp": [
+   "core/campfire"
+  ],
+  "restored": [
+   "core/old-bridge"
+  ],
+  "name": "autumn-overcast",
+  "hour": "19:30",
+  "day": 105,
+  "sky": "fog",
+  "cloud": 3
+ },
+ {
+  "at": [
+   11,
+   13
+  ],
+  "body": [
+   11.89,
+   13.71
+  ],
+  "camp": [
+   "core/campfire"
+  ],
+  "restored": [
+   "core/old-bridge"
+  ],
+  "name": "raw-1930",
+  "hour": "19:30",
+  "day": 5,
+  "sky": "clear",
+  "cloud": 1,
+  "hold": [
+   "grade"
+  ]
+ }
+]

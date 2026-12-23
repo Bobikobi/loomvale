@@ -24,7 +24,12 @@ export const EVENINGS: Readonly<Record<string, Readonly<Record<'rain' | 'overcas
 };
 
 /** The evening of a day: `sky` is the day's weather over the player (none from a server that sends none), `cloud` the day's cloud bucket (sky.ts). Fog and the heaviest cloud are overcast. */
+/** TRIAL ONLY, never lands: the days 100 to 107 show the eight evenings of a year. */
+export const TRIAL_EVENINGS = ['spring-dry', 'spring-after-rain', 'summer-dry', 'summer-still-warm', 'autumn-broken-cloud', 'autumn-overcast', 'winter-clear-cold', 'winter-broken-cloud'] as const;
+
 export function eveningOf(day: number, sky: WeatherName | undefined, cloud: number, season: string = WIND_SEASON): Evening {
+  const trial = TRIAL_EVENINGS[day - 100];
+  if (trial) return trial as unknown as Evening;
   const of = EVENINGS[season] ?? EVENINGS['none']!;
   const pair = sky === 'rain' ? of.rain : sky === 'fog' || cloud === CLOUD_BUCKETS.length - 1 ? of.overcast : of.clear;
   return pair[day % 2 === 0 ? 0 : 1];

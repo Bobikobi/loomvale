@@ -89,7 +89,8 @@ export function eveningRowsOf(scene: { id: string; hourset?: string }): Record<E
   const worlds = lightTables.worlds as unknown as Record<string, { evenings?: { sets: Record<Exclude<Evening, 'calm'>, Record<string, Partial<GradeRow>>> } }>;
   const sets = (worlds[worldOf(scene)] ?? worlds['river']!).evenings?.sets;
   const of = (name: Exclude<Evening, 'calm'>): GradedRow[] => (sets ? calm.map((r) => (sets[name][r.at] ? { ...r, grade: sets[name][r.at] } : r)) : calm);
-  return { calm, cold: of('cold'), rain: of('rain'), haze: of('haze') };
+  const trial = Object.fromEntries(Object.keys(sets ?? {}).map((n) => [n, of(n as Exclude<Evening, 'calm'>)]));   // TRIAL ONLY
+  return { ...trial, calm, cold: of('cold'), rain: of('rain'), haze: of('haze') };
 }
 
 /** The world's light at a minute of the day: a straight line between the two rows around it, round the clock (the last row to the first over midnight). `hold` keeps the first and last row outside them instead (the standard's old two hours, a measure's lever). */
