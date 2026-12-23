@@ -3,6 +3,7 @@ import { describe, expect, test } from 'vitest';
 import openingsFile from '../painted/valley-v1.openings.json';
 import { BODY, CELL, type House, HOUSES, cellsOf, houseBlocked, houseDisagrees, houseFaces, housePlayable, houseReach } from '../src/room-house';
 import { roomZoom } from '../src/room-view';
+import { ART_PX, BODY_BOX, Walker } from '../src/walking';
 
 const openings = openingsFile.openings as unknown as Record<string, { kind: string; box: [number, number, number, number] }[]>;
 const doorOf = (h: House): [number, number] => {
@@ -61,5 +62,42 @@ describe("Maru's house", () => {
     expect(houseReach(maru).has('12,8')).toBe(true);
     const shut: House = { ...maru, pieces: [...maru.pieces, { name: 'plug', box: [80, 56, 4, 16], body: [10, 7, 1, 2] }] };
     expect(houseReach(shut).has('12,8')).toBe(false);
+  });
+});
+
+describe("a body on the house's walk map", () => {
+  const blocked = houseBlocked(maru);
+  const open = (x: number, y: number) => x >= 0 && y >= 0 && x < maru.cols && y < maru.rows && !blocked.has(`${x},${y}`);
+  const cell = CELL * 4;
+  /** walks from the way in along the legs, each held for `s` seconds, and says where the feet stand */
+  const walk = (legs: [number, number, number][]) => {
+    const w = new Walker(cell);
+    w.place([maru.door, maru.rows - 1]);
+    for (const [x, y, s] of legs) for (let i = 0; i < s * 60; i++) w.frame([x, y], 1000 / 60, 364, open);
+    return w;
+  };
+
+  test('stands clear of every wall: the back wall, the stairs and the beams stop the box, not the feet alone', () => {
+    const up = walk([[0, -1, 4]]);
+    expect(up.y - BODY_BOX.h / 2).toBeCloseTo(maru.wall * cell, 3);
+    const left = walk([[-1, 0, 3]]);
+    expect(left.x - BODY_BOX.w / 2).toBeCloseTo(4 * cell, 3);
+    expect(left.tile()).toEqual([4, 10]);
+  });
+
+  test("walks into the kitchen beside the post, up to the hearth's side", () => {
+    // up to the row of the opening, right through it
+    const w = new Walker(cell);
+    w.place([9, 7]);
+    for (let i = 0; i < 240; i++) w.frame([1, 0], 1000 / 60, 364, open);
+    expect(w.tile()).toEqual([13, 7]);
+  });
+
+  test('covers a tile in the time a tile takes, as it does in the valley', () => {
+    const near = new Walker(cell);
+    const far = new Walker();
+    near.frame([1, 0], 100, 364, () => true);
+    far.frame([1, 0], 100, 364, () => true);
+    expect(near.x - cell / 2).toBeCloseTo(far.x - ART_PX / 2, 6);
   });
 });

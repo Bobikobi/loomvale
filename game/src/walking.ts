@@ -169,8 +169,8 @@ export interface Disc {
 
 const dot = (a: Point, b: Point): number => a[0] * b[0] + a[1] * b[1];
 const at = (p: Point, v: Point, t: number): Point => [p[0] + v[0] * t, p[1] + v[1] * t];
-const firstTile = (left: number): number => Math.floor((left + EPS) / ART_PX);
-const lastTile = (right: number): number => Math.ceil((right - EPS) / ART_PX) - 1;
+const firstTile = (left: number, cell = ART_PX): number => Math.floor((left + EPS) / cell);
+const lastTile = (right: number, cell = ART_PX): number => Math.ceil((right - EPS) / cell) - 1;
 
 interface TileHit {
   time: number;
@@ -182,7 +182,7 @@ interface TileHit {
  * would span just after crossing, including a simultaneous corner entry. Check each step from the
  * tile behind it and each seam across the newly entered line, as in the axis-aligned tile walk.
  */
-function sweepTiles(p: Point, v: Point, open: Open): TileHit {
+function sweepTiles(p: Point, v: Point, open: Open, cell = ART_PX): TileHit {
   let time = 1;
   let normals: Point[] = [];
   for (const axis of [0, 1] as const) {
@@ -191,16 +191,16 @@ function sweepTiles(p: Point, v: Point, open: Open): TileHit {
     const across = axis === 0 ? 1 : 0;
     const dir = d > 0 ? 1 : -1;
     const leading = p[axis] + dir * HALF[axis];
-    const firstLine = d > 0 ? Math.ceil((leading - EPS) / ART_PX) : Math.floor((leading + EPS) / ART_PX);
+    const firstLine = d > 0 ? Math.ceil((leading - EPS) / cell) : Math.floor((leading + EPS) / cell);
     for (let line = firstLine; ; line += dir) {
-      const t = Math.max(0, (line * ART_PX - leading) / d);
+      const t = Math.max(0, (line * cell - leading) / d);
       if (t >= 1 - EPS || t > time + EPS) break;
       const edge = d > 0 ? line : line - 1;
       const side = p[across] + t * v[across];
       // Sample the open intervals to either side of a corner without moving the contact point.
       const nudge = 2 * EPS * Math.sign(v[across]);
-      const first = firstTile(side - HALF[across] + nudge);
-      const last = lastTile(side + HALF[across] + nudge);
+      const first = firstTile(side - HALF[across] + nudge, cell);
+      const last = lastTile(side + HALF[across] + nudge, cell);
       const permits = (i: number, fromEdge: number, fromSide: number) => axis === 0
         ? open(edge, i, [fromEdge, fromSide])
         : open(i, edge, [fromSide, fromEdge]);
@@ -700,8 +700,8 @@ export function boxRoute(
  */
 export class Walker {
   /** the feet's centre, in art pixels */
-  x = ART_PX / 2;
-  y = ART_PX / 2;
+  x: number;
+  y: number;
   /** art pixels walked since the body was placed: the stride moves one leg per tile */
   walked = 0;
   /** whether the body moved in the last frame; standing still is a frame with no motion */
@@ -713,10 +713,16 @@ export class Walker {
   private faceSide: { way: Point; steer: Point } | undefined;
   private held: { steer: readonly [number, number]; move: readonly [number, number]; turns: boolean[]; spots: Point[]; stalled: boolean } | undefined;
 
+  /** `cell`: the side of a tile of the walk map, in art pixels. A house's own map is finer (room-house.ts); it blocks whole cells only and gives `frame` no discs. */
+  constructor(private readonly cell = ART_PX) {
+    this.x = cell / 2;
+    this.y = cell / 2;
+  }
+
   /** Stand in the middle of a tile. */
   place(tile: readonly [number, number]): void {
-    this.x = tile[0] * ART_PX + ART_PX / 2;
-    this.y = tile[1] * ART_PX + ART_PX / 2;
+    this.x = tile[0] * this.cell + this.cell / 2;
+    this.y = tile[1] * this.cell + this.cell / 2;
     this.moving = false;
     this.previousTile = undefined;
     this.faceSide = undefined;
@@ -725,7 +731,7 @@ export class Walker {
 
   /** The tile under the feet's centre. */
   tile(): [number, number] {
-    return [Math.floor(this.x / ART_PX), Math.floor(this.y / ART_PX)];
+    return [Math.floor(this.x / this.cell), Math.floor(this.y / this.cell)];
   }
 
   /** The session moved the player elsewhere (a load, a fall, the server's tile taken back): the body stands there. True when it moved. */
@@ -760,11 +766,11 @@ export class Walker {
       const motion: Point = [dx / pieces, dy / pieces];
       let at = this.tile();
       const visit = ([x, y]: Point) => {
-        const to: Point = [Math.floor(x / ART_PX), Math.floor(y / ART_PX)];
+        const to: Point = [Math.floor(x / this.cell), Math.floor(y / this.cell)];
         const cross = (axis: 0 | 1, from: number): number => {
           if (at[axis] === to[axis]) return Infinity;
           const edge = at[axis] + Number(to[axis] > at[axis]);
-          return (edge * ART_PX - from) / ((axis === 0 ? x : y) - from);
+          return (edge * this.cell - from) / ((axis === 0 ? x : y) - from);
         };
         while (to[0] !== at[0] || to[1] !== at[1]) {
           const tx = cross(0, this.x);
@@ -867,7 +873,7 @@ export class Walker {
   private slide(axis: 0 | 1, d: number, open: Open, visit: (p: Point) => void): void {
     if (Math.abs(d) <= EPS) return;
     const step: Point = axis === 0 ? [d, 0] : [0, d];
-    const { time } = sweepTiles([this.x, this.y], step, open);
+    const { time } = sweepTiles([this.x, this.y], step, open, this.cell);
     if (time > 0) visit([this.x + step[0] * time, this.y + step[1] * time]);
   }
 
@@ -880,7 +886,7 @@ export class Walker {
     const next = axis === 1 ? open(tx + ahead, ty, [tx, ty]) : open(tx, ty + ahead, [tx, ty]);
     if (!next) return;
     const pos = axis === 0 ? this.x : this.y;
-    const middle = (axis === 0 ? tx : ty) * ART_PX + ART_PX / 2;
+    const middle = (axis === 0 ? tx : ty) * this.cell + this.cell / 2;
     const step = Math.sign(middle - pos) * Math.min(budget, Math.abs(middle - pos));
     if (!discs.length) this.slide(axis, step, open, visit);
     else {
