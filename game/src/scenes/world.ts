@@ -3491,6 +3491,8 @@ export class WorldScene extends Phaser.Scene {
    * for those first moments; a sheet that cannot be loaded does the same for good, as a kit without the clip would.
    */
   private loadClips(race: string | undefined): void {
+    // the window on the town shows no player, so none of a player's clips cross the wire
+    if (app.window) return;
     if (!race) return;
     let queued = 0;
     for (const [ref, info] of raceClips(this.b.sprites as ClipSprites, race)) {
@@ -3843,6 +3845,11 @@ export class WorldScene extends Phaser.Scene {
       const cam = this.cameras.main;
       if (this.time.now < this.followEaseUntil) cam.setLerp(followLerp(delta), followLerp(delta));
       else { cam.setLerp(1, 1); this.followEaseUntil = 0; }
+    }
+    if (app.window && this.session?.started) {
+      this.cameras.main.stopFollow();
+      this.attract(delta);
+      this.player.setVisible(false);
     }
     // a slot's fog sways only while it is in view: off screen it is neither moved nor drawn
     const view = this.cameras.main.worldView;
@@ -4429,6 +4436,8 @@ export class WorldScene extends Phaser.Scene {
 
   /** Where the camera looks before a game starts: a slow drift over the valley's heart. */
   private attractAt(): { x: number; y: number } {
+    const own = app.window?.at(this.attractT);
+    if (own) return { x: own.x * T, y: own.y * T };
     const cx = 22 * T + Math.sin(this.attractT / 9000) * 10 * T;
     const cy = 15 * T + Math.cos(this.attractT / 13000) * 5 * T;
     return { x: Math.round(cx), y: Math.round(cy) };

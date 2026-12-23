@@ -1858,7 +1858,7 @@ export class PaintedMount {
         failed: (key, e) => console.warn(`painted: ${key} did not load (${String(e)})`),
       },
       () => performance.now(),
-      STREAM,
+      this.streamCfg,
     );
     this.buildStandIn();
   }
@@ -3939,6 +3939,11 @@ export class PaintedMount {
     cam.centerOn(this.x0 * T + x / ART, this.y0 * T + y / ART);
   }
 
+  /** Whether the light is laid and every unit in view with it: the window on the town shows itself then (window.ts). */
+  viewLit(): boolean {
+    return this.litMinute >= 0 && (this.stream?.standingLit() ?? true);
+  }
+
   /** For a rig: whether a streamed land's work after first light is all done for the units now lit (always true for a land laid whole). */
   deferredDone(): boolean {
     const st = this.stream;
@@ -4738,6 +4743,8 @@ export class PaintedMount {
 
   /** `reduce=0`: the camera's own p drawn straight onto the canvas, never by D (game.ts sends the frame straight from the start, as the load fallback would; a measure of the frame as it was before the rule, and the 1080 card's S and F). */
   directFrame = false;
+  /** how the land's units are held: the game's own, or, for the home page's window (`view=window`), what the view touches and nothing round it */
+  streamCfg = STREAM;
 
   /** The camera's zoom for this run: a measure asks for the game's own zoom 3 with `?zoom=3`; 0 (the default) leaves the standard's (`figzoom=N` or 3 screen px per art px). */
   private zoomValue = 0;
@@ -6766,8 +6773,8 @@ function earlyUnits(mount: PaintedMount, tiles: PaintedTiles, base: string): { k
   const spawn = (mount.bundle.map as { spawn?: { x: number; y: number } }).spawn ?? { x: mount.x0, y: mount.y0 };
   const px = (spawn.x - mount.x0 + 0.5) * 64;
   const py = (spawn.y - mount.y0 + 0.5) * 64;
-  const hw = (typeof window === 'undefined' ? 422 : window.innerWidth / 2) + STREAM.pad;
-  const hh = (typeof window === 'undefined' ? 195 : window.innerHeight / 2) + STREAM.pad;
+  const hw = (typeof window === 'undefined' ? 422 : window.innerWidth / 2) + mount.streamCfg.pad;
+  const hh = (typeof window === 'undefined' ? 195 : window.innerHeight / 2) + mount.streamCfg.pad;
   const near = tiles.units
     .filter((u) => {
       const r = u.reach ?? u;
@@ -6848,6 +6855,7 @@ export async function mountPainted(raw: Bundle, search: string): Promise<Painted
   mount.setBlades(await blades);
   mount.setWoods(await woods);
   mount.cutsLoad = await cuts;
+  if (q.get('view') === 'window') mount.streamCfg = { ...STREAM, pad: 0, ring: 0 };
   if (tiles && !q.has('late')) mount.early.want(earlyUnits(mount, tiles, base));
   // the land's pictures start now, beside the boot, not behind the kit in the loader's queue (V5b); the first frame's first, the relief after
   if (!tiles && !q.has('late')) mount.early.want(EARLY_ORDER.filter((n) => mount.bundle.sprites[n]?.url).map((n) => ({ key: n, url: mount.bundle.sprites[n]!.url })));

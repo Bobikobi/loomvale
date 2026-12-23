@@ -73,7 +73,7 @@ export function startGame(perf: Perf, query: string): void {
   app.perf = perf;
   app.game = game;
   app.frame = () => ({ rule: frameNow(), device: deviceRatio(), drawing: pixelRatio(), stage: reduceState(game), kitSmooth: kitSmoothNow(game), figureSmooth: figureSmoothNow(game) });
-  watchPerf(game, perf, () => Boolean(app.session?.started));
+  watchPerf(game, perf, () => !app.window && Boolean(app.session?.started));
   if (new URLSearchParams(query).get('stats') === '1') showStats(game, perf);
   // a painted land draws its frame by the screen's rule (view.ts frameRule): straight onto the canvas, or larger and reduced onto it (frame-reduce.ts)
   const painted = app.painted;
