@@ -21,7 +21,7 @@ type Row = Record<string, readonly number[]>;
 type Shot = { name: string; t?: number; state?: string; row?: Row; raw?: boolean; nofade?: boolean; hide?: boolean };
 type Sweep = { name: string; box: [number, number, number, number]; rows: Row[]; state?: string; t?: number };
 type Clip = { name: string; seconds?: number; fps?: number; state?: string; row?: Row; t0?: number; keepFrames?: boolean };
-type PageJob = { look: string; sky?: string; cloud?: number; stills?: Shot[]; sweep?: Sweep; clips?: Clip[]; probe?: boolean };
+type PageJob = { look: string; sky?: string; cloud?: number; stills?: Shot[]; sweep?: Sweep; clips?: Clip[]; probe?: boolean; dist?: string };
 type Plan = { minute?: number; at?: [number, number]; facing?: string; states?: Record<string, Row>; pages: PageJob[] };
 
 const [dist, outdir, planFile] = process.argv.slice(2);
@@ -41,14 +41,17 @@ const nearest = (x: number, y: number): string => `(() => { const g = window.__g
 const move = (x: number, y: number, f: string): string => `(() => { const g = window.__game, s = g.session; s.pos = [${x}, ${y}]; s.state.player.at = [${x}, ${y}]; s.facing = '${f}'; g.world.bind(s); return 1; })()`;
 const setRow = (row: Row | null): string => `(window.__waterLook = ${row ? JSON.stringify(row) : 'undefined'}, 1)`;
 const local = await serve(resolve(dist));
+const others = new Map<string, Awaited<ReturnType<typeof serve>>>();   // a page may name a dist of its own (the same build with one tile changed)
 const browser = await Browser.launch();
 const meta: Record<string, unknown> = { dist: resolve(dist), minute: MINUTE, at: AT, facing: FACING, shots: [] as unknown[] };
 const save = (): void => writeFileSync(join(OUT, 'meta.json'), JSON.stringify(meta, null, 1));
 try {
   for (const job of plan.pages) {
+    if (job.dist && !others.has(job.dist)) others.set(job.dist, await serve(resolve(job.dist)));
+    const from = job.dist ? others.get(job.dist)! : local;
     const page: Page = await browser.newPage(DESKTOP_1080);
     const raw = page as unknown as { send<T>(m: string, p?: object): Promise<T> };
-    await wake(page, local.url, 'core/west-bank', `&sky=${job.sky ?? 'clear'}&cloud=${job.cloud ?? 0}&hold=clock${job.look ? `&waterlook=${job.look}` : ''}`);
+    await wake(page, from.url, 'core/west-bank', `&sky=${job.sky ?? 'clear'}&cloud=${job.cloud ?? 0}&hold=clock${job.look ? `&waterlook=${job.look}` : ''}`);
     await sleep(4000); await closeBoxes(page);
     await page.eval(`(window.__painted.setMinuteFirstDay(${MINUTE}), 1)`);
     const t = (await page.eval<[number, number] | null>(nearest(AT[0], AT[1]))) ?? AT;
@@ -59,7 +62,7 @@ try {
     for (let q = 0; q < 4; q++) { const shut = await page.eval<boolean>(`(() => { const b = [...document.querySelectorAll('button')].find((b) => b.offsetParent && /On we go/i.test(b.textContent)); if (b) b.click(); return !!b; })()`); if (!shut) break; await sleep(700); }
     const state = await page.eval(`(() => { const P = window.__painted, w = window.__game.world, v = w.cameras.main.worldView, s = P.still; return { lit: P.litMinute, view: [v.x, v.y, v.width, v.height], zoom: w.cameras.main.zoom, fig: [(w.player.x - v.x) / v.width, (w.player.y - v.y) / v.height], light: s && s.light, fade: s && s.fade, fadeOfWater: P.fadeOfWater, sunWeather: P.sunWeather, wind: P.wind, hold: [...P.hold], waterTime: P.waterTime, errors: 0 }; })()`);
     console.log('page', job.look || 'today', JSON.stringify(state));
-    (meta.shots as unknown[]).push({ page: job.look || 'today', tile: t, state });
+    (meta.shots as unknown[]).push({ page: job.look || 'today', dist: job.dist ?? dist, tile: t, state });
     save();
     const fade0 = await page.eval<number>(`window.__painted.still ? window.__painted.still.fade : 0`);
     for (const shot of job.stills ?? []) {
@@ -125,5 +128,5 @@ try {
     save();
   }
   console.log('SHOOT-DONE');
-} catch (e) { console.log('FAILED', String(e)); process.exitCode = 1; } finally { await browser.close(); local.server.close(); }
+} catch (e) { console.log('FAILED', String(e)); process.exitCode = 1; } finally { await browser.close(); local.server.close(); for (const o of others.values()) o.server.close(); }
 process.exit(process.exitCode ?? 0);
