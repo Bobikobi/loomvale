@@ -74,6 +74,7 @@ import { CastLayer, type Caster } from '../cast-layer';
 import { campMarkers } from '../camp-markers';
 import { restoreArtShown, slotCovered } from '../restore-art';
 import { TORCH_FLAME_FRAMES, TORCH_FLAME_MS, TORCH_PREFIX, torchAhead, torchCopy, torchFlameAt, torchPump, torchWork, untorched } from '../held-torch';
+import { type FigureCover, FigureMask } from '../figure-mask';
 import { FrameAlpha, NormalMaps, sheetKeyOf } from '../normal-maps';
 import { POOL_ART, PaintedPool, type PoolCaster, type PoolLight } from '../painted-pool';
 import { FlameOver, type FlameSplit } from '../flame-over';
@@ -157,13 +158,14 @@ import { FishingView } from './fishing-view';
 import { WorkToolView } from './work-tool';
 import { FISH_CAST_MS, FISH_REEL_MS } from '../fishing';
 import { hintDistance, lanternNight, nodeAction, nodeLock, searchableOn } from '../text';
-import { ClipPlayer, DEFERRED_CLIPS, PLANTED_STEP, type Stride, VERB_OF_AUTO, WalkWatch, creatureFrame, strideOn, biteStand, easeBack, clipFor, clipFrame, creatureClipFor, creatureOf, creaturePoint, creatureSheets, creatureX, gaitPose, holdPose, WALK_POSE_STRETCH, type PoseSeen, handAt, handWorld, leapSide, loopFrame, raceClips, ROOT_EASE_MS, rootHeld, rootShift, verbOfOutcome, viewOfHeading, type ClipSprite, type ClipSprites, type ClipVerb, type CreatureSprites, type Found, type FoundCreature } from '../clips';
+import { ClipPlayer, DEFERRED_CLIPS, PLANTED_STEP, type Stride, VERB_OF_AUTO, WalkWatch, creatureFrame, strideOn, biteStand, easeBack, clipFor, clipFrame, creatureClipFor, creatureOf, creaturePoint, creatureSheets, creatureX, gaitPose, gaitSheets, holdPose, WALK_POSE_STRETCH, type PoseSeen, handAt, handWorld, leapSide, loopFrame, raceClips, ROOT_EASE_MS, rootHeld, rootShift, verbOfOutcome, viewOfHeading, type ClipSprite, type ClipSprites, type ClipVerb, type CreatureSprites, type Found, type FoundCreature } from '../clips';
 import { STRIDE, POSES, beatAt, blowsDue, nextUnit, poseFrame, standingFrame, strideFrame } from '../work';
 import { blinking, bob, breath, jogBobAt, walkBob } from '../feel';
 import { RAMP_DOWN_MS, reportedGait, SpeedRamp } from '../walkfeel';
 import { DOOR_BEAT_MS, OPEN_MS } from '../door-leaf';
-import { ART_PX, BODY_BOX, FOOT_DRAWN, type Facing8, StandingReports, THROW_AIM_TILES, TurnPace, Walker, agrees, canEnter, driveFor, facedTile, facing8For, facingFor, jumpTarget, landStep, lookVector, nearestClearTile, poseSheet, throwAim, throwDir, turningFacing, turningTo, walkMs } from '../walking';
-import { contactCells, soleRows, stopCorrection, stopRemaining } from '../foot-track';
+import { ART_PX, BODY_BOX, FOOT_DRAWN, type Facing8, StandingReports, THROW_AIM_TILES, TurnPace, Walker, agrees, canEnter, driveFor, facedTile, facing8For, facingFor, jumpTarget, landStep, lookVector, poseSheet, stepOutTile, throwAim, throwDir, turningFacing, turningTo, walkMs } from '../walking';
+import { stopCorrection, stopRemaining } from '../foot-track';
+import { WalkContacts } from '../walk-contacts';
 import { GroundChunks } from '../groundchunks';
 import { ChunkStream, WORLD_CHUNK, idleSlice } from '../stream';
 import { adopt, baseOf, densityOf, drawnDensity, drawScaled, feetBelow, fitOf, footOrigin, kitImage, kitSprite, lampPoint, lampsOf, layOnGround, rel, retex, selfLit, setRel, takesHour, unitOf } from '../kitart';
@@ -725,8 +727,8 @@ export class WorldScene extends Phaser.Scene {
   private stopPlan: { from: number; dist: number; corr: number } | undefined;
   /** art px the pose phase is ahead of the distance walked, from the stops so far (a pose is distance-locked, so a stop's correction stays) */
   private poseShift = 0;
-  /** the contact cells of each walk sheet, read from its pixels once (foot-track.ts) */
-  private readonly contacts = new Map<string, readonly number[]>();
+  /** the contact cells of each walk sheet, read from its pixels once, ahead of the first stop (walk-contacts.ts) */
+  private contacts: WalkContacts | undefined;
   /** what the body is drawn facing: one of eight, leaning on the four-way facing the faced tile is read from */
   private look: Facing8 = 'down';
   /** The kernel's step time of the walk at the gait and load of the last frame (gaitStepMs), in ms a tile. */
@@ -1011,7 +1013,9 @@ export class WorldScene extends Phaser.Scene {
       if (this.built) this.cutPlayer();
     });
     const syncTwins = (): void => {
-      if (this.built) this.syncTwins();
+      if (!this.built) return;
+      this.syncTwins();
+      this.stepFigureMask();
     };
     this.events.on(Phaser.Scenes.Events.PRE_RENDER, syncTwins);
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => {
@@ -1019,6 +1023,8 @@ export class WorldScene extends Phaser.Scene {
       this.twins?.clear();
       this.twins = undefined;
       this.twinLifts = undefined;
+      this.figureMask?.destroy();
+      this.figureMask = undefined;
     });
     this.veil = this.add.container(0, 0, [this.mist, ...this.banks.map((b) => b.img), ...this.fogs, ...this.fogMotes]).setDepth(DEPTH.mist);
     this.bar = this.add.graphics().setDepth(DEPTH.fx);
@@ -2940,6 +2946,7 @@ export class WorldScene extends Phaser.Scene {
       try {
         if (installGrade(this.game)) {
           this.grade = new GradePass(cam);
+          this.grade.body = this.player;
           cam.filters.external.add(this.grade);
         }
       } catch {
@@ -3160,16 +3167,24 @@ export class WorldScene extends Phaser.Scene {
 
   /**
    * A save made before the valley's drawn foot lines (painted-blocks.ts) can stand inside a fence or a closed ring: the nearest tile she can stand on, outside every ring, is hers
-   * (the kernel takes a tile this near the saved one; she never starts shut in).
+   * (`stepOutTile`: a tile the kernel's own walk reaches, so a server takes the step; she never starts shut in). A tile the session hands back in play is taken the same way
+   * (`walk`). Says whether she stepped.
    */
-  private stepOutOfBlocks(s: GameSession): void {
+  private stepOutOfBlocks(s: GameSession): boolean {
     const painted = app.painted;
-    if (!painted || !painted.inBlock(this.body.x, this.body.y)) return;
+    if (!painted || !painted.inBlock(this.body.x, this.body.y)) return false;
     const discs = this.kitFeet?.(s, painted.trunkDiscs) ?? painted.trunkDiscs;
-    const to = nearestClearTile(s.pos, (x, y, from) => this.canWalk(s, x, y, from), discs, (x, y) => painted.inBlock(x, y), 2);
-    if (!to) return;
+    const to = stepOutTile(s.pos, (x, y, from) => this.canWalk(s, x, y, from), discs, (x, y) => painted.inBlock(x, y));
+    if (!to) return false;
     landStep(s, to);
-    this.placePlayer(to[0], to[1]);
+    // a hazard on that tile may fell her: the fall has the body from there, as after a walked step
+    if (!this.falling) this.placePlayer(to[0], to[1]);
+    return true;
+  }
+
+  /** Whether the middle of a tile, where a hop sets her down, is no place to stand on the painted land: inside a closed foot line or on a line's own feet. */
+  private tileInBlock(x: number, y: number): boolean {
+    return app.painted?.inBlock(x * ART_PX + ART_PX / 2, y * ART_PX + ART_PX / 2) ?? false;
   }
 
   private placePlayer(x: number, y: number): void {
@@ -3452,14 +3467,7 @@ export class WorldScene extends Phaser.Scene {
   private stoppedPhase(found: Found & { frame: number }, walked: number): number {
     const cellPx = found.poseTravel ?? 0;
     if (this.stopV0 > 0 && !this.stopPlan) {
-      let contacts = this.contacts.get(found.key);
-      if (!contacts) {
-        const key = found.key;
-        const w = this.b.sprites[key]?.w ?? 0;
-        const h = this.b.sprites[key]?.h ?? 0;
-        contacts = contactCells(soleRows((cell, x, y) => (this.textures.getPixelAlpha(x, y, key, cell) ?? 0) > 0, found.frames, w, h));
-        this.contacts.set(key, contacts);
-      }
+      const contacts = (this.contacts ??= new WalkContacts(this.textures)).of(found.key, found.frames);
       // the fall began a frame ago: what is left of it is the distance to plan the correction over
       const dist = stopRemaining(this.stopV0, this.ramp.speed * this.turnPace.groundShare, RAMP_DOWN_MS, this.frameMs);
       this.stopPlan = { from: this.body.walked, dist, corr: stopCorrection(contacts, found.frames, cellPx, walked + this.poseShift, dist) };
@@ -3492,13 +3500,15 @@ export class WorldScene extends Phaser.Scene {
    */
   private loadClips(race: string | undefined): void {
     if (!race) return;
+    const readContacts = () => (this.contacts ??= new WalkContacts(this.textures)).ahead(gaitSheets(this.b.sprites as ClipSprites, race));
     let queued = 0;
     for (const [ref, info] of raceClips(this.b.sprites as ClipSprites, race)) {
       if (this.textures.exists(ref)) continue;
       this.load.spritesheet(ref, info.url, { frameWidth: info.w, frameHeight: info.h });
       queued++;
     }
-    if (queued === 0) return;
+    if (queued === 0) return readContacts();
+    this.load.once(Phaser.Loader.Events.COMPLETE, readContacts);
     // a sheet that arrives after her torch was lit is queued for its torch copy then (held-torch.ts copyOf makes none from a sheet not here yet)
     this.load.once(Phaser.Loader.Events.COMPLETE, () => {
       if (this.torchHeld && this.lanternFor && this.session) torchAhead(this.textures, this.b.sprites, (this.normals ??= new NormalMaps(this.textures, this.b.sprites)), String(this.session.state.player.race).split('/').pop()!);
@@ -4448,6 +4458,12 @@ export class WorldScene extends Phaser.Scene {
     if (this.doorWalk) return this.stepDoorWalk(s, delta);
     // the session may have put the player elsewhere: a load, a fall, the server's tile taken back
     const moved = this.body.follow(s.pos);
+    // the kernel knows tiles and not the drawn foot lines: a tile it hands back whose middle lies inside one is left for the nearest clear tile in this same frame, as a save's is
+    if (moved && this.stepOutOfBlocks(s)) {
+      // a step like a walked one: a fall there ends this frame's walk, and the tile counts as entered
+      if (this.falling) return;
+      this.arrive(s);
+    }
     const was = this.body.moving;
     // the way the body walks this frame in the standard walk: the last way pushed while it has speed (the frame or two a stop takes), nothing at rest
     let drive: readonly [number, number] | undefined;
@@ -6095,15 +6111,7 @@ export class WorldScene extends Phaser.Scene {
     const lo = from;
     const hi = Math.min(DEPTH.mist, from + 8 * T);
     // the scene holds thousands of things: the ones within a few tiles of the body are listed again when it has gone two tiles or every half second, and only they are read a frame
-    let near = this.coverNear.get(p);
-    if (!near || Math.abs(near.x - p.x) > 2 * T || Math.abs(near.y - p.y) > 2 * T || this.time.now - near.at > 500) {
-      const list: NearRec[] = [];
-      for (const g of this.scanNear(p)) list.push(this.recOf(g));
-      near = { x: p.x, y: p.y, at: this.time.now, list };
-      this.coverNear.set(p, near);
-      this.coverCounts.relists++;
-    }
-    const list = near.list;
+    const list = this.nearOf(p);
     this.coverCounts.nearRead += list.length;
     if (this.oldCovers) this.coversLong(p, pb, list, lo, hi, alphas, out, false);
     else {
@@ -6142,6 +6150,87 @@ export class WorldScene extends Phaser.Scene {
     }
     if (solo) this.endCovers();
     return out;
+  }
+
+  /** What stands within a few tiles of a body, listed again when it has gone two tiles or every half second. */
+  private nearOf(p: Phaser.GameObjects.Image | Phaser.GameObjects.Sprite): NearRec[] {
+    let near = this.coverNear.get(p);
+    if (!near || Math.abs(near.x - p.x) > 2 * T || Math.abs(near.y - p.y) > 2 * T || this.time.now - near.at > 500) {
+      const list: NearRec[] = [];
+      for (const g of this.scanNear(p)) list.push(this.recOf(g));
+      near = { x: p.x, y: p.y, at: this.time.now, list };
+      this.coverNear.set(p, near);
+      this.coverCounts.relists++;
+    }
+    return near.list;
+  }
+
+  private figureMask: FigureMask | undefined;
+  private readonly figureCovers: FigureCover[] = [];
+  private readonly figureBox = new Phaser.Geom.Rectangle();
+
+  /**
+   * What the grade's pass must not take for her: the grass over her feet, and what stands in front of her (figure-mask.ts). Run once every move, window and thinning of the frame is set (PRE_RENDER); the
+   * night's own gather runs before them, so its list of near things and its kept covers are used here and the places are read afresh. A box test comes first: with nothing before her nothing is made.
+   */
+  private stepFigureMask(): void {
+    const g = this.grade;
+    const m = app.painted;
+    if (!g?.active || !m) return;
+    const p = this.player;
+    g.grass = m.grassMaskFrame;
+    this.figureMask?.hide();
+    if (!p.visible) return;
+    const out = this.figureCovers;
+    out.length = 0;
+    const pb = p.getBounds(this.figureBox);
+    const lo = p.depth;
+    const hi = Math.min(DEPTH.mist, lo + 8 * T);
+    const alphas = (this.frameAlpha ??= new FrameAlpha((k) => this.normals?.alphaOf(k)));
+    const list = this.nearOf(p);
+    // the near list leaves her tool out (it casts nothing): it is drawn over her body
+    const tool = this.workTool?.shown;
+    for (let i = tool ? -1 : 0; i < list.length; i++) {
+      const o = i < 0 ? tool! : list[i]!.o;
+      if (!o.visible || !o.active || o.depth <= lo || o.depth >= hi) continue;
+      const bw = Math.abs(o.displayWidth);
+      const bh = Math.abs(o.displayHeight);
+      const bx = o.x - o.originX * bw;
+      const by = o.y - o.originY * bh;
+      // a turned one reaches as far as its farthest corner
+      const far = o.rotation === 0 ? 0 : bw + bh;
+      if (bx + bw + far <= pb.x || bx - far >= pb.right || by + bh + far <= pb.y || by - far >= pb.bottom) continue;
+      // what is drawn solid over her. The night's own list (readNear) leaves out the signs, the fires and all that is turned, for its light's sake: here they are in front of her like the rest
+      if (o.alpha < 0.5 || o.blendMode !== Phaser.BlendModes.NORMAL || o.texture.key.startsWith(AIR_PREFIX)) continue;
+      const n = out.length;
+      this.coverFor(o, bx, by, bw, bh, alphas, out, false);
+      if (out.length === n) continue;
+      const open = m.windowIn(o);
+      const crop = o.isCropped ? (o as unknown as { _crop: { cx: number; cy: number; width: number; height: number } })._crop : undefined;
+      if (o.rotation === 0 && !open && !crop) continue;
+      // the kept record is the night's too: what only this mask needs goes on a copy
+      const c: FigureCover = { ...out[n]! };
+      // a turn counts once its farthest corner has moved an art pixel: a sign that barely swings lays no new mask
+      c.key += `~${Math.round(o.rotation * (bw + bh) * POOL_ART)}`;
+      if (o.rotation !== 0) c.turn = { x: o.x, y: o.y, sin: Math.sin(o.rotation), cos: Math.cos(o.rotation) };
+      if (crop) {
+        const cx = crop.cx - o.frame.cutX;
+        const cy = crop.cy - o.frame.cutY;
+        c.crop = [cx, cy, cx + crop.width, cy + crop.height];
+        c.key += `~${c.crop.join(',')}`;
+      }
+      if (open) {
+        c.open = open;
+        c.key += `~${Math.round(open.take * 20)}@${Math.round(open.x * POOL_ART)},${Math.round(open.y * POOL_ART)}`;
+      }
+      out[n] = c;
+    }
+    m.stripCovers(p, out);
+    if (out.length === 0) return;
+    const alpha = alphas.of(p.frame);
+    if (!alpha) return;
+    g.mask = this.figureMask ??= new FigureMask(this.renderer as Phaser.Renderer.WebGL.WebGLRenderer, POOL_ART);
+    g.mask.update(p, alpha, out);
   }
 
   /** The people's twins, drawn from this frame's lifts once the frame's moves and sheets are set (PRE_RENDER), so none trails its person by a frame. */
@@ -6732,7 +6821,7 @@ export class WorldScene extends Phaser.Scene {
   jump(): void {
     const s = this.session;
     if (!s || this.room || this.falling || this.hop || this.hopAsked || !this.canControl(s)) return;
-    const to = jumpTarget(this.b, this.walkable, this.nodeAt, s);
+    const to = jumpTarget(this.b, this.walkable, this.nodeAt, s, (x, y) => this.tileInBlock(x, y));
     if (!to) {
       app.ui.toast('There is nothing to land on there.', 'info');
       return;

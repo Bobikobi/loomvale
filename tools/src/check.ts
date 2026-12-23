@@ -61,7 +61,7 @@ import { checkDanger } from './danger';
 import { checkReactions } from './reactions';
 import { checkPlay, rewardItems } from './play';
 import { checkDeadProps } from './deadprops';
-import { checkTwins } from './twins';
+import { twinIssues } from './twins';
 import { checkPaintedHand } from './painted-hand';
 import { checkReach } from './reach';
 import { checkPayGap } from './paygap';
@@ -133,7 +133,8 @@ export function runCheck(root?: string): CheckResult {
     issues.push(...checkReach(b, assembled.origin));
     issues.push(...checkPayGap(b, assembled.origin));
     issues.push(...checkDeadProps(b, assembled.origin));
-    issues.push(...checkTwins(b, assembled.origin));
+    // the list of waiting pairs is the repo's own valley's, so a test's copy or a world of its own is not held to it
+    if (root === undefined) issues.push(...twinIssues(b, assembled.origin, REPO_ROOT));
     issues.push(...checkHazards(b, assembled.origin));
     issues.push(...checkRegions(b, assembled.origin));
     issues.push(...checkDanger(b, assembled.origin));
