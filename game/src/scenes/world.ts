@@ -505,6 +505,13 @@ interface NearRec {
 /** No person has a twin (BodyTwins.update): shared, never written. */
 const NO_TWINS: ReadonlyMap<Standing, number> = new Map();
 
+/** A trial's stage, for a still: `stage=wolf.0.7-person.13.8` draws the bank wolf and the elder on these tiles. Drawn only: the rules keep both where they are. */
+const STAGE = new Map((typeof location === 'undefined' ? '' : (new URLSearchParams(location.search).get('stage') ?? '')).split('-').filter(Boolean).map((w) => {
+  const [who, x, y] = w.split('.');
+  return [who!, [Number(x), Number(y)] as Spot] as const;
+}));
+const stagedAt = (who: string): Spot | undefined => STAGE.get(who);
+
 export class WorldScene extends Phaser.Scene {
   private b!: Bundle;
   private walkable!: ReturnType<typeof makeWalkable>;
@@ -2416,7 +2423,7 @@ export class WorldScene extends Phaser.Scene {
     this.spokenAt.clear(); // the clock starts again with the scene: an old word would read as a new one (review of #1573)
     this.doors = doorsOf(this.b, (id) => npcTile(this.b, id));
     for (const [id, npc] of Object.entries(this.b.npcs)) {
-      const t = npcTile(this.b, id);
+      const t = (id === 'core/elder' ? stagedAt('person') : undefined) ?? npcTile(this.b, id);
       if (!t) continue;
       // a keeper with a shop to walk into stands inside it; their place on the map is the door
       if (this.doors.get(key(t[0], t[1])) === id) {
@@ -5365,7 +5372,8 @@ export class WorldScene extends Phaser.Scene {
         continue;
       }
       const awake = windowOpen(this.b, rule, s.tick);
-      const drawn = wolfDrawn(this.b, rule, s.state, s.tick, h.run, this.huntWalk(s));
+      const put = rule.id === 'core/bank-wolf' ? stagedAt('wolf') : undefined;
+      const drawn = put ? { at: put, heading: [s.state.player.at[0] < put[0] ? -1 : 1, 0] as Spot, run: undefined } : wolfDrawn(this.b, rule, s.state, s.tick, h.run, this.huntWalk(s));
       h.run = drawn.run;
       const [x, y] = drawn.at;
       const [hx, hy] = drawn.heading;
