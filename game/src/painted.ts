@@ -298,8 +298,8 @@ interface WorldShape extends Phaser.Scene {
   veil?: Phaser.GameObjects.Container;
   /** the hour's dark, 0 by day to 1 (world.ts) */
   readonly darkness: number;
-  /** the sun shaft's line while it lies across the view (world.ts `placeShaft`) */
-  readonly airShaft?: Phaser.Geom.Line;
+  /** the sun dust's line while it drifts (world.ts `placeSunDust`) */
+  readonly sunDustLine?: Phaser.Geom.Line;
   /** what the air rises from in the world: fires, the camp fire and quest targets (world.ts) */
   airSources(): AirSource[];
   /** the one layer the moments play through (world.ts); absent on a scene without it */
@@ -5317,7 +5317,7 @@ export class PaintedMount {
       view: w.cameras.main.worldView,
       night: w.darkness >= FIREFLY_DARKNESS,
       darkness: w.darkness,
-      shaft: w.airShaft,
+      shaft: w.sunDustLine,
       sources: [...w.airSources(), ...this.chimneyRising],
       zones: RICH.motion ? w.airZones() : undefined,
       // a room or a held air steps no rain, so its last share must not keep the pollen and fireflies at rest
