@@ -71,7 +71,7 @@ describe('the deep patches', () => {
     expect([crosses(tall, above(tall)), crosses(tall, under(tall))]).toEqual([false, true]);
   });
 
-  it('hide 12 to 14 px of a figure in the middle of a patch, and never up to the knee', () => {
+  it('hide the feet of a figure in the middle of a patch, 6 to 8 px, and never up to the knee', () => {
     setDeep('all');
     const threads = [0, 1].flatMap((i) => [0, 1].flatMap((j) => chunkThreads(i, j, field)));
     const hides: number[] = [];
@@ -84,9 +84,9 @@ describe('the deep patches', () => {
     hides.sort((a, b) => a - b);
     const mean = hides.reduce((a, b) => a + b, 0) / hides.length;
     console.info(`deep grass hides ${mean.toFixed(1)} px on average, 5% ${hides[Math.floor(hides.length * 0.05)]!.toFixed(1)}, 95% ${hides[Math.floor(hides.length * 0.95)]!.toFixed(1)}, most ${hides.at(-1)!.toFixed(1)}`);
-    expect(mean).toBeGreaterThan(11);
-    expect(mean).toBeLessThan(14);
-    expect(hides.at(-1)!).toBeLessThan(18);
+    expect(mean).toBeGreaterThan(5.5);
+    expect(mean).toBeLessThan(8);
+    expect(hides.at(-1)!).toBeLessThan(11);
   });
 });
 

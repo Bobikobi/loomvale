@@ -35,7 +35,7 @@ import { FOG_FLAT_LEVER, FootRows, ROWS_LEVER, WATER_STALE_LEVER, flatFog, groun
 import type { CasterCover } from './pool-casters';
 import { dryTiles, openWater } from './painted-wild';
 import { PaintedBlades, readBlades, type BladesLoad } from './painted-blades';
-import { deepNow, grassTrialOf, setDeep, type GrassTrial } from './grass-trial';
+import { deepAt, deepNow, grassTrialOf, setDeep, type GrassTrial } from './grass-trial';
 import { PaintedThreads } from './painted-threads';
 import { ShadeCopies, bladeShade, maskRows } from './painted-blades-core';
 import type { CoverBakeAsk, CoverBaked, CoverMasksAsk, ShadeAsk, ShadeRead } from './shade-worker';
@@ -934,6 +934,9 @@ function mirrorSafe(s: Phaser.GameObjects.Sprite): void {
     },
   });
 }
+/** where the eight copies that make a figure's edge stand off it, world units: one art px */
+const EDGE_OFFS: readonly (readonly [number, number])[] = [[-0.25, 0], [0.25, 0], [0, -0.25], [0, 0.25], [-0.25, -0.25], [0.25, -0.25], [-0.25, 0.25], [0.25, 0.25]];
+
 /** B4c: the framebuffer warm-up starts at first light's settle, or this long after the mount when first light is not near (a walk that starts far from the valley) */
 const WARM_AFTER_MS = 5000;
 function bucketUp(n: number): number {
@@ -1142,7 +1145,7 @@ export class PaintedMount {
   private readonly creatureCuts = new Map<Phaser.GameObjects.Sprite, { img: Phaser.GameObjects.Image; tex: Phaser.Textures.CanvasTexture; ctrl: unknown; w: number; h: number; rows: Int32Array }>();
   readonly cutStats = { uploads: 0, frames: 0 };
   private creatureCutN = 0;
-  private grassMask?: { img: Phaser.GameObjects.Image; tex: Phaser.Textures.CanvasTexture; padX: number; padY: number; w: number; h: number; on: Map<Phaser.GameObjects.Sprite, unknown> };
+  private grassMask?: { img: Phaser.GameObjects.Image; tex: Phaser.Textures.CanvasTexture; padX: number; padY: number; w: number; h: number; seat?: string; own: Map<Phaser.GameObjects.Sprite, Phaser.GameObjects.Image>; on: Map<Phaser.GameObjects.Sprite, unknown> };
   /** how far open the see-through window is now, 0 to 1 (the deepest of the masks): the halo is felt there */
   private seeAmount = 0;
   /** The see-through masks' own textures, parked by size when a mask drops and made ahead at idle: no texture or framebuffer is made, or destroyed, in the walk's frame (a framebuffer made on first use stalled the frame 8 to 38 ms). */
@@ -5578,10 +5581,8 @@ export class PaintedMount {
 
   /** The eight copies of `p` one art pixel out, in one tint (the figure's edge, and the town people's). */
   private layEdge(p: Phaser.GameObjects.Image | Phaser.GameObjects.Sprite, copies: readonly (Phaser.GameObjects.Image | Phaser.GameObjects.Sprite)[], tint: number): void {
-    const d = 0.25;
-    const offs: [number, number][] = [[-d, 0], [d, 0], [0, -d], [0, d], [-d, -d], [d, -d], [-d, d], [d, d]];
     copies.forEach((e, i) => {
-      const [ox, oy] = offs[i]!;
+      const [ox, oy] = EDGE_OFFS[i]!;
       if (e.texture.key !== p.texture.key || e.frame.name !== p.frame.name) e.setTexture(p.texture.key, p.frame.name);
       e.setOrigin(p.originX, p.originY).setScale(p.scaleX, p.scaleY).setFlipX(p.flipX).setPosition(p.x + ox, p.y + oy);
       e.setDepth(p.depth - 0.5).setVisible(p.visible).setTint(tint);
@@ -5827,14 +5828,16 @@ export class PaintedMount {
     }
     const [fx, sy] = this.drawnSole(p);
     const ax = Math.round(fx * ART), ay = Math.round(sy * ART);
+    // in a trial's deep grass the feet are not seen, nor is what lies under them
+    const deep = deepAt(ax - this.x0 * 64, ay - this.y0 * 64);
     if (cfg.adapt) {
       const foot = `${ax},${ay},${cfg.alpha},${cfg.aim},${cfg.skip},${cfg.cover}`;
       if (foot !== this.contactFoot) {
         this.contactFoot = foot;
-        this.contactTarget = this.contactWant(ax - this.x0 * 64, ay - this.y0 * 64);
+        this.contactTarget = deep ? 0 : this.contactWant(ax - this.x0 * 64, ay - this.y0 * 64);
       }
       this.contactA = easeAlpha(this.contactA, this.contactTarget, delta);
-    } else this.contactA = cfg.alpha!;
+    } else this.contactA = deep ? 0 : cfg.alpha!;
     this.contact.setTint(cfg.tint).setAlpha(this.contactA);
     // the patch's middle `dy` art pixels under the sole row, snapped to the art grid
     this.contact.setPosition(ax / ART, (ay + cfg.dy!) / ART).setDepth(p.depth - 0.6).setVisible(this.contactOn && p.visible && this.contactA > 0.004 && !w.herPoolContact);
@@ -6321,6 +6324,7 @@ export class PaintedMount {
         if (tex) this.seeTexPark(tex);
       }
       m.img.destroy();
+      for (const img of m.own.values()) img.destroy();
       this.grassMask = undefined;
     };
     if (!fill) {
@@ -6338,7 +6342,7 @@ export class PaintedMount {
       if (!tex) return undefined;
       const img = new Phaser.GameObjects.Image(w, 0, 0, key);
       this.seeCam ??= new Phaser.Cameras.Scene2D.Camera(0, 0, 8192, 8192).setScene(w, false);
-      this.grassMask = { img, tex, padX: 0, padY: 0, w: fw, h: fh, on: new Map() };
+      this.grassMask = { img, tex, padX: 0, padY: 0, w: fw, h: fh, own: new Map(), on: new Map() };
     }
     const m = this.grassMask;
     // her sprite, her eight rim copies and the glow's cut-out wear the same mask (each is the same frame)
@@ -6348,7 +6352,10 @@ export class PaintedMount {
       const list = s.filters?.internal;
       if (!list) continue;
       mirrorSafe(s);
-      const ctrl = list.addMask(m.img, true, this.seeCam, 'local');
+      let img = m.img;
+      // a trial's deep grass: an edge copy stands off the body, so it wears the cut at the body's place and not at its own (else the lower three show as a dark line along the cut)
+      if (deepNow() !== 'off' && this.edge.includes(s)) m.own.set(s, (img = new Phaser.GameObjects.Image(w, 0, 0, 'painted:grasscut')));
+      const ctrl = list.addMask(img, true, this.seeCam, 'local');
       m.on.set(s, ctrl);
       const [padX, padY] = this.hold.has('nobucket4b') ? [0, 0] : bucketFilter(s);
       this.seeCtlFit(ctrl, s);
@@ -6356,6 +6363,15 @@ export class PaintedMount {
         m.padX = padX;
         m.padY = padY;
         m.img.setPosition(m.w / 2 + padX, m.h / 2 + padY);
+      }
+    }
+    const seat = `${p.scaleX},${p.scaleY},${p.flipX},${m.own.size}`;
+    if (m.seat !== seat) {
+      m.seat = seat;
+      // whole frame px, and up where it does not come out whole: a copy may end a part of a px over the cut, never under it
+      for (const [s, img] of m.own) {
+        const [ox, oy] = EDGE_OFFS[this.edge.indexOf(s)]!;
+        img.setPosition(m.w / 2 + m.padX - Math.round(ox / p.scaleX) * (p.flipX ? -1 : 1), m.h / 2 + m.padY + Math.floor(-oy / p.scaleY));
       }
     }
     const ctx = m.tex.getContext();

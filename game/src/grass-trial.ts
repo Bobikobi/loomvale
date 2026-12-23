@@ -29,8 +29,8 @@ export const DEEP_PLACES: readonly DeepPlace[] = [
 
 /** the heights a deep blade stands, px: a few, for every height is a row of shapes on the sheet */
 export const DEEP_H: readonly number[] = [13, 15, 17, 19];
-/** the share of a deep blade's height that hides a body: its tips stand over the line, as they do elsewhere, and a leg is not hidden to the knee */
-export const DEEP_HIDE = 0.75;
+/** the share of a deep blade's height that hides a body: the feet and no more (the look lead's bar: 6 to 8 of the 50 px, both knees in view); the blades before it stand over the shin */
+export const DEEP_HIDE = 0.45;
 
 /** the rows of a deep blade, from its foot, that ask for clean ground. A short blade that would cross a pebble or a petal is left out; so tall a blade stands before them, or every daisy opens a hole a foot shows through (20 to 24% of the columns under a figure in two of the patches, 2 to 4% so) */
 export const DEEP_ROOT = 1;

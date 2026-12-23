@@ -600,7 +600,7 @@ export function threadEdge(
       edgeHid = grown(edgeHid, n * 2);
     }
     edgeAt[n] = at;
-    edgeHid[n++] = t.h * (t.h <= SHORT_H[1] ? EDGE.short : t.h > TALL_H[1] ? DEEP_HIDE : 1);
+    edgeHid[n++] = t.h * (t.h <= SHORT_H[1] ? EDGE.short : deepAt(t.x, t.y) ? DEEP_HIDE : 1);
   }
   if (edgeStart.length < w + 1) edgeStart = new Int32Array(w + 1);
   const start = edgeStart;
