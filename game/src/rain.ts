@@ -99,6 +99,13 @@ export function washRgb(w: { rgb: number; alpha: number; dim: number } = RAIN_WA
   return (out(16) << 16) | (out(8) << 8) | out(0);
 }
 
+/** What the wash multiplies the scene by at `alpha`, per channel (0..1): a flame, which is a light, is lifted back over it (pool-casters.ts flameBase). */
+export function washVeil(alpha: number): [number, number, number] {
+  const c = washRgb();
+  const ch = (shift: number) => 1 - alpha + (alpha * ((c >> shift) & 0xff)) / 255;
+  return [ch(16), ch(8), ch(0)];
+}
+
 export interface MarkPixel {
   x: number;
   y: number;

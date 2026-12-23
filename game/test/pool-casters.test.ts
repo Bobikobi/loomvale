@@ -11,8 +11,9 @@ import { join } from 'node:path';
 import { CONTENT_DIR } from '../../tools/src/load';
 import { readPng } from '../../tools/src/pngcache';
 import { withinReach } from '../src/pool-casters';
-import { type CasterLight, type CasterView, poolLevelAt, type SheetMaps, KNEE, bodiesInReach, casterKey, casterShadeHeight, casterSlots, coloursNear, coloursOf, coloursSteps, casterLut, casterTexel, coverCaster, glassTexel, glowTexel, warmerTexel, kneeTexel, liftTable, lightBody, lightCaster as lightRaw, rasterCaster, outOfReach, readyLights, rimOf, steadyCoverKey, steadyKeyFor, steadyLights, LYING_PIECES } from '../src/pool-casters';
+import { type CasterLight, type CasterView, poolLevelAt, type SheetMaps, KNEE, bodiesInReach, casterKey, casterShadeHeight, casterSlots, coloursNear, coloursOf, coloursSteps, casterLut, casterTexel, coverCaster, bodyTexels, flameBase, glassTexel, warmerTexel, kneeTexel, liftTable, lightBody, lightCaster as lightRaw, rasterCaster, outOfReach, readyLights, rimOf, steadyCoverKey, steadyKeyFor, steadyLights, LYING_PIECES } from '../src/pool-casters';
 import { CONTACT, type CasterRaster, type ContactShade, contactFeet, contactFoot, contactShade } from '../src/pool-casters';
+import { washVeil } from '../src/rain';
 import { type PieceStand, lightRows, lowestRow } from '../src/painted-stand';
 
 /** how many times laying a body's raster lighting it may take (the timing test below): 14 to 18 measured on 13.12 (lit 1.3 to 2.5 ms); the trial's every-box refill was about four times today's light, near 60 */
@@ -451,17 +452,30 @@ describe('a texel the body covers only in part is the body\'s (#1204, 4b: the ed
 describe('a fire stood in the pool shows its flame as drawn and turns its stones to it (#1204, 4b: the hearth stones)', () => {
 
 
-  test('a glowing pixel ends at its drawn colour under the night\'s light, held under white', () => {
-    const base = [0.17315, 0.19546, 0.39625];
-    const t = glowTexel(base, PAINTED_POOL.passes);
+  test('a glowing pixel ends at its drawn colour under the hour\'s light, at dusk and under rain too, and the knee leaves it', () => {
     const lift = liftTable(PAINTED_POOL.passes);
-    for (let c = 0; c < 3; c++) expect(base[c]! * lift[(t >>> (8 * c)) & 0xff]!).toBeCloseTo(1, 1);
-    // the palest flame pixel is held by the knee as any lit pixel is
-    const pale = new Float32Array([1, 0xf3 / 255, 0xa8 / 255]);
-    const k = kneeTexel(t, pale, 0, base, lift, PAINTED_POOL.passes);
-    const shown = [0, 1, 2].map((c) => pale[c]! * base[c]! * lift[(k >>> (8 * c)) & 0xff]!);
-    expect(Math.max(...shown)).toBeLessThanOrEqual(KNEE.top + 1e-6);
-    expect(Math.max(...shown)).toBeGreaterThan(KNEE.from);
+    const pale = [1, 0xf3 / 255, 0xa8 / 255];
+    const glow = new Uint8Array(64).fill(1);
+    const colours = { idx: new Uint16Array(64), pal: new Uint8Array([255, 0xf3, 0xa8]) };
+    const maps: SheetMaps = { normal: new Uint8ClampedArray(64 * 4).fill(255), nw: 8, nh: 8, full: true, alpha: new Uint8Array(64).fill(255), aw: 8, ah: 8, colours, glow };
+    const v = { bx: 0, by: 0, bw: 2, bh: 2, cutX: 0, cutY: 0, cutW: 8, cutH: 8, flipX: false, footY: 2 };
+    const r = rasterCaster(v, maps, 4, 0, 0);
+    const lights: CasterLight[] = [{ x: 4, y: 8, R: 160, held: false }];
+    const body = lightBody(r, readyLights(r, lights));
+    const luts = [casterLut([1, 0.7, 0.4], 512)];
+    // night; 18:30, where a body facing the whole sun takes over twice the flat ground's light; 18:30 in the rain
+    for (const [flat, whole, veil] of [
+      [[0.173, 0.195, 0.396], [0.18, 0.2, 0.4], undefined],
+      [[0.91, 0.69, 0.63], [2.1, 1.36, 0.96], undefined],
+      [[0.91, 0.69, 0.63], [2.1, 1.36, 0.96], washVeil(1)],
+    ] as const) {
+      const out = new Uint32Array(r.w * r.h);
+      const under = flameBase(flat, veil);
+      bodyTexels(r, body, luts, 511 / 255, whole, whole, lift, PAINTED_POOL.passes, undefined, { flame: under }, out, r.w);
+      const t = out[r.w * 4 + 4]!;
+      const shown = [0, 1, 2].map((c) => pale[c]! * under[c]! * lift[(t >>> (8 * c)) & 0xff]!);
+      for (let c = 0; c < 3; c++) expect(Math.abs(shown[c]! - pale[c]!)).toBeLessThan(0.02);
+    }
   });
 
   test('a laid sheet marks its glowing texels, a sheet with none marks none', () => {
