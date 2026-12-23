@@ -21,7 +21,8 @@ import { existsSync, mkdirSync, readFileSync, readdirSync, statSync, writeFileSy
 import { dirname, extname, join, relative, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
-import { foldIndex, parseIndex, sha256Hex } from './drafts.js';
+import { isAmendment, parseIndex, sha256Hex } from './drafts.js';
+import { PUBLIC_INDEX, indexHome } from './drafts-home.js';
 
 const REPO = resolve(dirname(fileURLToPath(import.meta.url)), '../../..');
 const ART_EXT = new Set(['.png', '.jpg', '.jpeg', '.webp', '.glb']);
@@ -56,11 +57,11 @@ export function registeredWorktrees(repo: string = REPO): string[] {
 /** Every hash the drafts indexes of these worktrees hold: the raw, full and imported file of each draft. A removed draft's hashes count too: its picture must not turn up as a stray file. */
 export function indexedHashes(worktrees: readonly string[]): Set<string> {
   const hashes = new Set<string>();
-  for (const wt of worktrees) {
-    const path = join(wt, 'tools/kit-gen/drafts.jsonl');
+  // the private rows are one file for every worktree: read once
+  for (const path of new Set(worktrees.flatMap((wt) => indexHome(join(wt, PUBLIC_INDEX)).read))) {
     if (!existsSync(path)) continue;
-    for (const draft of foldIndex(parseIndex(readFileSync(path, 'utf8'))).values()) {
-      for (const ref of Object.values(draft.files)) if (ref) hashes.add(ref.sha256);
+    for (const line of parseIndex(readFileSync(path, 'utf8'))) {
+      if (!isAmendment(line)) for (const ref of Object.values(line.files)) if (ref) hashes.add(ref.sha256);
     }
   }
   return hashes;

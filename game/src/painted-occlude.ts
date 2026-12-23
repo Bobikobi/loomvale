@@ -6,6 +6,8 @@
  * actor whose foot is behind it (smaller row), under every actor in front of it. No repaint, no new picture. This file is the rule; painted.ts lays the crops.
  */
 
+import type { CasterCover } from './pool-casters';
+
 /** One rectangle: land art px (x, y, w, h) and the foot row of the pixels in it (the smallest, so an error is toward "in front", which is the picture as it was). */
 export type OccRect = readonly [x: number, y: number, w: number, h: number, foot: number];
 
@@ -28,6 +30,12 @@ export function footDepth(originY: number, foot: number, art: number): number {
 /** Depth of a strip: a hair under its foot's depth, so an actor whose foot is on the strip's own row is drawn in front of it (the tie goes to the actor, as it does between two actors). */
 export function stripDepth(originY: number, foot: number, art: number): number {
   return footDepth(originY, foot, art) - 0.001;
+}
+
+/** What a strip covers of a body the night lights (pool-casters.ts CasterCover): its own rectangle in the world and the plate's alpha in it. */
+export function stripCover(id: number, r: OccRect, alpha: Uint8Array, originX: number, originY: number, art: number): CasterCover & { key: string } {
+  const [x, y, w, h] = r;
+  return { key: `w${id}`, view: { bx: originX + x / art, by: originY + y / art, bw: w / art, bh: h / art, cutX: 0, cutY: 0, cutW: w, cutH: h, flipX: false }, alpha, aw: w, ah: h };
 }
 
 /** Whether the plate pixel (x, y) is drawn over an actor whose foot is on land art row `actorFoot`: it lies in a strip and the strip's depth is above the actor's. */

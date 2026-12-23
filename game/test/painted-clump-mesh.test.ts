@@ -291,3 +291,35 @@ describe('painted.ts hands the sprite\'s settings to the mesh', () => {
     expect([spr.alpha, mesh.alpha]).toEqual([1, 1]);
   });
 });
+
+/** the counter gate and the pixel compare hold the wind: what they count is then a player's frame only if a bush out of view is not drawn */
+describe('with the wind held a bush mesh is drawn only near the view, as in play', () => {
+  function held() {
+    const near = fakes();
+    const far = fakes();
+    const a = near.make();
+    const b = far.make();
+    const view = { x: 0, y: 0, right: 240, bottom: 135 };
+    const self = Object.assign(Object.create(PaintedMount.prototype) as object, {
+      hold: new Set(['wind']),
+      world: { cameras: { main: { worldView: view } } },
+      leaners: [{ box: [100, 50, 110, 60], mesh: a }, { box: [600, 50, 610, 60], mesh: b }, { box: [100, 50, 110, 60] }],
+    });
+    return { near, far, view, self: self as unknown as { stepWind(time: number): void } };
+  }
+  test('the bush in view is its mesh, the one far off is not submitted and its sprite keeps the camera', () => {
+    const { near, far, self } = held();
+    self.stepWind(0);
+    expect(near.mesh.visible).toBe(true);
+    expect(far.mesh.visible).toBe(false);
+    expect(far.spr.cameraFilter & 4).toBe(0);
+  });
+  test('the camera moves: the two change places', () => {
+    const { near, far, view, self } = held();
+    self.stepWind(0);
+    Object.assign(view, { x: 500, right: 740 });
+    self.stepWind(16);
+    expect(near.mesh.visible).toBe(false);
+    expect(far.mesh.visible).toBe(true);
+  });
+});

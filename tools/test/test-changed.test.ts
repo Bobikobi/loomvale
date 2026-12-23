@@ -1,12 +1,10 @@
 import * as childProcess from 'node:child_process';
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join, relative } from 'node:path';
+import { join } from 'node:path';
 import { describe, expect, it, vi } from 'vitest';
 import { JSON_PATH as ANGLES_JSON, MD_PATH as ANGLES_MD } from '../src/angles/valley-angles.js';
-import { INDEX_PATH } from '../src/art/drafts.js';
-import { ANIM_JSON, ANIM_MD, GAPS_MD, SUMMARY_MD } from '../src/art/tags-pages.js';
-import { REPO_ROOT } from '../src/load.js';
+import { GAPS_MD } from '../src/art/tags-pages.js';
 import { main, parseStage, routeChangedTests } from '../src/test-changed.js';
 import { JSON_PATH as INV_JSON, MD_PATH as INV_MD } from '../src/valley-inventory.js';
 
@@ -56,16 +54,11 @@ describe('changed-test routing', () => {
     expect(runs.find((run) => run.id === 'root:changed-tests')?.args).toContain('tools/test/privacy-inventory.test.ts');
   });
 
-  it.each([INV_MD, INV_JSON, ANGLES_MD, ANGLES_JSON, ANIM_MD, ANIM_JSON, SUMMARY_MD, GAPS_MD])('runs the freshness guard for %s at build and handover', (path) => {
+  it.each([INV_MD, INV_JSON, ANGLES_MD, ANGLES_JSON, GAPS_MD])('runs the freshness guard for %s at build and handover', (path) => {
     for (const stage of ['build', 'handover'] as const) {
       const runs = routeChangedTests([path], stage, () => []);
       expect(runs[0]?.args).toContain('tools/test/generated-docs-fresh.test.ts');
     }
-  });
-
-  it('runs the freshness guard if its drafts index changes while building', () => {
-    const runs = routeChangedTests([relative(REPO_ROOT, INDEX_PATH)], 'build', () => []);
-    expect(runs.find((run) => run.id === 'root:changed-tests')?.args).toContain('tools/test/generated-docs-fresh.test.ts');
   });
 
   it('runs every test that names AGENTS.md in its own workspace', () => {

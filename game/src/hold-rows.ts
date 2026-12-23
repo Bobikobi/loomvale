@@ -5,6 +5,7 @@
  * - `nofootrow`: nothing whose depth is a foot's row is drawn: the painted pieces, the woods' trees, the kit's props, people, creatures and her, and what is laid at their rows with them (strips in front of
  *   a body, blades, contact patch, rim, ground circle, flecks, shine, lit windows, the air sorted by row). Their targets for a see-through window go too. They stay `visible`, so the shadows they cast, the pool's light on them and every
  *   read of them go on: what is saved is their draw alone. The wood's mass and the ground's threads lie under the rows (3.6 on a land that starts at the map's top), a fire at night lies over them, and all three stay.
+ *   It takes the off-view cull off too (both use the camera's bit), so since #1596 (21.12) the main thread walks the whole list under it and its main-thread saving reads too small; draws and GPU time are not touched.
  * - `nopools`: the night pools whole: the light map, the bodies lit by it and its passes over the view. The pool is given no light, so it does what it does where no lamp burns: the night shadows it lays go with it,
  *   the fires and lamps burn on without lighting the ground, and the lamps' added light (light-layer.ts) stays. Set it from the page's query, not in a running page.
  * - `fogflat`: the lit fog without its drifting noise: one even bank value in its place, the rest of its shader and its quads as they are. What is saved is the noise's twelve texture reads a pixel and their sums, the most that
