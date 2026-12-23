@@ -74,6 +74,7 @@ import { CastLayer, type Caster } from '../cast-layer';
 import { campMarkers } from '../camp-markers';
 import { restoreArtShown, slotCovered } from '../restore-art';
 import { TORCH_FLAME_FRAMES, TORCH_FLAME_MS, TORCH_PREFIX, torchAhead, torchCopy, torchFlameAt, torchPump, torchWork, untorched } from '../held-torch';
+import { type FigureCover, FigureMask } from '../figure-mask';
 import { FrameAlpha, NormalMaps, sheetKeyOf } from '../normal-maps';
 import { POOL_ART, PaintedPool, type PoolCaster, type PoolLight } from '../painted-pool';
 import { FlameOver, type FlameSplit, type LogCovers } from '../flame-over';
@@ -1036,7 +1037,9 @@ export class WorldScene extends Phaser.Scene {
       if (this.built) this.cutPlayer();
     });
     const syncTwins = (): void => {
-      if (this.built) this.syncTwins();
+      if (!this.built) return;
+      this.syncTwins();
+      this.stepFigureMask();
     };
     this.events.on(Phaser.Scenes.Events.PRE_RENDER, syncTwins);
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => {
@@ -1044,6 +1047,8 @@ export class WorldScene extends Phaser.Scene {
       this.twins?.clear();
       this.twins = undefined;
       this.twinLifts = undefined;
+      this.figureMask?.destroy();
+      this.figureMask = undefined;
     });
     this.veil = this.add.container(0, 0, [this.mist, ...this.banks.map((b) => b.img), ...this.fogs, ...this.fogMotes]).setDepth(DEPTH.mist);
     this.bar = this.add.graphics().setDepth(DEPTH.fx);
@@ -2990,6 +2995,7 @@ export class WorldScene extends Phaser.Scene {
       try {
         if (installGrade(this.game)) {
           this.grade = new GradePass(cam);
+          this.grade.body = this.player;
           cam.filters.external.add(this.grade);
         }
       } catch {
@@ -6211,15 +6217,7 @@ export class WorldScene extends Phaser.Scene {
     const lo = from;
     const hi = Math.min(DEPTH.mist, from + 8 * T);
     // the scene holds thousands of things: the ones within a few tiles of the body are listed again when it has gone two tiles or every half second, and only they are read a frame
-    let near = this.coverNear.get(p);
-    if (!near || Math.abs(near.x - p.x) > 2 * T || Math.abs(near.y - p.y) > 2 * T || this.time.now - near.at > 500) {
-      const list: NearRec[] = [];
-      for (const g of this.scanNear(p)) list.push(this.recOf(g));
-      near = { x: p.x, y: p.y, at: this.time.now, list };
-      this.coverNear.set(p, near);
-      this.coverCounts.relists++;
-    }
-    const list = near.list;
+    const list = this.nearOf(p);
     this.coverCounts.nearRead += list.length;
     if (this.oldCovers) this.coversLong(p, pb, list, lo, hi, alphas, out, false);
     else {
@@ -6261,6 +6259,87 @@ export class WorldScene extends Phaser.Scene {
     }
     if (solo) this.endCovers();
     return out;
+  }
+
+  /** What stands within a few tiles of a body, listed again when it has gone two tiles or every half second. */
+  private nearOf(p: Phaser.GameObjects.Image | Phaser.GameObjects.Sprite): NearRec[] {
+    let near = this.coverNear.get(p);
+    if (!near || Math.abs(near.x - p.x) > 2 * T || Math.abs(near.y - p.y) > 2 * T || this.time.now - near.at > 500) {
+      const list: NearRec[] = [];
+      for (const g of this.scanNear(p)) list.push(this.recOf(g));
+      near = { x: p.x, y: p.y, at: this.time.now, list };
+      this.coverNear.set(p, near);
+      this.coverCounts.relists++;
+    }
+    return near.list;
+  }
+
+  private figureMask: FigureMask | undefined;
+  private readonly figureCovers: FigureCover[] = [];
+  private readonly figureBox = new Phaser.Geom.Rectangle();
+
+  /**
+   * What the grade's pass must not take for her: the grass over her feet, and what stands in front of her (figure-mask.ts). Run once every move, window and thinning of the frame is set (PRE_RENDER); the
+   * night's own gather runs before them, so its list of near things and its kept covers are used here and the places are read afresh. A box test comes first: with nothing before her nothing is made.
+   */
+  private stepFigureMask(): void {
+    const g = this.grade;
+    const m = app.painted;
+    if (!g?.active || !m) return;
+    const p = this.player;
+    g.grass = m.grassMaskFrame;
+    this.figureMask?.hide();
+    if (!p.visible) return;
+    const out = this.figureCovers;
+    out.length = 0;
+    const pb = p.getBounds(this.figureBox);
+    const lo = p.depth;
+    const hi = Math.min(DEPTH.mist, lo + 8 * T);
+    const alphas = (this.frameAlpha ??= new FrameAlpha((k) => this.normals?.alphaOf(k)));
+    const list = this.nearOf(p);
+    // the near list leaves her tool out (it casts nothing): it is drawn over her body
+    const tool = this.workTool?.shown;
+    for (let i = tool ? -1 : 0; i < list.length; i++) {
+      const o = i < 0 ? tool! : list[i]!.o;
+      if (!o.visible || !o.active || o.depth <= lo || o.depth >= hi) continue;
+      const bw = Math.abs(o.displayWidth);
+      const bh = Math.abs(o.displayHeight);
+      const bx = o.x - o.originX * bw;
+      const by = o.y - o.originY * bh;
+      // a turned one reaches as far as its farthest corner
+      const far = o.rotation === 0 ? 0 : bw + bh;
+      if (bx + bw + far <= pb.x || bx - far >= pb.right || by + bh + far <= pb.y || by - far >= pb.bottom) continue;
+      // what is drawn solid over her. The night's own list (readNear) leaves out the signs, the fires and all that is turned, for its light's sake: here they are in front of her like the rest
+      if (o.alpha < 0.5 || o.blendMode !== Phaser.BlendModes.NORMAL || o.texture.key.startsWith(AIR_PREFIX)) continue;
+      const n = out.length;
+      this.coverFor(o, bx, by, bw, bh, alphas, out, false);
+      if (out.length === n) continue;
+      const open = m.windowIn(o);
+      const crop = o.isCropped ? (o as unknown as { _crop: { cx: number; cy: number; width: number; height: number } })._crop : undefined;
+      if (o.rotation === 0 && !open && !crop) continue;
+      // the kept record is the night's too: what only this mask needs goes on a copy
+      const c: FigureCover = { ...out[n]! };
+      // a turn counts once its farthest corner has moved an art pixel: a sign that barely swings lays no new mask
+      c.key += `~${Math.round(o.rotation * (bw + bh) * POOL_ART)}`;
+      if (o.rotation !== 0) c.turn = { x: o.x, y: o.y, sin: Math.sin(o.rotation), cos: Math.cos(o.rotation) };
+      if (crop) {
+        const cx = crop.cx - o.frame.cutX;
+        const cy = crop.cy - o.frame.cutY;
+        c.crop = [cx, cy, cx + crop.width, cy + crop.height];
+        c.key += `~${c.crop.join(',')}`;
+      }
+      if (open) {
+        c.open = open;
+        c.key += `~${Math.round(open.take * 20)}@${Math.round(open.x * POOL_ART)},${Math.round(open.y * POOL_ART)}`;
+      }
+      out[n] = c;
+    }
+    m.stripCovers(p, out);
+    if (out.length === 0) return;
+    const alpha = alphas.of(p.frame);
+    if (!alpha) return;
+    g.mask = this.figureMask ??= new FigureMask(this.renderer as Phaser.Renderer.WebGL.WebGLRenderer, POOL_ART);
+    g.mask.update(p, alpha, out);
   }
 
   /** The people's twins, drawn from this frame's lifts once the frame's moves and sheets are set (PRE_RENDER), so none trails its person by a frame. */

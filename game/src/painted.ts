@@ -19,6 +19,7 @@
  * Round 11 to 15 water switches, DEFAULT ON since the owner's yes (16.11): the lit fog (`oldfog` brings the first fog program back), the still water's depth ramp (`flatwater` turns it off) and the dark-water marks and ripples (`plainmarks` turns them off); `snow` brings the old water specks back (a switch for a snow or light-mote atmosphere later). Proof switch `noburn` turns the high sun's burning-off of the thin fog off (fogform.ts FOG_BURN). Proof switches, off by default: `fogland` (a land whose
  * hours say no fog gets the bone moor's noon numbers, for a measure), `nobands` (a streamed land's textures go up whole, as before B3, for the stills that compare the two), `copyrelief` (bands on, the relief copied into its colour's normal map instead of shared), and for the lit fog's inputs drawn as grey with `fogmap`: `fogwall`, `fogground`, `foglow` (the low ground), `fogy` (the row), `fogrow` (the land's own density by row).
  */
+import type { FigureWindow } from './figure-mask';
 import { untorched } from './held-torch';
 import { OFFVIEW_CULL_LEVER, drawn } from './hold-levers';
 import { installPaintedOffview, paintedPieceBounds } from './painted-offview';
@@ -6512,6 +6513,23 @@ export class PaintedMount {
     fill(ctx, m.w, m.h);
     m.tex.refresh();
     return { w: m.w, h: m.h, padX: m.padX, padY: m.padY };
+  }
+
+  /** The grass's mask over her feet, in her frame's own pixels, while the grass hides some of her (the grade's pass reads it, painted-grade.ts). */
+  get grassMaskFrame(): Phaser.Textures.Frame | undefined {
+    return this.grassMask?.tex.get();
+  }
+
+  /** The see-through window in what stands before her, while it takes more than half of the piece somewhere: she shows through it there. */
+  windowIn(o: Phaser.GameObjects.Sprite | Phaser.GameObjects.Image): FigureWindow | undefined {
+    const m = this.seeMasks.get(o);
+    const take = m ? m.k * this.seeFade : 0;
+    // behind stone the window ends at the waist: her legs are covered there
+    const cap = m && take > 0.5 ? this.seeCapsule(m.sort) : undefined;
+    if (!cap) return undefined;
+    const p = this.world.player;
+    // the middle stepSeeThrough lays the window round
+    return { data: cap.data, w: cap.w, h: cap.h, x: this.soleOf(p)[0], y: this.sortFoot(p) - (SEE_LOCAL.figH * this.figScale(p)) / 2 / ART, art: ART, take };
   }
 
   private dropSeeMask(s: Phaser.GameObjects.Sprite | Phaser.GameObjects.Image): void {
