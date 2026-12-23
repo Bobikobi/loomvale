@@ -6,7 +6,9 @@ import { test } from 'vitest';
 import { readLayer } from '../src/painted-plate';
 import { openPaintedScene } from '../src/painted-store';
 import { REPO_ROOT } from '../src/load';
+import { pavingShare } from '../../game/src/tree-seat-core';
 
+let base4: Uint8Array | undefined, grown4: Uint8Array | undefined;
 test('kit oaks', async () => {
   const read = openPaintedScene('valley-v1');
   const index = JSON.parse(Buffer.from(await read('tiles/index.json')).toString());
@@ -34,9 +36,9 @@ test('kit oaks', async () => {
   const sat = (m: number[]) => (Math.max(...m) - Math.min(...m)) / Math.max(...m);
   for (const [k, tx, ty] of trees) {
     const fx = Math.round((tx + 0.5) * 64 - 64), line = (ty + 1) * 64 - 64;
-    const old = mean(fx, line - 12), now = mean(fx, line - 4);
-    const st = (m: number[], lim: number) => Math.max(...m) > 150 && sat(m) < lim;
-    console.log(`TREE ${k} ${tx},${ty} old ${old.map(Math.round).join(',')} ${sat(old).toFixed(2)} ${st(old, 0.45) ? 'SEAT' : '-'} | new ${now.map(Math.round).join(',')} ${sat(now).toFixed(2)} ${st(now, 0.5) ? 'SEAT' : '-'} | paving share old place ${share(px, fx, line - 12)} new place ${share(px, fx, line - 4)} with growth ${share(grown, fx, line - 12)} ${share(grown, fx, line - 4)}`);
+    const four = (b: Uint8Array) => { const o = new Uint8Array(W * H * 4); for (let k = 0; k < W * H; k++) { o[k * 4] = b[k * 3]!; o[k * 4 + 1] = b[k * 3 + 1]!; o[k * 4 + 2] = b[k * 3 + 2]!; } return o; };
+    base4 ??= four(px); grown4 ??= four(grown);
+    console.log(`TREE ${k} ${tx},${ty} share ${pavingShare(base4, W, H, fx, line - 4)?.toFixed(2)} with growth ${pavingShare(grown4, W, H, fx, line - 4)?.toFixed(2)}`);
   }
   const map = readFileSync(join(REPO_ROOT, 'game/src/tree-seat-core.ts'), 'utf8').length;
   console.log('core', map);
