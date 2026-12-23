@@ -179,21 +179,25 @@ describe('one air', () => {
   });
 
   test('two fronts that meet hand the wind over smoothly, and a short gathering still gathers', () => {
-    // a rain day's late spell is still leaving when the next rain day's wind has begun: the last two hours before the turn
+    // a rain day's late spell is still leaving when the next rain day's wind has begun
     const out = newAir();
     const bad: string[] = [];
+    // On the valley's card the two meet on about one rain day in 600, so the test takes a card whose rain leaves slowly and whose wind leads long
+    const slow = airCard({ 'spell.clearMin': 3, 'spell.clearMax': 3, 'spell.windLead': 3 });
     let met = 0;
-    for (let i = 1; i <= 60; i++) {
+    for (let i = 1; i <= 200; i++) {
       const sky: Sky = { dayLengthMs: D, rows: ROWS, ago: { word: 'clear', draw: 5 }, yesterday: { word: 'clear', draw: 6 }, today: { word: 'rain', draw: i * 7919 }, tomorrow: { word: 'rain', draw: i * 104_729 + 1 } };
-      if (spellsOf(sky.today, VALLEY_AIR, D).length === 2) met++;
-      let before = { ...airAt(sky, VALLEY_AIR, 22 * HOUR, DATE, out).wind };
-      for (let x = 22 * HOUR + 25; x < D; x += 25) {
-        const w = airAt(sky, VALLEY_AIR, x, DATE, out).wind;
+      const late = spellsOf(sky.today, slow, D)[1];
+      if (!late || late.first + late.onset + late.body + late.clearing < 22 * HOUR) continue;
+      met++;
+      let before = { ...airAt(sky, slow, 20.5 * HOUR, DATE, out).wind };
+      for (let x = 20.5 * HOUR + 50; x < D; x += 50) {
+        const w = airAt(sky, slow, x, DATE, out).wind;
         if (Math.abs(w.direction - before.direction) > 0.01 || Math.abs(w.strength - before.strength) > 0.01) bad.push(`pair ${i} at ${x}: ${before.strength} ${before.direction} then ${w.strength} ${w.direction}`);
         before = { ...w };
       }
     }
-    expect(met).toBeGreaterThan(10);
+    expect(met).toBeGreaterThan(20);
     expect(bad.slice(0, 5)).toEqual([]);
 
     // the shortest gathering a card may write: the cloud only rises toward the first drop, and every number is a number.
