@@ -32,6 +32,7 @@ function field(list: unknown[]): CoverField<Thing> {
     pieceOf: (o) => o.piece,
     plain: (o) => o.alpha >= 0.5 && o.blendMode === 0 && o.rotation === 0,
     board: (o) => o.swings === true,
+    dead: (o) => o.frame === null,
     own: () => false,
   };
   return new CoverField(host, ROOF);
@@ -136,5 +137,21 @@ describe('the covers listed by change', () => {
     speck.alpha = 1;
     f.begin();
     expect(f.over(p, boxOf(p), p.depth).map((x) => x.o)).toEqual([speck]);
+  });
+
+  it('a hidden thing whose picture was taken from the page is read without its size, and is a thing again with a new picture', () => {
+    const p = thing(100, 100);
+    const bush = thing(104, 108, { frame: null, visible: false });
+    // as the engine's getters: the size is asked of the frame
+    Object.defineProperty(bush, 'displayWidth', { get: () => (bush.frame as { w: number }).w });
+    const f = field([p, bush]);
+    f.begin();
+    expect(f.over(p, boxOf(p), p.depth)).toHaveLength(0);
+    Object.assign(bush, { frame: { w: 16 }, visible: true });
+    f.begin();
+    expect(f.over(p, boxOf(p), p.depth).map((x) => x.o)).toEqual([bush]);
+    bush.frame = null;
+    f.begin();
+    expect(f.over(p, boxOf(p), p.depth)).toHaveLength(0);
   });
 });
