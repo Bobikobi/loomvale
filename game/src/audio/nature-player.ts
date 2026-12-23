@@ -1,4 +1,5 @@
 import { seeded } from '../flicker';
+import { INDOOR_CUTOFF } from './beds';
 import { birdSchedule, frogLevel, insectLevel, leafLevel, owlAt, pickBird, SHELTERED_STORM_LEVEL, thunderKind } from './nature-schedule';
 import type { BirdCall, NatureFrame, ThunderKind, ThunderStrike } from './nature-schedule';
 import { renderNatureVoice, renderThunderVoice } from './nature-voices';
@@ -32,6 +33,8 @@ const FRAME_GAP_MS = 1_000;
 export class NaturePlayer {
   private readonly outdoors: GainNode;
   private readonly thunder: GainNode;
+  /** the walls between the thunder and a player inside a house: open to the top outside */
+  private readonly thunderWalls: BiquadFilterNode;
   private readonly buffers = new Map<NatureVoice, AudioBuffer>();
   private readonly loops = new Map<'insects' | 'leaves', PlayingVoice>();
   private readonly birds = new CallClock();
@@ -54,7 +57,10 @@ export class NaturePlayer {
     this.outdoors.gain.value = 0;
     this.thunder.gain.value = 0;
     this.outdoors.connect(destination);
-    this.thunder.connect(destination);
+    this.thunderWalls = context.createBiquadFilter();
+    this.thunderWalls.type = 'lowpass';
+    this.thunderWalls.frequency.value = context.sampleRate / 2;
+    this.thunder.connect(this.thunderWalls).connect(destination);
   }
 
   update(frame: NatureFrame | undefined, rain: number, wind: number, sheltered: boolean): void {
@@ -128,6 +134,7 @@ export class NaturePlayer {
     if (sheltered !== this.thunderSheltered) {
       this.thunderSheltered = sheltered;
       this.glide(this.thunder.gain, sheltered ? SHELTERED_STORM_LEVEL : 1);
+      this.glide(this.thunderWalls.frequency, sheltered ? INDOOR_CUTOFF : this.context.sampleRate / 2);
     }
     if (!strike) return;
     const { buffer, kind } = this.prepareThunder(strike);
