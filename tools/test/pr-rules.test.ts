@@ -464,6 +464,8 @@ describe('the code review and security review lines (track #1385)', () => {
       ['no dash', 'Code review: high #1400 two findings fixed, none left'],
       ['the number after the outcome', 'Code review: high, nothing found (#1400)'],
       ['an issue named before this pull request', 'Code review: high, fixed the two from #1385 (#1400)'],
+      ['a fix that names something never started', 'Code review: #1400 fixed the listener that never started'],
+      ['no findings left, said with the word review', 'Code review: #1400 no review findings left open'],
     ])('gives a notice for %s: the number and the outcome are there, the form is not', (_case, body) => {
       const v = run([code], body, onTheDay);
       expect(v.problems).toEqual([]);
@@ -504,6 +506,17 @@ describe('the code review and security review lines (track #1385)', () => {
       'not needed, a rename only',
       '<outcome>',
       '<pending>',
+      'not run (small change)',
+      'skipped (docs only)',
+      '**not run**',
+      '`skipped`',
+      'not run in this session',
+      'skipped this time',
+      "can't run here",
+      'cannot run',
+      "won't run on a docs change",
+      'wasn\u2019t run',
+      'not performed',
     ])('counts a line in the form whose outcome reports no review as missing: %s', (outcome) => {
       const late = run([code], `Code review: medium #1400 - ${outcome}`, onTheDay);
       expect(late.problems).toHaveLength(1);
@@ -526,6 +539,11 @@ describe('the code review and security review lines (track #1385)', () => {
       'not needed guard removed',
       'no review findings left open',
       'never run twice: the timer starts once now',
+      '<canvas> leak fixed, none left',
+      '`<T>` cast bug found and fixed',
+      'Skipped: the two naming nits; the real bug fixed',
+      'pending: one owner question; three findings fixed',
+      'skipped for style one nit, fixed two',
     ])('reads only how the outcome begins, so a review that ran passes: %s', (outcome) => {
       expect(run([code], `Code review: medium #1400 - ${outcome}`, onTheDay)).toMatchObject({ problems: [], warnings: [] });
     });

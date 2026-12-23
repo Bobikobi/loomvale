@@ -142,42 +142,36 @@ export const LEDGER_BOT_BRANCH = 'bot/verdict-ledger';
 
 /**
  * The ways of saying that a review did not happen, one list for both readings of a `Code review:` line: "not run",
- * "was never run", "not done", "skipped", "pending", "n/a", "to be run", "no review".
+ * "was never run", "can't run", "not done", "skipped", "pending", "n/a", "to be run", "no review".
  */
-const NO_REVIEW_NOT = String.raw`(?:(?:(?:was|is|has|have|had|did|does|could|can|will|would)(?: not|n't)|not|never)(?: yet| been| be| even)* )`;
-const NO_REVIEW_RUN = String.raw`${NO_REVIEW_NOT}(?:run|ran|reviewed|started|needed|applicable)`;
-const NO_REVIEW_DONE = String.raw`${NO_REVIEW_NOT}done`;
-const NO_REVIEW_WORD = String.raw`(?:not yet|n\/a|tbd|todo|pending|skip(?:ped|s)?|failed to run|to be (?:run|done|reviewed)|will (?:be )?run)`;
-const NO_REVIEW_NONE = String.raw`no (?:code )?review`;
+const NO_REVIEW_NOT = String.raw`(?:(?:(?:was|is|has|have|had|did|does|could|would|should)(?: not|n['’]t)|can(?: ?not|['’]t)|won['’]t|will not|not|never)(?: yet| been| be| even)* )`;
+const NO_REVIEW_SAID = String.raw`(?:${NO_REVIEW_NOT}(?:run|ran|done|reviewed|performed|started|needed|applicable|required|owed)|not yet|n\/a|tbd|todo|pending|skip(?:ped|s)?|failed to run|to be (?:run|done|reviewed)|will (?:be )?run|no (?:code )?review)`;
+/** What ends such words when they are about the review itself: the end, a stop, a bracket, a closing mark, a spaced dash, or a word that starts a reason. "skip-link" and "todo comment removed" go on as something else. */
+const NO_REVIEW_END = String.raw`(?=\s*(?:$|[.,;:!?()[\]*_\x60"'’]|[-\u2013\u2014]\s|(?:yet|because|since|as|on|for|in|at|by|this|that|here|there|until|before|after|locally|now|later|today|tonight|again|due|while|when|per|so|and|but|needed|required|was|is|run|ran|done|happened)\b))`;
+const NO_REVIEW_START = new RegExp(String.raw`^[\s("'’\x60*_[]*(?:(?:the |this |a |code |full )*review (?:is |was |has been |still )?)?${NO_REVIEW_SAID}${NO_REVIEW_END}`, 'i');
+const NO_REVIEW_ANYWHERE = new RegExp(String.raw`\b${NO_REVIEW_SAID}\b`, 'i');
+/** The template's `<outcome>` left in, and nothing else. "<canvas> leak fixed" is an outcome. */
+const PLACEHOLDER_ONLY = /^[\s("'\x60*_[]*<[^>]*>[\s)"'\x60*_\].]*$/;
+/** Words of a review that ran: what it found or what was done about it. A line that carries one reports a review, whatever it skipped. */
+const REVIEW_RAN = /\b(?:fixed|fixes|mended|mends|findings?|found|nits?|bugs?|issues?|remarks?|answered|resolved|addressed|taken)\b/i;
 
 /**
- * How the outcome of a line in the form begins when it reports no review, or the template's `<outcome>` left in. Such a
- * line says nothing was done, so it is a missing line. Only the start is read, and the words must be about the review
- * itself: they end the outcome, or a stop, a dash or a reason follows ("not run yet", "skipped: a small change").
- * "skipped one nit, fixed two", "pending-state race fixed", "not done: one nit left" (a finding left open) and "two
- * findings fixed; the browser tests were not run here" are outcomes of a review that ran.
+ * Whether the outcome of a line in the form reports no review: it begins by saying so and names nothing found or done,
+ * or it is the template's placeholder. Such a line says nothing was done, so it is a missing line. "skipped (docs
+ * only)" and "not run yet, the branch is still moving" report none; "skipped one nit, fixed two", "pending: one owner
+ * question; three findings fixed" and "two findings fixed; the browser tests were not run here" are reviews that ran.
  */
-const NO_REVIEW_END = String.raw`(?=\s*(?:$|[.,;!)\]]|[-\u2013\u2014]\s|(?:yet|because|since|as|on|for|here|until|before|after|locally|now|later|due)\b`;
-const REVIEW_NOT_RUN = new RegExp(
-  String.raw`^[\s("'\x60*_[]*(?:<[^>]*>|(?:(?:the |this |a |code |full )*review (?:is |was |has been |still )?)?(?:` +
-    [
-      String.raw`${NO_REVIEW_RUN}${NO_REVIEW_END}|:))`,
-      String.raw`${NO_REVIEW_DONE}${NO_REVIEW_END}))`,
-      String.raw`${NO_REVIEW_WORD}${NO_REVIEW_END}|:))`,
-      String.raw`${NO_REVIEW_NONE}${NO_REVIEW_END}|:|(?:needed|was|run|ran|done|happened)\b))`,
-    ].join('|') +
-    '))',
-  'i',
-);
+function reportsNoReview(outcome: string): boolean {
+  const said = NO_REVIEW_START.exec(outcome);
+  if (said === null) return PLACEHOLDER_ONLY.test(outcome);
+  return !REVIEW_RAN.test(outcome.slice(said[0].length));
+}
 
 /** The depth the review ran at, the pull request's own number, then a dash and the outcome. */
 const CODE_REVIEW_LINE = /^(low|medium|high|xhigh)[ \t]+#(\d+)[ \t]+[-\u2013\u2014][ \t]*(\S.*)$/i;
 
 /** An answer that says the review was not done: the stock "n/a - code change" of the other lines is not an outcome here. */
 const SECURITY_SKIPPED = /^(?:n\/a|none|skipped?|not (?:needed|applicable))\b/i;
-
-/** The same words anywhere in a loose line: it has no place where an outcome starts, so one of them anywhere says the review did not run. A bare "none" counts only alone or first ("none left" ends a real outcome). */
-const REVIEW_NOT_DONE = new RegExp(String.raw`\b(?:${[NO_REVIEW_RUN, NO_REVIEW_DONE, NO_REVIEW_WORD, NO_REVIEW_NONE].join('|')})\b`, 'i');
 
 /** How many words with a letter the text holds. */
 const wordsIn = (text: string): number => text.split(/\s+/).filter((w) => /[a-z]/i.test(w)).length;
@@ -189,10 +183,11 @@ const REVIEW_FILLER = /\b(?:low|medium|high|xhigh|max|ultra|level|effort|pr|pull
  * A `Code review:` line that is not in the form but carries what the form is for: a pull request's number and an
  * outcome in words of its own, two or more once the level, the number and the words that only name the run are set
  * aside. The level and the dash are form, and a fault of form is a notice. A line with no number, with no outcome,
- * or that says the review did not run, is a missing line.
+ * or that says anywhere that the review did not run and names nothing found or done, is a missing line (a loose line
+ * has no place where an outcome starts).
  */
 function looseOutcome(line: string): boolean {
-  if (!/#\d+/.test(line) || REVIEW_NOT_DONE.test(line)) return false;
+  if (!/#\d+/.test(line) || (NO_REVIEW_ANYWHERE.test(line) && !REVIEW_RAN.test(line))) return false;
   const outcome = line.replace(/#\d+/g, ' ').replace(/[^a-z0-9/' -]+/gi, ' ').replace(REVIEW_FILLER, ' ').trim();
   return wordsIn(outcome) >= 2 && !/^none\b/i.test(outcome);
 }
@@ -410,7 +405,7 @@ export function decide(changes: readonly Change[], body: string, context: Review
       fault = `The body says "Code review: ${codeLine}", which is not the form. Write "Code review: <low | medium | high | xhigh> #<this pull request's number> - <outcome>", for example ${example}, from a /code-review run on this pull request (${list}).`;
     } else if (context.prNumber !== undefined && Number(read[2]) !== context.prNumber) {
       fault = `The body says "Code review: ${codeLine}", but that review ran on #${read[2]} and this pull request is #${context.prNumber}. Run /code-review on #${context.prNumber} and write ${example}.`;
-    } else if (REVIEW_NOT_RUN.test(read[3] ?? '')) {
+    } else if (reportsNoReview(read[3] ?? '')) {
       fault = `The body says "Code review: ${codeLine}", which reports no review. A line that says nothing was done is a missing line: run /code-review on this pull request and write what it found, for example ${example}.`;
     }
     if (fault !== undefined) {
