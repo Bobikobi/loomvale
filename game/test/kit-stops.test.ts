@@ -11,9 +11,10 @@ import { readPng } from '../../tools/src/pngcache';
 import { loadBundle } from '../../tools/test/helpers/world';
 import { type Foot, footOf, kitFeetOf } from '../src/kit-feet';
 import { drawingAt } from '../src/nodedrawing';
+import { beforePiece, behindTrunk } from '../src/contact';
 import { blockFeet } from '../src/painted-blocks';
 import { mirroredAt } from '../src/plantlook';
-import { ART_PX, FOOT_RADIUS, FOOT_TALL, type Open, SOLE_DRAWN, Walker, canEnter, trunkDiscsOf } from '../src/walking';
+import { ART_PX, BODY_BOX, FOOT_DRAWN, FOOT_RADIUS, FOOT_TALL, type Open, SOLE_DRAWN, Walker, canEnter, trunkDiscsOf } from '../src/walking';
 
 const whole: Bundle = loadBundle();
 /** How far the top of the drawn feet may stand under the lowest row, art px: 3 at rest, one more than a camp piece's bar (camp-feet.test.ts) so the ways behind stay open, and the half px `meet` stops short. */
@@ -140,6 +141,17 @@ describe('a kit piece stops her at its drawn foot', () => {
     const row = discs[0]!.y;
     expect(Math.abs(left - meet(discs, left - 80, row, [1, 0]).x - FOOT_RADIUS)).toBeLessThan(1);
     expect(Math.abs(meet(discs, right + 80, row, [-1, 0]).x - right - FOOT_RADIUS)).toBeLessThan(1);
+  });
+
+  /** The order she is drawn in, as world.ts `sortPlayer` counts it (art px): at her stop from the south she is before the piece, whatever stands beside her. */
+  test('at her stop from the south she is drawn before the piece', () => {
+    const all = kitFeetOf(whole, read)(s, trunks);
+    const under = pieces.flatMap((p) => [-3, 0, 3].flatMap((off) => {
+      const { x, y } = meet(kitFeetOf(p.b, read)(s), (p.left + p.right) / 2 + off, p.bottom + 90, [0, -1]);
+      const cap = Math.max(y + FOOT_DRAWN, behindTrunk(x, y, all, BODY_BOX.w / 2, FOOT_DRAWN) + FOOT_DRAWN - 4, beforePiece(x, y, all, BODY_BOX.w / 2, FOOT_DRAWN));
+      return Math.min(y + SOLE_DRAWN, cap) + 1 > (p.y + p.h) * ART_PX ? [] : [p.at];
+    }));
+    expect(under).toEqual([]);
   });
 
   /**

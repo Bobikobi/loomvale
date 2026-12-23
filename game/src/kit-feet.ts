@@ -93,14 +93,14 @@ export function kitFeetOf(b: Bundle, read: ReadFoot, hearth: Hearth = {}) {
     if (!measured.has(ref)) measured.set(ref, read(ref));
     return measured.get(ref);
   };
-  const upright = (foot: Foot, x: number, y: number, deep: number, flip = false) => {
-    const bottom = y - foot.below;
-    return groundDiscs({ left: x + (flip ? -foot.right : foot.left), right: x + (flip ? -foot.left : foot.right), top: bottom - deep, bottom });
+  const upright = (foot: Foot, x: number, front: number, deep: number, flip = false, under = 0): Disc[] => {
+    const bottom = front + under - foot.below;
+    return groundDiscs({ left: x + (flip ? -foot.right : foot.left), right: x + (flip ? -foot.left : foot.right), top: bottom - deep, bottom }).map((d) => ({ ...d, front }));
   };
   // a tree, a stone or a prop is a line on the ground, 2 art px under its drawn foot: any deeper or further north, and the way between it and a closed tile right behind it shuts
   const place = (ref: string, x: number, y: number, w: number, h: number, facingRef = ref) => {
     const foot = measure(ref);
-    return foot ? upright(foot, (x + w / 2) * ART_PX, (y + h) * ART_PX + 2, 0, mirroredAt(facingRef.split('/').pop() ?? facingRef, x, y)) : [];
+    return foot ? upright(foot, (x + w / 2) * ART_PX, (y + h) * ART_PX, 0, mirroredAt(facingRef.split('/').pop() ?? facingRef, x, y), 2) : [];
   };
   const props = b.map.props
     .filter(isKitFootProp)

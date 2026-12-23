@@ -176,7 +176,7 @@ import { cameraZoom, deviceRatio, pixelRatio, wheelStep, worldToPage, zoomAtStep
 import { frameBoxShare } from '../painted-scale';
 import { AIR_PREFIX, glowsInPainted, keptInPainted, litInPainted, offTheGround } from '../idle-air';
 import { MADE_LIGHT_SPAN, madeLight } from '../made-light';
-import { FIGURE_ART_H, behindTrunk } from '../contact';
+import { FIGURE_ART_H, beforePiece, behindTrunk } from '../contact';
 import { boxesMeet, figureBox, labelBox, type Box } from '../signature';
 import { LabelLayer, pageScale } from '../label-layer';
 import { RING, type RingAt, TargetRings, liftAt } from '../target-ring';
@@ -3316,7 +3316,9 @@ export class WorldScene extends Phaser.Scene {
     // against a trunk from the north she stays under its foot (behindTrunk), and never under the body's own row
     const discs = this.session ? (this.kitFeet?.(this.session, app.painted?.trunkDiscs) ?? []) : [];
     const trunk = behindTrunk(this.body.x, this.body.y, discs, BODY_BOX.w / 2, FOOT_DRAWN);
-    this.sortCap = Math.max(y, (trunk + FOOT_DRAWN) * (T / ART_PX) - 1);
+    // and before a kit piece she stands against from the south, also with a rock's foot beside her
+    const piece = beforePiece(this.body.x, this.body.y, discs, BODY_BOX.w / 2, FOOT_DRAWN);
+    this.sortCap = Math.max(y, (trunk + FOOT_DRAWN) * (T / ART_PX) - 1, piece * (T / ART_PX));
     this.player.setDepth(figureDepth(y, feetBelow(this.player), this.sortCap));
   }
 

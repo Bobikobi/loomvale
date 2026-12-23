@@ -201,3 +201,13 @@ export function behindTrunk(x: number, y: number, discs: readonly { x: number; y
   for (const d of discs) if (y < d.y && d.y - y < reach && Math.abs(x - d.x) < halfW + d.r) row = Math.min(row, d.y);
   return row;
 }
+
+/**
+ * The row (art px, the lowest one) that the kit pieces a body stands against from the south sort by, or -Infinity: she is drawn before them whatever else she stands behind. Between
+ * a tree and a painted rock at its foot she is north of the rock's first discs and south of the tree, and the rock's cap (`behindTrunk`) alone put her behind the tree too.
+ */
+export function beforePiece(x: number, y: number, discs: readonly { x: number; y: number; r: number; front?: number }[], halfW: number, reach: number): number {
+  let row = -Infinity;
+  for (const d of discs) if (d.front !== undefined && y > d.y && y - d.y < reach && Math.abs(x - d.x) < halfW + d.r) row = Math.max(row, d.front);
+  return row;
+}

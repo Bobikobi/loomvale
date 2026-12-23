@@ -169,6 +169,8 @@ export interface Disc {
   x: number;
   y: number;
   r: number;
+  /** the row the piece it belongs to sorts by, art px (its tile's lower edge), for a kit piece; a painted trunk has none */
+  front?: number;
 }
 
 const dot = (a: Point, b: Point): number => a[0] * b[0] + a[1] * b[1];
