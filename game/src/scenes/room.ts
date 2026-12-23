@@ -16,7 +16,7 @@ import { app } from '../app';
 import { sound } from '../audio';
 import { uiOriginals } from '../cast-scale-ui';
 import { FOOD_PROPS, HOME_PROPS, NATIVE, keeperScale, nativeEntries } from '../room-native';
-import { CELLAR_LIGHT, GLOW_DEPTH, type RoomLight, SHADE_DEPTH, STOVE_LIGHT, glowCrop, nightBox, roomShade } from '../room-shade';
+import { CELLAR_LIGHT, GLOW_DEPTH, type RoomLight, SHADE_DEPTH, STOVE_LIGHT, glowCrop, nightBox, roomShade, windowLight } from '../room-shade';
 import { BARREL, BED, DESK, HOME_BACK_ROWS, HOME_COLS, HOME_ROWS, type HomeFace, LAMP, SHELF, STAIRS, STAIRS_TOP, CELLAR_LINE, WALL_PIECE, homeBlocked, homeFaces } from '../room-home';
 import { ROOM_DOORS } from '../room-door';
 import { roomCentreY, roomZoom } from '../room-view';
@@ -486,19 +486,20 @@ export class RoomScene extends Phaser.Scene {
     const look = `${hour}:${Math.round(night * 10)}`;
     if (this.light && look !== this.lastLight) {
       this.lastLight = look;
-      // morning light falls steep and long to the right, evening light short; the window's four panes, each soft at its edge: the same shape laid five times, a little smaller each time
-      const lean = (6 + Math.max(0, Math.min(14, 18 - hour))) / 38;
+      // each shape is laid five times, a little smaller each time, so its edge is soft; the beam goes out toward the floor (the canvas renderer has no gradient, so no beam)
       const g = this.light.clear();
-      const alpha = 0.04 * (1 - night);
-      if (alpha > 0.001) {
-        g.fillStyle(CREAM, alpha);
-        const at = (x: number, y: number) => new Phaser.Math.Vector2(x + lean * (y - 3 * T - 2), y);
+      const day = 1 - night;
+      if (0.04 * day > 0.001) {
+        const beams = this.renderer.type === Phaser.WEBGL;
         for (const grow of [1.5, 0.9, 0.3, -0.3, -0.9]) {
-          for (const x of [6, 14.5]) {
-            for (const y of [3 * T + 3.5, 3 * T + 16.5]) {
-              g.fillPoints([at(x - grow, y - grow), at(x + 7 + grow, y - grow), at(x + 7 + grow, y + 11 + grow), at(x - grow, y + 11 + grow)], true);
-            }
-          }
+          const { panes, beam } = windowLight(hour, grow);
+          g.fillStyle(CREAM, 0.04 * day);
+          for (const p of panes) g.fillPoints(p.map(([x, y]) => new Phaser.Math.Vector2(x, y)), true);
+          if (!beams) continue;
+          const [tl, tr, br, bl] = beam;
+          const a = 0.022 * day;
+          g.fillGradientStyle(CREAM, CREAM, CREAM, CREAM, a, a, 0, 0).fillTriangle(...tl, ...tr, ...bl);
+          g.fillGradientStyle(CREAM, CREAM, CREAM, CREAM, a, 0, 0, 0).fillTriangle(...tr, ...br, ...bl);
         }
       }
     }

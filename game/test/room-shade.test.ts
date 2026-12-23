@@ -2,7 +2,7 @@ import type Phaser from 'phaser';
 import { describe, expect, test } from 'vitest';
 
 import { DESK, LAMP } from '../src/room-home';
-import { GLOW_DEPTH, SHADE_DEPTH, SHADE_FAR, STOVE_LIGHT, CELLAR_LIGHT, glowCrop, nightBox, roomShade, shadeAt } from '../src/room-shade';
+import { GLOW_DEPTH, SHADE_DEPTH, SHADE_FAR, STOVE_LIGHT, CELLAR_LIGHT, WINDOW_GLASS, glowCrop, nightBox, roomShade, shadeAt, sunLean, windowLight } from '../src/room-shade';
 
 const lamp = { x: LAMP.x, y: LAMP.flame, heart: LAMP.heart, reach: LAMP.reach };
 /** the room up to its beams' outer edge (scenes/room.ts: 7 x 9 tiles of 16, a wall of 4 whose last unit is ink) */
@@ -74,5 +74,31 @@ describe('a room at night', () => {
     }
     expect(made).toEqual([['room-shade:food', 118, 150], ['room-shade:home', 118, 150]]);
     expect(puts).toBe(2);
+  });
+});
+
+describe("the window's light by day", () => {
+  /** where the line through two corners of a side meets the row the glass ends on */
+  const atGlass = (a: readonly [number, number], b: readonly [number, number]) => a[0] + ((b[0] - a[0]) / (b[1] - a[1])) * (WINDOW_GLASS.foot - a[1]);
+  const hours = [6, 9, 12, 15, 18, 20];
+  test.each(hours)('at %i:00 every side of the patch and of the beam comes from the glass', (hour) => {
+    const { panes, beam } = windowLight(hour);
+    expect(panes).toHaveLength(4);
+    panes.forEach(([tl, tr, br, bl], i) => {
+      const [x0, x1] = WINDOW_GLASS.columns[i < 2 ? 0 : 1];
+      expect(atGlass(tl, bl)).toBeCloseTo(x0, 6);
+      expect(atGlass(tr, br)).toBeCloseTo(x1, 6);
+      expect(tl[1]).toBeGreaterThanOrEqual(48); // on the floor, never on the wall
+    });
+    expect(atGlass(beam[0], beam[3])).toBeCloseTo(5.4, 6);
+    expect(atGlass(beam[1], beam[2])).toBeCloseTo(19.6, 6);
+    expect(beam[2][1]).toBe(Math.max(...panes.map((p) => p[2][1])));
+  });
+  test('the patch of before is refused: its lean was counted from the floor line, so it lay 5 units off the glass at noon', () => {
+    const old = (x: number, y: number) => [x + sunLean(12) * (y - 50), y] as const;
+    expect(Math.abs(atGlass(old(6, 51.5), old(6, 62.5)) - 5.4)).toBeGreaterThan(5);
+  });
+  test('it leans less as the day goes', () => {
+    for (let i = 1; i < hours.length; i++) expect(sunLean(hours[i]!)).toBeLessThanOrEqual(sunLean(hours[i - 1]!));
   });
 });
