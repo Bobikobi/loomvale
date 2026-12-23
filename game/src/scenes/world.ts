@@ -3744,7 +3744,10 @@ export class WorldScene extends Phaser.Scene {
       const r = this.b.restores[id]!;
       const done = p.restored.includes(id);
       for (const img of art) {
-        retex(img, this.restoreRef(done ? r.after : r.before, (img.getData('side') as string | undefined) ?? ''));
+        const ref = this.restoreRef(done ? r.after : r.before, (img.getData('side') as string | undefined) ?? '');
+        const other = img.texture.key !== ref;
+        retex(img, ref);
+        if (other) this.pictureChanged(img);
         img.setVisible(restoreArtShown(img.getData('covered') === true));
       }
     }

@@ -97,9 +97,11 @@ describe('coversOf keeps the record of a cover that is unchanged', () => {
     expect(tallest).toBeGreaterThan(48);
     // the last one told of by nobody: the table still holds the stump, so the call is what makes the tree a cover in time
     for (const [foot, told] of [[36, true], [44, true], [tallest - 2, true], [tallest - 2, false]] as const) {
-      const body = sprite(1000, 1000, { depth: 1000 });
-      const at = { x: 992, y: 984, right: 1008, bottom: 1000 };
-      const tree = sprite(1000, 1000 + foot, { depth: 1000 + foot, scaleX: 1, scaleY: 1, texture: { key: 'stage' } }) as ReturnType<typeof sprite> & Record<string, unknown>;
+      // two tiles below these feet a cell of the table ends (they are two tiles high): the stump lies in the next one, which is not read for the body
+      const feet = 1023;
+      const body = sprite(1000, feet, { depth: feet });
+      const at = { x: 992, y: feet - 16, right: 1008, bottom: feet };
+      const tree = sprite(1000, feet + foot, { depth: feet + foot, scaleX: 1, scaleY: 1, texture: { key: 'stage' } }) as ReturnType<typeof sprite> & Record<string, unknown>;
       Object.assign(tree, {
         getData: () => undefined, setData: () => tree, setScale: () => tree,
         setTexture: (key: string) => Object.assign(tree, { texture: { key }, displayHeight: key === oak.sprite ? tallest : 8 }),
