@@ -4,7 +4,7 @@
 import base64, os, re, subprocess, threading, time
 
 T0 = time.time()
-HOME, OUT = '/home/card', '/root/out'
+HOME, OUT = '/srv/card', '/root/out'
 failed = []
 
 

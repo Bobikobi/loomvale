@@ -116,18 +116,6 @@ export async function runPlan(
     }
     done.push({ ...r, name: `${name}-${short(sha)}` });
   };
-  // one after another: they all write into the one clone
-  for (const sha of plan.builds) {
-    built.set(sha, []);
-    await buildStep(sha, 'checkout', 'git', ['worktree', 'add', '-q', '--detach', checkout(dirs.work, sha), sha], join(dirs.work, 'repo'));
-  }
-  const build = async (sha: string): Promise<void> => {
-    const at = checkout(dirs.work, sha);
-    await buildStep(sha, 'install', 'pnpm', ['install', '--frozen-lockfile', '--reporter=silent'], at);
-    await buildStep(sha, 'bundle', 'pnpm', ['bundle'], at);
-    await buildStep(sha, 'build', 'pnpm', ['--filter', 'game', 'build'], at);
-  };
-
   const write = (job: CardJob, steps: StepResult[], painted: number | undefined): void => {
     const result = { id: job.id, kind: job.kind, ref: job.ref, sha: job.sha, steps, exit: exitOf(steps), painted };
     writeFileSync(join(dirs.out, job.dir, 'result.json'), `${JSON.stringify(result, null, 2)}\n`);
@@ -140,6 +128,18 @@ export async function runPlan(
     if (job.scenes) writeFileSync(join(out, 'scenes.json'), `${JSON.stringify(job.scenes, null, 1)}\n`);
     write(job, pending(job, 0), undefined);
   }
+
+  // one after another: they all write into the one clone
+  for (const sha of plan.builds) {
+    built.set(sha, []);
+    await buildStep(sha, 'checkout', 'git', ['worktree', 'add', '-q', '--detach', checkout(dirs.work, sha), sha], join(dirs.work, 'repo'));
+  }
+  const build = async (sha: string): Promise<void> => {
+    const at = checkout(dirs.work, sha);
+    await buildStep(sha, 'install', 'pnpm', ['install', '--frozen-lockfile', '--reporter=silent'], at);
+    await buildStep(sha, 'bundle', 'pnpm', ['bundle'], at);
+    await buildStep(sha, 'build', 'pnpm', ['--filter', 'game', 'build'], at);
+  };
 
   // the first build alone: it fills the package store the others read
   const [first, ...rest] = plan.builds;
