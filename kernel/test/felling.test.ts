@@ -133,14 +133,16 @@ describe("the painting's own oaks (trees step 1)", () => {
   test('two of them fall one after the other: three logs each, each back a game day after its last log', () => {
     let s = begin(b);
     const [one, two] = mine() as [string, string];
-    const had = s.player.bag['core/log'] ?? 0;
     const first = fellAll(b, s, one, 1000);
     if (!first.ok) throw new Error(first.error);
     s = first.state;
+    expect(s.player.bag['core/log']).toBe(3);
+    // the bag of the start holds one tree's logs beside its kit
+    delete s.player.bag['core/log'];
     expect(s.nodes[two]).toBeUndefined();
     const second = fellAll(b, s, two, s.player.busyUntil);
     if (!second.ok) throw new Error(second.error);
-    expect(second.state.player.bag['core/log']).toBe(had + 6);
+    expect(second.state.player.bag['core/log']).toBe(3);
     expect(second.state.nodes[one]!.readyAt - s.player.busyUntil).toBe(b.params.day_length_ms);
     expect(second.state.nodes[two]!.readyAt - second.state.player.busyUntil).toBe(b.params.day_length_ms);
   });

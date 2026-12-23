@@ -33,7 +33,11 @@ export function placedNatural(b: Bundle): Placed[] {
     if (NATURAL.has(name)) out.push({ name, drawing: ref, x, y });
   };
   for (const p of b.map.props) add(p.sprite, p.x, p.y);
-  for (const [id, inst] of Object.entries(b.instances)) add(drawingAt(b, id), inst.x, inst.y);
+  for (const [id, inst] of Object.entries(b.instances)) {
+    // the painting draws its own trees, each its own picture: the kit's oak is not seen there
+    if (inst.kind === 'resource' && b.resources[inst.source]?.painted) continue;
+    add(drawingAt(b, id), inst.x, inst.y);
+  }
   return out;
 }
 

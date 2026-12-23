@@ -152,7 +152,7 @@ describe('the node', () => {
     expect(got.length).toBeGreaterThan(0);
     for (const t of got) expect(own.has(tileKey(t.x, t.y))).toBe(false);
     // with every other source gone the painting's trees are named
-    for (const [n, i] of Object.entries(b.instances)) if (i.source !== source && b.resources[i.source]?.output === 'core/log') s.nodes[n] = { readyAt: 1e9 };
+    for (const [n, i] of Object.entries(b.instances)) if (i.source !== source && b.resources[i.source]?.output === 'core/log') s.nodes[n] = { readyAt: 1e9, draws: 0 };
     const then = questTargets(b, s, 0);
     expect(then.length).toBeGreaterThan(0);
     for (const t of then) expect(own.has(tileKey(t.x, t.y))).toBe(true);

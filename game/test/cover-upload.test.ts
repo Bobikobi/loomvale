@@ -54,7 +54,7 @@ test('the sliced bake leaves the cover read linear', () => {
   const { tex, gl, ctx } = canvas();
   vi.stubGlobal('ImageData', class {});
   const job = { gen: { next: () => ({ done: true }) }, tex, tmp: { getContext: () => ctx }, out: new Uint8ClampedArray(64), m: { w: 4, h: 4 } };
-  run('stepCoverBake', { coverJob: job, coverTex: tex, settled: () => true });
+  run('stepCoverBake', { coverJob: job, coverTex: tex, settled: () => true, turnCover() {} });
   expect([gl.uploads, gl.filter]).toEqual([1, GL_LINEAR]);
   vi.unstubAllGlobals();
 });
@@ -65,7 +65,7 @@ test("a land that is not streamed bakes at once and leaves the cover read linear
   const m = { w: 4, h: 4, cfg: {}, wood: new Uint8Array(16), ray: new Uint8Array(16) };
   const self = {
     coverImg: { setVisible() {}, setTint() {} }, coverM: m, coverTex: tex, coverTmp: { getContext: () => ctx }, coverData: new Uint8ClampedArray(64),
-    castSun: () => ({ up: true, sx: 0, sy: 0 }), hold: new Set<string>(), stream: undefined,
+    castSun: () => ({ up: true, sx: 0, sy: 0 }), hold: new Set<string>(), stream: undefined, turnCover() {},
   };
   run('lightCover', self, 600, 0xffffff);
   expect([gl.uploads, gl.filter]).toEqual([1, GL_LINEAR]);

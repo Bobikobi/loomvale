@@ -62,6 +62,7 @@ import { checkReactions } from './reactions';
 import { checkPlay, rewardItems } from './play';
 import { checkDeadProps } from './deadprops';
 import { checkTwins } from './twins';
+import { checkPaintedFalls } from './painted-falls';
 import { checkPaintedHand } from './painted-hand';
 import { checkReach } from './reach';
 import { checkPayGap } from './paygap';
@@ -190,7 +191,7 @@ export function runRepoCheck(opts: { root?: string; repo?: string; env?: Readonl
     const { map, params } = result.assembled.bundle;
     issues.push(...nodeCrownIssues(result.assembled.bundle, repo));
     // the shipped valley whole: a world of parts (a test's, a creator's folder alone) lacks pieces the list names
-    if (opts.root === undefined) issues.push(...checkPaintedHand(result.assembled.bundle));
+    if (opts.root === undefined) issues.push(...checkPaintedHand(result.assembled.bundle), ...checkPaintedFalls(result.assembled.bundle));
     issues.push(...checkWildNumbers(map.creatures, result.assembled.origin[map.id] ?? 'content/core/map.json', repo), ...checkWildParams(params, repo));
   }
   issues.push(...raceHeightIssues(repo));

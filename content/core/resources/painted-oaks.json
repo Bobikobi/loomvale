@@ -3,7 +3,7 @@
   "format": 1,
   "type": "resource",
   "id": "core/painted-oaks",
-  "title": "Oaks of the painting",
+  "title": "Oak trees",
   "creator": "core",
   "node": {
     "output": "core/log",
