@@ -13,6 +13,7 @@ const full = (): Record<string, string> => ({
   RELAY_INTERNAL_SECRET: randomBytes(32).toString('hex'),
   RELAY_WORLD: 'w1',
   RELAY_API_URL: 'http://127.0.0.1:1',
+  RELAY_ORIGINS: 'https://game.test',
   BUNDLE: 'nowhere.json',
 });
 
@@ -20,10 +21,12 @@ describe('off unless turned on', () => {
   it('refuses to start without RELAY=on, whatever else is set', () => {
     for (const RELAY of [undefined, '', '1', 'true', 'off']) expect(() => configFromEnv({ ...full(), RELAY })).toThrow(RelayBootError);
     expect(configFromEnv(full()).world).toBe('w1');
+    expect(configFromEnv({ ...full(), RELAY_ORIGINS: 'https://a.test, https://b.test' }).origins).toEqual(['https://a.test', 'https://b.test']);
+    expect(() => configFromEnv({ ...full(), RELAY_ORIGINS: ' , ' })).toThrow('RELAY_ORIGINS');
   });
 
   it('refuses a missing or short secret, and one secret for both', () => {
-    for (const name of ['RELAY_TOKEN_SECRET', 'RELAY_INTERNAL_SECRET', 'RELAY_WORLD', 'RELAY_API_URL', 'BUNDLE']) {
+    for (const name of ['RELAY_TOKEN_SECRET', 'RELAY_INTERNAL_SECRET', 'RELAY_WORLD', 'RELAY_API_URL', 'RELAY_ORIGINS', 'BUNDLE']) {
       expect(() => configFromEnv({ ...full(), [name]: undefined }), name).toThrow(name);
     }
     expect(() => configFromEnv({ ...full(), RELAY_TOKEN_SECRET: 'short' })).toThrow('32');

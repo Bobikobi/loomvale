@@ -312,9 +312,10 @@ describe('the socket', () => {
     const r = rig();
     const token = signToken(SECRET, r.claims('ann'));
     const ann = r.open(token);
+    const unused = signToken(SECRET, r.claims('ann'));
     r.relay.revoke('ann');
     expect(ann.closed).toBe(CLOSE.revoked);
-    expect(r.open(token).closed).toBe(CLOSE.refused);
+    expect(r.open(unused).closed).toBe(CLOSE.refused);
   });
 
   it('closes on bytes that are no message', () => {

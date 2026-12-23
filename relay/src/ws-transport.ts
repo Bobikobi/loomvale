@@ -14,6 +14,8 @@ export interface WsOptions {
   host: string;
   internalPort: number;
   internalHost: string;
+  /** a browser says which page opened a socket: any other page is turned away. A caller that names none is no browser */
+  origins: string[];
   internal: (method: string, path: string, authorization: string, body: string) => number;
   /** the longest message a player may send: the first carries the token with its block list */
   maxMessageBytes?: number;
@@ -63,7 +65,8 @@ export class WsTransport implements Transport {
   async listen(accept: (socket: Socket) => Connection): Promise<void> {
     this.live.on('upgrade', (request, stream, head) => {
       stream.on('error', () => stream.destroy());
-      if (request.url !== ROUTES.live.path) {
+      const origin = request.headers.origin;
+      if (request.url !== ROUTES.live.path || (origin !== undefined && !this.options.origins.includes(origin))) {
         stream.destroy();
         return;
       }

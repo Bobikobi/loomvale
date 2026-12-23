@@ -1,7 +1,8 @@
 /**
  * The relay's side of the calls to the API. A call is put here and sent later: the tick never waits. One call at a
  * time for an account, so its `connect`, `moves` and `disconnect` arrive in order. The queue is bounded: when it is
- * full the oldest batch of moves goes, and a connect or a disconnect is kept.
+ * full the oldest batch of moves goes. A connect or a disconnect says where an account stands now, so of those only
+ * the latest one waits for each account, and the API must take either of them twice or without its other half.
  */
 
 export interface MoveReport {
@@ -32,9 +33,13 @@ export class Outbox {
   }
 
   push(account: string, run: () => Promise<void>, droppable: boolean): void {
+    if (!droppable) {
+      const stale = this.queue.findIndex((call) => !call.droppable && call.account === account);
+      if (stale >= 0) this.queue.splice(stale, 1);
+    }
     if (this.queue.length >= this.max) {
       const old = this.queue.findIndex((call) => call.droppable);
-      // nothing to drop: only as many connects and disconnects as joins are admitted can pile up
+      // nothing to drop: then it holds connects and disconnects alone, at most one an account
       if (old >= 0) {
         this.queue.splice(old, 1);
         this.dropped++;

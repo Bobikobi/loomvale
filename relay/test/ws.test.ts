@@ -8,7 +8,7 @@ import { WsTransport } from '../src/ws-transport';
 import { SECRET, rig } from './rig';
 
 const r = rig();
-const transport = new WsTransport({ port: 0, host: '127.0.0.1', internalPort: 0, internalHost: '127.0.0.1', internal: (method, path, auth, body) => (body === '{}' && path === '/internal/revoke' && auth === 'x' ? 204 : 401) });
+const transport = new WsTransport({ origins: ['https://game.test'], port: 0, host: '127.0.0.1', internalPort: 0, internalHost: '127.0.0.1', internal: (method, path, auth, body) => (body === '{}' && path === '/internal/revoke' && auth === 'x' ? 204 : 401) });
 
 beforeAll(async () => {
   await transport.listen((socket) => r.relay.accept(socket));
@@ -17,9 +17,9 @@ afterAll(async () => {
   await transport.stop();
 });
 
-const open = (path = '/live'): Promise<WebSocket> =>
+const open = (path = '/live', origin?: string): Promise<WebSocket> =>
   new Promise((resolve, reject) => {
-    const ws = new WebSocket(`ws://127.0.0.1:${transport.port}${path}`);
+    const ws = new WebSocket(`ws://127.0.0.1:${transport.port}${path}`, { origin });
     ws.on('open', () => resolve(ws));
     ws.on('error', reject);
   });
@@ -40,6 +40,13 @@ describe('the WebSocket transport', () => {
   it('upgrades no other path and serves no page', async () => {
     await expect(open('/players')).rejects.toThrow();
     expect((await fetch(`http://127.0.0.1:${transport.port}/live`)).status).toBe(404);
+  });
+
+  it('takes the game\'s own page and a caller with no origin, never another site\'s page', async () => {
+    await expect(open('/live', 'https://elsewhere.test')).rejects.toThrow();
+    await expect(open('/live', 'null')).rejects.toThrow();
+    (await open('/live', 'https://game.test')).close();
+    (await open('/live')).close();
   });
 
   it('drops a message past the size limit', async () => {

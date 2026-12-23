@@ -75,6 +75,9 @@ function isClaims(c: unknown): c is TokenClaims {
   );
 }
 
+/** What tells one sealed token from another: its nonce, read from the bytes, so a second spelling is the same token. */
+export const tokenId = (token: string): string => Buffer.from(token, 'base64url').subarray(0, IV_BYTES).toString('hex');
+
 /** The claims of a token that this secret sealed, for this world, still alive and not claiming too long a life. */
 export function readToken(secret: string, world: string, now: number, maxTokenMs: number, token: string): TokenClaims | undefined {
   const text = unseal(secret, token);

@@ -12,6 +12,8 @@ export function httpApi(base: string, secret: string, send: typeof fetch = fetch
       redirect: 'error',
       signal: AbortSignal.timeout(TIMEOUT_MS),
     });
+    // only the status is read: an unread body would hold its connection
+    await response.body?.cancel();
     if (!response.ok) throw new Error(`the API answered ${response.status} to ${path}`);
   };
   return {

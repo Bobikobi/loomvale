@@ -11,7 +11,7 @@ import { moveReach } from '@game/kernel';
 
 import { DEFAULT_LIMITS, type Limits } from './config';
 import { Outbox, type Api, type MoveReport } from './outbox';
-import { readToken, type TokenClaims } from './token';
+import { readToken, tokenId, type TokenClaims } from './token';
 import { CLOSE, type Connection, type Socket } from './transport';
 import {
   CHUNK, FLAG_BLOCKED, FLAG_FIRE, REC, decodeClient, encodeBusy, encodeEvents, encodeSnap, encodeSnapshot, encodeView, encodeWelcome, motionByte,
@@ -111,6 +111,12 @@ export class Relay {
   private cells = new Map<string, Cell>();
   private waiting = new Map<Socket, number>();
   private revoked = new Map<string, number>();
+  /** the latest block list of an account, for as long as a token sealed before it can still be alive */
+  private blockLists = new Map<string, { blocked: string[]; until: number }>();
+  /** the tokens that have opened a socket, until each would have expired anyway */
+  private used = new Map<string, number>();
+  /** readers found too far behind inside a tick: closed after it, so their leaving reaches the next frame */
+  private slow: Socket[] = [];
   private joins: Bucket;
   private random: (max: number) => number;
 
@@ -157,7 +163,9 @@ export class Relay {
     }
     const claims = readToken(this.options.tokenSecret, this.options.world, now, this.limits.maxTokenMs, message.token);
     // a token signed before a revocation expires before the mark does: a later one is the API letting the account back
-    if (!claims || claims.exp <= (this.revoked.get(claims.acc) ?? 0)) {
+    const id = tokenId(message.token);
+    // one token, one socket: a copy of it opens nothing
+    if (!claims || claims.exp <= (this.revoked.get(claims.acc) ?? 0) || this.used.has(id)) {
       socket.close(CLOSE.refused, 'token refused');
       return undefined;
     }
@@ -168,6 +176,10 @@ export class Relay {
       socket.close(CLOSE.busy, 'busy');
       return undefined;
     }
+    this.used.set(id, claims.exp);
+    // a token sealed before the latest change of the list does not bring the old one back
+    const changed = this.blockLists.get(claims.acc);
+    const blocked = changed && claims.exp <= changed.until ? changed.blocked : claims.blk;
     if (old) {
       this.remove(old);
       this.flush(old);
@@ -181,7 +193,7 @@ export class Relay {
       socket, account: claims.acc, pid,
       card: { name: claims.name, spr: claims.spr, look: claims.look, worn: claims.worn },
       fire: claims.fire,
-      blocked: new Set(claims.blk),
+      blocked: new Set(blocked),
       inbound: new Bucket(this.limits.inboundPerSecond, this.limits.inboundBurst, now),
       x, y, face: 4, pose: IDLE, gait: 0,
       movedAt: now, reportedAt: now, creditX: 2 * tile, creditY: 2 * tile, creditAt: now, changedAt: now,
@@ -273,9 +285,10 @@ export class Relay {
 
   /** The account's whole block list, anew. Everyone it names or named is owed their view again. */
   blocks(account: string, blocked: string[]): void {
+    const now = this.options.now();
+    this.blockLists.set(account, { blocked, until: now + this.limits.maxTokenMs });
     const p = this.players.get(account);
     if (!p) return;
-    const now = this.options.now();
     const touched = [account, ...p.blocked, ...blocked];
     p.blocked = new Set(blocked);
     for (const other of touched) {
@@ -375,7 +388,7 @@ export class Relay {
     }
     const reset = viewer.staleSince !== undefined;
     if (reset && queued > limit / 4) {
-      if (now - viewer.staleSince! > staleCloseMs) viewer.socket.close(CLOSE.slow, 'too slow');
+      if (now - viewer.staleSince! > staleCloseMs) this.slow.push(viewer.socket);
       return;
     }
     const out: Uint8Array[] = [];
@@ -409,6 +422,8 @@ export class Relay {
       socket.close(CLOSE.late, 'no token');
     }
     for (const [account, until] of this.revoked) if (now >= until) this.revoked.delete(account);
+    for (const [account, { until }] of this.blockLists) if (now >= until) this.blockLists.delete(account);
+    for (const [id, exp] of this.used) if (now >= exp) this.used.delete(id);
     for (const p of this.players.values()) {
       if (p.pose === WALK && now - p.reportedAt >= this.limits.idleStopMs) {
         p.pose = IDLE;
@@ -425,5 +440,6 @@ export class Relay {
       cell.snapshot = undefined;
       if (cell.members.size === 0) this.cells.delete(key);
     }
+    for (const socket of this.slow.splice(0)) socket.close(CLOSE.slow, 'too slow');
   }
 }

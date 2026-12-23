@@ -35,6 +35,7 @@ const transport = new WsTransport({
   host: '127.0.0.1',
   internalPort: config.internalPort,
   internalHost: config.internalHost,
+  origins: config.origins,
   internal: (method, path, authorization, body) => handleInternal(relay, config.internalSecret, method, path, authorization, body),
   maxConnections: DEFAULT_LIMITS.maxPlayers + DEFAULT_LIMITS.maxPending,
 });

@@ -47,7 +47,7 @@ Why a relay and not the server's own socket: the server's work is per action and
 
 ### 3.1 The connection
 - One socket per account, to `/live` (a WebSocket upgrade route in the same nginx site as the API). A second socket for the same account closes the first: one person, one place in the world.
-- The client opens it with a relay token from `POST /session/live` on the API: short-lived (`presence.token_s`), signed by the API with a secret the relay shares, carrying the account, the world and a presence id for this session. The relay checks the signature and needs no database.
+- The client opens it with a relay token from `POST /session/live` on the API: short-lived (`presence.token_s`), signed by the API with a secret the relay shares, carrying the account, the world and a presence id for this session. The relay checks the signature and needs no database. A token opens one socket: the client asks for a new one at every connect.
 - The relay tells the API when an account connects and disconnects (the internal channel, 3.4); the API runs the countdown of section 0 from the disconnect.
 - A lost socket reconnects with backoff; while it is down the client shows the others as gone and keeps playing through the API. Presence may fail; play never waits on it. Actions keep waiting for the API's reply, as NEXT 18 a decided; that pause is the server's, not the relay's.
 
@@ -68,13 +68,13 @@ Why a relay and not the server's own socket: the server's work is per action and
 - After every accepted action the API tells the relay where the kernel put the player (an action names its tile; a fall wakes elsewhere; the last bell walks out), so the relay's picture is the kernel's within one reply. An action inside the batch window needs its moves first; the relay cannot know of an action, so build b asks for them (open).
 
 ### 3.4 The internal channel
-HTTP routes on the box's private network, on a listener of their own, under a shared secret, never through nginx: relay to API (`connect`, `disconnect`, `moves` batches) and API to relay (`placed` after an action, `blocks` when a block list changes, `revoke` when an account is held or closed). Nothing else: the relay never reads the database and the API never holds a socket.
+HTTP routes on the box's private network, on a listener of their own, under a shared secret, never through nginx: relay to API (`connect`, `disconnect`, `moves` batches; `connect` and `disconnect` say where an account stands now, so only the latest one waits and the API takes either twice or without the other) and API to relay (`placed` after an action, `blocks` when a block list changes, `revoke` when an account is held or closed). Nothing else: the relay never reads the database and the API never holds a socket.
 
 ## 4. What is sent about a player, and what is never sent
 
 - Sent to the players in the interest area, and only while both are in it: the presence id of this session (not the account id), the name (the filter-read name, unique in the world, 10.10; whether a name stands over a head is not decided, and the wire sends an empty one when the token holds none), the starter's sprite and look index, the worn looks (what the body shows, G44: looks, never effects), the tile, the facing, the pose, and whether the player's own fire burns (its light, as the world draws it).
 - Never sent: the account id, the email, the country, the age band, the level or any number, the gold, the bag, the quests, the health, the last-seen time, the client's address. The screen shows no number about a player (F29), so none is carried.
-- A blocked pair (10.10): each receives the other as a nameless entry with no look, both ways; the relay strips it from the block list, which comes in the token at connect and by the internal channel on every change. The token is encrypted, so the player cannot read who is on that list. A block also refuses the pair's friendship and invites (the API).
+- A blocked pair (10.10): each receives the other as a nameless entry with no look, both ways; the relay strips it from the block list, which comes in the token at connect and by the internal channel on every change. The token is encrypted, so the player cannot read who is on that list. A change of the list is sent for both accounts, connected or not, and the relay holds it over the list in any token that may be older. A block also refuses the pair's friendship and invites (the API).
 - A mute (Q4's default: from the first presence stage, before chat exists): hides the muted player's notes and, when they come, bubbles and signals, on the muter's screen; the figure stays. Mute and block hold until the player undoes them, from the player card alone.
 - The player card: tapping a figure opens one small card with the name, "add friend", "mute", "block" and "report", nothing more; no profile, no stats, no last seen. A friend request refused is silent (10.10).
 - A report (Q4's default): one queue the owner reads; a report carries the reporter, the reported, the tile, the world time, the reason from a short list, and the reported player's last notes and lines near the reporter (what the reporter could see), nothing of anyone else. Three reports hold an account's words, never its play, until a person reads them (the ladder, 10.10); a reporter often overruled loses the power to hold by report.
@@ -88,7 +88,7 @@ HTTP routes on the box's private network, on a listener of their own, under a sh
 | Teleport: a far tile in one report | the live reach rule, then G56's search on the batch | relay, kernel |
 | Speed: more tiles than a walk makes, in many small reports | the budget of walking time on the relay's clock, never the client's; the time proof of NEXT 18 a for the stage before the relay | relay, API |
 | A false figure: show one place, act in another | moves have one door, the relay, while it is up; an action's tile is searched from the last accepted report | relay, kernel |
-| A forged identity | the token is encrypted and authenticated, bound to the account and the world, lives at most `presence.token_s`; one socket per account, the second closes the first; a revoked account's old token opens nothing | API, relay |
+| A forged identity | the token is encrypted and authenticated, bound to the account and the world, lives at most `presence.token_s`, opens one socket; one socket per account, the second closes the first; a revoked account's old token opens nothing | API, relay |
 | Reading others from one's own token | the token is encrypted: the block list cannot be read | relay |
 | Finding who is online, following a person | no list route; a client learns only of the players in reach of its own feet; presence ids are random and change every session; a block makes the pair nameless both ways; a report | relay, API |
 | Flooding | a per-socket cap on messages with a small burst; over it the socket is dropped | relay |
@@ -96,9 +96,10 @@ HTTP routes on the box's private network, on a listener of their own, under a sh
 | Not reading, to make the queue grow | the limit per socket, dropped frames, one snapshot, then a close | relay |
 | A bot reading the feed | the feed holds what the screen shows, and nothing a bot could take from a player, since what one player does never takes from another (F15); a program that plays is caught by its signs (A1, 9.10) | - |
 | The relay down or restarted | nothing is lost; the client plays through the API and shows nobody until it reconnects; joins are admitted at a bounded rate | relay, ops |
+| Another site's page opening the socket from a visitor's browser | the upgrade is refused for an `Origin` outside `RELAY_ORIGINS`; a caller that sends none is no browser, and its door is the token | relay |
 | Words through the name | the filter reads the name at sign-up (10.10); the relay sends the name the API put in the token, never a string from the client | API |
 
-Accepted while nothing is taken from a player: a client that keeps the relay away from itself and reports through the public path shows a wrong figure on others' screens and nothing more; so does a client that opens with an older token that is still alive, which holds an older tile. When fights between players come (W8's marked zone), an action inside the zone is refused unless the player's moves came through the relay; the zone's frame says so.
+Accepted while nothing is taken from a player: a client that keeps the relay away from itself and reports through the public path shows a wrong figure on others' screens and nothing more; so does a client that opens with an older, unused token that is still alive, which holds an older tile. What the relay remembers of used tokens, block lists and revocations is in memory: after a restart a used token that is still alive opens once more. When fights between players come (W8's marked zone), an action inside the zone is refused unless the player's moves came through the relay; the zone's frame says so.
 
 ## 6. Room for combat and chat
 

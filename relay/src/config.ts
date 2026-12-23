@@ -61,6 +61,8 @@ export interface RelayEnv {
   internalHost: string;
   apiUrl: string;
   bundlePath: string;
+  /** the pages whose sockets are taken: `https://host[:port]`, as a browser names itself */
+  origins: string[];
 }
 
 const SECRET_CHARS = 32;
@@ -85,6 +87,8 @@ export function configFromEnv(env: Record<string, string | undefined>): RelayEnv
   const tokenSecret = secret('RELAY_TOKEN_SECRET');
   const internalSecret = secret('RELAY_INTERNAL_SECRET');
   if (tokenSecret === internalSecret) throw new RelayBootError('RELAY_TOKEN_SECRET and RELAY_INTERNAL_SECRET must differ');
+  const origins = need('RELAY_ORIGINS').split(',').map((o) => o.trim()).filter(Boolean);
+  if (origins.length === 0) throw new RelayBootError('RELAY_ORIGINS names no origin');
   return {
     world: need('RELAY_WORLD'),
     tokenSecret,
@@ -94,5 +98,6 @@ export function configFromEnv(env: Record<string, string | undefined>): RelayEnv
     internalHost: env.RELAY_INTERNAL_HOST ?? '127.0.0.1',
     apiUrl: need('RELAY_API_URL'),
     bundlePath: need('BUNDLE'),
+    origins,
   };
 }
