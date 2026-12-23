@@ -7043,5 +7043,7 @@ export async function mountPainted(raw: Bundle, search: string): Promise<Painted
   mount.zoomAuto = zoom.auto;
   mount.directFrame = new URLSearchParams(search).get('reduce') === '0';
   mount.wetOn = q.get('wet') === '1';
+  const rained = Number(q.get('wetrain'));
+  if (rained > 0) mount.forceWet({ tick: rained * 1000, strength: (day) => (day === 0 ? 1 : 0) });
   return mount;
 }
