@@ -16,8 +16,7 @@ const PAINTED = join(__dirname, '..', 'painted');
 const read = (name: string): unknown => JSON.parse(readFileSync(join(PAINTED, name), 'utf8'));
 const file = parseTrees(read('valley-v1.trees.json'), 'valley-v1')!;
 const bundle = loadBundle();
-const source = 'core/painted-oaks';
-const nodes = Object.entries(bundle.instances).filter(([, i]) => i.source === source);
+const nodes = Object.entries(bundle.instances).filter(([, i]) => bundle.resources[i.source]?.painted);
 
 const run = <R>(g: Generator<void, R, void>): R => {
   for (;;) {
@@ -154,11 +153,26 @@ describe('the forest floor under a tree that fell', () => {
 });
 
 describe('the node', () => {
-  const r = bundle.resources[source]!;
+  const r = bundle.resources['core/painted-oaks']!;
 
   test('it is an oak that is back after one game day, and its stump keeps its full colour and stands up', () => {
     expect(r).toMatchObject({ painted: true, solid: false, output: 'core/log', yield: 3, tool: 'axe', respawn_ms: bundle.params.day_length_ms });
     expect(nodeLook(r, r.respawn_ms)).toEqual({ sprite: r.sprite_empty, alpha: 1, flat: false });
+  });
+
+  test('a tree gives logs by the size it is drawn in: 1, 3 or 5, a second each', () => {
+    const pieces = parsePieces(read('valley-v1.pieces.json'), 'valley-v1')!.pieces;
+    const rows = (read('valley-v1.crowns.json') as { pieces: [string, number, number, number, number][] }).pieces;
+    const objects = rows.map(([who, x0, y0, w, h]) => ({ i: Number(who.split('#')[1]), kind: who.split(' ')[0]!, x0, y0, w, h, fx: 0, fy: 0 }));
+    const drawn = joinTrees(file, { format: 1, scene: 'valley-v1', pieces }, objects);
+    const logs = nodes.map(([, i]) => {
+      const { w, h } = drawn.get(tileKey(i.x, i.y))!.box;
+      const kind = bundle.resources[i.source]!;
+      expect(kind.active_ms, i.source).toBe(kind.yield * 1000);
+      expect(kind.yield, `${i.x},${i.y} drawn ${w} x ${h}`).toBe(w * h < 5000 ? 1 : w * h < 10000 ? 3 : 5);
+      return kind.yield;
+    });
+    expect([1, 3, 5].map((n) => logs.filter((l) => l === n).length)).toEqual([1, 13, 1]);
   });
 
   test("the kit gives it no foot of its own while the painting draws it, and a tree's and a stump's foot where the painting has no piece for it", () => {
@@ -186,7 +200,7 @@ describe('the node', () => {
     expect(got.length).toBeGreaterThan(0);
     for (const t of got) expect(own.has(tileKey(t.x, t.y))).toBe(false);
     // with every other source gone the painting's trees are named
-    for (const [n, i] of Object.entries(b.instances)) if (i.source !== source && b.resources[i.source]?.output === 'core/log') s.nodes[n] = { readyAt: 1e9, draws: 0 };
+    for (const [n, i] of Object.entries(b.instances)) if (!b.resources[i.source]?.painted && b.resources[i.source]?.output === 'core/log') s.nodes[n] = { readyAt: 1e9, draws: 0 };
     const then = questTargets(b, s, 0);
     expect(then.length).toBeGreaterThan(0);
     for (const t of then) expect(own.has(tileKey(t.x, t.y))).toBe(true);

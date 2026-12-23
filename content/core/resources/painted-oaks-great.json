@@ -1,0 +1,29 @@
+{
+  "$schema": "../../../schema/json/resource.schema.json",
+  "format": 1,
+  "type": "resource",
+  "id": "core/painted-oaks-great",
+  "title": "Great oak trees",
+  "creator": "core",
+  "node": {
+    "output": "core/log",
+    "yield": 5,
+    "active_ms": 5000,
+    "respawn_ms": 1200000,
+    "count": 1,
+    "sprite": "core/base-kit:props/tree_oak",
+    "sprite_empty": "core/base-kit:props/stump",
+    "growth": [
+      "core/base-kit:props/sapling",
+      "core/base-kit:props/young_tree"
+    ],
+    "solid": false,
+    "painted": true,
+    "tool": "axe",
+    "level": 1,
+    "game": "snap",
+    "place": {
+      "slot": "core/painted-oak-0"
+    }
+  }
+}

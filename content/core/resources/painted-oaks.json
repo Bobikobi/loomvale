@@ -23,11 +23,10 @@
     "level": 1,
     "game": "snap",
     "place": {
-      "slot": "core/painted-oak-0",
+      "slot": "core/painted-oak-3",
       "scatter": [
         "core/painted-oak-1",
         "core/painted-oak-2",
-        "core/painted-oak-3",
         "core/painted-oak-4",
         "core/painted-oak-5",
         "core/painted-oak-6",
@@ -37,7 +36,6 @@
         "core/painted-oak-10",
         "core/painted-oak-11",
         "core/painted-oak-12",
-        "core/painted-oak-13",
         "core/painted-oak-14"
       ]
     }
