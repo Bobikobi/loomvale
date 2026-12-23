@@ -693,7 +693,8 @@ function inGameSources(b: Bundle): (id: string) => boolean {
 
 /**
  * An extension's item that nothing gives passes every other rule and no player ever holds it. Given: what `itemSources`
- * names, a reaction's appear node, or a race's first outfit.
+ * names, a reaction's appear node, a race's first outfit, or a finer grade of a thing given (the hunt yields it in place
+ * of the plain one).
  */
 function checkUngiven(b: Bundle): Issue[] {
   const given = new Set([
@@ -702,7 +703,7 @@ function checkUngiven(b: Bundle): Issue[] {
     ...Object.values(b.races).flatMap((r) => (r.outfit ?? []).map((o) => o.item)),
   ]);
   return Object.entries(b.items)
-    .filter(([id, it]) => it.creator !== 'core' && !given.has(id))
+    .filter(([id, it]) => it.creator !== 'core' && !given.has(id) && !(it.grade && given.has(it.grade.of)))
     .map(([id, it]) => ({
       file: it.file,
       where: `items.${id}`,
