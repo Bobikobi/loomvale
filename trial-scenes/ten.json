@@ -1,0 +1,75 @@
+[
+ {
+  "name": "river-1000",
+  "hour": "10:00",
+  "at": [
+   11,
+   13
+  ],
+  "body": [
+   11.89,
+   13.71
+  ],
+  "camp": [
+   "core/campfire"
+  ],
+  "restored": [
+   "core/old-bridge"
+  ],
+  "day": 5,
+  "sky": "clear"
+ },
+ {
+  "name": "river-1000-raw",
+  "hour": "10:00",
+  "hold": [
+   "grade"
+  ],
+  "at": [
+   11,
+   13
+  ],
+  "body": [
+   11.89,
+   13.71
+  ],
+  "camp": [
+   "core/campfire"
+  ],
+  "restored": [
+   "core/old-bridge"
+  ],
+  "day": 5,
+  "sky": "clear"
+ },
+ {
+  "name": "river-1300",
+  "hour": "13:00",
+  "at": [
+   11,
+   13
+  ],
+  "body": [
+   11.89,
+   13.71
+  ],
+  "camp": [
+   "core/campfire"
+  ],
+  "restored": [
+   "core/old-bridge"
+  ],
+  "day": 5,
+  "sky": "clear"
+ },
+ {
+  "name": "square-1000",
+  "hour": "10:00",
+  "at": [
+   19,
+   3
+  ],
+  "day": 5,
+  "sky": "clear"
+ }
+]
