@@ -178,6 +178,41 @@ describe('one air', () => {
     expect(charged).toBeGreaterThan(20);
   });
 
+  test('two fronts that meet hand the wind over smoothly, and a short gathering still gathers', () => {
+    // a rain day's late spell is still leaving when the next rain day's wind has begun: the last two hours before the turn
+    const out = newAir();
+    const bad: string[] = [];
+    let met = 0;
+    for (let i = 1; i <= 60; i++) {
+      const sky: Sky = { dayLengthMs: D, rows: ROWS, ago: { word: 'clear', draw: 5 }, yesterday: { word: 'clear', draw: 6 }, today: { word: 'rain', draw: i * 7919 }, tomorrow: { word: 'rain', draw: i * 104_729 + 1 } };
+      if (spellsOf(sky.today, VALLEY_AIR, D).length === 2) met++;
+      let before = { ...airAt(sky, VALLEY_AIR, 22 * HOUR, DATE, out).wind };
+      for (let x = 22 * HOUR + 25; x < D; x += 25) {
+        const w = airAt(sky, VALLEY_AIR, x, DATE, out).wind;
+        if (Math.abs(w.direction - before.direction) > 0.01 || Math.abs(w.strength - before.strength) > 0.01) bad.push(`pair ${i} at ${x}: ${before.strength} ${before.direction} then ${w.strength} ${w.direction}`);
+        before = { ...w };
+      }
+    }
+    expect(met).toBeGreaterThan(10);
+    expect(bad.slice(0, 5)).toEqual([]);
+
+    // the shortest gathering a card may write: the cloud only rises toward the first drop, and every number is a number
+    for (const gather of [0.5, 0.75, 1]) {
+      const card = airCard({ 'spell.gather': gather });
+      const sky: Sky = { dayLengthMs: D, rows: ROWS, ago: { word: 'clear', draw: 5 }, yesterday: { word: 'clear', draw: 6 }, today: { word: 'clear', draw: 1 }, tomorrow: { word: 'rain', draw: 14 } };
+      const wrong: string[] = [];
+      let last = 0;
+      for (let x = 20 * HOUR; x < D; x += MINUTE) {
+        const a = airAt(sky, card, x, DATE, out);
+        if (!Number.isFinite(a.cloud) || !Number.isFinite(a.light) || !Number.isFinite(a.dark)) wrong.push(`${x}: not a number`);
+        if (x > D - gather * HOUR && a.cloud < last - 1e-9) wrong.push(`${x}: the cloud fell from ${last} to ${a.cloud} while gathering`);
+        last = a.cloud;
+      }
+      expect(wrong.slice(0, 3), `a gathering of ${gather} h`).toEqual([]);
+      expect(last, `a gathering of ${gather} h ends under a deck`).toBeGreaterThan(0.8);
+    }
+  });
+
   test('the dark: a night never passes its own level, and the darkest day stays lighter than the night', () => {
     const out = newAir();
     let darkestDay = 0;
