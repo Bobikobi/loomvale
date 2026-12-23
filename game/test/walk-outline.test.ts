@@ -7,7 +7,8 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, test } from 'vitest';
 
-import { blockFeet } from '../src/painted-blocks';
+import { PaintedMount } from '../src/painted';
+import { type BlocksFile, blockFeet } from '../src/painted-blocks';
 import { type Disc, FACE_DISC_RADIUS, Walker, trunkDiscsOf } from '../src/walking';
 
 const LAND = join(dirname(fileURLToPath(import.meta.url)), '..', 'public', 'painted', 'valley-v1');
@@ -15,6 +16,8 @@ const read = <T>(file: string): T => JSON.parse(readFileSync(join(LAND, file), '
 
 interface Flat { ax: number; ay: number; bx: number; by: number; nx: number; ny: number }
 interface Outline { buckets: Map<number, { rounds: Disc[]; flats: Flat[] }>; paired(d: Disc): boolean }
+
+const flatsOf = (walker: Walker): Set<Flat> => new Set([...(walker as unknown as { outline: Outline }).outline.buckets.values()].flatMap((b) => b.flats));
 
 /** What the walker's outline holds, by value: each tile's feet (and whether each is paired) and its flats, in no order. */
 function shape(walker: Walker): Map<number, string> {
@@ -39,7 +42,8 @@ const fresh = (feet: readonly Disc[]): Map<number, string> => {
 describe("the walker's outline of the round feet", () => {
   const scene = read<{ feet: [number, number, number][] }>('scene.json');
   const woods = read<{ trees: { x: number; y: number; r: number }[] }>('woods.json').trees.map((t): [number, number, number] => [t.x, t.y - 1, t.r]);
-  const lines = blockFeet(read<Parameters<typeof blockFeet>[0]>('blocks.json'));
+  const blocks = read<BlocksFile>('blocks.json');
+  const lines = blockFeet(blocks);
   const all = trunkDiscsOf([...scene.feet, ...woods, ...lines], 1, 1).filter((d) => d.r !== FACE_DISC_RADIUS);
 
   test('patched as feet leave and come back, is the one made afresh from the same feet', () => {
@@ -49,17 +53,34 @@ describe("the walker's outline of the round feet", () => {
     walker.learn(all);
     const whole = shape(walker);
     expect(whole.size).toBeGreaterThan(0);
-    // one trunk, a handful, the last few hundred (fence chains), then many small changes one after another; each list is new objects, as a list made again is
+    // one trunk, a handful, the last few hundred (fence chains), then many small changes one after another; a foot that stays is the same disc, as the game's lists keep it
     const takes: ReadonlySet<number>[] = [new Set([100]), new Set(Array.from({ length: 20 }, () => Math.floor(random() * all.length))), new Set(Array.from({ length: 400 }, (_, i) => all.length - 1 - i))];
     for (let k = 0; k < 12; k++) takes.push(new Set(Array.from({ length: 1 + Math.floor(random() * 30) }, () => Math.floor(random() * all.length))));
     for (const [k, take] of takes.entries()) {
-      const left = all.filter((_, i) => !take.has(i)).map((d) => ({ ...d }));
+      const left = all.filter((_, i) => !take.has(i));
+      const before = k === 0 ? flatsOf(walker) : undefined;
       walker.learn(left);
+      // one trunk gone leaves the far tangents as they were: a patch, not the whole outline made again
+      if (before) expect([...flatsOf(walker)].filter((e) => before.has(e)).length).toBeGreaterThan(before.size * 0.9);
       // making an outline afresh costs more than a patch: the first three, the large ones, and the last are compared
       if (k < 3 || k === takes.length - 1) expect(shape(walker), `without take ${k}`).toEqual(fresh(left));
     }
+    walker.learn([...all]);
+    expect(shape(walker)).toEqual(whole);
+    // and a list of new discs for the same feet is right too, whoever makes it
     walker.learn(all.map((d) => ({ ...d })));
     expect(shape(walker)).toEqual(whole);
+  });
+
+  test('the painted land lists the same disc for a foot that stays through a restore, which is what lets the outline be patched', () => {
+    const mount = Object.assign(Object.create(PaintedMount.prototype) as object, { scene: { feet: scene.feet }, x0: 1, y0: 1, lineDiscs: new WeakMap(), restored: [] as string[] }) as unknown as PaintedMount;
+    mount.setBlocks(blocks);
+    const before = new Set(mount.trunkDiscs);
+    Object.assign(mount, { restored: blocks.lines.flatMap((l) => l.until ?? []) });
+    mount.setBlocks(blocks);
+    expect(mount.trunkDiscs.length).toBeGreaterThan(0);
+    expect(mount.trunkDiscs.length).toBeLessThan(before.size);
+    expect(mount.trunkDiscs.filter((d) => !before.has(d))).toEqual([]);
   });
 
   test('takes two feet on one spot, one going and coming back', () => {

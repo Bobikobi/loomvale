@@ -1291,7 +1291,7 @@ export class PaintedMount {
       // a foot that stays keeps its disc from one list to the next: the walker tells its feet apart so, and remakes its outline only round those that went or came
       this.standingDiscs ??= trunkDiscsOf([...(this.scene.feet ?? []), ...(this.woodsLoad ? woodsFeet(this.woodsLoad.data) : [])], this.x0, this.y0);
       this.discs = [...this.standingDiscs];
-      for (const line of this.blocksFile?.lines ?? []) {
+      for (const line of Array.isArray(this.blocksFile?.lines) ? this.blocksFile!.lines : []) {
         let feet = this.lineDiscs.get(line);
         if (!feet) this.lineDiscs.set(line, (feet = trunkDiscsOf(blockFeet({ ...this.blocksFile!, lines: [line] }), this.x0, this.y0)));
         this.discs.push(...feet);
