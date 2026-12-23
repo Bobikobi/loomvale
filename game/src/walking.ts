@@ -578,6 +578,14 @@ export function walkRoundPiece(start: Point, motion: Point, open: Open, discs: r
 export const FOOT_DRAWN = ART_PX / 2;
 
 /**
+ * How far (art px) the lowest row of the standing figure's drawn feet lies under the body's point: the sheets draw the soles about 12 art px under the ground point they name
+ * (the human's three views; `game/test/camp-feet.test.ts` holds every race seen from behind).
+ */
+export const SOLE_DRAWN = FOOT_DRAWN + 12;
+/** How high (art px) a bare foot is drawn, seen from behind (the human woman's is 7, the old man's was 9): a figure whose sole stands this far under a thing's lowest row has no foot on the thing. */
+export const FOOT_TALL = 8;
+
+/**
  * A painted land's trunk discs in the world's art px, from its `feet` ([x, y, r] in scene px, at the painted trunk's foot) and the land's tile origin. Each disc is kept where the body's point stands
  * when the drawn feet stand on the trunk's foot, FOOT_DRAWN over it: a disc at the drawn foot itself stopped a walk north half a tile short of the bark and let a walk south tread over the trunk's foot
  * (private #44 H1w, the trunk bars' frames).
