@@ -16,16 +16,16 @@ export const RAIN_FEED_GLIDE = 0.03;
 const FEED_FRESH = 0.5;
 
 /** What a house's walls and roof leave of the weather outside: the highs go (Hz), and what is left is quieter. */
-export const INDOOR_CUTOFF = 900;
+export const INDOOR_CUTOFF = 1_300;
 
-/** The wind bed at a gust 0..1: its gain and the pitch of its band (Hz). Inside a house a third of the gain, and the band stays low: a gust swells there and never whistles. */
+/** The wind bed at a gust 0..1: its gain and the pitch of its band (Hz). Inside a house half the gain, and the band stays low: a gust swells there and never whistles. */
 export function windBedOf(wind: number, sheltered: boolean): { gain: number; band: number } {
-  return sheltered ? { gain: wind * 0.105, band: 260 + wind * 300 } : { gain: wind * 0.32, band: 260 + wind * 940 };
+  return sheltered ? { gain: wind * 0.16, band: 260 + wind * 420 } : { gain: wind * 0.32, band: 260 + wind * 940 };
 }
 
-/** The rain bed's gain at a rain level 0..1 (the live intensity of the drops, or the day's level when nothing is fed): zero at zero, rising with it, a third of it sheltered. */
+/** The rain bed's gain at a rain level 0..1 (the live intensity of the drops, or the day's level when nothing is fed): zero at zero, rising with it, half of it sheltered. */
 export function rainGainOf(level: number, sheltered: boolean): number {
-  return Math.max(0, Math.min(1, level)) * (sheltered ? 0.11 : 0.34);
+  return Math.max(0, Math.min(1, level)) * (sheltered ? 0.17 : 0.34);
 }
 
 export interface BedLevel {

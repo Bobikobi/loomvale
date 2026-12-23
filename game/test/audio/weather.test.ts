@@ -132,7 +132,7 @@ test('rain follows the visible rain level and gets quieter and duller inside', a
   expect(rainCutoff.frequency.targets).toHaveLength(0);
   expect(rainOut.gain.targets.at(-1)!.value).toBeCloseTo(outside.value * 2);
   sound.weather(1, 0, true);
-  expect(rainOut.gain.targets.at(-1)!.value).toBeLessThan(outside.value);
+  expect(rainOut.gain.targets.at(-1)!.value).toBeLessThan(outside.value * 2 * 0.6);
   expect(rainCutoff.frequency.targets.at(-1)!.value).toBeLessThan(bright);
   sound.weather(1, 0, false);
   expect(rainCutoff.frequency.targets.at(-1)!.value).toBe(bright);
@@ -165,7 +165,7 @@ test('a house takes the wind down and dulls it at once, though the gust stands s
   sound.weather(0, 0.8, true);
   const inside = { gain: windOut.gain.targets.at(-1)!.value, band: windBand.frequency.targets.at(-1)!.value };
   expect(inside.gain).toBeGreaterThan(0);
-  expect(inside.gain).toBeLessThan(open.gain / 2);
+  expect(inside.gain).toBeLessThan(open.gain * 0.6);
   expect(inside.band).toBeLessThan(open.band / 1.5);
   sound.weather(0, 0.8, false);
   expect(windOut.gain.targets.at(-1)!.value).toBe(open.gain);
