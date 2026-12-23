@@ -22,7 +22,6 @@
  *     --strict with no --only and no ids refuses (exit 2) unless --full: it would download every draft.
  *     --only: download and hash only the drafts whose picture file sits under these folders (matched by SHA-256; a picture there
  *     with no draft is only counted: a screenshot or a crop is no draft); --listing: every other draft is checked by name and size from the release listing, no download.
- *   pnpm art:drafts annotate-wrong-draws      (the wrong-draws library, as notes on the drafts it holds)
  *   pnpm art:drafts view wrong-draws [--write]
  *   pnpm art:drafts stats
  *   pnpm art:drafts move       (a branch that added rows to the public file: they go to the private index and the file is given back)
@@ -50,7 +49,6 @@ const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '../../..');
 export const INDEX_PATH = join(ROOT, 'tools/kit-gen/drafts.jsonl');
 export const CACHE_DIR = join(ROOT, '.scratch/art-drafts');
 export const DRAFTS_REPO = 'Bobikobi/GAME-art-drafts';
-export const WRONG_DRAWS_LIBRARY = join(ROOT, 'docs/art/wrong-draws/library.jsonl');
 
 /** REUSE.md's review states. */
 export const REVIEW_STATES = ['unreviewed', 'keep', 'reuse-parts', 'rework', 'archive'] as const;
@@ -1031,7 +1029,7 @@ interface LibraryLine {
   kept?: string;
 }
 
-/** The drafts that someone wrote a `looks_like` for, as the library lists them (`docs/art/wrong-draws/library.jsonl`). */
+/** The drafts that someone wrote a `looks_like` for: the draws that came out as another thing than the one asked for. */
 export function wrongDrawsView(drafts: Iterable<Draft>): (LibraryLine & { draft: string })[] {
   const out: (LibraryLine & { draft: string })[] = [];
   for (const d of drafts) {
@@ -1051,59 +1049,6 @@ export function wrongDrawsView(drafts: Iterable<Draft>): (LibraryLine & { draft:
 
 export function wrongDrawsText(drafts: Iterable<Draft>): string {
   return wrongDrawsView(drafts).map((l) => JSON.stringify(l)).join('\n') + '\n';
-}
-
-/**
- * Write what the library says onto the drafts it describes: each listed PNG is matched by hash to an imported or raw
- * file of a draft; its `looks_like` and the owner's keep note become an amendment, and the library file becomes a
- * source of that draft. Returns the library lines no draft matched.
- */
-export function annotateWrongDraws(index: DraftIndex, libraryText: string, dir: string): { matched: number; unmatched: string[] } {
-  const library = libraryText.split('\n').filter((l) => l.trim() !== '').map((l) => JSON.parse(l) as LibraryLine);
-  let matched = 0;
-  const unmatched: string[] = [];
-  for (const entry of library) {
-    const png = readIf(join(dir, entry.file));
-    const hash = png === null ? null : sha256Hex(png);
-    const found = hash === null ? undefined : [...index.drafts.values()].find((d) => d.files.imported?.sha256 === hash || d.files.raw.sha256 === hash || d.files.full?.sha256 === hash);
-    if (found === undefined) {
-      unmatched.push(entry.file);
-      continue;
-    }
-    matched += 1;
-    index.amend({
-      id: found.id, amend: true, looks_like: entry.looks_like, review: 'archive', review_by: 'owner',
-      ...(entry.kept === undefined ? {} : { review_note: entry.kept }),
-      ...(found.model === null && entry.model !== undefined ? { model: entry.model } : {}),
-      ...(found.round === null && entry.round !== undefined ? { round: entry.round } : {}),
-      ...(found.seed === null && entry.seed !== undefined ? { seed: entry.seed } : {}),
-      ...(found.ramps === null && entry.ramps !== undefined ? { ramps: entry.ramps } : {}),
-      sources: [{ label: 'wrong-draws', spec: null, run: 'wrong-draws', file: entry.file, at: entry.at ?? null, provenance: 'a wrong-object draw the owner kept (DECISIONS 2026-10-23)' }],
-    });
-  }
-  return { matched, unmatched };
-}
-
-/**
- * The library's listed PNGs that no draft in the index holds (the importer ran again since, or the run folder is gone):
- * each becomes a draft of its own with the PNG as its only file, and what the library knows about it.
- */
-export function wrongDrawOrphans(index: DraftIndex, libraryText: string, dir: string): Collected[] {
-  const library = libraryText.split('\n').filter((l) => l.trim() !== '').map((l) => JSON.parse(l) as LibraryLine);
-  const held = new Set([...index.drafts.values()].flatMap((d) => [d.files.raw.sha256, d.files.full?.sha256, d.files.imported?.sha256]));
-  return library.flatMap((entry) => {
-    const path = join(dir, entry.file);
-    const png = readIf(path);
-    if (png === null || held.has(sha256Hex(png))) return [];
-    const [item] = collectPictures([path], { label: 'wrong-draws', provenance: 'the 64 px import kept in the wrong-draws library; the raw picture is not among the run folders found on disk' });
-    if (item === undefined) return [];
-    const record: Draft = {
-      ...item.record, name: entry.asked, route: entry.drawer ?? null, model: entry.model ?? null, model_version: entry.model_version ?? null,
-      seed: entry.seed ?? null, round: entry.round ?? null, ramps: entry.ramps ?? null, prompt: entry.prompt ?? null, at: entry.at ?? null,
-      sources: item.record.sources.map((s) => ({ ...s, run: 'wrong-draws', at: entry.at ?? null })),
-    };
-    return [{ record, paths: item.paths }];
-  });
 }
 
 /* ---- the command line ---- */
@@ -1251,19 +1196,6 @@ export function runCli(argv: readonly string[]): number {
       }
       return code;
     }
-    case 'annotate-wrong-draws': {
-      const library = readFileSync(WRONG_DRAWS_LIBRARY, 'utf8');
-      const dir = dirname(WRONG_DRAWS_LIBRARY);
-      const orphans = wrongDrawOrphans(index, library, dir);
-      if (orphans.length > 0) {
-        if (flags.has('no-upload')) for (const o of orphans) index.add(o.record);
-        else pushCollected(orphans, index, { tag: 'run-backfill-wrong-draws', say });
-        say(`wrong draws: ${orphans.length} listed pictures had no draft; each is now a draft of its own`);
-      }
-      const result = annotateWrongDraws(index, library, dir);
-      say(`wrong draws: ${result.matched} matched to drafts, ${result.unmatched.length} not (${result.unmatched.join(', ') || '-'})`);
-      return result.unmatched.length > 0 ? 1 : 0;
-    }
     case 'view': {
       if (positional[0] !== 'wrong-draws') throw new Error('Usage: art:drafts view wrong-draws [--write]');
       const text = wrongDrawsText(index.live());
@@ -1285,7 +1217,7 @@ export function runCli(argv: readonly string[]): number {
       say(writeInGame(ROOT, index));
       return 0;
     default:
-      throw new Error('Usage: art:drafts <push|fetch|verify|annotate-wrong-draws|view|stats|move|in-game|tag|find|pages> ...');
+      throw new Error('Usage: art:drafts <push|fetch|verify|view|stats|move|in-game|tag|find|pages> ...');
   }
 }
 
