@@ -57,6 +57,38 @@ export const MARGIN = RADII.reduce((s, r) => s + r, 0);
 /** how much of the eased ground must be a tall plant's for a low one beside it to stand on the same ground */
 const TOUCH = 0.12;
 
+/**
+ * A wood is painted in slices, and a slice may end in a straight upright cut through its own floor. Where nothing goes on beside the cut the height falls to the ground's over FADE px, or the mist
+ * stops there in a ruled line. A cut is an outline that keeps its column for CUT rows: every slice of the valley that ends so has 23 or more, a crown's own outline 19 at the most. FADE is under
+ * MARGIN, so the tiles on both sides of a seam read the same cut. The land's own two sides are no cut: the view ends there.
+ */
+const CUT = 21;
+const FADE = 14;
+/** where two slices meet, one may stand out over the other by a row or two: fewer open rows than this are a joint of the wood and no cut */
+const OPEN = 8;
+
+/** What is left of the height at each px round a cut's own, 0 at the cut and 1 from FADE px on. */
+const NEAR = Float32Array.from({ length: (2 * FADE + 1) ** 2 }, (_, k) => Math.min(1, Math.hypot((k % (2 * FADE + 1)) - FADE, Math.floor(k / (2 * FADE + 1)) - FADE) / FADE));
+
+/** Writes, a row, the column where a piece's outline is a straight cut on its left (`dir` 1) or its right (-1), or -1. */
+export function cutColumns(p: Pick<StandingPiece, 'w' | 'h' | 'alpha'>, dir: 1 | -1, out: Int16Array): void {
+  let from = 0;
+  let col = -1;
+  for (let y = 0; y <= p.h; y++) {
+    let c = -1;
+    if (y < p.h) {
+      c = dir === 1 ? 0 : p.w - 1;
+      while (c >= 0 && c < p.w && p.alpha[y * p.w + c]! < 128) c += dir;
+      if (c >= p.w) c = -1;
+      if (y === 0) col = c;
+    }
+    if (y < p.h && c === col) continue;
+    out.fill(y - from >= CUT ? col : -1, from, y);
+    from = y;
+    col = c;
+  }
+}
+
 /** The arrays a tile is made in, kept between tiles. */
 export class HeightScratch {
   readonly side = TILE + 2 * MARGIN;
@@ -64,6 +96,14 @@ export class HeightScratch {
   readonly on = new Float32Array(this.side * this.side);
   readonly plant = new Uint8Array(this.side * this.side);
   readonly tmp = new Float32Array(this.side * this.side);
+  /** 1 or 2: the pixel is the last before a cut on its left or its right */
+  readonly cut = new Uint8Array(this.side * this.side);
+  /** which piece's pixel it is, by its place in the list (a cut fades its own slice only, not a crown that stands before it) */
+  readonly who = new Int16Array(this.side * this.side);
+  /** what is left of the height near a cut, 0 to 1 */
+  readonly keep = new Float32Array(this.side * this.side);
+  /** a piece's cuts, left and right, a row each (`cutColumns`); longer when a higher piece comes */
+  rows: [Int16Array, Int16Array] = [new Int16Array(256), new Int16Array(256)];
 }
 
 /** One running mean of radius r along the rows (`step` 1, lines `side` apart) or the columns; past the edge counts as nothing. */
@@ -93,10 +133,10 @@ function* ease(a: Float32Array, tmp: Float32Array, side: number): Generator<unde
 /**
  * The heights of one tile, TILE x TILE bytes from (x0, y0), or undefined where no tall plant reaches it (all zero). `pieces` in any order: the nearer one, by its ground row, covers.
  * The ground row is eased over the plants that touch, so two parts side by side read the mist from one ground and not from two rows with a cut between them.
- * It stops between its parts (a piece drawn in, a pass of the easing), so a frame gives it as much time as it has; `s` is this tile's alone until it ends.
+ * `wide` is the land's width. It stops between its parts (a piece drawn in, a pass of the easing), so a frame gives it as much time as it has; `s` is this tile's alone until it ends.
  */
-export function* heightSteps(pieces: readonly StandingPiece[], x0: number, y0: number, s: HeightScratch): Generator<undefined, Uint8Array | undefined> {
-  const { side, line, on, plant, tmp } = s;
+export function* heightSteps(pieces: readonly StandingPiece[], x0: number, y0: number, s: HeightScratch, wide = Infinity): Generator<undefined, Uint8Array | undefined> {
+  const { side, line, on, plant, tmp, cut, who, keep } = s;
   const left = x0 - MARGIN;
   const top = y0 - MARGIN;
   const here = pieces.filter((p) => p.x < left + side && p.x + p.w > left && p.y < top + side && p.y + p.h > top);
@@ -105,14 +145,23 @@ export function* heightSteps(pieces: readonly StandingPiece[], x0: number, y0: n
   line.fill(0);
   on.fill(0);
   plant.fill(0);
-  for (const p of here) {
+  cut.fill(0);
+  keep.fill(1);
+  for (const [n, p] of here.entries()) {
     const tall = p.plant && p.tall;
     // counted from the tile's own top, so the running sums keep their exactness; the row above the tile is still over 0
     const row = p.foot - top;
+    if (tall) {
+      if (s.rows[0].length < p.h) s.rows = [new Int16Array(p.h), new Int16Array(p.h)];
+      cutColumns(p, 1, s.rows[0]);
+      cutColumns(p, -1, s.rows[1]);
+    }
     for (let y = Math.max(p.y, top); y < Math.min(p.y + p.h, top + side); y++) {
       for (let x = Math.max(p.x, left); x < Math.min(p.x + p.w, left + side); x++) {
         if (p.alpha[(y - p.y) * p.w + x - p.x]! < 128) continue;
         const i = (y - top) * side + x - left;
+        who[i] = n;
+        cut[i] = !tall ? 0 : x - p.x === s.rows[0][y - p.y] ? 1 : x - p.x === s.rows[1][y - p.y] ? 2 : 0;
         if (tall) {
           line[i] = row;
           on[i] = 1;
@@ -125,6 +174,36 @@ export function* heightSteps(pieces: readonly StandingPiece[], x0: number, y0: n
     }
     yield;
   }
+  // a cut is open where no tall plant goes on with the wood beside it
+  for (let x = 0; x < side; x++) {
+    const rim = x === 0 || x === side - 1 || x + left < FADE || x + left >= wide - FADE;
+    for (let y = 0, from = 0; y <= side; y++) {
+      const i = y * side + x;
+      if (y < side && !rim && cut[i] && !on[cut[i] === 1 ? i - 1 : i + 1]) continue;
+      // a run at the window's own end goes on past it
+      if (y - from < OPEN && from > 0 && y < side) for (let v = from; v < y; v++) cut[v * side + x] = 0;
+      if (y < side) cut[i] = 0;
+      from = y + 1;
+    }
+  }
+  yield;
+  for (let y = 0; y < side; y++) {
+    for (let x = 1; x < side - 1; x++) {
+      const i = y * side + x;
+      if (!cut[i]) continue;
+      const out = cut[i] === 1 ? -1 : 1;
+      for (let v = Math.max(0, y - FADE); v <= Math.min(side - 1, y + FADE); v++) {
+        for (let u = Math.max(0, x - FADE); u <= Math.min(side - 1, x + FADE); u++) {
+          const k = v * side + u;
+          const far = NEAR[(v - y + FADE) * (2 * FADE + 1) + u - x + FADE]!;
+          // low growth past the cut would take the slice's ground (TOUCH) and stand up where the slice has gone down
+          if (who[k] === who[i]) keep[k] = Math.min(keep[k]!, far);
+          else if (!on[k] && (u - x) * out > 0) keep[k] = 0;
+        }
+      }
+    }
+    if (y % 32 === 31) yield;
+  }
   yield* ease(line, tmp, side);
   yield* ease(on, tmp, side);
   const out = new Uint8Array(TILE * TILE);
@@ -132,15 +211,15 @@ export function* heightSteps(pieces: readonly StandingPiece[], x0: number, y0: n
     for (let x = 0; x < TILE; x++) {
       const i = (y + MARGIN) * side + x + MARGIN;
       if (!plant[i] || on[i]! < 1e-3) continue;
-      out[y * TILE + x] = Math.min(255, Math.round(Math.max(0, line[i]! / on[i]! - (y + MARGIN)) * Math.min(1, on[i]! / TOUCH)));
+      out[y * TILE + x] = Math.min(255, Math.round(Math.max(0, line[i]! / on[i]! - (y + MARGIN)) * Math.min(1, on[i]! / TOUCH) * keep[i]!));
     }
   }
   return out;
 }
 
 /** The same tile in one go. */
-export function heightTile(pieces: readonly StandingPiece[], x0: number, y0: number, s: HeightScratch): Uint8Array | undefined {
-  const steps = heightSteps(pieces, x0, y0, s);
+export function heightTile(pieces: readonly StandingPiece[], x0: number, y0: number, s: HeightScratch, wide?: number): Uint8Array | undefined {
+  const steps = heightSteps(pieces, x0, y0, s, wide);
   for (;;) {
     const r = steps.next();
     if (r.done) return r.value;

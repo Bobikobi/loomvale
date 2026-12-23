@@ -16,7 +16,7 @@ export interface UnitFile {
 }
 
 /** What the worker is told: a unit to read, a piece that came, changed or went (no `piece`), a tile to make. A tile asked for later is answered later, so the newest is the last one back. */
-export type MapAsk = { t: 'unit'; u: number; file: UnitFile } | { t: 'piece'; id: string; piece?: StandingPiece } | { t: 'tile'; k: number; x: number; y: number };
+export type MapAsk = { t: 'unit'; u: number; file: UnitFile } | { t: 'piece'; id: string; piece?: StandingPiece } | { t: 'tile'; k: number; x: number; y: number; wide: number };
 /** A tile made; no `px` where no tall plant reaches it. */
 export interface MapMade {
   k: number;
@@ -74,8 +74,8 @@ export class HeightMaker {
   private list?: StandingPiece[];
   private readonly scratch = new HeightScratch();
 
-  tile(k: number, x: number, y: number): MapMade {
-    return { k, px: heightTile((this.list ??= [...this.pieces.values()]), x, y, this.scratch) };
+  tile(k: number, x: number, y: number, wide: number): MapMade {
+    return { k, px: heightTile((this.list ??= [...this.pieces.values()]), x, y, this.scratch, wide) };
   }
 
   piece(id: string, piece: StandingPiece | undefined): void {
@@ -114,7 +114,7 @@ export class HeightMap {
   private scratch?: HeightScratch;
 
   /** `lay` puts a tile's bytes into the texture at (x, y); `post` hands the worker an ask (none: the tiles are made here). */
-  constructor(width: number, height: number, private readonly lay: (px: Uint8Array, x: number, y: number) => void, private post?: (ask: MapAsk) => void) {
+  constructor(private readonly width: number, height: number, private readonly lay: (px: Uint8Array, x: number, y: number) => void, private post?: (ask: MapAsk) => void) {
     this.cols = Math.ceil(width / TILE);
     this.rows = Math.ceil(height / TILE);
   }
@@ -226,7 +226,7 @@ export class HeightMap {
     for (const [, k] of next.sort((a, b) => a[0] - b[0]).slice(0, room)) {
       this.stale.delete(k);
       this.out.add(k);
-      this.post({ t: 'tile', k, x: (k % this.cols) * TILE, y: Math.floor(k / this.cols) * TILE });
+      this.post({ t: 'tile', k, x: (k % this.cols) * TILE, y: Math.floor(k / this.cols) * TILE, wide: this.width });
     }
     return true;
   }
@@ -256,7 +256,7 @@ export class HeightMap {
     }
     if (k < 0) return undefined;
     this.stale.delete(k);
-    return { k, steps: heightSteps((this.list ??= [...this.pieces.values()]), (k % this.cols) * TILE, Math.floor(k / this.cols) * TILE, (this.scratch ??= new HeightScratch())) };
+    return { k, steps: heightSteps((this.list ??= [...this.pieces.values()]), (k % this.cols) * TILE, Math.floor(k / this.cols) * TILE, (this.scratch ??= new HeightScratch()), this.width) };
   }
 
   private put({ k, px }: MapMade): void {
