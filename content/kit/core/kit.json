@@ -3654,7 +3654,7 @@
         "frames": 9,
         "density": 4,
         "ramps": ["woman-top", "woman-shorts", "woman-hair", "woman-skin", "grey", "stone"],
-        "clip": {"race": "core/human", "view": "left", "verb": "carry", "frame_ms": 100, "anchor": [96, 172], "fit_permille": 1000, "hand": [[95, 102], [94, 101], [94, 103], [95, 102], [95, 101], [94, 102], [94, 102], [94, 101], [95, 102]]},
+        "clip": {"race": "core/human", "view": "left", "verb": "carry", "frame_ms": 100, "anchor": [96, 171], "fit_permille": 1000, "hand": [[95, 102], [94, 101], [94, 103], [95, 102], [95, 101], [94, 102], [94, 102], [94, 101], [95, 102]]},
         "scale": 1.45
       },
       "chars/human_push_back": {
