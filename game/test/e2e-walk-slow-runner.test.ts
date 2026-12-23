@@ -94,7 +94,10 @@ describe('a drawn wall across the step', () => {
       seenHeld.push(world.held());
       const { feet } = (await plain('window.__walk.now()')) as { feet: [number, number] };
       const open: Record<string, boolean> = {};
-      for (let y = -1; y <= 13; y++) for (let x = -2; x <= 12; x++) open[`${x},${y}`] = !shutTile(x, y);
+      // the page answers for the tiles it is asked about, so many round the feet
+      const n = Number(/y = ty - (\d+)/.exec(expr)![1]);
+      const [tx, ty] = [Math.floor(feet[0] / 64), Math.floor(feet[1] / 64)];
+      for (let y = ty - n; y <= ty + n; y++) for (let x = tx - n; x <= tx + n; x++) open[`${x},${y}`] = !shutTile(x, y);
       return { f: feet, open, discs: [] };
     };
     return { world, seenHeld };
@@ -111,6 +114,17 @@ describe('a drawn wall across the step', () => {
     expect(await settled).toBeUndefined();
     expect(world.tile()).toEqual([5, 8]);
     expect(took).toBeGreaterThan(10_000);
+    expect(seenHeld).toEqual([0]);
+  });
+
+  it('is told to the planner of a road within a few seconds, not walked round', async () => {
+    vi.useFakeTimers();
+    const { world, seenHeld } = walledPage();
+    const step = new FreeWalk(world.page, false).holdStep([5, 8], 'the tile below the wall');
+    await vi.advanceTimersByTimeAsync(3000);
+    expect(await step).toBe(false);
+    expect(world.tile()).toEqual([5, 6]);
+    expect(world.held()).toBe(0);
     expect(seenHeld).toEqual([0]);
   });
 });

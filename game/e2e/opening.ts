@@ -192,10 +192,11 @@ window.__e2e = (() => {
       return Object.entries(g().bundle.instances).filter(([, i]) => i.source === source)
         .map(([id, i]) => ({ id, x: i.x, y: i.y, ready: (s.state.nodes[id]?.readyAt ?? 0) <= s.tick }));
     },
-    /** Shortest walk to a tile from which a tile of rect is the one in front; each step is asked from the tile it leaves, so a rock face is crossed only at a crossing (G68). */
-    plan(rect) {
+    /** Shortest walk to a tile from which a tile of rect is the one in front; each step is asked from the tile it leaves, so a rock face is crossed only at a crossing (G68).
+     * `shut` lists steps ("x,y>x,y") the body found walled off: the tiles do not know the walls the plate draws. */
+    plan(rect, shut = []) {
       const me = walker();
-      return search(rect, me.pos, (x, y, from) => me.open(x, y, from));
+      return search(rect, me.pos, (x, y, from) => me.open(x, y, from) && !shut.includes(from + '>' + x + ',' + y));
     },
     /** Whether a walk from here can stand on a tile of rect (plan's walk only reaches a tile facing it, which open ground beside a shut place has). */
     reaches(rect) {
@@ -461,9 +462,12 @@ class Player {
     return false;
   }
 
+  /** The steps ("x,y>x,y") a drawn wall shut on this run: a tile planner does not see it, so a plan is told. */
+  private readonly walled: string[] = [];
+
   private async planTo(rect: Rect, what: string): Promise<Plan> {
     for (let cleared = 0; ; cleared++) {
-      const plan = await this.page.eval<Plan | null>(`__e2e.plan(${JSON.stringify(rect)})`);
+      const plan = await this.page.eval<Plan | null>(`__e2e.plan(${JSON.stringify(rect)}, ${JSON.stringify(this.walled)})`);
       if (plan) return plan;
       // a ready plant, stone or log stands in the way as a wall does and opens its tile once it is taken (the road to the collapsed hall
       // runs down the east side of the night ruins past the lone log at 45,25): the player takes what shuts the road, as a player does
@@ -500,7 +504,11 @@ class Player {
       const next: [number, number] = [at[0] + VEC[d][0], at[1] + VEC[d][1]];
       const open = await this.page.eval<boolean>(`__e2e.open(${next[0]}, ${next[1]})`);
       if (!open) return false;
-      await this.walk.holdTo(next, `the ${d} tile of the way`);
+      if (!(await this.walk.holdStep(next, `the ${d} tile of the way`))) {
+        this.walled.push(`${at.join(',')}>${next.join(',')}`);
+        console.log(`[${this.name}] a drawn wall shuts the step ${at.join(',')} to ${next.join(',')}: another road`);
+        return false;
+      }
       const now = (await this.state()).pos;
       if (now[0] !== next[0] || now[1] !== next[1]) return false;
       at = next;
@@ -511,9 +519,11 @@ class Player {
   async walkTo(rect: Rect, what: string): Promise<void> {
     // a plan is the way as it stands when the walk starts: a bush or stone that grows back on it
     // closes it (picked bell bushes return after 90 s, mid-walk when frames are slow), so a step
-    // that does not move the player plans again from where they stand, three times at most
+    // that does not move the player plans again from where they stand, three times at most; a step a drawn wall
+    // shuts is not taken again, and its new plan is not counted among the three, up to 12 such steps a walk
     let plan = await this.planTo(rect, what);
-    for (let again = 0; !(await this.follow(plan.path)) && again < 3; again++) plan = await this.planTo(rect, what);
+    const known = this.walled.length;
+    for (let again = 0; !(await this.follow(plan.path)) && again < 3 + Math.min(12, this.walled.length - known); again++) plan = await this.planTo(rect, what);
     const at = await this.state();
     if (at.pos.join(',') !== plan.goal.join(',')) throw new Error(`walking to ${what} ended at ${at.pos.join(',')}, not ${plan.goal.join(',')}`);
     // the action reads the tile in front of the feet, so the last turn faces what was walked to
