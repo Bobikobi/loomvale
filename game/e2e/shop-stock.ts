@@ -147,6 +147,16 @@ const AS_OPENED = `(() => {
 async function opensOnGoods(page: Page, where: string): Promise<void> {
   const s = await page.eval<{ scrolled: number; row: boolean; price: boolean; button: boolean; cut: string[] }>(AS_OPENED);
   if (s.scrolled || !s.row || !s.price || !s.button || s.cut.length) throw new Error(`${where} does not open on a whole row of goods: ${JSON.stringify(s)}`);
+  // and at the foot of the goods the group strip is still at their top
+  const stays = await page.eval<boolean>(`(() => {
+    const top = document.querySelector('.panel.shop .window-top');
+    top.scrollTop = top.scrollHeight;
+    const jump = top.querySelector('.shop-jump').getBoundingClientRect();
+    const view = top.getBoundingClientRect();
+    top.scrollTop = 0;
+    return jump.top >= view.top - 0.5 && jump.top < view.top + 60;
+  })()`);
+  if (!stays) throw new Error(`${where}: the group strip scrolls away with the goods`);
 }
 
 /** Talks to a keeper through the page's own dialog and picks Trade. */
