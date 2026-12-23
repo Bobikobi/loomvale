@@ -3160,7 +3160,7 @@ export class WorldScene extends Phaser.Scene {
 
   /**
    * A save made before the valley's drawn foot lines (painted-blocks.ts) can stand inside a fence or a closed ring: the nearest tile she can stand on, outside every ring, is hers
-   * (the kernel takes a tile this near the saved one; she never starts shut in).
+   * (the kernel takes a tile this near the saved one; she never starts shut in). A tile the session hands back in play is taken the same way (`walk`).
    */
   private stepOutOfBlocks(s: GameSession): void {
     const painted = app.painted;
@@ -3170,6 +3170,11 @@ export class WorldScene extends Phaser.Scene {
     if (!to) return;
     landStep(s, to);
     this.placePlayer(to[0], to[1]);
+  }
+
+  /** Whether the middle of a tile, where a hop sets her down, is no place to stand on the painted land: inside a closed foot line or on a line's own feet. */
+  private tileInBlock(x: number, y: number): boolean {
+    return app.painted?.inBlock(x * ART_PX + ART_PX / 2, y * ART_PX + ART_PX / 2) ?? false;
   }
 
   private placePlayer(x: number, y: number): void {
@@ -4448,6 +4453,8 @@ export class WorldScene extends Phaser.Scene {
     if (this.doorWalk) return this.stepDoorWalk(s, delta);
     // the session may have put the player elsewhere: a load, a fall, the server's tile taken back
     const moved = this.body.follow(s.pos);
+    // the kernel knows tiles and not the drawn foot lines: a tile it hands back whose middle lies inside one is left for the nearest clear tile in this same frame, as a save's is
+    if (moved) this.stepOutOfBlocks(s);
     const was = this.body.moving;
     // the way the body walks this frame in the standard walk: the last way pushed while it has speed (the frame or two a stop takes), nothing at rest
     let drive: readonly [number, number] | undefined;
@@ -6732,7 +6739,7 @@ export class WorldScene extends Phaser.Scene {
   jump(): void {
     const s = this.session;
     if (!s || this.room || this.falling || this.hop || this.hopAsked || !this.canControl(s)) return;
-    const to = jumpTarget(this.b, this.walkable, this.nodeAt, s);
+    const to = jumpTarget(this.b, this.walkable, this.nodeAt, s, (x, y) => this.tileInBlock(x, y));
     if (!to) {
       app.ui.toast('There is nothing to land on there.', 'info');
       return;
