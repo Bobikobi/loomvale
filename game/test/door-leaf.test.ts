@@ -357,10 +357,12 @@ describe("a room's way in stands where its house's door stands outside", () => {
       expect(front, `${id}: measure the front wall of its house, piece ${door.house}`).toBeDefined();
       const outside = ((door.box[0] + door.box[2]) / 2 - front![0]) / (front![1] - front![0]);
       const col = ROOM_DOORS[look as keyof typeof ROOM_DOORS];
+      expect(col, `${id}: the look "${look}" has no way in written in ROOM_DOORS`).toBeDefined();
       expect(agrees(col, outside), `${id}: the way in is at ${Math.round(inside(col) * 100)}% inside and the door at ${Math.round(outside * 100)}% outside`).toBe(true);
       seen.push(id);
     }
-    expect(seen.sort()).toEqual(['core/elder', 'core/trader']);
+    // the two houses with a room today were measured; a later one is measured the same way
+    expect(seen).toEqual(expect.arrayContaining(['core/elder', 'core/trader']));
   });
 
   it("refuses the shop as it was, its way in at the middle and Pell's door at a third", () => {
