@@ -208,7 +208,8 @@ export function rasterCaster(v: CasterView, maps: SheetMaps, art: number, ox: nu
   const r: CasterRaster =
     into && into.mask.length >= size
       ? into
-      : { x: 0, y: 0, w: 0, h: 0, foot: 0, mask: new Uint8Array(size), n: new Float32Array(size * 3), cx: 0, cy: 0, count: 0 };
+      : // every field named at once and in one order, so a body of parts and a whole one stay one kind of object to the loops that read them texel by texel
+        { x: 0, y: 0, w: 0, h: 0, foot: 0, mask: new Uint8Array(size), n: new Float32Array(size * 3), cx: 0, cy: 0, count: 0, lying: false, noCast: undefined, c: undefined, glow: undefined, glass: undefined, rows: undefined, feet: undefined, body: undefined, bodies: undefined };
   r.x = x;
   r.y = y;
   r.w = w;
@@ -285,9 +286,8 @@ export function rasterCaster(v: CasterView, maps: SheetMaps, art: number, ox: nu
       if (rows) {
         const foot = (r.feet![k] = r.foot + rows.d[at]!);
         const b = (r.body![k] = rows.body[at]!) * 6;
-        if (!sums![b]!++) sums![b + 4] = i;
-        sums![b + 4] = Math.min(sums![b + 4]!, i);
-        sums![b + 5] = Math.max(sums![b + 5]!, i);
+        if (!sums![b]!++ || i < sums![b + 4]!) sums![b + 4] = i;
+        if (i > sums![b + 5]!) sums![b + 5] = i;
         sums![b + 1]! += i;
         sums![b + 2]! += j;
         sums![b + 3]! += foot;
@@ -436,18 +436,18 @@ function reliefOf(r: CasterRaster, k: number, out: Float64Array): void {
 }
 
 /**
- * What pixel (sx, sy) of a caster with the relief normal `n` takes from light `L`: a half Lambert (0 facing straight away, 1 facing it, so a light beside or behind turns the
+ * What pixel (sx, sy) of a caster with the relief normal `n` takes from the light over (gx, gy) at height `gh`, `dc` its distance to the middle of the body: a half Lambert (0 facing straight away, 1 facing it, so a light beside or behind turns the
  * body smoothly with no seam where the normal crosses it), times the light's fall-off across the body (the square of the body centre's distance to it over this pixel's, clamped).
  */
-function shadeOf(r: CasterRaster, foot: number, sx: number, sy: number, n: Float64Array, L: Omit<ReadyLight, 'mean' | 'table' | 'x' | 'y' | 'parts'>): number {
+function shadeOf(r: CasterRaster, foot: number, sx: number, sy: number, n: Float64Array, gx: number, gy: number, gh: number, dc: number): number {
   const T = CASTER_LIGHT;
   // its direction from this pixel in the sprite's frame: right, up, toward the viewer (a light standing south of the feet is in front); for a piece lying on the ground, up
   // the picture is north on the ground and the light stands over it toward the viewer (a ring's inner faces turn to the flame in its middle)
-  const lx = L.gx - sx;
-  const ly = r.lying ? sy - L.gy : L.gh - (foot - sy);
-  const lz = r.lying ? L.gh : L.gy - foot;
+  const lx = gx - sx;
+  const ly = r.lying ? sy - gy : gh - (foot - sy);
+  const lz = r.lying ? gh : gy - foot;
   const d = Math.sqrt(lx * lx + ly * ly + lz * lz) || 1;
-  const q = L.dc / d;
+  const q = dc / d;
   const fo = Math.max(T.foLow, Math.min(T.foHigh, q * q));
   return fo * (0.5 + 0.5 * ((n[0]! * lx + n[1]! * ly + n[2]! * lz) / d));
 }
@@ -543,19 +543,28 @@ export function readyLights(r: CasterRaster, lights: readonly CasterLight[], pos
     const own = Lt.high !== undefined && (Lt.of !== undefined ? Lt.of === piece : post && Math.abs(Lt.x - r.cx) <= OWN_POST && Math.abs(Lt.y - r.foot) <= OWN_POST);
     const away = !own && outOfReach(r, Lt);
     const parts = r.bodies?.map((b) => ({ gx, gy, gh, dc: Math.hypot(gx - b.cx, gh - (b.foot - b.cy), gy - b.foot) || 1, mean: 0, n: 0 }));
-    for (let k = 0; !away && k < r.w * r.h; k += parts ? 1 : 2) {
-      if (!r.mask[k]) continue;
-      // every other texel, as a whole body's; a small part (a post, a pale) by every one of its own, and none of the baked ground's, whose mean nothing reads
-      if (parts && (!r.body![k] || ((k & 1) !== 0 && r.bodies![r.body![k]!]!.n >= SMALL_PART))) continue;
-      reliefOf(r, k, NORMAL);
-      const p = parts?.[r.body![k]!];
-      const shade = shadeOf(r, r.feet?.[k] ?? r.foot, r.x + (k % r.w), r.y + Math.floor(k / r.w), NORMAL, p ?? L);
-      if (p) {
-        p.mean += shade;
-        p.n++;
-      } else {
-        sum += shade;
+    const px = r.w * r.h;
+    if (!away && !parts) {
+      for (let k = 0; k < px; k += 2) {
+        if (!r.mask[k]) continue;
+        reliefOf(r, k, NORMAL);
+        sum += shadeOf(r, r.foot, r.x + (k % r.w), r.y + Math.floor(k / r.w), NORMAL, gx, gy, gh, L.dc);
         n++;
+      }
+    } else if (!away && parts) {
+      // every other texel, as a whole body's; a small part (a post, a pale) by every one of its own, and none of the baked ground's, whose mean nothing reads
+      const small = r.bodies!.map((b) => b.n < SMALL_PART);
+      const mask = r.mask;
+      const body = r.body!;
+      const feet = r.feet!;
+      for (let k = 0; k < px; k++) {
+        if (!mask[k]) continue;
+        const b = body[k]!;
+        if (b === 0 || ((k & 1) !== 0 && !small[b])) continue;
+        const p = parts[b]!;
+        reliefOf(r, k, NORMAL);
+        p.mean += shadeOf(r, feet[k]!, r.x + (k % r.w), r.y + Math.floor(k / r.w), NORMAL, gx, gy, gh, p.dc);
+        p.n++;
       }
     }
     if (parts) for (const p of parts) p.mean /= p.n || 1;
@@ -574,7 +583,7 @@ export function readyLights(r: CasterRaster, lights: readonly CasterLight[], pos
       const glass = Lt.of !== undefined && Lt.glass ? { top: fy - Lt.glass[2] - Lt.glass[1] - 1, half: [Lt.glass[0], Lt.glass[1]] as const, mid: fy - Lt.glass[2], midx: Lt.x + Lt.glass[3], sx: Math.max(1, reach / (OWN_LIGHT.side * Math.max(1, Lt.glass[0]))), base: smoothOf(Lt.R) } : {};
       return { x: Lt.x, y: Lt.y, ...L, table: smoothOf(reach), mean: n ? sum / n : 0, own: true, fy, ...glass, parts };
     }
-    return { x: Lt.x, y: Lt.y, ...L, table: smoothOf(Lt.R), mean: n ? sum / n : 0, ...(away ? { out: true } : {}), ...(parts ? { parts } : {}) };
+    return { x: Lt.x, y: Lt.y, ...L, table: smoothOf(Lt.R), mean: n ? sum / n : 0, out: away || undefined, parts };
   });
 }
 
@@ -590,10 +599,11 @@ function liftOf(top: number, wsum: number, ssum: number, high: number): number {
  * shade over the body's mean shade, each light weighted by its level there, less 1), clamped to CASTER_LIGHT.low..`high` (light.ts bodyHigh).
  */
 export function lightCaster(r: CasterRaster, k: number, lights: readonly ReadyLight[], levels: Float32Array, plain?: { top: number; share: number }, high = bodyHigh()): number {
-  const sx = r.x + (k % r.w);
-  const sy = r.y + Math.floor(k / r.w);
-  const foot = r.feet?.[k] ?? r.foot;
-  const own = r.body?.[k];
+  return lightAt(r, k, r.x + (k % r.w), r.y + Math.floor(k / r.w), r.feet ? r.feet[k]! : r.foot, r.body ? r.body[k]! : -1, lights, levels, plain, high);
+}
+
+/** `lightCaster` for the texel `k` at column `sx`, row `sy` of the land, standing over the row `foot`; `own` its body of the piece (CasterRaster.body), -1 where the piece is one body. */
+function lightAt(r: CasterRaster, k: number, sx: number, sy: number, foot: number, own: number, lights: readonly ReadyLight[], levels: Float32Array, plain: { top: number; share: number } | undefined, high: number): number {
   reliefOf(r, k, NORMAL);
   let top = 0;
   let wsum = 0;
@@ -646,8 +656,8 @@ export function lightCaster(r: CasterRaster, k: number, lights: readonly ReadyLi
     levels[i] = lev;
     if (lev <= 0) continue;
     // against the body the texel belongs to, where the piece holds more than one
-    const at = own === undefined ? L : L.parts![own]!;
-    const shade = shadeOf(r, foot, sx, sy, NORMAL, at);
+    const at = own < 0 ? L : L.parts![own]!;
+    const shade = shadeOf(r, foot, sx, sy, NORMAL, L.gx, L.gy, L.gh, at.dc);
     if (lev > top) top = lev;
     wsum += lev * at.mean;
     ssum += lev * shade;
@@ -881,14 +891,19 @@ export function lightBody(r: CasterRaster, lights: readonly ReadyLight[], into?:
   const sumShare = new Float64Array(nb);
   // the body's mean lift is held to the plain levels as develop's pool gives them, without a window's own light (lightCaster `plain`), so the window lifts only its own reach
   const plain = { top: 0, share: 0 };
-  for (let k = 0; k < size; k++) {
-    if (!r.mask[k]) continue;
-    const v = lightCaster(r, k, lights, lv, plain, high);
-    for (let l = 0; l < n; l++) levels[k * n + l] = lv[l]!;
-    share[k] = v;
-    const b = r.bodies ? r.body![k]! : 0;
-    sumTop[b]! += plain.top;
-    sumShare[b]! += plain.share;
+  const feet = r.feet;
+  const body = r.body;
+  for (let j = 0, k = 0; j < r.h; j++) {
+    for (let i = 0; i < r.w; i++, k++) {
+      if (!r.mask[k]) continue;
+      const own = body ? body[k]! : -1;
+      const v = lightAt(r, k, r.x + i, r.y + j, feet ? feet[k]! : r.foot, own, lights, lv, plain, high);
+      for (let l = 0; l < n; l++) levels[k * n + l] = lv[l]!;
+      share[k] = v;
+      const b = own < 0 ? 0 : own;
+      sumTop[b]! += plain.top;
+      sumShare[b]! += plain.share;
+    }
   }
   // a body's mean takes `mean` (CASTER_LIGHT) of the plain levels: 1 holds it to the ground's pool as develop's did
   const f = sumShare.map((s, b) => (s > 1e-6 ? (sumTop[b]! / s) * (r.bodies && b === 0 ? 1 : bodyMean(twin, built)) : 1));
