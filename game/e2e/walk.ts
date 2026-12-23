@@ -46,14 +46,10 @@ const DETOUR_MS = 600;
 /** What the detour reads from the page: the blockers within this reach (art px) of the feet, and the open tiles within this many tiles of them. */
 const DETOUR_REACH = 500;
 const DETOUR_TILES = 7;
-/**
- * How far round (tiles from the feet) a walk of ONE planned step looks for a way (`holdStep`). A trunk or a post is passed within it; a drawn wall is not, and a player who meets one
- * takes another road. The search over the whole reach took seconds and found a way of 1311 px from 26,8 to 26,9 round the ruined hall, for one tile of a road that leads elsewhere.
- */
-const STEP_TILES = 3;
 /** The route's grid (art px), and how close (art px) to a corner the feet must come before the next leg is held. */
 const DETOUR_GRID = 4;
 const DETOUR_CLOSE = 2.5;
+
 /**
  * How much ground (art px) ONE walk must have covered, from its first moving frame drawn to its last, before one pose drawn all along says a leg never
  * lifts: the length of two poses. The longest pose of the player's walk sheets is 14.9 art px of travel (human, left: 19.75 mpx x fit 0.698 x
@@ -307,21 +303,8 @@ export class FreeWalk {
    * the body walks a diagonal as a diagonal, and the page lets go on the frame the tile is reached. A window
    * opening under the walk ends it where it stands (the word in town stops the walk), and a timeout throws.
    */
-  async holdTo(tile: readonly number[], what: string, timeoutMs = 10_000): Promise<void> {
-    await this.hold(tile, what, timeoutMs, DETOUR_TILES);
-  }
-
-  /**
-   * `holdTo` for one step of a road planned over tiles. False when something drawn shuts the step and no way round it lies near: the feet stand where it stopped them, and the
-   * planner, which sees tiles only, is to look for another road.
-   */
-  holdStep(tile: readonly number[], what: string): Promise<boolean> {
-    return this.hold(tile, what, 10_000, STEP_TILES);
-  }
-
-  private hold(tile: readonly number[], what: string, timeoutMs: number, around: number): Promise<boolean> {
-    const walk = () => this.holdToTimed(tile, what, timeoutMs, around);
-    return timed('walk', () => (WALK_WARP > 1 ? this.page.warped(WALK_WARP, walk) : walk()));
+  holdTo(tile: readonly number[], what: string, timeoutMs = 10_000): Promise<void> {
+    return timed('walk', () => (WALK_WARP > 1 ? this.page.warped(WALK_WARP, () => this.holdToTimed(tile, what, timeoutMs)) : this.holdToTimed(tile, what, timeoutMs)));
   }
 
   /**
@@ -346,7 +329,7 @@ export class FreeWalk {
     }
   }
 
-  private async holdToTimed(tile: readonly number[], what: string, timeoutMs: number, around: number): Promise<boolean> {
+  private async holdToTimed(tile: readonly number[], what: string, timeoutMs: number): Promise<void> {
     await this.install();
     await this.page.eval(`window.__walk.until([${tile[0]}, ${tile[1]}], ${this.touch})`);
     const [tx, ty] = middleOf(tile);
@@ -371,7 +354,7 @@ export class FreeWalk {
           gainedFrame = now.drawn;
         }
         const there = now.tile[0] === tile[0] && now.tile[1] === tile[1];
-        if (there && (await this.page.eval<boolean>('window.__walk.done()'))) return true;
+        if (there && (await this.page.eval<boolean>('window.__walk.done()'))) return;
         // a box opening under the walk ends it where it stands (the word in town stops the walk); the caller
         // sees that the tile was not reached and may close a box that opened by itself and walk again
         // a maze's peek (a step into its frame from outside) is no box: it hands the camera back by itself, so the
@@ -385,7 +368,7 @@ export class FreeWalk {
           last = undefined;
           continue;
         }
-        if (now.stop) return true;
+        if (now.stop) return;
         if (!last || Math.abs(fx - last[0]) > 0.5 || Math.abs(fy - last[1]) > 0.5) {
           last = [fx, fy];
           stillSince = Date.now();
@@ -412,9 +395,7 @@ export class FreeWalk {
         if (!there && detours < 2 && Date.now() - gainedAt > DETOUR_MS && now.drawn - gainedFrame >= STUCK_FRAMES) {
           detours++;
           gainedAt = Date.now();
-          const way = await this.detour(tile, end, around);
-          if (way === 'none' && around < DETOUR_TILES) return false;
-          if (way === 'walked') {
+          if (await this.detour(tile, end)) {
             last = undefined;
             stillSince = Date.now();
             nearest = Infinity;
@@ -435,29 +416,26 @@ export class FreeWalk {
 
   /**
    * Steer the feet to `tile` by the route the game's own `boxRoute` finds over the round blockers and closed tiles near them, a leg at a time with
-   * the held directions it returns. 'walked' once a route was found and walked (the feet may stand
-   * anywhere on it; the caller's steering goes on from there), 'no blockers' when the page has none to read (the 3D door), 'none' when no route
-   * exists within `around` tiles of the feet.
+   * the held directions it returns. True when a route was found and walked (the feet may stand anywhere on it; the caller's steering goes on from
+   * there); false when the page has no such blockers (the 3D door) or no route exists.
    */
-  private async detour(tile: readonly number[], end: number, around: number): Promise<'walked' | 'none' | 'no blockers'> {
-    // the search can take seconds and holds this process: a direction still held would shove the body along the wall meanwhile, off the route's start
-    await this.release();
+  private async detour(tile: readonly number[], end: number): Promise<boolean> {
     const seen = await this.page.eval<{ f: [number, number]; discs: { x: number; y: number; r: number }[]; open: Record<string, boolean> } | null>(`(() => {
       const g = window.__game, w = g && g.world, s = g && g.session;
       if (!w || !s || typeof w.kitFeet !== 'function' || typeof w.canWalk !== 'function' || !w.body) return null;
       const f = [w.body.x, w.body.y], all = w.kitFeet(s, g.painted && g.painted.trunkDiscs) || [], open = {};
       const tx = Math.floor(f[0] / ${ART_PX}), ty = Math.floor(f[1] / ${ART_PX});
-      for (let y = ty - ${around}; y <= ty + ${around}; y++) for (let x = tx - ${around}; x <= tx + ${around}; x++) open[x + ',' + y] = !!w.canWalk(s, x, y);
+      for (let y = ty - ${DETOUR_TILES}; y <= ty + ${DETOUR_TILES}; y++) for (let x = tx - ${DETOUR_TILES}; x <= tx + ${DETOUR_TILES}; x++) open[x + ',' + y] = !!w.canWalk(s, x, y);
       return { f, open, discs: all.filter((q) => Math.hypot(q.x - f[0], q.y - f[1]) < ${DETOUR_REACH}).map((q) => ({ x: q.x, y: q.y, r: q.r })) };
     })()`);
     if (!seen) {
       console.log('walk: no blockers to steer round on this page');
-      return 'no blockers';
+      return false;
     }
-    const route = boxRoute(seen.f, { tile: [tile[0]!, tile[1]!] }, (x, y) => seen.open[`${x},${y}`] ?? around === DETOUR_TILES, seen.discs, DETOUR_GRID);
+    const route = boxRoute(seen.f, { tile: [tile[0]!, tile[1]!] }, (x, y) => seen.open[`${x},${y}`] !== false, seen.discs, DETOUR_GRID);
     if (!route || route.length === 0) {
       console.log(`walk: no route from ${seen.f.map((v) => v.toFixed(0)).join(',')} to ${tile.join(',')} over ${seen.discs.length} blockers`);
-      return 'none';
+      return false;
     }
     console.log(`walk: steering round what holds the feet at ${seen.f.map((v) => v.toFixed(0)).join(',')}: ${route.map((c) => `${c.dir.join(',')} to ${Math.round(c.x)},${Math.round(c.y)}`).join(' | ')}`);
     for (const leg of route) {
@@ -466,7 +444,7 @@ export class FreeWalk {
       let was: [number, number] | undefined;
       for (;;) {
         const now = await this.page.eval<Sample>('window.__walk.now()');
-        if (now.stop) return 'walked';
+        if (now.stop) return true;
         const [fx, fy] = now.feet;
         // the leg is walked when the feet have come to its end along its direction (a diagonal counts both axes)
         const left = ((leg.x - fx) * dx + (leg.y - fy) * dy) / (dx !== 0 && dy !== 0 ? 2 : 1);
@@ -480,7 +458,7 @@ export class FreeWalk {
       }
     }
     await this.release();
-    return 'walked';
+    return true;
   }
 
   /**
