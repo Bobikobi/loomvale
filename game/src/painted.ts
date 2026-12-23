@@ -49,6 +49,7 @@ import { PaintedRain } from './painted-rain';
 import { regionOf } from '@game/kernel';
 import { PaintedWet, type WetBody } from './painted-wet';
 import type { MirrorPiece } from './painted-puddle';
+import { mirrorCuts, type MirrorCut } from './puddle-core';
 import { type GroundKinds, type WaterMask, kindAt, parseGround } from './painted-kinds';
 import { chimneyAir, FIREFLY_DARKNESS, pieceColumn, type AirSource } from './air-core';
 import { ambientOf } from './ambient';
@@ -85,7 +86,7 @@ import { DAY_LIGHT, dayLit, daySun, dayWeight, wallOffset } from './day-light';
 import { type Heights, type PieceHeight, heightOf, inFrontOfLine, parseHeights } from './painted-heights';
 import { type Rests, cutLip, hearthAlpha, hearthSpot, lostRests, parseRests, restOf, paintsProp, ringFireSpot, sunkPieces } from './painted-rests';
 import { clusterRects, standingReach, standingRegionSteps, type Rect, type RegionBuffers, type Standing } from './standing';
-import { type Stands, castlessBoxes, type LightRows, lightRowSteps, litStand, lowestRow, parseStands, type PieceStand } from './painted-stand';
+import { type Stands, castlessBoxes, groundAt, type LightRows, lightRowSteps, litStand, lowestRow, parseStands, type PieceStand } from './painted-stand';
 import { PaintedStand } from './painted-stand-draw';
 import { type CoverOpening, OPEN_FROM, openCell } from './cover-open';
 import { decodeFootLine, footLineOk, type FootLine, type SheetPixels } from './painted-depth';
@@ -5385,6 +5386,13 @@ export class PaintedMount {
 
   private readonly wetDrops: number[] = [];
 
+  /** a piece's parts by the rows they stand on, for the puddles' mirror, by picture; worked out once */
+  private readonly cutsKept = new Map<number, readonly MirrorCut[] | undefined>();
+  private mirrorCutsOf(pic: number, st: PieceStand, w: number, h: number, foot: number): readonly MirrorCut[] | undefined {
+    if (!this.cutsKept.has(pic)) this.cutsKept.set(pic, mirrorCuts(w, h, (x, y) => groundAt(st, foot, x, y)));
+    return this.cutsKept.get(pic);
+  }
+
   /** What stands on the land with a picture loaded, for the puddles' mirror: each at rest, so a crown that sways does not draw the mirror again. */
   private *wetPieces(): Generator<MirrorPiece> {
     const [ox, oy] = this.origin;
@@ -5399,7 +5407,11 @@ export class PaintedMount {
       const o = this.spriteObj[k]!;
       if (GROUND_COVER.has(o.kind) || this.massOf(o)) continue;
       const piece = of(this.sprites[k]!, o.fy + 1);
-      if (piece) yield piece;
+      if (!piece) continue;
+      const panes = this.windows?.shownOn(k).map((p) => ({ key: p.key, x: (p.x - ox) * ART, y: (p.y - oy) * ART, w: p.w * ART, h: p.h * ART, a: p.a }));
+      const id = pieceOf(this.pictureIds, o.i);
+      const st = id === undefined ? undefined : this.stands?.pieces[id];
+      yield { ...piece, ...(panes?.length && { panes }), ...(st && { cuts: () => this.mirrorCutsOf(o.i, st, o.w, o.h, o.fy - o.y0) }) };
     }
     for (const s of this.woods?.sprites ?? []) {
       const piece = of(s, Math.round((s.depth - oy) * ART));

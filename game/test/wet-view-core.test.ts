@@ -1,8 +1,8 @@
 /** The wet ground's picture side: which texels are written, when nothing is, and which ground a patch is. */
 import { describe, expect, test } from 'vitest';
 import ground from '../painted/valley-v1.ground.json';
-import { WetField, type RainDays, type WetKind } from '../src/wet-core';
-import { DARK_SHARE, PATCH_ART, RegionWetField, WET_TEX, WetWindow, patchKind, patchRegions, patchView, type PatchView, type WetWrite } from '../src/wet-view-core';
+import { WetField, lowAt, patchAt, type RainDays, type WetKind } from '../src/wet-core';
+import { DARK_SHARE, NO_PUDDLE, PATCH_ART, RegionWetField, SET_SPOTS, WET_TEX, WetWindow, patchKind, patchRegions, patchView, type PatchView, type WetWrite } from '../src/wet-view-core';
 
 const DAY = 1_200_000;
 const RAIN: RainDays = { dayMs: DAY, strength: (d) => (d === 1 ? 1 : 0) };
@@ -151,5 +151,29 @@ describe('each region keeps its own sky', () => {
     for (let i = 0; i < names.length; i++) expect(many.wetness[i]! > 0).toBe(names[i] === 'west');
     const widths = new Set(Array.from({ length: LAND.h }, (_, y) => names.slice(y * LAND.w, (y + 1) * LAND.w).filter((n) => n === 'west').length));
     expect(widths.size).toBeGreaterThan(3);
+  });
+});
+
+describe('the low spots set by hand', () => {
+  const spots = SET_SPOTS['valley-v1']!;
+
+  test('each lies on open stone or earth, off the stairs and the sand', () => {
+    for (const { x, y, r } of spots) {
+      for (let j = Math.floor(y - r); j <= y + r; j++) {
+        for (let i = Math.floor(x - r); i <= x + r; i++) {
+          if (Math.hypot(i + 0.5 - x, j + 0.5 - y) >= r) continue;
+          expect(ground.rows[Math.floor((j * PATCH_ART) / ground.cell)]![Math.floor((i * PATCH_ART) / ground.cell)]).toMatch(/[se]/);
+          for (const [x0, y0, x1, y1] of NO_PUDDLE['valley-v1']!) expect((i + 1) * PATCH_ART > x0 && i * PATCH_ART < x1 && (j + 1) * PATCH_ART > y0 && j * PATCH_ART < y1).toBe(false);
+        }
+      }
+    }
+  });
+
+  test('a patch in one is as deep as in a drawn one, by its place; a patch off it keeps what the seed gave it, and grass stays dry', () => {
+    const { x, y, r } = spots[0]!;
+    const [i, j] = [Math.floor(x), Math.floor(y)];
+    expect(patchAt(7, 'stone', i, j, 0, spots)!.low).toBeGreaterThanOrEqual(1 - Math.SQRT1_2 / r);
+    expect(patchAt(7, 'grass', i, j, 0, spots)!.low).toBe(0);
+    for (let k = 0; k < 40; k++) if (Math.hypot(k + 0.5 - x, 30.5 - y) > r) expect(lowAt(7, k, 30, spots)).toBe(lowAt(7, k, 30));
   });
 });

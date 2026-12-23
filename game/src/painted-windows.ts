@@ -53,6 +53,11 @@ export class PaintedWindows {
     return gate > 0 ? gate * houseLit(house, minute, this.seed, this.ranks.get(house), this.dawn) : 0;
   }
 
+  /** The lit panes a piece shows now, world px, each with how lit it is (a puddle's mirror picture lays them over the piece). */
+  shownOn(obj: number): { key: string; x: number; y: number; w: number; h: number; a: number }[] {
+    return this.entries.flatMap(({ win, img }) => (win.obj === obj && img?.visible ? [{ key: img.texture.key, x: img.x, y: img.y, w: img.displayWidth, h: img.displayHeight, a: img.alpha }] : []));
+  }
+
   /** Once a frame: each pane at its house's share at the clock's minute, times the hour's window gate (GATES.window, as its pool), so a pane lit at dusk comes up with the dark; `on` false hides them all. */
   step(minute: number, on = true): void {
     const gate = on ? poolAt(minute, 'window') : 0;

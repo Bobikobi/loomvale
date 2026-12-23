@@ -7,7 +7,7 @@
  */
 import { hash } from './painted-blades-core';
 import type { GroundKinds } from './painted-kinds';
-import { PATCHES_PER_TILE, WET_KIND_OF, WetField, type RainDays, type WetKind, type WetRect } from './wet-core';
+import { PATCHES_PER_TILE, WET_KIND_OF, WetField, type RainDays, type SetSpot, type WetKind, type WetRect } from './wet-core';
 
 /** art px a patch spans: half a tile of 64 */
 export const PATCH_ART = 64 / PATCHES_PER_TILE;
@@ -34,6 +34,14 @@ export const NO_PUDDLE: Readonly<Record<string, readonly (readonly [number, numb
     [340, 318, 624, 440],
     [1490, 408, 1840, 530],
   ],
+};
+
+/**
+ * SET BY HAND: the low spots of a land that the seed did not draw (patches). They fill, dry, ring and wet a sole by the one rule. Each lies on open stone or earth, off every doorstep, piece
+ * and painted edge.
+ */
+export const SET_SPOTS: Readonly<Record<string, readonly SetSpot[]>> = {
+  'valley-v1': [{ x: 36.6, y: 4.1, r: 1.6, why: 'the square before the blue-roofed house at tile 19,1: both its windows are lit at night, and none of the drawn spots lies before a house' }],
 };
 
 /** The kind of the patch at patch column `x`, row `y`, of a land's ground list; water off the list. */
@@ -123,6 +131,7 @@ export class RegionWetField implements WetRead {
     kindAt: (x: number, y: number) => WetKind,
     coverAt: (x: number, y: number) => number,
     rainOf: (region: string) => RainDays,
+    set: readonly SetSpot[] = [],
   ) {
     this.wetness = new Uint8Array(rect.w * rect.h);
     this.puddle = new Uint8Array(rect.w * rect.h);
@@ -138,7 +147,7 @@ export class RegionWetField implements WetRead {
     for (const [id, [x0, y0, x1, y1]] of boxes) {
       // a patch of another region is no patch here (water has none either)
       const own = (x: number, y: number): boolean => regions[(y - rect.y) * rect.w + (x - rect.x)] === id;
-      const field = new WetField(seed, { x: x0, y: y0, w: x1 - x0 + 1, h: y1 - y0 + 1 }, (x, y) => (own(x, y) ? kindAt(x, y) : 'water'), coverAt, rainOf(id));
+      const field = new WetField(seed, { x: x0, y: y0, w: x1 - x0 + 1, h: y1 - y0 + 1 }, (x, y) => (own(x, y) ? kindAt(x, y) : 'water'), coverAt, rainOf(id), set);
       this.parts.set(id, { field, drawn: 0 });
     }
   }

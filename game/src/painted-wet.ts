@@ -11,10 +11,10 @@
 import * as Phaser from 'phaser';
 import type { CoverMasks } from './painted-cover';
 import { BEAT_MS, weatherAt, type RainDays } from './wet-core';
-import { GroundRead, MIRROR_KEY, PuddleMarks, PuddleMirror, type MirrorPiece } from './painted-puddle';
-import { PRINTS, PUDDLE_GLSL, PuddleRings, RINGS, TOUCH, WetSoles, shoreOpen, type Print, type Toucher } from './puddle-core';
+import { GroundRead, MIRROR_KEY, PANES, PuddleMarks, PuddleMirror, type MirrorPiece } from './painted-puddle';
+import { COLOUR_WIDE, PRINTS, PUDDLE_GLSL, PuddleRings, RINGS, TOUCH, WetSoles, shoreOpen, type Print, type Toucher } from './puddle-core';
 import type { GroundKinds, WaterMask } from './painted-kinds';
-import { DARK_SHARE, NO_PUDDLE, PATCH_ART, RegionWetField, WET_TEX, WetWindow, patchKind, patchRegions, patchView } from './wet-view-core';
+import { DARK_SHARE, NO_PUDDLE, PATCH_ART, RegionWetField, SET_SPOTS, WET_TEX, WetWindow, patchKind, patchRegions, patchView } from './wet-view-core';
 
 /** art px to a world px */
 const ART = 4;
@@ -32,8 +32,15 @@ export const LOOK = {
   /** how much of the picture on the water is the sky's, how much more where something is mirrored */
   mirror: 0.42,
   body: 0.2,
-  /** how much of a stone's or a trunk's own colour the water gives back, the rest stays the sky's: at full colour it read as a piece lying in the puddle */
-  piece: 0.58,
+  /**
+   * What stands by the water, a wall or a trunk: how much of it the water gives back (the rest stays the sky's), how much of its own drawing's contrast is left, and how far a level ripple
+   * throws it aside, art px. With its full drawing, dark outline and all, it read as a piece lying in the puddle.
+   */
+  piece: 0.8,
+  drawing: 0.5,
+  ripple: 5,
+  /** how much more of the picture on the water is a lit window's */
+  lamp: 0.35,
   /** the sky's light under a cloudy sky, and what the sun adds at full strength */
   sky: 0.9,
   sun: 0.2,
@@ -64,6 +71,8 @@ uniform vec3 uHerFoot;   // the row she stands on, 1 when her mirror picture may
 uniform vec3 uLight;
 uniform vec4 uRings[${RINGS}];
 uniform float uRingN;
+uniform vec4 uPanes[${PANES}]; // the lit windows in the mirror: middle and half size
+uniform float uLit[${PANES}];
 varying vec2 outTexCoord;
 float hash(vec2 p) { vec3 p3 = fract(vec3(p.xyx) * 0.1031); p3 += dot(p3, p3.yzx + 33.33); return fract((p3.x + p3.y) * p3.z); }
 float noise(vec2 p) {
@@ -72,11 +81,22 @@ float noise(vec2 p) {
   f = f * f * (3.0 - 2.0 * f);
   return mix(mix(hash(i), hash(i + vec2(1.0, 0.0)), f.x), mix(hash(i + vec2(0.0, 1.0)), hash(i + vec2(1.0, 1.0)), f.x), f.y);
 }
-${PUDDLE_GLSL}
 vec2 patchAtIndex(vec2 i) { return texture2D(uData, (mod(i, ${WET_TEX}.0) + 0.5) / ${WET_TEX}.0).rg; }
 vec3 plateAt(vec2 local) {
   vec2 uv = clamp(local / uUnit.zw, 0.0, 1.0);
   return texture2D(uPlate, vec2(uv.x, uFlips.x > 0.5 ? 1.0 - uv.y : uv.y)).rgb;
+}
+${PUDDLE_GLSL}
+// a point of the mirror picture, its colour whole: what is drawn dark (an outline, a joint) weighs next to nothing, so the light beside it fills its place
+vec4 pieceAt(vec2 p) {
+  vec2 m = (p - uMirrorBox.xy) / uMirrorBox.z;
+  vec4 t = texture2D(uMirror, vec2(m.x, 1.0 - m.y));
+  vec3 c = t.rgb / max(t.a, 0.01);
+  return vec4(c, 1.0) * t.a * (0.02 + smoothstep(0.12, 0.4, dot(c, vec3(0.299, 0.587, 0.114))));
+}
+float standsAt(vec2 p) {
+  vec2 m = (p - uMirrorBox.xy) / uMirrorBox.z;
+  return texture2D(uMirror, vec2(m.x, 1.0 - m.y)).a;
 }
 void main () {
   // the art pixel, from the unit's top left
@@ -102,18 +122,19 @@ void main () {
   if (wet.g <= 0.004) return;
   // water: on stone and earth, never on what is painted green, on a stair, the bridge or the sand
   // the painting's grass is often golden, red as high as green: it is told from stone and earth by how far green stands over both others
-  float open = (1.0 - smoothstep(-0.06, 0.02, near.g - near.r)) * (1.0 - smoothstep(0.09, 0.16, 2.0 * near.g - near.r - near.b));
+  vec3 soft = softAt(local);
+  vec3 wide = wideAt(local);
+  vec3 hue = mix(soft, wide, ${COLOUR_WIDE.toFixed(2)});
+  float open = (1.0 - smoothstep(-0.06, 0.02, hue.g - hue.r)) * (1.0 - smoothstep(0.09, 0.16, 2.0 * hue.g - hue.r - hue.b));
   for (int k = 0; k < ${RECTS}; k++) {
     vec4 r = uDry[k];
     vec2 d = max(r.xy - art, art - r.zw);
     open *= smoothstep(-2.0, 8.0, max(d.x, d.y));
   }
   if (open <= 0.02) return;
-  vec3 wide = (plateAt(local + vec2(7.0, 0.0)) + plateAt(local - vec2(7.0, 0.0)) + plateAt(local + vec2(0.0, 7.0)) + plateAt(local - vec2(0.0, 7.0))
-    + plateAt(local + vec2(5.0, 5.0)) + plateAt(local + vec2(-5.0, 5.0)) + plateAt(local + vec2(5.0, -5.0)) + plateAt(local - vec2(5.0, 5.0))) / 8.0;
   vec3 luma = vec3(0.299, 0.587, 0.114);
   float has = smoothstep(0.0, 0.05, wet.g);
-  float depth = waterDepth(wet.g, art, groundHigh(dot(near, luma), dot(wide, luma))) * has * open - (1.0 - has * open);
+  float depth = waterDepth(wet.g, art, groundHigh(dot(soft, luma), dot(wide, luma))) * has * open - (1.0 - has * open);
   float pool = smoothstep(0.0, 0.035, depth);
   float rim = smoothstep(-0.18, -0.01, depth) * (1.0 - pool);
   off *= 1.0 - ${LOOK.rim.toFixed(3)} * rim;
@@ -142,12 +163,31 @@ void main () {
   float k = ${LOOK.mirror.toFixed(3)} * (0.55 + 0.45 * still);
   // still water is never flat: a row of it sits half an art px aside of the next
   vec2 q = art + bend + vec2(sin(art.y * 0.9) * 0.6, 0.0);
-  // and a tall still thing sways a little in it, wider the longer the band
-  vec2 m = (q + vec2(sin(art.y * 0.37 + 1.3) * 1.1, 0.0) - uMirrorBox.xy) / uMirrorBox.z;
-  if (uMirrorBox.w > 0.5 && m.x > 0.0 && m.y > 0.0 && m.x < 1.0 && m.y < 1.0) {
-    vec4 piece = texture2D(uMirror, vec2(m.x, 1.0 - m.y)) * still * ${LOOK.piece.toFixed(3)};
-    seen = seen * (1.0 - piece.a) + piece.rgb * uLight;
-    k += piece.a * ${LOOK.body.toFixed(3)};
+  // what stands by it is thrown aside by level ripples, a row or two high, and the sky shows between them
+  vec2 p = q + vec2((noise(vec2(art.x / 40.0, art.y / 2.5)) - 0.5) * ${LOOK.ripple.toFixed(2)}, 0.0);
+  vec2 inBox = abs(p - uMirrorBox.xy - 0.5 * uMirrorBox.z);
+  if (uMirrorBox.w > 0.5 && max(inBox.x, inBox.y) < 0.5 * uMirrorBox.z - 8.0) {
+    float cover = (standsAt(p) * 2.0 + standsAt(p + vec2(2.0, 0.0)) + standsAt(p - vec2(2.0, 0.0)) + standsAt(p + vec2(0.0, 2.0)) + standsAt(p - vec2(0.0, 2.0))) / 6.0;
+    if (cover > 0.0) {
+      vec4 close = pieceAt(p) * 2.0 + pieceAt(p + vec2(2.0, 0.0)) + pieceAt(p - vec2(2.0, 0.0)) + pieceAt(p + vec2(0.0, 2.0)) + pieceAt(p - vec2(0.0, 2.0));
+      vec4 far = close + pieceAt(p + vec2(6.0, 0.0)) + pieceAt(p - vec2(6.0, 0.0)) + pieceAt(p + vec2(0.0, 6.0)) + pieceAt(p - vec2(0.0, 6.0))
+        + pieceAt(p + vec2(4.0, 4.0)) + pieceAt(p + vec2(-4.0, 4.0)) + pieceAt(p + vec2(4.0, -4.0)) + pieceAt(p - vec2(4.0, 4.0));
+      vec3 body = mix(far.rgb / max(far.a, 0.001), close.rgb / max(close.a, 0.001), ${LOOK.drawing.toFixed(2)});
+      // a lit window is its own light, not the hour's
+      float lit = 0.0;
+      for (int n = 0; n < ${PANES}; n++) {
+        vec2 d = abs(p - uPanes[n].xy) - uPanes[n].zw;
+        lit = max(lit, uLit[n] * (1.0 - smoothstep(-1.0, 1.0, max(d.x, d.y))));
+      }
+      if (lit > 0.0) {
+        vec4 pane = pieceAt(p);
+        body = mix(body, pane.rgb / max(pane.a, 0.001), lit);
+      }
+      float level = smoothstep(0.2, 0.5, noise(vec2(art.x / 18.0 + 7.3, art.y / 1.7)));
+      float a = smoothstep(0.3, 0.8, cover) * smoothstep(0.0, 0.06, depth) * mix(0.35 + 0.65 * level, 1.0, 0.5 * lit) * ${LOOK.piece.toFixed(3)};
+      seen = mix(seen, body * mix(uLight, vec3(1.0), lit), a);
+      k += a * (${LOOK.body.toFixed(3)} + ${LOOK.lamp.toFixed(3)} * lit);
+    }
   }
   vec2 h = (vec2(q.x, 2.0 * uHerFoot.x - q.y) - uHerBox.xy) / uHerBox.zw;
   if (uHerFoot.y > 0.5 && art.y > uHerFoot.x - 1.0 && h.x > 0.0 && h.y > 0.0 && h.x < 1.0 && h.y < 1.0) {
@@ -483,6 +523,7 @@ export class PaintedWet {
       (x, y) => kinds[y * rect.w + x]!,
       (x, y) => (cover ? coverOfPatch(cover, x, y) : 0),
       (id) => this.rainOf(id),
+      SET_SPOTS[land.scene],
     );
     if (!this.scene.textures.exists(WET_KEY)) this.scene.textures.createCanvas(WET_KEY, WET_TEX, WET_TEX)?.setFilter(Phaser.Textures.FilterMode.NEAREST);
   }
@@ -531,6 +572,8 @@ export class PaintedWet {
           set('uMirror', 3);
           set('uHer', 4);
           const box = this.mirror.ready ? this.mirror.box : undefined;
+          set('uPanes[0]', this.mirror.panes);
+          set('uLit[0]', this.mirror.lit);
           set('uMirrorBox', box ? [box.x, box.y, box.side, 1] : [0, 0, 1, 0]);
           const her = this.hers;
           const f = her?.sprite.frame;

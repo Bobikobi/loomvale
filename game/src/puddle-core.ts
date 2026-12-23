@@ -28,9 +28,32 @@ export const GROUND = {
 /** a point is under water from this depth */
 export const POOLED = 0.035;
 
+/**
+ * Where the light close by is read, [dx, dy, weight] in art px: a soft round of 41 points out to 4 px. Fewer let the painting's own grain through, and where the water stands as high as
+ * the ground the shore broke into dashes a pixel high.
+ */
+export const NEAR: readonly (readonly [number, number, number])[] = (() => {
+  const at: [number, number][] = [];
+  for (let y = -4; y <= 4; y += 2) for (let x = -4; x <= 4; x += 2) at.push([x, y]);
+  for (let y = -3; y <= 3; y += 2) for (let x = -3; x <= 3; x += 2) at.push([x, y]);
+  const w = at.map(([x, y]) => Math.exp(-(x * x + y * y) / 12.5));
+  const sum = w.reduce((a, b) => a + b, 0);
+  return at.map(([x, y], i) => [x, y, w[i]! / sum] as const);
+})();
+/** and round it, all alike */
+export const WIDE = [[7, 0], [-7, 0], [0, 7], [0, -7], [5, 5], [-5, 5], [5, -5], [-5, -5]] as const;
+/** how much of the ground's colour, which says grass from stone, is read round it */
+export const COLOUR_WIDE = 0.4;
+
 const f1 = (v: number): string => (Number.isInteger(v) ? v.toFixed(1) : String(v));
-/** `noise` and the light of the ground `near` (3 px) and `wide` (7 px) are the caller's. `wet`: the low spot's water at the point, 0 to 1. */
+/** `noise` and `plateAt` (the ground's colour at a point) are the caller's; `near` and `wide` are the light of `softAt` and `wideAt`. `wet`: the low spot's water at the point, 0 to 1. */
 export const PUDDLE_GLSL = `
+vec3 softAt(vec2 p) {
+  return ${NEAR.map(([x, y, w]) => `plateAt(p + vec2(${f1(x)}, ${f1(y)})) * ${w.toFixed(5)}`).join('\n    + ')};
+}
+vec3 wideAt(vec2 p) {
+  return (${WIDE.map(([x, y]) => `plateAt(p + vec2(${f1(x)}, ${f1(y)}))`).join(' + ')}) / ${f1(WIDE.length)};
+}
 float groundHigh(float near, float wide) {
   return clamp((mix(wide, near, ${f1(GROUND.near)}) - ${f1(GROUND.lo)}) / ${f1(GROUND.span)}, 0.0, 1.0) * ${f1(GROUND.top)} + clamp((near - wide) * ${f1(GROUND.edge)}, ${f1(GROUND.sink)}, ${f1(GROUND.rise)});
 }
@@ -211,6 +234,47 @@ export function mirrorBox(at: (x: number, y: number) => number, view: { x: numbe
   const [ax, ay] = [(x0 - 1) * PATCH_ART, (y0 - 1) * PATCH_ART];
   const side = Math.max(MIRROR, (Math.max(x1 - x0, y1 - y0) + 3) * PATCH_ART);
   return { x: ax, y: ay, side, scale: MIRROR / side };
+}
+
+/** A part of a piece's picture (its own px, x1 and y1 past the last) and the row it stands on. */
+export interface MirrorCut {
+  x0: number;
+  y0: number;
+  x1: number;
+  y1: number;
+  ground: number;
+}
+/** art px of the cells a piece's picture is cut by */
+const CUT = 4;
+
+/**
+ * A piece whose parts stand on rows of their own, cut into boxes of one row each, so every part hangs from its own foot in the water. `groundAt`: the row the pixel stands over, undefined
+ * for ground painted into the piece, which stands nowhere. Nothing when it all stands on one row.
+ */
+export function mirrorCuts(w: number, h: number, groundAt: (x: number, y: number) => number | undefined): MirrorCut[] | undefined {
+  const done: MirrorCut[] = [];
+  let open: MirrorCut[] = [];
+  for (let x0 = 0; x0 < w; x0 += CUT) {
+    const x1 = Math.min(w, x0 + CUT);
+    const column: MirrorCut[] = [];
+    for (let y0 = 0; y0 < h; y0 += CUT) {
+      const y1 = Math.min(h, y0 + CUT);
+      const ground = groundAt((x0 + x1) >> 1, (y0 + y1) >> 1);
+      const last = column[column.length - 1];
+      if (ground === undefined) continue;
+      if (last && last.ground === ground && last.y1 === y0) last.y1 = y1;
+      else column.push({ x0, y0, x1, y1, ground });
+    }
+    // a run that the column before has too goes on
+    for (const c of column) {
+      const k = open.findIndex((o) => o.y0 === c.y0 && o.y1 === c.y1 && o.ground === c.ground);
+      if (k >= 0) c.x0 = open.splice(k, 1)[0]!.x0;
+    }
+    done.push(...open);
+    open = column;
+  }
+  done.push(...open);
+  return done.length === 1 && done[0]!.x1 - done[0]!.x0 === w && done[0]!.y1 - done[0]!.y0 === h ? undefined : done;
 }
 
 /** A piece that stands: its box and the row it stands on, art px. */

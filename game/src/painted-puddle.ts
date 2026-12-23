@@ -5,7 +5,7 @@
  * The splashes and the prints share one small texture, so they batch. The mirror picture is made once and drawn again only when the pieces in it change, at most once in MIRROR_MS.
  */
 import * as Phaser from 'phaser';
-import { MIRROR, groundHigh, mirrorBox, mirrored, printAlpha, spotWater, waterDepth, POOLED, type MirrorBox, type Print, type Stander } from './puddle-core';
+import { COLOUR_WIDE, MIRROR, NEAR, WIDE, groundHigh, mirrorBox, mirrored, printAlpha, spotWater, waterDepth, POOLED, type MirrorBox, type MirrorCut, type Print, type Stander } from './puddle-core';
 import { seeded } from './flicker';
 import { PATCH_ART } from './wet-view-core';
 
@@ -134,13 +134,32 @@ export interface MirrorPiece extends Stander {
   key: string;
   frame: string | number;
   flipX: boolean;
+  /** its parts that stand on rows of their own (puddle-core.ts mirrorCuts), asked when it is drawn; nothing for a piece that stands on its one foot row */
+  cuts?: () => readonly MirrorCut[] | undefined;
+  /** its lit windows, laid over it as they are on the land */
+  panes?: readonly MirrorPane[];
 }
+
+/** A lit window's picture: its place on the land (art px) and how lit it is, 0 to 1. */
+export interface MirrorPane {
+  key: string;
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+  a: number;
+}
+/** lit windows a mirror can hold */
+export const PANES = 6;
 
 /** The picture of what stands by the puddles in view, hung head down from each foot. */
 export class PuddleMirror {
   box?: MirrorBox;
   /** times it was drawn, for a counter */
   draws = 0;
+  /** the lit windows in the picture: the middle and the half size of each, head down where the water shows it (art px), and how lit it is */
+  readonly panes = new Float32Array(PANES * 4);
+  readonly lit = new Float32Array(PANES);
   private tex?: Phaser.Textures.DynamicTexture;
   private shown = '';
   private last = -Infinity;
@@ -158,24 +177,52 @@ export class PuddleMirror {
     const box = mirrorBox(water, view);
     if (!box) return;
     const found = mirrored(pieces(), box, water);
-    const id = `${box.x},${box.y},${box.side}:${found.map((f) => `${f.key}/${f.frame}/${f.x},${f.y}`).join(';')}`;
+    const id = `${box.x},${box.y},${box.side}:${found.map((f) => `${f.key}/${f.frame}/${f.x},${f.y}${(f.panes ?? []).map((p) => `+${p.key}*${Math.round(p.a * 8)}`).join('')}`).join(';')}`;
     if (id === this.shown) return;
     this.tex ??= this.scene.textures.addDynamicTexture(MIRROR_KEY, MIRROR, MIRROR, false) ?? undefined;
     if (!this.tex) return;
     this.tex.clear();
-    for (const f of found) {
-      this.tex.stamp(f.key, f.frame, (f.x + f.w / 2 - box.x) * box.scale, (f.foot - box.y) * box.scale, {
+    this.lit.fill(0);
+    let n = 0;
+    // a picture hangs head down from the row it stands on; what lies under that row (roots before the trunk) goes over it and out of the water's sight
+    const hang = (key: string, frame: string | number | undefined, x: number, y: number, w: number, h: number, foot: number, alpha: number, flipX = false): void => {
+      this.tex!.stamp(key, frame, (x + w / 2 - box.x) * box.scale, (foot - box.y) * box.scale, {
+        alpha,
         originX: 0.5,
-        // the picture's foot row hangs at the foot; what lies under it (roots before the trunk) goes over it and out of the water's sight
-        originY: (f.foot - f.y) / f.h,
-        scaleX: f.flipX ? -box.scale : box.scale,
+        originY: (foot - y) / h,
+        scaleX: flipX ? -box.scale : box.scale,
         scaleY: -box.scale,
       });
+    };
+    for (const f of found) {
+      const cuts = f.flipX ? undefined : f.cuts?.();
+      for (const c of cuts ?? []) hang(f.key, this.cutFrame(f, c), f.x + c.x0, f.y + c.y0, c.x1 - c.x0, c.y1 - c.y0, f.y + c.ground + 1, 1);
+      if (!cuts) hang(f.key, f.frame, f.x, f.y, f.w, f.h, f.foot, 1, f.flipX);
+      for (const p of f.panes ?? []) {
+        const [mx, my] = [p.x + p.w / 2 - f.x, p.y + p.h / 2 - f.y];
+        const on = cuts?.find((c) => mx >= c.x0 && mx < c.x1 && my >= c.y0 && my < c.y1);
+        const foot = on ? f.y + on.ground + 1 : f.foot;
+        hang(p.key, undefined, p.x, p.y, p.w, p.h, foot, p.a);
+        if (n >= PANES) continue;
+        this.panes.set([p.x + p.w / 2, 2 * foot - (p.y + p.h / 2), p.w / 2, p.h / 2], n * 4);
+        this.lit[n++] = p.a;
+      }
     }
     this.tex.render();
     this.draws++;
     this.box = box;
     this.shown = id;
+  }
+
+  /** the frame of a cut in its piece's own texture, named once; it goes with the texture */
+  private cutFrame(f: MirrorPiece, c: MirrorCut): string {
+    const name = `cut:${f.frame}:${c.x0},${c.y0},${c.x1},${c.y1}`;
+    const tex = this.scene.textures.get(f.key);
+    if (!tex.has(name)) {
+      const whole = tex.get(f.frame);
+      tex.add(name, whole.sourceIndex, whole.cutX + c.x0, whole.cutY + c.y0, c.x1 - c.x0, c.y1 - c.y0);
+    }
+    return name;
   }
 
   destroy(): void {
@@ -244,17 +291,22 @@ export class GroundRead {
         const ay = Math.max(u.y, Math.min(u.y + u.h - 1, py * PATCH_ART + j)) - py * PATCH_ART + M;
         return (ay * S + ax) * 4;
       };
-      const light = (i: number, j: number): number => {
-        const o = at(i, j);
-        return (0.299 * d[o]! + 0.587 * d[o + 1]! + 0.114 * d[o + 2]!) / 255;
-      };
       return Float32Array.from({ length: PATCH_ART * PATCH_ART }, (_, k) => {
         const [i, j] = [k % PATCH_ART, Math.floor(k / PATCH_ART)];
-        const o = at(i, j);
-        if (d[o + 1]! > d[o]! || 2 * d[o + 1]! - d[o]! - d[o + 2]! > 32) return GRASS;
-        const near = (light(i, j) * 2 + light(i + 3, j) + light(i - 3, j) + light(i, j + 3) + light(i, j - 3)) / 6;
-        const wide = (light(i + 7, j) + light(i - 7, j) + light(i, j + 7) + light(i, j - 7) + light(i + 5, j + 5) + light(i - 5, j + 5) + light(i + 5, j - 5) + light(i - 5, j - 5)) / 8;
-        return groundHigh(near, wide);
+        const near = [0, 0, 0];
+        const wide = [0, 0, 0];
+        for (const [x, y, w] of NEAR) {
+          const o = at(i + x, j + y);
+          for (let c = 0; c < 3; c++) near[c]! += (d[o + c]! * w) / 255;
+        }
+        for (const [x, y] of WIDE) {
+          const o = at(i + x, j + y);
+          for (let c = 0; c < 3; c++) wide[c]! += d[o + c]! / 255 / WIDE.length;
+        }
+        const [r, g, b] = near.map((v, c) => v + (wide[c]! - v) * COLOUR_WIDE) as [number, number, number];
+        if (g - r > -0.02 || 2 * g - r - b > 0.125) return GRASS;
+        const light = (v: readonly number[]): number => 0.299 * v[0]! + 0.587 * v[1]! + 0.114 * v[2]!;
+        return groundHigh(light(near), light(wide));
       });
     } catch (e) {
       console.warn(`painted: a puddle's ground was not read (${String(e)})`);

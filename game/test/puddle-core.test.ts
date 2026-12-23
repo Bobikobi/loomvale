@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vitest';
-import { GROUND, MIRROR, POOLED, PRINTS, PuddleRings, RINGS, WetSoles, groundHigh, mirrorBox, mirrored, printAlpha, ringLife, shoreOpen, spotWater, waterDepth } from '../src/puddle-core';
+import { GROUND, MIRROR, NEAR, POOLED, PRINTS, PuddleRings, RINGS, WetSoles, groundHigh, mirrorBox, mirrorCuts, mirrored, printAlpha, ringLife, shoreOpen, spotWater, waterDepth } from '../src/puddle-core';
 import { PATCH_ART } from '../src/wet-view-core';
 
 const JOINT = groundHigh(0.3, 0.45);
@@ -21,6 +21,11 @@ describe('where the water lies', () => {
       expect(groundHigh(a, b)).toBeGreaterThanOrEqual(GROUND.sink);
       expect(groundHigh(a, b)).toBeLessThanOrEqual(GROUND.top + GROUND.rise);
     }
+  });
+
+  test('the light close by is a whole mean, and one pale pixel in it is no stone', () => {
+    expect(NEAR.reduce((a, [, , w]) => a + w, 0)).toBeCloseTo(1);
+    expect(Math.max(...NEAR.map(([, , w]) => w))).toBeLessThan(0.06);
   });
 
   test('the spot reads its patches: full in the middle of full ones, none far from any', () => {
@@ -93,5 +98,16 @@ describe('the mirror', () => {
     const below = { x: 140, y: 220, w: 40, h: 80, foot: 300 };
     expect(mirrored([nearer, off, below, on], box, water)).toEqual([on, nearer]);
     expect(mirrored([nearer, on], box, water, 1)).toHaveLength(1);
+  });
+});
+
+describe('a piece cut by the rows it stands on', () => {
+  test('one row needs no cut; each part hangs from its own row, and ground painted into the piece from none', () => {
+    expect(mirrorCuts(10, 9, () => 8)).toBeUndefined();
+    const cuts = mirrorCuts(16, 16, (x, y) => (x >= 8 && y >= 8 ? undefined : x < 8 ? 15 : 7))!;
+    expect(cuts).toEqual([
+      { x0: 0, y0: 0, x1: 8, y1: 16, ground: 15 },
+      { x0: 8, y0: 0, x1: 16, y1: 8, ground: 7 },
+    ]);
   });
 });
