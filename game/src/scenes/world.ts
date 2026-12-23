@@ -5999,6 +5999,7 @@ export class WorldScene extends Phaser.Scene {
       pieceOf: (o) => app.painted?.stand?.spriteOf(o),
       plain: (o) => this.plainCover(o),
       board: (o) => this.signBoards.restAt.size > 0 && this.signBoards.restAt.has(o),
+      dead: (o) => (o.frame.texture as object | null) === null,
       own: (o) => this.workTool?.isPicture(o) === true,
     }, DEPTH.mist);
     // a layer tells of its own things by the same events (body-twins.ts): only what is in the scene's list is the table's

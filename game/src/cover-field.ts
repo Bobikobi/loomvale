@@ -44,6 +44,8 @@ export interface CoverHost<O extends CoverThing> {
   plain(o: O): boolean;
   /** a hanging board now (it swings: asked at every comparison) */
   board(o: O): boolean;
+  /** its picture was taken from the page and nothing can be asked of its size: no cover (a hidden sprite may keep such a frame) */
+  dead(o: O): boolean;
   /** her own tool's picture */
   own(o: O): boolean;
 }
@@ -84,6 +86,7 @@ export interface CoverRec<O extends CoverThing> {
   texture: unknown;
   frame: unknown;
   board: boolean;
+  dead: boolean;
   /** compared every gather until this one: it moved lately */
   hot: number;
   /** its place in `all`, -1 once it is gone */
@@ -273,9 +276,10 @@ export class CoverField<O extends CoverThing> {
     r.epoch = this.epoch;
     const o = r.o;
     const at = r.piece ?? o;
+    const dead = this.host.dead(o);
     if (
-      o.x === r.x && o.y === r.y && o.depth === r.d && o.visible === r.visible && o.frame === r.frame && o.texture === r.texture && o.alpha === r.alpha && o.active === r.active &&
-      o.displayWidth === r.dw && o.displayHeight === r.dh && o.originX === r.ox && o.originY === r.oy && o.rotation === r.rotation && o.blendMode === r.blend && at.x === r.ax && at.y === r.ay &&
+      dead === r.dead && o.x === r.x && o.y === r.y && o.depth === r.d && o.visible === r.visible && o.frame === r.frame && o.texture === r.texture && o.alpha === r.alpha && o.active === r.active &&
+      (dead || (o.displayWidth === r.dw && o.displayHeight === r.dh)) && o.originX === r.ox && o.originY === r.oy && o.rotation === r.rotation && o.blendMode === r.blend && at.x === r.ax && at.y === r.ay &&
       this.host.board(o) === r.board && o.data?.get('laidOn') === r.laidOn
     ) return;
     const { ok, d, laidOn, ax, ay, bx, by, bw, bh } = r;
@@ -307,8 +311,9 @@ export class CoverField<O extends CoverThing> {
     r.rotation = o.rotation;
     r.texture = o.texture;
     r.frame = o.frame;
-    r.dw = o.displayWidth;
-    r.dh = o.displayHeight;
+    r.dead = this.host.dead(o);
+    r.dw = r.dead ? 0 : o.displayWidth;
+    r.dh = r.dead ? 0 : o.displayHeight;
     r.ox = o.originX;
     r.oy = o.originY;
     r.board = this.host.board(o);
@@ -322,7 +327,7 @@ export class CoverField<O extends CoverThing> {
     r.bh = Math.abs(r.dh);
     r.bx = r.x - r.ox * r.bw;
     r.by = r.y - r.oy * r.bh;
-    r.ok = r.visible && r.active && !r.board && this.host.plain(o);
+    r.ok = r.visible && r.active && !r.dead && !r.board && this.host.plain(o);
   }
 
   private write(r: CoverRec<O>): void {
@@ -345,7 +350,7 @@ export class CoverField<O extends CoverThing> {
   private take(o: O): CoverRec<O> {
     const r: CoverRec<O> = {
       o, no: this.no++, epoch: -1, met: -1, ok: false, d: 0, laidOn: undefined, piece: undefined, ax: 0, ay: 0, bx: 0, by: 0, bw: 0, bh: 0, x: 0, y: 0, dw: 0, dh: 0, ox: 0, oy: 0,
-      visible: false, active: false, alpha: 0, blend: undefined, rotation: 0, texture: undefined, frame: undefined, board: false, hot: 0, at: -1, cells: [],
+      visible: false, active: false, alpha: 0, blend: undefined, rotation: 0, texture: undefined, frame: undefined, board: false, dead: false, hot: 0, at: -1, cells: [],
     };
     this.recs.set(o, r);
     return r;
