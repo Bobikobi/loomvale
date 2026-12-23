@@ -4472,7 +4472,8 @@ export class PaintedMount {
     const at = `${x},${y}`;
     let is = this.stoneAt.get(at);
     if (is === undefined) {
-      const g = this.groundUnder(Math.round((x - this.x0 * T) * ART), Math.round((y - 3 - this.y0 * T) * ART));
+      // the window starts at the root tips (y - 3) and lies in front of them, where the joint shows: with its middle on the tips, half of it was the ground behind the trunk
+      const g = this.groundUnder(Math.round((x - this.x0 * T) * ART), Math.round((y - 1 - this.y0 * T) * ART));
       // a streamed land's plate is flat grey until the unit there has been lit: not an answer yet
       if (g[0] === 128 && g[1] === 128 && g[2] === 128) return false;
       is = isStone(g);

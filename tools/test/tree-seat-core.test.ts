@@ -45,11 +45,24 @@ describe('fadeBase', () => {
 });
 
 describe('isStone', () => {
-  it('takes the paving under the two plaza oaks and leaves the grass and the dark ground', () => {
+  it('takes the paving and leaves the grass and the dark ground', () => {
     expect(isStone([183, 166, 124])).toBe(true);
     expect(isStone([205, 168, 125])).toBe(true);
     expect(isStone([135, 133, 27])).toBe(false);
     expect(isStone([168, 156, 80])).toBe(false);
     expect(isStone([70, 72, 66])).toBe(false);
+  });
+
+  // the mean of the 29 x 17 art px in front of each kit oak's root tips, read off the valley's ground plate (23.12.2026)
+  it.each([
+    ['20,22: grass behind it, flagstones in front', [195, 166, 108], true],
+    ['15,23', [164, 152, 104], true],
+    ['21,24', [201, 168, 129], true],
+    ['27,6: dirt', [142, 116, 48], false],
+    ['29,6: dirt', [180, 127, 59], false],
+    ['20,7: grass', [134, 136, 26], false],
+    ['19,18: grass', [92, 108, 17], false],
+  ] as [string, [number, number, number], boolean][])('the kit oak at %s', (_, rgb, stone) => {
+    expect(isStone(rgb)).toBe(stone);
   });
 });
