@@ -5,7 +5,6 @@ import { PNG } from 'pngjs';
 import { test } from 'vitest';
 import { readLayer } from '../src/painted-plate';
 import { openPaintedScene } from '../src/painted-store';
-import { isStone } from '../../game/src/tree-seat-core';
 import { REPO_ROOT } from '../src/load';
 
 test('kit oaks', async () => {
@@ -22,16 +21,15 @@ test('kit oaks', async () => {
     for (let y = fy - 8; y <= fy + 8; y += 2) for (let x = fx - 14; x <= fx + 14; x += 2) { const i = (y * W + x) * 3; r += px[i]!; g += px[i + 1]!; b += px[i + 2]!; n++; }
     return [r / n, g / n, b / n];
   };
-  const oaks: [number, number][] = [[27, 6], [20, 7], [29, 6], [18, 7], [29, 4], [20, 22], [15, 23], [19, 18], [21, 24], [19, 15]];
-  for (const [tx, ty] of oaks) {
-    const fx = (tx + 0.5) * 64 - 64;
-    const row: string[] = [];
-    // the roots end about 0.8 of a tile down: rows from 20 px over that to 16 px under it
-    for (let d = -24; d <= 20; d += 4) {
-      const m = mean(fx, Math.round((ty + 0.8) * 64 - 64) + d), max = Math.max(...m);
-      row.push(`${d}:${m.map(Math.round).join(',')}/${((max - Math.min(...m)) / max).toFixed(2)}${isStone(m) ? 'S' : '-'}`);
-    }
-    console.log(`OAK ${tx},${ty} ${row.join(' ')}`);
+  const trees: [string, number, number][] = [['oak', 3, 20], ['oak', 1, 13], ['oak', 2, 8], ['oak', 14, 10], ['oak', 27, 6], ['oak', 20, 7], ['oak', 29, 6], ['oak', 18, 7], ['oak', 29, 4], ['oak', 11, 19], ['oak', 20, 22],
+    ['oak', 15, 23], ['oak', 19, 18], ['oak', 21, 24], ['oak', 28, 20], ['dead', 34.5, 2], ['dead', 13, 6], ['dead', 25, 6], ['dead', 12, 5], ['dead', 22, 15], ['dead', 1, 21], ['dead', 18, 8]];
+  for (let x = 17; x < 20; x++) for (let y = 12; y < 16; y++) trees.push(['camp', x, y]);
+  const sat = (m: number[]) => (Math.max(...m) - Math.min(...m)) / Math.max(...m);
+  for (const [k, tx, ty] of trees) {
+    const fx = Math.round((tx + 0.5) * 64 - 64), line = (ty + 1) * 64 - 64;
+    const old = mean(fx, line - 12), now = mean(fx, line - 4);
+    const st = (m: number[], lim: number) => Math.max(...m) > 150 && sat(m) < lim;
+    console.log(`TREE ${k} ${tx},${ty} old ${old.map(Math.round).join(',')} ${sat(old).toFixed(2)} ${st(old, 0.45) ? 'SEAT' : '-'} | new ${now.map(Math.round).join(',')} ${sat(now).toFixed(2)} ${st(now, 0.5) ? 'SEAT' : '-'}`);
   }
   const map = readFileSync(join(REPO_ROOT, 'game/src/tree-seat-core.ts'), 'utf8').length;
   console.log('core', map);
