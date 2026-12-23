@@ -138,14 +138,22 @@ export class Session implements GameSession {
   private opening: { seed: Seed; log: { a: Action; tick: number }[]; full: boolean } | undefined;
   /** set when the save was made with other content and had to be adapted */
   adapted = false;
+  /** set while the last save could not be written, so a screen that opens after it can still say so */
+  unsaved = false;
+  /** the player was told so once */
+  private toldUnsaved = false;
   private pauses = 0;
   private deferred: GameEvent[] = [];
   /** the state and log from before the action that keeps the player busy now, so work walked away from can be taken back */
-  private undo: { state: State; tail: LogEntry[]; opening: number } | null = null;
+  private undo: { state: State; tail: LogEntry[]; opening: number; unit: boolean } | null = null;
   /** the record of a gather under way: counted as a pickup when the work lands, dropped when it is walked away from */
   private pickup: string | null = null;
   private listeners = new Map<keyof SessionEvents, Set<Listener>>();
   private sinceSave = 0;
+  /** the player erased this game (Start over) or a newer one took its place (`giveWay`): nothing writes it back, not even the page's own save as it reloads */
+  private forgotten = false;
+  /** the stored save as this game last read or wrote it: another text there is another tab's */
+  private kept = storedText();
   /** the tick up to which burns that ran out were asked about (`tellOuts`) */
   private outSeen = 0;
   /** the valley day the kernel was last asked about (`tellDawn`) */
@@ -369,12 +377,31 @@ export class Session implements GameSession {
     }
   }
 
+  /** Start over: the save goes, and this game writes no other. */
+  forget(): void {
+    this.forgotten = true;
+    Session.erase();
+  }
+
+  /** Another tab wrote the save, or erased it, since this game last wrote: true, and this game writes no more, so what that tab did stays. */
+  giveWay(): boolean {
+    const stored = storedText();
+    if (stored === undefined || stored === (this.kept ?? null)) return false;
+    this.forgotten = true;
+    return true;
+  }
+
   get started(): boolean {
     return this.state.player.race !== '';
   }
 
   get busy(): boolean {
     return this.tick < this.state.player.busyUntil;
+  }
+
+  /** The kernel books a unit's yield and xp as its work begins, and a step away takes them back (`cancelWork`): until a gathered or dug unit lands, what is the player's is the state before it. Anything else (a fare, a craft) counts at once. */
+  get shown(): State {
+    return this.busy && this.undo?.unit ? this.undo.state : this.state;
   }
 
   get paused(): boolean {
@@ -527,7 +554,7 @@ export class Session implements GameSession {
   act(action: Action): ActResult {
     const r = step(this.bundle, this.state, action, this.tick);
     if (!r.ok) return r;
-    const before = { state: this.state, tail: this.tail.slice(), opening: this.opening?.log.length ?? 0 };
+    const before = { state: this.state, tail: this.tail.slice(), opening: this.opening?.log.length ?? 0, unit: action.t === 'gather' || action.t === 'dig' };
     this.keep(action, this.tick, this.state.seed);
     this.state = r.state;
     this.undo = null;
@@ -540,6 +567,7 @@ export class Session implements GameSession {
     }
     this.tail.push({ a: action, tick: this.tick });
     if (this.tail.length > TAIL) this.tail.splice(0, this.tail.length - TAIL);
+    this.sleepThrough(r.events);
     this.tell(action, r.events);
     const busy = r.events.find((e) => e.e === 'busy');
     if (busy && busy.e === 'busy') {
@@ -552,6 +580,11 @@ export class Session implements GameSession {
     }
     this.save();
     return { ok: true, events: r.events };
+  }
+
+  /** A night in a bed (the kernel's `sleep` event): the clock goes on to dawn at once, as the kernel's `busyUntil` says, and the player is not busy any more. */
+  private sleepThrough(events: readonly GameEvent[]): void {
+    for (const e of events) if (e.e === 'sleep') this.tick = Math.max(this.tick, e.until);
   }
 
   /** The stage-1 service hears of what the action did (GRUNT 18); it never changes what happens. */
@@ -608,7 +641,7 @@ export class Session implements GameSession {
 
   save(): void {
     this.sinceSave = 0;
-    if (!this.started) return;
+    if (!this.started || this.forgotten) return;
     const file: SaveFile = {
       v: SAVE_VERSION,
       kernel: KERNEL_VERSION,
@@ -627,10 +660,17 @@ export class Session implements GameSession {
       opening: this.opening,
     };
     try {
-      localStorage.setItem(SAVE_KEY, JSON.stringify(file));
+      const text = JSON.stringify(file);
+      localStorage.setItem(SAVE_KEY, text);
+      this.kept = text;
+      this.unsaved = false;
       localStorage.removeItem(LEGACY_SAVE_KEY);
     } catch {
-      // private mode or full storage: the game still plays, it just will not resume
+      // private mode or full storage: the game still plays, it just will not resume, and the player is told so once
+      this.unsaved = true;
+      if (this.toldUnsaved) return;
+      this.toldUnsaved = true;
+      this.emit('unsaved', undefined);
     }
   }
 }
@@ -644,9 +684,18 @@ function stampDemo(): void {
   }
 }
 
+/** The save as it is stored: null when there is none, undefined when storage is blocked. */
+function storedText(): string | null | undefined {
+  try {
+    return (localStorage.getItem(SAVE_KEY) ?? localStorage.getItem(LEGACY_SAVE_KEY)) || null;
+  } catch {
+    return undefined;
+  }
+}
+
 function readSave(): SaveFile | undefined {
   try {
-    const text = localStorage.getItem(SAVE_KEY) ?? localStorage.getItem(LEGACY_SAVE_KEY);
+    const text = storedText();
     if (!text) return undefined;
     const file = JSON.parse(text) as SaveFile;
     return file.v === SAVE_VERSION && typeof file.state === 'string' ? file : undefined;

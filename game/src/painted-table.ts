@@ -12,13 +12,22 @@ export const mix3 = (a: readonly number[], b: readonly number[], t: number): [nu
 
 const NO_WARM: readonly number[] = [1, 1, 1];
 
+/** The least red a shadow keeps beside its green: the painted pale rock's shaded faces over its lit ones are .49 / .49 / .53 (the manager's ruling of 22.12) */
+export const SHADE_RED = 1.02;
+
 /** What a shadow leaves of the light on a flat surface, per channel: what the standard's `albedo x (ambient + sun x visible)` gives. */
 export function shadeTint(l: Lit, v: number): [number, number, number] {
   const n = l.elev;
   // the evening's warmth rides on the share of the sun a shadow takes away (none where v = 1), never on the light the ground is lit by
   const s = Math.min(1, Math.max(0, 1 - v));
-  const f = (c: 0 | 1 | 2): number => ((l.amb[c] + l.sun[c] * n * v) / (l.amb[c] + l.sun[c] * n)) * (1 + (l.warm[c] - 1) * s);
-  return [f(0), f(1), f(2)];
+  const f = (c: 0 | 1 | 2): number => (l.amb[c] + l.sun[c] * n * v) / (l.amb[c] + l.sun[c] * n);
+  const g = f(1);
+  // the sun takes mostly red away, which turns pale stone green under a shadow: the shade keeps a little more red than green (SHADE_RED), as the painter's own shaded stones do. Its green, and so
+  // its depth, is the light table's; a lit surface and the night (no sun to take) come out as before
+  // the step over green fades out as the shade itself does (under a quarter of depth), so a faint shade near white does not swing its hue from one minute to the next
+  const red = Math.max(f(0), g * (1 + (SHADE_RED - 1) * Math.min(1, 4 * (1 - g))));
+  const warm = (c: 0 | 1 | 2): number => 1 + (l.warm[c] - 1) * s;
+  return [red * warm(0), g * warm(1), f(2) * warm(2)];
 }
 
 /** The world a land belongs to (its hourset through the aliases): the key of its table in painted-light.json */

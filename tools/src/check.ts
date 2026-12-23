@@ -38,7 +38,7 @@ import { CORE_KIT, richProblem, staleLeft } from './kit/rich';
 import { HELD_WAIVERS, heldProblems, heldRows } from './kit/held';
 import { scaleProblems } from './kit/scale';
 import { checkColors } from './colors';
-import { strayArt, strayIssue } from './art/stray';
+import { ownStrays, strayIssue } from './art/stray';
 import { tagIssues } from './art/tags-check';
 import { angleOutsideIssues } from './angles/outside';
 import { ruleValueIssues } from './decisions/rule-values';
@@ -49,6 +49,7 @@ import { checkWildNumbers, checkWildParams } from './wild-numbers';
 import { raceHeightIssues } from './art/race-height';
 import { checkInk } from './ink-check';
 import { checkSideReach } from './side-reach-check';
+import { checkFacing } from './facing-check';
 import { checkObjectSizes } from './object-sizes-check';
 import { emissiveFileOf, emitterProblem, maskProblem } from './kit/emissive';
 import { mapClash, normalFileOf, normalProblem, normalsCover, paintedMapProblem, paintedSheetsOf, readNormalsLock, partnerOf } from './kit/normals';
@@ -61,6 +62,7 @@ import { checkReactions } from './reactions';
 import { checkPlay, rewardItems } from './play';
 import { checkDeadProps } from './deadprops';
 import { checkTwins } from './twins';
+import { checkPaintedHand } from './painted-hand';
 import { checkReach } from './reach';
 import { checkPayGap } from './paygap';
 import { checkMapPlan } from './mapplan';
@@ -75,11 +77,13 @@ import { checkSea } from './sea';
 import { checkStarts } from './starts';
 import { checkLock } from './lock';
 import { checkBalance } from './balance/check';
-import { mergedPullRequests, gitReader, resolveBase } from './decisions/base';
+import { gitFolderTexts, gitReader, mergedPullRequests, resolveBase } from './decisions/base';
 import { NEXT_FILE, checkNext } from './decisions/next';
 import { checkOtherGames, formatOtherGameIssue } from './other-games';
 import { RATCHETS, checkRatchets } from './decisions/ratchets';
-import { DECISIONS_FILE, checkDecisionsCap } from './decisions/entry-cap';
+import { DECISIONS_DIR, DECISIONS_FILE, checkDecisionsCap, checkDecisionsPlace } from './decisions/entry-cap';
+import { checkDecisionFiles, decisionFiles } from './decisions/files';
+import { recordIssues } from './record-guard';
 
 export interface CheckResult {
   issues: Issue[];
@@ -118,6 +122,7 @@ export function runCheck(root?: string): CheckResult {
     issues.push(...checkColors(assembled));
     issues.push(...checkInk(assembled));
     issues.push(...checkSideReach(assembled));
+    issues.push(...checkFacing(assembled));
     issues.push(...checkObjectSizes(b, assembled.origin));
     issues.push(...checkPlay(b, assembled.origin));
     issues.push(...checkRaces(b, assembled.origin));
@@ -170,8 +175,12 @@ export function runRepoCheck(opts: { root?: string; repo?: string; env?: Readonl
   const atBase = base.ref ? gitReader(base.ref, RATCHETS.map((r) => r.file), repo) : null;
   issues.push(...checkRatchets(readHead, atBase ? (file) => atBase.get(file) ?? null : null));
   const capBase = base.ref ? gitReader(base.ref, [DECISIONS_FILE], repo) : null;
-  issues.push(...checkDecisionsCap(readHead(DECISIONS_FILE), capBase ? (capBase.get(DECISIONS_FILE) ?? null) : null));
-  issues.push(...strayIssue(strayArt(repo)));
+  const log = readHead(DECISIONS_FILE);
+  const baseLog = capBase?.get(DECISIONS_FILE) ?? null;
+  issues.push(...checkDecisionsCap(log, baseLog));
+  issues.push(...checkDecisionsPlace(log, baseLog, base.ref ? gitFolderTexts(base.ref, DECISIONS_DIR, repo) : []));
+  issues.push(...checkDecisionFiles(decisionFiles(repo)));
+  issues.push(...strayIssue(ownStrays(repo)));
   issues.push(...tagIssues(repo));
   issues.push(...angleOutsideIssues(result.assembled, base.ref, repo));
   issues.push(...ruleValueIssues(repo));
@@ -180,9 +189,12 @@ export function runRepoCheck(opts: { root?: string; repo?: string; env?: Readonl
   if (result.assembled.bundle) {
     const { map, params } = result.assembled.bundle;
     issues.push(...nodeCrownIssues(result.assembled.bundle, repo));
+    // the shipped valley whole: a world of parts (a test's, a creator's folder alone) lacks pieces the list names
+    if (opts.root === undefined) issues.push(...checkPaintedHand(result.assembled.bundle));
     issues.push(...checkWildNumbers(map.creatures, result.assembled.origin[map.id] ?? 'content/core/map.json', repo), ...checkWildParams(params, repo));
   }
   issues.push(...raceHeightIssues(repo));
+  issues.push(...recordIssues(base.ref, repo));
   const otherGames = checkOtherGames(repo, env);
   issues.push(...otherGames.issues);
   return { ...result, issues: dedupe(issues), otherGamesSummary: otherGames.summary };

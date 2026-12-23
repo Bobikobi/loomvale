@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import vm from 'node:vm';
 import { describe, expect, test } from 'vitest';
 
-import { B6_CLOCKS, B6_READ, B6_ROW_FAILS, B6_ROWS, B6_UNMEASURED, b6Fails, b6Lines, b6Of, medianRows } from '../src/b6-rows';
+import { B6_CLOCKS, B6_READ, B6_ROW_FAILS, B6_ROWS, B6_UNMEASURED, b6Fails, b6Lines, b6Of, gpuTimerOf, medianRows, type GpuTimer } from '../src/b6-rows';
 import type { FeelLog } from '../src/clip-gate-feel';
 import { buildLog, type Capture } from '../src/feel-record';
 import { judge, statsOf, type Outcome } from '../src/frame-gate';
@@ -94,6 +94,50 @@ describe('the page\'s clocks', () => {
     const { rows } = runClocks({}, 4, gl);
     expect((rows as unknown as { gpu: number[] }).gpu).toEqual([1, 2, 3]);
     expect((runClocks({}, 4).rows as unknown as { gpu: number[] }).gpu).toEqual([]);
+  });
+
+  test('FEEL_GPU: render times the render calls alone as one sum a step, draw all from the pre-render to the post-render, and the rows stay as they are', () => {
+    // a context whose GPU works for what the update and the render each ask of it: a query holds the work done while it was open
+    let work = 0, id = 0, open: number | undefined;
+    const from = new Map<number, number>(), took = new Map<number, number>();
+    const gl = {
+      QUERY_RESULT_AVAILABLE: 'avail', QUERY_RESULT: 'result',
+      getExtension: (name: string) => (name === 'EXT_disjoint_timer_query_webgl2' ? { TIME_ELAPSED_EXT: 1, GPU_DISJOINT_EXT: 2 } : null),
+      createQuery: () => ++id,
+      beginQuery: (_: number, q: number) => { if (open !== undefined) throw new Error('timer queries do not nest'); open = q; from.set(q, work); },
+      endQuery: () => { took.set(open!, work - from.get(open!)!); open = undefined; },
+      getQueryParameter: (q: number, what: string) => (what === 'avail' ? took.has(q) : took.get(q)! * 1e6),
+      getParameter: () => false,
+      deleteQuery: () => undefined,
+    };
+    const run = (timer?: GpuTimer): { gpu: number[]; total: number[] } => {
+      let clock = 0;
+      class Target { draw(): void { /* queued */ } render(): void { work += 0.125; } }
+      const target = new Target();
+      const renderer = { gl, preRender: () => { work += 0.5; }, render: (ms: number) => { work += ms; clock += 1; }, postRender: () => { work += 0.25; } };
+      // a step: an update that costs the timer 5 and draws one off-screen target (0.125), then the drawing: another target and 2 more before the render calls (the water's cells), two cameras of 3 and 1
+      const G = { renderer, textures: { list: { map: target } }, loop: { callback: () => { work += 5; target.render(); clock += 2; renderer.preRender(); target.render(); work += 2; renderer.render(3); renderer.render(1); renderer.postRender(); } } };
+      const ctx: Record<string, unknown> = { performance: { now: () => clock }, __game: { world: { children: { list: [] } }, game: G } };
+      ctx.window = ctx;
+      vm.createContext(ctx);
+      vm.runInContext(B6_CLOCKS([], timer), ctx);
+      renderer.render(100); // outside the game's step: no frame's
+      G.loop.callback();
+      G.loop.callback();
+      return vm.runInContext(B6_READ, ctx) as { gpu: number[]; total: number[] };
+    };
+    expect([...run('render').gpu]).toEqual([4, 4]);
+    expect([...run('draw').gpu]).toEqual([7, 7]);
+    expect([...run('step').gpu]).toEqual([12, 12]);
+    expect([...run().gpu]).toEqual([12, 12]);
+    for (const t of ['render', 'draw'] as const) expect([...run(t).total]).toEqual([...run().total]);
+  });
+
+  test('FEEL_GPU is step, draw or render: unset is the step, any other word is refused', () => {
+    expect(gpuTimerOf({})).toBe('step');
+    expect(gpuTimerOf({ FEEL_GPU: '' })).toBe('step');
+    expect(gpuTimerOf({ FEEL_GPU: 'render' })).toBe('render');
+    expect(() => gpuTimerOf({ FEEL_GPU: 'rendr' })).toThrow('step, draw or render');
   });
 
   test('a method this build lacks is listed, not skipped silently', () => {

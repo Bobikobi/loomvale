@@ -133,6 +133,19 @@ It is the inverse distance of a point source with a near zone, so a sound beside
 | `thud` / `strike` / `crack` | 17 / 7 / 8 | 11 / 7 / 8 | 11 / 7 / 8 |
 | Gaps under 1 s between two effects | 452 | 317 | 324 |
 
+### 1.5 The moments that had none (22.12)
+
+| Moment | Voice | Level |
+|---|---|---|
+| Gear, Skills, Journal, Map or Settings opens; a tab changes; a button or a race card of the title | `ui` | gain 0.3 |
+| One of those windows closes | `back` | gain 0.3 |
+| A house door, in and out | `latch` (new, 0.12 s) in place of `step` | peak -18.1 dBFS at the voice |
+| A blow of a build or a mend, on the beat of the felling | `hammer` | gain 0.7: a blow is quieter than the work's end |
+| The float goes under | `tug`, then the catch's `plop` | whole |
+| A step in water | `water` in `audio/steps.ts` | quieter than the same body's step on grass |
+
+A volume slider stands beside the Sound switch, in the settings and in the phone's menu; it is kept with the mute in one stored value. The 3D door has the windows, the title, the water and the volume from the shared code; its door, its building and its float have no new sound yet. `game/test/audio/sfx.test.ts` fails on a voice nothing calls.
+
 ## 2. The listens
 
 Three one-minute samples of the valley song by day as the town theme, each testing one named difference against A. All three have the same day ambience under them (the wind of `audio/ambience.ts` and four bird calls at fixed times inside its 8 to 20 s spacing), go through the game's own buses and compressor (music 0.45, ambience 0.5, master 0.8), and were rendered offline at 44.1 kHz in headless Chromium, peak-normalised to -1 dBFS and encoded as Ogg Vorbis at 96 kbps (about 570 KB each). The scores and the render script are not in the repository; the scores of B are written out in 2.2.
@@ -282,9 +295,9 @@ So B answers the length, the states and the switching, but not the sound of real
 ### 5.4 What ships
 
 - **The files.** `game/public/music/`, 2,418,101 bytes in five Ogg Vorbis files: `routine.ogg` 1,299,841, `night.ogg` 324,692, `hunting.ogg` 267,759, `combat.ogg` 291,800, `near-death.ogg` 234,009. The licence is `LICENSE.txt` beside them; the credit is in CREDITS.md and the game's Credits window.
-- **The state** (`audio/state.ts`, most pressing first): near death (health under the kernel's low mark), a fight (the predator's hunt of the player), the player's own hunt (not wired: it never comes), night off the town's cobbles, else the routine. A change crossfades in 2 s, a fight comes in in 0.5 s, and a state that ends falls back.
+- **The state** (`audio/state.ts`, most pressing first): near death (health under the kernel's low mark), a fight (the predator's hunt of the player, or the player's own strike at it), the player's own hunt (the game has no such state: it never comes), night off the town's cobbles, else the routine. A change is taken after the signals have asked for it for 1 s (the first state of a session at once), crossfades in 2 s, a fight comes in in 0.5 s, and a state that ends falls back.
 - **Before the wake** the synth plays the routine (after the first tap, as browsers require) and no music file is asked for. When the session starts the sampled file takes over; each other file is asked for the first time its state comes. The routine streams; the loops are decoded whole.
-- **A file that will not play** (not fetched, not decoded, the line dropped, the element refused outside a tap) plays on the synth; switching to Synth and back tries it again. A muted game plays no piece and fetches none.
+- **A file that will not play** (not fetched, not decoded, the line dropped, the element refused outside a tap) plays on the synth; switching to Synth and back tries it again. A muted game plays no piece and fetches none; a tab in the background asks for no file.
 - **The switch** is in Settings under Sound, "Music: Real instruments / Synth", kept on the device (`openfold.music.1`). A device that keeps the synth fetches nothing.
 
 ## 6. Open-licence candidates

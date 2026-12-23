@@ -1,5 +1,6 @@
 /** Check a hub spec's choice labels before publishing the card. */
 import { readFileSync } from 'node:fs';
+import { RecordMissing } from '../record-home';
 import { UnmappedPick, pickVerdict } from './backfill';
 
 interface Item {
@@ -51,5 +52,5 @@ try {
   process.exitCode = check(process.argv[2]);
 } catch (error) {
   console.error(`pick-check: ${error instanceof Error ? error.message : String(error)}`);
-  process.exitCode = 1;
+  process.exitCode = error instanceof RecordMissing ? 2 : 1; // 2: no record here, nothing is said of the labels
 }

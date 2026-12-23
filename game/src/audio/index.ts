@@ -2,7 +2,7 @@
 import { hashText } from '@game/kernel';
 import { AmbiencePlayer } from './ambience';
 import { BED_IDS, BedPlayer } from './beds';
-import { Crackle } from './crackle';
+import { Crackle, hissBuffers } from './crackle';
 import type { BedId } from './beds';
 import type { AmbienceKind } from './ambience';
 import { MusicPlayer, renderSong } from './player';
@@ -16,7 +16,7 @@ import { footfallsBetween, playStep, stepVoiceAt, type StepEmitter, type StepGro
 import { gapAllows, hearing } from './heard';
 import type { Heard } from './heard';
 import type { SfxId, SfxOptions } from './sfx';
-import { readMuted, writeMuted } from './storage';
+import { readSoundPreference, soundVolume, writeSoundPreference } from './storage';
 import { PiecePlayer } from './pieces-player';
 import { readSource, writeSource, type MusicSource } from './source';
 import { SONG_OF, type MusicState } from './state';
@@ -32,10 +32,12 @@ export type { MusicState } from './state';
 const STATE_OF = Object.fromEntries(Object.entries(SONG_OF).map(([state, song]) => [song, state])) as Record<SongId, MusicState>;
 export type { SfxId } from './sfx';
 export type { BedId } from './beds';
+export const UI_CUE_GAIN = 0.3;
 
 export interface SoundState {
   unlocked: boolean;
   muted: boolean;
+  volume: number;
   song: SongId | null;
   /** which instruments play the music, the player's choice, and what plays now (its source after any fallback) */
   source: MusicSource;
@@ -54,6 +56,8 @@ export interface SoundState {
   beds: Record<BedId | 'rain' | 'wind', number>;
   /** the crackle of the burning fire the player stands near, 0 to 1 */
   crackle: number;
+  /** the rain's hiss on that fire, 0 to 1 */
+  hiss: number;
 }
 
 interface AudioGraph {
@@ -66,6 +70,7 @@ interface AudioGraph {
   ambiencePlayer: AmbiencePlayer;
   beds: BedPlayer;
   crackle: Crackle;
+  hiss: Crackle;
   nature: NaturePlayer;
   analyser: AnalyserNode;
 }
@@ -91,14 +96,22 @@ export interface SoundApi {
   bed(id: BedId, level: number, pan?: number): void;
   /** Sets local rain, wind and, during play, the land and hour for nature sounds. */
   weather(rain: number, wind: number, sheltered: boolean, nature?: NatureFrame): void;
+  /** Feeds the rain bed the level of the drops every frame (0..1): the sound then rises and falls with them. */
+  rain(level: number, sheltered: boolean): void;
+  /** Ends the feed: the day's level (`day`) drives the bed again. */
+  rainOff(day: number): void;
   /** Advances the strike shared by lighting and thunder, and returns this frame's extra light. */
   storm(seed: number, tick: number, rain: number, sheltered: boolean, settings?: Settings): number;
   /** Sets a burning fire's crackle to a level 0..1 and a pan -1..1; at 0 it stops and holds no node. */
   crackle(level: number, pan?: number): void;
+  /** Sets the hiss of rain on a burning fire to a level 0..1 and a pan -1..1; at 0 it stops and holds no node. */
+  hiss(level: number, pan?: number): void;
   /** The loudness (RMS, 0..1) of what is leaving the speakers right now; 0 when muted or locked. */
   level(): number;
   readonly muted: boolean;
   setMuted(muted: boolean): void;
+  readonly volume: number;
+  setVolume(volume: number): void;
   state(): SoundState;
   measure(id: keyof typeof songs, seconds: number): Promise<{ rms: number; peak: number }>;
 }
@@ -111,6 +124,8 @@ const lightning = new LightningClock();
 const THUNDER_BUFFER_LEAD_MS = 2_500;
 let preferenceLoaded = false;
 let isMuted = false;
+let volume = 1;
+const MASTER_GAIN = 0.8;
 let wasUnlocked = false;
 let visibilityInstalled = false;
 let requestedSong: SongId | null = null;
@@ -138,6 +153,7 @@ let rainRequest = 0;
 let windRequest = 0;
 let shelterRequest = false;
 let crackleRequest = { level: 0, pan: 0 };
+let hissRequest = { level: 0, pan: 0 };
 let lastPlayed: string | null = null;
 const unlockTargets = new WeakSet<EventTarget>();
 
@@ -161,8 +177,9 @@ function storage(): SoundStorage | undefined {
 
 function loadPreference(): void {
   if (preferenceLoaded) return;
-  isMuted = readMuted(storage());
-  musicSource = readSource(storage());
+  const saved = storage();
+  ({ muted: isMuted, volume } = readSoundPreference(saved));
+  musicSource = readSource(saved);
   preferenceLoaded = true;
 }
 
@@ -175,7 +192,7 @@ function ensureGraph(): AudioGraph {
   const music = audio.createGain();
   const effects = audio.createGain();
   const ambience = audio.createGain();
-  master.gain.value = isMuted ? 0 : 0.8;
+  master.gain.value = audibleGain();
   music.gain.value = 0.45;
   effects.gain.value = 0.8;
   ambience.gain.value = 0.5;
@@ -199,6 +216,7 @@ function ensureGraph(): AudioGraph {
     ambiencePlayer: new AmbiencePlayer(audio, ambience),
     beds: new BedPlayer(audio, ambience),
     crackle: new Crackle(audio, ambience),
+    hiss: new Crackle(audio, ambience, hissBuffers, 0.5),
     nature: new NaturePlayer(audio, ambience),
     analyser,
   };
@@ -224,9 +242,11 @@ function installVisibility(): void {
 
 /**
  * The music is asked for (and its file fetched) once the first gesture made the graph, even while the context is
- * still waking. A muted game plays no piece, so it fetches none.
+ * still waking. A muted game plays no piece, so it fetches none. Nor does a tab in the background: what it asks
+ * for is played when it comes to the front.
  */
 function syncMusic(): void {
+  if (globalThis.document?.hidden) return;
   const source: MusicSource = filesAllowed ? musicSource : 'synth';
   const song = isMuted ? null : requestedSong;
   if (!graph || (appliedSong === song && appliedSource === source)) return;
@@ -251,6 +271,7 @@ function syncRequests(): void {
   for (const id of BED_IDS) audio.beds.set(id, bedRequests[id].level, bedRequests[id].pan);
   audio.beds.setWeather(rainRequest, windRequest, shelterRequest);
   audio.crackle.set(crackleRequest.level, crackleRequest.pan);
+  audio.hiss.set(hissRequest.level, hissRequest.pan);
 }
 
 function unlock(): void {
@@ -276,6 +297,8 @@ function installUnlock(target?: EventTarget): void {
   if (!actual || unlockTargets.has(actual)) return;
   unlockTargets.add(actual);
   actual.addEventListener('pointerdown', unlock, { once: true });
+  // A touch can grant activation on release.
+  actual.addEventListener('pointerup', unlock, { once: true });
   actual.addEventListener('keydown', unlock, { once: true });
 }
 
@@ -387,6 +410,18 @@ function weather(rain: number, wind: number, sheltered: boolean, nature?: Nature
   }
 }
 
+/** The feed from the drops ends: the bed is the day's level again (`day`), for the next weather call and for a graph built before it. */
+function rainOff(day: number): void {
+  rainRequest = Math.max(0, Math.min(1, day));
+  graph?.beds.endRain();
+}
+
+function rain(level: number, sheltered: boolean): void {
+  rainRequest = Math.max(0, Math.min(1, level));
+  shelterRequest = sheltered;
+  if (graph && context?.state === 'running') graph.beds.setRain(rainRequest, sheltered);
+}
+
 function storm(seed: number, tick: number, rain: number, sheltered: boolean, settings = AUTO_SETTINGS): number {
   if (globalThis.document?.hidden) {
     lightning.reset();
@@ -405,6 +440,12 @@ function crackle(level: number, pan = 0): void {
   loadPreference();
   crackleRequest = { level: Math.max(0, Math.min(1, level)), pan };
   if (graph && context?.state === 'running') graph.crackle.set(crackleRequest.level, pan);
+}
+
+function hiss(level: number, pan = 0): void {
+  loadPreference();
+  hissRequest = { level: Math.max(0, Math.min(1, level)), pan };
+  if (graph && context?.state === 'running') graph.hiss.set(hissRequest.level, pan);
 }
 
 function level(): number {
@@ -427,14 +468,29 @@ function setMuted(muted: boolean): void {
   loadPreference();
   isMuted = muted;
   if (muted) lightning.silence();
-  writeMuted(storage(), muted);
-  if (!context || !graph) return;
+  writeSoundPreference(storage(), { muted, volume });
   syncMusic();
-  if (muted) graph.nature.reset();
+  if (muted) graph?.nature.reset();
+  updateMasterGain();
+}
+
+function setVolume(value: number): void {
+  loadPreference();
+  volume = soundVolume(value);
+  writeSoundPreference(storage(), { muted: isMuted, volume });
+  updateMasterGain();
+}
+
+function audibleGain(): number {
+  return isMuted ? 0 : MASTER_GAIN * volume;
+}
+
+function updateMasterGain(): void {
+  if (!context || !graph) return;
   const now = context.currentTime;
   graph.master.gain.cancelScheduledValues(now);
   graph.master.gain.setValueAtTime(graph.master.gain.value, now);
-  graph.master.gain.linearRampToValueAtTime(muted ? 0 : 0.8, now + 0.05);
+  graph.master.gain.linearRampToValueAtTime(audibleGain(), now + 0.05);
 }
 
 function state(): SoundState {
@@ -442,6 +498,7 @@ function state(): SoundState {
   return {
     unlocked: context?.state === 'running',
     muted: isMuted,
+    volume,
     song: requestedSong,
     source: musicSource,
     playing: graph?.pieces.now() ?? null,
@@ -454,6 +511,7 @@ function state(): SoundState {
     counts: { ...played },
     beds: { fire: bedRequests.fire.level, stream: bedRequests.stream.level, dread: bedRequests.dread.level, prowl: bedRequests.prowl.level, rain: rainRequest, wind: windRequest },
     crackle: crackleRequest.level,
+    hiss: hissRequest.level,
   };
 }
 
@@ -505,14 +563,22 @@ export const sound: SoundApi = {
   ambience,
   bed,
   weather,
+  rain,
+  rainOff,
   storm,
   crackle,
+  hiss,
   level,
   get muted() {
     loadPreference();
     return isMuted;
   },
   setMuted,
+  get volume() {
+    loadPreference();
+    return volume;
+  },
+  setVolume,
   state,
   measure,
 };

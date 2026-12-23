@@ -45,6 +45,18 @@ export function adaptState(bundle: Bundle, saved: State): State | undefined {
     Object.fromEntries(Object.entries(record).filter(([k]) => k in known));
   p.bag = keepKeys(p.bag, bundle.items);
   if (p.huntStock) p.huntStock.bag = keepKeys(p.huntStock.bag, p.bag);
+  // what lies dropped, and in the packs a fall left, goes as what was carried does: picked up, it would be a thing with no name and no picture
+  if (p.ground) p.ground = Object.fromEntries(Object.entries(p.ground).map(([key, pile]) => [key, keepKeys(pile, bundle.items)] as const).filter(([, pile]) => Object.keys(pile).length > 0));
+  if (p.huntStock) p.huntStock.ground = Object.fromEntries(Object.entries(p.huntStock.ground).filter(([key]) => p.ground?.[key]).map(([key, stock]) => [key, keepKeys(stock, bundle.items)]));
+  if (p.packs) {
+    for (const pack of p.packs) {
+      pack.items = keepKeys(pack.items, bundle.items);
+      if (pack.drops) pack.drops = pack.drops.map((item) => (item !== null && item in bundle.items ? item : null));
+      if (pack.batches) pack.batches = keepKeys(pack.batches, bundle.items);
+    }
+    p.packs = p.packs.filter((pack) => Object.keys(pack.items).length > 0);
+    if (p.packs.length === 0) delete p.packs;
+  }
   p.wear = keepKeys(p.wear, bundle.items);
   p.made = keepKeys(p.made, bundle.recipes);
   p.quests = keepKeys(p.quests, bundle.quests);

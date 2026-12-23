@@ -9,6 +9,7 @@ import {
   DEFAULT_ITEM_SIZE,
   bagCapacity,
   bagUsed,
+  campBuilt,
   placeRoom,
   attrAt,
   characterLevel,
@@ -31,8 +32,8 @@ import { CONTROLS } from './controls-list';
 import { loadChipFor } from './load';
 import { SettingsApplier } from '../settings-apply';
 import { settingsStorage } from '../settings';
-import { settingsBody } from './settings-window';
-import { sound } from '../audio';
+import { settingsBody, volumeSlider } from './settings-window';
+import { sound, UI_CUE_GAIN } from '../audio';
 import { GAME_TITLE, REPO_URL, REVIEW_KEY } from '../config';
 import {
   type FeedbackContext,
@@ -53,7 +54,7 @@ import type { ActResult } from '../session-surface';
 import { SEARCH_EMPTY, dayRows, doorLine, rowLine, SEARCH_LUCK_LINE, searchRows, ATTRIBUTE_MAX, activeQuests, attributeEffects, bagGroups, classLine, clock, eatLabel, gold, goldCharge, itemBenefit, itemName, journalGroups, visibleSteps, restoreHint, seconds, sellable, stacks, stationGate, stationText, stationUpgrades, toolOpens, wornAt, WORN_WORDS } from '../text';
 import { s1, s1Available } from '../net/s1';
 import { shopGroups } from '../shopstock';
-import { STALL_SLOT, canPlaceStall, directionOf, localMapState, mapPlaces, mapRegions } from '../places';
+import { STALL_SLOT, canPlaceStall, directionOf, localMapState, mapPlaces, mapRegions, stallNote } from '../places';
 import { say } from './dialog';
 import { uiOriginals } from '../cast-scale-ui';
 import { ownFigure } from '../figure-base';
@@ -78,10 +79,13 @@ function panel(ui: UI, title: string, cls = '', options: { subtitle?: string; ac
   const closeBtn = button('Close', () => ui.pop(layer), 'close small');
   const box = h('div', { class: `panel ui-window ${cls}`.trim(), role: 'dialog', 'aria-label': title, tabindex: '-1' }, header ? h('header', null, titleEl, closeBtn) : null, body);
   const el = h('div', { class: 'layer panel-layer' }, box);
+  // a press that began inside and ended outside (text selected with a drag) is no click outside
+  let pressed: EventTarget | null = el;
+  el.addEventListener('pointerdown', (e) => { pressed = e.target; });
   el.addEventListener('click', (e) => {
-    if (e.target === el) ui.pop(layer);
+    if (e.target === el && pressed === el) ui.pop(layer);
   });
-  const layer: Layer = { el };
+  const layer: Layer = { el, windowSound: active !== undefined };
   if (app.session?.started) {
     const entries = [
       ['Gear', openBag, 'I'], ['Skills', openSkills], ['Journal', openJournal, 'J'],
@@ -95,7 +99,7 @@ function panel(ui: UI, title: string, cls = '', options: { subtitle?: string; ac
         'aria-keyshortcuts': key,
         disabled: name === 'Settings' && !app.perf,
         onclick: () => {
-          ui.pop(layer);
+          ui.pop(layer, active === name);
           if (active !== name) open(ui);
         },
       }, name),
@@ -122,7 +126,10 @@ function tabs(names: string[], active: string, onPick: (name: string) => void): 
   return h(
     'nav',
     { class: 'tabs' },
-    names.map((n) => button(n[0]!.toUpperCase() + n.slice(1), () => onPick(n), n === active ? 'tab on' : 'tab')),
+    names.map((n) => button(n[0]!.toUpperCase() + n.slice(1), () => {
+      if (n !== active) sound.sfx('ui', { gain: UI_CUE_GAIN });
+      onPick(n);
+    }, n === active ? 'tab on' : 'tab')),
   );
 }
 
@@ -657,8 +664,10 @@ function itemDetail(ui: UI, p: Panel, s: GameSession, id: string, after: () => v
   if (id === SNARE_ITEM) {
     actions.push(button('Set snare', async () => {
       const r = await s.act({ t: 'set_snare', tile: s.pos, at: s.pos });
-      if (r.ok) p.close();
-      else ui.toast(r.error, 'bad');
+      if (!r.ok) return ui.toast(r.error, 'bad');
+      p.close();
+      // the kernel raises no event for it: without this line the snare only left the bag (G13)
+      ui.toast('Snare set.', 'good');
     }));
   }
   if (item.food) {
@@ -815,9 +824,28 @@ export function openJournal(ui: UI, tab: JournalTab = 'tasks'): void {
   const recipesTab = (): HTMLElement => {
     const known = s.state.player.recipes;
     const hidden = Object.keys(b.recipes).filter((id) => !known.includes(id)).length;
+    // what a camp is built of stands first: the first task asks for a campfire, and it is no recipe
+    const pieces = Object.entries(b.camps).map(([id, c]) => {
+      const base = c.upgrades === undefined ? undefined : (b.camps[c.upgrades]?.title ?? c.upgrades);
+      const art = b.sprites[c.sprite];
+      return h(
+        'div',
+        { class: 'card recipe camp-piece' },
+        // each stands as wide as an item's picture, whatever size it was drawn at
+        sprite(b, c.sprite, art ? (32 * art.density) / Math.max(art.w, art.h) : 2),
+        h(
+          'div',
+          null,
+          h('b', null, c.title),
+          h('div', { class: 'muted' }, `${stacks(b, c.inputs)}, ${seconds(c.active_ms)}`),
+          campBuilt(b, s.state, id) ? h('div', { class: 'muted' }, 'Built') : base ? h('div', { class: 'muted' }, `Built over the ${base}`) : null,
+        ),
+      );
+    });
     return h(
       'div',
       null,
+      pieces.length ? [h('h3', null, 'At a camp'), ...pieces, h('h3', null, 'Recipes')] : null,
       known.map((id) => {
         const r = b.recipes[id]!;
         return h(
@@ -1213,7 +1241,7 @@ export function openMap(ui: UI): void {
         'div',
         { class: 'map-strip' },
         h('span', null, `Day ${day} · ${clock(minuteOfDay(b, s.tick))}`),
-        h('span', null, stall ? 'Your stall · the empty corner' : 'No stall placed'),
+        h('span', null, stallNote(local)),
       ),
       chart,
       h(
@@ -1245,10 +1273,13 @@ export function openMenu(ui: UI): void {
         { class: 'menu-list' },
         button('Map', go(() => openMap(ui))),
         button('Your stall', go(() => openStall(ui))),
-        button(`Sound: ${sound.muted ? 'Off' : 'On'}`, () => {
-          sound.setMuted(!sound.muted);
-          render();
-        }),
+        h('div', { class: 'set-sound-controls' },
+          button(`Sound: ${sound.muted ? 'Off' : 'On'}`, () => {
+            sound.setMuted(!sound.muted);
+            render();
+          }),
+          volumeSlider(sound),
+        ),
         ...(app.perf ? [button('Settings', go(() => openSettings(ui)))] : []),
         button('Controls', go(() => openControls(ui))),
         button('Creators', go(() => openCreators(ui))),
@@ -1446,12 +1477,8 @@ export function openOpeningReview(ui: UI): Promise<void> {
       note,
       h('div', { class: 'actions' }, send, skip),
     );
-    // closing with the Close button or a click outside counts as a skip
-    p.layer.el.addEventListener('click', () => {
-      if (!p.layer.el.isConnected) finish();
-    });
-    const closeBtn = p.layer.el.querySelector('.close');
-    closeBtn?.addEventListener('click', () => finish());
+    // closed in any way, by its cross, a click outside, B or another window's key, it counts as a skip
+    p.layer.onClose = finish;
   });
 }
 
@@ -1569,7 +1596,9 @@ function startOver(ui: UI): void {
     { label: 'Keep playing', value: 'no' },
   ]).then((pick) => {
     if (pick !== 'yes') return;
-    Session.erase();
+    // the reload saves the game on the page as it leaves (page-life.ts): the game itself must know it is gone
+    if (app.session instanceof Session) app.session.forget();
+    else Session.erase();
     location.reload();
   });
 }

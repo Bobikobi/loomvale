@@ -1,11 +1,6 @@
-# Every stream appends its decisions at the end of DECISIONS.md. Merge both sides instead of
-# stopping on a conflict (docs/team/PARALLEL.md). GitHub's own merge button ignores this line,
-# so merge origin/develop into your branch on your machine before the pull request lands.
+# A new decision is a file of its own in decisions/ (docs/team/PARALLEL.md). This line is for the branches that still
+# append at the end of DECISIONS.md: merge both sides instead of stopping on a conflict. GitHub's own merge button
+# ignores it, so merge origin/develop into your branch on your machine before the pull request lands.
 DECISIONS.md merge=union
 # The drafts index is append-only too: both sides' lines are kept (docs/art/REUSE.md "Pruning the drafts store").
 tools/kit-gen/drafts.jsonl merge=union
-# The PixelLab ledger is append-only: both sides' lines are kept (docs/art/DRAWERS.md).
-tools/kit-gen/pixellab-ledger.jsonl merge=union
-tools/kit-gen/pixellab/nightly-log.jsonl merge=union
-# The verdict ledger is append-only too: both sides' lines are kept (tools/src/standards/verdict.ts); a corrected verdict is a new row.
-tools/standards/verdicts.jsonl merge=union

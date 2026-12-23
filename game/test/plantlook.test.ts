@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vitest';
-import { LEAN, LEAN_SPREAD, LIT_LEFT, LIT_RIGHT, MIRRORED, mirroredAt, plantLook } from '../src/plantlook';
+import { appearPictures, LEAN, LEAN_SPREAD, LIT_LEFT, LIT_RIGHT, MIRRORED, mirroredAt, plantLook } from '../src/plantlook';
 
 describe('how a tuft stands', () => {
   const looks = Array.from({ length: 400 }, (_, i) => plantLook(i % 20, Math.floor(i / 20)));
@@ -55,5 +55,14 @@ describe('which natural things stand mirrored', () => {
     for (const name of ['sign', 'shop_sign_food', 'house_small', 'market_stall', 'lantern_post', 'ruin_arch', 'standing_stone', 'totem', 'fence']) {
       expect(tiles.some(([x, y]) => mirroredAt(name, x, y))).toBe(false);
     }
+  });
+});
+
+describe('the picture of a node a reaction makes appear', () => {
+  const slot = (id: string, sprite: string) => ({ id, def: { sprite } });
+  test('deals the drawn variants in turn, so two neighbours differ, and leaves a sprite with one drawing alone', () => {
+    const slots = [slot('a#0', 'k:props/berries_fallen'), slot('m#0', 'k:props/mushroom_patch'), slot('a#1', 'k:props/berries_fallen'), slot('a#2', 'k:props/berries_fallen')];
+    const got = appearPictures(slots, (ref) => ref === 'k:props/berries_fallen_b');
+    expect([...got.values()]).toEqual(['k:props/berries_fallen', 'k:props/mushroom_patch', 'k:props/berries_fallen_b', 'k:props/berries_fallen']);
   });
 });

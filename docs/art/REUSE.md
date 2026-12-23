@@ -78,8 +78,9 @@ Example companion record (replace placeholders with actual evidence):
 
 The owner's rule (2026-10-30): the world is large and every good drawing is kept for
 it, in one place that no session's clean-up can lose. That place is the drafts
-store, `Bobikobi/GAME-art-drafts` (private, releases only) with its index
-`tools/kit-gen/drafts.jsonl` in this repo (PRODUCTION_LINE.md section 3).
+store, `Bobikobi/GAME-art-drafts` (private, releases only) with its index: a new row goes to the private record repo,
+the rows of before are in `tools/kit-gen/drafts.jsonl` here ([DRAWERS.md](DRAWERS.md),
+"Drafts are kept"). Outside the team your rows stay in your own `.scratch`.
 
 - **A `.scratch` folder is a workbench, not a shelf.** Before a task hands back,
   every distinct draft it made or found is pushed with `pnpm art:drafts push` and
@@ -90,7 +91,7 @@ store, `Bobikobi/GAME-art-drafts` (private, releases only) with its index
   before `art:drafts verify` shows its reusable drafts in the store.
   `pnpm art:stray` lists every art file under a registered worktree's `.scratch`,
   `assets/gen` or run folder whose hash is not in the index (exit 1 when any, 0 when
-  none), and `pnpm check` prints its count as a `!` line. Build output (`dist*`, `*-dist`) and captures
+  none). `pnpm check` looks only in the worktree it runs in and prints that count as a `!` line. Build output (`dist*`, `*-dist`) and captures
   (`e2e*`, `shots*`, and those taken for a pick or a review: `refs`, `ref-*`,
   `stills*`, `owner-*`, `*-pick`) are regenerable and are not listed.
 
@@ -167,9 +168,9 @@ unknown. A word counts as a pose only when two of body, verb and view meet in on
 - `pnpm art:drafts tag --dry` shows what the tagger would write (share each rule filled, groups, leftovers); without `--dry` it
   appends amendment lines, once; a second run adds nothing. `--leftovers DIR` writes one contact sheet per source label and run
   for the drafts code cannot tag, to be sorted by eye. `--set-cutover` records the index size in `tools/art/tags-cutover.json`.
-- `pnpm art:drafts pages` regenerates [ANIM_INDEX.md](ANIM_INDEX.md) (+ `.json`: bodies by verb and view, each cell `in game`,
-  `draft only` or `missing`) and [DRAFTS_SUMMARY.md](DRAFTS_SUMMARY.md) (counts by subject, status, pool, route and the leftovers).
-  `pnpm check` prints a `!` when either page is not what the index makes now. Both are generated: never edit them by hand.
+- `pnpm art:drafts pages` writes ANIM_INDEX (`.md`, `.json`: bodies by verb and view, each cell `in game`, `draft only` or `missing`) and DRAFTS_SUMMARY
+  (counts by subject, status, pool, route and the leftovers) beside the private rows, or in `--out DIR`. [ANIM_INDEX.md](ANIM_INDEX.md) and
+  [DRAFTS_SUMMARY.md](DRAFTS_SUMMARY.md) here are as of 22.12.2026.
 - **A new draft enters tagged.** `pnpm art:drafts push ... --subject elf --verb idle --view front` (for every picture of the push)
   and the same three keys on a `kit:gen` spec entry record the tags (`tag_by: push`); what they leave out the rules fill. `pnpm
   check` prints a `!` for a draft added after the cutover with no subject, verb or view. It is a warning for now; it can become
@@ -177,7 +178,7 @@ unknown. A word counts as a pose only when two of body, verb and view meet in on
 
 ## The image library
 
-A view of the index for the owner: one page of every draft in `tools/kit-gen/drafts.jsonl`, with amendments folded in, in
+A view of the index for the owner: one page of every draft in the index, with amendments folded in, in
 sections by tool (PixelLab, Blender, Kaggle, Codex, and the rest), chips with counts, search, review states, and a filter by
 creation date (from/to, today, 7 and 30 days, one button per month, and "no date" for drafts no fallback can date). The
 lightbox shows the prompt, seed, review, its note and who gave it. It is a view like any gallery here: the index stays the
@@ -188,7 +189,7 @@ catalogue.
   and a line in the log. It prints how many dates each fallback filled (`at`, a source's `at`, a timestamp in a source's
   file name, the store tag's day) and how many stay undated.
 - `tools/art-library/` holds the `systemd --user` units that keep the page current: a 10 minute timer that rebuilds only when
-  `origin/develop`'s index (or the owner's `reviews.jsonl`) changed, from a clean checkout of its own, and `serve.py`, a server on
+  the index (or the owner's `reviews.jsonl`) changed, from a clean checkout of its own, and `serve.py`, a server on
   `127.0.0.1:8741` that also saves the owner's choices. Its README says how they are installed.
 - **Filters from the tags.** Four selects (subject, verb, view, status) read the same fields as `art:drafts find`, each listing
   the values the others leave, with counts.
@@ -197,7 +198,7 @@ catalogue.
   request. A state is the owner's own when it came from a click on the page or from an amendment stamped `owner` or `elad`; the
   agents' sort of 30.10 is shown as an agent's, "לא מוין ידנית" lists what he has not decided, and "מיינת X מתוך N" counts his.
   Choices are appended to `reviews.jsonl` in the page's folder and win over any agent's state on a rebuild. `pnpm art:library:land`
-  carries them into this index as amendment lines on a fresh branch and pull request (`--apply`, `--pr`); the manager lands it.
+  carries them into the index as amendment lines (`--apply`; without it, it counts).
   Archive only sets a state. Files leave the store only through `pnpm art:prune` (see "Pruning the drafts store"); the page skips a removed draft.
 
 ### Manager rules: tags the name rules could not read (public #968 part 2)
@@ -232,7 +233,7 @@ must-remove and a must-keep fixture for each.
 | Rule | Removes | Never when |
 |---|---|---|
 | R1 `owner-archive` | a draft the owner archived by hand (the page's `reviews.jsonl`, or an index archive stamped `owner`/`elad`) | his page says keep, or it is reviewed keep/rework/reuse-parts in the index |
-| R2 `pick-lost` | a draft whose every source is an option of a closed owner pick that lost (`tools/kit-gen/prune/pick-closes.json`) | a source is in the close's `keep` list (every bite, the R2b wolf, the R3 poses) |
+| R2 `pick-lost` | a draft whose every source is an option of a closed owner pick that lost (`prune/pick-closes.json` of the job files, [DRAWERS.md](DRAWERS.md)) | a source is in the close's `keep` list (every bite, the R2b wolf, the R3 poses) |
 | R3 `old-era` | a draft made for the 16 px or 32 px game, dated on or before 2026-10-18 (the 64 px decision), or named as one | a file uses it; it is undated and the name does not say 16/32 px |
 | R4 `retired-subject` | a draft of a pool entry marked `retired` that no file of `content/` or `docs/design/` still names (a word-bounded grep) | any hit, however old |
 | R5 `duplicate` | a draft whose every file lives on in another draft that is not removed | the other draft is itself removed |
@@ -251,7 +252,7 @@ approves a list by its sha256; `pnpm art:prune --apply --list FILE --go SHA256` 
 from the releases (an empty release too) and appends `{"id","amend":true,"removed":"<code>","at"}` per draft. The cold copy is deleted 30 days later,
 on the manager's word.
 
-**When an owner pick closes**, add its entry to `tools/kit-gen/prune/pick-closes.json` in the same pull request that records the pick (the hub answer, the
+**When an owner pick closes**, add its entry to `jobs/prune/pick-closes.json` in the private record when the pick is recorded (the hub answer, the
 DECISIONS heading, the losing options as regular expressions on a source's label, run and file), then run `pnpm art:prune --dry --only R2`: the report
 names the losers and shows them on a sheet. The run that applies it waits for the manager's word like any other. The kit picks flow (`pnpm art:pick`)
 prints this step when it applies a pick. A weekly dry run is proposed in the pull request that brought this tool, and is not installed.
