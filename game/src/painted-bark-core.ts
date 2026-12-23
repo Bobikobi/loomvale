@@ -54,6 +54,12 @@ export interface Kind {
    * as the painting's shaded boulders do (public #1660).
    */
   tone?: number;
+  /**
+   * The highest share of the stone ramp a crack is drawn at: a line of the kit's ink inside the piece's outline, which the ranking (it blends a pixel with its neighbours) washes out into the lit face. The same
+   * reading calms the kit's specks, dark dots of up to `SPECK_MAX` pixels on that face: each is drawn a little darker than what lies round it. Absent leaves both as ranked; the piece's outer edge
+   * is never touched by it (public #1671).
+   */
+  crack?: number;
 }
 /** A place's bark data: its ramps, its tree kinds, which kit piece is which kind, and the trunks the painting itself shows (a record, measured by ramps.py: L*, hue, chroma of each plate kind's trunk). */
 export interface BarkSet {
@@ -186,6 +192,65 @@ function specks(data: Uint8ClampedArray, w: number, h: number, group: readonly (
   return out;
 }
 
+/** The most pixels a dark mark on a stone's face may hold and be a speck and not a crack. */
+export const SPECK_MAX = 3;
+/** How many pixels in from the piece's edge its face starts (nearer is its outline), and how much darker than the 5 x 5 pixels round it (L*) a speck is. */
+const MARK_IN = 2;
+const SPECK_DROP = 3;
+/** The kit draws a crack in its ink (L*), darker than any shade of a stone's face. */
+const CRACK_INK = 21;
+/** How much darker (L*) than the face round it a calmed speck is drawn. */
+const SPECK_STEP = 3;
+
+/** The dark marks on a stone's face, inside its outline: the pixels of its cracks, and each speck with the pixels beside it (the ranking blends the speck
+ * into them) and the pixel of the face round them whose colour they take. */
+function marksOf(L0: Float32Array, w: number, h: number, cls: readonly (BarkClass | null)[]): { crack: Set<number>; specks: { dot: number[]; halo: number[]; face: number }[] } {
+  const near = [-w - 1, -w, -w + 1, -1, 1, w - 1, w, w + 1];
+  const dark = new Set<number>();
+  const crack = new Set<number>();
+  for (let y = MARK_IN; y < h - MARK_IN; y++) {
+    for (let x = MARK_IN; x < w - MARK_IN; x++) {
+      const i = y * w + x;
+      if (cls[i] !== 'stone') continue;
+      let sum = 0;
+      let inside = true;
+      for (let dy = -MARK_IN; dy <= MARK_IN; dy++) {
+        for (let dx = -MARK_IN; dx <= MARK_IN; dx++) {
+          const q = L0[i + dy * w + dx]!;
+          if (q < 0) inside = false;
+          sum += q;
+        }
+      }
+      if (!inside) continue;
+      if (L0[i]! < CRACK_INK) crack.add(i);
+      else if (L0[i]! < sum / (2 * MARK_IN + 1) ** 2 - SPECK_DROP) dark.add(i);
+    }
+  }
+  const specks: { dot: number[]; halo: number[]; face: number }[] = [];
+  const seen = new Set<number>();
+  for (const start of dark) {
+    if (seen.has(start)) continue;
+    const mark = [start];
+    seen.add(start);
+    for (let n = 0; n < mark.length; n++) {
+      for (const d of near) {
+        const q = mark[n]! + d;
+        if (dark.has(q) && !seen.has(q)) {
+          seen.add(q);
+          mark.push(q);
+        }
+      }
+    }
+    if (mark.length > SPECK_MAX || mark.some((i) => near.some((d) => crack.has(i + d)))) continue;
+    const halo = [...new Set(mark.flatMap((i) => near.map((d) => i + d)))].filter((q) => !dark.has(q));
+    const round = [...new Set(halo.flatMap((i) => near.map((d) => i + d)))].filter((q) => L0[q]! >= 0 && !dark.has(q) && !halo.includes(q)).sort((a, b) => L0[a]! - L0[b]!);
+    const face = round[round.length >> 1];
+    // the halo takes the face's colour only where the kit drew the face's own shade there: a glint or a shaded edge beside a speck stays
+    if (face !== undefined) specks.push({ dot: mark, halo: halo.filter((q) => Math.abs(L0[q]! - L0[face]!) < 1), face });
+  }
+  return { crack, specks };
+}
+
 export interface Recoloured {
   data: Uint8ClampedArray;
   /** the pixels (indices, not offsets) drawn from the wood ramp: the ones a kind's offset and a tree's variant shift */
@@ -209,6 +274,7 @@ export function recolour(data: Uint8ClampedArray, w: number, h: number, piece: s
     cls.push(L0[i]! < 0 ? null : pick(classOf(data[p]!, data[p + 1]!, data[p + 2]!), L0[i]!, Math.floor(i / w) / h));
   }
   // a speck stays in the bark's ranking, so every other pixel keeps the tone it had; only its own colour is replaced, below
+  const marks = kind.crack === undefined ? undefined : marksOf(L0, w, h, cls);
   const dotted = pick === oakPick ? specks(data, w, h, cls) : new Map<number, number[]>();
   for (let i = 0; i < w * h; i++) {
     const k = cls[i];
@@ -245,21 +311,31 @@ export function recolour(data: Uint8ClampedArray, w: number, h: number, piece: s
       if (k !== 'wood') q = liftInk(q, kind.inkFloor ?? 0);
       if (k === 'leaf') q *= 0.88;
       else if (k === 'wood') q *= kind.scale;
-      let m = ramp[Math.min(ramp.length - 1, Math.floor(q * ramp.length))]!;
-      if (k === 'stone' && kind.chroma !== 1) {
-        const [L, a, b] = labOf(...m);
-        m = rgbOf(L, a * kind.chroma, b * kind.chroma);
-      }
+      const tone = (share: number): Rgb => {
+        const c = ramp[Math.min(ramp.length - 1, Math.floor(share * ramp.length))]!;
+        if (k !== 'stone' || kind.chroma === 1) return c;
+        const [L, a, b] = labOf(...c);
+        return rgbOf(L, a * kind.chroma, b * kind.chroma);
+      };
+      const m = tone(q);
+      const low = marks && k === 'stone' ? tone(Math.min(q, kind.crack!)) : m;
       const dim = k === 'wood' ? kind.dim : 1;
       for (let n = i; n < j; n++) {
         const px = g[n]![1];
-        out[px * 4] = m[0] * dim;
-        out[px * 4 + 1] = m[1] * dim;
-        out[px * 4 + 2] = m[2] * dim;
+        const c = marks?.crack.has(px) ? low : m;
+        out[px * 4] = c[0] * dim;
+        out[px * 4 + 1] = c[1] * dim;
+        out[px * 4 + 2] = c[2] * dim;
         if (k === 'wood' && !dotted.has(px)) trunk.push(px);
       }
       i = j;
     }
+  }
+  for (const { dot, halo, face } of marks?.specks ?? []) {
+    const p = face * 4;
+    const [L, a, b] = labOf(out[p]!, out[p + 1]!, out[p + 2]!);
+    for (const i of halo) out.copyWithin(i * 4, p, p + 3);
+    for (const i of dot) out.set(rgbOf(L - SPECK_STEP, a, b), i * 4);
   }
   for (const [i, beside] of dotted) {
     // the leaf of middling lightness among its neighbours

@@ -4423,10 +4423,11 @@ export class PaintedMount {
     this.stepSeats(true);
   }
 
-  /** The kit's oaks and dead trees on stone take their seat once the ground under them can be read (a streamed unit comes late): looked at twice a second. */
+  /** The slow beat: a lift or carry sheet that has arrived gets the ground's stone in it (one a beat), and the kit's oaks and dead trees on stone take their seat once the ground under them can be read (a streamed unit comes late): looked at twice a second. */
   private stepSeats(now = false): void {
     if (!now && this.world.time.now - this.seatsAt < 500) return;
     this.seatsAt = this.world.time.now;
+    this.bark?.stepCarried();
     for (const o of this.kitTrees) if (o.active && seatsOnStone(familyOf(this.bundle, o.texture.key))) this.seatOnStone(o);
   }
 
