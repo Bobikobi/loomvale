@@ -30,6 +30,7 @@ import { bucketCamera } from './filter-bucket';
 import { PREVIEW_QUERY, baseOf, presenceOf, zoomOf } from './painted-presence';
 import { type GroundCircleLook, circleDepth, circleKey, circleOf, insideCircle } from './ground-circle';
 import { type BlocksFile, blockFeet, clearedPieces, closedRings, insidePolygon, standingBlocks } from './painted-blocks';
+import type { Hearth } from './kit-feet';
 import { ART_PX, type Disc, FOOT_DRAWN, FOOT_RADIUS, trunkDiscsOf } from './walking';
 import { PaintedBark, barkSetOf } from './painted-bark';
 import { whereItShows } from './fog-skip';
@@ -2384,6 +2385,25 @@ export class PaintedMount {
   ringFire(): { x: number; y: number; under: number } | undefined {
     const ring = this.baseMode ? ringFireSpot(this.rests, this.pictureIds, this.scene.objects) : undefined;
     return ring && { x: this.x0 * T + ring.at[0] / ART, y: this.y0 * T + ring.at[1] / ART, under: this.y0 * T + (ring.behind + 1) / ART - 0.02 };
+  }
+
+  /** The camp's fire on this land in the world's art px, for the player's feet: where it stands on the painted ring, and the ring's own ground on a land that keeps it. */
+  hearth(): Hearth {
+    const at = this.hearthFoot();
+    if (!at) return {};
+    const foot: [number, number] = [at[0] * ART, at[1] * ART];
+    if (!this.ringFire()) return { foot };
+    const stones = this.scene.objects.filter((o) => this.rests!.hearth!.pieces.includes(pieceOf(this.pictureIds, o.i) ?? ''));
+    const [x, y] = [this.x0 * T * ART, this.y0 * T * ART];
+    return {
+      foot,
+      ring: {
+        left: x + Math.min(...stones.map((o) => o.x0)),
+        right: x + Math.max(...stones.map((o) => o.x0 + o.w)),
+        top: y + Math.min(...stones.map((o) => o.y0)),
+        bottom: y + Math.max(...stones.map((o) => o.y0 + o.h)),
+      },
+    };
   }
 
   /** Whether the painting holds a map prop itself (the town lantern is its painted lamp): the game then draws no sprite and hangs no second light there. */

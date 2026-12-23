@@ -23,6 +23,7 @@ import {
   hourOf,
   valleyDay,
   isSeed,
+  makeStepRule,
   makeWalkable,
   migrateState,
   newState,
@@ -357,7 +358,7 @@ export class Session implements GameSession {
     const walkable = makeWalkable(bundle, kitFeet);
     const [x, y] = file.pos;
     session.pos = walkable(x, y, state.player) && state.player.at.join() === stoodAt ? [x, y] : [state.player.at[0], state.player.at[1]];
-    if (!walkable(session.pos[0], session.pos[1], state.player)) session.pos = [bundle.map.spawn.x, bundle.map.spawn.y];
+    if (!walkable(session.pos[0], session.pos[1], state.player)) session.pos = besideOf(bundle, walkable, state, session.pos) ?? [bundle.map.spawn.x, bundle.map.spawn.y];
     // the map: what an older save remembers of places, plus what it has walked since; the
     // slots it visited are places it has stood in, so they are named too
     for (const id of Array.isArray(file.seen) ? file.seen : []) {
@@ -701,6 +702,13 @@ function storedText(): string | null | undefined {
   } catch {
     return undefined;
   }
+}
+
+/** The open tile a step from `at`, nearest to the viewer first: where a save kept on a prop's or a camp piece's own tile opens in a door that shuts the whole tile. */
+function besideOf(bundle: Bundle, walkable: ReturnType<typeof makeWalkable>, state: State, [x, y]: readonly [number, number]): [number, number] | undefined {
+  const stepOpen = makeStepRule(bundle);
+  const near: [number, number][] = [[x, y + 1], [x - 1, y], [x + 1, y], [x, y - 1]];
+  return near.find(([tx, ty]) => walkable(tx, ty, state.player) && stepOpen(x, y, tx, ty));
 }
 
 function readSave(): SaveFile | undefined {
