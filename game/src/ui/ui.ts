@@ -50,6 +50,7 @@ import { seaView } from '../sea';
 import { say, type Option } from './dialog';
 import { STONE_RESTORE, STONE_SPEAKER } from '../stone';
 import { carveName } from './carve';
+import { standAside } from './clear-figure';
 import { button, h, sprite } from './dom';
 import { miniMapSvg } from './map';
 import { BANNER_MS, banner, feedback } from './feedback';
@@ -788,6 +789,8 @@ export class UI {
   setPrompt(label: string): void {
     this.promptEl.hidden = label === '';
     this.promptEl.replaceChildren(h('b', null, 'A'), ' ', label);
+    // after a frame: the camera of a room just entered writes its view when it first draws
+    if (label && typeof requestAnimationFrame === 'function') requestAnimationFrame(() => standAside(this.promptEl, app.world?.figureOnPage?.()));
   }
 
   toast(text: string, tone: Tone = 'info', icon?: string): void {

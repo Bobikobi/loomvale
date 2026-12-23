@@ -290,8 +290,8 @@ async function run(page: Page, url: string, phone: boolean): Promise<void> {
 }
 
 /**
- * Gear and Skills have no header, so no cross of their own: on the phone on its side the strip's Close is the way out (queue key phone-bag-close). Each window opens, the strip
- * (five entries and the Close) stays inside the 844 px screen with no two controls overlapping, the Close is the strip's last control in focus order, and one tap on it
+ * Gear and Skills have no header, so no cross of their own: on the phone on its side the strip's Close is the way out (queue key phone-bag-close), and it stands in the window's
+ * top right corner like every other window's. Each window opens, the strip (five entries and the Close) stays inside the 844 px screen with no two controls overlapping, the Close is the strip's last control in focus order, and one tap on it
  * leaves no window layer standing.
  */
 async function headerlessWindowsClose(page: Page): Promise<void> {
@@ -314,6 +314,12 @@ async function headerlessWindowsClose(page: Page): Promise<void> {
     })()`);
     if (strip.bad.length > 0) throw new Error(`${window}: the window strip is not whole at 844 px: ${strip.bad.join('; ')}`);
     if (!strip.lastIsClose) throw new Error(`${window}: the Close is not the strip's last control in focus order`);
+    const inside = await page.eval<boolean>(`(() => {
+      const panel = document.querySelector('.panel-layer > .panel').getBoundingClientRect();
+      const r = document.querySelector('.panel-layer .window-menu .btn.close').getBoundingClientRect();
+      return r.left >= panel.left && r.right <= panel.right + 0.5 && r.top >= panel.top && r.bottom <= panel.bottom;
+    })()`);
+    if (!inside) throw new Error(`${window}: the Close is not inside the window`);
     const [width, height] = strip.size;
     if (width < 48 || height < 48) throw new Error(`${window}: the Close is ${strip.size.join(' x ')} px, under the 48 px touch size`);
     await page.tap('.window-menu .btn.close', 'Close');

@@ -12,7 +12,7 @@ import { createReadStream, existsSync, mkdirSync, statSync } from 'node:fs';
 import { createServer, type Server } from 'node:http';
 import { dirname, extname, join, normalize, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { Browser, type Page } from './cdp';
+import { Browser, byText, sleep, type Page } from './cdp';
 import { PHONE, PORTRAIT_PHONE } from './viewports';
 import { TAKE_GROUND, carveIn, seedQuery } from './wakes';
 
@@ -73,6 +73,100 @@ interface Box {
   y: number;
   w: number;
   h: number;
+}
+
+/** Whether an element (and the name plate over a dialogue) shares no area with the player's figure and stays on the screen. */
+const CLEAR_OF_FIGURE = (selectors: string) => `(() => {
+  const f = __game.world.figureOnPage();
+  const out = [];
+  for (const el of document.querySelectorAll('${selectors}')) {
+    const r = el.getBoundingClientRect();
+    if (r.width === 0) continue;
+    if (r.left < f.r && f.l < r.right && r.top < f.b && f.t < r.bottom) out.push(el.className + ' stands on the figure');
+    if (r.left < -0.5 || r.right > innerWidth + 0.5 || r.top < -0.5 || r.bottom > innerHeight + 0.5) out.push(el.className + ' leaves the screen');
+  }
+  return { out, figure: f };
+})()`;
+
+async function clearOfFigure(page: Page, selectors: string, what: string): Promise<void> {
+  const seen = await page.eval<{ out: string[] }>(CLEAR_OF_FIGURE(selectors));
+  if (seen.out.length) throw new Error(`${what}: ${seen.out.join('; ')} ${JSON.stringify(seen)}`);
+}
+
+async function talkClearsFigure(page: Page): Promise<void> {
+  await page.eval(`__game.ui.closeAll(); void __game.ui.talk('core/trader')`);
+  for (let i = 0; i < 12 && !(await page.eval<boolean>(`!!document.querySelector('.dialog-options:not([hidden]) button')`)); i++) {
+    await page.eval(`__game.controls.press('a')`);
+    await sleep(200);
+  }
+  await page.waitFor(`!!document.querySelector('.dialog-options:not([hidden]) button')`, "Pell's choices", 10_000);
+  await clearOfFigure(page, '.dialog, .dialog-name', "Pell's choices");
+  await page.screenshot(join(OUT, 'landscape-talk.png'));
+  await page.eval(`__game.ui.closeAll()`);
+  console.log('landscape: the talk box stands beside the figure');
+}
+
+/** The stall opens with its name and its first row of places whole in its window. */
+async function stallOpensWhole(page: Page): Promise<void> {
+  await page.eval(`__game.ui.closeAll(); __game.ui.handle('menu')`);
+  await page.tapWhere(byText('.panel.menu .menu-list button', 'Your stall', true), 'Your stall', 10_000);
+  await page.waitFor(`document.querySelectorAll('.shop-slot').length === 6`, 'the six places', 10_000);
+  await sleep(300);
+  const seen = await page.eval<{ title: boolean; first: number; scrolled: number }>(`(() => {
+    const top = document.querySelector('.panel.stall .window-top');
+    const view = top.getBoundingClientRect();
+    const inside = (el) => { const r = el.getBoundingClientRect(); return r.height > 0 && r.top >= view.top - 0.5 && r.bottom <= Math.min(view.bottom, innerHeight) + 0.5; };
+    return { title: inside(top.querySelector('.cell-title')), first: [...top.querySelectorAll('.shop-slot')].slice(0, 2).filter(inside).length, scrolled: top.scrollTop };
+  })()`);
+  if (!seen.title || seen.first !== 2 || seen.scrolled) throw new Error(`the stall does not open whole: ${JSON.stringify(seen)}`);
+  await page.screenshot(join(OUT, 'landscape-stall.png'));
+  console.log('landscape: the stall opens with its title and a whole first row');
+}
+
+/** A window whose words run past its edge says so; its cross is inside it. */
+async function cutWindowsSayMore(page: Page): Promise<void> {
+  for (const name of ['Menu', 'Controls']) {
+    await page.eval(`__game.ui.closeAll(); __game.ui.handle('menu')`);
+    if (name !== 'Menu') await page.tapWhere(byText('.panel.menu .menu-list button', name, true), name, 10_000);
+    await sleep(400);
+    const seen = await page.eval<{ cut: boolean; mark: boolean; close: boolean }>(`(() => {
+      const panel = [...document.querySelectorAll('.panel')].at(-1);
+      const body = panel.querySelector('.panel-body');
+      const box = panel.getBoundingClientRect();
+      const within = (el) => { const r = el.getBoundingClientRect(); return r.width > 0 && r.left >= box.left - 0.5 && r.right <= box.right + 0.5 && r.top >= box.top - 0.5 && r.bottom <= box.bottom + 0.5; };
+      const mark = panel.querySelector('.more-below');
+      return { cut: body.scrollHeight > body.clientHeight + 1, mark: !!mark && !mark.hidden && within(mark), close: within(panel.querySelector('header .btn.close')) };
+    })()`);
+    if (seen.cut !== seen.mark) throw new Error(`${name}: ${seen.cut ? 'words run past the edge with no sign of more' : 'a sign of more with nothing more'}`);
+    if (!seen.close) throw new Error(`${name}: the cross is not inside the window`);
+    console.log(`landscape: ${name} ${seen.cut ? 'says there is more' : 'is whole'}`);
+  }
+}
+
+/** The skill tree opens with no spoke's name under its zoom buttons. */
+async function treeClearOfTools(page: Page): Promise<void> {
+  await page.eval(`__game.ui.closeAll(); __game.ui.handle('bag')`);
+  await page.tap('.window-menu .window-entry', 'Skills');
+  await page.waitFor(`document.querySelectorAll('.tree-label.tree-spoke').length > 0`, 'the tree', 10_000);
+  await sleep(500);
+  const under = await page.eval<string[]>(`(() => {
+    const t = document.querySelector('.tree-tools').getBoundingClientRect();
+    return [...document.querySelectorAll('.tree-label')].filter((l) => { const r = l.getBoundingClientRect(); return r.width > 0 && r.left < t.right && t.left < r.right && r.top < t.bottom && t.top < r.bottom; }).map((l) => l.textContent);
+  })()`);
+  if (under.length) throw new Error(`under the tree's buttons: ${under.join(', ')}`);
+  await page.screenshot(join(OUT, 'landscape-skills.png'));
+  await page.eval(`__game.ui.closeAll()`);
+  console.log('landscape: no name lies under the tree\'s buttons');
+}
+
+/** At the door of a room the "Leave" label leaves the figure in sight. */
+async function leaveClearsFigure(page: Page): Promise<void> {
+  await page.eval(`__game.ui.closeAll(); void __game.world.enter('core/trader')`);
+  await page.waitFor(`!!__game.world.room && __game.world.room.ready && !document.querySelector('.prompt').hidden && /Leave/.test(document.querySelector('.prompt').textContent)`, 'the Leave label at the door', 30_000);
+  await sleep(600);
+  await clearOfFigure(page, '.prompt', 'the Leave label');
+  await page.screenshot(join(OUT, 'landscape-leave.png'));
+  console.log('landscape: the Leave label stands beside the figure');
 }
 
 /** The buttons are round: two overlap when their centers are nearer than their two radii. */
@@ -184,6 +278,12 @@ async function main(): Promise<void> {
     await page.eval(`__game.controls.press('b')`);
     await page.waitFor(`!document.querySelector('#ui > .layer')`, 'B to close the menu', 5000);
     console.log("landscape: the column's Menu opens the menu, B closes it");
+
+    await talkClearsFigure(page);
+    await stallOpensWhole(page);
+    await cutWindowsSayMore(page);
+    await treeClearOfTools(page);
+    await leaveClearsFigure(page);
 
     if (page.errors.length > 0) throw new Error(`page errors:\n${page.errors.join('\n')}`);
   } catch (err) {

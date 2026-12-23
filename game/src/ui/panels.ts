@@ -59,6 +59,7 @@ import { say } from './dialog';
 import { uiOriginals } from '../cast-scale-ui';
 import { ownFigure } from '../figure-base';
 import { button, h, sprite } from './dom';
+import { markMore } from './more-below';
 import { treeScreen, type TreeMemo } from './tree';
 import { mapSvg, placeKind } from './map';
 import { bagwinBag, BAG_ITEM, WORN_SLOT, fillSlot, ghostFor, phoneView } from './bagwin';
@@ -109,6 +110,7 @@ function panel(ui: UI, title: string, cls = '', options: { subtitle?: string; ac
     el.prepend(layer.menu);
   }
   ui.push(layer);
+  if (header) markMore(body, box);
   (header ? closeBtn : box).focus({ preventScroll: true });
   return { layer, body, close: () => ui.pop(layer) };
 }

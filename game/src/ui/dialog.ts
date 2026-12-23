@@ -6,6 +6,7 @@
 import { app } from '../app';
 import { sound } from '../audio';
 import { voicePitch } from '../audio/spatial';
+import { standBeside } from './clear-figure';
 import { button, h } from './dom';
 import type { Layer, UI } from './ui';
 
@@ -40,11 +41,14 @@ export function say(ui: UI, speaker: string | null, pages: string[], options: Op
     const voiced = speaker !== null && Object.values(app.bundle.npcs).some((n) => n.name === speaker);
     const pitch = voiced ? voicePitch(speaker ?? '') : 0;
 
+    const place = () => standBeside(el, box, app.world?.figureOnPage?.());
+
     const finish = (value: string | null) => {
       if (done) return;
       done = true;
       sound.sfx('click', { detune: 0 });
       window.clearInterval(timer);
+      window.removeEventListener?.('resize', place);
       ui.pop(layer);
       resolve(value);
     };
@@ -146,6 +150,8 @@ export function say(ui: UI, speaker: string | null, pages: string[], options: Op
       },
     };
     ui.push(layer);
+    place();
+    window.addEventListener?.('resize', place);
     showLine();
   });
 }
