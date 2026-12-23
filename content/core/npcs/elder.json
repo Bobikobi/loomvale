@@ -159,6 +159,7 @@
         ]
       },
       "locked": "The door is locked.",
+      "bed": true,
       "note": "My map of the ruins. I marked the arch at the north end. After dark, they say."
     }
   }

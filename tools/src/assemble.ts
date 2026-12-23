@@ -747,7 +747,7 @@ function checkReferences(b: Bundle, origin: Record<string, string>, issues: Issu
     if (!b.items[id]) err(owner, where, `no item "${id}" exists`);
   };
   const sprite = (owner: string, where: string, ref: string) => {
-    if (!b.sprites[ref]) err(owner, where, `no sprite "${ref}" in any kit`);
+    if (!b.sprites[ref]) err(owner, where, `no sprite "${ref}" in any kit: list it under kit.sprites in content/kit/${ref.split('/')[0]}/kit.json (docs/creators/README.md, "Your own art")`);
   };
   const slotFill: Record<string, string[]> = {};
   const place = (owner: string, type: string, slotId: string) => {
@@ -1058,6 +1058,22 @@ function checkMap(b: Bundle, origin: Record<string, string>, issues: Issue[]): v
     movedSeen.add(key);
     if (r.x >= m.width || r.y >= m.height) err(`map.moved_nodes.${i}`, 'lies past the edge of the map');
   });
+  // a prop or a loose stone the map moved: the row names a thing that is there, and a tile it has left
+  const movedThing = (where: string, seen: Set<string>, who: string, now: { x: number; y: number } | undefined, r: { x: number; y: number }) => {
+    const key = `${who} ${r.x},${r.y}`;
+    if (seen.has(key)) err(where, `the old tile ${r.x},${r.y} of ${who} is listed twice`);
+    seen.add(key);
+    if (!now) err(where, `there is no ${who} on the map`);
+    else if (now.x === r.x && now.y === r.y) err(where, `${who} still stands on ${r.x},${r.y}: a row names a tile it has left`);
+    if (r.x >= m.width || r.y >= m.height) err(where, 'lies past the edge of the map');
+  };
+  const movedProps = new Set<string>();
+  (m.moved_props ?? []).forEach((r, i) => {
+    movedThing(`map.moved_props.${i}`, movedProps, `prop "${r.id}"`, m.props.find((p) => p.id === r.id), r);
+    if (!Object.values(b.searchables).some((s) => s.place.prop === r.id)) err(`map.moved_props.${i}.id`, `nothing is searched at "${r.id}": the row speaks to a logged search only`);
+  });
+  const movedStones = new Set<string>();
+  (m.moved_stones ?? []).forEach((r, i) => movedThing(`map.moved_stones.${i}`, movedStones, `stone spot ${r.spot}`, m.stones?.spots[r.spot], r));
   // the tiles a slot names for its nodes or dig spots: open ground of its own, one for each
   const shut = staticSolid(m);
   m.slots.forEach((slot, n) => {
