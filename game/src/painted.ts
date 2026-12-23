@@ -81,7 +81,7 @@ import { DAY_LIGHT, dayLit, daySun, dayWeight, wallOffset } from './day-light';
 import { type Heights, type PieceHeight, heightOf, inFrontOfLine, parseHeights } from './painted-heights';
 import { type Rests, cutLip, hearthAlpha, hearthSpot, lostRests, parseRests, restOf, paintsProp, sunkPieces } from './painted-rests';
 import { clusterRects, standingReach, standingRegionSteps, type Rect, type RegionBuffers, type Standing } from './standing';
-import { type Stands, castlessBoxes, parseStands } from './painted-stand';
+import { type Stands, castlessBoxes, type LightRows, lightRowSteps, litStand, lowestRow, parseStands, type PieceStand } from './painted-stand';
 import { PaintedStand } from './painted-stand-draw';
 import { decodeFootLine, footLineOk, type FootLine, type SheetPixels } from './painted-depth';
 import { coloursNear, type CasterView, type SheetMaps } from './pool-casters';
@@ -941,6 +941,8 @@ function mirrorSafe(s: Phaser.GameObjects.Sprite): void {
 }
 /** B4c: the framebuffer warm-up starts at first light's settle, or this long after the mount when first light is not near (a walk that starts far from the valley) */
 const WARM_AFTER_MS = 5000;
+/** The most a frame spends making the named pieces' ground rows ahead of the night (stepLightRows). */
+const ROWS_SLICE_MS = 1;
 function bucketUp(n: number): number {
   const b = Math.ceil(n / FILTER_BUCKET) * FILTER_BUCKET;
   return b + ((b - n) & 1);
@@ -2112,8 +2114,20 @@ export class PaintedMount {
     if (raw && !this.stands) console.warn(`painted: ${this.scene.id}'s stand file was refused, its pieces are drawn whole`);
   }
 
+  /** The reading the night's light takes for a picture (painted-stand.ts litStand); none under `?hold=norows`, a proof's lever that lights every piece from its one foot row. */
+  private litStandOf(pic: number): PieceStand | undefined {
+    return this.hold.has('norows') ? undefined : litStand(this.stands, pieceOf(this.pictureIds, pic));
+  }
+
   /** the boxes of a piece's parts that cast nothing (painted-stand.ts castlessBoxes), by picture; read once, none for a leaning piece (its frame is a sheared copy) */
   private castlessKept = new Map<number, { castless?: [number, number, number, number][] }>();
+  /** how far under its picture's last row a piece's lowest part meets the ground, world px (a gable whose wall another piece draws), by picture: a light there reaches it too */
+  private dropKept = new Map<number, number>();
+  private dropOf(pic: number, h: number): number {
+    let got = this.dropKept.get(pic);
+    if (got === undefined) this.dropKept.set(pic, (got = Math.max(0, lowestRow(this.litStandOf(pic)) + 1 - h) / ART));
+    return got;
+  }
   private castlessOf(pic: number): { castless?: [number, number, number, number][] } {
     let got = this.castlessKept.get(pic);
     if (!got) {
@@ -4318,18 +4332,69 @@ export class PaintedMount {
     // a lamp's lit glass: the emitters file's box, in the piece's own pixels (pool-casters.ts glassTexel shows it at its light's colour while the light burns)
     const glass = this.glassOf(i, o.w, o.h, colour);
     if (glass) maps.glass = glass;
+    // where each part of it meets the ground, for a piece the stand file names
+    maps.rows = this.lightRowsOf(i);
     this.pieceMapsOf.set(i, maps);
     return maps;
+  }
+
+  /** each named piece's ground rows as the night's pool reads them (painted-stand.ts lightRowSteps), by its index: null where it stands on its one foot row */
+  private rowsOf = new Map<number, LightRows | null>();
+  private rowsJob?: { i: number; steps: Generator<void, LightRows | undefined, void> };
+  /** the named pieces whose rows are not made yet */
+  private rowsLeft?: number[];
+
+  /** The making of piece `i`'s ground rows, or undefined for a piece lit from its one foot row (litStandOf). */
+  private rowsMaker(i: number): Generator<void, LightRows | undefined, void> | undefined {
+    const o = this.scene.objects[i];
+    const st = o && this.litStandOf(o.i);
+    return st && lightRowSteps(st, o!.fy - o!.y0, o!.w, o!.h, this.stand?.groundOf(o!.i));
+  }
+
+  /** Piece `i`'s ground rows, finished now if the day has not made them yet (a player who wakes at night). */
+  private lightRowsOf(i: number): LightRows | undefined {
+    let had = this.rowsOf.get(i);
+    if (had === undefined) {
+      const steps = this.rowsJob?.i === i ? this.rowsJob.steps : this.rowsMaker(i);
+      let step = steps?.next();
+      while (step && !step.done) step = steps!.next();
+      this.rowsOf.set(i, (had = (step?.value as LightRows | undefined) ?? null));
+      if (this.rowsJob?.i === i) this.rowsJob = undefined;
+    }
+    return had ?? undefined;
+  }
+
+  /** The named pieces' ground rows made ahead of the night once the land is up, a piece at a time, at most ROWS_SLICE_MS a frame. */
+  private stepLightRows(): boolean {
+    if (this.rowsLeft?.length === 0 && !this.rowsJob) return false;
+    if (!this.settled()) return false;
+    this.rowsLeft ??= this.stands ? this.scene.objects.flatMap((o, i) => (this.stands!.pieces[pieceOf(this.pictureIds, o.i) ?? ''] ? [i] : [])) : [];
+    const t0 = performance.now();
+    do {
+      if (!this.rowsJob) {
+        const i = this.rowsLeft.pop();
+        if (i === undefined) return true;
+        const steps = this.rowsOf.has(i) ? undefined : this.rowsMaker(i);
+        if (!steps) continue;
+        this.rowsJob = { i, steps };
+      }
+      const step = this.rowsJob.steps.next();
+      if (step.done) {
+        this.rowsOf.set(this.rowsJob.i, step.value ?? null);
+        this.rowsJob = undefined;
+      }
+    } while (performance.now() - t0 < ROWS_SLICE_MS);
+    return true;
   }
 
   /**
    * The standing pieces of the land shown inside `view` (world px) that the night's pool lights by their relief, as casters: each with its sprite, its index and its rest
    * rectangle (CasterView, the piece's own cut at 0, 0). Not the ground cover (grass, tufts, ferns: they lie in the ground's light) nor the wood's mass (drawn under all).
    */
-  pieceCasters(view: Phaser.Geom.Rectangle): { spr: Phaser.GameObjects.Sprite; i: number; view: CasterView; coverFrom: number }[] {
+  pieceCasters(view: Phaser.Geom.Rectangle): { spr: Phaser.GameObjects.Sprite; i: number; view: CasterView; coverFrom: number; drop: number }[] {
     if (this.hold.has('noplatecast')) return [];
     const [ox, oy] = this.origin;
-    const out: { spr: Phaser.GameObjects.Sprite; i: number; view: CasterView; coverFrom: number }[] = [];
+    const out: { spr: Phaser.GameObjects.Sprite; i: number; view: CasterView; coverFrom: number; drop: number }[] = [];
     for (const [k, spr] of this.sprites.entries()) {
       const o = this.spriteObj[k];
       if (!o || !spr.visible || spr.alpha <= 0 || spr.texture.key === '__DEFAULT' || GROUND_COVER.has(o.kind) || isMassPiece(o, this.scene)) continue;
@@ -4339,7 +4404,7 @@ export class PaintedMount {
       const bh = o.h / ART;
       if (bx + bw <= view.x || bx >= view.right || by + bh <= view.y || by >= view.bottom) continue;
       // the sprites are made in the order of the scene's objects, so a sprite's place is its piece's
-      out.push({ spr, i: k, view: { bx, by, bw, bh, cutX: 0, cutY: 0, cutW: o.w, cutH: o.h, flipX: false, footY: oy + (o.fy + 1) / ART, ...this.castlessOf(o.i) }, coverFrom: this.stand?.depthOf(o.i) ?? spr.depth });
+      out.push({ spr, i: k, view: { bx, by, bw, bh, cutX: 0, cutY: 0, cutW: o.w, cutH: o.h, flipX: false, footY: oy + (o.fy + 1) / ART, ...this.castlessOf(o.i) }, coverFrom: this.stand?.depthOf(o.i) ?? spr.depth, drop: this.dropOf(o.i, o.h) });
     }
     return out;
   }
@@ -5063,6 +5128,7 @@ export class PaintedMount {
       ['light', () => this.applyLight()],
       ['warm', () => this.stepPoolWarm()],
       ['seetex', () => this.stepSeeTexWarm()],
+      ['rows', () => this.stepLightRows()],
     ];
     for (const [name, fn] of items) {
       // the light is the frame's own picture (it runs on this frame's data, design item 5): it is never left for the next frame, the other items are
