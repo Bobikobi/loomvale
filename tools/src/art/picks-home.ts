@@ -11,11 +11,12 @@
  */
 import { randomBytes } from 'node:crypto';
 import { appendFileSync, existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
-import { dirname, join, relative } from 'node:path';
+import { dirname, join, relative, resolve } from 'node:path';
 import { isDeepStrictEqual } from 'node:util';
 
 import { gitReader } from '../decisions/base.js';
-import { jobsFile } from './jobs-home.js';
+import { jobsFile, onlyHere } from './jobs-home.js';
+import { ROOT } from './queue.js';
 
 export const PICKS_FILE = 'picks.jsonl';
 export const PICKS_MANIFESTS = /^tools\/kit-gen\/[a-z0-9-]+\.manifest\.jsonl$/;
@@ -52,6 +53,7 @@ export function withHeld<T extends object>(line: T, rows: readonly HeldRow[]): T
 
 /** Write the private fields of these lines down, read them back, and answer the public lines: a line may lose its fields only after this returned. */
 function hold(root: string, manifest: string, lines: readonly Line[]): Line[] {
+  if (resolve(root) !== ROOT && onlyHere(root, PICKS_FILE) === null) throw new Error(`${root} is a copy, not this checkout: its rows do not go to the private record`);
   const path = jobsFile(root, PICKS_FILE);
   const had = readHeld(root);
   const rows: HeldRow[] = [];

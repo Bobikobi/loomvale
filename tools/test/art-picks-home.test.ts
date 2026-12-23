@@ -1,9 +1,9 @@
 /** The private half of a picks line: moved out, read back, and found again by the id the line keeps. */
 import { execFileSync } from 'node:child_process';
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { afterEach, beforeEach, describe, expect, test } from 'vitest';
+import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 
 import { hintsFrom } from '../src/art/drafts.js';
 import { appendPick, movePicks, readHeld } from '../src/art/picks-home.js';
@@ -60,6 +60,17 @@ describe('the picks manifests', () => {
     rmSync(join(root, '.scratch'), { recursive: true });
     put(JSON.stringify({ ...lines()[0], note: 'C' }));
     expect(() => movePicks(root, null)).toThrow(/names the row/);
+  });
+
+  test('a run on a copy writes nothing to a real record', () => {
+    const record = join(root, 'record');
+    mkdirSync(join(record, 'tools'), { recursive: true });
+    writeFileSync(join(record, 'tools/save.sh'), '');
+    put(line('a', { seed: 1 }));
+    vi.stubEnv('LOOMVALE_RECORD_DIR', record);
+    try { expect(() => movePicks(root, null)).toThrow(/is a copy/); } finally { vi.unstubAllEnvs(); }
+    expect(existsSync(join(record, 'jobs'))).toBe(false);
+    expect(lines()[0]).toHaveProperty('seed', 1);
   });
 
   test('art:drafts push --picks reads the seed back', () => {
