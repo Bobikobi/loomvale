@@ -157,6 +157,20 @@ describe('the covers listed by change', () => {
     expect(covers()).toEqual([animal.id]);
   });
 
+  it('a still thing below a body that is given a taller picture covers it in that same gather', () => {
+    const body = thing(1000, 1000);
+    // its top is a tile and a half under the body's feet: nearer than two tiles, farther than one
+    const bush = thing(1000, 1000 + 1.5 * T + 16, { depth: body.depth + 2 });
+    const f = field([body, ...Array.from({ length: 400 }, (_, i) => thing(6000 + i * 40, 6000)), bush]);
+    for (let i = 0; i < 40; i++) {
+      f.begin();
+      expect(f.over(body, boxOf(body), body.depth)).toHaveLength(0);
+    }
+    (bush as { displayHeight: number }).displayHeight = 60;
+    f.begin();
+    expect(f.over(body, boxOf(body), body.depth).map((r) => r.o.id)).toEqual([bush.id]);
+  });
+
   it('an animal hidden since the start that comes into sight before a body is its cover once the scene names it', () => {
     const body = thing(1000, 1000);
     const animal = thing(3000, 3000, { visible: false });
