@@ -2,6 +2,7 @@
 """Soften two kinds of hard edge on a painted land's ground plate, from the plate's own pixels (no AI, no repaint).
 
   python3 tools/art/plate_soften.py --tiles <scene>/tiles --out <dir> [--metric]
+  python3 tools/art/plate_soften.py --tiles <scene>/tiles --out <dir> --feet [--seed N]
 
 The valley-v1 plate (DECISIONS 2026-12-07, tracker issue #1180) had, in the fix desk's 13:24 frame of 05.12 (art px 928,716 to 1568,1076):
   1. two pale slabs (paving remnants) with a cut-out outline against the grass;
@@ -207,6 +208,68 @@ def apply_overgrow(rgb, plan):
     return out
 
 
+# ---------- growth round a tree's foot on paving ----------
+# The roots' line on the ground (painting px, left to right) of the trees that stand on paving, and where the plate's own growth on that paving is copied from (x0, y0, x1, y1).
+FEET = {
+    'oak-20-22': dict(line=[(1226, 1390), (1231, 1389), (1238, 1397), (1247, 1394), (1256, 1391), (1264, 1394), (1270, 1388)], donors=[(1236, 1418, 1284, 1444), (1354, 1490, 1406, 1544)]),
+    'tree-21-23': dict(line=[(1284, 1415), (1290, 1416), (1297, 1415)], donors=[(1236, 1418, 1284, 1444), (1354, 1490, 1406, 1544)]),
+    'oak-21-24': dict(line=[(1290, 1516), (1298, 1514), (1304, 1521), (1315, 1518), (1327, 1521), (1333, 1514)], donors=[(1354, 1490, 1406, 1544)]),
+}
+
+
+def feet_plan(rgb, covered, feet=None, seed=11, clump=9, bare=0.35, reach=5):
+    """([(y, x, from_y, from_x)], {place: (tufts, px)}): paving px along the roots' line that take the plate's own growth.
+
+    Clumps of 2 to 4 tufts stand along the line about `clump` px apart, `bare` of the places left empty, so no row of equal tufts forms. A clump leans to the darkest px near it, where a joint
+    between the slabs is and growth would root. Each tuft is copied from ONE translated place on the RIM of the plate's growth and only its green px are taken, so its edge is the edge the plate drew,
+    not an ellipse. `covered` marks px that the walls layer hides: nothing is laid there."""
+    H, W = rgb.shape[:2]
+    rng = np.random.default_rng(seed)
+    plan, report = [], {}
+    taken = np.zeros((H, W), bool)
+    for name, foot in (feet or FEET).items():
+        pool = []
+        for x0, y0, x1, y1 in foot['donors']:
+            g = box2(lab(rgb[y0:y1, x0:x1]), 3)[..., 1] < -8
+            for y, x in np.argwhere(g & ~erode(erode(erode(g)))):
+                pool.append((y + y0, x + x0, (x0, y0, g)))
+        tufts, px = 0, 0
+        if not pool:
+            report[name] = (0, 0)
+            continue
+        pts = np.array(foot['line'], float)
+        seg = np.hypot(*np.diff(pts, axis=0).T)
+        along = np.concatenate([[0], np.cumsum(seg)])
+        s = rng.uniform(0, clump / 2)
+        while s < along[-1]:
+            cx, cy = np.interp(s, along, pts[:, 0]), np.interp(s, along, pts[:, 1])
+            s += clump * rng.uniform(0.6, 1.5)
+            if rng.random() < bare:
+                continue
+            ix, iy = int(round(cx)), int(round(cy))
+            near = lab(rgb[iy - 1:iy + reach + 1, ix - 4:ix + 5])[..., 0]
+            dy, dx = np.unravel_index(np.argmin(near), near.shape)
+            cy, cx = iy - 1 + dy, ix - 4 + dx
+            for _ in range(int(rng.integers(2, 5))):
+                ty, tx = int(round(cy + rng.normal(0, 1.4))), int(round(cx + rng.normal(0, 3.2)))
+                rx, ry = rng.uniform(2.2, 4.2), rng.uniform(1.8, 3.4)
+                sy, sx, (gx0, gy0, g) = pool[int(rng.integers(len(pool)))]
+                n = 0
+                for oy in range(-4, 5):
+                    for ox in range(-5, 6):
+                        y, x, fy, fx = ty + oy, tx + ox, sy + oy, sx + ox
+                        if (oy / ry) ** 2 + (ox / rx) ** 2 > 1 or not (0 <= y < H and 0 <= x < W) or taken[y, x] or covered[y, x]:
+                            continue
+                        if not (0 <= fy - gy0 < g.shape[0] and 0 <= fx - gx0 < g.shape[1]) or not g[fy - gy0, fx - gx0]:
+                            continue
+                        plan.append((y, x, fy, fx))
+                        taken[y, x] = True
+                        n += 1
+                tufts, px = tufts + (n > 0), px + n
+        report[name] = (tufts, px)
+    return plan, report
+
+
 def feather_weights(rgb, win, T=12, band=6, gmin=0.9, taper=32):
     x0, y0, x1, y1 = win
     m = 16
@@ -277,9 +340,23 @@ def main():
     ap.add_argument('--tiles', required=True, help="the scene's tiles folder (ground-*, ground-n-*, walls-*)")
     ap.add_argument('--out', required=True, help='where the new ground-* and ground-n-* tiles are written')
     ap.add_argument('--metric', action='store_true')
+    ap.add_argument('--feet', action='store_true', help='only the growth round the trees that stand on paving (FEET); the plate already carries the two passes above')
+    ap.add_argument('--seed', type=int, default=11, help='with --feet: another throw of the same tufts')
     a = ap.parse_args()
     os.makedirs(a.out, exist_ok=True)
     day, night = load(a.tiles, 'ground'), load(a.tiles, 'ground-n')
+    if a.feet:
+        walls = Image.new('L', (UNIT_W * GRID[0], UNIT_H * GRID[1]))
+        for ux in range(GRID[0]):
+            for uy in range(GRID[1]):
+                walls.paste(Image.open(f'{a.tiles}/walls-{ux}-{uy}.webp').convert('RGBA').getchannel('A'), (ux * UNIT_W, uy * UNIT_H))
+        plan, report = feet_plan(day, np.array(walls) > 0, seed=a.seed)
+        save(apply_overgrow(day, plan), 'ground', a.out)
+        save(apply_overgrow(night, plan), 'ground-n', a.out)
+        for name, (tufts, px) in report.items():
+            print(f'{name}: {tufts} tufts, {px} px')
+        print('tiles touched:', ' '.join(sorted({f'{x // UNIT_W}-{y // UNIT_H}' for y, x, _, _ in plan})))
+        return
     day2, night2, swapped, feathered = soften(day, night)
     save(day2, 'ground', a.out)
     save(night2, 'ground-n', a.out)
