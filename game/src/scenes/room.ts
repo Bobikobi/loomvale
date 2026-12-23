@@ -21,7 +21,7 @@ import { roomCentreY, roomZoom } from '../room-view';
 import { HouseRoom, type RoomSheet, houseKey, houseLights, houseUrl, pictureBox } from '../house-room';
 import { BODY, CELL, HOUSES, type House, houseBlocked, houseFaces, houseStairsTop } from '../room-house';
 import { type Outside, windowLook } from '../room-window';
-import { type ClipSprites, clipFor, loopFrame } from '../clips';
+import { type ClipSprite, type ClipSprites, clipFor, loopFrame } from '../clips';
 import { isBaseFigure } from '../figure-base';
 import { BARREL, BED, DESK, HOME_BACK_ROWS, HOME_COLS, HOME_DOOR, HOME_ROWS, type HomeFace, LAMP, SHELF, STAIRS, STAIRS_TOP, CELLAR_LINE, WALL_PIECE, homeBlocked, homeFaces } from '../room-home';
 import { RICH, T } from '../config';
@@ -637,7 +637,8 @@ export class RoomScene extends Phaser.Scene {
     const p = this.player;
     if (clip && this.textures.exists(clip.key)) {
       // the ground a pose covers as the sheet is drawn: a painted land's own entry is reduced for the valley, and in a house nothing is
-      const pose = ((uiOriginals.get(clip.key) ?? this.b.sprites[clip.key])?.clip?.travel_mpx ?? 0) / 1000;
+      const drawn = (uiOriginals.get(clip.key) ?? this.b.sprites[clip.key]) as ClipSprite | undefined;
+      const pose = (drawn?.clip?.travel_mpx ?? 0) / 1000;
       const frame = pose > 0 ? Math.floor(this.body.walked / pose) % clip.frames : RICH.motion ? loopFrame(this.time.now, clip) : 0;
       if (p.texture.key !== clip.key || Number(p.frame.name) !== frame) p.setTexture(clip.key, frame);
       p.setOrigin(0.5, SOLE).setScale(1 / 4).setFlipX(clip.flip);
