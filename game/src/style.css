@@ -3112,9 +3112,9 @@ body {
 .window-more {
   position: absolute;
   z-index: 4;
-  left: 50%;
+  /* in the corner: a window's buttons carry their words in the middle */
+  right: 8px;
   bottom: 2px;
-  transform: translateX(-50%);
   padding: 0 10px;
   color: var(--ui-gold-6);
   background: var(--ui-well);
