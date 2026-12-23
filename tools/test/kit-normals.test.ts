@@ -203,22 +203,35 @@ describe("the woods' trees carry a normal map (#1204 step 4c: the plate's pieces
     expect(checkPaintedNormals()).toEqual([]);
   });
 
-  test('each tree is its own frame: a tree is lit from its own outline, and the sheet between the trees is flat', () => {
+  test('each tree is its own frame: a tree is lit from its own leaves with no dome, and the sheet between the trees is flat', () => {
     const sheet = PNG.sync.read(readFileSync(join(REPO_ROOT, 'game/painted/valley-v1.woods.png')));
     const data = JSON.parse(readFileSync(join(REPO_ROOT, 'game/painted/valley-v1.woods.json'), 'utf8')) as { trees: { sx: number; sy: number; w: number; h: number }[] };
     const map = PNG.sync.read(readFileSync(join(REPO_ROOT, 'game/painted/valley-v1.woods_n.png')));
     expect([map.width, map.height]).toEqual([sheet.width, sheet.height]);
     expect(map.data.equals(normalRects(sheet, data.trees, 'painted:valley-v1.woods').data)).toBe(true);
-    // a tree's left edge turns left and its right edge right
-    const t = data.trees[1]!;
-    const row = t.sy + Math.floor(t.h / 2);
-    const opaque = (x: number) => sheet.data[(row * sheet.width + x) * 4 + 3]! > 127;
-    let l = t.sx;
-    while (!opaque(l)) l++;
-    let r = t.sx + t.w - 1;
-    while (!opaque(r)) r--;
-    expect(map.data[(row * map.width + l) * 4]!).toBeLessThan(110);
-    expect(map.data[(row * map.width + r) * 4]!).toBeGreaterThan(146);
+    // no dome: the left third of a tree faces neither left nor right on the mean, though its leaves do turn; and outside every tree the map is flat
+    const inside = new Uint8Array(sheet.width * sheet.height);
+    let bent = 0;
+    let all = 0;
+    for (const t of data.trees) {
+      let sum = 0;
+      let n = 0;
+      for (let y = t.sy; y < t.sy + t.h; y++) {
+        for (let x = t.sx; x < t.sx + t.w; x++) {
+          const i = y * sheet.width + x;
+          inside[i] = 1;
+          if (x >= t.sx + t.w / 3 || sheet.data[i * 4 + 3]! < 128) continue;
+          const right = dec(map.data[i * 4]!);
+          sum += right;
+          if (Math.abs(right) > 0.2) bent++;
+          n++;
+        }
+      }
+      expect(Math.abs(sum / n)).toBeLessThan(0.15);
+      all += n;
+    }
+    expect(bent / all).toBeGreaterThan(0.15);
+    for (let i = 0; i < inside.length; i++) if (!inside[i] && !(map.data[i * 4] === 128 && map.data[i * 4 + 1] === 128 && map.data[i * 4 + 2] === 255)) expect.fail(`not flat between the trees at ${i}`);
   });
 
   test('a sheet without its map is refused', () => {
