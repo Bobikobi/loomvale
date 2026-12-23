@@ -37,22 +37,27 @@ export function isPaving(r: number, g: number, b: number): boolean {
 /** the least share of paving in front of the roots that seats a tree: the valley's oaks on paving read 0.70 to 0.94, every other kit tree 0.36 or less */
 export const PAVED = 0.5;
 
+/** half the window's height and width, art px */
+export const SEAT_WINDOW = { up: 8, side: 14 } as const;
+
 /**
  * The share of paving in the 29 x 17 art px whose middle is (fx, fy), read every second px of a ground plate (RGBA, w x h). A share and not the mean colour: a little moss between the slabs
- * turns the mean green and leaves the paving where it is. Undefined while the plate there is still the flat grey of a unit that has not come.
+ * turns the mean green and leaves the paving where it is. Undefined while any of it is still the flat grey of a unit that has not come: the caller
+ * keeps an answer for good, so it takes only a whole one.
  */
 export function pavingShare(px: ArrayLike<number>, w: number, h: number, fx: number, fy: number): number | undefined {
-  let paved = 0, n = 0, grey = 0;
-  for (let y = Math.max(0, fy - 8); y <= Math.min(h - 1, fy + 8); y += 2) {
-    for (let x = Math.max(0, fx - 14); x <= Math.min(w - 1, fx + 14); x += 2) {
+  const { up, side } = SEAT_WINDOW;
+  let paved = 0, n = 0;
+  for (let y = Math.max(0, fy - up); y <= Math.min(h - 1, fy + up); y += 2) {
+    for (let x = Math.max(0, fx - side); x <= Math.min(w - 1, fx + side); x += 2) {
       const i = (y * w + x) * 4;
       const r = px[i]!, g = px[i + 1]!, b = px[i + 2]!;
+      if (r === 128 && g === 128 && b === 128) return undefined;
       n++;
-      if (r === 128 && g === 128 && b === 128) grey++;
-      else if (isPaving(r, g, b)) paved++;
+      if (isPaving(r, g, b)) paved++;
     }
   }
-  return n === 0 || grey > n / 10 ? undefined : paved / n;
+  return n === 0 ? undefined : paved / n;
 }
 
 /**
