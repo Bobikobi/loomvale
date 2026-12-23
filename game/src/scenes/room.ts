@@ -16,15 +16,15 @@ import { app } from '../app';
 import { sound } from '../audio';
 import { uiOriginals } from '../cast-scale-ui';
 import { FOOD_PROPS, HOME_PROPS, NATIVE, keeperScale, nativeEntries } from '../room-native';
-import { ROOM_COLS, ROOM_DOORS } from '../room-door';
+import { ROOM_DOORS } from '../room-door';
 import { roomCentreY, roomZoom } from '../room-view';
-import { DESK, HOME_BACK_ROWS, type HomeFace, WALL_PIECE, homeFaces } from '../room-home';
+import { BARREL, BED, DESK, HOME_BACK_ROWS, HOME_COLS, HOME_ROWS, type HomeFace, SHELF, STAIRS, STAIRS_TOP, CELLAR_LINE, WALL_PIECE, homeBlocked, homeFaces } from '../room-home';
 import { RICH, T } from '../config';
 import { adopt, densityOf, footOrigin, kitImage, kitSprite, retex } from '../kitart';
 import { ART_PX, Walker, agrees, facing8For, facingFor, type Facing8 } from '../walking';
 import { DIRS, type Dir } from '../input';
 import type { GameSession } from '../session-surface';
-import { strideFrame } from '../work';
+import { poseFrame, standingFrame, strideFrame } from '../work';
 import { madeLight } from '../made-light';
 import { RING, type RingAt, TargetRings } from '../target-ring';
 import type { WorldScene } from './world';
@@ -35,8 +35,8 @@ const FACINGS: readonly Dir[] = ['up', 'down', 'left', 'right'];
 const LOOKS: readonly Facing8[] = ['up', 'down', 'left', 'right', 'up_left', 'up_right', 'down_left', 'down_right'];
 
 /** The room in tiles: the back wall takes three rows, the keeper's floor one, the counter the next. */
-export const COLS = ROOM_COLS;
-export const ROWS = 9;
+export const COLS = HOME_COLS;
+export const ROWS = HOME_ROWS;
 /** The middle column: the keeper stands there, behind the counter. */
 const MIDDLE = 3;
 /** The row of the counter, and the one a customer stands in to talk across it. */
@@ -82,7 +82,14 @@ export interface RoomData {
   world: WorldScene;
   /** called once the player has walked out of the door */
   onLeave: () => void;
+  /** a home's cellar, not its house room (the stairs restart the scene with this set) */
+  cellar?: boolean;
+  /** the player has just come up the cellar stairs: they stand beside them, not at the door */
+  up?: boolean;
 }
+
+/** The homes whose cellar line was said in this page's life. */
+const CELLAR_TOLD = new Set<string>();
 
 export class RoomScene extends Phaser.Scene {
   private b!: Bundle;
@@ -92,6 +99,12 @@ export class RoomScene extends Phaser.Scene {
   private home = false;
   /** the column of this room's way in (room-door.ts) */
   private door = MIDDLE;
+  /** the room is the cellar under a home: a bed, and the stairs up where the door is */
+  private cellar = false;
+  /** the night in the bed is passing: the room is dark, takes no input, and the day's summary waits for the light (ui.ts, tellMorning) */
+  sleeping = false;
+  /** the player came up the stairs, so they start beside them */
+  private came: 'door' | 'stairs' = 'door';
   private onLeave: () => void = () => undefined;
   /** the player's feet, in art pixels of the room, and where they face */
   readonly body = new Walker();
@@ -141,11 +154,15 @@ export class RoomScene extends Phaser.Scene {
     this.world = data.world;
     this.npcId = data.npc;
     this.onLeave = data.onLeave;
-    this.facing = 'up';
-    this.look = 'up';
     this.leaving = false;
+    this.sleeping = false;
     this.ready = false;
     this.home = false;
+    this.cellar = data.cellar === true;
+    this.came = data.up ? 'stairs' : 'door';
+    // coming up, the body stands beside the stairs and looks back at them (they are on its left)
+    this.facing = this.came === 'stairs' ? 'left' : 'up';
+    this.look = this.facing;
     this.prompt = '';
     this.lastLight = '';
     this.solid.clear();
@@ -171,14 +188,15 @@ export class RoomScene extends Phaser.Scene {
       this.home = true;
       this.door = ROOM_DOORS.home;
       this.shell(HOME_BACK_ROWS);
-      this.furnishHome();
+      if (this.cellar) this.furnishCellar();
+      else this.furnishHome();
     } else {
       const look = (this.b.shops[npc.shop ?? '']?.interior ?? 'food') as Look;
       this.door = ROOM_DOORS[look] ?? MIDDLE;
       this.shell();
       if (look === 'food') this.furnishFood();
     }
-    this.body.place([this.door, ROWS - 1]);
+    this.body.place(this.came === 'stairs' ? [STAIRS_TOP[0], STAIRS_TOP[1]] : [this.door, ROWS - 1]);
     this.player = kitSprite(this, 0, 0, this.sheet(this.world.playerFrame('up').key), 1).setOrigin(0.5, 1);
     this.drawBody();
     this.faceFrame();
@@ -190,6 +208,14 @@ export class RoomScene extends Phaser.Scene {
     });
     this.fit();
     if (RICH.light) this.cameras.main.fadeIn(260, 27, 26, 46);
+    // the first way down says what the cellar is, in the character's voice
+    if (this.cellar && !CELLAR_TOLD.has(this.npcId)) {
+      this.time.delayedCall(450, () => {
+        // told once it is on the screen: a player who turns back on the stairs before that hears it the next time
+        CELLAR_TOLD.add(this.npcId);
+        app.ui.note(CELLAR_LINE, npc.name);
+      });
+    }
     this.ready = true;
   }
 
@@ -238,11 +264,11 @@ export class RoomScene extends Phaser.Scene {
     g.fillStyle(WOOD).fillRect(-RIM + 1, -RIM + 1, w + 2 * RIM - 2, RIM - 1).fillRect(-RIM + 1, h, w + 2 * RIM - 2, RIM - 1);
     g.fillRect(-RIM + 1, 0, RIM - 1, h).fillRect(w, 0, RIM - 1, h);
     g.fillStyle(DARK_WOOD).fillRect(-RIM + 1, -RIM + 1, w + 2 * RIM - 2, 1).fillRect(-RIM + 1, h + RIM - 2, w + 2 * RIM - 2, 1);
-    // the doorway: a gap in the bottom wall with daylight on its sill
+    // the doorway: a gap in the bottom wall with daylight on its sill; a cellar's gap is the foot of its stairs, a wooden step with no daylight
     const dx = this.door * T - 2;
     g.fillStyle(INK).fillRect(dx, h, T + 4, RIM);
     g.fillStyle(DARK_WOOD).fillRect(dx + 1, h, T + 2, RIM - 1);
-    g.fillStyle(CREAM).fillRect(dx + 1, h + RIM - 2, T + 2, 1);
+    g.fillStyle(this.cellar ? WOOD : CREAM).fillRect(dx + 1, h + RIM - 2, T + 2, 1);
     // the back three rows and the keeper's floor are no place for a customer
     for (let y = 0; y < backRows; y++) for (let x = 0; x < COLS; x++) this.block(x, y);
   }
@@ -271,9 +297,14 @@ export class RoomScene extends Phaser.Scene {
     if (desk) {
       const info = this.b.sprites[this.ref('props/maru_desk')];
       if (info) this.at('props/maru_desk', DESK.x, DESK.bottom - info.h / (info.density ?? 4), DESK.bottom);
-      for (const [x, y] of DESK.tiles) this.block(x, y);
     }
     if ([...this.faces.values()].some((f) => f.act.kind === 'note')) this.at('props/maru_map', WALL_PIECE.x, WALL_PIECE.y, 2);
+    // the cottage's own furniture, from the existing kit (the shelf and the barrel stand on the floor); every body the room blocks is named in room-home.ts, one list the test reads too
+    // the stairs down to the cellar, a hole in the floor on the left wall, only where the home has a bed
+    if ([...this.faces.values()].some((f) => f.act.kind === 'stairs')) this.at(`props/${STAIRS.prop}`, STAIRS.tile[0] * T, (STAIRS.tile[1] + 1) * T - 16, 1.1);
+    this.stand(`props/${SHELF.name}`, SHELF.cx, SHELF.bottom);
+    this.stand(`props/${BARREL.name}`, BARREL.cx, BARREL.bottom);
+    for (const k of homeBlocked(this.b, this.npcId)) this.solid.add(k);
     if (RICH.light) this.light = this.add.graphics().setDepth(1.3).setBlendMode(Phaser.BlendModes.ADD);
     if (RICH.motion && this.textures.exists('fx-mote')) {
       this.motes = this.add
@@ -289,6 +320,25 @@ export class RoomScene extends Phaser.Scene {
         })
         .setDepth(1.4);
     }
+  }
+
+  /**
+   * The cellar a home gives (`bed`, DECISIONS 2026-12-21): the house's plank floor and wall under a dark shade, the bed on the back wall in line with the runner, and the door's gap
+   * is the foot of the stairs up. Private to the player: nobody else is in it. The bed and the stairs are drawn where a picture of them exists and faced where the data says so.
+   */
+  private furnishCellar(): void {
+    for (let y = HOME_BACK_ROWS; y < ROWS; y++) for (let x = 0; x < COLS; x++) this.at('tiles/planks', x * T, y * T, 0);
+    this.at('props/room_wall_left', 0, 0, 1);
+    this.at('props/room_wall_right', 56, 0, 1);
+    this.add.rectangle(0, HOME_BACK_ROWS * T, COLS * T, 3, INK, 0.35).setOrigin(0).setDepth(1.2);
+    this.at('props/runner', this.door * T + T / 2 - 12, 5 * T, 1);
+    this.faces = homeFaces(this.b, this.npcId, true);
+    const bed = `props/${BED.prop}`;
+    const info = this.b.sprites[this.ref(bed)];
+    if (info) this.at(bed, BED.x, BED.bottom - info.h / (info.density ?? 4), BED.bottom);
+    for (const k of homeBlocked(this.b, this.npcId, true)) this.solid.add(k);
+    // the dark: the same room, a lantern's worth of light less
+    this.add.rectangle(0, 0, COLS * T, ROWS * T, INK, 0.45).setOrigin(0).setDepth(4900);
   }
 
   /**
@@ -459,9 +509,10 @@ export class RoomScene extends Phaser.Scene {
     if (!frame8.key) return;
     const key = this.sheet(frame8.key);
     const flip = frame8.flip;
-    const frames = this.b.sprites[key]?.frames ?? 1;
+    const info = this.b.sprites[key];
+    const frames = info?.frames ?? 1;
     if (frames === 1) retex(this.player, key);
-    else retex(this.player, key, Math.min(frames - 1, frame ?? (frames >= 3 ? 1 : 0)));
+    else retex(this.player, key, Math.min(frames - 1, frame ?? standingFrame(info, frames >= 3 ? 1 : 0)));
     this.player.setFlipX(flip);
   }
 
@@ -471,7 +522,7 @@ export class RoomScene extends Phaser.Scene {
   }
 
   private canControl(s: GameSession): boolean {
-    return !this.leaving && !s.paused && !s.busy && !s.waiting && !app.ui.blocking;
+    return !this.leaving && !this.sleeping && !s.paused && !s.busy && !s.waiting && !app.ui.blocking;
   }
 
   override update(time: number, delta: number): void {
@@ -494,15 +545,18 @@ export class RoomScene extends Phaser.Scene {
     const was = this.body.moving;
     this.body.frame(input, delta, walkStepMs(this.b, s.state), (x, y) => this.canWalk(x, y));
     if (input[1] > 0 && this.atDoor()) {
-      this.leave();
+      // the cellar's door tile is the foot of the stairs up: it takes the player back to the house, not to the street
+      if (this.cellar) this.stairs(false);
+      else this.leave();
       return;
     }
     if (!this.body.moving && !was && !turned) return;
     this.drawBody();
+    if (!this.body.moving) return this.faceFrame();
+    // a stride sheet's poses are locked to the ground walked, as in the valley (world.ts, walkFrame); an older sheet moves one leg a tile
+    const info = this.b.sprites[this.sheet(this.world.playerFrame(this.facing, 'walk', this.look).key)];
     const walked = this.body.walked / ART_PX;
-    const frames = this.b.sprites[this.sheet(this.world.playerFrame(this.facing, 'walk', this.look).key)]?.frames ?? 1;
-    if (this.body.moving) this.faceFrame(strideFrame(walked % 1, Math.floor(walked), frames));
-    else this.faceFrame();
+    this.faceFrame(info?.stride ? poseFrame(this.body.walked, info.stride.travel_mpx / 1000, info.frames, walkStepMs(this.b, s.state)) : strideFrame(walked % 1, Math.floor(walked), info?.frames ?? 1));
   }
 
   /** The tile in front of the player. */
@@ -526,7 +580,7 @@ export class RoomScene extends Phaser.Scene {
     const free = this.canControl(s) && !this.body.moving;
     const show = free && this.facesCounter();
     const piece = free ? this.facedPiece() : undefined;
-    const label = show ? `Talk to ${this.b.npcs[this.npcId]?.name ?? this.npcId}` : piece ? piece.label : free && this.atDoor() ? (this.home ? 'Leave the house' : 'Leave the shop') : '';
+    const label = show ? `Talk to ${this.b.npcs[this.npcId]?.name ?? this.npcId}` : piece ? piece.label : free && this.atDoor() ? (this.cellar ? 'Go up the stairs' : this.home ? 'Leave the house' : 'Leave the shop') : '';
     if (label !== this.prompt) {
       this.prompt = label;
       app.ui.setPrompt(label);
@@ -552,7 +606,46 @@ export class RoomScene extends Phaser.Scene {
     if (this.facesCounter()) void app.ui.talk(this.npcId);
     else if (piece?.act.kind === 'search') void app.ui.search(piece.act.spot);
     else if (piece?.act.kind === 'note') app.ui.note(piece.act.text, piece.act.by);
-    else if (this.atDoor()) this.leave();
+    else if (piece?.act.kind === 'stairs') this.stairs(true);
+    else if (piece?.act.kind === 'sleep') void this.sleep(piece.act.place);
+    else if (this.atDoor()) {
+      if (this.cellar) this.stairs(false);
+      else this.leave();
+    }
+  }
+
+  /** Lie down: once the kernel gives the night, the room goes dark, stays dark a moment and comes back at dawn; a refusal leaves the room as it is. */
+  private async sleep(place: string): Promise<void> {
+    if (this.sleeping) return;
+    this.sleeping = true;
+    const slept = await app.ui.sleep(place).catch(() => false);
+    // the room may have been left while the answer was on its way
+    if (!this.scene.isActive() || !this.ready || this.leaving) return;
+    if (!slept || !RICH.light) {
+      this.sleeping = false;
+      return;
+    }
+    const cam = this.cameras.main;
+    cam.fadeOut(500, 27, 26, 46);
+    cam.once('camerafadeoutcomplete', () =>
+      this.time.delayedCall(500, () => {
+        cam.fadeIn(900, 27, 26, 46);
+        cam.once('camerafadeincomplete', () => (this.sleeping = false));
+      }),
+    );
+  }
+
+  /** Down to the cellar or back up: the same scene again, the other room, through a short fade (the descent's own clip is drawn later). */
+  private stairs(down: boolean): void {
+    if (this.leaving) return;
+    this.leaving = true;
+    app.ui.setPrompt('');
+    const data: RoomData = { npc: this.npcId, world: this.world, onLeave: this.onLeave, cellar: down, up: !down };
+    const go = () => this.scene.restart(data);
+    if (RICH.light) {
+      this.cameras.main.fadeOut(260, 27, 26, 46);
+      this.cameras.main.once('camerafadeoutcomplete', go);
+    } else go();
   }
 
   leave(): void {

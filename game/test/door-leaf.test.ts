@@ -2,7 +2,8 @@ import { describe, expect, it } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { CLOSE_MS, FLOOR_DEPTH, GLOW_FLOOR, GLOW_TOP, GLOW_WALL, LEAF_FRAMES, OPEN_MS, REVEAL_COLS, SILL_ROWS, roomCell, type RoomPicture, ROOM_BASE, ROOM_PEAK, ROOM_JAMB, SPILL_UPPER, SPILL_LOWER, DOOR_FLOOR, closedDoors, fitRoom, floorLight, openingCols, openingRows, frameOf, glowFrame, insideAt, insideOf, leafFrame, leafWidth, swing } from '../src/door-leaf';
-import { ROOM_COLS as COLS, ROOM_DOORS } from '../src/room-door';
+import { ROOM_DOORS } from '../src/room-door';
+import { HOME_COLS as COLS } from '../src/room-home';
 import { loadBundle } from '../../tools/test/helpers/world';
 
 const W = 20;
