@@ -24,7 +24,7 @@ describe('the approved pictures', () => {
 
   it('passes on the kit as it stands, row by row, with nothing but a hash and a record id in a row', () => {
     expect(approvedIssues(text, null, REPO_ROOT)).toEqual([]);
-    expect(Object.keys(list).length).toBeGreaterThanOrEqual(25);
+    expect(Object.keys(list).length).toBeGreaterThanOrEqual(26);
     for (const row of Object.values(list)) {
       expect(Object.keys(row).sort()).toEqual(['pixels', 'record']);
       expect(row.pixels).toMatch(/^[0-9a-f]{16}$/);
@@ -72,6 +72,13 @@ describe('the approved pictures', () => {
     const base = only(RUBBLE);
     expect(said({ [RUBBLE]: { ...list[RUBBLE]!, pixels: '54ff3a27b8becf97' } }, base)).toEqual([expect.stringContaining('took new pixels under the old record')]);
     expect(said({ [RUBBLE]: { pixels: '54ff3a27b8becf97', record: 'hub:a-later-card:rubble' } }, base)).toEqual([]);
+  });
+
+  it('refuses a row with no record id, and a list that cannot be read', () => {
+    put(RUBBLE, join(FIXTURES, 'rubble-before-pick.png'));
+    for (const record of ['', undefined as unknown as string, 'approved'])
+      expect(said({ [RUBBLE]: { pixels: '54ff3a27b8becf97', record } }, only(RUBBLE))).toEqual([expect.stringContaining('names no record')]);
+    expect(approvedIssues('<<<<<<< HEAD', null, dir).map((i) => i.message)).toEqual([expect.stringContaining('is not JSON')]);
   });
 
   it('refuses a row taken off while its picture stays, a lost list and a picture that is gone', () => {

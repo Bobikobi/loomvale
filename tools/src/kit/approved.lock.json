@@ -1,5 +1,6 @@
 {
  "core/chars/trader": {"pixels": "17503d4e80d222d7", "record": "hub:people-town-0712b:pell2"},
+ "core/chars/trader_blink": {"pixels": "4f349961807633a3", "record": "hub:people-town-0712b:pell2"},
  "core/creatures/crow_idle_back": {"pixels": "93ce45a1e5cc93af", "record": "hub:valley-animals-board:animals"},
  "core/creatures/crow_idle_front": {"pixels": "4f8edea41ae96c37", "record": "hub:valley-animals-board:animals"},
  "core/creatures/crow_idle_left": {"pixels": "ffb397812fa2b85e", "record": "hub:valley-animals-board:animals"},
