@@ -100,15 +100,14 @@ export const RIM = 5;
 const LOOK = typeof location === 'undefined' ? '' : (new URLSearchParams(location.search).get('waterlook') ?? '');
 /** the trial's own colour of the water: from the plate's colour `o` (seam band laid on) at the cell `a`, `s` how far the bank is left alone */
 const LOOK_GLSL = `
-vec3 lookColour(vec3 o, vec2 a, float t, vec2 W, float dS) {
-  float l = dot(o, vec3(0.2126, 0.7152, 0.0722));
-  ${LOOK === 'colour' ? `vec3 d = vec3(0.52, 1.10, 1.22) * (0.335 + 0.55 * (l - 0.26));
-  return mix(o, d, smoothstep(1.0, 14.0, dS));` : LOOK === 'patches' ? `vec2 q = a / 58.0 - W * t * 0.0086;
+/** rgb the trial's own water (before the hour's light), a how much of the picture it takes */
+vec4 lookWater(vec3 o, vec2 a, float t, vec2 W, float dS) {
+  float grain = clamp(1.0 + 1.6 * (dot(o, vec3(0.2126, 0.7152, 0.0722)) - 0.25), 0.8, 1.25);
+  ${LOOK === 'colour' ? `return vec4(vec3(0.165, 0.335, 0.365) * grain * mix(1.12, 0.94, smoothstep(2.0, 24.0, dS)), smoothstep(0.3, 3.0, dS));` : LOOK === 'patches' ? `vec2 q = mat2(0.84, 0.54, -0.54, 0.84) * (a - W * t * 0.5) / 52.0;
   q += 0.55 * (vec2(vnoise(a / 31.0 + 7.3), vnoise(a / 31.0 + 71.9)) - 0.5);
-  float p = 0.68 * vnoise(q + 13.7) + 0.24 * vnoise(q * 2.7 + 3.1) + 0.08 * vnoise(q * 9.0 + 5.7);
-  p += 0.22 * (1.0 - smoothstep(4.0, 30.0, dS));
-  p = smoothstep(0.52, 0.58, p) * smoothstep(1.0, 6.0, dS);
-  return mix(o, vec3(0.42, 1.14, 1.24) * (0.40 + 0.5 * (l - 0.26)), 0.8 * p);` : 'return o;'}
+  float p = 0.52 * vnoise(q + 13.7) + 0.24 * vnoise(mat2(0.6, 0.8, -0.8, 0.6) * q * 2.3 + 3.1) + 0.24 * vnoise(vec2((a.x - W.x * t * 0.5) / 15.0, a.y / 4.5) + 5.7); // the last one tears the edge along the water's own level
+  p += 0.16 * (1.0 - smoothstep(1.0, 9.0, dS));
+  return vec4(vec3(0.15, 0.44, 0.50) * grain, 0.85 * smoothstep(0.50, 0.56, p) * smoothstep(0.3, 1.5, dS));` : 'return vec4(0.0);'}
 }`;
 
 /** the fragment shader of both passes; `uPass` 0 writes the darks (a multiplier), 1 the lights (an addend) */
@@ -290,8 +289,8 @@ void main () {
   float nf = 0.6 * vnoise(a * 0.42 + vec2(0.0, t * 0.11) + 5.1) + 0.4 * vnoise(a * 0.95 + vec2(31.0, t * 0.17));
   float foam = (1.0 - smoothstep(width - 0.2, width + 1.0, dS)) * smoothstep(${S.foam.cut.toFixed(2)} - 0.08, ${S.foam.cut.toFixed(2)} + 0.08, nf + 0.1 * (swell - 0.5));
 ${LOOK === 'line' ? `  { // one whole line that follows the bank at a breathing distance, never torn
-    float at = 1.3 + 1.5 * swell + 0.8 * (vnoise(a * 0.09 + 3.3) - 0.5);
-    foam = 1.0 - smoothstep(0.75, 1.35, abs(dS - at)); }` : ''}
+    float at = 0.5 + 0.7 * swell + 0.4 * (vnoise(a * 0.09 + 3.3) - 0.5);
+    foam = 1.0 - smoothstep(0.16, 0.42, abs(dS - at)); }` : ''}
   foam = floor(foam * 3.0 + 0.5) / 3.0;
   float strength = uRamp > 0.5 ? texture2D(uBody, uvA).g : 1.0;
   float open = smoothstep(${S.small[0].toFixed(2)}, ${S.small[1].toFixed(2)}, strength); // on a narrow bank the foam reads as crumbs
@@ -356,7 +355,7 @@ ${DARK}
       float meanY = sumY / nY;
       if (darkN < ${OUTLINE_LIFT.lo.toFixed(2)} + 0.04 && yo > meanY + ${OUTLINE_LIFT.rim.toFixed(2)} && (bandN < 0.99 || (dS > ${OUTLINE_LIFT.clear.toFixed(1)} && dT > ${OUTLINE_LIFT.clear.toFixed(1)}))) darkOut *= clamp(meanY / max(yo, 0.01), 0.55, 1.0);
     }
-${LOOK === 'colour' || LOOK === 'patches' ? `    { vec3 o1 = max(texture2D(uPlate, utc).rgb * texture2D(uTone, utc).rgb, vec3(0.004)); darkOut *= min(vec3(1.0), lookColour(o1, a, t, W, dS) / o1); }` : ''}
+${LOOK === 'colour' || LOOK === 'patches' ? `    darkOut *= 1.0 - lookWater(texture2D(uPlate, utc).rgb * texture2D(uTone, utc).rgb, a, t, W, dS).a;` : ''}
     gl_FragColor = vec4(darkOut, 1.0);
     return;
   }
@@ -375,7 +374,7 @@ ${LOOK === 'colour' || LOOK === 'patches' ? `    { vec3 o1 = max(texture2D(uPlat
   float keep = clamp(0.15 + 1.4 * texture2D(uBase, uvA).r * toneY * (uLight.x + uLight.y + uLight.z) / 3.0, 0.0, 1.0);
   vec3 pf0 = texture2D(uPlate, uvCell).rgb;
 ${LOOK === 'line' ? '' : `  foam *= smoothstep(${S.foam.clear[0].toFixed(2)}, ${S.foam.clear[1].toFixed(2)}, pf0.b - pf0.r);`}
-  vec3 add = uLight * (${S.streak.lightAdd.toFixed(3)} * lightS + (${S.dash.add.toFixed(3)} * hour * dash + ${S.patch.lift.toFixed(3)} * liftP) * keep + ${(LOOK === 'line' ? 0.75 : S.foam.add).toFixed(3)} * hour * foam) * dim;
+  vec3 add = uLight * (${S.streak.lightAdd.toFixed(3)} * lightS + (${S.dash.add.toFixed(3)} * hour * dash + ${S.patch.lift.toFixed(3)} * liftP) * keep + ${(LOOK === 'line' ? 0.5 : S.foam.add).toFixed(3)} * hour * foam) * dim;
   // the lane's dashes take the hour's sun colour by half (a dash on the sun's road is the sun's light)
   add += uLight * (uSun / max(mean3, 0.001) - 1.0) * 0.5 * ${S.dash.add.toFixed(3)} * dash * keep * dim * uLane;
   add += uLight * (uSun / max(mean3, 0.001) - 1.0) * 0.9 * ${S.dash.add.toFixed(3)} * dash * keep * dim * uMarks; // darkmarks: the dash is the sun's colour
@@ -438,7 +437,7 @@ ${LOOK === 'line' ? '' : `  foam *= smoothstep(${S.foam.clear[0].toFixed(2)}, ${
   float faces = smoothstep(0.0, 0.5, -dot(normalize(into + 1e-5), normalize(vec2(uL.x, -uL.y))));
   add += foam * faces * uDash * dim * room * 0.25 * glint / max(max(glint.x, glint.y), max(glint.z, 0.001));
   add += streak * step(hash(dc * 1.9 + turn), 0.48) * sin(3.14159 * life) * uDash * dim * sMid * flow * room * 0.7 * glint / max(max(glint.x, glint.y), max(glint.z, 0.001));
-${LOOK === 'colour' || LOOK === 'patches' ? `  { vec3 o1 = texture2D(uPlate, utc).rgb * texture2D(uTone, utc).rgb; add += max(lookColour(o1, a, t, W, dS) - o1, vec3(0.0)) * uLight * dim; }` : ''}
+${LOOK === 'colour' || LOOK === 'patches' ? `  { vec4 lw = lookWater(texture2D(uPlate, utc).rgb * texture2D(uTone, utc).rgb, a, t, W, dS); add += lw.rgb * lw.a * uLight * dim; }` : ''}
   gl_FragColor = vec4(add, 1.0);
 }`;
 }
