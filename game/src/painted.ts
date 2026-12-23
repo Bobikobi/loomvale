@@ -1114,7 +1114,7 @@ export class PaintedMount {
   /** pieces lower than half her height that sort by the bottom of their box (a low bush covers her feet while she stands in it), made once the figure's size is read */
   private lowDone = false;
   /** each low piece and each lying one with the depth it sorts at, its foot line when it lies, and whether it is sunk under her now */
-  private lowList: { spr: Phaser.GameObjects.Sprite; o: PaintedObject; depth: number; under: boolean; line?: PieceHeight }[] = [];
+  private lowList: { spr: Phaser.GameObjects.Sprite; o: PaintedObject; depth: number; under: boolean; line?: PieceHeight; floor?: number }[] = [];
   /** how far open the see-through window is in each of her front windows (by mass piece), and the capsule's pixels read once from its texture */
   private seeFront = new Map<number, number>();
   private seeCap?: { key: string; data: Uint8ClampedArray; w: number; h: number };
@@ -1688,8 +1688,8 @@ export class PaintedMount {
       this.stepContact(this.lastDelta);
       this.stepCircle();
       this.standStep();
+      this.stepLow();   // before the see-through: it reads the depth a piece has this frame, not the last one's
       this.stepSeeThrough(this.lastDelta);
-      this.stepLow();
       this.stepFront();
       this.hidden.settle(this.figPts);   // the pieces and the front windows have both marked what they cover
       this.stepStrips();
@@ -2235,12 +2235,13 @@ export class PaintedMount {
     this.footings = data;
   }
 
-  /** Which pieces lie along the ground and which are sunk into it (painted-rests.ts), once read; a land without the file has every piece standing. */
+  /** Where each piece meets the ground (painted-heights.ts), once read; a land without the file covers by one row. */
   setHeights(data: unknown): void {
     this.heights = parseHeights(data, this.scene.id);
     if (data && !this.heights) console.warn(`painted: ${this.scene.id}'s heights file was refused, a lying piece covers by one row`);
   }
 
+  /** Which pieces lie along the ground and which are sunk into it (painted-rests.ts), once read; a land without the file has every piece standing. */
   setRests(data: unknown): void {
     this.rests = parseRests(data, this.scene.id);
   }
@@ -3135,7 +3136,8 @@ export class PaintedMount {
    * piece is drawn over her and covers what lies below its top line, and one step out (her foot below the box) it does not. The shelf carries no tag for "low", so the height rule is used. `hold=nolow` leaves
    * every piece on its foot line (a rig's baseline).
    * A piece that lies along the ground (the land's rests) covers her by its own foot line instead (painted-heights.ts `inFrontOfLine`), tall or low: where her feet are past the line under her, it is drawn
-   * under her, though one end of it reaches farther down than she stands; where they are not, it keeps its depth, beside its box too.
+   * under her, though one end of it reaches farther down than she stands; where they are not, it keeps its depth, beside its box too. It stays over her where going under her would
+   * put it under a neighbour that stands behind it (`floor`).
    */
   private stepLow(): void {
     if (this.hold.has('nolow')) return;
@@ -3156,6 +3158,18 @@ export class PaintedMount {
         this.lowList.push({ spr, o, depth, under: false, line });
         if (low) this.lowPieces++;
       });
+      // a lying piece drops under her only while that does not drop it under a neighbour standing behind its line, which it covers now
+      for (const l of this.lowList) {
+        if (!l.line) continue;
+        const { x0, y0: top, w, h } = l.o;
+        this.spriteObj.forEach((n, k) => {
+          const d = this.sprites[k]!.depth;
+          const from = Math.max(x0, n.x0);
+          const to = Math.min(x0 + w, n.x0 + n.w);
+          if (n === l.o || from >= to || n.y0 >= top + h || top >= n.y0 + n.h || d >= l.depth || inFrontOfLine(l.line!, from - x0, to - x0, n.fy - top)) return;
+          l.floor = Math.max(l.floor ?? d, d);
+        });
+      }
       this.lowDone = true;
     }
     // a bush's footprint is its box in both directions (round 5, R5): her foot beside the box (within her body's reach of its left or right edge, in its rows) is not in the bush, so the bush
@@ -3171,11 +3185,12 @@ export class PaintedMount {
       const { x0, y0, w, h } = l.o;
       const beside = !l.line && p.visible && Y >= y0 && Y < y0 + h && ((X < x0 && X >= x0 - LOW_REACH) || (X >= x0 + w && X < x0 + w + LOW_REACH));
       // the line is read only for a piece that would cover her, over the columns she reaches: none, for one far to a side
-      const front = p.visible && l.depth > stack && (p.depth > l.depth || (!!l.line && inFrontOfLine(l.line, Math.max(0, Math.floor(X - x0) - LOW_REACH), Math.min(w, Math.floor(X - x0) + LOW_REACH), Math.floor(Y - y0))));
+      const front = p.visible && l.depth > stack && (p.depth > l.depth || (!!l.line && stack > (l.floor ?? -Infinity) && inFrontOfLine(l.line, Math.max(0, Math.floor(X - x0) - LOW_REACH), Math.min(w, Math.floor(X - x0) + LOW_REACH), Math.floor(Y - y0))));
       const sunk = beside || front;
       if (!sunk && !l.under) continue;
       l.under = sunk;
-      const d = beside ? under : front ? stack : l.depth;
+      // two lying pieces sunk under her keep their own order between them
+      const d = beside ? under : front ? (l.line ? stack - (1e4 - l.depth) * 1e-7 : stack) : l.depth;
       if (l.spr.depth !== d) this.setPieceDepth(l.spr, d);
     }
   }

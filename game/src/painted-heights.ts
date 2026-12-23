@@ -9,7 +9,7 @@
  * For a piece lying along the ground that row is its foot line at the pixel's column, not one row for the whole piece. A piece's `height_max` is also its step height:
  * how high a body must step to get onto it.
  *
- * Data and reader only: nothing in the game reads the file yet. Pure, so a test can hold the file's shape with no scene.
+ * The scene's depth step (painted.ts stepLow) reads the line for the pieces that lie or are sunk (the land's rests); nothing reads `height_max` yet. Pure, so a test can hold it with no scene.
  */
 import { pieceOf, type Pieces } from './painted-pieces';
 

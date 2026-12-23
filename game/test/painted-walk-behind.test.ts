@@ -32,12 +32,12 @@ const stands = (read('painted/valley-v1.stand.json') as { pieces: Record<string,
 const lying = scene.objects.filter((o) => ['lying', 'embedded'].includes(restOf(rests, pieces, o.i)) && !isMassPiece(o, scene) && !stands[pieces.pieces[String(o.i)]!] && heightOf(heights, pieces, o.i)!.foot_line.length > 0);
 
 /** The scene's depth step over one piece: the figure's feet on land row `Y`, her middle on column `X`; true when the piece is drawn over her. */
-function rig(o: PaintedObject): (X: number, Y: number) => boolean {
+function rig(o: PaintedObject, others: PaintedObject[] = []): (X: number, Y: number) => boolean {
   const spr = { depth: (o.fy + 1) / ART + T };
   const player = { texture: {}, frame: {}, visible: true, depth: 0 };
   let at: [number, number] = [0, 0];
   const self = Object.assign(Object.create(PaintedMount.prototype) as object, {
-    hold: new Set<string>(), world: { player }, lowDone: false, lowList: [], lowPieces: 0, y0: 1, origin: [T, T], scene, sprites: [spr], spriteObj: [o], rests, pictureIds: pieces, heights,
+    hold: new Set<string>(), world: { player }, lowDone: false, lowList: [], lowPieces: 0, y0: 1, origin: [T, T], scene, sprites: [spr, ...others.map((n) => ({ depth: (n.fy + 1) / ART + T }))], spriteObj: [o, ...others], rests, pictureIds: pieces, heights,
     figScale: () => 67 / 52,
     soleOf: () => [T + at[0] / ART, 0],
     sortFoot: () => T + at[1] / ART,
@@ -81,6 +81,23 @@ describe('the lying pieces of the valley', () => {
     expect(lying.length).toBeGreaterThan(40);
     expect(asked).toBeGreaterThan(500);
     expect(wrong).toEqual([]);
+  });
+});
+
+describe('a lying piece with something behind it', () => {
+  test('stays over the figure where going under her would put it under that neighbour', () => {
+    // piece 335, a log at a slant: she stands just past the line under its higher end, far above the piece's own foot row
+    const o = lying.find((n) => n.i === 335)!;
+    const h = heightOf(heights, pieces, o.i)!;
+    const X = o.x0 + 20;
+    const Y = Math.max(...under(o, h, X));
+    const depth = (row: number) => (row + 1) / ART + T;
+    // a small thing behind the log, inside its box, whose foot is south of her own (a column where the line runs lower)
+    const n = { ...o, i: -1, x0: o.x0 + o.w - 8, w: 8, fy: Y + 6 };
+    expect(n.fy).toBeLessThan(Math.min(...under(o, h, n.x0 + REACH)));
+    expect(rig(o)(X, Y)).toBe(false);
+    expect(rig(o, [n])(X, Y)).toBe(true);
+    expect(depth(n.fy)).toBeLessThan(depth(o.fy));
   });
 });
 
