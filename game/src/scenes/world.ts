@@ -2404,7 +2404,7 @@ export class WorldScene extends Phaser.Scene {
       const sh = a.shown;
       if (ref === sh.ref && a.mind.frame === sh.frame && a.mind.flip === sh.flip) continue;
       const spr = a.img as Phaser.GameObjects.Sprite;
-      if (ref !== sh.ref) retex(spr, ref, a.mind.frame);
+      if (ref !== sh.ref) retex(spr, ref, a.mind.frame).setOrigin(0.5, footOrigin(ref, spr));
       else spr.setFrame(a.mind.frame);
       spr.setFlipX(a.mind.flip);
       if (a.cut) {
@@ -2429,7 +2429,8 @@ export class WorldScene extends Phaser.Scene {
     const given = (q.get('walkerat') ?? '').split(',').filter((v) => v !== '').map(Number);
     const pick = (i: number, fallback: number, min: number): number => (Number.isInteger(given[i]) && given[i]! >= min ? given[i]! : fallback);
     const ax = pick(0, 12, 0), y = pick(1, 3, 0), len = pick(2, 6, 1);
-    const img = kitSprite(this, (ax + 0.5) * T, (y + 1) * T, ref, 0).setOrigin(0.5, 1).setDepth((y + 1) * T);
+    const img = kitSprite(this, (ax + 0.5) * T, (y + 1) * T, ref, 0).setDepth((y + 1) * T);
+    img.setOrigin(0.5, footOrigin(ref, img));
     const north = q.get('walkerdir') === 'ns';
     const back = Object.keys(this.b.sprites).find((k) => k.endsWith(`chars/${who}_walk_back`));
     if (north && (!back || !this.has(back))) {
@@ -2437,7 +2438,7 @@ export class WorldScene extends Phaser.Scene {
       return img.destroy();
     }
     this.walker = { img, pace, ax, y, len, north, t0: this.time.now, ref, refBack: north ? back : undefined, shown: { frame: 0, flip: false } };
-    if (north && back) retex(img, back, 0);
+    if (north && back) retex(img, back, 0).setOrigin(0.5, footOrigin(back, img));
     this.people.push(img);
   }
 
@@ -2583,7 +2584,8 @@ export class WorldScene extends Phaser.Scene {
       const frame = ahead ? 0 : Math.floor((w.walked * TILE_ART_PX) / T / w.pace.stepArtPx) % w.pace.poses;
       const sh = h.alive.shown;
       const spr = h.img as Phaser.GameObjects.Sprite;
-      if (ref !== sh.ref) retex(spr, ref, frame);
+      // a walk sheet names its ground point above its last row, the standing sheets stand on theirs
+      if (ref !== sh.ref) retex(spr, ref, frame).setOrigin(0.5, footOrigin(ref, spr));
       else if (frame !== sh.frame) spr.setFrame(frame);
       if (at.flip !== spr.flipX) spr.setFlipX(at.flip);
       h.alive.shown = { ref, frame, flip: at.flip };
