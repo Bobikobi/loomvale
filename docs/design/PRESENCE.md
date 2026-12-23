@@ -68,7 +68,7 @@ Why a relay and not the server's own socket: the server's work is per action and
 - After every accepted action the API tells the relay where the kernel put the player (an action names its tile; a fall wakes elsewhere; the last bell walks out), so the relay's picture is the kernel's within one reply. An action inside the batch window needs its moves first; the relay cannot know of an action, so build b asks for them (open).
 
 ### 3.4 The internal channel
-HTTP routes on the box's private network, on a listener of their own, under a shared secret, never through nginx: relay to API (`connect`, `disconnect`, `moves` batches; `connect` and `disconnect` say where an account stands now, so only the latest one waits and the API takes either twice or without the other) and API to relay (`placed` after an action, `blocks` when a block list changes, `revoke` when an account is held or closed). Nothing else: the relay never reads the database and the API never holds a socket.
+HTTP routes on the box's private network, on a listener of their own, under a shared secret, never through nginx: relay to API (`connect`, `disconnect`, `moves` batches; `connect` and `disconnect` say where an account stands now, so only the latest one waits, a failed one is tried again, and the API takes either twice or without the other) and API to relay (`placed` with a tile after an action, or with the fire alone, `blocks` when a block list changes, `revoke` when an account is held or closed). Nothing else: the relay never reads the database and the API never holds a socket.
 
 ## 4. What is sent about a player, and what is never sent
 
