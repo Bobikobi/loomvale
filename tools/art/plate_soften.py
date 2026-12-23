@@ -218,7 +218,7 @@ FEET = {
 }
 
 
-def feet_plan(rgb, covered, feet=None, seed=11, wide=4.0, gap=0.3, piece=9, joint=9):
+def feet_plan(rgb, covered, feet=None, seed=11, wide=4.0, gap=0.3, piece=9, joint=9, least=10):
     """([(y, x, from_y, from_x)], {place: (pieces, px)}): paving px along the roots' line that take the plate's own growth.
 
     The growth is one bed that hugs the line: its width swings smoothly between nothing (about `gap` of the line) and `wide` px, its edge is ragged by a pixel, and where the bed is, it runs out
@@ -253,6 +253,13 @@ def feet_plan(rgb, covered, feet=None, seed=11, wide=4.0, gap=0.3, piece=9, join
                     continue
                 if d[k] <= w[k] + rng.uniform(-1, 0.6) or (dark[y - by0, x - bx0] and d[k] <= min(joint, 2.2 * w[k])):
                     want.setdefault(int(s[k] // piece), []).append((y, x))
+        # nothing smaller than `least` px stands alone, and nothing grows over the line on the far side of a root
+        bed = np.zeros((H, W), bool)
+        for spots in want.values():
+            for y, x in spots:
+                bed[y, x] = y >= ly[int(np.argmin(np.hypot(lx - x, ly - y)))] - 1
+        whole = {(y + by0, x + bx0) for c in components(bed[by0:by1, bx0:bx1], least) for y, x in c}
+        want = {k: kept for k, spots in want.items() if (kept := [p for p in spots if p in whole])}
         pieces, px = 0, 0
         for _, spots in sorted(want.items()):
             sp = np.array(spots)

@@ -11,9 +11,16 @@ test('kit oaks', async () => {
   const read = openPaintedScene('valley-v1');
   const index = JSON.parse(Buffer.from(await read('tiles/index.json')).toString());
   const W = 2560, H = 1792;
-  const px = new Uint8Array(W * H * 3);
+  const px = new Uint8Array(W * H * 3), grown = new Uint8Array(W * H * 3);
+  const share = (b: Uint8Array, fx: number, fy: number): number => {
+    let k = 0, n = 0;
+    for (let y = fy - 8; y <= fy + 8; y += 2) for (let x = fx - 14; x <= fx + 14; x += 2) { const i = (y * W + x) * 3, c = [b[i]!, b[i + 1]!, b[i + 2]!], m = Math.max(...c); n++; if (m > 120 && (m - Math.min(...c)) / m < 0.5) k++; }
+    return Math.round(100 * k / n);
+  };
   for (const u of index.units) {
     const p: PNG = await readLayer(read, u.layers.find((q: { name: string }) => q.name === 'ground'));
+    const q: PNG = await readLayer(async (f) => readFileSync(join(REPO_ROOT, 'game/public/painted/valley-v1', f)), u.layers.find((l: { name: string }) => l.name === 'ground'));
+    for (let y = 0; y < p.height && u.y + y < H; y++) for (let x = 0; x < p.width && u.x + x < W; x++) for (let c = 0; c < 3; c++) grown[((u.y + y) * W + u.x + x) * 3 + c] = q.data[(y * p.width + x) * 4 + c]!;
     for (let y = 0; y < p.height && u.y + y < H; y++) for (let x = 0; x < p.width && u.x + x < W; x++) for (let c = 0; c < 3; c++) px[((u.y + y) * W + u.x + x) * 3 + c] = p.data[(y * p.width + x) * 4 + c]!;
   }
   const mean = (fx: number, fy: number): [number, number, number] => {
@@ -29,7 +36,7 @@ test('kit oaks', async () => {
     const fx = Math.round((tx + 0.5) * 64 - 64), line = (ty + 1) * 64 - 64;
     const old = mean(fx, line - 12), now = mean(fx, line - 4);
     const st = (m: number[], lim: number) => Math.max(...m) > 150 && sat(m) < lim;
-    console.log(`TREE ${k} ${tx},${ty} old ${old.map(Math.round).join(',')} ${sat(old).toFixed(2)} ${st(old, 0.45) ? 'SEAT' : '-'} | new ${now.map(Math.round).join(',')} ${sat(now).toFixed(2)} ${st(now, 0.5) ? 'SEAT' : '-'}`);
+    console.log(`TREE ${k} ${tx},${ty} old ${old.map(Math.round).join(',')} ${sat(old).toFixed(2)} ${st(old, 0.45) ? 'SEAT' : '-'} | new ${now.map(Math.round).join(',')} ${sat(now).toFixed(2)} ${st(now, 0.5) ? 'SEAT' : '-'} | paving share old place ${share(px, fx, line - 12)} new place ${share(px, fx, line - 4)} with growth ${share(grown, fx, line - 12)} ${share(grown, fx, line - 4)}`);
   }
   const map = readFileSync(join(REPO_ROOT, 'game/src/tree-seat-core.ts'), 'utf8').length;
   console.log('core', map);
