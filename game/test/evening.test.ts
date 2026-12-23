@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vitest';
-import { weatherOf, WEATHER_ODDS, type Seed } from '@game/kernel';
+import { weatherOf, WEATHER_ODDS, widenSeed, type Seed } from '@game/kernel';
 import { EVENINGS, EVENING_SHOWS, eveningOf, eveningShows, type Evening } from '../src/evening';
 import { gradeAt } from '../src/grade-shader';
 import { eveningRowsOf, lightRowsOf } from '../src/painted-table';
@@ -16,7 +16,7 @@ const yearOf = (seed: Seed) => YEAR.map((day) => {
 });
 
 describe('the evening of a day, over a year of days', () => {
-  const years = [1, 7, 42].map((n) => yearOf(n as unknown as Seed));
+  const years = [1, 7, 42].map((n) => yearOf(widenSeed(n)));
   test('two evenings in a row differ, whatever the weather of either day', () => {
     for (const year of years) for (let i = 1; i < year.length; i++) expect(year[i]!.evening, `day ${i}`).not.toBe(year[i - 1]!.evening);
     const skies = [...WEATHER_ODDS.map(([w]) => w), undefined];
