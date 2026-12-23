@@ -47,7 +47,7 @@ describe('the approved pictures', () => {
   it('reads pixels, not bytes: a picture packed again is the same, and one changed pixel is not', () => {
     const file = join(REPO_ROOT, approvedPicture(RUBBLE));
     const png = PNG.sync.read(readFileSync(file));
-    const packed = PNG.sync.write(png, { deflateLevel: 1 });
+    const packed = PNG.sync.write(png, { deflateLevel: 0 }); // stored whole, so never the bytes the kit's own packing gives
     expect(packed.equals(readFileSync(file))).toBe(false);
     put(RUBBLE, file);
     writeFileSync(join(dir, approvedPicture(RUBBLE)), packed);
