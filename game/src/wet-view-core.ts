@@ -7,7 +7,7 @@
  */
 import { hash } from './painted-blades-core';
 import type { GroundKinds } from './painted-kinds';
-import { PATCHES_PER_TILE, WET_KIND_OF, type WetField, type WetKind } from './wet-core';
+import { PATCHES_PER_TILE, WET_KIND_OF, WetField, type RainDays, type WetKind, type WetRect } from './wet-core';
 
 /** art px a patch spans: half a tile of 64 */
 export const PATCH_ART = 64 / PATCHES_PER_TILE;
@@ -81,6 +81,101 @@ export interface WetWrite {
 const GAP = 3;
 const mod = (v: number): number => ((v % WET_TEX) + WET_TEX) % WET_TEX;
 
+/** What the window reads of a field: one `WetField`, or the land's regions together. */
+export type WetRead = Pick<WetField, 'rect' | 'wetness' | 'puddle' | 'revision' | 'changedSince'>;
+
+/** how far, in patches, the line between two regions' weather wanders: a straight one would read as the region's rectangle */
+const BORDER = 3;
+
+/** The region (map tile's) each patch of `rect` takes its weather from, the line between two bent by a slow noise of the seed. */
+export function patchRegions(seed: number, rect: WetRect, regionAt: (x: number, y: number) => string): string[] {
+  const noise = (x: number, y: number, s: number): number => {
+    const [i, j] = [Math.floor(x), Math.floor(y)];
+    const [u, v] = [x - i, y - j];
+    const top = hash(i, j, s) * (1 - u) + hash(i + 1, j, s) * u;
+    return top * (1 - v) + (hash(i, j + 1, s) * (1 - u) + hash(i + 1, j + 1, s) * u) * v;
+  };
+  return Array.from({ length: rect.w * rect.h }, (_, i) => {
+    const x = rect.x + (i % rect.w);
+    const y = rect.y + Math.floor(i / rect.w);
+    const jx = (noise(x / 3, y / 3, seed + 31) - 0.5) * 2 * BORDER + (hash(x, y, seed + 33) - 0.5) * 2;
+    const jy = (noise(x / 3, y / 3, seed + 32) - 0.5) * 2 * BORDER + (hash(x, y, seed + 34) - 0.5) * 2;
+    return regionAt((x + 0.5 + jx) / PATCHES_PER_TILE, (y + 0.5 + jy) / PATCHES_PER_TILE);
+  });
+}
+
+/**
+ * The land's patches, each under its own region's sky: one `WetField` a region (each region draws its own weather), read as one.
+ * So the ground of a region keeps its own past, and crossing a border never turns the valley wet or dry at once.
+ */
+export class RegionWetField implements WetRead {
+  readonly wetness: Uint8Array;
+  readonly puddle: Uint8Array;
+  revision = 0;
+  private readonly changed: Uint32Array;
+  private readonly parts = new Map<string, { field: WetField; drawn: number }>();
+  private readonly list: number[] = [];
+
+  constructor(
+    seed: number,
+    readonly rect: WetRect,
+    regions: readonly string[],
+    kindAt: (x: number, y: number) => WetKind,
+    coverAt: (x: number, y: number) => number,
+    rainOf: (region: string) => RainDays,
+  ) {
+    this.wetness = new Uint8Array(rect.w * rect.h);
+    this.puddle = new Uint8Array(rect.w * rect.h);
+    this.changed = new Uint32Array(rect.w * rect.h);
+    const boxes = new Map<string, [number, number, number, number]>();
+    regions.forEach((id, i) => {
+      const x = rect.x + (i % rect.w);
+      const y = rect.y + Math.floor(i / rect.w);
+      const b = boxes.get(id);
+      if (!b) boxes.set(id, [x, y, x, y]);
+      else boxes.set(id, [Math.min(b[0], x), Math.min(b[1], y), Math.max(b[2], x), Math.max(b[3], y)]);
+    });
+    for (const [id, [x0, y0, x1, y1]] of boxes) {
+      // a patch of another region is no patch here (water has none either)
+      const own = (x: number, y: number): boolean => regions[(y - rect.y) * rect.w + (x - rect.x)] === id;
+      const field = new WetField(seed, { x: x0, y: y0, w: x1 - x0 + 1, h: y1 - y0 + 1 }, (x, y) => (own(x, y) ? kindAt(x, y) : 'water'), coverAt, rainOf(id));
+      this.parts.set(id, { field, drawn: 0 });
+    }
+  }
+
+  /** A region's days of rain are known better than before. */
+  refresh(region: string): void {
+    this.parts.get(region)?.field.refresh();
+  }
+
+  advance(tick: number): void {
+    let count = 0;
+    for (const part of this.parts.values()) {
+      const f = part.field;
+      f.advance(tick);
+      if (f.revision === part.drawn) continue;
+      for (const i of f.changedSince(part.drawn, this.list)) {
+        const x = f.rect.x + (i % f.rect.w) - this.rect.x;
+        const y = f.rect.y + Math.floor(i / f.rect.w) - this.rect.y;
+        const at = y * this.rect.w + x;
+        this.wetness[at] = f.wetness[i]!;
+        this.puddle[at] = f.puddle[i]!;
+        this.changed[at] = this.revision + 1;
+        count++;
+      }
+      part.drawn = f.revision;
+    }
+    if (count) this.revision++;
+  }
+
+  changedSince(revision: number, out: number[] = []): number[] {
+    out.length = 0;
+    if (revision >= this.revision) return out;
+    for (let i = 0; i < this.changed.length; i++) if (this.changed[i]! > revision) out.push(i);
+    return out;
+  }
+}
+
 export class WetWindow {
   /** what the texture holds, RGBA */
   readonly bytes = new Uint8Array(WET_TEX * WET_TEX * 4);
@@ -88,7 +183,7 @@ export class WetWindow {
   wet = 0;
   private view?: PatchView;
   private drawn = 0;
-  private field?: WetField;
+  private field?: WetRead;
   private readonly due = new Set<number>();
   private readonly changed: number[] = [];
 
@@ -100,7 +195,7 @@ export class WetWindow {
   }
 
   /** The uploads that bring the texture to the field as `view` reads it; none when neither a patch in view nor the view changed. `shares`: each patch's DARK_SHARE, by the field's index. */
-  sync(field: WetField, shares: Float32Array, view: PatchView): WetWrite[] {
+  sync(field: WetRead, shares: Float32Array, view: PatchView): WetWrite[] {
     if (field !== this.field) {
       this.field = field;
       this.forget();

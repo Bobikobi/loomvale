@@ -2,7 +2,7 @@
 import { describe, expect, test } from 'vitest';
 import ground from '../painted/valley-v1.ground.json';
 import { WetField, type RainDays, type WetKind } from '../src/wet-core';
-import { DARK_SHARE, PATCH_ART, WET_TEX, WetWindow, patchKind, patchView, type PatchView, type WetWrite } from '../src/wet-view-core';
+import { DARK_SHARE, PATCH_ART, RegionWetField, WET_TEX, WetWindow, patchKind, patchRegions, patchView, type PatchView, type WetWrite } from '../src/wet-view-core';
 
 const DAY = 1_200_000;
 const RAIN: RainDays = { dayMs: DAY, strength: (d) => (d === 1 ? 1 : 0) };
@@ -126,5 +126,30 @@ describe('the kind of a patch', () => {
   test('the painted valley names every patch', () => {
     const kinds = new Set(Array.from({ length: 78 * 56 }, (_, i) => patchKind(ground as never, 1, i % 78, Math.floor(i / 78))));
     expect(kinds).toEqual(new Set(['stone', 'earth', 'grass', 'water']));
+  });
+});
+
+describe('each region keeps its own sky', () => {
+  const names = patchRegions(7, LAND, (x) => (x < 15 ? 'west' : 'east'));
+  const land = (rainOf: (id: string) => RainDays): RegionWetField => new RegionWetField(7, LAND, names, () => 'stone', () => 0, rainOf);
+  const DRY: RainDays = { dayMs: DAY, strength: () => 0 };
+
+  test('one sky over all of them is the one field', () => {
+    const one = field();
+    const many = land(() => RAIN);
+    for (const t of [DAY + 10_000, DAY + 120_000, DAY + 600_000]) {
+      one.advance(t);
+      many.advance(t);
+      expect(many.wetness).toEqual(one.wetness);
+      expect(many.puddle).toEqual(one.puddle);
+    }
+  });
+
+  test('rain over one region wets its patches alone, and the line between two is not straight', () => {
+    const many = land((id) => (id === 'west' ? RAIN : DRY));
+    many.advance(DAY + 600_000);
+    for (let i = 0; i < names.length; i++) expect(many.wetness[i]! > 0).toBe(names[i] === 'west');
+    const widths = new Set(Array.from({ length: LAND.h }, (_, y) => names.slice(y * LAND.w, (y + 1) * LAND.w).filter((n) => n === 'west').length));
+    expect(widths.size).toBeGreaterThan(3);
   });
 });

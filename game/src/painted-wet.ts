@@ -8,8 +8,8 @@
 import * as Phaser from 'phaser';
 import type { CoverMasks } from './painted-cover';
 import type { GroundKinds } from './painted-kinds';
-import { BEAT_MS, WetField, weatherAt, type RainDays } from './wet-core';
-import { DARK_SHARE, NO_PUDDLE, PATCH_ART, WET_TEX, WetWindow, patchKind, patchView } from './wet-view-core';
+import { BEAT_MS, weatherAt, type RainDays } from './wet-core';
+import { DARK_SHARE, NO_PUDDLE, PATCH_ART, RegionWetField, WET_TEX, WetWindow, patchKind, patchRegions, patchView } from './wet-view-core';
 
 /** art px to a world px */
 const ART = 4;
@@ -114,7 +114,8 @@ export interface WetNow {
   tick: number;
   /** the camera's view in the painting's art px */
   view: { x: number; y: number; w: number; h: number };
-  units: readonly WetUnit[];
+  /** asked only when something is wet */
+  units: () => readonly WetUnit[];
   /** the hour's light on flat ground, and the sun's strength by the weather (painted-sun.ts) */
   light: readonly [number, number, number];
   sun: number;
@@ -128,6 +129,8 @@ export interface WetLand {
   height: number;
   ground: GroundKinds;
   cover: CoverMasks | undefined;
+  /** the map region of a painting point (art px): each has its own sky */
+  regionAt: (x: number, y: number) => string;
   scene: string;
 }
 
@@ -153,39 +156,34 @@ interface TexGL {
 }
 
 export class PaintedWet {
-  private field?: WetField;
+  private field?: RegionWetField;
   private shares = new Float32Array(0);
   private madeFor?: WetLand;
+  private regions: string[] = [];
+  /** a tile's middle in each region, to ask its sky by */
+  private readonly at = new Map<string, readonly [number, number]>();
   private readonly window = new WetWindow();
-  private readonly quads = new Map<string, Phaser.GameObjects.Shader>();
-  /** the days' rain seen or asked, by day: a server's game knows only today's sky, so the days played through are kept here */
-  private readonly seen = new Map<number, number>();
+  private readonly quads = new Map<string, { q: Phaser.GameObjects.Shader; plate: Phaser.Textures.Texture }>();
+  /** the days' rain seen or asked, by region and day: a server's game knows only today's sky over the player, so what was played through is kept here */
+  private readonly seen = new Map<string, number>();
   private beat = -1;
+  private raining = false;
   private sky: [number, number, number] = [0, 0, 0];
   private water: WetNow['water'];
-  private today = -1;
-  private todayRain = -1;
+  private readonly today = new Map<string, string>();
   private readonly restored = (): void => this.window.forget(true);
-  private readonly rain: RainDays;
+  private readonly shutdown = (): void => this.destroy();
 
   constructor(
     private readonly scene: Phaser.Scene,
     private readonly origin: readonly [number, number],
-    dayMs: number,
-    /** the day's rain strength, undefined for a day nobody knows */
-    strengthOn: (day: number) => number | undefined,
+    private readonly dayMs: number,
+    /** the day's rain strength over a painting point (art px), undefined where and when nobody knows it */
+    private readonly strengthOn: (day: number, x: number, y: number) => number | undefined,
     private readonly noCast: Set<Phaser.GameObjects.GameObject>,
   ) {
-    this.rain = {
-      dayMs,
-      strength: (day) => {
-        const known = strengthOn(day);
-        if (known !== undefined) this.seen.set(day, known);
-        return known ?? this.seen.get(day) ?? 0;
-      },
-    };
     scene.game.renderer.on('restorewebgl', this.restored);
-    scene.events.once(Phaser.Scenes.Events.SHUTDOWN, () => this.destroy());
+    scene.events.once(Phaser.Scenes.Events.SHUTDOWN, this.shutdown);
   }
 
   /** How many patches in view show anything, for a test rig. */
@@ -194,23 +192,63 @@ export class PaintedWet {
   }
 
   hide(): void {
-    for (const q of this.quads.values()) q.setVisible(false);
+    for (const { q } of this.quads.values()) q.setVisible(false);
+  }
+
+  private rainOf(region: string): RainDays {
+    return {
+      dayMs: this.dayMs,
+      strength: (day) => {
+        const key = `${region}:${day}`;
+        const known = this.strengthOn(day, ...this.at.get(region)!);
+        if (known !== undefined) this.seen.set(key, known);
+        return known ?? this.seen.get(key) ?? 0;
+      },
+    };
+  }
+
+  /** Once a beat, shown or not (indoors too): today's sky over every region is taken note of. */
+  note(land: WetLand, tick: number): void {
+    const beat = Math.floor(tick / BEAT_MS);
+    if (beat === this.beat && this.madeFor?.ground === land.ground && this.madeFor.cover === land.cover) return;
+    this.beat = beat;
+    if (this.madeFor?.ground !== land.ground || this.madeFor.cover !== land.cover) this.lay(land);
+    const day = Math.floor(tick / this.dayMs);
+    this.raining = false;
+    for (const id of this.at.keys()) {
+      const rain = this.rainOf(id);
+      const now = `${day}:${rain.strength(day)}`;
+      const was = this.today.get(id);
+      // the sky's answer for today changed (a server's first word, a forced sky): the region's patches are worked out again
+      if (was !== now && was?.startsWith(`${day}:`)) this.field?.refresh(id);
+      this.today.set(id, now);
+      if (!this.field) this.raining ||= weatherAt(rain, beat * BEAT_MS).dose > 0;
+    }
+  }
+
+  /** the land's patches by region, once a land */
+  private lay(land: WetLand): void {
+    const rect = { x: 0, y: 0, w: Math.ceil(land.width / PATCH_ART), h: Math.ceil(land.height / PATCH_ART) };
+    this.regions = patchRegions(land.seed, rect, (tx, ty) => land.regionAt(tx * PATCH_ART * 2, ty * PATCH_ART * 2));
+    this.at.clear();
+    this.today.clear();
+    for (let y = 0; y < rect.h; y++) {
+      for (let x = 0; x < rect.w; x++) {
+        const [px, py] = [(x + 0.5) * PATCH_ART, (y + 0.5) * PATCH_ART];
+        const id = land.regionAt(px, py);
+        if (!this.at.has(id)) this.at.set(id, [px, py]);
+      }
+    }
+    for (const id of this.regions) if (!this.at.has(id)) this.at.set(id, [0, 0]);
+    this.field = undefined;
+    this.madeFor = land;
   }
 
   step(land: WetLand, now: WetNow): void {
-    const beat = Math.floor(now.tick / BEAT_MS);
-    if (beat !== this.beat) {
-      this.beat = beat;
-      const day = Math.floor(now.tick / this.rain.dayMs);
-      const rain = this.rain.strength(day);
-      // the sky's answer for today changed (a server's first word, a forced sky): every patch is worked out again
-      if (day === this.today && rain !== this.todayRain) this.field?.refresh();
-      this.today = day;
-      this.todayRain = rain;
-    }
+    this.note(land, now.tick);
     // no field before the first rain: a dry valley works out nothing but the day's weather
-    if (!this.field || this.madeFor?.ground !== land.ground || this.madeFor.cover !== land.cover) {
-      if (weatherAt(this.rain, beat * BEAT_MS).dose <= 0) return this.hide();
+    if (!this.field) {
+      if (!this.raining) return this.hide();
       this.make(land);
     }
     const field = this.field!;
@@ -223,11 +261,17 @@ export class PaintedWet {
     if (now.water?.key !== this.water?.key) this.remake();
     this.water = now.water;
     const shown = new Set<string>();
-    for (const u of now.units) {
+    for (const u of now.units()) {
       shown.add(u.key);
-      (this.quads.get(u.key) ?? this.quad(land, u)).setVisible(true);
+      let had = this.quads.get(u.key);
+      // a unit streamed out and back in has a new texture under the old name
+      if (had && had.plate !== this.scene.textures.get(u.key)) {
+        had.q.destroy();
+        had = undefined;
+      }
+      (had?.q ?? this.quad(land, u)).setVisible(true);
     }
-    for (const [key, q] of this.quads) {
+    for (const [key, { q }] of this.quads) {
       if (shown.has(key)) continue;
       q.setVisible(false);
       if (!this.scene.textures.exists(key)) {
@@ -242,8 +286,14 @@ export class PaintedWet {
     const kinds = Array.from({ length: rect.w * rect.h }, (_, i) => patchKind(land.ground, land.seed, i % rect.w, Math.floor(i / rect.w)));
     this.shares = Float32Array.from(kinds, (k) => (k === 'water' ? 0 : DARK_SHARE[k]));
     const cover = land.cover;
-    this.field = new WetField(land.seed, rect, (x, y) => kinds[y * rect.w + x]!, (x, y) => (cover ? coverOfPatch(cover, x, y) : 0), this.rain);
-    this.madeFor = land;
+    this.field = new RegionWetField(
+      land.seed,
+      rect,
+      this.regions,
+      (x, y) => kinds[y * rect.w + x]!,
+      (x, y) => (cover ? coverOfPatch(cover, x, y) : 0),
+      (id) => this.rainOf(id),
+    );
     if (!this.scene.textures.exists(WET_KEY)) this.scene.textures.createCanvas(WET_KEY, WET_TEX, WET_TEX)?.setFilter(Phaser.Textures.FilterMode.NEAREST);
   }
 
@@ -293,17 +343,20 @@ export class PaintedWet {
     );
     q.setOrigin(0).setDepth(WET_DEPTH);
     this.noCast.add(q);
-    this.quads.set(u.key, q);
+    this.quads.set(u.key, { q, plate: this.scene.textures.get(u.key) });
     return q;
   }
 
   private remake(): void {
-    for (const q of this.quads.values()) q.destroy();
+    for (const { q } of this.quads.values()) q.destroy();
     this.quads.clear();
   }
 
   destroy(): void {
     this.scene.game.renderer.off('restorewebgl', this.restored);
+    this.scene.events.off(Phaser.Scenes.Events.SHUTDOWN, this.shutdown);
     this.remake();
+    // the next one counts on a texture of zeros
+    if (this.scene.textures.exists(WET_KEY)) this.scene.textures.remove(WET_KEY);
   }
 }

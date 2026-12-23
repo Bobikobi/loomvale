@@ -44,6 +44,7 @@ import * as Phaser from 'phaser';
 import { cutFromPainted, idleEmitter, keptInPainted } from './idle-air';
 import { PaintedAir, type AirNow } from './painted-air';
 import { PaintedRain } from './painted-rain';
+import { regionOf } from '@game/kernel';
 import { PaintedWet } from './painted-wet';
 import { type GroundKinds, type WaterMask, kindAt, parseGround } from './painted-kinds';
 import { chimneyAir, FIREFLY_DARKNESS, pieceColumn, type AirSource } from './air-core';
@@ -307,9 +308,9 @@ interface WorldShape extends Phaser.Scene {
   rainAir(): number;
   /** the clock and a day's rain strength, for the wet ground (world.ts) */
   rainTick(): number;
-  rainOn(day: number): number | undefined;
+  rainOn(day: number, x: number, y: number): number | undefined;
   /** the game's own numbers: the day's length */
-  readonly b: { params: { day_length_ms: number } };
+  readonly b: Bundle;
   /** the level of the drops told to the rain sound each frame, -1 when none fall (world.ts) */
   hearRain(level: number): void;
   rainKindAt(x: number, y: number): import('./rain').Landing | undefined;
@@ -1662,6 +1663,7 @@ export class PaintedMount {
     const rowsHeld = this.hold.has(ROWS_LEVER);
     const cull = installPaintedOffview(w, () => rowsHeld || this.hold.has(OFFVIEW_CULL_LEVER), this.offviewWork);
     this.air = undefined;   // its images were the last scene's
+    this.wet = undefined;
     // what a moment throws (a step, a blow, a catch) is this land's own air; held, the air throws nothing
     if (w.effects) {
       w.effects.thrower = (texture, style, x, y, ground, n) => !this.hold.has('air') && this.airOf().throwBits(texture, style, x, y, ground, n);
@@ -5190,22 +5192,41 @@ export class PaintedMount {
   private stepWet(): void {
     const w = this.world;
     const l = this.lit;
-    if (w.room || !this.ground || !l) return this.wet?.hide();
+    if (!this.ground || !l) return this.wet?.hide();
     const [ox, oy] = this.origin;
-    this.wet ??= new PaintedWet(w, this.origin, w.b.params.day_length_ms, (day) => this.wetForce?.strength(day) ?? w.rainOn(day), w.noCast);
+    const tile = (art: number, from: number): number => Math.floor((from + art / ART) / T);
+    this.wet ??= new PaintedWet(
+      w,
+      this.origin,
+      w.b.params.day_length_ms,
+      (day, x, y) => this.wetForce?.strength(day) ?? w.rainOn(day, tile(x, ox), tile(y, oy)),
+      w.noCast,
+    );
+    const land = {
+      seed: this.houseSeed(),
+      width: this.scene.width,
+      height: this.scene.height,
+      ground: this.ground,
+      cover: this.coverM,
+      scene: this.scene.id,
+      regionAt: (x: number, y: number) => regionOf(w.b, tile(x, ox), tile(y, oy)),
+    };
+    const tick = this.wetForce?.tick ?? w.rainTick();
+    // indoors the day's rain is still noted: a server's game could not ask for it later
+    if (w.room) {
+      this.wet.note(land, tick);
+      return this.wet.hide();
+    }
     const v = w.cameras.main.worldView;
     const view = { x: (v.x - ox) * ART, y: (v.y - oy) * ART, w: v.width * ART, h: v.height * ART };
-    const all = this.tiles && this.stream ? this.tiles.units : [{ x: 0, y: 0, w: this.scene.width, h: this.scene.height }];
-    const units = all
-      .filter((u) => u.x < view.x + view.w && u.x + u.w > view.x && u.y < view.y + view.h && u.y + u.h > view.y)
-      .map((u) => ({ x: u.x, y: u.y, w: u.w, h: u.h, key: 'ux' in u ? layerKey(u as StreamUnitMeta, 'ground') : 'painted:ground' }))
-      .filter((u) => w.textures.exists(u.key));
+    const units = () =>
+      (this.tiles && this.stream ? this.tiles.units : [{ x: 0, y: 0, w: this.scene.width, h: this.scene.height }])
+        .filter((u) => u.x < view.x + view.w && u.x + u.w > view.x && u.y < view.y + view.h && u.y + u.h > view.y)
+        .map((u) => ({ x: u.x, y: u.y, w: u.w, h: u.h, key: 'ux' in u ? layerKey(u as StreamUnitMeta, 'ground') : 'painted:ground' }))
+        .filter((u) => w.textures.exists(u.key));
     const still = this.tiles?.still;
     const water = still && this.stillState === 'on' ? { key: 'painted:still-field', w: still.grid.w * ART, h: still.grid.h * ART, top: this.scene.height } : undefined;
-    this.wet.step(
-      { seed: this.houseSeed(), width: this.scene.width, height: this.scene.height, ground: this.ground, cover: this.coverM, scene: this.scene.id },
-      { tick: this.wetForce?.tick ?? w.rainTick(), view, units, light: groundLightOf(l).flat, sun: this.sunWeather, water },
-    );
+    this.wet.step(land, { tick, view, units, light: groundLightOf(l).flat, sun: this.sunWeather, water });
   }
 
   private air?: PaintedAir;

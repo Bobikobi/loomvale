@@ -68,8 +68,8 @@ export interface GameSession {
   appears(id: string): boolean;
   /** The day's weather over the player, as their region's card draws it (issue 581). The server says; the game that holds a seed works it out; an old server says nothing. */
   sky(): WeatherName | undefined;
-  /** another day's weather, where this game can tell it: a server's game knows today's alone */
-  skyOn?(day: number): WeatherName;
+  /** another day's weather over a tile, where this game can tell it: a server's game knows today's alone, over the player */
+  skyOn?(day: number, at?: readonly [number, number]): WeatherName;
   /** Ask whether an action would be accepted, when the caller can ask. The phone alone cannot. */
   check(action: Action): string | undefined;
   /** Tell the kernel which tile the player stands on. A time-sensitive report can go straight to the server. */

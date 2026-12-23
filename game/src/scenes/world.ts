@@ -22,6 +22,7 @@ import {
   appearSlots,
   campTile,
   cardAt,
+  regionOf,
   coverAt,
   findSlot,
   OWN_FIRE,
@@ -3747,13 +3748,13 @@ export class WorldScene extends Phaser.Scene {
     return app.session?.tick ?? 0;
   }
 
-  /** The rain's strength on a game day over the player's region, for the wet ground; undefined for a day nobody knows. */
-  rainOn(day: number): number | undefined {
+  /** The rain's strength on a game day over a tile's region, for the wet ground; undefined where and when nobody knows it (a server tells only today's sky over the player). */
+  rainOn(day: number, x: number, y: number): number | undefined {
     const s = app.session;
     if (!s) return undefined;
-    const today = day === Math.floor(s.tick / this.b.params.day_length_ms);
-    const sky = this.skyForce ?? (today ? s.sky() : s.skyOn?.(day));
-    return sky === undefined ? undefined : skyLook(sky, cardAt(this.b, s.pos[0], s.pos[1])).rain;
+    const here = day === Math.floor(s.tick / this.b.params.day_length_ms) && regionOf(this.b, x, y) === regionOf(this.b, s.pos[0], s.pos[1]);
+    const sky = this.skyForce ?? s.skyOn?.(day, [x, y]) ?? (here ? s.sky() : undefined);
+    return sky === undefined ? undefined : skyLook(sky, cardAt(this.b, x, y)).rain;
   }
 
   /** The night pool's lights as it laid them last frame, none by day: a streak of rain that falls near one is lit by it (painted-rain.ts). */
