@@ -59,6 +59,26 @@ describe('adaptState', () => {
     expect(played.ok ? '' : played.error).not.toBe('This save belongs to different game content.');
   });
 
+  test('an item that left the content leaves the ground and the packs too, and what stays there stays whole', () => {
+    const saved = olderWorld();
+    const p = saved.player;
+    const [x, y] = p.at;
+    const batches = () => ({ 'core/no-longer-made': [{ qty: 2, until: 900_000 }], 'core/hare-meat': [{ qty: 1, until: 900_000 }] });
+    p.ground = { [`${x},${y}`]: { 'core/no-longer-made': 2, 'core/berry': 1 }, '1,1': { 'core/no-longer-made': 1 } };
+    p.huntStock = { bag: {}, ground: { [`${x},${y}`]: batches() } };
+    p.packs = [
+      { id: 1, at: [x, y], items: { 'core/no-longer-made': 2, 'core/hare-meat': 1 }, drops: ['core/hare-meat', 'core/no-longer-made', 'core/no-longer-made'], until: 900_000, batches: batches() },
+      { id: 2, at: [x, y], items: { 'core/no-longer-made': 1 }, until: 900_000 },
+    ];
+    const adapted = adaptState(b, saved)!;
+    expect(serialize(adapted)).not.toContain('no-longer-made');
+    expect(Object.values(adapted.player.ground!)).toEqual([{ 'core/berry': 1 }]);
+    expect(adapted.player.packs).toHaveLength(1);
+    expect(adapted.player.packs![0]).toMatchObject({ items: { 'core/hare-meat': 1 }, drops: ['core/hare-meat', null, null] });
+    const picked = step(b, adapted, { t: 'pickup', item: 'core/no-longer-made', at: adapted.player.at }, adapted.tick);
+    expect(picked).toMatchObject({ ok: false });
+  });
+
   test('is pure: the saved state is left as it was', () => {
     const saved = olderWorld();
     const before = serialize(saved);
