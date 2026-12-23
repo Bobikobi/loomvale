@@ -4,6 +4,5 @@
 - **What:** the walk leaves those tiles open; `campDiscs` (kit-feet.ts) lays circles on the drawn ground: the fire's stones, a quarter tile for an upright piece.
 - **Result:** from the south the feet stop 0 to 2 px under the lowest row; from the north the soles stay behind.
 - **With it:** a piece is upgraded from its own tile, and a save kept there opens beside it in the 3D door (kernel 0.60.0).
-- **Unchanged:** landing, throws, the pixel walk and the 3D game keep the whole tile, as for props.
-- **Not done:** other kit props stop her about 26 px short.
+- **Unchanged:** landing, throws, the pixel walk and the 3D game keep the whole tile; other kit props stop her about 26 px short.
 - **Retry when:** a race's soles are drawn elsewhere. Model: Claude Opus 5.6.
