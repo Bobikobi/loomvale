@@ -706,15 +706,28 @@ class Outline {
         for (const q of this.partners.get(p) ?? []) if (near.has(q) && !fresh.has(q)) mark(p, q);
       }
     };
+    // a bucket is gone through once, however many of its feet and flats leave: a fence that opens takes a hundred feet from the same few
+    const left = new Set(gone);
+    const emptied = new Set<Bucket>();
+    for (const d of gone) this.over(d, (b) => emptied.add(b));
+    for (const b of emptied) b.rounds = b.rounds.filter((o) => !left.has(o));
+    const dead = new Set<Flat>();
+    const stripped = new Set<Bucket>();
+    const drop = (pair: number) => {
+      for (const e of this.pairs.get(pair) ?? []) {
+        dead.add(e);
+        this.overFlat(e, (b) => stripped.add(b));
+      }
+      this.pairs.delete(pair);
+    };
     for (const d of gone) {
-      this.over(d, (b) => (b.rounds = b.rounds.filter((o) => o !== d)));
       const near = this.partners.get(d) ?? new Set<Disc>();
       this.partners.delete(d);
       for (const p of near) {
         const set = this.partners.get(p)!;
         set.delete(d);
         if (set.size === 0) this.partners.delete(p);
-        this.drop(this.feet.get(p)!.n < this.feet.get(d)!.n ? this.pairKey(p, d) : this.pairKey(d, p));
+        drop(this.feet.get(p)!.n < this.feet.get(d)!.n ? this.pairKey(p, d) : this.pairKey(d, p));
       }
       among(near);
     }
@@ -736,7 +749,10 @@ class Outline {
     }
     for (const d of gone) this.feet.delete(d);
     // in the order of the pairs, so an outline made from a list is the same every time
-    for (const [, [a, b]] of [...stale].sort((p, q) => p[0] - q[0])) if (this.partners.get(a)?.has(b)) this.make(a, b);
+    const remade = [...stale].filter(([, [a, b]]) => this.partners.get(a)?.has(b)).sort((p, q) => p[0] - q[0]);
+    for (const [pair] of remade) drop(pair);
+    for (const b of stripped) b.flats = b.flats.filter((e) => !dead.has(e));
+    for (const [, [a, b]] of remade) this.make(a, b);
     return true;
   }
 
@@ -766,14 +782,7 @@ class Outline {
     this.cells(Math.min(e.ax, e.bx), Math.min(e.ay, e.by), Math.max(e.ax, e.bx), Math.max(e.ay, e.by), visit);
   }
 
-  private drop(pair: number): void {
-    for (const e of this.pairs.get(pair) ?? []) this.overFlat(e, (b) => (b.flats = b.flats.filter((o) => o !== e)));
-    this.pairs.delete(pair);
-  }
-
   private make(a: Disc, b: Disc): void {
-    const pair = this.pairKey(a, b);
-    this.drop(pair);
     const between = [...this.partners.get(a)!].filter((c) => this.partners.get(b)!.has(c));
     // a tangent that a third foot, paired with both, touches or crosses strictly between its ends is covered by the two shorter ones:
     // a fence chain keeps a tangent a neighbour, not one for every two feet within reach
@@ -781,7 +790,7 @@ class Outline {
       const along = ((c.x - e.ax) * (e.bx - e.ax) + (c.y - e.ay) * (e.by - e.ay)) / e.len;
       return along > 1e-6 && along < e.len - 1e-6 && Math.abs(offFlat([c.x, c.y], e)) <= c.r + FOOT_RADIUS + 1e-6;
     }));
-    this.pairs.set(pair, flats);
+    this.pairs.set(this.pairKey(a, b), flats);
     for (const e of flats) this.overFlat(e, (bucket) => bucket.flats.push(e));
   }
 }
