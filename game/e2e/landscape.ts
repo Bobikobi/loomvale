@@ -112,13 +112,15 @@ async function stallOpensWhole(page: Page): Promise<void> {
   await page.tapWhere(byText('.panel.menu .menu-list button', 'Your stall', true), 'Your stall', 10_000);
   await page.waitFor(`document.querySelectorAll('.shop-slot').length === 6`, 'the six places', 10_000);
   await sleep(300);
-  const seen = await page.eval<{ title: boolean; first: number; scrolled: number }>(`(() => {
+  const seen = await page.eval<{ title: boolean; first: number; scrolled: number; covered: number }>(`(() => {
     const top = document.querySelector('.panel.stall .window-top');
+    const cross = document.querySelector('.window-menu .btn.close').getBoundingClientRect();
+    const under = (el) => { const r = el.getBoundingClientRect(); return r.left < cross.right - 0.5 && r.right > cross.left + 0.5 && r.top < cross.bottom - 0.5 && r.bottom > cross.top + 0.5; };
     const view = top.getBoundingClientRect();
     const inside = (el) => { const r = el.getBoundingClientRect(); return r.height > 0 && r.top >= view.top - 0.5 && r.bottom <= Math.min(view.bottom, innerHeight) + 0.5; };
-    return { title: inside(top.querySelector('.cell-title')), first: [...top.querySelectorAll('.shop-slot')].slice(0, 2).filter(inside).length, scrolled: top.scrollTop };
+    return { title: inside(top.querySelector('.cell-title')), first: [...top.querySelectorAll('.shop-slot')].slice(0, 2).filter(inside).length, scrolled: top.scrollTop, covered: [...top.querySelectorAll('.shop-slot')].filter(under).length };
   })()`);
-  if (!seen.title || seen.first !== 2 || seen.scrolled) throw new Error(`the stall does not open whole: ${JSON.stringify(seen)}`);
+  if (!seen.title || seen.first !== 2 || seen.scrolled || seen.covered) throw new Error(`the stall does not open whole: ${JSON.stringify(seen)}`);
   await page.screenshot(join(OUT, 'landscape-stall.png'));
   console.log('landscape: the stall opens with its title and a whole first row');
 }

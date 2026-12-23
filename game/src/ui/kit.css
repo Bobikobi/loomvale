@@ -655,10 +655,16 @@
     z-index: 4;
     display: flex;
     flex: none;
+    width: 100%;
     align-items: center;
     justify-content: center;
     min-height: 40px;
     background-color: var(--ui-gold-2);
+  }
+
+  /* the stall's places run to the right edge: they start under the cross's foot */
+  .panel.split-window.stall .window-top .window-band {
+    min-height: 50px;
   }
 
   .panel.split-window:is(.shop, .stall) .window-top .cell-title {
