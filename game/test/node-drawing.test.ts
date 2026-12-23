@@ -111,6 +111,7 @@ describe('a gathered node keeps the shape it wore', () => {
   test('without the list every drawing shows the one picture, as before', () => {
     for (const d of [FIRST, ...MORE]) expect(nodeLook(oak, oak.respawn_ms, d).sprite).toBe(STUMP);
     expect(emptiesOf(oak)).toEqual([STUMP]);
+    expect(emptiesOf(own)).toEqual([STUMP, EMPTY[0], EMPTY[2]]);
     expect(emptiesOf({ ...own, sprite_empty: undefined })).toEqual([]);
     expect(emptyOf({ ...own, sprite_empty: undefined }, MORE[0]!)).toBeUndefined();
   });

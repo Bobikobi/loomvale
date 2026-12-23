@@ -32,8 +32,8 @@ export interface Spot {
 /** Every drawing of a standing node, its first one first. */
 export const drawingsOf = (r: NodeArt): string[] => [r.sprite, ...(r.sprite_more ?? [])];
 
-/** Every gathered picture of a node, the first drawing's first; none for a node that has no `sprite_empty`. */
-export const emptiesOf = (r: EmptyArt): string[] => (r.sprite_empty ? [r.sprite_empty, ...(r.sprite_empty_more ?? [])] : []);
+/** Every gathered picture of a node, each once, the first drawing's first; none for a node that has no `sprite_empty`. */
+export const emptiesOf = (r: EmptyArt): string[] => (r.sprite_empty ? [...new Set([r.sprite_empty, ...(r.sprite_empty_more ?? [])])] : []);
 
 /** The gathered picture of the drawing a node wears: its own from `sprite_empty_more`, else `sprite_empty`. */
 export function emptyOf(r: EmptyArt, standing: string): string | undefined {
