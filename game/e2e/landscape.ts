@@ -147,6 +147,35 @@ async function cutWindowsSayMore(page: Page): Promise<void> {
   }
 }
 
+/** A button that cannot be used does not look like one that can, a link is read on navy, and the map's words are not faint. */
+async function faintThingsRead(page: Page): Promise<void> {
+  await page.eval(`__game.ui.closeAll(); void __game.ui.craft('fire')`);
+  await page.waitFor(`!!document.querySelector('.panel.craft .row .btn')`, 'the cooking window', 10_000);
+  const look = await page.eval<{ on: number; off: number }>(`(() => {
+    const b = document.querySelector('.panel.craft .row .btn');
+    b.style.transition = 'none';
+    const at = (disabled) => { b.disabled = disabled; return Number(getComputedStyle(b).opacity); };
+    return { on: at(false), off: at(true) };
+  })()`);
+  if (!(look.off <= look.on - 0.3)) throw new Error(`a button that cannot be used looks like one that can: opacity ${look.off} and ${look.on}`);
+
+  await page.eval(`__game.ui.closeAll(); __game.ui.handle('menu')`);
+  await page.tapWhere(byText('.panel.menu .menu-list button', 'Credits', true), 'Credits', 10_000);
+  await page.waitFor(`!!document.querySelector('.panel.credits a')`, "the credits' link", 10_000);
+  // gold is light and the browser's own blue is not: the link's brightness, 0 to 255
+  const bright = await page.eval<number>(`(() => { const [r, g, b] = getComputedStyle(document.querySelector('.panel.credits a')).color.match(/\\d+/g).map(Number); return 0.2126 * r + 0.7152 * g + 0.0722 * b; })()`);
+  if (bright < 100) throw new Error(`the credits' link is ${Math.round(bright)} bright on navy`);
+
+  await page.eval(`__game.ui.closeAll(); __game.ui.handle('menu')`);
+  await page.tapWhere(byText('.panel.menu .menu-list button', 'Map', true), 'Map', 10_000);
+  const words = `[...document.querySelectorAll('.panel svg text')].find((t) => t.textContent === 'NOT YET WALKED')`;
+  await page.waitFor(`!!${words}`, "the map's words", 10_000);
+  const faint = await page.eval<boolean>(`(() => { const t = ${words}; return Number(getComputedStyle(t.parentElement).opacity) < 0.8 || getComputedStyle(t).stroke === 'none'; })()`);
+  if (faint) throw new Error('the map\'s "NOT YET WALKED" is faint');
+  await page.eval(`__game.ui.closeAll()`);
+  console.log('landscape: an unusable button, the credits link and the map words read as they should');
+}
+
 /** The skill tree opens with no spoke's name under its zoom buttons. */
 async function treeClearOfTools(page: Page): Promise<void> {
   await page.eval(`__game.ui.closeAll(); __game.ui.handle('bag')`);
@@ -286,6 +315,7 @@ async function main(): Promise<void> {
     await talkClearsFigure(page);
     await stallOpensWhole(page);
     await cutWindowsSayMore(page);
+    await faintThingsRead(page);
     await treeClearOfTools(page);
     await leaveClearsFigure(page);
 
