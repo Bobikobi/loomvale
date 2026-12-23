@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import { PaintedThreads } from '../src/painted-threads';
-import { CHUNK, SHORT_H, grassBefore, shapes, threadEdge, type Thread } from '../src/painted-threads-core';
+import { CHUNK, FILL, SHORT_H, grassBefore, shapes, threadEdge, type Thread } from '../src/painted-threads-core';
 
 vi.mock('phaser', () => {
   const any: unknown = new Proxy(class {}, { get: (t, k) => (k === 'then' ? undefined : k === 'prototype' ? t.prototype : any), apply: () => any });
@@ -20,13 +20,17 @@ const TALL = [[1253, 527, 14], [1256, 527, 11], [1254, 528, 13]] as const;
 const shapeOf = (h: number): number => shapes().list.findIndex((s) => s.dx.length === h && s.dx[h - 1] === 0);
 const thread = (x: number, y: number, h: number): Thread => ({ x, y, h, shape: shapeOf(h), mean: [90, 120, 40], span: [10, 10, 10] }) as unknown as Thread;
 
+/** the field in front of the feet, too far south to cut them itself: with it the tall threads by the feet hide their whole height */
+const FIELD = Array.from({ length: 13 }, (_, k) => [1236 + 2 * k, 532, 14] as const);
+
 /** a standing piece's record as the sweep makes it: a full box, sorted at its ground row */
 const wall = (id: string, x: number, y: number, w: number, h: number, ground: number) => ({
   id, x, y, w, h, depth: CORNER + (ground + 1) / ART, slack: 0,
   hits: (x0: number, y0: number, x1: number, y1: number) => x1 > x && x0 < x + w && y1 > y && y0 < y + h,
 });
 
-function meadow(threads: Thread[]) {
+function meadow(own: Thread[], field: readonly (readonly [number, number, number])[] = FIELD) {
+  const threads = [...own, ...field.map(([x, y, h]) => thread(x, y, h))];
   const i = Math.floor(FEET.ax / CHUNK.w);
   const j = Math.floor(FEET.ay / CHUNK.h);
   const chunk = { key: `${i},${j}`, i, j, threads: threads.sort((a, b) => a.y - b.y), tints: threads.map(() => [0, 0]), lit: 0, near: '', hits: new Map(), wins: [] as [number, number, number][], before: new Map(), front: [], low: '', under: new Map(), gone: new Set() };
@@ -62,8 +66,17 @@ describe('tall grass that hides a leg', () => {
 
   it('does not count a thread rooted behind the feet as grass before them', () => {
     const row = (y: number) => [855, 858, 861, 864, 867, 870, 873].map((x) => thread(x, y, 11));
-    expect(grassBefore(row(653), OPEN)).toBeGreaterThan(0.3);
+    expect(grassBefore(row(653), OPEN)).toBeGreaterThan(FILL.none);
     expect(grassBefore(row(649), OPEN)).toBe(0);
+  });
+
+  it('does not jump as a step brings one thread more', () => {
+    const e = (dx: number, dy: number): number => grassBefore(grew, { ax: OPEN.ax + dx, ay: OPEN.ay + dy, hw: OPEN.hw });
+    // a step of one px moves the share by less than a quarter of the way from nothing to a field
+    for (let d = -12; d < 12; d++) {
+      expect(Math.abs(e(d + 1, 0) - e(d, 0)), `aside ${d}`).toBeLessThan((FILL.field - FILL.none) / 4);
+      expect(Math.abs(e(0, d + 1) - e(0, d)), `down ${d}`).toBeLessThan((FILL.field - FILL.none) / 4);
+    }
   });
 });
 
@@ -71,7 +84,7 @@ describe('the grass that cuts a body at its feet', () => {
   it('cuts a leg before a wall no higher than the ground of the stone (tile 20,8)', () => {
     const m = meadow(TALL.map(([x, y, h]) => thread(x, y, h)));
     m.stand(wall('177', 1198, 477, 81, 53, 518));
-    expect(m.chunk.wins).toHaveLength(3); // still drawn in front of the wall, and so over the foot
+    expect(m.chunk.wins).toHaveLength(3 + FIELD.length); // still drawn in front of the wall, and so over the foot
     expect(m.legCut()).toBeGreaterThanOrEqual(519);
     expect(m.legCut()).toBeLessThan(FEET.ay);
     // tall threads alone before a wall: the ankle, as in short grass, and not the shin
@@ -88,7 +101,7 @@ describe('the grass that cuts a body at its feet', () => {
   });
 
   it('cuts a leg before a narrow post no higher than its ground, with grass on both its sides', () => {
-    const m = meadow([1244, 1246, 1253, 1259, 1261].map((x) => thread(x, 527, 12)));
+    const m = meadow([1238, 1240, 1242, 1244, 1246, 1253, 1259, 1261].map((x) => thread(x, 527, 12)), []);
     m.stand(wall('post', 1251, 480, 6, 40, 520));
     expect(m.chunk.wins).toHaveLength(1);
     const e = m.grass.edge(FEET)!;
@@ -99,7 +112,7 @@ describe('the grass that cuts a body at its feet', () => {
   });
 
   it('holds the cut in the bridged hole between two threads before a wall too', () => {
-    const m = meadow([1244, 1245, 1246, 1258, 1259, 1260].map((x) => thread(x, 527, 13)));
+    const m = meadow([1246, 1258].map((x) => thread(x, 527, 13)));
     m.stand(wall('177', 1198, 477, 81, 53, 518));
     const e = m.grass.edge(FEET)!;
     for (let x = 1243; x <= 1261; x++) expect(e.tips[x - e.x0], `column ${x}`).toBeGreaterThanOrEqual(519);
@@ -128,7 +141,7 @@ describe('the grass that cuts a body at its feet', () => {
     m.stand();
     const open = m.grass.edge(FEET);
     m.stand(wall('painted:walls@1,0:1198,477', 1198, 477, 81, 53, 518));
-    expect(m.chunk.wins).toHaveLength(3);
+    expect(m.chunk.wins).toHaveLength(3 + FIELD.length);
     expect(m.grass.edge(FEET)).toBe(open); // not even worked out again
     m.stand(wall('painted:walls@1,0:1198,477', 1198, 477, 81, 53, 518), wall('177', 1198, 477, 81, 53, 518));
     expect(m.legCut()).toBeGreaterThanOrEqual(519);

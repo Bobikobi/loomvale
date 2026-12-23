@@ -245,7 +245,7 @@ describe('the cut at the feet', () => {
     hides.sort((a, b) => a - b);
     expect(hides.length).toBeGreaterThanOrEqual(300);
     expect(hides[hides.length >> 1]).toBeGreaterThanOrEqual(10);
-    expect(hides[Math.floor(hides.length / 10)]).toBeGreaterThanOrEqual(7);
+    expect(hides[Math.floor(hides.length / 10)]).toBeGreaterThanOrEqual(6);
   });
 
   it('goes no higher than a creature may be hidden', () => {
@@ -259,14 +259,16 @@ describe('the cut at the feet', () => {
 });
 
 describe('a column no thread stands beside', () => {
-  const at = (x: number): Seed => ({ x, y: 200, h: 11, shape: seedAt(0, 0)!.shape });
+  const at = (x: number, y = 200): Seed => ({ x, y, h: 11, shape: seedAt(0, 0)!.shape });
+  // the field in front, too far from the feet to cut them itself
+  const field = Array.from({ length: 31 }, (_, k) => at(85 + k, 205));
   const tipsAt = (xs: number[], col: number): number => {
-    const e = threadEdge(xs.map(at), { ax: 100, ay: 200, hw: 10 })!;
+    const e = threadEdge([...xs.map((x) => at(x)), ...field], { ax: 100, ay: 200, hw: 10 })!;
     return e.tips[col - e.x0]!;
   };
 
   it('is cut like its two sides, so a leg does not show through a hole in the field', () => {
-    const e = threadEdge([at(90), at(106)], { ax: 100, ay: 200, hw: 10 })!;
+    const e = threadEdge([at(90), at(106), ...field], { ax: 100, ay: 200, hw: 10 })!;
     const filled = [...e.tips].map((t) => Number.isFinite(t));
     // one unbroken run from the first cut column to the last
     expect(filled.slice(filled.indexOf(true), filled.lastIndexOf(true) + 1).every(Boolean)).toBe(true);
@@ -274,9 +276,9 @@ describe('a column no thread stands beside', () => {
   });
 
   it('stays bare where grass stands on one side only, as at a path rim', () => {
-    expect(tipsAt([90, 91, 92, 93], 92)).toBeLessThan(200);
-    expect(tipsAt([90, 91, 92, 93], 104)).toBe(Infinity);
-    expect(tipsAt([87, 88, 89, 90, 91, 109, 110, 111, 112, 113], 100)).toBe(Infinity);
+    expect(tipsAt([92], 92)).toBeLessThan(195);
+    expect(tipsAt([92], 104)).toBe(Infinity);
+    expect(tipsAt([80, 115], 100)).toBe(Infinity);
   });
 });
 

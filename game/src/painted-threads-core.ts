@@ -394,31 +394,25 @@ const tipDx = (shape: number): number => {
 /** The band of feet that cut a body, px either side of its own foot row, and how far to a side a tip counts for a column. */
 export const EDGE = { band: 3, side: 3, reach: 15, short: 0.75, gap: 10 } as const;
 
-/** How much of the `rows` px over the feet, as wide as the feet, grass must fill for the tall threads to hide a leg: none under `none`, their whole height from `field` on (a field of tall grass fills 0.23 to 0.5). */
-export const FILL = { rows: 8, none: 0.08, field: 0.2 } as const;
-let fillPx = new Uint8Array(256);
+/**
+ * How much of the `rows` px over the feet grass must fill for the tall threads to hide a leg: none under `none`, their whole height from `field` on. A thread counts less and less over the last
+ * `side` px to a side and over the first `deep` px it stands before the band's far row, so the cut does not jump as a step brings one thread more.
+ */
+export const FILL = { rows: 8, side: 20, deep: 6, none: 0.1, field: 0.3 } as const;
 
-/** The share of the px over a body's feet that grass standing at them or before them fills. A thread rooted farther behind than the band is not in front of the leg. */
+/** The share of the px over a body's feet that grass standing at them or before them fills (threads that overlap count twice). */
 export function grassBefore(threads: Iterable<Seed>, body: { ax: number; ay: number; hw: number }): number {
-  const half = Math.round(body.hw);
-  const w = 2 * half + 1;
-  const x0 = Math.round(body.ax) - half;
-  const foot = Math.round(body.ay);
-  if (fillPx.length < w * FILL.rows) fillPx = new Uint8Array(w * FILL.rows);
-  fillPx.fill(0, 0, w * FILL.rows);
-  let n = 0;
+  let sum = 0;
   for (const t of threads) {
-    if (t.y < body.ay - EDGE.band || t.y - t.h >= foot) continue;
+    const over = Math.min(FILL.rows, t.h - (t.y - body.ay));
+    const deep = Math.min(1, (t.y - (body.ay - EDGE.band - 1)) / FILL.deep);
+    if (over <= 0 || deep <= 0) continue;
     const dx = shapes().list[t.shape]!.dx;
-    for (let k = Math.max(0, t.y - foot + 1); k < dx.length && t.y - k >= foot - FILL.rows; k++) {
-      const c = t.x + dx[k]! - x0;
-      const at = (foot - 1 - (t.y - k)) * w + c;
-      if (c < 0 || c >= w || fillPx[at]) continue;
-      fillPx[at] = 1;
-      n++;
-    }
+    const off = Math.abs(t.x + dx[dx.length >> 1]! - body.ax);
+    const side = Math.min(1, (body.hw + FILL.side / 2 - off) / FILL.side);
+    if (side > 0) sum += over * deep * side;
   }
-  return n / (w * FILL.rows);
+  return sum / (FILL.rows * (2 * body.hw + 1));
 }
 
 let edgeAt = new Float64Array(256);
