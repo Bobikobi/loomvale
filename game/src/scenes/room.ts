@@ -32,6 +32,7 @@ import { DIRS, type Dir } from '../input';
 import type { GameSession } from '../session-surface';
 import { poseFrame, standingFrame, strideFrame } from '../work';
 import { madeLight } from '../made-light';
+import { gainBlend } from '../painted-pool';
 import { RING, type RingAt, TargetRings } from '../target-ring';
 import type { WorldScene } from './world';
 
@@ -57,6 +58,9 @@ const GLOW_SPAN = 40;
 const STOVE_GLOW_DAY = 2.1;
 /** The lantern's own, wide and faint: it lies on the wall around it. */
 const LAMP_SPAN = 72;
+/** the lantern's glow at full night, added over the room; and a house's fire, which multiplies what it lights: added, it lifted the black pot and the stones' dark joints like a haze */
+const LAMP_GLOW = 0.42;
+const FIRE_GAIN = 0.55;
 /** The darkness a room's lamp is lit from. */
 const LAMP_LIT = 0.3;
 const INK = 0x1b1a2e;
@@ -166,6 +170,8 @@ export class RoomScene extends Phaser.Scene {
   /** the lantern of a home, its flame out by day, and the light around it */
   private lamp: Phaser.GameObjects.Sprite | undefined;
   private lampGlow: Phaser.GameObjects.Image | undefined;
+  /** the most of `lampGlow` at full night */
+  private glowMost = LAMP_GLOW;
   /** the night over the whole room (room-shade.ts) */
   private shade: Phaser.GameObjects.Image | undefined;
   private motes: Phaser.GameObjects.Particles.ParticleEmitter | undefined;
@@ -219,6 +225,7 @@ export class RoomScene extends Phaser.Scene {
     this.light = undefined;
     this.stormTint = undefined;
     this.glow = this.lampGlow = this.shade = undefined;
+    this.glowMost = LAMP_GLOW;
     this.lamp = undefined;
     this.motes = undefined;
   }
@@ -416,7 +423,9 @@ export class RoomScene extends Phaser.Scene {
       const soft = madeLight(this);
       const fire = lights[0]!;
       if (soft) {
-        this.lampGlow = this.add.image(fire.x, fire.y, soft).setBlendMode(Phaser.BlendModes.ADD).setDepth(GLOW_DEPTH).setDisplaySize(LAMP_SPAN, LAMP_SPAN).setVisible(false);
+        const gain = gainBlend(this);
+        if (gain !== undefined) this.glowMost = FIRE_GAIN;
+        this.lampGlow = this.add.image(fire.x, fire.y, soft).setBlendMode(gain ?? Phaser.BlendModes.ADD).setDepth(GLOW_DEPTH).setDisplaySize(LAMP_SPAN, LAMP_SPAN).setVisible(false);
         const part = glowCrop(fire, LAMP_SPAN, this.lampGlow.width, box);
         this.lampGlow.setCrop(part.x, part.y, part.w, part.h);
       }
@@ -590,7 +599,7 @@ export class RoomScene extends Phaser.Scene {
       this.house.room.step(time, lit, RICH.motion);
     }
     const flicker = 0.5 + 0.5 * Math.sin(time / 170) * Math.sin(time / 430);
-    this.lampGlow?.setVisible(lit).setAlpha(0.42 * night * (0.92 + 0.08 * flicker));
+    this.lampGlow?.setVisible(lit).setAlpha(this.glowMost * night * (0.92 + 0.08 * flicker));
     if (this.glow) {
       // faint enough that the stove's dark iron stays dark behind it
       this.glow.setAlpha((0.18 + 0.22 * night) * (0.85 + 0.15 * flicker));
