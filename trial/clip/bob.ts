@@ -39,7 +39,7 @@ const FPS = Number(env.FPS ?? 60);
 const dt = 1000 / FPS;
 
 const RACE = env.RACE ?? 'Human';
-const AT = JSON.parse(env.AT ?? '[23,17]') as [number, number];
+const AT = JSON.parse(env.AT ?? '[17,24]') as [number, number];
 try {
   const page = await browser.newPage({ width: 1920, height: 1080, mobile: false, scale: 1 });
   await page.send('Page.addScriptToEvaluateOnNewDocument', { source: `(() => { let s = 123456789; Math.random = () => { s = (s + 0x6D2B79F5) | 0; let t = Math.imul(s ^ (s >>> 15), 1 | s); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; })()` });
@@ -84,7 +84,7 @@ try {
       const st = await step();
       log.push(st);
       if (!st.moving) after++;
-      if (shots) { const r = await raw.send<{ data: string }>('Page.captureScreenshot', { format: 'png', clip: { x: 760, y: 340, width: 400, height: 400, scale: 1 } }); pics.push({ at: log.length - 1, data: r.data }); }
+      if (shots) { const r = await raw.send<{ data: string }>('Page.captureScreenshot', { format: 'png', clip: { x: 660, y: 340, width: 600, height: 400, scale: 1 } }); pics.push({ at: log.length - 1, data: r.data }); }
     }
     if (shots) for (const p of pics) writeFileSync(join(out, 'frames', `${shots}-${String(p.at).padStart(3, '0')}.png`), Buffer.from(p.data, 'base64'));
     return log;
