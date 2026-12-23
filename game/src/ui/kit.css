@@ -664,7 +664,12 @@
 
   /* the stall's places run to the right edge: they start under the cross's foot */
   .panel.split-window.stall .window-top .window-band {
-    min-height: 50px;
+    min-height: 48px;
+  }
+
+  /* what the band took comes back between the rows, so the line under them stays whole */
+  .panel.split-window.stall .shop-slots {
+    row-gap: 4px;
   }
 
   .panel.split-window:is(.shop, .stall) .window-top .cell-title {
