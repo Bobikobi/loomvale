@@ -106,13 +106,13 @@ const PROBE = `(() => {
     w.coversOf = function (p, pb, from) {
       const was = this.coverCounts.wrong, f0 = pr.gathers;
       const out = co.apply(this, from === undefined ? [p, pb] : [p, pb, from]);
-      if (this.coverCounts.wrong > was && pr.bad.length < 24) {
+      if (this.coverCounts.wrong > was && pr.bad.length < 5) {
         const lo = from === undefined ? p.depth : from, long = [], near = this.scanNear(p);
         this.coversLong(p, pb, near, lo, Math.min(1e9, lo + 8 * 16 * 1), this.frameAlpha, long, true);
         const a = new Set(out.map((c) => c.key)), b = new Set(long.map((c) => c.key));
         const tell = (k) => { const n = k.split('#')[0]; return near.filter((o) => o.texture.key === n).map((o) => { const q = this.coverField.recs.get(o); const bw = Math.abs(o.displayWidth), bx = o.x - o.originX * bw; return { now: [o.x, o.y, o.depth, bx, bw, o.visible, o.alpha, o.rotation, String(o.frame.name)], rec: q ? [q.x, q.y, q.d, q.bx, q.bw, q.visible, q.alpha, q.rotation, String(q.frame && q.frame.name)] : null, no: q && q.no, at: q && q.at, age: q ? this.coverField.epoch - q.epoch : null, ok: q && q.ok, sprite: o.type }; }).slice(0, 4); };
         const miss = [...b].filter((k) => !a.has(k)), extra = [...a].filter((k) => !b.has(k)).slice(0, 6);
-        pr.bad.push({ g: pr.gathers, body: p.texture.key, at: [p.x, p.y], lo, n: [out.length, long.length], miss: miss.slice(0, 4), extra, tell: [...miss.slice(0, 2), ...extra.slice(0, 2)].map(tell), order: miss.length + extra.length === 0 ? [out.map((c) => c.key), long.map((c) => c.key)] : undefined });
+        pr.bad.push({ g: pr.gathers, body: p.texture.key, at: [p.x, p.y], lo, n: [out.length, long.length], miss: miss.slice(0, 3).map((k) => k.slice(0, 90)), extra: extra.slice(0, 2).map((k) => k.slice(0, 40)), tell: miss.slice(0, 1).map(tell).map((l) => l.slice(0, 1)), order: miss.length + extra.length === 0 });
       }
       return out;
     };
@@ -183,10 +183,10 @@ export async function recordCounters(o: CounterOptions): Promise<Record<string, 
         await page.eval(put);
         await step(page, 5);
         console.log('KINDLE ' + JSON.stringify(await page.eval(KINDLE_BESIDE_HER)));
-        for (let i = 0; i < 12; i++) {
-          console.log('AFTER ' + i + ' ' + await page.eval<string>(`(() => { let n = -1, err = ''; try { n = window.__step(${STEP_MS}); } catch (e) { err = String(e && e.stack).slice(0, 900); } const w = window.__game.world; return JSON.stringify({ n, err, now: w.time.now, status: w.sys.settings.status, x: w.body.x, y: w.body.y, frame: w.game.loop.frame }); })()`));
-          await sleep(50);
-        }
+        // the clock of the day is held, so the kindle's own busy time never runs out: it is taken off, and she goes back to the scene's place
+        await step(page, 10);
+        await page.eval(`(() => { const g = window.__game; g.session.state.player.busyUntil = 0; const t = ${JSON.stringify(at)}; g.session.pos = [t[0], t[1]]; g.session.state.player.at = [t[0], t[1]]; g.world.body.place(t); return 1; })()`);
+        await step(page, 10);
       }
       let expects = 0;
       for (const e of scene.expects) expects += await until(page, e.js, `${scene.name}: ${e.what}`);
@@ -215,7 +215,7 @@ export async function recordCounters(o: CounterOptions): Promise<Record<string, 
       };
       await page.eval(`(() => { const gl = window.__game.world.game.renderer.gl; for (const k of ['drawArrays', 'drawElements', 'drawArraysInstanced', 'drawElementsInstanced']) if (gl[k]) gl[k] = () => undefined; return 1; })()`);
       for (let i = 0; i < 4; i++) { await closeBoxes(page); await step(page, 5); }
-      const state = async (at: string): Promise<void> => console.log('STATE ' + at + ' ' + await page.eval<string>(`(() => { const g = window.__game, w = g.world, s = g.session, p = window.__pr; return JSON.stringify({ upd: p.upd, updErr: p.updErr, night: w.night, falling: !!w.falling, held: w.stoneHeld, started: s.started, paused: s.paused, busy: s.busy, waiting: s.waiting, room: !!w.room, blocking: g.ui && g.ui.blocking, lantern: w.lanternFor, pool: !!w.pool, tick: s.tick, hp: s.state.player.hp, pos: s.pos, body: [w.body.x, w.body.y], own: !!s.state.player.own, fires: [...w.fires.keys()].length, now: w.time.now, gathers: p.gathers, inPool: p.casters, lights: p.lights, ui: [...document.body.children].map((e) => e.className || e.id).slice(0, 12), layer: [...document.querySelectorAll('[class*=layer],[class*=card],[class*=dialog],[class*=overlay]')].map((e) => e.className).slice(0, 12) }); })()`));
+      const state = async (at: string): Promise<void> => console.log('STATE ' + at + ' ' + await page.eval<string>(`(() => { const g = window.__game, w = g.world, s = g.session, p = window.__pr; return JSON.stringify({ upd: p.upd, updErr: p.updErr, night: w.night, falling: !!w.falling, held: w.stoneHeld, started: s.started, paused: s.paused, busy: s.busy, vis: w.player.visible, spr: [w.player.x, w.player.y], lit: w.night, waiting: s.waiting, room: !!w.room, blocking: g.ui && g.ui.blocking, lantern: w.lanternFor, pool: !!w.pool, tick: s.tick, hp: s.state.player.hp, pos: s.pos, body: [w.body.x, w.body.y], own: !!s.state.player.own, fires: [...w.fires.keys()].length, now: w.time.now, gathers: p.gathers, inPool: p.casters, lights: p.lights, ui: [...document.body.children].map((e) => e.className || e.id).slice(0, 12), layer: [...document.querySelectorAll('[class*=layer],[class*=card],[class*=dialog],[class*=overlay]')].map((e) => e.className).slice(0, 12) }); })()`));
       await state('before');
       await leg('standing', [''], 120);
       await state('stood');

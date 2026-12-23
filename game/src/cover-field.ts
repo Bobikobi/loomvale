@@ -205,6 +205,16 @@ export class CoverField<O extends CoverThing> {
     }
   }
 
+  /** Compares these now, wherever they were read last: an animal comes into sight far from where it went out of it, and the scene knows which are in sight. */
+  look(things: readonly O[]): void {
+    for (const o of things) {
+      const r = this.recs.get(o);
+      if (!r || r.at < 0 || r.epoch === this.epoch) continue;
+      this.counts.round++;
+      this.compare(r);
+    }
+  }
+
   /** What stands before `p` over its box, by depth and then by number. `lo` is the depth the body counts as. The list is the table's own: read it, do not keep it. */
   over(p: O, box: { x: number; y: number; right: number; bottom: number }, lo: number): readonly CoverRec<O>[] {
     let k = this.kept.get(p);
@@ -295,8 +305,7 @@ export class CoverField<O extends CoverThing> {
     ) return;
     const { ok, d, laidOn, ax, ay, bx, by, bw, bh } = r;
     this.read(r);
-    // shown or hidden counts as moved: an animal goes out of sight in one place and comes back in another
-    if (ok !== r.ok || ax !== r.ax || ay !== r.ay || bx !== r.bx || by !== r.by) {
+    if (ax !== r.ax || ay !== r.ay || bx !== r.bx || by !== r.by) {
       // a speck in the air drifts all the time and is no cover: the round alone keeps its place
       if (ok || r.ok) {
         if (!r.hot) this.hot.push(r);
