@@ -163,11 +163,15 @@ export function layOnGround<T extends Art>(o: T): T {
 
 /** Swaps the texture and keeps whatever effect the scale carries (a squash, a breath) on the new base. */
 export function retex<T extends Art>(o: T, ref: string, frame?: string | number): T {
+  return retexAt(o, ref, frame, baseScale(ref) * (o.getData('ground') ? groundFit(ref) : 1));
+}
+
+/** `retex` at a base scale the caller names: a room draws a sheet the valley shows reduced at the size it is drawn for. */
+export function retexAt<T extends Art>(o: T, ref: string, frame: string | number | undefined, b: number): T {
   const old = baseOf(o);
   const rx = o.scaleX / old;
   const ry = o.scaleY / old;
   o.setTexture(ref, frame);
-  const b = baseScale(ref) * (o.getData('ground') ? groundFit(ref) : 1);
   o.setData('base', b);
   o.setScale(rx * b, ry * b);
   return o;

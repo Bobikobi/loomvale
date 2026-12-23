@@ -103,7 +103,7 @@ import { FIRE_ANSWER_LOOK, fireAnswer, newFireAnswer, type FireAnswer } from '..
 import { FightWordLayer, type FightWordPoint } from '../fight-word-layer';
 import { FoeBarLayer, type FoeBarPoint } from '../foe-bar-layer';
 import { FIRE_LOOKS, FIRE_RISE, FIRE_SHARE, TOO_DARK, type FireStage, feedTooLate, fireName, fireSpot, fireStage, holdsKindling, readable, woodToFeed, type FireLook } from '../fires';
-import { BASE_FRAME, bareSheet, isBaseFigure, restSheet, walkLookSheet } from '../figure-base';
+import { BASE_FRAME, WAKE_HOLD_MS, bareSheet, figureSheets, isBaseFigure, restSheet, walkLookSheet } from '../figure-base';
 import { emptySlots, slotContent } from '../places';
 import { buildingCard, creditCard, makerName, namedBuildings, nameShownAt, type NamedBuilding } from '../building-names';
 import { EDGE_PX } from '../pathedge';
@@ -3084,6 +3084,8 @@ export class WorldScene extends Phaser.Scene {
     this.session = session;
     this.resetFireAnswerClocks();
     if (!session.started) sound.weather(0, 0, false);
+    // her own standing and walking sheets first, then every other clip
+    if (app.painted) this.askSheets(figureSheets(this.b, session.state, window.location.search));
     this.loadClips(session.state.player.race);
     this.auto = null;
     this.earned = undefined;
@@ -3152,11 +3154,61 @@ export class WorldScene extends Phaser.Scene {
     this.idleSince = this.time.now;
     this.blinkUntil = 0;
     this.cameras.main.startFollow(this.player, true);
-    // waking up: the valley comes out of the dark
-    if (RICH.light) this.cameras.main.fadeIn(600, 27, 26, 46);
+    this.wakeUp(session);
     this.wasNight = undefined;
     this.bedNow = undefined;
     this.refresh();
+  }
+
+  /** When the waking began to wait in the dark for her own sheet (`wakeUp`), scene ms; undefined when it does not. */
+  private wakeHeld: number | undefined;
+
+  /** Waking up: the valley comes out of the dark once her own standing sheet is here, so the first thing seen is not the race's retired walk sheet (`figureSheets`). */
+  private wakeUp(s: GameSession): void {
+    performance.mark('wake');
+    this.wakeHeld = undefined;
+    if (this.figureHere(s)) return this.wakeLight();
+    this.wakeHeld = this.time.now;
+    this.cameras.main.fadeOut(1, 27, 26, 46);
+  }
+
+  /** One frame of that wait: it ends when the sheet lands, or after `WAKE_HOLD_MS` whatever happened to it. */
+  private holdWake(s: GameSession): void {
+    if (this.wakeHeld === undefined) return;
+    const held = this.time.now - this.wakeHeld;
+    if (!this.figureHere(s) && held < WAKE_HOLD_MS) return;
+    this.wakeHeld = undefined;
+    this.faceFrame();
+    this.wakeLight();
+  }
+
+  private wakeLight(): void {
+    performance.mark('wake:light');
+    if (RICH.light) this.cameras.main.fadeIn(600, 27, 26, 46);
+    else this.cameras.main.resetFX();
+  }
+
+  /** Whether the sheet she stands on is here; true where the look has none to wait for, and on the pixel ground, which stands her on the walk sheet. */
+  private figureHere(s: GameSession): boolean {
+    if (!app.painted) return true;
+    const known = restSheet(this.b, s.state, s.facing, window.location.search, (key) => key in this.b.sprites);
+    return known === undefined || this.restStand(s) !== undefined;
+  }
+
+  /** The race card picked on the title: her sheets come in while the player reads the cards. */
+  askFigure(race: string, look: number): void {
+    this.askSheets(figureSheets(this.b, { player: { race, look, worn: {} } } as unknown as GameSession['state'], window.location.search));
+  }
+
+  /** Asks the loader for the sheets that are not here yet, ahead of whatever is asked for next. True when one was missing: the caller may wait for the loader. */
+  private askSheets(refs: readonly string[]): boolean {
+    const missing = refs.filter((ref) => !this.textures.exists(ref));
+    for (const ref of missing) {
+      const info = this.b.sprites[ref]!;
+      this.load.spritesheet(ref, info.url, { frameWidth: info.w, frameHeight: info.h });
+    }
+    if (missing.length > 0 && !this.load.isLoading()) this.load.start();
+    return missing.length > 0;
   }
 
   /**
@@ -3872,6 +3924,7 @@ export class WorldScene extends Phaser.Scene {
       this.attract(delta);
       return;
     }
+    this.holdWake(s);
     // the world keeps the wall clock, as the 3D door does. Phaser's delta is not it: for 120 frames after the game starts
     // or the page regains focus it is held to 16.7 ms, and a frame over 200 ms counts as an older, shorter one. A desktop
     // view under software GL draws ~9 frames a second, so the world crawled at a sixth of its speed (DECISIONS.md, 2026-10-18)
@@ -7156,7 +7209,9 @@ export class WorldScene extends Phaser.Scene {
         go();
       }
     };
-    if (queueRoomSheets(this, this.b, (d, p, l) => this.playerFrame(d, p, l))) {
+    // the figure's own sheets are the valley's (`loadClips`); a door reached before they landed waits for them too
+    const own = app.painted !== undefined && this.askSheets(figureSheets(this.b, s.state, window.location.search));
+    if (queueRoomSheets(this, this.b, (d, p, l) => this.playerFrame(d, p, l)) || own) {
       loaded = false;
       this.load.once(Phaser.Loader.Events.COMPLETE, () => {
         loaded = true;

@@ -19,6 +19,8 @@ export interface WorldView {
   /** the room the player is in, while they are in one: `sleeping` while a night in its bed passes behind the dark */
   readonly room?: { readonly sleeping: boolean } | undefined;
   bind(session: GameSession): void;
+  /** the race card picked on the title: a world that loads the figure's sheets asks for them now, before the player wakes */
+  askFigure?(race: string, look: number): void;
   interact(): void;
   /** the jump (DECISIONS 2026-11-22); the 3D door is paused (DECISIONS 2026-10-26) and has none until it returns */
   jump?(): void;

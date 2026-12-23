@@ -15,12 +15,14 @@ import { type Bundle, type SpriteInfo, minuteOfDay, walkStepMs } from '@game/ker
 import { app } from '../app';
 import { sound } from '../audio';
 import { uiOriginals } from '../cast-scale-ui';
-import { FOOD_PROPS, HOME_PROPS, NATIVE, keeperScale, nativeEntries } from '../room-native';
+import { FOOD_PROPS, HOME_PROPS, NATIVE, clipSole, keeperScale, nativeEntries, nativeStep } from '../room-native';
 import { CELLAR_LIGHT, GLOW_DEPTH, type RoomLight, SHADE_DEPTH, STOVE_LIGHT, glowCrop, nightBox, roomShade } from '../room-shade';
 import { roomCentreY, roomZoom } from '../room-view';
 import { BARREL, BED, DESK, HOME_BACK_ROWS, HOME_COLS, HOME_DOOR, HOME_ROWS, type HomeFace, LAMP, SHELF, STAIRS, STAIRS_TOP, CELLAR_LINE, WALL_PIECE, homeBlocked, homeFaces } from '../room-home';
 import { RICH, T } from '../config';
-import { adopt, densityOf, footOrigin, kitImage, kitSprite, retex } from '../kitart';
+import { type ClipSprite } from '../clips';
+import { roomFigure } from '../figure-base';
+import { adopt, densityOf, footOrigin, kitImage, kitSprite, retex, retexAt, unitOf } from '../kitart';
 import { ART_PX, Walker, agrees, facing8For, facingFor, type Facing8 } from '../walking';
 import { DIRS, type Dir } from '../input';
 import type { GameSession } from '../session-surface';
@@ -544,7 +546,29 @@ export class RoomScene extends Phaser.Scene {
     this.follow();
   }
 
+  /**
+   * The figure on the sheets the valley stands and walks her on, at the size they are drawn for as the room's pieces are (a painted land's own entry is reduced for its view). False where
+   * only the walk sheet can show: the pixel ground, or a look with no such sheet.
+   */
+  private clipFrame(): boolean {
+    const s = app.session;
+    if (!s || !app.painted) return false;
+    const sprites = this.b.sprites as Record<string, ClipSprite>;
+    const drawn = (key: string): ClipSprite => (uiOriginals.get(key) as ClipSprite | undefined) ?? sprites[key]!;
+    const walked = this.body.walked * nativeStep(this.b.sprites, uiOriginals, s.state.player.race, this.facing);
+    const found = roomFigure(this.b, s.state, this.facing, window.location.search, (key) => this.textures.exists(key), { moving: this.body.moving, walked, now: RICH.motion ? this.time.now : 0 });
+    if (!found) return false;
+    const p = this.player;
+    if (p.texture.key === found.key && Number(p.frame.name) === found.frame && p.flipX === found.flip) return true;
+    const info = drawn(found.key);
+    const scale = (info.clip?.fit_permille ?? 1000) / 1000 / info.density;
+    retexAt(p, found.key, found.frame, scale).setOrigin(0.5, clipSole(info.h, scale)).setFlipX(found.flip);
+    return true;
+  }
+
   private faceFrame(frame?: number): void {
+    if (this.clipFrame()) return;
+    this.player.setOrigin(0.5, 1);
     const look = agrees(this.look, this.facing) ? this.look : this.facing;
     const frame8 = this.world.playerFrame(this.facing, 'walk', look);
     if (!frame8.key) return;
@@ -591,7 +615,11 @@ export class RoomScene extends Phaser.Scene {
       else this.leave();
       return;
     }
-    if (!this.body.moving && !was && !turned) return;
+    if (!this.body.moving && !was && !turned) {
+      // she breathes while she stands, as in the valley
+      this.clipFrame();
+      return;
+    }
     this.drawBody();
     if (!this.body.moving) return this.faceFrame();
     // a stride sheet's poses are locked to the ground walked, as in the valley (world.ts, walkFrame); an older sheet moves one leg a tile
@@ -628,8 +656,8 @@ export class RoomScene extends Phaser.Scene {
     }
     // the fight's ring (target-ring.ts, drawn only while a fight runs) under the figure, and while the counter is faced a second one round the keeper: the counter hides their feet, so it is drawn over the counter (4.1)
     // the room stands the frame's bottom edge on the ground point, so the feet are as far above it as the sheet has room under them
-    const room = 1 - footOrigin(this.world.playerFrame(this.facing, 'walk', this.look).key);
-    const at: RingAt[] = [{ x: this.player.x, y: this.player.y - room * this.player.displayHeight, wide: RING.wide }];
+    const walk = this.world.playerFrame(this.facing, 'walk', this.look).key;
+    const at: RingAt[] = [{ x: this.player.x, y: this.player.y - (1 - footOrigin(walk)) * (unitOf(this.sheet(walk))?.h ?? 0), wide: RING.wide }];
     if (show) at.push({ x: this.keeper.x, y: this.keeper.y, wide: RING.wide, depth: 4.2 });
     this.rings.show(at, this.time.now, RICH.motion);
   }

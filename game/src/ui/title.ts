@@ -243,7 +243,9 @@ export function showTitle(ui: UI, kitFeet = false): Promise<void> {
 
       // as many pips as the highest number any race holds: the skeleton's stamina 4 shows whole (DECISIONS.md, 2026-10-23)
       const pipCount = Math.max(3, ...races.flatMap(([, r]) => Object.values(r.attributes)));
-      const drawCards = () =>
+      const drawCards = () => {
+        // she stands on these the moment she wakes
+        if (kitFeet && picked) app.world?.askFigure?.(picked, look);
         cards.replaceChildren(
           ...races.map(([id, st]) => {
             // the figure the valley spawns for this race and look, by the world's own rule (`raceFigure`): the window shows what she will be
@@ -275,6 +277,7 @@ export function showTitle(ui: UI, kitFeet = false): Promise<void> {
             );
           }),
         );
+      };
       drawToggle();
       drawCards();
       let starting = false;
