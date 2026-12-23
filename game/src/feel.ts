@@ -21,6 +21,8 @@ export const FEEL = {
    */
   jogBob: 4,
   jogBobBelow: 3,
+  /** the most art px a frame the jog's lift runs out by when she stops, and comes in by when she starts */
+  bobEndStep: 1,
   /** the chest lifts this many px, for half of a period of this many ms (by id) */
   breath: { px: 1, minMs: 1000, maxMs: 1500 },
   /** eyes closed for `ms`, once in each slot, `from` ms into it at the earliest: gaps of 3 to 5 s */
@@ -89,6 +91,31 @@ export function jogBobAt(motion: boolean, moving: boolean, walked: number, poseT
   if (own >= FEEL.jogBobBelow) return 0;
   const highest = rows.indexOf(Math.min(...rows));
   return bob(motion, moving, walked - (highest + 0.5) * poseTravel, (rows.length * poseTravel) / 2, FEEL.jogBob);
+}
+
+/**
+ * The bob's two ends (fix desk #40): the lift of the jog runs out, and comes in, by at most `FEEL.bobEndStep` art px a frame, where it was cut to 0 in the frame she stopped at any
+ * point of the bob, and the body dropped by all of it. While one jog sheet plays the bob is the sheet's own; when it changes (a stop, a start, a turn to another view) what the
+ * drawing stood off by is carried over and shrinks. Only the drawing's height: the body, the feet's place and the length of a stop are not touched.
+ */
+export class BobEnds {
+  private before = { shown: 0, left: 0, jog: '' };
+  private now = this.before;
+  private frame = -1;
+
+  /** Whether a lift still runs out: a figure that stands is not drawn anew each frame, so the caller asks again while this holds. */
+  get running(): boolean {
+    return this.now.left !== 0;
+  }
+
+  /** The lift to draw, art px: `frame` names the frame (asked twice in one frame it answers alike), `jog` the jog sheet that plays or '', `want` the lift that sheet asks for. */
+  at(frame: number, jog: string, want: number): number {
+    if (frame !== this.frame) [this.before, this.frame] = [this.now, frame];
+    const off = jog === this.before.jog ? this.before.left : this.before.shown - want;
+    const left = Math.sign(off) * Math.max(0, Math.abs(off) - FEEL.bobEndStep);
+    this.now = { shown: want + left, left, jog };
+    return this.now.shown;
+  }
 }
 
 /** The chest at rest: 0, or `FEEL.breath.px` for the second half of a period of 1.0 to 1.5 s (by id). Zero at time 0. */

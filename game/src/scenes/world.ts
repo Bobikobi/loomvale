@@ -162,7 +162,7 @@ import { FISH_CAST_MS, FISH_REEL_MS } from '../fishing';
 import { hintDistance, lanternNight, nodeAction, nodeLock, searchableOn } from '../text';
 import { ClipPlayer, DEFERRED_CLIPS, PLANTED_STEP, type Stride, VERB_OF_AUTO, WalkWatch, creatureFrame, strideOn, biteStand, easeBack, clipFor, clipFrame, creatureClipFor, creatureOf, creaturePoint, creatureSheets, creatureX, gaitPose, gaitSheets, holdPose, WALK_POSE_STRETCH, type PoseSeen, handAt, handWorld, leapSide, loopFrame, raceClips, ROOT_EASE_MS, rootHeld, rootShift, verbOfOutcome, viewOfHeading, type ClipSprite, type ClipSprites, type ClipVerb, type CreatureSprites, type Found, type FoundCreature } from '../clips';
 import { STRIDE, POSES, beatAt, blowsDue, nextUnit, poseFrame, standingFrame, strideFrame } from '../work';
-import { blinking, bob, breath, jogBobAt, walkBob } from '../feel';
+import { BobEnds, blinking, bob, breath, jogBobAt, walkBob } from '../feel';
 import { RAMP_DOWN_MS, reportedGait, SpeedRamp } from '../walkfeel';
 import { DOOR_BEAT_MS, OPEN_MS } from '../door-leaf';
 import { ART_PX, BODY_BOX, FOOT_DRAWN, type Facing8, StandingReports, THROW_AIM_TILES, TurnPace, Walker, agrees, canEnter, driveFor, facedTile, facing8For, facingFor, jumpTarget, landStep, lookVector, poseSheet, stepOutTile, throwAim, throwDir, turningFacing, turningTo, walkMs } from '../walking';
@@ -3333,20 +3333,24 @@ export class WorldScene extends Phaser.Scene {
     const info = this.b.sprites[k];
     const st = info?.stride;
     // art px, down is positive: the bob is negative or zero
-    const dy =
-      (!st
-        ? (info as ClipSprite | undefined)?.clip
-          ? this.jogBob(k, info as ClipSprite)
-          : walkBob(RICH.motion, this.body.moving, this.body.walked, ART_PX, STRIDE)
-        : st.bob === false
-          ? 0
-          : bob(RICH.motion, this.body.moving, this.body.walked, ((info.frames - 1) * st.travel_mpx) / 2000)) - this.lift;
+    const clip = (info as ClipSprite | undefined)?.clip;
+    const lift = !st
+      ? clip
+        ? this.jogBob(k, info as ClipSprite)
+        : walkBob(RICH.motion, this.body.moving, this.body.walked, ART_PX, STRIDE)
+      : st.bob === false
+        ? 0
+        : bob(RICH.motion, this.body.moving, this.body.walked, ((info.frames - 1) * st.travel_mpx) / 2000);
+    const dy = this.bobEnds.at(this.time.now, clip?.verb === 'jog' && this.body.moving ? k : '', lift) - this.lift;
     // a bite's flinch moves the drawn player only, never where the body stands
     const [fx0, fy0] = this.flinch;
     const fx = fx0;
     const fy = fy0;
     this.player.setOrigin(0.5 - fx / (this.player.displayWidth || 1), footOrigin(k, this.player) - (dy * (T / ART_PX) + fy) / (this.player.displayHeight || 1));
   }
+
+  /** the jog's lift as it runs out at a stop and comes in at a start */
+  private readonly bobEnds = new BobEnds();
 
   /** the distance and pose length the walk pose on screen was chosen for (after a stop's correction), read by the bob so it stays in step with it */
   private poseNow: { walked: number; travel: number } | undefined;
@@ -4020,6 +4024,8 @@ export class WorldScene extends Phaser.Scene {
     }
     this.hopFrame(s);
     this.walk(s, real);
+    // she stands already, and the walk draws her no more: the jog's lift runs out by itself
+    if (this.bobEnds.running && !this.falling) this.standOnFeet();
     this.releaseStones(this.time.now);
     this.stones?.frame(this.time.now);
     this.packs?.frame(this.time.now);
