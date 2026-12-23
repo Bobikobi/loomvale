@@ -6,7 +6,7 @@
  */
 import type * as Phaser from 'phaser';
 import { app } from './app';
-import type { ClipSprite, CreatureSprite } from './clips';
+import { type ClipSprite, type CreatureSprite, isGaitSheet } from './clips';
 import { BODY_ART_PX, bottomRow, feetBelowAnchor, isBodyPath } from './contact';
 import { BASE_FRAME } from './figure-base';
 import { untorched } from './held-torch';
@@ -88,6 +88,11 @@ export function feetBelow(spr: Art): number {
 export function fitOf(ref: string): number {
   const info = app.bundle?.sprites[ref] as (ClipSprite & CreatureSprite & { stand_fit_permille?: number }) | undefined;
   return (info?.clip?.fit_permille ?? info?.creature_clip?.fit_permille ?? info?.stand_fit_permille ?? 1000) / 1000;
+}
+
+/** Whether this texture is a sheet she walks by (clips.ts isGaitSheet). */
+export function showsGait(ref: string): boolean {
+  return isGaitSheet(app.bundle?.sprites[ref]);
 }
 
 /** The scale an image of this texture shows at with no effect on it. */
