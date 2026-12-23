@@ -705,6 +705,14 @@ describe('the night fog lies over the light pool, never under its lift (#1204, 4
     expect(paintedFogDepth()).toBeGreaterThan(NIGHT_LAYERS.pool);
   });
 
+  test("a wolf's red eye stands over the mist, for every wolf: the one hint of a body the mist hides", () => {
+    expect(NIGHT_LAYERS.eye).toBeGreaterThan(paintedFogDepth());
+    const src = readFileSync(join(__dirname, '../src/scenes/world.ts'), 'utf8');
+    // made for any predator with its drawn sheets, not only for one that walks a round, and placed for both kinds by one function
+    expect(src).toMatch(/const gaze = rule && creature \? [^\n]*setDepth\(NIGHT_LAYERS\.eye\)/);
+    expect(src.match(/this\.placeGaze\(h, found, /g)?.length).toBe(2);
+  });
+
   test('every painted fog quad takes that depth: none is set back under the pool by a number of its own', () => {
     const src = readFileSync(join(__dirname, '../src/painted.ts'), 'utf8');
     // the land's fog and the lit fog's quads (fogLitQuad, each map unit's too)
