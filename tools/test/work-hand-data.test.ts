@@ -1,7 +1,8 @@
 /**
  * The hand that holds a work tool (DECISIONS 2026-12-20, "Work clips can carry their action's tool on the existing hand track"): every frame
  * of a fell sheet names a point of the drawn hand, so the axe is never hung on air. A point is held when the 3 x 3 px round it are all drawn
- * and lit skin or bone lies within 3 px. Which limb it is was read by eye, frame by frame; this holds the point to the drawing when a sheet changes.
+ * and lit skin or bone lies within 3 px. It cannot tell a hand from a lit chest, and it does not judge the lean or the layer: those were read by
+ * eye, frame by frame. It catches a point that a changed sheet leaves on air or on the outline.
  */
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -16,8 +17,8 @@ const sprites = (JSON.parse(readFileSync(join(KIT, 'kit.json'), 'utf8')) as { ki
 const WAITING = ['core/human'];
 const fell = Object.entries(sprites).filter(([, s]) => s.clip?.verb === 'fell' && !WAITING.includes(s.clip.race));
 
-/** Frames with no point in the drawn hand. */
-function empty(name: string): number[] {
+/** Frames whose point is not on lit, drawn skin or bone; `hand` stands in for the sheet's own points. */
+function empty(name: string, hand = sprites[name]!.clip?.hand): number[] {
   const s = sprites[name]!;
   const png = readPng(join(KIT, s.file));
   const frames = s.frames ?? 1;
@@ -25,7 +26,7 @@ function empty(name: string): number[] {
   const px = (f: number, x: number, y: number) => ((Math.floor(f / cols) * s.h + y) * png.width + (f % cols) * s.w + x) * 4;
   const out: number[] = [];
   for (let f = 0; f < frames; f++) {
-    const at = s.clip?.hand?.[f];
+    const at = hand?.[f];
     if (!at || !s.clip?.hand_tool?.[f]) { out.push(f); continue; }
     let drawn = 0;
     let lit = 0;
@@ -48,4 +49,11 @@ function empty(name: string): number[] {
 describe('the fell sheets hold their tool in the drawn hand', () => {
   test('two races, three views each', () => expect(fell.map(([name]) => name)).toHaveLength(6));
   for (const [name, s] of fell) test(`${name}: ${s.frames} frames`, () => expect(empty(name)).toEqual([]));
+  test('refuses a point one pixel off the fist, and one on air', () => {
+    const name = 'chars/skeleton_fell_front';
+    const hand = sprites[name]!.clip!.hand!.map(([x, y]) => [x, y] as [number, number]);
+    hand[2] = [40, 69]; // the first reading of this frame: 8 of its 9 px are drawn
+    hand[5] = [2, 2];
+    expect(empty(name, hand)).toEqual([2, 5]);
+  });
 });
