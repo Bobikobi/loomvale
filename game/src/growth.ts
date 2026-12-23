@@ -5,8 +5,9 @@
  * without a scene.
  */
 import type { Bundle } from '@game/kernel';
+import { emptyOf } from './nodedrawing';
 
-type NodeArt = Pick<Bundle['resources'][string], 'sprite' | 'sprite_empty' | 'growth' | 'solid' | 'painted' | 'respawn_ms'>;
+type NodeArt = Pick<Bundle['resources'][string], 'sprite' | 'sprite_more' | 'sprite_empty' | 'sprite_empty_more' | 'growth' | 'solid' | 'painted' | 'respawn_ms'>;
 
 export interface NodeLook {
   sprite: string;
@@ -17,8 +18,9 @@ export interface NodeLook {
 
 /** The stage a node that is not yet ready shows, `left` ms before it is: the bare ground first, the young stages as it grows. `standing`: the drawing it wears when it stands (nodedrawing.ts `drawingAt`). */
 export function growthSprite(r: NodeArt, left: number, standing = r.sprite): string {
-  if (!r.sprite_empty) return standing;
-  const stages = [r.sprite_empty, ...(r.growth ?? [])];
+  const empty = emptyOf(r, standing);
+  if (!empty) return standing;
+  const stages = [empty, ...(r.growth ?? [])];
   const span = Math.max(1, r.respawn_ms);
   const grown = Math.min(span, Math.max(0, span - left));
   return stages[Math.min(stages.length - 1, Math.floor((grown * stages.length) / span))]!;

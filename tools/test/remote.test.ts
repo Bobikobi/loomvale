@@ -1,7 +1,8 @@
-import { readFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { asWorked, COULD_NOT_RUN, freeSlot, isRemoteRun, jobId, parseArgs, queueLine, refusal, repoOf, SLOTS, verdict, WORK_JOB } from '../src/remote/cli';
+import { asWorked, COULD_NOT_RUN, dropOld, freeSlot, isRemoteRun, jobId, OWN, parseArgs, queueLine, refusal, repoOf, SLOTS, verdict, WORK_JOB } from '../src/remote/cli';
 import { commandsFor, exitOf, minutesLeft, type Result, type StepResult } from '../src/remote/runner';
 import { withWorkers } from '../src/test-changed';
 
@@ -99,6 +100,34 @@ describe('a run brought by its number', () => {
     expect(isRemoteRun({ ...run, event: 'pull_request' })).toBe(false);
     expect(isRemoteRun({ ...run, path: '.github/workflows/ci.yml' })).toBe(false);
     expect(isRemoteRun({ ...run, head_branch: 'feat/x' })).toBe(false);
+  });
+});
+
+describe('the results kept here', () => {
+  it("are a branch's newest two, and every folder named with --out", () => {
+    const root = mkdtempSync(join(tmpdir(), 'remote-'));
+    const put = (name: string, ref: string, at?: number) => {
+      mkdirSync(join(root, name));
+      writeFileSync(join(root, name, 'result.json'), JSON.stringify({ ref }));
+      if (at !== undefined) writeFileSync(join(root, name, OWN), String(at));
+    };
+    try {
+      // the names say nothing of the order or of the branch
+      put('a-newest', 'feat/x', 40);
+      put('z-oldest', 'feat/x', 10);
+      put('m-older', 'feat/x', 20);
+      put('b-second', 'feat/x', 30);
+      put('other', 'feat/y', 1);
+      put('named', 'feat/x');
+      put('coming.part', 'feat/x', 5);
+      mkdirSync(join(root, 'empty'));
+      put('broken', 'feat/x', 1);
+      writeFileSync(join(root, 'broken', 'result.json'), '{"ref": "fe');
+      expect(dropOld(root, 'feat/x').sort()).toEqual([join(root, 'm-older'), join(root, 'z-oldest')]);
+      expect(readdirSync(root).sort()).toEqual(['a-newest', 'b-second', 'broken', 'coming.part', 'empty', 'named', 'other']);
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
   });
 });
 

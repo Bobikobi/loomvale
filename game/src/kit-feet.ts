@@ -1,7 +1,7 @@
 /** Ground contact for standing kit sprites on the painted walk. */
 import { isKitFootProp, type Bundle } from '@game/kernel';
 import { nodeLook } from './growth';
-import { drawingAt } from './nodedrawing';
+import { drawingAt, emptyOf } from './nodedrawing';
 import { mirroredAt } from './plantlook';
 import type { GameSession } from './session-surface';
 import { ART_PX, FOOT_DRAWN, type Disc } from './walking';
@@ -65,7 +65,8 @@ export function kitFeetOf(b: Bundle, read: (ref: string) => Foot | undefined, on
     if (!resource || (resource.painted && onPainting(id))) return [];
     const standing = drawingAt(b, id)!;
     const refs = [standing];
-    if ((resource.solid || resource.painted) && resource.sprite_empty) refs.push(resource.sprite_empty, ...(resource.growth ?? []));
+    const empty = emptyOf(resource, standing);
+    if ((resource.solid || resource.painted) && empty) refs.push(empty, ...(resource.growth ?? []));
     const stages = new Map(refs.map((ref) => [ref, place(ref, inst.x, inst.y, 1, 1, resource.sprite)]));
     return [{ id, resource, standing, stages }];
   });

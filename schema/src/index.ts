@@ -416,6 +416,14 @@ export const ResourceBody = Type.Object(
       }),
     ),
     sprite_empty: Type.Optional(SpriteRef),
+    sprite_empty_more: Type.Optional(
+      Type.Array(SpriteRef, {
+        minItems: 1,
+        maxItems: 7,
+        description:
+          'The gathered picture of each further drawing: one for every entry of `sprite_more`, in the same order, so a plant keeps its own shape when it is picked. `sprite_empty` stays the one of `sprite`, and a picture may serve several drawings. On the painted land each takes the size and the recolour of `sprite_empty`. Left out: every drawing shows `sprite_empty`.',
+      }),
+    ),
     growth: Type.Optional(
       Type.Array(SpriteRef, {
         minItems: 1,

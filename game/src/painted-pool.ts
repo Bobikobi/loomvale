@@ -119,6 +119,8 @@ export interface PoolCaster {
   piece?: number;
   /** the figure: while the pool gives her a contact shade, her day's contact patch is off (painted.ts stepContact; the manager's ruling of 12.12, one pipeline at night) */
   her?: boolean;
+  /** she is seen through what stands before her (cover-open.ts): her light is laid after every other body's, so the thing's own does not lie on her in the opening. Only the order of the stamps: no key reads it */
+  over?: boolean;
   /** her feet in world px (the sprite's place, as the cast layer reads it): the pool lays her night shadows from there (pool-casters.ts herShade, ruling A of 12.12) */
   at?: readonly [number, number];
   /** shown at its drawn colours, not darkened by the hour (a light's own piece: kitart.ts selfLit, unlit by the pipeline): the knee reads its light from white, not from the night's */
@@ -761,7 +763,7 @@ export class PaintedPool {
         if (cs.steady && steady) {
           const had = this.casterTex[slots[c]!];
           // lit under the lights that can reach it only (steadyKeyFor): a torch moving through the wood does not light every piece of it again each step
-          const lightKey = steadyKeyFor(steady, { x0: at.x, x1: at.x + at.w, y0: Math.floor((v.by - landOy) * ART), y1: Math.floor((v.by - landOy) * ART) + Math.ceil(v.bh * ART) + 1, foot: at.foot }, cs.view.lying);
+          const lightKey = steadyKeyFor(steady, { x0: at.x, x1: at.x + at.w, y0: Math.floor((v.by - landOy) * ART), y1: Math.floor((v.by - landOy) * ART) + Math.ceil(v.bh * ART) + 1, foot: at.foot, rows: cs.maps.rows }, cs.view.lying);
           // the shades it stands in take its texture only through the share each light keeps per texel (bodyKeep), so a shade that moves without changing that share lights it no more than a
           // still one: the key holds the share's own hash once the piece's raster is laid for this place (until then, the shades' own keys, which can only light it again too often)
           // the body the fill will light: its covers taken out (a cover that moves without taking another pixel changes nothing the fill reads)
@@ -845,7 +847,7 @@ export class PaintedPool {
           const tf = performance.now();
           const full = `${lightsKey}${shadeKey}`;
           const y0 = Math.floor((v.by - landOy) * ART);
-          const part = live ? `${steadyKeyFor(live, { x0: at.x, x1: at.x + at.w, y0, y1: y0 + Math.ceil(v.bh * ART) + 1, foot: at.foot }, cs.view.lying)}${shadeKey}` : full;
+          const part = live ? `${steadyKeyFor(live, { x0: at.x, x1: at.x + at.w, y0, y1: y0 + Math.ceil(v.bh * ART) + 1, foot: at.foot, rows: cs.maps.rows }, cs.view.lying)}${shadeKey}` : full;
           const had = this.casterTex[slots[c]!];
           const baseKey = casterKey(cs.key, cs.view, undefined, ART, landOx, landOy);
           let kept = had !== undefined && had.raster !== undefined && had.shown === this.shownOf(cs, casterKeys[c]!, part);
@@ -916,6 +918,8 @@ export class PaintedPool {
         if (cn && cs.her) this.herContact = true;
         if (cn) map.stamp(cn.key, undefined, (cn.at[0] + (landOx - ox) * ART) * up, (cn.at[1] + (landOy - oy) * ART) * up, { scale: up, originX: 0, originY: 0, blendMode: Phaser.BlendModes.MULTIPLY });
       }
+      const last = laid.find((e) => e.cs.over)?.ct;
+      if (last) bodies.push(...bodies.splice(bodies.indexOf(last), 1));
       for (const ct of bodies) map.stamp(ct.key, undefined, (ct.raster!.x + (landOx - ox) * ART) * up, (ct.raster!.y + (landOy - oy) * ART) * up, { scale: up, originX: 0, originY: 0 });
       this.counters.casters += casters.length;
       this.counters.casterMs += performance.now() - t0;
@@ -1348,6 +1352,7 @@ export class PaintedPool {
       this.counters.gpuMs += performance.now() - t0;
       const kind = [
         cs.maps.full && !this.noRim ? 'rim' : '',
+        cs.maps.rows ? 'rows' : '',
         cs.maps.glow ? 'flame' : '',
         ownAt >= 0 ? 'glass' : '',
         keep ? 'keep' : '',
