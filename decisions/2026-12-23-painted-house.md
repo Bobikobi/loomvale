@@ -5,3 +5,4 @@
 - **Window and door:** hour, night and weather pass in the window and in the light on the floor, read where the valley reads its own. The open door shows this room, cut from its painting (`door-view.py`): the old boards were 37 levels off, the cut 2.
 - **Fire:** never out in this version, no unlit hearth is drawn; the lantern follows the lamps.
 - **Retry when:** a second house is drawn; Pell's window and door come next. Model: Opus 5.6. Link: this pull request.
+- The player's walk sheets, used in a house where a body has no clip, stand 55 to 85 rows tall by race and set. One number for all (74) made an elf grow and a skeleton shrink as they stopped; each sheet is now read once and drawn a body tall, its soles on the ground point (`standTall`, contact.ts).

@@ -26,7 +26,8 @@ import { isBaseFigure } from '../figure-base';
 import { BARREL, BED, DESK, HOME_BACK_ROWS, HOME_COLS, HOME_ROWS, type HomeFace, LAMP, SHELF, STAIRS, STAIRS_TOP, CELLAR_LINE, WALL_PIECE, homeBlocked, homeFaces } from '../room-home';
 import { ROOM_DOORS } from '../room-door';
 import { RICH, T } from '../config';
-import { adopt, densityOf, footOrigin, kitImage, kitSprite, retex } from '../kitart';
+import { standTall } from '../contact';
+import { adopt, densityOf, footOrigin, kitImage, kitSprite, retex, standingRows } from '../kitart';
 import { ART_PX, Walker, agrees, facing8For, facingFor, type Facing8 } from '../walking';
 import { DIRS, type Dir } from '../input';
 import type { GameSession } from '../session-surface';
@@ -68,9 +69,8 @@ const WOOD = 0x6e4226;
 const DARK_WOOD = 0x3d2618;
 const CREAM = 0xebd3a2;
 
-/** The row under the figure's soles in a clip sheet drawn 96 art px tall (128 px a side), and in a walk sheet the height it has there: a house draws the player whole (room-house.ts BODY). */
+/** The row under the figure's soles in a clip sheet drawn 96 art px tall (128 px a side): a house draws the player whole (room-house.ts BODY). */
 const SOLE = 118 / 128;
-const WALK_ROWS = 74;
 
 /** The look of each room, by the shop's `interior` (schema: ShopBody). */
 export type Look = 'food';
@@ -662,7 +662,9 @@ export class RoomScene extends Phaser.Scene {
     const walk = this.world.playerFrame(this.facing, 'walk', this.look);
     const info = this.b.sprites[walk.key];
     if (!walk.key || !info) return;
-    p.setTexture(walk.key, stride ?? standingFrame(info, info.frames >= 3 ? 1 : 0)).setOrigin(0.5, footOrigin(walk.key)).setScale(BODY / WALK_ROWS).setFlipX(walk.flip);
+    p.setTexture(walk.key, stride ?? standingFrame(info, info.frames >= 3 ? 1 : 0)).setFlipX(walk.flip);
+    const tall = standTall(standingRows(p.texture), BODY);
+    if (tall) p.setOrigin(0.5, tall.origin).setScale(tall.scale);
   }
 
   private faceFrame(frame?: number): void {
@@ -721,10 +723,11 @@ export class RoomScene extends Phaser.Scene {
     this.drawBody();
     if (!this.body.moving) return this.faceFrame();
     // a stride sheet's poses are locked to the ground walked, as in the valley (world.ts, walkFrame); an older sheet moves one leg a tile
-    const info = this.b.sprites[this.sheet(this.world.playerFrame(this.facing, 'walk', this.look).key)];
+    const sheet = this.sheet(this.world.playerFrame(this.facing, 'walk', this.look).key);
+    const info = this.b.sprites[sheet];
     const walked = this.body.walked / ART_PX;
     // in a house the walk sheet is drawn up to the height of the house's people, and its stride with it
-    const drawn = this.house ? (BODY * 4) / WALK_ROWS : 1;
+    const drawn = this.house && this.textures.exists(sheet) ? (standTall(standingRows(this.textures.get(sheet)), BODY * 4)?.scale ?? 1) : 1;
     this.faceFrame(info?.stride ? poseFrame(this.body.walked, (info.stride.travel_mpx * drawn) / 1000, info.frames, walkStepMs(this.b, s.state)) : strideFrame(walked % 1, Math.floor(walked), info?.frames ?? 1));
   }
 
@@ -756,7 +759,8 @@ export class RoomScene extends Phaser.Scene {
     }
     // the fight's ring (target-ring.ts, drawn only while a fight runs) under the figure, and while the counter is faced a second one round the keeper: the counter hides their feet, so it is drawn over the counter (4.1)
     // the room stands the frame's bottom edge on the ground point, so the feet are as far above it as the sheet has room under them
-    const room = 1 - footOrigin(this.world.playerFrame(this.facing, 'walk', this.look).key);
+    // in a house the origin is the soles themselves (houseFrame)
+    const room = this.house ? 0 : 1 - footOrigin(this.world.playerFrame(this.facing, 'walk', this.look).key);
     const at: RingAt[] = [{ x: this.player.x, y: this.player.y - room * this.player.displayHeight, wide: RING.wide }];
     if (show) at.push({ x: this.keeper.x, y: this.keeper.y, wide: RING.wide, depth: 4.2 });
     this.rings.show(at, this.time.now, RICH.motion);
