@@ -15,7 +15,7 @@ import { type Bundle, type SpriteInfo, minuteOfDay, walkStepMs } from '@game/ker
 import { app } from '../app';
 import { sound } from '../audio';
 import { uiOriginals } from '../cast-scale-ui';
-import { FOOD_PROPS, HOME_PROPS, NATIVE, clipLay, keeperScale, nativeEntries, nativeStep } from '../room-native';
+import { FOOD_PROPS, HOME_PROPS, NATIVE, clipLay, houseZoom, keeperScale, nativeEntries, nativeStep, raceTall } from '../room-native';
 import { CELLAR_LIGHT, GLOW_DEPTH, type RoomLight, SHADE_DEPTH, STOVE_LIGHT, glowCrop, nightBox, roomShade, shadeUnder } from '../room-shade';
 import { roomCentreY, roomZoom } from '../room-view';
 import { HouseRoom, type RoomSheet, houseKey, houseLights, houseUrl, pictureBox } from '../house-room';
@@ -206,6 +206,7 @@ export class RoomScene extends Phaser.Scene {
     this.ready = false;
     this.home = false;
     this.house = undefined;
+    this.zoom = undefined;
     this.grid = { cols: COLS, rows: ROWS, cell: T, door: MIDDLE };
     this.body = new Walker();
     this.cellar = data.cellar === true;
@@ -416,6 +417,7 @@ export class RoomScene extends Phaser.Scene {
     const w = data.window;
     const at = { x: (w.at[0] + w.glass[2] / 2 - data.inside[0]) / data.px, y: (w.at[1] + w.glass[3] / 2 - data.inside[1]) / data.px };
     this.house = { map, room, shade: shadeUnder(lights, at.x, at.y) };
+    this.zoom = houseZoom(this.b.sprites, uiOriginals);
     if (RICH.light) {
       const box = pictureBox(data);
       // the picture's size is no whole number of units: the shade is a whole canvas laid to the picture's edge and no further
@@ -653,7 +655,7 @@ export class RoomScene extends Phaser.Scene {
     if (!s || !app.painted) return false;
     const sprites = this.b.sprites as Record<string, ClipSprite>;
     const drawn = (key: string): ClipSprite => (uiOriginals.get(key) as ClipSprite | undefined) ?? sprites[key]!;
-    const walked = this.body.walked * nativeStep(this.b.sprites, uiOriginals, s.state.player.race, this.facing, !!this.house);
+    const walked = this.body.walked * nativeStep(this.b.sprites, uiOriginals, s.state.player.race, this.facing, this.zoom);
     const found = roomFigure(this.b, s.state, this.facing, window.location.search, (key) => this.textures.exists(key), { moving: this.body.moving, walked, now: RICH.motion ? this.time.now - this.stoodFrom : 0 });
     if (!found) return false;
     const p = this.player;
@@ -663,19 +665,27 @@ export class RoomScene extends Phaser.Scene {
     }
     if (p.texture.key === found.key && Number(p.frame.name) === found.frame && p.flipX === found.flip) return true;
     const info = drawn(found.key);
-    const { scale, origin } = clipLay(info, !!this.house);
+    const { scale, origin } = clipLay(info, this.zoom);
     retexAt(p, found.key, found.frame, scale).setOrigin(0.5, origin).setFlipX(found.flip);
     return true;
   }
 
-  /** In a house a body with no sheet of its own that stands or walks keeps its walk sheet, a body tall, the soles on the ground point. */
+  /** How much larger than the valley's own size this room draws people: a painted house's share, undefined in any other room. */
+  private zoom: number | undefined;
+
+  /** How tall the player stands in a house, world units: the human a body, every race at its height against the human's. */
+  private get tall(): number {
+    return BODY * raceTall(this.b.sprites, uiOriginals, app.session?.state.player.race ?? 'core/human');
+  }
+
+  /** In a house a body with no sheet of its own that stands or walks keeps its walk sheet, as tall as its race stands, the soles on the ground point. */
   private houseWalk(stride?: number): void {
     const p = this.player;
     const walk = this.world.playerFrame(this.facing, 'walk', this.look);
     const info = this.b.sprites[walk.key];
     if (!walk.key || !info) return;
     p.setTexture(walk.key, stride ?? standingFrame(info, info.frames >= 3 ? 1 : 0)).setFlipX(walk.flip);
-    const tall = standTall(standingRows(p.texture), BODY);
+    const tall = standTall(standingRows(p.texture), this.tall);
     if (tall) p.setOrigin(0.5, tall.origin).setData('base', tall.scale).setScale(tall.scale);
   }
 
@@ -741,7 +751,7 @@ export class RoomScene extends Phaser.Scene {
     const info = this.b.sprites[sheet];
     const walked = this.body.walked / ART_PX;
     // in a house the walk sheet is drawn up to the height of the house's people, and its stride with it
-    const drawn = this.house && this.textures.exists(sheet) ? (standTall(standingRows(this.textures.get(sheet)), BODY * 4)?.scale ?? 1) : 1;
+    const drawn = this.house && this.textures.exists(sheet) ? (standTall(standingRows(this.textures.get(sheet)), this.tall * 4)?.scale ?? 1) : 1;
     this.faceFrame(info?.stride ? poseFrame(this.body.walked, (info.stride.travel_mpx * drawn) / 1000, info.frames, walkStepMs(this.b, s.state)) : strideFrame(walked % 1, Math.floor(walked), info?.frames ?? 1));
   }
 
