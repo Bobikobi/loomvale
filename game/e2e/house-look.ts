@@ -109,6 +109,14 @@ async function main(): Promise<void> {
           log('RACE', race, dir, JSON.stringify(await page.eval(`(() => { const p = window.__game.world.room.player; return { key: p.texture.key, frame: p.frame.name, scale: p.scaleX, origin: p.originY, y: p.y }; })()`)));
           await shot(`race-${race}-${dir}`);
         }
+        // walking: a pose of the step every 6 units of ground, held still for the picture
+        for (const race of ['human', 'elf', 'skeleton']) for (const k of [0, 1, 2]) {
+          await page.eval(`(() => { window.__game.session.state.player.race = 'core/${race}'; const r = window.__game.world.room; r.walk = () => {}; r.body.place([7, 7]); r.facing = 'left'; r.look = 'left'; r.drawBody(); r.body.moving = true; r.body.walked = ${k * 6}; r.faceFrame(); })()`);
+          await frames(6); await sleep(800);
+          await page.eval(`(() => { const r = window.__game.world.room; r.body.moving = true; r.body.walked = ${k * 6}; r.faceFrame(); })()`); await frames(3);
+          log('WALK', race, k, JSON.stringify(await page.eval(`(() => { const p = window.__game.world.room.player; return { key: p.texture.key, frame: p.frame.name, scale: p.scaleX, origin: p.originY }; })()`)));
+          await shot(`walk-${race}-${k}`);
+        }
         await turns('the room');
       } else {
         for (const [name, minute, sky] of [['1200-clear', 720, 'clear'], ['2030-clear', 1230, 'clear'], ['2200-clear', 1320, 'clear'], ['2200-storm', 1320, 'rain'], ['after-storm', 1320, 'rain'], ['next-noon', 720, 'clear']] as const) {
