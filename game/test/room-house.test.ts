@@ -1,4 +1,6 @@
 /** Maru's new house as data: it agrees with its painting outside, keeps the measures of the picture the owner picked from, and every thing in it can be walked to. */
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { describe, expect, test } from 'vitest';
 import openingsFile from '../painted/valley-v1.openings.json';
 import { BODY, CELL, type House, HOUSES, cellsOf, houseBlocked, houseDisagrees, houseFaces, houseHoles, housePlayable, houseReach } from '../src/room-house';
@@ -52,7 +54,12 @@ describe("Maru's house", () => {
   });
 
   test('is seen whole on a 1080 screen, at two screen pixels an art pixel', () => {
-    expect(roomZoom(1920, 1080, maru.cols * CELL + 8, maru.rows * CELL + 8)).toBe(8);
+    const { size, px } = JSON.parse(readFileSync(join(__dirname, '..', 'painted', 'rooms', `${maru.sheet}.json`), 'utf8')) as { size: [number, number]; px: number };
+    const [w, h] = [size[0] / px, size[1] / px];
+    expect(roomZoom(1920, 1080, w, h)).toBe(8);
+    expect(h * 8).toBeLessThanOrEqual(1080);
+    // a smaller screen shows its full width as large as it can, and the view follows the player up and down
+    expect(roomZoom(1280, 720, w, h) * w).toBeLessThanOrEqual(1280);
   });
 
   test('every piece stands inside the room, and no two bodies take one cell', () => {

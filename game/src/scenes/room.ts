@@ -85,8 +85,12 @@ export function queueRoomSheets(scene: Phaser.Scene, b: Bundle, npcId: string, p
   let queued = false;
   // the house stepped into, where it is drawn as one painting: its sheet and its rows. Where they are missing the cottage of kit pieces is drawn
   const sheet = b.npcs[npcId]?.home && HOUSES[npcId]?.sheet;
+  // each asked for on its own: a file that failed on one visit is fetched again on the next
   if (sheet && !scene.textures.exists(houseKey(sheet))) {
     scene.load.image(houseKey(sheet), houseUrl(sheet, 'png'));
+    queued = true;
+  }
+  if (sheet && !scene.cache.json.exists(houseKey(sheet))) {
     scene.load.json(houseKey(sheet), houseUrl(sheet, 'json'));
     queued = true;
   }
@@ -578,7 +582,7 @@ export class RoomScene extends Phaser.Scene {
       const now = this.world.outsideNow(s, this.npcId);
       if (!same(now, this.seen)) {
         this.seen = now;
-        this.house.room.window(windowLook(now, this.house.shade));
+        this.house.room.window(windowLook(now, RICH.light ? this.house.shade : undefined));
       }
       this.house.room.step(time, lit, RICH.motion);
     }
@@ -625,14 +629,15 @@ export class RoomScene extends Phaser.Scene {
   }
 
   /** The figure in a house: the clip sheets, which are drawn as tall as the house's people, whole; a body with no clip of its own keeps its walk sheet at that height. */
-  private houseFrame(): void {
+  private houseFrame(stride?: number): void {
     const s = app.session;
     if (!s) return;
     const verb = this.body.moving ? 'jog' : 'idle';
     const clip = isBaseFigure(this.b, s.state, window.location.search) ? clipFor(this.b.sprites as ClipSprites, verb, s.state.player.race, this.facing) : undefined;
     const p = this.player;
     if (clip && this.textures.exists(clip.key)) {
-      const pose = clip.poseTravel ? clip.poseTravel / clip.fit : 0;
+      // the ground a pose covers as the sheet is drawn: a painted land's own entry is reduced for the valley, and in a house nothing is
+      const pose = ((uiOriginals.get(clip.key) ?? this.b.sprites[clip.key])?.clip?.travel_mpx ?? 0) / 1000;
       const frame = pose > 0 ? Math.floor(this.body.walked / pose) % clip.frames : RICH.motion ? loopFrame(this.time.now, clip) : 0;
       if (p.texture.key !== clip.key || Number(p.frame.name) !== frame) p.setTexture(clip.key, frame);
       p.setOrigin(0.5, SOLE).setScale(1 / 4).setFlipX(clip.flip);
@@ -641,11 +646,11 @@ export class RoomScene extends Phaser.Scene {
     const walk = this.world.playerFrame(this.facing, 'walk', this.look);
     const info = this.b.sprites[walk.key];
     if (!walk.key || !info) return;
-    p.setTexture(walk.key, standingFrame(info, info.frames >= 3 ? 1 : 0)).setOrigin(0.5, footOrigin(walk.key)).setScale(BODY / WALK_ROWS).setFlipX(walk.flip);
+    p.setTexture(walk.key, stride ?? standingFrame(info, info.frames >= 3 ? 1 : 0)).setOrigin(0.5, footOrigin(walk.key)).setScale(BODY / WALK_ROWS).setFlipX(walk.flip);
   }
 
   private faceFrame(frame?: number): void {
-    if (this.house) return this.houseFrame();
+    if (this.house) return this.houseFrame(frame);
     const look = agrees(this.look, this.facing) ? this.look : this.facing;
     const frame8 = this.world.playerFrame(this.facing, 'walk', look);
     if (!frame8.key) return;
@@ -702,7 +707,9 @@ export class RoomScene extends Phaser.Scene {
     // a stride sheet's poses are locked to the ground walked, as in the valley (world.ts, walkFrame); an older sheet moves one leg a tile
     const info = this.b.sprites[this.sheet(this.world.playerFrame(this.facing, 'walk', this.look).key)];
     const walked = this.body.walked / ART_PX;
-    this.faceFrame(info?.stride ? poseFrame(this.body.walked, info.stride.travel_mpx / 1000, info.frames, walkStepMs(this.b, s.state)) : strideFrame(walked % 1, Math.floor(walked), info?.frames ?? 1));
+    // in a house the walk sheet is drawn up to the height of the house's people, and its stride with it
+    const drawn = this.house ? (BODY * 4) / WALK_ROWS : 1;
+    this.faceFrame(info?.stride ? poseFrame(this.body.walked, (info.stride.travel_mpx * drawn) / 1000, info.frames, walkStepMs(this.b, s.state)) : strideFrame(walked % 1, Math.floor(walked), info?.frames ?? 1));
   }
 
   /** The tile in front of the player. */
@@ -815,9 +822,8 @@ export class RoomScene extends Phaser.Scene {
   private fit(): void {
     const cam = this.cameras.main;
     if (this.house) {
-      // the whole picture, in whole device pixels
-      const [w, h] = this.house.room.data.size;
-      cam.setZoom(4 * Math.max(1, Math.floor(Math.min(this.scale.width / w, this.scale.height / h))));
+      const box = pictureBox(this.house.room.data);
+      cam.setZoom(roomZoom(this.scale.width, this.scale.height, box.w, box.h));
       cam.setRoundPixels(true);
       this.follow();
       return;
