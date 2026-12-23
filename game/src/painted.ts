@@ -1165,7 +1165,7 @@ export class PaintedMount {
   /** the standing frames seen by the warm, to pace it */
   private seeTexTick = 0;
   private seeTexQ: [number, number, number][] | undefined;
-  private seeMasks = new Map<Phaser.GameObjects.Sprite | Phaser.GameObjects.Image, { img: Phaser.GameObjects.Image; ctrl: unknown; k: number; padX: number; padY: number; x: number; y: number; a: number }>();
+  private seeMasks = new Map<Phaser.GameObjects.Sprite | Phaser.GameObjects.Image, { img: Phaser.GameObjects.Image; ctrl: unknown; k: number; sort: WindowSort; padX: number; padY: number; x: number; y: number; a: number }>();
   private frozenTick: number | undefined;
   /** The figure's edge, on unless the query says `figedge=0` (the figure's presence): eight copies of the figure's frame, one art pixel out, under it */
   edgeOn: boolean;
@@ -6216,7 +6216,7 @@ export class PaintedMount {
   }
 
   /** A mask for one sprite: a soft round of the sheet's pixels, the filter that multiplies the sprite by what the round does not cover. */
-  private addSeeMask(s: Phaser.GameObjects.Sprite | Phaser.GameObjects.Image, sort: WindowSort): { img: Phaser.GameObjects.Image; ctrl: unknown; k: number; padX: number; padY: number; x: number; y: number; a: number } | undefined {
+  private addSeeMask(s: Phaser.GameObjects.Sprite | Phaser.GameObjects.Image, sort: WindowSort): { img: Phaser.GameObjects.Image; ctrl: unknown; k: number; sort: WindowSort; padX: number; padY: number; x: number; y: number; a: number } | undefined {
     const w = this.world;
     if (!this.seeTexture(sort)) return undefined;
     // not on the display list: the filter draws it into its own texture and nothing else shows it
@@ -6231,7 +6231,7 @@ export class PaintedMount {
     // the mask's picture is drawn again when the mask moved or faded (seeMaskAt), not every frame; its texture is one parked for this size when there is one
     (ctrl as unknown as MaskCtl).autoUpdate = this.hold.has('seemaskauto');
     this.seeCtlFit(ctrl, s);
-    const m = { img, ctrl, k: 0, padX, padY, x: Number.NaN, y: Number.NaN, a: Number.NaN };
+    const m = { img, ctrl, k: 0, sort, padX, padY, x: Number.NaN, y: Number.NaN, a: Number.NaN };
     this.seeMasks.set(s, m);
     this.meshes.get(s as Phaser.GameObjects.Sprite)?.setSee(true);
     return m;
@@ -6433,8 +6433,10 @@ export class PaintedMount {
 
   /** The see-through window in what stands before her, while it takes more than half of the piece somewhere: she shows through it there. */
   windowIn(o: Phaser.GameObjects.Sprite | Phaser.GameObjects.Image): FigureWindow | undefined {
-    const take = (this.seeMasks.get(o)?.k ?? 0) * this.seeFade;
-    const cap = take > 0.5 ? this.seeCapsule() : undefined;
+    const m = this.seeMasks.get(o);
+    const take = m ? m.k * this.seeFade : 0;
+    // behind stone the window ends at the waist: her legs are covered there
+    const cap = m && take > 0.5 ? this.seeCapsule(m.sort) : undefined;
     if (!cap) return undefined;
     const p = this.world.player;
     // the middle stepSeeThrough lays the window round
