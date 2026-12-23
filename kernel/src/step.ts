@@ -87,6 +87,7 @@ import {
   nodeCost,
   nodeRefusal,
   searchDawn,
+  searchStands,
   skillPoints,
   slotsFor,
   slotsOpen,
@@ -95,6 +96,7 @@ import {
   verbLevel,
   valleyDay,
   type PublicState,
+  type SearchState,
 } from './state';
 import { holds } from './story';
 import { rarityRank, payFor } from './values';
@@ -958,15 +960,16 @@ function sleep(ctx: Ctx, placeId: string, at: Tile): void {
  * Look inside a searchable (SEARCH.md rules 2-5). After each dawn its rows are drawn once, each on its own from
  * f(seed, searchable and item, dawn), so the same day shows the same contents however often it is opened. Rare and
  * legendary rows are tilted by the multiplier of a dig's rare finds; common rows are not. Nothing is drawn while
- * the day's rows stand, even when they were all taken, so a searchable never refills before the next dawn.
+ * the day's rows stand, even when they were all taken, so a searchable never refills before the next dawn; one that
+ * comes `once` never does.
  */
 function search(ctx: Ctx, spotId: string, at: Tile): void {
   const { b, s } = ctx;
   const def = searchableAt(ctx, spotId, at);
   const dawn = searchDawn(b, ctx.tick);
   const book = (s.searched ??= {});
-  let held = book[spotId];
-  if (!held || held.dawn !== dawn) {
+  let held: SearchState | undefined = book[spotId];
+  if (!searchStands(def, held, dawn)) {
     const luck = rareFindPermille(b, s);
     const rows: string[] = [];
     for (const row of def.rows) {
@@ -974,7 +977,7 @@ function search(ctx: Ctx, spotId: string, at: Tile): void {
       if (rarityRank(b.items[row.item]?.rarity ?? 'common') >= 2) bp = Math.min(10_000, mulDiv(bp, luck, 1000));
       if (drawBasisPoints(s.seed, `search:${spotId}:${row.item}`, dawn) < bp) rows.push(row.item);
     }
-    held = { dawn, rows };
+    held = def.once ? { dawn, rows, once: true } : { dawn, rows };
     book[spotId] = held;
   }
   ctx.events.push({ e: 'search', spot: spotId, rows: [...held.rows] });
@@ -986,9 +989,9 @@ function search(ctx: Ctx, spotId: string, at: Tile): void {
  */
 function takeRows(ctx: Ctx, spotId: string, row: number | undefined, at: Tile): void {
   const { b, s } = ctx;
-  searchableAt(ctx, spotId, at);
+  const def = searchableAt(ctx, spotId, at);
   const held = s.searched?.[spotId];
-  if (!held || held.dawn !== searchDawn(b, ctx.tick) || held.rows.length === 0) refuse('There is nothing to take.');
+  if (!searchStands(def, held, searchDawn(b, ctx.tick)) || held.rows.length === 0) refuse('There is nothing to take.');
   if (row !== undefined && (!Number.isSafeInteger(row) || row < 0 || row >= held.rows.length)) refuse('That is not here.');
   // a row fits while its kind has a place and its weight stays under the edge, asked again after each take
   const fits = (item: string) => Math.min(placeRoom(b, s, item), weightRoom(b, s, item)) > 0;
