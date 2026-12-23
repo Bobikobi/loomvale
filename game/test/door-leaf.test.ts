@@ -248,9 +248,16 @@ describe('the drawn room', () => {
 });
 
 describe('the baked rooms', () => {
-  it('each floor kind has a picture of the opening`s size, opaque, in few colours, with a darker skirting row under a lighter wall and the floor kind chosen below', async () => {
+  it('the open door shows the floor the rooms inside have', async () => {
+    const { readFileSync } = await import('node:fs');
+    const room = readFileSync(new URL('../src/scenes/room.ts', import.meta.url), 'utf8');
+    const floors = new Set([...room.matchAll(/'tiles\/([a-z]+)[_0-9]*'/g)].map((m) => m[1]));
+    expect([...floors]).toEqual(['planks']);
+    expect(DOOR_FLOOR).toBe('boards');
+  });
+
+  it('each floor kind has a picture of the opening`s size, opaque, in few colours, with a darker skirting row under a lighter wall', async () => {
     const { roomPicture } = await import('../src/door-room');
-    expect(['tiles', 'boards']).toContain(DOOR_FLOOR);
     for (const kind of ['tiles', 'boards'] as const) {
       const p = roomPicture(kind);
       expect([p.w, p.h]).toEqual([15, 29]);

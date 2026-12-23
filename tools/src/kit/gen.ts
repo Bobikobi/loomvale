@@ -66,7 +66,7 @@ import { type DrawerId, type Drawn, type KaggleRecipe, detailWithNotes, drawWave
 import { importSprite, nearestPaletteIndex } from './import.js';
 import { applyInk } from './ink.js';
 import { CORE_PALETTE, CORE_RAMPS, type Rgb, hexToRgb, paletteWithRamps } from './palette.js';
-import { DEFAULT_PICKS, type PickContext, type PickLine, type PickPlan, describePick, pickPlan, readPicks } from './picks.js';
+import { DEFAULT_PICKS, type PickContext, type PickLine, type PickPlan, awayText, describePick, pickPlan, readPicks } from './picks.js';
 import {
   type Motif, type ScatterEntry, motifPrompt, motifWarnings, parseMotif, renderMotif, scatterProblem, scatterTile, tileWarnings, variantsOf,
 } from './scatter.js';
@@ -917,7 +917,9 @@ function runCli(args: readonly string[]): void {
   const version = options.dry || options.reimport || options.drawer !== 'codex' ? 'none' : codexVersion();
   const manifestPath = join(options.out, 'manifest.jsonl');
   const earlier = readManifest(manifestPath);
-  options.picks = options.picksPath === null ? [] : readPicks(options.picksPath);
+  options.picks = options.picksPath === null ? [] : readPicks(options.picksPath, ROOT);
+  const away = options.reimport ? null : awayText(entries.filter((e) => entryPlan(e, options.picks ?? [], pickContext(options))?.seedAway).map((e) => e.name));
+  if (away !== null) process.stdout.write(`${away}\n`);
   if (options.dry) {
     for (const entry of entries) {
       const plan = entryPlan(entry, options.picks, pickContext(options));
