@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { HeightScratch, MARGIN, type StandingPiece, TILE, groundLines, heightSteps, heightTile } from '../src/mist-heights';
+import { HeightScratch, MARGIN, type StandingPiece, TILE, groundLines, cutColumns, heightSteps, heightTile } from '../src/mist-heights';
 
 const solid = (x: number, y: number, w: number, h: number, more: Partial<StandingPiece> = {}): StandingPiece => ({ x, y, w, h, foot: y + h, plant: true, tall: h >= 80, alpha: new Uint8Array(w * h).fill(255), ...more });
 const scratch = new HeightScratch();
@@ -41,6 +41,13 @@ describe('how high a tree stands out of the mist', () => {
     expect(at(t, 150, 65)).toBe(0);
   });
 
+  it('the growth on a slice\'s own floor stands on the slice\'s ground, and what only touches its top keeps its own', () => {
+    // the fern and the bush of the wood by the ruins (pieces 509 and 547 of the valley), and a thicket that ends just under a slice's top (279 and 329)
+    const slice = { x: 1074, y: 1381, w: 91, h: 83 };
+    expect(groundLines([{ x: 1073, y: 1368, w: 54, h: 43 }, slice])[0]).toEqual({ foot: 1464, tall: true });
+    expect(groundLines([{ x: 1078, y: 1318, w: 54, h: 71 }, slice])[0]).toEqual({ foot: 1389, tall: false });
+  });
+
   it('is undefined where no tall tree reaches, so an empty tile costs no upload', () => {
     expect(heightTile([solid(50, 50, 20, 20)], 0, 0, scratch)).toBeUndefined();
     expect(heightTile([solid(TILE + MARGIN + 1, 0, 40, 120)], 0, 0, scratch)).toBeUndefined();
@@ -61,5 +68,46 @@ describe('how high a tree stands out of the mist', () => {
     expect(at([tree], TILE, 30)).toBeGreaterThan(90);
     const pair = [solid(40, 30, 40, 100), solid(80, 60, 40, 100)];
     for (let x = 66; x < 94; x++) expect(Math.abs(at(pair, x, 90) - at(pair, x + 1, 90))).toBeLessThan(6);
+  });
+
+  it('a wood\'s slice cut straight through its floor fades to the ground at the cut, and not where the wood goes on', () => {
+    // a crown over a floor whose right side is a ruled cut, as piece 547 of the valley's wood (91 x 83 px)
+    const slice = solid(30, 40, 91, 83);
+    const cutAt = 30 + 91 - 1;
+    expect(at([slice], cutAt, 80)).toBeLessThan(4);
+    expect(at([slice], cutAt - 14, 80)).toBeGreaterThan(30);
+    for (let x = cutAt - 14; x < cutAt; x++) expect(Math.abs(at([slice], x, 80) - at([slice], x + 1, 80))).toBeLessThan(8);
+    const next = solid(cutAt + 1, 40, 60, 83);
+    expect(at([slice, next], cutAt, 80)).toBeGreaterThan(30);
+    // a low bush past the cut does not stand up on the slice's ground
+    const bush = solid(cutAt + 1, 70, 20, 30);
+    for (let x = cutAt; x < cutAt + 14; x++) expect(at([slice, bush], x, 80)).toBeLessThan(4);
+    // at the land's own side the view ends, and the slice stands as it did
+    expect(heightTile([slice], TILE, 0, scratch, cutAt + 3)![80 * TILE + cutAt - TILE]).toBeGreaterThan(30);
+  });
+
+  it('a low growth cut straight fades too, and takes with it what stands on the same ground', () => {
+    // the bush by the ruins' stones (piece 482): 20 rows, before a tall wood whose foot is 14 px further down
+    const wood = solid(20, 40, 70, 100);
+    for (let y = 0; y < 100; y++) wood.alpha.fill(0, y * 70 + 66 + (y % 4), (y + 1) * 70);
+    const bush = solid(80, 106, 20, 20, { tall: false });
+    expect(at([wood, bush], 99, 115)).toBeLessThan(4);
+    for (let x = 84; x < 99; x++) expect(Math.abs(at([wood, bush], x, 115) - at([wood, bush], x + 1, 115))).toBeLessThan(6);
+  });
+
+  it('a cut is an outline that keeps its column, inside the box as well as at its side; a leaning one is none', () => {
+    const [w, h] = [40, 100];
+    const cutTo = (edge: (y: number) => number): number[] => {
+      const alpha = new Uint8Array(w * h);
+      for (let y = 0; y < h; y++) alpha.fill(255, y * w, y * w + edge(y) + 1);
+      const out = new Int16Array(h);
+      cutColumns({ w, h, alpha }, -1, out);
+      return [...out];
+    };
+    // 23 rows at column 37 of 40, as the slice by the ruins; the rows over and under it lean
+    const rows = cutTo((y) => (y >= 20 && y < 43 ? 37 : 10 + (y % 7)));
+    expect(rows.map((c, y) => (c < 0 ? -1 : y)).filter((y) => y >= 0)).toEqual(Array.from({ length: 23 }, (_, k) => 20 + k));
+    expect(new Set(rows.slice(20, 43))).toEqual(new Set([37]));
+    expect(cutTo((y) => 10 + (y >> 2)).every((c) => c === -1)).toBe(true);
   });
 });

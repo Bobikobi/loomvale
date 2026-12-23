@@ -33,7 +33,7 @@ self.onmessage = ({ data }: MessageEvent<MapAsk | PictureAsk>): void => {
   else if (data.t === 'piece') maker.piece(data.id, data.piece);
   else if (data.t === 'picture') picture(data);
   else {
-    const made = maker.tile(data.k, data.x, data.y);
+    const made = maker.tile(data.k, data.x, data.y, data.wide);
     self.postMessage(made, { transfer: made.px ? [made.px.buffer] : [] });
   }
 };

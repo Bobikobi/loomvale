@@ -19,7 +19,7 @@ function land(withWorker: boolean, files: Record<string, Uint8Array> = {}) {
   }, withWorker ? (a) => asks.push(a) : undefined);
   const answer = (): void => {
     for (const a of asks.splice(0)) {
-      if (a.t === 'tile') map.made(maker.tile(a.k, a.x, a.y));
+      if (a.t === 'tile') map.made(maker.tile(a.k, a.x, a.y, a.wide));
       else if (a.t === 'piece') maker.piece(a.id, a.piece);
       else map.unitRead({ u: a.u, ok: !!files[a.file.url] && maker.unit(a.file, files[a.file.url]!) });
     }
