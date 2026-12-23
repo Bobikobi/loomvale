@@ -94,16 +94,16 @@ export interface NodeState {
   taken?: number;
 }
 
-/**
- * What one outing has brought in so far (G33): the player's account of a walk
- * from the last safe place. A fall takes this out of the bag and lays it where the body fell, as a `Pack`, and nothing else.
- */
 /** A find that comes once a player and the spot that gave it: a wake pocket's own spot, or a searchable that comes `once`. */
 export interface OnceFind {
   spot: string;
   item: string;
 }
 
+/**
+ * What one outing has brought in so far (G33): the player's account of a walk
+ * from the last safe place. A fall takes this out of the bag and lays it where the body fell, as a `Pack`, and nothing else.
+ */
 export interface Outing {
   /** items the world gave on this outing and the bag still holds, by item; spending uses these first */
   gained: Record<string, number>;

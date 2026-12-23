@@ -2,9 +2,11 @@
  * A find that comes once, lost to a fall, goes back to its spot when the pack that holds it is gone (DECISIONS.md, 2026-10-10, "No way back is ever
  * closed"): a wake pocket's own spot, and a searchable that comes `once`. Same world as pack.test.ts: a copy of the bundle with one deadly pit.
  */
+import { readFileSync } from 'node:fs';
+
 import { beforeAll, describe, expect, test } from 'vitest';
 
-import { type Action, type Bundle, type State, adaptState, newState, spotOpen, step } from '@game/kernel';
+import { type Action, type Bundle, type State, adaptState, migrateState, newState, spotOpen, step } from '@game/kernel';
 
 import { loadPixelBundle } from '../../tools/test/helpers/world.js';
 
@@ -105,6 +107,20 @@ describe('a pocket\'s own find lost to a fall', () => {
     expect(fell.player.packs).toMatchObject([{ items: { [AXE]: 1 } }]);
     expect(fell.player.packs![0]!.once).toBeUndefined();
     expect(spotOpen(b, wait(fell, gone(fell)), spot)).toBe(false);
+  });
+
+  test('a save of v0.1.22 with a pack loads unchanged, and its pack, which names no spot, opens nothing', () => {
+    const file = JSON.parse(readFileSync(new URL('./fixtures/fallen-pack-kernel-0.53.0.json', import.meta.url), 'utf8')) as { spot: string; state: string };
+    expect(file.spot).toBe(spot);
+    const old = JSON.parse(file.state) as State;
+    expect(old.player.packs).toMatchObject([{ items: { [AXE]: 1 } }]);
+    expect(migrateState(old)).toEqual(old);
+    const loaded = adaptState(b, old)!;
+    for (const kept of ['bag', 'packs', 'wear', 'worn', 'quests', 'gold'] as const) expect(loaded.player[kept]).toEqual(old.player[kept]);
+    expect(loaded.nodes).toEqual(old.nodes);
+    const after = wait(loaded, gone(loaded));
+    expect(after.player.packs).toBeUndefined();
+    expect(spotOpen(b, after, spot)).toBe(false);
   });
 
   test('a save brought to content without the item forgets the find with it', () => {
