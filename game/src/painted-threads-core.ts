@@ -563,6 +563,27 @@ const tipDx = (shape: number): number => {
 /** The band of feet that cut a body, px either side of its own foot row, and how far to a side a tip counts for a column. */
 export const EDGE = { band: 3, side: 3, reach: 15, short: 0.75, gap: 10 } as const;
 
+/**
+ * How much of the `rows` px over the feet grass must fill for the tall threads to hide a leg: none under `none`, their whole height from `field` on. A thread counts less and less over the last
+ * `side` px to a side and over the first `deep` px it stands before the band's far row, so the cut does not jump as a step brings one thread more.
+ */
+export const FILL = { rows: 8, side: 20, deep: 6, none: 0.1, field: 0.3 } as const;
+
+/** The share of the px over a body's feet that grass standing at them or before them fills (threads that overlap count twice). */
+export function grassBefore(threads: Iterable<Seed>, body: { ax: number; ay: number; hw: number }): number {
+  let sum = 0;
+  for (const t of threads) {
+    const over = Math.min(FILL.rows, t.h - (t.y - body.ay));
+    const deep = Math.min(1, (t.y - (body.ay - EDGE.band - 1)) / FILL.deep);
+    if (over <= 0 || deep <= 0) continue;
+    const dx = shapes().list[t.shape]!.dx;
+    const off = Math.abs(t.x + dx[dx.length >> 1]! - body.ax);
+    const side = Math.min(1, (body.hw + FILL.side / 2 - off) / FILL.side);
+    if (side > 0) sum += over * deep * side;
+  }
+  return sum / (FILL.rows * (2 * body.hw + 1));
+}
+
 let edgeAt = new Float64Array(256);
 let edgeHid = new Float64Array(256);
 let edgeVals = new Float64Array(1024);
@@ -582,9 +603,11 @@ const grown = <T extends Int32Array | Float64Array>(a: T, to: number): T => {
  * hide goes no higher than `capH`. The line is ragged by the world's own teeth. A column no thread stands beside takes the height of the columns on its two sides (a field has holes, and a leg must
  * not show through one); with grass on one side only, as at a path's rim, it stays bare. undefined where no thread stands by the feet. `stood`: the threads that stand in front of a wall or a
  * tree, each with that piece's ground row: over that row the piece lies behind a cut, not grass, so beside such a thread no cut reaches over it, whatever stands to its sides, nor higher than the short grass's.
+ * Tall threads hide a walker's leg by as much of their height as grass fills the place (`grassBefore`): two of them alone, or a field's hole round a flower, hide no shin, for the bare ground
+ * stood under the cut. For that the threads rooted up to `TALL_H` before the feet are asked too.
  */
 export function threadEdge(
-  threads: Iterable<Seed>,
+  threads: readonly Seed[],
   body: { ax: number; ay: number; hw: number },
   capH?: number,
   stood: readonly (readonly [Seed, number])[] = [],
@@ -594,8 +617,13 @@ export function threadEdge(
   const w = 2 * reach + 1;
   // what hides at each column: the heights of the threads beside it, kept in buffers the next call reuses (no list per column)
   let n = 0;
+  let full = capH === undefined ? -1 : 1;
   for (const t of threads) {
     if (Math.abs(t.y - body.ay) > EDGE.band) continue;
+    const tall = t.h > SHORT_H[1];
+    if (tall && full < 0) full = Math.min(1, Math.max(0, (grassBefore(threads, body) - FILL.none) / (FILL.field - FILL.none)));
+    const hid = t.h * (tall ? full * (deepAt(t.x, t.y) ? DEEP_HIDE : 1) : EDGE.short);
+    if (hid < 1) continue;
     const at = t.x + tipDx(t.shape) - x0;
     if (at < -EDGE.side || at >= w + EDGE.side) continue;
     if (n === edgeAt.length) {
@@ -603,7 +631,7 @@ export function threadEdge(
       edgeHid = grown(edgeHid, n * 2);
     }
     edgeAt[n] = at;
-    edgeHid[n++] = t.h * (t.h <= SHORT_H[1] ? EDGE.short : deepAt(t.x, t.y) ? DEEP_HIDE : 1);
+    edgeHid[n++] = hid;
   }
   if (edgeStart.length < w + 1) edgeStart = new Int32Array(w + 1);
   const start = edgeStart;

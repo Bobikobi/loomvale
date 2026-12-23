@@ -173,7 +173,7 @@ describe('the hue-band secondary (round 2)', () => {
         last = out;
       }
     }
-    expect(seen, 'the sunset rows carry a secondary').toBeGreaterThanOrEqual(4);
+    expect(seen, 'the two sunrise rows carry a secondary').toBeGreaterThanOrEqual(2);
   });
   test('the rows carry the secondary and a row without one is the identity', () => {
     expect(gradeOf({ grade: { k: 1 } })!.hue).toEqual([0, 0, 0]);
@@ -181,6 +181,61 @@ describe('the hue-band secondary (round 2)', () => {
     const m = gradeBetween({ ...ID, hue: [4, 0, 8], chroma: [1.2, 1, 1] }, { ...ID, hue: [0, 0, 0], chroma: [1, 1, 1] }, 0.5);
     expect(m.hue).toEqual([2, 0, 4]);
     expect(m.chroma[0]).toBeCloseTo(1.1, 9);
+  });
+});
+
+describe('the sunset rows are one soft light', () => {
+  const rows = (lightTables.worlds as unknown as Record<string, { rows: { minute: number; grade?: Partial<GradeRow> }[] }>).river!.rows;
+  const at = (minute: number): GradeRow => gradeAt(rows, minute);
+  const SUNSET = [1050, 1110, 1170];
+  const sum = (g: GradeRow, row: number): number => g.mat[row * 3]! + g.mat[row * 3 + 1]! + g.mat[row * 3 + 2]!;
+  test('the matrix stays near the diagonal, the curve lifts the middle, and no band is needed', () => {
+    for (const m of SUNSET) {
+      const g = at(m);
+      expect(sum(g, 1), `green row at ${m}`).toBeLessThanOrEqual(1.031);
+      expect(sum(g, 0), `red row at ${m}`).toBeLessThanOrEqual(1.201);
+      expect(sum(g, 2), `blue row at ${m}`).toBeLessThanOrEqual(1.101);
+      for (const v of g.mat) expect(v, `a negative term at ${m}`).toBeGreaterThanOrEqual(0);
+      expect(g.gamma, `gamma at ${m}`).toBeGreaterThanOrEqual(1.1);
+      expect(g.gamma, `gamma at ${m}`).toBeLessThanOrEqual(1.25);
+      expect(g.contrast, `S-curve at ${m}`).toBeLessThanOrEqual(0.3);
+      expect(g.hue, `hue at ${m}`).toEqual([0, 0, 0]);
+      expect(g.chroma, `chroma at ${m}`).toEqual([1, 1, 1]);
+      expect(g.water[0], `band at ${m}`).toBe(0);
+    }
+  });
+  test('a lit pane, the sand and the path keep red over green, a teal keeps blue over green, and the shade does not fall to black', () => {
+    const warm = [[237, 168, 58], [248, 222, 98], [195, 120, 70], [160, 85, 45]].map((c) => c.map((v) => v / 255) as [number, number, number]);
+    for (const m of SUNSET) {
+      for (const c of warm) {
+        const o = applyGrade(c, at(m));
+        expect(o[0], `${c} at ${m}`).toBeGreaterThan(o[1]);
+      }
+      const w = applyGrade([15 / 255, 95 / 255, 105 / 255], at(m));
+      expect(w[2], `teal at ${m}`).toBeGreaterThan(w[1]);
+      const s = applyGrade([35 / 255, 35 / 255, 20 / 255], at(m));
+      expect(Math.max(...s), `shade at ${m}`).toBeGreaterThan(35 / 255);
+    }
+  });
+  test('at 17:30 the open grass still reads green and is no stronger a colour than an hour later, and the paving stays warm', () => {
+    const sat = (o: readonly number[]): number => { const mx = Math.max(...o), mn = Math.min(...o); return (mx - mn) / (mx + mn); };
+    // the meadow's grass in two places as the engine draws it at 17:30, grade off
+    for (const c of [[126, 121, 21], [124, 109, 13]].map((c) => c.map((v) => v / 255) as [number, number, number])) {
+      const o = applyGrade(c, at(1050));
+      expect(o[1], `green over red, ${c}`).toBeGreaterThanOrEqual(o[0] - 1 / 255);
+      expect(sat(o), `strength, ${c}`).toBeLessThanOrEqual(0.8);
+    }
+    const stone = applyGrade([189 / 255, 122 / 255, 85 / 255], at(1050));
+    expect(stone[0]).toBeGreaterThan(stone[1] + 0.15);
+  });
+  test('the afternoon keeps its look until 16:00: the held row lies on the line the table drew before', () => {
+    const noon = at(780);
+    // the 17:30 row until 23.12.2026
+    const before: GradeRow = { ...noon, mat: [1.325, -0.327, -0.203, 0.248, 1.225, -0.649, 0.317, -0.26, 0.553], gamma: 0.96, contrast: 0.484, sat: 1.004, shadow: [0.061, 0.112, 0.118], light: [-0.032, 0.028, 0.15], pool: 0.05, water: [1, 0, 0.75, 203, 0.5] };
+    for (const m of [840, 900, 960]) {
+      const was = gradeBetween(noon, before, (m - 780) / 270);
+      for (const c of SAMPLE) applyGrade(c, at(m)).forEach((v, i) => expect(Math.abs(v - applyGrade(c, was)[i]!), `${c} at ${m}`).toBeLessThan(1 / 255));
+    }
   });
 });
 
@@ -257,14 +312,16 @@ describe('the brightest channel through the grade, with no array made (the night
 describe("the water's band", () => {
   const rows = (lightTables.worlds as unknown as Record<string, { rows: { minute: number; grade?: Partial<GradeRow> }[] }>).river!.rows;
   const at = (minute: number): GradeRow => gradeAt(rows, minute);
+  /** the row the band was made on: the river's 19:30 until 23.12.2026, whose strong matrix turned a teal green. The evening rows no longer need a band; the morning's still do. */
+  const STRONG: GradeRow = { k: 1, mat: [1.325, 0.049, 0.391, 0.173, 1.472, -0.084, 0.245, 0.079, 0.866], gamma: 0.712, contrast: 0.781, sat: 0.74, shadow: [0.01, 0.077, 0.116], light: [-0.114, -0.095, -0.146], pool: 0.08, hue: [7.32, -5.05, 9.37], chroma: [1.413, 0.94, 0.941], water: [1, 14, 0.75, 197, 1] };
   const plain = (g: GradeRow): GradeRow => ({ ...g, water: [0, 0, 1, 200, 0] });
   /** the source colours of the engine's own stills at 19:30 with `hold=grade` (the river under the bridge, the lake's deep and its shallows, the foam in the shade and on the sun's side) */
   const WATER: [number, number, number][] = [[0.127, 0.294, 0.254], [0.096, 0.278, 0.229], [0.067, 0.251, 0.268], [0.065, 0.241, 0.238]];
   const FOAM: [number, number, number][] = [[0.41, 0.53, 0.42], [0.4, 0.54, 0.46], [0.59, 0.62, 0.47]];
-  test('water in, water out: at 19:30 a teal leaves blue-green and no brighter than the grade makes it; without the band the same teal is green', () => {
+  test('water in, water out: under a strong row a teal leaves blue-green and no brighter than the grade makes it; without the band the same teal is green', () => {
     for (const c of WATER) {
-      const out = applyGrade(c, at(1170));
-      const before = applyGrade(c, plain(at(1170)));
+      const out = applyGrade(c, STRONG);
+      const before = applyGrade(c, plain(STRONG));
       expect(before[2] / before[1]).toBeLessThan(0.88);
       expect(out[2] / out[1]).toBeGreaterThan(0.88);
       expect(opp(out).l).toBeCloseTo(opp(before).l, 6);
@@ -272,13 +329,13 @@ describe("the water's band", () => {
   });
   test('foam leaves the lime: its red and green within 6%, and its blue a third of the way to the sand, in the shade and on the sun side; with no low sun it is neutral', () => {
     for (const c of FOAM) {
-      const out = applyGrade(c, at(1170));
-      const before = applyGrade(c, plain(at(1170)));
+      const out = applyGrade(c, STRONG);
+      const before = applyGrade(c, plain(STRONG));
       expect(before[2] / before[1]).toBeLessThan(0.7);
       expect(Math.abs(out[1] / out[0] - 1)).toBeLessThan(0.06);
       expect(out[2] / out[1]).toBeGreaterThan(0.72);
       expect(out[2] / out[1]).toBeLessThan(0.85);
-      const g = at(1170);
+      const g = STRONG;
       const calm = applyGrade(c, { ...g, water: [g.water[0], g.water[1], g.water[2], g.water[3], 0] });
       expect(Math.abs(calm[2] / calm[0] - 1)).toBeLessThan(0.05);
       expect(Math.abs(calm[2] / calm[1] - 1)).toBeLessThan(0.05);
@@ -295,14 +352,18 @@ describe("the water's band", () => {
       expect(waterWeight([0.031, 0.09, 0.122], at(m).water[3], at(m).water[4]), `water at ${m}`).toBeGreaterThan(0.9);
     }
   });
-  test('every evening and morning row that the sun or the twilight turns green carries the band (a refit that drops it fails here)', () => {
-    for (const m of [390, 450, 1050, 1110, 1170, 1230, 1290]) expect(at(m).water[0], `at ${m}`).toBe(1);
+  test('every row whose matrix turns the water green carries the band (a refit that drops it fails here)', () => {
+    for (const m of [390, 450, 1200, 1230, 1290]) expect(at(m).water[0], `at ${m}`).toBe(1);
+  });
+  test('between 19:30 and 20:30 the water never goes greener than at the greener end: the band is whole before the night matrix is', () => {
+    const blue = (c: readonly [number, number, number], m: number): number => { const o = applyGrade(c, at(m)); return o[2] / o[1]; };
+    for (const c of WATER) for (let m = 1171; m < 1230; m++) expect(blue(c, m), `${c} at ${m}`).toBeGreaterThan(Math.min(blue(c, 1170), blue(c, 1230)) - 0.05); // 0.07 to 0.11 under it with no 20:00 row
   });
   test('a grey takes none of it, nor do the sand, the bridge, a leaf, the skin and a blue cloth', () => {
     const others: [number, number, number][] = [[0.1, 0.1, 0.1], [0.4, 0.4, 0.4], [0.8, 0.8, 0.8], [0.83, 0.48, 0.22], [0.63, 0.35, 0.2], [0.127, 0.211, 0.014], [0.8, 0.42, 0.2], [0.2, 0.25, 0.6]];
-    for (const m of [390, 450, 1050, 1110, 1170]) for (const c of others) {
-      expect(waterWeight(c, at(m).water[3], at(m).water[4]), `${c.join(',')} at ${m}`).toBeLessThan(1e-6);
-      applyGrade(c, at(m)).forEach((v, i) => expect(v).toBeCloseTo(applyGrade(c, plain(at(m)))[i]!, 9));
+    for (const [m, g] of [[390, at(390)], [450, at(450)], ['strong', STRONG]] as const) for (const c of others) {
+      expect(waterWeight(c, g.water[3], g.water[4]), `${c.join(',')} at ${m}`).toBeLessThan(1e-6);
+      applyGrade(c, g).forEach((v, i) => expect(v).toBeCloseTo(applyGrade(c, plain(g))[i]!, 9));
     }
   });
   test('the share fades to a row without the band and keeps its turn, gain and middle; the day and the night carry none', () => {
@@ -311,7 +372,7 @@ describe("the water's band", () => {
     for (const m of [0, 180, 510, 780, 1380]) expect(at(m).water[0] * at(m).k, `at ${m}`).toBe(0);
   });
   test('the knee reads the same brightest channel as the pass, band and all', () => {
-    for (const m of [450, 1170, 1230]) for (const c of [...WATER, ...FOAM, ...SAMPLE]) expect(gradeTop(c[0], c[1], c[2], at(m))).toBeCloseTo(Math.max(...applyGrade(c, at(m))), 9);
+    for (const g of [at(450), STRONG, at(1170), at(1200), at(1230)]) for (const c of [...WATER, ...FOAM, ...SAMPLE]) expect(gradeTop(c[0], c[1], c[2], g)).toBeCloseTo(Math.max(...applyGrade(c, g)), 9);
   });
   test('the shader names the band\'s uniforms', () => {
     for (const u of ['uWater', 'uWaterDir']) expect(GRADE_FS).toContain(`uniform vec3 ${u};`);

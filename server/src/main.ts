@@ -7,10 +7,9 @@
  * header, and starts only beside ALLOW_DEV_HEADER=staging-only.
  */
 import { readFileSync } from 'node:fs';
-import { Pool } from 'pg';
 import type { Bundle } from '@game/kernel';
 
-import { authFromEnv, BootError, createGameApi, loadCountryDb, CLOSED_ACCOUNT_GRACE_MS, createPgAuthStore, createPgStore, createSignIn, discordProvider, googleProvider, listen, logMailer, pgAccountCounts, resendMailer, SIGN_IN_SWEEP_MS, type ApiOptions, type Auth } from './index';
+import { authFromEnv, BootError, createGameApi, loadCountryDb, CLOSED_ACCOUNT_GRACE_MS, createPgAuthStore, createPgStore, createSignIn, discordProvider, googleProvider, listen, logMailer, openPool, pgAccountCounts, resendMailer, SIGN_IN_SWEEP_MS, type ApiOptions, type Auth } from './index';
 import { databaseUrl, migrate } from './migrate';
 
 // the identity gate comes first: a refusal here has touched nothing
@@ -43,7 +42,7 @@ function bundleFrom(path: string): Bundle {
 const bundlePath = process.env.BUNDLE ?? new URL('./bundle.json', import.meta.url).pathname;
 const port = Number(process.env.PORT ?? 8080);
 const bundle = bundleFrom(bundlePath);
-const pool = new Pool({ connectionString: databaseUrl() });
+const pool = openPool(databaseUrl());
 
 // the migrations run on boot and change nothing when they are current, so a restart never needs a hand
 const applied = await migrate(pool);

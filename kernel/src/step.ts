@@ -44,6 +44,7 @@ import {
   type Attribute,
   type FireState,
   type HuntBatch,
+  type OnceFind,
   type Pack,
   type HuntStock,
   LEGACY_STARTERS,
@@ -65,6 +66,8 @@ import {
   bagGrid,
   itemSize,
   groundKey,
+  mergeWear,
+  onceLeft,
   burnsAsWood,
   campBuilt,
   effectValue,
@@ -87,6 +90,7 @@ import {
   nodeCost,
   nodeRefusal,
   searchDawn,
+  searchStands,
   skillPoints,
   slotsFor,
   slotsOpen,
@@ -95,6 +99,7 @@ import {
   verbLevel,
   valleyDay,
   type PublicState,
+  type SearchState,
 } from './state';
 import { holds } from './story';
 import { rarityRank, payFor } from './values';
@@ -481,9 +486,18 @@ interface Ctx {
   walkOut?: { expedition: string; bell: number };
 }
 
+/**
+ * Whether an id of the action is a word every JavaScript object answers to ("constructor", "toString"): a table read by
+ * it finds a function where the content has nothing, so it is refused before any table is read. A name is free text.
+ */
+function namesNothing(a: Action): boolean {
+  return Object.entries(a).some(([field, v]) => field !== 'name' && typeof v === 'string' && v in Object.prototype);
+}
+
 export function step(bundle: Bundle, state: State, action: Action, tick: number, options: StepOptions = {}): StepResult {
   if (!Number.isSafeInteger(tick) || tick < state.tick) return { ok: false, error: 'Time cannot run backwards.' };
   if (state.content !== bundle.tag) return { ok: false, error: 'This save belongs to different game content.' };
+  if (namesNothing(action)) return { ok: false, error: 'There is nothing like that here.' };
   const ctx: Ctx = { b: bundle, s: structuredClone(state), tick, events: [], hurt: false, fell: false, replay: options.replay === true };
   // Quest reads use the state's clock; advance the clone before an explicit or automatic turn-in reads it.
   ctx.s.tick = tick;
@@ -888,8 +902,10 @@ function dig(ctx: Ctx, spotId: string, at: Tile): void {
       }
     }
   }
-  if (found) take(ctx, found, 1);
-  else ctx.events.push({ e: 'nothing', verb: 'dig' });
+  // the spot opens when any of its finds fits, so the one drawn may not: it lies at the feet, as a dressed animal's goods do
+  if (found && take(ctx, found, 1, true) < 1) layRest(ctx, found, 1);
+  else if (found && d.pocket !== undefined) tookOnce(ctx, spotId, found);
+  if (!found) ctx.events.push({ e: 'nothing', verb: 'dig' });
   if (tool) wearTool(ctx, tool);
   node.readyAt = ctx.tick + ms + mulDiv(d.respawn_ms, wait, 1000);
   s.nodes[spotId] = node;
@@ -958,15 +974,16 @@ function sleep(ctx: Ctx, placeId: string, at: Tile): void {
  * Look inside a searchable (SEARCH.md rules 2-5). After each dawn its rows are drawn once, each on its own from
  * f(seed, searchable and item, dawn), so the same day shows the same contents however often it is opened. Rare and
  * legendary rows are tilted by the multiplier of a dig's rare finds; common rows are not. Nothing is drawn while
- * the day's rows stand, even when they were all taken, so a searchable never refills before the next dawn.
+ * the day's rows stand, even when they were all taken, so a searchable never refills before the next dawn; one that
+ * comes `once` never does.
  */
 function search(ctx: Ctx, spotId: string, at: Tile): void {
   const { b, s } = ctx;
   const def = searchableAt(ctx, spotId, at);
   const dawn = searchDawn(b, ctx.tick);
   const book = (s.searched ??= {});
-  let held = book[spotId];
-  if (!held || held.dawn !== dawn) {
+  let held: SearchState | undefined = book[spotId];
+  if (!searchStands(def, held, dawn)) {
     const luck = rareFindPermille(b, s);
     const rows: string[] = [];
     for (const row of def.rows) {
@@ -974,7 +991,7 @@ function search(ctx: Ctx, spotId: string, at: Tile): void {
       if (rarityRank(b.items[row.item]?.rarity ?? 'common') >= 2) bp = Math.min(10_000, mulDiv(bp, luck, 1000));
       if (drawBasisPoints(s.seed, `search:${spotId}:${row.item}`, dawn) < bp) rows.push(row.item);
     }
-    held = { dawn, rows };
+    held = def.once ? { dawn, rows, once: true } : { dawn, rows };
     book[spotId] = held;
   }
   ctx.events.push({ e: 'search', spot: spotId, rows: [...held.rows] });
@@ -986,9 +1003,9 @@ function search(ctx: Ctx, spotId: string, at: Tile): void {
  */
 function takeRows(ctx: Ctx, spotId: string, row: number | undefined, at: Tile): void {
   const { b, s } = ctx;
-  searchableAt(ctx, spotId, at);
+  const def = searchableAt(ctx, spotId, at);
   const held = s.searched?.[spotId];
-  if (!held || held.dawn !== searchDawn(b, ctx.tick) || held.rows.length === 0) refuse('There is nothing to take.');
+  if (!searchStands(def, held, searchDawn(b, ctx.tick)) || held.rows.length === 0) refuse('There is nothing to take.');
   if (row !== undefined && (!Number.isSafeInteger(row) || row < 0 || row >= held.rows.length)) refuse('That is not here.');
   // a row fits while its kind has a place and its weight stays under the edge, asked again after each take
   const fits = (item: string) => Math.min(placeRoom(b, s, item), weightRoom(b, s, item)) > 0;
@@ -1002,7 +1019,7 @@ function takeRows(ctx: Ctx, spotId: string, row: number | undefined, at: Tile): 
   held.rows.forEach((item, i) => {
     if (row !== undefined && i !== row) return void kept.push(item);
     if (fits(item)) {
-      take(ctx, item, 1);
+      if (take(ctx, item, 1) > 0 && held.once) tookOnce(ctx, spotId, item);
     } else {
       kept.push(item);
       left[item] = (left[item] ?? 0) + 1;
@@ -1236,7 +1253,7 @@ function answer(ctx: Ctx, choice: number | undefined): void {
     s.ledger.minted += reward.gold_mg;
     ctx.events.push({ e: 'gold', delta: reward.gold_mg });
   }
-  applyReward(ctx, { items: reward.items });
+  applyReward(ctx, { items: reward.items }, false);
   ctx.events.push({ e: 'sea', passage: aboard.passage, event: now.event.id, outcome: 'met' });
 }
 
@@ -1412,6 +1429,8 @@ function build(ctx: Ctx, campId: string, at: Tile): void {
   checkAt(ctx, at, { x: tile[0], y: tile[1], w: 1, h: 1 });
   // a built part blocks its tile, so building under your own feet would strand you
   if (at[0] === tile[0] && at[1] === tile[1]) refuse('Step off that spot first.');
+  // and what lies there would be shut in for good: it is picked up only from its own tile
+  if (walkableFor(b)(tile[0], tile[1], s.player) && s.player.ground?.[groundKey(tile)]) refuse('Something is already there.');
   for (const input of camp.inputs) {
     if ((s.player.bag[input.item] ?? 0) < input.qty) refuse(`You need ${input.qty} ${b.items[input.item]?.name ?? input.item}.`);
   }
@@ -1509,15 +1528,27 @@ function turnIn(ctx: Ctx, questId: string, at: Tile | undefined, explicit: boole
     s.ledger.minted += reward.gold_mg;
     ctx.events.push({ e: 'gold', delta: reward.gold_mg });
   }
-  applyReward(ctx, reward);
+  applyReward(ctx, reward, q.giver !== undefined);
   s.player.quests[questId] = 'done';
   ctx.events.push({ e: 'quest', quest: questId, state: 'done' });
 }
 
-/** The non-currency part shared by quest and expedition rewards. */
-function applyReward(ctx: Ctx, reward: Pick<QuestDef['reward'], 'items' | 'recipes' | 'opens'>): void {
+/**
+ * The non-currency part shared by quest, sea and expedition rewards. A reward that finds no room is never lost: one a giver
+ * hands over waits with them (`waits`: the hand-in is refused whole; DECISIONS.md, 2026-10-10, "A full bag"), any other lies on
+ * the player's tile, as what a dressed animal gives does.
+ */
+function applyReward(ctx: Ctx, reward: Pick<QuestDef['reward'], 'items' | 'recipes' | 'opens'>, waits: boolean): void {
   const { b, s } = ctx;
-  for (const stack of reward.items ?? []) addItem(ctx, rewardItem(b, s.player.pocket, stack), stack.qty);
+  for (const stack of reward.items ?? []) {
+    const item = rewardItem(b, s.player.pocket, stack);
+    const rest = stack.qty - addItem(ctx, item, stack.qty, true);
+    if (rest > 0 && waits) {
+      if (placeRoom(b, s, item) < 1) refuseRoom(ctx, [item]);
+      refuse(TOO_HEAVY);
+    }
+    if (rest > 0) layRest(ctx, item, rest);
+  }
   for (const recipe of reward.recipes ?? []) learnRecipe(ctx, recipe);
   for (const place of reward.opens ?? []) {
     if (s.player.restored.includes(place)) continue;
@@ -1663,7 +1694,7 @@ function expeditions(ctx: Ctx): void {
     ) {
       progress.climax = true;
       ctx.events.push({ e: 'climax', expedition: x.id });
-      applyReward(ctx, x.reward);
+      applyReward(ctx, x.reward, false);
     }
   }
 }
@@ -2142,11 +2173,15 @@ function fall(ctx: Ctx): void {
   const from: Tile = [p.at[0], p.at[1]];
   const lost: { item: string; qty: number }[] = [];
   const batches: HuntStock = {};
+  const spent: Record<string, number> = {};
   const outing = p.outing;
+  const finds = outing?.once;
   if (outing) {
     for (const item of Object.keys(outing.gained).sort()) {
       const qty = Math.min(outing.gained[item] ?? 0, p.bag[item] ?? 0);
       if (qty < 1) continue;
+      const uses = usesLeaving(p, item, qty);
+      if (uses > 0) spent[item] = uses;
       recordHuntBatches(batches, item, removeItem(ctx, item, qty, true));
       lost.push({ item, qty });
     }
@@ -2170,6 +2205,9 @@ function fall(ctx: Ctx): void {
       until: ctx.tick + b.params.day_length_ms,
     };
     if (Object.keys(batches).length > 0) pack.batches = batches;
+    if (Object.keys(spent).length > 0) pack.wear = spent;
+    const once = onceLeft(finds, pack.items);
+    if (once.length > 0) pack.once = once;
     (p.packs ??= []).push(pack);
     laid = pack;
   }
@@ -2222,8 +2260,20 @@ function takePack(ctx: Ctx, id: number, at: Tile, index?: number): void {
     const gone = spoiled + kept;
     removed.set(item, gone);
     if (total > gone) pack.items[item] = total - gone;
-    else delete pack.items[item];
+    else {
+      delete pack.items[item];
+      if (pack.wear?.[item]) bagWear(ctx, item, pack.wear[item]);
+      delete pack.wear?.[item];
+    }
   }
+  if (pack.once) {
+    const left = onceLeft(pack.once, pack.items);
+    // taken back, a find that comes once is at stake again on the walk the player is on
+    for (const f of pack.once) if (!left.includes(f) && taken.some((t) => t.item === f.item)) tookOnce(ctx, f.spot, f.item);
+    if (left.length > 0) pack.once = left;
+    else delete pack.once;
+  }
+  if (pack.wear && Object.keys(pack.wear).length === 0) delete pack.wear;
   if (pack.batches && Object.keys(pack.batches).length === 0) delete pack.batches;
   if (Object.keys(pack.items).length === 0) {
     p.packs = p.packs!.filter((k) => k !== pack);
@@ -2252,7 +2302,8 @@ function takePack(ctx: Ctx, id: number, at: Tile, index?: number): void {
 
 /**
  * The packs whose game day is over are gone (G81). A stone in one goes home to the spot it came from, as a thrown stone does
- * (a stone with no emptied spot of its kind just leaves the world), counted from the tick the pack ended.
+ * (a stone with no emptied spot of its kind just leaves the world), counted from the tick the pack ended. A find that comes once
+ * goes back to its spot too, which opens again (DECISIONS.md, 2026-10-10, "No way back is ever closed").
  */
 function sweepPacks(ctx: Ctx): void {
   const { b, s, tick } = ctx;
@@ -2260,6 +2311,7 @@ function sweepPacks(ctx: Ctx): void {
   if (!p.packs) return;
   for (const pack of p.packs) {
     if (pack.until > tick) continue;
+    for (const find of pack.once ?? []) reopen(ctx, find);
     for (const [item, qty] of Object.entries(pack.items)) {
       if (b.params.liftables[item]?.class !== 'hand') continue;
       for (let i = 0; i < qty; i++) lendStone(b, p, '', item, pack.until);
@@ -2267,6 +2319,20 @@ function sweepPacks(ctx: Ctx): void {
   }
   p.packs = p.packs.filter((pack) => pack.until > tick);
   if (p.packs.length === 0) delete p.packs;
+}
+
+/** A find that comes once went into the bag on an outing: a fall would take it, so the outing remembers its spot. Safe ground has no outing, and there nothing is at stake. */
+function tookOnce(ctx: Ctx, spot: string, item: string): void {
+  const outing = ctx.s.player.outing;
+  if (outing) (outing.once ??= []).push({ spot, item });
+}
+
+/** The spot of a find that comes once holds it again: a pocket's own spot as if never dug, a searchable with the row back inside. */
+function reopen(ctx: Ctx, { spot, item }: OnceFind): void {
+  const { b, s } = ctx;
+  if (b.instances[spot]?.kind === 'treasure') delete s.nodes[spot];
+  const held = s.searched?.[spot];
+  if (b.searchables[spot]?.once && held?.once) held.rows.push(item);
 }
 
 // ------------------------------------------------------------------ helpers
@@ -2431,7 +2497,37 @@ function drop(ctx: Ctx, itemId: string, qty: number): void {
     const why = whyNoRoom(ctx.b, ctx.s, p.at, qty);
     if (why) refuse(why);
   }
+  const uses = usesLeaving(p, itemId, qty);
   dropItem(ctx, itemId, qty, removeItem(ctx, itemId, qty, true));
+  if (uses > 0) {
+    const key = groundKey(p.at);
+    const pile = p.ground![key]!;
+    joinWear(ctx, ((p.groundWear ??= {})[key] ??= {}), itemId, uses, () => (pile[itemId]! -= 1));
+    if (Object.keys(p.groundWear[key]!).length === 0) delete p.groundWear[key];
+  }
+}
+
+/** The uses already taken that leave the bag with `qty` units of a tool: the unit in hand goes last, so only every unit takes them along. Read before the units go. */
+function usesLeaving(p: State['player'], itemId: string, qty: number): number {
+  return qty === p.bag[itemId] ? (p.wear[itemId] ?? 0) : 0;
+}
+
+/** A worn tool joins others of its kind, one of which may be worn too (`mergeWear`); `spend` takes the unit used up. */
+function joinWear(ctx: Ctx, book: Record<string, number>, itemId: string, spent: number, spend: () => void): void {
+  const uses = ctx.b.items[itemId]?.tool?.uses;
+  if (uses === undefined) return;
+  const joined = mergeWear(uses, book[itemId] ?? 0, spent);
+  if (joined.spent) {
+    spend();
+    ctx.events.push({ e: 'tool_broke', item: itemId });
+  }
+  if (joined.wear > 0) book[itemId] = joined.wear;
+  else delete book[itemId];
+}
+
+/** The uses taken from a tool that came back into the bag, from the ground or from a pack. */
+function bagWear(ctx: Ctx, itemId: string, spent: number): void {
+  joinWear(ctx, ctx.s.player.wear, itemId, spent, () => removeItem(ctx, itemId, 1, true));
 }
 
 function dropItem(ctx: Ctx, itemId: string, qty: number, batches: HuntBatch[]): void {
@@ -2445,6 +2541,12 @@ function dropItem(ctx: Ctx, itemId: string, qty: number, batches: HuntBatch[]): 
     recordHuntBatches((stock.ground[key] ??= {}), itemId, batches);
   }
   ctx.events.push({ e: 'drop', item: itemId, qty, at });
+}
+
+/** What was given and found no room in the bag: it lies on the player's tile, its spoilage clock started. */
+function layRest(ctx: Ctx, itemId: string, qty: number): void {
+  const until = huntGoodsExpiry(ctx.b, itemId, awakeHuntTick(ctx.s));
+  dropItem(ctx, itemId, qty, until === undefined ? [] : [{ qty, until }]);
 }
 
 /** Pick up a dropped thing from the tile the player stands on: as much as the places and the weight take. */
@@ -2469,6 +2571,12 @@ function pickUp(ctx: Ctx, itemId: string, qty?: number): void {
   if (kept < n) pile[itemId] = n - kept;
   else delete pile[itemId];
   if (Object.keys(pile).length === 0) delete p.ground![key];
+  const spent = kept < n ? undefined : p.groundWear?.[key]?.[itemId];
+  if (spent !== undefined) {
+    delete p.groundWear![key]![itemId];
+    if (Object.keys(p.groundWear![key]!).length === 0) delete p.groundWear![key];
+    bagWear(ctx, itemId, spent);
+  }
 }
 
 // ------------------------------------------------------------------ loose objects
@@ -2624,11 +2732,7 @@ function dress(ctx: Ctx, carcassId: number, at: Tile): void {
   for (const g of goods) {
     // quiet: the drop event below says where the rest went
     const kept = take(ctx, g.item, g.qty, true);
-    const surplus = g.qty - kept;
-    if (surplus > 0) {
-      const until = huntGoodsExpiry(b, g.item, awakeHuntTick(s));
-      dropItem(ctx, g.item, surplus, until === undefined ? [] : [{ qty: surplus, until }]);
-    }
+    if (kept < g.qty) layRest(ctx, g.item, g.qty - kept);
   }
   p.carcasses = list.filter((x) => x.id !== carcassId);
   busy(ctx, 'dress', ms);
@@ -2681,6 +2785,11 @@ function removeItem(ctx: Ctx, itemId: string, qty: number, quiet = false): HuntB
   if (outing && gained !== undefined) {
     if (gained > qty) outing.gained[itemId] = gained - qty;
     else delete outing.gained[itemId];
+    if (outing.once) {
+      const once = onceLeft(outing.once, outing.gained);
+      if (once.length > 0) outing.once = once;
+      else delete outing.once;
+    }
   }
   if (!quiet) ctx.events.push({ e: 'spend', item: itemId, qty });
   // a worn unit that leaves the bag comes off
