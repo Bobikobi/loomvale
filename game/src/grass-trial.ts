@@ -20,11 +20,11 @@ export interface GrassTrial {
   wave?: { rest: number; tone: number; at?: number };
 }
 
-/** On the way of the first quests, in open meadow, clear of the road, the camp's slot and every item's tile: from the axe to the west glade, from the road down to the camp, from the camp to the herbs and logs in the south. */
+/** On the way of the first quests, in open meadow no tree's crown covers, clear of the road, the camp's slot and every item: from the axe down the west bank, from the camp to the road, and from the camp to the logs and herbs in the south-east. */
 export const DEEP_PLACES: readonly DeepPlace[] = [
-  { x: 166, y: 572, rx: 78, ry: 46 },
-  { x: 945, y: 512, rx: 84, ry: 50 },
-  { x: 1186, y: 886, rx: 80, ry: 46 },
+  { x: 214, y: 531, rx: 61, ry: 32 },
+  { x: 941, y: 941, rx: 67, ry: 32 },
+  { x: 1312, y: 947, rx: 70, ry: 48 },
 ];
 
 /** the heights a deep blade stands, px: a few, for every height is a row of shapes on the sheet */

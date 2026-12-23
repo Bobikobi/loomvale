@@ -41,7 +41,7 @@ describe('the deep patches', () => {
         expect(DEEP_H).toContain(now.h);
       } else expect(now).toEqual(was);
     });
-    expect(inside).toBeGreaterThan(300);
+    expect(inside).toBeGreaterThan(200);
   });
 
   it('add their shapes at the end of the list, so a shape of today keeps its number and its picture', () => {
