@@ -7,7 +7,7 @@
 import type { Bundle } from '@game/kernel';
 import { emptyOf } from './nodedrawing';
 
-type NodeArt = Pick<Bundle['resources'][string], 'sprite' | 'sprite_more' | 'sprite_empty' | 'sprite_empty_more' | 'growth' | 'solid' | 'respawn_ms'>;
+type NodeArt = Pick<Bundle['resources'][string], 'sprite' | 'sprite_more' | 'sprite_empty' | 'sprite_empty_more' | 'growth' | 'solid' | 'painted' | 'respawn_ms'>;
 
 export interface NodeLook {
   sprite: string;
@@ -29,11 +29,11 @@ export function growthSprite(r: NodeArt, left: number, standing = r.sprite): str
 /**
  * What a node shows `left` ms before it is ready (0 or less: it is). A gathered node is faded and
  * `flat`, since the way over it is open; a solid one, a tree, keeps its full colour at every stage
- * because it stays in the way. `standing` is the drawing it wears at its place (nodedrawing.ts `drawingAt`), its first one when left out.
+ * because it stays in the way, and so does a tree of the painting, whose painted trunk is what stops the player. `standing` is the drawing it wears at its place (nodedrawing.ts `drawingAt`), its first one when left out.
  */
 export function nodeLook(r: NodeArt, left: number, standing = r.sprite): NodeLook {
   if (left <= 0) return { sprite: standing, alpha: 1, flat: false };
   if (!r.sprite_empty) return { sprite: standing, alpha: 0.3, flat: true };
   const sprite = growthSprite(r, left, standing);
-  return r.solid === true ? { sprite, alpha: 1, flat: false } : { sprite, alpha: 0.8, flat: true };
+  return r.solid === true || r.painted === true ? { sprite, alpha: 1, flat: false } : { sprite, alpha: 0.8, flat: true };
 }

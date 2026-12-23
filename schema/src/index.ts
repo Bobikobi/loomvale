@@ -438,6 +438,12 @@ export const ResourceBody = Type.Object(
           'The node blocks the way, ready or not, as a tree does: a stump stays in the way until the tree is grown again. Left out: the player walks through it.',
       }),
     ),
+    painted: Type.Optional(
+      Type.Literal(true, {
+        description:
+          'Each of these nodes is a tree the painted land already draws: the painting shows it grown and its own trunk stops the player, so `sprite` is only drawn where there is no painting. Cut, the painting takes the tree away and `sprite_empty` and `growth` stand there until it is grown. Every node needs its line in `game/painted/<scene>.trees.json`. No quest mark points at one while another node gives the same.',
+      }),
+    ),
     opens_after: Type.Optional(
       Type.Array(
         Type.Object(

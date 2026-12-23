@@ -28,7 +28,8 @@ import { type HerLight, type HerSun, herSuns } from './her-shadow';
 
 import { CASTER_LIGHT, FLAME_LEVELS, type Hand, PAINTED_LIGHTS, PAINTED_POOL, type PaintedLightKind, flameLevel, lampOf, lightDepth, lightNow, noonBound, paintedPoolTexel, poolGain, poolRadiusArt, poolTexelValue } from './light';
 import { type ContactFoot, contactFoot, keepKeyOf, type BodyLight, type ReadyLight, bodyTexels, type CasterCover, type CasterLight, type CasterRaster, type CasterView, type SheetMaps, keyHead, casterKey, casterLut, casterShadeHeight, casterSlots, contactFeet, contactGrid, contactGridAll, coverCaster, type HerShade, herShade, rimOf, bodyKeep, standsIn, lightBody, liftTable, rasterCaster, readyLights, shadeGroups, shadeLut, shadePatch, steadyKeyFor, steadyLights } from './pool-casters';
-import { type Standing, FACE_SHARE } from './standing';
+import { lightMeets } from './painted-fall';
+import { type Rect, type Standing, FACE_SHARE } from './standing';
 
 /** Art pixels a world unit: the pool's grid, which the scene reads too (which bodies a light reaches, pool-casters.ts `bodiesInReach`). */
 export const POOL_ART = 4;
@@ -308,6 +309,8 @@ interface Box extends BoxTexels {
   img: ImageData;
   u32: Uint32Array;
   shown: string;
+  /** the light's centre in art px of the land and its reach, as the box was last filled from */
+  land?: readonly [number, number, number];
   /** the light's centre in art px of the map (set by update) */
   at: readonly [number, number];
   /** the pieces' shadows in this light (contact step 3): per texel the most share of them, laid into the box as it is filled; `clean` the texel before it, where a share lies */
@@ -523,6 +526,15 @@ export class PaintedPool {
     return this.herShadesOf(ct, ps, blur, false, cs.view.groundX === undefined ? undefined : r.foot, cs.rest === 'round');
   }
 
+  /** The land's standing mask changed inside `r` (art px of the land; a tree fell or grew again): the boxes laid over it, grown by the facing's reach, are filled once more at the next drawing; the others keep theirs. */
+  maskChanged(r: Rect, grow: number): void {
+    for (const b of this.boxes) {
+      if (!b?.land || !lightMeets([b.land[0], b.land[1]], b.land[2], r, grow)) continue;
+      b.shown = '';
+      this.drawn = '';
+    }
+  }
+
   /** Light `k`'s box, filled again only when its place, reach, gain or the shades in it (`own`) changed; `standing` the land's mask when the pieces take the light by their facing. */
   private layBox(k: number, l: PoolLight, R: number, gain: readonly number[], own: readonly { key: string; sh: HerShade }[], standing: PoolWorld['standing'], landOx: number, landOy: number): Box {
     const b = this.boxFor(k);
@@ -544,6 +556,7 @@ export class PaintedPool {
     const shown = `${l.kind},${R},${gain.map((g) => Math.round(g * 255)).join('.')},${standing ? `${artX},${artY}` : 0};${shareKey}`;
     if (shown !== b.shown) {
       b.shown = shown;
+      b.land = [artX, artY, R];
       this.fill(b, R, lutOf(gain), standing, artX, artY);
     }
     return b;

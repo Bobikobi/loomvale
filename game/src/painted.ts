@@ -41,6 +41,8 @@ import { PaintedThreads } from './painted-threads';
 import { ShadeCopies, bladeShade, maskRows } from './painted-blades-core';
 import type { CoverBakeAsk, CoverBaked, CoverMasksAsk, ShadeAsk, ShadeRead } from './shade-worker';
 import { PaintedCuts, platedSheet, platedUnits, readCuts, wearsCut, type CutsLoad } from './painted-cuts';
+import type { PaintedPool } from './painted-pool';
+import { fallenCover, joinShapes, joinTrees, meets, parseTrees, restampBox, tileKey, type Box as ArtBox, type PaintedTree, type Shape, type TreesFile } from './painted-fall';
 import { PaintedWoods, WOODS_KEY, readWoods, woodsFeet, type WoodsLoad } from './painted-woods';
 import * as Phaser from 'phaser';
 import { cutFromPainted, idleEmitter, keptInPainted } from './idle-air';
@@ -311,6 +313,8 @@ interface WorldShape extends Phaser.Scene {
   /** the level of the drops told to the rain sound each frame, -1 when none fall (world.ts) */
   hearRain(level: number): void;
   rainKindAt(x: number, y: number): import('./rain').Landing | undefined;
+  /** the night's lamp pools, while the scene has them: told where the standing mask changed */
+  readonly nightPool?: Pick<PaintedPool, 'maskChanged'>;
   /** the night pool's lights as laid last frame (world.ts) */
   rainLights(): readonly import('./painted-rain').RainLight[];
   /** the room a door opened on, while one is open */
@@ -324,7 +328,7 @@ interface WorldShape extends Phaser.Scene {
     weaken?: (x: number, y: number) => number;
     canvasBox(): { x: number; y: number; w: number; h: number } | undefined;
     /** the caster an image was registered as (a streamed land's leaning piece turns to its rest frame once its unit's wind is baked) */
-    of(image: Phaser.GameObjects.Image | Phaser.GameObjects.Sprite): { mode: 'drawn' | 'rest' | 'moving' } | undefined;
+    of(image: Phaser.GameObjects.Image | Phaser.GameObjects.Sprite): { mode: 'drawn' | 'rest' | 'moving'; restAt?: readonly [number, number] } | undefined;
     /** each moving caster's own shadow as it shows now (the figure's and the animals', for the walls over them) */
     eachOwnShadow(fn: (caster: Phaser.GameObjects.Image | Phaser.GameObjects.Sprite, shadow: Phaser.GameObjects.Image) => void): void;
     version: number;
@@ -2405,7 +2409,188 @@ export class PaintedMount {
     this.standingStale = true;
   }
 
+  /** Which pieces of the painting are the tree of which node, by the node's tile (painted-fall.ts); a land without the file, or shown elsewhere than at its own place, has none. */
+  setTrees(raw: unknown): void {
+    this.treesFile = parseTrees(raw, this.scene.id);
+    if (raw && !this.treesFile) console.warn(`painted: ${this.scene.id}'s trees file is not one this game reads: the kit's oaks stand in their place`);
+    this.trees = this.baseMode ? joinTrees(this.treesFile, this.pictureIds, this.scene.objects) : new Map();
+    const all = [...this.trees.values()];
+    this.fallNeeds = new Set(all.length ? this.scene.objects.filter((p) => all.some((t) => t.parts.includes(p) || this.crownNear(t.box, p))).map((p) => p.i) : []);
+    const lost = this.baseMode ? (this.treesFile?.trees.length ?? 0) - this.trees.size : 0;
+    if (lost) console.warn(`painted: ${lost} trees of ${this.scene.id}'s file name a piece this land has not`);
+  }
+  private treesFile?: TreesFile;
+  private trees: ReadonlyMap<string, PaintedTree<PaintedObject>> = new Map();
+  /** the pieces of the trees that lie felled now, by object number, and what still has to be worked out for those that fell or grew again since */
+  private readonly felled = new Set<number>();
+  private fallBoxes: ArtBox[] = [];
+  /** the forest floor's own masks, every tree standing; those with the felled trees out of them wait in `coverNext` until their first shade is laid (coverBaked), so the picture and the figure turn together */
+  private coverWhole?: CoverMasks;
+  private coverNext?: CoverMasks;
+  /** the masks the last bake was asked with */
+  private coverAsked?: CoverMasks;
+  private fallCoverStale = false;
+  /** a felled tree is still in the forest floor's masks, because a crown near it has not been read yet: they are worked out again when one of `fallNeeds` arrives */
+  private fallWaits = false;
+  /** the trees that can fall and every crown their part of the forest floor is worked out from, by object number; their alpha is kept when their unit goes */
+  private fallNeeds: ReadonlySet<number> = new Set();
+  private readonly fallAlpha = new Map<number, Uint8Array>();
+  private fallCoverJob?: Generator<void, CoverMasks, void>;
+
+  /** Where the painting's own tree of a node's tile has its foot, in world units; undefined where the painting has none and the kit's oak stands. */
+  treeFoot(tx: number, ty: number): [number, number] | undefined {
+    const o = this.trees.get(tileKey(tx, ty))?.trunk;
+    return o && [this.x0 * T + o.fx / ART, this.y0 * T + (o.fy + 1) / ART];
+  }
+
+  /** The drawn sprites of a tree's pieces, the one with the trunk first; undefined where the painting has no tree. */
+  private treeSprites(tx: number, ty: number): Phaser.GameObjects.Sprite[] | undefined {
+    const t = this.trees.get(tileKey(tx, ty));
+    const all = t?.parts.map((o) => this.sprites[this.spriteObj.indexOf(o)]).filter((spr) => spr !== undefined);
+    return all?.length === t?.parts.length ? all : undefined;
+  }
+
+  /** How high the tree of a tile is drawn, in world units; undefined where the painting has none. */
+  treeHeight(tx: number, ty: number): number | undefined {
+    const t = this.trees.get(tileKey(tx, ty));
+    return t && t.box.h / ART;
+  }
+
+  /**
+   * The tree under the blows, `dx` world units from its place and leaning `angle` degrees: its pieces move as one, round the foot of the trunk's. With neither it stands at rest again. Its
+   * shadow stays where the tree stands (afterCasters gives it a place of its own).
+   */
+  poseTree(tx: number, ty: number, dx: number, angle: number): void {
+    const all = this.treeSprites(tx, ty);
+    if (!all) return;
+    const rest = (spr: Phaser.GameObjects.Sprite): readonly [number, number] => {
+      const at = this.treeRests.get(spr) ?? [spr.x, spr.y];
+      this.treeRests.set(spr, at);
+      return at;
+    };
+    const [px, py] = rest(all[0]!);
+    const [c, s] = [Math.cos((angle * Math.PI) / 180), Math.sin((angle * Math.PI) / 180)];
+    for (const spr of all) {
+      const [x, y] = rest(spr);
+      spr.setPosition(px + dx + (x - px) * c - (y - py) * s, py + (x - px) * s + (y - py) * c).setAngle(angle);
+    }
+  }
+  /** where the pieces of the trees that were under the blows stand at rest */
+  private readonly treeRests = new Map<Phaser.GameObjects.Sprite, readonly [number, number]>();
+
+  isFelled(tx: number, ty: number): boolean {
+    const t = this.trees.get(tileKey(tx, ty));
+    return t !== undefined && this.felled.has(t.trunk.i);
+  }
+
+  /**
+   * A tree of the painting falls, or is grown again. Its picture goes at once, and with it its shadow and its night-light body (both leave out what has no opacity). The lamps' mask and the
+   * forest floor's shade are worked out later, in the frame's slices, over this tree's box alone; the floor's shade is shown at the sun's next bake and never asks for one of its own.
+   */
+  fell(tx: number, ty: number, down: boolean): void {
+    const t = this.trees.get(tileKey(tx, ty));
+    if (!t || this.felled.has(t.trunk.i) === down) return;
+    for (const o of t.parts) {
+      if (down) this.felled.add(o.i);
+      else this.felled.delete(o.i);
+      const spr = this.sprites[this.spriteObj.indexOf(o)];
+      if (spr) {
+        const a = this.isCleared(o.i) ? 0 : 1;
+        spr.setAlpha(a);
+        this.meshes.get(spr)?.setAlpha(a);
+      }
+      this.woods?.plateShade(o.i, !down);
+    }
+    this.fallBoxes.push(t.box);
+    this.standingStale = true;
+    this.fallCoverStale = true;
+  }
+
+  /** A copy of the tree to fall over, a sprite for each of its pieces, all turning about its drawn foot; the caller destroys them. They cast nothing: the tree's shadow goes with the tree. */
+  fallingTree(tx: number, ty: number): Phaser.GameObjects.Sprite[] | undefined {
+    const t = this.trees.get(tileKey(tx, ty));
+    const all = this.treeSprites(tx, ty);
+    const foot = this.treeFoot(tx, ty);
+    if (!t || !all || !foot || !all[0]!.visible || all[0]!.alpha === 0) return undefined;
+    const w = this.world;
+    const depth = Math.max(...all.map((spr) => spr.depth)) + 1;
+    return all.map((spr, k) => {
+      const o = t.parts[k]!;
+      const f = spr.frame;
+      const ghost = w.add.sprite(foot[0], foot[1], spr.texture.key, f.name).setScale(spr.scaleX, spr.scaleY).setAngle(spr.angle).setDepth(depth).setLighting(true).setTint(spr.tintTopLeft);
+      // the trunk's foot, measured in this piece's own frame (a piece beside the trunk turns about a point outside it); a leaning tree's frame is wider than the tree by the same strip on each side
+      ghost.setOrigin((t.trunk.fx - o.x0 + (f.width - o.w) / 2) / f.width, (t.trunk.fy + 1 - o.y0) / o.h);
+      w.noCast.add(ghost);
+      ghost.once(Phaser.GameObjects.Events.DESTROY, () => w.noCast.delete(ghost));
+      return ghost;
+    });
+  }
+
+  /** What a piece covers of the land, from its alpha as read; undefined until its unit's alpha is in. */
+  private shapeOfPiece(o: PaintedObject): Shape | undefined {
+    const alpha = this.tiles ? this.pieceAlpha.get(o.i) ?? this.fallAlpha.get(o.i) : this.sheetAlpha && Uint8Array.from({ length: o.w * o.h }, (_, at) => this.alphaAt(o, Math.floor(at / o.w), at % o.w));
+    return alpha && { x0: o.x0, y0: o.y0, w: o.w, h: o.h, alpha };
+  }
+
+  /** A crown that the forest floor's shade round tree `o` is read from (fallenCover's box). */
+  private crownNear(o: ArtBox, p: PaintedObject): boolean {
+    const by = 2 * (COVER.span + 8 * COVER.half) + 8;
+    return CANOPY.has(p.kind) && meets({ x0: o.x0 - by, y0: o.y0 - by, w: o.w + 2 * by, h: o.h + 2 * by }, p);
+  }
+
+  /** The pieces that stand now, their unit loaded, and meet the box of `o`: what the lamps' mask holds there. */
+  private shapesOn(o: ArtBox): Shape[] {
+    const out: Shape[] = [];
+    for (const p of this.scene.objects) {
+      if (!meets(o, p) || this.isCleared(p.i) || (this.tiles && !this.pieceAlpha.has(p.i))) continue;
+      const s = this.shapeOfPiece(p);
+      if (s) out.push(s);
+    }
+    return out;
+  }
+
+  /** The forest floor's masks for the trees that lie felled now, a slice a frame; they are shown and read from the sun's next bake on (lightCover, coverBaked). */
+  private stepFallCover(): boolean {
+    const whole = this.coverWhole;
+    if (!whole || (!this.fallCoverStale && !this.fallCoverJob)) return false;
+    // a load with felled trees waits for the pieces' alpha, so its first shade is already without them
+    if (this.tiles && (!this.settled() || this.alphaQueue.length || this.alphaJob)) return false;
+    if (this.fallCoverStale) {
+      this.fallCoverStale = false;
+      const fallen: Shape[] = [];
+      const near = new Map<number, Shape>();
+      this.fallWaits = false;
+      for (const t of this.trees.values()) {
+        if (!this.felled.has(t.trunk.i)) continue;
+        // the tree as one shape, of its pieces the land's masks were read from (a tip that is no canopy by its kind is not in them)
+        const own = t.parts.filter((o) => CANOPY.has(o.kind)).map((o) => this.shapeOfPiece(o));
+        const crowns = this.scene.objects.filter((p) => !t.parts.includes(p) && this.crownNear(t.box, p));
+        const shapes = crowns.map((p) => this.shapeOfPiece(p));
+        // with a crown unread its shade would be taken for the fallen tree's: the tree stays in the masks until it is read
+        if (own.includes(undefined) || shapes.includes(undefined)) {
+          this.fallWaits = true;
+          continue;
+        }
+        if (own.length) fallen.push(joinShapes(own as Shape[]));
+        crowns.forEach((p, k) => { if (!this.isCleared(p.i)) near.set(p.i, shapes[k]!); });
+      }
+      this.fallCoverJob = fallenCover(whole, this.scene.width, this.scene.height, fallen, [...near.values()]);
+    }
+    const r = this.fallCoverJob!.next();
+    if (!r.done) return true;
+    this.fallCoverJob = undefined;
+    // a bake of the masks these replace is out and will not be laid: the sun is asked for again
+    if (this.coverNext && this.coverNext === this.coverAsked) {
+      this.coverJob = undefined;
+      this.coverSun = '';
+      this.litMinute = -1;
+    }
+    this.coverNext = r.value === this.coverM ? undefined : r.value;
+    return true;
+  }
+
   private isCleared(i: number): boolean {
+    if (this.felled.has(i)) return true;
     if (this.cleared.size === 0) return false;
     const id = pieceOf(this.pictureIds, i);
     return id !== undefined && this.cleared.has(id);
@@ -2769,6 +2954,8 @@ export class PaintedMount {
         if (!at || at[0] !== ui) return;
         this.stand?.drop(i);
         this.sprites[i]?.setTexture('__DEFAULT').setVisible(false);
+        const alpha = this.pieceAlpha.get(i);
+        if (alpha && this.fallNeeds.has(i)) this.fallAlpha.set(i, alpha);
         this.pieceAlpha.delete(i);
         this.standingFull = true;
         this.standingStale = true;
@@ -3005,6 +3192,9 @@ export class PaintedMount {
   /** The cover's masks laid as the shade image under the walls (lightCover bakes it at the sun's angle): from the mount's own reading, or a streamed land's bake. */
   private layCover(m: CoverMasks, x: number, y: number): void {
     this.coverM = m;
+    this.coverWhole = m;
+    this.coverNext = undefined;
+    this.fallCoverStale = this.felled.size > 0;
     const w = this.world;
     const key = 'painted:cover-shade';
     if (w.textures.exists(key)) w.textures.remove(key);
@@ -3026,7 +3216,8 @@ export class PaintedMount {
   /** The cover's shade at the clock: baked again only when the sun's rays (their cells) change, shown with the shadow's own tint. */
   private lightCover(minute: number, tint: number): void {
     const img = this.coverImg;
-    const m = this.coverM;
+    // the masks without the trees that fell since the last bake are asked for with the sun's next one
+    const m = this.coverNext ?? this.coverM;
     const tex = this.coverTex;
     const tmp = this.coverTmp;
     const data = this.coverData;
@@ -3039,7 +3230,10 @@ export class PaintedMount {
     // the bake reads the sun only through its rounded ray offsets, so it is made again only when those change (coverKey), not at every thousandth of the sun's slope
     const k = coverKey(m.cfg, d.sx, d.sy);
     if (k === this.coverSun) return;
+    // the first shade of a load with felled trees is made once their masks are, not before
+    if (!this.coverSun && (this.fallCoverStale || this.fallCoverJob)) return;
     this.coverSun = k;
+    this.coverAsked = m;
     if (this.stream) {
       // a streamed land bakes it in the shade worker, or without one in slices inside the frame's budget (stepCoverBake); the shade shown stays the last one until the new one is whole
       if (this.askCoverBake(m, d.sx, d.sy)) return;
@@ -3048,6 +3242,7 @@ export class PaintedMount {
       return;
     }
     coverBake(m, d.sx, d.sy, data);
+    this.turnCover(m);
     const t = tmp.getContext('2d');
     const ctx = tex.getContext();
     if (!t) return;
@@ -3077,9 +3272,10 @@ export class PaintedMount {
   /** The worker's bake is back: laid in one step (the old shade shows until now), then the newest ask behind it goes out. */
   private coverBaked(r: CoverBaked): void {
     timed('cover.lay', () => {
-      const m = this.coverM;
       const tex = this.coverTex;
-      const { lay, post } = this.coverLink.answer(r.id, m);
+      const { lay, turned, post } = this.coverLink.answer(r.id, this.coverM, this.coverNext);
+      if (turned) this.turnCover(this.coverNext!);
+      const m = this.coverM;
       if (lay && r.bitmap && m && tex) {
         const ctx = tex.getContext();
         ctx.clearRect(0, 0, m.w, m.h);
@@ -3089,6 +3285,12 @@ export class PaintedMount {
       r.bitmap?.close();
       if (this.shadeReader) this.postCover(this.shadeReader, post);
     });
+  }
+
+  /** The masks a shade was just baked from are the ones the figure reads from here on. */
+  private turnCover(m: CoverMasks): void {
+    this.coverM = m;
+    if (this.coverNext === m) this.coverNext = undefined;
   }
 
   /** How much of the cover's shade lies on an art pixel of the picture now (0 to 1): the figure's and the low pieces' share of the light the cover takes. */
@@ -3975,7 +4177,7 @@ export class PaintedMount {
   deferredDone(): boolean {
     const st = this.stream;
     if (!st) return true;
-    if (!st.standingLit() || !this.settled() || this.alphaQueue.length || this.shadeQueue.length || this.alphaJob || this.standingJob || this.standingStale || this.windJob || this.coverJob || this.coverLink.busy() || this.fogNoiseJob || this.laterQ.length) return false;
+    if (!st.standingLit() || !this.settled() || this.alphaQueue.length || this.shadeQueue.length || this.alphaJob || this.standingJob || this.standingStale || this.fallCoverStale || this.fallCoverJob || this.windJob || this.coverJob || this.coverLink.busy() || this.fogNoiseJob || this.laterQ.length) return false;
     if (this.stillState === 'off' || this.stillState === 'loading' || this.coverState === 'off' || this.coverState === 'loading' || this.fogState === 'off' || this.fogState === 'loading') return false;
     if (this.fogState === 'on') for (const u of this.tiles!.units) if (st.isLit(u) && !this.fogUnits.get(`${u.ux},${u.uy}`)?.quad) return false;
     if (this.stillState === 'on') for (const u of this.tiles!.units) if (st.isLit(u) && this.waterUnits.get(`${u.ux},${u.uy}`)?.tone !== 'in') return false;
@@ -4274,6 +4476,7 @@ export class PaintedMount {
     this.standingMask ??= new Uint8Array(this.scene.width * this.scene.height);
     if (!this.standingFull) yield* this.stampStanding(arrived, true);
     this.standingStale = true;
+    if (this.fallWaits && arrived.some((o) => this.fallNeeds.has(o.i))) this.fallCoverStale = true;
     this.litMinute = -1;
   }
 
@@ -4502,6 +4705,14 @@ export class PaintedMount {
         const less = pieceLean(this.spriteObj[k]!) === 0 ? this.castlessOf(this.spriteObj[k]!.i).castless : undefined;
         if (less) made.castless = less;
       });
+      // a tree that can be felled is shaken by the blows: its shadow keeps its place, so a blow paints no shadow again
+      for (const t of this.trees.values()) {
+        for (const o of t.parts) {
+          const spr = this.sprites[this.spriteObj.indexOf(o)];
+          const made = spr && cast.of(spr);
+          if (made) made.restAt = [spr.x, spr.y];
+        }
+      }
       this.woods?.sprites.forEach((spr) => cast.add(spr, 'standing', 'drawn'));
       if (this.animal) cast.add(this.animal, 'standing', 'moving');
       cast.weaken = (wx, wy) => this.coverShadeOf((wx - this.x0 * T) * ART, (wy - this.y0 * T) * ART);
@@ -4664,7 +4875,7 @@ export class PaintedMount {
    */
   private stepStanding(): boolean {
     if (!this.standingJob) {
-      if (!this.standingStale || !this.settled() || !this.hasAlpha()) return false;
+      if (!this.standingStale || (this.tiles && !this.settled()) || !this.hasAlpha()) return false;
       this.standingStale = false;
       this.standingJob = this.standingSlices();
     }
@@ -4724,17 +4935,32 @@ export class PaintedMount {
     const px = width * height;
     let prev = this.standingField?.data;
     let rects: Rect[];
+    const fell: Rect[] = [];
     if (this.standingFull) {
       // the pieces left, all of them again: a land laid whole at its first pass, or after a unit's went (the field is made over the whole land)
       this.standingMask ??= new Uint8Array(px);
       this.standingMask.fill(0);
       this.standingFull = false;
       this.standingDirty = [];
+      // the lamps by the trees that went or came in the same pass are told as well
+      for (const o of this.fallBoxes) fell.push({ x0: o.x0, y0: o.y0, x1: o.x0 + o.w, y1: o.y0 + o.h });
+      this.fallBoxes = [];
       yield* this.stampStanding(this.scene.objects, true);
       rects = this.standingField ? [{ x0: 0, y0: 0, x1: width, y1: height }] : this.standingDirty;
       this.standingDirty = [];
       prev = undefined;
     } else {
+      // the trees that fell or grew again: each one's box made aside and written in one step with its rectangle, what went as well as what came
+      for (let o = this.fallBoxes.shift(); o; o = this.fallBoxes.shift()) {
+        if (this.standingMask) {
+          const r = restampBox(this.standingMask, width, height, o, this.shapesOn(o));
+          if (r) {
+            this.standingDirty.push(r);
+            fell.push(r);
+          }
+        }
+        yield;
+      }
       rects = this.standingDirty;
       this.standingDirty = [];
     }
@@ -4758,6 +4984,8 @@ export class PaintedMount {
       for (let y = Math.max(0, y0); y < Math.min(height, y1); y++) for (let x = Math.max(0, x0); x < Math.min(width, x1); x++) if (set.mask[y * width + x]) set.mask[y * width + x] = 2;
     }
     this.standingField = { data: { w: width, h: height, mask: set.mask, nx: set.nx, ny: set.ny }, ox: this.origin[0], oy: this.origin[1] };
+    // a still lamp's box does not look at the mask again by itself: those the trees' boxes reach are filled once more, no other
+    for (const r of fell) this.world.nightPool?.maskChanged(r, standingReach());
     if (sc.f.length > 2_000_000) this.standingScratch = undefined;
   }
 
@@ -5034,7 +5262,7 @@ export class PaintedMount {
     if (!this.hasAlpha()) return;
     // the painting's whole wood neither shades another piece's foot nor is shaded by one (see afterCasters)
     const mass = objs.map((o) => this.massOf(o));
-    const shaded = this.hold.has('shadow') ? undefined : (this.footShade ??= new FootShade(objs)).at(l, mass, (j, r, c) => this.alphaAt(objs[j]!, r, c) >= 128);
+    const shaded = this.hold.has('shadow') ? undefined : (this.footShade ??= new FootShade(objs)).at(l, mass, (j, r, c) => !this.felled.has(objs[j]!.i) && this.alphaAt(objs[j]!, r, c) >= 128);
     objs.forEach((o, i) => {
       const s = shaded?.[i] ?? 0;
       let v = 1 - s * l.al * this.sunWeather * 0.85;
@@ -5129,6 +5357,7 @@ export class PaintedMount {
       ['standing', () => this.stepStanding()],
       ['shade', () => this.stepWallShade()],
       ['wind', () => this.stepUnitWind()],
+      ['fallcover', () => this.stepFallCover()],
       ['coverbake', () => this.stepCoverBake()],
       ['still', () => this.stepStillWater()],
       ['cover', () => this.stepStreamCover()],
@@ -5235,6 +5464,7 @@ export class PaintedMount {
     if (this.coverTex !== job.tex) return true;
     const t = job.tmp.getContext('2d');
     if (!t) return true;
+    this.turnCover(job.m);
     t.putImageData(new ImageData(job.out as unknown as Uint8ClampedArray<ArrayBuffer>, job.m.w, job.m.h), 0, 0);
     const ctx = job.tex.getContext();
     ctx.clearRect(0, 0, job.m.w, job.m.h);
@@ -6946,6 +7176,7 @@ export async function mountPainted(raw: Bundle, search: string): Promise<Painted
       return undefined;
     });
   const ground = sideFile('ground.json', 'rain lands by the map\'s tile tags');
+  const trees = sideFile('trees.json', 'the kit\'s oaks stand where the painting\'s own can be felled');
   const stand = sideFile('stand.json', 'houses cover by their one foot row');
   const walls = sideFile('walls.json', 'the walls are drawn a whole unit at a time');
   // the painted lamps and panes come from these three
@@ -6967,6 +7198,7 @@ export async function mountPainted(raw: Bundle, search: string): Promise<Painted
   mount.setHeights(await heights);
   mount.setBlocks(await blocks);
   mount.setEmitters(await pieces, await emitters, await openings);
+  mount.setTrees(await trees);
   mount.setNotStone(await notStone);
   mount.setStand(await stand);
   mount.setGround(await ground);

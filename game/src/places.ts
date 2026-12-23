@@ -23,9 +23,10 @@ export function slotContent(b: Bundle, slotId: string): PlaceInfo | undefined {
   );
 }
 
-/** Slots nothing fills yet: fog, and a sign that invites a creator. */
+/** Slots nothing fills yet: fog, and a sign that invites a creator. A lone node's slot (`place.scatter`) is filled by its node. */
 export function emptySlots(b: Bundle): Slot[] {
-  return b.map.slots.filter((s) => s.kind !== 'camp' && s.kind !== 'area' && !slotContent(b, s.id));
+  const lone = new Set(Object.values(b.resources).flatMap((r) => r.place.scatter ?? []));
+  return b.map.slots.filter((s) => s.kind !== 'camp' && s.kind !== 'area' && !lone.has(s.id) && !slotContent(b, s.id));
 }
 
 /** The map is revealed in 8x8-tile chunks: an area a walk can take in, never a tile. */

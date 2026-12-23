@@ -100,7 +100,7 @@ test('a picked node and every stage of its way back stand, so they sort by their
   const scene = Object.assign(Object.create(WorldScene.prototype) as object, {
     b: { ...bundle, instances: Object.fromEntries(cases.map((c) => [c.id, { kind: 'resource', source: c.source, x: 0, y: 9 }])) },
     session: { pos: [0, 0], tick: 0, state: { ...newState(bundle, 1), nodes: Object.fromEntries(cases.map((c) => [c.id, { readyAt: c.left }])) } },
-    nodes: new Map(cases.map((c) => [c.id, node(c.id)])), held: new Set(), appearing: new Set(), digs: new Map(), ready: () => false,
+    nodes: new Map(cases.map((c) => [c.id, node(c.id)])), held: new Set(), appearing: new Set(), digs: new Map(), paintedNodes: new Map(), ready: () => false,
   });
   (scene as unknown as { refreshNodes(): void }).refreshNodes();
   expect(cases.length).toBeGreaterThan(20);

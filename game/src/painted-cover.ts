@@ -299,17 +299,23 @@ export class CoverLink<M> {
     return this.post(m, sx, sy);
   }
 
-  /** The worker's reply to job `id`: whether its picture is for the masks `now` holds (lay it), and the post of the ask that waited, if it is still for them. */
-  answer(id: number, now: M | undefined): { lay: boolean; post?: CoverPost<M> } {
+  /**
+   * The worker's reply to job `id`: whether its picture is for the masks `now` holds (lay it), and the post of the ask that waited, if it is still for them. `coming`: masks that take the
+   * place of `now` once their first picture is laid (a tree of the painting fell); a picture of theirs is laid too, and `turned` says that it was theirs.
+   */
+  answer(id: number, now: M | undefined, coming?: M): { lay: boolean; turned?: true; post?: CoverPost<M> } {
+    const ours = (m: M | undefined): boolean => m !== undefined && (m === now || m === coming);
     let lay = false;
+    let turned = false;
     if (id === this.out) {
       this.out = 0;
-      lay = this.forM !== undefined && this.forM === now;
+      lay = ours(this.forM);
+      turned = lay && this.forM !== now;
     }
     const next = this.next;
     this.next = undefined;
-    const post = !this.out && next && next.m === now ? this.post(next.m, next.sx, next.sy) : undefined;
-    return post ? { lay, post } : { lay };
+    const post = !this.out && next && ours(next.m) ? this.post(next.m, next.sx, next.sy) : undefined;
+    return { lay, ...(turned ? { turned } : {}), ...(post ? { post } : {}) };
   }
 
   /** Something is out or waiting (a rig that waits for the land to finish waits for this too). */

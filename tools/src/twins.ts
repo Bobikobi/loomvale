@@ -87,7 +87,11 @@ export function placedLandmarks(b: Bundle, painted: ReadonlySet<string> = new Se
     if (p.hazard?.kind === 'predator' || (p.id !== undefined && painted.has(p.id))) continue;
     add(p.sprite, p.x, p.y);
   }
-  for (const [id, i] of Object.entries(b.instances)) add(drawingAt(b, id), i.x, i.y, origin[i.source]);
+  for (const [id, i] of Object.entries(b.instances)) {
+    // the painting draws its own trees, each its own picture: the kit's oak is not seen there
+    if (i.kind === 'resource' && b.resources[i.source]?.painted) continue;
+    add(drawingAt(b, id), i.x, i.y, origin[i.source]);
+  }
   return out;
 }
 

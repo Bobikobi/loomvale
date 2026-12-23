@@ -135,7 +135,8 @@ export function standingNodes(b: Bundle, repo = REPO_ROOT, unread: string[] = []
   };
   for (const [id, n] of Object.entries(b.instances)) {
     const r = n.kind === 'resource' ? b.resources[n.source] : undefined;
-    if (r && !r.place.water) add(id, n.x, n.y, r.sprite);
+    // a tree of the painting is one of the plate's own pieces, among the covers already: the kit's oak is not drawn there, and a stump stands only while that piece is gone
+    if (r && !r.place.water && !r.painted) add(id, n.x, n.y, r.sprite);
     const t = n.kind === 'treasure' ? b.treasures[n.source] : undefined;
     if (!t) continue;
     // a dug find is a mound at the tile's foot, one picked up by hand lies about the middle of its tile (game/src/scenes/world.ts, buildNodes)
