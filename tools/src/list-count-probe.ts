@@ -99,6 +99,24 @@ const PROBE = `(() => {
       pr.gathers++; pr.last = ms; if (f) pr.hotMax = Math.max(pr.hotMax, f.hot.length);
     };
   }
+  pr.jumps = []; let lx, ly; w.sys.events.on('postupdate', () => { const p = w.player; if (lx !== undefined && (Math.abs(p.x - lx) > 12 || Math.abs(p.y - ly) > 12)) pr.jumps.push([pr.gathers, lx, ly, p.x, p.y]); lx = p.x; ly = p.y; });
+  pr.bad = []; pr.upd = 0; const pcs = w.poolCastersIn || w.poolCasters; const pcn = w.poolCastersIn ? 'poolCastersIn' : 'poolCasters'; w[pcn] = function (l) { const o = pcs.call(this, l); pr.casters = o.length; pr.lights = l.length; return o; }; const up = w.sys.sceneUpdate; w.sys.sceneUpdate = function (...x) { pr.upd++; try { return up.apply(this, x); } catch (e) { pr.updErr = String(e && e.stack).slice(0, 700); throw e; } };
+  if (typeof w.openGather === 'function') {
+    const co = w.coversOf;
+    w.coversOf = function (p, pb, from) {
+      const was = this.coverCounts.wrong, f0 = pr.gathers;
+      const out = co.apply(this, from === undefined ? [p, pb] : [p, pb, from]);
+      if (this.coverCounts.wrong > was && pr.bad.length < 24) {
+        const lo = from === undefined ? p.depth : from, long = [], near = this.scanNear(p);
+        this.coversLong(p, pb, near, lo, Math.min(1e9, lo + 8 * 16 * 1), this.frameAlpha, long, true);
+        const a = new Set(out.map((c) => c.key)), b = new Set(long.map((c) => c.key));
+        const tell = (k) => { const n = k.split('#')[0]; return near.filter((o) => o.texture.key === n).map((o) => { const q = this.coverField.recs.get(o); const bw = Math.abs(o.displayWidth), bx = o.x - o.originX * bw; return { now: [o.x, o.y, o.depth, bx, bw, o.visible, o.alpha, o.rotation, String(o.frame.name)], rec: q ? [q.x, q.y, q.d, q.bx, q.bw, q.visible, q.alpha, q.rotation, String(q.frame && q.frame.name)] : null, no: q && q.no, at: q && q.at, age: q ? this.coverField.epoch - q.epoch : null, ok: q && q.ok, sprite: o.type }; }).slice(0, 4); };
+        const miss = [...b].filter((k) => !a.has(k)), extra = [...a].filter((k) => !b.has(k)).slice(0, 6);
+        pr.bad.push({ g: pr.gathers, body: p.texture.key, at: [p.x, p.y], lo, n: [out.length, long.length], miss: miss.slice(0, 4), extra, tell: [...miss.slice(0, 2), ...extra.slice(0, 2)].map(tell), order: miss.length + extra.length === 0 ? [out.map((c) => c.key), long.map((c) => c.key)] : undefined });
+      }
+      return out;
+    };
+  }
   window.__snap = () => { const o = {}; for (const [k, v] of Object.entries(w.coverCounts)) o['c_' + k] = v; o.c_readAll = pr.readAll; o.c_gathers = pr.gathers; const f = w.coverField; o.hot = f ? f.hot.length : 0; o.all = f ? f.all.length : 0; o.kids = w.children.list.length; o.x = w.body.x; o.y = w.body.y; return o; };
   window.__gapGathers = (n) => { const out = []; if (!w.openGather) return out; for (let i = 0; i < n; i++) { w.gatherAt = -1e9; const og = w.openGather; let first; w.openGather = function () { og.call(this); if (first === undefined) first = pr.last; }; window.__step(1000 / 60); w.openGather = og; out.push(first === undefined ? -1 : +first.toFixed(2)); } return out; };
   return 1; })()`;
@@ -165,6 +183,10 @@ export async function recordCounters(o: CounterOptions): Promise<Record<string, 
         await page.eval(put);
         await step(page, 5);
         console.log('KINDLE ' + JSON.stringify(await page.eval(KINDLE_BESIDE_HER)));
+        for (let i = 0; i < 12; i++) {
+          console.log('AFTER ' + i + ' ' + await page.eval<string>(`(() => { let n = -1, err = ''; try { n = window.__step(${STEP_MS}); } catch (e) { err = String(e && e.stack).slice(0, 900); } const w = window.__game.world; return JSON.stringify({ n, err, now: w.time.now, status: w.sys.settings.status, x: w.body.x, y: w.body.y, frame: w.game.loop.frame }); })()`));
+          await sleep(50);
+        }
       }
       let expects = 0;
       for (const e of scene.expects) expects += await until(page, e.js, `${scene.name}: ${e.what}`);
@@ -192,8 +214,20 @@ export async function recordCounters(o: CounterOptions): Promise<Record<string, 
         o.hot = b.hot!; o.all = b.all!; o.kids = b.kids!; res[name] = o;
       };
       await page.eval(`(() => { const gl = window.__game.world.game.renderer.gl; for (const k of ['drawArrays', 'drawElements', 'drawArraysInstanced', 'drawElementsInstanced']) if (gl[k]) gl[k] = () => undefined; return 1; })()`);
+      for (let i = 0; i < 4; i++) { await closeBoxes(page); await step(page, 5); }
+      const state = async (at: string): Promise<void> => console.log('STATE ' + at + ' ' + await page.eval<string>(`(() => { const g = window.__game, w = g.world, s = g.session, p = window.__pr; return JSON.stringify({ upd: p.upd, updErr: p.updErr, night: w.night, falling: !!w.falling, held: w.stoneHeld, started: s.started, paused: s.paused, busy: s.busy, waiting: s.waiting, room: !!w.room, blocking: g.ui && g.ui.blocking, lantern: w.lanternFor, pool: !!w.pool, tick: s.tick, hp: s.state.player.hp, pos: s.pos, body: [w.body.x, w.body.y], own: !!s.state.player.own, fires: [...w.fires.keys()].length, now: w.time.now, gathers: p.gathers, inPool: p.casters, lights: p.lights, ui: [...document.body.children].map((e) => e.className || e.id).slice(0, 12), layer: [...document.querySelectorAll('[class*=layer],[class*=card],[class*=dialog],[class*=overlay]')].map((e) => e.className).slice(0, 12) }); })()`));
+      await state('before');
       await leg('standing', [''], 120);
+      await state('stood');
       await leg('walking', ['ArrowRight', 'ArrowDown', 'ArrowLeft', 'ArrowUp', 'ArrowLeft', 'ArrowDown', 'ArrowRight', 'ArrowUp'], 60);
+      await state('walked');
+      // an animal set down before her from far away, and taken away again, six times
+      const herd = await page.eval<string>(`(() => { const w = window.__game.world, wl = w.wild; if (!wl) return 'none'; const pr = window.__pr; pr.wrong0 = w.coverCounts.wrong; const a = wl.world.animals.find((x) => wl.drawn.has(x.spot)) || wl.world.animals[0]; if (!a) return 'no animal'; pr.animal = a; pr.home = [...a.c.at]; const d = wl.drawn.get(a.spot); return a.kind + ' at ' + a.c.at + ' drawn ' + !!d; })()`);
+      const seen: unknown[] = [];
+      for (let i = 0; i < 6; i++) {
+        seen.push(await page.eval(`(() => { const w = window.__game.world, pr = window.__pr, a = pr.animal, wl = w.wild; if (!a) return 0; const s = window.__game.session; const wild = wl.update; const put = ${i % 2 === 0} ? [s.pos[0], s.pos[1] + 0.5] : pr.home; let d = wl.drawn.get(a.spot); wl.update = function (...x) { wild.apply(this, x); d = wl.drawn.get(a.spot); if (d) { d.spr.setPosition((put[0] + 0.5) * 16, (put[1] + 1) * 16).setDepth((put[1] + 1) * 16).setVisible(true); } }; let hit = 0; for (let k = 0; k < 40; k++) { window.__step(1000 / 60); if (d && [...w.coverMade ? [1] : []].length) { const pb = w.player.getBounds(), b = d.spr.getBounds(); if (b.right > pb.x && b.x < pb.right && b.bottom > pb.y && b.y < pb.bottom && d.spr.depth > w.player.depth) hit++; } } wl.update = wild; return [hit, w.coverCounts.wrong - pr.wrong0, w.coverField ? w.coverField.hot.length : -1]; })()`));
+      }
+      console.log('ANIMAL ' + herd + ' ' + JSON.stringify(seen));
       res.gapGatherMs = await page.eval<number[]>('window.__gapGathers(6)');
       res.probe = await page.eval('window.__pr');
       console.log('RESULT ' + JSON.stringify(res));
