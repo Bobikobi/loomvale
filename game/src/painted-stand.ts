@@ -30,6 +30,11 @@ export function castlessBoxes(st: PieceStand | undefined): [number, number, numb
   return (st?.parts ?? []).filter((p) => p.cast === false).map((p) => p.box);
 }
 
+/** The lowest ground row a piece's parts and walls stand on; -1 for a piece the file does not name. */
+export function lowestRow(st: PieceStand | undefined): number {
+  return Math.max(-1, ...(st?.parts ?? []).map((p) => p.ground), ...(st?.base ?? []).map((p) => p[1]));
+}
+
 /** The land's file: piece id to its reading. */
 export interface Stands {
   format: 1;
@@ -124,6 +129,109 @@ export function groundMap(st: PieceStand | undefined, foot: number, w: number, h
   const out = new Int16Array(w * h);
   for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) out[y * w + x] = groundAt(st, foot, x, y) ?? -1;
   return out;
+}
+
+/** A box of a piece's picture (its own px, inclusive) and the lowest and highest ground row its pixels stand over, as rows from the piece's one foot row. */
+export interface RowReach {
+  x0: number;
+  x1: number;
+  y0: number;
+  y1: number;
+  g0: number;
+  g1: number;
+}
+
+/**
+ * Named pieces the night still lights whole, from their one foot row; who covers whom keeps their reading.
+ * House 403 (tile 32,18): the wall behind its post lantern goes dark on its own row, until a wall behind a light has a sum of its own (decisions/2026-12-23-wall-behind-a-light.md).
+ */
+export const LIT_FROM_FOOT: ReadonlySet<string> = new Set(['a7d128923c96']);
+
+/** The reading the night's light takes for piece `id`: none for a piece the file does not name, or one of LIT_FROM_FOOT. */
+export function litStand(stands: Stands | undefined, id: string | undefined): PieceStand | undefined {
+  return id === undefined || LIT_FROM_FOOT.has(id) ? undefined : stands?.pieces[id];
+}
+
+/** The ground row under every pixel of a piece as the night's light reads it (pool-casters.ts SheetMaps.rows). */
+export interface LightRows {
+  /** `w` x `h`: each pixel's ground row less the piece's one foot row (0 where it stands on that row) */
+  d: Int16Array;
+  /** `w` x `h`: the body of its own each pixel belongs to: 0 baked ground, 1 the walls (and what stands on the one foot row), 2 on a part, or parts that touch on one row (SAME_FACE) */
+  body: Uint8Array;
+  /** how many bodies, the baked ground's 0 counted */
+  bodies: number;
+  /** the bounds of `reach`: a light past them is past every part */
+  all: RowReach;
+  /** which rows stand where, few enough to test each light against */
+  reach: RowReach[];
+}
+
+/** Picture rows made between two yields of lightRowSteps: a slice well under a millisecond on the widest piece. */
+const ROW_SLICE = 8;
+
+/**
+ * The rows the night's light falls on a named piece by: every pixel lit as far from the light as the ground it stands over is, so a yard drawn in one picture with the wall behind it is
+ * not lit as if it all stood on the picture's lowest row. Baked ground lies on the ground, so each of its pixels takes its own row: this is the one place that says so, and
+ * no reader meets a -1. `g` is the piece's ground map where one is made already (painted-stand-draw.ts). undefined where every pixel stands on the one foot row. In slices, a yield
+ * every ROW_SLICE picture rows (painted.ts stepLightRows).
+ */
+export function* lightRowSteps(st: PieceStand, foot: number, w: number, h: number, g?: Int16Array): Generator<void, LightRows | undefined, void> {
+  const parts = st.parts ?? [];
+  // each part a body of its own; parts that touch on one row are one body (a fence cut into its pales), and one that touches the walls on their row is the walls'
+  const of: number[] = [];
+  let bodies = 2;
+  parts.forEach((p, k) => {
+    const [x0, y0, x1, y1] = p.box;
+    const near = (row: number | undefined): boolean => row !== undefined && Math.abs(row - p.ground) <= SAME_FACE;
+    const met = new Set(parts.slice(0, k).flatMap(({ box, ground }, q) => (near(ground) && box[0] <= x1 + 1 && box[2] >= x0 - 1 && box[1] <= y1 + 1 && box[3] >= y0 - 1 ? [of[q]!] : [])));
+    if (st.base && (near(baseAt(st.base, x0 - 1)) || near(baseAt(st.base, x1 + 1)))) met.add(1);
+    const to = met.size ? Math.min(...met) : bodies++;
+    for (let q = 0; q < k; q++) if (met.has(of[q]!)) of[q] = to;
+    of.push(to);
+  });
+  const d = new Int16Array(w * h);
+  const body = new Uint8Array(w * h);
+  let any = false;
+  for (let y = 0; y < h; y++) {
+    if (y && y % ROW_SLICE === 0) yield;
+    for (let x = 0, k = y * w; x < w; x++, k++) {
+      const row = g ? g[k]! : (groundAt(st, foot, x, y) ?? -1);
+      d[k] = (row < 0 ? y : row) - foot;
+      body[k] = row < 0 ? 0 : 1;
+      if (d[k] !== 0) any = true;
+    }
+    // the first box that holds a pixel wins (groundAt), so the boxes are laid last to first
+    for (let q = parts.length - 1; q >= 0; q--) {
+      const [x0, y0, x1, y1] = parts[q]!.box;
+      if (y >= y0 && y <= y1 && x0 < w) body.fill(of[q]!, y * w + x0, y * w + Math.min(x1, w - 1) + 1);
+    }
+  }
+  if (!any) return undefined;
+  const reach: RowReach[] = parts.map(({ box: [x0, y0, x1, y1], ground }) => ({ x0, y0, x1, y1, g0: ground - foot, g1: ground - foot }));
+  for (const poly of st.flat ?? []) {
+    const xs = poly.map((p) => p[0]);
+    const ys = poly.map((p) => p[1]);
+    const y0 = Math.min(...ys);
+    const y1 = Math.max(...ys);
+    reach.push({ x0: Math.min(...xs), x1: Math.max(...xs), y0, y1, g0: y0 - foot, g1: y1 - foot });
+  }
+  // the walls' foot line and, past its ends, the one foot row
+  const base = (st.base ?? []).map((p) => p[1] - foot);
+  reach.push({ x0: 0, y0: 0, x1: w - 1, y1: h - 1, g0: Math.min(0, ...base), g1: Math.max(0, ...base) });
+  const least = (f: (r: RowReach) => number) => Math.min(...reach.map(f));
+  const most = (f: (r: RowReach) => number) => Math.max(...reach.map(f));
+  const all: RowReach = { x0: least((r) => r.x0), y0: least((r) => r.y0), x1: most((r) => r.x1), y1: most((r) => r.y1), g0: least((r) => r.g0), g1: most((r) => r.g1) };
+  return { d, body, bodies, all, reach };
+}
+
+/** `lightRowSteps` run to its end. */
+export function lightRows(st: PieceStand | undefined, foot: number, w: number, h: number, g?: Int16Array): LightRows | undefined {
+  if (!st) return undefined;
+  const job = lightRowSteps(st, foot, w, h, g);
+  for (;;) {
+    const step = job.next();
+    if (step.done) return step.value;
+  }
 }
 
 /**

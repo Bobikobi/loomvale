@@ -72,6 +72,11 @@ export class PaintedStand {
     return this.entries.has(i);
   }
 
+  /** the ground row of every pixel of piece `i`, as made for its rectangles; undefined for a piece drawn whole */
+  groundOf(i: number): Int16Array | undefined {
+    return this.entries.get(i)?.g;
+  }
+
   /** the sprite of the piece `o` is a rectangle of, if it is one */
   spriteOf(o: object): Phaser.GameObjects.Sprite | undefined {
     return (o as Phaser.GameObjects.Image).data?.get('rectOf') as Phaser.GameObjects.Sprite | undefined;
