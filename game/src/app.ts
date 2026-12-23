@@ -1,5 +1,5 @@
 /** The pieces every module reaches for, wired together once in main.ts. */
-import type { Bundle } from '@game/kernel';
+import type { Bundle, GameEvent } from '@game/kernel';
 import type * as Phaser from 'phaser';
 import type { Heard, SoundApi } from './audio';
 import type { Controls } from './input';
@@ -33,6 +33,8 @@ export interface WorldView {
   signText(slotId: string): SignInfo;
   screenOf(x: number, y: number): { x: number; y: number };
   startWork(nodeId: string, onDone?: () => void): void | Promise<void>;
+  /** whether the gains of this very batch rose from the thing worked, so the toasts leave them out (gain-float.ts) */
+  floated?(events: readonly GameEvent[]): boolean;
   dropWork(): void;
   /** Renderer settings for a world with its own frame loop. */
   applyGraphics?(effective: Effective): void;

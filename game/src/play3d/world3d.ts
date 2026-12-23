@@ -14,6 +14,7 @@ import {
   type Bundle,
   type FightOutcome,
   type Gait,
+  type GameEvent,
   type Slot,
   campTile,
   cardAt,
@@ -40,6 +41,7 @@ import { sound, type Heard } from '../audio';
 import { BLOW_GAIN } from '../audio/heard';
 import { MusicHold, SONG_OF, crossfadeMs, musicState, signalsOf } from '../audio/state';
 import { DIG_SPOT_SPRITE, RICH } from '../config';
+import { GainFloatLayer } from '../gain-float';
 import { FightWordLayer, type FightWordPoint } from '../fight-word-layer';
 import { DIRS, type Dir } from '../input';
 import { ECHOES, pickOf } from '../lore';
@@ -254,6 +256,7 @@ export class World3D implements WorldView {
   private unbind: (() => void)[] = [];
   private labels!: HTMLElement;
   private fightWords!: FightWordLayer;
+  private gains!: GainFloatLayer;
   private readonly fightWordProjection = new THREE.Vector3();
   private readonly reduceFightMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
 
@@ -409,6 +412,7 @@ export class World3D implements WorldView {
     this.labels.className = 'world-labels';
     app.ui.root.prepend(this.labels);
     this.fightWords = new FightWordLayer(this.labels, (outcome, point) => this.fightWordHead(outcome, point));
+    this.gains = new GainFloatLayer(this.b, this.labels, (at) => this.screenOf(at.x, at.y));
     this.empty = emptySlots(b);
 
     // props: what the map says is a sign or a note, and how tall it stands
@@ -588,6 +592,7 @@ export class World3D implements WorldView {
   bind(session: GameSession): void {
     for (const off of this.unbind) off();
     this.fightWords.clear();
+    this.gains.clear();
     this.session = session;
     if (!session.started) sound.weather(0, 0, false);
     this.body.place(session.pos);
@@ -605,6 +610,9 @@ export class World3D implements WorldView {
       session.on('change', () => void this.refresh()),
       // a fall takes the player to town: the walk and the work are over, the place they stand in is new
       session.on('events', (events) => {
+        const worked = this.auto && this.b.instances[this.auto.node];
+        // screenOf stands a little over the tile's ground already
+        if (worked) this.gains.play(events, { x: worked.x, y: worked.y, lift: 0 }, performance.now());
         this.fightWords.play(events, performance.now());
         if (!events.some((e) => e.e === 'fall')) return;
         this.fell = true;
@@ -938,6 +946,10 @@ export class World3D implements WorldView {
     this.placeHero(s, dt);
     this.glow();
     this.follow(dt);
+    if (this.gains.active) {
+      this.camera.updateMatrixWorld();
+      this.gains.update(performance.now(), document.documentElement.dataset.motion === 'reduced' || this.reduceFightMotion.matches);
+    }
     if (this.fightWords.active) {
       this.camera.updateMatrixWorld();
       this.fightWords.update(performance.now(), document.documentElement.dataset.motion === 'reduced' || this.reduceFightMotion.matches);
@@ -1133,6 +1145,10 @@ export class World3D implements WorldView {
   }
 
   /** Whether work started by one press is under way (read by the e2e). */
+  floated(events: readonly GameEvent[]): boolean {
+    return this.gains.has(events);
+  }
+
   get working(): boolean {
     return this.auto !== null;
   }
