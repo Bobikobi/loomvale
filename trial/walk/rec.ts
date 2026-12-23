@@ -1,13 +1,13 @@
 // Trial only (branch rig/walk-takes, never lands): one stepped-clock take of a held key, for a clip of #1855 beside develop. A copy of game/e2e/stepwalk.ts.
 // The game's frame clock is stepped at 60 frames a second (the clock of the game is not held), seven drawn layers are held.
-// usage: E2E_GPU=1 pnpm exec tsx trial/walk/rec.ts <dist> <outdir> <col,row> <right|left|up|down>
+// usage: E2E_GPU=1 pnpm exec tsx trial/walk/rec.ts <dist> <outdir> <col,row> <right|left|up|down> [race card, default Human]
 // writes <outdir>/frames/NNNN.jpg (840 of them), rec.json, steps.json (the log clip:gate --steps reads) and, with ffmpeg, clip.mp4
 import { execFileSync } from 'node:child_process';
 import { createReadStream, existsSync, mkdirSync, statSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:http';
 import { extname, join, normalize, resolve } from 'node:path';
 import { Browser, sleep } from '../../game/e2e/cdp';
-const [distArg, outArg, START, DIR] = process.argv.slice(2);
+const [distArg, outArg, START, DIR, RACE = 'Human'] = process.argv.slice(2);
 if (!distArg || !outArg || !START || !DIR) { console.log('usage: trial/walk/rec.ts <dist> <outdir> <col,row> <right|left|up|down>'); process.exit(2); }
 const dist = resolve(distArg), out = resolve(outArg); mkdirSync(out, { recursive: true });
 
@@ -30,6 +30,7 @@ try {
   await page.waitFor(`!!document.querySelector('.title-screen button') || !!window.__fail`, 'the title screen', 60_000);
   await page.tap('.title-screen button', 'New game');
   await page.waitFor(`!!document.querySelector('.card.race')`, 'the race cards', 20_000);
+  await page.tap('.card.race', RACE);
   await page.tap('.title-screen button', 'Wake up');
   await page.waitFor(`!!window.__game?.session && !!window.__painted`, 'the session and the painted mount', 30_000);
   for (let k = 0; k < 40; k++) {
