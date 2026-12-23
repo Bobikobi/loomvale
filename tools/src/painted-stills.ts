@@ -199,9 +199,9 @@ async function take(page: Page, s: Still): Promise<{ png: Buffer; facts: Facts }
   await page.eval(burns(s) ? '(window.__game.world.lightLantern(), 1)' : PUT_OUT);
   if (burns(s) && !(await page.eval<boolean>('window.__game.world.lanternFor !== undefined'))) throw new NotTaken(`${s.name} did not take: no light of hers burns at ${s.at.join(',')} at ${s.hour} (never by day, in the town or in a camp's safe round)`);
   await settle(page, s, before);
-  // trial only: what a frame draws, by the feel recorder's own counters, over 60 frames
+  // trial only: what a frame draws, by the feel recorder's own counters, over 30 frames
   await page.eval(RECORDER);
-  await frames(page, 60, before);
+  await frames(page, 30, before);
   console.log('count', s.name, await page.eval<string>(`(() => { const f = window.__feel, w = window.__game.world, v = w.cameras.main.worldView; f.stop = true;
     const mid = (a) => { const b = a.slice(2).sort((p, q) => p - q); return [b[Math.floor(b.length / 2)], b[0], b[b.length - 1]]; };
     return JSON.stringify({ frames: f.draws.length, draws: mid(f.draws), binds: mid(f.counts.binds), framebuffers: mid(f.counts.fbos), uploads: mid(f.counts.ups), bytes: mid(f.counts.upb), chase: window.__game.session.state.player.chase,
