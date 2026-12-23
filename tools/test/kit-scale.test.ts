@@ -4,7 +4,7 @@ import { join } from 'node:path';
 import { afterAll, describe, expect, test } from 'vitest';
 
 import { runCheck } from '../src/check.js';
-import { scaleKindOf, scaleProblems } from '../src/kit/scale.js';
+import { passes, scaleKindOf, scaleProblems } from '../src/kit/scale.js';
 import { CONTENT_DIR } from '../src/load.js';
 
 /**
@@ -29,12 +29,17 @@ describe('which kind a sprite is', () => {
     expect(scaleKindOf('chars/forager_w_work_left')?.floor).toBe(1);
   });
 
-  test('a sapling has its own floor and the glade fig is a tree', () => {
+  test('a sapling has its own floor', () => {
     expect([scaleKindOf('props/sapling')?.kind, scaleKindOf('props/sapling')?.floor]).toEqual(['sapling', 1]);
     expect(scaleKindOf('props/young_tree')?.kind).toBe('young tree');
-    expect(scaleKindOf('props/fig_bush')?.kind).toBe('oak');
-    expect(scaleKindOf('props/fig_bush_empty')?.floor).toBe(3);
     expect(scaleKindOf('props/bush_berry')?.kind).toBe('bush');
+  });
+
+  test('the glade fig is a small fruit tree: 80 rows pass, the bushes drawn as tall as a person do not, and no other tree moved', () => {
+    for (const name of ['props/fig_bush', 'props/fig_bush_empty', 'props/fig_tree']) expect(scaleKindOf(name)?.kind).toBe('small fruit tree');
+    const short = (scale: number): boolean => scale < passes(scaleKindOf('props/fig_tree')!.floor);
+    expect([0.87, 0.9, 1.19].map(short)).toEqual([true, true, false]);
+    expect(['props/tree_oak', 'props/pine', 'props/young_tree', 'props/dead_tree', 'props/tree'].map((n) => scaleKindOf(n)?.floor)).toEqual([3, 4, 2, 2.5, 3]);
   });
 
   test('a mat is no door and a head is no statue', () => {
