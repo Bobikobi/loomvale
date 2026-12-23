@@ -1,6 +1,6 @@
 {
  "generated_by": "pnpm valley:angles",
- "summary": "valley angles: 59 sprites, 3 measured (3 of 272 placements), 1 outside 24-36 degrees, 0 unclassified",
+ "summary": "valley angles: 59 sprites, 3 measured (3 of 290 placements), 1 outside 24-36 degrees, 0 unclassified",
  "range": {
   "lo": 24,
   "hi": 36,
@@ -12,12 +12,12 @@
  },
  "total": {
   "sprites": 59,
-  "placed": 272
+  "placed": 290
  },
  "by_class": {
   "upright-organic": {
    "sprites": 17,
-   "placed": 98
+   "placed": 115
   },
   "figure-or-animal": {
    "sprites": 8,
@@ -33,7 +33,7 @@
   },
   "upright-solid": {
    "sprites": 10,
-   "placed": 14
+   "placed": 15
   },
   "flat-round": {
    "sprites": 3,
@@ -770,7 +770,7 @@
    "kinds": [
     "node stage"
    ],
-   "placed": 1,
+   "placed": 2,
    "class": "upright-organic",
    "pitch": null,
    "band": null,
@@ -846,7 +846,7 @@
     "camp",
     "node stage"
    ],
-   "placed": 2,
+   "placed": 3,
    "class": "upright-solid",
    "pitch": null,
    "band": null,
@@ -876,7 +876,7 @@
    "kinds": [
     "node"
    ],
-   "placed": 17,
+   "placed": 32,
    "class": "upright-organic",
    "pitch": null,
    "band": null,
@@ -891,7 +891,7 @@
    "kinds": [
     "node stage"
    ],
-   "placed": 1,
+   "placed": 2,
    "class": "upright-organic",
    "pitch": null,
    "band": null,
