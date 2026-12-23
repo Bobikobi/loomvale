@@ -2766,7 +2766,7 @@ export class WorldScene extends Phaser.Scene {
   private buildAir(): void {
     if (!RICH.light) return;
     // the sun shaft: one band along the sun's line, added light, laid across the view every frame (placeShaft); its texture is one column, soft from the middle to both rims
-    const band = this.add.image(0, 0, this.shaftTexture()).setTint(SHAFT.tint).setBlendMode(Phaser.BlendModes.ADD).setDepth(DEPTH.motes - 1).setAlpha(0).setVisible(false);
+    const band = this.add.image(0, 0, this.shaftTexture()).setBlendMode(Phaser.BlendModes.ADD).setDepth(DEPTH.motes - 1).setAlpha(0).setVisible(false);
     const line = new Phaser.Geom.Line(0, 0, 1, 1);
     const dust = RICH.motion
       ? this.add
@@ -2901,7 +2901,7 @@ export class WorldScene extends Phaser.Scene {
     }
   }
 
-  /** The shaft's one column of light, a pixel for each art px it is drawn wide: made once per game. */
+  /** The shaft's one column of light, a pixel for each art px it is drawn wide: made once per game. Its colour is in the texture: the Canvas renderer lays no tint. */
   private shaftTexture(): string {
     const key = 'fx-shaft';
     if (this.textures.exists(key)) return key;
@@ -2909,7 +2909,7 @@ export class WorldScene extends Phaser.Scene {
     const ctx = this.textures.createCanvas(key, 1, h)?.getContext();
     if (!ctx) return key;
     for (let y = 0; y < h; y++) {
-      ctx.fillStyle = `rgba(255,255,255,${shaftAcross((y + 0.5) / h)})`;
+      ctx.fillStyle = `rgba(${SHAFT.tint >> 16},${(SHAFT.tint >> 8) & 255},${SHAFT.tint & 255},${shaftAcross((y + 0.5) / h)})`;
       ctx.fillRect(0, y, 1, 1);
     }
     (this.textures.get(key) as Phaser.Textures.CanvasTexture).refresh();
