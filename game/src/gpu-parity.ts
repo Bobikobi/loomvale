@@ -100,6 +100,8 @@ function one(gpu: GpuBodyLight, name: string, maps: SheetMaps, v: CasterView, li
   const body = lightBody(r, ready, undefined, o.twin, o.built);
   const n = lights.length;
   const base = [0.32, 0.34, 0.45];
+  // a flame is lifted from the flat ground's light, not the body's
+  const flame = [0.24, 0.27, 0.38];
   // a person drawn `twin` times brighter by its twin: the knee holds the body under white from the base times it (painted-pool.ts liftedBase)
   const kneeBase = o.drawn ? [1, 1, 1] : o.twin ? base.map((v) => v * o.twin!) : base;
   const luts = lights.map((_, k) => casterLut([1, 0.78 - 0.1 * k, 0.45 + 0.05 * k], LUT_N));
@@ -114,12 +116,12 @@ function one(gpu: GpuBodyLight, name: string, maps: SheetMaps, v: CasterView, li
     for (let k = 0; k < r.w * r.h; k++) if (r.mask[k] && (k % r.w) > r.w / 3 && rnd() < 0.7) keep[k * n] = 1 - Math.floor(rnd() * 8) / 8;
   }
   const out = new Uint32Array(r.w * r.h);
-  bodyTexels(r, body, luts, LUT_MAX, base, kneeBase, LIFT, PAINTED_POOL.passes, top, { rim, lit, keep }, out, r.w);
+  bodyTexels(r, body, luts, LUT_MAX, base, kneeBase, LIFT, PAINTED_POOL.passes, top, { rim, lit, keep, flame }, out, r.w);
   // the twin's part is earned from the output: the same body filled without it (its mean not taken over the lift, its knee from the plain base) must differ on some lit texel
   let twinShows = false;
   if (o.twin) {
     const plain = new Uint32Array(r.w * r.h);
-    bodyTexels(r, lightBody(r, ready, undefined, 1), luts, LUT_MAX, base, o.drawn ? [1, 1, 1] : base, LIFT, PAINTED_POOL.passes, top, { rim, lit, keep }, plain, r.w);
+    bodyTexels(r, lightBody(r, ready, undefined, 1), luts, LUT_MAX, base, o.drawn ? [1, 1, 1] : base, LIFT, PAINTED_POOL.passes, top, { rim, lit, keep, flame }, plain, r.w);
     twinShows = plain.some((v, k) => v !== out[k]);
   }
   // the rows' part is earned the same way: the piece lit from its one foot row must differ
@@ -127,10 +129,10 @@ function one(gpu: GpuBodyLight, name: string, maps: SheetMaps, v: CasterView, li
   if (maps.rows) {
     const flat = rasterCaster(v, { ...maps, rows: undefined }, ART, 0, 0);
     const plain = new Uint32Array(r.w * r.h);
-    bodyTexels(flat, lightBody(flat, readyLights(flat, lights, o.post === true, o.piece), undefined, o.twin, o.built), luts, LUT_MAX, base, kneeBase, LIFT, PAINTED_POOL.passes, top, { rim, lit, keep }, plain, r.w);
+    bodyTexels(flat, lightBody(flat, readyLights(flat, lights, o.post === true, o.piece), undefined, o.twin, o.built), luts, LUT_MAX, base, kneeBase, LIFT, PAINTED_POOL.passes, top, { rim, lit, keep, flame }, plain, r.w);
     rowsShow = plain.some((v, k) => v !== out[k]);
   }
-  const px = gpu.light(v, maps, r, ready, luts, LUT_MAX, kneeBase, PAINTED_POOL.passes, ART, 0, 0, top && o.grade ? { row: o.grade, top } : undefined, { rim: rim !== undefined, glass: lit, poolBase: base, keep, twin: o.twin, built: o.built });
+  const px = gpu.light(v, maps, r, ready, luts, LUT_MAX, kneeBase, PAINTED_POOL.passes, ART, 0, 0, top && o.grade ? { row: o.grade, top } : undefined, { rim: rim !== undefined, glass: lit, poolBase: base, flameBase: flame, keep, twin: o.twin, built: o.built });
   if (!px) throw new Error(`${name}: more lights than the shader takes`);
   const count = (a: Uint8Array | undefined) => (a ? a.subarray(0, r.w * r.h).reduce((m, v, k) => m + (v && r.mask[k] ? 1 : 0), 0) : 0);
   const uses = [

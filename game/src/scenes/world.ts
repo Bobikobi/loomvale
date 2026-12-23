@@ -86,7 +86,7 @@ import { herSuns } from '../her-shadow';
 import { PAINTED_LIGHT_KINDS, type PaintedLightKind, twinLift } from '../light';
 import { BodyTwins } from '../body-twins';
 import { type BurningBowl, burnBowl, stepBowl } from '../bowl-flames';
-import { GATES, HOLE, NIGHT_LAYERS, LIGHT_POOL, READ, heldLight, poolAt, poolHour, houseWindowLights, lampLights, windowLights, type Lamp, SHAFT, bankAt, cloudAt, dappleAt, frameAlpha, frameAt, nightAt, shadeAt, shaftAt, tableOf, wearsBodyLight } from '../light';
+import { GATES, HOLE, NIGHT_LAYERS, LIGHT_POOL, READ, heldLight, poolAt, poolHour, houseWindowLights, lampLights, windowLights, type Lamp, bankAt, cloudAt, dappleAt, frameAlpha, frameAt, nightAt, shadeAt, sunDustAt, tableOf, wearsBodyLight } from '../light';
 import { LightLayer, litWindow, type Light } from '../light-layer';
 import { frameShown, holdOf, removed, turnSetting } from '../hold-levers';
 import { Flame, Sway, installMotion } from '../motion';
@@ -121,7 +121,7 @@ import {LONGEST_FRAME_MS} from '../session';
 import type { GameSession } from '../session-surface';
 import type { WeatherName } from '@game/schema';
 import { type Outside, hazeOutside } from '../room-window';
-import { LANDING, LANDINGS, MARK_LIFE, RAIN_FALL, RAIN_LIFE, RAIN_MAX, RAIN_SLANT, type Landing, bankFog, dropsAlive, landingsPerSecond, markPixels, skyLook, streakPixels, washRgb } from '../rain';
+import { LANDING, LANDINGS, MARK_LIFE, RAIN_FALL, RAIN_LIFE, RAIN_MAX, RAIN_SLANT, type Landing, bankFog, dropsAlive, landingsPerSecond, markPixels, skyLook, streakPixels, washRgb, washVeil } from '../rain';
 import { ambientOf } from '../ambient';
 import { FrameCounters, countersWanted } from '../counters';
 import { DRAWN_EYE, DRAWN_EYE_AT, headLowAt, GLOW_SUB, type Run, type Spot, WOLF_EYES, bangAt, denFacing, denHeading, denMarks, flareAt, glowPixels, huntGround, wolfDrawn, wolfDrawnAt, wolfGlowShown } from '../predator';
@@ -640,12 +640,14 @@ export class WorldScene extends Phaser.Scene {
   private fogs: Phaser.GameObjects.Image[] = [];
   /** the cloud shade over the ground by day, one patch repeated, and the fog banks that lie in the valley (sky.ts) */
   private clouds: Phaser.GameObjects.Image[] = [];
-  /** the sun's table, read once for the shaft */
+  /** the sun's table, read once for the sun dust */
   private sunTable: ReturnType<typeof sunTableOf> | undefined;
-  /** the sun shaft of a cloudy late afternoon, its centre line, and the dust drifting in it (LIGHTING C) */
-  private shaft: { band: Phaser.GameObjects.Rectangle; line: Phaser.Geom.Line; dust?: Emitter } | undefined;
+  /** the sun dust of a cloudy late afternoon and the line it drifts along (LIGHTING C); `on` while it drifts. None under reduced motion */
+  private sunDust: { line: Phaser.Geom.Line; dust: Emitter; on: boolean } | undefined;
   /** the sky's weight today: an index into CLOUD_BUCKETS, and 0 is a clear day with the patches hidden */
   private cloudDay = -1;
+  /** the sun is behind the day's weather (rain.ts skyLook) */
+  private overcast = false;
   /** the bucket whose patch the clouds show now (-1: none yet): a patch is baked a few rows a frame, so it can come after the day asks */
   private cloudShown = -1;
   /** the patches still to bake, the first the next: the one the sky asks for goes first, the others fill the idle frames (#843) */
@@ -2049,11 +2051,11 @@ export class WorldScene extends Phaser.Scene {
 
   /**
    * Whether a fire's own sprite (its ring of stones, its wood and its flame) is lit by the night's pool through its normal map, as every standing piece is (#1204 step 4b):
-   * on the painted land at night, once its sheet's map has come. It then stands under the pool at its own depth and takes the hour's light; the pool turns its stones' inner faces
-   * to the flame and shows the flame's own pixels as drawn (pool-casters.ts `glowTexel`). Until then it stands over the pool at its drawn colour, as before.
+   * on the painted land from the hour its light falls (`fireHour`), once its sheet's map has come: before, from 16:30 to 19:18 the pool lifted it as ground, and its grey stones went white. It then stands under the pool at its own depth and takes the hour's light; the pool turns its stones' inner faces
+   * to the flame and shows the flame's own pixels as drawn (pool-casters.ts `glowTexel`). Until the map has come it stands over the pool at its drawn colour by night, and before 19:18 the pool lifts it as ground.
    */
-  private fireCasts(spr: Phaser.GameObjects.Image | Phaser.GameObjects.Sprite, night: boolean): boolean {
-    const maps = app.painted?.baseMode && this.pool && spr.visible && night && !this.noKitNormals ? (this.normals ??= new NormalMaps(this.textures, this.b.sprites)).of(spr.texture.key) : undefined;
+  private fireCasts(spr: Phaser.GameObjects.Image | Phaser.GameObjects.Sprite, lit: boolean): boolean {
+    const maps = app.painted?.baseMode && this.pool && spr.visible && lit && !this.noKitNormals ? (this.normals ??= new NormalMaps(this.textures, this.b.sprites)).of(spr.texture.key) : undefined;
     // by day a fire is not shaded by the sun: its flame is a light, and it shows as drawn (218 by day had dropped to 171 under the sun, 4b)
     if (!maps?.glow) {
       if (this.firesLit.delete(spr)) {
@@ -2070,6 +2072,11 @@ export class WorldScene extends Phaser.Scene {
       this.kitInView = undefined;
     }
     return true;
+  }
+
+  /** Whether a fire's light falls on the ground now (light.ts GATES.fire), from 16:30: the night's strength passes the 0.15 a fire's other pieces wait for only at 19:18. */
+  private fireHour(s: GameSession): boolean {
+    return poolAt(minuteOfDay(this.b, s.tick), 'fire') > 0;
   }
 
   /** the fires fireCasts lit, so it takes back only its own lighting */
@@ -2094,7 +2101,7 @@ export class WorldScene extends Phaser.Scene {
       if (built) spr.setVisible(true);
       // in a painted ring the kit's fire is not drawn (refresh): its stones are the land's and its flame is the loop, which is never a body of the pool (each frame would draw it again, #1307)
       const ring = this.ringFires.get(id);
-      const casts = this.fireCasts(spr, built && !ring && this.night > 0.15);
+      const casts = this.fireCasts(spr, built && !ring && this.fireHour(s));
       if (ring) this.campfireFlame(ring, built, 'full', this.night > 0.15, false);
       spr.setDepth(built && nightOver && !casts ? over + 0.8 : spr.y);
     }
@@ -2131,7 +2138,7 @@ export class WorldScene extends Phaser.Scene {
       f.baseX = sx;
       f.baseY = sy;
       // (a basket that is out takes the hour like any piece; the ring's cold look is drawn over the shade)
-      f.spr.setDepth(!this.fireCasts(f.spr, night) && night && !(f.own && stage === 'out') ? over + 0.8 : f.baseDepth);
+      f.spr.setDepth(!this.fireCasts(f.spr, this.fireHour(s)) && night && !(f.own && stage === 'out') ? over + 0.8 : f.baseDepth);
       if (f.own) {
         const t = f.own.tongue.setVisible(stage !== 'out').setAlpha(l.alpha).setDepth(night ? over + 1 : f.baseDepth + 0.01);
         setRel(t, l.scale);
@@ -2775,24 +2782,23 @@ export class WorldScene extends Phaser.Scene {
    */
   private buildAir(): void {
     if (!RICH.light) return;
-    // the sun shaft: one band along the sun's line, added light, laid across the view every frame (placeShaft)
-    const band = this.add.rectangle(0, 0, 10, SHAFT.width * T, SHAFT.tint, 1).setBlendMode(Phaser.BlendModes.ADD).setDepth(DEPTH.motes - 1).setAlpha(0).setVisible(false);
-    const line = new Phaser.Geom.Line(0, 0, 1, 1);
-    const dust = RICH.motion
-      ? this.add
-          .particles(0, 0, 'fx-mote', {
-            emitZone: { type: 'random', source: line as unknown as Phaser.Types.GameObjects.Particles.RandomZoneSource },
-            lifespan: { min: 2500, max: 4500 },
-            speedX: { min: 1, max: 4 },
-            speedY: { min: -3, max: 1 },
-            alpha: { values: [0, 0.45, 0.45, 0] },
-            frequency: ambientOf(RICH).dust.every,
-            maxAliveParticles: ambientOf(RICH).dust.cap,
-            emitting: false,
-          })
-          .setDepth(DEPTH.motes)
-      : undefined;
-    this.shaft = { band, line, dust };
+    // the sun dust: motes along one line of the sun, laid across the view while it drifts (placeSunDust)
+    if (RICH.motion) {
+      const line = new Phaser.Geom.Line(0, 0, 1, 1);
+      const dust = this.add
+        .particles(0, 0, 'fx-mote', {
+          emitZone: { type: 'random', source: line as unknown as Phaser.Types.GameObjects.Particles.RandomZoneSource },
+          lifespan: { min: 2500, max: 4500 },
+          speedX: { min: 1, max: 4 },
+          speedY: { min: -3, max: 1 },
+          alpha: { values: [0, 0.45, 0.45, 0] },
+          frequency: ambientOf(RICH).dust.every,
+          maxAliveParticles: ambientOf(RICH).dust.cap,
+          emitting: false,
+        })
+        .setDepth(DEPTH.motes);
+      this.sunDust = { line, dust, on: false };
+    }
     // the patches are baked at the world's own density, so a texel lands on a screen pixel and no shape is
     // drawn twice its size; a tile is then a quarter of its own pixels, which tileScale says
     // one patch per weight of sky, so a clear day has none, a still day one, and a heavy day many. They are baked in bands
@@ -2911,30 +2917,28 @@ export class WorldScene extends Phaser.Scene {
     }
   }
 
-  /** The sun shaft across the view, along the sun's line, on a cloudy late afternoon; its dust drifts in it. */
-  private placeShaft(minute: number): void {
-    const sh = this.shaft;
-    if (!sh) return;
+  /** The sun dust across the view, along the sun's line, on a cloudy late afternoon. */
+  private placeSunDust(minute: number): void {
+    const sd = this.sunDust;
+    if (!sd) return;
     this.sunTable ??= sunTableOf(this.b.params.light?.sun);
     const sun = sunAt(this.sunTable, minute);
-    const alpha = shaftAt(minute, sun.up, (this.cloudDay ?? 0) > 0);
-    const on = alpha > 0 && (sun.sx !== 0 || sun.sy !== 0);
-    sh.band.setVisible(on);
-    if (sh.dust && sh.dust.emitting !== on) {
-      if (on) sh.dust.start();
-      else sh.dust.stop();
+    const on = sunDustAt(minute, sun.up, (this.cloudDay ?? 0) > 0, this.overcast) && (sun.sx !== 0 || sun.sy !== 0);
+    sd.on = on;
+    if (sd.dust.emitting !== on) {
+      if (on) sd.dust.start();
+      else sd.dust.stop();
     }
     if (!on) return;
     const v = this.cameras.main.worldView;
     const len = Math.hypot(v.width, v.height);
     const angle = Math.atan2(sun.sy, sun.sx);
-    // the band crosses the view a third of the way up, where it reads over the ground in front of the player
+    // the line crosses the view a third of the way up, over the ground in front of the player
     const cx = Math.round(v.centerX);
     const cy = Math.round(v.y + v.height * 0.62);
-    sh.band.setPosition(cx, cy).setSize(len, SHAFT.width * T).setOrigin(0.5).setRotation(angle).setAlpha(alpha);
     const dx = (Math.cos(angle) * len) / 2;
     const dy = (Math.sin(angle) * len) / 2;
-    sh.line.setTo(cx - dx, cy - dy, cx + dx, cy + dy);
+    sd.line.setTo(cx - dx, cy - dy, cx + dx, cy + dy);
   }
 
   /** Dappled light over the groves by day: one tiled layer of specks per rectangle of grove or forest tiles. */
@@ -4037,7 +4041,7 @@ export class WorldScene extends Phaser.Scene {
       this.light.whole = app.painted?.hold.has('wholelights') === true;
     }
     this.light?.update(minuteOfDay(this.b, s.tick), this.cameras.main.worldView, this.player.visible ? { x: this.player.x, y: this.player.y - 8 } : undefined, time, RICH.motion);
-    this.placeShaft(minuteOfDay(this.b, s.tick));
+    this.placeSunDust(minuteOfDay(this.b, s.tick));
     const playerCaster = this.cast?.of(this.player);
     if (playerCaster) playerCaster.enabled = !this.falling && !this.herShadowOff;
     this.dimInCover(s);
@@ -5211,6 +5215,7 @@ export class WorldScene extends Phaser.Scene {
     const look = skyLook(sky, card);
     const k = this.cloudForce ?? (look.overcast ? CLOUD_BUCKETS.length - 1 : cloudBucket(cloudCover(day)));
     this.cloudDay = k;
+    this.overcast = look.overcast;
     // the painted land takes the day's sky too: under rain, fog or a sky of cloud its sun is overcast (painted-sun.ts), and a day with no clouds draws no drifting patches
     app.painted?.setSky(look.overcast, k > 0);
     if (day !== this.eveningDay || sky !== this.eveningSky || k !== this.eveningCloud) this.chooseEvening(s, day, sky, k, minute);
@@ -5348,9 +5353,9 @@ export class WorldScene extends Phaser.Scene {
     return { minute, night: nightAt(minute), overcast: look.overcast, rain: look.rain, ...hazeOutside(minute, look, drawn) };
   }
 
-  /** The sun shaft's line while the shaft lies across the view, for the painted page's own dust (painted-air.ts). */
-  get airShaft(): Phaser.Geom.Line | undefined {
-    return this.shaft?.dust && this.shaft.band.visible ? this.shaft.line : undefined;
+  /** The sun dust's line while it drifts, for the painted page's own dust (painted-air.ts). */
+  get sunDustLine(): Phaser.Geom.Line | undefined {
+    return this.sunDust?.on ? this.sunDust.line : undefined;
   }
 
   private worldToPage(x: number, y: number): { x: number; y: number } {
@@ -6562,7 +6567,7 @@ export class WorldScene extends Phaser.Scene {
       // the twins are drawn from these in PRE_RENDER (syncTwins), after every move and frame of this update
       // none by day: no light has its hour, and the pools outlive the night they were made in
       const casters = q.get('normals') === '0' || !poolHour(minuteOfDay(this.b, s.tick)) ? [] : this.poolCasters(given);
-      this.pool.update(this.cameras.main.worldView, given, { base: painted.groundLight(), night: this.night, noon: painted.noonLight(), clock: (window as unknown as { __clock?: number }).__clock ?? this.time.now, standing: painted.standing(), casters, grade: this.grade?.active ? this.grade.grade : undefined, bodyTop: painted.bodyLight(), shadowBlur: this.cast?.multiply?.blur });
+      this.pool.update(this.cameras.main.worldView, given, { base: painted.groundLight(), night: this.night, noon: painted.noonLight(), clock: (window as unknown as { __clock?: number }).__clock ?? this.time.now, standing: painted.standing(), casters, grade: this.grade?.active ? this.grade.grade : undefined, bodyTop: painted.bodyLight(), veil: this.rainWash?.visible ? washVeil(this.rainWash.alpha) : undefined, shadowBlur: this.cast?.multiply?.blur });
       if (!given.length) this.preparePools(this.pool, painted, minuteOfDay(this.b, s.tick));
       return;
     }

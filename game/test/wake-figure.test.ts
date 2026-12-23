@@ -1,15 +1,19 @@
 /** The first thing seen after waking is the race's own standing figure, never its retired walk sheet; a room shows her on the same sheets as the valley. */
+import { join } from 'node:path';
 import type { Bundle, SpriteInfo } from '@game/kernel';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
+import { readPng } from '../../tools/src/pngcache';
 import bundle from '../src/generated/bundle.json';
 import { app } from '../src/app';
 import { SAVE_KEY } from '../src/config';
 import { Session } from '../src/session';
 import { uiOriginals } from '../src/cast-scale-ui';
 import type { ClipSprite } from '../src/clips';
+import { bottomRow, topRow } from '../src/contact';
 import { WAKE_HOLD_MS, figureSheets, roomFigure } from '../src/figure-base';
 import { castScaled } from '../src/painted-scale';
-import { clipSole, nativeStep } from '../src/room-native';
+import { clipLay, clipSole, nativeStep } from '../src/room-native';
+import { BODY } from '../src/room-house';
 import { WorldScene } from '../src/scenes/world';
 
 // everything of Phaser's, and every helper of the scene the test does not name, is a stand-in that takes any call
@@ -25,6 +29,7 @@ vi.mock('phaser', () => new Proxy({ default: stub } as Record<string | symbol, u
 
 const b = { ...bundle, sprites: castScaled({ ...bundle.sprites } as unknown as Record<string, SpriteInfo>) } as unknown as Bundle;
 const kit = 'core/base-kit:chars/';
+const chars = join(__dirname, '../../content/kit/core/chars');
 const player = (race: string) => ({ player: { race, look: 0, worn: {}, restored: [], bag: {}, attrs: {} } }) as unknown as Parameters<typeof figureSheets>[1];
 
 beforeEach(() => {
@@ -161,5 +166,22 @@ describe('a room', () => {
     expect(reduced).toBeLessThan(native);
     expect(nativeStep(b.sprites, uiOriginals, 'core/human', 'left')).toBeCloseTo(reduced / native, 9);
     expect(nativeStep(b.sprites, new Map(), 'core/human', 'left')).toBe(1);
+  });
+
+  test('a painted house draws every race whole and as tall as its people, and a pose covers the ground of that size', () => {
+    for (const race of ['core/human', 'core/elf', 'core/skeleton']) {
+      for (const dir of ['down', 'left', 'up'] as const) {
+        const key = roomFigure(b, player(race), dir, '', () => true, at)!.key;
+        const info = (uiOriginals.get(key) ?? b.sprites[key]) as ClipSprite;
+        const png = readPng(join(chars, `${key.slice(kit.length)}.png`));
+        const alpha = (n: number, x: number, y: number): number => png.data[(y * png.width + n * info.w + x) * 4 + 3] ?? 0;
+        const rows = bottomRow(0, info.w, info.h, alpha) - topRow(0, info.w, info.h, alpha) + 1;
+        const tall = rows * clipLay(info, true).scale;
+        expect(Math.abs(tall / BODY - 1), `${key} stands ${tall} of ${BODY}`).toBeLessThan(0.05);
+      }
+    }
+    const fit = (uiOriginals.get(`${kit}human_jog_left`) as ClipSprite).clip!.fit_permille! / 1000;
+    expect(fit).toBeLessThan(1);
+    expect(nativeStep(b.sprites, uiOriginals, 'core/human', 'left', true)).toBeCloseTo(nativeStep(b.sprites, uiOriginals, 'core/human', 'left') * fit, 9);
   });
 });
