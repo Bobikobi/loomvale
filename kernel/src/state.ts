@@ -377,11 +377,14 @@ export interface Aboard {
 /**
  * What a searchable holds (docs/design/SEARCH.md): the rows drawn for one dawn, one item per row, in table order.
  * Taking a row removes it; nothing is drawn again before the next dawn, so an emptied searchable stays empty all day.
+ * One that comes `once` is never drawn again (`searchStands`).
  */
 export interface SearchState {
   /** the dawn these rows were drawn for (`searchDawn`) */
   dawn: number;
   rows: string[];
+  /** drawn as a find that comes once: these rows stand for good. Rows drawn before the content said so do not */
+  once?: true;
 }
 
 export interface State {
@@ -1031,6 +1034,11 @@ export function hourOf(bundle: Bundle, tick: number): number {
   const day = bundle.params.day_length_ms;
   const t = (tick + idiv(day, 2)) % day;
   return idiv(t * 24, day);
+}
+
+/** Whether what a searchable holds still stands at this dawn: until the next one, or for good where it comes `once`. */
+export function searchStands(def: { once?: boolean } | undefined, held: SearchState | undefined, dawn: number): held is SearchState {
+  return held !== undefined && ((def?.once === true && held.once === true) || held.dawn === dawn);
 }
 
 /**

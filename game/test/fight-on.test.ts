@@ -1,7 +1,7 @@
 import { beforeAll, describe, expect, it } from 'vitest';
 import { type Bundle, type PublicState, fightTick, hazardsOf, hpCap, newState, windowOpen } from '@game/kernel';
 import { loadBundle } from '../../tools/test/helpers/world.js';
-import { FightOn } from '../src/fight-on';
+import { FightOn, STRUCK_MS } from '../src/fight-on';
 
 let base: Bundle;
 beforeAll(() => { base = loadBundle(); });
@@ -49,6 +49,22 @@ describe('the valley fight (#1375)', () => {
     expect(run(host, pub, night(b), 6000, true)).toEqual([]);
     expect(host.fighting).toBe(false);
     expect(fightTick(b, { players: {}, creatures: {} }, [], 1).events).toEqual([]);
+  });
+
+  it('her own strike counts as her fight for a while, and no longer: the copy engaged by itself is not one', () => {
+    const b = structuredClone(base);
+    const host = new FightOn(b);
+    const pub = beside(b);
+    const t0 = night(b);
+    host.frame(pub, t0 - 100);
+    expect(host.attacking(t0)).toBe(false);
+    host.strike([0, -1]);
+    host.frame(pub, t0);
+    expect(host.attacking(t0)).toBe(true);
+    host.frame(pub, t0 + STRUCK_MS);
+    expect(host.foe).toBeDefined();
+    expect(host.attacking(t0 + STRUCK_MS)).toBe(false);
+    host.dispose();
   });
 
   it('on: a strike in reach lands on the wolf; the wolf\'s own bite is neither applied nor shown, and the hazard bite stays on', () => {

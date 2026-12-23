@@ -37,7 +37,7 @@ import {
 import { refillMs } from './refill';
 import { drawSeat, seatOf } from './wild/seat';
 import { breathLeft, fallHarm, jumpRule } from './jump';
-import { FULL_POWER, carriedKind, lendStone, lyingAt, placeLoose, removeLoose, settleStones, standingAt, stoneBook, throwFlight, throwKind, unloan, whyNoRoom } from './stones';
+import { FULL_POWER, carriedKind, lendStone, lyingAt, placeLoose, removeLoose, settleStones, standingAt, stoneBook, stoodHere, throwFlight, throwKind, unloan, whyNoRoom } from './stones';
 import { drawBasisPoints, type Seed } from './rng';
 import {
   ATTRIBUTES,
@@ -88,6 +88,7 @@ import {
   nodeCost,
   nodeRefusal,
   searchDawn,
+  searchStands,
   skillPoints,
   slotsFor,
   slotsOpen,
@@ -96,6 +97,7 @@ import {
   verbLevel,
   valleyDay,
   type PublicState,
+  type SearchState,
 } from './state';
 import { holds } from './story';
 import { rarityRank, payFor } from './values';
@@ -270,7 +272,7 @@ export interface StepOptions {
   validateTravel?: boolean;
   /** Game milliseconds skipped before active play in this step, e.g. when sleeping until dawn. */
   inactiveMs?: number;
-  /** The step is a logged action played again (a replay of an opening or an account): a `feed` on a fire the map retired (`map.retired_fires`), and a `gather` or a `dig` where a node or a spot stood before it moved (`map.moved_nodes`), play as they did then. A live step never sets it. */
+  /** The step is a logged action played again (a replay of an opening or an account): a `feed` on a fire the map retired (`map.retired_fires`), and a `gather` or a `dig` where a node or a spot stood before it moved (`map.moved_nodes`), a `search` or a `take` where a prop stood (`map.moved_props`) and a `lift` where a loose stone lay (`map.moved_stones`), play as they did then. A live step never sets it. */
   replay?: boolean;
 }
 
@@ -921,7 +923,9 @@ function searchableAt(ctx: Ctx, spotId: string, at: Tile): SearchDef {
   if (propId !== undefined) {
     const prop = ctx.b.map.props.find((p) => p.id === propId);
     if (!prop) refuse('There is nothing to search here.');
-    checkAt(ctx, at, prop);
+    // one the map moved is searched from its old tiles too, for a logged action only
+    const was = ctx.replay === true && Array.isArray(at) ? ctx.b.map.moved_props?.find((m) => m.id === propId && near(at, { x: m.x, y: m.y, w: prop.w, h: prop.h })) : undefined;
+    checkAt(ctx, at, was ? { x: was.x, y: was.y, w: prop.w, h: prop.h } : prop);
     return def;
   }
   const home = homeId === undefined ? undefined : ctx.b.npcs[homeId]?.home;
@@ -967,15 +971,16 @@ function sleep(ctx: Ctx, placeId: string, at: Tile): void {
  * Look inside a searchable (SEARCH.md rules 2-5). After each dawn its rows are drawn once, each on its own from
  * f(seed, searchable and item, dawn), so the same day shows the same contents however often it is opened. Rare and
  * legendary rows are tilted by the multiplier of a dig's rare finds; common rows are not. Nothing is drawn while
- * the day's rows stand, even when they were all taken, so a searchable never refills before the next dawn.
+ * the day's rows stand, even when they were all taken, so a searchable never refills before the next dawn; one that
+ * comes `once` never does.
  */
 function search(ctx: Ctx, spotId: string, at: Tile): void {
   const { b, s } = ctx;
   const def = searchableAt(ctx, spotId, at);
   const dawn = searchDawn(b, ctx.tick);
   const book = (s.searched ??= {});
-  let held = book[spotId];
-  if (!held || held.dawn !== dawn) {
+  let held: SearchState | undefined = book[spotId];
+  if (!searchStands(def, held, dawn)) {
     const luck = rareFindPermille(b, s);
     const rows: string[] = [];
     for (const row of def.rows) {
@@ -983,7 +988,7 @@ function search(ctx: Ctx, spotId: string, at: Tile): void {
       if (rarityRank(b.items[row.item]?.rarity ?? 'common') >= 2) bp = Math.min(10_000, mulDiv(bp, luck, 1000));
       if (drawBasisPoints(s.seed, `search:${spotId}:${row.item}`, dawn) < bp) rows.push(row.item);
     }
-    held = { dawn, rows };
+    held = def.once ? { dawn, rows, once: true } : { dawn, rows };
     book[spotId] = held;
   }
   ctx.events.push({ e: 'search', spot: spotId, rows: [...held.rows] });
@@ -995,9 +1000,9 @@ function search(ctx: Ctx, spotId: string, at: Tile): void {
  */
 function takeRows(ctx: Ctx, spotId: string, row: number | undefined, at: Tile): void {
   const { b, s } = ctx;
-  searchableAt(ctx, spotId, at);
+  const def = searchableAt(ctx, spotId, at);
   const held = s.searched?.[spotId];
-  if (!held || held.dawn !== searchDawn(b, ctx.tick) || held.rows.length === 0) refuse('There is nothing to take.');
+  if (!searchStands(def, held, searchDawn(b, ctx.tick)) || held.rows.length === 0) refuse('There is nothing to take.');
   if (row !== undefined && (!Number.isSafeInteger(row) || row < 0 || row >= held.rows.length)) refuse('That is not here.');
   // a row fits while its kind has a place and its weight stays under the edge, asked again after each take
   const fits = (item: string) => Math.min(placeRoom(b, s, item), weightRoom(b, s, item)) > 0;
@@ -2556,7 +2561,7 @@ function lift(ctx: Ctx, kind: string, qty = 1): void {
   if (p.fight != null) refuse('Not during a fight.');
   const at: Tile = [...p.at];
   const key = groundKey(at);
-  const spot = standingAt(b, s, at);
+  const spot = standingAt(b, s, at) ?? (ctx.replay === true ? stoodHere(b, s, at) : undefined);
   const spotIndex = spot?.kind === kind ? spot.index : undefined;
   const lying = lyingAt(b, s, at).placed[kind] ?? 0;
   const total = lying + (spotIndex === undefined ? 0 : 1);

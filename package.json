@@ -53,6 +53,7 @@
     "art:bridge": "tsx tools/src/art/bridge-cli.ts",
     "art:run": "tsx tools/src/art/run-cli.ts",
     "art:pick": "tsx tools/src/art/pick-cli.ts",
+    "art:picks": "tsx tools/src/art/picks-cli.ts",
     "art:gallery": "tsx tools/src/art/gallery-cli.ts",
     "art:library": "tsx tools/src/art/library-cli.ts",
     "art:library:land": "tsx tools/src/art/library-land.ts",
