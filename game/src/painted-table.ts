@@ -3,6 +3,7 @@
  * Moved out of painted.ts (round 5, 21.11) so a test can run the rules of the figure's presence on a generated map without a renderer. The row types stay in painted.ts (the private exporter reads them from its text) and come in here as types only.
  */
 import lightTables from './painted-light.json';
+import sunsetTrial from './sunset-trial.json';
 import { coverDeep } from './painted-cover';
 import type { LightRow, Lit } from './painted';
 import type { Sky } from './waterstill';
@@ -74,7 +75,9 @@ export const DAWN_WINDOW = [3 * 60, 9 * 60] as const;
 export function lightRowsOf(scene: { id: string; hourset?: string }): LightRow[] {
   const worlds = lightTables.worlds as unknown as Record<string, { rows: LightRow[] }>;
   const alias = (lightTables.aliases as Record<string, string>)[scene.hourset ?? 'river'] ?? scene.hourset ?? 'river';
-  const rows = (worlds[alias] ?? worlds['river']!).rows;
+  // TRIAL, never to land: `?sunset=today|a2|mix|b` picks a set of the river's rows, so one build draws them all
+  const asked = typeof location === 'undefined' ? null : new URLSearchParams(location.search).get('sunset');
+  const rows = (asked && (sunsetTrial as unknown as Record<string, LightRow[]>)[asked]) || (worlds[alias] ?? worlds['river']!).rows;
   const over = (lightTables.overrides as Record<string, Partial<LightRow> | string>)[scene.id];
   return over && typeof over === 'object' ? rows.map((r) => ({ ...r, ...over })) : rows;
 }
