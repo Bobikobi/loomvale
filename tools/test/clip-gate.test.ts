@@ -657,11 +657,11 @@ describe.skipIf(!ffmpeg)('on a real clip (skipped when ffmpeg or ffprobe is not 
         log.mockRestore();
       }
       const { checks } = JSON.parse(readFileSync(gatePath(clip), 'utf8')) as { checks: { id: string; pass: boolean }[] };
-      return Object.fromEntries(checks.filter((c) => ['step-slip', 'sheet-shadow', 'foot-drift'].includes(c.id)).map((c) => [c.id, c.pass]));
+      return Object.fromEntries(checks.filter((c) => ['step-slip', 'foot-hold', 'sheet-shadow', 'foot-drift'].includes(c.id)).map((c) => [c.id, c.pass]));
     };
     expect(lines('--view', 'side')).toEqual({ 'step-slip': false, 'sheet-shadow': false });
-    expect(lines('--view', 'front')).toEqual({ 'foot-drift': true, 'sheet-shadow': false });
-    expect(lines('--view', 'front', '--sheet', cells)).toEqual({ 'foot-drift': true, 'sheet-shadow': false });
+    expect(lines('--view', 'front')).toEqual({ 'foot-drift': true, 'foot-hold': false, 'sheet-shadow': false });
+    expect(lines('--view', 'front', '--sheet', cells)).toEqual({ 'foot-drift': true, 'foot-hold': false, 'sheet-shadow': false });
     expect(lines('--body', 'wolf')).toEqual({ 'foot-drift': false });
   }, 60_000);
 
