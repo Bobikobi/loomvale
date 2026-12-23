@@ -169,7 +169,7 @@ import { stopCorrection, stopRemaining } from '../foot-track';
 import { WalkContacts } from '../walk-contacts';
 import { GroundChunks } from '../groundchunks';
 import { ChunkStream, WORLD_CHUNK, idleSlice } from '../stream';
-import { adopt, baseOf, densityOf, drawnDensity, drawScaled, feetBelow, fitOf, footOrigin, kitImage, kitSprite, lampPoint, lampsOf, layOnGround, rel, retex, selfLit, setRel, takesHour, unitOf } from '../kitart';
+import { adopt, baseOf, densityOf, drawnDensity, drawScaled, feetBelow, feetBelowSheet, fitOf, footOrigin, kitImage, kitSprite, lampPoint, lampsOf, layOnGround, rel, retex, selfLit, setRel, showsGait, takesHour, unitOf } from '../kitart';
 import { footOf, kitFeetOf, type Foot } from '../kit-feet';
 import { cameraZoom, deviceRatio, pixelRatio, wheelStep, worldToPage, zoomAtStep } from '../view';
 import { frameBoxShare } from '../painted-scale';
@@ -3274,16 +3274,14 @@ export class WorldScene extends Phaser.Scene {
     const info = this.b.sprites[k];
     const st = info?.stride;
     // art px, down is positive: the bob is negative or zero
-    const step =
-      !st
+    const dy =
+      (!st
         ? (info as ClipSprite | undefined)?.clip
           ? this.jogBob(k, info as ClipSprite)
           : walkBob(RICH.motion, this.body.moving, this.body.walked, ART_PX, STRIDE)
         : st.bob === false
           ? 0
-          : bob(RICH.motion, this.body.moving, this.body.walked, ((info.frames - 1) * st.travel_mpx) / 2000);
-    const dy = step - this.lift;
-    this.bobNow = step * (T / ART_PX);
+          : bob(RICH.motion, this.body.moving, this.body.walked, ((info.frames - 1) * st.travel_mpx) / 2000)) - this.lift;
     // a bite's flinch moves the drawn player only, never where the body stands
     const [fx0, fy0] = this.flinch;
     const fx = fx0;
@@ -3291,8 +3289,23 @@ export class WorldScene extends Phaser.Scene {
     this.player.setOrigin(0.5 - fx / (this.player.displayWidth || 1), footOrigin(k, this.player) - (dy * (T / ART_PX) + fy) / (this.player.displayHeight || 1));
   }
 
-  /** how far down the bob moves her drawing now, world units (zero or negative): her ring and shadows leave it out (painted.ts gaitRow) */
-  bobNow = 0;
+  /** the gait's sheet on screen, and how far under her place she stands in its view, world units (`gaitBelow`) */
+  private gaitStand: { key: string; below: number } | undefined;
+
+  /**
+   * How far under her place the ground lies while a gait's sheet shows, world units: the drawn sole of the sheet she rests on in this view, read as the sheet changes. The walk's bob is
+   * not in it; a leap's lift and a bite's flinch are, as they are in the drawing. undefined on every other sheet, and while her rest sheet is not here yet.
+   */
+  gaitBelow(): number | undefined {
+    const s = this.session;
+    const key = this.player.texture.key;
+    if (!s || !showsGait(key)) return undefined;
+    if (this.gaitStand?.key !== key) {
+      const rest = this.restStand(s);
+      this.gaitStand = rest && { key, below: feetBelowSheet(rest.key, this.textures.get(rest.key)) };
+    }
+    return this.gaitStand && this.gaitStand.below + this.flinch[1] - this.lift * (T / ART_PX);
+  }
 
   /** the distance and pose length the walk pose on screen was chosen for (after a stop's correction), read by the bob so it stays in step with it */
   private poseNow: { walked: number; travel: number } | undefined;
@@ -3973,7 +3986,7 @@ export class WorldScene extends Phaser.Scene {
     if (this.fireAnswers && RICH.motion) this.answerFires(s.tick, time);
     app.painted?.stepAirAndRain?.(time);
     if (app.painted) this.drawPaintedRest(s, time);
-    // a gait's shadow lies on the row its feet land on, not under a foot in the air
+    // a gait's shadow lies on the row she stands on, not under a foot in the air
     const herCast = app.painted && this.cast?.of(this.player);
     if (herCast) herCast.ground = app.painted!.gaitGround(this.player);
     if (app.painted?.hold.has('shadow')) this.cast?.hide();
@@ -5970,7 +5983,7 @@ export class WorldScene extends Phaser.Scene {
     return all.sort((a, b) => a.depth - b.depth).map(({ depth: _, ...c }) => ({ ...c, rest: c.by ? this.cast?.of(c.by as Phaser.GameObjects.Image)?.rest : undefined }));
   }
 
-  /** Art px from her place down to the ground her gait's feet land on, for the night's light (`PoolCaster.below`); undefined while no gait's sheet shows. */
+  /** Art px from her place down to the ground under her gait, for the night's light (`PoolCaster.below`); undefined while no gait's sheet shows. */
   private rowsBelow(p: Phaser.GameObjects.Sprite): number | undefined {
     const ground = app.painted?.gaitGround(p);
     return ground && Math.round((ground[1] - p.y) * POOL_ART);

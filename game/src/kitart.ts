@@ -38,7 +38,7 @@ export function footOrigin(ref: string, spr?: Art): number {
   const info = app.bundle?.sprites[ref] as ClipSprite | undefined;
   const anchor = info?.stride?.anchor ?? info?.clip?.anchor;
   if (!info || !anchor) return 1;
-  const body = spr && bodyOf(ref) < 1 ? feetRowsOf(spr) * (1 / bodyOf(ref) - 1) : 0;
+  const body = spr && bodyOf(ref) < 1 ? feetRowsOf(spr.texture.key, spr.texture) * (1 / bodyOf(ref) - 1) : 0;
   return (anchor[1] - body) / info.h;
 }
 
@@ -53,12 +53,10 @@ export function bodyOf(ref: string): number {
 const feetRows = new WeakMap<Phaser.Textures.Texture, number>();
 
 /** The rows from a sprite's ground point down to its drawn sole in its standing frame, in sheet rows (0 for a sheet that names no ground point), read once per texture. */
-function feetRowsOf(spr: Art): number {
-  const key = spr.texture.key;
+function feetRowsOf(key: string, tex: Phaser.Textures.Texture): number {
   const info = app.bundle?.sprites[key] as ClipSprite | undefined;
   const anchor = info?.stride?.anchor ?? info?.clip?.anchor;
   if (!info || !anchor) return 0;
-  const tex = spr.texture;
   let rows = feetRows.get(tex);
   if (rows === undefined) {
     const f = tex.get(standingFrame(app.bundle?.sprites[key], BASE_FRAME));
@@ -79,9 +77,14 @@ function feetRowsOf(spr: Art): number {
  * is the point). One frame of the sheet, the one it rests on, so neither a stride's lifted foot nor a knock's jump in a clip moves it.
  */
 export function feetBelow(spr: Art): number {
-  const rows = feetRowsOf(spr);
+  const rows = feetRowsOf(spr.texture.key, spr.texture);
   // a person's body on a painted land has its origin lifted (footOrigin), so its drawn sole stands where the native body's did: the same rows over the smaller body's row height
   return rows === 0 ? 0 : (rows * spr.displayHeight) / spr.frame.cutHeight / bodyOf(spr.texture.key);
+}
+
+/** `feetBelow` of a sheet that is not on a sprite now, at the size a sprite shows it with no effect on it: where a walking figure will stand. */
+export function feetBelowSheet(ref: string, tex: Phaser.Textures.Texture): number {
+  return (feetRowsOf(ref, tex) * baseScale(ref)) / bodyOf(ref);
 }
 
 /** The factor a clip sheet shows at on top of its density (kit `clip.fit_permille`, #742; a creature's sheet names it on `creature_clip`, one value per sheet; a painted land names one for a 16 px person, painted-scale.ts): 1 for every other texture. */
