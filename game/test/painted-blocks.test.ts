@@ -47,6 +47,18 @@ const tally = {
   slide: { candidates: 0, inside: 0, corner: 0, narrow: 0, scene: 0, late: 0, judged: 0 },
 };
 
+/** A new body that takes over the outline already made of its land: the game makes it once, and these walks make thousands of bodies, which without this run for hours. */
+const outlines = new Map<readonly Disc[], unknown>();
+const walkerOn = (land: readonly Disc[]): Walker => {
+  const w = new Walker() as unknown as { outline: unknown; learn(discs: readonly Disc[]): void };
+  const made = outlines.get(land);
+  if (made) w.outline = made;
+  else {
+    w.learn(land);
+    outlines.set(land, w.outline);
+  }
+  return w as unknown as Walker;
+};
 /** a body's point, in the world's art px, for drawn feet at scene px (x, y) */
 const bodyAt = (x: number, y: number): P => [x + O * ART_PX, y - FOOT_DRAWN + O * ART_PX];
 const feetOf = (w: { x: number; y: number }): P => [w.x - O * ART_PX, w.y + FOOT_DRAWN - O * ART_PX];
@@ -119,7 +131,7 @@ describe('a held direction never takes her feet across a line', () => {
           if (!boxFree(bx, by, tiles, land)) continue;
           for (const dir of DIRS) {
             walks++;
-            const w = new Walker();
+            const w = walkerOn(land);
             w.x = bx;
             w.y = by;
             let prev = feetOf(w);
@@ -156,7 +168,7 @@ describe('a held direction never takes her feet across a line', () => {
     for (const dir of DIRS) for (let off = -30; off <= 30; off += 6) {
       const len = Math.hypot(dir[0], dir[1]);
       const [bx, by] = bodyAt(1960 - (dir[0] / len) * 110 - (dir[1] / len) * off, 800 - (dir[1] / len) * 110 + (dir[0] / len) * off);
-      const w = new Walker();
+      const w = walkerOn(without);
       w.x = bx;
       w.y = by;
       let prev = feetOf(w);
@@ -185,7 +197,7 @@ describe('no body caught and no ground shut but the inside of a ring', () => {
           if (!boxFree(bx, by, open, withLines)) continue;
           // the first direction that walks on clears the spot: most spots need one try
           const walksOn = DIRS.some((dir) => {
-            const w = new Walker();
+            const w = walkerOn(withLines);
             w.x = bx;
             w.y = by;
             for (let f = 0; f < 30; f++) w.frame(dir, DT, LIGHT_STEP_MS, open, withLines);
@@ -278,14 +290,14 @@ describe('sliding along a line', () => {
         const far = BLOCK_RADIUS + FOOT_RADIUS + 3 + 2 * FOOT_RADIUS + 4;
         if (!boxFree(...bodyAt(a[0] + ux * 6 + side * nx * far, a[1] + uy * 6 + side * ny * far), open, withLines)) { tally.slide.narrow++; continue; }
         // a run she cannot keep up even without the lines (a scene wall a little way on, a cliff) is the scene's dead end, not this line's
-        const bare = new Walker();
+        const bare = walkerOn(without);
         bare.x = bx;
         bare.y = by;
         for (let f = 0; f < 8; f++) bare.frame(dir, DT, LIGHT_STEP_MS, open, without);
         const [bmx, bmy] = [bare.x, bare.y];
         for (let f = 0; f < 12; f++) bare.frame(dir, DT, LIGHT_STEP_MS, open, without);
         if (Math.hypot(bare.x - bmx, bare.y - bmy) < 0.2 * ((ART_PX * 12 * DT) / LIGHT_STEP_MS)) { tally.slide.scene++; continue; }
-        const w = new Walker();
+        const w = walkerOn(withLines);
         w.x = bx;
         w.y = by;
         // 8 frames to leave the start and meet the line, then 12 frames judged: a short line is not walked past before the end of them
@@ -402,7 +414,7 @@ describe('the yard fence and the stone beside the hut (they land with the yard p
         const start: P = [a[0] + (b[0] - a[0]) * t - (dir[0] / dl) * off * 3, a[1] + (b[1] - a[1]) * t - (dir[1] / dl) * off * 3];
         const [bx, by] = bodyAt(...start);
         if (!boxFree(bx, by, open, withLines)) continue;
-        const w = new Walker();
+        const w = walkerOn(withLines);
         w.x = bx;
         w.y = by;
         let prev = feetOf(w);
