@@ -42,23 +42,24 @@ const sprites: ClipSprites = {
 const found = clipFor(sprites, 'fell', 'core/human', 'left')!;
 
 describe('held work tool', () => {
-  test('interpolates the point and takes the shorter angle across 180 degrees', () => {
-    expect(toolHandAt(found, 50, false)).toEqual({ point: [12, 16], angle: 180, layer: 'behind' });
-    expect(toolHandAt(found, 100, false)).toEqual({ point: [16, 20], angle: -170, layer: 'front' });
-    expect(toolHandAt(found, 150, false)).toEqual({ point: [16, 20], angle: -170, layer: 'front' });
-    expect(toolHandAt(found, 150, true)).toEqual({ point: [12, 16], angle: -180, layer: 'front' });
-    expect(toolHandAt(found, 200, true)).toEqual({ point: [8, 12], angle: 170, layer: 'behind' });
+  test('holds the point and the lean of the frame that shows, so the tool stays in the drawn fist', () => {
+    const first = { point: [8, 12], angle: 170, layer: 'behind' };
+    const second = { point: [16, 20], angle: -170, layer: 'front' };
+    for (const at of [0, 50, 99]) expect(toolHandAt(found, at, false)).toEqual(first);
+    for (const at of [100, 150, 900]) expect(toolHandAt(found, at, false)).toEqual(second);
+    for (const at of [100, 150, 199]) expect(toolHandAt(found, at, true)).toEqual(second);
+    expect(toolHandAt(found, 200, true)).toEqual(first);
   });
 
   test('mirrors the point and the lean with the drawn body and orders the two layers', () => {
     const body = { x: 100, y: 200, frame: { realWidth: 32, realHeight: 32 }, scaleX: 2, scaleY: 2, originX: 0.25, originY: 1, flipX: false, depth: 10 };
     const behind = toolHandAt(found, 50, true)!;
     const left = toolPlacement(body, behind, 20);
-    expect(left).toMatchObject({ x: 108, y: 168, angle: 160, mirror: 1 });
+    expect(left).toMatchObject({ x: 100, y: 160, angle: 150, mirror: 1 });
     expect(left.depth).toBeLessThan(10);
     const rightClip = clipFor(sprites, 'fell', 'core/human', 'right')!;
     const right = toolPlacement({ ...body, flipX: rightClip.flip }, behind, 20);
-    expect(right).toMatchObject({ x: 124, y: 168, angle: -160, mirror: -1 });
+    expect(right).toMatchObject({ x: 132, y: 160, angle: -150, mirror: -1 });
     expect(right.depth).toBe(left.depth);
     const front = toolPlacement(body, toolHandAt(found, 100, true)!, 20);
     expect(front.depth).toBeGreaterThan(10);
@@ -80,7 +81,7 @@ describe('held work tool', () => {
     expect(player.frameAt(1250)).toBeUndefined();
 
     player.start(found, 1300, 250, false, 'core/axe');
-    expect(player.frameAt(1350)?.tool?.hand.point).toEqual([12, 16]);
+    expect(player.frameAt(1350)?.tool?.hand.point).toEqual([8, 12]);
     player.stop();
     expect(player.frameAt(1350)).toBeUndefined();
 
@@ -203,7 +204,7 @@ test('a resumed quarry clip shows the selected tool at the work tick, then the b
   world.workTick(s);
   world.drawClip(time.now);
   expect(world.showPlayer).toHaveBeenLastCalledWith(clipKey, 1, true);
-  expect(picture).toMatchObject({ visible: true, x: 30, y: 16, angle: -60 });
+  expect(picture).toMatchObject({ visible: true, x: 28, y: 18, angle: -80 });
 
   vi.mocked(openBag).mockImplementationOnce(() => expect(picture.visible).toBe(false));
   expect(ui.handle('bag')).toBe(true);

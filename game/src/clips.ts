@@ -155,23 +155,21 @@ export interface ToolHand {
   layer: 'front' | 'behind';
 }
 
-/** A work hand follows the same points as a stone. The lean takes the shorter arc, and the drawn frame owns the layer. */
+/**
+ * The hand that holds a work tool: the point, the lean and the layer of the frame that shows, held until the next frame. A thrown or carried stone glides
+ * between the points (`handAt`); a tool in a drawn fist may not, or it leaves the fist while the drawing stands still (67 screen px on a 100 ms frame).
+ */
 export function toolHandAt(found: Found, elapsed: number, loop: boolean, into?: ToolHand): ToolHand | undefined {
   const track = found.handTool;
   const points = found.hand;
   if (!track || track.length !== found.frames || points?.length !== found.frames || !(elapsed >= 0) || !(found.frame_ms > 0)) return undefined;
   const age = elapsed / found.frame_ms;
-  const at = loop ? age % found.frames : Math.min(age, found.frames - 1);
-  const frame = Math.floor(at);
-  const next = loop ? (frame + 1) % found.frames : Math.min(frame + 1, found.frames - 1);
+  const frame = Math.floor(loop ? age % found.frames : Math.min(age, found.frames - 1));
   const [angle, layer] = track[frame]!;
-  const turn = ((track[next]![0] - angle + 540) % 360) - 180;
-  const a = points[frame]!, b = points[next]!;
-  const u = at - frame;
   const hand: ToolHand = into ?? { point: [0, 0], angle: 0, layer };
-  hand.point[0] = a[0] + (b[0] - a[0]) * u;
-  hand.point[1] = a[1] + (b[1] - a[1]) * u;
-  hand.angle = angle + turn * u;
+  hand.point[0] = points[frame]![0];
+  hand.point[1] = points[frame]![1];
+  hand.angle = angle;
   hand.layer = layer;
   return hand;
 }
