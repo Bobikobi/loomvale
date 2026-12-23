@@ -141,8 +141,8 @@ export class CoverField<O extends CoverThing> {
   private next = 0;
   /** things the scene added since the last gather, not read yet: a sprite is not dressed when the scene tells of it */
   private readonly fresh = new Set<unknown>();
-  /** how long the scene's list should be; anything else means it changed untold, and all of it is read */
-  private length = -1;
+  /** what the scene's list holds by what was told; another length than the list's means it changed untold, and all of it is read. Undefined until it is read first */
+  private told: Set<unknown> | undefined;
 
   /** `roof`: the depth the night's veils start at; nothing from there up is a cover */
   constructor(private readonly host: CoverHost<O>, private readonly roof: number) {}
@@ -150,13 +150,13 @@ export class CoverField<O extends CoverThing> {
   /** The scene put a thing in its list. */
   added(g: unknown): void {
     this.fresh.add(g);
-    if (this.length >= 0) this.length++;
+    this.told?.add(g);
   }
 
-  /** The scene took a thing out of its list. */
+  /** The scene took a thing out of its list, or a layer one out of its own: what the table was not told of is not its business. */
   removed(g: unknown): void {
     this.fresh.delete(g);
-    if (this.length >= 0) this.length--;
+    this.told?.delete(g);
     const r = this.recs.get(g as object);
     if (r) this.drop(r);
   }
@@ -166,11 +166,11 @@ export class CoverField<O extends CoverThing> {
     return (this.recs.get(o) ?? this.take(o)).no;
   }
 
-  /** A new gather: nothing is taken as read until it is compared again. */
-  begin(): void {
+  /** A new gather: nothing is taken as read until it is compared again. `whole`: everything is, near or far (there was no gather for a while). */
+  begin(whole = false): void {
     this.epoch++;
     const list = this.host.list();
-    if (list.length !== this.length) this.readAll(list);
+    if (list.length !== this.told?.size) this.readAll(list);
     else if (this.fresh.size) for (const g of this.fresh) this.put(g);
     this.fresh.clear();
     for (let i = this.hot.length - 1; i >= 0; i--) {
@@ -184,7 +184,7 @@ export class CoverField<O extends CoverThing> {
         this.compare(r);
       }
     }
-    const n = Math.min(this.all.length, Math.ceil(this.all.length / PART));
+    const n = whole ? this.all.length : Math.ceil(this.all.length / PART);
     for (let k = 0; k < n; k++) {
       if (this.next >= this.all.length) this.next = 0;
       const r = this.all[this.next++]!;
@@ -331,7 +331,7 @@ export class CoverField<O extends CoverThing> {
     for (let i = this.all.length - 1; i >= 0; i--) if (!here.has(this.all[i]!.o)) this.drop(this.all[i]!);
     for (const g of list) this.put(g);
     this.counts.round += list.length;
-    this.length = list.length;
+    this.told = here;
   }
 
   private take(o: O): CoverRec<O> {

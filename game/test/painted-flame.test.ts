@@ -58,9 +58,8 @@ describe('a flame before a lamp\'s post', () => {
   test('is no cover of it: its frames would light the post again each time, over the pool\'s budget, and the lamp blinked', () => {
     const thing = (key: string) => ({ x: 208, y: 64, depth: 64, alpha: 1, visible: true, active: true, rotation: 0, blendMode: Phaser.BlendModes.NORMAL, texture: { key }, frame: {}, originX: 0.5, originY: 1, displayWidth: 16, displayHeight: 16, flipX: false });
     const post = { x: 208, y: 62 };
-    const rec = (o: unknown) => ({ o, epoch: -1, ok: false, d: 0, laidOn: undefined, spr: undefined, bx: 0, by: 0, bw: 0, bh: 0 });
-    const list = [rec(thing('fx-pvfx-campfire')), rec(thing('a-bush'))];
-    const scene = Object.assign(Object.create(WorldScene.prototype) as object, { time: { now: 0 }, signBoards: new SignBoards(), coverMade: new WeakMap(), coverCounts: { calls: 0, made: 0, kept: 0, checked: 0, wrong: 0, touched: 0, checkedNear: 0, nearRead: 0, scanned: 0, relists: 0, same: 0, sameKey: 0, listed: 0 }, coverNear: new Map([[post, { x: post.x, y: post.y, at: 0, list }]]), frameAlpha: { of: () => ({ alpha: new Uint8Array(1), w: 1, h: 1 }) } });
+    const list = [thing('fx-pvfx-campfire'), thing('a-bush')];
+    const scene = Object.assign(Object.create(WorldScene.prototype) as object, { time: { now: 0 }, signBoards: new SignBoards(), coverMade: new WeakMap(), coverCounts: { calls: 0, made: 0, kept: 0, checked: 0, wrong: 0, touched: 0, checkedNear: 0, nearRead: 0, scanned: 0, relists: 0, same: 0, sameKey: 0, listed: 0 }, children: { list }, events: { on: () => undefined }, frameAlpha: { of: () => ({ alpha: new Uint8Array(1), w: 1, h: 1 }) } });
     const covers = (WorldScene.prototype as unknown as { coversOf(this: unknown, p: unknown, b: unknown, from: number): { key: string }[] }).coversOf.call(scene, post, { x: 200, y: 40, right: 216, bottom: 64 }, 40);
     expect(covers.map((c) => c.key.split('#')[0])).toEqual(['a-bush']);
   });

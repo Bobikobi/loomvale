@@ -4,7 +4,6 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { app } from '../src/app';
 import { PaintedMount } from '../src/painted';
 import { OccIndex } from '../src/painted-occlude';
-import { SignBoards } from '../src/sign-boards';
 import { WorldScene } from '../src/scenes/world';
 
 vi.mock('phaser', () => {
@@ -70,7 +69,7 @@ describe('the scan of what stands near a body', () => {
     const near = { ...sprite('painted:walls'), depth: 40, active: true, alpha: 1, blendMode: 0, rotation: 0, displayHeight: 16 };
     const body = { ...near, depth: 2, displayHeight: 17 };
     const at = (strip: boolean): number => {
-      const w = Object.assign(Object.create(WorldScene.prototype) as object, { children: { list: [body, near] }, signBoards: new SignBoards(), coverCounts: { scanned: 0 } }) as unknown as { scanNear(p: unknown): unknown[] };
+      const w = Object.assign(Object.create(WorldScene.prototype) as object, { children: { list: [body, near] } }) as unknown as { scanNear(p: unknown): unknown[] };
       (app as { painted?: unknown }).painted = { isStrip: (o: unknown) => strip && o === near };
       return w.scanNear(body).length;
     };

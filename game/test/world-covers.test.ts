@@ -8,7 +8,7 @@ import { SignBoards } from '../src/sign-boards';
 
 vi.mock('phaser', () => {
   const any: unknown = new Proxy(class {}, { get: (t, k) => (k === 'then' ? undefined : k === 'prototype' ? t.prototype : any), apply: () => any });
-  const base: Record<string | symbol, unknown> = { BlendModes: { NORMAL: 0 } };
+  const base: Record<string | symbol, unknown> = { BlendModes: { NORMAL: 0 }, Scenes: { Events: { ADDED_TO_SCENE: 'addedtoscene', REMOVED_FROM_SCENE: 'removedfromscene' } } };
   return new Proxy({ default: any } as Record<string | symbol, unknown>, { get: (t, k) => (k === 'then' ? undefined : (base[k] ?? t[k] ?? any)), has: () => true });
 });
 
@@ -21,22 +21,24 @@ function sprite(x: number, y: number, extra: Record<string, unknown> = {}) {
 
 function scene(list: unknown[]) {
   const w = Object.create(WorldScene.prototype) as Record<string, unknown>;
+  const heard: [string, (g: unknown) => void][] = [];
   Object.assign(w, {
     children: { list },
+    events: { on: (name: string, fn: (g: unknown) => void) => heard.push([name, fn]) },
+    tell: (name: string, g: unknown) => { for (const [n, fn] of heard) if (n === name) fn(g); },
     signBoards: new SignBoards(),
     coverNear: new Map(),
     coverMade: new WeakMap(),
     steadyOf: new WeakMap(),
     coverCounts: { calls: 0, made: 0, kept: 0, checked: 0, wrong: 0, relists: 0, scanned: 0, nearRead: 0, same: 0, sameKey: 0, listed: 0, touched: 0, checkedNear: 0 },
     verifyCovers: true,
-    nearRecs: new WeakMap(),
-    gatherNo: 0,
     inGather: false,
     oldCovers: false,
     frameAlpha: { of: () => alpha },
     time: { now: 0 },
+    gatherAt: 0,
   });
-  return w as unknown as { coversOf(p: unknown, pb: unknown): { key: string }[]; coverCounts: { calls: number; made: number; kept: number; checked: number; wrong: number; relists: number; scanned: number; nearRead: number; touched: number; checkedNear: number }; beginCovers(): void; endCovers(): void; oldCovers: boolean; nearRecs: WeakMap<object, object> };
+  return w as unknown as { coversOf(p: unknown, pb: unknown): { key: string }[]; coverCounts: { calls: number; made: number; kept: number; checked: number; wrong: number; relists: number; scanned: number; nearRead: number; touched: number; checkedNear: number }; beginCovers(): void; endCovers(): void; oldCovers: boolean; children: { list: unknown[] }; time: { now: number }; tell(name: string, g: unknown): void };
 }
 
 describe('coversOf keeps the record of a cover that is unchanged', () => {
@@ -57,7 +59,7 @@ describe('coversOf keeps the record of a cover that is unchanged', () => {
     expect(w.coverCounts.checked).toBe(2);
   });
 
-  it('takes a hanging board for no cover, the long way and the records alike', () => {
+  it('takes a hanging board for no cover, the long way and the table alike', () => {
     const body = sprite(20, 20, { depth: 2 });
     const board = sprite(24, 40, { depth: 6 });
     const w = scene([body, board]);
@@ -100,7 +102,7 @@ describe('coversOf keeps the record of a cover that is unchanged', () => {
 });
 
 
-describe('a gather reads each near thing once, for all its bodies, and gives the covers the long way gives', () => {
+describe('the covers listed by change are the covers the long way gives on a fresh scan of the scene', () => {
   const rect = { x: 0, y: 0, right: 4000, bottom: 4000 };
   // a seeded scene: 300 images spread over 80 x 80 tiles, depths round the bodies', 12 bodies among them
   function random(seed: number) {
@@ -151,33 +153,80 @@ describe('a gather reads each near thing once, for all its bodies, and gives the
     }
   });
 
-  it('reads each thing once a gather: the long way reads each thing once for every body that lists it', () => {
+  it('compares each near thing once a gather for all its bodies, and lists again only the bodies a change touches', () => {
     const { things, bodies } = random(5);
     const fresh = scene(things);
     const old = scene(things);
-    fresh.beginCovers();
     old.beginCovers();
     old.oldCovers = true;
-    for (const b of bodies) {
-      fresh.coversOf(b, rect);
-      old.coversOf(b, rect);
-    }
-    expect(fresh.coverCounts.nearRead).toBe(old.coverCounts.nearRead);
-    expect(old.coverCounts.touched).toBe(old.coverCounts.nearRead);
-    // the 12 bodies stand in a 20 x 20 tile corner: they list many of the same things
-    expect(fresh.coverCounts.touched).toBeLessThan(fresh.coverCounts.nearRead / 2);
-    expect(fresh.coverCounts.touched).toBeLessThanOrEqual(things.length);
-    // a second gather reads them again, in place: the records are the same objects
-    const rec = fresh.nearRecs.get(things[40]!);
-    const before = fresh.coverCounts.touched;
-    fresh.endCovers();
-    fresh.beginCovers();
-    for (const b of bodies) fresh.coversOf(b, rect);
-    expect(fresh.coverCounts.touched).toBeGreaterThan(before);
-    expect(fresh.nearRecs.get(things[40]!)).toBe(rec);
+    for (const b of bodies) old.coversOf(b, rect);
+    old.endCovers();
+    const gather = (): { nearRead: number; touched: number; relists: number } => {
+      const { nearRead, touched, relists } = fresh.coverCounts;
+      fresh.beginCovers();
+      for (const b of bodies) fresh.coversOf(b, rect);
+      fresh.endCovers();
+      const c = fresh.coverCounts;
+      return { nearRead: c.nearRead - nearRead, touched: c.touched - touched, relists: c.relists - relists };
+    };
+    expect(gather().relists).toBe(bodies.length);
+    const still = gather();
+    // every thing once, near a body or in the table's round; the 12 bodies stand in one corner, and the old way reads the things there for each of them
+    expect(still.touched).toBeLessThanOrEqual(things.length);
+    expect(still.nearRead).toBeLessThan(old.coverCounts.nearRead / 2);
+    expect(still.relists).toBe(0);
+    // a thing that goes from before every body touches those it covered, and no more
+    things[40]!.visible = false;
+    expect(gather().relists).toBeLessThan(bodies.length);
+    expect(fresh.coverCounts.wrong).toBe(0);
   });
 
-  it('a record is valid for its gather only: a change inside a gather shows in the next one, and a call outside a gather is a gather of its own', () => {
+  const small = { x: 12, y: 4, right: 28, bottom: 20 };
+  const far = (): ReturnType<typeof sprite>[] => Array.from({ length: 400 }, (_, i) => sprite(4000 + i * 20, 4000, { depth: 6 }));
+
+  it('the proof switch scans the scene afresh: a thing that jumped over a body from far off, not compared yet, counts as wrong', () => {
+    const body = sprite(20, 20, { depth: 2 });
+    const things = far();
+    const w = scene([body, ...things]);
+    expect(w.coversOf(body, small)).toHaveLength(0);
+    // the last of the list: the table's round comes to it after some gathers
+    Object.assign(things[399]!, { x: 24, y: 24 });
+    expect(w.coversOf(body, small)).toHaveLength(0);
+    expect(w.coverCounts.wrong).toBe(1);
+    for (let i = 0; i < 16; i++) w.coversOf(body, small);
+    expect(w.coversOf(body, small)).toHaveLength(1);
+  });
+
+  it('after a while with no gather everything is compared: what came near meanwhile is a cover in the first frame', () => {
+    const body = sprite(20, 20, { depth: 2 });
+    const things = far();
+    const w = scene([body, ...things]);
+    w.coversOf(body, small);
+    Object.assign(things[399]!, { x: 24, y: 24 });
+    w.time.now += 1000;
+    expect(w.coversOf(body, small)).toHaveLength(1);
+    expect(w.coverCounts.wrong).toBe(0);
+  });
+
+  it('takes what the scene adds and lets go what it takes away, and a layer\'s own thing is no cover', () => {
+    const body = sprite(20, 20, { depth: 2 });
+    const w = scene([body]);
+    expect(w.coversOf(body, small)).toHaveLength(0);
+    const bush = sprite(24, 24, { depth: 6, displayList: w.children });
+    const twin = sprite(24, 24, { depth: 6, displayList: {} });
+    w.children.list.push(bush);
+    w.tell('addedtoscene', bush);
+    w.tell('addedtoscene', twin);
+    expect(w.coversOf(body, small)).toHaveLength(1);
+    // the layer lets its twin go, and the scene the bush
+    w.tell('removedfromscene', twin);
+    w.children.list.pop();
+    w.tell('removedfromscene', bush);
+    expect(w.coversOf(body, small)).toHaveLength(0);
+    expect(w.coverCounts.wrong).toBe(0);
+  });
+
+  it('a thing is compared once a gather: a change inside a gather shows in the next one, and a call outside a gather is a gather of its own', () => {
     const body = sprite(20, 20, { depth: 2 });
     const bush = sprite(24, 40, { depth: 6 });
     const w = scene([body, bush]);
