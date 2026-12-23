@@ -5531,7 +5531,7 @@ export class PaintedMount {
   }
 
   /** A walls layer's alpha at its own pixel, a block of 128 at a time; with `known` a block nobody has read counts as solid. */
-  private wallAlpha(key: string, x: number, y: number, known: boolean): number {
+  private wallAlpha(key: string, x: number, y: number, known = false): number {
     const frame = this.world.textures.getFrame(key);
     let blocks = this.airWalls.get(frame);
     if (!blocks) this.airWalls.set(frame, (blocks = new Map()));

@@ -87,8 +87,8 @@ export interface MistForce {
 }
 /** The night's, a value of its own: the day's changes never move it. */
 export const MIST_NIGHT: MistForce = { peak: 0, heart: 0, lift: 0 };
-/** The day's, laid over the same form: all 0 is the form as it is. */
-export const MIST_DAY: MistForce = { peak: 0, heart: 0, lift: 0 };
+/** The day's (decisions/2026-12-23-valley-mist-thicker-by-day.md): 68% of the view at the old bridge lies under it at 10:00, 61% with all 0, and the clear circle stays as it was. */
+export const MIST_DAY: MistForce = { peak: 0.5, heart: 0.5, lift: 0.1 };
 
 /** The force between the two, `day` 1 by day and 0 by night, as the program takes it: the peak's share, the heart's slope and the lift. */
 export function mistForce(day: number, by: MistForce = MIST_DAY, night: MistForce = MIST_NIGHT): [number, number, number] {
