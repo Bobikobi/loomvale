@@ -6090,6 +6090,7 @@ export class WorldScene extends Phaser.Scene {
     const { x, y } = this.player ?? this.gatherOf;
     const jumped = Math.abs(x - this.gatherOf.x) > GATHER_JUMP || Math.abs(y - this.gatherOf.y) > GATHER_JUMP;
     (this.coverField ??= this.makeCoverField()).begin(jumped || now - this.gatherAt > GATHER_GAP_MS, now !== this.gatherAt);
+    if (this.wild) this.coverField.look(this.wild.sprites());
     this.gatherAt = now;
     this.gatherOf.x = x;
     this.gatherOf.y = y;

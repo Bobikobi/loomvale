@@ -150,13 +150,23 @@ describe('the covers listed by change', () => {
       return f.over(body, boxOf(body), body.depth).map((r) => r.o.id);
     };
     covers();
-    // it went out of sight and came back once in its life, long ago
-    animal.visible = false;
-    for (let i = 0; i < 40; i++) covers();
-    animal.visible = true;
+    // it took one step in its life, long ago
+    animal.x += 1;
     for (let i = 0; i < 400; i++) expect(covers()).toEqual([]);
     Object.assign(animal, { x: 1000, y: 1004, depth: body.depth + 1 });
     expect(covers()).toEqual([animal.id]);
+  });
+
+  it('an animal hidden since the start that comes into sight before a body is its cover once the scene names it', () => {
+    const body = thing(1000, 1000);
+    const animal = thing(3000, 3000, { visible: false });
+    const f = field([body, ...Array.from({ length: 400 }, (_, i) => thing(6000 + i * 40, 6000)), animal]);
+    f.begin();
+    f.over(body, boxOf(body), body.depth);
+    Object.assign(animal, { x: 1000, y: 1004, depth: body.depth + 1, visible: true });
+    f.begin();
+    f.look([animal]);
+    expect(f.over(body, boxOf(body), body.depth).map((r) => r.o.id)).toEqual([animal.id]);
   });
 
   it('a body asked for at two depths keeps a list for each', () => {
