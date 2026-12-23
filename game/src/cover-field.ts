@@ -118,8 +118,8 @@ interface Kept<O extends CoverThing> {
 
 /** A cell's side in world px: two tiles. */
 const CELL = 2 * T;
-/** How far round a body's box things are compared every gather: a still thing nearer than this may start to cover it, with one move, within the frame. */
-const ROUND = 2 * T;
+/** How far round a body's box things are compared every gather: a still thing nearer than this may start to cover it, with one move, within the frame. No thing goes a tile in a frame, and what moved before or lives is compared wherever it is (`hot`, `look`). */
+const ROUND = T;
 /** A thing over more cells than this (a veil, a sky) lies in none and is compared every gather. */
 const WIDE = 64;
 /** One part in this many of all the things is compared each gather, near or far. */
