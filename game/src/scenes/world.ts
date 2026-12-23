@@ -2539,9 +2539,9 @@ export class WorldScene extends Phaser.Scene {
         inside: h.inside,
         jumped,
         seen: way.some(([x, y]) => this.cameras.main.worldView.contains(x, y) || this.cameras.main.worldView.contains(x, y - T)),
-        // one door swings for one character at a time
-        walks: pace !== undefined && !this.homeDoor,
-        clear: !onWay(way, [this.player.x, this.player.y], T * 0.6),
+        walks: pace !== undefined,
+        // one door swings for one character at a time: the next one waits their turn
+        clear: !this.homeDoor && !onWay(way, [this.player.x, this.player.y], T * 0.6),
       });
       if (move === 'place') this.placeHome(h, want);
       else if (move === 'walk' && pace) {

@@ -43,14 +43,14 @@ export function homePace(person: string | undefined, sheets: Sheets | undefined)
 }
 
 /**
- * What a character's home still lacks before they may walk through its door: a walk sheet from the side, from behind and from the front, and their own pace. Empty when nothing is missing.
+ * What a character's home still lacks before they may walk through its door: a walk sheet and a standing one (someone in the way stops them) from the side, from behind and from the front, and their own pace. Empty when nothing is missing.
  * The build refuses a home that lacks any (tools/src/assemble.ts), so nobody is seen to change place with no walk.
  */
 export function walkMissing(spriteRef: string, has: (ref: string) => boolean): string[] {
   const spec = personOf(spriteRef);
   if (!spec) return ['sheets of their own (game/src/townsfolk.ts PEOPLE)'];
   const kit = spriteRef.slice(0, spriteRef.indexOf(':') + 1);
-  const missing = WALK_VIEWS.map((v) => `${kit}${sheetPath(spec.person, 'walk', v)}`).filter((ref) => !has(ref));
+  const missing = (['walk', 'idle'] as const).flatMap((set) => WALK_VIEWS.map((v) => `${kit}${sheetPath(spec.person, set, v)}`)).filter((ref) => !has(ref));
   if (!WALK_PACE[spec.person]) missing.push(`a pace for "${spec.person}" (game/src/townwalk.ts WALK_PACE)`);
   return missing;
 }
@@ -65,7 +65,7 @@ export interface MoveAsk {
   seen: boolean;
   /** a walk is drawn for them and motion is on */
   walks: boolean;
-  /** nobody stands on the way between their place and their door */
+  /** nobody stands on the way between their place and their door, and nobody else is on a way of their own */
   clear: boolean;
 }
 

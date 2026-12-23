@@ -70,6 +70,9 @@ describe('nobody gets a home before their walk to its door is drawn', () => {
     const [left, back, front] = ['left', 'back', 'front'].map((v) => `core/base-kit:chars/maru_walk_${v}`);
     expect(walkMissing(elder, () => false).slice(0, 3)).toEqual([left, back, front]);
     expect(walkMissing(elder, (ref) => ref !== back)).toContain(back);
+    // someone in the way stops them, and then they stand: a standing sheet from each side is needed too
+    const stand = back!.replace('_walk_', '_idle_');
+    expect(walkMissing(elder, (ref) => ref !== stand)).toContain(stand);
     expect(walkMissing(elder, () => true).filter((m) => m.includes('chars/'))).toEqual([]);
     expect(walkMissing('core/base-kit:chars/nobody', () => true)).toHaveLength(1);
   });
