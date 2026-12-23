@@ -57,7 +57,7 @@ export class PaintedFlecks {
       const w = c.spr.displayWidth;
       const left = c.spr.x - w * c.spr.originX;
       const top = c.spr.y - c.spr.displayHeight * c.spr.originY;
-      const seen = gain > 0 && c.spr.visible && left < view.right && left + w > view.x && top < view.bottom && top + c.spr.displayHeight > view.y;
+      const seen = gain > 0 && c.spr.visible && c.spr.alpha > 0 && left < view.right && left + w > view.x && top < view.bottom && top + c.spr.displayHeight > view.y;
       if (seen && c.read !== c.spr.texture.key && reads > 0) {
         reads -= 1;
         this.read(c);

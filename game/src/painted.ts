@@ -40,7 +40,7 @@ import { ShadeCopies, bladeShade, maskRows } from './painted-blades-core';
 import type { CoverBakeAsk, CoverBaked, CoverMasksAsk, ShadeAsk, ShadeRead } from './shade-worker';
 import { PaintedCuts, platedSheet, platedUnits, readCuts, wearsCut, type CutsLoad } from './painted-cuts';
 import type { PaintedPool } from './painted-pool';
-import { fallenCover, joinTrees, parseTrees, restampBox, tileKey, type Shape, type TreesFile } from './painted-fall';
+import { fallenCover, joinTrees, meets, parseTrees, restampBox, tileKey, type Shape, type TreesFile } from './painted-fall';
 import { PaintedWoods, WOODS_KEY, readWoods, woodsFeet, type WoodsLoad } from './painted-woods';
 import * as Phaser from 'phaser';
 import { cutFromPainted, idleEmitter, keptInPainted } from './idle-air';
@@ -2375,6 +2375,8 @@ export class PaintedMount {
     this.treesFile = parseTrees(raw, this.scene.id);
     if (raw && !this.treesFile) console.warn(`painted: ${this.scene.id}'s trees file is not one this game reads: the kit's oaks stand in their place`);
     this.trees = this.baseMode ? joinTrees(this.treesFile, this.pictureIds, this.scene.objects) : new Map();
+    const all = [...this.trees.values()];
+    this.fallNeeds = new Set(all.length ? this.scene.objects.filter((p) => all.some((o) => p === o || this.crownNear(o, p))).map((p) => p.i) : []);
     const lost = this.baseMode ? (this.treesFile?.trees.length ?? 0) - this.trees.size : 0;
     if (lost) console.warn(`painted: ${lost} trees of ${this.scene.id}'s file are no piece of this land`);
   }
@@ -2386,7 +2388,14 @@ export class PaintedMount {
   /** the forest floor's own masks, every tree standing; those with the felled trees out of them wait in `coverNext` until their first shade is laid (coverBaked), so the picture and the figure turn together */
   private coverWhole?: CoverMasks;
   private coverNext?: CoverMasks;
+  /** the masks the last bake was asked with */
+  private coverAsked?: CoverMasks;
   private fallCoverStale = false;
+  /** a felled tree is still in the forest floor's masks, because a crown near it has not been read yet: they are worked out again when one of `fallNeeds` arrives */
+  private fallWaits = false;
+  /** the trees that can fall and every crown their part of the forest floor is worked out from, by object number; their alpha is kept when their unit goes */
+  private fallNeeds: ReadonlySet<number> = new Set();
+  private readonly fallAlpha = new Map<number, Uint8Array>();
   private fallCoverJob?: Generator<void, CoverMasks, void>;
 
   /** Where the painting's own tree of a node's tile has its foot, in world units; undefined where the painting has none and the kit's oak stands. */
@@ -2446,16 +2455,21 @@ export class PaintedMount {
 
   /** What a piece covers of the land, from its alpha as read; undefined until its unit's alpha is in. */
   private shapeOfPiece(o: PaintedObject): Shape | undefined {
-    const alpha = this.tiles ? this.pieceAlpha.get(o.i) : this.sheetAlpha && Uint8Array.from({ length: o.w * o.h }, (_, at) => this.alphaAt(o, Math.floor(at / o.w), at % o.w));
+    const alpha = this.tiles ? this.pieceAlpha.get(o.i) ?? this.fallAlpha.get(o.i) : this.sheetAlpha && Uint8Array.from({ length: o.w * o.h }, (_, at) => this.alphaAt(o, Math.floor(at / o.w), at % o.w));
     return alpha && { x0: o.x0, y0: o.y0, w: o.w, h: o.h, alpha };
   }
 
-  /** The pieces that stand now and meet a box round `o`, grown by `by` scene px. */
-  private shapesNear(o: PaintedObject, by: number, want: (o: PaintedObject) => boolean = () => true): Shape[] {
+  /** A crown that the forest floor's shade round tree `o` is read from (fallenCover's box). */
+  private crownNear(o: PaintedObject, p: PaintedObject): boolean {
+    const by = 2 * (COVER.span + 8 * COVER.half) + 8;
+    return CANOPY.has(p.kind) && meets({ x0: o.x0 - by, y0: o.y0 - by, w: o.w + 2 * by, h: o.h + 2 * by }, p);
+  }
+
+  /** The pieces that stand now, their unit loaded, and meet the box of `o`: what the lamps' mask holds there. */
+  private shapesOn(o: PaintedObject): Shape[] {
     const out: Shape[] = [];
     for (const p of this.scene.objects) {
-      if (p.x0 >= o.x0 + o.w + by || p.x0 + p.w <= o.x0 - by || p.y0 >= o.y0 + o.h + by || p.y0 + p.h <= o.y0 - by) continue;
-      if (this.isCleared(p.i) || !want(p)) continue;
+      if (!meets(o, p) || this.isCleared(p.i) || (this.tiles && !this.pieceAlpha.has(p.i))) continue;
       const s = this.shapeOfPiece(p);
       if (s) out.push(s);
     }
@@ -2467,19 +2481,36 @@ export class PaintedMount {
     const whole = this.coverWhole;
     if (!whole || (!this.fallCoverStale && !this.fallCoverJob)) return false;
     // a load with felled trees waits for the pieces' alpha, so its first shade is already without them
-    if (!this.settled() || this.alphaQueue.length || this.alphaJob) return false;
+    if (this.tiles && (!this.settled() || this.alphaQueue.length || this.alphaJob)) return false;
     if (this.fallCoverStale) {
       this.fallCoverStale = false;
-      const down = [...this.trees.values()].filter((o) => this.felled.has(o.i));
-      const fallen = down.map((o) => this.shapeOfPiece(o)).filter((s) => s !== undefined);
+      const fallen: Shape[] = [];
       const near = new Map<number, Shape>();
-      const by = 2 * (whole.cfg.span + 8 * whole.cfg.half) + 8;
-      for (const o of down) for (const s of this.shapesNear(o, by, (p) => CANOPY.has(p.kind))) near.set(s.y0 * this.scene.width + s.x0, s);
+      this.fallWaits = false;
+      for (const o of this.trees.values()) {
+        if (!this.felled.has(o.i)) continue;
+        const own = this.shapeOfPiece(o);
+        const crowns = this.scene.objects.filter((p) => p !== o && this.crownNear(o, p));
+        const shapes = crowns.map((p) => this.shapeOfPiece(p));
+        // with a crown unread its shade would be taken for the fallen tree's: the tree stays in the masks until it is read
+        if (!own || shapes.includes(undefined)) {
+          this.fallWaits = true;
+          continue;
+        }
+        fallen.push(own);
+        crowns.forEach((p, k) => { if (!this.isCleared(p.i)) near.set(p.i, shapes[k]!); });
+      }
       this.fallCoverJob = fallenCover(whole, this.scene.width, this.scene.height, fallen, [...near.values()]);
     }
     const r = this.fallCoverJob!.next();
     if (!r.done) return true;
     this.fallCoverJob = undefined;
+    // a bake of the masks these replace is out and will not be laid: the sun is asked for again
+    if (this.coverNext && this.coverNext === this.coverAsked) {
+      this.coverJob = undefined;
+      this.coverSun = '';
+      this.litMinute = -1;
+    }
     this.coverNext = r.value === this.coverM ? undefined : r.value;
     return true;
   }
@@ -2849,6 +2880,8 @@ export class PaintedMount {
         if (!at || at[0] !== ui) return;
         this.stand?.drop(i);
         this.sprites[i]?.setTexture('__DEFAULT').setVisible(false);
+        const alpha = this.pieceAlpha.get(i);
+        if (alpha && this.fallNeeds.has(i)) this.fallAlpha.set(i, alpha);
         this.pieceAlpha.delete(i);
         this.standingFull = true;
         this.standingStale = true;
@@ -3126,6 +3159,7 @@ export class PaintedMount {
     // the first shade of a load with felled trees is made once their masks are, not before
     if (!this.coverSun && (this.fallCoverStale || this.fallCoverJob)) return;
     this.coverSun = k;
+    this.coverAsked = m;
     if (this.stream) {
       // a streamed land bakes it in the shade worker, or without one in slices inside the frame's budget (stepCoverBake); the shade shown stays the last one until the new one is whole
       if (this.askCoverBake(m, d.sx, d.sy)) return;
@@ -4345,6 +4379,7 @@ export class PaintedMount {
     this.standingMask ??= new Uint8Array(this.scene.width * this.scene.height);
     if (!this.standingFull) yield* this.stampStanding(arrived, true);
     this.standingStale = true;
+    if (this.fallWaits && arrived.some((o) => this.fallNeeds.has(o.i))) this.fallCoverStale = true;
     this.litMinute = -1;
   }
 
@@ -4688,7 +4723,7 @@ export class PaintedMount {
    */
   private stepStanding(): boolean {
     if (!this.standingJob) {
-      if (!this.standingStale || !this.settled() || !this.hasAlpha()) return false;
+      if (!this.standingStale || (this.tiles && !this.settled()) || !this.hasAlpha()) return false;
       this.standingStale = false;
       this.standingJob = this.standingSlices();
     }
@@ -4755,6 +4790,8 @@ export class PaintedMount {
       this.standingMask.fill(0);
       this.standingFull = false;
       this.standingDirty = [];
+      // the lamps by the trees that went or came in the same pass are told as well
+      for (const o of this.fallBoxes) fell.push({ x0: o.x0, y0: o.y0, x1: o.x0 + o.w, y1: o.y0 + o.h });
       this.fallBoxes = [];
       yield* this.stampStanding(this.scene.objects, true);
       rects = this.standingField ? [{ x0: 0, y0: 0, x1: width, y1: height }] : this.standingDirty;
@@ -4764,7 +4801,7 @@ export class PaintedMount {
       // the trees that fell or grew again: each one's box made aside and written in one step with its rectangle, what went as well as what came
       for (let o = this.fallBoxes.shift(); o; o = this.fallBoxes.shift()) {
         if (this.standingMask && this.shapeOfPiece(o)) {
-          const r = restampBox(this.standingMask, width, height, o, this.shapesNear(o, 0));
+          const r = restampBox(this.standingMask, width, height, o, this.shapesOn(o));
           if (r) {
             this.standingDirty.push(r);
             fell.push(r);
@@ -5073,7 +5110,7 @@ export class PaintedMount {
     if (!this.hasAlpha()) return;
     // the painting's whole wood neither shades another piece's foot nor is shaded by one (see afterCasters)
     const mass = objs.map((o) => this.massOf(o));
-    const shaded = this.hold.has('shadow') ? undefined : (this.footShade ??= new FootShade(objs)).at(l, mass, (j, r, c) => this.alphaAt(objs[j]!, r, c) >= 128);
+    const shaded = this.hold.has('shadow') ? undefined : (this.footShade ??= new FootShade(objs)).at(l, mass, (j, r, c) => !this.felled.has(objs[j]!.i) && this.alphaAt(objs[j]!, r, c) >= 128);
     objs.forEach((o, i) => {
       const s = shaded?.[i] ?? 0;
       let v = 1 - s * l.al * this.sunWeather * 0.85;

@@ -6,6 +6,7 @@ import { describe, expect, test } from 'vitest';
 import { newState } from '@game/kernel';
 import { loadBundle } from '../../tools/test/helpers/world';
 import { nodeLook } from '../src/growth';
+import { kitFeetOf } from '../src/kit-feet';
 import { COVER, coverMasks, type CoverMasks } from '../src/painted-cover';
 import { fallenCover, joinTrees, lightMeets, parseTrees, restampBox, tileKey, type Shape } from '../src/painted-fall';
 import { parsePieces } from '../src/painted-pieces';
@@ -137,6 +138,18 @@ describe('the node', () => {
   test('it is an oak that is back after one game day, and its stump keeps its full colour and stands up', () => {
     expect(r).toMatchObject({ painted: true, solid: false, output: 'core/log', yield: 3, tool: 'axe', respawn_ms: bundle.params.day_length_ms });
     expect(nodeLook(r, r.respawn_ms)).toEqual({ sprite: r.sprite_empty, alpha: 1, flat: false });
+  });
+
+  test("the kit gives it no foot of its own while the painting draws it, and a tree's and a stump's foot where the painting has no piece for it", () => {
+    const own = { ...bundle, map: { ...bundle.map, props: [] }, instances: Object.fromEntries(nodes) };
+    const foot = { left: -2, right: 6, below: 0 };
+    const [first] = nodes[0]!;
+    const at = (onPainting: (id: string) => boolean, down: boolean): number =>
+      kitFeetOf(own, () => foot, onPainting)({ tick: 0, state: { nodes: down ? { [first]: { readyAt: r.respawn_ms, draws: 1 } } : {} } as never }).length;
+    expect(at(() => true, false)).toBe(0);
+    const one = at((id) => id !== first, false);
+    expect(one).toBeGreaterThan(0);
+    expect(at((id) => id !== first, true)).toBe(one);
   });
 
   test('a mark for logs points at an oak of the map while one stands, though a tree of the painting is nearer', () => {

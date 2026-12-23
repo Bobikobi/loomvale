@@ -66,7 +66,7 @@ export interface Shape {
 
 const SOLID = 128;
 
-const meets = (a: { x0: number; y0: number; w: number; h: number }, b: { x0: number; y0: number; w: number; h: number }): boolean =>
+export const meets = (a: { x0: number; y0: number; w: number; h: number }, b: { x0: number; y0: number; w: number; h: number }): boolean =>
   a.x0 < b.x0 + b.w && b.x0 < a.x0 + a.w && a.y0 < b.y0 + b.h && b.y0 < a.y0 + a.h;
 
 /** Writes a 1 into `out` (a picture of `box`, `box.w` across) wherever a shape is opaque. */

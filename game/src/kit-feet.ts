@@ -47,8 +47,8 @@ function discsAt(foot: Foot | undefined, x: number, bottom: number, flip: boolea
   }));
 }
 
-/** Measure each used frame once and place its foot with the same origin and flip as its drawing. */
-export function kitFeetOf(b: Bundle, read: (ref: string) => Foot | undefined) {
+/** Measure each used frame once and place its foot with the same origin and flip as its drawing. `onPainting` says which nodes of the painting's trees the painting really draws. */
+export function kitFeetOf(b: Bundle, read: (ref: string) => Foot | undefined, onPainting: (id: string) => boolean = () => true) {
   const measured = new Map<string, Foot | undefined>();
   const measure = (ref: string) => {
     if (!measured.has(ref)) measured.set(ref, read(ref));
@@ -61,11 +61,11 @@ export function kitFeetOf(b: Bundle, read: (ref: string) => Foot | undefined) {
     .flatMap((p) => place(p.sprite, p.x, p.y, p.w, p.h));
   const nodes = Object.entries(b.instances).flatMap(([id, inst]) => {
     const resource = inst.kind === 'resource' ? b.resources[inst.source] : undefined;
-    // a tree of the painting stands on the painting's own trunk circle, grown or cut
-    if (!resource || resource.painted) return [];
+    // a tree of the painting stands on the painting's own trunk circle, grown or cut; one the painting has no piece for is a kit tree, with a kit tree's foot
+    if (!resource || (resource.painted && onPainting(id))) return [];
     const standing = drawingAt(b, id)!;
     const refs = [standing];
-    if (resource.solid && resource.sprite_empty) refs.push(resource.sprite_empty, ...(resource.growth ?? []));
+    if ((resource.solid || resource.painted) && resource.sprite_empty) refs.push(resource.sprite_empty, ...(resource.growth ?? []));
     const stages = new Map(refs.map((ref) => [ref, place(ref, inst.x, inst.y, 1, 1, resource.sprite)]));
     return [{ id, resource, standing, stages }];
   });

@@ -148,7 +148,9 @@ function pairEffort(b: Bundle, raceId: string, pocketId: string): { ms: number; 
       if (st.kind === 'bring') {
         const nodes = Object.values(b.instances).filter((inst) => inst.kind === 'resource' && b.resources[inst.source]?.output === st.item);
         const paths = nodes.map((n) => ({ n, path: walkTo(b, here, { x: n.x, y: n.y, w: 1, h: 1 }) })).filter((x) => x.path);
-        const best = paths.sort((x, y) => x.path!.length - y.path!.length)[0];
+        // a tree of the painting counts only where nothing else gives the thing, as the quest's mark has it (game/src/targets.ts)
+        const marked = paths.filter((x) => !b.resources[x.n.source]!.painted);
+        const best = (marked.length ? marked : paths).sort((x, y) => x.path!.length - y.path!.length)[0];
         if (!best) {
           lost = true;
           continue;
