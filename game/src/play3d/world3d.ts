@@ -38,7 +38,7 @@ import { campMarkers } from '../camp-markers';
 import type { Effective } from '../settings';
 import { sound, type Heard } from '../audio';
 import { BLOW_GAIN } from '../audio/heard';
-import { SONG_OF, crossfadeMs, musicState, signalsOf, type MusicState } from '../audio/state';
+import { MusicHold, SONG_OF, crossfadeMs, musicState, signalsOf } from '../audio/state';
 import { DIG_SPOT_SPRITE, RICH } from '../config';
 import { FightWordLayer, type FightWordPoint } from '../fight-word-layer';
 import { DIRS, type Dir } from '../input';
@@ -268,7 +268,7 @@ export class World3D implements WorldView {
   private fell = false;
   private wasNight: boolean | undefined;
   /** the music's state asked for last (audio/state.ts) */
-  private musicNow: MusicState | undefined;
+  private readonly musicHold = new MusicHold();
   private readonly hazards: { id: string; kind: string; art: THREE.Object3D; frames: number; top: number; wolf?: { idle: THREE.AnimationAction | null; body: THREE.Object3D; eyes: THREE.Object3D } }[] = [];
   private prompt = '';
   private hinted = new Set<string>();
@@ -594,7 +594,7 @@ export class World3D implements WorldView {
     this.auto = null;
     this.held.clear();
     this.lanternFor = undefined;
-    this.musicNow = undefined;
+    this.musicHold.reset();
     this.hinted.clear();
     this.inside.clear();
     this.unbind = [
@@ -1028,12 +1028,8 @@ export class World3D implements WorldView {
       sound.ambience(dark ? 'night' : 'day');
     }
     // the music follows the state as in the pixel game (audio/state.ts); only a started session reaches here
-    const state = musicState(signalsOf(this.b, s.state, dark));
-    if (state !== this.musicNow) {
-      const from = this.musicNow;
-      this.musicNow = state;
-      sound.music(SONG_OF[state], crossfadeMs(from, state));
-    }
+    const change = this.musicHold.take(musicState(signalsOf(this.b, s.state, dark)), performance.now());
+    if (change) sound.music(SONG_OF[change.to], crossfadeMs(change.from, change.to));
     sound.playBegan();
     this.showHazards(s);
     this.placeLantern(s);
