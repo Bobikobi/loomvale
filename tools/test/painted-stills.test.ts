@@ -1,7 +1,7 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { BEATS_AT_START, FADES_LEFT, holds, meanOf, notTaken, solidOn } from '../src/painted-stills';
+import { BEATS_AT_START, FADES_LEFT, NOTE_FADES, holds, meanOf, notTaken, solidOn } from '../src/painted-stills';
 import { knownHolds } from '../src/pixel-compare';
 import { byPage, dayFor, MAX_STILLS, minuteOf, pageQuery, readSize, readStills } from '../src/still-list';
 
@@ -111,32 +111,41 @@ describe('what a page shows', () => {
 });
 
 describe('a still is not a matter of the moment', () => {
-  /** The page's world with one marker beating from 0.3 to 0.6, caught at `alpha`, and one fade that runs to its end. */
-  const page = (alpha: number, fading: boolean) => {
+  const data = (key: string, start: number, state = 'playing') => [{ key, start, targetIndex: 0, isPendingRender: () => state === 'pending', isDelayed: () => state === 'delayed' }];
+  /** The page's world with one marker beating from 0.3 to 0.6, caught at `alpha`, two beats that have not begun, and a list to add to. */
+  const page = (alpha: number) => {
     const marker = { alpha };
-    const smoke = { alpha: 0.7 };
-    const data = (key: string, start: number, current: number | null, pending = false) => [{ key, start, current, targetIndex: 0, isPendingRender: () => pending }];
-    const beat = { isInfinite: true, isPlaying: () => true, targets: [marker], data: data('alpha', 0.3, alpha) };
-    // a beat that has not begun knows no first value yet
     const later = { alpha: 0.55 };
-    const unborn = { isInfinite: true, isPlaying: () => true, targets: [later], data: data('alpha', 0, null, true) };
-    const fade = { isInfinite: false, isPlaying: () => fading, targets: [smoke], data: data('alpha', 1, 0.7) };
-    const window = { __game: { world: { tweens: { getTweens: () => [beat, unborn, fade] } } } };
+    const delayed = { alpha: 0.8 };
+    const tweens: object[] = [
+      { isInfinite: true, isPlaying: () => true, targets: [marker], data: data('alpha', 0.3) },
+      // a beat that has not begun knows no first value yet: Phaser holds 0 there
+      { isInfinite: true, isPlaying: () => true, targets: [later], data: data('alpha', 0, 'pending') },
+      { isInfinite: true, isPlaying: () => true, targets: [delayed], data: data('alpha', 0, 'delayed') },
+    ];
+    const window = { __game: { world: { tweens: { getTweens: () => tweens } } } };
     const run = (js: string): unknown => new Function('window', `return ${js}`)(window);
-    return { run, marker, smoke, later };
+    return { run, tweens, marker, later, delayed };
   };
   it("shows an empty camp slot's marker the same, whenever it is caught (the pair of 23.12: the chest and the stones, half there in one, nearly gone in the other)", () => {
     for (const caught of [0.58, 0.31]) {
-      const p = page(caught, false);
+      const p = page(caught);
       p.run(BEATS_AT_START);
       expect(p.marker.alpha).toBe(0.3);
       expect(p.later.alpha).toBe(0.55);
-      expect(p.smoke.alpha).toBe(0.7);
+      expect(p.delayed.alpha).toBe(0.8);
     }
   });
-  it('waits for a fade that ends, and not for a beat that never does', () => {
-    expect(page(0.4, true).run(FADES_LEFT)).toBe(1);
-    expect(page(0.4, false).run(FADES_LEFT)).toBe(0);
+  it('waits for a fade the scene began with, and not for a beat, a bird that crosses or an eye that opens later', () => {
+    const p = page(0.4);
+    let on = true;
+    p.tweens.push({ isInfinite: false, isPlaying: () => on, targets: [{}], data: data('alpha', 1) });
+    p.tweens.push({ isInfinite: false, isPlaying: () => true, targets: [{}], data: data('x', 0) });
+    p.run(NOTE_FADES);
+    p.tweens.push({ isInfinite: false, isPlaying: () => true, targets: [{}], data: data('alpha', 0) });
+    expect(p.run(FADES_LEFT)).toBe(1);
+    on = false;
+    expect(p.run(FADES_LEFT)).toBe(0);
   });
 });
 

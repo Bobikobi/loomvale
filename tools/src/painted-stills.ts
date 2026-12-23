@@ -10,7 +10,7 @@
  *
  * It works without a GPU, which is what `pnpm remote stills` uses. There the first scene of a page costs minutes and the next ones little, so scenes that need the
  * same page (the same race, switches, levers, clouds and torch) are taken from one page, whatever their order in the list. The clock of the day is held at the scene's hour.
- * One-time fades are waited for and endless beats are shown at their first value, so a pair differs by its builds and not by the moment.
+ * The fades that run as a scene begins are waited for and endless beats are shown at their first value, so a pair differs by its builds and not by the moment.
  * A scene that did not take (the hour, the weather, a fire, her light, her in the view) is left out and the run ends with 1: no picture is kept under a name it does not show.
  *
  * DIR/<a|b>/<name>.png, or DIR/<name>.png without --beside, and DIR/stills.json: the renderer, each scene's facts and time, and the differing pixels.
@@ -43,13 +43,18 @@ const PUT_OUT = `(() => { const w = window.__game.world, burned = w.lanternFor !
 
 /** A reward of the story holds the camera at a stone, closer than her own view: true while it does. */
 const VIEW_HELD = `window.__game.world.stoneHeld === true`;
-/** How many of the world's one-time fades and moves still run. One without an end (`repeat: -1`) never rests, so it is not waited for: BEATS_AT_START holds it. */
-export const FADES_LEFT = `window.__game.world.tweens.getTweens().filter((t) => !t.isInfinite && t.isPlaying()).length`;
+/**
+ * The one-time fades (a tween of `alpha`) that run as a scene begins, kept once a scene: only these are waited for. A bird that crosses or an eye that opens later is the
+ * land's own life, never at an end, and waiting for it could last for ever. A beat without an end (`repeat: -1`) never rests either: BEATS_AT_START holds it.
+ */
+export const NOTE_FADES = `(window.__fades = window.__game.world.tweens.getTweens().filter((t) => !t.isInfinite && t.data.some((d) => d.key === 'alpha')), 1)`;
+/** How many of them still run. */
+export const FADES_LEFT = `window.__fades.filter((t) => t.isPlaying()).length`;
 /**
  * Every endless beat of the world shown at its first value (an empty camp slot's marker goes from 0.3 to 0.6 and back for ever, the mist of a slot breathes), so two stills never
  * catch it at two moments. Only the drawn value is written, from what the beat itself began at: the beat goes on from where it was. One that has not begun yet is still at that value.
  */
-export const BEATS_AT_START = `(() => { for (const t of window.__game.world.tweens.getTweens()) if (t.isInfinite && t.isPlaying()) for (const d of t.data) if (d.current !== undefined && d.current !== null && !d.isPendingRender() && t.targets[d.targetIndex]) t.targets[d.targetIndex][d.key] = d.start; return 1; })()`;
+export const BEATS_AT_START = `(() => { for (const t of window.__game.world.tweens.getTweens()) if (t.isInfinite && t.isPlaying()) for (const d of t.data) if (!d.isPendingRender() && !d.isDelayed() && t.targets[d.targetIndex]) t.targets[d.targetIndex][d.key] = d.start; return 1; })()`;
 /** The page's own zoom did not come back. */
 const ZOOM_LOST = `window.__game.world.cameras.main.zoom !== window.__zoom`;
 
@@ -160,8 +165,11 @@ async function settle(page: Page, s: Still, before: number): Promise<void> {
   const end = Date.now() + SETTLE_MS;
   let calm = 0;
   let seen: number[] = [];
+  let fades = 0;
+  await frames(page, CALM_FRAMES, before);
+  await page.eval(NOTE_FADES);
   while (calm < 2) {
-    if (Date.now() > end) throw new Error(`${what}: the picture did not settle in ${SETTLE_MS / 1000} s; its last means: ${seen.slice(-8).map((m) => m.toFixed(2)).join(' ') || 'none, the land was still at work'}`);
+    if (Date.now() > end) throw new Error(`${what}: the picture did not settle in ${SETTLE_MS / 1000} s; its last means: ${seen.slice(-8).map((m) => m.toFixed(2)).join(' ') || (fades > 0 ? `none, ${fades} fades still ran` : 'none, the land was still at work')}`);
     await frames(page, CALM_FRAMES, before);
     await closeBoxes(page);
     // the game lights her lantern by itself when dark finds her out of the town, some time after the scene began: a scene without her light puts it out again
@@ -169,7 +177,7 @@ async function settle(page: Page, s: Still, before: number): Promise<void> {
       calm = 0;
       continue;
     }
-    if ((await page.eval<boolean>(VIEW_HELD)) || !(await page.eval<boolean>(SETTLED)) || (await page.eval<number>(BUSY)) > 0 || (await page.eval<number>(FADES_LEFT)) > 0) {
+    if ((await page.eval<boolean>(VIEW_HELD)) || !(await page.eval<boolean>(SETTLED)) || (await page.eval<number>(BUSY)) > 0 || (fades = await page.eval<number>(FADES_LEFT)) > 0) {
       calm = 0;
       seen = [];
       continue;
