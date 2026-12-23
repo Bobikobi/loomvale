@@ -1,6 +1,7 @@
-## 2026-12-23 ✅ The walk slides the held way along one outline and keeps the side it took round a foot
+## 2026-12-23 ❌ The walk that slides along one outline and keeps the side round a foot catches a body on the fence and rock lines
 
-**Tried before:** steps round a trunk or a stone added on top of the old slide: each moved the fault from a stop to a tremble. Here the motion the player holds is what slides, two feet closer than her foot are one shape, and the side round a lone foot is chosen once. The guard's numbers are unchanged; the stone faces keep their code, with one test added that keeps a sidestep out of a joined pair's notch.
-**Result:** on the sweep's 1200 legs the guard holds her in 1, where it held 59; legs with a turn-back 41, were 78. **Known case, not mended:** east held from 2272,800 ends at 2430.5,796.6 against stone faces alone (held at 30 and 60 fps, free at 120). It is the first case for a look along the stones; `walk-snags.test.ts` fails on a second one.
-**Retry when:** that stone look is built, or a pocket has to be left by walking back against the key (a different feel: the owner's call).
-**Model:** Claude Sonnet 5.6. **Link:** `game/src/walking.ts` (`slidePiece`, `Outline`).
+**Tried:** the held motion slides along one outline, two feet closer than her foot are one shape, the side round a lone foot is chosen once (`slidePiece`, `Outline`). On the sweep's 1200 legs it was better: the guard holds her in 1 leg, was 59; turn-back legs 41, were 78.
+**Result:** `painted-blocks.test.ts` "never in a pocket" fails at 6 spots (rock-506, stump-499). Best ground of 8 ways in 30 frames at those spots: `develop` 13.3-15.1 px, this walker 9.9, 9.1, 8.8, 10.1, 8.8, 4.4 (the bar is 10). The measured sketch's port does the same, so the fault is in the design.
+**Why (hypothesis):** the sweep's feet were the trunks and stone faces only; the drawn fence and rock lines were never walked by this bar.
+**Retry when:** the outline is proved against `painted-blocks.test.ts` first, or those six spots are mended without giving back the 1200 legs' numbers.
+**Model:** Claude Sonnet 5.6. **Link:** #1855, branch `feat/walk-kept-way`.
