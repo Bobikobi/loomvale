@@ -69,10 +69,10 @@ export function cutStrips(rows: Int32Array, body: Uint8Array, w: number, h: numb
 }
 
 /**
- * The blades' tips on the deep grass's cut, art px over its line (below 0 under it), by the world's column alone, so they stand still while a body passes. `cutStrips` takes every tooth narrower than
+ * The blades' tips on the deep grass's cut, art px over its line (never under it, or a sliver of toe hangs out again), by the world's column alone, so they stand still while a body passes. `cutStrips` takes every tooth narrower than
  * `DEEP_STRIP` off the line, so a foot no blade stands before ended in one ruled edge.
  */
-export const deepTip = (x: number): number => Math.floor(hash(x, 0, 131) * 4) - 1;
+export const deepTip = (x: number): number => Math.floor(hash(x, 0, 138) * 3);
 
 /** the rows of a deep blade, from its foot, that ask for clean ground. A short blade that would cross a pebble or a petal is left out; so tall a blade stands before them, or every daisy opens a hole a foot shows through (20 to 24% of the columns under a figure in two of the patches, 2 to 4% so) */
 export const DEEP_ROOT = 1;

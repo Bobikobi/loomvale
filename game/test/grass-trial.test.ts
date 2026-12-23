@@ -171,28 +171,31 @@ describe('feet at the edge of a deep patch', () => {
   };
   const deepCut = (ax: number, ay: number): boolean => !!threadEdge(near(ax, ay), { ax, ay, hw: 7 })?.deep;
 
-  it('count as in deep grass where its blades cut them, not where the ground point lies', () => {
+  it('count as in deep grass where its blades cut them, and where the ground point lies in it', () => {
     const p = DEEP_PLACES[1]!;
     expect(deepCut(p.x, p.y)).toBe(false);
     setDeep('places');
     expect(deepCut(p.x, p.y)).toBe(true);
     expect(deepCut(p.x, p.y + 3 * p.ry)).toBe(false);
-    // down over the rim there is a row where the ground point is still in the patch and no blade of it hides the feet any more, or the other way round
-    let apart = 0;
-    for (const q of DEEP_PLACES) for (let x = q.x - q.rx; x <= q.x + q.rx; x += 6) for (let y = q.y; y < q.y + 1.5 * q.ry; y++) if (deepCut(x, y) !== deepAt(x, y)) apart++;
-    expect(apart).toBeGreaterThan(0);
+    let past = 0;
+    for (const q of DEEP_PLACES) for (let x = q.x - q.rx; x <= q.x + q.rx; x += 6) for (let y = q.y - 1.5 * q.ry; y < q.y + 1.5 * q.ry; y++) {
+      const e = threadEdge(near(x, y), { ax: x, ay: y, hw: 7 });
+      if (e && deepAt(x, y)) expect(e.deep).toBe(true);
+      if (e?.deep && !deepAt(x, y)) past++;
+    }
+    expect(past).toBeGreaterThan(0);
   });
 
-  it('end in blade tips: hardly ever five columns side by side at one height, never six in a patch, and within 2 px of the line', () => {
+  it('end in blade tips: hardly ever five columns side by side at one height, never six in a patch, and never under the line', () => {
     let flat = 0;
     for (let x = 0; x < 4000; x++) {
       const tip = deepTip(x);
-      expect(tip).toBeGreaterThanOrEqual(-1);
+      expect(tip).toBeGreaterThanOrEqual(0);
       expect(tip).toBeLessThanOrEqual(2);
       if ([1, 2, 3, 4].every((k) => deepTip(x + k) === tip)) flat++;
     }
-    // chance alone gives one in 256
-    expect(flat).toBeLessThan(4000 / 128);
+    // chance alone gives one in 81
+    expect(flat).toBeLessThan(4000 / 50);
     for (const p of DEEP_PLACES) for (let x = p.x - p.rx; x <= p.x + p.rx; x++) expect(new Set([0, 1, 2, 3, 4, 5].map((k) => deepTip(x + k))).size).toBeGreaterThan(1);
   });
 });

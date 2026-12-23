@@ -605,7 +605,7 @@ const grown = <T extends Int32Array | Float64Array>(a: T, to: number): T => {
  * tree, each with that piece's ground row: over that row the piece lies behind a cut, not grass, so beside such a thread no cut reaches over it, whatever stands to its sides, nor higher than the short grass's.
  * Tall threads hide a walker's leg by as much of their height as grass fills the place (`grassBefore`): two of them alone, or a field's hole round a flower, hide no shin, for the bare ground
  * stood under the cut. For that the threads rooted up to `TALL_H` before the feet are asked too.
- * `deep`: a blade of the deep grass is among those that cut the feet themselves (at a patch's rim the ground point lies outside it, and the blades that hide the feet inside).
+ * `deep`: the body stands in deep grass: its ground point lies in a patch, or a blade of one is among those that cut the feet (at a rim one may hold without the other).
  */
 export function threadEdge(
   threads: readonly Seed[],
@@ -699,7 +699,7 @@ export function threadEdge(
     tips[c] = Math.max(tips[c]!, ground[c]!);
     high = Math.min(high, tips[c]!);
   }
-  return Number.isFinite(high) ? { x0, tips, high, deep } : undefined;
+  return Number.isFinite(high) ? { x0, tips, high, deep: deep || deepAt(body.ax, body.ay) } : undefined;
 }
 
 /**
