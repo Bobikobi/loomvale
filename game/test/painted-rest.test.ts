@@ -1,7 +1,7 @@
 import type { Bundle } from '@game/kernel';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import { app } from '../src/app';
-import { ClipPlayer, DEFERRED_CLIPS, type ClipSprite, type ClipVerb } from '../src/clips';
+import { ClipPlayer, type ClipSprite } from '../src/clips';
 import { RICH } from '../src/config';
 import type { Dir } from '../src/input';
 import type { PoolCaster } from '../src/painted-pool';
@@ -108,7 +108,6 @@ function harness({ omitAltSide = false } = {}) {
   ].map((name) => [name, nothing]));
   const world = Object.assign(Object.create(WorldScene.prototype) as Pick<WorldScene, 'update' | 'playerFrame'> & {
     faceFrame(): void;
-    playClip(verb: ClipVerb): boolean;
   }, noopMethods, {
     b, session: s, player, built: true, look: 'down' as Facing8,
     textures: { exists: (key: string) => ready.has(key) },
@@ -123,8 +122,6 @@ function harness({ omitAltSide = false } = {}) {
     lamps: [{ x: 20, y: 20, head: 24 }], windows: [], dark: { setVisible: nothing },
     kitCasters: empty, townCasters: empty, coversOf: empty, fireLights: empty,
     normals: { of: vi.fn(() => ({})) },
-    // no GPU: the night's pools, made at the first dark hour, lay nothing here
-    renderer: {}, campArt: new Map(), bowls: [],
   });
   const shown = () => [player.texture.key, Number(player.frame.name), player.flipX] as const;
   const tick = (time: number, dir: [number, number] = [0, 0]): void => {
@@ -136,26 +133,6 @@ function harness({ omitAltSide = false } = {}) {
 }
 
 describe('painted player rest', () => {
-  test('a deferred clip stops the current clip, restores the standing pose and warns once per verb in play', () => {
-    const { world, draw, shown } = harness();
-    vi.stubEnv('MODE', 'production');
-    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
-    try {
-      for (const verb of DEFERRED_CLIPS.keys()) {
-        expect(world.playClip('idle')).toBe(true);
-        draw(idle(base, 'front'), 2, false);
-        expect(world.playClip(verb)).toBe(false);
-        expect(world.figure.active).toBe(false);
-        expect(shown()).toEqual([idle(base, 'front'), 0, false]);
-        expect(world.playClip(verb)).toBe(false);
-        expect(warn.mock.calls.filter(([message]) => String(message).includes(`"${verb}"`))).toHaveLength(1);
-      }
-    } finally {
-      warn.mockRestore();
-      vi.unstubAllEnvs();
-    }
-  });
-
   test('starts each view on cell zero of the effective look, with the gait projection and mirroring', () => {
     const { world, s, shown } = harness();
     window.location.search = '?sets=1';

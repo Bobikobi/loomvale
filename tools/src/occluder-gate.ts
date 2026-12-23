@@ -5,16 +5,16 @@
  * (game/painted/<scene>.occluders.json) cover what stands behind a wall; what the plate keeps STANDING (cliffs, tall masses: "not yet", DECISIONS 2026-11-30) is listed
  * beside them (`<scene>.standing.json`, read by this gate only, never shipped). For each prop this counts the opaque pixels of its sprite that lie on a plate pixel in front of
  * its foot, and says how many of them a strip covers (the wall is drawn over the prop: right) and how many nothing covers (the prop is drawn over a wall that stands in front
- * of it: the owner's dead tree on the town wall, 29.11). The first group may be any size. The second is held to the baseline `KNOWN` the
- * test carries (none today), and `pnpm check` prints a `!` line for each prop that has any, on every land with a standing list.
+ * of it: the owner's dead tree on the town wall, 29.11). The first group may be any size. The second is held to the baseline `KNOWN` the test carries: a prop may not grow it,
+ * and a new prop has none.
  *
  * A prop is drawn on a painted land from its native sheet at the kit's factor (tools/src/kit/cast-scale.ts: the one factor, or the height a hand-cut object is cut to),
  * sampled here nearest-neighbour on the art pixels it covers; it stands at the middle of its tiles' bottom edge, and its foot is the last opaque row. The scene's cell (cx, cy) is map tile (cx + 1, cy + 1).
  */
-import { existsSync, readdirSync, readFileSync } from 'node:fs';
+import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { PNG } from 'pngjs';
-import { CONTENT_DIR, REPO_ROOT, type Issue } from './load';
+import { CONTENT_DIR, REPO_ROOT } from './load';
 import { CAST_SCALE, cutHeightOf, opaqueHeight } from './kit/cast-scale';
 
 /** The art pixels a sheet of `cw` x `ch` covers at `ratio`: the width an even number (its middle, where it stands, on a pixel edge), the height whole. */
@@ -45,8 +45,8 @@ export interface PropRow {
 const ART_PX = 64;
 
 /** The kit sprite's PNG path: `core/base-kit:props/dead_tree` is `content/kit/core/props/dead_tree.png`. */
-export function spritePath(ref: string, content = CONTENT_DIR): string {
-  return join(content, 'kit', `${ref.replace(':', '/').replace('/base-kit/', '/')}.png`);
+export function spritePath(ref: string): string {
+  return join(CONTENT_DIR, 'kit', `${ref.replace(':', '/').replace('/base-kit/', '/')}.png`);
 }
 
 export function readRects(path: string): Rect[] {
@@ -85,44 +85,20 @@ export function checkProp(p: Prop, png: PNG, strips: readonly Rect[], standing: 
 }
 
 /** Every solid prop of the land's map that is not a hazard (those move), checked. `mapProps` is content/core/map.json's `props`. */
-export function checkProps(mapProps: readonly Prop[], strips: readonly Rect[], standing: readonly Rect[], content = CONTENT_DIR): PropRow[] {
+export function checkProps(mapProps: readonly Prop[], strips: readonly Rect[], standing: readonly Rect[]): PropRow[] {
   const rows: PropRow[] = [];
   for (const p of mapProps) {
     if (!p.solid || p.hazard) continue;
     let png: PNG;
-    try { png = PNG.sync.read(readFileSync(spritePath(p.sprite, content))); } catch { continue; }
+    try { png = PNG.sync.read(readFileSync(spritePath(p.sprite))); } catch { continue; }
     const cut = cutHeightOf(p.sprite);
     rows.push(checkProp(p, png, strips, standing, cut === undefined ? CAST_SCALE : cut / opaqueHeight({ width: png.width, height: png.height, data: png.data }, png.width, png.height, 1, 1)));
   }
   return rows;
 }
 
-export function readLand(scene: string, repo = REPO_ROOT, content = join(repo, 'content')): { strips: Rect[]; standing: Rect[]; props: Prop[] } {
-  const dir = join(repo, 'game', 'painted');
-  const map = JSON.parse(readFileSync(join(content, 'core', 'map.json'), 'utf8')) as { map?: { props: Prop[] }; props?: Prop[] };
+export function readLand(scene: string): { strips: Rect[]; standing: Rect[]; props: Prop[] } {
+  const dir = join(REPO_ROOT, 'game', 'painted');
+  const map = JSON.parse(readFileSync(join(CONTENT_DIR, 'core', 'map.json'), 'utf8')) as { map?: { props: Prop[] }; props?: Prop[] };
   return { strips: readRects(join(dir, `${scene}.occluders.json`)), standing: readRects(join(dir, `${scene}.standing.json`)), props: (map.map ?? map).props ?? [] };
-}
-
-/** A standing list opts a painted land into the comparison. All inputs are checked-in side files and kit sprites. */
-export function checkOccluders(repo = REPO_ROOT, content = join(repo, 'content')): Issue[] {
-  const dir = join(repo, 'game', 'painted');
-  if (!existsSync(dir)) return [];
-  const suffix = '.standing.json';
-  const issues: Issue[] = [];
-  for (const name of readdirSync(dir).sort()) {
-    if (!name.endsWith(suffix)) continue;
-    const scene = name.slice(0, -suffix.length);
-    const file = `game/painted/${name}`;
-    try {
-      const land = readLand(scene, repo, content);
-      for (const row of checkProps(land.props, land.strips, land.standing, content)) {
-        if (row.uncovered > 0) {
-          issues.push({ file, where: row.name, message: `${row.uncovered} prop pixels cover a wall in front of the prop's foot`, level: 'warning' });
-        }
-      }
-    } catch (e) {
-      issues.push({ file, where: '', message: `could not read the map, occluders or standing rectangles for this painted land: ${e instanceof Error ? e.message : String(e)}`, level: 'warning' });
-    }
-  }
-  return issues;
 }

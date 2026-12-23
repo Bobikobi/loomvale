@@ -7,7 +7,6 @@ import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { PNG } from 'pngjs';
 import type { Bundle } from '@game/kernel';
-import { drawingAt } from '../../game/src/nodedrawing';
 import { runCheck } from './check';
 import { REPO_ROOT } from './load';
 import { readRichnessParams, richnessWindows, type RichWindow } from './richness';
@@ -67,8 +66,8 @@ function drawMap(b: Bundle, files: Record<string, string>): { png: Buffer; t: nu
   }
   const things: { bottom: number; draw: () => void }[] = [];
   for (const p of b.map.props) things.push({ bottom: p.y + p.h, draw: () => stand(out, p.sprite, p.x, p.y, p.w, p.h, t) });
-  for (const [id, i] of Object.entries(b.instances)) {
-    const sprite = drawingAt(b, id);
+  for (const i of Object.values(b.instances)) {
+    const sprite = i.kind === 'resource' ? b.resources[i.source]?.sprite : undefined;
     if (sprite) things.push({ bottom: i.y + 1, draw: () => stand(out, sprite, i.x, i.y, 1, 1, t) });
   }
   for (const n of Object.values(b.npcs)) {

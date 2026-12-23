@@ -10,32 +10,21 @@ export interface SoundStorage {
   removeItem?(key: string): void;
 }
 
-export interface SoundPreference {
-  muted: boolean;
-  volume: number;
-}
-
-export function soundVolume(value: unknown): number {
-  return typeof value === 'number' && Number.isFinite(value) ? Math.max(0, Math.min(1, value)) : 1;
-}
-
-export function readSoundPreference(storage: SoundStorage | null | undefined): SoundPreference {
+export function readMuted(storage: SoundStorage | null | undefined): boolean {
   try {
     const saved = storage?.getItem(SOUND_PREF_NAME) ?? storage?.getItem(LEGACY_SOUND_PREF_NAME);
-    const value: unknown = saved == null ? null : JSON.parse(saved);
-    if (typeof value === 'object' && value !== null) {
-      const { muted, volume } = value as { muted?: unknown; volume?: unknown };
-      return { muted: muted === true, volume: soundVolume(volume) };
-    }
+    if (saved === null || saved === undefined) return false;
+    const value: unknown = JSON.parse(saved);
+    return typeof value === 'object' && value !== null && 'muted' in value
+      && (value as { muted?: unknown }).muted === true;
   } catch {
-    // Sound remains usable when storage is unavailable or malformed.
+    return false;
   }
-  return { muted: false, volume: 1 };
 }
 
-export function writeSoundPreference(storage: SoundStorage | null | undefined, preference: SoundPreference): void {
+export function writeMuted(storage: SoundStorage | null | undefined, muted: boolean): void {
   try {
-    storage?.setItem(SOUND_PREF_NAME, JSON.stringify(preference));
+    storage?.setItem(SOUND_PREF_NAME, JSON.stringify({ muted }));
     storage?.removeItem?.(LEGACY_SOUND_PREF_NAME);
   } catch {
     // Sound remains usable when storage is unavailable or full.

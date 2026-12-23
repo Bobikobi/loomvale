@@ -118,9 +118,7 @@ export function tagAt(map: MapDef, x: number, y: number): string | undefined {
  * Places every resource node and dig spot inside its slot. Deterministic:
  * candidates are open, non-path tiles on a checkerboard (so nodes never wall
  * each other in); the first is the one nearest the slot's center, and each
- * next one is the candidate farthest from those already placed. A slot that
- * names its tiles (`tiles`) lays its nodes or its dig spots on them instead, in
- * their order.
+ * next one is the candidate farthest from those already placed.
  */
 export function layoutInstances(
   map: MapDef,
@@ -145,14 +143,6 @@ export function layoutInstances(
   for (const source of sources) {
     const slot = findSlot(map, source.slot);
     if (!slot) continue;
-    if (slot.tiles) {
-      slot.tiles.slice(0, source.count).forEach(({ x, y }) => {
-        used.add(y * map.width + x);
-        const n = (made[source.id] = (made[source.id] ?? 0) + 1) - 1;
-        instances[`${source.id}#${n}`] = { source: source.id, kind: source.kind, x, y };
-      });
-      continue;
-    }
     const candidates: [number, number][] = [];
     for (let y = slot.y; y < slot.y + slot.h; y++) {
       for (let x = slot.x; x < slot.x + slot.w; x++) {

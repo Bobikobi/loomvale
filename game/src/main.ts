@@ -1,7 +1,6 @@
 /** Boot: the bundle, the controls, the page UI, then the Phaser game. */
 import type { Bundle } from '@game/kernel';
 import { app } from './app';
-import { loadThenStart } from './boot-load';
 import raw from './generated/bundle.json';
 import { sound } from './audio';
 import { RICH } from './config';
@@ -10,8 +9,6 @@ import { applyDisplay } from './settings-apply';
 import { settingsStorage } from './settings';
 import { Controls } from './input';
 import { kitAtlasOf } from './kit-atlas';
-import { giveWayOnReturn, saveOnLeave } from './page-life';
-import { Session } from './session';
 import { paintedOff, paintedQuery } from './trial';
 import { UI } from './ui/ui';
 import './style.css';
@@ -53,23 +50,21 @@ requestAnimationFrame(() =>
   requestAnimationFrame(() =>
     setTimeout(
       () =>
-        void loadThenStart(
-          async () => {
-            // once only: when a later file failed and the load is tried again, the land is mounted and the bundle is its own already
-            if (!app.painted) await mountTrial();
+        void mountTrial()
+          .then(async () => {
             app.kitAtlas = await atlas;
-            const { startGame } = await import('./game');
-            return () => startGame(perf, query);
-          },
-          () => app.ui.loadFailed(),
-        ),
+          })
+          .then(() => import('./game'))
+          .then((m) => m.startGame(perf, query)),
       0,
     ),
   ),
 );
 
-saveOnLeave(document, window, () => app.session?.save());
-giveWayOnReturn(document, () => (app.session instanceof Session ? app.session : undefined), (go) => app.ui.whenWritten(go), () => location.reload());
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden) app.session?.save();
+});
+window.addEventListener('pagehide', () => app.session?.save());
 
 // test and support hook: ?debug exposes the running game to the console, with the ?rich= groups it drew
 if (new URLSearchParams(location.search).has('debug')) {

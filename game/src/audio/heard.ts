@@ -56,7 +56,7 @@ export function planBatch(cues: readonly Cue[]): Cue[] {
 }
 
 /** A blow of the work is quieter than the work's end: the tree's landing and the stone's split keep their whole level. */
-export const BLOW_GAIN = { thud: 0.6, strike: 0.65, dig: 0.7, hammer: 0.7 } as const;
+export const BLOW_GAIN = { thud: 0.6, strike: 0.65, dig: 0.7 } as const;
 
 /** The least time between two of the same effect, in ms: a cause that repeats inside it shares one sound. */
 export const MIN_GAP_MS: Partial<Record<SfxId, number>> = { wings: 1_500 };

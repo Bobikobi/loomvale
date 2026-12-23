@@ -46,3 +46,10 @@ export function hashText(text: string): string {
 export function hashOf(value: unknown): string {
   return hashText(canonical(value));
 }
+
+/** Iterate a record in canonical key order. */
+export function sortedEntries<T>(record: Record<string, T>): [string, T][] {
+  return Object.keys(record)
+    .sort()
+    .map((k) => [k, record[k] as T]);
+}

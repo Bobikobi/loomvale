@@ -5,15 +5,13 @@
  * GPU, about 4-5 ms a body), so the pool takes it only under `hold=gpubody` (DECISIONS 2026-12-18); the speed comes when it draws in the game's own context with no
  * readback. The CPU fill stays the oracle (`compareTexels`, the browser test e2e/gpu-parity.ts) and the fallback (no WebGL2, no float targets, a lost context, a failed check).
  */
-import { CASTER_LIGHT, GLASS, bodyHigh, bodyMean } from './light';
+import { CASTER_LIGHT, GLASS, bodyMean } from './light';
 import type { CasterRaster, CasterView, ReadyLight, SheetMaps } from './pool-casters';
 import { KNEE, glowTexel } from './pool-casters';
 import { SQUASH } from './ring';
-import { type GradeRow, type GradeTop, FOAM_WARM, LUMA, SECOND_CENTRES_DEG, SECOND_HALF_DEG, WATER_BAND } from './grade-shader';
+import { type GradeRow, type GradeTop, LUMA, SECOND_CENTRES_DEG, SECOND_HALF_DEG } from './grade-shader';
 
 const MAX_LIGHTS = 32;
-const { near: NEAR, foam: FOAM, shallow: SHALLOW } = WATER_BAND;
-const COS = (deg: number): string => Math.cos((deg * Math.PI) / 180).toFixed(9);
 /** the GPU timings kept for a measure (a run's first fills): the list never grows past it */
 const GPU_MS_KEPT = 5000;
 const PIECE_RIM = 2;
@@ -68,8 +66,6 @@ uniform float uGCalm;       // top.below(KNEE.from), worked out once on the CPU
 uniform bool uGTurned;
 uniform vec3 uGHue;
 uniform vec3 uGChroma;
-uniform vec3 uGWater;       // the water's band: its share, the turn's cosine and sine times the gain
-uniform vec3 uGWaterDir;    // its middle's direction, and the low sun on the water
 uniform vec4 uL3[${MAX_LIGHTS}];  // own kind (0, 1 post, 2 window), fy, base length, glass top
 uniform vec4 uL4[${MAX_LIGHTS}];  // glass half w, half h, mid row, mid column
 uniform vec4 uL5[${MAX_LIGHTS}];  // sideways fall-off
@@ -117,28 +113,6 @@ vec3 gsecondary(vec3 v) {
   float g = (l - LUMA.r * r - LUMA.b * bl) / LUMA.g;
   return vec3(c01(r), c01(g), c01(bl));
 }
-// the water's band (grade-shader.ts waterBand): keyed on the source colour
-vec3 gwater(vec3 c, vec3 v) {
-  float lc = dot(c, LUMA);
-  float a = (c.r - lc) / 0.587;
-  float b = (lc - c.b) / 0.587;
-  float ch2 = a * a + b * b;
-  float n = sqrt(max(ch2, 1e-7));
-  float water = smoothJ(${COS(WATER_BAND.halfDeg)}, ${COS(WATER_BAND.fullDeg)}, (a * uGWaterDir.x + b * uGWaterDir.y) / n);
-  float strong = smoothJ(${(WATER_BAND.strong[0] ** 2).toFixed(6)}, ${(WATER_BAND.strong[1] ** 2).toFixed(6)}, ch2 / max(lc * lc, 1e-5));
-  water *= strong + (1.0 - strong) * uGWaterDir.z;
-  float nearK = smoothJ(${COS(NEAR.halfDeg)}, ${COS(NEAR.fullDeg)}, (a * (${COS(NEAR.centreDeg)}) + b * (${COS(NEAR.centreDeg - 90)})) / n);
-  float foam = smoothJ(${FOAM.luma[0].toFixed(3)}, ${FOAM.luma[1].toFixed(3)}, lc) * (1.0 - smoothJ(${(FOAM.chroma[0] ** 2).toFixed(6)}, ${(FOAM.chroma[1] ** 2).toFixed(6)}, ch2));
-  float shallow = uGWaterDir.z * smoothJ(${SHALLOW.luma[0].toFixed(3)}, ${SHALLOW.luma[1].toFixed(3)}, lc) * (1.0 - smoothJ(${(SHALLOW.chroma[0] ** 2).toFixed(6)}, ${(SHALLOW.chroma[1] ** 2).toFixed(6)}, ch2));
-  float w = uGWater.x * max(water, nearK * max(foam, shallow)) * smoothJ(0.000225, 0.0036, ch2);
-  float l = dot(v, LUMA);
-  float pale = smoothJ(${WATER_BAND.pale[0].toFixed(3)}, ${WATER_BAND.pale[1].toFixed(3)}, l);
-  float warm = uGWaterDir.z * pale * l;
-  float r = l + 0.587 * (1.0 - pale) * (uGWater.y * a - uGWater.z * b) + warm * ${FOAM_WARM[0].toFixed(9)};
-  float bl = l - 0.587 * (1.0 - pale) * (uGWater.z * a + uGWater.y * b) - warm * ${FOAM_WARM[1].toFixed(9)};
-  vec3 t = vec3(c01(r), c01((l - LUMA.r * r - LUMA.b * bl) / LUMA.g), c01(bl));
-  return v + (t - v) * w;
-}
 float gtop(vec3 p) {
   vec3 v = vec3(gcurve(dot(uGM0, p)), gcurve(dot(uGM1, p)), gcurve(dot(uGM2, p)));
   float l0 = dot(v, LUMA);
@@ -148,7 +122,6 @@ float gtop(vec3 p) {
   float lit = l * l;
   v = vec3(c01(v.r + uGS.r * dark + uGH.r * lit), c01(v.g + uGS.g * dark + uGH.g * lit), c01(v.b + uGS.b * dark + uGH.b * lit));
   if (uGTurned) v = gsecondary(v);
-  if (uGWater.x > 0.0) v = gwater(p, v);
   vec3 u = vec3(c01(v.r * uGUp), c01(v.g * uGUp), c01(v.b * uGUp));
   vec3 mm = p + (u - p) * uGC.w;
   return max(mm.r, max(mm.g, mm.b));
@@ -394,8 +367,6 @@ export interface BodyMore {
   keep?: Float32Array;
   /** the body's night lift by its twin (light.ts twinLift): the pool's light takes over it, and the knee holds the body under white from the base times it */
   twin?: number;
-  /** built or lying in the painting: it takes the pool whole (light.ts bodyMean, bodyHigh) */
-  built?: boolean;
 }
 
 /** The GPU's texels against the CPU's: how many both lit, the most any channel differs and how many differ by more than 2 levels; texels only the GPU lit (what stands in front, which the pool's mask takes out) and only the CPU lit (a fault). */
@@ -658,8 +629,8 @@ export class GpuBodyLight {
       gl.uniform1f(this.loc(m, 'uLutMax'), lutMax);
       gl.uniform3f(this.loc(m, 'uBase'), base[0]!, base[1]!, base[2]!);
       gl.uniform1f(this.loc(m, 'uPasses'), passes);
-      gl.uniform4f(this.loc(m, 'uT'), T.relief, T.gain, T.low, bodyHigh(more.built));
-      gl.uniform1f(this.loc(m, 'uMean'), bodyMean(more.twin ?? 1, more.built));
+      gl.uniform4f(this.loc(m, 'uT'), T.relief, T.gain, T.low, T.high);
+      gl.uniform1f(this.loc(m, 'uMean'), bodyMean(more.twin ?? 1));
       gl.uniform2f(this.loc(m, 'uFo'), T.foLow, T.foHigh);
       gl.uniform1i(this.loc(m, 'uGOn'), grade ? 1 : 0);
       if (grade) {
@@ -677,9 +648,6 @@ export class GpuBodyLight {
         gl.uniform1i(this.loc(m, 'uGTurned'), g.hue.some((x) => x !== 0) || g.chroma.some((x) => x !== 1) ? 1 : 0);
         gl.uniform3f(this.loc(m, 'uGHue'), g.hue[0]!, g.hue[1]!, g.hue[2]!);
         gl.uniform3f(this.loc(m, 'uGChroma'), g.chroma[0]!, g.chroma[1]!, g.chroma[2]!);
-        const turn = (g.water[1] * Math.PI) / 180;
-        gl.uniform3f(this.loc(m, 'uGWater'), g.water[0], Math.cos(turn) * g.water[2], Math.sin(turn) * g.water[2]);
-        gl.uniform3f(this.loc(m, 'uGWaterDir'), Math.cos((g.water[3] * Math.PI) / 180), Math.sin((g.water[3] * Math.PI) / 180), g.water[4]);
       }
       gl.viewport(0, 0, w, h);
       // pass 1: each texel's top and share

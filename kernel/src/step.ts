@@ -37,7 +37,7 @@ import {
 import { refillMs } from './refill';
 import { drawSeat, seatOf } from './wild/seat';
 import { breathLeft, fallHarm, jumpRule } from './jump';
-import { FULL_POWER, carriedKind, lendStone, lyingAt, placeLoose, removeLoose, settleStones, standingAt, stoneBook, stoodHere, throwFlight, throwKind, unloan, whyNoRoom } from './stones';
+import { FULL_POWER, carriedKind, lendStone, lyingAt, placeLoose, removeLoose, settleStones, standingAt, stoneBook, throwFlight, throwKind, unloan, whyNoRoom } from './stones';
 import { drawBasisPoints, type Seed } from './rng';
 import {
   ATTRIBUTES,
@@ -55,8 +55,6 @@ import {
   WEAR_SLOTS,
   type WearSlot,
   attrAt,
-  bagCapacity,
-  bagUsed,
   placeRoom,
   packDrops,
   unplacedWith,
@@ -79,7 +77,6 @@ import {
   logMsOf,
   nextLogAt,
   nightEnds,
-  nightFalls,
   nodeVerb,
   powerCap,
   professionLevel,
@@ -116,8 +113,6 @@ export type Action =
   | { t: 'dig'; spot: string; grade?: number; at: Tile }
   /** look inside a searchable (docs/design/SEARCH.md): its contents are drawn once a day and kept */
   | { t: 'search'; spot: string; at: Tile }
-  /** lie down in a character's bed (`home.bed`, a house the player may sleep in), from the step of its door, from 19:00 to dawn: the night passes and the player wakes at 05:00 with full health (G16, G32) */
-  | { t: 'sleep'; place: string; at: Tile }
   /** move one row of a searched searchable (`row`, a place in its list) or all its rows into the bag */
   | { t: 'take'; spot: string; row?: number; at: Tile }
   | { t: 'set_snare' | 'check_snare'; tile: Tile; at: Tile }
@@ -215,8 +210,6 @@ export type GameEvent =
   | { e: 'nothing'; verb: string }
   /** a searchable was looked into: what it holds now, one item per row (empty: nothing here) */
   | { e: 'search'; spot: string; rows: string[] }
-  /** the player lay down in a bed: the night passes for them alone and they wake at `until`, the next 05:00 with full health; the caller's own clock goes on from there */
-  | { e: 'sleep'; place: string; until: number }
   | { e: 'tool_broke'; item: string }
   | { e: 'visit'; slot: string }
   /** a valley day began (G16): the first step past a dawn tells it, with how many nodes the player worked out in the day that ended are ready; the day that ended is in `player.day.prev` */
@@ -269,7 +262,7 @@ export interface StepOptions {
   validateTravel?: boolean;
   /** Game milliseconds skipped before active play in this step, e.g. when sleeping until dawn. */
   inactiveMs?: number;
-  /** The step is a logged action played again (a replay of an opening or an account): a `feed` on a fire the map retired (`map.retired_fires`), and a `gather` or a `dig` where a node or a spot stood before it moved (`map.moved_nodes`), a `search` or a `take` where a prop stood (`map.moved_props`) and a `lift` where a loose stone lay (`map.moved_stones`), play as they did then. A live step never sets it. */
+  /** The step is a logged action played again (a replay of an opening or an account): a `feed` on a fire the map retired (`map.retired_fires`), and a `gather` where a node stood before it moved (`map.moved_nodes`), play as they did then. A live step never sets it. */
   replay?: boolean;
 }
 
@@ -357,17 +350,6 @@ const TOO_HEAVY = 'Too heavy to carry more. Lighten the load first.';
 
 function refuse(message: string): never {
   throw new Refusal(message);
-}
-
-/** The refusal of a thing the bag has no place for: full only when no cell is free; with cells free, the thing is the one that does not fit (a log takes 2 by 4). */
-function refuseRoom({ b, s }: Ctx, items: readonly string[]): never {
-  if (bagUsed(b, s) >= bagCapacity(b, s)) refuse('Your bag is full.');
-  const name = new Set(items).size === 1 ? (b.items[items[0]!]?.name ?? items[0]!) : undefined;
-  if (name === undefined) refuse('No room for what is here.');
-  // "Maru's coin" is a person's and stands as it is; "Wayfarer's scarf" is a kind of scarf
-  const whose = name.includes("'s ") ? name.slice(0, name.indexOf("'s ")) : undefined;
-  const person = whose !== undefined && Object.values(b.npcs).some((n) => n.name.split(' ').includes(whose));
-  refuse(`No room for ${person ? name : `the ${name.charAt(0).toLowerCase()}${name.slice(1)}`}.`);
 }
 
 const walkableCache = new WeakMap<Bundle, ReturnType<typeof makeWalkable>>();
@@ -561,8 +543,6 @@ function apply(ctx: Ctx, a: Action, options: StepOptions): void {
     return perform(ctx, a);
   }
   if (a.t === 'sail' || a.t === 'answer') refuse('You are not on a boat.');
-  // a sleeper does nothing before dawn, a position report included: nothing else may clear this, so a night is begun once and its allowance on the server's clock is spent once
-  if (s.player.asleepUntil !== undefined && ctx.tick < s.player.asleepUntil && a.t !== 'carve') refuse('You are asleep.');
   // a position report and a carved name are not work: they go through while the player is busy
   if (a.t !== 'move' && a.t !== 'carve' && ctx.tick < s.player.busyUntil) refuse('You are still busy.');
   // both hands are occupied: nothing is done but walking, setting it down and throwing it
@@ -613,8 +593,6 @@ function act(ctx: Ctx, a: Action): void {
       return dig(ctx, ctx.b.instances[a.spot] ? a.spot : legacyNodeId(a.spot), a.at);
     case 'search':
       return search(ctx, a.spot, a.at);
-    case 'sleep':
-      return sleep(ctx, a.place, a.at);
     case 'take':
       return takeRows(ctx, a.spot, a.row, a.at);
     case 'set_snare':
@@ -775,20 +753,15 @@ function start(ctx: Ctx, a: Extract<Action, { t: 'start' }>): void {
   }
 }
 
-/** The tile a node or a dig spot is worked on. One the map moved stands on its old tiles too, for a logged action only (`map.moved_nodes`): a live one reaches it where it stands now. */
-function stoodAt(ctx: Ctx, id: string, inst: { x: number; y: number }, at: Tile): Rect {
-  const was = ctx.replay === true && Array.isArray(at) ? ctx.b.map.moved_nodes?.find((m) => m.id === id && near(at, { x: m.x, y: m.y, w: 1, h: 1 })) : undefined;
-  const { x, y } = was ?? inst;
-  return { x, y, w: 1, h: 1 };
-}
-
 function gather(ctx: Ctx, nodeId: string, at: Tile): void {
   const { b, s } = ctx;
   // a placed node, or one a reaction makes appear beside it (docs/design/REACTIONS.md)
   const inst = placedAt(b, nodeId);
   if (!inst || inst.kind !== 'resource') refuse('There is nothing to gather here.');
   const r = resourceOf(b, nodeId)!;
-  checkAt(ctx, at, stoodAt(ctx, nodeId, inst, at));
+  // a node the map moved stands on its old tiles too, for a logged gather only (`map.moved_nodes`): a live one reaches it where it stands now
+  const was = ctx.replay === true && Array.isArray(at) ? b.map.moved_nodes?.find((m) => m.id === nodeId && near(at, { x: m.x, y: m.y, w: 1, h: 1 })) : undefined;
+  checkAt(ctx, at, { x: (was ?? inst).x, y: (was ?? inst).y, w: 1, h: 1 });
   const waits = nodeWait(b, s, r);
   if (waits !== undefined) refuse(waits);
   const appear = appearSlot(b, nodeId);
@@ -805,7 +778,7 @@ function gather(ctx: Ctx, nodeId: string, at: Tile): void {
   const tool = r.tool ? requireTool(ctx, r.tool) : undefined;
   // a mined node takes bare hands, and a pick or a hammer in the bag breaks it faster (the best one; it wears as any tool)
   const helper = !r.tool && r.work === 'mine' ? bestTool(ctx, MINE_TOOLS) : undefined;
-  if (placeRoom(b, s, r.output) < 1) refuseRoom(ctx, [r.output]);
+  if (placeRoom(b, s, r.output) < 1) refuse('Your bag is full.');
   if (weightRoom(b, s, r.output) < 1) refuse(TOO_HEAVY);
 
   const toolBonus = tool ? 150 * (toolTier(ctx, tool) - 1) : helper ? 150 * toolTier(ctx, helper) : 0;
@@ -845,7 +818,7 @@ function dig(ctx: Ctx, spotId: string, at: Tile): void {
   if (!inst || inst.kind !== 'treasure') refuse('There is nothing to dig here.');
   const d = b.treasures[inst.source]!;
   if (d.pocket !== undefined && d.pocket !== s.player.pocket) refuse('There is nothing to dig here.');
-  checkAt(ctx, at, stoodAt(ctx, spotId, inst, at));
+  checkAt(ctx, at, { x: inst.x, y: inst.y, w: 1, h: 1 });
   const wait = waitPermille(b, s, spotId, ctx.tick);
   const node = s.nodes[spotId] ?? { readyAt: 0, draws: 0 };
   if (!spotOpen(b, s, spotId)) refuse('There is nothing more here.');
@@ -854,7 +827,7 @@ function dig(ctx: Ctx, spotId: string, at: Tile): void {
   // a find picked up by hand asks for no tool and wears none
   const tool = d.tool ? requireTool(ctx, d.tool) : undefined;
   // full means no find of this spot still fits: a stack with room left takes one more
-  if (d.finds.every((f) => placeRoom(b, s, f.item) < 1)) refuseRoom(ctx, d.tool ? [] : d.finds.map((f) => f.item)); // what lies buried is not named before it is dug
+  if (d.finds.every((f) => placeRoom(b, s, f.item) < 1)) refuse('Your bag is full.');
   if (loadWeight(b, s) >= loadMax(b, s)) refuse(TOO_HEAVY);
 
   const ms = duration(ctx, d.active_ms, speedPermille(ctx, (tool ? 150 * (toolTier(ctx, tool) - 1) : 0) + agilityBonus(ctx) + 10 * effectValue(b, s, 'dig_speed_pct')));
@@ -910,9 +883,7 @@ function searchableAt(ctx: Ctx, spotId: string, at: Tile): SearchDef {
   if (propId !== undefined) {
     const prop = ctx.b.map.props.find((p) => p.id === propId);
     if (!prop) refuse('There is nothing to search here.');
-    // one the map moved is searched from its old tiles too, for a logged action only
-    const was = ctx.replay === true && Array.isArray(at) ? ctx.b.map.moved_props?.find((m) => m.id === propId && near(at, { x: m.x, y: m.y, w: prop.w, h: prop.h })) : undefined;
-    checkAt(ctx, at, was ? { x: was.x, y: was.y, w: prop.w, h: prop.h } : prop);
+    checkAt(ctx, at, prop);
     return def;
   }
   const home = homeId === undefined ? undefined : ctx.b.npcs[homeId]?.home;
@@ -920,38 +891,6 @@ function searchableAt(ctx: Ctx, spotId: string, at: Tile): SearchDef {
   if (home.when && !holds(ctx.b, ctx.s, home.when, ctx.tick)) refuse(home.locked ?? 'It is locked.');
   checkAt(ctx, at, { x: home.door[0], y: home.door[1], w: 1, h: 1 });
   return def;
-}
-
-/** The hour a bed takes a sleeper from: the dusk ramp, an hour before the dark (G16). */
-export const BED_FROM_HOUR = 19;
-
-/** When a sleeper who lies down at `tick` wakes: the next 05:00 (the night's dawn), or undefined by day, when no bed is given. */
-export function sleepUntil(bundle: Bundle, tick: number): number | undefined {
-  if (!isNight(bundle, tick) && hourOf(bundle, tick) < BED_FROM_HOUR) return undefined;
-  return nightEnds(bundle, nightFalls(bundle, tick));
-}
-
-/**
- * A night in a character's bed (G16: a valley's day ends when the player sleeps; G32: a night's sleep gives health back). The night is the
- * sleeper's own: the step sets nothing but their health, `busyUntil`, `asleepUntil` and their hunt clock, so no other player's time moves with it.
- * It is not skipped for the world: a fire left burning eats its wood (G48) and hunger runs (G32). The one clock paused is the hunt clock, by the
- * whole night at once: a catch or a snare does not spoil asleep (DECISIONS 2026-10-10, G28). Every action but a carved name is refused until dawn
- * (`asleepUntil`), so no step reads the hunt clock while it stands the night behind.
- */
-function sleep(ctx: Ctx, placeId: string, at: Tile): void {
-  const { b, s } = ctx;
-  const home = b.npcs[placeId]?.home;
-  if (!home?.bed) refuse('There is no bed here.');
-  if (home.when && !holds(b, s, home.when, ctx.tick)) refuse(home.locked ?? 'It is locked.');
-  checkAt(ctx, at, { x: home.door[0], y: home.door[1], w: 1, h: 1 });
-  const until = sleepUntil(b, ctx.tick);
-  if (until === undefined) refuse('The bed is for the night. Come back at dusk.');
-  if (!isSafe(b, s, s.player.at)) refuse('Nobody sleeps here: it is not safe.');
-  s.player.hp = hpCap(b, s);
-  s.player.busyUntil = until;
-  s.player.asleepUntil = until;
-  s.player.huntPausedMs = (s.player.huntPausedMs ?? 0) + (until - ctx.tick);
-  ctx.events.push({ e: 'sleep', place: placeId, until });
 }
 
 /**
@@ -982,7 +921,7 @@ function search(ctx: Ctx, spotId: string, at: Tile): void {
 
 /**
  * Move one row (or, with no `row`, every row) of a searched searchable into the bag. What does not fit stays inside
- * and is told once as a full bag; with no room at all the answer is the dig's (`refuseRoom`), and with room but no strength left it is the weight's.
+ * and is told once as a full bag; with no room at all the answer is the dig's, "Your bag is full."
  */
 function takeRows(ctx: Ctx, spotId: string, row: number | undefined, at: Tile): void {
   const { b, s } = ctx;
@@ -992,11 +931,7 @@ function takeRows(ctx: Ctx, spotId: string, row: number | undefined, at: Tile): 
   if (row !== undefined && (!Number.isSafeInteger(row) || row < 0 || row >= held.rows.length)) refuse('That is not here.');
   // a row fits while its kind has a place and its weight stays under the edge, asked again after each take
   const fits = (item: string) => Math.min(placeRoom(b, s, item), weightRoom(b, s, item)) > 0;
-  const asked = held.rows.filter((_, i) => row === undefined || i === row);
-  if (!asked.some(fits)) {
-    if (asked.some((item) => placeRoom(b, s, item) > 0)) refuse(TOO_HEAVY);
-    refuseRoom(ctx, asked);
-  }
+  if (!held.rows.some((item, i) => (row === undefined || i === row) && fits(item))) refuse('Your bag is full.');
   const kept: string[] = [];
   const left: Record<string, number> = {};
   held.rows.forEach((item, i) => {
@@ -1537,6 +1472,14 @@ export function offeredTo(q: { pocket?: string }, s: PublicState): boolean {
  */
 export function questShut(q: { shut_until?: string }): boolean {
   return q.shut_until !== undefined;
+}
+
+/**
+ * A node with `opens_after` waits for the quest offered to this character, one per wake pocket: another
+ * start strikes it as ever.
+ */
+export function nodeLocked(bundle: Bundle, state: State, node: { opens_after?: { quest: string; line?: string }[] }): boolean {
+  return nodeWait(bundle, state, node) !== undefined;
 }
 
 /** The refusal's line when a node still waits for a quest this character was offered: its own, or a plain default. */
@@ -2228,17 +2171,11 @@ function takePack(ctx: Ctx, id: number, at: Tile, index?: number): void {
   if (Object.keys(pack.items).length === 0) {
     p.packs = p.packs!.filter((k) => k !== pack);
   } else if (index !== undefined && selected) {
-    if (!removed.get(selected)) {
-      if (heavy) refuse(TOO_HEAVY);
-      refuseRoom(ctx, [selected]);
-    }
+    if (!removed.get(selected)) refuse(heavy ? TOO_HEAVY : 'Your bag is full.');
     pack.drops = [...drops];
     pack.drops[index] = null;
   } else {
-    if (taken.length === 0) {
-      if (heavy) refuse(TOO_HEAVY);
-      refuseRoom(ctx, Object.keys(pack.items));
-    }
+    if (taken.length === 0) refuse(heavy ? TOO_HEAVY : 'Your bag is full.');
     pack.drops = drops.map((item) => {
       const left = item ? removed.get(item) ?? 0 : 0;
       if (!item || left === 0) return item;
@@ -2457,7 +2394,7 @@ function pickUp(ctx: Ctx, itemId: string, qty?: number): void {
   if (!pile || n < 1) refuse('There is nothing like that here.');
   // a part of a pile (DECISIONS.md, 2026-11-22: a pile is taken apart); left out, all of it as before
   if (qty !== undefined) checkQty(qty);
-  if (placeRoom(b, s, itemId) < 1) refuseRoom(ctx, [itemId]);
+  if (placeRoom(b, s, itemId) < 1) refuse('Your bag is full.');
   if (weightRoom(b, s, itemId) < 1) refuse(TOO_HEAVY);
   const kept = addItem(ctx, itemId, Math.min(n, qty ?? n), false, false);
   if (b.params.liftables[itemId]?.class === 'hand') unloan(p, key, itemId, kept);
@@ -2483,7 +2420,7 @@ function lift(ctx: Ctx, kind: string, qty = 1): void {
   if (p.fight != null) refuse('Not during a fight.');
   const at: Tile = [...p.at];
   const key = groundKey(at);
-  const spot = standingAt(b, s, at) ?? (ctx.replay === true ? stoodHere(b, s, at) : undefined);
+  const spot = standingAt(b, s, at);
   const spotIndex = spot?.kind === kind ? spot.index : undefined;
   const lying = lyingAt(b, s, at).placed[kind] ?? 0;
   const total = lying + (spotIndex === undefined ? 0 : 1);
@@ -2498,7 +2435,7 @@ function lift(ctx: Ctx, kind: string, qty = 1): void {
   } else {
     const places = placeRoom(b, s, kind);
     const room = weightRoom(b, s, kind);
-    if (places < 1) refuseRoom(ctx, [kind]);
+    if (places < 1) refuse('Your bag is full.');
     if (room < 1) refuse(TOO_HEAVY);
     lifted = Math.min(qty, total, places, room);
     const fromLying = Math.min(lifted, lying);
@@ -2610,7 +2547,7 @@ function dress(ctx: Ctx, carcassId: number, at: Tile): void {
   const hunt = huntOf(b, c.kind);
   const goods = carcassGoods(b, c, awakeHuntTick(s));
   if (!hunt || goods.length === 0) refuse('Nothing is left of it.');
-  if (goods.every((g) => placeRoom(b, s, g.item) < 1)) refuseRoom(ctx, goods.map((g) => g.item));
+  if (goods.every((g) => placeRoom(b, s, g.item) < 1)) refuse('Your bag is full.');
   if (loadWeight(b, s) >= loadMax(b, s)) refuse(TOO_HEAVY);
   const ms = duration(ctx, dressPartMs(b.params), speedPermille(ctx, 0));
   const done = (c.dressed ?? 0) + 1;

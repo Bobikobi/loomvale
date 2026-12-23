@@ -108,7 +108,7 @@ Two examples for phase A:
     "then": {
       "appear": {
         "output": "core/berry", "yield": 1, "active_ms": 1500, "respawn_ms": 240000,
-        "level": 1, "game": "pick", "sprite": "core/base-kit:props/berries_fallen", "at": "below"
+        "level": 1, "game": "pick", "sprite": "core/base-kit:items/berry", "at": "below"
       }
     }
   }

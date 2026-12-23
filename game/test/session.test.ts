@@ -273,32 +273,6 @@ describe('session persistence', () => {
     expect(Session.restore(bundle)?.state.player.name).toBe('Tester');
   });
 
-  test('a save that cannot be written is told once, and the flag stays for a screen that opens later (public #1672)', () => {
-    const session = startedSession();
-    const told = vi.fn();
-    session.on('unsaved', told);
-    session.save();
-    expect(told).not.toHaveBeenCalled();
-    expect(session.unsaved).toBe(false);
-    const full = vi.spyOn(storage, 'setItem').mockImplementation(() => {
-      throw new Error('quota exceeded');
-    });
-    session.save();
-    session.save();
-    expect(told).toHaveBeenCalledTimes(1);
-    expect(session.unsaved).toBe(true);
-    // room again: the game is kept, and a later failure is not told a second time
-    full.mockRestore();
-    session.save();
-    expect(session.unsaved).toBe(false);
-    vi.spyOn(storage, 'setItem').mockImplementation(() => {
-      throw new Error('quota exceeded');
-    });
-    session.save();
-    expect(session.unsaved).toBe(true);
-    expect(told).toHaveBeenCalledTimes(1);
-  });
-
   test('loads a save from before worn things and craft tries', () => {
     startedSession();
     const save = JSON.parse(storage.getItem(SAVE_KEY)!) as { state: string };
@@ -791,40 +765,5 @@ describe('the stage-1 service hears of play (GRUNT 18)', () => {
     tell({ t: 'accept', quest: 'core/first-fire' }, [{ e: 'quest', quest: 'core/first-fire', state: 'active' }, { e: 'quest', quest: 'core/first-fire', state: 'done' }]);
     expect(calls.map(([p]) => p)).toEqual(['visit', 'pickup', 'stop']);
     expect(calls[2]![1]).toEqual({ step: 'core/first-fire:done' });
-  });
-});
-
-describe('a night in a bed (public #1521, PR 3b)', () => {
-  /** 21:00 of the first evening and 05:00 the next morning: tick 0 is noon and a game hour is 50 000 ms. */
-  const H21 = 450_000;
-  const DAWN = 850_000;
-
-  test("the clock goes on to dawn at once, and the player is no longer busy; the event is told once", () => {
-    const session = startedSession();
-    const door = bundle.npcs['core/elder']!.home!.door;
-    const step: Tile = [door[0], door[1] + 1];
-    session.state.player.at = step;
-    session.pos = step;
-    session.state.player.bag['core/maru-house-key'] = 1;
-    session.tick = H21;
-    const slept: GameEvent[] = [];
-    session.on('events', (events) => slept.push(...events.filter((e) => e.e === 'sleep')));
-    const r = session.act({ t: 'sleep', place: 'core/elder', at: step });
-    expect(r.ok).toBe(true);
-    expect(session.tick).toBe(DAWN);
-    expect(session.busy).toBe(false);
-    expect(slept).toEqual([{ e: 'sleep', place: 'core/elder', until: DAWN }]);
-  });
-
-  test('a refused night changes no clock', () => {
-    const session = startedSession();
-    const door = bundle.npcs['core/elder']!.home!.door;
-    const step: Tile = [door[0], door[1] + 1];
-    session.state.player.at = step;
-    session.pos = step;
-    session.tick = H21;
-    const r = session.act({ t: 'sleep', place: 'core/elder', at: step });
-    expect(r.ok).toBe(false);
-    expect(session.tick).toBe(H21);
   });
 });

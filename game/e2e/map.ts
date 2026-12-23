@@ -109,7 +109,7 @@ async function run(page: Page, url: string, viewport: Viewport): Promise<void> {
   if (cornerSeen) throw new Error('the town corner is seen from the spawn');
   await openMap(page);
   const strip = await text(page, '.panel.map .map-strip');
-  if (/stall/i.test(strip)) throw new Error(`the strip speaks of a stall before the corner is found: "${strip}"`);
+  if (!strip.includes('No stall placed')) throw new Error(`the strip reads "${strip}"`);
   orders = await rows(page);
   if (orders.some((row) => row.includes('The empty corner'))) throw new Error('the corner is named before the player stood in it');
   log(`the map opens: ${orders.length} place(s) the player stood in, none of them the corner`);
@@ -123,7 +123,7 @@ async function run(page: Page, url: string, viewport: Viewport): Promise<void> {
 
   await openMinimap(page);
   const note = await text(page, '.hud-map-note');
-  if (/stall/i.test(note)) throw new Error(`the pocket chart speaks of a stall before the corner is found: "${note}"`);
+  if (!note.includes('No stall placed')) throw new Error(`the pocket chart reads "${note}"`);
   await tap(page, '.hud-map-anchor .btn', 'Map');
   await page.waitFor(`document.querySelector('.hud-map').hidden`, 'the pocket chart to close from Map');
   log('Map opens and closes the pocket chart');

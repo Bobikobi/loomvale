@@ -6,7 +6,6 @@ export type AmbienceKind = 'day' | 'night';
 
 interface Bed {
   gain: GainNode;
-  /** what sounds until the bed is replaced; a cricket ends by itself and is not held */
   sources: AudioScheduledSourceNode[];
   timers: Array<ReturnType<typeof setTimeout>>;
   stopped: boolean;
@@ -80,6 +79,7 @@ export class AmbiencePlayer {
         oscillator.connect(envelope).connect(panner);
         oscillator.start(start);
         oscillator.stop(start + 0.02);
+        bed.sources.push(oscillator);
       }
       this.later(bed, crickets, randomBetween(2, 6));
     };
@@ -97,15 +97,19 @@ export class AmbiencePlayer {
     const timer = setTimeout(() => {
       const index = bed.timers.indexOf(timer);
       if (index >= 0) bed.timers.splice(index, 1);
-      // a hidden page's context stands still: what started in it would all sound at once on the return
-      if (this.context.state === 'running') callback();
-      else this.later(bed, callback, seconds);
+      callback();
     }, seconds * 1_000);
     bed.timers.push(timer);
   }
 
   private dispose(bed: Bed): void {
-    for (const source of bed.sources) source.stop();
+    for (const source of bed.sources) {
+      try {
+        source.stop();
+      } catch {
+        // One-shot wildlife often ends before its bed is replaced.
+      }
+    }
     bed.sources.length = 0;
     bed.gain.disconnect();
   }

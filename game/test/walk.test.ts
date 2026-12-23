@@ -10,7 +10,7 @@ import { STEP_MS } from '../src/config';
 import { Controls, DIRS, type Dir, STICK_DEAD, STICK_FULL, stickFrom } from '../src/input';
 import { s1Use } from '../src/net/s1';
 import { Session } from '../src/session';
-import { type ClipSprites, kitClipFor } from '../src/clips';
+import { type ClipSprites, clipFor } from '../src/clips';
 import { ART_PX, BODY_BOX, type Facing8, SECTOR_LEAD_DEG, type SheetKind, Walker, agrees, canEnter, diagonalSheet, facedTile, facing8For, facingFor, isWalkSheet, landStep, poseSheet } from '../src/walking';
 import { loadPixelBundle, seedFor } from '../../tools/test/helpers/world';
 
@@ -308,7 +308,7 @@ describe('after a diagonal walk an action hits the tile in front of the feet (me
     const id = Object.keys(b.instances).find((n) => {
       const inst = placedAt(b, n);
       const r = inst?.kind === 'resource' ? b.resources[inst.source] : undefined;
-      return r && r.level <= 1 && !r.tool && !r.hours;
+      return r && r.level <= 1 && !r.tool && !r.hours && !r.unlock;
     });
     if (!id) throw new Error('no plant a fresh forager can pick');
     const inst = placedAt(b, id)!;
@@ -391,7 +391,7 @@ describe('the drawn facing (eight sectors, the rig of 23.10)', () => {
     const sprites = b.sprites as Readonly<Record<string, SheetKind & { clip?: { verb?: string } }>>;
     // the clash this guards: the human's knocked-down clip, left view, is named as the down-left walk would be, and it is still a clip of its own
     expect(sprites['core/base-kit:chars/human_down_left']?.clip?.verb).toBe('down');
-    expect(kitClipFor(b.sprites as ClipSprites, 'down', 'core/human', 'left')?.key).toBe('core/base-kit:chars/human_down_left');
+    expect(clipFor(b.sprites as ClipSprites, 'down', 'core/human', 'left')?.key).toBe('core/base-kit:chars/human_down_left');
     // every walk sheet a race or a worn set is drawn on, every one of the eight looks on each four-way facing it leans on, and every look alone
     const bases = Object.keys(sprites).filter((k) => /:chars\/[a-z-]+(_w)?_down$/.test(k) && !sprites[k]!.clip && sprites[`${k.slice(0, -5)}_left`]);
     for (const race of Object.values(b.races)) expect(bases).toContain(race.sprite);

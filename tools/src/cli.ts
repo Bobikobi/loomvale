@@ -19,7 +19,6 @@ import { LOCK_FILE, REPO_ROOT } from './load';
 import { writeLock } from './lock';
 import { writeAtlas } from './kit/atlas';
 import { buildCast, type CastSprite } from './kit/cast-scale';
-import { familyOf } from '../../game/src/nodedrawing';
 import { formatMaking, makingReport } from './making';
 import { PAINTED_CACHE, PAINTED_MANIFESTS, PAINTED_OUT, fetchAll } from './painted-store';
 import { buildInventory, checkLine } from './valley-inventory';
@@ -109,7 +108,7 @@ switch (command) {
     const atlas = writeAtlas(b.sprites, publicDir);
     // the painted lands' cast and kit objects at their native sheets (tools/src/kit/cast-scale.ts): the overlay the painted mount lays on the bundle's sprites says only how
     // large each stands (its density); the sheets are the kit's own, so the one atlas above serves both grounds
-    const cast = buildCast(b.sprites as unknown as Record<string, CastSprite>, publicDir, (ref) => familyOf(b, ref));
+    const cast = buildCast(b.sprites as unknown as Record<string, CastSprite>, publicDir);
     writeFileSync(join(generated, 'cast-scale.json'), JSON.stringify(cast.overlay));
     console.log(`bundle ${b.tag}: ${Object.keys(b.items).length} items, ${Object.keys(b.instances).length} placed nodes, ${Object.keys(b.sprites).length} sprites`);
     console.log(`kit atlas: ${atlas.files} files in ${atlas.sheets} sheets${atlas.left ? `, ${atlas.left} too big for a sheet (loaded loose)` : ''}`);

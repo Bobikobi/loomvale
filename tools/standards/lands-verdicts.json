@@ -1,0 +1,125 @@
+{
+ "_why": "The owner's notes on the lands page (PICKS-final-0911 history, 10-11.11), each classified by eye: liked, accepted or rejected, the kind of thing it judges, and an English rendering of his Hebrew. The Hebrew stays in the ledger row as his words. Keyed by the note's UTC time. The lands tools are the private line's, so no tool is named.",
+ "notes": {
+  "2026-11-10T20:18:51.923Z": {
+   "verdict": "liked",
+   "subject": "land-draw",
+   "what": "place-dragon-rest, the engine look",
+   "en": "Amazing! But it is not about the reference: the reference here is a huge square plaza with a specially designed floor like a BOSS AREA and an impressive dragon who will be a creature we make too. Not every reference is only a map (though most are)."
+  },
+  "2026-11-10T20:20:26.661Z": {
+   "verdict": "liked",
+   "subject": "land-draw",
+   "what": "place-golden-city, the plan: the blue paths",
+   "en": "The blue paths are excellent, and they can lead to more dead ends and also connect with themselves (close a loop)."
+  },
+  "2026-11-10T20:22:52.400Z": {
+   "verdict": "rejected",
+   "subject": "grade-light",
+   "what": "place-old-wood, the engine light",
+   "en": "Between noon and before sunset there is something black: objects between the trees that were not identified; the sun rays should be felt more and fit the terrain better (a dense wood is darker but every ray is felt more and lights its surroundings more)."
+  },
+  "2026-11-10T20:30:51.514Z": {
+   "verdict": "rejected",
+   "subject": "other",
+   "what": "place-old-wood, the walking map",
+   "en": "The walking map is not fair: you cannot walk on trees."
+  },
+  "2026-11-10T20:32:14.849Z": {
+   "verdict": "rejected",
+   "subject": "other",
+   "what": "place-village-edge, the walking map",
+   "en": "The walking map should allow entering the broken building."
+  },
+  "2026-11-10T21:09:12.837Z": {
+   "verdict": "rejected",
+   "subject": "grade-light",
+   "what": "place-drowned-bay, the building shadow",
+   "en": "The building shadow does not move."
+  },
+  "2026-11-10T21:09:53.149Z": {
+   "verdict": "liked",
+   "subject": "land-draw",
+   "what": "place-night-pillars, the picture",
+   "en": "Amazing; it does not have to be among the dead, but not critical yet."
+  },
+  "2026-11-10T21:10:47.630Z": {
+   "verdict": "accepted",
+   "subject": "land-draw",
+   "what": "place-night-pillars, the world look",
+   "en": "A good start."
+  },
+  "2026-11-10T21:11:05.831Z": {
+   "verdict": "accepted",
+   "subject": "land-draw",
+   "what": "place-night-pillars, its loose pieces",
+   "en": "A correction: it connects to other parts with a skull, which fits the world of the dead."
+  },
+  "2026-11-10T21:12:39.644Z": {
+   "verdict": "rejected",
+   "subject": "other",
+   "what": "place-drowned-bay, the walking map",
+   "en": "The walking map is unclear: what is green is walkable? The division is wrong: deep areas are already swimming (not written yet), and the top of the hill is also walkable."
+  },
+  "2026-11-10T21:30:09.338Z": {
+   "verdict": "rejected",
+   "subject": "land-draw",
+   "what": "place-bone-moor, the objects",
+   "en": "There is an object I am not sure what it is, it looks light and flat, it appears many times here and ruins the picture; it does not blend in."
+  },
+  "2026-11-10T21:30:42.524Z": {
+   "verdict": "rejected",
+   "subject": "other",
+   "what": "ash, the walking map",
+   "en": "The stairs are also a walking map (and an animation should be added to the stairs too)."
+  },
+  "2026-11-10T21:31:21.979Z": {
+   "verdict": "rejected",
+   "subject": "other",
+   "what": "passage, the walking map",
+   "en": "If one can walk where there are trees, the figure passes between them, right? It does not trample them even where no object is marked?"
+  },
+  "2026-11-10T21:32:29.274Z": {
+   "verdict": "rejected",
+   "subject": "other",
+   "what": "pond, the walking map",
+   "en": "The walking map missed rock walls (differences of height)."
+  },
+  "2026-11-10T21:33:26.429Z": {
+   "verdict": "rejected",
+   "subject": "grade-light",
+   "what": "place-drowned-bay, the shadows",
+   "en": "Shadows in the wrong directions."
+  },
+  "2026-11-10T22:15:41.060Z": {
+   "verdict": "rejected",
+   "subject": "grade-light",
+   "what": "place-drowned-bay, the building shadow",
+   "en": "The shadow of the building above does not move with the hours."
+  },
+  "2026-11-11T15:41:25.467Z": {
+   "verdict": "rejected",
+   "subject": "other",
+   "what": "ash, the building marks",
+   "en": "The building marks at the right edge are wrong."
+  },
+  "2026-11-11T15:41:55.757Z": {
+   "verdict": "rejected",
+   "subject": "grade-light",
+   "what": "place-bone-moor, the red sun",
+   "en": "A red sun, not successful at all."
+  },
+  "2026-11-11T15:42:22.483Z": {
+   "verdict": "rejected",
+   "subject": "grade-light",
+   "what": "ash, the red sun",
+   "en": "The red sun is broken here."
+  },
+  "2026-11-11T15:42:36.595Z": {
+   "verdict": "rejected",
+   "subject": "grade-light",
+   "what": "passage, the red sun",
+   "en": "The red sun problem again."
+  }
+ }
+}

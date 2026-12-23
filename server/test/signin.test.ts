@@ -695,27 +695,17 @@ describe('the sign-up (NEXT 18 e; CR-49, CR-53)', () => {
     expect(served).not.toHaveProperty('seed');
   });
 
-  test('a player whose name is taken keeps the opening under the name chosen next, and no character shows a name it did not sign up with (finding 11)', async () => {
+  test('an opening that carved another name than the account\'s is not kept: the account starts fresh and no character shows a name it did not sign up with (finding 11)', async () => {
     const w = await ticket();
-    w.store.accounts.set('someone', { name: 'Tess', email: 'someone@example.com' });
     const phone = new LocalPhone(bundle, widenSeed(77));
     await playOpening(phone, STARTS[0]);
     expect(phone.state.player.name).toBe('Tess');
-    const taken = await signUp(w, { ...SIGNUP, name: 'Tess', opening: phone.upload() });
-    expect(taken.status).toBe(409);
-    expect(await taken.json()).toMatchObject({ reason: 'name-taken' });
-
-    const response = await signUp(w, { ...SIGNUP, name: ' Wren ', opening: phone.upload() });
+    const response = await signUp(w, { ...SIGNUP, name: 'Wren', opening: phone.upload() });
     expect(response.status).toBe(201);
-    expect(await response.json()).toEqual({ name: 'Wren', opening: 'kept' });
-    const [accountId] = [...w.store.accounts.entries()].find(([, made]) => made.name === 'Wren')!;
-    const game = w.store.games.get(accountId)!;
-    expect(serialize(game.record.state)).toBe(serialize({ ...phone.state, seed: SECRET_SEED, player: { ...phone.state.player, name: 'Wren' } }));
-    expect(JSON.stringify(game)).not.toContain('Tess');
-    // what the player is shown next
-    const served = await (await w.browser.request('/state')).text();
-    expect(JSON.parse(served).state.player.name).toBe('Wren');
-    expect(served).not.toContain('Tess');
+    expect(await response.json()).toEqual({ name: 'Wren', opening: 'fresh' });
+    const game = w.store.games.get([...w.store.accounts.keys()][0]!)!;
+    expect(serialize(game.record.state)).toBe(serialize(newState(bundle, SECRET_SEED)));
+    expect(game.books).toBeUndefined();
   });
 
   test('an opening that does not prove, or none at all, starts the account fresh, and the reply says so', async () => {
@@ -1109,8 +1099,8 @@ describe('the limits, the sweep and the retried sign-up (the 27.10 review)', () 
     expect(replays).not.toHaveBeenCalled();
     const made = await other.request('/auth/signup', { method: 'POST', json: { ...SIGNUP, name: 'Wren', opening: phone.upload() } });
     expect(made.status).toBe(201);
-    // the opening carved "Tess"; this account is "Wren", so the opening is kept under that name (finding 11), after one replay
-    expect(await made.json()).toEqual({ name: 'Wren', opening: 'kept' });
+    // the opening carved "Tess"; this account is "Wren", so the opening is not kept (finding 11), after one replay all the same
+    expect(await made.json()).toEqual({ name: 'Wren', opening: 'fresh' });
     expect(replays).toHaveBeenCalledTimes(1);
   });
 

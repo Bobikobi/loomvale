@@ -69,23 +69,6 @@ export class SpeedRamp {
   dir: [number, number] = [0, 0];
   /** px a second lost each second of the fall under way: the speed the fall began at over `RAMP_DOWN_MS`; 0 when the body is not falling */
   private fall = 0;
-  /** the gait the body was in on the last frame it was pushed (`reportedGait`), while it still moves */
-  private was: Gait | undefined;
-
-  /** The gait a pushed frame was walked in, for the frames after the hands let go. */
-  walked(gait: Gait): void {
-    this.was = gait;
-  }
-
-  /**
-   * The gait of this frame's step, asked for before `step`: what the hands ask while they push; after a release, the slow walk or the sneak the body was in, as long
-   * as it still carries speed. With nothing pushed the hands name a walk, so a sneak that ended was drawn, and heard by what listens, as a walk for its last
-   * frames. A walk and a run end as before: a run comes down through the walk.
-   */
-  gaitFor(dir: readonly [number, number], asked: Gait): Gait {
-    if (dir[0] !== 0 || dir[1] !== 0 || this.speed === 0) return asked;
-    return this.was === 'slow_walk' || this.was === 'sneak' ? this.was : asked;
-  }
 
   /** One frame of `ms`. `dir` is the unit direction pushed ([0, 0] when none), `target` px a second, `unit` the walk pace in px a second. Returns the speed to walk at. */
   step(dir: readonly [number, number], target: number, ms: number, unit: number): number {
@@ -101,7 +84,6 @@ export class SpeedRamp {
     if (this.speed === 0) {
       this.dir = [0, 0];
       this.fall = 0;
-      this.was = undefined;
     }
     return this.speed;
   }
@@ -111,7 +93,6 @@ export class SpeedRamp {
     this.speed = 0;
     this.dir = [0, 0];
     this.fall = 0;
-    this.was = undefined;
   }
 }
 

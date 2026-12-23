@@ -16,10 +16,6 @@
  * The account's books stay whole: a kept opening is the account's first `action_log` row, `{ kind:
  * 'opening', seed, log }`, with one `gold_ledger` row per grant it made, so `replayAccount` plays the same
  * opening under the phone's seed, switches to the account's seed, and lands on the stored state.
- *
- * An account named otherwise than the opening's character (its name was taken) keeps the opening under the
- * account's name: the one step that named the character is written into the row with that name, so the row
- * still replays to the stored state and the proof needs no rule of its own for it. Only `takeOpening` does it.
  */
 import { KERNEL_VERSION, OPENING_LOG_MAX, adaptState, isSeed, newState, salePrice, serialize, step, type Action, type Bundle, type OpeningUpload, type Seed, type State, type Tile } from '@game/kernel';
 
@@ -60,14 +56,6 @@ export interface OpeningRow {
    */
   seed: Seed | number;
   log: { a: Action; tick: number }[];
-}
-
-/** The kernel's rule for a name (kernel/src/step.ts, checkName), as the sign-up asks it: the world shows the same name it played with. */
-const NAME = /^[A-Za-z0-9 _-]{1,16}$/;
-
-/** Whether the sign-up takes this name: the one rule for the form's name and for the name an opening is kept under. */
-export function isSignupName(name: unknown): name is string {
-  return typeof name === 'string' && NAME.test(name) && name.trim() !== '';
 }
 
 /** What the sign-up writes for the account's game: its first state row, and when the opening was kept, its books. */
@@ -175,23 +163,8 @@ function phoneCopyAgrees(bundle: Bundle, replayed: State, sent: string): Opening
 
 /** One line for the log of a sign-up: which compare kept the opening, or why the account started fresh. No name, no address. */
 export function openingReason(handover: Handover): string {
-  // a reason may quote what the phone sent (an item, a refusal): the quoted parts are cut out, the rest names no one
+  // a reason may quote a name the opening carved and the account's own: the quoted parts are cut out, the rest names no one
   return handover.kept ? `opening kept (compare: ${handover.via})` : `opening not kept: ${handover.problem.replace(/"[^"]*"/g, '"..."')}`;
-}
-
-/**
- * A proven opening under the account's name: its state, its log and its gold rows, with the name changed at the one step that set it (the
- * `start`, or the `carve` of a start that left it empty: the kernel lets no log name a character twice). A name decides nothing in the kernel,
- * so every other step, draw and grant is what the phone played, and the row replays to this state. The name played under is kept nowhere.
- */
-function underName(played: { state: State; gold: LedgerRow[] }, log: OpeningUpload['log'], name: string): { state: State; gold: LedgerRow[]; log: OpeningUpload['log'] } {
-  const rename = (a: Action): Action => ((a.t === 'start' || a.t === 'carve') && (a.name ?? '').trim() !== '' ? { ...a, name } : a);
-  return {
-    state: { ...played.state, player: { ...played.state.player, name } },
-    // a gold row carries the step that paid it, and the start pays the starting gold
-    gold: played.gold.map((row) => ({ ...row, action: rename(row.action as Action) })),
-    log: log.map((entry) => ({ ...entry, a: rename(entry.a) })),
-  };
 }
 
 /**
@@ -200,31 +173,32 @@ function underName(played: { state: State; gold: LedgerRow[] }, log: OpeningUplo
  * kept. Never throws on what a phone sent.
  *
  * `accountName`, when the sign-up has one, is the name the account and its character share (finding 11 of
- * the 27.10 review). An opening that named its character otherwise is kept under the account's name
- * (`underName`), after the phone's own copy was proven under the name it was played with. One that named
- * no one yet is kept as it is, its stone line left for the account's own name.
+ * the 27.10 review). The opening's log is replayed byte for byte, so the state cannot be rewritten to carry
+ * it: an opening that carved another name is not kept (the account starts fresh, as for any opening that
+ * does not prove), and one that carved none yet is kept, its stone line left for the account's own name.
  */
 export function takeOpening(bundle: Bundle, sent: unknown, secretSeed: Seed, now: number, caps: OpeningCaps = CAPS, accountName?: string): Handover {
   const fresh = (problem: string): Handover => ({ kept: false, record: createPlayerRecord(bundle, newState(bundle, secretSeed), now), problem });
-  if (accountName !== undefined && (!isSignupName(accountName) || accountName !== accountName.trim())) return fresh('the account\'s name is not one a sign-up takes');
   const upload = readUpload(sent);
   if (typeof upload === 'string') return fresh(upload);
   const played = replayOpening(bundle, upload, caps.timeMs);
   if (typeof played === 'string') return fresh(played);
   const via = phoneCopyAgrees(bundle, played.state, upload.state);
   if (via === undefined) return fresh('the replay does not land on the phone\'s state');
+  const carved = played.state.player.name;
+  if (accountName !== undefined && carved !== '' && carved !== accountName) {
+    return fresh(`the opening carved the name ${JSON.stringify(carved)}, the account is ${JSON.stringify(accountName)}`);
+  }
   const worth = worthMg(bundle, played.state);
   if (worth > caps.payMg) return fresh(`the opening carries ${worth} mg, past the cap of ${caps.payMg}`);
-  const carved = played.state.player.name;
-  const named = accountName !== undefined && carved !== '' && carved !== accountName ? underName(played, upload.log, accountName) : { ...played, log: upload.log };
   // the phone's key is the phone's: from here on every draw is under the server's, which no reply carries
-  const state: State = { ...named.state, seed: secretSeed };
+  const state: State = { ...played.state, seed: secretSeed };
   return {
     kept: true,
     record: createPlayerRecord(bundle, state, now),
-    opening: { kind: 'opening', seed: upload.seed, log: named.log },
+    opening: { kind: 'opening', seed: upload.seed, log: upload.log },
     tick: state.tick,
-    gold: named.gold,
+    gold: played.gold,
     via,
   };
 }

@@ -1,6 +1,6 @@
 {
  "generated_by": "pnpm valley:angles",
- "summary": "valley angles: 59 sprites, 3 measured (3 of 272 placements), 1 outside 24-36 degrees, 0 unclassified",
+ "summary": "valley angles: 55 sprites, 3 measured (3 of 272 placements), 1 outside 24-36 degrees, 0 unclassified",
  "range": {
   "lo": 24,
   "hi": 36,
@@ -11,7 +11,7 @@
   "placed": 3
  },
  "total": {
-  "sprites": 59,
+  "sprites": 55,
   "placed": 272
  },
  "by_class": {
@@ -29,11 +29,11 @@
   },
   "lump": {
    "sprites": 11,
-   "placed": 72
+   "placed": 73
   },
   "upright-solid": {
-   "sprites": 10,
-   "placed": 14
+   "sprites": 6,
+   "placed": 13
   },
   "flat-round": {
    "sprites": 3,
@@ -572,7 +572,7 @@
    "kinds": [
     "prop"
    ],
-   "placed": 1,
+   "placed": 4,
    "class": "upright-solid",
    "pitch": null,
    "band": null,
@@ -580,51 +580,6 @@
    "warn": [],
    "verdict": "not measured",
    "drawn_by": "props.json"
-  },
-  {
-   "sprite": "core/props/lantern_post_stone",
-   "sheet": "content/kit/core/props/lantern_post_stone.png",
-   "kinds": [
-    "prop"
-   ],
-   "placed": 1,
-   "class": "upright-solid",
-   "pitch": null,
-   "band": null,
-   "fit": null,
-   "warn": [],
-   "verdict": "not measured",
-   "drawn_by": "stone-fire-bowls.json"
-  },
-  {
-   "sprite": "core/props/lantern_post_stone_b",
-   "sheet": "content/kit/core/props/lantern_post_stone_b.png",
-   "kinds": [
-    "prop"
-   ],
-   "placed": 1,
-   "class": "upright-solid",
-   "pitch": null,
-   "band": null,
-   "fit": null,
-   "warn": [],
-   "verdict": "not measured",
-   "drawn_by": "stone-fire-bowls.json"
-  },
-  {
-   "sprite": "core/props/lantern_post_stone_c",
-   "sheet": "content/kit/core/props/lantern_post_stone_c.png",
-   "kinds": [
-    "prop"
-   ],
-   "placed": 1,
-   "class": "upright-solid",
-   "pitch": null,
-   "band": null,
-   "fit": null,
-   "warn": [],
-   "verdict": "not measured",
-   "drawn_by": "stone-fire-bowls.json"
   },
   {
    "sprite": "core/props/log_fallen",
@@ -724,7 +679,7 @@
     "cover",
     "prop"
    ],
-   "placed": 9,
+   "placed": 10,
    "class": "lump",
    "pitch": null,
    "band": null,
@@ -854,21 +809,6 @@
    "warn": [],
    "verdict": "not measured",
    "drawn_by": "small-props.json"
-  },
-  {
-   "sprite": "core/props/town_fire_low_cold",
-   "sheet": "content/kit/core/props/town_fire_low_cold.png",
-   "kinds": [
-    "prop"
-   ],
-   "placed": 1,
-   "class": "upright-solid",
-   "pitch": null,
-   "band": null,
-   "fit": null,
-   "warn": [],
-   "verdict": "not measured",
-   "drawn_by": "town-fire-stills.json"
   },
   {
    "sprite": "core/props/tree_oak",

@@ -17,10 +17,6 @@ export interface BlockLine {
   closed?: boolean;
   /** the radius of each round foot of the chain, art px (default 4); the spacing along the line is the radius, so the feet overlap */
   r?: number;
-  /** a restore's id: the thing stands until that place is restored, then the line and the painted pieces named in `pieces` go together */
-  until?: string;
-  /** the ids of the painted pieces (painted-pieces.ts) that are this thing's drawing, for a line with `until` */
-  pieces?: string[];
   why?: string;
 }
 
@@ -31,18 +27,6 @@ export interface BlocksFile {
 }
 
 export const BLOCK_RADIUS = 4;
-
-/** The file as it holds once these places are restored: a thing that stood only until one of them is gone from it. */
-export function standingBlocks(file: BlocksFile | undefined, restored: readonly string[]): BlocksFile | undefined {
-  if (!file || !Array.isArray(file.lines) || !file.lines.some((l) => l.until !== undefined && restored.includes(l.until))) return file;
-  return { ...file, lines: file.lines.filter((l) => l.until === undefined || !restored.includes(l.until)) };
-}
-
-/** The ids of the painted pieces that went with the lines `standingBlocks` leaves out. */
-export function clearedPieces(file: BlocksFile | undefined, restored: readonly string[]): string[] {
-  if (!file || !Array.isArray(file.lines)) return [];
-  return file.lines.flatMap((l) => (l.until !== undefined && restored.includes(l.until) ? (l.pieces ?? []) : []));
-}
 
 /** The chain of round feet along one line, [x, y, r] in scene px: a foot at every point, and between them one every `r` px at most. */
 export function chainOf(line: BlockLine): [number, number, number][] {

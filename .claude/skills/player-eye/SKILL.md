@@ -160,5 +160,5 @@ Player eye: unsure - look at: a log with no shadow; a lamp post on the wall's ed
   (a different stone, a different role) is a design question for the manager.
 - `unsure`: the question goes to the manager session, which answers it or relays it to the owner in plain words.
 - `OPEN` look questions and the `frown` line go to the manager the same way. Never settle a look question yourself.
-- Never bend a verdict so a clip can land. The owner's own words are the evidence when they exist: DECISIONS.md and `decisions/` entries
+- Never bend a verdict so a clip can land. The owner's own words are the evidence when they exist: DECISIONS.md entries
   on lifting and on the held size ("Lifting is general ...", #874).

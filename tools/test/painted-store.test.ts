@@ -222,7 +222,7 @@ describe('the fetch', () => {
     expect(await fetchAll({ manifestDir: join(root, 'none'), cache, out })).toEqual([]);
   });
 
-  it('the land\'s side files go beside its pictures: occluders, footings, woods, grass (a json and its sheet) pieces, emitters, openings, heights and ground, and a woods, grass, pieces, emitters, openings, heights or ground file is never read as a manifest', async () => {
+  it('the land\'s side files go beside its pictures: occluders, footings, woods, grass (a json and its sheet) pieces, emitters, openings and heights, and a woods, grass, pieces, emitters, openings or heights file is never read as a manifest', async () => {
     const { root, m, store, cache, out } = setup();
     const manifests = join(root, 'manifests');
     put(join(manifests, 'test-vale.json'), JSON.stringify({ ...m, store }));
@@ -236,7 +236,6 @@ describe('the fetch', () => {
     put(join(manifests, 'test-vale.openings.json'), '{"format":1,"scene":"test-vale","openings":{}}');
     put(join(manifests, 'test-vale.heights.json'), '{"format":1,"scene":"test-vale","pieces":{}}');
     put(join(manifests, 'test-vale.walls.json'), '{"format":1}');
-    put(join(manifests, 'test-vale.ground.json'), '{"format":1}');
     const lines = await fetchAll({ manifestDir: manifests, cache, out });
     expect(lines.filter((l) => l.includes('placed'))).toEqual([
       'painted test-vale: occluders.json placed (7 bytes)',
@@ -247,7 +246,6 @@ describe('the fetch', () => {
       'painted test-vale: openings.json placed (46 bytes)',
       'painted test-vale: heights.json placed (44 bytes)',
       'painted test-vale: walls.json placed (12 bytes)',
-      'painted test-vale: ground.json placed (12 bytes)',
       'painted test-vale: grass.png placed (4 bytes)',
       'painted test-vale: woods.png placed (4 bytes)',
     ]);

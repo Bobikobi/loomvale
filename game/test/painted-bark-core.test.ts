@@ -36,7 +36,7 @@ describe('the plate\'s ramps', () => {
 describe('colour', () => {
   it('Lab and back keeps a colour to within one step', () => {
     for (const c of [[200, 120, 40], [30, 90, 20], [128, 128, 128], [250, 240, 200]] as const) {
-      const [L, a, b] = labOf(c[0], c[1], c[2]);
+      const [L, a, b] = labOf(...c);
       const back = rgbOf(L, a, b);
       expect(Math.abs(back[0] - c[0]) + Math.abs(back[1] - c[1]) + Math.abs(back[2] - c[2])).toBeLessThanOrEqual(2);
     }

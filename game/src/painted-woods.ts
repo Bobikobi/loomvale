@@ -104,26 +104,25 @@ export function shadeBoxAt(footX: number, footY: number, width: number, sun: Cro
  */
 export async function readWoods(base: string, off = false): Promise<WoodsLoad | undefined> {
   if (off) return undefined;
-  const lost = (why: string): undefined => void console.warn(`painted: the woods did not load, the land has no trees of its own (${why})`);
   try {
     const res = await fetch(`${base}/woods.json`);
-    if (!res.ok) return res.status === 404 ? undefined : lost(`woods.json answered ${res.status}`);
+    if (!res.ok) return undefined;
     const data = (await res.json()) as WoodsData;
     const png = await fetch(`${base}/woods.png`);
-    if (!png.ok) return lost(`woods.png answered ${png.status}`);
+    if (!png.ok) return undefined;
     const sheet = await canvasOf(await png.blob());
     // its normal map, when there is one: without it the trees stand as they did
     const normal = await fetch(`${base}/woods_n.png`)
       .then(async (nrm) => (nrm.ok ? canvasOf(await nrm.blob()) : undefined))
       .catch(() => undefined);
     return { data, sheet, normal: normal && normal.width === sheet.width && normal.height === sheet.height ? normal : undefined };
-  } catch (e) {
-    return lost(String(e));
+  } catch {
+    return undefined;
   }
 }
 
 /** A picture drawn onto a canvas of its size. */
-export async function canvasOf(blob: Blob): Promise<HTMLCanvasElement> {
+async function canvasOf(blob: Blob): Promise<HTMLCanvasElement> {
   const bmp = await createImageBitmap(blob);
   const c = document.createElement('canvas');
   c.width = bmp.width;

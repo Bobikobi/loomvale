@@ -34,7 +34,6 @@ import {
 } from '@game/kernel';
 import { pileAt } from '../scenes/piles';
 import { app, type WorldView } from '../app';
-import { campMarkers } from '../camp-markers';
 import type { Effective } from '../settings';
 import { sound, type Heard } from '../audio';
 import { BLOW_GAIN } from '../audio/heard';
@@ -60,8 +59,7 @@ import { stoneView } from '../stone';
 import { boxesMeet, figureBox, labelBox, type Box } from '../signature';
 import { heightOf, huntingAt, huntingNearby, packAt, questTargets } from '../targets';
 import { nodeLook } from '../growth';
-import { drawingAt, familyOf } from '../nodedrawing';
-import { hintDistance, lanternNight, nodeAction, nodeLock, searchableOn } from '../text';
+import { hintDistance, lanternNight, nodeAction, searchableOn } from '../text';
 import { beatAt, blowsDue, nextUnit } from '../work';
 import { ART_PX, StandingReports, Walker, canEnter, facedTile, facingFor, landStep } from '../walking';
 
@@ -82,8 +80,6 @@ export interface Target {
   /** the tile the marker points at, and how tall the thing standing there is, in metres */
   tile: [number, number];
   top: number;
-  /** a node above her level: a thing she can use on any tile in reach is offered before it */
-  locked?: boolean;
 }
 
 interface Hero {
@@ -244,7 +240,7 @@ export class World3D implements WorldView {
   private readonly signSpots: { slot: string; x: number; y: number; label: HTMLElement }[] = [];
   private readonly restoreArt = new Map<string, THREE.Group>();
   private readonly restoreShown = new Map<string, boolean>();
-  private readonly campArt = new Map<string, { art: THREE.Group; built: boolean; hidden: boolean }>();
+  private readonly campArt = new Map<string, { art: THREE.Group; built: boolean; taken: boolean }>();
   private readonly glints: THREE.Sprite[] = [];
   private glintKey = '';
   private readonly marker: THREE.Mesh;
@@ -484,7 +480,7 @@ export class World3D implements WorldView {
       const art = new THREE.Group();
       art.position.set(t[0] + 0.5, groundY(t[0] + 0.5, t[1] + 0.5), t[1] + 0.5);
       this.scene.add(art);
-      this.campArt.set(id, { art, built: false, hidden: false });
+      this.campArt.set(id, { art, built: false, taken: false });
     }
   }
 
@@ -655,15 +651,14 @@ export class World3D implements WorldView {
       clearGroup(art);
       await this.drawRestore(id, art, done);
     }
-    const markers = campMarkers(this.b.camps, p.camp);
     for (const [id, c] of this.campArt) {
       const built = p.camp.includes(id);
-      const hidden = !built && !markers.has(id);
-      if (c.built === built && c.hidden === hidden && c.art.children.length > 0) continue;
+      const taken = !built && p.camp.some((o) => this.b.camps[o]?.slot === this.b.camps[id]?.slot);
+      if (c.built === built && c.taken === taken && c.art.children.length > 0) continue;
       c.built = built;
-      c.hidden = hidden;
+      c.taken = taken;
       clearGroup(c.art);
-      await this.drawCamp(id, c.art, built, hidden);
+      await this.drawCamp(id, c.art, built, taken);
     }
     await this.refreshNodes();
     this.refreshGlints(s);
@@ -702,8 +697,8 @@ export class World3D implements WorldView {
     }
   }
 
-  private async drawCamp(id: string, art: THREE.Group, built: boolean, hidden: boolean): Promise<void> {
-    if (hidden) return;
+  private async drawCamp(id: string, art: THREE.Group, built: boolean, taken: boolean): Promise<void> {
+    if (taken) return;
     const c = this.b.camps[id]!;
     if (built && id === 'core/campfire') {
       const stones = await modelOf('campfire_stones');
@@ -745,7 +740,7 @@ export class World3D implements WorldView {
       const r = this.b.resources[inst.source]!;
       const ready = this.ready(s, id);
       const inHours = !r.hours || (r.hours[0] < r.hours[1] ? hour >= r.hours[0] && hour < r.hours[1] : hour >= r.hours[0] || hour < r.hours[1]);
-      const look = nodeLook(r, (s.state.nodes[id]?.readyAt ?? 0) - s.tick, drawingAt(this.b, id));
+      const look = nodeLook(r, (s.state.nodes[id]?.readyAt ?? 0) - s.tick);
       const alpha = look.flat ? look.alpha : ready && !inHours ? 0.55 : look.alpha;
       if (view.sprite !== look.sprite) {
         const gen = ++view.gen;
@@ -758,7 +753,7 @@ export class World3D implements WorldView {
         view.art = null;
         const x = inst.x + 0.5;
         const z = inst.y + 0.5;
-        const m = look.flat ? undefined : nodeModel(familyOf(this.b, look.sprite));
+        const m = look.flat ? undefined : nodeModel(look.sprite);
         const art = m ? standalone(await modelOf(m.model), x, z, m.height, pickLook(inst.x, inst.y) * Math.PI * 2) : ((await this.picture(look.sprite, look.flat, x, z)) ?? null);
         // the stage changed again while this one was loading: the later draw owns the node
         if (view.gen !== gen) {
@@ -1345,13 +1340,10 @@ export class World3D implements WorldView {
       if (dx === fx && dy === fy) continue;
       order.push([x + dx, y + dy]);
     }
-    let locked: Target | undefined;
     for (const [tx, ty] of order) {
       const t = this.targetAt(s, tx, ty);
-      if (t && !t.locked) return t;
-      locked ??= t;
+      if (t) return t;
     }
-    if (locked) return locked;
     const prey = huntingNearby(this.b, s.state, s.tick, s.pos);
     if (prey) return { ...prey, run: () => void app.ui.hunt(prey.action), top: 0.4 };
   }
@@ -1379,8 +1371,7 @@ export class World3D implements WorldView {
         const r = b.resources[inst.source]!;
         // a gathered node is only ground until it grows back
         if (this.ready(s, nodeId)) {
-          const lock = nodeLock(b, s.state, r);
-          return { label: lock ?? nodeAction(b, r), run: () => app.ui.gather(nodeId), tile, top: heightOf(b, r.sprite, 16) / 16, locked: lock !== undefined };
+          return { label: nodeAction(b, r), run: () => app.ui.gather(nodeId), tile, top: heightOf(b, r.sprite, 16) / 16 };
         }
       } else {
         const view = this.nodes.get(nodeId);
@@ -1396,7 +1387,7 @@ export class World3D implements WorldView {
       }
       // the kernel refuses to build under the player's feet, so offer it only from beside the spot
       const underfoot = x === s.pos[0] && y === s.pos[1];
-      if (!underfoot && campMarkers(b.camps, p.camp).has(id)) return { label: `Build: ${c.title}`, run: () => app.ui.build(id), tile, top: 0.6 };
+      if (!underfoot && !p.camp.some((o) => b.camps[o]?.slot === c.slot)) return { label: `Build: ${c.title}`, run: () => app.ui.build(id), tile, top: 0.6 };
     }
     for (const [id, r] of Object.entries(b.restores)) {
       const slot = findSlot(b.map, r.place.slot);

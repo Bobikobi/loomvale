@@ -5,7 +5,7 @@
  * draft under another label); art-tags.test.ts runs them.
  *
  * What is NOT here is as much of the record as what is: the sheets and reasons for the labels left unknown are in
- * DRAFTS_SUMMARY.md's leftovers section and in the PR body.
+ * docs/art/DRAFTS_SUMMARY.md's leftovers section and in the PR body.
  */
 import type { ManagerRow } from './tags-manager.js';
 

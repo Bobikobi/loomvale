@@ -66,7 +66,7 @@ describe('the opening recut B', () => {
     expect(restoreHint(bundle, s, 'core/arch-way')).toBe(
       'It does not open by hand. The broken arch at the north edge of the ruins is choked with rubble. The stone beside it says when to come back.',
     );
-    expect(describeEvent(bundle, s, { e: 'restore', restore: 'core/arch-way' })?.text).toBe('Broken arch: the way is open');
+    expect(describeEvent(bundle, s, { e: 'restore', restore: 'core/arch-way' }).text).toBe('Broken arch: the way is open');
     expect(describeEvent(bundle, s, { e: 'restore', restore: 'core/old-bridge' })).toBeUndefined();
   });
 

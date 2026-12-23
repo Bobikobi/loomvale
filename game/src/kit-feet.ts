@@ -1,7 +1,6 @@
 /** Ground contact for standing kit sprites on the painted walk. */
 import { isKitFootProp, type Bundle } from '@game/kernel';
 import { nodeLook } from './growth';
-import { drawingAt } from './nodedrawing';
 import { mirroredAt } from './plantlook';
 import type { GameSession } from './session-surface';
 import { ART_PX, FOOT_DRAWN, type Disc } from './walking';
@@ -62,16 +61,15 @@ export function kitFeetOf(b: Bundle, read: (ref: string) => Foot | undefined) {
   const nodes = Object.entries(b.instances).flatMap(([id, inst]) => {
     const resource = inst.kind === 'resource' ? b.resources[inst.source] : undefined;
     if (!resource) return [];
-    const standing = drawingAt(b, id)!;
-    const refs = [standing];
+    const refs = [resource.sprite];
     if (resource.solid && resource.sprite_empty) refs.push(resource.sprite_empty, ...(resource.growth ?? []));
     const stages = new Map(refs.map((ref) => [ref, place(ref, inst.x, inst.y, 1, 1, resource.sprite)]));
-    return [{ id, resource, standing, stages }];
+    return [{ id, resource, stages }];
   });
   return (s: Pick<GameSession, 'tick' | 'state'>, trunks: readonly Disc[] = []): Disc[] => {
     const discs = [...trunks, ...props];
-    for (const { id, resource, standing, stages } of nodes) {
-      const look = nodeLook(resource, (s.state.nodes[id]?.readyAt ?? 0) - s.tick, standing);
+    for (const { id, resource, stages } of nodes) {
+      const look = nodeLook(resource, (s.state.nodes[id]?.readyAt ?? 0) - s.tick);
       const foot = look.flat ? undefined : stages.get(look.sprite);
       if (foot) discs.push(...foot);
     }

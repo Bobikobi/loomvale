@@ -210,7 +210,6 @@ function checkOpeningCopy(b: Bundle, opening: ReadonlySet<string>, origin: Recor
     for (const state of ['active', 'done'] as const) inspect(`quest.toast.${state}`, questEventLine(q.title, state).text);
     q.steps.forEach((step, i) => {
       if ('clue' in step) inspect(`quest.steps.${i}.clue`, step.clue);
-      if (step.kind === 'build' && step.where) inspect(`quest.steps.${i}.where`, step.where);
     });
     const inputs = q.steps.flatMap((step) => {
       if (step.kind === 'bring') return [step.item];

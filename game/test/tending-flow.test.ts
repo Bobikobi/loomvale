@@ -135,7 +135,7 @@ class Tender {
     this.s = session ?? Session.fresh(b);
   }
 
-  get own() {
+  private get own() {
     return this.s.state.player.own;
   }
 

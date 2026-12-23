@@ -1,10 +1,12 @@
 import * as childProcess from 'node:child_process';
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { join, relative } from 'node:path';
 import { describe, expect, it, vi } from 'vitest';
 import { JSON_PATH as ANGLES_JSON, MD_PATH as ANGLES_MD } from '../src/angles/valley-angles.js';
-import { GAPS_MD } from '../src/art/tags-pages.js';
+import { INDEX_PATH } from '../src/art/drafts.js';
+import { ANIM_JSON, ANIM_MD, GAPS_MD, SUMMARY_MD } from '../src/art/tags-pages.js';
+import { REPO_ROOT } from '../src/load.js';
 import { main, parseStage, routeChangedTests } from '../src/test-changed.js';
 import { JSON_PATH as INV_JSON, MD_PATH as INV_MD } from '../src/valley-inventory.js';
 
@@ -54,11 +56,16 @@ describe('changed-test routing', () => {
     expect(runs.find((run) => run.id === 'root:changed-tests')?.args).toContain('tools/test/privacy-inventory.test.ts');
   });
 
-  it.each([INV_MD, INV_JSON, ANGLES_MD, ANGLES_JSON, GAPS_MD])('runs the freshness guard for %s at build and handover', (path) => {
+  it.each([INV_MD, INV_JSON, ANGLES_MD, ANGLES_JSON, ANIM_MD, ANIM_JSON, SUMMARY_MD, GAPS_MD])('runs the freshness guard for %s at build and handover', (path) => {
     for (const stage of ['build', 'handover'] as const) {
       const runs = routeChangedTests([path], stage, () => []);
       expect(runs[0]?.args).toContain('tools/test/generated-docs-fresh.test.ts');
     }
+  });
+
+  it('runs the freshness guard if its drafts index changes while building', () => {
+    const runs = routeChangedTests([relative(REPO_ROOT, INDEX_PATH)], 'build', () => []);
+    expect(runs.find((run) => run.id === 'root:changed-tests')?.args).toContain('tools/test/generated-docs-fresh.test.ts');
   });
 
   it('runs every test that names AGENTS.md in its own workspace', () => {
@@ -71,11 +78,6 @@ describe('changed-test routing', () => {
   it.each(['build', 'handover'] as const)('runs only tests that name DECISIONS.md at %s', (stage) => {
     const runs = routeChangedTests([decisions], stage, readDocTests);
     expect(runs.map((run) => run.id)).toEqual(['root:changed-tests']);
-    expect(runs[0]!.args).toEqual(['exec', 'vitest', 'run', 'kernel/test/docs.test.ts', 'tools/test/docs.test.ts', '--maxWorkers=1']);
-  });
-
-  it('runs the tests that name DECISIONS.md for a new entry in decisions/', () => {
-    const runs = routeChangedTests(['decisions/2026-12-22-a.md'], 'handover', readDocTests);
     expect(runs[0]!.args).toEqual(['exec', 'vitest', 'run', 'kernel/test/docs.test.ts', 'tools/test/docs.test.ts', '--maxWorkers=1']);
   });
 

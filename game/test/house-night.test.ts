@@ -1,10 +1,5 @@
-import { describe, expect, it, vi } from 'vitest';
-vi.mock('phaser', () => ({ Textures: { FilterMode: { NEAREST: 1, LINEAR: 0 } } }));
-import valleyOpenings from '../painted/valley-v1.openings.json';
-import valleyPieces from '../painted/valley-v1.pieces.json';
+import { describe, expect, it } from 'vitest';
 import { dawnOf, lightRowsOf } from '../src/painted-table';
-import { PaintedWindows } from '../src/painted-windows';
-import { paintedWindows } from '../src/window-glow';
 import { HOUSE_NIGHT, houseHash, houseLit, houseMinutes, houseRanks, houseWindowLights } from '../src/light';
 
 // fake piece ids: 12 hex, as the land's pieces are named
@@ -133,63 +128,3 @@ describe('a house lights by night on its own schedule (L13)', () => {
   });
 });
 
-describe("the valley's windows light one by one at dusk and go out one by one at night (public #1521)", () => {
-  type Openings = Parameters<typeof paintedWindows>[0];
-  const pieces = valleyPieces.pieces as Record<string, string>;
-  const objects = Object.keys(pieces).map((i) => ({ i: Number(i), x0: 0, y0: 0, fy: 100 }));
-  const list = paintedWindows(valleyOpenings.openings as unknown as Openings, (i) => pieces[String(i)], objects, [0, 0]);
-  const houses = [...new Set(list.map((w) => w.house))];
-  const clock = (m: number): string => `${String(Math.floor(m / 60) % 24).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`;
-
-  /** The land's own panes, stepped as the scene steps them; each house's panes that show at a minute, by the alpha they are drawn at. */
-  function land(): (minute: number) => Map<string, number[]> {
-    const sprite = { visible: true, texture: { key: 'piece' }, depth: 0 };
-    const windows = new PaintedWindows({} as never, list, objects.map(() => sprite as never), houseHash('valley-v1', 0), dawnOf(lightRowsOf({ id: 'valley-v1' }))!);
-    const drawn = windows.entries.map((e) => {
-      const pane = { shown: false, alpha: 0, setVisible(v: boolean) { pane.shown = v; return pane; }, setAlpha(a: number) { pane.alpha = a; return pane; }, setDepth: () => pane };
-      Object.assign(e, { built: 'piece', img: pane }); // already cut from the piece, so a step only shows or hides it
-      return { house: e.win.house, pane };
-    });
-    return (minute) => {
-      windows.step(minute % 1440);
-      return new Map(houses.map((h) => [h, drawn.filter((d) => d.house === h).map((d) => (d.pane.shown ? d.pane.alpha : 0))]));
-    };
-  }
-
-  /** The minute each house first shows as `lit` says, from one minute to another, in the order it happens. */
-  function turns(from: number, to: number, lit: boolean): [string, number][] {
-    const at = land();
-    const out = new Map<string, number>();
-    for (let m = from; m <= to; m += 1) for (const [h, alphas] of at(m)) if (!out.has(h) && alphas.every((a) => a > 0 === lit)) out.set(h, m);
-    return [...out];
-  }
-
-  // a house's minute comes from its piece's id, so two may meet in one minute when the art is cut again; three are houses lighting together
-  const oneByOne = (list: [string, number][]): void => {
-    expect(list.map(([h]) => h).sort()).toEqual([...houses].sort());
-    for (const [, m] of list) expect(list.filter(([, n]) => n === m).length, `houses that turn at ${clock(m)}`).toBeLessThanOrEqual(2);
-  };
-
-  it('has windows on eight houses, all dark by day', () => {
-    expect(houses.length).toBeGreaterThanOrEqual(8);
-    for (const m of [7 * 60, 12 * 60, 17 * 60]) expect([...land()(m).values()].flat().every((a) => a === 0), clock(m)).toBe(true);
-  });
-
-  it('lights each house at its own minute of the dusk, all of them by a little after 18:00', () => {
-    const on = turns(17 * 60, 18 * 60 + 5, true);
-    oneByOne(on);
-    expect(on.at(-1)![1] - on[0]![1]).toBeGreaterThan(30);
-  });
-
-  it('puts each house out at its own minute of the night, over hours', () => {
-    const out = turns(20 * 60, 26 * 60 + 5, false);
-    oneByOne(out);
-    expect(out[0]![1]).toBeGreaterThanOrEqual(HOUSE_NIGHT.outFrom);
-    expect(out.at(-1)![1] - out[0]![1]).toBeGreaterThan(3 * 60);
-  });
-
-  it('keeps the same order every night and for every player', () => {
-    expect(turns(17 * 60, 18 * 60 + 5, true)).toEqual(turns(17 * 60, 18 * 60 + 5, true));
-    expect(turns(20 * 60, 26 * 60 + 5, false)).toEqual(turns(20 * 60, 26 * 60 + 5, false));
-  });
-});

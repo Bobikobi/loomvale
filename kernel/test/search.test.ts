@@ -241,7 +241,7 @@ describe('taking', () => {
     expect(weightRoom(b, heavy, 'core/berry')).toBe(0);
     const light = rows.filter((item) => itemWeight(b, item) === 0);
     const r = step(b, heavy, { t: 'take', spot: LOG, at }, 5);
-    if (light.length === 0) return void expect(r).toEqual({ ok: false, error: 'Too heavy to carry more. Lighten the load first.' });
+    if (light.length === 0) return void expect(r).toEqual({ ok: false, error: 'Your bag is full.' });
     expect(ok(r).state.searched[LOG]!.rows).toEqual(rows.filter((item) => itemWeight(b, item) > 0));
   });
 

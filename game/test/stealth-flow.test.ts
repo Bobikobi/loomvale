@@ -19,7 +19,7 @@ import { STEP_MS } from '../src/config';
 import { DIRS, type Dir } from '../src/input';
 import { s1Use } from '../src/net/s1';
 import { LONGEST_FRAME_MS, Session } from '../src/session';
-import { textView } from './textview';
+import { textView } from '../src/textview';
 import { RAMP_UP_MS } from '../src/walkfeel';
 import { StandingReports, canEnter, landStep } from '../src/walking';
 import { loadBundle } from '../../tools/test/helpers/world';

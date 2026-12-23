@@ -122,12 +122,10 @@ test('rain follows the visible rain level and gets quieter and duller inside', a
   expect(outside.value).toBeGreaterThan(0);
   expect(outside.at).toBe(context.currentTime);
   expect(outside.constant * 3).toBeGreaterThanOrEqual(1);
-  // outside, the filter stands where it was made: a change of the level alone asks it for nothing
-  const bright = rainCutoff.frequency.value;
+  const bright = rainCutoff.frequency.targets.at(-1)!.value;
 
   context.currentTime += 0.25;
   sound.weather(1, 0, false);
-  expect(rainCutoff.frequency.targets).toHaveLength(0);
   expect(rainOut.gain.targets.at(-1)!.value).toBeCloseTo(outside.value * 2);
   sound.weather(1, 0, true);
   expect(rainOut.gain.targets.at(-1)!.value).toBeLessThan(outside.value);
@@ -201,60 +199,4 @@ test('drips use the running rain loop at spaced gaps and stop when dry', async (
   context.currentTime = 16;
   sound.weather(0, 0, false);
   expect(drip.gain.linearRampToValueAtTime).toHaveBeenCalledTimes(2);
-});
-
-test('a rain level fed every frame sets the gain at once and the 250 ms weather call does not pull it back', async () => {
-  const { sound, context, rainOut } = await startAudio();
-  const before = rainOut.gain.targets.length;
-  // the drops ease in: the bed's gain follows each frame's level, with about a frame's glide
-  for (const level of [0.01, 0.2, 0.5, 0.9]) {
-    context.currentTime += 0.016;
-    sound.rain(level, false);
-    const last = rainOut.gain.targets.at(-1)!;
-    expect(last.value).toBeCloseTo(level * 0.34);
-    expect(last.constant).toBeLessThanOrEqual(0.05);
-  }
-  const fed = rainOut.gain.targets.length;
-  expect(fed).toBe(before + 4);
-  // the day's level, asked every 250 ms, is the target and not the live level: while the feed is live it leaves the gain alone
-  context.currentTime += 0.25;
-  sound.weather(1, 0, false);
-  expect(rainOut.gain.targets).toHaveLength(fed);
-  // and the feed stopping ends it: the weather call drives the rain again
-  context.currentTime += 1;
-  sound.weather(0, 0, false);
-  expect(rainOut.gain.targets.at(-1)).toMatchObject({ value: 0 });
-  // the stop of the drops is heard within a frame
-  context.currentTime += 0.016;
-  sound.rain(0.3, false);
-  context.currentTime += 0.016;
-  sound.rain(0, false);
-  expect(rainOut.gain.targets.at(-1)).toMatchObject({ value: 0 });
-});
-
-test('a feed that ends (rainOff) hands the bed back to the day\'s level at the next weather call', async () => {
-  const { sound, context, rainOut } = await startAudio();
-  context.currentTime += 0.016;
-  sound.rain(0.8, false);
-  const fed = rainOut.gain.targets.length;
-  sound.rainOff(0);
-  context.currentTime += 0.016;
-  sound.weather(0, 0, false);
-  expect(rainOut.gain.targets.length).toBe(fed + 1);
-  expect(rainOut.gain.targets.at(-1)).toMatchObject({ value: 0 });
-});
-
-test('a bed built after the feed ended starts at the day\'s level, not the last level the drops had', async () => {
-  vi.useFakeTimers();
-  vi.resetModules();
-  const context = new FakeContext();
-  vi.stubGlobal('AudioContext', function () { return context; });
-  const { sound } = await import('../../src/audio');
-  sound.rain(0.9, false);
-  sound.rainOff(0.2);
-  sound.unlock();
-  await Promise.resolve();
-  const [rain] = context.sources.slice(-2) as [FakeSource, FakeSource];
-  const rainOut = (rain.outputs[0]!.outputs[0] as FakeFilter).outputs[0] as FakeGain;
-  expect(rainOut.gain.targets.at(-1)!.value).toBeCloseTo(0.2 * 0.34);
 });

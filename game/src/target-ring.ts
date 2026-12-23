@@ -15,10 +15,8 @@
  * By day it is drawn stronger (the owner, 08.12, on the built ring: "stronger by day"): a wider, warmer line, a deeper groove round it and more light inside; at night it is as picked.
  */
 import * as Phaser from 'phaser';
-import { app } from './app';
 import { BODY_ART_PX } from './contact';
 import { keptInPainted } from './idle-air';
-import { familyOf } from './nodedrawing';
 import { SQUASH } from './ring';
 
 export const RING = {
@@ -109,7 +107,7 @@ type Plant = Cover & { of: Phaser.GameObjects.Image };
  */
 export function plantOf(o: Phaser.GameObjects.Image): Plant | undefined {
   const key = o.texture?.key;
-  if (!key || !o.visible || o.alpha < 0.05 || !PLANT.test(familyOf(app.bundle, key)) || o.displayHeight <= KNEE || o.data?.get('rectOf')) return undefined;
+  if (!key || !o.visible || o.alpha < 0.05 || !PLANT.test(key) || o.displayHeight <= KNEE || o.data?.get('rectOf')) return undefined;
   const b = o.getBounds();
   return { x: b.x, y: b.y, width: b.width, height: b.height, depth: (o.data?.get('footDepth') as number | undefined) ?? o.depth, of: o };
 }

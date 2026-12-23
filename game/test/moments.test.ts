@@ -6,7 +6,7 @@ import type { GameEvent } from '@game/kernel';
 
 vi.mock('phaser', () => ({ BlendModes: { ADD: 'ADD' }, TintModes: { FILL: 'FILL' } }));
 
-const { BURST_FLIGHT, EARNED, MOMENTS, MOMENT_IDS, groundBits, isEarned, largerEarned, momentsOf } = await import('../src/effects');
+const { BURST_FLIGHT, MOMENTS, MOMENT_IDS, groundBits, momentsOf } = await import('../src/effects');
 const { EffectLayer } = await import('../src/effect-layer');
 const { RING_TOTAL_MS } = await import('../src/ring');
 
@@ -37,33 +37,6 @@ describe('which event starts which moment (momentsOf)', () => {
   it('a quest done has its light; a quest taken has none', () => {
     expect(one({ e: 'quest', quest: 'core/first-fire', state: 'done' })).toEqual([{ id: 'quest-done', at: { on: 'player' } }]);
     expect(one({ e: 'quest', quest: 'core/first-fire', state: 'active' })).toEqual([]);
-  });
-
-  it('a node learned and a point placed answer on the player, once a batch, and wait for their window', () => {
-    expect(one({ e: 'node', node: 'core/wood/a', cost: 1 })).toEqual([{ id: 'node-learned', at: { on: 'player' } }]);
-    expect(momentsOf([{ e: 'attr', attr: 'might', value: 1 }, { e: 'attr', attr: 'might', value: 2 }])).toEqual([{ id: 'point-placed', at: { on: 'player' } }]);
-    expect(MOMENT_IDS.filter(isEarned)).toEqual([...EARNED]);
-  });
-
-  it('one window lays one burst: the largest kind earned in it, whatever the order, and each is smaller than a level', () => {
-    expect(largerEarned(undefined, 'point-placed')).toBe('point-placed');
-    expect(largerEarned('node-learned', 'point-placed')).toBe('node-learned');
-    expect(largerEarned('point-placed', 'node-learned')).toBe('node-learned');
-    const bits = (id: (typeof MOMENT_IDS)[number]) => MOMENTS[id].parts.reduce((n, p) => n + ('n' in p ? p.n : 0), 0);
-    expect(bits('point-placed')).toBeLessThan(bits('node-learned'));
-    expect(bits('node-learned')).toBeLessThan(bits('level'));
-  });
-
-  it('an animal dressed whole answers at a fine and a true grade; a plain one, and a part still to do, do not', () => {
-    const dress = (grade: number, left = 0): GameEvent => ({ e: 'dress', kind: 'core/hare', grade, goods: [], left });
-    expect(one(dress(1))).toEqual([]);
-    expect(one(dress(2))).toEqual([{ id: 'dress-fine', at: { on: 'carcass' } }]);
-    expect(one(dress(3))).toEqual([{ id: 'dress-true', at: { on: 'carcass' } }]);
-    expect(one(dress(3, 1))).toEqual([]);
-  });
-
-  it('an item spent and a race graded otherwise by a new world are nothing earned: no moment', () => {
-    expect(momentsOf([{ e: 'spend', item: 'core/log', qty: 1 }, { e: 'grade', attr: 'might', value: 3 }])).toEqual([]);
   });
 
   it('a fire out smokes on its own hearth', () => {

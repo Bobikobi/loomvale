@@ -11,10 +11,9 @@ vi.mock('phaser', () => {
 
 const { PaintedRain, STREAK_KEY, MARKS_KEY, STREAK_DEPTH, MARK_DEPTH } = await import('../src/painted-rain');
 const { NIGHT_LAYERS } = await import('../src/light');
-const { DROPS_MAX, MARKS_MAX, RAIN_LOOK } = await import('../src/rain-core');
-const { liftOf } = await import('../src/painted-rain');
-const { MARK_FRAMES } = await import('../src/painted-rain-marks');
-const { rainGainOf, RAIN_FEED_GLIDE } = await import('../src/audio/beds');
+const { DROPS_MAX, BANDS } = await import('../src/rain-core');
+const { tintOf, FIRST_FRAME } = await import('../src/painted-rain');
+const { FIRST_RING, FIRST_SHARE, WET_MARKS } = await import('../src/rain');
 type RainLight = import('../src/painted-rain').RainLight;
 
 interface Fake {
@@ -22,7 +21,6 @@ interface Fake {
   visible: boolean;
   depth: number;
   alpha: number;
-  sx: number;
   frame: number;
   x: number;
   y: number;
@@ -42,20 +40,17 @@ function image(key: string, frame = 0): Fake & Record<string, unknown> {
     x: 0,
     y: 0,
     rotation: 0,
-    sx: 0,
     sy: 0,
     tintTopLeft: 0xffffff,
     setTint: (t: number) => ((img.tintTopLeft = t), img),
-    setTintMode: () => img,
     setOrigin: () => img,
     setDepth: (d: number) => ((img.depth = d), img),
-    setScale: (x: number, y?: number) => ((img.sx = x), (img.sy = y ?? 0), img),
+    setScale: (_x: number, y?: number) => ((img.sy = y ?? 0), img),
     setPosition: (x: number, y: number) => ((img.x = x), (img.y = y), img),
     setRotation: (r: number) => ((img.rotation = r), img),
     setAlpha: (a: number) => ((img.alpha = a), img),
     setVisible: (v: boolean) => ((img.visible = v), img),
     setFrame: (f: number) => ((img.frame = f), img),
-    setFlipX: () => img,
   };
   return img;
 }
@@ -64,9 +59,7 @@ function scene() {
   const made: string[] = [];
   const images: ReturnType<typeof image>[] = [];
   const baked = new Set<string>();
-  // a drawing context that takes every call and answers a gradient with its stop call
-  const ctx: Record<string, unknown> = new Proxy({}, { get: (_t, k) => (k === 'createRadialGradient' ? () => ({ addColorStop: () => undefined }) : () => undefined), set: () => true });
-  const canvas = { getContext: () => ctx, refresh: () => undefined, setFilter: () => undefined, add: () => undefined };
+  const canvas = { getContext: () => ({ set fillStyle(_: string) {}, fillRect: () => undefined }), refresh: () => undefined, setFilter: () => undefined, add: () => undefined };
   const s = {
     cameras: { main: { zoom: 12 } },
     textures: {
@@ -93,7 +86,7 @@ const kindAt = (x: number) => (x < 80 ? ('ring' as const) : ('drop' as const));
 
 function play(rain: InstanceType<typeof PaintedRain>, from: number, ms: number, level: number, darkness = 0, lights: readonly RainLight[] = []) {
   let t = from;
-  for (; t < from + ms; t += 16) rain.step({ time: t, view: VIEW, rain: level, windX: 0.97, gust: 0.61, darkness, lights });
+  for (; t < from + ms; t += 16) rain.step({ time: t, view: VIEW, rain: level, windX: 0.97, darkness, lights });
   return t;
 }
 
@@ -132,11 +125,10 @@ describe('a rain day', () => {
     const t = play(rain, 0, 6000, 1);
     const made = images.length;
     play(rain, t, 54000, 1);
-    // a Poisson stream peaks now and then, so the pool grows a little in the first minutes and then holds: the most streaks seen at once, not the drops alive
-    expect(images.length).toBeLessThanOrEqual(made * 1.25);
-    // a screen holds about 600 drops, landings spread past its sides: an image is made only for a streak that shows, so the pool is under the drops alive and never the whole of DROPS_MAX
+    expect(images.length).toBeLessThanOrEqual(made + 60);
+    // a screen holds about 480 drops, landings spread past its sides: the pool is that many and never the whole of DROPS_MAX
     expect(images.filter((i) => i.key === STREAK_KEY).length).toBeLessThan(DROPS_MAX * 0.75);
-    expect(images.filter((i) => i.key === MARKS_KEY).length).toBeLessThan(MARKS_MAX);
+    expect(images.filter((i) => i.key === MARKS_KEY).length).toBeLessThan(200);
   });
 
   test('the drops are fainter at night and none of them hides at an hour the day does not', () => {
@@ -148,27 +140,34 @@ describe('a rain day', () => {
     play(b, 0, 4000, 1, 1);
     const top = (imgs: Fake[]) => Math.max(...imgs.filter((i) => i.key === STREAK_KEY && i.visible).map((i) => i.alpha));
     expect(top(night.images)).toBeLessThan(top(day.images));
-    expect(top(night.images)).toBeGreaterThan(0.3);
-    // away from a light the night keeps two thirds of the band's own strength (the manager, 19.12); the day's is the band's times RAIN_LOOK.dayAlpha, held at the texture's own (the owner, 22.12)
-    expect(top(night.images)).toBeLessThanOrEqual(0.67 * RAIN_LOOK.alphaMax + 1e-9);
-    expect(top(night.images)).toBeGreaterThan(0.67 * RAIN_LOOK.alphaMax * 0.9);
-    expect(top(day.images)).toBeCloseTo(Math.min(1, RAIN_LOOK.alphaMax * RAIN_LOOK.dayAlpha), 1);
+    expect(top(night.images)).toBeGreaterThan(0.5);
+    // about a third down away from a light (the manager, 19.12)
+    expect(top(night.images) / top(day.images)).toBeGreaterThan(0.62);
+    expect(top(night.images) / top(day.images)).toBeLessThan(0.72);
   });
 
   test('a streak that falls near a light is lit by it: back to the day\'s strength at its core, the night\'s a long way off', () => {
     const { s, images } = scene();
     const rain = new PaintedRain(s as never, kindAt, () => false);
     const lamp: RainLight = { x: 80, y: 45, radius: 125, strength: 1 };
-    play(rain, 0, 9000, 1, 1, [lamp]);
+    play(rain, 0, 4000, 1, 1, [lamp]);
     const live = images.filter((i) => i.key === STREAK_KEY && i.visible);
-    const near = live.filter((i) => Math.hypot(i.x - lamp.x, i.y - lamp.y) < 8);
+    const near = live.filter((i) => Math.hypot(i.x - lamp.x, i.y - lamp.y) < 3);
     const far = live.filter((i) => Math.hypot(i.x - lamp.x, i.y - lamp.y) > 40);
     expect(near.length).toBeGreaterThan(0);
     expect(far.length).toBeGreaterThan(0);
-    // a streak near the lamp is lit back toward the day's strength, the far ones are a third down: the lit ones are brighter than the dark ones on the average
-    const mean = (xs: Fake[]) => xs.reduce((a, i) => a + i.alpha, 0) / xs.length;
-    expect(near.length).toBeGreaterThan(5);
-    expect(mean(near)).toBeGreaterThan(mean(far) * 1.15);
+    // the same band (its length is its scale) lit and dark: the lit one is the band's own alpha, the dark one a third under
+    const band = (i: Fake) => BANDS.findIndex((b) => Math.abs(b.length / 12 - i.sy) < 1e-6);
+    const alphaOf = (xs: Fake[], b: number) => Math.max(0, ...xs.filter((i) => band(i) === b).map((i) => i.alpha));
+    let compared = 0;
+    for (let b = 0; b < BANDS.length; b++) {
+      const lit = alphaOf(near, b);
+      const dark = alphaOf(far, b);
+      if (lit === 0 || dark === 0) continue;
+      compared++;
+      expect(lit).toBeGreaterThan(dark * 1.2);
+    }
+    expect(compared).toBeGreaterThan(0);
   });
 
   test('the wet share follows the rain and is 0 on a dry day', () => {
@@ -190,7 +189,7 @@ describe('a rain day', () => {
     let t = play(rain, 0, 2000, 1);
     const right = images.find((i) => i.key === STREAK_KEY && i.visible)!.rotation;
     expect(right).toBeLessThan(0);
-    for (; t < 8000; t += 16) rain.step({ time: t, view: VIEW, rain: 1, windX: -0.97, gust: 0.61, darkness: 0, lights: [] });
+    for (; t < 8000; t += 16) rain.step({ time: t, view: VIEW, rain: 1, windX: -0.97, darkness: 0, lights: [] });
     expect(images.find((i) => i.key === STREAK_KEY && i.visible)!.rotation).toBeGreaterThan(0);
   });
 
@@ -224,141 +223,44 @@ describe('the mends of the 1:1 read (19.12)', () => {
     expect(marksTop(lit.images)).toBeGreaterThan(marksTop(night.images));
   });
 
-  test('a stone mark is a pale spray and then a dark damp spot, never a ring: the frames the stone shows are of those two kinds', () => {
+  test('a stone ring is a flat ring that opens: one pale pixel in its first frame, none after', () => {
+    const pale = (rows: readonly string[]) => rows.join('').split('').filter((c) => c === 'p').length;
+    expect(pale(FIRST_RING)).toBeLessThanOrEqual(2);
+    expect(pale(WET_MARKS.ring!)).toBe(0);
+    expect(FIRST_SHARE).toBeLessThan(0.5);
     const { s, images } = scene();
     const rain = new PaintedRain(s as never, kindAt, () => false);
-    const seen = new Set<number>();
-    let t = 0;
-    for (; t < 10_000; t += 16) {
-      rain.step({ time: t, view: VIEW, rain: 1, windX: 0.97, gust: 0.61, darkness: 0, lights: [] });
-      for (const i of images) if (i.key === MARKS_KEY && i.visible && i.x < 80) seen.add(i.frame);
-    }
-    const crown = [...seen].filter((f) => MARK_FRAMES[f]!.shape.t === 'spray');
-    const spot = [...seen].filter((f) => MARK_FRAMES[f]!.shape.t === 'damp');
-    expect(crown.length).toBeGreaterThan(0);
-    expect(spot.length).toBeGreaterThan(0);
-    expect(crown.length + spot.length).toBe(seen.size);
+    play(rain, 0, 8000, 1);
+    const stone = images.filter((i) => i.key === MARKS_KEY && i.visible && i.x < 80);
+    expect(stone.length).toBeGreaterThan(0);
+    expect(stone.every((i) => i.frame === FIRST_FRAME || i.frame === 0)).toBe(true);
+    expect(stone.some((i) => i.frame === FIRST_FRAME)).toBe(true);
+    expect(stone.some((i) => i.frame === 0)).toBe(true);
   });
 
-  test('the day lifts the streak toward white and the night draws it as baked; the lift falls evenly through the dusk and is grey, so the texture\'s cool lean stays', () => {
-    expect(liftOf(0)).toBe(Math.round(255 * RAIN_LOOK.dayLight) * 0x010101);
-    expect(liftOf(1)).toBe(0);
-    for (let n = 0.125; n <= 1; n += 0.125) {
-      expect(liftOf(n)).toBeLessThan(liftOf(n - 0.125));
-      expect(liftOf(n) % 0x010101).toBe(0);
-    }
-    const lifts = (darkness: number): Set<number> => {
-      const { s, images } = scene();
-      play(new PaintedRain(s as never, kindAt, () => false), 0, 4000, 1, darkness);
-      return new Set(images.filter((i) => i.key === STREAK_KEY && i.visible).map((i) => i.tintTopLeft));
-    };
-    expect(lifts(0)).toEqual(new Set([liftOf(0)]));
-    expect(lifts(1)).toEqual(new Set([0]));
+  test('a damp spot on sand has no outline: every pixel is soft', () => {
+    const rows = WET_MARKS.dimple!;
+    expect(rows.join('')).toMatch(/^[.sm]+$/);
   });
 
-  test('of the marks only the spray on stone is lifted by day: a damp spot stays dark, a ring keeps its blue', () => {
-    const { s, images } = scene();
-    const rain = new PaintedRain(s as never, (x) => (x < 80 ? 'ring' : 'ripple'), () => false);
-    const seen = new Map<string, Set<number>>();
-    for (let t = 0; t < 8000; t += 16) {
-      rain.step({ time: t, view: VIEW, rain: 1, windX: 0.97, gust: 0.61, darkness: 0, lights: [] });
-      for (const i of images) {
-        if (i.key !== MARKS_KEY || !i.visible) continue;
-        const kind = MARK_FRAMES[i.frame]!.shape.t;
-        seen.set(kind, (seen.get(kind) ?? new Set()).add(i.tintTopLeft));
-      }
-    }
-    expect(seen.get('spray')).toEqual(new Set([liftOf(0)]));
-    expect(seen.get('damp')).toEqual(new Set([0]));
-    expect(seen.get('ring')).toEqual(new Set([0]));
+  test('the day\'s streak keeps the night\'s pale tone with a slight cool lean, and the tint is gone at night', () => {
+    expect(tintOf(0)).not.toBe(0xffffff);
+    expect(tintOf(1)).toBe(0xffffff);
+    const lum = (c: number) => 0.299 * (c >> 16) + 0.587 * ((c >> 8) & 255) + 0.114 * (c & 255);
+    expect(lum(tintOf(0))).toBeLessThan(lum(tintOf(0.5)));
+    // pale, not a saturated blue: every channel of the day's tint is high, the blue the highest
+    const t = tintOf(0);
+    expect(Math.min(t >> 16, (t >> 8) & 255)).toBeGreaterThan(0xd0);
+    expect(t & 255).toBeGreaterThanOrEqual(t >> 16);
+    const day = scene();
+    play(new PaintedRain(day.s as never, kindAt, () => false), 0, 4000, 1, 0);
+    expect(day.images.filter((i) => i.key === STREAK_KEY && i.visible).every((i) => i.tintTopLeft === tintOf(0))).toBe(true);
   });
 
-  test('by day more drops fall, by RAIN_LOOK.dayDrops, and the wet share the sound follows is the same at both hours', () => {
-    const count = (darkness: number): [number, number] => {
-      const { s, images } = scene();
-      const rain = new PaintedRain(s as never, kindAt, () => false);
-      let t = play(rain, 0, 6000, 1, darkness);
-      let sum = 0;
-      for (let k = 0; k < 60; k++) {
-        t = play(rain, t, 160, 1, darkness);
-        sum += images.filter((i) => i.key === STREAK_KEY && i.visible).length;
-      }
-      return [sum / 60, rain.wet];
-    };
-    const [day, night] = [count(0), count(1)];
-    expect(day[0] / night[0]).toBeGreaterThan(RAIN_LOOK.dayDrops * 0.92);
-    expect(day[0] / night[0]).toBeLessThan(RAIN_LOOK.dayDrops * 1.08);
-    expect(day[1]).toBe(1);
-    expect(night[1]).toBe(1);
-  });
-
-  test('by day the streak is wider by RAIN_LOOK.dayWidth than at night, the marks stronger, and a dusk is between', () => {
-    const widest = (darkness: number): number => {
-      const { s, images } = scene();
-      play(new PaintedRain(s as never, kindAt, () => false), 0, 6000, 1, darkness);
-      return Math.max(...images.filter((i) => i.key === STREAK_KEY && i.visible).map((i) => i.sx));
-    };
-    const [d, dusk, n] = [widest(0), widest(0.32), widest(1)];
-    expect(d / n).toBeCloseTo(RAIN_LOOK.dayWidth, 1);
-    expect(dusk).toBeLessThan(d);
-    expect(dusk).toBeGreaterThan(n);
-  });
-
-  test('the strongest streak at the day is as strong as its texture and no more, its width inside 3 px, and at night under the band\'s 0.45 at its head and below the day\'s', () => {
-    const { s, images } = scene();
-    play(new PaintedRain(s as never, kindAt, () => false), 0, 6000, 1, 0);
-    const live = images.filter((i) => i.key === STREAK_KEY && i.visible);
-    const top = Math.max(...live.map((i) => i.alpha));
-    expect(top).toBeLessThanOrEqual(1);
-    expect(top).toBeGreaterThan(0.95);
-    // four texels wide, scaled in world px at a zoom of 12 screen px: the whole streak with its soft edge
-    expect(Math.max(...live.map((i) => i.sx * 12 * 4))).toBeLessThanOrEqual(3 + 1e-9);
-    const dark = scene();
-    play(new PaintedRain(dark.s as never, kindAt, () => false), 0, 6000, 1, 1);
-    const topNight = Math.max(...dark.images.filter((i) => i.key === STREAK_KEY && i.visible).map((i) => i.alpha));
-    expect(topNight * 0.72).toBeLessThan(0.45);
-    expect(topNight).toBeLessThan(top);
+  test('the mid and near bands are lifted on bright ground: the near one is at full strength', () => {
+    expect(BANDS[2].alpha).toBe(1);
+    expect(BANDS[1].alpha).toBeGreaterThan(0.75);
+    expect(BANDS[0].alpha).toBeLessThan(0.4);
   });
 });
 
-
-describe('the rain\'s sound follows the drops\' live intensity', () => {
-  test('the level heard rises with the rain\'s start, falls with its stop, and is 0 on a dry day, frame by frame', () => {
-    const { s } = scene();
-    const rain = new PaintedRain(s as never, kindAt, () => false);
-    expect(rain.wet).toBe(0);
-    const up: number[] = [];
-    let t = 0;
-    for (; t < 6000; t += 16) {
-      rain.step({ time: t, view: VIEW, rain: 1, windX: 0.97, gust: 0.61, darkness: 0, lights: [] });
-      up.push(rain.wet);
-    }
-    for (let i = 1; i < up.length; i++) expect(up[i]!).toBeGreaterThanOrEqual(up[i - 1]!);
-    expect(up[0]!).toBeLessThan(0.02);
-    expect(up.at(-1)).toBeCloseTo(1, 2);
-    const down: number[] = [];
-    for (const end = t + 6000; t < end; t += 16) {
-      rain.step({ time: t, view: VIEW, rain: 0, windX: 0.97, gust: 0.61, darkness: 0, lights: [] });
-      down.push(rain.wet);
-    }
-    for (let i = 1; i < down.length; i++) expect(down[i]!).toBeLessThanOrEqual(down[i - 1]!);
-    expect(down.at(-1)).toBe(0);
-  });
-
-  test('half the rain is half the level heard: it is the strength asked for, not a fixed loop', () => {
-    const { s } = scene();
-    const rain = new PaintedRain(s as never, kindAt, () => false);
-    play(rain, 0, 8000, 0.5);
-    expect(rain.wet).toBeCloseTo(0.5, 2);
-  });
-
-  test('the bed\'s gain is zero at no rain, rises with the level, and is a third as loud sheltered', () => {
-    expect(rainGainOf(0, false)).toBe(0);
-    expect(rainGainOf(0.25, false)).toBeLessThan(rainGainOf(0.5, false));
-    expect(rainGainOf(0.5, false)).toBeLessThan(rainGainOf(1, false));
-    expect(rainGainOf(1, true)).toBeLessThan(rainGainOf(1, false) / 2);
-    expect(rainGainOf(2, false)).toBe(rainGainOf(1, false));
-    // the glide of a per-frame feed is about one frame, so the gain starts and stops with the drops, not a half second after
-    expect(RAIN_FEED_GLIDE).toBeLessThanOrEqual(0.05);
-  });
-});

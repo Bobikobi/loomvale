@@ -141,10 +141,7 @@ const GENERATED: readonly [RegExp, string][] = [
   [/^content\/board\.json$/, 'pnpm board'],
 ];
 
-/**
- * Files every stream appends to; .gitattributes merges both sides. A new decision is a file of its own in decisions/:
- * two streams meet there only when both picked one name, or edit one entry, and a person settles that (`hand`).
- */
+/** Files every stream appends to; .gitattributes merges both sides. */
 const APPEND_ONLY: readonly string[] = ['DECISIONS.md'];
 
 export function classify(file: string): FileKind {

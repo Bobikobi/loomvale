@@ -7,7 +7,6 @@
  */
 import * as Phaser from 'phaser';
 import { app } from './app';
-import { familyOf } from './nodedrawing';
 import barkData from './painted-bark.json';
 import { SPREAD, barkNameOf, kindOf, readBarkSet, recolour, shiftTrunk, trunkShift, variantOf, type BarkSet, type RawBarkSet, type Recoloured } from './painted-bark-core';
 
@@ -27,7 +26,7 @@ export class PaintedBark {
 
   /** The key a kit piece is drawn from at a place (world units): its own, or the recoloured copy for its kind and its tree's variant. */
   skin(key: string, x: number, y: number): string {
-    const name = barkNameOf(familyOf(app.bundle, key));
+    const name = barkNameOf(key);
     if (!name) return key;
     const kind = kindOf(this.set, name);
     if (!kind) return key;

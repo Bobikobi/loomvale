@@ -4,8 +4,9 @@ import { isAbsolute, join, relative } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import ts from 'typescript';
 import { JSON_PATH as ANGLES_JSON, MD_PATH as ANGLES_MD } from './angles/valley-angles.js';
-import { GAPS_MD } from './art/tags-pages.js';
-import { DECISIONS_DIR, DECISIONS_FILE } from './decisions/entry-cap.js';
+import { INDEX_PATH } from './art/drafts.js';
+import { ANIM_JSON, ANIM_MD, GAPS_MD, SUMMARY_MD } from './art/tags-pages.js';
+import { REPO_ROOT } from './load.js';
 import { JSON_PATH as INV_JSON, MD_PATH as INV_MD } from './valley-inventory.js';
 
 export type Stage = 'build' | 'handover' | 'all';
@@ -22,9 +23,9 @@ type ReadTestSources = () => Iterable<[string, string]>;
 const ROOT_TESTS = ['kernel', 'tools', 'schema', 'mcp', 'game', 'server'] as const;
 const ROOT_SOURCE = new Set(ROOT_TESTS);
 const TEST_FILE = /(?:^|\/)test\/.*\.test\.[cm]?[jt]sx?$/;
-// Inputs and outputs checked by generated-docs-fresh.test.ts.
+// Inputs and outputs checked by generated-docs-fresh.test.ts, including stalePages().
 const GENERATED_DOC_PATHS = new Set([
-  ANGLES_JSON, ANGLES_MD, INV_JSON, INV_MD, GAPS_MD,
+  ANGLES_JSON, ANGLES_MD, INV_JSON, INV_MD, ANIM_JSON, ANIM_MD, GAPS_MD, SUMMARY_MD, relative(REPO_ROOT, INDEX_PATH),
 ]);
 
 function* readTestSources(root = process.cwd()): Iterable<[string, string]> {
@@ -143,9 +144,7 @@ function docScanFolders(path: string, source: string): { folders: Set<string>; u
 
 function testsReadingDocs(paths: string[], readTests: ReadTestSources): string[] {
   if (paths.length === 0) return [];
-  // an entry in decisions/ is part of the log: a test that reads the log reads it too
-  const named = paths.some((path) => path.startsWith(`${DECISIONS_DIR}/`)) ? [...paths, DECISIONS_FILE] : paths;
-  const names = unique(named.flatMap((path) => {
+  const names = unique(paths.flatMap((path) => {
     const parts = path.split('/');
     return parts.map((_, start) => parts.slice(start).join('/'));
   }));

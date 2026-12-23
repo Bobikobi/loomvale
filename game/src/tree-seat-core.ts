@@ -3,9 +3,6 @@
  * The seat (painted-blades.ts seat()) draws its dark fade only along the edge of these rows, so the crown's underside gets no line. Pure: no Phaser.
  */
 
-/** Whether a kit piece takes this seat, by its node family's key (nodedrawing.ts `familyOf`): the grown oak and the dead tree. */
-export const seatsOnStone = (family: string): boolean => /props\/(tree_oak|dead_tree)$/.test(family);
-
 /** the rows searched upward from the lowest drawn row for the flare's widest row */
 export const FLARE_SEARCH = 25;
 

@@ -13,12 +13,11 @@ function night(b: Bundle): number {
   for (let t = 0; t < 48 * 3_600_000; t += 60_000) if (windowOpen(b, h, t)) return t;
   throw new Error('no night');
 }
-/** her state standing on the tile under the wolf's den, wherever the map lays it, facing it */
+/** her state standing under the wolf, facing it */
 function beside(b: Bundle): PublicState {
   const s = newState(b, 7);
   s.player.race = 'core/human';
-  const den = hazardsOf(b).find((x) => x.id === WOLF)!.rect;
-  s.player.at = [den.x, den.y + 1];
+  s.player.at = [21, 13];
   s.player.hp = hpCap(b, s);
   const { seed: _seed, ...pub } = s;
   return pub as PublicState;

@@ -70,8 +70,7 @@ export class MazePeek {
     const band = bands(h);
     const fit = fitFrame(peek.frame, T, { w, h }, { top: band.top + EDGE, bottom: band.bottom + EDGE, side: EDGE });
     const cam = s.cameras.add(0, 0, s.scale.width, s.scale.height, false, 'peek').setBackgroundColor(INK).setAlpha(0).setRoundPixels(false);
-    // a leafy bush's mesh is left out: the peek draws its sprite (the camera bit that keeps the sprite off is the main camera's), so a bush is not drawn twice
-    cam.ignore(s.children.list.filter((o) => (o as unknown as { depth: number }).depth >= this.air || o instanceof Phaser.GameObjects.Mesh2D));
+    cam.ignore(s.children.list.filter((o) => (o as unknown as { depth: number }).depth >= this.air));
     cam.setZoom(fit.zoom * px * RISE).centerOn(fit.x, fit.y);
     this.cam = cam;
     if (peek.route.length > 1) {

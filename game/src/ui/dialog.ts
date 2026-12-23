@@ -1,7 +1,7 @@
 /**
  * The dialogue box at the bottom of the screen, typed out letter by letter.
- * A (or a tap, on the box or beside it) finishes the line, then turns the page;
- * options appear after the last line, and then only they answer a tap. Resolves with the picked option's value, or null.
+ * A (or a tap) finishes the line, then turns the page; options appear after
+ * the last line. Resolves with the picked option's value, or null.
  */
 import { app } from '../app';
 import { sound } from '../audio';
@@ -101,8 +101,6 @@ export function say(ui: UI, speaker: string | null, pages: string[], options: Op
       if (options.length === 0) return finish(null);
       const focused = document.activeElement as HTMLElement | null;
       if (focused && optionsEl.contains(focused)) focused.click();
-      // a tap beside the options took the focus away: A shows the choice again before it picks
-      else (optionsEl.firstElementChild as HTMLElement | null)?.focus();
     };
 
     const moveFocus = (step: number) => {
@@ -112,27 +110,11 @@ export function say(ui: UI, speaker: string | null, pages: string[], options: Op
       buttons[(at + step + buttons.length) % buttons.length]?.focus();
     };
 
-    // a press beside the box is the box's own: it never reaches the world or the HUD behind
-    const behind = h('div', { class: 'dialog-behind' });
-    for (const part of [box, behind]) {
-      // the press that opened the box began before it: a phone's click for it can land here once the finger lifts (DECISIONS 2026-10-07)
-      let pressed = false;
-      part.addEventListener('pointerdown', () => { pressed = true; });
-      part.addEventListener('click', (e) => {
-        // a click with no press behind it (`detail` 0) is a script's or a key's
-        const own = pressed || !e.detail;
-        pressed = false;
-        if (own && optionsEl.hidden) next();
-      });
-    }
-    // the wheel is no press: it still brings the view closer behind the box, in both doors
-    behind.addEventListener('wheel', (e) => {
-      const view = document.querySelector('#game canvas');
-      if (view && !view.dispatchEvent(new WheelEvent('wheel', e))) e.preventDefault();
+    box.addEventListener('click', () => {
+      if (optionsEl.hidden) next();
     });
     const layer: Layer = {
       el,
-      behind,
       holdsToasts: true,
       onButton: (b) => {
         if (b === 'a') next();

@@ -8,13 +8,11 @@ import '../../styles/hub.css';
 import { CORE_PALETTE } from '../../../../tools/src/kit/palette';
 import { TOOLS } from '../../../../mcp/src/tools';
 import { builders, githubRead, weights, week } from '../../data/boards';
-import { frameRows } from '../../data/frame-times';
 import { prompt } from '../../data/prompt';
-import { CODE_LD, dateTime, hub, repoFile, repoTree } from '../../data/site';
+import { CODE_LD, dateTime, repoFile, repoTree } from '../../data/site';
 
 const tools = Object.keys(TOOLS);
 const top = builders.slice(0, 5);
-const frames = frameRows(hub);
 // the palette is the data on show here, so its colours are written by the page, not by the stylesheet
 const swatches = CORE_PALETTE.map((hex, i) => `.swatches li:nth-child(${i + 1}) { background: ${hex}; }`).join('\n');
 ---
@@ -135,28 +133,6 @@ const swatches = CORE_PALETTE.map((hex, i) => `.swatches li:nth-child(${i + 1}) 
             )
           }
         </section>
-
-        {
-          frames && (
-            <section class="week" aria-labelledby="frames-h">
-              <h2 id="frames-h">How smoothly it runs</h2>
-              <p>The share of frames players waited {frames.lateMs} ms or more for, in the last four weeks. At 60 a second a frame takes 16.7 ms.</p>
-              <dl class="late">
-                {frames.rows.map((row) => (
-                  <div>
-                    <dt>{row.name}</dt>
-                    {row.cells.length === 0 && <dd>Fewer than 10 sessions so far.</dd>}
-                    {row.cells.map((c) => (
-                      <dd>
-                        {c.label} <b>{c.late}</b> <small>{c.sessions}</small>
-                      </dd>
-                    ))}
-                  </div>
-                ))}
-              </dl>
-            </section>
-          )
-        }
 
         <section class="week" aria-labelledby="tree-h">
           <h2 id="tree-h">The build, live</h2>

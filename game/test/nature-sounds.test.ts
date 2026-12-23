@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'vitest';
-import { tagAt } from '@game/kernel';
-import { loadBundle } from '../../tools/test/helpers/world';
+import { tagAt, type Bundle } from '@game/kernel';
+import mapDocument from '../../content/core/map.json';
 import {
   BIRD_CALLS, DUSK, FROG_RANGE, GROVE_RANGE, NEAR_STRIKE_METRES, STRIKE_DISTANCE, SUNRISE, THUNDER_KINDS, THUNDER_RAIN,
   birdSchedule, frogLevel, insectLevel, leafLevel, nextThunderStrike, owlAt, pickBird, thunderDelayMs, thunderKind,
@@ -52,7 +52,7 @@ describe('birds', () => {
 
 describe('nature by place and hour', () => {
   test('frogs follow mapped water and grow louder toward it between dusk and 03:00', () => {
-    const b = loadBundle();
+    const b = { map: { ...mapDocument.map, id: mapDocument.id }, params: { day_length_ms: 1_200_000 } } as Bundle;
     const waterColumn = (row: string, y: number) => [...row].findIndex((_, x) => tagAt(b.map, x, y) === 'water');
     const y = b.map.ground.findIndex((row, rowIndex) => waterColumn(row, rowIndex) >= 0);
     const x = waterColumn(b.map.ground[y]!, y);

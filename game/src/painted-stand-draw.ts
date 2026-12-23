@@ -201,22 +201,18 @@ export class PaintedStand {
     return g < 0 ? this.low : this.depthAt(e.o, g);
   }
 
-  /** How many of the points (art px of the land) lie on pixels of piece `i` drawn in front of depth `depth`; each is marked in `hidden`. */
-  covered(i: number, points: readonly (readonly [number, number])[], depth: number, hidden?: { mark(k: number): void }): number {
+  /** How many of the points (art px of the land) lie on pixels of piece `i` drawn in front of depth `depth`. */
+  covered(i: number, points: readonly (readonly [number, number])[], depth: number): number {
     const e = this.byRows(i);
     if (!e) return 0;
     const { o } = e;
     let n = 0;
-    for (let k = 0; k < points.length; k++) {
-      const [X, Y] = points[k]!;
+    for (const [X, Y] of points) {
       const x = Math.floor(X - o.x0);
       const y = Math.floor(Y - o.y0);
       if (x < 0 || y < 0 || x >= o.w || y >= o.h) continue;
       const g = e.g[y * o.w + x]!;
-      if (g >= 0 && this.depthAt(o, g) > depth && e.drawn!(x, y)) {
-        n++;
-        hidden?.mark(k);
-      }
+      if (g >= 0 && this.depthAt(o, g) > depth && e.drawn!(x, y)) n++;
     }
     return n;
   }

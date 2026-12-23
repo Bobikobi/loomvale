@@ -36,8 +36,6 @@ export interface Glow {
   rays?: number;
   /** a few uneven lobes instead of one disc, so smoke does not read as a ball */
   lobes?: boolean;
-  /** one thin soft line round an ellipse `ring` times as high as it is wide, instead of a disc: a ring lying on water */
-  ring?: number;
 }
 
 /** What a flight needs of a kind: how long, how fast, where from and how it fades. Glows (`AirSpec`) and bodies (`BodySpec`) both fly on it. */
@@ -285,10 +283,6 @@ export interface AirSource {
   emitting: boolean;
   /** a burst of `n` at once, told apart from the last by `seq` */
   burst?: { seq: number; n: number };
-  /** Fire weather changes the existing flight's drift, opacity and shape at the same birth rate. */
-  drift?: number;
-  gain?: number;
-  steam?: number;
 }
 
 /** A tended fire as the air reads it: where its sprite stands, what its wood still does, and the last spark that popped. */
@@ -298,8 +292,6 @@ export interface FireNow {
   y: number;
   /** its smoke rises (full, steady, low) */
   smokes: boolean;
-  /** how far over its foot each part starts, for a fire that is its own piece (fires.ts FIRE_LOOKS); the ring's when left out */
-  rise?: { smoke: number; sparks: number; pop: number };
   /** its embers rise (not the last embers, not out) */
   sparks: boolean;
   /** ms between embers at this burn */
@@ -311,24 +303,20 @@ export interface FireNow {
 }
 
 /** A fire's smoke, embers and pops, at the classic door's points over its sprite. */
-export function fireAir(f: FireNow, amb: { fireSmoke: number; fireEmbers: number }): [AirSource, AirSource, AirSource & { burst: { seq: number; n: number } }] {
+export function fireAir(f: FireNow, amb: { fireSmoke: number; fireEmbers: number }): AirSource[] {
   const at = { ground: f.y };
-  const rise = f.rise ?? FIRE_RISE;
   return [
-    { ...at, key: `smoke:${f.id}`, spec: SMOKE, rate: { every: 550, cap: amb.fireSmoke }, x: f.x + f.lean * 1.5, y: f.y - rise.smoke, emitting: f.smokes },
-    { ...at, key: `ember:${f.id}`, spec: EMBER, rate: { every: f.emberEvery, cap: amb.fireEmbers }, x: f.x + f.lean * 1.2, y: f.y - rise.sparks, emitting: f.sparks },
-    { ...at, key: `pop:${f.id}`, spec: POP, rate: { every: 0, cap: 0 }, x: f.x, y: f.y - rise.pop, emitting: false, burst: { seq: f.popSeq, n: f.popN } },
+    { ...at, key: `smoke:${f.id}`, spec: SMOKE, rate: { every: 550, cap: amb.fireSmoke }, x: f.x + f.lean * 1.5, y: f.y - FIRE_RISE.smoke, emitting: f.smokes },
+    { ...at, key: `ember:${f.id}`, spec: EMBER, rate: { every: f.emberEvery, cap: amb.fireEmbers }, x: f.x + f.lean * 1.2, y: f.y - FIRE_RISE.sparks, emitting: f.sparks },
+    { ...at, key: `pop:${f.id}`, spec: POP, rate: { every: 0, cap: 0 }, x: f.x, y: f.y - FIRE_RISE.pop, emitting: false, burst: { seq: f.popSeq, n: f.popN } },
   ];
 }
 
-/** The built camp's thinner plume uses two thirds of the tended fire's cap. */
-export const campSmokeCap = (fireSmoke: number): number => Math.ceil((fireSmoke * 2) / 3);
-
 /** The built camp fire's smoke, thinner than a tended fire's, and its embers. */
-export function campAir(id: string, x: number, y: number, amb: { fireSmoke: number; campEmbers: number }): [AirSource, AirSource] {
+export function campAir(id: string, x: number, y: number, amb: { fireSmoke: number; campEmbers: number }): AirSource[] {
   const at = { x, ground: y, emitting: true };
   return [
-    { ...at, key: `smoke:${id}`, spec: CAMP_SMOKE, rate: { every: 750, cap: campSmokeCap(amb.fireSmoke) }, y: y - FIRE_RISE.smoke },
+    { ...at, key: `smoke:${id}`, spec: CAMP_SMOKE, rate: { every: 750, cap: Math.ceil((amb.fireSmoke * 2) / 3) }, y: y - FIRE_RISE.smoke },
     { ...at, key: `ember:${id}`, spec: CAMP_EMBER, rate: { every: 110, cap: amb.campEmbers }, y: y - 10 * FIRE_SHARE },
   ];
 }
@@ -362,7 +350,7 @@ export function birth(rng: () => number, spec: FlightSpec, x: number, y: number,
 }
 
 /** A piece that rises from a source at (x, y) over the source's ground row, born at `now`. */
-export function rise(rng: () => number, spec: FlightSpec, x: number, y: number, ground: number, now: number, drift = 0, riseScale = 1): AirPiece {
+export function rise(rng: () => number, spec: FlightSpec, x: number, y: number, ground: number, now: number): AirPiece {
   const [wide, high] = spec.spread ?? [0, 0];
   const tints = spec.tints;
   return {
@@ -370,8 +358,8 @@ export function rise(rng: () => number, spec: FlightSpec, x: number, y: number, 
     life: between(rng, spec.life),
     x: x + between(rng, [-wide, wide]),
     y: y + between(rng, [-high, high]),
-    vx: between(rng, spec.vx) + drift,
-    vy: between(rng, spec.vy) * riseScale,
+    vx: between(rng, spec.vx),
+    vy: between(rng, spec.vy),
     ground,
     ...(spec.ax ? { ax: between(rng, spec.ax) } : {}),
     ...(tints ? { tint: tints[Math.floor(rng() * tints.length)]! } : {}),
@@ -481,18 +469,18 @@ export class AirFlight {
   ) {}
 
   /** `spot` says where the next piece shows first, and with a third number the ground row of the source it rises from. A kind that stops emitting lets its pieces live out. */
-  step(now: number, emitting: boolean, spot: () => readonly [number, number, number?], drift = 0, riseScale = 1): void {
+  step(now: number, emitting: boolean, spot: () => readonly [number, number, number?]): void {
     this.sweep(now);
     if (!emitting || now < this.next || this.alive_ >= this.rate.cap) return;
     this.next = now + this.rate.every;
-    this.put(this.free_, now, spot(), drift, riseScale);
+    this.put(this.free_, now, spot());
   }
 
-  /** `n` pieces at once, past the rate and the cap; with a `gap` (ms) each is born that much after the one before it. */
-  burst(now: number, n: number, spot: () => readonly [number, number, number?], gap = 0): void {
+  /** `n` pieces at once, past the rate and the cap. */
+  burst(now: number, n: number, spot: () => readonly [number, number, number?]): void {
     for (let i = 0; i < n; i++) {
       this.sweep(now);
-      this.put(this.free_, now + i * gap, spot());
+      this.put(this.free_, now, spot());
     }
   }
 
@@ -520,7 +508,7 @@ export class AirFlight {
     this.alive_ = alive;
   }
 
-  private put(free: number, now: number, [x, y, ground]: readonly [number, number, number?], drift?: number, riseScale?: number): void {
-    this.slots[free < 0 ? this.slots.length : free] = ground === undefined ? birth(this.rng, this.spec, x, y, now) : rise(this.rng, this.spec, x, y, ground, now, drift, riseScale);
+  private put(free: number, now: number, [x, y, ground]: readonly [number, number, number?]): void {
+    this.slots[free < 0 ? this.slots.length : free] = ground === undefined ? birth(this.rng, this.spec, x, y, now) : rise(this.rng, this.spec, x, y, ground, now);
   }
 }

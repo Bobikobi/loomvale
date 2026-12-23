@@ -21,7 +21,7 @@ import { readPool } from './tasks';
 import type { AccountsReader } from './accounts';
 import { readUsage, type UsageReader } from './usage';
 
-export const DEFAULT_REPOSITORY = 'Bobikobi/loomvale';
+export const DEFAULT_REPOSITORY = 'Bobikobi/GAME';
 
 export interface HubBuildOptions {
   /** the repository root */

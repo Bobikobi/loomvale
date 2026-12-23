@@ -2,14 +2,11 @@
  * `pnpm remote`: a lane's heavy work on GitHub's machine, the result files back here, nothing computed on the laptop (docs/team/REMOTE_RUNS.md).
  *
  *   pnpm remote test [--ref BRANCH] [--files A B ...] [--stage build|handover|all] [--steps typecheck,build,test] [--wait] [--out DIR]
- *   pnpm remote stills --scenes FILE.json [--ref BRANCH] [--beside BRANCH | --of BRANCH] [--size 1920x1080 | --phone] [--wait] [--out DIR]
  *   pnpm remote get <run id> [--wait] [--out DIR]
  *
  * `test` sends the pushed commit of a branch (this one, or --ref): typecheck, the painted build and the tests, which are
  * `pnpm test:changed --stage handover` unless --files or --stage says otherwise. It prints the run's link. With --wait it asks every 30 s and
  * brings the result into DIR (default .scratch/remote/<job>): result.json, one log a step, and the build in DIR/game-dist.
- * `stills` builds the branch there and takes the list's scenes from it (`pnpm stills`, painted-stills.ts); with --beside the same scenes from a second
- * branch's build on the same machine, and the pixels that differ. The pictures come into DIR/stills.
  * `get` brings the result of a run that was sent without --wait.
  *
  * Exit: 0 everything passed (without --wait: the job was sent, which is no verdict), the failed step's own code when one failed, and 90 when there is
@@ -23,7 +20,6 @@ import { randomBytes } from 'node:crypto';
 import { existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmdirSync, rmSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
-import { readSize, readStills } from '../still-list';
 import { KINDS, STAGES, TEST_STEPS, type Job, type Kind, type Result, type Stage, type TestStep } from './runner';
 
 /** There is no answer. Its own number, so it reads neither as a pass nor as a red test. */
@@ -34,19 +30,15 @@ const POLL_MS = 30_000;
 /** GitHub's own bad minutes: this many asks in a row may fail before the wait gives up. */
 const POLL_FAILURES = 20;
 const WORKFLOW = '.github/workflows/remote.yml';
-/** The job of the workflow that does the lane's work and keeps its files. */
-export const WORK_JOB = 'Run the job';
 const RUNNER = 'tools/src/remote/runner.ts';
-const STILLS = 'tools/src/painted-stills.ts';
 const USAGE = `usage: pnpm remote test [--ref BRANCH] [--files A B ...] [--stage ${STAGES.join('|')}] [--steps ${TEST_STEPS.join(',')}] [--wait] [--max-minutes N] [--out DIR]
-       pnpm remote stills --scenes FILE.json [--ref BRANCH] [--beside BRANCH | --of BRANCH] [--size 1920x1080 | --phone] [--wait] [--max-minutes N] [--out DIR]
        pnpm remote get <run id> [--wait] [--max-minutes N] [--out DIR]`;
 
 export class Refused extends Error {}
 
 export type Ask = { wait: boolean; maxMinutes: number; out?: string } & (
   | { do: 'get'; run: string }
-  | { do: 'send'; kind: Kind; ref?: string; files: string[]; stage: Stage; steps: TestStep[]; stills?: { scenes: string; beside?: string; only?: boolean; size?: string; phone?: boolean } }
+  | { do: 'send'; kind: Kind; ref?: string; files: string[]; stage: Stage; steps: TestStep[] }
 );
 
 export function parseArgs(argv: readonly string[]): Ask {
@@ -61,7 +53,6 @@ export function parseArgs(argv: readonly string[]): Ask {
   let stage: Stage | undefined;
   const files: string[] = [];
   let steps: TestStep[] = [...TEST_STEPS];
-  const stills: { scenes?: string; beside?: string; only?: boolean; size?: string; phone?: boolean } = {};
   for (let i = 0; i < rest.length; i += 1) {
     const arg = rest[i]!;
     const value = () => {
@@ -77,19 +68,7 @@ export function parseArgs(argv: readonly string[]): Ask {
     } else if (what === 'get' && !arg.startsWith('--') && run === undefined) run = arg;
     else if (what === 'get') throw bad(`get does not take ${arg}`);
     else if (arg === '--ref') ref = value();
-    else if (what === 'stills') {
-      if (arg === '--scenes') stills.scenes = value();
-      else if (arg === '--beside' || arg === '--of') {
-        if (stills.beside) throw bad('--beside or --of, once');
-        stills.beside = value();
-        if (arg === '--of') stills.only = true;
-      }
-      else if (arg === '--phone') stills.phone = true;
-      else if (arg === '--size') {
-        stills.size = value();
-        if (!readSize(stills.size)) throw bad('--size is WIDTHxHEIGHT');
-      } else throw bad(`stills does not take ${arg}`);
-    } else if (arg === '--stage') {
+    else if (arg === '--stage') {
       const v = value();
       if (!STAGES.includes(v as Stage)) throw bad(`no stage is called ${v}`);
       stage = v as Stage;
@@ -106,11 +85,6 @@ export function parseArgs(argv: readonly string[]): Ask {
   if (what === 'get') {
     if (!run || !/^\d+$/.test(run)) throw bad('get needs the run id (the number at the end of its link)');
     return { do: 'get', run, wait, maxMinutes, out };
-  }
-  if (what === 'stills') {
-    if (!stills.scenes) throw bad('stills needs --scenes, the list of scenes');
-    if (stills.size && stills.phone) throw bad('--size and --phone are two frames: give one');
-    return { do: 'send', kind: 'stills', ref, files: [], stage: 'handover', steps: [], stills: { ...stills, scenes: stills.scenes }, wait, maxMinutes, out };
   }
   const wrongFile = files.find((f) => !/^[\w@][\w@./+-]*\.test\.[cm]?[jt]sx?$/.test(f) || f.split('/').includes('..'));
   if (wrongFile !== undefined) throw bad(`${wrongFile} is not a test file's path from the repository's root`);
@@ -177,20 +151,6 @@ export function verdict(run: { conclusion: string | null; head_branch: string | 
 export const isRemoteRun = (run: { event: string; path: string; head_branch: string | null }): boolean =>
   run.event === 'push' && run.path.split('@')[0] === WORKFLOW && /^run\/\d+\/./.test(run.head_branch ?? '');
 
-interface RunJob {
-  name: string;
-  status: string;
-  conclusion: string | null;
-  completed_at: string | null;
-}
-
-/** The run as its own job tells it. The job that deletes the branch waits for a machine of its own (50 minutes on 22.12.2026) and holds no answer: once the work is done, the run is. */
-export function asWorked<T extends { status: string; conclusion: string | null; updated_at: string }>(run: T, jobs: readonly RunJob[]): T {
-  const work = jobs.find((j) => j.name === WORK_JOB);
-  if (run.status === 'completed' || work?.status !== 'completed') return run;
-  return { ...run, status: 'completed', conclusion: work.conclusion, updated_at: work.completed_at ?? run.updated_at };
-}
-
 interface Run {
   id: number;
   event: string;
@@ -242,37 +202,7 @@ function pushRun(job: Job, branch: string): string {
   return commit;
 }
 
-/** What the kind `stills` sends: the list read and checked here, and the second branch's commit. The list travels as data and becomes public with the job. */
-function stillsOf(ask: NonNullable<Extract<Ask, { do: 'send' }>['stills']>, list: unknown[], sha: string): Job['stills'] {
-  git(['fetch', '--quiet', 'origin', sha]);
-  if (!git(['ls-tree', '--name-only', sha, '--', STILLS])) throw new Refused(`the branch does not hold ${STILLS}: merge develop into it first`);
-  let beside: { ref: string; sha: string } | undefined;
-  if (ask.beside) {
-    const at = git(['ls-remote', 'origin', `refs/heads/${ask.beside}`]).split(/\s+/)[0];
-    if (!at) throw new Refused(`origin has no branch ${ask.beside}: push it first`);
-    beside = { ref: ask.beside, sha: at };
-  }
-  return { scenes: list, size: ask.size, phone: ask.phone, beside, only: ask.only };
-}
-
-function sceneList(file: string): unknown[] {
-  try {
-    return readStills(JSON.parse(readFileSync(file, 'utf8')));
-  } catch (e) {
-    throw new Refused(`${file}: ${e instanceof Error ? e.message : String(e)}`);
-  }
-}
-
-/** How full GitHub is now, so a lane can choose between waiting there and a smaller job. The number informs: without it the job goes all the same. */
-export function queueLine(count: (status: 'queued' | 'in_progress') => number): string {
-  try {
-    return `GitHub now: ${count('queued')} runs wait for a machine, ${count('in_progress')} are under way`;
-  } catch {
-    return 'GitHub now: the queue could not be read';
-  }
-}
-
-async function send(ask: Extract<Ask, { do: 'send' }>, repo: string, list: unknown[]): Promise<Run> {
+async function send(ask: Extract<Ask, { do: 'send' }>, repo: string): Promise<Run> {
   const current = git(['branch', '--show-current']);
   const ref = ask.ref ?? current;
   const remoteSha = ref ? git(['ls-remote', 'origin', `refs/heads/${ref}`]).split(/\s+/)[0] || undefined : undefined;
@@ -287,13 +217,10 @@ async function send(ask: Extract<Ask, { do: 'send' }>, repo: string, list: unkno
     if (missing.length > 0) throw new Refused(`not in ${ref} at ${sha.slice(0, 8)}: ${missing.join(', ')}`);
   }
 
-  const stills = ask.stills ? stillsOf(ask.stills, list, sha) : undefined;
-
-  console.log(queueLine((status) => api<{ total_count: number }>(`repos/${repo}/actions/runs?status=${status}&per_page=1`).total_count));
   const runs = await again(3, 5000, () => api<{ workflow_runs: Run[] }>(`repos/${repo}/actions/runs?event=push&per_page=100`));
   const id = jobId(ref, new Date(), randomBytes(2).toString('hex'));
   const branch = `run/${freeSlot(runs.workflow_runs)}/${id}`;
-  const commit = pushRun({ id, kind: ask.kind, ref, sha, steps: ask.steps, files: ask.files, stage: ask.stage, stills }, branch);
+  const commit = pushRun({ id, kind: ask.kind, ref, sha, steps: ask.steps, files: ask.files, stage: ask.stage }, branch);
   console.log(`remote ${ask.kind}: ${ref} at ${sha.slice(0, 8)}, job ${branch}`);
   for (let i = 0; i < 36; i += 1) {
     await sleep(5000);
@@ -307,19 +234,13 @@ async function send(ask: Extract<Ask, { do: 'send' }>, repo: string, list: unkno
   throw new Error(`GitHub started no run for ${branch} in three minutes. If one shows up later at https://github.com/${repo}/actions, bring it with \`pnpm remote get <run id>\``);
 }
 
-/** Asks GitHub for the run, and for its jobs while it has not ended. */
-function look(repo: string, id: number | string): Run {
-  const run = api<Run>(`repos/${repo}/actions/runs/${id}`);
-  return run.status === 'completed' || !isRemoteRun(run) ? run : asWorked(run, api<{ jobs: RunJob[] }>(`repos/${repo}/actions/runs/${id}/jobs`).jobs);
-}
-
 async function waitFor(repo: string, id: number, maxMinutes: number): Promise<Run> {
   const until = Date.now() + maxMinutes * 60_000;
   let failures = 0;
   let last = '';
   for (;;) {
     try {
-      const run = look(repo, id);
+      const run = api<Run>(`repos/${repo}/actions/runs/${id}`);
       failures = 0;
       if (run.status !== last) console.log(`${new Date().toTimeString().slice(0, 8)} ${run.status}`);
       last = run.status;
@@ -351,8 +272,7 @@ async function bring(repo: string, run: Run, outArg: string | undefined): Promis
     if (existsSync(file)) result = JSON.parse(readFileSync(file, 'utf8')) as Result;
   }
   for (const s of result?.steps ?? []) console.log(`  ${s.name.padEnd(10)} ${s.exit === 0 ? 'pass' : s.exit === null ? 'stopped' : `exit ${s.exit}`}  ${s.seconds} s  ${s.command}`);
-  // a job of stills built only for its pictures
-  const built = result?.kind === 'test' && result.steps.some((s) => s.name === 'build' && s.exit === 0) && has('game-dist');
+  const built = result?.steps.some((s) => s.name === 'build' && s.exit === 0) && has('game-dist');
   if (built) {
     console.log(`bringing the painted build (${megabytes('game-dist')} MB)`);
     await download('game-dist', join(part, 'game-dist'));
@@ -361,7 +281,6 @@ async function bring(repo: string, run: Run, outArg: string | undefined): Promis
   if (existsSync(out)) rmdirSync(out);
   renameSync(part, out);
   if (built) console.log(`the painted build (${result?.painted} pictures): ${join(out, 'game-dist')}`);
-  if (existsSync(join(out, 'stills'))) console.log(`the stills: ${join(out, 'stills')}`);
   const v = verdict(run, result);
   const bad = result?.steps.find((s) => s.exit !== 0);
   if (bad) {
@@ -385,11 +304,10 @@ export async function main(argv: readonly string[]): Promise<number> {
     const ask = parseArgs(argv);
     // the folder is judged before a machine works for it
     if (ask.out) outDir(ask.out, '');
-    const list = ask.do === 'send' && ask.stills ? sceneList(resolve(process.env.INIT_CWD ?? '.', ask.stills.scenes)) : [];
     process.chdir(git(['rev-parse', '--show-toplevel']));
     const repo = repoOf(git(['remote', 'get-url', 'origin']));
     if (!repo) throw new Refused('origin is not a repository on GitHub');
-    let run = ask.do === 'send' ? await send(ask, repo, list) : await again(3, 5000, () => look(repo, ask.run));
+    let run = ask.do === 'send' ? await send(ask, repo) : await again(3, 5000, () => api<Run>(`repos/${repo}/actions/runs/${ask.run}`));
     if (!isRemoteRun(run)) throw new Refused(`${run.html_url} is not a run of pnpm remote`);
     console.log(run.html_url);
     if (ask.do === 'send' && !ask.wait) {

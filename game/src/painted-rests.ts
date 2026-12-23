@@ -19,8 +19,6 @@ export interface Rests {
   scene: string;
   lying: string[];
   embedded: string[];
-  /** the round pieces that sit on their ground (a clipped bush, a boulder): their shade starts along their own curved foot (cast.ts ROUND) */
-  round?: string[];
   /**
    * The fire ring the land's picture paints: its pieces, and where the camp's fire stands on it (the bottom centre of the fire's picture, in the scene's art px). The empty
    * ring and the fire built later are one place; the painted ring steps aside once a fire stands (it has stones of its own).
@@ -41,7 +39,6 @@ export function parseRests(raw: unknown, scene: string): Rests | undefined {
   const r = raw as Partial<Rests> | null;
   if (!r || r.format !== 1 || r.scene !== scene) return undefined;
   const out: Rests = { format: 1, scene, lying: ids(r.lying), embedded: ids(r.embedded) };
-  if (r.round) out.round = ids(r.round);
   if (r.hearth) out.hearth = { ...r.hearth, pieces: ids(r.hearth.pieces) };
   if (r.stands) out.stands = r.stands;
   return out;
@@ -63,7 +60,7 @@ export function lostRests(rests: Rests | undefined, pieces: Pieces | undefined):
   if (!rests) return [];
   const here = new Set(Object.values(pieces?.pieces ?? {}));
   // one entry a piece: a ring piece is named in the sunk list too
-  return [...new Set([...rests.lying, ...rests.embedded, ...(rests.round ?? []), ...(rests.hearth?.pieces ?? [])])].filter((id) => !here.has(id));
+  return [...new Set([...rests.lying, ...rests.embedded, ...(rests.hearth?.pieces ?? [])])].filter((id) => !here.has(id));
 }
 
 /** Where the built fire stands on the painted ring, in the scene's art px: only when every piece of the ring is found, so it can step aside; else the fire keeps its tile. */
@@ -86,7 +83,6 @@ export function restOf(rests: Rests | undefined, pieces: Pieces | undefined, i: 
   if (!rests || id === undefined) return 'standing';
   if (rests.embedded.includes(id)) return 'embedded';
   if (rests.lying.includes(id)) return 'lying';
-  if (rests.round?.includes(id)) return 'round';
   return 'standing';
 }
 
