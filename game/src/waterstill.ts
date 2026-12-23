@@ -100,7 +100,7 @@ export const RIM = 5;
  * TRIAL ONLY (trial/water-look, never lands). A water STATE: the look of a body of water as a row of numbers, drawn by the same two passes. `waterlook=<state>` in the page's
  * address draws every body with that state's numbers; `window.__waterLook` (the same shape) replaces them while the page runs, so one page shows any number of rows.
  * Colours are art colours (the plate's own space, before the hour's light and the grade); lengths are art pixels (the figure is 50 tall), speeds art pixels a second.
- * The colour is ONE ramp, shallows to middle to deep, cut into a few close tones; everything the body does (the bed's drop, basins, patches, the ripple net, a swell)
+ * The colour is ONE ramp, shallows to middle to deep, cut into a few close tones; everything the body does (the bed's drop, basins, patches, the ripple net, a wave's back)
  * moves a cell along that ramp, so the water is drawn in its own few tones as a painter would.
  */
 type V4 = readonly [number, number, number, number];
@@ -127,9 +127,9 @@ export type WaterState = {
   top: V4;
   /** the shore: the foam's strength against today's; the lines that roll in to the bank: from how far, the distance between two, their speed (0 reach = none) */
   shore: V4;
-  /** open-water waves (0 length = none): the distance between two crests, their speed, a crest arc's length, its thickness */
+  /** open-water waves (0 length = none), in ground units (an art px across the screen, half of one up it): the distance between two crests, their speed, the width of a strip of arcs, a foamed front's thickness */
   wave: V4;
-  /** the swell's step on the ramp, its length in wave lengths, the share of arcs that show on a light patch, the share of those that carry foam */
+  /** a wave's step on the ramp (a light back behind its front, half of it as a dark trough before), the back's length in wave lengths, the share of arcs that show on a light patch, the share of those that carry foam */
   swell: V4;
   /** the marks of light: their count against today's, how many times more on the patches' tops, the patch level that counts as a top, their brightness against today's */
   marks: V4;
@@ -151,13 +151,13 @@ export const WATER_STATES: Readonly<Record<string, WaterState>> = {
   waves: {
     shal: [0.4, 0.57, 0.57, 0.45], mid: [0.23, 0.43, 0.44, 1], deep: [0.115, 0.32, 0.345, 6], depth: [2, 12, 14, 40], ramp: [0.14, 0.62, 9, 1.7],
     body: [170, 0.14, 0.2, 5], patch: [64, 34, 8, 0.18], net: [16, 8, 0.22, 0.06], net2: [0.06, 5, 1.6, 0.14], top: [0.8, 0.92, 0.92, 0],
-    shore: [1.3, 18, 9, 6], wave: [26, 9, 22, 1.6], swell: [0.36, 2.2, 0.6, 0.4], marks: [1.2, 6, 0.75, 2], flow: [1, 0.25, 0.8, 1], grain: [0.3, 0.38, 0.7, 1.6], rain: [0, 16, 5, 0.7],
+    shore: [1.3, 18, 9, 6], wave: [26, 9, 36, 1.2], swell: [0.4, 0.35, 0.7, 0.3], marks: [1.2, 6, 0.75, 2], flow: [1, 0.25, 0.8, 1], grain: [0.3, 0.38, 0.7, 1.6], rain: [0, 16, 5, 0.7],
   },
   /** a stormy sea: slate and dark, a heavy swell, long foamed crests, rain rings; few marks (no sun) */
   storm: {
     shal: [0.4, 0.49, 0.5, 0.6], mid: [0.23, 0.33, 0.35, 1], deep: [0.11, 0.19, 0.22, 6], depth: [2, 10, 10, 30], ramp: [0.2, 0.66, 10, 1.7],
     body: [150, 0.16, 0.24, 9], patch: [80, 40, 6, 0.2], net: [18, 9, 0.24, 0.06], net2: [0.08, 6, 1.6, 0.2], top: [0.8, 0.86, 0.88, 0],
-    shore: [1.6, 18, 10, 10], wave: [36, 16, 30, 2.2], swell: [0.5, 1.8, 0.85, 0.75], marks: [0.3, 5, 0.7, 1.5], flow: [1, 0.2, 1, 1], grain: [0.2, 0.38, 0.7, 1.6], rain: [0.55, 16, 5, 0.7],
+    shore: [1.6, 18, 10, 10], wave: [40, 16, 56, 2], swell: [0.55, 0.35, 0.85, 0.7], marks: [0.3, 5, 0.7, 1.5], flow: [1, 0.2, 1, 1], grain: [0.2, 0.38, 0.7, 1.6], rain: [0.55, 16, 5, 0.7],
   },
   /** a swamp: olive murk that hides the bed at once, almost still, ragged mats of scum on the patches' tops, no foam, hardly a mark */
   swamp: {
@@ -399,7 +399,7 @@ ${STATE_ON ? `  float deepP = 0.0;
   float toneY = dot(tone0, vec3(0.2126, 0.7152, 0.0722));
   float litD = texture2D(uBase, uvA).r * toneY * (uLight.x + uLight.y + uLight.z) / 3.0;
   float markK = mix(1.0, max(max(laneD, 1.0 - smoothstep(4.0, 8.0, dA)), 0.2${STATE_ON ? '' : ' * smoothstep(0.30, 0.40, litD)'}), uMarks); // round 14: open bright water keeps a fifth of the marks, the lane and the edges all of them
-${STATE_ON ? `  // THE STATE (trial, version 4): the water's own colour as one ramp of close tones, from the row of numbers in the uW uniforms. Every length of a row is in art px
+${STATE_ON ? `  // THE STATE (trial, version 5): the water's own colour as one ramp of close tones, from the row of numbers in the uW uniforms. Every length of a row is in art px
   vec2 wWd = dot(uWFlow.xy, uWFlow.xy) > 0.0001 ? normalize(uWFlow.xy) : normalize(W);
   vec2 wXd = vec2(-wWd.y, wWd.x);
   vec2 wDrift = wWd * uWBody.w * t;
@@ -427,33 +427,33 @@ ${STATE_ON ? `  // THE STATE (trial, version 4): the water's own colour as one r
   float wZ = mix(uWRamp.x, uWRamp.y, wDrop)
     + (uWNet2.x * (2.0 * wM - 1.0) - uWNet.w * wRidge + uWBody.y * (2.0 * wBasin - 1.0) - uWPatch.w * clamp((wPn - 0.5) * uWPatch.z, -0.5, 0.5) + uWBody.z * (2.0 * nf - 1.0)) * wIn
     - uWGrain.x * (clamp(dot(wOwn, vec3(0.2126, 0.7152, 0.0722)) / uWGrain.y, uWGrain.z, uWGrain.w) - 1.0);
-  // open-water waves: a swell of tone in trains, and crests as short arcs: a light streak of the water's own ramp, or a white front with a ragged trail behind it
+  // open-water waves: short arcs in trains. Each has a light back behind its front and a dark trough before it; some carry foam: a white front and a ragged trail
   float wLine = 0.0;
   float wCap = 0.0;
   if (uWWave.x > 0.0) {
-    float wU = dot(a, wWd) - t * uWWave.y;
-    float wV = dot(a, wXd);
+    // the waves lie on the ground, and the camera halves the ground's depth: they are laid out in ground units (x as on the screen, y doubled), so a crest leans as the view does
+    vec2 wGd = normalize(vec2(wWd.x, 2.0 * wWd.y));
+    float wU = a.x * wGd.x + 2.0 * a.y * wGd.y - t * uWWave.y;
+    float wV = 2.0 * a.y * wGd.x - a.x * wGd.y;
     float wTrain = smoothstep(0.30, 0.62, wPn); // the waves come in trains: they stand over the light patches and die out between them
-    // the swell: one smooth phase over the whole water, a triangle of tone (a dark trough, a light back), bent a little by the basins
-    float wP0 = wU / (uWWave.x * uWSwell.y) + 0.25 * sin(wV / (uWWave.x * 1.9) + TAU * wBasin);
-    wZ += uWSwell.x * (abs(2.0 * fract(wP0) - 1.0) - 0.5) * wIn * (0.35 + 0.65 * wTrain);
-    // the crests: each strip across the travel has its own phase, bend and wobble; an arc is thick at its middle and thins out to its tips
+    // each strip across the travel has its own phase, bend and wobble
     float wStrip = floor(wV / uWWave.z);
     float wLv = fract(wV / uWWave.z) - 0.5;
     float wHs = hash(vec2(wStrip + 1.7, 4.4));
     float wPh = wU / uWWave.x + wHs + (0.3 + 0.9 * fract(wHs * 13.3)) * wLv * wLv * uWWave.z / uWWave.x + 0.05 * sin(wLv * 11.0 + wHs * 40.0);
     float wIdx = floor(wPh);
     float wHh = hash(vec2(wStrip + 7.7, wIdx + 3.3));
-    float wEnd = abs(wLv) / ((0.5 - 1.5 / uWWave.z) * (0.45 + 0.55 * fract(wHh * 91.1))); // 0 at the arc's middle, 1 at its tips
+    float wEnd = abs(wLv) / (0.25 + 0.25 * fract(wHh * 91.1)); // 0 at the arc's middle, 1 at its tips: an arc fills a half to the whole of its strip
     float wOn = (wHh < uWSwell.z * wTrain && wEnd < 1.0) ? wIn : 0.0;
-    float wBack = (0.62 - (wPh - wIdx)) * uWWave.x; // art px behind the crest's front, which stands at 0.62 of its wave
-    float wThick = uWWave.w * (1.0 - wEnd * wEnd) + 0.5;
-    float wFoamy = fract(wHh * 37.7) < uWSwell.w ? 1.0 : 0.0;
-    wZ -= 0.30 * ((wBack >= -1.0 && wBack < wThick + 1.5) ? wOn : 0.0) * (1.0 - wFoamy);
-    float wCore = (wBack >= 0.0 && wBack < wThick) ? wOn : 0.0;
-    float wTrail = (wBack >= wThick && wBack < 4.0 * wThick && wG3 < 0.75 * (1.0 - (wBack - wThick) / (3.0 * wThick))) ? wOn : 0.0;
-    wLine = wCore * wFoamy;
-    wCap = max(wCore, 0.6 * wTrail) * wFoamy;
+    float wTaper = clamp(1.0 - wEnd * wEnd, 0.0, 1.0);
+    float wBack = (0.62 - (wPh - wIdx)) * uWWave.x; // ground units behind the crest's front, which stands at 0.62 of its wave; below 0 is before it
+    wZ += uWSwell.x * wOn * wTaper * (wBack >= 0.0 ? -clamp(1.0 - wBack / (uWSwell.y * uWWave.x), 0.0, 1.0) : (wBack > -0.15 * uWWave.x ? 0.5 : 0.0));
+    float wThick = uWWave.w * wTaper + 0.5;
+    float wFoamy = fract(wHh * 37.7) < uWSwell.w ? wOn : 0.0;
+    float wCore = (wBack >= 0.0 && wBack < wThick) ? wFoamy : 0.0;
+    float wTrail = (wBack >= wThick && wBack < 4.0 * wThick && wG3 < 0.75 * (1.0 - (wBack - wThick) / (3.0 * wThick))) ? wFoamy : 0.0;
+    wLine = wCore;
+    wCap = max(wCore, 0.6 * wTrail);
   }
   // rain: a ring to a cell, falling where its own clock says, flattened as the ground is seen
   float wRain = 0.0;
