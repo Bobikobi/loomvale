@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import { DEEP_H, DEEP_PLACES, WAVE, WAVE_OWN, WAVE_REST, deepAt, grassTrialOf, setDeep, waveRows } from '../src/grass-trial';
 import { GUST_WAVES } from '../src/look';
-import { CELL, TALL_H, atlasLayout, chunkThreads, seedAt, shapes, softShape, threadEdge, topH, type Thread } from '../src/painted-threads-core';
+import { CELL, TALL_H, atlasLayout, chunkThreads, crosses, seedAt, shapes, softShape, threadEdge, topH, type Thread } from '../src/painted-threads-core';
 
 afterEach(() => setDeep('off'));
 
@@ -54,6 +54,21 @@ describe('the deep patches', () => {
     expect(now.length).toBeGreaterThan(today.length);
     console.info(`the blade sheet: ${today.length} shapes, ${sheet.w} x ${sheet.h} px; with the deep blades ${now.length} shapes, ${deep.w} x ${deep.h} px`);
     for (const h of DEEP_H) for (let bend = -5; bend <= 5; bend += 0.5) for (const base of [0.7, 1.6, 2.4]) expect(now[softShape(h, bend, base, 'body')]!.dx.length).toBe(h);
+  });
+
+  it('stand before a pebble or a petal, and not on one; a blade of the open meadow is left out by either, as before', () => {
+    const p = DEEP_PLACES[2]!;
+    const at = [Math.floor(p.x / CELL.w), Math.floor(p.y / CELL.h)] as const;
+    const find = (): NonNullable<ReturnType<typeof seedAt>> => { for (let k = 0; ; k++) { const s = seedAt(at[0] + k, at[1]); if (s) return s; } };
+    const above = (t: { x: number; y: number }) => (x: number, y: number): boolean => y < t.y;
+    const under = (t: { x: number; y: number }) => (x: number, y: number): boolean => y === t.y;
+    const low = find();
+    expect([crosses(low, above(low)), crosses(low, under(low)), crosses(low, () => false)]).toEqual([true, true, false]);
+    setDeep('places');
+    const high = find();
+    expect(high.h).toBeGreaterThanOrEqual(DEEP_H[0]!);
+    const tall = { ...high, h: 17, shape: softShape(17, 0, 2, 'body') };
+    expect([crosses(tall, above(tall)), crosses(tall, under(tall))]).toEqual([false, true]);
   });
 
   it('hide 12 to 14 px of a figure in the middle of a patch, and never up to the knee', () => {

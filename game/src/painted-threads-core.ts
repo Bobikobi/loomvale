@@ -3,7 +3,7 @@
  * blade, wide at the foot and one art px at the tip, 4 to 14 px tall, in the mean colour of the painting's ground under its foot. Every thread is fixed in the world: it is made from its cell alone, so any part of the meadow can be
  * made on its own and always comes out the same. Units are art px from the picture's corner unless a name says world.
  */
-import { DEEP_H, DEEP_HIDE, deepAt, deepNow } from './grass-trial';
+import { DEEP_H, DEEP_HIDE, DEEP_ROOT, deepAt, deepNow } from './grass-trial';
 import { NE, ORIGIN, fieldAt, hash, tooth, vnoise } from './painted-blades-core';
 
 /** members to a chunk's slot: more than any chunk of the field grows (the test walks the land) */
@@ -395,17 +395,22 @@ export interface GroundReads {
   colour(x: number, y: number): { mean: [number, number, number]; span: [number, number, number] };
 }
 
+/** Whether a blade would cross a bare px of the painting; a deep one is asked at its lowest rows alone. */
+export function crosses(t: Seed, bare: GroundReads['bare']): boolean {
+  const rows = t.h > TALL_H[1] ? DEEP_ROOT : Infinity;
+  return shapes().list[t.shape]!.px.some(({ d, r }) => r < rows && bare(t.x + d, t.y - r));
+}
+
 /** The threads of one chunk, farthest first. */
 export function chunkThreads(i: number, j: number, ground: GroundReads): Thread[] {
   const out: Thread[] = [];
-  const list = shapes().list;
   const cw = CHUNK.w / CELL.w;
   const ch = CHUNK.h / CELL.h;
   for (let cy = j * ch; cy < (j + 1) * ch; cy++) {
     for (let cx = i * cw; cx < (i + 1) * cw; cx++) {
       const s = seedAt(cx, cy);
       if (!s || !ground.meadow(s.x, s.y)) continue;
-      if (list[s.shape]!.px.some(({ d, r }) => ground.bare(s.x + d, s.y - r))) continue;
+      if (crosses(s, ground.bare)) continue;
       out.push({ ...s, ...ground.colour(s.x, s.y) });
     }
   }

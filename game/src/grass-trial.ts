@@ -23,7 +23,7 @@ export interface GrassTrial {
 /** On the way of the first quests, in open meadow no tree's crown covers, clear of the road, the camp's slot and every item: from the axe down the west bank, from the camp to the road, and from the camp to the logs and herbs in the south-east. */
 export const DEEP_PLACES: readonly DeepPlace[] = [
   { x: 214, y: 531, rx: 61, ry: 32 },
-  { x: 941, y: 941, rx: 67, ry: 32 },
+  { x: 930, y: 928, rx: 67, ry: 32 },
   { x: 1312, y: 947, rx: 70, ry: 48 },
 ];
 
@@ -31,6 +31,9 @@ export const DEEP_PLACES: readonly DeepPlace[] = [
 export const DEEP_H: readonly number[] = [13, 15, 17, 19];
 /** the share of a deep blade's height that hides a body: its tips stand over the line, as they do elsewhere, and a leg is not hidden to the knee */
 export const DEEP_HIDE = 0.75;
+
+/** the rows of a deep blade, from its foot, that ask for clean ground. A short blade that would cross a pebble or a petal is left out; so tall a blade stands before them, or every daisy opens a hole a foot shows through (20 to 24% of the columns under a figure in two of the patches, 2 to 4% so) */
+export const DEEP_ROOT = 1;
 
 let deep: Deep = 'off';
 

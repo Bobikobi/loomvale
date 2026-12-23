@@ -3,7 +3,7 @@
  * half a tile (and a few onto path earth), and the soft shade the ground takes round every blade's foot. All of it is made from the meadow mask, the painted ground and the cell alone, so
  * the thread grass (on the main thread) and the ground's shade (in the worker) come out of one code. Units are art px from the picture's corner.
  */
-import { CHUNK, SLOT, TALL_H, SPROUT_LOW, SPROUT_HIGH, baseFactor, baseOf, bareMask, chunkThreads, footColour, heightAt, isHead, isPetal, midOf, shapes, softShape, CONTRAST, type Patch, type Thread } from './painted-threads-core';
+import { CHUNK, SLOT, TALL_H, SPROUT_LOW, SPROUT_HIGH, baseFactor, baseOf, bareMask, chunkThreads, crosses, footColour, heightAt, isHead, isPetal, midOf, shapes, softShape, CONTRAST, type Patch, type Thread } from './painted-threads-core';
 import { deepHeight } from './grass-trial';
 import { hash, vnoise } from './painted-blades-core';
 
@@ -277,7 +277,7 @@ export function edgeGrass(i: number, j: number, body: readonly Thread[], reads: 
     const [foot] = ends(t.mean, t.span, t.h, t.shape);
     marks.push({ x: t.x, y: t.y, rx, ry, w, tone: lumaOf(foot![0]!, foot![1]!, foot![2]!) });
   };
-  const stands = (t: Thread): boolean => !list[t.shape]!.px.some(({ d, r }) => reads.bare(t.x + d, t.y - r));
+  const stands = (t: Thread): boolean => !crosses(t, reads.bare);
 
   for (const t of body) {
     if (reads.plant(t.x, t.y)) continue;
