@@ -3732,6 +3732,20 @@ export class WorldScene extends Phaser.Scene {
     return RICH.motion && !this.room ? Math.max(0, this.rainNow) : 0;
   }
 
+  /** The clock the wet ground reads the rain by (painted-wet.ts). */
+  rainTick(): number {
+    return app.session?.tick ?? 0;
+  }
+
+  /** The rain's strength on a game day over the player's region, for the wet ground; undefined for a day nobody knows. */
+  rainOn(day: number): number | undefined {
+    const s = app.session;
+    if (!s) return undefined;
+    const today = day === Math.floor(s.tick / this.b.params.day_length_ms);
+    const sky = this.skyForce ?? (today ? s.sky() : s.skyOn?.(day));
+    return sky === undefined ? undefined : skyLook(sky, cardAt(this.b, s.pos[0], s.pos[1])).rain;
+  }
+
   /** The night pool's lights as it laid them last frame, none by day: a streak of rain that falls near one is lit by it (painted-rain.ts). */
   rainLights(): readonly { x: number; y: number; radius: number; strength: number }[] {
     return this.pool?.lastLights ?? NO_LIGHTS;

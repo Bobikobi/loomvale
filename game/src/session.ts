@@ -515,7 +515,12 @@ export class Session implements GameSession {
 
   /** The day's weather over the player's tile, by the kernel's own draw from this game's seed (issue 581). */
   sky(): WeatherName {
-    return skyAt(this.bundle, this.state.seed, this.pos[0], this.pos[1], dayOf(this.bundle, this.tick));
+    return this.skyOn(dayOf(this.bundle, this.tick));
+  }
+
+  /** The weather of any game day over the player's tile: the wet ground reads back over the days it rained (painted-wet.ts). */
+  skyOn(day: number): WeatherName {
+    return skyAt(this.bundle, this.state.seed, this.pos[0], this.pos[1], day);
   }
 
   /** Ask the kernel without changing anything: would this action be accepted? */

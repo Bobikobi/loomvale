@@ -44,6 +44,7 @@ import * as Phaser from 'phaser';
 import { cutFromPainted, idleEmitter, keptInPainted } from './idle-air';
 import { PaintedAir, type AirNow } from './painted-air';
 import { PaintedRain } from './painted-rain';
+import { PaintedWet } from './painted-wet';
 import { type GroundKinds, type WaterMask, kindAt, parseGround } from './painted-kinds';
 import { chimneyAir, FIREFLY_DARKNESS, pieceColumn, type AirSource } from './air-core';
 import { ambientOf } from './ambient';
@@ -304,6 +305,11 @@ interface WorldShape extends Phaser.Scene {
   airZones(): AirNow['zones'];
   /** the rain's strength now, 0 on a dry day, in a room or with motion off, and the mark a drop leaves at a world point (world.ts) */
   rainAir(): number;
+  /** the clock and a day's rain strength, for the wet ground (world.ts) */
+  rainTick(): number;
+  rainOn(day: number): number | undefined;
+  /** the game's own numbers: the day's length */
+  readonly b: { params: { day_length_ms: number } };
   /** the level of the drops told to the rain sound each frame, -1 when none fall (world.ts) */
   hearRain(level: number): void;
   rainKindAt(x: number, y: number): import('./rain').Landing | undefined;
@@ -5156,6 +5162,40 @@ export class PaintedMount {
   stepAirAndRain(time: number): void {
     this.stepAir(time);
     this.stepRain(time);
+    if (this.wetOn) this.stepWet();
+  }
+
+  /** the wet ground (`?wet=1`, painted-wet.ts) */
+  wetOn = false;
+  private wet?: PaintedWet;
+  private wetForce?: { tick: number; strength: (day: number) => number };
+
+  /** A picture rig's own clock and days of rain for the wet ground; undefined gives it back the game's. */
+  forceWet(force: PaintedMount['wetForce']): void {
+    this.wetForce = force;
+    this.wet?.destroy();
+    this.wet = undefined;
+  }
+
+  private stepWet(): void {
+    const w = this.world;
+    const l = this.lit;
+    if (w.room || !this.ground || !l) return this.wet?.hide();
+    const [ox, oy] = this.origin;
+    this.wet ??= new PaintedWet(w, this.origin, w.b.params.day_length_ms, (day) => this.wetForce?.strength(day) ?? w.rainOn(day), w.noCast);
+    const v = w.cameras.main.worldView;
+    const view = { x: (v.x - ox) * ART, y: (v.y - oy) * ART, w: v.width * ART, h: v.height * ART };
+    const all = this.tiles && this.stream ? this.tiles.units : [{ x: 0, y: 0, w: this.scene.width, h: this.scene.height }];
+    const units = all
+      .filter((u) => u.x < view.x + view.w && u.x + u.w > view.x && u.y < view.y + view.h && u.y + u.h > view.y)
+      .map((u) => ({ x: u.x, y: u.y, w: u.w, h: u.h, key: 'ux' in u ? layerKey(u as StreamUnitMeta, 'ground') : 'painted:ground' }))
+      .filter((u) => w.textures.exists(u.key));
+    const still = this.tiles?.still;
+    const water = still && this.stillState === 'on' ? { key: 'painted:still-field', w: still.grid.w * ART, h: still.grid.h * ART, top: this.scene.height } : undefined;
+    this.wet.step(
+      { seed: this.houseSeed(), width: this.scene.width, height: this.scene.height, ground: this.ground, cover: this.coverM, scene: this.scene.id },
+      { tick: this.wetForce?.tick ?? w.rainTick(), view, units, light: groundLightOf(l).flat, sun: this.sunWeather, water },
+    );
   }
 
   private air?: PaintedAir;
@@ -6812,5 +6852,6 @@ export async function mountPainted(raw: Bundle, search: string): Promise<Painted
   mount.setZoomValue(zoom.value);
   mount.zoomAuto = zoom.auto;
   mount.directFrame = new URLSearchParams(search).get('reduce') === '0';
+  mount.wetOn = q.get('wet') === '1';
   return mount;
 }

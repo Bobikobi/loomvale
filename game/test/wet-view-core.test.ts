@@ -1,0 +1,130 @@
+/** The wet ground's picture side: which texels are written, when nothing is, and which ground a patch is. */
+import { describe, expect, test } from 'vitest';
+import ground from '../painted/valley-v1.ground.json';
+import { WetField, type RainDays, type WetKind } from '../src/wet-core';
+import { DARK_SHARE, PATCH_ART, WET_TEX, WetWindow, patchKind, patchView, type PatchView, type WetWrite } from '../src/wet-view-core';
+
+const DAY = 1_200_000;
+const RAIN: RainDays = { dayMs: DAY, strength: (d) => (d === 1 ? 1 : 0) };
+const LAND = { x: 0, y: 0, w: 60, h: 40 };
+const VIEW: PatchView = { x: 4, y: 4, w: 24, h: 16 };
+
+const field = (kind: WetKind = 'stone'): WetField => new WetField(7, LAND, () => kind, () => 0, RAIN);
+const ones = (): Float32Array => new Float32Array(LAND.w * LAND.h).fill(1);
+/** the patches the uploads name, as "x,y" (inside one texture's span, a texel is its patch) */
+const texels = (writes: WetWrite[]): string[] => writes.flatMap((w) => Array.from({ length: w.w }, (_, i) => `${w.x + i},${w.y}`));
+
+describe('the texels written', () => {
+  test('a dry view writes nothing and shows nothing', () => {
+    const f = field();
+    const win = new WetWindow();
+    f.advance(10_000);
+    expect(win.sync(f, ones(), VIEW)).toEqual([]);
+    expect(win.wet).toBe(0);
+  });
+
+  test('a change writes the patches in view that changed, and no write when nothing did', () => {
+    const f = field();
+    const win = new WetWindow();
+    const shares = ones();
+    f.advance(DAY + 10_000);
+    win.sync(f, shares, VIEW);
+    const before = f.wetness.slice();
+    expect(win.sync(f, shares, VIEW)).toEqual([]);
+    f.advance(DAY + 12_000);
+    const changed = [...before.keys()]
+      .filter((i) => before[i] !== f.wetness[i])
+      .map((i) => [i % LAND.w, Math.floor(i / LAND.w)] as const)
+      .filter(([x, y]) => x >= VIEW.x && y >= VIEW.y && x < VIEW.x + VIEW.w && y < VIEW.y + VIEW.h);
+    expect(changed.length).toBeGreaterThan(0);
+    const writes = win.sync(f, shares, VIEW);
+    const written = new Set(texels(writes));
+    for (const [x, y] of changed) expect(written.has(`${x},${y}`)).toBe(true);
+    // runs, never the whole texture or the whole view; what a run bridges is three texels at most
+    expect(written.size).toBeLessThan(changed.length * 4 + 1);
+    expect(written.size).toBeLessThan(VIEW.w * VIEW.h);
+    for (const w of writes) expect(w.data.length).toBe(w.w * 4);
+    expect(win.sync(f, shares, VIEW)).toEqual([]);
+  });
+
+  test('a full view that does not change uploads nothing', () => {
+    const f = field();
+    const win = new WetWindow();
+    f.advance(DAY + 900_000);
+    win.sync(f, ones(), VIEW);
+    expect(win.wet).toBe(VIEW.w * VIEW.h);
+    for (let t = 900_500; t < 920_000; t += 500) {
+      f.advance(DAY + t);
+      expect(win.sync(f, ones(), VIEW)).toEqual([]);
+    }
+  });
+
+  test('a view that moves by one tile keeps what it knows and writes only what came in', () => {
+    const f = field();
+    const win = new WetWindow();
+    const shares = ones();
+    f.advance(DAY + 900_000);
+    win.sync(f, shares, VIEW);
+    const right = { ...VIEW, x: VIEW.x + 2 };
+    const came = texels(win.sync(f, shares, right)).map((t) => Number(t.split(',')[0]));
+    expect(new Set(came)).toEqual(new Set([VIEW.x + VIEW.w, VIEW.x + VIEW.w + 1]));
+    expect(came.length).toBe(2 * VIEW.h);
+    // and back: the ring still holds them
+    expect(win.sync(f, shares, VIEW)).toEqual([]);
+  });
+
+  test('a patch outside the land is dry, and a lost texture is written again', () => {
+    const f = field();
+    const win = new WetWindow();
+    f.advance(DAY + 900_000);
+    win.sync(f, ones(), { x: -2, y: 0, w: 8, h: 4 });
+    expect(win.wet).toBe(6 * 4);
+    expect(win.bytes[(0 * WET_TEX + (WET_TEX - 1)) * 4]).toBe(0);
+    win.forget(true);
+    expect(texels(win.sync(f, ones(), { x: -2, y: 0, w: 8, h: 4 })).length).toBe(6 * 4);
+  });
+
+  test('the red is the wetness by the kind’s share, the green the water that stands', () => {
+    const f = field('grass');
+    const win = new WetWindow();
+    f.advance(DAY + 900_000);
+    win.sync(f, new Float32Array(LAND.w * LAND.h).fill(DARK_SHARE.grass), VIEW);
+    const o = (VIEW.y * WET_TEX + VIEW.x) * 4;
+    expect(win.bytes[o]).toBe(Math.round(255 * DARK_SHARE.grass));
+    expect(win.bytes[o + 1]).toBe(0);
+  });
+});
+
+describe('the view in patches', () => {
+  test('covers the art px with a margin and never outgrows the texture', () => {
+    expect(patchView(100, 64, 640, 360)).toEqual({ x: 1, y: 0, w: 25, h: 16 });
+    expect(patchView(0, 0, 1e5, 1e5).w).toBe(WET_TEX);
+  });
+});
+
+describe('the kind of a patch', () => {
+  const g = { format: 1 as const, scene: 't', cell: 64, rows: ['sseg', 'sseg', 'wwgg'] };
+
+  test('water stays water and land never becomes it', () => {
+    for (let y = 0; y < 6; y++) {
+      for (let x = 0; x < 8; x++) {
+        const own = g.rows[Math.floor((y * PATCH_ART) / 64)]![Math.floor((x * PATCH_ART) / 64)];
+        expect(patchKind(g, 3, x, y) === 'water').toBe(own === 'w');
+      }
+    }
+  });
+
+  test('a straight side between two kinds is broken up, and most patches keep their own tile’s kind', () => {
+    const rows = Array.from({ length: 20 }, () => 'ssssgggg');
+    const half = { ...g, rows };
+    const column = Array.from({ length: 40 }, (_, y) => patchKind(half, 3, 7, y));
+    expect(new Set(column)).toEqual(new Set(['stone', 'grass']));
+    expect(column.filter((k) => k === 'stone').length).toBeGreaterThan(20);
+    expect(Array.from({ length: 40 }, (_, y) => patchKind(half, 3, 3, y))).toEqual(Array(40).fill('stone'));
+  });
+
+  test('the painted valley names every patch', () => {
+    const kinds = new Set(Array.from({ length: 78 * 56 }, (_, i) => patchKind(ground as never, 1, i % 78, Math.floor(i / 78))));
+    expect(kinds).toEqual(new Set(['stone', 'earth', 'grass', 'water']));
+  });
+});
