@@ -19,9 +19,12 @@ import type { HerShade } from './pool-casters';
 import type { PoolRenderer } from './pool-gl';
 import { FACE_SHARE, type Standing } from './standing';
 
-/** The land's tiles, texels a side, and the side of the picture that holds the ones in use: a tile's place in it is its own number, wrapped, so a box (three tiles at most each way) never lies on itself. */
+/**
+ * The land's tiles, texels a side, and the side of the picture that holds the ones in use: a tile's place in it is its own number, wrapped, so a box never lies on itself. The picture is 32 map
+ * tiles a side (16.8 MB): in a smaller one two lamps of one view take each other's places, and every flame step sends their land again. Two lights over about 26 map tiles apart still can.
+ */
 export const LAND_TILE = 128;
-export const LAND_SIDE = 1024;
+export const LAND_SIDE = 2048;
 /** The width in texels (four shares each) of the picture that carries her shadows' shares. */
 export const HER_WIDTH = 256;
 /** The stamps kept on the card: a flame's five radii for each kind of light. */
@@ -339,7 +342,14 @@ export class BoxGl<T, Target> {
     this.field = undefined;
   }
 
-  /** The pictures every box reads, made at the first draw. */
+  /** Makes the pictures every box reads ahead of the first lit frame: the land's is large, and the browser empties the whole of it at its first use. True when it made them now. */
+  warm(): boolean {
+    if (this.shade || !this.d.ready()) return false;
+    this.common();
+    return true;
+  }
+
+  /** The pictures every box reads, made by `warm` or at the first draw. */
   private common(): void {
     if (this.shade) return;
     const size = this.size;
@@ -356,6 +366,8 @@ export class BoxGl<T, Target> {
     }
     this.send(this.toward, 0, 0, size, size, w);
     this.land = this.picture(LAND_SIDE, LAND_SIDE);
+    // its first use, so it is emptied here and not by the first box; no tile counts as sent
+    this.send(this.land, 0, 0, 1, 1, new Uint8Array(4));
     this.seen = this.d.epoch();
   }
 

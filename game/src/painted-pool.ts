@@ -518,6 +518,16 @@ export class PaintedPool {
     return this.boxGlOff ? undefined : this.boxGl;
   }
 
+  /** The card's shared pictures made ahead of the boxes; true when it made them now, which is a frame's work. */
+  private warmCard(): boolean {
+    try {
+      return this.boxCard()?.warm() ?? false;
+    } catch (e) {
+      this.leaveCard(e);
+      return false;
+    }
+  }
+
   /** The boxes go back to the processor for good: `freshCard` drops what the card drew before the next drawing. */
   private leaveCard(e: unknown): void {
     this.boxGlOff = String(e);
@@ -682,6 +692,7 @@ export class PaintedPool {
     const was = made();
     const spent = (): boolean => made() !== was && performance.now() - t0 >= ms;
     if (this.sizeMap(map, view)) return false;
+    if (this.warmCard()) return false;
     for (let k = 0; k < lights.length; k++) {
       if (this.boxes[k]) continue;
       this.boxFor(k);

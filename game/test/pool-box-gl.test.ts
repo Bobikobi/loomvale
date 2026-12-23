@@ -299,6 +299,40 @@ describe("the card's boxes are the processor's", () => {
     expect(card.sent.tiles - tiles).toBeLessThanOrEqual(16);
   });
 
+  it('lamps of one view keep their own places in the picture: laid by turns, no land is sent twice', () => {
+    // a land all standing, 40 x 40 map tiles of 64 texels: the valley of these tests is smaller than the view
+    const side = 40 * 64;
+    const st = { w: side, h: side, mask: new Uint8Array(side * side).fill(1), nx: new Int8Array(side * side), ny: new Int8Array(side * side) };
+    const from = 6 * 64;
+    for (const [dx, dy] of [[12, 0], [16, 0], [0, 12], [0, 16], [16, 16]] as const) {
+      const card = new BoxGl(memory(), SIZE, SHADE, [ux, uy]);
+      const out = target(SIZE, SIZE);
+      const lamps = [[from, from], [from + dx * 64, from + dy * 64]].map(([x0, y0]) => ({ card: card.card(), x0: x0!, y0: y0! }));
+      const fill = (l: (typeof lamps)[number]): void => {
+        card.fill(out, l.card, { ...inputs(st, { kind: 'lamp', x: 0, y: 0 }, 0), x0: l.x0, y0: l.y0 });
+      };
+      for (const l of lamps) fill(l);
+      const once = card.sent.tiles;
+      expect(once, `${dx},${dy}`).toBeGreaterThanOrEqual(18);
+      for (let turn = 0; turn < 3; turn++) for (const l of lamps) fill(l);
+      expect(card.sent.tiles, `${dx},${dy}`).toBe(once);
+    }
+  });
+
+  it('the shared pictures are made ahead once, and count no tile of the land as sent', () => {
+    const d = memory();
+    const card = new BoxGl(d, SIZE, SHADE, [ux, uy]);
+    d.lost = true;
+    expect(card.warm()).toBe(false);
+    d.lost = false;
+    expect(card.warm()).toBe(true);
+    const made = d.held.size;
+    expect(made).toBe(3);
+    expect(card.sent.tiles).toBe(0);
+    expect(card.warm()).toBe(false);
+    expect(d.held.size).toBe(made);
+  });
+
   it('two boxes whose tiles share a place in the picture each read their own land', () => {
     const d = memory();
     const card = new BoxGl(d, SIZE, SHADE, [ux, uy]);
