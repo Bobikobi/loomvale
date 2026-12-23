@@ -121,8 +121,10 @@ describe('the results kept here', () => {
       put('named', 'feat/x');
       put('coming.part', 'feat/x', 5);
       mkdirSync(join(root, 'empty'));
+      put('broken', 'feat/x', 1);
+      writeFileSync(join(root, 'broken', 'result.json'), '{"ref": "fe');
       expect(dropOld(root, 'feat/x').sort()).toEqual([join(root, 'm-older'), join(root, 'z-oldest')]);
-      expect(readdirSync(root).sort()).toEqual(['a-newest', 'b-second', 'coming.part', 'empty', 'named', 'other']);
+      expect(readdirSync(root).sort()).toEqual(['a-newest', 'b-second', 'broken', 'coming.part', 'empty', 'named', 'other']);
     } finally {
       rmSync(root, { recursive: true, force: true });
     }

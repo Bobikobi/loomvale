@@ -8,7 +8,7 @@
  * `test` sends the pushed commit of a branch (this one, or --ref): typecheck, the painted build and the tests, which are
  * `pnpm test:changed --stage handover` unless --files or --stage says otherwise. It prints the run's link. With --wait it asks every 30 s and
  * brings the result into DIR (default .scratch/remote/<job>): result.json, one log a step, and the build in DIR/game-dist.
- * Without --out only a branch's last two results stay there; a folder named with --out is never removed.
+ * Without --out only the two results of a branch that were brought last stay there; a folder named with --out is never removed.
  * `stills` builds the branch there and takes the list's scenes from it (`pnpm stills`, painted-stills.ts); with --beside the same scenes from a second
  * branch's build on the same machine, and the pixels that differ. The pictures come into DIR/stills.
  * `get` brings the result of a run that was sent without --wait.
@@ -385,14 +385,18 @@ async function bring(repo: string, run: Run, outArg: string | undefined): Promis
 
 /** In a folder this command named itself, with the time its files came; a folder named with --out has none. */
 export const OWN = '.by-remote';
-/** Removes a branch's results in `root` but the newest two, and says which went. Only folders with the mark: one named with --out may lie beside them and is somebody's to keep. */
+/** Removes a branch's results in `root` but the two brought last (an old run asked for again is the newest: it was wanted now), and says which went. Only folders with the mark: one named with --out may lie beside them and is somebody's to keep. */
 export function dropOld(root: string, ref: string): string[] {
   const own = readdirSync(root).flatMap((name) => {
     const dir = join(root, name);
     // a folder still being filled is somebody's download
     if (name.endsWith('.part') || !existsSync(join(dir, OWN)) || !existsSync(join(dir, 'result.json'))) return [];
-    const of = (JSON.parse(readFileSync(join(dir, 'result.json'), 'utf8')) as Result).ref;
-    return of === ref ? [{ dir, at: Number(readFileSync(join(dir, OWN), 'utf8')) }] : [];
+    try {
+      const of = (JSON.parse(readFileSync(join(dir, 'result.json'), 'utf8')) as Result).ref;
+      return of === ref ? [{ dir, at: Number(readFileSync(join(dir, OWN), 'utf8')) }] : [];
+    } catch {
+      return []; // a file cut short says nothing of its branch: it stays, and stops nothing
+    }
   });
   const old = own.sort((a, b) => b.at - a.at).slice(2).map((r) => r.dir);
   for (const dir of old) rmSync(dir, { recursive: true, force: true });
