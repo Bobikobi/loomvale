@@ -28,6 +28,10 @@ export interface HousePiece {
   act?: HouseAct;
   /** the cells that are faced for `act`, when they are not the body's */
   faced?: Rect;
+  /** the room's picture knows no floor or wall behind it: it never leaves its place until that is drawn */
+  fixed?: true;
+  /** how it leaves its place, for a piece that does */
+  loose?: 'take' | 'move' | 'push';
 }
 
 export interface House {
@@ -57,30 +61,30 @@ export const HOUSES: Readonly<Record<string, House>> = {
     // measured from the pieces as they are cut out of the approved picture; a body takes the cells its foot covers, and a small thing whose larger part lies in a neighbour's cell has none
     pieces: [
       // the sleeping side: the map hangs over the bed and is read from the bed's side
-      { name: 'map', box: [4.5, 9, 15, 16.5] },
-      { name: 'bed', box: [0, 27.5, 19.5, 32.5], front: true, body: [0, 5, 3, 3], act: 'map' },
-      { name: 'window', box: [25.5, 9, 16, 15.5] },
-      { name: 'desk', box: [24, 30.5, 20.5, 16], front: true, body: [3, 5, 3, 1], act: 'search' },
+      { name: 'map', box: [4.5, 9, 15, 16.5], fixed: true },
+      { name: 'bed', box: [0, 27.5, 19.5, 32.5], front: true, body: [0, 5, 3, 3], act: 'map', fixed: true },
+      { name: 'window', box: [25.5, 9, 16, 15.5], fixed: true },
+      { name: 'desk', box: [24, 30.5, 20.5, 16], front: true, body: [3, 5, 3, 1], act: 'search', fixed: true },
       { name: 'stool', box: [30, 43, 7.5, 8.5], front: true, body: [4, 6, 1, 1] },
       { name: 'bucket', box: [44, 35.5, 6.5, 7], front: true },
-      { name: 'coat pegs', box: [44, 14.5, 13, 18] },
+      { name: 'coat pegs', box: [44, 14.5, 13, 18], fixed: true },
       // faced at its leaf's middle; it stays shut
-      { name: 'washroom door', box: [62.5, 12, 13, 26], act: 'shut', faced: [8, 4, 1, 1] },
+      { name: 'washroom door', box: [62.5, 12, 13, 26], act: 'shut', faced: [8, 4, 1, 1], fixed: true },
       // the way down, behind its rail; it is taken from its right side, by the way in
-      { name: 'stairs', box: [0, 60, 31, 28], front: true, body: [0, 8, 4, 3], act: 'stairs', faced: [3, 9, 1, 2] },
+      { name: 'stairs', box: [0, 60, 31, 28], front: true, body: [0, 8, 4, 3], act: 'stairs', faced: [3, 9, 1, 2], fixed: true },
       // the kitchen, half apart: a post, an opening of two cells, a low wall
-      { name: 'post', box: [80, 0, 4, 52], front: true, body: [10, 5, 1, 2] },
-      { name: 'low wall, up the room', box: [80, 57, 4, 31], front: true, body: [10, 9, 1, 2] },
-      { name: 'low wall, along the front', box: [84, 69, 36, 19], front: true, body: [11, 10, 4, 1] },
+      { name: 'post', box: [80, 0, 4, 52], front: true, body: [10, 5, 1, 2], fixed: true },
+      { name: 'low wall, up the room', box: [80, 57, 4, 31], front: true, body: [10, 9, 1, 2], fixed: true },
+      { name: 'low wall, along the front', box: [84, 69, 36, 19], front: true, body: [11, 10, 4, 1], fixed: true },
       { name: 'jar', box: [77.5, 39, 2.5, 6], front: true, body: [9, 5, 1, 1] },
       { name: 'sack', box: [75.5, 44.5, 4.5, 6.5], front: true, body: [9, 6, 1, 1] },
-      { name: 'kitchen table', box: [86, 31.5, 17.5, 14.5], front: true, body: [11, 5, 2, 1] },
+      { name: 'kitchen table', box: [86, 31.5, 17.5, 14.5], front: true, body: [11, 5, 2, 1], fixed: true },
       { name: 'egg basket', box: [84, 46, 6.5, 6], front: true },
       { name: 'small bucket', box: [103, 39.5, 5, 5.5], front: true },
-      { name: 'wood basket', box: [106, 32.5, 9, 10.5], front: true, body: [13, 5, 2, 1] },
-      { name: 'chimney', box: [110, 0, 10, 38.5] },
-      { name: 'hearth', box: [109.5, 48, 10.5, 16], front: true, body: [14, 6, 1, 2] },
-      { name: 'split logs', box: [111, 61.5, 8.5, 6], front: true, body: [14, 8, 1, 1] },
+      { name: 'wood basket', box: [106, 32.5, 9, 10.5], front: true, body: [13, 5, 2, 1], fixed: true },
+      { name: 'chimney', box: [110, 0, 10, 38.5], fixed: true },
+      { name: 'hearth', box: [109.5, 48, 10.5, 16], front: true, body: [14, 6, 1, 2], fixed: true },
+      { name: 'split logs', box: [111, 61.5, 8.5, 6], front: true, body: [14, 8, 1, 1], fixed: true },
       { name: 'mat', box: [43.5, 80.5, 16, 7] },
       { name: 'boots', box: [68, 81, 6.5, 7], front: true, body: [8, 10, 1, 1] },
       { name: 'broom and jug', box: [73.5, 66, 6.5, 21.5], front: true, body: [9, 10, 1, 1] },
@@ -134,6 +138,11 @@ export function housePlayable(h: House): Set<HouseAct> {
     if ([[x + 1, y], [x - 1, y], [x, y + 1], [x, y - 1]].some(([i, j]) => reach.has(`${i},${j}`))) out.add(act);
   }
   return out;
+}
+
+/** The pieces that would leave a hole in the room's picture: marked to be taken, moved or pushed while nothing is drawn behind them. Empty when the house is right. */
+export function houseHoles(h: House): string[] {
+  return h.pieces.filter((p) => p.loose && p.fixed).map((p) => `${p.name}: ${p.loose} is refused, the room's picture has nothing behind it`);
 }
 
 /** Why a house disagrees with its painting outside, one line each; empty when it agrees. `door` is the drawn door's two edges in the piece's own px. */

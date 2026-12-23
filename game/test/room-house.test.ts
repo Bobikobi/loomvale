@@ -1,7 +1,7 @@
 /** Maru's new house as data: it agrees with its painting outside, keeps the measures of the picture the owner picked from, and every thing in it can be walked to. */
 import { describe, expect, test } from 'vitest';
 import openingsFile from '../painted/valley-v1.openings.json';
-import { BODY, CELL, type House, HOUSES, cellsOf, houseBlocked, houseDisagrees, houseFaces, housePlayable, houseReach } from '../src/room-house';
+import { BODY, CELL, type House, HOUSES, cellsOf, houseBlocked, houseDisagrees, houseFaces, houseHoles, housePlayable, houseReach } from '../src/room-house';
 import { roomZoom } from '../src/room-view';
 import { ART_PX, BODY_BOX, Walker } from '../src/walking';
 
@@ -23,6 +23,22 @@ describe('every house agrees with its painting outside', () => {
   test('a way in at the middle, and a hearth across from its chimney, are refused', () => {
     expect(houseDisagrees({ ...maru, door: 7 }, doorOf(maru))).toEqual(['the way in is at 50% inside, the door at 45% outside']);
     expect(houseDisagrees({ ...maru, hearth: 'left' }, doorOf(maru))).toHaveLength(2);
+  });
+});
+
+describe('a piece with nothing drawn behind it never leaves its place', () => {
+  test.each(Object.entries(HOUSES))('%s: no fixed piece is to be taken, moved or pushed', (_id, h) => {
+    expect(houseHoles(h)).toEqual([]);
+  });
+
+  test.each(['take', 'move', 'push'] as const)('the wood basket marked "%s" is refused, the boots are not', (loose) => {
+    const marked = (name: string): House => ({ ...maru, pieces: maru.pieces.map((p) => (p.name === name ? { ...p, loose } : p)) });
+    expect(houseHoles(marked('wood basket'))).toEqual([`wood basket: ${loose} is refused, the room's picture has nothing behind it`]);
+    expect(houseHoles(marked('boots'))).toEqual([]);
+  });
+
+  test("the pieces of Maru's house whose place is drawn", () => {
+    expect(maru.pieces.filter((p) => !p.fixed).map((p) => p.name)).toEqual(['stool', 'bucket', 'jar', 'sack', 'egg basket', 'small bucket', 'mat', 'boots', 'broom and jug']);
   });
 });
 
