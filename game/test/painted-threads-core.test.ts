@@ -307,7 +307,9 @@ describe('the cut at the feet', () => {
 });
 
 describe('a column no thread stands beside', () => {
-  const at = (x: number, y = 200): Seed => ({ x, y, h: 11, shape: seedAt(0, 0)!.shape });
+  // a blade whose tip stands over its own foot: a soft one's may stand 5 px to a side, and it cuts the columns under its tip
+  const upright = shapes().list.findIndex((s) => s.dx.every((d) => d === 0));
+  const at = (x: number, y = 200): Seed => ({ x, y, h: 11, shape: upright });
   // the field in front, too far from the feet to cut them itself
   const field = Array.from({ length: 31 }, (_, k) => at(85 + k, 205));
   const tipsAt = (xs: number[], col: number): number => {
