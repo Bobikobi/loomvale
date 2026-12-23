@@ -1,0 +1,52 @@
+{
+ "minute": 780,
+ "at": [
+  12,
+  17
+ ],
+ "facing": "left",
+ "pages": [
+  {
+   "look": "calm",
+   "stills": [
+    {
+     "name": "calm"
+    },
+    {
+     "name": "calm-plate0",
+     "row": {
+      "grain": [
+       0,
+       0.38,
+       0.7,
+       1.6
+      ]
+     }
+    }
+   ],
+   "clips": [
+    {
+     "name": "clip-calm",
+     "seconds": 1,
+     "fps": 30
+    }
+   ]
+  },
+  {
+   "look": "",
+   "stills": [
+    {
+     "name": "today"
+    }
+   ],
+   "clips": [
+    {
+     "name": "clip-today",
+     "seconds": 0.5,
+     "fps": 30,
+     "keepFrames": true
+    }
+   ]
+  }
+ ]
+}

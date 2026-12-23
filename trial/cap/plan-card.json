@@ -1,0 +1,308 @@
+{
+ "minute": 780,
+ "at": [
+  12,
+  17
+ ],
+ "facing": "left",
+ "pages": [
+  {
+   "look": "calm",
+   "stills": [
+    {
+     "name": "calm"
+    },
+    {
+     "name": "calm-t23",
+     "t": 23
+    },
+    {
+     "name": "calm-old",
+     "row": {
+      "ramp": [
+       0.12,
+       0.62,
+       7,
+       1.7
+      ],
+      "body": [
+       170,
+       0.17,
+       0.27,
+       2.2
+      ],
+      "patch": [
+       52,
+       30,
+       8,
+       0.2
+      ],
+      "net2": [
+       0.08,
+       5,
+       1.6,
+       0.11
+      ],
+      "depth": [
+       2,
+       12,
+       12,
+       34
+      ],
+      "marks": [
+       1.4,
+       8,
+       0.8,
+       2
+      ]
+     }
+    },
+    {
+     "name": "calm-shal12",
+     "row": {
+      "ramp": [
+       0.12,
+       0.66,
+       5,
+       2.6
+      ]
+     }
+    },
+    {
+     "name": "calm-shal40",
+     "row": {
+      "ramp": [
+       0.4,
+       0.66,
+       5,
+       2.6
+      ]
+     }
+    },
+    {
+     "name": "calm-soft",
+     "row": {
+      "patch": [
+       52,
+       30,
+       4,
+       0.28
+      ]
+     }
+    },
+    {
+     "name": "calm-nonet",
+     "row": {
+      "net": [
+       14,
+       7,
+       0.24,
+       0
+      ]
+     }
+    },
+    {
+     "name": "calm-mottle3",
+     "row": {
+      "body": [
+       170,
+       0.22,
+       0.3,
+       2.2
+      ]
+     }
+    },
+    {
+     "name": "calm-grain17",
+     "row": {
+      "ramp": [
+       0.3,
+       0.66,
+       5,
+       1.7
+      ]
+     }
+    },
+    {
+     "name": "calm-plate0",
+     "row": {
+      "grain": [
+       0,
+       0.38,
+       0.7,
+       1.6
+      ]
+     }
+    },
+    {
+     "name": "calm-marks-old",
+     "row": {
+      "marks": [
+       1.4,
+       8,
+       0.8,
+       2
+      ]
+     }
+    },
+    {
+     "name": "calm-marks4",
+     "row": {
+      "marks": [
+       2,
+       20,
+       0.86,
+       4
+      ]
+     }
+    },
+    {
+     "name": "calm-cover15",
+     "row": {
+      "shal": [
+       0.426,
+       0.584,
+       0.542,
+       0.15
+      ]
+     }
+    },
+    {
+     "name": "calm-cover60",
+     "row": {
+      "shal": [
+       0.426,
+       0.584,
+       0.542,
+       0.6
+      ]
+     }
+    },
+    {
+     "name": "swamp",
+     "state": "swamp"
+    },
+    {
+     "name": "probe",
+     "state": "probe"
+    },
+    {
+     "name": "grey",
+     "state": "grey"
+    },
+    {
+     "name": "grey-nofade",
+     "state": "grey",
+     "nofade": true
+    },
+    {
+     "name": "grey-raw",
+     "state": "grey",
+     "raw": true
+    },
+    {
+     "name": "grey-raw-nofade",
+     "state": "grey",
+     "raw": true,
+     "nofade": true
+    }
+   ],
+   "clips": [
+    {
+     "name": "clip-calm",
+     "seconds": 8,
+     "fps": 60
+    }
+   ]
+  },
+  {
+   "look": "",
+   "stills": [
+    {
+     "name": "today"
+    }
+   ],
+   "clips": [
+    {
+     "name": "clip-today",
+     "seconds": 6,
+     "fps": 30
+    }
+   ]
+  },
+  {
+   "look": "waves",
+   "stills": [
+    {
+     "name": "waves"
+    },
+    {
+     "name": "waves-t23",
+     "t": 23
+    },
+    {
+     "name": "storm-clear",
+     "state": "storm"
+    }
+   ],
+   "clips": [
+    {
+     "name": "clip-waves",
+     "seconds": 6,
+     "fps": 30
+    }
+   ]
+  },
+  {
+   "look": "storm",
+   "sky": "rain",
+   "stills": [
+    {
+     "name": "storm-rain"
+    },
+    {
+     "name": "storm-rain-t23",
+     "t": 23
+    },
+    {
+     "name": "waves-rain",
+     "state": "waves"
+    },
+    {
+     "name": "grey-rain",
+     "state": "grey"
+    },
+    {
+     "name": "calm-rain",
+     "state": "calm"
+    }
+   ],
+   "clips": [
+    {
+     "name": "clip-storm-rain",
+     "seconds": 5,
+     "fps": 30
+    }
+   ]
+  },
+  {
+   "look": "swamp",
+   "stills": [
+    {
+     "name": "swamp"
+    },
+    {
+     "name": "swamp-t23",
+     "t": 23
+    }
+   ],
+   "clips": [
+    {
+     "name": "clip-swamp",
+     "seconds": 4,
+     "fps": 30
+    }
+   ]
+  }
+ ]
+}

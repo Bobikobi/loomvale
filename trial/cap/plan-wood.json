@@ -1,0 +1,23 @@
+{
+ "minute": 1110,
+ "at": [
+  26,
+  17
+ ],
+ "facing": "up",
+ "pages": [
+  {
+   "look": "",
+   "sky": "clear",
+   "cloud": 0,
+   "clips": [
+    {
+     "name": "wood-burst",
+     "seconds": 4,
+     "fps": 30,
+     "keepFrames": true
+    }
+   ]
+  }
+ ]
+}
