@@ -217,6 +217,17 @@ describe('the sunset rows are one soft light', () => {
       expect(Math.max(...s), `shade at ${m}`).toBeGreaterThan(35 / 255);
     }
   });
+  test('at 17:30 the open grass still reads green and is no stronger a colour than an hour later, and the paving stays warm', () => {
+    const sat = (o: readonly number[]): number => { const mx = Math.max(...o), mn = Math.min(...o); return (mx - mn) / (mx + mn); };
+    // the meadow's grass in two places as the engine draws it at 17:30, grade off
+    for (const c of [[126, 121, 21], [124, 109, 13]].map((c) => c.map((v) => v / 255) as [number, number, number])) {
+      const o = applyGrade(c, at(1050));
+      expect(o[1], `green over red, ${c}`).toBeGreaterThanOrEqual(o[0] - 1 / 255);
+      expect(sat(o), `strength, ${c}`).toBeLessThanOrEqual(0.8);
+    }
+    const stone = applyGrade([189 / 255, 122 / 255, 85 / 255], at(1050));
+    expect(stone[0]).toBeGreaterThan(stone[1] + 0.15);
+  });
   test('the afternoon keeps its look until 16:00: the held row lies on the line the table drew before', () => {
     const noon = at(780);
     // the 17:30 row until 23.12.2026
