@@ -147,7 +147,7 @@ test('the marker of a camp fire not built is no body of the night: its copy show
   const frame = (minute: number): void => {
     at(minute);
     const scene = w as unknown as { refreshFires(s: unknown): void; flamesOverPool(): void };
-    scene.refreshFires({ state: { player: { camp: [...campLit] } } });
+    scene.refreshFires({ tick: tickOf(minute), state: { player: { camp: [...campLit] } } });
     scene.flamesOverPool();
   };
   frame(1350);
