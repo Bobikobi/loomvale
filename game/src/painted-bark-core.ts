@@ -2,7 +2,7 @@
  * The kit's bark and leaf on a painted land, pure (no Phaser, no browser). The owner's pick of 06.12 22:12 (S2b, "Take 2"): the kit's oaks, logs, dead tree and berry bush stand in the
  * painting's own colours. Each pixel of a kit piece is ranked by its own lightness (blended with its neighbours') among the pixels of its class, and drawn in the plate's colour at the
  * same rank (`painted-bark.json`: the plate's own leaf and wood ramps, harvested by docs/art/reuse/painted-bark/ramps.py). Alpha is never touched, so the piece's silhouette, and the
- * shadow it casts, stay what they were. The statue keeps its own grey (the manager's ruling of 06.12 22:09); the standing stone took the plate's own stone colours from the owner's note of 19.12 (public #1553), ranked the same way from the `stone` ramp (the colours of the plate's boulders); the boulders, the stone heap and the rubble followed on 22.12 (public #1660); no kit piece is changed on a land with no ramps.
+ * shadow it casts, stay what they were. The statue keeps its own grey (the manager's ruling of 06.12 22:09); the standing stone took the plate's own stone colours from the owner's note of 19.12 (public #1553), ranked the same way from the `stone` ramp (the colours of the plate's boulders); the loose stones, the mossy rock, the stone heap and the rubble followed (public #1660), a kind of their own (`loose`), darker and greyer; no kit piece is changed on a land with no ramps.
  *
  * The owner's notes on that pick (06.12 22:12 and 22:4x): "an oak trunk has a colour slightly different from other trees; it needs variety, not full uniformity, and no extreme gaps" and "it is
  * part of the geography that tree kinds have their own tones: not realism, a difference between the kinds". So a place names its tree kinds (`painted-bark.json`, `kinds`: each one's bark
@@ -35,7 +35,7 @@ export function decodeRamp(hex: string): Ramp {
 /** One tree kind's signature in a place: its bark's offset inside the place's wood ramp ([L*, hue degrees]), the share of the ramp its ranks span, a final dim, and how much of the per-tree spread it takes. */
 export interface Kind {
   bark: readonly [number, number];
-  /** a multiplier on the bark's chroma (1 keeps the ramp's; a young tree's smooth bark is greyer) */
+  /** a multiplier on the chroma of the bark, or of the stone (1 keeps the ramp's; a young tree's smooth bark is greyer) */
   chroma: number;
   scale: number;
   dim: number;
@@ -48,6 +48,11 @@ export interface Kind {
    * ranks under the knee are lifted, in their order; the body above it is as the ranking gave it (public #1553, #1660).
    */
   inkFloor?: number;
+  /**
+   * The power a stone pixel's rank is raised to before it is drawn; absent is 1, the ranking as it is. The kit's round stones are one broad lit face, so ranked evenly most of the piece
+   * lands on the ramp's palest and yellowest steps; over 1 more of it takes the middle and dark steps, as the painting's shaded boulders do, and the brightest pixels stay (public #1660).
+   */
+  tone?: number;
 }
 /** A place's bark data: its ramps, its tree kinds, which kit piece is which kind, and the trunks the painting itself shows (a record, measured by ramps.py: L*, hue, chroma of each plate kind's trunk). */
 export interface BarkSet {
@@ -234,10 +239,15 @@ export function recolour(data: Uint8ClampedArray, w: number, h: number, piece: s
       let j = i;
       while (j < g.length && g[j]![0] - g[i]![0] < 0.01) j++;
       let q = RANK_MIN + (0.94 * (i + j)) / 2 / g.length;
+      if (k === 'stone') q = Math.max(RANK_MIN, q ** (kind.tone ?? 1));
       if (k !== 'wood') q = liftInk(q, kind.inkFloor ?? 0);
       if (k === 'leaf') q *= 0.88;
       else if (k === 'wood') q *= kind.scale;
-      const m = ramp[Math.min(ramp.length - 1, Math.floor(q * ramp.length))]!;
+      let m = ramp[Math.min(ramp.length - 1, Math.floor(q * ramp.length))]!;
+      if (k === 'stone' && kind.chroma !== 1) {
+        const [L, a, b] = labOf(...m);
+        m = rgbOf(L, a * kind.chroma, b * kind.chroma);
+      }
       const dim = k === 'wood' ? kind.dim : 1;
       for (let n = i; n < j; n++) {
         const px = g[n]![1];

@@ -26,7 +26,7 @@ function rim(data: Uint8ClampedArray, w: number, h: number): number {
 }
 
 /** The same number on the painting's own pieces, uncut: 8 land boulders 25 to 39 (median 31); 20 bushes, median 24 on the upper rim and 21 on the lower. A band with two sides: a ring too dark is ink, one too light has no form. */
-const BAND: Readonly<Record<string, readonly [number, number]>> = { stone: [25, 39], bush: [21, 32] };
+const BAND: Readonly<Record<string, readonly [number, number]>> = { stone: [25, 39], loose: [25, 39], bush: [21, 32] };
 
 /** Placed pieces drawn in a stone ramp that keep the kit's colours, each with its reason. */
 const KEEPS: Readonly<Record<string, string>> = {
@@ -51,6 +51,26 @@ describe('the outline of a kit piece in the painting\'s colours', () => {
 });
 
 describe('the kit stones of the valley', () => {
+  // by the painted boulders at noon in the game (look lead, 2026-12-23): ranked evenly these pieces were a broad pale face among shaded boulders
+  it('the lying stones are as dark as the painted boulders beside them, and ranked evenly they were not', () => {
+    const flat = { ...set, kinds: { ...set.kinds, loose: { ...set.kinds['loose']!, tone: 1 } } };
+    const loose = Object.entries(set.pieces).filter(([, k]) => k === 'loose').map(([p]) => p);
+    expect(loose.sort()).toEqual(['rock_mossy', 'rock_stones', 'rubble', 'stone', 'stone_small']);
+    for (const piece of loose) {
+      const png = PNG.sync.read(readFileSync(join(ROOT, 'content', 'kit', 'core', barkNameOf(`items/${piece}`) ? 'items' : 'props', `${piece}.png`)));
+      const px = new Uint8ClampedArray(png.data);
+      const mean = (s: typeof set): number => {
+        const d = recolour(px, png.width, png.height, piece, s).data;
+        const L: number[] = [];
+        for (let i = 0; i < d.length; i += 4) if (d[i + 3]! >= 128 && (d[i] !== px[i] || d[i + 1] !== px[i + 1] || d[i + 2] !== px[i + 2])) L.push(labOf(d[i]!, d[i + 1]!, d[i + 2]!)[0]);
+        return L.reduce((a, b) => a + b, 0) / L.length;
+      };
+      expect(mean(set), piece).toBeGreaterThan(39);
+      expect(mean(set), piece).toBeLessThan(48);
+      expect(mean(flat), piece).toBeGreaterThan(52);
+    }
+  });
+
   it('no kind lifts its ink so far that the dark half of the piece becomes one colour', () => {
     for (const [name, kind] of Object.entries(set.kinds)) expect((kind as { inkFloor?: number }).inkFloor ?? 0, name).toBeLessThanOrEqual(0.4);
   });

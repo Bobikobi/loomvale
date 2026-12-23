@@ -169,6 +169,7 @@ describe('tree kinds: one signature each, apart from one another and inside the 
   it('names a kind for every piece that takes the painting\'s colours, and each kind exists', () => {
     for (const piece of Object.keys(BARK_PLANS)) expect(kindOf(set, piece)).toBeDefined();
     expect(set.pieces['standing_stone']).toBe('stone');
+    for (const lying of ['stone', 'stone_small', 'rock_stones', 'rock_mossy', 'rubble']) expect(set.pieces[lying]).toBe('loose');
     expect(set.pieces['broken_statue']).toBeUndefined();
     for (const k of Object.values(set.kinds)) {
       expect(Math.abs(k.bark[0])).toBeLessThanOrEqual(14);
