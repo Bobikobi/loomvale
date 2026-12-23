@@ -55,8 +55,8 @@ describe('pnpm check', () => {
   it('holds the gathered pictures to one for each further drawing, in a kit, and no other look', () => {
     const at = (node: Record<string, unknown>) => {
       const files = loadAll(CONTENT_DIR).files.map((f) => {
-        const json = f.json as { id?: string; node?: Record<string, unknown> };
-        return json.id === OAK ? { ...f, json: { ...json, node: { ...json.node, ...node } } } : f;
+        const data = f.data as unknown as { id?: string; node?: Record<string, unknown> };
+        return data.id === OAK ? { ...f, data: { ...data, node: { ...data.node, ...node } } as unknown as typeof f.data } : f;
       });
       return assemble(files, {}).issues.filter((i) => i.where.startsWith('node.sprite_empty_more')).map((i) => `${i.level} ${i.where}: ${i.message}`);
     };
