@@ -1,6 +1,6 @@
 /**
  * Things that stand still, listed by the square of the land they lie in: what a question about one point reads instead of walking every piece of a land (653 pieces and 21 trees
- * in the valley, 5 in the middle square and 49 in the fullest). Numbers only: who asks knows what its numbers name. Asking makes nothing.
+ * in the valley: 3 to a square in the middle, 26 in the fullest). Numbers only: who asks knows what its numbers name. Asking makes nothing.
  */
 const SQUARE = 32; // world px, two tiles
 

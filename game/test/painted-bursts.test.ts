@@ -15,7 +15,7 @@ vi.mock('phaser', () => {
 const { PaintedAir } = await import('../src/painted-air');
 const { EffectLayer } = await import('../src/effect-layer');
 const { BURST_FLIGHT, MOMENTS } = await import('../src/effects');
-const { burstLook, flightOf, landsAt } = await import('../src/painted-bursts');
+const { burstLook, flightOf, landsAt, WATER_RING_GAP_MS, WATER_RINGS } = await import('../src/painted-bursts');
 const { cutFromPainted } = await import('../src/idle-air');
 const { BODY, RAMPS } = await import('../src/light');
 type BurstTexture = import('../src/effects').BurstTexture;
@@ -51,6 +51,7 @@ function page() {
   const air = new PaintedAir(scene as never, () => false);
   const layer = new EffectLayer(scene as never, 9800, 16);
   layer.thrower = (texture, style, x, y, ground, n) => air.throwBits(texture, style, x, y, ground, n);
+  layer.ringer = (kind, x, y, n) => air.throwRings(kind, x, y, n);
   const step = (ms: number) => {
     scene.time.now += ms;
     // rain rests the ambient air, so every image is a thrown one
@@ -154,5 +155,57 @@ describe('the looks', () => {
     expect(-20 * t + 35 * t * t).toBeCloseTo(6);
     expect(landsAt(6, -5, 0)).toBe(Infinity);
     expect(landsAt(0, 5, 0)).toBe(0);
+  });
+});
+
+describe('rings on a painted land\'s water', () => {
+  const lit = (p: ReturnType<typeof page>) => p.images.filter((i) => i.visible && i.alpha > 0) as unknown as (Img & { scale: number })[];
+
+  test('a catch lays two, one after the other, where it was, each opening and fading, under what stands; then they are gone', () => {
+    const p = page();
+    p.layer.ring(50, 40, 1000);
+    p.step(50);
+    expect(lit(p)).toHaveLength(1);
+    const first = lit(p)[0]!;
+    const { scale, alpha } = first;
+    p.step(WATER_RING_GAP_MS);
+    expect(lit(p)).toHaveLength(2);
+    expect(lit(p).every((i) => i.wears === 'fx-air-ring' && !cutFromPainted(i.wears) && i.x === 50 && i.y === 40 && i.depth === 3.5)).toBe(true);
+    expect(first.scale).toBeGreaterThan(scale);
+    expect(first.alpha).toBeLessThan(alpha);
+    p.step(1200);
+    expect(lit(p)).toHaveLength(0);
+  });
+
+  test('a fish that rises lays one; with motion off it keeps its size', () => {
+    const p = page();
+    p.layer.ring(50, 40, 1000, 'still');
+    p.step(50);
+    expect(lit(p)).toHaveLength(1);
+    const { scale } = lit(p)[0]!;
+    p.step(900);
+    expect(lit(p)[0]!.scale).toBe(scale);
+  });
+
+  test('an animal that drinks lays one, smaller and fainter than a catch\'s', () => {
+    const { drink, splash } = WATER_RINGS;
+    expect(drink.size! * drink.grow!).toBeLessThan((splash.size! * splash.grow!) / 2);
+    expect(Math.max(...drink.alpha)).toBeLessThan(Math.max(...splash.alpha));
+  });
+
+  test('every ring is half as high as it is wide, and none ends wider than a tile', () => {
+    for (const spec of Object.values(WATER_RINGS)) {
+      expect(spec.glow.ring).toBe(0.5);
+      expect(spec.glow.across * spec.size! * spec.grow!).toBeLessThanOrEqual(64);
+    }
+  });
+
+  test('a ring is born no brighter than 0.6 of its ink and only fades from there', () => {
+    for (const spec of Object.values(WATER_RINGS)) {
+      const a: readonly number[] = spec.alpha;
+      expect(a[0]).toBeLessThanOrEqual(0.6);
+      expect(a.every((v, i) => i === 0 || v <= a[i - 1]!)).toBe(true);
+      expect(a.at(-1)).toBe(0);
+    }
   });
 });

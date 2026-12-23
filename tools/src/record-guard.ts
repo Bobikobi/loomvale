@@ -12,11 +12,12 @@ import { gitReader, runGit, type GitRun } from './decisions/base';
 
 const WORDS = ['words', 'words_en'] as const;
 /** Files that moved to the private repo whole: a branch that brings one back (an old merge, a tool that still writes it) is refused by its path. */
-export const MOVED: readonly RegExp[] = [/^tools\/standards\/(?!(?:grade|clip-gates)\.json$)/, /^tools\/src\/standards\/pick-verdicts\.json$/];
+export const MOVED: readonly RegExp[] = [/^tools\/standards\/(?!(?:grade|clip-gates)\.json$)/, /^tools\/src\/standards\/pick-verdicts\.json$/,
+  /^tools\/kit-gen\/(?:pixellab|prune|pickers)\//, /^tools\/kit-gen\/pixellab-ledger\.jsonl$/,
+  /^docs\/art\/(?:wrong-draws|race-stills|triage-2026-10-30|wave3|frames|loose-stones)\//, /^docs\/team\/HANDOFF_TEMPLATE\.md$/];
 /** Read as they stand, and closed: their rows are written in the private repo from now on. */
 export const CLOSED: ReadonlyMap<string, string> = new Map([
-  ['tools/kit-gen/drafts.jsonl', 'run `pnpm art:drafts move`: it takes them to the private index and gives this file back as develop has it'],
-  ['docs/art/wrong-draws/library.jsonl', 'the notes are rows of the drafts index and `pnpm art:drafts view wrong-draws --write` writes the view beside them']]);
+  ['tools/kit-gen/drafts.jsonl', 'run `pnpm art:drafts move`: it takes them to the private index and gives this file back as develop has it']]);
 export const PROMPT_FILES: readonly RegExp[] = [/^tools\/kit-gen\/[a-z0-9-]+\.manifest\.jsonl$/];
 const MAY_HOLD = /"(?:words|words_en|prompt|shown|en)"\s*:/;
 

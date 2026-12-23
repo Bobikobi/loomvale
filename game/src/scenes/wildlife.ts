@@ -8,7 +8,7 @@
 import type * as Phaser from 'phaser';
 import { type Bundle, type Creature, type PublicState, THINK_MS, type WildEvent, type WildSense, type WildWorld, wildNoise, wildShown, wildStep, wildWorld } from '@game/kernel';
 import type { Caster } from '../cast-layer';
-import { type CreatureSprites, PLANTED_STEP, type Stride, creatureClipFor, creatureFrame, creatureSheets, creatureX, strideOn, viewOfHeading } from '../clips';
+import { type CreatureSprites, DRINK_MUZZLE, PLANTED_STEP, type Stride, creatureClipFor, creatureFrame, creaturePoint, creatureSheets, creatureX, strideOn, viewOfHeading } from '../clips';
 import { T } from '../config';
 import type { Dir } from '../input';
 import { baseOf, baseScale, kitSprite, retex, setRel } from '../kitart';
@@ -71,6 +71,8 @@ export class WildLife {
     private readonly shut?: readonly number[],
     /** the water tiles a swimmer never enters (painted-wild.ts dryTiles), when the land is a painted one: asked each update, since the land's water is read after its first light */
     private readonly dry?: () => readonly number[],
+    /** a muzzle comes down to drink at this world point, heading left (-1) or right (+1): a painted land lays a ring there when it is at the water */
+    private readonly drinks?: (x: number, y: number, toward: number) => void,
   ) {
     this.world = wildWorld(b, shut, dry?.());
   }
@@ -244,7 +246,8 @@ export class WildLife {
     const { verb, found, dip } = wildSheet(sprites, kind, pose.pose, c.state, d.dir, wildRuns(pose.tiles, this.b.params.walk_step_ms), flight);
     if (!flight && this.grounds.has(d.spr)) this.setFlightGround(d);
     if (!found) return dip;
-    if (verb !== d.verb) {
+    const began = verb !== d.verb;
+    if (began) {
       d.verb = verb;
       d.start = now;
     }
@@ -274,6 +277,13 @@ export class WildLife {
       d.spr.setPosition(bodyX, place.y).setDepth(place.depth);
       this.setFlightGround(d, place.ground, place.lift);
     } else d.spr.setPosition(bodyX, at4(y + (dip ? 0.75 : 0)));
+    if (began && verb === 'drink') {
+      const muzzle = found.view === 'left' ? DRINK_MUZZLE[kind] : undefined;
+      if (muzzle) {
+        const at = creaturePoint(x, y, found, muzzle, baseOf(d.spr));
+        this.drinks?.(at.x, at.y, found.flip ? 1 : -1);
+      }
+    }
     return dip;
   }
 }
