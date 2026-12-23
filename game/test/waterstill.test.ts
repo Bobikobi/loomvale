@@ -169,8 +169,8 @@ describe('the outline at the waterline', () => {
 
   test('a brighter line at the bank is one number, and where the water\'s field ends it stays at the passed strength', () => {
     const at = (line: number): string => stillFs({ ...STILL, shore: { ...STILL.shore, line } });
-    expect(STILL_FS).toContain('up += mix(7.0, 7.0, soft)');
-    expect(at(14)).toContain('up += mix(7.0, 14.0, soft)');
+    expect(STILL_FS).toContain('up += mix(7.0, 14.0, soft)');
+    expect(at(20)).toContain('up += mix(7.0, 20.0, soft)');
     expect(at(4)).toContain('up += mix(4.0, 4.0, soft)');
   });
 
