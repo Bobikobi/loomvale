@@ -1,6 +1,7 @@
+import { createHash } from 'node:crypto';
 import { describe, expect, it } from 'vitest';
 import { applyGrade, gradeAt, IDENTITY_GRADE } from '../src/grade-shader';
-import { MIST, MIST_CLEAR, mistOver, mistShader, mistTonesAt, throughGrade } from '../src/mist-form';
+import { MIST, MIST_CLEAR, MIST_NIGHT, MIST_NIGHT_TRIALS, mistForceAt, mistNightOf, mistOver, mistShader, mistTonesAt, throughGrade } from '../src/mist-form';
 import { lightRowsOf } from '../src/painted-table';
 import { DEFAULT_WIND } from '../src/wind';
 
@@ -48,6 +49,35 @@ describe('the valley\'s mist (public #1307)', () => {
     // and it turns blue: more blue than red once it is dark
     const late = shownAt(1410).light;
     expect(late[2]! - late[0]!).toBeGreaterThan(10);
+  });
+
+  it('its night strength never touches the day: at 12:00 it is the picture of 07d5d91df, whatever the night is', () => {
+    // the shader of 07d5d91df, plus one factor on what it draws; the factor is exactly 1 and the tones are 07d5d91df's
+    const src = mistShader(DEFAULT_WIND, 256);
+    const before = src.replace(/uniform float uForce;[^\n]*\n/, '').replace(' * uForce;', ';');
+    expect(createHash('sha256').update(before).digest('hex')).toBe('a262afe8a1b0825ea1c8faf3906592021f80cea5873c923110d019a3fb77f448');
+    const noon = { light: [0.7818485164882496, 0.8018487993201824, 0.8420332758951087], shade: [0.5349822418477678, 0.5257645150065198, 0.5456539398841656] };
+    for (const night of [MIST_NIGHT, ...Object.values(MIST_NIGHT_TRIALS)]) {
+      for (let minute = 600; minute <= 1170; minute += 10) {
+        expect(mistForceAt(rows, minute, false, night), `at ${minute}`).toBe(1);
+        // the dark tones are the day's own by day, so the lamps change nothing either
+        expect(mistTonesAt(rows, minute, false, night.dark)).toEqual(mistTonesAt(rows, minute));
+      }
+      const t = mistTonesAt(rows, 720, false, night.dark);
+      t.light.forEach((v, i) => expect(v).toBeCloseTo(noon.light[i]!, 12));
+      t.shade.forEach((v, i) => expect(v).toBeCloseTo(noon.shade[i]!, 12));
+      // and from 20:30 to 05:00 the night's share is all there
+      for (const minute of [1230, 1350, 1439, 0, 120]) expect(mistForceAt(rows, minute, false, night)).toBeCloseTo(night.strength, 12);
+    }
+  });
+
+  it('the darker variant is no brighter than the unlit ground of 22:30 (the meadow reads 27 of 255, the river 25)', () => {
+    const g = gradeAt(rows, 1350);
+    const t = mistTonesAt(rows, 1350, false, mistNightOf('halfdark').dark);
+    const luma = (c: readonly number[]) => 255 * (0.3 * c[0]! + 0.59 * c[1]! + 0.11 * c[2]!);
+    expect(luma(applyGrade(t.light, g))).toBeLessThan(25);
+    expect(mistNightOf(null)).toBe(MIST_NIGHT);
+    expect(mistNightOf('no such word')).toBe(MIST_NIGHT);
   });
 
   it('a row with no grade draws the colour as it is wanted', () => {

@@ -1,6 +1,6 @@
 import * as Phaser from 'phaser';
 import { paintedFogDepth } from './light';
-import { MIST, mistShader } from './mist-form';
+import { MIST, MIST_LAMPS, type MistNight, type MistTones, mistShader } from './mist-form';
 import { PLANTS, type StandingPiece, TALL, TILE, groundLines } from './mist-heights';
 import { type AlphaCut, HeightMap, type MapAsk, type MapMade, type PictureAsk, type PictureRead, type UnitRead, alphaCut } from './mist-map';
 import { bandRenderer, type BandStorage } from './tex-bands';
@@ -39,6 +39,9 @@ export interface MistLand {
   lit(): boolean;
   coming(): readonly number[];
   hold: ReadonlySet<string>;
+  /** how it lies by night (mist-form.ts MIST_NIGHT), and the lamps and fires that burn in the view: their place and radius, scene px, y down, and their strength */
+  night: MistNight;
+  lamps(): readonly (readonly [number, number, number, number])[];
 }
 
 /** A piece of the land's sheet as the scene file gives it. */
@@ -69,7 +72,10 @@ type Kit = Phaser.GameObjects.Image | Phaser.GameObjects.Sprite;
 
 export class PaintedMist {
   quad?: Phaser.GameObjects.Shader;
-  private tones: { light: [number, number, number]; shade: [number, number, number] } = { light: [1, 1, 1], shade: [0.5, 0.5, 0.5] };
+  private tones: MistTones = { light: [1, 1, 1], shade: [0.5, 0.5, 0.5] };
+  /** the share of its density at this hour, and the tones where no lamp reaches (mist-form.ts) */
+  private force = 1;
+  private unlit = this.tones;
   /** the heights' tiles: which are to be made, with the worker and laid */
   private readonly map: HeightMap;
   private worker?: Worker;
@@ -113,7 +119,7 @@ export class PaintedMist {
     this.quad = this.world.add.shader(
       {
         name: 'painted-mist',
-        fragmentSource: mistShader(DEFAULT_WIND, texels),
+        fragmentSource: mistShader(DEFAULT_WIND, texels, land.night.dark !== undefined),
         setupUniforms: (set: (name: string, value: unknown) => void) => {
           const [wx, wy] = land.walker();
           set('uNoise', 0);
@@ -126,6 +132,12 @@ export class PaintedMist {
           set('uRise', this.risen());
           set('uLight', this.tones.light);
           set('uShade', this.tones.shade);
+          set('uForce', this.force);
+          if (land.night.dark === undefined) return;
+          set('uLightDark', this.unlit.light);
+          set('uShadeDark', this.unlit.shade);
+          const lamps = land.lamps();
+          for (let i = 0; i < MIST_LAMPS; i++) set(`uLamp${i}`, lamps[i] ?? [0, 0, 0, 0]);
         },
       } as unknown as Phaser.Types.GameObjects.Shader.ShaderQuadConfig,
       x,
@@ -157,8 +169,10 @@ export class PaintedMist {
   }
 
   /** The hour's two tones (mist-form.ts mistTones). */
-  light(tones: { light: [number, number, number]; shade: [number, number, number] }): void {
+  light(tones: MistTones, force = 1, unlit: MistTones = tones): void {
     this.tones = tones;
+    this.force = force;
+    this.unlit = unlit;
     this.toned = true;
   }
 

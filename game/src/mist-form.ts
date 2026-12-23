@@ -1,3 +1,4 @@
+import { SQUASH } from './ring';
 import { fogSkyOf } from './fogform';
 import { type GradeRow, LUMA, applyGrade, gradeAt, isIdentity } from './grade-shader';
 import { fogColour, lightOnFog } from './look';
@@ -77,6 +78,23 @@ export const MIST = {
 } as const;
 
 /**
+ * How the mist lies by night. `strength` is its share of the day's density once it is dark (1: the night is as thick as the day, as at 07d5d91df); by day it is whole, always. `dark` is the brightness of
+ * its tones where no lamp or fire reaches, in the measure of `MIST.night.left`: at 0.2 a bank is as dark as the unlit meadow and the river at 22:30; without it the mist has one brightness everywhere.
+ */
+export interface MistNight {
+  strength: number;
+  dark?: number;
+}
+/** OPEN, the owner judges the strength on the night card (23.12.2026): this is the one number his pick changes. */
+export const MIST_NIGHT: MistNight = { strength: 1 };
+/** The card's variants, by the word of the page's address `mistnight=`. */
+export const MIST_NIGHT_TRIALS: Readonly<Record<string, MistNight>> = { third: { strength: 1 / 3 }, half: { strength: 0.5 }, twothirds: { strength: 2 / 3 }, halfdark: { strength: 0.5, dark: 0.2 } };
+export const mistNightOf = (word: string | null): MistNight => (word !== null && MIST_NIGHT_TRIALS[word]) || MIST_NIGHT;
+/** The most lamps and fires a dark mist is lit by, and where a light's reach on it is whole and where it ends, shares of the pool's radius (light.ts PAINTED_POOL edges). */
+export const MIST_LAMPS = 8;
+const LAMP_EDGES = [0.44, 0.94] as const;
+
+/**
  * The painted lands under the mist, by id. The valley wears it from the first minute until its quests end (the owner, 21.12.2026, DECISIONS "The mist stays over the valley until its quests end");
  * what ends it, and the world's opening that goes with it, are not built yet: this is the one place that says a land wears it.
  */
@@ -100,11 +118,16 @@ export function throughGrade(want: readonly [number, number, number], g: GradeRo
 
 const luma = (c: readonly number[]): number => c[0]! * LUMA[0] + c[1]! * LUMA[1] + c[2]! * LUMA[2];
 
+export interface MistTones {
+  light: [number, number, number];
+  shade: [number, number, number];
+}
+
 /**
  * The mist's two tones at an hour, as colours to draw before the grade: a bank's lit side is as bright as the hour's sky (fogSkyOf), its shade as bright as the hour's light on the fog (fogColour), and
  * both take their hue from that light as the screen shows it, with `keep` of its chroma and `dim` of its brightness. Once at an hour's step, never in a frame.
  */
-export function mistTones(light: readonly [number, number, number], sky: readonly [number, number, number], g: GradeRow, keep: number = MIST.keep, dim = 1): { light: [number, number, number]; shade: [number, number, number] } {
+export function mistTones(light: readonly [number, number, number], sky: readonly [number, number, number], g: GradeRow, keep: number = MIST.keep, dim = 1): MistTones {
   const shown = applyGrade(light, g);
   const y = luma(shown);
   const tone = (at: number): [number, number, number] =>
@@ -116,13 +139,19 @@ export function mistTones(light: readonly [number, number, number], sky: readonl
  * The tones at a minute of a land's day. The light is the hour's own row, not the ground's by day: the day's look on the ground (day-light.ts) takes near half of the ambient away so its shades are
  * deep, and a mist under that light was a fifth darker at noon than at 10:00 and read as smoke.
  */
-export function mistTonesAt(rows: readonly LightRow[], minute: number, twohours = false): ReturnType<typeof mistTones> {
-  const hour = litAt(rows, minute, twohours);
-  const light = fogColour(hour);
-  const { from, to, left } = MIST.night;
-  const day = Math.min(1, Math.max(0, (luma(lightOnFog(hour)) - to) / (from - to)));
-  return mistTones(light, fogSkyOf(light), gradeAt(rows, minute), MIST.keep, left + (1 - left) * day);
+export function mistTonesAt(rows: readonly LightRow[], minute: number, twohours = false, left: number = MIST.night.left): MistTones {
+  const light = fogColour(litAt(rows, minute, twohours));
+  return mistTones(light, fogSkyOf(light), gradeAt(rows, minute), MIST.keep, left + (1 - left) * mistDayAt(rows, minute, twohours));
 }
+
+/** How much of the day is still on the mist at a minute: 1 by day and at 19:30, 0 from 20:30. */
+export function mistDayAt(rows: readonly LightRow[], minute: number, twohours = false): number {
+  const { from, to } = MIST.night;
+  return Math.min(1, Math.max(0, (luma(lightOnFog(litAt(rows, minute, twohours))) - to) / (from - to)));
+}
+
+/** The share of its density the mist has at a minute: exactly 1 while the day is whole, so the day's picture is not touched. */
+export const mistForceAt = (rows: readonly LightRow[], minute: number, twohours = false, night: MistNight = MIST_NIGHT): number => night.strength + (1 - night.strength) * mistDayAt(rows, minute, twohours);
 
 const n = (v: number, d = 6): string => {
   const s = v.toFixed(d);
@@ -163,7 +192,7 @@ const sheet = (l: MistSheet, wind: { x: number; y: number }, texels: number): st
  * The mist's fragment shader. `wind` is the wind the trees lean with (x right, y down the screen), `texels` the side of the noise tile, whose filter must be LINEAR: a noise is one read, smoothed
  * between its cells by where in the texel it is read. Ten reads in all, nine of the noise and one of the trees' heights; the lit fog's mask, wall field and ground plate are not read.
  */
-export const mistShader = (wind: { x: number; y: number }, texels: number): string => `
+export const mistShader = (wind: { x: number; y: number }, texels: number, dark = false): string => `
 #pragma phaserTemplate(shaderName)
 precision highp float;
 uniform sampler2D uNoise;
@@ -176,6 +205,10 @@ uniform float uShow;
 uniform float uRise; // 0 to 1 as the trees of a land that has just opened rise out of it
 uniform vec3 uLight; // the mist's lit side
 uniform vec3 uShade; // its shaded side
+uniform float uForce; // the share of its density it has at this hour (mistForceAt), 1 by day${dark ? `
+uniform vec3 uLightDark; // the two tones where no lamp reaches
+uniform vec3 uShadeDark;
+${Array.from({ length: MIST_LAMPS }, (_, i) => `uniform vec4 uLamp${i};`).join(' ')} // a light's place and radius on the ground, scene px, y down, and its strength` : ''}
 varying vec2 outTexCoord;
 const float NS = ${n(texels, 1)};
 float noiseN(vec3 ch, vec2 q) {
@@ -200,5 +233,8 @@ void main () {
   float t = a * ${n(MIST.haze.tone)};
   ${MIST.sheets.map((l) => sheet(l, wind, texels)).join('\n  ')}
   if (uShow > 0.5) { gl_FragColor = vec4(vec3(a), 1.0); return; }
-  gl_FragColor = vec4(clamp(uShade * (a - t) + uLight * t, 0.0, a), a);
+  ${dark ? `float lit = 0.0;
+  ${Array.from({ length: MIST_LAMPS }, (_, i) => `lit = max(lit, uLamp${i}.w * (1.0 - smoothstep(${n(LAMP_EDGES[0])}, ${n(LAMP_EDGES[1])}, length(vec2(p.x - uLamp${i}.x, (p.y - uLamp${i}.y) / ${n(SQUASH)})) / max(uLamp${i}.z, 1.0))));`).join('\n  ')}
+  lit = min(lit, 1.0);
+  gl_FragColor = vec4(clamp(mix(uShadeDark, uShade, lit) * (a - t) + mix(uLightDark, uLight, lit) * t, 0.0, a), a) * uForce;` : 'gl_FragColor = vec4(clamp(uShade * (a - t) + uLight * t, 0.0, a), a) * uForce;'}
 }`;
