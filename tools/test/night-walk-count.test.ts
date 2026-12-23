@@ -1,4 +1,4 @@
-// A count, not a gate: what the night boxes send while she walks between lit lamps and units of the land arrive. The frame clock is stepped at 1/60 s, so a slow machine counts what a fast one does.
+// A count, not a gate: what the night boxes send while she walks between lit lamps and the land's field is made anew, as a unit's arrival makes it. The frame clock is stepped at 1/60 s, so a slow machine counts what a fast one does.
 import { resolve } from 'node:path';
 import { expect, it } from 'vitest';
 import { Browser, sleep } from '../../game/e2e/cdp';
@@ -10,10 +10,11 @@ import { minuteOf, pageQuery, readStills } from '../src/still-list';
 
 const DT = 1000 / 60;
 const MOST_MS = 37 * 60_000;
-/** the units kept away until the walk, and the walking frame each is let in at */
-const LATE: [string, number][] = [['1-0', 30], ['0-1', 270], ['1-1', 510]];
-const FRAMES = 960;
-const LEG = 240;
+/** the walking frames at which the land is marked changed round her, the last step of a unit's arrival: the game then makes its field again in its own slices. A unit in view cannot arrive late here (the field waits for every unit in view), and this view shows them all */
+const CHANGED = [30, 190, 350, 510];
+const FRAMES = 640;
+const LEG = 160;
+const CHANGE = `(() => { const P = window.__painted, w = window.__game.world, x = Math.round((w.body.x - P.standingField.ox) * 4), y = Math.round((w.body.y - P.standingField.oy) * 4); P.standingDirty.push({ x0: Math.max(0, x - 20), y0: Math.max(0, y - 20), x1: x + 20, y1: y + 20 }); P.standingStale = true; return 1; })()`;
 const CLOCK = `(() => { const raf = window.requestAnimationFrame.bind(window); let q = []; let v = performance.now(); window.requestAnimationFrame = (cb) => { q.push(cb); return q.length; };
  window.__step = (d) => { v += d; const cbs = q; q = []; for (const cb of cbs) cb(v); return new Promise((ok) => raf(() => ok(cbs.length))); }; return 1; })()`;
 const WATCH = `(() => { const g = window.__game.world.pool.boxGl, last = new Map(), set = g.tiles.set; window.__again = 0; window.__kinds = {};
@@ -27,16 +28,13 @@ it('counts the land tiles of a night walk', async () => {
   const began = Date.now();
   const left = () => MOST_MS - (Date.now() - began);
   const at = () => `${((Date.now() - began) / 60_000).toFixed(1)} min`;
-  const s = readStills([{ name: 'g', at: [18, 3], hour: '22:30', sky: 'clear', cloud: 0, moving: true, light: 'torch' }], knownHolds())[0]!;
+  const s = readStills([{ name: 'g', at: [18, 3], hour: '22:30', sky: 'clear', cloud: 0, moving: true, light: 'torch', hold: ['water', 'fog', 'grass', 'cloud'] }], knownHolds())[0]!;
   const local = await serve(resolve('game/dist'));
   const browser = await Browser.launch();
   const rows: number[][] = [];
   try {
     const page = await browser.newPage(DESKTOP_1080);
     await page.send('Page.addScriptToEvaluateOnNewDocument', { source: SEEDED_RANDOM });
-    await page.send('Network.enable');
-    const keep = (units: string[]) => page.send('Network.setBlockedURLs', { urls: units.map((u) => `*tiles/objects-${u}.webp*`) });
-    await keep(LATE.map(([u]) => u));
     await wake(page, local.url, 'core/human', pageQuery(s), 'Human');
     await page.eval(`(() => { const g = window.__game, q = g.session, w = g.world; w.skyForce = 'clear'; q.pos = [18, 3]; q.report(q.pos, false, 'walk'); ${stillSceneWrite({ minute: minuteOf(s.hour) })}; w.refresh(); w.placePlayer(18, 3); w.lightLantern(); return 1; })()`);
     console.log(at(), 'awake');
@@ -52,7 +50,6 @@ it('counts the land tiles of a night walk', async () => {
     await page.eval(CLOCK);
     await page.eval(WATCH);
     for (let i = 0; i < 30; i++) await page.eval(STEP);
-    const waiting = LATE.map(([u]) => u);
     let key = '';
     for (let i = 0; i < FRAMES && left() > 60_000; i++) {
       if (i % LEG === 0) {
@@ -61,7 +58,7 @@ it('counts the land tiles of a night walk', async () => {
         key = (i / LEG) % 2 ? 'ArrowRight' : 'ArrowLeft';
         await page.key(key, 'keyDown');
       }
-      for (const [u, f] of LATE) if (f === i) { waiting.splice(waiting.indexOf(u), 1); await keep(waiting); console.log(at(), `frame ${i}: unit ${u} is let in`); }
+      if (CHANGED.includes(i)) { await page.eval(CHANGE); console.log(at(), `frame ${i}: the land is marked changed`); }
       rows.push(await page.eval<number[]>(STEP));
     }
     if (key) await page.key(key, 'keyUp');
@@ -78,5 +75,5 @@ it('counts the land tiles of a night walk', async () => {
     console.log(`walking frames with 0 tiles ${((100 * walk.filter((r) => !r[0]).length) / Math.max(1, walk.length)).toFixed(1)}%, most tiles in one ${Math.max(0, ...walk.map((r) => r[0]!))}; land KB a walking frame ${kb(walk, 1)}, all kinds ${kb(walk, 2)}; sent again under the same field: before the walk ${rows[0]?.[7]}, at its end ${rows.at(-1)?.[7]}`);
     console.log('frames with tiles (frame, tiles, new field, walking):', JSON.stringify(rows.flatMap((r, i) => (r[0] ? [[i, r[0], r[3], walked[i] ? 1 : 0]] : []))));
   }
-  expect(rows.length).toBe(FRAMES);
+  expect(rows.filter((r) => r[3]).length).toBeGreaterThanOrEqual(3);
 }, 40 * 60_000);
