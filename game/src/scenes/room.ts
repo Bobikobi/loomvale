@@ -23,7 +23,7 @@ import { RICH, T } from '../config';
 import { adopt, densityOf, footOrigin, kitImage, kitSprite, retex } from '../kitart';
 import { ART_PX, Walker, agrees, facing8For, facingFor, type Facing8 } from '../walking';
 import { pixelRatio, worldToPage } from '../view';
-import { FIGURE_ART_H } from '../contact';
+import { FIGURE_NATIVE_ART_H } from '../contact';
 import { figureBox, type Box } from '../signature';
 import { DIRS, type Dir } from '../input';
 import type { GameSession } from '../session-surface';
@@ -646,7 +646,8 @@ export class RoomScene extends Phaser.Scene {
     const at = { x: 0, y: 0 };
     const head = { x: 0, y: 0 };
     worldToPage(cam.worldView, cam.zoom, pixelRatio(), this.player.x, feet, at);
-    worldToPage(cam.worldView, cam.zoom, pixelRatio(), this.player.x, feet - FIGURE_ART_H / ART_PX, head);
+    // a room draws the figure at the kit's native size, and the camera counts in world px (T a tile of ART_PX art px)
+    worldToPage(cam.worldView, cam.zoom, pixelRatio(), this.player.x, feet - (FIGURE_NATIVE_ART_H * T) / ART_PX, head);
     return figureBox(at, head.y);
   }
 

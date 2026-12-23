@@ -5237,7 +5237,7 @@ export class WorldScene extends Phaser.Scene {
 
   private outdoorFigure(): Box {
     const feet = this.worldToPage(this.player.x, this.player.y);
-    const head = this.worldToPage(this.player.x, this.player.y - FIGURE_ART_H / ART_PX);
+    const head = this.worldToPage(this.player.x, this.player.y - (FIGURE_ART_H * T) / ART_PX);
     return figureBox({ x: feet.x, y: feet.y }, head.y);
   }
 
