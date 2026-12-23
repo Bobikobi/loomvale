@@ -41,7 +41,7 @@ const RENDERER = `(() => { const g = document.createElement('canvas').getContext
  * Trial only: a scene's stage from its name, words split by '-': `tree`, `half`, `wall1`, `wall2`, `open`, `walk` place the bank wolf; `front` turns it to the viewer; `through` leaves
  * a covered eye shown.
  */
-const PLACES: Record<string, [number, number]> = { tree: [2, 9], half: [2.55, 9], wall1: [27, 23], wall2: [22, 11], wall3: [21, 11], open: [2, 7], walk: [0.5, 9] };
+const PLACES: Record<string, [number, number]> = { tree: [2, 7], half: [2.55, 7], wall1: [27, 23], wall2: [22, 11], wall3: [21, 11], open: [2, 7], walk: [0.5, 7] };
 function stageOf(name: string): object {
   const words = name.split('-');
   const at = PLACES[words[0]!];
