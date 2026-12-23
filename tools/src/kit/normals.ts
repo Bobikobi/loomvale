@@ -90,7 +90,7 @@ export function mapClash(spriteFile: string, files: ReadonlySet<string>): string
 
 /** A picture whose opaque pixels are green on this share or more is a crown of leaves. */
 export const CROWN_GREEN = 0.5;
-/** How far up the top quarter of a crown's map may face on the mean (the green channel, -1 to 1): a dome reads 0.6, the painting's own oak 0.0. */
+/** How far up the top quarter of a crown's map may face on the mean (the green channel, -1 to 1): the figs' old domes read 0.43 to 0.49, the painting's own oak 0.0. */
 export const CROWN_LEAN = 0.25;
 
 /**
