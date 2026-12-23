@@ -1,4 +1,6 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
+
+vi.mock('phaser', () => ({ BlendModes: { ADD: 'ADD' }, TintModes: { FILL: 'FILL' } }));
 
 import { MOMENTS } from '../src/effects';
 import { SUCCESS_LIGHT_MS } from '../src/jolt';
