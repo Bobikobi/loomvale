@@ -34,28 +34,45 @@ export function clipSole(h: number, scale: number): number {
 /** The row under the soles in a clip sheet drawn 96 art px tall (128 px a side), a share of its height. */
 const SOLE = 118 / 128;
 
+/** The fit of a race's standing sheet from the front, as drawn: what the valley's sizes hold that race's height with. 1 for a race with no such sheet. */
+function standFit(sprites: Readonly<Record<string, SpriteInfo>>, originals: ReadonlyMap<string, SpriteInfo>, race: string): number {
+  const key = clipFor(sprites as ClipSprites, 'idle', race, 'down')?.key;
+  const info = key === undefined ? undefined : ((originals.get(key) ?? sprites[key]) as ClipSprites[string] | undefined);
+  return (info?.clip?.fit_permille ?? 1000) / 1000;
+}
+
 /**
- * How a clip sheet is laid in a room: its scale (world units a sheet pixel) and its origin. A painted house draws its people whole (room-house.ts BODY), every race, the soles on the ground
- * point; any other room at the size the valley gives the race (`fit_permille`), the soles where the walk sheet's stood.
+ * How much larger than the valley's own size a painted house draws its people: the human stands a body tall (room-house.ts BODY), and every other race keeps its height against the human's
+ * (the owner, DECISIONS 2026-12-14: the elf taller, the skeleton shorter).
  */
-export function clipLay(info: { h: number; density: number; clip?: { fit_permille?: number } }, house: boolean): { scale: number; origin: number } {
-  if (house) return { scale: 1 / info.density, origin: SOLE };
+export function houseZoom(sprites: Readonly<Record<string, SpriteInfo>>, originals: ReadonlyMap<string, SpriteInfo>): number {
+  return 1 / standFit(sprites, originals, 'core/human');
+}
+
+/** A race's height against the human's, for a body in a painted house that has only its walk sheet to stand on. */
+export function raceTall(sprites: Readonly<Record<string, SpriteInfo>>, originals: ReadonlyMap<string, SpriteInfo>, race: string): number {
+  return standFit(sprites, originals, race) * houseZoom(sprites, originals);
+}
+
+/**
+ * How a clip sheet is laid in a room: its scale (world units a sheet pixel) and its origin. At the size the valley gives the race (`fit_permille`), the soles where the walk sheet's stood;
+ * in a painted house `zoom` times that (`houseZoom`), the soles on the ground point.
+ */
+export function clipLay(info: { h: number; density: number; clip?: { fit_permille?: number } }, zoom?: number): { scale: number; origin: number } {
   const scale = (info.clip?.fit_permille ?? 1000) / 1000 / info.density;
-  return { scale, origin: clipSole(info.h, scale) };
+  return zoom === undefined ? { scale, origin: clipSole(info.h, scale) } : { scale: scale * zoom, origin: SOLE };
 }
 
 /**
  * What a distance walked in a room counts for on the walk sheet's reduced entry, so a pose covers the ground it covers as drawn: the reduced step over the native one, 1 where nothing was
- * reduced. In a painted house (`house`) the sheet is drawn whole, so its step is longer by what its fit takes off elsewhere.
+ * reduced. In a painted house the figure is `zoom` times as large, and so is its step.
  */
-export function nativeStep(sprites: Readonly<Record<string, SpriteInfo>>, originals: ReadonlyMap<string, SpriteInfo>, race: string, dir: Dir, house = false): number {
+export function nativeStep(sprites: Readonly<Record<string, SpriteInfo>>, originals: ReadonlyMap<string, SpriteInfo>, race: string, dir: Dir, zoom = 1): number {
   const key = clipFor(sprites as ClipSprites, 'jog', race, dir)?.key;
-  if (key === undefined) return 1;
-  const clip = (info: SpriteInfo | undefined) => (info as ClipSprites[string] | undefined)?.clip;
-  const now = clip(sprites[key])?.travel_mpx;
-  const native = clip(originals.get(key));
-  const step = now && native?.travel_mpx ? now / native.travel_mpx : 1;
-  return house ? (step * ((native ?? clip(sprites[key]))?.fit_permille ?? 1000)) / 1000 : step;
+  const travel = (info: SpriteInfo | undefined): number | undefined => (info as ClipSprites[string] | undefined)?.clip?.travel_mpx;
+  const now = key === undefined ? undefined : travel(sprites[key]);
+  const drawn = key === undefined ? undefined : travel(originals.get(key));
+  return (now && drawn ? now / drawn : 1) / zoom;
 }
 
 /** The rows a keeper's drawing covers in its sheet (both 128 px a side at density 4), by ref. */
