@@ -6010,12 +6010,19 @@ export class WorldScene extends Phaser.Scene {
   }
 
   /**
-   * A new gather of covers begins (the pool's casters, the flames over the pool): the things near its bodies are compared again, once, for all of them. Nothing is moved, hidden or
-   * re-depthed between the first body and the last: what runs there is the kit's, the town's and the plate's lists, the pieces' maps, a window's pixels and the thread grass.
+   * A new gather of covers begins (the pool's casters, the flames over the pool): the things near its bodies are compared again, once, for all of them. Nothing that may be a cover is
+   * moved, hidden or re-depthed between the first body and the last: what runs there is the kit's, the town's and the plate's lists, the pieces' maps, a window's pixels and the thread
+   * grass, and the flames' copies, which stand over the pool. The table is not touched until a body asks (openGather): by day nobody does.
    */
   private beginCovers(): void {
     this.inGather = true;
+    this.opened = false;
     this.oldCovers = app.painted?.hold.has('oldcovers') === true;
+  }
+
+  /** The first body of a gather asks: the table compares its round. */
+  private openGather(): void {
+    this.opened = true;
     // the old way asks the table for its things' numbers alone (coversLong)
     if (this.oldCovers && this.coverField) return;
     const now = this.time.now;
@@ -6037,6 +6044,7 @@ export class WorldScene extends Phaser.Scene {
   }
 
   private gatherAt = 0;
+  private opened = false;
   private inGather = false;
   private oldCovers = false;
 
@@ -6110,6 +6118,7 @@ export class WorldScene extends Phaser.Scene {
     // a call outside a gather is a gather of its own: its records are read again
     const solo = !this.inGather;
     if (solo) this.beginCovers();
+    if (!this.opened) this.openGather();
     const out: (CasterCover & { key: string })[] = [];
     const alphas = (this.frameAlpha ??= new FrameAlpha((k) => this.normals?.alphaOf(k)));
     // `from`: a painted piece drawn row by row stands low by its sprite and counts as its foot's depth; its own rectangles are its body, not a cover
@@ -6167,15 +6176,36 @@ export class WorldScene extends Phaser.Scene {
    * frame of its loop drew the whole pool again (#1307). Under the night's fog, over the pool's passes and the lamps' heads.
    */
   private flamesOverPool(): void {
+    const signs = this.campSigns();
     this.beginCovers();
     try {
-      this.flamesOverIn();
+      this.flamesOverIn(signs);
     } finally {
       this.endCovers();
     }
   }
 
-  private flamesOverIn(): void {
+  /**
+   * The markers of the camp fires not built yet that the night shows over the pool: their own sprites are hidden here, before any cover is asked for. Such a marker (camp-markers.ts) wears
+   * the burning ring's picture, half clear: shaded by the night as a body its stones went dark and only the flame's own pixels stayed bright, in a light's reach, so it read as a fire gone
+   * wrong. It is a sign: shown over the pool at its drawn colours, as before any pool was made.
+   */
+  private campSigns(): Phaser.GameObjects.Sprite[] {
+    const night = !!app.painted?.baseMode && !!this.pool && this.night > 0.15;
+    const view = this.cameras.main.worldView;
+    const signs: Phaser.GameObjects.Sprite[] = [];
+    for (const [id, spr] of this.campArt) {
+      if (this.b.camps[id]?.slot !== 'fire') continue;
+      const inView = spr.x > view.x - 4 * T && spr.x < view.right + 4 * T && spr.y > view.y - 4 * T && spr.y < view.bottom + 4 * T;
+      const marks = night && inView && !this.campLit.has(id) && spr.alpha > 0;
+      spr.setVisible(!marks);
+      if (marks) signs.push(spr);
+      else this.flamesOver.get(spr)?.hide();
+    }
+    return signs;
+  }
+
+  private flamesOverIn(signs: readonly Phaser.GameObjects.Sprite[]): void {
     for (const f of this.fires.values()) {
       let over = this.flamesOver.get(f);
       if (!app.painted?.baseMode || !this.pool || this.night <= 0.15 || !f.pv?.visible || this.fireAnswers && !this.fireInView(f.spr.x, f.spr.y, T * 2)) {
@@ -6204,20 +6234,8 @@ export class WorldScene extends Phaser.Scene {
       // on the loop's own pixels: it is drawn smaller than the pool's, whose grid would drop some of them
       over.show(flame, this.coversOf(flame, flame.getBounds(this.bowlBox)), 1 / flame.scaleX);
     }
-    // the marker of a camp fire not built yet (camp-markers.ts) wears the burning ring's picture, half clear: shaded by the night as a body its stones went dark and only the
-    // flame's own pixels stayed bright, in a light's reach, so it read as a fire gone wrong. It is a sign: shown over the pool at its drawn colours, as before any pool was made
-    const night = !!app.painted?.baseMode && !!this.pool && this.night > 0.15;
-    const view = this.cameras.main.worldView;
-    for (const [id, spr] of this.campArt) {
-      if (this.b.camps[id]?.slot !== 'fire') continue;
+    for (const spr of signs) {
       let over = this.flamesOver.get(spr);
-      const inView = spr.x > view.x - 4 * T && spr.x < view.right + 4 * T && spr.y > view.y - 4 * T && spr.y < view.bottom + 4 * T;
-      const marks = night && inView && !this.campLit.has(id) && spr.alpha > 0;
-      spr.setVisible(!marks);
-      if (!marks) {
-        over?.hide();
-        continue;
-      }
       if (!over) this.flamesOver.set(spr, (over = new FlameOver(this, `flame-over-${++this.flameCount}`, NIGHT_LAYERS.pool + 0.4)));
       over.show(spr, this.coversOf(spr, spr.getBounds()), POOL_ART);
     }

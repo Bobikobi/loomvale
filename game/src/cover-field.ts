@@ -107,7 +107,7 @@ interface Kept<O extends CoverThing> {
   /** how much of the log it has seen */
   seen: number;
   list: CoverRec<O>[];
-  /** the cells round the body, whose things are compared before it is answered; `made` is the table's count of cells when they were looked up */
+  /** the cells round the body, whose things are compared before it is answered */
   cells: Cell<O>[];
 }
 
@@ -282,7 +282,8 @@ export class CoverField<O extends CoverThing> {
     }
     const placed = bx === r.bx && by === r.by && bw === r.bw && bh === r.bh;
     if (!placed) this.bin(r);
-    // a new picture of the same size in the same place (a blade's lean) changes no list
+    // a new picture of the same size in the same place (a blade's lean) changes no list, and neither does what was no cover and is none now (a speck in the air)
+    if (!ok && !r.ok) return;
     if (placed && ok === r.ok && d === r.d && laidOn === r.laidOn && ax === r.ax && ay === r.ay) return;
     this.write(r);
   }

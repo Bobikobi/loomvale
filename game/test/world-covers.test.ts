@@ -135,7 +135,8 @@ describe('the covers listed by change are the covers the long way gives on a fre
       old.oldCovers = true;
       let compared = 0;
       for (let round = 0; round < 12; round++) {
-        // the long way: the lever's own path (no records), a gather of its own
+        // the long way: the lever's own path, a gather of its own; it scans the scene again after half a second only
+        old.time.now += 1000;
         fresh.beginCovers();
         old.beginCovers();
         old.oldCovers = true;
@@ -206,6 +207,13 @@ describe('the covers listed by change are the covers the long way gives on a fre
     w.time.now += 1000;
     expect(w.coversOf(body, small)).toHaveLength(1);
     expect(w.coverCounts.wrong).toBe(0);
+  });
+
+  it('a gather in which no body asks compares nothing (every frame of the day)', () => {
+    const w = scene([sprite(20, 20), ...far()]);
+    w.beginCovers();
+    w.endCovers();
+    expect(w.coverCounts).toMatchObject({ scanned: 0, nearRead: 0, touched: 0 });
   });
 
   it('takes what the scene adds and lets go what it takes away, and a layer\'s own thing is no cover', () => {

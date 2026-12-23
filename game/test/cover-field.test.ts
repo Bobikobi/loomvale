@@ -120,4 +120,21 @@ describe('the covers listed by change', () => {
     f.begin();
     expect(f.over(p, boxOf(p), p.depth)).toHaveLength(0);
   });
+
+  it('what is no cover before a change and none after it makes no list again, and is one once it may be', () => {
+    const p = thing(100, 100);
+    const speck = thing(104, 108, { alpha: 0.2 });
+    const f = field([p, speck]);
+    f.begin();
+    f.over(p, boxOf(p), p.depth);
+    for (let i = 0; i < 5; i++) {
+      speck.x += 1;
+      f.begin();
+      expect(f.over(p, boxOf(p), p.depth)).toHaveLength(0);
+    }
+    expect(f.counts).toMatchObject({ made: 1, kept: 5 });
+    speck.alpha = 1;
+    f.begin();
+    expect(f.over(p, boxOf(p), p.depth).map((x) => x.o)).toEqual([speck]);
+  });
 });
