@@ -185,6 +185,22 @@ describe('the covers listed by change', () => {
     expect(f.over(body, boxOf(body), body.depth).map((r) => r.o.id)).toEqual([stump.id]);
   });
 
+  it('a thing told to have another picture is compared once for it, and is not watched as a mover after', () => {
+    const things = Array.from({ length: 320 }, (_, i) => thing(6000 + i * 40, 6000));
+    const f = field(things);
+    f.begin();
+    for (const o of things.slice(0, 100)) {
+      (o as { displayHeight: number }).displayHeight = 60;
+      f.changed(o);
+    }
+    f.begin();
+    f.begin();
+    const before = f.counts.round;
+    f.begin();
+    // a sixteenth of all, and nothing more
+    expect(f.counts.round - before).toBe(20);
+  });
+
   it('an animal hidden since the start that comes into sight before a body is its cover once the scene names it', () => {
     const body = thing(1000, 1000);
     const animal = thing(3000, 3000, { visible: false });

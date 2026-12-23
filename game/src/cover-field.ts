@@ -198,7 +198,8 @@ export class CoverField<O extends CoverThing> {
       const r = this.recs.get(g);
       if (!r || r.at < 0 || r.epoch === this.epoch) continue;
       this.counts.round++;
-      this.compare(r);
+      // told of, so not watched: the painted land's sheets come in by the hundred, and a piece that is only redrawn does not walk
+      this.compare(r, false);
     }
     this.redrawn.clear();
     if (!round && !whole) return;
@@ -310,8 +311,8 @@ export class CoverField<O extends CoverThing> {
     }
   }
 
-  /** Compares the thing with what was read of it, and reads it again when it differs. */
-  private compare(r: CoverRec<O>): void {
+  /** Compares the thing with what was read of it, and reads it again when it differs. `watch`: one that is found elsewhere is compared every gather from now on (`hot`). */
+  private compare(r: CoverRec<O>, watch = true): void {
     r.epoch = this.epoch;
     const o = r.o;
     const at = r.piece ?? o;
@@ -323,7 +324,7 @@ export class CoverField<O extends CoverThing> {
     ) return;
     const { ok, d, laidOn, ax, ay, bx, by, bw, bh } = r;
     this.read(r);
-    if (ax !== r.ax || ay !== r.ay || bx !== r.bx || by !== r.by) {
+    if (watch && (ax !== r.ax || ay !== r.ay || bx !== r.bx || by !== r.by)) {
       // a speck in the air drifts all the time and is no cover: the round alone keeps its place
       if (ok || r.ok) {
         if (!r.hot) this.hot.push(r);
@@ -405,7 +406,7 @@ export class CoverField<O extends CoverThing> {
     r.epoch = this.epoch;
     this.read(r);
     this.bin(r);
-    this.write(r);
+    if (r.ok) this.write(r);
   }
 
   private drop(r: CoverRec<O>): void {
@@ -417,7 +418,8 @@ export class CoverField<O extends CoverThing> {
     }
     r.at = -1;
     this.unbin(r);
-    this.write(r);
+    // what was no cover any more was written when it stopped being one
+    if (r.ok) this.write(r);
   }
 
   private unbin(r: CoverRec<O>): void {
