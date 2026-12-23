@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vitest';
-import { regrow, wholeOf } from '../src/painted-still';
+import { grownAlready, regrow, wholeOf } from '../src/painted-still';
 
 describe('the stored still water grown to the painted shore', () => {
   // 10 x 6 texels of 4 scene px: water in the four left columns, the plate's shallows two texels wider, sand after them
@@ -30,6 +30,23 @@ describe('the stored still water grown to the painted shore', () => {
     expect(at(r.ramp, 2, 3)).toEqual([120, 180, 0, 255]);
     expect(at(r.ramp, 5, 3)).toEqual([80, 180, 0, 255]);
     expect(at(r.field, 1, 2)[1]).toBe(0);
+  });
+
+  test('water far past the old ramp still takes the nearest depth, not none', () => {
+    // 40 texels of pale shallows past a bed 4 wide: the clear and the murky reach fill 20 of them, the wet sand's reach 3 more
+    const w = 44;
+    const tile = (wet: readonly number[]): { width: number; height: number; data: Uint8ClampedArray } => {
+      const data = new Uint8ClampedArray(w * 2 * 4);
+      for (let i = 0; i < w * 2; i++) if (i % w < 4) data.set(wet, i * 4);
+      return { width: w, height: 2, data };
+    };
+    const shallows = new Uint8ClampedArray(w * 4 * 8 * 4).map((_, i) => [110, 150, 175, 255][i % 4]!);
+    const far = regrow(tile([16, 40, 16, 255]), tile([80, 180, 0, 255]), shallows, w * 4, 8);
+    expect([...far.ramp.subarray(24 * 4, 24 * 4 + 4)]).toEqual([80, 180, 0, 255]);
+  });
+
+  test('a field that is not this tool\'s own work is taken', () => {
+    expect(grownAlready(new Uint8Array([1, 2, 3]))).toBe(false);
   });
 
   test('a unit whose file is wider than the unit is laid row by row at the file\'s own width', async () => {

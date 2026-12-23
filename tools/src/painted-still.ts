@@ -6,20 +6,25 @@
  * The bed the first bake read is not in the store, so the stored field's own alpha stands for it, and what stands in the water keeps its footprint (a wet texel at distance 0). The ramp keeps every
  * value it has and hands the new water its nearest neighbour's, so the depth that was agreed on does not move. The seam band's tone is let go toward the shore (waterseam.ts fadeTone),
  * from the scene row `top` down: the valley's is 430, so the river above its lake keeps the tone it has.
+ * It runs on the first bake's tiles only: its own output is refused (GROWN: add the new field's sum when a land is grown).
  */
+import { createHash } from 'node:crypto';
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { PNG } from 'pngjs';
 import { fieldPixels, waterFieldOf } from '../../game/src/waterfield';
-import { fadeTone, growToShore } from '../../game/src/waterseam';
+import { fadeTone, growToShore, SHALLOWS } from '../../game/src/waterseam';
 import type { StreamUnitMeta } from '../../game/src/painted-stream';
 import { readLayer } from './painted-plate';
 
 /** scene pixels to a texel of the field */
 const TEXEL = 4;
-/** texels a new piece of water looks for its neighbour's depth: the growth's own reach */
-const REACH = 10;
+/** texels a new piece of water looks for its neighbour's depth: as far as the water can grow */
+const REACH = Math.ceil((2 * SHALLOWS.reach + SHALLOWS.wet.reach) / TEXEL);
+/** the sha256 of a stored field that is this tool's own work: grown again it would creep further up the sand (5,513 scene px on the valley) and its tone would fade twice, so it is refused */
+export const GROWN: readonly string[] = ['bb983a9d3d79e16b83b4aaf70adee2c29be290432a684f1692e0d6d4c9fa26e8'];
+export const grownAlready = (file: Uint8Array): boolean => GROWN.includes(createHash('sha256').update(file).digest('hex'));
 
 /** One picture per unit laid into the whole land, RGBA. A unit's file may be wider than the unit (the last column is padded), so a row is read at the file's own width. */
 export async function wholeOf(units: readonly StreamUnitMeta[], width: number, height: number, read: (u: StreamUnitMeta) => Promise<Pixels> | Pixels): Promise<Uint8ClampedArray> {
@@ -83,6 +88,10 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
   const dir = resolve(src);
   const scene = JSON.parse(readFileSync(join(dir, 'scene.json'), 'utf8')) as { width: number; height: number };
   const index = JSON.parse(readFileSync(join(dir, 'tiles', 'index.json'), 'utf8')) as { units: StreamUnitMeta[]; still?: { tone?: string[] } };
+  if (grownAlready(readFileSync(join(dir, 'tiles', 'still-field.png')))) {
+    console.error('refused: this land\'s still water is grown to its shore already; run on the tiles of the first bake');
+    process.exit(2);
+  }
   const read = (k: string): PNG => PNG.sync.read(readFileSync(join(dir, 'tiles', `still-${k}.png`)));
   const field = read('field');
   const ramp = read('ramp');

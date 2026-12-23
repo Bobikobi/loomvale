@@ -186,6 +186,13 @@ describe('the painted shallows between the bed and the shore', () => {
     expect(mask[8 * w + 36]).toBe(1);
   });
 
+  test('a small dry spot inside the bed\'s own water stays dry while the shallows join', () => {
+    const { mask, plate } = at((x) => (x < 44 ? PALE : SAND));
+    for (let y = 6; y < 12; y++) for (let x = 10; x < 16; x++) { mask[y * w + x] = 0; plate.set([...SAND, 255], (y * w + x) * 4); }
+    expect(growToShore(mask, plate, w, h)).toBe(14 * h);
+    expect(mask[8 * w + 12]).toBe(0);
+  });
+
   test('the seam band lets go toward the shore and is whole far from it', () => {
     const tw = 40; // 160 x 8 scene px, water in the left 30 texels
     const water = new Uint8Array(tw * 2).map((_, i) => (i % tw < 30 ? 1 : 0));

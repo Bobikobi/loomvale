@@ -265,6 +265,7 @@ export function growToShore(mask: Uint8Array, plate: Uint8ClampedArray, sw: numb
   const wet = (r: number, g: number, b: number): boolean => b >= r - SHALLOWS.wet.blueUnderRed && g >= r - SHALLOWS.wet.greenUnderRed && g >= M.green && (g <= r + SHALLOWS.wet.greenOverRed || b >= g - M.blueUnderGreen); // the last: not grass
   const clear = (r: number, g: number, b: number): boolean => b - r >= SHALLOWS.blueOverRed && b >= g - SHALLOWS.blueUnderGreen;
   const murky = (r: number, g: number, b: number): boolean => clear(r, g, b) || (b >= r - M.blueUnderRed && b >= g - M.blueUnderGreen && g - r >= M.greenOverRed && g >= M.green);
+  const bed = mask.slice();
   let added = 0;
   for (const [joins, reach] of [[clear, SHALLOWS.reach], [murky, SHALLOWS.reach], [wet, SHALLOWS.wet.reach]] as const) {
     let ring: number[] = [];
@@ -283,14 +284,18 @@ export function growToShore(mask: Uint8Array, plate: Uint8ClampedArray, sw: numb
     }
   }
   if (!added) return 0;
-  // the holes a painted foam line leaves
+  // the holes a painted foam line leaves in what was added; a small dry spot inside the bed's own water (a stepping stone) is the bed's word and stays dry
   const seen = new Uint8Array(mask);
   for (let s = 0; s < mask.length; s++) {
     if (seen[s]) continue;
     seen[s] = 1;
     const run = [s];
-    for (let k = 0; k < run.length; k++) for (const j of around(run[k]!, sw, sh)) if (!seen[j]) { seen[j] = 1; run.push(j); }
-    if (run.length > SHALLOWS.hole) continue;
+    let fresh = false;
+    for (let k = 0; k < run.length; k++) for (const j of around(run[k]!, sw, sh)) {
+      if (mask[j] && !bed[j]) fresh = true;
+      if (!seen[j]) { seen[j] = 1; run.push(j); }
+    }
+    if (!fresh || run.length > SHALLOWS.hole) continue;
     for (const i of run) mask[i] = 1;
     added += run.length;
   }
