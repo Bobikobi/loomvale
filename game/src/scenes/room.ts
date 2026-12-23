@@ -16,8 +16,10 @@ import { app } from '../app';
 import { sound } from '../audio';
 import { uiOriginals } from '../cast-scale-ui';
 import { FOOD_PROPS, HOME_PROPS, NATIVE, keeperScale, nativeEntries } from '../room-native';
+import { CELLAR_LIGHT, GLOW_DEPTH, type RoomLight, SHADE_DEPTH, STOVE_LIGHT, glowCrop, nightBox, roomShade } from '../room-shade';
+import { BARREL, BED, DESK, HOME_BACK_ROWS, HOME_COLS, HOME_ROWS, type HomeFace, LAMP, SHELF, STAIRS, STAIRS_TOP, CELLAR_LINE, WALL_PIECE, homeBlocked, homeFaces } from '../room-home';
+import { ROOM_DOORS } from '../room-door';
 import { roomCentreY, roomZoom } from '../room-view';
-import { BARREL, BED, DESK, HOME_BACK_ROWS, HOME_COLS, HOME_DOOR, HOME_ROWS, type HomeFace, SHELF, STAIRS, STAIRS_TOP, CELLAR_LINE, WALL_PIECE, homeBlocked, homeFaces } from '../room-home';
 import { RICH, T } from '../config';
 import { adopt, densityOf, footOrigin, kitImage, kitSprite, retex } from '../kitart';
 import { ART_PX, Walker, agrees, facing8For, facingFor, type Facing8 } from '../walking';
@@ -36,14 +38,22 @@ const LOOKS: readonly Facing8[] = ['up', 'down', 'left', 'right', 'up_left', 'up
 /** The room in tiles: the back wall takes three rows, the keeper's floor one, the counter the next. */
 export const COLS = HOME_COLS;
 export const ROWS = HOME_ROWS;
-/** The column of the door and the runner. */
-export const DOOR = HOME_DOOR;
+/** The middle column: the keeper stands there, behind the counter. */
+const MIDDLE = 3;
 /** The row of the counter, and the one a customer stands in to talk across it. */
 export const COUNTER_ROW = 4;
 /** The rim of the outer wall around the room, in world units. */
 const RIM = 4;
+/** The room up to its beams' outer edge: the night's shade and the lamp's light end there. */
+const NIGHT = nightBox(COLS * T, ROWS * T, RIM);
 /** The stove's glow, in world units across. */
 const GLOW_SPAN = 40;
+/** By day it lies on the stove, behind the keeper; at night it follows the shade. */
+const STOVE_GLOW_DAY = 2.1;
+/** The lantern's own, wide and faint: it lies on the wall around it. */
+const LAMP_SPAN = 72;
+/** The darkness a room's lamp is lit from. */
+const LAMP_LIT = 0.3;
 const INK = 0x1b1a2e;
 const WOOD = 0x6e4226;
 const DARK_WOOD = 0x3d2618;
@@ -96,6 +106,8 @@ export class RoomScene extends Phaser.Scene {
   private npcId = '';
   /** the room is a character's home (no keeper, no counter): its door says "house" */
   private home = false;
+  /** the column of this room's way in (room-door.ts) */
+  private door = MIDDLE;
   /** the room is the cellar under a home: a bed, and the stairs up where the door is */
   private cellar = false;
   /** the night in the bed is passing: the room is dark, takes no input, and the day's summary waits for the light (ui.ts, tellMorning) */
@@ -124,6 +136,11 @@ export class RoomScene extends Phaser.Scene {
   private light: Phaser.GameObjects.Graphics | undefined;
   private stormTint: Phaser.GameObjects.Rectangle | undefined;
   private glow: Phaser.GameObjects.Image | undefined;
+  /** the lantern of a home, its flame out by day, and the light around it */
+  private lamp: Phaser.GameObjects.Sprite | undefined;
+  private lampGlow: Phaser.GameObjects.Image | undefined;
+  /** the night over the whole room (room-shade.ts) */
+  private shade: Phaser.GameObjects.Image | undefined;
   private motes: Phaser.GameObjects.Particles.ParticleEmitter | undefined;
   private nextFlame = 0;
   private flame = 0;
@@ -168,7 +185,8 @@ export class RoomScene extends Phaser.Scene {
     this.hearth = this.cat = this.window = undefined;
     this.light = undefined;
     this.stormTint = undefined;
-    this.glow = undefined;
+    this.glow = this.lampGlow = this.shade = undefined;
+    this.lamp = undefined;
     this.motes = undefined;
   }
 
@@ -183,15 +201,17 @@ export class RoomScene extends Phaser.Scene {
     // a character's home is a room with no keeper and no counter (the player's own); a shop's room is its `interior`
     if (npc.home) {
       this.home = true;
+      this.door = ROOM_DOORS.home;
       this.shell(HOME_BACK_ROWS);
       if (this.cellar) this.furnishCellar();
       else this.furnishHome();
     } else {
       const look = (this.b.shops[npc.shop ?? '']?.interior ?? 'food') as Look;
+      this.door = ROOM_DOORS[look] ?? MIDDLE;
       this.shell();
       if (look === 'food') this.furnishFood();
     }
-    this.body.place(this.came === 'stairs' ? [STAIRS_TOP[0], STAIRS_TOP[1]] : [DOOR, ROWS - 1]);
+    this.body.place(this.came === 'stairs' ? [STAIRS_TOP[0], STAIRS_TOP[1]] : [this.door, ROWS - 1]);
     this.player = kitSprite(this, 0, 0, this.sheet(this.world.playerFrame('up').key), 1).setOrigin(0.5, 1);
     this.drawBody();
     this.faceFrame();
@@ -260,7 +280,7 @@ export class RoomScene extends Phaser.Scene {
     g.fillRect(-RIM + 1, 0, RIM - 1, h).fillRect(w, 0, RIM - 1, h);
     g.fillStyle(DARK_WOOD).fillRect(-RIM + 1, -RIM + 1, w + 2 * RIM - 2, 1).fillRect(-RIM + 1, h + RIM - 2, w + 2 * RIM - 2, 1);
     // the doorway: a gap in the bottom wall with daylight on its sill; a cellar's gap is the foot of its stairs, a wooden step with no daylight
-    const dx = DOOR * T - 2;
+    const dx = this.door * T - 2;
     g.fillStyle(INK).fillRect(dx, h, T + 4, RIM);
     g.fillStyle(DARK_WOOD).fillRect(dx + 1, h, T + 2, RIM - 1);
     g.fillStyle(this.cellar ? WOOD : CREAM).fillRect(dx + 1, h + RIM - 2, T + 2, 1);
@@ -284,8 +304,8 @@ export class RoomScene extends Phaser.Scene {
     this.add.rectangle(0, HOME_BACK_ROWS * T, COLS * T, 3, INK, 0.35).setOrigin(0).setDepth(1.2);
     if (this.has('props/shop_window')) this.window = adopt(this.add.sprite(1, 12, this.ref('props/shop_window'), 0)).setOrigin(0).setDepth(2);
     // the runner ends a strip of floor before the mat, so the two read as two cloths
-    this.at('props/runner', DOOR * T + T / 2 - 12, 5 * T - 12, 1);
-    this.at('props/door_mat', DOOR * T, ROWS * T - 8, 1.1);
+    this.at('props/runner', this.door * T + T / 2 - 12, 5 * T - 12, 1);
+    this.at('props/door_mat', this.door * T, ROWS * T - 8, 1.1);
     // the pieces its character's content gives it: a desk to search, a map to read (room-home.ts); a piece is drawn and faced only where the data says so
     this.faces = homeFaces(this.b, this.npcId);
     const desk = [...this.faces.values()].some((f) => f.act.kind === 'search');
@@ -300,7 +320,19 @@ export class RoomScene extends Phaser.Scene {
     this.stand(`props/${SHELF.name}`, SHELF.cx, SHELF.bottom);
     this.stand(`props/${BARREL.name}`, BARREL.cx, BARREL.bottom);
     for (const k of homeBlocked(this.b, this.npcId)) this.solid.add(k);
-    if (RICH.light) this.light = this.add.graphics().setDepth(1.3).setBlendMode(Phaser.BlendModes.ADD);
+    // one lantern over the desk, on its chain from the beam: the room's light at night
+    if (this.has('props/hanging_lantern')) this.lamp = adopt(this.add.sprite(LAMP.x, LAMP.top, this.ref('props/hanging_lantern'), 0)).setOrigin(0.5, 0).setDepth(2);
+    if (RICH.light) {
+      this.light = this.add.graphics().setDepth(1.3).setBlendMode(Phaser.BlendModes.ADD);
+      const soft = this.lamp ? madeLight(this) : undefined;
+      // a room goes dark only around a light it has
+      if (this.lamp) this.darken('home', { x: LAMP.x, y: LAMP.flame, heart: LAMP.heart, reach: LAMP.reach });
+      if (soft) this.lampGlow = this.add.image(LAMP.x, LAMP.flame, soft).setBlendMode(Phaser.BlendModes.ADD).setDepth(GLOW_DEPTH).setDisplaySize(LAMP_SPAN, LAMP_SPAN).setVisible(false);
+      if (this.lampGlow) {
+        const part = glowCrop({ x: LAMP.x, y: LAMP.flame }, LAMP_SPAN, this.lampGlow.width, NIGHT);
+        this.lampGlow.setCrop(part.x, part.y, part.w, part.h);
+      }
+    }
     if (RICH.motion && this.textures.exists('fx-mote')) {
       this.motes = this.add
         .particles(0, 0, 'fx-mote', {
@@ -326,14 +358,16 @@ export class RoomScene extends Phaser.Scene {
     this.at('props/room_wall_left', 0, 0, 1);
     this.at('props/room_wall_right', 56, 0, 1);
     this.add.rectangle(0, HOME_BACK_ROWS * T, COLS * T, 3, INK, 0.35).setOrigin(0).setDepth(1.2);
-    this.at('props/runner', DOOR * T + T / 2 - 12, 5 * T, 1);
+    this.at('props/runner', this.door * T + T / 2 - 12, 5 * T, 1);
     this.faces = homeFaces(this.b, this.npcId, true);
     const bed = `props/${BED.prop}`;
     const info = this.b.sprites[this.ref(bed)];
     if (info) this.at(bed, BED.x, BED.bottom - info.h / (info.density ?? 4), BED.bottom);
     for (const k of homeBlocked(this.b, this.npcId, true)) this.solid.add(k);
-    // the dark: the same room, a lantern's worth of light less
-    this.add.rectangle(0, 0, COLS * T, ROWS * T, INK, 0.45).setOrigin(0).setDepth(4900);
+    // the dark: the shade of a room at night, at every hour (no window), open toward the stairs the light comes down
+    this.darken('cellar', CELLAR_LIGHT);
+    this.shade?.setVisible(true);
+    this.shade = undefined;
   }
 
   /**
@@ -360,14 +394,14 @@ export class RoomScene extends Phaser.Scene {
     this.at('props/jar_shelf', 90, 31, 2);
 
     // the runner from the door to the counter, and the mat inside the door with a strip of floor between them
-    const rx = DOOR * T + T / 2 - 12;
+    const rx = this.door * T + T / 2 - 12;
     this.at('props/runner', rx, 5 * T - 12, 1);
-    this.at('props/door_mat', DOOR * T, ROWS * T - 8, 1.1);
+    this.at('props/door_mat', this.door * T, ROWS * T - 8, 1.1);
 
     // the keeper behind the counter, then the counter in front of them
     const npc = this.b.npcs[this.npcId]!;
     const blink = `${npc.sprite}_blink`;
-    const kx = DOOR * T + T / 2;
+    const kx = MIDDLE * T + T / 2;
     const ky = COUNTER_ROW * T + 2;
     this.keeper =
       RICH.motion && this.textures.exists(blink) && (this.b.sprites[blink]?.frames ?? 1) > 1
@@ -395,7 +429,7 @@ export class RoomScene extends Phaser.Scene {
     if (this.cat && RICH.motion) this.tweens.add({ targets: this.cat, scaleY: this.cat.scaleY * 1.04, duration: 1700, yoyo: true, repeat: -1, ease: 'Sine.inOut' });
 
     // the goods on the floor: pears and mushrooms on the left, a herb and the flour on the right
-    for (const [name, cx, x] of [['props/pear_barrel', 8, 0], ['props/mushroom_crate', 24, 1], ['props/potted_herb', 88, 5], ['props/flour_sack', 104, 6]] as const) {
+    for (const [name, cx, x] of [['props/pear_barrel', 8, 0], ['props/mushroom_crate', 22, 1], ['props/potted_herb', 88, 5], ['props/flour_sack', 104, 6]] as const) {
       this.stand(name, cx, 7 * T);
       this.block(x, 6);
     }
@@ -405,7 +439,8 @@ export class RoomScene extends Phaser.Scene {
       this.light = this.add.graphics().setDepth(1.3).setBlendMode(Phaser.BlendModes.ADD);
       // one smooth fall around the fire: the stepped discs of `fx-glow` read as squares on the bricks at the room's size
       const soft = madeLight(this);
-      if (soft) this.glow = this.add.image(24 + 25, 38, soft).setBlendMode(Phaser.BlendModes.ADD).setDepth(2.1).setDisplaySize(GLOW_SPAN, GLOW_SPAN);
+      if (soft) this.glow = this.add.image(24 + 25, 38, soft).setBlendMode(Phaser.BlendModes.ADD).setDepth(STOVE_GLOW_DAY).setDisplaySize(GLOW_SPAN, GLOW_SPAN);
+      this.darken('food', STOVE_LIGHT);
     }
     if (RICH.motion && this.textures.exists('fx-mote')) {
       this.motes = this.add
@@ -423,6 +458,13 @@ export class RoomScene extends Phaser.Scene {
     }
   }
 
+  /** The night's shade over the room and its outer wall, unseen until dusk (`daylight`); a cellar keeps it. */
+  private darken(look: string, light: RoomLight): void {
+    const box = NIGHT;
+    const key = roomShade(this, `room-shade:${look}`, light, box);
+    if (key) this.shade = this.add.image(box.x, box.y, key).setOrigin(0).setDepth(SHADE_DEPTH).setBlendMode(Phaser.BlendModes.MULTIPLY).setVisible(false);
+  }
+
   // ------------------------------------------------------------ the day outside
 
   /** The valley clock supplies the light that reaches the room. */
@@ -432,7 +474,7 @@ export class RoomScene extends Phaser.Scene {
     this.stormTint.setSize(this.scale.width, this.scale.height).setAlpha(lift).setVisible(lift > 0);
   }
 
-  /** The window's light on the floor leans with the sun and fades at dusk; the stove's glow takes over. */
+  /** The window's light on the floor leans with the sun and fades at dusk; then the room goes dark around its fire or its lamp. */
   private daylight(s: GameSession, time: number): void {
     const night = this.world.darkness;
     const hour = Math.floor(minuteOfDay(this.b, s.tick) / 60);
@@ -457,8 +499,17 @@ export class RoomScene extends Phaser.Scene {
         }
       }
     }
+    // the night over the room moves by hundredths, so no step shows at dusk; by day it is not drawn at all
+    const dark = Math.round(night * 100) / 100;
+    if (this.shade && (this.shade.visible ? this.shade.alpha : 0) !== dark) {
+      this.shade.setAlpha(dark).setVisible(dark > 0);
+      this.glow?.setDepth(dark > 0 ? GLOW_DEPTH : STOVE_GLOW_DAY);
+    }
+    const lit = night > LAMP_LIT;
+    this.lamp?.setFrame(lit ? 1 : 0);
+    const flicker = 0.5 + 0.5 * Math.sin(time / 170) * Math.sin(time / 430);
+    this.lampGlow?.setVisible(lit).setAlpha(0.42 * night * (0.92 + 0.08 * flicker));
     if (this.glow) {
-      const flicker = 0.5 + 0.5 * Math.sin(time / 170) * Math.sin(time / 430);
       // faint enough that the stove's dark iron stays dark behind it
       this.glow.setAlpha((0.18 + 0.22 * night) * (0.85 + 0.15 * flicker));
     }
@@ -590,7 +641,7 @@ export class RoomScene extends Phaser.Scene {
 
   private atDoor(): boolean {
     const [x, y] = this.pos;
-    return x === DOOR && y === ROWS - 1;
+    return x === this.door && y === ROWS - 1;
   }
 
   /** The A button inside: talk across the counter, search the desk or read the map, or step out from the door. */
