@@ -4,7 +4,7 @@ vi.mock('phaser', () => ({ BlendModes: { ADD: 'ADD' }, TintModes: { FILL: 'FILL'
 
 import { MOMENTS } from '../src/effects';
 import { SUCCESS_LIGHT_MS } from '../src/jolt';
-import { PAINTED_LIGHTS, lightDepth } from '../src/light';
+import { PAINTED_LIGHTS, lightDepth, momentLevel } from '../src/light';
 import { MomentLight, momentPicture, momentShare } from '../src/moment-light';
 import { EffectLayer } from '../src/effect-layer';
 
@@ -36,6 +36,14 @@ describe("a moment's light at night", () => {
     expect(PAINTED_LIGHTS.moment.reach).toBeLessThanOrEqual(PAINTED_LIGHTS.lantern.reach);
   });
 
+  it('falls from its middle on: no flat part over 8 art px, and at least 40 art px to nothing', () => {
+    for (const R of [100, 80, 60]) {
+      expect([momentLevel(0, R), momentLevel(R, R), momentLevel(R + 5, R)]).toEqual([1, 0, 0]);
+      for (let d = 0; d + 8 <= R; d++) expect(momentLevel(d, R) - momentLevel(d + 8, R)).toBeGreaterThan(0.01);
+      expect(momentLevel(R - 40, R)).toBeGreaterThan(0.2);
+    }
+  });
+
   it('crosses with the added picture: by day no pool, at night no picture', () => {
     const depth = (night: number) => lightDepth({ kind: 'moment', share: 1 }, night);
     expect([momentPicture(0), depth(0)]).toEqual([1, 0]);
@@ -60,10 +68,10 @@ describe("a moment's light at night", () => {
     expect(laid(() => momentPicture(0))).toEqual(before);
   });
 
-  it('has no jump at dusk: a minute changes neither light by more than a fiftieth', () => {
+  it('has no jump at dusk: a minute changes the picture by at most a twentieth, the pool by a fiftieth', () => {
     const night = (minute: number) => Math.min(1, Math.max(0, minute / 120));
     for (let m = -5; m < 125; m++) {
-      expect(Math.abs(momentPicture(night(m + 1)) - momentPicture(night(m)))).toBeLessThan(0.02);
+      expect(Math.abs(momentPicture(night(m + 1)) - momentPicture(night(m)))).toBeLessThan(0.05);
       expect(Math.abs(night(m + 1) - night(m))).toBeLessThan(0.02);
     }
   });

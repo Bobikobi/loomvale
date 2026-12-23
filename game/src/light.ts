@@ -129,6 +129,14 @@ export function poolGroundLevel(d: number, R: number = poolRadiusArt()): number 
 }
 
 /**
+ * The level of a moment's light (PAINTED_LIGHTS.moment) at the ground distance `d`: strongest at its middle and falling all the way out, with no flat core, so on dark ground it reads as a
+ * glow and not as a lit plate with an edge (the look lead, 23.12). 0 at the full radius `R`, art px, and beyond.
+ */
+export function momentLevel(d: number, R: number): number {
+  return Math.max(0, 1 - d / R) ** 1.5;
+}
+
+/**
  * Where the pool of a light she holds lies: on the ground under it, at her feet as her sheet stands them (`x`, `soleY`, world px; painted standingSole, held while she walks), on the pool's grid of `gr` steps a world px. A pool is light lying
  * on the ground, so it is centred on the ground point under its light, as a lamp's is on its post's foot; the hand's height is the light's own (CASTER_LIGHT.heldHigh) and is
  * read only by the lit bodies. Centred at her hand (10 world px over her feet) it lay 53 art px above her soles, and at the camera's slant her feet stood outside it (the manager at 1:1, #1204).
@@ -311,8 +319,9 @@ export const PAINTED_LIGHTS: Readonly<Record<PaintedLightKind, PaintedLightRow>>
   // a lit window (track #1204): its pool on the ground in front of its wall, a tile across as the light layer's was (POOL_RADIUS.window), and like every night pool at the camera's
   // slant; the colour its lit glass shows (WINDOW.lit), steady, and weaker than a lamp's open glass
   window: { lamp: [0.93, 0.66, 0.23], reach: POOL_WINDOW_REACH, strength: 0.3, flicker: { strength: 0, radius: 0, every: 0 } },
-  // a new level, a finished quest, a safe place (moment-light.ts): gold on the ground for under a second. Over the lantern's, or its core would hide it (the brighter of two lights shows)
-  moment: { lamp: [0.95, 0.75, 0.2], reach: 0.8, strength: 1.15, flicker: { strength: 0, radius: 0, every: 0 } },
+  // a new level, a finished quest, a safe place (moment-light.ts): gold on the ground for under a second, on its own curve (momentLevel).
+  // The brighter of two lights shows, so beside a lit lantern it adds little: the lantern's shadows and the bushes in it keep their look
+  moment: { lamp: [0.95, 0.75, 0.2], reach: 0.8, strength: 0.7, flicker: { strength: 0, radius: 0, every: 0 } },
 };
 /**
  * The lamp colour of the torch she holds: redder than a painted torch's row (blue 0.04 against 0.1) so its ground reads at least 1.5 times redder than the lantern's (track #1204, DECISIONS 2026-12-15).

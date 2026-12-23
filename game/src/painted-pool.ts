@@ -26,7 +26,7 @@ import { boxRound } from './light-box';
 import { type BoxInputs, type BoxTexels, fillBoxAll, fillBoxQuick, layShare } from './pool-box';
 import { type HerLight, type HerSun, herSuns } from './her-shadow';
 
-import { CASTER_LIGHT, FLAME_LEVELS, type Hand, PAINTED_LIGHTS, PAINTED_POOL, type PaintedLightKind, flameLevel, lampOf, lightDepth, lightNow, noonBound, paintedPoolTexel, poolGain, poolRadiusArt, poolTexelValue } from './light';
+import { CASTER_LIGHT, FLAME_LEVELS, type Hand, PAINTED_LIGHTS, PAINTED_POOL, type PaintedLightKind, flameLevel, lampOf, lightDepth, lightNow, momentLevel, noonBound, paintedPoolTexel, poolGain, poolGroundDistance, poolRadiusArt, poolTexelValue } from './light';
 import { type ContactFoot, contactFoot, keepKeyOf, type BodyLight, type ReadyLight, bodyTexels, type CasterCover, type CasterLight, type CasterRaster, type CasterView, type SheetMaps, keyHead, casterKey, casterLut, casterShadeHeight, casterSlots, contactFeet, contactGrid, contactGridAll, coverCaster, type HerShade, herShade, rimOf, bodyKeep, standsIn, lightBody, liftTable, rasterCaster, readyLights, shadeGroups, shadeLut, shadePatch, steadyKeyFor, steadyLights } from './pool-casters';
 import { type Standing, FACE_SHARE } from './standing';
 
@@ -223,15 +223,15 @@ function boxSize(): number {
   return 2 * Math.ceil(poolRadiusArt() * r) + 2;
 }
 
-/** One pool's level at every texel of a box of `size`, in 255ths of the core's light (light.ts paintedPoolTexel, the smooth curve), for the full radius `R`, made once per radius. */
+/** One pool's level at every texel of a box of `size`, in 255ths of the core's light (light.ts paintedPoolTexel, the smooth curve; a `brief` light's own, momentLevel), for the full radius `R`, made once per radius. */
 const STAMPS = new Map<string, Uint8Array>();
-function stampOf(size: number, R: number): Uint8Array {
-  const key = `${size},${R}`;
+function stampOf(size: number, R: number, brief = false): Uint8Array {
+  const key = `${size},${R}${brief ? ',m' : ''}`;
   let s = STAMPS.get(key);
   if (!s) {
     s = new Uint8Array(size * size);
     const c = size / 2;
-    for (let y = 0; y < size; y++) for (let x = 0; x < size; x++) s[y * size + x] = Math.round(paintedPoolTexel(x, y, c, R) * 255);
+    for (let y = 0; y < size; y++) for (let x = 0; x < size; x++) s[y * size + x] = Math.round((brief ? momentLevel(poolGroundDistance(x, y, c), R) : paintedPoolTexel(x, y, c, R)) * 255);
     STAMPS.set(key, s);
   }
   return s;
@@ -494,11 +494,11 @@ export class PaintedPool {
   }
 
   /** Fills a box with one light's pool: the step's colour per texel, a piece of the land's standing mask taking it by its facing (pool-box.ts; `oldBox` the whole loop). */
-  private fill(b: Box, R: number, lut: Uint8Array, standing: PoolWorld['standing'], artX: number, artY: number): void {
+  private fill(b: Box, R: number, lut: Uint8Array, standing: PoolWorld['standing'], artX: number, artY: number, brief = false): void {
     const size = this.size;
     const [ux, uy] = towardOf(size);
     const c = size / 2;
-    const p: BoxInputs = { size, stamp: stampOf(size, R), lut, ux, uy, st: standing?.data, x0: artX - c, y0: artY - c, shade: SHADE };
+    const p: BoxInputs = { size, stamp: stampOf(size, R, brief), lut, ux, uy, st: standing?.data, x0: artX - c, y0: artY - c, shade: SHADE };
     if (this.oldBox) fillBoxAll(b, p);
     else if (this.verifyKeep) {
       // a proof rig's check: the whole loop on copies of the texels (and of `clean`, which a fill writes only in places), compared texel by texel with the quick fill
@@ -563,7 +563,7 @@ export class PaintedPool {
     const shown = `${l.kind},${R},${gain.map((g) => Math.round(g * 255)).join('.')},${standing ? `${artX},${artY}` : 0};${shareKey}`;
     if (shown !== b.shown) {
       b.shown = shown;
-      this.fill(b, R, lutOf(gain), standing, artX, artY);
+      this.fill(b, R, lutOf(gain), standing, artX, artY, l.brief);
     }
     return b;
   }

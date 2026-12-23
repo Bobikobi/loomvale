@@ -18,8 +18,8 @@ export function momentShare(age: number): number | undefined {
   return [0.75, 0.5, 0.25][Math.min(2, Math.floor(((age - rise - hold) / fade) * 3))];
 }
 
-/** What is left of the added picture at this depth of the night: all by day, none at night. Squared, since a lantern lit at dusk multiplies the picture under it. */
-export const momentPicture = (night: number): number => (1 - Math.min(1, Math.max(0, night))) ** 2;
+/** What is left of the added picture at this depth of the night: all by day, none from the middle of dusk on. It goes early and fast: at 19:30 it still turned bare earth to lime and lay on the body. */
+export const momentPicture = (night: number): number => (1 - Math.min(1, Math.max(0, night * 2))) ** 3;
 
 /** A moment's light on the ground at a foot, world px, as large as its scale (effects.ts) says, whole art pixels. */
 export function momentPool(x: number, y: number, scale: number, share = 1): PoolLight {
