@@ -80,6 +80,7 @@ export const EXTRA_SCENES: readonly SceneDef[] = [
   { id: 'n', what: 'the lake, east shore, night, no lantern', minute: 1350, tile: [12, 17], lantern: false },
   { id: 'mx', what: 'a walk to the right below the walls, noon', minute: 780, tile: [22, 7], lantern: false, walk: { key: 'ArrowRight', every: 2 }, holds: ['nothreads'] },
   { id: 'my', what: 'a walk down, the walls leaving the view, noon', minute: 780, tile: [33, 8], lantern: false, walk: { key: 'ArrowDown', every: 2 }, holds: ['nothreads'] },
+  { id: 'nw', what: 'a walk across the town square at night, lantern lit, the lamps burning', minute: 1350, tile: [18, 3], lantern: true, walk: { key: 'ArrowRight', every: 2 }, holds: ['nothreads'] },
 ];
 /** In a walk scene she must have gone at least this far by the last picture, else the run is refused: a walk against a post proves nothing about a moving view. */
 export const WALK_MIN_TILES = 3;
