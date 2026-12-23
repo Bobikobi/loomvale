@@ -9,7 +9,7 @@ import { afterAll, beforeAll, describe, expect, test, vi } from 'vitest';
 import { WALK_PACE } from '../../game/src/townwalk';
 import { CAMERA_DEG, type ClipMeta, checkClip, checkCompare, checkFraming, checkMeta, checkTickHold, gamePace, gatePath, loopPeriod, main, resolveView, sha256File, sheetPath, sheetTimes } from '../src/clip-gate';
 
-type MotionComparison = Exclude<NonNullable<ClipMeta['compare']>, string>;
+type MotionComparison = Extract<NonNullable<ClipMeta['compare']>, { refs: unknown }>;
 
 const comparison = (): MotionComparison => ({
   today: 'the same route in the valley',
@@ -552,8 +552,9 @@ describe('a flying escape on the clip gate (the manager, 15.12; track #1360)', (
 });
 
 describe('an in-place front or back walk (the manager, 13.12; amends the slip ruling of 2026-12-08)', () => {
-  test.each(['A', 'B', 'C'] as const)('r7 %s with no view still fails the two foot lines: the strict bar is the default', (k) => {
-    expect(failed(R7[k])).toEqual(['foot-slip', 'foot-drift']);
+  test.each(['A', 'B', 'C'] as const)('r7 %s with no view still fails the foot line of the meta: the strict bar is the default', (k) => {
+    expect(failed(R7[k])).toEqual(['foot-slip']);
+    expect(checkMeta(R7[k]).some((c) => c.id === 'foot-drift')).toBe(false); // read from the frames since 2026-12-22 (clip-gate-steps.test.ts)
   });
 
   test.each(['front', 'back'] as const)('r7 A, B and C as a %s view pass, the two foot lines show as INFO with their numbers', (view) => {
@@ -583,7 +584,7 @@ describe('an in-place front or back walk (the manager, 13.12; amends the slip ru
   });
 
   test('a side view keeps the 10% bar, and so does a meta that names no view', () => {
-    expect(failed({ ...R7.A, view: 'side' })).toEqual(['foot-slip', 'foot-drift']);
+    expect(failed({ ...R7.A, view: 'side' })).toEqual(['foot-slip']);
     expect(checkMeta({ ...R7.A, view: 'side' }).some((c) => c.id === 'cadence')).toBe(false);
     expect(checkMeta(wolf()).some((c) => c.id === 'cadence')).toBe(false);
   });
@@ -643,6 +644,26 @@ describe.skipIf(!ffmpeg)('on a real clip (skipped when ffmpeg or ffprobe is not 
     error.mockRestore();
     expect(existsSync(`${broken}.gate.json`)).toBe(false);
   });
+
+  test('a figure owes its cells in every view, and the log of a take only from the side; a wolf owes neither', () => {
+    const meta = join(dir, 'figure.json');
+    writeFileSync(meta, JSON.stringify(R7.A));
+    const cells = join(import.meta.dirname, 'fixtures/clip-steps/shadow-cells.png');
+    const lines = (...flags: string[]): Record<string, boolean> => {
+      const log = vi.spyOn(console, 'log').mockImplementation(() => undefined);
+      try {
+        main([clip, '--meta', meta, ...flags]);
+      } finally {
+        log.mockRestore();
+      }
+      const { checks } = JSON.parse(readFileSync(gatePath(clip), 'utf8')) as { checks: { id: string; pass: boolean }[] };
+      return Object.fromEntries(checks.filter((c) => ['step-slip', 'foot-hold', 'sheet-shadow', 'foot-drift'].includes(c.id)).map((c) => [c.id, c.pass]));
+    };
+    expect(lines('--view', 'side')).toEqual({ 'step-slip': false, 'sheet-shadow': false });
+    expect(lines('--view', 'front')).toEqual({ 'foot-drift': true, 'foot-hold': false, 'sheet-shadow': false });
+    expect(lines('--view', 'front', '--sheet', cells)).toEqual({ 'foot-drift': true, 'foot-hold': false, 'sheet-shadow': false });
+    expect(lines('--body', 'wolf')).toEqual({ 'foot-drift': false });
+  }, 60_000);
 
   test('--no-reference leaves a failed comparison in the record for the CLI body', () => {
     const meta = join(dir, 'no-refs.json');

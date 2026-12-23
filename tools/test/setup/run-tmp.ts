@@ -51,6 +51,8 @@ export function openRunTmp(base: string = tmpdir()): { dir: string; close: () =>
 }
 
 export default function setup(): () => void {
+  // a shell that names the private record must not have a test read it or write to it; a test that needs one names its own
+  process.env['LOOMVALE_RECORD_DIR'] = '';
   const { close } = openRunTmp();
   // a run that ends without its teardown (an error in the start, an interrupt that still exits)
   process.once('exit', close);
