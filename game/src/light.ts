@@ -319,7 +319,7 @@ export const PAINTED_LIGHTS: Readonly<Record<PaintedLightKind, PaintedLightRow>>
   // a lit window (track #1204): its pool on the ground in front of its wall, a tile across as the light layer's was (POOL_RADIUS.window), and like every night pool at the camera's
   // slant; the colour its lit glass shows (WINDOW.lit), steady, and weaker than a lamp's open glass
   window: { lamp: [0.93, 0.66, 0.23], reach: POOL_WINDOW_REACH, strength: 0.3, flicker: { strength: 0, radius: 0, every: 0 } },
-  // a new level, a finished quest, a safe place (moment-light.ts): gold on the ground for under a second, on its own curve (momentLevel).
+  // a new level (moment-light.ts): gold on the ground for under a second, on its own curve (momentLevel).
   // The brighter of two lights shows, so beside a lit lantern it adds little: the lantern's shadows and the bushes in it keep their look
   moment: { lamp: [0.95, 0.75, 0.2], reach: 0.8, strength: 0.7, flicker: { strength: 0, radius: 0, every: 0 } },
 };

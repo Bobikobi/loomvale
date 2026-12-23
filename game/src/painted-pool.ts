@@ -69,8 +69,6 @@ export interface PoolLight {
   of?: number;
   /** a lit window's glass, half its width and height (art px of the piece): its own light stops at the glass's top and lifts its frame no more than the wall beside it */
   glass?: readonly [number, number];
-  /** a share of its row's reach, 0 to 1; 1 when left out */
-  reach?: number;
   /** a moment's light (moment-light.ts): the ground and the grass take it, no body does, and nothing casts a shadow or a contact in it. Last in the list, one at most */
   brief?: boolean;
 }
@@ -656,7 +654,7 @@ export class PaintedPool {
       const level = flameLevel(row, world.clock, l.seed ?? k);
       const now = lightNow(row, level);
       at.push([Math.round((l.x - ox) * ART), Math.round((l.y - oy) * ART)]);
-      radii.push(Math.round(now.radius * (l.reach ?? 1)));
+      radii.push(Math.round(now.radius));
       const lamp = lampOf(l.kind, l.held);
       gains.push(poolGain(world.base, lightDepth(l, world.night) * now.strength, lamp, noonBound(l.kind) ? world.noon : undefined));
       if (l.brief) continue;

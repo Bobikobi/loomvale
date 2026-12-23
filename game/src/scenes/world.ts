@@ -98,7 +98,7 @@ import { FOG_ATLAS, FOG_ATLAS_W, FOG_FEATHER, FOG_OFFSETS, FOG_TILE, fogPixels }
 import { AIR_DENSITY, BANK_AT, BANK_DRIFT, BANK_PERIOD, BANK_TILE, BANK_WEIGHT, CLOUD_BUCKETS, CLOUD_TILE, bankPixels, cloudBucket, cloudCover, cloudDrift, cloudRows, fogStrength } from '../sky';
 import { DIRS, type Dir } from '../input';
 import { ECHOES, WHISPERS, pickOf } from '../lore';
-import { EffectLayer } from '../effect-layer';
+import { EffectLayer, type LevelPicture } from '../effect-layer';
 import { CAMPFIRE_SPLIT, EFFECTS, LAY, LAY_PAINTED, MOMENTS, groundBits, isEarned, landingDust, largerEarned, momentsOf, spawnsOf, type BurstTexture, type Earned, type MomentAt, type MomentId, type MomentSpawn } from '../effects';
 import { FIRE_ANSWER_LOOK, fireAnswer, newFireAnswer, type FireAnswer } from '../fire-answer';
 import { FightWordLayer, type FightWordPoint } from '../fight-word-layer';
@@ -952,16 +952,12 @@ export class WorldScene extends Phaser.Scene {
     this.makeFx();
     yield;
     this.effects = new EffectLayer(this, { fx: DEPTH.fx, water: DEPTH.fx - 1 }, T);
-    if (app.painted) this.effects.softLight = (foot) => {
-      const key = madeLight(this);
-      // the span is the disc's at the doubled size a thing just made is given
-      return key ? { key, scale: MADE_LIGHT_SPAN / 2 / this.textures.get(key).getSourceImage().width, depth: this.overBodies(foot) } : undefined;
-    };
-    // at night the moment lights the ground through the pool and its picture is not laid (moment-light.ts); with no pool made the picture stays
-    if (app.painted) this.effects.momentLight = (x, foot, scale) => {
-      if (!this.pool || !(this.night > 0)) return 1;
-      this.momentGlow.start(x, foot, scale);
-      return momentPicture(this.night);
+    if (app.painted) this.effects.levelLight = (x, foot) => {
+      const light = this.levelPicture(foot);
+      // at night the level lights the ground through the pool and its picture is not laid (moment-light.ts); with no pool made the picture stays
+      if (!light || !this.pool || !(this.night > 0)) return light;
+      this.momentGlow.start(x, foot);
+      return { ...light, weight: momentPicture(this.night) };
     };
     yield;
     const read = this.b.params.light?.read;
@@ -4578,10 +4574,27 @@ export class WorldScene extends Phaser.Scene {
     return Math.max(foot + feetBelow(this.player), this.player.depth) + OVER_BODY;
   }
 
-  /** the light of a moment on the ground at night */
+  /** A new level's light on a painted land: the smooth light a thing just made has, over the body at `foot`. undefined when its texture could not be made. */
+  private levelPicture(foot: number): LevelPicture | undefined {
+    const key = madeLight(this);
+    // the span is the disc's at the doubled size a thing just made is given
+    return key ? { key, scale: MADE_LIGHT_SPAN / 2 / this.textures.get(key).getSourceImage().width, depth: this.overBodies(foot), weight: 1 } : undefined;
+  }
+
+  /** the light of a new level on the ground at night */
   private readonly momentGlow = new MomentLight();
   /** `testmoment`'s picture, held for a still */
   private stillGlow: Phaser.GameObjects.Image | undefined;
+
+  /** What is left at this hour of a new level's picture, held over her at its fullest (`testmoment=level`). */
+  private holdLevelPicture(up: number, scale: number): void {
+    if (!this.stillGlow) {
+      const light = this.levelPicture(this.player.y);
+      if (!light) return;
+      this.stillGlow = this.add.image(0, 0, light.key).setBlendMode(Phaser.BlendModes.ADD).setDepth(light.depth).setScale(scale * light.scale);
+    }
+    this.stillGlow.setPosition(this.player.x, this.player.y - up).setAlpha(SUCCESS_LIGHT.alpha * momentPicture(this.night));
+  }
 
   /** what was earned in the window now open, waiting for it to close */
   private earned: Earned | undefined;
@@ -5874,11 +5887,7 @@ export class WorldScene extends Phaser.Scene {
     return this.people.filter((p) => n.has(p.texture.key));
   }
 
-  /**
-   * The sprites the night's pool lights by their own normal maps (the depth track, #1204): the player, the animals and the town's people a light reaches, each once its sheet's
-   * map is here (`askNormals`), back to front.
-   */
-  /** The sprites a moment's light would reach and no lasting light does: they stay as the night draws them (PaintedPool `unlit`). A body a lasting light reaches is a caster and keeps its own light. */
+  /** The sprites a new level's light would reach and no lasting light does: they stay as the night draws them (PaintedPool `unlit`). A body a lasting light reaches is a caster and keeps its own light. */
   private unlitBodies(brief: PoolLight, lasting: readonly PoolLight[]): UnlitBody[] {
     const near = [this.player, ...(this.wild?.sprites() ?? []), ...this.townCasters(), ...this.kitCasters(), ...(app.painted?.woodsCasters()?.sprites ?? [])]
       .filter((spr) => spr.active && spr.visible && spr.alpha > 0)
@@ -5894,6 +5903,10 @@ export class WorldScene extends Phaser.Scene {
       .map(({ spr: p }) => ({ key: p.texture.key, frame: p.frame.name, x: p.x, y: p.y, originX: p.flipX ? 1 - p.originX : p.originX, originY: p.originY, scaleX: p.flipX ? -p.scaleX : p.scaleX, scaleY: p.scaleY, rotation: p.rotation }));
   }
 
+  /**
+   * The sprites the night's pool lights by their own normal maps (the depth track, #1204): the player, the animals and the town's people a light reaches, each once its sheet's
+   * map is here (`askNormals`), back to front.
+   */
   private poolCasters(lights: readonly PoolLight[]): PoolCaster[] {
     this.beginCovers();
     try {
@@ -6303,11 +6316,10 @@ export class WorldScene extends Phaser.Scene {
       // a painted land's own houses: each window at its house's share of the night (light.ts houseWindowLights)
       lights.push(...houseWindowLights(painted.windowLamps(), minuteOfDay(this.b, s.tick), this.cameras.main.worldView, painted.houseSeed(), painted.houseDawn()));
       const given = poolLightsUnder(painted.hold, lights);
-      // a moment's light, after every other: `testmoment=level` holds one at her feet for a still
-      const still = MOMENTS[q.get('testmoment') as MomentId]?.parts.find((p) => p.fx === 'light');
-      // and what is left of its picture at this hour
-      if (still) (this.stillGlow ??= this.effects.glow(this.player.x, this.player.y - still.up, still.scale, this.player.y))?.setPosition(this.player.x, this.player.y - still.up).setAlpha(SUCCESS_LIGHT.alpha * momentPicture(this.night));
-      const brief = still && this.night > 0 ? momentPool(...painted.standingSole(this.player), still.scale) : this.momentGlow.at(this.time.now);
+      // a new level's light, after every other: `testmoment=level` holds one at her feet for a still
+      const still = q.get('testmoment') === 'level' ? MOMENTS.level.parts.find((p) => p.fx === 'light') : undefined;
+      if (still) this.holdLevelPicture(still.up, still.scale);
+      const brief = still && this.night > 0 ? momentPool(...painted.standingSole(this.player)) : this.momentGlow.at(this.time.now);
       // the people's night lift: a twin of the figure and of the town's people, each at the lift of this hour faded out by the pool's level at his feet (BODY_NIGHT, off: none made)
       const ground = painted.groundLight();
       const noonLight = painted.noonLight();
@@ -6673,7 +6685,9 @@ export class WorldScene extends Phaser.Scene {
 
   /** A soft light on the thing just made: it rises, holds and fades within `SUCCESS_LIGHT_MS`, then is gone (the layer's `light`). `foot` is the thing's lowest edge. */
   private successLight(x: number, y: number, foot: number): void {
-    this.effects.light(x, y, 2, foot);
+    const soft = app.painted ? madeLight(this) : undefined;
+    if (soft) this.effects.light(x, y, MADE_LIGHT_SPAN / this.textures.get(soft).getSourceImage().width, soft)?.setDepth(this.overBodies(foot));
+    else this.effects.light(x, y, 2);
   }
 
   /** A little lift of every new item over the player's head, and a cloud when something is built. */

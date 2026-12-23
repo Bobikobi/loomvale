@@ -150,7 +150,7 @@ function fakeScene(textures: string[]) {
       },
       image: (x: number, y: number, key: string) => {
         const o: Record<string, unknown> = { x, y, key };
-        p = chain(Object.assign(o, { setDepth: (d: number) => { o.depth = d; return p; } }));
+        p = chain(o);
         made.push({ kind: 'image', key, obj: o });
         return p;
       },
@@ -201,17 +201,6 @@ describe('the layer lays a moment\'s parts', () => {
     expect(layer.moment('level', { x: 50, y: 100 }, 0, true)).toEqual(['light', 'burst', 'burst']);
     expect(made.find((m) => m.key === 'fx-glow')?.obj).toMatchObject({ x: 50, y: 88 });
     expect(explode).toEqual([['fx-spark', 10, 50, 90], ['fx-mote', 6, 50, 86]]);
-  });
-
-  it('a painted land lays its own smooth light for a level, a finished quest and a safe place, over the body', () => {
-    for (const id of ['level', 'quest-done', 'safe'] as const) {
-      const { scene, made } = fakeScene([...ALL, 'fx-air-made']);
-      const layer = new EffectLayer(scene as never, 9800, 16);
-      layer.softLight = (foot) => ({ key: 'fx-air-made', scale: 0.1, depth: foot + 1 });
-      expect(layer.moment(id, { x: 50, y: 100 }, 0, true)[0]).toBe('light');
-      expect(made.some((m) => m.key === 'fx-glow')).toBe(false);
-      expect(made.find((m) => m.key === 'fx-air-made')?.obj).toMatchObject({ x: 50, depth: 101 });
-    }
   });
 
   it('with the motion group off only the light and the flash play', () => {

@@ -138,7 +138,7 @@ describe("a moment's light in the pool", () => {
     const { fill, steadyFill, contactFill, herCast } = r.pool.counters;
     let lit = 0;
     for (let t = 0; momentShare(t) !== undefined; t += 16) {
-      const stamps = r.frame(0.5, { light: momentPool(100, 90, 2.5, momentShare(t)) });
+      const stamps = r.frame(0.5, { light: momentPool(100, 90, momentShare(t)) });
       // every stamp of a frame without it, and its own box
       if (stamps.length) { lit++; expect(stamps).toHaveLength(plain.length + 1); }
       expect(r.pool.lastLights.map((l) => l.kind)).toEqual(['lamp', 'lamp', 'lamp']);
@@ -155,7 +155,7 @@ describe("a moment's light in the pool", () => {
     const r = settled();
     const boxes = () => (r.pool as unknown as { boxes: unknown[] }).boxes.filter(Boolean).length;
     expect(boxes()).toBe(4);
-    r.frame(0.5, { light: momentPool(100, 90, 1.5) });
+    r.frame(0.5, { light: momentPool(100, 90, 0.5) });
     expect(boxes()).toBe(4);
   });
 
@@ -164,7 +164,7 @@ describe("a moment's light in the pool", () => {
     for (const share of [undefined, 0.5]) {
       const without = rig();
       const r = rig();
-      const light = momentPool(100, 90, 2.5);
+      const light = momentPool(100, 90);
       for (let i = 0; i < 12; i++) { without.frame(share, { light }); r.frame(share, { light, unlit: [body] }); }
       const again = (g: ReturnType<typeof rig>, unlit?: UnlitBody[]) => { (g.pool as unknown as { drawn: string }).drawn = ''; return g.frame(share, { light, unlit }); };
       expect(again(r, [body])).toHaveLength(again(without).length + 1);

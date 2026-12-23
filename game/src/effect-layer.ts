@@ -62,6 +62,14 @@ const FEET_SPREAD = 0.35;
 /** How far under a thrown bit's spot, in tiles, its ground row lies when the caller says none: the work's spots stand 0.6 down their tile, so it is just past the tile's foot, in front of the thing struck. */
 const BITS_DROP = 0.45;
 
+/** A new level's smooth light on a painted land (EffectLayer.levelLight). */
+export interface LevelPicture {
+  key: string;
+  scale: number;
+  depth: number;
+  weight: number;
+}
+
 /** The ring's colour (the core palette's paper, as `splashAt` drew it). */
 const RING_RGB = 0xf5f4ef;
 
@@ -76,10 +84,11 @@ export class EffectLayer {
    * emitters are 16 px air and stay cut. False when it could not, and nothing is thrown.
    */
   thrower?: (texture: BurstTexture, style: BurstStyle, x: number, y: number, ground: number, n: number) => boolean;
-  /** Set by a painted land: the smooth light it lays in place of the stepped `fx-glow` (hidden there), its scale for one of that disc's, and its depth over what has its foot at `foot`. */
-  softLight?: (foot: number) => { key: string; scale: number; depth: number } | undefined;
-  /** Set by a painted land: a moment's light begins at a foot; it answers how much of the added picture is still laid (0 at night, when the pool lights the ground instead). */
-  momentLight?: (x: number, foot: number, scale: number) => number;
+  /**
+   * Set by a painted land: the smooth light of a new level at a foot, its texture, its scale for one of `fx-glow`'s, its depth, and the share of its strength still laid (`weight`, 0 at night, when the
+   * pool lights the ground instead). No other moment has one: a finished quest and a safe place keep the stepped disc, which a painted land hides.
+   */
+  levelLight?: (x: number, foot: number) => LevelPicture | undefined;
   /** Set by a painted land with the thrower: `n` rings of a kind on its water, smooth, for the layer's are squares of the 16 px grid. */
   ringer?: (kind: WaterRing, x: number, y: number, n: number) => void;
   /** every moment played, oldest first, with the parts it could lay (for a test and the e2e); cleared with the layer */
@@ -186,10 +195,10 @@ export class EffectLayer {
     }
   }
 
-  /** The soft light on a thing just made or a body that rose: it rises, holds and fades within `SUCCESS_LIGHT_MS`, then is gone. `foot` is the lowest edge of what it lies on, `weight` a share of its strength. */
-  light(x: number, y: number, scale: number, foot: number, weight = 1): Phaser.GameObjects.Image | undefined {
-    const img = this.glow(x, y, scale, foot);
-    if (!img) return undefined;
+  /** The soft light on a thing just made or a body that rose: it rises, holds and fades within `SUCCESS_LIGHT_MS`, then is gone. `weight` is a share of its strength. */
+  light(x: number, y: number, scale = 2, key = 'fx-glow', weight = 1): Phaser.GameObjects.Image | undefined {
+    if (!this.scene.textures.exists(key)) return undefined;
+    const img = this.scene.add.image(x, y, key).setBlendMode(Phaser.BlendModes.ADD).setDepth(this.depth).setAlpha(0).setScale(scale);
     this.scene.tweens.chain({
       targets: img,
       tweens: [
@@ -200,14 +209,6 @@ export class EffectLayer {
       onComplete: () => img.destroy(),
     });
     return img;
-  }
-
-  /** The picture of `light`, not yet seen (alpha 0). undefined when its texture is not made. */
-  glow(x: number, y: number, scale: number, foot: number): Phaser.GameObjects.Image | undefined {
-    const soft = this.softLight?.(foot);
-    const key = soft?.key ?? 'fx-glow';
-    if (!this.scene.textures.exists(key)) return undefined;
-    return this.scene.add.image(x, y, key).setBlendMode(Phaser.BlendModes.ADD).setDepth(soft?.depth ?? this.depth).setAlpha(0).setScale(scale * (soft?.scale ?? 1));
   }
 
   /** A struck body shows white for `ms`: a white copy follows its frame and place over it, fading, and goes (the body's own tint is untouched). */
@@ -263,8 +264,10 @@ export class EffectLayer {
         this.ring(spot.x, spot.y, now);
         laid.push('ring');
       } else if (part.fx === 'light') {
-        const weight = this.momentLight?.(spot.x, spot.y, part.scale) ?? 1;
-        if (weight <= 0 || this.light(spot.x, spot.y - part.up, part.scale, spot.y, weight)) laid.push('light');
+        const own = id === 'level' ? this.levelLight?.(spot.x, spot.y) : undefined;
+        if (!own) {
+          if (this.light(spot.x, spot.y - part.up, part.scale)) laid.push('light');
+        } else if (own.weight <= 0 || this.light(spot.x, spot.y - part.up, part.scale * own.scale, own.key, own.weight)?.setDepth(own.depth)) laid.push('light');
       } else if (spot.body) {
         this.flash(spot.body, part.ms, now);
         laid.push('flash');
