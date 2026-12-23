@@ -52,7 +52,7 @@ import { checkSideReach } from './side-reach-check';
 import { checkFacing } from './facing-check';
 import { checkObjectSizes } from './object-sizes-check';
 import { emissiveFileOf, emitterProblem, maskProblem } from './kit/emissive';
-import { DOMED_CROWNS, domeProblem, mapClash, normalFileOf, normalProblem, normalsCover, paintedMapProblem, paintedSheetsOf, readNormalsLock, partnerOf, pieceOf } from './kit/normals';
+import { domeProblem, mapClash, normalFileOf, normalProblem, normalsCover, paintedMapProblem, paintedSheetsOf, readNormalsLock, partnerOf, pieceOf } from './kit/normals';
 import { LOCK_FILE, REPO_ROOT, loadAll, toRepoPath, type Issue } from './load';
 import { baseOf } from './material';
 import { checkHazards } from './hazards';
@@ -1336,7 +1336,7 @@ export function checkPaintedNormals(root = REPO_ROOT): Issue[] {
   for (const p of paintedSheetsOf(root)) {
     const problem = paintedMapProblem(lock, p);
     if (problem) out.push({ file: toRepoPath(p.sheet), where: `normals.${p.key}`, message: `${p.key} ${problem}`, level: 'error' });
-    if (problem || DOMED_CROWNS.has(p.key)) continue;
+    if (problem) continue;
     const { trees, pieces } = JSON.parse(readFileSync(p.data, 'utf8')) as { trees?: SheetPiece[]; pieces?: SheetPiece[] };
     const [pic, map] = [readPng(p.sheet), readPng(p.map)];
     for (const q of trees ?? pieces ?? []) {
