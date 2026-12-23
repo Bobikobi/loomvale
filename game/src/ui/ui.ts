@@ -27,6 +27,7 @@ import { app } from '../app';
 import type { Button } from '../input';
 import { watchLine } from '../line-watch';
 import type { RemoteSession } from '../remote';
+import { slideOut } from './slide-out';
 import { fireWarning, nextLogClock, woodToFeed } from '../fires';
 import type { GameSession } from '../session-surface';
 import {
@@ -266,7 +267,7 @@ export class UI {
     const i = this.layers.indexOf(layer);
     if (i < 0) return;
     this.layers.splice(i, 1);
-    layer.el.remove();
+    if (!slideOut(layer.el)) layer.el.remove();
     layer.behind?.remove();
     if (playClose && layer.windowSound) sound.sfx('back', { gain: UI_CUE_GAIN });
     const menu = this.layers.at(-1)?.menu;

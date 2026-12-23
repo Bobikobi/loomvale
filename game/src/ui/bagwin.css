@@ -606,3 +606,119 @@
     flex-shrink: 1;
   }
 }
+
+/* ------------------------------------------------------------ the window in motion: it settles open, light runs the carved frame, a grade's light breathes.
+   It leaves by slide-out.ts. Every rule that moves stands under the motion the phone and the player allow (settings.css says why both),
+   so with motion off the window is the one drawn above. */
+
+/* A band of light, seen only where the frame is: its mask is the frame's own pictures, at the places and sizes of `.panel.bagwin::after` */
+.panel.bagwin > .bw-light {
+  position: absolute;
+  inset: 0;
+  z-index: 4;
+  overflow: hidden;
+  pointer-events: none;
+  mask:
+    url('/ui/window/theme-c/crest.png') center 0 / 140px 38px no-repeat,
+    url('/ui/window/theme-c/tl.png') left top / 88px 84px no-repeat,
+    url('/ui/window/theme-c/tr.png') right top / 88px 84px no-repeat,
+    url('/ui/window/theme-c/bl.png') left bottom / 88px 82px no-repeat,
+    url('/ui/window/theme-c/br.png') right bottom / 88px 82px no-repeat,
+    url('/ui/window/theme-c/cord-h.png') left top / 192px 24px repeat-x,
+    url('/ui/window/theme-c/cord-h.png') left bottom / 192px 24px repeat-x,
+    url('/ui/window/theme-c/cord-v.png') left top / 24px 192px repeat-y,
+    url('/ui/window/theme-c/cord-v.png') right top / 24px 192px repeat-y;
+}
+
+/* the grade's light rises from its bar at the cell's foot, on a layer of its own: only its strength moves, and at its lowest the cell is as drawn */
+.panel.bagwin :is(.bw-item, .worn-stage .kit-slot):is(.r-uncommon, .r-rare, .r-legendary)::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  box-shadow: inset 0 -14px 16px -10px var(--well-grade);
+  opacity: 0;
+}
+
+@media (max-width: 899px) {
+  .panel.bagwin > .bw-light {
+    mask-size: 0 0, 28px 28px, 28px 28px, 28px 28px, 28px 28px, auto 6px, auto 6px, 6px auto, 6px auto;
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  :root:not([data-motion='reduced']) .panel.bagwin {
+    animation: bag-settle 260ms cubic-bezier(0.2, 0.8, 0.2, 1);
+  }
+
+  :root:not([data-motion='reduced']) .panel.bagwin::after {
+    animation: bag-frame-settle 300ms ease-out;
+  }
+
+  :root:not([data-motion='reduced']) .panel.bagwin > .bw-light::before {
+    content: '';
+    position: absolute;
+    left: 0;
+    right: 0;
+    top: 0;
+    height: 36px;
+    translate: 0 -120px;
+    background: color-mix(in srgb, var(--ui-gold-6) 45%, transparent);
+    box-shadow: 0 0 48px 30px color-mix(in srgb, var(--ui-gold-6) 32%, transparent);
+    animation: bag-light-run 7.4s cubic-bezier(0.4, 0.1, 0.6, 0.9) 300ms infinite;
+  }
+
+  :root:not([data-motion='reduced']) .panel.bagwin :is(.bw-item, .worn-stage .kit-slot):is(.r-uncommon, .r-rare, .r-legendary)::before {
+    animation: bag-grade-breathe 3.4s ease-in-out infinite alternate;
+  }
+
+  /* not all in one breath */
+  :root:not([data-motion='reduced']) .panel.bagwin :is(.bw-item, .worn-stage .kit-slot):is(.r-uncommon, .r-rare, .r-legendary):nth-child(3n)::before {
+    animation-delay: -1.3s;
+  }
+
+  :root:not([data-motion='reduced']) .panel.bagwin :is(.bw-item, .worn-stage .kit-slot):is(.r-uncommon, .r-rare, .r-legendary):nth-child(3n + 1)::before {
+    animation-delay: -2.6s;
+    animation-duration: 4.1s;
+  }
+}
+
+@media (hover: hover) and (prefers-reduced-motion: no-preference) {
+  :root:not([data-motion='reduced']) .panel.bagwin :is(.bw-item:not(.lifted, .dim), .worn-stage .kit-slot:not(.empty, [aria-expanded='true'])) {
+    transition: translate 140ms ease-out, filter 140ms ease-out;
+  }
+
+  :root:not([data-motion='reduced']) .panel.bagwin :is(.bw-item:not(.lifted, .dim), .worn-stage .kit-slot:not(.empty, [aria-expanded='true'])):hover {
+    translate: 0 -2px;
+    filter: brightness(1.2);
+  }
+}
+
+@keyframes bag-settle {
+  from {
+    opacity: 0;
+    translate: 28px 0;
+  }
+}
+
+@keyframes bag-frame-settle {
+  from {
+    scale: 1.025;
+  }
+}
+
+@keyframes bag-light-run {
+  from {
+    translate: 0 -120px;
+  }
+  62%,
+  to {
+    translate: 0 calc(100vh + 120px);
+  }
+}
+
+@keyframes bag-grade-breathe {
+  to {
+    opacity: 0.8;
+  }
+}

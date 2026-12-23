@@ -78,6 +78,8 @@ function panel(ui: UI, title: string, cls = '', options: { subtitle?: string; ac
   const titleEl = h('div', { class: 'panel-head' }, h('h2', { class: 'ui-plaque' }, title), subtitle ? h('p', { class: 'panel-sub' }, subtitle) : null);
   const closeBtn = button('Close', () => ui.pop(layer), 'close small');
   const box = h('div', { class: `panel ui-window ${cls}`.trim(), role: 'dialog', 'aria-label': title, tabindex: '-1' }, header ? h('header', null, titleEl, closeBtn) : null, body);
+  // the light that runs the Gear window's carved frame (bagwin.css, the window in motion)
+  if (cls.includes('bagwin')) box.append(h('i', { class: 'bw-light', 'aria-hidden': 'true' }));
   const el = h('div', { class: 'layer panel-layer' }, box);
   // a press that began inside and ended outside (text selected with a drag) is no click outside
   let pressed: EventTarget | null = el;
