@@ -58,6 +58,15 @@ describe('a worn tool put down', () => {
     expect(pickup(down).player).toMatchObject({ bag: { [AXE]: 1 }, wear: { [AXE]: 5 } });
   });
 
+  test('two that make exactly one whole tool of uses leave one new unit and no empty entry', () => {
+    const down = drop(holding(1, 30), 1);
+    down.player.bag[AXE] = 1;
+    down.player.wear[AXE] = uses - 30;
+    const both = drop(down, 1);
+    expect(both.player.ground![groundKey(both.player.at)]).toEqual({ [AXE]: 1 });
+    expect(both.player.groundWear).toEqual({});
+  });
+
   test('keeps its wear when the map moves under it', () => {
     const down = drop(holding(1, 30), 1);
     const moved = adaptState(bundle, { ...down, frame: 1 })!;

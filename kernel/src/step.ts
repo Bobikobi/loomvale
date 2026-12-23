@@ -2474,6 +2474,7 @@ function drop(ctx: Ctx, itemId: string, qty: number): void {
     const key = groundKey(p.at);
     const pile = p.ground![key]!;
     joinWear(ctx, ((p.groundWear ??= {})[key] ??= {}), itemId, uses, () => (pile[itemId]! -= 1));
+    if (Object.keys(p.groundWear[key]!).length === 0) delete p.groundWear[key];
   }
 }
 

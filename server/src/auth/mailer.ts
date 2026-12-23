@@ -54,7 +54,10 @@ export function resendMailer(config: ResendConfig, send: typeof fetch = fetch): 
       if (!response.ok) {
         // Resend's own message names the cause (an unverified domain, a bad address); it never echoes the key
         const detail = await response.text().catch(() => '');
-        throw new MailRefused(`resend refused the message (${response.status}): ${detail.slice(0, 200)}`);
+        const why = `(${response.status}): ${detail.slice(0, 200)}`;
+        // a 4xx is the provider's no; a 5xx may come from a gateway in front of it after the mail was queued, so it says nothing
+        if (response.status < 500) throw new MailRefused(`resend refused the message ${why}`);
+        throw new Error(`resend did not answer for the message ${why}`);
       }
     },
   };
