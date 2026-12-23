@@ -20,10 +20,11 @@ const fell = Object.entries(sprites).filter(([, s]) => s.clip?.verb === 'fell' &
 function empty(name: string): number[] {
   const s = sprites[name]!;
   const png = readPng(join(KIT, s.file));
-  const cols = s.cols ?? s.frames;
+  const frames = s.frames ?? 1;
+  const cols = s.cols ?? frames;
   const px = (f: number, x: number, y: number) => ((Math.floor(f / cols) * s.h + y) * png.width + (f % cols) * s.w + x) * 4;
   const out: number[] = [];
-  for (let f = 0; f < s.frames; f++) {
+  for (let f = 0; f < frames; f++) {
     const at = s.clip?.hand?.[f];
     if (!at || !s.clip?.hand_tool?.[f]) { out.push(f); continue; }
     let drawn = 0;
