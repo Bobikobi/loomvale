@@ -15,19 +15,19 @@ import { type Bundle, type SpriteInfo, minuteOfDay, walkStepMs } from '@game/ker
 import { app } from '../app';
 import { sound } from '../audio';
 import { uiOriginals } from '../cast-scale-ui';
-import { FOOD_PROPS, HOME_PROPS, NATIVE, keeperScale, nativeEntries } from '../room-native';
+import { FOOD_PROPS, HOME_PROPS, NATIVE, clipSole, keeperScale, nativeEntries, nativeStep } from '../room-native';
 import { CELLAR_LIGHT, GLOW_DEPTH, type RoomLight, SHADE_DEPTH, STOVE_LIGHT, glowCrop, nightBox, roomShade, shadeUnder } from '../room-shade';
 import { roomCentreY, roomZoom } from '../room-view';
 import { HouseRoom, type RoomSheet, houseKey, houseLights, houseUrl, pictureBox } from '../house-room';
 import { BODY, CELL, HOUSES, type House, houseBlocked, houseFaces, houseStairsTop } from '../room-house';
 import { type Outside, windowLook } from '../room-window';
-import { type ClipSprite, type ClipSprites, clipFor, loopFrame } from '../clips';
-import { isBaseFigure } from '../figure-base';
 import { BARREL, BED, DESK, HOME_BACK_ROWS, HOME_COLS, HOME_ROWS, type HomeFace, LAMP, SHELF, STAIRS, STAIRS_TOP, CELLAR_LINE, WALL_PIECE, homeBlocked, homeFaces } from '../room-home';
 import { ROOM_DOORS } from '../room-door';
 import { RICH, T } from '../config';
+import { type ClipSprite } from '../clips';
+import { roomFigure } from '../figure-base';
 import { standTall } from '../contact';
-import { adopt, densityOf, footOrigin, kitImage, kitSprite, retex, standingRows } from '../kitart';
+import { adopt, densityOf, footOrigin, kitImage, kitSprite, retex, retexAt, standingRows, unitOf } from '../kitart';
 import { ART_PX, Walker, agrees, facing8For, facingFor, type Facing8 } from '../walking';
 import { DIRS, type Dir } from '../input';
 import type { GameSession } from '../session-surface';
@@ -643,32 +643,48 @@ export class RoomScene extends Phaser.Scene {
     this.follow();
   }
 
-  /** The figure in a house: the clip sheets, which are drawn as tall as the house's people, whole; a body with no clip of its own keeps its walk sheet at that height. */
-  private houseFrame(stride?: number): void {
+  /** When she came to stand as she does, scene ms: her breathing begins on its first frame at every stop and turn, as in the valley. */
+  private stoodFrom = 0;
+
+  /**
+   * The figure on the sheets the valley stands and walks her on, at the size they are drawn for as the room's pieces are (a painted land's own entry is reduced for its view). False where
+   * only the walk sheet can show: the pixel ground, or a look with no such sheet.
+   */
+  private clipFrame(): boolean {
     const s = app.session;
-    if (!s) return;
-    const verb = this.body.moving ? 'jog' : 'idle';
-    const clip = isBaseFigure(this.b, s.state, window.location.search) ? clipFor(this.b.sprites as ClipSprites, verb, s.state.player.race, this.facing) : undefined;
+    if (!s || !app.painted) return false;
+    const sprites = this.b.sprites as Record<string, ClipSprite>;
+    const drawn = (key: string): ClipSprite => (uiOriginals.get(key) as ClipSprite | undefined) ?? sprites[key]!;
+    const walked = this.body.walked * nativeStep(this.b.sprites, uiOriginals, s.state.player.race, this.facing);
+    const found = roomFigure(this.b, s.state, this.facing, window.location.search, (key) => this.textures.exists(key), { moving: this.body.moving, walked, now: RICH.motion ? this.time.now - this.stoodFrom : 0 });
+    if (!found) return false;
     const p = this.player;
-    if (clip && this.textures.exists(clip.key)) {
-      // the ground a pose covers as the sheet is drawn: a painted land's own entry is reduced for the valley, and in a house nothing is
-      const drawn = (uiOriginals.get(clip.key) ?? this.b.sprites[clip.key]) as ClipSprite | undefined;
-      const pose = (drawn?.clip?.travel_mpx ?? 0) / 1000;
-      const frame = pose > 0 ? Math.floor(this.body.walked / pose) % clip.frames : RICH.motion ? loopFrame(this.time.now, clip) : 0;
-      if (p.texture.key !== clip.key || Number(p.frame.name) !== frame) p.setTexture(clip.key, frame);
-      p.setOrigin(0.5, SOLE).setScale(1 / 4).setFlipX(clip.flip);
-      return;
+    if (!this.body.moving && (p.texture.key !== found.key || p.flipX !== found.flip)) {
+      this.stoodFrom = this.time.now;
+      found.frame = 0;
     }
+    if (p.texture.key === found.key && Number(p.frame.name) === found.frame && p.flipX === found.flip) return true;
+    const info = drawn(found.key);
+    const scale = (info.clip?.fit_permille ?? 1000) / 1000 / info.density;
+    retexAt(p, found.key, found.frame, scale).setOrigin(0.5, this.house ? SOLE : clipSole(info.h, scale)).setFlipX(found.flip);
+    return true;
+  }
+
+  /** In a house a body with no sheet of its own that stands or walks keeps its walk sheet, a body tall, the soles on the ground point. */
+  private houseWalk(stride?: number): void {
+    const p = this.player;
     const walk = this.world.playerFrame(this.facing, 'walk', this.look);
     const info = this.b.sprites[walk.key];
     if (!walk.key || !info) return;
     p.setTexture(walk.key, stride ?? standingFrame(info, info.frames >= 3 ? 1 : 0)).setFlipX(walk.flip);
     const tall = standTall(standingRows(p.texture), BODY);
-    if (tall) p.setOrigin(0.5, tall.origin).setScale(tall.scale);
+    if (tall) p.setOrigin(0.5, tall.origin).setData('base', tall.scale).setScale(tall.scale);
   }
 
   private faceFrame(frame?: number): void {
-    if (this.house) return this.houseFrame(frame);
+    if (this.clipFrame()) return;
+    if (this.house) return this.houseWalk(frame);
+    this.player.setOrigin(0.5, 1);
     const look = agrees(this.look, this.facing) ? this.look : this.facing;
     const frame8 = this.world.playerFrame(this.facing, 'walk', look);
     if (!frame8.key) return;
@@ -716,8 +732,8 @@ export class RoomScene extends Phaser.Scene {
       return;
     }
     if (!this.body.moving && !was && !turned) {
-      // a house's figure breathes while it stands
-      if (this.house) this.houseFrame();
+      // she breathes while she stands, as in the valley
+      this.clipFrame();
       return;
     }
     this.drawBody();
@@ -759,9 +775,10 @@ export class RoomScene extends Phaser.Scene {
     }
     // the fight's ring (target-ring.ts, drawn only while a fight runs) under the figure, and while the counter is faced a second one round the keeper: the counter hides their feet, so it is drawn over the counter (4.1)
     // the room stands the frame's bottom edge on the ground point, so the feet are as far above it as the sheet has room under them
-    // in a house the origin is the soles themselves (houseFrame)
-    const room = this.house ? 0 : 1 - footOrigin(this.world.playerFrame(this.facing, 'walk', this.look).key);
-    const at: RingAt[] = [{ x: this.player.x, y: this.player.y - room * this.player.displayHeight, wide: RING.wide }];
+    // in a house the origin is the soles themselves (clipFrame, houseWalk)
+    const walk = this.world.playerFrame(this.facing, 'walk', this.look).key;
+    const under = this.house ? 0 : (1 - footOrigin(walk)) * (unitOf(this.sheet(walk))?.h ?? 0);
+    const at: RingAt[] = [{ x: this.player.x, y: this.player.y - under, wide: RING.wide }];
     if (show) at.push({ x: this.keeper.x, y: this.keeper.y, wide: RING.wide, depth: 4.2 });
     this.rings.show(at, this.time.now, RICH.motion);
   }

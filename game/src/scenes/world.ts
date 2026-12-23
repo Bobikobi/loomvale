@@ -104,7 +104,7 @@ import { FIRE_ANSWER_LOOK, fireAnswer, newFireAnswer, type FireAnswer } from '..
 import { FightWordLayer, type FightWordPoint } from '../fight-word-layer';
 import { FoeBarLayer, type FoeBarPoint } from '../foe-bar-layer';
 import { FIRE_LOOKS, FIRE_RISE, FIRE_SHARE, TOO_DARK, type FireStage, feedTooLate, fireName, fireSpot, fireStage, holdsKindling, readable, woodToFeed, type FireLook } from '../fires';
-import { BASE_FRAME, bareSheet, isBaseFigure, restSheet, walkLookSheet } from '../figure-base';
+import { BASE_FRAME, WAKE_HOLD_MS, bareSheet, figureSheets, isBaseFigure, restSheet, walkLookSheet } from '../figure-base';
 import { emptySlots, slotContent } from '../places';
 import { buildingCard, creditCard, makerName, namedBuildings, nameShownAt, type NamedBuilding } from '../building-names';
 import { EDGE_PX } from '../pathedge';
@@ -155,7 +155,8 @@ import { peekOnStep, type Tile } from '../peek';
 import { MazePeek } from './peek';
 import { GradePass, installGrade } from '../painted-grade';
 import { gradeAt } from '../grade-shader';
-import { lightRowsOf } from '../painted-table';
+import { eveningOf, eveningShows } from '../evening';
+import { eveningRowsOf } from '../painted-table';
 import { FishingView } from './fishing-view';
 import { WorkToolView } from './work-tool';
 import { FISH_CAST_MS, FISH_REEL_MS } from '../fishing';
@@ -604,7 +605,14 @@ export class WorldScene extends Phaser.Scene {
   private hurtEdge: Phaser.GameObjects.Image | undefined;
   /** the painted valley's one grade pass over the whole frame (painted-grade.ts); none on the classic door */
   private grade: GradePass | undefined;
-  private gradeRows: ReturnType<typeof lightRowsOf> | undefined;
+  /** the land's rows for each evening, built once, and the ones of the day's own evening (evening.ts), with the day, the sky and the clouds they were chosen by */
+  private evenings: ReturnType<typeof eveningRowsOf> | undefined;
+  private gradeRows: ReturnType<typeof eveningRowsOf>['calm'] | undefined;
+  private eveningDay = -1;
+  private eveningSky: WeatherName | undefined;
+  private eveningCloud = -1;
+  /** the sky it was chosen by was the day's own: the last state a server answered with may be from the day before */
+  private eveningFresh = false;
   private frameLook = { strength: 0.3, radius: 0.8 };
   private frameKey = '';
   /** the zoom the screen's size asks for, and whether the camera is held close on the returners' stone instead */
@@ -991,7 +999,7 @@ export class WorldScene extends Phaser.Scene {
     }
     yield;
     this.buildNodes();
-    this.kitFeet = app.painted ? kitFeetOf(this.b, (ref) => this.readKitFoot(ref)) : undefined;
+    this.kitFeet = app.painted ? kitFeetOf(this.b, (ref, lying) => this.readKitFoot(ref, lying), app.painted.hearth()) : undefined;
     yield;
     this.buildNpcs();
     this.buildWalker();
@@ -1141,6 +1149,7 @@ export class WorldScene extends Phaser.Scene {
     this.update(this.game.loop.time, 16);
     cam.setVisible(true);
     app.world = this;
+    if (app.picked) this.askFigure(app.picked.race, app.picked.look);
     performance.mark('boot:title');
     app.ui.worldReady();
   }
@@ -1578,7 +1587,7 @@ export class WorldScene extends Phaser.Scene {
   }
 
   /** The first kit frame as loaded by Phaser, whether it came loose or from the atlas. */
-  private readKitFoot(ref: string): Foot | undefined {
+  private readKitFoot(ref: string, lying = false): Foot | undefined {
     const info = this.b.sprites[ref];
     if (!info || !this.textures.exists(ref)) return undefined;
     const frame = this.textures.getFrame(ref, info.frames > 1 ? 0 : undefined);
@@ -1590,7 +1599,7 @@ export class WorldScene extends Phaser.Scene {
     const ctx = canvas.getContext('2d', { willReadFrequently: true });
     if (!ctx) return undefined;
     ctx.drawImage(frame.source.image as CanvasImageSource, cutX, cutY, w, h, 0, 0, w, h);
-    return footOf(ctx.getImageData(0, 0, w, h).data, w, h, (ART_PX / T) / drawnDensity(ref));
+    return footOf(ctx.getImageData(0, 0, w, h).data, w, h, (ART_PX / T) / drawnDensity(ref), lying);
   }
 
   /**
@@ -3014,7 +3023,7 @@ export class WorldScene extends Phaser.Scene {
     const m = app.painted;
     if (!g || !m) return;
     const cam = this.cameras.main;
-    const rows = (this.gradeRows ??= lightRowsOf(m.scene));
+    const rows = (this.gradeRows ??= (this.evenings ??= eveningRowsOf(m.scene)).calm);
     const row = m.hold.has('grade') ? undefined : gradeAt(rows, Math.floor(m.minuteNow()));
     if (!row) return g.set({ ...g.grade, k: 0 }, 0.5, 0.5, 1);
     const v = cam.worldView;
@@ -3134,6 +3143,8 @@ export class WorldScene extends Phaser.Scene {
     this.session = session;
     this.resetFireAnswerClocks();
     if (!session.started) sound.weather(0, 0, false);
+    // her own standing and walking sheets first, then every other clip
+    if (app.painted) this.askSheets(figureSheets(this.b, session.state, window.location.search));
     this.loadClips(session.state.player.race);
     this.auto = null;
     this.earned = undefined;
@@ -3202,11 +3213,59 @@ export class WorldScene extends Phaser.Scene {
     this.idleSince = this.time.now;
     this.blinkUntil = 0;
     this.cameras.main.startFollow(this.player, true);
-    // waking up: the valley comes out of the dark
-    if (RICH.light) this.cameras.main.fadeIn(600, 27, 26, 46);
+    this.wakeUp(session);
     this.wasNight = undefined;
     this.bedNow = undefined;
     this.refresh();
+  }
+
+  /** When the waking began to wait in the dark for her own sheets (`wakeUp`), scene ms; undefined when it does not. */
+  private wakeHeld: number | undefined;
+
+  /** Waking up: the valley comes out of the dark once her own sheets are here, so neither the first thing seen nor the first step is the race's retired walk sheet (`figureSheets`). */
+  private wakeUp(s: GameSession): void {
+    performance.mark('wake');
+    this.wakeHeld = undefined;
+    if (this.figureHere(s)) return this.wakeLight();
+    this.wakeHeld = this.time.now;
+    this.cameras.main.fadeOut(1, 27, 26, 46);
+  }
+
+  /** One frame of that wait: it ends when the sheets land, or after `WAKE_HOLD_MS` whatever happened to them. True while it is dark: the world's clock stands, so nothing comes at her unseen. */
+  private holdWake(s: GameSession): boolean {
+    if (this.wakeHeld === undefined) return false;
+    const held = this.time.now - this.wakeHeld;
+    if (!this.figureHere(s) && held < WAKE_HOLD_MS) return true;
+    this.wakeHeld = undefined;
+    this.faceFrame();
+    this.wakeLight();
+    return false;
+  }
+
+  private wakeLight(): void {
+    performance.mark('wake:light');
+    if (RICH.light) this.cameras.main.fadeIn(600, 27, 26, 46);
+    else this.cameras.main.resetFX();
+  }
+
+  /** Whether every sheet she stands and walks on is here; true where the look has none to wait for, and on the pixel ground, which stands her on the walk sheet. */
+  private figureHere(s: GameSession): boolean {
+    return !app.painted || figureSheets(this.b, s.state, window.location.search).every((key) => this.textures.exists(key));
+  }
+
+  /** The race card picked on the title: her sheets come in while the player reads the cards. */
+  askFigure(race: string, look: number): void {
+    this.askSheets(figureSheets(this.b, { player: { race, look, worn: {} } } as unknown as GameSession['state'], window.location.search));
+  }
+
+  /** Asks the loader for the sheets that are not here yet, ahead of whatever is asked for next. */
+  private askSheets(refs: readonly string[]): void {
+    const missing = refs.filter((ref) => !this.textures.exists(ref));
+    for (const ref of missing) {
+      const info = this.b.sprites[ref]!;
+      this.load.spritesheet(ref, info.url, { frameWidth: info.w, frameHeight: info.h });
+    }
+    if (missing.length > 0 && !this.load.isLoading()) this.load.start();
   }
 
   /**
@@ -3924,7 +3983,7 @@ export class WorldScene extends Phaser.Scene {
     // the world keeps the wall clock, as the 3D door does. Phaser's delta is not it: for 120 frames after the game starts
     // or the page regains focus it is held to 16.7 ms, and a frame over 200 ms counts as an older, shorter one. A desktop
     // view under software GL draws ~9 frames a second, so the world crawled at a sixth of its speed (DECISIONS.md, 2026-10-18)
-    const real = Math.min(LONGEST_FRAME_MS, this.game.loop.rawDelta);
+    const real = this.holdWake(s) ? 0 : Math.min(LONGEST_FRAME_MS, this.game.loop.rawDelta);
     s.advance(real);
     app.painted?.afterAdvance(s.tick);
     this.fightFrame(s);
@@ -4499,7 +4558,8 @@ export class WorldScene extends Phaser.Scene {
 
   private canControl(s: GameSession): boolean {
     // while an action waits for the server the player has no control: nothing is sent twice
-    return !this.entering && !this.room && !s.paused && !s.busy && !s.waiting && !app.ui.blocking && !this.peek.active;
+    // and none in the dark of a waking: she would walk blind, and a door's fade would be cut by the waking's
+    return this.wakeHeld === undefined && !this.entering && !this.room && !s.paused && !s.busy && !s.waiting && !app.ui.blocking && !this.peek.active;
   }
 
   /**
@@ -5117,6 +5177,22 @@ export class WorldScene extends Phaser.Scene {
     });
   }
 
+  /**
+   * The day's evening, chosen when the day or its sky changes. While the evening shows, a changed sky waits until it is over, so the colour never turns in one frame; a server's
+   * first word on the day's sky does not wait (until it comes, the phone holds yesterday's), nor does a sky a still or a test picks.
+   */
+  private chooseEvening(s: GameSession, day: number, sky: WeatherName | undefined, cloud: number, minute: number): void {
+    const m = app.painted;
+    if (!m) return;
+    const forced = this.skyForce !== null || this.cloudForce !== null;
+    if (day === this.eveningDay && this.eveningSky !== undefined && this.eveningFresh && !forced && eveningShows(minute)) return;
+    this.eveningDay = day;
+    this.eveningSky = sky;
+    this.eveningCloud = cloud;
+    this.eveningFresh = Math.floor(s.state.tick / this.b.params.day_length_ms) === day;
+    this.gradeRows = (this.evenings ??= eveningRowsOf(m.scene))[eveningOf(day, sky, cloud)];
+  }
+
   private shadeFor(s: GameSession): void {
     const minute = minuteOfDay(this.b, s.tick);
     this.night = nightAt(minute);
@@ -5131,11 +5207,13 @@ export class WorldScene extends Phaser.Scene {
     const day = Math.floor(s.tick / this.b.params.day_length_ms);
     // and the region's weather over it (issue 581): under rain or fog the whole sky is cloud, drawn as one even light
     const card = cardAt(this.b, s.pos[0], s.pos[1]);
-    const look = skyLook(this.skyForce ?? s.sky(), card);
+    const sky = this.skyForce ?? s.sky();
+    const look = skyLook(sky, card);
     const k = this.cloudForce ?? (look.overcast ? CLOUD_BUCKETS.length - 1 : cloudBucket(cloudCover(day)));
     this.cloudDay = k;
     // the painted land takes the day's sky too: under rain, fog or a sky of cloud its sun is overcast (painted-sun.ts), and a day with no clouds draws no drifting patches
     app.painted?.setSky(look.overcast, k > 0);
+    if (day !== this.eveningDay || sky !== this.eveningSky || k !== this.eveningCloud) this.chooseEvening(s, day, sky, k, minute);
     // the patch comes to the clouds once it is baked; until then they stay hidden rather than show another weight of sky
     if (k > 0 && this.cloudShown !== k) {
       if (this.textures.exists(`fx-cloud-${k}`)) {
@@ -6882,7 +6960,7 @@ export class WorldScene extends Phaser.Scene {
       if (e.e !== 'gain') continue;
       const ref = this.b.items[e.item]?.sprite;
       if (!ref || !this.b.sprites[ref]) continue;
-      const img = kitImage(this, this.player.x, this.player.y - 24, ref).setDepth(DEPTH.fx);
+      const img = kitImage(this, this.player.x, this.player.y - 24, app.painted?.skinOf(ref, this.player.x, this.player.y) ?? ref).setDepth(DEPTH.fx);
       this.tweens.add({ targets: img, y: img.y - 14, alpha: 0, delay: i * 120, duration: 900, onComplete: () => img.destroy() });
       i++;
     }
