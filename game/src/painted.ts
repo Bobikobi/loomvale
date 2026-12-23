@@ -4427,7 +4427,7 @@ export class PaintedMount {
   private stepSeats(now = false): void {
     if (!now && this.world.time.now - this.seatsAt < 500) return;
     this.seatsAt = this.world.time.now;
-    this.bark?.stepCarried();
+    this.bark?.stepCarried(this.world.player.texture.key);
     for (const o of this.kitTrees) if (o.active && seatsOnStone(familyOf(this.bundle, o.texture.key))) this.seatOnStone(o);
   }
 

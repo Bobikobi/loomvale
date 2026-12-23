@@ -2,8 +2,8 @@
  * The large stone a figure lifts and carries, in the colours the same stone has on the ground of a painted land (public #1671), pure (no Phaser, no browser). The kit draws that stone inside the
  * figure's own sheets (`chars/<race>_lift_*`, `chars/<race>_carry_*`) in two greys, its ink and three near-black shades; each grey, and the ink, is drawn in the mean colour the land gave that same grey on the stone that lies on the ground,
  * so the stone keeps its colour from the ground to the hands and back. A figure's clothes are drawn in the same two greys, so the data names where the stone is (`painted-carried.json`: for each
- * sheet, for each frame, boxes in the frame's pixels as [left, top, right, bottom], right and bottom not in the box; one entry alone stands for every frame). A sheet with no entry has no clothes
- * (the skeleton): its greys are all stone. Alpha, the figure and its own outline are never touched.
+ * sheet, for each frame, boxes in the frame's pixels as [left, top, right, bottom], right and bottom not in the box; one entry alone stands for every frame). The skeleton
+ * wears no clothes: its box is the whole frame. A sheet with no entry is left as it is. Alpha, the figure and its own outline are never touched.
  */
 export type Box = readonly [number, number, number, number];
 export type CarriedZones = Readonly<Record<string, readonly (readonly Box[])[]>>;
@@ -41,12 +41,11 @@ export function carriedSheetOf(key: string): string | undefined {
 }
 
 /** The sheet with its stone in `tones`, a new array. `frameW` is one frame's width; the frames lie in one row. */
-export function dressCarried(data: Uint8ClampedArray, w: number, h: number, frameW: number, frames: readonly (readonly Box[])[] | undefined, tones: ReadonlyMap<number, number>): Uint8ClampedArray {
+export function dressCarried(data: Uint8ClampedArray, w: number, h: number, frameW: number, frames: readonly (readonly Box[])[], tones: ReadonlyMap<number, number>): Uint8ClampedArray {
   const out = data.slice();
   const stone = new Uint8Array(w * h);
   const opaque = (i: number): boolean => data[i * 4 + 3]! >= 128;
   const inZone = (x: number, y: number): boolean => {
-    if (!frames) return true;
     const f = Math.floor(x / frameW);
     const u = x - f * frameW;
     return (frames.length === 1 ? frames[0]! : frames[f] ?? []).some(([l, t, r, b]) => u >= l && u < r && y >= t && y < b);

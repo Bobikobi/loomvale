@@ -48,9 +48,9 @@ const READ: Readonly<Record<string, readonly [string, number]>> = {
 };
 
 describe('the stone a figure lifts and carries on the painted land', () => {
-  it('every lift and carry sheet of the kit is known here, and every race that wears the greys has its boxes', () => {
+  it('every lift and carry sheet of the kit is known here, and each has its boxes', () => {
     expect(sheets).toEqual(Object.keys(READ).sort());
-    expect(Object.keys(zones).sort()).toEqual(sheets.filter((s) => !s.startsWith('skeleton_')));
+    expect(Object.keys(zones).sort()).toEqual(sheets);
     for (const s of Object.keys(zones)) expect([1, 9]).toContain(zones[s]!.length);
   });
 
@@ -58,7 +58,7 @@ describe('the stone a figure lifts and carries on the painted land', () => {
     it(`${name}: the stone takes the ground's colours, the clothes and the alpha stay`, () => {
       const { px, w, h } = load(`chars/${name}.png`);
       expect(createHash('sha256').update(px).digest('hex').slice(0, 12), 'the sheet was redrawn: read its boxes again (painted-carried.json)').toBe(READ[name]![0]);
-      const out = dressCarried(px, w, h, FRAME, zones[name], tones);
+      const out = dressCarried(px, w, h, FRAME, zones[name]!, tones);
       const land = new Set([...tones.values()].map((c) => c.toString(16).padStart(6, '0')));
       const turned = Array<number>(w / FRAME).fill(0);
       let kept = 0;
