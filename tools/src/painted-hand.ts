@@ -7,7 +7,7 @@ import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { Bundle } from '@game/kernel';
 import { DIG_SPOT_SPRITE } from '../../game/src/config';
-import { drawingsOf } from '../../game/src/nodedrawing';
+import { drawingsOf, emptiesOf } from '../../game/src/nodedrawing';
 import type { CutsData } from '../../game/src/painted-cuts-core';
 import type { Rests } from '../../game/src/painted-rests';
 import { REPO_ROOT, type Issue } from './load';
@@ -42,8 +42,8 @@ export const WAITING: Readonly<Record<string, string>> = {
   'core/base-kit:props/grass_tall': 'foreign: dark hard blades',
   'core/base-kit:props/mushroom_patch': 'foreign: a coarser grid',
   'core/base-kit:props/dig_spot': 'foreign: dark, a hard edge',
-  'core/base-kit:items/stone': 'foreign: flat blue-grey, a dark ring; #1671 gives it the painting\'s colours, then it is judged again',
-  'core/base-kit:items/stone_small': 'foreign: flat blue-grey, a dark ring; it is lifted, so the ground, the hand and the bag change together, with #1671',
+  'core/base-kit:items/stone': 'foreign: flat blue-grey, a dark ring; #1671 gives it the painting\'s colours on the ground, in the lift and carry clips and in the air, then it is judged again',
+  'core/base-kit:items/stone_small': 'foreign: flat blue-grey, a dark ring; #1671 gives it the painting\'s colours on the ground, in the hand and in a pack (the bag\'s icon keeps the kit\'s), then it is judged again',
   'core/base-kit:props/rock_mossy': 'foreign: blue stone, a dark ring',
   'core/base-kit:props/log_mossy': 'foreign, milder: a black ring',
   'core/base-kit:props/herb_plant': 'foreign: grey-violet, a dark ring',
@@ -65,7 +65,7 @@ export function placedRefs(b: Pick<Bundle, 'map' | 'instances' | 'resources'> & 
   });
   for (const [id, i] of Object.entries(b.instances)) {
     const r = i.kind === 'resource' ? b.resources[i.source] : undefined;
-    if (r) for (const ref of [...drawingsOf(r), r.sprite_empty, ...(r.growth ?? [])]) add(ref, `${id} at (${i.x}, ${i.y})`);
+    if (r) for (const ref of [...drawingsOf(r), ...emptiesOf(r), ...(r.growth ?? [])]) add(ref, `${id} at (${i.x}, ${i.y})`);
     if (i.kind === 'treasure' && b.treasures?.[i.source]?.tool !== undefined) add(DIG_SPOT_SPRITE, `${id} at (${i.x}, ${i.y})`);
   }
   for (const s of b.map.stones?.spots ?? []) add(b.params?.liftables[s.kind]?.sprite, `a loose stone at (${s.x}, ${s.y})`);
