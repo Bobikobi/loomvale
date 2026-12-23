@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import barkData from '../src/painted-bark.json';
-import { BARK_PLANS, KIND_GAP_MIN, VARIANTS, barkNameOf, classOf, kindGap, kindOf, labOf, rampBounds, readBarkSet, recolour, rgbOf, shiftTrunk, trunkMean, trunkShift, variantOf, type RawBarkSet } from '../src/painted-bark-core';
+import { BARK_PLANS, INK_KNEE, KIND_GAP_MIN, VARIANTS, barkNameOf, classOf, kindGap, kindOf, labOf, liftInk, rampBounds, readBarkSet, recolour, rgbOf, shiftTrunk, trunkMean, trunkShift, variantOf, type RawBarkSet } from '../src/painted-bark-core';
 
 const set = readBarkSet((barkData as unknown as Record<string, RawBarkSet>)['valley-v1']!);
 const ramps = set.ramps;
@@ -56,7 +56,7 @@ describe('the kit piece in the painting\'s colours', () => {
     expect(barkNameOf('core/base-kit:props/dead_tree')).toBe('dead_tree');
     expect(barkNameOf('core/base-kit:props/standing_stone')).toBe('standing_stone');
     expect(barkNameOf('core/base-kit:props/broken_statue')).toBeUndefined();
-    expect(Object.keys(BARK_PLANS).sort()).toEqual(['bush_berry', 'dead_tree', 'fig_tree', 'fig_tree_empty', 'log_fallen', 'sapling', 'standing_stone', 'stump', 'tree_oak', 'young_tree']);
+    expect(Object.keys(BARK_PLANS).sort()).toEqual(['bush_berry', 'bush_empty', 'dead_tree', 'fig_tree', 'fig_tree_empty', 'log_fallen', 'rock_mossy', 'rock_stones', 'rubble', 'sapling', 'standing_stone', 'stone', 'stone_small', 'stump', 'tree_oak', 'young_tree']);
   });
 
   it('keeps every alpha and the clear pixels, and draws the crown from the leaf ramp and the trunk from the wood ramp', () => {
@@ -169,6 +169,8 @@ describe('tree kinds: one signature each, apart from one another and inside the 
   it('names a kind for every piece that takes the painting\'s colours, and each kind exists', () => {
     for (const piece of Object.keys(BARK_PLANS)) expect(kindOf(set, piece)).toBeDefined();
     expect(set.pieces['standing_stone']).toBe('stone');
+    expect(set.pieces['stone']).toBe('boulder');
+    for (const lying of ['stone_small', 'rock_stones', 'rock_mossy', 'rubble']) expect(set.pieces[lying]).toBe('loose');
     expect(set.pieces['broken_statue']).toBeUndefined();
     for (const k of Object.values(set.kinds)) {
       expect(Math.abs(k.bark[0])).toBeLessThanOrEqual(14);
@@ -227,5 +229,17 @@ describe('the standing stone in the plate\'s own stone colours', () => {
     expect(l(1)).toBeLessThan(l(2));
     const bare = { ...set, ramps: { leaf: set.ramps.leaf, wood: set.ramps.wood } };
     expect(Array.from(recolour(px, 4, 1, 'standing_stone', bare).data)).toEqual(Array.from(px));
+  });
+});
+
+describe('the ink floor', () => {
+  it('starts the lowest rank at the floor, keeps the order, and moves nothing from the knee up', () => {
+    expect(liftInk(0.03, 0.17)).toBeCloseTo(0.17);
+    for (let q = 0.03; q < 0.96; q += 0.01) {
+      expect(liftInk(q + 0.01, 0.17)).toBeGreaterThan(liftInk(q, 0.17));
+      if (q >= INK_KNEE) expect(liftInk(q, 0.17)).toBe(q);
+      expect(liftInk(q, 0)).toBe(q);
+      expect(liftInk(q, 0.9)).toBe(liftInk(q, INK_KNEE));
+    }
   });
 });

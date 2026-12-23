@@ -1,5 +1,7 @@
 import { afterEach, expect, test, vi } from 'vitest';
 
+import { INDOOR_CUTOFF } from '../../src/audio/beds';
+
 class FakeNode {
   readonly outputs: FakeNode[] = [];
 
@@ -130,7 +132,7 @@ test('rain follows the visible rain level and gets quieter and duller inside', a
   expect(rainCutoff.frequency.targets).toHaveLength(0);
   expect(rainOut.gain.targets.at(-1)!.value).toBeCloseTo(outside.value * 2);
   sound.weather(1, 0, true);
-  expect(rainOut.gain.targets.at(-1)!.value).toBeLessThan(outside.value);
+  expect(rainOut.gain.targets.at(-1)!.value).toBeLessThan(outside.value * 2 * 0.6);
   expect(rainCutoff.frequency.targets.at(-1)!.value).toBeLessThan(bright);
   sound.weather(1, 0, false);
   expect(rainCutoff.frequency.targets.at(-1)!.value).toBe(bright);
@@ -154,6 +156,41 @@ test('the wind gain and band rise with the gust and fade to calm', async () => {
   expect(windOut.gain.targets.at(-1)).toMatchObject({ value: 0, constant: soft.constant });
   expect(windBand.frequency.targets.at(-1)!.value).toBeLessThan(low);
   expect(rainOut.gain.targets).toEqual([]);
+});
+
+test('a house takes the wind down and dulls it at once, though the gust stands still, and gives it back outside', async () => {
+  const { sound, windOut, windBand } = await startAudio();
+  sound.weather(0, 0.8, false);
+  const open = { gain: windOut.gain.targets.at(-1)!.value, band: windBand.frequency.targets.at(-1)!.value };
+  sound.weather(0, 0.8, true);
+  const inside = { gain: windOut.gain.targets.at(-1)!.value, band: windBand.frequency.targets.at(-1)!.value };
+  expect(inside.gain).toBeGreaterThan(0);
+  expect(inside.gain).toBeLessThan(open.gain * 0.6);
+  expect(inside.band).toBeLessThan(open.band / 1.5);
+  sound.weather(0, 0.8, false);
+  expect(windOut.gain.targets.at(-1)!.value).toBe(open.gain);
+  expect(windBand.frequency.targets.at(-1)!.value).toBe(open.band);
+});
+
+test('thunder comes into a house through its walls: quieter and dull, and whole again outside', async () => {
+  const { NaturePlayer } = await import('../../src/audio/nature-player');
+  const context = new FakeContext();
+  const out = new FakeNode();
+  const gains: FakeGain[] = [];
+  const make = context.createGain.bind(context);
+  context.createGain = () => { const g = make(); gains.push(g); return g; };
+  const nature = new NaturePlayer(context as unknown as AudioContext, out as unknown as AudioNode);
+  const thunder = gains.find((g) => g.outputs[0] instanceof FakeFilter)!;
+  const walls = thunder.outputs[0] as FakeFilter;
+  expect(walls.outputs).toEqual([out]);
+  expect(walls.frequency.value).toBe(context.sampleRate / 2);
+  nature.updateThunder(undefined, false);
+  nature.updateThunder(undefined, true);
+  expect(thunder.gain.targets.at(-1)!.value).toBeLessThan(0.5);
+  expect(walls.frequency.targets.at(-1)!.value).toBe(INDOOR_CUTOFF);
+  nature.updateThunder(undefined, false);
+  expect(thunder.gain.targets.at(-1)!.value).toBe(1);
+  expect(walls.frequency.targets.at(-1)!.value).toBe(context.sampleRate / 2);
 });
 
 test('both loops stay on the muted bus through weather, shelter and time-of-day changes', async () => {
