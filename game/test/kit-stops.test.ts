@@ -2,6 +2,7 @@
  * Every standing kit piece of the valley (trees, bushes, stones, props) stops the player where it is drawn, by the camp pieces' own rule (camp-feet.test.ts): from the south her feet end
  * just under its lowest row, from the north her soles stay behind it, from the sides she meets the drawn foot and not the crown.
  */
+import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { type Bundle, isKitFootProp, makeWalkable, newState, step } from '@game/kernel';
 import { describe, expect, test } from 'vitest';
@@ -10,12 +11,13 @@ import { readPng } from '../../tools/src/pngcache';
 import { loadBundle } from '../../tools/test/helpers/world';
 import { type Foot, footOf, kitFeetOf } from '../src/kit-feet';
 import { drawingAt } from '../src/nodedrawing';
+import { blockFeet } from '../src/painted-blocks';
 import { mirroredAt } from '../src/plantlook';
-import { ART_PX, FOOT_RADIUS, FOOT_TALL, type Open, SOLE_DRAWN, Walker, canEnter } from '../src/walking';
+import { ART_PX, FOOT_RADIUS, FOOT_TALL, type Open, SOLE_DRAWN, Walker, canEnter, trunkDiscsOf } from '../src/walking';
 
 const whole: Bundle = loadBundle();
-/** How far the top of the drawn feet may stand under the lowest row, art px (camp-feet.test.ts). */
-const BAR = 2;
+/** How far the top of the drawn feet may stand under the lowest row, art px: 3 at rest, one more than a camp piece's bar (camp-feet.test.ts) so the ways behind stay open, and the half px `meet` stops short. */
+const BAR = 3.5;
 const feet = new Map<string, Foot | undefined>();
 
 function read(ref: string): Foot | undefined {
@@ -63,6 +65,63 @@ function meet(discs: ReturnType<ReturnType<typeof kitFeetOf>>, x: number, y: num
   throw new Error('met nothing');
 }
 
+const painted = (f: string) => JSON.parse(readFileSync(join(CONTENT_DIR, '../game/painted', f), 'utf8'));
+/** The painted land's own trunks and blocks, as far as the repository holds them. */
+const trunks = trunkDiscsOf([...(painted('valley-v1.woods.json').trees as { x: number; y: number; r: number }[]).map((t) => [t.x, t.y - 1, t.r] as [number, number, number]), ...blockFeet(painted('valley-v1.blocks.json'))], 1, 1);
+/** Shut by a wall, the water, a drop or the next piece; all of them were so when a piece still stopped her 26 art px too far down. */
+const SHUT_BEHIND = [
+  'core/founder at 19,6',
+  'core/base-kit:props/dead_tree at 1,21',
+  'core/base-kit:props/rubble at 3,22',
+  'core/bell-bushes#0 at 27,9',
+  'core/berry-bushes#0 at 10,8',
+  'core/berry-bushes#3 at 11,11',
+  'core/moon-reeds#0 at 10,24',
+  'core/oak-trees#3 at 1,13',
+  'core/oak-trees#5 at 14,10',
+  'core/oak-trees#11 at 11,19',
+  'core/river-fish#0 at 8,2',
+  'core/river-fish#1 at 10,1',
+  'core/river-fish#2 at 9,4',
+  'core/river-stones#0 at 7,3',
+];
+
+/** Whether her body gets from the left of the drawn foot to its right with her soles never further south than a little before it. */
+function passes(p: (typeof pieces)[number], all: readonly { x: number; y: number; r: number }[], tile: (x: number, y: number) => boolean): boolean {
+  const Q = 0.25;
+  const [x0, y0] = [p.left - 10, p.bottom - 104];
+  const [w, h] = [Math.ceil((p.right - p.left + 20) / Q), Math.floor((p.bottom - 36 - y0) / Q)];
+  const near = all.filter((d) => d.x > x0 - 60 && d.x < p.right + 70 && Math.abs(d.y - p.bottom + 60) < 120);
+  const known = new Map<string, boolean>();
+  const may = (x: number, y: number) => {
+    const [i, j] = [Math.floor(x / ART_PX), Math.floor(y / ART_PX)];
+    const key = `${i},${j}`;
+    if (!known.has(key)) known.set(key, tile(i, j));
+    return known.get(key)!;
+  };
+  const free = (k: number) => {
+    const [x, y] = [x0 + (k % w) * Q + 0.1, y0 + Math.floor(k / w) * Q + 0.1];
+    return [-13.9, 13.8].every((a) => may(x + a, y - 7.9) && may(x + a, y + 7.8)) && !near.some((d) => (d.x - x) ** 2 + (d.y - y) ** 2 < (d.r + FOOT_RADIUS - 0.05) ** 2);
+  };
+  const seen = new Uint8Array(w * h);
+  const todo: number[] = [];
+  const reach = (k: number) => {
+    if (k < 0 || k >= w * h || seen[k]) return;
+    seen[k] = 1;
+    if (free(k)) todo.push(k);
+  };
+  for (let j = 0; j < h; j++) reach(j * w);
+  while (todo.length) {
+    const k = todo.pop()!;
+    if (k % w === w - 1) return true;
+    reach(k - w);
+    reach(k + w);
+    reach(k + 1);
+    if (k % w) reach(k - 1);
+  }
+  return false;
+}
+
 describe('a kit piece stops her at its drawn foot', () => {
   test.each(pieces)('$at', ({ b, bottom, left, right }) => {
     const discs = kitFeetOf(b, read)(s);
@@ -82,17 +141,15 @@ describe('a kit piece stops her at its drawn foot', () => {
     expect(Math.abs(meet(discs, right + 80, row, [-1, 0]).x - right - FOOT_RADIUS)).toBeLessThan(1);
   });
 
-  // a closed tile stands right behind these: a deeper foot shut the way between the two
-  test.each(['core/arch-stone', 'core/hill-lantern', 'core/hollow-log'])('she still passes between %s and what stands behind it', (id) => {
-    const p = pieces.find((q) => q.at.startsWith(`${id} `))!;
-    const discs = kitFeetOf(p.b, read)(s);
+  /**
+   * The way behind a piece, on the valley as it is: her body goes from one side of the drawn foot to the other without passing before it. The ways that a wall, the water or the next
+   * piece shuts by itself are named; a piece that joins them has shut a path.
+   */
+  test('she still passes behind every piece but the ones that stand against something', () => {
     const walkable = makeWalkable(whole, true);
-    const open: Open = (x, y, from) => canEnter(whole, walkable, new Map(), s, x, y, from, true);
-    for (const dir of [1, -1] as const) {
-      const body = new Walker();
-      [body.x, body.y] = [(p.left + p.right) / 2 - dir * 20, p.bottom - 56 + 0.1];
-      for (let i = 0; i < 30; i++) body.frame([dir, 0], 16, 280, open, discs);
-      expect(dir * (body.x - (p.left + p.right) / 2)).toBeGreaterThan(20);
-    }
+    const nodeAt = new Map(Object.entries(whole.instances).filter(([, i]) => i.kind === 'resource').map(([id, i]) => [`${i.x},${i.y}`, id] as [string, string]));
+    const all = kitFeetOf(whole, read)(s, trunks);
+    const shut = pieces.filter((p) => !passes(p, all, (x, y) => canEnter(whole, walkable, nodeAt, s, x, y, [p.x, p.y + p.h - 1], true))).map((p) => p.at);
+    expect(shut).toEqual(SHUT_BEHIND);
   });
 });

@@ -37,7 +37,9 @@ describe('the list of scenes', () => {
   });
   it('takes a body off the middle of its tile, and no other tile', () => {
     expect(readStills([{ ...one, body: [18.31, 3.81] }])[0]!.body).toEqual([18.31, 3.81]);
-    expect(() => readStills([{ ...one, body: [19.2, 3.5] }])).toThrow(/inside the tile/);
+    // against a tree she stands in the tree's own tile, next to the one the story lets her begin on
+    expect(readStills([{ ...one, body: [18.5, 2.47] }])[0]!.body).toEqual([18.5, 2.47]);
+    expect(() => readStills([{ ...one, body: [20.2, 3.5] }])).toThrow(/inside the tile/);
     expect(() => readStills([{ ...one, body: [18.5] }])).toThrow(/inside the tile/);
   });
   it('reads every list the repository holds', () => {

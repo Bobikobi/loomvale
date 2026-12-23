@@ -5,7 +5,7 @@ export interface Still {
   name: string;
   /** the tile she stands on */
   at: [number, number];
-  /** where her body stands inside `at`, in tiles with a fraction ([20.31, 11.81]); the tile's middle when left out */
+  /** where her body stands, in tiles with a fraction ([20.31, 11.81]): inside `at`, or in a tile next to it (against a tree she stands in the tree's own tile, which `at` may not be); the middle of `at` when left out */
   body?: [number, number];
   /** "HH:MM" */
   hour: string;
@@ -67,8 +67,8 @@ export function readStills(list: unknown, known?: ReadonlySet<string>): Still[] 
     names.add(s.name);
     if (!tile(s.at)) throw bad('`at` is the tile she stands on, [x, y]');
     const at = s.at;
-    const inside = (v: unknown) => Array.isArray(v) && v.length === 2 && v.every((n, k) => typeof n === 'number' && Math.floor(n) === at[k]);
-    if (s.body !== undefined && !inside(s.body)) throw bad('`body` is a point inside the tile of `at`, in tiles, like [20.31, 11.81] for `at` [20, 11]');
+    const near = (v: unknown) => Array.isArray(v) && v.length === 2 && v.every((n, k) => typeof n === 'number' && Math.abs(Math.floor(n) - at[k]!) <= 1);
+    if (s.body !== undefined && !near(s.body)) throw bad('`body` is a point inside the tile of `at` or one next to it, in tiles, like [20.31, 11.81] for `at` [20, 11]');
     if (typeof s.hour !== 'string' || !/^([01]\d|2[0-3]):[0-5]\d$/.test(s.hour)) throw bad('`hour` is "HH:MM"');
     if (s.day !== undefined && (!Number.isInteger(s.day) || (s.day as number) < 0 || (s.day as number) > 999)) throw bad('`day` is a whole number, 0 to 999');
     const sky = s.sky ?? 'clear';
