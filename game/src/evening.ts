@@ -25,6 +25,9 @@ export const EVENINGS: Readonly<Record<string, Readonly<Record<'rain' | 'overcas
 
 /** The evening of a day: `sky` is the day's weather over the player (none from a server that sends none), `cloud` the day's cloud bucket (sky.ts). Fog and the heaviest cloud are overcast. */
 export function eveningOf(day: number, sky: WeatherName | undefined, cloud: number, season: string = WIND_SEASON): Evening {
+  // TRIAL ONLY (one-air strip, never lands): a still's switch names the evening, so the after-rain evening can be drawn under a sky that has cleared
+  const forced = typeof location !== 'undefined' ? new URLSearchParams(location.search).get('evening') : null;
+  if (forced === 'calm' || forced === 'cold' || forced === 'rain' || forced === 'haze') return forced;
   const of = EVENINGS[season] ?? EVENINGS['none']!;
   const pair = sky === 'rain' ? of.rain : sky === 'fog' || cloud === CLOUD_BUCKETS.length - 1 ? of.overcast : of.clear;
   return pair[day % 2 === 0 ? 0 : 1];
