@@ -1396,15 +1396,15 @@
         "h": 128,
         "density": 4,
         "ramps": [
+          "stone",
           "wood",
-          "moss",
-          "green"
+          "moss"
         ],
         "source": {
-          "spec": "tools/kit-gen/pixellab/valley-last-16px-ruins.json",
-          "manifest": "tools/kit-gen/rich-wave.manifest.jsonl:182"
+          "spec": "tools/kit-gen/props-wave-1.json",
+          "manifest": "tools/kit-gen/rich-wave.manifest.jsonl:188"
         },
-        "scale": 1.64
+        "scale": 1.91
       },
       "props/stump": {
         "file": "props/stump.png",
