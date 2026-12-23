@@ -21,7 +21,7 @@ export const FEEL = {
    */
   jogBob: 4,
   jogBobBelow: 3,
-  /** the most art px a frame the jog's lift runs out by when she stops, and comes in by when she starts */
+  /** the most art px a frame that is taken off what a lift was cut by, when she stops, starts or changes her gait */
   bobEndStep: 1,
   /** the chest lifts this many px, for half of a period of this many ms (by id) */
   breath: { px: 1, minMs: 1000, maxMs: 1500 },
@@ -93,13 +93,18 @@ export function jogBobAt(motion: boolean, moving: boolean, walked: number, poseT
   return bob(motion, moving, walked - (highest + 0.5) * poseTravel, (rows.length * poseTravel) / 2, FEEL.jogBob);
 }
 
+/** What `BobEnds` tells one bob from the next by: the gait and the sheet, for a jog sheet that stands in for a missing slow walk or run plays on without its bob; '' at rest. */
+export function bobGait(moving: boolean, gait: string, sheet: string): string {
+  return moving ? `${gait} ${sheet}` : '';
+}
+
 /**
- * The bob's two ends (fix desk #40): the lift of the jog runs out, and comes in, by at most `FEEL.bobEndStep` art px a frame, where it was cut to 0 in the frame she stopped at any
- * point of the bob, and the body dropped by all of it. While one jog sheet plays the bob is the sheet's own; when it changes (a stop, a start, a turn to another view) what the
- * drawing stood off by is carried over and shrinks. Only the drawing's height: the body, the feet's place and the length of a stop are not touched.
+ * The bob's two ends (fix desk #40): the lift of a step runs out by `FEEL.bobEndStep` art px a frame, where it was cut to 0 in the frame she stopped at any
+ * point of the bob, and the body dropped by all of it. While one gait plays on one sheet the bob is the sheet's own; when either changes (a stop, a start, a turn, another gait) what the
+ * drawing stood off by is carried over and shrinks by that much a frame, beside the new bob's own move (so a start may move 2). Only the drawing's height: the body, the feet's place and the length of a stop are not touched.
  */
 export class BobEnds {
-  private before = { shown: 0, left: 0, jog: '' };
+  private before = { shown: 0, left: 0, gait: '' };
   private now = this.before;
   private frame = -1;
 
@@ -108,12 +113,12 @@ export class BobEnds {
     return this.now.left !== 0;
   }
 
-  /** The lift to draw, art px: `frame` names the frame (asked twice in one frame it answers alike), `jog` the jog sheet that plays or '', `want` the lift that sheet asks for. */
-  at(frame: number, jog: string, want: number): number {
+  /** The lift to draw, art px: `frame` names the frame (asked twice in one frame it answers alike), `gait` what she moves in (`bobGait`) or '', `want` the lift that sheet asks for. */
+  at(frame: number, gait: string, want: number): number {
     if (frame !== this.frame) [this.before, this.frame] = [this.now, frame];
-    const off = jog === this.before.jog ? this.before.left : this.before.shown - want;
+    const off = gait === this.before.gait ? this.before.left : this.before.shown - want;
     const left = Math.sign(off) * Math.max(0, Math.abs(off) - FEEL.bobEndStep);
-    this.now = { shown: want + left, left, jog };
+    this.now = { shown: want + left, left, gait };
     return this.now.shown;
   }
 }

@@ -18,6 +18,7 @@ import {
   swingPhase,
   walkBob,
   BobEnds,
+  bobGait,
   jogBobAt,
 } from '../src/feel';
 
@@ -278,5 +279,16 @@ describe("BobEnds: the jog's lift runs out at a stop (fix desk #40)", () => {
     while (ends.running) ends.at(frame++, '', 0);
     expect(frame).toBe(10);
     expect(ends.at(frame, '', 0)).toBe(0);
+  });
+
+  test('a gait that borrows the jog sheet without its bob, and a stop from any other sheet, run the lift out too', () => {
+    for (const [from, to] of [
+      [bobGait(true, 'walk', 'elf_jog'), bobGait(true, 'slow_walk', 'elf_jog')],
+      [bobGait(true, 'walk', 'stride_sheet'), bobGait(false, 'still', 'idle')],
+    ] as const) {
+      const ends = new BobEnds();
+      for (let i = 0; i < 6; i++) ends.at(i, from, -4);
+      expect([0, 1, 2, 3].map((i) => ends.at(6 + i, to, 0) + 0)).toEqual([-3, -2, -1, 0]);
+    }
   });
 });
