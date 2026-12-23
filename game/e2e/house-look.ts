@@ -95,7 +95,7 @@ async function main(): Promise<void> {
         await at(1320, 'clear');
         await size(1920, 1080);
         for (const [name, d] of [['maru', door], ['pell', pell]] as const) {
-          await page.eval(`(() => { const g = window.__game, s = g.session; s.pos = [${d[0]} + 2, ${d[1]} + 3]; s.facing = 'down'; g.world.placePlayer(${d[0]} + 2, ${d[1]} + 3); })()`);
+          await page.eval(`(() => { const g = window.__game, s = g.session; s.pos = [${d[0]} + 2, ${d[1]} + 1]; s.facing = 'down'; g.world.placePlayer(${d[0]} + 2, ${d[1]} + 1); })()`);
           await frames(10);
           log('DOORS', name, JSON.stringify(await page.eval(`(() => { const all = Object.values(window.__game.painted ?? {}).concat(Object.values(window.__painted ?? {})); const ds = window.__game.painted?.doors ?? window.__painted?.doors ?? all.find((v) => v && v.entries && v.hold); if (!ds) return Object.keys(window.__painted ?? {}); window.__doors = ds; ds.hold([${d[0]}, ${d[1]}], 1); return ds.entries.map((e) => [e.door.house, e.door.tile, e.t]); })()`)));
           await frames(10); await sleep(1500); await frames(4);
