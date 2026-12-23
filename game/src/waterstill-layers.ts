@@ -8,7 +8,7 @@ import { type WaterField } from './waterfield';
 import { type CamLook, type PxRect, type PxView, TARGET_SLACK, cameraView, cellRoutePays, fitView, partOf, targetSizeOf, visiblePart } from './water-rects';
 import { cellsDue } from './hold-rows';
 import { DEFAULT_WIND } from './wind';
-import { STILL_CELL, STILL_FS, nightOf, sheetAlphaOf, stillBake, stillLightOf, type StillScene } from './waterstill';
+import { STATE_ON, STATE_UNIFORMS, STILL_CELL, STILL_FS, nightOf, sheetAlphaOf, stateUniformName, stillBake, stillLightOf, waterStateNow, type StillScene } from './waterstill';
 
 export const FIELD_KEY = 'painted:water-field';
 export const BASE_KEY = 'painted:water-base';
@@ -222,6 +222,11 @@ export class StillWater {
         set('uFade', this.fade);
         set('uUnit', unit);
         set('uRect', part());
+        // TRIAL ONLY (trial/water-look): the state's row of numbers, read at every draw so a look at the page can change it
+        if (STATE_ON) {
+          const st = waterStateNow();
+          for (const k of STATE_UNIFORMS) set(stateUniformName(k), st[k]);
+        }
       },
     } as unknown as Phaser.Types.GameObjects.Shader.ShaderQuadConfig;
   }
