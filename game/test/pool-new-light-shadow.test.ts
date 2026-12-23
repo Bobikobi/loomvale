@@ -99,6 +99,7 @@ describe("a light's first drawing", () => {
     const r = rig();
     const first = r.frame(0, 2);
     expect(first.length).toBeGreaterThan(2);
+    expect(r.pool.counters.herCast).toBeGreaterThan(0);
     expect(r.frame(0, 2, true)).toEqual(first);
   });
 
@@ -106,7 +107,9 @@ describe("a light's first drawing", () => {
     const r = rig();
     r.frame(0, 1);
     r.frame(1, 1);
+    const cast = r.pool.counters.herCast;
     const joined = r.frame(1, 2);
+    expect(r.pool.counters.herCast).toBeGreaterThan(cast);
     expect(r.frame(1, 2, true)).toEqual(joined);
   });
 });
