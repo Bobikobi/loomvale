@@ -1,7 +1,7 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { holds, meanOf, notTaken } from '../src/painted-stills';
+import { BEATS_AT_START, FADES_LEFT, holds, meanOf, notTaken, solidOn } from '../src/painted-stills';
 import { knownHolds } from '../src/pixel-compare';
 import { byPage, dayFor, MAX_STILLS, minuteOf, pageQuery, readSize, readStills } from '../src/still-list';
 
@@ -107,5 +107,42 @@ describe('what a page shows', () => {
   });
   it('has a mean', () => {
     expect(meanOf(new Uint8Array(400).fill(30))).toBe(30);
+  });
+});
+
+describe('a still is not a matter of the moment', () => {
+  /** The page's world with one marker beating from 0.3 to 0.6, caught at `alpha`, and one fade that runs to its end. */
+  const page = (alpha: number, fading: boolean) => {
+    const marker = { alpha };
+    const smoke = { alpha: 0.7 };
+    const data = (key: string, start: number, current: number | null, pending = false) => [{ key, start, current, targetIndex: 0, isPendingRender: () => pending }];
+    const beat = { isInfinite: true, isPlaying: () => true, targets: [marker], data: data('alpha', 0.3, alpha) };
+    // a beat that has not begun knows no first value yet
+    const later = { alpha: 0.55 };
+    const unborn = { isInfinite: true, isPlaying: () => true, targets: [later], data: data('alpha', 0, null, true) };
+    const fade = { isInfinite: false, isPlaying: () => fading, targets: [smoke], data: data('alpha', 1, 0.7) };
+    const window = { __game: { world: { tweens: { getTweens: () => [beat, unborn, fade] } } } };
+    const run = (js: string): unknown => new Function('window', `return ${js}`)(window);
+    return { run, marker, smoke, later };
+  };
+  it("shows an empty camp slot's marker the same, whenever it is caught (the pair of 23.12: the chest and the stones, half there in one, nearly gone in the other)", () => {
+    for (const caught of [0.58, 0.31]) {
+      const p = page(caught, false);
+      p.run(BEATS_AT_START);
+      expect(p.marker.alpha).toBe(0.3);
+      expect(p.later.alpha).toBe(0.55);
+      expect(p.smoke.alpha).toBe(0.7);
+    }
+  });
+  it('waits for a fade that ends, and not for a beat that never does', () => {
+    expect(page(0.4, true).run(FADES_LEFT)).toBe(1);
+    expect(page(0.4, false).run(FADES_LEFT)).toBe(0);
+  });
+});
+
+describe('a scene on a tile a prop holds', () => {
+  const window = { __game: { bundle: { map: { props: [{ x: 12, y: 5, w: 1, h: 1, solid: true }, { x: 20, y: 5, w: 2, h: 1 }] } } } };
+  it.each([[[12, 5], true], [[11, 5], false], [[21, 5], false]] as const)('knows whether %j is held by a solid prop: %s', (at, held) => {
+    expect(new Function('window', `return ${solidOn(at)}`)(window)).toBe(held);
   });
 });

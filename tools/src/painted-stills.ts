@@ -10,6 +10,7 @@
  *
  * It works without a GPU, which is what `pnpm remote stills` uses. There the first scene of a page costs minutes and the next ones little, so scenes that need the
  * same page (the same race, switches, levers, clouds and torch) are taken from one page, whatever their order in the list. The clock of the day is held at the scene's hour.
+ * One-time fades are waited for and endless beats are shown at their first value, so a pair differs by its builds and not by the moment.
  * A scene that did not take (the hour, the weather, a fire, her light, her in the view) is left out and the run ends with 1: no picture is kept under a name it does not show.
  *
  * DIR/<a|b>/<name>.png, or DIR/<name>.png without --beside, and DIR/stills.json: the renderer, each scene's facts and time, and the differing pixels.
@@ -42,6 +43,13 @@ const PUT_OUT = `(() => { const w = window.__game.world, burned = w.lanternFor !
 
 /** A reward of the story holds the camera at a stone, closer than her own view: true while it does. */
 const VIEW_HELD = `window.__game.world.stoneHeld === true`;
+/** How many of the world's one-time fades and moves still run. One without an end (`repeat: -1`) never rests, so it is not waited for: BEATS_AT_START holds it. */
+export const FADES_LEFT = `window.__game.world.tweens.getTweens().filter((t) => !t.isInfinite && t.isPlaying()).length`;
+/**
+ * Every endless beat of the world shown at its first value (an empty camp slot's marker goes from 0.3 to 0.6 and back for ever, the mist of a slot breathes), so two stills never
+ * catch it at two moments. Only the drawn value is written, from what the beat itself began at: the beat goes on from where it was. One that has not begun yet is still at that value.
+ */
+export const BEATS_AT_START = `(() => { for (const t of window.__game.world.tweens.getTweens()) if (t.isInfinite && t.isPlaying()) for (const d of t.data) if (d.current !== undefined && d.current !== null && !d.isPendingRender() && t.targets[d.targetIndex]) t.targets[d.targetIndex][d.key] = d.start; return 1; })()`;
 /** The page's own zoom did not come back. */
 const ZOOM_LOST = `window.__game.world.cameras.main.zoom !== window.__zoom`;
 
@@ -83,6 +91,9 @@ interface Facts {
 class NotTaken extends Error {}
 
 const burns = (s: Still): boolean => s.light === 'lantern' || s.light === 'torch';
+
+/** In the page: whether a solid thing of the map (a tree, a rock) stands on this tile. */
+export const solidOn = (at: readonly [number, number]): string => `window.__game.bundle.map.props.some((p) => p.solid && ${at[0]} >= p.x && ${at[0]} < p.x + (p.w ?? 1) && ${at[1]} >= p.y && ${at[1]} < p.y + (p.h ?? 1))`;
 
 /** Why the page does not show the scene, or nothing. */
 export function notTaken(s: Still, f: Facts): string | undefined {
@@ -142,7 +153,7 @@ export function holds(seen: readonly number[], mean: number): boolean {
   return last.length > 0 && mean > Math.min(...last) - CALM_MEAN && mean < Math.max(...last) + CALM_MEAN;
 }
 
-/** Waits until the land is lit, nothing is on its way and the picture's light holds. */
+/** Waits until the land is lit, nothing is on its way, no fade runs and the picture's light holds. */
 async function settle(page: Page, s: Still, before: number): Promise<void> {
   const what = s.name;
   const lit = burns(s);
@@ -158,7 +169,7 @@ async function settle(page: Page, s: Still, before: number): Promise<void> {
       calm = 0;
       continue;
     }
-    if ((await page.eval<boolean>(VIEW_HELD)) || !(await page.eval<boolean>(SETTLED)) || (await page.eval<number>(BUSY)) > 0) {
+    if ((await page.eval<boolean>(VIEW_HELD)) || !(await page.eval<boolean>(SETTLED)) || (await page.eval<number>(BUSY)) > 0 || (await page.eval<number>(FADES_LEFT)) > 0) {
       calm = 0;
       seen = [];
       continue;
@@ -202,11 +213,16 @@ async function take(page: Page, s: Still): Promise<{ png: Buffer; facts: Facts }
   await page.eval(burns(s) ? '(window.__game.world.lightLantern(), 1)' : PUT_OUT);
   if (burns(s) && !(await page.eval<boolean>('window.__game.world.lanternFor !== undefined'))) throw new NotTaken(`${s.name} did not take: no light of hers burns at ${s.at.join(',')} at ${s.hour} (never by day, in the town or in a camp's safe round)`);
   await settle(page, s, before);
-  await page.eval(STOP);
+  // in one go: a frame between the two would move the beats on
+  await page.eval(`(${BEATS_AT_START}, ${STOP})`);
   try {
     const facts = await page.eval<Facts>(FACTS);
     const why = notTaken(s, facts) ?? ((await page.eval<boolean>(ZOOM_LOST)) ? `the zoom is ${facts.zoom}` : undefined) ?? (await page.eval<string | null>(VIEW_AWAY)) ?? undefined;
-    if (why) throw new NotTaken(`${s.name} did not take: ${why}`);
+    if (why) {
+      // a scene on a solid thing's tile may be taken while the page is held and refused with `moving`: the way out is the scene's
+      const stuck = why.startsWith('she stands at') && (await page.eval<boolean>(solidOn(s.at)));
+      throw new NotTaken(`${s.name} did not take: ${why}${stuck ? `, a prop stands on ${s.at.join(',')}: stand one tile off` : ''}`);
+    }
     return { png: await shot(page), facts };
   } finally {
     await page.eval(GO);
