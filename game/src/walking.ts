@@ -480,7 +480,8 @@ function shoveFaces(landing: Point, before: Point, motion: Point, open: Open, ne
   const [nx, ny, hit] = resolveFaces(landing[0], landing[1], near.filter(isFace));
   if (!hit) return { via: [], to: landing, replaced: false, hit: false };
   // A push or a sidestep may not end on a trunk's round foot either, nor in the notch of a joined pair: the pair's flat would slide her back onto the face, turn about.
-  const free = (x: number, y: number) => !near.some((d) => overlaps(x, y, d)) && !shut.some((e) => offFlat([x, y], e) < -TOUCH && inNotch([x, y], e));
+  const clear = (x: number, y: number) => !near.some((d) => overlaps(x, y, d));
+  const free = (x: number, y: number) => clear(x, y) && !shut.some((e) => offFlat([x, y], e) < -TOUCH && inNotch([x, y], e));
   // Another foot or a wall can prevent the push from clearing the overlap.
   const push = free(nx, ny) ? (slideAcross(landing, [nx, ny], 0, open) ?? slideAcross(landing, [nx, ny], 1, open)) : undefined;
   const [mx, my] = motion;
@@ -511,7 +512,7 @@ function shoveFaces(landing: Point, before: Point, motion: Point, open: Open, ne
   if (backtrack) return { ...backtrack, replaced: true, hit: true };
   if (push) return { via: [push.mid], to: push.end, replaced: false, hit: true };
   // A save or regrowth can place the body inside a foot. Let the player walk out.
-  if (!free(...before)) return { via: [], to: landing, replaced: false, hit: true };
+  if (!clear(...before)) return { via: [], to: landing, replaced: false, hit: true };
   return { via: [], to: before, replaced: true, hit: true };
 }
 
@@ -646,6 +647,7 @@ interface Bucket {
   flats: Flat[];
 }
 const NO_BUCKET: Bucket = { rounds: [], flats: [] };
+const NO_FLATS: readonly Flat[] = [];
 
 /**
  * The joined outline of the round feet: the feet themselves and the two outer tangents of every two she cannot pass between, bucketed by tile.
@@ -653,13 +655,12 @@ const NO_BUCKET: Bucket = { rounds: [], flats: [] };
  * a foot that comes or goes (a felled tree, a fence that opens) remakes only the tangents round it.
  */
 class Outline {
-  /** the feet in, by value: a list made again holds new objects for the same feet */
-  private readonly feet = new Map<string, Disc[]>();
-  /** the order the feet came in: a pair is taken from the earlier one */
-  private readonly order = new Map<Disc, number>();
+  /** the feet in, by the disc itself: the order each came in (a pair is taken from the earlier one) and the last list it was in */
+  private readonly feet = new Map<Disc, { n: number; pass: number }>();
   private came = 0;
+  private pass = 0;
   private readonly partners = new Map<Disc, Set<Disc>>();
-  private readonly pairs = new Map<string, Flat[]>();
+  private readonly pairs = new Map<number, Flat[]>();
   private readonly buckets = new Map<number, Bucket>();
   private seen: readonly Disc[] = [];
 
@@ -672,34 +673,38 @@ class Outline {
     return this.partners.has(d);
   }
 
-  /** Take in the round feet as they are now. The list it took last time costs nothing; a new one is compared foot by foot. */
-  learn(rounds: readonly Disc[]): void {
-    if (rounds === this.seen) return;
+  /**
+   * Take in the round feet as they are now. The list it took last time costs nothing. In a new one the same disc is the same foot, so whoever makes the lists keeps
+   * the discs of the feet that stay (painted.ts `trunkDiscs`, kit-feet.ts); a list of new discs for the same feet is right too, and costs a whole outline.
+   */
+  learn(rounds: readonly Disc[]): boolean {
+    if (rounds === this.seen) return false;
     this.seen = rounds;
-    const key = (d: Disc) => `${d.x},${d.y},${d.r}`;
-    const count = new Map<string, number>();
-    for (const d of rounds) count.set(key(d), (count.get(key(d)) ?? 0) + 1);
-    const gone: Disc[] = [];
-    for (const [k, list] of this.feet) while (list.length > (count.get(k) ?? 0)) gone.push(list.pop()!);
+    const pass = ++this.pass;
     const come: Disc[] = [];
     for (const d of rounds) {
-      const k = key(d);
-      let list = this.feet.get(k);
-      if (!list) this.feet.set(k, (list = []));
-      // two feet of one value stand on one spot: each is in once, never one of them twice
-      if (list.length < count.get(k)! && !list.includes(d)) {
-        list.push(d);
+      const foot = this.feet.get(d);
+      if (foot) foot.pass = pass;
+      else {
+        this.feet.set(d, { n: this.came++, pass });
         come.push(d);
       }
     }
-    // the pairs whose tangents are to be made: the new ones, and those among the neighbours of a foot that came or went (a third foot can cover a tangent)
-    const stale = new Map<string, [Disc, Disc]>();
+    const gone: Disc[] = [];
+    for (const [d, foot] of this.feet) if (foot.pass !== pass) gone.push(d);
+    if (come.length === 0 && gone.length === 0) return false;
+    // the pairs whose tangents are to be made: the new ones, and those already there among the neighbours of a foot that came or went (a third foot can cover a tangent)
+    const fresh = new Set(come);
+    const stale = new Map<number, [Disc, Disc]>();
     const mark = (p: Disc, q: Disc) => {
-      const pair: [Disc, Disc] = this.order.get(p)! < this.order.get(q)! ? [p, q] : [q, p];
+      const pair: [Disc, Disc] = this.feet.get(p)!.n < this.feet.get(q)!.n ? [p, q] : [q, p];
       stale.set(this.pairKey(...pair), pair);
     };
     const among = (near: ReadonlySet<Disc>) => {
-      for (const p of near) for (const q of this.partners.get(p) ?? []) if (near.has(q)) mark(p, q);
+      for (const p of near) {
+        if (fresh.has(p)) continue;
+        for (const q of this.partners.get(p) ?? []) if (near.has(q) && !fresh.has(q)) mark(p, q);
+      }
     };
     for (const d of gone) {
       this.over(d, (b) => (b.rounds = b.rounds.filter((o) => o !== d)));
@@ -709,12 +714,11 @@ class Outline {
         const set = this.partners.get(p)!;
         set.delete(d);
         if (set.size === 0) this.partners.delete(p);
-        this.drop(this.order.get(p)! < this.order.get(d)! ? this.pairKey(p, d) : this.pairKey(d, p));
+        this.drop(this.feet.get(p)!.n < this.feet.get(d)!.n ? this.pairKey(p, d) : this.pairKey(d, p));
       }
       among(near);
     }
     for (const d of come) {
-      this.order.set(d, this.came++);
       const near = new Set<Disc>();
       this.over(d, (b) => {
         for (const o of b.rounds) if (Math.hypot(o.x - d.x, o.y - d.y) < d.r + o.r + 2 * FOOT_RADIUS - 1e-6) near.add(o);
@@ -730,15 +734,15 @@ class Outline {
       }
       among(near);
     }
-    for (const d of gone) this.order.delete(d);
-    const rank = ([a, b]: [Disc, Disc]) => [this.order.get(a), this.order.get(b)] as const;
-    const made = [...stale.values()].filter(([a, b]) => this.partners.get(a)?.has(b));
-    made.sort((p, q) => rank(p)[0]! - rank(q)[0]! || rank(p)[1]! - rank(q)[1]!);
-    for (const [a, b] of made) this.make(a, b);
+    for (const d of gone) this.feet.delete(d);
+    // in the order of the pairs, so an outline made from a list is the same every time
+    for (const [, [a, b]] of [...stale].sort((p, q) => p[0] - q[0])) if (this.partners.get(a)?.has(b)) this.make(a, b);
+    return true;
   }
 
-  private pairKey(a: Disc, b: Disc): string {
-    return `${this.order.get(a)},${this.order.get(b)}`;
+  /** One number for a pair, in the order of its two feet. */
+  private pairKey(a: Disc, b: Disc): number {
+    return this.feet.get(a)!.n * 1e7 + (this.feet.get(b)?.n ?? 0);
   }
 
   /** Every bucket a box of the land reaches, made when first asked. */
@@ -762,7 +766,7 @@ class Outline {
     this.cells(Math.min(e.ax, e.bx), Math.min(e.ay, e.by), Math.max(e.ax, e.bx), Math.max(e.ay, e.by), visit);
   }
 
-  private drop(pair: string): void {
+  private drop(pair: number): void {
     for (const e of this.pairs.get(pair) ?? []) this.overFlat(e, (b) => (b.flats = b.flats.filter((o) => o !== e)));
     this.pairs.delete(pair);
   }
@@ -784,7 +788,10 @@ class Outline {
 
 /** The ways round feet she has taken under one held way (`steer`). A turn of the key or its release forgets them. */
 interface KeptWays {
+  /** the held motion of the last frame: a turn of more than SAME_STEER from one frame to the next starts afresh */
   steer: Point;
+  /** the held motion the ways were first kept under: a stick that drifts keeps its side, up to a quarter turn from here */
+  from: Point;
   /** the foot and the side taken round it: +1 is the held way turned a quarter */
   sides: Map<Disc, number>;
   /** feet found shut both ways */
@@ -803,7 +810,7 @@ function wayRound(p: Point, d: Disc, n: Point, sign: number, held: Point, open: 
   const R = d.r + FOOT_RADIUS;
   const e: Point = [-sign * held[1], sign * held[0]]; // the side point's normal: the held way turned a quarter to that side
   let phi = -sign * Math.atan2(n[0] * e[1] - n[1] * e[0], dot(n, e)); // the turn to that side, in the sense the walk turns
-  if (phi < 0) phi += 2 * Math.PI;
+  if (phi < 0) phi = dot(n, e) > 0 ? 0 : phi + 2 * Math.PI; // already past that side point (a wall turned her onto the foot there): no arc to walk, not nearly a whole one
   const steps = Math.max(1, Math.ceil(phi / (Math.PI / 6)));
   let a = p;
   for (let i = 1; i <= steps; i++) {
@@ -1240,11 +1247,12 @@ export class Walker {
       // a kept way lasts while the same way is held, from one frame to the next
       let ways: KeptWays | undefined;
       if (rounds.length > 0) {
-        this.outline.learn(rounds);
+        const changed = this.outline.learn(rounds);
         const last = this.ways;
-        const same = !!last && dot(last.steer, motion) > SAME_STEER * Math.hypot(mx, my) * Math.hypot(...last.steer);
-        ways = this.ways = same ? last : { steer: motion, sides: new Map(), shut: new Set(), stepped: false };
+        const same = !!last && dot(last.steer, motion) > SAME_STEER * Math.hypot(mx, my) * Math.hypot(...last.steer) && dot(last.from, motion) > 0;
+        ways = this.ways = same ? last : { steer: motion, from: motion, sides: new Map(), shut: new Set(), stepped: false };
         ways.steer = motion;
+        if (changed) ways.shut.clear(); // a foot came or went: a way found shut may be open now
       }
       for (let i = 0; i < pieces; i++) {
         const before: Point = [this.x, this.y];
@@ -1257,7 +1265,7 @@ export class Walker {
         }
         if (faces.length > 0) {
           const same = !!this.faceSide && this.faceSide.steer[0] * mx + this.faceSide.steer[1] * my > SAME_STEER * Math.hypot(mx, my) * Math.hypot(...this.faceSide.steer);
-          const shove = shoveFaces([this.x, this.y], before, motion, open, nearby(before, Math.hypot(mx, my) + 2 * FOOT_RADIUS, discs), this.previousTile, same ? this.faceSide?.way : undefined, ways ? this.outline.at(before[0], before[1]).flats : []);
+          const shove = shoveFaces([this.x, this.y], before, motion, open, nearby(before, Math.hypot(mx, my) + 2 * FOOT_RADIUS, discs), this.previousTile, same ? this.faceSide?.way : undefined, ways ? this.outline.at(before[0], before[1]).flats : NO_FLATS);
           this.faceSide = shove.hit ? (shove.side ? { way: shove.side, steer: motion } : same ? this.faceSide : undefined) : undefined;
           for (const point of [...shove.via, shove.to]) visit(point);
           if (ways && shove.hit) ways.stepped = false; // the face moved her: not her own kept way, the guard counts this frame
@@ -1266,8 +1274,9 @@ export class Walker {
         }
         if (met) continue;
         // A straight walk meeting a tile corner can ease toward its lane.
-        if (my === 0 && Math.abs(before[0] + mx - this.x) > EPS) this.toLane(1, Math.abs(before[0] + mx - this.x), Math.sign(mx), open, discs, visit);
-        if (mx === 0 && Math.abs(before[1] + my - this.y) > EPS) this.toLane(0, Math.abs(before[1] + my - this.y), Math.sign(my), open, discs, visit);
+        const flats = ways ? this.outline.at(before[0], before[1]).flats : NO_FLATS;
+        if (my === 0 && Math.abs(before[0] + mx - this.x) > EPS) this.toLane(1, Math.abs(before[0] + mx - this.x), Math.sign(mx), open, discs, flats, visit);
+        if (mx === 0 && Math.abs(before[1] + my - this.y) > EPS) this.toLane(0, Math.abs(before[1] + my - this.y), Math.sign(my), open, discs, flats, visit);
       }
       unimpeded = walked > EPS && Math.hypot(this.x - x0 - dx, this.y - y0 - dy) <= EPS;
     } else this.ways = undefined; // the key released
@@ -1342,7 +1351,7 @@ export class Walker {
    * Ease the body across `axis` toward the middle of the line of tiles its feet stand in, by up to `budget` art
    * pixels, when the tile ahead in that line (the way `ahead` points along the other axis) is open.
    */
-  private toLane(axis: 0 | 1, budget: number, ahead: number, open: Open, discs: readonly Disc[], visit: (p: Point) => void): void {
+  private toLane(axis: 0 | 1, budget: number, ahead: number, open: Open, discs: readonly Disc[], flats: readonly Flat[], visit: (p: Point) => void): void {
     const [tx, ty] = this.tile();
     const next = axis === 1 ? open(tx + ahead, ty, [tx, ty]) : open(tx, ty + ahead, [tx, ty]);
     if (!next) return;
@@ -1352,7 +1361,7 @@ export class Walker {
     if (!discs.length) this.slide(axis, step, open, visit);
     else {
       const to: Point = axis === 0 ? [this.x + step, this.y] : [this.x, this.y + step];
-      if (step !== 0 && segmentFree([this.x, this.y], to, open, discs)) visit(to);
+      if (step !== 0 && segmentFree([this.x, this.y], to, open, discs) && !sweepFlats([this.x, this.y], [to[0] - this.x, to[1] - this.y], flats)) visit(to);
     }
   }
 }
