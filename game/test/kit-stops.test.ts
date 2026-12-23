@@ -1,5 +1,5 @@
 /**
- * Every standing kit piece of the valley (trees, stones, props) stops the player where it is drawn, by the camp pieces' own rule (camp-feet.test.ts): from the south her feet end
+ * Every standing kit piece of the valley (trees, bushes, stones, props) stops the player where it is drawn, by the camp pieces' own rule (camp-feet.test.ts): from the south her feet end
  * just under its lowest row, from the north her soles stay behind it, from the sides she meets the drawn foot and not the crown.
  */
 import { join } from 'node:path';
@@ -39,7 +39,10 @@ const pieces = [
   ...whole.map.props.filter(isKitFootProp).map((p) => ({ at: `${p.id ?? p.sprite} at ${p.x},${p.y}`, ref: p.sprite, facing: p.sprite, x: p.x, y: p.y, w: p.w, h: p.h, b: { ...whole, instances: {}, map: { ...whole.map, props: [p] } } })),
   ...Object.entries(whole.instances).flatMap(([id, i]) => {
     const r = i.kind === 'resource' ? whole.resources[i.source] : undefined;
-    return r?.solid ? [{ at: `${id} at ${i.x},${i.y}`, ref: drawingAt(whole, id)!, facing: r.sprite, x: i.x, y: i.y, w: 1, h: 1, b: { ...whole, instances: { [id]: i }, map: { ...whole.map, props: [] } } }] : [];
+    if (!r) return [];
+    const b = { ...whole, instances: { [id]: i }, map: { ...whole.map, props: [] } };
+    // a flat thing (a flower, a tuft) has no foot and stops nobody
+    return kitFeetOf(b, read)(s).length ? [{ at: `${id} at ${i.x},${i.y}`, ref: drawingAt(whole, id)!, facing: r.sprite, x: i.x, y: i.y, w: 1, h: 1, b }] : [];
   }),
 ].map((p) => {
   const foot = read(p.ref)!;
