@@ -1,6 +1,6 @@
 // Tree kinds on a painted land (painted-bark.json): each kind's mean trunk sits apart from every other kind's by KIND_GAP_MIN, kit kinds and the plate's own alike, and a kit kind stands inside
 // the wood ramp. The numbers come from the kit's own pictures through the same recolour the game runs, so a change to a kind's signature, a ramp or a plan that closes a gap fails here.
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { PNG } from 'pngjs';
 import { describe, expect, it } from 'vitest';
@@ -20,7 +20,8 @@ const OAK_TO_PLATE_OAK_MAX = 12;
 
 /** the mean trunk of every kit piece of a kind, over the nine variants and the kind alone */
 function measure(piece: string): { all: M[]; base: ReturnType<typeof recolour> } {
-  const png = PNG.sync.read(readFileSync(join(ROOT, 'content', 'kit', 'core', 'props', `${piece}.png`)));
+  const file = ['core', 'ceosisrael'].map((kit) => join(ROOT, 'content', 'kit', kit, 'props', `${piece}.png`)).find((f) => existsSync(f))!;
+  const png = PNG.sync.read(readFileSync(file));
   const base = recolour(new Uint8ClampedArray(png.data), png.width, png.height, piece, set);
   const kind = kindOf(set, piece)!;
   const all: M[] = [];

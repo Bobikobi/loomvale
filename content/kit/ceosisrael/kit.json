@@ -36,7 +36,7 @@
           "plum",
           "bark"
         ],
-        "scale": 1.19,
+        "scale": 1.18,
         "source": {
           "spec": "tools/kit-gen/glade-fig-trees.json",
           "manifest": "tools/kit-gen/glade-fig-trees.manifest.jsonl:2"
@@ -52,7 +52,7 @@
           "plum",
           "bark"
         ],
-        "scale": 1.19,
+        "scale": 1.24,
         "source": {
           "spec": "tools/kit-gen/glade-fig-trees.json",
           "manifest": "tools/kit-gen/glade-fig-trees.manifest.jsonl:3"
@@ -82,7 +82,7 @@
           "green",
           "bark"
         ],
-        "scale": 1.19,
+        "scale": 1.18,
         "source": {
           "spec": "tools/kit-gen/glade-fig-trees.json",
           "manifest": "tools/kit-gen/glade-fig-trees.manifest.jsonl:5"
@@ -97,7 +97,7 @@
           "green",
           "bark"
         ],
-        "scale": 1.19,
+        "scale": 1.24,
         "source": {
           "spec": "tools/kit-gen/glade-fig-trees.json",
           "manifest": "tools/kit-gen/glade-fig-trees.manifest.jsonl:6"
