@@ -47,7 +47,8 @@ import { cutFromPainted, idleEmitter, keptInPainted } from './idle-air';
 import { PaintedAir, type AirNow } from './painted-air';
 import { PaintedRain } from './painted-rain';
 import { regionOf } from '@game/kernel';
-import { PaintedWet } from './painted-wet';
+import { PaintedWet, type WetBody } from './painted-wet';
+import type { MirrorPiece } from './painted-puddle';
 import { type GroundKinds, type WaterMask, kindAt, parseGround } from './painted-kinds';
 import { chimneyAir, FIREFLY_DARKNESS, pieceColumn, type AirSource } from './air-core';
 import { ambientOf } from './ambient';
@@ -283,7 +284,7 @@ export interface PaintedScene {
 
 interface WorldShape extends Phaser.Scene {
   player: Phaser.GameObjects.Sprite;
-  body: { x: number; y: number; moving: boolean; place(t: readonly [number, number]): void };
+  body: { x: number; y: number; walked: number; moving: boolean; place(t: readonly [number, number]): void };
   noCast: Set<Phaser.GameObjects.GameObject>;
   /** the tiles of the land's doors into a room (world.ts roomDoorTiles); absent on a scene without rooms */
   roomDoorTiles?(): readonly (readonly [number, number])[];
@@ -2257,6 +2258,7 @@ export class PaintedMount {
   landingAt(x: number, y: number): import('./rain').Landing | undefined {
     if (!this.ground && !this.waterMask) return undefined;
     const [ox, oy] = this.origin;
+    if (this.wet?.pooled((x - ox) * ART, (y - oy) * ART)) return 'ripple';
     return kindAt(this.ground, this.waterMask, (x - ox) * ART, (y - oy) * ART);
   }
 
@@ -5290,7 +5292,7 @@ export class PaintedMount {
   stepAirAndRain(time: number): void {
     this.stepAir(time);
     this.stepRain(time);
-    if (this.wetOn) this.stepWet();
+    if (this.wetOn) this.stepWet(time);
   }
 
   /** the wet ground (`?wet=1`, painted-wet.ts) */
@@ -5305,7 +5307,10 @@ export class PaintedMount {
     this.wet = undefined;
   }
 
-  private stepWet(): void {
+  /** a picture rig's held moment of a step (painted-wet.ts `pose`), `wetpose=` in the address */
+  wetPose?: number;
+
+  private stepWet(time: number): void {
     const w = this.world;
     const l = this.lit;
     if (!this.ground || !l) return this.wet?.hide();
@@ -5318,6 +5323,7 @@ export class PaintedMount {
       (day, x, y) => this.wetForce?.strength(day) ?? w.rainOn(day, tile(x, ox), tile(y, oy)),
       w.noCast,
     );
+    this.wet.pose = this.wetPose;
     const land = {
       seed: this.houseSeed(),
       width: this.scene.width,
@@ -5341,8 +5347,64 @@ export class PaintedMount {
         .map((u) => ({ x: u.x, y: u.y, w: u.w, h: u.h, key: 'ux' in u ? layerKey(u as StreamUnitMeta, 'ground') : 'painted:ground' }))
         .filter((u) => w.textures.exists(u.key));
     const still = this.tiles?.still;
-    const water = still && this.stillState === 'on' ? { key: 'painted:still-field', w: still.grid.w * ART, h: still.grid.h * ART, top: this.scene.height } : undefined;
-    this.wet.step(land, { tick, view, units, light: groundLightOf(l).flat, sun: this.sunWeather, water });
+    const water = still && this.stillState === 'on' ? { key: 'painted:still-field', w: still.grid.w * ART, h: still.grid.h * ART, top: this.scene.height, mask: this.waterMask } : undefined;
+    const p = w.player;
+    const f = p.frame;
+    const [fx, sole] = this.drawnSole(p);
+    const [kx, ky] = [Math.abs(p.scaleX) * ART, Math.abs(p.scaleY) * ART];
+    const left = p.flipX ? f.realWidth - f.x - f.cutWidth : f.x;
+    const originX = p.flipX ? 1 - p.originX : p.originX;
+    const her: WetBody | undefined =
+      p.visible && !this.world.falling
+        ? {
+            sprite: p,
+            x: (fx - ox) * ART,
+            sole: Math.round((sole - oy) * ART),
+            box: [(p.x - ox) * ART + (left - f.realWidth * originX) * kx, (p.y - oy) * ART + (f.y - f.realHeight * p.originY) * ky, f.cutWidth * kx, f.cutHeight * ky],
+            walked: w.body.walked,
+            stride: ART_PX,
+          }
+        : undefined;
+    const drops = (): readonly number[] => {
+      const all = this.rain?.ripples(time, this.wetDrops) ?? this.wetDrops;
+      let n = 0;
+      for (let i = 0; i < all.length; i += 4) {
+        const [x, y] = [(all[i]! - ox) * ART, (all[i + 1]! - oy) * ART];
+        if (!this.wet!.pooled(x, y)) continue;
+        all[n] = x;
+        all[n + 1] = y;
+        all[n + 2] = all[i + 2]!;
+        all[n + 3] = all[i + 3]!;
+        n += 4;
+      }
+      all.length = n;
+      return all;
+    };
+    this.wet.step(land, { tick, view, units, light: groundLightOf(l).flat, sun: this.sunWeather, water, time, pieces: () => this.wetPieces(), her, drops });
+  }
+
+  private readonly wetDrops: number[] = [];
+
+  /** What stands on the land with a picture loaded, for the puddles' mirror: each at rest, so a crown that sways does not draw the mirror again. */
+  private *wetPieces(): Generator<MirrorPiece> {
+    const [ox, oy] = this.origin;
+    const of = (s: Phaser.GameObjects.Sprite, foot: number): MirrorPiece | undefined => {
+      if (!s.active || s.alpha === 0 || s.texture.key === '__DEFAULT') return undefined;
+      const rest = s.getData('rest') as string | undefined;
+      const frame = rest !== undefined && s.texture.has(rest) ? s.texture.get(rest) : s.frame;
+      const [fw, fh] = [frame.realWidth * Math.abs(s.scaleX) * ART, frame.realHeight * Math.abs(s.scaleY) * ART];
+      return { key: s.texture.key, frame: frame.name, flipX: s.flipX, x: Math.round((s.x - ox) * ART - fw * s.originX), y: Math.round((s.y - oy) * ART - fh * s.originY), w: fw, h: fh, foot };
+    };
+    for (let k = 0; k < this.sprites.length; k++) {
+      const o = this.spriteObj[k]!;
+      if (GROUND_COVER.has(o.kind) || this.massOf(o)) continue;
+      const piece = of(this.sprites[k]!, o.fy + 1);
+      if (piece) yield piece;
+    }
+    for (const s of this.woods?.sprites ?? []) {
+      const piece = of(s, Math.round((s.depth - oy) * ART));
+      if (piece) yield piece;
+    }
   }
 
   private air?: PaintedAir;
@@ -7043,5 +7105,9 @@ export async function mountPainted(raw: Bundle, search: string): Promise<Painted
   mount.zoomAuto = zoom.auto;
   mount.directFrame = new URLSearchParams(search).get('reduce') === '0';
   mount.wetOn = q.get('wet') === '1';
+  // for the pictures: the ground as so many seconds of full rain leave it, and a step held at so many ms
+  const [rained, posed] = [Number(q.get('wetrain')), Number(q.get('wetpose'))];
+  if (rained > 0) mount.forceWet({ tick: rained * 1000, strength: (day) => (day === 0 ? 1 : 0) });
+  if (posed > 0) mount.wetPose = posed;
   return mount;
 }

@@ -194,8 +194,8 @@ export class WetWindow {
     this.drawn = 0;
   }
 
-  /** The uploads that bring the texture to the field as `view` reads it; none when neither a patch in view nor the view changed. `shares`: each patch's DARK_SHARE, by the field's index. */
-  sync(field: WetRead, shares: Float32Array, view: PatchView): WetWrite[] {
+  /** The uploads that bring the texture to the field as `view` reads it; none when neither a patch in view nor the view changed. `shares`: each patch's DARK_SHARE, by the field's index; `standing`: a patch's water, for one that drains (its own byte when left out). */
+  sync(field: WetRead, shares: Float32Array, view: PatchView, standing: (i: number) => number = (i) => field.puddle[i]!): WetWrite[] {
     if (field !== this.field) {
       this.field = field;
       this.forget();
@@ -210,7 +210,7 @@ export class WetWindow {
       const r = field.rect;
       const i = inside(r, x, y) ? (y - r.y) * r.w + (x - r.x) : -1;
       const red = i < 0 ? 0 : Math.round(field.wetness[i]! * shares[i]!);
-      const green = i < 0 ? 0 : field.puddle[i]!;
+      const green = i < 0 ? 0 : standing(i);
       const o = (mod(y) * WET_TEX + mod(x)) * 4;
       // a texel never written is all zero; a written one has a full alpha
       if (this.bytes[o] === red && this.bytes[o + 1] === green) return;

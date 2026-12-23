@@ -1,0 +1,97 @@
+import { describe, expect, test } from 'vitest';
+import { GROUND, MIRROR, POOLED, PRINTS, PuddleRings, RINGS, WetSoles, groundHigh, mirrorBox, mirrored, printAlpha, ringLife, shoreOpen, spotWater, waterDepth } from '../src/puddle-core';
+import { PATCH_ART } from '../src/wet-view-core';
+
+const JOINT = groundHigh(0.3, 0.45);
+const SLAB = groundHigh(0.75, 0.6);
+const under = (fill: number, high: number): boolean => waterDepth(fill, 100, 100, high) > POOLED;
+
+describe('where the water lies', () => {
+  test('a dark joint fills before a pale stone, and a full spot leaves the raised stone dry', () => {
+    expect(JOINT).toBeLessThan(SLAB);
+    expect(under(0.2, JOINT)).toBe(true);
+    expect(under(0.2, SLAB)).toBe(false);
+    const first = (high: number): number => Array.from({ length: 101 }, (_, i) => i / 100).find((f) => under(f, high)) ?? 2;
+    expect(first(JOINT)).toBeLessThan(first(groundHigh(0.5, 0.5)));
+    expect(first(groundHigh(0.5, 0.5))).toBeLessThan(first(SLAB));
+  });
+
+  test('a height stays within its bounds', () => {
+    for (let a = 0; a <= 1; a += 0.1) for (let b = 0; b <= 1; b += 0.1) {
+      expect(groundHigh(a, b)).toBeGreaterThanOrEqual(GROUND.sink);
+      expect(groundHigh(a, b)).toBeLessThanOrEqual(GROUND.top + GROUND.rise);
+    }
+  });
+
+  test('the spot reads its patches: full in the middle of full ones, none far from any', () => {
+    expect(spotWater(() => 255, 500, 500)).toBeCloseTo(1);
+    expect(spotWater((x) => (x > 100 ? 255 : 0), 500, 500)).toBe(0);
+  });
+
+  test('a bank drains: nothing beside water, all of it far from it', () => {
+    const alpha = new Uint8Array(100 * 100);
+    for (let y = 0; y < 100; y++) for (let x = 0; x < 20; x++) alpha[y * 100 + x] = 255;
+    const mask = { w: 100, h: 100, scale: 4, alpha };
+    expect(shoreOpen(mask, 100, 200)).toBe(0);
+    expect(shoreOpen(mask, 300, 200)).toBe(1);
+    expect(shoreOpen(mask, 40, 200)).toBe(0);
+  });
+});
+
+describe('what touches it', () => {
+  test('a ring grows, weakens and goes; at most RINGS are laid, drops after the rings', () => {
+    const r = new PuddleRings();
+    r.add(10, 20, 11, 0);
+    expect(r.lay(100)).toBe(1);
+    const early = [...r.now.slice(0, 4)];
+    r.lay(500);
+    expect(r.now[2]).toBeGreaterThan(early[2]!);
+    expect(r.now[3]).toBeLessThan(early[3]!);
+    expect(r.lay(ringLife(11))).toBe(0);
+    for (let i = 0; i < RINGS + 3; i++) r.add(i, 0, 5, 1000);
+    expect(r.lay(1000, [1, 2, 3, 1])).toBe(RINGS);
+  });
+
+  test('a foot in water splashes; after it the soles print PRINTS.steps times, each fainter, and the prints go', () => {
+    const soles = new WetSoles();
+    const wet: number[] = [];
+    const step = (x: number, t: number) => soles.step(x, 50, x, 64, t, (px) => px < 100, (px) => wet.push(px));
+    for (let x = 0; x <= 600; x += 8) step(x, x);
+    expect(wet).toHaveLength(3);
+    expect(soles.prints).toHaveLength(PRINTS.steps);
+    expect(soles.prints.map((p) => p.wet)).toEqual([...soles.prints.map((p) => p.wet)].sort((a, b) => b - a));
+    expect(soles.prints[0]!.left).not.toBe(soles.prints[1]!.left);
+    expect(printAlpha(soles.prints[0]!, 600 + PRINTS.life)).toBe(0);
+    step(600, 600 + PRINTS.life);
+    expect(soles.prints).toHaveLength(0);
+  });
+
+  test('a body set down elsewhere prints nothing on the way', () => {
+    const soles = new WetSoles();
+    let hit = 0;
+    soles.step(0, 0, 10, 64, 0, () => true, () => hit++);
+    soles.step(5000, 0, 5010, 64, 16, () => true, () => hit++);
+    expect(hit).toBe(0);
+  });
+});
+
+describe('the mirror', () => {
+  const water = (x: number, y: number): number => (x >= 4 && x < 8 && y >= 4 && y < 6 ? 255 : 0);
+  const view = { x: 0, y: 0, w: 20, h: 12 };
+
+  test('its box covers the puddles in view, one texel an art px while it can; none without water', () => {
+    expect(mirrorBox(() => 0, view)).toBeUndefined();
+    expect(mirrorBox(water, view)).toEqual({ x: 3 * PATCH_ART, y: 3 * PATCH_ART, side: MIRROR, scale: 1 });
+    expect(mirrorBox(() => 1, { x: 0, y: 0, w: 40, h: 10 })!.scale).toBeLessThan(1);
+  });
+
+  test('takes the pieces whose picture falls on the water, at most `max`, back to front', () => {
+    const box = mirrorBox(water, view)!;
+    const on = { x: 140, y: 20, w: 40, h: 110, foot: 128 };
+    const nearer = { x: 150, y: 100, w: 40, h: 50, foot: 150 };
+    const off = { x: 400, y: 20, w: 40, h: 110, foot: 128 };
+    const below = { x: 140, y: 220, w: 40, h: 80, foot: 300 };
+    expect(mirrored([nearer, off, below, on], box, water)).toEqual([on, nearer]);
+    expect(mirrored([nearer, on], box, water, 1)).toHaveLength(1);
+  });
+});

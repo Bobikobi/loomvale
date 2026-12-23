@@ -1,0 +1,240 @@
+/**
+ * Puddles that hold water (`?wet=1`), pure half: where the water lies in a low spot, what touched it, and what wet soles leave behind. painted-wet.ts draws it.
+ *
+ * The rule (wet-core.ts) says how full a low spot is; it knows nothing of the painting. Here the painting's own light stands in for the height the land does not have: the joints between
+ * the stones are painted dark and a raised stone's top pale, so the water fills the joints first, joins round the stones, and sinks back the same way. The shader works that out per pixel
+ * (`PUDDLE_GLSL`); `waterDepth` is its twin, so a drop, a foot, a bird or a leaf asks the same shape that is drawn.
+ */
+import { footfallsBetween } from './audio/steps';
+import type { WaterMask } from './painted-kinds';
+import { SQUASH } from './ring';
+import { PATCH_ART } from './wet-view-core';
+
+/** The painting's light as the ground's height, 0 the lowest joint: `lo` is the light of a joint, `span` from there to a raised stone's top. */
+export const GROUND = {
+  lo: 0.42,
+  span: 0.45,
+  /** the height of the palest ground, in the measure of a full low spot (1) */
+  top: 0.62,
+  /** how much of the height is read close by, the rest round it: less makes a smoother shore */
+  near: 0.6,
+  /** what stands out of its surroundings by its light is higher, within these */
+  edge: 1.5,
+  sink: -0.1,
+  rise: 0.2,
+  /** the shore wanders by this much where the ground is even */
+  wander: 0.1,
+} as const;
+/** a point is under water from this depth */
+export const POOLED = 0.035;
+
+const f1 = (v: number): string => (Number.isInteger(v) ? v.toFixed(1) : String(v));
+/** `noise` and the light of the ground `near` (3 px) and `wide` (7 px) are the caller's. `wet`: the low spot's water at the point, 0 to 1. */
+export const PUDDLE_GLSL = `
+float groundHigh(float near, float wide) {
+  return clamp((mix(wide, near, ${f1(GROUND.near)}) - ${f1(GROUND.lo)}) / ${f1(GROUND.span)}, 0.0, 1.0) * ${f1(GROUND.top)} + clamp((near - wide) * ${f1(GROUND.edge)}, ${f1(GROUND.sink)}, ${f1(GROUND.rise)});
+}
+float waterDepth(float wet, vec2 art, float high) {
+  return wet + (noise(art / 14.0 + 3.0) - 0.5) * ${f1(GROUND.wander)} - high;
+}
+`;
+
+const clamp = (v: number, a: number, b: number): number => Math.max(a, Math.min(b, v));
+const fract = (v: number): number => v - Math.floor(v);
+function hash2(x: number, y: number): number {
+  let [a, b, c] = [fract(x * 0.1031), fract(y * 0.1031), fract(x * 0.1031)];
+  const d = a * (b + 33.33) + b * (c + 33.33) + c * (a + 33.33);
+  [a, b, c] = [a + d, b + d, c + d];
+  return fract((a + b) * c);
+}
+/** the shader's value noise */
+export function noise2(x: number, y: number): number {
+  const [i, j] = [Math.floor(x), Math.floor(y)];
+  let [f, g] = [x - i, y - j];
+  f = f * f * (3 - 2 * f);
+  g = g * g * (3 - 2 * g);
+  return (hash2(i, j) * (1 - f) + hash2(i + 1, j) * f) * (1 - g) + (hash2(i, j + 1) * (1 - f) + hash2(i + 1, j + 1) * f) * g;
+}
+
+export function groundHigh(near: number, wide: number): number {
+  const G = GROUND;
+  return clamp((wide + (near - wide) * G.near - G.lo) / G.span, 0, 1) * G.top + clamp((near - wide) * G.edge, G.sink, G.rise);
+}
+
+/** The low spot's water at a point (art px), 0 to 1, read off the patches with the shader's bent edges. `at`: a patch's water, 0 to 255. */
+export function spotWater(at: (x: number, y: number) => number, x: number, y: number): number {
+  const bx = x + (noise2(x / 37, y / 37) - 0.5) * 36 + (noise2(x / 11 + 5.1, y / 11 + 5.1) - 0.5) * 12;
+  const by = y + (noise2(x / 37 + 19.7, y / 37 + 19.7) - 0.5) * 36 + (noise2(x / 11 + 41.3, y / 11 + 41.3) - 0.5) * 12;
+  const [gx, gy] = [bx / PATCH_ART - 0.5, by / PATCH_ART - 0.5];
+  const [i, j] = [Math.floor(gx), Math.floor(gy)];
+  let [f, g] = [gx - i, gy - j];
+  f = f * f * (3 - 2 * f);
+  g = g * g * (3 - 2 * g);
+  return ((at(i, j) * (1 - f) + at(i + 1, j) * f) * (1 - g) + (at(i, j + 1) * (1 - f) + at(i + 1, j + 1) * f) * g) / 255;
+}
+
+export const waterDepth = (wet: number, x: number, y: number, high: number): number => wet + (noise2(x / 14 + 3, y / 14 + 3) - 0.5) * GROUND.wander - high;
+
+/** How far from water (art px) a bank drains, and the share of a patch's puddle that may stand there: 0 by the water to 1. Worked out once a patch: a shore does not move. */
+export const SHORE = 132;
+export function shoreOpen(mask: WaterMask, x: number, y: number): number {
+  let near = SHORE;
+  for (let k = 0; k < 16; k++) {
+    const [cx, cy] = [Math.cos((k * Math.PI) / 8), Math.sin((k * Math.PI) / 8)];
+    for (let d = 0; d < near; d += 12) {
+      const [mx, my] = [Math.floor((x + cx * d) / mask.scale), Math.floor((y + cy * d) / mask.scale)];
+      if (mx >= 0 && my >= 0 && mx < mask.w && my < mask.h && mask.alpha[my * mask.w + mx]! > 127) near = d;
+    }
+  }
+  return clamp((near / SHORE - 0.6) / 0.4, 0, 1);
+}
+
+/** What touches a puddle. The size is the ring's reach, art px: a drop's as painted-rain-marks.ts has it, a foot's, and the ones to come. */
+export const TOUCH = { leaf: 4, bird: 5, step: 11, thrown: 16 } as const;
+export type Toucher = keyof typeof TOUCH;
+/** ms a ring lives, by its reach */
+export const ringLife = (reach: number): number => 420 + reach * 45;
+/** rings a frame can show */
+export const RINGS = 8;
+
+interface Ring {
+  x: number;
+  y: number;
+  reach: number;
+  born: number;
+}
+
+/** The rings on the puddles, the newest kept: each is [x, y, radius, strength] of a frame in art px, as the shader reads them. */
+export class PuddleRings {
+  private readonly list: Ring[] = [];
+  readonly now = new Float32Array(RINGS * 4);
+
+  add(x: number, y: number, reach: number, born: number): void {
+    if (this.list.length >= RINGS) this.list.shift();
+    this.list.push({ x, y, reach, born });
+  }
+
+  clear(): void {
+    this.list.length = 0;
+  }
+
+  /** Lays the frame's rings into `now`: those that live, then `drops` (x, y, radius, strength each) while there is room. Returns how many. */
+  lay(time: number, drops: readonly number[] = []): number {
+    let n = 0;
+    for (let i = this.list.length - 1; i >= 0; i--) {
+      const r = this.list[i]!;
+      const u = (time - r.born) / ringLife(r.reach);
+      if (u >= 1) {
+        this.list.splice(i, 1);
+        continue;
+      }
+      if (u < 0) continue;
+      this.now.set([r.x, r.y, 1 + (r.reach - 1) * Math.sqrt(u), 1 - u], n++ * 4);
+    }
+    for (let k = 0; k + 3 < drops.length && n < RINGS; k += 4) this.now.set([drops[k]!, drops[k + 1]!, drops[k + 2]!, drops[k + 3]! * 0.6], n++ * 4);
+    this.now.fill(0, n * 4);
+    return n;
+  }
+}
+
+/** steps a wet sole prints after the last one in water, and how long a print stays, ms */
+export const PRINTS = { steps: 6, life: 9000, max: 12 } as const;
+export interface Print {
+  x: number;
+  y: number;
+  /** the way she went, as a unit vector */
+  dx: number;
+  dy: number;
+  left: boolean;
+  born: number;
+  /** how wet the sole still was, 1 to 0 */
+  wet: number;
+}
+
+/** A body's feet: where each contact falls on the way, whether it falls in water, and how wet the soles still are. */
+export class WetSoles {
+  private at?: { x: number; y: number; walked: number };
+  private left = 0;
+  readonly prints: Print[] = [];
+
+  /** The way since the last frame. `pooled`: the point is under water. Calls `splash` for each foot that came down in water. */
+  step(x: number, y: number, walked: number, stride: number, time: number, pooled: (x: number, y: number) => boolean, splash: (x: number, y: number, dx: number, dy: number) => void): void {
+    const was = this.at;
+    this.at = { x, y, walked };
+    while (this.prints.length && time - this.prints[0]!.born >= PRINTS.life) this.prints.shift();
+    if (!was || walked <= was.walked || Math.hypot(x - was.x, y - was.y) > stride * 2) return;
+    const long = Math.hypot(x - was.x, y - was.y);
+    if (long === 0) return;
+    const [dx, dy] = [(x - was.x) / long, (y - was.y) / long];
+    for (const w of footfallsBetween(was.walked, walked, stride)) {
+      const along = (w - was.walked) / (walked - was.walked);
+      const foot = Math.round(w / (stride / 2)) % 2 === 0;
+      const side = foot ? -1 : 1;
+      // a foot falls beside the way, by the ground's flat look
+      const [fx, fy] = [was.x + (x - was.x) * along - dy * side * 3, was.y + (y - was.y) * along + dx * side * 3 * SQUASH];
+      if (pooled(fx, fy)) {
+        this.left = PRINTS.steps;
+        splash(fx, fy, dx, dy);
+        continue;
+      }
+      if (this.left <= 0) continue;
+      this.prints.push({ x: fx, y: fy, dx, dy, left: foot, born: time, wet: this.left / PRINTS.steps });
+      this.left--;
+      if (this.prints.length > PRINTS.max) this.prints.shift();
+    }
+  }
+}
+
+/** A print's strength now: full for a third of its life, then gone evenly. */
+export const printAlpha = (p: Print, time: number): number => p.wet * clamp(1.5 * (1 - (time - p.born) / PRINTS.life), 0, 1);
+
+/** The mirror's place on the land: a square texture over the puddles in view, art px, and how many texels an art px has (1, or less where they lie far apart). */
+export interface MirrorBox {
+  x: number;
+  y: number;
+  side: number;
+  scale: number;
+}
+export const MIRROR = 512;
+
+/** The box over the patches of water in a view, undefined with none. `at`: a patch's water. */
+export function mirrorBox(at: (x: number, y: number) => number, view: { x: number; y: number; w: number; h: number }): MirrorBox | undefined {
+  let [x0, y0, x1, y1] = [Infinity, Infinity, -Infinity, -Infinity];
+  for (let y = view.y; y < view.y + view.h; y++) {
+    for (let x = view.x; x < view.x + view.w; x++) {
+      if (!at(x, y)) continue;
+      [x0, y0, x1, y1] = [Math.min(x0, x), Math.min(y0, y), Math.max(x1, x), Math.max(y1, y)];
+    }
+  }
+  if (x1 < x0) return undefined;
+  // the bent edges reach a patch past the last one
+  const [ax, ay] = [(x0 - 1) * PATCH_ART, (y0 - 1) * PATCH_ART];
+  const side = Math.max(MIRROR, (Math.max(x1 - x0, y1 - y0) + 3) * PATCH_ART);
+  return { x: ax, y: ay, side, scale: MIRROR / side };
+}
+
+/** A piece that stands: its box and the row it stands on, art px. */
+export interface Stander {
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+  foot: number;
+}
+
+/** The pieces a puddle in the box can show, at most `max`: those whose mirrored picture, hung from the foot, falls on a wet patch; the ones with the most water under them first. */
+export function mirrored<S extends Stander>(all: Iterable<S>, box: MirrorBox, at: (x: number, y: number) => number, max = 8): S[] {
+  const found: { s: S; wet: number }[] = [];
+  for (const s of all) {
+    const reach = s.foot + (s.foot - s.y);
+    if (s.x >= box.x + box.side || s.x + s.w <= box.x || s.foot >= box.y + box.side || reach <= box.y) continue;
+    let wet = 0;
+    for (let y = Math.floor(s.foot / PATCH_ART); y <= Math.floor(reach / PATCH_ART); y++) for (let x = Math.floor(s.x / PATCH_ART); x <= Math.floor((s.x + s.w) / PATCH_ART); x++) wet += at(x, y);
+    if (wet > 0) found.push({ s, wet });
+  }
+  return found
+    .sort((a, b) => b.wet - a.wet)
+    .slice(0, max)
+    .sort((a, b) => a.s.foot - b.s.foot)
+    .map((f) => f.s);
+}

@@ -3,12 +3,17 @@
  * darkens the wet patches and lays the standing water. The patches come from one small texture (wet-view-core.ts), written only where a patch's step changed, and the
  * shader bends their edges by noise and by the ground picture's own grain. Nothing is made before the first wet day, and a dry view draws no quad and uploads nothing.
  *
+ * Standing water lies by the ground's height as the painting's light tells it (puddle-core.ts): the joints first, a raised stone last. It gives back the hour's sky, the pieces that stand by
+ * it (a small mirror picture, painted-puddle.ts) and her (from her own sheet), all broken by the rings of what touches it.
+ *
  * How dark, how shiny and how a puddle looks are the owner's to pick from pictures: the numbers are in LOOK.
  */
 import * as Phaser from 'phaser';
 import type { CoverMasks } from './painted-cover';
-import type { GroundKinds } from './painted-kinds';
 import { BEAT_MS, weatherAt, type RainDays } from './wet-core';
+import { GroundRead, MIRROR_KEY, PuddleMarks, PuddleMirror, type MirrorPiece } from './painted-puddle';
+import { PRINTS, PUDDLE_GLSL, PuddleRings, RINGS, TOUCH, WetSoles, shoreOpen, type Print, type Toucher } from './puddle-core';
+import type { GroundKinds, WaterMask } from './painted-kinds';
 import { DARK_SHARE, NO_PUDDLE, PATCH_ART, RegionWetField, WET_TEX, WetWindow, patchKind, patchRegions, patchView } from './wet-view-core';
 
 /** art px to a world px */
@@ -19,11 +24,20 @@ export const WET_KEY = 'painted:wet-patches';
 export const LOOK = {
   /** the share of the light a fully wet stone loses */
   dark: 0.34,
-  /** the share of the ground a puddle covers over, on top of the darkening: what smooths the grain */
-  puddle: 0.3,
-  /** the sky's light on a puddle under a cloudy sky, and what the sun adds at full strength */
-  sky: 0.2,
-  sun: 0.14,
+  /** the share of the light the bed loses under a film of water, and what the depth adds */
+  bed: 0.34,
+  deep: 0.24,
+  /** the wet rim's darkening */
+  rim: 0.28,
+  /** how much of the picture on the water is the sky's, how much more where something is mirrored */
+  mirror: 0.42,
+  body: 0.2,
+  /** the sky's light under a cloudy sky, and what the sun adds at full strength */
+  sky: 0.9,
+  sun: 0.2,
+  /** the light on a ring's crest, and on the water's edge */
+  crest: 0.35,
+  edge: 0.07,
 } as const;
 /** the sky a puddle throws back, before the hour's light: a pale cool blue */
 const SKY_RGB = [0.62, 0.78, 0.92] as const;
@@ -39,6 +53,15 @@ uniform vec3 uFlips; // plate stored flipped, water mask read, water mask's heig
 uniform vec2 uWaterSize;
 uniform vec3 uSky;
 uniform vec4 uDry[${RECTS}];
+uniform sampler2D uMirror;
+uniform sampler2D uHer;
+uniform vec4 uMirrorBox; // its place in art px (x, y, side), and 1 when there is one
+uniform vec4 uHerBox;    // the frame she is drawn from: its place in art px
+uniform vec4 uHerCut;    // the frame's share of her sheet: left, right, top, bottom
+uniform vec3 uHerFoot;   // the row she stands on, 1 when her mirror picture may fall on this quad, her sheet stored flipped
+uniform vec3 uLight;
+uniform vec4 uRings[${RINGS}];
+uniform float uRingN;
 varying vec2 outTexCoord;
 float hash(vec2 p) { vec3 p3 = fract(vec3(p.xyx) * 0.1031); p3 += dot(p3, p3.yzx + 33.33); return fract((p3.x + p3.y) * p3.z); }
 float noise(vec2 p) {
@@ -47,6 +70,7 @@ float noise(vec2 p) {
   f = f * f * (3.0 - 2.0 * f);
   return mix(mix(hash(i), hash(i + vec2(1.0, 0.0)), f.x), mix(hash(i + vec2(0.0, 1.0)), hash(i + vec2(1.0, 1.0)), f.x), f.y);
 }
+${PUDDLE_GLSL}
 vec2 patchAtIndex(vec2 i) { return texture2D(uData, (mod(i, ${WET_TEX}.0) + 0.5) / ${WET_TEX}.0).rg; }
 vec3 plateAt(vec2 local) {
   vec2 uv = clamp(local / uUnit.zw, 0.0, 1.0);
@@ -71,8 +95,10 @@ void main () {
   float grain = dot(here - near, vec3(0.299, 0.587, 0.114));
   // a half-wet patch fills the low dark grain first
   float dark = clamp(wet.r - grain * 3.0 * wet.r * (1.0 - wet.r), 0.0, 1.0);
+  float off = 1.0 - dark * ${LOOK.dark.toFixed(3)};
+  gl_FragColor = vec4(vec3(0.0, 0.012, 0.035) * dark, 1.0 - off);
+  if (wet.g <= 0.004) return;
   // water: on stone and earth, never on what is painted green, on a stair, the bridge or the sand
-  float level = wet.g + (noise(art / 14.0 + 3.0) - 0.5) * 0.14 + (noise(art / 5.0 + 9.0) - 0.5) * 0.05 - grain * 0.5;
   // the painting's grass is often golden, red as high as green: it is told from stone and earth by how far green stands over both others
   float open = (1.0 - smoothstep(-0.06, 0.02, near.g - near.r)) * (1.0 - smoothstep(0.09, 0.16, 2.0 * near.g - near.r - near.b));
   for (int k = 0; k < ${RECTS}; k++) {
@@ -80,25 +106,52 @@ void main () {
     vec2 d = max(r.xy - art, art - r.zw);
     open *= smoothstep(-2.0, 8.0, max(d.x, d.y));
   }
-  float has = step(0.004, wet.g);
-  // no water stands by a shore: the list has no letter for sand, and a bank drains into the river (read only where a puddle would be)
-  if (uFlips.y > 0.5 && open * has > 0.0 && level > 0.0) {
-    for (int k = 0; k < 8; k++) {
-      float a = float(k) * 0.7853982;
-      vec2 way = vec2(cos(a), sin(a));
-      for (int step = 1; step <= 3; step++) {
-        vec2 p = bent + way * (float(step) * 44.0);
-        open *= 1.0 - smoothstep(0.3, 0.7, texture2D(uWater, vec2(p.x / uWaterSize.x, (uFlips.z - p.y) / uWaterSize.y)).a);
-      }
-    }
+  if (open <= 0.02) return;
+  vec3 wide = (plateAt(local + vec2(7.0, 0.0)) + plateAt(local - vec2(7.0, 0.0)) + plateAt(local + vec2(0.0, 7.0)) + plateAt(local - vec2(0.0, 7.0))
+    + plateAt(local + vec2(5.0, 5.0)) + plateAt(local + vec2(-5.0, 5.0)) + plateAt(local + vec2(5.0, -5.0)) + plateAt(local - vec2(5.0, 5.0))) / 8.0;
+  vec3 luma = vec3(0.299, 0.587, 0.114);
+  float has = smoothstep(0.0, 0.05, wet.g);
+  float depth = waterDepth(wet.g, art, groundHigh(dot(near, luma), dot(wide, luma))) * has * open - (1.0 - has * open);
+  float pool = smoothstep(0.0, 0.035, depth);
+  float rim = smoothstep(-0.13, -0.01, depth) * (1.0 - pool);
+  off *= 1.0 - ${LOOK.rim.toFixed(3)} * rim;
+  if (pool <= 0.0) {
+    gl_FragColor.a = 1.0 - off;
+    return;
   }
-  float pool = smoothstep(0.045, 0.1, level) * open * has;
-  float halo = smoothstep(0.0, 0.085, level) * open * has;
-  float alpha = dark * ${LOOK.dark.toFixed(3)} + halo * 0.08 + pool * ${LOOK.puddle.toFixed(3)};
-  // the sky lies a little uneven over the water: long soft bands, no sharp mirror
-  float sheen = 0.75 + 0.5 * noise(vec2(art.x / 46.0, art.y / 13.0));
-  vec3 rgb = vec3(0.0, 0.012, 0.035) * dark + uSky * pool * sheen;
-  gl_FragColor = vec4(rgb, alpha);
+  // the rings bend what the water shows, and their crests take the light
+  vec2 bend = vec2(0.0);
+  float crest = 0.0;
+  for (int k = 0; k < ${RINGS}; k++) {
+    if (float(k) >= uRingN) break;
+    vec4 r = uRings[k];
+    vec2 d = (art - r.xy) * vec2(1.0, 2.0);
+    float far = length(d) - r.z;
+    bend += d / max(length(d), 1.0) * exp(-far * far / 2.6) * 3.0 * r.w;
+    crest += exp(-far * far / 0.7) * r.w;
+  }
+  // the sky lies a little uneven over the water: long soft bands
+  vec3 seen = uSky * (0.8 + 0.4 * noise(vec2(art.x / 60.0, art.y / 9.0)));
+  float k = ${LOOK.mirror.toFixed(3)} * (0.55 + 0.45 * smoothstep(0.02, 0.16, depth));
+  // still water is never flat: a row of it sits half an art px aside of the next
+  vec2 q = art + bend + vec2(sin(art.y * 0.9) * 0.6, 0.0);
+  vec2 m = (q - uMirrorBox.xy) / uMirrorBox.z;
+  if (uMirrorBox.w > 0.5 && m.x > 0.0 && m.y > 0.0 && m.x < 1.0 && m.y < 1.0) {
+    vec4 piece = texture2D(uMirror, vec2(m.x, 1.0 - m.y));
+    seen = seen * (1.0 - piece.a) + piece.rgb * uLight;
+    k += piece.a * ${LOOK.body.toFixed(3)};
+  }
+  vec2 h = (vec2(q.x, 2.0 * uHerFoot.x - q.y) - uHerBox.xy) / uHerBox.zw;
+  if (uHerFoot.y > 0.5 && art.y > uHerFoot.x - 1.0 && h.x > 0.0 && h.y > 0.0 && h.x < 1.0 && h.y < 1.0) {
+    vec2 uv = vec2(mix(uHerCut.x, uHerCut.y, h.x), mix(uHerCut.z, uHerCut.w, h.y));
+    vec4 her = texture2D(uHer, vec2(uv.x, uHerFoot.z > 0.5 ? 1.0 - uv.y : uv.y));
+    seen = seen * (1.0 - her.a) + her.rgb * uLight;
+    k = max(k, mix(k, k + ${LOOK.body.toFixed(3)}, her.a));
+  }
+  k = min(k, 0.8) * pool;
+  float bed = 1.0 - (${LOOK.bed.toFixed(3)} + ${LOOK.deep.toFixed(3)} * clamp(depth / 0.5, 0.0, 1.0)) * pool;
+  float edge = smoothstep(0.0, 0.02, depth) * (1.0 - smoothstep(0.02, 0.07, depth)) * ${LOOK.edge.toFixed(3)};
+  gl_FragColor = vec4(gl_FragColor.rgb * (1.0 - k) + seen * k + uSky * (edge + crest * ${LOOK.crest.toFixed(3)}) * pool, 1.0 - off * bed * (1.0 - k));
 }
 `;
 
@@ -121,7 +174,28 @@ export interface WetNow {
   light: readonly [number, number, number];
   sun: number;
   /** the still water's mask texture, once the land has it, with its size in art px and the painting's height */
-  water?: { key: string; w: number; h: number; top: number };
+  water?: { key: string; w: number; h: number; top: number; mask?: WaterMask };
+  /** ms on the scene's clock */
+  time: number;
+  /** the pieces that stand on the land and could be mirrored, asked at most a few times a second and only with water in view */
+  pieces: () => Iterable<MirrorPiece>;
+  /** her, as she is drawn now; undefined when she is not on the land */
+  her?: WetBody;
+  /** the drops' rings on the ground now (x, y, radius, strength each, art px) */
+  drops: () => readonly number[];
+}
+
+/** A figure as it is drawn now, art px in the painting. */
+export interface WetBody {
+  sprite: Phaser.GameObjects.Sprite;
+  /** the middle of its drawn feet */
+  x: number;
+  sole: number;
+  /** the frame's box */
+  box: readonly [number, number, number, number];
+  /** its way so far and its stride, for the feet */
+  walked: number;
+  stride: number;
 }
 
 export interface WetLand {
@@ -164,7 +238,7 @@ export class PaintedWet {
   /** a tile's middle in each region, to ask its sky by */
   private readonly at = new Map<string, readonly [number, number]>();
   private readonly window = new WetWindow();
-  private readonly quads = new Map<string, { q: Phaser.GameObjects.Shader; plate: Phaser.Textures.Texture }>();
+  private readonly quads = new Map<string, { q: Phaser.GameObjects.Shader; plate: Phaser.Textures.Texture; dress: () => void }>();
   /** the days' rain seen or asked, by region and day: a server's game knows only today's sky over the player, so what was played through is kept here */
   private readonly seen = new Map<string, number>();
   private beat = -1;
@@ -172,6 +246,23 @@ export class PaintedWet {
   private sky: [number, number, number] = [0, 0, 0];
   private water: WetNow['water'];
   private readonly today = new Map<string, string>();
+  /** the share of a patch's puddle its bank lets stand, NaN until a wet day asks */
+  private banks = new Float32Array(0);
+  private readonly rings = new PuddleRings();
+  private ringCount = 0;
+  private readonly soles = new WetSoles();
+  private readonly ground = new GroundRead();
+  private readonly mirror: PuddleMirror;
+  private readonly marks: PuddleMarks;
+  private hers?: WetBody;
+  private hour: readonly [number, number, number] = [1, 1, 1];
+  private units: readonly WetUnit[] = [];
+  private time = 0;
+  private readonly standing = (i: number): number => this.standingAt(i);
+  private readonly waterAt = (x: number, y: number): number => {
+    const r = this.field?.rect;
+    return r && x >= 0 && y >= 0 && x < r.w && y < r.h ? this.standingAt(y * r.w + x) : 0;
+  };
   private readonly restored = (): void => this.window.forget(true);
   private readonly shutdown = (): void => this.destroy();
 
@@ -183,6 +274,8 @@ export class PaintedWet {
     private readonly strengthOn: (day: number, x: number, y: number) => number | undefined,
     private readonly noCast: Set<Phaser.GameObjects.GameObject>,
   ) {
+    this.mirror = new PuddleMirror(scene);
+    this.marks = new PuddleMarks(scene, origin, WET_DEPTH + 0.005, noCast);
     scene.game.renderer.on('restorewebgl', this.restored);
     scene.events.once(Phaser.Scenes.Events.SHUTDOWN, this.shutdown);
   }
@@ -192,8 +285,68 @@ export class PaintedWet {
     return this.window.wet;
   }
 
+  /** How often the mirror picture was drawn, for a counter. */
+  get mirrorDraws(): number {
+    return this.mirror.draws;
+  }
+
   hide(): void {
     for (const { q } of this.quads.values()) q.setVisible(false);
+    this.marks.hide();
+  }
+
+  /** A patch's standing water, 0 to 255: what the rain left, less what its bank drains. */
+  private standingAt(i: number): number {
+    const field = this.field!;
+    const full = field.puddle[i]!;
+    const mask = this.water?.mask;
+    if (!full || !mask) return full;
+    if (Number.isNaN(this.banks[i]!)) this.banks[i] = shoreOpen(mask, ((i % field.rect.w) + 0.5) * PATCH_ART, (Math.floor(i / field.rect.w) + 0.5) * PATCH_ART);
+    return Math.round(full * this.banks[i]!);
+  }
+
+  /** Whether a painting point (art px) is under a puddle's water, by the shape that is drawn. */
+  pooled(x: number, y: number): boolean {
+    if (!this.window.wet || !this.madeFor) return false;
+    for (const [x0, y0, x1, y1] of NO_PUDDLE[this.madeFor.scene] ?? []) if (x >= x0 && y >= y0 && x < x1 && y < y1) return false;
+    return this.ground.pooled(x, y, this.waterAt, (ax, ay) => this.units.find((u) => ax >= u.x && ay >= u.y && ax < u.x + u.w && ay < u.y + u.h), this.scene.textures);
+  }
+
+  /** Something touches the ground at a painting point: on a puddle it makes a ring, and what is heavy enough a splash. Says whether there was water. */
+  touch(x: number, y: number, by: Toucher): boolean {
+    if (!this.pooled(x, y)) return false;
+    this.wave(x, y, by);
+    return true;
+  }
+
+  private wave(x: number, y: number, by: Toucher, born = this.time): void {
+    this.rings.add(x, y, TOUCH[by], born);
+    if (by === 'step' || by === 'thrown') this.marks.splash(x, y, by === 'step' ? 1 : 1.4, born);
+  }
+
+  /** A picture rig's held moment, ms after her step: in a puddle the ring, the splash and two drops' rings; beside one the prints she left on her way out of it. */
+  pose?: number;
+  private strike({ x, sole }: WetBody, age: number): readonly Print[] {
+    const born = this.time - age;
+    this.rings.clear();
+    this.marks.clear();
+    if (this.pooled(x, sole)) {
+      this.wave(x + 4, sole, 'step', born);
+      for (const [dx, dy] of [[38, 12], [-30, 22]] as const) if (this.pooled(x + dx, sole + dy)) this.wave(x + dx, sole + dy, 'leaf', born);
+      return [];
+    }
+    for (let far = 8; far < 160; far += 8) {
+      for (let k = 0; k < 16; k++) {
+        const [dx, dy] = [-Math.cos((k * Math.PI) / 8), -Math.sin((k * Math.PI) / 8)];
+        if (!this.pooled(x - dx * far, sole - dy * far)) continue;
+        return Array.from({ length: Math.min(PRINTS.steps, Math.floor(far / 32) + 1) }, (_, i) => {
+          const side = i % 2 ? 1 : -1;
+          const back = far - 8 - i * 32;
+          return { x: x - dx * back - dy * side * 3, y: sole - dy * back + dx * side * 1.5, dx, dy, left: side < 0, born, wet: 1 - i / PRINTS.steps };
+        });
+      }
+    }
+    return [];
   }
 
   private rainOf(region: string): RainDays {
@@ -254,15 +407,22 @@ export class PaintedWet {
     }
     const field = this.field!;
     field.advance(now.tick);
-    const writes = this.window.sync(field, this.shares, patchView(now.view.x, now.view.y, now.view.w, now.view.h));
+    // the water's mask came after the quads were made: they are made again with it, and the banks drain
+    if (now.water?.key !== this.water?.key) {
+      this.remake();
+      this.banks.fill(NaN);
+      this.window.forget();
+    }
+    this.water = now.water;
+    const view = patchView(now.view.x, now.view.y, now.view.w, now.view.h);
+    const writes = this.window.sync(field, this.shares, view, this.standing);
     if (writes.length) this.upload(writes);
     if (!this.window.wet) return this.hide();
     this.light(now);
-    // the water's mask came after the quads were made: they are made again with it
-    if (now.water?.key !== this.water?.key) this.remake();
-    this.water = now.water;
+    this.units = now.units();
+    this.touches(now, view);
     const shown = new Set<string>();
-    for (const u of now.units()) {
+    for (const u of this.units) {
       shown.add(u.key);
       let had = this.quads.get(u.key);
       // a unit streamed out and back in has a new texture under the old name
@@ -271,6 +431,7 @@ export class PaintedWet {
         had = undefined;
       }
       (had?.q ?? this.quad(land, u)).setVisible(true);
+      this.quads.get(u.key)!.dress();
     }
     for (const [key, { q }] of this.quads) {
       if (shown.has(key)) continue;
@@ -282,10 +443,26 @@ export class PaintedWet {
     }
   }
 
+  /** What stands by the water and what touches it, this frame. */
+  private touches(now: WetNow, view: { x: number; y: number; w: number; h: number }): void {
+    this.time = now.time;
+    this.ground.frame();
+    this.hour = now.light;
+    this.hers = now.her;
+    // what stands past the view's edge is still in the water
+    this.mirror.step(now.time, { x: view.x - 1, y: view.y - 1, w: view.w + 2, h: view.h + 2 }, this.waterAt, now.pieces);
+    const her = now.her;
+    if (her) this.soles.step(her.x, her.sole, her.walked, her.stride, now.time, (x, y) => this.pooled(x, y), (x, y) => this.wave(x, y, 'step'));
+    const prints = her && this.pose !== undefined ? this.strike(her, this.pose) : this.soles.prints;
+    this.ringCount = this.rings.lay(now.time, now.drops());
+    this.marks.step(now.time, prints, now.light);
+  }
+
   private make(land: WetLand): void {
     const rect = { x: 0, y: 0, w: Math.ceil(land.width / PATCH_ART), h: Math.ceil(land.height / PATCH_ART) };
     const kinds = Array.from({ length: rect.w * rect.h }, (_, i) => patchKind(land.ground, land.seed, i % rect.w, Math.floor(i / rect.w)));
     this.shares = Float32Array.from(kinds, (k) => (k === 'water' ? 0 : DARK_SHARE[k]));
+    this.banks = new Float32Array(rect.w * rect.h).fill(NaN);
     const cover = land.cover;
     this.field = new RegionWetField(
       land.seed,
@@ -318,7 +495,9 @@ export class PaintedWet {
     const dry = [...(NO_PUDDLE[land.scene] ?? [])];
     const rects = Array.from({ length: RECTS }, (_, i) => [...(dry[i] ?? [-1e4, -1e4, -1e4, -1e4])]).flat();
     const plate = this.scene.textures.get(u.key).source[0]!;
-    const textures = [u.key, WET_KEY, this.water?.key ?? u.key];
+    const key = (name: string): string => (this.scene.textures.exists(name) ? name : u.key);
+    const textures = [u.key, WET_KEY, this.water?.key ?? u.key, key(MIRROR_KEY), u.key];
+    let shown = u.key;
     const hasWater = !!this.water;
     const q = this.scene.add.shader(
       {
@@ -334,6 +513,21 @@ export class PaintedWet {
           set('uWaterSize', [w?.w ?? 1, w?.h ?? 1]);
           set('uSky', this.sky);
           set('uDry[0]', rects);
+          set('uLight', this.hour);
+          set('uRings[0]', this.rings.now);
+          set('uRingN', this.ringCount);
+          set('uMirror', 3);
+          set('uHer', 4);
+          const box = this.mirror.ready ? this.mirror.box : undefined;
+          set('uMirrorBox', box ? [box.x, box.y, box.side, 1] : [0, 0, 1, 0]);
+          const her = this.hers;
+          const f = her?.sprite.frame;
+          const on = !!her && !!f && shown === her.sprite.texture.key;
+          set('uHerFoot', [her?.sole ?? 0, on ? 1 : 0, (f?.source.glTexture as unknown as { flipY?: boolean } | undefined)?.flipY ? 1 : 0]);
+          if (!her || !f || !on) return;
+          set('uHerBox', her.box);
+          const [l, r] = [f.cutX / f.source.width, (f.cutX + f.cutWidth) / f.source.width];
+          set('uHerCut', [her.sprite.flipX ? r : l, her.sprite.flipX ? l : r, f.cutY / f.source.height, (f.cutY + f.cutHeight) / f.source.height]);
         },
       } as unknown as Phaser.Types.GameObjects.Shader.ShaderQuadConfig,
       this.origin[0] + u.x / ART,
@@ -344,7 +538,20 @@ export class PaintedWet {
     );
     q.setOrigin(0).setDepth(WET_DEPTH);
     this.noCast.add(q);
-    this.quads.set(u.key, { q, plate: this.scene.textures.get(u.key) });
+    // the pictures on the water, before each draw: the mirror once it is made, her sheet only on the quads her mirror picture falls on
+    const dress = (): void => {
+      const [x, , w, h] = this.hers?.box ?? [0, 0, 0, 0];
+      const sole = this.hers?.sole ?? 0;
+      const near = !!this.hers && x < u.x + u.w && x + w > u.x && sole < u.y + u.h && sole + h > u.y;
+      const want = near ? this.hers!.sprite.texture.key : u.key;
+      const mirror = key(MIRROR_KEY);
+      if (want === shown && mirror === textures[3]) return;
+      shown = want;
+      textures[3] = mirror;
+      textures[4] = want;
+      q.setTextures(textures);
+    };
+    this.quads.set(u.key, { q, plate: this.scene.textures.get(u.key), dress });
     return q;
   }
 
@@ -357,6 +564,8 @@ export class PaintedWet {
     this.scene.game.renderer.off('restorewebgl', this.restored);
     this.scene.events.off(Phaser.Scenes.Events.SHUTDOWN, this.shutdown);
     this.remake();
+    this.mirror.destroy();
+    this.marks.destroy();
     // the next one counts on a texture of zeros
     if (this.scene.textures.exists(WET_KEY)) this.scene.textures.remove(WET_KEY);
   }
