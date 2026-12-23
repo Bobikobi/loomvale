@@ -137,6 +137,8 @@ export function say(ui: UI, speaker: string | null, pages: string[], options: Op
       el,
       behind,
       holdsToasts: true,
+      // however the box is closed, its watch on the screen's size goes with it
+      onClose: () => window.removeEventListener?.('resize', place),
       onButton: (b) => {
         if (b === 'a') next();
         else if (b === 'up') moveFocus(-1);
