@@ -1,0 +1,81 @@
+import { describe, expect, test } from 'vitest';
+
+import { bankFog, skyLook } from '../src/rain';
+import { fogStrength } from '../src/sky';
+import { nightAt } from '../src/light';
+import { lightRowsOf } from '../src/painted-table';
+import { DROPS, type Outside, type Pane, dropAt, sunPatch, windowLook } from '../src/room-window';
+
+/** The valley at an hour under a day's sky, by the valley's own functions. */
+function valley(hour: number, sky: 'clear' | 'rain' | 'fog' = 'clear', mist = 0): Outside {
+  const minute = hour * 60;
+  const look = skyLook(sky, undefined);
+  return { minute, night: nightAt(minute), overcast: look.overcast, rain: look.rain, fog: bankFog(fogStrength(minute), look), mist };
+}
+const rgb = (c: number) => [(c >> 16) & 255, (c >> 8) & 255, c & 255] as const;
+const luma = (c: number) => 0.299 * rgb(c)[0] + 0.587 * rgb(c)[1] + 0.114 * rgb(c)[2];
+const rows = lightRowsOf({ id: '' });
+
+describe("a room's window is live", () => {
+  test('the hours pass in it: bright at noon, warm at sunset, dark at night', () => {
+    const noon = windowLook(valley(13)).glass;
+    const sunset = rgb(windowLook(valley(19.5)).glass);
+    const night = windowLook(valley(23)).glass;
+    expect(luma(noon)).toBeGreaterThan(245);
+    expect(sunset[0] / sunset[2]).toBeGreaterThan(rgb(noon)[0] / rgb(noon)[2]);
+    expect(luma(night)).toBeLessThan(luma(noon) * 0.5);
+    expect(luma(night)).toBeGreaterThan(10);
+  });
+
+  test('no jump: from one minute to the next no channel of the glass moves by more than 12 of 255, round the clock', () => {
+    let worst = 0;
+    for (let m = 0; m < 1440; m++) {
+      const a = rgb(windowLook(valley(m / 60)).glass);
+      const b = rgb(windowLook(valley(((m + 1) % 1440) / 60)).glass);
+      for (let c = 0; c < 3; c++) worst = Math.max(worst, Math.abs(a[c]! - b[c]!));
+    }
+    expect(worst).toBeLessThanOrEqual(12);
+  });
+
+  test('the weather outside is the weather in it: streaks only in rain, a veil in fog and in the valley\'s mist', () => {
+    expect(windowLook(valley(12)).drops).toBe(0);
+    expect(windowLook(valley(12, 'rain')).drops).toBe(DROPS);
+    expect(windowLook(valley(12)).veil).toBe(0);
+    expect(windowLook(valley(12, 'fog')).veil).toBeGreaterThan(0.3);
+    expect(windowLook(valley(12, 'clear', 1)).veil).toBeGreaterThan(0.8);
+  });
+
+  test('the floor light goes with the window: a patch in the sun, none in rain, fog, thick mist or at night', () => {
+    expect(windowLook(valley(12)).sun).toBeGreaterThan(0.7);
+    for (const o of [valley(12, 'rain'), valley(12, 'fog'), valley(12, 'clear', 1), valley(22), valley(3)]) expect(windowLook(o).sun).toBe(0);
+  });
+
+  test('the bad case: rain outside and a sun patch on the floor is what a patch that knows only the hour gives', () => {
+    const rain = valley(12, 'rain');
+    expect(sunPatch(rows, { ...rain, overcast: false })).toBeGreaterThan(0.7);
+    expect(sunPatch(rows, rain)).toBe(0);
+  });
+
+  test('the room\'s night darkens the panes once: what the shade will take is given back, never over the day', () => {
+    const o = valley(23);
+    const bare = rgb(windowLook(o).glass);
+    const under = rgb(windowLook(o, [0.4, 0.4, 0.52]).glass);
+    for (let c = 0; c < 3; c++) expect(under[c]! * [0.4, 0.4, 0.52][c]!).toBeCloseTo(bare[c]!, -1);
+    expect(windowLook(valley(12), [0.4, 0.4, 0.52]).glass).toBe(windowLook(valley(12)).glass);
+  });
+
+  test('a streak never leaves its pane', () => {
+    const panes: Pane[] = [[0, 0, 14, 14], [18, 0, 14, 14], [0, 18, 14, 13], [18, 18, 14, 13]];
+    const at = { x: 0, y: 0, h: 0 };
+    for (let i = 0; i < DROPS; i++) {
+      for (let ms = 0; ms < 4000; ms += 7) {
+        dropAt(panes, i, ms, at);
+        const [x, y, w, h] = panes[i % 4]!;
+        expect(at.x).toBeGreaterThanOrEqual(x);
+        expect(at.x + 1).toBeLessThanOrEqual(x + w);
+        expect(at.y).toBeGreaterThanOrEqual(y);
+        expect(at.y + at.h).toBeLessThanOrEqual(y + h);
+      }
+    }
+  });
+});

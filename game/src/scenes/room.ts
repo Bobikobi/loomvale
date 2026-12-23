@@ -16,8 +16,13 @@ import { app } from '../app';
 import { sound } from '../audio';
 import { uiOriginals } from '../cast-scale-ui';
 import { FOOD_PROPS, HOME_PROPS, NATIVE, keeperScale, nativeEntries } from '../room-native';
-import { CELLAR_LIGHT, GLOW_DEPTH, type RoomLight, SHADE_DEPTH, STOVE_LIGHT, glowCrop, nightBox, roomShade } from '../room-shade';
+import { CELLAR_LIGHT, GLOW_DEPTH, type RoomLight, SHADE_DEPTH, STOVE_LIGHT, glowCrop, nightBox, roomShade, shadeUnder } from '../room-shade';
 import { roomCentreY, roomZoom } from '../room-view';
+import { HouseRoom, type RoomSheet, houseKey, houseLights, houseUrl, pictureBox } from '../house-room';
+import { BODY, CELL, HOUSES, type House, houseBlocked, houseFaces, houseStairsTop } from '../room-house';
+import { type Outside, windowLook } from '../room-window';
+import { type ClipSprites, clipFor, loopFrame } from '../clips';
+import { isBaseFigure } from '../figure-base';
 import { BARREL, BED, DESK, HOME_BACK_ROWS, HOME_COLS, HOME_DOOR, HOME_ROWS, type HomeFace, LAMP, SHELF, STAIRS, STAIRS_TOP, CELLAR_LINE, WALL_PIECE, homeBlocked, homeFaces } from '../room-home';
 import { RICH, T } from '../config';
 import { adopt, densityOf, footOrigin, kitImage, kitSprite, retex } from '../kitart';
@@ -58,6 +63,10 @@ const WOOD = 0x6e4226;
 const DARK_WOOD = 0x3d2618;
 const CREAM = 0xebd3a2;
 
+/** The row under the figure's soles in a clip sheet drawn 96 art px tall (128 px a side), and in a walk sheet the height it has there: a house draws the player whole (room-house.ts BODY). */
+const SOLE = 118 / 128;
+const WALK_ROWS = 74;
+
 /** The look of each room, by the shop's `interior` (schema: ShopBody). */
 export type Look = 'food';
 
@@ -74,6 +83,13 @@ export function queueRoomSheets(scene: Phaser.Scene, b: Bundle, playerFrame: (di
   if (Object.values(b.npcs).some((n) => n.home)) for (const n of HOME_PROPS) refs.add(`core/base-kit:props/${n}`);
   for (const dir of FACINGS) for (const look of LOOKS) refs.add(playerFrame(dir, 'walk', look).key);
   let queued = false;
+  // a house drawn as one painting: its sheet and its rows. Where they are missing the cottage of kit pieces is drawn
+  for (const { sheet } of Object.entries(HOUSES).filter(([id]) => b.npcs[id]?.home).map(([, h]) => h)) {
+    if (scene.textures.exists(houseKey(sheet))) continue;
+    scene.load.image(houseKey(sheet), houseUrl(sheet, 'png'));
+    scene.load.json(houseKey(sheet), houseUrl(sheet, 'json'));
+    queued = true;
+  }
   for (const [key, info] of nativeEntries(refs, uiOriginals)) {
     // the entry is written every time: the bundle's table is what the density and the fit are read from
     (b.sprites as Record<string, SpriteInfo>)[key] = info;
@@ -84,6 +100,11 @@ export function queueRoomSheets(scene: Phaser.Scene, b: Bundle, playerFrame: (di
   }
   return queued;
 }
+
+/** A door that never opens answers in one line. */
+const SHUT_DOOR: HomeFace = { label: 'Try the door', act: { kind: 'note', text: 'The washroom door is shut.', by: '' } };
+
+const same = (a: Outside, b: Outside | undefined): boolean => !!b && (Object.keys(a) as (keyof Outside)[]).every((k) => a[k] === b[k]);
 
 export interface RoomData {
   npc: string;
@@ -113,7 +134,11 @@ export class RoomScene extends Phaser.Scene {
   private came: 'door' | 'stairs' = 'door';
   private onLeave: () => void = () => undefined;
   /** the player's feet, in art pixels of the room, and where they face */
-  readonly body = new Walker();
+  body = new Walker();
+  /** the painted house this room is, with its picture; undefined for a shop, a cellar and a home whose painting is not there */
+  private house: { map: House; room: HouseRoom; shade: readonly [number, number, number] } | undefined;
+  /** the walk map: its tiles, the side of one in room units, and the column of the way in */
+  private grid = { cols: COLS, rows: ROWS, cell: T, door: DOOR };
   facing: Dir = 'up';
   private look: Facing8 = 'up';
   leaving = false;
@@ -145,6 +170,8 @@ export class RoomScene extends Phaser.Scene {
   private keeperBlinkUntil = 0;
   private prompt = '';
   private lastLight = '';
+  /** what the valley had outside when the window was last set */
+  private seen: Outside | undefined;
 
   constructor() {
     super(ROOM);
@@ -169,6 +196,9 @@ export class RoomScene extends Phaser.Scene {
     this.sleeping = false;
     this.ready = false;
     this.home = false;
+    this.house = undefined;
+    this.grid = { cols: COLS, rows: ROWS, cell: T, door: DOOR };
+    this.body = new Walker();
     this.cellar = data.cellar === true;
     this.came = data.up ? 'stairs' : 'door';
     // coming up, the body stands beside the stairs and looks back at them (they are on its left)
@@ -176,6 +206,7 @@ export class RoomScene extends Phaser.Scene {
     this.look = this.facing;
     this.prompt = '';
     this.lastLight = '';
+    this.seen = undefined;
     this.solid.clear();
     this.counter.clear();
     this.faces = new Map();
@@ -198,15 +229,20 @@ export class RoomScene extends Phaser.Scene {
     // a character's home is a room with no keeper and no counter (the player's own); a shop's room is its `interior`
     if (npc.home) {
       this.home = true;
-      this.shell(HOME_BACK_ROWS);
-      if (this.cellar) this.furnishCellar();
-      else this.furnishHome();
+      if (!this.cellar && this.furnishHouse()) {
+        // the whole house is its painting
+      } else {
+        this.shell(HOME_BACK_ROWS);
+        if (this.cellar) this.furnishCellar();
+        else this.furnishHome();
+      }
     } else {
       const look = (this.b.shops[npc.shop ?? '']?.interior ?? 'food') as Look;
       this.shell();
       if (look === 'food') this.furnishFood();
     }
-    this.body.place(this.came === 'stairs' ? [STAIRS_TOP[0], STAIRS_TOP[1]] : [DOOR, ROWS - 1]);
+    const top = this.house ? houseStairsTop(this.house.map) : STAIRS_TOP;
+    this.body.place(this.came === 'stairs' && top ? [top[0], top[1]] : [this.grid.door, this.grid.rows - 1]);
     this.player = kitSprite(this, 0, 0, this.sheet(this.world.playerFrame('up').key), 1).setOrigin(0.5, 1);
     this.drawBody();
     this.faceFrame();
@@ -344,6 +380,43 @@ export class RoomScene extends Phaser.Scene {
     }
   }
 
+  /** A character's own house, from its painting (house-room.ts), on its own finer walk map (room-house.ts). False when its picture did not come. */
+  private furnishHouse(): boolean {
+    const map = HOUSES[this.npcId];
+    const key = map && houseKey(map.sheet);
+    const data = key && this.textures.exists(key) ? (this.cache.json.get(key) as RoomSheet | undefined) : undefined;
+    if (!map || data?.format !== 1) return false;
+    this.grid = { cols: map.cols, rows: map.rows, cell: CELL, door: map.door };
+    this.body = new Walker(CELL * (ART_PX / T));
+    const room = new HouseRoom(this, data, Phaser.BlendModes.ADD);
+    for (const k of houseBlocked(map)) this.solid.add(k);
+    // what the character's content gives (room-home.ts) is offered by the house's own pieces
+    const given = [...homeFaces(this.b, this.npcId).values()];
+    const offer = { search: given.find((f) => f.act.kind === 'search'), map: given.find((f) => f.act.kind === 'note'), stairs: given.find((f) => f.act.kind === 'stairs'), shut: SHUT_DOOR };
+    for (const [cell, act] of houseFaces(map)) {
+      const face = offer[act];
+      if (face) this.faces.set(cell, face);
+    }
+    const lights = houseLights(data);
+    const w = data.window;
+    const at = { x: (w.at[0] + w.glass[2] / 2 - data.inside[0]) / data.px, y: (w.at[1] + w.glass[3] / 2 - data.inside[1]) / data.px };
+    this.house = { map, room, shade: shadeUnder(lights, at.x, at.y) };
+    if (RICH.light) {
+      const box = pictureBox(data);
+      // the picture's size is no whole number of units: the shade is a whole canvas laid to the picture's edge and no further
+      this.darken(map.sheet, lights, { ...box, w: Math.ceil(box.w), h: Math.ceil(box.h) });
+      this.shade?.setDisplaySize(box.w, box.h);
+      const soft = madeLight(this);
+      const fire = lights[0]!;
+      if (soft) {
+        this.lampGlow = this.add.image(fire.x, fire.y, soft).setBlendMode(Phaser.BlendModes.ADD).setDepth(GLOW_DEPTH).setDisplaySize(LAMP_SPAN, LAMP_SPAN).setVisible(false);
+        const part = glowCrop(fire, LAMP_SPAN, this.lampGlow.width, box);
+        this.lampGlow.setCrop(part.x, part.y, part.w, part.h);
+      }
+    }
+    return true;
+  }
+
   /**
    * The cellar a home gives (`bed`, DECISIONS 2026-12-21): the house's plank floor and wall under a dark shade, the bed on the back wall in line with the runner, and the door's gap
    * is the foot of the stairs up. Private to the player: nobody else is in it. The bed and the stairs are drawn where a picture of them exists and faced where the data says so.
@@ -454,8 +527,7 @@ export class RoomScene extends Phaser.Scene {
   }
 
   /** The night's shade over the room and its outer wall, unseen until dusk (`daylight`); a cellar keeps it. */
-  private darken(look: string, light: RoomLight): void {
-    const box = NIGHT;
+  private darken(look: string, light: RoomLight | readonly RoomLight[], box = NIGHT): void {
     const key = roomShade(this, `room-shade:${look}`, light, box);
     if (key) this.shade = this.add.image(box.x, box.y, key).setOrigin(0).setDepth(SHADE_DEPTH).setBlendMode(Phaser.BlendModes.MULTIPLY).setVisible(false);
   }
@@ -502,6 +574,14 @@ export class RoomScene extends Phaser.Scene {
     }
     const lit = night > LAMP_LIT;
     this.lamp?.setFrame(lit ? 1 : 0);
+    if (this.house) {
+      const now = this.world.outsideNow(s, this.npcId);
+      if (!same(now, this.seen)) {
+        this.seen = now;
+        this.house.room.window(windowLook(now, this.house.shade));
+      }
+      this.house.room.step(time, lit, RICH.motion);
+    }
     const flicker = 0.5 + 0.5 * Math.sin(time / 170) * Math.sin(time / 430);
     this.lampGlow?.setVisible(lit).setAlpha(0.42 * night * (0.92 + 0.08 * flicker));
     if (this.glow) {
@@ -538,13 +618,34 @@ export class RoomScene extends Phaser.Scene {
   private drawBody(): void {
     const unit = T / ART_PX;
     const x = Math.round(this.body.x) * unit;
-    const y = Math.round(this.body.y) * unit + T / 2;
+    const y = Math.round(this.body.y) * unit + this.grid.cell / 2;
     this.player.setPosition(x, y);
     this.player.setDepth(Math.round(y) + 1);
     this.follow();
   }
 
+  /** The figure in a house: the clip sheets, which are drawn as tall as the house's people, whole; a body with no clip of its own keeps its walk sheet at that height. */
+  private houseFrame(): void {
+    const s = app.session;
+    if (!s) return;
+    const verb = this.body.moving ? 'jog' : 'idle';
+    const clip = isBaseFigure(this.b, s.state, window.location.search) ? clipFor(this.b.sprites as ClipSprites, verb, s.state.player.race, this.facing) : undefined;
+    const p = this.player;
+    if (clip && this.textures.exists(clip.key)) {
+      const pose = clip.poseTravel ? clip.poseTravel / clip.fit : 0;
+      const frame = pose > 0 ? Math.floor(this.body.walked / pose) % clip.frames : RICH.motion ? loopFrame(this.time.now, clip) : 0;
+      if (p.texture.key !== clip.key || Number(p.frame.name) !== frame) p.setTexture(clip.key, frame);
+      p.setOrigin(0.5, SOLE).setScale(1 / 4).setFlipX(clip.flip);
+      return;
+    }
+    const walk = this.world.playerFrame(this.facing, 'walk', this.look);
+    const info = this.b.sprites[walk.key];
+    if (!walk.key || !info) return;
+    p.setTexture(walk.key, standingFrame(info, info.frames >= 3 ? 1 : 0)).setOrigin(0.5, footOrigin(walk.key)).setScale(BODY / WALK_ROWS).setFlipX(walk.flip);
+  }
+
   private faceFrame(frame?: number): void {
+    if (this.house) return this.houseFrame();
     const look = agrees(this.look, this.facing) ? this.look : this.facing;
     const frame8 = this.world.playerFrame(this.facing, 'walk', look);
     if (!frame8.key) return;
@@ -559,7 +660,7 @@ export class RoomScene extends Phaser.Scene {
 
   /** Inside the walls, off the counter and the goods. */
   canWalk(x: number, y: number): boolean {
-    return x >= 0 && x < COLS && y >= 0 && y < ROWS && !this.solid.has(`${x},${y}`);
+    return x >= 0 && x < this.grid.cols && y >= 0 && y < this.grid.rows && !this.solid.has(`${x},${y}`);
   }
 
   private canControl(s: GameSession): boolean {
@@ -591,7 +692,11 @@ export class RoomScene extends Phaser.Scene {
       else this.leave();
       return;
     }
-    if (!this.body.moving && !was && !turned) return;
+    if (!this.body.moving && !was && !turned) {
+      // a house's figure breathes while it stands
+      if (this.house) this.houseFrame();
+      return;
+    }
     this.drawBody();
     if (!this.body.moving) return this.faceFrame();
     // a stride sheet's poses are locked to the ground walked, as in the valley (world.ts, walkFrame); an older sheet moves one leg a tile
@@ -636,7 +741,7 @@ export class RoomScene extends Phaser.Scene {
 
   private atDoor(): boolean {
     const [x, y] = this.pos;
-    return x === DOOR && y === ROWS - 1;
+    return x === this.grid.door && y === this.grid.rows - 1;
   }
 
   /** The A button inside: talk across the counter, search the desk or read the map, or step out from the door. */
@@ -646,7 +751,7 @@ export class RoomScene extends Phaser.Scene {
     const piece = this.facedPiece();
     if (this.facesCounter()) void app.ui.talk(this.npcId);
     else if (piece?.act.kind === 'search') void app.ui.search(piece.act.spot);
-    else if (piece?.act.kind === 'note') app.ui.note(piece.act.text, piece.act.by);
+    else if (piece?.act.kind === 'note') app.ui.note(piece.act.text, piece.act.by || undefined);
     else if (piece?.act.kind === 'stairs') this.stairs(true);
     else if (piece?.act.kind === 'sleep') void this.sleep(piece.act.place);
     else if (this.atDoor()) {
@@ -709,6 +814,14 @@ export class RoomScene extends Phaser.Scene {
   /** The room at the size of its view (room-view.ts), in whole device pixels per art pixel; where its height does not fit, the view follows the player. */
   private fit(): void {
     const cam = this.cameras.main;
+    if (this.house) {
+      // the whole picture, in whole device pixels
+      const [w, h] = this.house.room.data.size;
+      cam.setZoom(4 * Math.max(1, Math.floor(Math.min(this.scale.width / w, this.scale.height / h))));
+      cam.setRoundPixels(true);
+      this.follow();
+      return;
+    }
     cam.setZoom(roomZoom(this.scale.width, this.scale.height, COLS * T + 2 * RIM, ROWS * T + 2 * RIM));
     cam.setRoundPixels(true);
     this.follow();
@@ -717,6 +830,13 @@ export class RoomScene extends Phaser.Scene {
   /** The camera ahead of the player's feet (`T / 2` above where the sheet is set down), held inside the room's walls. */
   private follow(): void {
     const cam = this.cameras.main;
+    if (this.house) {
+      const box = pictureBox(this.house.room.data);
+      const wide = this.scale.width / cam.zoom;
+      const x = box.w <= wide ? box.x + box.w / 2 : Math.max(box.x + wide / 2, Math.min(box.x + box.w - wide / 2, this.player.x));
+      cam.centerOn(x, roomCentreY(this.player.y - this.grid.cell / 2, this.scale.height / cam.zoom, box.y, box.y + box.h));
+      return;
+    }
     cam.centerOn((COLS * T) / 2, roomCentreY(this.player.y - T / 2, this.scale.height / cam.zoom, -RIM, ROWS * T + RIM));
   }
 }

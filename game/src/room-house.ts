@@ -35,6 +35,8 @@ export interface HousePiece {
 }
 
 export interface House {
+  /** its painting: game/painted/rooms/<sheet>.json and .png (house-room.ts) */
+  sheet: string;
   /** inside the beams, in cells */
   cols: number;
   rows: number;
@@ -52,6 +54,7 @@ export interface House {
 /** The houses by their character. */
 export const HOUSES: Readonly<Record<string, House>> = {
   'core/elder': {
+    sheet: 'maru-house',
     cols: 15,
     rows: 11,
     wall: 5,
@@ -91,6 +94,17 @@ export const HOUSES: Readonly<Record<string, House>> = {
     ],
   },
 };
+
+/** Where the player stands on coming up the stairs: the first cell they can walk on beside the place the stairs are faced from. */
+export function houseStairsTop(h: House): Pair | undefined {
+  const reach = houseReach(h);
+  for (const [c, act] of houseFaces(h)) {
+    if (act !== 'stairs') continue;
+    const [x, y] = c.split(',').map(Number) as [number, number];
+    if (reach.has(`${x + 1},${y}`)) return [x + 1, y];
+  }
+  return undefined;
+}
 
 /** Every cell ("x,y") of a rectangle of cells. */
 export function cellsOf([x, y, w, h]: Rect): string[] {

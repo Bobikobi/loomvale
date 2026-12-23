@@ -339,5 +339,16 @@ export async function fetchAll(opts: { manifestDir: string; cache: string; out: 
       lines.push(`painted ${m.scene}: ${to} placed (${statSync(file).size} bytes)`);
     }
   }
+  lines.push(...placeRooms(opts.manifestDir, opts.out));
   return lines;
+}
+
+/** The painted rooms (game/painted/rooms: a house's sheet and its rows, both committed) beside the lands' pictures, where the game reads them (game/src/house-room.ts). */
+export function placeRooms(manifestDir: string, out: string): string[] {
+  const from = join(manifestDir, 'rooms');
+  if (!existsSync(from)) return [];
+  const names = readdirSync(from).filter((n) => /\.(json|png)$/.test(n)).sort();
+  mkdirSync(join(out, 'rooms'), { recursive: true });
+  for (const n of names) copyFileSync(join(from, n), join(out, 'rooms', n));
+  return [`painted rooms: ${names.length} files placed`];
 }
