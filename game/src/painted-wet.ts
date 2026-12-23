@@ -32,6 +32,8 @@ export const LOOK = {
   /** how much of the picture on the water is the sky's, how much more where something is mirrored */
   mirror: 0.42,
   body: 0.2,
+  /** how much of a stone's or a trunk's own colour the water gives back, the rest stays the sky's: at full colour it read as a piece lying in the puddle */
+  piece: 0.58,
   /** the sky's light under a cloudy sky, and what the sun adds at full strength */
   sky: 0.9,
   sun: 0.2,
@@ -140,9 +142,10 @@ void main () {
   float k = ${LOOK.mirror.toFixed(3)} * (0.55 + 0.45 * still);
   // still water is never flat: a row of it sits half an art px aside of the next
   vec2 q = art + bend + vec2(sin(art.y * 0.9) * 0.6, 0.0);
-  vec2 m = (q - uMirrorBox.xy) / uMirrorBox.z;
+  // and a tall still thing sways a little in it, wider the longer the band
+  vec2 m = (q + vec2(sin(art.y * 0.37 + 1.3) * 1.1, 0.0) - uMirrorBox.xy) / uMirrorBox.z;
   if (uMirrorBox.w > 0.5 && m.x > 0.0 && m.y > 0.0 && m.x < 1.0 && m.y < 1.0) {
-    vec4 piece = texture2D(uMirror, vec2(m.x, 1.0 - m.y)) * still;
+    vec4 piece = texture2D(uMirror, vec2(m.x, 1.0 - m.y)) * still * ${LOOK.piece.toFixed(3)};
     seen = seen * (1.0 - piece.a) + piece.rgb * uLight;
     k += piece.a * ${LOOK.body.toFixed(3)};
   }
