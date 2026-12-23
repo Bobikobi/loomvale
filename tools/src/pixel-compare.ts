@@ -71,6 +71,9 @@ export interface SceneDef {
 export const SCENES: readonly SceneDef[] = [
   { id: 'a', what: 'town square, noon', minute: 780, tile: [18, 3], lantern: false },
   { id: 'b', what: 'town square, night, lantern lit', minute: 1350, tile: [18, 3], lantern: true },
+  // TRIAL ONLY: the evening light's proof, on the tile of the 19:30 stills
+  { id: 'sq13', what: 'town square, noon, the evening stills tile', minute: 780, tile: [19, 2], lantern: false },
+  { id: 'sq23', what: 'town square, 23:00, lantern lit', minute: 1380, tile: [19, 2], lantern: true },
   { id: 'c', what: 'camp, night, fire built', minute: 1350, tile: [13, 11], fireAt: [13, 14], lantern: true },
 ];
 
