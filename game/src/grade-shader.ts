@@ -73,11 +73,43 @@ export const WATER_BAND = {
 export const GRADE_POOL = { radius: 0.34 } as const;
 
 /**
- * The figure keeps her own colour through the grade (the owner, 30.11: the warm body of B turned yellow). The pass cannot tell her pixels from the ground's, so what is kept is the warm,
- * saturated skin (red over green over blue, saturation from `satMin` to `satFull`) inside an ellipse round her body: `lift` above her feet, `rx` wide and `ry` tall, in screen heights.
- * Stone (saturation about 0.55), grass and the dark outline are not warm enough or not warm at all, and take the grade as before; the ellipse has a soft edge from 0.6 to 1.
+ * The figure keeps her own colour through the grade (the owner, 30.11: the warm body of B turned yellow). The pass cannot tell her pixels from the ground's by their colour, so it reads the frame of
+ * her sheet that was just drawn, laid over the screen where it was drawn (`figureRect`): where that frame is opaque, the warm, saturated skin (red over green over blue, saturation from `satMin` to
+ * `satFull`) is kept. Stone (saturation about 0.55), grass and the dark outline are not warm enough or not warm at all, and take the grade as before.
+ * What stands in front of her is not her: the grass over her feet is taken off by the mask her own sprite wears (`uGrass`), and a trunk, a fence or a wall by a mask of her body less those
+ * (figure-mask.ts), which then stands in for her sheet.
+ * Until 23.12 the place was an ellipse hung from her ground point, which stands over the drawn soles: it left her legs out and took in the ground round her head.
  */
-export const FIGURE_KEEP = { lift: 0.065, rx: 0.042, ry: 0.075, satMin: 0.58, satFull: 0.66 } as const;
+export const FIGURE_KEEP = { satMin: 0.58, satFull: 0.66 } as const;
+
+/** What `figureRect` reads of the sprite: its place, its size, its flip and its origin in the frame's own pixels. */
+export interface FigureSprite { readonly x: number; readonly y: number; readonly scaleX: number; readonly scaleY: number; readonly flipX: boolean; readonly displayOriginX: number; readonly displayOriginY: number }
+/** The part of the sheet the sprite shows (a frame, or its crop): where it lies in the untrimmed frame, its size, and its corners in the sheet (0..1). */
+export interface FigurePart { readonly x: number; readonly y: number; readonly width: number; readonly height: number; readonly u0: number; readonly v0: number; readonly u1: number; readonly v1: number }
+
+/**
+ * Where the figure's frame lies on the screen, for the shader: into `box` its corner (0..1 of the frame, y down) and one over its size (the width negative when she is flipped, all 0 when there is
+ * nothing to show), into `cut` the frame's corner and size in its sheet. `matrix` is the camera's own [a, b, c, d, e, f], which never turns here; `realWidth` is the untrimmed frame's width.
+ * The same sums as the engine's own quad (Phaser's TransformerImage), so the shape sits on the drawing. Writes into the two arrays and makes none.
+ */
+export function figureRect(box: Float32Array | number[], cut: Float32Array | number[], matrix: ArrayLike<number>, w: number, h: number, spr: FigureSprite, part: FigurePart, realWidth: number): void {
+  const flip = spr.flipX ? -1 : 1;
+  const left = part.x - spr.displayOriginX + (spr.flipX ? 2 * spr.displayOriginX - realWidth : 0);
+  const wide = (matrix[0]! * spr.scaleX * flip * part.width) / w;
+  const tall = (matrix[3]! * spr.scaleY * part.height) / h;
+  if (wide === 0 || tall === 0) {
+    box.fill(0);
+    return;
+  }
+  box[0] = (matrix[0]! * (spr.x + spr.scaleX * flip * left) + matrix[4]!) / w;
+  box[1] = (matrix[3]! * (spr.y + spr.scaleY * (part.y - spr.displayOriginY)) + matrix[5]!) / h;
+  box[2] = 1 / wide;
+  box[3] = 1 / tall;
+  cut[0] = part.u0;
+  cut[1] = part.v0;
+  cut[2] = part.u1 - part.u0;
+  cut[3] = part.v1 - part.v0;
+}
 
 /** Luma of the shader and of the CPU copy: the same weights. */
 export const LUMA = [0.299, 0.587, 0.114] as const;
@@ -210,14 +242,7 @@ export function waterBand(c: readonly number[], v: readonly number[], water: rea
 }
 
 /** One colour (0..1 per channel) through the grade, on the CPU: the shader's own maths, for the fit and the tests. `pool` is the pool's distance weight here, 0 to 1 (1 at the figure's feet); the shader's smoothstep of it is applied here too. */
-/** The weight of her body at an offset `dx`, `dy` from its middle (screen heights, x already scaled by the aspect): 1 inside, 0 outside, soft between. */
-export function figureBody(dx: number, dy: number): number {
-  const d = Math.hypot(dx / FIGURE_KEEP.rx, dy / FIGURE_KEEP.ry);
-  const t = Math.min(1, Math.max(0, (d - 0.6) / 0.4));
-  return 1 - t * t * (3 - 2 * t);
-}
-
-/** How much of the engine's colour is kept at a pixel of colour `c` where her body weighs `body`: the warm skin only. */
+/** How much of the engine's colour is kept at a pixel of colour `c` where her drawn frame has the alpha `body`: the warm skin only. */
 export function figureKeep(c: readonly [number, number, number], body: number): number {
   const mx = Math.max(c[0], c[1], c[2]);
   const mn = Math.min(c[0], c[1], c[2]);
@@ -328,6 +353,11 @@ uniform vec3 uShadow;
 uniform vec3 uLight;
 uniform float uFlash;
 uniform vec4 uFig;
+uniform sampler2D uBody;
+uniform vec4 uBox;
+uniform vec4 uCut;
+uniform sampler2D uGrass;
+uniform vec4 uGrassCut;
 uniform vec4 uSecA;
 uniform vec3 uSecB;
 uniform vec3 uWater;
@@ -390,8 +420,14 @@ void main () {
   vec2 d = (outTexCoord - uFig.xy) * vec2(uFig.w, 1.0);
   float pool = uFig.z > 0.0 ? clamp(1.0 - length(d) / ${GRADE_POOL.radius}, 0.0, 1.0) : 0.0;
   v = clamp(v * (1.0 + uFig.z * pool * pool * (3.0 - 2.0 * pool)), 0.0, 1.0);
-  vec2 bd = (outTexCoord - vec2(uFig.x, uFig.y + ${FIGURE_KEEP.lift})) * vec2(uFig.w, 1.0) / vec2(${FIGURE_KEEP.rx}, ${FIGURE_KEEP.ry});
-  float body = 1.0 - smoothstep(0.6, 1.0, length(bd));
+  float body = 0.0;
+  if (uBox.w > 0.0) {
+    vec2 q = (vec2(outTexCoord.x, 1.0 - outTexCoord.y) - uBox.xy) * uBox.zw;
+    if (q.x >= 0.0 && q.x < 1.0 && q.y >= 0.0 && q.y < 1.0) {
+      body = texture2D(uBody, uCut.xy + q * uCut.zw).a;
+      if (uGrassCut.z > 0.0) body *= 1.0 - texture2D(uGrass, uGrassCut.xy + q * uGrassCut.zw).a;
+    }
+  }
   float cmax = max(c.r, max(c.g, c.b));
   float csat = cmax > 0.0 ? (cmax - min(c.r, min(c.g, c.b))) / cmax : 0.0;
   float keep = body * smoothstep(${FIGURE_KEEP.satMin}, ${FIGURE_KEEP.satFull}, csat) * step(c.g, c.r) * step(c.b, c.g);
