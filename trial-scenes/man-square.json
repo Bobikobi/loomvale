@@ -1,0 +1,36 @@
+[
+ {
+  "name": "square-1300",
+  "hour": "13:00",
+  "at": [
+   19,
+   2
+  ],
+  "day": 5,
+  "sky": "clear",
+  "cloud": 1,
+  "camp": [
+   "core/campfire"
+  ],
+  "restored": [
+   "core/old-bridge"
+  ]
+ },
+ {
+  "name": "square-1930",
+  "hour": "19:30",
+  "at": [
+   19,
+   2
+  ],
+  "day": 5,
+  "sky": "clear",
+  "cloud": 1,
+  "camp": [
+   "core/campfire"
+  ],
+  "restored": [
+   "core/old-bridge"
+  ]
+ }
+]
