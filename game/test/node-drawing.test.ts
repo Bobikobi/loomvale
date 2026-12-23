@@ -39,9 +39,9 @@ afterAll(() => {
 });
 
 describe('the pick', () => {
-  test('a node with no list wears its sprite everywhere, and the valley of today is that', () => {
-    for (const [id, i] of Object.entries(base.instances)) if (i.kind === 'resource') expect(drawingAt(base, id)).toBe(base.resources[i.source]!.sprite);
-    expect(Object.values(base.resources).some((r) => r.sprite_more)).toBe(false);
+  test('a node with no list wears its sprite everywhere: in the valley of today, all but the figs of the glade', () => {
+    for (const [id, i] of Object.entries(base.instances)) if (i.kind === 'resource' && !base.resources[i.source]!.sprite_more) expect(drawingAt(base, id)).toBe(base.resources[i.source]!.sprite);
+    expect(Object.values(base.resources).filter((r) => r.sprite_more).map((r) => r.id)).toEqual(['ceosisrael/glade-figs']);
     expect(familyOf(base, MORE[0]!)).toBe(MORE[0]);
   });
 
