@@ -412,7 +412,7 @@ export class World3D implements WorldView {
     this.labels.className = 'world-labels';
     app.ui.root.prepend(this.labels);
     this.fightWords = new FightWordLayer(this.labels, (outcome, point) => this.fightWordHead(outcome, point));
-    this.gains = new GainFloatLayer(this.b, this.labels, (at) => this.screenOf(at.x, at.y));
+    this.gains = new GainFloatLayer(this.b, this.labels, (at) => this.pageOf(at.x, at.y, at.lift));
     this.empty = emptySlots(b);
 
     // props: what the map says is a sign or a note, and how tall it stands
@@ -610,9 +610,7 @@ export class World3D implements WorldView {
       session.on('change', () => void this.refresh()),
       // a fall takes the player to town: the walk and the work are over, the place they stand in is new
       session.on('events', (events) => {
-        const worked = this.auto && this.b.instances[this.auto.node];
-        // screenOf stands a little over the tile's ground already
-        if (worked) this.gains.play(events, { x: worked.x, y: worked.y, lift: 0 }, performance.now());
+        this.gains.play(events, performance.now());
         this.fightWords.play(events, performance.now());
         if (!events.some((e) => e.e === 'fall')) return;
         this.fell = true;
@@ -1144,11 +1142,11 @@ export class World3D implements WorldView {
     this.yaw = Math.atan2(dx, dy);
   }
 
-  /** Whether work started by one press is under way (read by the e2e). */
   floated(events: readonly GameEvent[]): boolean {
     return this.gains.has(events);
   }
 
+  /** Whether work started by one press is under way (read by the e2e). */
   get working(): boolean {
     return this.auto !== null;
   }
@@ -1199,6 +1197,13 @@ export class World3D implements WorldView {
     const solved = res.events.some((e) => e.e === 'riddle');
     this.auto = { node: nodeId, kind, action, start: s.tick, ms: busy.ms, hits: 0, unit, units, pending: false, facing: s.facing, underfoot, onDone: solved ? undefined : onDone };
     this.held.add(nodeId);
+    this.beginUnit(this.auto);
+  }
+
+  /** Where the unit that begins will rise from: over the thing, or over the figure at a spot under the feet. */
+  private beginUnit(w: NonNullable<World3D['auto']>): void {
+    const inst = this.b.instances[w.node]!;
+    this.gains.begin({ x: inst.x, y: inst.y, lift: w.underfoot ? CHAR_HEIGHT : 1 });
   }
 
   /** Drops the work under way, if any, before a panel reads the state. */
@@ -1238,12 +1243,13 @@ export class World3D implements WorldView {
     w.start = s.tick;
     w.ms = next.ms;
     w.hits = 0;
+    this.beginUnit(w);
   }
 
   /** Walked away, or something opened: the unit under way is dropped as if it had not begun; the ones before it stay. */
   private stopWork(s: GameSession, w: NonNullable<World3D['auto']>): void {
     this.endWork(w);
-    s.cancelWork();
+    if (s.cancelWork()) this.gains.drop();
   }
 
   private endWork(w: NonNullable<World3D['auto']>): void {
@@ -1492,7 +1498,12 @@ export class World3D implements WorldView {
   }
 
   screenOf(x: number, y: number): { x: number; y: number } {
-    const v = new THREE.Vector3(x + 0.5, groundY(x + 0.5, y + 0.5) + 0.6, y + 0.5).project(this.camera);
+    return this.pageOf(x, y, 0.6);
+  }
+
+  /** The page's point `up` tiles over the middle of a tile. */
+  private pageOf(x: number, y: number, up: number): { x: number; y: number } {
+    const v = new THREE.Vector3(x + 0.5, groundY(x + 0.5, y + 0.5) + up, y + 0.5).project(this.camera);
     return { x: ((v.x + 1) / 2) * window.innerWidth, y: ((1 - v.y) / 2) * window.innerHeight };
   }
 

@@ -23,6 +23,8 @@ afterEach(() => { vi.unstubAllGlobals(); });
 
 const floats = (): MiniElement[] => labels.elements().filter((el) => el.classList.contains('gain-float'));
 const flying = (): MiniElement[] => floats().filter((el) => !el.hidden);
+/** One unit from its beginning to its gain. */
+const work = (events: GameEvent[], now: number): void => { layer.begin(AT); layer.play(events, now); };
 const styleOf = (el: MiniElement): { transform: string; opacity: string } => el.style as never;
 
 describe('the float of one unit of work (G14)', () => {
@@ -55,7 +57,7 @@ describe('the float of one unit of work (G14)', () => {
 
 describe('the floats on the page', () => {
   test('one float a gain, with its number and the item\'s own picture, held to the world as the camera moves', () => {
-    layer.play([gain('core/log'), { e: 'discover', item: 'core/log' }], AT, 1000);
+    work([gain('core/log'), { e: 'discover', item: 'core/log' }], 1000);
     layer.update(1000, false);
     expect(flying()).toHaveLength(1);
     expect(flying()[0]!.textContent).toBe('+1');
@@ -70,13 +72,13 @@ describe('the floats on the page', () => {
   });
 
   test('two things in one unit stand apart, and a long day of work makes no more labels than fly at once', () => {
-    layer.play([gain('core/log'), gain('core/stone', 2)], AT, 0);
+    work([gain('core/log'), gain('core/stone', 2)], 0);
     layer.update(0, false);
     expect(flying().map((el) => styleOf(el).transform).sort()).toEqual(['translate(400px, 472px)', 'translate(400px, 500px)']);
     const seen = new Set(floats().flatMap((el) => el.elements()));
     for (let unit = 1; unit < 40; unit++) {
       layer.update(unit * 2000, false);
-      layer.play([gain(unit % 2 ? 'core/stone' : 'core/log')], AT, unit * 2000);
+      work([gain(unit % 2 ? 'core/stone' : 'core/log')], unit * 2000);
       layer.update(unit * 2000, false);
       expect(flying()).toHaveLength(1);
     }
@@ -88,11 +90,27 @@ describe('the floats on the page', () => {
   test('it knows the batch it floated, and no other, so the band leaves out only that', () => {
     const batch = [gain('core/log')];
     expect(layer.has(batch)).toBe(false);
-    layer.play(batch, AT, 0);
+    work(batch, 0);
     expect(layer.has(batch)).toBe(true);
     expect(layer.has([gain('core/log')])).toBe(false);
     layer.clear();
     expect(layer.active).toBe(false);
     expect(flying()).toHaveLength(0);
+  });
+
+  test('a unit lands though the player walked on, once; one taken back does not, and a gain that no work gave stays the band\'s', () => {
+    layer.begin(AT);
+    layer.play([{ e: 'discover', item: 'core/log' }], 0); // another batch in between uses nothing up
+    layer.play([gain('core/log')], 10);
+    layer.update(10, false);
+    expect(flying()).toHaveLength(1);
+    const found = [gain('core/stone')];
+    layer.play(found, 20);
+    expect(layer.has(found)).toBe(false);
+    layer.begin(AT);
+    layer.drop();
+    layer.play(found, 30);
+    layer.update(30, false);
+    expect(flying()).toHaveLength(1);
   });
 });

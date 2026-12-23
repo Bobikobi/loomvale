@@ -3195,8 +3195,7 @@ export class WorldScene extends Phaser.Scene {
     this.unbind = [
       session.on('busy', ({ verb, ms }) => this.startBusy(verb, ms, session.tick)),
       session.on('events', (events) => {
-        // first: a fall in the same batch ends the work
-        if (this.auto) this.gains.play(events, this.gainAt(this.auto), performance.now());
+        this.gains.play(events, performance.now());
         this.biteDrawn(events);
         this.hitBeat(events);
         this.fightClips(events);
@@ -6695,6 +6694,7 @@ export class WorldScene extends Phaser.Scene {
 
   /** The unit that just began: the figure's loop runs for its length, and a cast goes out over the water. */
   private beginUnit(w: Auto, tool?: string): void {
+    this.gains.begin(this.gainAt(w));
     this.workFrame(false);
     // the kernel's `busy` ms is how long the unit lasts: a clip loops until then and is cut there, never the other way round
     this.playClip(VERB_OF_AUTO[w.kind], w.ms, false, tool);
@@ -6785,7 +6785,7 @@ export class WorldScene extends Phaser.Scene {
   /** Walked away, or something opened: the unit under way is dropped as if it had not begun; the ones before it stay. */
   private stopWork(s: GameSession, w: Auto): void {
     this.endWork(w);
-    s.cancelWork();
+    if (s.cancelWork()) this.gains.drop();
     this.faceFrame();
   }
 

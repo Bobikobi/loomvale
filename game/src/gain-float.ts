@@ -52,6 +52,7 @@ export class GainFloatLayer {
   private readonly live: Flying[] = [];
   private readonly free: Label[] = [];
   private told: readonly GameEvent[] | undefined;
+  private from: GainAt | undefined;
 
   constructor(
     private readonly bundle: Bundle,
@@ -63,8 +64,21 @@ export class GainFloatLayer {
     return this.live.length !== 0;
   }
 
-  /** The gains of a batch that work gave leave from the thing worked. */
-  play(events: readonly GameEvent[], at: GainAt, now: number): void {
+  /** A unit begins at `at`. Its gain lands there when it is done, though the player has walked on by then (a server keeps a unit it has booked). */
+  begin(at: GainAt): void {
+    this.from = at;
+  }
+
+  /** The unit under way was taken back: nothing lands for it. */
+  drop(): void {
+    this.from = undefined;
+  }
+
+  /** The gains of the unit that is done leave from the thing worked; a gain that no work gave is the toasts' to tell. */
+  play(events: readonly GameEvent[], now: number): void {
+    const at = this.from;
+    if (!at || !events.some((e) => e.e === 'gain')) return;
+    this.from = undefined;
     this.told = events;
     let stack = 0;
     for (const e of events) {
@@ -109,6 +123,7 @@ export class GainFloatLayer {
     for (const f of this.live) this.recycle(f);
     this.live.length = 0;
     this.told = undefined;
+    this.from = undefined;
   }
 
   /** A free label, the one that wears this item's picture already when there is one. */

@@ -59,7 +59,7 @@ export function urgent(t: Toast): boolean {
  * The toasts of one batch of events. A fall says it all in its one box: the calls to run from
  * the hunt that ended stay down. A task that opens and closes in the same step is told once, as done.
  * `floated`: these gains rose from the thing worked as its picture and "+1" (gain-float.ts), so the band says only what the work
- * taught, the profession's line.
+ * taught, the profession's line. With no such line to carry the item to a screen reader, the gain is told as ever.
  */
 export function eventToasts(b: Bundle, s: PublicState, events: readonly GameEvent[], earned: Readonly<Record<string, number>> = {}, floated = false): Toast[] {
   events = chargedOnce(events);
@@ -79,8 +79,8 @@ export function eventToasts(b: Bundle, s: PublicState, events: readonly GameEven
     if (e.e === 'quest' && e.state === 'active' && events.slice(i + 1).some((x) => x.e === 'quest' && x.quest === e.quest && x.state === 'done')) return;
     const d = describe(b, s, e);
     if (!d) return;
-    if (e.e === 'gain' && floated) {
-      if (!told && trained) lines.push({ text: xpLine(b, trained[0], trained[1]), tone: 'good', said });
+    if (e.e === 'gain' && floated && trained) {
+      if (!told) lines.push({ text: xpLine(b, trained[0], trained[1]), tone: 'good', said });
       told = true;
       return;
     }

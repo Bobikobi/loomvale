@@ -291,6 +291,8 @@ describe('the second line of a gain toast: the profession and what the kernel ga
     expect(floated).toEqual([{ lines: ['Woodcutting +1'], tone: 'good', said: '+1 Log, +2 River stone' }]);
     // what is not a gain is told as ever: a full bag, a level, a new page of the journal
     const rest: GameEvent[] = [{ e: 'bag_full', item: 'core/log', qty: 1 }, { e: 'discover', item: 'core/log' }];
-    expect(eventToasts(bundle, s(), [gain, ...rest], {}, true)).toEqual(eventToasts(bundle, s(), rest));
+    expect(eventToasts(bundle, s(), [gain, ...rest], { 'core/woodcutting': 1000 }, true).slice(1)).toEqual(eventToasts(bundle, s(), rest));
+    // with no profession's line to carry it, the item's own line stays: nobody is left without a word
+    expect(eventToasts(bundle, s(), [gain], {}, true)).toEqual(eventToasts(bundle, s(), [gain], {}));
   });
 });
