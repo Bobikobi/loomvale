@@ -1,9 +1,9 @@
 // Trial only (branch rig/walk-takes, never lands): one stepped-clock take of a held key, for a clip of #1855 beside develop. A copy of game/e2e/stepwalk.ts.
 // The game's frame clock is stepped at 60 frames a second (the clock of the game is not held), seven drawn layers are held.
 // usage: E2E_GPU=1 pnpm exec tsx trial/walk/rec.ts <dist> <outdir> <col,row> <right|left|up|down> [race card, default Human]
-// writes <outdir>/frames/NNNN.jpg (840 of them), rec.json, steps.json (the log clip:gate --steps reads) and, with ffmpeg, clip.mp4
+// writes <outdir>/frames/NNNN.jpg (840 of them, removed once clip.mp4 is encoded), rec.json, steps.json (the log clip:gate --steps reads) and, with ffmpeg, clip.mp4
 import { execFileSync } from 'node:child_process';
-import { createReadStream, existsSync, mkdirSync, statSync, writeFileSync } from 'node:fs';
+import { createReadStream, existsSync, mkdirSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:http';
 import { extname, join, normalize, resolve } from 'node:path';
 import { Browser, sleep } from '../../game/e2e/cdp';
@@ -90,6 +90,8 @@ try {
   }
   writeFileSync(join(out, 'steps.json'), JSON.stringify({ rows: steps }));
   writeFileSync(join(out, 'rec.json'), JSON.stringify({ fps: FPS, dt, dir: DIR, columns: ['loop_delta_ms', 'her_x_device', 'her_y_device', 'scroll_x_device', 'scroll_y_device', 'shadow_place_x_device', 'zoom'], rows }));
-  try { execFileSync('ffmpeg', ['-y', '-loglevel', 'error', '-framerate', String(FPS), '-i', join(out, 'frames', '%04d.jpg'), '-c:v', 'libx264', '-pix_fmt', 'yuv420p', '-crf', '14', join(out, 'clip.mp4')]); } catch (e) { console.log('ffmpeg failed', String(e).slice(0, 200)); }
+  try { execFileSync('ffmpeg', ['-y', '-loglevel', 'error', '-framerate', String(FPS), '-i', join(out, 'frames', '%04d.jpg'), '-c:v', 'libx264', '-pix_fmt', 'yuv420p', '-crf', '14', join(out, 'clip.mp4')]);
+    rmSync(join(out, 'frames'), { recursive: true, force: true }); // only after a good encode: ~900 MB of frames did not come back from a rented card within its 300 s
+  } catch (e) { console.log('ffmpeg failed', String(e).slice(0, 200)); }
   console.log('done', rows.length, 'frames', 'errors', JSON.stringify(page.errors.slice(0, 5)));
 } finally { await browser.close(); server.close(); }
