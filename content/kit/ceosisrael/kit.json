@@ -22,6 +22,18 @@
         ],
         "scale": 0.87
       },
+      "props/fig_bush_b": {
+        "file": "props/fig_bush_b.png",
+        "w": 64,
+        "h": 64,
+        "density": 4,
+        "ramps": [
+          "green",
+          "plum",
+          "bark"
+        ],
+        "scale": 0.87
+      },
       "props/fig_bush_empty": {
         "file": "props/fig_bush_empty.png",
         "w": 64,

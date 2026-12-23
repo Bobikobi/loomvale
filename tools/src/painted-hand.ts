@@ -52,6 +52,7 @@ export const WAITING: Readonly<Record<string, string>> = {
   'core/base-kit:props/crossing_mark': 'nothing of it is seen at noon; not judged by night',
   'core/base-kit:props/hazard_wolf': 'not judged yet',
   'ceosisrael/kit:props/fig_bush': 'a creator\'s own piece; its ring is darker than the land\'s',
+  'ceosisrael/kit:props/fig_bush_b': 'the second drawing of the same creator\'s bush, in the same colours and the same ring; judged with it',
   'ceosisrael/kit:props/fig_bush_empty': 'a creator\'s own piece; its ring is darker than the land\'s',
 };
 

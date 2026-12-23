@@ -33,6 +33,9 @@
     "respawn_ms": 90000,
     "count": 3,
     "sprite": "ceosisrael/kit:props/fig_bush",
+    "sprite_more": [
+      "ceosisrael/kit:props/fig_bush_b"
+    ],
     "sprite_empty": "ceosisrael/kit:props/fig_bush_empty",
     "level": 1,
     "game": "pick",

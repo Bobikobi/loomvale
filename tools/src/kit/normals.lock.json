@@ -2,6 +2,7 @@
  "version": 3,
  "maps": {
   "ceosisrael/kit:props/fig_bush": "8c35b46c383b75b0",
+  "ceosisrael/kit:props/fig_bush_b": "d2fe0f1d38fb525b",
   "ceosisrael/kit:props/fig_bush_empty": "92d7d166db86f877",
   "core/base-kit:chars/elder": "de758623a527fb46",
   "core/base-kit:chars/elder_blink": "2158ee0decf5714e",
