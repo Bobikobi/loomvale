@@ -6143,7 +6143,7 @@ export class PaintedMount {
       if (had === 0 && k === 0) continue;
       this.standSee.set(o.i, k);
       this.seeAmount = Math.max(this.seeAmount, k);
-      // only the rectangles the window thins carry a mask (a filter each); behind stone it ends above the sole, and a piece with none of them in it stays its own sprite
+      // only the rectangles the window thins carry a mask (a filter each); one that ends at the waist stops above the sole, and a piece with none of them in it stays its own sprite
       const sort = windowSort(spr.getData('kind') as string | undefined, this.notStone.has(o.i));
       const low = my + windowReach(sort, SEE_LOCAL.figH * (this.figK || 1), dims.h / 2) / ART;
       const thinned = (im: Phaser.GameObjects.Image): boolean => k > 0 && im.depth > p.depth && im.y < low && im.y + im.displayHeight > my - dims.h / 2 / ART
@@ -6168,7 +6168,7 @@ export class PaintedMount {
     return `painted:seemask:${sort}:${this.seeGrow}:${this.seeEdge}:${(this.figK || 1).toFixed(3)}`;
   }
 
-  /** The mask's capsule as a texture of the sheet's pixels (made once a sort; behind stone it ends at the waist, see-waist.ts): white, alpha 1 inside the figure grown by `seeGrow`, a straight ramp `seeEdge` wide to 0. */
+  /** The mask's capsule as a texture of the sheet's pixels (made once a sort; behind stone, a house or a stall it ends at the waist, see-waist.ts): white, alpha 1 inside the figure grown by `seeGrow`, a straight ramp `seeEdge` wide to 0. */
   private seeDims(): { r: number; half: number; w: number; h: number } {
     const k = this.figK || 1;
     const r = (SEE_LOCAL.figW * k) / 2 + this.seeGrow;
