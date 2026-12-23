@@ -31,7 +31,8 @@ export function variantOf(search: string): Variant | undefined {
 
 /** The page's variant; the root carries it for the stylesheet from the first window on. */
 function variant(): Variant | undefined {
-  const v = variantOf(window.location.search);
+  // a page without an address (a small test page) has no switch
+  const v = variantOf(window.location?.search ?? '');
   if (v) document.documentElement.dataset.winmotion = v;
   return v;
 }
