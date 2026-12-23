@@ -1,5 +1,5 @@
 /**
- * The trees of the painting that can be felled (a resource with `painted`): every node has its line in the land's trees file, every line its node, and every line's piece is one the land
+ * The trees of the painting that can be felled (a resource with `painted`): every node has its line in the land's trees file, every line its node, and every line's pieces are ones the land
  * holds. A node with no line would stand as the kit's oak on top of a painted one; a line with no node is a tree that never falls; a piece's id can change when the land is cut again.
  */
 import { existsSync, readFileSync } from 'node:fs';
@@ -24,9 +24,11 @@ export function fallIssues(b: Pick<Bundle, 'instances' | 'resources'>, file: Tre
   file.trees.forEach((t, k) => {
     const where = `trees.${k}`;
     if (!open.delete(tileKey(t.x, t.y))) issues.push(err(where, `no painted node stands on ${t.x},${t.y}, or an earlier line has it: this tree would never fall`));
-    if (!pieces.has(t.piece)) issues.push(err(where, `the land has no piece ${t.piece} (${PIECES}): name the tree's piece as the land is cut now`));
-    if (seen.has(t.piece)) issues.push(err(where, `piece ${t.piece} is an earlier line's tree already`));
-    seen.add(t.piece);
+    for (const id of [t.piece, ...(t.parts ?? [])]) {
+      if (!pieces.has(id)) issues.push(err(where, `the land has no piece ${id} (${PIECES}): name the tree's pieces as the land is cut now`));
+      if (seen.has(id)) issues.push(err(where, `piece ${id} is named already: a piece belongs to one tree, once`));
+      seen.add(id);
+    }
   });
   for (const [at, id] of open) issues.push(err('trees', `node ${id} on ${at} is a tree of the painting and has no line here: the kit's oak would stand on the painted one`));
   return issues;

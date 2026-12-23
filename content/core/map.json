@@ -3496,7 +3496,7 @@
         "kind": "resource",
         "tag": "meadow",
         "x": 16,
-        "y": 11,
+        "y": 9,
         "w": 1,
         "h": 1
       },
@@ -3504,8 +3504,8 @@
         "id": "core/painted-oak-2",
         "kind": "resource",
         "tag": "meadow",
-        "x": 12,
-        "y": 12,
+        "x": 16,
+        "y": 11,
         "w": 1,
         "h": 1
       },
@@ -3513,7 +3513,7 @@
         "id": "core/painted-oak-3",
         "kind": "resource",
         "tag": "meadow",
-        "x": 16,
+        "x": 12,
         "y": 12,
         "w": 1,
         "h": 1
@@ -3522,13 +3522,31 @@
         "id": "core/painted-oak-4",
         "kind": "resource",
         "tag": "meadow",
+        "x": 15,
+        "y": 12,
+        "w": 1,
+        "h": 1
+      },
+      {
+        "id": "core/painted-oak-5",
+        "kind": "resource",
+        "tag": "meadow",
+        "x": 16,
+        "y": 12,
+        "w": 1,
+        "h": 1
+      },
+      {
+        "id": "core/painted-oak-6",
+        "kind": "resource",
+        "tag": "meadow",
         "x": 13,
         "y": 13,
         "w": 1,
         "h": 1
       },
       {
-        "id": "core/painted-oak-5",
+        "id": "core/painted-oak-7",
         "kind": "resource",
         "tag": "meadow",
         "x": 12,
@@ -3537,7 +3555,16 @@
         "h": 1
       },
       {
-        "id": "core/painted-oak-6",
+        "id": "core/painted-oak-8",
+        "kind": "resource",
+        "tag": "grove",
+        "x": 13,
+        "y": 16,
+        "w": 1,
+        "h": 1
+      },
+      {
+        "id": "core/painted-oak-9",
         "kind": "resource",
         "tag": "grove",
         "x": 14,
@@ -3546,38 +3573,11 @@
         "h": 1
       },
       {
-        "id": "core/painted-oak-7",
-        "kind": "resource",
-        "tag": "grove",
-        "x": 17,
-        "y": 17,
-        "w": 1,
-        "h": 1
-      },
-      {
-        "id": "core/painted-oak-8",
-        "kind": "resource",
-        "tag": "grove",
-        "x": 18,
-        "y": 17,
-        "w": 1,
-        "h": 1
-      },
-      {
-        "id": "core/painted-oak-9",
-        "kind": "resource",
-        "tag": "grove",
-        "x": 12,
-        "y": 19,
-        "w": 1,
-        "h": 1
-      },
-      {
         "id": "core/painted-oak-10",
         "kind": "resource",
         "tag": "grove",
         "x": 17,
-        "y": 19,
+        "y": 17,
         "w": 1,
         "h": 1
       },
@@ -3585,7 +3585,7 @@
         "id": "core/painted-oak-11",
         "kind": "resource",
         "tag": "grove",
-        "x": 18,
+        "x": 19,
         "y": 19,
         "w": 1,
         "h": 1
@@ -3594,8 +3594,8 @@
         "id": "core/painted-oak-12",
         "kind": "resource",
         "tag": "grove",
-        "x": 12,
-        "y": 20,
+        "x": 16,
+        "y": 19,
         "w": 1,
         "h": 1
       },
@@ -3603,8 +3603,8 @@
         "id": "core/painted-oak-13",
         "kind": "resource",
         "tag": "grove",
-        "x": 15,
-        "y": 20,
+        "x": 18,
+        "y": 18,
         "w": 1,
         "h": 1
       },

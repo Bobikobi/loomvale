@@ -8,7 +8,7 @@ import { loadBundle } from '../../tools/test/helpers/world';
 import { nodeLook } from '../src/growth';
 import { kitFeetOf } from '../src/kit-feet';
 import { COVER, coverMasks, type CoverMasks } from '../src/painted-cover';
-import { fallenCover, joinTrees, lightMeets, parseTrees, restampBox, tileKey, type Shape } from '../src/painted-fall';
+import { fallenCover, joinShapes, joinTrees, lightMeets, parseTrees, restampBox, tileKey, type Shape } from '../src/painted-fall';
 import { parsePieces } from '../src/painted-pieces';
 import { questTargets } from '../src/targets';
 
@@ -35,6 +35,14 @@ const picture = (W: number, H: number, shapes: readonly Shape[]): Uint8Array => 
   return out;
 };
 
+test('the pieces of one tree are one shape', () => {
+  const [a, b] = [crown(0, 0, 4, 4), crown(3, 2, 4, 4)];
+  const one = joinShapes([a, b]);
+  expect([one.x0, one.y0, one.w, one.h]).toEqual([0, 0, 7, 6]);
+  expect(picture(8, 8, [one])).toEqual(picture(8, 8, [a, b]));
+  expect(joinShapes([a])).toBe(a);
+});
+
 describe('which piece is which tree', () => {
   test('every node of the painted oaks has one line, and every line is a node', () => {
     expect(nodes).toHaveLength(15);
@@ -42,7 +50,7 @@ describe('which piece is which tree', () => {
     expect(new Set(file.trees.map((t) => t.piece)).size).toBe(15);
   });
 
-  test("each line's piece is an oak of the land whose foot stands on the tile's row and over its column", () => {
+  test("each line's first piece holds the trunk: its foot stands on the tile or on one beside it", () => {
     const pieces = parsePieces(read('valley-v1.pieces.json'), 'valley-v1')!;
     const crowns = (read('valley-v1.crowns.json') as { pieces: [string, number, number, number, number, number, string][] }).pieces;
     const byNumber = new Map(crowns.map((c) => [c[0].split('#')[1], c]));
@@ -51,19 +59,32 @@ describe('which piece is which tree', () => {
       const [who, x, , w, , foot] = byNumber.get(i)!;
       expect(who, t.piece).toBe(`oak #${i}`);
       // the painting's first tile is the map's tile 1
-      expect(Math.floor(foot / 64) + 1, t.piece).toBe(t.y);
-      expect(x < t.x * 64 && x + w > (t.x - 1) * 64, t.piece).toBe(true);
+      expect(Math.abs(Math.floor(foot / 64) + 1 - t.y), t.piece).toBeLessThanOrEqual(1);
+      expect(x < (t.x + 1) * 64 && x + w > (t.x - 2) * 64, t.piece).toBe(true);
     }
+  });
+
+  test('the pieces that are no single tree stay out: each took something else with it, or left a crown in the air', () => {
+    const pieces = parsePieces(read('valley-v1.pieces.json'), 'valley-v1')!.pieces;
+    const named = file.trees.flatMap((t) => [t.piece, ...(t.parts ?? [])]);
+    // 382 a pine without its trunk, 414 two trunks without their crowns, 424 three pines and a bush, 435 two pines, an oak and the ruined pillar, 440 crowns without a trunk; 426's crown lies partly in 414
+    for (const i of ['382', '414', '424', '426', '435', '440']) expect(named, i).not.toContain(pieces[i]);
+    expect(new Set(named).size).toBe(named.length);
   });
 
   test('a file of another land, a wrong row or a lost piece joins nothing', () => {
     expect(parseTrees(file, 'elsewhere')).toBeUndefined();
     expect(parseTrees({ ...file, trees: [{ x: 1.5, y: 2, piece: '567fb58e3447' }] }, 'valley-v1')).toBeUndefined();
     expect(parseTrees({ ...file, trees: [{ x: 1, y: 2, piece: 'oak' }] }, 'valley-v1')).toBeUndefined();
+    expect(parseTrees({ ...file, trees: [{ x: 1, y: 2, piece: '567fb58e3447', parts: ['leaf'] }] }, 'valley-v1')).toBeUndefined();
     const o = { i: 3, kind: 'oak', x0: 0, y0: 0, w: 1, h: 1, fx: 0, fy: 0 };
-    const pieces = { format: 1 as const, scene: 'valley-v1', pieces: { '3': file.trees[0]!.piece } };
-    const got = joinTrees(file, pieces, [o]);
-    expect([...got]).toEqual([[tileKey(file.trees[0]!.x, file.trees[0]!.y), o]]);
+    const [trunk, tip] = ['567fb58e3447', '304c68072d4b'];
+    const one = { ...file, trees: [{ x: 15, y: 9, piece: trunk, parts: [tip] }] };
+    const pieces = { format: 1 as const, scene: 'valley-v1', pieces: { '3': trunk, '4': tip } };
+    const p = { ...o, i: 4, kind: 'rock', x0: -5, y0: -7, w: 3, h: 3 };
+    expect([...joinTrees(one, pieces, [p, o])]).toEqual([['15,9', { trunk: o, parts: [o, p], box: { x0: -5, y0: -7, w: 6, h: 8 } }]]);
+    // half a tree never falls
+    expect(joinTrees(one, pieces, [o]).size).toBe(0);
     expect(joinTrees(undefined, pieces, [o]).size).toBe(0);
   });
 });

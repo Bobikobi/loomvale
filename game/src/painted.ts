@@ -42,7 +42,7 @@ import { ShadeCopies, bladeShade, maskRows } from './painted-blades-core';
 import type { CoverBakeAsk, CoverBaked, CoverMasksAsk, ShadeAsk, ShadeRead } from './shade-worker';
 import { PaintedCuts, platedSheet, platedUnits, readCuts, wearsCut, type CutsLoad } from './painted-cuts';
 import type { PaintedPool } from './painted-pool';
-import { fallenCover, joinTrees, meets, parseTrees, restampBox, tileKey, type Shape, type TreesFile } from './painted-fall';
+import { fallenCover, joinShapes, joinTrees, meets, parseTrees, restampBox, tileKey, type Box as ArtBox, type PaintedTree, type Shape, type TreesFile } from './painted-fall';
 import { PaintedWoods, WOODS_KEY, readWoods, woodsFeet, type WoodsLoad } from './painted-woods';
 import * as Phaser from 'phaser';
 import { cutFromPainted, idleEmitter, keptInPainted } from './idle-air';
@@ -2409,21 +2409,21 @@ export class PaintedMount {
     this.standingStale = true;
   }
 
-  /** Which piece of the painting is the tree of which node, by the node's tile (painted-fall.ts); a land without the file, or shown elsewhere than at its own place, has none. */
+  /** Which pieces of the painting are the tree of which node, by the node's tile (painted-fall.ts); a land without the file, or shown elsewhere than at its own place, has none. */
   setTrees(raw: unknown): void {
     this.treesFile = parseTrees(raw, this.scene.id);
     if (raw && !this.treesFile) console.warn(`painted: ${this.scene.id}'s trees file is not one this game reads: the kit's oaks stand in their place`);
     this.trees = this.baseMode ? joinTrees(this.treesFile, this.pictureIds, this.scene.objects) : new Map();
     const all = [...this.trees.values()];
-    this.fallNeeds = new Set(all.length ? this.scene.objects.filter((p) => all.some((o) => p === o || this.crownNear(o, p))).map((p) => p.i) : []);
+    this.fallNeeds = new Set(all.length ? this.scene.objects.filter((p) => all.some((t) => t.parts.includes(p) || this.crownNear(t.box, p))).map((p) => p.i) : []);
     const lost = this.baseMode ? (this.treesFile?.trees.length ?? 0) - this.trees.size : 0;
-    if (lost) console.warn(`painted: ${lost} trees of ${this.scene.id}'s file are no piece of this land`);
+    if (lost) console.warn(`painted: ${lost} trees of ${this.scene.id}'s file name a piece this land has not`);
   }
   private treesFile?: TreesFile;
-  private trees: ReadonlyMap<string, PaintedObject> = new Map();
-  /** the trees that lie felled now, by object number, and what still has to be worked out for those that fell or grew again since */
+  private trees: ReadonlyMap<string, PaintedTree<PaintedObject>> = new Map();
+  /** the pieces of the trees that lie felled now, by object number, and what still has to be worked out for those that fell or grew again since */
   private readonly felled = new Set<number>();
-  private fallBoxes: PaintedObject[] = [];
+  private fallBoxes: ArtBox[] = [];
   /** the forest floor's own masks, every tree standing; those with the felled trees out of them wait in `coverNext` until their first shade is laid (coverBaked), so the picture and the figure turn together */
   private coverWhole?: CoverMasks;
   private coverNext?: CoverMasks;
@@ -2439,19 +2439,48 @@ export class PaintedMount {
 
   /** Where the painting's own tree of a node's tile has its foot, in world units; undefined where the painting has none and the kit's oak stands. */
   treeFoot(tx: number, ty: number): [number, number] | undefined {
-    const o = this.trees.get(tileKey(tx, ty));
+    const o = this.trees.get(tileKey(tx, ty))?.trunk;
     return o && [this.x0 * T + o.fx / ART, this.y0 * T + (o.fy + 1) / ART];
   }
 
-  /** The drawn tree itself, for the blows that shake it. Its shadow stays where the tree stands (afterCasters gives it a place of its own). */
-  treeSprite(tx: number, ty: number): Phaser.GameObjects.Sprite | undefined {
-    const o = this.trees.get(tileKey(tx, ty));
-    return o && this.sprites[this.spriteObj.indexOf(o)];
+  /** The drawn sprites of a tree's pieces, the one with the trunk first; undefined where the painting has no tree. */
+  private treeSprites(tx: number, ty: number): Phaser.GameObjects.Sprite[] | undefined {
+    const t = this.trees.get(tileKey(tx, ty));
+    const all = t?.parts.map((o) => this.sprites[this.spriteObj.indexOf(o)]).filter((spr) => spr !== undefined);
+    return all?.length === t?.parts.length ? all : undefined;
   }
 
+  /** How high the tree of a tile is drawn, in world units; undefined where the painting has none. */
+  treeHeight(tx: number, ty: number): number | undefined {
+    const t = this.trees.get(tileKey(tx, ty));
+    return t && t.box.h / ART;
+  }
+
+  /**
+   * The tree under the blows, `dx` world units from its place and leaning `angle` degrees: its pieces move as one, round the foot of the trunk's. With neither it stands at rest again. Its
+   * shadow stays where the tree stands (afterCasters gives it a place of its own).
+   */
+  poseTree(tx: number, ty: number, dx: number, angle: number): void {
+    const all = this.treeSprites(tx, ty);
+    if (!all) return;
+    const rest = (spr: Phaser.GameObjects.Sprite): readonly [number, number] => {
+      const at = this.treeRests.get(spr) ?? [spr.x, spr.y];
+      this.treeRests.set(spr, at);
+      return at;
+    };
+    const [px, py] = rest(all[0]!);
+    const [c, s] = [Math.cos((angle * Math.PI) / 180), Math.sin((angle * Math.PI) / 180)];
+    for (const spr of all) {
+      const [x, y] = rest(spr);
+      spr.setPosition(px + dx + (x - px) * c - (y - py) * s, py + (x - px) * s + (y - py) * c).setAngle(angle);
+    }
+  }
+  /** where the pieces of the trees that were under the blows stand at rest */
+  private readonly treeRests = new Map<Phaser.GameObjects.Sprite, readonly [number, number]>();
+
   isFelled(tx: number, ty: number): boolean {
-    const o = this.trees.get(tileKey(tx, ty));
-    return o !== undefined && this.felled.has(o.i);
+    const t = this.trees.get(tileKey(tx, ty));
+    return t !== undefined && this.felled.has(t.trunk.i);
   }
 
   /**
@@ -2459,37 +2488,42 @@ export class PaintedMount {
    * forest floor's shade are worked out later, in the frame's slices, over this tree's box alone; the floor's shade is shown at the sun's next bake and never asks for one of its own.
    */
   fell(tx: number, ty: number, down: boolean): void {
-    const o = this.trees.get(tileKey(tx, ty));
-    if (!o || this.felled.has(o.i) === down) return;
-    if (down) this.felled.add(o.i);
-    else this.felled.delete(o.i);
-    const k = this.spriteObj.indexOf(o);
-    const spr = this.sprites[k];
-    if (spr) {
-      const a = this.isCleared(o.i) ? 0 : 1;
-      spr.setAlpha(a);
-      this.meshes.get(spr)?.setAlpha(a);
+    const t = this.trees.get(tileKey(tx, ty));
+    if (!t || this.felled.has(t.trunk.i) === down) return;
+    for (const o of t.parts) {
+      if (down) this.felled.add(o.i);
+      else this.felled.delete(o.i);
+      const spr = this.sprites[this.spriteObj.indexOf(o)];
+      if (spr) {
+        const a = this.isCleared(o.i) ? 0 : 1;
+        spr.setAlpha(a);
+        this.meshes.get(spr)?.setAlpha(a);
+      }
+      this.woods?.plateShade(o.i, !down);
     }
-    this.woods?.plateShade(o.i, !down);
-    this.fallBoxes.push(o);
+    this.fallBoxes.push(t.box);
     this.standingStale = true;
     this.fallCoverStale = true;
   }
 
-  /** A copy of the tree to fall over, turning about its drawn foot; the caller destroys it. It casts nothing: the tree's shadow goes with the tree. */
-  fallingTree(tx: number, ty: number): Phaser.GameObjects.Sprite | undefined {
-    const o = this.trees.get(tileKey(tx, ty));
-    const spr = this.treeSprite(tx, ty);
+  /** A copy of the tree to fall over, a sprite for each of its pieces, all turning about its drawn foot; the caller destroys them. They cast nothing: the tree's shadow goes with the tree. */
+  fallingTree(tx: number, ty: number): Phaser.GameObjects.Sprite[] | undefined {
+    const t = this.trees.get(tileKey(tx, ty));
+    const all = this.treeSprites(tx, ty);
     const foot = this.treeFoot(tx, ty);
-    if (!o || !spr || !foot || !spr.visible || spr.alpha === 0) return undefined;
+    if (!t || !all || !foot || !all[0]!.visible || all[0]!.alpha === 0) return undefined;
     const w = this.world;
-    const f = spr.frame;
-    const ghost = w.add.sprite(foot[0], foot[1], spr.texture.key, f.name).setScale(spr.scaleX, spr.scaleY).setAngle(spr.angle).setDepth(spr.depth + 1).setLighting(true).setTint(spr.tintTopLeft);
-    // a leaning tree's frame is wider than the tree by the same strip on each side
-    ghost.setOrigin((o.fx - o.x0 + (f.width - o.w) / 2) / f.width, (o.fy + 1 - o.y0) / o.h);
-    w.noCast.add(ghost);
-    ghost.once(Phaser.GameObjects.Events.DESTROY, () => w.noCast.delete(ghost));
-    return ghost;
+    const depth = Math.max(...all.map((spr) => spr.depth)) + 1;
+    return all.map((spr, k) => {
+      const o = t.parts[k]!;
+      const f = spr.frame;
+      const ghost = w.add.sprite(foot[0], foot[1], spr.texture.key, f.name).setScale(spr.scaleX, spr.scaleY).setAngle(spr.angle).setDepth(depth).setLighting(true).setTint(spr.tintTopLeft);
+      // the trunk's foot, measured in this piece's own frame (a piece beside the trunk turns about a point outside it); a leaning tree's frame is wider than the tree by the same strip on each side
+      ghost.setOrigin((t.trunk.fx - o.x0 + (f.width - o.w) / 2) / f.width, (t.trunk.fy + 1 - o.y0) / o.h);
+      w.noCast.add(ghost);
+      ghost.once(Phaser.GameObjects.Events.DESTROY, () => w.noCast.delete(ghost));
+      return ghost;
+    });
   }
 
   /** What a piece covers of the land, from its alpha as read; undefined until its unit's alpha is in. */
@@ -2499,13 +2533,13 @@ export class PaintedMount {
   }
 
   /** A crown that the forest floor's shade round tree `o` is read from (fallenCover's box). */
-  private crownNear(o: PaintedObject, p: PaintedObject): boolean {
+  private crownNear(o: ArtBox, p: PaintedObject): boolean {
     const by = 2 * (COVER.span + 8 * COVER.half) + 8;
     return CANOPY.has(p.kind) && meets({ x0: o.x0 - by, y0: o.y0 - by, w: o.w + 2 * by, h: o.h + 2 * by }, p);
   }
 
   /** The pieces that stand now, their unit loaded, and meet the box of `o`: what the lamps' mask holds there. */
-  private shapesOn(o: PaintedObject): Shape[] {
+  private shapesOn(o: ArtBox): Shape[] {
     const out: Shape[] = [];
     for (const p of this.scene.objects) {
       if (!meets(o, p) || this.isCleared(p.i) || (this.tiles && !this.pieceAlpha.has(p.i))) continue;
@@ -2526,17 +2560,18 @@ export class PaintedMount {
       const fallen: Shape[] = [];
       const near = new Map<number, Shape>();
       this.fallWaits = false;
-      for (const o of this.trees.values()) {
-        if (!this.felled.has(o.i)) continue;
-        const own = this.shapeOfPiece(o);
-        const crowns = this.scene.objects.filter((p) => p !== o && this.crownNear(o, p));
+      for (const t of this.trees.values()) {
+        if (!this.felled.has(t.trunk.i)) continue;
+        // the tree as one shape, of its pieces the land's masks were read from (a tip that is no canopy by its kind is not in them)
+        const own = t.parts.filter((o) => CANOPY.has(o.kind)).map((o) => this.shapeOfPiece(o));
+        const crowns = this.scene.objects.filter((p) => !t.parts.includes(p) && this.crownNear(t.box, p));
         const shapes = crowns.map((p) => this.shapeOfPiece(p));
         // with a crown unread its shade would be taken for the fallen tree's: the tree stays in the masks until it is read
-        if (!own || shapes.includes(undefined)) {
+        if (own.includes(undefined) || shapes.includes(undefined)) {
           this.fallWaits = true;
           continue;
         }
-        fallen.push(own);
+        if (own.length) fallen.push(joinShapes(own as Shape[]));
         crowns.forEach((p, k) => { if (!this.isCleared(p.i)) near.set(p.i, shapes[k]!); });
       }
       this.fallCoverJob = fallenCover(whole, this.scene.width, this.scene.height, fallen, [...near.values()]);
@@ -4671,10 +4706,12 @@ export class PaintedMount {
         if (less) made.castless = less;
       });
       // a tree that can be felled is shaken by the blows: its shadow keeps its place, so a blow paints no shadow again
-      for (const o of this.trees.values()) {
-        const spr = this.sprites[this.spriteObj.indexOf(o)];
-        const made = spr && cast.of(spr);
-        if (made) made.restAt = [spr.x, spr.y];
+      for (const t of this.trees.values()) {
+        for (const o of t.parts) {
+          const spr = this.sprites[this.spriteObj.indexOf(o)];
+          const made = spr && cast.of(spr);
+          if (made) made.restAt = [spr.x, spr.y];
+        }
       }
       this.woods?.sprites.forEach((spr) => cast.add(spr, 'standing', 'drawn'));
       if (this.animal) cast.add(this.animal, 'standing', 'moving');
@@ -4914,7 +4951,7 @@ export class PaintedMount {
     } else {
       // the trees that fell or grew again: each one's box made aside and written in one step with its rectangle, what went as well as what came
       for (let o = this.fallBoxes.shift(); o; o = this.fallBoxes.shift()) {
-        if (this.standingMask && this.shapeOfPiece(o)) {
+        if (this.standingMask) {
           const r = restampBox(this.standingMask, width, height, o, this.shapesOn(o));
           if (r) {
             this.standingDirty.push(r);

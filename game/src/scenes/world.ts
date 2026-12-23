@@ -6729,16 +6729,15 @@ export class WorldScene extends Phaser.Scene {
       img.x = this.nodeSpot(w.node)[0];
     }
     const own = this.paintedNodes.get(w.node);
-    const tree = own && app.painted?.treeSprite(...own.tile);
-    if (tree) {
-      this.tweens.killTweensOf(tree);
-      tree.setAngle(0).setX(this.treeRest ?? tree.x);
+    if (own) {
+      this.tweens.killTweensOf(this.treePose);
+      this.treePose.dx = this.treePose.angle = 0;
+      app.painted?.poseTree(...own.tile, 0, 0);
     }
-    this.treeRest = undefined;
   }
 
-  /** where the painted tree under the blows stands at rest */
-  private treeRest?: number;
+  /** how the painted tree under the blows stands: world units off its place, and its lean in degrees */
+  private readonly treePose = { dx: 0, angle: 0 };
 
   /** The foot of a node's thing in world units: the drawn trunk of a tree of the painting, else the middle of the tile's lower edge. */
   private nodeSpot(id: string): readonly [number, number] {
@@ -6753,13 +6752,13 @@ export class WorldScene extends Phaser.Scene {
     const img = this.nodes.get(w.node);
     // the tree that falls is a copy of the standing one, so the stump can be there under it at once
     const own = this.paintedNodes.get(w.node);
-    const ghost = own ? (out ? app.painted?.fallingTree(...own.tile) : undefined) : out && w.kind === 'fell' && img ? kitSprite(this, img.x, img.y, img.texture.key, img.frame.name).setOrigin(0.5, 1).setDepth(img.depth + 1).setAngle(img.angle) : undefined;
+    const ghosts = own ? (out ? app.painted?.fallingTree(...own.tile) : undefined) : out && w.kind === 'fell' && img ? [kitSprite(this, img.x, img.y, img.texture.key, img.frame.name).setOrigin(0.5, 1).setDepth(img.depth + 1).setAngle(img.angle)] : undefined;
     this.endWork(w);
     this.refreshNodes();
     this.faceFrame();
     if (!out) return;
     const inst = placedAt(this.b, w.node)!;
-    if (ghost) this.fall(ghost, w.facing, w.node);
+    if (ghosts) this.fall(ghosts, w.facing, w.node);
     else if (w.kind === 'mine') this.breakStone(w.node);
     else if (w.kind === 'dig') this.burst('fx-dirt', (inst.x + 0.5) * T, (inst.y + 0.6) * T, 8);
     else if (w.kind === 'pick') this.burst('fx-leaf', (inst.x + 0.5) * T, (inst.y + 0.5) * T, 5);
@@ -6775,15 +6774,15 @@ export class WorldScene extends Phaser.Scene {
     const at = this.worldToPage(x, y);
     const pan = Math.max(-0.8, Math.min(0.8, (at.x / Math.max(1, this.scale.width / pixelRatio()) - 0.5) * 1.2));
     const own = this.paintedNodes.get(w.node);
-    const tree = own && app.painted?.treeSprite(...own.tile);
-    const img = tree ?? this.nodes.get(w.node) ?? this.digs.get(w.node);
+    const tall = own && app.painted?.treeHeight(...own.tile);
+    const img = this.nodes.get(w.node) ?? this.digs.get(w.node);
     // one sound per blow (SOUND.md section 1.3): past the middle the crack is the blow
     if (w.kind === 'fell') {
       // the wood starts to give: a crack under the blows past the middle
       if (progress > 0.5) sound.sfx('crack', { pan, gain: 0.25 + 0.5 * progress });
       else sound.sfx('thud', { pan, gain: BLOW_GAIN.thud });
       this.burst('fx-chip', x, y, 6);
-      if (progress > 0.4 && img) this.burst('fx-leaf', x, y - img.displayHeight * 0.6, 2 + Math.round(progress * 4), y + T * 0.45);
+      if (progress > 0.4 && img) this.burst('fx-leaf', x, y - (tall ?? img.displayHeight) * 0.6, 2 + Math.round(progress * 4), y + T * 0.45);
     } else if (w.kind === 'mine') {
       // the stone starts to give as the wood does: a crack under the blows past the middle, more chips each time
       if (progress > 0.5) sound.sfx('crack', { pan, gain: 0.2 + 0.4 * progress });
@@ -6798,15 +6797,18 @@ export class WorldScene extends Phaser.Scene {
       sound.sfx('dig', { pan, gain: BLOW_GAIN.dig });
       this.burst('fx-dirt', x, y, 6);
     }
-    if (!img) return;
-    this.tweens.killTweensOf(img);
-    if (tree) {
+    if (own && tall !== undefined) {
       // the painted picture is not laid on the middle of its trunk: it shakes about the place it has, and leans as a kit tree does
-      const rest = (this.treeRest ??= tree.x);
+      const pose = this.treePose;
+      const laid = (): void => app.painted?.poseTree(...own.tile, pose.dx, pose.angle);
       const lean = w.facing === 'left' ? -progress * 3 : w.facing === 'right' ? progress * 3 : 0;
-      this.tweens.add({ targets: tree.setX(rest), x: rest + (progress > 0.6 ? 2 : 1), angle: lean, duration: 50, yoyo: true, repeat: 1, onComplete: () => tree.setX(rest).setAngle(lean) });
+      this.tweens.killTweensOf(pose);
+      pose.dx = 0;
+      this.tweens.add({ targets: pose, dx: progress > 0.6 ? 2 : 1, angle: lean, duration: 50, yoyo: true, repeat: 1, onUpdate: laid, onComplete: () => { pose.dx = 0; pose.angle = lean; laid(); } });
       return;
     }
+    if (!img) return;
+    this.tweens.killTweensOf(img);
     const x0 = x;
     img.x = x0;
     // the shake grows with the work: one pixel at first, two near the end
@@ -6828,36 +6830,38 @@ export class WorldScene extends Phaser.Scene {
   }
 
   /** The tree goes over, away from the one who cut it, and lies there a moment before it fades. */
-  private fall(ghost: Phaser.GameObjects.Sprite, dir: Dir, id: string): void {
+  private fall(ghosts: Phaser.GameObjects.Sprite[], dir: Dir, id: string): void {
     const [x, foot] = this.nodeSpot(id);
     const y = foot - T * 0.1;
     // the crown comes down where the tree's own height puts it; a kit oak's picture has its own measure
-    const own = this.paintedNodes.has(id);
-    const reach = own ? ghost.displayHeight * 0.6 : 14;
+    const tile = this.paintedNodes.get(id)?.tile;
+    const own = tile !== undefined;
+    const ghost = ghosts[0]!;
+    const reach = own ? (app.painted?.treeHeight(...tile) ?? 0) * 0.6 : 14;
     sound.sfx('crack', { gain: 0.9 });
     const land = (): void => {
       sound.sfx('thud', { gain: 1 });
       this.burst('fx-leaf', ghost.x + (dir === 'left' ? -reach : dir === 'right' ? reach : 0), y - 4, 10);
       this.burst('fx-dust', x, y, 6);
       this.shakeCamera(140, 0.003);
-      this.tweens.add({ targets: ghost, alpha: 0, delay: 400, duration: 350, onComplete: () => ghost.destroy() });
+      this.tweens.add({ targets: ghosts, alpha: 0, delay: 400, duration: 350, onComplete: () => ghosts.forEach((g) => g.destroy()) });
     };
     if (dir === 'left' || dir === 'right') {
       const sign = dir === 'left' ? -1 : 1;
       this.tweens.add({
-        targets: ghost,
+        targets: ghosts,
         angle: sign * 88,
         duration: 520,
         ease: 'Quad.easeIn',
         onComplete: () => {
           land();
-          this.tweens.add({ targets: ghost, angle: sign * 83, duration: 70, yoyo: true });
+          this.tweens.add({ targets: ghosts, angle: sign * 83, duration: 70, yoyo: true });
         },
       });
     } else {
       // away from the player or toward them, a tree cannot lie on the screen: it shortens into the ground
       this.tweens.add({
-        targets: ghost,
+        targets: ghosts,
         scaleY: own ? ghost.scaleY * 0.18 : rel(ghost, 1, 0.18).y,
         y: dir === 'down' ? ghost.y + 5 : ghost.y,
         duration: 520,
