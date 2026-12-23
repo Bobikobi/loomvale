@@ -53,7 +53,7 @@ export const LANDING: Readonly<Partial<Record<string, Landing>>> = {
 };
 
 export interface SkyLook {
-  /** the sun is behind the weather: no shafts, and the day's cloud patches give way to one even light (21.10: 112 to 86 over the frame, no patches) */
+  /** the sun is behind the weather: no sun dust, and the day's cloud patches give way to one even light (21.10: 112 to 86 over the frame, no patches) */
   overcast: boolean;
   /** the rain's share of the decided look, 0 on a dry day */
   rain: number;
