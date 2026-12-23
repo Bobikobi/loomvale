@@ -9,7 +9,7 @@ import { afterAll, beforeAll, describe, expect, test, vi } from 'vitest';
 import { WALK_PACE } from '../../game/src/townwalk';
 import { CAMERA_DEG, type ClipMeta, checkClip, checkCompare, checkFraming, checkMeta, checkTickHold, gamePace, gatePath, loopPeriod, main, resolveView, sha256File, sheetPath, sheetTimes } from '../src/clip-gate';
 
-type MotionComparison = Exclude<NonNullable<ClipMeta['compare']>, string>;
+type MotionComparison = Extract<NonNullable<ClipMeta['compare']>, { refs: unknown }>;
 
 const comparison = (): MotionComparison => ({
   today: 'the same route in the valley',
