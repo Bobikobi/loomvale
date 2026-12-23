@@ -12,6 +12,7 @@ import {
   type Bundle,
   type GameEvent,
   KERNEL_VERSION,
+  ONE_SKY_KERNEL,
   OPENING_LOG_MAX,
   type OpeningUpload,
   type Seed,
@@ -23,6 +24,7 @@ import {
   hourOf,
   valleyDay,
   isSeed,
+  kernelBefore,
   makeStepRule,
   makeWalkable,
   migrateState,
@@ -30,8 +32,8 @@ import {
   inRect,
   placedAt,
   serialize,
-  skyAt,
   step,
+  weatherOn,
 } from '@game/kernel';
 import type { WeatherName } from '@game/schema';
 import { LEGACY_SAVE_KEY, REVIEW_KEY, SAVE_KEY } from './config';
@@ -328,10 +330,11 @@ export class Session implements GameSession {
     }
     stampDemo();
     const stoodAt = state.player.at.join();
-    const adapted = state.content !== bundle.tag;
+    // a kernel from before the world had one sky asks for it too: its day keeps the weather it has (sky.ts)
+    const adapted = state.content !== bundle.tag || kernelBefore(state.kernel, ONE_SKY_KERNEL);
     if (adapted) {
       // a new version of the world was published: keep what still exists
-      const kept = adaptState(bundle, state);
+      const kept = adaptState(bundle, state, Math.max(file.tick, state.tick));
       if (!kept) return undefined;
       state = kept;
     }
@@ -524,14 +527,14 @@ export class Session implements GameSession {
     return appears(this.bundle, this.state, id, this.tick);
   }
 
-  /** The day's weather over the player's tile, by the kernel's own draw from this game's seed (issue 581). */
+  /** The day's weather over the player's tile: the world's one sky, or this game's own on the day it was brought to it (issue 581). */
   sky(): WeatherName {
     return this.skyOn(dayOf(this.bundle, this.tick));
   }
 
   /** The weather of any game day over a tile: the wet ground reads back over the days it rained (painted-wet.ts). */
   skyOn(day: number, [x, y]: readonly [number, number] = this.pos): WeatherName {
-    return skyAt(this.bundle, this.state.seed, x, y, day);
+    return weatherOn(this.bundle, this.state, x, y, day);
   }
 
   /** Ask the kernel without changing anything: would this action be accepted? */
