@@ -3,7 +3,7 @@
  * (`?deepgrass=1`, or `all` for the whole meadow, a measure's), and a wave of wind one can see roll over the meadow (`?grasswave=1`, or `=rest` for gusts with a rest between them; `&grasstone=0.06`
  * lets the blades lighten by that share as it passes, `&grassat=20` stops the wave at that second, for a still). Pure: no Phaser, no browser. The grass's worker is told the same choice, so a blade is the same whichever thread makes it.
  */
-import { vnoise } from './painted-blades-core';
+import { hash, vnoise } from './painted-blades-core';
 
 /** A patch of deep grass: its middle and its reach, art px from the picture's corner (a tile is 64, the picture starts one tile in). */
 export interface DeepPlace {
@@ -67,6 +67,12 @@ export function cutStrips(rows: Int32Array, body: Uint8Array, w: number, h: numb
     }
   }
 }
+
+/**
+ * The blades' tips on the deep grass's cut, art px over its line (below 0 under it), by the world's column alone, so they stand still while a body passes. `cutStrips` takes every tooth narrower than
+ * `DEEP_STRIP` off the line, so a foot no blade stands before ended in one ruled edge.
+ */
+export const deepTip = (x: number): number => Math.floor(hash(x, 0, 131) * 4) - 1;
 
 /** the rows of a deep blade, from its foot, that ask for clean ground. A short blade that would cross a pebble or a petal is left out; so tall a blade stands before them, or every daisy opens a hole a foot shows through (20 to 24% of the columns under a figure in two of the patches, 2 to 4% so) */
 export const DEEP_ROOT = 1;

@@ -78,6 +78,8 @@ export interface GrassEdge {
   tips: Float32Array;
   high: number;
   cap?: number;
+  /** blades of the deep grass cut the feet (painted-threads-core.ts threadEdge) */
+  deep?: boolean;
 }
 
 export interface BladesLoad {

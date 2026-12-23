@@ -605,27 +605,31 @@ const grown = <T extends Int32Array | Float64Array>(a: T, to: number): T => {
  * tree, each with that piece's ground row: over that row the piece lies behind a cut, not grass, so beside such a thread no cut reaches over it, whatever stands to its sides, nor higher than the short grass's.
  * Tall threads hide a walker's leg by as much of their height as grass fills the place (`grassBefore`): two of them alone, or a field's hole round a flower, hide no shin, for the bare ground
  * stood under the cut. For that the threads rooted up to `TALL_H` before the feet are asked too.
+ * `deep`: a blade of the deep grass is among those that cut the feet themselves (at a patch's rim the ground point lies outside it, and the blades that hide the feet inside).
  */
 export function threadEdge(
   threads: readonly Seed[],
   body: { ax: number; ay: number; hw: number },
   capH?: number,
   stood: readonly (readonly [Seed, number])[] = [],
-): { x0: number; tips: Float32Array; high: number } | undefined {
+): { x0: number; tips: Float32Array; high: number; deep: boolean } | undefined {
   const reach = Math.ceil(body.hw) + EDGE.reach;
   const x0 = Math.floor(body.ax) - reach;
   const w = 2 * reach + 1;
   // what hides at each column: the heights of the threads beside it, kept in buffers the next call reuses (no list per column)
   let n = 0;
   let full = capH === undefined ? -1 : 1;
+  let deep = false;
   for (const t of threads) {
     if (Math.abs(t.y - body.ay) > EDGE.band) continue;
     const tall = t.h > SHORT_H[1];
     if (tall && full < 0) full = Math.min(1, Math.max(0, (grassBefore(threads, body) - FILL.none) / (FILL.field - FILL.none)));
-    const hid = t.h * (tall ? full * (deepAt(t.x, t.y) ? DEEP_HIDE : 1) : EDGE.short);
+    const inDeep = tall && deepAt(t.x, t.y);
+    const hid = t.h * (tall ? full * (inDeep ? DEEP_HIDE : 1) : EDGE.short);
     if (hid < 1) continue;
     const at = t.x + tipDx(t.shape) - x0;
     if (at < -EDGE.side || at >= w + EDGE.side) continue;
+    if (inDeep && Math.abs(at + x0 - body.ax) <= body.hw + EDGE.side) deep = true;
     if (n === edgeAt.length) {
       edgeAt = grown(edgeAt, n * 2);
       edgeHid = grown(edgeHid, n * 2);
@@ -695,7 +699,7 @@ export function threadEdge(
     tips[c] = Math.max(tips[c]!, ground[c]!);
     high = Math.min(high, tips[c]!);
   }
-  return Number.isFinite(high) ? { x0, tips, high } : undefined;
+  return Number.isFinite(high) ? { x0, tips, high, deep } : undefined;
 }
 
 /**

@@ -37,7 +37,7 @@ import { FOG_FLAT_LEVER, FootRows, ROWS_LEVER, WATER_STALE_LEVER, flatFog, groun
 import type { CasterCover } from './pool-casters';
 import { dryTiles, openWater, waterAtMuzzle } from './painted-wild';
 import { PaintedBlades, readBlades, type BladesLoad } from './painted-blades';
-import { DEEP_STRIP, cutStrips, deepAt, deepNow, grassTrialOf, setDeep, type GrassTrial } from './grass-trial';
+import { DEEP_STRIP, cutStrips, deepNow, deepTip, grassTrialOf, setDeep, type GrassTrial } from './grass-trial';
 import { PaintedThreads } from './painted-threads';
 import { ShadeCopies, bladeShade, maskRows } from './painted-blades-core';
 import type { CoverBakeAsk, CoverBaked, CoverMasksAsk, ShadeAsk, ShadeRead } from './shade-worker';
@@ -329,7 +329,7 @@ interface WorldShape extends Phaser.Scene {
     weaken?: (x: number, y: number) => number;
     canvasBox(): { x: number; y: number; w: number; h: number } | undefined;
     /** the caster an image was registered as (a streamed land's leaning piece turns to its rest frame once its unit's wind is baked) */
-    of(image: Phaser.GameObjects.Image | Phaser.GameObjects.Sprite): { mode: 'drawn' | 'rest' | 'moving' } | undefined;
+    of(image: Phaser.GameObjects.Image | Phaser.GameObjects.Sprite): { mode: 'drawn' | 'rest' | 'moving'; feetHid?: boolean } | undefined;
     /** each moving caster's own shadow as it shows now (the figure's and the animals', for the walls over them) */
     eachOwnShadow(fn: (caster: Phaser.GameObjects.Image | Phaser.GameObjects.Sprite, shadow: Phaser.GameObjects.Image) => void): void;
     version: number;
@@ -1691,6 +1691,9 @@ export class PaintedMount {
   private contactA = 0;
   private contactFoot = '';
   private contactTarget = 0;
+  /** deep grass hid the figure's feet last frame (stepGrassCut) */
+  private feetHid = false;
+  private feetHidOf?: Phaser.GameObjects.Sprite;
   /** screen pixels per art pixel asked by the query (`figzoom`), 0 = the default, PAINTED_SCREEN_PX_PER_ART_PX */
   figZoom = 0;
   private feetOff = new Map<string, { x: number; sole: Map<string, number>; stand: number }>();
@@ -6151,10 +6154,10 @@ export class PaintedMount {
     }
     const [fx, sy] = this.drawnSole(p);
     const ax = Math.round(fx * ART), ay = Math.round(sy * ART);
-    // in a trial's deep grass the feet are not seen, nor is what lies under them
-    const deep = deepAt(ax - this.x0 * 64, ay - this.y0 * 64);
+    // where a trial's deep grass cuts the feet they are not seen, nor is what lies under them: asked of the blades that cut, for at a patch's rim the sole itself stands outside it
+    const deep = !!this.blades?.edge?.deep;
     if (cfg.adapt) {
-      const foot = `${ax},${ay},${cfg.alpha},${cfg.aim},${cfg.skip},${cfg.cover}`;
+      const foot = `${ax},${ay},${deep},${cfg.alpha},${cfg.aim},${cfg.skip},${cfg.cover}`;
       if (foot !== this.contactFoot) {
         this.contactFoot = foot;
         this.contactTarget = deep ? 0 : this.contactWant(ax - this.x0 * 64, ay - this.y0 * 64);
@@ -6531,6 +6534,13 @@ export class PaintedMount {
   private stepGrassCut(): void {
     const p = this.world.player;
     const e = this.blades?.edge;
+    const hid = !!e?.deep;
+    if (hid !== this.feetHid || p !== this.feetHidOf) {
+      this.feetHid = hid;
+      this.feetHidOf = p;
+      const cast = this.world.cast?.of(p);
+      if (cast) cast.feetHid = hid;
+    }
     if (!e || !p.visible || this.world.falling) {
       this.grassCut(undefined);
       return;
@@ -6543,9 +6553,11 @@ export class PaintedMount {
       const top = (p.y - oy) * ART - p.originY * h * sy;
       ctx.fillStyle = '#fff';
       const rows = maskRows(e.tips, e.x0, left, sx, top, sy, w, h, p.flipX && !GRASSCUT_FLIP_IN_FRAME);
-      const [fx, sole] = this.drawnSole(p);
-      const body = deepNow() !== 'off' && this.herSheetRead(p) && deepAt((fx - ox) * ART, (sole - oy) * ART) ? this.blades?.maskOf(p.frame) : undefined;
-      if (body && body.w === w && body.h === h) cutStrips(rows, body.d, w, h, Math.ceil(DEEP_STRIP / sx), Math.ceil(1 / sx));
+      const body = e.deep && this.herSheetRead(p) ? this.blades?.maskOf(p.frame) : undefined;
+      if (body && body.w === w && body.h === h) {
+        cutStrips(rows, body.d, w, h, Math.ceil(DEEP_STRIP / sx), Math.ceil(1 / sx));
+        for (let c = 0; c < w; c++) if (rows[c]! < h) rows[c] = Math.max(0, Math.min(h, rows[c]! - Math.round(deepTip(Math.floor(left + (c + 0.5) * sx)) / sy)));
+      }
       for (let c = 0; c < w; c++) if (rows[c]! < h) ctx.fillRect(c, rows[c]!, 1, h - rows[c]!);
     });
   }

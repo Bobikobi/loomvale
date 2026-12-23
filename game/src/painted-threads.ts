@@ -1300,7 +1300,7 @@ export class PaintedThreads {
    * Where the threads cut a body standing on the meadow. Beside a thread that stands in front of a wall or a tree the walker is cut no higher than that piece's ground row: over it
    * the stone lies behind the cut, not grass, and a leg ended in the air before it. A creature (`capH`) is cut as in the open.
    */
-  edge(body: { ax: number; ay: number; hw: number }, capH?: number): { x0: number; tips: Float32Array; high: number } | undefined {
+  edge(body: { ax: number; ay: number; hw: number }, capH?: number): { x0: number; tips: Float32Array; high: number; deep: boolean } | undefined {
     const t0 = performance.now();
     const asked = `${body.ax},${body.ay},${body.hw},${capH}`;
     if (this.edges.has(asked)) {

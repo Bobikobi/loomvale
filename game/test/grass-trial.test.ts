@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it } from 'vitest';
-import { DEEP_H, DEEP_PLACES, DEEP_STRIP, WAVE, WAVE_OWN, WAVE_REST, cutStrips, deepAt, grassTrialOf, setDeep, waveRows } from '../src/grass-trial';
+import { DEEP_H, DEEP_PLACES, DEEP_STRIP, WAVE, WAVE_OWN, WAVE_REST, cutStrips, deepAt, deepTip, grassTrialOf, setDeep, waveRows } from '../src/grass-trial';
 import { GUST_WAVES } from '../src/look';
 import { CELL, TALL_H, atlasLayout, chunkThreads, crosses, seedAt, shapes, softShape, threadEdge, topH, type Thread } from '../src/painted-threads-core';
 
@@ -157,6 +157,43 @@ describe('the cut of a body in deep grass leaves no hanging strip', () => {
     const rows = cut({ 6: 11 });
     cutStrips(rows, pole, w, h, DEEP_STRIP, 1);
     expect(rows[6]).toBe(11);
+  });
+});
+
+describe('feet at the edge of a deep patch', () => {
+  const near = (ax: number, ay: number): NonNullable<ReturnType<typeof seedAt>>[] => {
+    const out: NonNullable<ReturnType<typeof seedAt>>[] = [];
+    for (let j = Math.floor(ay / CELL.h) - 8; j <= ay / CELL.h + 8; j++) for (let i = Math.floor(ax / CELL.w) - 9; i <= ax / CELL.w + 9; i++) {
+      const s = seedAt(i, j);
+      if (s) out.push(s);
+    }
+    return out;
+  };
+  const deepCut = (ax: number, ay: number): boolean => !!threadEdge(near(ax, ay), { ax, ay, hw: 7 })?.deep;
+
+  it('count as in deep grass where its blades cut them, not where the ground point lies', () => {
+    const p = DEEP_PLACES[1]!;
+    expect(deepCut(p.x, p.y)).toBe(false);
+    setDeep('places');
+    expect(deepCut(p.x, p.y)).toBe(true);
+    expect(deepCut(p.x, p.y + 3 * p.ry)).toBe(false);
+    // down over the rim there is a row where the ground point is still in the patch and no blade of it hides the feet any more, or the other way round
+    let apart = 0;
+    for (const q of DEEP_PLACES) for (let x = q.x - q.rx; x <= q.x + q.rx; x += 6) for (let y = q.y; y < q.y + 1.5 * q.ry; y++) if (deepCut(x, y) !== deepAt(x, y)) apart++;
+    expect(apart).toBeGreaterThan(0);
+  });
+
+  it('end in blade tips: hardly ever five columns side by side at one height, never six in a patch, and within 2 px of the line', () => {
+    let flat = 0;
+    for (let x = 0; x < 4000; x++) {
+      const tip = deepTip(x);
+      expect(tip).toBeGreaterThanOrEqual(-1);
+      expect(tip).toBeLessThanOrEqual(2);
+      if ([1, 2, 3, 4].every((k) => deepTip(x + k) === tip)) flat++;
+    }
+    // chance alone gives one in 256
+    expect(flat).toBeLessThan(4000 / 128);
+    for (const p of DEEP_PLACES) for (let x = p.x - p.rx; x <= p.x + p.rx; x++) expect(new Set([0, 1, 2, 3, 4, 5].map((k) => deepTip(x + k))).size).toBeGreaterThan(1);
   });
 });
 
