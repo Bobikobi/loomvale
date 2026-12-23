@@ -858,6 +858,8 @@ export class WorldScene extends Phaser.Scene {
   private readonly wolfCast = new Map<Phaser.GameObjects.GameObject, Caster>();
   /** the player's flinch at a bite, in game px, folded into the feet's origin */
   private flinch: [number, number] = [0, 0];
+  /** the hit clip a bite started and the way the player faced then (`bittenClip`) */
+  private bitten: { found: Found; facing: Dir } | undefined;
   /** the reports a player standing still owes the kernel while a predator watches or a hunt runs */
   private readonly stillReports = new StandingReports();
   /** the lantern's light around the player, and the night it was lit for (G31) */
@@ -3582,15 +3584,50 @@ export class WorldScene extends Phaser.Scene {
       return false;
     }
     const held = work && found.handTool ? tool : undefined;
-    this.figure.start(found, held === undefined ? this.time.now : s.tick, lasts, stretch, held);
+    const begun = held === undefined ? this.time.now : s.tick;
+    // a unit of work that begins while a bite's clip plays goes on under it
+    if (work && this.figure.covering) this.figure.startBelow(found, begun, lasts, stretch, held);
+    else this.figure.start(found, begun, lasts, stretch, held);
     this.drawClip(this.time.now);
     return true;
+  }
+
+  /**
+   * A wolf's bite on a player who stands: the body plays the kit's hit clip once, the way it faces. It never holds the player: a step or a
+   * turn ends it at once, and a body on the move keeps its walk or run. A strike, a throw or a jump under way plays on, and so does the last
+   * bite's clip (no restart); an idle clip is replaced, and work goes on under it. Display only.
+   */
+  private bittenClip(): void {
+    const s = this.session;
+    const race = s?.state.player.race;
+    if (!s || !race || !RICH.motion || !this.figureIsClipFigure(s)) return;
+    if (this.falling || this.hop || this.hopAsked || this.lifting || this.body.moving || this.holdsLarge()) return;
+    const sprites = this.b.sprites as ClipSprites;
+    const playing = this.figure.current;
+    const verb = playing && sprites[playing.key]?.clip?.verb;
+    const work = this.auto !== null && verb === VERB_OF_AUTO[this.auto.kind];
+    if (playing && !work && verb !== 'idle') return;
+    const found = clipFor(sprites, 'hit', race, s.facing, Math.random());
+    if (!found || !this.textures.exists(found.key)) return;
+    if (work) this.figure.cover(found, this.time.now);
+    else this.figure.start(found, this.time.now);
+    this.bitten = { found, facing: s.facing };
+    this.drawClip(this.time.now);
   }
 
   /** The frame of the clip under way, drawn last in the frame so it wins over the stance, the blink and the work pose; a clip over puts the stance back. */
   private drawClip(now: number): void {
     // a body that walks is no longer in the clip: the walk draws it
     if (this.body.moving && this.figure.active) this.figure.stop();
+    // a turn on the spot is the player's answer too: the bite's clip gives way to it
+    if (this.bitten && (this.figure.current !== this.bitten.found || this.session?.facing !== this.bitten.facing)) {
+      const turned = this.figure.current === this.bitten.found;
+      this.bitten = undefined;
+      if (turned) {
+        this.figure.uncover();
+        if (!this.figure.active) this.faceFrame();
+      }
+    }
     if (!this.figure.active) return this.workTool?.hide();
     const shown = this.figure.frameAt(now, this.session?.tick);
     if (!shown) {
@@ -4860,6 +4897,7 @@ export class WorldScene extends Phaser.Scene {
     const fresh = this.bites.take(events, this.time.now);
     if (fresh.length === 0) return;
     app.ui.meterHit(t.hit_ms);
+    this.bittenClip();
     for (const bite of fresh) if (!this.leap(bite.id)) sound.sfx('snap', { gain: 0.55, pan: 0 });
   }
 
@@ -6693,7 +6731,7 @@ export class WorldScene extends Phaser.Scene {
 
   private endWork(w: Auto): void {
     this.auto = null;
-    this.figure.stop();
+    this.figure.endWork();
     this.workTool?.hide();
     this.busyMs = 0;
     this.held.delete(w.node);
