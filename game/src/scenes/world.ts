@@ -86,7 +86,7 @@ import { herSuns } from '../her-shadow';
 import { PAINTED_LIGHT_KINDS, type PaintedLightKind, twinLift } from '../light';
 import { BodyTwins } from '../body-twins';
 import { type BurningBowl, burnBowl, stepBowl } from '../bowl-flames';
-import { GATES, HOLE, NIGHT_LAYERS, LIGHT_POOL, READ, heldLight, poolAt, poolHour, houseWindowLights, lampLights, windowLights, type Lamp, SHAFT, bankAt, cloudAt, dappleAt, frameAlpha, frameAt, nightAt, shadeAt, shaftAt, tableOf, wearsBodyLight } from '../light';
+import { GATES, HOLE, NIGHT_LAYERS, LIGHT_POOL, READ, heldLight, poolAt, poolHour, houseWindowLights, lampLights, windowLights, type Lamp, SHAFT, shaftAcross, bankAt, cloudAt, dappleAt, frameAlpha, frameAt, nightAt, shadeAt, shaftAt, tableOf, wearsBodyLight } from '../light';
 import { LightLayer, litWindow, type Light } from '../light-layer';
 import { frameShown, holdOf, removed, turnSetting } from '../hold-levers';
 import { Flame, Sway, installMotion } from '../motion';
@@ -632,9 +632,11 @@ export class WorldScene extends Phaser.Scene {
   /** the sun's table, read once for the shaft */
   private sunTable: ReturnType<typeof sunTableOf> | undefined;
   /** the sun shaft of a cloudy late afternoon, its centre line, and the dust drifting in it (LIGHTING C) */
-  private shaft: { band: Phaser.GameObjects.Rectangle; line: Phaser.Geom.Line; dust?: Emitter } | undefined;
+  private shaft: { band: Phaser.GameObjects.Image; line: Phaser.Geom.Line; dust?: Emitter } | undefined;
   /** the sky's weight today: an index into CLOUD_BUCKETS, and 0 is a clear day with the patches hidden */
   private cloudDay = -1;
+  /** the sun is behind the day's weather (rain.ts skyLook) */
+  private overcast = false;
   /** the bucket whose patch the clouds show now (-1: none yet): a patch is baked a few rows a frame, so it can come after the day asks */
   private cloudShown = -1;
   /** the patches still to bake, the first the next: the one the sky asks for goes first, the others fill the idle frames (#843) */
@@ -2763,8 +2765,8 @@ export class WorldScene extends Phaser.Scene {
    */
   private buildAir(): void {
     if (!RICH.light) return;
-    // the sun shaft: one band along the sun's line, added light, laid across the view every frame (placeShaft)
-    const band = this.add.rectangle(0, 0, 10, SHAFT.width * T, SHAFT.tint, 1).setBlendMode(Phaser.BlendModes.ADD).setDepth(DEPTH.motes - 1).setAlpha(0).setVisible(false);
+    // the sun shaft: one band along the sun's line, added light, laid across the view every frame (placeShaft); its texture is one column, soft from the middle to both rims
+    const band = this.add.image(0, 0, this.shaftTexture()).setTint(SHAFT.tint).setBlendMode(Phaser.BlendModes.ADD).setDepth(DEPTH.motes - 1).setAlpha(0).setVisible(false);
     const line = new Phaser.Geom.Line(0, 0, 1, 1);
     const dust = RICH.motion
       ? this.add
@@ -2899,13 +2901,28 @@ export class WorldScene extends Phaser.Scene {
     }
   }
 
+  /** The shaft's one column of light, a pixel for each art px it is drawn wide: made once per game. */
+  private shaftTexture(): string {
+    const key = 'fx-shaft';
+    if (this.textures.exists(key)) return key;
+    const h = SHAFT.drawn * ART_PX;
+    const ctx = this.textures.createCanvas(key, 1, h)?.getContext();
+    if (!ctx) return key;
+    for (let y = 0; y < h; y++) {
+      ctx.fillStyle = `rgba(255,255,255,${shaftAcross((y + 0.5) / h)})`;
+      ctx.fillRect(0, y, 1, 1);
+    }
+    (this.textures.get(key) as Phaser.Textures.CanvasTexture).refresh();
+    return key;
+  }
+
   /** The sun shaft across the view, along the sun's line, on a cloudy late afternoon; its dust drifts in it. */
   private placeShaft(minute: number): void {
     const sh = this.shaft;
     if (!sh) return;
     this.sunTable ??= sunTableOf(this.b.params.light?.sun);
     const sun = sunAt(this.sunTable, minute);
-    const alpha = shaftAt(minute, sun.up, (this.cloudDay ?? 0) > 0);
+    const alpha = shaftAt(minute, sun.up, (this.cloudDay ?? 0) > 0, this.overcast);
     const on = alpha > 0 && (sun.sx !== 0 || sun.sy !== 0);
     sh.band.setVisible(on);
     if (sh.dust && sh.dust.emitting !== on) {
@@ -2919,7 +2936,7 @@ export class WorldScene extends Phaser.Scene {
     // the band crosses the view a third of the way up, where it reads over the ground in front of the player
     const cx = Math.round(v.centerX);
     const cy = Math.round(v.y + v.height * 0.62);
-    sh.band.setPosition(cx, cy).setSize(len, SHAFT.width * T).setOrigin(0.5).setRotation(angle).setAlpha(alpha);
+    sh.band.setPosition(cx, cy).setDisplaySize(len, SHAFT.drawn * T).setOrigin(0.5).setRotation(angle).setAlpha(alpha);
     const dx = (Math.cos(angle) * len) / 2;
     const dy = (Math.sin(angle) * len) / 2;
     sh.line.setTo(cx - dx, cy - dy, cx + dx, cy + dy);
@@ -5131,6 +5148,7 @@ export class WorldScene extends Phaser.Scene {
     const look = skyLook(this.skyForce ?? s.sky(), card);
     const k = this.cloudForce ?? (look.overcast ? CLOUD_BUCKETS.length - 1 : cloudBucket(cloudCover(day)));
     this.cloudDay = k;
+    this.overcast = look.overcast;
     // the painted land takes the day's sky too: under rain, fog or a sky of cloud its sun is overcast (painted-sun.ts), and a day with no clouds draws no drifting patches
     app.painted?.setSky(look.overcast, k > 0);
     // the patch comes to the clouds once it is baked; until then they stay hidden rather than show another weight of sky

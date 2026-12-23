@@ -930,12 +930,16 @@ export function poolSun(dx: number, dy: number, radius: number, alpha: number, g
 /**
  * The sun shaft (LIGHTING section 3 C): one band a tile wide along the sun's line, `#f8de62` added at 6%, in the low
  * sun of the late afternoon and only on a day with cloud, where the light comes through between clouds. Dust motes
- * drift in it (with motion on). Its strength rises from `from` to full by `full`.
+ * drift in it (with motion on). Its strength rises from `from` to full by `full`. `width` is the tile the light counts as; it is drawn `drawn` tiles
+ * wide and fades from its middle line to nothing at both rims (`shaftAcross`): one even band stood on the river as a pale slab with two straight edges.
  */
-export const SHAFT = { tint: 0xf8de62, pct: 6, width: 1, from: 15 * 60 + 30, full: 16 * 60 + 30 } as const;
+export const SHAFT = { tint: 0xf8de62, pct: 6, width: 1, drawn: 2, from: 15 * 60 + 30, full: 16 * 60 + 30 } as const;
 
-/** The shaft's alpha at a minute: nothing with the sun down, on a clear day, or before the late afternoon. */
-export function shaftAt(minute: Minute, sunUp: boolean, cloudy: boolean): number {
-  if (!sunUp || !cloudy || minute < SHAFT.from) return 0;
+/** The shaft's light across it, 0 to 1, at `u` from one rim (0) to the other (1): a cosine hill, level at its top and at both rims, so no line shows; over `drawn` tiles it sums to an even band of `width`. */
+export const shaftAcross = (u: number): number => (u <= 0 || u >= 1 ? 0 : (1 - Math.cos(2 * Math.PI * u)) / 2);
+
+/** The shaft's alpha at a minute: nothing with the sun down, on a clear day, under an overcast sky (rain and fog: the sun is behind the weather), or before the late afternoon. */
+export function shaftAt(minute: Minute, sunUp: boolean, cloudy: boolean, overcast: boolean): number {
+  if (!sunUp || !cloudy || overcast || minute < SHAFT.from) return 0;
   return (SHAFT.pct / 100) * Math.min(1, (minute - SHAFT.from) / (SHAFT.full - SHAFT.from));
 }
