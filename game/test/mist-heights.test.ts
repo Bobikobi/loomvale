@@ -41,6 +41,13 @@ describe('how high a tree stands out of the mist', () => {
     expect(at(t, 150, 65)).toBe(0);
   });
 
+  it('the growth on a slice\'s own floor stands on the slice\'s ground, and what only touches its top keeps its own', () => {
+    // the fern and the bush of the wood by the ruins (pieces 509 and 547 of the valley), and a thicket that ends just under a slice's top (279 and 329)
+    const slice = { x: 1074, y: 1381, w: 91, h: 83 };
+    expect(groundLines([{ x: 1073, y: 1368, w: 54, h: 43 }, slice])[0]).toEqual({ foot: 1464, tall: true });
+    expect(groundLines([{ x: 1078, y: 1318, w: 54, h: 71 }, slice])[0]).toEqual({ foot: 1389, tall: false });
+  });
+
   it('is undefined where no tall tree reaches, so an empty tile costs no upload', () => {
     expect(heightTile([solid(50, 50, 20, 20)], 0, 0, scratch)).toBeUndefined();
     expect(heightTile([solid(TILE + MARGIN + 1, 0, 40, 120)], 0, 0, scratch)).toBeUndefined();
@@ -79,8 +86,17 @@ describe('how high a tree stands out of the mist', () => {
     expect(heightTile([slice], TILE, 0, scratch, cutAt + 3)![80 * TILE + cutAt - TILE]).toBeGreaterThan(30);
   });
 
+  it('a low growth cut straight fades too, and takes with it what stands on the same ground', () => {
+    // the bush by the ruins' stones (piece 482): 20 rows, before a tall wood whose foot is 14 px further down
+    const wood = solid(20, 40, 70, 100);
+    for (let y = 0; y < 100; y++) wood.alpha.fill(0, y * 70 + 66 + (y % 4), (y + 1) * 70);
+    const bush = solid(80, 106, 20, 20, { tall: false });
+    expect(at([wood, bush], 99, 115)).toBeLessThan(4);
+    for (let x = 84; x < 99; x++) expect(Math.abs(at([wood, bush], x, 115) - at([wood, bush], x + 1, 115))).toBeLessThan(6);
+  });
+
   it('a cut is an outline that keeps its column, inside the box as well as at its side; a leaning one is none', () => {
-    const [w, h] = [40, 60];
+    const [w, h] = [40, 100];
     const cutTo = (edge: (y: number) => number): number[] => {
       const alpha = new Uint8Array(w * h);
       for (let y = 0; y < h; y++) alpha.fill(255, y * w, y * w + edge(y) + 1);

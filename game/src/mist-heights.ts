@@ -24,7 +24,10 @@ export interface StandingPiece {
 export const PLANTS: ReadonlySet<string> = new Set(['oak', 'pine', 'bush', 'dead-tree', 'snag']);
 /** a tree is this tall, scene px; lower growth keeps the plain mist */
 export const TALL = 80;
-/** a tree's parts are pieces of their own (the sheet's split): a part hangs on the one below it when that one is this tall, is not further down than this, and covers this share of the part's width */
+/**
+ * A tree's parts are pieces of their own (the sheet's split): a part hangs on the one below it when that one is this tall, is not further down than this, and covers this share of the part's width.
+ * The growth on a slice's own floor, whose middle lies inside a tall piece's box, hangs on that one as well: left on its own foot it was a pit in the wood, full of mist to a sharp rim.
+ */
 const TRUNK = 90;
 const REACH = 110;
 const COVER = 0.6;
@@ -43,7 +46,7 @@ export function groundLines(plants: readonly PlantBox[]): { foot: number; tall: 
     if (p.h >= TALL) return own[i]!;
     let near = Infinity;
     plants.forEach((q, j) => {
-      if (q.h > TRUNK && own[j]! > own[i]! && own[j]! <= own[i]! + REACH && over(p, q) > COVER * p.w && q.y < p.y + p.h - 4) near = Math.min(near, own[j]!);
+      if ((q.h > TRUNK || (q.h >= TALL && q.y <= p.y + p.h / 2)) && own[j]! > own[i]! && own[j]! <= own[i]! + REACH && over(p, q) > COVER * p.w && q.y < p.y + p.h - 4) near = Math.min(near, own[j]!);
     });
     return near < Infinity ? near : own[i]!;
   });
@@ -59,10 +62,11 @@ const TOUCH = 0.12;
 
 /**
  * A wood is painted in slices, and a slice may end in a straight upright cut through its own floor. Where nothing goes on beside the cut the height falls to the ground's over FADE px, or the mist
- * stops there in a ruled line. A cut is an outline that keeps its column for CUT rows: every slice of the valley that ends so has 23 or more, a crown's own outline 19 at the most. FADE is under
- * MARGIN, so the tiles on both sides of a seam read the same cut. The land's own two sides are no cut: the view ends there.
+ * stops there in a ruled line. A cut is an outline that keeps its column: for CUT rows on a piece TALL px high (the valley's cut slices have 23 or more, a crown's own outline 19 at the most), for
+ * LOW_CUT on a lower one (18 or more, and 17). FADE is under MARGIN, so the tiles on both sides of a seam read the same cut. The land's own two sides are no cut: the view ends there.
  */
 const CUT = 21;
+const LOW_CUT = 18;
 const FADE = 14;
 /** where two slices meet, one may stand out over the other by a row or two: fewer open rows than this are a joint of the wood and no cut */
 const OPEN = 8;
@@ -72,6 +76,7 @@ const NEAR = Float32Array.from({ length: (2 * FADE + 1) ** 2 }, (_, k) => Math.m
 
 /** Writes, a row, the column where a piece's outline is a straight cut on its left (`dir` 1) or its right (-1), or -1. */
 export function cutColumns(p: Pick<StandingPiece, 'w' | 'h' | 'alpha'>, dir: 1 | -1, out: Int16Array): void {
+  const least = p.h >= TALL ? CUT : LOW_CUT;
   let from = 0;
   let col = -1;
   for (let y = 0; y <= p.h; y++) {
@@ -83,7 +88,7 @@ export function cutColumns(p: Pick<StandingPiece, 'w' | 'h' | 'alpha'>, dir: 1 |
       if (y === 0) col = c;
     }
     if (y < p.h && c === col) continue;
-    out.fill(y - from >= CUT ? col : -1, from, y);
+    out.fill(y - from >= least ? col : -1, from, y);
     from = y;
     col = c;
   }
@@ -98,7 +103,7 @@ export class HeightScratch {
   readonly tmp = new Float32Array(this.side * this.side);
   /** 1 or 2: the pixel is the last before a cut on its left or its right */
   readonly cut = new Uint8Array(this.side * this.side);
-  /** which piece's pixel it is, by its place in the list (a cut fades its own slice only, not a crown that stands before it) */
+  /** which piece's pixel it is, by its place in the list (a cut fades what stands on its own ground, not a crown that stands before it) */
   readonly who = new Int16Array(this.side * this.side);
   /** what is left of the height near a cut, 0 to 1 */
   readonly keep = new Float32Array(this.side * this.side);
@@ -151,7 +156,7 @@ export function* heightSteps(pieces: readonly StandingPiece[], x0: number, y0: n
     const tall = p.plant && p.tall;
     // counted from the tile's own top, so the running sums keep their exactness; the row above the tile is still over 0
     const row = p.foot - top;
-    if (tall) {
+    if (p.plant) {
       if (s.rows[0].length < p.h) s.rows = [new Int16Array(p.h), new Int16Array(p.h)];
       cutColumns(p, 1, s.rows[0]);
       cutColumns(p, -1, s.rows[1]);
@@ -161,7 +166,7 @@ export function* heightSteps(pieces: readonly StandingPiece[], x0: number, y0: n
         if (p.alpha[(y - p.y) * p.w + x - p.x]! < 128) continue;
         const i = (y - top) * side + x - left;
         who[i] = n;
-        cut[i] = !tall ? 0 : x - p.x === s.rows[0][y - p.y] ? 1 : x - p.x === s.rows[1][y - p.y] ? 2 : 0;
+        cut[i] = !p.plant ? 0 : x - p.x === s.rows[0][y - p.y] ? 1 : x - p.x === s.rows[1][y - p.y] ? 2 : 0;
         if (tall) {
           line[i] = row;
           on[i] = 1;
@@ -174,12 +179,13 @@ export function* heightSteps(pieces: readonly StandingPiece[], x0: number, y0: n
     }
     yield;
   }
-  // a cut is open where no tall plant goes on with the wood beside it
+  // a cut is open where the wood does not go on beside it: past a tall plant's no tall one, past a low one's no plant at all
   for (let x = 0; x < side; x++) {
     const rim = x === 0 || x === side - 1 || x + left < FADE || x + left >= wide - FADE;
     for (let y = 0, from = 0; y <= side; y++) {
       const i = y * side + x;
-      if (y < side && !rim && cut[i] && !on[cut[i] === 1 ? i - 1 : i + 1]) continue;
+      const next = cut[i] === 1 ? i - 1 : i + 1;
+      if (y < side && !rim && cut[i] && !(on[i] ? on[next] : plant[next])) continue;
       // a run at the window's own end goes on past it
       if (y - from < OPEN && from > 0 && y < side) for (let v = from; v < y; v++) cut[v * side + x] = 0;
       if (y < side) cut[i] = 0;
@@ -192,12 +198,13 @@ export function* heightSteps(pieces: readonly StandingPiece[], x0: number, y0: n
       const i = y * side + x;
       if (!cut[i]) continue;
       const out = cut[i] === 1 ? -1 : 1;
+      const foot = here[who[i]!]!.foot;
       for (let v = Math.max(0, y - FADE); v <= Math.min(side - 1, y + FADE); v++) {
         for (let u = Math.max(0, x - FADE); u <= Math.min(side - 1, x + FADE); u++) {
           const k = v * side + u;
           const far = NEAR[(v - y + FADE) * (2 * FADE + 1) + u - x + FADE]!;
           // low growth past the cut would take the slice's ground (TOUCH) and stand up where the slice has gone down
-          if (who[k] === who[i]) keep[k] = Math.min(keep[k]!, far);
+          if (who[k] === who[i] || (plant[k] && Math.abs(here[who[k]!]!.foot - foot) <= FADE)) keep[k] = Math.min(keep[k]!, far);
           else if (!on[k] && (u - x) * out > 0) keep[k] = 0;
         }
       }
