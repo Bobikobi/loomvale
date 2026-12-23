@@ -184,9 +184,15 @@ export function* lightRowSteps(st: PieceStand, foot: number, w: number, h: numbe
     const [x0, y0, x1, y1] = p.box;
     const near = (row: number | undefined): boolean => row !== undefined && Math.abs(row - p.ground) <= SAME_FACE;
     const met = new Set(parts.slice(0, k).flatMap(({ box, ground }, q) => (near(ground) && box[0] <= x1 + 1 && box[2] >= x0 - 1 && box[1] <= y1 + 1 && box[3] >= y0 - 1 ? [of[q]!] : [])));
-    // where no foot line runs, the pixels beside it stand on the one foot row
-    const rowAt = (x: number): number => (st.base && baseAt(st.base, x)) ?? foot;
-    if (near(rowAt(x0 - 1)) || near(rowAt(x1 + 1))) met.add(1);
+    // where no foot line runs beside it, the walls there stand on the one foot row: only a pixel of the picture that is neither a part's nor baked ground is a wall's
+    const wall = (x: number): boolean => {
+      const row = st.base && baseAt(st.base, x);
+      if (row !== undefined) return near(row);
+      if (x < 0 || x >= w || !near(foot)) return false;
+      for (let y = Math.max(0, y0); y <= Math.min(h - 1, y1); y++) if (!parts.some(({ box }) => x >= box[0] && x <= box[2] && y >= box[1] && y <= box[3]) && groundAt(st, foot, x, y) !== undefined) return true;
+      return false;
+    };
+    if (wall(x0 - 1) || wall(x1 + 1)) met.add(1);
     const to = met.size ? Math.min(...met) : bodies++;
     for (let q = 0; q < k; q++) if (met.has(of[q]!)) of[q] = to;
     of.push(to);
