@@ -788,6 +788,8 @@ export class WorldScene extends Phaser.Scene {
   private lastAt: Tile | undefined;
   private attractT = 0;
   private night = 0;
+  /** a fire's light falls on the ground now (light.ts GATES.fire): from the late afternoon, two hours and a half before the night's own strength passes the 0.15 its other pieces wait for */
+  private fireHour = false;
   /** the person's night lift by a twin now (light.ts twinLift: 1 while BODY_NIGHT is off) and the twins that draw it (body-twins.ts) */
   private twinLiftNow = 1;
   /** each person's lift now (twinLiftNow faded by the pool's level at his feet): what its twin takes; its caster takes it in steps of 0.05 (a refill of its texels and a pool redraw each change) */
@@ -2037,11 +2039,11 @@ export class WorldScene extends Phaser.Scene {
 
   /**
    * Whether a fire's own sprite (its ring of stones, its wood and its flame) is lit by the night's pool through its normal map, as every standing piece is (#1204 step 4b):
-   * on the painted land at night, once its sheet's map has come. It then stands under the pool at its own depth and takes the hour's light; the pool turns its stones' inner faces
+   * on the painted land from the hour its light falls (fireHour), once its sheet's map has come: before, from 16:30 to 19:18 the pool lifted it as ground, and its grey stones went white. It then stands under the pool at its own depth and takes the hour's light; the pool turns its stones' inner faces
    * to the flame and shows the flame's own pixels as drawn (pool-casters.ts `glowTexel`). Until then it stands over the pool at its drawn colour, as before.
    */
-  private fireCasts(spr: Phaser.GameObjects.Image | Phaser.GameObjects.Sprite, night: boolean): boolean {
-    const maps = app.painted?.baseMode && this.pool && spr.visible && night && !this.noKitNormals ? (this.normals ??= new NormalMaps(this.textures, this.b.sprites)).of(spr.texture.key) : undefined;
+  private fireCasts(spr: Phaser.GameObjects.Image | Phaser.GameObjects.Sprite, lit: boolean): boolean {
+    const maps = app.painted?.baseMode && this.pool && spr.visible && lit && !this.noKitNormals ? (this.normals ??= new NormalMaps(this.textures, this.b.sprites)).of(spr.texture.key) : undefined;
     // by day a fire is not shaded by the sun: its flame is a light, and it shows as drawn (218 by day had dropped to 171 under the sun, 4b)
     if (!maps?.glow) {
       if (this.firesLit.delete(spr)) {
@@ -2082,7 +2084,7 @@ export class WorldScene extends Phaser.Scene {
       if (built) spr.setVisible(true);
       // in a painted ring the kit's fire is not drawn (refresh): its stones are the land's and its flame is the loop, which is never a body of the pool (each frame would draw it again, #1307)
       const ring = this.ringFires.get(id);
-      const casts = this.fireCasts(spr, built && !ring && this.night > 0.15);
+      const casts = this.fireCasts(spr, built && !ring && this.fireHour);
       if (ring) this.campfireFlame(ring, built, 'full', this.night > 0.15, false);
       spr.setDepth(built && nightOver && !casts ? over + 0.8 : spr.y);
     }
@@ -2119,7 +2121,7 @@ export class WorldScene extends Phaser.Scene {
       f.baseX = sx;
       f.baseY = sy;
       // (a basket that is out takes the hour like any piece; the ring's cold look is drawn over the shade)
-      f.spr.setDepth(!this.fireCasts(f.spr, night) && night && !(f.own && stage === 'out') ? over + 0.8 : f.baseDepth);
+      f.spr.setDepth(!this.fireCasts(f.spr, this.fireHour) && night && !(f.own && stage === 'out') ? over + 0.8 : f.baseDepth);
       if (f.own) {
         const t = f.own.tongue.setVisible(stage !== 'out').setAlpha(l.alpha).setDepth(night ? over + 1 : f.baseDepth + 0.01);
         setRel(t, l.scale);
@@ -6403,6 +6405,7 @@ export class WorldScene extends Phaser.Scene {
   private placeLantern(s: GameSession): void {
     const painted = app.painted;
     if (painted) this.makePools(painted.hold, minuteOfDay(this.b, s.tick));
+    this.fireHour = poolAt(minuteOfDay(this.b, s.tick), 'fire') > 0;
     if (!this.lantern && !this.pool) return;
     const lit = !this.falling && this.lanternFor !== undefined && lanternNight(this.b, s.state, s.pos, s.tick) === this.lanternFor;
     this.lantern?.setVisible(lit);
