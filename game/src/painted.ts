@@ -33,7 +33,7 @@ import { PaintedBark, barkSetOf } from './painted-bark';
 import { whereItShows } from './fog-skip';
 import { FOG_FLAT_LEVER, FootRows, ROWS_LEVER, WATER_STALE_LEVER, flatFog, groundLit } from './hold-rows';
 import type { CasterCover } from './pool-casters';
-import { dryTiles, openWater } from './painted-wild';
+import { dryTiles, openWater, waterAtMuzzle } from './painted-wild';
 import { PaintedBlades, readBlades, type BladesLoad } from './painted-blades';
 import { PaintedThreads } from './painted-threads';
 import { ShadeCopies, bladeShade, maskRows } from './painted-blades-core';
@@ -299,7 +299,7 @@ interface WorldShape extends Phaser.Scene {
   /** what the air rises from in the world: fires, the camp fire and quest targets (world.ts) */
   airSources(): AirSource[];
   /** the one layer the moments play through (world.ts); absent on a scene without it */
-  effects?: Pick<import('./effect-layer').EffectLayer, 'thrower'>;
+  effects?: Pick<import('./effect-layer').EffectLayer, 'thrower' | 'ringer'>;
   /** where leaves and butterflies are born: the grove's and the meadow's tiles in view (world.ts) */
   airZones(): AirNow['zones'];
   /** the rain's strength now, 0 on a dry day, in a room or with motion off, and the mark a drop leaves at a world point (world.ts) */
@@ -1657,7 +1657,10 @@ export class PaintedMount {
     const cull = installPaintedOffview(w, () => rowsHeld || this.hold.has(OFFVIEW_CULL_LEVER), this.offviewWork);
     this.air = undefined;   // its images were the last scene's
     // what a moment throws (a step, a blow, a catch) is this land's own air; held, the air throws nothing
-    if (w.effects) w.effects.thrower = (texture, style, x, y, ground, n) => !this.hold.has('air') && this.airOf().throwBits(texture, style, x, y, ground, n);
+    if (w.effects) {
+      w.effects.thrower = (texture, style, x, y, ground, n) => !this.hold.has('air') && this.airOf().throwBits(texture, style, x, y, ground, n);
+      w.effects.ringer = (kind, x, y, n) => void (this.hold.has('air') || this.airOf().throwRings(kind, x, y, n));
+    }
     this.chimneyRising = undefined;
     // an emitter the scene adds later (a burst's) is idle from the moment it is added: it would otherwise draw one frame before hideAir
     // (the scene's event fires after the object's own, which put it on the update list, so the removal takes)
@@ -3431,6 +3434,13 @@ export class PaintedMount {
   dryTiles(width: number, height: number): readonly number[] {
     if (!this.dryFor || this.dryFor.of !== this.waterReach) this.dryFor = { of: this.waterReach, tiles: dryTiles(this.waterReach, this.scene.cell, this.x0, this.y0, width, height) };
     return this.dryFor.tiles;
+  }
+
+  /** Where a drinking animal's ring lies, world px: the drawn water at its muzzle (world px) or just past it; undefined when there is none. */
+  drinkSpot(x: number, y: number, toward: number): { x: number; y: number } | undefined {
+    const k = this.scene.cell / T;
+    const at = waterAtMuzzle(this.waterReach, (x - this.x0 * T) * k, (y - this.y0 * T) * k, toward);
+    return at && { x: at[0] / k + this.x0 * T, y: at[1] / k + this.y0 * T };
   }
 
   /** Where the fish and the float of a fishing spot on map tile (x, y) are drawn, world px: the nearest drawn water with room for them (painted-wild.ts openWater); undefined while the water is unread or none is near. */
