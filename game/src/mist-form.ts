@@ -77,6 +77,20 @@ export const MIST = {
 } as const;
 
 /**
+ * How much thicker than MIST the mist lies by day, outside the clear circle only: `peak` and `heart` fill the banks (a share of the way from a mist's highest density to 1, and how much sooner a bank
+ * comes to it, in spreads), `lift` widens them (spreads). None of it is a veil: the haze stays as it is.
+ */
+export interface MistMore {
+  peak: number;
+  heart: number;
+  lift: number;
+}
+/** OPEN, the owner judges how much on a card (23.12.2026, "thicker" by day). In the first a quarter less of the land shows through outside the circle, in the second half as much. */
+export const MIST_DAY_TRIALS: Readonly<Record<string, MistMore>> = { one: { peak: 0.3, heart: 0.3, lift: 0 }, two: { peak: 0.5, heart: 0.5, lift: 0.1 } };
+/** The variant a page's address asks for (`mistday=`), for the card's pictures. */
+export const mistMoreOf = (word: string | null): MistMore | undefined => (word === null ? undefined : MIST_DAY_TRIALS[word]);
+
+/**
  * The painted lands under the mist, by id. The valley wears it from the first minute until its quests end (the owner, 21.12.2026, DECISIONS "The mist stays over the valley until its quests end");
  * what ends it, and the world's opening that goes with it, are not built yet: this is the one place that says a land wears it.
  */
@@ -143,7 +157,7 @@ const place = (l: MistSheet, i: 0 | 1 | 2, wind: { x: number; y: number }, texel
 };
 
 /** One mist: its field at the point, the hole round her, the cut, and its density laid over what is behind it (`a` the density so far, `t` the tone weighted by it). */
-const sheet = (l: MistSheet, wind: { x: number; y: number }, texels: number): string => {
+const sheet = (l: MistSheet, wind: { x: number; y: number }, texels: number, more?: MistMore): string => {
   const [big, mid, small] = MIST.noises;
   return `{
     vec2 q = vec2(p.x, p.y + ${n(l.down)} * high);
@@ -152,8 +166,9 @@ const sheet = (l: MistSheet, wind: { x: number; y: number }, texels: number): st
     vec2 bend = vec2((n2 - 0.435) * 3.0 + n3 - 0.467, (n3 - 0.467) * 2.0 - (n2 - 0.435) * 1.5) * ${n(l.warp)};
     float n1 = noiseN(vec3(1.0, 0.0, 0.0), ${place(l, 0, wind, texels, ' + bend')});
     float raw = (${n(big.share)} * n1 + ${n(mid.share)} * n2 + ${n(small.share)} * n3 - ${n(l.mean)}) / ${n(l.spread)};
-    float f = raw - ${n(MIST.hole.deep)} * (1.0 - smoothstep(${n(MIST.hole.from)}, ${n(MIST.hole.to)}, away(q))) - ${n(l.cut)};
-    float b = ${n(l.peak)} * (${n(MIST.share)} * smoothstep(${n(MIST.skirt[0])}, ${n(MIST.skirt[1])}, f) + ${n(1 - MIST.share)} * smoothstep(${n(MIST.heart[0])}, ${n(MIST.heart[1])}, f)) * mix(1.0, ${n(l.left)}, thin);
+${more ? `    float open = smoothstep(${n(MIST.hole.from)}, ${n(MIST.hole.to)}, away(q));
+` : ''}    float f = raw - ${n(MIST.hole.deep)} * (1.0 - smoothstep(${n(MIST.hole.from)}, ${n(MIST.hole.to)}, away(q))) - ${n(l.cut)}${more ? ` + ${n(more.lift)} * open * open` : ''};
+    float b = ${more ? `mix(${n(l.peak)}, ${n(l.peak + more.peak * (1 - l.peak))}, open)` : n(l.peak)} * (${n(MIST.share)} * smoothstep(${n(MIST.skirt[0])}, ${n(MIST.skirt[1])}, f) + ${n(1 - MIST.share)} * smoothstep(${n(MIST.heart[0])}, ${n(MIST.heart[1] - (more?.heart ?? 0))}, f)) * mix(1.0, ${n(l.left)}, thin);
     t = b * (${n(l.tone[0])} + ${n(l.tone[1] - l.tone[0])} * smoothstep(${n(MIST.shade[0])}, ${n(MIST.shade[1])}, raw)) + t * (1.0 - b);
     a = b + a * (1.0 - b);
   }`;
@@ -163,7 +178,7 @@ const sheet = (l: MistSheet, wind: { x: number; y: number }, texels: number): st
  * The mist's fragment shader. `wind` is the wind the trees lean with (x right, y down the screen), `texels` the side of the noise tile, whose filter must be LINEAR: a noise is one read, smoothed
  * between its cells by where in the texel it is read. Ten reads in all, nine of the noise and one of the trees' heights; the lit fog's mask, wall field and ground plate are not read.
  */
-export const mistShader = (wind: { x: number; y: number }, texels: number): string => `
+export const mistShader = (wind: { x: number; y: number }, texels: number, more?: MistMore): string => `
 #pragma phaserTemplate(shaderName)
 precision highp float;
 uniform sampler2D uNoise;
@@ -198,7 +213,7 @@ void main () {
   float thin = smoothstep(${n(MIST.thin[0], 1)}, ${n(MIST.thin[1], 1)}, high);
   float a = ${n(MIST.haze.peak)} * smoothstep(${n(MIST.haze.from)}, ${n(MIST.haze.to)}, away(p));
   float t = a * ${n(MIST.haze.tone)};
-  ${MIST.sheets.map((l) => sheet(l, wind, texels)).join('\n  ')}
+  ${MIST.sheets.map((l) => sheet(l, wind, texels, more)).join('\n  ')}
   if (uShow > 0.5) { gl_FragColor = vec4(vec3(a), 1.0); return; }
   gl_FragColor = vec4(clamp(uShade * (a - t) + uLight * t, 0.0, a), a);
 }`;

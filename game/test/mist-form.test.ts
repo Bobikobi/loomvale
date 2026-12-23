@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { applyGrade, gradeAt, IDENTITY_GRADE } from '../src/grade-shader';
-import { MIST, MIST_CLEAR, mistOver, mistShader, mistTonesAt, throughGrade } from '../src/mist-form';
+import { MIST, MIST_CLEAR, MIST_DAY_TRIALS, mistMoreOf, mistOver, mistShader, mistTonesAt, throughGrade } from '../src/mist-form';
 import { lightRowsOf } from '../src/painted-table';
 import { DEFAULT_WIND } from '../src/wind';
 
@@ -81,6 +81,20 @@ describe('the valley\'s mist (public #1307)', () => {
     for (const gone of ['uMask', 'uWall', 'uPlate']) expect(src).not.toContain(gone);
     // each mist's hole and cut stand before its density
     for (const part of src.split('float raw').slice(1)) expect(part.indexOf('away(q)')).toBeLessThan(part.indexOf('float b ='));
+  });
+
+  it('a thicker day changes the banks alone: no more reads, the haze and the circle as they are', () => {
+    const now = mistShader(DEFAULT_WIND, 256);
+    expect(mistShader(DEFAULT_WIND, 256, mistMoreOf(null))).toBe(now);
+    const haze = (src: string) => src.split('\n').filter((l) => l.includes('float a =') || l.includes('float t ='));
+    for (const word of Object.keys(MIST_DAY_TRIALS)) {
+      const src = mistShader(DEFAULT_WIND, 256, mistMoreOf(word));
+      expect(src).not.toBe(now);
+      expect(src.match(/= noiseN\(/g)).toHaveLength(9);
+      expect(src.match(/texture2D\(/g)).toHaveLength(2);
+      expect(haze(src)).toEqual(haze(now));
+      expect(src.match(/smoothstep\(1\.200000, 3\.000000, away\(q\)\)/g)).toHaveLength(6);
+    }
   });
 
   it('lies over the valley alone, and a measure can take it off', () => {

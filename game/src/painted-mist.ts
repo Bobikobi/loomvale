@@ -1,6 +1,6 @@
 import * as Phaser from 'phaser';
 import { paintedFogDepth } from './light';
-import { MIST, mistShader } from './mist-form';
+import { MIST, type MistMore, mistShader } from './mist-form';
 import { PLANTS, type StandingPiece, TALL, TILE, groundLines } from './mist-heights';
 import { type AlphaCut, HeightMap, type MapAsk, type MapMade, type PictureAsk, type PictureRead, type UnitRead, alphaCut } from './mist-map';
 import { bandRenderer, type BandStorage } from './tex-bands';
@@ -39,6 +39,8 @@ export interface MistLand {
   lit(): boolean;
   coming(): readonly number[];
   hold: ReadonlySet<string>;
+  /** how much thicker it lies than MIST, for the card's pictures (mist-form.ts MIST_DAY_TRIALS) */
+  more?: MistMore;
 }
 
 /** A piece of the land's sheet as the scene file gives it. */
@@ -113,7 +115,7 @@ export class PaintedMist {
     this.quad = this.world.add.shader(
       {
         name: 'painted-mist',
-        fragmentSource: mistShader(DEFAULT_WIND, texels),
+        fragmentSource: mistShader(DEFAULT_WIND, texels, land.more),
         setupUniforms: (set: (name: string, value: unknown) => void) => {
           const [wx, wy] = land.walker();
           set('uNoise', 0);
