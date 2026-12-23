@@ -5,7 +5,7 @@
  * - One table holds the scene's sprites by the ground their boxes lie on (`CELL`), for all the bodies. The scene tells what it adds and takes away.
  * - What stands near a body that asks is compared once a gather, for all the bodies, with what was read of it last. No hook catches every change (a sprite's x and y are plain fields), so it is
  *   a comparison and not a mark: a thing hidden, felled, burnt, opened, faded, moved or given another picture shows in the same frame.
- * - What stands far from every body is compared a part a gather (`PART`), and what moved lately every gather (`HOT`), so a walker is in its place when it comes near.
+ * - What stands far from every body is compared a part a gather (`PART`), and what moved every gather (`HOT`), so a walker is in its place when it comes near.
  * - A change is written in a log, and a body whose list it touches (it covers it now, or did) makes the list again; every other body keeps its own.
  *
  * What makes a cover of a thing (its picture, its key) is not here: a window's pixels change with nothing in this table changed, so the caller makes it from the list every frame.
@@ -87,7 +87,7 @@ export interface CoverRec<O extends CoverThing> {
   frame: unknown;
   board: boolean;
   dead: boolean;
-  /** compared every gather until this one: it moved lately */
+  /** compared every gather until this one at least: it moved; 0 for what never did */
   hot: number;
   /** its place in `all`, -1 once it is gone */
   at: number;
@@ -112,6 +112,8 @@ interface Kept<O extends CoverThing> {
   list: CoverRec<O>[];
   /** the cells round the body, whose things are compared before it is answered */
   cells: Cell<O>[];
+  /** the body's list for another depth, if it is asked for two (a loop's flame, and its logs under the ring's stones) */
+  other: Kept<O> | undefined;
 }
 
 /** A cell's side in world px: two tiles. */
@@ -122,8 +124,10 @@ const ROUND = 2 * T;
 const WIDE = 64;
 /** One part in this many of all the things is compared each gather, near or far. */
 const PART = 16;
-/** How many gathers a thing that moved is compared every time, wherever it is. */
+/** How many gathers a thing that moved is compared every time, wherever it is, once there are more than `HOT_KEEP` of them. */
 const HOT = 120;
+/** Up to this many, what ever moved is compared every gather for good: an animal that stood a while and is set down elsewhere is read in its new place in that same frame. */
+const HOT_KEEP = 128;
 /** The log is cut at this length; a body that has not asked since makes its list again. */
 const LOG = 2048;
 
@@ -182,7 +186,7 @@ export class CoverField<O extends CoverThing> {
     if (!round && !whole) return;
     for (let i = this.hot.length - 1; i >= 0; i--) {
       const r = this.hot[i]!;
-      if (r.at < 0 || r.hot <= this.epoch) {
+      if (r.at < 0 || (r.hot <= this.epoch && this.hot.length > HOT_KEEP)) {
         r.hot = 0;
         this.hot[i] = this.hot[this.hot.length - 1]!;
         this.hot.pop();
@@ -204,8 +208,15 @@ export class CoverField<O extends CoverThing> {
   /** What stands before `p` over its box, by depth and then by number. `lo` is the depth the body counts as. The list is the table's own: read it, do not keep it. */
   over(p: O, box: { x: number; y: number; right: number; bottom: number }, lo: number): readonly CoverRec<O>[] {
     let k = this.kept.get(p);
+    if (k && k.lo !== lo) {
+      // a body that walks changes its depth every step: it turns between its two lists, and both are made again as they would be
+      const other: Kept<O> = k.other ?? newKept<O>();
+      other.other = k;
+      k.other = undefined;
+      this.kept.set(p, (k = other));
+    }
     const still = k !== undefined && k.x === box.x && k.y === box.y && k.right === box.right && k.bottom === box.bottom;
-    if (!k) this.kept.set(p, (k = { px: 0, py: 0, x: 0, y: 0, right: 0, bottom: 0, lo: 0, seen: -1, list: [], cells: [] }));
+    if (!k) this.kept.set(p, (k = newKept<O>()));
     if (!still) {
       k.x = box.x;
       k.y = box.y;
@@ -284,7 +295,8 @@ export class CoverField<O extends CoverThing> {
     ) return;
     const { ok, d, laidOn, ax, ay, bx, by, bw, bh } = r;
     this.read(r);
-    if (ax !== r.ax || ay !== r.ay || bx !== r.bx || by !== r.by) {
+    // shown or hidden counts as moved: an animal goes out of sight in one place and comes back in another
+    if (ok !== r.ok || ax !== r.ax || ay !== r.ay || bx !== r.bx || by !== r.by) {
       // a speck in the air drifts all the time and is no cover: the round alone keeps its place
       if (ok || r.ok) {
         if (!r.hot) this.hot.push(r);
@@ -413,4 +425,5 @@ export class CoverField<O extends CoverThing> {
   }
 }
 
+const newKept = <O extends CoverThing>(): Kept<O> => ({ px: 0, py: 0, x: 0, y: 0, right: 0, bottom: 0, lo: 0, seen: -1, list: [], cells: [], other: undefined });
 const byPlace = (a: { d: number; no: number }, b: { d: number; no: number }): number => a.d - b.d || a.no - b.no;

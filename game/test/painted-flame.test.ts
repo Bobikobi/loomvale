@@ -48,6 +48,14 @@ describe('the flame over the night\'s pool', () => {
     expect([0, 1, 2, 3, 4, 5, 6, 7].map((k) => out[k * 4 + 3])).toEqual([255, 255, 0, 0, 255, 255, 0, 0]);
     expect([...cutFrame(frame, 4, 2, [], 0, 0, 1)]).toEqual([...frame]);
   });
+
+  test('in a painted ring loses its logs under the stones and keeps its flame before them', () => {
+    // the same frame and cover, the cover standing before the logs alone (the frame's second row)
+    const frame = new Uint8ClampedArray(4 * 2 * 4).fill(255);
+    const stones = { view: { bx: 2, by: 0, bw: 2, bh: 2, cutX: 0, cutY: 0, cutW: 2, cutH: 2, flipX: false }, alpha: new Uint8Array(4).fill(255), aw: 2, ah: 2 };
+    const out = cutFrame(frame, 4, 2, [], 0, 0, 1, { row: 1, covers: [stones] });
+    expect([0, 1, 2, 3, 4, 5, 6, 7].map((k) => out[k * 4 + 3])).toEqual([255, 255, 255, 255, 255, 255, 0, 0]);
+  });
 });
 
 const { WorldScene } = await import('../src/scenes/world');
@@ -59,7 +67,7 @@ describe('a flame before a lamp\'s post', () => {
     const thing = (key: string) => ({ x: 208, y: 64, depth: 64, alpha: 1, visible: true, active: true, rotation: 0, blendMode: Phaser.BlendModes.NORMAL, texture: { key }, frame: {}, originX: 0.5, originY: 1, displayWidth: 16, displayHeight: 16, flipX: false });
     const post = { x: 208, y: 62 };
     const list = [thing('fx-pvfx-campfire'), thing('a-bush')];
-    const scene = Object.assign(Object.create(WorldScene.prototype) as object, { time: { now: 0 }, signBoards: new SignBoards(), coverMade: new WeakMap(), coverCounts: { calls: 0, made: 0, kept: 0, checked: 0, wrong: 0, touched: 0, checkedNear: 0, nearRead: 0, scanned: 0, relists: 0, same: 0, sameKey: 0, listed: 0 }, children: { list }, events: { on: () => undefined }, frameAlpha: { of: () => ({ alpha: new Uint8Array(1), w: 1, h: 1 }) } });
+    const scene = Object.assign(Object.create(WorldScene.prototype) as object, { time: { now: 0 }, gatherAt: 0, gatherOf: { x: 0, y: 0 }, signBoards: new SignBoards(), coverMade: new WeakMap(), coverCounts: { calls: 0, made: 0, kept: 0, checked: 0, wrong: 0, touched: 0, checkedNear: 0, nearRead: 0, scanned: 0, relists: 0, same: 0, sameKey: 0, listed: 0 }, children: { list }, events: { on: () => undefined }, frameAlpha: { of: () => ({ alpha: new Uint8Array(1), w: 1, h: 1 }) } });
     const covers = (WorldScene.prototype as unknown as { coversOf(this: unknown, p: unknown, b: unknown, from: number): { key: string }[] }).coversOf.call(scene, post, { x: 200, y: 40, right: 216, bottom: 64 }, 40);
     expect(covers.map((c) => c.key.split('#')[0])).toEqual(['a-bush']);
   });

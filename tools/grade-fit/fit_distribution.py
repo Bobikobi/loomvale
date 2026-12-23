@@ -2,7 +2,7 @@
 """fit_distribution.py NOGRADE.png TARGET.png ROW.json OUT.json : fit the grade row's 17 numbers so the DISTRIBUTION of the graded frame (Lab L/a/b/C quantiles, Lab covariance,
 hue histogram) matches the target's. The #1035 fit was a paired least squares (it shrinks toward the mean: the washed-out look). Same maths as game/src/grade-shader.ts applyGrade, pool 0.
 Three area means (roof, path, grass boxes of the 1920 x 1080 door frame) are in the loss at a light weight so no hue family drifts. Needs numpy, scipy, scikit-image, Pillow.
-Used for the sunset rows of game/src/painted-light.json (public #1030, round 2, 30.11.2026); the target is the owner's picked look, a mock-up."""
+Used for the sunrise rows of game/src/painted-light.json (public #1030, round 2, 30.11.2026), and until 23.12.2026 for the sunset rows, which are now set by hand and not refitted; the target is the owner's picked look, a mock-up."""
 import sys, json, numpy as np
 from PIL import Image
 from scipy.optimize import least_squares

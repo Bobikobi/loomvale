@@ -5,7 +5,7 @@ import { describe, expect, test } from 'vitest';
 import { CAMP_SPOTS } from '../../kernel/src/world.js';
 import { lampHeads, parseEmitters } from '../src/painted-emitters.js';
 import { type Pieces, parsePieces } from '../src/painted-pieces.js';
-import { LIP, type Rests, cutLip, hearthAlpha, hearthSpot, lipHeights, lostRests, paintsProp, parseRests, restOf, sunkPieces } from '../src/painted-rests.js';
+import { LIP, type Rests, cutLip, hearthAlpha, hearthSpot, lipHeights, lostRests, paintsProp, parseRests, restOf, ringFireSpot, sunkPieces } from '../src/painted-rests.js';
 import { PLACED } from './valley-lamps.js';
 
 const read = <T>(path: string): T => JSON.parse(readFileSync(new URL(`../../${path}`, import.meta.url), 'utf8')) as T;
@@ -39,6 +39,20 @@ describe("the land's painted fire ring and the camp's fire are one place", () =>
     const recut: Pieces = { ...pieces, pieces: { ...pieces.pieces, [String(numberOf(gone))]: '000000000000' } };
     expect(hearthSpot(rests, recut)).toBeUndefined();
     expect(lostRests(rests, recut)).toEqual([gone]);
+  });
+
+  test('logs and flame stand in the ring only on a land that holds it whole, known by its two pieces at the sizes the file names', () => {
+    const { sizes, fire } = rests.hearth!.whole!;
+    const [a, c] = rests.hearth!.pieces.map(numberOf) as [number, number];
+    const land = (...at: [number, [number, number]][]) => at.map(([i, [w, h]]) => ({ i, w, h, fy: i === a ? 886 : 887 }));
+    expect(ringFireSpot(rests, pieces, land([a, sizes[0]!], [c, sizes[1]!]))).toEqual({ at: fire, behind: 886 });
+    // the ring cut to its two sides, front and back stones gone: the kit's fire brings its own
+    expect(ringFireSpot(rests, pieces, land([a, [17, 27]], [c, [18, 30]]))).toBeUndefined();
+    expect(ringFireSpot(rests, pieces, land([a, sizes[0]!], [c, [18, 30]]))).toBeUndefined();
+    expect(ringFireSpot(rests, undefined, land([a, sizes[0]!], [c, sizes[1]!]))).toBeUndefined();
+    expect(ringFireSpot({ ...rests, hearth: { ...rests.hearth!, whole: undefined } }, pieces, land([a, sizes[0]!], [c, sizes[1]!]))).toBeUndefined();
+    // the logs stand behind the ring's front stones and before its back ones
+    expect(fire[1]).toBeLessThan(rests.hearth!.foot[1]);
   });
 
   test("the fire's foot stays on the camp's fire tile, so a moved camp cannot leave the ring behind unseen", () => {
