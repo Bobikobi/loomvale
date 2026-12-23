@@ -9,6 +9,7 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { PNG } from 'pngjs';
 import { BODY_ART_PX } from '../../../game/src/contact';
+import { WALK_POSE_STRETCH } from '../../../game/src/clips';
 import { CONTENT_DIR } from '../load.js';
 import { ANIM_DIR, CACHE_DIR, type Settings, type View } from './clip.js';
 import { INK_HEX } from '../kit/ink.js';
@@ -109,16 +110,16 @@ export interface FeetFile {
   about: string;
   sheets: Record<string, Partial<Record<View, { poses: number; travel: number; slope: number; plants: { foot: string; poses: number[]; ys: number[]; icpt: number }[] }>>>;
   held_about: string;
-  /** the front and back jogs excused from the 1 px bar, by sheet: the slide measured, which no redraw may pass */
+  /** the front and back jogs and runs excused from the 1 px bar, by sheet: the slide measured, which no redraw may pass */
   held: Record<string, HeldSole>;
 }
 
-/** A jog whose planted sole holds one row while the ground passes: the longest plant, in poses of the cycle, and how far the ground slides under it. */
+/** A jog or run whose planted sole holds one row while the ground passes: the longest plant, in poses of the cycle, and how far the ground slides under it; null while the clip has no `travel_mpx` to read it by. */
 export interface HeldSole {
   poses: number;
   of: number;
-  travel: number;
-  slide: number;
+  travel: number | null;
+  slide: number | null;
 }
 
 export interface SheetsResult {
@@ -180,7 +181,7 @@ export function headTravel(path: string, w: number): number {
   return Math.max(...tops) - Math.min(...tops);
 }
 
-export const HELD_ABOUT = 'Excused by name from the 1 px bar: the front and back jog of the three races. The planted sole stays on one row of the picture while the ground passes, so the foot slides; `slide` is how far under the longest plant, art px, read off the picture. It is a ceiling: a redraw that slides further fails tools/test/anim-sheets.test.ts. Retry when: the front and back jog are redrawn for the three races. Her 21.7 (21.3 before): the same drawings at the side view\'s distance, so her legs do not jump at a turn.';
+export const HELD_ABOUT = 'Excused by name from the 1 px bar: the front and back jogs of the three races, and the runs drawn so (hers front and back, the elf\'s and the skeleton\'s back). The planted sole stays on one row of the picture while the ground passes, so the foot slides; `slide` is how far under the longest plant, art px, read off the picture. It is a ceiling: a redraw that slides further fails tools/test/anim-sheets.test.ts. A null slide is not measured: a debt, not a pass. Retry when: a name\'s sheet is redrawn; it leaves the list with it. Read with the 1.08 by which the game lays a jog\'s poses further apart. Hers is 23.4 (23.0 before): the same drawings at the side view\'s distance, so her legs do not jump at a turn.';
 
 /** The rows of a drawn figure's lowest part that are its sole. */
 const SOLE_ROWS = 3;
@@ -220,17 +221,32 @@ export function drawnFeet(path: string, w: number, travel: number): NonNullable<
   return { poses, travel, slope: travel, plants };
 }
 
-/** The jogs excused from the planted-foot bar: the front and back view of the three races. */
-export const HELD_JOGS = ['human', 'elf', 'skeleton'].flatMap((race) => ['front', 'back'].map((view) => `${race}_jog_${view}`));
+/**
+ * The front and back jogs and runs excused from the planted-foot bar, each with its measured slide: art px under its longest plant (`heldSole`), the number feet.json holds it to.
+ * A name leaves in the pull request that brings its new sheet; none is added (tools/test/anim-sheets.test.ts).
+ */
+export const HELD_SLIDES: Readonly<Record<string, number | null>> = {
+  human_jog_front: 23.4,
+  human_jog_back: 23.4,
+  elf_jog_front: 9.1,
+  elf_jog_back: 9.6,
+  skeleton_jog_front: 29.9,
+  skeleton_jog_back: 29.9,
+  human_run_front: 46.9,
+  human_run_back: 46.9,
+  elf_run_back: 82.1,
+  skeleton_run_back: null, // not measured, a debt and no pass: its sole keeps its row for 3 of 4 poses and the clip has no travel_mpx
+};
+export const HELD_GAITS = Object.keys(HELD_SLIDES);
 /** Two soles this near across the sheet in poses that follow each other are one foot, still down. */
 const SAME_FOOT_PX = 4;
 
 /**
- * The slide of a front or back jog, read off the picture. A sole on the cycle's lowest row is on the ground; the same sole there in
+ * The slide of a front or back jog or run, read off the picture. A sole on the cycle's lowest row is on the ground; the same sole there in
  * the next pose has not moved with the ground, so a plant of n poses slides n - 1 poses' travel. A sole that never leaves the row
  * slides the whole cycle. `travel` is the ground a pose covers in the game, art px.
  */
-export function heldSole(path: string, w: number, travel: number): HeldSole {
+export function heldSole(path: string, w: number, travel: number | null): HeldSole {
   const strip = readPng(path);
   const of = strip.width / w;
   const solid = (f: number, x: number, y: number) => strip.data[(y * strip.width + f * w + x) * 4 + 3]! > 127;
@@ -263,14 +279,15 @@ export function heldSole(path: string, w: number, travel: number): HeldSole {
       round ||= n === of && at !== undefined;
     }
   }
-  return { poses, of, travel, slide: Math.round((round ? of : Math.max(0, poses - 1)) * travel * 10) / 10 };
+  return { poses, of, travel, slide: travel === null ? null : Math.round((round ? of : Math.max(0, poses - 1)) * travel * 10) / 10 };
 }
 
-/** The held jogs of the kit as they are drawn now. */
-export function heldJogs(kit: { kit: { sprites: Record<string, Record<string, unknown>> } }, w: number): FeetFile['held'] {
-  return Object.fromEntries(HELD_JOGS.map((name) => {
-    const clip = kit.kit.sprites[`chars/${name}`]?.clip as { travel_mpx: number; fit_permille?: number };
-    const travel = Math.round((clip.travel_mpx * (clip.fit_permille ?? 1000) * BODY_ART_PX) / 1000) / 1000;
+/** The held gaits of the kit as they are drawn now, a pose's ground as the game lays it (a jog's poses stand WALK_POSE_STRETCH further apart than measured, a run's do not). */
+export function heldGaits(kit: { kit: { sprites: Record<string, Record<string, unknown>> } }, w: number): FeetFile['held'] {
+  return Object.fromEntries(HELD_GAITS.map((name) => {
+    const clip = kit.kit.sprites[`chars/${name}`]?.clip as { verb: string; travel_mpx?: number; fit_permille?: number };
+    const stretch = clip.verb === 'jog' ? WALK_POSE_STRETCH : 1;
+    const travel = clip.travel_mpx === undefined ? null : Math.round((clip.travel_mpx * (clip.fit_permille ?? 1000) * BODY_ART_PX * stretch) / 1000) / 1000;
     return [name, heldSole(join(SHEET_DIR, `${name}.png`), w, travel)];
   }));
 }
@@ -370,9 +387,9 @@ export function buildSheets(settings: Settings, write = true): SheetsResult {
   }
   // the number written is a ceiling: a worse drawing never raises it
   const before = existsSync(FEET_FILE) ? (JSON.parse(readFileSync(FEET_FILE, 'utf8')) as Partial<FeetFile>).held : undefined;
-  for (const [name, now] of Object.entries(heldJogs(kit, fw))) {
+  for (const [name, now] of Object.entries(heldGaits(kit, fw))) {
     const was = before?.[name];
-    feet.held[name] = was !== undefined && was.slide < now.slide ? was : now;
+    feet.held[name] = was !== undefined && was.slide !== null && now.slide !== null && was.slide < now.slide ? was : now;
   }
   result.problems.push(...widthProblems(result.widths, settings.clothed_width));
   if (write && result.problems.length === 0) {

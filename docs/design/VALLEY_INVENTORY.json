@@ -1,11 +1,11 @@
 {
   "generated_by": "pnpm valley:inventory",
-  "summary": "772 rows (712 with art, 60 n/a): 1 16px, 306 rich, 303 drawn clip, 102 code-drawn, 0 missing",
+  "summary": "772 rows (712 with art, 60 n/a): 1 16px, 306 rich, 302 drawn clip, 103 code-drawn, 0 missing",
   "counts": {
     "16px": 1,
     "rich": 306,
-    "drawn clip": 303,
-    "code-drawn": 102,
+    "drawn clip": 302,
+    "code-drawn": 103,
     "missing": 0,
     "n/a": 60
   },
@@ -53,8 +53,8 @@
     "figure clip": {
       "16px": 0,
       "rich": 0,
-      "drawn clip": 194,
-      "code-drawn": 46,
+      "drawn clip": 193,
+      "code-drawn": 47,
       "missing": 0,
       "n/a": 0
     },
@@ -4863,11 +4863,11 @@
       "id": "core/skeleton:run:front",
       "kind": "figure clip",
       "where": "-",
-      "state": "drawn clip",
-      "frames": 4,
-      "note": "core/base-kit:chars/skeleton_run_front",
+      "state": "code-drawn",
+      "frames": null,
+      "note": "no sheet: the figure keeps its walk sheet or code-drawn motion",
       "source": "content/core/races/skeleton.json",
-      "sheet": "content/kit/core/chars/skeleton_run_front.png"
+      "sheet": null
     },
     {
       "id": "core/skeleton:run:left",
