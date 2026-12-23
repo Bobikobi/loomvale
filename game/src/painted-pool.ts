@@ -305,7 +305,7 @@ const UP_MAX = 4;
 type PoolBoxGl = BoxGl<Phaser.Renderer.WebGL.Wrappers.WebGLTextureWrapper, Phaser.Renderer.WebGL.DrawingContext>;
 
 interface Box extends BoxTexels {
-  /** the box's canvas, or the target the card draws it into (`hold=boxgl`, pool-box-gl.ts): that one has a `card` and keeps no texels here */
+  /** the box's canvas, or the target the card draws it into (pool-box-gl.ts): that one has a `card` and keeps no texels here */
   tex: Phaser.Textures.CanvasTexture | Phaser.Textures.DynamicTexture;
   key: string;
   img?: ImageData;
@@ -377,8 +377,8 @@ export class PaintedPool {
   glDraws = false;
   glOff = '';
   private gl?: PoolGl;
-  /** a trial's lever (`hold=boxgl`), off: the lights' boxes and her shadow's patch are drawn on the card (pool-box-gl.ts), value for value the processor's; why it was given up, once it was */
-  boxOnCard = false;
+  /** the lights' boxes and her shadow's patch are drawn on the card (pool-box-gl.ts), value for value the processor's (off: `hold=noboxgl`); why it was given up, once it was */
+  boxOnCard = true;
   boxGlOff = '';
   private boxGl?: PoolBoxGl;
   private boxDevice?: ReturnType<typeof cardOf>;
@@ -502,7 +502,7 @@ export class PaintedPool {
     return tex;
   }
 
-  /** The boxes' card under `hold=boxgl`, made at the first ask; undefined leaves the boxes to the processor. */
+  /** The boxes' card, made at the first ask; undefined leaves the boxes to the processor. */
   private boxCard(): PoolBoxGl | undefined {
     if (!this.boxOnCard || this.boxGlOff || !this.blends) return undefined;
     if (!this.boxGl) {
@@ -524,25 +524,21 @@ export class PaintedPool {
     console.warn('the night pool fills its boxes on the processor:', this.boxGlOff);
   }
 
-  /** Before a drawing: the card's boxes dropped once it was given up, or filled again when the context was lost and came back (their targets came back empty). */
+  /**
+   * Before a drawing: a context that was lost and came back sends the boxes to the processor for good (their targets came back empty, and what lost it once may lose it again), and once the
+   * card is given up, for that or for an error, what it drew is dropped, so this drawing fills every box on the processor.
+   */
   private freshCard(): void {
     const card = this.boxGl;
     if (!card) return;
-    if (this.boxGlOff) {
-      this.dropCard();
-      for (const b of this.boxes) this.scene.textures.remove(b.key);
-      this.boxes = [];
-      for (const t of this.herTex) if (t) this.scene.textures.remove(t.key);
-      this.herTex = [];
-      this.drawn = '';
-    } else if (card.renewed()) {
-      for (const b of this.boxes) {
-        b.card = card.card();
-        b.shown = '';
-      }
-      for (const t of this.herTex) if (t) t.shown = '';
-      this.drawn = '';
-    }
+    if (!this.boxGlOff && card.renewed()) this.leaveCard('the context was lost');
+    if (!this.boxGlOff) return;
+    this.dropCard();
+    for (const b of this.boxes) this.scene.textures.remove(b.key);
+    this.boxes = [];
+    for (const t of this.herTex) if (t) this.scene.textures.remove(t.key);
+    this.herTex = [];
+    this.drawn = '';
   }
 
   private dropCard(): void {
