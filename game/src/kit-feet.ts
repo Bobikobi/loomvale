@@ -6,6 +6,8 @@ import { mirroredAt } from './plantlook';
 import type { GameSession } from './session-surface';
 import { ART_PX, FOOT_DRAWN, type Disc } from './walking';
 
+const NONE: readonly Disc[] = [];
+
 export interface Foot {
   /** The contact interval relative to the sprite's centre, in world art pixels. */
   left: number;
@@ -46,8 +48,6 @@ function discsAt(foot: Foot | undefined, x: number, bottom: number, flip: boolea
     r,
   }));
 }
-
-const NONE: readonly Disc[] = [];
 
 /** Measure each used frame once and place its foot with the same origin and flip as its drawing. */
 export function kitFeetOf(b: Bundle, read: (ref: string) => Foot | undefined) {
