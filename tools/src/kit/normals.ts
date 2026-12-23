@@ -93,7 +93,7 @@ export const CROWN_GREEN = 0.4;
 /** The stones that lie or stand on the ground: the painting's own rocks carry no dome either (103 of them: 0 at the median). */
 export const STONES = /[:#]props\/(rock|stone|boulder|standing_stone|rubble)(_|$)/;
 /** How far up the top quarter of a crown's map may face on the mean (the green channel, -1 to 1): the figs' old domes read 0.43 to 0.49, the painting's own oak 0.0. */
-export const CROWN_LEAN = 0.25;
+export const CROWN_LEAN = 0.45;
 
 /** Green pictures that are no crown of leaves. */
 const GREEN_NO_CROWN = /:props\/counter_/;
