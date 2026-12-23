@@ -7,13 +7,14 @@
  * name with its extension, then `.gate.json`) and `<clip>.sheet.png`, twelve frames at one to one.
  * Exit 0 pass, 1 fail, 2 usage.
  * `--sheet <cells.png> --steps <log.json>` (a figure's clip): the drawn cells of the gait and the log of a 60 frames a second take of the built game. The planted feet are read from them
- * (`step-slip`: the slip in a stance as a share of the step, the median foot and the worst; seen from the side only) and the cells are searched for a video's drop shadow (`sheet-shadow`).
+ * (`step-slip`, seen from the side: what the drawing slides a foot in a stance, at most 1 art px, and beside it what a held picture adds, no bar; `foot-hold`, seen from the front or back: a walk's
+ * and a run's sole may not keep its row while the ground passes, read from the cells alone) and the cells are searched for a video's drop shadow (`sheet-shadow`).
  * `--cell-width <px>` when a cell is not square. See `clip-gate-steps.ts`; a figure's clip without them fails those lines
  * (front and back views owe the sheet too: their cells come from the same videos).
  * `--feel <feel-log.json>` adds the game-feel lines of a real-time recording (frame time, set-off and stop, ...) to the record: see `clip-gate-feel.ts`.
  *
- * A walk drawn in place and seen from the front or the back (meta `view`, or `--view front|back`) slides by construction, so
- * the 10% slip bar cannot tell good from bad there: foot-slip and foot-drift print as INFO with their numbers, and a CADENCE
+ * Seen from the front or the back (meta `view`, or `--view front|back`) the meta's stride cannot tell a foot that holds from one that
+ * slides: foot-slip and foot-drift print as INFO with their numbers, a figure's feet are judged by `foot-hold`, and a CADENCE
  * line reports the step in art px, as a share of her standing height, and the steps a second (no bar: the owner picks the
  * tempo). Side views and clips that name no view keep the bar. The record says where the view came from (`view_from`).
  *
@@ -152,7 +153,7 @@ export interface ClipMeta {
   facings?: number;
   heading_samples?: { heading_deg: number; facing_deg: number }[];
   compare?: string | MotionComparison;
-  /** Where the clip looks from: `front` or `back` (in place, slides by construction), or `side`. Absent keeps the strict bar. */
+  /** Where the clip looks from: `front` or `back` (the meta's foot numbers are printed with no bar; a figure's feet are read from the cells), or `side`. Absent keeps the strict bar. */
   view?: string;
   /** Steps in one cycle; two (left and right) when absent. */
   steps_per_cycle?: number;
@@ -349,11 +350,11 @@ export function checkMeta(meta: ClipMeta | undefined, body = meta?.body, viewFla
     checks.push({ id: 'view', pass: true, info: true, value: { view, from }, bar: 'what the clip names; a side walk passed as front shows here',
       source: 'the ruling of 2026-12-13 (DECISIONS), amends 2026-12-08' });
   }
-  /** A planted foot of an in-place front or back cycle slides by construction: its numbers are reported, no bar holds. */
+  /** Front and back views: the meta's foot numbers are reported with no bar; a figure's feet are read from its cells (`foot-hold`). */
   const inPlace = view === 'front' || view === 'back';
   const addFoot = (id: string, pass: boolean, value: unknown, bar: unknown, source: string): void => {
     if (!inPlace) return add(id, pass, value, bar, source);
-    checks.push({ id, pass: true, info: true, value: value ?? 'missing', bar: `no bar: an in-place ${view} cycle slides by construction (the strict bar stays for side views: ${bar})`, source });
+    checks.push({ id, pass: true, info: true, value: value ?? 'missing', bar: `no bar on the meta's number in a ${view} view${body?.startsWith('figure-') ? ': the feet are read from the cells, foot-hold' : ''} (the strict bar stays for side views: ${bar})`, source });
   };
 
   const game = gamePace(body);
@@ -965,8 +966,9 @@ export function main(argv: string[]): number {
   const feel = feelText === undefined ? undefined : checkFeel(feelText);
   const body = flags.body ?? meta?.body;
   const stepped = readsSteps(meta, body, view.view);
+  const hold = body?.startsWith('figure-') && (view.view === 'front' || view.view === 'back') && meta?.flight === undefined ? body : undefined;
   const checks = derived ? derived.checks : [
-    ...checkMeta(meta, body, flags.view), ...(stepped || steps.sheet || body?.startsWith('figure-') ? checkSteps(steps, { slip: stepped, meta }) : []), ...checkTickHold(meta), checkFraming(meta, info, body),
+    ...checkMeta(meta, body, flags.view), ...(stepped || steps.sheet || body?.startsWith('figure-') ? checkSteps(steps, { slip: stepped, hold, meta }) : []), ...checkTickHold(meta), checkFraming(meta, info, body),
     checkCompare(meta, flags.compare, body, flags['no-reference']), ...checkClip(info), ...(feel?.checks ?? []),
   ];
   const pass = checks.every((c) => c.pass);
