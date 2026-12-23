@@ -7,6 +7,7 @@ import {
   LEAN,
   LIES,
   EDGE,
+  FILL,
   SHORT_H,
   SLOT,
   STANDING,
@@ -16,6 +17,7 @@ import {
   bareMask,
   chunkThreads,
   footColour,
+  grassBefore,
   restName,
   seedAt,
   shapes,
@@ -229,6 +231,23 @@ describe('the cut at the feet', () => {
     expect(hidden(5)).toBeLessThanOrEqual(6);
   });
 
+  it('keeps the whole height of the tall grass in the fields as they grow', () => {
+    const hides: number[] = [];
+    for (let k = 0; hides.length < 300 && k < 60_000; k++) {
+      const [cx, cy] = [100 + ((k * 37) % 500), 60 + ((k * 53) % 500)];
+      const field: Seed[] = [];
+      for (let j = -8; j <= 7; j++) for (let i = -9; i <= 9; i++) { const s = seedAt(cx + i, cy + j); if (s) field.push(s); }
+      if (field.some((s) => s.h <= SHORT_H[1])) continue;
+      const [ax, ay] = [cx * CELL.w, cy * CELL.h + 0.2];
+      const e = threadEdge(field, { ax, ay, hw: 9.4 });
+      for (const c of [-6, 6]) { const v = e?.tips[ax + c - e.x0]; hides.push(v === undefined || !Number.isFinite(v) ? 0 : ay - v); }
+    }
+    hides.sort((a, b) => a - b);
+    expect(hides.length).toBeGreaterThanOrEqual(300);
+    expect(hides[hides.length >> 1]).toBeGreaterThanOrEqual(10);
+    expect(hides[Math.floor(hides.length / 10)]).toBeGreaterThanOrEqual(7);
+  });
+
   it('goes no higher than a creature may be hidden', () => {
     expect(hidden(13, 5)).toBeLessThanOrEqual(5 + 1);
   });
@@ -361,11 +380,13 @@ describe('the cut at the feet, worked out in reused buffers', () => {
     const w = 2 * reach + 1;
     const dx = (shape: number): number => shapes().list[shape]!.dx[shapes().list[shape]!.dx.length - 1]!;
     const cols: number[][] = Array.from({ length: w }, () => []);
+    const full = capH === undefined ? Math.min(1, Math.max(0, (grassBefore(threads, body) - FILL.none) / (FILL.field - FILL.none))) : 1;
     for (const t of threads) {
       if (Math.abs(t.y - body.ay) > EDGE.band) continue;
       const at = t.x + dx(t.shape) - x0;
       if (at < -EDGE.side || at >= w + EDGE.side) continue;
-      const hid = t.h * (t.h <= SHORT_H[1] ? EDGE.short : 1);
+      const hid = t.h * (t.h <= SHORT_H[1] ? EDGE.short : full);
+      if (hid < 1) continue;
       for (let c = Math.max(0, at - EDGE.side); c <= Math.min(w - 1, at + EDGE.side); c++) cols[c]!.push(hid);
     }
     const ceiling = capH === undefined ? -Infinity : body.ay - capH;

@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import { PaintedThreads } from '../src/painted-threads';
-import { CHUNK, SHORT_H, shapes, threadEdge, type Thread } from '../src/painted-threads-core';
+import { CHUNK, SHORT_H, grassBefore, shapes, threadEdge, type Thread } from '../src/painted-threads-core';
 
 vi.mock('phaser', () => {
   const any: unknown = new Proxy(class {}, { get: (t, k) => (k === 'then' ? undefined : k === 'prototype' ? t.prototype : any), apply: () => any });
@@ -40,6 +40,32 @@ function meadow(threads: Thread[]) {
     legCut: () => { const e = grass.edge(FEET); return e ? Math.min(...[...e.tips].filter((v, c) => Number.isFinite(v) && e.x0 + c >= LEG[0] && e.x0 + c <= LEG[1])) : Infinity; },
   };
 }
+
+/** tile 14,10 in the open at the edge of a field of tall grass, every thread about the feet as the game grew it: root, height, shape */
+const OPEN = { ax: 864, ay: 653.2, hw: 9.4 };
+const GREW: readonly (readonly [number, number, number, number])[] = [
+  [842, 651, 8, 29], [868, 651, 11, 71], [873, 651, 9, 37], [883, 651, 14, 121], [849, 652, 12, 85], [876, 652, 10, 60], [884, 653, 9, 41], [881, 654, 11, 65], [853, 655, 10, 53], [878, 655, 9, 45], [887, 655, 11, 64], [882, 657, 12, 79], [848, 658, 10, 55], [841, 659, 12, 84], [843, 660, 12, 80], [886, 660, 13, 99], [888, 660, 10, 57], [850, 661, 10, 58], [878, 661, 9, 40], [848, 665, 11, 70], [854, 666, 9, 44], [847, 667, 11, 69], [882, 667, 12, 79], [885, 667, 13, 95],
+];
+
+describe('tall grass that hides a leg', () => {
+  const grew = GREW.map(([x, y, h, shape]) => ({ ...thread(x, y, h), shape }));
+  const cutAt = (threads: Thread[], x: number): number => { const e = threadEdge(threads, OPEN); const v = e?.tips[x - e.x0]; return v === undefined || !Number.isFinite(v) ? 0 : OPEN.ay - v; };
+
+  it('hides no shin where two lone threads stand by the foot and bare ground lies behind the cut (tile 14,10)', () => {
+    for (let x = 854; x <= 874; x++) expect(cutAt(grew, x), `column ${x}`).toBeLessThanOrEqual(3);
+  });
+
+  it('hides it by the whole height of the grass where a field stands before it, from the same threads and more', () => {
+    const field = [...grew, ...[855, 858, 861, 864, 867, 870, 873].map((x, k) => thread(x, 653 + (k % 3), 11))];
+    for (const x of [857, 858, 870, 871]) expect(cutAt(field, x), `column ${x}`).toBeGreaterThanOrEqual(7);
+  });
+
+  it('does not count a thread rooted behind the feet as grass before them', () => {
+    const row = (y: number) => [855, 858, 861, 864, 867, 870, 873].map((x) => thread(x, y, 11));
+    expect(grassBefore(row(653), OPEN)).toBeGreaterThan(0.3);
+    expect(grassBefore(row(649), OPEN)).toBe(0);
+  });
+});
 
 describe('the grass that cuts a body at its feet', () => {
   it('cuts a leg before a wall no higher than the ground of the stone (tile 20,8)', () => {
