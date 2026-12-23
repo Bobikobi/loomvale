@@ -135,6 +135,13 @@ export const CODE_REVIEW_ENFORCED_FROM = '2026-12-22';
 /** The ledger bot's own branch: its pull requests carry no review lines. */
 export const LEDGER_BOT_BRANCH = 'bot/verdict-ledger';
 
+/**
+ * How an outcome begins when it reports no review: "not run", "skipped", "pending", "n/a", "to be run". Such a line is in
+ * the form and says nothing was done, so it is a missing line. Only the start is read: "two findings fixed; the browser
+ * tests were not run here" is the outcome of a review that ran.
+ */
+const REVIEW_NOT_RUN = /^[\s("'`*_[-]*(?:n\/a\b|tbd\b|todo\b|pending\b|skipp?(?:ed|ing)?\b|(?:was |has |have |is |did )?not (?:yet )?(?:been )?(?:run|ran|done|reviewed|needed|applicable)\b|(?:to be|will be) (?:run|done|reviewed)\b|not yet\b|failed to run\b)/i;
+
 /** The depth the review ran at, the pull request's own number, then a dash and the outcome. */
 const CODE_REVIEW_LINE = /^(low|medium|high|xhigh)[ \t]+#(\d+)[ \t]+[-\u2013\u2014][ \t]*(\S.*)$/i;
 
@@ -339,6 +346,8 @@ export function decide(changes: readonly Change[], body: string, context: Review
       fault = `The body says "Code review: ${codeLine}", which is not the form. Write "Code review: <low | medium | high | xhigh> #<this pull request's number> - <outcome>", for example ${example}, from a /code-review run on this pull request (${list}).`;
     } else if (context.prNumber !== undefined && Number(read[2]) !== context.prNumber) {
       fault = `The body says "Code review: ${codeLine}", but that review ran on #${read[2]} and this pull request is #${context.prNumber}. Run /code-review on #${context.prNumber} and write ${example}.`;
+    } else if (REVIEW_NOT_RUN.test(read[3] ?? '')) {
+      fault = `The body says "Code review: ${codeLine}", which reports no review. A line that says nothing was done is a missing line: run /code-review on this pull request and write what it found, for example ${example}.`;
     }
     if (fault !== undefined) {
       const now = context.now ?? new Date();

@@ -431,6 +431,35 @@ describe('the code review and security review lines (track #1385)', () => {
     it('skips the number check only when the number is not known', () => {
       expect(decide([code], `Code review: low #7 - ok\n${tree}`, { now: onTheDay }).problems).toEqual([]);
     });
+    it.each([
+      'not run',
+      'not run yet, the branch is still moving',
+      'Not yet run',
+      'not done',
+      'was not run on this one',
+      'skipped',
+      'skipped: a small change',
+      'pending',
+      'n/a',
+      'TBD',
+      'to be run before landing',
+      '(not run)',
+    ])('counts a line in the form whose outcome reports no review as missing: %s', (outcome) => {
+      const late = run([code], `Code review: medium #1400 - ${outcome}`, onTheDay);
+      expect(late.problems).toHaveLength(1);
+      expect(late.problems[0]).toMatch(/reports no review/);
+      expect(late.warnings).toEqual([]);
+    });
+    it.each([
+      'two findings fixed; the browser tests were not run here',
+      'no findings; the skipped bush of the first commit is covered by a test',
+      'one finding, not taken: the pending rename lands with its own change',
+      'nothing found',
+      'none found',
+      'no bug in the code',
+    ])('reads only how the outcome begins, so a review that ran passes: %s', (outcome) => {
+      expect(run([code], `Code review: medium #1400 - ${outcome}`, onTheDay)).toMatchObject({ problems: [], warnings: [] });
+    });
   });
 
   describe('Security review: which changes owe it', () => {
