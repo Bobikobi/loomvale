@@ -299,8 +299,8 @@ interface WorldShape extends Phaser.Scene {
   veil?: Phaser.GameObjects.Container;
   /** the hour's dark, 0 by day to 1 (world.ts) */
   readonly darkness: number;
-  /** the sun shaft's line while it lies across the view (world.ts `placeShaft`) */
-  readonly airShaft?: Phaser.Geom.Line;
+  /** the sun dust's line while it drifts (world.ts `placeSunDust`) */
+  readonly sunDustLine?: Phaser.Geom.Line;
   /** what the air rises from in the world: fires, the camp fire and quest targets (world.ts) */
   airSources(): AirSource[];
   /** the one layer the moments play through (world.ts); absent on a scene without it */
@@ -4559,7 +4559,7 @@ export class PaintedMount {
       // the painting's own thing where the land has one, else the kit's in the painting's colours
       if (!this.cuts?.dress(o)) this.bark?.dress(o);
       const family = familyOf(this.bundle, o.texture.key);
-      if (family.endsWith('props/tree_oak')) this.woods?.shadeKit(o);
+      if (/props\/(?:tree_oak|fig_tree|fig_tree_empty)$/.test(family)) this.woods?.shadeKit(o);
       else if (/props\/standing_stone$/.test(o.texture.key.replace(/^(?:stone:|bark\d+:|cut\d+:)+/, ''))) this.woods?.shadeStone(o);
       if (seatsOnStone(family)) this.kitTrees.push(o);
     }
@@ -5347,7 +5347,7 @@ export class PaintedMount {
       view: w.cameras.main.worldView,
       night: w.darkness >= FIREFLY_DARKNESS,
       darkness: w.darkness,
-      shaft: w.airShaft,
+      shaft: w.sunDustLine,
       sources: [...w.airSources(), ...this.chimneyRising],
       zones: RICH.motion ? w.airZones() : undefined,
       // a room or a held air steps no rain, so its last share must not keep the pollen and fireflies at rest
