@@ -73,4 +73,9 @@ describe('the tiles a slot names', () => {
     expect(said(good, (slot) => Object.assign(slot('core/ruins-hall'), { tiles_for: 'core/ruins-hall' }))).toEqual([expect.stringContaining("is the core's")]);
     expect(said(good, (slot) => { delete slot('core/west-glade').tiles; })).toEqual([expect.stringContaining('names no tiles')]);
   });
+  it('are not named for a node their creator does not have there', () => {
+    cpSync(join(CONTENT_DIR, 'extensions'), join(root, 'extensions'), { recursive: true });
+    expect(said(good)).toEqual([]);
+    expect(said(good, (slot) => Object.assign(slot('core/west-glade'), { tiles_for: 'ceosisrael/glade-fig' }))).toEqual([expect.stringContaining('no node or treasure called "ceosisrael/glade-fig" fills')]);
+  });
 });

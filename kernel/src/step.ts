@@ -271,7 +271,7 @@ export interface StepOptions {
   validateTravel?: boolean;
   /** Game milliseconds skipped before active play in this step, e.g. when sleeping until dawn. */
   inactiveMs?: number;
-  /** The step is a logged action played again (a replay of an opening or an account): a `feed` on a fire the map retired (`map.retired_fires`), and a `gather` or a `dig` where a node or a spot stood before it moved (`map.moved_nodes`), a `search` or a `take` where a prop stood (`map.moved_props`) and a `lift` where a loose stone lay (`map.moved_stones`), play as they did then. A live step never sets it. */
+  /** The step is a logged action played again (a replay of an opening or an account): a `feed` on a fire the map retired (`map.retired_fires`), and a `gather` or a `dig` where a node or a spot stood before it moved (`map.moved_nodes`), a `kindle` where such a node stands now, a `search` or a `take` where a prop stood (`map.moved_props`) and a `lift` where a loose stone lay (`map.moved_stones`), play as they did then. A live step never sets it. */
   replay?: boolean;
 }
 
@@ -1154,7 +1154,9 @@ function kindle(ctx: Ctx, fire: Tile, at: Tile): void {
   if (!walkableFor(b)(fire[0], fire[1], s.player)) refuse('Nothing here will hold a fire.');
   if (isTownTile(b, fire)) refuse('The town has its own fires.');
   if (b.map.slots.some((slot) => inRect(fire[0], fire[1], slot))) refuse('A fire has no place here.');
-  if (Object.values(b.instances).some((inst) => inst.x === fire[0] && inst.y === fire[1]) || b.map.props.some((p) => p.fire === true && inRect(fire[0], fire[1], p))) {
+  // a logged fire was laid before a moved node came to this tile (`map.moved_nodes`)
+  const cameLater = (id: string): boolean => ctx.replay === true && b.map.moved_nodes?.some((m) => m.id === id) === true;
+  if (Object.entries(b.instances).some(([id, inst]) => inst.x === fire[0] && inst.y === fire[1] && !cameLater(id)) || b.map.props.some((p) => p.fire === true && inRect(fire[0], fire[1], p))) {
     refuse('Something is already there.');
   }
   if (fireArea(b, fire).some((tile) => watchedAt(b, tile))) refuse('A wolf watches this ground. Not here.');

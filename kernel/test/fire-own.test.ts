@@ -206,6 +206,19 @@ describe('where it is refused, and the logs stay', () => {
     refused(b, begin(b), { t: 'kindle', fire: F, at: P }, NOON, 'A fire has no place here.');
   });
 
+  test('on a tile a node stands on, unless the node moved there after a logged fire was laid', () => {
+    const b = world([], (w) => {
+      w.instances['test/fig#0'] = { source: 'test/fig', kind: 'resource', x: F[0], y: F[1] };
+    });
+    const act: Action = { t: 'kindle', fire: F, at: P };
+    refused(b, begin(b), act, NOON, 'Something is already there.');
+    expect(step(b, begin(b), act, NOON, { replay: true })).toEqual({ ok: false, error: 'Something is already there.' });
+    const moved = { ...b, map: { ...b.map, moved_nodes: [{ id: 'test/fig#0', x: F[0] + 3, y: F[1], last_content: '0.1.22' }] } };
+    refused(moved, begin(moved), act, NOON, 'Something is already there.');
+    const r = step(moved, begin(moved), act, NOON, { replay: true });
+    expect(r.ok && r.state.player.own?.at).toEqual(F);
+  });
+
   test('on water and on a solid prop', () => {
     const rock: Prop = { sprite: 'core/base-kit:props/standing_stone', x: F[0], y: F[1], w: 1, h: 1, solid: true };
     const b = world([rock]);

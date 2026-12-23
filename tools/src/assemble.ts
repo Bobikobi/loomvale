@@ -1076,7 +1076,12 @@ function checkMap(b: Bundle, origin: Record<string, string>, issues: Issue[]): v
     const fill = [...Object.values(b.resources), ...Object.values(b.treasures)]
       .flatMap((o) => [...(o.place.slot === slot.id ? [{ id: o.id, count: o.count }] : []), ...('scatter' in o.place ? (o.place.scatter ?? []) : []).filter((x) => x === slot.id).map(() => ({ id: o.id, count: 1 }))]);
     // tiles named for an extension's node wait while it is not here: the slot is any creator's then
-    if (mine !== undefined && !fill.some((o) => o.id === mine)) return;
+    if (mine !== undefined && !fill.some((o) => o.id === mine)) {
+      // its creator is here and the id is not in this slot: a slip or an old name, which would lay the node by itself without a word
+      const creator = `${mine.split('/')[0]}/`;
+      if ([...Object.keys(b.resources), ...Object.keys(b.treasures)].some((id) => id.startsWith(creator))) err(`${at}_for`, `no node or treasure called "${mine}" fills "${slot.id}"`);
+      return;
+    }
     const t = fill[0];
     if (!t) return err(at, `"${slot.id}" names tiles, and no node or treasure fills it`);
     if (fill.length > 1) return err(at, `"${slot.id}" names tiles and is filled by ${fill.map((o) => o.id).join(' and ')}: named tiles belong to one of them`);
@@ -1084,7 +1089,8 @@ function checkMap(b: Bundle, origin: Record<string, string>, issues: Issue[]): v
     slot.tiles.forEach((p, i) => {
       const where = `${at}.${i}`;
       const edge = mine === undefined ? 0 : 1;
-      if (!inRect(p.x, p.y, { x: slot.x - edge, y: slot.y - edge, w: slot.w + 2 * edge, h: slot.h + 2 * edge })) err(where, `the tile ${p.x},${p.y} lies ${edge ? 'more than a tile ' : ''}outside the slot "${slot.id}"`);
+      if (p.x < 0 || p.y < 0 || p.x >= m.width || p.y >= m.height) err(where, `the tile ${p.x},${p.y} lies off the map`);
+      else if (!inRect(p.x, p.y, { x: slot.x - edge, y: slot.y - edge, w: slot.w + 2 * edge, h: slot.h + 2 * edge })) err(where, `the tile ${p.x},${p.y} lies ${edge ? 'more than a tile ' : ''}outside the slot "${slot.id}"`);
       else if (shut[p.y * m.width + p.x] || tagAt(m, p.x, p.y) === 'path') err(where, `the tile ${p.x},${p.y} is a path or shut ground: a spot lies on open ground beside the road`);
       const twice = slot.tiles!.findIndex((o) => o.x === p.x && o.y === p.y) < i;
       if (twice) err(where, `the tile ${p.x},${p.y} is named twice`);
