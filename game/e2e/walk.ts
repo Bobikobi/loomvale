@@ -543,13 +543,16 @@ export class FreeWalk {
    */
   async tapTurn(dir: Dir, what: string): Promise<void> {
     await this.install();
-    await this.page.eval(`window.__walk.tap(${JSON.stringify(dir)}, ${this.touch})`);
-    const [x, y] = VEC[dir];
-    await this.steer(x, y);
-    try {
-      await this.page.waitFor('window.__walk.done()', `the tap toward ${what}`, 3000, false);
-    } finally {
-      await this.release();
+    // she faces that way already (she came up to the shop's step from below): there is no turn to tap, and one pushed frame against the door walks her in
+    if (!(await this.page.eval<boolean>(`window.__walk.facing() === ${JSON.stringify(dir)} && window.__walk.pending() === null`))) {
+      await this.page.eval(`window.__walk.tap(${JSON.stringify(dir)}, ${this.touch})`);
+      const [x, y] = VEC[dir];
+      await this.steer(x, y);
+      try {
+        await this.page.waitFor('window.__walk.done()', `the tap toward ${what}`, 3000, false);
+      } finally {
+        await this.release();
+      }
     }
     await this.page.waitFor(`window.__walk.facing() === ${JSON.stringify(dir)} && window.__walk.pending() === null && !window.__game.world.body.moving`, `the facing to arrive for ${what}`, 3000, false);
   }
