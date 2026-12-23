@@ -1,0 +1,140 @@
+/**
+ * A character's house of its own size, as pure data (the owner, 22-23.12: a kitchen half apart, a nearer view, the inside agrees with the outside). Maru's is the first. The room scene
+ * still draws the cottage of `room-home.ts`; it reads this once the house's pieces are drawn, and names no id: a house is found by its character.
+ *
+ * Measures are world units (4 art pixels) from the inside corner of the room; a body is the player's standing height in the valley's own sheets, which a house draws unreduced.
+ */
+
+/** The player's height in the native sheets of the valley, in art pixels, and in world units. */
+export const BODY_ART = 96;
+export const BODY = BODY_ART / 4;
+/** A cell of a house's walk map: half a tile, since a whole tile is two thirds of a body. */
+export const CELL = 8;
+
+type Pair = readonly [number, number];
+type Rect = readonly [x: number, y: number, w: number, h: number];
+
+/** What facing a piece offers: the acts of `room-home.ts` by name, and a door that never opens. */
+export type HouseAct = 'search' | 'map' | 'stairs' | 'shut';
+
+export interface HousePiece {
+  name: string;
+  /** what is drawn, in units */
+  box: Rect;
+  /** the piece stands in front of whoever is behind its foot (the bottom of `box`); without it the piece is in the room's own picture, behind everyone */
+  front?: true;
+  /** the cells of the walk map its body takes: first column, first row, columns, rows */
+  body?: Rect;
+  act?: HouseAct;
+  /** the cells that are faced for `act`, when they are not the body's */
+  faced?: Rect;
+}
+
+export interface House {
+  /** inside the beams, in cells */
+  cols: number;
+  rows: number;
+  /** the rows of the back wall */
+  wall: number;
+  /** the cell of the way in, in the bottom row */
+  door: number;
+  /** the side the hearth and its chimney stand on */
+  hearth: 'left' | 'right';
+  /** the painted house outside (game/painted, the openings file): its piece, its front wall's two edges in the piece's own px, and where its chimney stands along that wall (0-1), if one is seen */
+  outside: { piece: string; wall: Pair; chimney?: number };
+  pieces: readonly HousePiece[];
+}
+
+/** The houses by their character. */
+export const HOUSES: Readonly<Record<string, House>> = {
+  'core/elder': {
+    cols: 15,
+    rows: 11,
+    wall: 5,
+    door: 6,
+    hearth: 'right',
+    outside: { piece: '6d8881128304', wall: [4, 78], chimney: 0.8 },
+    pieces: [
+      // the sleeping side: the map hangs over the bed and is read from the bed's side
+      { name: 'map', box: [4.5, 9, 15, 16.5] },
+      { name: 'bed', box: [0, 28, 19, 32.5], front: true, body: [0, 5, 3, 3], act: 'map' },
+      { name: 'window', box: [25.5, 9, 16, 15] },
+      { name: 'desk', box: [24, 30.5, 20.5, 16], front: true, body: [3, 5, 3, 1], act: 'search' },
+      { name: 'stool', box: [32, 43, 7.5, 8.5], front: true, body: [4, 6, 1, 1] },
+      { name: 'coat pegs', box: [44, 15, 13, 17.5] },
+      { name: 'washroom door', box: [60, 9.5, 18, 28.5], act: 'shut', faced: [8, 4, 2, 1] },
+      // the way down, behind its rail; it is taken from its right side, by the way in
+      { name: 'stairs', box: [0, 60, 31, 28], front: true, body: [0, 8, 4, 3], act: 'stairs', faced: [3, 9, 1, 2] },
+      // the kitchen, half apart: a post, an opening of two cells, a low wall
+      { name: 'post', box: [80, 0, 4, 52], front: true, body: [10, 5, 1, 2] },
+      { name: 'low wall, up the room', box: [80, 57, 4, 31], front: true, body: [10, 9, 1, 2] },
+      { name: 'low wall, along the front', box: [84, 69, 36, 19], front: true, body: [11, 10, 4, 1] },
+      { name: 'kitchen table', box: [85.5, 31, 18, 15], front: true, body: [11, 5, 2, 1] },
+      { name: 'wood basket', box: [106, 34, 8, 9], front: true, body: [13, 5, 1, 1] },
+      { name: 'chimney', box: [110, 0, 10, 38.5] },
+      { name: 'hearth', box: [109, 47.5, 11, 16.5], front: true, body: [14, 5, 1, 4] },
+      { name: 'mat', box: [43.5, 80, 15.5, 7] },
+      { name: 'boots and broom', box: [70, 66, 10, 21.5], front: true, body: [9, 10, 1, 1] },
+    ],
+  },
+};
+
+/** Every cell ("x,y") of a rectangle of cells. */
+export function cellsOf([x, y, w, h]: Rect): string[] {
+  const out: string[] = [];
+  for (let j = y; j < y + h; j++) for (let i = x; i < x + w; i++) out.push(`${i},${j}`);
+  return out;
+}
+
+/** The cells nobody stands on: the back wall and every piece's body. */
+export function houseBlocked(h: House): Set<string> {
+  return new Set([...cellsOf([0, 0, h.cols, h.wall]), ...h.pieces.flatMap((p) => (p.body ? cellsOf(p.body) : []))]);
+}
+
+/** What each faced cell offers. */
+export function houseFaces(h: House): Map<string, HouseAct> {
+  const out = new Map<string, HouseAct>();
+  for (const p of h.pieces) {
+    const at = p.faced ?? p.body;
+    if (p.act && at) for (const c of cellsOf(at)) out.set(c, p.act);
+  }
+  return out;
+}
+
+/** The cells the player can walk to from the way in. */
+export function houseReach(h: House): Set<string> {
+  const blocked = houseBlocked(h);
+  const seen = new Set([`${h.door},${h.rows - 1}`]);
+  for (const c of seen) {
+    const [x, y] = c.split(',').map(Number) as [number, number];
+    for (const [i, j] of [[x + 1, y], [x - 1, y], [x, y + 1], [x, y - 1]] as const) {
+      if (i >= 0 && j >= 0 && i < h.cols && j < h.rows && !blocked.has(`${i},${j}`)) seen.add(`${i},${j}`);
+    }
+  }
+  return seen;
+}
+
+/** The acts the player can reach: from a cell they can stand on, the faced cell beside it. */
+export function housePlayable(h: House): Set<HouseAct> {
+  const reach = houseReach(h);
+  const out = new Set<HouseAct>();
+  for (const [c, act] of houseFaces(h)) {
+    const [x, y] = c.split(',').map(Number) as [number, number];
+    if ([[x + 1, y], [x - 1, y], [x, y + 1], [x, y - 1]].some(([i, j]) => reach.has(`${i},${j}`))) out.add(act);
+  }
+  return out;
+}
+
+/** Why a house disagrees with its painting outside, one line each; empty when it agrees. `door` is the drawn door's two edges in the piece's own px. */
+export function houseDisagrees(h: House, door: Pair): string[] {
+  const out: string[] = [];
+  const [l, r] = h.outside.wall;
+  const seen = ((door[0] + door[1]) / 2 - l) / (r - l);
+  const inside = (h.door + 0.5) / h.cols;
+  if (Math.abs(inside - seen) > 0.5 / h.cols) out.push(`the way in is at ${Math.round(inside * 100)}% inside, the door at ${Math.round(seen * 100)}% outside`);
+  const chimney = h.outside.chimney;
+  if (chimney !== undefined && (chimney > 0.5 ? 'right' : 'left') !== h.hearth) out.push(`the hearth is on the ${h.hearth} inside, the chimney at ${Math.round(chimney * 100)}% outside`);
+  const hearth = h.pieces.find((p) => p.name === 'hearth');
+  if (hearth && (hearth.box[0] + hearth.box[2] / 2 > (h.cols * CELL) / 2 ? 'right' : 'left') !== h.hearth) out.push(`the hearth's piece does not stand on the ${h.hearth}`);
+  return out;
+}
