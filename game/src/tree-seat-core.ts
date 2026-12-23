@@ -28,13 +28,31 @@ export function rootBand(alpha: ArrayLike<number>, w: number, h: number): { top:
 /** The alpha kept by a column's lowest drawn px, the one over it and the one over that: the root's own pixels fading into the ground it stands on. */
 export const BASE_FADE = [0.1, 0.3, 0.6] as const;
 
+/** Whether one px of the painting's ground is paving: pale, low in colour, and not the heather's pink. */
+export function isPaving(r: number, g: number, b: number): boolean {
+  const max = Math.max(r, g, b);
+  return max > 120 && (max - Math.min(r, g, b)) / max < 0.5 && g > 0.72 * r;
+}
+
+/** the least share of paving in front of the roots that seats a tree: the valley's oaks on paving read 0.70 to 0.94, every other kit tree 0.36 or less */
+export const PAVED = 0.5;
+
 /**
- * Whether a patch of the painting's ground is paving: pale and low in colour. In front of the roots of the valley's three kit oaks on flagstones it reads brightness 164 to 201 with 36 to 45 percent
- * saturation; in front of those on grass and dirt 65 to 85 percent.
+ * The share of paving in the 29 x 17 art px whose middle is (fx, fy), read every second px of a ground plate (RGBA, w x h). A share and not the mean colour: a little moss between the slabs
+ * turns the mean green and leaves the paving where it is. Undefined while the plate there is still the flat grey of a unit that has not come.
  */
-export function isStone(rgb: readonly [number, number, number]): boolean {
-  const max = Math.max(...rgb);
-  return max > 150 && (max - Math.min(...rgb)) / max < 0.5;
+export function pavingShare(px: ArrayLike<number>, w: number, h: number, fx: number, fy: number): number | undefined {
+  let paved = 0, n = 0, grey = 0;
+  for (let y = Math.max(0, fy - 8); y <= Math.min(h - 1, fy + 8); y += 2) {
+    for (let x = Math.max(0, fx - 14); x <= Math.min(w - 1, fx + 14); x += 2) {
+      const i = (y * w + x) * 4;
+      const r = px[i]!, g = px[i + 1]!, b = px[i + 2]!;
+      n++;
+      if (r === 128 && g === 128 && b === 128) grey++;
+      else if (isPaving(r, g, b)) paved++;
+    }
+  }
+  return n === 0 || grey > n / 10 ? undefined : paved / n;
 }
 
 /**
