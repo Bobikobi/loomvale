@@ -31,13 +31,31 @@ export function clipSole(h: number, scale: number): number {
   return (CLIP_SOLE + SOLE_UP / scale) / h;
 }
 
-/** What a distance walked in a room counts for on the walk sheet's reduced entry, so a pose covers the ground it covers as drawn: the reduced step over the native one, 1 where nothing was reduced. */
-export function nativeStep(sprites: Readonly<Record<string, SpriteInfo>>, originals: ReadonlyMap<string, SpriteInfo>, race: string, dir: Dir): number {
+/** The row under the soles in a clip sheet drawn 96 art px tall (128 px a side), a share of its height. */
+const SOLE = 118 / 128;
+
+/**
+ * How a clip sheet is laid in a room: its scale (world units a sheet pixel) and its origin. A painted house draws its people whole (room-house.ts BODY), every race, the soles on the ground
+ * point; any other room at the size the valley gives the race (`fit_permille`), the soles where the walk sheet's stood.
+ */
+export function clipLay(info: { h: number; density: number; clip?: { fit_permille?: number } }, house: boolean): { scale: number; origin: number } {
+  if (house) return { scale: 1 / info.density, origin: SOLE };
+  const scale = (info.clip?.fit_permille ?? 1000) / 1000 / info.density;
+  return { scale, origin: clipSole(info.h, scale) };
+}
+
+/**
+ * What a distance walked in a room counts for on the walk sheet's reduced entry, so a pose covers the ground it covers as drawn: the reduced step over the native one, 1 where nothing was
+ * reduced. In a painted house (`house`) the sheet is drawn whole, so its step is longer by what its fit takes off elsewhere.
+ */
+export function nativeStep(sprites: Readonly<Record<string, SpriteInfo>>, originals: ReadonlyMap<string, SpriteInfo>, race: string, dir: Dir, house = false): number {
   const key = clipFor(sprites as ClipSprites, 'jog', race, dir)?.key;
-  const travel = (info: SpriteInfo | undefined): number | undefined => (info as ClipSprites[string] | undefined)?.clip?.travel_mpx;
-  const now = key === undefined ? undefined : travel(sprites[key]);
-  const drawn = key === undefined ? undefined : travel(originals.get(key));
-  return now && drawn ? now / drawn : 1;
+  if (key === undefined) return 1;
+  const clip = (info: SpriteInfo | undefined) => (info as ClipSprites[string] | undefined)?.clip;
+  const now = clip(sprites[key])?.travel_mpx;
+  const native = clip(originals.get(key));
+  const step = now && native?.travel_mpx ? now / native.travel_mpx : 1;
+  return house ? (step * ((native ?? clip(sprites[key]))?.fit_permille ?? 1000)) / 1000 : step;
 }
 
 /** The rows a keeper's drawing covers in its sheet (both 128 px a side at density 4), by ref. */

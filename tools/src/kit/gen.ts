@@ -712,7 +712,7 @@ function generateOne(entry: GenEntry, options: Options, version: string, earlier
       // the owner's decision of 23.10 (PR #305): every rich sprite carries the one-pixel ink edge, but a flame (outline false) none (the owner, 21.12)
       writeFileSync(outPath, inkEdged(entry) ? applyInk(result.png, entry.width) : result.png);
       // its normal map beside it, the same generator the kit's covered sprites carry (normals.ts), so the gallery shows the depth it will have
-      writeNormalBeside(outPath, entry.width, entry.height);
+      writeNormalBeside(outPath, entry.width, entry.height, `gallery:props/${entry.name}`);
       line.grid = result.grid;
       line.logical = result.logical;
       line.colors = result.colors;

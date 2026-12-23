@@ -15,7 +15,7 @@ import { type Bundle, type SpriteInfo, minuteOfDay, walkStepMs } from '@game/ker
 import { app } from '../app';
 import { sound } from '../audio';
 import { uiOriginals } from '../cast-scale-ui';
-import { FOOD_PROPS, HOME_PROPS, NATIVE, clipSole, keeperScale, nativeEntries, nativeStep } from '../room-native';
+import { FOOD_PROPS, HOME_PROPS, NATIVE, clipLay, keeperScale, nativeEntries, nativeStep } from '../room-native';
 import { CELLAR_LIGHT, GLOW_DEPTH, type RoomLight, SHADE_DEPTH, STOVE_LIGHT, glowCrop, nightBox, roomShade, shadeUnder } from '../room-shade';
 import { roomCentreY, roomZoom } from '../room-view';
 import { HouseRoom, type RoomSheet, houseKey, houseLights, houseUrl, pictureBox } from '../house-room';
@@ -69,8 +69,6 @@ const WOOD = 0x6e4226;
 const DARK_WOOD = 0x3d2618;
 const CREAM = 0xebd3a2;
 
-/** The row under the figure's soles in a clip sheet drawn 96 art px tall (128 px a side): a house draws the player whole (room-house.ts BODY). */
-const SOLE = 118 / 128;
 
 /** The look of each room, by the shop's `interior` (schema: ShopBody). */
 export type Look = 'food';
@@ -655,7 +653,7 @@ export class RoomScene extends Phaser.Scene {
     if (!s || !app.painted) return false;
     const sprites = this.b.sprites as Record<string, ClipSprite>;
     const drawn = (key: string): ClipSprite => (uiOriginals.get(key) as ClipSprite | undefined) ?? sprites[key]!;
-    const walked = this.body.walked * nativeStep(this.b.sprites, uiOriginals, s.state.player.race, this.facing);
+    const walked = this.body.walked * nativeStep(this.b.sprites, uiOriginals, s.state.player.race, this.facing, !!this.house);
     const found = roomFigure(this.b, s.state, this.facing, window.location.search, (key) => this.textures.exists(key), { moving: this.body.moving, walked, now: RICH.motion ? this.time.now - this.stoodFrom : 0 });
     if (!found) return false;
     const p = this.player;
@@ -665,8 +663,8 @@ export class RoomScene extends Phaser.Scene {
     }
     if (p.texture.key === found.key && Number(p.frame.name) === found.frame && p.flipX === found.flip) return true;
     const info = drawn(found.key);
-    const scale = (info.clip?.fit_permille ?? 1000) / 1000 / info.density;
-    retexAt(p, found.key, found.frame, scale).setOrigin(0.5, this.house ? SOLE : clipSole(info.h, scale)).setFlipX(found.flip);
+    const { scale, origin } = clipLay(info, !!this.house);
+    retexAt(p, found.key, found.frame, scale).setOrigin(0.5, origin).setFlipX(found.flip);
     return true;
   }
 
