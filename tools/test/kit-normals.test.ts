@@ -3,7 +3,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { PNG } from 'pngjs';
 import { afterEach, describe, expect, test } from 'vitest';
-import { LEAF_MARK, LEAF_RELIEF, NORMALS, crownLean, domeProblem, mapClash, normalFileOf, normalFrame, normalProblem, normalRects, normalSheet, normalsCover, paintedSheetsOf, pieceOf, readNormalsLock, reliefOf, openEdgesOf } from '../src/kit/normals';
+import { CROWN_LEAN, LEAF_MARK, LEAF_RELIEF, NORMALS, crownLean, domeProblem, mapClash, normalFileOf, normalFrame, normalProblem, normalRects, normalSheet, normalsCover, paintedSheetsOf, pieceOf, readNormalsLock, reliefOf, openEdgesOf } from '../src/kit/normals';
 import { kitsOf, refreshNormals } from '../src/kit/normals-cli';
 import { checkPaintedNormals, runCheck } from '../src/check';
 import { CONTENT_DIR, REPO_ROOT } from '../src/load';
@@ -295,7 +295,7 @@ describe('a crown of leaves carries no dome', () => {
   const fix = (name: string): PNG => pic(join(__dirname, 'fixtures', 'crown-map', `${name}.png`));
 
   test('a fig with the old map fails, the painting\'s own round oak beside it passes', () => {
-    expect(crownLean(fix('fig-domed'), fix('fig-domed_n'))).toBeGreaterThan(0.5);
+    expect(crownLean(fix('fig-domed'), fix('fig-domed_n'))).toBeGreaterThan(1.5 * CROWN_LEAN);
     expect(Math.abs(crownLean(fix('oak-painted'), fix('oak-painted_n')))).toBeLessThan(0.05);
     expect(domeProblem('x/kit:props/fig', fix('fig-domed'), fix('fig-domed_n'))).toContain('dome');
     expect(domeProblem('x/kit:props/oak', fix('oak-painted'), fix('oak-painted_n'))).toBeUndefined();
