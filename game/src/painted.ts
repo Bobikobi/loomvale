@@ -76,7 +76,7 @@ import { parseOpenings, shinePanes, type Openings } from './painted-openings';
 import { parsePieces, pieceOf, type Pieces } from './painted-pieces';
 import { LIFT, edgeBlur, weatherStrength } from './painted-sun';
 import { FootShade, Kept } from './painted-foot-shade';
-import { dawnOf, litAt, lightRowsOf, shadeTint, shearOf, worldOf } from './painted-table';
+import { type GradedRow, dawnOf, litAt, lightRowsOf, shadeTint, shearOf, worldOf } from './painted-table';
 export { litAt, lightRowsOf };
 import { GATES, GLASS, HOUSE_NIGHT, houseHash, nightAt, paintedFogDepth, paintedLamps, poolAt, type Lamp } from './light';
 import { edgeTint } from './painted-sun-edge';
@@ -287,6 +287,8 @@ export interface PaintedScene {
 }
 
 interface WorldShape extends Phaser.Scene {
+  /** the rows whose grade the frame goes through now, the day's own evening's (world.ts); absent until it has chosen them */
+  readonly gradedRows?: readonly GradedRow[];
   player: Phaser.GameObjects.Sprite;
   body: { x: number; y: number; moving: boolean; place(t: readonly [number, number]): void };
   noCast: Set<Phaser.GameObjects.GameObject>;
