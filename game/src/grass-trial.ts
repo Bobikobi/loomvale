@@ -74,6 +74,12 @@ export function cutStrips(rows: Int32Array, body: Uint8Array, w: number, h: numb
  */
 export const deepTip = (x: number): number => Math.floor(hash(x, 0, 138) * 3);
 
+/** Lays the tips on a frame's cut, in place: `left`, `sx` and `sy` as `maskRows` takes them, and `flip` too, so a mirrored figure asks the column of the world its px stands on. */
+export function tipRows(rows: Int32Array, left: number, sx: number, sy: number, h: number, flip: boolean): void {
+  const w = rows.length;
+  for (let c = 0; c < w; c++) if (rows[c]! < h) rows[c] = Math.max(0, Math.min(h, rows[c]! - Math.round(deepTip(Math.floor(left + ((flip ? w - 1 - c : c) + 0.5) * sx)) / sy)));
+}
+
 /** the rows of a deep blade, from its foot, that ask for clean ground. A short blade that would cross a pebble or a petal is left out; so tall a blade stands before them, or every daisy opens a hole a foot shows through (20 to 24% of the columns under a figure in two of the patches, 2 to 4% so) */
 export const DEEP_ROOT = 1;
 

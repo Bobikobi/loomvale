@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it } from 'vitest';
-import { DEEP_H, DEEP_PLACES, DEEP_STRIP, WAVE, WAVE_OWN, WAVE_REST, cutStrips, deepAt, deepTip, grassTrialOf, setDeep, waveRows } from '../src/grass-trial';
+import { DEEP_H, DEEP_PLACES, DEEP_STRIP, WAVE, WAVE_OWN, WAVE_REST, cutStrips, deepAt, deepTip, grassTrialOf, setDeep, tipRows, waveRows } from '../src/grass-trial';
 import { GUST_WAVES } from '../src/look';
 import { CELL, TALL_H, atlasLayout, chunkThreads, crosses, seedAt, shapes, softShape, threadEdge, topH, type Thread } from '../src/painted-threads-core';
 
@@ -197,6 +197,28 @@ describe('feet at the edge of a deep patch', () => {
     // chance alone gives one in 81
     expect(flat).toBeLessThan(4000 / 50);
     for (const p of DEEP_PLACES) for (let x = p.x - p.rx; x <= p.x + p.rx; x++) expect(new Set([0, 1, 2, 3, 4, 5].map((k) => deepTip(x + k))).size).toBeGreaterThan(1);
+  });
+});
+
+describe("the tips on a frame's cut", () => {
+  it('stand on the same column of the world while a body passes, mirrored or not', () => {
+    const w = 60, h = 128;
+    for (const flip of [false, true]) {
+      const at = (left: number): Map<number, number> => {
+        const rows = new Int32Array(w).fill(100);
+        tipRows(rows, left, 1, 1, h, flip);
+        return new Map([...rows].map((r, c) => [left + (flip ? w - 1 - c : c), r]));
+      };
+      const [a, b] = [at(500), at(507)];
+      for (const [x, r] of a) if (b.has(x)) expect(b.get(x)).toBe(r);
+      expect(new Set(a.values()).size).toBe(3);
+    }
+  });
+
+  it('leave a column the grass does not cut alone', () => {
+    const rows = new Int32Array(20).fill(128);
+    tipRows(rows, 500, 1, 1, 128, true);
+    expect([...rows].every((r) => r === 128)).toBe(true);
   });
 });
 
