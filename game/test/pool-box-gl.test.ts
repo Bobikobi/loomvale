@@ -340,6 +340,74 @@ describe("the card's boxes are the processor's", () => {
     expect(differ(out.px, cpu.u32)).toBe('0 differ');
   });
 
+  /** Two lamps whose boxes overlap and her lantern between them, each filled once in `st`; `play` lays her patch as a walking frame does, her own light filled again from `now` first. */
+  const lamps = (st: Standing) => {
+    const card = new BoxGl(memory(), SIZE, SHADE, [ux, uy]);
+    const [x, y] = at(14, 10);
+    const lights = [{ kind: 'lamp', x, y }, { kind: 'lamp', x: x + 90, y: y + 30 }, { kind: 'lantern', x: x + 40, y: y + 20, held: true }] as Light[];
+    const boxes = lights.map((l) => ({ l, card: card.card(), at: [Math.round(l.x), Math.round(l.y)] as [number, number], t: { u32: new Uint32Array(N) } as BoxTexels }));
+    const fill = (k: number, field: Standing): void => {
+      const p = inputs(field, boxes[k]!.l, 0);
+      fillBoxAll(boxes[k]!.t, p);
+      card.fill(target(SIZE, SIZE), boxes[k]!.card, p);
+    };
+    for (const k of [0, 1, 2]) fill(k, st);
+    return {
+      card,
+      play(now: Standing, carried = true): void {
+        if (carried) fill(2, now);
+        else card.over(now);
+        const her = [0, 1, 2].map((k) => ({ x: boxes[2]!.at[0] - 90, y: boxes[2]!.at[1] - 60, w: 180, h: 120, s: new Uint8Array(180 * 120).fill(3 + k), k }));
+        const cpu = shadePatch(boxes.map((b) => ({ ...b.t, at: b.at })), SIZE, her, SHADE)!;
+        const out = target(180, 120);
+        card.patch(out, 180, 120, boxes, her);
+        expect(differ(out.px, cpu.u32)).toBe('0 differ');
+      },
+    };
+  };
+  const copyOf = (st: Standing): Standing => ({ ...st, mask: st.mask.slice(), nx: st.nx.slice(), ny: st.ny.slice() });
+
+  it('two steady lamps and her light share the tiles of a new field that reads the same under them', () => {
+    for (const carried of [true, false]) {
+      const old = copyOf(land.st);
+      const { card, play } = lamps(old);
+      play(old, carried);
+      const next = copyOf(land.st);
+      // the field they were filled from is written over, as the game does two fields later
+      old.mask.fill(1);
+      old.nx.fill(127);
+      play(next, carried);
+      const { tiles } = card.sent;
+      for (let i = 0; i < 20; i++) play(next, carried);
+      expect(card.sent.tiles - tiles).toBe(0);
+    }
+  });
+
+  it('a lamp keeps the land it was filled on where a new field reads another under it, and sends it once', () => {
+    const { card, play } = lamps(land.st);
+    play(land.st);
+    // a piece that arrived with a unit stands across both lamps
+    const next = copyOf(land.st);
+    const [x, y] = at(14, 10).map(Math.round) as [number, number];
+    for (let j = -30; j < 60; j++) {
+      for (let i = -40; i < 80; i++) {
+        const g = (y + j) * next.w + x + i;
+        next.mask[g] = i % 3 ? 1 : 0;
+        next.nx[g] = 90;
+        next.ny[g] = -80;
+      }
+    }
+    play(next);
+    const { tiles, bytes } = card.sent;
+    for (let i = 0; i < 20; i++) play(next, false);
+    expect(card.sent.tiles - tiles).toBe(0);
+    // only her shadow's shares go up again
+    expect((card.sent.bytes - bytes) / 20).toBeLessThan(100_000);
+    // the next field reads as the first again: the lamps are back on the shared tiles
+    play(copyOf(land.st));
+    play(copyOf(land.st), false);
+  });
+
   it('a lost context draws nothing, and one that came back starts from empty pictures', () => {
     const d = memory();
     const card = new BoxGl(d, SIZE, SHADE, [ux, uy]);
