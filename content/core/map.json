@@ -242,6 +242,22 @@
         "last_content": "0.1.22"
       }
     ],
+    "moved_props": [
+      {
+        "id": "core/hollow-log",
+        "x": 36,
+        "y": 6,
+        "last_content": "0.1.22"
+      }
+    ],
+    "moved_stones": [
+      {
+        "spot": 7,
+        "x": 38,
+        "y": 12,
+        "last_content": "0.1.22"
+      }
+    ],
     "legend": {
       ".": {
         "sprite": "core/base-kit:tiles/grass",
@@ -1506,8 +1522,8 @@
         "w": 1,
         "h": 1,
         "solid": true,
-        "x": 36,
-        "y": 6
+        "x": 35,
+        "y": 5
       },
       {
         "id": "core/branch-heap",
@@ -2635,7 +2651,7 @@
         },
         {
           "x": 38,
-          "y": 12,
+          "y": 11,
           "kind": "core/large-stone"
         },
         {

@@ -6572,7 +6572,7 @@
     {
       "id": "core/hollow-log",
       "kind": "prop",
-      "where": "36,6",
+      "where": "35,5",
       "state": "rich",
       "frames": null,
       "note": "core/base-kit:props/log_mossy",
@@ -7740,9 +7740,9 @@
       "sheet": "content/kit/core/items/stone.png"
     },
     {
-      "id": "core/large-stone@38,12",
+      "id": "core/large-stone@38,11",
       "kind": "stone",
-      "where": "38,12",
+      "where": "38,11",
       "state": "rich",
       "frames": null,
       "note": "core/large-stone; core/base-kit:items/stone",
