@@ -3933,7 +3933,10 @@ export class WorldScene extends Phaser.Scene {
       // the texture is set only when it changes, so a frame the sway picked stays
       // on a painted land the tree kinds stand in the painting's own colours (painted-bark.ts): the picture the state asks for, in the tree's own tone
       const ref = app.painted?.skinOf(look.sprite, img.x, img.y) ?? look.sprite;
-      if (img.texture.key !== ref) retex(img, ref);
+      if (img.texture.key !== ref) {
+        retex(img, ref);
+        this.pictureChanged(img);
+      }
       img.setAlpha(!look.flat && ready && !inHours ? 0.55 : look.alpha).setDepth(propDepth(baseName(look.sprite), r.solid === true, img.y, DEPTH.flat));
       const caster = this.cast?.of(img);
       if (caster) caster.enabled = ready;
@@ -6090,6 +6093,7 @@ export class WorldScene extends Phaser.Scene {
   /**
    * What coversOf did, for a measure: asks, covers made new, covers kept; and the proof switch's checks of the kept ones (each made again the long way and compared).
    * `nearRead` is the things compared because they stand near a body, `scanned` the things of the table's own round (cover-field.ts), `touched` both, `relists` the lists made again.
+   * The figure's mask keeps a near list of its own (nearOf): its scans of the scene, one every half second or two tiles, are in `scanned` and `relists` too.
    * Under `?hold=oldcovers`: `nearRead` and `touched` are the things read for each body, `scanned` the scene's list at each scan.
    */
   readonly coverCounts = { calls: 0, made: 0, kept: 0, checked: 0, wrong: 0, relists: 0, scanned: 0, nearRead: 0, same: 0, sameKey: 0, listed: 0, touched: 0, checkedNear: 0 };
@@ -6133,6 +6137,11 @@ export class WorldScene extends Phaser.Scene {
 
   /** The things of the scene by place, kept from frame to frame and listed by change (cover-field.ts). Made at the first gather, once for this instance: a scene started again tells of its things by the same events. */
   private coverField: CoverField<Pic> | undefined;
+
+  /** A thing got a picture of another size at one stroke (a node grown back, a piece whose sheet came in): the covers read it again at the next gather, wherever it stands. */
+  pictureChanged(o: Phaser.GameObjects.GameObject): void {
+    this.coverField?.changed(o);
+  }
 
   private makeCoverField(): CoverField<Pic> {
     const field = new CoverField<Pic>({
@@ -6362,7 +6371,7 @@ export class WorldScene extends Phaser.Scene {
 
   /**
    * What the grade's pass must not take for her: the grass over her feet, and what stands in front of her (figure-mask.ts). Run once every move, window and thinning of the frame is set (PRE_RENDER); the
-   * night's own gather runs before them, so its list of near things and its kept covers are used here and the places are read afresh. A box test comes first: with nothing before her nothing is made.
+   * night's own gather runs before them, so its kept covers are used here; the near things are the mask's own list (nearOf) and their places are read afresh. A box test comes first: with nothing before her nothing is made.
    */
   private stepFigureMask(): void {
     const g = this.grade;

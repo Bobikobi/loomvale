@@ -2,9 +2,13 @@
  * The covers of a lit body (world.ts coversOf) are listed for every body a light reaches, every frame: a cover that has not moved, turned or changed its frame is the same
  * cover as last time, so its key and record are kept and not made again for each body that stands behind it (speed mend, track #1204, the FPS plan's rank 1).
  */
+import { readFileSync } from 'node:fs';
 import { describe, expect, it, vi } from 'vitest';
+import { newState } from '@game/kernel';
 import { WorldScene } from '../src/scenes/world';
 import { SignBoards } from '../src/sign-boards';
+import { app } from '../src/app';
+import { loadBundle } from '../../tools/test/helpers/world';
 
 vi.mock('phaser', () => {
   const any: unknown = new Proxy(class {}, { get: (t, k) => (k === 'then' ? undefined : k === 'prototype' ? t.prototype : any), apply: () => any });
@@ -12,6 +16,7 @@ vi.mock('phaser', () => {
   return new Proxy({ default: any } as Record<string | symbol, unknown>, { get: (t, k) => (k === 'then' ? undefined : (base[k] ?? t[k] ?? any)), has: () => true });
 });
 
+const bundle = loadBundle();
 const frame = { name: '0', texture: { key: 'bush' } };
 const alpha = { alpha: new Uint8Array(16), w: 4, h: 4 };
 
@@ -81,6 +86,41 @@ describe('coversOf keeps the record of a cover that is unchanged', () => {
     Object.assign(rim, { x: 420, y: 425 });
     expect(gather()).toBe(1);
     expect(w.coverCounts.wrong).toBe(0);
+  });
+
+  it('a tree that grows back at one stroke, as tall as the tallest there is, covers a body more than two tiles north of its foot in that same gather', () => {
+    app.bundle = bundle;
+    const [source, oak] = Object.entries(bundle.resources).find(([, r]) => r.sprite.endsWith('/tree_oak'))!;
+    const painted = JSON.parse(readFileSync(new URL('../public/painted/valley-v1/scene.json', import.meta.url), 'utf8')) as { objects: { kind: string; h: number }[] };
+    // the painting holds four of its pixels to one of the world's
+    const tallest = Math.max(...painted.objects.filter((o) => o.kind === 'oak').map((o) => o.h)) / 4;
+    expect(tallest).toBeGreaterThan(48);
+    // the last one told of by nobody: the table still holds the stump, so the call is what makes the tree a cover in time
+    for (const [foot, told] of [[36, true], [44, true], [tallest - 2, true], [tallest - 2, false]] as const) {
+      const body = sprite(1000, 1000, { depth: 1000 });
+      const at = { x: 992, y: 984, right: 1008, bottom: 1000 };
+      const tree = sprite(1000, 1000 + foot, { depth: 1000 + foot, scaleX: 1, scaleY: 1, texture: { key: 'stage' } }) as ReturnType<typeof sprite> & Record<string, unknown>;
+      Object.assign(tree, {
+        getData: () => undefined, setData: () => tree, setScale: () => tree,
+        setTexture: (key: string) => Object.assign(tree, { texture: { key }, displayHeight: key === oak.sprite ? tallest : 8 }),
+        setAlpha: (alpha: number) => Object.assign(tree, { alpha }),
+        setDepth: (depth: number) => Object.assign(tree, { depth }),
+      });
+      const w = scene([body, ...Array.from({ length: 400 }, (_, i) => sprite(4000 + i * 20, 4000)), tree]);
+      const state = { ...newState(bundle, 1), nodes: { tree: { readyAt: 100 } } };
+      const session = { pos: [0, 0], tick: 0, state };
+      Object.assign(w, { b: { ...bundle, instances: { tree: { kind: 'resource', source, x: 62, y: 64 } } }, session, nodes: new Map([['tree', tree]]), held: new Set(), appearing: new Set(), digs: new Map() });
+      if (!told) Object.assign(w, { pictureChanged: () => undefined });
+      const frame = (): number => {
+        (w as unknown as { refreshNodes(): void }).refreshNodes();
+        w.time.now += 16;
+        return w.coversOf(body, at).length;
+      };
+      for (let i = 0; i < 40; i++) expect(frame()).toBe(0);
+      session.tick = 100;
+      expect(frame()).toBe(told ? 1 : 0);
+      expect(w.coverCounts.wrong).toBe(told ? 0 : 1);
+    }
   });
 
   it('takes a hanging board for no cover, the long way and the table alike', () => {

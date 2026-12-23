@@ -171,6 +171,20 @@ describe('the covers listed by change', () => {
     expect(f.over(body, boxOf(body), body.depth).map((r) => r.o.id)).toEqual([bush.id]);
   });
 
+  it('a stump far below a body that is told to be a tall tree again covers it in that same gather, and is compared near or far once', () => {
+    const body = thing(1000, 1000);
+    const stump = thing(1000, 1000 + 6 * T, { displayHeight: 8, depth: body.depth + 6 });
+    const f = field([body, ...Array.from({ length: 400 }, (_, i) => thing(6000 + i * 40, 6000)), stump]);
+    for (let i = 0; i < 40; i++) {
+      f.begin();
+      expect(f.over(body, boxOf(body), body.depth)).toHaveLength(0);
+    }
+    (stump as { displayHeight: number }).displayHeight = 7 * T;
+    f.changed(stump);
+    f.begin();
+    expect(f.over(body, boxOf(body), body.depth).map((r) => r.o.id)).toEqual([stump.id]);
+  });
+
   it('an animal hidden since the start that comes into sight before a body is its cover once the scene names it', () => {
     const body = thing(1000, 1000);
     const animal = thing(3000, 3000, { visible: false });
