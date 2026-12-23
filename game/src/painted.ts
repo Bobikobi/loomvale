@@ -79,10 +79,11 @@ import haloData from './painted-halo.json';
 import { FALLOFF, sunAt, sunTableOf, type Sun } from './cast';
 import { DAY_LIGHT, dayLit, daySun, dayWeight, wallOffset } from './day-light';
 import { type Heights, type PieceHeight, heightOf, inFrontOfLine, parseHeights } from './painted-heights';
-import { type Rests, cutLip, hearthAlpha, hearthSpot, lostRests, parseRests, restOf, paintsProp, sunkPieces } from './painted-rests';
+import { type Rests, cutLip, hearthAlpha, hearthSpot, lostRests, parseRests, restOf, paintsProp, ringFireSpot, sunkPieces } from './painted-rests';
 import { clusterRects, standingReach, standingRegionSteps, type Rect, type RegionBuffers, type Standing } from './standing';
 import { type Stands, castlessBoxes, type LightRows, lightRowSteps, litStand, lowestRow, parseStands, type PieceStand } from './painted-stand';
 import { PaintedStand } from './painted-stand-draw';
+import { type CoverOpening, OPEN_FROM, openCell } from './cover-open';
 import { decodeFootLine, footLineOk, type FootLine, type SheetPixels } from './painted-depth';
 import { coloursNear, type CasterView, type SheetMaps } from './pool-casters';
 import { FrontCut, frontStats } from './painted-front';
@@ -1166,7 +1167,7 @@ export class PaintedMount {
   /** the standing frames seen by the warm, to pace it */
   private seeTexTick = 0;
   private seeTexQ: [number, number, number][] | undefined;
-  private seeMasks = new Map<Phaser.GameObjects.Sprite | Phaser.GameObjects.Image, { img: Phaser.GameObjects.Image; ctrl: unknown; k: number; padX: number; padY: number; x: number; y: number; a: number }>();
+  private seeMasks = new Map<Phaser.GameObjects.Sprite | Phaser.GameObjects.Image, { img: Phaser.GameObjects.Image; ctrl: unknown; k: number; sort: WindowSort; padX: number; padY: number; x: number; y: number; a: number }>();
   private frozenTick: number | undefined;
   /** The figure's edge, on unless the query says `figedge=0` (the figure's presence): eight copies of the figure's frame, one art pixel out, under it */
   edgeOn: boolean;
@@ -2388,6 +2389,12 @@ export class PaintedMount {
     return this.baseMode && foot ? [this.x0 * T + foot[0] / ART, this.y0 * T + foot[1] / ART] : undefined;
   }
 
+  /** Where the logs and the flame stand inside the painted ring, in world units, and the depth just under the ring's stones (the pieces' own is `(fy + 1) / ART`), on a land that holds the ring whole; undefined on any other, where the kit's fire brings its own stones. */
+  ringFire(): { x: number; y: number; under: number } | undefined {
+    const ring = this.baseMode ? ringFireSpot(this.rests, this.pictureIds, this.scene.objects) : undefined;
+    return ring && { x: this.x0 * T + ring.at[0] / ART, y: this.y0 * T + ring.at[1] / ART, under: this.y0 * T + (ring.behind + 1) / ART - 0.02 };
+  }
+
   /** Whether the painting holds a map prop itself (the town lantern is its painted lamp): the game then draws no sprite and hangs no second light there. */
   paints(id: string | undefined): boolean {
     return this.baseMode && paintsProp(this.rests, id);
@@ -2413,7 +2420,7 @@ export class PaintedMount {
     return id !== undefined && this.cleared.has(id);
   }
 
-  /** The painted fire ring shows while no fire stands on it. */
+  /** The painted fire ring shows while no fire with stones of its own stands on it. */
   hearthBuilt(built: boolean): void {
     this.fireStands = built;
     this.showPieces();
@@ -6219,7 +6226,7 @@ export class PaintedMount {
       if (had === 0 && k === 0) continue;
       this.standSee.set(o.i, k);
       this.seeAmount = Math.max(this.seeAmount, k);
-      // only the rectangles the window thins carry a mask (a filter each); behind stone it ends above the sole, and a piece with none of them in it stays its own sprite
+      // only the rectangles the window thins carry a mask (a filter each); one that ends at the waist stops above the sole, and a piece with none of them in it stays its own sprite
       const sort = windowSort(spr.getData('kind') as string | undefined, this.notStone.has(o.i));
       const low = my + windowReach(sort, SEE_LOCAL.figH * (this.figK || 1), dims.h / 2) / ART;
       const thinned = (im: Phaser.GameObjects.Image): boolean => k > 0 && im.depth > p.depth && im.y < low && im.y + im.displayHeight > my - dims.h / 2 / ART
@@ -6244,7 +6251,7 @@ export class PaintedMount {
     return `painted:seemask:${sort}:${this.seeGrow}:${this.seeEdge}:${(this.figK || 1).toFixed(3)}`;
   }
 
-  /** The mask's capsule as a texture of the sheet's pixels (made once a sort; behind stone it ends at the waist, see-waist.ts): white, alpha 1 inside the figure grown by `seeGrow`, a straight ramp `seeEdge` wide to 0. */
+  /** The mask's capsule as a texture of the sheet's pixels (made once a sort; behind stone, a house or a stall it ends at the waist, see-waist.ts): white, alpha 1 inside the figure grown by `seeGrow`, a straight ramp `seeEdge` wide to 0. */
   private seeDims(): { r: number; half: number; w: number; h: number } {
     const k = this.figK || 1;
     const r = (SEE_LOCAL.figW * k) / 2 + this.seeGrow;
@@ -6290,8 +6297,24 @@ export class PaintedMount {
     return out;
   }
 
+  /**
+   * The opening in `o` for the night's light on the figure, whose bounds start at (bx, by): the see-through's own picture on the land's art px grid (cover-open.ts), from the moment it is
+   * half open (one switch: the picture's alpha is read as it is, not times how far it has eased). undefined while it is whole or less than half open. The figure's middle is read as stepSeeThrough reads it.
+   */
+  openingIn(o: object, bx: number, by: number): { key: string; at: () => CoverOpening } | undefined {
+    const m = this.seeMasks.get(o as Phaser.GameObjects.Sprite);
+    if (!m || m.k < OPEN_FROM) return undefined;
+    const cap = this.seeCapsule(m.sort);
+    if (!cap) return undefined;
+    const p = this.world.player;
+    const [ox, oy] = this.origin;
+    const i = openCell(bx, this.soleOf(p)[0], ox, cap.w, ART);
+    const j = openCell(by, this.sortFoot(p) - (SEE_LOCAL.figH * this.figScale(p)) / 2 / ART, oy, cap.h, ART);
+    return { key: `${m.sort}${i},${j}`, at: () => ({ x: ox + i / ART, y: oy + j / ART, w: cap.w, h: cap.h, data: cap.data }) };
+  }
+
   /** A mask for one sprite: a soft round of the sheet's pixels, the filter that multiplies the sprite by what the round does not cover. */
-  private addSeeMask(s: Phaser.GameObjects.Sprite | Phaser.GameObjects.Image, sort: WindowSort): { img: Phaser.GameObjects.Image; ctrl: unknown; k: number; padX: number; padY: number; x: number; y: number; a: number } | undefined {
+  private addSeeMask(s: Phaser.GameObjects.Sprite | Phaser.GameObjects.Image, sort: WindowSort): { img: Phaser.GameObjects.Image; ctrl: unknown; k: number; sort: WindowSort; padX: number; padY: number; x: number; y: number; a: number } | undefined {
     const w = this.world;
     if (!this.seeTexture(sort)) return undefined;
     // not on the display list: the filter draws it into its own texture and nothing else shows it
@@ -6306,7 +6329,7 @@ export class PaintedMount {
     // the mask's picture is drawn again when the mask moved or faded (seeMaskAt), not every frame; its texture is one parked for this size when there is one
     (ctrl as unknown as MaskCtl).autoUpdate = this.hold.has('seemaskauto');
     this.seeCtlFit(ctrl, s);
-    const m = { img, ctrl, k: 0, padX, padY, x: Number.NaN, y: Number.NaN, a: Number.NaN };
+    const m = { img, ctrl, k: 0, sort, padX, padY, x: Number.NaN, y: Number.NaN, a: Number.NaN };
     this.seeMasks.set(s, m);
     this.meshes.get(s as Phaser.GameObjects.Sprite)?.setSee(true);
     return m;

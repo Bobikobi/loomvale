@@ -7,6 +7,7 @@
  * body (CASTER_LIGHT). The pool (painted-pool.ts) turns the share into each light's colour and lays the caster over its map after the ground's pools, so a body never
  * refills a light's box: only its own rectangle is worked.
  */
+import { type CoverOpening, isOpen } from './cover-open';
 import { type CastBox, FALLOFF, type Sun, bandOf, maskOfAlpha, shadowOf } from './cast';
 import type { GradeTop } from './grade-shader';
 import { SHARE_STEPS, composeShadows } from './her-shadow';
@@ -344,6 +345,8 @@ export interface CasterCover {
   aw: number;
   ah: number;
   step?: 1 | 4;
+  /** the see-through opening in it, for the body it is thinned for: inside, that body keeps its own light (cover-open.ts); left out, none */
+  open?: CoverOpening;
 }
 
 /**
@@ -354,6 +357,10 @@ export function coverCaster(r: CasterRaster, covers: readonly CasterCover[], art
   let taken = 0;
   for (const c of covers) {
     const v = c.view;
+    const hole = c.open;
+    // the opening's corner in the raster's own texels
+    const hx = hole ? Math.round((hole.x - ox) * art) - r.x : 0;
+    const hy = hole ? Math.round((hole.y - oy) * art) - r.y : 0;
     const step = c.step ?? 1;
     const at = step - 1;
     const i0 = Math.max(0, Math.floor((v.bx - ox) * art) - r.x);
@@ -374,6 +381,7 @@ export function coverCaster(r: CasterRaster, covers: readonly CasterCover[], art
         const px = Math.floor(v.cutX + fu * v.cutW);
         if (px < 0 || px >= c.aw) continue;
         if (c.alpha[(py * c.aw + px) * step + at]! < 128) continue;
+        if (hole && isOpen(hole, i - hx, j - hy)) continue;
         r.mask[k] = 0;
         taken++;
       }
