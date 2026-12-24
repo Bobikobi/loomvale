@@ -305,7 +305,7 @@ def head_pockets(frame):
     return out
 
 
-STAND_EYE_ROWS, STAND_MOUTH_ROWS, STAND_COLOURS_MIN, STAND_SPECKS_MAX, STAND_BETWEEN_MIN = (0.07, 0.155), (0.11, 0.185), 14, 1, 50
+STAND_EYE_ROWS, STAND_MOUTH_ROWS, STAND_COLOURS_MIN, STAND_BETWEEN_MIN = (0.07, 0.155), (0.11, 0.185), 14, 50
 
 
 def edge_band(a, depth=2):
@@ -323,16 +323,16 @@ def stand(frame, view, face, light_edge=False):
       loose     opaque pixels that are not joined to the body
       ground    light neutral pixels (the plate's look) in the outermost two pixels; `light_edge` leaves it out for a figure whose own edge is light and grey (white hair)
       head      transparent pixels the head encloses
-      specks    a black pixel alone inside the body, below the head: a line that the reduction broke. At most STAND_SPECKS_MAX (the woman's side stand in
-                the game has 1), and on a figure of bone it is a number only: gaps between bones are black pixels alone (today's skeleton has 6 and 9)
+      specks    black pixels alone inside the body, below the head: lines that the reduction broke. A number for the eye, never a fail: it was tried as a bar, and no
+                threshold told the elf's front (sent back for its specks) from her side (accepted)
       face      'cool-eyes' (blue, grey or glowing; a brown eye is not read, use 'none'): cool pixels in the eye rows, on both sides of the middle from the front, and a red mouth below them; one eye from the side.
                 'sockets': a dark socket on both sides of the middle from the front with lighter bone between them, one from the side; and STAND_COLOURS_MIN colours, which the ribs need.
                 'none' (a back view, a hood): not read.
     It says that the parts are there, not that they are good: the eye (d) still reads the sheet.
     Fails on (24.12, read from the pictures; the test repeats each fault on a drawn-up figure): the refused stands of 19.12. Elf front 6 loose pixels, 0 eye and 0 mouth pixels, and
-    90 light edge pixels before the colour step; elf side 1 loose, no eye; skeleton front 4 and side 5 head pixels open, no socket, 7 colours. Also the next fitting's elf front
-    (8 black pixels alone) and skeleton front (46 between the sockets), which the look lead sent back by eye. Passes on: that fitting's elf side and skeleton side, and the
-    skeleton in the game (73.7 between the sockets)."""
+    90 light edge pixels before the colour step; elf side 1 loose, no eye; skeleton front 4 and side 5 head pixels open, no socket, 7 colours. Also the next fitting's skeleton
+    front (46 between the sockets), which the look lead sent back by eye. Passes on: that fitting's two elf stands and skeleton side, and the
+    skeleton in the game (73.7 between the sockets). The elf's front passes here and was still sent back by eye, for eyes too faint at game size."""
     assert view in ("front", "left", "back") and face in ("cool-eyes", "sockets", "none"), (view, face)
     f = np.pad(frame, ((2, 2), (2, 2), (0, 0)))
     op = f[..., 3] >= 128
@@ -351,13 +351,14 @@ def stand(frame, view, face, light_edge=False):
     areas = components(f)
     m = {"rows": int(h), "loose": int(sum(areas[1:])), "ground": None if light_edge else int(light.sum()), "head": int(head_pockets(f).sum()),
          "colours": len({tuple(p) for p in f[..., :3][op]})}
-    black = op & (mx < 40)
+    black = op & (mx <= 50)            # the ink line's own colour counts
     near = np.pad(black, 1).astype(int)
     near = sum(near[1 + dy:near.shape[0] - 1 + dy, 1 + dx:near.shape[1] - 1 + dx] for dy in (-1, 0, 1) for dx in (-1, 0, 1) if (dy, dx) != (0, 0))
-    m["specks"] = int((black & ~edge & (near == 0) & (rel >= 0.2)).sum())
+    lone = black & ~edge & (near == 0) & (rel >= 0.2)
+    lum = lab(f[..., :3])[..., 0]
+    # in dark cloth a slightly darker pixel is shading, not a speck: it must stand 20 in lightness under the mean of its neighbours
+    m["specks"] = sum(1 for y, x in zip(*np.nonzero(lone)) if (lum[y - 1:y + 2, x - 1:x + 2].sum() - lum[y, x]) / 8 - lum[y, x] > 20)
     bad = [k for k in ("loose", "ground", "head") if m[k]]
-    if face != "sockets" and m["specks"] > STAND_SPECKS_MAX:
-        bad.append("specks")
     cols = np.flatnonzero(op[top:top + max(1, int(0.17 * h))].any(0))
     mid = (cols[0] + cols[-1]) / 2
     xs = np.broadcast_to(np.arange(f.shape[1])[None, :], op.shape)
@@ -379,8 +380,7 @@ def stand(frame, view, face, light_edge=False):
             bad.append("sockets")
         elif view == "front":
             both = [y for y in np.flatnonzero(socket.any(1)) if min((socket[y] & (xs[y] < mid)).sum(), (socket[y] & (xs[y] > mid)).sum())]
-            light_l = lab(f[..., :3])[..., 0]
-            between = [light_l[y][(xs[y] > xs[y][socket[y] & (xs[y] < mid)].max()) & (xs[y] < xs[y][socket[y] & (xs[y] > mid)].min())] for y in both]
+            between = [lum[y][(xs[y] > xs[y][socket[y] & (xs[y] < mid)].max()) & (xs[y] < xs[y][socket[y] & (xs[y] > mid)].min())] for y in both]
             m["between"] = round(float(min(v.max() if len(v) else 0 for v in between)), 1) if between else None
             if between and m["between"] < STAND_BETWEEN_MIN:
                 bad.append("one socket")

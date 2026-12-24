@@ -102,13 +102,12 @@ class Stand(unittest.TestCase):
         a = skeleton(); a[45:47, 61:68] = (20, 18, 40, 255)
         self.fails(a, "front", "sockets", "one socket")
 
-    def test_black_pixels_alone_in_the_body_fail_and_a_line_does_not(self):
-        a = elf(); a[65, 64] = (9, 3, 1, 255)
-        self.fails(a, "front", "cool-eyes")
-        a[60, 60] = (9, 3, 1, 255)
-        self.fails(a, "front", "cool-eyes", "specks")
-        a[66, 64] = a[61, 60] = (9, 3, 1, 255)
-        self.fails(a, "front", "cool-eyes")
+    def test_black_pixels_alone_in_the_body_are_counted_and_a_line_is_not(self):
+        a = elf(); a[65, 64] = a[70, 68] = (9, 3, 1, 255)
+        m, bad = gates.stand(a, "front", "cool-eyes")
+        self.assertEqual((m["specks"], bad), (2, []))
+        a[66, 64] = a[71, 68] = (9, 3, 1, 255)
+        self.assertEqual(gates.stand(a, "front", "cool-eyes")[0]["specks"], 0)
 
     def test_a_back_view_is_not_read_for_a_face(self):
         self.fails(outline(body(SKIN)), "back", "cool-eyes")
