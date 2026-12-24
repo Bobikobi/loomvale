@@ -144,7 +144,7 @@ function fakeScene(textures: string[]) {
     add: {
       sprite: (x: number, y: number, key: string, frame: unknown) => {
         const o: Record<string, unknown> = { x, y, key, frame: { name: String(frame) }, texture: { key }, destroyed: false };
-        p = chain(Object.assign(o, { destroy: () => { o.destroyed = true; }, setTexture: (k: string, f: unknown) => { o.texture = { key: k }; o.frame = { name: String(f) }; return p; }, setAlpha: (a: number) => { o.alpha = a; return p; } }));
+        p = chain(Object.assign(o, { destroy: () => { o.destroyed = true; }, setTexture: (k: string, f: unknown) => { o.texture = { key: k }; o.frame = { name: String(f) }; return p; }, setAlpha: (a: number) => { o.alpha = a; return p; }, setPosition: (nx: number, ny: number) => { o.x = nx; o.y = ny; return p; } }));
         made.push({ kind: 'sprite', key, obj: o });
         return p;
       },
@@ -228,6 +228,21 @@ describe('the layer lays a moment\'s parts', () => {
     layer.update(1000 + MOMENTS.hurt.parts.find((p) => p.fx === 'flash')!.ms!);
     expect(copy.destroyed).toBe(true);
     expect(layer.showing.flashes).toBe(0);
+  });
+
+  it('a body moved or posed later in the same frame takes its flash with it before the frame is drawn', () => {
+    const { scene, made } = fakeScene(ALL);
+    const layer = new EffectLayer(scene as never, 9800, 16);
+    const b = body();
+    layer.moment('hurt', { x: b.x, y: b.y, body: b as never }, 1000, true);
+    const copy = made.find((m) => m.kind === 'sprite')!.obj;
+    // the bite that fells her is told while the scene still holds her last step: she is laid where she fell afterwards
+    b.x -= 7;
+    b.frame = { name: '9' };
+    layer.settle(1000);
+    expect(copy).toMatchObject({ x: b.x, y: b.y, frame: { name: '9' }, destroyed: false });
+    // and the scene asks it once everything of the frame is placed
+    expect(WORLD).toMatch(/const syncTwins = \(\): void => \{[^}]*this\.effects\.settle\(this\.time\.now\);/);
   });
 
   it('the fish\'s rings spread and are gone after the ring\'s time, and the record keeps what played', () => {

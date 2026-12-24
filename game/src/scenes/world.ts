@@ -1129,6 +1129,7 @@ export class WorldScene extends Phaser.Scene {
       if (!this.built) return;
       this.syncTwins();
       this.stepFigureMask();
+      this.effects.settle(this.time.now);
     };
     this.events.on(Phaser.Scenes.Events.PRE_RENDER, syncTwins);
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => {
