@@ -8,17 +8,18 @@ import { closeBoxes, serve, wake } from './frame-probe';
 import { teleport } from './teleport';
 import { DESKTOP_1080 } from './viewports';
 
-interface Take { name: string; race: string; minute: number; near: 'oak' | 'lamp' | 'camp'; query?: string; lantern?: boolean; fire?: boolean; oak?: boolean; wind?: boolean }
+interface Take { name: string; race: string; minute: number; near: 'oak' | 'lamp' | 'camp'; query?: string; lantern?: boolean; fire?: boolean; oak?: boolean; wind?: boolean; rim?: [number, number, number] }
 const TAKES: Take[] = [
-  { name: 'skeleton-lantern', race: 'Skeleton', minute: 1260, near: 'oak', lantern: true, oak: true },
+  { name: 'skeleton-lantern', race: 'Skeleton', minute: 1260, near: 'oak', lantern: true, oak: true, rim: [21, 6, 1] },
   { name: 'human-day', race: 'Human', minute: 720, near: 'oak', oak: true },
   { name: 'human-torch-counts', race: 'Human', minute: 1320, near: 'oak', query: '&held=torch', lantern: true, wind: true },
+  { name: 'human-torch-counts-again', race: 'Human', minute: 1320, near: 'oak', query: '&held=torch', lantern: true, wind: true },
   { name: 'human-lantern', race: 'Human', minute: 1260, near: 'oak', lantern: true, oak: true },
   { name: 'elf-lantern', race: 'Elf', minute: 1260, near: 'oak', lantern: true, oak: true },
   { name: 'human-lamp', race: 'Human', minute: 1260, near: 'lamp' },
-  { name: 'human-fire', race: 'Human', minute: 1320, near: 'camp', fire: true },
+  { name: 'human-fire', race: 'Human', minute: 1320, near: 'camp', fire: true, rim: [6, 13, -1] },
 ];
-const BEFORE = ['skeleton-lantern', 'human-day', 'human-torch-counts'];
+const BEFORE = ['skeleton-lantern', 'human-day', 'human-torch-counts', 'human-torch-counts-again'];
 
 const [dist, folder, only] = process.argv.slice(2) as [string, string, string | undefined];
 for (const n of only?.split(',') ?? []) if (!TAKES.some((t) => t.name === n)) throw new Error(`no take ${n}: ${TAKES.map((t) => t.name).join(' ')}`);
@@ -76,7 +77,7 @@ async function film(t: Take): Promise<void> {
     console.log(t.name, 'rims', JSON.stringify(rims));
     let rim: [number, number, number] | undefined;
     const face = (d: number): 'right' | 'left' => (d > 0 ? 'right' : 'left');
-    for (const r of rims) {
+    for (const r of t.rim ? [{ at: t.rim }] : rims) {
       try { await teleport(page, r.at[0], r.at[1], { facing: face(r.at[2]), tries: 120 }); } catch (e) { console.log('rim', r.at.join(), String(e).slice(0, 160)); continue; }
       rim = r.at;
       break;
@@ -88,11 +89,14 @@ async function film(t: Take): Promise<void> {
       const lit = await page.eval<string | boolean>(`(() => { const g = __game, s = g.session, camp = g.bundle.camps['core/campfire'];
         for (const i of camp.inputs) s.state.player.bag[i.item] = (s.state.player.bag[i.item] ?? 0) + i.qty;
         const [x, y] = s.pos, no = [];
-        for (const [a, b] of [[0, -1], [1, -1], [-1, -1], [0, 1], [${-rim[2]}, 0]]) { const r = s.act({ t: 'kindle', fire: [x + a, y + b], at: [x, y] }); if (r && r.ok === true) return true; no.push(String(r && r.error)); }
+        for (const [a, b] of [[${-rim[2]}, 0], [${-rim[2]}, 1], [0, 1]]) { const r = s.act({ t: 'kindle', fire: [x + a, y + b], at: [x, y] }); if (r && r.ok === true) return true; no.push(String(r && r.error)); }
         return no.join(' | '); })()`);
       console.log(t.name, 'fire', lit);
       if (lit !== true) throw new Error('no fire: ' + lit);
-      await sleep(4000);
+      // the kindling itself holds her for some seconds; the film begins when it burns and she is free
+      await sleep(2000);
+      await page.waitFor('!__game.session.busy && __game.world.canControl(__game.session)', 'the fire to be kindled', 60_000);
+      await sleep(2000);
       await closeBoxes(page);
     }
     if (t.lantern) { await page.eval(`(void __game.world.lightLantern(), 1)`); await sleep(1000); await closeBoxes(page); }
