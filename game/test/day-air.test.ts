@@ -15,7 +15,7 @@ let b: kernel.Bundle;
 beforeAll(() => {
   b = loadBundle();
 });
-const under = (word: WeatherName | undefined, pos: readonly [number, number] = [0, 0], tick = 0) => ({ pos, tick, sky: () => word, skyDraw: () => 0x5eed });
+const under = (word: WeatherName | undefined, pos: readonly [number, number] = [0, 0], tick = 0) => ({ pos, tick, sky: () => word, state: {} });
 const COAST = [0, 0] as const;
 const SOUTH = [1, 0] as const;
 /** The map with one tile under each of two other cards: no shipped place stands under them yet. */
@@ -52,12 +52,12 @@ describe('the air over the player', () => {
     let fastest = 0;
     let storms = 0;
     for (let n = 0; n < 200; n++) {
-      const draw = Math.imul(n + 1, 0x9e3779b1) >>> 0;
+      const { draw } = kernel.worldSky(b, {}, 0, 0, n);
       const spells = spellsOf({ word: 'rain', draw }, card, D);
       let was: number | undefined;
       let thunder = false;
       for (let at = 0; at < D; at += 1000) {
-        const s = { pos: [0, 0], tick: n * D + at, sky: () => 'rain' as const, skyDraw: () => draw };
+        const s = { pos: [0, 0], tick: n * D + at, sky: () => 'rain' as const, state: {} };
         const { rain, charge, light } = day.read(s);
         expect(light).toBe(OVERCAST);
         if (was !== undefined) fastest = Math.max(fastest, Math.abs(rain - was));
