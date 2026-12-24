@@ -386,7 +386,7 @@ The demo has no combat (G35); its danger is the hour, and what the player eats.
 - **G33 A death is clear, and it costs the outing.** At zero health the
   player dies: the body falls where it stood and lies in the grass a moment,
   and the card says "You died." and "Your pack lies where you died.", with "The
-  wolf brought you down." under the first line when a wolf did (TONE.md
+  wolf brought you down." after the first line when a wolf did (TONE.md
   section 4; the kernel's `fall` keeps its name in the code). The player wakes
   in the town they were last in, on a random tile inside its bounds (before the
   first town: where they started). An outing runs from leaving a safe place

@@ -150,7 +150,7 @@ lore of her own and no joke about the miller.
 - The art: the stills of section 3, then the sprites, each on its own branch.
 - The client's strings: the fall's box says the section 4 words since the pack
   reached the client (public #922): "You died.", "You wake in the <town>.",
-  "Your pack lies where you died.", and under "You died." a fall to a wolf adds
+  "Your pack lies where you died.", and after "You died." a fall to a wolf adds
   "The wolf brought you down." (a fall that gathered nothing says nothing is
   lost instead). The body lying in the grass and the screen darkening over two
   seconds stay for the art and the combat frame.
