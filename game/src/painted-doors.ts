@@ -4,8 +4,9 @@
  * a door moves only while it is off its want, and a frame's image changes only when the swing crosses into another frame.
  */
 import * as Phaser from 'phaser';
-import { DOOR_FLOOR, FALLBACK_INSIDE, LEAF_FRAMES, fitRoom, frameOf, glowFrame, insideOf, leafFrame, openingCols, openingRows, swing, type DoorFloor, type RoomDoor, type RoomPicture } from './door-leaf';
+import { DOOR_FLOOR, FALLBACK_INSIDE, LEAF_FRAMES, fitRoom, frameOf, glowFrame, insideOf, leafFrame, leafWidth, openingCols, openingRows, swing, type DoorFloor, type RoomDoor, type RoomPicture } from './door-leaf';
 import { houseView, roomPicture } from './door-room';
+import type { PoolRoom } from './painted-pool';
 import { PANE_GLOW } from './window-glow';
 
 const ART = 4;
@@ -96,6 +97,22 @@ export class PaintedDoors {
     const o = e.spr;
     const left = o.x - o.displayWidth / 2;
     return { left: left + x0 / ART, right: left + x1 / ART, sill: o.y - o.displayHeight + y1 / ART };
+  }
+
+  private readonly roomsNow: PoolRoom[] = [];
+
+  /** The lit rooms that show now: the part each open leaf frees over the threshold, and how lit it is. The night's pool leaves them out (painted-pool.ts PoolRoom). The list is the same one each call. */
+  litRooms(): readonly PoolRoom[] {
+    const out = this.roomsNow;
+    out.length = 0;
+    for (const e of this.entries) {
+      const g = e.glow;
+      if (!g?.visible || e.shown < 1) continue;
+      const [x0, y0, x1, y1] = e.door.box;
+      const leaf = leafWidth(x1 - x0, e.shown);
+      out.push({ x: g.x + leaf / ART, y: g.y, w: (x1 - x0 - leaf) / ART, h: openingRows(y1 - y0) / ART, share: g.alpha, of: e.spr });
+    }
+    return out;
   }
 
   release(): void {

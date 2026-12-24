@@ -24,7 +24,7 @@ export const PLAYER_ROOM_ART_H = 70;
 const CLIP_SOLE = 118;
 
 /** How far over a room's ground point the soles stand, world units: where the walk sheets, which have room below them, put them. */
-const SOLE_UP = 6.75;
+export const SOLE_UP = 6.75;
 
 /** The origin (share of the frame's height) that stands a clip sheet's soles where the walk sheet's stood, at `scale` world units a sheet pixel. */
 export function clipSole(h: number, scale: number): number {
