@@ -27,6 +27,8 @@ try {
     await page.waitFor('Math.abs(window.__painted.litMinute - 1350) <= 8', 'the light', 60_000);
     await page.waitFor('window.__painted.deferredDone()', 'the land whole', 300_000, false);
     await page.waitFor('!!(window.__painted.mist && window.__painted.mist.done)', 'the mist and its heights', 60_000);
+    // the waits may take minutes, and an hour of the game is 50 s: the hour is set again
+    await page.eval('(window.__painted.setMinuteFirstDay(1350), 1)'); await page.waitFor('Math.abs(window.__painted.litMinute - 1350) <= 8', 'the light again', 60_000);
     await sleep(4500); await closeBoxes(page); await page.eval(put);
     await page.eval(`(() => { const l = window.__game.world.game.loop; l.sleep(); l.smoothStep = false; window.__t = l.lastTime; window.__painted.fogTime = 400; return 1; })()`);
     const frames = join(outdir!, `frames-${name}`); rmSync(frames, { recursive: true, force: true }); mkdirSync(frames, { recursive: true });
